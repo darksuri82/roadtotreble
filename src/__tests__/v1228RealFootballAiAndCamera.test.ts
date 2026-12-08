@@ -387,11 +387,11 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     expect(proj.viewMaxPitchY).toBeLessThanOrEqual(1.08);
   });
 
-  it('5) animates all 8 skills in 3-beat 0.56-0.76s ball-foot choreography with 18 dedicated action states', () => {
+  it('5) animates all 8 skills in 3-beat 0.56-0.76s ball-foot choreography with 20 dedicated action states', () => {
     expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
-    // v12.33.0: 52x52 SD sheet, 115 frames (+volley_kick, 6f slide / header)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
-    expect(PITCH_SPRITE_STRIP_W).toBe(5980);
+    // v12.36.0: 52x52 hero SD sheet, 146 frames (13x8f + 7x6f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
+    expect(PITCH_SPRITE_STRIP_W).toBe(7592);
     expect(PITCH_SPRITE_STRIP_H).toBe(104);
 
     for (const action of PITCH_SPRITE_ACTIONS) {

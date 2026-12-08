@@ -212,26 +212,26 @@ function placeCarrier(sim: PitchSimState, x: number, y: number, vx: number, vy: 
 }
 
 const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
-  idle: 4,
+  idle: 6,
   jog: 8,
   sprint: 8,
   dribble_run: 8,
-  shield_scan: 4,
-  jockey_defend: 6,
-  call_for_ball: 4,
-  pass_kick: 4,
-  power_kick: 6,
+  shield_scan: 6,
+  jockey_defend: 8,
+  call_for_ball: 6,
+  pass_kick: 6,
+  power_kick: 8,
   skill_spin: 8,
-  skill_feint: 6,
-  skill_stepover: 6,
-  duel_clash: 4,
-  slide_tackle: 6,
-  header_jump: 6,
-  gk_ready: 4,
-  gk_dive: 6,
-  celebrate: 6,
-  throw_in: 5,
-  volley_kick: 6,
+  skill_feint: 8,
+  skill_stepover: 8,
+  duel_clash: 6,
+  slide_tackle: 8,
+  header_jump: 8,
+  gk_ready: 6,
+  gk_dive: 8,
+  celebrate: 8,
+  throw_in: 6,
+  volley_kick: 8,
 };
 
 // ----------------------------------------------------------------------------
@@ -239,7 +239,7 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
 // ----------------------------------------------------------------------------
 
 describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball physics', () => {
-  it('1. ships the 52x52 2.2-head SD sheet: 20 actions / 115 frames, foot line 47, single outline colour', () => {
+  it('1. ships the 52x52 hero SD sheet: 20 actions / 146 frames, foot line 47, single outline colour', () => {
     expect(PATCH_NOTES.some((n) => n.version === 'v12.31.0')).toBe(true);
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(PITCH_SPRITE_CELL_W).toBe(52);
@@ -247,7 +247,7 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
     expect(PITCH_SPRITE_CENTER_X).toBe(26);
     expect(PITCH_SPRITE_FOOT_Y).toBe(47);
     expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -256,7 +256,7 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
       expect(spec.frameCount, action).toBe(count);
       total += count;
     }
-    expect(total).toBe(115);
+    expect(total).toBe(146);
 
     // v12.34: tapered whole-pixel limbs, not 1-2px stick segments
     expect(pitchSdSpriteRigSrc).not.toContain('paintLimbSegment');
@@ -744,13 +744,13 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     expect(getAllSupportedPitchFxKinds()).toContain('spin_dust');
     expect(pitchMatch2dSrc).toContain('crowdExcitement');
 
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(24);
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(28);
     expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(12);
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       2,
     );
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(24);
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(28);
     const run4x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       4,
@@ -808,7 +808,7 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     });
     expect(makePitchSpriteCacheKey('p-1', '#2563eb', '#f8fafc', false)).toContain('p-1');
     const strip = created[0];
-    expect(strip.width).toBe(5980);
+    expect(strip.width).toBe(7592);
     expect(strip.height).toBe(104);
     cache.dispose();
     expect(strip.width).toBe(0);

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.31.0 ~ v12.35.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.32.0 ~ v12.36.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12350' | 'v12340' | 'v12330' | 'v12320' | 'v12310';
+type WhatsNewTabId = 'v12360' | 'v12350' | 'v12340' | 'v12330' | 'v12320';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12360', label: '16비트 히어로 SD·146f 28Hz·픽셀 VFX', badge: '12.36.0' },
   { id: 'v12350', label: '진짜 공 물리·자율 판단·내 팀 하늘색 링·중계 리본', badge: '12.35.0' },
   { id: 'v12340', label: '손맛 2D 도트·실존 수염·보폭 싱크·16×16 공', badge: '12.34.0' },
   { id: 'v12330', label: '내 팀 표시·SD 얼굴/발리·50:50·실제 위치 세트피스', badge: '12.33.0' },
   { id: 'v12320', label: '킷 충돌 방지·접촉 선방/차단·세트피스·스로인', badge: '12.32.0' },
-  { id: 'v12310', label: '52×52 SD 도트·실제 공 물리·햇살 경기장', badge: '12.31.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12350');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12360');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,58 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12360' && (
+            <UpdateSheet
+              version="v12.36.0"
+              isLatest
+              headline="16비트 히어로 SD 도트 · 실존 외형 기반 입체 코 & 4종 표정 · 전 20동작 146프레임(2배속 28Hz) · 주요 장면 픽셀 VFX"
+              sections={[
+                {
+                  title: '1.95~2.05등신 SD 비율 · 실존 DB 외형 고증',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">황금 얼굴 비율 &amp; 4톤 휴시프트</strong>: 얼굴 영역(<code className="text-sky-300">20×17</code>)과 턱-목 <code className="text-sky-300">1px</code> 음영·묵직한 축구화로 16비트 명작 도트 감성을 살렸습니다. <code className="text-amber-300">S/M/L</code> 체급 차이를 점프까지 유지합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">선수 개성 100% 유지</strong>: 14헤어·8머리색·5눈매(<code className="text-sky-300">2px</code> 간격·자연 동공)·4수염·6피부를 실존 선수 데이터 그대로 살리고, 3각도 입체 코(측면 돌출)와 동작 연동 4종 표정(미소·집중·기합·환호)을 더했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '전 20동작 146프레임 · 2배속 28Hz 실크 모션',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">6~8프레임 풀 보간</strong>: 슈팅·발리·헤더·태클·개인기·GK 다이빙·세리머니까지 전 20동작을 <code className="text-sky-300">146</code>프레임(13종 8프레임 + 7종 6프레임)으로 확장했습니다. 스로인은 <code className="text-amber-300">0.56초</code> 6프레임으로 자연스럽게 던집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">예비 → 스미어 → 2차 흔들림</strong>: 강슛·발리·패스 임팩트 스미어와 머리카락 지연 흔들림을 보강하고, 2배속 재생 상한을 <code className="text-emerald-300">28Hz</code>로 높여 실크처럼 매끄럽게 이어집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '주요 장면 픽셀 VFX & 렌더 타격감',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">6종 정통 픽셀 VFX</strong>: 슈퍼세이브 별폭발·돌파 속도선·공기 링·골 축포·임팩트 섬광·골대 스파크와 킬 패스 점선 궤적으로 주요 장면 손맛을 살렸습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">미세 카메라 쉐이크 &amp; 반동</strong>: 골·골대·강슛·세이브 순간에만 <code className="text-sky-300">2~4px</code> 미세 쉐이크와 반동이 들어가며 경기 결과에는 영향을 주지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12350' && (
             <UpdateSheet
               version="v12.35.0"
-              isLatest
               headline="진짜 물리로 구르는 공 · 스스로 판단하는 22명 · 세트피스 소유권 정리 · 하늘색 내 팀 표시 · 중계 리본 & 옐로카드 · 골 세리머니"
               sections={[
                 {
@@ -404,40 +452,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12310' && (
-            <UpdateSheet
-              version="v12.31.0"
-              headline="52×52 황금비 2.2등신 SD 도트 · 3D-lite 관절 리그 102프레임 · 자석 없는 실제 공 물리 · 햇살 경기장 & 라이브 관중"
-              sections={[
-                {
-                  title: '자석 없는 실제 공 물리 (터치 드리블 · 발끝 수신 · 쿠션 첫 터치)',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">터치-임펄스 드리블</strong>: 공을 발에 붙이던 보간을 없앴습니다. 공은 잔디 위를 스스로 구르고, 선수는 발 터치(속도 <code className="text-sky-300">×1.2</code>, 전력질주 <code className="text-sky-300">×1.27</code>)로만 밀어냅니다. 멈추면 앞발 <code className="text-emerald-300">0.013</code> 안에 공을 세웁니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">발끝 수신 · 쿠션 · 반발</strong>: 수신 반경 <code className="text-sky-300">0.052 → 0.026</code>, 첫 터치 쿠션(<code className="text-amber-300">들어온 속도×0.24 + 선수×0.65</code>), 놓친 공은 실제 속도로 계속 굴러갑니다. 공중볼은 반발 <code className="text-emerald-300">0.52</code>로 튀고, 경합·개인기 실패 때 공이 순간이동하지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '52×52 SD 캐릭터 · 18동작 102프레임 · 햇살 경기장 & 라이브 관중',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">2.2등신 SD &amp; 캡슐 관절 리그</strong>: 신장 <code className="text-emerald-300">S/M/L</code>(머리 위치 <code className="text-white">L &lt; M &lt; S</code>)·6피부·5눈매·14헤어·8머리색, 둥근 캡슐 팔다리, 8방향 회전 개인기. <code className="text-white">2x 18Hz</code> / <code className="text-white">4x 10Hz</code>.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">햇살 잔디 &amp; 살아있는 경기장</strong>: 일반 경기는 밝은 에메랄드 잔디(결승은 야간 조명 유지). 득점·선방에 반응하는 관중 응원 파도와 플래시, 4프레임 코너 깃발, LED 반짝임, 출렁이는 골망, 킥 먼지·회전 호·잔디 튐 이펙트가 추가됐습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
         </div>
 
         {/* Footer */}

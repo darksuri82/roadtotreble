@@ -1,7 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { getPlayerById } from '../../engine/dataLoader';
 import {
-  addCameraTrauma,
   computeCameraProjection,
   createPitchCameraState,
   PITCH_WORLD_H,
@@ -11,7 +10,12 @@ import {
   pitchNormToWorldNorm,
   resetPitchCamera,
   stepPitchCamera,
+  triggerMicroCameraShake,
 } from '../../engine/pitchCameraEngine';
+import {
+  resolveThrowInLocalFrame,
+  THROW_IN_RELEASE_FRAME,
+} from '../../engine/pitchRestartEngine';
 import {
   bakePixelBallStrip,
   drawBakedPixelBall,
@@ -696,6 +700,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     );
     const sprintDustTimers = new Float32Array(22);
     const roleFxCooldowns = new Float32Array(22);
+    const agentBounceTimers = new Float32Array(22);
 
     interface AfterimageSlot {
       active: boolean;
@@ -773,8 +778,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       }),
     );
 
-    let hitStopRemaining = 0;
-    let hitStopCooldown = 0;
+    let renderImpactFlashTimer = 0;
+    let prevThrowInReleaseMask = 0;
     let prevBallZ = 0;
     let oneTwoFlashTimer = 0;
     let oneTwoFlashFrom: SimVec2 = { x: 0.5, y: 0.5 };
@@ -1383,6 +1388,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       }
       sprintDustTimers.fill(0);
       roleFxCooldowns.fill(0);
+      agentBounceTimers.fill(0);
+      prevThrowInReleaseMask = 0;
       for (let s = 0; s < afterimageSlots.length; s += 1) {
         afterimageSlots[s].active = false;
       }
@@ -1417,7 +1424,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         skillGuideState.active = false;
         skillGuideState.points.length = 0;
         cameraState.trauma = 0;
-        hitStopRemaining = 0;
+        renderImpactFlashTimer = 0;
+        agentBounceTimers.fill(0);
+        prevThrowInReleaseMask = 0;
         oneTwoFlashTimer = 0;
         syncEdgeTrackersToSim(sim);
         return;
@@ -1456,7 +1465,6 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 count: 5,
                 speedMult: curSpeed,
               });
-              addCameraTrauma(cameraState, 0.26, curSpeed);
             } else if (ag.spriteAction === 'pass_kick' || ag.spriteAction === 'power_kick') {
               fxPool.spawn({
                 kind: 'puff_cloud',
@@ -1477,6 +1485,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 sizeMult: ag.spriteAction === 'power_kick' ? 0.84 : 0.62,
                 speedMult: curSpeed,
               });
+              if (ag.spriteAction === 'power_kick') {
+                agentBounceTimers[flatIdx] = 0.12;
+              }
             } else if (ag.spriteAction === 'skill_spin') {
               fxPool.spawn({
                 kind: 'spin_arc',
@@ -1494,6 +1505,47 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 count: 3,
                 speedMult: curSpeed,
               });
+              fxPool.spawn({
+                kind: 'speed_lines',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.facingAngle,
+                speedMult: curSpeed,
+              });
+            } else if (
+              ag.spriteAction === 'skill_feint' ||
+              ag.spriteAction === 'skill_stepover'
+            ) {
+              fxPool.spawn({
+                kind: 'speed_lines',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.facingAngle,
+                speedMult: curSpeed,
+              });
+            } else if (ag.spriteAction === 'header_jump') {
+              agentBounceTimers[flatIdx] = 0.12;
+              fxPool.spawn({
+                kind: 'air_ring',
+                x: ag.x,
+                y: ag.y,
+                z: 0.08,
+                speedMult: curSpeed,
+              });
+            } else if (ag.spriteAction === 'volley_kick') {
+              agentBounceTimers[flatIdx] = 0.12;
+            } else if (ag.spriteAction === 'gk_dive') {
+              agentBounceTimers[flatIdx] = 0.12;
+              fxPool.spawn({
+                kind: 'puff_cloud',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.heading + Math.PI,
+                count: 3,
+                speedMult: curSpeed,
+              });
+            } else if (ag.spriteAction === 'celebrate') {
+              agentBounceTimers[flatIdx] = 0.12;
             } else if (ag.spriteAction === 'duel_clash') {
               fxPool.spawn({
                 kind: 'duel_spark',
@@ -1510,9 +1562,27 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 count: 3,
                 speedMult: curSpeed,
               });
-              addCameraTrauma(cameraState, 0.20, curSpeed);
             }
             prevAgentActions[flatIdx] = ag.spriteAction;
+          }
+
+          if (ag.spriteAction === 'throw_in') {
+            const bit = 1 << flatIdx;
+            if (
+              (prevThrowInReleaseMask & bit) === 0 &&
+              resolveThrowInLocalFrame(ag.spriteAnimTimer) >= THROW_IN_RELEASE_FRAME
+            ) {
+              prevThrowInReleaseMask |= bit;
+              fxPool.spawn({
+                kind: 'air_ring',
+                x: ag.x + Math.cos(ag.facingAngle) * 0.008,
+                y: ag.y + Math.sin(ag.facingAngle) * 0.008,
+                z: 0.24,
+                speedMult: curSpeed,
+              });
+            }
+          } else {
+            prevThrowInReleaseMask &= ~(1 << flatIdx);
           }
 
           if (ag.fxCue !== prevAgentFxCues[flatIdx]) {
@@ -1753,8 +1823,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       ballFxTrailTimer = Math.max(0, ballFxTrailTimer - stepDt);
       const ballSpeedAngle = Math.atan2(sim.ball.vy, sim.ball.vx);
 
-      // v12.33 shot strike burst: kick arc (volley: bigger arc + volley spark, header: shock +
-      // white spark at the ball height) + the style trail + a comet tail, once per strike
+      // v12.36 shot strike burst: kick arc (volley/header extras + style trail + comet tail) + render-only micro shake
       if (sim.shotStrikeSeq !== prevShotStrikeSeq) {
         prevShotStrikeSeq = sim.shotStrikeSeq;
         const burst = resolveShotImpactFxBurst(sim.ball.shotStyle, sim.lastShotAirborne);
@@ -1771,6 +1840,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ttl: fx.ttl,
             speedMult: curSpeed,
           });
+        }
+        if (
+          sim.ball.shotStyle === 'power_drive' ||
+          sim.ball.shotStyle === 'knuckleball' ||
+          sim.ball.shotStyle === 'first_time_volley' ||
+          sim.ball.shotStyle === 'power_header'
+        ) {
+          triggerMicroCameraShake(cameraState, 'power_shot', curSpeed);
+          renderImpactFlashTimer = 0.052;
         }
       }
 
@@ -1827,11 +1905,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               sim.ball.shotStyle === 'first_time_volley' ||
               sim.ball.shotStyle === 'power_header')
           ) {
-            addCameraTrauma(cameraState, 0.50, curSpeed);
-            if (curSpeed === 1 && hitStopCooldown <= 0) {
-              hitStopRemaining = 0.038;
-              hitStopCooldown = 0.24;
-            }
+            triggerMicroCameraShake(cameraState, 'power_shot', curSpeed);
+            renderImpactFlashTimer = 0.052;
           }
         }
         prevBallFxCue = sim.ball.fxCue;
@@ -1868,7 +1943,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             sim.director.shotStyle === 'first_time_volley' ||
             sim.director.shotStyle === 'power_header')
         ) {
-          addCameraTrauma(cameraState, 0.50, curSpeed);
+          triggerMicroCameraShake(cameraState, 'power_shot', curSpeed);
           fxPool.spawnFromCue('volley_spark', {
             x: sim.ball.x,
             y: sim.ball.y,
@@ -1876,10 +1951,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             angle: ballSpeedAngle,
             speedMult: curSpeed,
           });
-          if (curSpeed === 1 && hitStopCooldown <= 0) {
-            hitStopRemaining = 0.038;
-            hitStopCooldown = 0.24;
-          }
+          renderImpactFlashTimer = 0.052;
         }
       }
 
@@ -1893,18 +1965,57 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           crowdExcitement,
           sim.director?.outcome === 'goal' ? 1 : sim.director?.outcome === 'save' ? 0.8 : 0.6,
         );
-        if (sim.director?.outcome === 'woodwork') {
-          addCameraTrauma(cameraState, 0.82, curSpeed);
-          if (curSpeed === 1 && hitStopCooldown <= 0) {
-            hitStopRemaining = 0.048;
-            hitStopCooldown = 0.28;
-          }
+        if (sim.director?.outcome === 'save') {
+          fxPool.spawn({
+            kind: 'save_starburst',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: sim.ball.z,
+            speedMult: curSpeed,
+          });
+          fxPool.spawn({
+            kind: 'impact_flash',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: sim.ball.z,
+            speedMult: curSpeed,
+          });
+          triggerMicroCameraShake(cameraState, 'gk_save', curSpeed);
+          renderImpactFlashTimer = 0.052;
+        } else if (sim.director?.outcome === 'woodwork') {
+          fxPool.spawn({
+            kind: 'woodwork_spark',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: sim.ball.z,
+            speedMult: curSpeed,
+          });
+          fxPool.spawn({
+            kind: 'impact_flash',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: sim.ball.z,
+            speedMult: curSpeed,
+          });
+          triggerMicroCameraShake(cameraState, 'woodwork', curSpeed);
+          renderImpactFlashTimer = 0.056;
         } else if (sim.director?.outcome === 'goal') {
-          addCameraTrauma(cameraState, 0.95, curSpeed);
-          if (curSpeed === 1 && hitStopCooldown <= 0) {
-            hitStopRemaining = 0.052;
-            hitStopCooldown = 0.30;
-          }
+          fxPool.spawn({
+            kind: 'goal_confetti',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: Math.max(0.08, sim.ball.z),
+            speedMult: curSpeed,
+          });
+          fxPool.spawn({
+            kind: 'impact_flash',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: Math.max(0.08, sim.ball.z),
+            speedMult: curSpeed,
+          });
+          triggerMicroCameraShake(cameraState, 'goal', curSpeed);
+          renderImpactFlashTimer = 0.06;
         }
       } else if (!revealKey) {
         prevRevealTraumaKey = '';
@@ -2219,7 +2330,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         const wasPixel = isPixelBroadcastMode(prevTrackedViewMode);
         const nowPixel = isPixelBroadcastMode(curViewMode);
         prevTrackedViewMode = curViewMode;
-        hitStopRemaining = 0;
+        renderImpactFlashTimer = 0;
         if (nowPixel && !wasPixel) {
           const bWorld = pitchNormToWorldNorm(sim.ball.x, sim.ball.y);
           resetPitchCamera(
@@ -2239,8 +2350,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
       }
 
-      if (curSpeed !== 1 || !isPixelBroadcastMode(curViewMode)) {
-        hitStopRemaining = 0;
+      if (curSpeed === 4 || !isPixelBroadcastMode(curViewMode)) {
+        renderImpactFlashTimer = 0;
+        agentBounceTimers.fill(0);
       }
 
       const isLiveRunning =
@@ -2254,7 +2366,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       dirty = false;
 
       if (isLiveRunning) {
-        hitStopCooldown = Math.max(0, hitStopCooldown - frameDelta);
+        renderImpactFlashTimer = Math.max(0, renderImpactFlashTimer - frameDelta);
+        for (let bi = 0; bi < agentBounceTimers.length; bi += 1) {
+          if (agentBounceTimers[bi] > 0) {
+            agentBounceTimers[bi] = Math.max(0, agentBounceTimers[bi] - frameDelta);
+          }
+        }
         oneTwoFlashTimer = Math.max(0, oneTwoFlashTimer - frameDelta);
         if (skillGuideState.active && !sim.activeSkillMove) {
           skillGuideState.fadeTtl = Math.max(0, skillGuideState.fadeTtl - frameDelta);
@@ -2275,13 +2392,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
       // Glenn Fiedler Fixed-Timestep Accumulator:
       // 1x / 2x / 4x multiplies ONLY time accumulation -> ZERO skipped physics ticks!
-      // 1x skill/shot 0.86x slow-mo and render hit-stop scale only time accumulation without altering FIXED_DT.
+      // All v12.36 hit-flash / bounce / shake effects live strictly on the render layer.
       let revealedThisFrame = false;
-      const inRenderHitStop =
-        isPixelBroadcastMode(curViewMode) && curSpeed === 1 && hitStopRemaining > 0;
-      if (isLiveRunning && !sim.completed && inRenderHitStop) {
-        hitStopRemaining = Math.max(0, hitStopRemaining - frameDelta);
-      } else if (isLiveRunning && !sim.completed) {
+      if (isLiveRunning && !sim.completed) {
         const visualPaceMult =
           isPixelBroadcastMode(curViewMode) &&
           curSpeed === 1 &&
@@ -2604,6 +2717,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.moveTo(p0.x, p0.y);
           ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
           ctx.stroke();
+          if (sim.passArc.targetRing || Math.hypot(p2.x - p0.x, p2.y - p0.y) > 95 * proj.pixelScale) {
+            const dot = Math.max(2, Math.round(2 * proj.pixelScale));
+            ctx.fillStyle = sim.passArc.targetRing ? '#67e8f9' : sim.passArc.color;
+            ctx.globalAlpha = Math.min(0.9, sim.passArc.alpha + 0.18);
+            for (const t of [0.16, 0.34, 0.52, 0.70, 0.86]) {
+              const mt = 1 - t;
+              const qx = mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x;
+              const qy = mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y;
+              ctx.fillRect(Math.round(qx - dot * 0.5), Math.round(qy - dot * 0.5), dot, dot);
+            }
+          }
           if (sim.passArc.targetRing) {
             // v12.33 through-ball landing ring: cyan / emerald pulse until the ball arrives
             const pulse = 0.5 + 0.5 * Math.sin(sim.simTime * 9);
@@ -3268,13 +3392,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               curSpeed,
               skillMoveForActor,
             );
+            const bounceT = agentBounceTimers[flatIdx];
+            const bounceLiftPx =
+              curSpeed !== 4 && bounceT > 0
+                ? Math.round(Math.sin((bounceT / 0.12) * Math.PI) * 1.4 * proj.pixelScale)
+                : 0;
             drawBakedPitchSpriteFrame(
               ctx,
               entry,
               resolvedFrame.frameIndex,
               resolvedFrame.row,
               footX,
-              footY,
+              footY - bounceLiftPx,
               agentSpriteScale,
             );
 
@@ -3580,6 +3709,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             },
             proj.pixelScale,
           );
+          if (renderImpactFlashTimer > 0) {
+            ctx.save();
+            const flashAlpha = Math.min(0.14, (renderImpactFlashTimer / 0.06) * 0.14);
+            ctx.fillStyle = `rgba(255, 251, 235, ${flashAlpha.toFixed(3)})`;
+            ctx.fillRect(0, 0, width, height);
+            ctx.restore();
+          }
         }
 
         applyStadiumLightingPass(

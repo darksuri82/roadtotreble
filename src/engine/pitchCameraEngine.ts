@@ -15,8 +15,8 @@ export const CAMERA_LOOKAHEAD_MAX_RADIUS = 0.11;
 export const CAMERA_LOOKAHEAD_RATE = 5.0;
 export const CAMERA_SCALE_RATE = 4.2;
 export const CAMERA_FRAMING_BLEND = 0.35;
-export const CAMERA_SHAKE_DECAY_RATE = 2.2;
-export const CAMERA_SHAKE_MAX_OFFSET_PX = 10.5;
+export const CAMERA_SHAKE_DECAY_RATE = 4.2;
+export const CAMERA_SHAKE_MAX_OFFSET_PX = 4.0;
 
 export type PitchCameraSpeedMult = 1 | 2 | 4;
 export type PitchCameraMode = 'wide_tv' | 'action_zoom';
@@ -231,6 +231,24 @@ export function addCameraTrauma(
     return;
   }
   cam.trauma = clamp(cam.trauma + Math.max(0, amount), 0, 1);
+}
+
+export type PitchMicroShakeKind = 'power_shot' | 'gk_save' | 'woodwork' | 'goal';
+
+const MICRO_SHAKE_TRAUMA: Readonly<Record<PitchMicroShakeKind, number>> = {
+  power_shot: 0.72,
+  gk_save: 0.76,
+  woodwork: 0.86,
+  goal: 0.98,
+};
+
+/** v12.36 render-only key-moment damped micro shake (zero shake in regular duels/tackles or at 4x). */
+export function triggerMicroCameraShake(
+  cam: PitchCameraState,
+  kind: PitchMicroShakeKind,
+  speedMult: PitchCameraSpeedMult,
+): void {
+  addCameraTrauma(cam, MICRO_SHAKE_TRAUMA[kind], speedMult);
 }
 
 function clampCameraCenterToBounds(

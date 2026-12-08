@@ -246,16 +246,16 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(insideBoxTargets).toBeLessThanOrEqual(4);
   });
 
-  it('2. eliminates shield_scan head-snap (4f single stable view), enforces locomotion hysteresis, widened facing deadband, and unified timer rate', () => {
-    // v12.31.0 frame budget (102f): locomotion 8f, jockey/feint/stepover 6f, duel 4f
+  it('2. eliminates shield_scan head-snap (6f single stable view), enforces locomotion hysteresis, widened facing deadband, and unified timer rate', () => {
+    // v12.36.0 frame budget (146f): 13x8f + 7x6f
     expect(PITCH_SPRITE_ACTION_SPECS.jog.frameCount).toBe(8);
     expect(PITCH_SPRITE_ACTION_SPECS.sprint.frameCount).toBe(8);
     expect(PITCH_SPRITE_ACTION_SPECS.dribble_run.frameCount).toBe(8);
-    expect(PITCH_SPRITE_ACTION_SPECS.shield_scan.frameCount).toBe(4);
-    expect(PITCH_SPRITE_ACTION_SPECS.jockey_defend.frameCount).toBe(6);
-    expect(PITCH_SPRITE_ACTION_SPECS.skill_stepover.frameCount).toBe(6);
-    expect(PITCH_SPRITE_ACTION_SPECS.skill_feint.frameCount).toBe(6);
-    expect(PITCH_SPRITE_ACTION_SPECS.duel_clash.frameCount).toBe(4);
+    expect(PITCH_SPRITE_ACTION_SPECS.shield_scan.frameCount).toBe(6);
+    expect(PITCH_SPRITE_ACTION_SPECS.jockey_defend.frameCount).toBe(8);
+    expect(PITCH_SPRITE_ACTION_SPECS.skill_stepover.frameCount).toBe(8);
+    expect(PITCH_SPRITE_ACTION_SPECS.skill_feint.frameCount).toBe(8);
+    expect(PITCH_SPRITE_ACTION_SPECS.duel_clash.frameCount).toBe(6);
 
     // No head-snap: every shield_scan frame keeps one stable head view
     const shieldViews = new Set(PITCH_SPRITE_ACTION_SPECS.shield_scan.frames.map((f) => f.headView));
@@ -309,13 +309,13 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(agent.facingRight).toBe(true);
   });
 
-  it('3. sprite sheet geometry (v12.33.0: 52x52 2.2-head SD, 115f) keeps cool slate-blue 4-tone shadows on bright/white kits', () => {
+  it('3. sprite sheet geometry (v12.36.0: 52x52 hero SD, 146f) keeps cool slate-blue 4-tone shadows on bright/white kits', () => {
     expect(PITCH_SPRITE_CELL_W).toBe(52);
     expect(PITCH_SPRITE_CELL_H).toBe(52);
     expect(PITCH_SPRITE_CENTER_X).toBe(26);
     expect(PITCH_SPRITE_FOOT_Y).toBe(47);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
-    expect(PITCH_SPRITE_STRIP_W).toBe(5980);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
+    expect(PITCH_SPRITE_STRIP_W).toBe(7592);
     expect(PITCH_SPRITE_STRIP_H).toBe(104);
 
     expect(computeHexLuminance('#ffffff')).toBeGreaterThan(0.8);
@@ -385,13 +385,13 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     }
   });
 
-  it('5. enhances 2x viewing polish (v12.34.0: 24Hz cap, skill guide, live stadium details) and preserves 1x:2x:4x determinism', () => {
+  it('5. enhances 2x viewing polish (v12.36.0: 28Hz cap, skill guide, live stadium details) and preserves 1x:2x:4x determinism', () => {
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       2,
     );
     expect(run2x.effectiveHz).toBeGreaterThan(12);
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(24);
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(28);
 
     const cam = createPitchCameraState(0.5, 0.5, 1, 'wide_tv');
     const proj = computeCameraProjection(cam, 960, 520);

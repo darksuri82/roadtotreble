@@ -5,6 +5,26 @@
 
 ---
 
+## v12.36.0 — 16비트 히어로 SD 도트(`52×52`) · 실존 외형 기반 입체 코/4종 표정 · 전 20동작 146프레임(2배속 `28Hz`) · 주요 장면 픽셀 VFX & 렌더 전용 타격감
+
+> 롤백: 로컬 백업 브랜치 `backup-before-v1236` (`e3155f1`, `v12.35.0`) · `52×52` SD(`cx 26`, `footY 47`, 1-연결) · 실존 외형 DB 100% 보존(14헤어·8머리색·5눈매·4수염 161명·6피부·S/M/L `L < M < S`) · 순수 물리 강체 공 · 22명 자율 판단 · 세트피스 소유권 · 내 팀 하늘색 표시 · 브로드캐스트 리본 · `1x:2x:4x` 결정론 & `v1143Pitch2dGoalSync` 유지. `clubhouseCharacterSprites.ts` · `beards.ts` · `pitchSkillBallPhysics.ts` · `pitchSimEngine.ts` · `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx` `backdrop-blur`/`zoom:` 0건.
+
+- **1. 16비트 히어로 SD 비율 & 실존 DB 고증 얼굴 (`pitchSdSpriteRig.ts`, `types/appearance.ts`, `.agent/skills/pixel-2d-football-sim/SKILL.md`)**:
+  - `SD_HEAD_W 20` × `SD_HEAD_H 17` 1.95~2.05등신 히어로 SD 비율, `SD_TIER_METRICS`(`S/M/L` 체급 및 `header_jump` 포함 전 프레임 `L < M < S`), 턱-목 1px 경계 음영(`castLayerShadows`), 4톤 휴시프트 피부(`PLAYER_SKIN_PALETTES[1..6]`) · 묵직한 축구화 바닥 디테일.
+  - 레퍼런스 뾰족머리·파란 눈 획일화를 엄금하고 실제 선수 DB 14종 헤어(`HAIR_DEFS` + `dyed_highlight`) · 8종 머리색(`PITCH_HAIR_CONTRAST`) · 5종 눈매(`SD_EYE_BITMAPS`, 정면 2px 좁은 간격 + 자연 축구선수 눈동자 톤 + 순백 캐치라이트) · 4종 수염(입 영역 프레이밍 유지) 100% 고증.
+  - 정면·3/4·완전 측면 `1px` 돌출 코(`paintSdNoseAndMouth`, 외곽선 검정 금지) + 동작 연동 4종 표정 `SdFaceMood`(`confident`·`determined`·`shout`·`joy`).
+- **2. 전 20동작 146프레임 풀 보간 & 2배속 `28Hz` (`pitchSdSpriteRig.ts`, `pitchPixelSprites.ts`, `pitchRestartEngine.ts`)**:
+  - 13종 8프레임 + 7종 6프레임 = `146`프레임(`7592×104` 2행 스트립), 모든 인접 프레임 1px+ 고유 실루엣 보장(`idle`/`gk_ready` 포함).
+  - 예비동작 → 스미어(`pass_kick#2`, `power_kick#3`, `volley_kick#3`) → 팔로우스루 + `hairLag` 2차 흔들림 + 대칭 정면 셰이딩 + `throw_in` 6f(`0.56s`, 3f 릴리스).
+  - `PITCH_SPRITE_MAX_HZ_NORMAL 28` · `PITCH_LOCOMOTION_PHASE_SCALE[2] = 7 / 12` · 8프레임 `skill_feint` 단계 매핑.
+- **3. 주요 장면 픽셀 VFX & 렌더 전용 타격감 (`pitchPixelSprites.ts`, `pitchCameraEngine.ts`, `PitchMatch2D.tsx`)**:
+  - `PITCH_FIELD_FX_KINDS` 6종 신설(`save_starburst` · `speed_lines` · `air_ring` · `goal_confetti` · `impact_flash` · `woodwork_spark`) + 키/롱 패스 픽셀 점선 궤적 + `PITCH_FX_2X_CRITICAL_KINDS` 확장.
+  - `pitchCameraEngine.ts`: `CAMERA_SHAKE_DECAY_RATE 4.2` · `CAMERA_SHAKE_MAX_OFFSET_PX 4.0` · `triggerMicroCameraShake` (`goal`/`woodwork`/`power_shot`/`save` 전용, 일반 태클/경합/4x 미작동).
+  - `PitchMatch2D.tsx`: 렌더 전용 `renderImpactFlashTimer` 및 `agentBounceTimers`(`bounceLiftPx`), `stepPitchSim` `dt` 무수정으로 `1x:2x:4x` 결정론 100% 유지.
+- **4. 테스트·문서**: `v1236JrpgSdCraftMotionsAndVfx.test.ts`(7건) 신설 및 레거시 스프라이트 규격 테스트(146f / 7592px / 28Hz) · 릴리스 노트 5종(`patchNotes.ts` · `WhatsNewModal.tsx` v12.32.0~v12.36.0 · `SystemGuideModal.tsx` · `CHANGELOG.md` · `PROJECT_HANDOFF.md`) 동기화. 전체 `npm run lint` · `npm run build` · `npm run test` **134 파일 · 793 테스트 통과**.
+
+---
+
 ## v12.35.0 — 순수 물리 강체 공 · 22명 자율 판단(통합 유틸리티 중재) · 세트피스 소유권 정리 · 하늘색 내 팀 표시 & 고명도 킷 충돌 · 브로드캐스트 리본/휘슬 호흡 · 옐로카드 컷 · 골 세리머니
 
 > 롤백: 로컬 백업 브랜치 `backup-before-v1235` (`f6ccf87`, `v12.34.0`) · `52×52` SD(`cx 26`, `footY 47`, 1-연결) · 수염 DB 161명 · 24Hz `animPhase` 보행 · `16×16` 8프레임 공 · 개인기 8종 · `1280×624` 경기장 · `speedBoost <= 1.32` · `matchEngine` 확정 스코어 = 2D 스코어 · `1x:2x:4x` 결정론 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · 언마운트 시 오프스크린 캔버스 해제 유지. `clubhouseCharacterSprites.ts` · `pitchSdSpriteRig.ts` · `data/appearances/beards.ts` 미수정. `PitchMatch2D.tsx` · `LiveMatchBroadcast.tsx`에 `backdrop-blur` / `zoom:` 0건.

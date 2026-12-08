@@ -294,10 +294,10 @@ describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
     expect(countDifferentPixels(dark, blonde)).toBeGreaterThan(20);
   });
 
-  it('6. throw_in is a 5-frame grounded strip and the sheet holds 115 frames', () => {
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
+  it('6. throw_in is a 6-frame grounded strip and the sheet holds 146 frames', () => {
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
     const frames = PITCH_SPRITE_FRAMES.filter((f) => f.action === 'throw_in');
-    expect(frames.length).toBe(5);
+    expect(frames.length).toBe(6);
     const appearance = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
     const hashes = new Set<number>();
     for (const f of frames) {

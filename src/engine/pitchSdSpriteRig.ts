@@ -23,6 +23,8 @@ export const SD_SPRITE_CELL = 52;
 export const SD_SPRITE_CENTER_X = 26;
 export const SD_SPRITE_FOOT_Y = 47;
 export const SD_SPRITE_OUTLINE = '#1e1a26';
+export const SD_HEAD_W = 20;
+export const SD_HEAD_H = 17;
 
 const DEG = Math.PI / 180;
 const BUF_BASE_Y = 58; // pelvis row inside the working buffer before grounding
@@ -47,6 +49,36 @@ export interface SdArmPose {
 }
 
 export type SdEyeMood = 'normal' | 'joy' | 'focus';
+export type SdFaceMood = 'confident' | 'determined' | 'shout' | 'joy';
+
+/** Maps each action + local frame index onto the 4 JRPG facial expressions. */
+export function resolveActionFaceMood(action: PitchSpriteAction, localFrame = 0): SdFaceMood {
+  switch (action) {
+    case 'celebrate':
+      return 'joy';
+    case 'power_kick':
+    case 'volley_kick':
+    case 'header_jump':
+      return localFrame >= 2 && localFrame <= 5 ? 'shout' : 'determined';
+    case 'duel_clash':
+      return localFrame >= 1 && localFrame <= 4 ? 'shout' : 'determined';
+    case 'slide_tackle':
+    case 'gk_dive':
+      return localFrame >= 2 && localFrame <= 6 ? 'shout' : 'determined';
+    case 'call_for_ball':
+      return localFrame >= 1 && localFrame <= 4 ? 'shout' : 'confident';
+    case 'sprint':
+    case 'jockey_defend':
+    case 'shield_scan':
+    case 'skill_spin':
+    case 'skill_feint':
+    case 'skill_stepover':
+    case 'throw_in':
+      return 'determined';
+    default:
+      return 'confident';
+  }
+}
 
 export interface SdPose {
   /** Body yaw in degrees. 0 = facing right, 90 = facing camera, 180 = left, 270 = away. */
@@ -79,6 +111,7 @@ export interface SdPose {
   readonly armR: SdArmPose;
   readonly armL: SdArmPose;
   readonly mood?: SdEyeMood;
+  readonly faceMood?: SdFaceMood;
   /**
    * v12.34 smear frame: the named leg sweeps in from this previous hip / knee pose, drawn as a
    * tapering arc behind the boot on the strike frame of a kick.
@@ -112,63 +145,63 @@ export interface SdTierMetrics {
 export const SD_TIER_METRICS: Readonly<Record<PlayerHeightTier, SdTierMetrics>> = {
   S: {
     tier: 'S',
-    thigh: 4.4,
-    shin: 4.3,
-    spine: 8.4,
-    headOffset: 6.9,
-    shoulderHalf: 5.6,
-    hipHalf: 2.5,
-    upperArm: 3.3,
-    foreArm: 3.1,
-    chestA: 5.9,
-    chestB: 3.8,
-    waistA: 5.1,
-    shortsA: 5.4,
-    armR: 1.55,
-    thighR: 2.05,
-    shinR: 1.7,
-    headRx: 8.2,
-    headRy: 7.8,
+    thigh: 4.3,
+    shin: 4.2,
+    spine: 8.1,
+    headOffset: 7.4,
+    shoulderHalf: 6.0,
+    hipHalf: 2.7,
+    upperArm: 3.4,
+    foreArm: 3.2,
+    chestA: 6.3,
+    chestB: 4.0,
+    waistA: 5.4,
+    shortsA: 5.7,
+    armR: 1.65,
+    thighR: 2.2,
+    shinR: 1.85,
+    headRx: 9.5,
+    headRy: 8.5,
   },
   M: {
     tier: 'M',
     thigh: 5.1,
     shin: 4.9,
-    spine: 9.6,
-    headOffset: 7.0,
-    shoulderHalf: 5.9,
-    hipHalf: 2.6,
-    upperArm: 3.6,
-    foreArm: 3.4,
-    chestA: 6.3,
-    chestB: 4.0,
-    waistA: 5.3,
-    shortsA: 5.6,
-    armR: 1.6,
-    thighR: 2.15,
-    shinR: 1.75,
-    headRx: 8.2,
-    headRy: 7.8,
+    spine: 9.3,
+    headOffset: 7.4,
+    shoulderHalf: 6.3,
+    hipHalf: 2.85,
+    upperArm: 3.7,
+    foreArm: 3.5,
+    chestA: 6.7,
+    chestB: 4.2,
+    waistA: 5.7,
+    shortsA: 6.0,
+    armR: 1.75,
+    thighR: 2.3,
+    shinR: 1.9,
+    headRx: 9.5,
+    headRy: 8.5,
   },
   L: {
     tier: 'L',
-    thigh: 5.9,
+    thigh: 6.0,
     shin: 5.8,
     spine: 10.8,
-    headOffset: 7.0,
-    shoulderHalf: 6.3,
-    hipHalf: 2.8,
+    headOffset: 7.4,
+    shoulderHalf: 6.6,
+    hipHalf: 3.0,
     upperArm: 4.0,
     foreArm: 3.8,
-    chestA: 6.7,
-    chestB: 4.2,
-    waistA: 5.6,
-    shortsA: 5.9,
-    armR: 1.7,
-    thighR: 2.3,
-    shinR: 1.85,
-    headRx: 8.2,
-    headRy: 7.8,
+    chestA: 7.1,
+    chestB: 4.4,
+    waistA: 6.0,
+    shortsA: 6.3,
+    armR: 1.85,
+    thighR: 2.45,
+    shinR: 2.0,
+    headRx: 9.5,
+    headRy: 8.5,
   },
 };
 
@@ -208,6 +241,11 @@ export interface SdPaintPalette {
   /** v12.33 iris tone (eye body next to the pupil) and upper lid / lash line. */
   readonly iris?: string;
   readonly lash?: string;
+  /** v12.36 lower-iris gleam and warm facial mouth tones (zero dark black outlines on mouth). */
+  readonly eyeGleam?: string;
+  readonly lipTone?: string;
+  readonly mouthInside?: string;
+  readonly teeth?: string;
 }
 
 /** v12.33 face silhouette (chosen from the height tier + a player-id hash, pitch sprites only). */
@@ -523,13 +561,17 @@ function castLayerShadows(B: SdLayerBuffer): void {
       for (const j of [right, below]) {
         const lb = B.layer[j];
         if (lb === 0 || lb >= la || lb === L_SMEAR || B.lock[j]) continue;
-        if (isHeadLayer(la) && isHeadLayer(lb)) continue;
+        if (isHeadLayer(la) && isHeadLayer(lb)) {
+          if (la === L_HEAD && lb === L_NECK && j === below) marks[j] = 2;
+          continue;
+        }
         marks[j] = 1;
       }
     }
   }
   for (let i = 0; i < BUF_N; i += 1) {
-    if (marks[i] && B.tone[i] < TONE_DEEP) B.tone[i] += 1;
+    if (marks[i] === 2) B.tone[i] = TONE_DEEP;
+    else if (marks[i] === 1 && B.tone[i] < TONE_DEEP) B.tone[i] += 1;
   }
 }
 
@@ -622,11 +664,11 @@ function drawTaperedPixelLimb(
 
 type HeadBaseView = 'front' | 'q' | 'side' | 'bq' | 'back';
 
-const HEAD_W = 18;
-const HEAD_H = 16;
-const HG_W = 40;
-const HG_H = 46;
-const HG_OX = 11;
+const HEAD_W = SD_HEAD_W;
+const HEAD_H = SD_HEAD_H;
+const HG_W = 44;
+const HG_H = 48;
+const HG_OX = 12;
 const HG_OY = 12;
 
 const K_SKIN = 1;
@@ -636,47 +678,47 @@ const K_BEARD = 4;
 
 type RowSpan = readonly [number, number];
 
-/** Skull silhouettes (18 x 16) as inclusive row spans; right-facing for q / side / bq. */
+/** Skull silhouettes (20 x 17) as inclusive row spans; right-facing for q / side / bq (with 1px side nose). */
 const SKULL_SPANS: Readonly<Record<HeadBaseView, readonly RowSpan[]>> = {
   front: [
-    [4, 13], [2, 15], [1, 16], [0, 17], [0, 17], [0, 17], [0, 17], [0, 17],
-    [0, 17], [0, 17], [0, 17], [0, 17], [1, 16], [2, 15], [3, 14], [5, 12],
+    [5, 14], [3, 16], [2, 17], [1, 18], [0, 19], [0, 19], [0, 19], [0, 19],
+    [0, 19], [0, 19], [0, 19], [0, 19], [1, 18], [2, 17], [3, 16], [5, 14], [7, 12],
   ],
   q: [
-    [4, 12], [2, 14], [1, 15], [0, 16], [0, 17], [0, 17], [0, 17], [0, 17],
-    [0, 17], [0, 17], [0, 17], [0, 17], [1, 17], [2, 16], [4, 15], [6, 14],
+    [5, 13], [3, 15], [2, 17], [1, 18], [0, 18], [0, 19], [0, 19], [0, 19],
+    [0, 19], [0, 19], [0, 19], [0, 19], [1, 19], [2, 18], [3, 17], [5, 15], [7, 14],
   ],
   side: [
-    [4, 12], [2, 13], [1, 14], [0, 15], [0, 16], [0, 16], [0, 16], [0, 16],
-    [0, 16], [0, 16], [0, 16], [0, 16], [1, 15], [3, 15], [5, 14], [7, 13],
+    [4, 13], [2, 15], [1, 16], [0, 17], [0, 18], [0, 18], [0, 18], [0, 18],
+    [0, 18], [0, 18], [0, 19], [0, 18], [1, 18], [2, 17], [3, 17], [5, 15], [8, 13],
   ],
   bq: [
-    [4, 12], [2, 14], [1, 15], [0, 16], [0, 17], [0, 17], [0, 17], [0, 17],
-    [0, 17], [0, 17], [0, 17], [0, 17], [1, 17], [2, 16], [3, 14], [5, 12],
+    [5, 13], [3, 15], [2, 17], [1, 18], [0, 19], [0, 19], [0, 19], [0, 19],
+    [0, 19], [0, 19], [0, 19], [0, 19], [1, 19], [2, 18], [3, 16], [5, 14], [7, 13],
   ],
   back: [
-    [4, 13], [2, 15], [1, 16], [0, 17], [0, 17], [0, 17], [0, 17], [0, 17],
-    [0, 17], [0, 17], [0, 17], [0, 17], [1, 16], [2, 15], [3, 14], [5, 12],
+    [5, 14], [3, 16], [2, 17], [1, 18], [0, 19], [0, 19], [0, 19], [0, 19],
+    [0, 19], [0, 19], [0, 19], [0, 19], [1, 18], [2, 17], [3, 16], [5, 14], [7, 12],
   ],
 };
 
 export interface EyeBitmap {
   /** Skull row of the top eye row. */
   readonly top: number;
-  /** Near / left eye rows, outer side first: W white, w soft white, P pupil, C catchlight, I iris, L lash. */
+  /** Near / left eye rows, outer side first: W white, w soft white, P pupil, C catchlight, I iris, G lower gleam, L lash. */
   readonly rows: readonly string[];
   /** Brow rows above the eye (row offsets relative to `top`), B = brow pixel. */
   readonly brow: readonly (readonly [number, string])[];
   readonly blush?: boolean;
 }
 
-/** v12.34 flat integer eye bitmaps (clubhouse eye DNA): 3px wide, 2-4px tall, catchlight top-left. */
+/** v12.36 bright 16-bit JRPG footballer eyes: tight 2px front gap, crisp sclera + deep pupil + top-left catchlight + lower gleam. */
 export const SD_EYE_BITMAPS: Readonly<Record<PlayerEyeStyleId, EyeBitmap>> = {
-  normal: { top: 7, rows: ['WCP', 'WPP', 'wPI'], brow: [[-2, 'BBB']] },
-  sharp: { top: 7, rows: ['WCP', 'wPP'], brow: [[-2, 'BB.'], [-1, '..B']] },
-  gentle: { top: 7, rows: ['WCP', 'WPP', 'WPI'], brow: [[-3, '.BB'], [-2, 'B..']], blush: true },
-  narrow: { top: 8, rows: ['LLL', 'WCP'], brow: [[-2, 'BBB']] },
-  wide: { top: 6, rows: ['WCP', 'WPP', 'WPP', 'WPI'], brow: [[-2, 'BBB']] },
+  normal: { top: 6, rows: ['WCP', 'WPP', 'WPI', 'wIG'], brow: [[-1, 'BBB']] },
+  wide: { top: 6, rows: ['WCPP', 'WPPP', 'WPIG', 'wIIw'], brow: [[-1, '.BBB']] },
+  gentle: { top: 6, rows: ['WCP', 'WPP', 'WPI', 'wIG'], brow: [[-2, '..B'], [-1, 'BB.']], blush: true },
+  sharp: { top: 7, rows: ['WCPP', 'WPPI', 'wIGw'], brow: [[-2, 'B...'], [-1, '.BBB']] },
+  narrow: { top: 8, rows: ['WCPP', 'wPIG'], brow: [[-1, 'BBBB']] },
 };
 
 interface HairDef {
@@ -685,11 +727,11 @@ interface HairDef {
   readonly back: number;
   readonly front?: number;
   readonly flat?: boolean;
-  /** First skin row per skull column (front view, 18 columns). */
+  /** First skin row per skull column (front view, 20 columns). */
   readonly F: readonly number[];
-  /** First skin row for the face columns 7..17 of the three-quarter view. */
+  /** First skin row for the face columns 8..19 of the three-quarter view (12 columns). */
   readonly Q: readonly number[];
-  /** First skin row for the face columns 10..16 of the side view. */
+  /** First skin row for the face columns 11..19 of the side view (9 columns). */
   readonly S: readonly number[];
   readonly sb: number;
   readonly nape: number;
@@ -698,100 +740,100 @@ interface HairDef {
   readonly spikes?: readonly number[];
 }
 
-/** v12.34 hand-tuned hairline / volume tables for the 14 hairstyles. */
+/** v12.36 authentic 14 hairstyles on the 20x17 skull — strictly differentiated (zero spiky homogenization on short/flat/bald cuts). */
 const HAIR_DEFS: Readonly<Record<PlayerHairStyleId, HairDef | null>> = {
   bald: null,
   buzz: {
     top: 0, side: 0, back: 0,
-    F: [6, 6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6, 6],
-    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
-    S: [5, 4, 4, 4, 4, 4, 5],
-    sb: 6, nape: 10,
+    F: [7, 6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6, 7],
+    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
+    S: [5, 4, 4, 4, 4, 4, 4, 5, 5],
+    sb: 7, nape: 11,
   },
   fade_top: {
     top: 2, side: 0, back: 0, flat: true,
-    F: [5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
-    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5],
-    S: [5, 4, 4, 4, 4, 4, 5],
+    F: [6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6],
+    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
+    S: [5, 4, 4, 4, 4, 4, 4, 5, 5],
     sb: 7, nape: 10,
   },
   two_block: {
     top: 1, side: 1, back: 1,
-    F: [7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7],
-    Q: [7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
-    S: [7, 6, 6, 6, 6, 6, 6],
+    F: [7, 7, 6, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6, 7, 7],
+    Q: [7, 6, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6],
+    S: [7, 6, 5, 5, 5, 5, 5, 6, 6],
     sb: 8, nape: 8,
   },
   short_neat: {
     top: 1, side: 1, back: 1,
-    F: [7, 6, 5, 4, 4, 5, 4, 4, 4, 4, 4, 4, 5, 4, 4, 5, 6, 7],
-    Q: [6, 5, 4, 4, 5, 4, 4, 4, 5, 4, 5],
-    S: [6, 5, 4, 4, 5, 4, 5],
-    sb: 8, nape: 11,
+    F: [7, 6, 5, 4, 4, 5, 4, 4, 4, 4, 4, 4, 4, 4, 5, 4, 4, 5, 6, 7],
+    Q: [6, 5, 4, 4, 5, 4, 4, 4, 4, 5, 4, 5],
+    S: [6, 5, 4, 4, 5, 4, 4, 5, 5],
+    sb: 8, nape: 12,
   },
   parted: {
     top: 1, side: 1, back: 1,
-    F: [7, 6, 6, 6, 5, 5, 5, 5, 4, 4, 4, 3, 4, 5, 5, 6, 6, 7],
-    Q: [6, 6, 5, 5, 5, 4, 4, 3, 4, 5, 5],
-    S: [6, 5, 5, 4, 3, 4, 5],
-    sb: 8, nape: 11,
+    F: [7, 6, 6, 5, 5, 5, 5, 4, 4, 4, 4, 3, 3, 5, 6, 6, 6, 6, 6, 7],
+    Q: [6, 6, 5, 5, 4, 4, 3, 3, 5, 6, 5, 5],
+    S: [6, 5, 5, 4, 3, 3, 5, 5, 5],
+    sb: 8, nape: 12,
   },
   swept_back: {
     top: 2, side: 0, back: 2,
-    F: [6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 6],
-    Q: [5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4],
-    S: [5, 4, 3, 3, 3, 3, 4],
-    sb: 7, nape: 12,
+    F: [6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 6],
+    Q: [5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4],
+    S: [5, 4, 3, 3, 3, 3, 3, 4, 4],
+    sb: 7, nape: 13,
   },
   spiky: {
     top: 1, side: 1, back: 1,
-    F: [7, 5, 6, 4, 5, 3, 5, 4, 5, 3, 5, 4, 5, 3, 5, 6, 5, 7],
-    Q: [6, 4, 5, 3, 5, 4, 5, 3, 5, 4, 5],
-    S: [6, 4, 5, 3, 5, 4, 5],
-    sb: 8, nape: 11,
-    spikes: [0, 1, 3, 3, 0, 2, 2, 0, 3, 3, 0, 2, 2, 0, 3, 3, 1, 0],
+    F: [7, 5, 6, 4, 5, 3, 5, 4, 5, 3, 4, 5, 3, 5, 4, 5, 4, 6, 5, 7],
+    Q: [6, 4, 5, 3, 5, 4, 5, 3, 5, 4, 5, 5],
+    S: [6, 4, 5, 3, 5, 4, 5, 4, 5],
+    sb: 8, nape: 12,
+    spikes: [0, 1, 2, 2, 0, 1, 2, 0, 2, 3, 2, 0, 1, 2, 0, 2, 1, 0, 1, 0],
   },
   curly: {
     top: 2, side: 2, back: 2, bumpy: true,
-    F: [8, 7, 5, 5, 6, 5, 5, 6, 5, 5, 6, 5, 5, 6, 5, 5, 7, 8],
-    Q: [7, 5, 5, 6, 5, 5, 6, 5, 5, 6, 6],
-    S: [7, 5, 6, 5, 5, 6, 6],
-    sb: 9, nape: 11,
+    F: [8, 7, 5, 5, 6, 5, 5, 6, 5, 5, 5, 6, 5, 5, 6, 5, 5, 5, 7, 8],
+    Q: [7, 5, 5, 6, 5, 5, 6, 5, 5, 6, 6, 6],
+    S: [7, 5, 6, 5, 5, 6, 5, 6, 6],
+    sb: 9, nape: 12,
   },
   afro: {
-    top: 4, side: 4, back: 4, front: 1, bumpy: true, coverEar: true,
-    F: [9, 8, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 8, 9],
-    Q: [8, 6, 5, 5, 5, 5, 5, 5, 5, 5, 6],
-    S: [8, 6, 5, 5, 5, 5, 6],
-    sb: 10, nape: 11,
+    top: 3, side: 4, back: 4, front: 1, bumpy: true, coverEar: true,
+    F: [9, 8, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 8, 9],
+    Q: [8, 6, 5, 5, 5, 5, 5, 5, 5, 5, 6, 6],
+    S: [8, 6, 5, 5, 5, 5, 5, 6, 6],
+    sb: 11, nape: 12,
   },
   braids: {
     top: 0, side: 0, back: 0,
-    F: [6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6],
-    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5],
-    S: [5, 4, 4, 4, 4, 4, 5],
-    sb: 7, nape: 11,
+    F: [7, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 7],
+    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
+    S: [5, 4, 4, 4, 4, 4, 4, 5, 5],
+    sb: 7, nape: 12,
   },
   dreads: {
     top: 1, side: 2, back: 2, coverEar: true,
-    F: [8, 7, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 7, 8],
-    Q: [7, 5, 5, 4, 4, 4, 4, 4, 4, 4, 5],
-    S: [7, 5, 4, 4, 4, 4, 5],
-    sb: 10, nape: 12,
+    F: [8, 7, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 7, 8],
+    Q: [7, 5, 5, 4, 4, 4, 4, 4, 4, 4, 5, 5],
+    S: [7, 5, 4, 4, 4, 4, 4, 5, 5],
+    sb: 10, nape: 13,
   },
   long_flow: {
     top: 1, side: 1, back: 2, coverEar: true,
-    F: [12, 10, 7, 6, 5, 5, 4, 4, 3, 3, 4, 4, 5, 5, 6, 7, 10, 12],
-    Q: [9, 7, 6, 5, 4, 4, 3, 4, 4, 5, 6],
-    S: [9, 7, 5, 4, 4, 4, 5],
-    sb: 11, nape: 12,
+    F: [12, 10, 8, 6, 5, 5, 4, 4, 3, 3, 3, 3, 4, 4, 5, 5, 6, 8, 10, 12],
+    Q: [9, 7, 6, 5, 4, 4, 3, 4, 4, 5, 6, 6],
+    S: [9, 7, 5, 4, 4, 4, 4, 5, 5],
+    sb: 11, nape: 13,
   },
   ponytail: {
     top: 1, side: 0, back: 1,
-    F: [6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 6],
-    Q: [5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4],
-    S: [5, 4, 3, 3, 3, 3, 4],
-    sb: 7, nape: 11,
+    F: [6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 6],
+    Q: [5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4],
+    S: [5, 4, 3, 3, 3, 3, 3, 4, 4],
+    sb: 7, nape: 12,
   },
 };
 
@@ -847,12 +889,12 @@ class SdHeadArt {
 function skullSpans(view: HeadBaseView, shape: SdFaceShape): RowSpan[] {
   const rows = SKULL_SPANS[view].map((s) => [s[0], s[1]] as [number, number]);
   if (shape === 'oval_soft') {
-    for (const r of [13, 14, 15]) {
+    for (const r of [14, 15, 16]) {
       rows[r][0] += 1;
       rows[r][1] -= 1;
     }
   } else if (shape === 'strong_jaw') {
-    for (const r of [13, 14, 15]) {
+    for (const r of [14, 15, 16]) {
       rows[r][0] = Math.max(rows[r - 1][0], rows[r][0] - 1);
       rows[r][1] = Math.min(rows[r - 1][1], rows[r][1] + 1);
     }
@@ -861,19 +903,19 @@ function skullSpans(view: HeadBaseView, shape: SdFaceShape): RowSpan[] {
 }
 
 function hairlineRow(def: HairDef, view: HeadBaseView, x: number): number {
-  if (view === 'front') return def.F[clamp(x, 0, 17)];
-  if (view === 'q') return x <= 4 ? def.nape : x <= 6 ? def.sb : def.Q[clamp(x - 7, 0, 10)];
-  if (view === 'side') return x <= 7 ? def.nape : x <= 9 ? def.sb : def.S[clamp(x - 10, 0, 6)];
-  if (view === 'bq') return x <= 14 ? def.nape : Math.min(def.nape, def.sb);
+  if (view === 'front') return def.F[clamp(x, 0, HEAD_W - 1)];
+  if (view === 'q') return x <= 5 ? def.nape : x <= 7 ? def.sb : def.Q[clamp(x - 8, 0, 11)];
+  if (view === 'side') return x <= 8 ? def.nape : x <= 10 ? def.sb : def.S[clamp(x - 11, 0, 8)];
+  if (view === 'bq') return x <= 15 ? def.nape : Math.min(def.nape, def.sb);
   return def.nape;
 }
 
 const HAIR_HIGHLIGHT_SPANS: Readonly<Record<HeadBaseView, readonly RowSpan[]>> = {
-  front: [[4, 7], [10, 11]],
-  q: [[5, 9], [12, 13]],
-  side: [[5, 9], [11, 12]],
-  bq: [[3, 7], [10, 11]],
-  back: [[4, 7], [10, 11]],
+  front: [[4, 8], [11, 13]],
+  q: [[5, 10], [13, 15]],
+  side: [[5, 9], [12, 14]],
+  bq: [[4, 8], [11, 13]],
+  back: [[4, 8], [11, 13]],
 };
 
 function paintHairCap(
@@ -923,10 +965,10 @@ function paintHairCap(
       }
     }
   }
-  // 3) spikes: extra tufts above the crown, 2px wide
+  // 3) spikes: extra tufts above the crown, 2px wide (only on `spiky`)
   if (def.spikes) {
     for (let x = 0; x < HEAD_W; x += 1) {
-      const sx = view === 'front' || view === 'back' ? x : Math.min(17, x + 1);
+      const sx = view === 'front' || view === 'back' ? x : Math.min(HEAD_W - 1, x + 1);
       const extra = def.spikes[sx];
       if (extra <= 0) continue;
       let topY = -1;
@@ -943,7 +985,8 @@ function paintHairCap(
   // 4) scalloped outline for curly / afro volume (2px bumps)
   if (def.bumpy) {
     const add: number[] = [];
-    for (let y = -def.top - 2; y < HEAD_H; y += 1) {
+    const minBumpY = style === 'afro' ? -def.top - 1 : -def.top - 2;
+    for (let y = minBumpY; y < HEAD_H; y += 1) {
       for (let x = -volLeft - 2; x <= HEAD_W + volRight + 1; x += 1) {
         const i = art.idx(x, y);
         if (i < 0 || isHair[i] || inSkull(x, y)) continue;
@@ -970,7 +1013,12 @@ function paintHairCap(
       // skin-fade temples / undercut: the lower side rows blend into the skin
       if (fadeStyle && y >= 4) ramp = pal.stubble;
       if (style === 'two_block' && y >= 7) ramp = pal.stubble;
-      if (tip && y <= 0 - def.top + 2 && ramp === pal.hair) ramp = tip;
+      if (tip && ramp === pal.hair) {
+        const up = art.idx(x, y - 1);
+        const up2 = art.idx(x, y - 2);
+        const isTopTip = y <= 0 && (up < 0 || !isHair[up] || up2 < 0 || !isHair[up2]);
+        if (isTopTip || y < -def.top) ramp = tip;
+      }
       art.put(x, y, ramp, tone, K_HAIR);
       // right / back-lower form shadow
       if (profile) {
@@ -979,7 +1027,7 @@ function paintHairCap(
         const edge = next < 0 || !isHair[next];
         const nearEdge = next2 < 0 || !isHair[next2];
         if (y >= 1 && (edge || (nearEdge && def.side >= 2))) tone = TONE_SH;
-      } else if (x <= 5 && y >= def.nape - 3 && y >= 5) {
+      } else if (x <= 6 && y >= def.nape - 3 && y >= 5) {
         tone = TONE_SH;
       }
       if (tone !== TONE_BASE) art.setTone(x, y, tone);
@@ -989,13 +1037,14 @@ function paintHairCap(
   if (style === 'two_block') {
     for (let y = def.nape; y <= def.nape + 2; y += 1) {
       for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
-        const covered = view === 'back' || (view === 'bq' && x <= 14) || (view === 'q' && x <= 5) || (view === 'side' && x <= 8);
-        const sideCol = view === 'front' && (x <= 0 || x >= 17);
+        const covered =
+          view === 'back' || (view === 'bq' && x <= 15) || (view === 'q' && x <= 6) || (view === 'side' && x <= 9);
+        const sideCol = view === 'front' && (x <= 1 || x >= 18);
         if (covered || sideCol) art.put(x, y, pal.stubble, TONE_BASE, K_HAIR);
       }
     }
   }
-  // 6) highlight clusters (two short spans, never a full band)
+  // 6) highlight clusters (two crisp glossy ovals, never a flat line)
   const hiRow = 1 - def.top + (def.top >= 3 ? 1 : 0);
   if (style !== 'buzz') {
     for (const [x0, x1] of HAIR_HIGHLIGHT_SPANS[view]) {
@@ -1047,7 +1096,7 @@ function paintHairCap(
     }
   }
   if (style === 'parted') {
-    const px = view === 'front' ? 11 : view === 'q' ? 13 : view === 'side' ? 13 : view === 'back' ? 6 : 9;
+    const px = view === 'front' ? 12 : view === 'q' ? 14 : view === 'side' ? 14 : view === 'back' ? 7 : 10;
     for (let y = -def.top; y <= 2; y += 1) {
       const i = art.idx(px, y);
       if (i >= 0 && isHair[i]) art.setTone(px, y, TONE_SH);
@@ -1068,25 +1117,32 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
   };
   if (style === 'long_flow') {
     if (view === 'front') {
-      block(-2, 0, 4, 17);
-      block(17, 19, 4, 17, TONE_SH);
-      block(-1, 0, 18, 18, TONE_SH);
-      block(17, 18, 18, 18, TONE_DEEP);
-      for (let y = 7; y <= 14; y += 1) art.setTone(-1, y, TONE_HI);
+      block(-2, 0, 5, 17);
+      block(19, 21, 5, 17, TONE_SH);
+      art.put(-1, 18, H, TONE_SH, K_HAIR, 1);
+      art.put(0, 18, H, TONE_SH, K_HAIR, 1);
+      art.put(19, 18, H, TONE_DEEP, K_HAIR, 1);
+      art.put(20, 18, H, TONE_DEEP, K_HAIR, 1);
+      art.put(-1, 19, H, TONE_SH, K_HAIR, 1);
+      art.put(19, 19, H, TONE_DEEP, K_HAIR, 1);
+      for (let y = 7; y <= 15; y += 1) art.setTone(-1, y, TONE_HI);
     } else if (view === 'back') {
-      block(-2, 19, 3, 17);
-      block(-1, 18, 18, 18, TONE_SH);
-      for (let y = 6; y <= 15; y += 1) {
+      block(-2, 21, 4, 17);
+      block(-1, 20, 18, 18, TONE_SH);
+      art.span(19, 1, 5, H, TONE_SH, K_HAIR, 1);
+      art.span(19, 8, 12, H, TONE_SH, K_HAIR, 1);
+      art.span(19, 15, 18, H, TONE_SH, K_HAIR, 1);
+      for (let y = 6; y <= 16; y += 1) {
         art.setTone(4, y, TONE_HI);
-        art.setTone(13, y, TONE_SH);
-        art.setTone(19, y, TONE_SH);
+        art.setTone(14, y, TONE_SH);
+        art.setTone(21, y, TONE_SH);
       }
-      block(-2, 19, 17, 17, TONE_SH);
     } else {
-      const x1 = view === 'bq' ? 13 : view === 'q' ? 4 : 6;
+      const x1 = view === 'bq' ? 14 : view === 'q' ? 4 : 6;
       block(-3, x1, 5, 17);
       block(-2, x1 - 1, 18, 18, TONE_SH);
-      for (let y = 7; y <= 15; y += 1) {
+      art.span(19, -1, Math.max(0, x1 - 2), H, TONE_SH, K_HAIR, 1);
+      for (let y = 7; y <= 16; y += 1) {
         art.setTone(-1, y, TONE_HI);
         art.setTone(x1, y, TONE_SH);
       }
@@ -1094,18 +1150,19 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
   } else if (style === 'dreads') {
     const bundle = (x0: number, x1: number, y0: number, y1: number) => {
       for (let x = x0; x <= x1; x += 1) {
+        const startY = x === x0 || x === x1 ? y0 + 2 : y0;
         const len = y1 - ((x - x0) % 2 === 0 ? 0 : 2);
-        for (let y = y0; y <= len; y += 1) art.put(x, y, H, (x - x0) % 2 === 1 ? TONE_SH : TONE_BASE, K_HAIR, 1);
+        for (let y = startY; y <= len; y += 1) art.put(x, y, H, (x - x0) % 2 === 1 ? TONE_SH : TONE_BASE, K_HAIR, 1);
         art.setTone(x, len, (x - x0) % 2 === 1 ? TONE_DEEP : TONE_HI);
       }
     };
     if (view === 'front') {
-      bundle(-3, 0, 3, 17);
-      bundle(17, 20, 3, 17);
+      bundle(-3, 0, 3, 18);
+      bundle(19, 22, 3, 18);
     } else if (view === 'back') {
-      bundle(-3, 20, 3, 17);
+      bundle(-3, 22, 3, 18);
     } else {
-      bundle(-4, view === 'bq' ? 13 : view === 'q' ? 4 : 6, 4, 17);
+      bundle(-4, view === 'bq' ? 14 : view === 'q' ? 4 : 6, 4, 18);
     }
   } else if (style === 'braids') {
     const braid = (x: number, y0: number, y1: number) => {
@@ -1117,40 +1174,40 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
       art.put(x + 1, y1, H, TONE_HI, K_HAIR, 1);
     };
     if (view === 'front') {
-      braid(-2, 5, 15);
-      braid(18, 5, 15);
+      braid(-2, 5, 16);
+      braid(20, 5, 16);
     } else if (view === 'back') {
-      braid(0, 8, 16);
-      braid(4, 9, 17);
-      braid(8, 9, 18);
-      braid(12, 9, 17);
-      braid(16, 8, 16);
+      braid(0, 8, 17);
+      braid(5, 9, 18);
+      braid(9, 9, 19);
+      braid(13, 9, 18);
+      braid(18, 8, 17);
     } else {
-      const shift = view === 'bq' ? 6 : 0;
-      braid(-1 + shift, 8, 16);
-      braid(2 + shift, 9, 17);
-      if (view === 'bq') braid(-1, 8, 16);
+      const shift = view === 'bq' ? 7 : 0;
+      braid(-1 + shift, 8, 17);
+      braid(2 + shift, 9, 18);
+      if (view === 'bq') braid(-1, 8, 17);
     }
   } else if (style === 'ponytail') {
     if (view === 'front') {
-      block(17, 19, 5, 12);
-      block(18, 19, 13, 14, TONE_SH);
-      art.put(17, 5, H, TONE_SH, K_HAIR, 1);
-      art.detail(17, 4, pal.hairTie);
+      block(19, 21, 5, 13);
+      block(20, 21, 14, 15, TONE_SH);
+      art.put(19, 5, H, TONE_SH, K_HAIR, 1);
+      art.detail(19, 4, pal.hairTie);
     } else if (view === 'back') {
-      block(7, 10, 3, 16);
-      block(8, 9, 17, 18, TONE_SH);
-      for (let y = 6; y <= 14; y += 1) art.setTone(8, y, TONE_HI);
-      art.span(3, 7, 10, H, TONE_SH, K_HAIR, 1);
-      art.detail(8, 4, pal.hairTie);
+      block(8, 11, 3, 17);
+      block(9, 10, 18, 19, TONE_SH);
+      for (let y = 6; y <= 15; y += 1) art.setTone(9, y, TONE_HI);
+      art.span(3, 8, 11, H, TONE_SH, K_HAIR, 1);
       art.detail(9, 4, pal.hairTie);
+      art.detail(10, 4, pal.hairTie);
     } else {
       // tail swings out of the back of the crown, down past the nape
       block(-3, -1, 3, 5);
-      block(-5, -2, 6, 13);
-      block(-5, -3, 14, 15, TONE_SH);
-      for (let y = 7; y <= 12; y += 1) art.setTone(-4, y, TONE_HI);
-      for (let y = 6; y <= 13; y += 1) art.setTone(-2, y, TONE_SH);
+      block(-5, -2, 6, 14);
+      block(-5, -3, 15, 16, TONE_SH);
+      for (let y = 7; y <= 13; y += 1) art.setTone(-4, y, TONE_HI);
+      for (let y = 6; y <= 14; y += 1) art.setTone(-2, y, TONE_SH);
       art.detail(-1, 4, pal.hairTie);
       art.detail(0, 4, pal.hairTie);
     }
@@ -1168,105 +1225,210 @@ function paintEye(
   pal: SdPaintPalette,
 ): void {
   const top = bitmap.top + nod;
+  const w = bitmap.rows[0].length;
+  const gleam = pal.eyeGleam ?? pal.iris ?? pal.pupil;
   const colorOf = (ch: string): string | null => {
     switch (ch) {
       case 'W':
         return '#ffffff';
       case 'w':
-        return '#d9e2ee';
+        return '#dfe7f2';
       case 'P':
         return pal.pupil;
       case 'C':
         return pal.catchlight;
       case 'I':
         return pal.iris ?? pal.pupil;
+      case 'G':
+        return gleam;
       case 'L':
         return pal.lash ?? pal.pupil;
       default:
         return null;
     }
   };
-  // column mapping: bitmaps are authored outer side first; `cols` < 3 drops the outer white
+  // column mapping: bitmaps are authored outer side first; `cols` < `w` drops the outer white
+  const dropOuter = w - cols;
   const place = (k: number): number => {
-    const kk = k - (3 - cols);
+    const kk = k - dropOuter;
     return mirror ? x0 + (cols - 1 - kk) : x0 + kk;
   };
   if (mood === 'joy') {
-    // closed happy arc
+    // closed happy crescent
     const lash = pal.lash ?? pal.pupil;
-    const mid = Math.min(cols - 1, 1);
-    for (let k = 0; k < cols; k += 1) art.detail(x0 + k, top + (k === mid ? 0 : 1) + (bitmap.rows.length > 3 ? 1 : 0), lash);
+    const baseRow = top + (bitmap.rows.length > 2 ? 2 : 1);
+    for (let k = 0; k < cols; k += 1) {
+      const arch = k > 0 && k < cols - 1 ? -1 : 0;
+      art.detail(x0 + k, baseRow + arch, lash);
+    }
   } else {
     for (let r = 0; r < bitmap.rows.length; r += 1) {
       const row = bitmap.rows[r];
-      for (let k = 3 - cols; k < 3; k += 1) {
+      for (let k = dropOuter; k < w; k += 1) {
         const c = colorOf(row[k]);
         if (c) art.detail(place(k), top + r, c);
       }
     }
   }
   for (const [dy, row] of bitmap.brow) {
-    for (let k = 3 - cols; k < 3; k += 1) {
+    const focusDrop = mood === 'focus' && dy <= -2 ? 1 : 0;
+    for (let k = dropOuter; k < w; k += 1) {
       if (row[k] !== 'B') continue;
       const bx = place(k);
-      const by = top + dy + (mood === 'focus' ? 1 : 0);
+      const by = top + dy + focusDrop;
       if (art.kindAt(bx, by) === K_SKIN) art.detail(bx, by, pal.brow);
     }
   }
-  if (mood === 'focus') {
-    // inner brow end drops onto the eye for a determined squint
-    const inner = place(2);
+  if (mood === 'focus' && bitmap.rows.length >= 3) {
+    // inner brow edge angles cleanly down for a focused gaze without burying narrow eyes
+    const inner = place(w - 1);
     art.detail(inner, top, pal.brow);
+  }
+}
+
+/** v12.36 sculpted 3-angle nose and 4-mood expression mouth — strictly zero #1e1a26 outline on facial features. */
+function paintSdNoseAndMouth(
+  art: SdHeadArt,
+  skull: readonly RowSpan[],
+  view: HeadBaseView,
+  faceMood: SdFaceMood,
+  nod: number,
+  pal: SdPaintPalette,
+): void {
+  const lip = pal.lipTone ?? mixTone(pal.skin.sh, '#b85c58');
+  const inside = pal.mouthInside ?? '#7c2b33';
+  const teeth = pal.teeth ?? '#fff8f0';
+  const safeDetail = (x: number, y: number, color: string): void => {
+    if (y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1]) {
+      art.detail(x, y, color);
+    }
+  };
+  const ny = 10 + nod;
+  const my = 12 + nod;
+
+  if (view === 'front') {
+    // subtle 3D nose bridge: top-left hi glint + warm center-right sh shadow
+    safeDetail(9, ny, pal.skin.hi);
+    safeDetail(10, ny, pal.skin.sh);
+    safeDetail(10, ny + 1, pal.skin.sh);
+
+    if (faceMood === 'confident') {
+      safeDetail(8, my + 1, lip);
+      safeDetail(9, my + 1, lip);
+      safeDetail(10, my, lip);
+    } else if (faceMood === 'determined') {
+      safeDetail(8, my + 1, lip);
+      safeDetail(9, my + 1, lip);
+      safeDetail(10, my + 1, lip);
+      safeDetail(9, my + 2, pal.skin.sh);
+    } else if (faceMood === 'shout') {
+      for (let x = 8; x <= 10; x += 1) {
+        safeDetail(x, my, teeth);
+        safeDetail(x, my + 1, inside);
+      }
+    } else {
+      safeDetail(8, my, lip);
+      safeDetail(9, my, teeth);
+      safeDetail(10, my, teeth);
+      safeDetail(11, my, lip);
+      safeDetail(9, my + 1, inside);
+      safeDetail(10, my + 1, inside);
+    }
+  } else if (view === 'q') {
+    // 3/4 view mini L-nose shifted toward gaze
+    safeDetail(13, ny, pal.skin.hi);
+    safeDetail(14, ny, pal.skin.sh);
+    safeDetail(13, ny + 1, pal.skin.sh);
+    safeDetail(14, ny + 1, pal.skin.sh);
+
+    if (faceMood === 'confident') {
+      safeDetail(12, my + 1, lip);
+      safeDetail(13, my + 1, lip);
+      safeDetail(14, my, lip);
+    } else if (faceMood === 'determined') {
+      safeDetail(12, my + 1, lip);
+      safeDetail(13, my + 1, lip);
+      safeDetail(14, my + 1, lip);
+      safeDetail(13, my + 2, pal.skin.sh);
+    } else if (faceMood === 'shout') {
+      for (let x = 12; x <= 14; x += 1) {
+        safeDetail(x, my, teeth);
+        safeDetail(x, my + 1, inside);
+      }
+    } else {
+      safeDetail(12, my, lip);
+      safeDetail(13, my, teeth);
+      safeDetail(14, my, teeth);
+      safeDetail(15, my, lip);
+      safeDetail(13, my + 1, inside);
+      safeDetail(14, my + 1, inside);
+    }
+  } else if (view === 'side') {
+    // Sculpted side-profile protruding nose at skull ridge (19, 10)
+    safeDetail(18, 9, pal.skin.hi);
+    safeDetail(19, 10, pal.skin.base);
+    safeDetail(18, 11, pal.skin.sh);
+
+    const mx = nod > 0 ? -1 : 0;
+    if (faceMood === 'confident') {
+      safeDetail(16 + mx, my + 1, lip);
+      safeDetail(17 + mx, my + 1, lip);
+      safeDetail(18 + mx, my, lip);
+    } else if (faceMood === 'determined') {
+      safeDetail(16 + mx, my + 1, lip);
+      safeDetail(17 + mx, my + 1, lip);
+      safeDetail(17 + mx, my + 2, pal.skin.sh);
+    } else if (faceMood === 'shout') {
+      safeDetail(17 + mx, my, teeth);
+      safeDetail(18 + mx, my, teeth);
+      safeDetail(17 + mx, my + 1, inside);
+      safeDetail(18 + mx, my + 1, inside);
+    } else {
+      safeDetail(16 + mx, my, lip);
+      safeDetail(17 + mx, my, teeth);
+      safeDetail(18 + mx, my, teeth);
+      safeDetail(17 + mx, my + 1, inside);
+      safeDetail(18 + mx, my + 1, inside);
+    }
   }
 }
 
 function paintFace(
   art: SdHeadArt,
+  skull: readonly RowSpan[],
   view: HeadBaseView,
   eyeStyle: PlayerEyeStyleId,
-  mood: SdEyeMood,
+  eyeMood: SdEyeMood,
+  faceMood: SdFaceMood,
   nod: number,
   pal: SdPaintPalette,
 ): void {
   if (view === 'back' || view === 'bq') return;
   const bitmap = SD_EYE_BITMAPS[eyeStyle];
-  const mouth = mixTone(pal.skin.deep, pal.lash ?? '#15121c');
+  const w = bitmap.rows[0].length;
+  const cheekTone = mixTone(pal.skin.base, '#e47a78');
+
   if (view === 'front') {
-    paintEye(art, bitmap, 3, false, 3, mood, nod, pal);
-    paintEye(art, bitmap, 12, true, 3, mood, nod, pal);
-    const my = 12 + nod;
-    if (mood === 'joy') {
-      for (let x = 7; x <= 10; x += 1) art.detail(x, my, mouth);
-      art.detail(8, my + 1, '#f8fafc');
-      art.detail(9, my + 1, '#f8fafc');
-    } else {
-      art.detail(8, my, mouth);
-      art.detail(9, my, mouth);
-    }
+    paintEye(art, bitmap, 9 - w, false, w, eyeMood, nod, pal);
+    paintEye(art, bitmap, 11, true, w, eyeMood, nod, pal);
     if (bitmap.blush) {
-      art.setTone(1, 11 + nod, TONE_SH);
-      art.setTone(2, 11 + nod, TONE_SH);
-      art.setTone(15, 11 + nod, TONE_SH);
-      art.setTone(16, 11 + nod, TONE_SH);
+      art.detail(2, 11 + nod, cheekTone);
+      art.detail(3, 11 + nod, cheekTone);
+      art.detail(16, 11 + nod, cheekTone);
+      art.detail(17, 11 + nod, cheekTone);
     }
   } else if (view === 'q') {
-    paintEye(art, bitmap, 8, false, 3, mood, nod, pal);
-    paintEye(art, bitmap, 14, false, 2, mood, nod, pal);
-    const my = 12 + nod;
-    art.detail(12, my, mouth);
-    art.detail(13, my, mouth);
-    if (mood === 'joy') art.detail(11, my, mouth);
+    paintEye(art, bitmap, 12 - w, false, w, eyeMood, nod, pal);
+    paintEye(art, bitmap, 15, false, w === 4 ? 3 : 2, eyeMood, nod, pal);
     if (bitmap.blush) {
-      art.setTone(6, 11 + nod, TONE_SH);
-      art.setTone(7, 11 + nod, TONE_SH);
+      art.detail(7, 11 + nod, cheekTone);
+      art.detail(8, 11 + nod, cheekTone);
     }
   } else {
-    paintEye(art, bitmap, 12, true, 3, mood, nod, pal);
-    const my = 12 + nod;
-    art.detail(15, my, mouth);
-    if (mood === 'joy') art.detail(14, my, mouth);
-    if (bitmap.blush) art.setTone(10, 11 + nod, TONE_SH);
+    paintEye(art, bitmap, 15 - w, false, w, eyeMood, nod, pal);
+    if (bitmap.blush) art.detail(10, 11 + nod, cheekTone);
   }
+  paintSdNoseAndMouth(art, skull, view, faceMood, nod, pal);
 }
 
 function mixTone(a: string, b: string): string {
@@ -1282,30 +1444,45 @@ const BEARD_ROWS: Readonly<
   Record<Exclude<SdBeardStyle, 'none'>, Readonly<Partial<Record<HeadBaseView, readonly BeardRow[]>>>>
 > = {
   stubble: {
-    front: [[11, 7, 10], [12, 1, 3], [12, 14, 16], [13, 2, 15], [14, 3, 14], [15, 5, 12, TONE_SH]],
-    q: [[11, 11, 14], [12, 5, 7], [12, 15, 17], [13, 4, 16], [14, 5, 15], [15, 6, 14, TONE_SH]],
-    side: [[11, 14, 15], [12, 9, 12], [13, 8, 15], [14, 8, 14], [15, 8, 13, TONE_SH]],
-    bq: [[12, 15, 17], [13, 15, 16]],
+    front: [
+      [11, 7, 8], [11, 11, 12], [12, 1, 4], [12, 15, 18], [13, 2, 7], [13, 12, 17],
+      [14, 3, 16], [15, 5, 14, TONE_SH],
+    ],
+    q: [
+      [11, 11, 12], [11, 15, 16], [12, 5, 8], [12, 17, 19], [13, 4, 11], [13, 16, 18],
+      [14, 5, 17], [15, 6, 15, TONE_SH],
+    ],
+    side: [[11, 15, 16], [12, 9, 13], [13, 8, 15], [14, 7, 15], [15, 8, 14, TONE_SH]],
+    bq: [[12, 16, 19], [13, 16, 18]],
   },
   goatee: {
-    front: [[11, 6, 11, TONE_SH], [12, 6, 6], [12, 11, 11], [13, 7, 10], [14, 7, 10], [15, 7, 10, TONE_SH]],
-    q: [[11, 10, 15, TONE_SH], [12, 10, 10], [12, 15, 15], [13, 11, 14], [14, 11, 14], [15, 11, 14, TONE_SH]],
-    side: [[11, 13, 16, TONE_SH], [12, 13, 13], [13, 12, 15], [14, 11, 14], [15, 10, 13, TONE_SH]],
+    front: [
+      [11, 7, 8, TONE_SH], [11, 11, 12, TONE_SH], [12, 7, 7], [12, 12, 12],
+      [13, 7, 7], [13, 12, 12], [14, 7, 12], [15, 7, 12], [16, 8, 11, TONE_SH],
+    ],
+    q: [
+      [11, 11, 12, TONE_SH], [11, 15, 16, TONE_SH], [12, 11, 11], [12, 16, 16],
+      [13, 11, 11], [13, 16, 16], [14, 11, 16], [15, 11, 15], [16, 12, 14, TONE_SH],
+    ],
+    side: [[11, 14, 16, TONE_SH], [12, 15, 15], [13, 14, 15], [14, 12, 16], [15, 11, 15, TONE_SH]],
   },
   full_beard: {
     front: [
-      [9, 0, 1], [9, 16, 17], [10, 0, 1], [10, 16, 17], [11, 0, 2], [11, 15, 17], [11, 6, 11, TONE_SH],
-      [12, 1, 6], [12, 11, 16], [13, 2, 15], [14, 3, 14], [15, 5, 12], [16, 6, 11, TONE_SH],
+      [9, 0, 1], [9, 18, 19], [10, 0, 1], [10, 18, 19], [11, 0, 2], [11, 17, 19],
+      [11, 7, 8, TONE_SH], [11, 11, 12, TONE_SH],
+      [12, 1, 7], [12, 12, 18], [13, 2, 7], [13, 12, 17],
+      [14, 3, 16], [15, 4, 15], [16, 6, 13], [17, 8, 11, TONE_SH],
     ],
     q: [
-      [9, 5, 6], [10, 5, 6], [11, 5, 7], [11, 10, 15, TONE_SH], [11, 17, 17], [12, 5, 10], [12, 15, 17],
-      [13, 4, 16], [14, 5, 15], [15, 6, 14], [16, 8, 13, TONE_SH],
+      [9, 5, 6], [10, 5, 6], [11, 5, 7], [11, 11, 12, TONE_SH], [11, 15, 17, TONE_SH], [11, 18, 19],
+      [12, 5, 11], [12, 16, 19], [13, 4, 11], [13, 16, 18],
+      [14, 4, 17], [15, 5, 15], [16, 7, 14], [17, 9, 13, TONE_SH],
     ],
     side: [
-      [9, 8, 9], [10, 8, 9], [11, 8, 10], [11, 13, 16, TONE_SH], [12, 8, 13], [13, 7, 15], [14, 7, 14],
-      [15, 7, 13], [16, 9, 12, TONE_SH],
+      [9, 8, 9], [10, 8, 9], [11, 8, 10], [11, 14, 16, TONE_SH],
+      [12, 8, 15], [13, 7, 15], [14, 6, 16], [15, 6, 15], [16, 8, 13], [17, 9, 12, TONE_SH],
     ],
-    bq: [[11, 15, 17], [12, 15, 17], [13, 15, 16], [14, 14, 14]],
+    bq: [[11, 16, 19], [12, 16, 19], [13, 16, 18], [14, 15, 17]],
   },
 };
 
@@ -1332,7 +1509,7 @@ function paintBeard(
   }
   // right edge of a full beard picks up the form shadow
   if (beard === 'full_beard') {
-    for (let y = 9; y <= 15; y += 1) {
+    for (let y = 9; y <= 16; y += 1) {
       for (let x = HEAD_W; x >= 0; x -= 1) {
         if (art.kindAt(x, y) === K_BEARD) {
           art.setTone(x, y, TONE_SH);
@@ -1343,10 +1520,17 @@ function paintBeard(
   }
 }
 
+function resolveEyeMoodFromFaceMood(faceMood: SdFaceMood): SdEyeMood {
+  if (faceMood === 'joy') return 'joy';
+  if (faceMood === 'determined' || faceMood === 'shout') return 'focus';
+  return 'normal';
+}
+
 function buildHeadArt(
   spec: SdCharacterSpec,
   view: HeadBaseView,
-  mood: SdEyeMood,
+  faceMood: SdFaceMood,
+  eyeMoodOverride: SdEyeMood | undefined,
   nod: number,
 ): SdHeadArt {
   const art = new SdHeadArt();
@@ -1358,19 +1542,19 @@ function buildHeadArt(
     const [x0, x1] = skull[y];
     for (let x = x0; x <= x1; x += 1) {
       let tone = TONE_BASE;
-      if (y === HEAD_H - 1 || (x === x1 && y >= 4 && y <= 14) || (y === HEAD_H - 2 && x >= x1 - 1)) tone = TONE_SH;
+      if (y === HEAD_H - 1 || (x === x1 && y >= 4 && y <= 15) || (y === HEAD_H - 2 && x >= x1 - 1)) tone = TONE_SH;
       art.put(x, y, pal.skin, tone, K_SKIN);
     }
   }
   // cheek / brow-bone light cluster
-  const cheekX = view === 'front' ? 2 : view === 'q' ? 6 : view === 'side' ? 9 : -1;
+  const cheekX = view === 'front' ? 3 : view === 'q' ? 7 : view === 'side' ? 10 : -1;
   if (cheekX >= 0) {
     art.setTone(cheekX, 10, TONE_HI);
     art.setTone(cheekX + 1, 10, TONE_HI);
     art.setTone(cheekX, 9, TONE_HI);
   }
   if (spec.hairStyle === 'bald') {
-    const sx = view === 'front' || view === 'back' ? 5 : 6;
+    const sx = view === 'front' || view === 'back' ? 6 : 7;
     art.span(1, sx, sx + 3, pal.skin, TONE_HI, K_SKIN);
     art.span(2, sx - 1, sx + 1, pal.skin, TONE_HI, K_SKIN);
   }
@@ -1392,14 +1576,14 @@ function buildHeadArt(
     if (view === 'front' || view === 'back') {
       for (let y = 8; y <= 10; y += 1) {
         art.put(-1, y, pal.skin, y === 10 ? TONE_SH : TONE_BASE, K_SKIN);
-        art.put(18, y, pal.skin, TONE_SH, K_SKIN);
+        art.put(HEAD_W, y, pal.skin, TONE_SH, K_SKIN);
       }
     } else if (view === 'q') {
-      ear(4, true);
+      ear(5, true);
     } else if (view === 'side') {
-      ear(7, true);
+      ear(8, true);
     } else {
-      ear(12, false);
+      ear(13, false);
     }
   }
   // 4) forehead shadow under the fringe
@@ -1408,24 +1592,31 @@ function buildHeadArt(
       if (art.kindAt(x, y) === K_SKIN && art.kindAt(x, y - 1) === K_HAIR) art.setTone(x, y, TONE_SH);
     }
   }
-  // 5) face, then facial hair
-  paintFace(art, view, spec.eyeStyle, mood, nod, pal);
+  // 5) facial hair frames the jaw cleanly, then sculpted eyes/nose/mouth paint over top
   paintBeard(art, view, spec.beardStyle ?? 'none', skull, pal);
+  const eyeMood = eyeMoodOverride ?? resolveEyeMoodFromFaceMood(faceMood);
+  paintFace(art, skull, view, spec.eyeStyle, eyeMood, faceMood, nod, pal);
   return art;
 }
 
 const HEAD_ART_CACHE = new WeakMap<SdCharacterSpec, Map<string, SdHeadArt>>();
 
-function getHeadArt(spec: SdCharacterSpec, view: HeadBaseView, mood: SdEyeMood, nod: number): SdHeadArt {
+function getHeadArt(
+  spec: SdCharacterSpec,
+  view: HeadBaseView,
+  faceMood: SdFaceMood,
+  eyeMoodOverride: SdEyeMood | undefined,
+  nod: number,
+): SdHeadArt {
   let byKey = HEAD_ART_CACHE.get(spec);
   if (!byKey) {
     byKey = new Map();
     HEAD_ART_CACHE.set(spec, byKey);
   }
-  const key = `${view}|${mood}|${nod}`;
+  const key = `${view}|${faceMood}|${eyeMoodOverride ?? 'auto'}|${nod}`;
   let art = byKey.get(key);
   if (!art) {
-    art = buildHeadArt(spec, view, mood, nod);
+    art = buildHeadArt(spec, view, faceMood, eyeMoodOverride, nod);
     byKey.set(key, art);
   }
   return art;
@@ -1464,8 +1655,10 @@ function stampHead(
   lagX: number,
   lagY: number,
 ): void {
-  const ox = cx - 9;
-  const oy = cy - 8;
+  const ox = cx - Math.floor(HEAD_W / 2);
+  const oy = cy - Math.floor(HEAD_H / 2) - 1;
+  const cLagX = clamp(lagX, -1, 1);
+  const cLagY = clamp(lagY, -1, 1);
   for (let pass = 0; pass < 2; pass += 1) {
     for (let gy = 0; gy < HG_H; gy += 1) {
       const y = gy - HG_OY;
@@ -1477,10 +1670,10 @@ function stampHead(
         // loose hair first (behind the cap), then the head itself
         if ((pass === 0) !== loose) continue;
         const x = gx - HG_OX;
-        const rowShift = Math.round((8 - clamp(y, 0, 15)) * shear);
+        const rowShift = Math.round((8 - clamp(y, 0, HEAD_H - 1)) * shear);
         const lx = flip ? HEAD_W - 1 - x : x;
-        const tx = ox + lx + rowShift + (loose ? (flip ? -lagX : lagX) : 0);
-        const ty = oy + y + (loose ? lagY : 0);
+        const tx = ox + lx + rowShift + (loose ? (flip ? -cLagX : cLagX) : 0);
+        const ty = oy + y + (loose ? cLagY : 0);
         const layer = kind === K_HAIR ? L_HAIR : L_HEAD;
         const raw = art.raw[i];
         if (raw) {
@@ -1629,10 +1822,12 @@ function paintLeg(
     if (d < 2) return { ramp: sock, detail: far ? undefined : pal.sockBand };
     return { ramp: sock };
   });
-  // boot: heel -> toe, one sole tone underneath
+  // boot: chunky grounded JRPG silhouette (heel -> rounded toe-cap, sole depth, crisp toe highlight)
   const boot = tone(pal.boot);
   const flat = Math.abs(toe.x - heel.x) >= Math.abs(toe.y - heel.y);
-  drawTaperedPixelLimb(B, layer, heel.x, heel.y, toe.x, toe.y, 4, 4, () => ({ ramp: boot }));
+  drawTaperedPixelLimb(B, layer, heel.x, heel.y, toe.x, toe.y, 4.6, 4.8, () => ({ ramp: boot }));
+  B.put(heel.x, heel.y + 1, boot, TONE_DEEP, layer);
+  B.put(toe.x, toe.y + 1, boot, TONE_DEEP, layer);
   if (!far) B.put(toe.x, toe.y - (flat ? 1 : 0), pal.boot, TONE_HI, layer);
 }
 
@@ -1821,15 +2016,17 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
   const an = shiftAnchors(raw, 0, preShift);
   const B = new SdLayerBuffer();
 
-  // the side of the body turned to the camera is drawn in front
-  const rightNear = an.shoulderR.z >= an.shoulderL.z;
+  // the side of the body turned to the camera is drawn in front; keep near-frontal poses symmetric
+  const depthDiff = an.shoulderR.z - an.shoulderL.z;
+  const rightNear = depthDiff >= 0;
+  const farShadow = Math.abs(Math.cos(an.yawRad)) > 0.52;
   const nearSide: 1 | -1 = rightNear ? 1 : -1;
   const farSide: 1 | -1 = rightNear ? -1 : 1;
   const armsInFront = (pose.armFront ?? 0) > 0;
 
   paintLegSmear(B, pose, spec.metrics, 0, preShift, spec);
-  if (!armsInFront) paintArm(B, an, spec, farSide, true, L_FAR_ARM);
-  paintLeg(B, an, spec, farSide, true);
+  if (!armsInFront) paintArm(B, an, spec, farSide, farShadow, L_FAR_ARM);
+  paintLeg(B, an, spec, farSide, farShadow);
   paintTorso(B, an, spec);
   paintLeg(B, an, spec, nearSide, false);
   paintNeck(B, an, spec);
@@ -1837,7 +2034,9 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
   const head = resolveHeadBaseView(pose.headYaw);
   const tilt = pose.headTilt ?? 0;
   const nod = tilt >= 9 ? 1 : tilt <= -9 ? -1 : 0;
-  const art = getHeadArt(spec, head.view, pose.mood ?? 'normal', nod);
+  const faceMood: SdFaceMood =
+    pose.faceMood ?? (pose.mood === 'joy' ? 'joy' : pose.mood === 'focus' ? 'determined' : 'confident');
+  const art = getHeadArt(spec, head.view, faceMood, pose.mood, nod);
   const shear = clamp(an.headUp.x / Math.max(0.5, Math.abs(an.headUp.y)), -0.34, 0.34);
   const bob = pose.bob ?? 0;
   const lagY = pose.hairLag?.y ?? (bob < 0 ? 1 : bob >= 1 || (pose.air ?? 0) > 0 ? -1 : 0);
@@ -1902,7 +2101,7 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
 }
 
 // ============================================================================
-// 20 Actions x 115 Frames — pose tables (v12.34)
+// 20 Actions x 146 Frames (13 x 8f + 7 x 6f) — pose tables (v12.36)
 // ============================================================================
 
 type GaitKey = readonly [number, number, number]; // [phase, hip, knee]
@@ -1966,6 +2165,7 @@ function gaitFrames(
     readonly armGain: number;
     readonly elbow: number;
     readonly armAb: number;
+    readonly faceMood: SdFaceMood;
     readonly headTilt?: (k: number) => number;
     readonly touchToe?: number;
     /** v12.33 per-frame vertical bob over one half-cycle (contact, load, push, flight). */
@@ -1991,6 +2191,7 @@ function gaitFrames(
       pitch: opts.pitch,
       bob,
       torsoYaw,
+      faceMood: opts.faceMood,
       legR: { hip: r.hip, knee: r.knee, ab: 3, toe: k === 0 && opts.touchToe !== undefined ? opts.touchToe : undefined },
       legL: { hip: l.hip, knee: l.knee, ab: 3 },
       armR: { sh: armRsh, el: opts.elbow + Math.max(0, armRsh) * 0.25, ab: opts.armAb },
@@ -2015,6 +2216,8 @@ function spinFrames(): SdPose[] {
       headTilt: 4,
       pitch: 10,
       roll: even ? 4 : -4,
+      faceMood: 'determined',
+      hairLag: { x: even ? -1 : 1, y: k % 4 === 1 ? -1 : 0 },
       legR: even ? { hip: 18, knee: 30, ab: 8 } : { hip: -8, knee: 44, ab: 10 },
       legL: even ? { hip: -12, knee: 24, ab: 8 } : { hip: 12, knee: 20, ab: 6 },
       armR: { sh: even ? 24 : 10, el: 44, ab: 42 },
@@ -2026,16 +2229,19 @@ function spinFrames(): SdPose[] {
 
 function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[]>> {
   const loco = { yaw: 20, headYaw: 56 };
-  const idle: SdPose[] = [0, 1, 2, 3].map((k) => ({
+  const idle: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
     yaw: 28,
-    headYaw: k === 2 ? 66 : 58,
-    headTilt: k === 1 ? 4 : k === 2 ? -2 : 0,
-    pitch: 3,
-    dx: k === 1 ? 0.4 : k === 3 ? -0.4 : 0,
-    legR: { hip: 5, knee: [8, 16, 10, 6][k], ab: 6 },
-    legL: { hip: -5, knee: [10, 18, 12, 8][k], ab: 6 },
-    armR: { sh: [4, 0, -4, 2][k], el: [16, 22, 14, 10][k], ab: 12 },
-    armL: { sh: [-2, 2, 6, 0][k], el: [14, 20, 18, 12][k], ab: 12 },
+    headYaw: [56, 60, 64, 62, 58, 52][k],
+    headTilt: [0, 4, 8, 2, -4, -2][k],
+    pitch: [3, 3, 4, 3, 2, 3][k],
+    dx: [0, 0.6, 1.0, 0.3, -0.7, -1.0][k],
+    roll: [0, 2, 3, 1, -2, -3][k],
+    faceMood: 'confident' as const,
+    hairLag: { x: 0, y: k === 2 ? 1 : 0 },
+    legR: { hip: 5, knee: [6, 14, 22, 18, 10, 4][k], ab: 6 },
+    legL: { hip: -5, knee: [10, 14, 18, 14, 10, 8][k], ab: 6 },
+    armR: { sh: [8, 2, -6, -12, -4, 14][k], el: [14, 24, 30, 20, 10, 26][k], ab: 12 },
+    armL: { sh: [-4, 4, 10, 6, -8, -2][k], el: [12, 20, 26, 16, 8, 22][k], ab: 12 },
   }));
 
   // v12.33 bob per half-cycle: [foot strike squash, load, push-off, flight lift]
@@ -2045,6 +2251,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     armGain: 0.85,
     elbow: 78,
     armAb: 10,
+    faceMood: 'confident',
     bob: [-0.6, 0, 0.4, 1.2],
     torsoGain: 0.26,
   });
@@ -2055,6 +2262,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     armGain: 1.0,
     elbow: 92,
     armAb: 8,
+    faceMood: 'determined',
     headTilt: () => -4,
     bob: [-0.8, -0.2, 0.6, 1.8],
     torsoGain: 0.32,
@@ -2066,431 +2274,517 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     armGain: 0.7,
     elbow: 62,
     armAb: 24,
+    faceMood: 'confident',
     headTilt: (k) => (k <= 2 ? 10 : k >= 5 ? -4 : 2),
     touchToe: 118,
     bob: [-0.6, 0, 0.6, 1.4],
     torsoGain: 0.24,
   });
 
-  const shieldScan: SdPose[] = [0, 1, 2, 3].map((k) => ({
-    yaw: 40,
-    headYaw: [26, 58, 84, 54][k],
-    headTilt: [6, 2, -2, 4][k],
+  // 6f shield scan — stays strictly inside the 3/4 q bin (headYaw 32..62) for steady gaze framing
+  const shieldScan: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
+    yaw: 38,
+    headYaw: [34, 46, 58, 60, 48, 36][k],
+    headTilt: [6, 4, 0, -2, 2, 4][k],
     pitch: 17,
-    dx: [0, 0.6, 0, -0.6][k],
-    legR: { hip: 14, knee: [34, 40, 36, 30][k], ab: 12 },
-    legL: { hip: -14, knee: [30, 34, 38, 32][k], ab: 12 },
-    armR: { sh: [-58, -64, -60, -54][k], el: 14, ab: 32 },
-    armL: { sh: [24, 30, 20, 26][k], el: 52, ab: 22 },
+    dx: [0, 0.4, 0.8, 0.4, -0.4, -0.6][k],
+    faceMood: 'determined' as const,
+    hairLag: { x: k <= 2 ? -1 : 1, y: 0 },
+    legR: { hip: 14, knee: [34, 38, 42, 38, 34, 30][k], ab: 12 },
+    legL: { hip: -14, knee: [30, 32, 36, 38, 34, 32][k], ab: 12 },
+    armR: { sh: [-58, -62, -66, -62, -56, -54][k], el: 14, ab: 32 },
+    armL: { sh: [24, 28, 30, 22, 20, 26][k], el: 52, ab: 22 },
   }));
 
-  const jockey: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => {
-    const s = Math.sin((k / 6) * Math.PI * 2);
-    const c = Math.cos((k / 6) * Math.PI * 2);
+  // 8f smooth defensive jockey shuffle
+  const jockey: SdPose[] = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+    const s = Math.sin((k / 8) * Math.PI * 2);
+    const c = Math.cos((k / 8) * Math.PI * 2);
     return {
       yaw: 34,
       headYaw: 44,
       headTilt: 6,
       pitch: 18,
       dx: s * 0.8,
-      // v12.33 small shuffle hops on the jockey: plant (squash) -> hop -> plant
-      bob: [-0.5, 0.4, 1.0, -0.5, 0.4, 1.0][k],
+      bob: [-0.5, 0.2, 0.9, 0.3, -0.5, 0.2, 0.9, 0.3][k],
       torsoYaw: s * 8,
+      faceMood: 'determined' as const,
+      hairLag: { x: s > 0 ? -1 : 1, y: k % 4 === 2 ? -1 : 0 },
       legR: { hip: 16 + s * 6, knee: 46 + c * 6, ab: 13 + s * 5 },
       legL: { hip: -12 + s * 5, knee: 40 - c * 6, ab: 13 - s * 5 },
       armR: { sh: 14 + c * 6, el: 36, ab: 36 },
       armL: { sh: 20 - c * 6, el: 34, ab: 34 },
-      mood: 'focus' as const,
     };
   });
 
-  const callForBall: SdPose[] = [0, 1, 2, 3].map((k) => ({
+  // 6f call_for_ball: raise arm -> energetic beckon shout -> hold crest -> lower recover
+  const callForBall: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
     yaw: 58,
     headYaw: 66,
-    headTilt: -10,
+    headTilt: [-4, -8, -12, -10, -8, -2][k],
     pitch: 2,
+    faceMood: k >= 1 && k <= 4 ? ('shout' as const) : ('confident' as const),
+    hairLag: { x: 0, y: k === 2 || k === 3 ? -1 : 0 },
     legR: { hip: 6, knee: 10, ab: 6 },
     legL: { hip: -6, knee: 12, ab: 6 },
-    roll: [-3, 0, 3, 0][k],
-    armR: { sh: [136, 158, 176, 156][k], el: [44, 18, 4, 26][k], ab: [28, 46, 34, 22][k] },
-    armL: { sh: [4, 14, 2, 12][k], el: [16, 26, 16, 22][k], ab: [10, 18, 12, 16][k] },
+    roll: [-2, 0, 3, 2, 0, -1][k],
+    armR: { sh: [120, 148, 174, 170, 152, 134][k], el: [50, 26, 6, 14, 24, 38][k], ab: [24, 38, 46, 36, 26, 20][k] },
+    armL: { sh: [4, 10, 16, 6, 12, 6][k], el: [16, 22, 26, 18, 22, 18][k], ab: [10, 14, 18, 14, 16, 12][k] },
   }));
 
+  // 6f crisp pass kick: anticipation -> whip load -> smear strike (f=2) -> extension -> follow -> recover
   const passKick: SdPose[] = [
     {
-      yaw: 24, headYaw: 52, headTilt: 12, pitch: 7,
-      legR: { hip: -30, knee: 74, ab: 4 }, legL: { hip: 8, knee: 22, ab: 4 },
-      armR: { sh: -24, el: 26, ab: 26 }, armL: { sh: 38, el: 30, ab: 36 },
+      yaw: 24, headYaw: 52, headTilt: 10, pitch: 7, faceMood: 'confident', hairLag: { x: -1, y: 0 },
+      legR: { hip: -28, knee: 72, ab: 4 }, legL: { hip: 8, knee: 22, ab: 4 },
+      armR: { sh: -22, el: 26, ab: 26 }, armL: { sh: 36, el: 30, ab: 36 },
     },
     {
-      yaw: 24, headYaw: 52, headTilt: 12, pitch: 7,
-      legR: { hip: -2, knee: 56, ab: 2 }, legL: { hip: 4, knee: 26, ab: 4 },
-      armR: { sh: -12, el: 30, ab: 30 }, armL: { sh: 30, el: 32, ab: 38 },
+      yaw: 24, headYaw: 52, headTilt: 12, pitch: 7, faceMood: 'confident', hairLag: { x: -1, y: 0 },
+      legR: { hip: -4, knee: 58, ab: 2 }, legL: { hip: 4, knee: 26, ab: 4 },
+      armR: { sh: -10, el: 30, ab: 30 }, armL: { sh: 28, el: 32, ab: 38 },
     },
     {
-      yaw: 24, headYaw: 52, headTilt: 10, pitch: 5,
-      legR: { hip: 30, knee: 12, ab: -8, toe: 96 }, legL: { hip: 0, knee: 24, ab: 4 },
-      smear: { leg: 'R', hip: -2, knee: 56 },
-      armR: { sh: 6, el: 34, ab: 34 }, armL: { sh: 16, el: 30, ab: 40 },
+      yaw: 24, headYaw: 52, headTilt: 10, pitch: 5, faceMood: 'confident', hairLag: { x: 1, y: 0 },
+      legR: { hip: 32, knee: 12, ab: -8, toe: 96 }, legL: { hip: 0, knee: 24, ab: 4 },
+      smear: { leg: 'R', hip: -4, knee: 58 },
+      armR: { sh: 8, el: 34, ab: 34 }, armL: { sh: 16, el: 30, ab: 40 },
     },
     {
-      yaw: 24, headYaw: 54, headTilt: 2, pitch: 2,
-      legR: { hip: 54, knee: 8, ab: -4 }, legL: { hip: -4, knee: 18, ab: 4 },
+      yaw: 24, headYaw: 54, headTilt: 4, pitch: 2, faceMood: 'confident', hairLag: { x: 1, y: 0 },
+      legR: { hip: 56, knee: 8, ab: -4 }, legL: { hip: -4, knee: 18, ab: 4 },
       armR: { sh: 22, el: 30, ab: 30 }, armL: { sh: -6, el: 28, ab: 36 },
+    },
+    {
+      yaw: 24, headYaw: 54, headTilt: 2, pitch: 4, faceMood: 'confident', hairLag: { x: 0, y: 1 },
+      legR: { hip: 34, knee: 20, ab: -2 }, legL: { hip: -8, knee: 20, ab: 4 },
+      armR: { sh: 14, el: 36, ab: 24 }, armL: { sh: 0, el: 32, ab: 28 },
+    },
+    {
+      yaw: 24, headYaw: 56, headTilt: 0, pitch: 6, bob: -0.4, faceMood: 'confident',
+      legR: { hip: 12, knee: 26, ab: 2 }, legL: { hip: -10, knee: 22, ab: 4 },
+      armR: { sh: 8, el: 34, ab: 16 }, armL: { sh: 6, el: 32, ab: 20 },
     },
   ];
 
-  // v12.33 refined power kick: wind-up -> open-hip backswing -> plant -> strike -> extension -> recover
+  // 8f power kick: approach -> max windup -> whip accel -> strike smear (f=3) -> arch follow -> peak lift -> absorb -> recover
   const powerKick: SdPose[] = [
     {
-      yaw: 20, headYaw: 52, headTilt: 6, pitch: 11, torsoYaw: 6,
+      yaw: 20, headYaw: 52, headTilt: 6, pitch: 11, torsoYaw: 6, faceMood: 'determined', hairLag: { x: -1, y: 0 },
       legR: { hip: -22, knee: 62 }, legL: { hip: 24, knee: 20 },
       armR: { sh: 24, el: 80, ab: 12 }, armL: { sh: -20, el: 70, ab: 12 },
     },
     {
-      yaw: 20, headYaw: 52, headTilt: 12, pitch: 4, roll: -6, torsoYaw: 14,
-      legR: { hip: -54, knee: 118, ab: 6 }, legL: { hip: 6, knee: 28, ab: 4 },
-      armR: { sh: -46, el: 24, ab: 32 }, armL: { sh: 76, el: 20, ab: 50 },
+      yaw: 20, headYaw: 52, headTilt: 10, pitch: 4, roll: -6, torsoYaw: 14, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: -58, knee: 120, ab: 6 }, legL: { hip: 6, knee: 28, ab: 4 },
+      armR: { sh: -48, el: 24, ab: 32 }, armL: { sh: 78, el: 20, ab: 50 },
     },
     {
-      yaw: 20, headYaw: 52, headTilt: 14, pitch: 8, roll: -4, torsoYaw: 8,
-      legR: { hip: -10, knee: 98, ab: 4 }, legL: { hip: 2, knee: 32, ab: 4 },
-      armR: { sh: -20, el: 28, ab: 36 }, armL: { sh: 54, el: 24, ab: 48 },
+      yaw: 20, headYaw: 52, headTilt: 14, pitch: 8, roll: -4, torsoYaw: 8, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: -18, knee: 104, ab: 4 }, legL: { hip: 2, knee: 32, ab: 4 },
+      armR: { sh: -22, el: 28, ab: 36 }, armL: { sh: 56, el: 24, ab: 48 },
     },
     {
-      yaw: 20, headYaw: 52, headTilt: 14, pitch: 11, torsoYaw: -6,
+      yaw: 20, headYaw: 52, headTilt: 14, pitch: 11, torsoYaw: -6, faceMood: 'shout', hairLag: { x: 1, y: 0 },
       legR: { hip: 36, knee: 8, ab: 2, toe: 124 }, legL: { hip: -2, knee: 26, ab: 4 },
-      smear: { leg: 'R', hip: -10, knee: 98 },
+      smear: { leg: 'R', hip: -18, knee: 104 },
       armR: { sh: 40, el: 32, ab: 32 }, armL: { sh: -24, el: 30, ab: 44 },
     },
     {
-      yaw: 20, headYaw: 54, headTilt: 4, pitch: -4, torsoYaw: -14,
-      legR: { hip: 84, knee: 8, ab: 2 }, legL: { hip: -12, knee: 14, ab: 4 },
+      yaw: 20, headYaw: 54, headTilt: 4, pitch: -5, torsoYaw: -14, faceMood: 'shout', hairLag: { x: 1, y: -1 },
+      legR: { hip: 86, knee: 8, ab: 2 }, legL: { hip: -12, knee: 14, ab: 4 },
       armR: { sh: 30, el: 40, ab: 40 }, armL: { sh: -38, el: 26, ab: 48 },
     },
     {
-      yaw: 20, headYaw: 56, headTilt: 0, pitch: 6, torsoYaw: -4, bob: -0.6,
-      legR: { hip: 30, knee: 40 }, legL: { hip: -16, knee: 22 },
+      yaw: 20, headYaw: 54, headTilt: 2, pitch: -2, torsoYaw: -10, faceMood: 'shout', hairLag: { x: 1, y: 0 },
+      legR: { hip: 64, knee: 18, ab: 2 }, legL: { hip: -14, knee: 18, ab: 4 },
+      armR: { sh: 22, el: 44, ab: 34 }, armL: { sh: -26, el: 32, ab: 38 },
+    },
+    {
+      yaw: 20, headYaw: 56, headTilt: 0, pitch: 6, torsoYaw: -4, bob: -0.7, faceMood: 'determined',
+      legR: { hip: 28, knee: 40 }, legL: { hip: -16, knee: 22 },
       armR: { sh: 10, el: 50, ab: 22 }, armL: { sh: -10, el: 44, ab: 24 },
+    },
+    {
+      yaw: 20, headYaw: 56, headTilt: 0, pitch: 8, torsoYaw: 0, bob: 0, faceMood: 'determined',
+      legR: { hip: 10, knee: 26 }, legL: { hip: -10, knee: 20 },
+      armR: { sh: 4, el: 44, ab: 14 }, armL: { sh: 4, el: 40, ab: 16 },
     },
   ];
 
+  // 8f skill_feint: weight drop left -> deep shoulder sell -> snappy cut -> explosive exit stride
   const feint: SdPose[] = [
     {
-      yaw: 28, headYaw: 56, headTilt: 6, pitch: 12, roll: -12, dx: -1, torsoYaw: -6,
+      yaw: 28, headYaw: 56, headTilt: 6, pitch: 12, roll: -10, dx: -0.8, torsoYaw: -6, faceMood: 'determined', hairLag: { x: 1, y: 0 },
       legR: { hip: 12, knee: 40, ab: 14 }, legL: { hip: -6, knee: 32, ab: 12 },
       armR: { sh: 18, el: 40, ab: 30 }, armL: { sh: 6, el: 36, ab: 38 },
     },
     {
-      yaw: 30, headYaw: 66, headTilt: 4, pitch: 14, roll: -20, dx: -1.6, torsoYaw: -12,
+      yaw: 30, headYaw: 66, headTilt: 4, pitch: 14, roll: -20, dx: -1.6, torsoYaw: -12, faceMood: 'determined', hairLag: { x: 1, y: 1 },
       legR: { hip: 16, knee: 46, ab: 18 }, legL: { hip: -4, knee: 38, ab: 10 },
       armR: { sh: 30, el: 36, ab: 26 }, armL: { sh: -6, el: 30, ab: 50 },
     },
     {
-      yaw: 28, headYaw: 52, headTilt: 6, pitch: 13, roll: -4, dx: 0, torsoYaw: 0,
-      legR: { hip: 8, knee: 40, ab: 10 }, legL: { hip: -8, knee: 40, ab: 10 },
-      armR: { sh: 10, el: 40, ab: 36 }, armL: { sh: 10, el: 40, ab: 36 },
+      yaw: 28, headYaw: 54, headTilt: 6, pitch: 14, roll: -6, dx: -0.2, torsoYaw: 0, faceMood: 'determined',
+      legR: { hip: 8, knee: 42, ab: 12 }, legL: { hip: -8, knee: 40, ab: 12 },
+      armR: { sh: 12, el: 40, ab: 36 }, armL: { sh: 10, el: 40, ab: 36 },
     },
     {
-      yaw: 26, headYaw: 44, headTilt: 6, pitch: 14, roll: 16, dx: 1.4, torsoYaw: 10,
+      yaw: 26, headYaw: 42, headTilt: 6, pitch: 15, roll: 18, dx: 1.5, torsoYaw: 12, faceMood: 'determined', hairLag: { x: -1, y: 0 },
       legR: { hip: -4, knee: 34, ab: 8 }, legL: { hip: 14, knee: 44, ab: 18 },
       armR: { sh: -4, el: 32, ab: 48 }, armL: { sh: 28, el: 36, ab: 26 },
     },
     {
-      yaw: 22, headYaw: 52, headTilt: -2, pitch: 17, roll: 8, dx: 2, torsoYaw: 8,
-      legR: { hip: -36, knee: 22 }, legL: { hip: 40, knee: 70 },
-      armR: { sh: 40, el: 90, ab: 12 }, armL: { sh: -36, el: 80, ab: 12 },
+      yaw: 22, headYaw: 50, headTilt: 2, pitch: 17, roll: 10, dx: 2.0, torsoYaw: 8, faceMood: 'determined', hairLag: { x: -1, y: -1 },
+      legR: { hip: -34, knee: 24 }, legL: { hip: 38, knee: 72 },
+      armR: { sh: 38, el: 86, ab: 14 }, armL: { sh: -34, el: 78, ab: 14 },
     },
     {
-      yaw: 20, headYaw: 52, headTilt: -4, pitch: 15, roll: 2, dx: 1, torsoYaw: 4,
+      yaw: 20, headYaw: 52, headTilt: -2, pitch: 15, roll: 4, dx: 1.4, torsoYaw: 4, faceMood: 'determined', hairLag: { x: -1, y: 0 },
       legR: { hip: 30, knee: 90 }, legL: { hip: -30, knee: 24 },
       armR: { sh: -30, el: 80, ab: 10 }, armL: { sh: 30, el: 90, ab: 10 },
     },
+    {
+      yaw: 20, headYaw: 52, headTilt: -4, pitch: 13, roll: 2, dx: 0.8, torsoYaw: 2, faceMood: 'determined',
+      legR: { hip: 42, knee: 46 }, legL: { hip: -24, knee: 34 },
+      armR: { sh: -18, el: 68, ab: 12 }, armL: { sh: 22, el: 74, ab: 12 },
+    },
+    {
+      yaw: 22, headYaw: 54, headTilt: 0, pitch: 11, roll: 0, dx: 0, torsoYaw: 0, faceMood: 'determined',
+      legR: { hip: 18, knee: 24 }, legL: { hip: -12, knee: 22 },
+      armR: { sh: 6, el: 48, ab: 16 }, armL: { sh: -4, el: 44, ab: 16 },
+    },
   ];
 
+  // 8f skill_stepover: crisp rapid bilateral scissor loops over the ball
   const stepover: SdPose[] = [
     {
-      yaw: 30, headYaw: 54, headTilt: 10, pitch: 14, roll: -8, torsoYaw: -8,
+      yaw: 30, headYaw: 54, headTilt: 10, pitch: 14, roll: -8, torsoYaw: -8, faceMood: 'determined', hairLag: { x: 1, y: 0 },
       legR: { hip: 40, knee: 72, ab: -16 }, legL: { hip: -6, knee: 26, ab: 8 },
       armR: { sh: 10, el: 40, ab: 44 }, armL: { sh: 20, el: 40, ab: 40 },
     },
     {
-      yaw: 30, headYaw: 54, headTilt: 10, pitch: 14, roll: -4, torsoYaw: -4,
+      yaw: 30, headYaw: 54, headTilt: 10, pitch: 14, roll: -4, torsoYaw: -4, faceMood: 'determined', hairLag: { x: 1, y: -1 },
       legR: { hip: 32, knee: 62, ab: 24 }, legL: { hip: -8, knee: 28, ab: 8 },
       armR: { sh: 16, el: 38, ab: 50 }, armL: { sh: 14, el: 40, ab: 36 },
     },
     {
-      yaw: 30, headYaw: 54, headTilt: 10, pitch: 13, roll: 6, torsoYaw: 6,
-      legR: { hip: 10, knee: 32, ab: 24 }, legL: { hip: -10, knee: 34, ab: 6 },
-      armR: { sh: 20, el: 40, ab: 40 }, armL: { sh: 8, el: 40, ab: 46 },
+      yaw: 30, headYaw: 54, headTilt: 10, pitch: 13, roll: 4, torsoYaw: 4, faceMood: 'determined',
+      legR: { hip: 16, knee: 40, ab: 26 }, legL: { hip: -10, knee: 32, ab: 6 },
+      armR: { sh: 20, el: 40, ab: 42 }, armL: { sh: 10, el: 40, ab: 44 },
     },
     {
-      yaw: 30, headYaw: 54, headTilt: 10, pitch: 14, roll: 8, torsoYaw: 8,
+      yaw: 30, headYaw: 54, headTilt: 10, pitch: 12, roll: 8, torsoYaw: 6, faceMood: 'determined',
+      legR: { hip: 4, knee: 26, ab: 14 }, legL: { hip: 14, knee: 44, ab: 4 },
+      armR: { sh: 18, el: 42, ab: 38 }, armL: { sh: 12, el: 42, ab: 42 },
+    },
+    {
+      yaw: 30, headYaw: 54, headTilt: 10, pitch: 14, roll: 8, torsoYaw: 8, faceMood: 'determined', hairLag: { x: -1, y: 0 },
       legR: { hip: -6, knee: 26, ab: 8 }, legL: { hip: 40, knee: 72, ab: -16 },
       armR: { sh: 20, el: 40, ab: 40 }, armL: { sh: 10, el: 40, ab: 44 },
     },
     {
-      yaw: 30, headYaw: 54, headTilt: 10, pitch: 14, roll: 4, torsoYaw: 4,
+      yaw: 30, headYaw: 54, headTilt: 10, pitch: 14, roll: 4, torsoYaw: 4, faceMood: 'determined', hairLag: { x: -1, y: -1 },
       legR: { hip: -8, knee: 28, ab: 8 }, legL: { hip: 32, knee: 62, ab: 24 },
       armR: { sh: 14, el: 40, ab: 36 }, armL: { sh: 16, el: 38, ab: 50 },
     },
     {
-      yaw: 30, headYaw: 54, headTilt: 10, pitch: 13, roll: -6, torsoYaw: -6,
-      legR: { hip: -10, knee: 34, ab: 6 }, legL: { hip: 10, knee: 32, ab: 24 },
-      armR: { sh: 8, el: 40, ab: 46 }, armL: { sh: 20, el: 40, ab: 40 },
+      yaw: 30, headYaw: 54, headTilt: 10, pitch: 13, roll: -4, torsoYaw: -4, faceMood: 'determined',
+      legR: { hip: -10, knee: 32, ab: 6 }, legL: { hip: 16, knee: 40, ab: 26 },
+      armR: { sh: 10, el: 40, ab: 44 }, armL: { sh: 20, el: 40, ab: 42 },
+    },
+    {
+      yaw: 30, headYaw: 54, headTilt: 10, pitch: 12, roll: -6, torsoYaw: -6, faceMood: 'determined',
+      legR: { hip: 14, knee: 44, ab: 4 }, legL: { hip: 4, knee: 26, ab: 14 },
+      armR: { sh: 12, el: 42, ab: 42 }, armL: { sh: 18, el: 42, ab: 38 },
     },
   ];
 
-  const duel: SdPose[] = [0, 1, 2, 3].map((k) => ({
+  // 6f fierce shoulder-to-shoulder 50:50 duel clash
+  const duel: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
     yaw: 30,
-    headYaw: [44, 50, 42, 48][k],
+    headYaw: [44, 48, 52, 44, 40, 46][k],
     headTilt: 8,
-    pitch: [16, 19, 15, 18][k],
-    roll: [-10, -14, -8, -12][k],
-    dx: [0, 0.8, 0, -0.8][k],
-    legR: { hip: [20, 24, 16, 22][k], knee: [38, 44, 34, 40][k], ab: 12 },
-    legL: { hip: [-18, -14, -22, -16][k], knee: [30, 34, 28, 32][k], ab: 12 },
-    armR: { sh: [30, 38, 26, 34][k], el: 84, ab: 36 },
-    armL: { sh: [-10, -4, -14, -8][k], el: 50, ab: 28 },
-    mood: 'focus' as const,
+    pitch: [15, 19, 20, 17, 15, 14][k],
+    roll: [-8, -14, -16, -12, -8, -6][k],
+    dx: [0, 0.7, 1.0, 0.3, -0.5, -0.2][k],
+    faceMood: k >= 1 && k <= 4 ? ('shout' as const) : ('determined' as const),
+    hairLag: { x: k >= 1 && k <= 3 ? -1 : 0, y: 0 },
+    legR: { hip: [20, 24, 26, 20, 16, 18][k], knee: [38, 44, 46, 38, 34, 36][k], ab: 12 },
+    legL: { hip: [-18, -14, -12, -20, -22, -16][k], knee: [30, 34, 36, 30, 28, 30][k], ab: 12 },
+    armR: { sh: [30, 38, 42, 32, 26, 28][k], el: 84, ab: 36 },
+    armL: { sh: [-10, -4, -2, -10, -14, -8][k], el: 50, ab: 28 },
   }));
 
-  // v12.33 slide tackle (6f): approach lean -> drop -> hip-down slide -> full extension ->
-  // skid end with the ball hooked -> push up off the turf
+  // 8f slide tackle: approach stride -> drop -> extend -> low lunge -> full hook stretch -> skid -> pull back -> brace up
   const slide: SdPose[] = [
     {
-      yaw: 14, headYaw: 46, headTilt: 6, pitch: 8, dx: -1, torsoYaw: 6,
+      yaw: 14, headYaw: 46, headTilt: 6, pitch: 8, dx: -1, torsoYaw: 6, faceMood: 'determined',
       legR: { hip: 34, knee: 26 }, legL: { hip: -30, knee: 50 },
       armR: { sh: -20, el: 50, ab: 20 }, armL: { sh: 26, el: 50, ab: 20 },
-      mood: 'focus' as const,
     },
     {
-      yaw: 14, headYaw: 46, headTilt: 10, pitch: -16, dx: -2, torsoYaw: 4,
-      legR: { hip: 62, knee: 14 }, legL: { hip: 4, knee: 86 },
-      armR: { sh: 54, el: 30, ab: 26 }, armL: { sh: -42, el: 20, ab: 28 },
-      mood: 'focus' as const,
+      yaw: 14, headYaw: 46, headTilt: 10, pitch: -14, dx: -2, torsoYaw: 4, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 58, knee: 16 }, legL: { hip: 0, knee: 82 },
+      armR: { sh: 48, el: 32, ab: 26 }, armL: { sh: -38, el: 22, ab: 28 },
     },
     {
-      yaw: 12, headYaw: 44, headTilt: 14, pitch: -38, dx: -3,
-      legR: { hip: 86, knee: 4, toe: 104 }, legL: { hip: 66, knee: 112 },
-      armR: { sh: 40, el: 40, ab: 22 }, armL: { sh: -70, el: 12, ab: 22 },
-      mood: 'focus' as const,
+      yaw: 12, headYaw: 44, headTilt: 12, pitch: -34, dx: -2.5, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: 78, knee: 8, toe: 106 }, legL: { hip: 54, knee: 108 },
+      armR: { sh: 42, el: 38, ab: 24 }, armL: { sh: -64, el: 14, ab: 24 },
     },
     {
-      yaw: 12, headYaw: 44, headTilt: 16, pitch: -44, dx: -3,
-      legR: { hip: 90, knee: 0, toe: 100 }, legL: { hip: 72, knee: 118 },
-      armR: { sh: 30, el: 46, ab: 22 }, armL: { sh: -78, el: 8, ab: 20 },
-      mood: 'focus' as const,
+      yaw: 12, headYaw: 44, headTilt: 14, pitch: -42, dx: -3, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: 88, knee: 2, toe: 102 }, legL: { hip: 68, knee: 114 },
+      armR: { sh: 36, el: 42, ab: 22 }, armL: { sh: -74, el: 10, ab: 22 },
     },
     {
-      yaw: 14, headYaw: 46, headTilt: 12, pitch: -30, dx: -2,
-      legR: { hip: 78, knee: 30, toe: 120 }, legL: { hip: 56, knee: 108 },
-      armR: { sh: 24, el: 50, ab: 22 }, armL: { sh: -66, el: 20, ab: 22 },
+      yaw: 12, headYaw: 44, headTilt: 16, pitch: -46, dx: -3, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: 92, knee: 0, toe: 100 }, legL: { hip: 74, knee: 118 },
+      armR: { sh: 28, el: 46, ab: 22 }, armL: { sh: -78, el: 8, ab: 20 },
     },
     {
-      yaw: 16, headYaw: 48, headTilt: 6, pitch: -6, dx: -1,
-      legR: { hip: 46, knee: 86 }, legL: { hip: 20, knee: 112 },
-      armR: { sh: 16, el: 50, ab: 22 }, armL: { sh: -40, el: 30, ab: 26 },
+      yaw: 14, headYaw: 46, headTilt: 12, pitch: -34, dx: -2.2, faceMood: 'shout', hairLag: { x: -1, y: 1 },
+      legR: { hip: 80, knee: 26, toe: 118 }, legL: { hip: 58, knee: 110 },
+      armR: { sh: 24, el: 50, ab: 22 }, armL: { sh: -66, el: 18, ab: 22 },
+    },
+    {
+      yaw: 15, headYaw: 48, headTilt: 8, pitch: -16, dx: -1.4, faceMood: 'shout',
+      legR: { hip: 56, knee: 72 }, legL: { hip: 32, knee: 112 },
+      armR: { sh: 18, el: 50, ab: 22 }, armL: { sh: -48, el: 28, ab: 24 },
+    },
+    {
+      yaw: 16, headYaw: 48, headTilt: 4, pitch: 0, dx: -0.6, faceMood: 'determined',
+      legR: { hip: 34, knee: 66 }, legL: { hip: 10, knee: 74 },
+      armR: { sh: 12, el: 48, ab: 22 }, armL: { sh: -26, el: 34, ab: 26 },
     },
   ];
 
-  // v12.33 header (6f): crouch load -> take-off -> arched peak -> head snap through the ball ->
-  // descent -> landing cushion
+  // 8f header: crouch load -> leap takeoff -> ascending coil -> peak arch -> explosive head snap (f=4) -> follow arc -> drop -> soft cushion
   const header: SdPose[] = [
     {
-      yaw: 22, headYaw: 54, headTilt: -6, pitch: 16, bob: -0.8,
+      yaw: 22, headYaw: 54, headTilt: -6, pitch: 16, bob: -0.8, faceMood: 'determined', hairLag: { x: 0, y: 1 },
       legR: { hip: 30, knee: 64 }, legL: { hip: 26, knee: 58 },
       armR: { sh: -40, el: 30, ab: 16 }, armL: { sh: -34, el: 30, ab: 16 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: -14, pitch: 4, air: 3,
-      legR: { hip: 6, knee: 14 }, legL: { hip: -10, knee: 32 },
-      armR: { sh: 110, el: 40, ab: 30 }, armL: { sh: 100, el: 44, ab: 30 },
+      yaw: 22, headYaw: 54, headTilt: -14, pitch: 4, air: 2, faceMood: 'determined', hairLag: { x: 0, y: 1 },
+      legR: { hip: 8, knee: 18 }, legL: { hip: -8, knee: 30 },
+      armR: { sh: 106, el: 42, ab: 28 }, armL: { sh: 96, el: 46, ab: 28 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: -18, pitch: -12, air: 7,
-      legR: { hip: 46, knee: 86 }, legL: { hip: -14, knee: 48 },
-      armR: { sh: 74, el: 30, ab: 50 }, armL: { sh: 64, el: 34, ab: 50 },
+      yaw: 22, headYaw: 54, headTilt: -16, pitch: -10, air: 4, faceMood: 'shout', hairLag: { x: -1, y: 1 },
+      legR: { hip: 38, knee: 76 }, legL: { hip: -12, knee: 44 },
+      armR: { sh: 86, el: 32, ab: 44 }, armL: { sh: 76, el: 36, ab: 44 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: 18, pitch: 18, air: 6,
+      yaw: 22, headYaw: 54, headTilt: -18, pitch: -14, air: 5, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: 48, knee: 88 }, legL: { hip: -16, knee: 50 },
+      armR: { sh: 68, el: 28, ab: 52 }, armL: { sh: 58, el: 32, ab: 52 },
+    },
+    {
+      yaw: 22, headYaw: 54, headTilt: 18, pitch: 18, air: 5, faceMood: 'shout', hairLag: { x: -1, y: -1 },
       legR: { hip: 30, knee: 70 }, legL: { hip: -20, knee: 52 },
       armR: { sh: 34, el: 20, ab: 54 }, armL: { sh: 26, el: 24, ab: 54 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: 8, pitch: 12, air: 3,
-      legR: { hip: 18, knee: 38 }, legL: { hip: -6, knee: 30 },
-      armR: { sh: 30, el: 40, ab: 36 }, armL: { sh: 20, el: 40, ab: 36 },
+      yaw: 22, headYaw: 54, headTilt: 10, pitch: 14, air: 3, faceMood: 'shout', hairLag: { x: 0, y: -1 },
+      legR: { hip: 20, knee: 44 }, legL: { hip: -10, knee: 36 },
+      armR: { sh: 30, el: 34, ab: 42 }, armL: { sh: 20, el: 36, ab: 42 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: 4, pitch: 14, bob: -0.8,
+      yaw: 22, headYaw: 54, headTilt: 6, pitch: 12, air: 1, faceMood: 'determined', hairLag: { x: 0, y: -1 },
+      legR: { hip: 16, knee: 36 }, legL: { hip: -6, knee: 28 },
+      armR: { sh: 28, el: 40, ab: 34 }, armL: { sh: 18, el: 40, ab: 34 },
+    },
+    {
+      yaw: 22, headYaw: 54, headTilt: 4, pitch: 14, bob: -0.8, faceMood: 'determined',
       legR: { hip: 22, knee: 52 }, legL: { hip: -12, knee: 44 },
       armR: { sh: 26, el: 44, ab: 30 }, armL: { sh: 16, el: 44, ab: 30 },
     },
   ];
 
-  // v12.33 volley (6f): eye-on-ball prep -> side lean (roll / pitch) -> airborne scissor strike ->
-  // crossed-leg follow-through -> landing cushion -> recover
+  // 8f volley kick: track -> knee chamber -> airborne twist -> full scissor smear (f=3) -> whip cross -> drop -> cushion -> recover
   const volleyKick: SdPose[] = [
     {
-      yaw: 20, headYaw: 50, headTilt: -8, pitch: 8, roll: -6, torsoYaw: 8,
+      yaw: 20, headYaw: 50, headTilt: -8, pitch: 8, roll: -6, torsoYaw: 8, faceMood: 'determined',
       legR: { hip: -20, knee: 60 }, legL: { hip: 12, knee: 30 },
       armR: { sh: 30, el: 40, ab: 50 }, armL: { sh: 40, el: 30, ab: 60 },
-      mood: 'focus' as const,
     },
     {
-      yaw: 20, headYaw: 50, headTilt: -4, pitch: -10, roll: -18, torsoYaw: 14,
-      legR: { hip: 48, knee: 92, ab: 26 }, legL: { hip: 4, knee: 34 },
-      armR: { sh: -20, el: 30, ab: 44 }, armL: { sh: 70, el: 20, ab: 80 },
-      mood: 'focus' as const,
+      yaw: 20, headYaw: 50, headTilt: -6, pitch: -4, roll: -16, torsoYaw: 14, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 40, knee: 96, ab: 24 }, legL: { hip: 6, knee: 34 },
+      armR: { sh: -12, el: 34, ab: 44 }, armL: { sh: 64, el: 22, ab: 74 },
     },
     {
-      yaw: 20, headYaw: 50, headTilt: 12, pitch: -24, roll: -26, air: 4, torsoYaw: -10,
-      legR: { hip: 94, knee: 8, ab: 34, toe: 104 }, legL: { hip: -26, knee: 62 },
-      smear: { leg: 'R', hip: 48, knee: 92 },
+      yaw: 20, headYaw: 50, headTilt: 4, pitch: -16, roll: -24, air: 2, torsoYaw: 4, faceMood: 'shout', hairLag: { x: -1, y: 1 },
+      legR: { hip: 62, knee: 88, ab: 30 }, legL: { hip: -8, knee: 44 },
+      armR: { sh: -28, el: 30, ab: 48 }, armL: { sh: 82, el: 16, ab: 84 },
+    },
+    {
+      yaw: 20, headYaw: 50, headTilt: 12, pitch: -24, roll: -28, air: 4, torsoYaw: -10, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: 96, knee: 8, ab: 34, toe: 104 }, legL: { hip: -26, knee: 62 },
+      smear: { leg: 'R', hip: 62, knee: 88 },
       armR: { sh: -40, el: 30, ab: 50 }, armL: { sh: 92, el: 10, ab: 88 },
-      mood: 'focus' as const,
     },
     {
-      yaw: 20, headYaw: 50, headTilt: 10, pitch: -10, roll: -20, air: 3, torsoYaw: -16,
-      legR: { hip: 52, knee: 30, ab: -18 }, legL: { hip: 30, knee: 72, ab: 10 },
-      armR: { sh: 20, el: 40, ab: 46 }, armL: { sh: 60, el: 24, ab: 70 },
+      yaw: 20, headYaw: 50, headTilt: 10, pitch: -12, roll: -22, air: 3, torsoYaw: -16, faceMood: 'shout', hairLag: { x: 1, y: -1 },
+      legR: { hip: 56, knee: 28, ab: -18 }, legL: { hip: 26, knee: 70, ab: 10 },
+      armR: { sh: 16, el: 38, ab: 48 }, armL: { sh: 64, el: 22, ab: 74 },
     },
     {
-      yaw: 20, headYaw: 52, headTilt: 6, pitch: 18, roll: -8, torsoYaw: -6, bob: -0.8,
-      legR: { hip: -10, knee: 50 }, legL: { hip: 24, knee: 64 },
-      armR: { sh: 30, el: 40, ab: 40 }, armL: { sh: 40, el: 30, ab: 50 },
+      yaw: 20, headYaw: 52, headTilt: 8, pitch: 4, roll: -14, air: 1, torsoYaw: -10, faceMood: 'shout', hairLag: { x: 1, y: -1 },
+      legR: { hip: 20, knee: 42, ab: -8 }, legL: { hip: 28, knee: 68, ab: 6 },
+      armR: { sh: 24, el: 40, ab: 44 }, armL: { sh: 48, el: 28, ab: 58 },
     },
     {
-      yaw: 20, headYaw: 54, headTilt: 2, pitch: 8, roll: -2,
+      yaw: 20, headYaw: 52, headTilt: 6, pitch: 18, roll: -6, torsoYaw: -4, bob: -0.8, faceMood: 'determined',
+      legR: { hip: -8, knee: 48 }, legL: { hip: 22, knee: 62 },
+      armR: { sh: 26, el: 40, ab: 36 }, armL: { sh: 36, el: 32, ab: 46 },
+    },
+    {
+      yaw: 20, headYaw: 54, headTilt: 2, pitch: 8, roll: -2, faceMood: 'determined',
       legR: { hip: 10, knee: 30 }, legL: { hip: -8, knee: 26 },
       armR: { sh: 10, el: 44, ab: 22 }, armL: { sh: -6, el: 40, ab: 24 },
     },
   ];
 
-  const gkReady: SdPose[] = [0, 1, 2, 3].map((k) => ({
+  // 6f poised GK ready bounce
+  const gkReady: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
     yaw: 62,
     headYaw: 72,
     headTilt: 4,
     pitch: 14,
-    dx: [0, 0.4, 0, -0.4][k],
-    legR: { hip: 16, knee: [38, 44, 40, 34][k], ab: 16 },
-    legL: { hip: 10, knee: [36, 42, 44, 38][k], ab: 16 },
-    armR: { sh: [44, 48, 40, 46][k], el: 64, ab: 38 },
-    armL: { sh: [40, 46, 48, 42][k], el: 66, ab: 38 },
-    mood: 'focus' as const,
+    dx: [0, 0.7, 1.2, 0.4, -0.7, -1.2][k],
+    roll: [0, 2, 4, 1, -3, -5][k],
+    bob: [0, -0.3, 0.3, 0, -0.3, 0.3][k],
+    faceMood: 'confident' as const,
+    legR: { hip: 16, knee: [32, 42, 50, 38, 28, 46][k], ab: 16 },
+    legL: { hip: 10, knee: [30, 38, 48, 42, 34, 44][k], ab: 16 },
+    armR: { sh: [38, 48, 58, 44, 32, 52][k], el: 64, ab: 38 },
+    armL: { sh: [52, 42, 34, 48, 60, 40][k], el: 66, ab: 38 },
   }));
 
-  // Flying save: body stretched out behind, head up watching the ball, gloves reaching forward
-  // under the chin (2.2-head arms cannot clear the skull, so the hands lead below the face)
+  // 8f GK flying dive: crouch load -> takeoff -> rise -> horizontal flight -> max stretch -> drop -> turf impact (5..7)
   const gkDive: SdPose[] = [
     {
-      yaw: 30, headYaw: 52, headTilt: 4, pitch: 20, bob: -0.6,
+      yaw: 30, headYaw: 52, headTilt: 4, pitch: 20, bob: -0.6, faceMood: 'determined',
       legR: { hip: 24, knee: 58, ab: 16 }, legL: { hip: 8, knee: 50, ab: 16 },
       armR: { sh: 54, el: 50, ab: 34 }, armL: { sh: 50, el: 54, ab: 34 },
-      mood: 'focus' as const,
     },
     {
-      yaw: 26, headYaw: 48, headTilt: 2, pitch: 40, headAngle: 16, air: 2, armFront: 2, torsoYaw: -6,
-      legR: { hip: 30, knee: 72 }, legL: { hip: -28, knee: 12 },
-      armR: { sh: 98, el: 10, ab: 14 }, armL: { sh: 92, el: 12, ab: 16 },
-      mood: 'focus' as const,
+      yaw: 26, headYaw: 48, headTilt: 2, pitch: 38, headAngle: 16, air: 2, armFront: 2, torsoYaw: -6, faceMood: 'determined',
+      legR: { hip: 28, knee: 70 }, legL: { hip: -26, knee: 14 },
+      armR: { sh: 96, el: 12, ab: 14 }, armL: { sh: 90, el: 14, ab: 16 },
     },
     {
-      yaw: 22, headYaw: 46, headTilt: 4, pitch: 60, headAngle: 22, air: 6, armFront: 4, torsoYaw: -8,
-      legR: { hip: -16, knee: 56 }, legL: { hip: -40, knee: 30 },
+      yaw: 22, headYaw: 46, headTilt: 4, pitch: 56, headAngle: 22, air: 4, armFront: 4, torsoYaw: -8, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: -14, knee: 56 }, legL: { hip: -38, knee: 30 },
       armR: { sh: 94, el: 4, ab: 10 }, armL: { sh: 88, el: 4, ab: 12 },
-      mood: 'focus' as const,
     },
     {
-      yaw: 20, headYaw: 44, headTilt: 6, pitch: 74, headAngle: 28, air: 7, armFront: 4,
-      legR: { hip: -58, knee: 28 }, legL: { hip: -72, knee: 44 },
-      armR: { sh: 90, el: 2, ab: 8 }, armL: { sh: 84, el: 2, ab: 10 },
-      mood: 'focus' as const,
+      yaw: 20, headYaw: 44, headTilt: 6, pitch: 70, headAngle: 26, air: 6, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: -50, knee: 32 }, legL: { hip: -66, knee: 44 },
+      armR: { sh: 92, el: 2, ab: 8 }, armL: { sh: 86, el: 2, ab: 10 },
     },
     {
-      yaw: 20, headYaw: 44, headTilt: 6, pitch: 82, headAngle: 34, air: 3, armFront: 4,
+      yaw: 20, headYaw: 44, headTilt: 6, pitch: 78, headAngle: 28, air: 6, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: -62, knee: 28 }, legL: { hip: -76, knee: 46 },
+      armR: { sh: 88, el: 2, ab: 8 }, armL: { sh: 82, el: 2, ab: 10 },
+    },
+    {
+      yaw: 20, headYaw: 44, headTilt: 6, pitch: 82, headAngle: 34, air: 3, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: -1 },
       legR: { hip: -68, knee: 34 }, legL: { hip: -80, knee: 50 },
-      armR: { sh: 86, el: 6, ab: 8 }, armL: { sh: 80, el: 8, ab: 10 },
-      mood: 'focus' as const,
+      armR: { sh: 84, el: 6, ab: 8 }, armL: { sh: 78, el: 8, ab: 10 },
     },
     {
-      yaw: 20, headYaw: 46, headTilt: 4, pitch: 86, headAngle: 40, air: 0, armFront: 4,
-      legR: { hip: -76, knee: 40 }, legL: { hip: -84, knee: 56 },
-      armR: { sh: 80, el: 14, ab: 8 }, armL: { sh: 74, el: 16, ab: 10 },
+      yaw: 20, headYaw: 46, headTilt: 4, pitch: 86, headAngle: 38, air: 0, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: -1 },
+      legR: { hip: -74, knee: 38 }, legL: { hip: -84, knee: 54 },
+      armR: { sh: 80, el: 12, ab: 8 }, armL: { sh: 74, el: 14, ab: 10 },
+    },
+    {
+      yaw: 20, headYaw: 46, headTilt: 4, pitch: 88, headAngle: 42, air: 0, armFront: 4, faceMood: 'determined',
+      legR: { hip: -78, knee: 42 }, legL: { hip: -86, knee: 58 },
+      armR: { sh: 76, el: 16, ab: 8 }, armL: { sh: 70, el: 18, ab: 10 },
     },
   ];
 
+  // 8f celebrate: joyous strut -> fist launch -> star leap (air 5) -> open crest -> double pump -> slide step -> triumph -> bow beam
   const celebrate: SdPose[] = [
     {
-      yaw: 66, headYaw: 76, headTilt: -6, pitch: 6,
+      yaw: 66, headYaw: 76, headTilt: -6, pitch: 6, faceMood: 'joy',
       legR: { hip: 20, knee: 30, ab: 8 }, legL: { hip: -16, knee: 20, ab: 8 },
       armR: { sh: 60, el: 70, ab: 30 }, armL: { sh: 40, el: 80, ab: 30 },
-      mood: 'joy' as const,
     },
     {
-      yaw: 70, headYaw: 80, headTilt: -12, pitch: 0, air: 3,
+      yaw: 70, headYaw: 80, headTilt: -12, pitch: 0, air: 2, faceMood: 'joy', hairLag: { x: 0, y: 1 },
       legR: { hip: 30, knee: 70, ab: 10 }, legL: { hip: -6, knee: 20, ab: 8 },
       armR: { sh: 158, el: 12, ab: 40 }, armL: { sh: 20, el: 100, ab: 24 },
-      mood: 'joy' as const,
     },
     {
-      yaw: 72, headYaw: 82, headTilt: -16, pitch: -4, air: 5,
+      yaw: 72, headYaw: 82, headTilt: -16, pitch: -4, air: 5, faceMood: 'joy', hairLag: { x: -1, y: 1 },
       legR: { hip: 40, knee: 90, ab: 10 }, legL: { hip: 4, knee: 30, ab: 8 },
       armR: { sh: 164, el: 6, ab: 44 }, armL: { sh: 30, el: 110, ab: 26 },
-      mood: 'joy' as const,
     },
     {
-      yaw: 72, headYaw: 82, headTilt: -8, pitch: 4, air: 1,
+      yaw: 74, headYaw: 84, headTilt: -12, pitch: -2, air: 4, faceMood: 'joy', hairLag: { x: -1, y: -1 },
+      legR: { hip: 26, knee: 60, ab: 12 }, legL: { hip: -2, knee: 28, ab: 10 },
+      armR: { sh: 154, el: 12, ab: 48 }, armL: { sh: 90, el: 60, ab: 44 },
+    },
+    {
+      yaw: 72, headYaw: 82, headTilt: -8, pitch: 4, air: 1, faceMood: 'joy', hairLag: { x: 0, y: -1 },
       legR: { hip: 14, knee: 36, ab: 10 }, legL: { hip: -4, knee: 30, ab: 10 },
       armR: { sh: 146, el: 20, ab: 38 }, armL: { sh: 20, el: 90, ab: 24 },
-      mood: 'joy' as const,
     },
     {
-      yaw: 76, headYaw: 84, headTilt: -10, pitch: 2,
+      yaw: 76, headYaw: 84, headTilt: -10, pitch: 2, faceMood: 'joy',
       legR: { hip: 8, knee: 14, ab: 12 }, legL: { hip: -8, knee: 16, ab: 12 },
       armR: { sh: 20, el: 6, ab: 82 }, armL: { sh: 20, el: 6, ab: 82 },
-      mood: 'joy' as const,
     },
     {
-      yaw: 80, headYaw: 88, headTilt: -14, pitch: -2,
-      legR: { hip: 6, knee: 12, ab: 12 }, legL: { hip: -6, knee: 14, ab: 12 },
-      armR: { sh: 156, el: 14, ab: 44 }, armL: { sh: 152, el: 16, ab: 44 },
-      mood: 'joy' as const,
+      yaw: 80, headYaw: 88, headTilt: -14, pitch: -2, air: 1, faceMood: 'joy', hairLag: { x: 0, y: 1 },
+      legR: { hip: 10, knee: 18, ab: 12 }, legL: { hip: -6, knee: 16, ab: 12 },
+      armR: { sh: 158, el: 12, ab: 46 }, armL: { sh: 154, el: 14, ab: 46 },
+    },
+    {
+      yaw: 84, headYaw: 90, headTilt: -8, pitch: 4, faceMood: 'joy',
+      legR: { hip: 6, knee: 12, ab: 10 }, legL: { hip: -6, knee: 14, ab: 10 },
+      armR: { sh: 140, el: 20, ab: 38 }, armL: { sh: 136, el: 22, ab: 38 },
     },
   ];
 
-  // Throw-in: anticipation -> arch behind the head -> snap -> overhead release -> follow-through
-  // (both feet stay planted on the touchline: never airborne)
+  // 6f throw-in: anticipation -> arch behind crown -> coil -> overhead release (f=3) -> whip follow -> grounded recover
+  // (both feet stay planted on the touchline: zero air/lift)
   const throwIn: SdPose[] = [
     {
-      yaw: 24, headYaw: 50, headTilt: -2, pitch: 8, dx: 0.2,
+      yaw: 24, headYaw: 50, headTilt: -2, pitch: 8, dx: 0.2, faceMood: 'determined',
       legR: { hip: 14, knee: 30, ab: 6 }, legL: { hip: -12, knee: 26, ab: 6 },
       armR: { sh: 74, el: 84, ab: 30 }, armL: { sh: 68, el: 88, ab: 30 },
-      mood: 'focus' as const,
     },
     {
-      yaw: 24, headYaw: 50, headTilt: -10, pitch: -14, dx: -0.6,
+      yaw: 24, headYaw: 50, headTilt: -10, pitch: -14, dx: -0.6, faceMood: 'determined', hairLag: { x: -1, y: 0 },
       legR: { hip: 8, knee: 20, ab: 6 }, legL: { hip: -16, knee: 24, ab: 6 },
       armR: { sh: 150, el: 40, ab: 72 }, armL: { sh: 146, el: 44, ab: 72 },
-      mood: 'focus' as const,
     },
     {
-      yaw: 24, headYaw: 52, headTilt: -6, pitch: -4, dx: -0.2,
+      yaw: 24, headYaw: 52, headTilt: -8, pitch: -8, dx: -0.3, faceMood: 'determined', hairLag: { x: -1, y: 0 },
       legR: { hip: 10, knee: 18, ab: 6 }, legL: { hip: -16, knee: 20, ab: 6 },
-      armR: { sh: 160, el: 16, ab: 56 }, armL: { sh: 156, el: 18, ab: 56 },
-      mood: 'focus' as const,
+      armR: { sh: 162, el: 18, ab: 58 }, armL: { sh: 158, el: 20, ab: 58 },
     },
     {
-      yaw: 24, headYaw: 52, headTilt: 2, pitch: 10, dx: 0.3,
+      yaw: 24, headYaw: 52, headTilt: 2, pitch: 8, dx: 0.3, faceMood: 'determined', hairLag: { x: 1, y: 0 },
       legR: { hip: 14, knee: 20, ab: 6 }, legL: { hip: -18, knee: 16, ab: 6 },
       armR: { sh: 132, el: 8, ab: 26 }, armL: { sh: 126, el: 10, ab: 26 },
-      mood: 'focus' as const,
     },
     {
-      yaw: 24, headYaw: 54, headTilt: 6, pitch: 18, dx: 0.7,
+      yaw: 24, headYaw: 54, headTilt: 6, pitch: 16, dx: 0.7, faceMood: 'determined', hairLag: { x: 1, y: 0 },
       legR: { hip: 20, knee: 24, ab: 6 }, legL: { hip: -20, knee: 14, ab: 6 },
-      armR: { sh: 92, el: 8, ab: 16 }, armL: { sh: 86, el: 10, ab: 16 },
+      armR: { sh: 94, el: 8, ab: 16 }, armL: { sh: 88, el: 10, ab: 16 },
+    },
+    {
+      yaw: 24, headYaw: 54, headTilt: 2, pitch: 10, dx: 0.2, faceMood: 'determined',
+      legR: { hip: 14, knee: 22, ab: 6 }, legL: { hip: -12, knee: 18, ab: 6 },
+      armR: { sh: 64, el: 16, ab: 14 }, armL: { sh: 58, el: 18, ab: 14 },
     },
   ];
 

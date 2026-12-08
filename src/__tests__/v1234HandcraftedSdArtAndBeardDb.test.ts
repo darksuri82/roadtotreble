@@ -320,9 +320,9 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
     }
   });
 
-  it('7. all 20 actions / 115 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
+  it('7. all 20 actions / 146 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
     expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -417,7 +417,7 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
       SD_ACTION_POSES[action].map((p, k) => (p.smear ? k : -1)).filter((k) => k >= 0);
     expect(smearFrames('pass_kick')).toEqual([2]);
     expect(smearFrames('power_kick')).toEqual([3]);
-    expect(smearFrames('volley_kick')).toEqual([2]);
+    expect(smearFrames('volley_kick')).toEqual([3]);
     for (const action of ['jog', 'sprint', 'dribble_run'] as const) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(spec.frameCount).toBe(8);
@@ -478,10 +478,10 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
     expect(advanced).toBeGreaterThan(2000);
   });
 
-  it('12. sprite frames follow the gait phase; 2x plays up to 24Hz and 4x up to 12Hz', () => {
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(24);
+  it('12. sprite frames follow the gait phase; 2x plays up to 28Hz and 4x up to 12Hz', () => {
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(28);
     expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(12);
-    expect(PITCH_LOCOMOTION_PHASE_SCALE).toEqual({ 1: 1, 2: 0.5, 4: 0.125 });
+    expect(PITCH_LOCOMOTION_PHASE_SCALE).toEqual({ 1: 1, 2: 7 / 12, 4: 0.125 });
     for (const action of ['jog', 'sprint', 'dribble_run'] as const) {
       // 1x: the 8 frames are visited in order over exactly one cycle, never skipping or repeating
       const seen: number[] = [];
@@ -498,7 +498,7 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
       const b = resolveAgentSpriteFrame({ spriteAction: action, spriteAnimTimer: 77, facingRight: true, vx: 0.15, vy: 0, animPhase: 0.4 }, 1);
       expect(a.localFrame).toBe(b.localFrame);
     }
-    // 2x keeps the full 8-frame cycle (one shown cycle per two strides)
+    // 2x keeps the full 8-frame cycle (smooth 7/12 scaling)
     const frames2x = new Set<number>();
     for (let k = 0; k < 64; k += 1) {
       frames2x.add(
@@ -512,14 +512,14 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
     for (const speed of [0.05, 0.12, 0.2, 0.24, 0.4]) {
       for (const action of ['jog', 'sprint', 'dribble_run', 'jockey_defend'] as const) {
         const agent = { spriteAction: action, spriteAnimTimer: 0, facingRight: true, vx: speed, vy: 0, animPhase: 1 };
-        expect(resolveAgentSpriteFrame(agent, 1).effectiveHz).toBeLessThanOrEqual(24 + 1e-9);
-        expect(resolveAgentSpriteFrame(agent, 2).effectiveHz).toBeLessThanOrEqual(24 + 1e-9);
+        expect(resolveAgentSpriteFrame(agent, 1).effectiveHz).toBeLessThanOrEqual(28 + 1e-9);
+        expect(resolveAgentSpriteFrame(agent, 2).effectiveHz).toBeLessThanOrEqual(28 + 1e-9);
         expect(resolveAgentSpriteFrame(agent, 4).effectiveHz).toBeLessThanOrEqual(12 + 1e-9);
       }
     }
-    // a top-speed sprint really reaches the 24Hz ceiling at 2x (it used to stop at 18Hz)
+    // a top-speed sprint really reaches the 28Hz ceiling at 2x
     const top = { spriteAction: 'sprint' as const, spriteAnimTimer: 0, facingRight: true, vx: 0.24, vy: 0, animPhase: 1 };
-    expect(resolveAgentSpriteFrame(top, 2).effectiveHz).toBeCloseTo(24, 6);
+    expect(resolveAgentSpriteFrame(top, 2).effectiveHz).toBeCloseTo(28, 6);
     expect(resolveAgentSpriteFrame(top, 4).effectiveHz).toBeCloseTo(12, 6);
     // faster running = faster feet, at every playback speed
     const slow = { ...top, vx: 0.1 };
@@ -786,16 +786,16 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.35.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.35.0');
+  it('18. v12.34.0 stays in the notes (v12.36.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.36.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.35.0', 'v12.34.0', 'v12.33.0', 'v12.32.0', 'v12.31.0']) {
+    for (const v of ['v12.36.0', 'v12.35.0', 'v12.34.0', 'v12.33.0', 'v12.32.0']) {
       expect(whatsNewSrc).toContain(v);
     }
-    expect(whatsNewSrc).not.toContain('v12.30.0');
+    expect(whatsNewSrc).not.toContain('v12.31.0');
     expect(whatsNewSrc).toContain('WHATS_NEW_MAX_UPDATES = 5');
   });
 });

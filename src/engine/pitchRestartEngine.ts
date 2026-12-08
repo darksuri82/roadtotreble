@@ -41,9 +41,9 @@ export const THROW_IN_ARC_MIN_Z = 0.22;
 export const THROW_IN_ARC_MAX_Z = 0.32;
 /** Ball height while the taker holds it behind his head (throw_in frame 1). */
 const THROW_IN_HOLD_Z = 0.2;
-/** v12.33 throw_in strip: 5 frames over 0.52s (frame 0 chest, 1 behind head, 2 overhead, 3 release). */
-export const THROW_IN_STRIP_SEC = 0.52;
-export const THROW_IN_STRIP_FRAMES = 5;
+/** v12.36 throw_in strip: 6 frames over 0.56s (0 chest, 1 behind head, 2 coil, 3 release, 4 follow, 5 recover). */
+export const THROW_IN_STRIP_SEC = 0.56;
+export const THROW_IN_STRIP_FRAMES = 6;
 export const THROW_IN_RELEASE_FRAME = 3;
 
 /** v12.33 open-play free kick: whistle for a rough tackle at most once per this many sim seconds. */
@@ -167,7 +167,8 @@ export function resolveThrowInLocalFrame(spriteAnimTimer: number): number {
  */
 export function resolveThrowInHandHold(localFrame: number): { behind: number; z: number } {
   if (localFrame <= 0) return { behind: 0.003, z: 0.14 };
-  if (localFrame === 1) return { behind: 0.012, z: THROW_IN_HOLD_Z };
+  if (localFrame === 1) return { behind: 0.013, z: THROW_IN_HOLD_Z };
+  if (localFrame === 2) return { behind: 0.008, z: THROW_IN_HOLD_Z + 0.02 };
   return { behind: 0.004, z: 0.25 };
 }
 

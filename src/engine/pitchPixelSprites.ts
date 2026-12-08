@@ -16,6 +16,7 @@ import {
   resolveSdPoseLift,
   type SdBeardStyle,
   type SdCharacterSpec,
+  type SdFaceMood,
   type SdFaceShape,
   type SdNumberGlyph,
   type SdPaintPalette,
@@ -118,26 +119,26 @@ export interface PitchSpriteActionSpec {
 const ACTION_TIMING: Readonly<
   Record<PitchSpriteAction, { readonly loop: boolean; readonly baseHz: number; readonly durationSec: number }>
 > = {
-  idle: { loop: true, baseHz: 3.4, durationSec: 1.18 },
+  idle: { loop: true, baseHz: 4.8, durationSec: 1.25 },
   jog: { loop: true, baseHz: 11.6, durationSec: 0.69 },
   sprint: { loop: true, baseHz: 15.2, durationSec: 0.53 },
   dribble_run: { loop: true, baseHz: 13.6, durationSec: 0.59 },
-  shield_scan: { loop: true, baseHz: 4.8, durationSec: 0.83 },
-  jockey_defend: { loop: true, baseHz: 9.4, durationSec: 0.64 },
-  call_for_ball: { loop: true, baseHz: 6.2, durationSec: 0.65 },
-  pass_kick: { loop: false, baseHz: 14.0, durationSec: 0.29 },
-  power_kick: { loop: false, baseHz: 15.6, durationSec: 0.38 },
-  skill_spin: { loop: true, baseHz: 12.8, durationSec: 0.62 },
-  skill_feint: { loop: false, baseHz: 10.8, durationSec: 0.56 },
-  skill_stepover: { loop: true, baseHz: 12.0, durationSec: 0.5 },
-  duel_clash: { loop: true, baseHz: 10.0, durationSec: 0.4 },
-  slide_tackle: { loop: false, baseHz: 12.8, durationSec: 0.47 },
-  header_jump: { loop: false, baseHz: 12.6, durationSec: 0.48 },
-  gk_ready: { loop: true, baseHz: 5.2, durationSec: 0.77 },
-  gk_dive: { loop: false, baseHz: 11.0, durationSec: 0.55 },
-  celebrate: { loop: true, baseHz: 6.0, durationSec: 1.0 },
-  throw_in: { loop: false, baseHz: 9.6, durationSec: 0.52 },
-  volley_kick: { loop: false, baseHz: 13.2, durationSec: 0.46 },
+  shield_scan: { loop: true, baseHz: 6.4, durationSec: 0.94 },
+  jockey_defend: { loop: true, baseHz: 11.4, durationSec: 0.7 },
+  call_for_ball: { loop: true, baseHz: 8.4, durationSec: 0.71 },
+  pass_kick: { loop: false, baseHz: 16.6, durationSec: 0.36 },
+  power_kick: { loop: false, baseHz: 17.8, durationSec: 0.45 },
+  skill_spin: { loop: true, baseHz: 13.6, durationSec: 0.59 },
+  skill_feint: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  skill_stepover: { loop: true, baseHz: 14.4, durationSec: 0.56 },
+  duel_clash: { loop: true, baseHz: 12.6, durationSec: 0.48 },
+  slide_tackle: { loop: false, baseHz: 15.4, durationSec: 0.52 },
+  header_jump: { loop: false, baseHz: 15.4, durationSec: 0.52 },
+  gk_ready: { loop: true, baseHz: 7.2, durationSec: 0.83 },
+  gk_dive: { loop: false, baseHz: 13.8, durationSec: 0.58 },
+  celebrate: { loop: true, baseHz: 8.0, durationSec: 1.0 },
+  throw_in: { loop: false, baseHz: 10.7, durationSec: 0.56 },
+  volley_kick: { loop: false, baseHz: 16.0, durationSec: 0.5 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -653,6 +654,7 @@ const PITCH_HAIR_CONTRAST: Readonly<
   blonde: { highlight: '#fde68a', base: '#e6b64a', shadow: '#b07a1c' },
   platinum: { highlight: '#ffffff', base: '#eef1f6', shadow: '#a7b1c2' },
   ginger: { highlight: '#f2864a', base: '#c9531d', shadow: '#87300e' },
+  gray: { highlight: '#e2e8f0', base: '#94a3b8', shadow: '#475569' },
   dyed_highlight: { highlight: '#fde047', base: '#201e28', shadow: '#111017', tip: '#fde047' },
 };
 
@@ -675,8 +677,8 @@ export function buildSdPaintPalette(
   const skin = makeRamp(
     tokens.skin.highlight,
     tokens.skin.base,
-    mixHex(tokens.skin.shadow, '#5b3448', 0.12),
-    hueShiftDeepShade(tokens.skin.shadow, 0.3),
+    mixHex(tokens.skin.shadow, '#6b3446', 0.14),
+    hueShiftDeepShade(tokens.skin.shadow, 0.28),
   );
   const hairHi = hairTok.isDyedTips
     ? hueShiftHighlight(hairTok.base, 0.24)
@@ -705,6 +707,8 @@ export function buildSdPaintPalette(
     computeHexLuminance(hairTok.base) > 0.55
       ? shadeHex(hairTok.shadow, 0.72)
       : mixHex(hairTok.shadow, '#1e1a26', 0.35);
+  const darkSkin = computeHexLuminance(tokens.skin.base) < 0.22;
+  const lipTone = mixHex(tokens.skin.shadow, darkSkin ? '#a34946' : '#9c4544', 0.56);
   return {
     skin,
     hair,
@@ -719,10 +723,14 @@ export function buildSdPaintPalette(
     sockBand: kit.sockBand,
     numberColor: kit.jerseyNumberColor,
     gloveTrim: kit.gloveTrim,
-    pupil: '#262b45',
-    catchlight: '#f8fbff',
-    iris: '#5a4636',
-    lash: '#15121c',
+    pupil: '#241c1a',
+    catchlight: '#ffffff',
+    iris: '#5d4037',
+    eyeGleam: '#8d6b56',
+    lash: '#1b1620',
+    lipTone,
+    mouthInside: '#7e2a34',
+    teeth: '#fff9f2',
     brow,
     hairTie: '#2d2a3e',
     isGk: kit.isGk,
@@ -745,6 +753,7 @@ export interface PitchSpriteFrameBakeInput {
   /** Overrides for audits / visual sheets (default: face from the player id, beard from the appearance). */
   readonly faceShape?: SdFaceShape;
   readonly beardStyle?: SdBeardStyle;
+  readonly faceMood?: SdFaceMood;
 }
 
 /**
@@ -792,7 +801,9 @@ function poseForFrame(frameIndex: number): SdPose {
 
 /** Full render info (grid + grounded rig anchors) for audits & tests. */
 export function bakePitchPlayerFrameInfo(input: PitchSpriteFrameBakeInput) {
-  return renderSdCharacterFrame(resolveSdCharacterSpec(input), poseForFrame(input.frameIndex));
+  const basePose = poseForFrame(input.frameIndex);
+  const pose = input.faceMood !== undefined ? { ...basePose, faceMood: input.faceMood } : basePose;
+  return renderSdCharacterFrame(resolveSdCharacterSpec(input), pose);
 }
 
 export function bakePitchPlayerFrameGrid(input: PitchSpriteFrameBakeInput): PixelGrid {
@@ -1122,17 +1133,17 @@ export interface ResolvedAgentSpriteFrame {
   readonly effectiveHz: number;
 }
 
-/** Visual frame-rate ceilings: 1x / 2x 24Hz (silky 8-frame cycles), 4x 12Hz (light). */
-export const PITCH_SPRITE_MAX_HZ_NORMAL = 24;
+/** Visual frame-rate ceilings: 1x / 2x 28Hz (silky 8-frame cycles), 4x 12Hz (light). */
+export const PITCH_SPRITE_MAX_HZ_NORMAL = 28;
 export const PITCH_SPRITE_MAX_HZ_FAST = 12;
 /**
- * v12.34 gait cycles shown per distance-driven cycle at each playback speed. The scale is a constant
+ * v12.36 gait cycles shown per distance-driven cycle at each playback speed. The scale is a constant
  * per speed, so a frame only ever advances with the distance covered: 1x plays every stride, 2x and
- * 4x thin the cadence so the top running speed lands exactly on the 24Hz / 12Hz ceiling.
+ * 4x thin the cadence so the top running speed lands cleanly on the 28Hz / 12Hz ceiling.
  */
 export const PITCH_LOCOMOTION_PHASE_SCALE: Readonly<Record<1 | 2 | 4, number>> = {
   1: 1,
-  2: 0.5,
+  2: 7 / 12,
   4: 0.125,
 };
 
@@ -1200,14 +1211,14 @@ export function resolveAgentSpriteFrame(
     return frameResult(action, resolveSkillSpinFrame(activeSkillMove), row, cappedHz);
   }
 
-  // Skill feint: plant -> drop -> transfer -> counter-lean -> burst -> accelerate (stage synced)
+  // Skill feint (8f): plant(0..1) -> drop/cut/burst(2..5) -> accelerate exit(6..7)
   if (action === 'skill_feint') {
     const t = activeSkillMove
       ? activeSkillMove.stage === 'setup'
         ? (activeSkillMove.progress / 0.22) * 0.25
         : activeSkillMove.stage === 'choreography'
-          ? 0.25 + ((activeSkillMove.progress - 0.22) / 0.52) * 0.58
-          : 0.83 + ((activeSkillMove.progress - 0.74) / 0.26) * 0.17
+          ? 0.25 + ((activeSkillMove.progress - 0.22) / 0.52) * 0.5
+          : 0.75 + ((activeSkillMove.progress - 0.74) / 0.26) * 0.25
       : timer / (spec.durationSec * PITCH_DEFAULT_TIMER_RATE);
     return frameResult(action, Math.min(0.9999, Math.max(0, t)) * spec.frameCount, row, cappedHz);
   }
@@ -2037,6 +2048,12 @@ export const PITCH_FIELD_FX_KINDS = [
   'spin_arc',
   'foot_ring',
   'comet_tail',
+  'save_starburst',
+  'speed_lines',
+  'air_ring',
+  'goal_confetti',
+  'impact_flash',
+  'woodwork_spark',
 ] as const;
 export type PitchFieldFxKind = (typeof PITCH_FIELD_FX_KINDS)[number];
 export type PitchFxKind = ActivePitchFxCueId | PitchFieldFxKind | PitchRoleFxKind;
@@ -2058,7 +2075,10 @@ export type PitchFxDrawShape =
   | 'cloud'
   | 'spray'
   | 'crescent'
-  | 'ring';
+  | 'ring'
+  | 'starburst'
+  | 'speed_line'
+  | 'confetti';
 
 export interface PitchFxVisualSpec {
   readonly kind: PitchFxKind;
@@ -2333,12 +2353,78 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'role_star_flare',
     shape: 'star',
     defaultColor: '#fbbf24',
-    defaultTtl: 0.50,
+    defaultTtl: 0.5,
     baseSize: 4.4,
     burstCount: 2,
     baseSpeed: 0.045,
     drag: 2.0,
     gravityZ: 0.25,
+  },
+  save_starburst: {
+    kind: 'save_starburst',
+    shape: 'starburst',
+    defaultColor: '#fef08a',
+    defaultTtl: 0.3,
+    baseSize: 5.2,
+    burstCount: 1,
+    baseSpeed: 0,
+    drag: 0,
+    gravityZ: 0,
+  },
+  speed_lines: {
+    kind: 'speed_lines',
+    shape: 'speed_line',
+    defaultColor: '#e0f2fe',
+    defaultTtl: 0.2,
+    baseSize: 5.4,
+    burstCount: 3,
+    baseSpeed: 0.065,
+    drag: 1.8,
+    gravityZ: 0,
+  },
+  air_ring: {
+    kind: 'air_ring',
+    shape: 'ring',
+    defaultColor: '#bae6fd',
+    defaultTtl: 0.28,
+    baseSize: 4.8,
+    burstCount: 1,
+    baseSpeed: 0,
+    drag: 0,
+    gravityZ: 0,
+  },
+  goal_confetti: {
+    kind: 'goal_confetti',
+    shape: 'confetti',
+    defaultColor: '#fde047',
+    defaultTtl: 0.78,
+    baseSize: 2.4,
+    burstCount: 10,
+    baseSpeed: 0.095,
+    drag: 1.8,
+    gravityZ: 0.65,
+  },
+  impact_flash: {
+    kind: 'impact_flash',
+    shape: 'flash',
+    defaultColor: '#fffbeb',
+    defaultTtl: 0.065,
+    baseSize: 5.6,
+    burstCount: 1,
+    baseSpeed: 0,
+    drag: 0,
+    gravityZ: 0,
+  },
+  woodwork_spark: {
+    kind: 'woodwork_spark',
+    shape: 'spark',
+    defaultColor: '#fde68a',
+    defaultTtl: 0.34,
+    baseSize: 4.2,
+    burstCount: 5,
+    baseSpeed: 0.088,
+    drag: 2.4,
+    gravityZ: 0.7,
   },
 };
 
@@ -2374,7 +2460,7 @@ export interface PitchFxSpawnParams {
 }
 
 /**
- * v12.33 critical impact FX that stay at full rate at 2x (no half-rate gate, no count halving);
+ * v12.36 critical impact FX that stay at full rate at 2x (no half-rate gate, no count halving);
  * 4x still skips every particle.
  */
 export const PITCH_FX_2X_CRITICAL_KINDS: ReadonlySet<PitchFxKind> = new Set<PitchFxKind>([
@@ -2383,6 +2469,12 @@ export const PITCH_FX_2X_CRITICAL_KINDS: ReadonlySet<PitchFxKind> = new Set<Pitc
   'volley_spark',
   'duel_spark',
   'spin_arc',
+  'save_starburst',
+  'speed_lines',
+  'air_ring',
+  'goal_confetti',
+  'impact_flash',
+  'woodwork_spark',
 ]);
 
 /** Shot-strike kick arc (8.4 px / 0.26s) and the larger volley arc (9.2 px / 0.28s). */
@@ -2401,9 +2493,9 @@ export interface ShotImpactFxSpec {
 }
 
 /**
- * v12.33 impact burst for a struck shot: every shot gets a kick arc plus its style trail and a
- * comet tail; headers add a header shock + white spark at ball height, volleys a bigger arc and
- * a volley spark burst.
+ * v12.36 impact burst for a struck shot: every shot gets a kick arc plus its style trail and a
+ * comet tail; headers add a header shock + white spark + air ring + impact flash, volleys add a
+ * bigger arc + volley spark + air ring + impact flash, and heavy drives/curlers/knuckleballs get a flash.
  */
 export function resolveShotImpactFxBurst(
   shotStyle: PitchShotStyleId | null,
@@ -2415,11 +2507,26 @@ export function resolveShotImpactFxBurst(
   if (isHeader) {
     out.push({ kind: 'header_shock', atBallZ: true });
     out.push({ kind: 'duel_spark', color: '#f8fafc', atBallZ: true });
+    out.push({ kind: 'air_ring', atBallZ: true });
+    out.push({ kind: 'impact_flash', atBallZ: true });
   } else if (isVolley) {
     out.push({ kind: 'kick_arc', sizeMult: VOLLEY_KICK_ARC_SIZE / SHOT_KICK_ARC_SIZE, ttl: VOLLEY_KICK_ARC_TTL });
     out.push({ kind: 'volley_spark', atBallZ: true });
+    out.push({ kind: 'air_ring', atBallZ: true });
+    out.push({ kind: 'impact_flash', atBallZ: true });
   } else {
     out.push({ kind: 'kick_arc' });
+    if (
+      shotStyle === 'power_drive' ||
+      shotStyle === 'low_driven' ||
+      shotStyle === 'finesse_curler' ||
+      shotStyle === 'trivela_curler' ||
+      shotStyle === 'knuckleball'
+    ) {
+      out.push({ kind: 'impact_flash', atBallZ: true });
+    } else if (shotStyle === 'chip_lob') {
+      out.push({ kind: 'air_ring', atBallZ: true });
+    }
   }
   const trail: PitchFxKind | null =
     shotStyle === 'finesse_curler' || shotStyle === 'trivela_curler'
@@ -2526,15 +2633,20 @@ export class PitchFxPool {
 
       const spread = (i / Math.max(1, spawnCount)) * Math.PI * 2;
       const jitter = (this.nextUnitRng() - 0.5) * 0.55;
-      const anchored = spec.shape === 'crescent' || spec.shape === 'ring';
+      const anchored = spec.shape === 'crescent' || spec.shape === 'ring' || spec.shape === 'starburst';
       const dirAngle = anchored
         ? baseAngle
         : spec.shape === 'skid' || spec.shape === 'streak' || spec.shape === 'chevron'
           ? baseAngle + jitter * 0.35
-          : spec.shape === 'spray'
-            ? baseAngle + Math.PI + jitter * 1.4
+          : spec.shape === 'spray' || spec.shape === 'speed_line'
+            ? baseAngle + Math.PI + (spec.shape === 'speed_line' ? (i - (spawnCount - 1) * 0.5) * 0.32 : jitter * 1.4)
             : baseAngle + spread + jitter;
       const spd = spec.baseSpeed * (0.75 + this.nextUnitRng() * 0.5);
+      const confettiPalette = ['#fde047', '#38bdf8', '#fb7185', '#ffffff'];
+      const slotColor =
+        params.kind === 'goal_confetti' && !params.color
+          ? confettiPalette[i % confettiPalette.length]
+          : color;
 
       slot.active = true;
       slot.kind = params.kind;
@@ -2548,7 +2660,7 @@ export class PitchFxPool {
       slot.age = 0;
       slot.ttl = (params.ttl ?? spec.defaultTtl) * (0.85 + this.nextUnitRng() * 0.3);
       slot.size = spec.baseSize * Math.max(0.3, Math.min(3, params.sizeMult ?? 1));
-      slot.color = color;
+      slot.color = slotColor;
     }
 
     return spawnCount;
@@ -2745,6 +2857,40 @@ export class PitchFxPool {
               dot,
             );
           }
+          break;
+        }
+        case 'starburst': {
+          const ray = Math.max(3, Math.round(sz * (0.7 + (1 - life) * 0.85)));
+          const dot = Math.max(1, Math.round(scale));
+          const diag = Math.max(2, Math.round(ray * 0.65));
+          ctx.fillRect(px - ray, py, ray * 2 + dot, dot);
+          ctx.fillRect(px, py - ray, dot, ray * 2 + dot);
+          for (let k = 1; k <= diag; k += 2) {
+            ctx.fillRect(px + k, py + k, dot, dot);
+            ctx.fillRect(px - k, py + k, dot, dot);
+            ctx.fillRect(px + k, py - k, dot, dot);
+            ctx.fillRect(px - k, py - k, dot, dot);
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px - dot, py - dot, dot * 2, dot * 2);
+          break;
+        }
+        case 'speed_line': {
+          const len = Math.max(4, Math.round(sz * (0.9 + life * 0.65)));
+          const dot = Math.max(1, Math.round(scale));
+          const ca = Math.cos(p.angle);
+          const sa = Math.sin(p.angle);
+          for (let k = 0; k < len; k += 2) {
+            ctx.fillRect(Math.round(px + ca * k), Math.round(py + sa * k), dot, dot);
+          }
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px, py, dot, dot);
+          break;
+        }
+        case 'confetti': {
+          const d = Math.max(2, Math.round(sz));
+          const wobble = Math.round(Math.sin(p.age * 16 + p.angle * 3) * 2);
+          ctx.fillRect(px + wobble, py, d, Math.max(1, Math.floor(d * 0.75)));
           break;
         }
         case 'arc':

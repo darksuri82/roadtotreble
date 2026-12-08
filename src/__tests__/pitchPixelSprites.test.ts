@@ -151,41 +151,41 @@ function makeTestPlayersForPitch(offset = 0): Player[] {
   });
 }
 
-describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unified FX Pool', () => {
-  it('1. 52x52 x 115-frame specification covers all 20 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
+describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Unified FX Pool', () => {
+  it('1. 52x52 x 146-frame specification covers all 20 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
     expect(PITCH_SPRITE_CELL_W).toBe(52);
     expect(PITCH_SPRITE_CELL_H).toBe(52);
     expect(PITCH_SPRITE_CENTER_X).toBe(26);
     expect(PITCH_SPRITE_FOOT_Y).toBe(47);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
-    expect(PITCH_SPRITE_STRIP_W).toBe(5980);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
+    expect(PITCH_SPRITE_STRIP_W).toBe(7592);
     expect(PITCH_SPRITE_STRIP_H).toBe(104);
     expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
-    expect(PITCH_SPRITE_FRAMES).toHaveLength(115);
+    expect(PITCH_SPRITE_FRAMES).toHaveLength(146);
 
     const expectedCounts: Record<PitchSpriteAction, number> = {
-      idle: 4,
+      idle: 6,
       jog: 8,
       sprint: 8,
       dribble_run: 8,
-      shield_scan: 4,
-      jockey_defend: 6,
-      call_for_ball: 4,
-      pass_kick: 4,
-      power_kick: 6,
+      shield_scan: 6,
+      jockey_defend: 8,
+      call_for_ball: 6,
+      pass_kick: 6,
+      power_kick: 8,
       skill_spin: 8,
-      skill_feint: 6,
-      skill_stepover: 6,
-      duel_clash: 4,
-      slide_tackle: 6,
-      header_jump: 6,
-      gk_ready: 4,
-      gk_dive: 6,
-      celebrate: 6,
-      throw_in: 5,
-      volley_kick: 6,
+      skill_feint: 8,
+      skill_stepover: 8,
+      duel_clash: 6,
+      slide_tackle: 8,
+      header_jump: 8,
+      gk_ready: 6,
+      gk_dive: 8,
+      celebrate: 8,
+      throw_in: 6,
+      volley_kick: 8,
     };
 
     const seenIndices = new Set<number>();
@@ -224,8 +224,8 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
         }
       });
     }
-    expect(seenIndices.size).toBe(115);
-    for (let i = 0; i < 115; i += 1) {
+    expect(seenIndices.size).toBe(146);
+    for (let i = 0; i < 146; i += 1) {
       expect(seenIndices.has(i)).toBe(true);
     }
 
@@ -237,7 +237,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
         kitSecondary: '#ffffff',
         isGk: false,
       });
-      expect(frames).toHaveLength(115);
+      expect(frames).toHaveLength(146);
       for (const grid of frames) {
         const bounds = computePixelGridBounds(grid);
         expect(bounds.pixelCount).toBeGreaterThan(120);
@@ -254,7 +254,13 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     // v12.31.0: airborne frames are flagged by the rig (header_jump, gk_dive, celebrate jump only).
     // The last gk_dive frames lie horizontally, where body height no longer changes the top row.
     const diveStart = PITCH_SPRITE_ACTION_SPECS.gk_dive.startFrame;
-    const lyingFrames = new Set<number>([diveStart + 3, diveStart + 4, diveStart + 5]);
+    const lyingFrames = new Set<number>([
+      diveStart + 3,
+      diveStart + 4,
+      diveStart + 5,
+      diveStart + 6,
+      diveStart + 7,
+    ]);
     const airborneSet = new Set<number>(
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne && !lyingFrames.has(f.frameIndex)).map(
         (f) => f.frameIndex,
@@ -368,7 +374,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
         expect(tops[1]).toBeLessThanOrEqual(tops[0]);
       }
     }
-  });
+  }, 20000);
 
   it('3. All 20 actions produce distinct visual hashes, skill_spin rotates 360° across 8 yaws, and phase sync + 2x/4x caps work', () => {
     const app = makePlayerAppearance('M', 2, 'two_block', 'black', 'normal');
@@ -438,11 +444,11 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
       1,
       { spinPhase: 1, stage: 'choreography', progress: 0.78 },
     );
-    // 6-frame feint: plant/drop at setup, transfer/counter-lean mid, burst at the end
-    expect(feintSetup.localFrame).toBeLessThanOrEqual(1);
+    // 8-frame feint: plant/drop at setup, transfer/counter-lean mid, burst at the end
+    expect(feintSetup.localFrame).toBeLessThanOrEqual(2);
     expect(feintLean.localFrame).toBeGreaterThanOrEqual(2);
-    expect(feintLean.localFrame).toBeLessThanOrEqual(3);
-    expect(feintBurst.localFrame).toBeGreaterThanOrEqual(4);
+    expect(feintLean.localFrame).toBeLessThanOrEqual(4);
+    expect(feintBurst.localFrame).toBeGreaterThanOrEqual(5);
 
     // Dribble run touch phase cadence at 1x (8-frame cycle, frame 0 = touch contact)
     const dribbleFrames = [0.03, 0.16, 0.28, 0.41, 0.53, 0.66, 0.78, 0.91].map(
@@ -740,7 +746,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
       { spriteAction: 'sprint', spriteAnimTimer: 0.5, facingRight: true, vx: 0.35, vy: 0 },
       4,
     );
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(24);
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(28);
     expect(run4x.effectiveHz).toBeLessThanOrEqual(12);
 
     const mockFactory = createMockCanvasFactory();
@@ -778,7 +784,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     expect(subEntry.heightTier).toBe('L');
     expect(starterEntry.heightTier).toBe('S');
     expect(cache.size).toBe(2);
-    expect(mockFactory.created[0].width).toBe(5980);
+    expect(mockFactory.created[0].width).toBe(7592);
     expect(mockFactory.created[0].height).toBe(104);
     expect(mockFactory.created[0].imageSmoothingEnabledHistory).toContain(false);
     expect(mockFactory.created[0].fillRectCalls).toBeGreaterThan(500);

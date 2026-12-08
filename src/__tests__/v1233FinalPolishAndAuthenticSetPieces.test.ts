@@ -197,17 +197,17 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 // ----------------------------------------------------------------------------
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
-  it('1. release: v12.33.0 stays in the notes (v12.35.0 is current), What\'s New keeps the latest 5 updates (v12.31.0 ~ v12.35.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.35.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.35.0');
+  it('1. release: v12.33.0 stays in the notes (v12.36.0 is current), What\'s New keeps the latest 5 updates (v12.32.0 ~ v12.36.0) without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.36.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.36.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.34.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.35.0');
     expect(PATCH_NOTES[1].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[2].version).toBe('v12.33.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.34.0');
     expect(PATCH_NOTES[2].tag).toBe('MAJOR');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.31.0 ~ v12.35.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.32.0 ~ v12.36.0');
     expect(whatsNewSrc).toContain('version="v12.33.0"');
     expect(whatsNewSrc).not.toContain('v12281');
     const latest = JSON.stringify(PATCH_NOTES[0]);
@@ -301,17 +301,17 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(jaw).not.toBe(clean);
   });
 
-  it('5. 20 actions / 115 frames: volley_kick is a 6-frame airborne strike and bobbing run frames stay grounded', () => {
+  it('5. 20 actions / 146 frames: volley_kick is an 8-frame airborne strike and bobbing run frames stay grounded', () => {
     expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
-    expect(PITCH_SPRITE_FRAMES).toHaveLength(115);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
+    expect(PITCH_SPRITE_FRAMES).toHaveLength(146);
     const volley = PITCH_SPRITE_ACTION_SPECS.volley_kick;
-    expect(volley.startFrame).toBe(109);
-    expect(volley.frameCount).toBe(6);
+    expect(volley.startFrame + volley.frameCount).toBe(146);
+    expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);
     expect(volley.frames.some((f) => f.airborne)).toBe(true);
     for (const action of ['slide_tackle', 'header_jump', 'power_kick', 'gk_dive'] as const) {
-      expect(PITCH_SPRITE_ACTION_SPECS[action].frameCount).toBe(6);
+      expect(PITCH_SPRITE_ACTION_SPECS[action].frameCount).toBe(8);
     }
     let bobbing = 0;
     for (const action of ['jog', 'sprint', 'dribble_run'] as const) {
