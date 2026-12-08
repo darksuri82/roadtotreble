@@ -1152,6 +1152,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       let baseCrosses = 0;
       let wbCrosses = 0;
 
+      // v12.37: live open play is sampled from a mid-half resume (a period start is a staged kick-off)
       for (let s = 1; s <= 5; s += 1) {
         const simA = createPitchSimState({
           seed: `wb-run-${s}`,
@@ -1159,7 +1160,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
           awayTeamId: 'opp-wb',
           home: { formation: '4-3-3', tactic: 'wingplay', starters: homeSquad, managerTraitId: null, managerOvr: 84 },
           away: { formation: '4-3-3', tactic: 'balanced', starters: awaySquad, managerTraitId: null, managerOvr: 82 },
-          startMinute: 1,
+          startMinute: 12,
           endMinute: 45,
           half: 1,
           targetHomePossession: 62,
@@ -1184,7 +1185,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
             playerTactics: wbTactics,
           },
           away: { formation: '4-3-3', tactic: 'balanced', starters: awaySquad, managerTraitId: null, managerOvr: 82 },
-          startMinute: 1,
+          startMinute: 12,
           endMinute: 45,
           half: 1,
           targetHomePossession: 62,

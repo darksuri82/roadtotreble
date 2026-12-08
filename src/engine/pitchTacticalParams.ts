@@ -109,6 +109,56 @@ export interface GameStateUrgency {
   cbBoxJoin: boolean;
 }
 
+/** v12.37 late-game clutch windows (second half, regular time). */
+export const CLUTCH_CHASE_START_MINUTE = 72;
+export const CLUTCH_GAMBLE_START_MINUTE = 70;
+export const PROTECT_LEAD_START_MINUTE = 78;
+
+function isSecondHalfRegularTime(minute: number): boolean {
+  return minute > 46.5 && minute <= 90;
+}
+
+/**
+ * v12.37 how hard a side chases the game in the second half.
+ * Trailing by one or two: 72-79' 0.40-0.65, 80-84' 0.68-0.85, 85'+ 0.85-1.00 (a soft 65-72' ramp
+ * leads in). Trailing by three or more, or level with an all-out mentality: 0.35-0.55 from 70'.
+ */
+export function resolveAttackUrgency(params: {
+  minute: number;
+  scoreDiff: number;
+  allOutMentality?: boolean;
+}): number {
+  const { minute, scoreDiff, allOutMentality = false } = params;
+  if (!isSecondHalfRegularTime(minute)) return 0;
+  const gamble = clamp(0.35 + ((minute - CLUTCH_GAMBLE_START_MINUTE) / 20) * 0.2, 0.35, 0.55);
+  if (scoreDiff <= -3) {
+    if (minute >= CLUTCH_GAMBLE_START_MINUTE) return gamble;
+    return minute >= 65 ? ((minute - 65) / 5) * 0.35 : 0;
+  }
+  if (scoreDiff < 0) {
+    if (minute >= 85) return clamp(0.86 + ((minute - 85) / 3) * 0.14, 0.85, 1);
+    if (minute >= 80) return 0.68 + ((minute - 80) / 5) * 0.17;
+    if (minute >= CLUTCH_CHASE_START_MINUTE) return 0.4 + ((minute - CLUTCH_CHASE_START_MINUTE) / 8) * 0.25;
+    return minute >= 65 ? ((minute - 65) / 7) * 0.38 : 0;
+  }
+  if (scoreDiff === 0 && allOutMentality && minute >= CLUTCH_GAMBLE_START_MINUTE) return gamble;
+  return 0;
+}
+
+/**
+ * v12.37 how hard a leading side shuts the game down in the second half: 0.50 at 78' for a one-goal
+ * lead, 1.00 from 88' (a two-goal cushion protects at three quarters of that).
+ */
+export function resolveProtectUrgency(params: { minute: number; scoreDiff: number }): number {
+  const { minute, scoreDiff } = params;
+  if (scoreDiff <= 0 || !isSecondHalfRegularTime(minute)) return 0;
+  let base = 0;
+  if (minute >= 88) base = 1;
+  else if (minute >= PROTECT_LEAD_START_MINUTE) base = 0.5 + ((minute - PROTECT_LEAD_START_MINUTE) / 10) * 0.5;
+  else if (minute >= 65) base = ((minute - 65) / (PROTECT_LEAD_START_MINUTE - 65)) * 0.5;
+  return clamp(base * (scoreDiff === 1 ? 1 : 0.75), 0, 1);
+}
+
 /**
  * Continuous Game State Urgency curve (remaining time x effective goal difference).
  * Covers end-of-1st-half (40'~45'+), end-of-2nd-half (75'~90'+, max 82'+),
@@ -119,8 +169,17 @@ export function computeGameStateUrgency(params: {
   scoreDiff: number;
   isKnockoutDecider?: boolean;
   ballDepth?: number;
+  /** v12.37 touchline mentality `all_out`: a level side also gambles from 70' */
+  allOutMentality?: boolean;
 }): GameStateUrgency {
-  const { minute, scoreDiff, isKnockoutDecider = false, ballDepth = 0.5 } = params;
+  const {
+    minute,
+    scoreDiff,
+    isKnockoutDecider = false,
+    ballDepth = 0.5,
+    allOutMentality = false,
+  } = params;
+  const secondHalf = isSecondHalfRegularTime(minute);
 
   let timeFactor = 0;
   let periodPushFloor = 0;
@@ -172,7 +231,9 @@ export function computeGameStateUrgency(params: {
   if (scoreDiff < 0) {
     const deficitMult =
       scoreDiff === -1 ? 1.0 : scoreDiff === -2 ? 0.92 : 0.76;
-    attackUrgency = clamp(Math.max(timeFactor * deficitMult, periodPushFloor), 0, 1);
+    attackUrgency = secondHalf
+      ? clamp(Math.max(resolveAttackUrgency({ minute, scoreDiff }), periodPushFloor), 0, 1)
+      : clamp(Math.max(timeFactor * deficitMult, periodPushFloor), 0, 1);
   } else if (scoreDiff > 0) {
     const isEndOfFirstHalf = minute >= 39.5 && minute <= 46.5;
     if (isEndOfFirstHalf && periodPushFloor > 0) {
@@ -180,7 +241,9 @@ export function computeGameStateUrgency(params: {
       attackUrgency = clamp(periodPushFloor, 0, 0.36);
     } else if (!isEndOfFirstHalf) {
       const leadMult = scoreDiff === 1 ? 1.0 : 0.75;
-      protectUrgency = clamp(timeFactor * leadMult, 0, 1);
+      protectUrgency = secondHalf
+        ? resolveProtectUrgency({ minute, scoreDiff })
+        : clamp(timeFactor * leadMult, 0, 1);
     }
   } else {
     // Tied score: push at end of 1H (if in opp half), late 2H knockout, and ET1/ET2 closing windows
@@ -188,6 +251,12 @@ export function computeGameStateUrgency(params: {
       attackUrgency = clamp(periodPushFloor, 0, isKnockoutDecider ? 0.68 : 0.46);
     } else if (isKnockoutDecider && minute >= 80) {
       attackUrgency = clamp(timeFactor * 0.42, 0, 0.42);
+    }
+    if (secondHalf && allOutMentality) {
+      attackUrgency = Math.max(
+        attackUrgency,
+        resolveAttackUrgency({ minute, scoreDiff, allOutMentality: true }),
+      );
     }
   }
 

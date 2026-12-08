@@ -1,4 +1,68 @@
 import { describe, expect, it } from 'vitest';
+import { FORMATIONS } from '../data/formations';
+import { calculateChemistry } from '../engine/chemistryEngine';
+import { ALL_PLAYERS } from '../engine/dataLoader';
+import {
+  chooseGoalKickMode,
+  LONG_GOAL_KICK_MAX_DIST,
+  LONG_GOAL_KICK_MIN_DIST,
+  LONG_GOAL_KICK_MIN_FLIGHT_SEC,
+  MAX_RESTART_TOTAL_SEC,
+  RESTART_READY_SEC,
+  RESTART_WALK_OVERTIME_SEC,
+  tryBeginOpenPlayRestart,
+} from '../engine/pitchRestartEngine';
+import {
+  ANTI_STALL_ALL_STILL_SEC,
+  ANTI_STALL_ALL_STILL_SPEED,
+  ANTI_STALL_LOOSE_BALL_SEC,
+  computeGoalSightAngleDeg,
+  createPitchSimState,
+  DIRECTOR_DEEP_RECOVER_OWN_DEPTH,
+  FIXED_DT,
+  indexMatchEventsWithStableKeys,
+  isFinesseCurlerSpot,
+  isPeriodKickoffMinute,
+  isWithinShootingZone,
+  isZeroAngleShotSpot,
+  KICKOFF_OWN_HALF_MAX_X,
+  KICKOFF_READY_MAX_SEC,
+  KICKOFF_READY_MIN_SEC,
+  MAX_APPROACH_OVERTIME_SEC,
+  MAX_ROUTE_STAGE_SEC,
+  MAX_WHISTLE_PAUSE_SEC,
+  MIN_GOAL_SIGHT_ANGLE_DEG,
+  resolveSetPieceDissolveAlpha,
+  REVEAL_CLOCK_SYNC_MAX_MINUTES,
+  SET_PIECE_DISSOLVE_SEC,
+  SET_PIECE_SETUP_SEC,
+  SET_PIECE_WHISTLE_SEC,
+  stageKickoffFormation,
+  stepPitchSim,
+  syncClockToRevealMinute,
+  VOLLEY_STRIKE_MIN_Z,
+} from '../engine/pitchSimEngine';
+import type { PitchSimState } from '../engine/pitchSimTypes';
+import {
+  CLEAR_DANGER_MAX_ARC_Z,
+  CLEAR_DANGER_MIN_ARC_Z,
+  CLEAR_DANGER_OWN_DEPTH,
+  CLEAR_DANGER_PRESS_DIST,
+  CLEAR_DANGER_SAFE_LANE,
+  CLUTCH_GAMBLE_URGENCY,
+  PROTECT_LEAD_URGENCY,
+  selectAndTrySkillMove,
+} from '../engine/pitchSkillBallPhysics';
+import {
+  evaluateCarrierShootScore,
+  OPEN_PLAY_MISHIT_FRAME_SHARE,
+  OPEN_PLAY_MISHIT_MIN_LINE_Z,
+  OPEN_PLAY_MISHIT_WIDE_MIN,
+  tryClearDanger,
+} from '../engine/pitchTacticalAiEngine';
+import { resolveAttackUrgency, resolveProtectUrgency } from '../engine/pitchTacticalParams';
+import type { MatchEvent } from '../types/league';
+
 import {
   bakePitchPlayerFrameInfo,
   buildSdPaintPalette,
@@ -34,6 +98,10 @@ import {
   type PlayerHeightTier,
   type PlayerSkinTone,
 } from '../types/appearance';
+
+// ----------------------------------------------------------------------------
+// helpers (Part A)
+// ----------------------------------------------------------------------------
 
 interface SpriteGrid {
   readonly w: number;
@@ -127,6 +195,875 @@ const FRONT_POSE: SdPose = {
   armR: { sh: 4, el: 14, ab: 22 },
   armL: { sh: 4, el: 14, ab: 22 },
 };
+
+// ----------------------------------------------------------------------------
+// helpers (Part B)
+// ----------------------------------------------------------------------------
+
+function makeSquad(offset: number) {
+  const used = new Set<string>();
+  return FORMATIONS['4-3-3'].slots.map((slot, idx) => {
+    const pick =
+      ALL_PLAYERS.slice(offset * 20).find((p) => !used.has(p.id) && p.position === slot.position) ??
+      ALL_PLAYERS[(idx + offset * 11) % ALL_PLAYERS.length];
+    used.add(pick.id);
+    return pick;
+  });
+}
+
+const HOME_SQUAD = makeSquad(0);
+const AWAY_SQUAD = makeSquad(2);
+
+interface SimOpts {
+  half?: 1 | 2;
+  startMinute?: number;
+  endMinute?: number;
+  homeGoals?: number;
+  awayGoals?: number;
+  events?: MatchEvent[];
+}
+
+function makeSim(seed: string, opts: SimOpts = {}): PitchSimState {
+  const half = opts.half ?? 1;
+  return createPitchSimState({
+    seed,
+    homeTeamId: 'home-club',
+    awayTeamId: 'away-club',
+    home: {
+      formation: '4-3-3',
+      tactic: 'balanced',
+      starters: HOME_SQUAD,
+      chemistry: calculateChemistry('4-3-3', HOME_SQUAD, 'balanced', null),
+      managerTraitId: null,
+      managerOvr: 84,
+    },
+    away: {
+      formation: '4-3-3',
+      tactic: 'balanced',
+      starters: AWAY_SQUAD,
+      chemistry: calculateChemistry('4-3-3', AWAY_SQUAD, 'balanced', null),
+      managerTraitId: null,
+      managerOvr: 83,
+    },
+    targetHomePossession: 50,
+    homeShotsTarget: 11,
+    awayShotsTarget: 10,
+    homeXgTarget: 1.4,
+    awayXgTarget: 1.3,
+    events: indexMatchEventsWithStableKeys(opts.events ?? []).map(({ key, ev }) => ({ key, event: ev })),
+    half,
+    startMinute: opts.startMinute ?? (half === 1 ? 1 : 46),
+    endMinute: opts.endMinute ?? (half === 1 ? 45 : 90),
+    homeGoalsSoFar: opts.homeGoals ?? 0,
+    awayGoalsSoFar: opts.awayGoals ?? 0,
+  });
+}
+
+function cueEvent(
+  minute: number,
+  type: MatchEvent['type'],
+  teamId: string,
+  pattern: NonNullable<MatchEvent['highlightPattern']>,
+  outcome: NonNullable<MatchEvent['highlightOutcome']>,
+  half: 1 | 2 = 1,
+): MatchEvent {
+  return {
+    minute,
+    half,
+    type,
+    teamId,
+    scorerId: HOME_SQUAD[9].id,
+    scorerName: HOME_SQUAD[9].name,
+    description: `v1237 ${pattern}`,
+    highlightPattern: pattern,
+    highlightOutcome: outcome,
+  } as MatchEvent;
+}
+
+function runUntilDone(sim: PitchSimState, onTick?: (sim: PitchSimState, tick: number) => void, maxSec = 400): number {
+  let ticks = 0;
+  while (!sim.completed && ticks < 60 * maxSec) {
+    stepPitchSim(sim, FIXED_DT);
+    ticks += 1;
+    if (onTick) onTick(sim, ticks);
+  }
+  return ticks;
+}
+
+/** A dead ball just over the away end line, last touched by the home side: goal kick for the away keeper. */
+function forceAwayGoalKick(sim: PitchSimState): boolean {
+  const b = sim.ball;
+  b.ownerTeamIsHome = null;
+  b.ownerIdx = null;
+  b.flightType = 'loose';
+  b.flightProgress = 1;
+  b.passTargetTeamIsHome = null;
+  b.passTargetIdx = null;
+  b.x = 0.996;
+  b.y = 0.3;
+  b.prevX = 0.996;
+  b.prevY = 0.3;
+  b.z = 0;
+  b.vx = 0;
+  b.vy = 0;
+  b.vz = 0;
+  b.lastTouchTeamIsHome = true;
+  b.lastTouchIdx = 4;
+  return tryBeginOpenPlayRestart(sim, false) && sim.restart?.kind === 'goal_kick';
+}
+
+/** Puts `idx` of the home side on the ball at (x, y) as the live carrier (cancels a staged kick-off). */
+function giveHomeBall(sim: PitchSimState, idx: number, x: number, y: number) {
+  const a = sim.homeAgents[idx];
+  a.x = x;
+  a.y = y;
+  a.prevX = x;
+  a.prevY = y;
+  a.vx = 0;
+  a.vy = 0;
+  const b = sim.ball;
+  b.ownerTeamIsHome = true;
+  b.ownerIdx = idx;
+  b.flightType = 'carry';
+  b.flightProgress = 1;
+  b.x = x + 0.006;
+  b.y = y;
+  b.prevX = b.x;
+  b.prevY = y;
+  b.z = 0;
+  b.vx = 0;
+  b.vy = 0;
+  b.vz = 0;
+  sim.possessionIsHome = true;
+  sim.kickoffPending = null;
+}
+
+const sum = (arr: number[]) => arr.reduce((a, b) => a + b, 0);
+/** Read through a call so earlier checks do not narrow the type. */
+const readRestart = (sim: PitchSimState) => sim.restart;
+
+// ----------------------------------------------------------------------------
+
+describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game clutch AI', () => {
+  it('1. set pieces breathe: whistle 0.65-0.80s, setup 1.35-1.65s, a 0.22s render-only dissolve, slower open-play restarts', () => {
+    for (const v of Object.values(SET_PIECE_WHISTLE_SEC)) {
+      expect(v).toBeGreaterThanOrEqual(0.65);
+      expect(v).toBeLessThanOrEqual(0.8);
+    }
+    for (const v of Object.values(SET_PIECE_SETUP_SEC)) {
+      expect(v).toBeGreaterThanOrEqual(1.35);
+      expect(v).toBeLessThanOrEqual(1.65);
+    }
+    expect(SET_PIECE_DISSOLVE_SEC).toBe(0.22);
+    // corner / free kick 0.75-0.95, goal kick 0.70-0.90, throw-in 0.50-0.65 (the spec's own ranges)
+    expect(RESTART_READY_SEC.corner_kick).toBeGreaterThanOrEqual(0.75);
+    expect(RESTART_READY_SEC.corner_kick).toBeLessThanOrEqual(0.95);
+    expect(RESTART_READY_SEC.corner_kick_quick).toBeGreaterThanOrEqual(0.75);
+    expect(RESTART_READY_SEC.free_kick).toBeGreaterThanOrEqual(0.75);
+    expect(RESTART_READY_SEC.free_kick).toBeLessThanOrEqual(0.95);
+    expect(RESTART_READY_SEC.goal_kick_short).toBeGreaterThanOrEqual(0.7);
+    expect(RESTART_READY_SEC.goal_kick_long).toBeLessThanOrEqual(0.9);
+    expect(RESTART_READY_SEC.throw_in).toBeGreaterThanOrEqual(0.5);
+    expect(RESTART_READY_SEC.throw_in).toBeLessThanOrEqual(0.65);
+    expect(RESTART_READY_SEC.throw_in_quick).toBeGreaterThanOrEqual(0.5);
+
+    // the dissolve is a pure function of the cue (render only): up at the end of the whistle, down into the setup
+    expect(resolveSetPieceDissolveAlpha(null)).toBe(0);
+    // whistle at 1.0s for 0.7s: the cut is at 1.7s, the pulse rises over the last 0.11s before it
+    const whistleEnd = { stage: 'earn_set_piece', earnPhase: 'whistle', earnWhistleAt: 1.0, earnWhistleDur: 0.7 } as const;
+    expect(resolveSetPieceDissolveAlpha({ ...whistleEnd, stageTimer: 1.2 })).toBe(0);
+    expect(resolveSetPieceDissolveAlpha({ ...whistleEnd, stageTimer: 1.58 })).toBe(0);
+    expect(resolveSetPieceDissolveAlpha({ ...whistleEnd, stageTimer: 1.645 })).toBeCloseTo(0.5, 6);
+    expect(resolveSetPieceDissolveAlpha({ ...whistleEnd, stageTimer: 1.69 })).toBeGreaterThan(0.8);
+    expect(resolveSetPieceDissolveAlpha({ stage: 'set_piece_setup', stageTimer: 0, earnPhase: undefined, earnWhistleAt: undefined, earnWhistleDur: undefined })).toBe(1);
+    expect(resolveSetPieceDissolveAlpha({ stage: 'set_piece_setup', stageTimer: 0.055, earnPhase: undefined, earnWhistleAt: undefined, earnWhistleDur: undefined })).toBeCloseTo(0.5, 6);
+    expect(resolveSetPieceDissolveAlpha({ stage: 'set_piece_setup', stageTimer: 0.2, earnPhase: undefined, earnWhistleAt: undefined, earnWhistleDur: undefined })).toBe(0);
+
+    // on the pitch: every earned set piece really gets that whistle and that setup
+    const events = [
+      cueEvent(8, 'goal', 'home-club', 'corner_kick', 'goal'),
+      cueEvent(20, 'chance', 'home-club', 'direct_free_kick', 'near_miss'),
+      cueEvent(32, 'goal', 'home-club', 'penalty_kick', 'goal'),
+    ];
+    let setups = 0;
+    for (const seed of ['v1237-sp-a', 'v1237-sp-b']) {
+      const sim = makeSim(seed, { events });
+      let prev: string | null = null;
+      let setupTicks = 0;
+      runUntilDone(sim, (st) => {
+        const d = st.director;
+        const stage = d ? d.stage : null;
+        if (d && stage === 'set_piece_setup') {
+          if (prev !== 'set_piece_setup') {
+            setups += 1;
+            setupTicks = 0;
+            expect(d.stageDuration, seed).toBeGreaterThanOrEqual(1.3);
+            expect(d.stageDuration, seed).toBeLessThanOrEqual(1.65);
+            if (d.earnWhistleDur !== undefined) {
+              expect(d.earnWhistleDur, seed).toBeGreaterThanOrEqual(0.6);
+              expect(d.earnWhistleDur, seed).toBeLessThanOrEqual(0.8);
+            }
+          }
+          setupTicks += 1;
+        } else if (prev === 'set_piece_setup') {
+          // the setup stage really lasted that long on the pitch
+          expect(setupTicks * FIXED_DT, seed).toBeGreaterThanOrEqual(1.3);
+        }
+        prev = stage;
+        expect(st.whistlePauseTimer, seed).toBeLessThanOrEqual(MAX_WHISTLE_PAUSE_SEC + 1e-9);
+      });
+      expect(sim.revealedEventKeys.size, seed).toBe(events.length);
+      expect(sim.stats.ghostKicks, seed).toBe(0);
+    }
+    expect(setups).toBe(6);
+  });
+
+  it('2. kick-off: 22 players in their own halves, defenders outside the centre circle, nothing happens before the first pass', () => {
+    expect(KICKOFF_READY_MIN_SEC).toBe(0.4);
+    expect(KICKOFF_READY_MAX_SEC).toBe(0.55);
+    for (const half of [1, 2] as const) {
+      const sim = makeSim(`v1237-kickoff-${half}`, { half });
+      const kp = sim.kickoffPending;
+      expect(kp).not.toBeNull();
+      if (!kp) continue;
+      expect(sim.stats.kickoffsStaged).toBe(1);
+      expect(kp.readyDuration).toBeGreaterThanOrEqual(KICKOFF_READY_MIN_SEC);
+      expect(kp.readyDuration).toBeLessThanOrEqual(KICKOFF_READY_MAX_SEC);
+      const kicking = kp.teamIsHome ? sim.homeAgents : sim.awayAgents;
+      const defending = kp.teamIsHome ? sim.awayAgents : sim.homeAgents;
+      // ball and taker on the centre spot
+      expect(Math.hypot(sim.ball.x - 0.5, sim.ball.y - 0.5)).toBeLessThan(1e-9);
+      expect(Math.hypot(kicking[kp.takerIdx].x - 0.5, kicking[kp.takerIdx].y - 0.5)).toBeLessThan(1e-9);
+      expect(sim.ball.ownerIdx).toBe(kp.takerIdx);
+      // everybody in his own half (the taker stands on the spot itself)
+      sim.homeAgents.forEach((a) => expect(a.x).toBeLessThanOrEqual(0.5));
+      sim.awayAgents.forEach((a) => expect(a.x).toBeGreaterThanOrEqual(0.5));
+      // the shape is squeezed behind the squeeze line; only the taker and the man beside him stand on halfway
+      const onHalfway = kicking.filter((a) => (kp.teamIsHome ? a.x : 1 - a.x) > KICKOFF_OWN_HALF_MAX_X + 1e-9);
+      expect(onHalfway.length).toBeLessThanOrEqual(2);
+      expect(onHalfway).toContain(kicking[kp.takerIdx]);
+      // the defending side is at least 0.11 away from the centre spot
+      defending.forEach((a) => expect(Math.hypot(a.x - 0.5, a.y - 0.5)).toBeGreaterThanOrEqual(0.11));
+
+      // hold: nobody moves, no skill move, no decision, until the taker plays the first pass
+      const start = [...sim.homeAgents, ...sim.awayAgents].map((a) => ({ x: a.x, y: a.y }));
+      const skillsBefore = sum(Object.values(sim.stats.skillMoveAttemptsById));
+      let holdTicks = 0;
+      while (sim.kickoffPending && holdTicks < 240) {
+        stepPitchSim(sim, FIXED_DT);
+        holdTicks += 1;
+        if (sim.kickoffPending) {
+          expect(sim.activeSkillMove).toBeNull();
+          expect(sim.activeDuel).toBeNull();
+          [...sim.homeAgents, ...sim.awayAgents].forEach((a, k) => {
+            expect(Math.hypot(a.x - start[k].x, a.y - start[k].y)).toBeLessThan(1e-9);
+          });
+        }
+      }
+      expect(sim.kickoffPending).toBeNull();
+      expect(sum(Object.values(sim.stats.skillMoveAttemptsById))).toBe(skillsBefore);
+      expect(sum(sim.stats.carrierDecisionsBySide)).toBe(0);
+      // the first pass leaves the spot after the 0.40-0.55s beat (one fixed step of quantisation)
+      expect(holdTicks * FIXED_DT).toBeGreaterThanOrEqual(KICKOFF_READY_MIN_SEC);
+      expect(holdTicks * FIXED_DT).toBeLessThanOrEqual(KICKOFF_READY_MAX_SEC + 2 * FIXED_DT);
+      expect(sim.stats.kickoffFirstPasses).toBe(1);
+      expect(sim.ball.ownerIdx).toBeNull();
+      expect(sim.ball.flightType).toBe('ground_pass');
+      expect(sim.ball.passTargetTeamIsHome).toBe(kp.teamIsHome);
+      expect(sim.ball.passTargetIdx).toBe(kp.receiverIdx);
+      // ...to a team-mate in the kicking side's own half
+      const rcv = kicking[kp.receiverIdx];
+      expect(kp.teamIsHome ? rcv.x : 1 - rcv.x).toBeLessThan(0.5);
+      expect(sim.stats.ghostKicks).toBe(0);
+    }
+
+    // the staging function itself, called on a live pitch: everybody is back in shape for the away kick-off
+    const live = makeSim('v1237-kickoff-restage');
+    for (let i = 0; i < 600; i += 1) stepPitchSim(live, FIXED_DT);
+    stageKickoffFormation(live, false);
+    expect(live.kickoffPending?.teamIsHome).toBe(false);
+    expect(live.ball.ownerTeamIsHome).toBe(false);
+    expect(Math.hypot(live.ball.x - 0.5, live.ball.y - 0.5)).toBeLessThan(1e-9);
+    live.homeAgents.forEach((a) => {
+      expect(a.x).toBeLessThanOrEqual(0.5);
+      expect(Math.hypot(a.x - 0.5, a.y - 0.5)).toBeGreaterThanOrEqual(0.11);
+    });
+    live.awayAgents.forEach((a) => expect(a.x).toBeGreaterThanOrEqual(0.5));
+    expect(live.restart).toBeNull();
+    expect(live.activeDuel).toBeNull();
+    expect(live.activeSkillMove).toBeNull();
+
+    // after a goal the conceding side kicks off from a full staging again; open play never scored it
+    const sim = makeSim('v1237-kickoff-goal', { events: [cueEvent(6, 'goal', 'home-club', 'through_ball_1v1', 'goal')] });
+    let sawGoalKickoff = false;
+    runUntilDone(sim, (st) => {
+      if (st.homeGoalsLive === 1 && st.kickoffPending && !sawGoalKickoff) {
+        sawGoalKickoff = true;
+        expect(st.kickoffPending.teamIsHome).toBe(false);
+        st.homeAgents.forEach((a) => expect(a.x).toBeLessThanOrEqual(0.5));
+        st.awayAgents.forEach((a) => expect(a.x).toBeGreaterThanOrEqual(0.5));
+        st.homeAgents.forEach((a) => expect(Math.hypot(a.x - 0.5, a.y - 0.5)).toBeGreaterThanOrEqual(0.11));
+      }
+    });
+    expect(sawGoalKickoff).toBe(true);
+    expect(sim.stats.kickoffsStaged).toBe(2);
+    expect(sim.stats.kickoffFirstPasses).toBe(2);
+    expect(sim.homeGoalsLive).toBe(1);
+    expect(sim.awayGoalsLive).toBe(0);
+  });
+
+  it('3. goal kicks: short build-up or long kick by tactics; a long kick travels >= 0.50, climbs >= 0.40 and is fought for in the air', () => {
+    const base = {
+      oppDoctrine: { pressersCount: 2, pressTriggerRadius: 0.2 },
+      keeperPlaystyles: [] as string[],
+      hasTargetMan: false,
+      pressersNearBox: 1,
+    };
+    const balanced = { tactic: 'balanced', buildUpPatience: 0.56, passLengthBias: 0, counterSprintUrgency: 0.45 } as const;
+    const neutral = chooseGoalKickMode({ ...base, doctrine: balanced, roll: 0.5 });
+    // default balanced: the long kick is a real option (35-55%)
+    expect(neutral.longChance).toBeGreaterThanOrEqual(0.35);
+    expect(neutral.longChance).toBeLessThanOrEqual(0.55);
+    expect(chooseGoalKickMode({ ...base, doctrine: balanced, roll: 0 }).mode).toBe('long_kick');
+    expect(chooseGoalKickMode({ ...base, doctrine: balanced, roll: 0.999 }).mode).toBe('short_buildup');
+    // tactics, keeper and the press all move it the football way
+    const possession = chooseGoalKickMode({
+      ...base,
+      doctrine: { tactic: 'possession', buildUpPatience: 0.8, passLengthBias: -0.3, counterSprintUrgency: 0.3 },
+      keeperPlaystyles: ['sweeper_keeper'],
+      pressersNearBox: 0,
+      roll: 0.5,
+    });
+    const direct = chooseGoalKickMode({
+      ...base,
+      doctrine: { tactic: 'counter', buildUpPatience: 0.3, passLengthBias: 0.4, counterSprintUrgency: 0.8 },
+      oppDoctrine: { pressersCount: 3, pressTriggerRadius: 0.3 },
+      hasTargetMan: true,
+      pressersNearBox: 3,
+      roll: 0.5,
+    });
+    expect(possession.longChance).toBeLessThan(neutral.longChance);
+    expect(direct.longChance).toBeGreaterThan(neutral.longChance);
+    expect(possession.mode).toBe('short_buildup');
+    expect(direct.mode).toBe('long_kick');
+
+    // on the pitch, over seeded restarts: both deliveries happen, each exactly as designed
+    let longKicks = 0;
+    let shortKicks = 0;
+    let duels = 0;
+    let secondBalls = 0;
+    for (let s = 1; s <= 24; s += 1) {
+      const sim = makeSim(`v1237-goal-kick-${s}`);
+      for (let i = 0; i < 30 + (s % 5) * 30; i += 1) stepPitchSim(sim, FIXED_DT);
+      if (sim.director || sim.restart || !forceAwayGoalKick(sim)) continue;
+      expect(readRestart(sim)?.takerIdx).toBe(0);
+      let ticks = 0;
+      while (sim.restart && ticks < 600) {
+        stepPitchSim(sim, FIXED_DT);
+        ticks += 1;
+      }
+      expect(sim.restart).toBeNull();
+      expect(ticks * FIXED_DT).toBeLessThanOrEqual(MAX_RESTART_TOTAL_SEC + 2 * FIXED_DT);
+      expect(sim.stats.goalKicksShort + sim.stats.goalKicksLong).toBe(1);
+      expect(sim.stats.ghostKicks).toBe(0);
+      const b = sim.ball;
+      if (sim.stats.goalKicksLong === 1) {
+        longKicks += 1;
+        expect(b.flightType).toBe('long_switch');
+        expect(b.passTargetTeamIsHome).toBe(false);
+        const dist = Math.hypot(b.destX - b.x, b.destY - b.y);
+        expect(dist).toBeGreaterThanOrEqual(LONG_GOAL_KICK_MIN_DIST - 0.02);
+        expect(dist).toBeLessThanOrEqual(LONG_GOAL_KICK_MAX_DIST + 1e-6);
+        expect(b.maxArcZ).toBeGreaterThanOrEqual(0.4);
+        // real projectile: a 1.35s flight under the pitch gravity peaks just under 0.60
+        expect(b.maxArcZ).toBeLessThanOrEqual(0.6);
+        expect(b.flightDuration).toBeGreaterThanOrEqual(LONG_GOAL_KICK_MIN_FLIGHT_SEC - 1e-6);
+        expect(b.flightDuration).toBeLessThanOrEqual(1.75);
+        // it is dropped into the opponents' half, onto a target man with a marker on him
+        expect(sim.longKickDuel).not.toBeNull();
+        expect(b.destX).toBeLessThan(0.5);
+        let apex = 0;
+        for (let i = 0; i < 300; i += 1) {
+          stepPitchSim(sim, FIXED_DT);
+          apex = Math.max(apex, sim.ball.z);
+        }
+        expect(apex).toBeGreaterThanOrEqual(0.4);
+        duels += sim.stats.longKickAerialDuels;
+        secondBalls += sim.stats.longKickSecondBalls;
+        expect(sim.stats.ghostKicks).toBe(0);
+      } else {
+        shortKicks += 1;
+        expect(b.flightType).toBe('ground_pass');
+        expect(b.passTargetTeamIsHome).toBe(false);
+        expect(Math.hypot(b.destX - b.x, b.destY - b.y)).toBeLessThan(0.4);
+      }
+    }
+    expect(longKicks).toBeGreaterThanOrEqual(4);
+    expect(shortKicks).toBeGreaterThanOrEqual(4);
+    // the long ball is contested in the air and knocked on as a second ball
+    expect(duels).toBeGreaterThanOrEqual(Math.ceil(longKicks * 0.75));
+    expect(secondBalls).toBe(duels);
+  });
+
+  it('4. deadlocks: the whistle never holds play over 0.85s, a stuck cue and a stuck restart are forced through', () => {
+    expect(MAX_WHISTLE_PAUSE_SEC).toBe(0.85);
+    expect(MAX_ROUTE_STAGE_SEC).toBe(4.2);
+    expect(MAX_RESTART_TOTAL_SEC).toBe(5.5);
+    expect(RESTART_WALK_OVERTIME_SEC).toBe(1.8);
+    expect(ANTI_STALL_LOOSE_BALL_SEC).toBe(1.8);
+    expect(ANTI_STALL_ALL_STILL_SEC).toBe(2.2);
+    expect(ANTI_STALL_ALL_STILL_SPEED).toBe(0.005);
+
+    // a) approach that cannot be played: every attacker is pinned away from a dead ball. The cue is
+    //    still finished (forced route -> shot -> reveal), counted once, with no kick from a distance.
+    const worstCaseSec = 3.2 + MAX_APPROACH_OVERTIME_SEC + 2 * MAX_ROUTE_STAGE_SEC + 3;
+    for (const seed of ['v1237-stuck-a', 'v1237-stuck-b']) {
+      const sim = makeSim(seed, { events: [cueEvent(5, 'goal', 'home-club', 'cutback_finish', 'goal')] });
+      let cueStart = -1;
+      let revealAt = -1;
+      runUntilDone(
+        sim,
+        (st, tick) => {
+          const d = st.director;
+          if (d && d.stage === 'reveal' && revealAt < 0) revealAt = tick;
+          expect(st.whistlePauseTimer).toBeLessThanOrEqual(MAX_WHISTLE_PAUSE_SEC + 1e-9);
+          if (d && d.stage === 'approach') {
+            if (cueStart < 0) cueStart = tick;
+            st.homeAgents.forEach((a, i) => {
+              a.x = 0.08 + i * 0.01;
+              a.y = 0.08;
+              a.prevX = a.x;
+              a.prevY = a.y;
+              a.vx = 0;
+              a.vy = 0;
+            });
+            const b = st.ball;
+            if (b.ownerTeamIsHome === true) {
+              b.ownerTeamIsHome = null;
+              b.ownerIdx = null;
+              b.flightType = 'loose';
+              b.flightProgress = 1;
+            }
+            b.x = 0.6;
+            b.y = 0.8;
+            b.z = 0;
+            b.vx = 0;
+            b.vy = 0;
+            b.vz = 0;
+          }
+        },
+        120,
+      );
+      expect(cueStart, seed).toBeGreaterThan(0);
+      expect(revealAt, seed).toBeGreaterThan(cueStart);
+      expect((revealAt - cueStart) * FIXED_DT, seed).toBeLessThanOrEqual(worstCaseSec);
+      expect(sim.stats.directorFailsafes, seed).toBeGreaterThanOrEqual(1);
+      expect(sim.stats.ghostKicks, seed).toBe(0);
+      expect(sim.revealedEventKeys.size, seed).toBe(1);
+      expect(sim.homeGoalsLive, seed).toBe(1);
+      expect(sim.completed, seed).toBe(true);
+    }
+
+    // b) goal kick whose keeper never gets to the ball: released by the hard cap, still a real kick
+    const gk = makeSim('v1237-stuck-goal-kick');
+    for (let i = 0; i < 60; i += 1) stepPitchSim(gk, FIXED_DT);
+    expect(forceAwayGoalKick(gk)).toBe(true);
+    let gkTicks = 0;
+    while (gk.restart && gkTicks < 900) {
+      const k = gk.awayAgents[0];
+      k.x = 0.7;
+      k.y = 0.9;
+      k.prevX = 0.7;
+      k.prevY = 0.9;
+      k.vx = 0;
+      k.vy = 0;
+      stepPitchSim(gk, FIXED_DT);
+      gkTicks += 1;
+    }
+    expect(gk.restart).toBeNull();
+    expect(gkTicks * FIXED_DT).toBeLessThanOrEqual(MAX_RESTART_TOTAL_SEC + 2 * FIXED_DT);
+    expect(gk.stats.restartFailsafes).toBeGreaterThanOrEqual(1);
+    expect(gk.stats.ghostKicks).toBe(0);
+    expect(gk.ball.ownerIdx).toBeNull();
+    expect(gk.ball.flightProgress).toBeLessThan(1);
+  });
+
+  it('5. a full 90 minutes never freezes: no stretch with all 22 standing still beyond the failsafe window', () => {
+    for (const seed of ['v1237-ninety-a', 'v1237-ninety-b', 'v1237-ninety-c']) {
+      for (const half of [1, 2] as const) {
+        const events =
+          half === 1
+            ? [cueEvent(14, 'goal', 'home-club', 'corner_kick', 'goal'), cueEvent(31, 'save', 'home-club', 'cut_inside_curler', 'save')]
+            : [cueEvent(58, 'chance', 'home-club', 'direct_free_kick', 'near_miss', 2), cueEvent(77, 'goal', 'home-club', 'cutback_finish', 'goal', 2)];
+        const sim = makeSim(`${seed}-${half}`, { half, events });
+        let still = 0;
+        let maxStill = 0;
+        let stalls = 0;
+        let maxWhistle = 0;
+        runUntilDone(sim, (st) => {
+          const live = !st.director && !st.restart && !st.cardFoul && !st.kickoffPending && st.whistlePauseTimer <= 0;
+          let speed = 0;
+          for (const a of st.homeAgents) speed += Math.hypot(a.vx, a.vy);
+          for (const a of st.awayAgents) speed += Math.hypot(a.vx, a.vy);
+          if (live && speed / 22 < ANTI_STALL_ALL_STILL_SPEED) {
+            still += FIXED_DT;
+            if (still > ANTI_STALL_ALL_STILL_SEC + 0.3 && still - FIXED_DT <= ANTI_STALL_ALL_STILL_SEC + 0.3) stalls += 1;
+          } else {
+            still = 0;
+          }
+          maxStill = Math.max(maxStill, still);
+          maxWhistle = Math.max(maxWhistle, st.whistlePauseTimer);
+        });
+        expect(sim.completed, `${seed}-${half}`).toBe(true);
+        expect(stalls, `${seed}-${half}`).toBe(0);
+        expect(maxStill, `${seed}-${half}`).toBeLessThanOrEqual(ANTI_STALL_ALL_STILL_SEC + 0.3);
+        expect(maxWhistle, `${seed}-${half}`).toBeLessThanOrEqual(MAX_WHISTLE_PAUSE_SEC + 1e-9);
+        expect(sim.stats.maxWhistlePauseSec, `${seed}-${half}`).toBeLessThanOrEqual(MAX_WHISTLE_PAUSE_SEC + 1e-9);
+        expect(sim.revealedEventKeys.size, `${seed}-${half}`).toBe(events.length);
+        expect(sim.stats.ghostKicks, `${seed}-${half}`).toBe(0);
+        // only the match record scores
+        expect(sim.homeGoalsLive, `${seed}-${half}`).toBe(1);
+        expect(sim.awayGoalsLive, `${seed}-${half}`).toBe(0);
+      }
+    }
+  });
+
+  it('6. own box under pressure: a safe pass or a clearance first, never a trick; volleys need a ball really in the air', () => {
+    expect(CLEAR_DANGER_OWN_DEPTH).toBe(0.24);
+    expect(CLEAR_DANGER_PRESS_DIST).toBe(0.095);
+    expect(CLEAR_DANGER_SAFE_LANE).toBe(0.68);
+    expect(CLEAR_DANGER_MIN_ARC_Z).toBe(0.28);
+    expect(CLEAR_DANGER_MAX_ARC_Z).toBe(0.42);
+    expect(DIRECTOR_DEEP_RECOVER_OWN_DEPTH).toBe(0.2);
+    expect(VOLLEY_STRIKE_MIN_Z).toBeGreaterThanOrEqual(0.12);
+    expect(VOLLEY_STRIKE_MIN_Z).toBe(0.13);
+
+    let cleared = 0;
+    let safePasses = 0;
+    const scenes = 24;
+    for (let s = 1; s <= scenes; s += 1) {
+      const sim = makeSim(`v1237-own-box-${s}`);
+      // a centre-back on the ball at own depth 0.18 with a forward closing from 0.05 away
+      giveHomeBall(sim, 3, 0.18, 0.46 + (s % 4) * 0.03);
+      const presser = sim.awayAgents[9];
+      presser.x = 0.23;
+      presser.y = sim.homeAgents[3].y + 0.01;
+      presser.prevX = presser.x;
+      presser.prevY = presser.y;
+      // every other scene: the opponents sit on the short passing lanes, so only the hoof is left
+      if (s % 2 === 0) {
+        sim.awayAgents.forEach((d, i) => {
+          if (i === 0 || i === 9) return;
+          d.x = 0.2 + (i % 4) * 0.05;
+          d.y = 0.15 + i * 0.07;
+          d.prevX = d.x;
+          d.prevY = d.y;
+        });
+      }
+      const carrier = sim.homeAgents[3];
+      // no skill move in front of the own box
+      expect(
+        selectAndTrySkillMove({
+          state: sim,
+          carrier,
+          defenders: sim.awayAgents,
+          atkDoctrine: sim.homeDoctrine,
+          stallPressure: 1,
+        }),
+      ).toBe(false);
+      expect(sim.activeSkillMove).toBeNull();
+      // the ball is played away at once
+      expect(tryClearDanger(sim)).toBe(true);
+      expect(sim.ball.ownerIdx).toBeNull();
+      expect(sim.ball.flightProgress).toBeLessThan(1);
+      expect(sim.stats.ghostKicks).toBe(0);
+      if (carrier.lastActionId === 'clear_danger') {
+        cleared += 1;
+        // up the pitch, and really in the air: the kick peaks inside the 0.28-0.42 band
+        expect(sim.ball.destX).toBeGreaterThan(carrier.x + 0.2);
+        expect(sim.ball.maxArcZ).toBeGreaterThanOrEqual(CLEAR_DANGER_MIN_ARC_Z - 0.005);
+        expect(sim.ball.maxArcZ).toBeLessThanOrEqual(CLEAR_DANGER_MAX_ARC_Z + 0.005);
+      } else {
+        safePasses += 1;
+        expect(sim.ball.passTargetTeamIsHome).toBe(true);
+      }
+    }
+    expect(cleared + safePasses).toBe(scenes);
+    // both answers were really played
+    expect(cleared).toBeGreaterThanOrEqual(1);
+    expect(safePasses).toBeGreaterThanOrEqual(1);
+
+    // outside that zone, or with nobody on him, nothing is forced
+    const calm = makeSim('v1237-own-box-calm');
+    giveHomeBall(calm, 3, 0.18, 0.5);
+    calm.awayAgents.forEach((a) => {
+      a.x = Math.max(a.x, 0.6);
+      a.prevX = a.x;
+    });
+    expect(tryClearDanger(calm)).toBe(false);
+    const high = makeSim('v1237-own-box-high');
+    giveHomeBall(high, 6, 0.55, 0.5);
+    high.awayAgents[9].x = 0.59;
+    high.awayAgents[9].y = 0.5;
+    expect(tryClearDanger(high)).toBe(false);
+  });
+
+  it('7. zero-angle veto: nobody shoots from the byline beside the goal', () => {
+    expect(MIN_GOAL_SIGHT_ANGLE_DEG).toBe(11);
+    // in front of goal the whole mouth is open; on the byline it is a sliver
+    const central = computeGoalSightAngleDeg(0.86, 0.5, true);
+    const byline = computeGoalSightAngleDeg(0.975, 0.2, true);
+    expect(central.thetaDeg).toBeGreaterThan(30);
+    expect(byline.thetaDeg).toBeLessThan(MIN_GOAL_SIGHT_ANGLE_DEG);
+    expect(byline.dxGoal).toBeCloseTo(0.025, 6);
+    // mirrored for the away side (ends are fixed: away always attacks x = 0)
+    expect(computeGoalSightAngleDeg(0.025, 0.8, false).thetaDeg).toBeCloseTo(byline.thetaDeg, 6);
+
+    expect(isZeroAngleShotSpot(0.975, 0.2, true)).toBe(true);
+    expect(isZeroAngleShotSpot(0.93, 0.3, true)).toBe(true); // dxGoal 0.07 < 0.095 and 0.20 off centre
+    expect(isZeroAngleShotSpot(0.86, 0.5, true)).toBe(false);
+    expect(isZeroAngleShotSpot(0.9, 0.42, true)).toBe(false);
+    expect(isZeroAngleShotSpot(0.025, 0.8, false)).toBe(true);
+    // the far-post curler is only on from a spot that shows the goal
+    expect(isFinesseCurlerSpot(0.84, 0.36, true)).toBe(true);
+    expect(isFinesseCurlerSpot(0.95, 0.36, true)).toBe(false);
+    expect(isFinesseCurlerSpot(0.84, 0.2, true)).toBe(false);
+
+    // the shooting zone itself says no (with y), while depth alone would have said yes
+    expect(isWithinShootingZone(true, 0.975, 0.8)).toBe(true);
+    expect(isWithinShootingZone(true, 0.975, 0.8, 0.2)).toBe(false);
+    expect(isWithinShootingZone(true, 0.88, 0.8, 0.48)).toBe(true);
+
+    // the carrier's own decision: shootScore is exactly 0 on the byline
+    for (const y of [0.18, 0.22, 0.8]) {
+      const sim = makeSim(`v1237-byline-${y}`);
+      giveHomeBall(sim, 9, 0.97, y);
+      sim.carrierHoldTimer = 0.5;
+      const res = evaluateCarrierShootScore(sim, sim.homeAgents[9], true);
+      expect(res.zeroAngle).toBe(true);
+      expect(res.shootScore).toBe(0);
+    }
+    // same depth, same free sight of goal, same hold: only the angle differs (so only the veto can
+    // be what takes the shot away). 0.86 / 0.05 sees about 7 degrees of goal.
+    const scene = (seed: string, y: number) => {
+      const sim = makeSim(seed);
+      giveHomeBall(sim, 9, 0.855, y);
+      sim.carrierHoldTimer = 0.5;
+      sim.awayAgents.forEach((a, i) => {
+        if (i === 0) return;
+        a.x = 0.4;
+        a.prevX = 0.4;
+      });
+      return evaluateCarrierShootScore(sim, sim.homeAgents[9], true);
+    };
+    const tight = scene('v1237-angle-tight', 0.05);
+    expect(tight.thetaDeg).toBeLessThan(MIN_GOAL_SIGHT_ANGLE_DEG);
+    expect(tight.zeroAngle).toBe(true);
+    expect(tight.shootScore).toBe(0);
+    const openRes = scene('v1237-angle-open', 0.5);
+    expect(openRes.zeroAngle).toBe(false);
+    expect(openRes.shootScore).toBeGreaterThan(0);
+  });
+
+  it('8. the clock shows the minute of the highlight when it is revealed', () => {
+    expect(REVEAL_CLOCK_SYNC_MAX_MINUTES).toBe(2.5);
+    const probe = makeSim('v1237-clock-unit');
+    probe.matchMinuteFloat = 20.2;
+    syncClockToRevealMinute(probe, 22);
+    expect(probe.matchMinuteFloat).toBe(22); // behind by 1.8: caught up
+    syncClockToRevealMinute(probe, 21);
+    expect(probe.matchMinuteFloat).toBe(22); // never backwards
+    syncClockToRevealMinute(probe, 26);
+    expect(probe.matchMinuteFloat).toBe(22); // a gap over 2.5 is not papered over
+    probe.matchMinuteFloat = 44.5;
+    syncClockToRevealMinute(probe, 46);
+    expect(probe.matchMinuteFloat).toBe(45); // never past the end of the half
+
+    const events = [
+      cueEvent(9, 'goal', 'home-club', 'through_ball_1v1', 'goal'),
+      cueEvent(21, 'save', 'home-club', 'cut_inside_curler', 'save'),
+      cueEvent(33, 'goal', 'home-club', 'corner_kick', 'goal'),
+      cueEvent(40, 'chance', 'home-club', 'direct_free_kick', 'near_miss'),
+    ];
+    for (const seed of ['v1237-clock-a', 'v1237-clock-b', 'v1237-clock-c']) {
+      const sim = makeSim(seed, { events });
+      let prev: string | null = null;
+      let reveals = 0;
+      runUntilDone(sim, (st) => {
+        const d = st.director;
+        const stage = d ? d.stage : null;
+        if (d && stage === 'reveal' && prev !== 'reveal') {
+          reveals += 1;
+          expect(Math.abs(st.matchMinuteFloat - d.event.minute), `${seed} ${d.event.minute}'`).toBeLessThanOrEqual(
+            REVEAL_CLOCK_SYNC_MAX_MINUTES,
+          );
+          expect(Math.round(st.matchMinuteFloat), `${seed} ${d.event.minute}'`).toBe(d.event.minute);
+        }
+        prev = stage;
+      });
+      expect(reveals, seed).toBe(events.length);
+    }
+  });
+
+  it('9. ends stay fixed in the second half: home defends x = 0 and attacks x = 1 in both halves', () => {
+    for (const half of [1, 2] as const) {
+      const minute = half === 1 ? 12 : 58;
+      const sim = makeSim(`v1237-ends-${half}`, {
+        half,
+        events: [cueEvent(minute, 'goal', 'home-club', 'cutback_finish', 'goal', half)],
+      });
+      expect(sim.half).toBe(half);
+      // kick-off: home in the left half, away in the right half, keepers on their own lines
+      expect(sim.homeAgents[0].x).toBeLessThan(0.12);
+      expect(sim.awayAgents[0].x).toBeGreaterThan(0.88);
+      sim.homeAgents.forEach((a) => expect(a.x).toBeLessThanOrEqual(0.5));
+      sim.awayAgents.forEach((a) => expect(a.x).toBeGreaterThanOrEqual(0.5));
+      let homeKeeperSum = 0;
+      let awayKeeperSum = 0;
+      let ticks = 0;
+      let goalBallX = -1;
+      runUntilDone(sim, (st) => {
+        ticks += 1;
+        homeKeeperSum += st.homeAgents[0].x;
+        awayKeeperSum += st.awayAgents[0].x;
+        const d = st.director;
+        if (d && d.stage === 'reveal' && d.outcome === 'goal' && goalBallX < 0) {
+          expect(d.isHomeAttack).toBe(true);
+          goalBallX = st.ball.x;
+        }
+      });
+      // the keepers never change ends
+      expect(homeKeeperSum / ticks).toBeLessThan(0.15);
+      expect(awayKeeperSum / ticks).toBeGreaterThan(0.85);
+      // the home goal is scored in the x = 1 goal in either half
+      expect(goalBallX).toBeGreaterThan(0.9);
+      expect(sim.homeGoalsLive).toBe(1);
+    }
+    // the sight-angle geometry (and with it every shot veto) is keyed on the side only, not on the half
+    expect(computeGoalSightAngleDeg(0.9, 0.5, true).dxGoal).toBeCloseTo(0.1, 9);
+    expect(computeGoalSightAngleDeg(0.1, 0.5, false).dxGoal).toBeCloseTo(0.1, 9);
+  });
+
+  it('10. late-game clutch AI: one goal down at 84 the side gambles; level at 25 it does not (control group)', () => {
+    expect(CLUTCH_GAMBLE_URGENCY).toBe(0.45);
+    expect(PROTECT_LEAD_URGENCY).toBe(0.5);
+    // urgency bands of the chasing side
+    for (const m of [72, 75, 79]) {
+      const u = resolveAttackUrgency({ minute: m, scoreDiff: -1 });
+      expect(u).toBeGreaterThanOrEqual(0.4);
+      expect(u).toBeLessThanOrEqual(0.65);
+    }
+    for (const m of [80, 82, 84]) {
+      const u = resolveAttackUrgency({ minute: m, scoreDiff: -1 });
+      expect(u).toBeGreaterThanOrEqual(0.68);
+      expect(u).toBeLessThanOrEqual(0.85);
+    }
+    for (const m of [85, 88, 90]) {
+      const u = resolveAttackUrgency({ minute: m, scoreDiff: -1 });
+      expect(u).toBeGreaterThanOrEqual(0.85);
+      expect(u).toBeLessThanOrEqual(1);
+    }
+    expect(resolveAttackUrgency({ minute: 84, scoreDiff: -1 })).toBeGreaterThanOrEqual(0.8);
+    // level + all_out, or three down: a smaller gamble from 70; otherwise none
+    for (const m of [70, 80, 90]) {
+      const allOut = resolveAttackUrgency({ minute: m, scoreDiff: 0, allOutMentality: true });
+      const beaten = resolveAttackUrgency({ minute: m, scoreDiff: -3 });
+      for (const u of [allOut, beaten]) {
+        expect(u).toBeGreaterThanOrEqual(0.35);
+        expect(u).toBeLessThanOrEqual(0.55);
+      }
+    }
+    expect(resolveAttackUrgency({ minute: 84, scoreDiff: 0 })).toBe(0);
+    expect(resolveAttackUrgency({ minute: 25, scoreDiff: -1 })).toBe(0);
+    expect(resolveAttackUrgency({ minute: 44, scoreDiff: -1 })).toBe(0);
+    // the side in front shuts the game down from 78
+    expect(resolveProtectUrgency({ minute: 77, scoreDiff: 1 })).toBeLessThan(0.5);
+    expect(resolveProtectUrgency({ minute: 78, scoreDiff: 1 })).toBeGreaterThanOrEqual(0.5);
+    expect(resolveProtectUrgency({ minute: 88, scoreDiff: 1 })).toBe(1);
+    expect(resolveProtectUrgency({ minute: 85, scoreDiff: 0 })).toBe(0);
+    expect(resolveProtectUrgency({ minute: 85, scoreDiff: -1 })).toBe(0);
+
+    // control group: the same sides and seeds, only the game state differs (home side counted)
+    const run = (opts: SimOpts) => {
+      const t = { decisions: 0, passes: 0, midRange: 0, gambles: 0, backPasses: 0, runsAtMen: 0, urgency: 0 };
+      for (let s = 1; s <= 90; s += 1) {
+        const sim = makeSim(`v1237-clutch-${s}`, opts);
+        runUntilDone(sim, undefined, 60);
+        const st = sim.stats;
+        t.decisions += st.carrierDecisionsBySide[0];
+        t.passes += st.passDecisionsBySide[0];
+        t.midRange += st.midRangeShotsBySide[0];
+        t.gambles += st.throughBallsBySide[0] + st.earlyCrossesBySide[0];
+        t.backPasses += st.safeBackPassesBySide[0];
+        t.runsAtMen += sum(st.takeOnsBySlotHome) + sum(st.progressiveCarriesBySlotHome);
+        t.urgency = Math.max(t.urgency, sim.homeDoctrine.attackUrgency);
+        expect(sim.homeGoalsLive, `clutch ${s}`).toBe(opts.homeGoals ?? 0);
+        expect(sim.awayGoalsLive, `clutch ${s}`).toBe(opts.awayGoals ?? 0);
+        expect(st.ghostKicks, `clutch ${s}`).toBe(0);
+      }
+      return t;
+    };
+    const chasing = run({ half: 2, startMinute: 84, endMinute: 90, homeGoals: 0, awayGoals: 1 });
+    const control = run({ half: 1, startMinute: 25, endMinute: 31, homeGoals: 0, awayGoals: 0 });
+    expect(chasing.urgency).toBeGreaterThanOrEqual(0.8);
+    expect(control.urgency).toBeLessThan(CLUTCH_GAMBLE_URGENCY);
+    expect(chasing.decisions).toBeGreaterThan(30);
+    expect(control.decisions).toBeGreaterThan(30);
+    expect(chasing.passes).toBeGreaterThan(10);
+    // more shots from range
+    expect(chasing.midRange).toBeGreaterThan(control.midRange);
+    expect(chasing.midRange / chasing.decisions).toBeGreaterThan((control.midRange / control.decisions) * 2);
+    // more take-ons and progressive carries per decision
+    expect(chasing.runsAtMen / chasing.decisions).toBeGreaterThan(control.runsAtMen / control.decisions);
+    // more through balls / early crosses per pass, fewer safe back passes per pass
+    expect(chasing.gambles / chasing.passes).toBeGreaterThan(control.gambles / control.passes);
+    expect(chasing.backPasses / chasing.passes).toBeLessThan(control.backPasses / control.passes);
+  });
+
+  it('11. open-play shots end as saves / blocks / wide / woodwork in a believable mix and never change the score', { timeout: 120000 }, () => {
+    let saves = 0;
+    let blocks = 0;
+    let wides = 0;
+    let woodwork = 0;
+    for (let s = 0; s < 90; s += 1) {
+      const sim = makeSim(`v1237-shot-mix-${s}`);
+      runUntilDone(sim);
+      saves += sim.stats.openPlayShotSaves;
+      blocks += sim.stats.openPlayShotBlocks;
+      wides += sim.stats.openPlayShotWides;
+      woodwork += sim.stats.openPlayShotWoodwork;
+      // no scheduled goal in these halves: open play alone never scores
+      expect(sim.homeGoalsLive + sim.awayGoalsLive).toBe(0);
+      expect(sim.stats.ghostKicks).toBe(0);
+    }
+    const total = saves + blocks + wides + woodwork;
+    expect(total).toBeGreaterThan(40);
+    // target mix: save ~52% / block ~20% / wide ~20% / woodwork ~8%
+    expect(saves / total).toBeGreaterThan(0.4);
+    expect(saves / total).toBeLessThan(0.64);
+    expect(blocks / total).toBeGreaterThan(0.1);
+    expect(blocks / total).toBeLessThan(0.32);
+    expect(wides / total).toBeGreaterThan(0.1);
+    expect(wides / total).toBeLessThan(0.3);
+    expect(woodwork / total).toBeGreaterThan(0.02);
+    expect(woodwork / total).toBeLessThan(0.15);
+    // a mishit is split between the frame and clearly wide, and balloons over the crowd
+    expect(OPEN_PLAY_MISHIT_FRAME_SHARE).toBeGreaterThan(0.15);
+    expect(OPEN_PLAY_MISHIT_FRAME_SHARE).toBeLessThan(0.4);
+    expect(OPEN_PLAY_MISHIT_WIDE_MIN).toBeGreaterThan(0.006);
+    expect(OPEN_PLAY_MISHIT_MIN_LINE_Z).toBeGreaterThan(0.17);
+  });
+
+  it('12. a period starts from a kick-off, a session resumed mid-half carries on from open play', () => {
+    for (const minute of [0, 1, 46, 91, 106]) expect(isPeriodKickoffMinute(minute)).toBe(true);
+    for (const minute of [2, 20, 45, 63, 89, 100, 119]) expect(isPeriodKickoffMinute(minute)).toBe(false);
+    expect(makeSim('v1237-period-start').kickoffPending).not.toBeNull();
+    expect(makeSim('v1237-second-half', { half: 2 }).kickoffPending).not.toBeNull();
+    const resumed = makeSim('v1237-resume', { startMinute: 63, half: 2 });
+    expect(resumed.kickoffPending).toBeNull();
+    expect(resumed.stats.kickoffsStaged).toBe(0);
+  });
+});
 
 describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered hair, warm skin, structure lines', () => {
   it('A1. 18x15 head on a broad A-frame rig: shoulders >= 7.0, hips >= 3.5, legs and boots stand apart', () => {

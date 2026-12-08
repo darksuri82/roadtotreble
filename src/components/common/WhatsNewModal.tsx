@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.32.0 ~ v12.36.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.33.0 ~ v12.37.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12360' | 'v12350' | 'v12340' | 'v12330' | 'v12320';
+type WhatsNewTabId = 'v12370' | 'v12360' | 'v12350' | 'v12340' | 'v12330';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12370', label: 'A자 SD 도트·손그림 헤어·킥오프·막판 승부수', badge: '12.37.0' },
   { id: 'v12360', label: '16비트 히어로 SD·146f 28Hz·픽셀 VFX', badge: '12.36.0' },
   { id: 'v12350', label: '진짜 공 물리·자율 판단·내 팀 하늘색 링·중계 리본', badge: '12.35.0' },
   { id: 'v12340', label: '손맛 2D 도트·실존 수염·보폭 싱크·16×16 공', badge: '12.34.0' },
   { id: 'v12330', label: '내 팀 표시·SD 얼굴/발리·50:50·실제 위치 세트피스', badge: '12.33.0' },
-  { id: 'v12320', label: '킷 충돌 방지·접촉 선방/차단·세트피스·스로인', badge: '12.32.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12360');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12370');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,58 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12370' && (
+            <UpdateSheet
+              version="v12.37.0"
+              isLatest
+              headline="듬직한 A자 SD 도트 & 손그림 헤어 14종 · 진짜 킥오프와 세트피스 호흡 · 롱 골킥 공중볼 · 멈춤 방지 · 막판 승부수"
+              sections={[
+                {
+                  title: '다시 그린 선수 도트 · 실존 외형 그대로',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">듬직한 A자 체형</strong>: 머리를 <code className="text-sky-300">18×15</code>로 줄이고 어깨·골반을 넓혔습니다. 서 있을 때 두 발 사이에 틈이 보이고, 밑창·발목·앞코가 살아 있는 묵직한 축구화를 신깁니다. <code className="text-amber-300">S/M/L</code> 체급 차이는 그대로입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">낮고 또렷한 눈 &amp; 손그림 헤어</strong>: 눈을 얼굴 아래쪽으로 내리고 평소 표정의 떠 있는 눈썹을 없앴습니다. 헤어 14종은 가닥 덩어리와 틈새 음영, V자 앞머리로 다시 그렸고, 따뜻한 피부 6톤과 <code className="text-sky-300">2×2</code> 기합 입으로 정리했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '진짜 킥오프 · 세트피스 호흡 · 골킥',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">킥오프 &amp; 세트피스</strong>: 전·후반 시작과 득점 뒤에는 22명이 자기 진영에 서서 <code className="text-amber-300">0.40~0.55초</code> 뒤 첫 패스로 시작합니다. 코너킥·프리킥·페널티킥은 휘슬과 <code className="text-sky-300">1.45~1.65초</code> 준비 시간을 둡니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">짧은 골킥과 롱킥</strong>: 골키퍼가 전술과 압박을 보고 짧은 빌드업과 롱킥 중에서 고르고, 롱킥은 공중볼 경합과 세컨드볼로 이어집니다. 휘슬 정지는 <code className="text-emerald-300">0.85초</code>를 넘지 않고 멈춰 선 공은 가까운 선수가 가지러 갑니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '위험 지역 클리어링 · 슈팅 판단 · 막판 승부수',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">걷어내기 &amp; 각 없는 슈팅 금지</strong>: 자기 골문 앞에서 압박받으면 개인기 대신 걷어내고, 골라인 옆 각 없는 자리에서는 컷백·크로스를 고릅니다. 슈팅은 선방·블록·빗나감·골대로 고르게 갈립니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">막판 승부수</strong>: <code className="text-sky-300">72분</code>부터 지고 있는 팀은 중거리 슈팅·돌파·이른 크로스를 늘리고, 이기는 팀은 <code className="text-sky-300">78분</code>부터 리드를 지킵니다. 하이라이트가 나올 때 시계도 그 장면의 분에 맞춰집니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12360' && (
             <UpdateSheet
               version="v12.36.0"
-              isLatest
               headline="16비트 히어로 SD 도트 · 실존 외형 기반 입체 코 & 4종 표정 · 전 20동작 146프레임(2배속 28Hz) · 주요 장면 픽셀 VFX"
               sections={[
                 {
@@ -409,41 +457,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-emerald-300">성향은 시도, 능력치는 성공</strong>: 패스 오차·첫 터치·몸싸움·골키퍼 캐치·슈팅 정확도·골킥이 능력치와 체력으로 정해집니다(대조 시뮬레이션 경합 승률 92 팀 약 70% · 60 팀 약 38%).
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12320' && (
-            <UpdateSheet
-              version="v12.32.0"
-              headline="정밀 안정화 · 킷 충돌 방지 & 내 팀 표시 · 몸이 닿아야 성립하는 선방·블록·패스 차단 · 경기 중 얻어내는 세트피스 · 스로인/골킥"
-              sections={[
-                {
-                  title: '킷 충돌 방지 · 내 팀 표시 · 몸이 닿아야 성립하는 선방/차단',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">킷 충돌 가드 &amp; 내 팀 표시</strong>: 두 팀 상의가 비슷하면(색 거리 <code className="text-sky-300">125</code> 미만, 둘 다 밝음/어두움) 원정 킷과 반바지를 자동으로 바꿉니다. 내 팀은 발밑 링·▼ 표시·이름 알약 킷 바·<code className="text-amber-300">MY</code> 배지로 한눈에 구분되고, 14종 헤어도 모두 다른 실루엣으로 보입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">접촉 선방 · 블록 · 패스 차단</strong>: 슈팅은 실제 골문(y <code className="text-sky-300">0.41~0.59</code>)을 향하고, 골키퍼·수비수의 몸이 공에 닿을 때만 선방·블록이 됩니다. 가짜 확률 인터셉트를 없애 패스 경로에 발(<code className="text-emerald-300">0.028</code>)이 닿을 때만 차단되며, 공이 발로 되돌아 붙거나 헛발 킥으로 날아가지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경기 중 얻어내는 세트피스 · 스로인/골킥/코너킥 · 6야드 정리',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">세트피스 얻어내기</strong>: 코너킥·페널티킥·프리킥은 <code className="text-amber-300">1.1~1.7초</code> 동안 굴절·반칙 장면을 거쳐 휘슬과 <code className="text-white">코너킥!</code> / <code className="text-white">페널티킥 선언!</code> / <code className="text-white">프리킥!</code> 알림 뒤에 배치됩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">라인 아웃 재개</strong>: 사이드라인을 넘으면 머리 위로 던지는 스로인, 골라인은 마지막 터치에 따라 골킥(<code className="text-emerald-300">0.6초</code>)·코너킥으로 이어집니다. 6야드 박스 안 수비는 2~3명으로 정리됩니다.
                       </p>
                     </>
                   ),

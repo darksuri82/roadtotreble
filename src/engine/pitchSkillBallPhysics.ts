@@ -8,6 +8,7 @@ import {
   type PitchFxCueId,
   type PitchPassPatternId,
   type PitchBroadcastBannerKind,
+  type PitchOpenPlayShotResult,
   type PitchShotStyleId,
   type PitchSimState,
   type PitchSkillMoveId,
@@ -287,7 +288,18 @@ export const SKILL_BALL_MAX_SPEED = 0.62;
 /** v12.34 a 50:50 ball closes on the two bodies at this speed at most (no 1-frame snap). */
 export const SKILL_BALL_MAX_LIFT_SPEED = 6.4;
 /** v12.33 a shot struck with the ball above this height uses the volley strip. */
-export const VOLLEY_STRIKE_MIN_Z = 0.04;
+export const VOLLEY_STRIKE_MIN_Z = 0.13;
+/** v12.37 clear_danger: this deep in the own half, under this much pressure, the ball is cleared. */
+export const CLEAR_DANGER_OWN_DEPTH = 0.24;
+export const CLEAR_DANGER_PRESS_DIST = 0.095;
+export const CLEAR_DANGER_SAFE_LANE = 0.68;
+export const CLEAR_DANGER_MIN_ARC_Z = 0.28;
+export const CLEAR_DANGER_MAX_ARC_Z = 0.42;
+/** v12.37 game-state thresholds: chasing gambles unlock / the leading side shuts the game down. */
+export const CLUTCH_GAMBLE_URGENCY = 0.45;
+export const PROTECT_LEAD_URGENCY = 0.5;
+/** v12.37 a whistle (chained or not) never freezes play longer than this. */
+export const MAX_WHISTLE_PAUSE_SEC = 0.85;
 /** v12.33 skill-move choreography constants (ball offsets in pitch units). */
 export const CRUYFF_CHOP_BACK = 0.036;
 export const CRUYFF_CHOP_LATERAL = 0.038;
@@ -497,9 +509,150 @@ export function showBroadcastBanner(
   state.stats.broadcastBanners += 1;
   const beat = opts.whistle === false ? 0 : WHISTLE_BEAT_SECONDS[kind];
   if (beat > 0) {
-    state.whistlePauseTimer = Math.max(state.whistlePauseTimer, beat);
+    state.whistlePauseTimer = Math.min(MAX_WHISTLE_PAUSE_SEC, Math.max(state.whistlePauseTimer, beat));
     state.stats.whistleBeats += 1;
   }
+}
+
+// ----------------------------------------------------------------------------
+// v12.37 goal sight angle (zero-angle shot veto) + open-play shot results
+// ----------------------------------------------------------------------------
+
+/** A shot is vetoed when the two posts subtend less than this from the ball. */
+export const MIN_GOAL_SIGHT_ANGLE_DEG = 11;
+/** Byline strip: this close to the goal line and this far from the centre of the goal is a dead angle. */
+export const ZERO_ANGLE_BYLINE_DX = 0.095;
+export const ZERO_ANGLE_BYLINE_LATERAL = 0.165;
+/** A finesse curler needs room to bend: at least this far out and no wider than this. */
+export const FINESSE_CURLER_MIN_DX = 0.085;
+export const FINESSE_CURLER_MAX_LATERAL = 0.24;
+
+/**
+ * v12.37 how much of the goal a player at (x, y) can see: `thetaDeg` is the angle subtended by the two
+ * posts (goalX, 0.405) and (goalX, 0.595) in pitch units, `dxGoal` the distance to the goal line.
+ */
+/**
+ * v12.37 launch pace for a lofted kick that should really peak at `arcZ`: a projectile under the pitch
+ * gravity peaks at g * T^2 / 8, so the kick is given the flight time that produces that apex (no rail).
+ */
+export function resolveLoftedKickSpeed(dist: number, arcZ: number): number {
+  const flightSec = Math.sqrt((8 * Math.max(0.02, arcZ)) / BALL_GRAVITY);
+  return Math.max(0.05, dist) / flightSec;
+}
+
+/** v12.37 pace of the header that knocks a long goal kick on into a second ball. */
+export const LONG_KICK_HEADER_MIN_SPEED = 0.16;
+export const LONG_KICK_HEADER_MAX_SPEED = 0.26;
+
+/** How far the ball / the taker may be off the centre spot before a staged kick-off counts as taken over. */
+export const KICKOFF_SPOT_TOLERANCE = 0.012;
+
+/**
+ * v12.37 true only while a staged kick-off is really waiting on the centre spot: the taker owns a
+ * dead ball on the spot and nothing else (Director cue, restart, card cut) has taken the play over.
+ */
+export function isKickoffHoldActive(state: PitchSimState): boolean {
+  const kp = state.kickoffPending;
+  if (!kp || state.director || state.restart || state.cardFoul) return false;
+  const ball = state.ball;
+  if (ball.ownerIdx !== kp.takerIdx || ball.ownerTeamIsHome !== kp.teamIsHome) return false;
+  const taker = (kp.teamIsHome ? state.homeAgents : state.awayAgents)[kp.takerIdx];
+  if (!taker) return false;
+  return (
+    Math.hypot(ball.x - 0.5, ball.y - 0.5) <= KICKOFF_SPOT_TOLERANCE * 2.4 &&
+    Math.hypot(taker.x - 0.5, taker.y - 0.5) <= KICKOFF_SPOT_TOLERANCE
+  );
+}
+
+export function computeGoalSightAngleDeg(
+  x: number,
+  y: number,
+  isHome: boolean,
+): { thetaDeg: number; dxGoal: number; lateral: number } {
+  const goalX = isHome ? 1 : 0;
+  const dxGoal = Math.max(0, Math.abs(goalX - x));
+  const lateral = Math.abs(y - 0.5);
+  const a1 = Math.atan2(0.405 - y, dxGoal);
+  const a2 = Math.atan2(0.595 - y, dxGoal);
+  return { thetaDeg: (Math.abs(a2 - a1) * 180) / Math.PI, dxGoal, lateral };
+}
+
+/** v12.37 hard veto: on the byline beside the goal, or with less than 11 degrees of goal to aim at. */
+export function isZeroAngleShotSpot(x: number, y: number, isHome: boolean): boolean {
+  const sight = computeGoalSightAngleDeg(x, y, isHome);
+  return (
+    (sight.dxGoal < ZERO_ANGLE_BYLINE_DX && sight.lateral > ZERO_ANGLE_BYLINE_LATERAL) ||
+    sight.thetaDeg < MIN_GOAL_SIGHT_ANGLE_DEG
+  );
+}
+
+/** v12.37 a curler is only on where there is room to bend it round the keeper. */
+export function isFinesseCurlerSpot(x: number, y: number, isHome: boolean): boolean {
+  const sight = computeGoalSightAngleDeg(x, y, isHome);
+  return sight.dxGoal >= FINESSE_CURLER_MIN_DX && sight.lateral <= FINESSE_CURLER_MAX_LATERAL;
+}
+
+/** v12.37 one-line commentary for how an open-play shot ended. */
+export const OPEN_PLAY_SHOT_RESULT_COMMENTARY: Record<PitchOpenPlayShotResult, string> = {
+  save: '골키퍼 선방!',
+  block: '수비 블록에 막힙니다!',
+  wide: '골문을 살짝 벗어납니다!',
+  woodwork: '골대를 강타합니다!',
+};
+export const OPEN_PLAY_SHOT_DEFLECTED_WIDE_COMMENTARY = '수비 맞고 벗어납니다!';
+
+/**
+ * v12.37 natural wording for a Director highlight that was not a goal: a block reads
+ * `... · 수비 블록에 막힙니다!`, a deflected miss `... · 수비 맞고 벗어납니다!`.
+ */
+export function refineHighlightOutcomeCaption(
+  caption: string,
+  outcome: string,
+  deflected: boolean,
+): string {
+  const cut = caption.lastIndexOf(' · ');
+  const head = cut >= 0 ? caption.slice(0, cut) : caption;
+  if (outcome === 'blocked') return `${head} · ${OPEN_PLAY_SHOT_RESULT_COMMENTARY.block}`;
+  if (outcome === 'near_miss') {
+    return `${head} · ${deflected ? OPEN_PLAY_SHOT_DEFLECTED_WIDE_COMMENTARY : OPEN_PLAY_SHOT_RESULT_COMMENTARY.wide}`;
+  }
+  return caption;
+}
+
+/** v12.37 counts how the open-play shot in flight ended (once per shot). */
+export function noteOpenPlayShotResult(state: PitchSimState, result: PitchOpenPlayShotResult): void {
+  const shot = state.openPlayShot;
+  if (!shot) return;
+  if (shot.counted) {
+    if (shot.deflected && result === 'wide') {
+      triggerPitchCallout(
+        state,
+        OPEN_PLAY_SHOT_DEFLECTED_WIDE_COMMENTARY,
+        clamp(state.ball.x, 0.06, 0.94),
+        clamp(state.ball.y, 0.08, 0.92),
+        shot.isHome,
+        'none',
+        1.1,
+      );
+    }
+    return;
+  }
+  shot.counted = true;
+  if (result === 'block') shot.deflected = true;
+  state.lastOpenPlayShotResult = result;
+  if (result === 'save') state.stats.openPlayShotSaves += 1;
+  else if (result === 'block') state.stats.openPlayShotBlocks += 1;
+  else if (result === 'wide') state.stats.openPlayShotWides += 1;
+  else state.stats.openPlayShotWoodwork += 1;
+  triggerPitchCallout(
+    state,
+    OPEN_PLAY_SHOT_RESULT_COMMENTARY[result],
+    clamp(state.ball.x, 0.06, 0.94),
+    clamp(state.ball.y, 0.08, 0.92),
+    shot.isHome,
+    'none',
+    1.1,
+  );
 }
 
 // ----------------------------------------------------------------------------
@@ -807,6 +960,12 @@ export function selectAndTrySkillMove(params: {
 }): boolean {
   const { state, carrier, defenders, atkDoctrine, stallPressure } = params;
   if (state.director || state.activeSkillMove || carrier.slotIndex === 0) return false;
+  // v12.37: no tricks before the kick-off pass, none in front of the own box, none in the own half
+  // while protecting a late lead
+  if (isKickoffHoldActive(state)) return false;
+  const ownDepthNow = getAttackDepth(carrier.isHome, carrier.x);
+  if (ownDepthNow <= CLEAR_DANGER_OWN_DEPTH) return false;
+  if (atkDoctrine.protectUrgency >= PROTECT_LEAD_URGENCY && ownDepthNow < 0.5) return false;
   if (carrier.skillCooldown > 0) return false;
   const teamCooldown = carrier.isHome
     ? state.homeSkillTeamCooldown
@@ -1575,9 +1734,17 @@ export function selectShotStyle(params: {
     }
   }
 
-  if (isCutback && a.sho >= SHOT_STYLE_CATALOG.first_time_volley.minSho && nextSimRng(state) < 0.45) {
+  // v12.37: a first-time volley needs a ball that is really in the air (a rolling cutback is a side-foot)
+  if (
+    isCutback &&
+    state.ball.z >= VOLLEY_STRIKE_MIN_Z &&
+    a.sho >= SHOT_STYLE_CATALOG.first_time_volley.minSho &&
+    nextSimRng(state) < 0.45
+  ) {
     return 'first_time_volley';
   }
+  // v12.37: a curler needs room to bend (not from the byline, not from out by the touchline)
+  const curlerSpot = isFinesseCurlerSpot(origin.x, origin.y, shooter.isHome);
 
   if (
     allowGkRound &&
@@ -1603,7 +1770,7 @@ export function selectShotStyle(params: {
     ) {
       return 'trivela_curler';
     }
-    if (lateral > 0.12 && nextSimRng(state) < 0.55) {
+    if (lateral > 0.12 && curlerSpot && nextSimRng(state) < 0.55) {
       return 'finesse_curler';
     }
     return 'power_drive';
@@ -1636,7 +1803,7 @@ export function selectShotStyle(params: {
     ) {
       return 'trivela_curler';
     }
-    if (nextSimRng(state) < 0.62) {
+    if (curlerSpot && nextSimRng(state) < 0.62) {
       return 'finesse_curler';
     }
   }
@@ -3023,6 +3190,14 @@ function stepBallPhysicsCore(
   ball.prevZ = ball.z;
 
   if (ball.ownerTeamIsHome !== null && ball.ownerIdx !== null) {
+    if (
+      state.openPlayShot &&
+      !state.openPlayShot.counted &&
+      ball.ownerTeamIsHome !== state.openPlayShot.isHome
+    ) {
+      // v12.37: gathered by the defending side without a rebound (keeper = save, outfielder = block)
+      noteOpenPlayShotResult(state, ball.ownerIdx === 0 ? 'save' : 'block');
+    }
     state.openPlayShot = null;
     // Active skill move owns ball kinematics cleanly while executing
     if (
@@ -3387,7 +3562,10 @@ export function resolveGoalFrameCollision(state: PitchSimState): boolean {
   ball.trail = [];
   state.impactRing = { x: lineX, y: yAt, alpha: 1, color: '#f8fafc' };
   state.stats.woodworkRebounds += 1;
-  if (state.openPlayShot) state.openPlayShot.resolved = true;
+  if (state.openPlayShot) {
+    noteOpenPlayShotResult(state, 'woodwork');
+    state.openPlayShot.resolved = true;
+  }
   return true;
 }
 
@@ -3444,8 +3622,10 @@ function tryOpenPlayShotBodyContact(
   for (let i = 0; i < defenders.length; i += 1) {
     const def = defenders[i];
     const d = Math.hypot(def.x - ball.x, def.y - ball.y);
+    // v12.37: the keeper only goes for a shot that is on his goal; one he has judged wide / onto
+    // the frame he lets run (it still hits him if it really runs into his body)
     const hit =
-      i === 0
+      i === 0 && shot.onTargetAim
         ? d <= GK_DIVE_CONTACT_RADIUS && ball.z <= GK_DIVE_REACH_MAX_Z
         : ball.flightElapsed >= 0.05 && d <= SHOT_BODY_BLOCK_RADIUS && ball.z <= SHOT_BODY_BLOCK_MAX_Z;
     if (hit && d < bodyD) {
@@ -3455,6 +3635,7 @@ function tryOpenPlayShotBodyContact(
   }
   if (!body) return false;
   shot.resolved = true;
+  noteOpenPlayShotResult(state, body.slotIndex === 0 ? 'save' : 'block');
   if (body.slotIndex === 0) creditOpenPlayShotSave(state, shot.isHome);
   const incomingVx = ball.vx;
   const incomingVy = ball.vy;
@@ -3592,19 +3773,21 @@ export function resolveFiftyFiftyWinChance(
  * The intended receiver and the nearest opponent are both at the arriving ball: instead of a
  * one-frame winner, a 0.36-0.50s shoulder (or header) duel starts with the ball loose between them.
  */
-function tryStartContestedBallDuel(
+export function tryStartContestedBallDuel(
   state: PitchSimState,
   receiver: PlayerAgentState,
   receiverIsHome: boolean,
   prevTeam: boolean,
   incomingVz: number,
+  /** v12.37 long goal kick: the target man and his marker meet the dropping ball a little earlier */
+  duelRadius: number = CONTESTED_DUEL_RADIUS,
 ): boolean {
   const ball = state.ball;
   const rcvDist = Math.hypot(receiver.x - ball.x, receiver.y - ball.y);
-  if (rcvDist > CONTESTED_DUEL_RADIUS) return false;
+  if (rcvDist > duelRadius) return false;
   const opponents = receiverIsHome ? state.awayAgents : state.homeAgents;
   let rival: PlayerAgentState | null = null;
-  let rivalD = CONTESTED_DUEL_RADIUS;
+  let rivalD = duelRadius;
   for (let i = 1; i < opponents.length; i += 1) {
     const d = Math.hypot(opponents[i].x - ball.x, opponents[i].y - ball.y);
     if (d <= rivalD) {
@@ -3633,8 +3816,17 @@ function tryStartContestedBallDuel(
   state.stats.contestedReceptions += 1;
   state.stats.contestedBallDuels += 1;
   const pose: PitchSpriteAction = aerial ? 'header_jump' : 'duel_clash';
-  setAgentPose(receiver, pose, CONTESTED_DUEL_MAX_SEC, 'duel_spark');
-  setAgentPose(rival, pose, CONTESTED_DUEL_MAX_SEC, 'duel_spark');
+  // v12.37: the header duel under a long goal kick lands with a header shock
+  const lk = state.longKickDuel;
+  const longKickHeader = aerial && lk !== null && !lk.engaged;
+  if (lk && longKickHeader) {
+    lk.engaged = true;
+    lk.ttl = Math.min(lk.ttl, CONTESTED_DUEL_MAX_SEC + 0.4);
+    state.stats.longKickAerialDuels += 1;
+  }
+  const duelFx: PitchFxCueId = longKickHeader ? 'header_shock' : 'duel_spark';
+  setAgentPose(receiver, pose, CONTESTED_DUEL_MAX_SEC, duelFx);
+  setAgentPose(rival, pose, CONTESTED_DUEL_MAX_SEC, duelFx);
   // The ball is nobody's while they fight for it
   ball.ownerTeamIsHome = null;
   ball.ownerIdx = null;
@@ -3803,6 +3995,31 @@ function stepContestedBallDuel(
     // The defender who wins a ground 50:50 often goes to ground to poke it away -> quick counter
     const slideChance = clamp(0.25 + (riv.profile.attrs.def - 70) * 0.012, 0.15, 0.6);
     if (nextSimRng(state) < slideChance) setAgentPose(riv, 'slide_tackle', 0.3, 'duel_spark');
+  }
+  // v12.37 long goal kick: nobody brings a 60m ball down under a challenge. The winner of the aerial
+  // duel heads it on (a real touch from his forehead) and both sides fight for the second ball.
+  if (aerial && state.longKickDuel && state.longKickDuel.engaged) {
+    state.longKickDuel = null;
+    const fwd = winner.isHome ? 1 : -1;
+    // Knocked on up the pitch, a little to either side (plain direction vector, never a wave)
+    const side = (nextSimRng(state) - 0.5) * 1.4;
+    const dirLen = Math.hypot(1, side);
+    const power = lerp(LONG_KICK_HEADER_MIN_SPEED, LONG_KICK_HEADER_MAX_SPEED, nextSimRng(state));
+    ball.ownerTeamIsHome = null;
+    ball.ownerIdx = null;
+    ball.flightType = 'loose';
+    ball.passTargetTeamIsHome = null;
+    ball.passTargetIdx = null;
+    ball.vx = (fwd / dirLen) * power;
+    ball.vy = (side / dirLen) * power;
+    ball.vz = Math.max(ball.vz, 0.55);
+    ball.touchTimer = 0;
+    recordBallTouch(ball, winner.isHome, winner.slotIndex);
+    setAgentPose(winner, 'header_jump', 0.32, 'header_shock');
+    winner.touchCooldown = Math.max(winner.touchCooldown, 0.3);
+    state.possessionIsHome = winner.isHome;
+    state.stats.longKickSecondBalls += 1;
+    return;
   }
   ball.passTargetTeamIsHome = winner.isHome;
   ball.passTargetIdx = winner.slotIndex;

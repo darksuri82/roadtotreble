@@ -27,6 +27,7 @@ import pitchRestartEngineSrc from '../engine/pitchRestartEngine.ts?raw';
 import {
   classifyBallOutOfPlay,
   CORNER_SHOWCASE_COOLDOWN_SEC,
+  MAX_RESTART_TOTAL_SEC,
   THROW_IN_ARC_MAX_Z,
   THROW_IN_ARC_MIN_Z,
   THROW_IN_SHOWCASE_COOLDOWN_SEC,
@@ -247,12 +248,14 @@ describe('v12.32.0 kit clash guard', () => {
     }
   });
 
-  it('3b. v12.32.0 stays in the patch notes and inside the What\'s New popup\'s latest 5 updates', () => {
+  it('3b. v12.32.0 stays in the patch notes; the What\'s New popup has rolled on to its latest 5 updates', () => {
     const note = PATCH_NOTES.find((n) => n.version === 'v12.32.0');
     expect(note).toBeDefined();
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(whatsNewSrc).toContain('version="v12.32.0"');
+    // v12.37.0: the popup keeps v12.33.0 ~ v12.37.0, older updates live on in the full patch notes
+    expect(whatsNewSrc).toContain(`version="${CURRENT_APP_VERSION}"`);
+    expect(whatsNewSrc).not.toContain('version="v12.32.0"');
     expect(whatsNewSrc).not.toContain('version="v12.28.0"');
     for (const word of ['AI', '봇', '컴퓨터']) {
       expect(note!.summary).not.toContain(word);
@@ -523,8 +526,11 @@ describe('v12.32.0 contact realism and restarts', () => {
       ticks += 1;
     }
     expect(gk.restart).toBeNull();
-    expect(ticks * FIXED_DT).toBeLessThan(1.5);
-    expect(gk.ball.flightType).toBe('long_switch');
+    // v12.37.0: the keeper waits for his team to set up (walk + ready beat) and picks a short build-up
+    // or a long kick, so the restart takes longer than the old 1.5s and may be either delivery
+    expect(ticks * FIXED_DT).toBeLessThan(MAX_RESTART_TOTAL_SEC);
+    expect(gk.stats.goalKicksShort + gk.stats.goalKicksLong).toBe(1);
+    expect(gk.ball.flightType).toBe(gk.stats.goalKicksLong === 1 ? 'long_switch' : 'ground_pass');
     expect(gk.ball.passTargetTeamIsHome).toBe(false);
     expect(gk.stats.goalKicks).toBe(1);
 

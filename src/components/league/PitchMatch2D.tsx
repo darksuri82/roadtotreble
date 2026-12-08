@@ -67,6 +67,8 @@ import {
   createPitchSimState,
   FIXED_DT,
   MAX_FRAME_DELTA,
+  refineHighlightOutcomeCaption,
+  resolveSetPieceDissolveAlpha,
   stepPitchSim,
   syncPitchSimConfig,
   syncPitchSimTargetsOnly,
@@ -2138,11 +2140,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           }
         } else {
           // v12.35: commentary order - the shot first, then what happened to it
-          const pillText = resolveHighlightOutcomeCaption(
+          const pillText = refineHighlightOutcomeCaption(
+            resolveHighlightOutcomeCaption(
+              dirCue.outcome,
+              dirCue.pattern,
+              dirCue.attackRoute,
+              dirCue.shotStyle,
+            ),
             dirCue.outcome,
-            dirCue.pattern,
-            dirCue.attackRoute,
-            dirCue.shotStyle,
+            dirCue.pattern === 'rebound_finish',
           );
           const pillBorder =
             dirCue.outcome === 'save'
@@ -2673,6 +2679,34 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             Math.round(br.x - tl.x),
             Math.round(br.y - tl.y),
           );
+        }
+
+        // v12.37 set-piece breathing room (render only): the spot is ringed while the whistle
+        // goes, then a slim dark pulse bridges the cut to the staged set piece
+        if (sim.director && sim.director.stage === 'earn_set_piece' && sim.director.setPieceSpot) {
+          const sp = proj.pitchToScreen(sim.director.setPieceSpot.x, sim.director.setPieceSpot.y);
+          const beat = (sim.director.stageTimer * 2.2) % 1;
+          ctx.save();
+          ctx.strokeStyle = '#fde68a';
+          ctx.globalAlpha = 0.85 - beat * 0.55;
+          ctx.lineWidth = 1.6 * proj.pixelScale;
+          ctx.beginPath();
+          ctx.ellipse(
+            Math.round(sp.x),
+            Math.round(sp.y),
+            (7 + beat * 9) * proj.pixelScale,
+            (3.5 + beat * 4.5) * proj.pixelScale,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          ctx.stroke();
+          ctx.restore();
+        }
+        const setPieceDissolve = resolveSetPieceDissolveAlpha(sim.director);
+        if (setPieceDissolve > 0.01) {
+          ctx.fillStyle = `rgba(2, 6, 23, ${(setPieceDissolve * 0.42).toFixed(3)})`;
+          ctx.fillRect(0, 0, width, height);
         }
 
         for (const ind of sim.runIndicators) {
@@ -3889,6 +3923,25 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
         if (sim.pitchFlashAlpha > 0.01) {
           ctx.fillStyle = `rgba(251, 191, 36, ${sim.pitchFlashAlpha})`;
+          ctx.fillRect(padX, padY, pw, ph);
+        }
+
+        // v12.37 set-piece breathing room (render only): spot ring on the whistle + dark pulse
+        if (sim.director && sim.director.stage === 'earn_set_piece' && sim.director.setPieceSpot) {
+          const sp = toPx(sim.director.setPieceSpot);
+          const beat = (sim.director.stageTimer * 2.2) % 1;
+          ctx.save();
+          ctx.strokeStyle = '#fde68a';
+          ctx.globalAlpha = 0.85 - beat * 0.55;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 8 + beat * 10, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+        const flatSetPieceDissolve = resolveSetPieceDissolveAlpha(sim.director);
+        if (flatSetPieceDissolve > 0.01) {
+          ctx.fillStyle = `rgba(2, 6, 23, ${(flatSetPieceDissolve * 0.42).toFixed(3)})`;
           ctx.fillRect(padX, padY, pw, ph);
         }
 

@@ -106,6 +106,8 @@ function buildTestSimState(params: {
   homeExtra?: Partial<PitchSimTeamInput>;
   awayExtra?: Partial<PitchSimTeamInput>;
   events?: MatchEvent[];
+  /** A mid-half minute resumes from open play (no staged kick-off). */
+  startMinute?: number;
 }) {
   const hf = params.homeFormation ?? '4-3-3';
   const af = params.awayFormation ?? '4-2-3-1';
@@ -138,7 +140,7 @@ function buildTestSimState(params: {
       ({ key, ev }) => ({ key, event: ev }),
     ),
     half: 1,
-    startMinute: 1,
+    startMinute: params.startMinute ?? 1,
     endMinute: 45,
     homeGoalsSoFar: 0,
     awayGoalsSoFar: 0,
@@ -910,7 +912,8 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
 
   it('9. Open-play closing defender (< 0.045) initiates deterministic 0.22-0.38s physical duel_clash before resolution', () => {
     const setupDuelSim = () => {
-      const s = buildTestSimState({ seed: 'physical-duel-clash-det' });
+      // v12.37: an open-play scene (a period start is a staged kick-off, a mid-half resume is not)
+      const s = buildTestSimState({ seed: 'physical-duel-clash-det', startMinute: 20 });
       s.ball.ownerTeamIsHome = true;
       s.ball.ownerIdx = 9;
       s.ball.flightType = 'carry';

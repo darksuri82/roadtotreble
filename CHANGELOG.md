@@ -5,6 +5,32 @@
 
 ---
 
+## v12.37.0 — 듬직한 A자 SD 도트(`18×15` 머리) & 손그림 헤어 14종 · 낮고 또렷한 눈 · 진짜 킥오프/세트피스 호흡 · 롱 골킥 공중볼 · 멈춤 방지 · 위험 지역 클리어링 · 각 없는 슈팅 금지 · 슈팅 결과 분포 · 막판 승부수
+
+> 롤백: 로컬 백업 브랜치 `backup-before-v1237` (`5589d68`, `v12.36.0`) · `52×52` SD(`cx 26`, `footY 47`, 1-연결, `L < M < S`) · 20동작 146프레임 · 2배속 `28Hz` · 렌더 전용 VFX/마이크로 쉐이크 · 순수 물리 강체 공 · `recordBallTouch` 터치 원장 · 내 팀 하늘색 표시 · 브로드캐스트 리본 · **전·후반 진영 고정** · `1x:2x:4x` 결정론 & `v1143Pitch2dGoalSync` 유지. `clubhouseCharacterSprites.ts` · `data/appearances/beards.ts` · 공용 `PLAYER_SKIN_PALETTES` 미수정. `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx` `backdrop-blur`/`zoom:` 0건.
+
+- **1. A자 SD 체형 · 낮은 눈 · 구조선 (`pitchSdSpriteRig.ts`, `pitchPixelSprites.ts`)** — v12.36 결함 5종 수정:
+  - 체형: `SD_HEAD_W 18` × `SD_HEAD_H 15`, `SD_TIER_METRICS`에 `waistW`/`hipW` 추가(`shoulderHalf 7.0/7.3/7.6`, `hipHalf 3.8/3.9/4.0`, `waistW 11/11.8/12.5`, `hipW 12/12.8/13.5`). `idle`·`gk_ready`·`call_for_ball`·`jockey_defend`·`shield_scan`은 3/4 뷰에서 `legR.hip` 음수 / `legL.hip` 양수 + `ab 14~20`으로 발 사이 틈 확보(S 체급 포함), 팔 `ab 18~26`. `paintBoot`(밑창 `TONE_DEEP` · 발목 칼라 `TONE_SH` · 앞코 `TONE_HI`).
+  - 눈: `SD_EYE_BITMAPS` 5종 모두 스컬 9행에서 끝남(`top 6~8`), 윗눈꺼풀 `L` + 좌상단 캐치라이트 `C` + 하단 광택 `G`. 눈 채움은 좌우 반전하지 않음(`rowsRight`는 비대칭 눈꺼풀 전용). `confident`는 눈썹 없음, `determined`/`shout`와 `sharp`(`browAlways`)만 `dy = -1` 눈썹. `joy`는 스타일별 `joy` 행. 3/4 뷰 근안 `x 8..10` · 브리지 2px · 원안 `x 13..`.
+  - 피부/입/구조선: 경기장 전용 `PITCH_SKIN_RAMPS`(6톤 × 4단, 모든 단계 R > G > B) · `PITCH_IRIS_TONES`, 코 `skin.sh` 1px + `skin.hi` 1px, `shout` `2×2`(이 1px), `joy` 반달, 염소수염 4px 턱 패치. `castLayerShadows` 턱선 규칙, 상의 밑단 `TONE_DEEP`, 반바지 밑단 `TONE_DEEP`, 양말 밴드.
+- **2. 손그림 헤어 14종 (`pitchSdSpriteRig.ts`)**: `HAIR_DEFS`/`hairlineRow`/`HAIR_HIGHLIGHT_SPANS` 제거 → `HAIR_ART` 행 맵(`front` + `q` 수작업, `side`/`bq`/`back`은 `deriveHairCells`). 문자 `h/b/s/d`(윤기/기본/음영/틈) · `k/u/v`(삭발 스터블) · `c`(컬 덩어리) · `r`(콘로우 능선). 틈은 `TONE_SH`, 최하단 2px만 `TONE_DEEP`. `paintHairDrapes`/`BEARD_ROWS` `18×15` 재좌표화.
+- **3. 킥오프 · 세트피스 호흡 · 골킥 (`pitchSimEngine.ts`, `pitchRestartEngine.ts`, `PitchMatch2D.tsx`)**:
+  - `stageKickoffFormation(state, kickoffIsHome)` + `kickoffPending`: 피리어드 시작(`isPeriodKickoffMinute`: 0/1/46/91/106분)과 득점 후에 실행. 키커 `(0.50, 0.50)`, 자기 진영 대형, 수비 팀은 센터서클(`KICKOFF_CENTRE_CIRCLE_RADIUS 0.115`) 밖, `KICKOFF_READY_MIN/MAX_SEC 0.40/0.55` 뒤 `ground_pass` 강제. 준비 박자는 RNG를 쓰지 않는 결정론 수열. 하프 중간 재개(`resumeFromMinute`)는 킥오프 없이 오픈 플레이로 시작.
+  - `SET_PIECE_WHISTLE_SEC {코너 0.66, 프리킥 0.72, PK 0.80}` · `SET_PIECE_SETUP_SEC {1.45, 1.55, 1.65}` · `SET_PIECE_DISSOLVE_SEC 0.22`(`resolveSetPieceDissolveAlpha`, 렌더 전용) · `RESTART_READY_SEC {corner 0.85/quick 0.75, free_kick 0.82, goal_kick_short 0.72/long 0.86, throw_in 0.58/quick 0.50}`.
+  - `chooseGoalKickMode`/`planGoalKick`: 롱킥 `LONG_GOAL_KICK_MIN/MAX_DIST 0.52/0.72`, 비행 `1.35s`, `stepLongKickAerialDuel`(`LONG_KICK_DUEL_RADIUS 0.085`) → 헤더 세컨드볼(`longKickSecondBalls`). 기본 전술 강제 골킥 60회 중 롱킥 61.7%(중립 장면 순수 함수는 35~55%). **편차**: `BALL_GRAVITY 2.6`에서 비행 `1.35s`의 정점은 `0.592`로 스펙 상한 `0.58`을 약간 넘는다(상수 `LONG_GOAL_KICK_MAX_ARC_Z 0.58`는 계획값).
+- **4. 멈춤 방지 · 위험 지역 · 각 없는 슈팅 (`pitchSimEngine.ts`, `pitchTacticalAiEngine.ts`, `pitchSkillBallPhysics.ts`)**:
+  - `MAX_WHISTLE_PAUSE_SEC 0.85` · `MAX_ROUTE_STAGE_SEC 4.2` · `MAX_APPROACH_OVERTIME_SEC 1.6` · `RESTART_WALK_OVERTIME_SEC 1.8` · `MAX_RESTART_TOTAL_SEC 5.5` · `ANTI_STALL_LOOSE_BALL_SEC 1.8` · `ANTI_STALL_ALL_STILL_SEC 2.2`(`_SPEED 0.005`). 카드 반칙은 휘슬 1회 → 프리킥. Director 어시스트/오픈 플레이 캐리어 결정에 `GHOST_KICK_RADIUS` 가드 추가.
+  - `tryClearDanger`(`CLEAR_DANGER_OWN_DEPTH 0.24` · `_PRESS_DIST 0.095` · `_SAFE_LANE 0.68` · `_MIN/MAX_ARC_Z 0.28/0.42`), 자기 깊이 `0.24` 이내 개인기 금지, Director `recover`는 `DIRECTOR_DEEP_RECOVER_OWN_DEPTH 0.20` 아래에서 강제 탈취 대신 실제 클리어링, `VOLLEY_STRIKE_MIN_Z 0.04 → 0.13`.
+  - `computeGoalSightAngleDeg` · `isZeroAngleShotSpot`(`MIN_GOAL_SIGHT_ANGLE_DEG 11`, `ZERO_ANGLE_BYLINE_DX 0.095`, `_LATERAL 0.165`) · `isFinesseCurlerSpot`(`FINESSE_CURLER_MIN_DX 0.085`, `_MAX_LATERAL 0.24`) · `evaluateCarrierShootScore` · `playZeroAngleAlternative`.
+- **5. 슈팅 결과 · 시계 · 막판 승부수 (`pitchTacticalAiEngine.ts`, `pitchTacticalParams.ts`, `pitchSimEngine.ts`)**:
+  - `launchOpenPlayShotOnGoal`: 가까운 수비가 막은 구석 대신 열린 구석 선택(`OPEN_PLAY_SHOT_NEAR_LANE_SHARE 0.35` / `_RADIUS 0.04`), 빗맞은 슛은 골대(`OPEN_PLAY_MISHIT_FRAME_SHARE 0.27`) 또는 포스트 밖 `0.014~0.058`, `liftShotToLineHeight`로 타격 높이 부여(빗맞음 `0.32~0.60`, 상단 노린 유효슛 70% `0.20~0.32`). 골키퍼는 `onTargetAim`이 아닌 슛에 다이빙하지 않음. 닿을 수 없는 유효슛 재배정 `OPEN_PLAY_UNREACHABLE_SAVE_SHARE 0.70` / `_WIDE_SHARE 0.22`. 300개 전·후반(n=238) 실측: 선방 53.4% · 블록 25.2% · 빗나감 15.5% · 골대 5.9%. 오픈 플레이 슛은 득점하지 않음(확정 스코어 = Director).
+  - 문구 `골키퍼 선방!` · `수비 블록에 막힙니다!` · `골문을 살짝 벗어납니다!` · `골대를 강타합니다!` · `수비 맞고 벗어납니다!`(`refineHighlightOutcomeCaption`). `syncClockToRevealMinute`(`REVEAL_CLOCK_SYNC_MAX_MINUTES 2.5`).
+  - `resolveAttackUrgency`(72~79' `0.40~0.65`, 80~84' `0.68~0.85`, 85'+ `0.85~1.00`, 동점 + `all_out` 70'+ `0.35~0.55`) · `resolveProtectUrgency`(78'+ `>= 0.50`) · `cbBoxJoin`(한 골 차 열세 85'+) · `CLUTCH_GAMBLE_URGENCY 0.45`. 240시드 대조: 84' 한 골 열세 vs 25' 동점 — 중거리 슛 24.6% vs 0.3%, 돌파/전진 드리블 20.4% vs 5.0%, 안전 백패스 25.5% vs 74.3%.
+- **6. 테스트·문서**: `v1237CharmingSdRealFlowAndClutchAi.test.ts`(Part B 12건 + Part A 6건) 신설. 갱신한 기존 테스트 — `v1236…` 1번(머리 `18×15`), `v1232…` 11번(골킥 시간 `MAX_RESTART_TOTAL_SEC` · 숏/롱 선택), `pitchPhaseATacticalPhysics` 9번·`playerRoleTactics` 오버래핑 WB(오픈 플레이 장면을 하프 중간 재개로 시작), `v1233…` 1번·`v1234…` 18번·`v1235…` 20번(버전/팝업 5탭 `v12.33.0 ~ v12.37.0`). `patchNotes.ts` · `WhatsNewModal.tsx` · `SystemGuideModal.tsx` · `SKILL.md` · `PROJECT_HANDOFF.md` 동기화. 전체 `npm run lint` · `npm run build` · `npm run test` **135 파일 · 811 테스트 통과**.
+- **미검증/후속 후보**: 2D 중계 실기 화면(세트피스 디졸브·킥오프 배치)은 브라우저에서 확인하지 않음(헤드리스 수치·상태 검증만). 멈춤 방지 장치는 자연 경기 24개 하프에서 한 번도 발동하지 않아 강제 장면으로만 검증. 리드 지키기는 곡선만 단위 테스트. 막판 추격 팀의 중거리 슛 비중(결정의 약 1/4)은 다소 높을 수 있어 조절 후보(`CLUTCH_GAMBLE_URGENCY`).
+
+---
+
 ## v12.36.0 — 16비트 히어로 SD 도트(`52×52`) · 실존 외형 기반 입체 코/4종 표정 · 전 20동작 146프레임(2배속 `28Hz`) · 주요 장면 픽셀 VFX & 렌더 전용 타격감
 
 > 롤백: 로컬 백업 브랜치 `backup-before-v1236` (`e3155f1`, `v12.35.0`) · `52×52` SD(`cx 26`, `footY 47`, 1-연결) · 실존 외형 DB 100% 보존(14헤어·8머리색·5눈매·4수염 161명·6피부·S/M/L `L < M < S`) · 순수 물리 강체 공 · 22명 자율 판단 · 세트피스 소유권 · 내 팀 하늘색 표시 · 브로드캐스트 리본 · `1x:2x:4x` 결정론 & `v1143Pitch2dGoalSync` 유지. `clubhouseCharacterSprites.ts` · `beards.ts` · `pitchSkillBallPhysics.ts` · `pitchSimEngine.ts` · `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx` `backdrop-blur`/`zoom:` 0건.

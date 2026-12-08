@@ -654,7 +654,21 @@ export interface DirectorCueState {
   earnWhistleAt?: number;
   /** v12.33 stageTimer value when the corner deflection was struck (it gets 1.2s to run out) */
   earnOutcomeAt?: number;
+  /** v12.37 how long the referee's whistle + ribbon + spot ring hold before the staging (0.65-0.80s) */
+  earnWhistleDur?: number;
+  /** v12.37 execute_route failsafe: seconds spent in the current routeSubStep (key = step + phase) */
+  routeStepTimer?: number;
+  routeStepKey?: string;
+  /** v12.37 recover: the deep defender already played his clearance (no forced steal in his own box) */
+  recoverClearanceSent?: boolean;
+  /** v12.37 approach / route failsafes that fired for this cue (telemetry + tests) */
+  failsafeCount?: number;
+  /** v12.37 the route was abandoned for the plain failsafe finish (win the ball, carry, strike) */
+  forcedFinish?: boolean;
 }
+
+/** v12.37 goal kick: short build-up from the back, or a long kick onto the target man. */
+export type PitchGoalKickMode = 'short_buildup' | 'long_kick';
 
 /** v12.32 open-play restart (isolated from the Director): throw-in / goal kick / corner;
  * v12.33 adds the open-play free kick taken on the exact foul spot. */
@@ -679,7 +693,46 @@ export interface PitchRestartState {
   wallIdxs?: number[];
   /** v12.33 free kick: ball played into the box (attacking third) or a quick build-up pass */
   fkDelivery?: 'box' | 'buildup';
+  /** v12.37 seconds since the restart began (never rewound; MAX_RESTART_TOTAL_SEC failsafe) */
+  elapsed?: number;
+  /** v12.37 goal kick: short build-up or long kick, the target man and the centre-back marking him */
+  goalKickMode?: PitchGoalKickMode;
+  goalKickTargetIdx?: number;
+  goalKickMarkerIdx?: number;
 }
+
+/** v12.37 kick-off: both teams staged in their own halves, the taker must play a clean first pass. */
+export interface PitchKickoffPending {
+  teamIsHome: boolean;
+  takerIdx: number;
+  receiverIdx: number;
+  timer: number;
+  /** Ready beat before the first pass (0.40-0.55s) */
+  readyDuration: number;
+}
+
+/** v12.37 long goal kick in the air: target man and centre-back converge on the landing point. */
+export interface PitchLongKickDuel {
+  teamIsHome: boolean;
+  targetIdx: number;
+  markerIdx: number;
+  landX: number;
+  landY: number;
+  /** Seconds left before the tracking is dropped */
+  ttl: number;
+  /** The header duel was started (activeDuel aerial) */
+  engaged: boolean;
+}
+
+/** v12.37 anti-stall: one player of each side sent to the ball when the whole pitch stood still. */
+export interface PitchAntiStallWake {
+  homeIdx: number;
+  awayIdx: number;
+  ttl: number;
+}
+
+/** v12.37 how an open-play shot ended (it never scores). */
+export type PitchOpenPlayShotResult = 'save' | 'block' | 'wide' | 'woodwork';
 
 export interface PassArcVisual {
   p0: SimVec2;
@@ -854,7 +907,27 @@ export interface PitchSimState {
   /** v12.35 whistle beat: live play is frozen for this many seconds (foul / card / PK / corner / FK) */
   whistlePauseTimer: number;
   /** v12.35 an open-play shot in flight whose result (save / block / woodwork / wide) is still open */
-  openPlayShot: { isHome: boolean; onTargetAim: boolean; resolved: boolean } | null;
+  openPlayShot: {
+    isHome: boolean;
+    onTargetAim: boolean;
+    resolved: boolean;
+    /** v12.37 the result was counted (save / block / wide / woodwork) */
+    counted?: boolean;
+    /** v12.37 an outfield body touched the shot on its way */
+    deflected?: boolean;
+  } | null;
+  /** v12.37 kick-off staging in progress (null = live play) */
+  kickoffPending: PitchKickoffPending | null;
+  /** v12.37 long goal kick in flight / header duel under it */
+  longKickDuel: PitchLongKickDuel | null;
+  /** v12.37 seconds the whistle beat has frozen play without a live tick in between */
+  whistlePauseStreak: number;
+  /** v12.37 anti-stall watchdogs: loose ball standing still / all 22 standing still (live play only) */
+  liveLooseStallTimer: number;
+  globalStallTimer: number;
+  antiStallWake: PitchAntiStallWake | null;
+  /** v12.37 last open-play shot result (render callout + telemetry) */
+  lastOpenPlayShotResult: PitchOpenPlayShotResult | null;
   /** v12.35 a card foul cut in progress (fouler closes in on the carrier, then the whistle) */
   cardFoul: {
     key: string;
@@ -959,5 +1032,30 @@ export interface PitchSimState {
     broadcastBanners: number;
     cardCuts: number;
     whistleBeats: number;
+    /** v12.37 telemetry */
+    kickoffsStaged: number;
+    kickoffFirstPasses: number;
+    goalKicksShort: number;
+    goalKicksLong: number;
+    longKickAerialDuels: number;
+    longKickSecondBalls: number;
+    openPlayShotSaves: number;
+    openPlayShotBlocks: number;
+    openPlayShotWides: number;
+    openPlayShotWoodwork: number;
+    antiStallWakes: number;
+    directorFailsafes: number;
+    restartFailsafes: number;
+    clearDangerClearances: number;
+    zeroAngleShotVetoes: number;
+    /** v12.37 per side [home, away]: carrier decisions, pass decisions and what they were */
+    carrierDecisionsBySide: number[];
+    passDecisionsBySide: number[];
+    midRangeShotsBySide: number[];
+    throughBallsBySide: number[];
+    earlyCrossesBySide: number[];
+    safeBackPassesBySide: number[];
+    maxWhistlePauseSec: number;
+    maxGlobalStallSec: number;
   };
 }
