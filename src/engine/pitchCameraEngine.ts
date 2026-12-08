@@ -1,0 +1,390 @@
+import type { BallFlightType, SimVec2 } from './pitchSimTypes';
+
+export const PITCH_WORLD_W = 640;
+export const PITCH_WORLD_H = 416;
+export const PITCH_WORLD_PAD_X = 20;
+export const PITCH_WORLD_PAD_Y = 16;
+export const PITCH_WORLD_TURF_W = PITCH_WORLD_W - PITCH_WORLD_PAD_X * 2; // 600 (12 stripes x 50px)
+export const PITCH_WORLD_TURF_H = PITCH_WORLD_H - PITCH_WORLD_PAD_Y * 2; // 384
+
+export const CAMERA_DEADZONE_RADIUS = 0.018;
+export const CAMERA_TELEPORT_SNAP_DIST = 0.28;
+export const CAMERA_LOOKAHEAD_GAIN_X = 0.22;
+export const CAMERA_LOOKAHEAD_GAIN_Y = 0.16;
+export const CAMERA_LOOKAHEAD_MAX_RADIUS = 0.11;
+export const CAMERA_LOOKAHEAD_RATE = 5.0;
+export const CAMERA_SCALE_RATE = 4.2;
+export const CAMERA_FRAMING_BLEND = 0.35;
+export const CAMERA_SHAKE_DECAY_RATE = 2.4;
+export const CAMERA_SHAKE_MAX_OFFSET_PX = 7.0;
+
+export type PitchCameraSpeedMult = 1 | 2 | 4;
+
+export interface PitchCameraState {
+  x: number;
+  y: number;
+  focusX: number;
+  focusY: number;
+  lookAheadX: number;
+  lookAheadY: number;
+  camScale: number;
+  trauma: number;
+  shakeClock: number;
+  shakeOffsetX: number;
+  shakeOffsetY: number;
+  lastTargetX: number;
+  lastTargetY: number;
+  initialized: boolean;
+  halfViewX: number;
+  halfViewY: number;
+  pixelScale: number;
+  scaleX: number;
+  scaleY: number;
+}
+
+export interface PitchCameraStepInput {
+  targetX: number;
+  targetY: number;
+  velX: number;
+  velY: number;
+  frameDelta: number;
+  viewW: number;
+  viewH: number;
+  speedMult: PitchCameraSpeedMult;
+  flightType?: BallFlightType;
+  framingAnchorX?: number | null;
+  framingAnchorY?: number | null;
+  framingBlend?: number;
+}
+
+export interface PitchCameraProjection {
+  pixelScale: number;
+  scaleX: number;
+  scaleY: number;
+  originWorldX: number;
+  originWorldY: number;
+  shakeOffsetX: number;
+  shakeOffsetY: number;
+  halfViewX: number;
+  halfViewY: number;
+  viewMinPitchX: number;
+  viewMaxPitchX: number;
+  viewMinPitchY: number;
+  viewMaxPitchY: number;
+  worldToScreen: (wx: number, wy: number) => SimVec2;
+  pitchToScreen: (nx: number, ny: number) => SimVec2;
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
+function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+export function pitchNormToWorldPx(nx: number, ny: number): SimVec2 {
+  return {
+    x: PITCH_WORLD_PAD_X + nx * PITCH_WORLD_TURF_W,
+    y: PITCH_WORLD_PAD_Y + ny * PITCH_WORLD_TURF_H,
+  };
+}
+
+export function pitchNormToWorldNorm(nx: number, ny: number): SimVec2 {
+  return {
+    x: (PITCH_WORLD_PAD_X + nx * PITCH_WORLD_TURF_W) / PITCH_WORLD_W,
+    y: (PITCH_WORLD_PAD_Y + ny * PITCH_WORLD_TURF_H) / PITCH_WORLD_H,
+  };
+}
+
+export function worldNormToPitchNorm(wxNorm: number, wyNorm: number): SimVec2 {
+  return {
+    x: (wxNorm * PITCH_WORLD_W - PITCH_WORLD_PAD_X) / PITCH_WORLD_TURF_W,
+    y: (wyNorm * PITCH_WORLD_H - PITCH_WORLD_PAD_Y) / PITCH_WORLD_TURF_H,
+  };
+}
+
+export function resolveCameraFollowRate(speedMult: PitchCameraSpeedMult): number {
+  if (speedMult === 4) return 14.0;
+  if (speedMult === 2) return 10.5;
+  return 6.5;
+}
+
+export function resolveTargetCamScale(
+  speedMult: PitchCameraSpeedMult,
+  flightType?: BallFlightType,
+): number {
+  if (speedMult === 4) return 1.65;
+  if (flightType === 'long_switch') return 1.72;
+  if (speedMult === 2) return 1.85;
+  return 1.95;
+}
+
+export function createPitchCameraState(
+  initialX = 0.5,
+  initialY = 0.5,
+  speedMult: PitchCameraSpeedMult = 1,
+): PitchCameraState {
+  const startScale = resolveTargetCamScale(speedMult);
+  return {
+    x: clamp(initialX, 0, 1),
+    y: clamp(initialY, 0, 1),
+    focusX: clamp(initialX, 0, 1),
+    focusY: clamp(initialY, 0, 1),
+    lookAheadX: 0,
+    lookAheadY: 0,
+    camScale: startScale,
+    trauma: 0,
+    shakeClock: 0,
+    shakeOffsetX: 0,
+    shakeOffsetY: 0,
+    lastTargetX: clamp(initialX, 0, 1),
+    lastTargetY: clamp(initialY, 0, 1),
+    initialized: false,
+    halfViewX: 0.25,
+    halfViewY: 0.25,
+    pixelScale: 1,
+    scaleX: 1,
+    scaleY: 1,
+  };
+}
+
+export function resetPitchCamera(
+  cam: PitchCameraState,
+  x = 0.5,
+  y = 0.5,
+  speedMult: PitchCameraSpeedMult = 1,
+): void {
+  const cx = clamp(x, 0, 1);
+  const cy = clamp(y, 0, 1);
+  cam.x = cx;
+  cam.y = cy;
+  cam.focusX = cx;
+  cam.focusY = cy;
+  cam.lookAheadX = 0;
+  cam.lookAheadY = 0;
+  cam.camScale = resolveTargetCamScale(speedMult);
+  cam.trauma = 0;
+  cam.shakeOffsetX = 0;
+  cam.shakeOffsetY = 0;
+  cam.lastTargetX = cx;
+  cam.lastTargetY = cy;
+  cam.initialized = false;
+}
+
+export function addCameraTrauma(
+  cam: PitchCameraState,
+  amount: number,
+  speedMult: PitchCameraSpeedMult,
+): void {
+  if (speedMult === 4) {
+    cam.trauma = 0;
+    return;
+  }
+  cam.trauma = clamp(cam.trauma + Math.max(0, amount), 0, 1);
+}
+
+function clampCameraCenterToBounds(
+  cx: number,
+  cy: number,
+  halfViewX: number,
+  halfViewY: number,
+): SimVec2 {
+  return {
+    x: halfViewX >= 0.5 ? 0.5 : clamp(cx, halfViewX, 1 - halfViewX),
+    y: halfViewY >= 0.5 ? 0.5 : clamp(cy, halfViewY, 1 - halfViewY),
+  };
+}
+
+export function stepPitchCamera(
+  cam: PitchCameraState,
+  input: PitchCameraStepInput,
+): PitchCameraState {
+  const dt = clamp(input.frameDelta, 0, 0.1);
+  const viewW = Math.max(1, input.viewW);
+  const viewH = Math.max(1, input.viewH);
+
+  let rawX = clamp(input.targetX, 0, 1);
+  let rawY = clamp(input.targetY, 0, 1);
+  if (
+    input.framingAnchorX !== undefined &&
+    input.framingAnchorX !== null &&
+    input.framingAnchorY !== undefined &&
+    input.framingAnchorY !== null
+  ) {
+    const blend = clamp(input.framingBlend ?? CAMERA_FRAMING_BLEND, 0, 1);
+    rawX = lerp(rawX, clamp(input.framingAnchorX, 0, 1), blend);
+    rawY = lerp(rawY, clamp(input.framingAnchorY, 0, 1), blend);
+  }
+
+  const targetCamScale = resolveTargetCamScale(input.speedMult, input.flightType);
+
+  if (!cam.initialized) {
+    cam.focusX = rawX;
+    cam.focusY = rawY;
+    cam.x = rawX;
+    cam.y = rawY;
+    cam.lookAheadX = 0;
+    cam.lookAheadY = 0;
+    cam.camScale = targetCamScale;
+    cam.lastTargetX = rawX;
+    cam.lastTargetY = rawY;
+    cam.initialized = true;
+  } else {
+    const jumpDist = Math.hypot(rawX - cam.lastTargetX, rawY - cam.lastTargetY);
+    if (jumpDist > CAMERA_TELEPORT_SNAP_DIST) {
+      cam.focusX = rawX;
+      cam.focusY = rawY;
+      cam.x = rawX;
+      cam.y = rawY;
+      cam.lookAheadX = 0;
+      cam.lookAheadY = 0;
+      cam.camScale = targetCamScale;
+    } else {
+      // 1) Circular deadzone filter
+      const dzDx = rawX - cam.focusX;
+      const dzDy = rawY - cam.focusY;
+      const dzDist = Math.hypot(dzDx, dzDy);
+      if (dzDist > CAMERA_DEADZONE_RADIUS && dzDist > 1e-6) {
+        const overflow = dzDist - CAMERA_DEADZONE_RADIUS;
+        cam.focusX += (dzDx / dzDist) * overflow;
+        cam.focusY += (dzDy / dzDist) * overflow;
+      }
+
+      // 2) Separate exponential easing for directional look-ahead
+      let desiredLaX = input.velX * CAMERA_LOOKAHEAD_GAIN_X;
+      let desiredLaY = input.velY * CAMERA_LOOKAHEAD_GAIN_Y;
+      const laMag = Math.hypot(desiredLaX, desiredLaY);
+      if (laMag > CAMERA_LOOKAHEAD_MAX_RADIUS && laMag > 1e-6) {
+        const scale = CAMERA_LOOKAHEAD_MAX_RADIUS / laMag;
+        desiredLaX *= scale;
+        desiredLaY *= scale;
+      }
+      const laT = 1 - Math.exp(-CAMERA_LOOKAHEAD_RATE * dt);
+      cam.lookAheadX = lerp(cam.lookAheadX, desiredLaX, laT);
+      cam.lookAheadY = lerp(cam.lookAheadY, desiredLaY, laT);
+
+      // 3) Frame-rate independent smooth follow
+      const followRate = resolveCameraFollowRate(input.speedMult);
+      const followT = 1 - Math.exp(-followRate * dt);
+      const goalX = cam.focusX + cam.lookAheadX;
+      const goalY = cam.focusY + cam.lookAheadY;
+      cam.x = lerp(cam.x, goalX, followT);
+      cam.y = lerp(cam.y, goalY, followT);
+
+      // 4) Smooth isotropic camScale transitions
+      const scaleT = 1 - Math.exp(-CAMERA_SCALE_RATE * dt);
+      cam.camScale = lerp(cam.camScale, targetCamScale, scaleT);
+    }
+
+    cam.lastTargetX = rawX;
+    cam.lastTargetY = rawY;
+  }
+
+  // 5) Isotropic pixel density + strict view-rect bounds clamping
+  const baseFitScale = Math.min(viewW / PITCH_WORLD_W, viewH / PITCH_WORLD_H);
+  const pixelScale = Math.max(0.05, baseFitScale * cam.camScale);
+  cam.pixelScale = pixelScale;
+  cam.scaleX = pixelScale;
+  cam.scaleY = pixelScale;
+
+  const halfViewX = viewW / (2 * pixelScale * PITCH_WORLD_W);
+  const halfViewY = viewH / (2 * pixelScale * PITCH_WORLD_H);
+  cam.halfViewX = halfViewX;
+  cam.halfViewY = halfViewY;
+
+  const clamped = clampCameraCenterToBounds(cam.x, cam.y, halfViewX, halfViewY);
+  cam.x = clamped.x;
+  cam.y = clamped.y;
+
+  // 6) Post-follow trauma^2 shake (real-world dt decay, never feeds back into cam.x/y)
+  cam.shakeClock += dt;
+  if (input.speedMult === 4) {
+    cam.trauma = 0;
+    cam.shakeOffsetX = 0;
+    cam.shakeOffsetY = 0;
+  } else {
+    cam.trauma = Math.max(0, cam.trauma - CAMERA_SHAKE_DECAY_RATE * dt);
+    if (cam.trauma <= 0.001) {
+      cam.shakeOffsetX = 0;
+      cam.shakeOffsetY = 0;
+    } else {
+      const speedShakeMult = input.speedMult === 2 ? 0.5 : 1.0;
+      const mag =
+        cam.trauma *
+        cam.trauma *
+        CAMERA_SHAKE_MAX_OFFSET_PX *
+        speedShakeMult;
+      cam.shakeOffsetX =
+        mag *
+        (Math.sin(cam.shakeClock * 47.0) * 0.65 +
+          Math.cos(cam.shakeClock * 73.0) * 0.35);
+      cam.shakeOffsetY =
+        mag *
+        (Math.cos(cam.shakeClock * 53.0) * 0.65 +
+          Math.sin(cam.shakeClock * 67.0) * 0.35);
+    }
+  }
+
+  return cam;
+}
+
+export function computeCameraProjection(
+  cam: PitchCameraState,
+  viewW: number,
+  viewH: number,
+): PitchCameraProjection {
+  const safeW = Math.max(1, viewW);
+  const safeH = Math.max(1, viewH);
+  const baseFitScale = Math.min(safeW / PITCH_WORLD_W, safeH / PITCH_WORLD_H);
+  const pixelScale = Math.max(0.05, baseFitScale * cam.camScale);
+  const halfViewX = safeW / (2 * pixelScale * PITCH_WORLD_W);
+  const halfViewY = safeH / (2 * pixelScale * PITCH_WORLD_H);
+  const clamped = clampCameraCenterToBounds(cam.x, cam.y, halfViewX, halfViewY);
+
+  const originWorldX =
+    safeW * 0.5 - clamped.x * PITCH_WORLD_W * pixelScale + cam.shakeOffsetX;
+  const originWorldY =
+    safeH * 0.5 - clamped.y * PITCH_WORLD_H * pixelScale + cam.shakeOffsetY;
+
+  const minPitch = worldNormToPitchNorm(
+    clamped.x - halfViewX,
+    clamped.y - halfViewY,
+  );
+  const maxPitch = worldNormToPitchNorm(
+    clamped.x + halfViewX,
+    clamped.y + halfViewY,
+  );
+
+  const worldToScreen = (wx: number, wy: number): SimVec2 => ({
+    x: originWorldX + wx * pixelScale,
+    y: originWorldY + wy * pixelScale,
+  });
+
+  const pitchToScreen = (nx: number, ny: number): SimVec2 => ({
+    x:
+      originWorldX +
+      (PITCH_WORLD_PAD_X + nx * PITCH_WORLD_TURF_W) * pixelScale,
+    y:
+      originWorldY +
+      (PITCH_WORLD_PAD_Y + ny * PITCH_WORLD_TURF_H) * pixelScale,
+  });
+
+  return {
+    pixelScale,
+    scaleX: pixelScale,
+    scaleY: pixelScale,
+    originWorldX,
+    originWorldY,
+    shakeOffsetX: cam.shakeOffsetX,
+    shakeOffsetY: cam.shakeOffsetY,
+    halfViewX,
+    halfViewY,
+    viewMinPitchX: clamp(minPitch.x, 0, 1),
+    viewMaxPitchX: clamp(maxPitch.x, 0, 1),
+    viewMinPitchY: clamp(minPitch.y, 0, 1),
+    viewMaxPitchY: clamp(maxPitch.y, 0, 1),
+    worldToScreen,
+    pitchToScreen,
+  };
+}

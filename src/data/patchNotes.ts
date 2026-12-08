@@ -12,15 +12,43 @@ export interface PatchNoteEntry {
   sections: PatchNoteSection[];
 }
 
-export const CURRENT_APP_VERSION = 'v12.25.0';
+export const CURRENT_APP_VERSION = 'v12.26.0';
 
 export const PATCH_NOTES: PatchNoteEntry[] = [
+  {
+    version: 'v12.26.0',
+    codename:
+      '2D 도트 축구 시뮬레이션 풀 업그레이드 (전술 연계 · 8개인기 · 8+1 2.5D 슈팅 · 9포즈 도트 스프라이트 · Look-Ahead TV 중계 카메라 & 듀얼 뷰 레이더)',
+    date: '2026.12',
+    tag: 'LATEST',
+    summary:
+      '2D 실축 시뮬레이션 엔진부터 도트 그래픽·TV 중계 카메라까지 3단계(Phase A·B·C)를 통합 완성했습니다. 14종 스타일×12종 역할×5종 전술 IP/OOP 행동 매트릭스·8종 개인기·8+1종 2.5D 마그누스/너클 슈팅·7종 연계 패턴 위에 1,775명+ 고유 외형을 계승한 9포즈 15프레임 도트 선수 & FX 풀, 공 추적 Look-Ahead TV 중계 카메라, 1클릭 듀얼 뷰(🎨 도트 중계 ↔ ⚪ 전술 바둑알), 하단 22인 전술 레이더, 1x/2x/4x 배속별 눈 피로 방지 간소화까지 한 번에 경험할 수 있습니다.',
+    sections: [
+      {
+        category:
+          '1. Phase C — Look-Ahead TV 중계 카메라 · 듀얼 뷰 · 하단 22인 레이더 (`pitchCameraEngine.ts`, `PitchMatch2D.tsx`)',
+        items: [
+          '**Look-Ahead TV 중계 줌인 카메라 (`pitchCameraEngine.ts`)**: `640×416` 논리 월드 좌표계 위에서 `1 - exp(-rate * dt)` 프레임레이트 독립 감쇠, 원형 데드존(`r=0.018`), 진행 방향 선제 이징(`rate=5.0`), 세트피스/슛 비행 상황 프레이밍(`0.35` 블렌드), 등방성 `camScale`(`scaleX === scaleY`) & 경계 클램핑, 킥오프/세트피스 텔레포트 스냅 리셋, 포스트 팔로우 `trauma^2` 셰이크를 구현했습니다.',
+          '**1클릭 듀얼 뷰 토글 & Y-Sorting · 시그니처 콜아웃 (`PitchMatch2D.tsx`)**: 상단 바 `[🎨 도트 중계 | ⚪ 전술 바둑알]` 토글(`localStorage: rtt_pitch_view_mode`)로 무중단 전환하며, 도트 중계 모드에서는 Y-Sorting(발끝 Y 오름차순 22인+공) · 2.5D 공 그림자/회전 패치 · 시그니처 콜아웃 배지(`마르세유 턴`, `트리벨라!`, `라 파우사` 등) · 48슬롯 `PitchFxPool`을 실시간 렌더링합니다.',
+          '**하단 반투명 22인 전술 레이더 & 배속별 눈 피로 방지**: 모바일(`96×58`)·데스크톱(`136×80`) 하단 레이더에 22인 위치·공·현재 TV 카메라 뷰포트 사각형을 표시하며, `2x`(스프라이트 ≤12Hz · FX/셰이크 50%) 및 `4x`(≤10Hz · 먼지/잔상/비네트/셰이크/콜아웃 자동 생략 · 광각 `camScale 1.65`)로 고속 중계 눈 피로를 방지합니다.',
+        ],
+      },
+      {
+        category:
+          '2. Phase A & B — 전술 AI · 8개인기 · 8+1 2.5D 슈팅 · 7연계 & 9포즈 도트 스프라이트 (`pitchTacticalAiEngine.ts`, `pitchSkillBallPhysics.ts`, `pitchPixelSprites.ts`)',
+        items: [
+          '**전술 심화 · 8종 개인기 · 8+1종 슈팅 · 7종 연계 (Phase A)**: Dave Mark 정규화 Utility AI · Buckland 서포트 스팟 지속성 · 22인 분리 & 안티-문워크 스티어링, `1/60` 마이크로 서브스텝 2.5D 마그누스/너클볼 물리(Director 도착 오차 `<0.002`) 및 `1x:2x:4x` 결정론·`matchEngine` 승률/득점 밸런스 100% 보존을 구현했습니다.',
+          '**36×40 9포즈 15프레임 모듈형 도트 스프라이트 & `540×80` 캐시 (Phase B)**: 기존 `PlayerAppearance`(1,775명+ 큐레이션 & 국적·포지션 결정적 폴백)와 1px `#141016` 외곽선을 그대로 재사용해 `idle/run/kick/slide_tackle/header_jump/gk_dive/skill_spin/skill_feint/celebrate` 9포즈와 좌/우 사전 미러링 스트립을 1회 프리베이킹(`playerId` 키로 라이브 교체 안전)합니다.',
+        ],
+      },
+    ],
+  },
   {
     version: 'v12.25.0',
     codename:
       '전 선수 고유 외형 2차 확장 (분데스리가 · 세리에A · 리그1 849명 추가 → 5대 리그 · UCL · 레전드 총 1,775명 완성) & 신장 경계값 3건 교정',
     date: '2026.12',
-    tag: 'LATEST',
+    tag: 'FEATURE',
     summary:
       '1차 EPL·라리가·UCL·레전드(926명)에 이어 분데스리가(18구단 270명)·세리에A(20구단 332명)·리그1(18구단 247명) 총 849명의 실물 기반 외형을 추가해 총 1,775명(5대 리그 OVR 78+ 전원 100% + 구단별 주전·핵심 유망주 + UCL 16구단·레전드 전원)을 완성했으며, 1차 신장 경계값 3건(라민 야말 S→M, 루니 바르다지 M→S, 아유브 부아디 M→L)을 실제 프로필에 맞게 교정했습니다.',
     sections: [

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.22.1 ~ v12.25.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.22.2 ~ v12.26.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12250' | 'v12240' | 'v12230' | 'v12222' | 'v12221';
+type WhatsNewTabId = 'v12260' | 'v12250' | 'v12240' | 'v12230' | 'v12222';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12260', label: '2D 도트 중계 & TV 줌인 카메라', badge: '12.26.0' },
   { id: 'v12250', label: '5대 리그 고유 외형 1,775명 완성', badge: '12.25.0' },
   { id: 'v12240', label: '전 선수 고유 외형 & 926명 1차 큐레이션', badge: '12.24.0' },
   { id: 'v12230', label: '전 구단 2,380명 실제 나이·스탯 전수 교정', badge: '12.23.0' },
   { id: 'v12222', label: '결승 트로피 48×48 대형화 & 가림 해소', badge: '12.22.2' },
-  { id: 'v12221', label: '고급 라커룸·터널 비주얼 & 스페이스바 대화 확인', badge: '12.22.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12250');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12260');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12260' && (
+            <UpdateSheet
+              version="v12.26.0"
+              isLatest
+              headline="2D 도트 축구 시뮬레이션 풀 업그레이드 (전술 연계 · 8개인기 · 8+1 2.5D 슈팅 · Look-Ahead TV 중계 카메라 & 듀얼 뷰 레이더)"
+              sections={[
+                {
+                  title: 'TV 중계 줌인 카메라 · 1클릭 듀얼 뷰 · 하단 22인 레이더 (Phase C)',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">[🎨 도트 중계 ↔ ⚪ 전술 바둑알]</strong> 1클릭 무중단 전환, <strong className="text-white">Look-Ahead 공 추적 카메라</strong>(<code className="text-sky-300">640×416</code> 등방성 픽셀·경계 클램핑·텔레포트 스냅·<code className="text-amber-300">trauma²</code> 셰이크), Y-Sorting 도트 렌더링, 시그니처 콜아웃 배지, 하단 22인 전술 레이더를 탑재했습니다.
+                      </p>
+                      <p>
+                        • <code className="text-sky-300">2x / 4x</code> 고속 중계에서는 스프라이트 프레임 상한(12Hz/10Hz)과 먼지·잔상·비네트·셰이크를 자동 간소화해 눈 피로를 줄여줍니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '실축 전술 연계 · 8개인기 · 8+1 2.5D 슈팅 & 9포즈 도트 스프라이트 (Phase A·B)',
+                  body: (
+                    <>
+                      <p>
+                        • 14스타일×12역할×5전술 IP/OOP 행동 매트릭스·8종 1v1 개인기·8+1종 2.5D 마그누스/너클 슈팅·7종 패스 연계(<code className="text-emerald-300">론도</code>/<code className="text-amber-300">라 파우사</code>/<code className="text-sky-300">삼자 연계</code>) 및 22인 충돌 분리를 구현했습니다.
+                      </p>
+                      <p>
+                        • 1,775명+ 고유 외형을 계승한 <strong className="text-white">36×40 9포즈 15프레임 도트 스프라이트</strong>(<code className="text-emerald-300">540×80</code> 프리베이킹)와 48슬롯 FX 풀을 라이브 교체 안전 캐시로 연동했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12250' && (
             <UpdateSheet
               version="v12.25.0"
-              isLatest
               headline="전 선수 고유 외형 2차 확장 (분데스 · 세리에 · 리그1 849명 → 총 1,775명) & 신장 경계값 교정"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 트로피 앞에서 <strong className="text-white">Space/클릭</strong> 시 <strong className="text-amber-300">96px 대형 도트 트로피 쇼케이스</strong>가 열립니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12221' && (
-            <UpdateSheet
-              version="v12.22.1"
-              headline="구단 컬러 맞춤형 고급 매치데이 라커룸·터널 비주얼 대개편 & 스페이스바 대화 확인·넘기기"
-              sections={[
-                {
-                  title: '유럽 명문 구단 스타일 라커룸 · 스타디움 터널 리디자인',
-                  body: (
-                    <>
-                      <p>
-                        • 다크 슬레이트 벽면과 <strong className="text-emerald-300">팀 컬러 LED 코브 · 천장/피치 스포트라이트</strong>, <strong className="text-white">듀얼 5베이 오픈 라커(10칸) · 4×2 작전판 · 3×2 앰비라이트 전술 TV · 킷 트렁크</strong>로 현장감을 극대화했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">구단 엠블럼 중앙 카펫</strong>과 방향 셰브론 라이트가 흐르는 <strong className="text-amber-300">홈·원정·결승 터널 러너 및 프레스 미디어 월</strong>을 적용했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '스페이스바(Space) 대화 확인·넘기기 & 한글 IME 지원',
-                  body: (
-                    <>
-                      <p>
-                        • 대화창과 트로피 단상 팝업이 열리면 보행을 멈추고 <strong className="text-emerald-300">Space · Enter · E</strong>(한글 입력 상태 포함)로 바로 확인·넘기기를 지원합니다.
-                      </p>
-                      <p>
-                        • 상호작용 거리를 넓히고 캔버스 우측 하단에 <strong className="text-white">근접 대화 프롬프트 &amp; Space 키캡 안내</strong>를 추가했습니다.
                       </p>
                     </>
                   ),

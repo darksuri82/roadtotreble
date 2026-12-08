@@ -1,4 +1,26 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { getPlayerById } from '../../engine/dataLoader';
+import {
+  addCameraTrauma,
+  computeCameraProjection,
+  createPitchCameraState,
+  PITCH_WORLD_H,
+  PITCH_WORLD_PAD_X,
+  PITCH_WORLD_PAD_Y,
+  PITCH_WORLD_TURF_H,
+  PITCH_WORLD_TURF_W,
+  PITCH_WORLD_W,
+  pitchNormToWorldNorm,
+  resetPitchCamera,
+  stepPitchCamera,
+} from '../../engine/pitchCameraEngine';
+import {
+  drawBakedPitchSpriteFrame,
+  drawPitchFootIndicator,
+  PitchFxPool,
+  PitchSpriteSheetCache,
+  resolveAgentSpriteFrame,
+} from '../../engine/pitchPixelSprites';
 import {
   createPitchSimState,
   FIXED_DT,
@@ -9,9 +31,11 @@ import {
 } from '../../engine/pitchSimEngine';
 import type {
   PitchFinalTheme,
+  PitchFxCueId,
   PitchSimLiveMetrics,
   PitchSimState,
   PitchSimTeamInput,
+  PitchSpriteAction,
   SimVec2,
 } from '../../engine/pitchSimTypes';
 import type { ChemistryResult, FormationId, ManagerTraitId } from '../../types/game';
@@ -25,6 +49,29 @@ import type {
 } from '../../types/league';
 import type { Player } from '../../types/player';
 import type { PlayerTacticsConfig } from '../../types/tactics';
+
+export type PitchViewMode = 'tv_pixel' | 'tactical';
+export const PITCH_VIEW_MODE_STORAGE_KEY = 'rtt_pitch_view_mode';
+
+function loadSavedPitchViewMode(): PitchViewMode {
+  if (typeof window === 'undefined') return 'tv_pixel';
+  try {
+    return window.localStorage.getItem(PITCH_VIEW_MODE_STORAGE_KEY) === 'tactical'
+      ? 'tactical'
+      : 'tv_pixel';
+  } catch {
+    return 'tv_pixel';
+  }
+}
+
+function persistPitchViewMode(mode: PitchViewMode): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(PITCH_VIEW_MODE_STORAGE_KEY, mode);
+  } catch {
+    // Ignore storage quota/privacy errors
+  }
+}
 
 export interface DramaticHighlightPayload {
   key: string;
@@ -277,6 +324,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const simRef = useRef<PitchSimState | null>(null);
   const sessionKeyRef = useRef<string | null>(null);
   const accumulatorRef = useRef<number>(0);
+  const playerLookupRef = useRef<Map<string, Player>>(new Map());
+
+  const [viewMode, setViewMode] = useState<PitchViewMode>(() =>
+    loadSavedPitchViewMode(),
+  );
+  const handleChangeViewMode = (nextMode: PitchViewMode) => {
+    setViewMode(nextMode);
+    persistPitchViewMode(nextMode);
+  };
 
   const [phaseBadge, setPhaseBadge] = useState<{
     label: string;
@@ -317,6 +373,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     paused,
     speed,
     finalTheme,
+    viewMode,
   });
   useEffect(() => {
     livePropsRef.current = {
@@ -327,9 +384,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       paused,
       speed,
       finalTheme,
+      viewMode,
     };
     wakeRenderRef.current?.();
-  }, [homeClub, awayClub, phase, isFullTime, paused, speed, finalTheme]);
+  }, [homeClub, awayClub, phase, isFullTime, paused, speed, finalTheme, viewMode]);
 
   const targetsRef = useRef({
     homePossession,
@@ -419,6 +477,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     if (sessionKeyRef.current !== simSessionKey || !simRef.current) {
       sessionKeyRef.current = simSessionKey;
       accumulatorRef.current = 0;
+      playerLookupRef.current.clear();
+      for (const p of homeStarters) {
+        if (p) playerLookupRef.current.set(p.id, p);
+      }
+      for (const p of awayStarters) {
+        if (p) playerLookupRef.current.set(p.id, p);
+      }
       simRef.current = createPitchSimState({
         seed: simSeed,
         homeTeamId: homeClub.id,
@@ -446,6 +511,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         preHandledKeys,
       });
     } else {
+      for (const p of homeStarters) {
+        if (p) playerLookupRef.current.set(p.id, p);
+      }
+      for (const p of awayStarters) {
+        if (p) playerLookupRef.current.set(p.id, p);
+      }
       syncPitchSimConfig(simRef.current, {
         home: homeTeamInput,
         away: awayTeamInput,
@@ -517,9 +588,64 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let currentDpr = Math.min(window.devicePixelRatio || 1, 2);
     let pitchCacheCanvas: HTMLCanvasElement | null = null;
     let pitchCacheKey = '';
+    let worldPitchCacheCanvas: HTMLCanvasElement | null = null;
+    let worldPitchCacheTheme: PitchFinalTheme | null = null;
     let animId = 0;
     let dirty = true;
     let lastTs = performance.now();
+
+    const spriteCache = new PitchSpriteSheetCache();
+    const fxPool = new PitchFxPool();
+    const cameraState = createPitchCameraState(
+      0.5,
+      0.5,
+      livePropsRef.current.speed,
+    );
+
+    const resolvePlayerObj = (playerId: string): Player | undefined =>
+      playerLookupRef.current.get(playerId) ?? getPlayerById(playerId);
+
+    const prevAgentActions: PitchSpriteAction[] = Array.from(
+      { length: 22 },
+      () => 'idle',
+    );
+    const prevAgentFxCues: PitchFxCueId[] = Array.from(
+      { length: 22 },
+      () => 'none',
+    );
+    let prevBallFxCue: PitchFxCueId = 'none';
+    let ballFxTrailTimer = 0;
+    let prevShotTraumaSig = '';
+    let prevRevealTraumaKey = '';
+    let prevTrackedViewMode: PitchViewMode = livePropsRef.current.viewMode;
+
+    interface YSortEntry {
+      kind: 'agent' | 'ball';
+      isHome: boolean;
+      idx: number;
+      sortY: number;
+      ix: number;
+      iy: number;
+    }
+    const ySortBuffer: YSortEntry[] = Array.from({ length: 23 }, (_, i) =>
+      i < 22
+        ? {
+            kind: 'agent',
+            isHome: i < 11,
+            idx: i % 11,
+            sortY: 0,
+            ix: 0,
+            iy: 0,
+          }
+        : {
+            kind: 'ball',
+            isHome: true,
+            idx: 0,
+            sortY: 0,
+            ix: 0,
+            iy: 0,
+          },
+    );
 
     let kitSig = '';
     let cachedKitColors = {
@@ -815,6 +941,822 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       drawGoalNet('right');
     };
 
+    const drawPixelCircleOutline = (
+      wctx: CanvasRenderingContext2D,
+      cx: number,
+      cy: number,
+      radius: number,
+      color: string,
+      thickness = 1,
+      shouldPlot?: (px: number, py: number) => boolean,
+    ) => {
+      wctx.fillStyle = color;
+      const steps = Math.max(24, Math.ceil(radius * Math.PI * 2.5));
+      const plotted = new Set<number>();
+      for (let i = 0; i < steps; i += 1) {
+        const theta = (i / steps) * Math.PI * 2;
+        const px = Math.round(cx + Math.cos(theta) * radius);
+        const py = Math.round(cy + Math.sin(theta) * radius);
+        if (shouldPlot && !shouldPlot(px, py)) continue;
+        const key = py * 1024 + px;
+        if (plotted.has(key)) continue;
+        plotted.add(key);
+        wctx.fillRect(px, py, thickness, thickness);
+      }
+    };
+
+    const drawStaticPixelWorldPitch = (
+      wctx: CanvasRenderingContext2D,
+      theme: PitchFinalTheme,
+    ) => {
+      wctx.imageSmoothingEnabled = false;
+      wctx.fillStyle =
+        theme === 'ucl_final'
+          ? '#081224'
+          : theme === 'cup_final'
+            ? '#0c1219'
+            : '#0a1512';
+      wctx.fillRect(0, 0, PITCH_WORLD_W, PITCH_WORLD_H);
+
+      // Crisp dark stadium apron around turf
+      wctx.fillStyle = '#071d16';
+      wctx.fillRect(
+        PITCH_WORLD_PAD_X - 2,
+        PITCH_WORLD_PAD_Y - 2,
+        PITCH_WORLD_TURF_W + 4,
+        PITCH_WORLD_TURF_H + 4,
+      );
+
+      // 12 vertical mowed turf stripes (exact 50px integer width)
+      const stripeCount = 12;
+      const stripeW = PITCH_WORLD_TURF_W / stripeCount; // 50
+      for (let i = 0; i < stripeCount; i += 1) {
+        wctx.fillStyle = i % 2 === 0 ? '#124e35' : '#0e422c';
+        wctx.fillRect(
+          PITCH_WORLD_PAD_X + i * stripeW,
+          PITCH_WORLD_PAD_Y,
+          stripeW,
+          PITCH_WORLD_TURF_H,
+        );
+      }
+
+      // Subtle deterministic turf pixel blades (low contrast)
+      for (let y = PITCH_WORLD_PAD_Y + 6; y < PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H - 4; y += 14) {
+        for (let x = PITCH_WORLD_PAD_X + 8; x < PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 6; x += 18) {
+          const h = ((x * 37 + y * 17) >>> 0) % 7;
+          if (h < 2) {
+            wctx.fillStyle = h === 0 ? '#16583c' : '#0b3926';
+            wctx.fillRect(x + (h * 3), y + (h * 2), 2, 1);
+          }
+        }
+      }
+
+      // Faint pixel tactical reference thirds/half-spaces
+      wctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      for (const tx of [1 / 3, 2 / 3]) {
+        const lx = Math.round(PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W * tx);
+        for (let py = PITCH_WORLD_PAD_Y + 4; py < PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H - 4; py += 10) {
+          wctx.fillRect(lx, py, 1, 4);
+        }
+      }
+      for (const ty of [0.22, 0.78]) {
+        const ly = Math.round(PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H * ty);
+        for (let px = PITCH_WORLD_PAD_X + 4; px < PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 4; px += 10) {
+          wctx.fillRect(px, ly, 4, 1);
+        }
+      }
+
+      const lineColor =
+        theme !== 'none'
+          ? 'rgba(248, 250, 252, 0.62)'
+          : 'rgba(241, 245, 249, 0.54)';
+      wctx.fillStyle = lineColor;
+
+      const drawPixelRectOutline = (
+        rx: number,
+        ry: number,
+        rw: number,
+        rh: number,
+        t = 2,
+      ) => {
+        wctx.fillRect(rx, ry, rw, t);
+        wctx.fillRect(rx, ry + rh - t, rw, t);
+        wctx.fillRect(rx, ry, t, rh);
+        wctx.fillRect(rx + rw - t, ry, t, rh);
+      };
+
+      // Outer pitch lines & halfway line
+      drawPixelRectOutline(
+        PITCH_WORLD_PAD_X,
+        PITCH_WORLD_PAD_Y,
+        PITCH_WORLD_TURF_W,
+        PITCH_WORLD_TURF_H,
+        2,
+      );
+      const midX = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W / 2;
+      const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
+      wctx.fillRect(midX - 1, PITCH_WORLD_PAD_Y, 2, PITCH_WORLD_TURF_H);
+
+      // Center circle & spot
+      const centerR = 56;
+      drawPixelCircleOutline(wctx, midX, midY, centerR, lineColor, 2);
+      if (theme !== 'none') {
+        drawPixelCircleOutline(
+          wctx,
+          midX,
+          midY,
+          centerR - 4,
+          theme === 'ucl_final'
+            ? 'rgba(251, 191, 36, 0.36)'
+            : 'rgba(245, 158, 11, 0.32)',
+          1,
+        );
+      }
+      wctx.fillStyle = lineColor;
+      wctx.fillRect(midX - 2, midY - 2, 4, 4);
+
+      // Penalty boxes & 6-yard boxes
+      const penW = 94;
+      const penH = 216;
+      const sixW = 34;
+      const sixH = 100;
+      const leftPenX = PITCH_WORLD_PAD_X;
+      const rightPenX = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - penW;
+      const penTop = midY - Math.floor(penH / 2);
+      const sixTop = midY - Math.floor(sixH / 2);
+
+      drawPixelRectOutline(leftPenX, penTop, penW, penH, 2);
+      drawPixelRectOutline(leftPenX, sixTop, sixW, sixH, 2);
+      drawPixelRectOutline(rightPenX, penTop, penW, penH, 2);
+      drawPixelRectOutline(
+        PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - sixW,
+        sixTop,
+        sixW,
+        sixH,
+        2,
+      );
+
+      // Penalty spots & pixel arcs
+      const leftSpotX = PITCH_WORLD_PAD_X + 66;
+      const rightSpotX = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 66;
+      wctx.fillRect(leftSpotX - 2, midY - 2, 4, 4);
+      wctx.fillRect(rightSpotX - 2, midY - 2, 4, 4);
+      drawPixelCircleOutline(
+        wctx,
+        leftSpotX,
+        midY,
+        42,
+        lineColor,
+        2,
+        (px) => px >= leftPenX + penW,
+      );
+      drawPixelCircleOutline(
+        wctx,
+        rightSpotX,
+        midY,
+        42,
+        lineColor,
+        2,
+        (px) => px <= rightPenX,
+      );
+
+      // Corner arcs
+      const cornerR = 10;
+      const x0 = PITCH_WORLD_PAD_X;
+      const y0 = PITCH_WORLD_PAD_Y;
+      const x1 = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 1;
+      const y1 = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H - 1;
+      drawPixelCircleOutline(
+        wctx,
+        x0,
+        y0,
+        cornerR,
+        lineColor,
+        2,
+        (px, py) => px >= x0 && py >= y0,
+      );
+      drawPixelCircleOutline(
+        wctx,
+        x1,
+        y0,
+        cornerR,
+        lineColor,
+        2,
+        (px, py) => px <= x1 && py >= y0,
+      );
+      drawPixelCircleOutline(
+        wctx,
+        x0,
+        y1,
+        cornerR,
+        lineColor,
+        2,
+        (px, py) => px >= x0 && py <= y1,
+      );
+      drawPixelCircleOutline(
+        wctx,
+        x1,
+        y1,
+        cornerR,
+        lineColor,
+        2,
+        (px, py) => px <= x1 && py <= y1,
+      );
+
+      // Pixel goalposts (crisp #f8fafc + #141016 shadow)
+      const goalTop = midY - 38;
+      const goalBot = midY + 38;
+      const postPositions = [
+        [PITCH_WORLD_PAD_X - 2, goalTop - 2],
+        [PITCH_WORLD_PAD_X - 2, goalBot - 1],
+        [PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 2, goalTop - 2],
+        [PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 2, goalBot - 1],
+      ];
+      for (const [gx, gy] of postPositions) {
+        wctx.fillStyle = '#141016';
+        wctx.fillRect(gx - 1, gy - 1, 6, 6);
+        wctx.fillStyle = '#f8fafc';
+        wctx.fillRect(gx, gy, 4, 4);
+      }
+
+      // Championship final restrained gold corner brackets
+      if (theme !== 'none') {
+        const bracketLen = 18;
+        const inset = 6;
+        wctx.fillStyle =
+          theme === 'ucl_final'
+            ? 'rgba(251, 191, 36, 0.72)'
+            : 'rgba(245, 158, 11, 0.65)';
+        wctx.fillRect(inset, inset, bracketLen, 2);
+        wctx.fillRect(inset, inset, 2, bracketLen);
+        wctx.fillRect(PITCH_WORLD_W - inset - bracketLen, inset, bracketLen, 2);
+        wctx.fillRect(PITCH_WORLD_W - inset - 2, inset, 2, bracketLen);
+        wctx.fillRect(inset, PITCH_WORLD_H - inset - 2, bracketLen, 2);
+        wctx.fillRect(inset, PITCH_WORLD_H - inset - bracketLen, 2, bracketLen);
+        wctx.fillRect(
+          PITCH_WORLD_W - inset - bracketLen,
+          PITCH_WORLD_H - inset - 2,
+          bracketLen,
+          2,
+        );
+        wctx.fillRect(
+          PITCH_WORLD_W - inset - 2,
+          PITCH_WORLD_H - inset - bracketLen,
+          2,
+          bracketLen,
+        );
+      }
+    };
+
+    const ensureWorldPitchBuffer = (theme: PitchFinalTheme) => {
+      if (!worldPitchCacheCanvas || worldPitchCacheTheme !== theme) {
+        if (!worldPitchCacheCanvas) {
+          worldPitchCacheCanvas = document.createElement('canvas');
+        }
+        worldPitchCacheCanvas.width = PITCH_WORLD_W;
+        worldPitchCacheCanvas.height = PITCH_WORLD_H;
+        const wctx = worldPitchCacheCanvas.getContext('2d');
+        if (wctx) {
+          drawStaticPixelWorldPitch(wctx, theme);
+          worldPitchCacheTheme = theme;
+        }
+      }
+      return worldPitchCacheCanvas;
+    };
+
+    const drawPixelGoalNets = (
+      pctx: CanvasRenderingContext2D,
+      proj: ReturnType<typeof computeCameraProjection>,
+      goalRipple: { side: 'left' | 'right'; intensity: number } | null,
+    ) => {
+      const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
+      const goalTop = midY - 38;
+      const goalH = 76;
+      const goalD = 14;
+
+      const renderSide = (side: 'left' | 'right') => {
+        const isRippling = goalRipple && goalRipple.side === side;
+        const rippleOffset = isRippling
+          ? Math.sin(goalRipple.intensity * Math.PI * 6) * 4 * goalRipple.intensity
+          : 0;
+        const wx =
+          side === 'left'
+            ? PITCH_WORLD_PAD_X - goalD - Math.max(0, rippleOffset)
+            : PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W;
+        const ww = goalD + Math.abs(rippleOffset);
+        const topLeft = proj.worldToScreen(wx, goalTop);
+        const sx = Math.round(topLeft.x);
+        const sy = Math.round(topLeft.y);
+        const sw = Math.max(4, Math.round(ww * proj.pixelScale));
+        const sh = Math.max(12, Math.round(goalH * proj.pixelScale));
+
+        pctx.save();
+        pctx.fillStyle = isRippling
+          ? 'rgba(251, 191, 36, 0.24)'
+          : 'rgba(248, 250, 252, 0.08)';
+        pctx.fillRect(sx, sy, sw, sh);
+
+        pctx.fillStyle = isRippling
+          ? 'rgba(251, 191, 36, 0.92)'
+          : 'rgba(226, 232, 240, 0.65)';
+        const frameT = Math.max(1, Math.round(1.5 * proj.pixelScale));
+        pctx.fillRect(sx, sy, sw, frameT);
+        pctx.fillRect(sx, sy + sh - frameT, sw, frameT);
+        pctx.fillRect(side === 'left' ? sx : sx + sw - frameT, sy, frameT, sh);
+
+        pctx.fillStyle = isRippling
+          ? 'rgba(254, 240, 138, 0.35)'
+          : 'rgba(248, 250, 252, 0.18)';
+        for (let r = 1; r <= 5; r += 1) {
+          const ny = sy + Math.round((sh * r) / 6);
+          pctx.fillRect(sx, ny, sw, 1);
+        }
+        for (let c = 1; c <= 2; c += 1) {
+          const nx = sx + Math.round((sw * c) / 3);
+          pctx.fillRect(nx, sy, 1, sh);
+        }
+        pctx.restore();
+      };
+
+      renderSide('left');
+      renderSide('right');
+    };
+
+    const drawPixelFootball = (
+      pctx: CanvasRenderingContext2D,
+      cx: number,
+      cy: number,
+      bz: number,
+      ballScale: number,
+      spinPhase: number,
+    ) => {
+      const r = Math.max(2, Math.round(2.8 * ballScale * (1 + bz * 0.22)));
+      const innerR = Math.max(1, r - 1);
+      const px = Math.round(cx);
+      const py = Math.round(cy);
+
+      // 1px #141016 pixel octagon outline
+      pctx.fillStyle = '#141016';
+      pctx.fillRect(px - r + 1, py - r, r * 2 - 2, r * 2);
+      pctx.fillRect(px - r, py - r + 1, r * 2, r * 2 - 2);
+
+      // Crisp white sphere core inset by 1px
+      pctx.fillStyle = '#f8fafc';
+      if (innerR <= 1) {
+        pctx.fillRect(px - 1, py - 1, 2, 2);
+      } else {
+        pctx.fillRect(px - innerR + 1, py - innerR, innerR * 2 - 2, innerR * 2);
+        pctx.fillRect(px - innerR, py - innerR + 1, innerR * 2, innerR * 2 - 2);
+
+        // Bottom-right cel shade pixel(s)
+        pctx.fillStyle = '#cbd5e1';
+        pctx.fillRect(px, py + innerR - 1, innerR - 1, 1);
+        pctx.fillRect(px + innerR - 1, py, 1, innerR - 1);
+      }
+
+      // Subtle animated pentagon patch pixel
+      const patchSz = Math.max(1, Math.round(r * 0.35));
+      const orbit = Math.max(0.5, (innerR - patchSz) * 0.7);
+      const patchX = px - Math.floor(patchSz / 2) + Math.round(Math.cos(spinPhase) * orbit);
+      const patchY = py - Math.floor(patchSz / 2) + Math.round(Math.sin(spinPhase) * orbit);
+      pctx.fillStyle = '#1e293b';
+      pctx.fillRect(patchX, patchY, patchSz, patchSz);
+    };
+
+    const drawTacticalRadar = (
+      rctx: CanvasRenderingContext2D,
+      viewW: number,
+      viewH: number,
+      sim: PitchSimState,
+      proj: ReturnType<typeof computeCameraProjection>,
+      alpha: number,
+      homeFill: string,
+      awayFill: string,
+    ) => {
+      const isCompact = viewW < 480;
+      const radarW = isCompact ? 96 : 136;
+      const radarH = isCompact ? 58 : 80;
+      const rx = Math.round((viewW - radarW) / 2);
+      const ry = Math.round(viewH - radarH - 6);
+      const pad = isCompact ? 4 : 5;
+      const px0 = rx + pad;
+      const py0 = ry + pad;
+      const pwR = radarW - pad * 2;
+      const phR = radarH - pad * 2;
+
+      rctx.save();
+      rctx.fillStyle = 'rgba(9, 13, 22, 0.72)';
+      rctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      rctx.lineWidth = 1;
+      rctx.beginPath();
+      rctx.roundRect(rx, ry, radarW, radarH, 5);
+      rctx.fill();
+      rctx.stroke();
+
+      // Pitch markings
+      rctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+      rctx.lineWidth = 1;
+      rctx.strokeRect(px0 + 0.5, py0 + 0.5, pwR - 1, phR - 1);
+      rctx.beginPath();
+      rctx.moveTo(px0 + pwR * 0.5, py0);
+      rctx.lineTo(px0 + pwR * 0.5, py0 + phR);
+      rctx.stroke();
+      rctx.beginPath();
+      rctx.arc(px0 + pwR * 0.5, py0 + phR * 0.5, Math.max(4, phR * 0.16), 0, Math.PI * 2);
+      rctx.stroke();
+
+      const penW = pwR * 0.155;
+      const penH = phR * 0.56;
+      rctx.strokeRect(px0 + 0.5, py0 + (phR - penH) / 2, penW, penH);
+      rctx.strokeRect(px0 + pwR - penW - 0.5, py0 + (phR - penH) / 2, penW, penH);
+
+      // TV Camera viewport frame
+      const vx = px0 + proj.viewMinPitchX * pwR;
+      const vy = py0 + proj.viewMinPitchY * phR;
+      const vw = Math.max(4, (proj.viewMaxPitchX - proj.viewMinPitchX) * pwR);
+      const vh = Math.max(4, (proj.viewMaxPitchY - proj.viewMinPitchY) * phR);
+      rctx.fillStyle = 'rgba(52, 211, 153, 0.08)';
+      rctx.strokeStyle = 'rgba(248, 250, 252, 0.58)';
+      rctx.lineWidth = 1;
+      rctx.fillRect(vx, vy, vw, vh);
+      rctx.strokeRect(vx, vy, vw, vh);
+
+      // 22 players
+      const dotR = isCompact ? 1.9 : 2.4;
+      const drawRadarDot = (
+        agents: PitchSimState['homeAgents'],
+        teamColor: string,
+      ) => {
+        for (let i = 0; i < agents.length; i += 1) {
+          const a = agents[i];
+          const ax = lerp(a.prevX, a.x, alpha);
+          const ay = lerp(a.prevY, a.y, alpha);
+          const dx = px0 + ax * pwR;
+          const dy = py0 + ay * phR;
+          rctx.fillStyle = i === 0 ? '#facc15' : teamColor;
+          rctx.strokeStyle = '#090d16';
+          rctx.lineWidth = 0.8;
+          rctx.beginPath();
+          rctx.arc(dx, dy, dotR, 0, Math.PI * 2);
+          rctx.fill();
+          rctx.stroke();
+        }
+      };
+      drawRadarDot(sim.homeAgents, homeFill);
+      drawRadarDot(sim.awayAgents, awayFill);
+
+      // Ball dot
+      const bx = lerp(sim.ball.prevX, sim.ball.x, alpha);
+      const by = lerp(sim.ball.prevY, sim.ball.y, alpha);
+      rctx.fillStyle = '#ffffff';
+      rctx.strokeStyle = '#090d16';
+      rctx.lineWidth = 1;
+      rctx.beginPath();
+      rctx.arc(px0 + bx * pwR, py0 + by * phR, isCompact ? 2.4 : 2.9, 0, Math.PI * 2);
+      rctx.fill();
+      rctx.stroke();
+
+      rctx.restore();
+    };
+
+    const syncEdgeTrackersToSim = (sim: PitchSimState) => {
+      for (let i = 0; i < 11; i += 1) {
+        const ha = sim.homeAgents[i];
+        const aa = sim.awayAgents[i];
+        prevAgentActions[i] = ha.spriteAction;
+        prevAgentActions[11 + i] = aa.spriteAction;
+        prevAgentFxCues[i] = ha.fxCue;
+        prevAgentFxCues[11 + i] = aa.fxCue;
+      }
+      prevBallFxCue = sim.ball.fxCue;
+      prevShotTraumaSig = sim.director
+        ? `${sim.director.key}:${sim.director.stage}:${sim.director.shotStyle ?? ''}`
+        : '';
+      prevRevealTraumaKey =
+        sim.director?.stage === 'reveal'
+          ? `${sim.director.key}:${sim.director.outcome}`
+          : '';
+    };
+
+    const processPixelEffectsAndTrauma = (
+      sim: PitchSimState,
+      stepDt: number,
+      curSpeed: 1 | 2 | 4,
+    ) => {
+      if (curSpeed === 4) {
+        fxPool.clear();
+        cameraState.trauma = 0;
+        syncEdgeTrackersToSim(sim);
+        return;
+      }
+
+      for (let i = 0; i < 11; i += 1) {
+        const hAgent = sim.homeAgents[i];
+        const aAgent = sim.awayAgents[i];
+        const agentsPair: [typeof hAgent, number] = [hAgent, i];
+        const awayPair: [typeof aAgent, number] = [aAgent, 11 + i];
+
+        for (const [ag, flatIdx] of [agentsPair, awayPair] as const) {
+          if (ag.spriteAction !== prevAgentActions[flatIdx]) {
+            if (ag.spriteAction === 'slide_tackle') {
+              fxPool.spawn({
+                kind: 'skid_mark',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.heading,
+                speedMult: curSpeed,
+              });
+              fxPool.spawn({
+                kind: 'dust_burst',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.heading,
+                speedMult: curSpeed,
+              });
+            } else if (ag.spriteAction === 'kick') {
+              fxPool.spawn({
+                kind: 'dust_burst',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.facingAngle,
+                count: 2,
+                speedMult: curSpeed,
+              });
+            }
+            prevAgentActions[flatIdx] = ag.spriteAction;
+          }
+
+          if (ag.fxCue !== prevAgentFxCues[flatIdx]) {
+            if (ag.fxCue !== 'none') {
+              fxPool.spawnFromCue(ag.fxCue, {
+                x: ag.x,
+                y: ag.y,
+                angle: ag.facingAngle,
+                speedMult: curSpeed,
+              });
+            }
+            prevAgentFxCues[flatIdx] = ag.fxCue;
+          }
+        }
+      }
+
+      ballFxTrailTimer = Math.max(0, ballFxTrailTimer - stepDt);
+      const ballSpeedAngle = Math.atan2(sim.ball.vy, sim.ball.vx);
+      if (sim.ball.fxCue !== prevBallFxCue) {
+        if (sim.ball.fxCue !== 'none') {
+          fxPool.spawnFromCue(sim.ball.fxCue, {
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: sim.ball.z,
+            angle: ballSpeedAngle,
+            speedMult: curSpeed,
+          });
+          ballFxTrailTimer = 0.065;
+          if (
+            sim.ball.flightType === 'shot' &&
+            (sim.ball.shotStyle === 'power_drive' ||
+              sim.ball.shotStyle === 'knuckleball' ||
+              sim.ball.shotStyle === 'first_time_volley')
+          ) {
+            addCameraTrauma(cameraState, 0.36, curSpeed);
+          }
+        }
+        prevBallFxCue = sim.ball.fxCue;
+      } else if (
+        sim.ball.fxCue !== 'none' &&
+        sim.ball.ownerIdx === null &&
+        ballFxTrailTimer <= 0
+      ) {
+        fxPool.spawnFromCue(sim.ball.fxCue, {
+          x: sim.ball.x,
+          y: sim.ball.y,
+          z: sim.ball.z,
+          angle: ballSpeedAngle,
+          count: 1,
+          speedMult: curSpeed,
+        });
+        ballFxTrailTimer = 0.065;
+      }
+
+      const shotSig = sim.director
+        ? `${sim.director.key}:${sim.director.stage}:${sim.director.shotStyle ?? ''}`
+        : '';
+      if (shotSig !== prevShotTraumaSig) {
+        prevShotTraumaSig = shotSig;
+        if (
+          sim.director?.stage === 'shot_flight' &&
+          (sim.director.shotStyle === 'power_drive' ||
+            sim.director.shotStyle === 'knuckleball' ||
+            sim.director.shotStyle === 'first_time_volley')
+        ) {
+          addCameraTrauma(cameraState, 0.42, curSpeed);
+        }
+      }
+
+      const revealKey =
+        sim.director?.stage === 'reveal'
+          ? `${sim.director.key}:${sim.director.outcome}`
+          : '';
+      if (revealKey && revealKey !== prevRevealTraumaKey) {
+        prevRevealTraumaKey = revealKey;
+        if (sim.director?.outcome === 'woodwork') {
+          addCameraTrauma(cameraState, 0.72, curSpeed);
+        } else if (sim.director?.outcome === 'goal') {
+          addCameraTrauma(cameraState, 0.85, curSpeed);
+        }
+      } else if (!revealKey) {
+        prevRevealTraumaKey = '';
+      }
+    };
+
+    const drawDirectorBanners = (
+      bctx: CanvasRenderingContext2D,
+      viewW: number,
+      viewH: number,
+      padYTop: number,
+      sim: PitchSimState,
+      hClub: Club,
+      aClub: Club,
+      varLinePxX: number | null,
+      varLineTopPxY: number,
+      varLineBotPxY: number,
+    ) => {
+      const dirCue = sim.director;
+      if (!dirCue) return;
+      const patternLabel =
+        ROUTE_BADGE_LABELS[dirCue.attackRoute] ||
+        PATTERN_BADGE_LABELS[dirCue.pattern];
+      const teamShort = dirCue.isHomeAttack ? hClub.shortName : aClub.shortName;
+
+      if (dirCue.stage === 'reveal') {
+        const t = Math.min(1, dirCue.stageTimer / Math.max(0.1, dirCue.stageDuration));
+        const fadeAlpha = t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+
+        if (dirCue.outcome === 'goal') {
+          bctx.save();
+          bctx.globalAlpha = fadeAlpha;
+          const bw = Math.min(viewW * 0.80, 320);
+          const bh = dirCue.event.assistName ? 58 : 48;
+          const bLeft = (viewW - bw) / 2;
+          const bTop = (viewH - bh) / 2;
+
+          bctx.fillStyle = 'rgba(11, 16, 24, 0.94)';
+          bctx.strokeStyle = '#fbbf24';
+          bctx.lineWidth = 1.8;
+          bctx.beginPath();
+          bctx.roundRect(bLeft, bTop, bw, bh, 10);
+          bctx.fill();
+          bctx.stroke();
+
+          bctx.fillStyle = '#fbbf24';
+          bctx.font = '800 12px system-ui, sans-serif';
+          bctx.textAlign = 'center';
+          bctx.textBaseline = 'middle';
+          bctx.fillText(
+            `GOAL · ${teamShort} ${dirCue.event.minute}' (${patternLabel})`,
+            viewW / 2,
+            bTop + 15,
+          );
+
+          bctx.fillStyle = '#ffffff';
+          bctx.font = '800 13px system-ui, sans-serif';
+          bctx.fillText(
+            dirCue.event.scorerName ?? teamShort,
+            viewW / 2,
+            bTop + (dirCue.event.assistName ? 33 : 34),
+          );
+
+          if (dirCue.event.assistName) {
+            bctx.fillStyle = '#94a3b8';
+            bctx.font = '600 10px system-ui, sans-serif';
+            bctx.fillText(`도움: ${dirCue.event.assistName}`, viewW / 2, bTop + 48);
+          }
+          bctx.restore();
+        } else if (dirCue.outcome === 'var_offside') {
+          if (t >= 0.25) {
+            if (varLinePxX !== null) {
+              bctx.save();
+              bctx.globalAlpha = fadeAlpha * 0.9;
+              bctx.strokeStyle = '#ef4444';
+              bctx.lineWidth = 2;
+              bctx.setLineDash([6, 4]);
+              bctx.beginPath();
+              bctx.moveTo(varLinePxX, varLineTopPxY);
+              bctx.lineTo(varLinePxX, varLineBotPxY);
+              bctx.stroke();
+              bctx.restore();
+            }
+
+            bctx.save();
+            bctx.globalAlpha = fadeAlpha;
+            const bw = Math.min(viewW * 0.80, 320);
+            const bh = 52;
+            const bLeft = (viewW - bw) / 2;
+            const bTop = (viewH - bh) / 2;
+
+            bctx.fillStyle = 'rgba(20, 12, 34, 0.95)';
+            bctx.strokeStyle = '#c084fc';
+            bctx.lineWidth = 1.8;
+            bctx.beginPath();
+            bctx.roundRect(bLeft, bTop, bw, bh, 10);
+            bctx.fill();
+            bctx.stroke();
+
+            bctx.fillStyle = '#e9d5ff';
+            bctx.font = '800 11px system-ui, sans-serif';
+            bctx.textAlign = 'center';
+            bctx.textBaseline = 'middle';
+            bctx.fillText(
+              `VAR 판독 · ${teamShort} ${dirCue.event.minute}'`,
+              viewW / 2,
+              bTop + 16,
+            );
+            bctx.fillStyle = '#fb7185';
+            bctx.font = '800 12px system-ui, sans-serif';
+            bctx.fillText(
+              `오프사이드 · ${dirCue.event.scorerName ?? teamShort} 득점 취소`,
+              viewW / 2,
+              bTop + 36,
+            );
+            bctx.restore();
+          }
+        } else {
+          const pillText =
+            dirCue.outcome === 'save'
+              ? dirCue.pattern === 'penalty_kick'
+                ? 'PK 슈퍼 세이브'
+                : `슈퍼 세이브 · ${patternLabel}`
+              : dirCue.outcome === 'woodwork'
+                ? `골대 강타 · ${patternLabel}`
+                : dirCue.outcome === 'blocked'
+                  ? `수비 육탄 블록 · ${patternLabel}`
+                  : dirCue.pattern === 'penalty_kick'
+                    ? 'PK 실축'
+                    : `간발의 빗나감 · ${patternLabel}`;
+          const pillBorder =
+            dirCue.outcome === 'save'
+              ? '#38bdf8'
+              : dirCue.outcome === 'woodwork'
+                ? '#fb923c'
+                : dirCue.outcome === 'blocked'
+                  ? '#f59e0b'
+                  : '#64748b';
+          const pillColor =
+            dirCue.outcome === 'save'
+              ? '#bae6fd'
+              : dirCue.outcome === 'woodwork'
+                ? '#fed7aa'
+                : dirCue.outcome === 'blocked'
+                  ? '#fde68a'
+                  : '#cbd5e1';
+
+          bctx.save();
+          bctx.globalAlpha = fadeAlpha;
+          const bw = Math.min(viewW * 0.78, 270);
+          const bh = 26;
+          const bLeft = (viewW - bw) / 2;
+          const bTop = padYTop + 7;
+          bctx.fillStyle = 'rgba(11, 16, 24, 0.90)';
+          bctx.strokeStyle = pillBorder;
+          bctx.lineWidth = 1.4;
+          bctx.beginPath();
+          bctx.roundRect(bLeft, bTop, bw, bh, 999);
+          bctx.fill();
+          bctx.stroke();
+
+          bctx.fillStyle = pillColor;
+          bctx.font = '700 11px system-ui, sans-serif';
+          bctx.textAlign = 'center';
+          bctx.textBaseline = 'middle';
+          bctx.fillText(pillText, viewW / 2, bTop + bh / 2 + 0.5);
+          bctx.restore();
+        }
+      } else if (dirCue.stage === 'set_piece_setup' || dirCue.stage === 'shot_flight') {
+        bctx.save();
+        const bw = Math.min(viewW * 0.76, 250);
+        const bh = 24;
+        const bLeft = (viewW - bw) / 2;
+        const bTop = padYTop + 7;
+        bctx.fillStyle = 'rgba(11, 16, 24, 0.88)';
+        bctx.strokeStyle =
+          dirCue.stage === 'set_piece_setup'
+            ? 'rgba(56, 189, 248, 0.72)'
+            : 'rgba(251, 191, 36, 0.75)';
+        bctx.lineWidth = 1.3;
+        bctx.beginPath();
+        bctx.roundRect(bLeft, bTop, bw, bh, 999);
+        bctx.fill();
+        bctx.stroke();
+
+        bctx.fillStyle = dirCue.stage === 'set_piece_setup' ? '#bae6fd' : '#fef08a';
+        bctx.font = '700 10.5px system-ui, sans-serif';
+        bctx.textAlign = 'center';
+        bctx.textBaseline = 'middle';
+        bctx.fillText(`${teamShort} · ${patternLabel}`, viewW / 2, bTop + bh / 2 + 0.5);
+        bctx.restore();
+      }
+    };
+
     const renderFrame = (now: number) => {
       animId = 0;
       const sim = simRef.current;
@@ -833,6 +1775,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         for (const preKey of sim.revealedEventKeys) {
           emittedReveals.add(preKey);
         }
+        spriteCache.dispose();
+        fxPool.clear();
+        resetPitchCamera(cameraState, 0.5, 0.5, livePropsRef.current.speed);
+        syncEdgeTrackersToSim(sim);
         dirty = true;
       }
 
@@ -848,7 +1794,20 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         paused: curPaused,
         speed: curSpeed,
         finalTheme: curFinalTheme,
+        viewMode: curViewMode,
       } = livePropsRef.current;
+
+      if (curViewMode !== prevTrackedViewMode) {
+        prevTrackedViewMode = curViewMode;
+        if (curViewMode === 'tv_pixel') {
+          const bWorld = pitchNormToWorldNorm(sim.ball.x, sim.ball.y);
+          resetPitchCamera(cameraState, bWorld.x, bWorld.y, curSpeed);
+          fxPool.clear();
+          syncEdgeTrackersToSim(sim);
+        } else {
+          fxPool.clear();
+        }
+      }
 
       const isLiveRunning =
         (curPhase === 'first_half' || curPhase === 'second_half') &&
@@ -870,6 +1829,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           stepPitchSim(sim, FIXED_DT);
           accumulatorRef.current -= FIXED_DT;
           safetySteps += 1;
+
+          if (curViewMode === 'tv_pixel') {
+            processPixelEffectsAndTrauma(sim, FIXED_DT, curSpeed);
+          }
 
           // Emit exact-frame event reveals (zero spoilers before impact, zero missed reveals)
           if (sim.director && sim.director.revealed && !emittedReveals.has(sim.director.key)) {
@@ -949,102 +1912,6 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         ? Math.max(0, Math.min(1, accumulatorRef.current / FIXED_DT))
         : 1;
 
-      const padX = Math.max(14, width * 0.032);
-      const padY = Math.max(10, height * 0.05);
-      const pw = width - padX * 2;
-      const ph = height - padY * 2;
-      const toPx = (pt: SimVec2): SimVec2 => ({
-        x: padX + pt.x * pw,
-        y: padY + pt.y * ph,
-      });
-
-      drawPitchSurface(ctx, width, height, padX, padY, sim.goalRipple, curFinalTheme);
-
-      // Subtle vignette only during active shot flight
-      const inShotFlight = sim.director?.stage === 'shot_flight';
-      if (inShotFlight) {
-        const bx = lerp(sim.ball.prevX, sim.ball.x, alpha);
-        const by = lerp(sim.ball.prevY, sim.ball.y, alpha);
-        const bpV = toPx({ x: bx, y: by });
-        const grad = ctx.createRadialGradient(
-          bpV.x,
-          bpV.y,
-          Math.min(pw, ph) * 0.22,
-          bpV.x,
-          bpV.y,
-          Math.max(pw, ph) * 0.78,
-        );
-        grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
-        grad.addColorStop(1, 'rgba(2, 6, 23, 0.30)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(0, 0, width, height);
-      }
-
-      if (sim.pitchFlashAlpha > 0.01) {
-        ctx.fillStyle = `rgba(251, 191, 36, ${sim.pitchFlashAlpha})`;
-        ctx.fillRect(padX, padY, pw, ph);
-      }
-
-      // Restrained tactical run indicators (Third-Man Run & penetrating sprints)
-      for (const ind of sim.runIndicators) {
-        const p0 = toPx(ind.from);
-        const p1 = toPx(ind.to);
-        const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
-        ctx.save();
-        ctx.strokeStyle = ind.color;
-        ctx.globalAlpha = ind.alpha * 0.75;
-        ctx.lineWidth = ind.isThirdMan ? 1.7 : 1.25;
-        ctx.setLineDash([4, 4]);
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.lineTo(p1.x, p1.y);
-        ctx.stroke();
-        // Minimal arrowhead
-        ctx.setLineDash([]);
-        ctx.beginPath();
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(
-          p1.x - Math.cos(angle - 0.5) * 5.5,
-          p1.y - Math.sin(angle - 0.5) * 5.5,
-        );
-        ctx.moveTo(p1.x, p1.y);
-        ctx.lineTo(
-          p1.x - Math.cos(angle + 0.5) * 5.5,
-          p1.y - Math.sin(angle + 0.5) * 5.5,
-        );
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      // Thin pass/shot curve arc guide
-      if (sim.passArc && sim.passArc.alpha > 0.03) {
-        const p0 = toPx(sim.passArc.p0);
-        const p1 = toPx(sim.passArc.p1);
-        const p2 = toPx(sim.passArc.p2);
-        ctx.save();
-        ctx.strokeStyle = sim.passArc.color;
-        ctx.globalAlpha = sim.passArc.alpha;
-        ctx.lineWidth = 1.8;
-        ctx.setLineDash([5, 4]);
-        ctx.beginPath();
-        ctx.moveTo(p0.x, p0.y);
-        ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
-        ctx.stroke();
-        ctx.restore();
-      }
-
-      if (sim.impactRing && sim.impactRing.alpha > 0.02) {
-        const ip = toPx({ x: sim.impactRing.x, y: sim.impactRing.y });
-        ctx.save();
-        ctx.strokeStyle = sim.impactRing.color;
-        ctx.globalAlpha = sim.impactRing.alpha;
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.arc(ip.x, ip.y, 9 + (1 - sim.impactRing.alpha) * 16, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-
       // Team kit contrast guard (cached per club color signature)
       const nextKitSig = `${hClub.primaryColor}|${hClub.secondaryColor ?? ''}|${aClub.primaryColor}|${aClub.secondaryColor ?? ''}`;
       if (kitSig !== nextKitSig) {
@@ -1073,93 +1940,157 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       const { homeFill, homeStroke, homeText, awayFill, awayStroke, awayText } =
         cachedKitColors;
 
-      const markerR = Math.max(7.2, Math.min(10.2, width / 68));
-      const shirtFont = `700 ${Math.round(markerR * 1.0)}px system-ui, sans-serif`;
+      const inShotFlight = sim.director?.stage === 'shot_flight';
+      const bx = lerp(sim.ball.prevX, sim.ball.x, alpha);
+      const by = lerp(sim.ball.prevY, sim.ball.y, alpha);
+      const bz = lerp(sim.ball.prevZ, sim.ball.z, alpha);
 
-      // v10.3.0: Subtle amber man-marking tether & target highlight on 2D pitch
-      const drawManMarkLink = (
-        markingHome: boolean,
-        manMark: { markerPlayerId: string; targetPlayerId: string } | null | undefined,
-      ) => {
-        if (!manMark) return;
-        const markers = markingHome ? sim.homeAgents : sim.awayAgents;
-        const targets = markingHome ? sim.awayAgents : sim.homeAgents;
-        const mAgent = markers.find(
-          (a) => a.profile.playerId === manMark.markerPlayerId,
-        );
-        const tAgent = targets.find(
-          (a) => a.profile.playerId === manMark.targetPlayerId,
-        );
-        if (!mAgent || !tAgent) return;
-        const mp = toPx({
-          x: lerp(mAgent.prevX, mAgent.x, alpha),
-          y: lerp(mAgent.prevY, mAgent.y, alpha),
+      if (curViewMode === 'tv_pixel') {
+        // ====================================================================
+        // TV BROADCAST PIXEL VIEW (World Pass + Screen-Space HUD Pass)
+        // ====================================================================
+        ctx.imageSmoothingEnabled = false;
+
+        if (curSpeed !== 4) {
+          fxPool.step(isLiveRunning ? frameDelta : 0);
+        }
+
+        const ballWorldTarget = pitchNormToWorldNorm(bx, by);
+        let framingPitchX: number | null = null;
+        let framingPitchY: number | null = null;
+        if (sim.director?.stage === 'set_piece_setup') {
+          if (sim.director.setPieceSpot) {
+            const spDist = Math.hypot(
+              bx - sim.director.setPieceSpot.x,
+              by - sim.director.setPieceSpot.y,
+            );
+            if (spDist > 0.05) {
+              framingPitchX = sim.director.setPieceSpot.x;
+              framingPitchY = sim.director.setPieceSpot.y;
+            } else {
+              framingPitchX = sim.director.isHomeAttack ? 0.96 : 0.04;
+              framingPitchY = 0.5;
+            }
+          } else {
+            framingPitchX = sim.director.isHomeAttack ? 0.96 : 0.04;
+            framingPitchY = 0.5;
+          }
+        } else if (sim.director?.stage === 'shot_flight') {
+          framingPitchX = sim.director.shotEnd.x;
+          framingPitchY = sim.director.shotEnd.y;
+        }
+        const framingWorld =
+          framingPitchX !== null && framingPitchY !== null
+            ? pitchNormToWorldNorm(framingPitchX, framingPitchY)
+            : null;
+
+        stepPitchCamera(cameraState, {
+          targetX: ballWorldTarget.x,
+          targetY: ballWorldTarget.y,
+          velX: sim.ball.vx * (PITCH_WORLD_TURF_W / PITCH_WORLD_W),
+          velY: sim.ball.vy * (PITCH_WORLD_TURF_H / PITCH_WORLD_H),
+          frameDelta: isLiveRunning ? frameDelta : 0,
+          viewW: width,
+          viewH: height,
+          speedMult: curSpeed,
+          flightType: sim.ball.flightType,
+          framingAnchorX: framingWorld ? framingWorld.x : null,
+          framingAnchorY: framingWorld ? framingWorld.y : null,
         });
-        const tp = toPx({
-          x: lerp(tAgent.prevX, tAgent.x, alpha),
-          y: lerp(tAgent.prevY, tAgent.y, alpha),
-        });
-        ctx.save();
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.48)';
-        ctx.lineWidth = 1.4;
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath();
-        ctx.moveTo(mp.x, mp.y);
-        ctx.lineTo(tp.x, tp.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
-        ctx.lineWidth = 1.6;
-        ctx.beginPath();
-        ctx.arc(tp.x, tp.y, markerR + 3.2, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      };
-      drawManMarkLink(true, sim.homeDoctrine.manMark);
-      drawManMarkLink(false, sim.awayDoctrine.manMark);
 
-      const drawPlayer = (
-        agentIdx: number,
-        isHome: boolean,
-        fill: string,
-        stroke: string,
-        textColor: string,
-      ) => {
-        const agent = (isHome ? sim.homeAgents : sim.awayAgents)[agentIdx];
-        const ix = lerp(agent.prevX, agent.x, alpha);
-        const iy = lerp(agent.prevY, agent.y, alpha);
-        const px = toPx({ x: ix, y: iy });
-        const isGk = agentIdx === 0;
-        const isCarrier =
-          sim.ball.ownerTeamIsHome === isHome && sim.ball.ownerIdx === agentIdx;
+        const proj = computeCameraProjection(cameraState, width, height);
 
-        // Ground shadow
-        ctx.fillStyle = 'rgba(0,0,0,0.34)';
-        ctx.beginPath();
-        ctx.ellipse(
-          px.x,
-          px.y + markerR * 0.85,
-          markerR * 0.84,
-          markerR * 0.38,
-          0,
-          0,
-          Math.PI * 2,
-        );
-        ctx.fill();
+        // Pass 1: World Pass (isometric pixel density + integer coordinate snap)
+        ctx.fillStyle =
+          curFinalTheme === 'ucl_final'
+            ? '#081224'
+            : curFinalTheme === 'cup_final'
+              ? '#0c1219'
+              : '#0a1512';
+        ctx.fillRect(0, 0, width, height);
 
-        // Subtle gold ground ring under the offensive focal point's feet
-        if (!isGk && agent.profile.isFocalPoint) {
+        const worldPitchBuf = ensureWorldPitchBuffer(curFinalTheme);
+        if (worldPitchBuf) {
+          ctx.drawImage(
+            worldPitchBuf,
+            Math.round(proj.originWorldX),
+            Math.round(proj.originWorldY),
+            Math.round(PITCH_WORLD_W * proj.pixelScale),
+            Math.round(PITCH_WORLD_H * proj.pixelScale),
+          );
+        }
+
+        drawPixelGoalNets(ctx, proj, sim.goalRipple);
+
+        if (sim.pitchFlashAlpha > 0.01) {
+          const tl = proj.pitchToScreen(0, 0);
+          const br = proj.pitchToScreen(1, 1);
+          ctx.fillStyle = `rgba(251, 191, 36, ${sim.pitchFlashAlpha})`;
+          ctx.fillRect(
+            Math.round(tl.x),
+            Math.round(tl.y),
+            Math.round(br.x - tl.x),
+            Math.round(br.y - tl.y),
+          );
+        }
+
+        for (const ind of sim.runIndicators) {
+          const p0 = proj.pitchToScreen(ind.from.x, ind.from.y);
+          const p1 = proj.pitchToScreen(ind.to.x, ind.to.y);
+          const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
           ctx.save();
-          ctx.strokeStyle = isCarrier
-            ? 'rgba(251, 191, 36, 0.88)'
-            : 'rgba(251, 191, 36, 0.54)';
-          ctx.lineWidth = isCarrier ? 1.8 : 1.3;
+          ctx.strokeStyle = ind.color;
+          ctx.globalAlpha = ind.alpha * 0.75;
+          ctx.lineWidth = (ind.isThirdMan ? 1.7 : 1.25) * proj.pixelScale;
+          ctx.setLineDash([4 * proj.pixelScale, 4 * proj.pixelScale]);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(
+            p1.x - Math.cos(angle - 0.5) * 5.5 * proj.pixelScale,
+            p1.y - Math.sin(angle - 0.5) * 5.5 * proj.pixelScale,
+          );
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(
+            p1.x - Math.cos(angle + 0.5) * 5.5 * proj.pixelScale,
+            p1.y - Math.sin(angle + 0.5) * 5.5 * proj.pixelScale,
+          );
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (sim.passArc && sim.passArc.alpha > 0.03) {
+          const p0 = proj.pitchToScreen(sim.passArc.p0.x, sim.passArc.p0.y);
+          const p1 = proj.pitchToScreen(sim.passArc.p1.x, sim.passArc.p1.y);
+          const p2 = proj.pitchToScreen(sim.passArc.p2.x, sim.passArc.p2.y);
+          ctx.save();
+          ctx.strokeStyle = sim.passArc.color;
+          ctx.globalAlpha = sim.passArc.alpha;
+          ctx.lineWidth = 1.6 * proj.pixelScale;
+          ctx.setLineDash([5 * proj.pixelScale, 4 * proj.pixelScale]);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (sim.impactRing && sim.impactRing.alpha > 0.02) {
+          const ip = proj.pitchToScreen(sim.impactRing.x, sim.impactRing.y);
+          ctx.save();
+          ctx.strokeStyle = sim.impactRing.color;
+          ctx.globalAlpha = sim.impactRing.alpha;
+          ctx.lineWidth = 2.0 * proj.pixelScale;
           ctx.beginPath();
           ctx.ellipse(
-            px.x,
-            px.y + markerR * 0.72,
-            markerR * 1.18,
-            markerR * 0.56,
+            Math.round(ip.x),
+            Math.round(ip.y),
+            (8 + (1 - sim.impactRing.alpha) * 14) * proj.pixelScale,
+            (4 + (1 - sim.impactRing.alpha) * 7) * proj.pixelScale,
             0,
             0,
             Math.PI * 2,
@@ -1168,309 +2099,703 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.restore();
         }
 
-        // Subtle carrier highlight ring
-        if (isCarrier) {
+        const drawWorldManMarkLink = (
+          markingHome: boolean,
+          manMark: { markerPlayerId: string; targetPlayerId: string } | null | undefined,
+        ) => {
+          if (!manMark) return;
+          const markers = markingHome ? sim.homeAgents : sim.awayAgents;
+          const targets = markingHome ? sim.awayAgents : sim.homeAgents;
+          const mAgent = markers.find(
+            (a) => a.profile.playerId === manMark.markerPlayerId,
+          );
+          const tAgent = targets.find(
+            (a) => a.profile.playerId === manMark.targetPlayerId,
+          );
+          if (!mAgent || !tAgent) return;
+          const mp = proj.pitchToScreen(
+            lerp(mAgent.prevX, mAgent.x, alpha),
+            lerp(mAgent.prevY, mAgent.y, alpha),
+          );
+          const tp = proj.pitchToScreen(
+            lerp(tAgent.prevX, tAgent.x, alpha),
+            lerp(tAgent.prevY, tAgent.y, alpha),
+          );
           ctx.save();
-          ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.48)';
+          ctx.lineWidth = 1.3 * proj.pixelScale;
+          ctx.setLineDash([4 * proj.pixelScale, 3 * proj.pixelScale]);
+          ctx.beginPath();
+          ctx.moveTo(mp.x, mp.y);
+          ctx.lineTo(tp.x, tp.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(
+            Math.round(tp.x),
+            Math.round(tp.y),
+            10 * proj.pixelScale,
+            5 * proj.pixelScale,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          ctx.stroke();
+          ctx.restore();
+        };
+        drawWorldManMarkLink(true, sim.homeDoctrine.manMark);
+        drawWorldManMarkLink(false, sim.awayDoctrine.manMark);
+
+        // Y-Sorting (22 players + ground-Y ball ascending)
+        for (let i = 0; i < 11; i += 1) {
+          const ha = sim.homeAgents[i];
+          const hSlot = ySortBuffer[i];
+          hSlot.kind = 'agent';
+          hSlot.isHome = true;
+          hSlot.idx = i;
+          hSlot.ix = lerp(ha.prevX, ha.x, alpha);
+          hSlot.iy = lerp(ha.prevY, ha.y, alpha);
+          hSlot.sortY = hSlot.iy;
+
+          const aa = sim.awayAgents[i];
+          const aSlot = ySortBuffer[11 + i];
+          aSlot.kind = 'agent';
+          aSlot.isHome = false;
+          aSlot.idx = i;
+          aSlot.ix = lerp(aa.prevX, aa.x, alpha);
+          aSlot.iy = lerp(aa.prevY, aa.y, alpha);
+          aSlot.sortY = aSlot.iy;
+        }
+        const ballSlot = ySortBuffer[22];
+        ballSlot.kind = 'ball';
+        ballSlot.ix = bx;
+        ballSlot.iy = by;
+        ballSlot.sortY = by;
+
+        ySortBuffer.sort((a, b) => a.sortY - b.sortY);
+
+        let carrierScreenX = -9999;
+        let carrierScreenY = -9999;
+        if (sim.ball.ownerTeamIsHome !== null && sim.ball.ownerIdx !== null) {
+          const cAgents = sim.ball.ownerTeamIsHome ? sim.homeAgents : sim.awayAgents;
+          const cAgent = cAgents[sim.ball.ownerIdx];
+          if (cAgent) {
+            const cp = proj.pitchToScreen(
+              lerp(cAgent.prevX, cAgent.x, alpha),
+              lerp(cAgent.prevY, cAgent.y, alpha),
+            );
+            carrierScreenX = cp.x;
+            carrierScreenY = cp.y;
+          }
+        }
+
+        const radarReserveH = (width < 480 ? 58 : 80) + 12;
+        const drawMiniPlayerTag = (
+          label: string,
+          fx: number,
+          fy: number,
+          isFocal: boolean,
+        ) => {
+          const tx = Math.round(fx);
+          const ty = Math.round(fy + Math.max(8, 7 * proj.pixelScale));
+          if (tx < 24 || tx > width - 24 || ty < 22 || ty > height - radarReserveH) {
+            return;
+          }
+          ctx.save();
+          ctx.font = '700 9px system-ui, sans-serif';
+          const shortName = label.length > 9 ? `${label.slice(0, 8)}…` : label;
+          const tw = ctx.measureText(shortName).width + 8;
+          ctx.fillStyle = 'rgba(9, 13, 22, 0.80)';
+          ctx.strokeStyle = isFocal
+            ? 'rgba(251, 191, 36, 0.72)'
+            : 'rgba(148, 163, 184, 0.45)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.roundRect(Math.round(tx - tw / 2), ty, Math.round(tw), 13, 3);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = isFocal ? '#fde68a' : '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(shortName, tx, ty + 6.5);
+          ctx.restore();
+        };
+
+        const footRingRadiusPx = Math.max(6, 7.2 * proj.pixelScale);
+
+        for (let sIdx = 0; sIdx < ySortBuffer.length; sIdx += 1) {
+          const item = ySortBuffer[sIdx];
+          if (item.kind === 'agent') {
+            const agent = (item.isHome ? sim.homeAgents : sim.awayAgents)[item.idx];
+            const isGk = item.idx === 0;
+            const isCarrier =
+              sim.ball.ownerTeamIsHome === item.isHome &&
+              sim.ball.ownerIdx === item.idx;
+            const sp = proj.pitchToScreen(item.ix, item.iy);
+            const footX = Math.round(sp.x);
+            const footY = Math.round(sp.y);
+            const teamPrimary = item.isHome ? homeFill : awayFill;
+            const teamSecondary = item.isHome ? homeStroke : awayStroke;
+
+            drawPitchFootIndicator(ctx, {
+              x: footX,
+              y: footY,
+              radiusPx: footRingRadiusPx,
+              teamColor: teamPrimary,
+              isGk,
+              isFocalPoint: agent.profile.isFocalPoint,
+              isCarrier,
+              facingAngle: agent.facingAngle,
+              staminaPct: agent.staminaPct,
+            });
+
+            const entry = spriteCache.getOrBake({
+              playerId: agent.profile.playerId,
+              kitPrimary: teamPrimary,
+              kitSecondary: teamSecondary,
+              isGk,
+              player: resolvePlayerObj(agent.profile.playerId),
+            });
+            const resolvedFrame = resolveAgentSpriteFrame(agent, curSpeed);
+            drawBakedPitchSpriteFrame(
+              ctx,
+              entry,
+              resolvedFrame.frameIndex,
+              resolvedFrame.row,
+              footX,
+              footY,
+              proj.pixelScale,
+            );
+
+            if (isCarrier) {
+              drawMiniPlayerTag(
+                agent.profile.name,
+                footX,
+                footY,
+                agent.profile.isFocalPoint,
+              );
+            } else if (
+              curSpeed !== 4 &&
+              !isGk &&
+              agent.profile.isFocalPoint &&
+              Math.hypot(footX - carrierScreenX, footY - carrierScreenY) >= 56
+            ) {
+              drawMiniPlayerTag(agent.profile.name, footX, footY, true);
+            }
+          } else {
+            // 2.5D Pixel Football + Ground Shadow + Style Flight Trail
+            const bp = proj.pitchToScreen(bx, by);
+            const liftPx = bz * 16 * proj.pixelScale;
+
+            if (curSpeed !== 4 && sim.ball.ownerIdx === null && sim.ball.trail.length >= 2) {
+              ctx.save();
+              const pts = sim.ball.trail;
+              const styleTrailRgb =
+                sim.ball.shotStyle === 'trivela_curler'
+                  ? '251, 191, 36'
+                  : sim.ball.shotStyle === 'finesse_curler'
+                    ? '56, 189, 248'
+                    : sim.ball.shotStyle === 'knuckleball'
+                      ? '192, 132, 252'
+                      : sim.ball.shotStyle === 'chip_lob'
+                        ? '167, 243, 208'
+                        : inShotFlight
+                          ? '254, 240, 138'
+                          : '248, 250, 252';
+              for (let i = 1; i < pts.length; i += 1) {
+                const prevPt = pts[i - 1];
+                const curPt = pts[i];
+                if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) {
+                  continue;
+                }
+                const p1 = proj.pitchToScreen(curPt.x, curPt.y);
+                const frac = i / pts.length;
+                const dotSz = Math.max(
+                  1,
+                  Math.round((inShotFlight ? 2.8 : 2.0) * frac * proj.pixelScale),
+                );
+                ctx.fillStyle = `rgba(${styleTrailRgb}, ${(frac * (inShotFlight ? 0.52 : 0.28)).toFixed(2)})`;
+                ctx.fillRect(
+                  Math.round(p1.x - dotSz * 0.5),
+                  Math.round(p1.y - curPt.z * 16 * proj.pixelScale - dotSz * 0.5),
+                  dotSz,
+                  dotSz,
+                );
+              }
+              ctx.restore();
+            }
+
+            // Ground shadow (shrinks and softens with height z)
+            const shadowRx = Math.max(2, Math.round((4.2 - bz * 1.4) * proj.pixelScale));
+            const shadowRy = Math.max(1, Math.round(shadowRx * 0.48));
+            ctx.fillStyle = `rgba(9, 13, 22, ${Math.max(0.10, 0.34 - bz * 0.18).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.ellipse(
+              Math.round(bp.x),
+              Math.round(bp.y + 2 * proj.pixelScale),
+              shadowRx,
+              shadowRy,
+              0,
+              0,
+              Math.PI * 2,
+            );
+            ctx.fill();
+
+            const spinPhase = sim.simTime * (8 + Math.abs(sim.ball.spinZ) * 1.4);
+            drawPixelFootball(
+              ctx,
+              bp.x,
+              bp.y - liftPx,
+              bz,
+              proj.pixelScale,
+              spinPhase,
+            );
+          }
+        }
+
+        if (curSpeed !== 4) {
+          fxPool.draw(
+            ctx,
+            (nx, ny, nz) => {
+              const p = proj.pitchToScreen(nx, ny);
+              return { x: p.x, y: p.y - nz * 16 * proj.pixelScale };
+            },
+            proj.pixelScale,
+          );
+        }
+
+        // VAR Offside world-aligned line in World Pass
+        let varWorldPxX: number | null = null;
+        let varTopPxY = 0;
+        let varBotPxY = height;
+        if (sim.director?.stage === 'reveal' && sim.director.outcome === 'var_offside') {
+          const vpTop = proj.pitchToScreen(sim.director.varOffsideLineX, 0);
+          const vpBot = proj.pitchToScreen(sim.director.varOffsideLineX, 1);
+          varWorldPxX = vpTop.x;
+          varTopPxY = vpTop.y;
+          varBotPxY = vpBot.y;
+        }
+
+        // Pass 2: Screen-Space HUD Pass (camera-independent)
+        if (inShotFlight && curSpeed !== 4) {
+          const bpV = proj.pitchToScreen(bx, by);
+          const rInner = Math.min(width, height) * 0.25;
+          const rOuter = Math.max(width, height) * 0.78;
+          const grad = ctx.createRadialGradient(
+            bpV.x,
+            bpV.y,
+            rInner,
+            bpV.x,
+            bpV.y,
+            rOuter,
+          );
+          grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+          grad.addColorStop(1, 'rgba(2, 6, 23, 0.30)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        const topBannerPad = Math.max(10, height * 0.05);
+        drawDirectorBanners(
+          ctx,
+          width,
+          height,
+          topBannerPad,
+          sim,
+          hClub,
+          aClub,
+          varWorldPxX,
+          varTopPxY,
+          varBotPxY,
+        );
+
+        // Concise signature callout pill (skipped at 4x or during GOAL/VAR modals)
+        const blockingModal =
+          sim.director?.stage === 'reveal' &&
+          (sim.director.outcome === 'goal' || sim.director.outcome === 'var_offside');
+        if (sim.activeCallout && sim.activeCallout.ttl > 0 && curSpeed !== 4 && !blockingModal) {
+          const co = sim.activeCallout;
+          const fadeInOut = Math.min(1, co.ttl / Math.min(0.25, Math.max(0.05, co.maxTtl)));
+          const anchor = proj.pitchToScreen(co.x, co.y);
+          ctx.save();
+          ctx.globalAlpha = fadeInOut;
+          ctx.font = '800 10.5px system-ui, sans-serif';
+          const textW = ctx.measureText(co.label).width;
+          const pwPill = Math.round(textW + 18);
+          const phPill = 20;
+          const cxPill = Math.max(
+            pwPill / 2 + 8,
+            Math.min(width - pwPill / 2 - 8, Math.round(anchor.x)),
+          );
+          const minTopY = sim.director ? topBannerPad + 36 : 8;
+          const maxBotY = height - radarReserveH - phPill - 6;
+          const cyPill = Math.max(
+            minTopY,
+            Math.min(maxBotY, Math.round(anchor.y - 38 * proj.pixelScale)),
+          );
+          const borderHex =
+            co.fxCue === 'curve_ribbon'
+              ? '#38bdf8'
+              : co.fxCue === 'knuckle_wake'
+                ? '#c084fc'
+                : co.fxCue === 'wall_pass_pulse'
+                  ? '#34d399'
+                  : '#fbbf24';
+
+          ctx.fillStyle = 'rgba(11, 16, 24, 0.88)';
+          ctx.strokeStyle = borderHex;
           ctx.lineWidth = 1.4;
           ctx.beginPath();
-          ctx.arc(px.x, px.y, markerR + 3.0, 0, Math.PI * 2);
+          ctx.roundRect(Math.round(cxPill - pwPill / 2), cyPill, pwPill, phPill, 5);
+          ctx.fill();
           ctx.stroke();
+
+          ctx.fillStyle = '#f8fafc';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(co.label, cxPill, cyPill + phPill / 2 + 0.5);
           ctx.restore();
         }
 
-        // Player disc
-        ctx.fillStyle = isGk ? '#facc15' : fill;
-        ctx.strokeStyle = isGk ? '#0f172a' : stroke;
-        ctx.lineWidth = 1.75;
-        ctx.beginPath();
-        ctx.arc(px.x, px.y, markerR, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
+        // Bottom translucent 22-player tactical radar minimap
+        drawTacticalRadar(ctx, width, height, sim, proj, alpha, homeFill, awayFill);
+      } else {
+        // ====================================================================
+        // PRESERVED TACTICAL DISC VIEW (100% unchanged visual path)
+        // ====================================================================
+        ctx.imageSmoothingEnabled = true;
 
-        // Subtle stamina fatigue arc on outfielders below 65%
-        if (!isGk && agent.staminaPct < 65) {
+        const padX = Math.max(14, width * 0.032);
+        const padY = Math.max(10, height * 0.05);
+        const pw = width - padX * 2;
+        const ph = height - padY * 2;
+        const toPx = (pt: SimVec2): SimVec2 => ({
+          x: padX + pt.x * pw,
+          y: padY + pt.y * ph,
+        });
+
+        drawPitchSurface(ctx, width, height, padX, padY, sim.goalRipple, curFinalTheme);
+
+        // Subtle vignette only during active shot flight
+        if (inShotFlight) {
+          const bpV = toPx({ x: bx, y: by });
+          const grad = ctx.createRadialGradient(
+            bpV.x,
+            bpV.y,
+            Math.min(pw, ph) * 0.22,
+            bpV.x,
+            bpV.y,
+            Math.max(pw, ph) * 0.78,
+          );
+          grad.addColorStop(0, 'rgba(0, 0, 0, 0)');
+          grad.addColorStop(1, 'rgba(2, 6, 23, 0.30)');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, width, height);
+        }
+
+        if (sim.pitchFlashAlpha > 0.01) {
+          ctx.fillStyle = `rgba(251, 191, 36, ${sim.pitchFlashAlpha})`;
+          ctx.fillRect(padX, padY, pw, ph);
+        }
+
+        // Restrained tactical run indicators (Third-Man Run & penetrating sprints)
+        for (const ind of sim.runIndicators) {
+          const p0 = toPx(ind.from);
+          const p1 = toPx(ind.to);
+          const angle = Math.atan2(p1.y - p0.y, p1.x - p0.x);
           ctx.save();
-          ctx.strokeStyle =
-            agent.staminaPct < 40
-              ? 'rgba(244, 63, 94, 0.9)'
-              : agent.staminaPct < 55
-                ? 'rgba(251, 146, 60, 0.85)'
-                : 'rgba(250, 204, 21, 0.78)';
-          ctx.lineWidth = 1.6;
-          const frac = Math.max(0.15, agent.staminaPct / 100);
+          ctx.strokeStyle = ind.color;
+          ctx.globalAlpha = ind.alpha * 0.75;
+          ctx.lineWidth = ind.isThirdMan ? 1.7 : 1.25;
+          ctx.setLineDash([4, 4]);
           ctx.beginPath();
-          ctx.arc(
-            px.x,
-            px.y,
-            markerR + 1.8,
-            Math.PI * 0.5 - Math.PI * frac * 0.6,
-            Math.PI * 0.5 + Math.PI * frac * 0.6,
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+          // Minimal arrowhead
+          ctx.setLineDash([]);
+          ctx.beginPath();
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(
+            p1.x - Math.cos(angle - 0.5) * 5.5,
+            p1.y - Math.sin(angle - 0.5) * 5.5,
+          );
+          ctx.moveTo(p1.x, p1.y);
+          ctx.lineTo(
+            p1.x - Math.cos(angle + 0.5) * 5.5,
+            p1.y - Math.sin(angle + 0.5) * 5.5,
           );
           ctx.stroke();
           ctx.restore();
         }
 
-        // Shirt number
-        ctx.fillStyle = isGk ? '#0f172a' : textColor;
-        ctx.font = shirtFont;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(String(agentIdx + 1), px.x, px.y + 0.5);
-      };
-
-      for (let i = 0; i < 11; i += 1) {
-        drawPlayer(i, true, homeFill, homeStroke, homeText);
-        drawPlayer(i, false, awayFill, awayStroke, awayText);
-      }
-
-      // Single Source of Truth ball coordinates (interpolated cleanly between physics ticks)
-      const BALL_Z_LIFT_PX = 9;
-      const bx = lerp(sim.ball.prevX, sim.ball.x, alpha);
-      const by = lerp(sim.ball.prevY, sim.ball.y, alpha);
-      const bz = lerp(sim.ball.prevZ, sim.ball.z, alpha);
-      const bp = toPx({ x: bx, y: by });
-      const liftOffsetPx = bz * BALL_Z_LIFT_PX;
-      const ballRadius = (inShotFlight ? 4.5 : 4.1) * (1 + bz * 0.28);
-
-      // Subtle tapering motion streak ONLY when ball is genuinely in flight (never overlapping white dots!)
-      if (sim.ball.ownerIdx === null && sim.ball.trail.length >= 2) {
-        ctx.save();
-        ctx.lineCap = 'round';
-        const pts = sim.ball.trail;
-        for (let i = 1; i < pts.length; i += 1) {
-          const prevPt = pts[i - 1];
-          const curPt = pts[i];
-          // Safety discontinuity guard: never draw streak across a scene/set-piece reset
-          if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) {
-            continue;
-          }
-          const p0 = toPx(prevPt);
-          const p1 = toPx(curPt);
-          const frac = i / pts.length;
-          const tAlpha = frac * (inShotFlight ? 0.34 : 0.18);
-          ctx.strokeStyle = inShotFlight
-            ? `rgba(254, 240, 138, ${tAlpha})`
-            : `rgba(248, 250, 252, ${tAlpha})`;
-          ctx.lineWidth = (inShotFlight ? 2.8 : 2.0) * frac;
+        // Thin pass/shot curve arc guide
+        if (sim.passArc && sim.passArc.alpha > 0.03) {
+          const p0 = toPx(sim.passArc.p0);
+          const p1 = toPx(sim.passArc.p1);
+          const p2 = toPx(sim.passArc.p2);
+          ctx.save();
+          ctx.strokeStyle = sim.passArc.color;
+          ctx.globalAlpha = sim.passArc.alpha;
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 4]);
           ctx.beginPath();
-          ctx.moveTo(p0.x, p0.y - prevPt.z * BALL_Z_LIFT_PX);
-          ctx.lineTo(p1.x, p1.y - curPt.z * BALL_Z_LIFT_PX);
+          ctx.moveTo(p0.x, p0.y);
+          ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
           ctx.stroke();
+          ctx.restore();
         }
-        // Connect last trail sample smoothly to interpolated ball center
-        const lastPt = pts[pts.length - 1];
-        if (Math.hypot(bx - lastPt.x, by - lastPt.y) <= 0.14) {
-          const lp = toPx(lastPt);
-          ctx.strokeStyle = inShotFlight
-            ? 'rgba(254, 240, 138, 0.36)'
-            : 'rgba(248, 250, 252, 0.20)';
-          ctx.lineWidth = inShotFlight ? 2.8 : 2.0;
+
+        if (sim.impactRing && sim.impactRing.alpha > 0.02) {
+          const ip = toPx({ x: sim.impactRing.x, y: sim.impactRing.y });
+          ctx.save();
+          ctx.strokeStyle = sim.impactRing.color;
+          ctx.globalAlpha = sim.impactRing.alpha;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.moveTo(lp.x, lp.y - lastPt.z * BALL_Z_LIFT_PX);
-          ctx.lineTo(bp.x, bp.y - liftOffsetPx);
+          ctx.arc(ip.x, ip.y, 9 + (1 - sim.impactRing.alpha) * 16, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.restore();
         }
-        ctx.restore();
-      }
 
-      // Grounded shadow (distinct soft ellipse below ball so it never reads as a second ball)
-      ctx.fillStyle = `rgba(0,0,0,${Math.max(0.12, 0.30 - bz * 0.14)})`;
-      ctx.beginPath();
-      ctx.ellipse(
-        bp.x,
-        bp.y + 3.2,
-        3.8 + bz * 1.1,
-        1.7 + bz * 0.4,
-        0,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
+        const markerR = Math.max(7.2, Math.min(10.2, width / 68));
+        const shirtFont = `700 ${Math.round(markerR * 1.0)}px system-ui, sans-serif`;
 
-      // Strictly ONE crisp football entity
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#0f172a';
-      ctx.lineWidth = 1.35;
-      ctx.beginPath();
-      ctx.arc(bp.x, bp.y - liftOffsetPx, ballRadius, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
+        // v10.3.0: Subtle amber man-marking tether & target highlight on 2D pitch
+        const drawManMarkLink = (
+          markingHome: boolean,
+          manMark: { markerPlayerId: string; targetPlayerId: string } | null | undefined,
+        ) => {
+          if (!manMark) return;
+          const markers = markingHome ? sim.homeAgents : sim.awayAgents;
+          const targets = markingHome ? sim.awayAgents : sim.homeAgents;
+          const mAgent = markers.find(
+            (a) => a.profile.playerId === manMark.markerPlayerId,
+          );
+          const tAgent = targets.find(
+            (a) => a.profile.playerId === manMark.targetPlayerId,
+          );
+          if (!mAgent || !tAgent) return;
+          const mp = toPx({
+            x: lerp(mAgent.prevX, mAgent.x, alpha),
+            y: lerp(mAgent.prevY, mAgent.y, alpha),
+          });
+          const tp = toPx({
+            x: lerp(tAgent.prevX, tAgent.x, alpha),
+            y: lerp(tAgent.prevY, tAgent.y, alpha),
+          });
+          ctx.save();
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.48)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.moveTo(mp.x, mp.y);
+          ctx.lineTo(tp.x, tp.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(tp.x, tp.y, markerR + 3.2, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        };
+        drawManMarkLink(true, sim.homeDoctrine.manMark);
+        drawManMarkLink(false, sim.awayDoctrine.manMark);
 
-      // Restrained Director outcome overlays (zero premature spoilers)
-      const dirCue = sim.director;
-      if (dirCue) {
-        const patternLabel =
-          ROUTE_BADGE_LABELS[dirCue.attackRoute] ||
-          PATTERN_BADGE_LABELS[dirCue.pattern];
-        const teamShort = dirCue.isHomeAttack ? hClub.shortName : aClub.shortName;
+        const drawPlayer = (
+          agentIdx: number,
+          isHome: boolean,
+          fill: string,
+          stroke: string,
+          textColor: string,
+        ) => {
+          const agent = (isHome ? sim.homeAgents : sim.awayAgents)[agentIdx];
+          const ix = lerp(agent.prevX, agent.x, alpha);
+          const iy = lerp(agent.prevY, agent.y, alpha);
+          const px = toPx({ x: ix, y: iy });
+          const isGk = agentIdx === 0;
+          const isCarrier =
+            sim.ball.ownerTeamIsHome === isHome && sim.ball.ownerIdx === agentIdx;
 
-        if (dirCue.stage === 'reveal') {
-          const t = Math.min(1, dirCue.stageTimer / Math.max(0.1, dirCue.stageDuration));
-          const fadeAlpha = t < 0.82 ? 1 : Math.max(0, (1 - t) / 0.18);
+          // Ground shadow
+          ctx.fillStyle = 'rgba(0,0,0,0.34)';
+          ctx.beginPath();
+          ctx.ellipse(
+            px.x,
+            px.y + markerR * 0.85,
+            markerR * 0.84,
+            markerR * 0.38,
+            0,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
 
-          if (dirCue.outcome === 'goal') {
+          // Subtle gold ground ring under the offensive focal point's feet
+          if (!isGk && agent.profile.isFocalPoint) {
             ctx.save();
-            ctx.globalAlpha = fadeAlpha;
-            const bw = Math.min(width * 0.80, 320);
-            const bh = dirCue.event.assistName ? 58 : 48;
-            const bLeft = (width - bw) / 2;
-            const bTop = (height - bh) / 2;
-
-            ctx.fillStyle = 'rgba(11, 16, 24, 0.94)';
-            ctx.strokeStyle = '#fbbf24';
-            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = isCarrier
+              ? 'rgba(251, 191, 36, 0.88)'
+              : 'rgba(251, 191, 36, 0.54)';
+            ctx.lineWidth = isCarrier ? 1.8 : 1.3;
             ctx.beginPath();
-            ctx.roundRect(bLeft, bTop, bw, bh, 10);
-            ctx.fill();
+            ctx.ellipse(
+              px.x,
+              px.y + markerR * 0.72,
+              markerR * 1.18,
+              markerR * 0.56,
+              0,
+              0,
+              Math.PI * 2,
+            );
             ctx.stroke();
-
-            ctx.fillStyle = '#fbbf24';
-            ctx.font = '800 12px system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(
-              `GOAL · ${teamShort} ${dirCue.event.minute}' (${patternLabel})`,
-              width / 2,
-              bTop + 15,
-            );
-
-            ctx.fillStyle = '#ffffff';
-            ctx.font = '800 13px system-ui, sans-serif';
-            ctx.fillText(
-              dirCue.event.scorerName ?? teamShort,
-              width / 2,
-              bTop + (dirCue.event.assistName ? 33 : 34),
-            );
-
-            if (dirCue.event.assistName) {
-              ctx.fillStyle = '#94a3b8';
-              ctx.font = '600 10px system-ui, sans-serif';
-              ctx.fillText(`도움: ${dirCue.event.assistName}`, width / 2, bTop + 48);
-            }
             ctx.restore();
-          } else if (dirCue.outcome === 'var_offside') {
-            if (t >= 0.25) {
-              const vx = padX + dirCue.varOffsideLineX * pw;
-              ctx.save();
-              ctx.globalAlpha = fadeAlpha * 0.9;
-              ctx.strokeStyle = '#ef4444';
-              ctx.lineWidth = 2;
-              ctx.setLineDash([6, 4]);
-              ctx.beginPath();
-              ctx.moveTo(vx, padY);
-              ctx.lineTo(vx, padY + ph);
-              ctx.stroke();
-              ctx.restore();
+          }
 
-              ctx.save();
-              ctx.globalAlpha = fadeAlpha;
-              const bw = Math.min(width * 0.80, 320);
-              const bh = 52;
-              const bLeft = (width - bw) / 2;
-              const bTop = (height - bh) / 2;
-
-              ctx.fillStyle = 'rgba(20, 12, 34, 0.95)';
-              ctx.strokeStyle = '#c084fc';
-              ctx.lineWidth = 1.8;
-              ctx.beginPath();
-              ctx.roundRect(bLeft, bTop, bw, bh, 10);
-              ctx.fill();
-              ctx.stroke();
-
-              ctx.fillStyle = '#e9d5ff';
-              ctx.font = '800 11px system-ui, sans-serif';
-              ctx.textAlign = 'center';
-              ctx.textBaseline = 'middle';
-              ctx.fillText(
-                `VAR 판독 · ${teamShort} ${dirCue.event.minute}'`,
-                width / 2,
-                bTop + 16,
-              );
-              ctx.fillStyle = '#fb7185';
-              ctx.font = '800 12px system-ui, sans-serif';
-              ctx.fillText(
-                `오프사이드 · ${dirCue.event.scorerName ?? teamShort} 득점 취소`,
-                width / 2,
-                bTop + 36,
-              );
-              ctx.restore();
-            }
-          } else {
-            const pillText =
-              dirCue.outcome === 'save'
-                ? dirCue.pattern === 'penalty_kick'
-                  ? 'PK 슈퍼 세이브'
-                  : `슈퍼 세이브 · ${patternLabel}`
-                : dirCue.outcome === 'woodwork'
-                  ? `골대 강타 · ${patternLabel}`
-                  : dirCue.outcome === 'blocked'
-                    ? `수비 육탄 블록 · ${patternLabel}`
-                    : dirCue.pattern === 'penalty_kick'
-                      ? 'PK 실축'
-                      : `간발의 빗나감 · ${patternLabel}`;
-            const pillBorder =
-              dirCue.outcome === 'save'
-                ? '#38bdf8'
-                : dirCue.outcome === 'woodwork'
-                  ? '#fb923c'
-                  : dirCue.outcome === 'blocked'
-                    ? '#f59e0b'
-                    : '#64748b';
-            const pillColor =
-              dirCue.outcome === 'save'
-                ? '#bae6fd'
-                : dirCue.outcome === 'woodwork'
-                  ? '#fed7aa'
-                  : dirCue.outcome === 'blocked'
-                    ? '#fde68a'
-                    : '#cbd5e1';
-
+          // Subtle carrier highlight ring
+          if (isCarrier) {
             ctx.save();
-            ctx.globalAlpha = fadeAlpha;
-            const bw = Math.min(width * 0.78, 270);
-            const bh = 26;
-            const bLeft = (width - bw) / 2;
-            const bTop = padY + 7;
-            ctx.fillStyle = 'rgba(11, 16, 24, 0.90)';
-            ctx.strokeStyle = pillBorder;
+            ctx.strokeStyle = 'rgba(248, 250, 252, 0.72)';
             ctx.lineWidth = 1.4;
             ctx.beginPath();
-            ctx.roundRect(bLeft, bTop, bw, bh, 999);
-            ctx.fill();
+            ctx.arc(px.x, px.y, markerR + 3.0, 0, Math.PI * 2);
             ctx.stroke();
-
-            ctx.fillStyle = pillColor;
-            ctx.font = '700 11px system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            ctx.fillText(pillText, width / 2, bTop + bh / 2 + 0.5);
             ctx.restore();
           }
-        } else if (dirCue.stage === 'set_piece_setup' || dirCue.stage === 'shot_flight') {
-          ctx.save();
-          const bw = Math.min(width * 0.76, 250);
-          const bh = 24;
-          const bLeft = (width - bw) / 2;
-          const bTop = padY + 7;
-          ctx.fillStyle = 'rgba(11, 16, 24, 0.88)';
-          ctx.strokeStyle =
-            dirCue.stage === 'set_piece_setup'
-              ? 'rgba(56, 189, 248, 0.72)'
-              : 'rgba(251, 191, 36, 0.75)';
-          ctx.lineWidth = 1.3;
+
+          // Player disc
+          ctx.fillStyle = isGk ? '#facc15' : fill;
+          ctx.strokeStyle = isGk ? '#0f172a' : stroke;
+          ctx.lineWidth = 1.75;
           ctx.beginPath();
-          ctx.roundRect(bLeft, bTop, bw, bh, 999);
+          ctx.arc(px.x, px.y, markerR, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
-          ctx.fillStyle = dirCue.stage === 'set_piece_setup' ? '#bae6fd' : '#fef08a';
-          ctx.font = '700 10.5px system-ui, sans-serif';
+          // Subtle stamina fatigue arc on outfielders below 65%
+          if (!isGk && agent.staminaPct < 65) {
+            ctx.save();
+            ctx.strokeStyle =
+              agent.staminaPct < 40
+                ? 'rgba(244, 63, 94, 0.9)'
+                : agent.staminaPct < 55
+                  ? 'rgba(251, 146, 60, 0.85)'
+                  : 'rgba(250, 204, 21, 0.78)';
+            ctx.lineWidth = 1.6;
+            const frac = Math.max(0.15, agent.staminaPct / 100);
+            ctx.beginPath();
+            ctx.arc(
+              px.x,
+              px.y,
+              markerR + 1.8,
+              Math.PI * 0.5 - Math.PI * frac * 0.6,
+              Math.PI * 0.5 + Math.PI * frac * 0.6,
+            );
+            ctx.stroke();
+            ctx.restore();
+          }
+
+          // Shirt number
+          ctx.fillStyle = isGk ? '#0f172a' : textColor;
+          ctx.font = shirtFont;
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText(`${teamShort} · ${patternLabel}`, width / 2, bTop + bh / 2 + 0.5);
+          ctx.fillText(String(agentIdx + 1), px.x, px.y + 0.5);
+        };
+
+        for (let i = 0; i < 11; i += 1) {
+          drawPlayer(i, true, homeFill, homeStroke, homeText);
+          drawPlayer(i, false, awayFill, awayStroke, awayText);
+        }
+
+        // Single Source of Truth ball coordinates (interpolated cleanly between physics ticks)
+        const BALL_Z_LIFT_PX = 9;
+        const bp = toPx({ x: bx, y: by });
+        const liftOffsetPx = bz * BALL_Z_LIFT_PX;
+        const ballRadius = (inShotFlight ? 4.5 : 4.1) * (1 + bz * 0.28);
+
+        // Subtle tapering motion streak ONLY when ball is genuinely in flight (never overlapping white dots!)
+        if (sim.ball.ownerIdx === null && sim.ball.trail.length >= 2) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          const pts = sim.ball.trail;
+          for (let i = 1; i < pts.length; i += 1) {
+            const prevPt = pts[i - 1];
+            const curPt = pts[i];
+            // Safety discontinuity guard: never draw streak across a scene/set-piece reset
+            if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) {
+              continue;
+            }
+            const p0 = toPx(prevPt);
+            const p1 = toPx(curPt);
+            const frac = i / pts.length;
+            const tAlpha = frac * (inShotFlight ? 0.34 : 0.18);
+            ctx.strokeStyle = inShotFlight
+              ? `rgba(254, 240, 138, ${tAlpha})`
+              : `rgba(248, 250, 252, ${tAlpha})`;
+            ctx.lineWidth = (inShotFlight ? 2.8 : 2.0) * frac;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y - prevPt.z * BALL_Z_LIFT_PX);
+            ctx.lineTo(p1.x, p1.y - curPt.z * BALL_Z_LIFT_PX);
+            ctx.stroke();
+          }
+          // Connect last trail sample smoothly to interpolated ball center
+          const lastPt = pts[pts.length - 1];
+          if (Math.hypot(bx - lastPt.x, by - lastPt.y) <= 0.14) {
+            const lp = toPx(lastPt);
+            ctx.strokeStyle = inShotFlight
+              ? 'rgba(254, 240, 138, 0.36)'
+              : 'rgba(248, 250, 252, 0.20)';
+            ctx.lineWidth = inShotFlight ? 2.8 : 2.0;
+            ctx.beginPath();
+            ctx.moveTo(lp.x, lp.y - lastPt.z * BALL_Z_LIFT_PX);
+            ctx.lineTo(bp.x, bp.y - liftOffsetPx);
+            ctx.stroke();
+          }
           ctx.restore();
         }
+
+        // Grounded shadow (distinct soft ellipse below ball so it never reads as a second ball)
+        ctx.fillStyle = `rgba(0,0,0,${Math.max(0.12, 0.30 - bz * 0.14)})`;
+        ctx.beginPath();
+        ctx.ellipse(
+          bp.x,
+          bp.y + 3.2,
+          3.8 + bz * 1.1,
+          1.7 + bz * 0.4,
+          0,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+
+        // Strictly ONE crisp football entity
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.35;
+        ctx.beginPath();
+        ctx.arc(bp.x, bp.y - liftOffsetPx, ballRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        const varPxX =
+          sim.director?.stage === 'reveal' && sim.director.outcome === 'var_offside'
+            ? padX + sim.director.varOffsideLineX * pw
+            : null;
+        drawDirectorBanners(
+          ctx,
+          width,
+          height,
+          padY,
+          sim,
+          hClub,
+          aClub,
+          varPxX,
+          padY,
+          padY + ph,
+        );
       }
 
       if (isLiveRunning && !sim.completed && !document.hidden) {
@@ -1492,10 +2817,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       wakeRenderRef.current = null;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       ro.disconnect();
+      spriteCache.dispose();
+      fxPool.clear();
+      playerLookupRef.current.clear();
       if (pitchCacheCanvas) {
         pitchCacheCanvas.width = 0;
         pitchCacheCanvas.height = 0;
         pitchCacheCanvas = null;
+      }
+      if (worldPitchCacheCanvas) {
+        worldPitchCacheCanvas.width = 0;
+        worldPitchCacheCanvas.height = 0;
+        worldPitchCacheCanvas = null;
       }
     };
   }, []);
@@ -1515,7 +2848,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       }`}
     >
       <div
-        className={`flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5 text-[11px] ${
+        className={`flex flex-wrap items-center justify-between gap-1.5 sm:gap-2 border-b px-2.5 sm:px-3 py-1.5 text-[11px] ${
           isUclFinal
             ? 'border-amber-400/25 bg-gradient-to-r from-[#0b1730] via-[#0e1d3b] to-[#0b1730]'
             : isCupFinal
@@ -1523,7 +2856,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               : 'border-line'
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0">
+        <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span
             className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400/55"
             style={{ backgroundColor: homeClub.primaryColor }}
@@ -1539,7 +2872,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
         {/* Restrained Live Tactical Phase Pill */}
         <div
-          className={`flex items-center gap-1.5 rounded-md border px-2.5 py-0.5 text-[10px] font-bold transition-colors ${
+          className={`flex items-center gap-1.5 rounded-md border px-2 sm:px-2.5 py-0.5 text-[10px] font-bold transition-colors ${
             phaseBadge.isRoleHighlight
               ? 'border-amber-400/45 bg-amber-950/35 text-amber-100'
               : 'border-line-strong bg-panel text-slate-200'
@@ -1556,7 +2889,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           <span className="whitespace-nowrap">{phaseBadge.label}</span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
           <span className="text-slate-600">←</span>
           <span className="font-bold text-slate-200">{awayClub.shortName}</span>
           <span
@@ -1564,13 +2897,49 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             style={{ backgroundColor: awayClub.primaryColor }}
           />
         </div>
+
+        {/* 1-Click Dual-View Toggle */}
+        <div
+          role="group"
+          aria-label="중계 화면 모드 전환"
+          className="ml-auto sm:ml-0 flex items-center rounded-md border border-line-strong bg-canvas p-0.5 text-[10px] font-bold shrink-0"
+        >
+          <button
+            type="button"
+            onClick={() => handleChangeViewMode('tv_pixel')}
+            aria-pressed={viewMode === 'tv_pixel'}
+            className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+              viewMode === 'tv_pixel'
+                ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            🎨 도트 중계
+          </button>
+          <button
+            type="button"
+            onClick={() => handleChangeViewMode('tactical')}
+            aria-pressed={viewMode === 'tactical'}
+            className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+              viewMode === 'tactical'
+                ? 'bg-sky-500/20 text-sky-200 border border-sky-400/45'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            ⚪ 전술 바둑알
+          </button>
+        </div>
       </div>
 
       <div
         ref={containerRef}
         className="relative w-full h-[210px] sm:h-[240px] lg:h-[265px] xl:h-[290px] max-h-[38dvh]"
       >
-        <canvas ref={canvasRef} className="block w-full h-full" />
+        <canvas
+          ref={canvasRef}
+          className="block w-full h-full"
+          style={viewMode === 'tv_pixel' ? { imageRendering: 'pixelated' } : undefined}
+        />
       </div>
     </div>
   );

@@ -5,6 +5,21 @@
 
 ---
 
+## v12.26.0 — 2D 도트 축구 시뮬레이션 통합 완성 (Phase A 전술·물리 · Phase B 9포즈 도트 · Phase C Look-Ahead TV 중계 카메라 & 듀얼 뷰 레이더)
+
+> 롤백 태그 `stable-before-pixel-2d-phase-a` (`a846acb`) & `stable-before-pixel-2d-phase-c` (`5b332c5`) 원격 푸시 완료 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `mandatoryLive2D` · 멀티플레이 격리 · `v1213PlayerTacticsUi` 가드레일 100% 보존.
+
+- **1. Phase C — Look-Ahead TV 중계 카메라 & 듀얼 뷰 · 전술 레이더 (`src/engine/pitchCameraEngine.ts` · `src/components/league/PitchMatch2D.tsx` · `src/__tests__/pitchCameraEngine.test.ts`)**:
+  - **공 추적 TV 중계 카메라 (`pitchCameraEngine.ts`)**: `640×416` 월드 기준(`1.538:1`), 원형 데드존(`r=0.018`), 진행 방향 Look-ahead 별도 이징(`rate=5.0`), 세트피스/슛 비행 상황 프레이밍(`0.35` 블렌드), `1 - exp(-rate * dt)` FPS 독립 감쇠(`1x:6.5 / 2x:10.5 / 4x:14.0`), 등방성 `camScale`(`scaleX === scaleY`), 뷰 경계 클램핑, 텔레포트 스냅 가드(`dist > 0.28`), 포스트 팔로우 `trauma^2` 셰이크(골대·강슛·득점, `2x` 50% / `4x` 0 억제) 구현.
+  - **1클릭 듀얼 뷰 & Y-Sorting · 시그니처 콜아웃 (`PitchMatch2D.tsx`)**: 상단 바 `[🎨 도트 중계 | ⚪ 전술 바둑알]` 토글(`localStorage: rtt_pitch_view_mode`, rAF 무중단 전환) 추가. `'tv_pixel'` 모드에서 `imageSmoothingEnabled = false` + `640×416` 정적 월드 피치 캐시, 22인+지면 Y 기준 Y-Sorting 36×40 도트 스프라이트(라이브 교체 안전 `playerId` 키 + `ALL_PLAYERS` 폴백), 2.5D 픽셀 공 그림자/회전 패치, `PitchFxPool` 엣지 트리거 연동, 시그니처 콜아웃 배지, 하단 22인 반투명 전술 레이더 미니맵(모바일 `96×58` / 데스크톱 `136×80`, `rgba(9,13,22,0.72)`), `2x/4x` 배속별 눈 피로 방지 자동 간소화 구현 및 언마운트 완전 정리(`spriteCache.dispose()`, 월드/전술 캔버스 `width=0; height=0`).
+  - **가드레일 & 신규 단위 테스트**: `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx` 내 `backdrop-blur`/`zoom:` 0건 및 `agent.profile.isFocalPoint`·`resolveDisplayPhaseLabel` 100% 보존, `pitchCameraEngine.test.ts` 신설 검증.
+- **2. Phase A & B 통합 완성 (`pitchTacticalAiEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchPixelSprites.ts` · `pitchSimEngine.ts` · `pitchTacticalParams.ts`)**:
+  - **Phase A**: 14종 플레이스타일×12종 역할×5종 전술 IP/OOP 행동 매트릭스, Dave Mark `[0..1]` 정규화 Utility AI, Buckland 서포트 스팟 지속성, 8종 개인기 카탈로그(`SKILL_MOVE_CATALOG`), 8+1종 슈팅(`SHOT_STYLE_CATALOG`), 7종 연계(`PASS_PATTERN_CATALOG`), `1/60` 마이크로 서브스텝 2.5D 마그누스/너클볼 물리 & Director 도착 오차 `<0.002` 솔버, 22인 분리 & 안티-문워크 스티어링.
+  - **Phase B**: `PLAYER_APPEARANCE` 1,775명+ 외형 & 1px `#141016` 외곽선 재사용 `36×40` 9포즈×15프레임 모듈형 스프라이트, `540×80` 좌/우 프리베이킹 스트립 캐시, 발밑 전술 링(`isFocalPoint` 골드 링 보존), 48슬롯 고정 `PitchFxPool`.
+- **3. 릴리즈 문서 동기화**: `patchNotes.ts`, `WhatsNewModal.tsx`(최신 5개 롤링 `v12.22.2 ~ v12.26.0`, `v12221` 정리), `SystemGuideModal.tsx`, `CHANGELOG.md`, `PROJECT_HANDOFF.md` 동기화.
+
+---
+
 ## v12.25.0 — 전 선수 고유 외형 2차 확장 (분데스리가 · 세리에A · 리그1 849명 추가 → 5대 리그 · UCL · 레전드 총 1,775명) & 신장 경계값 3건 교정
 
 > 롤백 태그 `stable-before-player-appearance-p2` 원격 푸시 완료 · `activePlayers.json`/세이브/로스터 무결성/멀티리그/스토리 100% 무변경 보존.
