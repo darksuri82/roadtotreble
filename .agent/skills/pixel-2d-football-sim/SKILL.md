@@ -4,7 +4,8 @@ description: >
   Project-specific engineering standard for Road To Treble's 2D pixel football simulation:
   tactical/utility AI, Reynolds steering, touch-impulse 2.5D ball physics (no magnet lerp),
   modular PlayerAppearance 52x52 2.2-head SD sprites drawn by a 3D-lite capsule-limb rig
-  (pitchSdSpriteRig, 102 prebaked frames, 18 dedicated animations, bright-kit cool-slate shading),
+  (pitchSdSpriteRig, 107 prebaked frames, 19 dedicated animations incl. throw_in, bright-kit cool-slate shading,
+  match kit clash guard), contact-only saves/blocks/interceptions, earned set pieces and line restarts (pitchRestartEngine),
   1280x624 sunlit stadium compositor with live crowd/flags/net spring (pitchStadiumRenderer),
   TV broadcast look-ahead camera, 60fps Canvas 2D caching, and strict
   matchEngine balance/test-guardrail preservation. Use whenever modifying or extending
@@ -56,16 +57,17 @@ Companion discipline skills installed in this workspace (`.agents/skills/`):
 
 ---
 
-## 2. 60fps Offscreen Prebaking, 18 Dedicated Animations (102 Frames) & Speed-Tier Rules
+## 2. 60fps Offscreen Prebaking, 19 Dedicated Animations (107 Frames) & Speed-Tier Rules
 
-1. **Single-Strip Offscreen Prebaking (`5304×104` per player, plus `56×14` ball strip) & 18 Dedicated Action Ranges:**
-   - Bake each match player **once** on appearance/kit init into a single `5304×104` offscreen `HTMLCanvasElement` strip (`102` dedicated frames × `52×52` cells, `cx = 26`, `footY = 47`; Row `0`: right, Row `1`: pre-mirrored left -> zero runtime `ctx.scale(-1, 1)` transform overhead).
-   - **18 Disjoint Dedicated Actions (`PITCH_SPRITE_ACTIONS`, 102 Frames Total, poses in `SD_ACTION_POSES`):**
-     - `idle` (4f: `0..3`), `jog` (8f: `4..11`), `sprint` (8f: `12..19`), `dribble_run` (8f: `20..27`, frame `0` = touch contact, synced via `dribbleTouchPhase`), `shield_scan` (4f: `28..31`, one stable head view — no head snap), `jockey_defend` (6f: `32..37`), `call_for_ball` (4f: `38..41`), `pass_kick` (4f: `42..45`), `power_kick` (6f: `46..51`), `skill_spin` (8f: `52..59`, 8 distinct yaws with back / side / front head views via `resolveSkillSpinFrame`), `skill_feint` (6f: `60..65`, plant → transfer/counter-lean → burst), `skill_stepover` (6f: `66..71`), `duel_clash` (4f: `72..75`), `slide_tackle` (5f: `76..80`), `header_jump` (5f: `81..85`, airborne), `gk_ready` (4f: `86..89`), `gk_dive` (6f: `90..95`, airborne then lying), `celebrate` (6f: `96..101`, jump).
+1. **Single-Strip Offscreen Prebaking (`5564×104` per player, plus `56×14` ball strip) & 19 Dedicated Action Ranges:**
+   - Bake each match player **once** on appearance/kit init into a single `5564×104` offscreen `HTMLCanvasElement` strip (`107` dedicated frames × `52×52` cells, `cx = 26`, `footY = 47`; Row `0`: right, Row `1`: pre-mirrored left -> zero runtime `ctx.scale(-1, 1)` transform overhead).
+   - **19 Disjoint Dedicated Actions (`PITCH_SPRITE_ACTIONS`, 107 Frames Total, poses in `SD_ACTION_POSES`):**
+     - `idle` (4f: `0..3`), `jog` (8f: `4..11`), `sprint` (8f: `12..19`), `dribble_run` (8f: `20..27`, frame `0` = touch contact, synced via `dribbleTouchPhase`), `shield_scan` (4f: `28..31`, one stable head view — no head snap), `jockey_defend` (6f: `32..37`), `call_for_ball` (4f: `38..41`), `pass_kick` (4f: `42..45`), `power_kick` (6f: `46..51`), `skill_spin` (8f: `52..59`, 8 distinct yaws with back / side / front head views via `resolveSkillSpinFrame`), `skill_feint` (6f: `60..65`, plant → transfer/counter-lean → burst), `skill_stepover` (6f: `66..71`), `duel_clash` (4f: `72..75`), `slide_tackle` (5f: `76..80`), `header_jump` (5f: `81..85`, airborne), `gk_ready` (4f: `86..89`), `gk_dive` (6f: `90..95`, airborne then lying), `celebrate` (6f: `96..101`, jump), `throw_in` (5f: `102..106`, grounded two-handed overhead throw — a one-shot pose, never a kick pose).
    - No reused or 2-frame flicker frames: adjacent frames of an action must hash differently and the body centroid must not jump (`v1231SdSpritesAndRealBallPhysics.test.ts`).
    - Prebake the `14×14` 4-frame rotating pixel football into a `56×14` offscreen strip (`bakePixelBallStrip`).
 2. **Live-Substitution Cache Key Invariant:**
-   - Key sprite caches strictly by `${playerId}|${kitPrimary}|${kitSecondary}|${isGk}` — **NEVER** by static lineup slot index (`0..10`).
+   - Key sprite caches strictly by `${playerId}|${kitPrimary}|${kitSecondary}|${isGk}` (plus `|${kitShorts}` when the match kit guard sets shorts) — **NEVER** by static lineup slot index (`0..10`).
+   - **Match Kit Clash Guard (`v12.32.0`):** resolve kits once per match with `resolveMatchKitColors` (home keeps its primary). Away switches when the shirt distance is `< KIT_CLASH_MIN_PRIMARY_DISTANCE (125)` or both shirts are bright / both dark; a switched shirt keeps `>= 145` from the home shirt and `>= 115` from the grass reference `#449a46`, and the two teams' shorts must differ. The user side (`userSide`) is marked with a foot ring, a `▼` over the user's carrier, a kit bar on name pills and a HUD `MY` badge; name pills are placed carrier → focal → others with one Y-offset retry, then hidden on overlap.
 3. **Lifecycle Disposal:**
    - On `PitchMatch2D` unmount or session teardown, explicitly release every offscreen canvas (`canvas.width = 0; canvas.height = 0`) across `spriteCache.dispose()`, `pixelBallStrip.dispose()`, `stadiumRenderer.dispose()`, `tintScratchCanvas`, and `pitchCacheCanvas`.
 4. **Fixed-Size FX Ring Buffer (`48` Slots), `52×52` Silhouette Afterimages & `1x`/`2x` Skill Guides:**
@@ -114,7 +116,14 @@ Companion discipline skills installed in this workspace (`.agents/skills/`):
    - Integrate ball motion in fixed `SUBSTEP = 1/60` micro-substeps inside `stepBallPhysics` so coarse `dt` calls (`0.05s`, `0.25s`) stay numerically identical and never diverge: horizontal velocity, `vz`, gravity `G`, bounce restitution (`e = 0.52`), grass friction, knuckleball wobble, and clamped Magnus acceleration (`ax = -k_M * spinZ * vy`, `ay = k_M * spinZ * vx`, `az = k_L * spinY * speedXY`; `|spin| <= MAX_SPIN`).
    - Separate side-spin (`spinZ` for `finesse_curler`/`trivela_curler`) from top/back-spin (`spinY` for `chip_lob` vs `power_drive`/`low_driven`).
    - During `state.director.stage === 'shot_flight'`, run iterative analytical guided ballistic solving so the ball hits `dirCue.shotEnd` within `< 0.002` at the exact `reveal` frame (and 1v1 `gk_round_dribble` converges cleanly to the goal cue).
-7. **100% Determinism:**
+7. **Contact-Only Ball Events, Earned Set Pieces & Line Restarts (`v12.32.0`):**
+   - **Shots:** open-play shots aim at the real goal (`atkX(isHome, 0.965)`, y `0.41..0.59`, `launchOpenPlayShotOnGoal`). A block needs an outfield defender within `OPEN_PLAY_SHOT_LINE_BLOCK_RADIUS 0.042` of the shot line; on-target shots go to a point the keeper can physically reach. `resolveShotBodyContact` raises `impactRing` and counts `gkContactSaves` / `shotBlocksOnContact` only on contact (`GK_DIVE_CONTACT_RADIUS 0.036`, `SHOT_BLOCK_CONTACT_RADIUS 0.03`); keepers / blockers use `applyContactLunge` (`GK_DIVE_LUNGE_SPEED 0.42`, `BLOCK_LUNGE_SPEED 0.36`, `CONTACT_LUNGE_WINDOW_SEC 0.24`). Director saves / blocks end on the body (`maxDirectorContactGap ≈ 0`); a `near_miss` leaves at `atkX(isH, 1.005)` and becomes a goal kick.
+   - **No ghost kicks / no boomerang:** a kick needs the kicker within `GHOST_KICK_RADIUS 0.045` (`ghostKicks` stays `0`); ricochets use `physicalBounce: true` (no kicker pose); nobody gains the ball farther than `0.042` from his body.
+   - **Interception:** no probability interceptions. One defender within `PASS_LANE_STEP_IN_RADIUS 0.11` of a live pass steps into the lane (`roleAction 'cover'`, never `press`); a pass is only won mid-flight by a foot (`0.028`) at flight progress `0.18..0.95` and `z < 0.09` (`tryInterceptPassInFlight`), and a contested reception within `0.042` resolves as `duel_clash` / `header_jump`. A defender locked in a physical duel counts as his team's presser (Delay–Cover–Balance 1-presser rule).
+   - **`earn_set_piece` (`1.1..1.7s`, sized to the actor's run):** corner = defender deflects the ball over his own byline (real flight, `physicalBounce`), penalty = slide-tackle foul inside the box, free kick = foul on the mark; then whistle + callout (`코너킥!` / `페널티킥 선언!` / `프리킥!`) and a `0.25s` transition into `set_piece_setup`. Without a clean challenge the referee's whistle fallback runs (no silent cut). The loose-ball Director clamp is off during this stage.
+   - **Line restarts (`pitchRestartEngine.ts`, never during a Director cue):** lines at `0.008 / 0.992`, the goal mouth (y `0.405..0.595`) excluded on the end line. Side line → throw-in for the other team (`16s` showcase cooldown, taker walks in `0.55..0.85s`, two team-mates offer, 5-frame `throw_in`, overhead arc `z 0.22..0.32`, `스로인` callout `0.7s`); end line → goal kick by the keeper (`0.6s`) when the attacker touched last, corner (`20s` cooldown) when the defender did. The dead ball is fetched at `0.55/s` (never teleported). Restart actors are skipped by the tactical update (`isRestartActor`).
+   - **6-yard box:** keep the GK plus at most 2 (3 with the ball inside) defenders at own depth `< SIX_YARD_OWN_DEPTH 0.085`; the rest hold bands `0.11..0.14` / `0.16..0.20`; defenders keep `0.064` separation inside the box.
+8. **100% Determinism:**
    - Every random choice MUST call `nextSimRng(state)` (Mulberry32). Never call `Math.random()` anywhere in simulation or physics code.
 
 ---

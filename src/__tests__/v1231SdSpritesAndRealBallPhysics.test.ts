@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import pitchMatch2dSrc from '../components/league/PitchMatch2D.tsx?raw';
 import liveMatchBroadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import { FORMATIONS } from '../data/formations';
-import { CURRENT_APP_VERSION } from '../data/patchNotes';
+import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import { calculateChemistry } from '../engine/chemistryEngine';
 import type { PixelGrid } from '../engine/clubhouseCharacterSprites';
 import { ALL_PLAYERS } from '../engine/dataLoader';
@@ -227,6 +227,7 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   gk_ready: 4,
   gk_dive: 6,
   celebrate: 6,
+  throw_in: 5,
 };
 
 // ----------------------------------------------------------------------------
@@ -234,14 +235,15 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
 // ----------------------------------------------------------------------------
 
 describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball physics', () => {
-  it('1. ships the 52x52 2.2-head SD sheet: 18 actions / 102 frames, foot line 47, single outline colour', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.31.0');
+  it('1. ships the 52x52 2.2-head SD sheet: 19 actions / 107 frames, foot line 47, single outline colour', () => {
+    expect(PATCH_NOTES.some((n) => n.version === 'v12.31.0')).toBe(true);
+    expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(PITCH_SPRITE_CELL_W).toBe(52);
     expect(PITCH_SPRITE_CELL_H).toBe(52);
     expect(PITCH_SPRITE_CENTER_X).toBe(26);
     expect(PITCH_SPRITE_FOOT_Y).toBe(47);
     expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(102);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(107);
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -250,7 +252,7 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
       expect(spec.frameCount, action).toBe(count);
       total += count;
     }
-    expect(total).toBe(102);
+    expect(total).toBe(107);
 
     // Capsule limbs, not 1-2px stick segments
     expect(pitchSdSpriteRigSrc).not.toContain('paintLimbSegment');
@@ -756,7 +758,7 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     });
     expect(makePitchSpriteCacheKey('p-1', '#2563eb', '#f8fafc', false)).toContain('p-1');
     const strip = created[0];
-    expect(strip.width).toBe(5304);
+    expect(strip.width).toBe(5564);
     expect(strip.height).toBe(104);
     cache.dispose();
     expect(strip.width).toBe(0);

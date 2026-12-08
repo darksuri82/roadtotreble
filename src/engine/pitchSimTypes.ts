@@ -194,6 +194,7 @@ export const PITCH_SPRITE_ACTIONS = [
   'gk_ready',
   'gk_dive',
   'celebrate',
+  'throw_in',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -452,6 +453,8 @@ export interface BallState {
   touchTimer: number;
   /** v12.31: after a just-missed pass the intended receiver may still run onto the rolling ball (s left). */
   receptionWindow: number;
+  /** v12.32: bitmask of opponents (home 0-10, away 11-21) that already met this flight (one contact roll each). */
+  interceptTriedMask: number;
   trail: BallTrailPoint[];
 }
 
@@ -469,6 +472,7 @@ export interface ThirdManRunState {
 
 export type DirectorStage =
   | 'approach'
+  | 'earn_set_piece'
   | 'set_piece_setup'
   | 'execute_route'
   | 'shot_flight'
@@ -542,6 +546,33 @@ export interface DirectorCueState {
   approachRecoverTimer?: number;
   approachRecoverDuration?: number;
   approachPassSent?: boolean;
+  /** v12.32 earn_set_piece lead-in: how the set piece is won before staging */
+  earnPhase?: 'build' | 'outcome' | 'whistle';
+  earnActorIdx?: number;
+  earnFoulerIdx?: number;
+  earnDuration?: number;
+  /** stageTimer value when the referee's whistle went (0.25s transition into the staging) */
+  earnWhistleAt?: number;
+}
+
+/** v12.32 open-play restart (isolated from the Director): throw-in / goal kick / corner. */
+export type PitchRestartKind = 'throw_in' | 'goal_kick' | 'corner_kick';
+
+export interface PitchRestartState {
+  kind: PitchRestartKind;
+  teamIsHome: boolean;
+  takerIdx: number;
+  spotX: number;
+  spotY: number;
+  timer: number;
+  /** walk: taker reaches the spot; ready: brief set; release: ball delivered */
+  phase: 'walk' | 'ready' | 'release';
+  walkDuration: number;
+  readyDuration: number;
+  targetIdx: number | null;
+  offerIdxs: number[];
+  /** Quick restart (no callout) while the showcase cooldown is still running */
+  quick: boolean;
 }
 
 export interface PassArcVisual {
@@ -697,6 +728,12 @@ export interface PitchSimState {
   laPausaActive: boolean;
   /** Active transient callout banner metadata for Phase B/C renderer */
   activeCallout: ActivePitchCallout | null;
+  /** v12.32 open-play restart (throw-in / goal kick / corner) outside the Director */
+  restart: PitchRestartState | null;
+  /** Seconds until another showcased throw-in (callout + staged offers) may run */
+  throwInCooldown: number;
+  /** Seconds until another showcased open-play corner may run */
+  cornerCooldown: number;
   /** Last shared non-gk defensive line X for offside_trap_step synchronization */
   lastTeamBacklineXHome: number;
   lastTeamBacklineXAway: number;
@@ -744,5 +781,23 @@ export interface PitchSimState {
     physicalDuels: number;
     physicalDuelAtkWins: number;
     physicalDuelDefWins: number;
+    /** v12.32 realism telemetry */
+    ghostKicks: number;
+    contactInterceptions: number;
+    contestedReceptions: number;
+    looseFromCarry: number;
+    throwIns: number;
+    goalKicks: number;
+    openPlayCorners: number;
+    shotBlocksOnContact: number;
+    gkContactSaves: number;
+    earnedSetPieces: number;
+    directorRecoverTackles: number;
+    /** Ticks a defender spent stepping into an opponent pass lane */
+    passLaneStepIns: number;
+    /** Ticks an outfielder was moved out of an over-full 6-yard box */
+    sixYardSpreads: number;
+    /** Largest keeper / blocker distance from the ball at a Director save / block contact */
+    maxDirectorContactGap: number;
   };
 }

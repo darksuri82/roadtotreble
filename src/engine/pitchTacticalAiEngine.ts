@@ -2,18 +2,28 @@ import type {
   BallFlightType,
   OffBallIntentId,
   PitchPassPatternId,
+  PitchShotStyleId,
   PitchSimState,
   PlayerAgentState,
   SimVec2,
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
+import { isBallOutOfPlay, isRestartActor } from './pitchRestartEngine';
 import {
   buildBaseFormationCoords,
   computeDynamicFormationTarget,
   sampleExpectedThreat,
 } from './pitchTacticalParams';
 import {
+  BLOCK_LUNGE_SPEED,
+  INTERCEPT_MAX_PROGRESS,
+  INTERCEPT_MAX_Z,
+  INTERCEPT_MIN_PROGRESS,
+  CONTACT_LUNGE_WINDOW_SEC,
+  GK_DIVE_CONTACT_RADIUS,
+  GK_DIVE_LUNGE_SPEED,
   applyAgentSteering,
+  applyContactLunge,
   atkX,
   clamp,
   getAttackDepth,
@@ -23,6 +33,7 @@ import {
   nextSimRng,
   pointToSegmentDistance,
   predictFlightPoint,
+  resolveShotFlightDuration,
   selectAndTrySkillMove,
   selectShotStyle,
   setAgentPose,
@@ -386,63 +397,134 @@ export function triggerOpenPlayBoxAction(
     return;
   }
 
-  // Open-play shot -> always resolves with isGoal: false (GK parry/catch or defender block)
-  const roll = nextSimRng(state);
-  const isGkSave = roll < 0.62;
-  const shotTargetX = isGkSave ? atkX(isHome, 0.955) : atkX(isHome, 0.895);
-  const shotTargetY = clamp(0.42 + nextSimRng(state) * 0.16, 0.38, 0.62);
-  const defGk = defenders[0];
-  const receiverDefIdx = isGkSave
-    ? 0
-    : defenders
-        .slice(1)
-        .sort(
-          (a, b) =>
-            Math.hypot(a.x - carrier.x, a.y - carrier.y) -
-            Math.hypot(b.x - carrier.x, b.y - carrier.y),
-        )[0]?.slotIndex ?? 1;
-
+  // Open-play shot at the real goal mouth -> saved / blocked only by real body contact (never a goal)
   const isBreakaway1v1 =
     defenders.slice(1).every((d) => getAttackDepth(isHome, d.x) < depth - 0.02);
   const shotStyle = selectShotStyle({
     state,
     shooter: carrier,
     origin: { x: carrier.x, y: carrier.y },
-    defGk,
+    defGk: defenders[0],
     isCutback: state.ball.passPattern === 'cutback_and_early_cross',
     isBreakaway1v1,
     allowGkRound: false,
   });
 
-  state.stats.openPlayBoxShots += 1;
   state.carrierHoldTimer = 0;
   state.carrierDecisionDelay = 0.34;
   state.boxStallTimer = 0;
-  state.impactRing = {
-    x: shotTargetX,
-    y: shotTargetY,
-    alpha: 0.72,
-    color: isGkSave ? '#38bdf8' : '#fbbf24',
-  };
-  recordLiveShot(state, isHome, {
-    onTarget: isGkSave,
-    isSave: isGkSave,
-    isGoal: false,
-    xgDelta: isGkSave ? 0.09 : 0.05,
-  });
-  if (isGkSave && defGk) {
-    setAgentPose(defGk, 'gk_dive', 0.42, 'none');
+  launchOpenPlayShotOnGoal(state, carrier, isHome, shotStyle, recordLiveShot, 0.09);
+}
+
+/** v12.32: own 6-yard box (5.5m deep, 18.3m wide) in normalized pitch units. */
+export const SIX_YARD_OWN_DEPTH = 0.085;
+export const SIX_YARD_HALF_WIDTH = 0.135;
+
+/** v12.32: a defender this close to an opponent pass still in flight steps into its lane. */
+export const PASS_LANE_STEP_IN_RADIUS = 0.11;
+
+/** An outfield defender this close to the shot line (between ball and goal) gets his body in the way. */
+export const OPEN_PLAY_SHOT_LINE_BLOCK_RADIUS = 0.042;
+
+/**
+ * v12.32 open-play shot: aimed at the real goal mouth (atkX 0.965, y 0.41-0.59). A defender standing on
+ * the shot line blocks it at his own position; otherwise an on-target shot flies to a point the keeper
+ * can physically dive to (the save happens on contact), and an off-target shot runs wide for a goal kick.
+ * No impact ring here - it is lit only on the real contact frame by the ball physics.
+ */
+export function launchOpenPlayShotOnGoal(
+  state: PitchSimState,
+  carrier: PlayerAgentState,
+  isHome: boolean,
+  shotStyle: PitchShotStyleId,
+  recordLiveShot: RecordLiveShotFn,
+  xgDelta: number,
+): void {
+  const defenders = isHome ? state.awayAgents : state.homeAgents;
+  const fromX = state.ball.x;
+  const fromY = state.ball.y;
+  const goalX = atkX(isHome, 0.965);
+  const aimY = 0.41 + nextSimRng(state) * 0.18;
+  const segDx = goalX - fromX;
+  const segDy = aimY - fromY;
+  const len2 = Math.max(1e-6, segDx * segDx + segDy * segDy);
+
+  let blocker: PlayerAgentState | null = null;
+  let blockDist = OPEN_PLAY_SHOT_LINE_BLOCK_RADIUS;
+  for (let k = 1; k < defenders.length; k += 1) {
+    const d = defenders[k];
+    const t = ((d.x - fromX) * segDx + (d.y - fromY) * segDy) / len2;
+    if (t < 0.08 || t > 0.94) continue;
+    const off = Math.hypot(d.x - (fromX + segDx * t), d.y - (fromY + segDy * t));
+    if (off <= blockDist) {
+      blockDist = off;
+      blocker = d;
+    }
   }
+
+  state.stats.openPlayBoxShots += 1;
+  if (blocker) {
+    // The shot meets the blocker's body exactly where he stands
+    recordLiveShot(state, isHome, { onTarget: false, isSave: false, isGoal: false, xgDelta });
+    launchBallisticShot({
+      state,
+      shotStyle,
+      shooter: carrier,
+      fromX,
+      fromY,
+      toX: blocker.x,
+      toY: blocker.y,
+      targetTeamIsHome: !isHome,
+      targetIdx: blocker.slotIndex,
+    });
+    return;
+  }
+
+  const gk = defenders[0];
+  const shoNorm = clamp((carrier.profile.attrs.sho - 40) / 60, 0, 1);
+  const onTarget = gk !== undefined && nextSimRng(state) < 0.5 + shoNorm * 0.28;
+  if (onTarget && gk) {
+    // Arrival point inside the goal mouth that the keeper can physically reach before the ball
+    const dur = resolveShotFlightDuration(shotStyle, Math.sqrt(len2));
+    const reach =
+      Math.max(0.08, gk.profile.baseMaxSpeed) * 1.1 * dur * 0.8 + GK_DIVE_CONTACT_RADIUS * 0.6;
+    let tx = goalX;
+    let ty = aimY;
+    const gd = Math.hypot(tx - gk.x, ty - gk.y);
+    if (gd > reach) {
+      tx = gk.x + ((tx - gk.x) * reach) / gd;
+      ty = gk.y + ((ty - gk.y) * reach) / gd;
+    }
+    ty = clamp(ty, 0.41, 0.59);
+    recordLiveShot(state, isHome, { onTarget: true, isSave: true, isGoal: false, xgDelta });
+    launchBallisticShot({
+      state,
+      shotStyle,
+      shooter: carrier,
+      fromX,
+      fromY,
+      toX: tx,
+      toY: ty,
+      targetTeamIsHome: !isHome,
+      targetIdx: 0,
+    });
+    return;
+  }
+
+  // Off target: dragged wide of the post -> the ball really runs over the byline (goal kick)
+  const side = aimY < 0.5 ? -1 : 1;
+  const wideY = 0.5 + side * (0.11 + nextSimRng(state) * 0.05);
+  recordLiveShot(state, isHome, { onTarget: false, isSave: false, isGoal: false, xgDelta: xgDelta * 0.6 });
   launchBallisticShot({
     state,
     shotStyle,
     shooter: carrier,
-    fromX: state.ball.x,
-    fromY: state.ball.y,
-    toX: shotTargetX,
-    toY: shotTargetY,
-    targetTeamIsHome: !isHome,
-    targetIdx: receiverDefIdx,
+    fromX,
+    fromY,
+    toX: atkX(isHome, 1.0),
+    toY: wideY,
+    targetTeamIsHome: null,
+    targetIdx: null,
   });
 }
 
@@ -1247,50 +1329,19 @@ export function executeCarrierUtilityDecision(
       0.24,
     );
     if (sightScore > 0.32 && shotUtility > 0.42 && nextSimRng(state) < openPlayShotProb) {
-      const defGk = defenders[0];
-      const isGkSave = nextSimRng(state) < 0.66;
-      const targetX = isGkSave ? atkX(isHome, 0.955) : atkX(isHome, 0.905);
-      const targetY = clamp(0.41 + nextSimRng(state) * 0.18, 0.37, 0.63);
-      const receiverIdx = isGkSave
-        ? 0
-        : defenders
-            .slice(1)
-            .sort(
-              (a, b) =>
-                Math.hypot(a.x - carrier.x, a.y - carrier.y) -
-                Math.hypot(b.x - carrier.x, b.y - carrier.y),
-            )[0]?.slotIndex ?? 1;
       const style = selectShotStyle({
         state,
         shooter: carrier,
         origin: { x: carrier.x, y: carrier.y },
-        defGk,
+        defGk: defenders[0],
         allowGkRound: false,
         isBreakaway1v1:
           inBoxZone &&
           defenders.slice(1).every((d) => getAttackDepth(isHome, d.x) < carrierDepth - 0.01),
       });
-      state.stats.openPlayBoxShots += 1;
       state.carrierHoldTimer = 0;
       state.carrierDecisionDelay = 0.36;
-      recordLiveShot(state, isHome, {
-        onTarget: isGkSave,
-        isSave: isGkSave,
-        isGoal: false,
-        xgDelta: inBoxZone ? 0.09 : 0.04,
-      });
-      if (isGkSave && defGk) setAgentPose(defGk, 'gk_dive', 0.40, 'none');
-      launchBallisticShot({
-        state,
-        shotStyle: style,
-        shooter: carrier,
-        fromX: state.ball.x,
-        fromY: state.ball.y,
-        toX: targetX,
-        toY: targetY,
-        targetTeamIsHome: !isHome,
-        targetIdx: receiverIdx,
-      });
+      launchOpenPlayShotOnGoal(state, carrier, isHome, style, recordLiveShot, inBoxZone ? 0.09 : 0.04);
       return;
     }
   }
@@ -1900,54 +1951,34 @@ export function executeCarrierUtilityDecision(
   state.lastPasserIsHome = isHome;
   state.lastPasserIdx = carrierIdx;
 
-  const targetPoss = isHome
-    ? state.targetHomePossession / 100
-    : 1 - state.targetHomePossession / 100;
-  const possBias = clamp((0.55 - targetPoss) * 0.25, -0.08, 0.10);
-  const interceptProb = clamp(
-    (1 - chosen.laneSafety) * 0.34 -
-      pasNorm * 0.08 -
-      atkDoctrine.composure * 0.07 +
-      defDoctrine.lineDiscipline * 0.06 +
-      possBias,
-    0.01,
-    0.42,
-  );
-
+  // v12.32: every pass goes to its real receiver. Pressure or a modest passer only adds a small
+  // execution error (0.02-0.04); interceptions happen in flight on real foot contact only.
+  let nearestPressD = 999;
+  for (let d = 1; d < defenders.length; d += 1) {
+    const pd = Math.hypot(defenders[d].x - carrier.x, defenders[d].y - carrier.y);
+    if (pd < nearestPressD) nearestPressD = pd;
+  }
+  const underPressure = nearestPressD < 0.06;
+  const lowPassing = pasNorm < 0.45;
   let passDestX = chosen.destX;
   let passDestY = chosen.destY;
-  let targetTeamIsHome: boolean = isHome;
-  let targetIdx: number = chosen.idx;
-
-  if (nextSimRng(state) < interceptProb && !state.director) {
-    let bestDef: PlayerAgentState | null = null;
-    let bestDist = 999;
-    let bestProj = 0.5;
-    for (let d = 1; d < defenders.length; d += 1) {
-      const { dist, proj } = pointToSegmentDistance(
-        defenders[d].x,
-        defenders[d].y,
-        carrier.x,
-        carrier.y,
-        chosen.destX,
-        chosen.destY,
-      );
-      if (proj > 0.15 && proj < 0.90 && dist < bestDist) {
-        bestDist = dist;
-        bestDef = defenders[d];
-        bestProj = proj;
-      }
-    }
-    if (bestDef && bestDist < 0.22) {
-      const segX = lerp(carrier.x, chosen.destX, bestProj);
-      const segY = lerp(carrier.y, chosen.destY, bestProj);
-      passDestX = lerp(segX, bestDef.x, 0.72);
-      passDestY = lerp(segY, bestDef.y, 0.72);
-      targetTeamIsHome = !isHome;
-      targetIdx = bestDef.slotIndex;
-      state.stats.interceptions += 1;
-    }
+  if (underPressure || lowPassing) {
+    const errMag =
+      0.02 +
+      0.02 *
+        clamp(
+          (underPressure ? (0.06 - nearestPressD) / 0.06 : 0) * 0.6 + (1 - pasNorm) * 0.4,
+          0,
+          1,
+        );
+    const errAng = nextSimRng(state) * Math.PI * 2;
+    passDestX = clamp(passDestX + Math.cos(errAng) * errMag, 0.03, 0.97);
+    passDestY = clamp(passDestY + Math.sin(errAng) * errMag, 0.05, 0.95);
   }
+  // Wide play stays on the pitch (0.05-0.95) so passes never aim at the touchline paint
+  passDestY = clamp(passDestY, 0.05, 0.95);
+  const targetTeamIsHome: boolean = isHome;
+  const targetIdx: number = chosen.idx;
 
   state.stats.passesAttempted += 1;
   launchBallFlight({
@@ -2046,7 +2077,9 @@ export function updateTeamAgentsTactical(params: {
   if (
     state.ball.ownerIdx === null &&
     state.ball.flightProgress >= 1 &&
-    directorAllowsLooseChase
+    directorAllowsLooseChase &&
+    !state.restart &&
+    !isBallOutOfPlay(state.ball)
   ) {
     const ballOwnDepth = isHome ? state.ball.x : 1 - state.ball.x;
     const ballInOwnBox = ballOwnDepth <= 0.175 && Math.abs(state.ball.y - 0.5) <= 0.27;
@@ -2062,6 +2095,75 @@ export function updateTeamAgentsTactical(params: {
     }
   }
 
+  // v12.32 pass-lane step-in: ONE defender within 0.11 of an opponent pass still in flight attacks the
+  // point of its path he can reach first (the contact itself is resolved by the ball physics)
+  let stepInIdx = -1;
+  let stepInPoint: SimVec2 | null = null;
+  {
+    const b = state.ball;
+    if (
+      !state.director &&
+      !state.restart &&
+      b.ownerIdx === null &&
+      b.flightProgress < INTERCEPT_MAX_PROGRESS &&
+      b.flightType !== 'shot' &&
+      b.flightType !== 'loose' &&
+      b.lastTouchTeamIsHome === !isHome &&
+      b.passTargetTeamIsHome === !isHome
+    ) {
+      const pNow = b.flightProgress;
+      let bestNear = PASS_LANE_STEP_IN_RADIUS;
+      let bestReach = 999;
+      for (let i = 1; i < 11; i += 1) {
+        const a = agents[i];
+        const runSpeed = Math.max(0.08, a.profile.baseMaxSpeed) * 1.15;
+        for (let k = 1; k <= 6; k += 1) {
+          const u = pNow + ((INTERCEPT_MAX_PROGRESS - pNow) * k) / 6;
+          if (u < INTERCEPT_MIN_PROGRESS) continue;
+          const pt = predictFlightPoint(b, u);
+          if (pt.z > INTERCEPT_MAX_Z) continue;
+          const d = Math.hypot(pt.x - a.x, pt.y - a.y);
+          if (d > PASS_LANE_STEP_IN_RADIUS) continue;
+          const ballTime = (u - pNow) * b.flightDuration;
+          const reachTime = d / runSpeed;
+          // Prefer a point he can get to before the ball; otherwise the nearest point of the lane
+          const score = reachTime <= ballTime + 0.05 ? reachTime : 10 + d;
+          if (score < bestReach || (score === bestReach && d < bestNear)) {
+            bestReach = score;
+            bestNear = d;
+            stepInIdx = i;
+            stepInPoint = { x: pt.x, y: pt.y };
+          }
+        }
+      }
+    }
+  }
+
+  // v12.32 6-yard box: keeper + at most 2 (3 with the ball in the 6-yard box) outfielders inside it;
+  // everyone else holds the penalty-spot band or the far-post / arc band instead of piling onto the line
+  const sixYardOverflow = new Map<number, number>();
+  {
+    const ballOwnDepth = getAttackDepth(!isHome, state.ball.x);
+    const maxInside =
+      ballOwnDepth < SIX_YARD_OWN_DEPTH && Math.abs(state.ball.y - 0.5) <= SIX_YARD_HALF_WIDTH ? 3 : 2;
+    const inside: { idx: number; d: number }[] = [];
+    for (let i = 1; i < 11; i += 1) {
+      const a = agents[i];
+      const tgtDepth = getAttackDepth(!isHome, a.targetX);
+      const posDepth = getAttackDepth(!isHome, a.x);
+      const inBand =
+        (posDepth < SIX_YARD_OWN_DEPTH && Math.abs(a.y - 0.5) <= SIX_YARD_HALF_WIDTH) ||
+        (tgtDepth < SIX_YARD_OWN_DEPTH && Math.abs(a.targetY - 0.5) <= SIX_YARD_HALF_WIDTH);
+      if (inBand) {
+        inside.push({ idx: i, d: Math.hypot(a.x - state.ball.x, a.y - state.ball.y) });
+      }
+    }
+    inside.sort((p, q) => p.d - q.d);
+    for (let k = maxInside; k < inside.length; k += 1) {
+      sixYardOverflow.set(inside[k].idx, k - maxInside);
+    }
+  }
+
   const presserIndices = new Set<number>();
   let primaryPresserIdx = -1;
   let secondaryPresserIdx = -1;
@@ -2070,9 +2172,14 @@ export function updateTeamAgentsTactical(params: {
   let coverShadowOutlet: SimVec2 | null = null;
   let flankDoubleTeamNeeded = false;
 
-  if (!hasBall && !state.director && looseChaserIdx < 0) {
+  // A defender locked in a physical duel already is this team's engaged presser
+  const duelDefenderIdx =
+    state.activeDuel && state.activeDuel.carrierIsHome !== isHome ? state.activeDuel.defenderIdx : -1;
+
+  if (!hasBall && !state.director && !state.restart && looseChaserIdx < 0) {
     const pressScores: { idx: number; score: number }[] = [];
     for (let i = 1; i < 11; i += 1) {
+      if (i === duelDefenderIdx) continue;
       const d = Math.hypot(agents[i].x - state.ball.x, agents[i].y - state.ball.y);
       if (d <= effectivePressRadius) {
         const score =
@@ -2092,15 +2199,19 @@ export function updateTeamAgentsTactical(params: {
       state.ball.ownerTeamIsHome === !isHome;
 
     // Delay-Cover-Balance: strict 1 primary presser (max 2 ONLY on gegenpress or flank double-team)
-    const maxLivePressers =
-      myGegenpressActive || flankDoubleTeamNeeded
+    const maxLivePressers = Math.max(
+      0,
+      (myGegenpressActive || flankDoubleTeamNeeded
         ? Math.min(2, pressScores.length)
-        : Math.min(1, pressScores.length);
+        : Math.min(1, pressScores.length)) - (duelDefenderIdx >= 0 ? 1 : 0),
+    );
 
     for (let k = 0; k < maxLivePressers; k += 1) {
       presserIndices.add(pressScores[k].idx);
     }
-    if (maxLivePressers >= 1 && pressScores.length > 0) {
+    if (duelDefenderIdx >= 0) {
+      primaryPresserIdx = duelDefenderIdx;
+    } else if (maxLivePressers >= 1 && pressScores.length > 0) {
       primaryPresserIdx = pressScores[0].idx;
     }
     if (maxLivePressers >= 2 && pressScores.length > 1) {
@@ -2228,6 +2339,11 @@ export function updateTeamAgentsTactical(params: {
   for (let i = 0; i < 11; i += 1) {
     const agent = agents[i];
 
+    // v12.32: the restart taker and his offered options are moved by the restart routine
+    if (isRestartActor(state, isHome, i)) {
+      continue;
+    }
+
     // Skip Director-controlled actors so highlights play cleanly
     if (state.director) {
       const dStage = state.director.stage;
@@ -2239,6 +2355,16 @@ export function updateTeamAgentsTactical(params: {
 
       if (isSetPieceCue && (dStage === 'set_piece_setup' || dStage === 'execute_route')) {
         continue;
+      }
+      if (dStage === 'earn_set_piece') {
+        const isDirAtk = state.director.isHomeAttack === isHome;
+        if (
+          (isDirAtk &&
+            (i === state.director.earnActorIdx || i === state.director.approachRecoverIdx)) ||
+          (!isDirAtk && i === state.director.earnFoulerIdx)
+        ) {
+          continue;
+        }
       }
       if (
         dStage === 'approach' ||
@@ -2431,6 +2557,46 @@ export function updateTeamAgentsTactical(params: {
         noArriveSlowdown: true,
         speedBoost: purBoost,
         isDefendingTeam: !hasBall,
+      });
+      // Shot aimed at this keeper / blocker: dive or lunge onto its arrival point at the last instant
+      if (
+        state.ball.flightType === 'shot' &&
+        state.ball.flightProgress < 1 &&
+        (1 - state.ball.flightProgress) * state.ball.flightDuration <= CONTACT_LUNGE_WINDOW_SEC
+      ) {
+        applyContactLunge(
+          agent,
+          state.ball.destX,
+          state.ball.destY,
+          i === 0 ? GK_DIVE_LUNGE_SPEED : BLOCK_LUNGE_SPEED,
+          effDt,
+        );
+        if (i === 0) setAgentPose(agent, 'gk_dive', 0.4, 'none');
+      }
+      continue;
+    }
+
+    // Pass-lane step-in toward the interception point
+    if (i === stepInIdx && stepInPoint) {
+      // Lane cover (not a presser): he attacks the ball's path, not the carrier
+      agent.roleAction = 'cover';
+      agent.offBallIntent = 'cover_shadow';
+      state.stats.offBallIntentTicksById.cover_shadow += 1;
+      state.stats.passLaneStepIns += 1;
+      applyAgentSteering({
+        agent,
+        targetX: stepInPoint.x,
+        targetY: stepInPoint.y,
+        sprintDemand: 1.0,
+        teammates: agents,
+        opponents: oppAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+        doctrine,
+        dt: effDt,
+        skipSeparation: true,
+        noArriveSlowdown: true,
+        speedBoost: 1.15,
+        isDefendingTeam: true,
       });
       continue;
     }
@@ -2948,6 +3114,19 @@ export function updateTeamAgentsTactical(params: {
       if (minOppD > 0.085 && Math.hypot(agent.vx, agent.vy) < 0.045) {
         agent.callForBallTimer = 0.60;
       }
+    }
+
+    const overflowRank = sixYardOverflow.get(i);
+    if (overflowRank !== undefined) {
+      // Spread out: alternate the penalty-spot band (0.11-0.14) and the far-post / arc band (0.16-0.20)
+      const farSide = state.ball.y < 0.5 ? 1 : -1;
+      const spotBand = overflowRank % 2 === 0;
+      const bandDepth = spotBand ? 0.11 + (overflowRank % 3) * 0.015 : 0.16 + (overflowRank % 3) * 0.02;
+      targetX = atkX(!isHome, bandDepth);
+      targetY = spotBand
+        ? clamp(agent.y, 0.38, 0.62)
+        : clamp(0.5 + farSide * (0.1 + (overflowRank % 2) * 0.04), 0.3, 0.7);
+      state.stats.sixYardSpreads += 1;
     }
 
     applyAgentSteering({

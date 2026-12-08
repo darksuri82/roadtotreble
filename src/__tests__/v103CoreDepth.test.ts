@@ -1139,6 +1139,11 @@ describe('v10.3.0 Pillar 4: 2D Live Touchline Directives (Man-Marking & 3-Step T
     sim.possessionIsHome = false;
     sim.ball.ownerTeamIsHome = false;
     sim.ball.ownerIdx = 6;
+    // v12.32: no magnet pull - the forced carrier must actually have the ball at his feet
+    sim.ball.x = sim.awayAgents[6].x;
+    sim.ball.y = sim.awayAgents[6].y;
+    sim.ball.prevX = sim.ball.x;
+    sim.ball.prevY = sim.ball.y;
     for (let step = 0; step < 8; step += 1) {
       stepPitchSim(sim, FIXED_DT);
     }

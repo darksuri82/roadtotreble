@@ -1,5 +1,5 @@
 import { guardClubKitContrast } from '../components/common/PixelManagerAvatar';
-import type { PlayerAppearance, PlayerHeightTier } from '../types/appearance';
+import type { PlayerAppearance, PlayerHairColorId, PlayerHeightTier } from '../types/appearance';
 import type { PlayerRoleId } from '../types/tactics';
 import { PixelGrid } from './clubhouseCharacterSprites';
 import { hexToRgba, mixHex, shadeHex } from './clubhousePixelAtlas';
@@ -46,7 +46,7 @@ export const PITCH_SPRITE_FRAME_COUNT = PITCH_SPRITE_ACTIONS.reduce(
   (sum, action) => sum + SD_ACTION_POSES[action].length,
   0,
 ); // 102
-export const PITCH_SPRITE_STRIP_W = PITCH_SPRITE_CELL_W * PITCH_SPRITE_FRAME_COUNT; // 5304
+export const PITCH_SPRITE_STRIP_W = PITCH_SPRITE_CELL_W * PITCH_SPRITE_FRAME_COUNT; // 5564
 export const PITCH_SPRITE_STRIP_H = PITCH_SPRITE_CELL_H * 2; // 104 (Row 0: right, Row 1: left)
 export const PITCH_SPRITE_OUTLINE = SD_SPRITE_OUTLINE; // '#1e1a26'
 export const MAX_PITCH_FX_SLOTS = 48;
@@ -126,6 +126,7 @@ const ACTION_TIMING: Readonly<
   gk_ready: { loop: true, baseHz: 5.2, durationSec: 0.77 },
   gk_dive: { loop: false, baseHz: 11.0, durationSec: 0.55 },
   celebrate: { loop: true, baseHz: 6.0, durationSec: 1.0 },
+  throw_in: { loop: false, baseHz: 9.6, durationSec: 0.52 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -266,6 +267,137 @@ export interface PitchKitPalette {
   readonly jerseyNumberColor: string;
 }
 
+// ---------------------------------------------------------------------------
+// v12.32.0 Match Kit Clash Guard (home vs away shirt + shorts separation)
+// ---------------------------------------------------------------------------
+
+/** Mean on-screen grass tone of the sunlit stadium pitch (kit must stand off it). */
+export const PITCH_GRASS_REFERENCE_HEX = '#449a46';
+/** Primary shirt distance under which home/away are treated as clashing. */
+export const KIT_CLASH_MIN_PRIMARY_DISTANCE = 125;
+/** Minimum distance a switched away shirt keeps from the home shirt. */
+export const KIT_GUARD_MIN_HOME_DISTANCE = 145;
+/** Minimum distance a switched away shirt keeps from the grass. */
+export const KIT_GUARD_MIN_GRASS_DISTANCE = 115;
+const KIT_GUARD_BRIGHT_LUMINANCE = 0.68;
+const KIT_GUARD_DARK_LUMINANCE = 0.24;
+const KIT_GUARD_MIN_SHORTS_DISTANCE = 110;
+export const AWAY_CLASH_KIT_CANDIDATES = [
+  '#dc2626',
+  '#1d4ed8',
+  '#f59e0b',
+  '#0f172a',
+  '#f8fafc',
+  '#ea580c',
+] as const;
+
+export function resolveDefaultPitchShorts(topMain: string): string {
+  return colorDistanceHex(topMain, '#172030') < 42 ? '#e2e8f0' : '#172030';
+}
+
+export interface MatchSideKitColors {
+  readonly primary: string;
+  readonly secondary: string;
+  readonly shorts: string;
+  readonly switched: boolean;
+}
+
+export interface MatchKitColors {
+  readonly home: MatchSideKitColors;
+  readonly away: MatchSideKitColors;
+  readonly awaySwitched: boolean;
+}
+
+/** True when two shirts read as the same team on the pitch (hue distance or both bright / both dark). */
+export function isMatchKitClash(homePrimary: string, awayPrimary: string): boolean {
+  if (colorDistanceHex(homePrimary, awayPrimary) < KIT_CLASH_MIN_PRIMARY_DISTANCE) return true;
+  const lh = computeHexLuminance(homePrimary);
+  const la = computeHexLuminance(awayPrimary);
+  if (lh >= KIT_GUARD_BRIGHT_LUMINANCE && la >= KIT_GUARD_BRIGHT_LUMINANCE) return true;
+  return lh <= KIT_GUARD_DARK_LUMINANCE && la <= KIT_GUARD_DARK_LUMINANCE;
+}
+
+function isClashCandidateValid(homePrimary: string, candidate: string): boolean {
+  return (
+    colorDistanceHex(candidate, homePrimary) >= KIT_GUARD_MIN_HOME_DISTANCE &&
+    colorDistanceHex(candidate, PITCH_GRASS_REFERENCE_HEX) >= KIT_GUARD_MIN_GRASS_DISTANCE &&
+    !isMatchKitClash(homePrimary, candidate)
+  );
+}
+
+function pickContrastingTrim(primary: string, preferred: string | undefined): string {
+  const options = [preferred, '#f8fafc', '#0f172a', '#facc15'];
+  for (const c of options) {
+    if (c && colorDistanceHex(c, primary) >= 90) return c;
+  }
+  return computeHexLuminance(primary) >= 0.5 ? '#0f172a' : '#f8fafc';
+}
+
+/**
+ * Deterministic match kit resolver. Home always wears its primary kit; the away side switches
+ * to its secondary (or a fixed high-contrast change kit) whenever the shirts clash, keeping
+ * >= 145 from the home shirt and >= 115 from the grass. Shorts are separated between teams.
+ */
+export function resolveMatchKitColors(
+  homePrimary: string,
+  homeSecondary: string | undefined,
+  awayPrimary: string,
+  awaySecondary: string | undefined,
+): MatchKitColors {
+  const homeTrim = homeSecondary || '#ffffff';
+  let awayShirt = awayPrimary;
+  let awayTrim = awaySecondary || '#0f172a';
+  const switched = isMatchKitClash(homePrimary, awayPrimary);
+  if (switched) {
+    const candidates: string[] = [];
+    if (awaySecondary) candidates.push(awaySecondary);
+    for (const c of AWAY_CLASH_KIT_CANDIDATES) candidates.push(c);
+    let chosen: string | null = null;
+    for (const c of candidates) {
+      if (isClashCandidateValid(homePrimary, c)) {
+        chosen = c;
+        break;
+      }
+    }
+    if (!chosen) {
+      // Deterministic best-effort fallback: maximise the weaker of the two separations
+      let bestScore = -1;
+      for (const c of AWAY_CLASH_KIT_CANDIDATES) {
+        const score = Math.min(
+          colorDistanceHex(c, homePrimary) / KIT_GUARD_MIN_HOME_DISTANCE,
+          colorDistanceHex(c, PITCH_GRASS_REFERENCE_HEX) / KIT_GUARD_MIN_GRASS_DISTANCE,
+        );
+        if (score > bestScore) {
+          bestScore = score;
+          chosen = c;
+        }
+      }
+    }
+    awayShirt = chosen ?? '#dc2626';
+    awayTrim = pickContrastingTrim(awayShirt, awayPrimary);
+  }
+
+  const homeShorts = resolveDefaultPitchShorts(homePrimary);
+  let awayShorts = resolveDefaultPitchShorts(awayShirt);
+  if (colorDistanceHex(homeShorts, awayShorts) < KIT_GUARD_MIN_SHORTS_DISTANCE) {
+    const shortsOptions = [awayTrim, '#f1f5f9', '#172030', '#b91c1c', '#1e3a8a'];
+    let picked = '#f1f5f9';
+    for (const c of shortsOptions) {
+      if (colorDistanceHex(c, homeShorts) >= KIT_GUARD_MIN_SHORTS_DISTANCE) {
+        picked = c;
+        break;
+      }
+    }
+    awayShorts = picked;
+  }
+
+  return {
+    home: { primary: homePrimary, secondary: homeTrim, shorts: homeShorts, switched: false },
+    away: { primary: awayShirt, secondary: awayTrim, shorts: awayShorts, switched },
+    awaySwitched: switched,
+  };
+}
+
 function resolveGkPrimaryColor(outfieldPrimary: string): string {
   const candidates = ['#eab308', '#22c55e', '#38bdf8', '#f97316'] as const;
   for (const c of candidates) {
@@ -281,6 +413,7 @@ export function resolvePitchKitPalette(
   kitSecondary: string,
   isGk: boolean,
   playerId: string,
+  kitShorts?: string,
 ): PitchKitPalette {
   const h = hashString32(playerId);
   const effectivePrimary = isGk ? resolveGkPrimaryColor(kitPrimary) : kitPrimary;
@@ -306,9 +439,7 @@ export function resolvePitchKitPalette(
 
   const bottomMain = isGk
     ? '#1e293b'
-    : colorDistanceHex(topMain, '#172030') < 42
-      ? '#e2e8f0'
-      : '#172030';
+    : kitShorts ?? resolveDefaultPitchShorts(topMain);
   const isBrightBottom = computeHexLuminance(bottomMain) >= 0.72;
   const bottomRim = isBrightBottom ? '#ffffff' : hueShiftHighlight(bottomMain, 0.24);
   const bottomShade = isBrightBottom
@@ -372,43 +503,72 @@ function makeRamp(hi: string, base: string, sh: string, deep: string): SdRamp {
 
 const SD_NUMBER_GLYPHS: readonly SdNumberGlyph[] = ['8', '11', '0', '8'];
 
+/**
+ * v12.32 pitch-only hair colour contrast. The shared appearance palette (also used by the
+ * clubhouse) stays untouched; on the green pitch at 52px the colours need a wider value spread
+ * so black / dark brown / light brown / blonde / platinum / auburn / dyed tips read apart.
+ */
+const PITCH_HAIR_CONTRAST: Readonly<
+  Partial<Record<PlayerHairColorId, { readonly highlight: string; readonly base: string; readonly shadow: string; readonly tip?: string }>>
+> = {
+  black: { highlight: '#4b5672', base: '#232837', shadow: '#12151d' },
+  dark_brown: { highlight: '#80583b', base: '#4d3121', shadow: '#2a1910' },
+  light_brown: { highlight: '#c08d58', base: '#93653b', shadow: '#5f3e21' },
+  blonde: { highlight: '#fde68a', base: '#e6b64a', shadow: '#b07a1c' },
+  platinum: { highlight: '#ffffff', base: '#eef1f6', shadow: '#a7b1c2' },
+  ginger: { highlight: '#f2864a', base: '#c9531d', shadow: '#87300e' },
+  dyed_highlight: { highlight: '#fde047', base: '#201e28', shadow: '#111017', tip: '#fde047' },
+};
+
+function resolvePitchHairTokens(tokens: PlayerAppearanceVisualTokens) {
+  const tuned = PITCH_HAIR_CONTRAST[tokens.appearance.hairColor];
+  if (!tuned) return tokens.hair;
+  return {
+    base: tuned.base,
+    highlight: tuned.tip ?? tuned.highlight,
+    shadow: tuned.shadow,
+    isDyedTips: tokens.hair.isDyedTips,
+  };
+}
+
 export function buildSdPaintPalette(
   tokens: PlayerAppearanceVisualTokens,
   kit: PitchKitPalette,
 ): SdPaintPalette {
+  const hairTok = resolvePitchHairTokens(tokens);
   const skin = makeRamp(
     tokens.skin.highlight,
     tokens.skin.base,
     mixHex(tokens.skin.shadow, '#5b3448', 0.12),
     hueShiftDeepShade(tokens.skin.shadow, 0.3),
   );
-  const hairHi = tokens.hair.isDyedTips
-    ? hueShiftHighlight(tokens.hair.base, 0.24)
-    : tokens.hair.highlight;
+  const hairHi = hairTok.isDyedTips
+    ? hueShiftHighlight(hairTok.base, 0.24)
+    : hairTok.highlight;
   const hair = makeRamp(
     hairHi,
-    tokens.hair.base,
-    mixHex(tokens.hair.shadow, '#1b1838', 0.16),
-    hueShiftDeepShade(tokens.hair.shadow, 0.36),
+    hairTok.base,
+    mixHex(hairTok.shadow, '#1b1838', 0.16),
+    hueShiftDeepShade(hairTok.shadow, 0.36),
   );
-  const hairTip = tokens.hair.isDyedTips
+  const hairTip = hairTok.isDyedTips
     ? makeRamp(
-        mixHex(tokens.hair.highlight, '#ffffff', 0.32),
-        tokens.hair.highlight,
-        shadeHex(tokens.hair.highlight, 0.78),
-        shadeHex(tokens.hair.highlight, 0.52),
+        mixHex(hairTok.highlight, '#ffffff', 0.32),
+        hairTok.highlight,
+        shadeHex(hairTok.highlight, 0.78),
+        shadeHex(hairTok.highlight, 0.52),
       )
     : null;
   const stubble = makeRamp(
-    mixHex(tokens.hair.base, tokens.skin.highlight, 0.6),
-    mixHex(tokens.hair.base, tokens.skin.base, 0.52),
-    mixHex(tokens.hair.shadow, tokens.skin.shadow, 0.46),
+    mixHex(hairTok.base, tokens.skin.highlight, 0.6),
+    mixHex(hairTok.base, tokens.skin.base, 0.52),
+    mixHex(hairTok.shadow, tokens.skin.shadow, 0.46),
     skin.deep,
   );
   const brow =
-    computeHexLuminance(tokens.hair.base) > 0.55
-      ? shadeHex(tokens.hair.shadow, 0.72)
-      : mixHex(tokens.hair.shadow, '#1e1a26', 0.35);
+    computeHexLuminance(hairTok.base) > 0.55
+      ? shadeHex(hairTok.shadow, 0.72)
+      : mixHex(hairTok.shadow, '#1e1a26', 0.35);
   return {
     skin,
     hair,
@@ -443,6 +603,7 @@ export interface PitchSpriteFrameBakeInput {
   readonly kitSecondary: string;
   readonly isGk: boolean;
   readonly playerId?: string;
+  readonly kitShorts?: string;
 }
 
 function resolveSdCharacterSpec(
@@ -454,6 +615,7 @@ function resolveSdCharacterSpec(
     input.kitSecondary,
     input.isGk,
     input.playerId ?? `${input.appearance.height}:${input.appearance.hairStyle}`,
+    input.kitShorts,
   );
   return {
     metrics: SD_TIER_METRICS[input.appearance.height],
@@ -556,6 +718,7 @@ export interface PitchSpriteBakeRequest {
   readonly kitPrimary: string;
   readonly kitSecondary: string;
   readonly isGk: boolean;
+  readonly kitShorts?: string;
   readonly appearance?: PlayerAppearance;
   readonly player?: AppearanceInputPlayer;
 }
@@ -575,8 +738,11 @@ export function makePitchSpriteCacheKey(
   kitPrimary: string,
   kitSecondary: string,
   isGk: boolean,
+  kitShorts?: string,
 ): string {
-  return `${playerId}|${kitPrimary}|${kitSecondary}|${isGk}`;
+  return kitShorts
+    ? `${playerId}|${kitPrimary}|${kitSecondary}|${isGk}|${kitShorts}`
+    : `${playerId}|${kitPrimary}|${kitSecondary}|${isGk}`;
 }
 
 function flushGridCellToStrip(
@@ -655,6 +821,7 @@ export class PitchSpriteSheetCache {
       request.kitPrimary,
       request.kitSecondary,
       request.isGk,
+      request.kitShorts,
     );
     const existing = this.cache.get(cacheKey);
     if (existing) return existing;
@@ -673,6 +840,7 @@ export class PitchSpriteSheetCache {
       request.kitSecondary,
       request.isGk,
       request.playerId,
+      request.kitShorts,
     );
 
     const frameGrids = bakePitchPlayerAllFrameGrids({
@@ -681,6 +849,7 @@ export class PitchSpriteSheetCache {
       kitSecondary: request.kitSecondary,
       isGk: request.isGk,
       playerId: request.playerId,
+      kitShorts: request.kitShorts,
     });
 
     const canvas = this.createCanvas(
@@ -1048,6 +1217,22 @@ export interface PitchFootIndicatorParams {
   readonly pulsePhase?: number;
   readonly roleRingColor?: string | null;
   readonly roleActivePulse?: number;
+  /** v12.32: true = user's team (bold ring), false = opponent (faint ring), undefined = neutral. */
+  readonly isUserTeam?: boolean;
+}
+
+/** Foot ring stroke for the user's team vs. the opponent (carrier emphasis on top). */
+export function resolveFootRingStroke(
+  isUserTeam: boolean | undefined,
+  isCarrier: boolean,
+): { readonly alpha: number; readonly lineWidth: number } {
+  if (isUserTeam === true) {
+    return { alpha: isCarrier ? 0.9 : 0.72, lineWidth: isCarrier ? 1.9 : 1.7 };
+  }
+  if (isUserTeam === false) {
+    return { alpha: isCarrier ? 0.7 : 0.42, lineWidth: isCarrier ? 1.5 : 1.15 };
+  }
+  return { alpha: isCarrier ? 0.85 : 0.48, lineWidth: isCarrier ? 1.8 : 1.25 };
 }
 
 export function drawPitchFootIndicator(
@@ -1067,6 +1252,7 @@ export function drawPitchFootIndicator(
     pulsePhase = 0,
     roleRingColor = null,
     roleActivePulse = 0,
+    isUserTeam,
   } = params;
   const rx = Math.max(6, radiusPx);
   const ry = Math.max(3, rx * 0.46);
@@ -1075,11 +1261,9 @@ export function drawPitchFootIndicator(
 
   ctx.save();
 
-  ctx.strokeStyle = hexToRgba(
-    isGk ? '#facc15' : teamColor,
-    isCarrier ? 0.85 : 0.48,
-  );
-  ctx.lineWidth = isCarrier ? 1.8 : 1.25;
+  const ringStroke = resolveFootRingStroke(isUserTeam, isCarrier);
+  ctx.strokeStyle = hexToRgba(isGk ? '#facc15' : teamColor, ringStroke.alpha);
+  ctx.lineWidth = ringStroke.lineWidth;
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
   ctx.stroke();

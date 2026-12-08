@@ -919,7 +919,8 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       expect(regProfiles[5].returnPassBias).toBeGreaterThan(0.45);
       expect(regProfiles[5].carrierHoldMult).toBeGreaterThan(baseProfiles[5].carrierHoldMult);
 
-      // Multi-seed 2D pitch simulation comparison (5 seeds x 1800 ticks = 30s * 5)
+      // Multi-seed 2D pitch simulation comparison (10 seeds x 1800 ticks = 30s * 10)
+      // v12.32: real lane interceptions add variance, so the sample doubles (assertions unchanged)
       let baseTouches = 0;
       let regTouches = 0;
       let baseHoldSum = 0;
@@ -931,7 +932,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       let baseSwitches = 0;
       let regSwitches = 0;
 
-      for (let s = 1; s <= 5; s += 1) {
+      for (let s = 1; s <= 10; s += 1) {
         const baseSim = createPitchSimState({
           seed: `regista-bench-${s}`,
           homeTeamId: USER_CLUB_ID,

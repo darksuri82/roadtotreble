@@ -33,8 +33,10 @@ export const DRIBBLE_FOOT_REACH = 0.009;
 export const DRIBBLE_SETTLE_DIST = 0.011;
 export const DRIBBLE_SOFT_CLAMP = 0.026;
 export const DRIBBLE_HARD_GUARD = 0.034;
-/** Max roll-back speed (normalized/s) when an owned ball sits beyond the hard guard */
-export const DRIBBLE_RECOVER_ROLL_SPEED = 0.9;
+/** v12.32: beyond this the owner can no longer reach the ball -> it becomes a real loose ball (no boomerang pull). */
+export const DRIBBLE_LOOSE_RADIUS = 0.042;
+/** v12.32: max extra lunge speed (pitch units/s) of a carrier reaching for an overrun touch. */
+export const DRIBBLE_REACH_LUNGE_SPEED = 0.12;
 /** Touch speed multipliers over the carrier speed (jog/dribble vs sprint knock-on). */
 export const DRIBBLE_TOUCH_SPEED_MULT = 1.2;
 export const SPRINT_KNOCK_ON_SPEED_MULT = 1.27;
@@ -258,7 +260,8 @@ export function setAgentPose(
     pose === 'skill_spin' ||
     pose === 'skill_stepover' ||
     pose === 'slide_tackle' ||
-    pose === 'skill_feint'
+    pose === 'skill_feint' ||
+    pose === 'throw_in'
   ) {
     // Restart one-shot strips only when the action actually changes (re-asserting a pose keeps its timeline)
     if (poseChanged || pose === 'pass_kick' || pose === 'power_kick') agent.spriteAnimTimer = 0;
@@ -283,6 +286,69 @@ export function triggerPitchCallout(
     ttl: duration,
     maxTtl: duration,
   };
+}
+
+// ----------------------------------------------------------------------------
+// v12.32 contact rules: interceptions, contested receptions & ghost-kick telemetry
+// ----------------------------------------------------------------------------
+
+/** A kick launched with no player within this radius of the ball is a "ghost kick" (never allowed). */
+export const GHOST_KICK_RADIUS = 0.045;
+/** Pass flight window in which a defender's foot can physically meet the ball. */
+export const INTERCEPT_MIN_PROGRESS = 0.18;
+export const INTERCEPT_MAX_PROGRESS = 0.95;
+export const INTERCEPT_MAX_Z = 0.09;
+export const INTERCEPT_FOOT_RADIUS = 0.028;
+/** Both receiver and opponent this close to an arriving pass -> contested (duel / header) reception. */
+export const CONTESTED_RECEPTION_RADIUS = 0.042;
+
+function agentFlatIndex(isHome: boolean, idx: number): number {
+  return isHome ? idx : 11 + idx;
+}
+
+/** Last instants before a shot arrives: the keeper dives / the blocker lunges onto the ball's path. */
+export const CONTACT_LUNGE_WINDOW_SEC = 0.24;
+export const GK_DIVE_LUNGE_SPEED = 0.42;
+export const BLOCK_LUNGE_SPEED = 0.36;
+
+/** Fast but bounded body move toward the contact point (a dive is never a teleport). */
+export function applyContactLunge(
+  agent: PlayerAgentState,
+  tx: number,
+  ty: number,
+  speed: number,
+  dt: number,
+): void {
+  const d = Math.hypot(tx - agent.x, ty - agent.y);
+  if (d < 1e-5) return;
+  const step = Math.min(d, speed * dt);
+  agent.x = clamp(agent.x + ((tx - agent.x) / d) * step, 0.032, 0.968);
+  agent.y = clamp(agent.y + ((ty - agent.y) / d) * step, 0.04, 0.96);
+}
+
+/** Diagnostic: counts kicks whose kicker is not at the ball (must stay 0). */
+export function noteKickContact(
+  state: PitchSimState,
+  kicker: PlayerAgentState | undefined,
+  ballX: number,
+  ballY: number,
+): void {
+  if (!kicker) return;
+  if (Math.hypot(kicker.x - ballX, kicker.y - ballY) > GHOST_KICK_RADIUS) {
+    state.stats.ghostKicks += 1;
+  }
+}
+
+/**
+ * Probability that a defender whose foot meets a pass in flight wins it cleanly. Driven by the
+ * defender's DEF/PHY against the ball's pace (a driven pass is harder to stop than a soft one).
+ */
+export function resolveInterceptContactChance(
+  defender: PlayerAgentState,
+  ballSpeed: number,
+): number {
+  const defSkill = (defender.profile.attrs.def * 0.65 + defender.profile.attrs.phy * 0.35) / 100;
+  return clamp(0.28 + defSkill * 0.62 - Math.max(0, ballSpeed - 0.3) * 0.9, 0.12, 0.88);
 }
 
 // ============================================================================
@@ -1735,6 +1801,8 @@ export function launchBallFlight(params: {
   maxArcZ?: number;
   arcColor?: string;
   passPattern?: PitchPassPatternId | null;
+  /** v12.32: rebound off the woodwork / a body (no kicker, no kick pose, no contact check). */
+  physicalBounce?: boolean;
 }) {
   const {
     state,
@@ -1792,6 +1860,7 @@ export function launchBallFlight(params: {
 
   ball.trail = [];
   ball.receptionWindow = 0;
+  ball.interceptTriedMask = 0;
   ball.vz = 0;
   ball.spinZ = 0;
   ball.spinY = 0;
@@ -1828,7 +1897,8 @@ export function launchBallFlight(params: {
 
   // Set passer kick pose (power_kick vs pass_kick)
   const passerTeam = passerIsHome ? state.homeAgents : state.awayAgents;
-  const passer = passerTeam[passerIdx];
+  const passer = params.physicalBounce ? undefined : passerTeam[passerIdx];
+  noteKickContact(state, passer, actualFromX, actualFromY);
   if (passer) {
     const rawAim = Math.atan2(toY - actualFromY, toX - actualFromX);
     const aim =
@@ -1948,6 +2018,7 @@ export function launchBallisticShot(params: {
     startZ: params.startZ ?? incomingZ,
   });
 
+  noteKickContact(state, shooter, fromX, fromY);
   const ball = state.ball;
   ball.x = fromX;
   ball.y = fromY;
@@ -2152,26 +2223,41 @@ export function stepCarrierBallControl(
     }
   }
 
-  // 3) Soft safety clamp: a smooth, speed-limited control touch back toward the front foot
+  // 3) Overrun touch: the owner reaches for the ball (lunge + short poke back onto the front foot).
+  //    v12.32: no long-range pull-back - a ball beyond the owner's reach becomes a real loose ball.
   const rx = ball.x - owner.x;
   const ry = ball.y - owner.y;
   const rd = Math.hypot(rx, ry);
+  if (rd > DRIBBLE_LOOSE_RADIUS) {
+    ball.ownerTeamIsHome = null;
+    ball.ownerIdx = null;
+    ball.flightType = 'loose';
+    ball.flightProgress = 1;
+    ball.lastTouchTeamIsHome = owner.isHome;
+    ball.lastTouchIdx = owner.slotIndex;
+    ball.passTargetTeamIsHome = null;
+    ball.passTargetIdx = null;
+    ball.receptionWindow = 0;
+    state.stats.looseFromCarry += 1;
+    return;
+  }
   if (rd > DRIBBLE_SOFT_CLAMP) {
+    // Lunge: the carrier's body steps toward the ball (capped), the foot pokes it back gently
+    const lunge = Math.min(rd - DRIBBLE_SETTLE_DIST, DRIBBLE_REACH_LUNGE_SPEED * dt);
+    owner.x += (rx / rd) * lunge;
+    owner.y += (ry / rd) * lunge;
     const footAngle = ownerSpeed > 0.02 ? Math.atan2(owner.vy, owner.vx) : ball.dribbleControlAngle;
     const fx = owner.x + Math.cos(footAngle) * DRIBBLE_SETTLE_DIST;
     const fy = owner.y + Math.sin(footAngle) * DRIBBLE_SETTLE_DIST;
     const cx = fx - ball.x;
     const cy = fy - ball.y;
     const cd = Math.max(1e-5, Math.hypot(cx, cy));
-    // Beyond the hard guard (e.g. a scripted possession hand-over a few metres away) the ball rolls
-    // back to the foot at a capped speed instead of being projected (never a position teleport)
-    const pullCap = rd > DRIBBLE_HARD_GUARD ? DRIBBLE_RECOVER_ROLL_SPEED : 0.42;
-    const pull = Math.min(pullCap + ownerSpeed, cd / Math.max(dt, 1e-3) * 0.25);
+    const pull = Math.min(0.42 + ownerSpeed, cd / Math.max(dt, 1e-3) * 0.25);
     ball.vx = owner.vx + (cx / cd) * pull;
     ball.vy = owner.vy + (cy / cd) * pull;
   }
-  ball.x = clamp(ball.x, 0.02, 0.98);
-  ball.y = clamp(ball.y, 0.025, 0.975);
+  ball.x = clamp(ball.x, 0.01, 0.99);
+  ball.y = clamp(ball.y, 0.012, 0.988);
 }
 
 /**
@@ -2481,6 +2567,20 @@ function stepBallPhysicsCore(
           Math.max(0, ball.maxArcZ - ball.originZ * 0.5);
     }
 
+    // v12.32 real interception: an opponent's foot must physically meet the low pass mid-flight
+    if (
+      ball.flightType !== 'shot' &&
+      ball.flightProgress >= INTERCEPT_MIN_PROGRESS &&
+      ball.flightProgress <= INTERCEPT_MAX_PROGRESS &&
+      ball.z < INTERCEPT_MAX_Z &&
+      ball.passTargetTeamIsHome !== null &&
+      ball.lastTouchTeamIsHome !== null &&
+      !state.director &&
+      tryInterceptPassInFlight(state, dt, resolveReceiverDelay)
+    ) {
+      return;
+    }
+
     // Continuous first-touch window: a receiver meeting the low ball inside 0.026 controls it early
     let earlyCatch = false;
     if (
@@ -2516,7 +2616,13 @@ function stepBallPhysicsCore(
       const incomingVy = ball.vy;
       const incomingVz = (ball.z - ball.prevZ) / Math.max(1e-4, dt);
 
-      if (recDist > PASS_RECEPTION_RADIUS) {
+      const contactRadius =
+        ball.flightType === 'shot' && receiver && receiver.slotIndex === 0
+          ? GK_DIVE_CONTACT_RADIUS
+          : ball.flightType === 'shot'
+            ? SHOT_BLOCK_CONTACT_RADIUS
+            : PASS_RECEPTION_RADIUS;
+      if (recDist > contactRadius) {
         // Receiver missed it -> the ball keeps rolling / bouncing with its real velocity (no brake, no snap).
         // A receiver still close to it may run onto the rolling ball inside a short reception window.
         const canRunOnto = receiver !== undefined && recDist <= PASS_RUN_ONTO_RANGE;
@@ -2543,6 +2649,36 @@ function stepBallPhysicsCore(
         ball.pickupRollDuration = 0;
         ball.trail = [];
         return;
+      }
+
+      // v12.32: a shot meeting the keeper / a blocker -> contact save or block exactly here
+      if (ball.flightType === 'shot' && receiver) {
+        resolveShotBodyContact(state, receiver, newTeam, incomingVx, incomingVy, resolveReceiverDelay);
+        return;
+      }
+
+      // v12.32 contested reception: an opponent at the ball too -> duel / aerial challenge decides it
+      if (receiver && !state.director) {
+        const winner = resolveContestedReception(state, receiver, newTeam, incomingVz);
+        if (winner && winner !== receiver) {
+          ball.passTargetTeamIsHome = winner.isHome;
+          ball.passTargetIdx = winner.slotIndex;
+          completePassReception(
+            state,
+            winner,
+            winner.isHome,
+            prevTeam,
+            null,
+            incomingVx,
+            incomingVy,
+            resolveReceiverDelay,
+          );
+          if (winner.isHome !== prevTeam) {
+            state.stats.interceptions += 1;
+            state.stats.contactInterceptions += 1;
+          }
+          return;
+        }
       }
 
       completePassReception(
@@ -2574,8 +2710,15 @@ function stepBallPhysicsCore(
       ball.vx *= damp;
       ball.vy *= damp;
       ball.vz -= BALL_GRAVITY * dt;
-      ball.x = clamp(ball.x + ball.vx * dt, 0.02, 0.98);
-      ball.y = clamp(ball.y + ball.vy * dt, 0.025, 0.975);
+      // v12.32: no invisible wall - a loose ball really crosses the lines (restart logic takes over);
+      // only a Director highlight keeps its loose rebounds framed inside the pitch.
+      if (state.director && state.director.stage !== 'earn_set_piece') {
+        ball.x = clamp(ball.x + ball.vx * dt, 0.02, 0.98);
+        ball.y = clamp(ball.y + ball.vy * dt, 0.025, 0.975);
+      } else {
+        ball.x = clamp(ball.x + ball.vx * dt, -0.03, 1.03);
+        ball.y = clamp(ball.y + ball.vy * dt, -0.03, 1.03);
+      }
       ball.z += ball.vz * dt;
       if (ball.z < 0) {
         // Restitution bounce: each landing loses 48% of its vertical speed (1-2 visible hops)
@@ -2626,12 +2769,198 @@ function stepBallPhysicsCore(
   }
 }
 
+/** Keeper's diving reach for a shot aimed at him (body length on the dive). */
+export const GK_DIVE_CONTACT_RADIUS = 0.036;
+/** Outfield blocker's body reach for a shot aimed at his position. */
+export const SHOT_BLOCK_CONTACT_RADIUS = 0.03;
+
+/**
+ * Pass in flight: the single opponent whose foot is on the ball path (<= 0.028) gets ONE contact roll
+ * (DEF/PHY vs pass pace). A clean win is a first-touch interception, a half win deflects the pass loose,
+ * otherwise the ball carries on past his foot. Returns true when the flight ended here.
+ */
+function tryInterceptPassInFlight(
+  state: PitchSimState,
+  dt: number,
+  resolveReceiverDelay?: (state: PitchSimState, newTeam: boolean, prevTeam: boolean, receiver: PlayerAgentState | undefined) => void,
+): boolean {
+  const ball = state.ball;
+  const passerTeam = ball.lastTouchTeamIsHome;
+  if (passerTeam === null) return false;
+  const defIsHome = !passerTeam;
+  const defenders = defIsHome ? state.homeAgents : state.awayAgents;
+  let best: PlayerAgentState | null = null;
+  let bestD = INTERCEPT_FOOT_RADIUS;
+  for (let i = 0; i < defenders.length; i += 1) {
+    const bit = 1 << agentFlatIndex(defIsHome, i);
+    if ((ball.interceptTriedMask & bit) !== 0) continue;
+    const d = Math.hypot(defenders[i].x - ball.x, defenders[i].y - ball.y);
+    if (d <= bestD) {
+      bestD = d;
+      best = defenders[i];
+    }
+  }
+  if (!best) return false;
+  ball.interceptTriedMask |= 1 << agentFlatIndex(defIsHome, best.slotIndex);
+  const ballSpeed = Math.hypot(ball.vx, ball.vy);
+  const winChance = resolveInterceptContactChance(best, ballSpeed);
+  const roll = nextSimRng(state);
+  if (roll >= winChance + 0.18) {
+    // Ball beats the foot: no touch, the flight continues
+    return false;
+  }
+  const prevTeam = passerTeam;
+  const incomingVx = ball.vx;
+  const incomingVy = ball.vy;
+  state.stats.interceptions += 1;
+  state.stats.contactInterceptions += 1;
+  if (roll < winChance) {
+    // Clean interception on the defender's foot
+    setAgentPose(best, 'slide_tackle', 0.22, 'duel_spark');
+    ball.passTargetTeamIsHome = defIsHome;
+    ball.passTargetIdx = best.slotIndex;
+    completePassReception(
+      state,
+      best,
+      defIsHome,
+      prevTeam,
+      null,
+      incomingVx,
+      incomingVy,
+      resolveReceiverDelay,
+    );
+    return true;
+  }
+  // Partial contact: the pass is deflected loose off his foot (real velocity, last touch = defender)
+  setAgentPose(best, 'slide_tackle', 0.2, 'duel_spark');
+  const keepPace = 0.45;
+  ball.ownerTeamIsHome = null;
+  ball.ownerIdx = null;
+  ball.flightType = 'loose';
+  ball.flightProgress = 1;
+  ball.passTargetTeamIsHome = null;
+  ball.passTargetIdx = null;
+  ball.passPattern = null;
+  ball.receptionWindow = 0;
+  ball.lastTouchTeamIsHome = defIsHome;
+  ball.lastTouchIdx = best.slotIndex;
+  const side = nextSimRng(state) < 0.5 ? -1 : 1;
+  ball.vx = incomingVx * keepPace - incomingVy * 0.35 * side + best.vx * 0.3;
+  ball.vy = incomingVy * keepPace + incomingVx * 0.35 * side + best.vy * 0.3;
+  ball.vz = 0;
+  ball.z = Math.max(0, ball.z - dt);
+  ball.trail = [];
+  return true;
+}
+
+/**
+ * Two players at one arriving ball: the intended receiver vs the nearest opponent inside 0.042 contest
+ * it (shoulder duel on the ground, header jump in the air). Returns the winner (or null when uncontested).
+ */
+function resolveContestedReception(
+  state: PitchSimState,
+  receiver: PlayerAgentState,
+  receiverIsHome: boolean,
+  incomingVz: number,
+): PlayerAgentState | null {
+  const ball = state.ball;
+  const opponents = receiverIsHome ? state.awayAgents : state.homeAgents;
+  let rival: PlayerAgentState | null = null;
+  let rivalD = CONTESTED_RECEPTION_RADIUS;
+  for (let i = 1; i < opponents.length; i += 1) {
+    const d = Math.hypot(opponents[i].x - ball.x, opponents[i].y - ball.y);
+    if (d <= rivalD) {
+      rivalD = d;
+      rival = opponents[i];
+    }
+  }
+  if (!rival) return null;
+  const aerial = ball.z > 0.05 || incomingVz < -0.05 || ball.flightType === 'cross';
+  const pose = aerial ? 'header_jump' : 'duel_clash';
+  setAgentPose(receiver, pose, aerial ? 0.42 : 0.32, 'duel_spark');
+  setAgentPose(rival, pose, aerial ? 0.42 : 0.32, 'duel_spark');
+  state.stats.contestedReceptions += 1;
+  const rcvSkill = aerial
+    ? receiver.profile.attrs.phy * 0.7 + receiver.profile.attrs.sho * 0.3
+    : receiver.profile.attrs.phy * 0.5 + receiver.profile.attrs.dri * 0.5;
+  const rivSkill = aerial
+    ? rival.profile.attrs.phy * 0.7 + rival.profile.attrs.def * 0.3
+    : rival.profile.attrs.def * 0.6 + rival.profile.attrs.phy * 0.4;
+  const rcvDist = Math.hypot(receiver.x - ball.x, receiver.y - ball.y);
+  // Receiver has the first touch advantage; body position (closer man) and attributes swing it
+  const rcvWin = clamp(0.6 + (rcvSkill - rivSkill) * 0.012 + (rivalD - rcvDist) * 4, 0.25, 0.85);
+  return nextSimRng(state) < rcvWin ? receiver : rival;
+}
+
+/**
+ * A shot arriving at the keeper (dive) or at a blocker's body: contact save / block at the real contact
+ * point. Keeper catches or parries wide, a blocker deflects it loose. The impact ring is lit on contact.
+ */
+function resolveShotBodyContact(
+  state: PitchSimState,
+  body: PlayerAgentState,
+  bodyIsHome: boolean,
+  incomingVx: number,
+  incomingVy: number,
+  resolveReceiverDelay?: (state: PitchSimState, newTeam: boolean, prevTeam: boolean, receiver: PlayerAgentState | undefined) => void,
+): void {
+  const ball = state.ball;
+  const prevTeam = ball.lastTouchTeamIsHome;
+  const isKeeper = body.slotIndex === 0;
+  state.impactRing = {
+    x: ball.x,
+    y: ball.y,
+    alpha: 1.0,
+    color: isKeeper ? '#38bdf8' : '#fbbf24',
+  };
+  if (isKeeper) {
+    state.stats.gkContactSaves += 1;
+    setAgentPose(body, 'gk_dive', 0.4, 'none');
+    const speed = Math.hypot(incomingVx, incomingVy);
+    const catchChance = clamp(0.78 - speed * 0.45 + body.profile.attrs.def * 0.002, 0.35, 0.85);
+    if (nextSimRng(state) < catchChance) {
+      ball.passTargetTeamIsHome = bodyIsHome;
+      ball.passTargetIdx = 0;
+      completePassReception(state, body, bodyIsHome, prevTeam, null, 0, 0, resolveReceiverDelay);
+      ball.vx = 0;
+      ball.vy = 0;
+      return;
+    }
+  } else {
+    state.stats.shotBlocksOnContact += 1;
+    setAgentPose(body, 'slide_tackle', 0.26, 'duel_spark');
+  }
+  // Parry / block: the ball squirts away from the contact point (wide of goal, back into play)
+  const outSide = ball.y < 0.5 ? -1 : 1;
+  const back = body.isHome ? 1 : -1;
+  ball.ownerTeamIsHome = null;
+  ball.ownerIdx = null;
+  ball.flightType = 'loose';
+  ball.flightProgress = 1;
+  ball.shotStyle = null;
+  ball.passTargetTeamIsHome = null;
+  ball.passTargetIdx = null;
+  ball.passPattern = null;
+  ball.receptionWindow = 0;
+  ball.lastTouchTeamIsHome = bodyIsHome;
+  ball.lastTouchIdx = body.slotIndex;
+  ball.vx = back * (0.14 + nextSimRng(state) * 0.08);
+  ball.vy = outSide * (0.12 + nextSimRng(state) * 0.1);
+  ball.vz = isKeeper ? 0.35 : 0.2;
+  ball.spinZ = 0;
+  ball.spinY = 0;
+  ball.wobbleAmp = 0;
+  ball.trail = [];
+}
+
 // ============================================================================
 // Craig Reynolds Steering v2: Anti-Swarm 22-Player Separation + 18-State Actions
 // ============================================================================
 
 const IP_TEAM_SEP_RADIUS = 0.086;
 const OOP_TEAM_SEP_RADIUS = 0.056;
+/** v12.32: inside a penalty box team-mates keep at least this much room (no goalmouth pile-up). */
+export const BOX_TEAM_SEP_RADIUS = 0.064;
 
 export function applyAgentSteering(params: {
   agent: PlayerAgentState;
@@ -2746,7 +3075,13 @@ export function applyAgentSteering(params: {
 
   // 2) Anti-Swarm 22-Player Separation: IP wide spacing (0.086) vs OOP compact block (0.056)
   if (!skipSeparation && agent.slotIndex !== 0) {
-    const teamSepRadius = isDefendingAction ? OOP_TEAM_SEP_RADIUS : IP_TEAM_SEP_RADIUS;
+    const inPenaltyBox =
+      (agent.x <= 0.165 || agent.x >= 0.835) && agent.y >= 0.2 && agent.y <= 0.8;
+    const teamSepRadius = isDefendingAction
+      ? inPenaltyBox
+        ? BOX_TEAM_SEP_RADIUS
+        : OOP_TEAM_SEP_RADIUS
+      : IP_TEAM_SEP_RADIUS;
     const teamPushCoeff = isDefendingAction ? 0.095 : 0.125;
     let sepX = 0;
     let sepY = 0;

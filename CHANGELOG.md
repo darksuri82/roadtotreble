@@ -5,6 +5,27 @@
 
 ---
 
+## v12.32.0 — 정밀 안정화: 킷 충돌 가드 & 내 팀 표시 · 접촉 기반 슈팅/선방/블록/인터셉트 · 경기 중 얻어내는 세트피스 · 스로인/골킥/코너킥 재개
+
+> 롤백 태그 `stable-before-pitch-realism-v1232` (`2c6d9b3`, `v12.31.0`) — 로컬 생성(원격 태그 푸시는 권한 거부 403) · `52×52` SD(`cx 26`, `footY 47`, `#1e1a26`, 단일 연결 성분) · `1280×624` 경기장 · `speedBoost <= 1.32` · 실명 역할 배지 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · `v1143Pitch2dGoalSync` · `clubhouseCharacterSprites.ts` 미수정 · `Math.random` 미사용
+
+- **1. 킷 충돌 가드 & 내 팀 표시 (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**:
+  - `resolveMatchKitColors` / `isMatchKitClash`: 상의 색 거리 `< 125` 또는 둘 다 밝음(`>= 0.68`)/어두움(`<= 0.24`)이면 원정 보조 킷 → `AWAY_CLASH_KIT_CANDIDATES` 순 교체. 교체 킷은 홈 상의 `>= 145`, 잔디(`#449a46`) `>= 115`, 반바지 `>= 110` 분리. 스프라이트 캐시 키에 `kitShorts` 포함.
+  - `userSide` prop: 내 팀 발밑 링, 내 캐리어 위 `▼`, 이름 알약 3px 킷 바, HUD `MY` 배지. 이름 알약 충돌 처리(캐리어 → 포컬 → 나머지, Y 오프셋 1회 재시도 후 숨김).
+- **2. 14종 헤어 실루엣 & 대비 (`pitchSdSpriteRig.ts`)**: 14종 헤어 전부 고유 실루엣(픽셀 해시 14/14 유일, 단일 연결 성분), 어두운 피부/검은 머리 대비 보정, 외형 DB 감사.
+- **3. 접촉 기반 슈팅·선방·블록 (`pitchTacticalAiEngine.ts`, `pitchSkillBallPhysics.ts`, `pitchSimEngine.ts`)**:
+  - `launchOpenPlayShotOnGoal`: 조준 `atkX(isHome, 0.965)`, y `0.41~0.59`. 블록은 슈팅 라인 `0.042`(`OPEN_PLAY_SHOT_LINE_BLOCK_RADIUS`) 안 수비수만, 유효 슈팅은 GK 도달 가능 지점으로.
+  - `resolveShotBodyContact`(GK `0.036` / 블록 `0.03`)에서만 `impactRing`·`gkContactSaves`·`shotBlocksOnContact`. `applyContactLunge`(GK `0.42`/블록 `0.36`, 창 `0.24s`) + `gk_dive` 포즈. 감독 선방/블록은 몸이 `shotEnd`에 도달(`maxDirectorContactGap ≈ 0`), `near_miss`는 `atkX(isH, 1.005)`로 나가 골킥.
+  - 유령 킥 제거(`GHOST_KICK_RADIUS 0.045`, 상대 소유 중 감독 슈팅 가드, `resolveRicochetBody` + `physicalBounce`) → `ghostKicks 0`. 공 되돌아 붙기 제거(소유 획득은 몸 `0.042` 이내).
+- **4. 실제 인터셉트 (`pitchSkillBallPhysics.ts`, `pitchTacticalAiEngine.ts`)**: 72% 확률 인터셉트 삭제, 패스 오차 `0.02~0.04`, 경로 `0.11` 안 수비 1명 스텝인(`cover`/`cover_shadow`), 비행 `0.18~0.95`·`z < 0.09`·발 `0.028` 접촉 인터셉트, 수신 `0.042` 경합은 `duel_clash`/`header_jump`. 감독 탈환은 실제 태클(`directorRecoverTackles`). 몸싸움 중인 수비수를 1인 압박 슬롯으로 계산(`duelDefenderIdx`).
+- **5. 세트피스 얻어내기 & 라인 아웃 재개 (`pitchSimEngine.ts`, `pitchRestartEngine.ts` 신설)**:
+  - `earn_set_piece`(`1.1~1.7s`, 액터 이동 거리 기반): 공 가진 선수 우선 액터, 액터-존 사이 수비수가 파울러, 신뢰 가능한 위치에서만 늦은 커밋, 커밋 시 `applyContactLunge`. 코너는 수비 굴절 공이 실제 비행으로 골라인 밖(골문 밖 y)으로, PK는 박스 안 슬라이딩 반칙, FK는 마크 위 반칙 → 휘슬 + `코너킥!`/`페널티킥 선언!`/`프리킥!` → `0.25s` 전환 → `set_piece_setup`. 깔끔한 경합이 없으면 주심 휘슬 폴백. `DIRECTOR_LEAD_MINUTES 1.75` + 세트피스 `+0.12`.
+  - 라인 판정 `0.008/0.992`(골문 y `0.405~0.595` 제외). 스로인(쿨다운 16s, 감독 큐 직전엔 퀵, `0.05~0.95` 측면 플레이, 5프레임 `throw_in`, 테이커 `0.55~0.85s` 이동, 동료 2명 옵션, 오버헤드 `z 0.22~0.32`, `스로인` 0.7s), 공격팀 마지막 터치 골킥(`0.6s`, GK), 수비팀 마지막 터치 코너(쿨다운 20s). 데드볼은 `0.55/s`로 옮김(순간이동 없음), `isRestartActor`로 전술 업데이트 격리.
+- **6. 6야드 정리 · 점유율 시드 · 선방 방향 (`pitchTacticalAiEngine.ts`, `pitchSkillBallPhysics.ts`, `pitchSimEngine.ts`)**: 6야드(`ownDepth < 0.085`) GK + 수비 2~3명, 나머지 `0.11~0.14`/`0.16~0.20` 밴드, 박스 내 수비 간격 `0.064`. 전반 점유율 표시 시드 `12/12`. 선방 이벤트 방향(`ev.teamId !== homeTeamId` = 홈 공격) 검증.
+- **7. 테스트·문서**: `v1232RealismSetPiecesAndKitGuard.test.ts` 신설(13건 — 버전·What's New 5탭·문구, 킷 가드, 헤어 14종 해시/연결/픽셀 차이, `throw_in` 5프레임/107프레임, 하이라이트 하프 유령 킥 0·접촉 선방/블록·earn→setup 3/3·선방 방향·소유 획득 `<= 0.042`, 오픈플레이 접촉 인터셉트·6야드 `<= 3`·초반 점유율 `30~70`, 라인 판정, 스로인/쿨다운/퀵, 골킥·코너, 감독 큐 중 재개 차단). 기존 테스트 갱신: 강제 소유 셋업에 공 위치 동기화(`pitchPhaseATacticalPhysics` 결투, `v103CoreDepth`), 론도 3시드 집계, 레지스타 비교 표본 5 → 10시드(단언 불변), 19동작/107프레임, `v1231` 버전 단언을 패치노트 존재 확인으로. `npm run lint` 0 errors · `npm run build` 통과 · `npm run test` **129 파일 / 719 테스트** 통과. `patchNotes.ts` · `WhatsNewModal.tsx`(5탭 `v12.28.1 ~ v12.32.0`) · `SystemGuideModal.tsx` · `PROJECT_HANDOFF.md` · `SKILL.md` 동기화.
+
+---
+
 ## v12.31.0 — `52×52` 황금비 2.2등신 SD 도트 · 3D-lite 관절 리그 18종 102프레임 · 자석 없는 실제 공 물리 · 햇살 경기장 & 라이브 관중/VFX
 
 > 롤백 기준 커밋 `36d1294`(`v12.30.0`)에 태그 `stable-before-sd-motion-overhaul-v1231` 생성 · `1280×624`(`2.14:1` · 잔디 `1200×560` · 16줄 · FIFA `105×68m` · 2.5D 타원) · `speedBoost <= 1.32` · 수비/GK 전방 시선 · 4/5백 콤팩트 · 레지스타 CB 전진 · 실명 역할 배지 · 하단 중앙 오토페이드 레이더 · `-48px` 콜아웃 · 상단 스코어 필 보존 · `clubhouseCharacterSprites.ts` 미수정

@@ -687,19 +687,20 @@ interface HairShape {
 
 const HAIR_SHAPES: Readonly<Record<PlayerHairStyleId, HairShape | null>> = {
   bald: null,
-  buzz: { shell: 0, front: 0.62, side: 0.12, back: -0.4 },
-  short_neat: { shell: 1.15, front: 0.4, side: 0.1, back: -0.42 },
-  two_block: { shell: 1.5, front: 0.36, side: 0.02, back: -0.42 },
+  // v12.32 macro silhouettes: every style differs by a 2-4px block shape, not just texture
+  buzz: { shell: 0.6, front: 0.62, side: 0.12, back: -0.4 },
+  short_neat: { shell: 1.2, front: 0.4, side: 0.1, back: -0.42 },
+  two_block: { shell: 2.0, front: 0.28, side: 0.3, back: 0.12 },
   parted: { shell: 1.3, front: 0.38, side: 0.08, back: -0.42 },
-  spiky: { shell: 1.25, front: 0.5, side: 0.16, back: -0.4 },
-  curly: { shell: 1.7, front: 0.38, side: 0.0, back: -0.48 },
-  afro: { shell: 3.0, front: 0.4, side: -0.18, back: -0.55 },
+  spiky: { shell: 1.0, front: 0.5, side: 0.16, back: -0.4 },
+  curly: { shell: 1.9, front: 0.36, side: -0.02, back: -0.48 },
+  afro: { shell: 3.5, front: 0.38, side: -0.2, back: -0.58 },
   braids: { shell: 0.55, front: 0.56, side: 0.12, back: -0.5 },
-  dreads: { shell: 1.35, front: 0.42, side: -0.05, back: -0.32 },
-  long_flow: { shell: 1.45, front: 0.4, side: -0.06, back: -0.3 },
-  ponytail: { shell: 0.95, front: 0.5, side: 0.12, back: -0.36 },
-  fade_top: { shell: 1.8, front: 0.46, side: 0.4, back: 0.3 },
-  swept_back: { shell: 1.5, front: 0.64, side: 0.1, back: -0.42 },
+  dreads: { shell: 1.5, front: 0.42, side: -0.05, back: -0.32 },
+  long_flow: { shell: 1.5, front: 0.4, side: -0.08, back: -0.3 },
+  ponytail: { shell: 0.9, front: 0.52, side: 0.14, back: -0.36 },
+  fade_top: { shell: 2.6, front: 0.5, side: 0.35, back: 0.35 },
+  swept_back: { shell: 1.1, front: 0.7, side: 0.12, back: -0.42 },
 };
 
 /** Latitude of the hairline at head-local longitude lam (0 = face front, + = character's right). */
@@ -717,7 +718,7 @@ function hairlineLat(style: PlayerHairStyleId, shape: HairShape, lam: number): n
       h += (k % 2 === 0 ? 0.07 : -0.03) * (1 - al / 0.95);
     } else if (style === 'parted') {
       // Asymmetric sweep: low fringe on the character's left, high on the right
-      h += lam < 0 ? -0.1 * (1 - al / 0.95) : 0.12 * smooth01(lam / 0.5);
+      h += lam < 0 ? -0.12 * (1 - al / 0.95) : 0.14 * smooth01(lam / 0.5);
     } else if (style === 'spiky') {
       const k = Math.floor((lam + 3) * 6);
       h += k % 2 === 0 ? -0.1 : 0.06;
@@ -729,31 +730,59 @@ function hairlineLat(style: PlayerHairStyleId, shape: HairShape, lam: number): n
   return h;
 }
 
+/** Triangle wave 0..1..0 over one period (chunky pixel spikes / clusters). */
+function triWave(t: number): number {
+  const f = t - Math.floor(t);
+  return 1 - Math.abs(2 * f - 1);
+}
+
 /**
  * Extra outward hair volume (px) at head-local (lam, phi). `ang` is the screen polar angle of the
  * pixel around the head centre (-PI/2 = straight up) so spikes / curls also break the silhouette.
  */
 function hairExtraThickness(style: PlayerHairStyleId, lam: number, phi: number, ang: number): number {
   const up = Math.max(0, -Math.sin(ang)); // 1 at the top of the silhouette
+  // 0..1 across the upper half-circle of the silhouette (left -> right)
+  const arc = clamp((ang + Math.PI) / Math.PI, 0, 1);
   switch (style) {
+    case 'buzz':
+      return phi > 0.25 ? 0.2 : -0.2;
     case 'spiky': {
-      if (phi < 0.18) return 0;
-      const spike = Math.max(0, Math.cos(ang * 12 + 0.5));
-      return (0.5 + 1.9 * spike * spike) * smooth01((up - 0.05) / 0.45);
+      // 4-5 chunky triangular spikes, 2-3px tall, only on the crown
+      if (phi < 0.2 || up < 0.22) return 0;
+      const spike = Math.pow(triWave(arc * 4.6 + 0.25), 1.35);
+      return (0.5 + 2.5 * spike) * smooth01((up - 0.22) / 0.35);
     }
-    case 'curly':
-      return Math.cos(ang * 9 + lam) > 0.35 ? 0.85 : 0;
+    case 'curly': {
+      // 2.2-2.8px knobbly clusters
+      const cluster = triWave(arc * 5.5 + lam * 0.35);
+      return 0.3 + (cluster > 0.45 ? 0.6 : 0.05) * smooth01((phi + 0.2) / 0.5);
+    }
     case 'afro': {
-      // Round dome: thin at the temples, thick on the crown, soft scalloped edge
-      const dome = -1.6 + 2.4 * smooth01((phi + 0.25) / 1.05);
-      return dome + (Math.cos(ang * 11) > 0.55 ? 0.45 : 0);
+      // Big round dome (3.4-3.8 crown): thinner at the temples, scalloped rim
+      const dome = -1.1 + 1.4 * smooth01((phi + 0.25) / 1.05);
+      return dome + (triWave(arc * 6.5) > 0.7 ? 0.35 : 0);
     }
     case 'two_block':
-      return phi > 0.3 ? 0 : -1.5;
+      // Heavy mushroom top with a 1px ledge over the undercut
+      return phi > 0.3 && phi < 0.5 ? 0.5 : phi >= 0.5 ? 0.15 : -2.2;
     case 'fade_top':
-      return phi > 0.5 ? 0.6 * smooth01((phi - 0.5) / 0.6) : 0;
-    case 'swept_back':
-      return Math.abs(lam) > 1.8 ? 0.7 * smooth01((phi + 0.1) / 0.6) : 0;
+      // Angular flat top: thicker at the shoulders of the block so the crown reads square
+      return phi < 0.35 ? -3 : 0.2 + 1.9 * (1 - up);
+    case 'swept_back': {
+      // Slick flat front, long volume streaming back over the crown to a nape lip
+      const backness = smooth01((Math.abs(lam) - 0.9) / 1.4);
+      return -0.6 + 2.9 * backness * smooth01((phi + 0.35) / 0.5);
+    }
+    case 'parted': {
+      // Side quiff: the low-fringe (swept) side rises ~2px over the front of the crown
+      if (lam < -0.15 && lam > -1.7) return -0.2 + 2.1 * smooth01((phi - 0.3) / 0.4);
+      return lam > 0.3 ? -0.3 : 0;
+    }
+    case 'dreads':
+      return triWave(arc * 6 + 0.1) > 0.55 ? 0.6 : 0.05;
+    case 'ponytail':
+      return phi > 0.4 ? -0.2 : 0;
     default:
       return 0;
   }
@@ -763,8 +792,9 @@ function hairExtraThickness(style: PlayerHairStyleId, lam: number, phi: number, 
 function isStubbleZone(style: PlayerHairStyleId, lam: number, phi: number, hl: number): boolean {
   const al = Math.abs(lam);
   if (style === 'buzz') return phi >= hl;
-  if (style === 'two_block') return phi >= hl && phi < 0.3 && al > 0.5;
-  if (style === 'fade_top') return phi < hl && phi > -0.32 && al > 0.75;
+  if (style === 'two_block') return phi < hl && phi > -0.3 && al > 0.5;
+  // High skin fade: short stubble band just under the block, bare skin below phi 0.18
+  if (style === 'fade_top') return phi < hl && phi > 0.18 && al > 0.62;
   return false;
 }
 
@@ -781,35 +811,27 @@ interface DrapeSeg {
 function hairDrapes(style: PlayerHairStyleId): readonly DrapeSeg[] {
   switch (style) {
     case 'long_flow':
-      return [95, 125, 155, 180, -155, -125, -95].map((d) => ({
+      // Smooth curtain falling to the shoulders
+      return [90, 118, 146, 180, -146, -118, -90].map((d) => ({
         lam: d * DEG,
         phi: 0.02,
-        out: 0.9,
-        down: Math.abs(d) < 110 ? 7.5 : 9.5,
+        out: 1.0,
+        down: Math.abs(d) < 110 ? 8.5 : 10,
         back: 0.6,
-        r0: 2.0,
-        r1: 1.6,
+        r0: 2.1,
+        r1: 1.8,
       }));
     case 'dreads':
-      return [70, 105, 140, 180, -140, -105, -70].map((d, i) => ({
+      // Separated thick ropes of uneven length (gaps between them)
+      return [62, 100, 140, 180, -140, -100, -62].map((d, i) => ({
         lam: d * DEG,
         phi: -0.05,
-        out: 0.7,
-        down: i % 2 === 0 ? 8.5 : 7,
+        out: 0.9,
+        down: i % 3 === 0 ? 9.5 : i % 3 === 1 ? 7.2 : 8.4,
         back: 0.4,
-        r0: 1.25,
-        r1: 1.05,
+        r0: 1.35,
+        r1: 1.15,
       }));
-    case 'ponytail':
-      return [
-        { lam: Math.PI, phi: 0.28, out: 2.6, down: 1.2, back: 0, r0: 1.7, r1: 1.5 },
-        { lam: Math.PI, phi: 0.1, out: 3.4, down: 6.8, back: 0, r0: 1.5, r1: 1.0 },
-      ];
-    case 'braids':
-      return [
-        { lam: 160 * DEG, phi: -0.35, out: 0.6, down: 4.2, back: 0, r0: 0.95, r1: 0.85 },
-        { lam: -160 * DEG, phi: -0.35, out: 0.6, down: 4.2, back: 0, r0: 0.95, r1: 0.85 },
-      ];
     default:
       return [];
   }
@@ -823,6 +845,9 @@ function hairTone(
   phi: number,
   outer: boolean,
 ): { c: string; d: string } {
+  if (style === 'buzz') {
+    return { c: pickTone(pal.stubble, nl, 0.5, -0.1), d: pal.hair.deep };
+  }
   const useTip = pal.hairTip !== null && ((outer && phi > 0.62) || phi > 0.84);
   const ramp = useTip && pal.hairTip ? pal.hairTip : pal.hair;
   let c = pickTone(ramp, nl, 0.48, -0.05);
@@ -961,7 +986,7 @@ function paintHead(R: SdRaster, an: SdPoseAnchors, spec: SdCharacterSpec, pose: 
         const { lam, phi } = headLocal(nx, ny, nz, theta, tilt);
         const hl = hairlineLat(style, shape, lam);
         if (phi < hl) continue;
-        if (isStubbleZone(style, lam, phi, hl)) continue;
+        if (style !== 'buzz' && isStubbleZone(style, lam, phi, hl)) continue;
         const th = Math.max(0, shape.shell + hairExtraThickness(style, lam, phi, Math.atan2(dy, dx)));
         if (th <= 0.05 && rho >= 1) continue;
         const ex = dx / (rx + th);
@@ -981,17 +1006,7 @@ function paintHead(R: SdRaster, an: SdPoseAnchors, spec: SdCharacterSpec, pose: 
   const drapes = hairDrapes(style);
   for (let i = 0; i < drapes.length; i += 1) {
     const dseg = drapes[i];
-    let start = headSurfacePoint(hc, rx, ry, theta, dseg.lam, dseg.phi + tilt, 1.0);
-    if (style === 'ponytail' && i === 1) {
-      const first = drapes[0];
-      const s0 = headSurfacePoint(hc, rx, ry, theta, first.lam, first.phi + tilt, 1.0);
-      const outA = first.lam + theta;
-      start = {
-        x: s0.x + Math.cos(outA) * first.out,
-        y: s0.y + first.down,
-        z: s0.z + Math.sin(outA) * first.out,
-      };
-    }
+    const start = headSurfacePoint(hc, rx, ry, theta, dseg.lam, dseg.phi + tilt, 1.0);
     const outAng = dseg.lam + theta;
     const end = {
       x: start.x + Math.cos(outAng) * dseg.out,
@@ -1013,22 +1028,53 @@ function paintHead(R: SdRaster, an: SdPoseAnchors, spec: SdCharacterSpec, pose: 
       },
       onViewerSide ? 0.4 : 0,
     );
-    if (style === 'ponytail' && i === 0) {
-      const tie = {
-        x: lerp(start.x, end.x, 0.55),
-        y: lerp(start.y, end.y, 0.55),
-        z: lerp(start.z, end.z, 0.55) + 0.3,
-      };
-      paintRoundedCapsuleLimb(
-        R,
-        tie,
-        tie,
-        1.05,
-        1.05,
-        G_DRAPE,
-        () => ({ c: pal.hairTie, d: pal.hair.deep }),
-        onViewerSide ? 0.9 : 0.5,
-      );
+  }
+
+  // 6) Ponytail / braid tails anchored on the screen silhouette edge so they read in 3/4 views
+  if (style === 'ponytail' || style === 'braids') {
+    paintSilhouetteTails(R, hc, rx, ry, theta, style, pal);
+  }
+}
+
+/** Hair tails hung from the visible back edge of the head silhouette (not hidden behind the skull). */
+function paintSilhouetteTails(
+  R: SdRaster,
+  hc: SdScreenPoint,
+  rx: number,
+  ry: number,
+  theta: number,
+  style: PlayerHairStyleId,
+  pal: SdPaintPalette,
+): void {
+  const faceX = Math.cos(theta);
+  const backSide = faceX > 0.25 ? -1 : faceX < -0.25 ? 1 : 0;
+  const hairShade = (t: number, nl: number) => {
+    const tip = pal.hairTip !== null && t > 0.6;
+    const ramp = tip && pal.hairTip ? pal.hairTip : pal.hair;
+    return { c: pickTone(ramp, nl, 0.48, -0.08), d: ramp.deep };
+  };
+  if (style === 'ponytail') {
+    const side = backSide === 0 ? 0 : backSide;
+    const root = {
+      x: hc.x + side * (rx - 0.8),
+      y: hc.y - ry * 0.4,
+      z: hc.z - rx * (side === 0 ? 0.9 : 0.35),
+    };
+    const bend = { x: root.x + side * 2.8, y: root.y + 1.1, z: root.z };
+    const tip = { x: bend.x + side * 0.9, y: bend.y + 6.2, z: root.z };
+    paintRoundedCapsuleLimb(R, root, bend, 1.9, 1.7, G_DRAPE, hairShade, 0);
+    paintRoundedCapsuleLimb(R, bend, tip, 1.7, 1.0, G_DRAPE, hairShade, 0);
+    const tie = { x: lerp(root.x, bend.x, 0.42), y: lerp(root.y, bend.y, 0.42), z: root.z + 0.4 };
+    paintRoundedCapsuleLimb(R, tie, tie, 1.1, 1.1, G_DRAPE, () => ({ c: pal.hairTie, d: pal.hair.deep }), 0.5);
+    return;
+  }
+  // Braids: two cornrow tails per side hanging from behind the ears to the shoulders
+  for (const side of [-1, 1] as const) {
+    for (let k = 0; k < 2; k += 1) {
+      const inset = k === 0 ? 0.9 : 2.6;
+      const root = { x: hc.x + side * (rx - inset), y: hc.y + 0.6, z: hc.z - rx * 0.5 };
+      const tip = { x: root.x + side * 0.6, y: root.y + (k === 0 ? 6.2 : 5.0), z: root.z };
+      paintRoundedCapsuleLimb(R, root, tip, 0.95, 0.85, G_DRAPE, hairShade, 0);
     }
   }
 }
@@ -1926,6 +1972,40 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     },
   ];
 
+  // Throw-in: anticipation -> arch behind the head -> snap -> overhead release -> follow-through
+  // (both feet stay planted on the touchline: never airborne)
+  const throwIn: SdPose[] = [
+    {
+      yaw: 24, headYaw: 50, headTilt: -2, pitch: 8, dx: 0.2,
+      legR: { hip: 14, knee: 30, ab: 6 }, legL: { hip: -12, knee: 26, ab: 6 },
+      armR: { sh: 74, el: 84, ab: 30 }, armL: { sh: 68, el: 88, ab: 30 },
+      mood: 'focus' as const,
+    },
+    {
+      yaw: 24, headYaw: 50, headTilt: -10, pitch: -14, dx: -0.6,
+      legR: { hip: 8, knee: 20, ab: 6 }, legL: { hip: -16, knee: 24, ab: 6 },
+      armR: { sh: 150, el: 40, ab: 72 }, armL: { sh: 146, el: 44, ab: 72 },
+      mood: 'focus' as const,
+    },
+    {
+      yaw: 24, headYaw: 52, headTilt: -6, pitch: -4, dx: -0.2,
+      legR: { hip: 10, knee: 18, ab: 6 }, legL: { hip: -16, knee: 20, ab: 6 },
+      armR: { sh: 160, el: 16, ab: 56 }, armL: { sh: 156, el: 18, ab: 56 },
+      mood: 'focus' as const,
+    },
+    {
+      yaw: 24, headYaw: 52, headTilt: 2, pitch: 10, dx: 0.3,
+      legR: { hip: 14, knee: 20, ab: 6 }, legL: { hip: -18, knee: 16, ab: 6 },
+      armR: { sh: 132, el: 8, ab: 26 }, armL: { sh: 126, el: 10, ab: 26 },
+      mood: 'focus' as const,
+    },
+    {
+      yaw: 24, headYaw: 54, headTilt: 6, pitch: 18, dx: 0.7,
+      legR: { hip: 20, knee: 24, ab: 6 }, legL: { hip: -20, knee: 14, ab: 6 },
+      armR: { sh: 92, el: 8, ab: 16 }, armL: { sh: 86, el: 10, ab: 16 },
+    },
+  ];
+
   return {
     idle,
     jog,
@@ -1945,6 +2025,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     gk_ready: gkReady,
     gk_dive: gkDive,
     celebrate,
+    throw_in: throwIn,
   };
 }
 

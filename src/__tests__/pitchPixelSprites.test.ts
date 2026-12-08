@@ -152,18 +152,18 @@ function makeTestPlayersForPitch(offset = 0): Player[] {
 }
 
 describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unified FX Pool', () => {
-  it('1. 52x52 x 102-frame specification covers all 18 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
+  it('1. 52x52 x 107-frame specification covers all 19 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(18);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(19);
     expect(PITCH_SPRITE_CELL_W).toBe(52);
     expect(PITCH_SPRITE_CELL_H).toBe(52);
     expect(PITCH_SPRITE_CENTER_X).toBe(26);
     expect(PITCH_SPRITE_FOOT_Y).toBe(47);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(102);
-    expect(PITCH_SPRITE_STRIP_W).toBe(5304);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(107);
+    expect(PITCH_SPRITE_STRIP_W).toBe(5564);
     expect(PITCH_SPRITE_STRIP_H).toBe(104);
     expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
-    expect(PITCH_SPRITE_FRAMES).toHaveLength(102);
+    expect(PITCH_SPRITE_FRAMES).toHaveLength(107);
 
     const expectedCounts: Record<PitchSpriteAction, number> = {
       idle: 4,
@@ -184,6 +184,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
       gk_ready: 4,
       gk_dive: 6,
       celebrate: 6,
+      throw_in: 5,
     };
 
     const seenIndices = new Set<number>();
@@ -222,8 +223,8 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
         }
       });
     }
-    expect(seenIndices.size).toBe(102);
-    for (let i = 0; i < 102; i += 1) {
+    expect(seenIndices.size).toBe(107);
+    for (let i = 0; i < 107; i += 1) {
       expect(seenIndices.has(i)).toBe(true);
     }
 
@@ -235,7 +236,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
         kitSecondary: '#ffffff',
         isGk: false,
       });
-      expect(frames).toHaveLength(102);
+      expect(frames).toHaveLength(107);
       for (const grid of frames) {
         const bounds = computePixelGridBounds(grid);
         expect(bounds.pixelCount).toBeGreaterThan(120);
@@ -366,7 +367,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     }
   });
 
-  it('3. All 18 actions produce distinct visual hashes, skill_spin rotates 360° across 8 yaws, and phase sync + 2x/4x caps work', () => {
+  it('3. All 19 actions produce distinct visual hashes, skill_spin rotates 360° across 8 yaws, and phase sync + 2x/4x caps work', () => {
     const app = makePlayerAppearance('M', 2, 'two_block', 'black', 'normal');
     const actionStartHashes = new Set<number>();
 
@@ -389,7 +390,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
       }
       expect(frameHashes.size).toBe(spec.frameCount);
     }
-    expect(actionStartHashes.size).toBe(18);
+    expect(actionStartHashes.size).toBe(19);
 
     // True 8-yaw 360-deg spin views (right -> right-back -> back -> ... -> front -> right-front)
     const spinSpec = PITCH_SPRITE_ACTION_SPECS.skill_spin;
@@ -681,7 +682,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     expect(skid2x).toBe(skid1x * 0.5);
   });
 
-  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 5304x104 strips with live-sub key isolation & dispose()', () => {
+  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 5564x104 strips with live-sub key isolation & dispose()', () => {
     for (const action of PITCH_SPRITE_ACTIONS) {
       for (const facingRight of [true, false]) {
         for (let t = 0; t < 2.0; t += 0.13) {
@@ -774,7 +775,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     expect(subEntry.heightTier).toBe('L');
     expect(starterEntry.heightTier).toBe('S');
     expect(cache.size).toBe(2);
-    expect(mockFactory.created[0].width).toBe(5304);
+    expect(mockFactory.created[0].width).toBe(5564);
     expect(mockFactory.created[0].height).toBe(104);
     expect(mockFactory.created[0].imageSmoothingEnabledHistory).toContain(false);
     expect(mockFactory.created[0].fillRectCalls).toBeGreaterThan(500);

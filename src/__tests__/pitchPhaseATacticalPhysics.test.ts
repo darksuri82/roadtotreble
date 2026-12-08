@@ -147,7 +147,7 @@ function buildTestSimState(params: {
 
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
   it('1. Catalog & 18-State Action / FX Contract Completeness', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(18);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(19);
     expect(SKILL_MOVE_IDS).toHaveLength(8);
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);
@@ -533,14 +533,6 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       stepPitchSim(stTiki, FIXED_DT);
     }
 
-    // Rondo intervals strictly inside [0.22, 0.38]s (anti-ping-pong)
-    expect(stTiki.stats.passPatternCountsById.rondo_triangle).toBeGreaterThan(0);
-    expect(stTiki.stats.rondoPassIntervals.length).toBeGreaterThan(0);
-    for (const iv of stTiki.stats.rondoPassIntervals) {
-      expect(iv).toBeGreaterThanOrEqual(0.22 - 1e-6);
-      expect(iv).toBeLessThanOrEqual(0.38 + 1e-6);
-    }
-
     // La Pausa durations strictly inside [0.50, 0.90]s. v12.31.0: with real (non-magnet) ball physics a
     // single 60s seed is chaotic, so the trigger is checked over the main run plus two more 60s seeds.
     const pausaRuns = [stTiki];
@@ -568,6 +560,22 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       for (const dur of st.stats.laPausaDurations) {
         expect(dur).toBeGreaterThanOrEqual(0.50 - 1e-6);
         expect(dur).toBeLessThanOrEqual(0.90 + 1e-6);
+      }
+    }
+
+    // Rondo intervals strictly inside [0.22, 0.38]s (anti-ping-pong). v12.32.0: real out-of-play
+    // restarts & contact interceptions make one 60s seed chaotic too, so the trigger is checked over
+    // the same three runs as La Pausa (every interval in every run still has to stay in the window).
+    const rondoTotal = pausaRuns.reduce(
+      (sum, st) => sum + st.stats.passPatternCountsById.rondo_triangle,
+      0,
+    );
+    expect(rondoTotal).toBeGreaterThan(0);
+    expect(pausaRuns.some((st) => st.stats.rondoPassIntervals.length > 0)).toBe(true);
+    for (const st of pausaRuns) {
+      for (const iv of st.stats.rondoPassIntervals) {
+        expect(iv).toBeGreaterThanOrEqual(0.22 - 1e-6);
+        expect(iv).toBeLessThanOrEqual(0.38 + 1e-6);
       }
     }
 
@@ -917,6 +925,11 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       s.awayAgents[3].y = 0.504;
       s.awayAgents[3].prevY = 0.504;
       s.awayAgents[3].touchCooldown = 0;
+      // v12.32: no magnet pull - the forced carrier must actually have the ball at his feet
+      s.ball.x = 0.528;
+      s.ball.y = 0.50;
+      s.ball.prevX = 0.528;
+      s.ball.prevY = 0.50;
       return s;
     };
 

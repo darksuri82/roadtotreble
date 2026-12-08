@@ -31,6 +31,7 @@ import {
   resolvePitchFinalTheme,
 } from '../../engine/pitchSimEngine';
 import type { PitchSimLiveMetrics } from '../../engine/pitchSimTypes';
+import { resolveMatchKitColors } from '../../engine/pitchPixelSprites';
 import {
   computePlayerStaminaPct,
   getPlayerStaminaStat,
@@ -644,6 +645,19 @@ export function LiveMatchBroadcast({
   const home = clubsById[halftime.homeTeamId];
   const away = clubsById[halftime.awayTeamId];
   if (!home || !away) return null;
+
+  // On-pitch shirt colours after the kit clash guard (away may wear a change kit)
+  const pitchKits = resolveMatchKitColors(
+    home.primaryColor,
+    home.secondaryColor,
+    away.primaryColor,
+    away.secondaryColor,
+  );
+  const pitchUserSide: 'home' | 'away' | null = home.isUser
+    ? 'home'
+    : away.isUser
+      ? 'away'
+      : null;
 
   const fullResult = halftime.fullMatchResult;
   const needsExtraTimeAt90 = Boolean(
@@ -2181,12 +2195,24 @@ export function LiveMatchBroadcast({
             <div className="grid grid-cols-[1fr_auto_1fr] items-center text-center gap-1.5 sm:gap-2">
               <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 text-right min-w-0">
                 <div className="min-w-0">
-                  <div
-                    className={`truncate text-[11px] sm:text-sm font-bold ${
-                      home.isUser ? 'text-emerald-300' : 'text-slate-200'
-                    }`}
-                  >
-                    {home.name}
+                  <div className="flex items-center justify-end gap-1 min-w-0">
+                    {home.isUser && (
+                      <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-500/20 px-1 text-[8px] sm:text-[9px] font-black leading-[13px] text-emerald-200">
+                        MY
+                      </span>
+                    )}
+                    <span
+                      className="shrink-0 h-2.5 w-2.5 rounded-sm border border-slate-900/70"
+                      style={{ backgroundColor: pitchKits.home.primary }}
+                      title="경기장 유니폼"
+                    />
+                    <span
+                      className={`truncate text-[11px] sm:text-sm font-bold ${
+                        home.isUser ? 'text-emerald-300' : 'text-slate-200'
+                      }`}
+                    >
+                      {home.name}
+                    </span>
                   </div>
                   <div className="truncate text-[9px] sm:text-[10px] text-slate-400">
                     {liveHomeFormation} · {TACTICS[homeTacticLive].shortName}
@@ -2246,12 +2272,24 @@ export function LiveMatchBroadcast({
                   size={28}
                 />
                 <div className="min-w-0">
-                  <div
-                    className={`truncate text-[11px] sm:text-sm font-bold ${
-                      away.isUser ? 'text-emerald-300' : 'text-slate-200'
-                    }`}
-                  >
-                    {away.name}
+                  <div className="flex items-center justify-start gap-1 min-w-0">
+                    <span
+                      className={`truncate text-[11px] sm:text-sm font-bold ${
+                        away.isUser ? 'text-emerald-300' : 'text-slate-200'
+                      }`}
+                    >
+                      {away.name}
+                    </span>
+                    <span
+                      className="shrink-0 h-2.5 w-2.5 rounded-sm border border-slate-900/70"
+                      style={{ backgroundColor: pitchKits.away.primary }}
+                      title={pitchKits.awaySwitched ? '원정 교체 유니폼' : '경기장 유니폼'}
+                    />
+                    {away.isUser && (
+                      <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-500/20 px-1 text-[8px] sm:text-[9px] font-black leading-[13px] text-emerald-200">
+                        MY
+                      </span>
+                    )}
                   </div>
                   <div className="truncate text-[9px] sm:text-[10px] text-slate-400">
                     {liveAwayFormation} · {TACTICS[awayTacticLive].shortName}
@@ -2530,6 +2568,7 @@ export function LiveMatchBroadcast({
                   simSeed={override?.simSeed ?? halftime.fixtureId}
                   homeClub={home}
                   awayClub={away}
+                  userSide={pitchUserSide}
                   homeFormation={liveHomeFormation}
                   awayFormation={liveAwayFormation}
                   homeTactic={homeTacticLive}

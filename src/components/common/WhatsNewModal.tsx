@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.28.0 ~ v12.31.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.28.1 ~ v12.32.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12310' | 'v12300' | 'v12290' | 'v12281' | 'v12280';
+type WhatsNewTabId = 'v12320' | 'v12310' | 'v12300' | 'v12290' | 'v12281';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12320', label: '킷 충돌 방지·접촉 선방/차단·세트피스·스로인', badge: '12.32.0' },
   { id: 'v12310', label: '52×52 SD 도트·실제 공 물리·햇살 경기장', badge: '12.31.0' },
   { id: 'v12300', label: '48×56 도트·모션/공 튐 근절·실명 배지', badge: '12.30.0' },
   { id: 'v12290', label: '등신대 도트·18동작·경기장 조명', badge: '12.29.0' },
   { id: 'v12281', label: '수비 시선·2.14:1 피치·루즈볼 핫픽스', badge: '12.28.1' },
-  { id: 'v12280', label: '실축 지공·광각 TV·3박자 개인기', badge: '12.28.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12310');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12320');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12320' && (
+            <UpdateSheet
+              version="v12.32.0"
+              isLatest
+              headline="정밀 안정화 · 킷 충돌 방지 & 내 팀 표시 · 몸이 닿아야 성립하는 선방·블록·패스 차단 · 경기 중 얻어내는 세트피스 · 스로인/골킥"
+              sections={[
+                {
+                  title: '킷 충돌 방지 · 내 팀 표시 · 몸이 닿아야 성립하는 선방/차단',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">킷 충돌 가드 &amp; 내 팀 표시</strong>: 두 팀 상의가 비슷하면(색 거리 <code className="text-sky-300">125</code> 미만, 둘 다 밝음/어두움) 원정 킷과 반바지를 자동으로 바꿉니다. 내 팀은 발밑 링·▼ 표시·이름 알약 킷 바·<code className="text-amber-300">MY</code> 배지로 한눈에 구분되고, 14종 헤어도 모두 다른 실루엣으로 보입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">접촉 선방 · 블록 · 패스 차단</strong>: 슈팅은 실제 골문(y <code className="text-sky-300">0.41~0.59</code>)을 향하고, 골키퍼·수비수의 몸이 공에 닿을 때만 선방·블록이 됩니다. 가짜 확률 인터셉트를 없애 패스 경로에 발(<code className="text-emerald-300">0.028</code>)이 닿을 때만 차단되며, 공이 발로 되돌아 붙거나 헛발 킥으로 날아가지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기 중 얻어내는 세트피스 · 스로인/골킥/코너킥 · 6야드 정리',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">세트피스 얻어내기</strong>: 코너킥·페널티킥·프리킥은 <code className="text-amber-300">1.1~1.7초</code> 동안 굴절·반칙 장면을 거쳐 휘슬과 <code className="text-white">코너킥!</code> / <code className="text-white">페널티킥 선언!</code> / <code className="text-white">프리킥!</code> 알림 뒤에 배치됩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">라인 아웃 재개</strong>: 사이드라인을 넘으면 머리 위로 던지는 스로인, 골라인은 마지막 터치에 따라 골킥(<code className="text-emerald-300">0.6초</code>)·코너킥으로 이어집니다. 6야드 박스 안 수비는 2~3명으로 정리됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12310' && (
             <UpdateSheet
               version="v12.31.0"
-              isLatest
               headline="52×52 황금비 2.2등신 SD 도트 · 3D-lite 관절 리그 102프레임 · 자석 없는 실제 공 물리 · 햇살 경기장 & 라이브 관중"
               sections={[
                 {
@@ -352,40 +387,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12280' && (
-            <UpdateSheet
-              version="v12.28.0"
-              headline="실축 지공 전개 · 3층 지연 수비 · 11v11 광각 TV 카메라 & 3박자 개인기 안무 전면 개편"
-              sections={[
-                {
-                  title: '공 순간이동 근절 · 960×624 광각 피치 & 3단 중계 카메라',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">공 순간이동·원거리 흡입 제거</strong>: 하이라이트 진입·패스·슈팅·루즈볼 회수 시 강제 스냅을 없애고 실제 압박 탈취와 비행 패스·직접 터치로 자연스럽게 이어집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">3단 카메라 (📺 광각 TV · 🎥 액션 줌 · ⚪ 전술 바둑알)</strong>: <code className="text-sky-300">960×624</code> 넓어진 11v11 피치에서 기본 <code className="text-emerald-300">광각 TV</code>로 빌드업 대형과 반대편 전환을 한눈에 조망하세요.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '개미떼 방지 3층 지연 수비 · 등지기 스캔 지공 & 3박자 개인기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">5레인 공간 배분 & Delay–Cover–Balance</strong>: 아군 분리 간격 확대와 원칙 1인 압박+대각선 커버+패스 길목 차단으로 전술 대형이 선명해집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">등지고 스캔 U자 지공 & 0.56~0.76초 3박자 개인기</strong>: 막히면 몸으로 등져 <code className="text-emerald-300">0.45~0.85초</code> 스캔 후 빈 곳으로 순환하며, 1x 돌파 슬로우모션·역동작 스키드까지 18종 동작 계약으로 구현했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
 
         </div>
