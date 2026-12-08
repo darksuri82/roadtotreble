@@ -97,6 +97,7 @@ export interface StadiumThemeLightingProfile {
   readonly stripeLight: string;
   readonly stripeDark: string;
   readonly wearDirtColor: string;
+  readonly wearMidColor: string;
   readonly wearScuffColor: string;
   readonly lineColor: string;
   readonly vignetteEdgeColor: string;
@@ -116,15 +117,16 @@ export function resolveStadiumThemeProfile(
       theme,
       isNightMatch: true,
       surroundBg: '#070f20',
-      apronBg: '#091826',
-      stripeLight: '#13523a',
-      stripeDark: '#0f4430',
-      wearDirtColor: '#254229',
-      wearScuffColor: '#1a3826',
-      lineColor: 'rgba(248, 250, 252, 0.70)',
-      vignetteEdgeColor: '#9bb0c6',
-      floodlightPrimary: 'rgba(186, 230, 253, 0.22)',
-      floodlightSecondary: 'rgba(251, 191, 36, 0.14)',
+      apronBg: '#091b27',
+      stripeLight: '#176c4a',
+      stripeDark: '#12593d',
+      wearDirtColor: '#2d5133',
+      wearMidColor: '#214c33',
+      wearScuffColor: '#19452f',
+      lineColor: 'rgba(248, 250, 252, 0.80)',
+      vignetteEdgeColor: '#b4c6db',
+      floodlightPrimary: 'rgba(186, 230, 253, 0.24)',
+      floodlightSecondary: 'rgba(251, 191, 36, 0.16)',
       floodlightAlpha: 0.92,
       ledAccentA: '#38bdf8',
       ledAccentB: '#fbbf24',
@@ -135,15 +137,16 @@ export function resolveStadiumThemeProfile(
       theme,
       isNightMatch: true,
       surroundBg: '#0b1018',
-      apronBg: '#0b1c19',
-      stripeLight: '#145338',
-      stripeDark: '#10452e',
-      wearDirtColor: '#2b4728',
-      wearScuffColor: '#1e3a24',
-      lineColor: 'rgba(248, 250, 252, 0.68)',
-      vignetteEdgeColor: '#b8c4cc',
-      floodlightPrimary: 'rgba(254, 243, 199, 0.20)',
-      floodlightSecondary: 'rgba(147, 197, 253, 0.14)',
+      apronBg: '#0c1f1b',
+      stripeLight: '#186d48',
+      stripeDark: '#135a3b',
+      wearDirtColor: '#325330',
+      wearMidColor: '#254e32',
+      wearScuffColor: '#1c462f',
+      lineColor: 'rgba(248, 250, 252, 0.78)',
+      vignetteEdgeColor: '#c6d1d9',
+      floodlightPrimary: 'rgba(254, 243, 199, 0.22)',
+      floodlightSecondary: 'rgba(147, 197, 253, 0.16)',
       floodlightAlpha: 0.88,
       ledAccentA: '#f59e0b',
       ledAccentB: '#e2e8f0',
@@ -153,17 +156,18 @@ export function resolveStadiumThemeProfile(
     return {
       theme,
       isNightMatch: true,
-      surroundBg: '#081214',
-      apronBg: '#081d18',
-      stripeLight: '#145439',
-      stripeDark: '#10462f',
-      wearDirtColor: '#284527',
-      wearScuffColor: '#1b3a24',
-      lineColor: 'rgba(248, 250, 252, 0.64)',
-      vignetteEdgeColor: '#aebec4',
-      floodlightPrimary: 'rgba(224, 242, 254, 0.18)',
-      floodlightSecondary: 'rgba(254, 240, 138, 0.11)',
-      floodlightAlpha: 0.82,
+      surroundBg: '#081316',
+      apronBg: '#09211c',
+      stripeLight: '#196f4a',
+      stripeDark: '#145c3c',
+      wearDirtColor: '#30522f',
+      wearMidColor: '#244e32',
+      wearScuffColor: '#1b472f',
+      lineColor: 'rgba(248, 250, 252, 0.76)',
+      vignetteEdgeColor: '#c0cfd6',
+      floodlightPrimary: 'rgba(224, 242, 254, 0.20)',
+      floodlightSecondary: 'rgba(254, 240, 138, 0.13)',
+      floodlightAlpha: 0.84,
       ledAccentA: '#34d399',
       ledAccentB: '#38bdf8',
     };
@@ -172,17 +176,18 @@ export function resolveStadiumThemeProfile(
   return {
     theme,
     isNightMatch: false,
-    surroundBg: '#091411',
-    apronBg: '#081f17',
-    stripeLight: '#175a3d',
-    stripeDark: '#124a32',
-    wearDirtColor: '#2c4a28',
-    wearScuffColor: '#1f4127',
-    lineColor: 'rgba(241, 245, 249, 0.60)',
-    vignetteEdgeColor: '#ccd6ca',
-    floodlightPrimary: 'rgba(255, 251, 224, 0.17)',
-    floodlightSecondary: 'rgba(186, 230, 253, 0.08)',
-    floodlightAlpha: 0.74,
+    surroundBg: '#0a1613',
+    apronBg: '#0a241b',
+    stripeLight: '#1d764f',
+    stripeDark: '#166140',
+    wearDirtColor: '#345831',
+    wearMidColor: '#275436',
+    wearScuffColor: '#1e4c32',
+    lineColor: 'rgba(248, 250, 252, 0.74)',
+    vignetteEdgeColor: '#d8e2d6',
+    floodlightPrimary: 'rgba(255, 251, 224, 0.18)',
+    floodlightSecondary: 'rgba(186, 230, 253, 0.10)',
+    floodlightAlpha: 0.76,
     ledAccentA: '#10b981',
     ledAccentB: '#94a3b8',
   };
@@ -390,12 +395,56 @@ export class PitchStadiumRenderer {
     wctx.fillStyle = profile.surroundBg;
     wctx.fillRect(0, 0, PITCH_WORLD_W, PITCH_WORLD_H);
 
+    // Subtle concrete terrace bands along top & bottom perimeter (behind LED boards)
+    wctx.fillStyle = '#0c121e';
+    wctx.fillRect(0, 0, PITCH_WORLD_W, 6);
+    wctx.fillRect(0, PITCH_WORLD_H - 6, PITCH_WORLD_W, 6);
+    wctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+    wctx.fillRect(0, 5, PITCH_WORLD_W, 1);
+    wctx.fillRect(0, PITCH_WORLD_H - 6, PITCH_WORLD_W, 1);
+
+    // Deterministic pixel spectator crowd bands (home end on left, away end on right)
+    const neutralCrowd = ['#e2e8f0', '#94a3b8', '#cbd5e1', '#fbbf24', '#334155'];
+    for (let cx = 6; cx < PITCH_WORLD_W - 6; cx += 5) {
+      const h = ((cx * 73 + 19) >>> 0) % 13;
+      if (h === 0) continue; // natural aisle gaps
+      const homeBias = cx < PITCH_WORLD_W * 0.56 ? 0.55 : 0.25;
+      const awayBias = cx > PITCH_WORLD_W * 0.44 ? 0.55 : 0.25;
+      const teamPick = (cx * 31) % 10;
+      const jacketTop =
+        teamPick < Math.round(homeBias * 10)
+          ? params.homeColor
+          : teamPick > 9 - Math.round(awayBias * 10)
+            ? params.awayColor
+            : neutralCrowd[h % neutralCrowd.length];
+      const jacketBot =
+        (cx + 17) % 11 < 4
+          ? params.awayColor
+          : (cx + 17) % 11 < 7
+            ? params.homeColor
+            : neutralCrowd[(h + 2) % neutralCrowd.length];
+
+      // Top terrace two rows
+      const rowOffTop = (cx % 2);
+      wctx.fillStyle = jacketTop;
+      wctx.fillRect(cx, 1 + rowOffTop, 3, 2);
+      wctx.fillStyle = '#e2bfa3';
+      wctx.fillRect(cx + 1, rowOffTop, 1, 1);
+
+      // Bottom terrace two rows
+      const rowOffBot = ((cx + 3) % 2);
+      wctx.fillStyle = jacketBot;
+      wctx.fillRect(cx, PITCH_WORLD_H - 4 + rowOffBot, 3, 2);
+      wctx.fillStyle = '#d4a37f';
+      wctx.fillRect(cx + 1, PITCH_WORLD_H - 5 + rowOffBot, 1, 1);
+    }
+
     // Subtle pixel track texture along outer edge
-    wctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+    wctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
     wctx.fillRect(0, 22, PITCH_WORLD_W, 1);
     wctx.fillRect(0, PITCH_WORLD_H - 23, PITCH_WORLD_W, 1);
 
-    // 2. Top & Bottom Pixel LED Advertising Boards
+    // 2. Top & Bottom Upgraded LED Advertising Boards + 3px Apron Glow Spill
     const ledColors = [
       profile.ledAccentA,
       params.homeColor,
@@ -407,23 +456,41 @@ export class PitchStadiumRenderer {
       const boardW = Math.min(68, PITCH_WORLD_W - 52 - sx);
       if (boardW < 18) break;
 
-      // Top LED board (above top technical area)
+      // Top LED board housing & chevrons
       wctx.fillStyle = '#090d16';
       wctx.fillRect(sx - 1, 6, boardW + 2, 10);
-      wctx.fillStyle = mixHex('#0e1726', col, 0.42);
+      wctx.fillStyle = mixHex('#0e1726', col, 0.46);
       wctx.fillRect(sx, 7, boardW, 8);
-      wctx.fillStyle = hexToRgba(col, 0.72);
+      wctx.fillStyle = hexToRgba(col, 0.78);
       wctx.fillRect(sx + 2, 8, boardW - 4, 2);
-      wctx.fillStyle = 'rgba(248, 250, 252, 0.25)';
-      wctx.fillRect(sx + 6, 12, Math.max(4, boardW - 14), 1);
+      // Chevron & ticker accents
+      wctx.fillStyle = '#f8fafc';
+      wctx.fillRect(sx + 4, 11, 6, 2);
+      wctx.fillRect(sx + 12, 12, 4, 1);
+      wctx.fillStyle = hexToRgba(col, 0.52);
+      wctx.fillRect(sx + 20, 11, Math.max(4, boardW - 26), 2);
+      // 3px apron LED spill downward
+      wctx.fillStyle = hexToRgba(col, 0.14);
+      wctx.fillRect(sx, 16, boardW, 1);
+      wctx.fillStyle = hexToRgba(col, 0.06);
+      wctx.fillRect(sx - 1, 17, boardW + 2, 2);
 
-      // Bottom LED board
+      // Bottom LED board housing & chevrons
       wctx.fillStyle = '#090d16';
       wctx.fillRect(sx - 1, PITCH_WORLD_H - 16, boardW + 2, 10);
-      wctx.fillStyle = mixHex('#0e1726', col, 0.40);
+      wctx.fillStyle = mixHex('#0e1726', col, 0.44);
       wctx.fillRect(sx, PITCH_WORLD_H - 15, boardW, 8);
-      wctx.fillStyle = hexToRgba(col, 0.68);
+      wctx.fillStyle = hexToRgba(col, 0.74);
       wctx.fillRect(sx + 2, PITCH_WORLD_H - 14, boardW - 4, 2);
+      wctx.fillStyle = '#f8fafc';
+      wctx.fillRect(sx + 4, PITCH_WORLD_H - 10, 6, 1);
+      wctx.fillStyle = hexToRgba(col, 0.48);
+      wctx.fillRect(sx + 14, PITCH_WORLD_H - 11, Math.max(4, boardW - 20), 2);
+      // 3px apron LED spill upward
+      wctx.fillStyle = hexToRgba(col, 0.14);
+      wctx.fillRect(sx, PITCH_WORLD_H - 17, boardW, 1);
+      wctx.fillStyle = hexToRgba(col, 0.06);
+      wctx.fillRect(sx - 1, PITCH_WORLD_H - 19, boardW + 2, 2);
     }
 
     // 3. Dark stadium turf apron & crisp border curb
@@ -435,34 +502,97 @@ export class PitchStadiumRenderer {
       PITCH_WORLD_TURF_H + 10,
     );
 
-    // Home & Away Technical Areas + Pixel Dugouts along top touchline apron
-    const drawDugout = (dx: number, teamColor: string) => {
+    // Home & Away Technical Areas + Enriched Dugouts (Subs, Manager, Water Tray)
+    const drawDugout = (dx: number, teamColor: string, managerOnRight: boolean) => {
       // 42° shadow below dugout
-      wctx.fillStyle = 'rgba(4, 9, 8, 0.50)';
-      wctx.fillRect(dx + 3, 21, 56, 8);
+      wctx.fillStyle = 'rgba(4, 9, 8, 0.52)';
+      wctx.fillRect(dx + 3, 21, 58, 8);
       // Canopy frame
       wctx.fillStyle = '#141016';
-      wctx.fillRect(dx, 18, 56, 9);
+      wctx.fillRect(dx, 17, 58, 10);
       wctx.fillStyle = '#1e293b';
-      wctx.fillRect(dx + 1, 19, 54, 7);
-      wctx.fillStyle = '#475569';
-      wctx.fillRect(dx + 1, 19, 54, 2);
-      // Team seats inside bench
-      for (let seat = 0; seat < 5; seat += 1) {
-        wctx.fillStyle = teamColor;
-        wctx.fillRect(dx + 6 + seat * 9, 22, 6, 3);
+      wctx.fillRect(dx + 1, 18, 56, 8);
+      // Glass roof sheen & rib dividers
+      wctx.fillStyle = 'rgba(186, 230, 253, 0.28)';
+      wctx.fillRect(dx + 2, 18, 54, 2);
+      wctx.fillStyle = '#64748b';
+      wctx.fillRect(dx + 19, 18, 1, 8);
+      wctx.fillRect(dx + 38, 18, 1, 8);
+      // 4 seated substitute silhouettes in team bibs + heads
+      for (let seat = 0; seat < 4; seat += 1) {
+        const sxSub = dx + 6 + seat * 12;
+        wctx.fillStyle = seat === 2 ? '#e2e8f0' : teamColor;
+        wctx.fillRect(sxSub, 22, 6, 3);
+        wctx.fillStyle = seat % 2 === 0 ? '#f1c27d' : '#8d5524';
+        wctx.fillRect(sxSub + 2, 20, 2, 2);
+        wctx.fillStyle = '#0f172a';
+        wctx.fillRect(sxSub + 2, 19, 2, 1);
       }
+      // Water bottle carrier beside dugout
+      const trayX = managerOnRight ? dx - 7 : dx + 60;
+      wctx.fillStyle = '#0f172a';
+      wctx.fillRect(trayX, 24, 5, 3);
+      wctx.fillStyle = '#38bdf8';
+      wctx.fillRect(trayX + 1, 22, 1, 2);
+      wctx.fillRect(trayX + 3, 22, 1, 2);
+      // Standing manager silhouette inside technical area
+      const mgrX = managerOnRight ? dx + 63 : dx - 9;
+      wctx.fillStyle = 'rgba(4, 9, 8, 0.45)';
+      wctx.fillRect(mgrX + 1, 27, 6, 2);
+      wctx.fillStyle = '#0f172a';
+      wctx.fillRect(mgrX, 22, 4, 5);
+      wctx.fillStyle = teamColor;
+      wctx.fillRect(mgrX + 1, 23, 2, 1);
+      wctx.fillStyle = '#e2bfa3';
+      wctx.fillRect(mgrX + 1, 20, 2, 2);
       // Dashed technical area boundary
-      wctx.fillStyle = 'rgba(248, 250, 252, 0.36)';
-      for (let tx = dx - 4; tx <= dx + 60; tx += 6) {
+      wctx.fillStyle = 'rgba(248, 250, 252, 0.40)';
+      for (let tx = dx - 6; tx <= dx + 64; tx += 6) {
         wctx.fillRect(tx, 29, 3, 1);
       }
     };
-    drawDugout(430, params.homeColor);
-    drawDugout(794, params.awayColor);
+    drawDugout(426, params.homeColor, true);
+    drawDugout(796, params.awayColor, false);
 
-    // 4. 16 Mowed Vertical Turf Stripes across 1200x560 FIFA pitch
+    // Midline broadcast TV camera tripod & operator
+    wctx.fillStyle = '#0f172a';
+    wctx.fillRect(634, 21, 5, 5);
+    wctx.fillStyle = '#94a3b8';
+    wctx.fillRect(635, 22, 4, 2);
+    wctx.fillStyle = '#38bdf8';
+    wctx.fillRect(638, 22, 1, 1);
+    wctx.fillStyle = '#1e293b';
+    wctx.fillRect(633, 26, 2, 2);
+    wctx.fillRect(638, 26, 2, 2);
+
+    // Corner high-vis stewards & spare match footballs
+    for (const stX of [24, PITCH_WORLD_W - 28]) {
+      wctx.fillStyle = '#facc15';
+      wctx.fillRect(stX, 20, 4, 5);
+      wctx.fillStyle = '#0f172a';
+      wctx.fillRect(stX + 1, 18, 2, 2);
+      wctx.fillStyle = '#facc15';
+      wctx.fillRect(stX, PITCH_WORLD_H - 25, 4, 5);
+      wctx.fillStyle = '#0f172a';
+      wctx.fillRect(stX + 1, PITCH_WORLD_H - 27, 2, 2);
+    }
+    for (const [bx, by] of [
+      [58, 23],
+      [PITCH_WORLD_W - 62, 23],
+      [68, PITCH_WORLD_H - 26],
+      [PITCH_WORLD_W - 72, PITCH_WORLD_H - 26],
+    ]) {
+      wctx.fillStyle = '#141016';
+      wctx.fillRect(bx - 1, by - 1, 5, 5);
+      wctx.fillStyle = '#f8fafc';
+      wctx.fillRect(bx, by, 3, 3);
+      wctx.fillStyle = '#334155';
+      wctx.fillRect(bx + 1, by + 1, 1, 1);
+    }
+
+    // 4. 16 Mowed Vertical Turf Stripes + 1px Blend Seams + Cross-Mow Sheen
     const stripeW = PITCH_WORLD_TURF_W / STADIUM_TURF_STRIPE_COUNT; // 75
+    const seamBlendHex = mixHex(profile.stripeLight, profile.stripeDark, 0.5);
     for (let i = 0; i < STADIUM_TURF_STRIPE_COUNT; i += 1) {
       wctx.fillStyle = i % 2 === 0 ? profile.stripeLight : profile.stripeDark;
       wctx.fillRect(
@@ -471,9 +601,29 @@ export class PitchStadiumRenderer {
         stripeW,
         PITCH_WORLD_TURF_H,
       );
+      if (i > 0) {
+        wctx.fillStyle = seamBlendHex;
+        wctx.fillRect(
+          PITCH_WORLD_PAD_X + i * stripeW,
+          PITCH_WORLD_PAD_Y,
+          1,
+          PITCH_WORLD_TURF_H,
+        );
+      }
     }
 
-    // 5. Bayer 4x4 Ordered Dithering Turf Wear (goalmouths, spots, touchlines)
+    // Horizontal cross-mow broadcast sheen bands every 28px
+    for (let my = PITCH_WORLD_PAD_Y; my < PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H; my += 56) {
+      wctx.fillStyle = 'rgba(255, 255, 255, 0.028)';
+      wctx.fillRect(
+        PITCH_WORLD_PAD_X,
+        my,
+        PITCH_WORLD_TURF_W,
+        Math.min(28, PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H - my),
+      );
+    }
+
+    // 5. 3-Tone Bayer 4x4 Ordered Dithering Turf Wear (goalmouths, spots, touchlines)
     const xStart = PITCH_WORLD_PAD_X;
     const yStart = PITCH_WORLD_PAD_Y;
     const xEnd = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W;
@@ -484,26 +634,40 @@ export class PitchStadiumRenderer {
         if (wear <= 0.08) continue;
         const threshold = sampleBayer4x4(wx / 2, wy / 2);
         if (wear > threshold * 0.92 + 0.14) {
-          wctx.fillStyle = wear > 0.45 ? profile.wearDirtColor : profile.wearScuffColor;
+          wctx.fillStyle =
+            wear > 0.50
+              ? profile.wearDirtColor
+              : wear > 0.28
+                ? profile.wearMidColor
+                : profile.wearScuffColor;
           wctx.fillRect(wx, wy, 2, 2);
         }
       }
     }
 
-    // 6. Subtle deterministic grass blade pixel texture (micro crisp detail)
+    // 6. Subtle deterministic grass blade pixel texture + chalk speckles
     for (let y = yStart + 4; y < yEnd - 3; y += 9) {
       for (let x = xStart + 6; x < xEnd - 4; x += 11) {
         const h = ((x * 37 + y * 17) >>> 0) % 9;
         if (h < 3) {
           wctx.fillStyle =
             h === 0
-              ? 'rgba(255, 250, 210, 0.07)'
+              ? 'rgba(255, 250, 210, 0.08)'
               : h === 1
                 ? 'rgba(8, 22, 16, 0.16)'
-                : 'rgba(52, 211, 153, 0.06)';
+                : 'rgba(74, 222, 128, 0.07)';
           wctx.fillRect(x + h * 2, y + (h % 2), h === 0 ? 2 : 1, 1);
         }
       }
+    }
+
+    // Chalk dust micro-speckles near high-wear FIFA penalty box/center lines
+    for (let sx = xStart + 8; sx < xEnd - 8; sx += 18) {
+      const syTop = yStart + ((sx * 13) % 3);
+      const syBot = yEnd - 2 - ((sx * 7) % 3);
+      wctx.fillStyle = 'rgba(248, 250, 252, 0.22)';
+      wctx.fillRect(sx, syTop, 1, 1);
+      wctx.fillRect(sx + 4, syBot, 1, 1);
     }
 
     // 7. Faint pixel tactical third & half-space reference guides
@@ -544,8 +708,8 @@ export class PitchStadiumRenderer {
         centerRx - 4,
         centerRy - 3,
         params.theme === 'ucl_final'
-          ? 'rgba(251, 191, 36, 0.40)'
-          : 'rgba(245, 158, 11, 0.34)',
+          ? 'rgba(251, 191, 36, 0.44)'
+          : 'rgba(245, 158, 11, 0.36)',
         1,
       );
     }
@@ -647,18 +811,16 @@ export class PitchStadiumRenderer {
       (px, py) => px <= x1 && py <= y1,
     );
 
-    // 9. Wind-swept pixel corner flags with 42° shadow
-    const corners: ReadonlyArray<[number, number, number]> = [
-      [xStart, yStart, 1],
-      [x1, yStart, 1],
-      [xStart, y1, 1],
-      [x1, y1, 1],
+    // 9. Wind-swept pixel corner flags with 42° shadow & base pennant
+    const corners: ReadonlyArray<[number, number]> = [
+      [xStart, yStart],
+      [x1, yStart],
+      [xStart, y1],
+      [x1, y1],
     ];
     for (const [cxFlag, cyFlag] of corners) {
-      // Cast shadow from flag pole along 42° light direction
       wctx.fillStyle = 'rgba(6, 14, 10, 0.36)';
       wctx.fillRect(cxFlag + 1, cyFlag, 7, 2);
-      // Pole & pennant (#141016 outline)
       wctx.fillStyle = '#141016';
       wctx.fillRect(cxFlag - 1, cyFlag - 9, 3, 10);
       wctx.fillStyle = '#f8fafc';
@@ -706,29 +868,29 @@ export class PitchStadiumRenderer {
     mctx.fillStyle = '#ffffff';
     mctx.fillRect(0, 0, PITCH_WORLD_W, PITCH_WORLD_H);
 
-    // Soft stand-shadow edge darkening that highlights center pitch under multiply
+    // Gentler stand-shadow edge falloff so vivid emerald turf pops clearly
     const cx = PITCH_WORLD_W * 0.5;
     const cy = PITCH_WORLD_H * 0.5;
     const grad = mctx.createRadialGradient(
       cx,
       cy,
-      PITCH_WORLD_TURF_H * 0.42,
+      PITCH_WORLD_TURF_H * 0.46,
       cx,
       cy,
-      PITCH_WORLD_W * 0.66,
+      PITCH_WORLD_W * 0.68,
     );
     grad.addColorStop(0, '#ffffff');
-    grad.addColorStop(0.72, mixHex('#ffffff', profile.vignetteEdgeColor, 0.38));
+    grad.addColorStop(0.74, mixHex('#ffffff', profile.vignetteEdgeColor, 0.30));
     grad.addColorStop(1, profile.vignetteEdgeColor);
     mctx.fillStyle = grad;
     mctx.fillRect(0, 0, PITCH_WORLD_W, PITCH_WORLD_H);
 
     // Subtle upper stand roof shadow band along top apron
-    const topBand = mctx.createLinearGradient(0, 0, 0, PITCH_WORLD_PAD_Y + 34);
-    topBand.addColorStop(0, mixHex('#ffffff', profile.vignetteEdgeColor, 0.55));
+    const topBand = mctx.createLinearGradient(0, 0, 0, PITCH_WORLD_PAD_Y + 32);
+    topBand.addColorStop(0, mixHex('#ffffff', profile.vignetteEdgeColor, 0.45));
     topBand.addColorStop(1, 'rgba(255, 255, 255, 0)');
     mctx.fillStyle = topBand;
-    mctx.fillRect(0, 0, PITCH_WORLD_W, PITCH_WORLD_PAD_Y + 34);
+    mctx.fillRect(0, 0, PITCH_WORLD_W, PITCH_WORLD_PAD_Y + 32);
   }
 
   private bakeScreenFloodlightMap(
@@ -933,7 +1095,95 @@ export function drawStadiumWorldShadows(
 }
 
 // ============================================================================
-// 4. Two-Layer 3D Pixel Goals (Back Net Pre-YSort + Front Posts Post-YSort)
+// 4. Live Stadium Details (Corner Flag 2f Flutter & Crowd Camera Flashes, 4x Skip)
+// ============================================================================
+
+export interface StadiumLiveDetailsParams {
+  readonly simTime: number;
+  readonly theme: PitchFinalTheme;
+  readonly speedMult: 1 | 2 | 4;
+}
+
+export function drawStadiumLiveDetails(
+  ctx: CanvasRenderingContext2D,
+  proj: PitchCameraProjection,
+  params: StadiumLiveDetailsParams,
+): void {
+  if (params.speedMult === 4) {
+    return;
+  }
+
+  const xStart = PITCH_WORLD_PAD_X;
+  const yStart = PITCH_WORLD_PAD_Y;
+  const xEnd = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 1;
+  const yEnd = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H - 1;
+  const phase = Math.floor(Math.max(0, params.simTime) * 4.5) % 2;
+  const scale = Math.max(0.5, proj.pixelScale);
+
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+
+  // 1. Live 2-frame fluttering pixel corner flags
+  const flagMain = params.theme !== 'none' ? '#fbbf24' : '#ef4444';
+  const flagTrim = params.theme !== 'none' ? '#f59e0b' : '#f97316';
+  const corners: ReadonlyArray<readonly [number, number]> = [
+    [xStart, yStart],
+    [xEnd, yStart],
+    [xStart, yEnd],
+    [xEnd, yEnd],
+  ];
+
+  for (let i = 0; i < corners.length; i += 1) {
+    const [wx, wy] = corners[i];
+    const sp = proj.worldToScreen(wx, wy);
+    const px = Math.round(sp.x);
+    const py = Math.round(sp.y);
+    const pw = Math.max(2, Math.round(scale));
+    const ph = Math.max(2, Math.round(2 * scale));
+    const localPhase = (phase + (i % 2)) % 2;
+    const tipOffset = localPhase === 0 ? Math.round(4 * scale) : Math.round(3 * scale);
+    const waveY = Math.round(py - 8 * scale + (localPhase === 0 ? 0 : Math.max(1, Math.round(scale * 0.6))));
+
+    // Pole & dark rim
+    ctx.fillStyle = '#141016';
+    ctx.fillRect(px - 1, Math.round(py - 9 * scale), Math.max(2, pw + 1), Math.round(9 * scale));
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillRect(px, Math.round(py - 8 * scale), Math.max(1, pw - 1), Math.round(8 * scale));
+
+    // Fluttering cloth
+    ctx.fillStyle = flagMain;
+    ctx.fillRect(px + pw, Math.round(py - 8 * scale), tipOffset, ph);
+    ctx.fillStyle = flagTrim;
+    ctx.fillRect(px + pw + Math.max(1, Math.round(scale)), waveY + ph, Math.max(2, tipOffset - 1), Math.max(1, Math.round(scale)));
+  }
+
+  // 2. Deterministic crowd camera flashes along top & bottom terrace strips
+  const beat = Math.floor(Math.max(0, params.simTime) * 2.5);
+  const subBeat = (Math.max(0, params.simTime) * 2.5) - beat;
+  if (subBeat < 0.45) {
+    const flashAlpha = subBeat < 0.18 ? 0.92 : 0.48;
+    const dotSize = Math.max(2, Math.round(2 * scale));
+    for (let f = 0; f < 3; f += 1) {
+      const seed = ((beat * 97 + f * 313 + 17) >>> 0);
+      const wx = 44 + (seed % (PITCH_WORLD_W - 88));
+      const isTop = (seed % 2) === 0;
+      const wy = isTop ? 2 + (seed % 3) : PITCH_WORLD_H - 4 + (seed % 2);
+      const fp = proj.worldToScreen(wx, wy);
+      const fx = Math.round(fp.x);
+      const fy = Math.round(fp.y);
+      ctx.fillStyle =
+        f === 0
+          ? `rgba(255, 255, 255, ${flashAlpha})`
+          : `rgba(254, 240, 138, ${(flashAlpha * 0.85).toFixed(2)})`;
+      ctx.fillRect(fx, fy, dotSize, dotSize);
+    }
+  }
+
+  ctx.restore();
+}
+
+// ============================================================================
+// 5. Two-Layer 3D Pixel Goals (Diamond Mesh Back Net + Metallic Front Posts)
 // ============================================================================
 
 export function drawPixelGoalsBackLayer(
@@ -988,9 +1238,9 @@ export function drawPixelGoalsBackLayer(
       );
     }
 
-    // Rear net lattice mesh
+    // Rear net orthogonal + diagonal diamond lattice mesh
     ctx.fillStyle = isRippling
-      ? 'rgba(254, 240, 138, 0.50)'
+      ? 'rgba(254, 240, 138, 0.52)'
       : 'rgba(248, 250, 252, 0.24)';
     for (let r = 1; r <= 7; r += 1) {
       const ny = sy + Math.round((sh * r) / 8);
@@ -1001,11 +1251,42 @@ export function drawPixelGoalsBackLayer(
       ctx.fillRect(nx, sy, 1, sh);
     }
 
-    // Rear back-net frame & stanchions
+    // Diamond weave pixel dots inside net
+    ctx.fillStyle = isRippling
+      ? 'rgba(254, 249, 195, 0.56)'
+      : 'rgba(226, 232, 240, 0.20)';
+    const step = Math.max(4, Math.round(4 * proj.pixelScale));
+    for (let dy = 2; dy < sh - 2; dy += step) {
+      const diagOff = ((Math.floor(dy / step) % 2) * Math.max(2, Math.floor(step * 0.5)));
+      for (let dx = 2 + diagOff; dx < sw - 2; dx += step) {
+        ctx.fillRect(sx + dx, sy + dy, 1, 1);
+      }
+    }
+
+    // Rear tension diagonal guy-ropes from top front corner toward back ground anchor
+    const ropeSteps = Math.max(4, Math.min(sw, 12));
+    ctx.fillStyle = isRippling
+      ? 'rgba(253, 224, 71, 0.72)'
+      : 'rgba(203, 213, 225, 0.42)';
+    for (let k = 0; k < ropeSteps; k += 1) {
+      const t = k / Math.max(1, ropeSteps - 1);
+      const rx =
+        side === 'left'
+          ? Math.round(sx + sw - 1 - t * (sw - 2))
+          : Math.round(sx + t * (sw - 2));
+      const ryTop = Math.round(sy + t * Math.max(4, sh * 0.22));
+      const ryBot = Math.round(sy + sh - 1 - t * Math.max(4, sh * 0.22));
+      ctx.fillRect(rx, ryTop, 1, 1);
+      ctx.fillRect(rx, ryBot, 1, 1);
+    }
+
+    // Rear back-net frame, stanchions & ground anchor bar
     const frameT = Math.max(1, Math.round(1.4 * proj.pixelScale));
-    ctx.fillStyle = isRippling ? 'rgba(251, 191, 36, 0.86)' : 'rgba(203, 213, 225, 0.55)';
+    ctx.fillStyle = isRippling ? 'rgba(251, 191, 36, 0.88)' : 'rgba(203, 213, 225, 0.62)';
     ctx.fillRect(side === 'left' ? sx : sx + sw - frameT, sy, frameT, sh);
     ctx.fillRect(sx, sy + sh - frameT, sw, frameT);
+    ctx.fillStyle = isRippling ? 'rgba(254, 240, 138, 0.90)' : 'rgba(148, 163, 184, 0.72)';
+    ctx.fillRect(sx, sy + sh - 1, sw, 1);
 
     ctx.restore();
   };
@@ -1046,34 +1327,44 @@ export function drawPixelGoalsFrontLayer(
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
-    // Front top roof overhang net shimmer
+    // Front top roof overhang net shimmer & dotted drape weave
     ctx.fillStyle = isRippling
       ? 'rgba(253, 224, 71, 0.28)'
-      : 'rgba(248, 250, 252, 0.12)';
+      : 'rgba(248, 250, 252, 0.14)';
     ctx.fillRect(sx, sy, sw, Math.max(2, Math.round(frameT * 1.4)));
+    ctx.fillStyle = 'rgba(226, 232, 240, 0.28)';
+    for (let dx = 2; dx < sw - 2; dx += 4) {
+      ctx.fillRect(sx + dx, sy + frameT + 1, 1, 1);
+    }
 
-    // Crisp #141016-outlined top crossbar & side stanchions
+    // Crisp #141016-outlined 2-tone metallic top crossbar & side stanchions
     ctx.fillStyle = '#141016';
     ctx.fillRect(sx - 1, sy - 1, sw + 2, frameT + 2);
-    ctx.fillStyle = isRippling ? '#fde047' : '#f1f5f9';
-    ctx.fillRect(sx, sy, sw, frameT);
-    ctx.fillStyle = '#cbd5e1';
+    ctx.fillStyle = isRippling ? '#fde047' : '#ffffff';
+    ctx.fillRect(sx, sy, sw, Math.max(1, frameT - 1));
+    ctx.fillStyle = isRippling ? '#f59e0b' : '#cbd5e1';
     ctx.fillRect(sx, sy + Math.max(1, frameT - 1), sw, 1);
 
-    // Front upright posts (occluding any player/ball stepping inside net)
+    // 2-tone metallic front upright posts (occluding any player/ball stepping inside net)
     const postH = Math.max(3, Math.round(4.0 * proj.pixelScale));
     for (const postY of [sy - 1, sy + sh - postH]) {
       ctx.fillStyle = '#141016';
       ctx.fillRect(frontPostX - 1, postY - 1, frameT + 3, postH + 2);
-      ctx.fillStyle = isRippling ? '#fbbf24' : '#ffffff';
-      ctx.fillRect(frontPostX, postY, frameT + 1, postH);
+      ctx.fillStyle = isRippling ? '#fde047' : '#ffffff';
+      ctx.fillRect(frontPostX, postY, frameT + 1, Math.max(1, Math.floor(postH * 0.6)));
+      ctx.fillStyle = isRippling ? '#f59e0b' : '#94a3b8';
+      ctx.fillRect(frontPostX, postY + Math.max(1, Math.floor(postH * 0.6)), frameT + 1, Math.max(1, postH - Math.floor(postH * 0.6)));
     }
 
-    // Crisp front goal-line crossbar vertical edge
+    // Crisp front goal-line crossbar vertical edge with highlight & cool metallic shadow
     ctx.fillStyle = isRippling
-      ? 'rgba(253, 224, 71, 0.94)'
-      : 'rgba(248, 250, 252, 0.88)';
-    ctx.fillRect(frontPostX, sy, Math.max(2, frameT), sh);
+      ? 'rgba(253, 224, 71, 0.96)'
+      : 'rgba(248, 250, 252, 0.92)';
+    ctx.fillRect(frontPostX, sy, Math.max(1, frameT - 1), sh);
+    ctx.fillStyle = isRippling
+      ? 'rgba(245, 158, 11, 0.85)'
+      : 'rgba(148, 163, 184, 0.78)';
+    ctx.fillRect(frontPostX + Math.max(1, frameT - 1), sy, 1, sh);
 
     ctx.restore();
   };
@@ -1083,7 +1374,7 @@ export function drawPixelGoalsFrontLayer(
 }
 
 // ============================================================================
-// 5. Multi-Pass Stadium Lightmap Compositor (multiply + screen, 4x Skipped)
+// 6. Multi-Pass Stadium Lightmap Compositor (multiply + screen, 4x Skipped)
 // ============================================================================
 
 export function applyStadiumLightingPass(
@@ -1125,7 +1416,7 @@ export function applyStadiumLightingPass(
 
   if (lightmaps.screenCanvas) {
     ctx.globalCompositeOperation = 'screen';
-    ctx.globalAlpha = speedMult === 2 ? 0.65 : 1.0;
+    ctx.globalAlpha = speedMult === 2 ? 0.72 : 1.0;
     ctx.drawImage(
       lightmaps.screenCanvas as unknown as CanvasImageSource,
       0,

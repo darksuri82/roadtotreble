@@ -197,6 +197,40 @@ export const PITCH_SPRITE_ACTIONS = [
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
+export const PITCH_ANIM_TIMER_RATES = {
+  sprint: { base: 2.8, slope: 18.0 },
+  dribble_run: { base: 2.4, slope: 15.0 },
+  jog: { base: 1.8, slope: 13.0 },
+  jockey_defend: { base: 1.8, slope: 10.0 },
+  default: { base: 1.4, slope: 0 },
+} as const;
+
+export function computeAgentAnimTimerRate(
+  action: PitchSpriteAction,
+  moveSpeed: number,
+): number {
+  const safeSpeed = Math.max(0, moveSpeed);
+  if (action === 'sprint') {
+    return PITCH_ANIM_TIMER_RATES.sprint.base + safeSpeed * PITCH_ANIM_TIMER_RATES.sprint.slope;
+  }
+  if (action === 'dribble_run') {
+    return (
+      PITCH_ANIM_TIMER_RATES.dribble_run.base +
+      safeSpeed * PITCH_ANIM_TIMER_RATES.dribble_run.slope
+    );
+  }
+  if (action === 'jog') {
+    return PITCH_ANIM_TIMER_RATES.jog.base + safeSpeed * PITCH_ANIM_TIMER_RATES.jog.slope;
+  }
+  if (action === 'jockey_defend') {
+    return (
+      PITCH_ANIM_TIMER_RATES.jockey_defend.base +
+      safeSpeed * PITCH_ANIM_TIMER_RATES.jockey_defend.slope
+    );
+  }
+  return PITCH_ANIM_TIMER_RATES.default.base;
+}
+
 export type CarrierDecisionPhase =
   | 'carry_space'
   | 'check_and_shield'
@@ -344,6 +378,8 @@ export interface PlayerAgentState {
   spriteAction: PitchSpriteAction;
   spriteAnimTimer: number;
   spriteActionLockTimer: number;
+  actionHoldTimer: number;
+  facingFlipCooldown: number;
   fxCue: PitchFxCueId;
   offBallIntent: OffBallIntentId;
   supportSpotX: number;
@@ -396,6 +432,7 @@ export interface BallState {
   passTargetIdx: number | null;
   originX: number;
   originY: number;
+  originZ: number;
   destX: number;
   destY: number;
   ctrlX: number;
@@ -403,6 +440,10 @@ export interface BallState {
   flightProgress: number; // 0..1
   flightDuration: number; // seconds
   maxArcZ: number;
+  pickupRollTimer: number;
+  pickupRollDuration: number;
+  pickupStartX: number;
+  pickupStartY: number;
   trail: BallTrailPoint[];
 }
 

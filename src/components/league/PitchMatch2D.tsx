@@ -17,6 +17,7 @@ import {
   drawBakedPixelBall,
   drawBakedPitchSpriteFrame,
   drawPitchFootIndicator,
+  formatPitchPlayerShortName,
   PITCH_SPRITE_CELL_H,
   PITCH_SPRITE_CELL_W,
   PITCH_SPRITE_CENTER_X,
@@ -24,11 +25,13 @@ import {
   PitchFxPool,
   PitchSpriteSheetCache,
   resolveAgentSpriteFrame,
+  resolvePitchRoleBadgeStyle,
 } from '../../engine/pitchPixelSprites';
 import {
   applyStadiumLightingPass,
   drawPixelGoalsBackLayer,
   drawPixelGoalsFrontLayer,
+  drawStadiumLiveDetails,
   drawStadiumWorldShadows,
   PitchStadiumRenderer,
   type StadiumShadowPlayerInput,
@@ -42,6 +45,7 @@ import {
   syncPitchSimTargetsOnly,
 } from '../../engine/pitchSimEngine';
 import type {
+  OffBallIntentId,
   PitchFinalTheme,
   PitchFxCueId,
   PitchSimLiveMetrics,
@@ -61,7 +65,7 @@ import type {
   TacticId,
 } from '../../types/league';
 import type { Player } from '../../types/player';
-import type { PlayerRoleId, PlayerTacticsConfig } from '../../types/tactics';
+import type { PlayerTacticsConfig } from '../../types/tactics';
 
 export type PitchViewMode = 'wide_tv' | 'action_zoom' | 'tactical';
 export const PITCH_VIEW_MODE_STORAGE_KEY = 'rtt_pitch_view_mode';
@@ -70,21 +74,7 @@ function isPixelBroadcastMode(mode: PitchViewMode): boolean {
   return mode !== 'tactical';
 }
 
-const PLAYER_SPRITE_SCALE_MULT = 0.98;
-const PITCH_ROLE_MICRO_LABELS: Record<PlayerRoleId, string> = {
-  regista: '레지',
-  ball_winner_anchor: '볼위',
-  mezzala: '메찰',
-  free_roam_10: '프리',
-  overlapping_wb: '오버',
-  inverted_fb: '인버',
-  ball_playing_cb: '빌드',
-  covering_stopper: '커버',
-  touchline_winger: '윙어',
-  inside_forward: '인포',
-  target_man: '타겟',
-  line_breaker_st: '침투',
-};
+const PLAYER_SPRITE_SCALE_MULT = 0.96;
 
 function loadSavedPitchViewMode(): PitchViewMode {
   if (typeof window === 'undefined') return 'wide_tv';
@@ -648,7 +638,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       { length: 22 },
       () => 'none',
     );
+    const prevAgentIntents: OffBallIntentId[] = Array.from(
+      { length: 22 },
+      () => 'hold_shape',
+    );
     const sprintDustTimers = new Float32Array(22);
+    const roleFxCooldowns = new Float32Array(22);
 
     interface AfterimageSlot {
       active: boolean;
@@ -1321,8 +1316,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         prevAgentActions[11 + i] = aa.spriteAction;
         prevAgentFxCues[i] = ha.fxCue;
         prevAgentFxCues[11 + i] = aa.fxCue;
+        prevAgentIntents[i] = ha.offBallIntent;
+        prevAgentIntents[11 + i] = aa.offBallIntent;
       }
       sprintDustTimers.fill(0);
+      roleFxCooldowns.fill(0);
       for (let s = 0; s < afterimageSlots.length; s += 1) {
         afterimageSlots[s].active = false;
       }
@@ -1367,7 +1365,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         const awayPair: [typeof aAgent, number] = [aAgent, 11 + i];
 
         for (const [ag, flatIdx] of [agentsPair, awayPair] as const) {
-          if (ag.spriteAction !== prevAgentActions[flatIdx]) {
+          const actionChanged = ag.spriteAction !== prevAgentActions[flatIdx];
+          if (actionChanged) {
             if (ag.spriteAction === 'slide_tackle') {
               fxPool.spawn({
                 kind: 'skid_mark',
@@ -1426,6 +1425,45 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             }
             prevAgentFxCues[flatIdx] = ag.fxCue;
           }
+
+          // Role signature micro-FX (1x/2x active, 4x skipped, 1.8s per-agent cooldown)
+          roleFxCooldowns[flatIdx] = Math.max(0, roleFxCooldowns[flatIdx] - stepDt);
+          const isOutfield = flatIdx !== 0 && flatIdx !== 11;
+          if (
+            isOutfield &&
+            (ag.profile.isFocalPoint || ag.profile.assignedRole) &&
+            roleFxCooldowns[flatIdx] <= 0
+          ) {
+            const enteredRoleIntent =
+              ag.offBallIntent !== prevAgentIntents[flatIdx] &&
+              (ag.offBallIntent === 'overlap_run' ||
+                ag.offBallIntent === 'underlap_run' ||
+                ag.offBallIntent === 'late_box_crash' ||
+                ag.offBallIntent === 'lavolpiana_drop' ||
+                ag.offBallIntent === 'dummy_run');
+            const enteredRoleAction =
+              actionChanged &&
+              (ag.spriteAction === 'pass_kick' ||
+                ag.spriteAction === 'power_kick' ||
+                ag.spriteAction === 'shield_scan' ||
+                ag.spriteAction === 'jockey_defend');
+            if (enteredRoleIntent || enteredRoleAction) {
+              const roleStyle = resolvePitchRoleBadgeStyle(
+                ag.profile.assignedRole,
+                ag.profile.isFocalPoint,
+              );
+              fxPool.spawn({
+                kind: roleStyle.fxKind,
+                x: ag.x,
+                y: ag.y,
+                angle: ag.heading,
+                color: roleStyle.accentColor,
+                speedMult: curSpeed,
+              });
+              roleFxCooldowns[flatIdx] = 1.8;
+            }
+          }
+          prevAgentIntents[flatIdx] = ag.offBallIntent;
 
           // Sprint / dribble grass dust and wrong-footed defender skid burst
           const isFastStride =
@@ -1508,11 +1546,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       }
       prevDuelActive = curDuelActive;
 
-      // Unified 44x52 sprite silhouette afterimage sampling during skills & explosive breakaways
+      // Unified 48x56 sprite silhouette afterimage sampling during skills & explosive breakaways
       afterimageSampleTimer -= stepDt;
       if (afterimageSampleTimer <= 0) {
         const skillMove = sim.activeSkillMove;
-        const sampleInterval = curSpeed === 2 ? 0.095 : 0.052;
+        const sampleInterval = curSpeed === 2 ? 0.085 : 0.052;
         let sampledAny = false;
         for (let hi = 0; hi < 22; hi += 1) {
           const isH = hi < 11;
@@ -1554,7 +1592,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           slot.x = ag.x;
           slot.y = ag.y;
           slot.age = 0;
-          slot.ttl = isExplosiveSprint ? 0.20 : 0.28;
+          slot.ttl =
+            curSpeed === 2
+              ? isExplosiveSprint
+                ? 0.14
+                : 0.20
+              : isExplosiveSprint
+                ? 0.20
+                : 0.28;
           slot.tintColor =
             ag.spriteAction === 'skill_spin' || skillMove?.id === 'sombrero_flick'
               ? '#fbbf24'
@@ -2178,7 +2223,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           );
         }
 
-        if (curSpeed === 1 && sim.activeSkillMove) {
+        drawStadiumLiveDetails(ctx, proj, {
+          simTime: sim.simTime,
+          theme: curFinalTheme,
+          speedMult: curSpeed,
+        });
+
+        if (curSpeed !== 4 && sim.activeSkillMove) {
           const sk = sim.activeSkillMove;
           const isNewSkill =
             !skillGuideState.active ||
@@ -2467,8 +2518,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.restore();
         }
 
-        // 1x-only 0.45s restrained pixel skill trajectory guide on turf
-        if (curSpeed === 1) {
+        // 1x/2x restrained pixel skill trajectory guide on turf (4x skipped)
+        if (curSpeed !== 4) {
           drawSkillTrajectoryGuide(ctx, proj, skillGuideState);
         }
 
@@ -2512,7 +2563,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           speedMult: curSpeed,
         });
 
-        // Tinted 44x52 sprite silhouette afterimage ghosts behind players
+        // Tinted 48x56 sprite silhouette afterimage ghosts behind players
         if (curSpeed !== 4) {
           let hasActiveGhost = false;
           for (let gi = 0; gi < afterimageSlots.length; gi += 1) {
@@ -2598,56 +2649,105 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
         ySortBuffer.sort((a, b) => a.sortY - b.sortY);
 
-        let carrierScreenX = -9999;
-        let carrierScreenY = -9999;
-        if (sim.ball.ownerTeamIsHome !== null && sim.ball.ownerIdx !== null) {
-          const cAgents = sim.ball.ownerTeamIsHome ? sim.homeAgents : sim.awayAgents;
-          const cAgent = cAgents[sim.ball.ownerIdx];
-          if (cAgent) {
-            const cp = proj.pitchToScreen(
-              lerp(cAgent.prevX, cAgent.x, alpha),
-              lerp(cAgent.prevY, cAgent.y, alpha),
-            );
-            carrierScreenX = cp.x;
-            carrierScreenY = cp.y;
-          }
-        }
-
         const isCompactView = width < 480;
         const radarW = isCompactView ? 104 : 148;
         const radarH = isCompactView ? 42 : 56;
         const radarReserveH = radarH + 10;
-        const drawMiniPlayerTag = (
-          label: string,
+        const placedNamePills: { x: number; y: number; w: number; h: number }[] = [];
+
+        const drawRealNameRolePill = (
+          fullName: string,
           fx: number,
           fy: number,
-          isFocal: boolean,
+          options: {
+            readonly isCarrier: boolean;
+            readonly isFocal: boolean;
+            readonly roleStyle: ReturnType<typeof resolvePitchRoleBadgeStyle> | null;
+          },
         ) => {
+          const shortName = formatPitchPlayerShortName(fullName, 8);
+          if (!shortName) return;
+          const text = options.isFocal ? `★ ${shortName}` : shortName;
           const tx = Math.round(fx);
-          const ty = Math.round(fy + Math.max(8, 7.5 * proj.pixelScale));
+          let ty = Math.round(fy + Math.max(8, 7.5 * proj.pixelScale));
+
+          ctx.save();
+          ctx.font = options.isFocal
+            ? '800 9px system-ui, sans-serif'
+            : '700 8.5px system-ui, sans-serif';
+          const hasRoleDot = Boolean(
+            !options.isFocal && options.roleStyle && options.roleStyle.category !== 'default',
+          );
+          const extraW = hasRoleDot ? 15 : 8;
+          const pillW = Math.round(ctx.measureText(text).width + extraW);
+          const pillH = 13;
+          const pillX = Math.round(tx - pillW * 0.5);
+
+          for (let attempt = 0; attempt < 2; attempt += 1) {
+            let overlaps = false;
+            for (let p = 0; p < placedNamePills.length; p += 1) {
+              const existing = placedNamePills[p];
+              if (
+                pillX < existing.x + existing.w + 3 &&
+                pillX + pillW + 3 > existing.x &&
+                ty < existing.y + existing.h + 2 &&
+                ty + pillH + 2 > existing.y
+              ) {
+                overlaps = true;
+                break;
+              }
+            }
+            if (!overlaps) break;
+            ty += 14;
+          }
+
           const inCenterRadar =
             Math.abs(tx - width * 0.5) < radarW * 0.5 + 16 &&
             ty > height - radarH - 18;
           if (tx < 24 || tx > width - 24 || ty < 22 || ty > height - 16 || inCenterRadar) {
+            ctx.restore();
             return;
           }
-          ctx.save();
-          ctx.font = '700 9px system-ui, sans-serif';
-          const shortName = label.length > 9 ? `${label.slice(0, 8)}…` : label;
-          const tw = ctx.measureText(shortName).width + 8;
-          ctx.fillStyle = isFocal ? 'rgba(18, 14, 6, 0.88)' : 'rgba(9, 13, 22, 0.80)';
-          ctx.strokeStyle = isFocal
-            ? 'rgba(251, 191, 36, 0.92)'
-            : 'rgba(148, 163, 184, 0.45)';
-          ctx.lineWidth = 1;
+
+          placedNamePills.push({ x: pillX, y: ty, w: pillW, h: pillH });
+
+          ctx.fillStyle = options.isFocal
+            ? 'rgba(20, 15, 6, 0.84)'
+            : 'rgba(9, 13, 22, 0.76)';
+          ctx.strokeStyle = options.isFocal
+            ? 'rgba(251, 191, 36, 0.90)'
+            : options.roleStyle && options.roleStyle.category !== 'default'
+              ? options.roleStyle.borderColor
+              : options.isCarrier
+                ? 'rgba(248, 250, 252, 0.62)'
+                : 'rgba(148, 163, 184, 0.42)';
+          ctx.lineWidth = options.isCarrier || options.isFocal ? 1.15 : 1;
           ctx.beginPath();
-          ctx.roundRect(Math.round(tx - tw / 2), ty, Math.round(tw), 13, 3);
+          ctx.roundRect(pillX, ty, pillW, pillH, 3);
           ctx.fill();
           ctx.stroke();
-          ctx.fillStyle = isFocal ? '#fef08a' : '#f8fafc';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(shortName, tx, ty + 6.5);
+
+          const midPillY = ty + pillH * 0.5 + 0.3;
+          if (hasRoleDot && options.roleStyle) {
+            const dxDot = pillX + 6;
+            ctx.fillStyle = options.roleStyle.dotColor;
+            ctx.beginPath();
+            ctx.moveTo(dxDot, midPillY - 2.4);
+            ctx.lineTo(dxDot + 2.4, midPillY);
+            ctx.lineTo(dxDot, midPillY + 2.4);
+            ctx.lineTo(dxDot - 2.4, midPillY);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#f8fafc';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, pillX + 11, midPillY);
+          } else {
+            ctx.fillStyle = options.isFocal ? '#fef08a' : '#f8fafc';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, tx, midPillY);
+          }
           ctx.restore();
         };
 
@@ -2657,6 +2757,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const item = ySortBuffer[sIdx];
           if (item.kind === 'agent') {
             const agent = (item.isHome ? sim.homeAgents : sim.awayAgents)[item.idx];
+            const flatIdx = item.isHome ? item.idx : 11 + item.idx;
             const isGk = item.idx === 0;
             const isCarrier =
               sim.ball.ownerTeamIsHome === item.isHome &&
@@ -2666,6 +2767,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             const footY = Math.round(sp.y);
             const teamPrimary = item.isHome ? homeFill : awayFill;
             const teamSecondary = item.isHome ? homeStroke : awayStroke;
+            const roleStyle =
+              !isGk && (agent.profile.isFocalPoint || agent.profile.assignedRole)
+                ? resolvePitchRoleBadgeStyle(
+                    agent.profile.assignedRole,
+                    agent.profile.isFocalPoint,
+                  )
+                : null;
+            const roleActivePulse =
+              roleFxCooldowns[flatIdx] > 1.2
+                ? (roleFxCooldowns[flatIdx] - 1.2) / 0.6
+                : 0;
 
             drawPitchFootIndicator(ctx, {
               x: footX,
@@ -2678,6 +2790,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               facingAngle: agent.facingAngle,
               staminaPct: agent.staminaPct,
               pulsePhase: sim.simTime,
+              roleRingColor:
+                !isGk && agent.profile.assignedRole ? roleStyle?.accentColor ?? null : null,
+              roleActivePulse,
             });
 
             const entry = spriteCache.getOrBake({
@@ -2708,66 +2823,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               agentSpriteScale,
             );
 
-            // Overhead ★ badge for focal points + compact role pill (strictly role/focal players only)
-            const headBadgeY = Math.round(footY - 45 * agentSpriteScale);
-            if (
-              curSpeed !== 4 &&
-              !isGk &&
-              (agent.profile.isFocalPoint || agent.profile.assignedRole) &&
-              headBadgeY > 12
-            ) {
-              const showFocalStar = agent.profile.isFocalPoint;
-              const roleCode = agent.profile.assignedRole
-                ? PITCH_ROLE_MICRO_LABELS[agent.profile.assignedRole]
-                : null;
-              const badgeText =
-                showFocalStar && roleCode
-                  ? `★ ${roleCode}`
-                  : showFocalStar
-                    ? '★'
-                    : roleCode ?? '';
-              if (badgeText) {
-                ctx.save();
-                ctx.font = showFocalStar
-                  ? '800 9px system-ui, sans-serif'
-                  : '700 8.5px system-ui, sans-serif';
-                const bw = Math.round(ctx.measureText(badgeText).width + 7);
-                const bh = 12;
-                const bxBadge = Math.round(footX - bw * 0.5);
-                const byBadge = headBadgeY - bh;
-                ctx.fillStyle = showFocalStar
-                  ? 'rgba(24, 17, 4, 0.86)'
-                  : 'rgba(9, 13, 22, 0.78)';
-                ctx.strokeStyle = showFocalStar
-                  ? 'rgba(251, 191, 36, 0.92)'
-                  : 'rgba(56, 189, 248, 0.65)';
-                ctx.lineWidth = 1;
-                ctx.beginPath();
-                ctx.roundRect(bxBadge, byBadge, bw, bh, 3);
-                ctx.fill();
-                ctx.stroke();
-                ctx.fillStyle = showFocalStar ? '#fef08a' : '#bae6fd';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText(badgeText, footX, byBadge + bh * 0.5 + 0.3);
-                ctx.restore();
-              }
-            }
-
-            if (isCarrier) {
-              drawMiniPlayerTag(
-                agent.profile.name,
-                footX,
-                footY,
-                agent.profile.isFocalPoint,
-              );
-            } else if (
-              curSpeed !== 4 &&
-              !isGk &&
-              agent.profile.isFocalPoint &&
-              Math.hypot(footX - carrierScreenX, footY - carrierScreenY) >= 56
-            ) {
-              drawMiniPlayerTag(agent.profile.name, footX, footY, true);
+            const hasRoleBadge = Boolean(
+              !isGk && (agent.profile.isFocalPoint || agent.profile.assignedRole),
+            );
+            if (isCarrier || (curSpeed !== 4 && hasRoleBadge)) {
+              drawRealNameRolePill(agent.profile.name, footX, footY, {
+                isCarrier,
+                isFocal: !isGk && agent.profile.isFocalPoint,
+                roleStyle,
+              });
             }
           } else {
             // 2.5D Pixel Football + Style Comet Trail + Detached Ground Shadow

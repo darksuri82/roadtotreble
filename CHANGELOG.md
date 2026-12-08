@@ -5,6 +5,26 @@
 
 ---
 
+## v12.30.0 — `48×56` 히어로 애슬레틱 3/4 도트 · 59프레임 부드러운 모션(급발진·공 튐·두리번거림 근절) · 고급 스타디움 & 실명 역할 배지 · `2x` 시청감 보강
+
+> 롤백 태그 `stable-before-pixel-luxury-v1230` (`5afafe2`) 원격 푸시 완료 · `v12.28.1` + `v12.29.0` `1280×624`(`2.14:1` · 잔디 `1200×560` · 16줄 잔디 · FIFA `105×68m` · 2.5D 타원) 및 수비 시선/4백/레지스타/UI 100% 보존 · `clubhouseCharacterSprites.ts` 28×36 치비 무변경 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · What's New 5탭 `v12.27.0 ~ v12.30.0`) 100% 보존.
+
+- **1. 급발진 · 공 튐 근절 & 페널티박스 과밀 완화 (`pitchSimEngine.ts`, `pitchSkillBallPhysics.ts`, `pitchTacticalAiEngine.ts`)**:
+  - `approach`/`execute_route`/`ensureDirectorActorBallControl`/`enforcePenaltyBoxFreezeGuard`의 모든 `speedBoost`를 실제 전력질주 한계인 `1.32`(`MAX_AGENT_SPEED_BOOST`) 이하로 제한하고 Director 하이라이트 리드 타임을 `1.75`분(`DIRECTOR_LEAD_MINUTES`)으로 앞당겨 자연스러운 침투 템포를 확보.
+  - 패스 수신 허용 반경을 `0.052`(`PASS_RECEPTION_RADIUS`)로 정상화(리시버 리드 추격 `1.02–1.22` + 패스 리드 캡 `0.065`), 강제 패스/리바운드 `speedOverride <= 0.56`(`MAX_PASS_SPEED_OVERRIDE`), 공중볼 `originZ` 높이 연속성, 경합/개인기 턴오버 시 `0.12초` 중간점 굴림(`pickupRollTimer`), 오픈플레이 페널티박스 공격수 침투 최대 `3~4명` 제한을 적용.
+  - 레지스타(`regista`) 볼 보유 시 `tryInitiateThirdManRun` 발동률을 `0.22x`로 조율해 `A→B→A` 템포 리턴 패스·대각선 전환 순환을 보존하고, `enforcePenaltyBoxFreezeGuard` 루즈볼 소유권 전환 시 `lastPasserIdx` 및 패턴 체인 상태를 초기화.
+- **2. 59프레임 부드러운 모션 · `shield_scan` 두리번거림 제거 & 시선 쿨다운 (`pitchPixelSprites.ts`, `pitchSkillBallPhysics.ts`, `pitchSimTypes.ts`)**:
+  - `jog`(6f), `sprint`(6f), `dribble_run`(6f), `shield_scan`(기존 `back↔side` 90° 급스냅 폐기 → 3/4 측면 등지기 전용 4f), `jockey_defend`(4f), `skill_stepover`(4f), `skill_feint`(3f), `duel_clash`(3f) 총 59프레임으로 확장.
+  - `actionHoldTimer`(`0.16초` 일반 이동 히스테리시스), 수비수 `facingRight` 넓은 데드밴드(`±0.27` · `0.22초` `facingFlipCooldown`), `PITCH_ANIM_TIMER_RATES`/`computeAgentAnimTimerRate` 단일 보폭 속도 상수를 도입해 떨림·깜빡임을 제거.
+- **3. `48×56` 2.65등신 3/4 히어로 애슬레틱 도트 리디자인 (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**:
+  - 셀 규격을 `48×56` (`cx = 24`, `footY = 51`, `2832×112` 59프레임 스트립)으로 확장해 `13×12` 3/4 입체 얼굴(5눈매·턱선·귀)·볼륨 14헤어·3/4 어깨/가슴·허벅지/종아리/양말밴드/스터드 축구화·GK 패딩 장갑을 구현하고, 흰색/밝은 유니폼(`computeHexLuminance`) 전용 쿨 슬레이트-블루 4톤 휴시프트 명암 & 진한 등번호(`#1e293b`)를 적용 (`S/M/L` `L < M < S` · 1,775명 DB · `#141016` 단일 외곽선 유지, `PLAYER_SPRITE_SCALE_MULT = 0.96`).
+- **4. `1280×624` 경기장 고급화 · 실명 역할 배지 & `2x` 시청감 보강 (`pitchStadiumRenderer.ts`, `pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**:
+  - 2열 관중석 테라스 · LED 보드 발광 & 3px 에이프런 번짐 · 덕아웃 유리 지붕/교체선수/감독/물병/중계 카메라/코너 스튜어드/예비 공 · 1px 잔디 경계 블렌딩 + 교차 예초 광택 + 3톤 Bayer 마모(`wearMidColor`) + 초크 스페클 · 대각선 다이아몬드 골망 + 텐션 로프 + 2톤 메탈 골대 · `drawStadiumLiveDetails`(2프레임 깃발 펄럭임 & `1x/2x` 카메라 플래시, `4x` 스킵) 및 부드러운 `multiply`/`screen` 조명 밸런스를 적용.
+  - 암호 역할 약어(`PITCH_ROLE_MICRO_LABELS`)를 완전 제거하고 `formatPitchPlayerShortName`/`resolvePitchRoleBadgeStyle` 기반 실명 다크 알약 배지(에이스 골드 `★`, 역할 3px 다이아몬드 + 역할 테두리 + Y-스태거링)와 발밑 역할 링·`PITCH_ROLE_FX_KINDS` 4종(`1x/2x` 발동, `1.8초` 쿨다운, `4x` 스킵)을 탑재했으며, `2x` 스프라이트 상한 `15Hz` 상향·개인기 궤적·잔상·역할 FX·라이트맵 `0.72` 알파로 `2x` 시청감을 보강.
+- **5. 테스트·문서 동기화**: `pitchPixelSprites.test.ts` · `pitchStadiumRenderer.test.ts` · `v1228RealFootballAiAndCamera.test.ts` 갱신, `v1230LuxuryPolishAndMotion.test.ts` 신설, `.agent/skills/pixel-2d-football-sim/SKILL.md` · `patchNotes.ts` · `WhatsNewModal.tsx` · `SystemGuideModal.tsx` · `CHANGELOG.md` · `PROJECT_HANDOFF.md` 동기화.
+
+---
+
 ## v12.29.0 — 등신대 고퀄 픽셀 아트(`44×52`) · 18종 동작 전면 개별 애니메이션 · 실루엣 잔상 & 개인기 궤적 · `1280×624` 경기장 멀티패스 조명 파이프라인
 
 > 롤백 태그 `stable-before-pixel-art-shader-v1229` (`fdbcdb5`) 원격 푸시 완료 · `v12.28.1` `1280×624`(`2.14:1` · 16줄 잔디 · FIFA `105×68m` · 2.5D 타원 센터서클) 및 수비 시선/대형/루즈볼/레지스타/UI 100% 보존 · `clubhouseCharacterSprites.ts` 28×36 치비 무변경 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · What's New 5탭) 100% 보존.

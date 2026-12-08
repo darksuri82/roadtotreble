@@ -1,17 +1,18 @@
 import type { PlaystyleId } from '../types/player';
-import type {
-  BallFlightType,
-  BallState,
-  OffBallIntentId,
-  PitchFxCueId,
-  PitchPassPatternId,
-  PitchShotStyleId,
-  PitchSimState,
-  PitchSkillMoveId,
-  PitchSpriteAction,
-  PlayerAgentState,
-  SimVec2,
-  TeamTacticalDoctrine,
+import {
+  computeAgentAnimTimerRate,
+  type BallFlightType,
+  type BallState,
+  type OffBallIntentId,
+  type PitchFxCueId,
+  type PitchPassPatternId,
+  type PitchShotStyleId,
+  type PitchSimState,
+  type PitchSkillMoveId,
+  type PitchSpriteAction,
+  type PlayerAgentState,
+  type SimVec2,
+  type TeamTacticalDoctrine,
 } from './pitchSimTypes';
 import { getStaminaKinematicFactor } from './pitchTacticalParams';
 
@@ -25,6 +26,13 @@ export const MAGNUS_LIFT_COEFF = 0.075;
 export const BALL_RESTITUTION = 0.52;
 export const MAX_SPIN_Z = 7.0;
 export const MAX_SPIN_Y = 5.0;
+export const MAX_AGENT_SPEED_BOOST = 1.32;
+export const PASS_RECEPTION_RADIUS = 0.052;
+export const MAX_PASS_SPEED_OVERRIDE = 0.56;
+export const ACTION_HOLD_HYSTERESIS_SEC = 0.16;
+export const DEFENDER_FACING_DEADBAND_COS = 0.27;
+export const OUTFIELD_FACING_DEADBAND_COS = 0.309;
+export const FACING_FLIP_COOLDOWN_SEC = 0.22;
 
 export function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -156,6 +164,7 @@ export function setAgentPose(
 ) {
   agent.spriteAction = pose;
   agent.spriteActionLockTimer = Math.max(agent.spriteActionLockTimer, lockSeconds);
+  agent.actionHoldTimer = 0;
   agent.fxCue = fxCue;
   if (
     pose === 'pass_kick' ||
@@ -865,8 +874,16 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       state.tacticalLabel = '하프스페이스 침투';
       state.tacticalLabelTeamIsHome = move.isHome;
     } else if (defender) {
-      // Failed skill duel -> defender wins tackle cleanly!
+      // Failed skill duel -> defender wins tackle cleanly with smooth midpoint roll!
       setAgentPose(defender, 'slide_tackle', 0.32, 'none');
+      const midX = clamp((actor.x + defender.x) * 0.5, 0.025, 0.975);
+      const midY = clamp((actor.y + defender.y) * 0.5, 0.035, 0.965);
+      b.x = midX;
+      b.y = midY;
+      b.pickupStartX = midX;
+      b.pickupStartY = midY;
+      b.pickupRollDuration = 0.12;
+      b.pickupRollTimer = 0.12;
       b.ownerTeamIsHome = !move.isHome;
       b.ownerIdx = defender.slotIndex;
       b.lastTouchTeamIsHome = !move.isHome;
@@ -1349,6 +1366,7 @@ export function solveGuidedShotBallistics(params: {
   wobbleAmp: number;
   shotStyle: PitchShotStyleId;
   maxArcZHint: number;
+  startZ?: number;
 }): GuidedBallisticsSolution {
   const { origin, end, duration, shotStyle, maxArcZHint } = params;
   const spinZ = clamp(params.spinZ, -MAX_SPIN_Z, MAX_SPIN_Z);
@@ -1363,21 +1381,31 @@ export function solveGuidedShotBallistics(params: {
   const perpX = -dy / dist;
   const perpY = dx / dist;
 
-  const z0 =
+  const styleDefaultZ0 =
     shotStyle === 'power_header'
       ? 0.20
       : shotStyle === 'first_time_volley'
         ? 0.14
         : 0;
+  const incomingZ =
+    params.startZ !== undefined ? clamp(params.startZ, 0, 0.95) : null;
+  const z0 =
+    incomingZ !== null
+      ? shotStyle === 'power_header' || shotStyle === 'first_time_volley'
+        ? Math.max(styleDefaultZ0 * 0.7, incomingZ)
+        : incomingZ
+      : styleDefaultZ0;
   let vx0 = dx / alignedDur;
   let vy0 = dy / alignedDur;
   const baseVz =
     shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble'
-      ? 0.10
+      ? z0 > 0.04
+        ? Math.max(0.04, 0.22 * BALL_GRAVITY * alignedDur - (z0 * 0.35) / alignedDur)
+        : 0.10
       : shotStyle === 'chip_lob'
-        ? Math.max(1.65, 0.5 * BALL_GRAVITY * alignedDur + 0.72)
+        ? Math.max(1.25, 0.5 * BALL_GRAVITY * alignedDur + 0.72 - z0 / alignedDur)
         : Math.max(
-            0.28,
+            0.22,
             0.5 * BALL_GRAVITY * alignedDur +
               clamp(maxArcZHint, 0.12, 0.65) * 0.45 -
               z0 / alignedDur,
@@ -1511,6 +1539,7 @@ export function resetBallToSpot(
   b.passTargetIdx = null;
   b.originX = x;
   b.originY = y;
+  b.originZ = 0;
   b.destX = x;
   b.destY = y;
   b.ctrlX = x;
@@ -1518,6 +1547,10 @@ export function resetBallToSpot(
   b.flightProgress = 1;
   b.flightDuration = 0.3;
   b.maxArcZ = 0;
+  b.pickupRollTimer = 0;
+  b.pickupRollDuration = 0;
+  b.pickupStartX = x;
+  b.pickupStartY = y;
   b.trail = [];
   state.passArc = null;
 }
@@ -1558,6 +1591,8 @@ export function placeAgentForSetPiece(
     agent.spriteAction = 'idle';
   }
   agent.spriteActionLockTimer = 0;
+  agent.actionHoldTimer = 0;
+  agent.facingFlipCooldown = 0;
 }
 
 /**
@@ -1601,10 +1636,17 @@ export function launchBallFlight(params: {
   const ball = state.ball;
   const actualFromX = ball.x;
   const actualFromY = ball.y;
+  const incomingZ = ball.z > 0.04 ? clamp(ball.z, 0.04, 0.95) : 0;
 
   const dist = Math.hypot(toX - actualFromX, toY - actualFromY);
+  const cappedSpeedOverride =
+    speedOverride === undefined
+      ? undefined
+      : flightType === 'shot'
+        ? speedOverride
+        : Math.min(speedOverride, MAX_PASS_SPEED_OVERRIDE);
   const baseSpeed =
-    speedOverride ??
+    cappedSpeedOverride ??
     (flightType === 'shot'
       ? 0.58
       : flightType === 'through_ball'
@@ -1652,13 +1694,16 @@ export function launchBallFlight(params: {
   ball.passTargetIdx = targetIdx;
   ball.originX = actualFromX;
   ball.originY = actualFromY;
+  ball.originZ = incomingZ;
   ball.destX = toX;
   ball.destY = toY;
   ball.ctrlX = midX;
   ball.ctrlY = midY;
   ball.flightProgress = 0;
   ball.flightDuration = duration;
-  ball.maxArcZ = arcZ;
+  ball.maxArcZ = incomingZ > 0.04 ? Math.max(arcZ, incomingZ * 0.85) : arcZ;
+  ball.pickupRollTimer = 0;
+  ball.pickupRollDuration = 0;
 
   // Set passer kick pose (power_kick vs pass_kick)
   const passerTeam = passerIsHome ? state.homeAgents : state.awayAgents;
@@ -1737,6 +1782,7 @@ export function launchBallisticShot(params: {
   duration?: number;
   flankSide?: -1 | 1;
   arcColor?: string;
+  startZ?: number;
 }): GuidedBallisticsSolution {
   const {
     state,
@@ -1756,6 +1802,8 @@ export function launchBallisticShot(params: {
   const dist = Math.hypot(toX - fromX, toY - fromY);
   const rawDur =
     params.duration ?? resolveShotFlightDuration(shotStyle, dist);
+  const incomingZ =
+    state.ball.z > 0.04 ? clamp(state.ball.z, 0.04, 0.95) : undefined;
 
   // Determine signed spinZ so finesse_curler bends INWARD toward far post and trivela bends OPPOSITE!
   const effectiveFlank: -1 | 1 =
@@ -1776,6 +1824,7 @@ export function launchBallisticShot(params: {
     wobbleAmp: spec.wobbleAmp,
     shotStyle,
     maxArcZHint: spec.preferredMaxArcZ,
+    startZ: params.startZ ?? incomingZ,
   });
 
   const ball = state.ball;
@@ -1804,6 +1853,7 @@ export function launchBallisticShot(params: {
   ball.passTargetIdx = targetIdx;
   ball.originX = fromX;
   ball.originY = fromY;
+  ball.originZ = solved.z0;
   ball.destX = toX;
   ball.destY = toY;
   ball.ctrlX = solved.ctrlX;
@@ -1811,6 +1861,8 @@ export function launchBallisticShot(params: {
   ball.flightProgress = 0;
   ball.flightDuration = solved.duration;
   ball.maxArcZ = solved.maxArcZ;
+  ball.pickupRollTimer = 0;
+  ball.pickupRollDuration = 0;
   ball.trail = [];
 
   state.stats.shotStyleCountsById[shotStyle] += 1;
@@ -1928,13 +1980,28 @@ export function stepBallPhysics(
       }
       const targetX = clamp(owner.x + Math.cos(anchorAngle) * leadDist, 0.025, 0.975);
       const targetY = clamp(owner.y + Math.sin(anchorAngle) * leadDist, 0.035, 0.965);
-      const smooth = clamp(dt * 18, 0, 1);
-      ball.x = lerp(ball.x, targetX, smooth);
-      ball.y = lerp(ball.y, targetY, smooth);
-      ball.z = lerp(ball.z, 0, smooth);
-      ball.vx = owner.vx;
-      ball.vy = owner.vy;
-      ball.vz = 0;
+      if (ball.pickupRollTimer > 0 && ball.pickupRollDuration > 0.01) {
+        ball.pickupRollTimer = Math.max(0, ball.pickupRollTimer - dt);
+        const u = clamp(1 - ball.pickupRollTimer / ball.pickupRollDuration, 0, 1);
+        const eased = 1 - Math.pow(1 - u, 2);
+        ball.x = lerp(ball.pickupStartX, targetX, eased);
+        ball.y = lerp(ball.pickupStartY, targetY, eased);
+        ball.z = lerp(ball.z, 0, clamp(dt * 18, 0, 1));
+        ball.vx = (ball.x - ball.prevX) / Math.max(1e-4, dt);
+        ball.vy = (ball.y - ball.prevY) / Math.max(1e-4, dt);
+        ball.vz = 0;
+        if (ball.pickupRollTimer === 0) {
+          ball.pickupRollDuration = 0;
+        }
+      } else {
+        const smooth = clamp(dt * 18, 0, 1);
+        ball.x = lerp(ball.x, targetX, smooth);
+        ball.y = lerp(ball.y, targetY, smooth);
+        ball.z = lerp(ball.z, 0, smooth);
+        ball.vx = owner.vx;
+        ball.vy = owner.vy;
+        ball.vz = 0;
+      }
     }
     if (ball.trail.length > 0) {
       ball.trail = [];
@@ -2011,7 +2078,10 @@ export function stepBallPhysics(
       ball.vy = (pt.y - ball.y) / Math.max(1e-4, dt);
       ball.x = pt.x;
       ball.y = pt.y;
-      ball.z = Math.sin(ball.flightProgress * Math.PI) * ball.maxArcZ;
+      ball.z =
+        ball.originZ * (1 - ball.flightProgress) +
+        Math.sin(ball.flightProgress * Math.PI) *
+          Math.max(0, ball.maxArcZ - ball.originZ * 0.5);
     }
 
     // Arrival handler: transfer possession ONLY if receiver is physically nearby (no remote snap!)
@@ -2026,7 +2096,7 @@ export function stepBallPhysics(
       const receiver = (newTeam ? state.homeAgents : state.awayAgents)[ball.passTargetIdx];
       const recDist = receiver ? Math.hypot(ball.x - receiver.x, ball.y - receiver.y) : 999;
 
-      if (recDist > 0.082) {
+      if (recDist > PASS_RECEPTION_RADIUS) {
         // Receiver is too far away -> convert cleanly into rolling loose ball instead of snapping ownership!
         ball.ownerTeamIsHome = null;
         ball.ownerIdx = null;
@@ -2036,6 +2106,7 @@ export function stepBallPhysics(
         ball.fxCue = 'none';
         ball.passTargetTeamIsHome = null;
         ball.passTargetIdx = null;
+        ball.originZ = 0;
         ball.z = 0;
         ball.vz = 0;
         ball.vx = clamp(ball.vx * 0.55, -0.28, 0.28);
@@ -2043,6 +2114,8 @@ export function stepBallPhysics(
         ball.spinZ = 0;
         ball.spinY = 0;
         ball.wobbleAmp = 0;
+        ball.pickupRollTimer = 0;
+        ball.pickupRollDuration = 0;
         ball.trail = [];
         return;
       }
@@ -2053,11 +2126,14 @@ export function stepBallPhysics(
       ball.shotStyle = null;
       ball.passPattern = null;
       ball.fxCue = 'none';
+      ball.originZ = 0;
       ball.z = 0;
       ball.vz = 0;
       ball.spinZ = 0;
       ball.spinY = 0;
       ball.wobbleAmp = 0;
+      ball.pickupRollTimer = 0;
+      ball.pickupRollDuration = 0;
       ball.trail = [];
 
       if (receiver) {
@@ -2268,6 +2344,12 @@ export function applyAgentSteering(params: {
       agent.fxCue = 'none';
     }
   }
+  if (agent.actionHoldTimer > 0) {
+    agent.actionHoldTimer = Math.max(0, agent.actionHoldTimer - dt);
+  }
+  if (agent.facingFlipCooldown > 0) {
+    agent.facingFlipCooldown = Math.max(0, agent.facingFlipCooldown - dt);
+  }
   if (agent.callForBallTimer > 0) {
     agent.callForBallTimer = Math.max(0, agent.callForBallTimer - dt);
   }
@@ -2275,6 +2357,7 @@ export function applyAgentSteering(params: {
     agent.wrongFootedTimer = Math.max(0, agent.wrongFootedTimer - dt);
   }
 
+  const effectiveSpeedBoost = clamp(speedBoost, 0.5, MAX_AGENT_SPEED_BOOST);
   const stamFactor = getStaminaKinematicFactor(agent.staminaPct);
   const freshMult = agent.profile.isFreshSub
     ? 1.04 + doctrine.freshSubBoost * 0.10
@@ -2285,14 +2368,14 @@ export function applyAgentSteering(params: {
     stamFactor *
     freshMult *
     (0.76 + 0.34 * sprintDemand) *
-    speedBoost *
+    effectiveSpeedBoost *
     wrongFootMult;
   const maxAccel =
     agent.profile.baseMaxAccel *
     stamFactor *
     freshMult *
     (0.80 + 0.30 * sprintDemand) *
-    (0.5 + 0.5 * speedBoost);
+    (0.5 + 0.5 * effectiveSpeedBoost);
 
   // 1) Arrive steering vector
   const toX = targetX - agent.x;
@@ -2464,28 +2547,34 @@ export function applyAgentSteering(params: {
     agent.facingAngle += clamp(faceDiff, -faceTurnRate, faceTurnRate);
 
     const cosFace = Math.cos(agent.facingAngle);
+    let desiredFacingRight = agent.facingRight;
     if ((isDefendingAction || postSpeed <= 0.025) && !isCarrier && jockeyBallPos !== null) {
-      // Defensive backpedal / sidestep / ready stance keeps ball-side facingRight stable
-      if (cosFace > 0.14) agent.facingRight = true;
-      else if (cosFace < -0.14) agent.facingRight = false;
-      else if (Math.abs(jockeyBallPos.x - agent.x) > 0.015) {
-        agent.facingRight = jockeyBallPos.x >= agent.x;
+      // Defensive backpedal / sidestep / ready stance keeps ball-side facingRight stable with +-15.5 deg deadband
+      if (cosFace > DEFENDER_FACING_DEADBAND_COS) desiredFacingRight = true;
+      else if (cosFace < -DEFENDER_FACING_DEADBAND_COS) desiredFacingRight = false;
+      else if (Math.abs(jockeyBallPos.x - agent.x) > 0.024) {
+        desiredFacingRight = jockeyBallPos.x >= agent.x;
       }
     } else {
       // cos(72 deg) = 0.309 -> enforces +-18 deg hysteresis deadband around +-pi/2
-      if (cosFace > 0.309) agent.facingRight = true;
-      else if (cosFace < -0.309) agent.facingRight = false;
+      if (cosFace > OUTFIELD_FACING_DEADBAND_COS) desiredFacingRight = true;
+      else if (cosFace < -OUTFIELD_FACING_DEADBAND_COS) desiredFacingRight = false;
+    }
+    if (desiredFacingRight !== agent.facingRight && agent.facingFlipCooldown <= 0) {
+      agent.facingRight = desiredFacingRight;
+      agent.facingFlipCooldown = FACING_FLIP_COOLDOWN_SEC;
     }
   }
 
-  // 6) 18-State Action Resolution when no action lock is active
+  // 6) 18-State Action Resolution when no action lock is active (with locomotion hysteresis)
   if (agent.spriteActionLockTimer <= 0) {
+    let nextAction: PitchSpriteAction;
     if (agent.slotIndex === 0) {
-      agent.spriteAction = postSpeed > 0.035 ? 'jog' : 'gk_ready';
+      nextAction = postSpeed > 0.035 ? 'jog' : 'gk_ready';
     } else if (isShielding) {
-      agent.spriteAction = 'shield_scan';
+      nextAction = 'shield_scan';
     } else if (isCarrier) {
-      agent.spriteAction = postSpeed > 0.018 ? 'dribble_run' : 'shield_scan';
+      nextAction = postSpeed > 0.018 ? 'dribble_run' : 'shield_scan';
     } else if (
       isJockeying ||
       (isDefendingAction &&
@@ -2495,29 +2584,35 @@ export function applyAgentSteering(params: {
         !isTackling &&
         postSpeed < 0.115)
     ) {
-      agent.spriteAction = 'jockey_defend';
+      nextAction = 'jockey_defend';
     } else if (agent.callForBallTimer > 0 && postSpeed < 0.09) {
-      agent.spriteAction = 'call_for_ball';
+      nextAction = 'call_for_ball';
     } else if (postSpeed >= 0.13 || (postSpeed >= 0.085 && sprintDemand >= 0.85)) {
-      agent.spriteAction = 'sprint';
+      nextAction = 'sprint';
     } else if (postSpeed > 0.022) {
-      agent.spriteAction = 'jog';
+      nextAction = 'jog';
     } else {
-      agent.spriteAction = 'idle';
+      nextAction = 'idle';
+    }
+
+    if (nextAction !== agent.spriteAction) {
+      const bothNormalLoco =
+        (agent.spriteAction === 'idle' ||
+          agent.spriteAction === 'jog' ||
+          agent.spriteAction === 'sprint' ||
+          agent.spriteAction === 'jockey_defend') &&
+        (nextAction === 'idle' ||
+          nextAction === 'jog' ||
+          nextAction === 'sprint' ||
+          nextAction === 'jockey_defend');
+      if (!bothNormalLoco || agent.actionHoldTimer <= 0) {
+        agent.spriteAction = nextAction;
+        agent.actionHoldTimer = bothNormalLoco ? ACTION_HOLD_HYSTERESIS_SEC : 0;
+      }
     }
   }
 
-  const animRate =
-    agent.spriteAction === 'sprint'
-      ? 3.2 + postSpeed * 13
-      : agent.spriteAction === 'dribble_run'
-        ? 2.6 + postSpeed * 11
-        : agent.spriteAction === 'jog'
-          ? 2.0 + postSpeed * 9
-          : agent.spriteAction === 'jockey_defend'
-            ? 2.2 + postSpeed * 7
-            : 1.4;
-  agent.spriteAnimTimer += dt * animRate;
+  agent.spriteAnimTimer += dt * computeAgentAnimTimerRate(agent.spriteAction, postSpeed);
 
   if (agent.touchCooldown > 0) {
     agent.touchCooldown = Math.max(0, agent.touchCooldown - dt);

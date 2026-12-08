@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.26.0 ~ v12.29.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.27.0 ~ v12.30.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12290' | 'v12281' | 'v12280' | 'v12270' | 'v12260';
+type WhatsNewTabId = 'v12300' | 'v12290' | 'v12281' | 'v12280' | 'v12270';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
-  { id: 'v12290', label: '44×52 등신대 도트·18동작·경기장 조명', badge: '12.29.0' },
+  { id: 'v12300', label: '48×56 도트·모션/공 튐 근절·실명 배지', badge: '12.30.0' },
+  { id: 'v12290', label: '등신대 도트·18동작·경기장 조명', badge: '12.29.0' },
   { id: 'v12281', label: '수비 시선·2.14:1 피치·루즈볼 핫픽스', badge: '12.28.1' },
   { id: 'v12280', label: '실축 지공·광각 TV·3박자 개인기', badge: '12.28.0' },
   { id: 'v12270', label: '2D 액션·타격감·몸싸움 경합 대수술', badge: '12.27.0' },
-  { id: 'v12260', label: '2D 도트 중계 & TV 줌인 카메라', badge: '12.26.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12290');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12300');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12300' && (
+            <UpdateSheet
+              version="v12.30.0"
+              isLatest
+              headline="48×56 히어로 애슬레틱 도트 · 부드러운 59프레임 모션(두리번거림·급발진·공 튐 근절) · 고급 스타디움 & 실명 역할 배지"
+              sections={[
+                {
+                  title: '로켓 급발진·공 튐 근절 & 59프레임 부드러운 모션 (두리번거림 제거)',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">급발진·자석 공 튐 근절 &amp; 박스 3~4인 제한</strong>: 가속 상한 <code className="text-sky-300">1.32</code>·하이라이트 리드 타임 <code className="text-amber-300">1.75분</code> 선행으로 자연스러운 침투를 구현하고, 패스 수신 반경(<code className="text-sky-300">0.052</code>)·공중볼 높이 연속성·경합 <code className="text-emerald-300">0.12초</code> 굴림 및 페널티박스 3~4인 공간을 확보했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">shield_scan 90° 급스냅 폐기 &amp; 59프레임 확장</strong>: 등지고 스캔 4프레임 측면 고정·조깅/질주/드리블 6프레임·이동 히스테리시스(<code className="text-sky-300">0.16초</code>)·시선 반전 쿨다운으로 움직임이 물 흐르듯 이어집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '48×56 3/4 도트 · 1280×624 고급 경기장 · 실명 역할 배지 & 2x 15Hz 보강',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">2.65등신 48×56 도트 &amp; 흰 유니폼 입체 음영</strong>: <code className="text-emerald-300">13×12</code> 얼굴·볼륨 헤어·3/4 어깨·흰 유니폼 쿨 슬레이트 4톤 명암을 적용했고, 2열 관중석·LED 발광·감독/교체/카메라·깃발 펄럭임·다이아몬드 골망을 추가했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">실명 역할 알약 배지 &amp; 2x 시청감 업그레이드</strong>: 암호 약어를 없애고 하단 실명 다크 알약(에이스 <code className="text-amber-300">★</code> / 역할 도트)과 역할 마이크로 이펙트를 배치했으며, <code className="text-emerald-300">2x</code> 배속 상한을 <code className="text-white">15Hz</code>로 높여 궤적·잔상까지 깔끔하게 감상할 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12290' && (
             <UpdateSheet
               version="v12.29.0"
-              isLatest
               headline="등신대 고퀄 픽셀 아트(44×52) · 18종 동작 전면 개별 애니메이션 · 실루엣 잔상 & 개인기 궤적 · 1280×624 경기장 멀티패스 조명"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-amber-300">고속 슈팅 · 1x 히트스톱 · 스프라이트 실루엣 잔상 & 단독 돌파 개편</strong>: 실제 탄속 슈팅과 1x 렌더 전용 히트스톱·구질별 코멧 궤적·12슬롯 실루엣 잔상을 구현하고, <code className="text-emerald-300">solo_dribble</code> 지그재그를 제거해 중원 연계→정면 경합→개인기 돌파→컷인 슛으로 완성했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12260' && (
-            <UpdateSheet
-              version="v12.26.0"
-              headline="2D 도트 축구 시뮬레이션 풀 업그레이드 (전술 연계 · 8개인기 · 8+1 2.5D 슈팅 · Look-Ahead TV 중계 카메라 & 듀얼 뷰 레이더)"
-              sections={[
-                {
-                  title: 'TV 중계 줌인 카메라 · 1클릭 듀얼 뷰 · 하단 22인 레이더 (Phase C)',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">[🎨 도트 중계 ↔ ⚪ 전술 바둑알]</strong> 1클릭 무중단 전환, <strong className="text-white">Look-Ahead 공 추적 카메라</strong>(<code className="text-sky-300">640×416</code> 등방성 픽셀·경계 클램핑·텔레포트 스냅·<code className="text-amber-300">trauma²</code> 셰이크), Y-Sorting 도트 렌더링, 시그니처 콜아웃 배지, 하단 22인 전술 레이더를 탑재했습니다.
-                      </p>
-                      <p>
-                        • <code className="text-sky-300">2x / 4x</code> 고속 중계에서는 스프라이트 프레임 상한(12Hz/10Hz)과 먼지·잔상·비네트·셰이크를 자동 간소화해 눈 피로를 줄여줍니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '실축 전술 연계 · 8개인기 · 8+1 2.5D 슈팅 & 9포즈 도트 스프라이트 (Phase A·B)',
-                  body: (
-                    <>
-                      <p>
-                        • 14스타일×12역할×5전술 IP/OOP 행동 매트릭스·8종 1v1 개인기·8+1종 2.5D 마그누스/너클 슈팅·7종 패스 연계(<code className="text-emerald-300">론도</code>/<code className="text-amber-300">라 파우사</code>/<code className="text-sky-300">삼자 연계</code>) 및 22인 충돌 분리를 구현했습니다.
-                      </p>
-                      <p>
-                        • 1,775명+ 고유 외형을 계승한 <strong className="text-white">36×40 9포즈 15프레임 도트 스프라이트</strong>(<code className="text-emerald-300">540×80</code> 프리베이킹)와 48슬롯 FX 풀을 라이브 교체 안전 캐시로 연동했습니다.
                       </p>
                     </>
                   ),

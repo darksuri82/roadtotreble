@@ -22,6 +22,7 @@ import {
   computeTurfWearIntensity,
   drawPixelGoalsBackLayer,
   drawPixelGoalsFrontLayer,
+  drawStadiumLiveDetails,
   drawStadiumWorldShadows,
   PitchStadiumRenderer,
   resolveStadiumThemeProfile,
@@ -130,8 +131,8 @@ function createMockStadiumContextFactory() {
   return { createCanvas, canvases };
 }
 
-describe('v12.29.0 1280x624 Multi-Pass Stadium Renderer, Lighting & Guardrails', () => {
-  it('1. preserves 1280x624 (1200x560 turf, 16 stripes) & Bayer 4x4 ordered dither wear profile', () => {
+describe('v12.30.0 1280x624 Luxury Stadium Renderer, Live Details & Guardrails', () => {
+  it('1. preserves 1280x624 (1200x560 turf, 16 stripes) & Bayer 4x4 3-tone dither wear profile', () => {
     expect(PITCH_WORLD_W).toBe(1280);
     expect(PITCH_WORLD_H).toBe(624);
     expect(PITCH_WORLD_TURF_W).toBe(1200);
@@ -159,7 +160,7 @@ describe('v12.29.0 1280x624 Multi-Pass Stadium Renderer, Lighting & Guardrails',
     expect(outsideTurfWear).toBe(0);
   });
 
-  it('2. resolves daylight vs night championship lighting profiles & caches/disposes 1280x624 buffers', () => {
+  it('2. resolves daylight vs night lighting profiles with wearMidColor & caches/disposes 1280x624 buffers', () => {
     const regularDay = resolveStadiumThemeProfile('none', false);
     const bigNight = resolveStadiumThemeProfile('none', true);
     const cupNight = resolveStadiumThemeProfile('cup_final', false);
@@ -170,6 +171,11 @@ describe('v12.29.0 1280x624 Multi-Pass Stadium Renderer, Lighting & Guardrails',
     expect(cupNight.isNightMatch).toBe(true);
     expect(uclNight.isNightMatch).toBe(true);
     expect(uclNight.floodlightAlpha).toBeGreaterThan(regularDay.floodlightAlpha);
+    for (const p of [regularDay, bigNight, cupNight, uclNight]) {
+      expect(p.wearMidColor).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(p.wearMidColor).not.toBe(p.wearDirtColor);
+      expect(p.wearMidColor).not.toBe(p.wearScuffColor);
+    }
 
     const factory = createMockStadiumContextFactory();
     const renderer = new PitchStadiumRenderer({ createCanvas: factory.createCanvas });
@@ -209,7 +215,7 @@ describe('v12.29.0 1280x624 Multi-Pass Stadium Renderer, Lighting & Guardrails',
     }
   });
 
-  it('3. executes 42-deg world shadows, 2-layer pixel goals (with ripple), and multiply/screen lightmap compositor with 4x skip', () => {
+  it('3. executes live corner flags & camera flashes (1x/2x active, 4x skipped), 42-deg shadows, diamond-mesh goals, and lightmaps', () => {
     const factory = createMockStadiumContextFactory();
     const renderer = new PitchStadiumRenderer({ createCanvas: factory.createCanvas });
     const lightmaps = renderer.ensureLightmapCanvases({
@@ -228,10 +234,14 @@ describe('v12.29.0 1280x624 Multi-Pass Stadium Renderer, Lighting & Guardrails',
       { nx: 0.72, ny: 0.48, heightTier: 'S' as const, spriteAction: 'header_jump' as const, facingRight: false },
     ];
 
+    drawStadiumLiveDetails(ctx1x, proj, { simTime: 0.05, theme: 'cup_final', speedMult: 1 });
+    const live1xFills = factory.canvases[factory.canvases.length - 1].fillRectCalls;
+    expect(live1xFills).toBeGreaterThanOrEqual(16);
+
     drawStadiumWorldShadows(ctx1x, proj, {
       players,
       ball: { nx: 0.52, ny: 0.51, bz: 0.45 },
-      spriteScale: proj.pixelScale * 0.98,
+      spriteScale: proj.pixelScale * 0.96,
       speedMult: 1,
     });
     drawPixelGoalsBackLayer(ctx1x, proj, { side: 'right', intensity: 0.85 });
@@ -244,29 +254,41 @@ describe('v12.29.0 1280x624 Multi-Pass Stadium Renderer, Lighting & Guardrails',
     expect(rec1x.compositeHistory).toContain('screen');
     expect(rec1x.drawImageCalls).toBe(2);
 
+    const c2x = factory.createCanvas(960, 520);
+    const ctx2x = c2x.getContext('2d')!;
+    drawStadiumLiveDetails(ctx2x, proj, { simTime: 0.42, theme: 'ucl_final', speedMult: 2 });
+    const rec2x = factory.canvases[factory.canvases.length - 1];
+    expect(rec2x.fillRectCalls).toBeGreaterThanOrEqual(16);
+
     const c4x = factory.createCanvas(960, 520);
     const ctx4x = c4x.getContext('2d')!;
+    drawStadiumLiveDetails(ctx4x, proj, { simTime: 0.05, theme: 'cup_final', speedMult: 4 });
     drawStadiumWorldShadows(ctx4x, proj, {
       players,
       ball: { nx: 0.52, ny: 0.51, bz: 0.45 },
-      spriteScale: proj.pixelScale * 0.98,
+      spriteScale: proj.pixelScale * 0.96,
       speedMult: 4,
     });
     applyStadiumLightingPass(ctx4x, proj, lightmaps, 4);
 
     const rec4x = factory.canvases[factory.canvases.length - 1];
+    expect(rec4x.fillRectCalls).toBe(0); // live details skipped cleanly at 4x
     expect(rec4x.ellipseCalls).toBe(4); // 3 AO + 1 ball shadow (directional casts skipped at 4x)
     expect(rec4x.drawImageCalls).toBe(0); // multiply & screen compositor skipped at 4x
 
     renderer.dispose();
   });
 
-  it('4. verifies PitchMatch2D integration, CSS guardrails (zero backdrop-blur/zoom:), and synchronized v12.29.0 release notes', () => {
+  it('4. verifies PitchMatch2D integration, CSS guardrails (zero backdrop-blur/zoom:), and synchronized v12.30.0 release notes', () => {
     expect(pitchMatch2dSrc).toContain('PitchStadiumRenderer');
+    expect(pitchMatch2dSrc).toContain('drawStadiumLiveDetails');
     expect(pitchMatch2dSrc).toContain('drawStadiumWorldShadows');
     expect(pitchMatch2dSrc).toContain('drawPixelGoalsBackLayer');
     expect(pitchMatch2dSrc).toContain('drawPixelGoalsFrontLayer');
     expect(pitchMatch2dSrc).toContain('applyStadiumLightingPass');
+    expect(pitchMatch2dSrc).toContain('formatPitchPlayerShortName');
+    expect(pitchMatch2dSrc).toContain('resolvePitchRoleBadgeStyle');
+    expect(pitchMatch2dSrc).not.toContain('PITCH_ROLE_MICRO_LABELS');
     expect(pitchMatch2dSrc).toContain('stadiumRenderer.dispose()');
     expect(pitchMatch2dSrc).toContain('agent.profile.isFocalPoint');
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
@@ -279,12 +301,12 @@ describe('v12.29.0 1280x624 Multi-Pass Stadium Renderer, Lighting & Guardrails',
       expect(src.includes('zoom:'), `${name} must not use zoom:`).toBe(false);
     }
 
-    expect(CURRENT_APP_VERSION).toBe('v12.29.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.29.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.30.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.30.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.26.0 ~ v12.29.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.27.0 ~ v12.30.0');
 
     const latestNoteText = JSON.stringify(PATCH_NOTES[0]);
     expect(/\bAI\b|봇|컴퓨터/.test(latestNoteText)).toBe(false);

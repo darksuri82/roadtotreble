@@ -85,6 +85,7 @@ export const FIXED_DT = 1 / 60;
 export const MAX_FRAME_DELTA = 0.05;
 /** A-Option: 1.20 sim seconds per match minute -> 1x ~2m05s (90m), 2x ~1m02s, 4x ~31s */
 export const SIM_SECONDS_PER_MATCH_MINUTE = 1.2;
+export const DIRECTOR_LEAD_MINUTES = 1.75;
 
 const ALL_PATTERNS: HighlightPatternId[] = [
   'wing_cross_header',
@@ -362,6 +363,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     spriteAction: 'idle',
     spriteAnimTimer: 0,
     spriteActionLockTimer: 0,
+    actionHoldTimer: 0,
+    facingFlipCooldown: 0,
     fxCue: 'none',
     offBallIntent: 'hold_shape',
     supportSpotX: base.x,
@@ -489,6 +492,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       passTargetIdx: null,
       originX: startX,
       originY: startY,
+      originZ: 0,
       destX: startX,
       destY: startY,
       ctrlX: startX,
@@ -496,6 +500,10 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       flightProgress: 1,
       flightDuration: 0.4,
       maxArcZ: 0,
+      pickupRollTimer: 0,
+      pickupRollDuration: 0,
+      pickupStartX: startX,
+      pickupStartY: startY,
       trail: [],
     },
     possessionIsHome: startHomePoss,
@@ -1022,6 +1030,9 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
     const collector = collectorList[bestIdx];
 
     if (bestActualDist < 0.048 && collector) {
+      const isLooseTurnover =
+        state.possessionIsHome !== bestIsHome ||
+        (ball.lastTouchTeamIsHome !== null && ball.lastTouchTeamIsHome !== bestIsHome);
       state.looseBallStallTimer = 0;
       ball.ownerTeamIsHome = bestIsHome;
       ball.ownerIdx = bestIdx;
@@ -1030,6 +1041,16 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
       ball.flightType = 'carry';
       ball.trail = [];
       state.possessionIsHome = bestIsHome;
+      if (isLooseTurnover) {
+        state.lastPasserIsHome = null;
+        state.lastPasserIdx = null;
+        state.recycleCount = 0;
+        state.stallPassCount = 0;
+        state.possessionStallTime = 0;
+        state.thirdMan = null;
+        state.oneTwoWall.active = false;
+        state.laPausaActive = false;
+      }
       state.carrierHoldTimer = 0;
       state.carrierDecisionDelay = 0.24;
       collector.carrierPhase = 'carry_space';
@@ -1064,7 +1085,7 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
           dt,
           skipSeparation: true,
           noArriveSlowdown: true,
-          speedBoost: 1.65,
+          speedBoost: 1.24,
         });
       }
       if (awayChaser) {
@@ -1080,7 +1101,7 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
           dt,
           skipSeparation: true,
           noArriveSlowdown: true,
-          speedBoost: 1.65,
+          speedBoost: 1.24,
         });
       }
     }
@@ -1103,11 +1124,11 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
           dt,
           skipSeparation: true,
           noArriveSlowdown: true,
-          speedBoost: 1.85,
+          speedBoost: 1.28,
         });
         if (
           isWithinShootingZone(dirCue.isHomeAttack, scorer.x, dirCue.minShotDepth) &&
-          Math.hypot(ball.x - scorer.x, ball.y - scorer.y) <= 0.055
+          Math.hypot(ball.x - scorer.x, ball.y - scorer.y) <= 0.052
         ) {
           state.looseBallStallTimer = 0;
           triggerDirectorShot(state, dirCue, scorer);
@@ -1521,11 +1542,11 @@ function activateDirectorCue(
       ? 0.88
       : oppHasBall
         ? attackRoute === 'solo_dribble'
-          ? 1.65
-          : 1.35
+          ? 2.05
+          : 1.55
         : attackRoute === 'solo_dribble'
-          ? 1.28
-          : 0.95,
+          ? 1.75
+          : 1.15,
     shotOrigin: setPieceSpot ?? { x: atkX(isHomeAttack, 0.84), y: targetY },
     shotControl: { x: atkX(isHomeAttack, 0.90), y: targetY },
     shotEnd: { x: atkX(isHomeAttack, 0.985), y: targetY },
@@ -1552,7 +1573,7 @@ function activateDirectorCue(
         : 'pass_to_actor',
     approachRecoverIdx: initialRecoverIdx ?? undefined,
     approachRecoverTimer: 0,
-    approachRecoverDuration: 0.52,
+    approachRecoverDuration: 0.56,
     approachPassSent: false,
   };
 
@@ -1783,7 +1804,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           dt,
           skipSeparation: true,
           noArriveSlowdown: true,
-          speedBoost: 1.9,
+          speedBoost: 1.22,
         });
       }
       const recoverDist = recoverer
@@ -1791,7 +1812,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         : 999;
       const recoverDone =
         recoverDist < 0.042 ||
-        (dirCue.approachRecoverTimer ?? 0) >= (dirCue.approachRecoverDuration ?? 0.52);
+        (dirCue.approachRecoverTimer ?? 0) >= (dirCue.approachRecoverDuration ?? 0.56);
 
       if (recoverDone) {
         state.possessionIsHome = isH;
@@ -1817,7 +1838,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
               targetIdx: receiverIdx,
               passerIsHome: isH,
               passerIdx: recoverIdx,
-              speedOverride: 0.66,
+              speedOverride: 0.54,
             });
             dirCue.approachPassSent = true;
             dirCue.approachPhase = 'pass_to_actor';
@@ -1835,7 +1856,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             targetIdx: receiverIdx,
             passerIsHome: !isH,
             passerIdx: state.ball.ownerIdx ?? 5,
-            speedOverride: 0.66,
+            speedOverride: 0.54,
           });
           dirCue.approachPassSent = true;
           dirCue.approachPhase = 'pass_to_actor';
@@ -1878,7 +1899,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetIdx: receiverIdx,
           passerIsHome: isH,
           passerIdx: state.ball.ownerIdx ?? 5,
-          speedOverride: isSolo ? 0.66 : 0.62,
+          speedOverride: isSolo ? 0.54 : 0.52,
         });
         dirCue.approachPassSent = true;
       }
@@ -1904,7 +1925,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           teammates: atkAgents,
           doctrine: atkDoctrine,
           dt,
-          speedBoost: 1.45,
+          speedBoost: 1.18,
         });
       }
       if (dirCue.approachPhase !== 'recover' || dirCue.approachRecoverIdx !== scorer.slotIndex) {
@@ -1917,7 +1938,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           doctrine: atkDoctrine,
           dt,
           skipSeparation: true,
-          speedBoost: 1.95,
+          speedBoost: 1.28,
         });
       }
       if (defender) {
@@ -1930,7 +1951,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
-          speedBoost: 1.45,
+          speedBoost: 1.20,
           isDefendingTeam: true,
         });
       }
@@ -1947,7 +1968,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           dt,
           skipSeparation: chaseLooseBallTarget !== null,
           noArriveSlowdown: chaseLooseBallTarget !== null,
-          speedBoost: 1.85,
+          speedBoost: 1.26,
         });
       }
       const intermediateScorerDepth = Math.min(
@@ -1963,7 +1984,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           teammates: atkAgents,
           doctrine: atkDoctrine,
           dt,
-          speedBoost: 1.75,
+          speedBoost: 1.24,
         });
       }
       if (defender) {
@@ -2009,15 +2030,15 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       dirCue.stage = 'execute_route';
       dirCue.stageTimer = 0;
       dirCue.stageDuration = isSolo
-        ? 3.15
+        ? 3.4
         : dirCue.pattern === 'rebound_finish'
-          ? 2.4
+          ? 2.8
           : dirCue.attackRoute === 'low_block_counter'
-            ? 2.4
-            : 2.0;
+            ? 2.8
+            : 2.4;
       dirCue.routeSubStep = 0;
     } else if (dirCue.stageTimer >= dirCue.stageDuration) {
-      // Ball still distant: launch fast flight from real current ball position instead of snapping ownership!
+      // Ball still distant: launch crisp flight from real current ball position instead of snapping ownership!
       const alreadyFlyingToActor =
         state.ball.ownerIdx === null &&
         state.ball.flightProgress < 1 &&
@@ -2035,11 +2056,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetIdx: receiverIdx,
           passerIsHome: state.ball.ownerTeamIsHome ?? isH,
           passerIdx: state.ball.ownerIdx ?? 5,
-          speedOverride: 0.78,
+          speedOverride: 0.56,
         });
       }
-      if (dirCue.stageDuration < 2.6) {
-        dirCue.stageDuration = Math.min(2.6, dirCue.stageDuration + 0.45);
+      if (dirCue.stageDuration < 3.2) {
+        dirCue.stageDuration = Math.min(3.2, dirCue.stageDuration + 0.5);
       }
     }
     return;
@@ -2061,7 +2082,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         doctrine: atkDoctrine,
         dt,
         skipSeparation: true,
-        speedBoost: 1.45,
+        speedBoost: 1.22,
       });
       const distToSpot = Math.hypot(scorer.x - spot.x, scorer.y - spot.y);
       if (distToSpot < 0.022 || dirCue.stageTimer >= dirCue.stageDuration) {
@@ -2161,7 +2182,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             teammates: atkAgents,
             doctrine: atkDoctrine,
             dt,
-            speedBoost: 1.55,
+            speedBoost: 1.22,
           });
         }
         if (secondDef) {
@@ -2174,7 +2195,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             jockeyBallPos: { x: state.ball.x, y: state.ball.y },
             doctrine: defDoctrine,
             dt,
-            speedBoost: 1.55,
+            speedBoost: 1.22,
             isDefendingTeam: true,
           });
         }
@@ -2202,7 +2223,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         doctrine: atkDoctrine,
         dt,
         skipSeparation: true,
-        speedBoost: 1.75,
+        speedBoost: 1.26,
       });
       if (defender) {
         applyAgentSteering({
@@ -2249,7 +2270,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           doctrine: atkDoctrine,
           dt,
           skipSeparation: true,
-          speedBoost: 2.35,
+          speedBoost: 1.30,
         });
         if (
           hasCornerBall &&
@@ -2290,7 +2311,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           doctrine: atkDoctrine,
           dt,
           skipSeparation: true,
-          speedBoost: 1.78,
+          speedBoost: 1.26,
         });
         if (defender) {
           // Goal-side defender stands strictly AHEAD of the dribbler blocking the lane to goal
@@ -2303,7 +2324,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             jockeyBallPos: { x: state.ball.x, y: state.ball.y },
             doctrine: defDoctrine,
             dt,
-            speedBoost: 1.48,
+            speedBoost: 1.22,
             isDefendingTeam: true,
           });
         }
@@ -2436,7 +2457,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         doctrine: atkDoctrine,
         dt,
         skipSeparation: true,
-        speedBoost: 1.92,
+        speedBoost: 1.30,
       });
       if (defender) {
         applyAgentSteering({
@@ -2472,7 +2493,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           doctrine: atkDoctrine,
           dt,
           skipSeparation: true,
-          speedBoost: 2.35,
+          speedBoost: 1.32,
         });
       }
       return;
@@ -2511,7 +2532,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             doctrine: atkDoctrine,
             dt,
             skipSeparation: true,
-            speedBoost: 2.1,
+            speedBoost: 1.26,
           });
         }
         applyAgentSteering({
@@ -2523,7 +2544,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           doctrine: atkDoctrine,
           dt,
           skipSeparation: true,
-          speedBoost: 1.85,
+          speedBoost: 1.26,
         });
         if (
           hasAssisterBall &&
@@ -2547,7 +2568,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             targetIdx: null,
             passerIsHome: isH,
             passerIdx: assister.slotIndex,
-            speedOverride: 0.62,
+            speedOverride: 0.56,
           });
         }
         return;
@@ -2647,7 +2668,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         doctrine: atkDoctrine,
         dt,
         skipSeparation: true,
-        speedBoost: 2.0,
+        speedBoost: 1.30,
       });
       if (secondAtk) {
         applyAgentSteering({
@@ -2658,7 +2679,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           teammates: atkAgents,
           doctrine: atkDoctrine,
           dt,
-          speedBoost: 1.65,
+          speedBoost: 1.24,
         });
       }
       if (defender) {
@@ -2671,7 +2692,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
-          speedBoost: 1.65,
+          speedBoost: 1.24,
           isDefendingTeam: true,
         });
       }
@@ -2685,7 +2706,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
-          speedBoost: 1.65,
+          speedBoost: 1.24,
           isDefendingTeam: true,
         });
       }
@@ -2734,7 +2755,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           doctrine: atkDoctrine,
           dt,
           skipSeparation: true,
-          speedBoost: 2.35,
+          speedBoost: 1.32,
         });
         if (
           hasScorerBall &&
@@ -2769,7 +2790,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           teammates: atkAgents,
           doctrine: atkDoctrine,
           dt,
-          speedBoost: 1.85,
+          speedBoost: 1.26,
         });
       }
       applyAgentSteering({
@@ -2781,7 +2802,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         doctrine: atkDoctrine,
         dt,
         skipSeparation: true,
-        speedBoost: 1.85,
+        speedBoost: 1.26,
       });
 
       const assisterInLaunchZone =
@@ -2849,7 +2870,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       doctrine: atkDoctrine,
       dt,
       skipSeparation: true,
-      speedBoost: dirCue.stageTimer >= dirCue.stageDuration ? 2.35 : 1.9,
+      speedBoost: dirCue.stageTimer >= dirCue.stageDuration ? 1.32 : 1.28,
     });
     if (defender) {
       applyAgentSteering({
@@ -2925,7 +2946,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         dt,
         skipSeparation: true,
         noArriveSlowdown: true,
-        speedBoost: 1.55,
+        speedBoost: 1.28,
         isCarrier: true,
       });
       if (
@@ -3192,7 +3213,7 @@ function ensureDirectorActorBallControl(
     state.ball.y - actor.y,
   );
   if (
-    distToBall <= 0.055 &&
+    distToBall <= 0.052 &&
     (state.ball.ownerIdx === null || state.ball.ownerTeamIsHome === isH)
   ) {
     state.ball.ownerTeamIsHome = isH;
@@ -3223,7 +3244,7 @@ function ensureDirectorActorBallControl(
       dt,
       skipSeparation: true,
       noArriveSlowdown: true,
-      speedBoost: 2.1,
+      speedBoost: 1.28,
     });
     return false;
   }
@@ -3240,7 +3261,7 @@ function ensureDirectorActorBallControl(
       dt,
       skipSeparation: true,
       noArriveSlowdown: true,
-      speedBoost: 2.2,
+      speedBoost: 1.30,
     });
     return false;
   }
@@ -3256,7 +3277,7 @@ function ensureDirectorActorBallControl(
     targetIdx: actor.slotIndex,
     passerIsHome: state.ball.ownerTeamIsHome ?? isH,
     passerIdx: state.ball.ownerIdx ?? 5,
-    speedOverride: 0.78,
+    speedOverride: 0.56,
   });
   applyAgentSteering({
     agent: actor,
@@ -3269,7 +3290,7 @@ function ensureDirectorActorBallControl(
     dt,
     skipSeparation: true,
     noArriveSlowdown: true,
-    speedBoost: 2.1,
+    speedBoost: 1.28,
   });
   return false;
 }
@@ -3499,6 +3520,19 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     setAgentPose(defender, 'slide_tackle', 0.34, 'duel_spark');
     carrier.touchCooldown = 0.65;
     carrier.vx = atkDir * 0.08;
+    const midX = (carrier.x + defender.x) * 0.5;
+    const midY = (carrier.y + defender.y) * 0.5;
+    state.ball.x = midX;
+    state.ball.y = midY;
+    state.ball.prevX = midX;
+    state.ball.prevY = midY;
+    state.ball.pickupStartX = midX;
+    state.ball.pickupStartY = midY;
+    state.ball.pickupRollDuration = 0.12;
+    state.ball.pickupRollTimer = 0.12;
+    state.ball.originZ = 0;
+    state.ball.z = 0;
+    state.ball.flightType = 'carry';
     state.ball.ownerTeamIsHome = defIsHome;
     state.ball.ownerIdx = defender.slotIndex;
     state.ball.lastTouchTeamIsHome = defIsHome;
@@ -3640,7 +3674,8 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
           event.type === 'var_offside') &&
         event.minute >= state.startMinute &&
         event.minute <= state.endMinute &&
-        state.matchMinuteFloat >= Math.max(state.startMinute + 0.35, event.minute - 1.15),
+        state.matchMinuteFloat >=
+          Math.max(state.startMinute + 0.35, event.minute - DIRECTOR_LEAD_MINUTES),
     );
     if (upcoming) {
       activateDirectorCue(state, upcoming);
