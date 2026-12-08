@@ -851,6 +851,17 @@ function tryInitiateOneTwoWall(params: {
     arcColor: PASS_PATTERN_CATALOG.one_two_wall.arcColor,
     passPattern: 'one_two_wall',
   });
+  if (!state.activeCallout) {
+    triggerPitchCallout(
+      state,
+      '2대1 연계',
+      carrier.x,
+      carrier.y,
+      carrier.isHome,
+      'wall_pass_pulse',
+      0.8,
+    );
+  }
   return true;
 }
 
@@ -1232,8 +1243,19 @@ export function executeCarrierUtilityDecision(
     }
   }
 
+  const hasBoxCrossTarget =
+    inEarlyCrossSpot &&
+    teammates.some(
+      (m) =>
+        m.slotIndex !== 0 &&
+        m.slotIndex !== carrierIdx &&
+        getAttackDepth(isHome, m.x) >= 0.68 &&
+        Math.abs(m.y - 0.5) < 0.26,
+    );
+
   // 4) Try gated 1v1 Skill Move when engaged by defender, else regular Dribble/Carry
   if (
+    !(inEarlyCrossSpot && hasBoxCrossTarget) &&
     selectAndTrySkillMove({
       state,
       carrier,
@@ -1281,15 +1303,6 @@ export function executeCarrierUtilityDecision(
         stallPressure * 0.26 -
         (underHeavyPress ? 0.18 : 0);
 
-  const hasBoxCrossTarget =
-    inEarlyCrossSpot &&
-    teammates.some(
-      (m) =>
-        m.slotIndex !== 0 &&
-        m.slotIndex !== carrierIdx &&
-        getAttackDepth(isHome, m.x) >= 0.68 &&
-        Math.abs(m.y - 0.5) < 0.26,
-    );
   const dribbleProb =
     clamp(
       (inBoxZone ? 0.44 + urgency * 0.14 : 0.34 + urgency * 0.10) + stallPressure * 0.14,
@@ -2062,7 +2075,11 @@ export function updateTeamAgentsTactical(params: {
       if (isSetPieceCue && (dStage === 'set_piece_setup' || dStage === 'execute_route')) {
         continue;
       }
-      if (dStage === 'execute_route' || dStage === 'shot_flight') {
+      if (
+        dStage === 'approach' ||
+        dStage === 'execute_route' ||
+        dStage === 'shot_flight'
+      ) {
         const isDirAtk = state.director.isHomeAttack === isHome;
         if (
           (isDirAtk &&
@@ -2070,7 +2087,7 @@ export function updateTeamAgentsTactical(params: {
               i === state.director.assisterIdx ||
               dPat === 'penalty_kick')) ||
           (!isDirAtk &&
-            (i === 0 ||
+            ((dStage !== 'approach' && i === 0) ||
               i === state.director.defenderIdx ||
               dPat === 'penalty_kick' ||
               (dPat === 'direct_free_kick' && i >= 4 && i <= 7)))
@@ -2085,6 +2102,15 @@ export function updateTeamAgentsTactical(params: {
       state.activeSkillMove &&
       state.activeSkillMove.isHome === isHome &&
       state.activeSkillMove.actorIdx === i
+    ) {
+      continue;
+    }
+
+    // Active physical duel owns both colliding players cleanly
+    if (
+      state.activeDuel &&
+      ((state.activeDuel.carrierIsHome === isHome && state.activeDuel.carrierIdx === i) ||
+        (state.activeDuel.carrierIsHome !== isHome && state.activeDuel.defenderIdx === i))
     ) {
       continue;
     }
@@ -2108,6 +2134,16 @@ export function updateTeamAgentsTactical(params: {
         jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine,
         dt: effDt,
+      });
+      state.runIndicators.push({
+        from: { x: agent.x, y: agent.y },
+        to: {
+          x: state.oneTwoWall.returnTargetX,
+          y: state.oneTwoWall.returnTargetY,
+        },
+        color: '#34d399',
+        alpha: 0.90,
+        isThirdMan: true,
       });
       continue;
     }

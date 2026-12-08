@@ -5,6 +5,19 @@
 
 ---
 
+## v12.27.0 — 2D 도트 시뮬레이션 액션 · 임팩트 · 몸싸움 경합 · 가독성 & 단독 돌파 대수술
+
+> 롤백 태그 `stable-before-pixel-2d-polish-v1227` (`008f001`) 원격 푸시 완료 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `mandatoryLive2D` · 멀티플레이 `override` 격리 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건) 100% 보존.
+
+- **1. TV 중계 무대 확대 · 줌인 카메라 · `12×12` 회전 축구공 (`LiveMatchBroadcast.tsx`, `PitchMatch2D.tsx`, `pitchCameraEngine.ts`, `pitchPixelSprites.ts`)**:
+  - **9:3 데스크톱 무대 확장 & 줌인 배율 강화**: 모달 `max-w-7xl` / 피치 `lg:col-span-9` · `h-[225px] sm:h-[295px] lg:h-[400px] xl:h-[470px] max-h-[56dvh]`, 상단 스코어보드 컴팩트화, `1x` 기본 `camScale 2.35` (`long_switch 1.90` / `2x 2.15` / `4x 1.80`, 종횡비 보정으로 양 페널티박스 동시 노출 방지), 우측 하단 슬림 반투명 레이더(`88×50` / `122×68`, `rgba(9,13,22,0.62)`) 및 코너 한정 이름표 회피 적용.
+  - **`12×12` 회전 픽셀 공 · `1.18x` 선수 · 경기장 디테일**: `48×12` 4프레임 회전 축구공(`bakePixelBallStrip`/`drawBakedPixelBall`), 공중 그림자 분리 & 착지 먼지, `1.18x` 등방성 스프라이트, 2톤 잔디 결·컨투어 페널티 스팟·4코너 플래그·3D 골망/지지대/득점 백색 버스트·브리딩 골드 에이스 링 + `★` & 역할 마이크로 배지(`PITCH_ROLE_MICRO_LABELS`) + 역할별 러닝 화살표 구현.
+- **2. 전력질주 `run` · 어깨 경합(`duel_clash`) · 타격감 · `solo_dribble` 3단계 개편 (`pitchPixelSprites.ts`, `pitchSimTypes.ts`, `pitchSimEngine.ts`, `pitchSkillBallPhysics.ts`, `pitchTacticalAiEngine.ts`)**:
+  - **10포즈 `612×80` (17프레임) 스프라이트**: 상체 15° 전방 경사·킥백 뒷다리·팔 스윙 스프린트 `run`(속도 비례 프레임 템포·발밑 잔디 먼지) 및 어깨 싸움 `duel_clash`(15..16) 포즈 추가, 수비 근접(`dist < 0.045`) 시 `0.22~0.38초` 실시간 물리 경합(`stepActivePhysicalDuel`, `duel_spark`) 후 돌파 가속 또는 슬라이딩 태클 탈취 결정.
+  - **고속 슈팅 탄속 · `1x` 히트스톱 · 실루엣 잔상 · 3단계 단독 돌파**: `resolveShotFlightDuration`(`0.36~0.82s`, Director 도착 오차 `<0.002`), `1x` 전용 `38~52ms` 순수 렌더 히트스톱, `trauma^2` 셰이크(`MAX_OFFSET 10.5px`), 구질별 코멧 궤적, 12슬롯 실제 선수 실루엣 잔상(`source-in` 틴트), 에메랄드 `oneTwoWall`/골드 `la_pausa` 링 적용. `solo_dribble`의 엔드라인 끌기와 사인파 지그재그(`zig`)를 완전 삭제하고 중원 핸드오버 → `engage_duel` → `skill_beat` → `cut_in_drive`(단일 베지어 컷인) 3단계로 전면 개편.
+
+---
+
 ## v12.26.0 — 2D 도트 축구 시뮬레이션 통합 완성 (Phase A 전술·물리 · Phase B 9포즈 도트 · Phase C Look-Ahead TV 중계 카메라 & 듀얼 뷰 레이더)
 
 > 롤백 태그 `stable-before-pixel-2d-phase-a` (`a846acb`) & `stable-before-pixel-2d-phase-c` (`5b332c5`) 원격 푸시 완료 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `mandatoryLive2D` · 멀티플레이 격리 · `v1213PlayerTacticsUi` 가드레일 100% 보존.

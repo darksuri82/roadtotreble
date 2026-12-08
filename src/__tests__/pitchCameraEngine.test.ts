@@ -196,6 +196,27 @@ describe('Phase C Pitch TV Broadcast Camera Engine (pitchCameraEngine.ts)', () =
         expect(proj.viewMaxPitchY).toBeGreaterThan(proj.viewMinPitchY);
       }
     }
+
+    // Desktop 9/12 broadcast canvas sizes at 1x must prevent showing both penalty boxes simultaneously
+    for (const desktopVp of [
+      { w: 910, h: 470 },
+      { w: 880, h: 400 },
+    ]) {
+      const camDesktop = createPitchCameraState(0.5, 0.5, 1);
+      stepPitchCamera(camDesktop, {
+        targetX: 0.5,
+        targetY: 0.5,
+        velX: 0,
+        velY: 0,
+        frameDelta: 1 / 60,
+        viewW: desktopVp.w,
+        viewH: desktopVp.h,
+        speedMult: 1,
+      });
+      const projDesktop = computeCameraProjection(camDesktop, desktopVp.w, desktopVp.h);
+      expect(projDesktop.scaleX).toBe(projDesktop.scaleY);
+      expect(projDesktop.viewMaxPitchX - projDesktop.viewMinPitchX).toBeLessThan(0.68);
+    }
   });
 
   it('4) snaps camera immediately without slingshot on teleport/kickoff cut (dist > 0.28)', () => {
@@ -257,11 +278,11 @@ describe('Phase C Pitch TV Broadcast Camera Engine (pitchCameraEngine.ts)', () =
     expect(resolveCameraFollowRate(2)).toBe(10.5);
     expect(resolveCameraFollowRate(4)).toBe(14.0);
 
-    expect(resolveTargetCamScale(1)).toBe(1.95);
-    expect(resolveTargetCamScale(1, 'long_switch')).toBe(1.72);
-    expect(resolveTargetCamScale(2)).toBe(1.85);
-    expect(resolveTargetCamScale(2, 'long_switch')).toBe(1.72);
-    expect(resolveTargetCamScale(4)).toBe(1.65);
+    expect(resolveTargetCamScale(1)).toBe(2.35);
+    expect(resolveTargetCamScale(1, 'long_switch')).toBe(1.90);
+    expect(resolveTargetCamScale(2)).toBe(2.15);
+    expect(resolveTargetCamScale(2, 'long_switch')).toBe(1.90);
+    expect(resolveTargetCamScale(4)).toBe(1.80);
 
     // Frame-rate independence: 30fps vs 144fps over 2 seconds tracking moving ball
     const runTrackingAtHz = (hz: number) => {

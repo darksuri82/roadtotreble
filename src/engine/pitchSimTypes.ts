@@ -35,7 +35,8 @@ export type TacticalPhaseLabel =
   | '역습 전환'
   | '세트피스'
   | '세컨찬스'
-  | '문전 혼전';
+  | '문전 혼전'
+  | '1대1 경합';
 
 export type FormationPhaseMode =
   | 'buildup'
@@ -184,6 +185,7 @@ export const PITCH_SPRITE_ACTIONS = [
   'skill_spin',
   'skill_feint',
   'celebrate',
+  'duel_clash',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -200,6 +202,7 @@ export const PITCH_FX_CUE_IDS = [
   'header_shock',
   'wall_pass_pulse',
   'pausa_halo',
+  'duel_spark',
 ] as const;
 export type PitchFxCueId = (typeof PITCH_FX_CUE_IDS)[number];
 
@@ -269,6 +272,17 @@ export interface ActiveSkillMoveState {
   endY: number;
   spritePose: PitchSpriteAction;
   fxCue: PitchFxCueId;
+  allowDuringDirector?: boolean;
+}
+
+export interface ActivePhysicalDuelState {
+  carrierIsHome: boolean;
+  carrierIdx: number;
+  defenderIdx: number;
+  timer: number;
+  duration: number; // 0.22..0.38s
+  carrierWins: boolean;
+  sparkCooldown: number;
 }
 
 export interface OneTwoWallState {
@@ -440,6 +454,12 @@ export interface DirectorCueState {
   staged: boolean;
   /** Selected Shot Style from SHOT_STYLE_CATALOG for Phase B/C VFX and 2.5D flight */
   shotStyle?: PitchShotStyleId | null;
+  /** 3-stage authentic solo_dribble progression (engage_duel -> skill_beat -> cut_in_drive) */
+  soloPhase?: 'engage_duel' | 'skill_beat' | 'cut_in_drive';
+  soloSkillId?: PitchSkillMoveId | null;
+  soloOrigin?: SimVec2;
+  soloWaypoint?: SimVec2;
+  soloDuelTimer?: number;
 }
 
 export interface PassArcVisual {
@@ -580,6 +600,8 @@ export interface PitchSimState {
   awayFormationCache: { formationId: FormationId; coords: SimVec2[] };
   /** Active 1v1 skill move interpolation & animation lock */
   activeSkillMove: ActiveSkillMoveState | null;
+  /** Active contested 1v1 physical shoulder duel */
+  activeDuel: ActivePhysicalDuelState | null;
   /** Active 2-on-1 wall-pass (one_two_wall) coordination state */
   oneTwoWall: OneTwoWallState;
   /** Per-team skill move cooldowns preventing arcade spam (seconds) */
@@ -636,5 +658,8 @@ export interface PitchSimState {
     oneTwoWallCompleted: number;
     offsideTrapSteps: number;
     maxDirectorShotArrivalError: number;
+    physicalDuels: number;
+    physicalDuelAtkWins: number;
+    physicalDuelDefWins: number;
   };
 }

@@ -1284,7 +1284,7 @@ export function SystemGuideContent({
                 <strong className="text-slate-200">실축형 무상한 경기 지표:</strong> 점유율·기대득점(xG)·슈팅·유효슈팅·득점에는 인위적 상·하한이 없으며, 양 팀 선수 능력치·라인업·전술 상성·경기 흐름에 따라 자연스러운 곡선으로 산출되어 2D 중계와 결과표에 1:1 동기화됩니다.
               </div>
               <div>
-                <strong className="text-emerald-300">2D 듀얼 중계 뷰 (🎨 도트 중계 ↔ ⚪ 전술 바둑알):</strong> 상단 토글로 <strong className="text-white">TV 줌인 도트 중계</strong>(1,775명+ 고유 외형 9포즈 도트 선수 · Look-Ahead 공 추적 카메라 · 8개인기/8+1 2.5D 슈팅/7연계 · 하단 22인 전술 레이더)와 <strong className="text-white">전체 전술 바둑알 뷰</strong>를 경기 중 무중단 전환할 수 있으며, <code className="text-sky-300">2x/4x</code> 배속에서는 프레임·잔상·카메라 흔들림을 자동 간소화해 눈 피로를 줄여줍니다.
+                <strong className="text-emerald-300">2D 듀얼 중계 뷰 (🎨 도트 중계 ↔ ⚪ 전술 바둑알):</strong> 상단 토글로 <strong className="text-white">TV 줌인 도트 중계</strong>(1,775명+ 고유 외형 10포즈 도트 선수(전력질주·몸싸움 경합 포함) · 12×12 회전 픽셀 공 · 1x 타격 히트스톱/실루엣 잔상 · Look-Ahead 공 추적 카메라 · 8개인기/8+1 2.5D 슈팅/7연계 · 우측 하단 22인 전술 레이더)와 <strong className="text-white">전체 전술 바둑알 뷰</strong>를 경기 중 무중단 전환할 수 있으며, <code className="text-sky-300">2x/4x</code> 배속에서는 프레임·잔상·카메라 흔들림을 자동 간소화해 눈 피로를 줄여줍니다.
               </div>
             </div>
           </div>

@@ -10,6 +10,7 @@ import {
   createEmptyShotStyleRecord,
   createEmptySkillRecord,
   launchBallisticShot,
+  resolveShotFlightDuration,
   selectAndTrySkillMove,
   SHOT_STYLE_CATALOG,
   SKILL_MOVE_CATALOG,
@@ -19,6 +20,7 @@ import {
 import {
   createPitchSimState,
   FIXED_DT,
+  getAttackDepth,
   indexMatchEventsWithStableKeys,
   stepPitchSim,
 } from '../engine/pitchSimEngine';
@@ -144,8 +146,8 @@ function buildTestSimState(params: {
 }
 
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
-  it('1. Catalog & 9-Pose / FX Contract Completeness', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(9);
+  it('1. Catalog & 10-Pose / FX Contract Completeness', () => {
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(10);
     expect(SKILL_MOVE_IDS).toHaveLength(8);
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);
@@ -735,5 +737,182 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
     }
     expect(s1.homeGoalsLive).toBe(0);
     expect(s1.awayGoalsLive).toBe(0);
+  });
+
+  it('7. solo_dribble receives in midfield (no own-endline drag), executes 3-stage duel->skill->cut-in without sine-wave zigzag, and syncs goal', () => {
+    const homeSq = makeSquadForFormation('4-3-3', 0).map((p, idx) =>
+      idx === 9 ? cloneWithRatings(p, { dri: 92, sho: 88, phy: 88 }) : p,
+    );
+    const soloEv: MatchEvent = {
+      minute: 2,
+      half: 1,
+      type: 'goal',
+      teamId: 'home-club',
+      teamShortName: 'HOM',
+      teamColor: '#10b981',
+      isUserTeam: true,
+      scorerId: homeSq[9].id,
+      scorerName: homeSq[9].name,
+      assistId: homeSq[7].id,
+      assistName: homeSq[7].name,
+      highlightPattern: 'through_ball_1v1',
+      attackRoute: 'solo_dribble',
+      highlightOutcome: 'goal',
+      description: '단독 돌파 후 골!',
+    };
+    const sim = buildTestSimState({
+      seed: 'solo-dribble-3stage-check',
+      homePlayers: homeSq,
+      events: [soloEv],
+    });
+    // Place scorer & ball deep near own endline initially so approach must progress into midfield first
+    sim.homeAgents[9].x = 0.14;
+    sim.homeAgents[9].prevX = 0.14;
+    sim.homeAgents[9].y = 0.45;
+    sim.homeAgents[9].prevY = 0.45;
+    sim.ball.x = 0.14;
+    sim.ball.prevX = 0.14;
+    sim.ball.y = 0.45;
+    sim.ball.prevY = 0.45;
+    sim.ball.ownerTeamIsHome = true;
+    sim.ball.ownerIdx = 9;
+
+    const observedPhases = new Set<string>();
+    let entryDepth = 0;
+    let prevExecY: number | null = null;
+    let prevDySign = 0;
+    let ySignReversals = 0;
+    let sawFrontDefender = false;
+
+    for (let t = 0; t < 950; t += 1) {
+      stepPitchSim(sim, FIXED_DT);
+      const d = sim.director;
+      if (d && d.attackRoute === 'solo_dribble' && d.stage === 'execute_route') {
+        const sc = sim.homeAgents[d.scorerIdx];
+        const df = sim.awayAgents[d.defenderIdx];
+        if (entryDepth === 0) {
+          entryDepth = getAttackDepth(true, sc.x);
+        }
+        if (d.soloPhase) {
+          observedPhases.add(d.soloPhase);
+          if (d.soloPhase === 'engage_duel' && df && df.x > sc.x) {
+            sawFrontDefender = true;
+          }
+        }
+        if (prevExecY !== null) {
+          const dy = sc.y - prevExecY;
+          if (Math.abs(dy) > 0.0005) {
+            const sign = dy > 0 ? 1 : -1;
+            if (prevDySign !== 0 && sign !== prevDySign) {
+              ySignReversals += 1;
+            }
+            prevDySign = sign;
+          }
+        }
+        prevExecY = sc.y;
+      }
+      if (sim.homeGoalsLive === 1 && !sim.director) break;
+    }
+
+    expect(entryDepth).toBeGreaterThanOrEqual(0.45);
+    expect(observedPhases.has('engage_duel')).toBe(true);
+    expect(observedPhases.has('skill_beat')).toBe(true);
+    expect(observedPhases.has('cut_in_drive')).toBe(true);
+    expect(sawFrontDefender).toBe(true);
+    expect(ySignReversals).toBeLessThanOrEqual(2);
+    const totalSkillAttempts = Object.values(sim.stats.skillMoveAttemptsById).reduce(
+      (a, b) => a + b,
+      0,
+    );
+    expect(totalSkillAttempts).toBeGreaterThanOrEqual(1);
+    expect(sim.homeGoalsLive).toBe(1);
+    expect(sim.stats.maxDirectorShotArrivalError).toBeLessThan(0.002);
+  });
+
+  it('8. Ballistic resolveShotFlightDuration enforces faster shot speeds & < 0.002 guided arrival across distances', () => {
+    for (const dist of [0.10, 0.18, 0.28]) {
+      for (const fastStyle of ['power_drive', 'low_driven', 'first_time_volley', 'power_header'] as const) {
+        const dur = resolveShotFlightDuration(fastStyle, dist, dist <= 0.10);
+        expect(dur).toBeGreaterThanOrEqual(0.36);
+        expect(dur).toBeLessThanOrEqual(0.50);
+      }
+      for (const curveStyle of ['finesse_curler', 'trivela_curler', 'knuckleball'] as const) {
+        const dur = resolveShotFlightDuration(curveStyle, dist, dist <= 0.10);
+        expect(dur).toBeGreaterThanOrEqual(0.48);
+        expect(dur).toBeLessThanOrEqual(0.64);
+      }
+      const chipDur = resolveShotFlightDuration('chip_lob', dist, false);
+      expect(chipDur).toBeGreaterThanOrEqual(0.65);
+      expect(chipDur).toBeLessThanOrEqual(0.82);
+    }
+
+    const st = buildTestSimState({ seed: 'fast-ballistic-arrival' });
+    const shooter = st.homeAgents[9];
+    for (const style of SHOT_STYLE_IDS) {
+      const startX = 0.78;
+      const startY = style === 'trivela_curler' ? 0.28 : 0.44;
+      const endX = 0.99;
+      const endY = 0.54;
+      const solved = launchBallisticShot({
+        state: st,
+        shotStyle: style,
+        shooter,
+        fromX: startX,
+        fromY: startY,
+        toX: endX,
+        toY: endY,
+        targetTeamIsHome: null,
+        targetIdx: null,
+      });
+      const subSteps = Math.round(solved.duration / FIXED_DT);
+      for (let i = 0; i < subSteps; i += 1) {
+        stepBallPhysics(st, FIXED_DT, () => 0.4);
+      }
+      expect(Math.hypot(st.ball.x - endX, st.ball.y - endY)).toBeLessThan(0.002);
+    }
+  });
+
+  it('9. Open-play closing defender (< 0.045) initiates deterministic 0.22-0.38s physical duel_clash before resolution', () => {
+    const setupDuelSim = () => {
+      const s = buildTestSimState({ seed: 'physical-duel-clash-det' });
+      s.ball.ownerTeamIsHome = true;
+      s.ball.ownerIdx = 9;
+      s.ball.flightType = 'carry';
+      s.carrierHoldTimer = 0.35;
+      s.carrierDecisionDelay = 2.6;
+      s.homeAgents[9].x = 0.52;
+      s.homeAgents[9].prevX = 0.52;
+      s.homeAgents[9].y = 0.50;
+      s.homeAgents[9].prevY = 0.50;
+      s.awayAgents[3].x = 0.548;
+      s.awayAgents[3].prevX = 0.548;
+      s.awayAgents[3].y = 0.504;
+      s.awayAgents[3].prevY = 0.504;
+      s.awayAgents[3].touchCooldown = 0;
+      return s;
+    };
+
+    const sA = setupDuelSim();
+    const sB = setupDuelSim();
+    let sawDuelClashPose = false;
+
+    for (let t = 0; t < 120; t += 1) {
+      stepPitchSim(sA, FIXED_DT);
+      stepPitchSim(sB, FIXED_DT);
+      if (
+        sA.homeAgents[9].spriteAction === 'duel_clash' ||
+        sA.awayAgents[3].spriteAction === 'duel_clash'
+      ) {
+        sawDuelClashPose = true;
+      }
+    }
+
+    expect(sA.stats.physicalDuels).toBeGreaterThanOrEqual(1);
+    expect(sawDuelClashPose).toBe(true);
+    expect(sA.stats.physicalDuelAtkWins + sA.stats.physicalDuelDefWins).toBe(
+      sA.stats.physicalDuels - (sA.activeDuel ? 1 : 0),
+    );
+    expect(sA.rngState).toBe(sB.rngState);
+    expect(sA.stats).toEqual(sB.stats);
   });
 });

@@ -1963,13 +1963,13 @@ export function LiveMatchBroadcast({
         : 'border-line bg-canvas';
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4">
+    <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-1.5 sm:p-3">
       <div
-        className={`modal-panel flex max-h-[90dvh] w-full max-w-6xl flex-col overflow-hidden ${modalFrameClass}`}
+        className={`modal-panel flex max-h-[94dvh] w-full max-w-7xl flex-col overflow-hidden ${modalFrameClass}`}
       >
         {/* Top Broadcast Bar */}
         <div
-          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 sm:px-4 py-2 ${topBarClass}`}
+          className={`flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-2.5 sm:px-3.5 py-1.5 ${topBarClass}`}
         >
           <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
             <span
@@ -2144,9 +2144,9 @@ export function LiveMatchBroadcast({
         </div>
 
         {/* Scrollable Content */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3 sm:p-4 space-y-3">
+        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2 sm:p-3 space-y-2">
           {/* Compact Live Scoreboard & Stats Strip */}
-          <div className="rounded-lg border border-line bg-canvas px-3 sm:px-3.5 py-2.5 space-y-2">
+          <div className="rounded-lg border border-line bg-canvas px-2.5 sm:px-3 py-1.5 space-y-1.5">
             {/* 1-Line AI Pre-Match / 1st-Half Tactical Counter Notification */}
             {(phase === 'first_half' || phase === 'halftime') &&
               activePreMatchCounter &&
@@ -2191,7 +2191,7 @@ export function LiveMatchBroadcast({
               </div>
 
               <div className="flex flex-col items-center">
-                <div className="font-display whitespace-nowrap text-2xl sm:text-4xl font-bold tracking-wider text-white tabular-nums leading-none">
+                <div className="font-display whitespace-nowrap text-xl sm:text-3xl font-bold tracking-wider text-white tabular-nums leading-none">
                   {liveHomeGoals} <span className="text-slate-600">:</span>{' '}
                   {liveAwayGoals}
                 </div>
@@ -2506,14 +2506,14 @@ export function LiveMatchBroadcast({
             </div>
           )}
 
-          {/* LIVE LAYOUT: Mobile stacks Pitch -> Commentary (one-screen!) -> Compact Stamina; Desktop preserves 8+4 columns */}
+          {/* LIVE LAYOUT: Mobile stacks Pitch -> Commentary (one-screen!) -> Compact Stamina; Desktop uses 9+3 columns */}
           {(phase === 'first_half' ||
             phase === 'second_half' ||
             phase === 'extra_time' ||
             phase === 'extra_time_2') && (
-            <div className="grid grid-cols-1 gap-2 sm:gap-3 lg:grid-cols-12 items-start">
+            <div className="grid grid-cols-1 gap-2 sm:gap-2.5 lg:grid-cols-12 items-start">
               {/* 1) 2D Pitch */}
-              <div className="lg:col-span-8">
+              <div className="lg:col-span-9">
                 <PitchMatch2D
                   simSessionKey={simSessionKey}
                   simSeed={override?.simSeed ?? halftime.fixtureId}
@@ -2606,15 +2606,15 @@ export function LiveMatchBroadcast({
                 {!override?.touchlineLockerOnly && touchlineBarNode}
               </div>
 
-              {/* 2) Live Commentary: directly below 2D pitch on mobile, right column on desktop */}
-              <div className="lg:col-span-4 lg:row-span-2 rounded-lg border border-line bg-canvas p-2 sm:p-3 flex flex-col">
+              {/* 2) Live Commentary: directly below 2D pitch on mobile, slim right column on desktop */}
+              <div className="lg:col-span-3 lg:row-span-2 rounded-lg border border-line bg-canvas p-2 sm:p-2.5 flex flex-col">
                 <div className="mb-1.5 flex items-center justify-between text-[11px] sm:text-xs shrink-0">
                   <span className="hud-title">실시간 중계</span>
                   <span className="text-[10px] sm:text-[11px] text-slate-500 tabular-nums">
                     {visibleEvents.length}건
                   </span>
                 </div>
-                <div className="max-h-28 sm:max-h-44 lg:max-h-[420px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
+                <div className="max-h-28 sm:max-h-44 lg:max-h-[540px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
                   {[...visibleEvents].reverse().map((ev, idx) => {
                     const evClub = clubsById[ev.teamId];
                     return (
@@ -2661,7 +2661,7 @@ export function LiveMatchBroadcast({
               </div>
 
               {/* 3) Compact Live Starter Stamina Strip */}
-              <div className="lg:col-span-8 rounded-lg border border-line bg-canvas p-2 sm:p-2.5 space-y-1.5">
+              <div className="lg:col-span-9 rounded-lg border border-line bg-canvas p-2 sm:p-2.5 space-y-1.5">
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] sm:text-[11px]">
                   <span className="hud-title">
                     선발 체력 ({TACTICS[userActiveTactic].shortName})

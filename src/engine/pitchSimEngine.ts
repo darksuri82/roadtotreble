@@ -13,6 +13,7 @@ import type {
   PitchSimLiveMetrics,
   PitchSimState,
   PitchSimTeamInput,
+  PitchSkillMoveId,
   PlayerAgentState,
   SimVec2,
   TeamTacticalDoctrine,
@@ -40,9 +41,12 @@ import {
   lerp,
   nextSimRng,
   placeAgentForSetPiece,
+  quadBezier,
   resetBallToSpot,
+  resolveShotFlightDuration,
   selectShotStyle,
   setAgentPose,
+  SKILL_MOVE_CATALOG,
   stepActiveSkillMove,
   stepBallPhysics,
   triggerPitchCallout,
@@ -525,6 +529,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       coords: awayBase,
     },
     activeSkillMove: null,
+    activeDuel: null,
     oneTwoWall: {
       active: false,
       isHome: true,
@@ -582,6 +587,9 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       oneTwoWallCompleted: 0,
       offsideTrapSteps: 0,
       maxDirectorShotArrivalError: 0,
+      physicalDuels: 0,
+      physicalDuelAtkWins: 0,
+      physicalDuelDefWins: 0,
     },
   };
 
@@ -680,6 +688,7 @@ export function syncPitchSimConfig(
     } else if (!state.director.revealed) {
       // Event no longer exists in the resimulated timeline -> cleanly abort before reveal!
       state.director = null;
+      state.activeDuel = null;
       state.goalRipple = null;
       state.localPaceMult = 1.0;
     }
@@ -1338,6 +1347,8 @@ function activateDirectorCue(
         : 0;
 
   state.thirdMan = null;
+  state.activeDuel = null;
+  state.activeSkillMove = null;
   state.handledEventKeys.add(entry.key);
 
   const cue: DirectorCueState = {
@@ -1357,7 +1368,7 @@ function activateDirectorCue(
     targetY,
     stage: isSetPiece ? 'set_piece_setup' : 'approach',
     stageTimer: 0,
-    stageDuration: isSetPiece ? 0.88 : 0.95,
+    stageDuration: isSetPiece ? 0.88 : attackRoute === 'solo_dribble' ? 1.28 : 0.95,
     shotOrigin: setPieceSpot ?? { x: atkX(isHomeAttack, 0.84), y: targetY },
     shotControl: { x: atkX(isHomeAttack, 0.90), y: targetY },
     shotEnd: { x: atkX(isHomeAttack, 0.985), y: targetY },
@@ -1372,6 +1383,11 @@ function activateDirectorCue(
     minShotDepth,
     staged: false,
     shotStyle: null,
+    soloPhase: attackRoute === 'solo_dribble' ? 'engage_duel' : undefined,
+    soloSkillId: null,
+    soloOrigin: undefined,
+    soloWaypoint: undefined,
+    soloDuelTimer: 0,
   };
 
   state.director = cue;
@@ -1468,8 +1484,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
     passFlightType = 'ground_pass';
     passerMinLaunchDepth = 0.82;
   } else if (dirCue.attackRoute === 'solo_dribble') {
-    passerDest = { x: atkX(isH, 0.58), y: halfSpaceY };
-    scorerDest = { x: atkX(isH, 0.875), y: fl < 0 ? 0.43 : 0.57 };
+    passerDest = { x: atkX(isH, 0.56), y: halfSpaceY };
+    scorerDest = { x: atkX(isH, 0.865), y: fl < 0 ? 0.43 : 0.57 };
     passFlightType = 'ground_pass';
   } else if (dirCue.attackRoute === 'cut_inside_curler') {
     passerDest = { x: atkX(isH, 0.66), y: flankY };
@@ -1558,74 +1574,151 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
 
   // ── STAGE 1B: OPEN-PLAY / COUNTER APPROACH ──
   if (dirCue.stage === 'approach') {
-    const receiverIdx =
-      dirCue.attackRoute === 'solo_dribble' ? dirCue.scorerIdx : dirCue.assisterIdx;
+    const isSolo = dirCue.attackRoute === 'solo_dribble';
+    const receiverIdx = isSolo ? dirCue.scorerIdx : dirCue.assisterIdx;
     const receiver = atkAgents[receiverIdx];
-    const receiverTarget =
-      dirCue.attackRoute === 'solo_dribble'
-        ? { x: atkX(isH, 0.64), y: halfSpaceY }
-        : passerDest;
+    const soloHandoverDepth = clamp(
+      Math.max(0.50, getAttackDepth(isH, scorer.x) + 0.14),
+      0.48,
+      0.60,
+    );
+    const receiverTarget = isSolo
+      ? { x: atkX(isH, soloHandoverDepth), y: halfSpaceY }
+      : passerDest;
 
     if (dirCue.routeSubStep === 0) {
       dirCue.routeSubStep = 1;
       state.possessionIsHome = isH;
       const fromX = state.ball.x;
       const fromY = state.ball.y;
+      const passDest = isSolo
+        ? receiverTarget
+        : {
+            x: atkX(
+              isH,
+              clamp(
+                getAttackDepth(isH, lerp(receiver.x, receiverTarget.x, 0.72)),
+                Math.min(0.46, getAttackDepth(isH, passerDest.x)),
+                0.84,
+              ),
+            ),
+            y: lerp(receiver.y, receiverTarget.y, 0.72),
+          };
       launchBallFlight({
         state,
         flightType: 'ground_pass',
         fromX,
         fromY,
-        toX: lerp(receiver.x, receiverTarget.x, 0.42),
-        toY: lerp(receiver.y, receiverTarget.y, 0.42),
+        toX: passDest.x,
+        toY: passDest.y,
         targetTeamIsHome: isH,
         targetIdx: receiverIdx,
         passerIsHome: isH,
         passerIdx: state.ball.ownerIdx ?? 5,
-        speedOverride: 0.52,
+        speedOverride: isSolo ? 0.62 : 0.58,
       });
     }
 
-    applyAgentSteering({
-      agent: assister,
-      targetX: passerDest.x,
-      targetY: passerDest.y,
-      sprintDemand: 1.0,
-      teammates: atkAgents,
-      doctrine: atkDoctrine,
-      dt,
-      speedBoost: 1.75,
-    });
-    applyAgentSteering({
-      agent: scorer,
-      targetX: lerp(scorer.x, scorerDest.x, 0.65),
-      targetY: lerp(scorer.y, scorerDest.y, 0.65),
-      sprintDemand: 1.0,
-      teammates: atkAgents,
-      doctrine: atkDoctrine,
-      dt,
-      speedBoost: 1.75,
-    });
+    if (isSolo) {
+      applyAgentSteering({
+        agent: assister,
+        targetX: passerDest.x,
+        targetY: clamp(0.50 - fl * 0.10, 0.25, 0.75),
+        sprintDemand: 0.78,
+        teammates: atkAgents,
+        doctrine: atkDoctrine,
+        dt,
+        speedBoost: 1.45,
+      });
+      applyAgentSteering({
+        agent: scorer,
+        targetX: receiverTarget.x,
+        targetY: receiverTarget.y,
+        sprintDemand: 1.0,
+        teammates: atkAgents,
+        doctrine: atkDoctrine,
+        dt,
+        skipSeparation: true,
+        speedBoost: 1.95,
+      });
+      if (defender) {
+        // Position defender ahead on the goal side blocking the half-space lane
+        applyAgentSteering({
+          agent: defender,
+          targetX: atkX(isH, clamp(soloHandoverDepth + 0.13, 0.63, 0.77)),
+          targetY: lerp(halfSpaceY, scorerDest.y, 0.35),
+          sprintDemand: 0.92,
+          teammates: defAgents,
+          doctrine: defDoctrine,
+          dt,
+          speedBoost: 1.45,
+        });
+      }
+    } else {
+      applyAgentSteering({
+        agent: assister,
+        targetX: passerDest.x,
+        targetY: passerDest.y,
+        sprintDemand: 1.0,
+        teammates: atkAgents,
+        doctrine: atkDoctrine,
+        dt,
+        speedBoost: 1.8,
+      });
+      const intermediateScorerDepth = Math.min(
+        getAttackDepth(isH, scorerDest.x),
+        Math.max(0.54, getAttackDepth(isH, passerDest.x) + 0.08),
+      );
+      applyAgentSteering({
+        agent: scorer,
+        targetX: atkX(isH, intermediateScorerDepth),
+        targetY: lerp(scorer.y, scorerDest.y, 0.62),
+        sprintDemand: 1.0,
+        teammates: atkAgents,
+        doctrine: atkDoctrine,
+        dt,
+        speedBoost: 1.75,
+      });
+      if (defender) {
+        applyAgentSteering({
+          agent: defender,
+          targetX: lerp(atkX(isH, intermediateScorerDepth), atkX(isH, 0.90), 0.45),
+          targetY: lerp(scorer.y, scorerDest.y, 0.55),
+          sprintDemand: 0.88,
+          teammates: defAgents,
+          doctrine: defDoctrine,
+          dt,
+        });
+      }
+    }
 
     const receivedByActor =
       state.ball.ownerTeamIsHome === isH && state.ball.ownerIdx === receiverIdx;
-    if (receivedByActor || dirCue.stageTimer >= dirCue.stageDuration) {
+    const soloReadyInMidfield =
+      !isSolo || getAttackDepth(isH, scorer.x) >= 0.46;
+    if ((receivedByActor && soloReadyInMidfield) || dirCue.stageTimer >= dirCue.stageDuration) {
       // Ensure the actor genuinely holds the ball when entering execute_route
-      if (!receivedByActor && state.ball.flightProgress >= 0.95) {
+      if (!receivedByActor && (isSolo || state.ball.flightProgress >= 0.95)) {
         state.ball.ownerTeamIsHome = isH;
         state.ball.ownerIdx = receiverIdx;
         state.ball.flightType = 'carry';
       }
+      if (isSolo) {
+        dirCue.soloPhase = 'engage_duel';
+        dirCue.soloDuelTimer = 0;
+        dirCue.soloOrigin = { x: scorer.x, y: scorer.y };
+        dirCue.soloSkillId = null;
+        dirCue.soloWaypoint = undefined;
+      }
       dirCue.stage = 'execute_route';
       dirCue.stageTimer = 0;
-      dirCue.stageDuration =
-        dirCue.attackRoute === 'solo_dribble'
-          ? 2.2
-          : dirCue.pattern === 'rebound_finish'
+      dirCue.stageDuration = isSolo
+        ? 2.65
+        : dirCue.pattern === 'rebound_finish'
+          ? 2.4
+          : dirCue.attackRoute === 'low_block_counter'
             ? 2.4
-            : dirCue.attackRoute === 'low_block_counter'
-              ? 2.4
-              : 2.0;
+            : 2.0;
       dirCue.routeSubStep = 0;
     }
     return;
@@ -1813,30 +1906,168 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       return;
     }
 
-    // 3) Solo dribble: scorer carries & weaves past defender UNTIL inside shooting range!
+    // 3) Solo dribble: 3-stage authentic 1v1 (engage_duel -> skill_beat -> cut_in_drive), zero sine-wave zig-zag!
     if (dirCue.attackRoute === 'solo_dribble') {
       state.ball.ownerTeamIsHome = isH;
       state.ball.ownerIdx = scorer.slotIndex;
       state.ball.flightType = 'carry';
-      const prog = clamp(dirCue.stageTimer / 1.15, 0, 1);
-      const zig = Math.sin(prog * Math.PI * 2.5) * 0.05 * fl;
+      const soloPhase = dirCue.soloPhase ?? 'engage_duel';
+
+      if (soloPhase === 'engage_duel') {
+        const engageDepth = clamp(Math.max(0.66, getAttackDepth(isH, scorer.x) + 0.14), 0.64, 0.76);
+        const engageTarget: SimVec2 = { x: atkX(isH, engageDepth), y: halfSpaceY };
+        applyAgentSteering({
+          agent: scorer,
+          targetX: engageTarget.x,
+          targetY: engageTarget.y,
+          sprintDemand: 1.0,
+          teammates: atkAgents,
+          doctrine: atkDoctrine,
+          dt,
+          skipSeparation: true,
+          speedBoost: 1.78,
+        });
+        if (defender) {
+          // Goal-side defender stands strictly AHEAD of the dribbler blocking the lane to goal
+          applyAgentSteering({
+            agent: defender,
+            targetX: atkX(isH, clamp(getAttackDepth(isH, scorer.x) + 0.055, 0.56, 0.84)),
+            targetY: lerp(scorer.y, scorerDest.y, 0.30),
+            sprintDemand: 0.94,
+            teammates: defAgents,
+            doctrine: defDoctrine,
+            dt,
+            speedBoost: 1.48,
+          });
+        }
+        const defDist = defender
+          ? Math.hypot(defender.x - scorer.x, defender.y - scorer.y)
+          : 999;
+        if (defDist < 0.068 || !defender) {
+          const prevDuelT = dirCue.soloDuelTimer ?? 0;
+          dirCue.soloDuelTimer = prevDuelT + dt;
+          if (defender && defDist < 0.058) {
+            setAgentPose(scorer, 'duel_clash', 0.16, 'duel_spark');
+            setAgentPose(defender, 'duel_clash', 0.16, 'duel_spark');
+            state.tacticalLabel = '1대1 경합';
+            state.tacticalLabelTeamIsHome = isH;
+            if (prevDuelT < 0.06 && dirCue.soloDuelTimer >= 0.06) {
+              state.impactRing = {
+                x: (scorer.x + defender.x) * 0.5,
+                y: (scorer.y + defender.y) * 0.5,
+                alpha: 0.75,
+                color: '#f59e0b',
+              };
+            }
+          }
+        }
+
+        if (
+          (dirCue.soloDuelTimer ?? 0) >= 0.22 ||
+          getAttackDepth(isH, scorer.x) >= 0.73 ||
+          dirCue.stageTimer >= 0.85
+        ) {
+          const rngVal = nextSimRng(state);
+          const chosenSkillId: PitchSkillMoveId =
+            scorer.profile.attrs.dri >= 86
+              ? rngVal < 0.55
+                ? 'elastico'
+                : 'nutmeg_poke'
+              : scorer.profile.attrs.phy >= 80
+                ? 'stepover_burst'
+                : rngVal < 0.5
+                  ? 'phantom_dribble'
+                  : 'marseille_turn';
+          const spec = SKILL_MOVE_CATALOG[chosenSkillId];
+          const lateralSign: -1 | 1 = scorer.y > 0.5 ? -1 : 1;
+          const dirSign = isH ? 1 : -1;
+          const endX = clamp(scorer.x + dirSign * Math.max(0.068, spec.advanceX), 0.10, 0.90);
+          const endY = clamp(scorer.y + lateralSign * Math.max(0.048, spec.lateralDelta), 0.16, 0.84);
+
+          state.activeSkillMove = {
+            id: chosenSkillId,
+            isHome: isH,
+            actorIdx: scorer.slotIndex,
+            defenderIdx: defender?.slotIndex ?? null,
+            progress: 0,
+            duration: spec.duration,
+            lateralSign,
+            beatDefender: true,
+            startX: scorer.x,
+            startY: scorer.y,
+            endX,
+            endY,
+            spritePose: spec.spritePose,
+            fxCue: spec.fxCue,
+            allowDuringDirector: true,
+          };
+          state.stats.skillMoveAttemptsById[chosenSkillId] += 1;
+          state.stats.skillMoveSuccessById[chosenSkillId] += 1;
+          state.stats.dribbles += 1;
+          setAgentPose(scorer, spec.spritePose, spec.duration + 0.04, spec.fxCue);
+          triggerPitchCallout(state, spec.labelKo, scorer.x, scorer.y, isH, spec.fxCue, 1.15);
+          dirCue.soloPhase = 'skill_beat';
+          dirCue.soloSkillId = chosenSkillId;
+          dirCue.soloDuelTimer = 0;
+        }
+        return;
+      }
+
+      if (soloPhase === 'skill_beat') {
+        if (defender) {
+          const wrongFootSign = scorer.y > 0.5 ? 1 : -1;
+          defender.touchCooldown = 0.8;
+          applyAgentSteering({
+            agent: defender,
+            targetX: defender.x,
+            targetY: clamp(scorer.y + wrongFootSign * 0.055, 0.15, 0.85),
+            sprintDemand: 0.35,
+            teammates: defAgents,
+            doctrine: defDoctrine,
+            dt,
+          });
+        }
+        if (!state.activeSkillMove || state.activeSkillMove.progress >= 0.98) {
+          state.activeSkillMove = null;
+          dirCue.soloPhase = 'cut_in_drive';
+          dirCue.soloDuelTimer = 0;
+          dirCue.soloOrigin = { x: scorer.x, y: scorer.y };
+          dirCue.soloWaypoint = {
+            x: lerp(scorer.x, scorerDest.x, 0.45),
+            y: scorerDest.y,
+          };
+          state.tacticalLabel = '하프스페이스 침투';
+          state.tacticalLabelTeamIsHome = isH;
+        }
+        return;
+      }
+
+      // Stage 3: cut_in_drive — smooth single-bend quadratic Bezier burst into shooting range
+      dirCue.soloDuelTimer = (dirCue.soloDuelTimer ?? 0) + dt;
+      const driveT = clamp((dirCue.soloDuelTimer ?? 0) / 0.65, 0, 1);
+      const origin = dirCue.soloOrigin ?? { x: scorer.x, y: scorer.y };
+      const ctrl = dirCue.soloWaypoint ?? {
+        x: lerp(origin.x, scorerDest.x, 0.45),
+        y: scorerDest.y,
+      };
+      const bezTarget = quadBezier(origin, ctrl, scorerDest, clamp(driveT + 0.16, 0, 1));
       applyAgentSteering({
         agent: scorer,
-        targetX: scorerDest.x,
-        targetY: clamp(scorerDest.y + zig, 0.14, 0.86),
+        targetX: bezTarget.x,
+        targetY: bezTarget.y,
         sprintDemand: 1.0,
         teammates: atkAgents,
         doctrine: atkDoctrine,
         dt,
         skipSeparation: true,
-        speedBoost: 1.85,
+        speedBoost: 1.92,
       });
       if (defender) {
         applyAgentSteering({
           agent: defender,
-          targetX: scorer.x + (isH ? -0.025 : 0.025),
-          targetY: scorer.y + fl * 0.05,
-          sprintDemand: 0.82,
+          targetX: clamp(scorer.x + (isH ? -0.05 : 0.05), 0.08, 0.92),
+          targetY: scorer.y + fl * 0.04,
+          sprintDemand: 0.55,
           teammates: defAgents,
           doctrine: defDoctrine,
           dt,
@@ -1844,7 +2075,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       }
       const inRange = isWithinShootingZone(isH, scorer.x, dirCue.minShotDepth);
       const nearDest = Math.hypot(scorer.x - scorerDest.x, scorer.y - scorerDest.y) < 0.055;
-      if ((inRange && (nearDest || dirCue.stageTimer >= 0.95)) || dirCue.stageTimer >= dirCue.stageDuration) {
+      if ((inRange && (driveT >= 0.72 || nearDest)) || dirCue.stageTimer >= dirCue.stageDuration) {
+        state.activeSkillMove = null;
         triggerDirectorShot(state, dirCue, scorer);
       }
       return;
@@ -2506,7 +2738,8 @@ function triggerDirectorShot(
     triggerPitchCallout(state, 'GK 제치기', scorer.x, scorer.y, isH, 'feint_ghost', 1.1);
   }
 
-  const shotDur = isPointBlank ? 0.54 : 0.86;
+  const shotDist = Math.hypot(end.x - origin.x, end.y - origin.y);
+  const shotDur = resolveShotFlightDuration(shotStyle, shotDist, isPointBlank);
   const solved = launchBallisticShot({
     state,
     shotStyle,
@@ -2529,7 +2762,180 @@ function triggerDirectorShot(
   dirCue.stage = 'shot_flight';
   dirCue.stageTimer = 0;
   dirCue.stageDuration = solved.duration;
-  state.localPaceMult = isPointBlank ? 0.86 : 0.78;
+  state.localPaceMult = isPointBlank ? 0.94 : 0.90;
+}
+
+function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
+  const duel = state.activeDuel;
+  if (!duel) return;
+
+  if (
+    state.director ||
+    state.ball.ownerTeamIsHome !== duel.carrierIsHome ||
+    state.ball.ownerIdx !== duel.carrierIdx
+  ) {
+    state.activeDuel = null;
+    return;
+  }
+
+  const atkAgents = duel.carrierIsHome ? state.homeAgents : state.awayAgents;
+  const defAgents = duel.carrierIsHome ? state.awayAgents : state.homeAgents;
+  const carrier = atkAgents[duel.carrierIdx];
+  const defender = defAgents[duel.defenderIdx];
+  if (!carrier || !defender) {
+    state.activeDuel = null;
+    return;
+  }
+
+  const atkDir = duel.carrierIsHome ? 1 : -1;
+  duel.timer += dt;
+  duel.sparkCooldown = Math.max(0, duel.sparkCooldown - dt);
+
+  carrier.prevX = carrier.x;
+  carrier.prevY = carrier.y;
+  defender.prevX = defender.x;
+  defender.prevY = defender.y;
+
+  // Shoulder-to-shoulder contest progression
+  carrier.x = clamp(carrier.x + atkDir * dt * 0.045, 0.04, 0.96);
+  defender.x = clamp(
+    lerp(defender.x, carrier.x + atkDir * 0.018, Math.min(1, dt * 10)),
+    0.04,
+    0.96,
+  );
+  defender.y = clamp(
+    lerp(
+      defender.y,
+      carrier.y + (defender.y >= carrier.y ? 0.014 : -0.014),
+      Math.min(1, dt * 10),
+    ),
+    0.05,
+    0.95,
+  );
+
+  const dx = defender.x - carrier.x;
+  const dy = defender.y - carrier.y;
+  const clashDist = Math.hypot(dx, dy);
+  if (clashDist > 1e-4) {
+    carrier.heading = Math.atan2(dy, dx);
+    carrier.facingAngle = carrier.heading;
+    defender.heading = Math.atan2(-dy, -dx);
+    defender.facingAngle = defender.heading;
+    if (Math.abs(Math.cos(carrier.facingAngle)) > 0.25) {
+      carrier.facingRight = Math.cos(carrier.facingAngle) > 0;
+    }
+    if (Math.abs(Math.cos(defender.facingAngle)) > 0.25) {
+      defender.facingRight = Math.cos(defender.facingAngle) > 0;
+    }
+  }
+
+  setAgentPose(carrier, 'duel_clash', 0.14, 'duel_spark');
+  setAgentPose(defender, 'duel_clash', 0.14, 'duel_spark');
+
+  // Keep ball contested closely at carrier feet
+  state.ball.prevX = state.ball.x;
+  state.ball.prevY = state.ball.y;
+  state.ball.x = clamp(carrier.x + atkDir * 0.011, 0.025, 0.975);
+  state.ball.y = carrier.y;
+  state.ball.z = 0;
+
+  if (duel.sparkCooldown <= 0) {
+    duel.sparkCooldown = 0.12;
+    state.impactRing = {
+      x: (carrier.x + defender.x) * 0.5,
+      y: (carrier.y + defender.y) * 0.5,
+      alpha: 0.78,
+      color: clashDist < 0.03 ? '#fbbf24' : '#fde047',
+    };
+  }
+
+  if (duel.timer < duel.duration) return;
+
+  if (duel.carrierWins) {
+    state.stats.physicalDuelAtkWins += 1;
+    state.stats.dribbles += 1;
+    carrier.touchCooldown = 0.85;
+    defender.touchCooldown = 0.75;
+    defender.vx = -atkDir * 0.12;
+    defender.vy = (defender.y >= carrier.y ? 1 : -1) * 0.14;
+    carrier.vx = atkDir * 0.28;
+    carrier.targetX = clamp(carrier.x + atkDir * 0.075, 0.06, 0.94);
+    setAgentPose(carrier, 'run', 0.22, 'spin_dust');
+    state.impactRing = {
+      x: carrier.x,
+      y: carrier.y,
+      alpha: 0.9,
+      color: '#38bdf8',
+    };
+    triggerPitchCallout(
+      state,
+      '몸싸움 돌파!',
+      carrier.x,
+      carrier.y,
+      duel.carrierIsHome,
+      'duel_spark',
+      1.05,
+    );
+    state.carrierDecisionDelay = Math.max(
+      state.carrierDecisionDelay,
+      state.carrierHoldTimer + 0.14,
+    );
+  } else {
+    state.stats.physicalDuelDefWins += 1;
+    state.stats.interceptions += 1;
+    const defIsHome = !duel.carrierIsHome;
+    const defDoc = defIsHome ? state.homeDoctrine : state.awayDoctrine;
+    setAgentPose(defender, 'slide_tackle', 0.34, 'duel_spark');
+    carrier.touchCooldown = 0.65;
+    carrier.vx = atkDir * 0.08;
+    state.ball.ownerTeamIsHome = defIsHome;
+    state.ball.ownerIdx = defender.slotIndex;
+    state.ball.lastTouchTeamIsHome = defIsHome;
+    state.ball.lastTouchIdx = defender.slotIndex;
+    state.ball.trail = [];
+    state.possessionIsHome = defIsHome;
+    state.lastPasserIsHome = null;
+    state.lastPasserIdx = null;
+    state.oneTwoWall.active = false;
+    state.laPausaActive = false;
+    state.carrierHoldTimer = 0;
+    state.carrierDecisionDelay = Math.max(
+      0.24,
+      (0.48 - defDoc.attackUrgency * 0.14) / defDoc.tempo,
+    );
+    state.recycleCount = 0;
+    state.stallPassCount = 0;
+    state.possessionStallTime = 0;
+    state.pressTriggerTimer = 0;
+    state.thirdMan = null;
+    state.transitionTimer = 3.2;
+    state.transitionTeamIsHome = defIsHome;
+    if (duel.carrierIsHome) state.homeGegenpressTimer = 3.0;
+    else state.awayGegenpressTimer = 3.0;
+    state.tacticalLabel =
+      defDoc.tactic === 'gegenpressing' ||
+      defDoc.managerTraitId === 'gegenpress_guru' ||
+      defDoc.attackUrgency >= 0.55
+        ? '전방 압박'
+        : '역습 전환';
+    state.tacticalLabelTeamIsHome = defIsHome;
+    state.impactRing = {
+      x: defender.x,
+      y: defender.y,
+      alpha: 0.92,
+      color: '#f97316',
+    };
+    triggerPitchCallout(
+      state,
+      '강한 태클!',
+      defender.x,
+      defender.y,
+      defIsHome,
+      'duel_spark',
+      1.05,
+    );
+  }
+  state.activeDuel = null;
 }
 
 /**
@@ -2668,6 +3074,11 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     stepActiveSkillMove(state, effDt);
   }
 
+  // Step active 1v1 physical shoulder duel before ball physics
+  if (state.activeDuel) {
+    stepActivePhysicalDuel(state, effDt);
+  }
+
   // Step Ball Physics (micro-substepped 2.5D Magnus + gravity + bounce + rondo cadence)
   stepBallPhysics(state, effDt, computeCarrierDecisionDelay);
 
@@ -2676,7 +3087,9 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
 
   // Carrier decision timer, reactive press release & pressing turnover in open play
   if (!state.director && state.ball.ownerTeamIsHome !== null && state.ball.ownerIdx !== null) {
-    state.carrierHoldTimer += effDt;
+    if (!state.activeDuel) {
+      state.carrierHoldTimer += effDt;
+    }
 
     const carrierIsHome = state.ball.ownerTeamIsHome;
     const carrier = (carrierIsHome ? state.homeAgents : state.awayAgents)[state.ball.ownerIdx];
@@ -2697,14 +3110,18 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     const activePressBoost =
       (state.pressTriggerTimer > 0 ? 0.28 : 0) +
       Math.max(0, state.stallPassCount - 1) * 0.14;
-    const tackleReach = state.pressTriggerTimer > 0 ? 0.042 : 0.036;
+    const tackleReach = state.pressTriggerTimer > 0 ? 0.045 : 0.044;
 
     if (
+      !state.activeDuel &&
       !state.activeSkillMove &&
       closestDef &&
       closestDefDist < tackleReach &&
       carrier.slotIndex !== 0 &&
-      state.carrierHoldTimer > 0.24
+      carrier.touchCooldown <= 0 &&
+      closestDef.touchCooldown <= 0 &&
+      state.carrierHoldTimer > 0.24 &&
+      (!state.laPausaActive || closestDefDist < 0.032)
     ) {
       const targetPoss = carrierIsHome
         ? state.targetHomePossession / 100
@@ -2722,7 +3139,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
           rolePressDelta += (0.68 - carrier.profile.roleSuitability) * 0.65;
         }
       }
-      const stealProbPerSec = clamp(
+      const stealRate = clamp(
         0.55 +
           (defSkill - atkSkill) * 0.015 +
           defDoc.zonePressEdge * 0.25 +
@@ -2734,45 +3151,48 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
         0.15,
         2.15,
       );
-      if (nextSimRng(state) < stealProbPerSec * effDt) {
-        setAgentPose(closestDef, 'slide_tackle', 0.32, 'none');
-        state.ball.ownerTeamIsHome = !carrierIsHome;
-        state.ball.ownerIdx = closestDef.slotIndex;
-        state.ball.lastTouchTeamIsHome = !carrierIsHome;
-        state.ball.lastTouchIdx = closestDef.slotIndex;
-        state.ball.trail = [];
-        state.possessionIsHome = !carrierIsHome;
-        state.lastPasserIsHome = null;
-        state.lastPasserIdx = null;
-        state.oneTwoWall.active = false;
+      const defWinProb = clamp(
+        0.42 +
+          (defSkill - atkSkill) * 0.014 +
+          activePressBoost * 0.35 +
+          rolePressDelta -
+          atkDoc.composure * 0.12,
+        0.25,
+        0.72,
+      );
+      const baseDuelRate = stealRate / Math.max(0.35, defWinProb);
+      const composureDamp =
+        carrier.profile.carrierHoldMult > 1.05 && carrier.profile.roleMatchupEdge >= 0
+          ? 0.72
+          : 1.0;
+      const duelProbPerSec =
+        closestDefDist < 0.030
+          ? clamp(baseDuelRate * 1.35 + 0.55, 1.45, 3.2) * composureDamp
+          : clamp(baseDuelRate * 0.65, 0.35, 1.55) * composureDamp;
+      if (nextSimRng(state) < duelProbPerSec * effDt) {
+        const carrierWins = nextSimRng(state) >= defWinProb;
+        const duelDuration = 0.22 + nextSimRng(state) * 0.16; // 0.22..0.38s
+        state.activeDuel = {
+          carrierIsHome,
+          carrierIdx: carrier.slotIndex,
+          defenderIdx: closestDef.slotIndex,
+          timer: 0,
+          duration: duelDuration,
+          carrierWins,
+          sparkCooldown: 0,
+        };
+        state.stats.physicalDuels += 1;
         state.laPausaActive = false;
-        state.carrierHoldTimer = 0;
-        state.carrierDecisionDelay = Math.max(
-          0.24,
-          (0.48 - defDoc.attackUrgency * 0.14) / defDoc.tempo,
-        );
-        state.recycleCount = 0;
-        state.stallPassCount = 0;
-        state.possessionStallTime = 0;
-        state.pressTriggerTimer = 0;
-        state.thirdMan = null;
-        state.transitionTimer = 3.2;
-        state.transitionTeamIsHome = !carrierIsHome;
-        if (carrierIsHome) state.homeGegenpressTimer = 3.0;
-        else state.awayGegenpressTimer = 3.0;
-        state.tacticalLabel =
-          defDoc.tactic === 'gegenpressing' ||
-          defDoc.managerTraitId === 'gegenpress_guru' ||
-          defDoc.attackUrgency >= 0.55
-            ? '전방 압박'
-            : '역습 전환';
-        state.tacticalLabelTeamIsHome = !carrierIsHome;
-        state.stats.interceptions += 1;
+        setAgentPose(carrier, 'duel_clash', duelDuration + 0.05, 'duel_spark');
+        setAgentPose(closestDef, 'duel_clash', duelDuration + 0.05, 'duel_spark');
+        state.tacticalLabel = '1대1 경합';
+        state.tacticalLabelTeamIsHome = carrierIsHome;
       }
     }
 
     // Reactive early press-release ONLY when not forced-frozen (carrierDecisionDelay < 2.5) and not Regista hold
     const reactivePressRelease =
+      !state.activeDuel &&
       !state.activeSkillMove &&
       !state.laPausaActive &&
       state.carrierDecisionDelay < 2.5 &&
@@ -2782,6 +3202,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
       carrier.slotIndex !== 0;
 
     if (
+      !state.activeDuel &&
       !state.activeSkillMove &&
       (state.carrierHoldTimer >= state.carrierDecisionDelay || reactivePressRelease)
     ) {

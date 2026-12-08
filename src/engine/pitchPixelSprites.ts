@@ -29,8 +29,8 @@ export const PITCH_SPRITE_CELL_W = 36;
 export const PITCH_SPRITE_CELL_H = 40;
 export const PITCH_SPRITE_CENTER_X = 18;
 export const PITCH_SPRITE_FOOT_Y = 36;
-export const PITCH_SPRITE_FRAME_COUNT = 15;
-export const PITCH_SPRITE_STRIP_W = PITCH_SPRITE_CELL_W * PITCH_SPRITE_FRAME_COUNT; // 540
+export const PITCH_SPRITE_FRAME_COUNT = 17;
+export const PITCH_SPRITE_STRIP_W = PITCH_SPRITE_CELL_W * PITCH_SPRITE_FRAME_COUNT; // 612
 export const PITCH_SPRITE_STRIP_H = PITCH_SPRITE_CELL_H * 2; // 80 (Row 0: right, Row 1: left)
 export const PITCH_SPRITE_OUTLINE = OUTLINE; // '#141016'
 export const MAX_PITCH_FX_SLOTS = 48;
@@ -92,35 +92,35 @@ export const PITCH_SPRITE_ACTION_SPECS: Readonly<
     startFrame: 2,
     frameCount: 4,
     loop: true,
-    baseHz: 9.0,
-    durationSec: 0.44,
+    baseHz: 9.8,
+    durationSec: 0.40,
     frames: [
       {
         frameIndex: 2,
         action: 'run',
         localFrame: 0,
-        headAnchor: { dx: 1, dy: 0 },
+        headAnchor: { dx: 2, dy: 0 },
         headView: 'side',
       },
       {
         frameIndex: 3,
         action: 'run',
         localFrame: 1,
-        headAnchor: { dx: 1, dy: 1 },
+        headAnchor: { dx: 3, dy: 1 },
         headView: 'side',
       },
       {
         frameIndex: 4,
         action: 'run',
         localFrame: 2,
-        headAnchor: { dx: 1, dy: 0 },
+        headAnchor: { dx: 2, dy: -1 },
         headView: 'side',
       },
       {
         frameIndex: 5,
         action: 'run',
         localFrame: 3,
-        headAnchor: { dx: 2, dy: -1 },
+        headAnchor: { dx: 3, dy: 0 },
         headView: 'side',
       },
     ],
@@ -255,6 +255,30 @@ export const PITCH_SPRITE_ACTION_SPECS: Readonly<
         localFrame: 0,
         headAnchor: { dx: 0, dy: -2 },
         headView: 'front',
+      },
+    ],
+  },
+  duel_clash: {
+    action: 'duel_clash',
+    startFrame: 15,
+    frameCount: 2,
+    loop: true,
+    baseHz: 7.5,
+    durationSec: 0.28,
+    frames: [
+      {
+        frameIndex: 15,
+        action: 'duel_clash',
+        localFrame: 0,
+        headAnchor: { dx: 2, dy: 2 },
+        headView: 'side',
+      },
+      {
+        frameIndex: 16,
+        action: 'duel_clash',
+        localFrame: 1,
+        headAnchor: { dx: 3, dy: 1 },
+        headView: 'side',
       },
     ],
   },
@@ -1250,6 +1274,93 @@ function paintJerseyNumber(
   }
 }
 
+function paintPixelLimbSegment(
+  g: PixelGrid,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  thickW: number,
+  color: string,
+): void {
+  const dy = y1 - y0;
+  const steps = Math.max(1, Math.abs(dy), Math.abs(x1 - x0));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const px = Math.round(x0 + (x1 - x0) * t);
+    const py = Math.round(y0 + dy * t);
+    g.fillRect(px, py, thickW, 1, color);
+  }
+}
+
+function paintDiagonalRunLeg(
+  g: PixelGrid,
+  hipX: number,
+  shortsTopY: number,
+  kneeX: number,
+  kneeY: number,
+  footX: number,
+  footY: number,
+  isBack: boolean,
+  kit: PitchKitPalette,
+  tokens: PlayerAppearanceVisualTokens,
+): void {
+  const shortsCol = isBack ? kit.bottomShade : kit.bottomMain;
+  const skinCol = isBack ? tokens.skin.shadow : tokens.skin.base;
+  const sockCol = isBack ? kit.sockShade : kit.sockMain;
+  const shoeCol = isBack ? shadeHex(kit.shoeMain, 0.76) : kit.shoeMain;
+  const shoeDark = shadeHex(shoeCol, 0.72);
+
+  // Thigh (hip -> bent knee)
+  paintPixelLimbSegment(g, hipX, shortsTopY, kneeX, kneeY, 3, shortsCol);
+
+  // Shin / Calf (knee -> sock above cleat)
+  const ankleY = footY - 2;
+  const shinMidY = Math.round((kneeY + ankleY) * 0.5);
+  const shinMidX = Math.round((kneeX + footX) * 0.5);
+  paintPixelLimbSegment(g, kneeX, kneeY, shinMidX, shinMidY, 2, skinCol);
+  paintPixelLimbSegment(g, shinMidX, shinMidY, footX, ankleY, 2, sockCol);
+
+  // Angled / Grounded cleat
+  const cleatTop = footY - 1;
+  g.span(cleatTop, footX - 1, footX + 2, shoeCol);
+  g.span(footY, footX - 1, footX + 2, shoeDark);
+  if (!isBack) {
+    g.set(footX + 1, cleatTop, kit.shoeHighlight);
+  }
+}
+
+function paintBentArm(
+  g: PixelGrid,
+  shoulderX: number,
+  shoulderY: number,
+  elbowX: number,
+  elbowY: number,
+  handX: number,
+  handY: number,
+  isBack: boolean,
+  kit: PitchKitPalette,
+  tokens: PlayerAppearanceVisualTokens,
+): void {
+  const upperCol = isBack ? kit.topShade : kit.topMain;
+  const foreCol = kit.isGk ? upperCol : isBack ? tokens.skin.shadow : tokens.skin.base;
+  paintPixelLimbSegment(g, shoulderX, shoulderY, elbowX, elbowY, 2, upperCol);
+  if (!isBack) {
+    g.set(shoulderX + 1, shoulderY, kit.topHighlight);
+  }
+  paintPixelLimbSegment(g, elbowX, elbowY, handX, handY, 2, foreCol);
+  paintHandOrGlove(
+    g,
+    handX,
+    handY,
+    2,
+    kit.isGk ? 2 : 1,
+    isBack,
+    kit,
+    tokens,
+  );
+}
+
 function paintSideTorsoAndNeck(
   g: PixelGrid,
   cx: number,
@@ -1259,23 +1370,30 @@ function paintSideTorsoAndNeck(
   headTopY: number,
   kit: PitchKitPalette,
   tokens: PlayerAppearanceVisualTokens,
+  leanPx = 0,
 ): void {
+  const spanH = Math.max(1, shortsTopY - torsoTopY);
   for (let ty = torsoTopY; ty < shortsTopY; ty += 1) {
     const shade = ty >= shortsTopY - 2;
-    const widthEnd = ty === torsoTopY + 1 || ty === torsoTopY + 2 ? cx + 4 : cx + 3;
-    g.span(ty, cx - 4, widthEnd, shade ? kit.topShade : kit.topMain);
+    const upperProgress = 1 - (ty - torsoTopY) / spanH;
+    const rowShift = Math.round(leanPx * upperProgress);
+    const widthEnd =
+      ty === torsoTopY + 1 || ty === torsoTopY + 2 ? cx + 4 + rowShift : cx + 3 + rowShift;
+    g.span(ty, cx - 4 + rowShift, widthEnd, shade ? kit.topShade : kit.topMain);
   }
-  g.span(torsoTopY + 1, cx - 1, cx + 2, kit.topHighlight);
-  g.span(torsoTopY + 2, cx - 1, cx + 3, kit.topAccent);
-  g.set(cx + 2, torsoTopY + 1, '#facc15');
+  const topShift = leanPx;
+  const midShift = Math.round(leanPx * 0.72);
+  g.span(torsoTopY + 1, cx - 1 + topShift, cx + 2 + topShift, kit.topHighlight);
+  g.span(torsoTopY + 2, cx - 1 + midShift, cx + 3 + midShift, kit.topAccent);
+  g.set(cx + 2 + topShift, torsoTopY + 1, '#facc15');
   g.span(shortsTopY - 1, cx - 4, cx + 3, kit.bottomMain);
   g.span(shortsTopY, cx - 4, cx + 3, kit.bottomShade);
 
-  // Continuous neck bridging torsoTopY up to jaw (headTopY + 13)
+  // Continuous neck bridging leaned upper torso up to jaw (headTopY + 13)
   const jawY = headTopY + 13;
   const neckStart = Math.min(torsoTopY - 1, jawY);
   const neckEnd = Math.max(torsoTopY, jawY);
-  const neckX = Math.round((cx - 1 + headOx + 13) * 0.5);
+  const neckX = Math.round((cx - 1 + topShift + headOx + 13) * 0.5);
   for (let ny = neckStart; ny <= neckEnd; ny += 1) {
     g.span(ny, neckX - 1, neckX + 1, tokens.skin.shadow);
     g.set(neckX + 1, ny, tokens.skin.base);
@@ -1307,46 +1425,176 @@ function paintStandardSidePose(
   let fgArmDx = 0;
   let trail = 0;
 
+  if (isRun) {
+    // True 4-frame soccer sprint: 15deg forward lean, diagonal thighs/knees, kick-back heels, bent pumping arms
+    trail = 1;
+    const f = frameSpec.localFrame;
+    bob = f === 1 ? 1 : f === 2 ? -1 : 0;
+    const leanPx = f === 1 || f === 3 ? 3 : 2;
+    const shortsTopY = PITCH_SPRITE_FOOT_Y - m.legH + 1 + bob;
+    const torsoTopY = shortsTopY - m.torsoH;
+    const shY = torsoTopY + 1;
+    const kneeY = Math.min(PITCH_SPRITE_FOOT_Y - 3, shortsTopY + Math.max(2, Math.round(m.legH * 0.48)));
+
+    let backKneeX = cx - 4;
+    let backKneeY = kneeY;
+    let backFootX = cx - 7;
+    let backFootY = PITCH_SPRITE_FOOT_Y - 4;
+    let frontKneeX = cx + 4;
+    let frontKneeY = kneeY;
+    let frontFootX = cx + 5;
+    let frontFootY = PITCH_SPRITE_FOOT_Y;
+
+    let bElbowX = cx + 2;
+    let bElbowY = shY + 3;
+    let bHandX = cx + 6;
+    let bHandY = shY + 1;
+    let fElbowX = cx - 4;
+    let fElbowY = shY + 3;
+    let fHandX = cx - 2;
+    let fHandY = shY + 5;
+
+    if (f === 0) {
+      // Frame 0 (Contact): Front heel strikes ground far forward; trailing leg kicks heel high behind!
+      backKneeX = cx - 4;
+      backKneeY = kneeY;
+      backFootX = cx - 8;
+      backFootY = PITCH_SPRITE_FOOT_Y - 4;
+      frontKneeX = cx + 4;
+      frontKneeY = kneeY;
+      frontFootX = cx + 5;
+      frontFootY = PITCH_SPRITE_FOOT_Y;
+      bElbowX = cx + 4;
+      bElbowY = shY + 3;
+      bHandX = cx + 7;
+      bHandY = shY + 1;
+      fElbowX = cx - 5;
+      fElbowY = shY + 3;
+      fHandX = cx - 2;
+      fHandY = shY + 5;
+    } else if (f === 1) {
+      // Frame 1 (Drive): Deepest forward lean; planted leg pushes while rear knee whips forward
+      backKneeX = cx + 2;
+      backKneeY = kneeY - 1;
+      backFootX = cx - 2;
+      backFootY = PITCH_SPRITE_FOOT_Y - 3;
+      frontKneeX = cx + 1;
+      frontKneeY = kneeY;
+      frontFootX = cx - 1;
+      frontFootY = PITCH_SPRITE_FOOT_Y;
+      bElbowX = cx - 3;
+      bElbowY = shY + 3;
+      bHandX = cx - 6;
+      bHandY = shY + 2;
+      fElbowX = cx + 4;
+      fElbowY = shY + 3;
+      fHandX = cx + 6;
+      fHandY = shY;
+    } else if (f === 2) {
+      // Frame 2 (Flight / Push-Off): High knee drive ahead + full rear diagonal push-off toe on turf
+      backKneeX = cx - 4;
+      backKneeY = kneeY + 1;
+      backFootX = cx - 7;
+      backFootY = PITCH_SPRITE_FOOT_Y;
+      frontKneeX = cx + 6;
+      frontKneeY = kneeY - 1;
+      frontFootX = cx + 4;
+      frontFootY = PITCH_SPRITE_FOOT_Y - 4;
+      bElbowX = cx + 4;
+      bElbowY = shY + 2;
+      bHandX = cx + 7;
+      bHandY = shY;
+      fElbowX = cx - 5;
+      fElbowY = shY + 2;
+      fHandX = cx - 7;
+      fHandY = shY + 4;
+    } else {
+      // Frame 3 (Recovery): Front shin extends forward onto turf while rear heel whips back high
+      backKneeX = cx - 5;
+      backKneeY = kneeY - 1;
+      backFootX = cx - 9;
+      backFootY = PITCH_SPRITE_FOOT_Y - 5;
+      frontKneeX = cx + 4;
+      frontKneeY = kneeY;
+      frontFootX = cx + 3;
+      frontFootY = PITCH_SPRITE_FOOT_Y;
+      bElbowX = cx - 2;
+      bElbowY = shY + 3;
+      bHandX = cx - 5;
+      bHandY = shY + 4;
+      fElbowX = cx + 3;
+      fElbowY = shY + 4;
+      fHandX = cx + 6;
+      fHandY = shY + 1;
+    }
+
+    paintDiagonalRunLeg(
+      g,
+      cx - 1,
+      shortsTopY,
+      backKneeX,
+      backKneeY,
+      backFootX,
+      backFootY,
+      true,
+      kit,
+      tokens,
+    );
+    paintDiagonalRunLeg(
+      g,
+      cx,
+      shortsTopY,
+      frontKneeX,
+      frontKneeY,
+      frontFootX,
+      frontFootY,
+      false,
+      kit,
+      tokens,
+    );
+    paintBentArm(
+      g,
+      cx + leanPx,
+      shY,
+      bElbowX,
+      bElbowY,
+      bHandX,
+      bHandY,
+      true,
+      kit,
+      tokens,
+    );
+    paintSideTorsoAndNeck(
+      g,
+      cx,
+      headOx,
+      torsoTopY,
+      shortsTopY,
+      headTopY,
+      kit,
+      tokens,
+      leanPx,
+    );
+    paintModularHead(g, frameSpec, tokens, trail);
+    paintBentArm(
+      g,
+      cx - 1 + leanPx,
+      shY,
+      fElbowX,
+      fElbowY,
+      fHandX,
+      fHandY,
+      false,
+      kit,
+      tokens,
+    );
+    return;
+  }
+
   if (isIdle) {
     bob = frameSpec.localFrame === 1 ? 1 : 0;
     frontLegDx = 1;
     backLegDx = -1;
-  } else if (isRun) {
-    trail = 1;
-    if (frameSpec.localFrame === 0) {
-      // Contact
-      bob = 0;
-      frontLegDx = 4;
-      backLegDx = -4;
-      backLift = -1;
-      backArmDx = -2;
-      fgArmDx = 3;
-    } else if (frameSpec.localFrame === 1) {
-      // Down
-      bob = 1;
-      frontLegDx = 2;
-      backLegDx = -3;
-      backLift = -2;
-      backArmDx = -1;
-      fgArmDx = 2;
-    } else if (frameSpec.localFrame === 2) {
-      // Passing
-      bob = 0;
-      frontLegDx = -2;
-      backLegDx = 3;
-      frontLift = -2;
-      backArmDx = 2;
-      fgArmDx = -2;
-    } else {
-      // High Point (push-off toe stays anchored at footY = 36!)
-      bob = -1;
-      frontLegDx = 5;
-      backLegDx = -4;
-      frontLift = -3;
-      backLift = 0;
-      backArmDx = 3;
-      fgArmDx = -3;
-    }
   } else if (isKick) {
     trail = 1;
     if (frameSpec.localFrame === 0) {
@@ -1428,6 +1676,7 @@ function paintStandardSidePose(
     headTopY,
     kit,
     tokens,
+    isFeint ? 1 : 0,
   );
 
   // 4) Modular Head
@@ -1445,6 +1694,92 @@ function paintStandardSidePose(
     torsoTopY + 1 + sleeveH,
     2,
     kit.isGk ? 2 : 1,
+    false,
+    kit,
+    tokens,
+  );
+}
+
+function paintDuelClashPose(
+  g: PixelGrid,
+  frameSpec: PitchSpriteFrameSpec,
+  tokens: PlayerAppearanceVisualTokens,
+  kit: PitchKitPalette,
+): void {
+  const m = tokens.heightMetrics;
+  const cx = PITCH_SPRITE_CENTER_X;
+  const headOx = 4 + frameSpec.headAnchor.dx;
+  const headTopY = m.headTopY + frameSpec.headAnchor.dy;
+  const f = frameSpec.localFrame;
+  const bob = f === 0 ? 2 : 1;
+  const leanPx = 3;
+  const shortsTopY = PITCH_SPRITE_FOOT_Y - m.legH + 1 + bob;
+  const torsoTopY = shortsTopY - m.torsoH;
+  const shY = torsoTopY + 1;
+  const kneeY = Math.min(PITCH_SPRITE_FOOT_Y - 3, shortsTopY + Math.max(2, Math.round(m.legH * 0.46)));
+
+  // Wide low braced stance pushing against opponent shoulder
+  paintDiagonalRunLeg(
+    g,
+    cx - 2,
+    shortsTopY,
+    cx - 5,
+    kneeY,
+    f === 0 ? cx - 6 : cx - 7,
+    PITCH_SPRITE_FOOT_Y,
+    true,
+    kit,
+    tokens,
+  );
+  paintDiagonalRunLeg(
+    g,
+    cx + 1,
+    shortsTopY,
+    cx + 4,
+    kneeY,
+    f === 0 ? cx + 4 : cx + 5,
+    PITCH_SPRITE_FOOT_Y,
+    false,
+    kit,
+    tokens,
+  );
+
+  // Rear balance arm braced outward
+  paintBentArm(
+    g,
+    cx + 1,
+    shY,
+    cx - 4,
+    shY + 3,
+    cx - 6,
+    shY + 2,
+    true,
+    kit,
+    tokens,
+  );
+
+  paintSideTorsoAndNeck(
+    g,
+    cx + 1,
+    headOx,
+    torsoTopY,
+    shortsTopY,
+    headTopY,
+    kit,
+    tokens,
+    leanPx,
+  );
+  paintModularHead(g, frameSpec, tokens, 1);
+
+  // Foreground shielding shoulder + bent forearm thrust forward into duel
+  paintBentArm(
+    g,
+    cx + 3,
+    shY,
+    cx + 6,
+    shY + 2,
+    f === 0 ? cx + 7 : cx + 8,
+    shY + 1,
     false,
     kit,
     tokens,
@@ -1721,6 +2056,8 @@ export function bakePitchPlayerFrameGrid(
     paintHeaderJumpPose(g, frameSpec, tokens, kit);
   } else if (frameSpec.action === 'gk_dive') {
     paintGkDivePose(g, frameSpec, tokens, kit);
+  } else if (frameSpec.action === 'duel_clash') {
+    paintDuelClashPose(g, frameSpec, tokens, kit);
   } else if (frameSpec.headView === 'front' || frameSpec.headView === 'back') {
     paintFrontOrBackPose(g, frameSpec, tokens, kit);
   } else {
@@ -1792,7 +2129,7 @@ export function hashPixelGrid(grid: PixelGrid): number {
 }
 
 // ============================================================================
-// 6. 540x80 Offscreen Strip Prebaking & Live-Sub-Safe playerId Cache Manager
+// 6. 612x80 Offscreen Strip Prebaking & Live-Sub-Safe playerId Cache Manager
 // ============================================================================
 
 export interface PitchSpriteStripCanvas {
@@ -2123,7 +2460,7 @@ export function resolveAgentSpriteFrame(
   // Matches pitchSkillBallPhysics.ts:2063 timer rate (`2.4 + postSpeed * 11`)
   const simTimerRate = moveSpeed > 0.025 ? 2.4 + moveSpeed * 11 : 1.0;
   const speedScale =
-    action === 'run' ? 0.72 + Math.min(0.68, moveSpeed * 3.0) : 1.0;
+    action === 'run' ? 0.64 + Math.min(0.84, moveSpeed * 3.6) : 1.0;
   const effectiveHz = Math.min(spec.baseHz * speedScale * speedMult, maxVisualHz);
   const framesPerTimerUnit = effectiveHz / Math.max(0.001, simTimerRate * speedMult);
   const localFrame = Math.floor(timer * framesPerTimerUnit) % spec.frameCount;
@@ -2154,6 +2491,7 @@ export interface PitchFootIndicatorParams {
   readonly isCarrier: boolean;
   readonly facingAngle: number;
   readonly staminaPct: number;
+  readonly pulsePhase?: number;
 }
 
 export function drawPitchFootIndicator(
@@ -2170,6 +2508,7 @@ export function drawPitchFootIndicator(
     isCarrier,
     facingAngle,
     staminaPct,
+    pulsePhase = 0,
   } = params;
   const rx = Math.max(6, radiusPx);
   const ry = Math.max(3, rx * 0.46);
@@ -2188,20 +2527,27 @@ export function drawPitchFootIndicator(
   ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 2) Offensive focal point gold ring
+  // 2) Offensive focal point breathing double gold halo ring
   if (!isGk && isFocalPoint) {
-    ctx.strokeStyle = isCarrier
-      ? 'rgba(251, 191, 36, 0.92)'
-      : 'rgba(251, 191, 36, 0.58)';
-    ctx.lineWidth = isCarrier ? 2.0 : 1.4;
+    const pulse = 0.5 + 0.5 * Math.sin(pulsePhase * 4.2);
+    const outerRx = rx * (1.28 + pulse * 0.11);
+    const outerRy = ry * (1.28 + pulse * 0.11);
+    ctx.strokeStyle = `rgba(251, 191, 36, ${(isCarrier ? 0.68 + pulse * 0.28 : 0.48 + pulse * 0.36).toFixed(2)})`;
+    ctx.lineWidth = isCarrier ? 2.2 : 1.7;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * 1.24, ry * 1.24, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, outerRx, outerRy, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = `rgba(254, 240, 138, ${(0.72 + pulse * 0.24).toFixed(2)})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * 1.16, ry * 1.16, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
 
   // 3) Ball carrier double ring + directional chevron
   if (isCarrier) {
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.88)';
+    ctx.strokeStyle = 'rgba(248, 250, 252, 0.90)';
     ctx.lineWidth = 1.4;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx * 1.42, ry * 1.42, 0, 0, Math.PI * 2);
@@ -2257,7 +2603,7 @@ export function drawPitchFootIndicator(
 }
 
 // ============================================================================
-// 9. Fixed-Size 48-Slot FX Ring Buffer (All 11 Active Cues + Field FX)
+// 9. Fixed-Size 48-Slot FX Ring Buffer (All 12 Active Cues + Field FX)
 // ============================================================================
 
 export type ActivePitchFxCueId = Exclude<PitchFxCueId, 'none'>;
@@ -2299,11 +2645,11 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'spin_dust',
     shape: 'dust',
     defaultColor: '#e2e8f0',
-    defaultTtl: 0.42,
-    baseSize: 2.5,
-    burstCount: 4,
-    baseSpeed: 0.055,
-    drag: 3.4,
+    defaultTtl: 0.44,
+    baseSize: 2.9,
+    burstCount: 5,
+    baseSpeed: 0.062,
+    drag: 3.2,
     gravityZ: 0.4,
   },
   feint_ghost: {
@@ -2321,10 +2667,10 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'flick_arc',
     shape: 'arc',
     defaultColor: '#fde047',
-    defaultTtl: 0.45,
-    baseSize: 4.0,
-    burstCount: 4,
-    baseSpeed: 0.065,
+    defaultTtl: 0.46,
+    baseSize: 4.2,
+    burstCount: 5,
+    baseSpeed: 0.07,
     drag: 1.6,
     gravityZ: 1.2,
   },
@@ -2332,10 +2678,10 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'nutmeg_flash',
     shape: 'flash',
     defaultColor: '#f472b6',
-    defaultTtl: 0.3,
-    baseSize: 4.5,
-    burstCount: 4,
-    baseSpeed: 0.075,
+    defaultTtl: 0.32,
+    baseSize: 5.2,
+    burstCount: 5,
+    baseSpeed: 0.082,
     drag: 2.5,
     gravityZ: 0,
   },
@@ -2344,9 +2690,9 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     shape: 'ribbon',
     defaultColor: '#38bdf8',
     defaultTtl: 0.38,
-    baseSize: 3.0,
-    burstCount: 2,
-    baseSpeed: 0.03,
+    baseSize: 3.2,
+    burstCount: 3,
+    baseSpeed: 0.032,
     drag: 2.2,
     gravityZ: 0,
   },
@@ -2355,9 +2701,9 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     shape: 'wake',
     defaultColor: '#c084fc',
     defaultTtl: 0.36,
-    baseSize: 3.0,
-    burstCount: 2,
-    baseSpeed: 0.045,
+    baseSize: 3.2,
+    burstCount: 3,
+    baseSpeed: 0.048,
     drag: 2.6,
     gravityZ: 0,
   },
@@ -2365,10 +2711,10 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'power_streak',
     shape: 'streak',
     defaultColor: '#fb923c',
-    defaultTtl: 0.32,
-    baseSize: 3.5,
-    burstCount: 4,
-    baseSpeed: 0.09,
+    defaultTtl: 0.34,
+    baseSize: 4.0,
+    burstCount: 6,
+    baseSpeed: 0.10,
     drag: 2.0,
     gravityZ: 0,
   },
@@ -2376,19 +2722,19 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'volley_spark',
     shape: 'spark',
     defaultColor: '#facc15',
-    defaultTtl: 0.34,
-    baseSize: 3.2,
-    burstCount: 6,
-    baseSpeed: 0.11,
-    drag: 3.2,
-    gravityZ: 0.9,
+    defaultTtl: 0.36,
+    baseSize: 4.2,
+    burstCount: 7,
+    baseSpeed: 0.12,
+    drag: 3.0,
+    gravityZ: 0.85,
   },
   header_shock: {
     kind: 'header_shock',
     shape: 'shock',
     defaultColor: '#f8fafc',
-    defaultTtl: 0.38,
-    baseSize: 6.5,
+    defaultTtl: 0.40,
+    baseSize: 7.2,
     burstCount: 2,
     baseSpeed: 0.03,
     drag: 1.4,
@@ -2398,30 +2744,41 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'wall_pass_pulse',
     shape: 'pulse',
     defaultColor: '#34d399',
-    defaultTtl: 0.36,
-    baseSize: 5.5,
+    defaultTtl: 0.40,
+    baseSize: 6.4,
     burstCount: 2,
     baseSpeed: 0.025,
-    drag: 1.5,
+    drag: 1.4,
     gravityZ: 0,
   },
   pausa_halo: {
     kind: 'pausa_halo',
     shape: 'halo',
     defaultColor: '#fbbf24',
-    defaultTtl: 0.48,
-    baseSize: 7.0,
+    defaultTtl: 0.52,
+    baseSize: 7.8,
     burstCount: 2,
     baseSpeed: 0.015,
     drag: 1.2,
     gravityZ: 0,
   },
+  duel_spark: {
+    kind: 'duel_spark',
+    shape: 'spark',
+    defaultColor: '#fde047',
+    defaultTtl: 0.28,
+    baseSize: 3.6,
+    burstCount: 5,
+    baseSpeed: 0.09,
+    drag: 3.2,
+    gravityZ: 0.7,
+  },
   skid_mark: {
     kind: 'skid_mark',
     shape: 'skid',
     defaultColor: '#365314',
-    defaultTtl: 1.25,
-    baseSize: 4.5,
+    defaultTtl: 1.35,
+    baseSize: 4.8,
     burstCount: 1,
     baseSpeed: 0.01,
     drag: 4.0,
@@ -2430,9 +2787,9 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
   dust_burst: {
     kind: 'dust_burst',
     shape: 'dust',
-    defaultColor: '#d6d3d1',
+    defaultColor: '#e7e5e4',
     defaultTtl: 0.36,
-    baseSize: 2.2,
+    baseSize: 2.3,
     burstCount: 4,
     baseSpeed: 0.06,
     drag: 3.6,
@@ -2630,14 +2987,14 @@ export class PitchFxPool {
       const py = Math.round(pos.y);
       const sz = Math.max(1, Math.round(p.size * scale));
 
-      ctx.globalAlpha = Math.min(1, life * 0.92);
+      ctx.globalAlpha = Math.min(1, life * 0.94);
       ctx.fillStyle = p.color;
       ctx.strokeStyle = p.color;
 
       switch (spec.shape) {
         case 'skid': {
-          const len = Math.max(3, Math.round(sz * 1.8));
-          ctx.lineWidth = Math.max(1.5, scale * 1.4);
+          const len = Math.max(3, Math.round(sz * 1.9));
+          ctx.lineWidth = Math.max(1.6, scale * 1.5);
           ctx.beginPath();
           ctx.moveTo(px - Math.cos(p.angle) * len, py - Math.sin(p.angle) * len);
           ctx.lineTo(px + Math.cos(p.angle) * len, py + Math.sin(p.angle) * len);
@@ -2654,25 +3011,34 @@ export class PitchFxPool {
         case 'shock':
         case 'pulse':
         case 'halo': {
-          const ringR = Math.max(2, sz * (0.6 + (1 - life) * 1.3));
-          ctx.lineWidth = Math.max(1, scale * 1.2);
+          const ringR = Math.max(2, sz * (0.6 + (1 - life) * 1.45));
+          ctx.lineWidth = Math.max(1.2, scale * 1.3);
           ctx.beginPath();
           ctx.ellipse(px, py, ringR, ringR * 0.52, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = Math.min(1, life * 0.55);
+          ctx.lineWidth = Math.max(1, scale * 0.85);
+          ctx.beginPath();
+          ctx.ellipse(px, py, ringR * 0.65, ringR * 0.34, 0, 0, Math.PI * 2);
           ctx.stroke();
           break;
         }
         case 'streak':
         case 'ribbon':
         case 'wake': {
-          const len = Math.max(2, Math.round(sz * (0.8 + life * 0.8)));
-          ctx.fillRect(px - Math.floor(len / 2), py - 1, len, Math.max(1, Math.round(scale)));
+          const len = Math.max(2, Math.round(sz * (0.85 + life * 0.9)));
+          const thick = Math.max(1, Math.round(scale * 1.15));
+          ctx.fillRect(px - Math.floor(len / 2), py - Math.floor(thick / 2), len, thick);
           break;
         }
         case 'flash':
         case 'spark': {
           const arm = Math.max(2, Math.round(sz * life));
-          ctx.fillRect(px - arm, py, arm * 2 + 1, 1);
-          ctx.fillRect(px, py - arm, 1, arm * 2 + 1);
+          const bar = Math.max(1, Math.round(scale * 0.85));
+          ctx.fillRect(px - arm, py, arm * 2 + bar, bar);
+          ctx.fillRect(px, py - arm, bar, arm * 2 + bar);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(px, py, bar, bar);
           break;
         }
         case 'arc':
@@ -2693,4 +3059,172 @@ export function getAllSupportedPitchFxKinds(): readonly PitchFxKind[] {
     (id): id is ActivePitchFxCueId => id !== 'none',
   );
   return [...activeCues, ...PITCH_FIELD_FX_KINDS];
+}
+
+// ============================================================================
+// 10. Prebaked 12x12 Rotating Classic Pixel Football (48x12 4-Frame Strip)
+// ============================================================================
+
+export const PITCH_BALL_CELL_SIZE = 12;
+export const PITCH_BALL_FRAME_COUNT = 4;
+export const PITCH_BALL_STRIP_W = PITCH_BALL_CELL_SIZE * PITCH_BALL_FRAME_COUNT; // 48
+export const PITCH_BALL_STRIP_H = PITCH_BALL_CELL_SIZE; // 12
+
+export interface BakedPixelBallStrip {
+  readonly canvas: PitchSpriteStripCanvas | null;
+  readonly frameGrids: readonly PixelGrid[];
+  readonly dispose: () => void;
+}
+
+export function bakePixelBallFrameGrid(frameIndex: number): PixelGrid {
+  const f = ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) % PITCH_BALL_FRAME_COUNT;
+  const g = new PixelGrid(PITCH_BALL_CELL_SIZE, PITCH_BALL_CELL_SIZE);
+
+  // Crisp 10x10 spherical base inside 12x12 leaving room for 1px #141016 outline on 0..11
+  const base = '#f8fafc';
+  const shadeLight = '#cbd5e1';
+  const shadeDeep = '#94a3b8';
+  const panel = '#1e293b';
+  const seam = '#475569';
+
+  g.span(1, 4, 7, base);
+  g.span(2, 3, 8, base);
+  g.span(3, 2, 9, base);
+  for (let y = 4; y <= 7; y += 1) {
+    g.span(y, 1, 10, base);
+  }
+  g.span(8, 2, 9, base);
+  g.span(9, 3, 8, base);
+  g.span(10, 4, 7, shadeDeep);
+
+  // Lower-right cel shading
+  g.span(7, 9, 10, shadeLight);
+  g.span(8, 7, 9, shadeLight);
+  g.span(9, 4, 8, shadeLight);
+  g.set(8, 9, shadeDeep);
+  g.set(9, 8, shadeDeep);
+
+  // Rotating dark pentagon patches (4 distinct spin phases)
+  if (f === 0) {
+    g.fillRect(4, 4, 2, 2, panel);
+    g.set(5, 6, panel);
+    g.set(3, 5, seam);
+    g.set(6, 5, seam);
+    g.set(8, 3, panel);
+    g.set(9, 4, panel);
+    g.set(2, 8, seam);
+    g.span(9, 6, 7, panel);
+  } else if (f === 1) {
+    g.fillRect(6, 4, 2, 2, panel);
+    g.set(6, 6, panel);
+    g.set(5, 5, seam);
+    g.set(8, 5, seam);
+    g.set(3, 3, panel);
+    g.set(2, 4, panel);
+    g.set(8, 8, panel);
+    g.set(9, 7, seam);
+    g.span(9, 4, 5, panel);
+  } else if (f === 2) {
+    g.span(2, 5, 6, panel);
+    g.span(3, 4, 6, panel);
+    g.span(4, 5, 6, seam);
+    g.fillRect(2, 6, 1, 2, panel);
+    g.fillRect(9, 6, 2, 1, panel);
+    g.set(9, 7, seam);
+    g.span(9, 5, 6, panel);
+    g.set(5, 10, panel);
+  } else {
+    g.fillRect(5, 6, 2, 2, panel);
+    g.span(8, 5, 6, panel);
+    g.set(4, 7, seam);
+    g.set(7, 7, seam);
+    g.span(1, 5, 6, panel);
+    g.set(5, 2, seam);
+    g.fillRect(2, 4, 1, 2, panel);
+    g.fillRect(9, 4, 1, 2, panel);
+  }
+
+  // Crisp upper-left specular highlight preserved cleanly on top
+  g.set(4, 2, '#ffffff');
+  g.set(3, 3, '#ffffff');
+  g.set(4, 3, '#ffffff');
+
+  g.applyOuterOutline(OUTLINE);
+  return g;
+}
+
+export function bakePixelBallAllFrameGrids(): PixelGrid[] {
+  const frames: PixelGrid[] = [];
+  for (let i = 0; i < PITCH_BALL_FRAME_COUNT; i += 1) {
+    frames.push(bakePixelBallFrameGrid(i));
+  }
+  return frames;
+}
+
+export function bakePixelBallStrip(
+  createCanvas: (w: number, h: number) => PitchSpriteStripCanvas | null = defaultCreateStripCanvas,
+): BakedPixelBallStrip {
+  const frameGrids = bakePixelBallAllFrameGrids();
+  const canvas = createCanvas(PITCH_BALL_STRIP_W, PITCH_BALL_STRIP_H);
+  if (canvas) {
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.clearRect(0, 0, PITCH_BALL_STRIP_W, PITCH_BALL_STRIP_H);
+      for (let f = 0; f < frameGrids.length; f += 1) {
+        const g = frameGrids[f];
+        const destX = f * PITCH_BALL_CELL_SIZE;
+        for (let y = 0; y < g.h; y += 1) {
+          for (let x = 0; x < g.w; x += 1) {
+            const col = g.get(x, y);
+            if (!col) continue;
+            ctx.fillStyle = col;
+            ctx.fillRect(destX + x, y, 1, 1);
+          }
+        }
+      }
+    }
+  }
+  return {
+    canvas,
+    frameGrids,
+    dispose: () => {
+      if (canvas) {
+        canvas.width = 0;
+        canvas.height = 0;
+      }
+    },
+  };
+}
+
+export function drawBakedPixelBall(
+  ctx: CanvasRenderingContext2D,
+  strip: BakedPixelBallStrip,
+  frameIndex: number,
+  cx: number,
+  cy: number,
+  bz: number,
+  pixelScale: number,
+): boolean {
+  if (!strip.canvas) return false;
+  const f =
+    ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) %
+    PITCH_BALL_FRAME_COUNT;
+  // ~1.42x larger than legacy ~5.6*pixelScale ball while staying strictly 1:1 isotropic
+  const drawSize = Math.max(6, Math.round(PITCH_BALL_CELL_SIZE * 0.68 * pixelScale * (1 + bz * 0.34)));
+  const dx = Math.round(cx - drawSize * 0.5);
+  const dy = Math.round(cy - drawSize * 0.5);
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    strip.canvas as unknown as CanvasImageSource,
+    f * PITCH_BALL_CELL_SIZE,
+    0,
+    PITCH_BALL_CELL_SIZE,
+    PITCH_BALL_CELL_SIZE,
+    dx,
+    dy,
+    drawSize,
+    drawSize,
+  );
+  return true;
 }

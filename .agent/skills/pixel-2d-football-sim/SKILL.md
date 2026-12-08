@@ -18,7 +18,8 @@ Companion discipline skills installed in this workspace:
 - `ai-behavior-trees-utility-ai` (Normalized `[0..1]` curves, `Compensate`, hysteresis, softmax)
 - `camera-systems` (`1 - exp(-rate * dt)` damping, deadzone, look-ahead easing, bounds clamping)
 - `physics-tuning` (Fixed timestep + render interpolation, speed cap, restitution/drag)
-- `game-feel` (Post-follow decaying `trauma^2` camera shake, hit-stop isolation)
+- `game-feel` (Post-follow decaying `trauma^2` camera shake, `1x` render-only hit-stop isolation)
+- `create-game-assets` (Zero-drift pixel grid, 3-distance readability, unified `#141016` contour & palette roles)
 
 ---
 
@@ -28,9 +29,9 @@ Companion discipline skills installed in this workspace:
    - Set `ctx.imageSmoothingEnabled = false` on **every** offscreen baking canvas and display context whenever `'tv_pixel'` view mode is active (reset safely if toggling back to vector `'tactical'` mode).
    - Apply CSS `image-rendering: pixelated` on pixel-mode canvases; never apply non-integer CSS `zoom`.
 2. **Zero Mixels (Uniform Isotropic Pixel Grid):**
-   - All world pixel sprites (`pitchPixelSprites.ts`), ball sprites, and field FX share **one uniform logical pixel scale** (`camScale`, isotropic `scaleX === scaleY`).
+   - All world pixel sprites (`pitchPixelSprites.ts`), `12×12` rotating pixel football (`48×12` 4-frame strip), and field FX share **one uniform logical pixel scale** (`camScale`, isotropic `scaleX === scaleY`).
    - Always snap world-projected sprite draw coordinates with `Math.round(dx)` and `Math.round(dy)`.
-   - Never stretch sprites horizontally to match wide desktop canvas aspect ratios (`~2.64:1` at `lg+`); instead, let `camScale` widen the visible pitch horizontally while keeping pixel density `1:1` across X and Y.
+   - Never stretch sprites horizontally to match wide desktop canvas aspect ratios (`~2.64:1` at `lg+`); instead, let `camScale` widen/frame the pitch while keeping pixel density `1:1` across X and Y.
 3. **1px Contour Standard (`#141016`):**
    - Exact outline color is `OUTLINE = '#141016'` (matching `src/engine/clubhouseCharacterSprites.ts` and `src/components/common/PixelManagerAvatar.tsx`).
    - Build frames using horizontal `span()` scanline sculpting on an integer `PixelGrid` and apply **one single 4-connected `applyOuterOutline('#141016')` pass *after* compositing the body pose and the `headAnchor(x, y)` head**. Never outline body and head separately (causes neck seam cuts and double borders).
@@ -47,25 +48,27 @@ Companion discipline skills installed in this workspace:
 
 ## 2. 60fps Offscreen Prebaking & Speed-Tier Rules
 
-1. **Single-Strip Offscreen Prebaking (`540×80` per player):**
-   - Bake each match player **once** on appearance/kit init into a single `540×80` offscreen `HTMLCanvasElement` strip:
-     - 15 frames across 9 action poses × `36×40` cells (`cx = 18`, `footY = 36`): `idle(2)`, `run(4)`, `kick(2)`, `slide_tackle(1)`, `header_jump(1)`, `gk_dive(1)`, `skill_spin(2)`, `skill_feint(1)`, `celebrate(1)`.
+1. **Single-Strip Offscreen Prebaking (`612×80` per player, plus `48×12` ball strip):**
+   - Bake each match player **once** on appearance/kit init into a single `612×80` offscreen `HTMLCanvasElement` strip:
+     - 17 frames across 10 action poses × `36×40` cells (`cx = 18`, `footY = 36`): `idle(2)`, `run(4)`, `kick(2)`, `slide_tackle(1)`, `header_jump(1)`, `gk_dive(1)`, `skill_spin(2)`, `skill_feint(1)`, `celebrate(1)`, `duel_clash(2)`.
      - Row `0` (`y = 0`): facing right; Row `1` (`y = 40`): pre-mirrored facing left -> **zero runtime `ctx.scale(-1, 1)` transform overhead**.
-   - All 8 skill moves and 8+1 shot styles MUST map cleanly onto these 9 poses paired with unified `fxCue`, `ball.spinZ/spinY/wobbleAmp/z`, and `activeCallout` metadata (zero sprite explosion).
-   - Target budget: ~173 KB/player (~4.7 MB for 27 match+bench players), ~11 ms total kickoff bake, **zero per-frame `PixelGrid` allocations**.
+   - Prebake the classic `12×12` 4-frame rotating pixel football once into a `48×12` offscreen strip (`bakePixelBallStrip`).
+   - All 8 skill moves, 8+1 shot styles, and physical body-clash duels MUST map cleanly onto these 10 poses paired with unified `fxCue`, `ball.spinZ/spinY/wobbleAmp/z`, and `activeCallout` metadata (zero sprite explosion).
+   - Target budget: **zero per-frame `PixelGrid` allocations**.
 2. **Live-Substitution Cache Key Invariant:**
    - Key sprite caches strictly by `${playerId}|${kitPrimary}|${kitSecondary}|${isGk}` — **NEVER** by static lineup slot index (`0..10`).
    - Reason: `syncPitchSimConfig` hot-swaps `agent.profile.playerId` in place during 2nd-half live substitutions without changing `simSessionKey`.
 3. **Lifecycle Disposal:**
    - On `PitchMatch2D` unmount or session teardown, explicitly release every offscreen canvas (`canvas.width = 0; canvas.height = 0`) and clear `Map` caches (matching `pitchCacheCanvas` cleanup).
 4. **Fixed-Size FX Ring Buffer:**
-   - Preallocate a bounded ring buffer (`max <= 48` particles) for grass dust, skid marks, and skill/curler afterimages — zero per-frame array/object churn.
-5. **1x / 2x / 4x Speed Eye-Comfort Rules:**
+   - Preallocate a bounded ring buffer (`max <= 48` particles) and bounded silhouette ghost slots (`12` slots, single `36×40` scratch tint canvas) for grass dust, skid marks, sparks, and skill/curler afterimages — zero per-frame array/object churn.
+5. **1x / 2x / 4x Speed Eye-Comfort & Hit-Stop Isolation Rules:**
    - Keep Glenn Fiedler's fixed-timestep simulation (`FIXED_DT = 1/60`, `safetySteps < 20`) completely invariant across `1x`, `2x`, and `4x`.
+   - **`1x` Render-Only Impact Hit-Stop (`35–55ms`):** Only pause accumulation of `frameDelta` into `accumulatorRef` in `PitchMatch2D.tsx` at `1x` speed during heavy shot/woodwork/goal impacts while camera trauma continues decaying in real time. Never alter `stepPitchSim` ticks or hit-stop at `2x`/`4x`.
    - Throttle **visual FX only** by `curSpeed`:
-     - `1x`: Native animation cadence, all pixel FX, shot vignette, trauma shake active.
-     - `2x`: 50% particle spawn rate, 50% shake trauma, tighter camera `followRate` (`10.5`), sprite stride cadence capped at `<= 12 Hz`.
-     - `4x`: Skip dust particles, skid marks, afterimages, shot radial vignette, and camera shake; widen `camScale` slightly (`~1.65x`) with fast follow (`14.0`); cap visual stride cadence at `<= 10 Hz` to prevent flicker/strobing.
+     - `1x`: Native animation cadence, hit-stop, all pixel FX, silhouette ghosts, shot vignette, trauma shake active.
+     - `2x`: 50% particle spawn rate, 50% shake trauma, no hit-stop, tighter camera `followRate` (`10.5`), sprite stride cadence capped at `<= 12 Hz`.
+     - `4x`: Skip dust particles, skid marks, afterimages, shot radial vignette, hit-stop, and camera shake; widen `camScale` slightly (`1.80`) with fast follow (`14.0`); cap visual stride cadence at `<= 10 Hz` to prevent flicker/strobing.
 
 ---
 

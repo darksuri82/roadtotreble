@@ -15,8 +15,8 @@ export const CAMERA_LOOKAHEAD_MAX_RADIUS = 0.11;
 export const CAMERA_LOOKAHEAD_RATE = 5.0;
 export const CAMERA_SCALE_RATE = 4.2;
 export const CAMERA_FRAMING_BLEND = 0.35;
-export const CAMERA_SHAKE_DECAY_RATE = 2.4;
-export const CAMERA_SHAKE_MAX_OFFSET_PX = 7.0;
+export const CAMERA_SHAKE_DECAY_RATE = 2.2;
+export const CAMERA_SHAKE_MAX_OFFSET_PX = 10.5;
 
 export type PitchCameraSpeedMult = 1 | 2 | 4;
 
@@ -113,11 +113,28 @@ export function resolveCameraFollowRate(speedMult: PitchCameraSpeedMult): number
 export function resolveTargetCamScale(
   speedMult: PitchCameraSpeedMult,
   flightType?: BallFlightType,
+  viewW?: number,
+  viewH?: number,
 ): number {
-  if (speedMult === 4) return 1.65;
-  if (flightType === 'long_switch') return 1.72;
-  if (speedMult === 2) return 1.85;
-  return 1.95;
+  let baseScale: number;
+  if (speedMult === 4) baseScale = 1.80;
+  else if (flightType === 'long_switch') baseScale = 1.90;
+  else if (speedMult === 2) baseScale = 2.15;
+  else baseScale = 2.35;
+
+  if (viewW && viewH && viewW > 0 && viewH > 0) {
+    const pitchAspect = PITCH_WORLD_W / PITCH_WORLD_H;
+    const viewAspect = viewW / viewH;
+    if (viewAspect > pitchAspect * 1.15) {
+      const ratioOver = viewAspect / pitchAspect - 1.15;
+      const boost =
+        speedMult === 4
+          ? clamp(1 + ratioOver * 0.12, 1.0, 1.12)
+          : clamp(1 + ratioOver * 0.24, 1.0, 1.24);
+      return Number((baseScale * boost).toFixed(4));
+    }
+  }
+  return baseScale;
 }
 
 export function createPitchCameraState(
@@ -217,7 +234,12 @@ export function stepPitchCamera(
     rawY = lerp(rawY, clamp(input.framingAnchorY, 0, 1), blend);
   }
 
-  const targetCamScale = resolveTargetCamScale(input.speedMult, input.flightType);
+  const targetCamScale = resolveTargetCamScale(
+    input.speedMult,
+    input.flightType,
+    viewW,
+    viewH,
+  );
 
   if (!cam.initialized) {
     cam.focusX = rawX;

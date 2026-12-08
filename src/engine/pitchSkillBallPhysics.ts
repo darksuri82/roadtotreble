@@ -220,17 +220,17 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.34,
     maxDepth: 0.90,
     wideBandOnly: false,
-    maxDefenderDist: 0.088,
+    maxDefenderDist: 0.104,
     preferredPlaystyles: ['playmaker_10', 'box_to_box', 'complete_forward'],
     rarityWeight: 1.0,
     duration: 0.44,
-    advanceX: 0.048,
-    lateralDelta: 0.036,
-    burstSpeedMult: 1.12,
+    advanceX: 0.060,
+    lateralDelta: 0.042,
+    burstSpeedMult: 1.16,
     spritePose: 'skill_spin',
     fxCue: 'spin_dust',
     ballLiftZ: 0,
-    successBase: 0.56,
+    successBase: 0.58,
     personalCooldown: 7.0,
     teamCooldown: 3.0,
   },
@@ -243,17 +243,17 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.44,
     maxDepth: 0.92,
     wideBandOnly: false,
-    maxDefenderDist: 0.085,
+    maxDefenderDist: 0.102,
     preferredPlaystyles: ['inverted_winger', 'playmaker_10', 'classic_winger'],
     rarityWeight: 0.95,
     duration: 0.38,
-    advanceX: 0.046,
-    lateralDelta: 0.052,
-    burstSpeedMult: 1.16,
+    advanceX: 0.058,
+    lateralDelta: 0.058,
+    burstSpeedMult: 1.20,
     spritePose: 'skill_feint',
     fxCue: 'feint_ghost',
     ballLiftZ: 0,
-    successBase: 0.58,
+    successBase: 0.60,
     personalCooldown: 7.0,
     teamCooldown: 2.8,
   },
@@ -266,17 +266,17 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.56,
     maxDepth: 0.92,
     wideBandOnly: false,
-    maxDefenderDist: 0.082,
+    maxDefenderDist: 0.100,
     preferredPlaystyles: ['inverted_winger', 'playmaker_10'],
-    rarityWeight: 0.58,
+    rarityWeight: 0.65,
     duration: 0.36,
-    advanceX: 0.052,
-    lateralDelta: 0.056,
-    burstSpeedMult: 1.20,
+    advanceX: 0.064,
+    lateralDelta: 0.062,
+    burstSpeedMult: 1.24,
     spritePose: 'skill_feint',
     fxCue: 'feint_ghost',
     ballLiftZ: 0,
-    successBase: 0.60,
+    successBase: 0.62,
     personalCooldown: 9.0,
     teamCooldown: 3.8,
   },
@@ -289,17 +289,17 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.40,
     maxDepth: 0.90,
     wideBandOnly: false,
-    maxDefenderDist: 0.092,
+    maxDefenderDist: 0.108,
     preferredPlaystyles: ['classic_winger', 'line_breaker', 'attacking_wingback'],
     rarityWeight: 1.05,
     duration: 0.40,
-    advanceX: 0.068,
-    lateralDelta: 0.034,
-    burstSpeedMult: 1.28,
+    advanceX: 0.080,
+    lateralDelta: 0.040,
+    burstSpeedMult: 1.32,
     spritePose: 'skill_feint',
     fxCue: 'feint_ghost',
     ballLiftZ: 0,
-    successBase: 0.55,
+    successBase: 0.57,
     personalCooldown: 6.5,
     teamCooldown: 2.6,
   },
@@ -312,17 +312,17 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.36,
     maxDepth: 0.90,
     wideBandOnly: false,
-    maxDefenderDist: 0.086,
+    maxDefenderDist: 0.102,
     preferredPlaystyles: ['playmaker_10', 'deep_playmaker', 'inverted_winger'],
     rarityWeight: 0.95,
     duration: 0.35,
-    advanceX: 0.044,
-    lateralDelta: 0.048,
-    burstSpeedMult: 1.15,
+    advanceX: 0.056,
+    lateralDelta: 0.054,
+    burstSpeedMult: 1.18,
     spritePose: 'skill_feint',
     fxCue: 'feint_ghost',
     ballLiftZ: 0,
-    successBase: 0.57,
+    successBase: 0.59,
     personalCooldown: 6.5,
     teamCooldown: 2.8,
   },
@@ -335,17 +335,17 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.58,
     maxDepth: 0.94,
     wideBandOnly: true,
-    maxDefenderDist: 0.090,
+    maxDefenderDist: 0.105,
     preferredPlaystyles: ['inverted_winger', 'classic_winger', 'complete_forward'],
     rarityWeight: 0.85,
     duration: 0.42,
-    advanceX: -0.014,
-    lateralDelta: 0.056,
-    burstSpeedMult: 1.14,
+    advanceX: -0.010,
+    lateralDelta: 0.062,
+    burstSpeedMult: 1.16,
     spritePose: 'skill_spin',
     fxCue: 'spin_dust',
     ballLiftZ: 0,
-    successBase: 0.60,
+    successBase: 0.61,
     personalCooldown: 7.5,
     teamCooldown: 3.0,
   },
@@ -358,17 +358,17 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.48,
     maxDepth: 0.90,
     wideBandOnly: false,
-    maxDefenderDist: 0.062,
+    maxDefenderDist: 0.078,
     preferredPlaystyles: ['line_breaker', 'inverted_winger', 'poacher'],
-    rarityWeight: 0.42,
+    rarityWeight: 0.48,
     duration: 0.34,
-    advanceX: 0.064,
-    lateralDelta: 0.012,
-    burstSpeedMult: 1.24,
+    advanceX: 0.076,
+    lateralDelta: 0.016,
+    burstSpeedMult: 1.28,
     spritePose: 'skill_feint',
     fxCue: 'nutmeg_flash',
     ballLiftZ: 0,
-    successBase: 0.52,
+    successBase: 0.54,
     personalCooldown: 10.5,
     teamCooldown: 4.5,
   },
@@ -381,17 +381,17 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.55,
     maxDepth: 0.89,
     wideBandOnly: false,
-    maxDefenderDist: 0.072,
+    maxDefenderDist: 0.088,
     preferredPlaystyles: ['playmaker_10', 'complete_forward', 'inverted_winger'],
-    rarityWeight: 0.25,
+    rarityWeight: 0.32,
     duration: 0.48,
-    advanceX: 0.058,
-    lateralDelta: 0.018,
-    burstSpeedMult: 1.16,
+    advanceX: 0.070,
+    lateralDelta: 0.024,
+    burstSpeedMult: 1.18,
     spritePose: 'skill_spin',
     fxCue: 'flick_arc',
-    ballLiftZ: 0.46,
-    successBase: 0.49,
+    ballLiftZ: 0.48,
+    successBase: 0.52,
     personalCooldown: 12.0,
     teamCooldown: 5.0,
   },
@@ -430,6 +430,15 @@ export function selectAndTrySkillMove(params: {
     : state.awaySkillTeamCooldown;
   if (teamCooldown > 0) return false;
   if (carrier.staminaPct < 30) return false;
+  const role = carrier.profile.assignedRole;
+  if (
+    role === 'target_man' ||
+    role === 'ball_winner_anchor' ||
+    role === 'covering_stopper' ||
+    role === 'ball_playing_cb'
+  ) {
+    return false;
+  }
 
   const isHome = carrier.isHome;
   const dir = isHome ? 1 : -1;
@@ -445,7 +454,7 @@ export function selectAndTrySkillMove(params: {
       closestDef = defenders[i];
     }
   }
-  if (!closestDef || closestDist > 0.095) return false;
+  if (!closestDef || closestDist > 0.112) return false;
 
   const eligible: { spec: SkillMoveSpec; weight: number }[] = [];
   let weightSum = 0;
@@ -470,15 +479,18 @@ export function selectAndTrySkillMove(params: {
   const doctrineFreedom =
     (carrier.profile.isStar ? atkDoctrine.starFocus * 0.08 : 0) +
     (atkDoctrine.composure - 0.5) * 0.08;
+  const crackPresenceBoost =
+    carrier.profile.attrs.dri >= 82 && role !== 'regista' ? 0.08 : 0;
   const triggerProb = clamp(
-    0.26 +
+    0.28 +
+      crackPresenceBoost +
       driFactor * 0.24 +
       carrier.profile.dribbleBias * 0.14 +
       doctrineFreedom +
       (carrier.profile.isFocalPoint && carrier.profile.focalMode === 'iso_crack' ? 0.14 : 0) +
       stallPressure * 0.06,
-    0.16,
-    0.66,
+    0.20,
+    0.74,
   );
   if (nextSimRng(state) > triggerProb) return false;
 
@@ -566,7 +578,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   const teamAgents = move.isHome ? state.homeAgents : state.awayAgents;
   const oppAgents = move.isHome ? state.awayAgents : state.homeAgents;
   const actor = teamAgents[move.actorIdx];
-  if (!actor || state.director) {
+  if (!actor || (state.director && !move.allowDuringDirector)) {
     state.activeSkillMove = null;
     return;
   }
@@ -581,12 +593,16 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   let offsetX = 0;
   let offsetY = 0;
   if (move.id === 'elastico') {
-    // Rapid outside -> inside S-bend
-    offsetY = Math.sin(p * Math.PI * 2) * 0.022 * -move.lateralSign;
+    // Decisive smooth curve (single smooth bend when Director solo_dribble drives through)
+    offsetY = move.allowDuringDirector
+      ? Math.sin(p * Math.PI) * 0.018 * move.lateralSign
+      : Math.sin(p * Math.PI * 2) * 0.022 * -move.lateralSign;
   } else if (move.id === 'marseille_turn' || move.id === 'cruyff_turn') {
     offsetX = -dir * Math.sin(p * Math.PI) * 0.012;
   } else if (move.id === 'body_feint_drop') {
-    offsetY = Math.sin(p * Math.PI * 2) * 0.018 * -move.lateralSign;
+    offsetY = move.allowDuringDirector
+      ? Math.sin(p * Math.PI) * 0.016 * move.lateralSign
+      : Math.sin(p * Math.PI * 2) * 0.018 * -move.lateralSign;
   }
 
   actor.prevX = actor.x;
@@ -622,6 +638,11 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       move.defenderIdx !== null ? oppAgents[move.defenderIdx] : undefined;
     b.z = 0;
     b.fxCue = 'none';
+
+    if (move.allowDuringDirector) {
+      state.activeSkillMove = null;
+      return;
+    }
 
     if (move.beatDefender) {
       state.stats.skillMoveSuccessById[move.id] += 1;
@@ -693,11 +714,11 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     maxDepth: 0.97,
     spritePose: 'kick',
     fxCue: 'curve_ribbon',
-    spinZMag: 5.8,
+    spinZMag: 7.4,
     spinY: 1.4,
     wobbleAmp: 0,
     preferredMaxArcZ: 0.42,
-    baseSpeed: 0.72,
+    baseSpeed: 0.94,
   },
   trivela_curler: {
     id: 'trivela_curler',
@@ -709,11 +730,11 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     maxDepth: 0.93,
     spritePose: 'kick',
     fxCue: 'curve_ribbon',
-    spinZMag: -6.2,
+    spinZMag: -7.8,
     spinY: 1.1,
     wobbleAmp: 0,
     preferredMaxArcZ: 0.44,
-    baseSpeed: 0.75,
+    baseSpeed: 0.96,
   },
   power_drive: {
     id: 'power_drive',
@@ -729,7 +750,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     spinY: -2.2,
     wobbleAmp: 0,
     preferredMaxArcZ: 0.22,
-    baseSpeed: 0.90,
+    baseSpeed: 1.18,
   },
   knuckleball: {
     id: 'knuckleball',
@@ -743,9 +764,9 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     fxCue: 'knuckle_wake',
     spinZMag: 0,
     spinY: -3.4,
-    wobbleAmp: 0.022,
+    wobbleAmp: 0.024,
     preferredMaxArcZ: 0.56,
-    baseSpeed: 0.86,
+    baseSpeed: 1.04,
   },
   chip_lob: {
     id: 'chip_lob',
@@ -761,7 +782,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     spinY: 4.2,
     wobbleAmp: 0,
     preferredMaxArcZ: 0.76,
-    baseSpeed: 0.48,
+    baseSpeed: 0.62,
   },
   low_driven: {
     id: 'low_driven',
@@ -777,7 +798,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     spinY: -1.6,
     wobbleAmp: 0,
     preferredMaxArcZ: 0.045,
-    baseSpeed: 0.95,
+    baseSpeed: 1.24,
     grassDragOverride: LOW_DRIVEN_GRASS_DRAG,
   },
   first_time_volley: {
@@ -794,7 +815,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     spinY: -2.6,
     wobbleAmp: 0,
     preferredMaxArcZ: 0.26,
-    baseSpeed: 0.90,
+    baseSpeed: 1.16,
   },
   power_header: {
     id: 'power_header',
@@ -810,7 +831,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     spinY: -2.8,
     wobbleAmp: 0,
     preferredMaxArcZ: 0.28,
-    baseSpeed: 0.78,
+    baseSpeed: 1.05,
   },
   gk_round_dribble: {
     id: 'gk_round_dribble',
@@ -826,10 +847,31 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     spinY: 0,
     wobbleAmp: 0,
     preferredMaxArcZ: 0.05,
-    baseSpeed: 0.84,
+    baseSpeed: 1.02,
     grassDragOverride: LOW_DRIVEN_GRASS_DRAG,
   },
 };
+
+export function resolveShotFlightDuration(
+  shotStyle: PitchShotStyleId,
+  dist: number,
+  isPointBlank = false,
+): number {
+  if (shotStyle === 'chip_lob') {
+    return clamp(0.60 + dist * 0.72, 0.65, 0.82);
+  }
+  if (shotStyle === 'gk_round_dribble') {
+    return clamp(0.34 + dist * 0.45, 0.36, 0.46);
+  }
+  if (
+    shotStyle === 'finesse_curler' ||
+    shotStyle === 'trivela_curler' ||
+    shotStyle === 'knuckleball'
+  ) {
+    return isPointBlank ? 0.48 : clamp(0.44 + dist * 0.64, 0.48, 0.64);
+  }
+  return isPointBlank ? 0.36 : clamp(0.32 + dist * 0.58, 0.36, 0.50);
+}
 
 export function selectShotStyle(params: {
   state: PitchSimState;
@@ -1480,7 +1522,7 @@ export function launchBallisticShot(params: {
   const spec = SHOT_STYLE_CATALOG[shotStyle];
   const dist = Math.hypot(toX - fromX, toY - fromY);
   const rawDur =
-    params.duration ?? clamp(dist / Math.max(0.28, spec.baseSpeed), 0.34, 0.96);
+    params.duration ?? resolveShotFlightDuration(shotStyle, dist);
 
   // Determine signed spinZ so finesse_curler bends INWARD toward far post and trivela bends OPPOSITE!
   const effectiveFlank: -1 | 1 =
@@ -1845,7 +1887,7 @@ export function stepBallPhysics(
     // Record motion trail ONLY while ball is genuinely moving in flight
     if (Math.hypot(ball.x - ball.prevX, ball.y - ball.prevY) > 0.0015) {
       ball.trail.push({ x: ball.x, y: ball.y, z: ball.z, flightType: ball.flightType });
-      const maxTrail = state.director?.stage === 'shot_flight' ? 10 : 7;
+      const maxTrail = state.director?.stage === 'shot_flight' ? 16 : 10;
       while (ball.trail.length > maxTrail) {
         ball.trail.shift();
       }

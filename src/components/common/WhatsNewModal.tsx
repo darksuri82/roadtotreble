@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.22.2 ~ v12.26.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.23.0 ~ v12.27.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12260' | 'v12250' | 'v12240' | 'v12230' | 'v12222';
+type WhatsNewTabId = 'v12270' | 'v12260' | 'v12250' | 'v12240' | 'v12230';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12270', label: '2D 액션·타격감·몸싸움 경합 대수술', badge: '12.27.0' },
   { id: 'v12260', label: '2D 도트 중계 & TV 줌인 카메라', badge: '12.26.0' },
   { id: 'v12250', label: '5대 리그 고유 외형 1,775명 완성', badge: '12.25.0' },
   { id: 'v12240', label: '전 선수 고유 외형 & 926명 1차 큐레이션', badge: '12.24.0' },
   { id: 'v12230', label: '전 구단 2,380명 실제 나이·스탯 전수 교정', badge: '12.23.0' },
-  { id: 'v12222', label: '결승 트로피 48×48 대형화 & 가림 해소', badge: '12.22.2' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12260');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12270');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12270' && (
+            <UpdateSheet
+              version="v12.27.0"
+              isLatest
+              headline="2D 도트 중계 액션 · 타격감 · 몸싸움 경합 · TV 줌인 프레이밍 & 3단계 단독 돌파 대수술"
+              sections={[
+                {
+                  title: '데스크톱 9:3 넓어진 무대 · 진짜 TV 줌인 · 12×12 회전 픽셀 공',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">9:3 와이드 피치 무대 & TV 줌인(`1x 2.35`)</strong>: 양 페널티박스가 동시에 잡히지 않도록 캔버스 종횡비 보정 줌인을 적용하고, 우측 하단 반투명 전술 레이더와 3D 골대 그물/득점 백색 섬광·4코너 플래그를 배치했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">12×12 4프레임 회전 축구공 & 1.18× 선수 · 역할 배지</strong>: ~1.42배 확대된 클래식 오각형 축구공·분리 그림자·착지 먼지와 에이스 <code className="text-amber-300">★</code> 브리딩 링·역할 마이크로 배지를 추가했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '전력질주 run · 실시간 어깨 경합 · 히트스톱/실루엣 잔상 & 3단계 단독 돌파',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">상체 15° 전방 경사 스프린트 & 0.22~0.38초 어깨 경합</strong>: 걷는 포즈를 킥백 전력질주로 전면 재설계하고, 수비 근접 시 스파크가 튀는 실시간 몸싸움 경합 후 돌파 가속 또는 슬라이딩 태클로 갈립니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">고속 슈팅 · 1x 히트스톱 · 스프라이트 실루엣 잔상 & 단독 돌파 개편</strong>: 실제 탄속 슈팅과 1x 렌더 전용 히트스톱·구질별 코멧 궤적·12슬롯 실루엣 잔상을 구현하고, <code className="text-emerald-300">solo_dribble</code> 지그재그를 제거해 중원 연계→정면 경합→개인기 돌파→컷인 슛으로 완성했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12260' && (
             <UpdateSheet
               version="v12.26.0"
-              isLatest
               headline="2D 도트 축구 시뮬레이션 풀 업그레이드 (전술 연계 · 8개인기 · 8+1 2.5D 슈팅 · Look-Ahead TV 중계 카메라 & 듀얼 뷰 레이더)"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <code className="text-emerald-300">playerDbProfileIntegrity.test.ts</code> 신설로 전 선수 나이·잠재력·가중 OVR(±2)·포지션 금기/스탯 충돌 0건을 영구 검증합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12222' && (
-            <UpdateSheet
-              version="v12.22.2"
-              headline="결승 스타디움 터널 48×48 대형 챔피언 트로피 단상 리뉴얼 & 라벨 겹침 해소"
-              sections={[
-                {
-                  title: '3×3(48×48) 대형 포디움 & 대회별 챔피언 트로피',
-                  body: (
-                    <>
-                      <p>
-                        • 결승 터널 중앙의 우승 트로피 단상을 <strong className="text-amber-300">3×3(48×48) 2단 대리석·황동 포디움</strong>으로 대폭 확대하고, UCL(<strong className="text-sky-300">실버 빅이어</strong>)과 자국 컵·리그(<strong className="text-amber-300">황금 왕관 컵</strong>)를 구분해 광택 스윕·별빛 스파클로 웅장하게 렌더링합니다.
-                      </p>
-                      <p>
-                        • 단상 전면 벨벳 띠와 트로피 리본에 <strong className="text-white">양 결승 팀의 구단 컬러</strong>를 함께 담고 전용 황금 스포트라이트를 비춥니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '라벨 배지 무가림 배치 & 96px 트로피 쇼케이스',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">[🏆 결승 챔피언 트로피]</strong> 배지가 트로피 본체를 가리지 않도록 단상 상단 바깥으로 정확히 분리했고, 3×3 단상 어디를 클릭해도 바로 다가갑니다.
-                      </p>
-                      <p>
-                        • 트로피 앞에서 <strong className="text-white">Space/클릭</strong> 시 <strong className="text-amber-300">96px 대형 도트 트로피 쇼케이스</strong>가 열립니다.
                       </p>
                     </>
                   ),
