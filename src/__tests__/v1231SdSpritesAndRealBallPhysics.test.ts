@@ -36,17 +36,20 @@ import {
 import type { PitchSimState } from '../engine/pitchSimTypes';
 import {
   BALL_RESTITUTION,
-  DRIBBLE_HARD_GUARD,
-  DRIBBLE_SOFT_CLAMP,
+  DRIBBLE_CONTACT_REACH,
+  DRIBBLE_LOOSE_RADIUS,
   DRIBBLE_TOUCH_SPEED_MULT,
-  easeFlightProgress,
+  GRASS_DRAG,
   FIRST_TOUCH_INCOMING_KEEP,
   FIRST_TOUCH_RECEIVER_KEEP,
   launchBallFlight,
+  PASS_END_SPEED_MAX,
+  PASS_END_SPEED_MIN,
   PASS_RECEPTION_RADIUS,
   PASS_RUN_ONTO_RANGE,
   PASS_RUN_ONTO_WINDOW,
   predictFlightPoint,
+  resolveGroundPassLaunchSpeed,
   resolveTackleContact,
   SPRINT_KNOCK_ON_SPEED_MULT,
   stepActiveSkillMove,
@@ -388,7 +391,9 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
     expect(touches).toBeGreaterThanOrEqual(4);
     expect(touches).toBeLessThanOrEqual(9);
     expect(maxStep).toBeLessThan(0.008);
-    expect(maxDist).toBeLessThanOrEqual(DRIBBLE_HARD_GUARD);
+    // v12.35.0: no guard rail pulls the ball back; it simply never leaves his stride on a straight run
+    expect(maxDist).toBeLessThanOrEqual(DRIBBLE_LOOSE_RADIUS);
+    expect(sim.ball.ownerIdx).toBe(9);
   });
 
   it('8. a stopped or shielding carrier settles the ball on the front foot (<= 0.013) without swirling', () => {
@@ -396,18 +401,20 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
     const owner = placeCarrier(sim, 0.5, 0.5, 0, 0);
     owner.facingAngle = 0;
     const ball = sim.ball;
-    ball.x = 0.5 + 0.022;
-    ball.y = 0.5 + 0.006;
+    // v12.35.0: he can only settle a ball his foot actually reaches (<= DRIBBLE_CONTACT_REACH)
+    ball.x = 0.5 + 0.016;
+    ball.y = 0.5 + 0.005;
     ball.vx = 0;
     ball.vy = 0;
-    ball.dribbleControlAngle = Math.atan2(0.006, 0.022);
+    ball.dribbleControlAngle = Math.atan2(0.005, 0.016);
+    expect(Math.hypot(0.016, 0.005)).toBeLessThanOrEqual(DRIBBLE_CONTACT_REACH);
     let maxStep = 0;
     for (let step = 0; step < 120; step += 1) {
       const px = ball.x;
       const py = ball.y;
       stepCarrierBallControl(sim, ball, owner, 1 / 60);
       maxStep = Math.max(maxStep, Math.hypot(ball.x - px, ball.y - py));
-      expect(Math.hypot(ball.x - owner.x, ball.y - owner.y)).toBeLessThanOrEqual(DRIBBLE_SOFT_CLAMP + 1e-6);
+      expect(Math.hypot(ball.x - owner.x, ball.y - owner.y)).toBeLessThanOrEqual(DRIBBLE_CONTACT_REACH + 1e-6);
     }
     expect(Math.hypot(ball.x - owner.x, ball.y - owner.y)).toBeLessThanOrEqual(0.013);
     expect(maxStep).toBeLessThan(0.004);
@@ -417,21 +424,57 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
       stepCarrierBallControl(sim, ball, owner, 1 / 60);
     }
     expect(Math.hypot(ball.x - owner.x, ball.y - owner.y)).toBeLessThanOrEqual(0.013);
+
+    // A ball lying outside his reach is NOT pulled in: it stays where it is until he walks to it
+    const far = makeTestSim('v1231-no-pull');
+    const stander = placeCarrier(far, 0.5, 0.5, 0, 0);
+    far.ball.x = 0.5 + 0.03;
+    far.ball.y = 0.5;
+    far.ball.vx = 0;
+    far.ball.vy = 0;
+    for (let step = 0; step < 20; step += 1) stepCarrierBallControl(far, far.ball, stander, 1 / 60);
+    expect(far.ball.x).toBeCloseTo(0.53, 9);
+    expect(stander.x).toBe(0.5);
   });
 
-  it('9. passes: 0.026 foot reception, exponential ground easing, a far miss keeps rolling, a near miss opens a run-onto window, the first touch cushions', () => {
+  it('9. passes: 0.026 foot reception, real kick + grass drag, a far miss keeps rolling, a near miss opens a run-onto window, the first touch cushions', () => {
     expect(PASS_RECEPTION_RADIUS).toBe(0.026);
     expect(BALL_RESTITUTION).toBe(0.5);
 
-    // Exponential grass deceleration for ground passes, linear Bezier time for aerial balls
-    expect(easeFlightProgress('ground_pass', 0)).toBeCloseTo(0, 6);
-    expect(easeFlightProgress('ground_pass', 1)).toBeCloseTo(1, 6);
-    expect(easeFlightProgress('ground_pass', 0.5)).toBeGreaterThan(0.6);
-    const vStart = easeFlightProgress('ground_pass', 0.02) - easeFlightProgress('ground_pass', 0);
-    const vEnd = easeFlightProgress('ground_pass', 1) - easeFlightProgress('ground_pass', 0.98);
-    expect(vEnd / vStart).toBeGreaterThan(0.18);
-    expect(vEnd / vStart).toBeLessThan(0.3);
-    expect(easeFlightProgress('cross', 0.5)).toBeCloseTo(0.5, 6);
+    // v12.35.0: a ground pass is a real kick. Launch speed v0 = d * GRASS_DRAG + vEnd, then the grass
+    // alone slows it (exponential), so it reaches the receiver at a controllable 0.10..0.26
+    expect(resolveGroundPassLaunchSpeed(0.2, 0.14)).toBeCloseTo(0.2 * GRASS_DRAG + 0.14, 9);
+    {
+      const probe = makeTestSim('v1231-ground-kick');
+      probe.director = null;
+      probe.ball.ownerTeamIsHome = null;
+      probe.ball.ownerIdx = null;
+      probe.ball.x = 0.4;
+      probe.ball.y = 0.5;
+      probe.ball.z = 0;
+      launchBallFlight({
+        state: probe,
+        flightType: 'ground_pass',
+        fromX: 0.4,
+        fromY: 0.5,
+        toX: 0.6,
+        toY: 0.5,
+        targetTeamIsHome: null,
+        targetIdx: null,
+        passerIsHome: true,
+        passerIdx: 6,
+      });
+      const v0 = Math.hypot(probe.ball.vx, probe.ball.vy);
+      const T = probe.ball.flightDuration;
+      const vEnd = v0 * Math.exp(-GRASS_DRAG * T);
+      expect(vEnd).toBeGreaterThanOrEqual(PASS_END_SPEED_MIN - 1e-6);
+      expect(vEnd).toBeLessThanOrEqual(PASS_END_SPEED_MAX + 1e-6);
+      expect(v0).toBeCloseTo(resolveGroundPassLaunchSpeed(0.2, vEnd), 4);
+      // the predicted path is that same roll: half the time covers well over half the distance
+      expect(predictFlightPoint(probe.ball, 0).x).toBeCloseTo(0.4, 6);
+      expect(predictFlightPoint(probe.ball, 1).x).toBeCloseTo(0.6, 3);
+      expect(predictFlightPoint(probe.ball, 0.5).x).toBeGreaterThan(0.5);
+    }
 
     const runPass = (seed: string, receiverOffset: number) => {
       const sim = makeTestSim(seed);
@@ -445,6 +488,8 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
       receiver.y = 0.5;
       receiver.vx = 0;
       receiver.vy = 0;
+      // v12.35: a pass can no longer roll through a body, so the lane is cleared of opponents
+      for (const opp of sim.awayAgents) opp.y = opp.y < 0.5 ? 0.12 : 0.88;
       const ball = sim.ball;
       ball.ownerTeamIsHome = null;
       ball.ownerIdx = null;

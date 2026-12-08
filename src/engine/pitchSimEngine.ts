@@ -18,6 +18,7 @@ import type {
   SimVec2,
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
+import { advanceLocomotionAnimPhase } from './pitchSimTypes';
 import {
   applyGameStateUrgencyToDoctrine,
   buildBaseFormationCoords,
@@ -50,7 +51,9 @@ import {
   selectAndTrySkillMove,
   selectShotStyle,
   resolveTackleContact,
-  DRIBBLE_SOFT_CLAMP,
+  DRIBBLE_CONTACT_REACH,
+  PASS_SELF_CONTACT_GRACE_SEC,
+  recordBallTouch,
   FIRST_TOUCH_INCOMING_KEEP,
   FIRST_TOUCH_RECEIVER_KEEP,
   GHOST_KICK_RADIUS,
@@ -63,6 +66,7 @@ import {
   SKILL_MOVE_CATALOG,
   stepActiveSkillMove,
   stepBallPhysics,
+  showBroadcastBanner,
   triggerPitchCallout,
 } from './pitchSkillBallPhysics';
 import {
@@ -106,6 +110,16 @@ export {
 } from './pitchTacticalAiEngine';
 
 export const FIXED_DT = 1 / 60;
+/** v12.35 goal reveal: celebration run + team-mates arriving (was 1.55s). */
+export const GOAL_REVEAL_SEC = 2.35;
+/** v12.35 booking: the tackle cut before the whistle, and how long the referee holds the card up. */
+export const CARD_FOUL_CUT_SEC = 0.85;
+export const CARD_SHOW_SEC = 1.0;
+export const CARD_FLASH_SEC = 1.6;
+/** The booked player has to be this close to the ball carrier for the cut to start on its minute. */
+export const CARD_FOUL_START_RANGE = 0.3;
+/** After this many match minutes past the event the cut starts anyway. */
+export const CARD_FOUL_MAX_WAIT_MINUTES = 0.6;
 export const MAX_FRAME_DELTA = 0.05;
 /** A-Option: 1.20 sim seconds per match minute -> 1x ~2m05s (90m), 2x ~1m02s, 4x ~31s */
 export const SIM_SECONDS_PER_MATCH_MINUTE = 1.2;
@@ -559,6 +573,9 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       touchTimer: 0,
       receptionWindow: 0,
       interceptTriedMask: 0,
+      flightPath: [],
+      flightElapsed: 0,
+      ownedTime: 0,
       trail: [],
     },
     possessionIsHome: startHomePoss,
@@ -637,6 +654,11 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     throwInCooldown: 0,
     cornerCooldown: 0,
     freeKickCooldown: 0,
+    broadcastBanner: null,
+    cardFlash: null,
+    whistlePauseTimer: 0,
+    openPlayShot: null,
+    cardFoul: null,
     lastTeamBacklineXHome: 0.25,
     lastTeamBacklineXAway: 0.75,
     stats: {
@@ -703,6 +725,19 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       inFlightLineExits: 0,
       duelWinsHome: 0,
       duelWinsAway: 0,
+      woodworkRebounds: 0,
+      progressiveCarries: 0,
+      progressiveCarriesBySlotHome: Array.from({ length: 11 }, () => 0),
+      progressiveCarriesBySlotAway: Array.from({ length: 11 }, () => 0),
+      takeOnsBySlotHome: Array.from({ length: 11 }, () => 0),
+      takeOnsBySlotAway: Array.from({ length: 11 }, () => 0),
+      openPlayShotsBySlotHome: Array.from({ length: 11 }, () => 0),
+      openPlayShotsBySlotAway: Array.from({ length: 11 }, () => 0),
+      throughBallsToLiveRuns: 0,
+      throughBallsAttempted: 0,
+      broadcastBanners: 0,
+      cardCuts: 0,
+      whistleBeats: 0,
     },
   };
 
@@ -1112,7 +1147,7 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
     ballSpeed < 0.04 ||
     (stallOwner !== undefined &&
       Math.hypot(stallOwner.vx, stallOwner.vy) < 0.04 &&
-      Math.hypot(ball.x - stallOwner.x, ball.y - stallOwner.y) <= DRIBBLE_SOFT_CLAMP);
+      Math.hypot(ball.x - stallOwner.x, ball.y - stallOwner.y) <= DRIBBLE_CONTACT_REACH);
 
   // 1) Loose ball recovery (ownerIdx === null && flightProgress >= 1): physical first touch within 0.03, zero ghost magnet pass!
   if (ball.ownerIdx === null && ball.flightProgress >= 1) {
@@ -1162,9 +1197,18 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
       bestActualDist < LOOSE_BALL_CONTROL_RADIUS &&
       collector &&
       ball.z < 0.05 &&
-      !pendingReceiver
+      !pendingReceiver &&
+      // v12.35: a kicker cannot take his own kick straight back - it has to leave his foot first
+      !(
+        bestIsHome === ball.lastTouchTeamIsHome &&
+        bestIdx === ball.lastTouchIdx &&
+        ball.flightElapsed < PASS_SELF_CONTACT_GRACE_SEC &&
+        Math.hypot(ball.vx, ball.vy) > 0.1
+      )
     ) {
       ball.receptionWindow = 0;
+      ball.ownedTime = 0;
+      ball.flightPath = [];
       ball.passTargetTeamIsHome = null;
       ball.passTargetIdx = null;
       ball.passPattern = null;
@@ -1179,8 +1223,7 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
       state.looseBallStallTimer = 0;
       ball.ownerTeamIsHome = bestIsHome;
       ball.ownerIdx = bestIdx;
-      ball.lastTouchTeamIsHome = bestIsHome;
-      ball.lastTouchIdx = bestIdx;
+      recordBallTouch(ball, bestIsHome, bestIdx);
       ball.flightType = 'carry';
       ball.trail = [];
       state.possessionIsHome = bestIsHome;
@@ -1865,21 +1908,15 @@ function beginEarnWhistle(state: PitchSimState, dirCue: DirectorCueState, earned
   dirCue.earnPhase = 'whistle';
   dirCue.earnWhistleAt = dirCue.stageTimer;
   if (earnedOnPitch) state.stats.earnedSetPieces += 1;
-  const label =
-    dirCue.pattern === 'corner_kick'
-      ? '코너킥!'
-      : dirCue.pattern === 'penalty_kick'
-        ? '페널티킥 선언!'
-        : '프리킥!';
-  const at = dirCue.setPieceSpot ?? { x: state.ball.x, y: state.ball.y };
-  triggerPitchCallout(
+  // One ribbon + the referee's whistle beat (no floating text over the players)
+  showBroadcastBanner(
     state,
-    label,
-    clamp(at.x, 0.06, 0.94),
-    clamp(at.y, 0.08, 0.92),
+    dirCue.pattern === 'corner_kick'
+      ? 'corner_kick'
+      : dirCue.pattern === 'penalty_kick'
+        ? 'penalty_kick'
+        : 'free_kick',
     dirCue.isHomeAttack,
-    'none',
-    1.1,
   );
 }
 
@@ -1992,8 +2029,7 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
       state.stats.directorRecoverTackles += 1;
       ball.ownerTeamIsHome = isH;
       ball.ownerIdx = recIdx;
-      ball.lastTouchTeamIsHome = isH;
-      ball.lastTouchIdx = recIdx;
+      recordBallTouch(ball, isH, recIdx);
       ball.flightType = 'carry';
       state.possessionIsHome = isH;
       rec.carrierPhase = 'carry_space';
@@ -2101,6 +2137,229 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     // Referee had already blown for an earlier offence (rare: only after advantage ran out)
     beginEarnWhistle(state, dirCue, false);
   }
+}
+
+/**
+ * v12.35 goal celebration: the scorer wheels away toward the nearer corner, two team-mates chase him
+ * down and celebrate with him. Real running (steering), nobody is placed.
+ */
+function stepGoalCelebration(state: PitchSimState, dirCue: DirectorCueState, dt: number) {
+  const isH = dirCue.isHomeAttack;
+  const atkAgents = isH ? state.homeAgents : state.awayAgents;
+  const doctrine = isH ? state.homeDoctrine : state.awayDoctrine;
+  const scorer = atkAgents[dirCue.scorerIdx];
+  if (!scorer) return;
+  const running = dirCue.stageTimer < dirCue.stageDuration * 0.62;
+  if (running) {
+    applyAgentSteering({
+      agent: scorer,
+      targetX: atkX(isH, 0.9),
+      targetY: scorer.y < 0.5 ? 0.16 : 0.84,
+      sprintDemand: 0.82,
+      teammates: atkAgents,
+      doctrine,
+      dt,
+      skipSeparation: true,
+    });
+  } else {
+    scorer.vx *= Math.exp(-6 * dt);
+    scorer.vy *= Math.exp(-6 * dt);
+  }
+  const mates = dirCue.celebrateMateIdxs ?? [];
+  for (let k = 0; k < mates.length; k += 1) {
+    const mate = atkAgents[mates[k]];
+    if (!mate) continue;
+    const side = k === 0 ? -1 : 1;
+    const tx = clamp(scorer.x - (isH ? 1 : -1) * 0.022, 0.04, 0.96);
+    const ty = clamp(scorer.y + side * 0.02, 0.05, 0.95);
+    const gap = Math.hypot(tx - mate.x, ty - mate.y);
+    applyAgentSteering({
+      agent: mate,
+      targetX: tx,
+      targetY: ty,
+      sprintDemand: 0.95,
+      teammates: atkAgents,
+      doctrine,
+      dt,
+      skipSeparation: true,
+    });
+    if (gap < 0.03 && mate.spriteAction !== 'celebrate') {
+      setAgentPose(mate, 'celebrate', Math.max(0.3, dirCue.stageDuration - dirCue.stageTimer), 'none');
+    }
+  }
+}
+
+/** The booked player's on-pitch slot (outfield only), or -1 when he is not on the pitch. */
+function findBookedSlot(agents: PlayerAgentState[], playerId: string | undefined): number {
+  if (!playerId) return -1;
+  const found = agents.find((a) => a.profile.playerId === playerId && a.slotIndex !== 0);
+  return found ? found.slotIndex : -1;
+}
+
+/**
+ * v12.35 yellow-card events of the match engine are played on the pitch at their minute:
+ * tackle cut (<= 0.85s) -> whistle + `파울` ribbon -> card over the booked player + `옐로카드` ribbon
+ * -> free kick for the fouled side. The match record is never changed, only shown.
+ */
+function tryBeginCardFoul(state: PitchSimState): void {
+  if (state.director || state.restart || state.cardFoul || state.whistlePauseTimer > 0) return;
+  const due = state.scheduledEvents.find(
+    ({ key, event }) =>
+      event.type === 'yellow' &&
+      !state.handledEventKeys.has(key) &&
+      event.minute >= state.startMinute &&
+      event.minute <= state.endMinute &&
+      state.matchMinuteFloat >= event.minute - 0.25,
+  );
+  if (!due) return;
+  const isHome = due.event.teamId === state.homeTeamId;
+  const agents = isHome ? state.homeAgents : state.awayAgents;
+  const idx = findBookedSlot(agents, due.event.scorerId);
+  const playerName = due.event.scorerName ?? (idx >= 0 ? agents[idx].profile.name : '');
+  if (idx < 0) {
+    // He is no longer on the pitch (or is the keeper): the ribbon alone reports the booking
+    state.handledEventKeys.add(due.key);
+    showBroadcastBanner(state, 'yellow_card', isHome, { subtitle: playerName, whistle: false });
+    return;
+  }
+  const ball = state.ball;
+  const overdue = state.matchMinuteFloat >= due.event.minute + CARD_FOUL_MAX_WAIT_MINUTES;
+  const oppHasBall = ball.ownerTeamIsHome === !isHome && ball.ownerIdx !== null && ball.ownerIdx !== 0;
+  if (!overdue) {
+    if (!oppHasBall || state.activeSkillMove || state.activeDuel) return;
+    if (Math.hypot(agents[idx].x - ball.x, agents[idx].y - ball.y) > CARD_FOUL_START_RANGE) return;
+  }
+  state.handledEventKeys.add(due.key);
+  state.cardFoul = {
+    key: due.key,
+    isHome,
+    idx,
+    color: 'yellow',
+    timer: 0,
+    duration: CARD_FOUL_CUT_SEC,
+    whistled: false,
+    carded: false,
+    fouledIdx: -1,
+    playerName,
+  };
+}
+
+/** Tackle cut of a booking: the booked player goes in on the man with the ball; contact = whistle. */
+function stepCardFoulCut(state: PitchSimState, dt: number): void {
+  const cf = state.cardFoul;
+  if (!cf || cf.whistled) return;
+  if (state.director || state.restart) {
+    // A highlight / restart took over first: the booking is reported by the ribbon alone
+    state.cardFoul = null;
+    showBroadcastBanner(state, 'yellow_card', cf.isHome, { subtitle: cf.playerName, whistle: false });
+    return;
+  }
+  const agents = cf.isHome ? state.homeAgents : state.awayAgents;
+  const opps = cf.isHome ? state.awayAgents : state.homeAgents;
+  const fouler = agents[cf.idx];
+  const ball = state.ball;
+  cf.timer += dt;
+  // The man he fouls: the opponent on the ball, else the opponent nearest to him
+  let victim: PlayerAgentState | null =
+    ball.ownerTeamIsHome === !cf.isHome && ball.ownerIdx !== null && ball.ownerIdx !== 0
+      ? opps[ball.ownerIdx]
+      : null;
+  if (!victim) {
+    let best = 9;
+    for (let i = 1; i < opps.length; i += 1) {
+      const d = Math.hypot(opps[i].x - fouler.x, opps[i].y - fouler.y);
+      if (d < best) {
+        best = d;
+        victim = opps[i];
+      }
+    }
+  }
+  if (!victim) {
+    state.cardFoul = null;
+    return;
+  }
+  const gap = Math.hypot(victim.x - fouler.x, victim.y - fouler.y);
+  if (gap > 0.03 && cf.timer < cf.duration) {
+    applyContactLunge(fouler, victim.x, victim.y, BLOCK_LUNGE_SPEED * 0.7, dt);
+    if (gap < 0.07 && fouler.spriteAction !== 'slide_tackle') {
+      setAgentPose(fouler, 'slide_tackle', 0.5, 'duel_spark');
+    }
+    return;
+  }
+  // Contact (or the cut ran out next to him): whistle
+  cf.whistled = true;
+  cf.timer = 0;
+  cf.fouledIdx = victim.slotIndex;
+  setAgentPose(fouler, 'slide_tackle', 0.45, 'duel_spark');
+  setAgentPose(victim, 'duel_clash', 0.6, 'duel_spark');
+  const kx = victim.x - fouler.x;
+  const ky = victim.y - fouler.y;
+  const kd = Math.max(1e-5, Math.hypot(kx, ky));
+  victim.vx = (kx / kd) * 0.06;
+  victim.vy = (ky / kd) * 0.06;
+  state.impactRing = { x: victim.x, y: victim.y, alpha: 1, color: '#f87171' };
+  state.activeDuel = null;
+  state.activeSkillMove = null;
+  showBroadcastBanner(state, 'foul', !cf.isHome, { subtitle: cf.playerName });
+}
+
+/** After the whistle: the card comes out, is held up, then the fouled side takes the free kick. */
+function stepCardFoulAftermath(state: PitchSimState, dt: number): void {
+  const cf = state.cardFoul;
+  if (!cf || !cf.whistled) return;
+  cf.timer += dt;
+  if (!cf.carded) {
+    if (state.whistlePauseTimer > 0) return;
+    cf.carded = true;
+    cf.timer = 0;
+    state.cardFlash = {
+      isHome: cf.isHome,
+      idx: cf.idx,
+      color: cf.color,
+      ttl: CARD_FLASH_SEC,
+      maxTtl: CARD_FLASH_SEC,
+    };
+    showBroadcastBanner(state, cf.color === 'red' ? 'red_card' : 'yellow_card', cf.isHome, {
+      subtitle: cf.playerName,
+      whistle: false,
+    });
+    state.whistlePauseTimer = Math.max(state.whistlePauseTimer, CARD_SHOW_SEC);
+    state.stats.cardCuts += 1;
+    return;
+  }
+  if (cf.timer < CARD_SHOW_SEC) return;
+  state.cardFoul = null;
+  if (!state.director && !state.restart && cf.fouledIdx > 0) {
+    state.freeKickCooldown = 0;
+    beginOpenPlayFreeKick(state, !cf.isHome, cf.fouledIdx, cf.idx);
+  }
+}
+
+/** Referee's whistle beat: play is held, every player eases to a stop over a breath. */
+function stepWhistleBeat(state: PitchSimState, dt: number): void {
+  const decay = Math.exp(-7 * dt);
+  for (const agents of [state.homeAgents, state.awayAgents]) {
+    for (let i = 0; i < agents.length; i += 1) {
+      const a = agents[i];
+      a.prevX = a.x;
+      a.prevY = a.y;
+      a.vx *= decay;
+      a.vy *= decay;
+      const step = Math.hypot(a.vx, a.vy) * dt;
+      if (step < 1e-6) {
+        a.vx = 0;
+        a.vy = 0;
+        continue;
+      }
+      a.x = clamp(a.x + a.vx * dt, 0.02, 0.98);
+      a.y = clamp(a.y + a.vy * dt, 0.02, 0.98);
+      a.animPhase = advanceLocomotionAnimPhase(a.animPhase, a.spriteAction, step, dt);
+    }
+  }
+  const b = state.ball;
+  b.prevX = b.x;
+  b.prevY = b.y;
+  b.prevZ = b.z;
 }
 
 function stepDirectorCue(state: PitchSimState, dt: number) {
@@ -2345,8 +2604,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         }
         state.ball.ownerTeamIsHome = isH;
         state.ball.ownerIdx = recoverIdx;
-        state.ball.lastTouchTeamIsHome = isH;
-        state.ball.lastTouchIdx = recoverIdx;
+        recordBallTouch(state.ball, isH, recoverIdx);
         state.ball.flightType = 'carry';
         state.ball.passTargetTeamIsHome = null;
         state.ball.passTargetIdx = null;
@@ -2387,8 +2645,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         ) {
           state.ball.ownerTeamIsHome = isH;
           state.ball.ownerIdx = receiverIdx;
-          state.ball.lastTouchTeamIsHome = isH;
-          state.ball.lastTouchIdx = receiverIdx;
+          recordBallTouch(state.ball, isH, receiverIdx);
           state.ball.flightType = 'carry';
           dirCue.approachPassSent = true;
           dirCue.approachPhase = 'carry_ready';
@@ -2528,8 +2785,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       if (!receivedByActor && ballNearActor) {
         state.ball.ownerTeamIsHome = isH;
         state.ball.ownerIdx = receiverIdx;
-        state.ball.lastTouchTeamIsHome = isH;
-        state.ball.lastTouchIdx = receiverIdx;
+        recordBallTouch(state.ball, isH, receiverIdx);
         state.ball.flightType = 'carry';
         receiver.carrierPhase = 'carry_space';
       }
@@ -3427,8 +3683,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         if (!ballWithScorer && ballNearScorer) {
           state.ball.ownerTeamIsHome = isH;
           state.ball.ownerIdx = scorer.slotIndex;
-          state.ball.lastTouchTeamIsHome = isH;
-          state.ball.lastTouchIdx = scorer.slotIndex;
+          recordBallTouch(state.ball, isH, scorer.slotIndex);
           state.ball.flightType = 'carry';
           scorer.carrierPhase = 'carry_space';
         }
@@ -3563,14 +3818,22 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       // Exact impact frame -> REVEAL outcome (zero premature spoilers!)
       dirCue.stage = 'reveal';
       dirCue.stageTimer = 0;
-      dirCue.stageDuration = dirCue.outcome === 'var_offside' ? 1.85 : 1.55;
+      dirCue.stageDuration =
+        dirCue.outcome === 'var_offside' ? 1.85 : dirCue.outcome === 'goal' ? GOAL_REVEAL_SEC : 1.55;
       dirCue.revealed = true;
       state.revealedEventKeys.add(dirCue.key);
       state.localPaceMult = 1.0;
 
       if (dirCue.outcome === 'goal') {
         if (scorer) {
-          setAgentPose(scorer, 'celebrate', 1.5, 'none');
+          setAgentPose(scorer, 'celebrate', GOAL_REVEAL_SEC - 0.15, 'none');
+          // The two nearest outfield team-mates run over to him
+          dirCue.celebrateMateIdxs = atkAgents
+            .filter((a) => a.slotIndex !== 0 && a.slotIndex !== scorer.slotIndex)
+            .map((a) => ({ idx: a.slotIndex, d: Math.hypot(a.x - scorer.x, a.y - scorer.y) }))
+            .sort((a, b) => a.d - b.d || a.idx - b.idx)
+            .slice(0, 2)
+            .map((m) => m.idx);
         }
         if (isH) state.homeGoalsLive += 1;
         else state.awayGoalsLive += 1;
@@ -3702,6 +3965,9 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
   }
 
   if (dirCue.stage === 'reveal') {
+    if (dirCue.outcome === 'goal' && dirCue.stageTimer < dirCue.stageDuration) {
+      stepGoalCelebration(state, dirCue, dt);
+    }
     if (dirCue.stageTimer >= dirCue.stageDuration) {
       // Hand cleanly back to autonomous play (conceding team restarts from center on goal!)
       const wasGoal = dirCue.outcome === 'goal';
@@ -3762,8 +4028,7 @@ function ensureDirectorActorBallControl(
   ) {
     state.ball.ownerTeamIsHome = isH;
     state.ball.ownerIdx = actor.slotIndex;
-    state.ball.lastTouchTeamIsHome = isH;
-    state.ball.lastTouchIdx = actor.slotIndex;
+    recordBallTouch(state.ball, isH, actor.slotIndex);
     state.ball.flightType = 'carry';
     state.possessionIsHome = isH;
     actor.carrierPhase = 'carry_space';
@@ -3835,8 +4100,7 @@ function ensureDirectorActorBallControl(
     state.stats.directorRecoverTackles += 1;
     state.ball.ownerTeamIsHome = isH;
     state.ball.ownerIdx = actor.slotIndex;
-    state.ball.lastTouchTeamIsHome = isH;
-    state.ball.lastTouchIdx = actor.slotIndex;
+    recordBallTouch(state.ball, isH, actor.slotIndex);
     state.ball.flightType = 'carry';
     state.possessionIsHome = isH;
     actor.carrierPhase = 'carry_space';
@@ -3970,8 +4234,7 @@ function triggerDirectorShot(
       state.stats.directorRecoverTackles += 1;
       state.ball.ownerTeamIsHome = isH;
       state.ball.ownerIdx = scorer.slotIndex;
-      state.ball.lastTouchTeamIsHome = isH;
-      state.ball.lastTouchIdx = scorer.slotIndex;
+      recordBallTouch(state.ball, isH, scorer.slotIndex);
       state.ball.flightType = 'carry';
       state.possessionIsHome = isH;
       scorer.carrierPhase = 'carry_space';
@@ -4226,15 +4489,6 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
       alpha: 0.9,
       color: '#38bdf8',
     };
-    triggerPitchCallout(
-      state,
-      '몸싸움 돌파!',
-      carrier.x,
-      carrier.y,
-      duel.carrierIsHome,
-      'duel_spark',
-      1.05,
-    );
     state.carrierDecisionDelay = Math.max(
       state.carrierDecisionDelay,
       state.carrierHoldTimer + 0.14,
@@ -4284,15 +4538,6 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
       alpha: 0.92,
       color: '#f97316',
     };
-    triggerPitchCallout(
-      state,
-      '강한 태클!',
-      defender.x,
-      defender.y,
-      defIsHome,
-      'duel_spark',
-      1.05,
-    );
   }
   state.activeDuel = null;
 }
@@ -4327,6 +4572,21 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   if (state.activeCallout) {
     state.activeCallout.ttl -= dt;
     if (state.activeCallout.ttl <= 0) state.activeCallout = null;
+  }
+  if (state.broadcastBanner) {
+    state.broadcastBanner.ttl -= dt;
+    if (state.broadcastBanner.ttl <= 0) state.broadcastBanner = null;
+  }
+  if (state.cardFlash) {
+    state.cardFlash.ttl -= dt;
+    if (state.cardFlash.ttl <= 0) state.cardFlash = null;
+  }
+  // v12.35 referee's whistle: play (and the match clock) is held for a breath, then goes on
+  stepCardFoulAftermath(state, dt);
+  if (state.whistlePauseTimer > 0) {
+    state.whistlePauseTimer = Math.max(0, state.whistlePauseTimer - dt);
+    stepWhistleBeat(state, dt);
+    return;
   }
   if (state.homeSkillTeamCooldown > 0) {
     state.homeSkillTeamCooldown = Math.max(0, state.homeSkillTeamCooldown - effDt);
@@ -4388,7 +4648,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
 
   // Trigger upcoming matchEngine highlight smoothly ~1.25 minutes ahead
   // (an open-play restart in progress is finished first: Director and restarts never overlap)
-  if (!state.director && !state.restart) {
+  if (!state.director && !state.restart && !state.cardFoul) {
     const upcoming = state.scheduledEvents.find(
       ({ key, event }) =>
         isDirectorRelevantEvent(state, key, event) &&
@@ -4705,6 +4965,10 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     effDt,
     territorialShiftX,
   });
+
+  // v12.35 bookings of the match record are played out on the pitch at their minute
+  tryBeginCardFoul(state);
+  stepCardFoulCut(state, effDt);
 
   // Sync live 2D possession / shots / SOT / saves / xG with pitch state
   updateLiveMetrics(state, effDt, false);

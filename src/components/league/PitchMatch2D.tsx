@@ -18,8 +18,11 @@ import {
   PITCH_BALL_FRAME_COUNT,
   resolvePixelBallStreakSteps,
   drawBakedPitchSpriteFrame,
+  drawBroadcastRibbon,
   drawPitchFootIndicator,
+  drawPixelCardFlash,
   formatPitchPlayerShortName,
+  isBroadcastBannerCoveredByDirector,
   PITCH_SPRITE_CELL_H,
   PITCH_SPRITE_CELL_W,
   PITCH_SPRITE_CENTER_X,
@@ -27,11 +30,25 @@ import {
   PITCH_SPRITE_HEAD_TOP_Y,
   PitchFxPool,
   PitchSpriteSheetCache,
+  BROADCAST_BANNER_HEIGHT,
+  CARD_FLASH_H,
   resolveAgentSpriteFrame,
+  resolveBroadcastBannerAlpha,
+  resolveBroadcastBannerVisual,
+  resolveCardFlashAlpha,
+  resolveCardFlashScale,
+  resolveHighlightOutcomeCaption,
   resolveMatchKitColors,
   resolvePitchRoleBadgeStyle,
   resolveShotImpactFxBurst,
+  resolveUserCarrierPointerColor,
+  resolveUserTeamMarkPalette,
+  USER_CARRIER_POINTER_H,
+  USER_CARRIER_POINTER_OUTLINE,
+  USER_CARRIER_POINTER_OUTLINE_WIDTH,
   USER_CARRIER_POINTER_ROWS,
+  USER_CARRIER_POINTER_W,
+  USER_PASS_TARGET_HINT_ROWS,
 } from '../../engine/pitchPixelSprites';
 import {
   applyStadiumLightingPass,
@@ -53,6 +70,7 @@ import {
 import type {
   OffBallIntentId,
   PitchFinalTheme,
+  PitchBroadcastBanner,
   PitchFxCueId,
   PitchSimLiveMetrics,
   PitchSimState,
@@ -171,29 +189,51 @@ export interface PitchMatch2DProps {
   onHighlightActiveChange?: (active: boolean, activeEventMinute?: number | null) => void;
   onLiveMetricsChange?: (metrics: PitchSimLiveMetrics) => void;
   onHalfComplete?: () => void;
-  /** Which side the user manages (bold foot rings + ▼ carrier pointer). */
+  /** Which side the user manages (sky aura + double foot ring, carrier pointer, pass hint, 내 팀 badge). */
   userSide?: 'home' | 'away' | null;
 }
 
 const PATTERN_BADGE_LABELS: Record<HighlightPatternId, string> = {
-  wing_cross_header: '측면 크로스 & 헤더',
-  cutback_finish: '엔드라인 컷백',
+  wing_cross_header: '측면 크로스 헤더',
+  cutback_finish: '컷백 마무리',
   through_ball_1v1: '스루패스 침투',
   cut_inside_curler: '컷인 감아차기',
   corner_kick: '코너킥',
   direct_free_kick: '직접 프리킥',
   high_press_counter: '전방 압박 역습',
-  u_buildup_switch: '반대전환 빌드업',
+  u_buildup_switch: '반대 전환 공격',
   rebound_finish: '세컨볼 마무리',
   penalty_kick: '페널티킥',
 };
 
 const ROUTE_BADGE_LABELS: Partial<Record<AttackRouteId, string>> = {
-  solo_dribble: '원맨 드리블 돌파',
-  long_range_cannon: '중거리 슈팅',
-  tiki_taka_triangle: '삼자 패스 연계',
+  solo_dribble: '단독 드리블 돌파',
+  long_range_cannon: '중거리 슛',
+  tiki_taka_triangle: '삼각 패스 연계',
   low_block_counter: '선수비 후역습',
 };
+
+/** v12.35: the kit actually worn on the pitch (shirt over shorts) next to a club name. */
+function HeaderKitSwatch({ shirt, shorts }: { readonly shirt: string; readonly shorts: string }) {
+  return (
+    <span
+      className="shrink-0 inline-flex flex-col overflow-hidden rounded-sm border border-slate-400/55"
+      title="경기장 유니폼"
+    >
+      <span className="block h-[7px] w-2.5" style={{ backgroundColor: shirt }} />
+      <span className="block h-[4px] w-2.5" style={{ backgroundColor: shorts }} />
+    </span>
+  );
+}
+
+/** v12.35: sky-cyan badge matching the on-pitch foot ring of the user's side. */
+function HeaderUserTeamBadge() {
+  return (
+    <span className="shrink-0 whitespace-nowrap rounded border border-sky-300/70 bg-sky-500/25 px-1 text-[8px] sm:text-[9px] font-black leading-[13px] text-sky-100">
+      내 팀
+    </span>
+  );
+}
 
 function hexToRgb(hex: string): [number, number, number] {
   const clean = hex.replace('#', '');
@@ -353,7 +393,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const accumulatorRef = useRef<number>(0);
   const playerLookupRef = useRef<Map<string, Player>>(new Map());
 
-  // v12.33: header dots show the kit actually worn on the pitch (after the clash guard)
+  // Header swatches show the kit actually worn on the pitch (same clash-guard result the canvas uses)
   const headerKits = resolveMatchKitColors(
     homeClub.primaryColor,
     homeClub.secondaryColor,
@@ -1882,9 +1922,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       varLinePxX: number | null,
       varLineTopPxY: number,
       varLineBotPxY: number,
-    ) => {
+      hideSetupPill: boolean,
+    ): number => {
+      // Returns the bottom Y of the pill drawn in the top slot (0 when the slot is free)
       const dirCue = sim.director;
-      if (!dirCue) return;
+      if (!dirCue) return 0;
+      let topSlotBottom = 0;
       const patternLabel =
         ROUTE_BADGE_LABELS[dirCue.attackRoute] ||
         PATTERN_BADGE_LABELS[dirCue.pattern];
@@ -1983,18 +2026,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             bctx.restore();
           }
         } else {
-          const pillText =
-            dirCue.outcome === 'save'
-              ? dirCue.pattern === 'penalty_kick'
-                ? 'PK 슈퍼 세이브'
-                : `슈퍼 세이브 · ${patternLabel}`
-              : dirCue.outcome === 'woodwork'
-                ? `골대 강타 · ${patternLabel}`
-                : dirCue.outcome === 'blocked'
-                  ? `수비 육탄 블록 · ${patternLabel}`
-                  : dirCue.pattern === 'penalty_kick'
-                    ? 'PK 실축'
-                    : `간발의 빗나감 · ${patternLabel}`;
+          // v12.35: commentary order - the shot first, then what happened to it
+          const pillText = resolveHighlightOutcomeCaption(
+            dirCue.outcome,
+            dirCue.pattern,
+            dirCue.attackRoute,
+            dirCue.shotStyle,
+          );
           const pillBorder =
             dirCue.outcome === 'save'
               ? '#38bdf8'
@@ -2032,8 +2070,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           bctx.textBaseline = 'middle';
           bctx.fillText(pillText, viewW / 2, bTop + bh / 2 + 0.5);
           bctx.restore();
+          topSlotBottom = bTop + bh;
         }
-      } else if (dirCue.stage === 'set_piece_setup' || dirCue.stage === 'shot_flight') {
+      } else if (
+        (dirCue.stage === 'set_piece_setup' && !hideSetupPill) ||
+        dirCue.stage === 'shot_flight'
+      ) {
         bctx.save();
         const bw = Math.min(viewW * 0.76, 250);
         const bh = 24;
@@ -2056,7 +2098,74 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         bctx.textBaseline = 'middle';
         bctx.fillText(`${teamShort} · ${patternLabel}`, viewW / 2, bTop + bh / 2 + 0.5);
         bctx.restore();
+        topSlotBottom = bTop + bh;
       }
+      return topSlotBottom;
+    };
+
+    // v12.35 TV ribbon (restart / foul / card): screen-space, one slot per banner instance.
+    // Top slot under the score bar by default; it drops to the bottom slot above the radar
+    // whenever the ball is (or moves) under the top slot, so it never covers the ball.
+    let ribbonSig = '';
+    let ribbonPrevTtl = 0;
+    let ribbonSlot: 'top' | 'bottom' = 'top';
+    const resolveRibbonSig = (banner: PitchBroadcastBanner): string =>
+      `${banner.kind}|${banner.title}|${banner.subtitle ?? ''}|${banner.teamIsHome ? 'h' : 'a'}|${banner.maxTtl}`;
+    const isRibbonVisible = (sim: PitchSimState): boolean => {
+      const banner = sim.broadcastBanner;
+      return Boolean(banner && banner.ttl > 0 && !isBroadcastBannerCoveredByDirector(banner.kind));
+    };
+    const drawBroadcastRibbonHud = (
+      rctx: CanvasRenderingContext2D,
+      viewW: number,
+      sim: PitchSimState,
+      hClub: Club,
+      aClub: Club,
+      homeShirt: string,
+      awayShirt: string,
+      topSlotY: number,
+      bottomSlotY: number,
+      ballScreenX: number,
+      ballScreenY: number,
+      curSpeed: 1 | 2 | 4,
+    ) => {
+      const banner = sim.broadcastBanner;
+      if (!banner || !isRibbonVisible(sim)) {
+        ribbonSig = '';
+        ribbonPrevTtl = 0;
+        return;
+      }
+      const ribbonH = BROADCAST_BANNER_HEIGHT;
+      const ballNearSlot = (slotY: number, margin: number): boolean =>
+        ballScreenY >= slotY - margin &&
+        ballScreenY <= slotY + ribbonH + margin &&
+        Math.abs(ballScreenX - viewW / 2) <= 132;
+      const nextSig = resolveRibbonSig(banner);
+      if (nextSig !== ribbonSig || banner.ttl > ribbonPrevTtl + 0.05) {
+        ribbonSig = nextSig;
+        ribbonSlot = ballNearSlot(topSlotY, 26) ? 'bottom' : 'top';
+      } else if (ballNearSlot(ribbonSlot === 'top' ? topSlotY : bottomSlotY, 12)) {
+        ribbonSlot = ribbonSlot === 'top' ? 'bottom' : 'top';
+      }
+      ribbonPrevTtl = banner.ttl;
+      // 4x: drawn static (no fade, no slide); 1x / 2x: quick fade-in with a short slide
+      const fade = curSpeed === 4 ? 1 : resolveBroadcastBannerAlpha(banner.ttl, banner.maxTtl);
+      const visual = resolveBroadcastBannerVisual(
+        banner,
+        banner.teamIsHome ? hClub.shortName : aClub.shortName,
+      );
+      drawBroadcastRibbon(rctx, {
+        visual,
+        teamColor: banner.teamIsHome ? homeShirt : awayShirt,
+        centerX: viewW / 2,
+        top: ribbonSlot === 'top' ? topSlotY : bottomSlotY,
+        maxWidth: viewW - 16,
+        alpha: fade,
+        slideX:
+          curSpeed === 4 || banner.maxTtl - banner.ttl > 0.2
+            ? 0
+            : Math.round((1 - Math.min(1, (banner.maxTtl - banner.ttl) / 0.12)) * -8),
+      });
     };
 
     const renderFrame = (now: number) => {
@@ -2861,6 +2970,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           roleStyle: ReturnType<typeof resolvePitchRoleBadgeStyle> | null;
           isUserTeam: boolean | undefined;
         }[] = [];
+        // v12.35: one sky-cyan (or gold-white fallback) palette marks every user-team element
+        const userMarkPalette =
+          curUserSide === null
+            ? null
+            : resolveUserTeamMarkPalette(curUserSide === 'home' ? homeFill : awayFill);
+        const userPointerFill =
+          curUserSide === null
+            ? null
+            : resolveUserCarrierPointerColor(curUserSide === 'home' ? homeFill : awayFill);
         const NAME_PILL_BOX_W = 88;
         const NAME_PILL_BOX_H = 26;
         const namePillBoxOverlaps = (cx: number, top: number): boolean => {
@@ -2917,7 +3035,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const hasRoleDot = Boolean(
             !options.isFocal && options.roleStyle && options.roleStyle.category !== 'default',
           );
-          const kitBarW = 3;
+          const isUserPill = options.isUserTeam === true && userMarkPalette !== null;
+          const kitBarW = isUserPill ? 4 : 3;
           const extraW = (hasRoleDot ? 15 : 8) + kitBarW;
           const pillW = Math.round(ctx.measureText(text).width + extraW);
           const pillH = 13;
@@ -2928,32 +3047,31 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.fillStyle = options.isFocal
             ? 'rgba(20, 15, 6, 0.84)'
             : 'rgba(9, 13, 22, 0.76)';
-          // v12.33: user team = bright emerald border, opponent = muted slate border
+          // v12.35: user team = bright sky border, opponent = calm dark slate border
           ctx.strokeStyle = options.isFocal
             ? 'rgba(251, 191, 36, 0.90)'
-            : options.isUserTeam === true
-              ? 'rgba(52, 211, 153, 0.92)'
+            : isUserPill && userMarkPalette
+              ? userMarkPalette.inner
               : options.isUserTeam === false
-                ? 'rgba(100, 116, 139, 0.38)'
+                ? 'rgba(71, 85, 105, 0.42)'
                 : options.roleStyle && options.roleStyle.category !== 'default'
                   ? options.roleStyle.borderColor
                   : options.isCarrier
                     ? 'rgba(248, 250, 252, 0.62)'
                     : 'rgba(148, 163, 184, 0.42)';
-          ctx.lineWidth =
-            options.isUserTeam === true ? 1.3 : options.isCarrier || options.isFocal ? 1.15 : 1;
+          ctx.lineWidth = isUserPill ? 1.4 : options.isCarrier || options.isFocal ? 1.15 : 1;
           ctx.beginPath();
           ctx.roundRect(pillX, ty, pillW, pillH, 3);
           ctx.fill();
           ctx.stroke();
 
-          // 3px on-pitch shirt colour bar on the pill's left edge (team at a glance);
-          // the user's team gets a bright emerald bar with a kit-coloured core.
-          if (options.isUserTeam === true) {
-            ctx.fillStyle = '#34d399';
+          // On-pitch shirt colour bar on the pill's left edge (team at a glance);
+          // the user's team gets a bold 4px sky strip with a kit-coloured core.
+          if (isUserPill && userMarkPalette) {
+            ctx.fillStyle = userMarkPalette.inner;
             ctx.fillRect(pillX + 1, ty + 1, kitBarW, pillH - 2);
             ctx.fillStyle = options.kitColor;
-            ctx.fillRect(pillX + 2, ty + 3, 1, pillH - 6);
+            ctx.fillRect(pillX + 2, ty + 3, 2, pillH - 6);
           } else {
             ctx.fillStyle = options.kitColor;
             ctx.globalAlpha = options.isUserTeam === false ? 0.7 : 1;
@@ -2972,12 +3090,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ctx.lineTo(dxDot - 2.4, midPillY);
             ctx.closePath();
             ctx.fill();
-            ctx.fillStyle = '#f8fafc';
+            ctx.fillStyle = options.isUserTeam === false ? '#cbd5e1' : '#f8fafc';
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
             ctx.fillText(text, pillX + 11 + kitBarW, midPillY);
           } else {
-            ctx.fillStyle = options.isFocal ? '#fef08a' : '#f8fafc';
+            ctx.fillStyle = options.isFocal
+              ? '#fef08a'
+              : options.isUserTeam === false
+                ? '#cbd5e1'
+                : '#f8fafc';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(text, tx + kitBarW * 0.5, midPillY);
@@ -2985,7 +3107,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.restore();
         };
 
-        // v12.33: bouncing 7x5 emerald-gold pixel pointer above the user's ball carrier's head
+        // v12.35: large 10x7 pixel inverted triangle (gold, bold navy outline, soft bounce)
+        // above the head of the user's ball carrier
+        const resolveHeadTopScreenY = (fy: number, headDy: number): number =>
+          Math.round(
+            fy - (PITCH_SPRITE_FOOT_Y - (PITCH_SPRITE_HEAD_TOP_Y + headDy)) * agentSpriteScale,
+          );
         const drawUserCarrierPointer = (
           fx: number,
           fy: number,
@@ -2993,29 +3120,65 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           headDy: number,
         ) => {
           const u = Math.max(1, Math.round(proj.pixelScale));
-          const bob = Math.round(Math.abs(Math.sin(sim.simTime * 5.4)) * u * 1.6);
-          const headTopY =
-            fy - (PITCH_SPRITE_FOOT_Y - (PITCH_SPRITE_HEAD_TOP_Y + headDy)) * agentSpriteScale;
-          const tipY = Math.round(headTopY) - 3 * u - bob;
+          const bob =
+            curSpeed === 4 ? 0 : Math.round((0.5 + 0.5 * Math.sin(sim.simTime * 5.2)) * u * 2);
+          const tipY = resolveHeadTopScreenY(fy, headDy) - 3 * u - bob;
           const rows = USER_CARRIER_POINTER_ROWS;
+          const left =
+            Math.round(fx + headDx * agentSpriteScale) -
+            Math.floor((USER_CARRIER_POINTER_W * u) / 2);
+          const top = tipY - USER_CARRIER_POINTER_H * u;
+          const o = USER_CARRIER_POINTER_OUTLINE_WIDTH * u;
+          ctx.save();
+          // Bold outline: every row grown by the outline width, then the fill on top
+          ctx.fillStyle = USER_CARRIER_POINTER_OUTLINE;
+          for (let r = 0; r < rows.length; r += 1) {
+            const w = rows[r];
+            const rowX = left + ((USER_CARRIER_POINTER_W - w) / 2) * u;
+            ctx.fillRect(rowX - o, top + r * u - o, w * u + o * 2, u + o * 2);
+          }
+          ctx.fillStyle = userPointerFill ?? '#fde047';
+          for (let r = 0; r < rows.length; r += 1) {
+            const w = rows[r];
+            const rowX = left + ((USER_CARRIER_POINTER_W - w) / 2) * u;
+            ctx.fillRect(rowX, top + r * u, w * u, u);
+          }
+          // One-row top sheen keeps the marker readable on pale kits and bright turf
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+          ctx.fillRect(left + u, top, (USER_CARRIER_POINTER_W - 2) * u, u);
+          ctx.restore();
+        };
+
+        // v12.35: small hollow triangle over the user-team receiver of a pass in flight
+        const drawUserPassTargetHint = (
+          fx: number,
+          fy: number,
+          headDx: number,
+          headDy: number,
+        ) => {
+          const u = Math.max(1, Math.round(proj.pixelScale));
+          const rows = USER_PASS_TARGET_HINT_ROWS;
           const cols = rows[0];
+          const tipY = resolveHeadTopScreenY(fy, headDy) - 3 * u;
           const left = Math.round(fx + headDx * agentSpriteScale) - Math.floor((cols * u) / 2);
           const top = tipY - rows.length * u;
           ctx.save();
-          // 1px dark outline around every row (drawn first, then the fill)
-          ctx.fillStyle = '#1e1a26';
-          ctx.fillRect(left - u, top - u, (cols + 2) * u, u);
-          for (let r = 0; r < rows.length; r += 1) {
-            const w = rows[r];
-            const rowX = left + ((cols - w) / 2) * u;
-            ctx.fillRect(rowX - u, top + r * u, (w + 2) * u, u);
-          }
-          ctx.fillRect(left + Math.floor(cols / 2) * u, top + rows.length * u, u, u);
-          for (let r = 0; r < rows.length; r += 1) {
-            const w = rows[r];
-            const rowX = left + ((cols - w) / 2) * u;
-            ctx.fillStyle = r === 0 ? '#fde047' : r === 1 ? '#a3e635' : '#34d399';
-            ctx.fillRect(rowX, top + r * u, w * u, u);
+          for (let passIdx = 0; passIdx < 2; passIdx += 1) {
+            // pass 0: dark drop outline one pixel lower, pass 1: translucent coloured outline
+            const dy = passIdx === 0 ? u : 0;
+            ctx.globalAlpha = passIdx === 0 ? 0.5 : 0.82;
+            ctx.fillStyle = passIdx === 0 ? USER_CARRIER_POINTER_OUTLINE : userPointerFill ?? '#fde047';
+            for (let r = 0; r < rows.length; r += 1) {
+              const w = rows[r];
+              const rowX = left + ((cols - w) / 2) * u;
+              const rowY = top + r * u + dy;
+              if (r === 0 || w <= 2) {
+                ctx.fillRect(rowX, rowY, w * u, u);
+              } else {
+                ctx.fillRect(rowX, rowY, u, u);
+                ctx.fillRect(rowX + (w - 1) * u, rowY, u, u);
+              }
+            }
           }
           ctx.restore();
         };
@@ -3024,6 +3187,23 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
         let userCarrierPointer: { fx: number; fy: number; headDx: number; headDy: number } | null =
           null;
+        let userPassTargetHint: { fx: number; fy: number; headDx: number; headDy: number } | null =
+          null;
+        let cardFlashAnchor: {
+          fx: number;
+          fy: number;
+          headDx: number;
+          headDy: number;
+          hasPointer: boolean;
+        } | null = null;
+        const passInFlight =
+          curSpeed !== 4 &&
+          sim.ball.ownerIdx === null &&
+          sim.ball.flightProgress < 1 &&
+          sim.ball.flightType !== 'shot' &&
+          sim.ball.passTargetTeamIsHome !== null &&
+          sim.ball.passTargetIdx !== null;
+        const cardFlash = sim.cardFlash && sim.cardFlash.ttl > 0 ? sim.cardFlash : null;
         for (let sIdx = 0; sIdx < ySortBuffer.length; sIdx += 1) {
           const item = ySortBuffer[sIdx];
           if (item.kind === 'agent') {
@@ -3113,12 +3293,35 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 isUserTeam: isUserTeamAgent,
               });
             }
+            const headDxPx =
+              resolvedFrame.row === 1 ? -resolvedFrame.headAnchor.dx : resolvedFrame.headAnchor.dx;
             if (isCarrier && isUserTeamAgent === true) {
               userCarrierPointer = {
                 fx: footX,
                 fy: footY,
-                headDx: resolvedFrame.row === 1 ? -resolvedFrame.headAnchor.dx : resolvedFrame.headAnchor.dx,
+                headDx: headDxPx,
                 headDy: resolvedFrame.headAnchor.dy,
+              };
+            } else if (
+              passInFlight &&
+              isUserTeamAgent === true &&
+              sim.ball.passTargetTeamIsHome === item.isHome &&
+              sim.ball.passTargetIdx === item.idx
+            ) {
+              userPassTargetHint = {
+                fx: footX,
+                fy: footY,
+                headDx: headDxPx,
+                headDy: resolvedFrame.headAnchor.dy,
+              };
+            }
+            if (cardFlash && cardFlash.isHome === item.isHome && cardFlash.idx === item.idx) {
+              cardFlashAnchor = {
+                fx: footX,
+                fy: footY,
+                headDx: headDxPx,
+                headDy: resolvedFrame.headAnchor.dy,
+                hasPointer: isCarrier && isUserTeamAgent === true,
               };
             }
           } else {
@@ -3322,6 +3525,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             drawRealNameRolePill(req.fullName, req.fx, req.fy, req);
           }
         }
+        if (userPassTargetHint) {
+          drawUserPassTargetHint(
+            userPassTargetHint.fx,
+            userPassTargetHint.fy,
+            userPassTargetHint.headDx,
+            userPassTargetHint.headDy,
+          );
+        }
         if (userCarrierPointer) {
           drawUserCarrierPointer(
             userCarrierPointer.fx,
@@ -3329,6 +3540,33 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             userCarrierPointer.headDx,
             userCarrierPointer.headDy,
           );
+        }
+        // v12.35: yellow / red pixel card popping above the booked player's head (world space)
+        if (cardFlash && cardFlashAnchor) {
+          const cu = Math.max(1, Math.round(proj.pixelScale));
+          const cardScale =
+            curSpeed === 4 ? 1 : resolveCardFlashScale(cardFlash.ttl, cardFlash.maxTtl);
+          const cardBottomY =
+            resolveHeadTopScreenY(cardFlashAnchor.fy, cardFlashAnchor.headDy) -
+            (cardFlashAnchor.hasPointer ? USER_CARRIER_POINTER_H + 8 : 4) * cu;
+          const cardX = Math.round(
+            cardFlashAnchor.fx + cardFlashAnchor.headDx * agentSpriteScale,
+          );
+          const cardAlpha = curSpeed === 4 ? 1 : resolveCardFlashAlpha(cardFlash.ttl);
+          // Referee flash: four short rays behind the card while it pops (1x / 2x only)
+          const popAge = cardFlash.maxTtl - cardFlash.ttl;
+          if (curSpeed !== 4 && popAge < 0.26) {
+            const rayLen = Math.round((4 + popAge * 22) * cu);
+            const rayMidY = cardBottomY - Math.round((CARD_FLASH_H * cu) / 2);
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - popAge / 0.26) * 0.85;
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(cardX - rayLen - 4 * cu, rayMidY, rayLen, cu);
+            ctx.fillRect(cardX + 4 * cu, rayMidY, rayLen, cu);
+            ctx.fillRect(cardX, rayMidY - rayLen - 5 * cu, cu, rayLen);
+            ctx.restore();
+          }
+          drawPixelCardFlash(ctx, cardX, cardBottomY, cu, cardFlash.color, cardScale, cardAlpha);
         }
 
         drawPixelGoalsFrontLayer(ctx, proj, sim.goalRipple);
@@ -3386,7 +3624,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
 
         const topBannerPad = Math.max(10, height * 0.05);
-        drawDirectorBanners(
+        const ribbonActive = isRibbonVisible(sim);
+        const directorPillBottom = drawDirectorBanners(
           ctx,
           width,
           height,
@@ -3397,6 +3636,23 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           varWorldPxX,
           varTopPxY,
           varBotPxY,
+          ribbonActive,
+        );
+        const ballHudPos = proj.pitchToScreen(bx, by);
+        const ballHudY = ballHudPos.y - bz * 28 * proj.pixelScale;
+        drawBroadcastRibbonHud(
+          ctx,
+          width,
+          sim,
+          hClub,
+          aClub,
+          homeFill,
+          awayFill,
+          directorPillBottom > 0 ? directorPillBottom + 5 : topBannerPad + 7,
+          height - radarReserveH - BROADCAST_BANNER_HEIGHT - 6,
+          ballHudPos.x,
+          ballHudY,
+          curSpeed,
         );
 
         // Concise signature callout pill (skipped at 4x or during GOAL/VAR modals)
@@ -3409,10 +3665,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const anchor = proj.pitchToScreen(co.x, co.y);
           ctx.save();
           ctx.globalAlpha = fadeInOut;
-          ctx.font = '800 10.5px system-ui, sans-serif';
+          ctx.font = '800 9.5px system-ui, sans-serif';
           const textW = ctx.measureText(co.label).width;
-          const pwPill = Math.round(textW + 18);
-          const phPill = 20;
+          const pwPill = Math.round(textW + 14);
+          const phPill = 17;
           const cxPill = Math.max(
             pwPill / 2 + 8,
             Math.min(width - pwPill / 2 - 8, Math.round(anchor.x)),
@@ -3420,10 +3676,21 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           // v12.33: the callout never covers the top tactical / director banner band
           const minTopY = topBannerPad + 36;
           const maxBotY = height - radarReserveH - phPill - 6;
-          const cyPill = Math.max(
+          let cyPill = Math.max(
             minTopY,
             Math.min(maxBotY, Math.round(anchor.y - Math.max(48, 48 * proj.pixelScale))),
           );
+          // v12.35: the callout steps aside (above, else below) rather than cover the ball
+          const calloutCoversBall = (topY: number): boolean =>
+            Math.abs(ballHudPos.x - cxPill) < pwPill / 2 + 9 &&
+            ballHudY > topY - 9 &&
+            ballHudY < topY + phPill + 9;
+          if (calloutCoversBall(cyPill)) {
+            const aboveBall = Math.round(ballHudY - phPill - 14);
+            const belowBall = Math.round(ballHudY + 14);
+            cyPill =
+              aboveBall >= minTopY ? aboveBall : Math.min(maxBotY, Math.max(minTopY, belowBall));
+          }
           const borderHex =
             co.fxCue === 'curve_ribbon'
               ? '#38bdf8'
@@ -3433,9 +3700,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   ? '#34d399'
                   : '#fbbf24';
 
-          ctx.fillStyle = 'rgba(11, 16, 24, 0.88)';
+          ctx.fillStyle = 'rgba(11, 16, 24, 0.82)';
           ctx.strokeStyle = borderHex;
-          ctx.lineWidth = 1.4;
+          ctx.lineWidth = 1.2;
           ctx.beginPath();
           ctx.roundRect(Math.round(cxPill - pwPill / 2), cyPill, pwPill, phPill, 5);
           ctx.fill();
@@ -3774,7 +4041,28 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           sim.director?.stage === 'reveal' && sim.director.outcome === 'var_offside'
             ? padX + sim.director.varOffsideLineX * pw
             : null;
-        drawDirectorBanners(
+        const discCardFlash = sim.cardFlash && sim.cardFlash.ttl > 0 ? sim.cardFlash : null;
+        if (discCardFlash) {
+          const booked = (discCardFlash.isHome ? sim.homeAgents : sim.awayAgents)[
+            discCardFlash.idx
+          ];
+          if (booked) {
+            const bookedPx = toPx({
+              x: lerp(booked.prevX, booked.x, alpha),
+              y: lerp(booked.prevY, booked.y, alpha),
+            });
+            drawPixelCardFlash(
+              ctx,
+              bookedPx.x,
+              bookedPx.y - markerR - 4,
+              1,
+              discCardFlash.color,
+              curSpeed === 4 ? 1 : resolveCardFlashScale(discCardFlash.ttl, discCardFlash.maxTtl),
+              curSpeed === 4 ? 1 : resolveCardFlashAlpha(discCardFlash.ttl),
+            );
+          }
+        }
+        const discPillBottom = drawDirectorBanners(
           ctx,
           width,
           height,
@@ -3785,6 +4073,21 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           varPxX,
           padY,
           padY + ph,
+          isRibbonVisible(sim),
+        );
+        drawBroadcastRibbonHud(
+          ctx,
+          width,
+          sim,
+          hClub,
+          aClub,
+          homeFill,
+          awayFill,
+          discPillBottom > 0 ? discPillBottom + 5 : padY + 7,
+          height - padY - BROADCAST_BANNER_HEIGHT - 8,
+          bp.x,
+          bp.y - liftOffsetPx,
+          curSpeed,
         );
       }
 
@@ -3849,11 +4152,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }`}
       >
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-          <span
-            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400/55"
-            style={{ backgroundColor: headerKits.home.primary }}
-          />
-          <span className="font-bold text-slate-200">{homeClub.shortName}</span>
+          <HeaderKitSwatch shirt={headerKits.home.primary} shorts={headerKits.home.shorts} />
+          <span className={`font-bold ${userSide === 'home' ? 'text-sky-200' : 'text-slate-200'}`}>
+            {homeClub.shortName}
+          </span>
+          {userSide === 'home' && <HeaderUserTeamBadge />}
           <span className="text-slate-600">→</span>
           {isFinal && (
             <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-px text-[9.5px] font-black tracking-wider text-amber-200">
@@ -3883,11 +4186,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           <span className="text-slate-600">←</span>
-          <span className="font-bold text-slate-200">{awayClub.shortName}</span>
-          <span
-            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400/55"
-            style={{ backgroundColor: headerKits.away.primary }}
-          />
+          {userSide === 'away' && <HeaderUserTeamBadge />}
+          <span className={`font-bold ${userSide === 'away' ? 'text-sky-200' : 'text-slate-200'}`}>
+            {awayClub.shortName}
+          </span>
+          <HeaderKitSwatch shirt={headerKits.away.primary} shorts={headerKits.away.shorts} />
         </div>
 
         {/* 3-Mode Broadcast Camera Toggle */}

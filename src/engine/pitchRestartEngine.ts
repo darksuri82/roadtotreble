@@ -17,7 +17,7 @@ import {
   resolveFatigueLoad,
   resolveGoalKickExecution,
   setAgentPose,
-  triggerPitchCallout,
+  showBroadcastBanner,
 } from './pitchSkillBallPhysics';
 
 // ============================================================================
@@ -35,7 +35,6 @@ export const GOAL_MOUTH_MAX_Y = 0.595;
 export const THROW_IN_SHOWCASE_COOLDOWN_SEC = 18;
 /** A full corner showcase (callout + delivery into the box) at most once per this many sim seconds. */
 export const CORNER_SHOWCASE_COOLDOWN_SEC = 20;
-export const THROW_IN_CALLOUT_SEC = 0.7;
 export const GOAL_KICK_RESTART_SEC = 0.6;
 /** Overhead throw arc peak height band. */
 export const THROW_IN_ARC_MIN_Z = 0.22;
@@ -53,23 +52,102 @@ export const FREE_KICK_COOLDOWN_SEC = 24;
 export const FREE_KICK_WALL_DISTANCE = 0.09;
 /** From this attacking depth on the free kick is delivered into the box (otherwise a build-up pass). */
 export const FREE_KICK_BOX_DELIVERY_DEPTH = 0.68;
-export const FREE_KICK_CALLOUT_LABEL = '파울 · 프리킥';
 /** Base chance that a won physical tackle is whistled as a foul (average tackler, fresh legs). */
 export const OPEN_PLAY_FOUL_BASE_CHANCE = 0.16;
 /** Taker must be this close to his stand point before the restart can be taken. */
 const RESTART_STAND_RADIUS = 0.02;
+/** v12.35: the thrower picks the dead ball up from the line at this speed (no jump into the hands). */
+export const THROW_IN_PICKUP_SPEED = 1.2;
+const THROW_IN_PICKUP_LIFT_SPEED = 1.6;
 /** The dead ball is brought back to the restart spot at this speed (never teleported). */
 const BALL_FETCH_SPEED = 0.55;
 
 export type BallOutOfPlayZone = 'sideline' | 'goal_line' | 'goal_mouth';
 
-/** Where (if anywhere) a ball at (x, y) is out of play. */
-export function classifyBallOutOfPlay(x: number, y: number): BallOutOfPlayZone | null {
+/** A ball higher than this between the posts went OVER the bar (not into the goal mouth). */
+export const GOAL_MOUTH_MAX_Z = 0.38;
+
+/**
+ * Where (if anywhere) a ball at (x, y, z) is out of play. `goal_mouth` is only a ball between the
+ * posts AND under the bar; over the bar is a plain `goal_line` exit.
+ */
+export function classifyBallOutOfPlay(x: number, y: number, z = 0): BallOutOfPlayZone | null {
   if (x < PITCH_LINE_OUT_MIN || x > PITCH_LINE_OUT_MAX) {
-    return y >= GOAL_MOUTH_MIN_Y && y <= GOAL_MOUTH_MAX_Y ? 'goal_mouth' : 'goal_line';
+    return y >= GOAL_MOUTH_MIN_Y && y <= GOAL_MOUTH_MAX_Y && z <= GOAL_MOUTH_MAX_Z
+      ? 'goal_mouth'
+      : 'goal_line';
   }
   if (y < PITCH_LINE_OUT_MIN || y > PITCH_LINE_OUT_MAX) return 'sideline';
   return null;
+}
+
+export interface OutOfPlayRestartDecision {
+  kind: 'throw_in' | 'goal_kick' | 'corner_kick';
+  /** Side that restarts play. */
+  teamIsHome: boolean;
+  spotX: number;
+  spotY: number;
+  zone: BallOutOfPlayZone;
+}
+
+/**
+ * v12.35 single source of truth for "whose ball is it" once the ball is out (pure, no state):
+ * - touch line: throw-in for the side that did NOT touch it last
+ * - goal line, last touch by the ATTACKING side: goal kick for the defending side
+ * - goal line, last touch by the DEFENDING side (keeper included): corner for the attacking side
+ * The home side defends x = 0, the away side x = 1. With no recorded touch the side in possession
+ * is taken as the last to play the ball.
+ */
+export function resolveOutOfPlayRestartDecision(input: {
+  x: number;
+  y: number;
+  z?: number;
+  lastTouchTeamIsHome: boolean | null;
+  possessionIsHome: boolean;
+}): OutOfPlayRestartDecision | null {
+  const zone = classifyBallOutOfPlay(input.x, input.y, input.z ?? 0);
+  if (!zone) return null;
+  const lastTouchHome = input.lastTouchTeamIsHome ?? input.possessionIsHome;
+  if (zone === 'sideline') {
+    return {
+      kind: 'throw_in',
+      teamIsHome: !lastTouchHome,
+      spotX: clamp(input.x, 0.05, 0.95),
+      spotY: input.y < 0.5 ? 0.012 : 0.988,
+      zone,
+    };
+  }
+  const defendingIsHome = input.x < 0.5;
+  const attackingIsHome = !defendingIsHome;
+  if (lastTouchHome === defendingIsHome) {
+    return {
+      kind: 'corner_kick',
+      teamIsHome: attackingIsHome,
+      spotX: atkX(attackingIsHome, 0.982),
+      spotY: input.y < 0.5 ? 0.036 : 0.964,
+      zone,
+    };
+  }
+  return {
+    kind: 'goal_kick',
+    teamIsHome: defendingIsHome,
+    spotX: atkX(defendingIsHome, 0.055),
+    spotY: input.y < 0.5 ? 0.44 : 0.56,
+    zone,
+  };
+}
+
+/**
+ * True when the ball is beyond a line and NOT on its way back in (a throw-in released from behind
+ * the touch line, or a corner swung in from the quadrant, is travelling INTO the pitch).
+ */
+export function isBallLeavingPlay(ball: Pick<BallState, 'x' | 'y' | 'vx' | 'vy'>): boolean {
+  const REENTRY_SPEED = 0.02;
+  if (ball.x < PITCH_LINE_OUT_MIN) return ball.vx <= REENTRY_SPEED;
+  if (ball.x > PITCH_LINE_OUT_MAX) return ball.vx >= -REENTRY_SPEED;
+  if (ball.y < PITCH_LINE_OUT_MIN) return ball.vy <= REENTRY_SPEED;
+  if (ball.y > PITCH_LINE_OUT_MAX) return ball.vy >= -REENTRY_SPEED;
+  return false;
 }
 
 export function isBallOutOfPlay(ball: Pick<BallState, 'x' | 'y'>): boolean {
@@ -277,41 +355,20 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
   if (state.director || state.restart) return false;
   const ball = state.ball;
   if (ball.ownerIdx !== null) return false;
-  const zone = classifyBallOutOfPlay(ball.x, ball.y);
-  if (!zone) return false;
-  // v12.33: a missed shot or a deflected cross is dead the moment it crosses the END line, even
-  // mid-flight; a pass still curving near a touch line is left to land (it comes back in)
-  const midFlight = ball.flightProgress < 1 && ball.flightType !== 'shot';
-  if (midFlight && zone === 'sideline') return false;
+  // v12.35: out is out. The moment the ball is past a line (and not on its way back in from a
+  // restart) play stops, mid-flight or not; who restarts is decided by the last real touch alone.
+  if (!isBallLeavingPlay(ball)) return false;
+  const decision = resolveOutOfPlayRestartDecision({
+    x: ball.x,
+    y: ball.y,
+    z: ball.z,
+    lastTouchTeamIsHome: ball.lastTouchTeamIsHome,
+    possessionIsHome: state.possessionIsHome,
+  });
+  if (!decision) return false;
   if (ball.flightProgress < 1) state.stats.inFlightLineExits += 1;
-
-  const lastTouchHome = ball.lastTouchTeamIsHome ?? !state.possessionIsHome;
-  let kind: PitchRestartKind;
-  let teamIsHome: boolean;
-  let spotX: number;
-  let spotY: number;
-  if (zone === 'sideline') {
-    kind = 'throw_in';
-    teamIsHome = !lastTouchHome;
-    spotX = clamp(ball.x, 0.05, 0.95);
-    spotY = ball.y < 0.5 ? 0.012 : 0.988;
-  } else {
-    // Home defends x = 0, away defends x = 1
-    const defendingIsHome = ball.x < 0.5;
-    const attackingIsHome = !defendingIsHome;
-    // Defender / keeper last touch -> corner on the side it went out (wide or over the bar)
-    if (lastTouchHome === defendingIsHome) {
-      kind = 'corner_kick';
-      teamIsHome = attackingIsHome;
-      spotX = atkX(attackingIsHome, 0.982);
-      spotY = ball.y < 0.5 ? 0.036 : 0.964;
-    } else {
-      kind = 'goal_kick';
-      teamIsHome = defendingIsHome;
-      spotX = atkX(defendingIsHome, 0.055);
-      spotY = ball.y < 0.5 ? 0.44 : 0.56;
-    }
-  }
+  const kind: PitchRestartKind = decision.kind;
+  const { teamIsHome, spotX, spotY } = decision;
 
   const agents = teamOf(state, teamIsHome);
   let taker: PlayerAgentState | null;
@@ -390,20 +447,18 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
 
   stopLivePlayForRestart(state, teamIsHome);
 
+  // One ribbon per restart tells whose ball it is (a quick restart before a highlight stays silent)
   if (kind === 'throw_in') {
     state.stats.throwIns += 1;
-    if (!quick) {
-      state.throwInCooldown = THROW_IN_SHOWCASE_COOLDOWN_SEC;
-      triggerPitchCallout(state, '스로인', spotX, clamp(spotY, 0.06, 0.94), teamIsHome, 'none', THROW_IN_CALLOUT_SEC);
-    }
+    if (!quick) state.throwInCooldown = THROW_IN_SHOWCASE_COOLDOWN_SEC;
+    if (!quickOnly) showBroadcastBanner(state, 'throw_in', teamIsHome);
   } else if (kind === 'goal_kick') {
     state.stats.goalKicks += 1;
+    if (!quickOnly) showBroadcastBanner(state, 'goal_kick', teamIsHome);
   } else {
     state.stats.openPlayCorners += 1;
-    if (!quick) {
-      state.cornerCooldown = CORNER_SHOWCASE_COOLDOWN_SEC;
-      triggerPitchCallout(state, '코너킥', spotX, clamp(spotY, 0.06, 0.94), teamIsHome, 'none', 1.0);
-    }
+    if (!quick) state.cornerCooldown = CORNER_SHOWCASE_COOLDOWN_SEC;
+    if (!quickOnly) showBroadcastBanner(state, 'corner_kick', teamIsHome);
   }
   return true;
 }
@@ -411,6 +466,7 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
 /** Dead ball: everything live stops, the restarting side owns the next phase. */
 function stopLivePlayForRestart(state: PitchSimState, teamIsHome: boolean): void {
   settleBallOutOfPlay(state);
+  state.openPlayShot = null;
   state.possessionIsHome = teamIsHome;
   state.activeDuel = null;
   state.activeSkillMove = null;
@@ -520,26 +576,24 @@ export function beginOpenPlayFreeKick(
   fouled.vy = (ky / kd) * 0.06;
   fouled.touchCooldown = Math.max(fouled.touchCooldown, 0.6);
   setAgentPose(fouled, 'duel_clash', 0.55, 'duel_spark');
-  triggerPitchCallout(
-    state,
-    FREE_KICK_CALLOUT_LABEL,
-    spotX,
-    clamp(spotY, 0.06, 0.94),
-    fouledIsHome,
-    'none',
-    1.1,
-  );
+  showBroadcastBanner(state, 'free_kick', fouledIsHome);
   return true;
 }
 
 /** Brings the dead ball back to the restart spot smoothly; true once it is there. */
-function fetchDeadBallToward(state: PitchSimState, x: number, y: number, dt: number): boolean {
+function fetchDeadBallToward(
+  state: PitchSimState,
+  x: number,
+  y: number,
+  dt: number,
+  restartTouch: { isHome: boolean; idx: number },
+): boolean {
   const b = state.ball;
   settleBallOutOfPlay(state);
   const d = Math.hypot(x - b.x, y - b.y);
   const step = BALL_FETCH_SPEED * dt;
   if (d <= step || d < 1e-5) {
-    resetBallToSpot(state, x, y, null, null);
+    resetBallToSpot(state, x, y, null, null, restartTouch);
     return true;
   }
   b.x += ((x - b.x) * step) / d;
@@ -684,7 +738,10 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
   }
 
   if (r.phase === 'walk') {
-    const ballAtSpot = fetchDeadBallToward(state, r.spotX, r.spotY, dt);
+    const ballAtSpot = fetchDeadBallToward(state, r.spotX, r.spotY, dt, {
+      isHome: r.teamIsHome,
+      idx: r.takerIdx,
+    });
     const dist = Math.hypot(taker.x - stand.x, taker.y - stand.y);
     const remaining = Math.max(0.12, r.walkDuration - r.timer);
     const need = dist / (Math.max(0.08, taker.profile.baseMaxSpeed) * remaining);
@@ -702,8 +759,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
     if (ballAtSpot && dist <= RESTART_STAND_RADIUS && r.timer >= r.walkDuration) {
       r.phase = 'ready';
       r.timer = 0;
-      taker.vx = 0;
-      taker.vy = 0;
+      // (his velocity is zeroed from the next tick on, in the ready phase - this tick he really moved)
       taker.heading = facing;
       taker.facingAngle = facing;
       if (Math.abs(Math.cos(facing)) > 0.309) taker.facingRight = Math.cos(facing) > 0;
@@ -730,9 +786,20 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
       const frame = resolveThrowInLocalFrame(taker.spriteAnimTimer);
       const hold = resolveThrowInHandHold(frame);
       const b = state.ball;
-      b.x = taker.x;
-      b.y = taker.y + (r.spotY < 0.5 ? -hold.behind : hold.behind);
-      b.z = hold.z;
+      // v12.35: he picks the ball up - it travels from the line to his hands (never a jump)
+      const handX = taker.x;
+      const handY = taker.y + (r.spotY < 0.5 ? -hold.behind : hold.behind);
+      const pickDist = Math.hypot(handX - b.x, handY - b.y);
+      const pickStep = THROW_IN_PICKUP_SPEED * dt;
+      if (pickDist <= pickStep) {
+        b.x = handX;
+        b.y = handY;
+        b.z = hold.z;
+      } else {
+        b.x += ((handX - b.x) * pickStep) / pickDist;
+        b.y += ((handY - b.y) * pickStep) / pickDist;
+        b.z = Math.min(hold.z, b.z + THROW_IN_PICKUP_LIFT_SPEED * dt);
+      }
       b.prevX = b.x;
       b.prevY = b.y;
       b.prevZ = b.z;
@@ -741,7 +808,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
       b.vz = 0;
       if (frame < THROW_IN_RELEASE_FRAME && r.timer < r.readyDuration + 0.6) return;
     } else {
-      resetBallToSpot(state, r.spotX, r.spotY, null, null);
+      resetBallToSpot(state, r.spotX, r.spotY, null, null, { isHome: r.teamIsHome, idx: r.takerIdx });
       if (r.timer < r.readyDuration) return;
     }
     r.phase = 'release';

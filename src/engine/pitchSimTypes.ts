@@ -37,7 +37,9 @@ export type TacticalPhaseLabel =
   | '세트피스'
   | '세컨찬스'
   | '문전 혼전'
-  | '1대1 경합';
+  | '1대1 경합'
+  | '전진 드리블'
+  | '측면 돌파';
 
 export type FormationPhaseMode =
   | 'buildup'
@@ -334,6 +336,7 @@ export const OFF_BALL_INTENT_IDS = [
   'support_spot',
   'overlap_run',
   'underlap_run',
+  'run_in_behind',
   'dummy_run',
   'late_box_crash',
   'lavolpiana_drop',
@@ -403,6 +406,41 @@ export interface ActivePitchCallout {
   y: number;
   isHome: boolean;
   fxCue: PitchFxCueId;
+  ttl: number;
+  maxTtl: number;
+}
+
+/** v12.35 TV broadcast ribbon: one clear banner per restart / foul / card / goal. */
+export type PitchBroadcastBannerKind =
+  | 'throw_in'
+  | 'corner_kick'
+  | 'free_kick'
+  | 'penalty_kick'
+  | 'goal_kick'
+  | 'foul'
+  | 'yellow_card'
+  | 'red_card'
+  | 'goal'
+  | 'var_offside';
+
+export interface PitchBroadcastBanner {
+  kind: PitchBroadcastBannerKind;
+  /** Short Korean title without the club name (e.g. `코너킥`, `옐로카드`); the renderer appends the club. */
+  title: string;
+  /** Player short name for fouls / cards / goals (optional). */
+  subtitle?: string;
+  /** Side the banner belongs to (restart taker's side, carded player's side, scoring side). */
+  teamIsHome: boolean;
+  ttl: number;
+  maxTtl: number;
+  accentColor: string;
+}
+
+/** v12.35 card shown over the booked player's head (synced with the timeline card event). */
+export interface PitchCardFlash {
+  isHome: boolean;
+  idx: number;
+  color: 'yellow' | 'red';
   ttl: number;
   maxTtl: number;
 }
@@ -504,6 +542,16 @@ export interface BallState {
   receptionWindow: number;
   /** v12.32: bitmask of opponents (home 0-10, away 11-21) that already met this flight (one contact roll each). */
   interceptTriedMask: number;
+  /**
+   * v12.35: predicted rigid-body path of the current pass flight, sampled every 1/60s from launch
+   * (x, y, z triplets). Built by the same integrator that moves the ball, so receivers and
+   * lane-cutting defenders read exactly where the ball will be.
+   */
+  flightPath: number[];
+  /** v12.35: seconds since the current flight was launched (self-contact grace, path lookup). */
+  flightElapsed: number;
+  /** v12.35: seconds the current owner has had the ball (first-touch grace before it can get away). */
+  ownedTime: number;
   trail: BallTrailPoint[];
 }
 
@@ -592,6 +640,8 @@ export interface DirectorCueState {
   /** Non-teleport approach recovery & pass-to-actor progression */
   approachPhase?: 'recover' | 'pass_to_actor' | 'carry_ready';
   approachRecoverIdx?: number;
+  /** v12.35 team-mates who run to the scorer during the goal reveal. */
+  celebrateMateIdxs?: number[];
   approachRecoverTimer?: number;
   approachRecoverDuration?: number;
   approachPassSent?: boolean;
@@ -797,6 +847,30 @@ export interface PitchSimState {
   cornerCooldown: number;
   /** v12.33 open-play free kick (foul whistle) at most once per this many sim seconds */
   freeKickCooldown: number;
+  /** v12.35 broadcast ribbon for restarts / fouls / cards / goals (renderer draws it, engine times it) */
+  broadcastBanner: PitchBroadcastBanner | null;
+  /** v12.35 card raised over a booked player's head */
+  cardFlash: PitchCardFlash | null;
+  /** v12.35 whistle beat: live play is frozen for this many seconds (foul / card / PK / corner / FK) */
+  whistlePauseTimer: number;
+  /** v12.35 an open-play shot in flight whose result (save / block / woodwork / wide) is still open */
+  openPlayShot: { isHome: boolean; onTargetAim: boolean; resolved: boolean } | null;
+  /** v12.35 a card foul cut in progress (fouler closes in on the carrier, then the whistle) */
+  cardFoul: {
+    key: string;
+    isHome: boolean;
+    idx: number;
+    color: 'yellow' | 'red';
+    timer: number;
+    duration: number;
+    whistled: boolean;
+    /** The referee has shown the card (icon over the player + ribbon). */
+    carded: boolean;
+    /** Opponent slot that was fouled (free kick taker side), -1 before the foul. */
+    fouledIdx: number;
+    /** Booked player's record name for the ribbon. */
+    playerName: string;
+  } | null;
   /** Last shared non-gk defensive line X for offside_trap_step synchronization */
   lastTeamBacklineXHome: number;
   lastTeamBacklineXAway: number;
@@ -871,5 +945,19 @@ export interface PitchSimState {
     /** v12.33 physical + 50:50 duels won, per side (attributes decide who wins) */
     duelWinsHome: number;
     duelWinsAway: number;
+    /** v12.35 telemetry */
+    woodworkRebounds: number;
+    progressiveCarries: number;
+    progressiveCarriesBySlotHome: number[];
+    progressiveCarriesBySlotAway: number[];
+    takeOnsBySlotHome: number[];
+    takeOnsBySlotAway: number[];
+    openPlayShotsBySlotHome: number[];
+    openPlayShotsBySlotAway: number[];
+    throughBallsToLiveRuns: number;
+    throughBallsAttempted: number;
+    broadcastBanners: number;
+    cardCuts: number;
+    whistleBeats: number;
   };
 }

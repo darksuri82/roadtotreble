@@ -340,7 +340,9 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     expect(shieldScanTicks).toBeGreaterThan(0);
     expect(drawAndReleaseTicks).toBeGreaterThan(0);
     expect(shieldTargets.every((d) => d >= 0.45 && d <= 0.85)).toBe(true);
-    expect(sim.stats.passesCompleted).toBeGreaterThan(20);
+    // v12.35: carries, take-ons and shots now compete with the pass, and whistle beats hold play,
+    // so the same 45 s holds fewer (but still steady) completed passes
+    expect(sim.stats.passesCompleted).toBeGreaterThanOrEqual(15);
     expect(sim.stats.recycles).toBeGreaterThan(0);
   });
 

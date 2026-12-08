@@ -39,7 +39,6 @@ import pitchRestartEngineSrc from '../engine/pitchRestartEngine.ts?raw';
 import {
   beginOpenPlayFreeKick,
   FREE_KICK_BOX_DELIVERY_DEPTH,
-  FREE_KICK_CALLOUT_LABEL,
   FREE_KICK_COOLDOWN_SEC,
   FREE_KICK_WALL_DISTANCE,
   freeKickWallSpot,
@@ -198,15 +197,17 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 // ----------------------------------------------------------------------------
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
-  it('1. release: v12.33.0 stays in the notes (v12.34.0 is current), What\'s New keeps the latest 5 updates (v12.30.0 ~ v12.34.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.34.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.34.0');
+  it('1. release: v12.33.0 stays in the notes (v12.35.0 is current), What\'s New keeps the latest 5 updates (v12.31.0 ~ v12.35.0) without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.35.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.35.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.33.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.34.0');
     expect(PATCH_NOTES[1].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[2].version).toBe('v12.33.0');
+    expect(PATCH_NOTES[2].tag).toBe('MAJOR');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.30.0 ~ v12.34.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.31.0 ~ v12.35.0');
     expect(whatsNewSrc).toContain('version="v12.33.0"');
     expect(whatsNewSrc).not.toContain('v12281');
     const latest = JSON.stringify(PATCH_NOTES[0]);
@@ -235,16 +236,19 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   });
 
   it('3. the user side is marked four ways (aura, pointer, pill, HUD 내 팀 badge with a dual swatch) without blur / zoom', () => {
-    expect(USER_TEAM_FOOT_AURA_FILL).toMatch(/^rgba\(52, 211, 153/);
+    // v12.35.0: the aura moved from emerald (lost on the turf) to the sky-cyan family
+    expect(USER_TEAM_FOOT_AURA_FILL).toMatch(/^rgba\(56, 189, 248/);
     const mine = resolveFootRingStroke(true, false);
     const theirs = resolveFootRingStroke(false, false);
     expect(mine.fill).toBe(USER_TEAM_FOOT_AURA_FILL);
     expect(theirs.fill).toBeNull();
     expect(mine.lineWidth).toBeGreaterThan(theirs.lineWidth);
     expect(mine.alpha).toBeGreaterThan(theirs.alpha);
-    // White / silver kits get an emerald or cyan ring that reads on the lit grass
-    expect(['#34d399', '#22d3ee']).toContain(resolveUserTeamRingColor('#f8fafc'));
-    expect(resolveUserTeamRingColor('#1d4ed8')).toBe('#1d4ed8');
+    // v12.35.0: every kit gets the sky ring (never the kit colour, never a green tone);
+    // only a sky / cyan shirt falls back to gold
+    expect(resolveUserTeamRingColor('#f8fafc')).toBe('#38bdf8');
+    expect(resolveUserTeamRingColor('#1d4ed8')).toBe('#38bdf8');
+    expect(resolveUserTeamRingColor('#38bdf8')).toBe('#fde047');
     expect(pitchMatch2dSrc).toContain('isUserTeam');
     expect(pitchMatch2dSrc).toContain('drawUserCarrierPointer');
     expect(liveMatchBroadcastSrc).toContain('PitchKitDualSwatch');
@@ -398,7 +402,10 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(r.takerIdx).not.toBe(fouledIdx);
     expect(r.takerIdx).not.toBe(0);
     expect(sim.freeKickCooldown).toBe(FREE_KICK_COOLDOWN_SEC);
-    expect(sim.activeCallout?.label).toBe(FREE_KICK_CALLOUT_LABEL);
+    // v12.35.0: one broadcast ribbon for the fouled side instead of a floating callout
+    expect(sim.activeCallout).toBeNull();
+    expect(sim.broadcastBanner?.kind).toBe('free_kick');
+    expect(sim.broadcastBanner?.teamIsHome).toBe(true);
     expect(sim.stats.openPlayFreeKicks).toBe(1);
     // The wall stands 0.09 toward the defended goal
     const w = freeKickWallSpot(r.spotX, r.spotY, true, 0, 1);
@@ -470,7 +477,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(resolveOpenPlayFoulChance(execAgent(99, 100))).toBeGreaterThanOrEqual(0.1);
   });
 
-  it('11. end line: a deflected cross is dead mid-flight and gives a corner on the side it crossed; a curving pass near a touch line plays on', () => {
+  it('11. end line: a deflected cross is dead mid-flight and gives a corner on the side it crossed; a pass that crosses a touch line mid-flight is a throw-in', () => {
     const sim = makeSim('v1233-inflight-corner');
     warmUp(sim);
     freezeBallAt(sim, 0.995, 0.28);
@@ -490,8 +497,20 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     side.ball.flightType = 'ground_pass';
     side.ball.flightProgress = 0.5;
     side.ball.lastTouchTeamIsHome = true;
-    expect(tryBeginOpenPlayRestart(side, false)).toBe(false);
-    expect(side.restart).toBeNull();
+    // v12.35.0: out is out, mid-flight too -> throw-in for the side that did NOT touch it last
+    expect(tryBeginOpenPlayRestart(side, false)).toBe(true);
+    expect(side.restart?.kind).toBe('throw_in');
+    expect(side.restart?.teamIsHome).toBe(false);
+    // ...unless the ball is on its way back IN (a throw-in released from behind the line)
+    const back = makeSim('v1233-inflight-reentry');
+    warmUp(back);
+    freezeBallAt(back, 0.5, 0.996);
+    back.ball.flightType = 'ground_pass';
+    back.ball.flightProgress = 0.2;
+    back.ball.vy = -0.3;
+    back.ball.lastTouchTeamIsHome = true;
+    expect(tryBeginOpenPlayRestart(back, false)).toBe(false);
+    expect(back.restart).toBeNull();
   });
 
   it('12. throw-in: taken at the exact exit X, the ball follows the hands and leaves on the release frame', () => {

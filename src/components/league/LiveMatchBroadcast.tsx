@@ -195,7 +195,7 @@ function getStaminaTextColor(pct: number): string {
   return 'text-rose-400';
 }
 
-/** v12.33: the real on-pitch kit (shirt over shorts) next to a club name in the HUD. */
+/** The real on-pitch kit after the clash guard (shirt over shorts) next to a club name in the HUD. */
 function PitchKitDualSwatch({
   shirt,
   shorts,
@@ -216,9 +216,10 @@ function PitchKitDualSwatch({
   );
 }
 
+/** v12.35: sky-cyan badge, the same tone as the user's foot ring on the pitch. */
 function UserTeamBadge() {
   return (
-    <span className="shrink-0 whitespace-nowrap rounded border border-emerald-400/50 bg-emerald-500/20 px-1 text-[8px] sm:text-[9px] font-black leading-[13px] text-emerald-200">
+    <span className="shrink-0 whitespace-nowrap rounded border border-sky-300/70 bg-sky-500/25 px-1 text-[8px] sm:text-[9px] font-black leading-[13px] text-sky-100">
       내 팀
     </span>
   );
@@ -2233,7 +2234,7 @@ export function LiveMatchBroadcast({
                     />
                     <span
                       className={`truncate text-[11px] sm:text-sm font-bold ${
-                        home.isUser ? 'text-emerald-300' : 'text-slate-200'
+                        home.isUser ? 'text-sky-200' : 'text-slate-200'
                       }`}
                     >
                       {home.name}
@@ -2300,7 +2301,7 @@ export function LiveMatchBroadcast({
                   <div className="flex items-center justify-start gap-1 min-w-0">
                     <span
                       className={`truncate text-[11px] sm:text-sm font-bold ${
-                        away.isUser ? 'text-emerald-300' : 'text-slate-200'
+                        away.isUser ? 'text-sky-200' : 'text-slate-200'
                       }`}
                     >
                       {away.name}

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.30.0 ~ v12.34.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.31.0 ~ v12.35.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12340' | 'v12330' | 'v12320' | 'v12310' | 'v12300';
+type WhatsNewTabId = 'v12350' | 'v12340' | 'v12330' | 'v12320' | 'v12310';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12350', label: '진짜 공 물리·자율 판단·내 팀 하늘색 링·중계 리본', badge: '12.35.0' },
   { id: 'v12340', label: '손맛 2D 도트·실존 수염·보폭 싱크·16×16 공', badge: '12.34.0' },
   { id: 'v12330', label: '내 팀 표시·SD 얼굴/발리·50:50·실제 위치 세트피스', badge: '12.33.0' },
   { id: 'v12320', label: '킷 충돌 방지·접촉 선방/차단·세트피스·스로인', badge: '12.32.0' },
   { id: 'v12310', label: '52×52 SD 도트·실제 공 물리·햇살 경기장', badge: '12.31.0' },
-  { id: 'v12300', label: '48×56 도트·모션/공 튐 근절·실명 배지', badge: '12.30.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12340');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12350');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12350' && (
+            <UpdateSheet
+              version="v12.35.0"
+              isLatest
+              headline="진짜 물리로 구르는 공 · 스스로 판단하는 22명 · 세트피스 소유권 정리 · 하늘색 내 팀 표시 · 중계 리본 & 옐로카드 · 골 세리머니"
+              sections={[
+                {
+                  title: '진짜 물리로 움직이는 공',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">한 번의 킥, 그다음은 물리</strong>: 패스·크로스·스루패스·클리어링이 정해진 곡선을 따라가지 않습니다. 킥으로 받은 속도에서 중력·공기 저항·잔디 마찰·회전·바운스(탄성 <code className="text-sky-300">0.50</code>)만으로 구르고 날아갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">발에 닿아야 움직이는 드리블</strong>: 공이 발에 끌려오지 않습니다. 발이 닿을 때만 방향이 바뀌고, 멀어지면 그대로 루즈볼이 됩니다. 골대에 맞으면 튕겨 나오고, 낮은 패스는 상대 몸을 통과하지 못합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '스스로 판단하는 22명',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">슈팅 · 치고 달리기 · 1대1 · 패스</strong>: 공을 잡은 선수가 네 가지를 같은 저울에서 고릅니다. 스트라이커는 슈팅, 윙백과 윙어는 긴 전진 드리블(<code className="text-sky-300">0.18~0.28</code>), 1대1 에이스는 돌파, 레지스타와 점유 전술은 패스 쪽으로 기웁니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">먼저 뛰고 받는 스루패스</strong>: 공격수가 최종 수비 뒤로 먼저 달린 다음, 이미 달리고 있는 동료에게만 스루패스가 나갑니다. 슈팅은 골문 구석을 노리고, 골키퍼와 수비수는 몸이 실제로 닿았을 때만 막아냅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '세트피스 소유권 · 하늘색 내 팀 표시',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-white">마지막 터치 한 가지 기준</strong>: 공격 팀이 마지막에 건드려 엔드라인을 넘으면 수비 팀 골킥, 수비수나 골키퍼가 건드렸으면 코너킥, 터치라인을 넘으면 반대 팀 스로인으로만 판정합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">하늘색 이중 링과 큰 ▼</strong>: 내 팀 발밑에 하늘색 이중 링이 깔리고, 공을 가진 내 선수 위에는 <code className="text-amber-300">10×7</code> 크기 ▼가, 패스를 받을 선수에게는 ▽가 뜹니다. 밝은 유니폼끼리 만나면 원정팀이 짙은 색 세트로 갈아입습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '중계 리본 · 옐로카드 · 골 세리머니',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">리본과 휘슬 호흡</strong>: 스로인·골킥·코너킥·프리킥·파울·카드를 리본 한 줄(<code className="text-sky-300">1.1~1.6초</code>)로 알리고, 휘슬이 울리면 <code className="text-sky-300">0.20~0.55초</code> 동안 경기가 잠시 멈춥니다. 떠다니던 전술 문구는 개인기와 시그니처 슛만 남겼습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">옐로카드와 세리머니</strong>: 경기 기록의 옐로카드가 그 시각에 태클 장면·휘슬·카드 순서로 재현되고 프리킥으로 이어집니다. 골이 들어가면 <code className="text-amber-300">2.35초</code> 동안 득점자와 동료 2명이 함께 기뻐합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12340' && (
             <UpdateSheet
               version="v12.34.0"
-              isLatest
               headline="손으로 찍은 2D 도트 SD · 실존 선수 수염 · 보폭-속도 1:1 & 24Hz · 개인기 8종 박자 · 16×16 8프레임 축구공"
               sections={[
                 {
@@ -370,41 +431,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-amber-300">햇살 잔디 &amp; 살아있는 경기장</strong>: 일반 경기는 밝은 에메랄드 잔디(결승은 야간 조명 유지). 득점·선방에 반응하는 관중 응원 파도와 플래시, 4프레임 코너 깃발, LED 반짝임, 출렁이는 골망, 킥 먼지·회전 호·잔디 튐 이펙트가 추가됐습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12300' && (
-            <UpdateSheet
-              version="v12.30.0"
-              headline="48×56 히어로 애슬레틱 도트 · 부드러운 59프레임 모션(두리번거림·급발진·공 튐 근절) · 고급 스타디움 & 실명 역할 배지"
-              sections={[
-                {
-                  title: '로켓 급발진·공 튐 근절 & 59프레임 부드러운 모션 (두리번거림 제거)',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">급발진·자석 공 튐 근절 &amp; 박스 3~4인 제한</strong>: 가속 상한 <code className="text-sky-300">1.32</code>·하이라이트 리드 타임 <code className="text-amber-300">1.75분</code> 선행으로 자연스러운 침투를 구현하고, 패스 수신 반경(<code className="text-sky-300">0.052</code>)·공중볼 높이 연속성·경합 <code className="text-emerald-300">0.12초</code> 굴림 및 페널티박스 3~4인 공간을 확보했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">shield_scan 90° 급스냅 폐기 &amp; 59프레임 확장</strong>: 등지고 스캔 4프레임 측면 고정·조깅/질주/드리블 6프레임·이동 히스테리시스(<code className="text-sky-300">0.16초</code>)·시선 반전 쿨다운으로 움직임이 물 흐르듯 이어집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '48×56 3/4 도트 · 1280×624 고급 경기장 · 실명 역할 배지 & 2x 15Hz 보강',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">2.65등신 48×56 도트 &amp; 흰 유니폼 입체 음영</strong>: <code className="text-emerald-300">13×12</code> 얼굴·볼륨 헤어·3/4 어깨·흰 유니폼 쿨 슬레이트 4톤 명암을 적용했고, 2열 관중석·LED 발광·감독/교체/카메라·깃발 펄럭임·다이아몬드 골망을 추가했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">실명 역할 알약 배지 &amp; 2x 시청감 업그레이드</strong>: 암호 약어를 없애고 하단 실명 다크 알약(에이스 <code className="text-amber-300">★</code> / 역할 도트)과 역할 마이크로 이펙트를 배치했으며, <code className="text-emerald-300">2x</code> 배속 상한을 <code className="text-white">15Hz</code>로 높여 궤적·잔상까지 깔끔하게 감상할 수 있습니다.
                       </p>
                     </>
                   ),

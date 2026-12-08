@@ -432,7 +432,7 @@ describe('v12.32.0 contact realism and restarts', () => {
     expect(classifyBallOutOfPlay(0.99, 0.3)).toBeNull();
   });
 
-  it('10. throw-in: callout + cooldown, the ball is fetched (no teleport), thrown overhead to an offered team-mate', () => {
+  it('10. throw-in: ribbon + cooldown, the ball is fetched (no teleport), thrown overhead to an offered team-mate', () => {
     const sim = makeSim('v1232-throw-in');
     warmUp(sim);
     placeDeadBall(sim, 0.44, 0.996, true);
@@ -446,13 +446,20 @@ describe('v12.32.0 contact realism and restarts', () => {
     expect(r.walkDuration).toBeLessThanOrEqual(0.85);
     expect(sim.stats.throwIns).toBe(1);
     expect(sim.throwInCooldown).toBe(THROW_IN_SHOWCASE_COOLDOWN_SEC);
-    expect(sim.activeCallout?.label).toBe('스로인');
-    expect(sim.activeCallout?.maxTtl).toBeCloseTo(0.7, 5);
+    // v12.35.0: the floating callout became one broadcast ribbon + a light whistle beat
+    expect(sim.activeCallout).toBeNull();
+    expect(sim.broadcastBanner?.kind).toBe('throw_in');
+    expect(sim.broadcastBanner?.title).toBe('스로인');
+    expect(sim.broadcastBanner?.teamIsHome).toBe(false);
+    expect(sim.whistlePauseTimer).toBeCloseTo(0.2, 5);
 
     let px = sim.ball.x;
     let py = sim.ball.y;
     let maxFetchStep = 0;
     let readySeen = false;
+    let pickUpTicks = 0;
+    let maxPickUpStep = 0;
+    let inHands = false;
     let ticks = 0;
     while (sim.restart && ticks < 600) {
       const phase = sim.restart.phase;
@@ -463,8 +470,15 @@ describe('v12.32.0 contact realism and restarts', () => {
       }
       if (phase === 'ready' && sim.restart?.phase === 'ready') {
         readySeen = true;
-        // v12.33.0: the ball follows the hands on the throw_in strip (chest -> behind the head -> overhead)
-        expect(sim.ball.z).toBeGreaterThanOrEqual(0.14);
+        // v12.35.0: he first picks the ball up from the line (a few ticks, never a jump) ...
+        maxPickUpStep = Math.max(maxPickUpStep, Math.hypot(sim.ball.x - px, sim.ball.y - py));
+        if (!inHands && sim.ball.z < 0.14) {
+          pickUpTicks += 1;
+        } else {
+          inHands = true;
+          // v12.33.0: ... then the ball follows the hands on the throw_in strip (behind the head -> overhead)
+          expect(sim.ball.z).toBeGreaterThanOrEqual(0.14);
+        }
         expect(sim.ball.z).toBeLessThanOrEqual(0.25);
         expect(sim.awayAgents[sim.restart.takerIdx].spriteAction).toBe('throw_in');
       }
@@ -473,6 +487,9 @@ describe('v12.32.0 contact realism and restarts', () => {
     }
     expect(sim.restart).toBeNull();
     expect(readySeen).toBe(true);
+    expect(inHands).toBe(true);
+    expect(pickUpTicks).toBeLessThanOrEqual(6);
+    expect(maxPickUpStep).toBeLessThanOrEqual(0.025);
     expect(maxFetchStep).toBeLessThan(0.012);
     expect(sim.ball.flightType).toBe('ground_pass');
     expect(sim.ball.passTargetTeamIsHome).toBe(false);
@@ -487,6 +504,8 @@ describe('v12.32.0 contact realism and restarts', () => {
     expect(sim.restart?.quick).toBe(true);
     expect(sim.restart?.teamIsHome).toBe(true);
     expect(sim.activeCallout).toBeNull();
+    expect(sim.broadcastBanner?.kind).toBe('throw_in');
+    expect(sim.broadcastBanner?.teamIsHome).toBe(true);
   });
 
   it('11. end line: attacker last touch -> goal kick by the keeper, defender last touch -> corner', () => {

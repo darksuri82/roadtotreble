@@ -1,5 +1,6 @@
 import { guardClubKitContrast } from '../components/common/PixelManagerAvatar';
 import type { PlayerAppearance, PlayerHairColorId, PlayerHeightTier } from '../types/appearance';
+import type { AttackRouteId, HighlightOutcomeType, HighlightPatternId } from '../types/league';
 import type { PlayerRoleId } from '../types/tactics';
 import { PixelGrid } from './clubhouseCharacterSprites';
 import { hexToRgba, mixHex, shadeHex } from './clubhousePixelAtlas';
@@ -28,6 +29,7 @@ import {
   PITCH_FX_CUE_IDS,
   PITCH_SPRITE_ACTIONS,
   type ActiveSkillMoveState,
+  type PitchBroadcastBannerKind,
   type PitchFxCueId,
   type PitchShotStyleId,
   type PitchSpriteAction,
@@ -144,8 +146,18 @@ const REFERENCE_HEAD = (() => {
   return { x: a.headCenter.x, y: a.headCenter.y + (SD_SPRITE_FOOT_Y - ground) };
 })();
 
-/** v12.33: 7x5 pixel ▼ drawn above the user's ball carrier (row widths, top to tip). */
-export const USER_CARRIER_POINTER_ROWS: readonly number[] = [7, 7, 5, 3, 1];
+/** v12.35: width / height (sprite pixels) of the inverted triangle over the user's ball carrier. */
+export const USER_CARRIER_POINTER_W = 10;
+export const USER_CARRIER_POINTER_H = 7;
+/** v12.35: 10x7 pixel inverted triangle (row widths, top to tip). */
+export const USER_CARRIER_POINTER_ROWS: readonly number[] = [10, 10, 8, 6, 6, 4, 2];
+/** v12.35: gold pointer fill; a yellow-ish user shirt takes the sky fill instead. */
+export const USER_CARRIER_POINTER_FILL = '#fde047';
+export const USER_CARRIER_POINTER_ALT_FILL = '#38bdf8';
+export const USER_CARRIER_POINTER_OUTLINE = '#0f172a';
+export const USER_CARRIER_POINTER_OUTLINE_WIDTH = 1.5;
+/** v12.35: hollow 7x4 triangle (row widths) hinting the user-team receiver of a pass in flight. */
+export const USER_PASS_TARGET_HINT_ROWS: readonly number[] = [7, 5, 3, 1];
 
 /** v12.33: sprite-space Y of the top of the hair on the idle reference frame (pointer anchor). */
 export const PITCH_SPRITE_HEAD_TOP_Y = Math.round(REFERENCE_HEAD.y - SD_TIER_METRICS.M.headRy - 2.4);
@@ -301,19 +313,45 @@ export const KIT_CLASH_MIN_PRIMARY_DISTANCE = 125;
 export const KIT_GUARD_MIN_HOME_DISTANCE = 145;
 /** Minimum distance a switched away shirt keeps from the grass. */
 export const KIT_GUARD_MIN_GRASS_DISTANCE = 115;
-const KIT_GUARD_BRIGHT_LUMINANCE = 0.68;
+/**
+ * v12.35: two shirts at or above this luminance are "bright twins" (white vs lemon / cream /
+ * light sky) and clash even when their chroma differs.
+ */
+export const KIT_GUARD_BRIGHT_TWIN_LUMINANCE = 0.62;
 const KIT_GUARD_DARK_LUMINANCE = 0.24;
 const KIT_GUARD_MIN_SHORTS_DISTANCE = 110;
+/** v12.35: shorts at or below this luminance read as the same dark shorts on the pitch. */
+const KIT_GUARD_DARK_SHORTS_LUMINANCE = 0.3;
+/** v12.35: a low-chroma change shirt (deep navy) needs at least this luminance gap to the home shirt. */
+const KIT_GUARD_NEUTRAL_MIN_LUMINANCE_GAP = 0.45;
 /** v12.33: shirts below this chroma read as monochrome (white / grey / navy / black). */
 export const KIT_GUARD_MONOCHROME_SATURATION = 0.24;
-/** v12.33: high-chroma change kits only (no white / black that could repeat a monochrome clash). */
-export const AWAY_CLASH_KIT_CANDIDATES = [
-  '#dc2626',
-  '#1d4ed8',
-  '#f59e0b',
-  '#0284c7',
-  '#ea580c',
-] as const;
+
+/** v12.35: one deep, high-contrast change kit (shirt + shorts worn together). */
+export interface AwayClashKitSet {
+  readonly shirt: string;
+  /** Preferred shorts of the set. */
+  readonly shorts: string;
+  /** Used when the preferred shorts sit too close to the home shorts. */
+  readonly altShorts: string;
+}
+
+/**
+ * v12.35: deep vivid change kits for the away side, in priority order. None of the shirts is
+ * bright, so a switched away side never mirrors a pale home shirt.
+ */
+export const AWAY_CLASH_KIT_SETS: readonly AwayClashKitSet[] = [
+  { shirt: '#dc2626', shorts: '#991b1b', altShorts: '#f8fafc' },
+  { shirt: '#1d4ed8', shorts: '#f8fafc', altShorts: '#1e3a8a' },
+  { shirt: '#7c3aed', shorts: '#5b21b6', altShorts: '#f8fafc' },
+  { shirt: '#ea580c', shorts: '#9a3412', altShorts: '#f8fafc' },
+  { shirt: '#0f172a', shorts: '#f8fafc', altShorts: '#334155' },
+];
+
+/** Shirt colours of `AWAY_CLASH_KIT_SETS` (kept for callers that only need the shirt list). */
+export const AWAY_CLASH_KIT_CANDIDATES: readonly string[] = AWAY_CLASH_KIT_SETS.map(
+  (set) => set.shirt,
+);
 
 export function resolveDefaultPitchShorts(topMain: string): string {
   return colorDistanceHex(topMain, '#172030') < 42 ? '#e2e8f0' : '#172030';
@@ -332,9 +370,36 @@ export interface MatchKitColors {
   readonly awaySwitched: boolean;
 }
 
+/** v12.35: both shirts are pale enough to read as one team under the sunlit pitch lighting. */
+export function isBrightKitTwin(shirtA: string, shirtB: string): boolean {
+  return (
+    computeHexLuminance(shirtA) >= KIT_GUARD_BRIGHT_TWIN_LUMINANCE &&
+    computeHexLuminance(shirtB) >= KIT_GUARD_BRIGHT_TWIN_LUMINANCE
+  );
+}
+
 /**
- * True when two shirts read as the same team on the pitch: hue distance, both bright / both dark,
- * or (v12.33) both low-chroma monochrome kits even when their luminance differs (black vs white).
+ * v12.35 shirt + shorts silhouette check: two pale shirts over shorts that are both dark or
+ * close to each other are the same silhouette, whatever the shirt hue.
+ */
+export function isMatchKitSilhouetteClash(
+  homeShirt: string,
+  homeShorts: string,
+  awayShirt: string,
+  awayShorts: string,
+): boolean {
+  if (!isBrightKitTwin(homeShirt, awayShirt)) return false;
+  if (colorDistanceHex(homeShorts, awayShorts) < KIT_GUARD_MIN_SHORTS_DISTANCE) return true;
+  return (
+    computeHexLuminance(homeShorts) <= KIT_GUARD_DARK_SHORTS_LUMINANCE &&
+    computeHexLuminance(awayShorts) <= KIT_GUARD_DARK_SHORTS_LUMINANCE
+  );
+}
+
+/**
+ * True when two shirts read as the same team on the pitch: hue distance, both bright (v12.35
+ * bright twin, luminance >= 0.62 on both sides) / both dark, or (v12.33) both low-chroma
+ * monochrome kits even when their luminance differs (black vs white).
  */
 export function isMatchKitClash(homePrimary: string, awayPrimary: string): boolean {
   if (colorDistanceHex(homePrimary, awayPrimary) < KIT_CLASH_MIN_PRIMARY_DISTANCE) return true;
@@ -344,15 +409,26 @@ export function isMatchKitClash(homePrimary: string, awayPrimary: string): boole
   ) {
     return true;
   }
-  const lh = computeHexLuminance(homePrimary);
-  const la = computeHexLuminance(awayPrimary);
-  if (lh >= KIT_GUARD_BRIGHT_LUMINANCE && la >= KIT_GUARD_BRIGHT_LUMINANCE) return true;
-  return lh <= KIT_GUARD_DARK_LUMINANCE && la <= KIT_GUARD_DARK_LUMINANCE;
+  if (isBrightKitTwin(homePrimary, awayPrimary)) return true;
+  return (
+    computeHexLuminance(homePrimary) <= KIT_GUARD_DARK_LUMINANCE &&
+    computeHexLuminance(awayPrimary) <= KIT_GUARD_DARK_LUMINANCE
+  );
 }
 
-function isClashCandidateValid(homePrimary: string, candidate: string): boolean {
+function isClashCandidateValid(
+  homePrimary: string,
+  candidate: string,
+  allowDeepNeutral = false,
+): boolean {
+  const vivid = computeHexSaturation(candidate) >= KIT_GUARD_MONOCHROME_SATURATION;
+  const deepNeutral =
+    allowDeepNeutral &&
+    computeHexSaturation(homePrimary) >= KIT_GUARD_MONOCHROME_SATURATION &&
+    computeHexLuminance(homePrimary) - computeHexLuminance(candidate) >=
+      KIT_GUARD_NEUTRAL_MIN_LUMINANCE_GAP;
   return (
-    computeHexSaturation(candidate) >= KIT_GUARD_MONOCHROME_SATURATION &&
+    (vivid || deepNeutral) &&
     colorDistanceHex(candidate, homePrimary) >= KIT_GUARD_MIN_HOME_DISTANCE &&
     colorDistanceHex(candidate, PITCH_GRASS_REFERENCE_HEX) >= KIT_GUARD_MIN_GRASS_DISTANCE &&
     !isMatchKitClash(homePrimary, candidate)
@@ -369,8 +445,9 @@ function pickContrastingTrim(primary: string, preferred: string | undefined): st
 
 /**
  * Deterministic match kit resolver. Home always wears its primary kit; the away side switches
- * to its secondary (or a fixed high-contrast change kit) whenever the shirts clash, keeping
- * >= 145 from the home shirt and >= 115 from the grass. Shorts are separated between teams.
+ * to its secondary (when that is a vivid, clearly different shirt) or to a deep change kit SET
+ * (`AWAY_CLASH_KIT_SETS`, shirt + shorts) whenever the shirts clash, keeping >= 145 from the
+ * home shirt and >= 115 from the grass. Shorts are always separated between the two teams.
  */
 export function resolveMatchKitColors(
   homePrimary: string,
@@ -379,40 +456,65 @@ export function resolveMatchKitColors(
   awaySecondary: string | undefined,
 ): MatchKitColors {
   const homeTrim = homeSecondary || '#ffffff';
+  const homeShorts = resolveDefaultPitchShorts(homePrimary);
   let awayShirt = awayPrimary;
   let awayTrim = awaySecondary || '#0f172a';
-  const switched = isMatchKitClash(homePrimary, awayPrimary);
+  let chosenSet: AwayClashKitSet | null = null;
+  const switched =
+    isMatchKitClash(homePrimary, awayPrimary) ||
+    isMatchKitSilhouetteClash(
+      homePrimary,
+      homeShorts,
+      awayPrimary,
+      resolveDefaultPitchShorts(awayPrimary),
+    );
   if (switched) {
-    const candidates: string[] = [];
-    if (awaySecondary) candidates.push(awaySecondary);
-    for (const c of AWAY_CLASH_KIT_CANDIDATES) candidates.push(c);
     let chosen: string | null = null;
-    for (const c of candidates) {
-      if (isClashCandidateValid(homePrimary, c)) {
-        chosen = c;
-        break;
+    if (awaySecondary && isClashCandidateValid(homePrimary, awaySecondary)) {
+      chosen = awaySecondary;
+    }
+    if (!chosen) {
+      for (const set of AWAY_CLASH_KIT_SETS) {
+        if (isClashCandidateValid(homePrimary, set.shirt, true)) {
+          chosen = set.shirt;
+          chosenSet = set;
+          break;
+        }
       }
     }
     if (!chosen) {
       // Deterministic best-effort fallback: maximise the weaker of the two separations
+      // (a shirt that would be a second pale shirt is never taken).
       let bestScore = -1;
-      for (const c of AWAY_CLASH_KIT_CANDIDATES) {
+      for (const set of AWAY_CLASH_KIT_SETS) {
+        if (isBrightKitTwin(homePrimary, set.shirt)) continue;
         const score = Math.min(
-          colorDistanceHex(c, homePrimary) / KIT_GUARD_MIN_HOME_DISTANCE,
-          colorDistanceHex(c, PITCH_GRASS_REFERENCE_HEX) / KIT_GUARD_MIN_GRASS_DISTANCE,
+          colorDistanceHex(set.shirt, homePrimary) / KIT_GUARD_MIN_HOME_DISTANCE,
+          colorDistanceHex(set.shirt, PITCH_GRASS_REFERENCE_HEX) / KIT_GUARD_MIN_GRASS_DISTANCE,
         );
         if (score > bestScore) {
           bestScore = score;
-          chosen = c;
+          chosen = set.shirt;
+          chosenSet = set;
         }
       }
     }
-    awayShirt = chosen ?? '#dc2626';
+    if (!chosen) {
+      chosenSet = AWAY_CLASH_KIT_SETS[0];
+      chosen = chosenSet.shirt;
+    }
+    awayShirt = chosen;
     awayTrim = pickContrastingTrim(awayShirt, awayPrimary);
   }
 
-  const homeShorts = resolveDefaultPitchShorts(homePrimary);
   let awayShorts = resolveDefaultPitchShorts(awayShirt);
+  if (chosenSet) {
+    // A change kit is worn as a set: its own shorts first, the alternate when the home shorts are close
+    awayShorts =
+      colorDistanceHex(chosenSet.shorts, homeShorts) >= KIT_GUARD_MIN_SHORTS_DISTANCE
+        ? chosenSet.shorts
+        : chosenSet.altShorts;
+  }
   if (colorDistanceHex(homeShorts, awayShorts) < KIT_GUARD_MIN_SHORTS_DISTANCE) {
     const shortsOptions = [awayTrim, '#f1f5f9', '#172030', '#b91c1c', '#1e3a8a'];
     let picked = '#f1f5f9';
@@ -1297,40 +1399,108 @@ export interface PitchFootIndicatorParams {
   readonly pulsePhase?: number;
   readonly roleRingColor?: string | null;
   readonly roleActivePulse?: number;
-  /** v12.32: true = user's team (bold ring), false = opponent (faint ring), undefined = neutral. */
+  /** true = user's team (sky aura + double ring), false = opponent (thin dark ring), undefined = neutral. */
   readonly isUserTeam?: boolean;
 }
 
-/** v12.33: translucent emerald aura painted under every player of the user's team. */
-export const USER_TEAM_FOOT_AURA_FILL = 'rgba(52, 211, 153, 0.24)';
+/** v12.35: translucent sky-cyan aura painted under every player of the user's team. */
+export const USER_TEAM_FOOT_AURA_FILL = 'rgba(56, 189, 248, 0.30)';
+/** v12.35: faint wider ground glow under the user's players (drawn below the aura). */
+export const USER_TEAM_GROUND_GLOW_FILL = 'rgba(56, 189, 248, 0.12)';
+/** v12.35: double foot ring of the user's team (pale outer line over a sky inner line). */
+export const USER_TEAM_RING_OUTER = '#e0f2fe';
+export const USER_TEAM_RING_INNER = '#38bdf8';
+/** Total stroke of the double ring: 1.0px outer + 1.4px inner. */
+export const USER_TEAM_RING_WIDTH = 2.4;
+export const USER_TEAM_RING_OUTER_WIDTH = 1.0;
+export const USER_TEAM_RING_INNER_WIDTH = 1.4;
+/** v12.35: gold-white fallback pair for a user shirt that is itself sky / cyan. */
+export const USER_TEAM_RING_FALLBACK_INNER = '#fde047';
+export const USER_TEAM_RING_FALLBACK_OUTER = '#fffbeb';
+export const USER_TEAM_FALLBACK_AURA_FILL = 'rgba(253, 224, 71, 0.28)';
+export const USER_TEAM_FALLBACK_GROUND_GLOW_FILL = 'rgba(253, 224, 71, 0.11)';
+/** Shirts closer than this to the sky ring colour take the gold-white fallback. */
+export const USER_TEAM_RING_SKY_CLASH_DISTANCE = 90;
+/** v12.35: opponents get no aura, only a very thin dark translucent ring. */
+export const OPPONENT_FOOT_RING_COLOR = 'rgba(15, 23, 42, 0.35)';
+export const OPPONENT_FOOT_RING_WIDTH = 1.0;
 
 /**
- * Foot ring for the user's team vs. the opponent. v12.33: user = bold 2.1px ring at 0.90 alpha
- * over an emerald aura fill; opponent = thin 1.0px ring at 0.34 alpha and no fill.
+ * Foot ring for the user's team vs. the opponent. v12.35: user = 2.4px double ring over a
+ * sky-cyan aura fill; opponent = thin 1.0px dark ring at 0.35 alpha and no fill.
  */
 export function resolveFootRingStroke(
   isUserTeam: boolean | undefined,
   isCarrier: boolean,
 ): { readonly alpha: number; readonly lineWidth: number; readonly fill: string | null } {
   if (isUserTeam === true) {
-    return { alpha: 0.9, lineWidth: isCarrier ? 2.4 : 2.1, fill: USER_TEAM_FOOT_AURA_FILL };
+    return { alpha: 0.96, lineWidth: USER_TEAM_RING_WIDTH, fill: USER_TEAM_FOOT_AURA_FILL };
   }
   if (isUserTeam === false) {
-    return { alpha: isCarrier ? 0.5 : 0.34, lineWidth: 1.0, fill: null };
+    return { alpha: 0.35, lineWidth: OPPONENT_FOOT_RING_WIDTH, fill: null };
   }
   return { alpha: isCarrier ? 0.85 : 0.48, lineWidth: isCarrier ? 1.8 : 1.25, fill: null };
 }
 
+/** v12.35: true when a shirt sits in the sky / cyan family the user ring itself uses. */
+export function isSkyCyanShirt(teamColor: string): boolean {
+  if (colorDistanceHex(teamColor, USER_TEAM_RING_INNER) < USER_TEAM_RING_SKY_CLASH_DISTANCE) {
+    return true;
+  }
+  // Light-to-mid blue / cyan hue (blue leads or ties green, red clearly lowest); white, royal
+  // blue and navy are not sky and keep the sky ring.
+  const [r, g, b] = parseRgb(teamColor);
+  return b >= g - 20 && g > r + 30 && b > r + 50 && computeHexLuminance(teamColor) >= 0.38;
+}
+
+export interface UserTeamMarkPalette {
+  /** Inner (coloured) line of the double foot ring; also the name-pill strip / border colour. */
+  readonly inner: string;
+  /** Outer (pale) line of the double foot ring. */
+  readonly outer: string;
+  readonly fill: string;
+  readonly glow: string;
+  /** True when the gold-white fallback is in use (sky / cyan user shirt). */
+  readonly isFallback: boolean;
+}
+
 /**
- * v12.33: ring colour for the user's team. Bright / low-chroma kits (white, silver) lose their
- * ring against the lit grass, so they get an emerald / cyan contrast ring instead of the kit colour.
+ * v12.35: everything that marks the user's players on the turf. Always the sky-cyan family
+ * (never a green tone that sinks into the grass); a sky / cyan shirt takes bright gold-white.
+ */
+export function resolveUserTeamMarkPalette(teamColor: string): UserTeamMarkPalette {
+  if (isSkyCyanShirt(teamColor)) {
+    return {
+      inner: USER_TEAM_RING_FALLBACK_INNER,
+      outer: USER_TEAM_RING_FALLBACK_OUTER,
+      fill: USER_TEAM_FALLBACK_AURA_FILL,
+      glow: USER_TEAM_FALLBACK_GROUND_GLOW_FILL,
+      isFallback: true,
+    };
+  }
+  return {
+    inner: USER_TEAM_RING_INNER,
+    outer: USER_TEAM_RING_OUTER,
+    fill: USER_TEAM_FOOT_AURA_FILL,
+    glow: USER_TEAM_GROUND_GLOW_FILL,
+    isFallback: false,
+  };
+}
+
+/**
+ * Ring colour for the user's team (inner line of the double ring). v12.35: always sky
+ * `#38bdf8`, or gold `#fde047` when the shirt itself is sky / cyan - never the kit colour and
+ * never an emerald / green tone.
  */
 export function resolveUserTeamRingColor(teamColor: string): string {
-  const lum = computeHexLuminance(teamColor);
-  if (lum >= 0.62 || (computeHexSaturation(teamColor) < KIT_GUARD_MONOCHROME_SATURATION && lum >= 0.42)) {
-    return colorDistanceHex(teamColor, '#34d399') >= 120 ? '#34d399' : '#22d3ee';
-  }
-  return teamColor;
+  return resolveUserTeamMarkPalette(teamColor).inner;
+}
+
+/** v12.35: gold pointer over the user's carrier; a yellow-ish shirt takes the sky pointer. */
+export function resolveUserCarrierPointerColor(teamColor: string): string {
+  return colorDistanceHex(teamColor, USER_CARRIER_POINTER_FILL) < 120
+    ? USER_CARRIER_POINTER_ALT_FILL
+    : USER_CARRIER_POINTER_FILL;
 }
 
 export function drawPitchFootIndicator(
@@ -1360,22 +1530,41 @@ export function drawPitchFootIndicator(
   ctx.save();
 
   const ringStroke = resolveFootRingStroke(isUserTeam, isCarrier);
-  if (ringStroke.fill) {
-    ctx.fillStyle = ringStroke.fill;
+  if (isUserTeam === true) {
+    // v12.35: all 11 of the user's players - ground glow, sky aura, then a pale-over-sky double ring
+    const mark = resolveUserTeamMarkPalette(teamColor);
+    ctx.fillStyle = mark.glow;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * 1.34, ry * 1.34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = mark.fill;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = hexToRgba(mark.inner, ringStroke.alpha);
+    ctx.lineWidth = USER_TEAM_RING_INNER_WIDTH;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    const outerGrow = (USER_TEAM_RING_INNER_WIDTH + USER_TEAM_RING_OUTER_WIDTH) * 0.5;
+    ctx.strokeStyle = hexToRgba(mark.outer, ringStroke.alpha);
+    ctx.lineWidth = USER_TEAM_RING_OUTER_WIDTH;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + outerGrow, ry + outerGrow, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else if (isUserTeam === false) {
+    ctx.strokeStyle = OPPONENT_FOOT_RING_COLOR;
+    ctx.lineWidth = OPPONENT_FOOT_RING_WIDTH;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  } else {
+    ctx.strokeStyle = hexToRgba(isGk ? '#facc15' : teamColor, ringStroke.alpha);
+    ctx.lineWidth = ringStroke.lineWidth;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
   }
-  const ringColor = isGk
-    ? '#facc15'
-    : isUserTeam === true
-      ? resolveUserTeamRingColor(teamColor)
-      : teamColor;
-  ctx.strokeStyle = hexToRgba(ringColor, ringStroke.alpha);
-  ctx.lineWidth = ringStroke.lineWidth;
-  ctx.beginPath();
-  ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-  ctx.stroke();
 
   if (!isGk && !isFocalPoint && roleRingColor) {
     const roleAlpha = Math.min(0.88, 0.44 + Math.max(0, Math.min(1, roleActivePulse)) * 0.36);
@@ -1475,6 +1664,362 @@ export function drawPitchFootIndicator(
   }
 
   ctx.restore();
+}
+
+// ============================================================================
+// 8b. v12.35 TV Broadcast Ribbon, Card Flash & Highlight Outcome Captions
+// ============================================================================
+
+/** Opaque dark navy body of the TV-style restart / foul / card ribbon. */
+export const BROADCAST_BANNER_BODY_COLOR = '#0c1320';
+export const BROADCAST_BANNER_TEXT_COLOR = '#f8fafc';
+export const BROADCAST_BANNER_DEFAULT_ACCENT = '#38bdf8';
+export const BROADCAST_BANNER_HEIGHT = 22;
+export const BROADCAST_BANNER_TEAM_BAR_W = 5;
+export const BROADCAST_BANNER_ICON_SIZE = 10;
+export const BROADCAST_BANNER_FONT = '800 11px system-ui, sans-serif';
+/** Quick fade-in and a slightly longer fade-out, both taken from `ttl / maxTtl`. */
+export const BROADCAST_BANNER_FADE_IN_SEC = 0.12;
+export const BROADCAST_BANNER_FADE_OUT_SEC = 0.2;
+export const CARD_FLASH_YELLOW = '#facc15';
+export const CARD_FLASH_RED = '#ef4444';
+export const CARD_FLASH_OUTLINE = '#0f172a';
+/** Card over the booked player's head, in sprite pixels (before the pop scale). */
+export const CARD_FLASH_W = 6;
+export const CARD_FLASH_H = 8;
+export const CARD_FLASH_POP_SEC = 0.16;
+export const CARD_FLASH_FADE_OUT_SEC = 0.18;
+
+export type PitchBroadcastBannerIcon = 'flag' | 'whistle' | 'ball' | 'yellow_card' | 'red_card';
+
+export interface PitchBroadcastBannerVisual {
+  readonly text: string;
+  readonly icon: PitchBroadcastBannerIcon;
+  readonly accent: string;
+}
+
+const BROADCAST_BANNER_ICON_BY_KIND: Record<PitchBroadcastBannerKind, PitchBroadcastBannerIcon> = {
+  throw_in: 'flag',
+  corner_kick: 'flag',
+  free_kick: 'whistle',
+  penalty_kick: 'whistle',
+  foul: 'whistle',
+  goal_kick: 'ball',
+  goal: 'ball',
+  yellow_card: 'yellow_card',
+  red_card: 'red_card',
+  var_offside: 'whistle',
+};
+
+/** Kinds whose second half names the player (when the engine supplies one) instead of the club. */
+const BROADCAST_BANNER_PLAYER_KINDS: readonly PitchBroadcastBannerKind[] = [
+  'foul',
+  'yellow_card',
+  'red_card',
+  'goal',
+];
+
+/** Kinds the Director's own centre-screen reveal banner already announces (never drawn twice). */
+export function isBroadcastBannerCoveredByDirector(kind: PitchBroadcastBannerKind): boolean {
+  return kind === 'goal' || kind === 'var_offside';
+}
+
+function resolveBroadcastBannerAccent(kind: PitchBroadcastBannerKind, accentColor: string): string {
+  const trimmed = accentColor.trim();
+  if (/^#[0-9a-fA-F]{3,8}$/.test(trimmed) || /^rgba?\(/.test(trimmed)) return trimmed;
+  if (kind === 'yellow_card') return CARD_FLASH_YELLOW;
+  if (kind === 'red_card') return CARD_FLASH_RED;
+  return BROADCAST_BANNER_DEFAULT_ACCENT;
+}
+
+/**
+ * Pure text / icon / accent of the broadcast ribbon. Restarts read `${title} · ${club}`;
+ * fouls, cards and goals read `${title} · ${player}` and fall back to the club.
+ */
+export function resolveBroadcastBannerVisual(
+  banner: {
+    readonly kind: PitchBroadcastBannerKind;
+    readonly title: string;
+    readonly subtitle?: string;
+    readonly accentColor: string;
+  },
+  teamShortName: string,
+): PitchBroadcastBannerVisual {
+  const title = banner.title.trim();
+  const subtitle = banner.subtitle?.trim() ?? '';
+  const team = teamShortName.trim();
+  const second = BROADCAST_BANNER_PLAYER_KINDS.includes(banner.kind) && subtitle ? subtitle : team;
+  return {
+    text: second ? `${title} · ${second}` : title,
+    icon: BROADCAST_BANNER_ICON_BY_KIND[banner.kind] ?? 'whistle',
+    accent: resolveBroadcastBannerAccent(banner.kind, banner.accentColor ?? ''),
+  };
+}
+
+/** 0..1 ribbon opacity: 0.12s in, hold, last 0.2s out. */
+export function resolveBroadcastBannerAlpha(ttl: number, maxTtl: number): number {
+  if (!(ttl > 0)) return 0;
+  const total = Math.max(ttl, maxTtl, 0.01);
+  const elapsed = total - ttl;
+  const fadeIn = Math.min(1, (elapsed + 1 / 60) / BROADCAST_BANNER_FADE_IN_SEC);
+  const fadeOut = Math.min(1, ttl / BROADCAST_BANNER_FADE_OUT_SEC);
+  return Math.max(0, Math.min(fadeIn, fadeOut));
+}
+
+/** Card pop: scales in past full size, settles to 1.0 and holds. */
+export function resolveCardFlashScale(ttl: number, maxTtl: number): number {
+  const total = Math.max(ttl, maxTtl, 0.01);
+  const elapsed = Math.max(0, total - ttl);
+  if (elapsed < CARD_FLASH_POP_SEC) return 0.4 + (elapsed / CARD_FLASH_POP_SEC) * 0.8;
+  const settle = Math.min(1, (elapsed - CARD_FLASH_POP_SEC) / 0.09);
+  return 1.2 - settle * 0.2;
+}
+
+export function resolveCardFlashAlpha(ttl: number): number {
+  if (!(ttl > 0)) return 0;
+  return Math.min(1, ttl / CARD_FLASH_FADE_OUT_SEC);
+}
+
+/** 10x10 pixel icon of the ribbon, drawn from rects only (no emoji / font dependency). */
+export function drawBroadcastBannerIcon(
+  ctx: CanvasRenderingContext2D,
+  icon: PitchBroadcastBannerIcon,
+  x: number,
+  y: number,
+  accent: string,
+): void {
+  const ox = Math.round(x);
+  const oy = Math.round(y);
+  const px = (col: number, row: number, w: number, h: number) => {
+    ctx.fillRect(ox + col, oy + row, w, h);
+  };
+  if (icon === 'flag') {
+    ctx.fillStyle = '#e2e8f0';
+    px(1, 0, 1, 10);
+    ctx.fillStyle = '#94a3b8';
+    px(0, 9, 4, 1);
+    ctx.fillStyle = accent;
+    px(2, 0, 3, 1);
+    px(2, 1, 5, 1);
+    px(2, 2, 7, 1);
+    px(2, 3, 5, 1);
+    px(2, 4, 3, 1);
+    return;
+  }
+  if (icon === 'whistle') {
+    ctx.fillStyle = '#94a3b8';
+    px(2, 0, 2, 2);
+    ctx.fillStyle = '#e2e8f0';
+    px(1, 2, 9, 1);
+    px(0, 3, 10, 2);
+    px(0, 5, 6, 3);
+    ctx.fillStyle = '#94a3b8';
+    px(1, 8, 4, 1);
+    ctx.fillStyle = BROADCAST_BANNER_BODY_COLOR;
+    px(2, 5, 2, 2);
+    ctx.fillStyle = accent;
+    px(8, 6, 1, 1);
+    px(9, 7, 1, 1);
+    return;
+  }
+  if (icon === 'ball') {
+    ctx.fillStyle = '#f8fafc';
+    px(3, 0, 4, 1);
+    px(2, 1, 6, 1);
+    px(1, 2, 8, 1);
+    px(0, 3, 10, 4);
+    px(1, 7, 8, 1);
+    px(2, 8, 6, 1);
+    px(3, 9, 4, 1);
+    ctx.fillStyle = '#0f172a';
+    px(4, 4, 2, 2);
+    px(4, 1, 2, 1);
+    px(4, 8, 2, 1);
+    px(1, 4, 1, 2);
+    px(8, 4, 1, 2);
+    return;
+  }
+  // Yellow / red card: dark outline, flat card, one-pixel top sheen
+  ctx.fillStyle = CARD_FLASH_OUTLINE;
+  px(1, 0, 8, 10);
+  ctx.fillStyle = icon === 'red_card' ? CARD_FLASH_RED : CARD_FLASH_YELLOW;
+  px(2, 1, 6, 8);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+  px(2, 1, 6, 1);
+}
+
+export interface BroadcastRibbonDrawParams {
+  readonly visual: PitchBroadcastBannerVisual;
+  /** Real match-kit shirt colour of the banner's team (left bar). */
+  readonly teamColor: string;
+  readonly centerX: number;
+  readonly top: number;
+  readonly maxWidth: number;
+  readonly alpha: number;
+  /** Horizontal slide offset in px (0 = settled; always 0 at 4x). */
+  readonly slideX?: number;
+}
+
+/**
+ * Slim screen-space TV ribbon: opaque navy body, team-colour left bar, accent border and
+ * underline, pixel icon and bold text. Every coordinate is snapped to whole pixels.
+ */
+export function drawBroadcastRibbon(
+  ctx: CanvasRenderingContext2D,
+  params: BroadcastRibbonDrawParams,
+): { readonly x: number; readonly y: number; readonly w: number; readonly h: number } {
+  const { visual, teamColor, centerX, top, maxWidth, alpha, slideX = 0 } = params;
+  const h = BROADCAST_BANNER_HEIGHT;
+  const barW = BROADCAST_BANNER_TEAM_BAR_W;
+  const iconSize = BROADCAST_BANNER_ICON_SIZE;
+  const padL = 7;
+  const gap = 6;
+  const padR = 9;
+  ctx.save();
+  ctx.font = BROADCAST_BANNER_FONT;
+  const chrome = barW + padL + iconSize + gap + padR;
+  const textMax = Math.max(24, Math.floor(maxWidth - chrome));
+  const textW = Math.min(textMax, Math.ceil(ctx.measureText(visual.text).width));
+  const w = chrome + textW;
+  const x = Math.round(centerX - w / 2 + slideX);
+  const y = Math.round(top);
+
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.fillStyle = BROADCAST_BANNER_BODY_COLOR;
+  ctx.fillRect(x, y, w, h);
+  // Accent hairline frame + bold underline
+  ctx.strokeStyle = visual.accent;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+  ctx.fillStyle = visual.accent;
+  ctx.fillRect(x, y + h - 2, w, 2);
+  // Team bar in the shirt actually worn on the pitch, with a pale separator
+  ctx.fillStyle = teamColor;
+  ctx.fillRect(x + 1, y + 1, barW, h - 3);
+  ctx.fillStyle = 'rgba(248, 250, 252, 0.55)';
+  ctx.fillRect(x + 1 + barW, y + 1, 1, h - 3);
+  if (colorDistanceHex(teamColor, BROADCAST_BANNER_BODY_COLOR) < 70) {
+    // A navy / black shirt would sink into the body: give the bar a pale inner core
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+    ctx.fillRect(x + 2, y + 3, barW - 2, h - 7);
+  }
+
+  drawBroadcastBannerIcon(
+    ctx,
+    visual.icon,
+    x + barW + padL,
+    y + Math.floor((h - 2 - iconSize) / 2),
+    visual.accent,
+  );
+
+  ctx.fillStyle = BROADCAST_BANNER_TEXT_COLOR;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(visual.text, x + barW + padL + iconSize + gap, y + (h - 2) / 2 + 0.5, textMax);
+  ctx.restore();
+  return { x, y, w, h };
+}
+
+/**
+ * Vivid pixel card above the booked player's head. `(x, y)` is the bottom-centre of the card,
+ * `unit` the size of one sprite pixel on screen and `scale` the pop scale.
+ */
+export function drawPixelCardFlash(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  unit: number,
+  color: 'yellow' | 'red',
+  scale = 1,
+  alpha = 1,
+): void {
+  const u = Math.max(1, Math.round(unit));
+  const w = Math.max(2 * u, Math.round(CARD_FLASH_W * u * scale));
+  const h = Math.max(3 * u, Math.round(CARD_FLASH_H * u * scale));
+  const left = Math.round(x - w / 2);
+  const top = Math.round(y - h);
+  ctx.save();
+  ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+  ctx.fillStyle = CARD_FLASH_OUTLINE;
+  ctx.fillRect(left - u, top - u, w + 2 * u, h + 2 * u);
+  ctx.fillStyle = color === 'red' ? CARD_FLASH_RED : CARD_FLASH_YELLOW;
+  ctx.fillRect(left, top, w, h);
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+  ctx.fillRect(left, top, w, u);
+  ctx.restore();
+}
+
+/** Short natural noun for the finishing action of each highlight pattern. */
+export const HIGHLIGHT_PATTERN_SHOT_LABELS: Record<HighlightPatternId, string> = {
+  wing_cross_header: '헤더 슛',
+  cutback_finish: '컷백 마무리',
+  through_ball_1v1: '일대일 슛',
+  cut_inside_curler: '감아차기',
+  corner_kick: '코너킥 헤더',
+  direct_free_kick: '프리킥',
+  high_press_counter: '역습 슛',
+  u_buildup_switch: '반대 전환 슛',
+  rebound_finish: '세컨볼 슛',
+  penalty_kick: '페널티킥',
+};
+
+/** Routes whose finish reads better than the pattern's (others fall back to the pattern). */
+export const HIGHLIGHT_ROUTE_SHOT_LABELS: Partial<Record<AttackRouteId, string>> = {
+  solo_dribble: '드리블 돌파 슛',
+  long_range_cannon: '중거리 슛',
+  tiki_taka_triangle: '패스 연계 슛',
+  low_block_counter: '역습 슛',
+};
+
+/** Distinctive shot styles that name the strike itself. */
+export const HIGHLIGHT_SHOT_STYLE_LABELS: Partial<Record<PitchShotStyleId, string>> = {
+  finesse_curler: '감아차기',
+  trivela_curler: '아웃프런트 슛',
+  knuckleball: '무회전 슛',
+  chip_lob: '칩슛',
+  first_time_volley: '발리 슛',
+  power_header: '헤더 슛',
+};
+
+const HIGHLIGHT_OUTCOME_PHRASES: Record<HighlightOutcomeType, string> = {
+  goal: '골!',
+  save: '골키퍼 선방!',
+  woodwork: '골대 강타!',
+  blocked: '수비 블록!',
+  near_miss: '골문을 벗어납니다',
+  var_offside: '오프사이드',
+};
+
+const HIGHLIGHT_SET_PIECE_PATTERNS: readonly HighlightPatternId[] = [
+  'penalty_kick',
+  'direct_free_kick',
+  'corner_kick',
+];
+
+/** The shot noun on its own (set piece first, then shot style, route, pattern). */
+export function resolveHighlightShotLabel(
+  pattern: HighlightPatternId,
+  route?: AttackRouteId | null,
+  shotStyle?: PitchShotStyleId | null,
+): string {
+  if (HIGHLIGHT_SET_PIECE_PATTERNS.includes(pattern)) return HIGHLIGHT_PATTERN_SHOT_LABELS[pattern];
+  const byStyle = shotStyle ? HIGHLIGHT_SHOT_STYLE_LABELS[shotStyle] : undefined;
+  if (byStyle) return byStyle;
+  const byRoute = route ? HIGHLIGHT_ROUTE_SHOT_LABELS[route] : undefined;
+  return byRoute ?? HIGHLIGHT_PATTERN_SHOT_LABELS[pattern] ?? '슛';
+}
+
+/**
+ * Caption for a highlight that did not end in a goal, in commentary order: the shot first,
+ * then what happened to it - `헤더 슛 · 골키퍼 선방!`, `중거리 슛 · 골문을 벗어납니다`.
+ */
+export function resolveHighlightOutcomeCaption(
+  outcome: HighlightOutcomeType,
+  pattern: HighlightPatternId,
+  route?: AttackRouteId | null,
+  shotStyle?: PitchShotStyleId | null,
+): string {
+  return `${resolveHighlightShotLabel(pattern, route, shotStyle)} · ${HIGHLIGHT_OUTCOME_PHRASES[outcome] ?? ''}`;
 }
 
 // ============================================================================

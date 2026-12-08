@@ -5,6 +5,37 @@
 
 ---
 
+## v12.35.0 — 순수 물리 강체 공 · 22명 자율 판단(통합 유틸리티 중재) · 세트피스 소유권 정리 · 하늘색 내 팀 표시 & 고명도 킷 충돌 · 브로드캐스트 리본/휘슬 호흡 · 옐로카드 컷 · 골 세리머니
+
+> 롤백: 로컬 백업 브랜치 `backup-before-v1235` (`f6ccf87`, `v12.34.0`) · `52×52` SD(`cx 26`, `footY 47`, 1-연결) · 수염 DB 161명 · 24Hz `animPhase` 보행 · `16×16` 8프레임 공 · 개인기 8종 · `1280×624` 경기장 · `speedBoost <= 1.32` · `matchEngine` 확정 스코어 = 2D 스코어 · `1x:2x:4x` 결정론 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · 언마운트 시 오프스크린 캔버스 해제 유지. `clubhouseCharacterSprites.ts` · `pitchSdSpriteRig.ts` · `data/appearances/beards.ts` 미수정. `PitchMatch2D.tsx` · `LiveMatchBroadcast.tsx`에 `backdrop-blur` / `zoom:` 0건.
+
+- **1. 공 = 순수 물리 강체 (`pitchSkillBallPhysics.ts`, `pitchSimEngine.ts`, `pitchSimTypes.ts`)**:
+  - 패스·크로스·스루패스·클리어런스·루즈볼의 위치 레일(`quadBezier` / `easeFlightProgress`)을 제거. `solvePassLaunch`가 초기 속도 `(vx, vy, vz)`를 한 번 풀고, 이후는 `stepFreeBallSubstep`(지수 감쇠 정확해 · `BALL_GRAVITY 2.6` · `AIR_DRAG 0.18` · `GRASS_DRAG 1.35` · 마그누스 · `BALL_RESTITUTION 0.50`)만 공을 움직인다. 땅볼 `v0 = d × GRASS_DRAG + vEnd`(`PASS_END_SPEED_MIN..MAX 0.10..0.26`, `resolveGroundPassLaunchSpeed`), 공중볼 `vz0 = 0.5 × g × T`(발사 높이 보정). `predictFlightPoint`는 같은 물리로 미리 계산한 `ball.flightPath`를 읽는다.
+  - Director 슈팅 `launchBallisticShot` / `solveGuidedShotBallistics`는 그대로(`v1143Pitch2dGoalSync` `< 0.002` 유지).
+  - `stepCarrierBallControl`: 소프트 클램프 당김과 `owner.x += lunge` 제거. 발이 `DRIBBLE_CONTACT_REACH 0.018` 안일 때만 터치, `DRIBBLE_LOOSE_RADIUS 0.038`(첫 터치 `0.45s` 동안 `0.05`) 밖이면 루즈볼. 공을 놓친 캐리어는 `applyAgentSteering`의 `fetchOwnBall`로 공부터 쫓는다.
+  - `stepContestedBallDuel`: 사인파 lerp 제거 → `CONTESTED_TOUCH_REACH 0.02` 안에서 `0.10s`마다 발 접촉 임펄스(`0.05..0.10`). 경합 중 몸은 `baseMaxSpeed × 1.1` 이하로만 접근(기존 최대 약 1.9배 과속 경로 제거).
+  - `resolveGoalFrameCollision`: 포스트/크로스바 반사(`× 0.65`) + `impactRing`(터치로 기록하지 않음). `tryInterceptPassInFlight`: 낮은 공(`z < 0.14`)이 상대 발(`0.028`, GK `0.036`)에 닿으면 접촉 판정, 몸통 정면(`BODY_BLOCK_RADIUS 0.012`)은 마스크 없이 항상 차단(패스가 몸을 통과하던 버그 수정), 패서 자가 충돌 `0.14s` 면제.
+- **2. 22명 자율 판단 (`pitchTacticalAiEngine.ts`, `pitchSimTypes.ts`)**:
+  - `executeCarrierUtilityDecision`: 3자 릴리스 직후, 리턴패스(1c) · 라 파우사(1d) · 연계(2)보다 **앞**에 통합 중재를 둔다. `uni_shoot` / `uni_carry` / `uni_take_on` / `uni_pass`를 함께 채점해 `selectSoftmax(T 0.2)`로 선택. 성향은 `resolveCarrierShootTendency`(`shootBias` 실반영) · `CarryTendency` · `TakeOnTendency` · `PassTendency(p, doctrine)`, 슈팅 시야는 `evaluateShotSight`(필드 플레이어 몸만).
+  - 치고 달리기: `PROGRESSIVE_CARRY_MIN_DIST..MAX_DIST 0.18..0.28`, `aheadSpace >= 0.55`, 다음 판단 `0.95..1.45s`, 수비가 앞을 막으면 즉시 중단. 위상 라벨 `'전진 드리블'` · `'측면 돌파'` 추가.
+  - 선침투: 오프볼 intent `run_in_behind` 신설(`RUN_IN_BEHIND_CYCLE_TICKS 220` 중 `100`틱, 최종 수비 `+0.085`). 스루패스는 달리고 있는 동료(`vx × dir > 0.05`, intent `run_in_behind` / `overlap_run` / `underlap_run` / `late_box_crash`) + `laneSafety >= 0.48` + 도착 여유(`THROUGH_BALL_MIN_ARRIVAL_MARGIN`)일 때만. 리시버 추격 `PASS_RECEIVER_MAX_PURSUIT_BOOST 1.06` + 분리 회피 유지.
+  - 오픈 플레이 슈팅 `launchOpenPlayShotOnGoal`: 골문 구석(`atkX(isHome, 0.995)`, `y 0.415..0.585`) 조준. GK는 `resolveKeeperDiveProfile`(`ref` / `div`)의 반응 지연 뒤 다이빙, 슛 길목 `0.03` 이내 수비수만 몸을 던지고 `tryOpenPlayShotBodyContact` 접촉으로만 블록/선방. 오픈 플레이는 여전히 득점하지 않으며 확정 스코어는 Director만 만든다.
+  - 콜아웃 다이어트: `라 파우사` · `2대1 연계` · `몸싸움 돌파!` · `강한 태클!` 제거(개인기 · 시그니처 슛 · `GK 제치기`만 유지).
+- **3. 세트피스 소유권 (`pitchRestartEngine.ts`, `pitchSkillBallPhysics.ts`)**:
+  - `recordBallTouch(ball, isHome, slotIndex)` 단일 헬퍼로 킥 · 수신 · 경합 · 굴절 · 선방 · 재개 지점 배치(`resetBallToSpot(…, restartTouch)`)를 모두 기록.
+  - 순수 함수 `resolveOutOfPlayRestartDecision`: 공격 팀 마지막 터치 엔드라인 → 수비 팀 골킥, 수비/GK 마지막 터치 → 공격 팀 코너킥, 사이드라인 → 반대 팀 스로인(터치 기록이 없으면 점유 팀을 마지막 터치로 간주). `classifyBallOutOfPlay`는 크로스바 아래(`z <= GOAL_MOUTH_MAX_Z 0.38`)만 `goal_mouth`. `isBallLeavingPlay`로 경기장 안쪽으로 들어오는 공(선 밖 스로인)은 재판정하지 않음. 비행 중 사이드라인 예외 삭제.
+- **4. 내 팀 식별 & 킷 충돌 (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**:
+  - 하늘색 오라(`USER_TEAM_FOOT_AURA_FILL`) + 이중 링(`#e0f2fe` / `#38bdf8`, `2.4px`), 상대는 얇은 어두운 링. 캐리어 `10×7` 외곽선 `▼`, 패스 수신 예정자 `▽`(`USER_PASS_TARGET_HINT_ROWS`). 내 킷이 하늘색 계열이면 앰버로 대체.
+  - `isBrightKitTwin`(양 팀 `luminance >= KIT_GUARD_BRIGHT_TWIN_LUMINANCE 0.62`) → `AWAY_CLASH_KIT_SETS` 상·하의 세트 중 최적 분리 세트로 원정 교체(`isMatchKitSilhouetteClash`). HUD 양 팀 상·하의 듀얼 스와치 + 하늘색 `내 팀` 배지.
+- **5. 브로드캐스트 연출 (`pitchSimEngine.ts`, `pitchSkillBallPhysics.ts`, `pitchRestartEngine.ts`, `pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**:
+  - `PitchSimState.broadcastBanner` + `showBroadcastBanner`(리본 `1.1~1.6s`, 동시 1개) · `whistlePauseTimer` 휘슬 호흡(스로인/골킥 `0.20s`, 그 외 `0.35~0.55s`, 시계·공 정지).
+  - 옐로카드: 경기 기록 `yellow` 이벤트의 분에 `tryBeginCardFoul` → 태클 컷(`CARD_FOUL_CUT_SEC 0.85`) → `파울` 리본 → 카드 아이콘(`cardFlash`) + `옐로카드` 리본(`CARD_SHOW_SEC 1.0`) → 반칙당한 팀 프리킥. 해당 선수가 교체 아웃/GK면 리본만. **`matchEngine`은 레드카드 이벤트를 만들지 않으므로 레드카드 컷은 재생되지 않는다(경로만 준비, 이벤트를 지어내지 않음).**
+  - 골 `reveal` `1.55s → GOAL_REVEAL_SEC 2.35s`: 득점자 `celebrate` + 가까운 동료 2명(`celebrateMateIdxs`) 합류.
+  - 결과 문구 `resolveHighlightOutcomeCaption`(`슛 종류 · 결과`). 배지 문구 자연화.
+- **6. 테스트·문서**: `v1235EmergentAiPhysicsAndBroadcast.test.ts`(20건) · `v1235UserTeamVisualsAndBroadcastRibbon.test.ts`(13건) 신설. 물리 전환에 맞춰 `v1231…`(7~9번 실제 물리 검증으로 재작성) · `v1232…`(10번 리본) · `v1233…`(8·11번 리본, 비행 중 사이드라인 = 스로인, 재진입 케이스) · `v811…`(11번 프리킥 지점을 직접 프리킥 구간 `0.67..0.80`으로 검증) · `v1228…`(3번 45초 패스 성공 기준 `> 20` → `>= 15`, 드리블·1대1이 패스와 경쟁) 갱신. 스로인 준비 때 공이 선에서 손으로 한 번에 옮겨지던 점프(`0.038`)는 `THROW_IN_PICKUP_SPEED 1.2`로 집어 올리도록 수정, 정지에 가까운 미세 속도(`< 1e-6`)는 보행 위상을 진행시키지 않음. 전체 133 파일 / 786 테스트 통과. `patchNotes.ts` · `WhatsNewModal.tsx`(v12.31.0 ~ v12.35.0, v12.30.0 탭 삭제) · `SystemGuideModal.tsx` · `PROJECT_HANDOFF.md` · `pixel-2d-football-sim/SKILL.md`(3장 10번) 동기화.
+
+---
+
 ## v12.34.0 — 수작업 2D 도트 SD 전면 재작성 · 실존 선수 수염 고증 DB · 거리 비례 8프레임 러닝(24Hz) & 스미어 · 개인기 8종 비거리/리액션 확대 · `16×16` 8프레임 공
 
 > 롤백: 로컬 백업 브랜치 `backup-before-v1234` (`ce608dc`, `v12.33.0`) · `52×52` SD(`cx 26`, `footY 47`, `#1e1a26`, 단일 연결 성분) · `1280×624` 경기장 · `speedBoost <= 1.32` · 접촉 기반 선방/블록 · 세트피스 · 능력치 실행 · `1x:2x:4x` 결정론 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · `v1143Pitch2dGoalSync` · `clubhouseCharacterSprites.ts` 미수정 · `Math.random` 미사용 · `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx`에 `backdrop-blur`/`zoom:` 0건

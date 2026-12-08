@@ -931,10 +931,13 @@ describe('v8.11 Realistic 2D Tactical Pitch Simulation Engine', () => {
 
       if (cue.key === 'fk-home' && cue.stage === 'set_piece_setup' && !fkSetupVerified) {
         fkSetupVerified = true;
-        expect(getAttackDepth(true, sim.ball.x)).toBeCloseTo(0.745, 2);
-        // 4-man wall lined up cleanly ahead of ball
+        // v12.35.0: the free kick is taken where the foul really happened (direct-FK band 0.67..0.80)
+        const fkDepth = getAttackDepth(true, sim.ball.x);
+        expect(fkDepth).toBeGreaterThanOrEqual(0.67 - 1e-6);
+        expect(fkDepth).toBeLessThanOrEqual(0.8 + 1e-6);
+        // 4-man wall lined up cleanly 0.09 ahead of the ball
         for (const wIdx of [4, 5, 6, 7]) {
-          expect(sim.awayAgents[wIdx].x).toBeCloseTo(0.835, 2);
+          expect(sim.awayAgents[wIdx].x).toBeCloseTo(sim.ball.x + 0.09, 2);
         }
       }
 
