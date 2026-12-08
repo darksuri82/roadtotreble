@@ -309,13 +309,13 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(agent.facingRight).toBe(true);
   });
 
-  it('3. sprite sheet geometry (v12.32.0: 52x52 2.2-head SD, 107f) keeps cool slate-blue 4-tone shadows on bright/white kits', () => {
+  it('3. sprite sheet geometry (v12.33.0: 52x52 2.2-head SD, 115f) keeps cool slate-blue 4-tone shadows on bright/white kits', () => {
     expect(PITCH_SPRITE_CELL_W).toBe(52);
     expect(PITCH_SPRITE_CELL_H).toBe(52);
     expect(PITCH_SPRITE_CENTER_X).toBe(26);
     expect(PITCH_SPRITE_FOOT_Y).toBe(47);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(107);
-    expect(PITCH_SPRITE_STRIP_W).toBe(5564);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
+    expect(PITCH_SPRITE_STRIP_W).toBe(5980);
     expect(PITCH_SPRITE_STRIP_H).toBe(104);
 
     expect(computeHexLuminance('#ffffff')).toBeGreaterThan(0.8);

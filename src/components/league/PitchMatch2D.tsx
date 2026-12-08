@@ -22,11 +22,14 @@ import {
   PITCH_SPRITE_CELL_W,
   PITCH_SPRITE_CENTER_X,
   PITCH_SPRITE_FOOT_Y,
+  PITCH_SPRITE_HEAD_TOP_Y,
   PitchFxPool,
   PitchSpriteSheetCache,
   resolveAgentSpriteFrame,
   resolveMatchKitColors,
   resolvePitchRoleBadgeStyle,
+  resolveShotImpactFxBurst,
+  USER_CARRIER_POINTER_ROWS,
 } from '../../engine/pitchPixelSprites';
 import {
   applyStadiumLightingPass,
@@ -348,6 +351,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const accumulatorRef = useRef<number>(0);
   const playerLookupRef = useRef<Map<string, Player>>(new Map());
 
+  // v12.33: header dots show the kit actually worn on the pitch (after the clash guard)
+  const headerKits = resolveMatchKitColors(
+    homeClub.primaryColor,
+    homeClub.secondaryColor,
+    awayClub.primaryColor,
+    awayClub.secondaryColor,
+  );
   const [viewMode, setViewMode] = useState<PitchViewMode>(() =>
     loadSavedPitchViewMode(),
   );
@@ -731,6 +741,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let prevDuelActive = false;
 
     let prevBallFxCue: PitchFxCueId = 'none';
+    // v12.33 edge trackers: shot strike bursts, 50:50 spark ticks, through-ball landing rings
+    let prevShotStrikeSeq = 0;
+    let prevDuelSparkTicks = 0;
+    let prevPassArcRef: PitchSimState['passArc'] = null;
     let ballFxTrailTimer = 0;
     let prevShotTraumaSig = '';
     let prevRevealTraumaKey = '';
@@ -1336,6 +1350,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       prevOneTwoActive = sim.oneTwoWall.active;
       prevDuelActive = Boolean(sim.activeDuel);
       prevBallFxCue = sim.ball.fxCue;
+      prevShotStrikeSeq = sim.shotStrikeSeq;
+      prevDuelSparkTicks = sim.stats.duelSparkTicks;
+      prevPassArcRef = sim.passArc;
       prevShotTraumaSig = sim.director
         ? `${sim.director.key}:${sim.director.stage}:${sim.director.shotStyle ?? ''}`
         : '';
@@ -1408,13 +1425,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 speedMult: curSpeed,
               });
               // Kick arc: a crescent swept by the striking foot toward the kick direction
+              // (passes stay small; struck shots get the full 8.4px arc from the strike burst)
               fxPool.spawn({
                 kind: 'kick_arc',
                 x: ag.x + Math.cos(ag.facingAngle) * 0.008,
                 y: ag.y + Math.sin(ag.facingAngle) * 0.008,
                 angle: ag.facingAngle,
                 count: 1,
-                sizeMult: ag.spriteAction === 'power_kick' ? 1.35 : 1,
+                sizeMult: ag.spriteAction === 'power_kick' ? 0.84 : 0.62,
                 speedMult: curSpeed,
               });
             } else if (ag.spriteAction === 'skill_spin') {
@@ -1692,6 +1710,64 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
       ballFxTrailTimer = Math.max(0, ballFxTrailTimer - stepDt);
       const ballSpeedAngle = Math.atan2(sim.ball.vy, sim.ball.vx);
+
+      // v12.33 shot strike burst: kick arc (volley: bigger arc + volley spark, header: shock +
+      // white spark at the ball height) + the style trail + a comet tail, once per strike
+      if (sim.shotStrikeSeq !== prevShotStrikeSeq) {
+        prevShotStrikeSeq = sim.shotStrikeSeq;
+        const burst = resolveShotImpactFxBurst(sim.ball.shotStyle, sim.lastShotAirborne);
+        for (const fx of burst) {
+          fxPool.spawn({
+            kind: fx.kind,
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: fx.atBallZ ? sim.ball.z : 0,
+            angle: ballSpeedAngle,
+            color: fx.color,
+            count: fx.count,
+            sizeMult: fx.sizeMult,
+            ttl: fx.ttl,
+            speedMult: curSpeed,
+          });
+        }
+      }
+
+      // v12.33 50:50 battle: a spark + turf (or air) puff and the impact ring every 0.10s
+      if (sim.stats.duelSparkTicks !== prevDuelSparkTicks) {
+        prevDuelSparkTicks = sim.stats.duelSparkTicks;
+        const aerialDuel = sim.activeDuel?.aerial === true;
+        fxPool.spawn({
+          kind: 'duel_spark',
+          x: sim.ball.x,
+          y: sim.ball.y,
+          z: sim.ball.z,
+          angle: ballSpeedAngle,
+          color: aerialDuel ? '#f8fafc' : undefined,
+          speedMult: curSpeed,
+        });
+        fxPool.spawn({
+          kind: aerialDuel ? 'puff_cloud' : 'dust_burst',
+          x: sim.ball.x,
+          y: sim.ball.y,
+          angle: ballSpeedAngle,
+          count: 2,
+          speedMult: curSpeed,
+        });
+      }
+
+      // v12.33 through ball: a foot ring pops at the landing spot the moment it is played
+      if (sim.passArc !== prevPassArcRef) {
+        prevPassArcRef = sim.passArc;
+        if (sim.passArc?.targetRing) {
+          fxPool.spawn({
+            kind: 'foot_ring',
+            x: sim.passArc.p2.x,
+            y: sim.passArc.p2.y,
+            color: '#34d399',
+            speedMult: curSpeed,
+          });
+        }
+      }
       if (sim.ball.fxCue !== prevBallFxCue) {
         if (sim.ball.fxCue !== 'none') {
           fxPool.spawnFromCue(sim.ball.fxCue, {
@@ -2417,6 +2493,25 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.moveTo(p0.x, p0.y);
           ctx.quadraticCurveTo(p1.x, p1.y, p2.x, p2.y);
           ctx.stroke();
+          if (sim.passArc.targetRing) {
+            // v12.33 through-ball landing ring: cyan / emerald pulse until the ball arrives
+            const pulse = 0.5 + 0.5 * Math.sin(sim.simTime * 9);
+            ctx.setLineDash([]);
+            ctx.globalAlpha = Math.min(0.95, sim.passArc.alpha + 0.3);
+            ctx.strokeStyle = pulse > 0.5 ? '#22d3ee' : '#34d399';
+            ctx.lineWidth = 1.8 * proj.pixelScale;
+            ctx.beginPath();
+            ctx.ellipse(
+              Math.round(p2.x),
+              Math.round(p2.y),
+              (6 + pulse * 3) * proj.pixelScale,
+              (3 + pulse * 1.5) * proj.pixelScale,
+              0,
+              0,
+              Math.PI * 2,
+            );
+            ctx.stroke();
+          }
           ctx.restore();
         }
 
@@ -2762,6 +2857,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           isFocal: boolean;
           kitColor: string;
           roleStyle: ReturnType<typeof resolvePitchRoleBadgeStyle> | null;
+          isUserTeam: boolean | undefined;
         }[] = [];
         const NAME_PILL_BOX_W = 88;
         const NAME_PILL_BOX_H = 26;
@@ -2786,6 +2882,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             readonly isFocal: boolean;
             readonly kitColor: string;
             readonly roleStyle: ReturnType<typeof resolvePitchRoleBadgeStyle> | null;
+            readonly isUserTeam?: boolean;
           },
         ) => {
           const shortName = formatPitchPlayerShortName(fullName, 8);
@@ -2829,22 +2926,38 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.fillStyle = options.isFocal
             ? 'rgba(20, 15, 6, 0.84)'
             : 'rgba(9, 13, 22, 0.76)';
+          // v12.33: user team = bright emerald border, opponent = muted slate border
           ctx.strokeStyle = options.isFocal
             ? 'rgba(251, 191, 36, 0.90)'
-            : options.roleStyle && options.roleStyle.category !== 'default'
-              ? options.roleStyle.borderColor
-              : options.isCarrier
-                ? 'rgba(248, 250, 252, 0.62)'
-                : 'rgba(148, 163, 184, 0.42)';
-          ctx.lineWidth = options.isCarrier || options.isFocal ? 1.15 : 1;
+            : options.isUserTeam === true
+              ? 'rgba(52, 211, 153, 0.92)'
+              : options.isUserTeam === false
+                ? 'rgba(100, 116, 139, 0.38)'
+                : options.roleStyle && options.roleStyle.category !== 'default'
+                  ? options.roleStyle.borderColor
+                  : options.isCarrier
+                    ? 'rgba(248, 250, 252, 0.62)'
+                    : 'rgba(148, 163, 184, 0.42)';
+          ctx.lineWidth =
+            options.isUserTeam === true ? 1.3 : options.isCarrier || options.isFocal ? 1.15 : 1;
           ctx.beginPath();
           ctx.roundRect(pillX, ty, pillW, pillH, 3);
           ctx.fill();
           ctx.stroke();
 
-          // 3px on-pitch shirt colour bar on the pill's left edge (team at a glance)
-          ctx.fillStyle = options.kitColor;
-          ctx.fillRect(pillX + 1, ty + 1, kitBarW, pillH - 2);
+          // 3px on-pitch shirt colour bar on the pill's left edge (team at a glance);
+          // the user's team gets a bright emerald bar with a kit-coloured core.
+          if (options.isUserTeam === true) {
+            ctx.fillStyle = '#34d399';
+            ctx.fillRect(pillX + 1, ty + 1, kitBarW, pillH - 2);
+            ctx.fillStyle = options.kitColor;
+            ctx.fillRect(pillX + 2, ty + 3, 1, pillH - 6);
+          } else {
+            ctx.fillStyle = options.kitColor;
+            ctx.globalAlpha = options.isUserTeam === false ? 0.7 : 1;
+            ctx.fillRect(pillX + 1, ty + 1, kitBarW, pillH - 2);
+            ctx.globalAlpha = 1;
+          }
 
           const midPillY = ty + pillH * 0.5 + 0.3;
           if (hasRoleDot && options.roleStyle) {
@@ -2870,33 +2983,45 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.restore();
         };
 
-        // ▼ 5x4 pixel pointer above the user's ball carrier
-        const drawUserCarrierPointer = (fx: number, fy: number, kitColor: string) => {
+        // v12.33: bouncing 7x5 emerald-gold pixel pointer above the user's ball carrier's head
+        const drawUserCarrierPointer = (
+          fx: number,
+          fy: number,
+          headDx: number,
+          headDy: number,
+        ) => {
           const u = Math.max(1, Math.round(proj.pixelScale));
-          const bob = Math.round(Math.sin(sim.simTime * 6) * u * 0.6);
-          const tipY = Math.round(fy - (PITCH_SPRITE_FOOT_Y - 3) * agentSpriteScale) - 3 * u + bob;
-          const rows = [5, 5, 3, 1];
-          const left = Math.round(fx) - Math.floor(5 * u * 0.5);
+          const bob = Math.round(Math.abs(Math.sin(sim.simTime * 5.4)) * u * 1.6);
+          const headTopY =
+            fy - (PITCH_SPRITE_FOOT_Y - (PITCH_SPRITE_HEAD_TOP_Y + headDy)) * agentSpriteScale;
+          const tipY = Math.round(headTopY) - 3 * u - bob;
+          const rows = USER_CARRIER_POINTER_ROWS;
+          const cols = rows[0];
+          const left = Math.round(fx + headDx * agentSpriteScale) - Math.floor((cols * u) / 2);
+          const top = tipY - rows.length * u;
           ctx.save();
+          // 1px dark outline around every row (drawn first, then the fill)
           ctx.fillStyle = '#1e1a26';
-          ctx.fillRect(left - u, tipY - rows.length * u - u, 7 * u, u);
+          ctx.fillRect(left - u, top - u, (cols + 2) * u, u);
           for (let r = 0; r < rows.length; r += 1) {
             const w = rows[r];
-            const rowY = tipY - (rows.length - r) * u;
-            const rowX = left + ((5 - w) / 2) * u;
-            ctx.fillStyle = '#1e1a26';
-            ctx.fillRect(rowX - u, rowY, (w + 2) * u, u);
-            ctx.fillStyle = r === 0 ? '#fef9c3' : kitColor;
-            ctx.fillRect(rowX, rowY, w * u, u);
+            const rowX = left + ((cols - w) / 2) * u;
+            ctx.fillRect(rowX - u, top + r * u, (w + 2) * u, u);
           }
-          ctx.fillStyle = '#1e1a26';
-          ctx.fillRect(left + 2 * u, tipY, u, u);
+          ctx.fillRect(left + Math.floor(cols / 2) * u, top + rows.length * u, u, u);
+          for (let r = 0; r < rows.length; r += 1) {
+            const w = rows[r];
+            const rowX = left + ((cols - w) / 2) * u;
+            ctx.fillStyle = r === 0 ? '#fde047' : r === 1 ? '#a3e635' : '#34d399';
+            ctx.fillRect(rowX, top + r * u, w * u, u);
+          }
           ctx.restore();
         };
 
         const footRingRadiusPx = Math.max(6, 10.5 * proj.pixelScale);
 
-        let userCarrierPointer: { fx: number; fy: number; kitColor: string } | null = null;
+        let userCarrierPointer: { fx: number; fy: number; headDx: number; headDy: number } | null =
+          null;
         for (let sIdx = 0; sIdx < ySortBuffer.length; sIdx += 1) {
           const item = ySortBuffer[sIdx];
           if (item.kind === 'agent') {
@@ -2983,10 +3108,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 isFocal: !isGk && agent.profile.isFocalPoint,
                 kitColor: teamPrimary,
                 roleStyle,
+                isUserTeam: isUserTeamAgent,
               });
             }
             if (isCarrier && isUserTeamAgent === true) {
-              userCarrierPointer = { fx: footX, fy: footY, kitColor: teamPrimary };
+              userCarrierPointer = {
+                fx: footX,
+                fy: footY,
+                headDx: resolvedFrame.row === 1 ? -resolvedFrame.headAnchor.dx : resolvedFrame.headAnchor.dx,
+                headDy: resolvedFrame.headAnchor.dy,
+              };
             }
           } else {
             // 2.5D Pixel Football + Style Comet Trail + Detached Ground Shadow
@@ -3168,7 +3299,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           drawUserCarrierPointer(
             userCarrierPointer.fx,
             userCarrierPointer.fy,
-            userCarrierPointer.kitColor,
+            userCarrierPointer.headDx,
+            userCarrierPointer.headDy,
           );
         }
 
@@ -3258,7 +3390,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             pwPill / 2 + 8,
             Math.min(width - pwPill / 2 - 8, Math.round(anchor.x)),
           );
-          const minTopY = sim.director ? topBannerPad + 36 : 8;
+          // v12.33: the callout never covers the top tactical / director banner band
+          const minTopY = topBannerPad + 36;
           const maxBotY = height - radarReserveH - phPill - 6;
           const cyPill = Math.max(
             minTopY,
@@ -3691,7 +3824,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
           <span
             className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400/55"
-            style={{ backgroundColor: homeClub.primaryColor }}
+            style={{ backgroundColor: headerKits.home.primary }}
           />
           <span className="font-bold text-slate-200">{homeClub.shortName}</span>
           <span className="text-slate-600">→</span>
@@ -3714,8 +3847,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             className="inline-block h-1.5 w-1.5 rounded-full"
             style={{
               backgroundColor: phaseBadge.isHome
-                ? homeClub.primaryColor
-                : awayClub.primaryColor,
+                ? headerKits.home.primary
+                : headerKits.away.primary,
             }}
           />
           <span className="whitespace-nowrap">{phaseBadge.label}</span>
@@ -3726,7 +3859,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           <span className="font-bold text-slate-200">{awayClub.shortName}</span>
           <span
             className="inline-block h-2.5 w-2.5 shrink-0 rounded-full border border-slate-400/55"
-            style={{ backgroundColor: awayClub.primaryColor }}
+            style={{ backgroundColor: headerKits.away.primary }}
           />
         </div>
 

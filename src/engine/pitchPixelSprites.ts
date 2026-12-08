@@ -12,7 +12,10 @@ import {
   SD_SPRITE_FOOT_Y,
   SD_SPRITE_OUTLINE,
   SD_TIER_METRICS,
+  resolveSdPoseLift,
+  type SdBeardStyle,
   type SdCharacterSpec,
+  type SdFaceShape,
   type SdNumberGlyph,
   type SdPaintPalette,
   type SdPose,
@@ -24,6 +27,7 @@ import {
   PITCH_SPRITE_ACTIONS,
   type ActiveSkillMoveState,
   type PitchFxCueId,
+  type PitchShotStyleId,
   type PitchSpriteAction,
   type PlayerAgentState,
 } from './pitchSimTypes';
@@ -93,6 +97,8 @@ export interface PitchSpriteFrameSpec {
   readonly headView: PitchHeadView;
   readonly yaw: number;
   readonly airborne: boolean;
+  /** v12.33 whole-pixel bob lift of a gait flight frame (0 on contact frames). */
+  readonly bobLift: number;
 }
 
 export interface PitchSpriteActionSpec {
@@ -121,12 +127,13 @@ const ACTION_TIMING: Readonly<
   skill_feint: { loop: false, baseHz: 10.8, durationSec: 0.56 },
   skill_stepover: { loop: true, baseHz: 12.0, durationSec: 0.5 },
   duel_clash: { loop: true, baseHz: 10.0, durationSec: 0.4 },
-  slide_tackle: { loop: false, baseHz: 12.0, durationSec: 0.42 },
-  header_jump: { loop: false, baseHz: 11.8, durationSec: 0.42 },
+  slide_tackle: { loop: false, baseHz: 12.8, durationSec: 0.47 },
+  header_jump: { loop: false, baseHz: 12.6, durationSec: 0.48 },
   gk_ready: { loop: true, baseHz: 5.2, durationSec: 0.77 },
   gk_dive: { loop: false, baseHz: 11.0, durationSec: 0.55 },
   celebrate: { loop: true, baseHz: 6.0, durationSec: 1.0 },
   throw_in: { loop: false, baseHz: 9.6, durationSec: 0.52 },
+  volley_kick: { loop: false, baseHz: 13.2, durationSec: 0.46 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -135,10 +142,16 @@ const REFERENCE_HEAD = (() => {
   return { x: a.headCenter.x, y: a.headCenter.y + (SD_SPRITE_FOOT_Y - ground) };
 })();
 
+/** v12.33: 7x5 pixel ▼ drawn above the user's ball carrier (row widths, top to tip). */
+export const USER_CARRIER_POINTER_ROWS: readonly number[] = [7, 7, 5, 3, 1];
+
+/** v12.33: sprite-space Y of the top of the hair on the idle reference frame (pointer anchor). */
+export const PITCH_SPRITE_HEAD_TOP_Y = Math.round(REFERENCE_HEAD.y - SD_TIER_METRICS.M.headRy - 2.4);
+
 function estimateHeadAnchor(pose: SdPose): PitchHeadAnchor {
   const a = computePoseAnchors(pose, SD_TIER_METRICS.M);
   const ground = Math.max(a.heelR.y, a.heelL.y, a.toeR.y, a.toeL.y) + 1.4;
-  const shift = SD_SPRITE_FOOT_Y - (pose.air ?? 0) - ground;
+  const shift = SD_SPRITE_FOOT_Y - (pose.air ?? 0) - resolveSdPoseLift(pose) - ground;
   return {
     dx: Math.round(a.headCenter.x - REFERENCE_HEAD.x),
     dy: Math.round(a.headCenter.y + shift - REFERENCE_HEAD.y),
@@ -160,6 +173,7 @@ function buildActionSpecs(): Readonly<Record<PitchSpriteAction, PitchSpriteActio
       headView: resolveHeadViewFromYaw(pose.yaw),
       yaw: pose.yaw,
       airborne: (pose.air ?? 0) > 0,
+      bobLift: resolveSdPoseLift(pose),
     }));
     out[action] = {
       action,
@@ -229,6 +243,12 @@ export function computeHexLuminance(hex: string): number {
   return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
 }
 
+/** v12.33: chroma (saturation) of a hex colour, (max - min) / 255 in 0..1. */
+export function computeHexSaturation(hex: string): number {
+  const [r, g, b] = parseRgb(hex);
+  return (Math.max(r, g, b) - Math.min(r, g, b)) / 255;
+}
+
 export function colorDistanceHex(hexA: string, hexB: string): number {
   const [r1, g1, b1] = parseRgb(hexA);
   const [r2, g2, b2] = parseRgb(hexB);
@@ -282,12 +302,14 @@ export const KIT_GUARD_MIN_GRASS_DISTANCE = 115;
 const KIT_GUARD_BRIGHT_LUMINANCE = 0.68;
 const KIT_GUARD_DARK_LUMINANCE = 0.24;
 const KIT_GUARD_MIN_SHORTS_DISTANCE = 110;
+/** v12.33: shirts below this chroma read as monochrome (white / grey / navy / black). */
+export const KIT_GUARD_MONOCHROME_SATURATION = 0.24;
+/** v12.33: high-chroma change kits only (no white / black that could repeat a monochrome clash). */
 export const AWAY_CLASH_KIT_CANDIDATES = [
   '#dc2626',
   '#1d4ed8',
   '#f59e0b',
-  '#0f172a',
-  '#f8fafc',
+  '#0284c7',
   '#ea580c',
 ] as const;
 
@@ -308,9 +330,18 @@ export interface MatchKitColors {
   readonly awaySwitched: boolean;
 }
 
-/** True when two shirts read as the same team on the pitch (hue distance or both bright / both dark). */
+/**
+ * True when two shirts read as the same team on the pitch: hue distance, both bright / both dark,
+ * or (v12.33) both low-chroma monochrome kits even when their luminance differs (black vs white).
+ */
 export function isMatchKitClash(homePrimary: string, awayPrimary: string): boolean {
   if (colorDistanceHex(homePrimary, awayPrimary) < KIT_CLASH_MIN_PRIMARY_DISTANCE) return true;
+  if (
+    computeHexSaturation(homePrimary) < KIT_GUARD_MONOCHROME_SATURATION &&
+    computeHexSaturation(awayPrimary) < KIT_GUARD_MONOCHROME_SATURATION
+  ) {
+    return true;
+  }
   const lh = computeHexLuminance(homePrimary);
   const la = computeHexLuminance(awayPrimary);
   if (lh >= KIT_GUARD_BRIGHT_LUMINANCE && la >= KIT_GUARD_BRIGHT_LUMINANCE) return true;
@@ -319,6 +350,7 @@ export function isMatchKitClash(homePrimary: string, awayPrimary: string): boole
 
 function isClashCandidateValid(homePrimary: string, candidate: string): boolean {
   return (
+    computeHexSaturation(candidate) >= KIT_GUARD_MONOCHROME_SATURATION &&
     colorDistanceHex(candidate, homePrimary) >= KIT_GUARD_MIN_HOME_DISTANCE &&
     colorDistanceHex(candidate, PITCH_GRASS_REFERENCE_HEX) >= KIT_GUARD_MIN_GRASS_DISTANCE &&
     !isMatchKitClash(homePrimary, candidate)
@@ -584,7 +616,9 @@ export function buildSdPaintPalette(
     numberColor: kit.jerseyNumberColor,
     gloveTrim: kit.gloveTrim,
     pupil: '#262b45',
-    catchlight: '#eef4ff',
+    catchlight: '#f8fbff',
+    iris: '#5a4636',
+    lash: '#15121c',
     brow,
     hairTie: '#2d2a3e',
     isGk: kit.isGk,
@@ -604,17 +638,38 @@ export interface PitchSpriteFrameBakeInput {
   readonly isGk: boolean;
   readonly playerId?: string;
   readonly kitShorts?: string;
+  /** v12.33 overrides for audits / visual sheets (default: derived from the player id). */
+  readonly faceShape?: SdFaceShape;
+  readonly beardStyle?: SdBeardStyle;
+}
+
+/**
+ * v12.33 face silhouette from the height tier + a player-id hash: small players lean to a soft
+ * oval, tall players to a strong jaw, with athletic faces common across every tier.
+ */
+export function resolveSdFaceShape(height: PlayerHeightTier, seed: string): SdFaceShape {
+  const r = (hashString32(`face:${seed}`) % 1000) / 1000;
+  const w =
+    height === 'S' ? [0.5, 0.85] : height === 'M' ? [0.3, 0.75] : [0.15, 0.55];
+  return r < w[0] ? 'oval_soft' : r < w[1] ? 'athletic' : 'strong_jaw';
+}
+
+/** v12.33 deterministic facial hair per player id (about half the squad is clean-shaven). */
+export function resolveSdBeardStyle(seed: string): SdBeardStyle {
+  const r = (hashString32(`beard:${seed}`) % 1000) / 1000;
+  return r < 0.52 ? 'none' : r < 0.72 ? 'stubble' : r < 0.84 ? 'goatee' : 'full_beard';
 }
 
 function resolveSdCharacterSpec(
   input: Omit<PitchSpriteFrameBakeInput, 'frameIndex'>,
 ): SdCharacterSpec {
   const tokens = getPlayerAppearanceVisualTokens(input.appearance);
+  const seed = input.playerId ?? `${input.appearance.height}:${input.appearance.hairStyle}`;
   const kit = resolvePitchKitPalette(
     input.kitPrimary,
     input.kitSecondary,
     input.isGk,
-    input.playerId ?? `${input.appearance.height}:${input.appearance.hairStyle}`,
+    seed,
     input.kitShorts,
   );
   return {
@@ -622,6 +677,8 @@ function resolveSdCharacterSpec(
     hairStyle: input.appearance.hairStyle,
     eyeStyle: input.appearance.eyeStyle,
     palette: buildSdPaintPalette(tokens, kit),
+    faceShape: input.faceShape ?? resolveSdFaceShape(input.appearance.height, seed),
+    beardStyle: input.beardStyle ?? resolveSdBeardStyle(seed),
   };
 }
 
@@ -1221,18 +1278,36 @@ export interface PitchFootIndicatorParams {
   readonly isUserTeam?: boolean;
 }
 
-/** Foot ring stroke for the user's team vs. the opponent (carrier emphasis on top). */
+/** v12.33: translucent emerald aura painted under every player of the user's team. */
+export const USER_TEAM_FOOT_AURA_FILL = 'rgba(52, 211, 153, 0.24)';
+
+/**
+ * Foot ring for the user's team vs. the opponent. v12.33: user = bold 2.1px ring at 0.90 alpha
+ * over an emerald aura fill; opponent = thin 1.0px ring at 0.34 alpha and no fill.
+ */
 export function resolveFootRingStroke(
   isUserTeam: boolean | undefined,
   isCarrier: boolean,
-): { readonly alpha: number; readonly lineWidth: number } {
+): { readonly alpha: number; readonly lineWidth: number; readonly fill: string | null } {
   if (isUserTeam === true) {
-    return { alpha: isCarrier ? 0.9 : 0.72, lineWidth: isCarrier ? 1.9 : 1.7 };
+    return { alpha: 0.9, lineWidth: isCarrier ? 2.4 : 2.1, fill: USER_TEAM_FOOT_AURA_FILL };
   }
   if (isUserTeam === false) {
-    return { alpha: isCarrier ? 0.7 : 0.42, lineWidth: isCarrier ? 1.5 : 1.15 };
+    return { alpha: isCarrier ? 0.5 : 0.34, lineWidth: 1.0, fill: null };
   }
-  return { alpha: isCarrier ? 0.85 : 0.48, lineWidth: isCarrier ? 1.8 : 1.25 };
+  return { alpha: isCarrier ? 0.85 : 0.48, lineWidth: isCarrier ? 1.8 : 1.25, fill: null };
+}
+
+/**
+ * v12.33: ring colour for the user's team. Bright / low-chroma kits (white, silver) lose their
+ * ring against the lit grass, so they get an emerald / cyan contrast ring instead of the kit colour.
+ */
+export function resolveUserTeamRingColor(teamColor: string): string {
+  const lum = computeHexLuminance(teamColor);
+  if (lum >= 0.62 || (computeHexSaturation(teamColor) < KIT_GUARD_MONOCHROME_SATURATION && lum >= 0.42)) {
+    return colorDistanceHex(teamColor, '#34d399') >= 120 ? '#34d399' : '#22d3ee';
+  }
+  return teamColor;
 }
 
 export function drawPitchFootIndicator(
@@ -1262,7 +1337,18 @@ export function drawPitchFootIndicator(
   ctx.save();
 
   const ringStroke = resolveFootRingStroke(isUserTeam, isCarrier);
-  ctx.strokeStyle = hexToRgba(isGk ? '#facc15' : teamColor, ringStroke.alpha);
+  if (ringStroke.fill) {
+    ctx.fillStyle = ringStroke.fill;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const ringColor = isGk
+    ? '#facc15'
+    : isUserTeam === true
+      ? resolveUserTeamRingColor(teamColor)
+      : teamColor;
+  ctx.strokeStyle = hexToRgba(ringColor, ringStroke.alpha);
   ctx.lineWidth = ringStroke.lineWidth;
   ctx.beginPath();
   ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
@@ -1502,9 +1588,9 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'volley_spark',
     shape: 'spark',
     defaultColor: '#facc15',
-    defaultTtl: 0.36,
-    baseSize: 4.2,
-    burstCount: 7,
+    defaultTtl: 0.4,
+    baseSize: 5.2,
+    burstCount: 8,
     baseSpeed: 0.12,
     drag: 3.0,
     gravityZ: 0.85,
@@ -1513,8 +1599,8 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'header_shock',
     shape: 'shock',
     defaultColor: '#f8fafc',
-    defaultTtl: 0.40,
-    baseSize: 7.2,
+    defaultTtl: 0.46,
+    baseSize: 9.8,
     burstCount: 2,
     baseSpeed: 0.03,
     drag: 1.4,
@@ -1602,8 +1688,8 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'kick_arc',
     shape: 'crescent',
     defaultColor: '#f8fafc',
-    defaultTtl: 0.2,
-    baseSize: 5.2,
+    defaultTtl: 0.26,
+    baseSize: 8.4,
     burstCount: 1,
     baseSpeed: 0,
     drag: 0,
@@ -1715,6 +1801,71 @@ export interface PitchFxSpawnParams {
   readonly speedMult?: 1 | 2 | 4;
   /** Size multiplier (e.g. a comet tail that lengthens with ball speed) */
   readonly sizeMult?: number;
+  /** v12.33 lifetime override in seconds (e.g. the longer volley kick arc). */
+  readonly ttl?: number;
+}
+
+/**
+ * v12.33 critical impact FX that stay at full rate at 2x (no half-rate gate, no count halving);
+ * 4x still skips every particle.
+ */
+export const PITCH_FX_2X_CRITICAL_KINDS: ReadonlySet<PitchFxKind> = new Set<PitchFxKind>([
+  'kick_arc',
+  'header_shock',
+  'volley_spark',
+  'duel_spark',
+  'spin_arc',
+]);
+
+/** Shot-strike kick arc (8.4 px / 0.26s) and the larger volley arc (9.2 px / 0.28s). */
+export const SHOT_KICK_ARC_SIZE = 8.4;
+export const VOLLEY_KICK_ARC_SIZE = 9.2;
+export const VOLLEY_KICK_ARC_TTL = 0.28;
+
+export interface ShotImpactFxSpec {
+  readonly kind: PitchFxKind;
+  readonly sizeMult?: number;
+  readonly ttl?: number;
+  readonly color?: string;
+  readonly count?: number;
+  /** true = spawned at the ball height (header / volley contact point). */
+  readonly atBallZ?: boolean;
+}
+
+/**
+ * v12.33 impact burst for a struck shot: every shot gets a kick arc plus its style trail and a
+ * comet tail; headers add a header shock + white spark at ball height, volleys a bigger arc and
+ * a volley spark burst.
+ */
+export function resolveShotImpactFxBurst(
+  shotStyle: PitchShotStyleId | null,
+  airborneStrike: boolean,
+): readonly ShotImpactFxSpec[] {
+  const out: ShotImpactFxSpec[] = [];
+  const isHeader = shotStyle === 'power_header';
+  const isVolley = !isHeader && (shotStyle === 'first_time_volley' || airborneStrike);
+  if (isHeader) {
+    out.push({ kind: 'header_shock', atBallZ: true });
+    out.push({ kind: 'duel_spark', color: '#f8fafc', atBallZ: true });
+  } else if (isVolley) {
+    out.push({ kind: 'kick_arc', sizeMult: VOLLEY_KICK_ARC_SIZE / SHOT_KICK_ARC_SIZE, ttl: VOLLEY_KICK_ARC_TTL });
+    out.push({ kind: 'volley_spark', atBallZ: true });
+  } else {
+    out.push({ kind: 'kick_arc' });
+  }
+  const trail: PitchFxKind | null =
+    shotStyle === 'finesse_curler' || shotStyle === 'trivela_curler'
+      ? 'curve_ribbon'
+      : shotStyle === 'power_drive' || shotStyle === 'low_driven'
+        ? 'power_streak'
+        : shotStyle === 'knuckleball'
+          ? 'knuckle_wake'
+          : shotStyle === 'chip_lob'
+            ? 'flick_arc'
+            : null;
+  if (trail) out.push({ kind: trail, atBallZ: true });
+  out.push({ kind: 'comet_tail', atBallZ: true });
+  return out;
 }
 
 function createEmptyFxParticle(): PitchFxParticle {
@@ -1788,7 +1939,7 @@ export class PitchFxPool {
     const isRoleFx = params.kind.startsWith('role_');
 
     let spawnCount = requestedCount;
-    if (speedMult === 2 && !isRoleFx) {
+    if (speedMult === 2 && !isRoleFx && !PITCH_FX_2X_CRITICAL_KINDS.has(params.kind)) {
       if (requestedCount === 1) {
         this.halfRateGate = !this.halfRateGate;
         if (!this.halfRateGate) return 0;
@@ -1827,7 +1978,7 @@ export class PitchFxPool {
       slot.vz = spec.gravityZ > 0 ? 0.16 + this.nextUnitRng() * 0.18 : 0;
       slot.angle = dirAngle;
       slot.age = 0;
-      slot.ttl = spec.defaultTtl * (0.85 + this.nextUnitRng() * 0.3);
+      slot.ttl = (params.ttl ?? spec.defaultTtl) * (0.85 + this.nextUnitRng() * 0.3);
       slot.size = spec.baseSize * Math.max(0.3, Math.min(3, params.sizeMult ?? 1));
       slot.color = color;
     }

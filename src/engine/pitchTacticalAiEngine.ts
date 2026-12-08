@@ -28,6 +28,8 @@ import {
   clamp,
   getAttackDepth,
   launchBallFlight,
+  resolvePassExecutionError,
+  resolveShotOnTargetChance,
   launchBallisticShot,
   lerp,
   nextSimRng,
@@ -481,8 +483,9 @@ export function launchOpenPlayShotOnGoal(
   }
 
   const gk = defenders[0];
-  const shoNorm = clamp((carrier.profile.attrs.sho - 40) / 60, 0, 1);
-  const onTarget = gk !== undefined && nextSimRng(state) < 0.5 + shoNorm * 0.28;
+  // v12.33: sho decides the target rate; tired legs and a volley (airborne ball) make it harder
+  const onTarget =
+    gk !== undefined && nextSimRng(state) < resolveShotOnTargetChance(carrier, state.ball.z > 0.04);
   if (onTarget && gk) {
     // Arrival point inside the goal mouth that the keeper can physically reach before the ball
     const dur = resolveShotFlightDuration(shotStyle, Math.sqrt(len2));
@@ -1377,6 +1380,7 @@ export function executeCarrierUtilityDecision(
       }
     : {
         x: clamp(carrier.x + dir * 0.095, 0.07, 0.93),
+        // v12.33: wide carriers may hug the touch line (0.05..0.95) -> balls really run out for throw-ins
         y: clamp(
           carrier.y +
             (carrier.profile.cutInsideBias > 0.6
@@ -1384,8 +1388,8 @@ export function executeCarrierUtilityDecision(
                 ? 0.055
                 : -0.055
               : 0),
-          0.08,
-          0.92,
+          0.05,
+          0.95,
         ),
       };
   const aheadSpace = evaluateSpotClearance(aheadSpot, defenders);
@@ -1951,26 +1955,19 @@ export function executeCarrierUtilityDecision(
   state.lastPasserIsHome = isHome;
   state.lastPasserIdx = carrierIdx;
 
-  // v12.32: every pass goes to its real receiver. Pressure or a modest passer only adds a small
-  // execution error (0.02-0.04); interceptions happen in flight on real foot contact only.
+  // v12.32: every pass goes to its real receiver; interceptions happen in flight on real foot contact.
+  // v12.33: the tendency chose this pass, the execution error comes from the passer's pas / cro,
+  // the pressure on him, his legs and his link with the receiver (continuous, no threshold).
   let nearestPressD = 999;
   for (let d = 1; d < defenders.length; d += 1) {
     const pd = Math.hypot(defenders[d].x - carrier.x, defenders[d].y - carrier.y);
     if (pd < nearestPressD) nearestPressD = pd;
   }
-  const underPressure = nearestPressD < 0.06;
-  const lowPassing = pasNorm < 0.45;
+  const pressure01 = nearestPressD < 0.06 ? (0.06 - nearestPressD) / 0.06 : 0;
   let passDestX = chosen.destX;
   let passDestY = chosen.destY;
-  if (underPressure || lowPassing) {
-    const errMag =
-      0.02 +
-      0.02 *
-        clamp(
-          (underPressure ? (0.06 - nearestPressD) / 0.06 : 0) * 0.6 + (1 - pasNorm) * 0.4,
-          0,
-          1,
-        );
+  const errMag = resolvePassExecutionError(carrier, chosen.flightType, pressure01, chosen.idx);
+  if (errMag > 0.0015) {
     const errAng = nextSimRng(state) * Math.PI * 2;
     passDestX = clamp(passDestX + Math.cos(errAng) * errMag, 0.03, 0.97);
     passDestY = clamp(passDestY + Math.sin(errAng) * errMag, 0.05, 0.95);

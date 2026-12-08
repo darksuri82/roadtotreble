@@ -11,6 +11,7 @@ import type {
   TacticId,
 } from '../types/league';
 import type { Player, PlayerAttributes, PlaystyleId, SubPosition } from '../types/player';
+import type { PlayerHeightTier } from '../types/appearance';
 import type {
   FocalPointMode,
   PlayerRoleId,
@@ -173,6 +174,8 @@ export interface PlayerAgentProfile {
   crossBias: number;
   roleMatchupEdge: number;
   roleStaminaMult: number;
+  /** v12.33 S / M / L body height (aerial reach in headers and 50:50 air duels). */
+  heightTier?: PlayerHeightTier;
 }
 
 export const PITCH_SPRITE_ACTIONS = [
@@ -195,6 +198,7 @@ export const PITCH_SPRITE_ACTIONS = [
   'gk_dive',
   'celebrate',
   'throw_in',
+  'volley_kick',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -335,9 +339,18 @@ export interface ActivePhysicalDuelState {
   carrierIdx: number;
   defenderIdx: number;
   timer: number;
-  duration: number; // 0.22..0.38s
+  duration: number; // 0.22..0.38s (tackle duel) / 0.36..0.50s (v12.33 contested 50:50)
   carrierWins: boolean;
   sparkCooldown: number;
+  /** v12.33 50:50 at an arriving pass: the ball is loose between the two bodies. */
+  contested?: boolean;
+  /** v12.33 contested ball in the air (header duel instead of a shoulder duel). */
+  aerial?: boolean;
+  contestedBallX?: number;
+  contestedBallY?: number;
+  contestedBallZ?: number;
+  /** Team that played the arriving pass (null when unknown). */
+  contestedPrevTeamIsHome?: boolean | null;
 }
 
 export interface OneTwoWallState {
@@ -553,10 +566,13 @@ export interface DirectorCueState {
   earnDuration?: number;
   /** stageTimer value when the referee's whistle went (0.25s transition into the staging) */
   earnWhistleAt?: number;
+  /** v12.33 stageTimer value when the corner deflection was struck (it gets 1.2s to run out) */
+  earnOutcomeAt?: number;
 }
 
-/** v12.32 open-play restart (isolated from the Director): throw-in / goal kick / corner. */
-export type PitchRestartKind = 'throw_in' | 'goal_kick' | 'corner_kick';
+/** v12.32 open-play restart (isolated from the Director): throw-in / goal kick / corner;
+ * v12.33 adds the open-play free kick taken on the exact foul spot. */
+export type PitchRestartKind = 'throw_in' | 'goal_kick' | 'corner_kick' | 'free_kick';
 
 export interface PitchRestartState {
   kind: PitchRestartKind;
@@ -573,6 +589,10 @@ export interface PitchRestartState {
   offerIdxs: number[];
   /** Quick restart (no callout) while the showcase cooldown is still running */
   quick: boolean;
+  /** v12.33 free kick: defending players forming the wall 9.15m (0.09) from the ball */
+  wallIdxs?: number[];
+  /** v12.33 free kick: ball played into the box (attacking third) or a quick build-up pass */
+  fkDelivery?: 'box' | 'buildup';
 }
 
 export interface PassArcVisual {
@@ -583,6 +603,8 @@ export interface PassArcVisual {
   alpha: number;
   ttl: number;
   maxTtl: number;
+  /** v12.33 pulsing cyan / emerald ring at the through-ball landing spot (p2). */
+  targetRing?: boolean;
 }
 
 export interface RunIndicatorVisual {
@@ -698,6 +720,9 @@ export interface PitchSimState {
   handledEventKeys: Set<string>;
   revealedEventKeys: Set<string>;
   passArc: PassArcVisual | null;
+  /** v12.33 increments on every struck shot (renderer spawns the impact burst once per strike). */
+  shotStrikeSeq: number;
+  lastShotAirborne: boolean;
   runIndicators: RunIndicatorVisual[];
   /** impactY: normalized pitch Y where the ball struck the net (spring ripple centre) */
   goalRipple: { side: 'left' | 'right'; intensity: number; impactY?: number } | null;
@@ -734,6 +759,8 @@ export interface PitchSimState {
   throwInCooldown: number;
   /** Seconds until another showcased open-play corner may run */
   cornerCooldown: number;
+  /** v12.33 open-play free kick (foul whistle) at most once per this many sim seconds */
+  freeKickCooldown: number;
   /** Last shared non-gk defensive line X for offside_trap_step synchronization */
   lastTeamBacklineXHome: number;
   lastTeamBacklineXAway: number;
@@ -799,5 +826,14 @@ export interface PitchSimState {
     sixYardSpreads: number;
     /** Largest keeper / blocker distance from the ball at a Director save / block contact */
     maxDirectorContactGap: number;
+    /** v12.33 telemetry: 50:50 contested balls, spark ticks, open-play free kicks, in-flight line exits */
+    contestedBallDuels: number;
+    contestedDuelReceiverWins: number;
+    duelSparkTicks: number;
+    openPlayFreeKicks: number;
+    inFlightLineExits: number;
+    /** v12.33 physical + 50:50 duels won, per side (attributes decide who wins) */
+    duelWinsHome: number;
+    duelWinsAway: number;
   };
 }

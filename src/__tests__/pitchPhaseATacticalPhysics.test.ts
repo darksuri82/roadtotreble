@@ -147,7 +147,7 @@ function buildTestSimState(params: {
 
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
   it('1. Catalog & 18-State Action / FX Contract Completeness', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(19);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
     expect(SKILL_MOVE_IDS).toHaveLength(8);
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);

@@ -5,6 +5,30 @@
 
 ---
 
+## v12.33.0 — 피날레 폴리싱: 채도 기반 킷 충돌 & 내 팀 4중 표시 · SD 얼굴/수염/바운스 & 발리 킥(20종 115프레임) · 정통 개인기 · 스루패스 링 & 50:50 경합 · 슈팅 임팩트 · 실제 위치 세트피스 · 능력치가 결정하는 실행
+
+> 롤백 태그 `stable-before-v1233-final-polish` (`792be0a`, `v12.32.0`) + 로컬 백업 브랜치 `backup-before-v1233` — 로컬 생성 · `52×52` SD(`cx 26`, `footY 47`, `#1e1a26`, 단일 연결 성분) · `1280×624` 경기장/3D 다이아몬드 골망/라이브 관중·깃발 · `speedBoost <= 1.32` · 실명 역할 배지 · 접촉 기반 선방/블록 · `1x:2x:4x` 결정론 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · `v1143Pitch2dGoalSync` · `clubhouseCharacterSprites.ts` 미수정 · `Math.random` 미사용 · `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx`에 `backdrop-blur`/`zoom:` 0건
+
+- **1. 채도 기반 킷 충돌 & 내 팀 4중 표시 (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**:
+  - `computeHexSaturation` + `KIT_GUARD_MONOCHROME_SATURATION 0.24`: 두 상의가 모두 무채색이면 거리와 무관하게 충돌. 교체 후보는 채도 `>= 0.24`이면서 홈 `>= 145`·잔디 `>= 115` 분리(`AWAY_CLASH_KIT_CANDIDATES` 빨강·파랑·앰버·스카이·오렌지).
+  - 내 팀: `USER_TEAM_FOOT_AURA_FILL` 에메랄드 오라 + 굵은 링(`resolveFootRingStroke`, 흰/은색 킷은 `resolveUserTeamRingColor` 에메랄드/시안), 상대팀은 얇은 `1.0px`·`0.34` 링. 공 가진 내 선수 위 바운스 `7×5` `▼`(`drawUserCarrierPointer`), 이름 알약 에메랄드 바/테두리(상대 슬레이트), HUD `MY` → `내 팀` 배지 + `PitchKitDualSwatch`(상의/반바지). 알림은 상단 바 아래로.
+- **2. SD 얼굴 · 수염 · 바운스 · 발리 (`pitchSdSpriteRig.ts`, `pitchPixelSprites.ts`, `pitchSimTypes.ts`, `pitchTacticalParams.ts`)**:
+  - `SdFaceShape`(`oval_soft`/`athletic`/`strong_jaw`, `SD_FACE_SHAPE_METRICS`, 신장 가중 `resolveSdFaceShape`), `SdBeardStyle`(`none`/`stubble`/`goatee`/`full_beard`, `resolveSdBeardStyle`, 턱선 3톤), `SD_EYE_BITMAPS` `3×3~4×3`(속눈썹·홍채·동공·좌상단 하이라이트) + 눈썹, 헤어라인 음영·하이라이트 띠.
+  - 조깅/전력질주/드리블 바운스(`bobLift`, 디딤 프레임 `footY 47` 고정) + `torsoYaw ±8~16°`. 새 `volley_kick` 6f(공중) + 헤딩·슬라이딩 6f, 파워 킥·GK 다이빙 다듬기 → **20종 115프레임, 스트립 `5980×104`**. 전 프레임 단일 연결 성분.
+- **3. 정통 개인기 8종 (`pitchSkillBallPhysics.ts`)**: 크루이프(파워 킥 페이크 → 디딤발 뒤 찹 `0.038` → 180°), 엘라스티코(바깥 `0.028` → 안 `0.044`), 마르세유(끌기 → 회전), `phantom_dribble` = `라 크로케타`(안발→안발 `0.022`), 넛메그(다리 사이 `0.062` 관통 후 돌아 들어가기), 사포(`SOMBRERO_PEAK_Z 0.80`). 속은 수비수 `WRONG_FOOTED_TIMER_SEC 0.68`(1~2걸음 반대쪽 → `0.36`부터 먼지 제동).
+- **4. 스루패스 링 · 50:50 경합 (`pitchSkillBallPhysics.ts`, `PitchMatch2D.tsx`, `pitchSimTypes.ts`)**: 스루패스 `passArc.targetRing` → 도착 지점 시안/에메랄드 펄스 타원 + `foot_ring`, 받는 선수 전력 질주. 받는 선수와 상대가 `CONTESTED_DUEL_RADIUS 0.048` 안에 함께 도착하면 `0.36~0.50s` 몸싸움/헤딩 경합(`0.10s`마다 `duel_spark` + 먼지/퍼프), `resolveFiftyFiftyWinChance`(능력치·도착 거리·체력·신장). 승자가 공과 점유를 함께 가져감(`duelWinsHome/Away`).
+- **5. 슈팅 임팩트 (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**: `resolveShotImpactFxBurst` — 모든 슈팅 킥 아크(`8.4px`), 발리 `9.2px` 아크 + `volley_spark`, 헤딩 `header_shock` + 공 높이 흰 스파크, 구질별 궤적 + 혜성 꼬리. `PITCH_FX_2X_CRITICAL_KINDS`(`kick_arc`/`header_shock`/`volley_spark`/`duel_spark`/`spin_arc`)는 2배속 반감 게이트 제외(4배속은 계속 생략).
+- **6. 실제 위치 세트피스 (`pitchRestartEngine.ts`, `pitchSimEngine.ts`, `pitchTacticalAiEngine.ts`)**:
+  - 오픈 플레이 프리킥 `beginOpenPlayFreeKick`: 박스 밖에서 이긴 지상 경합의 `resolveOpenPlayFoulChance`(평균 `≈16%`, 낮은 `def`·피로 증가, `0.10~0.26`)가 반칙 → 반칙 지점 그대로 · `파울 · 프리킥` · 넘어진 선수 넉백 + `duel_clash` · 벽 2~3명 `0.09`(`freeKickWallSpot`, 벽은 재개 액터) · 지정 프리키커 → 가까운 미드필더 · 깊이 `>= 0.68`이면 박스 안 최고 공중볼 타깃으로 `cross`, 아니면 빌드업 패스 · 쿨다운 `24s` · 감독 큐 직전/박스 안(`isInsideOwnPenaltyArea`) 제외(오픈 플레이 PK 없음).
+  - 골라인: 슈팅·굴절 크로스는 비행 중에도 엔드라인 이탈 즉시 판정(`inFlightLineExits`), 수비/GK 마지막 터치 → 그쪽 코너, 공격 → 골킥. 측면에서 휘는 패스는 계속 진행. 감독 코너는 실제 굴절 방향으로 `flankSide`/`setPieceSpot` 갱신(`earnOutcomeAt + 1.2s`).
+  - 스로인: 이탈 X 그대로, 쿨다운 `18s`, 손에 붙은 공(`resolveThrowInHandHold`: `z 0.14 → 0.20 → 0.25`) → 프레임 `3` 릴리스, 아크 `0.22~0.32`. 측면 드리블 `0.05~0.95`.
+  - 감독 FK `resolveDirectFreeKickSpot`(깊이 `0.67~0.80`, y `0.20~0.80`, 4인 벽), PK는 `isInsidePenaltyBoxForFoul`(깊이 `>= 0.85`, `|y−0.5| <= 0.26`)일 때만 충돌 링·넘어짐·`페널티킥 선언!` → `(0.885, 0.5)`. `earn_set_piece` `1.2~2.1s` + 슬랙 `0.35s` + 어드밴티지 `1.8s`, 파울러 재선정·액터 접근 → 6시드 하이라이트 하프에서 감독 세트피스 18/18 실제 획득(시간 초과 휘슬 0).
+- **7. 능력치가 결정하는 실행 (`pitchSkillBallPhysics.ts`, `pitchTacticalAiEngine.ts`, `pitchSimEngine.ts`)**: 성향(플레이스타일·개인 역할·포컬·전술)은 시도, 능력치·체력·호흡은 성공. `resolvePassExecutionError`(pas/cro·압박·피로·시너지, 연속 `0~0.05`), `resolveFirstTouchKeep`(dri·피로), `resolveGroundDuelStrength`(phy+dri / phy+def · 피로 · 도달 속도 · 교체 투입), `resolveKeeperCatchChance`(han·ref·슈팅 속도, 쳐내기 폭 han), `resolveShotOnTargetChance`(sho·피로·발리), `resolveGoalKickExecution`(kic). `resolveFatigueLoad`는 `staminaPct 0~100` 기준. 대조 시뮬레이션 경합 승률 92 → 약 70%, 60 → 약 38%(8시드).
+- **8. 안정화**: 하이라이트 종료 후 점유 팀을 실제 공 소유 팀으로 동기화(`ball.ownerTeamIsHome ?? !isH`) + 오픈 플레이 가드, 박스 프리즈 슈팅은 키커가 공 `GHOST_KICK_RADIUS 0.045` 안일 때만 → 헛발 킥 0건.
+- **9. 테스트·문서**: `v1233FinalPolishAndAuthenticSetPieces.test.ts` 신설(16건 — 버전·What's New 5탭, 무채색 킷 충돌, 내 팀 오라/링/포인터/배지·blur/zoom 0, 얼굴형/수염 결정론·베이크 차이, 20종 115프레임·발리 6f·바운스, 개인기/50:50 상수·승률 방향, 임팩트 버스트·2배속 핵심 FX, 박스/빌드업 프리킥·벽 거리·쿨다운·박스 안 미적용, 반칙 확률, 비행 중 코너·측면 진행, 스로인 X·손 위치, 감독 PK/FK 스팟·earn 창, 92 vs 60 실행 함수, 성향 vs 능력치 분리, 대조 시뮬레이션 경합 승률). 기존 테스트 갱신(20동작/115프레임/스트립 `5980`, 바운스 반영 발바닥 검사, `내 팀` 배지, 스로인 손 높이, v12.32 버전 단언 일반화). `npm run lint` 0 errors · `npm run build` 통과 · `npm run test` **130 파일 / 735 테스트** 통과. `patchNotes.ts` · `WhatsNewModal.tsx`(5탭 `v12.29.0 ~ v12.33.0`, `v12281` 정리) · `SystemGuideModal.tsx` · `PROJECT_HANDOFF.md` · `SKILL.md` 동기화.
+
+---
+
 ## v12.32.0 — 정밀 안정화: 킷 충돌 가드 & 내 팀 표시 · 접촉 기반 슈팅/선방/블록/인터셉트 · 경기 중 얻어내는 세트피스 · 스로인/골킥/코너킥 재개
 
 > 롤백 태그 `stable-before-pitch-realism-v1232` (`2c6d9b3`, `v12.31.0`) — 로컬 생성(원격 태그 푸시는 권한 거부 403) · `52×52` SD(`cx 26`, `footY 47`, `#1e1a26`, 단일 연결 성분) · `1280×624` 경기장 · `speedBoost <= 1.32` · 실명 역할 배지 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · `v1143Pitch2dGoalSync` · `clubhouseCharacterSprites.ts` 미수정 · `Math.random` 미사용

@@ -195,6 +195,35 @@ function getStaminaTextColor(pct: number): string {
   return 'text-rose-400';
 }
 
+/** v12.33: the real on-pitch kit (shirt over shorts) next to a club name in the HUD. */
+function PitchKitDualSwatch({
+  shirt,
+  shorts,
+  title,
+}: {
+  readonly shirt: string;
+  readonly shorts: string;
+  readonly title: string;
+}) {
+  return (
+    <span
+      className="shrink-0 inline-flex flex-col overflow-hidden rounded-sm border border-slate-900/70"
+      title={title}
+    >
+      <span className="block h-[7px] w-2.5" style={{ backgroundColor: shirt }} />
+      <span className="block h-[4px] w-2.5" style={{ backgroundColor: shorts }} />
+    </span>
+  );
+}
+
+function UserTeamBadge() {
+  return (
+    <span className="shrink-0 whitespace-nowrap rounded border border-emerald-400/50 bg-emerald-500/20 px-1 text-[8px] sm:text-[9px] font-black leading-[13px] text-emerald-200">
+      내 팀
+    </span>
+  );
+}
+
 export function shouldRenderLiveMatchBroadcast(
   liveHalftime: LiveHalftimeState | null | undefined,
 ): liveHalftime is LiveHalftimeState {
@@ -2196,14 +2225,10 @@ export function LiveMatchBroadcast({
               <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 text-right min-w-0">
                 <div className="min-w-0">
                   <div className="flex items-center justify-end gap-1 min-w-0">
-                    {home.isUser && (
-                      <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-500/20 px-1 text-[8px] sm:text-[9px] font-black leading-[13px] text-emerald-200">
-                        MY
-                      </span>
-                    )}
-                    <span
-                      className="shrink-0 h-2.5 w-2.5 rounded-sm border border-slate-900/70"
-                      style={{ backgroundColor: pitchKits.home.primary }}
+                    {home.isUser && <UserTeamBadge />}
+                    <PitchKitDualSwatch
+                      shirt={pitchKits.home.primary}
+                      shorts={pitchKits.home.shorts}
                       title="경기장 유니폼"
                     />
                     <span
@@ -2280,16 +2305,12 @@ export function LiveMatchBroadcast({
                     >
                       {away.name}
                     </span>
-                    <span
-                      className="shrink-0 h-2.5 w-2.5 rounded-sm border border-slate-900/70"
-                      style={{ backgroundColor: pitchKits.away.primary }}
+                    <PitchKitDualSwatch
+                      shirt={pitchKits.away.primary}
+                      shorts={pitchKits.away.shorts}
                       title={pitchKits.awaySwitched ? '원정 교체 유니폼' : '경기장 유니폼'}
                     />
-                    {away.isUser && (
-                      <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-500/20 px-1 text-[8px] sm:text-[9px] font-black leading-[13px] text-emerald-200">
-                        MY
-                      </span>
-                    )}
+                    {away.isUser && <UserTeamBadge />}
                   </div>
                   <div className="truncate text-[9px] sm:text-[10px] text-slate-400">
                     {liveAwayFormation} · {TACTICS[awayTacticLive].shortName}

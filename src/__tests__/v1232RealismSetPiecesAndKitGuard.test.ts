@@ -239,23 +239,24 @@ describe('v12.32.0 kit clash guard', () => {
     expect(pitchMatch2dSrc).toContain('userSide');
     expect(pitchMatch2dSrc).toContain('resolveMatchKitColors');
     expect(liveMatchBroadcastSrc).toContain('userSide={pitchUserSide}');
-    expect(liveMatchBroadcastSrc).toMatch(/>\s*MY\s*</);
+    // v12.33.0: the HUD names the user's side in Korean ('내 팀') next to a shirt/shorts swatch
+    expect(liveMatchBroadcastSrc).toContain('내 팀');
     for (const src of [pitchMatch2dSrc, liveMatchBroadcastSrc]) {
       expect(src).not.toContain('backdrop-blur');
       expect(src).not.toContain('zoom:');
     }
   });
 
-  it('3b. ships as v12.32.0 with the What\'s New popup rolled to the latest 5 updates', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.32.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.32.0');
+  it('3b. v12.32.0 stays in the patch notes and inside the What\'s New popup\'s latest 5 updates', () => {
+    const note = PATCH_NOTES.find((n) => n.version === 'v12.32.0');
+    expect(note).toBeDefined();
+    expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(whatsNewSrc).toContain("WHATS_NEW_HIGHLIGHT_RANGE = 'v12.28.1 ~ v12.32.0'");
     expect(whatsNewSrc).toContain('version="v12.32.0"');
     expect(whatsNewSrc).not.toContain('version="v12.28.0"');
     for (const word of ['AI', '봇', '컴퓨터']) {
-      expect(PATCH_NOTES[0].summary).not.toContain(word);
-      for (const sec of PATCH_NOTES[0].sections) {
+      expect(note!.summary).not.toContain(word);
+      for (const sec of note!.sections) {
         for (const item of sec.items) expect(item).not.toContain(word);
       }
     }
@@ -293,8 +294,8 @@ describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
     expect(countDifferentPixels(dark, blonde)).toBeGreaterThan(20);
   });
 
-  it('6. throw_in is a 5-frame grounded strip and the sheet holds 107 frames', () => {
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(107);
+  it('6. throw_in is a 5-frame grounded strip and the sheet holds 115 frames', () => {
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
     const frames = PITCH_SPRITE_FRAMES.filter((f) => f.action === 'throw_in');
     expect(frames.length).toBe(5);
     const appearance = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
@@ -462,7 +463,9 @@ describe('v12.32.0 contact realism and restarts', () => {
       }
       if (phase === 'ready' && sim.restart?.phase === 'ready') {
         readySeen = true;
-        expect(sim.ball.z).toBeCloseTo(0.2, 5);
+        // v12.33.0: the ball follows the hands on the throw_in strip (chest -> behind the head -> overhead)
+        expect(sim.ball.z).toBeGreaterThanOrEqual(0.14);
+        expect(sim.ball.z).toBeLessThanOrEqual(0.25);
         expect(sim.awayAgents[sim.restart.takerIdx].spriteAction).toBe('throw_in');
       }
       px = sim.ball.x;

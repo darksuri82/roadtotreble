@@ -43,6 +43,105 @@ export const SPRINT_KNOCK_ON_SPEED_MULT = 1.27;
 /** First-touch cushion: keep 24% of the incoming pace and 65% of the receiver's own velocity. */
 export const FIRST_TOUCH_INCOMING_KEEP = 0.24;
 export const FIRST_TOUCH_RECEIVER_KEEP = 0.65;
+
+// ============================================================================
+// v12.33 Execution layer: a player's tendency decides WHAT he attempts, his attributes, legs and
+// links decide HOW WELL it comes off (pass error, first touch, duels, keeper handling, finishing).
+// ============================================================================
+
+type ExecutionAgent = Pick<PlayerAgentState, 'staminaPct'> & {
+  readonly profile: Pick<PlayerAgentState['profile'], 'attrs'> &
+    Partial<Pick<PlayerAgentState['profile'], 'synergyWithSlot' | 'isFreshSub'>>;
+};
+
+/** 0 for fresh legs, up to ~0.28 when exhausted (mirrors the kinematic stamina curve). */
+export function resolveFatigueLoad(staminaPct: number): number {
+  return 1 - getStaminaKinematicFactor(staminaPct);
+}
+
+/**
+ * Pass execution error (normalized units) added to the intended destination. Passing (pas) or
+ * crossing (cro, for crosses / switches) sets the base, pressure on the passer and tired legs add
+ * to it, a chemistry link with the receiver trims it.
+ */
+export function resolvePassExecutionError(
+  passer: ExecutionAgent,
+  flightType: BallFlightType,
+  pressure01: number,
+  receiverSlot: number | null = null,
+): number {
+  const a = passer.profile.attrs;
+  const skill =
+    flightType === 'cross'
+      ? a.cro * 0.75 + a.pas * 0.25
+      : flightType === 'long_switch'
+        ? a.pas * 0.6 + a.cro * 0.4
+        : a.pas;
+  const norm = clamp((skill - 58) / 40, 0, 1);
+  const pressure = clamp(pressure01, 0, 1);
+  const link =
+    receiverSlot !== null ? clamp(passer.profile.synergyWithSlot?.[receiverSlot] ?? 0, 0, 4) : 0;
+  const raw =
+    (1 - norm) * 0.022 +
+    pressure * (0.024 - norm * 0.014) +
+    resolveFatigueLoad(passer.staminaPct) * 0.04;
+  return clamp(raw * (1 - link * 0.06), 0, 0.05);
+}
+
+/**
+ * Share of the incoming pace the receiver's first touch keeps: a silky touch (high dri) kills the
+ * ball at his feet, a heavy or tired touch lets it run away from him.
+ */
+export function resolveFirstTouchKeep(receiver: ExecutionAgent): number {
+  const driNorm = clamp((receiver.profile.attrs.dri - 55) / 40, 0, 1);
+  const fatigue = resolveFatigueLoad(receiver.staminaPct);
+  return clamp(FIRST_TOUCH_INCOMING_KEEP * (1.4 - driNorm * 0.7 + fatigue * 0.9), 0.14, 0.42);
+}
+
+/**
+ * Shoulder-to-shoulder duel strength (attribute points): the carrier holds it up with phy + dri, the
+ * tackler wins it with phy + def; both lose up to ~11 points when tired and gain from arriving at pace.
+ */
+export function resolveGroundDuelStrength(
+  agent: ExecutionAgent,
+  role: 'carrier' | 'tackler',
+  arrivalSpeed: number,
+): number {
+  const a = agent.profile.attrs;
+  const base = role === 'carrier' ? (a.phy + a.dri) * 0.5 : (a.phy + a.def) * 0.5;
+  const fresh = agent.profile.isFreshSub ? 2 : 0;
+  return (
+    base -
+    resolveFatigueLoad(agent.staminaPct) * 40 +
+    clamp(arrivalSpeed, 0, 0.25) * (role === 'tackler' ? 24 : 12) +
+    fresh
+  );
+}
+
+/** Keeper on contact: handling (han) + reflexes (ref) hold the shot, pace makes it harder. */
+export function resolveKeeperCatchChance(keeper: ExecutionAgent, shotSpeed: number): number {
+  const gk = keeper.profile.attrs.gk;
+  const han = gk?.han ?? 72;
+  const ref = gk?.ref ?? 72;
+  return clamp(0.8 + (han - 75) * 0.011 + (ref - 75) * 0.004 - shotSpeed * 0.45, 0.3, 0.92);
+}
+
+/**
+ * Open-play finishing: sho decides how often it hits the target; tired legs and an airborne ball
+ * (a volley) make it harder, a good striker's technique softens the volley penalty.
+ */
+export function resolveShotOnTargetChance(shooter: ExecutionAgent, airborne: boolean): number {
+  const shoNorm = clamp((shooter.profile.attrs.sho - 40) / 60, 0, 1);
+  let p = 0.5 + shoNorm * 0.28 - resolveFatigueLoad(shooter.staminaPct) * 0.4;
+  if (airborne) p -= 0.1 - shoNorm * 0.06;
+  return clamp(p, 0.3, 0.82);
+}
+
+/** Goal-kick distribution: kic sets the pace of the kick and how close it lands to the target. */
+export function resolveGoalKickExecution(keeper: ExecutionAgent): { speed: number; error: number } {
+  const kicNorm = clamp(((keeper.profile.attrs.gk?.kic ?? 72) - 55) / 40, 0, 1);
+  return { speed: 0.42 + kicNorm * 0.08, error: 0.05 - kicNorm * 0.04 };
+}
 /** Ground pass exponential easing constant: easedT = (1 - e^(-k t)) / (1 - e^(-k)). */
 export const GROUND_PASS_EASE_K = 1.45;
 /** Ball strip frames advanced per normalized unit actually travelled (spin stops when the ball stops). */
@@ -179,7 +278,21 @@ export function createEmptyOffBallIntentRecord(): Record<OffBallIntentId, number
  */
 /** Skill-move ball follow caps (normalized units/s) — choreography beats never teleport the ball. */
 export const SKILL_BALL_MAX_SPEED = 0.62;
-export const SKILL_BALL_MAX_LIFT_SPEED = 4.2;
+export const SKILL_BALL_MAX_LIFT_SPEED = 6.4;
+/** v12.33 a shot struck with the ball above this height uses the volley strip. */
+export const VOLLEY_STRIKE_MIN_Z = 0.04;
+/** v12.33 skill-move choreography constants (ball offsets in pitch units). */
+export const CRUYFF_CHOP_BACK = 0.036;
+export const CRUYFF_CHOP_LATERAL = 0.038;
+export const ELASTICO_OUT_LATERAL = 0.028;
+export const ELASTICO_IN_LATERAL = 0.044;
+export const PHANTOM_TOUCH_LATERAL = 0.022;
+export const NUTMEG_THROUGH_DEPTH = 0.062;
+export const SOMBRERO_PEAK_Z = 0.8;
+export const STEPOVER_KNOCK_ON = 0.048;
+/** v12.33 a beaten defender bites for ~1-2 steps, then brakes for the rest of the timer. */
+export const WRONG_FOOTED_TIMER_SEC = 0.68;
+export const WRONG_FOOTED_BRAKE_AT = 0.36;
 /** Tackle contact: within reach the defender cushions the ball, otherwise it deflects loose. */
 export const TACKLE_CUSHION_REACH = 0.03;
 export const TACKLE_DEFLECT_SPEED = 0.16;
@@ -261,10 +374,13 @@ export function setAgentPose(
     pose === 'skill_stepover' ||
     pose === 'slide_tackle' ||
     pose === 'skill_feint' ||
-    pose === 'throw_in'
+    pose === 'throw_in' ||
+    pose === 'volley_kick'
   ) {
     // Restart one-shot strips only when the action actually changes (re-asserting a pose keeps its timeline)
-    if (poseChanged || pose === 'pass_kick' || pose === 'power_kick') agent.spriteAnimTimer = 0;
+    if (poseChanged || pose === 'pass_kick' || pose === 'power_kick' || pose === 'volley_kick') {
+      agent.spriteAnimTimer = 0;
+    }
   }
 }
 
@@ -511,7 +627,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     advanceX: -0.012,
     lateralDelta: 0.062,
     burstSpeedMult: 1.16,
-    spritePose: 'skill_spin',
+    spritePose: 'skill_feint',
     fxCue: 'spin_dust',
     ballLiftZ: 0,
     successBase: 0.61,
@@ -559,7 +675,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     burstSpeedMult: 1.18,
     spritePose: 'skill_spin',
     fxCue: 'flick_arc',
-    ballLiftZ: 0.68,
+    ballLiftZ: 0.8,
     successBase: 0.52,
     personalCooldown: 12.0,
     teamCooldown: 5.0,
@@ -792,65 +908,91 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   let ballZ = 0;
   let poseForBeat: PitchSpriteAction = spec.spritePose;
 
+  // v12.33 authentic 3-beat choreographies (setup -> signature touch(es) -> exit burst).
+  // `beatCue` drives the ball FX per beat; `headingOverride` lets a move face away from the path.
+  let beatCue: PitchFxCueId = move.fxCue;
+  let headingOverride: number | null = null;
+  const fwdHeading = dir > 0 ? 0 : Math.PI;
+  const lat = move.lateralSign;
   if (move.id === 'marseille_turn') {
+    // Touch 1: sole drag-back as the body turns its back to the defender; touch 2: the other sole
+    // drags it out to the side while the 8-yaw spin strip completes the 360 degrees
+    const R = 0.016;
     if (stage === 'setup') {
-      const tA = s1 * 0.14;
+      const tA = s1 * 0.1;
       actorTargetX = lerp(move.startX, move.endX, tA);
       actorTargetY = lerp(move.startY, move.endY, tA);
-      ballTargetX = actorTargetX - dir * 0.016 * s1;
+      ballTargetX = actorTargetX + dir * lerp(0.016, 0.002, s1);
       ballTargetY = actorTargetY;
       poseForBeat = 'dribble_run';
     } else if (stage === 'choreography') {
-      const tA = 0.14 + s2 * 0.52;
-      actorTargetX = lerp(move.startX, move.endX, tA) - dir * Math.sin(s2 * Math.PI) * 0.010;
+      const tA = 0.1 + s2 * 0.56;
+      actorTargetX = lerp(move.startX, move.endX, tA) - dir * Math.sin(s2 * Math.PI) * 0.008;
       actorTargetY = lerp(move.startY, move.endY, tA);
-      ballTargetX = actorTargetX + dir * (Math.cos(s2 * Math.PI * 2) * 0.014);
-      ballTargetY = actorTargetY + move.lateralSign * Math.sin(s2 * Math.PI) * 0.022;
+      const phi =
+        s2 < 0.55
+          ? lat * (Math.PI / 2) * smoothStep01(s2 / 0.4)
+          : lat * (Math.PI / 2 - (Math.PI / 4) * smoothStep01((s2 - 0.55) / 0.35));
+      ballTargetX = actorTargetX + dir * Math.cos(phi) * R;
+      ballTargetY = actorTargetY + Math.sin(phi) * R;
       poseForBeat = 'skill_spin';
+      beatCue = 'spin_dust';
     } else {
       const tA = 0.66 + (1 - Math.pow(1 - s3, 2)) * 0.34;
       actorTargetX = lerp(move.startX, move.endX, tA);
       actorTargetY = lerp(move.startY, move.endY, tA);
       ballTargetX = actorTargetX + dir * 0.018;
-      ballTargetY = actorTargetY + move.lateralSign * 0.004;
+      ballTargetY = actorTargetY + lat * 0.004;
       poseForBeat = 'sprint';
     }
   } else if (move.id === 'phantom_dribble') {
-    // Ball glides laterally FIRST (beat 2A), player follows 1 beat later (beat 2B/exit)!
-    const actorT = stage === 'setup' ? s1 * 0.08 : stage === 'choreography' ? 0.08 + Math.max(0, (s2 - 0.22) / 0.78) * 0.56 : 0.64 + s3 * 0.36;
-    const ballT = stage === 'setup' ? s1 * 0.12 : stage === 'choreography' ? 0.12 + Math.min(1, s2 / 0.55) * 0.58 : 0.70 + s3 * 0.30;
-    actorTargetX = lerp(move.startX, move.endX, actorT);
-    actorTargetY = lerp(move.startY, move.endY, actorT);
-    const ballLatSweep = stage === 'choreography' ? move.lateralSign * 0.028 * Math.sin(s2 * Math.PI) : 0;
-    ballTargetX = lerp(move.startX, move.endX, ballT) + dir * 0.016;
-    ballTargetY = lerp(move.startY, move.endY, ballT) + ballLatSweep;
-    poseForBeat = stage === 'exit' ? 'sprint' : 'skill_feint';
+    // La Croqueta: inside-of-foot to inside-of-foot, two parallel lateral touches, then burst
+    const fwdT =
+      stage === 'setup' ? s1 * 0.1 : stage === 'choreography' ? 0.1 + s2 * 0.1 : 0.2 + (1 - Math.pow(1 - s3, 2)) * 0.8;
+    const latT =
+      stage === 'setup' ? 0 : stage === 'choreography' ? 0.76 * smoothStep01((s2 - 0.15) / 0.85) : 0.76 + 0.24 * s3;
+    actorTargetX = lerp(move.startX, move.endX, fwdT);
+    actorTargetY = move.startY + (move.endY - move.startY) * latT;
+    if (stage === 'choreography') {
+      const touch1 = smoothStep01(s2 / 0.35);
+      const touch2 = smoothStep01((s2 - 0.5) / 0.35);
+      ballTargetX = actorTargetX + dir * 0.012;
+      ballTargetY = move.startY + lat * (PHANTOM_TOUCH_LATERAL * touch1 + PHANTOM_TOUCH_LATERAL * touch2);
+      poseForBeat = 'skill_feint';
+      beatCue = s2 >= 0.5 ? 'feint_ghost' : 'none';
+    } else {
+      ballTargetX = actorTargetX + dir * (stage === 'exit' ? 0.018 : 0.014);
+      ballTargetY = actorTargetY + (stage === 'exit' ? lat * 0.004 : 0);
+      poseForBeat = stage === 'exit' ? 'sprint' : 'dribble_run';
+    }
   } else if (move.id === 'elastico') {
-    // Beat 2A: ball whips OUTSIDE (-lateralSign * 0.024); Beat 2B: ball snaps INSIDE (+lateralSign * 0.036)!
+    // Outside of the foot pushes OUT (-lat * 0.028), then the same foot snaps it back IN (+lat * 0.044)
     const smoothP = p * p * (3 - 2 * p);
     actorTargetX = lerp(move.startX, move.endX, smoothP);
     actorTargetY = lerp(move.startY, move.endY, smoothP);
     if (stage === 'setup') {
       ballTargetX = actorTargetX + dir * 0.014;
-      ballTargetY = actorTargetY - move.lateralSign * 0.008 * s1;
+      ballTargetY = actorTargetY - lat * 0.008 * s1;
     } else if (stage === 'choreography') {
       if (s2 < 0.45) {
         const wOut = Math.sin((s2 / 0.45) * Math.PI * 0.5);
         ballTargetX = actorTargetX + dir * 0.018;
-        ballTargetY = actorTargetY - move.lateralSign * 0.024 * wOut;
+        ballTargetY = actorTargetY - lat * ELASTICO_OUT_LATERAL * wOut;
+        beatCue = 'feint_ghost';
       } else {
-        const wIn = (s2 - 0.45) / 0.55;
+        const wIn = smoothStep01((s2 - 0.45) / 0.55);
         ballTargetX = actorTargetX + dir * (0.018 + wIn * 0.014);
-        ballTargetY = actorTargetY + move.lateralSign * lerp(-0.024, 0.036, wIn);
+        ballTargetY = actorTargetY + lat * lerp(-ELASTICO_OUT_LATERAL, ELASTICO_IN_LATERAL, wIn);
+        beatCue = 'curve_ribbon';
       }
       poseForBeat = 'skill_feint';
     } else {
       ballTargetX = actorTargetX + dir * 0.020;
-      ballTargetY = actorTargetY + move.lateralSign * lerp(0.024, 0.005, s3);
+      ballTargetY = actorTargetY + lat * lerp(0.03, 0.005, s3);
       poseForBeat = 'sprint';
     }
   } else if (move.id === 'stepover_burst') {
-    // Ball rolls gently while player performs 2 stepovers, then knocks ball far forward (+0.042) & sprints!
+    // Two full stepovers (6-frame strip twice) while the ball rolls, then a long knock-on (+0.048)
     if (stage === 'setup') {
       actorTargetX = lerp(move.startX, move.endX, s1 * 0.14);
       actorTargetY = lerp(move.startY, move.endY, s1 * 0.14);
@@ -862,44 +1004,54 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       actorTargetX = lerp(move.startX, move.endX, actorProg);
       actorTargetY =
         lerp(move.startY, move.endY, actorProg) +
-        (move.allowDuringDirector ? 0 : Math.sin(s2 * Math.PI * 2) * 0.006 * move.lateralSign);
-      const knockBurst = s2 > 0.65 ? ((s2 - 0.65) / 0.35) * 0.042 : 0.018 * s2;
+        (move.allowDuringDirector ? 0 : Math.sin(s2 * Math.PI * 2) * 0.006 * lat);
+      const knockBurst = s2 > 0.65 ? ((s2 - 0.65) / 0.35) * STEPOVER_KNOCK_ON : 0.018 * s2;
       ballTargetX = actorTargetX + dir * (0.014 + knockBurst);
-      ballTargetY = actorTargetY + move.lateralSign * 0.008 * Math.sin(s2 * Math.PI);
+      ballTargetY = actorTargetY + lat * 0.008 * Math.sin(s2 * Math.PI);
       poseForBeat = 'skill_stepover';
     } else {
       const burstT = 0.48 + (1 - Math.pow(1 - s3, 2)) * 0.52;
       actorTargetX = lerp(move.startX, move.endX, burstT);
       actorTargetY = lerp(move.startY, move.endY, burstT);
-      ballTargetX = actorTargetX + dir * lerp(0.042, 0.018, s3);
+      ballTargetX = actorTargetX + dir * lerp(STEPOVER_KNOCK_ON, 0.018, s3);
       ballTargetY = actorTargetY;
       poseForBeat = 'sprint';
     }
   } else if (move.id === 'cruyff_turn') {
-    // Setup: fake power_kick wind-up ahead; Choreography: chop 180° behind standing foot (skill_spin); Exit: reverse escape
+    // Beat 1 fake shot (power_kick wind-up) -> Beat 2 inside-heel chop behind the plant foot with a
+    // 180-degree facing flip (skill_feint, no 360 spin) -> Beat 3 burst away the other way
+    const chopHeading = Math.atan2(lat * CRUYFF_CHOP_LATERAL, -dir * CRUYFF_CHOP_BACK);
     if (stage === 'setup') {
       actorTargetX = move.startX + dir * 0.006 * s1;
       actorTargetY = move.startY;
       ballTargetX = actorTargetX + dir * 0.018 * s1;
       ballTargetY = actorTargetY;
       poseForBeat = 'power_kick';
+      headingOverride = fwdHeading;
     } else if (stage === 'choreography') {
-      actorTargetX = lerp(move.startX, move.endX, s2 * 0.58);
-      actorTargetY = lerp(move.startY, move.endY, s2 * 0.58);
-      ballTargetX = actorTargetX - dir * 0.028 * Math.sin(s2 * Math.PI);
-      ballTargetY = actorTargetY + move.lateralSign * 0.030 * Math.sin(s2 * Math.PI);
-      poseForBeat = 'skill_spin';
+      const tA = s2 * 0.3;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      const chop = smoothStep01(s2 / 0.5);
+      ballTargetX = actorTargetX + dir * lerp(0.018, -CRUYFF_CHOP_BACK, chop);
+      ballTargetY = actorTargetY + lat * CRUYFF_CHOP_LATERAL * chop;
+      poseForBeat = 'skill_feint';
+      headingOverride = chop >= 0.5 ? chopHeading : fwdHeading;
+      beatCue = chop >= 0.5 ? 'feint_ghost' : 'none';
     } else {
-      actorTargetX = lerp(move.startX, move.endX, 0.58 + s3 * 0.42);
-      actorTargetY = lerp(move.startY, move.endY, 0.58 + s3 * 0.42);
-      ballTargetX = actorTargetX - dir * 0.008 + Math.cos(baseHeading) * 0.016;
-      ballTargetY = actorTargetY + move.lateralSign * 0.010;
+      const burstT = 0.3 + (1 - Math.pow(1 - s3, 2)) * 0.7;
+      actorTargetX = lerp(move.startX, move.endX, burstT);
+      actorTargetY = lerp(move.startY, move.endY, burstT);
+      ballTargetX = actorTargetX + Math.cos(chopHeading) * 0.018;
+      ballTargetY = actorTargetY + Math.sin(chopHeading) * 0.018;
       poseForBeat = 'sprint';
+      headingOverride = chopHeading;
     }
   } else if (move.id === 'nutmeg_poke') {
-    // Ball shoots straight through defender (+0.055 ahead) while player curves around defender!
+    // The ball is poked straight through the defender's centre line (+0.062 beyond him) while the
+    // attacker loops wide around his hip to collect it on the far side
     const smoothP = p * p * (3 - 2 * p);
-    const curveLat = move.allowDuringDirector ? 0 : Math.sin(p * Math.PI) * 0.026 * move.lateralSign;
+    const curveLat = move.allowDuringDirector ? 0 : Math.sin(p * Math.PI) * 0.04 * lat;
     actorTargetX = lerp(move.startX, move.endX, smoothP);
     actorTargetY = lerp(move.startY, move.endY, smoothP) + curveLat;
     const defMidX = defender ? defender.x : lerp(move.startX, move.endX, 0.5);
@@ -910,21 +1062,22 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       poseForBeat = 'dribble_run';
     } else if (stage === 'choreography') {
       const throughT = Math.min(1, s2 * 1.18);
-      ballTargetX = lerp(move.startX + dir * 0.015, defMidX + dir * 0.055, throughT);
+      ballTargetX = lerp(move.startX + dir * 0.015, defMidX + dir * NUTMEG_THROUGH_DEPTH, throughT);
       ballTargetY = lerp(move.startY, defMidY, throughT);
       poseForBeat = 'skill_feint';
+      beatCue = 'nutmeg_flash';
     } else {
-      ballTargetX = lerp(defMidX + dir * 0.055, move.endX + dir * 0.015, s3);
+      ballTargetX = lerp(defMidX + dir * NUTMEG_THROUGH_DEPTH, move.endX + dir * 0.015, s3);
       ballTargetY = lerp(defMidY, move.endY, s3);
       poseForBeat = 'sprint';
     }
   } else if (move.id === 'sombrero_flick') {
-    // Ball arcs high over defender (z = 0.68) while player spins past and collects as z -> 0!
+    // Ball scooped over the defender's head (peak z 0.80) while the player runs round to meet it
     const smoothP = p * p * (3 - 2 * p);
     actorTargetX = lerp(move.startX, move.endX, smoothP);
     actorTargetY =
       lerp(move.startY, move.endY, smoothP) +
-      (move.allowDuringDirector ? 0 : Math.sin(p * Math.PI) * 0.014 * move.lateralSign);
+      (move.allowDuringDirector ? 0 : Math.sin(p * Math.PI) * 0.014 * lat);
     if (stage === 'setup') {
       ballTargetX = actorTargetX + dir * 0.016;
       ballTargetY = actorTargetY;
@@ -933,8 +1086,9 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     } else if (stage === 'choreography') {
       ballTargetX = lerp(move.startX + dir * 0.016, move.endX + dir * 0.014, s2);
       ballTargetY = lerp(move.startY, move.endY, s2);
-      ballZ = Math.sin(s2 * Math.PI) * Math.max(0.68, spec.ballLiftZ);
+      ballZ = Math.sin(s2 * Math.PI) * Math.max(SOMBRERO_PEAK_Z, spec.ballLiftZ);
       poseForBeat = 'skill_spin';
+      beatCue = 'flick_arc';
     } else {
       ballTargetX = actorTargetX + dir * 0.016;
       ballTargetY = actorTargetY;
@@ -942,22 +1096,24 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       poseForBeat = 'sprint';
     }
   } else {
-    // body_feint_drop: shoulder drop opposite first, ball holds then explodes into space
+    // body_feint_drop: a deep shoulder drop and half-step toward the fake side, ball held still,
+    // then it explodes the other way
     const smoothP = p * p * (3 - 2 * p);
     actorTargetX = lerp(move.startX, move.endX, smoothP);
-    actorTargetY = lerp(move.startY, move.endY, smoothP);
+    const dropLat = stage === 'setup' ? -lat * 0.012 * s1 : stage === 'choreography' ? -lat * 0.012 * (1 - smoothStep01(s2 / 0.6)) : 0;
+    actorTargetY = lerp(move.startY, move.endY, smoothP) + dropLat;
     if (stage === 'setup') {
       ballTargetX = actorTargetX + dir * 0.012;
-      ballTargetY = actorTargetY - move.lateralSign * 0.010 * s1;
+      ballTargetY = move.startY - lat * 0.010 * s1;
       poseForBeat = 'skill_feint';
     } else if (stage === 'choreography') {
       const pushT = clamp((s2 - 0.30) / 0.70, 0, 1);
       ballTargetX = actorTargetX + dir * lerp(0.008, 0.022, pushT);
-      ballTargetY = actorTargetY + move.lateralSign * lerp(-0.012, 0.032, pushT);
+      ballTargetY = actorTargetY + lat * lerp(-0.012, 0.034, pushT);
       poseForBeat = 'skill_feint';
     } else {
       ballTargetX = actorTargetX + dir * 0.018;
-      ballTargetY = actorTargetY + move.lateralSign * lerp(0.020, 0.004, s3);
+      ballTargetY = actorTargetY + lat * lerp(0.020, 0.004, s3);
       poseForBeat = 'sprint';
     }
   }
@@ -995,7 +1151,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   actor.y = clamp(actorTargetY, 0.05, 0.95);
   actor.vx = (actor.x - actor.prevX) / Math.max(1e-4, dt);
   actor.vy = (actor.y - actor.prevY) / Math.max(1e-4, dt);
-  actor.heading = baseHeading;
+  actor.heading = headingOverride ?? baseHeading;
   actor.facingAngle = actor.heading;
   if (Math.abs(Math.cos(actor.facingAngle)) > 0.309) {
     actor.facingRight = Math.cos(actor.facingAngle) > 0;
@@ -1027,19 +1183,20 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   b.vy = (b.y - b.prevY) / Math.max(1e-4, dt);
   b.vz = 0;
   b.touchTimer = 0;
-  b.fxCue = move.fxCue;
+  b.fxCue = beatCue;
   b.trail = [];
   advanceBallSpin(b);
   move.ballOffsetX = b.x - actor.x;
   move.ballOffsetY = b.y - actor.y;
 
-  // Wrong-footed defender stumble reaction mid-skill
-  if (move.beatDefender && defender && p >= 0.42 && prevP < 0.98) {
-    defender.wrongFootedTimer = Math.max(defender.wrongFootedTimer, 0.48);
+  // v12.33 wrong-footed defender: bites on the fake (1-2 steps toward -lateralSign), then plants
+  // and brakes (dust + skid in the renderer) while the attacker goes the other way
+  if (move.beatDefender && defender && p >= 0.42 && prevP < 0.42) {
+    defender.wrongFootedTimer = Math.max(defender.wrongFootedTimer, WRONG_FOOTED_TIMER_SEC);
     defender.wrongFootedSign = (-move.lateralSign) as -1 | 1;
     defender.touchCooldown = Math.max(defender.touchCooldown, 0.72);
     defender.vx *= 0.35;
-    defender.vy = lerp(defender.vy, -move.lateralSign * 0.065, 0.45);
+    defender.vy = lerp(defender.vy, -move.lateralSign * 0.07, 0.6);
   }
 
   if (move.progress >= 1) {
@@ -1062,7 +1219,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       actor.targetY = clamp(actor.y, 0.08, 0.92);
       if (defender) {
         defender.touchCooldown = 0.78;
-        defender.wrongFootedTimer = Math.max(defender.wrongFootedTimer, 0.45);
+        defender.wrongFootedTimer = Math.max(defender.wrongFootedTimer, WRONG_FOOTED_BRAKE_AT);
         defender.vx *= 0.25;
         defender.vy *= 0.25;
       }
@@ -1217,7 +1374,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     minDri: 0,
     minDepth: 0.76,
     maxDepth: 0.97,
-    spritePose: 'power_kick',
+    spritePose: 'volley_kick',
     fxCue: 'volley_spark',
     spinZMag: 1.4,
     spinY: -2.6,
@@ -1945,7 +2102,19 @@ export function launchBallFlight(params: {
       alpha: flightType === 'shot' ? 0.65 : 0.42,
       ttl: duration + 0.22,
       maxTtl: duration + 0.22,
+      // v12.33: a through ball pulses a target ring where it will land
+      targetRing: flightType === 'through_ball',
     };
+  }
+
+  // v12.33: the through-ball runner sprints onto the landing spot
+  if (flightType === 'through_ball' && targetTeamIsHome !== null && targetIdx !== null && targetIdx > 0) {
+    const runner = (targetTeamIsHome ? state.homeAgents : state.awayAgents)[targetIdx];
+    if (runner) {
+      runner.targetX = toX;
+      runner.targetY = toY;
+      setAgentPose(runner, 'sprint', Math.min(0.6, duration * 0.6), 'none');
+    }
   }
 }
 
@@ -2066,7 +2235,14 @@ export function launchBallisticShot(params: {
   if (Math.abs(Math.cos(aim)) > 0.309) {
     shooter.facingRight = Math.cos(aim) > 0;
   }
-  setAgentPose(shooter, spec.spritePose, 0.38, spec.fxCue);
+  // v12.33: any foot strike on a ball already off the ground (z > 0.04) is a volley
+  const strikeZ = params.startZ ?? incomingZ ?? 0;
+  const airborneStrike = shotStyle !== 'power_header' && strikeZ > VOLLEY_STRIKE_MIN_Z;
+  const strikePose: PitchSpriteAction =
+    airborneStrike && spec.spritePose === 'power_kick' ? 'volley_kick' : spec.spritePose;
+  setAgentPose(shooter, strikePose, 0.38, spec.fxCue);
+  state.shotStrikeSeq += 1;
+  state.lastShotAirborne = airborneStrike || shotStyle === 'first_time_volley';
   const calloutLabel = SIGNATURE_SHOT_CALLOUT_LABELS[shotStyle];
   if (calloutLabel) {
     triggerPitchCallout(
@@ -2289,8 +2465,9 @@ function completePassReception(
   ball.fxCue = 'none';
   ball.originZ = 0;
   // First-touch cushion: absorb most of the pace, keep the receiver's own momentum (no position snap)
-  ball.vx = incomingVx * FIRST_TOUCH_INCOMING_KEEP + (receiver ? receiver.vx : 0) * FIRST_TOUCH_RECEIVER_KEEP;
-  ball.vy = incomingVy * FIRST_TOUCH_INCOMING_KEEP + (receiver ? receiver.vy : 0) * FIRST_TOUCH_RECEIVER_KEEP;
+  const touchKeep = receiver ? resolveFirstTouchKeep(receiver) : FIRST_TOUCH_INCOMING_KEEP;
+  ball.vx = incomingVx * touchKeep + (receiver ? receiver.vx : 0) * FIRST_TOUCH_RECEIVER_KEEP;
+  ball.vy = incomingVy * touchKeep + (receiver ? receiver.vy : 0) * FIRST_TOUCH_RECEIVER_KEEP;
   ball.vz = 0;
   ball.touchTimer = 0;
   if (receiver) {
@@ -2445,6 +2622,16 @@ function stepBallPhysicsCore(
   resolveReceiverDelay?: (state: PitchSimState, newTeam: boolean, prevTeam: boolean, receiver: PlayerAgentState | undefined) => void,
 ) {
   const ball: BallState = state.ball;
+
+  // v12.33 a live 50:50 owns the ball until it is decided
+  if (state.activeDuel?.contested) {
+    if (state.director) {
+      state.activeDuel = null;
+    } else {
+      stepContestedBallDuel(state, dt, resolveReceiverDelay);
+      return;
+    }
+  }
 
   // Hard single-ball lock during set-piece spot staging & PK/FK run-up
   if (
@@ -2657,28 +2844,9 @@ function stepBallPhysicsCore(
         return;
       }
 
-      // v12.32 contested reception: an opponent at the ball too -> duel / aerial challenge decides it
-      if (receiver && !state.director) {
-        const winner = resolveContestedReception(state, receiver, newTeam, incomingVz);
-        if (winner && winner !== receiver) {
-          ball.passTargetTeamIsHome = winner.isHome;
-          ball.passTargetIdx = winner.slotIndex;
-          completePassReception(
-            state,
-            winner,
-            winner.isHome,
-            prevTeam,
-            null,
-            incomingVx,
-            incomingVy,
-            resolveReceiverDelay,
-          );
-          if (winner.isHome !== prevTeam) {
-            state.stats.interceptions += 1;
-            state.stats.contactInterceptions += 1;
-          }
-          return;
-        }
+      // v12.33 50:50: an opponent at the ball too -> a real 0.36-0.50s duel decides it
+      if (receiver && !state.director && tryStartContestedBallDuel(state, receiver, newTeam, prevTeam, incomingVz)) {
+        return;
       }
 
       completePassReception(
@@ -2853,20 +3021,55 @@ function tryInterceptPassInFlight(
   return true;
 }
 
+/** v12.33 50:50: receiver and an opponent both within this of an arriving ball start a duel. */
+export const CONTESTED_DUEL_RADIUS = 0.048;
+export const CONTESTED_DUEL_MIN_SEC = 0.36;
+export const CONTESTED_DUEL_MAX_SEC = 0.5;
+/** A spark / dust burst / impact ring every 0.10s while the two bodies battle for the ball. */
+export const CONTESTED_DUEL_SPARK_SEC = 0.1;
+const HEIGHT_AERIAL_BONUS: Readonly<Record<'S' | 'M' | 'L', number>> = { S: -5, M: 0, L: 6 };
+
 /**
- * Two players at one arriving ball: the intended receiver vs the nearest opponent inside 0.042 contest
- * it (shoulder duel on the ground, header jump in the air). Returns the winner (or null when uncontested).
+ * v12.33 50:50 win chance for the intended receiver. Ground: (phy + dri) vs (phy + def); air:
+ * aer + phy + body height. Both add arrival (who is closer to the ball) and remaining stamina.
  */
-function resolveContestedReception(
+export function resolveFiftyFiftyWinChance(
+  receiver: PlayerAgentState,
+  rival: PlayerAgentState,
+  aerial: boolean,
+  receiverDist: number,
+  rivalDist: number,
+): number {
+  const ra = receiver.profile.attrs;
+  const va = rival.profile.attrs;
+  const rcvSkill = aerial
+    ? ra.aer * 0.62 + ra.phy * 0.26 + HEIGHT_AERIAL_BONUS[receiver.profile.heightTier ?? 'M']
+    : ra.phy * 0.5 + ra.dri * 0.5;
+  const rivSkill = aerial
+    ? va.aer * 0.62 + va.phy * 0.26 + HEIGHT_AERIAL_BONUS[rival.profile.heightTier ?? 'M']
+    : va.phy * 0.5 + va.def * 0.5;
+  const arrival = (rivalDist - receiverDist) * 260;
+  const stamina = (receiver.staminaPct - rival.staminaPct) * 0.08;
+  return clamp(0.55 + (rcvSkill - rivSkill + arrival + stamina) * 0.014, 0.18, 0.85);
+}
+
+/**
+ * The intended receiver and the nearest opponent are both at the arriving ball: instead of a
+ * one-frame winner, a 0.36-0.50s shoulder (or header) duel starts with the ball loose between them.
+ */
+function tryStartContestedBallDuel(
   state: PitchSimState,
   receiver: PlayerAgentState,
   receiverIsHome: boolean,
+  prevTeam: boolean,
   incomingVz: number,
-): PlayerAgentState | null {
+): boolean {
   const ball = state.ball;
+  const rcvDist = Math.hypot(receiver.x - ball.x, receiver.y - ball.y);
+  if (rcvDist > CONTESTED_DUEL_RADIUS) return false;
   const opponents = receiverIsHome ? state.awayAgents : state.homeAgents;
   let rival: PlayerAgentState | null = null;
-  let rivalD = CONTESTED_RECEPTION_RADIUS;
+  let rivalD = CONTESTED_DUEL_RADIUS;
   for (let i = 1; i < opponents.length; i += 1) {
     const d = Math.hypot(opponents[i].x - ball.x, opponents[i].y - ball.y);
     if (d <= rivalD) {
@@ -2874,22 +3077,162 @@ function resolveContestedReception(
       rival = opponents[i];
     }
   }
-  if (!rival) return null;
+  if (!rival) return false;
   const aerial = ball.z > 0.05 || incomingVz < -0.05 || ball.flightType === 'cross';
-  const pose = aerial ? 'header_jump' : 'duel_clash';
-  setAgentPose(receiver, pose, aerial ? 0.42 : 0.32, 'duel_spark');
-  setAgentPose(rival, pose, aerial ? 0.42 : 0.32, 'duel_spark');
+  const winChance = resolveFiftyFiftyWinChance(receiver, rival, aerial, rcvDist, rivalD);
+  state.activeDuel = {
+    carrierIsHome: receiverIsHome,
+    carrierIdx: receiver.slotIndex,
+    defenderIdx: rival.slotIndex,
+    timer: 0,
+    duration: CONTESTED_DUEL_MIN_SEC + nextSimRng(state) * (CONTESTED_DUEL_MAX_SEC - CONTESTED_DUEL_MIN_SEC),
+    carrierWins: nextSimRng(state) < winChance,
+    sparkCooldown: 0,
+    contested: true,
+    aerial,
+    contestedBallX: ball.x,
+    contestedBallY: ball.y,
+    contestedBallZ: Math.max(aerial ? 0.1 : 0, ball.z),
+    contestedPrevTeamIsHome: prevTeam,
+  };
   state.stats.contestedReceptions += 1;
-  const rcvSkill = aerial
-    ? receiver.profile.attrs.phy * 0.7 + receiver.profile.attrs.sho * 0.3
-    : receiver.profile.attrs.phy * 0.5 + receiver.profile.attrs.dri * 0.5;
-  const rivSkill = aerial
-    ? rival.profile.attrs.phy * 0.7 + rival.profile.attrs.def * 0.3
-    : rival.profile.attrs.def * 0.6 + rival.profile.attrs.phy * 0.4;
-  const rcvDist = Math.hypot(receiver.x - ball.x, receiver.y - ball.y);
-  // Receiver has the first touch advantage; body position (closer man) and attributes swing it
-  const rcvWin = clamp(0.6 + (rcvSkill - rivSkill) * 0.012 + (rivalD - rcvDist) * 4, 0.25, 0.85);
-  return nextSimRng(state) < rcvWin ? receiver : rival;
+  state.stats.contestedBallDuels += 1;
+  const pose: PitchSpriteAction = aerial ? 'header_jump' : 'duel_clash';
+  setAgentPose(receiver, pose, CONTESTED_DUEL_MAX_SEC, 'duel_spark');
+  setAgentPose(rival, pose, CONTESTED_DUEL_MAX_SEC, 'duel_spark');
+  // The ball is nobody's while they fight for it
+  ball.ownerTeamIsHome = null;
+  ball.ownerIdx = null;
+  ball.flightType = 'loose';
+  ball.flightProgress = 1;
+  ball.receptionWindow = 0;
+  ball.passPattern = null;
+  ball.fxCue = 'none';
+  ball.vx = 0;
+  ball.vy = 0;
+  ball.vz = 0;
+  ball.trail = [];
+  return true;
+}
+
+/** Steps a live 50:50 (called from the ball integrator so it owns the ball while it runs). */
+function stepContestedBallDuel(
+  state: PitchSimState,
+  dt: number,
+  resolveReceiverDelay?: (state: PitchSimState, newTeam: boolean, prevTeam: boolean, receiver: PlayerAgentState | undefined) => void,
+): void {
+  const duel = state.activeDuel;
+  if (!duel) return;
+  const ball = state.ball;
+  const rcv = (duel.carrierIsHome ? state.homeAgents : state.awayAgents)[duel.carrierIdx];
+  const riv = (duel.carrierIsHome ? state.awayAgents : state.homeAgents)[duel.defenderIdx];
+  if (!rcv || !riv) {
+    state.activeDuel = null;
+    return;
+  }
+  duel.timer += dt;
+  duel.sparkCooldown -= dt;
+  const bx0 = duel.contestedBallX ?? ball.x;
+  const by0 = duel.contestedBallY ?? ball.y;
+  const prog = clamp(duel.timer / Math.max(0.05, duel.duration), 0, 1);
+
+  // Bodies close in shoulder to shoulder over the ball
+  let ux = riv.x - rcv.x;
+  let uy = riv.y - rcv.y;
+  const un = Math.hypot(ux, uy);
+  if (un < 1e-5) {
+    ux = duel.carrierIsHome ? 1 : -1;
+    uy = 0;
+  } else {
+    ux /= un;
+    uy /= un;
+  }
+  const k = Math.min(1, dt * 12);
+  for (const [ag, sgn] of [
+    [rcv, -1],
+    [riv, 1],
+  ] as const) {
+    ag.prevX = ag.x;
+    ag.prevY = ag.y;
+    ag.x = clamp(lerp(ag.x, bx0 + sgn * ux * 0.011, k), 0.03, 0.97);
+    ag.y = clamp(lerp(ag.y, by0 + sgn * uy * 0.011, k), 0.04, 0.96);
+    ag.vx = (ag.x - ag.prevX) / Math.max(1e-4, dt);
+    ag.vy = (ag.y - ag.prevY) / Math.max(1e-4, dt);
+    ag.heading = Math.atan2(-sgn * uy, -sgn * ux);
+    ag.facingAngle = ag.heading;
+    if (Math.abs(Math.cos(ag.facingAngle)) > 0.25) ag.facingRight = Math.cos(ag.facingAngle) > 0;
+    if (!duel.aerial) setAgentPose(ag, 'duel_clash', 0.12, 'duel_spark');
+  }
+
+  // The loose ball jostles between the two feet (or foreheads), drifting toward the eventual winner
+  const lean = (duel.carrierWins ? -1 : 1) * 0.16 * prog;
+  const w = clamp(0.5 + 0.2 * Math.sin(duel.timer * 26) * (1 - prog * 0.5) + lean, 0.15, 0.85);
+  ball.prevX = ball.x;
+  ball.prevY = ball.y;
+  ball.prevZ = ball.z;
+  ball.x = lerp(rcv.x, riv.x, w);
+  ball.y = lerp(rcv.y, riv.y, w);
+  ball.z = duel.aerial ? Math.max(0.06, (duel.contestedBallZ ?? 0.12) * (1 - prog * 0.45)) : 0;
+  ball.vx = (ball.x - ball.prevX) / Math.max(1e-4, dt);
+  ball.vy = (ball.y - ball.prevY) / Math.max(1e-4, dt);
+  ball.vz = 0;
+  ball.ownerTeamIsHome = null;
+  ball.ownerIdx = null;
+  ball.flightType = 'loose';
+
+  if (duel.sparkCooldown <= 0) {
+    duel.sparkCooldown = CONTESTED_DUEL_SPARK_SEC;
+    state.stats.duelSparkTicks += 1;
+    state.impactRing = {
+      x: ball.x,
+      y: ball.y,
+      alpha: 0.82,
+      color: duel.aerial ? '#f8fafc' : '#fbbf24',
+    };
+  }
+
+  if (duel.timer < duel.duration) return;
+
+  // Resolution: the loser is knocked off the ball, the winner takes it (or slides in and wins it)
+  const winner = duel.carrierWins ? rcv : riv;
+  const loser = duel.carrierWins ? riv : rcv;
+  const prevTeam = duel.contestedPrevTeamIsHome ?? ball.lastTouchTeamIsHome;
+  const aerial = duel.aerial === true;
+  state.activeDuel = null;
+  let kx = loser.x - winner.x;
+  let ky = loser.y - winner.y;
+  const kn = Math.hypot(kx, ky);
+  if (kn < 1e-5) {
+    kx = winner.isHome ? -1 : 1;
+    ky = 0;
+  } else {
+    kx /= kn;
+    ky /= kn;
+  }
+  loser.vx = kx * 0.16;
+  loser.vy = ky * 0.16;
+  loser.touchCooldown = Math.max(loser.touchCooldown, 0.55);
+  state.impactRing = { x: ball.x, y: ball.y, alpha: 1, color: '#fde047' };
+  if (duel.carrierWins) state.stats.contestedDuelReceiverWins += 1;
+  if (winner.isHome) state.stats.duelWinsHome += 1;
+  else state.stats.duelWinsAway += 1;
+  if (!duel.carrierWins && !aerial) {
+    // The defender who wins a ground 50:50 often goes to ground to poke it away -> quick counter
+    const slideChance = clamp(0.25 + (riv.profile.attrs.def - 70) * 0.012, 0.15, 0.6);
+    if (nextSimRng(state) < slideChance) setAgentPose(riv, 'slide_tackle', 0.3, 'duel_spark');
+  }
+  ball.z = 0;
+  ball.passTargetTeamIsHome = winner.isHome;
+  ball.passTargetIdx = winner.slotIndex;
+  completePassReception(state, winner, winner.isHome, prevTeam, null, 0, 0, resolveReceiverDelay);
+  // The 50:50 winner's side owns the next phase even when the last touch was already theirs
+  state.possessionIsHome = winner.isHome;
+  if (winner.isHome !== prevTeam) {
+    state.stats.interceptions += 1;
+    state.stats.contactInterceptions += 1;
+    if (prevTeam) state.homeGegenpressTimer = 3.0;
+    else state.awayGegenpressTimer = 3.0;
+  }
 }
 
 /**
@@ -2917,7 +3260,7 @@ function resolveShotBodyContact(
     state.stats.gkContactSaves += 1;
     setAgentPose(body, 'gk_dive', 0.4, 'none');
     const speed = Math.hypot(incomingVx, incomingVy);
-    const catchChance = clamp(0.78 - speed * 0.45 + body.profile.attrs.def * 0.002, 0.35, 0.85);
+    const catchChance = resolveKeeperCatchChance(body, speed);
     if (nextSimRng(state) < catchChance) {
       ball.passTargetTeamIsHome = bodyIsHome;
       ball.passTargetIdx = 0;
@@ -2944,8 +3287,10 @@ function resolveShotBodyContact(
   ball.receptionWindow = 0;
   ball.lastTouchTeamIsHome = bodyIsHome;
   ball.lastTouchIdx = body.slotIndex;
+  // A sure-handed keeper palms it wider (han), a shaky one spills it back toward the box
+  const hanWide = isKeeper ? clamp(((body.profile.attrs.gk?.han ?? 72) - 60) / 35, 0, 1) * 0.06 : 0;
   ball.vx = back * (0.14 + nextSimRng(state) * 0.08);
-  ball.vy = outSide * (0.12 + nextSimRng(state) * 0.1);
+  ball.vy = outSide * (0.09 + hanWide + nextSimRng(state) * 0.1);
   ball.vz = isKeeper ? 0.35 : 0.2;
   ball.spinZ = 0;
   ball.spinY = 0;
@@ -3069,8 +3414,14 @@ export function applyAgentSteering(params: {
     desVx = (toX / dist) * speedMag;
     desVy = (toY / dist) * speedMag;
   }
-  if (agent.wrongFootedTimer > 0) {
-    desVy += agent.wrongFootedSign * 0.045;
+  if (agent.wrongFootedTimer > WRONG_FOOTED_BRAKE_AT) {
+    // Biting on the fake: drift 1-2 steps the wrong way
+    desVx *= 0.3;
+    desVy = desVy * 0.3 + agent.wrongFootedSign * 0.07;
+  } else if (agent.wrongFootedTimer > 0) {
+    // Planted brake: almost no drive until the timer runs out
+    desVx *= 0.15;
+    desVy *= 0.15;
   }
 
   // 2) Anti-Swarm 22-Player Separation: IP wide spacing (0.086) vs OOP compact block (0.056)

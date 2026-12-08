@@ -152,18 +152,18 @@ function makeTestPlayersForPitch(offset = 0): Player[] {
 }
 
 describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unified FX Pool', () => {
-  it('1. 52x52 x 107-frame specification covers all 19 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
+  it('1. 52x52 x 115-frame specification covers all 20 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(19);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
     expect(PITCH_SPRITE_CELL_W).toBe(52);
     expect(PITCH_SPRITE_CELL_H).toBe(52);
     expect(PITCH_SPRITE_CENTER_X).toBe(26);
     expect(PITCH_SPRITE_FOOT_Y).toBe(47);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(107);
-    expect(PITCH_SPRITE_STRIP_W).toBe(5564);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
+    expect(PITCH_SPRITE_STRIP_W).toBe(5980);
     expect(PITCH_SPRITE_STRIP_H).toBe(104);
     expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
-    expect(PITCH_SPRITE_FRAMES).toHaveLength(107);
+    expect(PITCH_SPRITE_FRAMES).toHaveLength(115);
 
     const expectedCounts: Record<PitchSpriteAction, number> = {
       idle: 4,
@@ -179,12 +179,13 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
       skill_feint: 6,
       skill_stepover: 6,
       duel_clash: 4,
-      slide_tackle: 5,
-      header_jump: 5,
+      slide_tackle: 6,
+      header_jump: 6,
       gk_ready: 4,
       gk_dive: 6,
       celebrate: 6,
       throw_in: 5,
+      volley_kick: 6,
     };
 
     const seenIndices = new Set<number>();
@@ -223,8 +224,8 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
         }
       });
     }
-    expect(seenIndices.size).toBe(107);
-    for (let i = 0; i < 107; i += 1) {
+    expect(seenIndices.size).toBe(115);
+    for (let i = 0; i < 115; i += 1) {
       expect(seenIndices.has(i)).toBe(true);
     }
 
@@ -236,7 +237,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
         kitSecondary: '#ffffff',
         isGk: false,
       });
-      expect(frames).toHaveLength(107);
+      expect(frames).toHaveLength(115);
       for (const grid of frames) {
         const bounds = computePixelGridBounds(grid);
         expect(bounds.pixelCount).toBeGreaterThan(120);
@@ -261,7 +262,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     );
     for (const f of PITCH_SPRITE_FRAMES) {
       if (f.airborne) {
-        expect(['header_jump', 'gk_dive', 'celebrate']).toContain(f.action);
+        expect(['header_jump', 'gk_dive', 'celebrate', 'volley_kick']).toContain(f.action);
       }
     }
     const groundedFrames: number[] = [];
@@ -308,9 +309,11 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
 
         expect(bL.minY).toBeLessThan(bM.minY);
         expect(bM.minY).toBeLessThan(bS.minY);
-        expect(bL.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
-        expect(bM.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
-        expect(bS.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
+        // v12.33: a positive gait bob lifts the whole figure (flight phase of the run)
+        const soleY = PITCH_SPRITE_FOOT_Y + 1 - PITCH_SPRITE_FRAMES[frameIndex].bobLift;
+        expect(bL.maxY).toBe(soleY);
+        expect(bM.maxY).toBe(soleY);
+        expect(bS.maxY).toBe(soleY);
       }
 
       for (const airIdx of airborneSet) {
@@ -367,7 +370,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     }
   });
 
-  it('3. All 19 actions produce distinct visual hashes, skill_spin rotates 360° across 8 yaws, and phase sync + 2x/4x caps work', () => {
+  it('3. All 20 actions produce distinct visual hashes, skill_spin rotates 360° across 8 yaws, and phase sync + 2x/4x caps work', () => {
     const app = makePlayerAppearance('M', 2, 'two_block', 'black', 'normal');
     const actionStartHashes = new Set<number>();
 
@@ -390,7 +393,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
       }
       expect(frameHashes.size).toBe(spec.frameCount);
     }
-    expect(actionStartHashes.size).toBe(19);
+    expect(actionStartHashes.size).toBe(20);
 
     // True 8-yaw 360-deg spin views (right -> right-back -> back -> ... -> front -> right-front)
     const spinSpec = PITCH_SPRITE_ACTION_SPECS.skill_spin;
@@ -682,7 +685,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     expect(skid2x).toBe(skid1x * 0.5);
   });
 
-  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 5564x104 strips with live-sub key isolation & dispose()', () => {
+  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 5980x104 strips with live-sub key isolation & dispose()', () => {
     for (const action of PITCH_SPRITE_ACTIONS) {
       for (const facingRight of [true, false]) {
         for (let t = 0; t < 2.0; t += 0.13) {
@@ -775,7 +778,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     expect(subEntry.heightTier).toBe('L');
     expect(starterEntry.heightTier).toBe('S');
     expect(cache.size).toBe(2);
-    expect(mockFactory.created[0].width).toBe(5564);
+    expect(mockFactory.created[0].width).toBe(5980);
     expect(mockFactory.created[0].height).toBe(104);
     expect(mockFactory.created[0].imageSmoothingEnabledHistory).toContain(false);
     expect(mockFactory.created[0].fillRectCalls).toBeGreaterThan(500);
@@ -908,7 +911,8 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
         isGk: false,
       });
       const b = computePixelGridBounds(grid);
-      expect(b.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
+      // v12.33: the run's flight phase lifts the whole figure by its bob (soles never sink)
+      expect(b.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1 - sprintSpec.frames[i].bobLift);
       expect(b.maxX - b.minX).toBeGreaterThanOrEqual(14);
       sprintHashes.add(hashPixelGrid(grid));
     }

@@ -4,6 +4,7 @@ import type { FormationId } from '../types/game';
 import type { Player, PlayerAttributes, PlaystyleId, SubPosition } from '../types/player';
 import { getPlayerAttributes } from './attributeEngine';
 import { calculateChemistry } from './chemistryEngine';
+import { resolvePlayerAppearance } from './playerAppearanceEngine';
 import type {
   FormationPhaseMode,
   PitchSimTeamInput,
@@ -1049,6 +1050,8 @@ export function buildTeamAgentProfiles(
       crossBias: clamp(crossBias, 0, 1.0),
       roleMatchupEdge,
       roleStaminaMult,
+      // v12.33: body height tier (curated appearance data) for aerial duels / headers
+      heightTier: p ? resolvePlayerAppearance(p).height : 'M',
     };
   });
 }

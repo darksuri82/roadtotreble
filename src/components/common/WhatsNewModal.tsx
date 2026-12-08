@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.28.1 ~ v12.32.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.29.0 ~ v12.33.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12320' | 'v12310' | 'v12300' | 'v12290' | 'v12281';
+type WhatsNewTabId = 'v12330' | 'v12320' | 'v12310' | 'v12300' | 'v12290';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12330', label: '내 팀 표시·SD 얼굴/발리·50:50·실제 위치 세트피스', badge: '12.33.0' },
   { id: 'v12320', label: '킷 충돌 방지·접촉 선방/차단·세트피스·스로인', badge: '12.32.0' },
   { id: 'v12310', label: '52×52 SD 도트·실제 공 물리·햇살 경기장', badge: '12.31.0' },
   { id: 'v12300', label: '48×56 도트·모션/공 튐 근절·실명 배지', badge: '12.30.0' },
   { id: 'v12290', label: '등신대 도트·18동작·경기장 조명', badge: '12.29.0' },
-  { id: 'v12281', label: '수비 시선·2.14:1 피치·루즈볼 핫픽스', badge: '12.28.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12320');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12330');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,58 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12330' && (
+            <UpdateSheet
+              version="v12.33.0"
+              isLatest
+              headline="피날레 폴리싱 · 채도 기반 킷 충돌 & 내 팀 4중 표시 · SD 얼굴·수염·바운스·발리 · 정통 개인기 & 50:50 경합 · 실제 위치 세트피스 · 능력치가 결정하는 실행"
+              sections={[
+                {
+                  title: '내 팀 4중 표시 · SD 얼굴/수염/바운스 · 발리 킥',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">무채색 킷 충돌 &amp; 내 팀 표시</strong>: 두 상의가 모두 무채색(채도 <code className="text-sky-300">0.24</code> 미만)이면 원정팀이 선명한 대체 킷으로 갈아입습니다. 내 팀은 에메랄드 발밑 오라·공 소유 시 ▼·에메랄드 이름 알약·상단 <code className="text-emerald-300">내 팀</code> 배지(상의/반바지 견본)로 구분됩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">SD 얼굴 · 동작</strong>: 얼굴형 3종·속눈썹/홍채 눈매·수염 4종, 달리기 바운스와 상체 비틀림이 더해졌고, 새 <code className="text-amber-300">volley_kick</code>과 6프레임 헤딩·슬라이딩·파워 킥·GK 다이빙으로 20종 <code className="text-sky-300">115</code>프레임이 되었습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '정통 개인기 · 50:50 경합 · 임팩트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">개인기 8종</strong>: 크루이프·엘라스티코·마르세유·라 크로케타·넛메그·사포가 실제 기술 궤적대로 공을 움직이고, 속은 수비수는 <code className="text-amber-300">0.68초</code> 동안 반대쪽으로 넘어갔다 제동합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">스루패스 링 · 50:50</strong>: 스루패스 도착 지점에 링이 깜빡이고, 받는 선수와 상대가 함께 도착하면 <code className="text-sky-300">0.36~0.50초</code> 몸싸움·헤딩 경합이 벌어집니다. 모든 슈팅에 킥 아크·스파크·충격파가 붙고 2배속에서도 빠지지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '실제 위치 세트피스 · 능력치가 결정하는 실행',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">세트피스</strong>: 박스 밖 거친 태클은 반칙 지점 프리킥(벽 2~3명 <code className="text-sky-300">0.09</code>, 공격 3선이면 박스로 크로스)으로, 비행 중 골라인 이탈은 마지막 터치에 따라 코너킥/골킥으로, 스로인은 공이 나간 위치에서 손을 따라 던집니다. 페널티킥은 박스 안 반칙일 때만 선언됩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">성향은 시도, 능력치는 성공</strong>: 패스 오차·첫 터치·몸싸움·골키퍼 캐치·슈팅 정확도·골킥이 능력치와 체력으로 정해집니다(대조 시뮬레이션 경합 승률 92 팀 약 70% · 60 팀 약 38%).
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12320' && (
             <UpdateSheet
               version="v12.32.0"
-              isLatest
               headline="정밀 안정화 · 킷 충돌 방지 & 내 팀 표시 · 몸이 닿아야 성립하는 선방·블록·패스 차단 · 경기 중 얻어내는 세트피스 · 스로인/골킥"
               sections={[
                 {
@@ -351,44 +399,6 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-          {activeTab === 'v12281' && (
-            <UpdateSheet
-              version="v12.28.1"
-              headline="수비 시선·백라인 콤팩트니스 · 2.14:1 TV 피치 비율 · 루즈볼·레지스타·중계 UI 통합 핫픽스"
-              sections={[
-                {
-                  title: 'GK·수비수 실축 시선(Facing) & 백라인 콤팩트니스',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">뒤돌아보기 버그 제거</strong>: 골키퍼는 항상 경기장 전방 반구를 주시하며, 수비 시(<code className="text-sky-300">postSpeed &lt; 0.145</code>) 및 정지 대기 선수 전원이 거리 제한 없이 공을 향해 시선·자세를 고정합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">공격/수비 분리 차등 & 4백·5백 동기화</strong>: 수비 분리 반경 축소(<code className="text-amber-300">0.056</code>)와 풀백 포함 백라인 동기화·볼 사이드 셔틀로 2줄 블록을 탄탄히 유지합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '2.14:1 피치 확장 · 루즈볼 즉시 회수 · 레지스타 & UI 정비',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">1280×624 (2.14:1) FIFA 비례 피치</strong>: 16줄 잔디와 2.5D 타원 센터서클·아크 및 <code className="text-emerald-300">cover-fit</code> 광각 TV 구도로 중원 공간감이 크게 넓어졌습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">루즈볼·레지스타·후반 점유율·중계 UI</strong>: 2.8초 유령 자석 패스를 삭제해 0.45초 경합 회수로 개선했고, 레지스타 CB 전방 전개 고정·후반 점유율 시딩·하단 중앙 슬림 레이더(공 근접 자동 페이드)·상단 스코어/배속 버튼 대비를 적용했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-
-
         </div>
 
         {/* Footer */}

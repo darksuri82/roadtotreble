@@ -222,12 +222,13 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   skill_feint: 6,
   skill_stepover: 6,
   duel_clash: 4,
-  slide_tackle: 5,
-  header_jump: 5,
+  slide_tackle: 6,
+  header_jump: 6,
   gk_ready: 4,
   gk_dive: 6,
   celebrate: 6,
   throw_in: 5,
+  volley_kick: 6,
 };
 
 // ----------------------------------------------------------------------------
@@ -235,7 +236,7 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
 // ----------------------------------------------------------------------------
 
 describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball physics', () => {
-  it('1. ships the 52x52 2.2-head SD sheet: 19 actions / 107 frames, foot line 47, single outline colour', () => {
+  it('1. ships the 52x52 2.2-head SD sheet: 20 actions / 115 frames, foot line 47, single outline colour', () => {
     expect(PATCH_NOTES.some((n) => n.version === 'v12.31.0')).toBe(true);
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(PITCH_SPRITE_CELL_W).toBe(52);
@@ -243,7 +244,7 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
     expect(PITCH_SPRITE_CENTER_X).toBe(26);
     expect(PITCH_SPRITE_FOOT_Y).toBe(47);
     expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(107);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(115);
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -252,7 +253,7 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
       expect(spec.frameCount, action).toBe(count);
       total += count;
     }
-    expect(total).toBe(107);
+    expect(total).toBe(115);
 
     // Capsule limbs, not 1-2px stick segments
     expect(pitchSdSpriteRigSrc).not.toContain('paintLimbSegment');
@@ -280,7 +281,7 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne).map((f) => f.action),
     );
     for (const a of airborneActions) {
-      expect(['header_jump', 'gk_dive', 'celebrate']).toContain(a);
+      expect(['header_jump', 'gk_dive', 'celebrate', 'volley_kick']).toContain(a);
     }
   });
 
@@ -298,7 +299,11 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
         const jump = Math.hypot(a.x - b.x, a.y - b.y);
         // Locomotion/skill loops stay inside a few pixels; jumps, dives and slides may travel but never teleport
         const travels =
-          action === 'gk_dive' || action === 'slide_tackle' || action === 'header_jump' || action === 'celebrate';
+          action === 'gk_dive' ||
+          action === 'slide_tackle' ||
+          action === 'header_jump' ||
+          action === 'celebrate' ||
+          action === 'volley_kick';
         const cap = travels ? 9 : 4.5;
         expect(jump, `${action} ${k}->${(k + 1) % count}`).toBeLessThanOrEqual(cap);
       }
@@ -758,7 +763,7 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     });
     expect(makePitchSpriteCacheKey('p-1', '#2563eb', '#f8fafc', false)).toContain('p-1');
     const strip = created[0];
-    expect(strip.width).toBe(5564);
+    expect(strip.width).toBe(5980);
     expect(strip.height).toBe(104);
     cache.dispose();
     expect(strip.width).toBe(0);
