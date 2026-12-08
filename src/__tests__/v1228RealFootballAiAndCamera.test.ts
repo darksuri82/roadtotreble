@@ -17,7 +17,6 @@ import {
   stepPitchCamera,
 } from '../engine/pitchCameraEngine';
 import {
-  PITCH_ACTION_TO_BASE_POSE,
   PITCH_SPRITE_ACTION_SPECS,
   PITCH_SPRITE_FRAME_COUNT,
   PITCH_SPRITE_STRIP_H,
@@ -386,15 +385,16 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     expect(proj.viewMaxPitchY).toBeLessThanOrEqual(1.08);
   });
 
-  it('5) animates all 8 skills in 3-beat 0.56-0.76s ball-foot choreography with 18 action states', () => {
+  it('5) animates all 8 skills in 3-beat 0.56-0.76s ball-foot choreography with 18 dedicated action states', () => {
     expect(PITCH_SPRITE_ACTIONS).toHaveLength(18);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(17);
-    expect(PITCH_SPRITE_STRIP_W).toBe(612);
-    expect(PITCH_SPRITE_STRIP_H).toBe(80);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(45);
+    expect(PITCH_SPRITE_STRIP_W).toBe(1980);
+    expect(PITCH_SPRITE_STRIP_H).toBe(104);
 
     for (const action of PITCH_SPRITE_ACTIONS) {
-      expect(PITCH_ACTION_TO_BASE_POSE[action]).toBeTruthy();
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
+      expect(spec.action).toBe(action);
+      expect(spec.frameCount).toBeGreaterThanOrEqual(2);
       expect(spec.startFrame + spec.frameCount).toBeLessThanOrEqual(PITCH_SPRITE_FRAME_COUNT);
       const frame = resolveAgentSpriteFrame(
         {

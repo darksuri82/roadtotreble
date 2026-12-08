@@ -1,14 +1,16 @@
 import { guardClubKitContrast } from '../components/common/PixelManagerAvatar';
-import {
-  type PlayerAppearance,
-  type PlayerEyeStyleId,
-  type PlayerHairStyleId,
-  type PlayerHeightTier,
+import type {
+  PlayerAppearance,
+  PlayerEyeStyleId,
+  PlayerHairStyleId,
+  PlayerHeightTier,
 } from '../types/appearance';
 import { OUTLINE, PixelGrid } from './clubhouseCharacterSprites';
 import { hexToRgba, mixHex, shadeHex } from './clubhousePixelAtlas';
 import {
   PITCH_FX_CUE_IDS,
+  PITCH_SPRITE_ACTIONS,
+  type ActiveSkillMoveState,
   type PitchFxCueId,
   type PitchSpriteAction,
   type PlayerAgentState,
@@ -21,66 +23,20 @@ import {
 } from './playerAppearanceEngine';
 
 // ============================================================================
-// 1. Modular 36x40 10-Pose / 17-Frame Strip & 18-State Action Mapping
+// 1. Athletic 44x52 18-Action Dedicated 45-Frame Strip Specification
 // ============================================================================
 
-export const PITCH_SPRITE_CELL_W = 36;
-export const PITCH_SPRITE_CELL_H = 40;
-export const PITCH_SPRITE_CENTER_X = 18;
-export const PITCH_SPRITE_FOOT_Y = 36;
-export const PITCH_SPRITE_FRAME_COUNT = 17;
-export const PITCH_SPRITE_STRIP_W = PITCH_SPRITE_CELL_W * PITCH_SPRITE_FRAME_COUNT; // 612
-export const PITCH_SPRITE_STRIP_H = PITCH_SPRITE_CELL_H * 2; // 80 (Row 0: right, Row 1: left)
+export const PITCH_SPRITE_CELL_W = 44;
+export const PITCH_SPRITE_CELL_H = 52;
+export const PITCH_SPRITE_CENTER_X = 22;
+export const PITCH_SPRITE_FOOT_Y = 47;
+export const PITCH_SPRITE_FRAME_COUNT = 45;
+export const PITCH_SPRITE_STRIP_W = PITCH_SPRITE_CELL_W * PITCH_SPRITE_FRAME_COUNT; // 1980
+export const PITCH_SPRITE_STRIP_H = PITCH_SPRITE_CELL_H * 2; // 104 (Row 0: right, Row 1: left)
 export const PITCH_SPRITE_OUTLINE = OUTLINE; // '#141016'
 export const MAX_PITCH_FX_SLOTS = 48;
 
-export type PitchHeadView = 'side' | 'front' | 'back';
-
-export type BaseStripPose =
-  | 'idle'
-  | 'run'
-  | 'kick'
-  | 'slide_tackle'
-  | 'header_jump'
-  | 'gk_dive'
-  | 'skill_spin'
-  | 'skill_feint'
-  | 'celebrate'
-  | 'duel_clash';
-
-export const BASE_STRIP_POSES: readonly BaseStripPose[] = [
-  'idle',
-  'run',
-  'kick',
-  'slide_tackle',
-  'header_jump',
-  'gk_dive',
-  'skill_spin',
-  'skill_feint',
-  'celebrate',
-  'duel_clash',
-];
-
-export const PITCH_ACTION_TO_BASE_POSE: Readonly<Record<PitchSpriteAction, BaseStripPose>> = {
-  idle: 'idle',
-  jog: 'run',
-  sprint: 'run',
-  dribble_run: 'run',
-  shield_scan: 'idle',
-  jockey_defend: 'run',
-  call_for_ball: 'celebrate',
-  pass_kick: 'kick',
-  power_kick: 'kick',
-  skill_spin: 'skill_spin',
-  skill_feint: 'skill_feint',
-  skill_stepover: 'run',
-  duel_clash: 'duel_clash',
-  slide_tackle: 'slide_tackle',
-  header_jump: 'header_jump',
-  gk_ready: 'idle',
-  gk_dive: 'gk_dive',
-  celebrate: 'celebrate',
-};
+export type PitchHeadView = 'side' | 'side_left' | 'front' | 'back';
 
 export interface PitchHeadAnchor {
   readonly dx: number;
@@ -89,7 +45,7 @@ export interface PitchHeadAnchor {
 
 export interface PitchSpriteFrameSpec {
   readonly frameIndex: number;
-  readonly action: BaseStripPose;
+  readonly action: PitchSpriteAction;
   readonly localFrame: number;
   readonly headAnchor: PitchHeadAnchor;
   readonly headView: PitchHeadView;
@@ -105,147 +61,19 @@ export interface PitchSpriteActionSpec {
   readonly frames: readonly PitchSpriteFrameSpec[];
 }
 
-const BASE_POSE_FRAMES: Readonly<Record<BaseStripPose, readonly PitchSpriteFrameSpec[]>> = {
-  idle: [
-    {
-      frameIndex: 0,
-      action: 'idle',
-      localFrame: 0,
-      headAnchor: { dx: 0, dy: 0 },
-      headView: 'side',
-    },
-    {
-      frameIndex: 1,
-      action: 'idle',
-      localFrame: 1,
-      headAnchor: { dx: 0, dy: 1 },
-      headView: 'side',
-    },
-  ],
-  run: [
-    {
-      frameIndex: 2,
-      action: 'run',
-      localFrame: 0,
-      headAnchor: { dx: 2, dy: 0 },
-      headView: 'side',
-    },
-    {
-      frameIndex: 3,
-      action: 'run',
-      localFrame: 1,
-      headAnchor: { dx: 3, dy: 1 },
-      headView: 'side',
-    },
-    {
-      frameIndex: 4,
-      action: 'run',
-      localFrame: 2,
-      headAnchor: { dx: 2, dy: -1 },
-      headView: 'side',
-    },
-    {
-      frameIndex: 5,
-      action: 'run',
-      localFrame: 3,
-      headAnchor: { dx: 3, dy: 0 },
-      headView: 'side',
-    },
-  ],
-  kick: [
-    {
-      frameIndex: 6,
-      action: 'kick',
-      localFrame: 0,
-      headAnchor: { dx: -1, dy: 0 },
-      headView: 'side',
-    },
-    {
-      frameIndex: 7,
-      action: 'kick',
-      localFrame: 1,
-      headAnchor: { dx: 2, dy: 1 },
-      headView: 'side',
-    },
-  ],
-  slide_tackle: [
-    {
-      frameIndex: 8,
-      action: 'slide_tackle',
-      localFrame: 0,
-      headAnchor: { dx: -4, dy: 8 },
-      headView: 'side',
-    },
-  ],
-  header_jump: [
-    {
-      frameIndex: 9,
-      action: 'header_jump',
-      localFrame: 0,
-      headAnchor: { dx: 2, dy: -2 },
-      headView: 'side',
-    },
-  ],
-  gk_dive: [
-    {
-      frameIndex: 10,
-      action: 'gk_dive',
-      localFrame: 0,
-      headAnchor: { dx: 4, dy: 8 },
-      headView: 'side',
-    },
-  ],
-  skill_spin: [
-    {
-      frameIndex: 11,
-      action: 'skill_spin',
-      localFrame: 0,
-      headAnchor: { dx: 0, dy: 0 },
-      headView: 'back',
-    },
-    {
-      frameIndex: 12,
-      action: 'skill_spin',
-      localFrame: 1,
-      headAnchor: { dx: 0, dy: -1 },
-      headView: 'front',
-    },
-  ],
-  skill_feint: [
-    {
-      frameIndex: 13,
-      action: 'skill_feint',
-      localFrame: 0,
-      headAnchor: { dx: 2, dy: 2 },
-      headView: 'side',
-    },
-  ],
-  celebrate: [
-    {
-      frameIndex: 14,
-      action: 'celebrate',
-      localFrame: 0,
-      headAnchor: { dx: 0, dy: -2 },
-      headView: 'front',
-    },
-  ],
-  duel_clash: [
-    {
-      frameIndex: 15,
-      action: 'duel_clash',
-      localFrame: 0,
-      headAnchor: { dx: 2, dy: 2 },
-      headView: 'side',
-    },
-    {
-      frameIndex: 16,
-      action: 'duel_clash',
-      localFrame: 1,
-      headAnchor: { dx: 3, dy: 1 },
-      headView: 'side',
-    },
-  ],
-};
+function buildActionFrames(
+  action: PitchSpriteAction,
+  startFrame: number,
+  defs: readonly { readonly headView: PitchHeadView; readonly dx: number; readonly dy: number }[],
+): readonly PitchSpriteFrameSpec[] {
+  return defs.map((d, localFrame) => ({
+    frameIndex: startFrame + localFrame,
+    action,
+    localFrame,
+    headAnchor: { dx: d.dx, dy: d.dy },
+    headView: d.headView,
+  }));
+}
 
 export const PITCH_SPRITE_ACTION_SPECS: Readonly<
   Record<PitchSpriteAction, PitchSpriteActionSpec>
@@ -257,169 +85,247 @@ export const PITCH_SPRITE_ACTION_SPECS: Readonly<
     loop: true,
     baseHz: 2.2,
     durationSec: 0.9,
-    frames: BASE_POSE_FRAMES.idle,
+    frames: buildActionFrames('idle', 0, [
+      { headView: 'side', dx: 0, dy: 0 },
+      { headView: 'side', dx: 0, dy: 1 },
+    ]),
   },
   jog: {
     action: 'jog',
     startFrame: 2,
     frameCount: 4,
     loop: true,
-    baseHz: 6.2,
-    durationSec: 0.64,
-    frames: BASE_POSE_FRAMES.run,
+    baseHz: 6.4,
+    durationSec: 0.62,
+    frames: buildActionFrames('jog', 2, [
+      { headView: 'side', dx: 1, dy: 0 },
+      { headView: 'side', dx: 1, dy: 1 },
+      { headView: 'side', dx: 1, dy: -1 },
+      { headView: 'side', dx: 1, dy: 0 },
+    ]),
   },
   sprint: {
     action: 'sprint',
-    startFrame: 2,
+    startFrame: 6,
     frameCount: 4,
     loop: true,
     baseHz: 11.4,
     durationSec: 0.35,
-    frames: BASE_POSE_FRAMES.run,
+    frames: buildActionFrames('sprint', 6, [
+      { headView: 'side', dx: 3, dy: 1 },
+      { headView: 'side', dx: 4, dy: 2 },
+      { headView: 'side', dx: 3, dy: 0 },
+      { headView: 'side', dx: 4, dy: 1 },
+    ]),
   },
   dribble_run: {
     action: 'dribble_run',
-    startFrame: 2,
+    startFrame: 10,
     frameCount: 4,
     loop: true,
     baseHz: 8.8,
     durationSec: 0.45,
-    frames: BASE_POSE_FRAMES.run,
+    frames: buildActionFrames('dribble_run', 10, [
+      { headView: 'side', dx: 2, dy: 2 },
+      { headView: 'side', dx: 2, dy: 3 },
+      { headView: 'side', dx: 3, dy: 2 },
+      { headView: 'side', dx: 2, dy: 3 },
+    ]),
   },
   shield_scan: {
     action: 'shield_scan',
-    startFrame: 0,
+    startFrame: 14,
     frameCount: 2,
     loop: true,
-    baseHz: 3.8,
-    durationSec: 0.52,
-    frames: BASE_POSE_FRAMES.idle,
+    baseHz: 3.6,
+    durationSec: 0.55,
+    frames: buildActionFrames('shield_scan', 14, [
+      { headView: 'back', dx: -1, dy: 1 },
+      { headView: 'side', dx: 0, dy: 1 },
+    ]),
   },
   jockey_defend: {
     action: 'jockey_defend',
-    startFrame: 2,
+    startFrame: 16,
     frameCount: 2,
     loop: true,
-    baseHz: 5.4,
-    durationSec: 0.37,
-    frames: BASE_POSE_FRAMES.run.slice(0, 2),
+    baseHz: 5.6,
+    durationSec: 0.36,
+    frames: buildActionFrames('jockey_defend', 16, [
+      { headView: 'side', dx: 1, dy: 3 },
+      { headView: 'side', dx: 2, dy: 4 },
+    ]),
   },
   call_for_ball: {
     action: 'call_for_ball',
-    startFrame: 14,
-    frameCount: 1,
-    loop: false,
-    baseHz: 0,
-    durationSec: 0.60,
-    frames: BASE_POSE_FRAMES.celebrate,
+    startFrame: 18,
+    frameCount: 2,
+    loop: true,
+    baseHz: 4.8,
+    durationSec: 0.58,
+    frames: buildActionFrames('call_for_ball', 18, [
+      { headView: 'side', dx: 1, dy: 0 },
+      { headView: 'side', dx: 2, dy: -1 },
+    ]),
   },
   pass_kick: {
     action: 'pass_kick',
-    startFrame: 6,
+    startFrame: 20,
     frameCount: 2,
     loop: false,
-    baseHz: 8.2,
+    baseHz: 8.4,
     durationSec: 0.24,
-    frames: BASE_POSE_FRAMES.kick,
+    frames: buildActionFrames('pass_kick', 20, [
+      { headView: 'side', dx: 0, dy: 0 },
+      { headView: 'side', dx: 2, dy: 1 },
+    ]),
   },
   power_kick: {
     action: 'power_kick',
-    startFrame: 6,
-    frameCount: 2,
+    startFrame: 22,
+    frameCount: 3,
     loop: false,
-    baseHz: 10.5,
-    durationSec: 0.30,
-    frames: BASE_POSE_FRAMES.kick,
+    baseHz: 10.8,
+    durationSec: 0.28,
+    frames: buildActionFrames('power_kick', 22, [
+      { headView: 'side', dx: -1, dy: 1 },
+      { headView: 'side', dx: 2, dy: 2 },
+      { headView: 'side', dx: -1, dy: 0 },
+    ]),
   },
   skill_spin: {
     action: 'skill_spin',
-    startFrame: 11,
-    frameCount: 2,
+    startFrame: 25,
+    frameCount: 4,
     loop: true,
-    baseHz: 5.2,
+    baseHz: 6.4,
     durationSec: 0.62,
-    frames: BASE_POSE_FRAMES.skill_spin,
+    frames: buildActionFrames('skill_spin', 25, [
+      { headView: 'side', dx: 1, dy: 1 },
+      { headView: 'back', dx: 0, dy: 0 },
+      { headView: 'side_left', dx: -1, dy: 1 },
+      { headView: 'front', dx: 0, dy: 0 },
+    ]),
   },
   skill_feint: {
     action: 'skill_feint',
-    startFrame: 13,
-    frameCount: 1,
+    startFrame: 29,
+    frameCount: 2,
     loop: false,
-    baseHz: 0,
+    baseHz: 6.0,
     durationSec: 0.56,
-    frames: BASE_POSE_FRAMES.skill_feint,
+    frames: buildActionFrames('skill_feint', 29, [
+      { headView: 'side', dx: -2, dy: 3 },
+      { headView: 'side', dx: 4, dy: 2 },
+    ]),
   },
   skill_stepover: {
     action: 'skill_stepover',
-    startFrame: 2,
+    startFrame: 31,
     frameCount: 2,
     loop: true,
-    baseHz: 10.8,
+    baseHz: 9.6,
     durationSec: 0.60,
-    frames: BASE_POSE_FRAMES.run.slice(0, 2),
+    frames: buildActionFrames('skill_stepover', 31, [
+      { headView: 'side', dx: 1, dy: 2 },
+      { headView: 'side', dx: 2, dy: 3 },
+    ]),
   },
   duel_clash: {
     action: 'duel_clash',
-    startFrame: 15,
+    startFrame: 33,
     frameCount: 2,
     loop: true,
-    baseHz: 7.5,
+    baseHz: 7.6,
     durationSec: 0.28,
-    frames: BASE_POSE_FRAMES.duel_clash,
+    frames: buildActionFrames('duel_clash', 33, [
+      { headView: 'side', dx: 2, dy: 2 },
+      { headView: 'side', dx: 3, dy: 1 },
+    ]),
   },
   slide_tackle: {
     action: 'slide_tackle',
-    startFrame: 8,
-    frameCount: 1,
+    startFrame: 35,
+    frameCount: 2,
     loop: false,
-    baseHz: 0,
+    baseHz: 6.5,
     durationSec: 0.34,
-    frames: BASE_POSE_FRAMES.slide_tackle,
+    frames: buildActionFrames('slide_tackle', 35, [
+      { headView: 'side', dx: -1, dy: 6 },
+      { headView: 'side', dx: -5, dy: 10 },
+    ]),
   },
   header_jump: {
     action: 'header_jump',
-    startFrame: 9,
-    frameCount: 1,
+    startFrame: 37,
+    frameCount: 2,
     loop: false,
-    baseHz: 0,
+    baseHz: 6.0,
     durationSec: 0.38,
-    frames: BASE_POSE_FRAMES.header_jump,
+    frames: buildActionFrames('header_jump', 37, [
+      { headView: 'side', dx: -1, dy: -3 },
+      { headView: 'side', dx: 3, dy: -2 },
+    ]),
   },
   gk_ready: {
     action: 'gk_ready',
-    startFrame: 0,
+    startFrame: 39,
     frameCount: 2,
     loop: true,
-    baseHz: 3.2,
+    baseHz: 3.4,
     durationSec: 0.62,
-    frames: BASE_POSE_FRAMES.idle,
+    frames: buildActionFrames('gk_ready', 39, [
+      { headView: 'front', dx: 0, dy: 2 },
+      { headView: 'front', dx: 0, dy: 3 },
+    ]),
   },
   gk_dive: {
     action: 'gk_dive',
-    startFrame: 10,
-    frameCount: 1,
+    startFrame: 41,
+    frameCount: 2,
     loop: false,
-    baseHz: 0,
+    baseHz: 6.2,
     durationSec: 0.46,
-    frames: BASE_POSE_FRAMES.gk_dive,
+    frames: buildActionFrames('gk_dive', 41, [
+      { headView: 'side', dx: 2, dy: 4 },
+      { headView: 'side', dx: 5, dy: 9 },
+    ]),
   },
   celebrate: {
     action: 'celebrate',
-    startFrame: 14,
-    frameCount: 1,
-    loop: false,
-    baseHz: 0,
+    startFrame: 43,
+    frameCount: 2,
+    loop: true,
+    baseHz: 4.8,
     durationSec: 1.5,
-    frames: BASE_POSE_FRAMES.celebrate,
+    frames: buildActionFrames('celebrate', 43, [
+      { headView: 'front', dx: 0, dy: 0 },
+      { headView: 'front', dx: 0, dy: -1 },
+    ]),
   },
 };
 
 export const PITCH_SPRITE_FRAMES: readonly PitchSpriteFrameSpec[] =
-  BASE_STRIP_POSES.flatMap((pose) => BASE_POSE_FRAMES[pose]);
+  PITCH_SPRITE_ACTIONS.flatMap((action) => PITCH_SPRITE_ACTION_SPECS[action].frames);
 
 // ============================================================================
-// 2. Kit Palette, Clash Guard & Deterministic Appearance Helpers
+// 2. 4-Tone Hue-Shifted Palette System & Kit Clash Guard
 // ============================================================================
+
+export function hueShiftHighlight(hex: string, strength = 0.28): string {
+  const lifted = shadeHex(hex, 1.24);
+  return mixHex(lifted, '#fff7d6', strength);
+}
+
+export function hueShiftMidShade(hex: string, strength = 0.28): string {
+  const darkened = shadeHex(hex, 0.76);
+  return mixHex(darkened, '#201c4a', strength);
+}
+
+export function hueShiftDeepShade(hex: string, strength = 0.42): string {
+  const darkened = shadeHex(hex, 0.56);
+  return mixHex(darkened, '#151332', strength);
+}
 
 function hashString32(input: string): number {
   let h = 2166136261;
@@ -453,17 +359,27 @@ export function colorDistanceHex(hexA: string, hexB: string): number {
 export interface PitchKitPalette {
   readonly primary: string;
   readonly secondary: string;
+  readonly topRim: string;
   readonly topMain: string;
   readonly topShade: string;
+  readonly topDeep: string;
   readonly topHighlight: string;
   readonly topAccent: string;
+  readonly bottomRim: string;
   readonly bottomMain: string;
   readonly bottomShade: string;
+  readonly bottomDeep: string;
+  readonly sockRim: string;
   readonly sockMain: string;
   readonly sockShade: string;
+  readonly sockDeep: string;
+  readonly sockBand: string;
+  readonly shoeRim: string;
   readonly shoeMain: string;
+  readonly shoeShade: string;
   readonly shoeHighlight: string;
   readonly isGk: boolean;
+  readonly gloveRim: string;
   readonly gloveMain: string;
   readonly gloveShade: string;
   readonly gloveTrim: string;
@@ -492,8 +408,9 @@ export function resolvePitchKitPalette(
   const guarded = guardClubKitContrast(effectivePrimary, effectiveSecondary);
 
   const topMain = guarded.primary;
-  const topShade = mixHex(shadeHex(topMain, 0.74), guarded.shade, 0.24);
-  const topHighlight = mixHex(shadeHex(topMain, 1.2), guarded.highlight, 0.28);
+  const topRim = mixHex(hueShiftHighlight(topMain, 0.32), guarded.highlight, 0.22);
+  const topShade = hueShiftMidShade(topMain, 0.30);
+  const topDeep = hueShiftDeepShade(topMain, 0.44);
   const topAccent = guarded.trim;
 
   const bottomMain = isGk
@@ -501,882 +418,852 @@ export function resolvePitchKitPalette(
     : colorDistanceHex(topMain, '#172030') < 42
       ? '#e2e8f0'
       : '#172030';
-  const bottomShade = shadeHex(bottomMain, 0.72);
+  const bottomRim = hueShiftHighlight(bottomMain, 0.24);
+  const bottomShade = hueShiftMidShade(bottomMain, 0.32);
+  const bottomDeep = hueShiftDeepShade(bottomMain, 0.45);
+
   const sockMain = topMain;
+  const sockRim = topRim;
   const sockShade = topShade;
+  const sockDeep = topDeep;
+  const sockBand = colorDistanceHex(topAccent, sockMain) >= 45 ? topAccent : '#f8fafc';
 
   const bootPalette = ['#f8fafc', '#38bdf8', '#f43f5e', '#1e293b'] as const;
   const shoeMain = bootPalette[h % bootPalette.length];
-  const shoeHighlight = shadeHex(shoeMain, 1.28);
+  const shoeRim = hueShiftHighlight(shoeMain, 0.30);
+  const shoeShade = hueShiftMidShade(shoeMain, 0.34);
 
   return {
     primary: topMain,
     secondary: topAccent,
+    topRim,
     topMain,
     topShade,
-    topHighlight,
+    topDeep,
+    topHighlight: topRim,
     topAccent,
+    bottomRim,
     bottomMain,
     bottomShade,
+    bottomDeep,
+    sockRim,
     sockMain,
     sockShade,
+    sockDeep,
+    sockBand,
+    shoeRim,
     shoeMain,
-    shoeHighlight,
+    shoeShade,
+    shoeHighlight: shoeRim,
     isGk,
-    gloveMain: '#f8fafc',
-    gloveShade: '#cbd5e1',
+    gloveRim: '#ffffff',
+    gloveMain: '#f1f5f9',
+    gloveShade: '#94a3b8',
     gloveTrim: '#0ea5e9',
     jerseyNumberSeed: (h % 4) + 1,
   };
 }
 
+interface ShadedToneRamp {
+  readonly rim: string;
+  readonly base: string;
+  readonly mid: string;
+  readonly deep: string;
+  readonly blush: string;
+  readonly isDyedTips?: boolean;
+}
+
+function buildSkinRamp(tokens: PlayerAppearanceVisualTokens): ShadedToneRamp {
+  return {
+    rim: hueShiftHighlight(tokens.skin.highlight, 0.26),
+    base: tokens.skin.base,
+    mid: mixHex(tokens.skin.shadow, '#3b2442', 0.18),
+    deep: hueShiftDeepShade(tokens.skin.shadow, 0.36),
+    blush: tokens.skin.blush,
+  };
+}
+
+function buildHairRamp(tokens: PlayerAppearanceVisualTokens): ShadedToneRamp {
+  return {
+    rim: tokens.hair.isDyedTips
+      ? tokens.hair.highlight
+      : hueShiftHighlight(tokens.hair.highlight, 0.22),
+    base: tokens.hair.base,
+    mid: mixHex(tokens.hair.shadow, '#1b1838', 0.24),
+    deep: hueShiftDeepShade(tokens.hair.shadow, 0.38),
+    blush: tokens.hair.highlight,
+    isDyedTips: tokens.hair.isDyedTips,
+  };
+}
+
 // ============================================================================
-// 3. Modular 36x40 Head & Hair Painter (S/M/L, 6 Skins, 14 Hairs, 5 Eyes)
+// 3. Athletic 44x52 Proportions, Head, 14 Hairs & 5 Eyes (S/M/L Height Tiers)
 // ============================================================================
+
+interface AthleticHeightMetrics {
+  readonly tier: PlayerHeightTier;
+  readonly headTopY: number;
+  readonly headH: number;
+  readonly torsoH: number;
+  readonly hipY: number;
+  readonly legLen: number;
+  readonly shoulderHalfW: number;
+  readonly waistHalfW: number;
+  readonly horizontalTierShiftY: number;
+}
+
+const ATHLETIC_HEIGHT_METRICS: Readonly<Record<PlayerHeightTier, AthleticHeightMetrics>> = {
+  S: {
+    tier: 'S',
+    headTopY: 12,
+    headH: 9,
+    torsoH: 10,
+    hipY: 32,
+    legLen: 15,
+    shoulderHalfW: 4,
+    waistHalfW: 3,
+    horizontalTierShiftY: 2,
+  },
+  M: {
+    tier: 'M',
+    headTopY: 9,
+    headH: 10,
+    torsoH: 11,
+    hipY: 31,
+    legLen: 16,
+    shoulderHalfW: 5,
+    waistHalfW: 3,
+    horizontalTierShiftY: 0,
+  },
+  L: {
+    tier: 'L',
+    headTopY: 6,
+    headH: 10,
+    torsoH: 12,
+    hipY: 29,
+    legLen: 18,
+    shoulderHalfW: 6,
+    waistHalfW: 4,
+    horizontalTierShiftY: -2,
+  },
+};
 
 function safeY(y: number): number {
   return Math.max(1, Math.min(PITCH_SPRITE_CELL_H - 2, Math.round(y)));
 }
 
+function safeX(x: number): number {
+  return Math.max(1, Math.min(PITCH_SPRITE_CELL_W - 2, Math.round(x)));
+}
+
 function setHeadPx(
   g: PixelGrid,
-  ox: number,
-  x: number,
+  headCx: number,
+  dx: number,
   y: number,
   color: string,
+  flipLocal = false,
 ): void {
-  g.set(x + ox, safeY(y), color);
+  const rx = flipLocal ? headCx - dx : headCx + dx;
+  g.set(safeX(rx), safeY(y), color);
 }
 
 function spanHead(
   g: PixelGrid,
-  ox: number,
+  headCx: number,
   y: number,
-  x0: number,
-  x1: number,
+  dx0: number,
+  dx1: number,
   color: string,
+  flipLocal = false,
 ): void {
-  g.span(safeY(y), x0 + ox, x1 + ox, color);
+  const a = flipLocal ? headCx - dx1 : headCx + dx0;
+  const b = flipLocal ? headCx - dx0 : headCx + dx1;
+  g.span(safeY(y), safeX(Math.min(a, b)), safeX(Math.max(a, b)), color);
 }
 
 function fillRectHead(
   g: PixelGrid,
-  ox: number,
-  x: number,
+  headCx: number,
+  dx: number,
   y: number,
   w: number,
   h: number,
   color: string,
+  flipLocal = false,
 ): void {
-  const startY = safeY(y);
-  const endY = Math.min(PITCH_SPRITE_CELL_H - 2, startY + Math.max(0, h) - 1);
-  for (let row = startY; row <= endY; row += 1) {
-    g.span(row, x + ox, x + ox + w - 1, color);
+  const sy = safeY(y);
+  const ey = Math.min(PITCH_SPRITE_CELL_H - 2, sy + Math.max(0, h) - 1);
+  for (let row = sy; row <= ey; row += 1) {
+    spanHead(g, headCx, row, dx, dx + w - 1, color, flipLocal);
   }
 }
 
-function paintPitchFrontEyes(
+function paintAthleticFrontEyes(
   g: PixelGrid,
-  ox: number,
+  headCx: number,
   headTopY: number,
   eyeStyle: PlayerEyeStyleId,
-  tokens: PlayerAppearanceVisualTokens,
+  skin: ShadedToneRamp,
 ): void {
-  const eyeY = headTopY + 7;
+  const eyeY = headTopY + 5;
   const browY = eyeY - 1;
-  const mouthY = headTopY + 12;
+  const mouthY = headTopY + 8;
 
   if (eyeStyle === 'narrow') {
-    spanHead(g, ox, browY, 9, 11, '#261e24');
-    spanHead(g, ox, browY, 16, 18, '#261e24');
-    spanHead(g, ox, eyeY, 9, 11, OUTLINE);
-    spanHead(g, ox, eyeY + 1, 9, 11, '#161822');
-    setHeadPx(g, ox, 9, eyeY + 1, '#ffffff');
-    setHeadPx(g, ox, 10, eyeY + 1, '#e2e8f0');
-    spanHead(g, ox, eyeY, 16, 18, OUTLINE);
-    spanHead(g, ox, eyeY + 1, 16, 18, '#161822');
-    setHeadPx(g, ox, 18, eyeY + 1, '#ffffff');
-    setHeadPx(g, ox, 17, eyeY + 1, '#e2e8f0');
-    spanHead(g, ox, mouthY, 13, 14, '#a97464');
+    spanHead(g, headCx, browY, -3, -2, '#241c24');
+    spanHead(g, headCx, browY, 2, 3, '#241c24');
+    spanHead(g, headCx, eyeY, -3, -2, '#141016');
+    spanHead(g, headCx, eyeY, 2, 3, '#141016');
+    setHeadPx(g, headCx, -3, eyeY, '#ffffff');
+    setHeadPx(g, headCx, 3, eyeY, '#ffffff');
+    spanHead(g, headCx, mouthY, -1, 1, skin.mid);
     return;
   }
 
   if (eyeStyle === 'sharp') {
-    spanHead(g, ox, browY - 1, 9, 10, OUTLINE);
-    setHeadPx(g, ox, 11, browY, OUTLINE);
-    spanHead(g, ox, browY - 1, 17, 18, OUTLINE);
-    setHeadPx(g, ox, 16, browY, OUTLINE);
-    setHeadPx(g, ox, 9, eyeY, '#ffffff');
-    setHeadPx(g, ox, 9, eyeY + 1, '#dbe4ee');
-    fillRectHead(g, ox, 10, eyeY, 2, 2, '#141724');
-    setHeadPx(g, ox, 10, eyeY, '#ffffff');
-    setHeadPx(g, ox, 18, eyeY, '#ffffff');
-    setHeadPx(g, ox, 18, eyeY + 1, '#dbe4ee');
-    fillRectHead(g, ox, 16, eyeY, 2, 2, '#141724');
-    setHeadPx(g, ox, 17, eyeY, '#ffffff');
-    spanHead(g, ox, mouthY, 13, 14, '#9a6859');
+    setHeadPx(g, headCx, -3, browY, '#141016');
+    setHeadPx(g, headCx, -2, browY + 1, '#141016');
+    setHeadPx(g, headCx, 3, browY, '#141016');
+    setHeadPx(g, headCx, 2, browY + 1, '#141016');
+    setHeadPx(g, headCx, -3, eyeY, '#ffffff');
+    setHeadPx(g, headCx, -2, eyeY, '#141724');
+    setHeadPx(g, headCx, 3, eyeY, '#ffffff');
+    setHeadPx(g, headCx, 2, eyeY, '#141724');
+    spanHead(g, headCx, mouthY, -1, 0, '#9a6859');
     return;
   }
 
   if (eyeStyle === 'gentle') {
-    spanHead(g, ox, browY - 1, 9, 11, '#36292e');
-    spanHead(g, ox, browY - 1, 16, 18, '#36292e');
-    fillRectHead(g, ox, 9, eyeY, 1, 3, '#ffffff');
-    fillRectHead(g, ox, 10, eyeY, 2, 3, '#1a1726');
-    setHeadPx(g, ox, 10, eyeY, '#ffffff');
-    setHeadPx(g, ox, 11, eyeY + 2, '#475569');
-    fillRectHead(g, ox, 18, eyeY, 1, 3, '#ffffff');
-    fillRectHead(g, ox, 16, eyeY, 2, 3, '#1a1726');
-    setHeadPx(g, ox, 17, eyeY, '#ffffff');
-    setHeadPx(g, ox, 16, eyeY + 2, '#475569');
-    setHeadPx(g, ox, 8, mouthY - 1, tokens.skin.blush);
-    setHeadPx(g, ox, 19, mouthY - 1, tokens.skin.blush);
-    spanHead(g, ox, mouthY, 13, 14, '#b87670');
+    spanHead(g, headCx, browY, -3, -2, '#3a2b30');
+    spanHead(g, headCx, browY, 2, 3, '#3a2b30');
+    setHeadPx(g, headCx, -3, eyeY, '#ffffff');
+    setHeadPx(g, headCx, -2, eyeY, '#1a1726');
+    setHeadPx(g, headCx, -2, eyeY + 1, '#475569');
+    setHeadPx(g, headCx, 3, eyeY, '#ffffff');
+    setHeadPx(g, headCx, 2, eyeY, '#1a1726');
+    setHeadPx(g, headCx, 2, eyeY + 1, '#475569');
+    setHeadPx(g, headCx, -3, mouthY - 1, skin.blush);
+    setHeadPx(g, headCx, 3, mouthY - 1, skin.blush);
+    spanHead(g, headCx, mouthY, -1, 1, '#b87670');
     return;
   }
 
   if (eyeStyle === 'wide') {
-    spanHead(g, ox, browY - 1, 9, 11, OUTLINE);
-    spanHead(g, ox, browY - 1, 16, 18, OUTLINE);
-    fillRectHead(g, ox, 9, eyeY - 1, 1, 4, '#ffffff');
-    fillRectHead(g, ox, 10, eyeY - 1, 2, 4, '#161822');
-    setHeadPx(g, ox, 10, eyeY - 1, '#ffffff');
-    setHeadPx(g, ox, 11, eyeY + 2, '#3b82f6');
-    fillRectHead(g, ox, 18, eyeY - 1, 1, 4, '#ffffff');
-    fillRectHead(g, ox, 16, eyeY - 1, 2, 4, '#161822');
-    setHeadPx(g, ox, 17, eyeY - 1, '#ffffff');
-    setHeadPx(g, ox, 16, eyeY + 2, '#3b82f6');
-    spanHead(g, ox, mouthY, 13, 14, '#c07a72');
+    spanHead(g, headCx, browY - 1, -3, -2, '#141016');
+    spanHead(g, headCx, browY - 1, 2, 3, '#141016');
+    fillRectHead(g, headCx, -3, eyeY, 1, 2, '#ffffff');
+    fillRectHead(g, headCx, -2, eyeY, 1, 2, '#161822');
+    fillRectHead(g, headCx, 3, eyeY, 1, 2, '#ffffff');
+    fillRectHead(g, headCx, 2, eyeY, 1, 2, '#161822');
+    spanHead(g, headCx, mouthY, -1, 1, '#c07a72');
     return;
   }
 
-  spanHead(g, ox, browY, 9, 11, OUTLINE);
-  spanHead(g, ox, browY, 16, 18, OUTLINE);
-  fillRectHead(g, ox, 9, eyeY, 1, 3, '#ffffff');
-  setHeadPx(g, ox, 9, eyeY + 2, '#dbe4ee');
-  fillRectHead(g, ox, 10, eyeY, 2, 3, '#161822');
-  setHeadPx(g, ox, 10, eyeY, '#e2e8f0');
-  setHeadPx(g, ox, 11, eyeY + 2, '#334155');
-  fillRectHead(g, ox, 18, eyeY, 1, 3, '#ffffff');
-  setHeadPx(g, ox, 18, eyeY + 2, '#dbe4ee');
-  fillRectHead(g, ox, 16, eyeY, 2, 3, '#161822');
-  setHeadPx(g, ox, 17, eyeY, '#e2e8f0');
-  setHeadPx(g, ox, 16, eyeY + 2, '#334155');
-  spanHead(g, ox, mouthY, 13, 14, '#a97464');
+  // normal
+  spanHead(g, headCx, browY, -3, -2, '#241c24');
+  spanHead(g, headCx, browY, 2, 3, '#241c24');
+  setHeadPx(g, headCx, -3, eyeY, '#ffffff');
+  setHeadPx(g, headCx, -2, eyeY, '#161822');
+  setHeadPx(g, headCx, 3, eyeY, '#ffffff');
+  setHeadPx(g, headCx, 2, eyeY, '#161822');
+  spanHead(g, headCx, mouthY, -1, 1, '#a97464');
 }
 
-function paintPitchSideEye(
+function paintAthleticSideEye(
   g: PixelGrid,
-  ox: number,
+  headCx: number,
   headTopY: number,
   eyeStyle: PlayerEyeStyleId,
+  flipLocal: boolean,
+  skin: ShadedToneRamp,
 ): void {
-  const eyeY = headTopY + 7;
+  const eyeY = headTopY + 5;
   const browY = eyeY - 1;
-  const mouthY = headTopY + 12;
+  const mouthY = headTopY + 8;
 
   if (eyeStyle === 'narrow') {
-    spanHead(g, ox, browY, 16, 18, '#261e24');
-    spanHead(g, ox, eyeY, 16, 19, OUTLINE);
-    spanHead(g, ox, eyeY + 1, 17, 19, '#161822');
-    setHeadPx(g, ox, 17, eyeY + 1, '#ffffff');
-    setHeadPx(g, ox, 19, eyeY + 1, '#ffffff');
-    setHeadPx(g, ox, 19, mouthY, '#a97464');
+    spanHead(g, headCx, browY, 1, 3, '#241c24', flipLocal);
+    spanHead(g, headCx, eyeY, 2, 3, '#141016', flipLocal);
+    setHeadPx(g, headCx, 3, eyeY, '#ffffff', flipLocal);
+    setHeadPx(g, headCx, 3, mouthY, skin.mid, flipLocal);
     return;
   }
 
   if (eyeStyle === 'sharp') {
-    spanHead(g, ox, browY - 1, 16, 17, OUTLINE);
-    setHeadPx(g, ox, 18, browY, OUTLINE);
-    fillRectHead(g, ox, 17, eyeY, 2, 2, '#141724');
-    setHeadPx(g, ox, 17, eyeY, '#ffffff');
-    fillRectHead(g, ox, 19, eyeY, 1, 2, '#ffffff');
-    setHeadPx(g, ox, 19, mouthY, '#9a6859');
+    setHeadPx(g, headCx, 1, browY, '#141016', flipLocal);
+    setHeadPx(g, headCx, 2, browY + 1, '#141016', flipLocal);
+    setHeadPx(g, headCx, 2, eyeY, '#141724', flipLocal);
+    setHeadPx(g, headCx, 3, eyeY, '#ffffff', flipLocal);
+    setHeadPx(g, headCx, 3, mouthY, '#9a6859', flipLocal);
     return;
   }
 
   if (eyeStyle === 'wide') {
-    spanHead(g, ox, browY - 1, 16, 18, OUTLINE);
-    fillRectHead(g, ox, 17, eyeY - 1, 2, 4, '#161822');
-    setHeadPx(g, ox, 17, eyeY - 1, '#ffffff');
-    fillRectHead(g, ox, 19, eyeY - 1, 1, 4, '#ffffff');
-    setHeadPx(g, ox, 19, mouthY, '#c07a72');
+    spanHead(g, headCx, browY - 1, 1, 3, '#141016', flipLocal);
+    fillRectHead(g, headCx, 2, eyeY, 1, 2, '#161822', flipLocal);
+    fillRectHead(g, headCx, 3, eyeY, 1, 2, '#ffffff', flipLocal);
+    setHeadPx(g, headCx, 3, mouthY, '#c07a72', flipLocal);
     return;
   }
 
-  spanHead(g, ox, eyeStyle === 'gentle' ? browY - 1 : browY, 16, 18, OUTLINE);
-  fillRectHead(g, ox, 17, eyeY, 2, 3, '#161822');
-  setHeadPx(g, ox, 17, eyeY, '#e2e8f0');
-  setHeadPx(g, ox, 18, eyeY + 2, '#334155');
-  fillRectHead(g, ox, 19, eyeY, 1, 3, '#ffffff');
-  setHeadPx(g, ox, 19, mouthY, eyeStyle === 'gentle' ? '#b87670' : '#a97464');
+  if (eyeStyle === 'gentle') {
+    spanHead(g, headCx, browY, 1, 3, '#3a2b30', flipLocal);
+    setHeadPx(g, headCx, 2, eyeY, '#1a1726', flipLocal);
+    setHeadPx(g, headCx, 3, eyeY, '#ffffff', flipLocal);
+    setHeadPx(g, headCx, 1, mouthY - 1, skin.blush, flipLocal);
+    setHeadPx(g, headCx, 3, mouthY, '#b87670', flipLocal);
+    return;
+  }
+
+  spanHead(g, headCx, browY, 1, 3, '#241c24', flipLocal);
+  setHeadPx(g, headCx, 2, eyeY, '#161822', flipLocal);
+  setHeadPx(g, headCx, 3, eyeY, '#ffffff', flipLocal);
+  setHeadPx(g, headCx, 3, mouthY, '#a97464', flipLocal);
 }
 
-function paintPitchFrontHair(
+function paintAthleticFrontHair(
   g: PixelGrid,
-  ox: number,
+  headCx: number,
   headTopY: number,
   style: PlayerHairStyleId,
-  tokens: PlayerAppearanceVisualTokens,
+  hair: ShadedToneRamp,
+  skin: ShadedToneRamp,
 ): void {
   const hy = headTopY;
-  const { base: hairBase, highlight: hairHighlight, shadow: hairShadow } =
-    tokens.hair;
-  const { base: skinBase, highlight: skinHighlight, shadow: skinShadow } =
-    tokens.skin;
 
   if (style === 'bald') {
-    spanHead(g, ox, hy - 1, 9, 18, skinBase);
-    spanHead(g, ox, hy, 7, 20, skinBase);
-    spanHead(g, ox, hy + 1, 6, 21, skinBase);
-    fillRectHead(g, ox, 10, hy, 3, 2, skinHighlight);
-    spanHead(g, ox, hy, 10, 11, '#ffffff');
-    fillRectHead(g, ox, 7, hy + 2, 1, 3, skinShadow);
-    fillRectHead(g, ox, 20, hy + 2, 1, 3, skinShadow);
+    spanHead(g, headCx, hy, -3, 3, skin.base);
+    spanHead(g, headCx, hy + 1, -2, 0, skin.rim);
+    setHeadPx(g, headCx, -1, hy + 1, '#ffffff');
     return;
   }
-
   if (style === 'buzz') {
-    spanHead(g, ox, hy - 1, 8, 19, hairBase);
-    spanHead(g, ox, hy, 7, 20, hairBase);
-    spanHead(g, ox, hy + 1, 6, 21, hairBase);
-    spanHead(g, ox, hy + 2, 6, 21, hairBase);
-    spanHead(g, ox, hy + 3, 7, 20, hairShadow);
-    spanHead(g, ox, hy, 9, 18, hairHighlight);
+    spanHead(g, headCx, hy, -3, 3, hair.base);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 2, -4, 4, hair.mid);
+    spanHead(g, headCx, hy, -2, 1, hair.rim);
     return;
   }
-
   if (style === 'fade_top') {
-    spanHead(g, ox, hy + 1, 6, 7, skinShadow);
-    spanHead(g, ox, hy + 2, 6, 7, skinShadow);
-    spanHead(g, ox, hy + 1, 20, 21, skinShadow);
-    spanHead(g, ox, hy + 2, 20, 21, skinShadow);
-    spanHead(g, ox, hy - 3, 9, 18, hairHighlight);
-    spanHead(g, ox, hy - 2, 8, 19, hairBase);
-    spanHead(g, ox, hy - 1, 8, 19, hairBase);
-    spanHead(g, ox, hy, 8, 19, hairBase);
-    spanHead(g, ox, hy + 1, 8, 19, hairBase);
-    spanHead(g, ox, hy + 2, 8, 19, hairShadow);
-    setHeadPx(g, ox, 10, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 14, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 17, hy - 2, hairHighlight);
+    spanHead(g, headCx, hy - 2, -3, 3, hair.rim);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+    spanHead(g, headCx, hy, -3, 3, hair.base);
+    spanHead(g, headCx, hy + 1, -3, 3, hair.mid);
+    fillRectHead(g, headCx, -4, hy + 2, 1, 3, skin.mid);
+    fillRectHead(g, headCx, 4, hy + 2, 1, 3, skin.mid);
     return;
   }
-
   if (style === 'afro') {
-    spanHead(g, ox, hy - 3, 7, 20, hairBase);
-    spanHead(g, ox, hy - 2, 5, 22, hairBase);
-    spanHead(g, ox, hy - 1, 4, 23, hairBase);
-    for (let y = hy; y <= hy + 5; y += 1) {
-      spanHead(g, ox, y, 4, 23, hairBase);
+    spanHead(g, headCx, hy - 2, -4, 4, hair.base);
+    spanHead(g, headCx, hy - 1, -5, 5, hair.base);
+    for (let y = hy; y <= hy + 3; y += 1) {
+      spanHead(g, headCx, y, -5, 5, hair.base);
     }
-    spanHead(g, ox, hy + 6, 5, 7, hairShadow);
-    spanHead(g, ox, hy + 6, 20, 22, hairShadow);
-    spanHead(g, ox, hy + 7, 5, 6, hairShadow);
-    spanHead(g, ox, hy + 7, 21, 22, hairShadow);
-    setHeadPx(g, ox, 8, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 14, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 19, hy - 1, hairHighlight);
-    setHeadPx(g, ox, 6, hy, hairHighlight);
-    setHeadPx(g, ox, 21, hy, hairHighlight);
-    spanHead(g, ox, hy + 2, 8, 19, hairShadow);
+    spanHead(g, headCx, hy - 1, -4, -1, hair.rim);
+    setHeadPx(g, headCx, 3, hy, hair.rim);
+    fillRectHead(g, headCx, -5, hy + 4, 2, 2, hair.mid);
+    fillRectHead(g, headCx, 4, hy + 4, 2, 2, hair.mid);
     return;
   }
-
   if (style === 'spiky') {
-    spanHead(g, ox, hy - 3, 10, 11, hairHighlight);
-    spanHead(g, ox, hy - 3, 15, 16, hairHighlight);
-    spanHead(g, ox, hy - 2, 9, 12, hairBase);
-    spanHead(g, ox, hy - 2, 13, 18, hairBase);
-    spanHead(g, ox, hy - 1, 7, 20, hairBase);
-    spanHead(g, ox, hy, 6, 21, hairBase);
-    spanHead(g, ox, hy + 1, 6, 21, hairBase);
-    spanHead(g, ox, hy + 2, 7, 20, hairShadow);
-    setHeadPx(g, ox, 8, hy - 1, hairHighlight);
-    setHeadPx(g, ox, 13, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 18, hy - 1, hairHighlight);
-    fillRectHead(g, ox, 8, hy + 3, 2, 2, hairBase);
-    fillRectHead(g, ox, 12, hy + 3, 3, 2, hairBase);
-    fillRectHead(g, ox, 17, hy + 3, 2, 2, hairBase);
+    setHeadPx(g, headCx, -2, hy - 2, hair.rim);
+    setHeadPx(g, headCx, 1, hy - 2, hair.rim);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+    spanHead(g, headCx, hy, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 2, -3, 3, hair.mid);
+    setHeadPx(g, headCx, -2, hy + 3, hair.base);
+    setHeadPx(g, headCx, 0, hy + 3, hair.base);
+    setHeadPx(g, headCx, 2, hy + 3, hair.base);
     return;
   }
-
   if (style === 'curly') {
-    spanHead(g, ox, hy - 3, 8, 19, hairBase);
-    spanHead(g, ox, hy - 2, 6, 21, hairBase);
-    spanHead(g, ox, hy - 1, 5, 22, hairBase);
-    spanHead(g, ox, hy, 5, 22, hairBase);
-    spanHead(g, ox, hy + 1, 5, 22, hairBase);
-    spanHead(g, ox, hy + 2, 6, 21, hairBase);
-    setHeadPx(g, ox, 8, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 12, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 17, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 6, hy, hairHighlight);
-    setHeadPx(g, ox, 14, hy, hairHighlight);
-    setHeadPx(g, ox, 20, hy, hairHighlight);
-    fillRectHead(g, ox, 7, hy + 3, 3, 2, hairBase);
-    fillRectHead(g, ox, 11, hy + 3, 4, 2, hairBase);
-    fillRectHead(g, ox, 16, hy + 3, 3, 2, hairBase);
-    setHeadPx(g, ox, 9, hy + 4, hairHighlight);
-    setHeadPx(g, ox, 14, hy + 4, hairHighlight);
-    setHeadPx(g, ox, 18, hy + 4, hairHighlight);
+    spanHead(g, headCx, hy - 2, -3, 3, hair.base);
+    spanHead(g, headCx, hy - 1, -4, 4, hair.base);
+    spanHead(g, headCx, hy, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.base);
+    setHeadPx(g, headCx, -3, hy - 1, hair.rim);
+    setHeadPx(g, headCx, 0, hy - 1, hair.rim);
+    setHeadPx(g, headCx, 3, hy, hair.rim);
+    fillRectHead(g, headCx, -3, hy + 2, 2, 2, hair.base);
+    fillRectHead(g, headCx, 0, hy + 2, 2, 2, hair.mid);
+    fillRectHead(g, headCx, 3, hy + 2, 1, 2, hair.base);
     return;
   }
-
   if (style === 'two_block') {
-    spanHead(g, ox, hy - 2, 7, 20, hairBase);
-    spanHead(g, ox, hy - 1, 6, 21, hairBase);
-    spanHead(g, ox, hy, 5, 22, hairBase);
-    spanHead(g, ox, hy + 1, 5, 22, hairBase);
-    spanHead(g, ox, hy + 2, 5, 22, hairBase);
-    spanHead(g, ox, hy + 3, 6, 21, hairBase);
-    spanHead(g, ox, hy + 4, 7, 20, hairBase);
-    setHeadPx(g, ox, 11, hy + 4, hairShadow);
-    setHeadPx(g, ox, 16, hy + 4, hairShadow);
-    spanHead(g, ox, hy, 8, 12, hairHighlight);
-    spanHead(g, ox, hy, 15, 19, hairHighlight);
-    fillRectHead(g, ox, 5, hy + 3, 2, 3, hairShadow);
-    fillRectHead(g, ox, 21, hy + 3, 2, 3, hairShadow);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+    spanHead(g, headCx, hy, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 2, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 3, -3, 3, hair.mid);
+    spanHead(g, headCx, hy, -3, -1, hair.rim);
+    fillRectHead(g, headCx, -4, hy + 3, 1, 2, skin.mid);
+    fillRectHead(g, headCx, 4, hy + 3, 1, 2, skin.mid);
     return;
   }
-
   if (style === 'parted') {
-    spanHead(g, ox, hy - 2, 7, 20, hairBase);
-    spanHead(g, ox, hy - 1, 6, 21, hairBase);
-    spanHead(g, ox, hy, 6, 21, hairBase);
-    spanHead(g, ox, hy + 1, 6, 21, hairBase);
-    spanHead(g, ox, hy + 2, 6, 21, hairBase);
-    fillRectHead(g, ox, 15, hy + 2, 2, 3, skinBase);
-    spanHead(g, ox, hy + 3, 7, 14, hairBase);
-    spanHead(g, ox, hy + 4, 8, 13, hairBase);
-    spanHead(g, ox, hy + 3, 17, 20, hairBase);
-    spanHead(g, ox, hy + 4, 18, 20, hairBase);
-    spanHead(g, ox, hy, 8, 13, hairHighlight);
-    spanHead(g, ox, hy, 16, 19, hairHighlight);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+    spanHead(g, headCx, hy, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 2, -4, 0, hair.base);
+    spanHead(g, headCx, hy + 2, 2, 4, hair.base);
+    setHeadPx(g, headCx, 1, hy + 2, skin.base);
+    spanHead(g, headCx, hy + 3, -3, -1, hair.mid);
+    spanHead(g, headCx, hy, -3, -1, hair.rim);
     return;
   }
-
   if (style === 'swept_back') {
-    spanHead(g, ox, hy - 3, 9, 18, hairBase);
-    spanHead(g, ox, hy - 2, 7, 20, hairBase);
-    spanHead(g, ox, hy - 1, 6, 21, hairBase);
-    spanHead(g, ox, hy, 6, 21, hairBase);
-    spanHead(g, ox, hy + 1, 6, 21, hairShadow);
-    spanHead(g, ox, hy - 2, 10, 17, hairHighlight);
-    spanHead(g, ox, hy - 1, 9, 18, hairHighlight);
-    fillRectHead(g, ox, 6, hy + 2, 2, 3, hairShadow);
-    fillRectHead(g, ox, 20, hy + 2, 2, 3, hairShadow);
+    spanHead(g, headCx, hy - 2, -2, 2, hair.rim);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+    spanHead(g, headCx, hy, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.mid);
+    setHeadPx(g, headCx, -4, hy + 2, hair.mid);
+    setHeadPx(g, headCx, 4, hy + 2, hair.mid);
     return;
   }
-
   if (style === 'braids') {
-    spanHead(g, ox, hy - 2, 8, 19, hairBase);
-    spanHead(g, ox, hy - 1, 6, 21, hairBase);
-    spanHead(g, ox, hy, 6, 21, hairBase);
-    spanHead(g, ox, hy + 1, 6, 21, hairBase);
-    spanHead(g, ox, hy + 2, 6, 21, hairShadow);
-    fillRectHead(g, ox, 9, hy - 2, 1, 5, hairShadow);
-    fillRectHead(g, ox, 13, hy - 2, 2, 5, hairShadow);
-    fillRectHead(g, ox, 18, hy - 2, 1, 5, hairShadow);
-    fillRectHead(g, ox, 5, hy + 2, 2, 11, hairBase);
-    setHeadPx(g, ox, 5, hy + 6, hairHighlight);
-    setHeadPx(g, ox, 6, hy + 9, hairShadow);
-    setHeadPx(g, ox, 5, hy + 11, hairHighlight);
-    fillRectHead(g, ox, 21, hy + 2, 2, 11, hairBase);
-    setHeadPx(g, ox, 22, hy + 6, hairHighlight);
-    setHeadPx(g, ox, 21, hy + 9, hairShadow);
-    setHeadPx(g, ox, 22, hy + 11, hairHighlight);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+    spanHead(g, headCx, hy, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.mid);
+    setHeadPx(g, headCx, -2, hy, hair.deep);
+    setHeadPx(g, headCx, 1, hy, hair.deep);
+    fillRectHead(g, headCx, -5, hy + 2, 1, 8, hair.base);
+    setHeadPx(g, headCx, -5, hy + 5, hair.rim);
+    fillRectHead(g, headCx, 5, hy + 2, 1, 8, hair.base);
+    setHeadPx(g, headCx, 5, hy + 5, hair.rim);
     return;
   }
-
   if (style === 'dreads') {
-    spanHead(g, ox, hy - 2, 7, 20, hairBase);
-    spanHead(g, ox, hy - 1, 5, 22, hairBase);
-    spanHead(g, ox, hy, 5, 22, hairBase);
-    spanHead(g, ox, hy + 1, 5, 22, hairBase);
-    spanHead(g, ox, hy + 2, 6, 21, hairShadow);
-    setHeadPx(g, ox, 9, hy - 1, hairHighlight);
-    setHeadPx(g, ox, 14, hy - 1, hairHighlight);
-    setHeadPx(g, ox, 18, hy - 1, hairHighlight);
-    fillRectHead(g, ox, 3, hy + 2, 3, 12, hairBase);
-    fillRectHead(g, ox, 4, hy + 5, 1, 8, hairShadow);
-    setHeadPx(g, ox, 4, hy + 12, hairHighlight);
-    fillRectHead(g, ox, 22, hy + 2, 3, 12, hairBase);
-    fillRectHead(g, ox, 23, hy + 5, 1, 8, hairShadow);
-    setHeadPx(g, ox, 23, hy + 12, hairHighlight);
+    spanHead(g, headCx, hy - 1, -4, 4, hair.base);
+    spanHead(g, headCx, hy, -5, 5, hair.base);
+    spanHead(g, headCx, hy + 1, -5, 5, hair.mid);
+    fillRectHead(g, headCx, -5, hy + 2, 2, 8, hair.base);
+    fillRectHead(g, headCx, -5, hy + 7, 1, 3, hair.deep);
+    fillRectHead(g, headCx, 4, hy + 2, 2, 8, hair.base);
+    fillRectHead(g, headCx, 5, hy + 7, 1, 3, hair.deep);
+    spanHead(g, headCx, hy, -3, 0, hair.rim);
     return;
   }
-
   if (style === 'long_flow') {
-    spanHead(g, ox, hy - 2, 7, 20, hairBase);
-    spanHead(g, ox, hy - 1, 6, 21, hairBase);
-    spanHead(g, ox, hy, 5, 22, hairBase);
-    spanHead(g, ox, hy + 1, 5, 22, hairBase);
-    spanHead(g, ox, hy + 2, 5, 22, hairBase);
-    fillRectHead(g, ox, 14, hy + 2, 1, 2, skinBase);
-    spanHead(g, ox, hy, 8, 12, hairHighlight);
-    spanHead(g, ox, hy, 16, 19, hairHighlight);
-    fillRectHead(g, ox, 4, hy + 3, 3, 12, hairBase);
-    fillRectHead(g, ox, 5, hy + 6, 1, 6, hairHighlight);
-    fillRectHead(g, ox, 4, hy + 13, 2, 3, hairShadow);
-    fillRectHead(g, ox, 21, hy + 3, 3, 12, hairBase);
-    fillRectHead(g, ox, 22, hy + 6, 1, 6, hairHighlight);
-    fillRectHead(g, ox, 22, hy + 13, 2, 3, hairShadow);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+    spanHead(g, headCx, hy, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.base);
+    fillRectHead(g, headCx, -5, hy + 2, 2, 9, hair.base);
+    fillRectHead(g, headCx, -4, hy + 4, 1, 4, hair.rim);
+    fillRectHead(g, headCx, 4, hy + 2, 2, 9, hair.base);
+    fillRectHead(g, headCx, 4, hy + 7, 2, 4, hair.mid);
     return;
   }
-
   if (style === 'ponytail') {
-    spanHead(g, ox, hy - 2, 8, 19, hairBase);
-    spanHead(g, ox, hy - 1, 6, 21, hairBase);
-    spanHead(g, ox, hy, 6, 21, hairBase);
-    spanHead(g, ox, hy + 1, 6, 21, hairShadow);
-    spanHead(g, ox, hy - 1, 9, 18, hairHighlight);
-    setHeadPx(g, ox, 20, hy + 5, '#e2e8f0');
-    fillRectHead(g, ox, 21, hy + 5, 3, 9, hairBase);
-    fillRectHead(g, ox, 22, hy + 6, 1, 5, hairHighlight);
-    fillRectHead(g, ox, 22, hy + 12, 2, 3, hairShadow);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+    spanHead(g, headCx, hy, -4, 4, hair.base);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.mid);
+    spanHead(g, headCx, hy, -3, 1, hair.rim);
+    setHeadPx(g, headCx, 4, hy + 3, '#e2e8f0');
+    fillRectHead(g, headCx, 5, hy + 3, 1, 6, hair.base);
     return;
   }
 
-  // 'short_neat'
-  spanHead(g, ox, hy - 2, 8, 19, hairBase);
-  spanHead(g, ox, hy - 1, 6, 21, hairBase);
-  spanHead(g, ox, hy, 5, 22, hairBase);
-  spanHead(g, ox, hy + 1, 5, 22, hairBase);
-  spanHead(g, ox, hy + 2, 6, 21, hairBase);
-  spanHead(g, ox, hy + 3, 7, 9, hairBase);
-  spanHead(g, ox, hy + 3, 11, 16, hairBase);
-  spanHead(g, ox, hy + 3, 18, 20, hairBase);
-  spanHead(g, ox, hy, 9, 12, hairHighlight);
-  spanHead(g, ox, hy, 15, 18, hairHighlight);
-  fillRectHead(g, ox, 5, hy + 3, 2, 2, hairShadow);
-  fillRectHead(g, ox, 21, hy + 3, 2, 2, hairShadow);
+  // short_neat
+  spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+  spanHead(g, headCx, hy, -4, 4, hair.base);
+  spanHead(g, headCx, hy + 1, -4, 4, hair.base);
+  spanHead(g, headCx, hy + 2, -4, -3, hair.mid);
+  spanHead(g, headCx, hy + 2, -1, 1, hair.base);
+  spanHead(g, headCx, hy + 2, 3, 4, hair.mid);
+  spanHead(g, headCx, hy, -3, 0, hair.rim);
 }
 
-function paintPitchSideHair(
+function paintAthleticSideHair(
   g: PixelGrid,
-  ox: number,
+  headCx: number,
   headTopY: number,
   style: PlayerHairStyleId,
-  tokens: PlayerAppearanceVisualTokens,
+  hair: ShadedToneRamp,
+  skin: ShadedToneRamp,
   trail: number,
+  flipLocal: boolean,
 ): void {
   const hy = headTopY;
-  const { base: hairBase, highlight: hairHighlight, shadow: hairShadow } =
-    tokens.hair;
-  const { base: skinBase, highlight: skinHighlight, shadow: skinShadow } =
-    tokens.skin;
 
   if (style === 'bald') {
-    spanHead(g, ox, hy - 1, 9, 16, skinBase);
-    spanHead(g, ox, hy, 8, 17, skinBase);
-    spanHead(g, ox, hy + 1, 11, 14, skinHighlight);
-    spanHead(g, ox, hy + 1, 12, 13, '#ffffff');
-    spanHead(g, ox, hy + 8, 7, 8, skinShadow);
+    spanHead(g, headCx, hy, -3, 2, skin.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -1, 1, skin.rim, flipLocal);
+    setHeadPx(g, headCx, 0, hy + 1, '#ffffff', flipLocal);
     return;
   }
-
   if (style === 'buzz') {
-    spanHead(g, ox, hy - 1, 9, 17, hairBase);
-    spanHead(g, ox, hy, 7, 18, hairBase);
-    spanHead(g, ox, hy + 1, 6, 19, hairBase);
-    spanHead(g, ox, hy + 2, 6, 19, hairBase);
-    spanHead(g, ox, hy, 10, 16, hairHighlight);
-    fillRectHead(g, ox, 6, hy + 3, 4, 6, hairShadow);
+    spanHead(g, headCx, hy, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -4, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 2, -4, 3, hair.mid, flipLocal);
+    fillRectHead(g, headCx, -4, hy + 3, 2, 3, hair.mid, flipLocal);
+    spanHead(g, headCx, hy, -2, 1, hair.rim, flipLocal);
     return;
   }
-
   if (style === 'fade_top') {
-    spanHead(g, ox, hy - 3, 8, 18, hairHighlight);
-    spanHead(g, ox, hy - 2, 7, 19, hairBase);
-    spanHead(g, ox, hy - 1, 7, 19, hairBase);
-    spanHead(g, ox, hy, 7, 19, hairBase);
-    spanHead(g, ox, hy + 1, 7, 18, hairShadow);
-    fillRectHead(g, ox, 6, hy + 2, 3, 5, skinShadow);
-    spanHead(g, ox, hy + 2, 9, 13, hairShadow);
+    spanHead(g, headCx, hy - 2, -3, 3, hair.rim, flipLocal);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -3, 3, hair.mid, flipLocal);
+    fillRectHead(g, headCx, -4, hy + 2, 2, 4, skin.mid, flipLocal);
     return;
   }
-
   if (style === 'afro') {
-    spanHead(g, ox, hy - 3, 6, 19, hairBase);
-    spanHead(g, ox, hy - 2, 4, 21, hairBase);
-    for (let y = hy - 1; y <= hy + 5; y += 1) {
-      spanHead(g, ox, y, 4, 20, hairBase);
+    spanHead(g, headCx, hy - 2, -4, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy - 1, -5, 4, hair.base, flipLocal);
+    for (let y = hy; y <= hy + 3; y += 1) {
+      spanHead(g, headCx, y, -5, 4, hair.base, flipLocal);
     }
-    fillRectHead(g, ox, 4, hy + 6, 5, 5, hairShadow);
-    setHeadPx(g, ox, 8, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 14, hy - 1, hairHighlight);
-    setHeadPx(g, ox, 6, hy + 1, hairHighlight);
+    fillRectHead(g, headCx, -5, hy + 4, 3, 3, hair.mid, flipLocal);
+    spanHead(g, headCx, hy - 1, -3, 1, hair.rim, flipLocal);
     return;
   }
-
   if (style === 'spiky') {
-    spanHead(g, ox, hy - 3, 10, 12, hairHighlight);
-    spanHead(g, ox, hy - 3, 15, 17, hairHighlight);
-    spanHead(g, ox, hy - 2, 8, 18, hairBase);
-    spanHead(g, ox, hy - 1, 6, 19, hairBase);
-    spanHead(g, ox, hy, 6, 19, hairBase);
-    spanHead(g, ox, hy + 1, 6, 19, hairBase);
-    fillRectHead(g, ox, 6, hy + 2, 4, 7, hairShadow);
-    spanHead(g, ox, hy + 2, 14, 19, hairBase);
+    spanHead(g, headCx, hy - 2, -2, -1, hair.rim, flipLocal);
+    spanHead(g, headCx, hy - 2, 1, 2, hair.rim, flipLocal);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy, -4, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -4, 3, hair.base, flipLocal);
+    fillRectHead(g, headCx, -4, hy + 2, 2, 4, hair.mid, flipLocal);
+    spanHead(g, headCx, hy + 2, 1, 3, hair.base, flipLocal);
     return;
   }
-
+  if (style === 'curly') {
+    spanHead(g, headCx, hy - 2, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy - 1, -4, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy, -4, 4, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -4, 3, hair.base, flipLocal);
+    setHeadPx(g, headCx, -2, hy - 1, hair.rim, flipLocal);
+    setHeadPx(g, headCx, 2, hy - 1, hair.rim, flipLocal);
+    fillRectHead(g, headCx, -4, hy + 2, 2, 4, hair.mid, flipLocal);
+    return;
+  }
+  if (style === 'two_block') {
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy, -4, 4, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 2, -4, 4, hair.mid, flipLocal);
+    spanHead(g, headCx, hy + 3, 1, 4, hair.base, flipLocal);
+    fillRectHead(g, headCx, -4, hy + 3, 2, 3, skin.mid, flipLocal);
+    spanHead(g, headCx, hy, -2, 1, hair.rim, flipLocal);
+    return;
+  }
+  if (style === 'parted') {
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy, -4, 4, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 2, -4, 1, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 3, 2, 4, hair.base, flipLocal);
+    fillRectHead(g, headCx, -4, hy + 3, 2, 3, hair.mid, flipLocal);
+    spanHead(g, headCx, hy, -2, 1, hair.rim, flipLocal);
+    return;
+  }
   if (style === 'swept_back') {
-    spanHead(g, ox, hy - 3, 9, 17, hairBase);
-    spanHead(g, ox, hy - 2, 7, 19, hairBase);
-    spanHead(g, ox, hy - 1, 6, 19, hairBase);
-    spanHead(g, ox, hy, 6, 19, hairBase);
-    spanHead(g, ox, hy - 1, 9, 17, hairHighlight);
-    fillRectHead(g, ox, 6, hy + 1, 4, 8, hairBase);
-    fillRectHead(g, ox, 6, hy + 7, 4, 3, hairShadow);
+    spanHead(g, headCx, hy - 2, -2, 2, hair.rim, flipLocal);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy, -4, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -4, 3, hair.mid, flipLocal);
+    fillRectHead(g, headCx, -4, hy + 2, 2, 4, hair.base, flipLocal);
     return;
   }
-
   if (style === 'ponytail') {
-    spanHead(g, ox, hy - 2, 9, 17, hairBase);
-    spanHead(g, ox, hy - 1, 7, 19, hairBase);
-    spanHead(g, ox, hy, 6, 19, hairBase);
-    spanHead(g, ox, hy + 1, 6, 19, hairShadow);
-    spanHead(g, ox, hy, 9, 17, hairHighlight);
-    fillRectHead(g, ox, 6, hy + 2, 4, 6, hairBase);
-    setHeadPx(g, ox, 5, hy + 3, '#e2e8f0');
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy, -4, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -4, 3, hair.mid, flipLocal);
+    fillRectHead(g, headCx, -4, hy + 2, 2, 4, hair.base, flipLocal);
+    setHeadPx(g, headCx, -5, hy + 2, '#e2e8f0', flipLocal);
     const pDrop = trail;
-    spanHead(g, ox, hy + 3 + pDrop, 2, 5, hairBase);
-    spanHead(g, ox, hy + 4 + pDrop, 1, 5, hairBase);
-    spanHead(g, ox, hy + 5 + pDrop, 1, 4, hairHighlight);
-    spanHead(g, ox, hy + 6 + pDrop, 2, 4, hairBase);
-    spanHead(g, ox, hy + 7 + pDrop, 2, 4, hairBase);
-    spanHead(g, ox, hy + 8 + pDrop, 3, 5, hairShadow);
-    spanHead(g, ox, hy + 9 + pDrop, 3, 5, hairShadow);
+    spanHead(g, headCx, hy + 2 + pDrop, -7, -5, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 3 + pDrop, -8, -5, hair.rim, flipLocal);
+    spanHead(g, headCx, hy + 4 + pDrop, -8, -6, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 5 + pDrop, -7, -5, hair.mid, flipLocal);
+    spanHead(g, headCx, hy + 6 + pDrop, -7, -5, hair.deep, flipLocal);
     return;
   }
-
   if (style === 'long_flow' || style === 'dreads' || style === 'braids') {
-    spanHead(g, ox, hy - 2, 9, 17, hairBase);
-    spanHead(g, ox, hy - 1, 7, 19, hairBase);
-    spanHead(g, ox, hy, 5, 20, hairBase);
-    spanHead(g, ox, hy + 1, 5, 20, hairBase);
-    spanHead(g, ox, hy + 2, 5, 19, hairBase);
-    spanHead(g, ox, hy, 9, 16, hairHighlight);
-    const len = style === 'long_flow' ? 14 : 12;
-    for (let dy = 3; dy <= len; dy += 1) {
-      spanHead(g, ox, hy + dy, 4 - trail, 9, dy > len - 3 ? hairShadow : hairBase);
+    spanHead(g, headCx, hy - 1, -3, 3, hair.base, flipLocal);
+    spanHead(g, headCx, hy, -4, 4, hair.base, flipLocal);
+    spanHead(g, headCx, hy + 1, -4, 4, hair.base, flipLocal);
+    spanHead(g, headCx, hy, -2, 1, hair.rim, flipLocal);
+    const tailLen = style === 'long_flow' ? 9 : 8;
+    for (let dy = 2; dy <= tailLen; dy += 1) {
+      spanHead(
+        g,
+        headCx,
+        hy + dy,
+        -5 - trail,
+        -2,
+        dy > tailLen - 2 ? hair.mid : hair.base,
+        flipLocal,
+      );
       if (style === 'dreads' && dy % 3 === 0) {
-        setHeadPx(g, ox, 5 - trail, hy + dy, hairHighlight);
+        setHeadPx(g, headCx, -4 - trail, hy + dy, hair.deep, flipLocal);
       } else if (style === 'braids' && dy % 2 === 0) {
-        setHeadPx(g, ox, 6 - trail, hy + dy, hairHighlight);
+        setHeadPx(g, headCx, -3 - trail, hy + dy, hair.rim, flipLocal);
       }
     }
-    if (style === 'long_flow') {
-      spanHead(g, ox, hy + 7, 5 - trail, 7 - trail, hairHighlight);
-      fillRectHead(g, ox, 10, hy + 5, 2, 6, hairBase);
-    }
     return;
   }
 
-  spanHead(g, ox, hy - 2, 9, 17, hairBase);
-  spanHead(g, ox, hy - 1, 7, 19, hairBase);
-  spanHead(g, ox, hy, 6, 20, hairBase);
-  spanHead(g, ox, hy + 1, 5, 20, hairBase);
-  spanHead(g, ox, hy + 2, 5, 20, hairBase);
-  spanHead(g, ox, hy + 3, 5, 20, hairBase);
-  spanHead(g, ox, hy, 9, 16, hairHighlight);
-  fillRectHead(g, ox, 5, hy + 4, 5, 5, hairBase);
-  fillRectHead(g, ox, 6, hy + 8, 4, 2, hairShadow);
-  if (style === 'two_block') {
-    spanHead(g, ox, hy + 4, 15, 20, hairBase);
-    fillRectHead(g, ox, 10, hy + 4, 2, 3, hairShadow);
-  } else if (style === 'curly') {
-    spanHead(g, ox, hy - 3, 8, 17, hairBase);
-    setHeadPx(g, ox, 9, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 16, hy - 2, hairHighlight);
-    spanHead(g, ox, hy + 4, 16, 19, hairBase);
-  } else {
-    spanHead(g, ox, hy + 4, 16, 19, hairBase);
-    fillRectHead(g, ox, 11, hy + 4, 2, 4, hairBase);
-  }
+  // short_neat
+  spanHead(g, headCx, hy - 1, -3, 3, hair.base, flipLocal);
+  spanHead(g, headCx, hy, -4, 3, hair.base, flipLocal);
+  spanHead(g, headCx, hy + 1, -4, 4, hair.base, flipLocal);
+  spanHead(g, headCx, hy + 2, -4, 4, hair.base, flipLocal);
+  fillRectHead(g, headCx, -4, hy + 3, 2, 4, hair.mid, flipLocal);
+  spanHead(g, headCx, hy, -2, 1, hair.rim, flipLocal);
+  setHeadPx(g, headCx, 3, hy + 3, hair.base, flipLocal);
 }
 
-function paintPitchBackHair(
+function paintAthleticBackHair(
   g: PixelGrid,
-  ox: number,
+  headCx: number,
   headTopY: number,
   style: PlayerHairStyleId,
-  tokens: PlayerAppearanceVisualTokens,
+  hair: ShadedToneRamp,
+  skin: ShadedToneRamp,
 ): void {
   const hy = headTopY;
-  const { base: hairBase, highlight: hairHighlight, shadow: hairShadow } =
-    tokens.hair;
-  const { base: skinBase, highlight: skinHighlight, shadow: skinShadow } =
-    tokens.skin;
-
   if (style === 'bald') {
-    spanHead(g, ox, hy - 1, 9, 18, skinBase);
-    spanHead(g, ox, hy, 8, 19, skinBase);
-    spanHead(g, ox, hy + 1, 7, 20, skinBase);
-    for (let y = hy + 2; y <= hy + 9; y += 1) {
-      spanHead(g, ox, y, 6, 21, skinBase);
+    for (let y = hy; y <= hy + 7; y += 1) {
+      spanHead(g, headCx, y, -3, 3, y >= hy + 6 ? skin.mid : skin.base);
     }
-    spanHead(g, ox, hy + 10, 7, 20, skinBase);
-    spanHead(g, ox, hy + 11, 8, 19, skinShadow);
-    spanHead(g, ox, hy + 12, 10, 17, skinShadow);
-    spanHead(g, ox, hy + 1, 10, 14, skinHighlight);
-    spanHead(g, ox, hy + 1, 11, 12, '#ffffff');
+    spanHead(g, headCx, hy + 1, -2, 0, skin.rim);
+    setHeadPx(g, headCx, -1, hy + 1, '#ffffff');
     return;
   }
 
-  spanHead(g, ox, hy - 1, 9, 18, hairBase);
-  spanHead(g, ox, hy, 7, 20, hairBase);
-  spanHead(g, ox, hy + 1, 6, 21, hairBase);
-  for (let y = hy + 2; y <= hy + 9; y += 1) {
-    spanHead(g, ox, y, 5, 22, hairBase);
+  for (let y = hy; y <= hy + 6; y += 1) {
+    spanHead(g, headCx, y, -4, 4, y >= hy + 5 ? hair.mid : hair.base);
   }
-  spanHead(g, ox, hy + 10, 6, 21, hairBase);
-  spanHead(g, ox, hy + 11, 7, 20, hairShadow);
-  spanHead(g, ox, hy + 12, 9, 18, hairShadow);
-  spanHead(g, ox, hy + 1, 9, 12, hairHighlight);
-  spanHead(g, ox, hy + 1, 15, 18, hairHighlight);
-  spanHead(g, ox, hy + 2, 11, 16, hairHighlight);
+  spanHead(g, headCx, hy - 1, -3, 3, hair.base);
+  spanHead(g, headCx, hy + 7, -3, 3, hair.deep);
+  spanHead(g, headCx, hy + 1, -3, 0, hair.rim);
 
   if (style === 'fade_top') {
-    spanHead(g, ox, hy - 3, 9, 18, hairHighlight);
-    spanHead(g, ox, hy - 2, 8, 19, hairBase);
-    for (let y = hy + 7; y <= hy + 11; y += 1) {
-      spanHead(g, ox, y, 6, 21, skinShadow);
+    spanHead(g, headCx, hy - 2, -3, 3, hair.rim);
+    spanHead(g, headCx, hy + 5, -3, 3, skin.mid);
+    spanHead(g, headCx, hy + 6, -3, 3, skin.mid);
+  } else if (style === 'afro') {
+    spanHead(g, headCx, hy - 2, -4, 4, hair.base);
+    for (let y = hy - 1; y <= hy + 5; y += 1) {
+      spanHead(g, headCx, y, -5, 5, hair.base);
     }
-    spanHead(g, ox, hy + 7, 10, 17, hairShadow);
-    return;
-  }
-
-  if (style === 'afro') {
-    spanHead(g, ox, hy - 3, 7, 20, hairBase);
-    spanHead(g, ox, hy - 2, 5, 22, hairBase);
-    for (let y = hy - 1; y <= hy + 8; y += 1) {
-      spanHead(g, ox, y, 4, 23, hairBase);
+    spanHead(g, headCx, hy - 1, -4, 0, hair.rim);
+  } else if (style === 'spiky') {
+    setHeadPx(g, headCx, -2, hy - 2, hair.rim);
+    setHeadPx(g, headCx, 1, hy - 2, hair.rim);
+  } else if (style === 'ponytail') {
+    spanHead(g, headCx, hy + 5, -1, 1, '#e2e8f0');
+    for (let y = hy + 6; y <= hy + 10; y += 1) {
+      spanHead(g, headCx, y, -2, 2, y >= hy + 9 ? hair.mid : hair.base);
     }
-    setHeadPx(g, ox, 9, hy - 2, hairHighlight);
-    setHeadPx(g, ox, 16, hy - 1, hairHighlight);
-    setHeadPx(g, ox, 6, hy + 2, hairHighlight);
-    setHeadPx(g, ox, 21, hy + 2, hairHighlight);
-    return;
-  }
-
-  if (style === 'spiky') {
-    spanHead(g, ox, hy - 3, 10, 11, hairHighlight);
-    spanHead(g, ox, hy - 3, 15, 16, hairHighlight);
-    spanHead(g, ox, hy - 2, 8, 19, hairBase);
-    return;
-  }
-
-  if (style === 'curly') {
-    spanHead(g, ox, hy - 2, 8, 19, hairBase);
-    setHeadPx(g, ox, 6, hy, hairBase);
-    setHeadPx(g, ox, 21, hy, hairBase);
-    spanHead(g, ox, hy - 1, 10, 17, hairHighlight);
-    return;
-  }
-
-  if (style === 'ponytail') {
-    spanHead(g, ox, hy + 7, 12, 15, '#e2e8f0');
-    for (let y = hy + 8; y <= hy + 15; y += 1) {
-      spanHead(g, ox, y, 11, 16, y >= hy + 13 ? hairShadow : hairBase);
+  } else if (style === 'long_flow' || style === 'dreads' || style === 'braids') {
+    const endDy = style === 'long_flow' ? 11 : 10;
+    for (let dy = 7; dy <= endDy; dy += 1) {
+      spanHead(g, headCx, hy + dy, -4, 4, dy >= endDy - 1 ? hair.mid : hair.base);
     }
-    spanHead(g, ox, hy + 10, 12, 15, hairHighlight);
-    return;
-  }
-
-  if (style === 'long_flow' || style === 'dreads' || style === 'braids') {
-    const endDy = style === 'long_flow' ? 17 : 15;
-    for (let dy = 11; dy <= endDy; dy += 1) {
-      spanHead(g, ox, hy + dy, 6, 21, dy >= endDy - 2 ? hairShadow : hairBase);
-    }
-    if (style === 'dreads' || style === 'braids') {
-      fillRectHead(g, ox, 10, hy + 11, 1, 5, hairShadow);
-      fillRectHead(g, ox, 14, hy + 11, 1, 5, hairShadow);
-      fillRectHead(g, ox, 18, hy + 11, 1, 5, hairShadow);
-      setHeadPx(g, ox, 8, hy + 13, hairHighlight);
-      setHeadPx(g, ox, 16, hy + 13, hairHighlight);
-    } else {
-      fillRectHead(g, ox, 10, hy + 11, 1, 5, hairShadow);
-      fillRectHead(g, ox, 17, hy + 11, 1, 5, hairShadow);
-      spanHead(g, ox, hy + 13, 7, 9, hairHighlight);
-      spanHead(g, ox, hy + 13, 18, 20, hairHighlight);
-    }
-    return;
-  }
-
-  if (style === 'two_block') {
-    spanHead(g, ox, hy + 10, 7, 20, hairShadow);
-    spanHead(g, ox, hy + 11, 9, 18, hairShadow);
   }
 }
 
-function paintModularHead(
+function paintAthleticHead(
   g: PixelGrid,
-  frameSpec: PitchSpriteFrameSpec,
+  headCx: number,
+  headTopY: number,
+  headH: number,
+  headView: PitchHeadView,
   tokens: PlayerAppearanceVisualTokens,
   trail: number,
 ): void {
-  const ox = PITCH_SPRITE_CENTER_X - 14 + frameSpec.headAnchor.dx; // 4 + dx
-  const headTopY = tokens.heightMetrics.headTopY + frameSpec.headAnchor.dy;
-  const { appearance, skin, hair } = tokens;
-  const hairCoversEar =
-    appearance.hairStyle === 'long_flow' ||
-    appearance.hairStyle === 'dreads' ||
-    appearance.hairStyle === 'afro';
+  const skin = buildSkinRamp(tokens);
+  const hair = buildHairRamp(tokens);
+  const { appearance } = tokens;
+  const chinY = headTopY + headH - 1;
 
-  if (frameSpec.headView === 'front') {
+  if (headView === 'front') {
+    if (appearance.hairStyle === 'long_flow' || appearance.hairStyle === 'dreads') {
+      fillRectHead(g, headCx, -5, headTopY + 3, 11, 7, hair.mid);
+    }
+    spanHead(g, headCx, headTopY + 1, -3, 3, skin.base);
+    for (let y = headTopY + 2; y <= chinY - 2; y += 1) {
+      spanHead(g, headCx, y, -4, 4, skin.base);
+    }
+    spanHead(g, headCx, chinY - 1, -3, 3, skin.base);
+    spanHead(g, headCx, chinY, -2, 2, skin.mid);
+    spanHead(g, headCx, headTopY + 3, -3, -1, skin.rim);
+    setHeadPx(g, headCx, -4, headTopY + 5, skin.base);
+    setHeadPx(g, headCx, 4, headTopY + 5, skin.mid);
+
+    paintAthleticFrontEyes(g, headCx, headTopY, appearance.eyeStyle, skin);
+    paintAthleticFrontHair(g, headCx, headTopY, appearance.hairStyle, hair, skin);
+    return;
+  }
+
+  if (headView === 'back') {
     if (
-      appearance.hairStyle === 'long_flow' ||
-      appearance.hairStyle === 'dreads'
+      appearance.hairStyle !== 'long_flow' &&
+      appearance.hairStyle !== 'dreads' &&
+      appearance.hairStyle !== 'braids'
     ) {
-      fillRectHead(g, ox, 5, headTopY + 5, 18, 12, hair.shadow);
-      fillRectHead(g, ox, 6, headTopY + 5, 16, 11, hair.base);
+      setHeadPx(g, headCx, -4, headTopY + 5, skin.base);
+      setHeadPx(g, headCx, 4, headTopY + 5, skin.mid);
     }
-    spanHead(g, ox, headTopY + 2, 8, 19, skin.base);
-    spanHead(g, ox, headTopY + 3, 7, 20, skin.base);
-    for (let y = headTopY + 4; y <= headTopY + 11; y += 1) {
-      spanHead(g, ox, y, 7, 20, skin.base);
-    }
-    spanHead(g, ox, headTopY + 12, 8, 19, skin.base);
-    spanHead(g, ox, headTopY + 13, 9, 18, skin.base);
-    spanHead(g, ox, headTopY + 14, 10, 17, skin.shadow);
-    spanHead(g, ox, headTopY + 5, 10, 17, skin.highlight);
-    setHeadPx(g, ox, 13, headTopY + 10, skin.highlight);
-
-    if (!hairCoversEar) {
-      fillRectHead(g, ox, 5, headTopY + 8, 2, 3, skin.base);
-      setHeadPx(g, ox, 6, headTopY + 10, skin.shadow);
-      fillRectHead(g, ox, 21, headTopY + 8, 2, 3, skin.base);
-      setHeadPx(g, ox, 21, headTopY + 10, skin.shadow);
-    }
-
-    paintPitchFrontEyes(g, ox, headTopY, appearance.eyeStyle, tokens);
-    paintPitchFrontHair(g, ox, headTopY, appearance.hairStyle, tokens);
+    paintAthleticBackHair(g, headCx, headTopY, appearance.hairStyle, hair, skin);
     return;
   }
 
-  if (frameSpec.headView === 'back') {
-    const hidesNape =
-      appearance.hairStyle === 'long_flow' ||
-      appearance.hairStyle === 'dreads' ||
-      appearance.hairStyle === 'braids';
-    if (!hidesNape) {
-      fillRectHead(g, ox, 5, headTopY + 9, 1, 3, skin.base);
-      fillRectHead(g, ox, 22, headTopY + 9, 1, 3, skin.base);
-    }
-    paintPitchBackHair(g, ox, headTopY, appearance.hairStyle, tokens);
-    return;
+  // 'side' (facing right) or 'side_left' (facing left)
+  const flipLocal = headView === 'side_left';
+  spanHead(g, headCx, headTopY + 1, -3, 3, skin.base, flipLocal);
+  for (let y = headTopY + 2; y <= chinY - 2; y += 1) {
+    spanHead(g, headCx, y, -3, 4, skin.base, flipLocal);
   }
-
-  // 'side' view
-  spanHead(g, ox, headTopY, 8, 17, skin.base);
-  spanHead(g, ox, headTopY + 1, 7, 18, skin.base);
-  spanHead(g, ox, headTopY + 2, 7, 19, skin.base);
-  for (let y = headTopY + 3; y <= headTopY + 10; y += 1) {
-    spanHead(g, ox, y, 7, 20, skin.base);
+  spanHead(g, headCx, chinY - 1, -3, 3, skin.base, flipLocal);
+  spanHead(g, headCx, chinY, -2, 2, skin.mid, flipLocal);
+  spanHead(g, headCx, headTopY + 3, 1, 3, skin.rim, flipLocal);
+  if (
+    appearance.hairStyle !== 'long_flow' &&
+    appearance.hairStyle !== 'dreads' &&
+    appearance.hairStyle !== 'afro'
+  ) {
+    setHeadPx(g, headCx, -2, headTopY + 5, skin.mid, flipLocal);
   }
-  spanHead(g, ox, headTopY + 11, 8, 19, skin.base);
-  spanHead(g, ox, headTopY + 12, 9, 18, skin.base);
-  spanHead(g, ox, headTopY + 13, 11, 16, skin.shadow);
-  spanHead(g, ox, headTopY + 5, 16, 18, skin.highlight);
-  spanHead(g, ox, headTopY + 13, 15, 17, OUTLINE);
-
-  if (!hairCoversEar) {
-    fillRectHead(g, ox, 10, headTopY + 8, 2, 3, skin.base);
-    setHeadPx(g, ox, 10, headTopY + 9, skin.shadow);
-  }
-
-  paintPitchSideEye(g, ox, headTopY, appearance.eyeStyle);
-  paintPitchSideHair(g, ox, headTopY, appearance.hairStyle, tokens, trail);
+  paintAthleticSideEye(g, headCx, headTopY, appearance.eyeStyle, flipLocal, skin);
+  paintAthleticSideHair(g, headCx, headTopY, appearance.hairStyle, hair, skin, trail, flipLocal);
 }
 
 // ============================================================================
-// 4. Modular 36x40 Body Pose Painters (9 Poses x 15 Frames, Single Outline)
+// 4. Articulated 44x52 Athletic Body, Limbs & 18 Dedicated Poses (45 Frames)
 // ============================================================================
 
-function paintSideLeg(
+function paintLimbSegment(
   g: PixelGrid,
-  cx: number,
-  shortsTopY: number,
-  legH: number,
-  liftY: number,
-  isBack: boolean,
-  kit: PitchKitPalette,
-  tokens: PlayerAppearanceVisualTokens,
+  x0: number,
+  y0: number,
+  x1: number,
+  y1: number,
+  thickW: number,
+  color: string,
+  highlightColor?: string,
 ): void {
-  const footY = PITCH_SPRITE_FOOT_Y;
-  const cleatTop = footY - 1 + liftY;
-  const sockTop = cleatTop - 1;
-  const calfTop = Math.min(sockTop, shortsTopY + (legH >= 7 ? 3 : 2));
-  const shortsH = Math.max(1, calfTop - shortsTopY);
-
-  g.fillRect(
-    cx,
-    shortsTopY + liftY,
-    3,
-    shortsH,
-    isBack ? kit.bottomShade : kit.bottomMain,
-  );
-  if (sockTop > calfTop) {
-    g.fillRect(
-      cx,
-      calfTop + liftY,
-      3,
-      sockTop - calfTop,
-      isBack ? tokens.skin.shadow : tokens.skin.base,
-    );
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const steps = Math.max(1, Math.abs(dy), Math.abs(dx));
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const px = Math.round(x0 + dx * t);
+    const py = Math.round(y0 + dy * t);
+    g.fillRect(px, py, thickW, 1, color);
+    if (highlightColor && thickW >= 2 && i < steps * 0.7) {
+      g.set(px, py, highlightColor);
+    }
   }
-  g.fillRect(cx, sockTop + liftY, 3, 1, isBack ? kit.sockShade : kit.sockMain);
-  const shoe = isBack ? shadeHex(kit.shoeMain, 0.78) : kit.shoeMain;
-  g.span(cleatTop, cx, cx + 3, shoe);
-  g.span(cleatTop + 1, cx, cx + 3, shadeHex(shoe, 0.72));
-  if (!isBack) g.set(cx + 2, cleatTop, kit.shoeHighlight);
 }
 
 function paintHandOrGlove(
   g: PixelGrid,
   x: number,
   y: number,
-  w: number,
-  h: number,
   isBack: boolean,
   kit: PitchKitPalette,
-  tokens: PlayerAppearanceVisualTokens,
+  skin: ShadedToneRamp,
 ): void {
   if (kit.isGk) {
-    g.fillRect(x, y, Math.max(2, w), Math.max(2, h), isBack ? kit.gloveShade : kit.gloveMain);
-    g.set(x, y, kit.gloveTrim);
+    g.fillRect(x - 1, y - 1, 3, 3, isBack ? kit.gloveShade : kit.gloveMain);
+    if (!isBack) {
+      g.set(x - 1, y - 1, kit.gloveRim);
+      g.span(y + 1, x - 1, x + 1, kit.gloveTrim);
+    } else {
+      g.set(x, y + 1, kit.gloveTrim);
+    }
   } else {
-    g.fillRect(x, y, w, h, isBack ? tokens.skin.shadow : tokens.skin.base);
+    g.fillRect(x, y, 2, 2, isBack ? skin.mid : skin.base);
+    if (!isBack) g.set(x, y, skin.rim);
   }
 }
 
-function paintFrontOrBackLeg(
+function paintArticulatedLeg(
   g: PixelGrid,
-  lx: number,
-  shortsTopY: number,
-  legH: number,
-  liftY: number,
-  isBackLit: boolean,
+  hipX: number,
+  hipY: number,
+  kneeX: number,
+  kneeY: number,
+  footX: number,
+  footY: number,
+  isBack: boolean,
   kit: PitchKitPalette,
-  tokens: PlayerAppearanceVisualTokens,
+  skin: ShadedToneRamp,
+  bootDir: 1 | -1 = 1,
 ): void {
-  const footY = PITCH_SPRITE_FOOT_Y;
-  const cleatTop = footY - 1 + liftY;
-  const sockTop = cleatTop - 1;
-  const calfTop = Math.min(sockTop, shortsTopY + (legH >= 7 ? 3 : 2));
-  const shortsH = Math.max(1, calfTop - shortsTopY);
+  const shortsCol = isBack ? kit.bottomShade : kit.bottomMain;
+  const shortsRim = isBack ? kit.bottomMain : kit.bottomRim;
+  const skinCol = isBack ? skin.mid : skin.base;
+  const sockCol = isBack ? kit.sockShade : kit.sockMain;
+  const sockRim = isBack ? kit.sockMain : kit.sockRim;
+  const shoeCol = isBack ? kit.shoeShade : kit.shoeMain;
+  const shoeDark = hueShiftDeepShade(kit.shoeMain, 0.42);
 
-  g.fillRect(lx, shortsTopY + liftY, 4, shortsH, kit.bottomMain);
-  if (sockTop > calfTop) {
-    g.fillRect(lx, calfTop + liftY, 3, sockTop - calfTop, tokens.skin.base);
+  // Upper thigh (shorts) -> exposed knee/upper calf
+  const thighMidX = Math.round(hipX + (kneeX - hipX) * 0.65);
+  const thighMidY = Math.round(hipY + (kneeY - hipY) * 0.65);
+  paintLimbSegment(g, hipX - 1, hipY, thighMidX - 1, thighMidY, 4, shortsCol, shortsRim);
+  paintLimbSegment(g, thighMidX - 1, thighMidY, kneeX - 1, kneeY, 3, skinCol, isBack ? undefined : skin.rim);
+
+  // Knee -> sock band -> calf sock -> boot
+  const ankleY = footY - 2;
+  const sockStartX = Math.round(kneeX + (footX - kneeX) * 0.25);
+  const sockStartY = Math.round(kneeY + (ankleY - kneeY) * 0.25);
+  paintLimbSegment(g, kneeX - 1, kneeY, sockStartX - 1, sockStartY, 3, skinCol);
+  paintLimbSegment(g, sockStartX - 1, sockStartY, footX - 1, ankleY, 3, sockCol, sockRim);
+
+  // Sock top band + sculpted cleat
+  g.span(sockStartY, sockStartX - 1, sockStartX + 1, isBack ? kit.sockShade : kit.sockBand);
+  const bootLeft = bootDir > 0 ? footX - 1 : footX - 3;
+  const bootRight = bootDir > 0 ? footX + 3 : footX + 1;
+  g.span(footY - 1, bootLeft, bootRight, shoeCol);
+  g.span(footY, bootLeft, bootRight, shoeDark);
+  if (!isBack) {
+    g.set(bootDir > 0 ? footX : footX - 1, footY - 1, kit.shoeRim);
   }
-  g.fillRect(lx, sockTop + liftY, 3, 1, kit.sockMain);
-  const shoe = isBackLit ? shadeHex(kit.shoeMain, 0.74) : kit.shoeMain;
-  g.fillRect(lx, cleatTop, 4, 2, shoe);
-  g.set(lx + 1, cleatTop, kit.shoeHighlight);
+}
+
+function paintArticulatedArm(
+  g: PixelGrid,
+  shX: number,
+  shY: number,
+  elX: number,
+  elY: number,
+  handX: number,
+  handY: number,
+  isBack: boolean,
+  kit: PitchKitPalette,
+  skin: ShadedToneRamp,
+): void {
+  const sleeveCol = isBack ? kit.topShade : kit.topMain;
+  const sleeveRim = isBack ? kit.topMain : kit.topRim;
+  const foreCol = kit.isGk
+    ? sleeveCol
+    : isBack
+      ? skin.mid
+      : skin.base;
+
+  // Jersey sleeve (shoulder -> elbow) with cuff trim
+  paintLimbSegment(g, shX - 1, shY, elX - 1, elY, 3, sleeveCol, sleeveRim);
+  g.span(elY, elX - 1, elX + 1, isBack ? kit.topDeep : kit.topAccent);
+
+  // Forearm (elbow -> hand)
+  paintLimbSegment(
+    g,
+    elX - 1,
+    elY,
+    handX - 1,
+    handY,
+    2,
+    foreCol,
+    kit.isGk || isBack ? undefined : skin.rim,
+  );
+  paintHandOrGlove(g, handX - 1, handY, isBack, kit, skin);
 }
 
 function paintJerseyNumber(
@@ -1389,764 +1276,512 @@ function paintJerseyNumber(
   const n = seed % 4;
   if (n === 0) {
     g.span(topY, centerX - 2, centerX + 1, col);
-    g.fillRect(centerX, topY + 1, 2, 2, col);
+    g.fillRect(centerX, topY + 1, 2, 3, col);
+    g.span(topY + 4, centerX - 2, centerX + 1, col);
   } else if (n === 1) {
-    g.fillRect(centerX - 1, topY, 2, 3, col);
+    g.fillRect(centerX - 1, topY, 2, 5, col);
   } else if (n === 2) {
     g.span(topY, centerX - 2, centerX + 2, col);
-    g.set(centerX - 1, topY + 1, col);
     g.set(centerX + 1, topY + 1, col);
     g.span(topY + 2, centerX - 2, centerX + 2, col);
+    g.set(centerX - 1, topY + 3, col);
+    g.span(topY + 4, centerX - 2, centerX + 2, col);
   } else {
     g.span(topY, centerX - 2, centerX + 1, col);
     g.set(centerX + 1, topY + 1, col);
     g.span(topY + 2, centerX - 2, centerX + 1, col);
+    g.set(centerX + 1, topY + 3, col);
+    g.span(topY + 4, centerX - 2, centerX + 1, col);
   }
 }
 
-function paintPixelLimbSegment(
+function paintAthleticTorso(
   g: PixelGrid,
-  x0: number,
-  y0: number,
-  x1: number,
-  y1: number,
-  thickW: number,
-  color: string,
-): void {
-  const dy = y1 - y0;
-  const steps = Math.max(1, Math.abs(dy), Math.abs(x1 - x0));
-  for (let i = 0; i <= steps; i += 1) {
-    const t = i / steps;
-    const px = Math.round(x0 + (x1 - x0) * t);
-    const py = Math.round(y0 + dy * t);
-    g.fillRect(px, py, thickW, 1, color);
-  }
-}
-
-function paintDiagonalRunLeg(
-  g: PixelGrid,
-  hipX: number,
-  shortsTopY: number,
-  kneeX: number,
-  kneeY: number,
-  footX: number,
-  footY: number,
-  isBack: boolean,
+  cx: number,
+  torsoTopY: number,
+  hipY: number,
+  m: AthleticHeightMetrics,
   kit: PitchKitPalette,
-  tokens: PlayerAppearanceVisualTokens,
+  skin: ShadedToneRamp,
+  leanPx: number,
+  view: PitchHeadView,
+  headCx: number,
+  chinY: number,
 ): void {
-  const shortsCol = isBack ? kit.bottomShade : kit.bottomMain;
-  const skinCol = isBack ? tokens.skin.shadow : tokens.skin.base;
-  const sockCol = isBack ? kit.sockShade : kit.sockMain;
-  const shoeCol = isBack ? shadeHex(kit.shoeMain, 0.76) : kit.shoeMain;
-  const shoeDark = shadeHex(shoeCol, 0.72);
+  const spanH = Math.max(1, hipY - torsoTopY);
+  const isFrontOrBack = view === 'front' || view === 'back';
+  const baseHalfTop = isFrontOrBack ? m.shoulderHalfW : m.shoulderHalfW - 1;
+  const baseHalfBot = isFrontOrBack ? m.waistHalfW : m.waistHalfW;
 
-  // Thigh (hip -> bent knee)
-  paintPixelLimbSegment(g, hipX, shortsTopY, kneeX, kneeY, 3, shortsCol);
+  for (let ty = torsoTopY; ty < hipY; ty += 1) {
+    const tDown = (ty - torsoTopY) / spanH;
+    const shift = Math.round(leanPx * (1 - tDown));
+    const halfW = Math.round(baseHalfTop * (1 - tDown) + baseHalfBot * tDown);
+    const leftX = cx - halfW + shift;
+    const rightX = cx + halfW + shift;
+    const isLowerShade = ty >= hipY - 3;
+    g.span(ty, leftX, rightX, isLowerShade ? kit.topShade : kit.topMain);
+    // 42° top-left rim highlight
+    if (ty <= torsoTopY + 3) {
+      g.set(leftX, ty, kit.topRim);
+    }
+    // Lower-right cool deep fold
+    if (ty >= hipY - 2) {
+      g.set(rightX, ty, kit.topDeep);
+    }
+  }
 
-  // Shin / Calf (knee -> sock above cleat)
-  const ankleY = footY - 2;
-  const shinMidY = Math.round((kneeY + ankleY) * 0.5);
-  const shinMidX = Math.round((kneeX + footX) * 0.5);
-  paintPixelLimbSegment(g, kneeX, kneeY, shinMidX, shinMidY, 2, skinCol);
-  paintPixelLimbSegment(g, shinMidX, shinMidY, footX, ankleY, 2, sockCol);
+  // Collar / trim / crest / back number
+  const topLeft = cx - baseHalfTop + leanPx;
+  const topRight = cx + baseHalfTop + leanPx;
+  g.span(torsoTopY, cx - 2 + leanPx, cx + 2 + leanPx, kit.topAccent);
+  g.span(torsoTopY + 1, topLeft + 1, topRight - 1, kit.topRim);
 
-  // Angled / Grounded cleat
-  const cleatTop = footY - 1;
-  g.span(cleatTop, footX - 1, footX + 2, shoeCol);
-  g.span(footY, footX - 1, footX + 2, shoeDark);
-  if (!isBack) {
-    g.set(footX + 1, cleatTop, kit.shoeHighlight);
+  if (view === 'back') {
+    paintJerseyNumber(g, cx + Math.round(leanPx * 0.5), torsoTopY + 3, kit.jerseyNumberSeed);
+  } else if (view === 'front') {
+    g.span(torsoTopY + 3, cx - 3, cx + 3, kit.topAccent);
+    g.span(torsoTopY + 3, cx - 2, cx + 2, '#f8fafc');
+    g.fillRect(cx + 2, torsoTopY + 1, 2, 2, '#facc15');
+  } else {
+    const dir = view === 'side_left' ? -1 : 1;
+    const chestShift = Math.round(leanPx * 0.72);
+    g.span(torsoTopY + 2, cx + chestShift - 1, cx + chestShift + 2 * dir, kit.topAccent);
+    g.set(cx + chestShift + 2 * dir, torsoTopY + 1, '#facc15');
+  }
+
+  // Shorts waistband & pelvis bridge
+  g.span(hipY - 1, cx - baseHalfBot - 1, cx + baseHalfBot + 1, kit.bottomMain);
+  g.span(hipY, cx - baseHalfBot - 1, cx + baseHalfBot + 1, kit.bottomShade);
+  g.span(hipY + 1, cx - baseHalfBot, cx + baseHalfBot, kit.bottomDeep);
+
+  // Continuous sculpted neck connecting torso to chin
+  const neckStart = Math.min(torsoTopY - 1, chinY);
+  const neckEnd = Math.max(torsoTopY, chinY);
+  const neckCx = Math.round((cx + leanPx + headCx) * 0.5);
+  for (let ny = neckStart; ny <= neckEnd; ny += 1) {
+    g.span(ny, neckCx - 1, neckCx + 1, skin.mid);
+    g.set(neckCx - 1, ny, skin.base);
   }
 }
 
-function paintBentArm(
+function paintSideAthleticFrame(
   g: PixelGrid,
-  shoulderX: number,
-  shoulderY: number,
-  elbowX: number,
-  elbowY: number,
-  handX: number,
-  handY: number,
-  isBack: boolean,
+  frameSpec: PitchSpriteFrameSpec,
+  m: AthleticHeightMetrics,
   kit: PitchKitPalette,
+  skin: ShadedToneRamp,
   tokens: PlayerAppearanceVisualTokens,
+  trail: number,
+  params: {
+    readonly bob?: number;
+    readonly leanPx?: number;
+    readonly hipShiftX?: number;
+    readonly backKneeDx: number;
+    readonly backKneeDy?: number;
+    readonly backFootDx: number;
+    readonly backFootY?: number;
+    readonly frontKneeDx: number;
+    readonly frontKneeDy?: number;
+    readonly frontFootDx: number;
+    readonly frontFootY?: number;
+    readonly bElDx: number;
+    readonly bElDy: number;
+    readonly bHandDx: number;
+    readonly bHandDy: number;
+    readonly fElDx: number;
+    readonly fElDy: number;
+    readonly fHandDx: number;
+    readonly fHandDy: number;
+    readonly bootDir?: 1 | -1;
+  },
 ): void {
-  const upperCol = isBack ? kit.topShade : kit.topMain;
-  const foreCol = kit.isGk ? upperCol : isBack ? tokens.skin.shadow : tokens.skin.base;
-  paintPixelLimbSegment(g, shoulderX, shoulderY, elbowX, elbowY, 2, upperCol);
-  if (!isBack) {
-    g.set(shoulderX + 1, shoulderY, kit.topHighlight);
-  }
-  paintPixelLimbSegment(g, elbowX, elbowY, handX, handY, 2, foreCol);
-  paintHandOrGlove(
+  const cx = PITCH_SPRITE_CENTER_X + (params.hipShiftX ?? 0);
+  const bob = params.bob ?? 0;
+  const leanPx = params.leanPx ?? 0;
+  const hipY = m.hipY + bob;
+  const torsoTopY = hipY - m.torsoH;
+  const shY = torsoTopY + 1;
+  const headTopY = m.headTopY + frameSpec.headAnchor.dy;
+  const headCx = PITCH_SPRITE_CENTER_X + frameSpec.headAnchor.dx;
+  const kneeBaseY = Math.min(PITCH_SPRITE_FOOT_Y - 4, Math.round(hipY + m.legLen * 0.48));
+  const bootDir = params.bootDir ?? (frameSpec.headView === 'side_left' ? -1 : 1);
+
+  // 1. Far leg
+  paintArticulatedLeg(
     g,
-    handX,
-    handY,
-    2,
-    kit.isGk ? 2 : 1,
-    isBack,
+    cx - 1,
+    hipY,
+    cx + params.backKneeDx,
+    kneeBaseY + (params.backKneeDy ?? 0),
+    cx + params.backFootDx,
+    params.backFootY ?? PITCH_SPRITE_FOOT_Y,
+    true,
     kit,
-    tokens,
+    skin,
+    bootDir,
+  );
+
+  // 2. Near leg
+  paintArticulatedLeg(
+    g,
+    cx + 1,
+    hipY,
+    cx + params.frontKneeDx,
+    kneeBaseY + (params.frontKneeDy ?? 0),
+    cx + params.frontFootDx,
+    params.frontFootY ?? PITCH_SPRITE_FOOT_Y,
+    false,
+    kit,
+    skin,
+    bootDir,
+  );
+
+  // 3. Far arm
+  paintArticulatedArm(
+    g,
+    cx + leanPx + 1,
+    shY,
+    cx + leanPx + params.bElDx,
+    shY + params.bElDy,
+    cx + leanPx + params.bHandDx,
+    shY + params.bHandDy,
+    true,
+    kit,
+    skin,
+  );
+
+  // 4. Torso + neck + head
+  paintAthleticTorso(
+    g,
+    cx,
+    torsoTopY,
+    hipY,
+    m,
+    kit,
+    skin,
+    leanPx,
+    frameSpec.headView,
+    headCx,
+    headTopY + m.headH - 1,
+  );
+  paintAthleticHead(g, headCx, headTopY, m.headH, frameSpec.headView, tokens, trail);
+
+  // 5. Selective internal shoulder seam where near arm meets chest
+  g.set(cx + leanPx - 2, shY + 1, kit.topDeep);
+  g.set(cx + leanPx - 2, shY + 2, kit.topDeep);
+
+  // 6. Near arm
+  paintArticulatedArm(
+    g,
+    cx + leanPx - 1,
+    shY,
+    cx + leanPx + params.fElDx,
+    shY + params.fElDy,
+    cx + leanPx + params.fHandDx,
+    shY + params.fHandDy,
+    false,
+    kit,
+    skin,
   );
 }
 
-function paintSideTorsoAndNeck(
-  g: PixelGrid,
-  cx: number,
-  headOx: number,
-  torsoTopY: number,
-  shortsTopY: number,
-  headTopY: number,
-  kit: PitchKitPalette,
-  tokens: PlayerAppearanceVisualTokens,
-  leanPx = 0,
-): void {
-  const spanH = Math.max(1, shortsTopY - torsoTopY);
-  for (let ty = torsoTopY; ty < shortsTopY; ty += 1) {
-    const shade = ty >= shortsTopY - 2;
-    const upperProgress = 1 - (ty - torsoTopY) / spanH;
-    const rowShift = Math.round(leanPx * upperProgress);
-    const widthEnd =
-      ty === torsoTopY + 1 || ty === torsoTopY + 2 ? cx + 4 + rowShift : cx + 3 + rowShift;
-    g.span(ty, cx - 4 + rowShift, widthEnd, shade ? kit.topShade : kit.topMain);
-  }
-  const topShift = leanPx;
-  const midShift = Math.round(leanPx * 0.72);
-  g.span(torsoTopY + 1, cx - 1 + topShift, cx + 2 + topShift, kit.topHighlight);
-  g.span(torsoTopY + 2, cx - 1 + midShift, cx + 3 + midShift, kit.topAccent);
-  g.set(cx + 2 + topShift, torsoTopY + 1, '#facc15');
-  g.span(shortsTopY - 1, cx - 4, cx + 3, kit.bottomMain);
-  g.span(shortsTopY, cx - 4, cx + 3, kit.bottomShade);
-
-  // Continuous neck bridging leaned upper torso up to jaw (headTopY + 13)
-  const jawY = headTopY + 13;
-  const neckStart = Math.min(torsoTopY - 1, jawY);
-  const neckEnd = Math.max(torsoTopY, jawY);
-  const neckX = Math.round((cx - 1 + topShift + headOx + 13) * 0.5);
-  for (let ny = neckStart; ny <= neckEnd; ny += 1) {
-    g.span(ny, neckX - 1, neckX + 1, tokens.skin.shadow);
-    g.set(neckX + 1, ny, tokens.skin.base);
-  }
-}
-
-function paintStandardSidePose(
+function paintFrontOrBackAthleticPose(
   g: PixelGrid,
   frameSpec: PitchSpriteFrameSpec,
-  tokens: PlayerAppearanceVisualTokens,
+  m: AthleticHeightMetrics,
   kit: PitchKitPalette,
+  skin: ShadedToneRamp,
+  tokens: PlayerAppearanceVisualTokens,
+  opts: {
+    readonly bob: number;
+    readonly stanceW: number;
+    readonly leftLift?: number;
+    readonly rightLift?: number;
+    readonly armMode: 'celebrate_fist' | 'celebrate_spread' | 'gk_ready' | 'spin_back' | 'spin_front';
+  },
 ): void {
-  const m = tokens.heightMetrics;
-  const cx = PITCH_SPRITE_CENTER_X; // 18
-  const headOx = 4 + frameSpec.headAnchor.dx;
+  const cx = PITCH_SPRITE_CENTER_X;
+  const hipY = m.hipY + opts.bob;
+  const torsoTopY = hipY - m.torsoH;
+  const shY = torsoTopY + 1;
   const headTopY = m.headTopY + frameSpec.headAnchor.dy;
+  const headCx = cx + frameSpec.headAnchor.dx;
+  const kneeY = Math.min(PITCH_SPRITE_FOOT_Y - 4, Math.round(hipY + m.legLen * 0.48));
+  const lLift = opts.leftLift ?? 0;
+  const rLift = opts.rightLift ?? 0;
+  const isBack = frameSpec.headView === 'back';
 
-  const isIdle = frameSpec.action === 'idle';
-  const isRun = frameSpec.action === 'run';
-  const isKick = frameSpec.action === 'kick';
-  const isFeint = frameSpec.action === 'skill_feint';
+  // Left & Right Legs
+  paintArticulatedLeg(
+    g,
+    cx - 2,
+    hipY,
+    cx - opts.stanceW,
+    kneeY + lLift,
+    cx - opts.stanceW,
+    PITCH_SPRITE_FOOT_Y + lLift,
+    isBack,
+    kit,
+    skin,
+    -1,
+  );
+  paintArticulatedLeg(
+    g,
+    cx + 2,
+    hipY,
+    cx + opts.stanceW,
+    kneeY + rLift,
+    cx + opts.stanceW,
+    PITCH_SPRITE_FOOT_Y + rLift,
+    false,
+    kit,
+    skin,
+    1,
+  );
 
-  let bob = 0;
-  let frontLegDx = 0;
-  let backLegDx = 0;
-  let frontLift = 0;
-  let backLift = 0;
-  let backArmDx = 0;
-  let fgArmDx = 0;
-  let trail = 0;
-
-  if (isRun) {
-    // True 4-frame soccer sprint: 15deg forward lean, diagonal thighs/knees, kick-back heels, bent pumping arms
-    trail = 1;
-    const f = frameSpec.localFrame;
-    bob = f === 1 ? 1 : f === 2 ? -1 : 0;
-    const leanPx = f === 1 || f === 3 ? 3 : 2;
-    const shortsTopY = PITCH_SPRITE_FOOT_Y - m.legH + 1 + bob;
-    const torsoTopY = shortsTopY - m.torsoH;
-    const shY = torsoTopY + 1;
-    const kneeY = Math.min(PITCH_SPRITE_FOOT_Y - 3, shortsTopY + Math.max(2, Math.round(m.legH * 0.48)));
-
-    let backKneeX = cx - 4;
-    let backKneeY = kneeY;
-    let backFootX = cx - 7;
-    let backFootY = PITCH_SPRITE_FOOT_Y - 4;
-    let frontKneeX = cx + 4;
-    let frontKneeY = kneeY;
-    let frontFootX = cx + 5;
-    let frontFootY = PITCH_SPRITE_FOOT_Y;
-
-    let bElbowX = cx + 2;
-    let bElbowY = shY + 3;
-    let bHandX = cx + 6;
-    let bHandY = shY + 1;
-    let fElbowX = cx - 4;
-    let fElbowY = shY + 3;
-    let fHandX = cx - 2;
-    let fHandY = shY + 5;
-
-    if (f === 0) {
-      // Frame 0 (Contact): Front heel strikes ground far forward; trailing leg kicks heel high behind!
-      backKneeX = cx - 4;
-      backKneeY = kneeY;
-      backFootX = cx - 8;
-      backFootY = PITCH_SPRITE_FOOT_Y - 4;
-      frontKneeX = cx + 4;
-      frontKneeY = kneeY;
-      frontFootX = cx + 5;
-      frontFootY = PITCH_SPRITE_FOOT_Y;
-      bElbowX = cx + 4;
-      bElbowY = shY + 3;
-      bHandX = cx + 7;
-      bHandY = shY + 1;
-      fElbowX = cx - 5;
-      fElbowY = shY + 3;
-      fHandX = cx - 2;
-      fHandY = shY + 5;
-    } else if (f === 1) {
-      // Frame 1 (Drive): Deepest forward lean; planted leg pushes while rear knee whips forward
-      backKneeX = cx + 2;
-      backKneeY = kneeY - 1;
-      backFootX = cx - 2;
-      backFootY = PITCH_SPRITE_FOOT_Y - 3;
-      frontKneeX = cx + 1;
-      frontKneeY = kneeY;
-      frontFootX = cx - 1;
-      frontFootY = PITCH_SPRITE_FOOT_Y;
-      bElbowX = cx - 3;
-      bElbowY = shY + 3;
-      bHandX = cx - 6;
-      bHandY = shY + 2;
-      fElbowX = cx + 4;
-      fElbowY = shY + 3;
-      fHandX = cx + 6;
-      fHandY = shY;
-    } else if (f === 2) {
-      // Frame 2 (Flight / Push-Off): High knee drive ahead + full rear diagonal push-off toe on turf
-      backKneeX = cx - 4;
-      backKneeY = kneeY + 1;
-      backFootX = cx - 7;
-      backFootY = PITCH_SPRITE_FOOT_Y;
-      frontKneeX = cx + 6;
-      frontKneeY = kneeY - 1;
-      frontFootX = cx + 4;
-      frontFootY = PITCH_SPRITE_FOOT_Y - 4;
-      bElbowX = cx + 4;
-      bElbowY = shY + 2;
-      bHandX = cx + 7;
-      bHandY = shY;
-      fElbowX = cx - 5;
-      fElbowY = shY + 2;
-      fHandX = cx - 7;
-      fHandY = shY + 4;
-    } else {
-      // Frame 3 (Recovery): Front shin extends forward onto turf while rear heel whips back high
-      backKneeX = cx - 5;
-      backKneeY = kneeY - 1;
-      backFootX = cx - 9;
-      backFootY = PITCH_SPRITE_FOOT_Y - 5;
-      frontKneeX = cx + 4;
-      frontKneeY = kneeY;
-      frontFootX = cx + 3;
-      frontFootY = PITCH_SPRITE_FOOT_Y;
-      bElbowX = cx - 2;
-      bElbowY = shY + 3;
-      bHandX = cx - 5;
-      bHandY = shY + 4;
-      fElbowX = cx + 3;
-      fElbowY = shY + 4;
-      fHandX = cx + 6;
-      fHandY = shY + 1;
-    }
-
-    paintDiagonalRunLeg(
+  // Arms by front/back pose mode
+  if (opts.armMode === 'celebrate_fist' || opts.armMode === 'celebrate_spread') {
+    const handY = Math.max(headTopY + 2, shY - (opts.armMode === 'celebrate_spread' ? 5 : 4));
+    const spreadX = opts.armMode === 'celebrate_spread' ? 10 : 7;
+    paintArticulatedArm(
       g,
-      cx - 1,
-      shortsTopY,
-      backKneeX,
-      backKneeY,
-      backFootX,
-      backFootY,
-      true,
-      kit,
-      tokens,
-    );
-    paintDiagonalRunLeg(
-      g,
-      cx,
-      shortsTopY,
-      frontKneeX,
-      frontKneeY,
-      frontFootX,
-      frontFootY,
+      cx - m.shoulderHalfW,
+      shY,
+      cx - m.shoulderHalfW - 3,
+      shY - 1,
+      cx - spreadX,
+      opts.armMode === 'celebrate_fist' ? shY + 2 : handY,
       false,
       kit,
-      tokens,
+      skin,
     );
-    paintBentArm(
+    paintArticulatedArm(
       g,
-      cx + leanPx,
+      cx + m.shoulderHalfW,
       shY,
-      bElbowX,
-      bElbowY,
-      bHandX,
-      bHandY,
-      true,
-      kit,
-      tokens,
-    );
-    paintSideTorsoAndNeck(
-      g,
-      cx,
-      headOx,
-      torsoTopY,
-      shortsTopY,
-      headTopY,
-      kit,
-      tokens,
-      leanPx,
-    );
-    paintModularHead(g, frameSpec, tokens, trail);
-    paintBentArm(
-      g,
-      cx - 1 + leanPx,
-      shY,
-      fElbowX,
-      fElbowY,
-      fHandX,
-      fHandY,
+      cx + m.shoulderHalfW + 3,
+      shY - 2,
+      cx + spreadX,
+      handY,
       false,
       kit,
-      tokens,
+      skin,
     );
+  } else if (opts.armMode === 'gk_ready') {
+    const spread = frameSpec.localFrame === 0 ? 6 : 7;
+    paintArticulatedArm(
+      g,
+      cx - m.shoulderHalfW,
+      shY,
+      cx - spread - 2,
+      shY + 4,
+      cx - spread,
+      shY + 2,
+      false,
+      kit,
+      skin,
+    );
+    paintArticulatedArm(
+      g,
+      cx + m.shoulderHalfW,
+      shY,
+      cx + spread + 2,
+      shY + 4,
+      cx + spread,
+      shY + 2,
+      false,
+      kit,
+      skin,
+    );
+  } else {
+    // spin_back / spin_front dynamic swirling arms
+    const dyL = opts.armMode === 'spin_back' ? 3 : -1;
+    const dyR = opts.armMode === 'spin_back' ? -1 : 3;
+    paintArticulatedArm(
+      g,
+      cx - m.shoulderHalfW,
+      shY,
+      cx - m.shoulderHalfW - 3,
+      shY + 3,
+      cx - m.shoulderHalfW - 5,
+      shY + 3 + dyL,
+      isBack,
+      kit,
+      skin,
+    );
+    paintArticulatedArm(
+      g,
+      cx + m.shoulderHalfW,
+      shY,
+      cx + m.shoulderHalfW + 3,
+      shY + 3,
+      cx + m.shoulderHalfW + 5,
+      shY + 3 + dyR,
+      false,
+      kit,
+      skin,
+    );
+  }
+
+  paintAthleticTorso(
+    g,
+    cx,
+    torsoTopY,
+    hipY,
+    m,
+    kit,
+    skin,
+    0,
+    frameSpec.headView,
+    headCx,
+    headTopY + m.headH - 1,
+  );
+  paintAthleticHead(g, headCx, headTopY, m.headH, frameSpec.headView, tokens, 0);
+}
+
+function paintSlideTackleAthleticPose(
+  g: PixelGrid,
+  frameSpec: PitchSpriteFrameSpec,
+  m: AthleticHeightMetrics,
+  kit: PitchKitPalette,
+  skin: ShadedToneRamp,
+  tokens: PlayerAppearanceVisualTokens,
+): void {
+  const tierOff = m.horizontalTierShiftY; // L=-2, M=0, S=+2
+  if (frameSpec.localFrame === 0) {
+    // Frame 0: low diving crouch lunge entry (grounded at footY = 47)
+    paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+      bob: 4,
+      leanPx: 3,
+      hipShiftX: -2,
+      backKneeDx: -4,
+      backKneeDy: 2,
+      backFootDx: -8,
+      backFootY: PITCH_SPRITE_FOOT_Y,
+      frontKneeDx: 5,
+      frontKneeDy: 2,
+      frontFootDx: 7,
+      frontFootY: PITCH_SPRITE_FOOT_Y - 1,
+      bElDx: -4,
+      bElDy: 2,
+      bHandDx: -7,
+      bHandDy: 3,
+      fElDx: 3,
+      fElDy: 4,
+      fHandDx: 6,
+      fHandDy: 5,
+    });
     return;
   }
 
-  if (isIdle) {
-    bob = frameSpec.localFrame === 1 ? 1 : 0;
-    frontLegDx = 1;
-    backLegDx = -1;
-  } else if (isKick) {
-    trail = 1;
-    if (frameSpec.localFrame === 0) {
-      // Planted support foot + kicking foot drawn far back
-      bob = 0;
-      frontLegDx = -5;
-      frontLift = -2;
-      backLegDx = 1;
-      backLift = 0;
-      backArmDx = 3;
-      fgArmDx = -3;
-    } else {
-      // Impact & follow-through swing forward
-      bob = 1;
-      frontLegDx = 6;
-      frontLift = -2;
-      backLegDx = -1;
-      backLift = 0;
-      backArmDx = -3;
-      fgArmDx = 4;
-    }
-  } else if (isFeint) {
-    // Low crouched shoulder drop + wide base
-    bob = 2;
-    frontLegDx = 4;
-    backLegDx = -4;
-    trail = 1;
-    backArmDx = -3;
-    fgArmDx = 3;
-  }
+  // Frame 1: full horizontal turf slide (L<M<S preserved via tierOff, planted/sliding cleat at footY = 47)
+  const hipY = 43;
+  const chestY = Math.min(hipY - 5, 34 + tierOff);
+  const headTopY = Math.min(chestY - 5, 23 + tierOff);
+  const headCx = 13;
 
-  const shortsTopY = PITCH_SPRITE_FOOT_Y - m.legH + 1 + bob;
-  const torsoTopY = shortsTopY - m.torsoH;
-  const sleeveH = Math.max(4, m.torsoH - 2);
+  // Rear supporting arm bracing on grass
+  paintArticulatedArm(g, 15, chestY + 2, 11, chestY + 5, 9, PITCH_SPRITE_FOOT_Y - 1, true, kit, skin);
 
-  // 1) Legs
-  paintSideLeg(
-    g,
-    cx - 2 + backLegDx,
-    shortsTopY,
-    m.legH,
-    backLift,
-    true,
-    kit,
-    tokens,
-  );
-  paintSideLeg(
-    g,
-    cx - 1 + frontLegDx,
-    shortsTopY,
-    m.legH,
-    frontLift,
-    false,
-    kit,
-    tokens,
-  );
-
-  // 2) Back arm
-  const bArmX = cx + backArmDx;
-  g.fillRect(bArmX, torsoTopY + 1, 3, sleeveH, kit.topShade);
-  paintHandOrGlove(
-    g,
-    bArmX,
-    torsoTopY + 1 + sleeveH,
-    2,
-    kit.isGk ? 2 : 1,
-    true,
-    kit,
-    tokens,
-  );
-
-  // 3) Torso + Neck bridging smoothly
-  paintSideTorsoAndNeck(
-    g,
-    cx + (isFeint ? 1 : 0),
-    headOx,
-    torsoTopY,
-    shortsTopY,
-    headTopY,
-    kit,
-    tokens,
-    isFeint ? 1 : 0,
-  );
-
-  // 4) Modular Head
-  paintModularHead(g, frameSpec, tokens, trail);
-
-  // 5) Foreground swinging arm
-  const fArmX = cx - 2 + fgArmDx;
-  g.fillRect(fArmX, torsoTopY + 1, 3, sleeveH, kit.topMain);
-  g.fillRect(fArmX + 1, torsoTopY + 1, 1, Math.max(2, sleeveH - 1), kit.topHighlight);
-  g.fillRect(fArmX, torsoTopY + 2, 1, sleeveH - 1, kit.topShade);
-  g.fillRect(fArmX + 3, torsoTopY + 2, 1, sleeveH - 1, OUTLINE);
-  paintHandOrGlove(
-    g,
-    fArmX + 1,
-    torsoTopY + 1 + sleeveH,
-    2,
-    kit.isGk ? 2 : 1,
-    false,
-    kit,
-    tokens,
-  );
-}
-
-function paintDuelClashPose(
-  g: PixelGrid,
-  frameSpec: PitchSpriteFrameSpec,
-  tokens: PlayerAppearanceVisualTokens,
-  kit: PitchKitPalette,
-): void {
-  const m = tokens.heightMetrics;
-  const cx = PITCH_SPRITE_CENTER_X;
-  const headOx = 4 + frameSpec.headAnchor.dx;
-  const headTopY = m.headTopY + frameSpec.headAnchor.dy;
-  const f = frameSpec.localFrame;
-  const bob = f === 0 ? 2 : 1;
-  const leanPx = 3;
-  const shortsTopY = PITCH_SPRITE_FOOT_Y - m.legH + 1 + bob;
-  const torsoTopY = shortsTopY - m.torsoH;
-  const shY = torsoTopY + 1;
-  const kneeY = Math.min(PITCH_SPRITE_FOOT_Y - 3, shortsTopY + Math.max(2, Math.round(m.legH * 0.46)));
-
-  // Wide low braced stance pushing against opponent shoulder
-  paintDiagonalRunLeg(
-    g,
-    cx - 2,
-    shortsTopY,
-    cx - 5,
-    kneeY,
-    f === 0 ? cx - 6 : cx - 7,
-    PITCH_SPRITE_FOOT_Y,
-    true,
-    kit,
-    tokens,
-  );
-  paintDiagonalRunLeg(
-    g,
-    cx + 1,
-    shortsTopY,
-    cx + 4,
-    kneeY,
-    f === 0 ? cx + 4 : cx + 5,
-    PITCH_SPRITE_FOOT_Y,
-    false,
-    kit,
-    tokens,
-  );
-
-  // Rear balance arm braced outward
-  paintBentArm(
-    g,
-    cx + 1,
-    shY,
-    cx - 4,
-    shY + 3,
-    cx - 6,
-    shY + 2,
-    true,
-    kit,
-    tokens,
-  );
-
-  paintSideTorsoAndNeck(
-    g,
-    cx + 1,
-    headOx,
-    torsoTopY,
-    shortsTopY,
-    headTopY,
-    kit,
-    tokens,
-    leanPx,
-  );
-  paintModularHead(g, frameSpec, tokens, 1);
-
-  // Foreground shielding shoulder + bent forearm thrust forward into duel
-  paintBentArm(
-    g,
-    cx + 3,
-    shY,
-    cx + 6,
-    shY + 2,
-    f === 0 ? cx + 7 : cx + 8,
-    shY + 1,
-    false,
-    kit,
-    tokens,
-  );
-}
-
-function paintSlideTacklePose(
-  g: PixelGrid,
-  frameSpec: PitchSpriteFrameSpec,
-  tokens: PlayerAppearanceVisualTokens,
-  kit: PitchKitPalette,
-): void {
-  const m = tokens.heightMetrics;
-  const headOx = 4 + frameSpec.headAnchor.dx; // dx = -4 -> ox = 0
-  const headTopY = m.headTopY + frameSpec.headAnchor.dy;
-  const hipY = PITCH_SPRITE_FOOT_Y - 3; // 33
-
-  // Support/bracing rear arm planted behind hip
-  g.fillRect(8, hipY - 2, 3, 4, kit.topShade);
-  paintHandOrGlove(g, 7, hipY + 2, 2, 1, true, kit, tokens);
-
-  // Reclined torso sloping down from neck (x=12..15) toward hips (x=19..23)
-  const chestY = Math.max(headTopY + 11, hipY - m.torsoH + 2);
+  // Reclined athletic torso sloping down toward hips
   for (let row = chestY; row <= hipY; row += 1) {
-    const prog = (row - chestY) / Math.max(1, hipY - chestY);
-    const x0 = Math.round(11 + prog * 6);
-    const x1 = Math.round(18 + prog * 5);
+    const t = (row - chestY) / Math.max(1, hipY - chestY);
+    const x0 = Math.round(13 + t * 5);
+    const x1 = Math.round(19 + t * 6);
     g.span(row, x0, x1, row >= hipY - 1 ? kit.topShade : kit.topMain);
+    g.set(x0, row, kit.topRim);
   }
-  g.span(chestY + 1, 14, 18, kit.topHighlight);
-  g.span(chestY + 2, 15, 19, kit.topAccent);
+  g.span(chestY + 1, 15, 19, kit.topAccent);
 
-  // Continuous neck bridging reclined chest & jaw
-  const neckTop = Math.min(chestY, headTopY + 12);
-  for (let ny = neckTop; ny <= chestY + 1; ny += 1) {
-    g.span(ny, headOx + 11, headOx + 14, tokens.skin.base);
+  // Neck bridge
+  for (let ny = headTopY + m.headH - 2; ny <= chestY + 1; ny += 1) {
+    g.span(ny, 13, 16, skin.base);
   }
 
-  // Trailing tucked knee + cleat grounded at footY = 36
-  g.fillRect(15, hipY + 1, 5, 2, kit.bottomShade);
-  g.fillRect(14, PITCH_SPRITE_FOOT_Y - 1, 4, 2, shadeHex(kit.shoeMain, 0.78));
+  // Trailing tucked leg grounded at y = 47
+  paintArticulatedLeg(g, 19, hipY, 17, 45, 15, PITCH_SPRITE_FOOT_Y, true, kit, skin, 1);
 
-  // Extended tackling leg lunging along grass (x=21..33, footY=36)
-  g.fillRect(18, hipY, 6, 3, kit.bottomMain);
-  g.fillRect(24, hipY + 1, 4, 2, tokens.skin.base);
-  g.fillRect(28, hipY + 1, 3, 2, kit.sockMain);
-  g.fillRect(30, PITCH_SPRITE_FOOT_Y - 1, 4, 2, kit.shoeMain);
-  g.set(32, PITCH_SPRITE_FOOT_Y - 1, kit.shoeHighlight);
+  // Extended tackling leg lunging along turf (x = 22..37, grounded at y = 47)
+  g.fillRect(21, hipY, 6, 3, kit.bottomMain);
+  g.span(hipY, 21, 26, kit.bottomRim);
+  g.fillRect(27, hipY + 1, 4, 2, skin.base);
+  g.fillRect(31, hipY + 1, 4, 3, kit.sockMain);
+  g.set(31, hipY + 1, kit.sockBand);
+  g.span(PITCH_SPRITE_FOOT_Y - 2, 34, 37, kit.shoeMain);
+  g.span(PITCH_SPRITE_FOOT_Y - 1, 34, 38, kit.shoeMain);
+  g.span(PITCH_SPRITE_FOOT_Y, 34, 38, hueShiftDeepShade(kit.shoeMain, 0.42));
+  g.set(36, PITCH_SPRITE_FOOT_Y - 1, kit.shoeRim);
 
-  paintModularHead(g, frameSpec, tokens, 1);
-
-  // Forward balance arm
-  g.fillRect(15, chestY, 5, 2, kit.topMain);
-  paintHandOrGlove(g, 20, chestY, 2, 2, false, kit, tokens);
+  paintAthleticHead(g, headCx, headTopY, m.headH, 'side', tokens, 1);
+  paintArticulatedArm(g, 17, chestY + 1, 22, chestY + 1, 26, chestY + 2, false, kit, skin);
 }
 
-function paintHeaderJumpPose(
+function paintGkDiveAthleticPose(
   g: PixelGrid,
   frameSpec: PitchSpriteFrameSpec,
-  tokens: PlayerAppearanceVisualTokens,
+  m: AthleticHeightMetrics,
   kit: PitchKitPalette,
-): void {
-  const m = tokens.heightMetrics;
-  const cx = PITCH_SPRITE_CENTER_X;
-  const headOx = 4 + frameSpec.headAnchor.dx;
-  const headTopY = m.headTopY + frameSpec.headAnchor.dy;
-  const airLift = -4;
-  const shortsTopY = PITCH_SPRITE_FOOT_Y - m.legH + 1 + airLift;
-  const torsoTopY = shortsTopY - m.torsoH;
-  const sleeveH = Math.max(4, m.torsoH - 2);
-
-  // Airborne tucked legs (feet lifted cleanly above footY = 36!)
-  const paintAirLeg = (lx: number, lift: number, isBack: boolean) => {
-    const cleatTop = PITCH_SPRITE_FOOT_Y - 1 + lift;
-    const sockTop = cleatTop - 1;
-    const calfTop = Math.min(sockTop, shortsTopY + 2);
-    g.fillRect(lx, shortsTopY + lift, 3, Math.max(1, calfTop - shortsTopY), isBack ? kit.bottomShade : kit.bottomMain);
-    if (sockTop > calfTop) {
-      g.fillRect(lx, calfTop + lift, 3, sockTop - calfTop, isBack ? tokens.skin.shadow : tokens.skin.base);
-    }
-    g.fillRect(lx, sockTop + lift, 3, 1, isBack ? kit.sockShade : kit.sockMain);
-    g.span(cleatTop, lx, lx + 3, isBack ? shadeHex(kit.shoeMain, 0.78) : kit.shoeMain);
-    g.span(cleatTop + 1, lx, lx + 3, shadeHex(kit.shoeMain, 0.65));
-  };
-  paintAirLeg(cx - 4, airLift - 1, true);
-  paintAirLeg(cx + 1, airLift, false);
-
-  // Back arm thrown backward for aerial leap momentum
-  g.fillRect(cx - 6, torsoTopY + 1, 4, sleeveH - 1, kit.topShade);
-  paintHandOrGlove(g, cx - 7, torsoTopY + sleeveH - 1, 2, 2, true, kit, tokens);
-
-  paintSideTorsoAndNeck(
-    g,
-    cx + 1,
-    headOx,
-    torsoTopY,
-    shortsTopY,
-    headTopY,
-    kit,
-    tokens,
-  );
-  paintModularHead(g, frameSpec, tokens, 1);
-
-  // Leading arm pumping upward/forward
-  g.fillRect(cx + 3, torsoTopY, 4, 3, kit.topMain);
-  g.span(torsoTopY + 1, cx + 4, cx + 6, kit.topHighlight);
-  paintHandOrGlove(g, cx + 6, torsoTopY - 1, 2, 2, false, kit, tokens);
-}
-
-function paintGkDivePose(
-  g: PixelGrid,
-  frameSpec: PitchSpriteFrameSpec,
+  skin: ShadedToneRamp,
   tokens: PlayerAppearanceVisualTokens,
-  kit: PitchKitPalette,
 ): void {
-  const m = tokens.heightMetrics;
-  const headOx = 4 + frameSpec.headAnchor.dx; // dx = 4 -> ox = 8
-  const headTopY = m.headTopY + frameSpec.headAnchor.dy;
-  const bodyY = headTopY + 10;
-
-  // Outstretched trailing goalkeeper legs + boots to the left (airborne horizontal)
-  g.fillRect(2, bodyY + 1, 4, 2, kit.shoeMain);
-  g.set(3, bodyY + 1, kit.shoeHighlight);
-  g.fillRect(5, bodyY + 1, 3, 2, kit.sockMain);
-  g.fillRect(7, bodyY, 4, 3, tokens.skin.base);
-  g.fillRect(10, bodyY - 1, 5, 4, kit.bottomMain);
-  g.fillRect(10, bodyY + 2, 5, 2, kit.bottomShade);
-
-  // Horizontal diving torso
-  g.fillRect(14, bodyY - 2, 9, 6, kit.topMain);
-  g.span(bodyY - 1, 15, 22, kit.topHighlight);
-  g.span(bodyY + 3, 14, 22, kit.topShade);
-  g.span(bodyY, 17, 21, kit.topAccent);
-
-  // Neck bridge to horizontal head
-  g.fillRect(headOx + 7, bodyY - 1, 4, 4, tokens.skin.base);
-
-  // Far outstretched arm + prominent padded GK glove
-  g.fillRect(22, bodyY - 4, 7, 2, kit.topShade);
-  paintHandOrGlove(g, 29, bodyY - 5, 4, 3, true, kit, tokens);
-
-  paintModularHead(g, frameSpec, tokens, 1);
-
-  // Near outstretched arm + prominent padded GK glove reaching toward top corner
-  g.fillRect(22, bodyY, 8, 3, kit.topMain);
-  g.span(bodyY, 23, 29, kit.topHighlight);
-  paintHandOrGlove(g, 30, bodyY - 1, 4, 4, false, kit, tokens);
-}
-
-function paintFrontOrBackPose(
-  g: PixelGrid,
-  frameSpec: PitchSpriteFrameSpec,
-  tokens: PlayerAppearanceVisualTokens,
-  kit: PitchKitPalette,
-): void {
-  const m = tokens.heightMetrics;
-  const cx = PITCH_SPRITE_CENTER_X;
-  const ox = cx - 14 + frameSpec.headAnchor.dx; // 4 + dx
-  const bob = frameSpec.headAnchor.dy;
-  const headTopY = m.headTopY + bob;
-  const shortsTopY = PITCH_SPRITE_FOOT_Y - m.legH + 1 + bob;
-  const torsoTopY = shortsTopY - m.torsoH;
-  const neckY = torsoTopY - 1;
-  const isBack = frameSpec.headView === 'back';
-  const isCelebrate = frameSpec.action === 'celebrate';
-  const sleeveH = Math.max(4, m.torsoH - 2);
-
-  // 1) Grounded legs anchored at footY = 36
-  paintFrontOrBackLeg(
-    g,
-    ox + 9,
-    shortsTopY,
-    m.legH,
-    isBack ? -1 : 0,
-    isBack,
-    kit,
-    tokens,
-  );
-  paintFrontOrBackLeg(
-    g,
-    ox + 15,
-    shortsTopY,
-    m.legH,
-    0,
-    false,
-    kit,
-    tokens,
-  );
-
-  // 2) Shorts bridge
-  const shortsBridgeH = Math.max(2, m.legH >= 7 ? 3 : 2);
-  g.fillRect(ox + 9, shortsTopY - 1, 10, shortsBridgeH, kit.bottomMain);
-  g.fillRect(ox + 13, shortsTopY, 2, 2, OUTLINE);
-
-  // 3) Arms (either raised celebratory V-arms below crown, or dynamic spin arms)
-  if (isCelebrate) {
-    // Left raised arm reaching chest/cheek height (strictly below crown so L < M < S holds!)
-    const handTopY = headTopY + 3;
-    const armBottomY = torsoTopY + 2;
-    for (let y = handTopY + 2; y <= armBottomY; y += 1) {
-      const prog = (y - (handTopY + 2)) / Math.max(1, armBottomY - (handTopY + 2));
-      const lx = Math.round(ox + 4 + prog * 3);
-      const rx = Math.round(ox + 21 - prog * 3);
-      g.fillRect(lx, y, 3, 1, kit.topMain);
-      g.fillRect(rx, y, 3, 1, kit.topMain);
-    }
-    paintHandOrGlove(g, ox + 3, handTopY, 3, 2, false, kit, tokens);
-    paintHandOrGlove(g, ox + 22, handTopY, 3, 2, false, kit, tokens);
-  } else {
-    g.fillRect(ox + 6, torsoTopY + 1, 3, sleeveH, kit.topMain);
-    paintHandOrGlove(g, ox + 6, torsoTopY + 1 + sleeveH, 2, kit.isGk ? 2 : 1, false, kit, tokens);
-    g.fillRect(ox + 19, torsoTopY + 1, 3, sleeveH, kit.topMain);
-    paintHandOrGlove(g, ox + 20, torsoTopY + 1 + sleeveH, 2, kit.isGk ? 2 : 1, false, kit, tokens);
+  if (frameSpec.localFrame === 0) {
+    // Frame 0: explosive diagonal push-off launch (rear foot still grounded on turf at y = 47)
+    paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+      bob: 2,
+      leanPx: 4,
+      hipShiftX: 0,
+      backKneeDx: -4,
+      backKneeDy: 2,
+      backFootDx: -7,
+      backFootY: PITCH_SPRITE_FOOT_Y,
+      frontKneeDx: 5,
+      frontKneeDy: -1,
+      frontFootDx: 3,
+      frontFootY: PITCH_SPRITE_FOOT_Y - 4,
+      bElDx: 5,
+      bElDy: -2,
+      bHandDx: 10,
+      bHandDy: -3,
+      fElDx: 6,
+      fElDy: 1,
+      fHandDx: 11,
+      fHandDy: 0,
+    });
+    return;
   }
 
-  // 4) Torso
-  g.span(torsoTopY, ox + 9, ox + 18, kit.topMain);
-  for (let ty = torsoTopY + 1; ty < shortsTopY; ty += 1) {
-    g.span(ty, ox + 9, ox + 18, ty >= shortsTopY - 1 ? kit.topShade : kit.topMain);
-  }
-  g.span(torsoTopY + 1, ox + 10, ox + 17, kit.topHighlight);
-  g.span(torsoTopY, ox + 12, ox + 15, kit.topAccent);
-  if (isBack) {
-    paintJerseyNumber(g, ox + 14, torsoTopY + 2, kit.jerseyNumberSeed);
-  } else {
-    g.span(torsoTopY + 2, ox + 10, ox + 17, kit.topAccent);
-    g.span(torsoTopY + 2, ox + 11, ox + 16, '#ffffff');
-    g.fillRect(ox + 15, torsoTopY + 1, 2, 2, '#facc15');
-  }
+  // Frame 1: full horizontal airborne dive (maxY < 47, L<M<S preserved via tierOff)
+  const tierOff = m.horizontalTierShiftY;
+  const bodyY = 33 + tierOff;
+  const headTopY = Math.min(bodyY - 4, 24 + tierOff);
+  const headCx = 27;
 
-  // 5) Continuous Neck
-  g.span(neckY - 1, ox + 12, ox + 15, tokens.skin.shadow);
-  g.span(neckY, ox + 12, ox + 15, tokens.skin.shadow);
-  g.span(neckY + 1, ox + 13, ox + 14, tokens.skin.base);
+  // Outstretched trailing legs to the left (airborne above y = 44)
+  g.fillRect(4, bodyY + 1, 5, 3, kit.shoeMain);
+  g.set(5, bodyY + 1, kit.shoeRim);
+  g.fillRect(8, bodyY + 1, 4, 3, kit.sockMain);
+  g.set(11, bodyY + 1, kit.sockBand);
+  g.fillRect(12, bodyY, 4, 3, skin.base);
+  g.fillRect(15, bodyY - 1, 5, 4, kit.bottomMain);
+  g.span(bodyY + 2, 15, 19, kit.bottomShade);
 
-  // 6) Head + Hair
-  paintModularHead(g, frameSpec, tokens, 0);
+  // Horizontal torso
+  g.fillRect(19, bodyY - 2, 8, 6, kit.topMain);
+  g.span(bodyY - 2, 19, 26, kit.topRim);
+  g.span(bodyY + 3, 19, 26, kit.topShade);
+  g.span(bodyY, 21, 25, kit.topAccent);
+
+  // Neck bridge
+  g.fillRect(25, bodyY - 1, 3, 4, skin.base);
+
+  // Far outstretched arm + glove
+  paintArticulatedArm(g, 26, bodyY - 2, 32, bodyY - 4, 37, bodyY - 5, true, kit, skin);
+
+  paintAthleticHead(g, headCx, headTopY, m.headH, 'side', tokens, 1);
+
+  // Near outstretched arm + padded glove reaching fully forward
+  paintArticulatedArm(g, 26, bodyY + 1, 33, bodyY, 39, bodyY - 1, false, kit, skin);
 }
 
 // ============================================================================
@@ -2171,6 +1806,8 @@ export function bakePitchPlayerFrameGrid(
   );
   const frameSpec = PITCH_SPRITE_FRAMES[clampedIdx];
   const tokens = getPlayerAppearanceVisualTokens(input.appearance);
+  const m = ATHLETIC_HEIGHT_METRICS[input.appearance.height];
+  const skin = buildSkinRamp(tokens);
   const kit = resolvePitchKitPalette(
     input.kitPrimary,
     input.kitSecondary,
@@ -2179,22 +1816,469 @@ export function bakePitchPlayerFrameGrid(
   );
 
   const g = new PixelGrid(PITCH_SPRITE_CELL_W, PITCH_SPRITE_CELL_H);
+  const f = frameSpec.localFrame;
 
-  if (frameSpec.action === 'slide_tackle') {
-    paintSlideTacklePose(g, frameSpec, tokens, kit);
-  } else if (frameSpec.action === 'header_jump') {
-    paintHeaderJumpPose(g, frameSpec, tokens, kit);
-  } else if (frameSpec.action === 'gk_dive') {
-    paintGkDivePose(g, frameSpec, tokens, kit);
-  } else if (frameSpec.action === 'duel_clash') {
-    paintDuelClashPose(g, frameSpec, tokens, kit);
-  } else if (frameSpec.headView === 'front' || frameSpec.headView === 'back') {
-    paintFrontOrBackPose(g, frameSpec, tokens, kit);
-  } else {
-    paintStandardSidePose(g, frameSpec, tokens, kit);
+  switch (frameSpec.action) {
+    case 'idle': {
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 0, {
+        bob: f === 1 ? 1 : 0,
+        leanPx: 0,
+        backKneeDx: -2,
+        backFootDx: -3,
+        frontKneeDx: 2,
+        frontFootDx: 3,
+        bElDx: 1,
+        bElDy: 4,
+        bHandDx: 3,
+        bHandDy: 7,
+        fElDx: -2,
+        fElDy: 4,
+        fHandDx: 0,
+        fHandDy: 7,
+      });
+      break;
+    }
+    case 'jog': {
+      // Upright relaxed off-ball jog (low knee lift, natural swing)
+      const stride =
+        f === 0
+          ? { bk: -3, bf: -5, bfy: PITCH_SPRITE_FOOT_Y - 2, fk: 3, ff: 4, ffy: PITCH_SPRITE_FOOT_Y, bex: 2, bey: 3, bhx: 5, bhy: 5, fex: -3, fey: 3, fhx: -1, fhy: 6 }
+          : f === 1
+            ? { bk: 1, bf: -1, bfy: PITCH_SPRITE_FOOT_Y - 2, fk: 1, ff: 0, ffy: PITCH_SPRITE_FOOT_Y, bex: -2, bey: 4, bhx: 0, bhy: 6, fex: 2, fey: 3, fhx: 4, fhy: 5 }
+            : f === 2
+              ? { bk: -3, bf: -5, bfy: PITCH_SPRITE_FOOT_Y, fk: 4, ff: 3, ffy: PITCH_SPRITE_FOOT_Y - 2, bex: 3, bey: 3, bhx: 5, bhy: 4, fex: -3, fey: 3, fhx: -4, fhy: 6 }
+              : { bk: -4, bf: -6, bfy: PITCH_SPRITE_FOOT_Y - 2, fk: 3, ff: 3, ffy: PITCH_SPRITE_FOOT_Y, bex: -1, bey: 4, bhx: -3, bhy: 6, fex: 2, fey: 3, fhx: 5, fhy: 4 };
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 0, {
+        bob: f === 1 ? 1 : f === 2 ? -1 : 0,
+        leanPx: 1,
+        backKneeDx: stride.bk,
+        backFootDx: stride.bf,
+        backFootY: stride.bfy,
+        frontKneeDx: stride.fk,
+        frontFootDx: stride.ff,
+        frontFootY: stride.ffy,
+        bElDx: stride.bex,
+        bElDy: stride.bey,
+        bHandDx: stride.bhx,
+        bHandDy: stride.bhy,
+        fElDx: stride.fex,
+        fElDy: stride.fey,
+        fHandDx: stride.fhx,
+        fHandDy: stride.fhy,
+      });
+      break;
+    }
+    case 'sprint': {
+      // 20-deg forward torso lean, high knee drive, strong heel kick-back, pumping bent arms
+      const stride =
+        f === 0
+          ? { bk: -5, bkd: 0, bf: -10, bfy: PITCH_SPRITE_FOOT_Y - 5, fk: 5, fkd: -1, ff: 7, ffy: PITCH_SPRITE_FOOT_Y, bex: 5, bey: 3, bhx: 8, bhy: 0, fex: -6, fey: 3, fhx: -3, fhy: 6 }
+          : f === 1
+            ? { bk: 2, bkd: -2, bf: -2, bfy: PITCH_SPRITE_FOOT_Y - 4, fk: 1, fkd: 0, ff: -1, ffy: PITCH_SPRITE_FOOT_Y, bex: -4, bey: 3, bhx: -7, bhy: 1, fex: 5, fey: 3, fhx: 8, fhy: -1 }
+            : f === 2
+              ? { bk: -5, bkd: 1, bf: -9, bfy: PITCH_SPRITE_FOOT_Y, fk: 7, fkd: -2, ff: 5, ffy: PITCH_SPRITE_FOOT_Y - 5, bex: 5, bey: 2, bhx: 8, bhy: -1, fex: -6, fey: 2, fhx: -8, fhy: 4 }
+              : { bk: -6, bkd: -1, bf: -11, bfy: PITCH_SPRITE_FOOT_Y - 6, fk: 5, fkd: 0, ff: 4, ffy: PITCH_SPRITE_FOOT_Y, bex: -3, bey: 3, bhx: -6, bhy: 4, fex: 4, fey: 4, fhx: 7, fhy: 0 };
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+        bob: f === 1 ? 1 : f === 2 ? -1 : 0,
+        leanPx: 4,
+        backKneeDx: stride.bk,
+        backKneeDy: stride.bkd,
+        backFootDx: stride.bf,
+        backFootY: stride.bfy,
+        frontKneeDx: stride.fk,
+        frontKneeDy: stride.fkd,
+        frontFootDx: stride.ff,
+        frontFootY: stride.ffy,
+        bElDx: stride.bex,
+        bElDy: stride.bey,
+        bHandDx: stride.bhx,
+        bHandDy: stride.bhy,
+        fElDx: stride.fex,
+        fElDy: stride.fey,
+        fHandDx: stride.fhx,
+        fHandDy: stride.fhy,
+      });
+      break;
+    }
+    case 'dribble_run': {
+      // Ball-carrier pose: low COG, rapid tight ball-touch cadence, arms spread wide for agile balance
+      const step =
+        f === 0
+          ? { bk: -3, bf: -5, bfy: PITCH_SPRITE_FOOT_Y, fk: 3, ff: 5, ffy: PITCH_SPRITE_FOOT_Y - 2, bex: 5, bey: 2, bhx: 8, bhy: 3, fex: -5, fey: 2, fhx: -8, fhy: 3 }
+          : f === 1
+            ? { bk: 0, bf: -1, bfy: PITCH_SPRITE_FOOT_Y - 1, fk: 2, ff: 3, ffy: PITCH_SPRITE_FOOT_Y, bex: 4, bey: 3, bhx: 7, bhy: 4, fex: -5, fey: 3, fhx: -7, fhy: 4 }
+            : f === 2
+              ? { bk: -2, bf: -3, bfy: PITCH_SPRITE_FOOT_Y - 2, fk: 4, ff: 7, ffy: PITCH_SPRITE_FOOT_Y, bex: 6, bey: 2, bhx: 9, bhy: 2, fex: -4, fey: 3, fhx: -7, fhy: 4 }
+              : { bk: -4, bf: -5, bfy: PITCH_SPRITE_FOOT_Y, fk: 2, ff: 2, ffy: PITCH_SPRITE_FOOT_Y - 1, bex: 4, bey: 2, bhx: 7, bhy: 3, fex: -6, fey: 2, fhx: -8, fhy: 2 };
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+        bob: f % 2 === 1 ? 2 : 1,
+        leanPx: 2,
+        backKneeDx: step.bk,
+        backKneeDy: 1,
+        backFootDx: step.bf,
+        backFootY: step.bfy,
+        frontKneeDx: step.fk,
+        frontKneeDy: 1,
+        frontFootDx: step.ff,
+        frontFootY: step.ffy,
+        bElDx: step.bex,
+        bElDy: step.bey,
+        bHandDx: step.bhx,
+        bHandDy: step.bhy,
+        fElDx: step.fex,
+        fElDy: step.fey,
+        fHandDx: step.fhx,
+        fHandDy: step.fhy,
+      });
+      break;
+    }
+    case 'shield_scan': {
+      // Blocked carrier shielding ball with rear arm-bar & scanning pitch
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 0, {
+        bob: 1,
+        leanPx: f === 0 ? -1 : 1,
+        backKneeDx: -5,
+        backKneeDy: 1,
+        backFootDx: -6,
+        frontKneeDx: 5,
+        frontKneeDy: 1,
+        frontFootDx: 6,
+        bElDx: -5,
+        bElDy: 2,
+        bHandDx: -9,
+        bHandDy: 2,
+        fElDx: 3,
+        fElDy: 3,
+        fHandDx: f === 0 ? 5 : 7,
+        fHandDy: 4,
+      });
+      break;
+    }
+    case 'jockey_defend': {
+      // Low defensive jockey crouch, wide crab-step, arms wide & low
+      const shift = f === 0 ? -1 : 1;
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 0, {
+        bob: f === 0 ? 3 : 4,
+        leanPx: 1,
+        hipShiftX: shift,
+        backKneeDx: -6,
+        backKneeDy: 2,
+        backFootDx: -7,
+        frontKneeDx: 6,
+        frontKneeDy: 2,
+        frontFootDx: 7,
+        bElDx: 5,
+        bElDy: 3,
+        bHandDx: 8,
+        bHandDy: 4,
+        fElDx: -5,
+        fElDy: 3,
+        fHandDx: -8,
+        fHandDy: 4,
+      });
+      break;
+    }
+    case 'call_for_ball': {
+      // Off-ball run with front arm raised high pointing into forward space
+      const raisedHandY = Math.max(m.headTopY + 2 - (m.hipY - m.torsoH + 1), -5);
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 0, {
+        bob: f === 0 ? 0 : -1,
+        leanPx: 2,
+        backKneeDx: -3,
+        backFootDx: -5,
+        backFootY: f === 0 ? PITCH_SPRITE_FOOT_Y : PITCH_SPRITE_FOOT_Y - 2,
+        frontKneeDx: 4,
+        frontFootDx: 5,
+        frontFootY: f === 0 ? PITCH_SPRITE_FOOT_Y - 2 : PITCH_SPRITE_FOOT_Y,
+        bElDx: -4,
+        bElDy: 3,
+        bHandDx: -6,
+        bHandDy: 5,
+        fElDx: 4,
+        fElDy: -2,
+        fHandDx: f === 0 ? 8 : 9,
+        fHandDy: raisedHandY,
+      });
+      break;
+    }
+    case 'pass_kick': {
+      // Controlled compact side-foot inside pass (2f)
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 0, {
+        bob: f === 0 ? 0 : 1,
+        leanPx: f === 0 ? 0 : 1,
+        backKneeDx: -1,
+        backFootDx: -2,
+        frontKneeDx: f === 0 ? -4 : 5,
+        frontFootDx: f === 0 ? -6 : 7,
+        frontFootY: f === 0 ? PITCH_SPRITE_FOOT_Y - 2 : PITCH_SPRITE_FOOT_Y - 2,
+        bElDx: f === 0 ? 4 : -4,
+        bElDy: 3,
+        bHandDx: f === 0 ? 6 : -6,
+        bHandDy: 4,
+        fElDx: f === 0 ? -4 : 4,
+        fElDy: 3,
+        fHandDx: f === 0 ? -6 : 6,
+        fHandDy: 4,
+      });
+      break;
+    }
+    case 'power_kick': {
+      // 3-frame power drive: f0 deep wind-up -> f1 twisted instep impact -> f2 high follow-through
+      if (f === 0) {
+        paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+          bob: 1,
+          leanPx: 0,
+          backKneeDx: 1,
+          backFootDx: 2,
+          frontKneeDx: -6,
+          frontKneeDy: -1,
+          frontFootDx: -10,
+          frontFootY: PITCH_SPRITE_FOOT_Y - 7,
+          bElDx: 5,
+          bElDy: 1,
+          bHandDx: 9,
+          bHandDy: -1,
+          fElDx: -4,
+          fElDy: 3,
+          fHandDx: -7,
+          fHandDy: 4,
+        });
+      } else if (f === 1) {
+        paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+          bob: 2,
+          leanPx: 2,
+          backKneeDx: -2,
+          backFootDx: -3,
+          frontKneeDx: 4,
+          frontKneeDy: 0,
+          frontFootDx: 6,
+          frontFootY: PITCH_SPRITE_FOOT_Y - 2,
+          bElDx: -5,
+          bElDy: 2,
+          bHandDx: -8,
+          bHandDy: 1,
+          fElDx: 4,
+          fElDy: 3,
+          fHandDx: 7,
+          fHandDy: 2,
+        });
+      } else {
+        paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+          bob: 0,
+          leanPx: -1,
+          backKneeDx: -2,
+          backFootDx: -3,
+          frontKneeDx: 6,
+          frontKneeDy: -3,
+          frontFootDx: 10,
+          frontFootY: PITCH_SPRITE_FOOT_Y - 9,
+          bElDx: -6,
+          bElDy: 1,
+          bHandDx: -9,
+          bHandDy: 0,
+          fElDx: 4,
+          fElDy: 3,
+          fHandDx: 8,
+          fHandDy: 1,
+        });
+      }
+      break;
+    }
+    case 'skill_spin': {
+      // True 4-angle 360° turn: side -> back -> side_left -> front
+      if (f === 0) {
+        paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+          bob: 1,
+          leanPx: 2,
+          backKneeDx: -4,
+          backFootDx: -5,
+          frontKneeDx: 4,
+          frontFootDx: 5,
+          frontFootY: PITCH_SPRITE_FOOT_Y - 2,
+          bElDx: 4,
+          bElDy: 2,
+          bHandDx: 7,
+          bHandDy: 3,
+          fElDx: -4,
+          fElDy: 2,
+          fHandDx: -7,
+          fHandDy: 3,
+        });
+      } else if (f === 1) {
+        paintFrontOrBackAthleticPose(g, frameSpec, m, kit, skin, tokens, {
+          bob: 0,
+          stanceW: 4,
+          leftLift: -1,
+          armMode: 'spin_back',
+        });
+      } else if (f === 2) {
+        paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+          bob: 1,
+          leanPx: -2,
+          backKneeDx: 4,
+          backFootDx: 5,
+          frontKneeDx: -4,
+          frontFootDx: -5,
+          frontFootY: PITCH_SPRITE_FOOT_Y - 2,
+          bElDx: -4,
+          bElDy: 2,
+          bHandDx: -7,
+          bHandDy: 3,
+          fElDx: 4,
+          fElDy: 2,
+          fHandDx: 7,
+          fHandDy: 3,
+          bootDir: -1,
+        });
+      } else {
+        paintFrontOrBackAthleticPose(g, frameSpec, m, kit, skin, tokens, {
+          bob: 0,
+          stanceW: 4,
+          rightLift: -1,
+          armMode: 'spin_front',
+        });
+      }
+      break;
+    }
+    case 'skill_feint': {
+      // f0 deep shoulder-drop fake -> f1 explosive counter-direction cut burst
+      if (f === 0) {
+        paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+          bob: 3,
+          leanPx: -2,
+          hipShiftX: -2,
+          backKneeDx: -5,
+          backKneeDy: 2,
+          backFootDx: -7,
+          frontKneeDx: 4,
+          frontKneeDy: 2,
+          frontFootDx: 6,
+          bElDx: -4,
+          bElDy: 3,
+          bHandDx: -8,
+          bHandDy: 4,
+          fElDx: 3,
+          fElDy: 4,
+          fHandDx: 6,
+          fHandDy: 5,
+        });
+      } else {
+        paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+          bob: 2,
+          leanPx: 4,
+          hipShiftX: 2,
+          backKneeDx: -5,
+          backFootDx: -9,
+          backFootY: PITCH_SPRITE_FOOT_Y - 3,
+          frontKneeDx: 6,
+          frontFootDx: 8,
+          bElDx: -5,
+          bElDy: 2,
+          bHandDx: -8,
+          bHandDy: 1,
+          fElDx: 5,
+          fElDy: 2,
+          fHandDx: 8,
+          fHandDy: 0,
+        });
+      }
+      break;
+    }
+    case 'skill_stepover': {
+      // Alternating high scissor sweep legs over the ball
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+        bob: f === 0 ? 2 : 3,
+        leanPx: 2,
+        backKneeDx: f === 0 ? -3 : 6,
+        backKneeDy: f === 0 ? 0 : -2,
+        backFootDx: f === 0 ? -4 : 4,
+        backFootY: f === 0 ? PITCH_SPRITE_FOOT_Y : PITCH_SPRITE_FOOT_Y - 4,
+        frontKneeDx: f === 0 ? 6 : 2,
+        frontKneeDy: f === 0 ? -2 : 0,
+        frontFootDx: f === 0 ? 4 : 3,
+        frontFootY: f === 0 ? PITCH_SPRITE_FOOT_Y - 4 : PITCH_SPRITE_FOOT_Y,
+        bElDx: f === 0 ? 5 : -4,
+        bElDy: 2,
+        bHandDx: f === 0 ? 8 : -7,
+        bHandDy: 3,
+        fElDx: f === 0 ? -5 : 5,
+        fElDy: 2,
+        fHandDx: f === 0 ? -8 : 8,
+        fHandDy: 3,
+      });
+      break;
+    }
+    case 'duel_clash': {
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+        bob: f === 0 ? 2 : 1,
+        leanPx: 3,
+        backKneeDx: -5,
+        backFootDx: f === 0 ? -7 : -8,
+        frontKneeDx: 4,
+        frontFootDx: f === 0 ? 5 : 6,
+        bElDx: -4,
+        bElDy: 3,
+        bHandDx: -7,
+        bHandDy: 2,
+        fElDx: 5,
+        fElDy: 2,
+        fHandDx: f === 0 ? 7 : 8,
+        fHandDy: 1,
+      });
+      break;
+    }
+    case 'slide_tackle': {
+      paintSlideTackleAthleticPose(g, frameSpec, m, kit, skin, tokens);
+      break;
+    }
+    case 'header_jump': {
+      // Airborne (both feet lifted strictly above y = 45!)
+      const airLift = -4;
+      paintSideAthleticFrame(g, frameSpec, m, kit, skin, tokens, 1, {
+        bob: airLift,
+        leanPx: f === 0 ? -1 : 3,
+        backKneeDx: f === 0 ? -3 : -5,
+        backFootDx: f === 0 ? -5 : -8,
+        backFootY: PITCH_SPRITE_FOOT_Y - 5,
+        frontKneeDx: f === 0 ? 4 : 2,
+        frontFootDx: f === 0 ? 2 : -1,
+        frontFootY: PITCH_SPRITE_FOOT_Y - 4,
+        bElDx: f === 0 ? -5 : -6,
+        bElDy: 1,
+        bHandDx: f === 0 ? -8 : -9,
+        bHandDy: 2,
+        fElDx: f === 0 ? 4 : -4,
+        fElDy: f === 0 ? -1 : 2,
+        fHandDx: f === 0 ? 7 : -7,
+        fHandDy: f === 0 ? -2 : 4,
+      });
+      break;
+    }
+    case 'gk_ready': {
+      paintFrontOrBackAthleticPose(g, frameSpec, m, kit, skin, tokens, {
+        bob: f === 0 ? 2 : 3,
+        stanceW: f === 0 ? 4 : 5,
+        armMode: 'gk_ready',
+      });
+      break;
+    }
+    case 'gk_dive': {
+      paintGkDiveAthleticPose(g, frameSpec, m, kit, skin, tokens);
+      break;
+    }
+    case 'celebrate':
+    default: {
+      paintFrontOrBackAthleticPose(g, frameSpec, m, kit, skin, tokens, {
+        bob: f === 0 ? 0 : -1,
+        stanceW: f === 0 ? 3 : 5,
+        leftLift: f === 1 ? -1 : 0,
+        armMode: f === 0 ? 'celebrate_fist' : 'celebrate_spread',
+      });
+      break;
+    }
   }
 
-  // Single 4-connected outline pass AFTER compositing body + head!
+  // Single 4-connected #141016 outer outline AFTER painting full body + head
   g.applyOuterOutline(OUTLINE);
   return g;
 }
@@ -2259,7 +2343,7 @@ export function hashPixelGrid(grid: PixelGrid): number {
 }
 
 // ============================================================================
-// 6. 612x80 Offscreen Strip Prebaking & Live-Sub-Safe playerId Cache Manager
+// 6. 1980x104 Offscreen Strip Prebaking & Live-Sub-Safe playerId Cache Manager
 // ============================================================================
 
 export interface PitchSpriteStripCanvas {
@@ -2302,23 +2386,8 @@ function flushGridCellToStrip(
   destX: number,
   destY: number,
   flipX: boolean,
-  action: BaseStripPose,
 ): void {
-  // Subtle crisp pixel ground shadow in rows 36..38
-  const isAirborne = action === 'header_jump' || action === 'gk_dive';
-  const shadowAlpha = isAirborne ? 'rgba(9, 13, 22, 0.22)' : 'rgba(9, 13, 22, 0.36)';
-  const shadowSoftAlpha = isAirborne ? 'rgba(9, 13, 22, 0.12)' : 'rgba(9, 13, 22, 0.2)';
-  const shadowW = action === 'slide_tackle' ? 22 : action === 'gk_dive' ? 18 : 14;
-  const shadowCenter =
-    action === 'slide_tackle' ? 20 : action === 'gk_dive' ? 18 : PITCH_SPRITE_CENTER_X;
-  const rawLeft = shadowCenter - Math.floor(shadowW / 2);
-  const drawLeft = flipX ? grid.w - (rawLeft + shadowW) : rawLeft;
-
-  ctx.fillStyle = shadowAlpha;
-  ctx.fillRect(destX + drawLeft, destY + 37, shadowW, 2);
-  ctx.fillStyle = shadowSoftAlpha;
-  ctx.fillRect(destX + drawLeft + 2, destY + 36, Math.max(4, shadowW - 4), 1);
-
+  // Zero baked flat foot shadows inside sprite strip (unified 42° world shadow pass handles shadows)
   for (let y = 0; y < grid.h; y += 1) {
     let x = 0;
     while (x < grid.w) {
@@ -2425,17 +2494,15 @@ export class PitchSpriteSheetCache {
         ctx.imageSmoothingEnabled = false;
         ctx.clearRect(0, 0, PITCH_SPRITE_STRIP_W, PITCH_SPRITE_STRIP_H);
         for (let f = 0; f < frameGrids.length; f += 1) {
-          const action = PITCH_SPRITE_FRAMES[f].action;
           const destX = f * PITCH_SPRITE_CELL_W;
           // Row 0: facing right; Row 1: pre-mirrored facing left
-          flushGridCellToStrip(ctx, frameGrids[f], destX, 0, false, action);
+          flushGridCellToStrip(ctx, frameGrids[f], destX, 0, false);
           flushGridCellToStrip(
             ctx,
             frameGrids[f],
             destX,
             PITCH_SPRITE_CELL_H,
             true,
-            action,
           );
         }
       }
@@ -2518,7 +2585,7 @@ export function drawBakedPitchSpriteFrame(
 }
 
 // ============================================================================
-// 7. Speed-Aware Sprite Frame Resolver (2x <= 12Hz, 4x <= 10Hz)
+// 7. Speed-Aware Sprite Frame Resolver (spinPhase / dribbleTouchPhase Sync)
 // ============================================================================
 
 export interface ResolvedAgentSpriteFrame {
@@ -2538,8 +2605,10 @@ export function resolveAgentSpriteFrame(
   > & {
     readonly vx?: number;
     readonly vy?: number;
+    readonly dribbleTouchPhase?: number;
   },
   speedMult: 1 | 2 | 4 = 1,
+  activeSkillMove?: Pick<ActiveSkillMoveState, 'spinPhase' | 'stage' | 'progress'> | null,
 ): ResolvedAgentSpriteFrame {
   const action: PitchSpriteAction = Object.prototype.hasOwnProperty.call(
     PITCH_SPRITE_ACTION_SPECS,
@@ -2565,11 +2634,77 @@ export function resolveAgentSpriteFrame(
     };
   }
 
-  if (action === 'pass_kick' || action === 'power_kick') {
-    // One-shot backswing (f6) -> impact follow-through (f7)
+  // Skill spin synced 1:1 to activeSkillMove.spinPhase (0..3) when active
+  if (action === 'skill_spin' && activeSkillMove) {
+    const localFrame = Math.max(
+      0,
+      Math.min(spec.frameCount - 1, Math.floor(activeSkillMove.spinPhase)),
+    );
+    const f = spec.frames[localFrame];
+    return {
+      action,
+      frameIndex: f.frameIndex,
+      localFrame,
+      row,
+      headAnchor: f.headAnchor,
+      headView: f.headView,
+      effectiveHz: Math.min(spec.baseHz * speedMult, maxVisualHz),
+    };
+  }
+
+  // Skill feint synced to 3-beat stage (setup/fake -> counter burst)
+  if (action === 'skill_feint') {
+    const localFrame = activeSkillMove
+      ? activeSkillMove.stage === 'setup' || activeSkillMove.progress < 0.48
+        ? 0
+        : 1
+      : timer < 0.24
+        ? 0
+        : 1;
+    const f = spec.frames[localFrame];
+    return {
+      action,
+      frameIndex: f.frameIndex,
+      localFrame,
+      row,
+      headAnchor: f.headAnchor,
+      headView: f.headView,
+      effectiveHz: Math.min(spec.baseHz * speedMult, maxVisualHz),
+    };
+  }
+
+  // 3-frame power kick vs 2-frame pass kick
+  if (action === 'power_kick') {
     const effectiveHz = Math.min(spec.baseHz * speedMult, maxVisualHz);
-    const kickSplit = action === 'pass_kick' ? 0.12 : 0.16;
-    const localFrame = timer < kickSplit ? 0 : 1;
+    const localFrame = timer < 0.09 ? 0 : timer < 0.19 ? 1 : 2;
+    const f = spec.frames[localFrame];
+    return {
+      action,
+      frameIndex: f.frameIndex,
+      localFrame,
+      row,
+      headAnchor: f.headAnchor,
+      headView: f.headView,
+      effectiveHz,
+    };
+  }
+
+  if (
+    action === 'pass_kick' ||
+    action === 'slide_tackle' ||
+    action === 'header_jump' ||
+    action === 'gk_dive'
+  ) {
+    const effectiveHz = Math.min(spec.baseHz * speedMult, maxVisualHz);
+    const split =
+      action === 'pass_kick'
+        ? 0.11
+        : action === 'slide_tackle'
+          ? 0.09
+          : action === 'gk_dive'
+            ? 0.11
+            : 0.12;
+    const localFrame = timer < split ? 0 : 1;
     const f = spec.frames[localFrame];
     return {
       action,
@@ -2608,8 +2743,21 @@ export function resolveAgentSpriteFrame(
             ? 0.75 + Math.min(0.35, moveSpeed * 2.0)
             : 1.0;
   const effectiveHz = Math.min(spec.baseHz * speedScale * speedMult, maxVisualHz);
-  const framesPerTimerUnit = effectiveHz / Math.max(0.001, simTimerRate * speedMult);
-  const localFrame = Math.floor(timer * framesPerTimerUnit) % spec.frameCount;
+
+  // Sync dribble_run touch rhythm at 1x when dribbleTouchPhase is supplied
+  let localFrame: number;
+  if (
+    action === 'dribble_run' &&
+    speedMult === 1 &&
+    agent.dribbleTouchPhase !== undefined
+  ) {
+    const wrapped = ((agent.dribbleTouchPhase % 1) + 1) % 1;
+    localFrame = Math.floor(wrapped * spec.frameCount) % spec.frameCount;
+  } else {
+    const framesPerTimerUnit =
+      effectiveHz / Math.max(0.001, simTimerRate * speedMult);
+    localFrame = Math.floor(timer * framesPerTimerUnit) % spec.frameCount;
+  }
   const f = spec.frames[localFrame];
 
   return {
@@ -2663,7 +2811,6 @@ export function drawPitchFootIndicator(
 
   ctx.save();
 
-  // 1) Semi-transparent team color base ellipse
   ctx.strokeStyle = hexToRgba(
     isGk ? '#facc15' : teamColor,
     isCarrier ? 0.85 : 0.48,
@@ -2673,7 +2820,6 @@ export function drawPitchFootIndicator(
   ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
   ctx.stroke();
 
-  // 2) Offensive focal point breathing double gold halo ring
   if (!isGk && isFocalPoint) {
     const pulse = 0.5 + 0.5 * Math.sin(pulsePhase * 4.2);
     const outerRx = rx * (1.28 + pulse * 0.11);
@@ -2691,7 +2837,6 @@ export function drawPitchFootIndicator(
     ctx.stroke();
   }
 
-  // 3) Ball carrier double ring + directional chevron
   if (isCarrier) {
     ctx.strokeStyle = 'rgba(248, 250, 252, 0.90)';
     ctx.lineWidth = 1.4;
@@ -2722,7 +2867,6 @@ export function drawPitchFootIndicator(
     ctx.fill();
   }
 
-  // 4) Low stamina mini gauge arc (< 65%)
   if (!isGk && staminaPct < 65) {
     const frac = Math.max(0.15, Math.min(1, staminaPct / 100));
     ctx.strokeStyle =
@@ -2749,7 +2893,7 @@ export function drawPitchFootIndicator(
 }
 
 // ============================================================================
-// 9. Fixed-Size 48-Slot FX Ring Buffer (All 12 Active Cues + Field FX)
+// 9. Fixed-Size 48-Slot FX Ring Buffer (No Blurry Box Ghosts; 12 Active Cues)
 // ============================================================================
 
 export type ActivePitchFxCueId = Exclude<PitchFxCueId, 'none'>;
@@ -2760,7 +2904,6 @@ export type PitchFxKind = ActivePitchFxCueId | PitchFieldFxKind;
 
 export type PitchFxDrawShape =
   | 'dust'
-  | 'ghost'
   | 'arc'
   | 'flash'
   | 'ribbon'
@@ -2791,44 +2934,44 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     kind: 'spin_dust',
     shape: 'dust',
     defaultColor: '#e2e8f0',
-    defaultTtl: 0.44,
-    baseSize: 2.9,
-    burstCount: 5,
-    baseSpeed: 0.062,
+    defaultTtl: 0.42,
+    baseSize: 2.6,
+    burstCount: 4,
+    baseSpeed: 0.058,
     drag: 3.2,
     gravityZ: 0.4,
   },
   feint_ghost: {
     kind: 'feint_ghost',
-    shape: 'ghost',
-    defaultColor: '#93c5fd',
-    defaultTtl: 0.34,
-    baseSize: 5.5,
+    shape: 'streak',
+    defaultColor: '#7dd3fc',
+    defaultTtl: 0.28,
+    baseSize: 2.2,
     burstCount: 2,
-    baseSpeed: 0.02,
-    drag: 1.8,
+    baseSpeed: 0.025,
+    drag: 2.4,
     gravityZ: 0,
   },
   flick_arc: {
     kind: 'flick_arc',
     shape: 'arc',
     defaultColor: '#fde047',
-    defaultTtl: 0.46,
-    baseSize: 4.2,
-    burstCount: 5,
-    baseSpeed: 0.07,
-    drag: 1.6,
+    defaultTtl: 0.40,
+    baseSize: 3.0,
+    burstCount: 4,
+    baseSpeed: 0.062,
+    drag: 1.8,
     gravityZ: 1.2,
   },
   nutmeg_flash: {
     kind: 'nutmeg_flash',
     shape: 'flash',
     defaultColor: '#f472b6',
-    defaultTtl: 0.32,
-    baseSize: 5.2,
-    burstCount: 5,
-    baseSpeed: 0.082,
-    drag: 2.5,
+    defaultTtl: 0.26,
+    baseSize: 3.6,
+    burstCount: 3,
+    baseSpeed: 0.072,
+    drag: 2.8,
     gravityZ: 0,
   },
   curve_ribbon: {
@@ -3060,7 +3203,7 @@ export class PitchFxPool {
       const spread = (i / Math.max(1, spawnCount)) * Math.PI * 2;
       const jitter = (this.nextUnitRng() - 0.5) * 0.55;
       const dirAngle =
-        spec.shape === 'skid' || spec.shape === 'streak' || spec.shape === 'ghost'
+        spec.shape === 'skid' || spec.shape === 'streak'
           ? baseAngle + jitter * 0.35
           : baseAngle + spread + jitter;
       const spd = spec.baseSpeed * (0.75 + this.nextUnitRng() * 0.5);
@@ -3133,7 +3276,7 @@ export class PitchFxPool {
       const py = Math.round(pos.y);
       const sz = Math.max(1, Math.round(p.size * scale));
 
-      ctx.globalAlpha = Math.min(1, life * 0.94);
+      ctx.globalAlpha = Math.min(1, life * 0.90);
       ctx.fillStyle = p.color;
       ctx.strokeStyle = p.color;
 
@@ -3145,13 +3288,6 @@ export class PitchFxPool {
           ctx.moveTo(px - Math.cos(p.angle) * len, py - Math.sin(p.angle) * len);
           ctx.lineTo(px + Math.cos(p.angle) * len, py + Math.sin(p.angle) * len);
           ctx.stroke();
-          break;
-        }
-        case 'ghost': {
-          const w = Math.max(3, Math.round(sz * 0.8));
-          const h = Math.max(5, Math.round(sz * 1.5));
-          ctx.globalAlpha = life * 0.45;
-          ctx.fillRect(px - Math.floor(w / 2), py - h, w, h);
           break;
         }
         case 'shock':
@@ -3208,13 +3344,13 @@ export function getAllSupportedPitchFxKinds(): readonly PitchFxKind[] {
 }
 
 // ============================================================================
-// 10. Prebaked 12x12 Rotating Classic Pixel Football (48x12 4-Frame Strip)
+// 10. Prebaked 14x14 Rotating 4-Tone Hue-Shifted Football (56x14 4-Frame Strip)
 // ============================================================================
 
-export const PITCH_BALL_CELL_SIZE = 12;
+export const PITCH_BALL_CELL_SIZE = 14;
 export const PITCH_BALL_FRAME_COUNT = 4;
-export const PITCH_BALL_STRIP_W = PITCH_BALL_CELL_SIZE * PITCH_BALL_FRAME_COUNT; // 48
-export const PITCH_BALL_STRIP_H = PITCH_BALL_CELL_SIZE; // 12
+export const PITCH_BALL_STRIP_W = PITCH_BALL_CELL_SIZE * PITCH_BALL_FRAME_COUNT; // 56
+export const PITCH_BALL_STRIP_H = PITCH_BALL_CELL_SIZE; // 14
 
 export interface BakedPixelBallStrip {
   readonly canvas: PitchSpriteStripCanvas | null;
@@ -3223,74 +3359,81 @@ export interface BakedPixelBallStrip {
 }
 
 export function bakePixelBallFrameGrid(frameIndex: number): PixelGrid {
-  const f = ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) % PITCH_BALL_FRAME_COUNT;
+  const f =
+    ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) %
+    PITCH_BALL_FRAME_COUNT;
   const g = new PixelGrid(PITCH_BALL_CELL_SIZE, PITCH_BALL_CELL_SIZE);
 
-  // Crisp 10x10 spherical base inside 12x12 leaving room for 1px #141016 outline on 0..11
+  // 12x12 sphere core on [1..12] leaving 1px #141016 outline on [0..13]
+  const rimHighlight = '#fffdf2';
   const base = '#f8fafc';
-  const shadeLight = '#cbd5e1';
-  const shadeDeep = '#94a3b8';
-  const panel = '#1e293b';
-  const seam = '#475569';
+  const coolMid = '#c7d2e4';
+  const coolDeep = '#8b9bb8';
+  const panel = '#1c2033';
+  const seam = '#4e5d78';
 
-  g.span(1, 4, 7, base);
-  g.span(2, 3, 8, base);
-  g.span(3, 2, 9, base);
-  for (let y = 4; y <= 7; y += 1) {
-    g.span(y, 1, 10, base);
+  g.span(1, 5, 8, base);
+  g.span(2, 3, 10, base);
+  g.span(3, 2, 11, base);
+  g.span(4, 2, 11, base);
+  for (let y = 5; y <= 8; y += 1) {
+    g.span(y, 1, 12, base);
   }
-  g.span(8, 2, 9, base);
-  g.span(9, 3, 8, base);
-  g.span(10, 4, 7, shadeDeep);
+  g.span(9, 2, 11, base);
+  g.span(10, 2, 11, coolMid);
+  g.span(11, 3, 10, coolMid);
+  g.span(12, 5, 8, coolDeep);
 
-  // Lower-right cel shading
-  g.span(7, 9, 10, shadeLight);
-  g.span(8, 7, 9, shadeLight);
-  g.span(9, 4, 8, shadeLight);
-  g.set(8, 9, shadeDeep);
-  g.set(9, 8, shadeDeep);
+  // 42° top-left warm rim highlight & lower-right cool crescent shading
+  g.span(2, 4, 6, rimHighlight);
+  g.span(3, 3, 5, rimHighlight);
+  g.span(8, 10, 12, coolMid);
+  g.span(9, 9, 11, coolMid);
+  g.span(10, 9, 11, coolDeep);
+  g.span(11, 7, 10, coolDeep);
 
-  // Rotating dark pentagon patches (4 distinct spin phases)
+  // Rotating pentagon panels across 4 crisp phases
   if (f === 0) {
-    g.fillRect(4, 4, 2, 2, panel);
-    g.set(5, 6, panel);
-    g.set(3, 5, seam);
-    g.set(6, 5, seam);
-    g.set(8, 3, panel);
-    g.set(9, 4, panel);
-    g.set(2, 8, seam);
-    g.span(9, 6, 7, panel);
+    g.fillRect(5, 5, 3, 2, panel);
+    g.set(6, 7, panel);
+    g.set(4, 6, seam);
+    g.set(8, 6, seam);
+    g.set(9, 3, panel);
+    g.set(10, 4, panel);
+    g.set(2, 8, panel);
+    g.set(3, 9, seam);
+    g.span(10, 6, 8, panel);
   } else if (f === 1) {
-    g.fillRect(6, 4, 2, 2, panel);
-    g.set(6, 6, panel);
-    g.set(5, 5, seam);
-    g.set(8, 5, seam);
+    g.fillRect(7, 5, 3, 2, panel);
+    g.set(8, 7, panel);
+    g.set(6, 6, seam);
+    g.set(10, 6, seam);
     g.set(3, 3, panel);
     g.set(2, 4, panel);
-    g.set(8, 8, panel);
-    g.set(9, 7, seam);
-    g.span(9, 4, 5, panel);
+    g.set(9, 9, panel);
+    g.set(10, 8, seam);
+    g.span(10, 4, 6, panel);
   } else if (f === 2) {
-    g.span(2, 5, 6, panel);
-    g.span(3, 4, 6, panel);
-    g.span(4, 5, 6, seam);
-    g.fillRect(2, 6, 1, 2, panel);
-    g.fillRect(9, 6, 2, 1, panel);
+    g.span(2, 5, 7, panel);
+    g.span(3, 5, 8, panel);
+    g.span(4, 6, 7, seam);
+    g.fillRect(2, 6, 2, 2, panel);
+    g.fillRect(10, 6, 2, 2, panel);
     g.set(9, 7, seam);
-    g.span(9, 5, 6, panel);
-    g.set(5, 10, panel);
+    g.span(10, 5, 7, panel);
+    g.span(11, 6, 7, panel);
   } else {
-    g.fillRect(5, 6, 2, 2, panel);
-    g.span(8, 5, 6, panel);
-    g.set(4, 7, seam);
-    g.set(7, 7, seam);
-    g.span(1, 5, 6, panel);
-    g.set(5, 2, seam);
-    g.fillRect(2, 4, 1, 2, panel);
-    g.fillRect(9, 4, 1, 2, panel);
+    g.fillRect(5, 7, 3, 2, panel);
+    g.span(9, 5, 7, panel);
+    g.set(4, 8, seam);
+    g.set(8, 8, seam);
+    g.span(1, 5, 7, panel);
+    g.set(6, 2, seam);
+    g.fillRect(2, 4, 2, 2, panel);
+    g.fillRect(10, 4, 2, 2, panel);
   }
 
-  // Crisp upper-left specular highlight preserved cleanly on top
+  // Crisp top-left specular highlight preserved cleanly on top
   g.set(4, 2, '#ffffff');
   g.set(3, 3, '#ffffff');
   g.set(4, 3, '#ffffff');
@@ -3356,8 +3499,11 @@ export function drawBakedPixelBall(
   const f =
     ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) %
     PITCH_BALL_FRAME_COUNT;
-  // Scaled for 960x624 11v11 world pitch while keeping 1:1 isotropic aspect
-  const drawSize = Math.max(6, Math.round(PITCH_BALL_CELL_SIZE * 0.92 * pixelScale * (1 + bz * 0.34)));
+  // Scaled for 1280x624 11v11 world pitch while keeping 1:1 isotropic aspect
+  const drawSize = Math.max(
+    7,
+    Math.round(PITCH_BALL_CELL_SIZE * 0.84 * pixelScale * (1 + bz * 0.34)),
+  );
   const dx = Math.round(cx - drawSize * 0.5);
   const dy = Math.round(cy - drawSize * 0.5);
   ctx.imageSmoothingEnabled = false;

@@ -5,6 +5,23 @@
 
 ---
 
+## v12.29.0 — 등신대 고퀄 픽셀 아트(`44×52`) · 18종 동작 전면 개별 애니메이션 · 실루엣 잔상 & 개인기 궤적 · `1280×624` 경기장 멀티패스 조명 파이프라인
+
+> 롤백 태그 `stable-before-pixel-art-shader-v1229` (`fdbcdb5`) 원격 푸시 완료 · `v12.28.1` `1280×624`(`2.14:1` · 16줄 잔디 · FIFA `105×68m` · 2.5D 타원 센터서클) 및 수비 시선/대형/루즈볼/레지스타/UI 100% 보존 · `clubhouseCharacterSprites.ts` 28×36 치비 무변경 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · What's New 5탭) 100% 보존.
+
+- **1. 등신대 `44×52` 4톤 휴시프트 픽셀 리디자인 & 1,775명 외형 보존 (`src/engine/pitchPixelSprites.ts`, `.agent/skills/pixel-2d-football-sim/SKILL.md`)**:
+  - 기존 `36×40` 2등신 치비를 폐기하고 `44×52` 3.2~3.5등신(`cx = 22`, `footY = 47`) 운동선수 비율로 재설계(목·어깨/허리 테이퍼 상체·카라·가슴 엠블럼·등번호·상완/팔꿈치/전완/GK 패딩 장갑·허벅지/무릎/종아리/양말밴드/스터드 축구화).
+  - 42° 좌상단 광원 4톤 휴시프트(`hueShiftHighlight` 따뜻한 아이보리~`hueShiftMidShade`/`hueShiftDeepShade` 차가운 남보라), 선택적 내부 윤곽 + `#141016` 단일 외곽선 적용, `S/M/L` 신장(`L < M < S`) & 1,775명 DB 6피부·14헤어·8머리색·5눈매 100% 구분 유지, 스프라이트 내부 평면 바닥 그림자 제거.
+- **2. 18종 `PITCH_SPRITE_ACTIONS` 전면 개별 45프레임 스트립 (`1980×104`, `PITCH_ACTION_TO_BASE_POSE` 완전 제거)**:
+  - `idle`(2f) · `jog`(4f) · `sprint`(4f, 20° 전방 경사 킥백) · `dribble_run`(4f, `dribbleTouchPhase` 연동) · `shield_scan`(2f) · `jockey_defend`(2f) · `call_for_ball`(2f) · `pass_kick`(2f) · `power_kick`(3f) · `skill_spin`(4f, `spinPhase` 1:1 360° 4각도 회전) · `skill_feint`(2f, `setup`→`burst` 연동) · `skill_stepover`(2f) · `duel_clash`(2f) · `slide_tackle`(2f) · `header_jump`(2f) · `gk_ready`(2f) · `gk_dive`(2f) · `celebrate`(2f) 총 45프레임(우/좌 2행) 구축 및 `2x ≤ 12Hz`·`4x ≤ 10Hz` 캡 유지.
+- **3. 통일 실루엣 잔상 · `1x` 개인기 궤적 가이드 · `14×14` 회전 픽셀 축구공 (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**:
+  - `PitchFxPool`에서 흐릿한 사각 `'ghost'` 렌더 분기를 완전 제거해 `PitchMatch2D`의 `44×52` 실제 스프라이트 실루엣 잔상(개인기/폭발 스프린트, `2x` 감소/`4x` 생략)으로 일원화하고, `1x` 전용 `0.45초` 개인기 궤적 가이드(`S자` 엘라스티코 · 횡이동 라 크로케타 · 직선 알까기 · 포물선 솜브레로 · 회전 스핀 아크) 및 `14×14` 4프레임(`56×14`) 4톤 휴시프트 회전 축구공을 적용.
+- **4. `1280×624` 경기장 멀티패스 명암 & 조명 파이프라인 (`src/engine/pitchStadiumRenderer.ts` 신설, `PitchMatch2D.tsx`)**:
+  - 프리베이킹 `1280×624` 경기장 베이스(Bayer 4×4 오더드 디더링 잔디 마모 · 외곽 트랙 · 구단 컬러 LED 보드 · 홈/원정 덕아웃 · 코너 플래그), 월드 패스 42° 방향성 그림자/접촉 AO/공 높이 그림자, 2레이어 3D 골대(뒷그물 Y-Sorting 전 + 앞포스트 Y-Sorting 후 `goalRipple` 연동), `multiply` 비네트 + `screen` 4코너 조명탑 후처리(`4x` 자동 스킵, 언마운트 시 `dispose()`로 `width=0; height=0` 해제) 구현.
+- **5. 테스트 & 문서 동기화**: `pitchPixelSprites.test.ts` 전면 갱신, `pitchStadiumRenderer.test.ts` 신설, `v1228RealFootballAiAndCamera.test.ts` & `v12281PitchHotfix.test.ts` 최소 정합화, `patchNotes.ts`/`WhatsNewModal.tsx`(5탭 `v12.26.0 ~ v12.29.0`)/`SystemGuideModal.tsx`/`PROJECT_HANDOFF.md` 동기화.
+
+---
+
 ## v12.28.1 — 수비 시선·백라인 콤팩트니스 · 2.14:1 TV 피치 비율 · 루즈볼·레지스타·중계 UI 통합 핫픽스
 
 > 롤백 태그 `stable-before-pitch-hotfix-v12281` (`56c3bff`) 원격 푸시 완료 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `mandatoryLive2D` · 멀티플레이 `override` 격리 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · What's New 5탭) 100% 보존.

@@ -3,9 +3,11 @@ name: pixel-2d-football-sim
 description: >
   Project-specific engineering standard for Road To Treble's 2D pixel football simulation:
   tactical/utility AI, Reynolds steering, 2.5D Magnus ball physics, modular PlayerAppearance
-  pixel sprites (36x40 prebaked offscreen strips), TV broadcast look-ahead camera, 60fps Canvas 2D
-  caching, and strict matchEngine balance/test-guardrail preservation. Use whenever modifying or
-  extending pitchSimEngine, pitchTacticalAiEngine, pitchSkillBallPhysics, pitchPixelSprites,
+  athletic pixel sprites (44x52 prebaked offscreen strips, 18 dedicated animations, 4-tone
+  hue-shifted shading), 1280x624 multi-pass stadium shader compositor (pitchStadiumRenderer),
+  TV broadcast look-ahead camera, 60fps Canvas 2D caching, and strict matchEngine
+  balance/test-guardrail preservation. Use whenever modifying or extending pitchSimEngine,
+  pitchTacticalAiEngine, pitchSkillBallPhysics, pitchPixelSprites, pitchStadiumRenderer,
   pitchCameraEngine, PitchMatch2D, or LiveMatchBroadcast.
 ---
 
@@ -23,56 +25,62 @@ Companion discipline skills installed in this workspace:
 
 ---
 
-## 1. Pixel-Art Visual Consistency Rules (No Mixels & Chibi DNA Reuse)
+## 1. Pixel-Art Visual Consistency, Hue-Shifted Shading & Shader Lighting Rules
 
 1. **Crisp Nearest-Neighbor Only:**
-   - Set `ctx.imageSmoothingEnabled = false` on **every** offscreen baking canvas and display context whenever `'tv_pixel'` view mode is active (reset safely if toggling back to vector `'tactical'` mode).
+   - Set `ctx.imageSmoothingEnabled = false` on **every** offscreen baking canvas (sprites, ball, stadium base & lightmaps) and display context whenever `'wide_tv'` or `'action_zoom'` pixel broadcast mode is active (reset safely if toggling back to vector `'tactical'` mode).
    - Apply CSS `image-rendering: pixelated` on pixel-mode canvases; never apply non-integer CSS `zoom`.
 2. **Zero Mixels (Uniform Isotropic Pixel Grid):**
-   - All world pixel sprites (`pitchPixelSprites.ts`), `12×12` rotating pixel football (`48×12` 4-frame strip), and field FX share **one uniform logical pixel scale** (`camScale`, isotropic `scaleX === scaleY`).
+   - All world pixel sprites (`pitchPixelSprites.ts`), `14×14` rotating pixel football (`56×14` 4-frame strip), `1280×624` stadium layers (`pitchStadiumRenderer.ts`), and field FX share **one uniform logical pixel scale** (`camScale`, isotropic `scaleX === scaleY`).
    - Always snap world-projected sprite draw coordinates with `Math.round(dx)` and `Math.round(dy)`.
    - Never stretch sprites horizontally to match wide desktop canvas aspect ratios (`~2.64:1` at `lg+`); instead, let `camScale` widen/frame the pitch while keeping pixel density `1:1` across X and Y.
-3. **1px Contour Standard (`#141016`):**
-   - Exact outline color is `OUTLINE = '#141016'` (matching `src/engine/clubhouseCharacterSprites.ts` and `src/components/common/PixelManagerAvatar.tsx`).
-   - Build frames using horizontal `span()` scanline sculpting on an integer `PixelGrid` and apply **one single 4-connected `applyOuterOutline('#141016')` pass *after* compositing the body pose and the `headAnchor(x, y)` head**. Never outline body and head separately (causes neck seam cuts and double borders).
-4. **3-Tone Palettes, Height Tiers & Contrast Guard:**
-   - Reuse existing project appearance sources — never invent parallel appearance schemas:
-     - `PLAYER_SKIN_PALETTES` (6 skin tones), `PLAYER_HAIR_COLOR_PALETTES` (8 hair colors incl. `dyed_highlight`), `PLAYER_HAIR_STYLE_IDS` (14 styles), `PLAYER_EYE_STYLE_IDS` (5 styles), and `PLAYER_HEIGHT_PIXEL_METRICS` (`S=31px`, `M=34px`, `L=36px` crown-to-foot anchored at `footY=36`) from `src/types/appearance.ts`.
-     - `resolvePlayerAppearance(player)` and `getPlayerAppearanceVisualTokens(appearance)` from `src/engine/playerAppearanceEngine.ts`.
-     - `shadeHex(hex, factor)` / `mixHex` from `src/engine/clubhousePixelAtlas.ts`.
-     - `guardClubKitContrast(primary, secondary)` from `src/components/common/PixelManagerAvatar.tsx` plus clash-guarded away/GK palettes (`colorDistance < 85`).
-5. **Y-Depth Sorting:**
-   - In `'tv_pixel'` mode, sort all 22 players AND the ball (using ground `by` before Z-lift) in ascending foot-Y order every frame so foreground boots/legs cleanly occlude background torsos.
+3. **Athletic `44×52` Proportions (`cx = 22`, `footY = 47`) & 1px Contour (`#141016`):**
+   - Keep `clubhouseCharacterSprites.ts` (`28×36` chibi) completely untouched. Pitch athletes use `44×52` logical cells (~3.2–3.5 heads tall) with sculpted head/neck/shoulders, V-tapered torso, and separated upper-arm/forearm & thigh/knee/calf/boot joints.
+   - Exact outer contour color is `OUTLINE = '#141016'`. Build frames on `PixelGrid(44, 52)` with selective dark internal limb-overlap seams and apply **one single 4-connected `applyOuterOutline('#141016')` pass *after* compositing body + head**. Never bake flat horizontal foot shadows inside sprite cells (handled by the unified 42° shadow pass).
+4. **4-Tone Hue-Shifted Shading & Unified 42° Top-Left Key Light:**
+   - Avoid muddy gray shade multiplication; construct 4-tone hue-shifted ramps for kits, skin, hair, and the `14×14` ball:
+     - **Rim Highlight:** brightened and hue-shifted toward warm ivory/yellow (`#fff7d6`) along 42° top-left edges.
+     - **Base Main:** club/appearance main albedo.
+     - **Mid Shade:** darkened and shifted toward cool indigo (`#201c4a`) on lower-right limbs and far limbs.
+     - **Deep Cool Shade:** deep navy-violet (`#151332`) for torso creases, neck undercuts, and selective internal limb borders.
+   - Reuse 100% of existing appearance data (`resolvePlayerAppearance` / `getPlayerAppearanceVisualTokens`, `S/M/L` `topY` ordering `L < M < S` anchored at `footY = 47`, 6 skin tones, 14 hairstyles, 8 hair colors, 5 eye styles, `guardClubKitContrast`, GK clash guard `< 85`).
+5. **Canvas 2D Multi-Pass Stadium Shading, Bayer Dithering & 2-Layer 3D Goals (`pitchStadiumRenderer.ts`):**
+   - **Bayer 4×4 Ordered Dithering (`BAYER_4X4`):** Render deterministic crisp pixel turf wear around goalmouths, penalty spots, center spot, and touchlines without soft muddy gradients.
+   - **Prebaked `1280×624` Static Base (`1200×560` turf, 16 mowed stripes, `2.14:1` FIFA `105×68m` ratios):** Includes outer apron, LED ad boards, home/away technical areas & dugouts, elliptical center circle/D-arcs, and wind-swept corner flags.
+   - **Unified 42° Cast Shadows + Contact AO Pass:** Draw goal shadows, height/pose-aware 42° player cast shadows + tight foot contact AO ellipses (`rgba(8,16,12,0.42)`), and height-coupled Z-offset ball shadows on the turf before Y-Sorting.
+   - **2-Layer 3D Pixel Goals:** Split rendering into `drawPixelGoalsBackLayer` (recess + rear net + ripple, drawn *before* Y-Sort) and `drawPixelGoalsFrontLayer` (front posts + crossbar + overhang, drawn *after* Y-Sort) so players/balls physically enter inside the net.
+   - **Prebaked Multi-Pass Lighting Compositor:** Apply prebaked `1280×624` `multiply` edge/stand shading vignette + `screen` 4-corner floodlight glow cones (themed for `'none'`, `'cup_final'`, `'ucl_final'`, and `isBigMatch`; skipped at `4x` speed).
+6. **Y-Depth Sorting:**
+   - In `'wide_tv'` and `'action_zoom'` modes, sort all 22 players AND the ball (using ground `by` before Z-lift) in ascending foot-Y order every frame so foreground boots/legs cleanly occlude background torsos.
 
 ---
 
-## 2. 60fps Offscreen Prebaking & Speed-Tier Rules
+## 2. 60fps Offscreen Prebaking, 18 Dedicated Animations & Speed-Tier Rules
 
-1. **Single-Strip Offscreen Prebaking (`612×80` per player, plus `48×12` ball strip) & 18-State Action Contract:**
-   - Bake each match player **once** on appearance/kit init into a single `612×80` offscreen `HTMLCanvasElement` strip (17 base frames × `36×40` cells, `cx = 18`, `footY = 36`; Row `0`: right, Row `1`: pre-mirrored left -> zero runtime `ctx.scale(-1, 1)` overhead).
-   - **18-State Action Contract (`PITCH_SPRITE_ACTIONS`):** `idle`, `jog`, `sprint`, `dribble_run`, `shield_scan`, `jockey_defend`, `call_for_ball`, `pass_kick`, `power_kick`, `skill_spin`, `skill_feint`, `skill_stepover`, `duel_clash`, `slide_tackle`, `header_jump`, `gk_ready`, `gk_dive`, `celebrate`.
-   - In `v12.28.0`, all 18 actions map cleanly via `PITCH_ACTION_TO_BASE_POSE` onto the 17-frame `612×80` strip with differentiated `effectiveHz` / stride cadence (readying a clean seam for `v12.29.0` full proportions/art redesign).
-   - Prebake the classic `12×12` 4-frame rotating pixel football once into a `48×12` offscreen strip (`bakePixelBallStrip`).
-   - All 8 skill moves, 8+1 shot styles, and physical body-clash duels map cleanly onto the 18-state contract paired with `fxCue`, `ball.spinZ/spinY/wobbleAmp/z`, and `activeCallout` metadata (zero per-frame `PixelGrid` allocations).
+1. **Single-Strip Offscreen Prebaking (`1980×104` per player, plus `56×14` ball strip) & 18 Dedicated Action Ranges:**
+   - Bake each match player **once** on appearance/kit init into a single `1980×104` offscreen `HTMLCanvasElement` strip (`45` dedicated frames × `44×52` cells, `cx = 22`, `footY = 47`; Row `0`: right, Row `1`: pre-mirrored left -> zero runtime `ctx.scale(-1, 1)` transform overhead).
+   - **18 Disjoint Dedicated Actions (`PITCH_SPRITE_ACTIONS`, ZERO shared base-pose reuse):**
+     - `idle` (2f: `0..1`), `jog` (4f: `2..5`), `sprint` (4f: `6..9`, 20° forward lean), `dribble_run` (4f: `10..13`, low COG + ball-touch sync via `dribbleTouchPhase`), `shield_scan` (2f: `14..15`, arm-bar shield + scan), `jockey_defend` (2f: `16..17`, low wide crouch), `call_for_ball` (2f: `18..19`, pointing off-ball call), `pass_kick` (2f: `20..21`), `power_kick` (3f: `22..24`), `skill_spin` (4f: `25..28`, 4-angle `side → back → side_left → front` synced to `activeSkillMove.spinPhase`), `skill_feint` (2f: `29..30`, drop → counter burst), `skill_stepover` (2f: `31..32`, alternating leg sweep), `duel_clash` (2f: `33..34`), `slide_tackle` (2f: `35..36`), `header_jump` (2f: `37..38`, airborne), `gk_ready` (2f: `39..40`), `gk_dive` (2f: `41..42`, launch → horizontal stretch), `celebrate` (2f: `43..44`, front roar → victory spread).
+   - Prebake the `14×14` 4-frame rotating pixel football (4-tone spherical hue-shift + pentagon panels + `#141016` outline) into a `56×14` offscreen strip (`bakePixelBallStrip`).
 2. **Live-Substitution Cache Key Invariant:**
    - Key sprite caches strictly by `${playerId}|${kitPrimary}|${kitSecondary}|${isGk}` — **NEVER** by static lineup slot index (`0..10`).
    - Reason: `syncPitchSimConfig` hot-swaps `agent.profile.playerId` in place during 2nd-half live substitutions without changing `simSessionKey`.
 3. **Lifecycle Disposal:**
-   - On `PitchMatch2D` unmount or session teardown, explicitly release every offscreen canvas (`canvas.width = 0; canvas.height = 0`) and clear `Map` caches (matching `pitchCacheCanvas` / `worldPitchCacheCanvas` cleanup).
-4. **Fixed-Size FX Ring Buffer:**
-   - Preallocate a bounded ring buffer (`max <= 48` particles) and bounded silhouette ghost slots (`12` slots, single `36×40` scratch tint canvas) for grass dust, skid marks, sparks, and skill/curler afterimages — zero per-frame array/object churn.
-5. **1x / 2x / 4x Speed Eye-Comfort, World Scale (`960×624`), 3-Mode Camera & Hit-Stop Isolation:**
-   - **11v11 Logical World (`960×624`, `880×560` turf + `40/32` apron padding):** Player height sits at `~6.5–7.2%` of turf height (`PLAYER_SPRITE_SCALE_MULT = 1.12` on `34px` M-tier over `560px` turf).
+   - On `PitchMatch2D` unmount or session teardown, explicitly release every offscreen canvas (`canvas.width = 0; canvas.height = 0`) across `spriteCache.dispose()`, `pixelBallStrip.dispose()`, `stadiumRenderer.dispose()`, `tintScratchCanvas`, and `pitchCacheCanvas`.
+4. **Fixed-Size FX Ring Buffer, `44×52` Silhouette Afterimages & `1x` Skill Guides:**
+   - Preallocate a bounded `48`-slot `PitchFxPool` (all 12 active `PITCH_FX_CUE_IDS` + `skid_mark`/`dust_burst`; no blurry rectangle `ghost` boxes) plus a `12`-slot `44×52` `source-in` silhouette afterimage buffer (`tintScratchCanvas` `44×52`) and restrained `1x`-only `0.45s` ground skill trajectory guides.
+5. **1x / 2x / 4x Speed Eye-Comfort, World Scale (`1280×624`), 3-Mode Camera & Hit-Stop Isolation:**
+   - **11v11 Logical World (`1280×624`, `1200×560` turf = `2.14:1` + `40/32` apron padding):** `PLAYER_SPRITE_SCALE_MULT = 0.98` renders `S/M/L` players at `~37–43` world px (`6.8–7.6%` of `560px` turf height) with zero crowding.
    - **3-Mode Broadcast Toggle (`wide_tv` default · `action_zoom` · `tactical`):**
-     - `wide_tv` (default): `camScale` `1.42–1.52` (`1x`), widening to `1.30` on `long_switch`, tightening gently to `~1.68` (`<= 1.74`) on box/skill/set-piece actions.
-     - `action_zoom`: `camScale` `1.95–2.10` (capped `<= 2.20`, eliminating over-zoom), `1.74` on `long_switch`.
+     - `wide_tv` (default): `camScale` `1.16` (`1x`), `1.02` (`long_switch`), `1.28` (`isBoxAction`), `1.10` (`2x`), `1.06` (`4x`).
+     - `action_zoom`: `camScale` `1.64` (`1x`), `1.48` (`long_switch`), `1.72` (`isBoxAction`), `1.56` (`2x`), `1.42` (`4x`).
      - `tactical`: full-pitch 22-disc classic view.
    - Keep Glenn Fiedler's fixed-timestep simulation (`FIXED_DT = 1/60`, `safetySteps < 20`) completely invariant across `1x`, `2x`, and `4x`.
    - **`1x` Render-Only Impact Hit-Stop (`35–55ms`) & Visual Skill Slow-Mo (`0.86x`):** Only modulate `frameDelta` accumulation at `1x` pixel views during heavy impacts (`hitStopRemaining`) or `activeSkillMove`/`shot_flight` (`0.86x` visual pace). Never alter `stepPitchSim` ticks at `2x`/`4x`.
    - Throttle **visual FX only** by `curSpeed`:
-     - `1x`: Native animation cadence, hit-stop, pixel FX, silhouette ghosts, shot vignette, trauma shake active.
-     - `2x`: 50% particle spawn rate, 50% shake trauma, no hit-stop, tighter camera `followRate` (`10.5`), sprite stride cadence capped at `<= 12 Hz`.
-     - `4x`: Skip dust particles, skid marks, afterimages, shot radial vignette, hit-stop, and camera shake; widen `camScale` slightly (`1.32` in `wide_tv`, `1.68` in `action_zoom`) with fast follow (`14.0`); cap visual stride cadence at `<= 10 Hz`.
+     - `1x`: Native animation cadence, hit-stop, pixel FX, skill trajectory guides, `44×52` silhouette ghosts, full shadows & lightmap compositor, shot vignette, trauma shake active.
+     - `2x`: 50% particle spawn rate, reduced silhouette ghosts & lightmap screen intensity, 50% shake trauma, no hit-stop or skill guides, tighter camera `followRate` (`10.5`), sprite stride cadence capped at `<= 12 Hz`.
+     - `4x`: Skip dust particles, skid marks, afterimages, skill guides, directional cast shadows, lightmap compositor, shot radial vignette, hit-stop, and camera shake; widen `camScale` (`1.06` in `wide_tv`, `1.42` in `action_zoom`) with fast follow (`14.0`); cap visual stride cadence at `<= 10 Hz`.
 
 ---
 

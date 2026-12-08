@@ -476,11 +476,11 @@ describe('v12.28.1 Pitch & Engine Hotfix Verification', () => {
     expect(pitchMatch2dSrc).toContain('agent.profile.isFocalPoint');
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
 
-    expect(CURRENT_APP_VERSION).toBe('v12.28.1');
-    expect(PATCH_NOTES[0].version).toBe('v12.28.1');
+    expect(PATCH_NOTES.some((e) => e.version === 'v12.28.1')).toBe(true);
+    expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain('v12.28.1');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);
 
     const latestNoteText = JSON.stringify(PATCH_NOTES[0]);
     expect(/\bAI\b|봇|컴퓨터/.test(latestNoteText)).toBe(false);

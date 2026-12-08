@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.25.0 ~ v12.28.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.26.0 ~ v12.29.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12281' | 'v12280' | 'v12270' | 'v12260' | 'v12250';
+type WhatsNewTabId = 'v12290' | 'v12281' | 'v12280' | 'v12270' | 'v12260';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12290', label: '44×52 등신대 도트·18동작·경기장 조명', badge: '12.29.0' },
   { id: 'v12281', label: '수비 시선·2.14:1 피치·루즈볼 핫픽스', badge: '12.28.1' },
   { id: 'v12280', label: '실축 지공·광각 TV·3박자 개인기', badge: '12.28.0' },
   { id: 'v12270', label: '2D 액션·타격감·몸싸움 경합 대수술', badge: '12.27.0' },
   { id: 'v12260', label: '2D 도트 중계 & TV 줌인 카메라', badge: '12.26.0' },
-  { id: 'v12250', label: '5대 리그 고유 외형 1,775명 완성', badge: '12.25.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12281');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12290');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12290' && (
+            <UpdateSheet
+              version="v12.29.0"
+              isLatest
+              headline="등신대 고퀄 픽셀 아트(44×52) · 18종 동작 전면 개별 애니메이션 · 실루엣 잔상 & 개인기 궤적 · 1280×624 경기장 멀티패스 조명"
+              sections={[
+                {
+                  title: '44×52 등신대 픽셀 · 18종 45프레임 전용 애니메이션 & 14×14 회전 공',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">3.2~3.5등신 44×52 &amp; 4톤 휴시프트 명암</strong>: 42° 좌상단 광원 휴시프트와 관절이 꺾이는 팔/다리·GK 패딩 장갑으로 재설계하고 1,775명 외형(<code className="text-sky-300">S/M/L</code>·6피부·14헤어·5눈매)을 완비했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">18종 전면 개별 45프레임(1980×104) · 실루엣 잔상 &amp; 개인기 궤적</strong>: 임시 공유 포즈를 제거해 조깅/전력질주/드리블/등지기 스캔/수비 조키/패스 요구/3단 슛/360° 스핀이 뚜렷이 구별되며, <code className="text-amber-300">14×14</code> 회전 축구공·통합 실루엣 잔상·<code className="text-sky-300">1x</code> 개인기 궤적 가이드를 적용했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '1280×624 경기장 멀티패스 조명 · Bayer 4×4 잔디 마모 & 2레이어 골대',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">Bayer 4×4 잔디 마모 &amp; 42° 방향성 그림자</strong>: 골문 앞/스팟/터치라인의 잔디 흙 마모, LED 보드·덕아웃·코너 플래그를 프리베이킹하고 접촉 AO + 42° 방향성 캐스트 그림자 + 공 높이 그림자를 통일 합성합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">2레이어 입체 골대 &amp; multiply/screen 조명탑</strong>: 뒷그물과 앞포스트 사이에 Y-Sorting 선수를 배치해 골문 안 가림을 자연스럽게 구현하고, 주간 햇빛/결승전 4코너 조명탑 파이프라인과 <code className="text-emerald-300">4x</code> 자동 경량화를 지원합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12281' && (
             <UpdateSheet
               version="v12.28.1"
-              isLatest
               headline="수비 시선·백라인 콤팩트니스 · 2.14:1 TV 피치 비율 · 루즈볼·레지스타·중계 UI 통합 핫픽스"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 1,775명+ 고유 외형을 계승한 <strong className="text-white">36×40 9포즈 15프레임 도트 스프라이트</strong>(<code className="text-emerald-300">540×80</code> 프리베이킹)와 48슬롯 FX 풀을 라이브 교체 안전 캐시로 연동했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12250' && (
-            <UpdateSheet
-              version="v12.25.0"
-              headline="전 선수 고유 외형 2차 확장 (분데스 · 세리에 · 리그1 849명 → 총 1,775명) & 신장 경계값 교정"
-              sections={[
-                {
-                  title: '분데스리가 · 세리에A · 리그1 849명 추가 & 5대 리그 1,775명 완성',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">분데스리가(270) · 세리에A(332) · 리그1(247)</strong> 56개 구단 <strong className="text-white">849명</strong>의 실물 기반 외형을 추가해, 1차(EPL·라리가·UCL·레전드) 포함 <strong className="text-amber-300">총 1,775명</strong>(5대 리그 OVR 78+ 100%)을 완성했습니다.
-                      </p>
-                      <p>
-                        • <code className="text-emerald-300">activePlayers.json</code> DB 기준 6개 파일 중복·고아 0건·리그 100% 일치 검증을 완료했으며 미등록 유스·로테이션은 결정적 폴백을 유지합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '1차 신장 경계값 3건 정밀 교정 & 치비 즉시 반영',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-white">라민 야말</strong>(<code className="text-emerald-300">S→M</code> · 180cm), <strong className="text-white">루니 바르다지</strong>(<code className="text-amber-300">M→S</code> · 173cm), <strong className="text-white">아유브 부아디</strong>(<code className="text-sky-300">M→L</code> · 186cm) 신장 구분을 실제 프로필에 맞춰 교정했습니다.
-                      </p>
-                      <p>
-                        • 5대 리그 대표 스타와 클럽하우스·20초 드릴·매치데이 터널 치비 높이가 즉시 정합화되었습니다.
                       </p>
                     </>
                   ),

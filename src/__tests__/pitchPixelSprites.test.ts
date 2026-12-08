@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FORMATIONS } from '../data/formations';
 import { calculateChemistry } from '../engine/chemistryEngine';
 import { ALL_PLAYERS } from '../engine/dataLoader';
+import * as pitchPixelSpritesModule from '../engine/pitchPixelSprites';
 import {
   bakePitchPlayerAllFrameGrids,
   bakePitchPlayerFrameGrid,
@@ -13,6 +14,9 @@ import {
   drawPitchFootIndicator,
   getAllSupportedPitchFxKinds,
   hashPixelGrid,
+  hueShiftDeepShade,
+  hueShiftHighlight,
+  hueShiftMidShade,
   makePitchSpriteCacheKey,
   MAX_PITCH_FX_SLOTS,
   PITCH_BALL_CELL_SIZE,
@@ -21,10 +25,10 @@ import {
   PITCH_BALL_STRIP_W,
   PITCH_FIELD_FX_KINDS,
   PITCH_FX_VISUAL_REGISTRY,
-  PITCH_ACTION_TO_BASE_POSE,
   PITCH_SPRITE_ACTION_SPECS,
   PITCH_SPRITE_CELL_H,
   PITCH_SPRITE_CELL_W,
+  PITCH_SPRITE_CENTER_X,
   PITCH_SPRITE_FOOT_Y,
   PITCH_SPRITE_FRAME_COUNT,
   PITCH_SPRITE_FRAMES,
@@ -48,12 +52,16 @@ import {
   PITCH_FX_CUE_IDS,
   PITCH_SPRITE_ACTIONS,
   type PitchShotStyleId,
+  type PitchSpriteAction,
 } from '../engine/pitchSimTypes';
 import { resolvePlayerAppearance } from '../engine/playerAppearanceEngine';
 import {
   makePlayerAppearance,
+  PLAYER_EYE_STYLE_IDS,
+  PLAYER_HAIR_COLOR_IDS,
   PLAYER_HAIR_STYLE_IDS,
   PLAYER_HEIGHT_TIERS,
+  PLAYER_SKIN_TONES,
   type PlayerAppearance,
 } from '../types/appearance';
 import type { Player } from '../types/player';
@@ -142,53 +150,67 @@ function makeTestPlayersForPitch(offset = 0): Player[] {
   });
 }
 
-describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
-  it('1. 10-pose x 17-frame specification table & 18-action mapping bounds are complete and contiguous', () => {
+describe('v12.29.0 Athletic 44x52 18-Action Pixel Sprites, 14x14 Ball & Unified FX Pool', () => {
+  it('1. 44x52 x 45-frame specification covers all 18 actions with strictly disjoint ranges (no shared base pose)', () => {
+    expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     expect(PITCH_SPRITE_ACTIONS).toHaveLength(18);
-    expect(PITCH_SPRITE_CELL_W).toBe(36);
-    expect(PITCH_SPRITE_CELL_H).toBe(40);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(17);
-    expect(PITCH_SPRITE_STRIP_W).toBe(612);
-    expect(PITCH_SPRITE_STRIP_H).toBe(80);
+    expect(PITCH_SPRITE_CELL_W).toBe(44);
+    expect(PITCH_SPRITE_CELL_H).toBe(52);
+    expect(PITCH_SPRITE_CENTER_X).toBe(22);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(47);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(45);
+    expect(PITCH_SPRITE_STRIP_W).toBe(1980);
+    expect(PITCH_SPRITE_STRIP_H).toBe(104);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAMES).toHaveLength(17);
+    expect(PITCH_SPRITE_FRAMES).toHaveLength(45);
+
+    const expectedCounts: Record<PitchSpriteAction, number> = {
+      idle: 2,
+      jog: 4,
+      sprint: 4,
+      dribble_run: 4,
+      shield_scan: 2,
+      jockey_defend: 2,
+      call_for_ball: 2,
+      pass_kick: 2,
+      power_kick: 3,
+      skill_spin: 4,
+      skill_feint: 2,
+      skill_stepover: 2,
+      duel_clash: 2,
+      slide_tackle: 2,
+      header_jump: 2,
+      gk_ready: 2,
+      gk_dive: 2,
+      celebrate: 2,
+    };
 
     const seenIndices = new Set<number>();
-    expect(PITCH_SPRITE_FRAMES.length).toBe(17);
-    for (const frame of PITCH_SPRITE_FRAMES) {
-      expect(seenIndices.has(frame.frameIndex)).toBe(false);
-      seenIndices.add(frame.frameIndex);
-      expect(['side', 'front', 'back']).toContain(frame.headView);
-      expect(Math.abs(frame.headAnchor.dx)).toBeLessThanOrEqual(6);
-      expect(frame.headAnchor.dy).toBeGreaterThanOrEqual(-5);
-      expect(frame.headAnchor.dy).toBeLessThanOrEqual(10);
-    }
-    expect(seenIndices.size).toBe(17);
-    for (let i = 0; i < 17; i += 1) {
-      expect(seenIndices.has(i)).toBe(true);
-    }
-
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(18);
     for (const action of PITCH_SPRITE_ACTIONS) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(spec).toBeDefined();
       expect(spec.action).toBe(action);
-      expect(spec.frameCount).toBe(spec.frames.length);
-      expect(spec.frameCount).toBeGreaterThanOrEqual(1);
-      expect(spec.startFrame + spec.frameCount).toBeLessThanOrEqual(17);
+      expect(spec.frameCount).toBe(expectedCounts[action]);
+      expect(spec.frames).toHaveLength(expectedCounts[action]);
+      expect(spec.startFrame + spec.frameCount).toBeLessThanOrEqual(PITCH_SPRITE_FRAME_COUNT);
 
       spec.frames.forEach((frame, localIdx) => {
-        expect(frame.action).toBe(PITCH_ACTION_TO_BASE_POSE[action]);
+        expect(seenIndices.has(frame.frameIndex)).toBe(false);
+        seenIndices.add(frame.frameIndex);
+        expect(frame.action).toBe(action);
         expect(frame.localFrame).toBe(localIdx);
         expect(frame.frameIndex).toBe(spec.startFrame + localIdx);
-        expect(['side', 'front', 'back']).toContain(frame.headView);
+        expect(['side', 'side_left', 'front', 'back']).toContain(frame.headView);
         expect(Math.abs(frame.headAnchor.dx)).toBeLessThanOrEqual(6);
         expect(frame.headAnchor.dy).toBeGreaterThanOrEqual(-5);
-        expect(frame.headAnchor.dy).toBeLessThanOrEqual(10);
+        expect(frame.headAnchor.dy).toBeLessThanOrEqual(11);
       });
     }
+    expect(seenIndices.size).toBe(45);
+    for (let i = 0; i < 45; i += 1) {
+      expect(seenIndices.has(i)).toBe(true);
+    }
 
-    // Bake all 17 frames across S/M/L and verify every cell stays strictly inside 36x40 with #141016 contour
     for (const height of PLAYER_HEIGHT_TIERS) {
       const app = makePlayerAppearance(height, 2, 'short_neat', 'dark_brown', 'normal');
       const frames = bakePitchPlayerAllFrameGrids({
@@ -197,11 +219,11 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
         kitSecondary: '#ffffff',
         isGk: false,
       });
-      expect(frames).toHaveLength(17);
+      expect(frames).toHaveLength(45);
       for (const grid of frames) {
         const bounds = computePixelGridBounds(grid);
-        expect(bounds.pixelCount).toBeGreaterThan(80);
-        expect(bounds.outlineCount).toBeGreaterThan(20);
+        expect(bounds.pixelCount).toBeGreaterThan(120);
+        expect(bounds.outlineCount).toBeGreaterThan(30);
         expect(bounds.minX).toBeGreaterThanOrEqual(0);
         expect(bounds.maxX).toBeLessThan(PITCH_SPRITE_CELL_W);
         expect(bounds.minY).toBeGreaterThanOrEqual(0);
@@ -210,8 +232,16 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     }
   });
 
-  it('2. S / M / L height tiers produce topY L < M < S while keeping footY fixed on grounded poses', () => {
-    const groundedFrames = [0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 13, 14, 15, 16] as const;
+  it('2. S / M / L height tiers preserve topY L < M < S across grounded and airborne poses & hairstyles', () => {
+    const airborneSet = new Set<number>([
+      PITCH_SPRITE_ACTION_SPECS.header_jump.startFrame,
+      PITCH_SPRITE_ACTION_SPECS.header_jump.startFrame + 1,
+      PITCH_SPRITE_ACTION_SPECS.gk_dive.startFrame + 1,
+    ]);
+    const groundedFrames: number[] = [];
+    for (let i = 0; i < PITCH_SPRITE_FRAME_COUNT; i += 1) {
+      if (!airborneSet.has(i)) groundedFrames.push(i);
+    }
     const testedHairs: readonly PlayerAppearance['hairStyle'][] = [
       'short_neat',
       'bald',
@@ -256,42 +286,128 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
         expect(bM.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
         expect(bS.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
       }
-    }
 
-    // Header jump is airborne (feet above ground) while still preserving L < M < S top height
-    const jumpS = computePixelGridBounds(
-      bakePitchPlayerFrameGrid({
-        frameIndex: 9,
-        appearance: makePlayerAppearance('S', 3, 'two_block', 'black', 'narrow'),
-        kitPrimary: '#2563eb',
-        kitSecondary: '#f8fafc',
-        isGk: false,
-      }),
-    );
-    const jumpM = computePixelGridBounds(
-      bakePitchPlayerFrameGrid({
-        frameIndex: 9,
-        appearance: makePlayerAppearance('M', 3, 'two_block', 'black', 'narrow'),
-        kitPrimary: '#2563eb',
-        kitSecondary: '#f8fafc',
-        isGk: false,
-      }),
-    );
-    const jumpL = computePixelGridBounds(
-      bakePitchPlayerFrameGrid({
-        frameIndex: 9,
-        appearance: makePlayerAppearance('L', 3, 'two_block', 'black', 'narrow'),
-        kitPrimary: '#2563eb',
-        kitSecondary: '#f8fafc',
-        isGk: false,
-      }),
-    );
-    expect(jumpL.minY).toBeLessThan(jumpM.minY);
-    expect(jumpM.minY).toBeLessThan(jumpS.minY);
-    expect(jumpM.maxY).toBeLessThan(PITCH_SPRITE_FOOT_Y + 1);
+      for (const airIdx of airborneSet) {
+        const aS = computePixelGridBounds(
+          bakePitchPlayerFrameGrid({
+            frameIndex: airIdx,
+            appearance: makePlayerAppearance('S', 3, hairStyle, 'black', 'narrow'),
+            kitPrimary: '#2563eb',
+            kitSecondary: '#f8fafc',
+            isGk: false,
+          }),
+        );
+        const aM = computePixelGridBounds(
+          bakePitchPlayerFrameGrid({
+            frameIndex: airIdx,
+            appearance: makePlayerAppearance('M', 3, hairStyle, 'black', 'narrow'),
+            kitPrimary: '#2563eb',
+            kitSecondary: '#f8fafc',
+            isGk: false,
+          }),
+        );
+        const aL = computePixelGridBounds(
+          bakePitchPlayerFrameGrid({
+            frameIndex: airIdx,
+            appearance: makePlayerAppearance('L', 3, hairStyle, 'black', 'narrow'),
+            kitPrimary: '#2563eb',
+            kitSecondary: '#f8fafc',
+            isGk: false,
+          }),
+        );
+        expect(aL.minY).toBeLessThan(aM.minY);
+        expect(aM.minY).toBeLessThan(aS.minY);
+        expect(aL.maxY).toBeLessThan(PITCH_SPRITE_FOOT_Y + 1);
+        expect(aM.maxY).toBeLessThan(PITCH_SPRITE_FOOT_Y + 1);
+        expect(aS.maxY).toBeLessThan(PITCH_SPRITE_FOOT_Y + 1);
+      }
+    }
   });
 
-  it('3. Distinct appearances (curated DB, all 14 hairstyles, GK kit) produce unique pixel hashes & #141016 outline', () => {
+  it('3. All 18 actions produce distinct visual hashes, skill_spin rotates 360° across 4 angles, and phase sync + 2x/4x caps work', () => {
+    const app = makePlayerAppearance('M', 2, 'two_block', 'black', 'normal');
+    const actionStartHashes = new Set<number>();
+
+    for (const action of PITCH_SPRITE_ACTIONS) {
+      const spec = PITCH_SPRITE_ACTION_SPECS[action];
+      const frameHashes = new Set<number>();
+      for (let localIdx = 0; localIdx < spec.frameCount; localIdx += 1) {
+        const grid = bakePitchPlayerFrameGrid({
+          frameIndex: spec.startFrame + localIdx,
+          appearance: app,
+          kitPrimary: '#ef4444',
+          kitSecondary: '#ffffff',
+          isGk: false,
+        });
+        const h = hashPixelGrid(grid);
+        frameHashes.add(h);
+        if (localIdx === 0) {
+          actionStartHashes.add(h);
+        }
+      }
+      expect(frameHashes.size).toBe(spec.frameCount);
+    }
+    expect(actionStartHashes.size).toBe(18);
+
+    // True 4-angle 360-deg spin head views
+    const spinSpec = PITCH_SPRITE_ACTION_SPECS.skill_spin;
+    expect(spinSpec.frames.map((f) => f.headView)).toEqual([
+      'side',
+      'back',
+      'side_left',
+      'front',
+    ]);
+    for (const spinPhase of [0, 1, 2, 3] as const) {
+      const res = resolveAgentSpriteFrame(
+        {
+          spriteAction: 'skill_spin',
+          spriteAnimTimer: 0.1,
+          facingRight: true,
+        },
+        1,
+        { spinPhase, stage: 'choreography', progress: 0.5 },
+      );
+      expect(res.localFrame).toBe(spinPhase);
+      expect(res.frameIndex).toBe(spinSpec.startFrame + spinPhase);
+    }
+
+    // Feint 3-beat stage sync (setup -> counter burst)
+    const feintSetup = resolveAgentSpriteFrame(
+      { spriteAction: 'skill_feint', spriteAnimTimer: 0.05, facingRight: true },
+      1,
+      { spinPhase: 0, stage: 'setup', progress: 0.15 },
+    );
+    const feintBurst = resolveAgentSpriteFrame(
+      { spriteAction: 'skill_feint', spriteAnimTimer: 0.35, facingRight: true },
+      1,
+      { spinPhase: 1, stage: 'choreography', progress: 0.65 },
+    );
+    expect(feintSetup.localFrame).toBe(0);
+    expect(feintBurst.localFrame).toBe(1);
+
+    // Dribble run touch phase cadence at 1x
+    const dribbleFrames = [0.05, 0.3, 0.55, 0.8].map(
+      (phase) =>
+        resolveAgentSpriteFrame(
+          {
+            spriteAction: 'dribble_run',
+            spriteAnimTimer: 0.2,
+            facingRight: true,
+            dribbleTouchPhase: phase,
+          },
+          1,
+        ).localFrame,
+    );
+    expect(dribbleFrames).toEqual([0, 1, 2, 3]);
+  });
+
+  it('4. 1,775-player DB appearances, 4-tone hue-shifting, 14 hairs (front & side), 6 skins, 8 hair colors, and 5 eyes are all visually distinct', () => {
+    const baseHex = '#2563eb';
+    const hiHex = hueShiftHighlight(baseHex);
+    const midHex = hueShiftMidShade(baseHex);
+    const deepHex = hueShiftDeepShade(baseHex);
+    expect(new Set([baseHex, hiHex, midHex, deepHex]).size).toBe(4);
+
     const haaland = ALL_PLAYERS.find((p) => p.id === 'act-006')!;
     const haalandApp = resolvePlayerAppearance(haaland);
 
@@ -305,7 +421,6 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
       'wide',
     );
 
-    const hashes = new Set<number>();
     const sampleInputs = [
       {
         playerId: haaland.id,
@@ -336,7 +451,7 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
         isGk: false,
       },
       {
-        playerId: 'p-gk-dive',
+        playerId: 'p-gk-gloves',
         appearance: baldMidApp,
         kitPrimary: '#6cabdd',
         kitSecondary: '#ffffff',
@@ -344,12 +459,14 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
       },
     ];
 
+    const hashes = new Set<number>();
+    const frontFrame = PITCH_SPRITE_ACTION_SPECS.celebrate.startFrame;
+    const backFrame = PITCH_SPRITE_ACTION_SPECS.skill_spin.startFrame + 1;
     for (const input of sampleInputs) {
-      // Check across side (f0), back (f11), and front (f14)
-      for (const frameIndex of [0, 10, 11, 14]) {
+      for (const frameIndex of [0, backFrame, frontFrame]) {
         const g = bakePitchPlayerFrameGrid({ ...input, frameIndex });
         const bounds = computePixelGridBounds(g);
-        expect(bounds.outlineCount).toBeGreaterThan(25);
+        expect(bounds.outlineCount).toBeGreaterThan(30);
         if (frameIndex === 0) {
           hashes.add(hashPixelGrid(g));
         }
@@ -357,22 +474,88 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     }
     expect(hashes.size).toBe(sampleInputs.length);
 
-    // Every one of the 14 hairstyles produces a distinct side & front silhouette hash
-    const hairHashes = new Set<number>();
+    // Every one of the 14 hairstyles produces a distinct hash on BOTH front & side views
+    const frontHairHashes = new Set<number>();
+    const sideHairHashes = new Set<number>();
     for (const hairStyle of PLAYER_HAIR_STYLE_IDS) {
-      const g = bakePitchPlayerFrameGrid({
-        frameIndex: 14,
-        appearance: makePlayerAppearance('M', 2, hairStyle, 'blonde', 'normal'),
-        kitPrimary: '#dc2626',
-        kitSecondary: '#ffffff',
-        isGk: false,
-      });
-      hairHashes.add(hashPixelGrid(g));
+      frontHairHashes.add(
+        hashPixelGrid(
+          bakePitchPlayerFrameGrid({
+            frameIndex: frontFrame,
+            appearance: makePlayerAppearance('M', 2, hairStyle, 'blonde', 'normal'),
+            kitPrimary: '#dc2626',
+            kitSecondary: '#ffffff',
+            isGk: false,
+          }),
+        ),
+      );
+      sideHairHashes.add(
+        hashPixelGrid(
+          bakePitchPlayerFrameGrid({
+            frameIndex: 0,
+            appearance: makePlayerAppearance('M', 2, hairStyle, 'blonde', 'normal'),
+            kitPrimary: '#dc2626',
+            kitSecondary: '#ffffff',
+            isGk: false,
+          }),
+        ),
+      );
     }
-    expect(hairHashes.size).toBe(PLAYER_HAIR_STYLE_IDS.length);
+    expect(frontHairHashes.size).toBe(PLAYER_HAIR_STYLE_IDS.length);
+    expect(sideHairHashes.size).toBe(PLAYER_HAIR_STYLE_IDS.length);
+
+    // All 6 skin tones, 8 hair colors, and 5 eye styles render cleanly and distinctly
+    const skinHashes = new Set(
+      PLAYER_SKIN_TONES.map((skin) =>
+        hashPixelGrid(
+          bakePitchPlayerFrameGrid({
+            frameIndex: frontFrame,
+            appearance: makePlayerAppearance('M', skin, 'short_neat', 'black', 'normal'),
+            kitPrimary: '#dc2626',
+            kitSecondary: '#ffffff',
+            isGk: false,
+          }),
+        ),
+      ),
+    );
+    expect(skinHashes.size).toBe(PLAYER_SKIN_TONES.length);
+
+    const hairColorHashes = new Set(
+      PLAYER_HAIR_COLOR_IDS.map((hairColor) =>
+        hashPixelGrid(
+          bakePitchPlayerFrameGrid({
+            frameIndex: frontFrame,
+            appearance: makePlayerAppearance('M', 2, 'short_neat', hairColor, 'normal'),
+            kitPrimary: '#dc2626',
+            kitSecondary: '#ffffff',
+            isGk: false,
+          }),
+        ),
+      ),
+    );
+    expect(hairColorHashes.size).toBe(PLAYER_HAIR_COLOR_IDS.length);
+
+    const eyeHashes = new Set(
+      PLAYER_EYE_STYLE_IDS.map((eyeStyle) =>
+        hashPixelGrid(
+          bakePitchPlayerFrameGrid({
+            frameIndex: frontFrame,
+            appearance: makePlayerAppearance('M', 2, 'short_neat', 'black', eyeStyle),
+            kitPrimary: '#dc2626',
+            kitSecondary: '#ffffff',
+            isGk: false,
+          }),
+        ),
+      ),
+    );
+    expect(eyeHashes.size).toBe(PLAYER_EYE_STYLE_IDS.length);
   });
 
-  it('4. PitchFxPool covers all 12 active cues + skid_mark/dust_burst, wraps at 48 slots with 0 allocations, and throttles 2x (50%) / suppresses 4x', () => {
+  it('5. PitchFxPool removes blurry rectangle ghost shape, covers 12 active cues + field FX, wraps at 48 slots with 0 GC, and throttles 2x/4x', () => {
+    for (const spec of Object.values(PITCH_FX_VISUAL_REGISTRY)) {
+      expect(spec.shape as string).not.toBe('ghost');
+    }
+
     const allKinds = getAllSupportedPitchFxKinds();
     const activeCueCount = PITCH_FX_CUE_IDS.filter((c) => c !== 'none').length;
     expect(activeCueCount).toBe(12);
@@ -383,8 +566,6 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     expect(pool.getSlots()).toHaveLength(48);
 
     const slotRefs = [...pool.getSlots()];
-
-    // Every cue & field FX kind spawns cleanly
     for (const kind of allKinds) {
       expect(PITCH_FX_VISUAL_REGISTRY[kind]).toBeDefined();
       const spawned = pool.spawn({
@@ -396,12 +577,10 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
       expect(spawned).toBeGreaterThan(0);
     }
 
-    // 'none' cue is a guaranteed no-op
     expect(
       pool.spawnFromCue('none', { x: 0.5, y: 0.5, speedMult: 1 }),
     ).toBe(0);
 
-    // Flood well past 48 slots and verify bounded active count & identical object references (0 GC)
     for (let i = 0; i < 40; i += 1) {
       pool.spawnFromCue('volley_spark', {
         x: 0.7,
@@ -415,18 +594,15 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
       expect(slot).toBe(slotRefs[idx]);
     });
 
-    // Step expires particles cleanly
     pool.step(2.0);
     expect(pool.getActiveCount()).toBe(0);
 
-    // 4x speed suppresses FX completely
     for (const kind of allKinds) {
       const s4 = pool.spawn({ kind, x: 0.5, y: 0.5, speedMult: 4 });
       expect(s4).toBe(0);
     }
     expect(pool.getActiveCount()).toBe(0);
 
-    // 2x speed throttles spawn rate to 50%
     const pool1x = new PitchFxPool();
     const pool2x = new PitchFxPool();
     let count1x = 0;
@@ -437,7 +613,6 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     }
     expect(count2x).toBe(Math.floor(count1x * 0.5));
 
-    // Also verify count===1 FX (skid_mark) halves across 2x calls
     let skid1x = 0;
     let skid2x = 0;
     for (let i = 0; i < 20; i += 1) {
@@ -447,8 +622,7 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     expect(skid2x).toBe(skid1x * 0.5);
   });
 
-  it('5. resolveAgentSpriteFrame returns valid 0..16 frames across 18 actions + 2x/4x Hz caps, and PitchSpriteSheetCache isolates live-sub keys & disposes cleanly', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(18);
+  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 1980x104 strips with live-sub key isolation & dispose()', () => {
     for (const action of PITCH_SPRITE_ACTIONS) {
       for (const facingRight of [true, false]) {
         for (let t = 0; t < 2.0; t += 0.13) {
@@ -481,7 +655,7 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     }
 
     const jogRes = resolveAgentSpriteFrame(
-      { spriteAction: 'jog', spriteAnimTimer: 0.4, facingRight: true, vx: 0.10, vy: 0 },
+      { spriteAction: 'jog', spriteAnimTimer: 0.4, facingRight: true, vx: 0.1, vy: 0 },
       1,
     );
     const dribbleRes = resolveAgentSpriteFrame(
@@ -489,13 +663,12 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
       1,
     );
     const sprintRes = resolveAgentSpriteFrame(
-      { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.20, vy: 0 },
+      { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.2, vy: 0 },
       1,
     );
     expect(sprintRes.effectiveHz).toBeGreaterThan(dribbleRes.effectiveHz);
     expect(dribbleRes.effectiveHz).toBeGreaterThan(jogRes.effectiveHz);
 
-    // 2x <= 12 Hz & 4x <= 10 Hz visual frequency caps during fast sprint
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.5, facingRight: true, vx: 0.35, vy: 0 },
       2,
@@ -507,7 +680,6 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     expect(run2x.effectiveHz).toBeLessThanOrEqual(12);
     expect(run4x.effectiveHz).toBeLessThanOrEqual(10);
 
-    // Live-substitution cache key invariant (playerId-based, never slotIndex)
     const mockFactory = createMockCanvasFactory();
     const cache = new PitchSpriteSheetCache({
       createCanvas: mockFactory.createCanvas,
@@ -532,7 +704,6 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     });
     expect(starterRepeat).toBe(starterEntry);
 
-    // Simulate live substitution at same tactical slot with different playerId
     const subEntry = cache.getOrBake({
       playerId: 'sub-19',
       kitPrimary: '#ef4444',
@@ -544,12 +715,11 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     expect(subEntry.heightTier).toBe('L');
     expect(starterEntry.heightTier).toBe('S');
     expect(cache.size).toBe(2);
-    expect(mockFactory.created[0].width).toBe(612);
-    expect(mockFactory.created[0].height).toBe(80);
+    expect(mockFactory.created[0].width).toBe(1980);
+    expect(mockFactory.created[0].height).toBe(104);
     expect(mockFactory.created[0].imageSmoothingEnabledHistory).toContain(false);
-    expect(mockFactory.created[0].fillRectCalls).toBeGreaterThan(200);
+    expect(mockFactory.created[0].fillRectCalls).toBeGreaterThan(500);
 
-    // Verify drawBakedPitchSpriteFrame, drawPitchFootIndicator, and PitchFxPool.draw work smoothly on 2D context
     const targetCanvas = mockFactory.createCanvas(320, 200);
     const targetCtx = targetCanvas.getContext('2d')!;
     const drawn = drawBakedPitchSpriteFrame(
@@ -559,7 +729,7 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
       0,
       120,
       90,
-      1.8,
+      0.98,
     );
     expect(drawn).toBe(true);
     drawPitchFootIndicator(targetCtx, {
@@ -580,7 +750,6 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     fxPool.step(0.05);
     fxPool.draw(targetCtx, (nx, ny, nz) => ({ x: nx * 320, y: ny * 200 - nz * 10 }), 1.5);
 
-    // Dispose releases canvas backing memory (`width = 0; height = 0`) and clears Map
     cache.dispose();
     expect(cache.size).toBe(0);
     expect(mockFactory.created[0].width).toBe(0);
@@ -589,7 +758,7 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     expect(mockFactory.created[1].height).toBe(0);
   });
 
-  it('6. Phase A polish: launchBallisticShot triggers signature Korean callout labels cleanly', () => {
+  it('7. Phase A polish: launchBallisticShot triggers signature Korean callout labels cleanly', () => {
     const homePlayers = makeTestPlayersForPitch(0);
     const awayPlayers = makeTestPlayersForPitch(1);
     const sim = createPitchSimState({
@@ -666,12 +835,13 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     }
   });
 
-  it('7. Redesigned diagonal sprint run (frames 2..5), duel_clash (15..16), and 12x12 4-frame rotating pixel ball strip', () => {
+  it('8. Upgraded 14x14 4-frame rotating pixel football strip (56x14) & slide_tackle horizontal reach', () => {
     const app = makePlayerAppearance('M', 2, 'two_block', 'black', 'normal');
-    const runHashes = new Set<number>();
-    for (let f = 2; f <= 5; f += 1) {
+    const sprintSpec = PITCH_SPRITE_ACTION_SPECS.sprint;
+    const sprintHashes = new Set<number>();
+    for (let i = 0; i < sprintSpec.frameCount; i += 1) {
       const grid = bakePitchPlayerFrameGrid({
-        frameIndex: f,
+        frameIndex: sprintSpec.startFrame + i,
         appearance: app,
         kitPrimary: '#ef4444',
         kitSecondary: '#ffffff',
@@ -679,56 +849,48 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
       });
       const b = computePixelGridBounds(grid);
       expect(b.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
-      // Forward lean + kick-back sprint stride produces wider horizontal span than static standing
-      expect(b.maxX - b.minX).toBeGreaterThanOrEqual(10);
-      runHashes.add(hashPixelGrid(grid));
+      expect(b.maxX - b.minX).toBeGreaterThanOrEqual(14);
+      sprintHashes.add(hashPixelGrid(grid));
     }
-    expect(runHashes.size).toBe(4);
+    expect(sprintHashes.size).toBe(4);
 
-    // duel_clash frames 15..16 must be distinct, grounded, outlined, and within 36x40
-    const duelHashes = new Set<number>();
-    for (let f = 15; f <= 16; f += 1) {
-      const grid = bakePitchPlayerFrameGrid({
-        frameIndex: f,
-        appearance: app,
-        kitPrimary: '#ef4444',
-        kitSecondary: '#ffffff',
-        isGk: false,
-      });
-      const b = computePixelGridBounds(grid);
-      expect(b.outlineCount).toBeGreaterThan(20);
-      expect(b.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
-      expect(b.minX).toBeGreaterThanOrEqual(0);
-      expect(b.maxX).toBeLessThan(PITCH_SPRITE_CELL_W);
-      duelHashes.add(hashPixelGrid(grid));
-    }
-    expect(duelHashes.size).toBe(2);
+    // Slide tackle frame 1 extends wide along turf cleanly inside 44x52
+    const slideGrid = bakePitchPlayerFrameGrid({
+      frameIndex: PITCH_SPRITE_ACTION_SPECS.slide_tackle.startFrame + 1,
+      appearance: app,
+      kitPrimary: '#ef4444',
+      kitSecondary: '#ffffff',
+      isGk: false,
+    });
+    const slideBounds = computePixelGridBounds(slideGrid);
+    expect(slideBounds.maxX - slideBounds.minX).toBeGreaterThanOrEqual(24);
+    expect(slideBounds.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
 
-    // Prebaked 12x12 rotating classic pixel football (48x12 strip)
-    expect(PITCH_BALL_CELL_SIZE).toBe(12);
+    // Prebaked 14x14 rotating classic pixel football (56x14 strip)
+    expect(PITCH_BALL_CELL_SIZE).toBe(14);
     expect(PITCH_BALL_FRAME_COUNT).toBe(4);
-    expect(PITCH_BALL_STRIP_W).toBe(48);
-    expect(PITCH_BALL_STRIP_H).toBe(12);
+    expect(PITCH_BALL_STRIP_W).toBe(56);
+    expect(PITCH_BALL_STRIP_H).toBe(14);
 
     const ballFrames = bakePixelBallAllFrameGrids();
     expect(ballFrames).toHaveLength(4);
     const ballHashes = new Set<number>();
     for (const bf of ballFrames) {
       const bounds = computePixelGridBounds(bf);
-      expect(bounds.pixelCount).toBeGreaterThanOrEqual(80);
-      expect(bounds.outlineCount).toBeGreaterThanOrEqual(20);
+      expect(bounds.pixelCount).toBeGreaterThanOrEqual(110);
+      expect(bounds.outlineCount).toBeGreaterThanOrEqual(24);
       expect(bounds.minX).toBe(0);
-      expect(bounds.maxX).toBe(11);
+      expect(bounds.maxX).toBe(13);
       expect(bounds.minY).toBe(0);
-      expect(bounds.maxY).toBe(11);
+      expect(bounds.maxY).toBe(13);
       ballHashes.add(hashPixelGrid(bf));
     }
     expect(ballHashes.size).toBe(4);
 
     const mockFactory = createMockCanvasFactory();
     const ballStrip = bakePixelBallStrip(mockFactory.createCanvas);
-    expect(mockFactory.created[0].width).toBe(48);
-    expect(mockFactory.created[0].height).toBe(12);
+    expect(mockFactory.created[0].width).toBe(56);
+    expect(mockFactory.created[0].height).toBe(14);
     expect(mockFactory.created[0].imageSmoothingEnabledHistory).toContain(false);
 
     const targetCanvas = mockFactory.createCanvas(160, 120);
