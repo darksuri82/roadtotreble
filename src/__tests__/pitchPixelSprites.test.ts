@@ -151,39 +151,39 @@ function makeTestPlayersForPitch(offset = 0): Player[] {
   });
 }
 
-describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Unified FX Pool', () => {
-  it('1. 48x56 x 59-frame specification covers all 18 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
+describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unified FX Pool', () => {
+  it('1. 52x52 x 102-frame specification covers all 18 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     expect(PITCH_SPRITE_ACTIONS).toHaveLength(18);
-    expect(PITCH_SPRITE_CELL_W).toBe(48);
-    expect(PITCH_SPRITE_CELL_H).toBe(56);
-    expect(PITCH_SPRITE_CENTER_X).toBe(24);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(51);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(59);
-    expect(PITCH_SPRITE_STRIP_W).toBe(2832);
-    expect(PITCH_SPRITE_STRIP_H).toBe(112);
-    expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAMES).toHaveLength(59);
+    expect(PITCH_SPRITE_CELL_W).toBe(52);
+    expect(PITCH_SPRITE_CELL_H).toBe(52);
+    expect(PITCH_SPRITE_CENTER_X).toBe(26);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(47);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(102);
+    expect(PITCH_SPRITE_STRIP_W).toBe(5304);
+    expect(PITCH_SPRITE_STRIP_H).toBe(104);
+    expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
+    expect(PITCH_SPRITE_FRAMES).toHaveLength(102);
 
     const expectedCounts: Record<PitchSpriteAction, number> = {
-      idle: 2,
-      jog: 6,
-      sprint: 6,
-      dribble_run: 6,
+      idle: 4,
+      jog: 8,
+      sprint: 8,
+      dribble_run: 8,
       shield_scan: 4,
-      jockey_defend: 4,
-      call_for_ball: 2,
-      pass_kick: 2,
-      power_kick: 3,
-      skill_spin: 4,
-      skill_feint: 3,
-      skill_stepover: 4,
-      duel_clash: 3,
-      slide_tackle: 2,
-      header_jump: 2,
-      gk_ready: 2,
-      gk_dive: 2,
-      celebrate: 2,
+      jockey_defend: 6,
+      call_for_ball: 4,
+      pass_kick: 4,
+      power_kick: 6,
+      skill_spin: 8,
+      skill_feint: 6,
+      skill_stepover: 6,
+      duel_clash: 4,
+      slide_tackle: 5,
+      header_jump: 5,
+      gk_ready: 4,
+      gk_dive: 6,
+      celebrate: 6,
     };
 
     const seenIndices = new Set<number>();
@@ -201,17 +201,29 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
         expect(frame.action).toBe(action);
         expect(frame.localFrame).toBe(localIdx);
         expect(frame.frameIndex).toBe(spec.startFrame + localIdx);
-        expect(['side', 'side_left', 'front', 'back']).toContain(frame.headView);
+        expect([
+          'side',
+          'front_34',
+          'front',
+          'front_34_left',
+          'side_left',
+          'back_34_left',
+          'back',
+          'back_34',
+        ]).toContain(frame.headView);
         if (action === 'shield_scan') {
-          expect(frame.headView).toBe('side');
+          // One stable head view across the scan cycle (no head snap)
+          expect(frame.headView).toBe(spec.frames[0].headView);
         }
-        expect(Math.abs(frame.headAnchor.dx)).toBeLessThanOrEqual(8);
-        expect(frame.headAnchor.dy).toBeGreaterThanOrEqual(-6);
-        expect(frame.headAnchor.dy).toBeLessThanOrEqual(14);
+        if (action !== 'slide_tackle' && action !== 'gk_dive') {
+          expect(Math.abs(frame.headAnchor.dx)).toBeLessThanOrEqual(8);
+          expect(frame.headAnchor.dy).toBeGreaterThanOrEqual(-6);
+          expect(frame.headAnchor.dy).toBeLessThanOrEqual(14);
+        }
       });
     }
-    expect(seenIndices.size).toBe(59);
-    for (let i = 0; i < 59; i += 1) {
+    expect(seenIndices.size).toBe(102);
+    for (let i = 0; i < 102; i += 1) {
       expect(seenIndices.has(i)).toBe(true);
     }
 
@@ -223,7 +235,7 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
         kitSecondary: '#ffffff',
         isGk: false,
       });
-      expect(frames).toHaveLength(59);
+      expect(frames).toHaveLength(102);
       for (const grid of frames) {
         const bounds = computePixelGridBounds(grid);
         expect(bounds.pixelCount).toBeGreaterThan(120);
@@ -237,14 +249,23 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
   });
 
   it('2. S / M / L height tiers preserve topY L < M < S across grounded and airborne poses & hairstyles', () => {
-    const airborneSet = new Set<number>([
-      PITCH_SPRITE_ACTION_SPECS.header_jump.startFrame,
-      PITCH_SPRITE_ACTION_SPECS.header_jump.startFrame + 1,
-      PITCH_SPRITE_ACTION_SPECS.gk_dive.startFrame + 1,
-    ]);
+    // v12.31.0: airborne frames are flagged by the rig (header_jump, gk_dive, celebrate jump only).
+    // The last gk_dive frames lie horizontally, where body height no longer changes the top row.
+    const diveStart = PITCH_SPRITE_ACTION_SPECS.gk_dive.startFrame;
+    const lyingFrames = new Set<number>([diveStart + 3, diveStart + 4, diveStart + 5]);
+    const airborneSet = new Set<number>(
+      PITCH_SPRITE_FRAMES.filter((f) => f.airborne && !lyingFrames.has(f.frameIndex)).map(
+        (f) => f.frameIndex,
+      ),
+    );
+    for (const f of PITCH_SPRITE_FRAMES) {
+      if (f.airborne) {
+        expect(['header_jump', 'gk_dive', 'celebrate']).toContain(f.action);
+      }
+    }
     const groundedFrames: number[] = [];
     for (let i = 0; i < PITCH_SPRITE_FRAME_COUNT; i += 1) {
-      if (!airborneSet.has(i)) groundedFrames.push(i);
+      if (!PITCH_SPRITE_FRAMES[i].airborne && !lyingFrames.has(i)) groundedFrames.push(i);
     }
     const testedHairs: readonly PlayerAppearance['hairStyle'][] = [
       'short_neat',
@@ -325,10 +346,27 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
         expect(aM.maxY).toBeLessThan(PITCH_SPRITE_FOOT_Y + 1);
         expect(aS.maxY).toBeLessThan(PITCH_SPRITE_FOOT_Y + 1);
       }
+
+      for (const lyingIdx of lyingFrames) {
+        const tops = (['S', 'M', 'L'] as const).map(
+          (h) =>
+            computePixelGridBounds(
+              bakePitchPlayerFrameGrid({
+                frameIndex: lyingIdx,
+                appearance: makePlayerAppearance(h, 3, hairStyle, 'black', 'narrow'),
+                kitPrimary: '#2563eb',
+                kitSecondary: '#f8fafc',
+                isGk: true,
+              }),
+            ).minY,
+        );
+        expect(tops[2]).toBeLessThanOrEqual(tops[1]);
+        expect(tops[1]).toBeLessThanOrEqual(tops[0]);
+      }
     }
   });
 
-  it('3. All 18 actions produce distinct visual hashes, skill_spin rotates 360° across 4 angles, and phase sync + 2x/4x caps work', () => {
+  it('3. All 18 actions produce distinct visual hashes, skill_spin rotates 360° across 8 yaws, and phase sync + 2x/4x caps work', () => {
     const app = makePlayerAppearance('M', 2, 'two_block', 'black', 'normal');
     const actionStartHashes = new Set<number>();
 
@@ -353,15 +391,20 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
     }
     expect(actionStartHashes.size).toBe(18);
 
-    // True 4-angle 360-deg spin head views
+    // True 8-yaw 360-deg spin views (right -> right-back -> back -> ... -> front -> right-front)
     const spinSpec = PITCH_SPRITE_ACTION_SPECS.skill_spin;
     expect(spinSpec.frames.map((f) => f.headView)).toEqual([
       'side',
+      'back_34',
       'back',
+      'back_34_left',
       'side_left',
+      'front_34_left',
       'front',
+      'front_34',
     ]);
-    for (const spinPhase of [0, 1, 2, 3] as const) {
+    for (let k = 0; k < 8; k += 1) {
+      const progress = 0.22 + ((k + 0.5) / 8) * 0.52;
       const res = resolveAgentSpriteFrame(
         {
           spriteAction: 'skill_spin',
@@ -369,10 +412,10 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
           facingRight: true,
         },
         1,
-        { spinPhase, stage: 'choreography', progress: 0.5 },
+        { spinPhase: Math.min(3, Math.floor(k / 2)) as 0 | 1 | 2 | 3, stage: 'choreography', progress },
       );
-      expect(res.localFrame).toBe(spinPhase);
-      expect(res.frameIndex).toBe(spinSpec.startFrame + spinPhase);
+      expect(res.localFrame).toBe(k);
+      expect(res.frameIndex).toBe(spinSpec.startFrame + k);
     }
 
     // Feint 3-beat stage sync (setup -> mid lean -> counter burst)
@@ -391,12 +434,14 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
       1,
       { spinPhase: 1, stage: 'choreography', progress: 0.78 },
     );
-    expect(feintSetup.localFrame).toBe(0);
-    expect(feintLean.localFrame).toBe(1);
-    expect(feintBurst.localFrame).toBe(2);
+    // 6-frame feint: plant/drop at setup, transfer/counter-lean mid, burst at the end
+    expect(feintSetup.localFrame).toBeLessThanOrEqual(1);
+    expect(feintLean.localFrame).toBeGreaterThanOrEqual(2);
+    expect(feintLean.localFrame).toBeLessThanOrEqual(3);
+    expect(feintBurst.localFrame).toBeGreaterThanOrEqual(4);
 
-    // Dribble run touch phase cadence at 1x (6-frame cycle)
-    const dribbleFrames = [0.05, 0.22, 0.38, 0.55, 0.72, 0.88].map(
+    // Dribble run touch phase cadence at 1x (8-frame cycle, frame 0 = touch contact)
+    const dribbleFrames = [0.03, 0.16, 0.28, 0.41, 0.53, 0.66, 0.78, 0.91].map(
       (phase) =>
         resolveAgentSpriteFrame(
           {
@@ -408,7 +453,7 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
           1,
         ).localFrame,
     );
-    expect(dribbleFrames).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(dribbleFrames).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
   });
 
   it('4. 1,775-player DB appearances, 4-tone hue-shifting, 14 hairs (front & side), 6 skins, 8 hair colors, and 5 eyes are all visually distinct', () => {
@@ -470,8 +515,9 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
     ];
 
     const hashes = new Set<number>();
-    const frontFrame = PITCH_SPRITE_ACTION_SPECS.celebrate.startFrame;
-    const backFrame = PITCH_SPRITE_ACTION_SPECS.skill_spin.startFrame + 1;
+    // v12.31.0 8-yaw spin: +6 is the straight front view (both eyes), +2 the straight back view
+    const frontFrame = PITCH_SPRITE_ACTION_SPECS.skill_spin.startFrame + 6;
+    const backFrame = PITCH_SPRITE_ACTION_SPECS.skill_spin.startFrame + 2;
     for (const input of sampleInputs) {
       for (const frameIndex of [0, backFrame, frontFrame]) {
         const g = bakePitchPlayerFrameGrid({ ...input, frameIndex });
@@ -635,7 +681,7 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
     expect(skid2x).toBe(skid1x * 0.5);
   });
 
-  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 2832x112 strips with live-sub key isolation & dispose()', () => {
+  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 5304x104 strips with live-sub key isolation & dispose()', () => {
     for (const action of PITCH_SPRITE_ACTIONS) {
       for (const facingRight of [true, false]) {
         for (let t = 0; t < 2.0; t += 0.13) {
@@ -690,7 +736,7 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
       { spriteAction: 'sprint', spriteAnimTimer: 0.5, facingRight: true, vx: 0.35, vy: 0 },
       4,
     );
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(15);
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(18);
     expect(run4x.effectiveHz).toBeLessThanOrEqual(10);
 
     const mockFactory = createMockCanvasFactory();
@@ -728,8 +774,8 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
     expect(subEntry.heightTier).toBe('L');
     expect(starterEntry.heightTier).toBe('S');
     expect(cache.size).toBe(2);
-    expect(mockFactory.created[0].width).toBe(2832);
-    expect(mockFactory.created[0].height).toBe(112);
+    expect(mockFactory.created[0].width).toBe(5304);
+    expect(mockFactory.created[0].height).toBe(104);
     expect(mockFactory.created[0].imageSmoothingEnabledHistory).toContain(false);
     expect(mockFactory.created[0].fillRectCalls).toBeGreaterThan(500);
 
@@ -865,11 +911,11 @@ describe('v12.30.0 Hero Athletic 48x56 18-Action Pixel Sprites, 14x14 Ball & Uni
       expect(b.maxX - b.minX).toBeGreaterThanOrEqual(14);
       sprintHashes.add(hashPixelGrid(grid));
     }
-    expect(sprintHashes.size).toBe(6);
+    expect(sprintHashes.size).toBe(8);
 
-    // Slide tackle frame 1 extends wide along turf cleanly inside 48x56
+    // Slide tackle full-extension frame reaches wide along the turf cleanly inside 52x52
     const slideGrid = bakePitchPlayerFrameGrid({
-      frameIndex: PITCH_SPRITE_ACTION_SPECS.slide_tackle.startFrame + 1,
+      frameIndex: PITCH_SPRITE_ACTION_SPECS.slide_tackle.startFrame + 3,
       appearance: app,
       kitPrimary: '#ef4444',
       kitSecondary: '#ffffff',

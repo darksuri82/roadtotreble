@@ -74,7 +74,7 @@ function isPixelBroadcastMode(mode: PitchViewMode): boolean {
   return mode !== 'tactical';
 }
 
-const PLAYER_SPRITE_SCALE_MULT = 0.96;
+const PLAYER_SPRITE_SCALE_MULT = 1.06;
 
 function loadSavedPitchViewMode(): PitchViewMode {
   if (typeof window === 'undefined') return 'wide_tv';
@@ -734,6 +734,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let ballFxTrailTimer = 0;
     let prevShotTraumaSig = '';
     let prevRevealTraumaKey = '';
+    // Crowd excitement (0..1) driving the terrace cheer wave & camera-flash storm (decays ~0.32/s)
+    let crowdExcitement = 0;
+    let prevBallOwnerSig = '';
+    let cometTailTimer = 0;
     let prevTrackedViewMode: PitchViewMode = livePropsRef.current.viewMode;
 
     interface YSortEntry {
@@ -1383,14 +1387,49 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 count: 5,
                 speedMult: curSpeed,
               });
+              fxPool.spawn({
+                kind: 'turf_spray',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.heading,
+                count: 5,
+                speedMult: curSpeed,
+              });
               addCameraTrauma(cameraState, 0.26, curSpeed);
             } else if (ag.spriteAction === 'pass_kick' || ag.spriteAction === 'power_kick') {
               fxPool.spawn({
-                kind: 'dust_burst',
+                kind: 'puff_cloud',
                 x: ag.x,
                 y: ag.y,
                 angle: ag.facingAngle,
                 count: ag.spriteAction === 'power_kick' ? 3 : 2,
+                speedMult: curSpeed,
+              });
+              // Kick arc: a crescent swept by the striking foot toward the kick direction
+              fxPool.spawn({
+                kind: 'kick_arc',
+                x: ag.x + Math.cos(ag.facingAngle) * 0.008,
+                y: ag.y + Math.sin(ag.facingAngle) * 0.008,
+                angle: ag.facingAngle,
+                count: 1,
+                sizeMult: ag.spriteAction === 'power_kick' ? 1.35 : 1,
+                speedMult: curSpeed,
+              });
+            } else if (ag.spriteAction === 'skill_spin') {
+              fxPool.spawn({
+                kind: 'spin_arc',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.facingAngle + Math.PI,
+                count: 1,
+                speedMult: curSpeed,
+              });
+              fxPool.spawn({
+                kind: 'spin_dust',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.facingAngle,
+                count: 3,
                 speedMult: curSpeed,
               });
             } else if (ag.spriteAction === 'duel_clash') {
@@ -1507,10 +1546,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
       }
 
-      // Ball landing bounce turf dust
+      // Ball landing bounce: soft pixel puff cloud + a few turf flecks
       if (prevBallZ > 0.06 && sim.ball.z <= 0.015) {
         fxPool.spawn({
-          kind: 'dust_burst',
+          kind: 'puff_cloud',
+          x: sim.ball.x,
+          y: sim.ball.y,
+          angle: Math.atan2(sim.ball.vy, sim.ball.vx),
+          count: 2,
+          speedMult: curSpeed,
+        });
+        fxPool.spawn({
+          kind: 'turf_spray',
           x: sim.ball.x,
           y: sim.ball.y,
           angle: Math.atan2(sim.ball.vy, sim.ball.vx),
@@ -1519,6 +1566,37 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         });
       }
       prevBallZ = sim.ball.z;
+
+      // First-touch foot ring when a new player takes control of the ball
+      const ownerSig =
+        sim.ball.ownerIdx !== null ? `${sim.ball.ownerTeamIsHome ? 'h' : 'a'}${sim.ball.ownerIdx}` : '';
+      if (ownerSig && ownerSig !== prevBallOwnerSig) {
+        fxPool.spawn({
+          kind: 'foot_ring',
+          x: sim.ball.x,
+          y: sim.ball.y,
+          count: 1,
+          speedMult: curSpeed,
+        });
+      }
+      prevBallOwnerSig = ownerSig;
+
+      // Speed-linked comet tail behind a fast unowned ball (length scales with real ball speed)
+      const ballSpeedNow = Math.hypot(sim.ball.vx, sim.ball.vy);
+      cometTailTimer = Math.max(0, cometTailTimer - stepDt);
+      if (sim.ball.ownerIdx === null && ballSpeedNow > 0.32 && cometTailTimer <= 0) {
+        fxPool.spawn({
+          kind: 'comet_tail',
+          x: sim.ball.x,
+          y: sim.ball.y,
+          z: sim.ball.z,
+          angle: Math.atan2(sim.ball.vy, sim.ball.vx),
+          count: 1,
+          sizeMult: Math.min(2.6, ballSpeedNow / 0.4),
+          speedMult: curSpeed,
+        });
+        cometTailTimer = 0.045;
+      }
 
       // One-two wall pass tactical flash capture
       if (sim.oneTwoWall.active && !prevOneTwoActive) {
@@ -1546,7 +1624,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       }
       prevDuelActive = curDuelActive;
 
-      // Unified 48x56 sprite silhouette afterimage sampling during skills & explosive breakaways
+      // Unified 52x52 SD sprite silhouette afterimage sampling during skills & explosive breakaways
       afterimageSampleTimer -= stepDt;
       if (afterimageSampleTimer <= 0) {
         const skillMove = sim.activeSkillMove;
@@ -1652,11 +1730,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         ballFxTrailTimer = 0.065;
       }
 
+      crowdExcitement = Math.max(0, crowdExcitement - stepDt * 0.32);
       const shotSig = sim.director
         ? `${sim.director.key}:${sim.director.stage}:${sim.director.shotStyle ?? ''}`
         : '';
       if (shotSig !== prevShotTraumaSig) {
         prevShotTraumaSig = shotSig;
+        // Big chance: the whole stadium rises as the shot is struck
+        if (sim.director?.stage === 'shot_flight') {
+          crowdExcitement = Math.max(crowdExcitement, 0.6);
+        }
         if (
           sim.director?.stage === 'shot_flight' &&
           (sim.director.shotStyle === 'power_drive' ||
@@ -1685,6 +1768,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           : '';
       if (revealKey && revealKey !== prevRevealTraumaKey) {
         prevRevealTraumaKey = revealKey;
+        crowdExcitement = Math.max(
+          crowdExcitement,
+          sim.director?.outcome === 'goal' ? 1 : sim.director?.outcome === 'save' ? 0.8 : 0.6,
+        );
         if (sim.director?.outcome === 'woodwork') {
           addCameraTrauma(cameraState, 0.82, curSpeed);
           if (curSpeed === 1 && hitStopCooldown <= 0) {
@@ -2227,6 +2314,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           simTime: sim.simTime,
           theme: curFinalTheme,
           speedMult: curSpeed,
+          crowdExcitement,
         });
 
         if (curSpeed !== 4 && sim.activeSkillMove) {
@@ -2563,7 +2651,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           speedMult: curSpeed,
         });
 
-        // Tinted 48x56 sprite silhouette afterimage ghosts behind players
+        // Tinted 52x52 SD sprite silhouette afterimage ghosts behind players
         if (curSpeed !== 4) {
           let hasActiveGhost = false;
           for (let gi = 0; gi < afterimageSlots.length; gi += 1) {
@@ -2986,11 +3074,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               ctx.restore();
             }
 
-            const spinPhase = sim.simTime * (8 + Math.abs(sim.ball.spinZ) * 1.4);
-            const ballFrameIdx =
-              sim.ball.ownerIdx !== null && Math.hypot(sim.ball.vx, sim.ball.vy) < 0.02
-                ? 0
-                : Math.floor(spinPhase * 1.8);
+            // Rolling frame follows the distance the ball has really travelled (stops when the ball stops)
+            const ballFrameIdx = ((Math.floor(sim.ball.ballSpinPhase) % 4) + 4) % 4;
             drawBakedPixelBall(
               ctx,
               pixelBallStrip,

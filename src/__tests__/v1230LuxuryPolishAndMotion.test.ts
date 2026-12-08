@@ -24,6 +24,7 @@ import {
   PITCH_SPRITE_STRIP_W,
   PitchFxPool,
   resolveAgentSpriteFrame,
+  resolvePitchKitPalette,
   resolvePitchRoleBadgeStyle,
 } from '../engine/pitchPixelSprites';
 import {
@@ -109,9 +110,10 @@ function makeTestSim(seed = 'v1230-test-sim'): PitchSimState {
 }
 
 describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Roles', () => {
-  it('1. enforces anti-surge caps (speedBoost <= 1.32), earlier Director lead time, 0.052 reception radius, aerial continuity, and box cap <= 4', () => {
+  it('1. enforces anti-surge caps (speedBoost <= 1.32), earlier Director lead time, tight foot reception radius (v12.31.0: 0.026), aerial continuity, and box cap <= 4', () => {
     expect(MAX_AGENT_SPEED_BOOST).toBe(1.32);
-    expect(PASS_RECEPTION_RADIUS).toBe(0.052);
+    // v12.31.0 real ball physics: the receiver has to actually meet the ball (0.052 -> 0.026)
+    expect(PASS_RECEPTION_RADIUS).toBe(0.026);
     expect(MAX_PASS_SPEED_OVERRIDE).toBe(0.56);
     expect(DIRECTOR_LEAD_MINUTES).toBe(1.75);
 
@@ -169,7 +171,9 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     stepBallPhysics(sim, 1 / 60);
     expect(sim.ball.z).toBeGreaterThan(0.07);
 
-    // 2) Smooth 0.12s midpoint pickup roll during skill beat turnover (no 1-frame ball teleport)
+    // 2) Skill beat turnover without a 1-frame ball teleport.
+    //    v12.31.0: the old midpoint jump + 0.12s pickup-roll suction is gone; the defender's foot blocks the ball
+    //    where it is and the cushion touch hands over possession (no pickupRoll magnet).
     sim.ball.ownerTeamIsHome = true;
     sim.ball.ownerIdx = 9;
     sim.ball.x = 0.58;
@@ -202,12 +206,17 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
       spritePose: 'skill_feint',
       fxCue: 'feint_ghost',
     };
+    const ballXBeforeTurnover = sim.ball.x;
+    const ballYBeforeTurnover = sim.ball.y;
     stepActiveSkillMove(sim, 0.25);
-    expect(sim.ball.pickupRollTimer).toBeCloseTo(0.12, 3);
-    const ballXBeforeRoll = sim.ball.x;
-    stepBallPhysics(sim, 0.06);
-    expect(sim.ball.pickupRollTimer).toBeCloseTo(0.06, 3);
-    expect(sim.ball.x).not.toBe(ballXBeforeRoll);
+    expect(sim.ball.pickupRollTimer).toBe(0);
+    expect(
+      Math.hypot(sim.ball.x - ballXBeforeTurnover, sim.ball.y - ballYBeforeTurnover),
+    ).toBeLessThanOrEqual(0.03);
+    const ballXAfterTurnover = sim.ball.x;
+    stepBallPhysics(sim, 1 / 60);
+    expect(sim.ball.pickupRollTimer).toBe(0);
+    expect(Math.abs(sim.ball.x - ballXAfterTurnover)).toBeLessThanOrEqual(0.03);
 
     // 3) Penalty box overcrowding cap (open play: max 4 attackers steered into opponent box)
     const boxSim = makeTestSim('v1230-box-cap');
@@ -237,19 +246,20 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(insideBoxTargets).toBeLessThanOrEqual(4);
   });
 
-  it('2. eliminates shield_scan head-snap (4f side-only), enforces locomotion hysteresis, widened facing deadband, and unified timer rate', () => {
-    expect(PITCH_SPRITE_ACTION_SPECS.jog.frameCount).toBe(6);
-    expect(PITCH_SPRITE_ACTION_SPECS.sprint.frameCount).toBe(6);
-    expect(PITCH_SPRITE_ACTION_SPECS.dribble_run.frameCount).toBe(6);
+  it('2. eliminates shield_scan head-snap (4f single stable view), enforces locomotion hysteresis, widened facing deadband, and unified timer rate', () => {
+    // v12.31.0 frame budget (102f): locomotion 8f, jockey/feint/stepover 6f, duel 4f
+    expect(PITCH_SPRITE_ACTION_SPECS.jog.frameCount).toBe(8);
+    expect(PITCH_SPRITE_ACTION_SPECS.sprint.frameCount).toBe(8);
+    expect(PITCH_SPRITE_ACTION_SPECS.dribble_run.frameCount).toBe(8);
     expect(PITCH_SPRITE_ACTION_SPECS.shield_scan.frameCount).toBe(4);
-    expect(PITCH_SPRITE_ACTION_SPECS.jockey_defend.frameCount).toBe(4);
-    expect(PITCH_SPRITE_ACTION_SPECS.skill_stepover.frameCount).toBe(4);
-    expect(PITCH_SPRITE_ACTION_SPECS.skill_feint.frameCount).toBe(3);
-    expect(PITCH_SPRITE_ACTION_SPECS.duel_clash.frameCount).toBe(3);
+    expect(PITCH_SPRITE_ACTION_SPECS.jockey_defend.frameCount).toBe(6);
+    expect(PITCH_SPRITE_ACTION_SPECS.skill_stepover.frameCount).toBe(6);
+    expect(PITCH_SPRITE_ACTION_SPECS.skill_feint.frameCount).toBe(6);
+    expect(PITCH_SPRITE_ACTION_SPECS.duel_clash.frameCount).toBe(4);
 
-    for (const f of PITCH_SPRITE_ACTION_SPECS.shield_scan.frames) {
-      expect(f.headView).toBe('side');
-    }
+    // No head-snap: every shield_scan frame keeps one stable head view
+    const shieldViews = new Set(PITCH_SPRITE_ACTION_SPECS.shield_scan.frames.map((f) => f.headView));
+    expect(shieldViews.size).toBe(1);
 
     expect(ACTION_HOLD_HYSTERESIS_SEC).toBe(0.16);
     expect(DEFENDER_FACING_DEADBAND_COS).toBe(0.27);
@@ -299,14 +309,14 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(agent.facingRight).toBe(true);
   });
 
-  it('3. upgrades sprites to 48x56 2.65-head Hero Athletic (59f) with cool slate-blue 4-tone shadows on bright/white kits', () => {
-    expect(PITCH_SPRITE_CELL_W).toBe(48);
-    expect(PITCH_SPRITE_CELL_H).toBe(56);
-    expect(PITCH_SPRITE_CENTER_X).toBe(24);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(51);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(59);
-    expect(PITCH_SPRITE_STRIP_W).toBe(2832);
-    expect(PITCH_SPRITE_STRIP_H).toBe(112);
+  it('3. sprite sheet geometry (v12.31.0: 52x52 2.2-head SD, 102f) keeps cool slate-blue 4-tone shadows on bright/white kits', () => {
+    expect(PITCH_SPRITE_CELL_W).toBe(52);
+    expect(PITCH_SPRITE_CELL_H).toBe(52);
+    expect(PITCH_SPRITE_CENTER_X).toBe(26);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(47);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(102);
+    expect(PITCH_SPRITE_STRIP_W).toBe(5304);
+    expect(PITCH_SPRITE_STRIP_H).toBe(104);
 
     expect(computeHexLuminance('#ffffff')).toBeGreaterThan(0.8);
     expect(computeHexLuminance('#0f172a')).toBeLessThan(0.2);
@@ -328,7 +338,9 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     });
     expect(hashPixelGrid(whiteGrid)).not.toBe(hashPixelGrid(redGrid));
 
-    // White kit must render dark slate back number (#1e293b) or cool slate-blue shadow tones rather than washing out
+    // White kit must render cool slate-blue shadow tones rather than washing out
+    // (v12.31.0 52x52 SD has no back number, so the shirt shade/deep ramp carries the contrast)
+    const whiteKit = resolvePitchKitPalette('#f8fafc', '#1d4ed8', false, `${app.height}:${app.hairStyle}`);
     const usedPalette = new Set<string>();
     for (let y = 0; y < PITCH_SPRITE_CELL_H; y += 1) {
       for (let x = 0; x < PITCH_SPRITE_CELL_W; x += 1) {
@@ -336,7 +348,10 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
         if (c) usedPalette.add(c.toLowerCase());
       }
     }
-    expect(usedPalette.has('#1e293b')).toBe(true);
+    expect(computeHexLuminance(whiteKit.topShade)).toBeLessThan(0.8);
+    expect(
+      usedPalette.has(whiteKit.topShade.toLowerCase()) || usedPalette.has(whiteKit.topDeep.toLowerCase()),
+    ).toBe(true);
   });
 
   it('4. renders real-name role pill styles for all 12 roles, eliminates PITCH_ROLE_MICRO_LABELS, and fires role micro-FX at 1x/2x (skip 4x)', () => {
@@ -370,13 +385,13 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     }
   });
 
-  it('5. enhances 2x viewing polish (15Hz cap, skill guide, live stadium details) and preserves 1x:2x:4x determinism', () => {
+  it('5. enhances 2x viewing polish (v12.31.0: 18Hz cap, skill guide, live stadium details) and preserves 1x:2x:4x determinism', () => {
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       2,
     );
     expect(run2x.effectiveHz).toBeGreaterThan(12);
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(15);
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(18);
 
     const cam = createPitchCameraState(0.5, 0.5, 1, 'wide_tv');
     const proj = computeCameraProjection(cam, 960, 520);
@@ -418,8 +433,8 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(pitchMatch2dSrc).toContain('agent.profile.isFocalPoint');
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
 
-    expect(CURRENT_APP_VERSION).toBe('v12.30.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.30.0');
+    expect(PATCH_NOTES.some((e) => e.version === 'v12.30.0')).toBe(true);
+    expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     const latestJson = JSON.stringify(PATCH_NOTES[0]);
     expect(/\bAI\b|봇|컴퓨터/.test(latestJson)).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewModalSrc)).toBe(false);

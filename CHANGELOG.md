@@ -5,6 +5,29 @@
 
 ---
 
+## v12.31.0 — `52×52` 황금비 2.2등신 SD 도트 · 3D-lite 관절 리그 18종 102프레임 · 자석 없는 실제 공 물리 · 햇살 경기장 & 라이브 관중/VFX
+
+> 롤백 기준 커밋 `36d1294`(`v12.30.0`)에 태그 `stable-before-sd-motion-overhaul-v1231` 생성 · `1280×624`(`2.14:1` · 잔디 `1200×560` · 16줄 · FIFA `105×68m` · 2.5D 타원) · `speedBoost <= 1.32` · 수비/GK 전방 시선 · 4/5백 콤팩트 · 레지스타 CB 전진 · 실명 역할 배지 · 하단 중앙 오토페이드 레이더 · `-48px` 콜아웃 · 상단 스코어 필 보존 · `clubhouseCharacterSprites.ts` 미수정
+
+- **1. 자석 없는 실제 공 물리 (`pitchSkillBallPhysics.ts`, `pitchSimEngine.ts`, `pitchTacticalAiEngine.ts`, `pitchSimTypes.ts`)**:
+  - 터치-임펄스 드리블: 소유 중인 공도 자체 속도 + 잔디 지수 감속(`GRASS_DRAG 1.35`)으로 구르고, 캐리어는 `dribbleTouchPhase` 동기 터치(`DRIBBLE_TOUCH_SPEED_MULT 1.2` / `SPRINT_KNOCK_ON_SPEED_MULT 1.27`)로만 공을 민다. 정지·`check_and_shield`는 컨트롤 각을 `2.2 rad/s`로 돌리며 앞발(`DRIBBLE_SETTLE_DIST 0.011`)에 세우는 세틀 터치 + 솔 트랩, `0.026` 소프트 클램프, `0.034` 초과 시 투영 순간이동 대신 `0.9` 속도 상한 롤백.
+  - 패스 수신 반경 `PASS_RECEPTION_RADIUS 0.052 → 0.026`, 수신자는 `predictFlightPoint`로 남은 궤적 8점을 샘플링해 가장 이른 도달 지점으로 감속 없이 마중(`noArriveSlowdown`). 첫 터치 쿠션 `incoming×0.24 + owner×0.65`(`completePassReception` 추출). 빗나간 공은 실제 속도 유지, `0.12` 이내 수신자는 `receptionWindow 0.7초` 동안 따라붙어 수신 가능.
+  - 땅볼 패스 지수 이징(`GROUND_PASS_EASE_K 1.45`), 루즈 공중볼 반발 `BALL_RESTITUTION 0.52` + `0.22` 정착, `z` 연속(발사 `originZ`), `ballSpinPhase`는 실제 이동 거리 비례(`advanceBallSpin`) → 공이 멈추면 회전 프레임도 정지.
+  - 경합·개인기 실패: 중간점 점프·`pickupRoll` 흡착 제거. 수비수가 공 쪽으로 런지(`0.12`)해 발(`0.009`) 앞에서 공을 막고 `resolveTackleContact`가 쿠션 소유 전환(도달 밖이면 `0.16` 디플렉트 루즈볼). 루즈볼 회수는 `LOOSE_BALL_CONTROL_RADIUS 0.03` 실접촉만 허용.
+  - 연쇄 보정: 감독 하이라이트 슈팅은 공이 슈터 발에 도달했는지 함께 확인(`isShotStrikeReady`), 3자 침투·원투 존 판정은 캐리어와 공 중 더 깊은 위치 기준, 패스 대상자는 3자 런 타깃 대신 공을 향해 이동.
+- **2. `52×52` 황금비 2.2등신 SD 도트 & 3D-lite 관절 리그 (`pitchSdSpriteRig.ts` 신설, `pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**:
+  - 셀 `52×52`(`cx 26`, `footY 47`), 신장 `S≈36 / M≈39 / L≈42`(머리 위치 `L < M < S`), 3신장·6피부·5눈매·14헤어·8머리색, 외곽선 `#1e1a26`, 경기 스케일 `PLAYER_SPRITE_SCALE_MULT 1.06`.
+  - 캡슐 팔다리(보간 반경·z 볼록·셀 셰이딩) + z-버퍼 래스터라이저, 발바닥 `47±1` 접지(`header_jump`·`gk_dive`·`celebrate`만 공중), `skill_spin` 8-yaw(등/옆/앞 시점 규칙).
+  - 18종 102프레임: `idle 4 · jog 8 · sprint 8 · dribble_run 8 · shield_scan 4 · jockey_defend 6 · call_for_ball 4 · pass_kick 4 · power_kick 6 · skill_spin 8 · skill_feint 6 · skill_stepover 6 · duel_clash 4 · slide_tackle 5 · header_jump 5 · gk_ready 4 · gk_dive 6 · celebrate 6` (스트립 `5304×104`). 표시 상한 `2x 18Hz` / `4x 10Hz`.
+- **3. 햇살 경기장 · 라이브 관중 · 필드 VFX (`pitchStadiumRenderer.ts`, `pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**:
+  - 일반 경기 햇살 에메랄드 잔디(`#449a46`/`#3b8b3d`, 주간 프로필), `ucl_final`/`cup_final` 야간 톤 유지, 42° 단일 광원.
+  - `drawStadiumLiveDetails`(`1x/2x`, `4x` 정적): `crowdExcitement`(득점 1.0 · 선방 0.8 · 찬스 0.6, `0.32/s` 감쇠) 기반 응원 파도(`isCrowdColumnCheering`)·플래시 3~12개(`resolveCrowdFlashCount`), 4프레임 코너 깃발(`resolveCornerFlagFrame`, 6.5Hz), LED 반짝임 스윕.
+  - 골망: 22 슬라이스 감쇠 스프링(`computeNetRippleOffset`, 슈팅 높이 `impactY` 중심 가우시안).
+  - FX: `puff_cloud`·`turf_spray`·`kick_arc`·`spin_arc`·`foot_ring`·`comet_tail` 추가 + `spin_dust` 연동, `sizeMult` 지원(`4x` 생략, `2x` 절반).
+- **4. 테스트·문서**: `v1231SdSpritesAndRealBallPhysics.test.ts` 신설(프레임별 BFS 단일 연결 성분, 인접 프레임 해시/무게중심 점프, 8-yaw 스핀, `L < M < S`, 외형 해시 유일성, 터치 리듬·세틀·수신/미스/쿠션·반발·회전 정지·무순간이동 경합, 경기장/VFX, `2x 18Hz`, dispose). 새 스펙과 충돌한 `pitchPixelSprites` · `v1230` · `v1228` · `pitchPhaseATacticalPhysics`(라 파우사 3시드 집계) · `pitchStadiumRenderer` 단언 갱신. `patchNotes.ts` · `WhatsNewModal.tsx`(5탭 `v12.28.0 ~ v12.31.0`) · `SystemGuideModal.tsx` · `PROJECT_HANDOFF.md` · `SKILL.md` 동기화.
+
+---
+
 ## v12.30.0 — `48×56` 히어로 애슬레틱 3/4 도트 · 59프레임 부드러운 모션(급발진·공 튐·두리번거림 근절) · 고급 스타디움 & 실명 역할 배지 · `2x` 시청감 보강
 
 > 롤백 태그 `stable-before-pixel-luxury-v1230` (`5afafe2`) 원격 푸시 완료 · `v12.28.1` + `v12.29.0` `1280×624`(`2.14:1` · 잔디 `1200×560` · 16줄 잔디 · FIFA `105×68m` · 2.5D 타원) 및 수비 시선/4백/레지스타/UI 100% 보존 · `clubhouseCharacterSprites.ts` 28×36 치비 무변경 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · What's New 5탭 `v12.27.0 ~ v12.30.0`) 100% 보존.

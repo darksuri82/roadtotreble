@@ -27,7 +27,26 @@ export const BALL_RESTITUTION = 0.52;
 export const MAX_SPIN_Z = 7.0;
 export const MAX_SPIN_Y = 5.0;
 export const MAX_AGENT_SPEED_BOOST = 1.32;
-export const PASS_RECEPTION_RADIUS = 0.052;
+export const PASS_RECEPTION_RADIUS = 0.026;
+/** v12.31 touch-impulse dribble: front-foot reach, settle distance, soft clamp & hard guard (normalized pitch units). */
+export const DRIBBLE_FOOT_REACH = 0.009;
+export const DRIBBLE_SETTLE_DIST = 0.011;
+export const DRIBBLE_SOFT_CLAMP = 0.026;
+export const DRIBBLE_HARD_GUARD = 0.034;
+/** Max roll-back speed (normalized/s) when an owned ball sits beyond the hard guard */
+export const DRIBBLE_RECOVER_ROLL_SPEED = 0.9;
+/** Touch speed multipliers over the carrier speed (jog/dribble vs sprint knock-on). */
+export const DRIBBLE_TOUCH_SPEED_MULT = 1.2;
+export const SPRINT_KNOCK_ON_SPEED_MULT = 1.27;
+/** First-touch cushion: keep 24% of the incoming pace and 65% of the receiver's own velocity. */
+export const FIRST_TOUCH_INCOMING_KEEP = 0.24;
+export const FIRST_TOUCH_RECEIVER_KEEP = 0.65;
+/** Ground pass exponential easing constant: easedT = (1 - e^(-k t)) / (1 - e^(-k)). */
+export const GROUND_PASS_EASE_K = 1.45;
+/** Ball strip frames advanced per normalized unit actually travelled (spin stops when the ball stops). */
+export const BALL_SPIN_FRAMES_PER_UNIT = 84;
+/** Bounces end once the rebound speed drops under this (1-2 visible bounces after an aerial landing). */
+export const BALL_BOUNCE_SETTLE_VZ = 0.22;
 export const MAX_PASS_SPEED_OVERRIDE = 0.56;
 export const ACTION_HOLD_HYSTERESIS_SEC = 0.16;
 export const DEFENDER_FACING_DEADBAND_COS = 0.27;
@@ -156,12 +175,76 @@ export function createEmptyOffBallIntentRecord(): Record<OffBallIntentId, number
 /**
  * Sets agent sprite pose & optional FX cue with a lock timer so 1-tick highlights never vanish before draw.
  */
+/** Skill-move ball follow caps (normalized units/s) — choreography beats never teleport the ball. */
+export const SKILL_BALL_MAX_SPEED = 0.62;
+export const SKILL_BALL_MAX_LIFT_SPEED = 4.2;
+/** Tackle contact: within reach the defender cushions the ball, otherwise it deflects loose. */
+export const TACKLE_CUSHION_REACH = 0.03;
+export const TACKLE_DEFLECT_SPEED = 0.16;
+/** A just-missed pass stays the receiver's to run onto when they are this close at arrival */
+export const PASS_RUN_ONTO_RANGE = 0.12;
+/** ...for this long (s) while the ball rolls on with its real velocity */
+export const PASS_RUN_ONTO_WINDOW = 0.7;
+/** A loose (rolling) ball is controlled only when a foot can physically reach it (no pickup suction) */
+export const LOOSE_BALL_CONTROL_RADIUS = 0.03;
+/** Failed skill duel: the defender's step across the ball path (normalized units/s, ~a lunging stride) */
+export const FAILED_DUEL_LUNGE_SPEED = 0.12;
+/** Where the blocked ball meets the tackle foot, just in front of the defender toward the attacker */
+export const FAILED_DUEL_FOOT_OFFSET = 0.009;
+
+function smoothStep01(t: number): number {
+  const c = t < 0 ? 0 : t > 1 ? 1 : t;
+  return c * c * (3 - 2 * c);
+}
+
+/**
+ * Physical tackle contact at the ball's current position. Returns true when the defender keeps
+ * possession (cushion), false when the ball squirts loose (deflection keeps the last touch).
+ */
+export function resolveTackleContact(
+  ball: BallState,
+  defender: PlayerAgentState,
+  defenderIsHome: boolean,
+): boolean {
+  const dx = ball.x - defender.x;
+  const dy = ball.y - defender.y;
+  const d = Math.hypot(dx, dy);
+  ball.pickupRollTimer = 0;
+  ball.pickupRollDuration = 0;
+  ball.lastTouchTeamIsHome = defenderIsHome;
+  ball.lastTouchIdx = defender.slotIndex;
+  ball.flightProgress = 1;
+  ball.passTargetTeamIsHome = null;
+  ball.passTargetIdx = null;
+  ball.trail = [];
+  ball.touchTimer = 0;
+  ball.receptionWindow = 0;
+  ball.passPattern = null;
+  if (d <= TACKLE_CUSHION_REACH) {
+    ball.vx = ball.vx * FIRST_TOUCH_INCOMING_KEEP + defender.vx * FIRST_TOUCH_RECEIVER_KEEP;
+    ball.vy = ball.vy * FIRST_TOUCH_INCOMING_KEEP + defender.vy * FIRST_TOUCH_RECEIVER_KEEP;
+    ball.ownerTeamIsHome = defenderIsHome;
+    ball.ownerIdx = defender.slotIndex;
+    ball.flightType = 'carry';
+    ball.dribbleControlAngle = Math.atan2(dy, dx);
+    return true;
+  }
+  const ang = Math.atan2(dy, dx);
+  ball.vx = Math.cos(ang) * TACKLE_DEFLECT_SPEED + defender.vx * 0.3;
+  ball.vy = Math.sin(ang) * TACKLE_DEFLECT_SPEED + defender.vy * 0.3;
+  ball.ownerTeamIsHome = null;
+  ball.ownerIdx = null;
+  ball.flightType = 'loose';
+  return false;
+}
+
 export function setAgentPose(
   agent: PlayerAgentState,
   pose: PitchSpriteAction,
   lockSeconds: number,
   fxCue: PitchFxCueId = 'none',
 ) {
+  const poseChanged = agent.spriteAction !== pose;
   agent.spriteAction = pose;
   agent.spriteActionLockTimer = Math.max(agent.spriteActionLockTimer, lockSeconds);
   agent.actionHoldTimer = 0;
@@ -173,9 +256,12 @@ export function setAgentPose(
     pose === 'gk_dive' ||
     pose === 'celebrate' ||
     pose === 'skill_spin' ||
-    pose === 'skill_stepover'
+    pose === 'skill_stepover' ||
+    pose === 'slide_tackle' ||
+    pose === 'skill_feint'
   ) {
-    agent.spriteAnimTimer = 0;
+    // Restart one-shot strips only when the action actually changes (re-asserting a pose keeps its timeline)
+    if (poseChanged || pose === 'pass_kick' || pose === 'power_kick') agent.spriteAnimTimer = 0;
   }
 }
 
@@ -810,6 +896,33 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     }
   }
 
+  // Failed duel: the defender reads the move and steps across the ball's path, so the ball runs
+  // into the tackle foot physically (blocked choreography, short lunge capped at a real stride speed)
+  if (!move.beatDefender && defender && !move.allowDuringDirector) {
+    const block = smoothStep01((p - 0.34) / 0.5);
+    if (block > 0) {
+      const toBallX = state.ball.x - defender.x;
+      const toBallY = state.ball.y - defender.y;
+      const toBallD = Math.hypot(toBallX, toBallY);
+      const lunge = Math.min(toBallD, FAILED_DUEL_LUNGE_SPEED * dt * block);
+      defender.prevX = defender.x;
+      defender.prevY = defender.y;
+      if (toBallD > 1e-6) {
+        defender.x = clamp(defender.x + (toBallX / toBallD) * lunge, 0.03, 0.97);
+        defender.y = clamp(defender.y + (toBallY / toBallD) * lunge, 0.04, 0.96);
+      }
+      defender.vx = (defender.x - defender.prevX) / Math.max(1e-4, dt);
+      defender.vy = (defender.y - defender.prevY) / Math.max(1e-4, dt);
+      const footX = defender.x - dir * FAILED_DUEL_FOOT_OFFSET;
+      const footY = defender.y;
+      ballTargetX = lerp(ballTargetX, footX, block);
+      ballTargetY = lerp(ballTargetY, footY, block);
+      ballZ *= 1 - block;
+      actorTargetX = lerp(actorTargetX, footX - dir * 0.02, block * 0.75);
+      actorTargetY = lerp(actorTargetY, footY, block * 0.6);
+    }
+  }
+
   actor.prevX = actor.x;
   actor.prevY = actor.y;
   actor.x = clamp(actorTargetX, 0.04, 0.96);
@@ -825,17 +938,32 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   setAgentPose(actor, poseForBeat, 0.08, move.fxCue);
   actor.spriteAnimTimer += dt * (poseForBeat === 'skill_spin' ? 6.5 : 8.2);
 
-  // Blend first 12% cleanly from ballStartX/Y so zero frame-0 ball snap ever occurs
+  // Blend first 12% cleanly from ballStartX/Y, then follow the choreography with a speed cap so
+  // beat changes never teleport the ball (ball & foot move 1:1, zero snaps)
   const blendStart = clamp(p / 0.12, 0, 1);
   const b = state.ball;
   b.prevX = b.x;
   b.prevY = b.y;
   b.prevZ = b.z;
-  b.x = clamp(lerp(move.ballStartX, ballTargetX, blendStart), 0.025, 0.975);
-  b.y = clamp(lerp(move.ballStartY, ballTargetY, blendStart), 0.035, 0.965);
-  b.z = ballZ;
+  const desiredX = clamp(lerp(move.ballStartX, ballTargetX, blendStart), 0.025, 0.975);
+  const desiredY = clamp(lerp(move.ballStartY, ballTargetY, blendStart), 0.035, 0.965);
+  const stepDx = desiredX - b.x;
+  const stepDy = desiredY - b.y;
+  const stepD = Math.hypot(stepDx, stepDy);
+  const maxBallStep = (SKILL_BALL_MAX_SPEED + Math.hypot(actor.vx, actor.vy)) * dt;
+  const stepK = stepD > maxBallStep ? maxBallStep / stepD : 1;
+  b.x += stepDx * stepK;
+  b.y += stepDy * stepK;
+  const dz = ballZ - b.z;
+  const maxZStep = SKILL_BALL_MAX_LIFT_SPEED * dt;
+  b.z = Math.max(0, b.z + clamp(dz, -maxZStep, maxZStep));
+  b.vx = (b.x - b.prevX) / Math.max(1e-4, dt);
+  b.vy = (b.y - b.prevY) / Math.max(1e-4, dt);
+  b.vz = 0;
+  b.touchTimer = 0;
   b.fxCue = move.fxCue;
   b.trail = [];
+  advanceBallSpin(b);
   move.ballOffsetX = b.x - actor.x;
   move.ballOffsetY = b.y - actor.y;
 
@@ -849,8 +977,9 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   }
 
   if (move.progress >= 1) {
-    b.z = 0;
+    // Keep height continuous: the owned-ball integrator settles it with gravity (no 1-frame drop)
     b.fxCue = 'none';
+    b.dribbleControlAngle = Math.atan2(b.y - actor.y, b.x - actor.x);
     actor.carrierPhase = 'carry_space';
 
     if (move.allowDuringDirector) {
@@ -874,20 +1003,10 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       state.tacticalLabel = '하프스페이스 침투';
       state.tacticalLabelTeamIsHome = move.isHome;
     } else if (defender) {
-      // Failed skill duel -> defender wins tackle cleanly with smooth midpoint roll!
+      // Failed skill duel -> the tackle foot meets the ball WHERE IT IS: cushion if it is within reach,
+      // otherwise a short physical deflection in the tackle direction (no midpoint jump, no suction)
       setAgentPose(defender, 'slide_tackle', 0.32, 'none');
-      const midX = clamp((actor.x + defender.x) * 0.5, 0.025, 0.975);
-      const midY = clamp((actor.y + defender.y) * 0.5, 0.035, 0.965);
-      b.x = midX;
-      b.y = midY;
-      b.pickupStartX = midX;
-      b.pickupStartY = midY;
-      b.pickupRollDuration = 0.12;
-      b.pickupRollTimer = 0.12;
-      b.ownerTeamIsHome = !move.isHome;
-      b.ownerIdx = defender.slotIndex;
-      b.lastTouchTeamIsHome = !move.isHome;
-      b.lastTouchIdx = defender.slotIndex;
+      resolveTackleContact(b, defender, !move.isHome);
       state.possessionIsHome = !move.isHome;
       state.lastPasserIsHome = null;
       state.lastPasserIdx = null;
@@ -1537,6 +1656,7 @@ export function resetBallToSpot(
   b.ownerIdx = ownerIdx;
   b.passTargetTeamIsHome = null;
   b.passTargetIdx = null;
+  b.receptionWindow = 0;
   b.originX = x;
   b.originY = y;
   b.originZ = 0;
@@ -1671,6 +1791,7 @@ export function launchBallFlight(params: {
           : 0);
 
   ball.trail = [];
+  ball.receptionWindow = 0;
   ball.vz = 0;
   ball.spinZ = 0;
   ball.spinY = 0;
@@ -1906,7 +2027,333 @@ export function launchBallisticShot(params: {
 /**
  * Advances Ball physics by one step (uses fixed 1/60 micro-substeps for 2.5D Magnus shots).
  */
+/** Advances the 4-frame rolling spin by the distance the ball actually travelled this step. */
+export function advanceBallSpin(ball: BallState): void {
+  const dx = ball.x - ball.prevX;
+  const dy = ball.y - ball.prevY;
+  const d = Math.hypot(dx, dy);
+  if (d < 1e-7) return;
+  const dir = Math.abs(dx) > 1e-7 ? Math.sign(dx) : 1;
+  ball.ballSpinPhase = (ball.ballSpinPhase + d * BALL_SPIN_FRAMES_PER_UNIT * dir) % 4096;
+}
+
+function wrapAnglePi(a: number): number {
+  let x = a;
+  while (x > Math.PI) x -= Math.PI * 2;
+  while (x < -Math.PI) x += Math.PI * 2;
+  return x;
+}
+
+/**
+ * v12.31 touch-impulse ball control. The owned ball is a real rolling body (own vx/vy + grass drag);
+ * the carrier only changes it through discrete touches:
+ * - moving: knock-on touches (speed x1.2, sprint x1.27) synced to dribbleTouchPhase (frame 0 = contact)
+ * - stopped / shielding: settle touches toward the front foot along a rate-limited control angle
+ *   (never swirls through the body), soft clamp 0.026 with a smooth control touch.
+ */
+export function stepCarrierBallControl(
+  state: PitchSimState,
+  ball: BallState,
+  owner: PlayerAgentState,
+  dt: number,
+): void {
+  ball.pickupRollTimer = 0;
+  ball.pickupRollDuration = 0;
+
+  // 1) Free roll on grass between touches
+  const decay = Math.exp(-GRASS_DRAG * dt);
+  ball.vx *= decay;
+  ball.vy *= decay;
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+  if (ball.z > 0 || ball.vz !== 0) {
+    ball.vz -= BALL_GRAVITY * dt;
+    ball.z += ball.vz * dt;
+    if (ball.z <= 0) {
+      ball.z = 0;
+      ball.vz = Math.abs(ball.vz) * BALL_RESTITUTION;
+      if (ball.vz < BALL_BOUNCE_SETTLE_VZ) ball.vz = 0;
+    }
+  }
+  ball.touchTimer += dt;
+
+  const ownerSpeed = Math.hypot(owner.vx, owner.vy);
+  const shielding = owner.carrierPhase === 'check_and_shield';
+  const relX = ball.x - owner.x;
+  const relY = ball.y - owner.y;
+  const dist = Math.hypot(relX, relY);
+
+  if (ownerSpeed > 0.02 && !shielding) {
+    // 2a) Running with the ball: knock-on touches
+    const heading = Math.atan2(owner.vy, owner.vx);
+    const hx = Math.cos(heading);
+    const hy = Math.sin(heading);
+    const along = relX * hx + relY * hy;
+    const lateral = -relX * hy + relY * hx;
+    const touchRate = clamp(1.6 + ownerSpeed * 3.2, 1.6, 2.3);
+    const prevPhase = owner.dribbleTouchPhase;
+    owner.dribbleTouchPhase = (owner.dribbleTouchPhase + dt * touchRate) % 1;
+    const phaseWrapped = owner.dribbleTouchPhase < prevPhase;
+    const behindFoot = along < DRIBBLE_FOOT_REACH;
+    const drifting = Math.abs(lateral) > 0.01 || dist > DRIBBLE_SOFT_CLAMP;
+    if ((phaseWrapped || behindFoot || drifting) && ball.touchTimer > 0.12 && ball.z < 0.03) {
+      const mult = ownerSpeed > 0.15 ? SPRINT_KNOCK_ON_SPEED_MULT : DRIBBLE_TOUCH_SPEED_MULT;
+      const alongErr = clamp(0.013 - along, -0.012, 0.02);
+      const vAlong = ownerSpeed * mult + alongErr * 4.0;
+      const vLat = -lateral * 4.5;
+      ball.vx = hx * vAlong - hy * vLat;
+      ball.vy = hy * vAlong + hx * vLat;
+      ball.touchTimer = 0;
+      owner.dribbleTouchPhase = 0;
+      ball.dribbleControlAngle = heading;
+    }
+  } else {
+    // 2b) Stopped / check_and_shield: settle at the front foot, rotating the control angle at <= 2.2 rad/s
+    let desired = owner.facingAngle;
+    if (shielding) {
+      const oppAgents = owner.isHome ? state.awayAgents : state.homeAgents;
+      let nearestD = 0.16;
+      for (let i = 1; i < oppAgents.length; i += 1) {
+        const d = Math.hypot(oppAgents[i].x - owner.x, oppAgents[i].y - owner.y);
+        if (d < nearestD) {
+          nearestD = d;
+          desired = Math.atan2(owner.y - oppAgents[i].y, owner.x - oppAgents[i].x);
+        }
+      }
+    }
+    const diff = wrapAnglePi(desired - ball.dribbleControlAngle);
+    const maxTurn = 2.2 * dt;
+    ball.dribbleControlAngle = wrapAnglePi(
+      ball.dribbleControlAngle + clamp(diff, -maxTurn, maxTurn),
+    );
+    const tx = owner.x + Math.cos(ball.dribbleControlAngle) * DRIBBLE_SETTLE_DIST;
+    const ty = owner.y + Math.sin(ball.dribbleControlAngle) * DRIBBLE_SETTLE_DIST;
+    const ex = tx - ball.x;
+    const ey = ty - ball.y;
+    const err = Math.hypot(ex, ey);
+    const relVx = ball.vx - owner.vx;
+    const relVy = ball.vy - owner.vy;
+    if (ball.touchTimer >= 0.16 && err > 0.0022) {
+      // Sole / settle touch: roll the ball onto the front-foot target in ~0.2s
+      const T = 0.2;
+      const gain = GRASS_DRAG / (1 - Math.exp(-GRASS_DRAG * T));
+      ball.vx = ex * gain + owner.vx;
+      ball.vy = ey * gain + owner.vy;
+      ball.touchTimer = 0;
+    } else if (
+      ball.z < 0.03 &&
+      dist <= DRIBBLE_SOFT_CLAMP &&
+      (relVx !== 0 || relVy !== 0) &&
+      (relVx * ex + relVy * ey <= 0 || err <= 0.0022)
+    ) {
+      // Sole trap: once the ball reaches (or rolls past) the front-foot target the sole stops it there
+      ball.vx = owner.vx;
+      ball.vy = owner.vy;
+    }
+  }
+
+  // 3) Soft safety clamp: a smooth, speed-limited control touch back toward the front foot
+  const rx = ball.x - owner.x;
+  const ry = ball.y - owner.y;
+  const rd = Math.hypot(rx, ry);
+  if (rd > DRIBBLE_SOFT_CLAMP) {
+    const footAngle = ownerSpeed > 0.02 ? Math.atan2(owner.vy, owner.vx) : ball.dribbleControlAngle;
+    const fx = owner.x + Math.cos(footAngle) * DRIBBLE_SETTLE_DIST;
+    const fy = owner.y + Math.sin(footAngle) * DRIBBLE_SETTLE_DIST;
+    const cx = fx - ball.x;
+    const cy = fy - ball.y;
+    const cd = Math.max(1e-5, Math.hypot(cx, cy));
+    // Beyond the hard guard (e.g. a scripted possession hand-over a few metres away) the ball rolls
+    // back to the foot at a capped speed instead of being projected (never a position teleport)
+    const pullCap = rd > DRIBBLE_HARD_GUARD ? DRIBBLE_RECOVER_ROLL_SPEED : 0.42;
+    const pull = Math.min(pullCap + ownerSpeed, cd / Math.max(dt, 1e-3) * 0.25);
+    ball.vx = owner.vx + (cx / cd) * pull;
+    ball.vy = owner.vy + (cy / cd) * pull;
+  }
+  ball.x = clamp(ball.x, 0.02, 0.98);
+  ball.y = clamp(ball.y, 0.025, 0.975);
+}
+
+/**
+ * Clean first-touch reception of a pass by its intended receiver (on arrival, early in flight, or
+ * running onto a just-missed rolling ball). Possession transfers WITHOUT any position snap: the ball
+ * keeps 24% of its pace plus 65% of the receiver's run (first-touch cushion).
+ */
+function completePassReception(
+  state: PitchSimState,
+  receiver: PlayerAgentState | undefined,
+  newTeam: boolean,
+  prevTeam: boolean,
+  arrivingPattern: PitchPassPatternId | null,
+  incomingVx: number,
+  incomingVy: number,
+  resolveReceiverDelay?: (state: PitchSimState, newTeam: boolean, prevTeam: boolean, receiver: PlayerAgentState | undefined) => void,
+) {
+  const ball = state.ball;
+  const receiverIdx = ball.passTargetIdx ?? receiver?.slotIndex ?? 0;
+  ball.receptionWindow = 0;
+  ball.passTargetTeamIsHome = null;
+  ball.passTargetIdx = null;
+  ball.ownerTeamIsHome = newTeam;
+  ball.ownerIdx = receiverIdx;
+  ball.flightType = 'carry';
+  ball.flightProgress = 1;
+  ball.shotStyle = null;
+  ball.passPattern = null;
+  ball.fxCue = 'none';
+  ball.originZ = 0;
+  // First-touch cushion: absorb most of the pace, keep the receiver's own momentum (no position snap)
+  ball.vx = incomingVx * FIRST_TOUCH_INCOMING_KEEP + (receiver ? receiver.vx : 0) * FIRST_TOUCH_RECEIVER_KEEP;
+  ball.vy = incomingVy * FIRST_TOUCH_INCOMING_KEEP + (receiver ? receiver.vy : 0) * FIRST_TOUCH_RECEIVER_KEEP;
+  ball.vz = 0;
+  ball.touchTimer = 0;
+  if (receiver) {
+    ball.dribbleControlAngle = Math.atan2(ball.y - receiver.y, ball.x - receiver.x);
+  }
+  ball.spinZ = 0;
+  ball.spinY = 0;
+  ball.wobbleAmp = 0;
+  ball.pickupRollTimer = 0;
+  ball.pickupRollDuration = 0;
+  ball.trail = [];
+
+  if (receiver) {
+    receiver.carrierPhase = 'carry_space';
+    receiver.carrierShieldTimer = 0;
+  }
+
+  if (newTeam) {
+    state.stats.touchesBySlotHome[ball.ownerIdx] += 1;
+  } else {
+    state.stats.touchesBySlotAway[ball.ownerIdx] += 1;
+  }
+
+  if (newTeam !== prevTeam) {
+    // Turnover / interception / GK parry-catch!
+    state.possessionIsHome = newTeam;
+    state.lastPasserIsHome = null;
+    state.lastPasserIdx = null;
+    state.recycleCount = 0;
+    state.stallPassCount = 0;
+    state.possessionStallTime = 0;
+    state.pressTriggerTimer = 0;
+    state.thirdMan = null;
+    state.oneTwoWall.active = false;
+    state.laPausaActive = false;
+    state.transitionTimer = 3.2;
+    state.transitionTeamIsHome = newTeam;
+    // Start 3-second Gegenpressing counterpress on the team that just lost the ball!
+    if (prevTeam) state.homeGegenpressTimer = 3.0;
+    else state.awayGegenpressTimer = 3.0;
+    const newDoc = newTeam ? state.homeDoctrine : state.awayDoctrine;
+    state.tacticalLabel =
+      newDoc.tactic === 'gegenpressing' || newDoc.managerTraitId === 'gegenpress_guru'
+        ? '전방 압박'
+        : '역습 전환';
+    state.tacticalLabelTeamIsHome = newTeam;
+  } else {
+    state.stats.passesCompleted += 1;
+    // Advance Third-Man Run state machine on B or C reception
+    if (state.thirdMan && state.thirdMan.active && state.thirdMan.teamIsHome === newTeam) {
+      if (state.thirdMan.stage === 'a_to_b' && ball.ownerIdx === state.thirdMan.bIdx) {
+        state.thirdMan.stage = 'b_hold';
+        state.carrierHoldTimer = 0;
+        state.carrierDecisionDelay = 0.18;
+        return;
+      }
+      if (state.thirdMan.stage === 'b_to_c' && ball.ownerIdx === state.thirdMan.cIdx) {
+        state.thirdMan = null;
+      }
+    }
+    // Advance 2-on-1 Wall Pass (one_two_wall) cleanly with 1-touch release delay
+    if (
+      state.oneTwoWall.active &&
+      state.oneTwoWall.isHome === newTeam &&
+      ball.ownerIdx === state.oneTwoWall.wallIdx
+    ) {
+      state.carrierHoldTimer = 0;
+      state.carrierDecisionDelay = 0.20;
+      return;
+    }
+    // Track rondo_triangle natural passing intervals [0.22, 0.38]s when applicable
+    if (arrivingPattern === 'rondo_triangle') {
+      const rondoDelay = clamp(
+        0.22 + nextSimRng(state) * 0.16,
+        0.22,
+        0.38,
+      );
+      state.carrierHoldTimer = 0;
+      state.carrierDecisionDelay = rondoDelay;
+      if (state.stats.rondoPassIntervals.length < 160) {
+        state.stats.rondoPassIntervals.push(rondoDelay);
+      }
+      return;
+    }
+  }
+
+  if (resolveReceiverDelay) {
+    resolveReceiverDelay(state, newTeam, prevTeam, receiver);
+  } else {
+    const doc = newTeam ? state.homeDoctrine : state.awayDoctrine;
+    if (receiver && receiver.slotIndex !== 0) {
+      const recDir = newTeam ? 1 : -1;
+      receiver.targetX = clamp(receiver.x + recDir * 0.036, 0.06, 0.94);
+      receiver.targetY = clamp(lerp(receiver.y, 0.5, 0.16), 0.10, 0.90);
+    }
+    const driQuick = receiver
+      ? clamp((receiver.profile.attrs.dri - 65) / 35, 0, 1) * 0.14
+      : 0;
+    const synQuick =
+      receiver && newTeam === prevTeam
+        ? receiver.profile.synergyWithSlot[ball.lastTouchIdx] * 0.035
+        : 0;
+    const urgencyQuick = doc.attackUrgency * 0.18;
+    const minHold = doc.attackUrgency >= 0.25 ? 0.24 : 0.28;
+    const holdMult = receiver?.profile.carrierHoldMult ?? 1.0;
+    const rawDelay =
+      ((0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
+        doc.tempo) *
+      holdMult;
+    state.carrierHoldTimer = 0;
+    state.carrierDecisionDelay = clamp(
+      rawDelay,
+      minHold,
+      holdMult > 1.05 ? 1.55 : 1.08,
+    );
+  }
+}
+
+/** Ground passes decelerate on the grass (exponential), aerial balls keep a linear Bezier parameter */
+export function easeFlightProgress(flightType: BallState['flightType'], u: number): number {
+  return flightType === 'ground_pass' || flightType === 'through_ball'
+    ? (1 - Math.exp(-GROUND_PASS_EASE_K * u)) / (1 - Math.exp(-GROUND_PASS_EASE_K))
+    : u;
+}
+
+/** Where a non-shot flight will be at progress u (same easing + Bezier + arc as the integrator) */
+export function predictFlightPoint(ball: BallState, u: number): { x: number; y: number; z: number } {
+  const t = easeFlightProgress(ball.flightType, u);
+  const pt = quadBezier(
+    { x: ball.originX, y: ball.originY },
+    { x: ball.ctrlX, y: ball.ctrlY },
+    { x: ball.destX, y: ball.destY },
+    t,
+  );
+  const z =
+    ball.originZ * (1 - u) + Math.sin(u * Math.PI) * Math.max(0, ball.maxArcZ - ball.originZ * 0.5);
+  return { x: pt.x, y: pt.y, z };
+}
+
 export function stepBallPhysics(
+  state: PitchSimState,
+  dt: number,
+  resolveReceiverDelay?: (state: PitchSimState, newTeam: boolean, prevTeam: boolean, receiver: PlayerAgentState | undefined) => void,
+) {
+  stepBallPhysicsCore(state, dt, resolveReceiverDelay);
+  advanceBallSpin(state.ball);
+}
+
+function stepBallPhysicsCore(
   state: PitchSimState,
   dt: number,
   resolveReceiverDelay?: (state: PitchSimState, newTeam: boolean, prevTeam: boolean, receiver: PlayerAgentState | undefined) => void,
@@ -1954,54 +2401,7 @@ export function stepBallPhysics(
       ball.ownerIdx
     ];
     if (owner) {
-      let anchorAngle = owner.heading;
-      let leadDist = 0.015;
-      if (owner.carrierPhase === 'check_and_shield') {
-        const oppAgents = owner.isHome ? state.awayAgents : state.homeAgents;
-        let nearestOpp: PlayerAgentState | null = null;
-        let nearestD = 0.16;
-        for (let i = 1; i < oppAgents.length; i += 1) {
-          const d = Math.hypot(oppAgents[i].x - owner.x, oppAgents[i].y - owner.y);
-          if (d < nearestD) {
-            nearestD = d;
-            nearestOpp = oppAgents[i];
-          }
-        }
-        anchorAngle = nearestOpp
-          ? Math.atan2(owner.y - nearestOpp.y, owner.x - nearestOpp.x)
-          : owner.heading + Math.PI;
-        leadDist = 0.014;
-      } else {
-        const ownerSpeed = Math.hypot(owner.vx, owner.vy);
-        if (ownerSpeed > 0.018) {
-          owner.dribbleTouchPhase = (owner.dribbleTouchPhase + dt * 2.8) % 1;
-          leadDist = 0.014 + Math.sin(owner.dribbleTouchPhase * Math.PI * 2) * 0.004;
-        }
-      }
-      const targetX = clamp(owner.x + Math.cos(anchorAngle) * leadDist, 0.025, 0.975);
-      const targetY = clamp(owner.y + Math.sin(anchorAngle) * leadDist, 0.035, 0.965);
-      if (ball.pickupRollTimer > 0 && ball.pickupRollDuration > 0.01) {
-        ball.pickupRollTimer = Math.max(0, ball.pickupRollTimer - dt);
-        const u = clamp(1 - ball.pickupRollTimer / ball.pickupRollDuration, 0, 1);
-        const eased = 1 - Math.pow(1 - u, 2);
-        ball.x = lerp(ball.pickupStartX, targetX, eased);
-        ball.y = lerp(ball.pickupStartY, targetY, eased);
-        ball.z = lerp(ball.z, 0, clamp(dt * 18, 0, 1));
-        ball.vx = (ball.x - ball.prevX) / Math.max(1e-4, dt);
-        ball.vy = (ball.y - ball.prevY) / Math.max(1e-4, dt);
-        ball.vz = 0;
-        if (ball.pickupRollTimer === 0) {
-          ball.pickupRollDuration = 0;
-        }
-      } else {
-        const smooth = clamp(dt * 18, 0, 1);
-        ball.x = lerp(ball.x, targetX, smooth);
-        ball.y = lerp(ball.y, targetY, smooth);
-        ball.z = lerp(ball.z, 0, smooth);
-        ball.vx = owner.vx;
-        ball.vy = owner.vy;
-        ball.vz = 0;
-      }
+      stepCarrierBallControl(state, ball, owner, dt);
     }
     if (ball.trail.length > 0) {
       ball.trail = [];
@@ -2063,10 +2463,7 @@ export function stepBallPhysics(
         1,
         ball.flightProgress + dt / Math.max(0.15, ball.flightDuration),
       );
-      const easedT =
-        ball.flightType === 'ground_pass' || ball.flightType === 'through_ball'
-          ? 1 - Math.pow(1 - ball.flightProgress, 1.38)
-          : ball.flightProgress;
+      const easedT = easeFlightProgress(ball.flightType, ball.flightProgress);
 
       const pt = quadBezier(
         { x: ball.originX, y: ball.originY },
@@ -2084,9 +2481,27 @@ export function stepBallPhysics(
           Math.max(0, ball.maxArcZ - ball.originZ * 0.5);
     }
 
+    // Continuous first-touch window: a receiver meeting the low ball inside 0.026 controls it early
+    let earlyCatch = false;
+    if (
+      ball.flightType !== 'shot' &&
+      ball.flightProgress < 1 &&
+      ball.flightProgress > 0.3 &&
+      ball.z < 0.06 &&
+      ball.passTargetTeamIsHome !== null &&
+      ball.passTargetIdx !== null
+    ) {
+      const rcv = (ball.passTargetTeamIsHome ? state.homeAgents : state.awayAgents)[
+        ball.passTargetIdx
+      ];
+      if (rcv && Math.hypot(ball.x - rcv.x, ball.y - rcv.y) <= PASS_RECEPTION_RADIUS) {
+        earlyCatch = true;
+      }
+    }
+
     // Arrival handler: transfer possession ONLY if receiver is physically nearby (no remote snap!)
     if (
-      ball.flightProgress >= 1 &&
+      (ball.flightProgress >= 1 || earlyCatch) &&
       ball.passTargetTeamIsHome !== null &&
       ball.passTargetIdx !== null
     ) {
@@ -2096,21 +2511,31 @@ export function stepBallPhysics(
       const receiver = (newTeam ? state.homeAgents : state.awayAgents)[ball.passTargetIdx];
       const recDist = receiver ? Math.hypot(ball.x - receiver.x, ball.y - receiver.y) : 999;
 
+      // Real incoming velocity of the flight this frame (kept on a miss, cushioned on a touch)
+      const incomingVx = ball.vx;
+      const incomingVy = ball.vy;
+      const incomingVz = (ball.z - ball.prevZ) / Math.max(1e-4, dt);
+
       if (recDist > PASS_RECEPTION_RADIUS) {
-        // Receiver is too far away -> convert cleanly into rolling loose ball instead of snapping ownership!
+        // Receiver missed it -> the ball keeps rolling / bouncing with its real velocity (no brake, no snap).
+        // A receiver still close to it may run onto the rolling ball inside a short reception window.
+        const canRunOnto = receiver !== undefined && recDist <= PASS_RUN_ONTO_RANGE;
         ball.ownerTeamIsHome = null;
         ball.ownerIdx = null;
         ball.flightType = 'loose';
+        ball.flightProgress = 1;
         ball.shotStyle = null;
-        ball.passPattern = null;
         ball.fxCue = 'none';
-        ball.passTargetTeamIsHome = null;
-        ball.passTargetIdx = null;
+        ball.receptionWindow = canRunOnto ? PASS_RUN_ONTO_WINDOW : 0;
+        if (!canRunOnto) {
+          ball.passPattern = null;
+          ball.passTargetTeamIsHome = null;
+          ball.passTargetIdx = null;
+        }
         ball.originZ = 0;
-        ball.z = 0;
-        ball.vz = 0;
-        ball.vx = clamp(ball.vx * 0.55, -0.28, 0.28);
-        ball.vy = clamp(ball.vy * 0.55, -0.28, 0.28);
+        ball.vz = ball.maxArcZ > 0.02 ? Math.min(0, incomingVz) : 0;
+        ball.vx = incomingVx;
+        ball.vy = incomingVy;
         ball.spinZ = 0;
         ball.spinY = 0;
         ball.wobbleAmp = 0;
@@ -2120,126 +2545,16 @@ export function stepBallPhysics(
         return;
       }
 
-      ball.ownerTeamIsHome = newTeam;
-      ball.ownerIdx = ball.passTargetIdx;
-      ball.flightType = 'carry';
-      ball.shotStyle = null;
-      ball.passPattern = null;
-      ball.fxCue = 'none';
-      ball.originZ = 0;
-      ball.z = 0;
-      ball.vz = 0;
-      ball.spinZ = 0;
-      ball.spinY = 0;
-      ball.wobbleAmp = 0;
-      ball.pickupRollTimer = 0;
-      ball.pickupRollDuration = 0;
-      ball.trail = [];
-
-      if (receiver) {
-        receiver.carrierPhase = 'carry_space';
-        receiver.carrierShieldTimer = 0;
-      }
-
-      if (newTeam) {
-        state.stats.touchesBySlotHome[ball.ownerIdx] += 1;
-      } else {
-        state.stats.touchesBySlotAway[ball.ownerIdx] += 1;
-      }
-
-      if (newTeam !== prevTeam) {
-        // Turnover / interception / GK parry-catch!
-        state.possessionIsHome = newTeam;
-        state.lastPasserIsHome = null;
-        state.lastPasserIdx = null;
-        state.recycleCount = 0;
-        state.stallPassCount = 0;
-        state.possessionStallTime = 0;
-        state.pressTriggerTimer = 0;
-        state.thirdMan = null;
-        state.oneTwoWall.active = false;
-        state.laPausaActive = false;
-        state.transitionTimer = 3.2;
-        state.transitionTeamIsHome = newTeam;
-        // Start 3-second Gegenpressing counterpress on the team that just lost the ball!
-        if (prevTeam) state.homeGegenpressTimer = 3.0;
-        else state.awayGegenpressTimer = 3.0;
-        const newDoc = newTeam ? state.homeDoctrine : state.awayDoctrine;
-        state.tacticalLabel =
-          newDoc.tactic === 'gegenpressing' || newDoc.managerTraitId === 'gegenpress_guru'
-            ? '전방 압박'
-            : '역습 전환';
-        state.tacticalLabelTeamIsHome = newTeam;
-      } else {
-        state.stats.passesCompleted += 1;
-        // Advance Third-Man Run state machine on B or C reception
-        if (state.thirdMan && state.thirdMan.active && state.thirdMan.teamIsHome === newTeam) {
-          if (state.thirdMan.stage === 'a_to_b' && ball.ownerIdx === state.thirdMan.bIdx) {
-            state.thirdMan.stage = 'b_hold';
-            state.carrierHoldTimer = 0;
-            state.carrierDecisionDelay = 0.18;
-            return;
-          }
-          if (state.thirdMan.stage === 'b_to_c' && ball.ownerIdx === state.thirdMan.cIdx) {
-            state.thirdMan = null;
-          }
-        }
-        // Advance 2-on-1 Wall Pass (one_two_wall) cleanly with 1-touch release delay
-        if (
-          state.oneTwoWall.active &&
-          state.oneTwoWall.isHome === newTeam &&
-          ball.ownerIdx === state.oneTwoWall.wallIdx
-        ) {
-          state.carrierHoldTimer = 0;
-          state.carrierDecisionDelay = 0.20;
-          return;
-        }
-        // Track rondo_triangle natural passing intervals [0.22, 0.38]s when applicable
-        if (arrivingPattern === 'rondo_triangle') {
-          const rondoDelay = clamp(
-            0.22 + nextSimRng(state) * 0.16,
-            0.22,
-            0.38,
-          );
-          state.carrierHoldTimer = 0;
-          state.carrierDecisionDelay = rondoDelay;
-          if (state.stats.rondoPassIntervals.length < 160) {
-            state.stats.rondoPassIntervals.push(rondoDelay);
-          }
-          return;
-        }
-      }
-
-      if (resolveReceiverDelay) {
-        resolveReceiverDelay(state, newTeam, prevTeam, receiver);
-      } else {
-        const doc = newTeam ? state.homeDoctrine : state.awayDoctrine;
-        if (receiver && receiver.slotIndex !== 0) {
-          const recDir = newTeam ? 1 : -1;
-          receiver.targetX = clamp(receiver.x + recDir * 0.036, 0.06, 0.94);
-          receiver.targetY = clamp(lerp(receiver.y, 0.5, 0.16), 0.10, 0.90);
-        }
-        const driQuick = receiver
-          ? clamp((receiver.profile.attrs.dri - 65) / 35, 0, 1) * 0.14
-          : 0;
-        const synQuick =
-          receiver && newTeam === prevTeam
-            ? receiver.profile.synergyWithSlot[ball.lastTouchIdx] * 0.035
-            : 0;
-        const urgencyQuick = doc.attackUrgency * 0.18;
-        const minHold = doc.attackUrgency >= 0.25 ? 0.24 : 0.28;
-        const holdMult = receiver?.profile.carrierHoldMult ?? 1.0;
-        const rawDelay =
-          ((0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
-            doc.tempo) *
-          holdMult;
-        state.carrierHoldTimer = 0;
-        state.carrierDecisionDelay = clamp(
-          rawDelay,
-          minHold,
-          holdMult > 1.05 ? 1.55 : 1.08,
-        );
-      }
+      completePassReception(
+        state,
+        receiver,
+        newTeam,
+        prevTeam,
+        arrivingPattern,
+        incomingVx,
+        incomingVy,
+        resolveReceiverDelay,
+      );
       return;
     }
 
@@ -2255,7 +2570,7 @@ export function stepBallPhysics(
     // Unowned post-flight loose ball natural rolling friction + gravity bounce
     if (ball.ownerIdx === null && (Math.hypot(ball.vx, ball.vy) > 0.004 || ball.z > 0.001 || Math.abs(ball.vz) > 0.01)) {
       const drag = ball.z > 0.002 ? AIR_DRAG : GRASS_DRAG;
-      const damp = Math.max(0, 1 - drag * dt);
+      const damp = Math.exp(-drag * dt);
       ball.vx *= damp;
       ball.vy *= damp;
       ball.vz -= BALL_GRAVITY * dt;
@@ -2263,9 +2578,10 @@ export function stepBallPhysics(
       ball.y = clamp(ball.y + ball.vy * dt, 0.025, 0.975);
       ball.z += ball.vz * dt;
       if (ball.z < 0) {
+        // Restitution bounce: each landing loses 48% of its vertical speed (1-2 visible hops)
         ball.z = -ball.z * BALL_RESTITUTION;
         ball.vz = Math.abs(ball.vz) * BALL_RESTITUTION;
-        if (ball.vz < 0.08 && ball.z < 0.01) {
+        if (ball.vz < BALL_BOUNCE_SETTLE_VZ) {
           ball.z = 0;
           ball.vz = 0;
         }
@@ -2273,6 +2589,39 @@ export function stepBallPhysics(
     }
     if (ball.trail.length > 0) {
       ball.trail = [];
+    }
+    // Just-missed pass: the intended receiver running onto the rolling ball still takes a clean first touch
+    if (ball.receptionWindow > 0 && ball.ownerIdx === null) {
+      ball.receptionWindow = Math.max(0, ball.receptionWindow - dt);
+      const tgtTeam = ball.passTargetTeamIsHome;
+      const tgtIdx = ball.passTargetIdx;
+      const receiver =
+        tgtTeam !== null && tgtIdx !== null
+          ? (tgtTeam ? state.homeAgents : state.awayAgents)[tgtIdx]
+          : undefined;
+      if (
+        receiver &&
+        tgtTeam !== null &&
+        ball.z < 0.06 &&
+        Math.hypot(ball.x - receiver.x, ball.y - receiver.y) <= PASS_RECEPTION_RADIUS
+      ) {
+        completePassReception(
+          state,
+          receiver,
+          tgtTeam,
+          ball.lastTouchTeamIsHome,
+          ball.passPattern,
+          ball.vx,
+          ball.vy,
+          resolveReceiverDelay,
+        );
+        return;
+      }
+      if (ball.receptionWindow <= 0) {
+        ball.passTargetTeamIsHome = null;
+        ball.passTargetIdx = null;
+        ball.passPattern = null;
+      }
     }
   }
 }

@@ -444,6 +444,14 @@ export interface BallState {
   pickupRollDuration: number;
   pickupStartX: number;
   pickupStartY: number;
+  /** v12.31: rolling spin phase (advances only by actual travelled distance; 4-frame ball strip index). */
+  ballSpinPhase: number;
+  /** v12.31: carrier front-foot control angle (rad) for settle / shield touches (rate-limited, never swirls through the body). */
+  dribbleControlAngle: number;
+  /** v12.31: seconds since the last carrier touch impulse. */
+  touchTimer: number;
+  /** v12.31: after a just-missed pass the intended receiver may still run onto the rolling ball (s left). */
+  receptionWindow: number;
   trail: BallTrailPoint[];
 }
 
@@ -660,7 +668,8 @@ export interface PitchSimState {
   revealedEventKeys: Set<string>;
   passArc: PassArcVisual | null;
   runIndicators: RunIndicatorVisual[];
-  goalRipple: { side: 'left' | 'right'; intensity: number } | null;
+  /** impactY: normalized pitch Y where the ball struck the net (spring ripple centre) */
+  goalRipple: { side: 'left' | 'right'; intensity: number; impactY?: number } | null;
   impactRing: { x: number; y: number; alpha: number; color: string } | null;
   pitchFlashAlpha: number;
   /** Subtle slowdown during decisive shot flight (still scaled by 1x/2x/4x accumulator) */

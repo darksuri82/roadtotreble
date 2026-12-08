@@ -1,0 +1,779 @@
+import { describe, expect, it } from 'vitest';
+import pitchMatch2dSrc from '../components/league/PitchMatch2D.tsx?raw';
+import liveMatchBroadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
+import { FORMATIONS } from '../data/formations';
+import { CURRENT_APP_VERSION } from '../data/patchNotes';
+import { calculateChemistry } from '../engine/chemistryEngine';
+import type { PixelGrid } from '../engine/clubhouseCharacterSprites';
+import { ALL_PLAYERS } from '../engine/dataLoader';
+import {
+  bakePitchPlayerFrameGrid,
+  computePixelGridBounds,
+  getAllSupportedPitchFxKinds,
+  hashPixelGrid,
+  makePitchSpriteCacheKey,
+  PITCH_FIELD_FX_KINDS,
+  PITCH_SPRITE_ACTION_SPECS,
+  PITCH_SPRITE_CELL_H,
+  PITCH_SPRITE_CELL_W,
+  PITCH_SPRITE_CENTER_X,
+  PITCH_SPRITE_FOOT_Y,
+  PITCH_SPRITE_FRAME_COUNT,
+  PITCH_SPRITE_FRAMES,
+  PITCH_SPRITE_MAX_HZ_FAST,
+  PITCH_SPRITE_MAX_HZ_NORMAL,
+  PITCH_SPRITE_OUTLINE,
+  PitchFxPool,
+  PitchSpriteSheetCache,
+  resolveAgentSpriteFrame,
+  type PitchSpriteStripCanvas,
+} from '../engine/pitchPixelSprites';
+import pitchSdSpriteRigSrc from '../engine/pitchSdSpriteRig.ts?raw';
+import {
+  createPitchSimState,
+  indexMatchEventsWithStableKeys,
+} from '../engine/pitchSimEngine';
+import type { PitchSimState } from '../engine/pitchSimTypes';
+import {
+  BALL_RESTITUTION,
+  DRIBBLE_HARD_GUARD,
+  DRIBBLE_SOFT_CLAMP,
+  DRIBBLE_TOUCH_SPEED_MULT,
+  easeFlightProgress,
+  FIRST_TOUCH_INCOMING_KEEP,
+  FIRST_TOUCH_RECEIVER_KEEP,
+  launchBallFlight,
+  PASS_RECEPTION_RADIUS,
+  PASS_RUN_ONTO_RANGE,
+  PASS_RUN_ONTO_WINDOW,
+  predictFlightPoint,
+  resolveTackleContact,
+  SPRINT_KNOCK_ON_SPEED_MULT,
+  stepActiveSkillMove,
+  stepBallPhysics,
+  stepCarrierBallControl,
+} from '../engine/pitchSkillBallPhysics';
+import {
+  computeNetRippleOffset,
+  isCrowdColumnCheering,
+  PitchStadiumRenderer,
+  resolveCornerFlagFrame,
+  resolveCrowdFlashCount,
+  resolveStadiumThemeProfile,
+  STADIUM_FLAG_FRAME_COUNT,
+  STADIUM_LIGHT_ANGLE_DEG,
+} from '../engine/pitchStadiumRenderer';
+import {
+  makePlayerAppearance,
+  PLAYER_EYE_STYLE_IDS,
+  PLAYER_HAIR_COLOR_IDS,
+  PLAYER_HAIR_STYLE_IDS,
+  PLAYER_HEIGHT_TIERS,
+  PLAYER_SKIN_TONES,
+  type PlayerAppearance,
+} from '../types/appearance';
+
+// ----------------------------------------------------------------------------
+// helpers
+// ----------------------------------------------------------------------------
+
+function makeSquad(offset: number) {
+  const used = new Set<string>();
+  return FORMATIONS['4-3-3'].slots.map((slot, idx) => {
+    const pick =
+      ALL_PLAYERS.slice(offset * 20).find(
+        (p) => !used.has(p.id) && p.position === slot.position,
+      ) ?? ALL_PLAYERS[(idx + offset * 11) % ALL_PLAYERS.length];
+    used.add(pick.id);
+    return pick;
+  });
+}
+
+function makeTestSim(seed: string): PitchSimState {
+  const homePlayers = makeSquad(0);
+  const awayPlayers = makeSquad(2);
+  return createPitchSimState({
+    seed,
+    homeTeamId: 'home-club',
+    awayTeamId: 'away-club',
+    home: {
+      formation: '4-3-3',
+      tactic: 'balanced',
+      starters: homePlayers,
+      chemistry: calculateChemistry('4-3-3', homePlayers, 'balanced', null),
+      managerTraitId: null,
+      managerOvr: 84,
+    },
+    away: {
+      formation: '4-3-3',
+      tactic: 'balanced',
+      starters: awayPlayers,
+      chemistry: calculateChemistry('4-3-3', awayPlayers, 'balanced', null),
+      managerTraitId: null,
+      managerOvr: 83,
+    },
+    targetHomePossession: 52,
+    homeShotsTarget: 11,
+    awayShotsTarget: 10,
+    homeXgTarget: 1.5,
+    awayXgTarget: 1.2,
+    events: indexMatchEventsWithStableKeys([]).map(({ key, ev }) => ({ key, event: ev })),
+    half: 1,
+    startMinute: 1,
+    endMinute: 45,
+    homeGoalsSoFar: 0,
+    awayGoalsSoFar: 0,
+  });
+}
+
+const BASE_APPEARANCE = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
+
+function bake(frameIndex: number, appearance: PlayerAppearance = BASE_APPEARANCE): PixelGrid {
+  return bakePitchPlayerFrameGrid({
+    frameIndex,
+    appearance,
+    kitPrimary: '#dc2626',
+    kitSecondary: '#f8fafc',
+    isGk: false,
+  });
+}
+
+/** 8-connected opaque components (pixel art outlines join on diagonals) */
+function countOpaqueComponents(grid: PixelGrid): number {
+  const seen = new Uint8Array(grid.w * grid.h);
+  let components = 0;
+  for (let y = 0; y < grid.h; y += 1) {
+    for (let x = 0; x < grid.w; x += 1) {
+      if (seen[y * grid.w + x] || !grid.get(x, y)) continue;
+      components += 1;
+      const queue: number[] = [x, y];
+      seen[y * grid.w + x] = 1;
+      while (queue.length > 0) {
+        const cy = queue.pop()!;
+        const cx = queue.pop()!;
+        for (let dy = -1; dy <= 1; dy += 1) {
+          for (let dx = -1; dx <= 1; dx += 1) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (nx < 0 || ny < 0 || nx >= grid.w || ny >= grid.h) continue;
+            if (seen[ny * grid.w + nx] || !grid.get(nx, ny)) continue;
+            seen[ny * grid.w + nx] = 1;
+            queue.push(nx, ny);
+          }
+        }
+      }
+    }
+  }
+  return components;
+}
+
+function centroid(grid: PixelGrid): { x: number; y: number } {
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  for (let y = 0; y < grid.h; y += 1) {
+    for (let x = 0; x < grid.w; x += 1) {
+      if (!grid.get(x, y)) continue;
+      sx += x;
+      sy += y;
+      n += 1;
+    }
+  }
+  return { x: sx / Math.max(1, n), y: sy / Math.max(1, n) };
+}
+
+function placeCarrier(sim: PitchSimState, x: number, y: number, vx: number, vy: number) {
+  const owner = sim.homeAgents[9];
+  owner.x = x;
+  owner.y = y;
+  owner.vx = vx;
+  owner.vy = vy;
+  owner.carrierPhase = 'carry_space';
+  owner.facingAngle = Math.atan2(vy, vx || 1e-6);
+  const ball = sim.ball;
+  ball.ownerTeamIsHome = true;
+  ball.ownerIdx = 9;
+  ball.flightType = 'carry';
+  ball.flightProgress = 1;
+  ball.x = x + 0.012;
+  ball.y = y;
+  ball.z = 0;
+  ball.vx = vx;
+  ball.vy = vy;
+  ball.vz = 0;
+  ball.touchTimer = 1;
+  ball.dribbleControlAngle = 0;
+  sim.activeSkillMove = null;
+  sim.director = null;
+  return owner;
+}
+
+const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
+  idle: 4,
+  jog: 8,
+  sprint: 8,
+  dribble_run: 8,
+  shield_scan: 4,
+  jockey_defend: 6,
+  call_for_ball: 4,
+  pass_kick: 4,
+  power_kick: 6,
+  skill_spin: 8,
+  skill_feint: 6,
+  skill_stepover: 6,
+  duel_clash: 4,
+  slide_tackle: 5,
+  header_jump: 5,
+  gk_ready: 4,
+  gk_dive: 6,
+  celebrate: 6,
+};
+
+// ----------------------------------------------------------------------------
+// tests
+// ----------------------------------------------------------------------------
+
+describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball physics', () => {
+  it('1. ships the 52x52 2.2-head SD sheet: 18 actions / 102 frames, foot line 47, single outline colour', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.31.0');
+    expect(PITCH_SPRITE_CELL_W).toBe(52);
+    expect(PITCH_SPRITE_CELL_H).toBe(52);
+    expect(PITCH_SPRITE_CENTER_X).toBe(26);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(47);
+    expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(102);
+
+    let total = 0;
+    for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
+      const spec = PITCH_SPRITE_ACTION_SPECS[action as keyof typeof PITCH_SPRITE_ACTION_SPECS];
+      expect(spec, action).toBeDefined();
+      expect(spec.frameCount, action).toBe(count);
+      total += count;
+    }
+    expect(total).toBe(102);
+
+    // Capsule limbs, not 1-2px stick segments
+    expect(pitchSdSpriteRigSrc).not.toContain('paintLimbSegment');
+    expect(pitchSdSpriteRigSrc).toContain('capsule');
+  });
+
+  it('2. every frame is one connected figure with a grounded sole on y=47 (+-1) unless the rig flags it airborne', () => {
+    for (const height of PLAYER_HEIGHT_TIERS) {
+      const appearance = makePlayerAppearance(height, 3, 'ponytail', 'blonde', 'normal');
+      for (let i = 0; i < PITCH_SPRITE_FRAME_COUNT; i += 1) {
+        const grid = bake(i, appearance);
+        expect(grid.w).toBe(52);
+        expect(grid.h).toBe(52);
+        expect(countOpaqueComponents(grid), `${height} frame ${i}`).toBe(1);
+        const b = computePixelGridBounds(grid);
+        expect(b.pixelCount).toBeGreaterThan(380);
+        expect(b.outlineCount).toBeGreaterThan(60);
+        if (!PITCH_SPRITE_FRAMES[i].airborne) {
+          expect(b.maxY, `${height} frame ${i} sole`).toBeGreaterThanOrEqual(PITCH_SPRITE_FOOT_Y - 1);
+          expect(b.maxY, `${height} frame ${i} sole`).toBeLessThanOrEqual(PITCH_SPRITE_FOOT_Y + 1);
+        }
+      }
+    }
+    const airborneActions = new Set(
+      PITCH_SPRITE_FRAMES.filter((f) => f.airborne).map((f) => f.action),
+    );
+    for (const a of airborneActions) {
+      expect(['header_jump', 'gk_dive', 'celebrate']).toContain(a);
+    }
+  });
+
+  it('3. no reused or flicker frames: adjacent frames differ, and the body centroid never jumps between them', () => {
+    for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
+      const spec = PITCH_SPRITE_ACTION_SPECS[action as keyof typeof PITCH_SPRITE_ACTION_SPECS];
+      const grids = Array.from({ length: count }, (_, k) => bake(spec.startFrame + k));
+      const hashes = grids.map((g) => hashPixelGrid(g));
+      expect(new Set(hashes).size, `${action} unique frames`).toBe(count);
+      const cs = grids.map((g) => centroid(g));
+      const pairs = spec.loop ? count : count - 1;
+      for (let k = 0; k < pairs; k += 1) {
+        const a = cs[k];
+        const b = cs[(k + 1) % count];
+        const jump = Math.hypot(a.x - b.x, a.y - b.y);
+        // Locomotion/skill loops stay inside a few pixels; jumps, dives and slides may travel but never teleport
+        const travels =
+          action === 'gk_dive' || action === 'slide_tackle' || action === 'header_jump' || action === 'celebrate';
+        const cap = travels ? 9 : 4.5;
+        expect(jump, `${action} ${k}->${(k + 1) % count}`).toBeLessThanOrEqual(cap);
+      }
+    }
+  });
+
+  it('4. skill_spin turns through 8 distinct yaws with back / side / front head views', () => {
+    const spin = PITCH_SPRITE_ACTION_SPECS.skill_spin;
+    expect(spin.frameCount).toBe(8);
+    const yaws = spin.frames.map((f) => Math.round(f.yaw));
+    expect(new Set(yaws).size).toBe(8);
+    const views = new Set(spin.frames.map((f) => f.headView));
+    expect(views.has('back')).toBe(true);
+    expect(views.has('side')).toBe(true);
+    expect([...views].some((v) => v.startsWith('front'))).toBe(true);
+    const hashes = new Set(spin.frames.map((f) => hashPixelGrid(bake(f.frameIndex))));
+    expect(hashes.size).toBe(8);
+  });
+
+  it('5. height tiers keep head-top order L < M < S on every grounded frame', () => {
+    for (let i = 0; i < PITCH_SPRITE_FRAME_COUNT; i += 1) {
+      const f = PITCH_SPRITE_FRAMES[i];
+      if (f.airborne || f.action === 'gk_dive') continue;
+      const top = (h: PlayerAppearance['height']) =>
+        computePixelGridBounds(bake(i, makePlayerAppearance(h, 2, 'short_neat', 'black', 'normal'))).minY;
+      const tS = top('S');
+      const tM = top('M');
+      const tL = top('L');
+      expect(tL, `frame ${i}`).toBeLessThan(tM);
+      expect(tM, `frame ${i}`).toBeLessThan(tS);
+    }
+  });
+
+  it('6. appearance DB: 3 heights, 6 skins, 5 eyes, 14 hairs, 8 hair colours all bake to unique sprites', () => {
+    expect(PLAYER_HEIGHT_TIERS).toHaveLength(3);
+    expect(PLAYER_SKIN_TONES).toHaveLength(6);
+    expect(PLAYER_EYE_STYLE_IDS).toHaveLength(5);
+    expect(PLAYER_HAIR_STYLE_IDS).toHaveLength(14);
+    expect(PLAYER_HAIR_COLOR_IDS).toHaveLength(8);
+
+    const idle = PITCH_SPRITE_ACTION_SPECS.idle.startFrame;
+    const uniq = (apps: PlayerAppearance[]) => new Set(apps.map((a) => hashPixelGrid(bake(idle, a)))).size;
+    expect(uniq(PLAYER_HEIGHT_TIERS.map((h) => makePlayerAppearance(h, 3, 'short_neat', 'black', 'normal')))).toBe(3);
+    expect(uniq(PLAYER_SKIN_TONES.map((s) => makePlayerAppearance('M', s, 'short_neat', 'black', 'normal')))).toBe(6);
+    expect(uniq(PLAYER_EYE_STYLE_IDS.map((e) => makePlayerAppearance('M', 3, 'short_neat', 'black', e)))).toBe(5);
+    expect(uniq(PLAYER_HAIR_STYLE_IDS.map((h) => makePlayerAppearance('M', 3, h, 'black', 'normal')))).toBe(14);
+    expect(uniq(PLAYER_HAIR_COLOR_IDS.map((c) => makePlayerAppearance('M', 3, 'curly', c, 'normal')))).toBe(8);
+  });
+
+  it('7. dribble is touch-impulse: knock-ons at x1.18-1.28 of carrier speed, in rhythm, never teleporting around the body', () => {
+    expect(DRIBBLE_TOUCH_SPEED_MULT).toBeGreaterThanOrEqual(1.18);
+    expect(SPRINT_KNOCK_ON_SPEED_MULT).toBeLessThanOrEqual(1.28);
+
+    const sim = makeTestSim('v1231-dribble-touch');
+    const dt = 1 / 60;
+    const speed = 0.12;
+    const owner = placeCarrier(sim, 0.4, 0.5, speed, 0);
+    const ball = sim.ball;
+    let touches = 0;
+    let maxStep = 0;
+    let maxDist = 0;
+    let lastBallX = ball.x;
+    let lastBallY = ball.y;
+    for (let step = 0; step < 180; step += 1) {
+      owner.x += owner.vx * dt;
+      const before = ball.touchTimer;
+      stepCarrierBallControl(sim, ball, owner, dt);
+      if (ball.touchTimer === 0 && before > 0) {
+        touches += 1;
+        const ratio = ball.vx / speed;
+        expect(ratio).toBeGreaterThan(1.0);
+        expect(ratio).toBeLessThan(1.6);
+      }
+      maxStep = Math.max(maxStep, Math.hypot(ball.x - lastBallX, ball.y - lastBallY));
+      maxDist = Math.max(maxDist, Math.hypot(ball.x - owner.x, ball.y - owner.y));
+      lastBallX = ball.x;
+      lastBallY = ball.y;
+      // the ball stays in front of the carrier (no 180-degree swing behind the body)
+      expect(ball.x - owner.x).toBeGreaterThan(-0.002);
+    }
+    // 3 seconds of carrying -> a visible touch rhythm (not a magnet, not a single kick)
+    expect(touches).toBeGreaterThanOrEqual(4);
+    expect(touches).toBeLessThanOrEqual(9);
+    expect(maxStep).toBeLessThan(0.008);
+    expect(maxDist).toBeLessThanOrEqual(DRIBBLE_HARD_GUARD);
+  });
+
+  it('8. a stopped or shielding carrier settles the ball on the front foot (<= 0.013) without swirling', () => {
+    const sim = makeTestSim('v1231-settle');
+    const owner = placeCarrier(sim, 0.5, 0.5, 0, 0);
+    owner.facingAngle = 0;
+    const ball = sim.ball;
+    ball.x = 0.5 + 0.022;
+    ball.y = 0.5 + 0.006;
+    ball.vx = 0;
+    ball.vy = 0;
+    ball.dribbleControlAngle = Math.atan2(0.006, 0.022);
+    let maxStep = 0;
+    for (let step = 0; step < 120; step += 1) {
+      const px = ball.x;
+      const py = ball.y;
+      stepCarrierBallControl(sim, ball, owner, 1 / 60);
+      maxStep = Math.max(maxStep, Math.hypot(ball.x - px, ball.y - py));
+      expect(Math.hypot(ball.x - owner.x, ball.y - owner.y)).toBeLessThanOrEqual(DRIBBLE_SOFT_CLAMP + 1e-6);
+    }
+    expect(Math.hypot(ball.x - owner.x, ball.y - owner.y)).toBeLessThanOrEqual(0.013);
+    expect(maxStep).toBeLessThan(0.004);
+
+    owner.carrierPhase = 'check_and_shield';
+    for (let step = 0; step < 90; step += 1) {
+      stepCarrierBallControl(sim, ball, owner, 1 / 60);
+    }
+    expect(Math.hypot(ball.x - owner.x, ball.y - owner.y)).toBeLessThanOrEqual(0.013);
+  });
+
+  it('9. passes: 0.026 foot reception, exponential ground easing, a far miss keeps rolling, a near miss opens a run-onto window, the first touch cushions', () => {
+    expect(PASS_RECEPTION_RADIUS).toBe(0.026);
+    expect(BALL_RESTITUTION).toBe(0.52);
+
+    // Exponential grass deceleration for ground passes, linear Bezier time for aerial balls
+    expect(easeFlightProgress('ground_pass', 0)).toBeCloseTo(0, 6);
+    expect(easeFlightProgress('ground_pass', 1)).toBeCloseTo(1, 6);
+    expect(easeFlightProgress('ground_pass', 0.5)).toBeGreaterThan(0.6);
+    const vStart = easeFlightProgress('ground_pass', 0.02) - easeFlightProgress('ground_pass', 0);
+    const vEnd = easeFlightProgress('ground_pass', 1) - easeFlightProgress('ground_pass', 0.98);
+    expect(vEnd / vStart).toBeGreaterThan(0.18);
+    expect(vEnd / vStart).toBeLessThan(0.3);
+    expect(easeFlightProgress('cross', 0.5)).toBeCloseTo(0.5, 6);
+
+    const runPass = (seed: string, receiverOffset: number) => {
+      const sim = makeTestSim(seed);
+      sim.director = null;
+      sim.activeSkillMove = null;
+      const passer = sim.homeAgents[6];
+      passer.x = 0.4;
+      passer.y = 0.5;
+      const receiver = sim.homeAgents[9];
+      receiver.x = 0.6 + receiverOffset;
+      receiver.y = 0.5;
+      receiver.vx = 0;
+      receiver.vy = 0;
+      const ball = sim.ball;
+      ball.ownerTeamIsHome = null;
+      ball.ownerIdx = null;
+      ball.x = 0.4;
+      ball.y = 0.5;
+      ball.z = 0;
+      launchBallFlight({
+        state: sim,
+        flightType: 'ground_pass',
+        fromX: 0.4,
+        fromY: 0.5,
+        toX: 0.6,
+        toY: 0.5,
+        targetTeamIsHome: true,
+        targetIdx: 9,
+        passerIsHome: true,
+        passerIdx: 6,
+      });
+      let lastSpeed = 0;
+      for (let step = 0; step < 240 && ball.flightType === 'ground_pass'; step += 1) {
+        lastSpeed = Math.hypot(ball.vx, ball.vy);
+        stepBallPhysics(sim, 1 / 60);
+      }
+      return { sim, ball, receiver, lastSpeed };
+    };
+
+    // Far miss: no brake, no snap -> loose ball keeps its real velocity and the target is released
+    const far = runPass('v1231-far-miss', 0.3);
+    expect(far.ball.ownerIdx).toBeNull();
+    expect(far.ball.flightType).toBe('loose');
+    expect(Math.hypot(far.ball.vx, far.ball.vy)).toBeGreaterThan(0.02);
+    expect(far.ball.receptionWindow).toBe(0);
+    expect(far.ball.passTargetIdx).toBeNull();
+
+    // Near miss: the receiver within run-onto range keeps a short reception window
+    const near = runPass('v1231-near-miss', 0.06);
+    expect(0.06).toBeLessThan(PASS_RUN_ONTO_RANGE);
+    expect(near.ball.ownerIdx).toBeNull();
+    expect(near.ball.receptionWindow).toBeGreaterThan(0);
+    expect(near.ball.receptionWindow).toBeLessThanOrEqual(PASS_RUN_ONTO_WINDOW);
+    expect(near.ball.passTargetIdx).toBe(9);
+    // ...and running onto it inside 0.026 completes the first touch
+    near.receiver.x = near.ball.x + 0.01;
+    near.receiver.y = near.ball.y;
+    stepBallPhysics(near.sim, 1 / 60);
+    expect(near.ball.ownerTeamIsHome).toBe(true);
+    expect(near.ball.ownerIdx).toBe(9);
+    expect(near.ball.receptionWindow).toBe(0);
+
+    // On-target: cushion = incoming*0.24 + receiver*0.65 (stationary receiver -> heavy damping)
+    const hit = runPass('v1231-cushion', 0);
+    expect(hit.ball.ownerIdx).toBe(9);
+    expect(FIRST_TOUCH_INCOMING_KEEP).toBe(0.24);
+    expect(FIRST_TOUCH_RECEIVER_KEEP).toBe(0.65);
+    expect(Math.hypot(hit.ball.vx, hit.ball.vy)).toBeLessThanOrEqual(hit.lastSpeed * 0.24 + 1e-6);
+  });
+
+  it('10. aerial balls bounce with restitution 0.52 and come to rest; ball spin stops with the ball; z stays continuous on launch', () => {
+    const sim = makeTestSim('v1231-bounce');
+    sim.director = null;
+    const ball = sim.ball;
+    ball.ownerTeamIsHome = null;
+    ball.ownerIdx = null;
+    ball.flightType = 'loose';
+    ball.flightProgress = 1;
+    ball.receptionWindow = 0;
+    ball.x = 0.5;
+    ball.y = 0.5;
+    ball.z = 0.3;
+    ball.vx = 0.12;
+    ball.vy = 0;
+    ball.vz = 0;
+    let bounces = 0;
+    let prevVz = ball.vz;
+    let peakAfterFirst = 0;
+    let maxZJump = 0;
+    for (let step = 0; step < 420; step += 1) {
+      const pz = ball.z;
+      stepBallPhysics(sim, 1 / 60);
+      maxZJump = Math.max(maxZJump, Math.abs(ball.z - pz));
+      if (prevVz < 0 && ball.vz > 0) bounces += 1;
+      if (bounces >= 1) peakAfterFirst = Math.max(peakAfterFirst, ball.z);
+      prevVz = ball.vz;
+    }
+    expect(bounces).toBeGreaterThanOrEqual(1);
+    expect(bounces).toBeLessThanOrEqual(4);
+    expect(peakAfterFirst).toBeLessThan(0.3 * BALL_RESTITUTION);
+    expect(maxZJump).toBeLessThan(0.05);
+    expect(ball.z).toBe(0);
+    expect(ball.vz).toBe(0);
+
+    // Spin phase follows actual travel: once the ball has stopped, the spin frame stops too
+    for (let step = 0; step < 600; step += 1) stepBallPhysics(sim, 1 / 60);
+    const restingPhase = ball.ballSpinPhase;
+    for (let step = 0; step < 30; step += 1) stepBallPhysics(sim, 1 / 60);
+    expect(ball.ballSpinPhase).toBe(restingPhase);
+
+    // A cross launched from a bouncing ball starts at the current height (no z snap)
+    ball.z = 0.12;
+    launchBallFlight({
+      state: sim,
+      flightType: 'cross',
+      fromX: ball.x,
+      fromY: ball.y,
+      toX: 0.85,
+      toY: 0.45,
+      targetTeamIsHome: true,
+      targetIdx: 9,
+      passerIsHome: true,
+      passerIdx: 6,
+    });
+    expect(Math.abs(predictFlightPoint(ball, 0).z - 0.12)).toBeLessThan(0.01);
+  });
+
+  it('11. duels and failed skills never teleport the ball: no midpoint jump, no pickup-roll suction', () => {
+    const sim = makeTestSim('v1231-failed-skill');
+    sim.director = null;
+    const carrier = placeCarrier(sim, 0.58, 0.48, 0, 0);
+    const defender = sim.awayAgents[4];
+    defender.x = 0.6;
+    defender.y = 0.48;
+    defender.vx = 0;
+    defender.vy = 0;
+    sim.activeSkillMove = {
+      id: 'body_feint_drop',
+      isHome: true,
+      actorIdx: 9,
+      defenderIdx: 4,
+      stage: 'setup',
+      progress: 0,
+      duration: 0.6,
+      startX: carrier.x,
+      startY: carrier.y,
+      endX: 0.64,
+      endY: 0.48,
+      ballStartX: sim.ball.x,
+      ballStartY: sim.ball.y,
+      lateralSign: 1,
+      beatDefender: false,
+      spinPhase: 0,
+      ballOffsetX: 0,
+      ballOffsetY: 0,
+      spritePose: 'skill_feint',
+      fxCue: 'feint_ghost',
+    };
+    let maxStep = 0;
+    for (let step = 0; step < 90 && sim.activeSkillMove; step += 1) {
+      const px = sim.ball.x;
+      const py = sim.ball.y;
+      stepActiveSkillMove(sim, 1 / 60);
+      stepBallPhysics(sim, 1 / 60);
+      maxStep = Math.max(maxStep, Math.hypot(sim.ball.x - px, sim.ball.y - py));
+      expect(sim.ball.pickupRollTimer).toBe(0);
+    }
+    expect(sim.activeSkillMove).toBeNull();
+    expect(maxStep).toBeLessThanOrEqual(0.03);
+
+    // Tackle contact: a ball at the defender's foot is cushioned into possession in place
+    const ball = sim.ball;
+    ball.ownerTeamIsHome = true;
+    ball.ownerIdx = 9;
+    ball.x = defender.x - 0.01;
+    ball.y = defender.y;
+    ball.vx = 0.1;
+    ball.vy = 0;
+    defender.vx = -0.05;
+    const bx = ball.x;
+    const won = resolveTackleContact(ball, defender, false);
+    expect(won).toBe(true);
+    expect(ball.x).toBe(bx);
+    expect(ball.ownerTeamIsHome).toBe(false);
+    expect(ball.vx).toBeCloseTo(0.1 * 0.24 + -0.05 * 0.65, 6);
+    expect(ball.pickupRollTimer).toBe(0);
+
+    // Out of reach: the tackle deflects the ball (loose) instead of dragging it to the defender
+    ball.ownerTeamIsHome = true;
+    ball.ownerIdx = 9;
+    ball.x = defender.x - 0.05;
+    const won2 = resolveTackleContact(ball, defender, false);
+    expect(won2).toBe(false);
+    expect(ball.ownerIdx).toBeNull();
+    expect(ball.flightType).toBe('loose');
+    expect(ball.x).toBeCloseTo(defender.x - 0.05, 9);
+  });
+});
+
+describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
+  it('12. regular matches use sunlit emerald turf; finals keep the night tone; one 42-degree light', () => {
+    const day = resolveStadiumThemeProfile('none');
+    expect(day.isNightMatch).toBe(false);
+    expect(day.stripeLight).toBe('#449a46');
+    expect(day.stripeDark).toBe('#3b8b3d');
+    expect(resolveStadiumThemeProfile('ucl_final').isNightMatch).toBe(true);
+    expect(resolveStadiumThemeProfile('cup_final').isNightMatch).toBe(true);
+    expect(STADIUM_LIGHT_ANGLE_DEG).toBe(42);
+  });
+
+  it('13. corner flags flutter through 4 cloth frames, the crowd cheers in a wave, and flashes scale with excitement', () => {
+    expect(STADIUM_FLAG_FRAME_COUNT).toBe(4);
+    for (let corner = 0; corner < 4; corner += 1) {
+      const seen = new Set<number>();
+      for (let t = 0; t < 1.2; t += 1 / 60) seen.add(resolveCornerFlagFrame(t, corner));
+      expect(seen.size).toBe(4);
+    }
+    expect(resolveCornerFlagFrame(0.5, 0)).not.toBe(resolveCornerFlagFrame(0.5, 1));
+
+    expect(resolveCrowdFlashCount(0)).toBe(3);
+    expect(resolveCrowdFlashCount(1)).toBe(12);
+    expect(resolveCrowdFlashCount(0.5)).toBeGreaterThan(resolveCrowdFlashCount(0.1));
+
+    expect(isCrowdColumnCheering(100, 1, 0)).toBe(false);
+    let cheering = 0;
+    let seated = 0;
+    for (let cx = 0; cx < 1280; cx += 5) {
+      if (isCrowdColumnCheering(cx, 1.3, 1)) cheering += 1;
+      else seated += 1;
+    }
+    expect(cheering).toBeGreaterThan(0);
+    expect(seated).toBeGreaterThan(0);
+  });
+
+  it('14. goal net ripples as a damped spring centred on the impact height', () => {
+    expect(computeNetRippleOffset(0, 0.5)).toBe(0);
+    const atImpact = computeNetRippleOffset(1, 0.3, 0.3);
+    const farRow = computeNetRippleOffset(1, 0.95, 0.3);
+    expect(atImpact).toBeGreaterThan(farRow);
+    expect(atImpact).toBeLessThanOrEqual(7.5);
+    let rebounds = 0;
+    let prev = computeNetRippleOffset(1, 0.5);
+    let falling = false;
+    for (let i = 1; i <= 100; i += 1) {
+      const v = computeNetRippleOffset(1 - i / 100, 0.5);
+      expect(v).toBeGreaterThanOrEqual(0);
+      if (v < prev) falling = true;
+      if (falling && v > prev) {
+        rebounds += 1;
+        falling = false;
+      }
+      prev = v;
+    }
+    expect(rebounds).toBeGreaterThanOrEqual(2);
+  });
+
+  it('15. new field FX kinds are wired into the match view and skipped at 4x; 2x sprites run at <= 18Hz', () => {
+    for (const kind of ['puff_cloud', 'turf_spray', 'kick_arc', 'spin_arc', 'foot_ring', 'comet_tail'] as const) {
+      expect(PITCH_FIELD_FX_KINDS).toContain(kind);
+      expect(pitchMatch2dSrc).toContain(`'${kind}'`);
+      const pool = new PitchFxPool();
+      expect(pool.spawn({ kind, x: 0.5, y: 0.5, speedMult: 1 })).toBeGreaterThanOrEqual(1);
+      expect(new PitchFxPool().spawn({ kind, x: 0.5, y: 0.5, speedMult: 4 })).toBe(0);
+    }
+    expect(getAllSupportedPitchFxKinds()).toContain('spin_dust');
+    expect(pitchMatch2dSrc).toContain('crowdExcitement');
+
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(18);
+    expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(10);
+    const run2x = resolveAgentSpriteFrame(
+      { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
+      2,
+    );
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(18);
+    const run4x = resolveAgentSpriteFrame(
+      { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
+      4,
+    );
+    expect(run4x.effectiveHz).toBeLessThanOrEqual(10);
+
+    // Guardrails preserved in the broadcast views
+    for (const src of [pitchMatch2dSrc, liveMatchBroadcastSrc]) {
+      expect(src).not.toContain('backdrop-blur');
+      expect(src).not.toContain('zoom:');
+    }
+    expect(pitchMatch2dSrc).toContain('isFocalPoint');
+    expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
+  });
+
+  it('16. offscreen buffers are released on dispose (sprite strips, stadium layers) and on unmount', () => {
+    const created: Array<{ width: number; height: number }> = [];
+    const makeCanvas = (w: number, h: number) => {
+      const noop = () => {};
+      const ctx = new Proxy(
+        { imageSmoothingEnabled: true },
+        {
+          get(target, prop) {
+            if (prop in target) return (target as Record<string | symbol, unknown>)[prop];
+            if (prop === 'createLinearGradient' || prop === 'createRadialGradient') {
+              return () => ({ addColorStop: noop });
+            }
+            if (prop === 'getImageData') {
+              return (_x: number, _y: number, gw: number, gh: number) => ({
+                data: new Uint8ClampedArray(Math.max(1, gw * gh * 4)),
+              });
+            }
+            return noop;
+          },
+          set(target, prop, value) {
+            (target as Record<string | symbol, unknown>)[prop] = value;
+            return true;
+          },
+        },
+      ) as unknown as CanvasRenderingContext2D;
+      const canvas = { width: w, height: h, getContext: () => ctx };
+      created.push(canvas);
+      return canvas;
+    };
+
+    const cache = new PitchSpriteSheetCache({
+      createCanvas: makeCanvas as unknown as (w: number, h: number) => PitchSpriteStripCanvas,
+    });
+    cache.getOrBake({
+      playerId: 'p-1',
+      kitPrimary: '#2563eb',
+      kitSecondary: '#f8fafc',
+      isGk: false,
+      appearance: BASE_APPEARANCE,
+    });
+    expect(makePitchSpriteCacheKey('p-1', '#2563eb', '#f8fafc', false)).toContain('p-1');
+    const strip = created[0];
+    expect(strip.width).toBe(5304);
+    expect(strip.height).toBe(104);
+    cache.dispose();
+    expect(strip.width).toBe(0);
+    expect(strip.height).toBe(0);
+    expect(cache.size).toBe(0);
+
+    const stadium = new PitchStadiumRenderer({ createCanvas: makeCanvas });
+    const before = created.length;
+    stadium.ensureBaseCanvas({ theme: 'none' });
+    const base = created[before];
+    expect(base.width).toBeGreaterThan(0);
+    stadium.dispose();
+    expect(base.width).toBe(0);
+    expect(base.height).toBe(0);
+
+    expect(pitchMatch2dSrc).toContain('spriteCache.dispose()');
+    expect(pitchMatch2dSrc).toContain('stadiumRenderer.dispose()');
+    expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
+  });
+});

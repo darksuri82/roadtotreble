@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.27.0 ~ v12.30.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.28.0 ~ v12.31.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12300' | 'v12290' | 'v12281' | 'v12280' | 'v12270';
+type WhatsNewTabId = 'v12310' | 'v12300' | 'v12290' | 'v12281' | 'v12280';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12310', label: '52×52 SD 도트·실제 공 물리·햇살 경기장', badge: '12.31.0' },
   { id: 'v12300', label: '48×56 도트·모션/공 튐 근절·실명 배지', badge: '12.30.0' },
   { id: 'v12290', label: '등신대 도트·18동작·경기장 조명', badge: '12.29.0' },
   { id: 'v12281', label: '수비 시선·2.14:1 피치·루즈볼 핫픽스', badge: '12.28.1' },
   { id: 'v12280', label: '실축 지공·광각 TV·3박자 개인기', badge: '12.28.0' },
-  { id: 'v12270', label: '2D 액션·타격감·몸싸움 경합 대수술', badge: '12.27.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12300');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12310');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12310' && (
+            <UpdateSheet
+              version="v12.31.0"
+              isLatest
+              headline="52×52 황금비 2.2등신 SD 도트 · 3D-lite 관절 리그 102프레임 · 자석 없는 실제 공 물리 · 햇살 경기장 & 라이브 관중"
+              sections={[
+                {
+                  title: '자석 없는 실제 공 물리 (터치 드리블 · 발끝 수신 · 쿠션 첫 터치)',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">터치-임펄스 드리블</strong>: 공을 발에 붙이던 보간을 없앴습니다. 공은 잔디 위를 스스로 구르고, 선수는 발 터치(속도 <code className="text-sky-300">×1.2</code>, 전력질주 <code className="text-sky-300">×1.27</code>)로만 밀어냅니다. 멈추면 앞발 <code className="text-emerald-300">0.013</code> 안에 공을 세웁니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">발끝 수신 · 쿠션 · 반발</strong>: 수신 반경 <code className="text-sky-300">0.052 → 0.026</code>, 첫 터치 쿠션(<code className="text-amber-300">들어온 속도×0.24 + 선수×0.65</code>), 놓친 공은 실제 속도로 계속 굴러갑니다. 공중볼은 반발 <code className="text-emerald-300">0.52</code>로 튀고, 경합·개인기 실패 때 공이 순간이동하지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '52×52 SD 캐릭터 · 18동작 102프레임 · 햇살 경기장 & 라이브 관중',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">2.2등신 SD &amp; 캡슐 관절 리그</strong>: 신장 <code className="text-emerald-300">S/M/L</code>(머리 위치 <code className="text-white">L &lt; M &lt; S</code>)·6피부·5눈매·14헤어·8머리색, 둥근 캡슐 팔다리, 8방향 회전 개인기. <code className="text-white">2x 18Hz</code> / <code className="text-white">4x 10Hz</code>.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">햇살 잔디 &amp; 살아있는 경기장</strong>: 일반 경기는 밝은 에메랄드 잔디(결승은 야간 조명 유지). 득점·선방에 반응하는 관중 응원 파도와 플래시, 4프레임 코너 깃발, LED 반짝임, 출렁이는 골망, 킥 먼지·회전 호·잔디 튐 이펙트가 추가됐습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12300' && (
             <UpdateSheet
               version="v12.30.0"
-              isLatest
               headline="48×56 히어로 애슬레틱 도트 · 부드러운 59프레임 모션(두리번거림·급발진·공 튐 근절) · 고급 스타디움 & 실명 역할 배지"
               sections={[
                 {
@@ -352,40 +387,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12270' && (
-            <UpdateSheet
-              version="v12.27.0"
-              headline="2D 도트 중계 액션 · 타격감 · 몸싸움 경합 · TV 줌인 프레이밍 & 3단계 단독 돌파 대수술"
-              sections={[
-                {
-                  title: '데스크톱 9:3 넓어진 무대 · 진짜 TV 줌인 · 12×12 회전 픽셀 공',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">9:3 와이드 피치 무대 & TV 줌인(`1x 2.35`)</strong>: 양 페널티박스가 동시에 잡히지 않도록 캔버스 종횡비 보정 줌인을 적용하고, 우측 하단 반투명 전술 레이더와 3D 골대 그물/득점 백색 섬광·4코너 플래그를 배치했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">12×12 4프레임 회전 축구공 & 1.18× 선수 · 역할 배지</strong>: ~1.42배 확대된 클래식 오각형 축구공·분리 그림자·착지 먼지와 에이스 <code className="text-amber-300">★</code> 브리딩 링·역할 마이크로 배지를 추가했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '전력질주 run · 실시간 어깨 경합 · 히트스톱/실루엣 잔상 & 3단계 단독 돌파',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">상체 15° 전방 경사 스프린트 & 0.22~0.38초 어깨 경합</strong>: 걷는 포즈를 킥백 전력질주로 전면 재설계하고, 수비 근접 시 스파크가 튀는 실시간 몸싸움 경합 후 돌파 가속 또는 슬라이딩 태클로 갈립니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">고속 슈팅 · 1x 히트스톱 · 스프라이트 실루엣 잔상 & 단독 돌파 개편</strong>: 실제 탄속 슈팅과 1x 렌더 전용 히트스톱·구질별 코멧 궤적·12슬롯 실루엣 잔상을 구현하고, <code className="text-emerald-300">solo_dribble</code> 지그재그를 제거해 중원 연계→정면 경합→개인기 돌파→컷인 슛으로 완성했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
         </div>
 

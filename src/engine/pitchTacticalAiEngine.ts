@@ -22,6 +22,7 @@ import {
   lerp,
   nextSimRng,
   pointToSegmentDistance,
+  predictFlightPoint,
   selectAndTrySkillMove,
   selectShotStyle,
   setAgentPose,
@@ -617,7 +618,11 @@ export function tryInitiateThirdManRun(params: {
   );
   if (nextSimRng(state) > triggerProb) return false;
 
-  const carrierDepth = getAttackDepth(carrier.isHome, carrier.x);
+  // Zone rules follow where the pass is struck from (the ball), not only the carrier's hips
+  const carrierDepth = Math.max(
+    getAttackDepth(carrier.isHome, carrier.x),
+    getAttackDepth(carrier.isHome, state.ball.x),
+  );
   if (carrierDepth < 0.22 || carrierDepth > 0.80) return false;
   const inBox = carrierDepth >= BOX_ZONE_MIN_DEPTH;
   const inFinal3rd = carrierDepth >= FINAL_THIRD_MIN_DEPTH && !inBox;
@@ -916,7 +921,10 @@ export function executeCarrierUtilityDecision(
   if (!carrier) return;
 
   const dir = isHome ? 1 : -1;
-  const carrierDepth = getAttackDepth(isHome, carrier.x);
+  const carrierDepth = Math.max(
+    getAttackDepth(isHome, carrier.x),
+    getAttackDepth(isHome, state.ball.x),
+  );
   const oppBacklineX = getDefensiveBacklineX(defenders, !isHome);
 
   // 1a) Complete active 2-on-1 Wall Pass (one_two_wall) if we are the wall!
@@ -2306,8 +2314,18 @@ export function updateTeamAgentsTactical(params: {
       continue;
     }
 
-    // Active Third-Man Run actor overrides (A -> B -> C)
-    if (state.thirdMan && state.thirdMan.active && state.thirdMan.teamIsHome === isHome) {
+    // Active Third-Man Run actor overrides (A -> B -> C); a runner the ball is already travelling to
+    // switches to the reception run below so the pass and the run meet physically
+    const ballIncomingToMe =
+      state.ball.ownerTeamIsHome === null &&
+      state.ball.passTargetTeamIsHome === isHome &&
+      state.ball.passTargetIdx === i;
+    if (
+      state.thirdMan &&
+      state.thirdMan.active &&
+      state.thirdMan.teamIsHome === isHome &&
+      !ballIncomingToMe
+    ) {
       if (i === state.thirdMan.cIdx) {
         agent.roleAction = 'third_man_runner';
         agent.offBallIntent = 'overlap_run';
@@ -2377,14 +2395,32 @@ export function updateTeamAgentsTactical(params: {
         neededRatio > 1.0 ? clamp(neededRatio, 1.02, 1.22) : 1.0;
       const meetBallStep =
         state.ball.flightProgress > 0.58 && distToDest < 0.048;
+      // Just-missed pass still rolling (reception window): run onto the moving ball itself
+      const runOnto = state.ball.flightProgress >= 1 && state.ball.receptionWindow > 0;
+      // Real reception run: meet the ball at the EARLIEST point of its remaining path the receiver can
+      // reach in time (a late runner cuts across instead of arriving after the ball has rolled past)
+      let meetX = meetBallStep ? lerp(state.ball.destX, state.ball.x, 0.35) : state.ball.destX;
+      let meetY = meetBallStep ? lerp(state.ball.destY, state.ball.y, 0.35) : state.ball.destY;
+      if (!runOnto && state.ball.flightProgress < 1 && state.ball.flightType !== 'shot') {
+        const runSpeed = baseMax * purBoost;
+        const pNow = state.ball.flightProgress;
+        for (let k = 1; k <= 8; k += 1) {
+          const u = pNow + ((1 - pNow) * k) / 8;
+          const pt = predictFlightPoint(state.ball, u);
+          if (pt.z > 0.06 && u < 0.999) continue;
+          const ballTime = (u - pNow) * state.ball.flightDuration;
+          const runTime = Math.hypot(pt.x - agent.x, pt.y - agent.y) / Math.max(0.04, runSpeed);
+          if (runTime <= ballTime + 0.04) {
+            meetX = pt.x;
+            meetY = pt.y;
+            break;
+          }
+        }
+      }
       applyAgentSteering({
         agent,
-        targetX: meetBallStep
-          ? lerp(state.ball.destX, state.ball.x, 0.35)
-          : state.ball.destX,
-        targetY: meetBallStep
-          ? lerp(state.ball.destY, state.ball.y, 0.35)
-          : state.ball.destY,
+        targetX: runOnto ? clamp(state.ball.x + state.ball.vx * 0.12, 0.04, 0.96) : meetX,
+        targetY: runOnto ? clamp(state.ball.y + state.ball.vy * 0.12, 0.04, 0.96) : meetY,
         sprintDemand: purDemand,
         teammates: agents,
         opponents: oppAgents,

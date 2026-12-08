@@ -301,12 +301,12 @@ describe('v12.30.0 1280x624 Luxury Stadium Renderer, Live Details & Guardrails',
       expect(src.includes('zoom:'), `${name} must not use zoom:`).toBe(false);
     }
 
-    expect(CURRENT_APP_VERSION).toBe('v12.30.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.30.0');
+    expect(PATCH_NOTES.some((e) => e.version === 'v12.30.0')).toBe(true);
+    expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.27.0 ~ v12.30.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toContain(CURRENT_APP_VERSION);
 
     const latestNoteText = JSON.stringify(PATCH_NOTES[0]);
     expect(/\bAI\b|봇|컴퓨터/.test(latestNoteText)).toBe(false);

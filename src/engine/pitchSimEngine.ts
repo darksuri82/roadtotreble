@@ -46,6 +46,11 @@ import {
   resolveShotFlightDuration,
   selectAndTrySkillMove,
   selectShotStyle,
+  resolveTackleContact,
+  DRIBBLE_SOFT_CLAMP,
+  FIRST_TOUCH_INCOMING_KEEP,
+  FIRST_TOUCH_RECEIVER_KEEP,
+  LOOSE_BALL_CONTROL_RADIUS,
   setAgentPose,
   SKILL_MOVE_CATALOG,
   stepActiveSkillMove,
@@ -124,6 +129,19 @@ export function isWithinShootingZone(
   minDepth: number = MIN_OPEN_PLAY_SHOT_DEPTH,
 ): boolean {
   return getAttackDepth(isHome, x) >= minDepth;
+}
+
+/**
+ * v12.31: the ball is no longer glued to the scorer, so a strike needs BOTH the scorer and the ball
+ * (where the shot is struck from) inside the zone.
+ */
+export function isShotStrikeReady(
+  isHome: boolean,
+  scorerX: number,
+  ballX: number,
+  minDepth: number = MIN_OPEN_PLAY_SHOT_DEPTH,
+): boolean {
+  return isWithinShootingZone(isHome, scorerX, minDepth) && isWithinShootingZone(isHome, ballX, minDepth);
 }
 
 /**
@@ -504,6 +522,10 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       pickupRollDuration: 0,
       pickupStartX: startX,
       pickupStartY: startY,
+      ballSpinPhase: 0,
+      dribbleControlAngle: startHomePoss ? 0 : Math.PI,
+      touchTimer: 0,
+      receptionWindow: 0,
       trail: [],
     },
     possessionIsHome: startHomePoss,
@@ -988,9 +1010,18 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
   const inEitherPenaltyBox =
     (ball.x <= 0.175 || ball.x >= 0.825) && ball.y >= 0.16 && ball.y <= 0.84;
   const ballSpeed = Math.hypot(ball.x - ball.prevX, ball.y - ball.prevY) / Math.max(1e-4, dt);
-  const isNearStationary = ballSpeed < 0.04;
+  // A stopped carrier who keeps the ball at the front foot (sole settle touches) is also a stall
+  const stallOwner =
+    ball.ownerIdx !== null && ball.ownerTeamIsHome !== null
+      ? (ball.ownerTeamIsHome ? state.homeAgents : state.awayAgents)[ball.ownerIdx]
+      : undefined;
+  const isNearStationary =
+    ballSpeed < 0.04 ||
+    (stallOwner !== undefined &&
+      Math.hypot(stallOwner.vx, stallOwner.vy) < 0.04 &&
+      Math.hypot(ball.x - stallOwner.x, ball.y - stallOwner.y) <= DRIBBLE_SOFT_CLAMP);
 
-  // 1) Loose ball recovery (ownerIdx === null && flightProgress >= 1): physical touch (< 0.048), zero ghost magnet pass!
+  // 1) Loose ball recovery (ownerIdx === null && flightProgress >= 1): physical first touch within 0.03, zero ghost magnet pass!
   if (ball.ownerIdx === null && ball.flightProgress >= 1) {
     let bestIsHome = ball.x < 0.5;
     let bestIdx = 0;
@@ -1029,7 +1060,26 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
     const collectorList = bestIsHome ? state.homeAgents : state.awayAgents;
     const collector = collectorList[bestIdx];
 
-    if (bestActualDist < 0.048 && collector) {
+    // The intended receiver of a just-missed pass takes it through the reception handler (inside 0.026)
+    const pendingReceiver =
+      ball.receptionWindow > 0 &&
+      ball.passTargetTeamIsHome === bestIsHome &&
+      ball.passTargetIdx === bestIdx;
+    if (
+      bestActualDist < LOOSE_BALL_CONTROL_RADIUS &&
+      collector &&
+      ball.z < 0.05 &&
+      !pendingReceiver
+    ) {
+      ball.receptionWindow = 0;
+      ball.passTargetTeamIsHome = null;
+      ball.passTargetIdx = null;
+      ball.passPattern = null;
+      // First-touch cushion on the loose ball: it keeps 24% of its roll and takes the collector's run
+      ball.vx = ball.vx * FIRST_TOUCH_INCOMING_KEEP + collector.vx * FIRST_TOUCH_RECEIVER_KEEP;
+      ball.vy = ball.vy * FIRST_TOUCH_INCOMING_KEEP + collector.vy * FIRST_TOUCH_RECEIVER_KEEP;
+      ball.touchTimer = 0;
+      ball.dribbleControlAngle = Math.atan2(ball.y - collector.y, ball.x - collector.x);
       const isLooseTurnover =
         state.possessionIsHome !== bestIsHome ||
         (ball.lastTouchTeamIsHome !== null && ball.lastTouchTeamIsHome !== bestIsHome);
@@ -1127,7 +1177,7 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
           speedBoost: 1.28,
         });
         if (
-          isWithinShootingZone(dirCue.isHomeAttack, scorer.x, dirCue.minShotDepth) &&
+          isShotStrikeReady(dirCue.isHomeAttack, scorer.x, state.ball.x, dirCue.minShotDepth) &&
           Math.hypot(ball.x - scorer.x, ball.y - scorer.y) <= 0.052
         ) {
           state.looseBallStallTimer = 0;
@@ -1157,7 +1207,7 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
         const scorer = atkAgents[dirCue.scorerIdx];
         if (
           scorer &&
-          isWithinShootingZone(dirCue.isHomeAttack, scorer.x, dirCue.minShotDepth) &&
+          isShotStrikeReady(dirCue.isHomeAttack, scorer.x, state.ball.x, dirCue.minShotDepth) &&
           Math.hypot(ball.x - scorer.x, ball.y - scorer.y) <= 0.055
         ) {
           triggerDirectorShot(state, dirCue, scorer);
@@ -2241,7 +2291,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
 
       const ballNearScorer =
         Math.hypot(state.ball.x - scorer.x, state.ball.y - scorer.y) <= 0.06;
-      const inRange = isWithinShootingZone(isH, scorer.x, dirCue.minShotDepth);
+      const inRange = isShotStrikeReady(isH, scorer.x, state.ball.x, dirCue.minShotDepth);
       const crossArrived =
         dirCue.scrambleMode === 'goalmouth_scramble'
           ? dirCue.routeSubStep === 2 &&
@@ -2472,7 +2522,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           isDefendingTeam: true,
         });
       }
-      const inRange = isWithinShootingZone(isH, scorer.x, dirCue.minShotDepth);
+      const inRange = isShotStrikeReady(isH, scorer.x, state.ball.x, dirCue.minShotDepth);
       const nearDest = Math.hypot(scorer.x - scorerDest.x, scorer.y - scorerDest.y) < 0.055;
       const ballNearScorer =
         Math.hypot(state.ball.x - scorer.x, state.ball.y - scorer.y) <= 0.06;
@@ -2733,7 +2783,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           (state.ball.flightProgress >= 0.92 && ballNearScorer));
       if (
         reboundReady &&
-        isWithinShootingZone(isH, scorer.x, dirCue.minShotDepth) &&
+        isShotStrikeReady(isH, scorer.x, state.ball.x, dirCue.minShotDepth) &&
         ballNearScorer
       ) {
         triggerDirectorShot(state, dirCue, scorer);
@@ -2759,7 +2809,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         });
         if (
           hasScorerBall &&
-          isWithinShootingZone(isH, scorer.x, dirCue.minShotDepth) &&
+          isShotStrikeReady(isH, scorer.x, state.ball.x, dirCue.minShotDepth) &&
           Math.hypot(state.ball.x - scorer.x, state.ball.y - scorer.y) <= 0.06
         ) {
           triggerDirectorShot(state, dirCue, scorer);
@@ -2908,7 +2958,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       }
     }
 
-    const inShootingZone = isWithinShootingZone(isH, scorer.x, dirCue.minShotDepth);
+    const inShootingZone = isShotStrikeReady(isH, scorer.x, state.ball.x, dirCue.minShotDepth);
     const ballNearGoalScorer =
       Math.hypot(state.ball.x - scorer.x, state.ball.y - scorer.y) <= 0.06;
     if (dirCue.routeSubStep === 2 && inShootingZone && ballNearGoalScorer) {
@@ -3040,11 +3090,19 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         });
         // Immediately update late-game Game State Urgency when score changes!
         refreshLiveUrgencyDoctrines(state);
-        state.goalRipple = { side: isH ? 'right' : 'left', intensity: 1.0 };
+        state.goalRipple = {
+          side: isH ? 'right' : 'left',
+          intensity: 1.0,
+          impactY: clamp(dirCue.shotEnd.y, 0.05, 0.95),
+        };
         state.pitchFlashAlpha = 0.22;
         resetBallToSpot(state, atkX(isH, 0.996), dirCue.targetY, null, null);
       } else if (dirCue.outcome === 'var_offside') {
-        state.goalRipple = { side: isH ? 'right' : 'left', intensity: 0.75 };
+        state.goalRipple = {
+          side: isH ? 'right' : 'left',
+          intensity: 0.75,
+          impactY: clamp(dirCue.shotEnd.y, 0.05, 0.95),
+        };
         resetBallToSpot(state, atkX(isH, 0.994), dirCue.targetY, null, null);
       } else if (dirCue.outcome === 'save') {
         recordLiveShotEvent(state, isH, {
@@ -3453,19 +3511,8 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
   setAgentPose(carrier, 'duel_clash', 0.14, 'duel_spark');
   setAgentPose(defender, 'duel_clash', 0.14, 'duel_spark');
 
-  // Keep ball contested smoothly between carrier and defender
-  state.ball.prevX = state.ball.x;
-  state.ball.prevY = state.ball.y;
-  const duelBallTargetX = clamp(
-    lerp(carrier.x + atkDir * 0.010, defender.x - atkDir * 0.008, 0.35),
-    0.025,
-    0.975,
-  );
-  const duelBallTargetY = clamp(lerp(carrier.y, defender.y, 0.30), 0.035, 0.965);
-  const duelSmooth = clamp(dt * 20, 0, 1);
-  state.ball.x = lerp(state.ball.x, duelBallTargetX, duelSmooth);
-  state.ball.y = lerp(state.ball.y, duelBallTargetY, duelSmooth);
-  state.ball.z = 0;
+  // The ball stays a real body at the carrier's feet during the clash: the carrier's touch-impulse
+  // control (stepBallPhysics) keeps it — no contested position lerp between the two players.
 
   if (duel.sparkCooldown <= 0) {
     duel.sparkCooldown = 0.12;
@@ -3520,24 +3567,9 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     setAgentPose(defender, 'slide_tackle', 0.34, 'duel_spark');
     carrier.touchCooldown = 0.65;
     carrier.vx = atkDir * 0.08;
-    const midX = (carrier.x + defender.x) * 0.5;
-    const midY = (carrier.y + defender.y) * 0.5;
-    state.ball.x = midX;
-    state.ball.y = midY;
-    state.ball.prevX = midX;
-    state.ball.prevY = midY;
-    state.ball.pickupStartX = midX;
-    state.ball.pickupStartY = midY;
-    state.ball.pickupRollDuration = 0.12;
-    state.ball.pickupRollTimer = 0.12;
+    // Tackle foot meets the ball where it is: cushion within reach, else short loose deflection
     state.ball.originZ = 0;
-    state.ball.z = 0;
-    state.ball.flightType = 'carry';
-    state.ball.ownerTeamIsHome = defIsHome;
-    state.ball.ownerIdx = defender.slotIndex;
-    state.ball.lastTouchTeamIsHome = defIsHome;
-    state.ball.lastTouchIdx = defender.slotIndex;
-    state.ball.trail = [];
+    resolveTackleContact(state.ball, defender, defIsHome);
     state.possessionIsHome = defIsHome;
     state.lastPasserIsHome = null;
     state.lastPasserIdx = null;
