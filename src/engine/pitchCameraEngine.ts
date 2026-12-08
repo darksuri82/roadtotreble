@@ -1,11 +1,11 @@
 import type { BallFlightType, SimVec2 } from './pitchSimTypes';
 
-export const PITCH_WORLD_W = 640;
-export const PITCH_WORLD_H = 416;
-export const PITCH_WORLD_PAD_X = 20;
-export const PITCH_WORLD_PAD_Y = 16;
-export const PITCH_WORLD_TURF_W = PITCH_WORLD_W - PITCH_WORLD_PAD_X * 2; // 600 (12 stripes x 50px)
-export const PITCH_WORLD_TURF_H = PITCH_WORLD_H - PITCH_WORLD_PAD_Y * 2; // 384
+export const PITCH_WORLD_W = 960;
+export const PITCH_WORLD_H = 624;
+export const PITCH_WORLD_PAD_X = 40;
+export const PITCH_WORLD_PAD_Y = 32;
+export const PITCH_WORLD_TURF_W = PITCH_WORLD_W - PITCH_WORLD_PAD_X * 2; // 880
+export const PITCH_WORLD_TURF_H = PITCH_WORLD_H - PITCH_WORLD_PAD_Y * 2; // 560
 
 export const CAMERA_DEADZONE_RADIUS = 0.018;
 export const CAMERA_TELEPORT_SNAP_DIST = 0.28;
@@ -19,6 +19,7 @@ export const CAMERA_SHAKE_DECAY_RATE = 2.2;
 export const CAMERA_SHAKE_MAX_OFFSET_PX = 10.5;
 
 export type PitchCameraSpeedMult = 1 | 2 | 4;
+export type PitchCameraMode = 'wide_tv' | 'action_zoom';
 
 export interface PitchCameraState {
   x: number;
@@ -52,6 +53,8 @@ export interface PitchCameraStepInput {
   viewH: number;
   speedMult: PitchCameraSpeedMult;
   flightType?: BallFlightType;
+  cameraMode?: PitchCameraMode;
+  isBoxAction?: boolean;
   framingAnchorX?: number | null;
   framingAnchorY?: number | null;
   framingBlend?: number;
@@ -115,12 +118,23 @@ export function resolveTargetCamScale(
   flightType?: BallFlightType,
   viewW?: number,
   viewH?: number,
+  cameraMode: PitchCameraMode = 'wide_tv',
+  isBoxAction = false,
 ): number {
   let baseScale: number;
-  if (speedMult === 4) baseScale = 1.80;
-  else if (flightType === 'long_switch') baseScale = 1.90;
-  else if (speedMult === 2) baseScale = 2.15;
-  else baseScale = 2.35;
+  if (cameraMode === 'action_zoom') {
+    if (speedMult === 4) baseScale = 1.68;
+    else if (flightType === 'long_switch') baseScale = 1.74;
+    else if (speedMult === 2) baseScale = 1.92;
+    else if (isBoxAction) baseScale = 2.10;
+    else baseScale = 2.02;
+  } else {
+    if (speedMult === 4) baseScale = 1.32;
+    else if (flightType === 'long_switch') baseScale = 1.30;
+    else if (speedMult === 2) baseScale = 1.42;
+    else if (isBoxAction) baseScale = 1.68;
+    else baseScale = 1.46;
+  }
 
   if (viewW && viewH && viewW > 0 && viewH > 0) {
     const pitchAspect = PITCH_WORLD_W / PITCH_WORLD_H;
@@ -128,9 +142,13 @@ export function resolveTargetCamScale(
     if (viewAspect > pitchAspect * 1.15) {
       const ratioOver = viewAspect / pitchAspect - 1.15;
       const boost =
-        speedMult === 4
-          ? clamp(1 + ratioOver * 0.12, 1.0, 1.12)
-          : clamp(1 + ratioOver * 0.24, 1.0, 1.24);
+        cameraMode === 'action_zoom'
+          ? speedMult === 4
+            ? clamp(1 + ratioOver * 0.06, 1.0, 1.05)
+            : clamp(1 + ratioOver * 0.08, 1.0, 1.06)
+          : speedMult === 4
+            ? clamp(1 + ratioOver * 0.04, 1.0, 1.03)
+            : clamp(1 + ratioOver * 0.06, 1.0, 1.04);
       return Number((baseScale * boost).toFixed(4));
     }
   }
@@ -141,8 +159,15 @@ export function createPitchCameraState(
   initialX = 0.5,
   initialY = 0.5,
   speedMult: PitchCameraSpeedMult = 1,
+  cameraMode: PitchCameraMode = 'wide_tv',
 ): PitchCameraState {
-  const startScale = resolveTargetCamScale(speedMult);
+  const startScale = resolveTargetCamScale(
+    speedMult,
+    undefined,
+    undefined,
+    undefined,
+    cameraMode,
+  );
   return {
     x: clamp(initialX, 0, 1),
     y: clamp(initialY, 0, 1),
@@ -171,6 +196,7 @@ export function resetPitchCamera(
   x = 0.5,
   y = 0.5,
   speedMult: PitchCameraSpeedMult = 1,
+  cameraMode: PitchCameraMode = 'wide_tv',
 ): void {
   const cx = clamp(x, 0, 1);
   const cy = clamp(y, 0, 1);
@@ -180,7 +206,13 @@ export function resetPitchCamera(
   cam.focusY = cy;
   cam.lookAheadX = 0;
   cam.lookAheadY = 0;
-  cam.camScale = resolveTargetCamScale(speedMult);
+  cam.camScale = resolveTargetCamScale(
+    speedMult,
+    undefined,
+    undefined,
+    undefined,
+    cameraMode,
+  );
   cam.trauma = 0;
   cam.shakeOffsetX = 0;
   cam.shakeOffsetY = 0;
@@ -239,6 +271,8 @@ export function stepPitchCamera(
     input.flightType,
     viewW,
     viewH,
+    input.cameraMode ?? 'wide_tv',
+    Boolean(input.isBoxAction),
   );
 
   if (!cam.initialized) {

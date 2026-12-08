@@ -157,7 +157,15 @@ export function setAgentPose(
   agent.spriteAction = pose;
   agent.spriteActionLockTimer = Math.max(agent.spriteActionLockTimer, lockSeconds);
   agent.fxCue = fxCue;
-  if (pose === 'kick' || pose === 'header_jump' || pose === 'gk_dive' || pose === 'celebrate') {
+  if (
+    pose === 'pass_kick' ||
+    pose === 'power_kick' ||
+    pose === 'header_jump' ||
+    pose === 'gk_dive' ||
+    pose === 'celebrate' ||
+    pose === 'skill_spin' ||
+    pose === 'skill_stepover'
+  ) {
     agent.spriteAnimTimer = 0;
   }
 }
@@ -183,7 +191,7 @@ export function triggerPitchCallout(
 }
 
 // ============================================================================
-// Data-Driven Registry #1: 8-Move Skill Catalog (Strict Gating & Cooldowns)
+// Data-Driven Registry #1: 8-Move Skill Catalog (3-Beat Choreography & Gates)
 // ============================================================================
 
 export interface SkillMoveSpec {
@@ -202,7 +210,7 @@ export interface SkillMoveSpec {
   advanceX: number;
   lateralDelta: number;
   burstSpeedMult: number;
-  spritePose: PitchSpriteAction; // restricted to 9-pose contract: skill_spin | skill_feint
+  spritePose: PitchSpriteAction; // skill_spin | skill_feint | skill_stepover
   fxCue: PitchFxCueId;
   ballLiftZ: number;
   successBase: number;
@@ -220,12 +228,12 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.34,
     maxDepth: 0.90,
     wideBandOnly: false,
-    maxDefenderDist: 0.104,
+    maxDefenderDist: 0.112,
     preferredPlaystyles: ['playmaker_10', 'box_to_box', 'complete_forward'],
     rarityWeight: 1.0,
-    duration: 0.44,
-    advanceX: 0.060,
-    lateralDelta: 0.042,
+    duration: 0.68,
+    advanceX: 0.064,
+    lateralDelta: 0.044,
     burstSpeedMult: 1.16,
     spritePose: 'skill_spin',
     fxCue: 'spin_dust',
@@ -243,11 +251,11 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.44,
     maxDepth: 0.92,
     wideBandOnly: false,
-    maxDefenderDist: 0.102,
+    maxDefenderDist: 0.110,
     preferredPlaystyles: ['inverted_winger', 'playmaker_10', 'classic_winger'],
     rarityWeight: 0.95,
-    duration: 0.38,
-    advanceX: 0.058,
+    duration: 0.58,
+    advanceX: 0.062,
     lateralDelta: 0.058,
     burstSpeedMult: 1.20,
     spritePose: 'skill_feint',
@@ -266,11 +274,11 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.56,
     maxDepth: 0.92,
     wideBandOnly: false,
-    maxDefenderDist: 0.100,
+    maxDefenderDist: 0.108,
     preferredPlaystyles: ['inverted_winger', 'playmaker_10'],
     rarityWeight: 0.65,
-    duration: 0.36,
-    advanceX: 0.064,
+    duration: 0.62,
+    advanceX: 0.068,
     lateralDelta: 0.062,
     burstSpeedMult: 1.24,
     spritePose: 'skill_feint',
@@ -289,14 +297,14 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.40,
     maxDepth: 0.90,
     wideBandOnly: false,
-    maxDefenderDist: 0.108,
+    maxDefenderDist: 0.114,
     preferredPlaystyles: ['classic_winger', 'line_breaker', 'attacking_wingback'],
     rarityWeight: 1.05,
-    duration: 0.40,
-    advanceX: 0.080,
-    lateralDelta: 0.040,
+    duration: 0.66,
+    advanceX: 0.084,
+    lateralDelta: 0.042,
     burstSpeedMult: 1.32,
-    spritePose: 'skill_feint',
+    spritePose: 'skill_stepover',
     fxCue: 'feint_ghost',
     ballLiftZ: 0,
     successBase: 0.57,
@@ -312,11 +320,11 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.36,
     maxDepth: 0.90,
     wideBandOnly: false,
-    maxDefenderDist: 0.102,
+    maxDefenderDist: 0.110,
     preferredPlaystyles: ['playmaker_10', 'deep_playmaker', 'inverted_winger'],
     rarityWeight: 0.95,
-    duration: 0.35,
-    advanceX: 0.056,
+    duration: 0.56,
+    advanceX: 0.058,
     lateralDelta: 0.054,
     burstSpeedMult: 1.18,
     spritePose: 'skill_feint',
@@ -335,11 +343,11 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.58,
     maxDepth: 0.94,
     wideBandOnly: true,
-    maxDefenderDist: 0.105,
+    maxDefenderDist: 0.112,
     preferredPlaystyles: ['inverted_winger', 'classic_winger', 'complete_forward'],
     rarityWeight: 0.85,
-    duration: 0.42,
-    advanceX: -0.010,
+    duration: 0.66,
+    advanceX: -0.012,
     lateralDelta: 0.062,
     burstSpeedMult: 1.16,
     spritePose: 'skill_spin',
@@ -358,12 +366,12 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.48,
     maxDepth: 0.90,
     wideBandOnly: false,
-    maxDefenderDist: 0.078,
+    maxDefenderDist: 0.088,
     preferredPlaystyles: ['line_breaker', 'inverted_winger', 'poacher'],
     rarityWeight: 0.48,
-    duration: 0.34,
-    advanceX: 0.076,
-    lateralDelta: 0.016,
+    duration: 0.60,
+    advanceX: 0.080,
+    lateralDelta: 0.022,
     burstSpeedMult: 1.28,
     spritePose: 'skill_feint',
     fxCue: 'nutmeg_flash',
@@ -381,16 +389,16 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     minDepth: 0.55,
     maxDepth: 0.89,
     wideBandOnly: false,
-    maxDefenderDist: 0.088,
+    maxDefenderDist: 0.095,
     preferredPlaystyles: ['playmaker_10', 'complete_forward', 'inverted_winger'],
     rarityWeight: 0.32,
-    duration: 0.48,
-    advanceX: 0.070,
+    duration: 0.76,
+    advanceX: 0.074,
     lateralDelta: 0.024,
     burstSpeedMult: 1.18,
     spritePose: 'skill_spin',
     fxCue: 'flick_arc',
-    ballLiftZ: 0.48,
+    ballLiftZ: 0.68,
     successBase: 0.52,
     personalCooldown: 12.0,
     teamCooldown: 5.0,
@@ -454,7 +462,7 @@ export function selectAndTrySkillMove(params: {
       closestDef = defenders[i];
     }
   }
-  if (!closestDef || closestDist > 0.112) return false;
+  if (!closestDef || closestDist > 0.115) return false;
 
   const eligible: { spec: SkillMoveSpec; weight: number }[] = [];
   let weightSum = 0;
@@ -481,16 +489,18 @@ export function selectAndTrySkillMove(params: {
     (atkDoctrine.composure - 0.5) * 0.08;
   const crackPresenceBoost =
     carrier.profile.attrs.dri >= 82 && role !== 'regista' ? 0.08 : 0;
+  const isoEngagedBoost = carrier.carrierPhase === 'engage_1v1' ? 0.18 : 0;
   const triggerProb = clamp(
     0.28 +
       crackPresenceBoost +
+      isoEngagedBoost +
       driFactor * 0.24 +
       carrier.profile.dribbleBias * 0.14 +
       doctrineFreedom +
       (carrier.profile.isFocalPoint && carrier.profile.focalMode === 'iso_crack' ? 0.14 : 0) +
       stallPressure * 0.06,
     0.20,
-    0.74,
+    0.82,
   );
   if (nextSimRng(state) > triggerProb) return false;
 
@@ -540,6 +550,8 @@ export function selectAndTrySkillMove(params: {
   else state.awaySkillTeamCooldown = chosen.teamCooldown;
 
   state.stats.skillMoveAttemptsById[chosen.id] += 1;
+  const initialPose: PitchSpriteAction =
+    chosen.id === 'cruyff_turn' ? 'power_kick' : chosen.spritePose;
   state.activeSkillMove = {
     id: chosen.id,
     isHome,
@@ -553,10 +565,16 @@ export function selectAndTrySkillMove(params: {
     startY: carrier.y,
     endX,
     endY,
-    spritePose: chosen.spritePose,
+    ballStartX: state.ball.x,
+    ballStartY: state.ball.y,
+    stage: 'setup',
+    spinPhase: 0,
+    ballOffsetX: state.ball.x - carrier.x,
+    ballOffsetY: state.ball.y - carrier.y,
+    spritePose: initialPose,
     fxCue: chosen.fxCue,
   };
-  setAgentPose(carrier, chosen.spritePose, chosen.duration + 0.05, chosen.fxCue);
+  setAgentPose(carrier, initialPose, chosen.duration + 0.06, chosen.fxCue);
   triggerPitchCallout(
     state,
     chosen.labelKo,
@@ -584,60 +602,247 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   }
 
   const spec = SKILL_MOVE_CATALOG[move.id];
-  move.progress = Math.min(1, move.progress + dt / Math.max(0.18, move.duration));
+  const prevP = move.progress;
+  move.progress = Math.min(1, move.progress + dt / Math.max(0.24, move.duration));
   const p = move.progress;
   const dir = move.isHome ? 1 : -1;
+  const defender =
+    move.defenderIdx !== null ? oppAgents[move.defenderIdx] : undefined;
 
-  // Smooth procedural carrier + ball kinematics keyed strictly to move type
-  const smoothP = p * p * (3 - 2 * p);
-  let offsetX = 0;
-  let offsetY = 0;
-  if (move.id === 'elastico') {
-    // Decisive smooth curve (single smooth bend when Director solo_dribble drives through)
-    offsetY = move.allowDuringDirector
-      ? Math.sin(p * Math.PI) * 0.018 * move.lateralSign
-      : Math.sin(p * Math.PI * 2) * 0.022 * -move.lateralSign;
-  } else if (move.id === 'marseille_turn' || move.id === 'cruyff_turn') {
-    offsetX = -dir * Math.sin(p * Math.PI) * 0.012;
-  } else if (move.id === 'body_feint_drop') {
-    offsetY = move.allowDuringDirector
-      ? Math.sin(p * Math.PI) * 0.016 * move.lateralSign
-      : Math.sin(p * Math.PI * 2) * 0.018 * -move.lateralSign;
+  // 3-Beat Choreography Stages: Setup (0..22%) -> Choreography (22..74%) -> Exit (74..100%)
+  const stage: 'setup' | 'choreography' | 'exit' =
+    p <= 0.22 ? 'setup' : p <= 0.74 ? 'choreography' : 'exit';
+  move.stage = stage;
+  const s1 = clamp(p / 0.22, 0, 1);
+  const s2 = clamp((p - 0.22) / 0.52, 0, 1);
+  const s3 = clamp((p - 0.74) / 0.26, 0, 1);
+  move.spinPhase = (
+    stage === 'setup' ? 0 : stage === 'exit' ? 3 : Math.min(3, Math.floor(s2 * 4))
+  ) as 0 | 1 | 2 | 3;
+
+  const totalDx = move.endX - move.startX;
+  const totalDy = move.endY - move.startY;
+  const baseHeading = Math.atan2(totalDy, totalDx);
+
+  let actorTargetX = move.startX;
+  let actorTargetY = move.startY;
+  let ballTargetX = move.startX + Math.cos(baseHeading) * 0.015;
+  let ballTargetY = move.startY + Math.sin(baseHeading) * 0.015;
+  let ballZ = 0;
+  let poseForBeat: PitchSpriteAction = spec.spritePose;
+
+  if (move.id === 'marseille_turn') {
+    if (stage === 'setup') {
+      const tA = s1 * 0.14;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX - dir * 0.016 * s1;
+      ballTargetY = actorTargetY;
+      poseForBeat = 'dribble_run';
+    } else if (stage === 'choreography') {
+      const tA = 0.14 + s2 * 0.52;
+      actorTargetX = lerp(move.startX, move.endX, tA) - dir * Math.sin(s2 * Math.PI) * 0.010;
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * (Math.cos(s2 * Math.PI * 2) * 0.014);
+      ballTargetY = actorTargetY + move.lateralSign * Math.sin(s2 * Math.PI) * 0.022;
+      poseForBeat = 'skill_spin';
+    } else {
+      const tA = 0.66 + (1 - Math.pow(1 - s3, 2)) * 0.34;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * 0.018;
+      ballTargetY = actorTargetY + move.lateralSign * 0.004;
+      poseForBeat = 'sprint';
+    }
+  } else if (move.id === 'phantom_dribble') {
+    // Ball glides laterally FIRST (beat 2A), player follows 1 beat later (beat 2B/exit)!
+    const actorT = stage === 'setup' ? s1 * 0.08 : stage === 'choreography' ? 0.08 + Math.max(0, (s2 - 0.22) / 0.78) * 0.56 : 0.64 + s3 * 0.36;
+    const ballT = stage === 'setup' ? s1 * 0.12 : stage === 'choreography' ? 0.12 + Math.min(1, s2 / 0.55) * 0.58 : 0.70 + s3 * 0.30;
+    actorTargetX = lerp(move.startX, move.endX, actorT);
+    actorTargetY = lerp(move.startY, move.endY, actorT);
+    const ballLatSweep = stage === 'choreography' ? move.lateralSign * 0.028 * Math.sin(s2 * Math.PI) : 0;
+    ballTargetX = lerp(move.startX, move.endX, ballT) + dir * 0.016;
+    ballTargetY = lerp(move.startY, move.endY, ballT) + ballLatSweep;
+    poseForBeat = stage === 'exit' ? 'sprint' : 'skill_feint';
+  } else if (move.id === 'elastico') {
+    // Beat 2A: ball whips OUTSIDE (-lateralSign * 0.024); Beat 2B: ball snaps INSIDE (+lateralSign * 0.036)!
+    const smoothP = p * p * (3 - 2 * p);
+    actorTargetX = lerp(move.startX, move.endX, smoothP);
+    actorTargetY = lerp(move.startY, move.endY, smoothP);
+    if (stage === 'setup') {
+      ballTargetX = actorTargetX + dir * 0.014;
+      ballTargetY = actorTargetY - move.lateralSign * 0.008 * s1;
+    } else if (stage === 'choreography') {
+      if (s2 < 0.45) {
+        const wOut = Math.sin((s2 / 0.45) * Math.PI * 0.5);
+        ballTargetX = actorTargetX + dir * 0.018;
+        ballTargetY = actorTargetY - move.lateralSign * 0.024 * wOut;
+      } else {
+        const wIn = (s2 - 0.45) / 0.55;
+        ballTargetX = actorTargetX + dir * (0.018 + wIn * 0.014);
+        ballTargetY = actorTargetY + move.lateralSign * lerp(-0.024, 0.036, wIn);
+      }
+      poseForBeat = 'skill_feint';
+    } else {
+      ballTargetX = actorTargetX + dir * 0.020;
+      ballTargetY = actorTargetY + move.lateralSign * lerp(0.024, 0.005, s3);
+      poseForBeat = 'sprint';
+    }
+  } else if (move.id === 'stepover_burst') {
+    // Ball rolls gently while player performs 2 stepovers, then knocks ball far forward (+0.042) & sprints!
+    if (stage === 'setup') {
+      actorTargetX = lerp(move.startX, move.endX, s1 * 0.14);
+      actorTargetY = lerp(move.startY, move.endY, s1 * 0.14);
+      ballTargetX = actorTargetX + dir * 0.015;
+      ballTargetY = actorTargetY;
+      poseForBeat = 'skill_stepover';
+    } else if (stage === 'choreography') {
+      const actorProg = 0.14 + s2 * 0.34;
+      actorTargetX = lerp(move.startX, move.endX, actorProg);
+      actorTargetY =
+        lerp(move.startY, move.endY, actorProg) +
+        (move.allowDuringDirector ? 0 : Math.sin(s2 * Math.PI * 2) * 0.006 * move.lateralSign);
+      const knockBurst = s2 > 0.65 ? ((s2 - 0.65) / 0.35) * 0.042 : 0.018 * s2;
+      ballTargetX = actorTargetX + dir * (0.014 + knockBurst);
+      ballTargetY = actorTargetY + move.lateralSign * 0.008 * Math.sin(s2 * Math.PI);
+      poseForBeat = 'skill_stepover';
+    } else {
+      const burstT = 0.48 + (1 - Math.pow(1 - s3, 2)) * 0.52;
+      actorTargetX = lerp(move.startX, move.endX, burstT);
+      actorTargetY = lerp(move.startY, move.endY, burstT);
+      ballTargetX = actorTargetX + dir * lerp(0.042, 0.018, s3);
+      ballTargetY = actorTargetY;
+      poseForBeat = 'sprint';
+    }
+  } else if (move.id === 'cruyff_turn') {
+    // Setup: fake power_kick wind-up ahead; Choreography: chop 180° behind standing foot (skill_spin); Exit: reverse escape
+    if (stage === 'setup') {
+      actorTargetX = move.startX + dir * 0.006 * s1;
+      actorTargetY = move.startY;
+      ballTargetX = actorTargetX + dir * 0.018 * s1;
+      ballTargetY = actorTargetY;
+      poseForBeat = 'power_kick';
+    } else if (stage === 'choreography') {
+      actorTargetX = lerp(move.startX, move.endX, s2 * 0.58);
+      actorTargetY = lerp(move.startY, move.endY, s2 * 0.58);
+      ballTargetX = actorTargetX - dir * 0.028 * Math.sin(s2 * Math.PI);
+      ballTargetY = actorTargetY + move.lateralSign * 0.030 * Math.sin(s2 * Math.PI);
+      poseForBeat = 'skill_spin';
+    } else {
+      actorTargetX = lerp(move.startX, move.endX, 0.58 + s3 * 0.42);
+      actorTargetY = lerp(move.startY, move.endY, 0.58 + s3 * 0.42);
+      ballTargetX = actorTargetX - dir * 0.008 + Math.cos(baseHeading) * 0.016;
+      ballTargetY = actorTargetY + move.lateralSign * 0.010;
+      poseForBeat = 'sprint';
+    }
+  } else if (move.id === 'nutmeg_poke') {
+    // Ball shoots straight through defender (+0.055 ahead) while player curves around defender!
+    const smoothP = p * p * (3 - 2 * p);
+    const curveLat = move.allowDuringDirector ? 0 : Math.sin(p * Math.PI) * 0.026 * move.lateralSign;
+    actorTargetX = lerp(move.startX, move.endX, smoothP);
+    actorTargetY = lerp(move.startY, move.endY, smoothP) + curveLat;
+    const defMidX = defender ? defender.x : lerp(move.startX, move.endX, 0.5);
+    const defMidY = defender ? defender.y : move.startY;
+    if (stage === 'setup') {
+      ballTargetX = actorTargetX + dir * 0.015;
+      ballTargetY = actorTargetY;
+      poseForBeat = 'dribble_run';
+    } else if (stage === 'choreography') {
+      const throughT = Math.min(1, s2 * 1.18);
+      ballTargetX = lerp(move.startX + dir * 0.015, defMidX + dir * 0.055, throughT);
+      ballTargetY = lerp(move.startY, defMidY, throughT);
+      poseForBeat = 'skill_feint';
+    } else {
+      ballTargetX = lerp(defMidX + dir * 0.055, move.endX + dir * 0.015, s3);
+      ballTargetY = lerp(defMidY, move.endY, s3);
+      poseForBeat = 'sprint';
+    }
+  } else if (move.id === 'sombrero_flick') {
+    // Ball arcs high over defender (z = 0.68) while player spins past and collects as z -> 0!
+    const smoothP = p * p * (3 - 2 * p);
+    actorTargetX = lerp(move.startX, move.endX, smoothP);
+    actorTargetY =
+      lerp(move.startY, move.endY, smoothP) +
+      (move.allowDuringDirector ? 0 : Math.sin(p * Math.PI) * 0.014 * move.lateralSign);
+    if (stage === 'setup') {
+      ballTargetX = actorTargetX + dir * 0.016;
+      ballTargetY = actorTargetY;
+      ballZ = s1 * 0.10;
+      poseForBeat = 'dribble_run';
+    } else if (stage === 'choreography') {
+      ballTargetX = lerp(move.startX + dir * 0.016, move.endX + dir * 0.014, s2);
+      ballTargetY = lerp(move.startY, move.endY, s2);
+      ballZ = Math.sin(s2 * Math.PI) * Math.max(0.68, spec.ballLiftZ);
+      poseForBeat = 'skill_spin';
+    } else {
+      ballTargetX = actorTargetX + dir * 0.016;
+      ballTargetY = actorTargetY;
+      ballZ = (1 - s3) * 0.08;
+      poseForBeat = 'sprint';
+    }
+  } else {
+    // body_feint_drop: shoulder drop opposite first, ball holds then explodes into space
+    const smoothP = p * p * (3 - 2 * p);
+    actorTargetX = lerp(move.startX, move.endX, smoothP);
+    actorTargetY = lerp(move.startY, move.endY, smoothP);
+    if (stage === 'setup') {
+      ballTargetX = actorTargetX + dir * 0.012;
+      ballTargetY = actorTargetY - move.lateralSign * 0.010 * s1;
+      poseForBeat = 'skill_feint';
+    } else if (stage === 'choreography') {
+      const pushT = clamp((s2 - 0.30) / 0.70, 0, 1);
+      ballTargetX = actorTargetX + dir * lerp(0.008, 0.022, pushT);
+      ballTargetY = actorTargetY + move.lateralSign * lerp(-0.012, 0.032, pushT);
+      poseForBeat = 'skill_feint';
+    } else {
+      ballTargetX = actorTargetX + dir * 0.018;
+      ballTargetY = actorTargetY + move.lateralSign * lerp(0.020, 0.004, s3);
+      poseForBeat = 'sprint';
+    }
   }
 
   actor.prevX = actor.x;
   actor.prevY = actor.y;
-  actor.x = clamp(lerp(move.startX, move.endX, smoothP) + offsetX, 0.04, 0.96);
-  actor.y = clamp(lerp(move.startY, move.endY, smoothP) + offsetY, 0.05, 0.95);
+  actor.x = clamp(actorTargetX, 0.04, 0.96);
+  actor.y = clamp(actorTargetY, 0.05, 0.95);
   actor.vx = (actor.x - actor.prevX) / Math.max(1e-4, dt);
   actor.vy = (actor.y - actor.prevY) / Math.max(1e-4, dt);
-  actor.heading = Math.atan2(move.endY - move.startY, move.endX - move.startX);
+  actor.heading = baseHeading;
   actor.facingAngle = actor.heading;
   if (Math.abs(Math.cos(actor.facingAngle)) > 0.309) {
     actor.facingRight = Math.cos(actor.facingAngle) > 0;
   }
-  setAgentPose(actor, move.spritePose, 0.08, move.fxCue);
+  move.spritePose = poseForBeat;
+  setAgentPose(actor, poseForBeat, 0.08, move.fxCue);
+  actor.spriteAnimTimer += dt * (poseForBeat === 'skill_spin' ? 6.5 : 8.2);
 
-  // Sync ball tightly with the skill animation (nutmeg poke ahead / sombrero z loft)
+  // Blend first 12% cleanly from ballStartX/Y so zero frame-0 ball snap ever occurs
+  const blendStart = clamp(p / 0.12, 0, 1);
   const b = state.ball;
   b.prevX = b.x;
   b.prevY = b.y;
   b.prevZ = b.z;
-  const ballLead =
-    move.id === 'nutmeg_poke'
-      ? 0.014 + Math.sin(p * Math.PI) * 0.032
-      : 0.015;
-  b.x = clamp(actor.x + Math.cos(actor.heading) * ballLead, 0.025, 0.975);
-  b.y = clamp(actor.y + Math.sin(actor.heading) * ballLead, 0.035, 0.965);
-  b.z = spec.ballLiftZ > 0 ? Math.sin(p * Math.PI) * spec.ballLiftZ : 0;
+  b.x = clamp(lerp(move.ballStartX, ballTargetX, blendStart), 0.025, 0.975);
+  b.y = clamp(lerp(move.ballStartY, ballTargetY, blendStart), 0.035, 0.965);
+  b.z = ballZ;
   b.fxCue = move.fxCue;
   b.trail = [];
+  move.ballOffsetX = b.x - actor.x;
+  move.ballOffsetY = b.y - actor.y;
+
+  // Wrong-footed defender stumble reaction mid-skill
+  if (move.beatDefender && defender && p >= 0.42 && prevP < 0.98) {
+    defender.wrongFootedTimer = Math.max(defender.wrongFootedTimer, 0.48);
+    defender.wrongFootedSign = (-move.lateralSign) as -1 | 1;
+    defender.touchCooldown = Math.max(defender.touchCooldown, 0.72);
+    defender.vx *= 0.35;
+    defender.vy = lerp(defender.vy, -move.lateralSign * 0.065, 0.45);
+  }
 
   if (move.progress >= 1) {
-    const defender =
-      move.defenderIdx !== null ? oppAgents[move.defenderIdx] : undefined;
     b.z = 0;
     b.fxCue = 'none';
+    actor.carrierPhase = 'carry_space';
 
     if (move.allowDuringDirector) {
       state.activeSkillMove = null;
@@ -649,10 +854,11 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       state.stats.dribbles += 1;
       state.stallPassCount = 0;
       state.possessionStallTime = 0;
-      actor.targetX = clamp(actor.x + dir * 0.045, 0.06, 0.94);
+      actor.targetX = clamp(actor.x + dir * 0.055, 0.06, 0.94);
       actor.targetY = clamp(actor.y, 0.08, 0.92);
       if (defender) {
-        defender.touchCooldown = 0.72;
+        defender.touchCooldown = 0.78;
+        defender.wrongFootedTimer = Math.max(defender.wrongFootedTimer, 0.45);
         defender.vx *= 0.25;
         defender.vy *= 0.25;
       }
@@ -712,7 +918,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     minDri: 0,
     minDepth: 0.66,
     maxDepth: 0.97,
-    spritePose: 'kick',
+    spritePose: 'power_kick',
     fxCue: 'curve_ribbon',
     spinZMag: 7.4,
     spinY: 1.4,
@@ -728,7 +934,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     minDri: 0,
     minDepth: 0.68,
     maxDepth: 0.93,
-    spritePose: 'kick',
+    spritePose: 'power_kick',
     fxCue: 'curve_ribbon',
     spinZMag: -7.8,
     spinY: 1.1,
@@ -744,7 +950,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     minDri: 0,
     minDepth: 0.64,
     maxDepth: 0.97,
-    spritePose: 'kick',
+    spritePose: 'power_kick',
     fxCue: 'power_streak',
     spinZMag: 0.4,
     spinY: -2.2,
@@ -760,7 +966,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     minDri: 0,
     minDepth: 0.66,
     maxDepth: 0.80,
-    spritePose: 'kick',
+    spritePose: 'power_kick',
     fxCue: 'knuckle_wake',
     spinZMag: 0,
     spinY: -3.4,
@@ -776,7 +982,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     minDri: 0,
     minDepth: 0.74,
     maxDepth: 0.94,
-    spritePose: 'kick',
+    spritePose: 'power_kick',
     fxCue: 'flick_arc',
     spinZMag: 0,
     spinY: 4.2,
@@ -792,7 +998,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     minDri: 0,
     minDepth: 0.74,
     maxDepth: 0.98,
-    spritePose: 'kick',
+    spritePose: 'power_kick',
     fxCue: 'power_streak',
     spinZMag: 0.6,
     spinY: -1.6,
@@ -809,7 +1015,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     minDri: 0,
     minDepth: 0.76,
     maxDepth: 0.97,
-    spritePose: 'kick',
+    spritePose: 'power_kick',
     fxCue: 'volley_spark',
     spinZMag: 1.4,
     spinY: -2.6,
@@ -1367,8 +1573,8 @@ export function launchBallFlight(params: {
   const {
     state,
     flightType,
-    fromX,
-    fromY,
+    fromX: _fromX,
+    fromY: _fromY,
     toX,
     toY,
     targetTeamIsHome,
@@ -1381,7 +1587,11 @@ export function launchBallFlight(params: {
     passPattern = null,
   } = params;
 
-  const dist = Math.hypot(toX - fromX, toY - fromY);
+  const ball = state.ball;
+  const actualFromX = ball.x;
+  const actualFromY = ball.y;
+
+  const dist = Math.hypot(toX - actualFromX, toY - actualFromY);
   const baseSpeed =
     speedOverride ??
     (flightType === 'shot'
@@ -1395,8 +1605,8 @@ export function launchBallFlight(params: {
             : 0.36);
   const duration = clamp(dist / Math.max(0.18, baseSpeed), 0.24, 1.35);
 
-  const midX = params.ctrlX ?? (fromX + toX) * 0.5;
-  const midY = params.ctrlY ?? (fromY + toY) * 0.5;
+  const midX = params.ctrlX ?? (actualFromX + toX) * 0.5;
+  const midY = params.ctrlY ?? (actualFromY + toY) * 0.5;
   const arcZ =
     maxArcZ ??
     (flightType === 'long_switch'
@@ -1407,15 +1617,6 @@ export function launchBallFlight(params: {
           ? 0.24
           : 0);
 
-  const ball = state.ball;
-  if (Math.hypot(ball.x - fromX, ball.y - fromY) > 0.035) {
-    ball.x = fromX;
-    ball.y = fromY;
-    ball.z = 0;
-    ball.prevX = fromX;
-    ball.prevY = fromY;
-    ball.prevZ = 0;
-  }
   ball.trail = [];
   ball.vz = 0;
   ball.spinZ = 0;
@@ -1438,8 +1639,8 @@ export function launchBallFlight(params: {
   ball.lastTouchIdx = passerIdx;
   ball.passTargetTeamIsHome = targetTeamIsHome;
   ball.passTargetIdx = targetIdx;
-  ball.originX = fromX;
-  ball.originY = fromY;
+  ball.originX = actualFromX;
+  ball.originY = actualFromY;
   ball.destX = toX;
   ball.destY = toY;
   ball.ctrlX = midX;
@@ -1448,17 +1649,27 @@ export function launchBallFlight(params: {
   ball.flightDuration = duration;
   ball.maxArcZ = arcZ;
 
-  // Set passer kick pose
+  // Set passer kick pose (power_kick vs pass_kick)
   const passerTeam = passerIsHome ? state.homeAgents : state.awayAgents;
   const passer = passerTeam[passerIdx];
   if (passer) {
-    const aim = Math.atan2(toY - fromY, toX - fromX);
+    const aim = Math.atan2(toY - actualFromY, toX - actualFromX);
     passer.heading = aim;
     passer.facingAngle = aim;
     if (Math.abs(Math.cos(aim)) > 0.309) {
       passer.facingRight = Math.cos(aim) > 0;
     }
-    setAgentPose(passer, 'kick', 0.24, ball.fxCue);
+    const isPowerStrike =
+      flightType === 'shot' ||
+      flightType === 'long_switch' ||
+      flightType === 'cross' ||
+      (flightType === 'through_ball' && dist > 0.30);
+    setAgentPose(
+      passer,
+      isPowerStrike ? 'power_kick' : 'pass_kick',
+      isPowerStrike ? 0.28 : 0.24,
+      ball.fxCue,
+    );
   }
 
   if (
@@ -1469,7 +1680,7 @@ export function launchBallFlight(params: {
       flightType === 'shot')
   ) {
     state.passArc = {
-      p0: { x: fromX, y: fromY },
+      p0: { x: actualFromX, y: actualFromY },
       p1: { x: midX, y: midY },
       p2: { x: toX, y: toY },
       color: arcColor,
@@ -1582,7 +1793,7 @@ export function launchBallisticShot(params: {
 
   state.stats.shotStyleCountsById[shotStyle] += 1;
 
-  // Set shooter sprite pose (`kick` / `header_jump` / `skill_feint` for gk_round_dribble)
+  // Set shooter sprite pose (`power_kick` / `header_jump` / `skill_feint` for gk_round_dribble)
   const aim = Math.atan2(toY - fromY, toX - fromX);
   shooter.heading = aim;
   shooter.facingAngle = aim;
@@ -1669,9 +1880,32 @@ export function stepBallPhysics(
       ball.ownerIdx
     ];
     if (owner) {
-      const leadDist = 0.015;
-      const targetX = clamp(owner.x + Math.cos(owner.heading) * leadDist, 0.025, 0.975);
-      const targetY = clamp(owner.y + Math.sin(owner.heading) * leadDist, 0.035, 0.965);
+      let anchorAngle = owner.heading;
+      let leadDist = 0.015;
+      if (owner.carrierPhase === 'check_and_shield') {
+        const oppAgents = owner.isHome ? state.awayAgents : state.homeAgents;
+        let nearestOpp: PlayerAgentState | null = null;
+        let nearestD = 0.16;
+        for (let i = 1; i < oppAgents.length; i += 1) {
+          const d = Math.hypot(oppAgents[i].x - owner.x, oppAgents[i].y - owner.y);
+          if (d < nearestD) {
+            nearestD = d;
+            nearestOpp = oppAgents[i];
+          }
+        }
+        anchorAngle = nearestOpp
+          ? Math.atan2(owner.y - nearestOpp.y, owner.x - nearestOpp.x)
+          : owner.heading + Math.PI;
+        leadDist = 0.014;
+      } else {
+        const ownerSpeed = Math.hypot(owner.vx, owner.vy);
+        if (ownerSpeed > 0.018) {
+          owner.dribbleTouchPhase = (owner.dribbleTouchPhase + dt * 2.8) % 1;
+          leadDist = 0.014 + Math.sin(owner.dribbleTouchPhase * Math.PI * 2) * 0.004;
+        }
+      }
+      const targetX = clamp(owner.x + Math.cos(anchorAngle) * leadDist, 0.025, 0.975);
+      const targetY = clamp(owner.y + Math.sin(anchorAngle) * leadDist, 0.035, 0.965);
       const smooth = clamp(dt * 18, 0, 1);
       ball.x = lerp(ball.x, targetX, smooth);
       ball.y = lerp(ball.y, targetY, smooth);
@@ -1758,7 +1992,7 @@ export function stepBallPhysics(
       ball.z = Math.sin(ball.flightProgress * Math.PI) * ball.maxArcZ;
     }
 
-    // Arrival handler: transfer possession cleanly to receiver (or intercepting defender / GK save)
+    // Arrival handler: transfer possession ONLY if receiver is physically nearby (no remote snap!)
     if (
       ball.flightProgress >= 1 &&
       ball.passTargetTeamIsHome !== null &&
@@ -1767,6 +2001,30 @@ export function stepBallPhysics(
       const prevTeam = ball.lastTouchTeamIsHome;
       const newTeam = ball.passTargetTeamIsHome;
       const arrivingPattern = ball.passPattern;
+      const receiver = (newTeam ? state.homeAgents : state.awayAgents)[ball.passTargetIdx];
+      const recDist = receiver ? Math.hypot(ball.x - receiver.x, ball.y - receiver.y) : 999;
+
+      if (recDist > 0.055) {
+        // Receiver is too far away -> convert cleanly into rolling loose ball instead of snapping ownership!
+        ball.ownerTeamIsHome = null;
+        ball.ownerIdx = null;
+        ball.flightType = 'loose';
+        ball.shotStyle = null;
+        ball.passPattern = null;
+        ball.fxCue = 'none';
+        ball.passTargetTeamIsHome = null;
+        ball.passTargetIdx = null;
+        ball.z = 0;
+        ball.vz = 0;
+        ball.vx = clamp(ball.vx * 0.28, -0.18, 0.18);
+        ball.vy = clamp(ball.vy * 0.28, -0.18, 0.18);
+        ball.spinZ = 0;
+        ball.spinY = 0;
+        ball.wobbleAmp = 0;
+        ball.trail = [];
+        return;
+      }
+
       ball.ownerTeamIsHome = newTeam;
       ball.ownerIdx = ball.passTargetIdx;
       ball.flightType = 'carry';
@@ -1780,13 +2038,16 @@ export function stepBallPhysics(
       ball.wobbleAmp = 0;
       ball.trail = [];
 
+      if (receiver) {
+        receiver.carrierPhase = 'carry_space';
+        receiver.carrierShieldTimer = 0;
+      }
+
       if (newTeam) {
         state.stats.touchesBySlotHome[ball.ownerIdx] += 1;
       } else {
         state.stats.touchesBySlotAway[ball.ownerIdx] += 1;
       }
-
-      const receiver = (newTeam ? state.homeAgents : state.awayAgents)[ball.ownerIdx];
 
       if (newTeam !== prevTeam) {
         // Turnover / interception / GK parry-catch!
@@ -1868,7 +2129,7 @@ export function stepBallPhysics(
             ? receiver.profile.synergyWithSlot[ball.lastTouchIdx] * 0.035
             : 0;
         const urgencyQuick = doc.attackUrgency * 0.18;
-        const minHold = doc.attackUrgency >= 0.25 ? 0.24 : 0.34;
+        const minHold = doc.attackUrgency >= 0.25 ? 0.24 : 0.28;
         const holdMult = receiver?.profile.carrierHoldMult ?? 1.0;
         const rawDelay =
           ((0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
@@ -1919,7 +2180,7 @@ export function stepBallPhysics(
 }
 
 // ============================================================================
-// Craig Reynolds Steering v2: 22-Player Separation + Anti-Moonwalk + Facing
+// Craig Reynolds Steering v2: Anti-Swarm 22-Player Separation + 18-State Actions
 // ============================================================================
 
 export function applyAgentSteering(params: {
@@ -1934,6 +2195,10 @@ export function applyAgentSteering(params: {
   dt: number;
   skipSeparation?: boolean;
   speedBoost?: number;
+  isCarrier?: boolean;
+  isShielding?: boolean;
+  isJockeying?: boolean;
+  isTackling?: boolean;
 }) {
   const {
     agent,
@@ -1947,6 +2212,10 @@ export function applyAgentSteering(params: {
     dt,
     skipSeparation = false,
     speedBoost = 1.0,
+    isCarrier = false,
+    isShielding = false,
+    isJockeying = false,
+    isTackling = false,
   } = params;
 
   agent.prevX = agent.x;
@@ -1961,17 +2230,25 @@ export function applyAgentSteering(params: {
       agent.fxCue = 'none';
     }
   }
+  if (agent.callForBallTimer > 0) {
+    agent.callForBallTimer = Math.max(0, agent.callForBallTimer - dt);
+  }
+  if (agent.wrongFootedTimer > 0) {
+    agent.wrongFootedTimer = Math.max(0, agent.wrongFootedTimer - dt);
+  }
 
   const stamFactor = getStaminaKinematicFactor(agent.staminaPct);
   const freshMult = agent.profile.isFreshSub
     ? 1.04 + doctrine.freshSubBoost * 0.10
     : 1.0;
+  const wrongFootMult = agent.wrongFootedTimer > 0 ? 0.45 : 1.0;
   const maxSpeed =
     agent.profile.baseMaxSpeed *
     stamFactor *
     freshMult *
     (0.76 + 0.34 * sprintDemand) *
-    speedBoost;
+    speedBoost *
+    wrongFootMult;
   const maxAccel =
     agent.profile.baseMaxAccel *
     stamFactor *
@@ -1992,10 +2269,13 @@ export function applyAgentSteering(params: {
     desVx = (toX / dist) * speedMag;
     desVy = (toY / dist) * speedMag;
   }
+  if (agent.wrongFootedTimer > 0) {
+    desVy += agent.wrongFootedSign * 0.045;
+  }
 
-  // 2) 22-Player Separation: Teammate triangle spacing + Opponent soft body-block (weighted by PHY)
+  // 2) Anti-Swarm 22-Player Separation: Wide teammate spacing (0.088) + Opponent spacing (0.048 / 0.032)
   if (!skipSeparation && agent.slotIndex !== 0) {
-    const teamSepRadius = 0.062;
+    const teamSepRadius = 0.088;
     let sepX = 0;
     let sepY = 0;
     for (let i = 1; i < teammates.length; i += 1) {
@@ -2005,15 +2285,17 @@ export function applyAgentSteering(params: {
       const dy = agent.y - other.y;
       const d = Math.hypot(dx, dy);
       if (d > 0.0005 && d < teamSepRadius) {
-        const push = ((teamSepRadius - d) / teamSepRadius) * 0.095;
+        const push = ((teamSepRadius - d) / teamSepRadius) * 0.125;
         sepX += (dx / d) * push;
         sepY += (dy / d) * push;
       }
     }
 
     if (opponents) {
-      // Relax slightly if actively pressing/tackling so defenders can challenge ball carrier
-      const oppSepRadius = agent.roleAction === 'press' ? 0.028 : 0.036;
+      const oppSepRadius =
+        (agent.roleAction === 'press' && isTackling) || agent.spriteAction === 'duel_clash'
+          ? 0.032
+          : 0.048;
       const myPhy = agent.profile.attrs.phy;
       for (let i = 1; i < opponents.length; i += 1) {
         const other = opponents[i];
@@ -2022,7 +2304,7 @@ export function applyAgentSteering(params: {
         const d = Math.hypot(dx, dy);
         if (d > 0.0005 && d < oppSepRadius) {
           const phyRatio = clamp(other.profile.attrs.phy / Math.max(55, myPhy), 0.72, 1.35);
-          const push = ((oppSepRadius - d) / oppSepRadius) * 0.072 * phyRatio;
+          const push = ((oppSepRadius - d) / oppSepRadius) * 0.082 * phyRatio;
           sepX += (dx / d) * push;
           sepY += (dy / d) * push;
         }
@@ -2102,7 +2384,7 @@ export function applyAgentSteering(params: {
       agent.roleAction === 'press') &&
     Math.hypot(jockeyBallPos.x - agent.x, jockeyBallPos.y - agent.y) < 0.14;
 
-  const desiredFacing = shouldJockeyBall && jockeyBallPos
+  const desiredFacing = (isJockeying || shouldJockeyBall) && jockeyBallPos
     ? Math.atan2(jockeyBallPos.y - agent.y, jockeyBallPos.x - agent.x)
     : postSpeed > 0.008
       ? agent.heading
@@ -2118,11 +2400,38 @@ export function applyAgentSteering(params: {
   if (cosFace > 0.309) agent.facingRight = true;
   else if (cosFace < -0.309) agent.facingRight = false;
 
-  // 6) Base run/idle pose selection when no action lock is active
+  // 6) 18-State Action Resolution when no action lock is active
   if (agent.spriteActionLockTimer <= 0) {
-    agent.spriteAction = postSpeed > 0.025 ? 'run' : 'idle';
+    if (agent.slotIndex === 0) {
+      agent.spriteAction = postSpeed > 0.035 ? 'jog' : 'gk_ready';
+    } else if (isShielding) {
+      agent.spriteAction = 'shield_scan';
+    } else if (isCarrier) {
+      agent.spriteAction = postSpeed > 0.018 ? 'dribble_run' : 'shield_scan';
+    } else if (isJockeying || (shouldJockeyBall && !isTackling && postSpeed < 0.11)) {
+      agent.spriteAction = 'jockey_defend';
+    } else if (agent.callForBallTimer > 0 && postSpeed < 0.09) {
+      agent.spriteAction = 'call_for_ball';
+    } else if (postSpeed >= 0.13 || (postSpeed >= 0.085 && sprintDemand >= 0.85)) {
+      agent.spriteAction = 'sprint';
+    } else if (postSpeed > 0.022) {
+      agent.spriteAction = 'jog';
+    } else {
+      agent.spriteAction = 'idle';
+    }
   }
-  agent.spriteAnimTimer += dt * (postSpeed > 0.025 ? 2.4 + postSpeed * 11 : 1.0);
+
+  const animRate =
+    agent.spriteAction === 'sprint'
+      ? 3.2 + postSpeed * 13
+      : agent.spriteAction === 'dribble_run'
+        ? 2.6 + postSpeed * 11
+        : agent.spriteAction === 'jog'
+          ? 2.0 + postSpeed * 9
+          : agent.spriteAction === 'jockey_defend'
+            ? 2.2 + postSpeed * 7
+            : 1.4;
+  agent.spriteAnimTimer += dt * animRate;
 
   if (agent.touchCooldown > 0) {
     agent.touchCooldown = Math.max(0, agent.touchCooldown - dt);

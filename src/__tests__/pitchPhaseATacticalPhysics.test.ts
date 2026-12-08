@@ -146,8 +146,8 @@ function buildTestSimState(params: {
 }
 
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
-  it('1. Catalog & 10-Pose / FX Contract Completeness', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(10);
+  it('1. Catalog & 18-State Action / FX Contract Completeness', () => {
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(18);
     expect(SKILL_MOVE_IDS).toHaveLength(8);
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);
@@ -161,7 +161,7 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       expect(spec).toBeDefined();
       expect(spec.id).toBe(id);
       expect(validPoses.has(spec.spritePose)).toBe(true);
-      expect(['skill_spin', 'skill_feint']).toContain(spec.spritePose);
+      expect(['skill_spin', 'skill_feint', 'skill_stepover', 'power_kick']).toContain(spec.spritePose);
       expect(validFx.has(spec.fxCue)).toBe(true);
     }
 
@@ -254,7 +254,7 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       expect(st.activeSkillMove).not.toBeNull();
       expect(carrier.skillCooldown).toBeGreaterThanOrEqual(6.5);
       expect(st.homeSkillTeamCooldown).toBeGreaterThanOrEqual(2.6);
-      expect(['skill_spin', 'skill_feint']).toContain(carrier.spriteAction);
+      expect(['skill_spin', 'skill_feint', 'skill_stepover', 'power_kick']).toContain(carrier.spriteAction);
       expect(st.activeCallout).not.toBeNull();
 
       // Immediate second call while active or on cooldown must return false

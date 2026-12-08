@@ -56,10 +56,14 @@ import type {
 import type { Player } from '../../types/player';
 import type { PlayerRoleId, PlayerTacticsConfig } from '../../types/tactics';
 
-export type PitchViewMode = 'tv_pixel' | 'tactical';
+export type PitchViewMode = 'wide_tv' | 'action_zoom' | 'tactical';
 export const PITCH_VIEW_MODE_STORAGE_KEY = 'rtt_pitch_view_mode';
 
-const PLAYER_SPRITE_SCALE_MULT = 1.18;
+function isPixelBroadcastMode(mode: PitchViewMode): boolean {
+  return mode !== 'tactical';
+}
+
+const PLAYER_SPRITE_SCALE_MULT = 1.12;
 const PITCH_ROLE_MICRO_LABELS: Record<PlayerRoleId, string> = {
   regista: '레지',
   ball_winner_anchor: '볼위',
@@ -76,13 +80,14 @@ const PITCH_ROLE_MICRO_LABELS: Record<PlayerRoleId, string> = {
 };
 
 function loadSavedPitchViewMode(): PitchViewMode {
-  if (typeof window === 'undefined') return 'tv_pixel';
+  if (typeof window === 'undefined') return 'wide_tv';
   try {
-    return window.localStorage.getItem(PITCH_VIEW_MODE_STORAGE_KEY) === 'tactical'
-      ? 'tactical'
-      : 'tv_pixel';
+    const saved = window.localStorage.getItem(PITCH_VIEW_MODE_STORAGE_KEY);
+    if (saved === 'tactical') return 'tactical';
+    if (saved === 'action_zoom') return 'action_zoom';
+    return 'wide_tv';
   } catch {
-    return 'tv_pixel';
+    return 'wide_tv';
   }
 }
 
@@ -623,6 +628,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       0.5,
       0.5,
       livePropsRef.current.speed,
+      livePropsRef.current.viewMode === 'action_zoom' ? 'action_zoom' : 'wide_tv',
     );
 
     const resolvePlayerObj = (playerId: string): Player | undefined =>
@@ -1118,7 +1124,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       wctx.fillRect(midX - 1, PITCH_WORLD_PAD_Y, 2, PITCH_WORLD_TURF_H);
 
       // Center circle & spot
-      const centerR = 56;
+      const centerR = 82;
       drawPixelCircleOutline(wctx, midX, midY, centerR, lineColor, 2);
       if (theme !== 'none') {
         drawPixelCircleOutline(
@@ -1138,10 +1144,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       wctx.fillRect(midX - 2, midY - 2, 4, 4);
 
       // Penalty boxes & 6-yard boxes
-      const penW = 94;
-      const penH = 216;
-      const sixW = 34;
-      const sixH = 100;
+      const penW = 138;
+      const penH = 332;
+      const sixW = 46;
+      const sixH = 150;
       const leftPenX = PITCH_WORLD_PAD_X;
       const rightPenX = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - penW;
       const penTop = midY - Math.floor(penH / 2);
@@ -1159,8 +1165,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       );
 
       // Penalty spots & pixel arcs
-      const leftSpotX = PITCH_WORLD_PAD_X + 66;
-      const rightSpotX = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 66;
+      const leftSpotX = PITCH_WORLD_PAD_X + 101;
+      const rightSpotX = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 101;
       wctx.fillStyle = '#0a2b1d';
       wctx.fillRect(leftSpotX - 3, midY - 3, 6, 6);
       wctx.fillRect(rightSpotX - 3, midY - 3, 6, 6);
@@ -1172,7 +1178,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         wctx,
         leftSpotX,
         midY,
-        42,
+        63,
         lineColor,
         2,
         (px) => px >= leftPenX + penW,
@@ -1181,14 +1187,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         wctx,
         rightSpotX,
         midY,
-        42,
+        63,
         lineColor,
         2,
         (px) => px <= rightPenX,
       );
 
       // Corner arcs
-      const cornerR = 10;
+      const cornerR = 14;
       const x0 = PITCH_WORLD_PAD_X;
       const y0 = PITCH_WORLD_PAD_Y;
       const x1 = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 1;
@@ -1231,8 +1237,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       );
 
       // Pixel goalposts (crisp #f8fafc + #141016 shadow)
-      const goalTop = midY - 38;
-      const goalBot = midY + 38;
+      const goalTop = midY - 55;
+      const goalBot = midY + 55;
       const postPositions = [
         [PITCH_WORLD_PAD_X - 2, goalTop - 2],
         [PITCH_WORLD_PAD_X - 2, goalBot - 1],
@@ -1315,9 +1321,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       goalRipple: { side: 'left' | 'right'; intensity: number } | null,
     ) => {
       const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
-      const goalTop = midY - 38;
-      const goalH = 76;
-      const goalD = 16;
+      const goalTop = midY - 55;
+      const goalH = 110;
+      const goalD = 24;
 
       const renderSide = (side: 'left' | 'right') => {
         const isRippling = Boolean(goalRipple && goalRipple.side === side);
@@ -1567,13 +1573,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 speedMult: curSpeed,
               });
               addCameraTrauma(cameraState, 0.26, curSpeed);
-            } else if (ag.spriteAction === 'kick') {
+            } else if (ag.spriteAction === 'pass_kick' || ag.spriteAction === 'power_kick') {
               fxPool.spawn({
                 kind: 'dust_burst',
                 x: ag.x,
                 y: ag.y,
                 angle: ag.facingAngle,
-                count: 2,
+                count: ag.spriteAction === 'power_kick' ? 3 : 2,
                 speedMult: curSpeed,
               });
             } else if (ag.spriteAction === 'duel_clash') {
@@ -1609,8 +1615,30 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             prevAgentFxCues[flatIdx] = ag.fxCue;
           }
 
-          // Sprint stride grass dust on high-speed runs
-          if (ag.spriteAction === 'run' && Math.hypot(ag.vx, ag.vy) > 0.145) {
+          // Sprint / dribble grass dust and wrong-footed defender skid burst
+          const isFastStride =
+            ag.spriteAction === 'sprint' || ag.spriteAction === 'dribble_run';
+          if (ag.wrongFootedTimer > 0.25 && ag.wrongFootedTimer <= 0.35) {
+            sprintDustTimers[flatIdx] -= stepDt;
+            if (sprintDustTimers[flatIdx] <= 0) {
+              fxPool.spawn({
+                kind: 'skid_mark',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.heading,
+                speedMult: curSpeed,
+              });
+              fxPool.spawn({
+                kind: 'dust_burst',
+                x: ag.x,
+                y: ag.y,
+                angle: ag.heading + Math.PI,
+                count: 3,
+                speedMult: curSpeed,
+              });
+              sprintDustTimers[flatIdx] = 0.22;
+            }
+          } else if (isFastStride && Math.hypot(ag.vx, ag.vy) > 0.145) {
             sprintDustTimers[flatIdx] -= stepDt;
             if (sprintDustTimers[flatIdx] <= 0) {
               fxPool.spawn({
@@ -1623,7 +1651,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               });
               sprintDustTimers[flatIdx] = curSpeed === 2 ? 0.42 : 0.26;
             }
-          } else if (ag.spriteAction !== 'run') {
+          } else if (!isFastStride) {
             sprintDustTimers[flatIdx] = 0;
           }
         }
@@ -1681,6 +1709,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const isSkillActor =
             (skillMove && skillMove.isHome === isH && skillMove.actorIdx === idx) ||
             ag.spriteAction === 'skill_feint' ||
+            ag.spriteAction === 'skill_stepover' ||
             ag.spriteAction === 'skill_spin';
           if (!isSkillActor) continue;
           const teamPrimary = isH ? cachedKitColors.homeFill : cachedKitColors.awayFill;
@@ -2011,7 +2040,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
         spriteCache.dispose();
         fxPool.clear();
-        resetPitchCamera(cameraState, 0.5, 0.5, livePropsRef.current.speed);
+        resetPitchCamera(
+          cameraState,
+          0.5,
+          0.5,
+          livePropsRef.current.speed,
+          livePropsRef.current.viewMode === 'action_zoom' ? 'action_zoom' : 'wide_tv',
+        );
         syncEdgeTrackersToSim(sim);
         dirty = true;
       }
@@ -2032,14 +2067,22 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       } = livePropsRef.current;
 
       if (curViewMode !== prevTrackedViewMode) {
+        const wasPixel = isPixelBroadcastMode(prevTrackedViewMode);
+        const nowPixel = isPixelBroadcastMode(curViewMode);
         prevTrackedViewMode = curViewMode;
         hitStopRemaining = 0;
-        if (curViewMode === 'tv_pixel') {
+        if (nowPixel && !wasPixel) {
           const bWorld = pitchNormToWorldNorm(sim.ball.x, sim.ball.y);
-          resetPitchCamera(cameraState, bWorld.x, bWorld.y, curSpeed);
+          resetPitchCamera(
+            cameraState,
+            bWorld.x,
+            bWorld.y,
+            curSpeed,
+            curViewMode === 'action_zoom' ? 'action_zoom' : 'wide_tv',
+          );
           fxPool.clear();
           syncEdgeTrackersToSim(sim);
-        } else {
+        } else if (!nowPixel) {
           fxPool.clear();
           for (let s = 0; s < afterimageSlots.length; s += 1) {
             afterimageSlots[s].active = false;
@@ -2047,7 +2090,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
       }
 
-      if (curSpeed !== 1 || curViewMode !== 'tv_pixel') {
+      if (curSpeed !== 1 || !isPixelBroadcastMode(curViewMode)) {
         hitStopRemaining = 0;
       }
 
@@ -2076,21 +2119,27 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
       // Glenn Fiedler Fixed-Timestep Accumulator:
       // 1x / 2x / 4x multiplies ONLY time accumulation -> ZERO skipped physics ticks!
-      // Render-only 1x hit-stop briefly pauses timestep accumulation without touching stepPitchSim.
+      // 1x skill/shot 0.86x slow-mo and render hit-stop scale only time accumulation without altering FIXED_DT.
       let revealedThisFrame = false;
       const inRenderHitStop =
-        curViewMode === 'tv_pixel' && curSpeed === 1 && hitStopRemaining > 0;
+        isPixelBroadcastMode(curViewMode) && curSpeed === 1 && hitStopRemaining > 0;
       if (isLiveRunning && !sim.completed && inRenderHitStop) {
         hitStopRemaining = Math.max(0, hitStopRemaining - frameDelta);
       } else if (isLiveRunning && !sim.completed) {
-        accumulatorRef.current += frameDelta * curSpeed;
+        const visualPaceMult =
+          isPixelBroadcastMode(curViewMode) &&
+          curSpeed === 1 &&
+          Boolean(sim.activeSkillMove || sim.director?.stage === 'shot_flight')
+            ? 0.86
+            : 1.0;
+        accumulatorRef.current += frameDelta * curSpeed * visualPaceMult;
         let safetySteps = 0;
         while (accumulatorRef.current >= FIXED_DT && !sim.completed && safetySteps < 20) {
           stepPitchSim(sim, FIXED_DT);
           accumulatorRef.current -= FIXED_DT;
           safetySteps += 1;
 
-          if (curViewMode === 'tv_pixel') {
+          if (isPixelBroadcastMode(curViewMode)) {
             processPixelEffectsAndTrauma(sim, FIXED_DT, curSpeed);
           }
 
@@ -2205,7 +2254,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       const by = lerp(sim.ball.prevY, sim.ball.y, alpha);
       const bz = lerp(sim.ball.prevZ, sim.ball.z, alpha);
 
-      if (curViewMode === 'tv_pixel') {
+      if (isPixelBroadcastMode(curViewMode)) {
         // ====================================================================
         // TV BROADCAST PIXEL VIEW (World Pass + Screen-Space HUD Pass)
         // ====================================================================
@@ -2243,6 +2292,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           framingPitchX !== null && framingPitchY !== null
             ? pitchNormToWorldNorm(framingPitchX, framingPitchY)
             : null;
+        const isBoxAction = Boolean(
+          sim.activeSkillMove ||
+            (sim.director &&
+              (sim.director.stage === 'set_piece_setup' ||
+                sim.director.stage === 'shot_flight')) ||
+            ((sim.ball.x <= 0.18 || sim.ball.x >= 0.82) &&
+              sim.ball.y >= 0.18 &&
+              sim.ball.y <= 0.82),
+        );
 
         stepPitchCamera(cameraState, {
           targetX: ballWorldTarget.x,
@@ -2254,6 +2312,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           viewH: height,
           speedMult: curSpeed,
           flightType: sim.ball.flightType,
+          cameraMode: curViewMode === 'action_zoom' ? 'action_zoom' : 'wide_tv',
+          isBoxAction,
           framingAnchorX: framingWorld ? framingWorld.x : null,
           framingAnchorY: framingWorld ? framingWorld.y : null,
         });
@@ -2742,7 +2802,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.restore();
         };
 
-        const footRingRadiusPx = Math.max(7, 8.2 * proj.pixelScale);
+        const footRingRadiusPx = Math.max(6, 10.5 * proj.pixelScale);
         const agentSpriteScale = proj.pixelScale * PLAYER_SPRITE_SCALE_MULT;
 
         for (let sIdx = 0; sIdx < ySortBuffer.length; sIdx += 1) {
@@ -2854,7 +2914,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           } else {
             // 2.5D Pixel Football + Style Comet Trail + Detached Ground Shadow
             const bp = proj.pitchToScreen(bx, by);
-            const liftPx = bz * 20 * proj.pixelScale;
+            const liftPx = bz * 28 * proj.pixelScale;
 
             if (curSpeed !== 4 && sim.ball.ownerIdx === null && sim.ball.trail.length >= 2) {
               ctx.save();
@@ -2868,8 +2928,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) continue;
                   const p0 = proj.pitchToScreen(prevPt.x, prevPt.y);
                   const p1 = proj.pitchToScreen(curPt.x, curPt.y);
-                  const y0 = p0.y - prevPt.z * 20 * proj.pixelScale;
-                  const y1 = p1.y - curPt.z * 20 * proj.pixelScale;
+                  const y0 = p0.y - prevPt.z * 28 * proj.pixelScale;
+                  const y1 = p1.y - curPt.z * 28 * proj.pixelScale;
                   const frac = i / pts.length;
                   ctx.strokeStyle = `rgba(249, 115, 22, ${(frac * 0.78).toFixed(2)})`;
                   ctx.lineWidth = Math.max(1.5, (1.8 + frac * 2.6) * proj.pixelScale);
@@ -2894,8 +2954,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) continue;
                   const p0 = proj.pitchToScreen(prevPt.x, prevPt.y);
                   const p1 = proj.pitchToScreen(curPt.x, curPt.y);
-                  const y0 = p0.y - prevPt.z * 20 * proj.pixelScale;
-                  const y1 = p1.y - curPt.z * 20 * proj.pixelScale;
+                  const y0 = p0.y - prevPt.z * 28 * proj.pixelScale;
+                  const y1 = p1.y - curPt.z * 28 * proj.pixelScale;
                   const frac = i / pts.length;
                   const segAng = Math.atan2(y1 - y0, p1.x - p0.x);
                   const offX = -Math.sin(segAng) * 2.2 * proj.pixelScale;
@@ -2922,8 +2982,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) continue;
                   const p0 = proj.pitchToScreen(prevPt.x, prevPt.y);
                   const p1 = proj.pitchToScreen(curPt.x, curPt.y);
-                  const y0 = p0.y - prevPt.z * 20 * proj.pixelScale;
-                  const y1 = p1.y - curPt.z * 20 * proj.pixelScale;
+                  const y0 = p0.y - prevPt.z * 28 * proj.pixelScale;
+                  const y1 = p1.y - curPt.z * 28 * proj.pixelScale;
                   const frac = i / pts.length;
                   const j0 = ((i - 1) % 2 === 0 ? 1 : -1) * 2.4 * proj.pixelScale;
                   const j1 = (i % 2 === 0 ? 1 : -1) * 2.4 * proj.pixelScale;
@@ -2950,7 +3010,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     continue;
                   }
                   const p = proj.pitchToScreen(curPt.x, curPt.y);
-                  const pyLift = p.y - curPt.z * 20 * proj.pixelScale;
+                  const pyLift = p.y - curPt.z * 28 * proj.pixelScale;
                   if (!started) {
                     ctx.moveTo(p.x, pyLift);
                     started = true;
@@ -2995,12 +3055,32 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   ctx.fillStyle = `rgba(${styleTrailRgb}, ${(frac * (inShotFlight ? 0.65 : 0.30)).toFixed(2)})`;
                   ctx.fillRect(
                     Math.round(p1.x - dotSz * 0.5),
-                    Math.round(p1.y - curPt.z * 20 * proj.pixelScale - dotSz * 0.5),
+                    Math.round(p1.y - curPt.z * 28 * proj.pixelScale - dotSz * 0.5),
                     dotSz,
                     dotSz,
                   );
                 }
               }
+              ctx.restore();
+            }
+
+            if (sim.activeSkillMove && curSpeed !== 4) {
+              const sk = sim.activeSkillMove;
+              const pStart = proj.pitchToScreen(sk.ballStartX, sk.ballStartY);
+              const pCurr = proj.pitchToScreen(bx, by);
+              const pEnd = proj.pitchToScreen(sk.endX, sk.endY);
+              ctx.save();
+              ctx.strokeStyle =
+                sk.id === 'marseille_turn' || sk.id === 'sombrero_flick'
+                  ? 'rgba(254, 240, 138, 0.44)'
+                  : 'rgba(56, 189, 248, 0.44)';
+              ctx.lineWidth = Math.max(1.2, 1.5 * proj.pixelScale);
+              ctx.setLineDash([4 * proj.pixelScale, 4 * proj.pixelScale]);
+              ctx.beginPath();
+              ctx.moveTo(pStart.x, pStart.y);
+              ctx.quadraticCurveTo(pCurr.x, pCurr.y - liftPx * 0.5, pEnd.x, pEnd.y);
+              ctx.stroke();
+              ctx.setLineDash([]);
               ctx.restore();
             }
 
@@ -3042,7 +3122,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ctx,
             (nx, ny, nz) => {
               const p = proj.pitchToScreen(nx, ny);
-              return { x: p.x, y: p.y - nz * 20 * proj.pixelScale };
+              return { x: p.x, y: p.y - nz * 28 * proj.pixelScale };
             },
             proj.pixelScale,
           );
@@ -3587,23 +3667,35 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           />
         </div>
 
-        {/* 1-Click Dual-View Toggle */}
+        {/* 3-Mode Broadcast Camera Toggle */}
         <div
           role="group"
           aria-label="중계 화면 모드 전환"
-          className="ml-auto sm:ml-0 flex items-center rounded-md border border-line-strong bg-canvas p-0.5 text-[10px] font-bold shrink-0"
+          className="ml-auto sm:ml-0 flex items-center rounded-md border border-line-strong bg-canvas p-0.5 text-[10px] font-bold shrink-0 gap-0.5"
         >
           <button
             type="button"
-            onClick={() => handleChangeViewMode('tv_pixel')}
-            aria-pressed={viewMode === 'tv_pixel'}
+            onClick={() => handleChangeViewMode('wide_tv')}
+            aria-pressed={viewMode === 'wide_tv'}
             className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
-              viewMode === 'tv_pixel'
+              viewMode === 'wide_tv'
                 ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
                 : 'text-slate-400 hover:text-slate-200 border border-transparent'
             }`}
           >
-            🎨 도트 중계
+            📺 광각 TV
+          </button>
+          <button
+            type="button"
+            onClick={() => handleChangeViewMode('action_zoom')}
+            aria-pressed={viewMode === 'action_zoom'}
+            className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+              viewMode === 'action_zoom'
+                ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
+                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+            }`}
+          >
+            🎥 액션 줌
           </button>
           <button
             type="button"
@@ -3622,12 +3714,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
       <div
         ref={containerRef}
-        className="relative w-full h-[225px] sm:h-[295px] lg:h-[400px] xl:h-[470px] max-h-[56dvh]"
+        className="relative w-full h-[235px] sm:h-[315px] lg:h-[440px] xl:h-[520px] max-h-[62dvh]"
       >
         <canvas
           ref={canvasRef}
           className="block w-full h-full"
-          style={viewMode === 'tv_pixel' ? { imageRendering: 'pixelated' } : undefined}
+          style={isPixelBroadcastMode(viewMode) ? { imageRendering: 'pixelated' } : undefined}
         />
       </div>
     </div>

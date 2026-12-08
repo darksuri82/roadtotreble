@@ -436,8 +436,8 @@ export function triggerOpenPlayBoxAction(
     state,
     shotStyle,
     shooter: carrier,
-    fromX: carrier.x,
-    fromY: carrier.y,
+    fromX: state.ball.x,
+    fromY: state.ball.y,
     toX: shotTargetX,
     toY: shotTargetY,
     targetTeamIsHome: !isHome,
@@ -530,14 +530,24 @@ export function pickBestSupportSpot(params: {
     if (c === 1 || c === 5) {
       roleFit += p.runBehindBias * 0.45 + (forwardGain > 0 ? 0.18 : -0.10);
       if (p.boxCrashBias > 0.65 && Math.abs(spot.y - 0.5) < 0.24) roleFit += 0.22;
+      if (c === 1 && p.assignedRole === 'overlapping_wb') roleFit += 0.32;
     } else if (c === 2 || c === 6) {
       roleFit += p.dropToLinkBias * 0.42 + atkDoctrine.buildUpPatience * 0.22;
+      if (p.assignedRole === 'overlapping_wb') roleFit -= 0.24;
     } else if (c === 3) {
       roleFit += p.cutInsideBias * 0.42 + atkDoctrine.centralBias * 0.25;
       if (p.focalMode === 'playmaking') roleFit += 0.12;
     } else if (c === 4) {
       roleFit +=
-        p.hugTouchlineBias * 0.42 + p.overlapBias * 0.30 + atkDoctrine.flankBias * 0.25;
+        p.hugTouchlineBias * 0.48 + p.overlapBias * 0.30 + atkDoctrine.flankBias * 0.25;
+      if (p.assignedRole === 'overlapping_wb') roleFit += 0.18;
+      if (
+        (p.subPosition === 'LW' || p.subPosition === 'RW') &&
+        p.cutInsideBias <= 0.62 &&
+        p.assignedRole !== 'inside_forward'
+      ) {
+        roleFit += 0.36;
+      }
     } else {
       roleFit += p.holdPositionBias * 0.28;
     }
@@ -546,7 +556,7 @@ export function pickBestSupportSpot(params: {
     for (let t = 1; t < teammates.length; t += 1) {
       if (t === agent.slotIndex || t === carrier.slotIndex) continue;
       const td = Math.hypot(teammates[t].targetX - spot.x, teammates[t].targetY - spot.y);
-      if (td < 0.095) crowdPen += (0.095 - td) * 3.8;
+      if (td < 0.115) crowdPen += (0.115 - td) * 3.6;
     }
 
     const score =
@@ -1148,13 +1158,16 @@ export function executeCarrierUtilityDecision(
 
   const urgency = atkDoctrine.attackUrgency;
   const protect = atkDoctrine.protectUrgency;
-  const inBoxZone = carrierDepth >= BOX_ZONE_MIN_DEPTH;
-  const inFinalThird = carrierDepth >= FINAL_THIRD_MIN_DEPTH && !inBoxZone;
+  const ballDepthNow = getAttackDepth(isHome, state.ball.x);
+  const zoneDepth = Math.max(carrierDepth, ballDepthNow);
+  const inBoxZone = zoneDepth >= BOX_ZONE_MIN_DEPTH;
+  const inFinalThird = zoneDepth >= FINAL_THIRD_MIN_DEPTH && !inBoxZone;
 
   const originXT = sampleExpectedThreat(isHome, carrier.x, carrier.y);
-  const stallPassThreshold = atkDoctrine.buildUpPatience > 0.65 ? 3 : 2;
+  const stallPassThreshold =
+    atkDoctrine.buildUpPatience > 0.70 ? 5 : atkDoctrine.buildUpPatience > 0.50 ? 4 : 3;
   const stallTimeThreshold =
-    (atkDoctrine.buildUpPatience > 0.65 ? 3.4 : 2.2) /
+    (atkDoctrine.buildUpPatience > 0.65 ? 4.4 : 3.0) /
     clamp(atkDoctrine.tempo, 0.78, 1.32);
   const stallPressure = clamp(
     Math.max(0, state.stallPassCount - stallPassThreshold) * 0.34 +
@@ -1232,8 +1245,8 @@ export function executeCarrierUtilityDecision(
         state,
         shotStyle: style,
         shooter: carrier,
-        fromX: carrier.x,
-        fromY: carrier.y,
+        fromX: state.ball.x,
+        fromY: state.ball.y,
         toX: targetX,
         toY: targetY,
         targetTeamIsHome: !isHome,
@@ -1390,20 +1403,21 @@ export function executeCarrierUtilityDecision(
     const mateDepth = getAttackDepth(isHome, mate.x);
     const forwardDelta = (mate.x - carrier.x) * dir;
     const backwardDist = Math.max(0, -forwardDelta);
+    const effectiveBackwardDist = Math.max(backwardDist, zoneDepth - mateDepth);
     const lateralDelta = Math.abs(mate.y - carrier.y);
 
     // Zone-based Hard Backpass Filter
     if (inBoxZone) {
-      if (mateDepth < 0.50 || backwardDist > MAX_BOX_BACKPASS_DIST) {
+      if (mateDepth < 0.50 || effectiveBackwardDist > MAX_BOX_BACKPASS_DIST) {
         state.stats.longRangeBackpassesBlocked += 1;
         continue;
       }
     } else if (inFinalThird) {
-      if (mateDepth < 0.48 || backwardDist > MAX_FINAL_THIRD_BACKPASS_DIST) {
+      if (mateDepth < 0.48 || effectiveBackwardDist > MAX_FINAL_THIRD_BACKPASS_DIST) {
         state.stats.longRangeBackpassesBlocked += 1;
         continue;
       }
-    } else if (backwardDist > 0.32 && !(i === 0 && carrierDepth <= 0.36)) {
+    } else if (effectiveBackwardDist > 0.32 && !(i === 0 && zoneDepth <= 0.36)) {
       state.stats.longRangeBackpassesBlocked += 1;
       continue;
     }
@@ -1450,7 +1464,7 @@ export function executeCarrierUtilityDecision(
     if (inBoxZone || inFinalThird) {
       const minAllowedDepth = Math.max(
         inBoxZone ? 0.50 : 0.48,
-        carrierDepth -
+        zoneDepth -
           (inBoxZone ? MAX_BOX_BACKPASS_DIST : MAX_FINAL_THIRD_BACKPASS_DIST),
       );
       if (getAttackDepth(isHome, destX) < minAllowedDepth) {
@@ -1499,8 +1513,8 @@ export function executeCarrierUtilityDecision(
       !isBoxCross &&
       !isThrough &&
       !inBoxZone &&
-      dist <= 0.22 &&
-      laneSafety > 0.48 &&
+      dist <= 0.28 &&
+      laneSafety > 0.44 &&
       carrier.profile.carrierHoldMult <= 1.05 &&
       mate.profile.carrierHoldMult <= 1.05 &&
       (atkDoctrine.thirdManFreq > 0.50 ||
@@ -1525,9 +1539,19 @@ export function executeCarrierUtilityDecision(
         : 0.28 + pasNorm * 0.28 + (isSwitch || isBoxCross ? croNorm * 0.14 : 0);
     const rangePen = dist > visionRange ? (dist - visionRange) * 1.9 : 0;
 
+    const freeManBonus =
+      carrier.carrierPhase === 'draw_and_release' &&
+      laneSafety > 0.58 &&
+      spaceFree > 0.45
+        ? deltaXT > 0.002 || forwardDelta > 0.03
+          ? 0.38
+          : 0.18
+        : 0;
+
     let utility =
       laneSafety * 0.72 +
       spaceFree * 0.38 +
+      freeManBonus +
       synBonus +
       starBonus +
       focalPlaymakeBonus +
@@ -1550,6 +1574,10 @@ export function executeCarrierUtilityDecision(
         croNorm * 0.24 +
         carrier.profile.crossBias * 0.72 +
         Math.max(0, atkDoctrine.flankBias - 0.45) * 0.50 +
+        (carrier.profile.assignedRole === 'touchline_winger' ||
+        carrier.profile.assignedRole === 'overlapping_wb'
+          ? 0.16
+          : 0) +
         (mate.profile.assignedRole === 'target_man' ? 0.26 : 0) +
         urgency * 0.50 +
         stallPressure * 0.24 +
@@ -1631,7 +1659,7 @@ export function executeCarrierUtilityDecision(
     if (isSwitch) {
       utility +=
         carrier.profile.longSwitchBias * 0.36 +
-        (carrier.profile.assignedRole === 'regista' ? 0.24 : 0) +
+        (carrier.profile.assignedRole === 'regista' ? 0.36 : 0) +
         atkDoctrine.flankBias * 0.32 +
         (state.recycleCount >= 1 ? 0.18 : 0) +
         (flankOverloaded && spaceFree > 0.42 ? 0.46 : 0) +
@@ -1716,15 +1744,18 @@ export function executeCarrierUtilityDecision(
   if (
     chosen &&
     !chosen.isRecycle &&
+    !chosen.isBoxCross &&
+    !chosen.isSwitch &&
+    chosen.deltaXT < 0.008 &&
     !inBoxZone &&
-    urgency < 0.35 &&
-    stallPressure < 0.45 &&
-    state.stallPassCount < 3 &&
-    maxForwardSafety < 0.44 &&
-    atkDoctrine.buildUpPatience > 0.55 &&
-    state.recycleCount < 3
+    urgency < 0.38 &&
+    stallPressure < 0.48 &&
+    state.stallPassCount < stallPassThreshold &&
+    maxForwardSafety < 0.46 &&
+    atkDoctrine.buildUpPatience > 0.52 &&
+    state.recycleCount < 4
   ) {
-    const safeRecycle = options.find((o) => (o.isRecycle || o.isSwitch) && o.laneSafety > 0.58);
+    const safeRecycle = options.find((o) => (o.isRecycle || o.isSwitch) && o.laneSafety > 0.55);
     if (safeRecycle) {
       chosen = safeRecycle;
     }
@@ -1959,13 +1990,28 @@ export function updateTeamAgentsTactical(params: {
         0.56,
       )
     : doctrine.pressTriggerRadius;
-  const effectivePressersCount = pressTriggered
-    ? Math.min(4, doctrine.pressersCount + (myGegenpressActive ? 2 : 1))
-    : doctrine.pressersCount;
+
+  let looseChaserIdx = -1;
+  if (
+    state.ball.ownerIdx === null &&
+    state.ball.flightProgress >= 1 &&
+    !state.director
+  ) {
+    let bestLooseDist = 999;
+    for (let i = 1; i < 11; i += 1) {
+      const ld = Math.hypot(agents[i].x - state.ball.x, agents[i].y - state.ball.y);
+      if (ld < bestLooseDist) {
+        bestLooseDist = ld;
+        looseChaserIdx = i;
+      }
+    }
+  }
 
   const presserIndices = new Set<number>();
   let primaryPresserIdx = -1;
   let secondaryPresserIdx = -1;
+  let coverDefenderIdx = -1;
+  let shadowDefenderIdx = -1;
   let coverShadowOutlet: SimVec2 | null = null;
   let flankDoubleTeamNeeded = false;
 
@@ -1984,16 +2030,45 @@ export function updateTeamAgentsTactical(params: {
       }
     }
     pressScores.sort((a, b) => b.score - a.score);
-    for (let k = 0; k < Math.min(effectivePressersCount, pressScores.length); k += 1) {
-      presserIndices.add(pressScores[k].idx);
-    }
-    if (pressScores.length > 0) primaryPresserIdx = pressScores[0].idx;
-    if (pressScores.length > 1) secondaryPresserIdx = pressScores[1].idx;
 
     flankDoubleTeamNeeded =
       Math.abs(state.ball.y - 0.5) > 0.34 &&
       pressScores.length >= 2 &&
       state.ball.ownerTeamIsHome === !isHome;
+
+    // Delay-Cover-Balance: strict 1 primary presser (max 2 ONLY on gegenpress or flank double-team)
+    const maxLivePressers =
+      myGegenpressActive || flankDoubleTeamNeeded
+        ? Math.min(2, pressScores.length)
+        : Math.min(1, pressScores.length);
+
+    for (let k = 0; k < maxLivePressers; k += 1) {
+      presserIndices.add(pressScores[k].idx);
+    }
+    if (maxLivePressers >= 1 && pressScores.length > 0) {
+      primaryPresserIdx = pressScores[0].idx;
+    }
+    if (maxLivePressers >= 2 && pressScores.length > 1) {
+      secondaryPresserIdx = pressScores[1].idx;
+    }
+
+    if (pressScores.length > maxLivePressers) {
+      coverDefenderIdx = pressScores[maxLivePressers].idx;
+    } else if (primaryPresserIdx >= 0) {
+      let bestCoverD = 999;
+      for (let i = 1; i < 11; i += 1) {
+        if (presserIndices.has(i)) continue;
+        const cd = Math.hypot(agents[i].x - state.ball.x, agents[i].y - state.ball.y);
+        if (cd < bestCoverD && cd < 0.42) {
+          bestCoverD = cd;
+          coverDefenderIdx = i;
+        }
+      }
+    }
+
+    if (pressScores.length > maxLivePressers + 1) {
+      shadowDefenderIdx = pressScores[maxLivePressers + 1].idx;
+    }
 
     if (
       primaryPresserIdx >= 0 &&
@@ -2008,9 +2083,9 @@ export function updateTeamAgentsTactical(params: {
         if (j === oppCarrierIdx) continue;
         const m = oppAgents[j];
         const fwd = (m.x - oppCarrier.x) * oppDir;
-        if (fwd > 0.06) continue;
+        if (fwd < -0.06 || fwd > 0.24) continue;
         const d = Math.hypot(m.x - oppCarrier.x, m.y - oppCarrier.y);
-        if (d > 0.06 && d < 0.32 && d < bestOutletDist) {
+        if (d > 0.06 && d < 0.34 && d < bestOutletDist) {
           bestOutletDist = d;
           coverShadowOutlet = { x: m.x, y: m.y };
         }
@@ -2085,6 +2160,7 @@ export function updateTeamAgentsTactical(params: {
           (isDirAtk &&
             (i === state.director.scorerIdx ||
               i === state.director.assisterIdx ||
+              (dStage === 'approach' && i === state.director.approachRecoverIdx) ||
               dPat === 'penalty_kick')) ||
           (!isDirAtk &&
             ((dStage !== 'approach' && i === 0) ||
@@ -2215,21 +2291,52 @@ export function updateTeamAgentsTactical(params: {
       continue;
     }
 
-    // Ball carrier gently dribbles toward space ahead
+    // Single closest chaser per team sprints onto any completed-flight loose ball
+    if (i === looseChaserIdx && (!carrier || i !== carrier.slotIndex)) {
+      agent.roleAction = 'press';
+      agent.offBallIntent = 'gegenpress_swarm';
+      state.stats.offBallIntentTicksById.gegenpress_swarm += 1;
+      applyAgentSteering({
+        agent,
+        targetX: clamp(state.ball.x + state.ball.vx * 0.10, 0.04, 0.96),
+        targetY: clamp(state.ball.y + state.ball.vy * 0.10, 0.04, 0.96),
+        sprintDemand: 1.0,
+        teammates: agents,
+        opponents: oppAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+        doctrine,
+        dt: effDt,
+        skipSeparation: true,
+      });
+      continue;
+    }
+
+    // Ball carrier handles 4-stage carrierPhase (carry_space / check_and_shield / draw_and_release / engage_1v1)
     if (carrier && i === carrier.slotIndex) {
+      const isShielding = agent.carrierPhase === 'check_and_shield';
+      const carrierDemand = isShielding
+        ? 0.12
+        : agent.carrierPhase === 'draw_and_release'
+          ? 0.36
+          : agent.carrierPhase === 'engage_1v1'
+            ? 0.85
+            : 0.62;
       agent.roleAction = 'carrier';
       agent.offBallIntent = 'hold_shape';
       state.stats.offBallIntentTicksById.hold_shape += 1;
       applyAgentSteering({
         agent,
-        targetX: agent.targetX,
-        targetY: agent.targetY,
-        sprintDemand: 0.62,
+        targetX: isShielding ? agent.x : agent.targetX,
+        targetY: isShielding ? agent.y : agent.targetY,
+        sprintDemand: carrierDemand,
         teammates: agents,
         opponents: oppAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine,
         dt: effDt,
         skipSeparation: true,
+        isCarrier: true,
+        isShielding,
       });
       continue;
     }
@@ -2258,31 +2365,59 @@ export function updateTeamAgentsTactical(params: {
           jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine,
           dt: effDt,
+          isJockeying: true,
         });
         continue;
       }
     }
 
-    // Defending presser pursues ball carrier with Cover Shadow / Flank Double-Team / Gegenpress
+    // Layer 1 (Delay / Press): Primary defender jockeys goal-side at 0.058 unless true tackle trigger fires
     if (presserIndices.has(i)) {
       agent.roleAction = 'press';
-      const leadT = 0.22;
-      let pursueX = clamp(state.ball.x + state.ball.vx * leadT, 0.05, 0.95);
-      let pursueY = clamp(state.ball.y + state.ball.vy * leadT, 0.06, 0.94);
+      const oppCarrier =
+        state.ball.ownerTeamIsHome === !isHome && state.ball.ownerIdx !== null
+          ? oppAgents[state.ball.ownerIdx]
+          : null;
+      const isTackling = Boolean(
+        myGegenpressActive ||
+          state.pressTriggerTimer > 0 ||
+          oppCarrier?.carrierPhase === 'engage_1v1' ||
+          (agent.profile.assignedRole === 'ball_winner_anchor' && state.carrierHoldTimer > 0.60),
+      );
+      const leadT = isTackling ? 0.16 : 0.12;
+      const bx = clamp(state.ball.x + state.ball.vx * leadT, 0.05, 0.95);
+      const by = clamp(state.ball.y + state.ball.vy * leadT, 0.06, 0.94);
+      let pursueX = bx;
+      let pursueY = by;
 
       if (flankDoubleTeamNeeded && i === secondaryPresserIdx) {
-        // Second defender clamps the inside half-space channel to trap winger against touchline!
         agent.offBallIntent = 'flank_double_team';
         state.stats.offBallIntentTicksById.flank_double_team += 1;
         const inwardY = state.ball.y < 0.5 ? state.ball.y + 0.065 : state.ball.y - 0.065;
         pursueX = clamp(state.ball.x - dir * 0.018, 0.05, 0.95);
         pursueY = clamp(inwardY, 0.08, 0.92);
-      } else if (i === primaryPresserIdx && coverShadowOutlet) {
-        agent.offBallIntent = myGegenpressActive ? 'gegenpress_swarm' : 'cover_shadow';
+      } else if (i === primaryPresserIdx) {
+        agent.offBallIntent = isTackling
+          ? myGegenpressActive
+            ? 'gegenpress_swarm'
+            : 'cover_shadow'
+          : 'cover_shadow';
         state.stats.offBallIntentTicksById[agent.offBallIntent] += 1;
-        const shadowBias = pressTriggered ? 0.24 : 0.16;
-        pursueX = clamp(lerp(pursueX, coverShadowOutlet.x, shadowBias), 0.05, 0.95);
-        pursueY = clamp(lerp(pursueY, coverShadowOutlet.y, shadowBias), 0.06, 0.94);
+
+        if (!isTackling) {
+          // Goal-side jockey buffer at 0.058 distance instead of headlong collision
+          const ownGoalX = isHome ? 0.03 : 0.97;
+          const gx = ownGoalX - bx;
+          const gy = 0.50 - by;
+          const gDist = Math.hypot(gx, gy) || 1;
+          pursueX = clamp(bx + (gx / gDist) * 0.058, 0.05, 0.95);
+          pursueY = clamp(by + (gy / gDist) * 0.058, 0.06, 0.94);
+        }
+        if (coverShadowOutlet) {
+          const shadowBias = isTackling ? 0.22 : 0.16;
+          pursueX = clamp(lerp(pursueX, coverShadowOutlet.x, shadowBias), 0.05, 0.95);
+          pursueY = clamp(lerp(pursueY, coverShadowOutlet.y, shadowBias), 0.06, 0.94);
+        }
       } else if (coverShadowOutlet && pressTriggered) {
         agent.offBallIntent = myGegenpressActive ? 'gegenpress_swarm' : 'cover_shadow';
         state.stats.offBallIntentTicksById[agent.offBallIntent] += 1;
@@ -2297,12 +2432,63 @@ export function updateTeamAgentsTactical(params: {
         agent,
         targetX: pursueX,
         targetY: pursueY,
-        sprintDemand: myGegenpressActive || pressTriggered ? 1.0 : 0.92,
+        sprintDemand: isTackling ? 1.0 : 0.86,
         teammates: agents,
         opponents: oppAgents,
         jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine,
         dt: effDt,
+        isJockeying: !isTackling,
+        isTackling,
+      });
+      continue;
+    }
+
+    // Layer 2 (Cover): Second defender covers diagonal channel behind primary presser
+    if (i === coverDefenderIdx && primaryPresserIdx >= 0 && !hasBall) {
+      const primary = agents[primaryPresserIdx];
+      const ownGoalX = isHome ? 0.04 : 0.96;
+      const toGoalX = ownGoalX - primary.x;
+      const toGoalY = 0.50 - primary.y;
+      const dGoal = Math.hypot(toGoalX, toGoalY) || 1;
+      const coverX = clamp(primary.x + (toGoalX / dGoal) * 0.095, 0.06, 0.94);
+      const coverY = clamp(lerp(primary.y + (toGoalY / dGoal) * 0.065, 0.50, 0.18), 0.12, 0.88);
+      agent.roleAction = 'cover';
+      agent.offBallIntent = 'cover_shadow';
+      state.stats.offBallIntentTicksById.cover_shadow += 1;
+      applyAgentSteering({
+        agent,
+        targetX: coverX,
+        targetY: coverY,
+        sprintDemand: 0.78,
+        teammates: agents,
+        opponents: oppAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+        doctrine,
+        dt: effDt,
+        isJockeying: true,
+      });
+      continue;
+    }
+
+    // Layer 2b (Cover Shadow): Third defender screens opponent primary outlet passing lane
+    if (i === shadowDefenderIdx && coverShadowOutlet && !hasBall) {
+      const laneX = clamp(lerp(state.ball.x, coverShadowOutlet.x, 0.54), 0.06, 0.94);
+      const laneY = clamp(lerp(state.ball.y, coverShadowOutlet.y, 0.54), 0.08, 0.92);
+      agent.roleAction = 'cover';
+      agent.offBallIntent = 'cover_shadow';
+      state.stats.offBallIntentTicksById.cover_shadow += 1;
+      applyAgentSteering({
+        agent,
+        targetX: laneX,
+        targetY: laneY,
+        sprintDemand: 0.74,
+        teammates: agents,
+        opponents: oppAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+        doctrine,
+        dt: effDt,
+        isJockeying: true,
       });
       continue;
     }
@@ -2324,6 +2510,13 @@ export function updateTeamAgentsTactical(params: {
     let targetY = anchor.y;
     let sprintDemand =
       mode === 'transition_attack' || mode === 'transition_defend' ? 0.85 : 0.56;
+    if (
+      hasBall &&
+      agent.profile.assignedRole === 'overlapping_wb' &&
+      (anchor.x - agent.x) * dir > 0.018
+    ) {
+      sprintDemand = Math.max(sprintDemand, 0.90);
+    }
     let intent: OffBallIntentId = 'hold_shape';
 
     if (i === 0) {
@@ -2367,7 +2560,13 @@ export function updateTeamAgentsTactical(params: {
       ) {
         // 2) Overlap run outside the ball carrier down the touchline
         const touchY = carrier.y < 0.5 ? 0.09 : 0.91;
-        targetX = clamp(carrier.x + dir * 0.095, 0.12, 0.90);
+        targetX = clamp(
+          isHome
+            ? Math.max(anchor.x, carrier.x + 0.105)
+            : Math.min(anchor.x, carrier.x - 0.105),
+          0.12,
+          0.90,
+        );
         targetY = touchY;
         sprintDemand = 0.92;
         intent = 'overlap_run';
@@ -2494,6 +2693,27 @@ export function updateTeamAgentsTactical(params: {
       }
       agent.offBallIntent = intent;
       state.stats.offBallIntentTicksById[intent] += 1;
+    }
+
+    if (
+      hasBall &&
+      carrier &&
+      i !== carrier.slotIndex &&
+      i !== 0 &&
+      !state.director &&
+      agent.callForBallTimer <= 0 &&
+      agent.spriteActionLockTimer <= 0 &&
+      (tickIdx + i * 23) % 210 === 0 &&
+      (intent === 'support_spot' || intent === 'overlap_run' || intent === 'underlap_run')
+    ) {
+      let minOppD = 999;
+      for (let o = 1; o < oppAgents.length; o += 1) {
+        const od = Math.hypot(oppAgents[o].x - agent.x, oppAgents[o].y - agent.y);
+        if (od < minOppD) minOppD = od;
+      }
+      if (minOppD > 0.085 && Math.hypot(agent.vx, agent.vy) < 0.045) {
+        agent.callForBallTimer = 0.60;
+      }
     }
 
     applyAgentSteering({

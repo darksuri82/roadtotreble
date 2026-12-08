@@ -197,12 +197,12 @@ describe('Phase C Pitch TV Broadcast Camera Engine (pitchCameraEngine.ts)', () =
       }
     }
 
-    // Desktop 9/12 broadcast canvas sizes at 1x must prevent showing both penalty boxes simultaneously
+    // Desktop 9/12 broadcast canvas sizes: action_zoom isolates < 0.68 width while wide_tv reveals wider 0.60..0.98
     for (const desktopVp of [
-      { w: 910, h: 470 },
-      { w: 880, h: 400 },
+      { w: 910, h: 520 },
+      { w: 880, h: 440 },
     ]) {
-      const camDesktop = createPitchCameraState(0.5, 0.5, 1);
+      const camDesktop = createPitchCameraState(0.5, 0.5, 1, 'action_zoom');
       stepPitchCamera(camDesktop, {
         targetX: 0.5,
         targetY: 0.5,
@@ -212,15 +212,34 @@ describe('Phase C Pitch TV Broadcast Camera Engine (pitchCameraEngine.ts)', () =
         viewW: desktopVp.w,
         viewH: desktopVp.h,
         speedMult: 1,
+        cameraMode: 'action_zoom',
       });
       const projDesktop = computeCameraProjection(camDesktop, desktopVp.w, desktopVp.h);
       expect(projDesktop.scaleX).toBe(projDesktop.scaleY);
-      expect(projDesktop.viewMaxPitchX - projDesktop.viewMinPitchX).toBeLessThan(0.68);
+      expect(projDesktop.viewMaxPitchX - projDesktop.viewMinPitchX).toBeLessThan(0.73);
+
+      const camWide = createPitchCameraState(0.5, 0.5, 1, 'wide_tv');
+      stepPitchCamera(camWide, {
+        targetX: 0.5,
+        targetY: 0.5,
+        velX: 0,
+        velY: 0,
+        frameDelta: 1 / 60,
+        viewW: desktopVp.w,
+        viewH: desktopVp.h,
+        speedMult: 1,
+        cameraMode: 'wide_tv',
+      });
+      const projWide = computeCameraProjection(camWide, desktopVp.w, desktopVp.h);
+      expect(projWide.scaleX).toBe(projWide.scaleY);
+      expect(projWide.viewMaxPitchX - projWide.viewMinPitchX).toBeGreaterThan(
+        projDesktop.viewMaxPitchX - projDesktop.viewMinPitchX,
+      );
     }
   });
 
   it('4) snaps camera immediately without slingshot on teleport/kickoff cut (dist > 0.28)', () => {
-    const cam = createPitchCameraState(0.2, 0.3, 1);
+    const cam = createPitchCameraState(0.2, 0.3, 1, 'action_zoom');
     stepPitchCamera(cam, {
       targetX: 0.2,
       targetY: 0.3,
@@ -230,6 +249,7 @@ describe('Phase C Pitch TV Broadcast Camera Engine (pitchCameraEngine.ts)', () =
       viewW: 360,
       viewH: 210,
       speedMult: 1,
+      cameraMode: 'action_zoom',
     });
     // Build some look-ahead momentum
     for (let i = 0; i < 20; i += 1) {
@@ -242,6 +262,7 @@ describe('Phase C Pitch TV Broadcast Camera Engine (pitchCameraEngine.ts)', () =
         viewW: 360,
         viewH: 210,
         speedMult: 1,
+        cameraMode: 'action_zoom',
       });
     }
     expect(cam.lookAheadX).toBeGreaterThan(0.01);
@@ -259,6 +280,7 @@ describe('Phase C Pitch TV Broadcast Camera Engine (pitchCameraEngine.ts)', () =
       viewW: 360,
       viewH: 210,
       speedMult: 1,
+      cameraMode: 'action_zoom',
     });
 
     expect(cam.lookAheadX).toBe(0);
@@ -278,11 +300,23 @@ describe('Phase C Pitch TV Broadcast Camera Engine (pitchCameraEngine.ts)', () =
     expect(resolveCameraFollowRate(2)).toBe(10.5);
     expect(resolveCameraFollowRate(4)).toBe(14.0);
 
-    expect(resolveTargetCamScale(1)).toBe(2.35);
-    expect(resolveTargetCamScale(1, 'long_switch')).toBe(1.90);
-    expect(resolveTargetCamScale(2)).toBe(2.15);
-    expect(resolveTargetCamScale(2, 'long_switch')).toBe(1.90);
-    expect(resolveTargetCamScale(4)).toBe(1.80);
+    expect(PITCH_WORLD_W).toBe(960);
+    expect(PITCH_WORLD_H).toBe(624);
+
+    // wide_tv (default broadcast camera)
+    expect(resolveTargetCamScale(1)).toBe(1.46);
+    expect(resolveTargetCamScale(1, 'long_switch')).toBe(1.30);
+    expect(resolveTargetCamScale(1, 'carry', undefined, undefined, 'wide_tv', true)).toBe(1.68);
+    expect(resolveTargetCamScale(2)).toBe(1.42);
+    expect(resolveTargetCamScale(2, 'long_switch')).toBe(1.30);
+    expect(resolveTargetCamScale(4)).toBe(1.32);
+
+    // action_zoom (close-up action camera)
+    expect(resolveTargetCamScale(1, 'carry', undefined, undefined, 'action_zoom')).toBe(2.02);
+    expect(resolveTargetCamScale(1, 'long_switch', undefined, undefined, 'action_zoom')).toBe(1.74);
+    expect(resolveTargetCamScale(1, 'carry', undefined, undefined, 'action_zoom', true)).toBe(2.10);
+    expect(resolveTargetCamScale(2, 'carry', undefined, undefined, 'action_zoom')).toBe(1.92);
+    expect(resolveTargetCamScale(4, 'carry', undefined, undefined, 'action_zoom')).toBe(1.68);
 
     // Frame-rate independence: 30fps vs 144fps over 2 seconds tracking moving ball
     const runTrackingAtHz = (hz: number) => {

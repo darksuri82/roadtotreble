@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.23.0 ~ v12.27.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.24.0 ~ v12.28.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12270' | 'v12260' | 'v12250' | 'v12240' | 'v12230';
+type WhatsNewTabId = 'v12280' | 'v12270' | 'v12260' | 'v12250' | 'v12240';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12280', label: '실축 지공·광각 TV·3박자 개인기', badge: '12.28.0' },
   { id: 'v12270', label: '2D 액션·타격감·몸싸움 경합 대수술', badge: '12.27.0' },
   { id: 'v12260', label: '2D 도트 중계 & TV 줌인 카메라', badge: '12.26.0' },
   { id: 'v12250', label: '5대 리그 고유 외형 1,775명 완성', badge: '12.25.0' },
   { id: 'v12240', label: '전 선수 고유 외형 & 926명 1차 큐레이션', badge: '12.24.0' },
-  { id: 'v12230', label: '전 구단 2,380명 실제 나이·스탯 전수 교정', badge: '12.23.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12270');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12280');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12280' && (
+            <UpdateSheet
+              version="v12.28.0"
+              isLatest
+              headline="실축 지공 전개 · 3층 지연 수비 · 11v11 광각 TV 카메라 & 3박자 개인기 안무 전면 개편"
+              sections={[
+                {
+                  title: '공 순간이동 근절 · 960×624 광각 피치 & 3단 중계 카메라',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">공 순간이동·원거리 흡입 제거</strong>: 하이라이트 진입·패스·슈팅·루즈볼 회수 시 강제 스냅을 없애고 실제 압박 탈취와 비행 패스·직접 터치로 자연스럽게 이어집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">3단 카메라 (📺 광각 TV · 🎥 액션 줌 · ⚪ 전술 바둑알)</strong>: <code className="text-sky-300">960×624</code> 넓어진 11v11 피치에서 기본 <code className="text-emerald-300">광각 TV</code>로 빌드업 대형과 반대편 전환을 한눈에 조망하세요.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '개미떼 방지 3층 지연 수비 · 등지기 스캔 지공 & 3박자 개인기',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">5레인 공간 배분 & Delay–Cover–Balance</strong>: 아군 분리 간격 확대와 원칙 1인 압박+대각선 커버+패스 길목 차단으로 전술 대형이 선명해집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">등지고 스캔 U자 지공 & 0.56~0.76초 3박자 개인기</strong>: 막히면 몸으로 등져 <code className="text-emerald-300">0.45~0.85초</code> 스캔 후 빈 곳으로 순환하며, 1x 돌파 슬로우모션·역동작 스키드까지 18종 동작 계약으로 구현했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12270' && (
             <UpdateSheet
               version="v12.27.0"
-              isLatest
               headline="2D 도트 중계 액션 · 타격감 · 몸싸움 경합 · TV 줌인 프레이밍 & 3단계 단독 돌파 대수술"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 캠퍼스·20초 드릴·라커룸/터널·유스 스카우트 데스크·대화창 도트 초상화 전체에 동일 외형이 적용됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12230' && (
-            <UpdateSheet
-              version="v12.23.0"
-              headline="5대 리그 96개 구단 + UCL 16개 구단(2,380명) 전 구단 선수 프로필·실제 나이·세부능력치 전수 교정"
-              sections={[
-                {
-                  title: '2026-12 실제 만 나이 1,934명 전수 교정 & 잠재력·베테랑 피지컬 정렬',
-                  body: (
-                    <>
-                      <p>
-                        • 마리오 괴체(<strong className="text-emerald-300">34세</strong>), 니코 오라일리(<strong className="text-emerald-300">21세</strong>), 맷 오라일리(<strong className="text-emerald-300">26세</strong>), 조슈아 킹(<strong className="text-emerald-300">19세</strong>), 에딘 제코(<strong className="text-amber-300">40세</strong>), 올리비에 지루(<strong className="text-amber-300">40세</strong>) 등 <strong className="text-white">전 구단·UCL 1,934명</strong>의 만 나이를 2026년 12월 실제 생년월일로 교정했습니다(폴백 0명).
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">28세+ 잠재력 상한 === OVR</strong> 원칙을 100% 정렬하고, <strong className="text-white">32세+ 필드 베테랑</strong>의 <code className="text-amber-300">phy</code>·<code className="text-amber-300">stamina</code>를 88 미만으로 현실화했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: 'OVR·포지션·플레이스타일·세부능력치 1:1 정합화 & 영구 회귀 테스트',
-                  body: (
-                    <>
-                      <p>
-                        • OVR(<strong className="text-white">19건</strong>)·포지션(<strong className="text-white">20건</strong>)·플레이스타일(<strong className="text-white">31건</strong>)·세부능력치(<strong className="text-emerald-300">225건</strong>, UCL 176명 포함)를 실제 역할에 맞게 교정하고 <code className="text-sky-300">attributeOverrides.ts</code>와 1:1 동기화했습니다(5대 리그 평균 OVR 분포 ±0.015 보존).
-                      </p>
-                      <p>
-                        • <code className="text-emerald-300">playerDbProfileIntegrity.test.ts</code> 신설로 전 선수 나이·잠재력·가중 OVR(±2)·포지션 금기/스탯 충돌 0건을 영구 검증합니다.
                       </p>
                     </>
                   ),

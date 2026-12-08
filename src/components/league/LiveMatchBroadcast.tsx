@@ -2511,7 +2511,7 @@ export function LiveMatchBroadcast({
             phase === 'second_half' ||
             phase === 'extra_time' ||
             phase === 'extra_time_2') && (
-            <div className="grid grid-cols-1 gap-2 sm:gap-2.5 lg:grid-cols-12 items-start">
+            <div className="grid grid-cols-1 gap-1.5 sm:gap-2 lg:grid-cols-12 items-start">
               {/* 1) 2D Pitch */}
               <div className="lg:col-span-9">
                 <PitchMatch2D
@@ -2614,7 +2614,7 @@ export function LiveMatchBroadcast({
                     {visibleEvents.length}건
                   </span>
                 </div>
-                <div className="max-h-28 sm:max-h-44 lg:max-h-[540px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
+                <div className="max-h-28 sm:max-h-44 lg:max-h-[590px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
                   {[...visibleEvents].reverse().map((ev, idx) => {
                     const evClub = clubsById[ev.teamId];
                     return (
@@ -2661,7 +2661,7 @@ export function LiveMatchBroadcast({
               </div>
 
               {/* 3) Compact Live Starter Stamina Strip */}
-              <div className="lg:col-span-9 rounded-lg border border-line bg-canvas p-2 sm:p-2.5 space-y-1.5">
+              <div className="lg:col-span-9 rounded-lg border border-line bg-canvas p-1.5 sm:p-2 space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] sm:text-[11px]">
                   <span className="hud-title">
                     선발 체력 ({TACTICS[userActiveTactic].shortName})

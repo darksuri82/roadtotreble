@@ -21,6 +21,7 @@ import {
   PITCH_BALL_STRIP_W,
   PITCH_FIELD_FX_KINDS,
   PITCH_FX_VISUAL_REGISTRY,
+  PITCH_ACTION_TO_BASE_POSE,
   PITCH_SPRITE_ACTION_SPECS,
   PITCH_SPRITE_CELL_H,
   PITCH_SPRITE_CELL_W,
@@ -142,8 +143,8 @@ function makeTestPlayersForPitch(offset = 0): Player[] {
 }
 
 describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
-  it('1. 10-pose x 17-frame specification table & headAnchor bounds are complete and contiguous', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(10);
+  it('1. 10-pose x 17-frame specification table & 18-action mapping bounds are complete and contiguous', () => {
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(18);
     expect(PITCH_SPRITE_CELL_W).toBe(36);
     expect(PITCH_SPRITE_CELL_H).toBe(40);
     expect(PITCH_SPRITE_FRAME_COUNT).toBe(17);
@@ -153,33 +154,38 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     expect(PITCH_SPRITE_FRAMES).toHaveLength(17);
 
     const seenIndices = new Set<number>();
-    let totalCount = 0;
+    expect(PITCH_SPRITE_FRAMES.length).toBe(17);
+    for (const frame of PITCH_SPRITE_FRAMES) {
+      expect(seenIndices.has(frame.frameIndex)).toBe(false);
+      seenIndices.add(frame.frameIndex);
+      expect(['side', 'front', 'back']).toContain(frame.headView);
+      expect(Math.abs(frame.headAnchor.dx)).toBeLessThanOrEqual(6);
+      expect(frame.headAnchor.dy).toBeGreaterThanOrEqual(-5);
+      expect(frame.headAnchor.dy).toBeLessThanOrEqual(10);
+    }
+    expect(seenIndices.size).toBe(17);
+    for (let i = 0; i < 17; i += 1) {
+      expect(seenIndices.has(i)).toBe(true);
+    }
 
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(18);
     for (const action of PITCH_SPRITE_ACTIONS) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(spec).toBeDefined();
       expect(spec.action).toBe(action);
       expect(spec.frameCount).toBe(spec.frames.length);
       expect(spec.frameCount).toBeGreaterThanOrEqual(1);
-      totalCount += spec.frameCount;
+      expect(spec.startFrame + spec.frameCount).toBeLessThanOrEqual(17);
 
       spec.frames.forEach((frame, localIdx) => {
-        expect(frame.action).toBe(action);
+        expect(frame.action).toBe(PITCH_ACTION_TO_BASE_POSE[action]);
         expect(frame.localFrame).toBe(localIdx);
         expect(frame.frameIndex).toBe(spec.startFrame + localIdx);
-        expect(seenIndices.has(frame.frameIndex)).toBe(false);
-        seenIndices.add(frame.frameIndex);
         expect(['side', 'front', 'back']).toContain(frame.headView);
         expect(Math.abs(frame.headAnchor.dx)).toBeLessThanOrEqual(6);
         expect(frame.headAnchor.dy).toBeGreaterThanOrEqual(-5);
         expect(frame.headAnchor.dy).toBeLessThanOrEqual(10);
       });
-    }
-
-    expect(totalCount).toBe(17);
-    expect(seenIndices.size).toBe(17);
-    for (let i = 0; i < 17; i += 1) {
-      expect(seenIndices.has(i)).toBe(true);
     }
 
     // Bake all 17 frames across S/M/L and verify every cell stays strictly inside 36x40 with #141016 contour
@@ -441,7 +447,8 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
     expect(skid2x).toBe(skid1x * 0.5);
   });
 
-  it('5. resolveAgentSpriteFrame returns valid 0..16 frames + 2x/4x Hz caps, and PitchSpriteSheetCache isolates live-sub keys & disposes cleanly', () => {
+  it('5. resolveAgentSpriteFrame returns valid 0..16 frames across 18 actions + 2x/4x Hz caps, and PitchSpriteSheetCache isolates live-sub keys & disposes cleanly', () => {
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(18);
     for (const action of PITCH_SPRITE_ACTIONS) {
       for (const facingRight of [true, false]) {
         for (let t = 0; t < 2.0; t += 0.13) {
@@ -450,7 +457,12 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
               spriteAction: action,
               spriteAnimTimer: t,
               facingRight,
-              vx: action === 'run' ? 0.25 : 0,
+              vx:
+                action === 'sprint' ||
+                action === 'dribble_run' ||
+                action === 'jog'
+                  ? 0.25
+                  : 0,
               vy: 0,
             },
             1,
@@ -468,13 +480,28 @@ describe('Phase B 2.5D Modular 10-Pose Pixel Sprites & FX Pool Engine', () => {
       }
     }
 
+    const jogRes = resolveAgentSpriteFrame(
+      { spriteAction: 'jog', spriteAnimTimer: 0.4, facingRight: true, vx: 0.10, vy: 0 },
+      1,
+    );
+    const dribbleRes = resolveAgentSpriteFrame(
+      { spriteAction: 'dribble_run', spriteAnimTimer: 0.4, facingRight: true, vx: 0.14, vy: 0 },
+      1,
+    );
+    const sprintRes = resolveAgentSpriteFrame(
+      { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.20, vy: 0 },
+      1,
+    );
+    expect(sprintRes.effectiveHz).toBeGreaterThan(dribbleRes.effectiveHz);
+    expect(dribbleRes.effectiveHz).toBeGreaterThan(jogRes.effectiveHz);
+
     // 2x <= 12 Hz & 4x <= 10 Hz visual frequency caps during fast sprint
     const run2x = resolveAgentSpriteFrame(
-      { spriteAction: 'run', spriteAnimTimer: 0.5, facingRight: true, vx: 0.35, vy: 0 },
+      { spriteAction: 'sprint', spriteAnimTimer: 0.5, facingRight: true, vx: 0.35, vy: 0 },
       2,
     );
     const run4x = resolveAgentSpriteFrame(
-      { spriteAction: 'run', spriteAnimTimer: 0.5, facingRight: true, vx: 0.35, vy: 0 },
+      { spriteAction: 'sprint', spriteAnimTimer: 0.5, facingRight: true, vx: 0.35, vy: 0 },
       4,
     );
     expect(run2x.effectiveHz).toBeLessThanOrEqual(12);

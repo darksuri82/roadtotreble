@@ -5,6 +5,24 @@
 
 ---
 
+## v12.28.0 — 실축 지공 전개(등지고 스캔 · 3층 지연 수비 · 3박자 개인기 안무) · 11v11 광각 피치 & 3단 TV 카메라 · 공 순간이동 근절
+
+> 롤백 태그 `stable-before-real-football-ai-v1228` (`6a40afb`) 원격 푸시 완료 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `mandatoryLive2D` · 멀티플레이 `override` 격리 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel`) 100% 보존.
+
+- **1. 공 순간이동·소유권 점프 3대 원인 완전 제거 (`pitchSimEngine.ts`, `pitchSkillBallPhysics.ts`)**:
+  - `activateDirectorCue` 및 `approach` 초반(`0.45~0.65초`)에 상대 팀 점유 중이거나 공이 멀면 강제 소유권 스냅 대신 실제 공 위치 기준 압박 탈취(`approachRecoverIdx`) 후 비행 패스 연결(`launchBallFlight` 실위치 발사 및 `stepDirectorCue` 자연 패스 연결), `triggerDirectorShot`의 `scorer.x`/`gk_round_dribble` 좌표 스냅 제거.
+  - `launchBallFlight`에서 `fromX`/`fromY` 강제 스냅 제거(공·소유자 실좌표 발사 일원화), `applyBallReceptionGuard`(`recDist <= 0.055`, `minHold = 0.28`) 및 `enforcePenaltyBoxFreezeGuard`의 `0.24s` 원거리 루즈볼 흡입 제거(`dist < 0.035` 직접 도달 시 회수).
+- **2. 11v11 광각 피치(`960×624`) · 개미떼 해소 & 3단 카메라 (`pitchCameraEngine.ts`, `pitchTacticalAiEngine.ts`, `pitchTacticalParams.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**:
+  - 월드 좌표계를 `960×624`(잔디 `880×560`, 12줄 잔디·여유 터치라인 에이프런)로 확장하고 비례 선수 스케일(`PLAYER_SPRITE_SCALE_MULT = 1.12`) 적용, 데스크톱 캔버스 높이 확대 및 하단 스태미나 스트립 슬림화.
+  - 상단 토글을 `📺 광각 TV`(기본 `camScale ~1.45`, 가로 65~72% 시야·박스/1v1 순간만 ~1.68 줌) · `🎥 액션 줌`(근접 클로즈업) · `⚪ 전술 바둑알` 3단 모드로 확장(`localStorage: rtt_pitch_view_mode`).
+  - `applyAgentSteering` 아군 분리 반경 확대(`0.088` / 상대 `0.048` / 경합 `0.032`), *Juego de Posición* 5레인 폭 배분(Layer 6b), *Delay–Cover–Balance* 3층 수비 규율(제1 압박자 원칙 1명 · 게겐/측면 고립 최대 2명 + 조키 지연 대치 + 커버/패스 차단/밸런스) 적용.
+- **3. 멈춤·등지기 스캔 지공 & 3박자 개인기 안무 · 18종 동작 계약 (`pitchSimTypes.ts`, `pitchSimEngine.ts`, `pitchTacticalAiEngine.ts`, `pitchSkillBallPhysics.ts`, `pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**:
+  - 공 소유자 4단계 FSM(`carry_space` → `check_and_shield` `0.45~0.85s` 정지·등지기 스캔 → `draw_and_release` 자유인/U자 순환 → `engage_1v1`) 구축 및 조급한 `reactivePressRelease`/경합 빈도 완화.
+  - `SKILL_MOVE_CATALOG` 8종 3박자(`0.56~0.76s` 준비→임팩트→탈출) 안무·공/발 분리 궤적·`1x` `0.86x` 돌파 슬로우모션·역동작 스키드 FX 구현, 논리 동작 18종(`PITCH_SPRITE_ACTIONS`)과 `PITCH_ACTION_TO_BASE_POSE` 호환 매핑(17프레임 스트립 보존).
+- **4. 검증 · 문서 동기화**: `v1228RealFootballAiAndCamera.test.ts` 신설, `.agent/skills/pixel-2d-football-sim/SKILL.md` 이론·계약 반영, `patchNotes.ts`, `WhatsNewModal.tsx`(최신 5개 롤링 `v12.24.0 ~ v12.28.0`), `SystemGuideModal.tsx`, `CHANGELOG.md`, `PROJECT_HANDOFF.md` 동기화.
+
+---
+
 ## v12.27.0 — 2D 도트 시뮬레이션 액션 · 임팩트 · 몸싸움 경합 · 가독성 & 단독 돌파 대수술
 
 > 롤백 태그 `stable-before-pixel-2d-polish-v1227` (`008f001`) 원격 푸시 완료 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `mandatoryLive2D` · 멀티플레이 `override` 격리 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건) 100% 보존.

@@ -1145,7 +1145,8 @@ export function computeDynamicFormationTarget(params: {
 
   // Ball-coupled team block shift (smooth, cohesive unit movement)
   const ballShiftX = (ball.x - 0.5) * (isInPoss ? 0.40 : 0.44) * lineFactor;
-  const ballShiftY = (ball.y - 0.5) * (isInPoss ? 0.16 : 0.24);
+  const ballShiftY =
+    (ball.y - 0.5) * (isInPoss ? (isWinger || isFB ? 0.075 : 0.16) : 0.24);
 
   let x = base.x + ballShiftX + territorialShiftX * 0.45 * lineFactor;
   let y = 0.5 + (base.y - 0.5) * (isInPoss ? doctrine.attackWidthScale : doctrine.defensiveCompactness) + ballShiftY;
@@ -1358,8 +1359,8 @@ export function computeDynamicFormationTarget(params: {
           y += (ball.y - y) * 0.30;
           break;
         case 'overlapping_wb':
-          // Overlapping wingback surges past winger along outer touchline (x += dir * 0.11 in progression)
-          x += dir * (isDeep ? 0.045 : 0.112);
+          // Overlapping wingback surges past winger along outer touchline (x += dir * 0.145 in progression)
+          x += dir * (isDeep ? 0.090 : 0.145);
           y += (sideSign !== 0 ? sideSign : base.y < 0.5 ? -1 : 1) * 0.068;
           break;
         case 'inverted_fb':
@@ -1395,6 +1396,44 @@ export function computeDynamicFormationTarget(params: {
           // Line-breaker pushes relentlessly onto shoulder of opponent backline
           x += dir * (isDeep ? 0.048 : 0.105);
           break;
+      }
+    }
+
+    // Layer 6b (v12.28.0): Juego de Posición 5-Lane Spatial Partitioning
+    if (isInPoss) {
+      const laneSide = sideSign !== 0 ? sideSign : base.y < 0.48 ? -1 : base.y > 0.52 ? 1 : 0;
+      const isInvertedWinger =
+        profile.cutInsideBias > 0.62 || profile.assignedRole === 'inside_forward';
+      const isInvertedFb =
+        isFB &&
+        ((doctrine.tactic === 'possession' && profile.overlapBias < 0.72) ||
+          profile.assignedRole === 'inverted_fb');
+
+      if (isWinger && !isInvertedWinger && laneSide !== 0) {
+        y =
+          laneSide < 0
+            ? clamp(Math.min(y, 0.135), 0.06, 0.14)
+            : clamp(Math.max(y, 0.865), 0.86, 0.94);
+      } else if (isCM || isCAM || (isWinger && isInvertedWinger) || isInvertedFb) {
+        if (Math.abs(base.y - 0.5) >= 0.04) {
+          const hsSign = laneSide !== 0 ? laneSide : base.y < 0.5 ? -1 : 1;
+          y = hsSign < 0 ? clamp(y, 0.26, 0.35) : clamp(y, 0.65, 0.74);
+        } else {
+          // Central solo CAM (#10) or single central CM hovers in central pocket / slight ball-side half-space
+          y = clamp(y, 0.36, 0.64);
+        }
+      } else if (isST || isCDM) {
+        if (Math.abs(base.y - 0.5) <= 0.09) {
+          y = clamp(y, 0.44, 0.56);
+        } else if (base.y < 0.5) {
+          y = clamp(y, 0.34, 0.46);
+        } else {
+          y = clamp(y, 0.54, 0.66);
+        }
+      } else if (isFB && laneSide !== 0) {
+        const fbMin = profile.assignedRole === 'overlapping_wb' ? 0.08 : 0.10;
+        const fbMax = profile.assignedRole === 'overlapping_wb' ? 0.20 : 0.24;
+        y = laneSide < 0 ? clamp(y, fbMin, fbMax) : clamp(y, 1 - fbMax, 1 - fbMin);
       }
     }
 

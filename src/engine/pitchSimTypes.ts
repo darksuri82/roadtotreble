@@ -177,17 +177,31 @@ export interface PlayerAgentProfile {
 
 export const PITCH_SPRITE_ACTIONS = [
   'idle',
-  'run',
-  'kick',
-  'slide_tackle',
-  'header_jump',
-  'gk_dive',
+  'jog',
+  'sprint',
+  'dribble_run',
+  'shield_scan',
+  'jockey_defend',
+  'call_for_ball',
+  'pass_kick',
+  'power_kick',
   'skill_spin',
   'skill_feint',
-  'celebrate',
+  'skill_stepover',
   'duel_clash',
+  'slide_tackle',
+  'header_jump',
+  'gk_ready',
+  'gk_dive',
+  'celebrate',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
+
+export type CarrierDecisionPhase =
+  | 'carry_space'
+  | 'check_and_shield'
+  | 'draw_and_release'
+  | 'engage_1v1';
 
 export const PITCH_FX_CUE_IDS = [
   'none',
@@ -270,6 +284,12 @@ export interface ActiveSkillMoveState {
   startY: number;
   endX: number;
   endY: number;
+  ballStartX: number;
+  ballStartY: number;
+  stage: 'setup' | 'choreography' | 'exit';
+  spinPhase: 0 | 1 | 2 | 3;
+  ballOffsetX: number;
+  ballOffsetY: number;
   spritePose: PitchSpriteAction;
   fxCue: PitchFxCueId;
   allowDuringDirector?: boolean;
@@ -333,6 +353,13 @@ export interface PlayerAgentState {
   skillCooldown: number;
   sprintFactor: number; // 0..1
   touchCooldown: number; // seconds
+  carrierPhase: CarrierDecisionPhase;
+  carrierShieldTimer: number;
+  carrierShieldTargetDur: number;
+  callForBallTimer: number;
+  wrongFootedTimer: number;
+  wrongFootedSign: -1 | 1;
+  dribbleTouchPhase: number;
   profile: PlayerAgentProfile;
 }
 
@@ -460,6 +487,12 @@ export interface DirectorCueState {
   soloOrigin?: SimVec2;
   soloWaypoint?: SimVec2;
   soloDuelTimer?: number;
+  /** Non-teleport approach recovery & pass-to-actor progression */
+  approachPhase?: 'recover' | 'pass_to_actor' | 'carry_ready';
+  approachRecoverIdx?: number;
+  approachRecoverTimer?: number;
+  approachRecoverDuration?: number;
+  approachPassSent?: boolean;
 }
 
 export interface PassArcVisual {

@@ -9,7 +9,6 @@ import { OUTLINE, PixelGrid } from './clubhouseCharacterSprites';
 import { hexToRgba, mixHex, shadeHex } from './clubhousePixelAtlas';
 import {
   PITCH_FX_CUE_IDS,
-  PITCH_SPRITE_ACTIONS,
   type PitchFxCueId,
   type PitchSpriteAction,
   type PlayerAgentState,
@@ -22,7 +21,7 @@ import {
 } from './playerAppearanceEngine';
 
 // ============================================================================
-// 1. Modular 36x40 9-Pose / 15-Frame Specification & Offscreen Strip Constants
+// 1. Modular 36x40 10-Pose / 17-Frame Strip & 18-State Action Mapping
 // ============================================================================
 
 export const PITCH_SPRITE_CELL_W = 36;
@@ -37,6 +36,52 @@ export const MAX_PITCH_FX_SLOTS = 48;
 
 export type PitchHeadView = 'side' | 'front' | 'back';
 
+export type BaseStripPose =
+  | 'idle'
+  | 'run'
+  | 'kick'
+  | 'slide_tackle'
+  | 'header_jump'
+  | 'gk_dive'
+  | 'skill_spin'
+  | 'skill_feint'
+  | 'celebrate'
+  | 'duel_clash';
+
+export const BASE_STRIP_POSES: readonly BaseStripPose[] = [
+  'idle',
+  'run',
+  'kick',
+  'slide_tackle',
+  'header_jump',
+  'gk_dive',
+  'skill_spin',
+  'skill_feint',
+  'celebrate',
+  'duel_clash',
+];
+
+export const PITCH_ACTION_TO_BASE_POSE: Readonly<Record<PitchSpriteAction, BaseStripPose>> = {
+  idle: 'idle',
+  jog: 'run',
+  sprint: 'run',
+  dribble_run: 'run',
+  shield_scan: 'idle',
+  jockey_defend: 'run',
+  call_for_ball: 'celebrate',
+  pass_kick: 'kick',
+  power_kick: 'kick',
+  skill_spin: 'skill_spin',
+  skill_feint: 'skill_feint',
+  skill_stepover: 'run',
+  duel_clash: 'duel_clash',
+  slide_tackle: 'slide_tackle',
+  header_jump: 'header_jump',
+  gk_ready: 'idle',
+  gk_dive: 'gk_dive',
+  celebrate: 'celebrate',
+};
+
 export interface PitchHeadAnchor {
   readonly dx: number;
   readonly dy: number;
@@ -44,7 +89,7 @@ export interface PitchHeadAnchor {
 
 export interface PitchSpriteFrameSpec {
   readonly frameIndex: number;
-  readonly action: PitchSpriteAction;
+  readonly action: BaseStripPose;
   readonly localFrame: number;
   readonly headAnchor: PitchHeadAnchor;
   readonly headView: PitchHeadView;
@@ -60,6 +105,148 @@ export interface PitchSpriteActionSpec {
   readonly frames: readonly PitchSpriteFrameSpec[];
 }
 
+const BASE_POSE_FRAMES: Readonly<Record<BaseStripPose, readonly PitchSpriteFrameSpec[]>> = {
+  idle: [
+    {
+      frameIndex: 0,
+      action: 'idle',
+      localFrame: 0,
+      headAnchor: { dx: 0, dy: 0 },
+      headView: 'side',
+    },
+    {
+      frameIndex: 1,
+      action: 'idle',
+      localFrame: 1,
+      headAnchor: { dx: 0, dy: 1 },
+      headView: 'side',
+    },
+  ],
+  run: [
+    {
+      frameIndex: 2,
+      action: 'run',
+      localFrame: 0,
+      headAnchor: { dx: 2, dy: 0 },
+      headView: 'side',
+    },
+    {
+      frameIndex: 3,
+      action: 'run',
+      localFrame: 1,
+      headAnchor: { dx: 3, dy: 1 },
+      headView: 'side',
+    },
+    {
+      frameIndex: 4,
+      action: 'run',
+      localFrame: 2,
+      headAnchor: { dx: 2, dy: -1 },
+      headView: 'side',
+    },
+    {
+      frameIndex: 5,
+      action: 'run',
+      localFrame: 3,
+      headAnchor: { dx: 3, dy: 0 },
+      headView: 'side',
+    },
+  ],
+  kick: [
+    {
+      frameIndex: 6,
+      action: 'kick',
+      localFrame: 0,
+      headAnchor: { dx: -1, dy: 0 },
+      headView: 'side',
+    },
+    {
+      frameIndex: 7,
+      action: 'kick',
+      localFrame: 1,
+      headAnchor: { dx: 2, dy: 1 },
+      headView: 'side',
+    },
+  ],
+  slide_tackle: [
+    {
+      frameIndex: 8,
+      action: 'slide_tackle',
+      localFrame: 0,
+      headAnchor: { dx: -4, dy: 8 },
+      headView: 'side',
+    },
+  ],
+  header_jump: [
+    {
+      frameIndex: 9,
+      action: 'header_jump',
+      localFrame: 0,
+      headAnchor: { dx: 2, dy: -2 },
+      headView: 'side',
+    },
+  ],
+  gk_dive: [
+    {
+      frameIndex: 10,
+      action: 'gk_dive',
+      localFrame: 0,
+      headAnchor: { dx: 4, dy: 8 },
+      headView: 'side',
+    },
+  ],
+  skill_spin: [
+    {
+      frameIndex: 11,
+      action: 'skill_spin',
+      localFrame: 0,
+      headAnchor: { dx: 0, dy: 0 },
+      headView: 'back',
+    },
+    {
+      frameIndex: 12,
+      action: 'skill_spin',
+      localFrame: 1,
+      headAnchor: { dx: 0, dy: -1 },
+      headView: 'front',
+    },
+  ],
+  skill_feint: [
+    {
+      frameIndex: 13,
+      action: 'skill_feint',
+      localFrame: 0,
+      headAnchor: { dx: 2, dy: 2 },
+      headView: 'side',
+    },
+  ],
+  celebrate: [
+    {
+      frameIndex: 14,
+      action: 'celebrate',
+      localFrame: 0,
+      headAnchor: { dx: 0, dy: -2 },
+      headView: 'front',
+    },
+  ],
+  duel_clash: [
+    {
+      frameIndex: 15,
+      action: 'duel_clash',
+      localFrame: 0,
+      headAnchor: { dx: 2, dy: 2 },
+      headView: 'side',
+    },
+    {
+      frameIndex: 16,
+      action: 'duel_clash',
+      localFrame: 1,
+      headAnchor: { dx: 3, dy: 1 },
+      headView: 'side',
+    },
+  ],
+};
+
 export const PITCH_SPRITE_ACTION_SPECS: Readonly<
   Record<PitchSpriteAction, PitchSpriteActionSpec>
 > = {
@@ -70,159 +257,88 @@ export const PITCH_SPRITE_ACTION_SPECS: Readonly<
     loop: true,
     baseHz: 2.2,
     durationSec: 0.9,
-    frames: [
-      {
-        frameIndex: 0,
-        action: 'idle',
-        localFrame: 0,
-        headAnchor: { dx: 0, dy: 0 },
-        headView: 'side',
-      },
-      {
-        frameIndex: 1,
-        action: 'idle',
-        localFrame: 1,
-        headAnchor: { dx: 0, dy: 1 },
-        headView: 'side',
-      },
-    ],
+    frames: BASE_POSE_FRAMES.idle,
   },
-  run: {
-    action: 'run',
+  jog: {
+    action: 'jog',
     startFrame: 2,
     frameCount: 4,
     loop: true,
-    baseHz: 9.8,
-    durationSec: 0.40,
-    frames: [
-      {
-        frameIndex: 2,
-        action: 'run',
-        localFrame: 0,
-        headAnchor: { dx: 2, dy: 0 },
-        headView: 'side',
-      },
-      {
-        frameIndex: 3,
-        action: 'run',
-        localFrame: 1,
-        headAnchor: { dx: 3, dy: 1 },
-        headView: 'side',
-      },
-      {
-        frameIndex: 4,
-        action: 'run',
-        localFrame: 2,
-        headAnchor: { dx: 2, dy: -1 },
-        headView: 'side',
-      },
-      {
-        frameIndex: 5,
-        action: 'run',
-        localFrame: 3,
-        headAnchor: { dx: 3, dy: 0 },
-        headView: 'side',
-      },
-    ],
+    baseHz: 6.2,
+    durationSec: 0.64,
+    frames: BASE_POSE_FRAMES.run,
   },
-  kick: {
-    action: 'kick',
+  sprint: {
+    action: 'sprint',
+    startFrame: 2,
+    frameCount: 4,
+    loop: true,
+    baseHz: 11.4,
+    durationSec: 0.35,
+    frames: BASE_POSE_FRAMES.run,
+  },
+  dribble_run: {
+    action: 'dribble_run',
+    startFrame: 2,
+    frameCount: 4,
+    loop: true,
+    baseHz: 8.8,
+    durationSec: 0.45,
+    frames: BASE_POSE_FRAMES.run,
+  },
+  shield_scan: {
+    action: 'shield_scan',
+    startFrame: 0,
+    frameCount: 2,
+    loop: true,
+    baseHz: 3.8,
+    durationSec: 0.52,
+    frames: BASE_POSE_FRAMES.idle,
+  },
+  jockey_defend: {
+    action: 'jockey_defend',
+    startFrame: 2,
+    frameCount: 2,
+    loop: true,
+    baseHz: 5.4,
+    durationSec: 0.37,
+    frames: BASE_POSE_FRAMES.run.slice(0, 2),
+  },
+  call_for_ball: {
+    action: 'call_for_ball',
+    startFrame: 14,
+    frameCount: 1,
+    loop: false,
+    baseHz: 0,
+    durationSec: 0.60,
+    frames: BASE_POSE_FRAMES.celebrate,
+  },
+  pass_kick: {
+    action: 'pass_kick',
     startFrame: 6,
     frameCount: 2,
     loop: false,
-    baseHz: 7.7,
-    durationSec: 0.26,
-    frames: [
-      {
-        frameIndex: 6,
-        action: 'kick',
-        localFrame: 0,
-        headAnchor: { dx: -1, dy: 0 },
-        headView: 'side',
-      },
-      {
-        frameIndex: 7,
-        action: 'kick',
-        localFrame: 1,
-        headAnchor: { dx: 2, dy: 1 },
-        headView: 'side',
-      },
-    ],
+    baseHz: 8.2,
+    durationSec: 0.24,
+    frames: BASE_POSE_FRAMES.kick,
   },
-  slide_tackle: {
-    action: 'slide_tackle',
-    startFrame: 8,
-    frameCount: 1,
+  power_kick: {
+    action: 'power_kick',
+    startFrame: 6,
+    frameCount: 2,
     loop: false,
-    baseHz: 0,
-    durationSec: 0.34,
-    frames: [
-      {
-        frameIndex: 8,
-        action: 'slide_tackle',
-        localFrame: 0,
-        headAnchor: { dx: -4, dy: 8 },
-        headView: 'side',
-      },
-    ],
-  },
-  header_jump: {
-    action: 'header_jump',
-    startFrame: 9,
-    frameCount: 1,
-    loop: false,
-    baseHz: 0,
-    durationSec: 0.38,
-    frames: [
-      {
-        frameIndex: 9,
-        action: 'header_jump',
-        localFrame: 0,
-        headAnchor: { dx: 2, dy: -2 },
-        headView: 'side',
-      },
-    ],
-  },
-  gk_dive: {
-    action: 'gk_dive',
-    startFrame: 10,
-    frameCount: 1,
-    loop: false,
-    baseHz: 0,
-    durationSec: 0.46,
-    frames: [
-      {
-        frameIndex: 10,
-        action: 'gk_dive',
-        localFrame: 0,
-        headAnchor: { dx: 4, dy: 8 },
-        headView: 'side',
-      },
-    ],
+    baseHz: 10.5,
+    durationSec: 0.30,
+    frames: BASE_POSE_FRAMES.kick,
   },
   skill_spin: {
     action: 'skill_spin',
     startFrame: 11,
     frameCount: 2,
-    loop: false,
-    baseHz: 4.8,
-    durationSec: 0.42,
-    frames: [
-      {
-        frameIndex: 11,
-        action: 'skill_spin',
-        localFrame: 0,
-        headAnchor: { dx: 0, dy: 0 },
-        headView: 'back',
-      },
-      {
-        frameIndex: 12,
-        action: 'skill_spin',
-        localFrame: 1,
-        headAnchor: { dx: 0, dy: -1 },
-        headView: 'front',
-      },
-    ],
+    loop: true,
+    baseHz: 5.2,
+    durationSec: 0.62,
+    frames: BASE_POSE_FRAMES.skill_spin,
   },
   skill_feint: {
     action: 'skill_feint',
@@ -230,33 +346,17 @@ export const PITCH_SPRITE_ACTION_SPECS: Readonly<
     frameCount: 1,
     loop: false,
     baseHz: 0,
-    durationSec: 0.36,
-    frames: [
-      {
-        frameIndex: 13,
-        action: 'skill_feint',
-        localFrame: 0,
-        headAnchor: { dx: 2, dy: 2 },
-        headView: 'side',
-      },
-    ],
+    durationSec: 0.56,
+    frames: BASE_POSE_FRAMES.skill_feint,
   },
-  celebrate: {
-    action: 'celebrate',
-    startFrame: 14,
-    frameCount: 1,
-    loop: false,
-    baseHz: 0,
-    durationSec: 1.5,
-    frames: [
-      {
-        frameIndex: 14,
-        action: 'celebrate',
-        localFrame: 0,
-        headAnchor: { dx: 0, dy: -2 },
-        headView: 'front',
-      },
-    ],
+  skill_stepover: {
+    action: 'skill_stepover',
+    startFrame: 2,
+    frameCount: 2,
+    loop: true,
+    baseHz: 10.8,
+    durationSec: 0.60,
+    frames: BASE_POSE_FRAMES.run.slice(0, 2),
   },
   duel_clash: {
     action: 'duel_clash',
@@ -265,27 +365,57 @@ export const PITCH_SPRITE_ACTION_SPECS: Readonly<
     loop: true,
     baseHz: 7.5,
     durationSec: 0.28,
-    frames: [
-      {
-        frameIndex: 15,
-        action: 'duel_clash',
-        localFrame: 0,
-        headAnchor: { dx: 2, dy: 2 },
-        headView: 'side',
-      },
-      {
-        frameIndex: 16,
-        action: 'duel_clash',
-        localFrame: 1,
-        headAnchor: { dx: 3, dy: 1 },
-        headView: 'side',
-      },
-    ],
+    frames: BASE_POSE_FRAMES.duel_clash,
+  },
+  slide_tackle: {
+    action: 'slide_tackle',
+    startFrame: 8,
+    frameCount: 1,
+    loop: false,
+    baseHz: 0,
+    durationSec: 0.34,
+    frames: BASE_POSE_FRAMES.slide_tackle,
+  },
+  header_jump: {
+    action: 'header_jump',
+    startFrame: 9,
+    frameCount: 1,
+    loop: false,
+    baseHz: 0,
+    durationSec: 0.38,
+    frames: BASE_POSE_FRAMES.header_jump,
+  },
+  gk_ready: {
+    action: 'gk_ready',
+    startFrame: 0,
+    frameCount: 2,
+    loop: true,
+    baseHz: 3.2,
+    durationSec: 0.62,
+    frames: BASE_POSE_FRAMES.idle,
+  },
+  gk_dive: {
+    action: 'gk_dive',
+    startFrame: 10,
+    frameCount: 1,
+    loop: false,
+    baseHz: 0,
+    durationSec: 0.46,
+    frames: BASE_POSE_FRAMES.gk_dive,
+  },
+  celebrate: {
+    action: 'celebrate',
+    startFrame: 14,
+    frameCount: 1,
+    loop: false,
+    baseHz: 0,
+    durationSec: 1.5,
+    frames: BASE_POSE_FRAMES.celebrate,
   },
 };
 
 export const PITCH_SPRITE_FRAMES: readonly PitchSpriteFrameSpec[] =
-  PITCH_SPRITE_ACTIONS.flatMap((action) => PITCH_SPRITE_ACTION_SPECS[action].frames);
+  BASE_STRIP_POSES.flatMap((pose) => BASE_POSE_FRAMES[pose]);
 
 // ============================================================================
 // 2. Kit Palette, Clash Guard & Deterministic Appearance Helpers
@@ -2172,7 +2302,7 @@ function flushGridCellToStrip(
   destX: number,
   destY: number,
   flipX: boolean,
-  action: PitchSpriteAction,
+  action: BaseStripPose,
 ): void {
   // Subtle crisp pixel ground shadow in rows 36..38
   const isAirborne = action === 'header_jump' || action === 'gk_dive';
@@ -2435,10 +2565,11 @@ export function resolveAgentSpriteFrame(
     };
   }
 
-  if (action === 'kick') {
+  if (action === 'pass_kick' || action === 'power_kick') {
     // One-shot backswing (f6) -> impact follow-through (f7)
     const effectiveHz = Math.min(spec.baseHz * speedMult, maxVisualHz);
-    const localFrame = timer < 0.16 ? 0 : 1;
+    const kickSplit = action === 'pass_kick' ? 0.12 : 0.16;
+    const localFrame = timer < kickSplit ? 0 : 1;
     const f = spec.frames[localFrame];
     return {
       action,
@@ -2451,16 +2582,31 @@ export function resolveAgentSpriteFrame(
     };
   }
 
+  const defaultSpeed =
+    action === 'sprint'
+      ? 0.18
+      : action === 'dribble_run'
+        ? 0.14
+        : action === 'jog'
+          ? 0.09
+          : action === 'jockey_defend'
+            ? 0.06
+            : 0;
   const moveSpeed =
     agent.vx !== undefined && agent.vy !== undefined
       ? Math.hypot(agent.vx, agent.vy)
-      : action === 'run'
-        ? 0.14
-        : 0;
-  // Matches pitchSkillBallPhysics.ts:2063 timer rate (`2.4 + postSpeed * 11`)
+      : defaultSpeed;
   const simTimerRate = moveSpeed > 0.025 ? 2.4 + moveSpeed * 11 : 1.0;
   const speedScale =
-    action === 'run' ? 0.64 + Math.min(0.84, moveSpeed * 3.6) : 1.0;
+    action === 'sprint'
+      ? 0.78 + Math.min(0.62, moveSpeed * 3.0)
+      : action === 'dribble_run'
+        ? 0.70 + Math.min(0.55, moveSpeed * 2.8)
+        : action === 'jog'
+          ? 0.62 + Math.min(0.45, moveSpeed * 2.4)
+          : action === 'jockey_defend'
+            ? 0.75 + Math.min(0.35, moveSpeed * 2.0)
+            : 1.0;
   const effectiveHz = Math.min(spec.baseHz * speedScale * speedMult, maxVisualHz);
   const framesPerTimerUnit = effectiveHz / Math.max(0.001, simTimerRate * speedMult);
   const localFrame = Math.floor(timer * framesPerTimerUnit) % spec.frameCount;
@@ -3210,8 +3356,8 @@ export function drawBakedPixelBall(
   const f =
     ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) %
     PITCH_BALL_FRAME_COUNT;
-  // ~1.42x larger than legacy ~5.6*pixelScale ball while staying strictly 1:1 isotropic
-  const drawSize = Math.max(6, Math.round(PITCH_BALL_CELL_SIZE * 0.68 * pixelScale * (1 + bz * 0.34)));
+  // Scaled for 960x624 11v11 world pitch while keeping 1:1 isotropic aspect
+  const drawSize = Math.max(6, Math.round(PITCH_BALL_CELL_SIZE * 0.92 * pixelScale * (1 + bz * 0.34)));
   const dx = Math.round(cx - drawSize * 0.5);
   const dy = Math.round(cy - drawSize * 0.5);
   ctx.imageSmoothingEnabled = false;
