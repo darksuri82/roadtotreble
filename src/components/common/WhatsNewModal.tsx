@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.29.0 ~ v12.33.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.30.0 ~ v12.34.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12330' | 'v12320' | 'v12310' | 'v12300' | 'v12290';
+type WhatsNewTabId = 'v12340' | 'v12330' | 'v12320' | 'v12310' | 'v12300';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12340', label: '손맛 2D 도트·실존 수염·보폭 싱크·16×16 공', badge: '12.34.0' },
   { id: 'v12330', label: '내 팀 표시·SD 얼굴/발리·50:50·실제 위치 세트피스', badge: '12.33.0' },
   { id: 'v12320', label: '킷 충돌 방지·접촉 선방/차단·세트피스·스로인', badge: '12.32.0' },
   { id: 'v12310', label: '52×52 SD 도트·실제 공 물리·햇살 경기장', badge: '12.31.0' },
   { id: 'v12300', label: '48×56 도트·모션/공 튐 근절·실명 배지', badge: '12.30.0' },
-  { id: 'v12290', label: '등신대 도트·18동작·경기장 조명', badge: '12.29.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12330');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12340');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,58 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12340' && (
+            <UpdateSheet
+              version="v12.34.0"
+              isLatest
+              headline="손으로 찍은 2D 도트 SD · 실존 선수 수염 · 보폭-속도 1:1 & 24Hz · 개인기 8종 박자 · 16×16 8프레임 축구공"
+              sections={[
+                {
+                  title: '2D 도트 SD 캐릭터 · 실존 선수 수염',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">손맛 2D 도트</strong>: 경기장 선수를 클럽하우스 캐릭터와 같은 결의 2D 도트로 새로 그렸습니다. 큰 머리(<code className="text-sky-300">18×16</code>)에 흰자·눈동자·반짝이 하이라이트가 또렷한 눈매 5종, 앞·옆·뒤에서 모두 구분되는 헤어 14종, 차가운 그림자·따뜻한 하이라이트 3톤 명암과 1px 외곽선으로 마감했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">실존 선수 수염</strong>: 살라·알리송·지루·라모스·벤제마는 풍성한 턱수염, 메시·브루노 페르난데스는 염소수염, 케인·로드리는 짧은 수염 자국으로 나오고, 손흥민·이강인·김민재·야말·벨링엄·홀란은 깔끔한 맨턱입니다(등록 <code className="text-amber-300">161</code>명). 만 20세 미만 선수는 수염이 없습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '보폭-속도 1:1 · 2배속 24Hz · 킥 스미어',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">미끄러지지 않는 발</strong>: 조깅·전력질주·드리블·수비 스텝의 걸음이 실제로 움직인 거리에 맞춰 넘어갑니다. 천천히 걸으면 천천히, 빨리 달리면 빨리 발을 딛고, 2배속은 최대 <code className="text-sky-300">24Hz</code>(4배속 <code className="text-sky-300">12Hz</code>)로 8프레임 달리기가 부드럽게 이어집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">킥 스미어</strong>: 패스·파워 킥·발리의 임팩트 직전 프레임에 발끝 궤적이 한 번 번져, 백스윙에서 팔로우스루까지 한 호흡으로 읽힙니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '개인기 8종 박자 · 16×16 축구공',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">개인기 박자</strong>: 8종 모두 <code className="text-sky-300">0.56~0.72초</code>로 맞췄습니다. 엘라스티코는 바깥으로 크게 밀었다 안쪽으로 꺾고, 스텝오버는 긴 넉온으로 치고 나가며, 넛메그는 가랑이 사이로 더 깊게, 솜브레로는 머리 위 <code className="text-amber-300">0.85</code>까지 띄웁니다. 속은 수비수는 <code className="text-amber-300">0.78초</code> 동안 반대로 쏠렸다가 흙먼지를 내며 멈춥니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">16×16 8프레임 공</strong>: 진한 외곽선·순백 바탕·검은 오각형이 8단계로 구르는 공을 정배율로 그립니다. 뜨면 최대 <code className="text-sky-300">1.38배</code>까지 커지고, 빠르게 날아갈 때는 뒤로 2~3단 잔상이 붙습니다. 50:50 경합에 들어갈 때 공이 순간 이동하던 현상도 없앴습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12330' && (
             <UpdateSheet
               version="v12.33.0"
-              isLatest
               headline="피날레 폴리싱 · 채도 기반 킷 충돌 & 내 팀 4중 표시 · SD 얼굴·수염·바운스·발리 · 정통 개인기 & 50:50 경합 · 실제 위치 세트피스 · 능력치가 결정하는 실행"
               sections={[
                 {
@@ -357,41 +405,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-amber-300">실명 역할 알약 배지 &amp; 2x 시청감 업그레이드</strong>: 암호 약어를 없애고 하단 실명 다크 알약(에이스 <code className="text-amber-300">★</code> / 역할 도트)과 역할 마이크로 이펙트를 배치했으며, <code className="text-emerald-300">2x</code> 배속 상한을 <code className="text-white">15Hz</code>로 높여 궤적·잔상까지 깔끔하게 감상할 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12290' && (
-            <UpdateSheet
-              version="v12.29.0"
-              headline="등신대 고퀄 픽셀 아트(44×52) · 18종 동작 전면 개별 애니메이션 · 실루엣 잔상 & 개인기 궤적 · 1280×624 경기장 멀티패스 조명"
-              sections={[
-                {
-                  title: '44×52 등신대 픽셀 · 18종 45프레임 전용 애니메이션 & 14×14 회전 공',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">3.2~3.5등신 44×52 &amp; 4톤 휴시프트 명암</strong>: 42° 좌상단 광원 휴시프트와 관절이 꺾이는 팔/다리·GK 패딩 장갑으로 재설계하고 1,775명 외형(<code className="text-sky-300">S/M/L</code>·6피부·14헤어·5눈매)을 완비했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">18종 전면 개별 45프레임(1980×104) · 실루엣 잔상 &amp; 개인기 궤적</strong>: 임시 공유 포즈를 제거해 조깅/전력질주/드리블/등지기 스캔/수비 조키/패스 요구/3단 슛/360° 스핀이 뚜렷이 구별되며, <code className="text-amber-300">14×14</code> 회전 축구공·통합 실루엣 잔상·<code className="text-sky-300">1x</code> 개인기 궤적 가이드를 적용했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '1280×624 경기장 멀티패스 조명 · Bayer 4×4 잔디 마모 & 2레이어 골대',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">Bayer 4×4 잔디 마모 &amp; 42° 방향성 그림자</strong>: 골문 앞/스팟/터치라인의 잔디 흙 마모, LED 보드·덕아웃·코너 플래그를 프리베이킹하고 접촉 AO + 42° 방향성 캐스트 그림자 + 공 높이 그림자를 통일 합성합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">2레이어 입체 골대 &amp; multiply/screen 조명탑</strong>: 뒷그물과 앞포스트 사이에 Y-Sorting 선수를 배치해 골문 안 가림을 자연스럽게 구현하고, 주간 햇빛/결승전 4코너 조명탑 파이프라인과 <code className="text-emerald-300">4x</code> 자동 경량화를 지원합니다.
                       </p>
                     </>
                   ),

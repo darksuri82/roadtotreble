@@ -1,4 +1,4 @@
-import { PLAYER_APPEARANCE_MAP } from '../data/appearances';
+import { PLAYER_APPEARANCE_MAP, PLAYER_BEARD_STYLE_MAP } from '../data/appearances';
 import {
   PLAYER_HAIR_COLOR_PALETTES,
   PLAYER_HEIGHT_PIXEL_METRICS,
@@ -7,6 +7,7 @@ import {
   type HairColorPalette,
   type HeightPixelMetrics,
   type PlayerAppearance,
+  type PlayerBeardStyleId,
   type PlayerEyeStyleId,
   type PlayerHairColorId,
   type PlayerHairStyleId,
@@ -28,6 +29,8 @@ export interface PlayerAppearanceVisualTokens {
   readonly heightMetrics: HeightPixelMetrics;
   readonly skin: SkinPalette;
   readonly hair: HairColorPalette;
+  /** v12.34 facial hair, always resolved ('none' when the appearance carries no beard). */
+  readonly beardStyle: PlayerBeardStyleId;
 }
 
 function hashSeed(input: string): number {
@@ -306,6 +309,50 @@ function resolveEyeStyleByProfile(code: string, h: number): PlayerEyeStyleId {
 }
 
 /**
+ * v12.34 deterministic facial hair for players without a curated look.
+ * Teenagers are always clean-shaven, 20-22 mostly so, and from 23 the odds follow region and age.
+ */
+function resolveFallbackBeardStyle(code: string, age: number, h: number): PlayerBeardStyleId {
+  if (age < 20) return 'none';
+  const roll = h % 100;
+  if (age <= 22) return roll < 14 ? 'stubble' : 'none';
+  // [stubble, goatee, full_beard] cumulative thresholds out of 100
+  let stubble = 30;
+  let goatee = 8;
+  let full = 10;
+  if (EAST_ASIA.has(code)) {
+    stubble = 6;
+    goatee = 1;
+    full = 0;
+  } else if (SOUTHEAST_ASIA.has(code)) {
+    stubble = 10;
+    goatee = 3;
+    full = 0;
+  } else if (NORTH_AFRICA_MIDDLE_EAST.has(code)) {
+    stubble = 30;
+    goatee = 12;
+    full = 24;
+  } else if (SOUTHERN_EUROPE.has(code) || SOUTHERN_CONE.has(code)) {
+    stubble = 34;
+    goatee = 8;
+    full = 16;
+  } else if (SUB_SAHARAN_CARIBBEAN.has(code)) {
+    stubble = 24;
+    goatee = 16;
+    full = 10;
+  } else if (NORDIC.has(code)) {
+    stubble = 28;
+    goatee = 4;
+    full = 8;
+  }
+  if (age >= 29 && full > 0) full += 6;
+  if (roll < full) return 'full_beard';
+  if (roll < full + goatee) return 'goatee';
+  if (roll < full + goatee + stubble) return 'stubble';
+  return 'none';
+}
+
+/**
  * Deterministic fallback appearance generator for non-curated players
  * (homegrown youth academy players, Phase 2 pending leagues, generated rotation players).
  * Same `player.id` always yields the exact same PlayerAppearance.
@@ -321,12 +368,17 @@ export function generateFallbackPlayerAppearance(
   const hHairColor = hashSeed(`${player.id}:hairColor:${code}`);
   const hHairStyle = hashSeed(`${player.id}:hairStyle:${code}`);
   const hEye = hashSeed(`${player.id}:eye:${code}`);
+  const hBeard = hashSeed(`${player.id}:beard:${code}`);
 
   const height = resolvePositionHeight(player, hHeight);
   const skin = resolveSkinToneByRegion(code, hSkin);
   const hairColor = resolveHairColorByProfile(code, skin, age, hHairColor);
   const hairStyle = resolveHairStyleByProfile(code, skin, age, hHairStyle);
   const eyeStyle = resolveEyeStyleByProfile(code, hEye);
+  // a documented real-player look always wins over the generated odds
+  const beardStyle = hasOwn(PLAYER_BEARD_STYLE_MAP, player.id)
+    ? PLAYER_BEARD_STYLE_MAP[player.id]
+    : resolveFallbackBeardStyle(code, age, hBeard);
 
   return {
     height,
@@ -334,24 +386,40 @@ export function generateFallbackPlayerAppearance(
     hairStyle,
     hairColor,
     eyeStyle,
+    beardStyle,
   };
+}
+
+function hasOwn(map: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(map, key);
 }
 
 /** Returns true if `playerId` has a hand-curated entry in `PLAYER_APPEARANCE_MAP`. */
 export function hasCuratedPlayerAppearance(playerId: string): boolean {
-  return Object.prototype.hasOwnProperty.call(PLAYER_APPEARANCE_MAP, playerId);
+  return hasOwn(PLAYER_APPEARANCE_MAP, playerId);
 }
+
+const CURATED_APPEARANCE_CACHE = new Map<string, PlayerAppearance>();
 
 /**
  * Resolves a player's unique appearance:
- * 1) Curated `PLAYER_APPEARANCE_MAP[player.id]`
- * 2) Deterministic nationality + position + id-hash fallback generator
+ * 1) Curated `PLAYER_APPEARANCE_MAP[player.id]`, with facial hair from `PLAYER_BEARD_STYLE_MAP`
+ *    (then the curated entry's own `beardStyle`, then 'none' - never a hash roll)
+ * 2) Deterministic nationality + position + age + id-hash fallback generator
  */
 export function resolvePlayerAppearance(
   player: AppearanceInputPlayer,
 ): PlayerAppearance {
   if (hasCuratedPlayerAppearance(player.id)) {
-    return PLAYER_APPEARANCE_MAP[player.id];
+    const cached = CURATED_APPEARANCE_CACHE.get(player.id);
+    if (cached) return cached;
+    const base = PLAYER_APPEARANCE_MAP[player.id];
+    const beardStyle: PlayerBeardStyleId = hasOwn(PLAYER_BEARD_STYLE_MAP, player.id)
+      ? PLAYER_BEARD_STYLE_MAP[player.id]
+      : (base.beardStyle ?? 'none');
+    const resolved: PlayerAppearance = { ...base, beardStyle };
+    CURATED_APPEARANCE_CACHE.set(player.id, resolved);
+    return resolved;
   }
   return generateFallbackPlayerAppearance(player);
 }
@@ -369,5 +437,6 @@ export function getPlayerAppearanceVisualTokens(
     heightMetrics: PLAYER_HEIGHT_PIXEL_METRICS[appearance.height],
     skin: PLAYER_SKIN_PALETTES[appearance.skin],
     hair: PLAYER_HAIR_COLOR_PALETTES[appearance.hairColor],
+    beardStyle: appearance.beardStyle ?? 'none',
   };
 }

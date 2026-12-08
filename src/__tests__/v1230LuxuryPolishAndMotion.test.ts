@@ -385,13 +385,13 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     }
   });
 
-  it('5. enhances 2x viewing polish (v12.31.0: 18Hz cap, skill guide, live stadium details) and preserves 1x:2x:4x determinism', () => {
+  it('5. enhances 2x viewing polish (v12.34.0: 24Hz cap, skill guide, live stadium details) and preserves 1x:2x:4x determinism', () => {
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       2,
     );
     expect(run2x.effectiveHz).toBeGreaterThan(12);
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(18);
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(24);
 
     const cam = createPitchCameraState(0.5, 0.5, 1, 'wide_tv');
     const proj = computeCameraProjection(cam, 960, 520);

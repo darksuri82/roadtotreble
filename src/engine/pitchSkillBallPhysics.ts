@@ -1,5 +1,6 @@
 import type { PlaystyleId } from '../types/player';
 import {
+  advanceLocomotionAnimPhase,
   computeAgentAnimTimerRate,
   type BallFlightType,
   type BallState,
@@ -23,7 +24,7 @@ export const GRASS_DRAG = 1.35;
 export const LOW_DRIVEN_GRASS_DRAG = 0.36;
 export const MAGNUS_LAT_COEFF = 0.25;
 export const MAGNUS_LIFT_COEFF = 0.075;
-export const BALL_RESTITUTION = 0.52;
+export const BALL_RESTITUTION = 0.5;
 export const MAX_SPIN_Z = 7.0;
 export const MAX_SPIN_Y = 5.0;
 export const MAX_AGENT_SPEED_BOOST = 1.32;
@@ -278,20 +279,22 @@ export function createEmptyOffBallIntentRecord(): Record<OffBallIntentId, number
  */
 /** Skill-move ball follow caps (normalized units/s) — choreography beats never teleport the ball. */
 export const SKILL_BALL_MAX_SPEED = 0.62;
+/** v12.34 a 50:50 ball closes on the two bodies at this speed at most (no 1-frame snap). */
+export const CONTESTED_BALL_MAX_SPEED = 0.9;
 export const SKILL_BALL_MAX_LIFT_SPEED = 6.4;
 /** v12.33 a shot struck with the ball above this height uses the volley strip. */
 export const VOLLEY_STRIKE_MIN_Z = 0.04;
 /** v12.33 skill-move choreography constants (ball offsets in pitch units). */
 export const CRUYFF_CHOP_BACK = 0.036;
 export const CRUYFF_CHOP_LATERAL = 0.038;
-export const ELASTICO_OUT_LATERAL = 0.028;
-export const ELASTICO_IN_LATERAL = 0.044;
+export const ELASTICO_OUT_LATERAL = 0.036;
+export const ELASTICO_IN_LATERAL = 0.052;
 export const PHANTOM_TOUCH_LATERAL = 0.022;
-export const NUTMEG_THROUGH_DEPTH = 0.062;
-export const SOMBRERO_PEAK_Z = 0.8;
-export const STEPOVER_KNOCK_ON = 0.048;
-/** v12.33 a beaten defender bites for ~1-2 steps, then brakes for the rest of the timer. */
-export const WRONG_FOOTED_TIMER_SEC = 0.68;
+export const NUTMEG_THROUGH_DEPTH = 0.068;
+export const SOMBRERO_PEAK_Z = 0.85;
+export const STEPOVER_KNOCK_ON = 0.055;
+/** v12.34 a beaten defender bites for ~2 steps the wrong way, then skids to a stop. */
+export const WRONG_FOOTED_TIMER_SEC = 0.78;
 export const WRONG_FOOTED_BRAKE_AT = 0.36;
 /** Tackle contact: within reach the defender cushions the ball, otherwise it deflects loose. */
 export const TACKLE_CUSHION_REACH = 0.03;
@@ -669,13 +672,13 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     maxDefenderDist: 0.095,
     preferredPlaystyles: ['playmaker_10', 'complete_forward', 'inverted_winger'],
     rarityWeight: 0.32,
-    duration: 0.76,
+    duration: 0.72,
     advanceX: 0.074,
     lateralDelta: 0.024,
     burstSpeedMult: 1.18,
     spritePose: 'skill_spin',
     fxCue: 'flick_arc',
-    ballLiftZ: 0.8,
+    ballLiftZ: 0.85,
     successBase: 0.52,
     personalCooldown: 12.0,
     teamCooldown: 5.0,
@@ -966,7 +969,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       poseForBeat = stage === 'exit' ? 'sprint' : 'dribble_run';
     }
   } else if (move.id === 'elastico') {
-    // Outside of the foot pushes OUT (-lat * 0.028), then the same foot snaps it back IN (+lat * 0.044)
+    // Outside of the foot pushes OUT (-lat * 0.036), then the same foot snaps it back IN (+lat * 0.052)
     const smoothP = p * p * (3 - 2 * p);
     actorTargetX = lerp(move.startX, move.endX, smoothP);
     actorTargetY = lerp(move.startY, move.endY, smoothP);
@@ -992,7 +995,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       poseForBeat = 'sprint';
     }
   } else if (move.id === 'stepover_burst') {
-    // Two full stepovers (6-frame strip twice) while the ball rolls, then a long knock-on (+0.048)
+    // Two full stepovers (6-frame strip twice) while the ball rolls, then a long knock-on (+0.055)
     if (stage === 'setup') {
       actorTargetX = lerp(move.startX, move.endX, s1 * 0.14);
       actorTargetY = lerp(move.startY, move.endY, s1 * 0.14);
@@ -1048,7 +1051,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       headingOverride = chopHeading;
     }
   } else if (move.id === 'nutmeg_poke') {
-    // The ball is poked straight through the defender's centre line (+0.062 beyond him) while the
+    // The ball is poked straight through the defender's centre line (+0.068 beyond him) while the
     // attacker loops wide around his hip to collect it on the far side
     const smoothP = p * p * (3 - 2 * p);
     const curveLat = move.allowDuringDirector ? 0 : Math.sin(p * Math.PI) * 0.04 * lat;
@@ -1072,7 +1075,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       poseForBeat = 'sprint';
     }
   } else if (move.id === 'sombrero_flick') {
-    // Ball scooped over the defender's head (peak z 0.80) while the player runs round to meet it
+    // Ball scooped over the defender's head (peak z 0.85) while the player runs round to meet it
     const smoothP = p * p * (3 - 2 * p);
     actorTargetX = lerp(move.startX, move.endX, smoothP);
     actorTargetY =
@@ -3170,8 +3173,13 @@ function stepContestedBallDuel(
   ball.prevX = ball.x;
   ball.prevY = ball.y;
   ball.prevZ = ball.z;
-  ball.x = lerp(rcv.x, riv.x, w);
-  ball.y = lerp(rcv.y, riv.y, w);
+  // v12.34: the ball is carried into the scrum at a real speed (never snapped between the bodies)
+  const jostleDx = lerp(rcv.x, riv.x, w) - ball.x;
+  const jostleDy = lerp(rcv.y, riv.y, w) - ball.y;
+  const jostleD = Math.hypot(jostleDx, jostleDy);
+  const jostleK = jostleD > CONTESTED_BALL_MAX_SPEED * dt ? (CONTESTED_BALL_MAX_SPEED * dt) / jostleD : 1;
+  ball.x += jostleDx * jostleK;
+  ball.y += jostleDy * jostleK;
   ball.z = duel.aerial ? Math.max(0.06, (duel.contestedBallZ ?? 0.12) * (1 - prog * 0.45)) : 0;
   ball.vx = (ball.x - ball.prevX) / Math.max(1e-4, dt);
   ball.vy = (ball.y - ball.prevY) / Math.max(1e-4, dt);
@@ -3648,6 +3656,8 @@ export function applyAgentSteering(params: {
   }
 
   agent.spriteAnimTimer += dt * computeAgentAnimTimerRate(agent.spriteAction, postSpeed);
+  // v12.34: the gait cycle follows the distance really covered this step (no skating)
+  agent.animPhase = advanceLocomotionAnimPhase(agent.animPhase, agent.spriteAction, postSpeed * dt, dt);
 
   if (agent.touchCooldown > 0) {
     agent.touchCooldown = Math.max(0, agent.touchCooldown - dt);

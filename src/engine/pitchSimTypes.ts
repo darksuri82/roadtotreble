@@ -236,6 +236,40 @@ export function computeAgentAnimTimerRate(
   return PITCH_ANIM_TIMER_RATES.default.base;
 }
 
+/**
+ * v12.34 stride sync: pitch units covered by one full 8-frame gait cycle (two steps). The gait
+ * phase advances by the distance really travelled, so feet never skate and a slow jog steps slowly.
+ */
+export const PITCH_STRIDE_LENGTHS = {
+  sprint: 0.08,
+  dribble_run: 0.072,
+  jog: 0.068,
+  jockey_defend: 0.05,
+} as const;
+/** Fastest gait cadence in cycles per sim second (8 frames x 3 = 24 frames / s at 1x). */
+export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 3;
+
+export function resolveLocomotionStrideLength(action: PitchSpriteAction): number {
+  if (action === 'sprint') return PITCH_STRIDE_LENGTHS.sprint;
+  if (action === 'dribble_run') return PITCH_STRIDE_LENGTHS.dribble_run;
+  if (action === 'jog') return PITCH_STRIDE_LENGTHS.jog;
+  if (action === 'jockey_defend') return PITCH_STRIDE_LENGTHS.jockey_defend;
+  return 0;
+}
+
+/** Gait phase (in cycles) after moving `stepDistance` pitch units in `dt` seconds. */
+export function advanceLocomotionAnimPhase(
+  phase: number,
+  action: PitchSpriteAction,
+  stepDistance: number,
+  dt: number,
+): number {
+  const stride = resolveLocomotionStrideLength(action);
+  if (stride <= 0 || !(stepDistance > 0)) return phase;
+  const advance = Math.min(stepDistance / stride, PITCH_STRIDE_MAX_CYCLES_PER_SEC * Math.max(0, dt));
+  return (phase + advance) % 4096;
+}
+
 export type CarrierDecisionPhase =
   | 'carry_space'
   | 'check_and_shield'
@@ -410,6 +444,8 @@ export interface PlayerAgentState {
   wrongFootedTimer: number;
   wrongFootedSign: -1 | 1;
   dribbleTouchPhase: number;
+  /** v12.34 distance-driven gait phase in cycles (see advanceLocomotionAnimPhase). */
+  animPhase: number;
   profile: PlayerAgentProfile;
 }
 

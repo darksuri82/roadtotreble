@@ -1,4 +1,5 @@
 import type { PlayerAppearance } from '../../types/appearance';
+import { PLAYER_BEARD_STYLE_MAP } from './beards';
 import { BUNDESLIGA_APPEARANCES } from './bundesliga';
 import { EPL_APPEARANCES } from './epl';
 import { LALIGA_APPEARANCES } from './laliga';
@@ -11,6 +12,7 @@ export {
   EPL_APPEARANCES,
   LALIGA_APPEARANCES,
   LIGUE1_APPEARANCES,
+  PLAYER_BEARD_STYLE_MAP,
   SERIEA_APPEARANCES,
   UCL_AND_LEGENDS_APPEARANCES,
 };

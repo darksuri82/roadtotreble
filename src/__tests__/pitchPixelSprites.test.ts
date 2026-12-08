@@ -740,8 +740,8 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
       { spriteAction: 'sprint', spriteAnimTimer: 0.5, facingRight: true, vx: 0.35, vy: 0 },
       4,
     );
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(18);
-    expect(run4x.effectiveHz).toBeLessThanOrEqual(10);
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(24);
+    expect(run4x.effectiveHz).toBeLessThanOrEqual(12);
 
     const mockFactory = createMockCanvasFactory();
     const cache = new PitchSpriteSheetCache({
@@ -898,7 +898,7 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     }
   });
 
-  it('8. Upgraded 14x14 4-frame rotating pixel football strip (56x14) & slide_tackle horizontal reach', () => {
+  it('8. v12.34 16x16 8-frame rolling pixel football strip (128x16) & slide_tackle horizontal reach', () => {
     const app = makePlayerAppearance('M', 2, 'two_block', 'black', 'normal');
     const sprintSpec = PITCH_SPRITE_ACTION_SPECS.sprint;
     const sprintHashes = new Set<number>();
@@ -930,31 +930,35 @@ describe('v12.31.0 52x52 2.2-Head SD 18-Action Pixel Sprites, 14x14 Ball & Unifi
     expect(slideBounds.maxX - slideBounds.minX).toBeGreaterThanOrEqual(24);
     expect(slideBounds.maxY).toBe(PITCH_SPRITE_FOOT_Y + 1);
 
-    // Prebaked 14x14 rotating classic pixel football (56x14 strip)
-    expect(PITCH_BALL_CELL_SIZE).toBe(14);
-    expect(PITCH_BALL_FRAME_COUNT).toBe(4);
-    expect(PITCH_BALL_STRIP_W).toBe(56);
-    expect(PITCH_BALL_STRIP_H).toBe(14);
+    // Prebaked 16x16 rolling classic pixel football (128x16 strip)
+    expect(PITCH_BALL_CELL_SIZE).toBe(16);
+    expect(PITCH_BALL_FRAME_COUNT).toBe(8);
+    expect(PITCH_BALL_STRIP_W).toBe(128);
+    expect(PITCH_BALL_STRIP_H).toBe(16);
 
     const ballFrames = bakePixelBallAllFrameGrids();
-    expect(ballFrames).toHaveLength(4);
+    expect(ballFrames).toHaveLength(8);
     const ballHashes = new Set<number>();
     for (const bf of ballFrames) {
       const bounds = computePixelGridBounds(bf);
-      expect(bounds.pixelCount).toBeGreaterThanOrEqual(110);
-      expect(bounds.outlineCount).toBeGreaterThanOrEqual(24);
+      expect(bounds.pixelCount).toBeGreaterThanOrEqual(190);
+      let ballOutline = 0;
+      for (let y = 0; y < bf.h; y += 1) {
+        for (let x = 0; x < bf.w; x += 1) if (bf.get(x, y) === '#141016') ballOutline += 1;
+      }
+      expect(ballOutline).toBeGreaterThanOrEqual(32);
       expect(bounds.minX).toBe(0);
-      expect(bounds.maxX).toBe(13);
+      expect(bounds.maxX).toBe(15);
       expect(bounds.minY).toBe(0);
-      expect(bounds.maxY).toBe(13);
+      expect(bounds.maxY).toBe(15);
       ballHashes.add(hashPixelGrid(bf));
     }
-    expect(ballHashes.size).toBe(4);
+    expect(ballHashes.size).toBe(8);
 
     const mockFactory = createMockCanvasFactory();
     const ballStrip = bakePixelBallStrip(mockFactory.createCanvas);
-    expect(mockFactory.created[0].width).toBe(56);
-    expect(mockFactory.created[0].height).toBe(14);
+    expect(mockFactory.created[0].width).toBe(128);
+    expect(mockFactory.created[0].height).toBe(16);
     expect(mockFactory.created[0].imageSmoothingEnabledHistory).toContain(false);
 
     const targetCanvas = mockFactory.createCanvas(160, 120);

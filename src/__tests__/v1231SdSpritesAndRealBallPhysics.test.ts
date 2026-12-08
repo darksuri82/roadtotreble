@@ -255,9 +255,9 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
     }
     expect(total).toBe(115);
 
-    // Capsule limbs, not 1-2px stick segments
+    // v12.34: tapered whole-pixel limbs, not 1-2px stick segments
     expect(pitchSdSpriteRigSrc).not.toContain('paintLimbSegment');
-    expect(pitchSdSpriteRigSrc).toContain('capsule');
+    expect(pitchSdSpriteRigSrc).toContain('drawTaperedPixelLimb');
   });
 
   it('2. every frame is one connected figure with a grounded sole on y=47 (+-1) unless the rig flags it airborne', () => {
@@ -421,7 +421,7 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
 
   it('9. passes: 0.026 foot reception, exponential ground easing, a far miss keeps rolling, a near miss opens a run-onto window, the first touch cushions', () => {
     expect(PASS_RECEPTION_RADIUS).toBe(0.026);
-    expect(BALL_RESTITUTION).toBe(0.52);
+    expect(BALL_RESTITUTION).toBe(0.5);
 
     // Exponential grass deceleration for ground passes, linear Bezier time for aerial balls
     expect(easeFlightProgress('ground_pass', 0)).toBeCloseTo(0, 6);
@@ -688,7 +688,7 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     expect(rebounds).toBeGreaterThanOrEqual(2);
   });
 
-  it('15. new field FX kinds are wired into the match view and skipped at 4x; 2x sprites run at <= 18Hz', () => {
+  it('15. new field FX kinds are wired into the match view and skipped at 4x; 2x sprites run at <= 24Hz', () => {
     for (const kind of ['puff_cloud', 'turf_spray', 'kick_arc', 'spin_arc', 'foot_ring', 'comet_tail'] as const) {
       expect(PITCH_FIELD_FX_KINDS).toContain(kind);
       expect(pitchMatch2dSrc).toContain(`'${kind}'`);
@@ -699,18 +699,18 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     expect(getAllSupportedPitchFxKinds()).toContain('spin_dust');
     expect(pitchMatch2dSrc).toContain('crowdExcitement');
 
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(18);
-    expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(10);
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(24);
+    expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(12);
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       2,
     );
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(18);
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(24);
     const run4x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       4,
     );
-    expect(run4x.effectiveHz).toBeLessThanOrEqual(10);
+    expect(run4x.effectiveHz).toBeLessThanOrEqual(12);
 
     // Guardrails preserved in the broadcast views
     for (const src of [pitchMatch2dSrc, liveMatchBroadcastSrc]) {

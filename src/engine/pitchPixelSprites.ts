@@ -23,6 +23,8 @@ import {
 } from './pitchSdSpriteRig';
 import {
   computeAgentAnimTimerRate,
+  PITCH_STRIDE_MAX_CYCLES_PER_SEC,
+  resolveLocomotionStrideLength,
   PITCH_FX_CUE_IDS,
   PITCH_SPRITE_ACTIONS,
   type ActiveSkillMoveState,
@@ -638,7 +640,7 @@ export interface PitchSpriteFrameBakeInput {
   readonly isGk: boolean;
   readonly playerId?: string;
   readonly kitShorts?: string;
-  /** v12.33 overrides for audits / visual sheets (default: derived from the player id). */
+  /** Overrides for audits / visual sheets (default: face from the player id, beard from the appearance). */
   readonly faceShape?: SdFaceShape;
   readonly beardStyle?: SdBeardStyle;
 }
@@ -652,12 +654,6 @@ export function resolveSdFaceShape(height: PlayerHeightTier, seed: string): SdFa
   const w =
     height === 'S' ? [0.5, 0.85] : height === 'M' ? [0.3, 0.75] : [0.15, 0.55];
   return r < w[0] ? 'oval_soft' : r < w[1] ? 'athletic' : 'strong_jaw';
-}
-
-/** v12.33 deterministic facial hair per player id (about half the squad is clean-shaven). */
-export function resolveSdBeardStyle(seed: string): SdBeardStyle {
-  const r = (hashString32(`beard:${seed}`) % 1000) / 1000;
-  return r < 0.52 ? 'none' : r < 0.72 ? 'stubble' : r < 0.84 ? 'goatee' : 'full_beard';
 }
 
 function resolveSdCharacterSpec(
@@ -678,7 +674,8 @@ function resolveSdCharacterSpec(
     eyeStyle: input.appearance.eyeStyle,
     palette: buildSdPaintPalette(tokens, kit),
     faceShape: input.faceShape ?? resolveSdFaceShape(input.appearance.height, seed),
-    beardStyle: input.beardStyle ?? resolveSdBeardStyle(seed),
+    // v12.34: facial hair comes from the player's appearance (real-player DB), never a sprite hash
+    beardStyle: input.beardStyle ?? tokens.beardStyle,
   };
 }
 
@@ -1023,9 +1020,23 @@ export interface ResolvedAgentSpriteFrame {
   readonly effectiveHz: number;
 }
 
-/** Visual frame-rate ceilings: 1x/2x 18Hz, 4x 10Hz. */
-export const PITCH_SPRITE_MAX_HZ_NORMAL = 18;
-export const PITCH_SPRITE_MAX_HZ_FAST = 10;
+/** Visual frame-rate ceilings: 1x / 2x 24Hz (silky 8-frame cycles), 4x 12Hz (light). */
+export const PITCH_SPRITE_MAX_HZ_NORMAL = 24;
+export const PITCH_SPRITE_MAX_HZ_FAST = 12;
+/**
+ * v12.34 gait cycles shown per distance-driven cycle at each playback speed. The scale is a constant
+ * per speed, so a frame only ever advances with the distance covered: 1x plays every stride, 2x and
+ * 4x thin the cadence so the top running speed lands exactly on the 24Hz / 12Hz ceiling.
+ */
+export const PITCH_LOCOMOTION_PHASE_SCALE: Readonly<Record<1 | 2 | 4, number>> = {
+  1: 1,
+  2: 0.5,
+  4: 0.125,
+};
+
+export function isDistanceSyncedLocomotion(action: PitchSpriteAction): boolean {
+  return action === 'jog' || action === 'sprint' || action === 'dribble_run' || action === 'jockey_defend';
+}
 
 function frameResult(
   action: PitchSpriteAction,
@@ -1064,6 +1075,8 @@ export function resolveAgentSpriteFrame(
     readonly vx?: number;
     readonly vy?: number;
     readonly dribbleTouchPhase?: number;
+    /** v12.34 distance-driven gait phase (cycles); when present it drives every locomotion loop. */
+    readonly animPhase?: number;
   },
   speedMult: 1 | 2 | 4 = 1,
   activeSkillMove?: Pick<ActiveSkillMoveState, 'spinPhase' | 'stage' | 'progress'> | null,
@@ -1135,6 +1148,16 @@ export function resolveAgentSpriteFrame(
             ? 0.75 + Math.min(0.35, moveSpeed * 2.0)
             : 1.0;
   const effectiveHz = Math.min(spec.baseHz * speedScale * speedMult, maxVisualHz);
+
+  // v12.34 stride sync: the gait frame is a pure function of the distance travelled
+  if (agent.animPhase !== undefined && isDistanceSyncedLocomotion(action)) {
+    const scale = PITCH_LOCOMOTION_PHASE_SCALE[speedMult];
+    const cycle = (((agent.animPhase * scale) % 1) + 1) % 1;
+    const stride = resolveLocomotionStrideLength(action);
+    const cyclesPerSec = Math.min(PITCH_STRIDE_MAX_CYCLES_PER_SEC, stride > 0 ? moveSpeed / stride : 0);
+    const strideHz = Math.min(cyclesPerSec * spec.frameCount * speedMult * scale, maxVisualHz);
+    return frameResult(action, Math.floor(cycle * spec.frameCount) % spec.frameCount, row, strideHz);
+  }
 
   // Dribble run: frame 0 is the touch contact, synced to the physics touch phase at 1x / 2x
   if (action === 'dribble_run' && speedMult !== 4 && agent.dribbleTouchPhase !== undefined) {
@@ -2200,13 +2223,20 @@ export function getAllSupportedPitchFxKinds(): readonly PitchFxKind[] {
 }
 
 // ============================================================================
-// 10. Prebaked 14x14 Rotating 4-Tone Hue-Shifted Football (56x14 4-Frame Strip)
+// 10. Prebaked 16x16 High-Contrast Rolling Football (128x16 8-Frame Strip)
 // ============================================================================
 
-export const PITCH_BALL_CELL_SIZE = 14;
-export const PITCH_BALL_FRAME_COUNT = 4;
-export const PITCH_BALL_STRIP_W = PITCH_BALL_CELL_SIZE * PITCH_BALL_FRAME_COUNT; // 56
-export const PITCH_BALL_STRIP_H = PITCH_BALL_CELL_SIZE; // 14
+export const PITCH_BALL_CELL_SIZE = 16;
+export const PITCH_BALL_FRAME_COUNT = 8;
+export const PITCH_BALL_STRIP_W = PITCH_BALL_CELL_SIZE * PITCH_BALL_FRAME_COUNT; // 128
+export const PITCH_BALL_STRIP_H = PITCH_BALL_CELL_SIZE; // 16
+/** v12.34: the ball keeps its own near-black outline so it never melts into kits or turf. */
+export const PITCH_BALL_OUTLINE = '#141016';
+/** v12.34: height above which the ball reads as airborne (sprite grows, shadow detaches). */
+export const PITCH_BALL_AIRBORNE_Z = 0.04;
+export const PITCH_BALL_AIR_SCALE_MAX = 1.38;
+/** v12.34: ball speed (pitch units / s) above which a short motion streak trails the ball. */
+export const PITCH_BALL_STREAK_MIN_SPEED = 0.32;
 
 export interface BakedPixelBallStrip {
   readonly canvas: PitchSpriteStripCanvas | null;
@@ -2214,88 +2244,101 @@ export interface BakedPixelBallStrip {
   readonly dispose: () => void;
 }
 
+/** 14-row disc spans of the ball body inside the 16x16 cell (row 1..14). */
+const BALL_DISC_SPANS: readonly (readonly [number, number])[] = [
+  [5, 10], [3, 12], [2, 13], [2, 13], [1, 14], [1, 14], [1, 14],
+  [1, 14], [1, 14], [1, 14], [2, 13], [2, 13], [3, 12], [5, 10],
+];
+
+/** Pentagon panel centres of a classic 32-panel ball (unit vectors, x right / y down / z to camera). */
+const BALL_PANEL_CENTRES: readonly (readonly [number, number, number])[] = (() => {
+  const phi = (1 + Math.sqrt(5)) / 2;
+  const raw: [number, number, number][] = [];
+  for (const a of [-1, 1]) {
+    for (const b of [-phi, phi]) {
+      raw.push([0, a, b], [a, b, 0], [b, 0, a]);
+    }
+  }
+  const n = Math.hypot(1, phi);
+  // tilt the lattice a little so no panel sits dead centre on frame 0
+  const tilt = 0.42;
+  const c = Math.cos(tilt);
+  const sn = Math.sin(tilt);
+  return raw.map(([x, y, z]) => {
+    const ux = x / n;
+    const uy = y / n;
+    const uz = z / n;
+    return [ux * c - uy * sn, ux * sn + uy * c, uz] as const;
+  });
+})();
+
+/**
+ * One frame of the rolling ball: white body, dark pentagons that travel across the face, a cool
+ * lower-right crescent and a 2px top-left glint. Eight frames make one full forward roll.
+ */
 export function bakePixelBallFrameGrid(frameIndex: number): PixelGrid {
   const f =
     ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) %
     PITCH_BALL_FRAME_COUNT;
   const g = new PixelGrid(PITCH_BALL_CELL_SIZE, PITCH_BALL_CELL_SIZE);
-
-  // 12x12 sphere core on [1..12] leaving 1px #141016 outline on [0..13]
-  const rimHighlight = '#fffdf2';
-  const base = '#f8fafc';
-  const coolMid = '#c7d2e4';
-  const coolDeep = '#8b9bb8';
-  const panel = '#1c2033';
-  const seam = '#4e5d78';
-
-  g.span(1, 5, 8, base);
-  g.span(2, 3, 10, base);
-  g.span(3, 2, 11, base);
-  g.span(4, 2, 11, base);
-  for (let y = 5; y <= 8; y += 1) {
-    g.span(y, 1, 12, base);
+  const base = '#ffffff';
+  const coolMid = '#c9d4e8';
+  const coolDeep = '#8f9dbd';
+  const panel = '#1b1d2e';
+  const panelShade = '#12131d';
+  // roll about the screen-up axis: panels slide left -> right across the face
+  const angle = (f / PITCH_BALL_FRAME_COUNT) * Math.PI * 2;
+  const ca = Math.cos(angle);
+  const sa = Math.sin(angle);
+  const R = 7;
+  for (let row = 0; row < BALL_DISC_SPANS.length; row += 1) {
+    const y = row + 1;
+    const [x0, x1] = BALL_DISC_SPANS[row];
+    for (let x = x0; x <= x1; x += 1) {
+      const nx = (x - 7.5) / R;
+      const ny = (y - 7.5) / R;
+      const d2 = nx * nx + ny * ny;
+      const nz = Math.sqrt(Math.max(0, 1 - d2));
+      // un-rotate the surface point back into ball space
+      const bx = nx * ca - nz * sa;
+      const bz = nx * sa + nz * ca;
+      let best = -1;
+      for (let k = 0; k < BALL_PANEL_CENTRES.length; k += 1) {
+        const pc = BALL_PANEL_CENTRES[k];
+        const dot = bx * pc[0] + ny * pc[1] + bz * pc[2];
+        if (dot > best) best = dot;
+      }
+      const shade = nx * 0.62 + ny * 0.78; // lower-right faces away from the light
+      const rim = d2 > 0.66;
+      let colour: string;
+      if (best > 0.925) colour = shade > 0.42 ? panelShade : panel;
+      else if (shade > 0.78 && rim) colour = coolDeep;
+      else if (shade > 0.5) colour = coolMid;
+      else colour = base;
+      g.set(x, y, colour);
+    }
   }
-  g.span(9, 2, 11, base);
-  g.span(10, 2, 11, coolMid);
-  g.span(11, 3, 10, coolMid);
-  g.span(12, 5, 8, coolDeep);
-
-  // 42° top-left warm rim highlight & lower-right cool crescent shading
-  g.span(2, 4, 6, rimHighlight);
-  g.span(3, 3, 5, rimHighlight);
-  g.span(8, 10, 12, coolMid);
-  g.span(9, 9, 11, coolMid);
-  g.span(10, 9, 11, coolDeep);
-  g.span(11, 7, 10, coolDeep);
-
-  // Rotating pentagon panels across 4 crisp phases
-  if (f === 0) {
-    g.fillRect(5, 5, 3, 2, panel);
-    g.set(6, 7, panel);
-    g.set(4, 6, seam);
-    g.set(8, 6, seam);
-    g.set(9, 3, panel);
-    g.set(10, 4, panel);
-    g.set(2, 8, panel);
-    g.set(3, 9, seam);
-    g.span(10, 6, 8, panel);
-  } else if (f === 1) {
-    g.fillRect(7, 5, 3, 2, panel);
-    g.set(8, 7, panel);
-    g.set(6, 6, seam);
-    g.set(10, 6, seam);
-    g.set(3, 3, panel);
-    g.set(2, 4, panel);
-    g.set(9, 9, panel);
-    g.set(10, 8, seam);
-    g.span(10, 4, 6, panel);
-  } else if (f === 2) {
-    g.span(2, 5, 7, panel);
-    g.span(3, 5, 8, panel);
-    g.span(4, 6, 7, seam);
-    g.fillRect(2, 6, 2, 2, panel);
-    g.fillRect(10, 6, 2, 2, panel);
-    g.set(9, 7, seam);
-    g.span(10, 5, 7, panel);
-    g.span(11, 6, 7, panel);
-  } else {
-    g.fillRect(5, 7, 3, 2, panel);
-    g.span(9, 5, 7, panel);
-    g.set(4, 8, seam);
-    g.set(8, 8, seam);
-    g.span(1, 5, 7, panel);
-    g.set(6, 2, seam);
-    g.fillRect(2, 4, 2, 2, panel);
-    g.fillRect(10, 4, 2, 2, panel);
-  }
-
-  // Crisp top-left specular highlight preserved cleanly on top
-  g.set(4, 2, '#ffffff');
-  g.set(3, 3, '#ffffff');
+  // crisp top-left glint always on top of the pattern
   g.set(4, 3, '#ffffff');
+  g.set(5, 3, '#ffffff');
+  g.set(4, 4, '#ffffff');
 
-  g.applyOuterOutline(PITCH_SPRITE_OUTLINE);
+  g.applyOuterOutline(PITCH_BALL_OUTLINE);
   return g;
+}
+
+/** v12.34 sprite scale of the ball at height `bz`: exactly 1.0 on the turf, up to 1.38x in the air. */
+export function resolvePixelBallAirScale(bz: number): number {
+  if (!(bz > PITCH_BALL_AIRBORNE_Z)) return 1;
+  const t = Math.min(1, (bz - PITCH_BALL_AIRBORNE_Z) / 1.1);
+  return 1 + (PITCH_BALL_AIR_SCALE_MAX - 1) * t;
+}
+
+/** v12.34: number of trailing streak steps (0, 2 or 3) for a ball moving at `speed` units / s. */
+export function resolvePixelBallStreakSteps(vx: number, vy: number): number {
+  const speed = Math.hypot(vx, vy);
+  if (!(speed > PITCH_BALL_STREAK_MIN_SPEED)) return 0;
+  return speed > 0.62 ? 3 : 2;
 }
 
 export function bakePixelBallAllFrameGrids(): PixelGrid[] {
@@ -2355,10 +2398,10 @@ export function drawBakedPixelBall(
   const f =
     ((Math.floor(frameIndex) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) %
     PITCH_BALL_FRAME_COUNT;
-  // Scaled for 1280x624 11v11 world pitch while keeping 1:1 isotropic aspect
+  // v12.34: 16x16 art at 1.0 scale on the turf, growing to 1.38x at the top of a lofted flight
   const drawSize = Math.max(
-    7,
-    Math.round(PITCH_BALL_CELL_SIZE * 0.84 * pixelScale * (1 + bz * 0.34)),
+    8,
+    Math.round(PITCH_BALL_CELL_SIZE * pixelScale * resolvePixelBallAirScale(bz)),
   );
   const dx = Math.round(cx - drawSize * 0.5);
   const dy = Math.round(cy - drawSize * 0.5);

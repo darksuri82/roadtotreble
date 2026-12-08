@@ -48,12 +48,18 @@ export const PLAYER_EYE_STYLE_IDS = [
 ] as const;
 export type PlayerEyeStyleId = (typeof PLAYER_EYE_STYLE_IDS)[number];
 
+/** v12.34: facial hair, drawn on top of the face in every view. */
+export const PLAYER_BEARD_STYLE_IDS = ['none', 'stubble', 'goatee', 'full_beard'] as const;
+export type PlayerBeardStyleId = (typeof PLAYER_BEARD_STYLE_IDS)[number];
+
 export interface PlayerAppearance {
   readonly height: PlayerHeightTier;
   readonly skin: PlayerSkinTone;
   readonly hairStyle: PlayerHairStyleId;
   readonly hairColor: PlayerHairColorId;
   readonly eyeStyle: PlayerEyeStyleId;
+  /** v12.34 optional facial hair; absent means the resolver decides (curated map, then 'none'). */
+  readonly beardStyle?: PlayerBeardStyleId;
 }
 
 export function makePlayerAppearance(
@@ -62,8 +68,10 @@ export function makePlayerAppearance(
   hairStyle: PlayerHairStyleId,
   hairColor: PlayerHairColorId,
   eyeStyle: PlayerEyeStyleId,
+  beardStyle?: PlayerBeardStyleId,
 ): PlayerAppearance {
-  return { height, skin, hairStyle, hairColor, eyeStyle };
+  if (beardStyle === undefined) return { height, skin, hairStyle, hairColor, eyeStyle };
+  return { height, skin, hairStyle, hairColor, eyeStyle, beardStyle };
 }
 
 export const PLAYER_HEIGHT_SCALE: Readonly<Record<PlayerHeightTier, number>> = {

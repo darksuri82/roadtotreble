@@ -5,6 +5,34 @@
 
 ---
 
+## v12.34.0 — 수작업 2D 도트 SD 전면 재작성 · 실존 선수 수염 고증 DB · 거리 비례 8프레임 러닝(24Hz) & 스미어 · 개인기 8종 비거리/리액션 확대 · `16×16` 8프레임 공
+
+> 롤백: 로컬 백업 브랜치 `backup-before-v1234` (`ce608dc`, `v12.33.0`) · `52×52` SD(`cx 26`, `footY 47`, `#1e1a26`, 단일 연결 성분) · `1280×624` 경기장 · `speedBoost <= 1.32` · 접촉 기반 선방/블록 · 세트피스 · 능력치 실행 · `1x:2x:4x` 결정론 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · `v1143Pitch2dGoalSync` · `clubhouseCharacterSprites.ts` 미수정 · `Math.random` 미사용 · `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx`에 `backdrop-blur`/`zoom:` 0건
+
+- **0. 오픈소스 스킬 리서치 (`.agent/skills/`)**: GitHub에서 실제 `SKILL.md`를 직접 읽고 라이선스·내용을 검증.
+  - **설치**: `Gamezxz/pixel-art-studio` @ `f8c2466` (MIT) → `.agent/skills/pixel-art-studio/`(`SKILL.md` · `references/` · `scripts/` · `LICENSE` 원본 그대로, 출처는 `SOURCE.md`). 동봉 Python 스크립트는 오프라인 참고용이며 게임·테스트·CI에서 실행하지 않음.
+  - **검토만(미설치)**: `xikhar/pixelcore` @ `d6ed15e` (MIT, WebGL2 엔진이라 원칙만 채택), `gamedev-skills/awesome-gamedev-agent-skills`의 `game-feel`(이미 `.agents/skills/game-feel/`에 동일본 존재).
+  - 채택 원칙(실루엣 우선 · 2~3px 클러스터 · 색조 이동 3톤 · 필로우 셰이딩/밴딩 금지 · 정수 픽셀 모션 · 보폭 = 이동 거리 · 2차 파츠 지연 · 예비 → 스미어 → 팔로스루)을 `pixel-2d-football-sim/SKILL.md` 6장으로 통합.
+- **1. 실존 선수 수염 고증 DB (`types/appearance.ts`, `data/appearances/beards.ts`, `playerAppearanceEngine.ts`)**:
+  - `PLAYER_BEARD_STYLE_IDS = ['none','stubble','goatee','full_beard']` · `PlayerBeardStyleId` · `PlayerAppearance.beardStyle?` · `makePlayerAppearance` 선택적 6번째 인자(5인자 호출은 기존과 동일한 5키 객체) · `PlayerAppearanceVisualTokens.beardStyle` 항상 해석.
+  - `PLAYER_BEARD_STYLE_MAP` **161명**(풀비어드 36 · 고티 9 · 스터블 83 · 민낯 33) — 전부 `ALL_PLAYERS`/`uclTeams.json`에 실재하는 ID만. 큐레이션 선수는 `맵 → 큐레이션 beardStyle → 'none'`(해시 미사용), 해석 결과는 캐시로 동일 참조 유지.
+  - 생성 선수 폴백 `resolveFallbackBeardStyle`: `age < 20` 항상 민낯, 20~22세는 드물게 스터블만, 23세 이상은 지역·나이 결정론(29세 이상은 풀비어드 가중, 해당 지역 풀비어드 확률이 0이면 유지).
+  - DB에 없는 선수(가투소 · 비달 · 나초 · 파티 · 귄도안 · 테오 에르난데스 · 데파이 · 레앙 · 즐라탄)는 ID를 지어내지 않고 제외.
+- **2. 수작업 2D 도트 SD (`pitchSdSpriteRig.ts` 전면 재작성)**: 3D 구/캡슐 Z-버퍼 투영과 `applySelectiveContour` 폐기.
+  - 정수 관절 FK 스켈레톤 + `SdLayerBuffer` 화가 알고리즘(먼 팔다리 → 몸통 → 가까운 다리 → 머리 → 머리카락 → 가까운 팔), `drawTaperedPixelLimb`, 겹침 한 톤 접촉 음영(`castLayerShadows`), 외곽선은 `applyOuterOutline` 1px 한 번.
+  - 색조 이동 3톤 램프(그림자 = 차가운 청보라, 하이라이트 = 따뜻한 크림), 좌상단 단일 광원.
+  - 5방향 머리 스팬 테이블(약 18px), `SD_EYE_BITMAPS` 5종(흰자 · 동공 · 순백 캐치라이트), 수염 4종 × 전 방향(`BEARD_ROWS`), 헤어 14종 방향별 실루엣(`HAIR_DEFS`) + 긴 머리 1px 지연, 킷 디테일(깃 · 소매 끝동 · 가슴 엠블럼 · 등번호 · 반바지 밑단 음영 · 양말 띠 · 축구화 코 하이라이트), S/M/L 체급.
+  - 점프 프레임 체급별 헤드룸(`L 1 / M 2 / S 3`행)으로 `L < M < S` 높이 순서 유지. 20종 115프레임 · 스트립 `5980×104` 규격 그대로.
+- **3. 거리 비례 모션 · 스미어 (`pitchSimTypes.ts`, `pitchSkillBallPhysics.ts`, `pitchPixelSprites.ts`)**:
+  - `animPhase`(사이클) = `advanceLocomotionAnimPhase(phase, action, stepDistance, dt)` — `PITCH_STRIDE_LENGTHS`(전력질주 `0.080` · 드리블 `0.072` · 조깅 `0.068` · 자키 `0.050`), 상한 `PITCH_STRIDE_MAX_CYCLES_PER_SEC 3`. 조깅/전력질주/드리블/자키 수비 8프레임이 실제 이동 거리에 맞물려 문워크 제거.
+  - 프레임 상한 `PITCH_SPRITE_MAX_HZ_NORMAL 24`(1x·2x) · `PITCH_SPRITE_MAX_HZ_FAST 12`(4x), 배속별 고정 `PITCH_LOCOMOTION_PHASE_SCALE`(`1 / 0.5 / 0.125`)로 프레임 건너뜀 없음.
+  - 스미어: `pass_kick#2` · `power_kick#3` · `volley_kick#2` 임팩트 프레임(`SdPose.smear`). `call_for_ball` 팔 흔들기 확대.
+- **4. 개인기 8종 (`pitchSkillBallPhysics.ts`, `PitchMatch2D.tsx`)**: 지속 `0.56~0.72s`. 엘라스티코 바깥 `0.036` → 안 `0.052`, 스텝오버 마무리 치고 나가기 `STEPOVER_KNOCK_ON 0.055`, 넛메그 `NUTMEG_THROUGH_DEPTH 0.068` + `nutmeg_flash`, 사포 `SOMBRERO_PEAK_Z 0.85`(`0.72s`) + `flick_arc`. 속은 수비수 `WRONG_FOOTED_TIMER_SEC 0.78` + `skid_mark` · `dust_burst`.
+- **5. 공 (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`, `pitchSkillBallPhysics.ts`)**: `16×16` 8프레임(스트립 `128×16`, 외곽선 `#141016` · 순백 바탕 · 짙은 오각형), 스케일 `1.0`. 공중(`z > 0.04`) `1.0~1.38x`(`resolvePixelBallAirScale`), 속도 `> 0.32`에서 2~3단 잔상(`resolvePixelBallStreakSteps`). `BALL_RESTITUTION 0.50`. 50:50 경합 시작 순간 공이 튀던 현상을 `CONTESTED_BALL_MAX_SPEED 0.9` 속도 상한으로 제거 → 1프레임 이동 `0.025` 초과 0건.
+- **6. 테스트·문서**: `v1234HandcraftedSdArtAndBeardDb.test.ts` 신설(18건 — 수염 DB 무결성·고증 선수·큐레이션 비해시·폴백 나이 규칙·5인자 호환, 리그 소스 가드, 115프레임 4-연결/고유/발바닥, S/M/L 순서, 눈·수염·헤어·색상 해시 고유, 스미어·바운스, `animPhase`, 24/12Hz, 개인기 상수·안무 시뮬레이션, 공 스프라이트·공중 스케일·잔상, 오픈 플레이 점프 0·바운스, 가드레일, 릴리스). 기존 테스트 갱신(`v1230`/`v1231`/`v1233`/`pitchPixelSprites`). `npm run lint` 0 errors · `npm run build` 통과 · `npm run test` **131 파일 / 753 테스트** 통과. `patchNotes.ts` · `WhatsNewModal.tsx`(5탭 `v12.30.0 ~ v12.34.0`, `v12290` 정리) · `SystemGuideModal.tsx` · `PROJECT_HANDOFF.md` · `SKILL.md` 동기화.
+
+---
+
 ## v12.33.0 — 피날레 폴리싱: 채도 기반 킷 충돌 & 내 팀 4중 표시 · SD 얼굴/수염/바운스 & 발리 킥(20종 115프레임) · 정통 개인기 · 스루패스 링 & 50:50 경합 · 슈팅 임팩트 · 실제 위치 세트피스 · 능력치가 결정하는 실행
 
 > 롤백 태그 `stable-before-v1233-final-polish` (`792be0a`, `v12.32.0`) + 로컬 백업 브랜치 `backup-before-v1233` — 로컬 생성 · `52×52` SD(`cx 26`, `footY 47`, `#1e1a26`, 단일 연결 성분) · `1280×624` 경기장/3D 다이아몬드 골망/라이브 관중·깃발 · `speedBoost <= 1.32` · 실명 역할 배지 · 접촉 기반 선방/블록 · `1x:2x:4x` 결정론 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · `v1143Pitch2dGoalSync` · `clubhouseCharacterSprites.ts` 미수정 · `Math.random` 미사용 · `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx`에 `backdrop-blur`/`zoom:` 0건

@@ -7,13 +7,16 @@ import { PixelGrid } from './clubhouseCharacterSprites';
 import type { PitchSpriteAction } from './pitchSimTypes';
 
 // ============================================================================
-// v12.31.0 — 52x52 Golden-Balance 2.2-Head SD Pitch Rig
+// v12.34.0 — 52x52 2.2-Head SD Pitch Rig, hand-crafted 2D pixel clusters
 // ----------------------------------------------------------------------------
-// 3D-lite forward-kinematics skeleton (pelvis -> spine -> neck -> head,
-// shoulder -> elbow -> hand, hip -> knee -> ankle -> boot) projected with a
-// body yaw (8-direction capable), rasterised into a per-pixel z-buffer with
-// rounded capsule limbs, a sphere-mapped head (14 hair styles x 5 eye styles),
-// 3-tone cel shading, selective inner contours and a single 1px outer outline.
+// A small pose skeleton (pelvis -> spine -> neck -> head, shoulder -> elbow ->
+// hand, hip -> knee -> ankle -> boot, 8 body directions) only places integer
+// joints. Everything visible is drawn as flat 2D pixel art in painter's order:
+// far arm -> far leg -> shorts / shirt -> near leg -> neck -> head -> beard ->
+// eyes -> hair -> near arm. Heads are authored span tables (5 views, 5 eye
+// bitmaps, 14 hairstyles, 4 beards), limbs are tapered whole-pixel spans, tones
+// are 3-step hue-shifted cel shading and the figure closes with one 1px outline.
+// The art direction follows clubhouseCharacterSprites.ts (same PixelGrid).
 // ============================================================================
 
 export const SD_SPRITE_CELL = 52;
@@ -22,18 +25,7 @@ export const SD_SPRITE_FOOT_Y = 47;
 export const SD_SPRITE_OUTLINE = '#1e1a26';
 
 const DEG = Math.PI / 180;
-const BUF_W = SD_SPRITE_CELL;
-const BUF_H = 96;
 const BUF_BASE_Y = 58; // pelvis row inside the working buffer before grounding
-
-// Light from top-left-front (screen space: x right, y down, z toward viewer)
-const LIGHT = (() => {
-  const lx = -0.55;
-  const ly = -0.7;
-  const lz = 0.45;
-  const n = Math.hypot(lx, ly, lz);
-  return { x: lx / n, y: ly / n, z: lz / n };
-})();
 
 // ----------------------------------------------------------------------------
 // Pose description
@@ -87,6 +79,13 @@ export interface SdPose {
   readonly armR: SdArmPose;
   readonly armL: SdArmPose;
   readonly mood?: SdEyeMood;
+  /**
+   * v12.34 smear frame: the named leg sweeps in from this previous hip / knee pose, drawn as a
+   * tapering arc behind the boot on the strike frame of a kick.
+   */
+  readonly smear?: { readonly leg: 'R' | 'L'; readonly hip: number; readonly knee: number };
+  /** v12.34 loose-hair lag in px (default: derived from bob / air). */
+  readonly hairLag?: { readonly x: number; readonly y: number };
 }
 
 export interface SdTierMetrics {
@@ -268,18 +267,6 @@ function lerp(a: number, b: number, t: number): number {
   return a + (b - a) * t;
 }
 
-function smooth01(t: number): number {
-  const c = clamp(t, 0, 1);
-  return c * c * (3 - 2 * c);
-}
-
-function wrapPi(a: number): number {
-  let x = a;
-  while (x > Math.PI) x -= Math.PI * 2;
-  while (x < -Math.PI) x += Math.PI * 2;
-  return x;
-}
-
 /** Limb direction in the body frame. angle 0 = down, 90 = forward, 180 = up. */
 function limbDir(angleDeg: number, abDeg: number, side: 1 | -1): V3 {
   const a = angleDeg * DEG;
@@ -440,134 +427,1075 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
 }
 
 // ----------------------------------------------------------------------------
-// Z-buffered raster
+// 2D layered pixel buffer (painter's order, back to front)
 // ----------------------------------------------------------------------------
 
-const G_TORSO = 1;
-const G_HEAD = 2;
-const G_HAIR = 3;
-const G_ARM_R = 4;
-const G_ARM_L = 5;
-const G_LEG_R = 6;
-const G_LEG_L = 7;
-const G_NECK = 8;
-const G_DRAPE = 9;
-const G_FEATURE = 10;
+const BUF_PAD = 16;
+const BUF_W = SD_SPRITE_CELL + BUF_PAD * 2;
+const BUF_H = 104;
+const BUF_N = BUF_W * BUF_H;
 
-function isHeadFamily(g: number): boolean {
-  return g === G_HEAD || g === G_HAIR || g === G_NECK || g === G_FEATURE || g === G_DRAPE;
+const TONE_HI = 0;
+const TONE_BASE = 1;
+const TONE_SH = 2;
+const TONE_DEEP = 3;
+
+// Painter's order (higher = drawn later = in front)
+const L_SMEAR = 1;
+const L_FAR_ARM = 2;
+const L_FAR_LEG = 3;
+const L_TORSO = 4;
+const L_NEAR_LEG = 5;
+const L_NECK = 6;
+const L_HEAD = 7;
+const L_HAIR = 8;
+const L_NEAR_ARM = 9;
+
+function toneColor(r: SdRamp, tone: number): string {
+  return tone <= TONE_HI ? r.hi : tone === TONE_BASE ? r.base : tone === TONE_SH ? r.sh : r.deep;
 }
 
-class SdRaster {
-  public readonly col: (string | null)[];
-  public readonly deep: (string | null)[];
-  public readonly zb: Float64Array;
-  public readonly grp: Uint8Array;
-  public readonly prot: Uint8Array;
+function isHeadLayer(layer: number): boolean {
+  return layer === L_HEAD || layer === L_HAIR || layer === L_NECK;
+}
 
-  constructor() {
-    const n = BUF_W * BUF_H;
-    this.col = Array.from<string | null>({ length: n }).fill(null);
-    this.deep = Array.from<string | null>({ length: n }).fill(null);
-    this.zb = new Float64Array(n).fill(-1e9);
-    this.grp = new Uint8Array(n);
-    this.prot = new Uint8Array(n);
+/** Flat 2D cell buffer: one ramp + tone per pixel, the layer that painted it and a detail lock. */
+class SdLayerBuffer {
+  readonly ramp: (SdRamp | null)[] = Array.from<SdRamp | null>({ length: BUF_N }).fill(null);
+  readonly raw: (string | null)[] = Array.from<string | null>({ length: BUF_N }).fill(null);
+  readonly tone = new Int8Array(BUF_N);
+  readonly layer = new Uint8Array(BUF_N);
+  readonly lock = new Uint8Array(BUF_N);
+
+  index(x: number, y: number): number {
+    const bx = x + BUF_PAD;
+    if (bx < 0 || bx >= BUF_W || y < 0 || y >= BUF_H) return -1;
+    return y * BUF_W + bx;
   }
 
-  public plot(x: number, y: number, z: number, color: string, deep: string, group: number): void {
-    if (x < 0 || y < 0 || x >= BUF_W || y >= BUF_H) return;
-    const i = y * BUF_W + x;
-    if (this.col[i]) {
-      const eg = this.grp[i];
-      const headNew = group === G_HEAD || group === G_HAIR;
-      const headOld = eg === G_HEAD || eg === G_HAIR;
-      // Chin always overlaps the collar / shoulders; limbs use true depth against the head
-      if (headOld && (group === G_TORSO || group === G_NECK)) return;
-      if (!(headNew && (eg === G_TORSO || eg === G_NECK)) && z <= this.zb[i]) return;
+  put(x: number, y: number, ramp: SdRamp, tone: number, layer: number): void {
+    const i = this.index(x, y);
+    if (i < 0) return;
+    this.ramp[i] = ramp;
+    this.raw[i] = null;
+    this.tone[i] = tone;
+    this.layer[i] = layer;
+    this.lock[i] = 0;
+  }
+
+  /** Locked detail pixel (eyes, brows, collar, number, sock band): never re-toned. */
+  detail(x: number, y: number, color: string, layer: number): void {
+    const i = this.index(x, y);
+    if (i < 0) return;
+    this.ramp[i] = null;
+    this.raw[i] = color;
+    this.layer[i] = layer;
+    this.lock[i] = 1;
+  }
+
+  filled(x: number, y: number): boolean {
+    const i = this.index(x, y);
+    return i >= 0 && this.layer[i] !== 0;
+  }
+
+  colorAt(i: number): string | null {
+    if (this.layer[i] === 0) return null;
+    const raw = this.raw[i];
+    if (raw) return raw;
+    const r = this.ramp[i];
+    return r ? toneColor(r, this.tone[i]) : null;
+  }
+}
+
+/**
+ * Cel-shaded layer separation: a part drawn in front drops a one-tone shadow on the part behind
+ * it, on the side away from the top-left light (right and below). No dark inner contour lines.
+ */
+function castLayerShadows(B: SdLayerBuffer): void {
+  const marks = new Uint8Array(BUF_N);
+  for (let y = 0; y < BUF_H - 1; y += 1) {
+    for (let x = 0; x < BUF_W - 1; x += 1) {
+      const i = y * BUF_W + x;
+      const la = B.layer[i];
+      if (la === 0 || la === L_SMEAR) continue;
+      const right = i + 1;
+      const below = i + BUF_W;
+      for (const j of [right, below]) {
+        const lb = B.layer[j];
+        if (lb === 0 || lb >= la || lb === L_SMEAR || B.lock[j]) continue;
+        if (isHeadLayer(la) && isHeadLayer(lb)) continue;
+        marks[j] = 1;
+      }
     }
-    this.zb[i] = z;
-    this.col[i] = color;
-    this.deep[i] = deep;
-    this.grp[i] = group;
-    this.prot[i] = 0;
   }
-
-  /** Feature pixels (eyes, brows, numbers) replace only pixels of the given host group. */
-  public feature(x: number, y: number, color: string, hostGroups: readonly number[]): void {
-    const ix = Math.round(x);
-    const iy = Math.round(y);
-    if (ix < 0 || iy < 0 || ix >= BUF_W || iy >= BUF_H) return;
-    const i = iy * BUF_W + ix;
-    if (!this.col[i] || !hostGroups.includes(this.grp[i])) return;
-    this.col[i] = color;
-    this.prot[i] = 1;
+  for (let i = 0; i < BUF_N; i += 1) {
+    if (marks[i] && B.tone[i] < TONE_DEEP) B.tone[i] += 1;
   }
-
 }
 
-function pickTone(r: SdRamp, nl: number, hiT = 0.5, shT = -0.12): string {
-  return nl > hiT ? r.hi : nl > shT ? r.base : r.sh;
+// ----------------------------------------------------------------------------
+// Tapered pixel limb (hand-drawn style spans between two joints)
+// ----------------------------------------------------------------------------
+
+interface LimbPixel {
+  readonly ramp: SdRamp;
+  readonly tone?: number;
+  readonly detail?: string;
 }
 
-type CapsuleShader = (t: number, nl: number) => { readonly c: string; readonly d: string };
+type LimbZone = (t: number) => LimbPixel;
 
-/** Rounded capsule limb (3D segment with interpolated radius, bulged z, cel-shaded). */
-function paintRoundedCapsuleLimb(
-  R: SdRaster,
-  a: SdScreenPoint,
-  b: SdScreenPoint,
-  ra: number,
-  rb: number,
-  group: number,
-  shader: CapsuleShader,
-  zBias = 0,
+/**
+ * Fills a tapered limb between two integer joints. Width is in whole pixels and the under / right
+ * edge takes one shadow tone (far-side limbs are passed an already darkened ramp).
+ */
+function drawTaperedPixelLimb(
+  B: SdLayerBuffer,
+  layer: number,
+  ax: number,
+  ay: number,
+  bx: number,
+  by: number,
+  wa: number,
+  wb: number,
+  zone: LimbZone,
 ): void {
-  const rMax = Math.max(ra, rb);
-  const x0 = Math.floor(Math.min(a.x, b.x) - rMax - 1);
-  const x1 = Math.ceil(Math.max(a.x, b.x) + rMax + 1);
-  const y0 = Math.floor(Math.min(a.y, b.y) - rMax - 1);
-  const y1 = Math.ceil(Math.max(a.y, b.y) + rMax + 1);
-  const ex = b.x - a.x;
-  const ey = b.y - a.y;
-  const len2 = ex * ex + ey * ey;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len = Math.hypot(dx, dy);
+  const paint = (x: number, y: number, t: number, shadowEdge: boolean) => {
+    const z = zone(t);
+    if (z.detail) {
+      B.detail(x, y, z.detail, layer);
+      return;
+    }
+    const tone = Math.min(TONE_DEEP, (z.tone ?? TONE_BASE) + (shadowEdge ? 1 : 0));
+    B.put(x, y, z.ramp, tone, layer);
+  };
+  if (len < 0.6) {
+    const r = wa / 2 - 0.15;
+    for (let y = Math.floor(ay - r); y <= Math.ceil(ay + r); y += 1) {
+      for (let x = Math.floor(ax - r); x <= Math.ceil(ax + r); x += 1) {
+        if (Math.hypot(x - ax, y - ay) <= r) paint(x, y, 0, y - ay >= r - 0.9 && wa >= 3);
+      }
+    }
+    return;
+  }
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+  // +s side faces away from the top-left light when its normal points right / down
+  const shadowPositive = nx * 0.6 + ny * 0.8 > 0;
+  const rMax = Math.max(wa, wb) / 2 + 1;
+  const x0 = Math.floor(Math.min(ax, bx) - rMax);
+  const x1 = Math.ceil(Math.max(ax, bx) + rMax);
+  const y0 = Math.floor(Math.min(ay, by) - rMax);
+  const y1 = Math.ceil(Math.max(ay, by) + rMax);
+  const EPS = 1e-6;
   for (let y = y0; y <= y1; y += 1) {
     for (let x = x0; x <= x1; x += 1) {
-      const px = x + 0.5;
-      const py = y + 0.5;
-      let t = len2 > 1e-6 ? ((px - a.x) * ex + (py - a.y) * ey) / len2 : 0;
-      t = clamp(t, 0, 1);
-      const cx = a.x + ex * t;
-      const cy = a.y + ey * t;
-      const r = lerp(ra, rb, t);
-      const dx = px - cx;
-      const dy = py - cy;
-      const d2 = dx * dx + dy * dy;
-      if (d2 > r * r + 0.1) continue;
-      const nz = Math.sqrt(Math.max(0, 1 - d2 / (r * r)));
-      const nx = dx / r;
-      const ny = dy / r;
-      const nl = nx * LIGHT.x + ny * LIGHT.y + nz * LIGHT.z;
-      const z = lerp(a.z, b.z, t) + nz * r + zBias;
-      const s = shader(t, nl);
-      R.plot(x, y, z, s.c, s.d, group);
+      const px = x - ax;
+      const py = y - ay;
+      const tRaw = (px * ux + py * uy) / len;
+      const s = px * nx + py * ny;
+      if (tRaw < 0) {
+        const r = wa / 2 - 0.15;
+        if (Math.hypot(px, py) > r) continue;
+        paint(x, y, 0, wa >= 3 && (shadowPositive ? s >= wa / 2 - 1 - EPS : s < -wa / 2 + 1 - EPS));
+      } else if (tRaw > 1) {
+        const r = wb / 2 - 0.15;
+        if (Math.hypot(x - bx, y - by) > r) continue;
+        paint(x, y, 1, wb >= 3 && (shadowPositive ? s >= wb / 2 - 1 - EPS : s < -wb / 2 + 1 - EPS));
+      } else {
+        const w = lerp(wa, wb, tRaw);
+        if (s < -w / 2 - EPS || s >= w / 2 - EPS) continue;
+        paint(x, y, tRaw, w >= 3 && (shadowPositive ? s >= w / 2 - 1 - EPS : s < -w / 2 + 1 - EPS));
+      }
     }
   }
 }
 
-/** Round 3-4px joint disc (knee / elbow / hand / ankle). */
-function paintJointDisc(
-  R: SdRaster,
-  c: SdScreenPoint,
-  r: number,
-  group: number,
-  ramp: SdRamp,
-  zBias = 0,
+// ----------------------------------------------------------------------------
+// Hand-authored head art: skull spans, eye bitmaps, 14 hairstyles, 4 beards
+// ----------------------------------------------------------------------------
+
+type HeadBaseView = 'front' | 'q' | 'side' | 'bq' | 'back';
+
+const HEAD_W = 18;
+const HEAD_H = 16;
+const HG_W = 40;
+const HG_H = 46;
+const HG_OX = 11;
+const HG_OY = 12;
+
+const K_SKIN = 1;
+const K_HAIR = 2;
+const K_DETAIL = 3;
+const K_BEARD = 4;
+
+type RowSpan = readonly [number, number];
+
+/** Skull silhouettes (18 x 16) as inclusive row spans; right-facing for q / side / bq. */
+const SKULL_SPANS: Readonly<Record<HeadBaseView, readonly RowSpan[]>> = {
+  front: [
+    [4, 13], [2, 15], [1, 16], [0, 17], [0, 17], [0, 17], [0, 17], [0, 17],
+    [0, 17], [0, 17], [0, 17], [0, 17], [1, 16], [2, 15], [3, 14], [5, 12],
+  ],
+  q: [
+    [4, 12], [2, 14], [1, 15], [0, 16], [0, 17], [0, 17], [0, 17], [0, 17],
+    [0, 17], [0, 17], [0, 17], [0, 17], [1, 17], [2, 16], [4, 15], [6, 14],
+  ],
+  side: [
+    [4, 12], [2, 13], [1, 14], [0, 15], [0, 16], [0, 16], [0, 16], [0, 16],
+    [0, 16], [0, 16], [0, 16], [0, 16], [1, 15], [3, 15], [5, 14], [7, 13],
+  ],
+  bq: [
+    [4, 12], [2, 14], [1, 15], [0, 16], [0, 17], [0, 17], [0, 17], [0, 17],
+    [0, 17], [0, 17], [0, 17], [0, 17], [1, 17], [2, 16], [3, 14], [5, 12],
+  ],
+  back: [
+    [4, 13], [2, 15], [1, 16], [0, 17], [0, 17], [0, 17], [0, 17], [0, 17],
+    [0, 17], [0, 17], [0, 17], [0, 17], [1, 16], [2, 15], [3, 14], [5, 12],
+  ],
+};
+
+export interface EyeBitmap {
+  /** Skull row of the top eye row. */
+  readonly top: number;
+  /** Near / left eye rows, outer side first: W white, w soft white, P pupil, C catchlight, I iris, L lash. */
+  readonly rows: readonly string[];
+  /** Brow rows above the eye (row offsets relative to `top`), B = brow pixel. */
+  readonly brow: readonly (readonly [number, string])[];
+  readonly blush?: boolean;
+}
+
+/** v12.34 flat integer eye bitmaps (clubhouse eye DNA): 3px wide, 2-4px tall, catchlight top-left. */
+export const SD_EYE_BITMAPS: Readonly<Record<PlayerEyeStyleId, EyeBitmap>> = {
+  normal: { top: 7, rows: ['WCP', 'WPP', 'wPI'], brow: [[-2, 'BBB']] },
+  sharp: { top: 7, rows: ['WCP', 'wPP'], brow: [[-2, 'BB.'], [-1, '..B']] },
+  gentle: { top: 7, rows: ['WCP', 'WPP', 'WPI'], brow: [[-3, '.BB'], [-2, 'B..']], blush: true },
+  narrow: { top: 8, rows: ['LLL', 'WCP'], brow: [[-2, 'BBB']] },
+  wide: { top: 6, rows: ['WCP', 'WPP', 'WPP', 'WPI'], brow: [[-2, 'BBB']] },
+};
+
+interface HairDef {
+  readonly top: number;
+  readonly side: number;
+  readonly back: number;
+  readonly front?: number;
+  readonly flat?: boolean;
+  /** First skin row per skull column (front view, 18 columns). */
+  readonly F: readonly number[];
+  /** First skin row for the face columns 7..17 of the three-quarter view. */
+  readonly Q: readonly number[];
+  /** First skin row for the face columns 10..16 of the side view. */
+  readonly S: readonly number[];
+  readonly sb: number;
+  readonly nape: number;
+  readonly coverEar?: boolean;
+  readonly bumpy?: boolean;
+  readonly spikes?: readonly number[];
+}
+
+/** v12.34 hand-tuned hairline / volume tables for the 14 hairstyles. */
+const HAIR_DEFS: Readonly<Record<PlayerHairStyleId, HairDef | null>> = {
+  bald: null,
+  buzz: {
+    top: 0, side: 0, back: 0,
+    F: [6, 6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6, 6],
+    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
+    S: [5, 4, 4, 4, 4, 4, 5],
+    sb: 6, nape: 10,
+  },
+  fade_top: {
+    top: 2, side: 0, back: 0, flat: true,
+    F: [5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5],
+    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5],
+    S: [5, 4, 4, 4, 4, 4, 5],
+    sb: 7, nape: 10,
+  },
+  two_block: {
+    top: 1, side: 1, back: 1,
+    F: [7, 7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 7, 7],
+    Q: [7, 6, 6, 6, 6, 6, 6, 6, 6, 6, 6],
+    S: [7, 6, 6, 6, 6, 6, 6],
+    sb: 8, nape: 8,
+  },
+  short_neat: {
+    top: 1, side: 1, back: 1,
+    F: [7, 6, 5, 4, 4, 5, 4, 4, 4, 4, 4, 4, 5, 4, 4, 5, 6, 7],
+    Q: [6, 5, 4, 4, 5, 4, 4, 4, 5, 4, 5],
+    S: [6, 5, 4, 4, 5, 4, 5],
+    sb: 8, nape: 11,
+  },
+  parted: {
+    top: 1, side: 1, back: 1,
+    F: [7, 6, 6, 6, 5, 5, 5, 5, 4, 4, 4, 3, 4, 5, 5, 6, 6, 7],
+    Q: [6, 6, 5, 5, 5, 4, 4, 3, 4, 5, 5],
+    S: [6, 5, 5, 4, 3, 4, 5],
+    sb: 8, nape: 11,
+  },
+  swept_back: {
+    top: 2, side: 0, back: 2,
+    F: [6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 6],
+    Q: [5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4],
+    S: [5, 4, 3, 3, 3, 3, 4],
+    sb: 7, nape: 12,
+  },
+  spiky: {
+    top: 1, side: 1, back: 1,
+    F: [7, 5, 6, 4, 5, 3, 5, 4, 5, 3, 5, 4, 5, 3, 5, 6, 5, 7],
+    Q: [6, 4, 5, 3, 5, 4, 5, 3, 5, 4, 5],
+    S: [6, 4, 5, 3, 5, 4, 5],
+    sb: 8, nape: 11,
+    spikes: [0, 1, 3, 3, 0, 2, 2, 0, 3, 3, 0, 2, 2, 0, 3, 3, 1, 0],
+  },
+  curly: {
+    top: 2, side: 2, back: 2, bumpy: true,
+    F: [8, 7, 5, 5, 6, 5, 5, 6, 5, 5, 6, 5, 5, 6, 5, 5, 7, 8],
+    Q: [7, 5, 5, 6, 5, 5, 6, 5, 5, 6, 6],
+    S: [7, 5, 6, 5, 5, 6, 6],
+    sb: 9, nape: 11,
+  },
+  afro: {
+    top: 4, side: 4, back: 4, front: 1, bumpy: true, coverEar: true,
+    F: [9, 8, 6, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 6, 8, 9],
+    Q: [8, 6, 5, 5, 5, 5, 5, 5, 5, 5, 6],
+    S: [8, 6, 5, 5, 5, 5, 6],
+    sb: 10, nape: 11,
+  },
+  braids: {
+    top: 0, side: 0, back: 0,
+    F: [6, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6],
+    Q: [5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5],
+    S: [5, 4, 4, 4, 4, 4, 5],
+    sb: 7, nape: 11,
+  },
+  dreads: {
+    top: 1, side: 2, back: 2, coverEar: true,
+    F: [8, 7, 5, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 7, 8],
+    Q: [7, 5, 5, 4, 4, 4, 4, 4, 4, 4, 5],
+    S: [7, 5, 4, 4, 4, 4, 5],
+    sb: 10, nape: 12,
+  },
+  long_flow: {
+    top: 1, side: 1, back: 2, coverEar: true,
+    F: [12, 10, 7, 6, 5, 5, 4, 4, 3, 3, 4, 4, 5, 5, 6, 7, 10, 12],
+    Q: [9, 7, 6, 5, 4, 4, 3, 4, 4, 5, 6],
+    S: [9, 7, 5, 4, 4, 4, 5],
+    sb: 11, nape: 12,
+  },
+  ponytail: {
+    top: 1, side: 0, back: 1,
+    F: [6, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 5, 6],
+    Q: [5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 4],
+    S: [5, 4, 3, 3, 3, 3, 4],
+    sb: 7, nape: 11,
+  },
+};
+
+/** One baked head view: skull-local cells (skin, hair, beard, details) plus loose hair parts. */
+class SdHeadArt {
+  readonly ramp: (SdRamp | null)[] = Array.from<SdRamp | null>({ length: HG_W * HG_H }).fill(null);
+  readonly raw: (string | null)[] = Array.from<string | null>({ length: HG_W * HG_H }).fill(null);
+  readonly tone = new Int8Array(HG_W * HG_H);
+  readonly kind = new Uint8Array(HG_W * HG_H);
+  readonly loose = new Uint8Array(HG_W * HG_H);
+
+  idx(x: number, y: number): number {
+    const gx = x + HG_OX;
+    const gy = y + HG_OY;
+    if (gx < 0 || gx >= HG_W || gy < 0 || gy >= HG_H) return -1;
+    return gy * HG_W + gx;
+  }
+
+  kindAt(x: number, y: number): number {
+    const i = this.idx(x, y);
+    return i < 0 ? 0 : this.kind[i];
+  }
+
+  put(x: number, y: number, ramp: SdRamp, tone: number, kind: number, loose = 0): void {
+    const i = this.idx(x, y);
+    if (i < 0) return;
+    this.ramp[i] = ramp;
+    this.raw[i] = null;
+    this.tone[i] = tone;
+    this.kind[i] = kind;
+    this.loose[i] = loose;
+  }
+
+  detail(x: number, y: number, color: string): void {
+    const i = this.idx(x, y);
+    if (i < 0) return;
+    this.ramp[i] = null;
+    this.raw[i] = color;
+    this.kind[i] = K_DETAIL;
+    this.loose[i] = 0;
+  }
+
+  setTone(x: number, y: number, tone: number): void {
+    const i = this.idx(x, y);
+    if (i >= 0 && this.ramp[i]) this.tone[i] = tone;
+  }
+
+  span(y: number, x0: number, x1: number, ramp: SdRamp, tone: number, kind: number, loose = 0): void {
+    for (let x = x0; x <= x1; x += 1) this.put(x, y, ramp, tone, kind, loose);
+  }
+}
+
+function skullSpans(view: HeadBaseView, shape: SdFaceShape): RowSpan[] {
+  const rows = SKULL_SPANS[view].map((s) => [s[0], s[1]] as [number, number]);
+  if (shape === 'oval_soft') {
+    for (const r of [13, 14, 15]) {
+      rows[r][0] += 1;
+      rows[r][1] -= 1;
+    }
+  } else if (shape === 'strong_jaw') {
+    for (const r of [13, 14, 15]) {
+      rows[r][0] = Math.max(rows[r - 1][0], rows[r][0] - 1);
+      rows[r][1] = Math.min(rows[r - 1][1], rows[r][1] + 1);
+    }
+  }
+  return rows;
+}
+
+function hairlineRow(def: HairDef, view: HeadBaseView, x: number): number {
+  if (view === 'front') return def.F[clamp(x, 0, 17)];
+  if (view === 'q') return x <= 4 ? def.nape : x <= 6 ? def.sb : def.Q[clamp(x - 7, 0, 10)];
+  if (view === 'side') return x <= 7 ? def.nape : x <= 9 ? def.sb : def.S[clamp(x - 10, 0, 6)];
+  if (view === 'bq') return x <= 14 ? def.nape : Math.min(def.nape, def.sb);
+  return def.nape;
+}
+
+const HAIR_HIGHLIGHT_SPANS: Readonly<Record<HeadBaseView, readonly RowSpan[]>> = {
+  front: [[4, 7], [10, 11]],
+  q: [[5, 9], [12, 13]],
+  side: [[5, 9], [11, 12]],
+  bq: [[3, 7], [10, 11]],
+  back: [[4, 7], [10, 11]],
+};
+
+function paintHairCap(
+  art: SdHeadArt,
+  view: HeadBaseView,
+  style: PlayerHairStyleId,
+  def: HairDef,
+  skull: readonly RowSpan[],
+  pal: SdPaintPalette,
 ): void {
-  paintRoundedCapsuleLimb(R, c, c, r, r, group, (_t, nl) => ({ c: pickTone(ramp, nl), d: ramp.deep }), zBias);
+  const inSkull = (x: number, y: number) => y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1];
+  // 1) hair that sits on the skull (above the hairline of each column)
+  const seeds: [number, number][] = [];
+  for (let y = 0; y < HEAD_H; y += 1) {
+    for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
+      if (y < hairlineRow(def, view, x)) seeds.push([x, y]);
+    }
+  }
+  const profile = view === 'front' || view === 'back';
+  const volLeft = profile ? def.side : def.back;
+  const volRight = profile ? def.side : view === 'bq' ? def.side : def.front ?? 0;
+  const isHair = new Uint8Array(HG_W * HG_H);
+  for (const [x, y] of seeds) isHair[art.idx(x, y)] = 1;
+  // 2) volume outside the skull: upward / sideways growth with a rounded (or flat-top) profile
+  if (def.top > 0 || volLeft > 0 || volRight > 0) {
+    for (let y = -def.top - 1; y < HEAD_H; y += 1) {
+      for (let x = -volLeft - 1; x <= HEAD_W + volRight; x += 1) {
+        if (inSkull(x, y)) continue;
+        let hit = false;
+        for (let k = 0; k < seeds.length && !hit; k += 1) {
+          const sx = seeds[k][0];
+          const sy = seeds[k][1];
+          const dy = sy - y;
+          if (dy < 0 || dy > def.top) continue;
+          const dx = x - sx;
+          const ax = dx < 0 ? volLeft : volRight;
+          if (Math.abs(dx) > ax) continue;
+          if (def.flat) {
+            hit = true;
+          } else {
+            const ex = ax > 0 ? (dx / (ax + 0.35)) ** 2 : 0;
+            const ey = def.top > 0 ? (dy / (def.top + 0.35)) ** 2 : 0;
+            hit = ex + ey <= 1;
+          }
+        }
+        if (hit) isHair[art.idx(x, y)] = 1;
+      }
+    }
+  }
+  // 3) spikes: extra tufts above the crown, 2px wide
+  if (def.spikes) {
+    for (let x = 0; x < HEAD_W; x += 1) {
+      const sx = view === 'front' || view === 'back' ? x : Math.min(17, x + 1);
+      const extra = def.spikes[sx];
+      if (extra <= 0) continue;
+      let topY = -1;
+      for (let y = -def.top - 1; y < HEAD_H; y += 1) {
+        if (isHair[art.idx(x, y)]) {
+          topY = y;
+          break;
+        }
+      }
+      if (topY === -1 && !inSkull(x, 0) && !isHair[art.idx(x, 0)]) continue;
+      for (let k = 1; k <= extra; k += 1) isHair[art.idx(x, topY - k)] = 1;
+    }
+  }
+  // 4) scalloped outline for curly / afro volume (2px bumps)
+  if (def.bumpy) {
+    const add: number[] = [];
+    for (let y = -def.top - 2; y < HEAD_H; y += 1) {
+      for (let x = -volLeft - 2; x <= HEAD_W + volRight + 1; x += 1) {
+        const i = art.idx(x, y);
+        if (i < 0 || isHair[i] || inSkull(x, y)) continue;
+        const below = art.idx(x, y + 1);
+        const left = art.idx(x - 1, y);
+        const right = art.idx(x + 1, y);
+        const touches =
+          (below >= 0 && isHair[below] === 1) || (left >= 0 && isHair[left] === 1) || (right >= 0 && isHair[right] === 1);
+        if (touches && ((x >> 1) + (y >> 1) * 2) % 3 === 0) add.push(i);
+      }
+    }
+    for (const i of add) isHair[i] = 1;
+  }
+
+  const tip = pal.hairTip;
+  const fadeStyle = style === 'fade_top';
+  for (let y = -HG_OY; y < HG_H - HG_OY; y += 1) {
+    for (let x = -HG_OX; x < HG_W - HG_OX; x += 1) {
+      const i = art.idx(x, y);
+      if (i < 0 || !isHair[i]) continue;
+      let ramp = pal.hair;
+      let tone = TONE_BASE;
+      if (style === 'buzz') ramp = pal.stubble;
+      // skin-fade temples / undercut: the lower side rows blend into the skin
+      if (fadeStyle && y >= 4) ramp = pal.stubble;
+      if (style === 'two_block' && y >= 7) ramp = pal.stubble;
+      if (tip && y <= 0 - def.top + 2 && ramp === pal.hair) ramp = tip;
+      art.put(x, y, ramp, tone, K_HAIR);
+      // right / back-lower form shadow
+      if (profile) {
+        const next = art.idx(x + 1, y);
+        const next2 = art.idx(x + 2, y);
+        const edge = next < 0 || !isHair[next];
+        const nearEdge = next2 < 0 || !isHair[next2];
+        if (y >= 1 && (edge || (nearEdge && def.side >= 2))) tone = TONE_SH;
+      } else if (x <= 5 && y >= def.nape - 3 && y >= 5) {
+        tone = TONE_SH;
+      }
+      if (tone !== TONE_BASE) art.setTone(x, y, tone);
+    }
+  }
+  // 5) undercut band under the two-block bowl and the swept nape (stubble tone on the skull)
+  if (style === 'two_block') {
+    for (let y = def.nape; y <= def.nape + 2; y += 1) {
+      for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
+        const covered = view === 'back' || (view === 'bq' && x <= 14) || (view === 'q' && x <= 5) || (view === 'side' && x <= 8);
+        const sideCol = view === 'front' && (x <= 0 || x >= 17);
+        if (covered || sideCol) art.put(x, y, pal.stubble, TONE_BASE, K_HAIR);
+      }
+    }
+  }
+  // 6) highlight clusters (two short spans, never a full band)
+  const hiRow = 1 - def.top + (def.top >= 3 ? 1 : 0);
+  if (style !== 'buzz') {
+    for (const [x0, x1] of HAIR_HIGHLIGHT_SPANS[view]) {
+      for (let x = x0; x <= x1; x += 1) {
+        const i = art.idx(x, hiRow);
+        const above = art.idx(x, hiRow - 1);
+        if (i >= 0 && isHair[i] && above >= 0 && isHair[above] && art.ramp[i] !== pal.stubble) art.setTone(x, hiRow, TONE_HI);
+      }
+    }
+  }
+  // 7) per-style texture marks
+  if (style === 'swept_back' || style === 'ponytail') {
+    for (const [x0, x1] of HAIR_HIGHLIGHT_SPANS[view]) {
+      for (let x = x0 + 1; x <= x1 + 1; x += 1) {
+        const i = art.idx(x, hiRow + 2);
+        if (i >= 0 && isHair[i] && y2IsInterior(art, isHair, x, hiRow + 2)) art.setTone(x, hiRow + 2, TONE_HI);
+      }
+    }
+  }
+  if (style === 'curly' || style === 'afro') {
+    for (let y = -def.top; y < HEAD_H; y += 1) {
+      for (let x = -volLeft; x <= HEAD_W + volRight; x += 1) {
+        const i = art.idx(x, y);
+        if (i < 0 || !isHair[i] || !y2IsInterior(art, isHair, x, y)) continue;
+        const k = (((x + y * 3) % 6) + 6) % 6;
+        if (k === 0 || k === 1) art.setTone(x, y, y <= hiRow + 1 ? TONE_HI : TONE_SH);
+      }
+    }
+  }
+  if (style === 'braids') {
+    for (let y = -def.top; y < HEAD_H; y += 1) {
+      for (let x = 0; x < HEAD_W; x += 1) {
+        const i = art.idx(x, y);
+        if (i < 0 || !isHair[i]) continue;
+        const ridge = profile ? x % 3 === 1 : y % 2 === 1;
+        if (ridge) art.setTone(x, y, TONE_SH);
+      }
+    }
+  }
+  if (def.spikes) {
+    for (let x = 0; x < HEAD_W; x += 1) {
+      for (let y = -def.top - 4; y < 0 - def.top; y += 1) {
+        const i = art.idx(x, y);
+        if (i >= 0 && isHair[i]) {
+          art.setTone(x, y, TONE_HI);
+          break;
+        }
+      }
+    }
+  }
+  if (style === 'parted') {
+    const px = view === 'front' ? 11 : view === 'q' ? 13 : view === 'side' ? 13 : view === 'back' ? 6 : 9;
+    for (let y = -def.top; y <= 2; y += 1) {
+      const i = art.idx(px, y);
+      if (i >= 0 && isHair[i]) art.setTone(px, y, TONE_SH);
+    }
+  }
+}
+
+function y2IsInterior(art: SdHeadArt, isHair: Uint8Array, x: number, y: number): boolean {
+  const n = [art.idx(x - 1, y), art.idx(x + 1, y), art.idx(x, y - 1), art.idx(x, y + 1)];
+  return n.every((i) => i >= 0 && isHair[i] === 1);
+}
+
+/** Loose hair that hangs off the cap (lags one pixel behind the body in motion). */
+function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairStyleId, pal: SdPaintPalette): void {
+  const H = pal.hair;
+  const block = (x0: number, x1: number, y0: number, y1: number, tone = TONE_BASE) => {
+    for (let y = y0; y <= y1; y += 1) art.span(y, x0, x1, H, tone, K_HAIR, 1);
+  };
+  if (style === 'long_flow') {
+    if (view === 'front') {
+      block(-2, 0, 4, 17);
+      block(17, 19, 4, 17, TONE_SH);
+      block(-1, 0, 18, 18, TONE_SH);
+      block(17, 18, 18, 18, TONE_DEEP);
+      for (let y = 7; y <= 14; y += 1) art.setTone(-1, y, TONE_HI);
+    } else if (view === 'back') {
+      block(-2, 19, 3, 17);
+      block(-1, 18, 18, 18, TONE_SH);
+      for (let y = 6; y <= 15; y += 1) {
+        art.setTone(4, y, TONE_HI);
+        art.setTone(13, y, TONE_SH);
+        art.setTone(19, y, TONE_SH);
+      }
+      block(-2, 19, 17, 17, TONE_SH);
+    } else {
+      const x1 = view === 'bq' ? 13 : view === 'q' ? 4 : 6;
+      block(-3, x1, 5, 17);
+      block(-2, x1 - 1, 18, 18, TONE_SH);
+      for (let y = 7; y <= 15; y += 1) {
+        art.setTone(-1, y, TONE_HI);
+        art.setTone(x1, y, TONE_SH);
+      }
+    }
+  } else if (style === 'dreads') {
+    const bundle = (x0: number, x1: number, y0: number, y1: number) => {
+      for (let x = x0; x <= x1; x += 1) {
+        const len = y1 - ((x - x0) % 2 === 0 ? 0 : 2);
+        for (let y = y0; y <= len; y += 1) art.put(x, y, H, (x - x0) % 2 === 1 ? TONE_SH : TONE_BASE, K_HAIR, 1);
+        art.setTone(x, len, (x - x0) % 2 === 1 ? TONE_DEEP : TONE_HI);
+      }
+    };
+    if (view === 'front') {
+      bundle(-3, 0, 3, 17);
+      bundle(17, 20, 3, 17);
+    } else if (view === 'back') {
+      bundle(-3, 20, 3, 17);
+    } else {
+      bundle(-4, view === 'bq' ? 13 : view === 'q' ? 4 : 6, 4, 17);
+    }
+  } else if (style === 'braids') {
+    const braid = (x: number, y0: number, y1: number) => {
+      for (let y = y0; y <= y1; y += 1) {
+        art.put(x, y, H, (y - y0) % 2 === 0 ? TONE_BASE : TONE_SH, K_HAIR, 1);
+        art.put(x + 1, y, H, (y - y0) % 2 === 0 ? TONE_SH : TONE_BASE, K_HAIR, 1);
+      }
+      art.put(x, y1, H, TONE_HI, K_HAIR, 1);
+      art.put(x + 1, y1, H, TONE_HI, K_HAIR, 1);
+    };
+    if (view === 'front') {
+      braid(-2, 5, 15);
+      braid(18, 5, 15);
+    } else if (view === 'back') {
+      braid(0, 8, 16);
+      braid(4, 9, 17);
+      braid(8, 9, 18);
+      braid(12, 9, 17);
+      braid(16, 8, 16);
+    } else {
+      const shift = view === 'bq' ? 6 : 0;
+      braid(-1 + shift, 8, 16);
+      braid(2 + shift, 9, 17);
+      if (view === 'bq') braid(-1, 8, 16);
+    }
+  } else if (style === 'ponytail') {
+    if (view === 'front') {
+      block(17, 19, 5, 12);
+      block(18, 19, 13, 14, TONE_SH);
+      art.put(17, 5, H, TONE_SH, K_HAIR, 1);
+      art.detail(17, 4, pal.hairTie);
+    } else if (view === 'back') {
+      block(7, 10, 3, 16);
+      block(8, 9, 17, 18, TONE_SH);
+      for (let y = 6; y <= 14; y += 1) art.setTone(8, y, TONE_HI);
+      art.span(3, 7, 10, H, TONE_SH, K_HAIR, 1);
+      art.detail(8, 4, pal.hairTie);
+      art.detail(9, 4, pal.hairTie);
+    } else {
+      // tail swings out of the back of the crown, down past the nape
+      block(-3, -1, 3, 5);
+      block(-5, -2, 6, 13);
+      block(-5, -3, 14, 15, TONE_SH);
+      for (let y = 7; y <= 12; y += 1) art.setTone(-4, y, TONE_HI);
+      for (let y = 6; y <= 13; y += 1) art.setTone(-2, y, TONE_SH);
+      art.detail(-1, 4, pal.hairTie);
+      art.detail(0, 4, pal.hairTie);
+    }
+  }
+}
+
+function paintEye(
+  art: SdHeadArt,
+  bitmap: EyeBitmap,
+  x0: number,
+  mirror: boolean,
+  cols: number,
+  mood: SdEyeMood,
+  nod: number,
+  pal: SdPaintPalette,
+): void {
+  const top = bitmap.top + nod;
+  const colorOf = (ch: string): string | null => {
+    switch (ch) {
+      case 'W':
+        return '#ffffff';
+      case 'w':
+        return '#d9e2ee';
+      case 'P':
+        return pal.pupil;
+      case 'C':
+        return pal.catchlight;
+      case 'I':
+        return pal.iris ?? pal.pupil;
+      case 'L':
+        return pal.lash ?? pal.pupil;
+      default:
+        return null;
+    }
+  };
+  // column mapping: bitmaps are authored outer side first; `cols` < 3 drops the outer white
+  const place = (k: number): number => {
+    const kk = k - (3 - cols);
+    return mirror ? x0 + (cols - 1 - kk) : x0 + kk;
+  };
+  if (mood === 'joy') {
+    // closed happy arc
+    const lash = pal.lash ?? pal.pupil;
+    const mid = Math.min(cols - 1, 1);
+    for (let k = 0; k < cols; k += 1) art.detail(x0 + k, top + (k === mid ? 0 : 1) + (bitmap.rows.length > 3 ? 1 : 0), lash);
+  } else {
+    for (let r = 0; r < bitmap.rows.length; r += 1) {
+      const row = bitmap.rows[r];
+      for (let k = 3 - cols; k < 3; k += 1) {
+        const c = colorOf(row[k]);
+        if (c) art.detail(place(k), top + r, c);
+      }
+    }
+  }
+  for (const [dy, row] of bitmap.brow) {
+    for (let k = 3 - cols; k < 3; k += 1) {
+      if (row[k] !== 'B') continue;
+      const bx = place(k);
+      const by = top + dy + (mood === 'focus' ? 1 : 0);
+      if (art.kindAt(bx, by) === K_SKIN) art.detail(bx, by, pal.brow);
+    }
+  }
+  if (mood === 'focus') {
+    // inner brow end drops onto the eye for a determined squint
+    const inner = place(2);
+    art.detail(inner, top, pal.brow);
+  }
+}
+
+function paintFace(
+  art: SdHeadArt,
+  view: HeadBaseView,
+  eyeStyle: PlayerEyeStyleId,
+  mood: SdEyeMood,
+  nod: number,
+  pal: SdPaintPalette,
+): void {
+  if (view === 'back' || view === 'bq') return;
+  const bitmap = SD_EYE_BITMAPS[eyeStyle];
+  const mouth = mixTone(pal.skin.deep, pal.lash ?? '#15121c');
+  if (view === 'front') {
+    paintEye(art, bitmap, 3, false, 3, mood, nod, pal);
+    paintEye(art, bitmap, 12, true, 3, mood, nod, pal);
+    const my = 12 + nod;
+    if (mood === 'joy') {
+      for (let x = 7; x <= 10; x += 1) art.detail(x, my, mouth);
+      art.detail(8, my + 1, '#f8fafc');
+      art.detail(9, my + 1, '#f8fafc');
+    } else {
+      art.detail(8, my, mouth);
+      art.detail(9, my, mouth);
+    }
+    if (bitmap.blush) {
+      art.setTone(1, 11 + nod, TONE_SH);
+      art.setTone(2, 11 + nod, TONE_SH);
+      art.setTone(15, 11 + nod, TONE_SH);
+      art.setTone(16, 11 + nod, TONE_SH);
+    }
+  } else if (view === 'q') {
+    paintEye(art, bitmap, 8, false, 3, mood, nod, pal);
+    paintEye(art, bitmap, 14, false, 2, mood, nod, pal);
+    const my = 12 + nod;
+    art.detail(12, my, mouth);
+    art.detail(13, my, mouth);
+    if (mood === 'joy') art.detail(11, my, mouth);
+    if (bitmap.blush) {
+      art.setTone(6, 11 + nod, TONE_SH);
+      art.setTone(7, 11 + nod, TONE_SH);
+    }
+  } else {
+    paintEye(art, bitmap, 12, true, 3, mood, nod, pal);
+    const my = 12 + nod;
+    art.detail(15, my, mouth);
+    if (mood === 'joy') art.detail(14, my, mouth);
+    if (bitmap.blush) art.setTone(10, 11 + nod, TONE_SH);
+  }
+}
+
+function mixTone(a: string, b: string): string {
+  const pa = Number.parseInt(a.slice(1), 16);
+  const pb = Number.parseInt(b.slice(1), 16);
+  const ch = (shift: number) => Math.round((((pa >> shift) & 255) * 3 + ((pb >> shift) & 255)) / 4);
+  return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
+}
+
+type BeardRow = readonly [number, number, number, number?]; // [row, x0, x1, tone]
+
+const BEARD_ROWS: Readonly<
+  Record<Exclude<SdBeardStyle, 'none'>, Readonly<Partial<Record<HeadBaseView, readonly BeardRow[]>>>>
+> = {
+  stubble: {
+    front: [[11, 7, 10], [12, 1, 3], [12, 14, 16], [13, 2, 15], [14, 3, 14], [15, 5, 12, TONE_SH]],
+    q: [[11, 11, 14], [12, 5, 7], [12, 15, 17], [13, 4, 16], [14, 5, 15], [15, 6, 14, TONE_SH]],
+    side: [[11, 14, 15], [12, 9, 12], [13, 8, 15], [14, 8, 14], [15, 8, 13, TONE_SH]],
+    bq: [[12, 15, 17], [13, 15, 16]],
+  },
+  goatee: {
+    front: [[11, 6, 11, TONE_SH], [12, 6, 6], [12, 11, 11], [13, 7, 10], [14, 7, 10], [15, 7, 10, TONE_SH]],
+    q: [[11, 10, 15, TONE_SH], [12, 10, 10], [12, 15, 15], [13, 11, 14], [14, 11, 14], [15, 11, 14, TONE_SH]],
+    side: [[11, 13, 16, TONE_SH], [12, 13, 13], [13, 12, 15], [14, 11, 14], [15, 10, 13, TONE_SH]],
+  },
+  full_beard: {
+    front: [
+      [9, 0, 1], [9, 16, 17], [10, 0, 1], [10, 16, 17], [11, 0, 2], [11, 15, 17], [11, 6, 11, TONE_SH],
+      [12, 1, 6], [12, 11, 16], [13, 2, 15], [14, 3, 14], [15, 5, 12], [16, 6, 11, TONE_SH],
+    ],
+    q: [
+      [9, 5, 6], [10, 5, 6], [11, 5, 7], [11, 10, 15, TONE_SH], [11, 17, 17], [12, 5, 10], [12, 15, 17],
+      [13, 4, 16], [14, 5, 15], [15, 6, 14], [16, 8, 13, TONE_SH],
+    ],
+    side: [
+      [9, 8, 9], [10, 8, 9], [11, 8, 10], [11, 13, 16, TONE_SH], [12, 8, 13], [13, 7, 15], [14, 7, 14],
+      [15, 7, 13], [16, 9, 12, TONE_SH],
+    ],
+    bq: [[11, 15, 17], [12, 15, 17], [13, 15, 16], [14, 14, 14]],
+  },
+};
+
+function paintBeard(
+  art: SdHeadArt,
+  view: HeadBaseView,
+  beard: SdBeardStyle,
+  skull: readonly RowSpan[],
+  pal: SdPaintPalette,
+): void {
+  if (beard === 'none') return;
+  const rows = BEARD_ROWS[beard][view];
+  if (!rows) return;
+  const ramp = beard === 'stubble' ? pal.stubble : pal.hair;
+  for (const [row, x0, x1, tone] of rows) {
+    for (let x = x0; x <= x1; x += 1) {
+      const onSkull = row < HEAD_H && x >= skull[row][0] && x <= skull[row][1];
+      // the row under the chin extends the silhouette (full beard only)
+      if (!onSkull && row < HEAD_H) continue;
+      const k = art.kindAt(x, row);
+      if (k === K_HAIR || k === K_DETAIL) continue;
+      art.put(x, row, ramp, tone ?? TONE_BASE, K_BEARD);
+    }
+  }
+  // right edge of a full beard picks up the form shadow
+  if (beard === 'full_beard') {
+    for (let y = 9; y <= 15; y += 1) {
+      for (let x = HEAD_W; x >= 0; x -= 1) {
+        if (art.kindAt(x, y) === K_BEARD) {
+          art.setTone(x, y, TONE_SH);
+          break;
+        }
+      }
+    }
+  }
+}
+
+function buildHeadArt(
+  spec: SdCharacterSpec,
+  view: HeadBaseView,
+  mood: SdEyeMood,
+  nod: number,
+): SdHeadArt {
+  const art = new SdHeadArt();
+  const pal = spec.palette;
+  const skull = skullSpans(view, spec.faceShape ?? 'athletic');
+  const def = HAIR_DEFS[spec.hairStyle];
+  // 1) skull + skin form tones (light from the top-left)
+  for (let y = 0; y < HEAD_H; y += 1) {
+    const [x0, x1] = skull[y];
+    for (let x = x0; x <= x1; x += 1) {
+      let tone = TONE_BASE;
+      if (y === HEAD_H - 1 || (x === x1 && y >= 4 && y <= 14) || (y === HEAD_H - 2 && x >= x1 - 1)) tone = TONE_SH;
+      art.put(x, y, pal.skin, tone, K_SKIN);
+    }
+  }
+  // cheek / brow-bone light cluster
+  const cheekX = view === 'front' ? 2 : view === 'q' ? 6 : view === 'side' ? 9 : -1;
+  if (cheekX >= 0) {
+    art.setTone(cheekX, 10, TONE_HI);
+    art.setTone(cheekX + 1, 10, TONE_HI);
+    art.setTone(cheekX, 9, TONE_HI);
+  }
+  if (spec.hairStyle === 'bald') {
+    const sx = view === 'front' || view === 'back' ? 5 : 6;
+    art.span(1, sx, sx + 3, pal.skin, TONE_HI, K_SKIN);
+    art.span(2, sx - 1, sx + 1, pal.skin, TONE_HI, K_SKIN);
+  }
+  // 2) hair cap + volume, then the loose drapes
+  if (def) {
+    paintHairCap(art, view, spec.hairStyle, def, skull, pal);
+    paintHairDrapes(art, view, spec.hairStyle, pal);
+  }
+  // 3) ears (skin) on top of short side hair
+  if (!def?.coverEar) {
+    const ear = (x: number, shadowLeft: boolean) => {
+      art.put(x, 8, pal.skin, TONE_BASE, K_SKIN);
+      art.put(x, 9, pal.skin, TONE_BASE, K_SKIN);
+      art.put(x, 10, pal.skin, TONE_SH, K_SKIN);
+      art.put(x + 1, 8, pal.skin, shadowLeft ? TONE_BASE : TONE_SH, K_SKIN);
+      art.put(x + 1, 9, pal.skin, TONE_SH, K_SKIN);
+      art.put(x + 1, 10, pal.skin, TONE_SH, K_SKIN);
+    };
+    if (view === 'front' || view === 'back') {
+      for (let y = 8; y <= 10; y += 1) {
+        art.put(-1, y, pal.skin, y === 10 ? TONE_SH : TONE_BASE, K_SKIN);
+        art.put(18, y, pal.skin, TONE_SH, K_SKIN);
+      }
+    } else if (view === 'q') {
+      ear(4, true);
+    } else if (view === 'side') {
+      ear(7, true);
+    } else {
+      ear(12, false);
+    }
+  }
+  // 4) forehead shadow under the fringe
+  for (let y = 1; y < HEAD_H - 4; y += 1) {
+    for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
+      if (art.kindAt(x, y) === K_SKIN && art.kindAt(x, y - 1) === K_HAIR) art.setTone(x, y, TONE_SH);
+    }
+  }
+  // 5) face, then facial hair
+  paintFace(art, view, spec.eyeStyle, mood, nod, pal);
+  paintBeard(art, view, spec.beardStyle ?? 'none', skull, pal);
+  return art;
+}
+
+const HEAD_ART_CACHE = new WeakMap<SdCharacterSpec, Map<string, SdHeadArt>>();
+
+function getHeadArt(spec: SdCharacterSpec, view: HeadBaseView, mood: SdEyeMood, nod: number): SdHeadArt {
+  let byKey = HEAD_ART_CACHE.get(spec);
+  if (!byKey) {
+    byKey = new Map();
+    HEAD_ART_CACHE.set(spec, byKey);
+  }
+  const key = `${view}|${mood}|${nod}`;
+  let art = byKey.get(key);
+  if (!art) {
+    art = buildHeadArt(spec, view, mood, nod);
+    byKey.set(key, art);
+  }
+  return art;
+}
+
+/** 8 head directions folded onto 5 authored views (+ mirror). */
+function resolveHeadBaseView(headYawDeg: number): { readonly view: HeadBaseView; readonly flip: boolean } {
+  const bin = ((Math.round(headYawDeg / 45) % 8) + 8) % 8;
+  switch (bin) {
+    case 0:
+      return { view: 'side', flip: false };
+    case 1:
+      return { view: 'q', flip: false };
+    case 2:
+      return { view: 'front', flip: false };
+    case 3:
+      return { view: 'q', flip: true };
+    case 4:
+      return { view: 'side', flip: true };
+    case 5:
+      return { view: 'bq', flip: true };
+    case 6:
+      return { view: 'back', flip: false };
+    default:
+      return { view: 'bq', flip: false };
+  }
+}
+
+function stampHead(
+  B: SdLayerBuffer,
+  art: SdHeadArt,
+  cx: number,
+  cy: number,
+  flip: boolean,
+  shear: number,
+  lagX: number,
+  lagY: number,
+): void {
+  const ox = cx - 9;
+  const oy = cy - 8;
+  for (let pass = 0; pass < 2; pass += 1) {
+    for (let gy = 0; gy < HG_H; gy += 1) {
+      const y = gy - HG_OY;
+      for (let gx = 0; gx < HG_W; gx += 1) {
+        const i = gy * HG_W + gx;
+        const kind = art.kind[i];
+        if (kind === 0) continue;
+        const loose = art.loose[i] === 1;
+        // loose hair first (behind the cap), then the head itself
+        if ((pass === 0) !== loose) continue;
+        const x = gx - HG_OX;
+        const rowShift = Math.round((8 - clamp(y, 0, 15)) * shear);
+        const lx = flip ? HEAD_W - 1 - x : x;
+        const tx = ox + lx + rowShift + (loose ? (flip ? -lagX : lagX) : 0);
+        const ty = oy + y + (loose ? lagY : 0);
+        const layer = kind === K_HAIR ? L_HAIR : L_HEAD;
+        const raw = art.raw[i];
+        if (raw) {
+          B.detail(tx, ty, raw, layer);
+        } else {
+          const r = art.ramp[i];
+          if (r) B.put(tx, ty, r, art.tone[i], layer);
+        }
+      }
+    }
+  }
 }
 
 // ----------------------------------------------------------------------------
-// Torso (swept elliptical cross-section along the spine)
+// Body painters (shirt, shorts, limbs, boots, gloves)
 // ----------------------------------------------------------------------------
 
 const GLYPHS: Readonly<Record<SdNumberGlyph, readonly string[]>> = {
@@ -576,852 +1504,222 @@ const GLYPHS: Readonly<Record<SdNumberGlyph, readonly string[]>> = {
   '11': ['101', '101', '101', '101', '101'],
 };
 
-function torsoProfile(m: SdTierMetrics, t: number): { a: number; b: number } {
-  // t: 0 = crotch (shorts hem), 1 = neck
-  const keys: readonly (readonly [number, number, number])[] = [
-    [0.0, m.shortsA * 0.96, m.chestB * 0.86],
-    [0.22, m.shortsA, m.chestB * 0.92],
-    [0.42, m.waistA, m.chestB * 0.86],
-    [0.72, m.chestA, m.chestB],
-    [0.9, m.chestA * 1.02, m.chestB * 0.92],
-    [1.0, m.chestA * 0.9, m.chestB * 0.78],
-  ];
-  for (let i = 1; i < keys.length; i += 1) {
-    if (t <= keys[i][0]) {
-      const k0 = keys[i - 1];
-      const k1 = keys[i];
-      const s = smooth01((t - k0[0]) / (k1[0] - k0[0]));
-      return { a: lerp(k0[1], k1[1], s), b: lerp(k0[2], k1[2], s) };
-    }
-  }
-  const last = keys[keys.length - 1];
-  return { a: last[1], b: last[2] };
+interface IPoint {
+  readonly x: number;
+  readonly y: number;
 }
 
-const SHORTS_TOP_T = 0.3;
+function ip(p: SdScreenPoint): IPoint {
+  return { x: Math.round(p.x), y: Math.round(p.y) };
+}
 
-function paintTorso(R: SdRaster, an: SdPoseAnchors, spec: SdCharacterSpec): void {
+function darker(r: SdRamp): SdRamp {
+  return { hi: r.base, base: r.sh, sh: r.deep, deep: r.deep };
+}
+
+function paintTorso(B: SdLayerBuffer, an: SdPoseAnchors, spec: SdCharacterSpec): void {
+  const pal = spec.palette;
   const m = spec.metrics;
-  const pal = spec.palette;
-  const hipPsi = an.yawRad;
-  // v12.33: the chest carries the shoulder twist, the shorts stay with the hips
-  const psi = an.yawRad + an.torsoYawRad;
-  const c0 = an.crotch;
-  const n1 = an.neck;
-  const vx = n1.x - c0.x;
-  const vy = n1.y - c0.y;
-  const L = Math.max(0.001, Math.hypot(vx, vy));
-  const sx = vx / L;
-  const sy = vy / L;
-  const pxn = -sy;
-  const pyn = sx;
-  const capBot = 1.6;
-  const capTop = 2.6;
-  const reach = m.chestA + 3;
-  const x0 = Math.floor(Math.min(c0.x, n1.x) - reach);
-  const x1 = Math.ceil(Math.max(c0.x, n1.x) + reach);
-  const y0 = Math.floor(Math.min(c0.y, n1.y) - reach);
-  const y1 = Math.ceil(Math.max(c0.y, n1.y) + reach);
-  const glyph = GLYPHS[pal.numberGlyph];
-  const showNumber = Math.cos(psi - 1.5 * Math.PI) > 0.6;
-  const showCrest = Math.sin(psi) > 0.45;
-
-  for (let y = y0; y <= y1; y += 1) {
-    for (let x = x0; x <= x1; x += 1) {
-      const qx = x + 0.5 - c0.x;
-      const qy = y + 0.5 - c0.y;
-      const along = qx * sx + qy * sy;
-      const perp = qx * pxn + qy * pyn;
-      const t = along / L;
-      let capTerm = 0;
-      let capSign = 0;
-      if (t < 0) {
-        capTerm = -along / capBot;
-        capSign = 1;
-      } else if (t > 1) {
-        capTerm = (along - L) / capTop;
-        capSign = -1;
-      }
-      if (capTerm >= 1) continue;
-      const tc = clamp(t, 0, 1);
-      const { a, b } = torsoProfile(m, tc);
-      const twistPsi = hipPsi + an.torsoYawRad * smooth01((tc - SHORTS_TOP_T) / 0.55);
-      const cs = Math.cos(twistPsi);
-      const sn = Math.sin(twistPsi);
-      const A = b * cs;
-      const B = -a * sn;
-      const W0 = Math.hypot(A, B);
-      const shrink = Math.sqrt(Math.max(0, 1 - capTerm * capTerm));
-      const W = W0 * shrink;
-      if (Math.abs(perp) > W + 0.15) continue;
-      const u = clamp(perp / Math.max(0.001, W), -1, 1);
-      const beta0 = Math.atan2(B, A);
-      const ac = Math.acos(u);
-      const C = b * sn;
-      const D = a * cs;
-      const bA = beta0 + ac;
-      const bB = beta0 - ac;
-      const zA = C * Math.cos(bA) + D * Math.sin(bA);
-      const zB = C * Math.cos(bB) + D * Math.sin(bB);
-      const beta = zA >= zB ? bA : bB;
-      const zs = Math.max(zA, zB) * shrink;
-      // Normal in body frame -> screen
-      let nr = Math.sin(beta) / a;
-      let nf = Math.cos(beta) / b;
-      const nn = Math.hypot(nr, nf);
-      nr /= nn;
-      nf /= nn;
-      let nX = nf * cs - nr * sn;
-      let nZ = nf * sn + nr * cs;
-      let nY = capSign !== 0 ? capSign * capTerm : 0;
-      if (capSign === 0 && tc > 0.84) nY = -((tc - 0.84) / 0.16) * 0.55;
-      const nlen = Math.hypot(nX, nY, nZ);
-      nX /= nlen;
-      nY /= nlen;
-      nZ /= nlen;
-      nX *= shrink;
-      const nl = nX * LIGHT.x + nY * LIGHT.y + nZ * LIGHT.z;
-      const z = lerp(c0.z, n1.z, tc) + zs;
-
-      const front = Math.cos(beta);
-      const lat = a * Math.sin(beta); // + = character's right
-      const isShorts = t < SHORTS_TOP_T;
-      const ramp = isShorts ? pal.shorts : pal.shirt;
-      let color = pickTone(ramp, nl, 0.46, -0.1);
-
-      if (!isShorts) {
-        // Collar band just under the chin; V-neck notch at the front, rear collar at the back
-        if (t > 0.84 && t < 0.97) {
-          if (front > 0.55 && Math.abs(lat) < 1.1 && t > 0.88) color = pal.skin.sh;
-          else color = pal.accent;
-        }
-        // Back number (mirror-safe glyphs) on the rear surface
-        if (showNumber && front < 0 && t > 0.42 && t < 0.8 && !pal.isGk) {
-          const gw = glyph[0].length;
-          const col = Math.floor(lat + gw / 2);
-          const row = Math.floor((0.8 - t) / (0.38 / 5));
-          if (col >= 0 && col < gw && row >= 0 && row < 5 && glyph[row][col] === '1') {
-            color = pal.numberColor;
-          }
-        }
-        // Chest crest on the character's left breast
-        if (showCrest && front > 0.6 && t > 0.64 && t < 0.75 && lat < -1.4 && lat > -3.0) {
-          color = pal.accent;
-        }
-      } else if (t > SHORTS_TOP_T - 0.07 && front > -0.2) {
-        // Waistband shadow line
-        color = pal.shorts.sh;
-      }
-      R.plot(x, y, z, color, ramp.deep, G_TORSO);
-    }
-  }
-}
-
-// ----------------------------------------------------------------------------
-// Head: sphere-mapped skull, ears, eyes, brows & 14 hair styles
-// ----------------------------------------------------------------------------
-
-interface HairShape {
-  readonly shell: number;
-  readonly front: number;
-  readonly side: number;
-  readonly back: number;
-}
-
-const HAIR_SHAPES: Readonly<Record<PlayerHairStyleId, HairShape | null>> = {
-  bald: null,
-  // v12.32 macro silhouettes: every style differs by a 2-4px block shape, not just texture
-  buzz: { shell: 0.6, front: 0.62, side: 0.12, back: -0.4 },
-  short_neat: { shell: 1.2, front: 0.4, side: 0.1, back: -0.42 },
-  two_block: { shell: 2.0, front: 0.28, side: 0.3, back: 0.12 },
-  parted: { shell: 1.3, front: 0.38, side: 0.08, back: -0.42 },
-  spiky: { shell: 1.0, front: 0.5, side: 0.16, back: -0.4 },
-  curly: { shell: 1.9, front: 0.36, side: -0.02, back: -0.48 },
-  afro: { shell: 3.5, front: 0.38, side: -0.2, back: -0.58 },
-  braids: { shell: 0.55, front: 0.56, side: 0.12, back: -0.5 },
-  dreads: { shell: 1.5, front: 0.42, side: -0.05, back: -0.32 },
-  long_flow: { shell: 1.5, front: 0.4, side: -0.08, back: -0.3 },
-  ponytail: { shell: 0.9, front: 0.52, side: 0.14, back: -0.36 },
-  fade_top: { shell: 2.6, front: 0.5, side: 0.35, back: 0.35 },
-  swept_back: { shell: 1.1, front: 0.7, side: 0.12, back: -0.42 },
-};
-
-/** Latitude of the hairline at head-local longitude lam (0 = face front, + = character's right). */
-function hairlineLat(style: PlayerHairStyleId, shape: HairShape, lam: number): number {
-  const al = Math.abs(lam);
-  const half = Math.PI / 2;
-  let h =
-    al < half
-      ? lerp(shape.front, shape.side, smooth01(al / half))
-      : lerp(shape.side, shape.back, smooth01((al - half) / half));
-  if (al < 0.95) {
-    if (style === 'short_neat' || style === 'curly') {
-      // Serrated bangs
-      const k = Math.floor((lam + 3) * 7.5);
-      h += (k % 2 === 0 ? 0.07 : -0.03) * (1 - al / 0.95);
-    } else if (style === 'parted') {
-      // Asymmetric sweep: low fringe on the character's left, high on the right
-      h += lam < 0 ? -0.12 * (1 - al / 0.95) : 0.14 * smooth01(lam / 0.5);
-    } else if (style === 'spiky') {
-      const k = Math.floor((lam + 3) * 6);
-      h += k % 2 === 0 ? -0.1 : 0.06;
-    } else if (style === 'long_flow') {
-      // Centre part with curtains
-      h += 0.16 * Math.max(0, 1 - al / 0.32);
-    }
-  }
-  return h;
-}
-
-/** Triangle wave 0..1..0 over one period (chunky pixel spikes / clusters). */
-function triWave(t: number): number {
-  const f = t - Math.floor(t);
-  return 1 - Math.abs(2 * f - 1);
-}
-
-/**
- * Extra outward hair volume (px) at head-local (lam, phi). `ang` is the screen polar angle of the
- * pixel around the head centre (-PI/2 = straight up) so spikes / curls also break the silhouette.
- */
-function hairExtraThickness(style: PlayerHairStyleId, lam: number, phi: number, ang: number): number {
-  const up = Math.max(0, -Math.sin(ang)); // 1 at the top of the silhouette
-  // 0..1 across the upper half-circle of the silhouette (left -> right)
-  const arc = clamp((ang + Math.PI) / Math.PI, 0, 1);
-  switch (style) {
-    case 'buzz':
-      return phi > 0.25 ? 0.2 : -0.2;
-    case 'spiky': {
-      // 4-5 chunky triangular spikes, 2-3px tall, only on the crown
-      if (phi < 0.2 || up < 0.22) return 0;
-      const spike = Math.pow(triWave(arc * 4.6 + 0.25), 1.35);
-      return (0.5 + 2.5 * spike) * smooth01((up - 0.22) / 0.35);
-    }
-    case 'curly': {
-      // 2.2-2.8px knobbly clusters
-      const cluster = triWave(arc * 5.5 + lam * 0.35);
-      return 0.3 + (cluster > 0.45 ? 0.6 : 0.05) * smooth01((phi + 0.2) / 0.5);
-    }
-    case 'afro': {
-      // Big round dome (3.4-3.8 crown): thinner at the temples, scalloped rim
-      const dome = -1.1 + 1.4 * smooth01((phi + 0.25) / 1.05);
-      return dome + (triWave(arc * 6.5) > 0.7 ? 0.35 : 0);
-    }
-    case 'two_block':
-      // Heavy mushroom top with a 1px ledge over the undercut
-      return phi > 0.3 && phi < 0.5 ? 0.5 : phi >= 0.5 ? 0.15 : -2.2;
-    case 'fade_top':
-      // Angular flat top: thicker at the shoulders of the block so the crown reads square
-      return phi < 0.35 ? -3 : 0.2 + 1.9 * (1 - up);
-    case 'swept_back': {
-      // Slick flat front, long volume streaming back over the crown to a nape lip
-      const backness = smooth01((Math.abs(lam) - 0.9) / 1.4);
-      return -0.6 + 2.9 * backness * smooth01((phi + 0.35) / 0.5);
-    }
-    case 'parted': {
-      // Side quiff: the low-fringe (swept) side rises ~2px over the front of the crown
-      if (lam < -0.15 && lam > -1.7) return -0.2 + 2.1 * smooth01((phi - 0.3) / 0.4);
-      return lam > 0.3 ? -0.3 : 0;
-    }
-    case 'dreads':
-      return triWave(arc * 6 + 0.1) > 0.55 ? 0.6 : 0.05;
-    case 'ponytail':
-      return phi > 0.4 ? -0.2 : 0;
-    default:
-      return 0;
-  }
-}
-
-/** Shaved / stubble zone painted directly on the skull. */
-function isStubbleZone(style: PlayerHairStyleId, lam: number, phi: number, hl: number): boolean {
-  const al = Math.abs(lam);
-  if (style === 'buzz') return phi >= hl;
-  if (style === 'two_block') return phi < hl && phi > -0.3 && al > 0.5;
-  // High skin fade: short stubble band just under the block, bare skin below phi 0.18
-  if (style === 'fade_top') return phi < hl && phi > 0.18 && al > 0.62;
-  return false;
-}
-
-interface DrapeSeg {
-  readonly lam: number;
-  readonly phi: number;
-  readonly out: number;
-  readonly down: number;
-  readonly back: number;
-  readonly r0: number;
-  readonly r1: number;
-}
-
-function hairDrapes(style: PlayerHairStyleId): readonly DrapeSeg[] {
-  switch (style) {
-    case 'long_flow':
-      // Smooth curtain falling to the shoulders
-      return [90, 118, 146, 180, -146, -118, -90].map((d) => ({
-        lam: d * DEG,
-        phi: 0.02,
-        out: 1.0,
-        down: Math.abs(d) < 110 ? 8.5 : 10,
-        back: 0.6,
-        r0: 2.1,
-        r1: 1.8,
-      }));
-    case 'dreads':
-      // Separated thick ropes of uneven length (gaps between them)
-      return [62, 100, 140, 180, -140, -100, -62].map((d, i) => ({
-        lam: d * DEG,
-        phi: -0.05,
-        out: 0.9,
-        down: i % 3 === 0 ? 9.5 : i % 3 === 1 ? 7.2 : 8.4,
-        back: 0.4,
-        r0: 1.35,
-        r1: 1.15,
-      }));
-    default:
-      return [];
-  }
-}
-
-function hairTone(
-  style: PlayerHairStyleId,
-  pal: SdPaintPalette,
-  nl: number,
-  lam: number,
-  phi: number,
-  outer: boolean,
-  hl: number,
-): { c: string; d: string } {
-  if (style === 'buzz') {
-    return { c: pickTone(pal.stubble, nl, 0.5, -0.1), d: pal.hair.deep };
-  }
-  const al = Math.abs(lam);
-  const useTip = pal.hairTip !== null && ((outer && phi > 0.62) || phi > 0.84);
-  const ramp = useTip && pal.hairTip ? pal.hairTip : pal.hair;
-  let c = pickTone(ramp, nl, 0.48, -0.05);
-  if (style === 'braids') {
-    const row = Math.floor((lam + 4) * 5.2);
-    if (row % 2 === 0) c = ramp.sh;
-  } else if (style === 'parted') {
-    if (lam > 0.36 && lam < 0.5 && phi > 0.3) c = ramp.deep;
-  } else if (style === 'swept_back' || style === 'long_flow') {
-    const k = Math.floor((lam + 4) * 6.5);
-    if (k % 3 === 0 && c === ramp.base) c = ramp.sh;
-  } else if (style === 'curly' || style === 'afro') {
-    if (Math.sin(lam * 9) * Math.sin(phi * 9) > 0.55 && c !== ramp.sh) c = ramp.sh;
-  } else if (style === 'dreads') {
-    const k = Math.floor((lam + 4) * 4.4);
-    if (k % 2 === 0 && c === ramp.base) c = ramp.sh;
-  }
-  // v12.33 crisper silhouettes: a 1px shaded hairline edge over the forehead / temples and a
-  // glossy highlight band on the lit upper-left of sleek styles (textured styles keep clusters)
-  if (al < 1.35 && phi < hl + 0.08 && style !== 'afro') {
-    c = ramp.sh;
-  } else if (
-    style !== 'curly' &&
-    style !== 'afro' &&
-    style !== 'dreads' &&
-    phi > 0.48 &&
-    phi < 0.66 &&
-    lam > -1.25 &&
-    lam < 0.15 &&
-    nl > 0.18
-  ) {
-    c = ramp.hi;
-  }
-  return { c, d: ramp.deep };
-}
-
-function headLocal(
-  nx: number,
-  ny: number,
-  nz: number,
-  theta: number,
-  tilt: number,
-): { lam: number; phi: number } {
-  const alpha = Math.atan2(nz, nx);
-  return { lam: wrapPi(alpha - theta), phi: Math.asin(clamp(-ny, -1, 1)) + tilt };
-}
-
-function headSurfacePoint(
-  hc: SdScreenPoint,
-  rx: number,
-  ry: number,
-  theta: number,
-  lam: number,
-  phi: number,
-  scale = 1,
-): SdScreenPoint {
-  const a = lam + theta;
-  return {
-    x: hc.x + rx * scale * Math.cos(phi) * Math.cos(a),
-    y: hc.y - ry * scale * Math.sin(phi),
-    z: hc.z + rx * scale * Math.cos(phi) * Math.sin(a),
+  const P = ip(an.pelvis);
+  const N = ip(an.neck);
+  const dx = N.x - P.x;
+  const dy = N.y - P.y;
+  const len = Math.max(1, Math.hypot(dx, dy));
+  const ux = dx / len;
+  const uy = dy / len;
+  const nx = -uy;
+  const ny = ux;
+  const front = Math.abs(Math.sin(an.yawRad));
+  const shoulderW = Math.round(lerp(9, m.shoulderHalf * 2 + 1.4, front));
+  const waistW = Math.round(lerp(8, 10.4, front));
+  const hipW = Math.round(lerp(9, 11.2, front));
+  const tHem = -2.4 / len;
+  const tShorts = 0.27;
+  const halfAt = (t: number): number => {
+    if (t <= 0) return hipW / 2;
+    if (t < 0.3) return lerp(hipW, waistW, t / 0.3) / 2;
+    if (t < 0.78) return lerp(waistW, shoulderW, (t - 0.3) / 0.48) / 2;
+    return lerp(shoulderW, shoulderW - 2, (t - 0.78) / 0.22) / 2;
   };
-}
-
-/**
- * v12.33 facial hair zone under the jaw (head-local lam / phi). Returns the 3-tone cel ramp
- * to paint with, or null. Beards live on the skull surface only (never a floating component).
- */
-function beardTone(
-  beard: SdBeardStyle,
-  pal: SdPaintPalette,
-  lam: number,
-  phi: number,
-  nl: number,
-): { c: string; d: string } | null {
-  if (beard === 'none') return null;
-  const al = Math.abs(lam);
-  if (al > 1.55 || phi > -0.16 || phi < -0.78) return null;
-  let ramp: SdRamp | null = null;
-  if (beard === 'stubble') {
-    // Short shadow along the jawline and chin (cheeks stay clean)
-    if ((phi <= -0.5 && al < 1.25) || (phi <= -0.36 && al > 0.85 && al < 1.4)) ramp = pal.stubble;
-  } else if (beard === 'goatee') {
-    // Chin tuft only (no mouth line: the SD face has no mouth)
-    if (phi <= -0.52 && al < 0.36) ramp = pal.hair;
-  } else if ((phi <= -0.5 && al < 1.42) || (al > 0.88 && al < 1.5)) {
-    // Full beard: jaw band joined to the sideburns, framing a clean cheek
-    ramp = pal.hair;
-  }
-  if (!ramp) return null;
-  // 3-tone cel: highlight on the lit cheek, base, shadow tucked under the chin
-  const c = phi < -0.66 ? ramp.sh : nl > 0.62 ? ramp.hi : nl > 0.2 ? ramp.base : ramp.sh;
-  return { c, d: ramp.deep };
-}
-
-function paintHead(R: SdRaster, an: SdPoseAnchors, spec: SdCharacterSpec, pose: SdPose): void {
-  const pal = spec.palette;
-  const hc = an.headCenter;
-  const faceMetrics = SD_FACE_SHAPE_METRICS[spec.faceShape ?? 'athletic'];
-  const rx = an.headRx + faceMetrics.dRx;
-  const ry = an.headRy + faceMetrics.dRy;
-  const theta = pose.headYaw * DEG;
-  const tilt = -(pose.headTilt ?? 0) * DEG * 0.55;
-  const style = spec.hairStyle;
-  const shape = HAIR_SHAPES[style];
-  const beard = spec.beardStyle ?? 'none';
-
-  // 1) Skull (round chibi head; v12.33 jaw curve per face shape below ny 0.35)
-  const pad = 6;
-  for (let y = Math.floor(hc.y - ry - pad); y <= Math.ceil(hc.y + ry + pad); y += 1) {
-    for (let x = Math.floor(hc.x - rx - pad); x <= Math.ceil(hc.x + rx + pad); x += 1) {
-      const dx = x + 0.5 - hc.x;
-      const dy = y + 0.5 - hc.y;
-      let ny = dy / ry;
-      let nx = dx / rx;
-      if (ny > 0.35) {
-        const jt = (ny - 0.35) / 0.65;
-        const k = 1 - faceMetrics.jawPinch * Math.pow(jt, 2);
-        nx /= k;
-        // Squarer chin: the bottom of the jaw flattens instead of rounding off
-        if (faceMetrics.chinFlat > 0 && ny > 0.82) ny += faceMetrics.chinFlat * ((ny - 0.82) / 0.18);
-      }
-      const rho2 = nx * nx + ny * ny;
-      if (rho2 > 1.04) continue;
-      const nz = Math.sqrt(Math.max(0, 1 - rho2));
-      ny = clamp(ny, -1, 1);
-      const nl = nx * LIGHT.x + ny * LIGHT.y + nz * LIGHT.z;
-      const { lam, phi } = headLocal(nx, ny, nz, theta, tilt);
-      let c = pickTone(pal.skin, nl, 0.56, -0.18);
-      let d = pal.skin.deep;
-      const bt = beardTone(beard, pal, lam, phi, nl);
-      if (bt) {
-        c = bt.c;
-        d = bt.d;
-      }
-      if (shape && !bt) {
-        const hl = hairlineLat(style, shape, lam);
-        if (isStubbleZone(style, lam, phi, hl)) {
-          c = pickTone(pal.stubble, nl, 0.5, -0.1);
-          d = pal.stubble.deep;
-        } else if (phi < hl && phi > hl - 0.14 && Math.abs(lam) < 1.25 && shape.shell > 0.5) {
-          // Soft hair shadow cast on the forehead under the fringe
-          c = nl > 0.56 ? pal.skin.base : pal.skin.sh;
-        }
-      }
-      R.plot(x, y, hc.z + nz * rx, c, d, G_HEAD);
-    }
-  }
-
-  // 2) Ears at longitude +-90deg (visible from the side / 3-4 views)
-  for (const side of [1, -1] as const) {
-    const ep = headSurfacePoint(hc, rx, ry, theta, side * (Math.PI / 2), -0.14 + tilt, 0.98);
-    const facing = (ep.z - hc.z) / rx;
-    if (facing < -0.1) continue;
-    const er = 1.55;
-    for (let y = Math.floor(ep.y - er - 1); y <= Math.ceil(ep.y + er + 1); y += 1) {
-      for (let x = Math.floor(ep.x - er - 1); x <= Math.ceil(ep.x + er + 1); x += 1) {
-        const dx = x + 0.5 - ep.x;
-        const dy = y + 0.5 - ep.y;
-        if ((dx * dx) / (er * er * 0.7) + (dy * dy) / (er * er) > 1.05) continue;
-        const inner = facing > 0.55 && Math.abs(dx) < 0.6 && Math.abs(dy) < 0.9;
-        const c = inner ? pal.skin.sh : dx < 0 ? pal.skin.base : pal.skin.sh;
-        R.plot(x, y, ep.z + 0.6, c, pal.skin.deep, G_HEAD);
+  // screen-right is the shaded side; on a leaning torso the normal picks the lower-right edge
+  const shadowPositive = nx * 0.6 + ny * 0.8 > 0;
+  const r = shoulderW / 2 + 2;
+  const EPS = 1e-6;
+  for (let y = Math.min(P.y, N.y) - 4; y <= Math.max(P.y, N.y) + 4; y += 1) {
+    for (let x = Math.floor(Math.min(P.x, N.x) - r); x <= Math.ceil(Math.max(P.x, N.x) + r); x += 1) {
+      const px = x - P.x;
+      const py = y - P.y;
+      const t = (px * ux + py * uy) / len;
+      if (t < tHem - EPS || t > 1 + EPS) continue;
+      const s = px * nx + py * ny;
+      const hw = halfAt(t);
+      if (s < -hw - EPS || s >= hw - EPS) continue;
+      const shadowSide = shadowPositive ? s >= hw - 2 - EPS : s < -hw + 2 - EPS;
+      const litSide = shadowPositive ? s < -hw + 3 - EPS && s >= -hw + 1 - EPS : s >= hw - 3 - EPS && s < hw - 1 - EPS;
+      if (t < tShorts) {
+        const split = front > 0.55 && t < tHem + 1.6 / len && Math.abs(s + 0.5) < 0.6;
+        B.put(x, y, pal.shorts, split ? TONE_DEEP : shadowSide ? TONE_SH : TONE_BASE, L_TORSO);
+      } else {
+        const hem = t < tShorts + 1 / len;
+        const tone = hem || shadowSide ? TONE_SH : litSide && t > 0.56 && t < 0.88 ? TONE_HI : TONE_BASE;
+        B.put(x, y, pal.shirt, tone, L_TORSO);
       }
     }
   }
-
-  // 3) Eyes & brows
-  paintEyes(R, hc, rx, ry, theta, tilt, spec, pose.mood ?? 'normal');
-
-  // 4) Hair shell
-  if (shape) {
-    const T = shape.shell + 3.6;
-    for (let y = Math.floor(hc.y - ry - T - 1); y <= Math.ceil(hc.y + ry + T + 1); y += 1) {
-      for (let x = Math.floor(hc.x - rx - T - 1); x <= Math.ceil(hc.x + rx + T + 1); x += 1) {
-        const dx = x + 0.5 - hc.x;
-        const dy = y + 0.5 - hc.y;
-        const nx0 = dx / rx;
-        const ny0 = dy / ry;
-        const rho = Math.hypot(nx0, ny0);
-        let nx: number;
-        let ny: number;
-        let nz: number;
-        if (rho < 1) {
-          nx = nx0;
-          ny = ny0;
-          nz = Math.sqrt(1 - rho * rho);
-        } else {
-          nx = nx0 / rho;
-          ny = ny0 / rho;
-          nz = 0;
-        }
-        const { lam, phi } = headLocal(nx, ny, nz, theta, tilt);
-        const hl = hairlineLat(style, shape, lam);
-        if (phi < hl) continue;
-        if (style !== 'buzz' && isStubbleZone(style, lam, phi, hl)) continue;
-        const th = Math.max(0, shape.shell + hairExtraThickness(style, lam, phi, Math.atan2(dy, dx)));
-        if (th <= 0.05 && rho >= 1) continue;
-        const ex = dx / (rx + th);
-        const ey = dy / (ry + th);
-        const er2 = ex * ex + ey * ey;
-        if (er2 > 1.02) continue;
-        if (rho < 1 && th <= 0.05) continue;
-        const hnz = Math.sqrt(Math.max(0, 1 - er2));
-        const nl = ex * LIGHT.x + ey * LIGHT.y + hnz * LIGHT.z;
-        const tone = hairTone(style, pal, nl, lam, phi, rho >= 0.97, hl);
-        R.plot(x, y, hc.z + hnz * (rx + th) + 0.5, tone.c, tone.d, G_HAIR);
+  // kit details: collar, club badge on the chest, number on the back
+  const facing = Math.sin(an.yawRad);
+  const lean = Math.cos(an.yawRad);
+  const at = (t: number, s: number): IPoint => ({
+    x: Math.round(P.x + ux * len * t + nx * s),
+    y: Math.round(P.y + uy * len * t + ny * s),
+  });
+  const collar = at(0.97, 0);
+  const collarShift = Math.round(lean * 1.2);
+  for (let k = -1; k <= 1; k += 1) {
+    if (B.filled(collar.x + k + collarShift, collar.y)) B.detail(collar.x + k + collarShift, collar.y, pal.accent, L_TORSO);
+  }
+  if (facing > 0.35) {
+    const badge = at(0.7, shadowPositive ? 2 : -2);
+    if (B.filled(badge.x, badge.y)) B.detail(badge.x, badge.y, '#facc15', L_TORSO);
+  } else if (facing < -0.5) {
+    const glyph = GLYPHS[pal.numberGlyph];
+    const c = at(0.72, 0);
+    for (let gy = 0; gy < 5; gy += 1) {
+      for (let gx = 0; gx < 3; gx += 1) {
+        if (glyph[gy][gx] !== '1') continue;
+        const x = c.x - 1 + gx;
+        const y = c.y + gy - 1;
+        if (B.filled(x, y)) B.detail(x, y, pal.numberColor, L_TORSO);
       }
     }
-  }
-
-  // 5) Hanging locks / ponytail / braid tails
-  const drapes = hairDrapes(style);
-  for (let i = 0; i < drapes.length; i += 1) {
-    const dseg = drapes[i];
-    const start = headSurfacePoint(hc, rx, ry, theta, dseg.lam, dseg.phi + tilt, 1.0);
-    const outAng = dseg.lam + theta;
-    const end = {
-      x: start.x + Math.cos(outAng) * dseg.out,
-      y: start.y + dseg.down,
-      z: start.z + Math.sin(outAng) * dseg.out - dseg.back,
-    };
-    const onViewerSide = start.z > hc.z + 0.5;
-    paintRoundedCapsuleLimb(
-      R,
-      start,
-      end,
-      dseg.r0,
-      dseg.r1,
-      G_DRAPE,
-      (t, nl) => {
-        const tip = pal.hairTip !== null && t > 0.6;
-        const ramp = tip && pal.hairTip ? pal.hairTip : pal.hair;
-        return { c: pickTone(ramp, nl, 0.48, -0.08), d: ramp.deep };
-      },
-      onViewerSide ? 0.4 : 0,
-    );
-  }
-
-  // 6) Ponytail / braid tails anchored on the screen silhouette edge so they read in 3/4 views
-  if (style === 'ponytail' || style === 'braids') {
-    paintSilhouetteTails(R, hc, rx, ry, theta, style, pal);
-  }
-}
-
-/** Hair tails hung from the visible back edge of the head silhouette (not hidden behind the skull). */
-function paintSilhouetteTails(
-  R: SdRaster,
-  hc: SdScreenPoint,
-  rx: number,
-  ry: number,
-  theta: number,
-  style: PlayerHairStyleId,
-  pal: SdPaintPalette,
-): void {
-  const faceX = Math.cos(theta);
-  const backSide = faceX > 0.25 ? -1 : faceX < -0.25 ? 1 : 0;
-  const hairShade = (t: number, nl: number) => {
-    const tip = pal.hairTip !== null && t > 0.6;
-    const ramp = tip && pal.hairTip ? pal.hairTip : pal.hair;
-    return { c: pickTone(ramp, nl, 0.48, -0.08), d: ramp.deep };
-  };
-  if (style === 'ponytail') {
-    const side = backSide === 0 ? 0 : backSide;
-    const root = {
-      x: hc.x + side * (rx - 0.8),
-      y: hc.y - ry * 0.4,
-      z: hc.z - rx * (side === 0 ? 0.9 : 0.35),
-    };
-    const bend = { x: root.x + side * 2.8, y: root.y + 1.1, z: root.z };
-    const tip = { x: bend.x + side * 0.9, y: bend.y + 6.2, z: root.z };
-    paintRoundedCapsuleLimb(R, root, bend, 1.9, 1.7, G_DRAPE, hairShade, 0);
-    paintRoundedCapsuleLimb(R, bend, tip, 1.7, 1.0, G_DRAPE, hairShade, 0);
-    const tie = { x: lerp(root.x, bend.x, 0.42), y: lerp(root.y, bend.y, 0.42), z: root.z + 0.4 };
-    paintRoundedCapsuleLimb(R, tie, tie, 1.1, 1.1, G_DRAPE, () => ({ c: pal.hairTie, d: pal.hair.deep }), 0.5);
-    return;
-  }
-  // Braids: two cornrow tails per side hanging from behind the ears to the shoulders
-  for (const side of [-1, 1] as const) {
-    for (let k = 0; k < 2; k += 1) {
-      const inset = k === 0 ? 0.9 : 2.6;
-      const root = { x: hc.x + side * (rx - inset), y: hc.y + 0.6, z: hc.z - rx * 0.5 };
-      const tip = { x: root.x + side * 0.6, y: root.y + (k === 0 ? 6.2 : 5.0), z: root.z };
-      paintRoundedCapsuleLimb(R, root, tip, 0.95, 0.85, G_DRAPE, hairShade, 0);
-    }
-  }
-}
-
-/**
- * v12.33 eye bitmap, column 0 = inner corner (toward the nose). Legend: L = upper lid / lash line,
- * P = pupil, I = iris, . = skin. A white catchlight is added on the top-left eye-body pixel.
- */
-export interface EyeBitmap {
-  readonly rows: readonly string[];
-  readonly browLift: number;
-  /** Brow pixel offsets (+ = lower) from the inner end outward. */
-  readonly brow: readonly number[];
-}
-
-export const SD_EYE_BITMAPS: Readonly<Record<PlayerEyeStyleId, EyeBitmap>> = {
-  // Balanced round eyes, level brows
-  normal: { rows: ['LLL', 'PPI', 'PPI'], browLift: 2, brow: [0, 0, 0] },
-  // Upswept outer lash flick, brow angled down toward the nose
-  sharp: { rows: ['LLLL', 'PPIL', '.PP.'], browLift: 2, brow: [1, 0, 0, -1] },
-  // Soft droop at the outer corner, raised arched brow
-  gentle: { rows: ['LL.', 'PPL', 'PPI'], browLift: 3, brow: [0, -1, 0] },
-  // Squint: heavy lid over a slit with a lower lid line, low straight brow
-  narrow: { rows: ['LLLL', 'PPPI', '.LL.'], browLift: 2, brow: [0, 0, 1, 1] },
-  // Big open eyes, high brows
-  wide: { rows: ['LLLL', 'PPPI', 'PPPI'], browLift: 3, brow: [0, -1, -1] },
-};
-
-function paintEyes(
-  R: SdRaster,
-  hc: SdScreenPoint,
-  rx: number,
-  ry: number,
-  theta: number,
-  tilt: number,
-  spec: SdCharacterSpec,
-  mood: SdEyeMood,
-): void {
-  const pal = spec.palette;
-  const bmp = SD_EYE_BITMAPS[spec.eyeStyle];
-  const lash = pal.lash ?? pal.pupil;
-  const iris = pal.iris ?? pal.pupil;
-  const face = headSurfacePoint(hc, rx, ry, theta, 0, -0.1 + tilt, 0.96);
-  const host = [G_HEAD];
-  const fullW = bmp.rows[0].length;
-  const h = bmp.rows.length;
-  for (const side of [1, -1] as const) {
-    const lamE = side * 0.47;
-    const phiE = -0.1 + tilt;
-    const e = headSurfacePoint(hc, rx, ry, theta, lamE, phiE, 0.95);
-    const facing = (e.z - hc.z) / rx;
-    if (facing < 0.2) continue;
-    const narrowView = facing < 0.5;
-    const w = narrowView ? 2 : fullW;
-    const left = Math.round(e.x - w / 2);
-    const top = Math.round(e.y - h / 2);
-    const innerDir = face.x - e.x >= 0 ? 1 : -1;
-    // bitmap column -> screen column (inner corner faces the nose on both eyes)
-    const colX = (c: number) => (innerDir > 0 ? left + (w - 1 - c) : left + c);
-
-    if (mood === 'joy') {
-      // Happy closed ^ ^ eyes drawn with the lash line
-      R.feature(left, top + 1, lash, host);
-      R.feature(left + (w > 1 ? 1 : 0), top, lash, host);
-      if (w > 2) R.feature(left + 2, top + 1, lash, host);
-    } else {
-      let catchDone = narrowView;
-      for (let ry2 = 0; ry2 < h; ry2 += 1) {
-        const row = bmp.rows[ry2];
-        for (let c = 0; c < w; c += 1) {
-          const ch = row[c];
-          if (ch === '.') continue;
-          R.feature(colX(c), top + ry2, ch === 'L' ? lash : ch === 'I' ? iris : pal.pupil, host);
-        }
-      }
-      // Catchlight: top-left pixel of the eye body (first non-lid row, leftmost on screen)
-      for (let ry2 = 1; ry2 < h && !catchDone; ry2 += 1) {
-        for (let sx = 0; sx < w && !catchDone; sx += 1) {
-          const c = innerDir > 0 ? w - 1 - sx : sx;
-          const ch = bmp.rows[ry2][c];
-          if (ch === 'P' || ch === 'I') {
-            R.feature(left + sx, top + ry2, pal.catchlight, host);
-            catchDone = true;
-          }
-        }
-      }
-    }
-
-    // Brows: per-style height / angle (inner end follows the nose side)
-    const by = top - bmp.browLift;
-    const bw = narrowView ? 2 : bmp.brow.length;
-    for (let i = 0; i < bw; i += 1) {
-      const dyBase = bmp.brow[i] ?? 0;
-      const dy = dyBase + (mood === 'focus' && i === 0 ? 1 : 0);
-      const bx = innerDir > 0 ? Math.round(e.x + bw / 2) - 1 - i : Math.round(e.x - bw / 2) + i;
-      R.feature(bx, by + dy, pal.brow, [G_HEAD, G_HAIR]);
-    }
-  }
-}
-
-// ----------------------------------------------------------------------------
-// Limbs
-// ----------------------------------------------------------------------------
-
-function paintArm(
-  R: SdRaster,
-  side: 1 | -1,
-  an: SdPoseAnchors,
-  spec: SdCharacterSpec,
-  zFront: number,
-): void {
-  const m = spec.metrics;
-  const pal = spec.palette;
-  const group = side === 1 ? G_ARM_R : G_ARM_L;
-  const s = side === 1 ? an.shoulderR : an.shoulderL;
-  const e = side === 1 ? an.elbowR : an.elbowL;
-  const h = side === 1 ? an.handR : an.handL;
-  const sleeve = pal.isGk ? 1.1 : 0.58;
-  paintRoundedCapsuleLimb(R, s, e, m.armR + 0.25, m.armR, group, (t, nl) => {
-    const ramp = t < sleeve ? pal.shirt : pal.skin;
-    return { c: pickTone(ramp, nl, 0.46, -0.1), d: ramp.deep };
-  }, zFront);
-  paintRoundedCapsuleLimb(R, e, h, m.armR * 0.95, m.armR * 0.88, group, (_t, nl) => {
-    const ramp = pal.isGk ? pal.shirt : pal.skin;
-    return { c: pickTone(ramp, nl, 0.46, -0.12), d: ramp.deep };
-  }, zFront);
-  if (pal.isGk) {
-    paintRoundedCapsuleLimb(R, h, h, 2.15, 2.15, group, (_t, nl) => ({
-      c: nl < -0.25 ? pal.gloveTrim : pickTone(pal.glove, nl, 0.4, -0.05),
-      d: pal.glove.deep,
-    }), 0.4 + zFront);
-  } else {
-    paintJointDisc(R, h, m.armR * 1.02, group, pal.skin, 0.3 + zFront);
   }
 }
 
 function paintLeg(
-  R: SdRaster,
-  side: 1 | -1,
+  B: SdLayerBuffer,
   an: SdPoseAnchors,
   spec: SdCharacterSpec,
+  side: 1 | -1,
+  far: boolean,
 ): void {
-  const m = spec.metrics;
   const pal = spec.palette;
-  const group = side === 1 ? G_LEG_R : G_LEG_L;
-  const hip = side === 1 ? an.hipR : an.hipL;
-  const knee = side === 1 ? an.kneeR : an.kneeL;
-  const ankle = side === 1 ? an.ankleR : an.ankleL;
-  const heel = side === 1 ? an.heelR : an.heelL;
-  const toe = side === 1 ? an.toeR : an.toeL;
-  paintRoundedCapsuleLimb(R, hip, knee, m.thighR, m.thighR * 0.9, group, (t, nl) => {
-    const ramp = t < 0.3 ? pal.shorts : pal.skin;
-    return { c: pickTone(ramp, nl, 0.46, -0.1), d: ramp.deep };
+  const layer = far ? L_FAR_LEG : L_NEAR_LEG;
+  const hip = ip(side === 1 ? an.hipR : an.hipL);
+  const knee = ip(side === 1 ? an.kneeR : an.kneeL);
+  const ankle = ip(side === 1 ? an.ankleR : an.ankleL);
+  const heel = ip(side === 1 ? an.heelR : an.heelL);
+  const toe = ip(side === 1 ? an.toeR : an.toeL);
+  const tone = (r: SdRamp) => (far ? darker(r) : r);
+  const shorts = tone(pal.shorts);
+  const skin = tone(pal.skin);
+  const sock = tone(pal.sock);
+  const thighLen = Math.max(1, Math.hypot(knee.x - hip.x, knee.y - hip.y));
+  const shinLen = Math.max(1, Math.hypot(ankle.x - knee.x, ankle.y - knee.y));
+  // thigh: shorts leg, then a hem shadow and the bare knee
+  drawTaperedPixelLimb(B, layer, hip.x, hip.y, knee.x, knee.y, 6, 5, (t) => {
+    const d = t * thighLen;
+    if (d < thighLen * 0.62) return { ramp: shorts };
+    if (d < thighLen * 0.62 + 1) return { ramp: skin, tone: TONE_SH };
+    return { ramp: skin };
   });
-  paintJointDisc(R, knee, m.thighR * 0.88, group, pal.skin);
-  paintRoundedCapsuleLimb(R, knee, ankle, m.shinR, m.shinR * 0.82, group, (t, nl) => {
-    if (t < 0.12) return { c: pickTone(pal.skin, nl, 0.46, -0.1), d: pal.skin.deep };
-    if (t < 0.26) return { c: pal.sockBand, d: pal.sock.deep };
-    return { c: pickTone(pal.sock, nl, 0.46, -0.1), d: pal.sock.deep };
+  // shin: knee, sock band, sock
+  drawTaperedPixelLimb(B, layer, knee.x, knee.y, ankle.x, ankle.y, 5, 4, (t) => {
+    const d = t * shinLen;
+    if (d < 1) return { ramp: skin };
+    if (d < 2) return { ramp: sock, detail: far ? undefined : pal.sockBand };
+    return { ramp: sock };
   });
-  paintRoundedCapsuleLimb(R, heel, toe, 1.32, 1.22, group, (t, nl) => {
-    const c = nl > 0.42 && t > 0.3 ? pal.boot.hi : nl < -0.35 ? pal.boot.sh : pal.boot.base;
-    return { c, d: pal.boot.deep };
-  }, 0.2);
+  // boot: heel -> toe, one sole tone underneath
+  const boot = tone(pal.boot);
+  const flat = Math.abs(toe.x - heel.x) >= Math.abs(toe.y - heel.y);
+  drawTaperedPixelLimb(B, layer, heel.x, heel.y, toe.x, toe.y, 4, 4, () => ({ ramp: boot }));
+  if (!far) B.put(toe.x, toe.y - (flat ? 1 : 0), pal.boot, TONE_HI, layer);
 }
 
-function paintNeck(R: SdRaster, an: SdPoseAnchors, spec: SdCharacterSpec): void {
+function paintArm(
+  B: SdLayerBuffer,
+  an: SdPoseAnchors,
+  spec: SdCharacterSpec,
+  side: 1 | -1,
+  far: boolean,
+  layer: number,
+): void {
   const pal = spec.palette;
-  const top = {
-    x: an.neck.x + an.headUp.x * 3,
-    y: an.neck.y + an.headUp.y * 3,
-    z: an.neck.z + an.headUp.z * 3,
-  };
-  const bottom = {
-    x: an.neck.x - an.headUp.x * 0.6,
-    y: an.neck.y - an.headUp.y * 0.6,
-    z: an.neck.z - an.headUp.z * 0.6,
-  };
-  paintRoundedCapsuleLimb(R, bottom, top, 2.1, 2.1, G_NECK, (_t, nl) => ({
-    c: nl > 0.62 ? pal.skin.base : pal.skin.sh,
-    d: pal.skin.deep,
-  }), -0.6);
+  const sh = ip(side === 1 ? an.shoulderR : an.shoulderL);
+  const el = ip(side === 1 ? an.elbowR : an.elbowL);
+  const hand = ip(side === 1 ? an.handR : an.handL);
+  const tone = (r: SdRamp) => (far ? darker(r) : r);
+  const shirt = tone(pal.shirt);
+  const skin = tone(pal.skin);
+  const upperLen = Math.max(1, Math.hypot(el.x - sh.x, el.y - sh.y));
+  drawTaperedPixelLimb(B, layer, sh.x, sh.y, el.x, el.y, 4, 3, (t) => {
+    if (pal.isGk) return { ramp: shirt };
+    const d = t * upperLen;
+    if (d < upperLen * 0.7 - 1) return { ramp: shirt };
+    if (d < upperLen * 0.7) return { ramp: shirt, detail: far ? undefined : pal.accent };
+    return { ramp: skin };
+  });
+  drawTaperedPixelLimb(B, layer, el.x, el.y, hand.x, hand.y, 3, 3, () => ({ ramp: pal.isGk ? shirt : skin }));
+  if (pal.isGk) {
+    const glove = tone(pal.glove);
+    drawTaperedPixelLimb(B, layer, hand.x, hand.y, hand.x, hand.y, 5.2, 5.2, () => ({ ramp: glove }));
+    B.detail(hand.x, hand.y, pal.gloveTrim, layer);
+    B.put(hand.x - 1, hand.y - 1, pal.glove, TONE_HI, layer);
+  } else {
+    drawTaperedPixelLimb(B, layer, hand.x, hand.y, hand.x, hand.y, 3.4, 3.4, () => ({ ramp: skin }));
+  }
 }
 
-// ----------------------------------------------------------------------------
-// Compositing: selective inner contour, grounding, despeckle, outline
-// ----------------------------------------------------------------------------
-
-function contourPair(gp: number, gq: number): boolean {
-  if (gp === gq) return false;
-  return !(isHeadFamily(gp) && isHeadFamily(gq));
+function paintNeck(B: SdLayerBuffer, an: SdPoseAnchors, spec: SdCharacterSpec): void {
+  const n = ip(an.neck);
+  const h = ip(an.headCenter);
+  const skin = darker(spec.palette.skin);
+  drawTaperedPixelLimb(B, L_NECK, n.x, n.y + 1, h.x, h.y, 4, 4, () => ({ ramp: skin }));
 }
 
-function applySelectiveContour(R: SdRaster): void {
-  const toDarken: number[] = [];
-  for (let y = 0; y < BUF_H; y += 1) {
-    for (let x = 0; x < BUF_W; x += 1) {
-      const i = y * BUF_W + x;
-      if (!R.col[i] || R.prot[i]) continue;
-      const gp = R.grp[i];
-      const zp = R.zb[i];
-      const nb = [
-        [x - 1, y],
-        [x + 1, y],
-        [x, y - 1],
-        [x, y + 1],
-      ];
-      for (const [qx, qy] of nb) {
-        if (qx < 0 || qy < 0 || qx >= BUF_W || qy >= BUF_H) continue;
-        const j = qy * BUF_W + qx;
-        if (!R.col[j]) continue;
-        const gq = R.grp[j];
-        if (!contourPair(gp, gq)) continue;
-        if (R.zb[j] > zp + 1.4) {
-          toDarken.push(i);
-          break;
-        }
+/** Motion smear: a tapering arc that trails the boot from the previous leg pose into this one. */
+function paintLegSmear(
+  B: SdLayerBuffer,
+  pose: SdPose,
+  m: SdTierMetrics,
+  shiftX: number,
+  shiftY: number,
+  spec: SdCharacterSpec,
+): void {
+  const smear = pose.smear;
+  if (!smear) return;
+  const cur = smear.leg === 'R' ? pose.legR : pose.legL;
+  const steps = 7;
+  let prev: IPoint | null = null;
+  for (let k = 0; k < steps; k += 1) {
+    const f = k / steps;
+    const leg: SdLegPose = {
+      hip: lerp(smear.hip, cur.hip, f),
+      knee: lerp(smear.knee, cur.knee, f),
+      ab: cur.ab,
+      toe: cur.toe,
+    };
+    const a = computePoseAnchors(smear.leg === 'R' ? { ...pose, legR: leg } : { ...pose, legL: leg }, m);
+    const toe = smear.leg === 'R' ? a.toeR : a.toeL;
+    const p: IPoint = { x: Math.round(toe.x + shiftX), y: Math.round(toe.y + shiftY) };
+    if (prev) {
+      const n = Math.max(Math.abs(p.x - prev.x), Math.abs(p.y - prev.y), 1);
+      for (let i = 0; i <= n; i += 1) {
+        const x = Math.round(lerp(prev.x, p.x, i / n));
+        const y = Math.round(lerp(prev.y, p.y, i / n));
+        B.detail(x, y, f > 0.45 ? '#ffffff' : spec.palette.boot.hi, L_SMEAR);
+        if (f > 0.3) B.detail(x, y - 1, spec.palette.boot.hi, L_SMEAR);
       }
     }
-  }
-  for (const i of toDarken) {
-    const d = R.deep[i];
-    if (d) R.col[i] = d;
+    prev = p;
   }
 }
+
+// ----------------------------------------------------------------------------
+// Frame assembly
+// ----------------------------------------------------------------------------
 
 const CELL_N = SD_SPRITE_CELL * SD_SPRITE_CELL;
-
-function despeckleCells(cells: (string | null)[], protectedMask: Uint8Array): void {
-  const w = SD_SPRITE_CELL;
-  const fixes: [number, string][] = [];
-  for (let y = 1; y < w - 1; y += 1) {
-    for (let x = 1; x < w - 1; x += 1) {
-      const i = y * w + x;
-      if (protectedMask[i]) continue;
-      const c = cells[i];
-      if (!c) continue;
-      const l = cells[i - 1];
-      if (l && l !== c && l === cells[i + 1] && l === cells[i - w] && l === cells[i + w]) {
-        fixes.push([i, l]);
-      }
-    }
-  }
-  for (const [i, c] of fixes) cells[i] = c;
-}
 
 /** Drop pixels that are not 4-connected to the main body (one solid silhouette). */
 function keepLargestComponent(cells: (string | null)[]): void {
@@ -1482,58 +1780,116 @@ export function resolveSdPoseLift(pose: SdPose): number {
   return Math.max(0, Math.round(pose.bob ?? 0));
 }
 
-/** Paint one complete 52x52 SD frame (grounded or airborne) with outline. */
+function shiftAnchors(an: SdPoseAnchors, dx: number, dy: number): SdPoseAnchors {
+  const s = (p: SdScreenPoint): SdScreenPoint => ({ x: p.x + dx, y: p.y + dy, z: p.z });
+  return {
+    ...an,
+    pelvis: s(an.pelvis),
+    crotch: s(an.crotch),
+    torsoCenter: s(an.torsoCenter),
+    neck: s(an.neck),
+    headCenter: s(an.headCenter),
+    shoulderR: s(an.shoulderR),
+    shoulderL: s(an.shoulderL),
+    elbowR: s(an.elbowR),
+    elbowL: s(an.elbowL),
+    handR: s(an.handR),
+    handL: s(an.handL),
+    hipR: s(an.hipR),
+    hipL: s(an.hipL),
+    kneeR: s(an.kneeR),
+    kneeL: s(an.kneeL),
+    ankleR: s(an.ankleR),
+    ankleL: s(an.ankleL),
+    heelR: s(an.heelR),
+    heelL: s(an.heelL),
+    toeR: s(an.toeR),
+    toeL: s(an.toeL),
+  };
+}
+
+/**
+ * Paint one complete 52x52 SD frame as layered 2D pixel art: far arm -> far leg -> shorts / shirt
+ * -> near leg -> neck -> head / beard / eyes -> hair -> near arm, cel-shaded in three hue-shifted
+ * tones and closed with a single 1px outline.
+ */
 export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdFrameRenderInfo {
-  const an = computePoseAnchors(pose, spec.metrics);
-  const R = new SdRaster();
+  const raw = computePoseAnchors(pose, spec.metrics);
+  // pre-ground on the skeleton so every joint snaps to the pixel grid in its final place
+  const soleRaw = Math.max(raw.heelR.y, raw.heelL.y, raw.toeR.y, raw.toeL.y) + 1;
+  const preShift = Math.round(70 - soleRaw);
+  const an = shiftAnchors(raw, 0, preShift);
+  const B = new SdLayerBuffer();
 
-  paintLeg(R, 1, an, spec);
-  paintLeg(R, -1, an, spec);
-  paintTorso(R, an, spec);
-  paintNeck(R, an, spec);
-  paintArm(R, 1, an, spec, pose.armFront ?? 0);
-  paintArm(R, -1, an, spec, pose.armFront ?? 0);
-  paintHead(R, an, spec, pose);
-  applySelectiveContour(R);
+  // the side of the body turned to the camera is drawn in front
+  const rightNear = an.shoulderR.z >= an.shoulderL.z;
+  const nearSide: 1 | -1 = rightNear ? 1 : -1;
+  const farSide: 1 | -1 = rightNear ? -1 : 1;
+  const armsInFront = (pose.armFront ?? 0) > 0;
 
-  // Measure painted extents
+  paintLegSmear(B, pose, spec.metrics, 0, preShift, spec);
+  if (!armsInFront) paintArm(B, an, spec, farSide, true, L_FAR_ARM);
+  paintLeg(B, an, spec, farSide, true);
+  paintTorso(B, an, spec);
+  paintLeg(B, an, spec, nearSide, false);
+  paintNeck(B, an, spec);
+
+  const head = resolveHeadBaseView(pose.headYaw);
+  const tilt = pose.headTilt ?? 0;
+  const nod = tilt >= 9 ? 1 : tilt <= -9 ? -1 : 0;
+  const art = getHeadArt(spec, head.view, pose.mood ?? 'normal', nod);
+  const shear = clamp(an.headUp.x / Math.max(0.5, Math.abs(an.headUp.y)), -0.34, 0.34);
+  const bob = pose.bob ?? 0;
+  const lagY = pose.hairLag?.y ?? (bob < 0 ? 1 : bob >= 1 || (pose.air ?? 0) > 0 ? -1 : 0);
+  const lagX = pose.hairLag?.x ?? (bob >= 1 ? -1 : 0);
+  const hc = ip(an.headCenter);
+  stampHead(B, art, hc.x, hc.y, head.flip, shear, lagX, lagY);
+
+  if (armsInFront) paintArm(B, an, spec, farSide, false, L_NEAR_ARM);
+  paintArm(B, an, spec, nearSide, false, L_NEAR_ARM);
+  castLayerShadows(B);
+
+  // Measure painted extents (smear streaks never ground the figure)
   let minX = BUF_W;
   let maxX = -1;
   let minY = BUF_H;
   let maxY = -1;
   for (let y = 0; y < BUF_H; y += 1) {
-    for (let x = 0; x < BUF_W; x += 1) {
-      if (!R.col[y * BUF_W + x]) continue;
+    for (let bx = 0; bx < BUF_W; bx += 1) {
+      const layer = B.layer[y * BUF_W + bx];
+      if (layer === 0) continue;
+      const x = bx - BUF_PAD;
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
       if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
+      if (layer !== L_SMEAR && y > maxY) maxY = y;
     }
   }
 
   // Grounding: lowest pixel sits on the foot line (airborne frames lifted, never clipped at the top).
-  // v12.33: a positive bob lifts flight-phase gait frames off the line; contact frames stay on it.
+  // A positive bob lifts flight-phase gait frames off the line; contact frames stay on it.
   let shiftY = SD_SPRITE_FOOT_Y - Math.max(0, Math.round(pose.air ?? 0)) - resolveSdPoseLift(pose) - maxY;
+  // tall hair on a jump never clips: each tier keeps its own head-room row so L < M < S still reads
+  const topMin = spec.metrics.tier === 'L' ? 1 : spec.metrics.tier === 'M' ? 2 : 3;
+  const lifted = (pose.air ?? 0) > 0 || resolveSdPoseLift(pose) > 0;
+  if (lifted && minY + shiftY < topMin) shiftY = topMin - minY;
   if (minY + shiftY < 1) shiftY = 1 - minY;
   let shiftX = 0;
   if (minX < 1) shiftX = 1 - minX;
   else if (maxX > SD_SPRITE_CELL - 2) shiftX = SD_SPRITE_CELL - 2 - maxX;
 
   const cells: (string | null)[] = Array.from<string | null>({ length: CELL_N }).fill(null);
-  const protMask = new Uint8Array(CELL_N);
   for (let y = 0; y < BUF_H; y += 1) {
     const ty = y + shiftY;
-    if (ty < 0 || ty >= SD_SPRITE_CELL) continue;
-    for (let x = 0; x < BUF_W; x += 1) {
-      const c = R.col[y * BUF_W + x];
+    if (ty < 1 || ty >= SD_SPRITE_CELL - 1) continue;
+    for (let bx = 0; bx < BUF_W; bx += 1) {
+      const c = B.colorAt(y * BUF_W + bx);
       if (!c) continue;
-      const tx = x + shiftX;
-      if (tx < 0 || tx >= SD_SPRITE_CELL) continue;
+      const tx = bx - BUF_PAD + shiftX;
+      if (tx < 1 || tx >= SD_SPRITE_CELL - 1) continue;
       cells[ty * SD_SPRITE_CELL + tx] = c;
-      if (R.prot[y * BUF_W + x]) protMask[ty * SD_SPRITE_CELL + tx] = 1;
     }
   }
-  despeckleCells(cells, protMask);
   keepLargestComponent(cells);
   const g = new PixelGrid(SD_SPRITE_CELL, SD_SPRITE_CELL);
   for (let i = 0; i < CELL_N; i += 1) {
@@ -1542,36 +1898,11 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
   }
   g.applyOuterOutline(SD_SPRITE_OUTLINE);
 
-  const shiftPt = (p: SdScreenPoint): SdScreenPoint => ({ x: p.x + shiftX, y: p.y + shiftY, z: p.z });
-  const shifted: SdPoseAnchors = {
-    ...an,
-    pelvis: shiftPt(an.pelvis),
-    crotch: shiftPt(an.crotch),
-    torsoCenter: shiftPt(an.torsoCenter),
-    neck: shiftPt(an.neck),
-    headCenter: shiftPt(an.headCenter),
-    shoulderR: shiftPt(an.shoulderR),
-    shoulderL: shiftPt(an.shoulderL),
-    elbowR: shiftPt(an.elbowR),
-    elbowL: shiftPt(an.elbowL),
-    handR: shiftPt(an.handR),
-    handL: shiftPt(an.handL),
-    hipR: shiftPt(an.hipR),
-    hipL: shiftPt(an.hipL),
-    kneeR: shiftPt(an.kneeR),
-    kneeL: shiftPt(an.kneeL),
-    ankleR: shiftPt(an.ankleR),
-    ankleL: shiftPt(an.ankleL),
-    heelR: shiftPt(an.heelR),
-    heelL: shiftPt(an.heelL),
-    toeR: shiftPt(an.toeR),
-    toeL: shiftPt(an.toeL),
-  };
-  return { grid: g, shiftX, shiftY, anchors: shifted };
+  return { grid: g, shiftX, shiftY: shiftY + preShift, anchors: shiftAnchors(an, shiftX, shiftY) };
 }
 
 // ============================================================================
-// 20 Actions x 115 Frames — pose tables (v12.33)
+// 20 Actions x 115 Frames — pose tables (v12.34)
 // ============================================================================
 
 type GaitKey = readonly [number, number, number]; // [phase, hip, knee]
@@ -1780,8 +2111,9 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     pitch: 2,
     legR: { hip: 6, knee: 10, ab: 6 },
     legL: { hip: -6, knee: 12, ab: 6 },
-    armR: { sh: [150, 166, 172, 160][k], el: [24, 12, 6, 18][k], ab: [36, 42, 38, 32][k] },
-    armL: { sh: [8, 12, 6, 10][k], el: 20, ab: 14 },
+    roll: [-3, 0, 3, 0][k],
+    armR: { sh: [136, 158, 176, 156][k], el: [44, 18, 4, 26][k], ab: [28, 46, 34, 22][k] },
+    armL: { sh: [4, 14, 2, 12][k], el: [16, 26, 16, 22][k], ab: [10, 18, 12, 16][k] },
   }));
 
   const passKick: SdPose[] = [
@@ -1798,6 +2130,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     {
       yaw: 24, headYaw: 52, headTilt: 10, pitch: 5,
       legR: { hip: 30, knee: 12, ab: -8, toe: 96 }, legL: { hip: 0, knee: 24, ab: 4 },
+      smear: { leg: 'R', hip: -2, knee: 56 },
       armR: { sh: 6, el: 34, ab: 34 }, armL: { sh: 16, el: 30, ab: 40 },
     },
     {
@@ -1827,6 +2160,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     {
       yaw: 20, headYaw: 52, headTilt: 14, pitch: 11, torsoYaw: -6,
       legR: { hip: 36, knee: 8, ab: 2, toe: 124 }, legL: { hip: -2, knee: 26, ab: 4 },
+      smear: { leg: 'R', hip: -10, knee: 98 },
       armR: { sh: 40, el: 32, ab: 32 }, armL: { sh: -24, el: 30, ab: 44 },
     },
     {
@@ -2013,6 +2347,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     {
       yaw: 20, headYaw: 50, headTilt: 12, pitch: -24, roll: -26, air: 4, torsoYaw: -10,
       legR: { hip: 94, knee: 8, ab: 34, toe: 104 }, legL: { hip: -26, knee: 62 },
+      smear: { leg: 'R', hip: 48, knee: 92 },
       armR: { sh: -40, el: 30, ab: 50 }, armL: { sh: 92, el: 10, ab: 88 },
       mood: 'focus' as const,
     },

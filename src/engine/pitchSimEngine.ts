@@ -430,6 +430,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     wrongFootedTimer: 0,
     wrongFootedSign: 1,
     dribbleTouchPhase: 0,
+    animPhase: 0,
     profile,
   });
 

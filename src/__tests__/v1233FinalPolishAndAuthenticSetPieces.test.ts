@@ -30,7 +30,6 @@ import {
   PitchFxPool,
   resolveFootRingStroke,
   resolveMatchKitColors,
-  resolveSdBeardStyle,
   resolveSdFaceShape,
   resolveShotImpactFxBurst,
   resolveUserTeamRingColor,
@@ -199,15 +198,15 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 // ----------------------------------------------------------------------------
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
-  it('1. release: v12.33.0 is current, What\'s New keeps the latest 5 updates (v12.29.0 ~ v12.33.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.33.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.33.0');
+  it('1. release: v12.33.0 stays in the notes (v12.34.0 is current), What\'s New keeps the latest 5 updates (v12.30.0 ~ v12.34.0) without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.34.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.34.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.32.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.33.0');
     expect(PATCH_NOTES[1].tag).toBe('MAJOR');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.29.0 ~ v12.33.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.30.0 ~ v12.34.0');
     expect(whatsNewSrc).toContain('version="v12.33.0"');
     expect(whatsNewSrc).not.toContain('v12281');
     const latest = JSON.stringify(PATCH_NOTES[0]);
@@ -261,23 +260,33 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
   });
 
-  it('4. faces and beards are deterministic per player and actually change the baked head', () => {
+  it('4. faces are deterministic per player, beards follow the appearance, and both change the baked head', () => {
     expect(SD_SPRITE_CELL).toBe(52);
     expect(SD_SPRITE_CENTER_X).toBe(26);
     expect(SD_SPRITE_FOOT_Y).toBe(47);
     expect(SD_SPRITE_OUTLINE).toBe('#1e1a26');
 
     const shapes = new Set<string>();
-    const beards = new Set<string>();
     for (let i = 0; i < 160; i += 1) {
       const id = `player-${i}`;
       expect(resolveSdFaceShape('M', id)).toBe(resolveSdFaceShape('M', id));
-      expect(resolveSdBeardStyle(id)).toBe(resolveSdBeardStyle(id));
       shapes.add(resolveSdFaceShape(i % 3 === 0 ? 'S' : i % 3 === 1 ? 'M' : 'L', id));
-      beards.add(resolveSdBeardStyle(id));
     }
     expect(shapes.size).toBe(3);
-    expect(beards.size).toBe(4);
+    // v12.34: facial hair is no longer a sprite hash - it is read from the appearance
+    const fromAppearance = (beard?: 'none' | 'stubble' | 'goatee' | 'full_beard') =>
+      hashPixelGrid(
+        bakePitchPlayerFrameGrid({
+          frameIndex: 0,
+          appearance: makePlayerAppearance('M', 3, 'short_neat', 'black', 'normal', beard),
+          kitPrimary: '#1d4ed8',
+          kitSecondary: '#f8fafc',
+          isGk: false,
+          playerId: 'beard-check',
+        }),
+      );
+    expect(fromAppearance()).toBe(fromAppearance('none'));
+    expect(new Set([fromAppearance('none'), fromAppearance('stubble'), fromAppearance('goatee'), fromAppearance('full_beard')]).size).toBe(4);
 
     const appearance = makePlayerAppearance('M', 3, 'short_neat', 'black', 'normal');
     const base = { frameIndex: 0, appearance, kitPrimary: '#1d4ed8', kitSecondary: '#f8fafc', isGk: false };
@@ -313,10 +322,10 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(PITCH_SPRITE_FOOT_Y).toBe(47);
   });
 
-  it('6. skills: wrong-footed defenders bite for 0.68s, the sombrero lifts to 0.80 and the 50:50 window is 0.36-0.50s', () => {
-    expect(WRONG_FOOTED_TIMER_SEC).toBeCloseTo(0.68, 5);
+  it('6. skills: wrong-footed defenders bite for 0.78s, the sombrero lifts to 0.85 and the 50:50 window is 0.36-0.50s', () => {
+    expect(WRONG_FOOTED_TIMER_SEC).toBeCloseTo(0.78, 5);
     expect(WRONG_FOOTED_BRAKE_AT).toBeLessThan(WRONG_FOOTED_TIMER_SEC);
-    expect(SOMBRERO_PEAK_Z).toBeCloseTo(0.8, 5);
+    expect(SOMBRERO_PEAK_Z).toBeCloseTo(0.85, 5);
     expect(CONTESTED_DUEL_RADIUS).toBeCloseTo(0.048, 5);
     expect(CONTESTED_DUEL_MIN_SEC).toBeCloseTo(0.36, 5);
     expect(CONTESTED_DUEL_MAX_SEC).toBeCloseTo(0.5, 5);

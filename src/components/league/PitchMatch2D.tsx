@@ -15,6 +15,8 @@ import {
 import {
   bakePixelBallStrip,
   drawBakedPixelBall,
+  PITCH_BALL_FRAME_COUNT,
+  resolvePixelBallStreakSteps,
   drawBakedPitchSpriteFrame,
   drawPitchFootIndicator,
   formatPitchPlayerShortName,
@@ -1527,7 +1529,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           // Sprint / dribble grass dust and wrong-footed defender skid burst
           const isFastStride =
             ag.spriteAction === 'sprint' || ag.spriteAction === 'dribble_run';
-          if (ag.wrongFootedTimer > 0.25 && ag.wrongFootedTimer <= 0.35) {
+          if (ag.wrongFootedTimer > 0.2 && ag.wrongFootedTimer <= 0.42) {
             sprintDustTimers[flatIdx] -= stepDt;
             if (sprintDustTimers[flatIdx] <= 0) {
               fxPool.spawn({
@@ -3273,7 +3275,32 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             }
 
             // Rolling frame follows the distance the ball has really travelled (stops when the ball stops)
-            const ballFrameIdx = ((Math.floor(sim.ball.ballSpinPhase) % 4) + 4) % 4;
+            const ballFrameIdx =
+              ((Math.floor(sim.ball.ballSpinPhase) % PITCH_BALL_FRAME_COUNT) + PITCH_BALL_FRAME_COUNT) %
+              PITCH_BALL_FRAME_COUNT;
+            // v12.34: 2-3 step pixel streak behind a fast ball so it never strobes at 2x
+            const streakSteps = resolvePixelBallStreakSteps(sim.ball.vx, sim.ball.vy);
+            if (streakSteps > 0) {
+              const ballSpeed = Math.hypot(sim.ball.vx, sim.ball.vy);
+              const stepLen = Math.min(0.016, 0.006 + ballSpeed * 0.012);
+              const ux = sim.ball.vx / ballSpeed;
+              const uy = sim.ball.vy / ballSpeed;
+              ctx.save();
+              for (let k = streakSteps; k >= 1; k -= 1) {
+                const sp = proj.pitchToScreen(bx - ux * stepLen * k, by - uy * stepLen * k);
+                ctx.globalAlpha = 0.42 - (k - 1) * 0.12;
+                drawBakedPixelBall(
+                  ctx,
+                  pixelBallStrip,
+                  ballFrameIdx - k,
+                  sp.x,
+                  sp.y - liftPx,
+                  bz,
+                  proj.pixelScale * (1 - k * 0.12),
+                );
+              }
+              ctx.restore();
+            }
             drawBakedPixelBall(
               ctx,
               pixelBallStrip,
