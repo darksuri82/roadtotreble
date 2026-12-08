@@ -1,10 +1,10 @@
 import type { BallFlightType, SimVec2 } from './pitchSimTypes';
 
-export const PITCH_WORLD_W = 960;
+export const PITCH_WORLD_W = 1280;
 export const PITCH_WORLD_H = 624;
 export const PITCH_WORLD_PAD_X = 40;
 export const PITCH_WORLD_PAD_Y = 32;
-export const PITCH_WORLD_TURF_W = PITCH_WORLD_W - PITCH_WORLD_PAD_X * 2; // 880
+export const PITCH_WORLD_TURF_W = PITCH_WORLD_W - PITCH_WORLD_PAD_X * 2; // 1200
 export const PITCH_WORLD_TURF_H = PITCH_WORLD_H - PITCH_WORLD_PAD_Y * 2; // 560
 
 export const CAMERA_DEADZONE_RADIUS = 0.018;
@@ -123,17 +123,17 @@ export function resolveTargetCamScale(
 ): number {
   let baseScale: number;
   if (cameraMode === 'action_zoom') {
-    if (speedMult === 4) baseScale = 1.68;
-    else if (flightType === 'long_switch') baseScale = 1.74;
-    else if (speedMult === 2) baseScale = 1.92;
-    else if (isBoxAction) baseScale = 2.10;
-    else baseScale = 2.02;
+    if (speedMult === 4) baseScale = 1.42;
+    else if (flightType === 'long_switch') baseScale = 1.48;
+    else if (speedMult === 2) baseScale = 1.56;
+    else if (isBoxAction) baseScale = 1.72;
+    else baseScale = 1.64;
   } else {
-    if (speedMult === 4) baseScale = 1.32;
-    else if (flightType === 'long_switch') baseScale = 1.30;
-    else if (speedMult === 2) baseScale = 1.42;
-    else if (isBoxAction) baseScale = 1.68;
-    else baseScale = 1.46;
+    if (speedMult === 4) baseScale = 1.06;
+    else if (flightType === 'long_switch') baseScale = 1.02;
+    else if (speedMult === 2) baseScale = 1.10;
+    else if (isBoxAction) baseScale = 1.28;
+    else baseScale = 1.16;
   }
 
   if (viewW && viewH && viewW > 0 && viewH > 0) {
@@ -338,7 +338,7 @@ export function stepPitchCamera(
   }
 
   // 5) Isotropic pixel density + strict view-rect bounds clamping
-  const baseFitScale = Math.min(viewW / PITCH_WORLD_W, viewH / PITCH_WORLD_H);
+  const baseFitScale = Math.max(viewW / PITCH_WORLD_W, viewH / PITCH_WORLD_H);
   const pixelScale = Math.max(0.05, baseFitScale * cam.camScale);
   cam.pixelScale = pixelScale;
   cam.scaleX = pixelScale;
@@ -392,7 +392,7 @@ export function computeCameraProjection(
 ): PitchCameraProjection {
   const safeW = Math.max(1, viewW);
   const safeH = Math.max(1, viewH);
-  const baseFitScale = Math.min(safeW / PITCH_WORLD_W, safeH / PITCH_WORLD_H);
+  const baseFitScale = Math.max(safeW / PITCH_WORLD_W, safeH / PITCH_WORLD_H);
   const pixelScale = Math.max(0.05, baseFitScale * cam.camScale);
   const halfViewX = safeW / (2 * pixelScale * PITCH_WORLD_W);
   const halfViewY = safeH / (2 * pixelScale * PITCH_WORLD_H);

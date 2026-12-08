@@ -345,17 +345,17 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     expect(sim.stats.recycles).toBeGreaterThan(0);
   });
 
-  it('4) scales 960x624 11v11 pitch, separates wide_tv vs action_zoom scales, and clamps viewport bounds', () => {
-    expect(PITCH_WORLD_W).toBe(960);
+  it('4) scales 1280x624 (2.14:1) 11v11 pitch, separates wide_tv vs action_zoom scales, and clamps viewport bounds', () => {
+    expect(PITCH_WORLD_W).toBe(1280);
     expect(PITCH_WORLD_H).toBe(624);
     expect(PITCH_WORLD_PAD_X).toBe(40);
     expect(PITCH_WORLD_PAD_Y).toBe(32);
-    expect(PITCH_WORLD_TURF_W).toBe(880);
+    expect(PITCH_WORLD_TURF_W).toBe(1200);
     expect(PITCH_WORLD_TURF_H).toBe(560);
 
     const wideDesktop = resolveTargetCamScale(1, 'carry', 1280, 520, 'wide_tv', false);
-    expect(wideDesktop).toBeGreaterThanOrEqual(1.42);
-    expect(wideDesktop).toBeLessThanOrEqual(1.52);
+    expect(wideDesktop).toBeGreaterThanOrEqual(1.12);
+    expect(wideDesktop).toBeLessThanOrEqual(1.22);
     expect(resolveTargetCamScale(1, 'long_switch', 1280, 520, 'wide_tv', false)).toBeLessThan(
       wideDesktop,
     );
@@ -364,8 +364,8 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     );
 
     const actionDesktop = resolveTargetCamScale(1, 'carry', 1280, 520, 'action_zoom', false);
-    expect(actionDesktop).toBeGreaterThan(1.95);
-    expect(actionDesktop).toBeLessThanOrEqual(2.25);
+    expect(actionDesktop).toBeGreaterThanOrEqual(1.55);
+    expect(actionDesktop).toBeLessThanOrEqual(1.78);
 
     const cam = createPitchCameraState(0.98, 0.96, 1, 'wide_tv');
     stepPitchCamera(cam, {

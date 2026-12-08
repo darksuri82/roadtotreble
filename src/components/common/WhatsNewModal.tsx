@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.24.0 ~ v12.28.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.25.0 ~ v12.28.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12280' | 'v12270' | 'v12260' | 'v12250' | 'v12240';
+type WhatsNewTabId = 'v12281' | 'v12280' | 'v12270' | 'v12260' | 'v12250';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12281', label: '수비 시선·2.14:1 피치·루즈볼 핫픽스', badge: '12.28.1' },
   { id: 'v12280', label: '실축 지공·광각 TV·3박자 개인기', badge: '12.28.0' },
   { id: 'v12270', label: '2D 액션·타격감·몸싸움 경합 대수술', badge: '12.27.0' },
   { id: 'v12260', label: '2D 도트 중계 & TV 줌인 카메라', badge: '12.26.0' },
   { id: 'v12250', label: '5대 리그 고유 외형 1,775명 완성', badge: '12.25.0' },
-  { id: 'v12240', label: '전 선수 고유 외형 & 926명 1차 큐레이션', badge: '12.24.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12280');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12281');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12281' && (
+            <UpdateSheet
+              version="v12.28.1"
+              isLatest
+              headline="수비 시선·백라인 콤팩트니스 · 2.14:1 TV 피치 비율 · 루즈볼·레지스타·중계 UI 통합 핫픽스"
+              sections={[
+                {
+                  title: 'GK·수비수 실축 시선(Facing) & 백라인 콤팩트니스',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">뒤돌아보기 버그 제거</strong>: 골키퍼는 항상 경기장 전방 반구를 주시하며, 수비 시(<code className="text-sky-300">postSpeed &lt; 0.145</code>) 및 정지 대기 선수 전원이 거리 제한 없이 공을 향해 시선·자세를 고정합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">공격/수비 분리 차등 & 4백·5백 동기화</strong>: 수비 분리 반경 축소(<code className="text-amber-300">0.056</code>)와 풀백 포함 백라인 동기화·볼 사이드 셔틀로 2줄 블록을 탄탄히 유지합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '2.14:1 피치 확장 · 루즈볼 즉시 회수 · 레지스타 & UI 정비',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">1280×624 (2.14:1) FIFA 비례 피치</strong>: 16줄 잔디와 2.5D 타원 센터서클·아크 및 <code className="text-emerald-300">cover-fit</code> 광각 TV 구도로 중원 공간감이 크게 넓어졌습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">루즈볼·레지스타·후반 점유율·중계 UI</strong>: 2.8초 유령 자석 패스를 삭제해 0.45초 경합 회수로 개선했고, 레지스타 CB 전방 전개 고정·후반 점유율 시딩·하단 중앙 슬림 레이더(공 근접 자동 페이드)·상단 스코어/배속 버튼 대비를 적용했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12280' && (
             <UpdateSheet
               version="v12.28.0"
-              isLatest
               headline="실축 지공 전개 · 3층 지연 수비 · 11v11 광각 TV 카메라 & 3박자 개인기 안무 전면 개편"
               sections={[
                 {
@@ -344,41 +379,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 5대 리그 대표 스타와 클럽하우스·20초 드릴·매치데이 터널 치비 높이가 즉시 정합화되었습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12240' && (
-            <UpdateSheet
-              version="v12.24.0"
-              headline="전 선수 고유 외형 시스템 (신장 S/M/L · 피부 · 헤어 14종 · 눈매 5종) & 1차 926명 실물 큐레이션"
-              sections={[
-                {
-                  title: '5종 고유 외형 코어 & 1차 EPL · 라리가 · UCL · 레전드 926명 큐레이션',
-                  body: (
-                    <>
-                      <p>
-                        • 신장(<strong className="text-emerald-300">S/M/L</strong>)·6단계 피부·<strong className="text-white">14종 헤어</strong>·8종 머리색·5종 눈매 코어 및 <strong className="text-sky-300">EPL(370) · 라리가(279) · UCL 16구단(176) · 레전드 전원(101)</strong> 총 <strong className="text-amber-300">926명</strong> 실물 외형을 구축했습니다.
-                      </p>
-                      <p>
-                        • 기존 <code className="text-sky-300">activePlayers.json</code>은 100% 보존하며, 미등록·유스 선수는 국적·포지션·ID 해시로 항상 동일한 외형이 생성됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '클럽하우스 · 야외 드릴 · 매치데이 터널 치비 & 대화창 초상화 즉시 반영',
-                  body: (
-                    <>
-                      <p>
-                        • 발밑 접지점(<code className="text-emerald-300">footY</code>) 고정 + 정수 픽셀 스냅으로 <strong className="text-white">홀란·판 다이크(L)</strong>와 <strong className="text-amber-300">페드리·미토마(S)</strong>, 14종 4방향 헤어·5종 눈매가 도트 흐림 없이 뚜렷이 구분됩니다.
-                      </p>
-                      <p>
-                        • 캠퍼스·20초 드릴·라커룸/터널·유스 스카우트 데스크·대화창 도트 초상화 전체에 동일 외형이 적용됩니다.
                       </p>
                     </>
                   ),

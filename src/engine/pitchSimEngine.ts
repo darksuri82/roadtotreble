@@ -507,8 +507,22 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     pressTriggerTimer: 0,
     boxStallTimer: 0,
     looseBallStallTimer: 0,
-    homePossTicks: 0,
-    awayPossTicks: 0,
+    ...(() => {
+      const seedHalf2 =
+        config.half >= 2 && typeof initMetrics?.homePossession === 'number';
+      if (!seedHalf2) {
+        return { homePossTicks: 0, awayPossTicks: 0 };
+      }
+      const priorWeight = Math.max(
+        24,
+        config.startMinute * SIM_SECONDS_PER_MATCH_MINUTE,
+      );
+      const priorHomeRatio = clamp(initialLiveMetrics.homePossession / 100, 0.01, 0.99);
+      return {
+        homePossTicks: priorWeight * priorHomeRatio,
+        awayPossTicks: priorWeight * (1 - priorHomeRatio),
+      };
+    })(),
     liveMetrics: initialLiveMetrics,
     transitionTimer: 0,
     transitionTeamIsHome: null,
@@ -924,6 +938,25 @@ function updateLiveMetrics(state: PitchSimState, dt: number, finalize = false) {
   );
 }
 
+function findClosestAgentIdxToPoint(
+  agents: PlayerAgentState[],
+  targetX: number,
+  targetY: number,
+  includeGk: boolean,
+): number {
+  const startIdx = includeGk ? 0 : 1;
+  let bestIdx = startIdx;
+  let bestDist = 999;
+  for (let i = startIdx; i < agents.length; i += 1) {
+    const d = Math.hypot(agents[i].x - targetX, agents[i].y - targetY);
+    if (d < bestDist) {
+      bestDist = d;
+      bestIdx = i;
+    }
+  }
+  return bestIdx;
+}
+
 /**
  * Mandatory penalty-box / 6-yard-box anti-freeze guard (~0.42s threshold).
  * Eliminates any possibility of ball, attacker, defender, or GK freezing in front of goal.
@@ -932,8 +965,13 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
   const ball = state.ball;
   const dirCue = state.director;
 
-  // Intentional dead-ball pauses (set-piece whistle spot or post-goal celebration) never trigger guard
-  if (dirCue && (dirCue.stage === 'set_piece_setup' || dirCue.stage === 'reveal')) {
+  // Intentional dead-ball pauses (set-piece whistle spot or goal/VAR celebration) never trigger guard
+  const blockFreezeGuard =
+    dirCue !== null &&
+    (dirCue.stage === 'set_piece_setup' ||
+      (dirCue.stage === 'reveal' &&
+        (dirCue.outcome === 'goal' || dirCue.outcome === 'var_offside')));
+  if (blockFreezeGuard) {
     state.boxStallTimer = 0;
     state.looseBallStallTimer = 0;
     return;
@@ -944,22 +982,35 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
   const ballSpeed = Math.hypot(ball.x - ball.prevX, ball.y - ball.prevY) / Math.max(1e-4, dt);
   const isNearStationary = ballSpeed < 0.04;
 
-  // 1) Loose ball recovery (ownerIdx === null && flightProgress >= 1): require physical touch (< 0.035), zero remote suction!
+  // 1) Loose ball recovery (ownerIdx === null && flightProgress >= 1): physical touch (< 0.048), zero ghost magnet pass!
   if (ball.ownerIdx === null && ball.flightProgress >= 1) {
     let bestIsHome = ball.x < 0.5;
     let bestIdx = 0;
     let bestScoreDist = 999;
     let bestActualDist = 999;
+    let homeBestIdx = 1;
+    let homeBestScore = 999;
+    let awayBestIdx = 1;
+    let awayBestScore = 999;
     for (const sideHome of [true, false]) {
       const list = sideHome ? state.homeAgents : state.awayAgents;
       for (let i = 0; i < list.length; i += 1) {
         const d = Math.hypot(list[i].x - ball.x, list[i].y - ball.y);
         const gkBonus =
-          i === 0 && ((sideHome && ball.x < 0.10) || (!sideHome && ball.x > 0.90))
+          i === 0 && ((sideHome && ball.x < 0.12) || (!sideHome && ball.x > 0.88))
             ? -0.05
             : 0;
-        if (d + gkBonus < bestScoreDist) {
-          bestScoreDist = d + gkBonus;
+        const effD = d + gkBonus;
+        if (sideHome && effD < homeBestScore) {
+          homeBestScore = effD;
+          homeBestIdx = i;
+        }
+        if (!sideHome && effD < awayBestScore) {
+          awayBestScore = effD;
+          awayBestIdx = i;
+        }
+        if (effD < bestScoreDist) {
+          bestScoreDist = effD;
           bestActualDist = d;
           bestIsHome = sideHome;
           bestIdx = i;
@@ -968,10 +1019,9 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
     }
 
     const collectorList = bestIsHome ? state.homeAgents : state.awayAgents;
-    const collectorDoc = bestIsHome ? state.homeDoctrine : state.awayDoctrine;
     const collector = collectorList[bestIdx];
 
-    if (bestActualDist < 0.035 && collector) {
+    if (bestActualDist < 0.048 && collector) {
       state.looseBallStallTimer = 0;
       ball.ownerTeamIsHome = bestIsHome;
       ball.ownerIdx = bestIdx;
@@ -984,76 +1034,86 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
       state.carrierDecisionDelay = 0.24;
       collector.carrierPhase = 'carry_space';
       collector.carrierShieldTimer = 0;
+      collector.targetX = collector.x;
+      collector.targetY = collector.y;
       if (inEitherPenaltyBox && !dirCue) {
         triggerOpenPlayBoxAction(state, collector, bestIsHome, recordLiveShotEvent);
       }
       return;
     }
 
+    const prevStall = state.looseBallStallTimer;
     state.looseBallStallTimer += dt;
-    if (state.looseBallStallTimer >= 1.6 && collector) {
-      applyAgentSteering({
-        agent: collector,
-        targetX: ball.x,
-        targetY: ball.y,
-        sprintDemand: 1.0,
-        teammates: collectorList,
-        doctrine: collectorDoc,
-        dt,
-        skipSeparation: true,
-        speedBoost: 1.85,
-      });
+    if (prevStall < 0.45 && state.looseBallStallTimer >= 0.45) {
+      state.stats.boxFreezeGuardsFired += 1;
     }
 
-    if (state.looseBallStallTimer >= 2.8) {
-      state.looseBallStallTimer = 0;
-      state.stats.boxFreezeGuardsFired += 1;
+    if (state.looseBallStallTimer >= 0.45) {
+      const homeChaser = state.homeAgents[homeBestIdx];
+      const awayChaser = state.awayAgents[awayBestIdx];
+      if (homeChaser) {
+        applyAgentSteering({
+          agent: homeChaser,
+          targetX: ball.x,
+          targetY: ball.y,
+          sprintDemand: 1.0,
+          teammates: state.homeAgents,
+          opponents: state.awayAgents,
+          jockeyBallPos: { x: ball.x, y: ball.y },
+          doctrine: state.homeDoctrine,
+          dt,
+          skipSeparation: true,
+          noArriveSlowdown: true,
+          speedBoost: 1.65,
+        });
+      }
+      if (awayChaser) {
+        applyAgentSteering({
+          agent: awayChaser,
+          targetX: ball.x,
+          targetY: ball.y,
+          sprintDemand: 1.0,
+          teammates: state.awayAgents,
+          opponents: state.homeAgents,
+          jockeyBallPos: { x: ball.x, y: ball.y },
+          doctrine: state.awayDoctrine,
+          dt,
+          skipSeparation: true,
+          noArriveSlowdown: true,
+          speedBoost: 1.65,
+        });
+      }
+    }
 
-      if (dirCue && dirCue.stage === 'execute_route') {
-        const atkAgents = dirCue.isHomeAttack ? state.homeAgents : state.awayAgents;
-        const scorer = atkAgents[dirCue.scorerIdx];
+    if (dirCue && dirCue.stage === 'execute_route' && state.looseBallStallTimer >= 1.5) {
+      const atkAgents = dirCue.isHomeAttack ? state.homeAgents : state.awayAgents;
+      const defAgents = dirCue.isHomeAttack ? state.awayAgents : state.homeAgents;
+      const atkDoc = dirCue.isHomeAttack ? state.homeDoctrine : state.awayDoctrine;
+      const scorer = atkAgents[dirCue.scorerIdx];
+      if (scorer) {
+        applyAgentSteering({
+          agent: scorer,
+          targetX: ball.x,
+          targetY: ball.y,
+          sprintDemand: 1.0,
+          teammates: atkAgents,
+          opponents: defAgents,
+          jockeyBallPos: { x: ball.x, y: ball.y },
+          doctrine: atkDoc,
+          dt,
+          skipSeparation: true,
+          noArriveSlowdown: true,
+          speedBoost: 1.85,
+        });
         if (
-          scorer &&
           isWithinShootingZone(dirCue.isHomeAttack, scorer.x, dirCue.minShotDepth) &&
           Math.hypot(ball.x - scorer.x, ball.y - scorer.y) <= 0.055
         ) {
+          state.looseBallStallTimer = 0;
           triggerDirectorShot(state, dirCue, scorer);
           return;
         }
-        if (scorer) {
-          launchBallFlight({
-            state,
-            flightType: 'ground_pass',
-            fromX: ball.x,
-            fromY: ball.y,
-            toX: scorer.x,
-            toY: scorer.y,
-            targetTeamIsHome: dirCue.isHomeAttack,
-            targetIdx: scorer.slotIndex,
-            passerIsHome: dirCue.isHomeAttack,
-            passerIdx: dirCue.assisterIdx,
-            speedOverride: 0.78,
-          });
-          return;
-        }
       }
-
-      if (collector) {
-        launchBallFlight({
-          state,
-          flightType: 'ground_pass',
-          fromX: ball.x,
-          fromY: ball.y,
-          toX: collector.x,
-          toY: collector.y,
-          targetTeamIsHome: bestIsHome,
-          targetIdx: bestIdx,
-          passerIsHome: bestIsHome,
-          passerIdx: bestIdx,
-          speedOverride: 0.72,
-        });
-      }
-      return;
     }
   } else {
     state.looseBallStallTimer = 0;
@@ -1660,9 +1720,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         targetY: 0.5 + Math.sin(dirCue.stageTimer * 7) * 0.014,
         sprintDemand: 0.4,
         teammates: defAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine: defDoctrine,
         dt,
         skipSeparation: true,
+        isDefendingTeam: true,
       });
     }
 
@@ -1716,9 +1778,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: state.ball.y,
           sprintDemand: 1.0,
           teammates: atkAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: atkDoctrine,
           dt,
           skipSeparation: true,
+          noArriveSlowdown: true,
           speedBoost: 1.9,
         });
       }
@@ -1863,9 +1927,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: lerp(halfSpaceY, scorerDest.y, 0.35),
           sprintDemand: 0.92,
           teammates: defAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
           speedBoost: 1.45,
+          isDefendingTeam: true,
         });
       }
     } else {
@@ -1876,9 +1942,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: chaseLooseBallTarget ? chaseLooseBallTarget.y : passerDest.y,
           sprintDemand: 1.0,
           teammates: atkAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: atkDoctrine,
           dt,
           skipSeparation: chaseLooseBallTarget !== null,
+          noArriveSlowdown: chaseLooseBallTarget !== null,
           speedBoost: 1.85,
         });
       }
@@ -1905,8 +1973,10 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: lerp(scorer.y, scorerDest.y, 0.55),
           sprintDemand: 0.88,
           teammates: defAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
+          isDefendingTeam: true,
         });
       }
     }
@@ -2101,9 +2171,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             targetY: clamp(scorerDest.y - fl * 0.045, 0.38, 0.62),
             sprintDemand: 1.0,
             teammates: defAgents,
+            jockeyBallPos: { x: state.ball.x, y: state.ball.y },
             doctrine: defDoctrine,
             dt,
             speedBoost: 1.55,
+            isDefendingTeam: true,
           });
         }
         applyAgentSteering({
@@ -2112,9 +2184,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: clamp(state.ball.y, 0.42, 0.58),
           sprintDemand: 1.0,
           teammates: defAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
           skipSeparation: true,
+          isDefendingTeam: true,
         });
       }
 
@@ -2124,6 +2198,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         targetY: scorerDest.y,
         sprintDemand: 1.0,
         teammates: atkAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine: atkDoctrine,
         dt,
         skipSeparation: true,
@@ -2136,8 +2211,10 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: lerp(defender.y, scorerDest.y + fl * 0.025, 0.72),
           sprintDemand: 0.95,
           teammates: defAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
+          isDefendingTeam: true,
         });
       }
 
@@ -2168,6 +2245,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: scorerDest.y,
           sprintDemand: 1.0,
           teammates: atkAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: atkDoctrine,
           dt,
           skipSeparation: true,
@@ -2222,9 +2300,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             targetY: lerp(scorer.y, scorerDest.y, 0.30),
             sprintDemand: 0.94,
             teammates: defAgents,
+            jockeyBallPos: { x: state.ball.x, y: state.ball.y },
             doctrine: defDoctrine,
             dt,
             speedBoost: 1.48,
+            isDefendingTeam: true,
           });
         }
         const defDist = defender
@@ -2316,8 +2396,10 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             targetY: clamp(scorer.y + wrongFootSign * 0.055, 0.15, 0.85),
             sprintDemand: 0.35,
             teammates: defAgents,
+            jockeyBallPos: { x: state.ball.x, y: state.ball.y },
             doctrine: defDoctrine,
             dt,
+            isDefendingTeam: true,
           });
         }
         if (!state.activeSkillMove || state.activeSkillMove.progress >= 0.98) {
@@ -2350,6 +2432,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         targetY: bezTarget.y,
         sprintDemand: 1.0,
         teammates: atkAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine: atkDoctrine,
         dt,
         skipSeparation: true,
@@ -2362,8 +2445,10 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: scorer.y + fl * 0.04,
           sprintDemand: 0.55,
           teammates: defAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
+          isDefendingTeam: true,
         });
       }
       const inRange = isWithinShootingZone(isH, scorer.x, dirCue.minShotDepth);
@@ -2583,9 +2668,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: clamp(scorerDest.y + fl * 0.03, 0.38, 0.62),
           sprintDemand: 1.0,
           teammates: defAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
           speedBoost: 1.65,
+          isDefendingTeam: true,
         });
       }
       if (secondDef) {
@@ -2595,9 +2682,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           targetY: clamp(scorerDest.y - fl * 0.04, 0.38, 0.62),
           sprintDemand: 1.0,
           teammates: defAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine: defDoctrine,
           dt,
           speedBoost: 1.65,
+          isDefendingTeam: true,
         });
       }
       applyAgentSteering({
@@ -2606,9 +2695,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         targetY: clamp(state.ball.y, 0.42, 0.58),
         sprintDemand: 1.0,
         teammates: defAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine: defDoctrine,
         dt,
         skipSeparation: true,
+        isDefendingTeam: true,
       });
 
       const finalReadyStep =
@@ -2767,8 +2858,10 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         targetY: lerp(defender.y, scorerDest.y + fl * 0.03, 0.7),
         sprintDemand: 0.92,
         teammates: defAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine: defDoctrine,
         dt,
+        isDefendingTeam: true,
       });
     }
 
@@ -2804,15 +2897,57 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
   }
 
   if (dirCue.stage === 'shot_flight') {
-    // GK dives toward shot (or wrong corner on scored PK)
+    const gkRoundSign =
+      defGk && Math.abs(dirCue.shotOrigin.y - defGk.y) > 0.01
+        ? dirCue.shotOrigin.y >= defGk.y
+          ? 1
+          : -1
+        : fl;
+
+    if (dirCue.shotStyle === 'gk_round_dribble' && scorer) {
+      const roundProg = clamp(state.ball.flightProgress, 0, 1);
+      const curveY =
+        lerp(dirCue.shotOrigin.y, dirCue.shotEnd.y, clamp(roundProg * 1.15, 0, 1)) +
+        gkRoundSign * Math.sin(roundProg * Math.PI) * 0.036;
+      applyAgentSteering({
+        agent: scorer,
+        targetX: clamp(
+          lerp(scorer.x, state.ball.x - (isH ? 0.014 : -0.014), 0.85),
+          0.04,
+          0.96,
+        ),
+        targetY: clamp(curveY, 0.24, 0.76),
+        sprintDemand: 1.0,
+        teammates: atkAgents,
+        opponents: defAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+        doctrine: atkDoctrine,
+        dt,
+        skipSeparation: true,
+        noArriveSlowdown: true,
+        speedBoost: 1.55,
+        isCarrier: true,
+      });
+      if (
+        roundProg >= 0.42 &&
+        roundProg <= 0.62 &&
+        scorer.spriteAction !== 'pass_kick'
+      ) {
+        setAgentPose(scorer, 'pass_kick', 0.18, 'none');
+      }
+    }
+
+    // GK dives toward shot (opposite on scored PK or gk_round_dribble lateral commit)
     const gkDiveY =
-      dirCue.pattern === 'penalty_kick' && dirCue.outcome === 'goal'
-        ? dirCue.pkDirection === 'center'
-          ? 0.435
-          : dirCue.targetY < 0.5
-            ? 0.565
-            : 0.435
-        : dirCue.targetY;
+      dirCue.shotStyle === 'gk_round_dribble'
+        ? clamp(0.5 - gkRoundSign * 0.085, 0.38, 0.62)
+        : dirCue.pattern === 'penalty_kick' && dirCue.outcome === 'goal'
+          ? dirCue.pkDirection === 'center'
+            ? 0.435
+            : dirCue.targetY < 0.5
+              ? 0.565
+              : 0.435
+          : dirCue.targetY;
     if (defGk) {
       setAgentPose(defGk, 'gk_dive', 0.42, 'none');
       applyAgentSteering({
@@ -2821,9 +2956,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         targetY: gkDiveY,
         sprintDemand: 1.0,
         teammates: defAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine: defDoctrine,
         dt,
         skipSeparation: true,
+        isDefendingTeam: true,
       });
     }
 
@@ -2834,9 +2971,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         targetY: dirCue.shotEnd.y,
         sprintDemand: 1.0,
         teammates: defAgents,
+        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine: defDoctrine,
         dt,
         skipSeparation: true,
+        isDefendingTeam: true,
       });
     }
 
@@ -2899,15 +3038,17 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           alpha: 1.0,
           color: '#38bdf8',
         };
+        const rebToX = atkX(isH, 0.80);
+        const rebToY = dirCue.targetY < 0.5 ? 0.22 : 0.78;
         launchBallFlight({
           state,
           flightType: 'loose',
           fromX: dirCue.shotEnd.x,
           fromY: dirCue.shotEnd.y,
-          toX: atkX(isH, 0.80),
-          toY: dirCue.targetY < 0.5 ? 0.22 : 0.78,
+          toX: rebToX,
+          toY: rebToY,
           targetTeamIsHome: !isH,
-          targetIdx: 1,
+          targetIdx: findClosestAgentIdxToPoint(defAgents, rebToX, rebToY, true),
           passerIsHome: !isH,
           passerIdx: 0,
           speedOverride: 0.30,
@@ -2926,15 +3067,17 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           alpha: 1.0,
           color: '#fb923c',
         };
+        const rebToX = atkX(isH, 0.82);
+        const rebToY = dirCue.targetY < 0.5 ? 0.28 : 0.72;
         launchBallFlight({
           state,
           flightType: 'loose',
           fromX: atkX(isH, 0.985),
           fromY: dirCue.targetY,
-          toX: atkX(isH, 0.82),
-          toY: dirCue.targetY < 0.5 ? 0.28 : 0.72,
+          toX: rebToX,
+          toY: rebToY,
           targetTeamIsHome: !isH,
-          targetIdx: 2,
+          targetIdx: findClosestAgentIdxToPoint(defAgents, rebToX, rebToY, true),
           passerIsHome: !isH,
           passerIdx: 2,
           speedOverride: 0.32,
@@ -2953,15 +3096,17 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           alpha: 1.0,
           color: '#fbbf24',
         };
+        const rebToX = atkX(isH, 0.76);
+        const rebToY = dirCue.targetY < 0.5 ? 0.25 : 0.75;
         launchBallFlight({
           state,
           flightType: 'loose',
           fromX: dirCue.shotEnd.x,
           fromY: dirCue.shotEnd.y,
-          toX: atkX(isH, 0.76),
-          toY: dirCue.targetY < 0.5 ? 0.25 : 0.75,
+          toX: rebToX,
+          toY: rebToY,
           targetTeamIsHome: !isH,
-          targetIdx: 4,
+          targetIdx: findClosestAgentIdxToPoint(defAgents, rebToX, rebToY, true),
           passerIsHome: !isH,
           passerIdx: dirCue.defenderIdx,
           speedOverride: 0.30,
@@ -2975,15 +3120,17 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           isGoal: false,
           xgDelta: 0.12,
         });
+        const rebToX = atkX(isH, 0.995);
+        const rebToY = dirCue.targetY < 0.5 ? 0.31 : 0.69;
         launchBallFlight({
           state,
           flightType: 'loose',
           fromX: dirCue.shotEnd.x,
           fromY: dirCue.shotEnd.y,
-          toX: atkX(isH, 0.995),
-          toY: dirCue.targetY < 0.5 ? 0.31 : 0.69,
+          toX: rebToX,
+          toY: rebToY,
           targetTeamIsHome: !isH,
-          targetIdx: 0,
+          targetIdx: findClosestAgentIdxToPoint(defAgents, rebToX, rebToY, true),
           passerIsHome: isH,
           passerIdx: dirCue.scorerIdx,
           speedOverride: 0.32,
@@ -3071,9 +3218,11 @@ function ensureDirectorActorBallControl(
       targetY: state.ball.destY,
       sprintDemand: 1.0,
       teammates: atkAgents,
+      jockeyBallPos: { x: state.ball.x, y: state.ball.y },
       doctrine: atkDoctrine,
       dt,
       skipSeparation: true,
+      noArriveSlowdown: true,
       speedBoost: 2.1,
     });
     return false;
@@ -3086,9 +3235,11 @@ function ensureDirectorActorBallControl(
       targetY: state.ball.y,
       sprintDemand: 1.0,
       teammates: atkAgents,
+      jockeyBallPos: { x: state.ball.x, y: state.ball.y },
       doctrine: atkDoctrine,
       dt,
       skipSeparation: true,
+      noArriveSlowdown: true,
       speedBoost: 2.2,
     });
     return false;
@@ -3113,9 +3264,11 @@ function ensureDirectorActorBallControl(
     targetY: state.ball.destY,
     sprintDemand: 1.0,
     teammates: atkAgents,
+    jockeyBallPos: { x: state.ball.x, y: state.ball.y },
     doctrine: atkDoctrine,
     dt,
     skipSeparation: true,
+    noArriveSlowdown: true,
     speedBoost: 2.1,
   });
   return false;
@@ -3182,7 +3335,6 @@ function triggerDirectorShot(
     });
 
   if (shotStyle === 'gk_round_dribble') {
-    scorer.vy = fl * 0.14;
     triggerPitchCallout(state, 'GK 제치기', scorer.x, scorer.y, isH, 'feint_ghost', 1.1);
   }
 

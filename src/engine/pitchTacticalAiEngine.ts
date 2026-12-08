@@ -410,7 +410,7 @@ export function triggerOpenPlayBoxAction(
     defGk,
     isCutback: state.ball.passPattern === 'cutback_and_early_cross',
     isBreakaway1v1,
-    allowGkRound: true,
+    allowGkRound: false,
   });
 
   state.stats.openPlayBoxShots += 1;
@@ -760,6 +760,23 @@ export function tryInitiateThirdManRun(params: {
   return true;
 }
 
+// Stat-only: count scripted pattern releases (one-two return, third-man B->C) that are
+// meaningful progressive xT passes, using the same criterion as the utility carrier decision.
+function recordProgressivePassXt(
+  state: PitchSimState,
+  isHome: boolean,
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+) {
+  const deltaXT = sampleExpectedThreat(isHome, toX, toY) - sampleExpectedThreat(isHome, fromX, fromY);
+  const forwardDelta = (toX - fromX) * (isHome ? 1 : -1);
+  if (deltaXT > 0.002 && (deltaXT >= 0.008 || forwardDelta >= 0.08)) {
+    state.stats.positiveXtPasses += 1;
+  }
+}
+
 function tryInitiateOneTwoWall(params: {
   state: PitchSimState;
   carrier: PlayerAgentState;
@@ -923,6 +940,7 @@ export function executeCarrierUtilityDecision(
       }
       state.stats.oneTwoWallCompleted += 1;
       state.stats.passesAttempted += 1;
+      recordProgressivePassXt(state, isHome, carrier.x, carrier.y, leadX, leadY);
       state.lastPasserIsHome = isHome;
       state.lastPasserIdx = carrierIdx;
       state.tacticalLabel = '삼자 연계';
@@ -976,6 +994,7 @@ export function executeCarrierUtilityDecision(
     state.tacticalLabelTeamIsHome = isHome;
     state.stats.passesAttempted += 1;
     state.stats.passPatternCountsById.through_ball_lead += 1;
+    recordProgressivePassXt(state, isHome, carrier.x, carrier.y, leadX, leadY);
     state.lastPasserIsHome = isHome;
     state.lastPasserIdx = carrierIdx;
 
@@ -1226,7 +1245,7 @@ export function executeCarrierUtilityDecision(
         shooter: carrier,
         origin: { x: carrier.x, y: carrier.y },
         defGk,
-        allowGkRound: inBoxZone,
+        allowGkRound: false,
         isBreakaway1v1:
           inBoxZone &&
           defenders.slice(1).every((d) => getAttackDepth(isHome, d.x) < carrierDepth - 0.01),
@@ -1896,8 +1915,8 @@ export function executeCarrierUtilityDecision(
     if (bestDef && bestDist < 0.22) {
       const segX = lerp(carrier.x, chosen.destX, bestProj);
       const segY = lerp(carrier.y, chosen.destY, bestProj);
-      passDestX = lerp(segX, bestDef.x, 0.25);
-      passDestY = lerp(segY, bestDef.y, 0.25);
+      passDestX = lerp(segX, bestDef.x, 0.72);
+      passDestY = lerp(segY, bestDef.y, 0.72);
       targetTeamIsHome = !isHome;
       targetIdx = bestDef.slotIndex;
       state.stats.interceptions += 1;
@@ -1991,17 +2010,27 @@ export function updateTeamAgentsTactical(params: {
       )
     : doctrine.pressTriggerRadius;
 
+  const directorAllowsLooseChase =
+    !state.director ||
+    (state.director.stage === 'reveal' &&
+      state.director.outcome !== 'goal' &&
+      state.director.outcome !== 'var_offside');
+
   let looseChaserIdx = -1;
   if (
     state.ball.ownerIdx === null &&
     state.ball.flightProgress >= 1 &&
-    !state.director
+    directorAllowsLooseChase
   ) {
+    const ballOwnDepth = isHome ? state.ball.x : 1 - state.ball.x;
+    const ballInOwnBox = ballOwnDepth <= 0.175 && Math.abs(state.ball.y - 0.5) <= 0.27;
     let bestLooseDist = 999;
-    for (let i = 1; i < 11; i += 1) {
+    for (let i = 0; i < 11; i += 1) {
+      if (i === 0 && !ballInOwnBox) continue;
       const ld = Math.hypot(agents[i].x - state.ball.x, agents[i].y - state.ball.y);
-      if (ld < bestLooseDist) {
-        bestLooseDist = ld;
+      const effectiveDist = i === 0 ? ld - 0.04 : ld;
+      if (effectiveDist < bestLooseDist) {
+        bestLooseDist = effectiveDist;
         looseChaserIdx = i;
       }
     }
@@ -2015,7 +2044,7 @@ export function updateTeamAgentsTactical(params: {
   let coverShadowOutlet: SimVec2 | null = null;
   let flankDoubleTeamNeeded = false;
 
-  if (!hasBall && !state.director) {
+  if (!hasBall && !state.director && looseChaserIdx < 0) {
     const pressScores: { idx: number; score: number }[] = [];
     for (let i = 1; i < 11; i += 1) {
       const d = Math.hypot(agents[i].x - state.ball.x, agents[i].y - state.ball.y);
@@ -2100,7 +2129,7 @@ export function updateTeamAgentsTactical(params: {
 
   // Detect Lavolpiana 3-2 / 2-3 buildup drop & synchronized CB offside trap step
   let lavolpianaSlot = -1;
-  if (hasBall && mode === 'buildup' && !state.director) {
+  if (hasBall && mode === 'buildup' && ballDepth < 0.30 && !state.director) {
     for (let i = 1; i < 11; i += 1) {
       const p = agents[i].profile;
       if (
@@ -2237,8 +2266,10 @@ export function updateTeamAgentsTactical(params: {
           sprintDemand: 1.0,
           teammates: agents,
           opponents: oppAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine,
           dt: effDt,
+          isDefendingTeam: !hasBall,
         });
         state.runIndicators.push({
           from: { x: agent.x, y: agent.y },
@@ -2260,8 +2291,10 @@ export function updateTeamAgentsTactical(params: {
           sprintDemand: 0.65,
           teammates: agents,
           opponents: oppAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
           doctrine,
           dt: effDt,
+          isDefendingTeam: !hasBall,
         });
         continue;
       }
@@ -2287,6 +2320,8 @@ export function updateTeamAgentsTactical(params: {
         doctrine,
         dt: effDt,
         skipSeparation: true,
+        noArriveSlowdown: true,
+        isDefendingTeam: !hasBall,
       });
       continue;
     }
@@ -2307,6 +2342,9 @@ export function updateTeamAgentsTactical(params: {
         doctrine,
         dt: effDt,
         skipSeparation: true,
+        noArriveSlowdown: true,
+        speedBoost: state.looseBallStallTimer >= 0.45 ? 1.65 : 1.15,
+        isDefendingTeam: !hasBall,
       });
       continue;
     }
@@ -2366,6 +2404,7 @@ export function updateTeamAgentsTactical(params: {
           doctrine,
           dt: effDt,
           isJockeying: true,
+          isDefendingTeam: true,
         });
         continue;
       }
@@ -2440,6 +2479,7 @@ export function updateTeamAgentsTactical(params: {
         dt: effDt,
         isJockeying: !isTackling,
         isTackling,
+        isDefendingTeam: true,
       });
       continue;
     }
@@ -2467,6 +2507,7 @@ export function updateTeamAgentsTactical(params: {
         doctrine,
         dt: effDt,
         isJockeying: true,
+        isDefendingTeam: true,
       });
       continue;
     }
@@ -2489,6 +2530,7 @@ export function updateTeamAgentsTactical(params: {
         doctrine,
         dt: effDt,
         isJockeying: true,
+        isDefendingTeam: true,
       });
       continue;
     }
@@ -2542,13 +2584,18 @@ export function updateTeamAgentsTactical(params: {
     } else if (hasBall && carrier) {
       agent.roleAction = 'support';
       const carrierDepth = getAttackDepth(isHome, carrier.x);
+      const cbDepth = getAttackDepth(isHome, teamCbLineX);
+      const isDeepPlaymaker =
+        agent.profile.assignedRole === 'regista' ||
+        agent.profile.assignedRole === 'ball_winner_anchor' ||
+        agent.profile.subPosition === 'CDM';
       const sameFlankAsCarrier =
         Math.abs(carrier.y - 0.5) > 0.14 &&
         Math.sign(agent.y - 0.5) === Math.sign(carrier.y - 0.5);
 
-      // 1) Lavolpiana drop (CDM drops between splitting CBs during buildup)
+      // 1) Lavolpiana drop (CDM drops slightly between splitting CBs ONLY in deep buildup)
       if (i === lavolpianaSlot) {
-        targetX = clamp(teamCbLineX - dir * 0.015, 0.09, 0.91);
+        targetX = clamp(teamCbLineX - dir * 0.015, 0.15, 0.85);
         targetY = 0.5;
         intent = 'lavolpiana_drop';
       } else if (
@@ -2644,6 +2691,16 @@ export function updateTeamAgentsTactical(params: {
         intent = 'support_spot';
       }
 
+      // Enforce deep playmaker / CDM central buildup axis strictly ahead of CB line
+      if (isDeepPlaymaker && i !== lavolpianaSlot) {
+        const curDepth = getAttackDepth(isHome, targetX);
+        if (mode === 'progression') {
+          targetX = atkX(isHome, clamp(curDepth, cbDepth + 0.065, cbDepth + 0.165));
+        } else if (curDepth < cbDepth + 0.045) {
+          targetX = atkX(isHome, cbDepth + 0.045);
+        }
+      }
+
       // Role-specific focal finish magnet inside final third
       if (
         agent.profile.focalMode === 'finish' &&
@@ -2672,23 +2729,68 @@ export function updateTeamAgentsTactical(params: {
 
       agent.offBallIntent = intent;
       state.stats.offBallIntentTicksById[intent] += 1;
+    } else if (hasBall) {
+      // In-Possession during pass flight: preserve attacking shape & Regista midfield floor
+      agent.roleAction = 'support';
+      const cbDepth = getAttackDepth(isHome, teamCbLineX);
+      const isDeepPlaymaker =
+        agent.profile.assignedRole === 'regista' ||
+        agent.profile.assignedRole === 'ball_winner_anchor' ||
+        agent.profile.subPosition === 'CDM';
+      if (i === lavolpianaSlot) {
+        targetX = clamp(teamCbLineX - dir * 0.015, 0.15, 0.85);
+        targetY = 0.5;
+        intent = 'lavolpiana_drop';
+      } else {
+        if (isDeepPlaymaker) {
+          const curDepth = getAttackDepth(isHome, targetX);
+          if (mode === 'progression') {
+            targetX = atkX(isHome, clamp(curDepth, cbDepth + 0.065, cbDepth + 0.165));
+          } else if (curDepth < cbDepth + 0.045) {
+            targetX = atkX(isHome, cbDepth + 0.045);
+          }
+        }
+        intent = 'hold_shape';
+      }
+      agent.offBallIntent = intent;
+      state.stats.offBallIntentTicksById[intent] += 1;
     } else {
-      // Out of Possession: Backline alignment & role-specific defensive screen
-      agent.roleAction = agent.profile.subPosition === 'CB' ? 'mark' : 'cover';
+      // Out of Possession: Full Back-4/5 line synchronization + ball-side compact block shuttle
+      const subPos = agent.profile.subPosition;
+      const cbDepth = getAttackDepth(isHome, teamCbLineX);
+      const isCb = subPos === 'CB';
+      const isFullback = subPos === 'LB' || subPos === 'RB';
+      const isRecoveredWb =
+        (subPos === 'LWB' || subPos === 'RWB') &&
+        getAttackDepth(isHome, agent.x) <= cbDepth + 0.14;
+      const isBacklineDef = isCb || isFullback || isRecoveredWb;
 
-      if (agent.profile.subPosition === 'CB' && doctrine.lineDiscipline > 0.62) {
-        // Real synchronized team backline alignment (replaces no-op anchor->anchor lerp!)
-        targetX = lerp(targetX, steppedBacklineX, doctrine.lineDiscipline * 0.65);
-        intent = 'offside_trap_step';
+      agent.roleAction = isBacklineDef ? 'mark' : 'cover';
+
+      const ballSideOffsetY = (state.ball.y - 0.5) * 0.24;
+      const weakSideWide =
+        (isFullback || isRecoveredWb) &&
+        Math.abs(state.ball.y - 0.5) > 0.16 &&
+        Math.sign(anchor.y - 0.5) !== Math.sign(state.ball.y - 0.5);
+
+      if (isBacklineDef) {
+        targetX = lerp(targetX, steppedBacklineX, doctrine.lineDiscipline * 0.58);
+        targetY = lerp(targetY, clamp(anchor.y + ballSideOffsetY, 0.09, 0.91), 0.45);
+        if (weakSideWide) {
+          const tuckY = state.ball.y < 0.5 ? 0.68 : 0.32;
+          targetY = lerp(targetY, tuckY, 0.45);
+        }
+        intent = isCb && doctrine.lineDiscipline > 0.62 ? 'offside_trap_step' : 'hold_shape';
       } else if (
         agent.profile.assignedRole === 'ball_winner_anchor' ||
         agent.profile.assignedRole === 'covering_stopper'
       ) {
-        // Screen central Zone 14 pocket in front of CBs
+        // Screen central Zone 14 pocket in front of CBs + shuttle horizontally toward ball
         targetX = lerp(targetX, teamCbLineX + dir * 0.085, 0.35);
-        targetY = lerp(targetY, clamp(state.ball.y, 0.34, 0.66), 0.35);
+        targetY = lerp(targetY, clamp(state.ball.y, 0.32, 0.68), 0.42);
         intent = 'cover_shadow';
       } else {
+        targetY = lerp(targetY, clamp(anchor.y + ballSideOffsetY * 0.9, 0.10, 0.90), 0.40);
         intent = 'hold_shape';
       }
       agent.offBallIntent = intent;
@@ -2726,6 +2828,7 @@ export function updateTeamAgentsTactical(params: {
       jockeyBallPos: { x: state.ball.x, y: state.ball.y },
       doctrine,
       dt: effDt,
+      isDefendingTeam: !hasBall,
     });
   }
 }

@@ -787,8 +787,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             : '#0a1412';
       ctx.fillRect(0, 0, w, h);
 
-      // Clean mowed grass stripes (FM 2D Classic restrained tone)
-      const stripeCount = 12;
+      // Clean mowed grass stripes (16 crisp vertical bands matched to 2.14:1 pitch width)
+      const stripeCount = 16;
       const stripeW = pw / stripeCount;
       for (let i = 0; i < stripeCount; i += 1) {
         ctx.fillStyle = i % 2 === 0 ? '#0f3d2b' : '#0d3626';
@@ -829,9 +829,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       ctx.lineTo(midX, padY + ph);
       ctx.stroke();
 
-      const centerR = Math.min(pw, ph) * 0.165;
+      // 2.5D broadcast ellipse center circle (FIFA 9.15m radius on 105x68m turf)
+      const centerRx = pw * 0.087;
+      const centerRy = ph * 0.135;
       ctx.beginPath();
-      ctx.arc(midX, midY, centerR, 0, Math.PI * 2);
+      ctx.ellipse(midX, midY, centerRx, centerRy, 0, 0, Math.PI * 2);
       ctx.stroke();
 
       // Restrained final center-circle gold hairline
@@ -843,7 +845,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             : 'rgba(245, 158, 11, 0.30)';
         ctx.lineWidth = 1.1;
         ctx.beginPath();
-        ctx.arc(midX, midY, centerR - 3, 0, Math.PI * 2);
+        ctx.ellipse(midX, midY, Math.max(4, centerRx - 3), Math.max(4, centerRy - 2), 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.restore();
       }
@@ -853,10 +855,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       ctx.arc(midX, midY, 2.3, 0, Math.PI * 2);
       ctx.fill();
 
-      const penW = pw * 0.155;
-      const penH = ph * 0.56;
-      const sixW = pw * 0.055;
-      const sixH = ph * 0.26;
+      // Authentic FIFA 105x68m box ratios (16.5/105, 40.3/68, 5.5/105, 18.3/68)
+      const penW = pw * 0.157;
+      const penH = ph * 0.593;
+      const sixW = pw * 0.052;
+      const sixH = ph * 0.269;
+      const spotOffset = pw * 0.105;
 
       ctx.strokeRect(padX, midY - penH / 2, penW, penH);
       ctx.strokeRect(padX, midY - sixH / 2, sixW, sixH);
@@ -865,37 +869,41 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
       // Penalty spots
       ctx.beginPath();
-      ctx.arc(padX + penW * 0.70, midY, 1.8, 0, Math.PI * 2);
-      ctx.arc(padX + pw - penW * 0.70, midY, 1.8, 0, Math.PI * 2);
+      ctx.arc(padX + spotOffset, midY, 1.8, 0, Math.PI * 2);
+      ctx.arc(padX + pw - spotOffset, midY, 1.8, 0, Math.PI * 2);
       ctx.fill();
 
-      // Penalty arcs
+      // Penalty arcs (matched 2.5D ellipse radii; acos(5.5 / 9.15) ≈ 0.926 rad)
+      const dArcSweep = 0.926;
       ctx.beginPath();
-      ctx.arc(padX + penW * 0.70, midY, centerR * 0.72, -0.66, 0.66);
+      ctx.ellipse(padX + spotOffset, midY, centerRx, centerRy, 0, -dArcSweep, dArcSweep);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(
-        padX + pw - penW * 0.70,
+      ctx.ellipse(
+        padX + pw - spotOffset,
         midY,
-        centerR * 0.72,
-        Math.PI - 0.66,
-        Math.PI + 0.66,
+        centerRx,
+        centerRy,
+        0,
+        Math.PI - dArcSweep,
+        Math.PI + dArcSweep,
       );
       ctx.stroke();
 
       // Corner arcs
-      const cornerR = 6.5;
+      const cornerRx = Math.max(5, pw * 0.011);
+      const cornerRy = Math.max(5, ph * 0.017);
       ctx.beginPath();
-      ctx.arc(padX, padY, cornerR, 0, Math.PI / 2);
+      ctx.ellipse(padX, padY, cornerRx, cornerRy, 0, 0, Math.PI / 2);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(padX + pw, padY, cornerR, Math.PI / 2, Math.PI);
+      ctx.ellipse(padX + pw, padY, cornerRx, cornerRy, 0, Math.PI / 2, Math.PI);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(padX, padY + ph, cornerR, -Math.PI / 2, 0);
+      ctx.ellipse(padX, padY + ph, cornerRx, cornerRy, 0, -Math.PI / 2, 0);
       ctx.stroke();
       ctx.beginPath();
-      ctx.arc(padX + pw, padY + ph, cornerR, Math.PI, Math.PI * 1.5);
+      ctx.ellipse(padX + pw, padY + ph, cornerRx, cornerRy, 0, Math.PI, Math.PI * 1.5);
       ctx.stroke();
 
       // Championship Final restrained gold corner brackets around surround
@@ -1007,24 +1015,25 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       drawGoalNet('right');
     };
 
-    const drawPixelCircleOutline = (
+    const drawPixelEllipseOutline = (
       wctx: CanvasRenderingContext2D,
       cx: number,
       cy: number,
-      radius: number,
+      rx: number,
+      ry: number,
       color: string,
       thickness = 1,
       shouldPlot?: (px: number, py: number) => boolean,
     ) => {
       wctx.fillStyle = color;
-      const steps = Math.max(24, Math.ceil(radius * Math.PI * 2.5));
+      const steps = Math.max(24, Math.ceil(Math.max(rx, ry) * Math.PI * 2.5));
       const plotted = new Set<number>();
       for (let i = 0; i < steps; i += 1) {
         const theta = (i / steps) * Math.PI * 2;
-        const px = Math.round(cx + Math.cos(theta) * radius);
-        const py = Math.round(cy + Math.sin(theta) * radius);
+        const px = Math.round(cx + Math.cos(theta) * rx);
+        const py = Math.round(cy + Math.sin(theta) * ry);
         if (shouldPlot && !shouldPlot(px, py)) continue;
-        const key = py * 1024 + px;
+        const key = py * 2048 + px;
         if (plotted.has(key)) continue;
         plotted.add(key);
         wctx.fillRect(px, py, thickness, thickness);
@@ -1053,9 +1062,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         PITCH_WORLD_TURF_H + 4,
       );
 
-      // 12 vertical mowed turf stripes (exact 50px integer width)
-      const stripeCount = 12;
-      const stripeW = PITCH_WORLD_TURF_W / stripeCount; // 50
+      // 16 vertical mowed turf stripes (75px bands across 1200px FIFA turf)
+      const stripeCount = 16;
+      const stripeW = PITCH_WORLD_TURF_W / stripeCount; // 75
       for (let i = 0; i < stripeCount; i += 1) {
         wctx.fillStyle = i % 2 === 0 ? '#124e35' : '#0e422c';
         wctx.fillRect(
@@ -1123,15 +1132,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
       wctx.fillRect(midX - 1, PITCH_WORLD_PAD_Y, 2, PITCH_WORLD_TURF_H);
 
-      // Center circle & spot
-      const centerR = 82;
-      drawPixelCircleOutline(wctx, midX, midY, centerR, lineColor, 2);
+      // 2.5D elliptical center circle (FIFA 9.15m radius projected onto 1200x560 turf)
+      const centerRx = Math.round(PITCH_WORLD_TURF_W * 0.087); // 104
+      const centerRy = Math.round(PITCH_WORLD_TURF_H * 0.135); // 76
+      drawPixelEllipseOutline(wctx, midX, midY, centerRx, centerRy, lineColor, 2);
       if (theme !== 'none') {
-        drawPixelCircleOutline(
+        drawPixelEllipseOutline(
           wctx,
           midX,
           midY,
-          centerR - 4,
+          centerRx - 4,
+          centerRy - 3,
           theme === 'ucl_final'
             ? 'rgba(251, 191, 36, 0.36)'
             : 'rgba(245, 158, 11, 0.32)',
@@ -1143,11 +1154,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       wctx.fillStyle = '#f8fafc';
       wctx.fillRect(midX - 2, midY - 2, 4, 4);
 
-      // Penalty boxes & 6-yard boxes
-      const penW = 138;
-      const penH = 332;
-      const sixW = 46;
-      const sixH = 150;
+      // FIFA 105x68m proportional penalty boxes (16.5/105, 40.3/68) & 6-yard boxes (5.5/105, 18.3/68)
+      const penW = Math.round(PITCH_WORLD_TURF_W * 0.157); // 188
+      const penH = Math.round(PITCH_WORLD_TURF_H * 0.593); // 332
+      const sixW = Math.round(PITCH_WORLD_TURF_W * 0.052); // 62
+      const sixH = Math.round(PITCH_WORLD_TURF_H * 0.269); // 151
+      const spotOffset = Math.round(PITCH_WORLD_TURF_W * 0.105); // 126
       const leftPenX = PITCH_WORLD_PAD_X;
       const rightPenX = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - penW;
       const penTop = midY - Math.floor(penH / 2);
@@ -1164,9 +1176,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         2,
       );
 
-      // Penalty spots & pixel arcs
-      const leftSpotX = PITCH_WORLD_PAD_X + 101;
-      const rightSpotX = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 101;
+      // Penalty spots & matched 2.5D elliptical D-arcs
+      const leftSpotX = PITCH_WORLD_PAD_X + spotOffset;
+      const rightSpotX = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - spotOffset;
       wctx.fillStyle = '#0a2b1d';
       wctx.fillRect(leftSpotX - 3, midY - 3, 6, 6);
       wctx.fillRect(rightSpotX - 3, midY - 3, 6, 6);
@@ -1174,63 +1186,70 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       wctx.fillRect(leftSpotX - 2, midY - 2, 4, 4);
       wctx.fillRect(rightSpotX - 2, midY - 2, 4, 4);
       wctx.fillStyle = lineColor;
-      drawPixelCircleOutline(
+      drawPixelEllipseOutline(
         wctx,
         leftSpotX,
         midY,
-        63,
+        centerRx,
+        centerRy,
         lineColor,
         2,
         (px) => px >= leftPenX + penW,
       );
-      drawPixelCircleOutline(
+      drawPixelEllipseOutline(
         wctx,
         rightSpotX,
         midY,
-        63,
+        centerRx,
+        centerRy,
         lineColor,
         2,
         (px) => px <= rightPenX,
       );
 
-      // Corner arcs
-      const cornerR = 14;
+      // Elliptical corner arcs
+      const cornerRx = 14;
+      const cornerRy = 10;
       const x0 = PITCH_WORLD_PAD_X;
       const y0 = PITCH_WORLD_PAD_Y;
       const x1 = PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W - 1;
       const y1 = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H - 1;
-      drawPixelCircleOutline(
+      drawPixelEllipseOutline(
         wctx,
         x0,
         y0,
-        cornerR,
+        cornerRx,
+        cornerRy,
         lineColor,
         2,
         (px, py) => px >= x0 && py >= y0,
       );
-      drawPixelCircleOutline(
+      drawPixelEllipseOutline(
         wctx,
         x1,
         y0,
-        cornerR,
+        cornerRx,
+        cornerRy,
         lineColor,
         2,
         (px, py) => px <= x1 && py >= y0,
       );
-      drawPixelCircleOutline(
+      drawPixelEllipseOutline(
         wctx,
         x0,
         y1,
-        cornerR,
+        cornerRx,
+        cornerRy,
         lineColor,
         2,
         (px, py) => px >= x0 && py <= y1,
       );
-      drawPixelCircleOutline(
+      drawPixelEllipseOutline(
         wctx,
         x1,
         y1,
-        cornerR,
+        cornerRx,
+        cornerRy,
         lineColor,
         2,
         (px, py) => px <= x1 && py <= y1,
@@ -1420,9 +1439,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       awayFill: string,
     ) => {
       const isCompact = viewW < 480;
-      const radarW = isCompact ? 88 : 122;
-      const radarH = isCompact ? 50 : 68;
-      const rx = Math.round(viewW - radarW - 8);
+      const radarW = isCompact ? 104 : 148;
+      const radarH = isCompact ? 42 : 56;
+      const rx = Math.round((viewW - radarW) * 0.5);
       const ry = Math.round(viewH - radarH - 6);
       const pad = isCompact ? 3 : 4;
       const px0 = rx + pad;
@@ -1430,9 +1449,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       const pwR = radarW - pad * 2;
       const phR = radarH - pad * 2;
 
+      const bx = lerp(sim.ball.prevX, sim.ball.x, alpha);
+      const by = lerp(sim.ball.prevY, sim.ball.y, alpha);
+      const ballScreen = proj.pitchToScreen(bx, by);
+      const ballNearRadar =
+        ballScreen.x >= rx - 24 &&
+        ballScreen.x <= rx + radarW + 24 &&
+        ballScreen.y >= ry - 20;
+
       rctx.save();
-      rctx.fillStyle = 'rgba(9, 13, 22, 0.62)';
-      rctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
+      rctx.globalAlpha = ballNearRadar ? 0.32 : 0.92;
+      rctx.fillStyle = 'rgba(9, 13, 22, 0.58)';
+      rctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
       rctx.lineWidth = 1;
       rctx.beginPath();
       rctx.roundRect(rx, ry, radarW, radarH, 5);
@@ -1440,7 +1468,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       rctx.stroke();
 
       // Pitch markings
-      rctx.strokeStyle = 'rgba(148, 163, 184, 0.32)';
+      rctx.strokeStyle = 'rgba(148, 163, 184, 0.30)';
       rctx.lineWidth = 1;
       rctx.strokeRect(px0 + 0.5, py0 + 0.5, pwR - 1, phR - 1);
       rctx.beginPath();
@@ -1448,11 +1476,19 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       rctx.lineTo(px0 + pwR * 0.5, py0 + phR);
       rctx.stroke();
       rctx.beginPath();
-      rctx.arc(px0 + pwR * 0.5, py0 + phR * 0.5, Math.max(4, phR * 0.16), 0, Math.PI * 2);
+      rctx.ellipse(
+        px0 + pwR * 0.5,
+        py0 + phR * 0.5,
+        Math.max(4, pwR * 0.087),
+        Math.max(3, phR * 0.135),
+        0,
+        0,
+        Math.PI * 2,
+      );
       rctx.stroke();
 
-      const penW = pwR * 0.155;
-      const penH = phR * 0.56;
+      const penW = pwR * 0.157;
+      const penH = phR * 0.593;
       rctx.strokeRect(px0 + 0.5, py0 + (phR - penH) / 2, penW, penH);
       rctx.strokeRect(px0 + pwR - penW - 0.5, py0 + (phR - penH) / 2, penW, penH);
 
@@ -1468,7 +1504,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       rctx.strokeRect(vx, vy, vw, vh);
 
       // 22 players
-      const dotR = isCompact ? 1.9 : 2.4;
+      const dotR = isCompact ? 1.8 : 2.2;
       const drawRadarDot = (
         agents: PitchSimState['homeAgents'],
         teamColor: string,
@@ -1492,13 +1528,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       drawRadarDot(sim.awayAgents, awayFill);
 
       // Ball dot
-      const bx = lerp(sim.ball.prevX, sim.ball.x, alpha);
-      const by = lerp(sim.ball.prevY, sim.ball.y, alpha);
       rctx.fillStyle = '#ffffff';
       rctx.strokeStyle = '#090d16';
       rctx.lineWidth = 1;
       rctx.beginPath();
-      rctx.arc(px0 + bx * pwR, py0 + by * phR, isCompact ? 2.4 : 2.9, 0, Math.PI * 2);
+      rctx.arc(px0 + bx * pwR, py0 + by * phR, isCompact ? 2.2 : 2.6, 0, Math.PI * 2);
       rctx.fill();
       rctx.stroke();
 
@@ -2767,8 +2801,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
 
         const isCompactView = width < 480;
-        const radarW = isCompactView ? 88 : 122;
-        const radarH = isCompactView ? 50 : 68;
+        const radarW = isCompactView ? 104 : 148;
+        const radarH = isCompactView ? 42 : 56;
         const radarReserveH = radarH + 10;
         const drawMiniPlayerTag = (
           label: string,
@@ -2778,8 +2812,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         ) => {
           const tx = Math.round(fx);
           const ty = Math.round(fy + Math.max(8, 7.5 * proj.pixelScale));
-          const inCornerRadar = tx > width - radarW - 22 && ty > height - radarH - 22;
-          if (tx < 24 || tx > width - 24 || ty < 22 || ty > height - 16 || inCornerRadar) {
+          const inCenterRadar =
+            Math.abs(tx - width * 0.5) < radarW * 0.5 + 16 &&
+            ty > height - radarH - 18;
+          if (tx < 24 || tx > width - 24 || ty < 22 || ty > height - 16 || inCenterRadar) {
             return;
           }
           ctx.save();
@@ -3195,7 +3231,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const maxBotY = height - radarReserveH - phPill - 6;
           const cyPill = Math.max(
             minTopY,
-            Math.min(maxBotY, Math.round(anchor.y - 38 * proj.pixelScale)),
+            Math.min(maxBotY, Math.round(anchor.y - Math.max(48, 48 * proj.pixelScale))),
           );
           const borderHex =
             co.fxCue === 'curve_ribbon'
@@ -3680,7 +3716,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'wide_tv'
                 ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
             }`}
           >
             📺 광각 TV
@@ -3692,7 +3728,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'action_zoom'
                 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
             }`}
           >
             🎥 액션 줌
@@ -3704,7 +3740,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'tactical'
                 ? 'bg-sky-500/20 text-sky-200 border border-sky-400/45'
-                : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
             }`}
           >
             ⚪ 전술 바둑알

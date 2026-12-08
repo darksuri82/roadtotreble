@@ -1153,6 +1153,7 @@ export function computeDynamicFormationTarget(params: {
 
   // Apply defensive line height / pressing line doctrine
   x += dir * doctrine.defensiveLineOffset * (isCB || isFB || isCDM ? 1.1 : 0.75);
+  const preRoleX = x;
 
   // ── Formation-Specific 3-Phase Structural Geometry (ALL 9 FORMATIONS) ──
   const form = doctrine.formation;
@@ -1321,7 +1322,10 @@ export function computeDynamicFormationTarget(params: {
       x += dir * (isDeep ? 0.02 : 0.075);
       y += sideSign * 0.04;
     }
-    if (profile.dropToLinkBias > 0.70 && (isST || isCAM || isCDM)) {
+    const hasDeepMidRole =
+      profile.assignedRole === 'regista' ||
+      profile.assignedRole === 'ball_winner_anchor';
+    if (!hasDeepMidRole && profile.dropToLinkBias > 0.70 && (isST || isCAM || isCDM)) {
       x += -dir * (isDeep ? 0.05 : 0.025);
     }
     if (profile.runBehindBias > 0.72 && (isST || isWinger)) {
@@ -1331,7 +1335,7 @@ export function computeDynamicFormationTarget(params: {
       x += dir * 0.055;
       y += (0.5 - y) * 0.22;
     }
-    if (profile.holdPositionBias > 0.78 && (isCB || isCDM)) {
+    if (!hasDeepMidRole && profile.holdPositionBias > 0.78 && (isCB || isCDM)) {
       x += -dir * 0.03;
     }
 
@@ -1339,13 +1343,13 @@ export function computeDynamicFormationTarget(params: {
     if (profile.assignedRole) {
       switch (profile.assignedRole) {
         case 'regista':
-          // Deep-lying playmaker drops into central pocket ahead of CBs to dictate buildup & tempo
-          x += -dir * (isDeep ? 0.058 : 0.032);
+          // Deep-lying playmaker anchors central pocket ahead of CBs without dropping into own box
+          x += -dir * (isDeep ? 0.030 : 0.014);
           y += (0.5 - y) * 0.36 + (ball.y - 0.5) * 0.14;
           break;
         case 'ball_winner_anchor':
           // Rest-defense anchor holds central screening position behind ball
-          x += -dir * (isDeep ? 0.045 : 0.052);
+          x += -dir * (isDeep ? 0.028 : 0.026);
           y += (0.5 - y) * 0.38;
           break;
         case 'mezzala':
@@ -1396,6 +1400,13 @@ export function computeDynamicFormationTarget(params: {
           // Line-breaker pushes relentlessly onto shoulder of opponent backline
           x += dir * (isDeep ? 0.048 : 0.105);
           break;
+      }
+    }
+
+    if (isCDM || hasDeepMidRole) {
+      const backwardShift = (preRoleX - x) * dir;
+      if (backwardShift > 0.075) {
+        x = preRoleX - dir * 0.075;
       }
     }
 

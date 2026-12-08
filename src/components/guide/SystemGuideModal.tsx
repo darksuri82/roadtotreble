@@ -1284,7 +1284,7 @@ export function SystemGuideContent({
                 <strong className="text-slate-200">실축형 무상한 경기 지표:</strong> 점유율·기대득점(xG)·슈팅·유효슈팅·득점에는 인위적 상·하한이 없으며, 양 팀 선수 능력치·라인업·전술 상성·경기 흐름에 따라 자연스러운 곡선으로 산출되어 2D 중계와 결과표에 1:1 동기화됩니다.
               </div>
               <div>
-                <strong className="text-emerald-300">2D 3단 중계 뷰 (📺 광각 TV ↔ 🎥 액션 줌 ↔ ⚪ 전술 바둑알):</strong> 상단 3단 토글로 <strong className="text-white">광각 TV 중계</strong>(기본 · 960×624 11v11 광각 피치에서 빌드업 대형과 반대편 전환을 한눈에 조망 · 1,775명+ 고유 외형 18동작 매핑 도트 선수 · 12×12 회전 픽셀 공 · 등지고 스캔 지공 &amp; 3층 지연 수비 · 3박자 개인기 안무/1x 슬로우모션·역동작 스키드 · 7연계/8+1 슈팅/22인 전술 레이더), <strong className="text-white">액션 줌 뷰</strong>(근접 돌파·슈팅 클로즈업), <strong className="text-white">전체 전술 바둑알 뷰</strong>를 무중단 전환할 수 있으며, <code className="text-sky-300">2x/4x</code> 배속에서는 프레임·잔상·카메라 흔들림을 자동 간소화해 눈 피로를 줄여줍니다.
+                <strong className="text-emerald-300">2D 3단 중계 뷰 (📺 광각 TV ↔ 🎥 액션 줌 ↔ ⚪ 전술 바둑알):</strong> 상단 3단 토글로 <strong className="text-white">광각 TV 중계</strong>(기본 · 1280×624 2.14:1 FIFA 비례 11v11 광각 피치에서 빌드업 대형과 반대편 전환을 한눈에 조망 · 1,775명+ 고유 외형 18동작 매핑 도트 선수 · 12×12 회전 픽셀 공 · 등지고 스캔 지공 &amp; 3층 지연 수비 · 3박자 개인기 안무/1x 슬로우모션·역동작 스키드 · 7연계/8+1 슈팅/하단 중앙 슬림 22인 전술 레이더), <strong className="text-white">액션 줌 뷰</strong>(근접 돌파·슈팅 클로즈업), <strong className="text-white">전체 전술 바둑알 뷰</strong>를 무중단 전환할 수 있으며, <code className="text-sky-300">2x/4x</code> 배속에서는 프레임·잔상·카메라 흔들림을 자동 간소화해 눈 피로를 줄여줍니다.
               </div>
             </div>
           </div>

@@ -2020,6 +2020,17 @@ export function LiveMatchBroadcast({
             <span className="font-display whitespace-nowrap text-sm font-bold text-white tabular-nums">
               {competitionTitle} · {minute}&apos;
             </span>
+            <span className="inline-flex items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-[11px] font-black text-slate-100 tabular-nums whitespace-nowrap">
+              <span className={home.isUser ? 'text-emerald-300' : 'text-slate-200'}>
+                {home.shortName}
+              </span>
+              <span className="text-white">
+                {liveHomeGoals} : {liveAwayGoals}
+              </span>
+              <span className={away.isUser ? 'text-emerald-300' : 'text-slate-200'}>
+                {away.shortName}
+              </span>
+            </span>
             {highlightActive && (
               <span className="hud-chip border-amber-400/45 bg-amber-400/15 text-amber-200">
                 결정적 찬스
@@ -2039,7 +2050,7 @@ export function LiveMatchBroadcast({
                   {lockedSpeed}x 동기화
                 </span>
               ) : (
-                <div className="flex items-center rounded-md border border-line bg-panel p-0.5 text-[11px] tabular-nums">
+                <div className="flex items-center gap-0.5 rounded-md border border-slate-700/80 bg-panel p-0.5 text-[11px] tabular-nums">
                   {([1, 2, 4] as BroadcastSpeed[]).map((spd) => (
                     <button
                       key={spd}
@@ -2047,8 +2058,8 @@ export function LiveMatchBroadcast({
                       onClick={() => setSpeed(spd)}
                       className={`min-h-7 rounded border px-2.5 py-1 font-bold transition-colors duration-150 cursor-pointer ${
                         speed === spd
-                          ? 'border-emerald-500/50 bg-hover text-white'
-                          : 'border-transparent text-slate-400 hover:text-white'
+                          ? 'border-emerald-400/70 bg-emerald-500/20 text-white'
+                          : 'border-slate-700/80 bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'
                       }`}
                     >
                       {spd}x
@@ -2167,8 +2178,8 @@ export function LiveMatchBroadcast({
                 </div>
               )}
 
-            <div className="grid grid-cols-3 items-center text-center gap-1.5 sm:gap-2">
-              <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 text-right">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center text-center gap-1.5 sm:gap-2">
+              <div className="flex items-center justify-end gap-1.5 sm:gap-2.5 text-right min-w-0">
                 <div className="min-w-0">
                   <div
                     className={`truncate text-[11px] sm:text-sm font-bold ${
@@ -2177,7 +2188,7 @@ export function LiveMatchBroadcast({
                   >
                     {home.name}
                   </div>
-                  <div className="truncate text-[9px] sm:text-[10px] text-slate-500">
+                  <div className="truncate text-[9px] sm:text-[10px] text-slate-400">
                     {liveHomeFormation} · {TACTICS[homeTacticLive].shortName}
                   </div>
                 </div>
@@ -2192,7 +2203,7 @@ export function LiveMatchBroadcast({
 
               <div className="flex flex-col items-center">
                 <div className="font-display whitespace-nowrap text-xl sm:text-3xl font-bold tracking-wider text-white tabular-nums leading-none">
-                  {liveHomeGoals} <span className="text-slate-600">:</span>{' '}
+                  {liveHomeGoals} <span className="text-slate-400">:</span>{' '}
                   {liveAwayGoals}
                 </div>
                 <div className="mt-0.5 sm:mt-1 flex flex-wrap items-center justify-center gap-1">
@@ -2226,7 +2237,7 @@ export function LiveMatchBroadcast({
                 </div>
               </div>
 
-              <div className="flex items-center justify-start gap-1.5 sm:gap-2.5 text-left">
+              <div className="flex items-center justify-start gap-1.5 sm:gap-2.5 text-left min-w-0">
                 <JerseySvg
                   primaryColor={away.primaryColor}
                   secondaryColor={away.secondaryColor}
@@ -2242,7 +2253,7 @@ export function LiveMatchBroadcast({
                   >
                     {away.name}
                   </div>
-                  <div className="truncate text-[9px] sm:text-[10px] text-slate-500">
+                  <div className="truncate text-[9px] sm:text-[10px] text-slate-400">
                     {liveAwayFormation} · {TACTICS[awayTacticLive].shortName}
                   </div>
                 </div>

@@ -5,6 +5,27 @@
 
 ---
 
+## v12.28.1 — 수비 시선·백라인 콤팩트니스 · 2.14:1 TV 피치 비율 · 루즈볼·레지스타·중계 UI 통합 핫픽스
+
+> 롤백 태그 `stable-before-pitch-hotfix-v12281` (`56c3bff`) 원격 푸시 완료 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `mandatoryLive2D` · 멀티플레이 `override` 격리 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · What's New 5탭) 100% 보존.
+
+- **1. GK·수비수 뒤돌아보기 제거 & 실축 시선(Facing) · 콤팩트 백라인 (`pitchSkillBallPhysics.ts`, `pitchTacticalAiEngine.ts`, `pitchSimEngine.ts`)**:
+  - `slotIndex === 0` GK가 모든 스텝·패스·세트피스(`placeAgentForSetPiece`)에서 항상 상대 골문/공 전방 반구를 바라보도록 강제(`facingRight = isHome`, ±1.42rad 클램프)하고, 수비 OOP(`isDefendingTeam` 또는 마크/커버/압박/키퍼) 시 `postSpeed < 0.145`에서는 거리(`0.14`) 제한을 폐기해 항상 공을 주시합니다. 정지한 오프더볼 선수(`postSpeed <= 0.025`)도 공을 향해 준비 자세를 취하며, 수비 백페달/사이드스텝 시 `facingRight` 히스테리시스를 공 쪽으로 안정 보정했습니다.
+  - `applyAgentSteering` `teamSepRadius`를 공격(IP `0.086`) / 수비(OOP `0.056`)로 분리하고, OOP 시 `CB`뿐 아니라 `LB/RB` 및 복귀한 `LWB/RWB`까지 `steppedBacklineX`로 라인 동기화 + 볼 사이드 콤팩트 셔틀·반대편 풀백 인사이드 커버를 적용했습니다. 또한 패스 비행 중(`hasBall && !carrier`) 별도 IP 분기로 수비 전환 오작동을 차단했습니다.
+- **2. `1280×624` (`2.14:1`) 실축 TV 피치 비율 & FIFA 라인·2.5D 타원 센터서클 (`pitchCameraEngine.ts`, `PitchMatch2D.tsx`)**:
+  - 월드 크기를 `1280×624`(패딩 `40/32`, 잔디 `1200×560` = `2.14:1`)로 확장하고, `baseFitScale`을 `Math.max` 등방성 `cover-fit`으로 전환해 세로를 꽉 채운 상태에서 `wide_tv`(`1.16`, `long_switch 1.02`, `box 1.28`)와 `action_zoom`(`1.64`, `long_switch 1.48`, `box 1.72`)가 자연스럽게 패닝되도록 튜닝했습니다.
+  - 도트/전술 피치 모두 16줄 잔디 · FIFA `105m×68m` 박스 비례(`0.157 / 0.593 / 0.052 / 0.269`, 페널티 스팟 `0.105`) · 2.5D 타원 센터서클(`0.087 / 0.135`) & 타원 D-아크/코너 아크(오프스크린 아웃라인 캐시 stride `2048`)를 적용했습니다.
+- **3. 루즈볼 즉시 회수 · 2.8초 유령 자석 패스 삭제 · `gk_round_dribble` 자연화 (`pitchSkillBallPhysics.ts`, `pitchTacticalAiEngine.ts`, `pitchSimEngine.ts`)**:
+  - 패스 도착 수신 허용 반경(`0.055→0.082`), 루즈볼 감쇠(`0.28→0.55`), 인터셉트 `passDest` 수비수 수렴(`0.25→0.72`), `reveal`(non-goal/non-var) 상태 루즈볼 추격 허용(`looseChaserIdx` 아군 박스 내 GK 우선 `-0.04`), 리바운드 최단거리 수비수/GK 타깃 지정(`findClosestAgentIdxToPoint`), 추격자/리시버 `noArriveSlowdown` 적용을 완료했습니다.
+  - `enforcePenaltyBoxFreezeGuard`의 `2.8초` 유령 자석 `launchBallFlight`를 완전 삭제하고 물리 접촉 회수(`0.048`) 및 `0.45초` 양 팀 최단거리 주자 `speedBoost 1.65` 경합 회수로 대체했습니다. `gk_round_dribble`은 `shot_flight` 중 측면 감아돌기 궤적·골키퍼 반대 다이브·근거리 탭인 동작으로 자연화하고 오픈플레이 무계획 발동을 비활성화(`allowGkRound: false`)했습니다.
+- **4. 레지스타 박스 갇힘 해결 · 후반 점유율 연속성 · UI 가독성/겹침 개선 (`pitchTacticalParams.ts`, `pitchTacticalAiEngine.ts`, `pitchSimEngine.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**:
+  - `regista`/`ball_winner_anchor`의 중복 후방 오프셋을 제거(`maxBackwardShift <= 0.075`)하고, `lavolpiana_drop`은 `ballDepth < 0.30` 후방 빌드업 시에만 제한(`0.15..0.85`) 발동하며 `progression` 전개 시 CB 라인 전방(`+0.065~+0.165`)에서 중원 축을 유지하도록 고정했습니다.
+  - `createPitchSimState`에서 `half >= 2` & `initialLiveMetrics.homePossession`이 주어지면 `homePossTicks`/`awayPossTicks`를 경과 시간 비례(`priorWeight = Math.max(24, startMinute * 1.2)`)로 사전 시딩해 후반 시작 직후 점유율 급락을 차단했습니다.
+  - 전술 레이더 미니맵을 우측 하단(페널티박스 가림)에서 하단 정중앙 슬림 반투명 인셋(공 접근 시 자동 반투명화)으로 이동했고, 개인기·슈팅 콜아웃을 `-48px` 이상으로 분리했으며, 상단 방송 바 live 스코어 알약 고정 · `1x/2x/4x` 및 카메라 토글 비활성 대비 강화 · 360px `grid-cols-[1fr_auto_1fr]` 정렬을 적용했습니다.
+- **5. 테스트·릴리즈 동기화**: `pitchCameraEngine.test.ts` 및 `v1228RealFootballAiAndCamera.test.ts` `1280×624` 기준 갱신, `v12281PitchHotfix.test.ts` 신설, `patchNotes.ts`/`WhatsNewModal.tsx`(5탭 유지 `v12.25.0 ~ v12.28.1`)/`SystemGuideModal.tsx`/`CHANGELOG.md`/`PROJECT_HANDOFF.md` 동기화.
+
+---
+
 ## v12.28.0 — 실축 지공 전개(등지고 스캔 · 3층 지연 수비 · 3박자 개인기 안무) · 11v11 광각 피치 & 3단 TV 카메라 · 공 순간이동 근절
 
 > 롤백 태그 `stable-before-real-football-ai-v1228` (`6a40afb`) 원격 푸시 완료 · `matchEngine.ts` 승률/득점 밸런스 · `1x:2x:4x` 물리 결정론 · `mandatoryLive2D` · 멀티플레이 `override` 격리 · `v1213PlayerTacticsUi` 가드레일(`backdrop-blur`/`zoom:` 0건 · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel`) 100% 보존.

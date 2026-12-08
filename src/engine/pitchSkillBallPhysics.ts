@@ -1053,7 +1053,7 @@ export const SHOT_STYLE_CATALOG: Record<PitchShotStyleId, ShotStyleSpec> = {
     spinY: 0,
     wobbleAmp: 0,
     preferredMaxArcZ: 0.05,
-    baseSpeed: 1.02,
+    baseSpeed: 0.68,
     grassDragOverride: LOW_DRIVEN_GRASS_DRAG,
   },
 };
@@ -1067,7 +1067,7 @@ export function resolveShotFlightDuration(
     return clamp(0.60 + dist * 0.72, 0.65, 0.82);
   }
   if (shotStyle === 'gk_round_dribble') {
-    return clamp(0.34 + dist * 0.45, 0.36, 0.46);
+    return clamp(0.46 + dist * 0.52, 0.48, 0.62);
   }
   if (
     shotStyle === 'finesse_curler' ||
@@ -1125,6 +1125,8 @@ export function selectShotStyle(params: {
   if (
     allowGkRound &&
     isBreakaway1v1 &&
+    depth >= 0.83 &&
+    distToGk <= 0.15 &&
     a.dri >= SHOT_STYLE_CATALOG.gk_round_dribble.minDri &&
     nextSimRng(state) < 0.42
   ) {
@@ -1539,13 +1541,22 @@ export function placeAgentForSetPiece(
   agent.vy = 0;
   agent.targetX = cx;
   agent.targetY = cy;
-  agent.heading = heading;
-  agent.facingAngle = heading;
-  if (Math.abs(Math.cos(heading)) > 0.309) {
-    agent.facingRight = Math.cos(heading) > 0;
+  if (agent.slotIndex === 0) {
+    const oppGoalAngle = agent.isHome ? 0 : Math.PI;
+    agent.heading = oppGoalAngle;
+    agent.facingAngle = oppGoalAngle;
+    agent.facingRight = agent.isHome;
+    agent.roleAction = 'keeper';
+    agent.spriteAction = 'gk_ready';
+  } else {
+    agent.heading = heading;
+    agent.facingAngle = heading;
+    if (Math.abs(Math.cos(heading)) > 0.309) {
+      agent.facingRight = Math.cos(heading) > 0;
+    }
+    agent.roleAction = 'set_piece';
+    agent.spriteAction = 'idle';
   }
-  agent.roleAction = agent.slotIndex === 0 ? 'keeper' : 'set_piece';
-  agent.spriteAction = 'idle';
   agent.spriteActionLockTimer = 0;
 }
 
@@ -1653,10 +1664,21 @@ export function launchBallFlight(params: {
   const passerTeam = passerIsHome ? state.homeAgents : state.awayAgents;
   const passer = passerTeam[passerIdx];
   if (passer) {
-    const aim = Math.atan2(toY - actualFromY, toX - actualFromX);
+    const rawAim = Math.atan2(toY - actualFromY, toX - actualFromX);
+    const aim =
+      passer.slotIndex === 0
+        ? Math.atan2(
+            toY - actualFromY,
+            passer.isHome
+              ? Math.max(0.015, toX - actualFromX)
+              : Math.min(-0.015, toX - actualFromX),
+          )
+        : rawAim;
     passer.heading = aim;
     passer.facingAngle = aim;
-    if (Math.abs(Math.cos(aim)) > 0.309) {
+    if (passer.slotIndex === 0) {
+      passer.facingRight = passer.isHome;
+    } else if (Math.abs(Math.cos(aim)) > 0.309) {
       passer.facingRight = Math.cos(aim) > 0;
     }
     const isPowerStrike =
@@ -2004,7 +2026,7 @@ export function stepBallPhysics(
       const receiver = (newTeam ? state.homeAgents : state.awayAgents)[ball.passTargetIdx];
       const recDist = receiver ? Math.hypot(ball.x - receiver.x, ball.y - receiver.y) : 999;
 
-      if (recDist > 0.055) {
+      if (recDist > 0.082) {
         // Receiver is too far away -> convert cleanly into rolling loose ball instead of snapping ownership!
         ball.ownerTeamIsHome = null;
         ball.ownerIdx = null;
@@ -2016,8 +2038,8 @@ export function stepBallPhysics(
         ball.passTargetIdx = null;
         ball.z = 0;
         ball.vz = 0;
-        ball.vx = clamp(ball.vx * 0.28, -0.18, 0.18);
-        ball.vy = clamp(ball.vy * 0.28, -0.18, 0.18);
+        ball.vx = clamp(ball.vx * 0.55, -0.28, 0.28);
+        ball.vy = clamp(ball.vy * 0.55, -0.28, 0.28);
         ball.spinZ = 0;
         ball.spinY = 0;
         ball.wobbleAmp = 0;
@@ -2183,6 +2205,9 @@ export function stepBallPhysics(
 // Craig Reynolds Steering v2: Anti-Swarm 22-Player Separation + 18-State Actions
 // ============================================================================
 
+const IP_TEAM_SEP_RADIUS = 0.086;
+const OOP_TEAM_SEP_RADIUS = 0.056;
+
 export function applyAgentSteering(params: {
   agent: PlayerAgentState;
   targetX: number;
@@ -2199,6 +2224,8 @@ export function applyAgentSteering(params: {
   isShielding?: boolean;
   isJockeying?: boolean;
   isTackling?: boolean;
+  noArriveSlowdown?: boolean;
+  isDefendingTeam?: boolean;
 }) {
   const {
     agent,
@@ -2216,7 +2243,18 @@ export function applyAgentSteering(params: {
     isShielding = false,
     isJockeying = false,
     isTackling = false,
+    noArriveSlowdown = false,
+    isDefendingTeam = false,
   } = params;
+
+  const isDefendingAction =
+    isDefendingTeam ||
+    isJockeying ||
+    (!isCarrier &&
+      (agent.roleAction === 'mark' ||
+        agent.roleAction === 'cover' ||
+        agent.roleAction === 'press' ||
+        agent.roleAction === 'keeper'));
 
   agent.prevX = agent.x;
   agent.prevY = agent.y;
@@ -2265,7 +2303,8 @@ export function applyAgentSteering(params: {
   let desVx = 0;
   let desVy = 0;
   if (dist > 0.0025) {
-    const speedMag = dist < slowRadius ? maxSpeed * (dist / slowRadius) : maxSpeed;
+    const speedMag =
+      !noArriveSlowdown && dist < slowRadius ? maxSpeed * (dist / slowRadius) : maxSpeed;
     desVx = (toX / dist) * speedMag;
     desVy = (toY / dist) * speedMag;
   }
@@ -2273,9 +2312,10 @@ export function applyAgentSteering(params: {
     desVy += agent.wrongFootedSign * 0.045;
   }
 
-  // 2) Anti-Swarm 22-Player Separation: Wide teammate spacing (0.088) + Opponent spacing (0.048 / 0.032)
+  // 2) Anti-Swarm 22-Player Separation: IP wide spacing (0.086) vs OOP compact block (0.056)
   if (!skipSeparation && agent.slotIndex !== 0) {
-    const teamSepRadius = 0.088;
+    const teamSepRadius = isDefendingAction ? OOP_TEAM_SEP_RADIUS : IP_TEAM_SEP_RADIUS;
+    const teamPushCoeff = isDefendingAction ? 0.095 : 0.125;
     let sepX = 0;
     let sepY = 0;
     for (let i = 1; i < teammates.length; i += 1) {
@@ -2285,7 +2325,7 @@ export function applyAgentSteering(params: {
       const dy = agent.y - other.y;
       const d = Math.hypot(dx, dy);
       if (d > 0.0005 && d < teamSepRadius) {
-        const push = ((teamSepRadius - d) / teamSepRadius) * 0.125;
+        const push = ((teamSepRadius - d) / teamSepRadius) * teamPushCoeff;
         sepX += (dx / d) * push;
         sepY += (dy / d) * push;
       }
@@ -2374,31 +2414,69 @@ export function applyAgentSteering(params: {
   agent.x = clamp(agent.x + agent.vx * dt, 0.032, 0.968);
   agent.y = clamp(agent.y + agent.vy * dt, 0.04, 0.96);
 
-  // 5) Decoupled Facing Angle (Jockey toward ball when defending close) + +-18deg Flip Deadband
+  // 5) Real-Football Facing Angle: GK always faces pitch/ball; OOP defenders & stopped off-ball players track ball unconditionally
   const postSpeed = Math.hypot(agent.vx, agent.vy);
-  const shouldJockeyBall =
-    jockeyBallPos !== null &&
-    (agent.roleAction === 'mark' ||
-      agent.roleAction === 'cover' ||
-      agent.roleAction === 'keeper' ||
-      agent.roleAction === 'press') &&
-    Math.hypot(jockeyBallPos.x - agent.x, jockeyBallPos.y - agent.y) < 0.14;
+  const ballDist =
+    jockeyBallPos !== null ? Math.hypot(jockeyBallPos.x - agent.x, jockeyBallPos.y - agent.y) : 999;
+  const ballAngle =
+    jockeyBallPos !== null
+      ? Math.atan2(jockeyBallPos.y - agent.y, jockeyBallPos.x - agent.x)
+      : agent.heading;
+  const oppGoalAngle = agent.isHome ? 0 : Math.PI;
 
-  const desiredFacing = (isJockeying || shouldJockeyBall) && jockeyBallPos
-    ? Math.atan2(jockeyBallPos.y - agent.y, jockeyBallPos.x - agent.x)
-    : postSpeed > 0.008
-      ? agent.heading
-      : agent.facingAngle;
+  let shouldJockeyBall = false;
+  if (agent.slotIndex === 0) {
+    shouldJockeyBall = true;
+    let gkDiff = ballAngle - oppGoalAngle;
+    while (gkDiff > Math.PI) gkDiff -= Math.PI * 2;
+    while (gkDiff < -Math.PI) gkDiff += Math.PI * 2;
+    const clampedGkOffset = clamp(gkDiff, -1.42, 1.42);
+    const desiredGkFacing = jockeyBallPos !== null ? oppGoalAngle + clampedGkOffset : oppGoalAngle;
 
-  let faceDiff = desiredFacing - agent.facingAngle;
-  while (faceDiff > Math.PI) faceDiff -= Math.PI * 2;
-  while (faceDiff < -Math.PI) faceDiff += Math.PI * 2;
-  agent.facingAngle += clamp(faceDiff, -dt * 12.0, dt * 12.0);
+    let faceDiff = desiredGkFacing - agent.facingAngle;
+    while (faceDiff > Math.PI) faceDiff -= Math.PI * 2;
+    while (faceDiff < -Math.PI) faceDiff += Math.PI * 2;
+    agent.facingAngle += clamp(faceDiff, -dt * 18.0, dt * 18.0);
 
-  // cos(72 deg) = 0.309 -> enforces +-18 deg hysteresis deadband around +-pi/2
-  const cosFace = Math.cos(agent.facingAngle);
-  if (cosFace > 0.309) agent.facingRight = true;
-  else if (cosFace < -0.309) agent.facingRight = false;
+    // Clamp GK facing strictly to pitch-facing hemisphere (never look back at own net)
+    let curGkOffset = agent.facingAngle - oppGoalAngle;
+    while (curGkOffset > Math.PI) curGkOffset -= Math.PI * 2;
+    while (curGkOffset < -Math.PI) curGkOffset += Math.PI * 2;
+    agent.facingAngle = oppGoalAngle + clamp(curGkOffset, -1.44, 1.44);
+    agent.facingRight = agent.isHome;
+  } else {
+    shouldJockeyBall =
+      jockeyBallPos !== null &&
+      ((isDefendingAction && !isCarrier && postSpeed < 0.145) ||
+        (!isCarrier && postSpeed <= 0.025));
+
+    const desiredFacing =
+      (isJockeying || shouldJockeyBall) && jockeyBallPos !== null
+        ? ballAngle
+        : postSpeed > 0.008
+          ? agent.heading
+          : agent.facingAngle;
+
+    let faceDiff = desiredFacing - agent.facingAngle;
+    while (faceDiff > Math.PI) faceDiff -= Math.PI * 2;
+    while (faceDiff < -Math.PI) faceDiff += Math.PI * 2;
+    const faceTurnRate = isJockeying || shouldJockeyBall ? dt * 16.0 : dt * 12.0;
+    agent.facingAngle += clamp(faceDiff, -faceTurnRate, faceTurnRate);
+
+    const cosFace = Math.cos(agent.facingAngle);
+    if ((isDefendingAction || postSpeed <= 0.025) && !isCarrier && jockeyBallPos !== null) {
+      // Defensive backpedal / sidestep / ready stance keeps ball-side facingRight stable
+      if (cosFace > 0.14) agent.facingRight = true;
+      else if (cosFace < -0.14) agent.facingRight = false;
+      else if (Math.abs(jockeyBallPos.x - agent.x) > 0.015) {
+        agent.facingRight = jockeyBallPos.x >= agent.x;
+      }
+    } else {
+      // cos(72 deg) = 0.309 -> enforces +-18 deg hysteresis deadband around +-pi/2
+      if (cosFace > 0.309) agent.facingRight = true;
+      else if (cosFace < -0.309) agent.facingRight = false;
+    }
+  }
 
   // 6) 18-State Action Resolution when no action lock is active
   if (agent.spriteActionLockTimer <= 0) {
@@ -2408,7 +2486,15 @@ export function applyAgentSteering(params: {
       agent.spriteAction = 'shield_scan';
     } else if (isCarrier) {
       agent.spriteAction = postSpeed > 0.018 ? 'dribble_run' : 'shield_scan';
-    } else if (isJockeying || (shouldJockeyBall && !isTackling && postSpeed < 0.11)) {
+    } else if (
+      isJockeying ||
+      (isDefendingAction &&
+        !isCarrier &&
+        shouldJockeyBall &&
+        ballDist < 0.24 &&
+        !isTackling &&
+        postSpeed < 0.115)
+    ) {
       agent.spriteAction = 'jockey_defend';
     } else if (agent.callForBallTimer > 0 && postSpeed < 0.09) {
       agent.spriteAction = 'call_for_ball';
