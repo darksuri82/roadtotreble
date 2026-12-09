@@ -200,8 +200,17 @@ export interface PlayerAttributes {
   aer: number; // 헤더/공중볼 (40..99)
   def: number; // 수비/태클/위치선정 (40..99)
   phy: number; // 스피드/피지컬/경합 (40..99)
+  /**
+   * v12.40.0: IQ (판단·침착) — 공 없이 읽는 공간·동료 인지, 선택지 판단, 압박 속 침착성 (40..99).
+   * 구버전 세이브에는 없을 수 있어 optional이며, `getPlayerAttributes`가 결정적으로 보간해 항상 채운다.
+   * 골키퍼도 같은 필드를 쓴다(GK 6대 능력치의 6번째).
+   */
+  iq?: number;
   gk?: GoalkeeperAttributes;
 }
+
+/** v12.40.0: `getPlayerAttributes` 결과 — `iq`가 항상 채워진 능력치 */
+export type ResolvedPlayerAttributes = PlayerAttributes & { iq: number };
 
 export interface PlayerAwakeningRecord {
   originalOvr: number;
@@ -216,7 +225,7 @@ export interface PlayerAwakeningRecord {
 
 export type RoleGrowthBracket = 'youth' | 'prime_entry' | 'late_bloomer' | 'complete';
 
-export type RoleGrowableStatKey = 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy';
+export type RoleGrowableStatKey = 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy' | 'iq';
 
 export interface PlayerRoleMasteryEntry {
   matches: number;
@@ -335,6 +344,8 @@ export interface Player {
   roleDev?: PlayerRoleDevelopmentState;
   /** v12.15.0: Hidden-ceiling homegrown youth scouting profile & 1st-team validation counter */
   youthScout?: YouthScoutProfile;
+  /** v12.40.0: 드문 '축구 도사/천재' 잠재 유스 — 17세 전후부터 높은 IQ(판단·침착)로 등장 */
+  youthIqProdigy?: boolean;
 }
 
 export type PositionFitLevel = 'main' | 'secondary' | 'out_of_pos' | 'severe';

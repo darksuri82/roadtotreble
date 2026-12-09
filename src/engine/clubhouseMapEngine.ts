@@ -47,9 +47,13 @@ import {
 } from '../types/tactics';
 import { CLUBHOUSE_TILE_SIZE } from './clubhousePixelAtlas';
 import {
+  RPG_DEFAULT_CAMERA_MODE,
+  RPG_DESKTOP_FOLLOW_VIEW_H,
+  RPG_DESKTOP_FOLLOW_VIEW_W,
   RPG_FOLLOW_VIEW_H,
   RPG_FOLLOW_VIEW_W,
   computeRpgCameraViewport,
+  resolveRpgFollowViewSize,
   screenToWorld,
   worldToViewportPct,
   type RpgCameraMode,
@@ -57,9 +61,13 @@ import {
 } from './rpgCameraEngine';
 
 export {
+  RPG_DEFAULT_CAMERA_MODE,
+  RPG_DESKTOP_FOLLOW_VIEW_H,
+  RPG_DESKTOP_FOLLOW_VIEW_W,
   RPG_FOLLOW_VIEW_H,
   RPG_FOLLOW_VIEW_W,
   computeRpgCameraViewport,
+  resolveRpgFollowViewSize,
   screenToWorld,
   worldToViewportPct,
   type RpgCameraMode,

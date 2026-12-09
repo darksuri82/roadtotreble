@@ -135,10 +135,20 @@ export function drawSeamlessExecutiveCarpet(
     px(ctx, cx + 1, cy + 1, 2, 2, deep);
   }
 
-  // Delicate woven cream fringe along left/right ends
-  for (let fy = y + 2; fy < y + h - 2; fy += 3) {
-    px(ctx, x - 1, fy, 1, 2, '#d8ccb8');
-    px(ctx, x + w, fy, 1, 2, '#d8ccb8');
+  // v12.40 2x: gold border bevel, fine pile sheen and gold-knotted cream tassels on both ends
+  hpx(ctx, x + 4, y + 4, w - 8, 0.5, '#f2d27e');
+  hpx(ctx, x + 4, y + h - 4.5, w - 8, 0.5, '#8d6a26');
+  hpx(ctx, x + 1, y + 1, w - 2, 0.5, shadeHex(kit.primary, 0.66));
+  for (let py = y + 10.5; py < y + h - 10; py += 4) {
+    for (let pxX = x + 10.5 + ((py - y) % 8 === 2.5 ? 2 : 0); pxX < x + w - 10; pxX += 4) {
+      hpx(ctx, pxX, py, 0.5, 0.5, soft);
+    }
+  }
+  for (let fy = y + 1.5; fy < y + h - 1.5; fy += 2) {
+    hpx(ctx, x - 1.5, fy, 1.5, 0.5, '#e6dac4');
+    hpx(ctx, x - 0.5, fy, 0.5, 1, '#d4a640');
+    hpx(ctx, x + w, fy, 1.5, 0.5, '#e6dac4');
+    hpx(ctx, x + w, fy, 0.5, 1, '#d4a640');
   }
 }
 
@@ -413,287 +423,508 @@ export function drawOutdoorPitchMarkings(
   ctx.restore();
 }
 
-function bakeGroundTile(
+/**
+ * v12.40: the atlas bakes every 16-unit logical tile at ATLAS_PIXEL_SCALE (32x32 real pixels), the
+ * same density as the CHAR_RENDER_RES 2 characters, so floors, walls and props share one pixel
+ * grid with the 64x64 managers and players. Logical tiles, collisions, portals and A* stay 16.
+ */
+export const ATLAS_PIXEL_SCALE = 2;
+/** Real pixels per baked tile edge (`CLUBHOUSE_TILE_SIZE * ATLAS_PIXEL_SCALE`). */
+export const ATLAS_TILE_PX = CLUBHOUSE_TILE_SIZE * ATLAS_PIXEL_SCALE;
+
+type AtlasKit = ReturnType<typeof guardClubKitContrast>;
+
+/** One atlas pixel = 0.5 world units: snaps hi-res detail onto the 2x back-buffer grid. */
+function hpx(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+): void {
+  ctx.fillStyle = color;
+  ctx.fillRect(
+    Math.round(x * ATLAS_PIXEL_SCALE) / ATLAS_PIXEL_SCALE,
+    Math.round(y * ATLAS_PIXEL_SCALE) / ATLAS_PIXEL_SCALE,
+    Math.round(w * ATLAS_PIXEL_SCALE) / ATLAS_PIXEL_SCALE,
+    Math.round(h * ATLAS_PIXEL_SCALE) / ATLAS_PIXEL_SCALE,
+  );
+}
+
+function noise01(x: number, y: number, salt: number): number {
+  return hashTile(x, y, salt) / 4294967296;
+}
+
+/** Outdoor stripe parity for chalk-line tiles (pitch stripes by `tx/2`, academy by `(tx-22)/2`). */
+function resolveGrassStripe(tx: number): { academy: boolean; light: boolean } {
+  if (tx >= 22) return { academy: true, light: Math.floor((tx - 22) / 2) % 2 === 0 };
+  return { academy: false, light: Math.floor(tx / 2) % 2 === 0 };
+}
+
+const GRASS_TONES = {
+  pitch_light: { base: '#2f7f47', blade: '#3b9256', tip: '#4aa565', shade: '#286f3d' },
+  pitch_dark: { base: '#29723f', blade: '#33834b', tip: '#3f965a', shade: '#226236' },
+  academy_light: { base: '#318a50', blade: '#3d9c5e', tip: '#4dae6d', shade: '#2a7a46' },
+  academy_dark: { base: '#2b7d48', blade: '#358d54', tip: '#41a063', shade: '#246c3e' },
+} as const;
+
+/** Soft mowed turf with whole-pixel blade clusters (no per-tile dot grid). */
+function paintTurf(
+  ctx: CanvasRenderingContext2D,
+  tone: (typeof GRASS_TONES)[keyof typeof GRASS_TONES],
+  tx: number,
+  ty: number,
+): void {
+  px(ctx, 0, 0, 32, 32, tone.base);
+  // Mow grain: short vertical streaks along the stripe (roller direction), never a full grid
+  const grain = mixHex(tone.base, tone.blade, 0.38);
+  for (let x = 1; x < 32; x += 3) {
+    const y0 = Math.floor(noise01(tx * 11 + x, ty, 37) * 24);
+    px(ctx, x, y0, 1, 4 + (x % 3), grain);
+  }
+  // Blade clusters: 2-3px tufts with a lit tip and a shaded root
+  for (let i = 0; i < 9; i += 1) {
+    const bx = Math.floor(noise01(tx * 9 + i, ty, 41) * 30) + 1;
+    const by = Math.floor(noise01(tx, ty * 9 + i, 43) * 28) + 2;
+    px(ctx, bx, by, 1, 2, tone.blade);
+    px(ctx, bx, by - 1, 1, 1, tone.tip);
+    px(ctx, bx + 1, by + 1, 1, 1, tone.blade);
+    px(ctx, bx, by + 2, 1, 1, tone.shade);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const sx = Math.floor(noise01(tx * 5 + i, ty, 47) * 30) + 1;
+    const sy = Math.floor(noise01(tx, ty * 5 + i, 53) * 30) + 1;
+    px(ctx, sx, sy, 2, 1, tone.shade);
+  }
+}
+
+function paintChalk(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  horizontal: boolean,
+  grassShade: string,
+): void {
+  px(ctx, x, y, w, h, '#e9f5ec');
+  if (horizontal) {
+    px(ctx, x, y, w, 1, '#f7fcf8');
+    px(ctx, x, y + h, w, 1, mixHex('#c3e0cc', grassShade, 0.35));
+  } else {
+    px(ctx, x, y, 1, h, '#f7fcf8');
+    px(ctx, x + w, y, 1, h, mixHex('#c3e0cc', grassShade, 0.35));
+  }
+}
+
+/** Raised wood panel with a top-left light bevel and a bottom-right shadow bevel. */
+function paintPanel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  face: string,
+  light: string,
+  dark: string,
+): void {
+  px(ctx, x, y, w, h, face);
+  px(ctx, x, y, w, 1, light);
+  px(ctx, x, y, 1, h, light);
+  px(ctx, x, y + h - 1, w, 1, dark);
+  px(ctx, x + w - 1, y, 1, h, dark);
+}
+
+/** Lower wall: walnut wainscoting with two raised panels, cap rail and a baseboard (rows y0..31). */
+function paintWainscot(ctx: CanvasRenderingContext2D, y0: number): void {
+  px(ctx, 0, y0, 32, 32 - y0, '#4a3627');
+  px(ctx, 0, y0, 32, 1, '#7a5b44');
+  px(ctx, 0, y0 + 1, 32, 1, '#5e4532');
+  px(ctx, 0, y0 + 2, 32, 1, '#33251a');
+  const panelTop = y0 + 4;
+  const panelH = Math.max(3, 27 - panelTop);
+  paintPanel(ctx, 2, panelTop, 12, panelH, '#58402f', '#6f533f', '#36271c');
+  paintPanel(ctx, 18, panelTop, 12, panelH, '#58402f', '#6f533f', '#36271c');
+  px(ctx, 4, panelTop + 1, 5, 1, '#634937');
+  px(ctx, 20, panelTop + 1, 5, 1, '#634937');
+  px(ctx, 0, 28, 32, 1, '#3d2c1f');
+  px(ctx, 0, 29, 32, 1, '#2b1e15');
+  px(ctx, 0, 30, 32, 2, '#1b1410');
+}
+
+/** Warm plaster with a faint damask stripe and fine trowel grain. */
+function paintPlaster(ctx: CanvasRenderingContext2D, y0: number, y1: number, variant: number): void {
+  px(ctx, 0, y0, 32, y1 - y0, '#d8d0c1');
+  for (let x = 3; x < 32; x += 8) {
+    px(ctx, x, y0, 1, y1 - y0, '#d1c9b9');
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const gx = Math.floor(noise01(variant * 7 + i, y0, 61) * 31);
+    const gy = y0 + Math.floor(noise01(i, variant * 3 + y1, 67) * Math.max(1, y1 - y0 - 1));
+    px(ctx, gx, gy, 2, 1, '#ddd6c8');
+  }
+}
+
+/** Office herringbone oak (8x16 px boards in a 4-cell period that tiles every 16px). */
+function paintHerringboneOak(ctx: CanvasRenderingContext2D, tx: number, ty: number): void {
+  const tones = ['#a8794e', '#ad7e53', '#a5764b', '#b08156', '#aa7b50'];
+  const cell = 8;
+  for (let cy = 0; cy < 4; cy += 1) {
+    for (let cx = 0; cx < 4; cx += 1) {
+      const gx = tx * 4 + cx;
+      const gy = ty * 4 + cy;
+      const d = (((gx - gy) % 4) + 4) % 4;
+      // board origin (global cells) for tone, and where this cell sits inside the board
+      const horizontal = d === 0 || d === 1;
+      const ox = d === 1 ? gx - 1 : gx;
+      const oy = d === 2 ? gy - 1 : gy;
+      const tone = tones[hashTile(ox, oy, 71) % tones.length];
+      const x = cx * cell;
+      const y = cy * cell;
+      px(ctx, x, y, cell, cell, tone);
+      const hi = shadeHex(tone, 1.06);
+      const lo = shadeHex(tone, 0.84);
+      const grain = shadeHex(tone, 0.95);
+      if (horizontal) {
+        // long edges top/bottom, end joint on the board's right end
+        px(ctx, x, y, cell, 1, hi);
+        px(ctx, x, y + cell - 1, cell, 1, lo);
+        if (d === 1) px(ctx, x + cell - 1, y, 1, cell, lo);
+        if (d === 0) px(ctx, x, y + 1, 1, cell - 2, hi);
+        const gy0 = y + 2 + (hashTile(ox, oy, 73) % 3);
+        px(ctx, x + (d === 0 ? 2 : 0), gy0, d === 0 ? 6 : 5, 1, grain);
+      } else {
+        px(ctx, x, y, 1, cell, hi);
+        px(ctx, x + cell - 1, y, 1, cell, lo);
+        if (d === 2) px(ctx, x, y + cell - 1, cell, 1, lo);
+        if (d === 3) px(ctx, x + 1, y, cell - 2, 1, hi);
+        const gx0 = x + 2 + (hashTile(ox, oy, 79) % 3);
+        px(ctx, gx0, y + (d === 3 ? 2 : 0), 1, d === 3 ? 6 : 5, grain);
+      }
+      if (hashTile(ox, oy, 83) % 11 === 0) {
+        // rare knot
+        px(ctx, x + 3, y + 3, 2, 1, shadeHex(tone, 0.8));
+        px(ctx, x + 3, y + 4, 1, 1, shadeHex(tone, 0.86));
+      }
+    }
+  }
+}
+
+function paintHiResGroundTile(
+  ctx: CanvasRenderingContext2D,
   tileId: GroundTileId,
   variant: number,
-  clubPrimary: string,
-  clubSecondary: string,
-): HTMLCanvasElement | null {
-  const canvas = createOffscreen(16, 16);
-  if (!canvas) return null;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return null;
-  ctx.imageSmoothingEnabled = false;
-
-  const kit = guardClubKitContrast(clubPrimary, clubSecondary);
+  tx: number,
+  ty: number,
+  kit: AtlasKit,
+): void {
   const clubDark = shadeHex(kit.primary, 0.68);
   const clubLight = shadeHex(kit.primary, 1.18);
 
   switch (tileId) {
     case 'void': {
-      px(ctx, 0, 0, 16, 16, '#0a101b');
+      px(ctx, 0, 0, 32, 32, '#0a101b');
       break;
     }
     case 'wall_top': {
-      // Refined architectural dark-navy timber & cornice roof cap
-      px(ctx, 0, 0, 16, 16, '#172030');
-      px(ctx, 0, 0, 16, 2, '#28364f');
-      px(ctx, 0, 2, 16, 1, '#364869');
-      px(ctx, 0, 13, 16, 2, '#101724');
-      px(ctx, 0, 15, 16, 1, '#0a0f18');
-      if (variant % 2 === 0) {
-        px(ctx, 4, 5, 8, 1, '#1e2a3f');
+      // Seamless dark cornice / roof cap: calm, no per-tile bands (lips are drawn per neighbour)
+      px(ctx, 0, 0, 32, 32, '#151d2b');
+      for (let i = 0; i < 7; i += 1) {
+        const sx = Math.floor(noise01(tx * 7 + i, ty, 89) * 30);
+        const sy = Math.floor(noise01(tx, ty * 7 + i, 97) * 31);
+        px(ctx, sx, sy, 2, 1, i % 2 === 0 ? '#192232' : '#111827');
       }
+      px(ctx, (variant * 11 + 5) % 26 + 2, (variant * 7 + 9) % 24 + 4, 3, 1, '#1a2333');
       break;
     }
     case 'wall_face': {
-      // Warm cream-plaster interior wall + sleek club accent rail + walnut wainscot + soft floor shadow
-      px(ctx, 0, 0, 16, 16, '#dfd9cc');
-      px(ctx, 0, 0, 16, 1, '#c3bba9');
-      px(ctx, 0, 1, 16, 1, '#f0ebe0');
-      // Subtle vertical wallpaper sheen
-      px(ctx, 4, 2, 1, 4, '#e6e0d4');
-      px(ctx, 12, 2, 1, 4, '#e6e0d4');
-      // Club accent architectural rail
-      px(ctx, 0, 6, 16, 2, kit.primary);
-      px(ctx, 0, 6, 16, 1, clubLight);
-      px(ctx, 0, 8, 16, 1, kit.trim);
-      // Warm walnut wainscot paneling
-      px(ctx, 0, 9, 16, 5, '#4c3829');
-      px(ctx, 1, 10, 6, 3, '#5c4433');
-      px(ctx, 9, 10, 6, 3, '#5c4433');
-      px(ctx, 1, 10, 6, 1, '#6d513d');
-      px(ctx, 9, 10, 6, 1, '#6d513d');
-      // Baseboard & crisp ambient shadow
-      px(ctx, 0, 14, 16, 1, '#2b1e15');
-      px(ctx, 0, 15, 16, 1, '#1c1512');
+      px(ctx, 0, 0, 32, 1, '#9c917d');
+      px(ctx, 0, 1, 32, 1, '#c9bfac');
+      px(ctx, 0, 2, 32, 1, '#ece5d7');
+      px(ctx, 0, 3, 32, 1, '#d4cbba');
+      paintPlaster(ctx, 4, 12, variant);
+      // Club accent rail
+      px(ctx, 0, 12, 32, 1, clubLight);
+      px(ctx, 0, 13, 32, 2, kit.primary);
+      px(ctx, 0, 15, 32, 1, kit.trim);
+      px(ctx, 0, 16, 32, 1, '#b8ae9c');
+      paintWainscot(ctx, 17);
       break;
     }
     case 'wall_window': {
-      // Tall sunlit architectural clubhouse window with soft drapes
-      px(ctx, 0, 0, 16, 16, '#dfd9cc');
-      px(ctx, 0, 12, 16, 2, '#4c3829');
-      px(ctx, 0, 14, 16, 2, '#241a13');
-      // Outer walnut frame
-      px(ctx, 1, 1, 14, 11, '#3b2b20');
-      // Sky gradient glass
-      px(ctx, 2, 2, 12, 3, '#a7e4ff');
-      px(ctx, 2, 5, 12, 3, '#7ccbf5');
-      px(ctx, 2, 8, 12, 3, '#5fb0e0');
-      // Soft side curtain drapes
-      px(ctx, 2, 2, 2, 9, clubDark);
-      px(ctx, 12, 2, 2, 9, clubDark);
-      px(ctx, 3, 2, 1, 8, kit.primary);
-      px(ctx, 12, 2, 1, 8, kit.primary);
-      // Glass specular diagonal gleam
-      px(ctx, 5, 3, 2, 1, '#f0fbff');
-      px(ctx, 6, 4, 2, 1, '#dbf5ff');
-      px(ctx, 9, 7, 2, 1, '#dbf5ff');
-      // Center mullion
-      px(ctx, 7, 2, 2, 9, '#4c3829');
-      px(ctx, 2, 6, 12, 1, '#4c3829');
-      // Polished wood sill
-      px(ctx, 0, 11, 16, 2, '#947255');
-      px(ctx, 0, 11, 16, 1, '#be9b7a');
+      paintPlaster(ctx, 0, 24, variant);
+      px(ctx, 0, 0, 32, 1, '#9c917d');
+      px(ctx, 0, 1, 32, 1, '#c9bfac');
+      // Walnut frame with bevel
+      px(ctx, 2, 2, 28, 19, '#3b2b20');
+      px(ctx, 2, 2, 28, 1, '#5c4433');
+      px(ctx, 2, 2, 1, 19, '#5c4433');
+      // Sky glass: three soft bands + horizon haze
+      px(ctx, 4, 4, 24, 5, '#b4e8ff');
+      px(ctx, 4, 9, 24, 4, '#8fd3f7');
+      px(ctx, 4, 13, 24, 4, '#6dbbe6');
+      px(ctx, 4, 17, 24, 2, '#a9d9c4');
+      // Diagonal glare streaks
+      for (let i = 0; i < 4; i += 1) {
+        px(ctx, 9 + i, 5 + i, 2, 1, '#f2fbff');
+        px(ctx, 19 + i, 9 + i, 1, 1, '#e1f6ff');
+      }
+      // Curtains with folds
+      px(ctx, 4, 4, 4, 15, clubDark);
+      px(ctx, 24, 4, 4, 15, clubDark);
+      px(ctx, 5, 4, 1, 15, kit.primary);
+      px(ctx, 7, 4, 1, 15, shadeHex(kit.primary, 0.82));
+      px(ctx, 25, 4, 1, 15, kit.primary);
+      px(ctx, 27, 4, 1, 15, shadeHex(kit.primary, 0.82));
+      px(ctx, 4, 4, 24, 1, shadeHex(kit.primary, 0.6));
+      // Mullion + transom
+      px(ctx, 15, 4, 2, 15, '#4c3829');
+      px(ctx, 15, 4, 1, 15, '#6b5140');
+      px(ctx, 8, 11, 16, 1, '#4c3829');
+      // Polished sill
+      px(ctx, 0, 21, 32, 1, '#c8a684');
+      px(ctx, 0, 22, 32, 2, '#977557');
+      px(ctx, 0, 24, 32, 1, '#5b4231');
+      paintWainscot(ctx, 25);
       break;
     }
     case 'wall_door': {
-      // Illuminated glass-portal threshold mat (Indoor -> Outdoor)
-      px(ctx, 0, 0, 16, 16, '#394659');
-      px(ctx, 1, 2, 14, 12, '#4c5d75');
-      px(ctx, 2, 3, 12, 10, '#627691');
-      // Warm brass threshold bar + subtle emerald guide strip
-      px(ctx, 0, 0, 16, 2, '#242e3d');
-      px(ctx, 0, 13, 16, 2, '#c59b46');
-      px(ctx, 0, 13, 16, 1, '#e8c775');
-      px(ctx, 4, 7, 8, 2, '#34d399');
+      px(ctx, 0, 0, 32, 32, '#2f3a4b');
+      px(ctx, 2, 4, 28, 22, '#465770');
+      px(ctx, 4, 6, 24, 18, '#5a6e8a');
+      px(ctx, 4, 6, 24, 1, '#7b8fac');
+      px(ctx, 0, 0, 32, 4, '#202938');
+      px(ctx, 0, 3, 32, 1, '#334155');
+      // Emerald guide strip and brass threshold
+      px(ctx, 8, 13, 16, 4, '#1f9e73');
+      px(ctx, 8, 13, 16, 1, '#5eead4');
+      px(ctx, 0, 26, 32, 4, '#b8913f');
+      px(ctx, 0, 26, 32, 1, '#ecd08a');
+      px(ctx, 0, 30, 32, 2, '#6b5320');
       break;
     }
     case 'exterior_roof': {
-      // Architectural clubhouse sloped charcoal roof tiles
-      px(ctx, 0, 0, 16, 16, '#1b2638');
-      px(ctx, 0, 0, 16, 2, '#2b3b57');
-      for (let ry = 3; ry < 14; ry += 4) {
-        px(ctx, 0, ry, 16, 1, '#24324a');
-        px(ctx, 0, ry + 2, 16, 1, '#141c2b');
+      // Standing-seam slate roof, darker at the ridge
+      px(ctx, 0, 0, 32, 32, '#1c2739');
+      px(ctx, 0, 0, 32, 10, '#18212f');
+      for (let x = 0; x < 32; x += 8) {
+        px(ctx, x + 6, 0, 1, 32, '#2c3a54');
+        px(ctx, x + 7, 0, 1, 32, '#121a27');
       }
-      px(ctx, 0, 14, 16, 2, kit.primary);
-      px(ctx, 0, 15, 16, 1, kit.trim);
+      for (let i = 0; i < 5; i += 1) {
+        px(ctx, Math.floor(noise01(tx * 5 + i, ty, 101) * 30), Math.floor(noise01(tx, i, 103) * 30), 2, 1, '#202c40');
+      }
+      if (ty % 2 === 1) {
+        // eave: gutter shadow, club fascia, trim
+        px(ctx, 0, 24, 32, 1, '#0d131e');
+        px(ctx, 0, 25, 32, 4, kit.primary);
+        px(ctx, 0, 25, 32, 1, clubLight);
+        px(ctx, 0, 29, 32, 1, kit.trim);
+        px(ctx, 0, 30, 32, 2, '#3a465a');
+      }
       break;
     }
-    case 'exterior_wall': {
-      // Modern European training center stone-and-glass south facade
-      px(ctx, 0, 0, 16, 16, '#c7c1b6');
-      px(ctx, 0, 0, 16, 2, '#a39c91');
-      // Subtle ashlar stone blocks
-      px(ctx, 0, 5, 16, 1, '#b0a99d');
-      px(ctx, 0, 10, 16, 1, '#b0a99d');
-      px(ctx, (variant % 2) * 8 + 3, 2, 1, 3, '#b5aea3');
-      px(ctx, ((variant + 1) % 2) * 8 + 1, 6, 1, 4, '#b5aea3');
-      // Club-colored fascia band & dark stone plinth
-      px(ctx, 0, 11, 16, 2, kit.primary);
-      px(ctx, 0, 13, 16, 2, '#4a5568');
-      px(ctx, 0, 15, 16, 1, '#2d3748');
-      break;
-    }
-    case 'exterior_window': {
-      px(ctx, 0, 0, 16, 16, '#c7c1b6');
-      px(ctx, 1, 2, 14, 9, '#1e293b');
-      px(ctx, 2, 3, 12, 7, '#38bdf8');
-      px(ctx, 2, 3, 12, 3, '#7dd3fc');
-      px(ctx, 3, 4, 3, 1, '#e0f2fe');
-      px(ctx, 7, 3, 2, 7, '#334155');
-      px(ctx, 0, 11, 16, 2, kit.primary);
-      px(ctx, 0, 13, 16, 3, '#475569');
-      break;
-    }
+    case 'exterior_wall':
+    case 'exterior_window':
     case 'exterior_door': {
-      // Double glass entrance doors back into the main clubhouse!
-      px(ctx, 0, 0, 16, 16, '#1e293b');
-      px(ctx, 1, 1, 14, 14, '#334155');
-      px(ctx, 2, 2, 5, 11, '#7dd3fc');
-      px(ctx, 9, 2, 5, 11, '#7dd3fc');
-      px(ctx, 2, 2, 5, 4, '#bae6fd');
-      px(ctx, 9, 2, 5, 4, '#bae6fd');
-      // Warm interior glow visible through glass doors
-      px(ctx, 3, 7, 3, 5, '#fde68a');
-      px(ctx, 10, 7, 3, 5, '#fde68a');
-      // Door handles & emerald mat
-      px(ctx, 6, 7, 1, 3, '#eab308');
-      px(ctx, 9, 7, 1, 3, '#eab308');
-      px(ctx, 2, 14, 12, 2, '#34d399');
-      break;
-    }
-    case 'oak_floor': {
-      // Silky, low-contrast warm honey-oak hardwood (refined, never noisy!)
-      const baseTones = ['#b48658', '#ba8c5e', '#af8154', '#b88a5c'];
-      const tone = baseTones[variant % baseTones.length];
-      px(ctx, 0, 0, 16, 16, tone);
-      // Soft subtle horizontal plank seams (every 8px — spacious luxury planks!)
-      px(ctx, 0, 0, 16, 1, '#c5986a');
-      px(ctx, 0, 7, 16, 1, '#9b7046');
-      px(ctx, 0, 8, 16, 1, '#c39668');
-      px(ctx, 0, 15, 16, 1, '#9b7046');
-      // Delicate staggered vertical join
-      const j1 = (variant * 5 + 3) % 12 + 2;
-      const j2 = (variant * 7 + 9) % 12 + 2;
-      px(ctx, j1, 1, 1, 6, '#9e7248');
-      px(ctx, j2, 9, 1, 6, '#9e7248');
-      // Soft wood grain highlight
-      if (variant % 2 === 0) {
-        px(ctx, 3, 3, 4, 1, '#c49769');
-        px(ctx, 9, 11, 4, 1, '#c49769');
+      const upper = ty % 2 === 0;
+      // Ashlar stone: 16x8 blocks, half-bond rows, tone per block (edge halves share one tone)
+      for (let row = 0; row < 4; row += 1) {
+        const y = row * 8;
+        const offset = row % 2 === 1;
+        const starts = offset ? [0, 8, 24] : [0, 16];
+        for (let b = 0; b < starts.length; b += 1) {
+          const x0 = starts[b];
+          const x1 = b + 1 < starts.length ? starts[b + 1] : 32;
+          const edge = offset && (b === 0 || b === starts.length - 1);
+          const tone = edge
+            ? '#c3bcb0'
+            : ['#c6bfb3', '#bfb8ab', '#cac3b7'][hashTile(tx * 4 + b, ty * 4 + row, 107) % 3];
+          px(ctx, x0, y, x1 - x0, 8, tone);
+          px(ctx, x0, y, x1 - x0, 1, shadeHex(tone, 1.06));
+          px(ctx, x0, y + 7, x1 - x0, 1, '#a59e92');
+          if (!(edge && b === starts.length - 1)) px(ctx, x1 - 1, y, 1, 8, '#a8a195');
+        }
+      }
+      if (upper) {
+        px(ctx, 0, 0, 32, 2, '#a39c90');
+        px(ctx, 0, 2, 32, 1, '#d6d0c5');
+      } else {
+        px(ctx, 0, 21, 32, 1, clubLight);
+        px(ctx, 0, 22, 32, 3, kit.primary);
+        px(ctx, 0, 25, 32, 1, kit.trim);
+        px(ctx, 0, 26, 32, 4, '#4a5568');
+        px(ctx, 0, 26, 32, 1, '#5e6a7d');
+        px(ctx, 0, 30, 32, 2, '#2d3748');
+      }
+      if (tileId === 'exterior_window') {
+        px(ctx, 2, 4, 28, 17, '#1e293b');
+        px(ctx, 3, 5, 26, 15, '#2f6f96');
+        px(ctx, 3, 5, 26, 5, '#7cc4ea');
+        px(ctx, 3, 10, 26, 4, '#4b97c2');
+        for (let i = 0; i < 5; i += 1) px(ctx, 6 + i, 6 + i, 2, 1, '#d8f1ff');
+        px(ctx, 15, 5, 2, 15, '#334155');
+        px(ctx, 15, 5, 1, 15, '#475569');
+        px(ctx, 2, 20, 28, 1, '#94a3b8');
+      } else if (tileId === 'exterior_door') {
+        px(ctx, 0, 0, 32, 30, '#1e293b');
+        px(ctx, 2, 2, 28, 28, '#334155');
+        px(ctx, 4, 4, 11, 24, '#6cc6f0');
+        px(ctx, 17, 4, 11, 24, '#6cc6f0');
+        px(ctx, 4, 4, 11, 8, '#a9def6');
+        px(ctx, 17, 4, 11, 8, '#a9def6');
+        // warm lobby glow through the glass
+        px(ctx, 6, 14, 7, 12, '#f6dc8e');
+        px(ctx, 19, 14, 7, 12, '#f6dc8e');
+        px(ctx, 6, 14, 7, 2, '#fbecb8');
+        px(ctx, 19, 14, 7, 2, '#fbecb8');
+        px(ctx, 13, 14, 1, 6, '#e2b23c');
+        px(ctx, 18, 14, 1, 6, '#e2b23c');
+        px(ctx, 15, 2, 2, 28, '#1e293b');
+        px(ctx, 4, 28, 24, 2, '#1f9e73');
+        px(ctx, 4, 28, 24, 1, '#5eead4');
+        px(ctx, 0, 30, 32, 2, '#2d3748');
       }
       break;
     }
+    case 'oak_floor':
     case 'oak_rug': {
-      // Base hardwood underneath seamless carpet overlay
-      px(ctx, 0, 0, 16, 16, '#b48658');
+      paintHerringboneOak(ctx, tx, ty);
       break;
     }
     case 'corridor_stone': {
-      // Polished European slate-marble hallway tiles
-      px(ctx, 0, 0, 16, 16, '#435066');
-      px(ctx, 1, 1, 14, 14, '#54637d');
-      px(ctx, 1, 1, 14, 1, '#6a7b99');
-      px(ctx, 1, 1, 1, 14, '#6a7b99');
-      px(ctx, 14, 2, 1, 13, '#47556d');
-      px(ctx, 2, 14, 13, 1, '#47556d');
-      if (variant % 2 === 0) {
-        px(ctx, 4, 4, 2, 1, '#7587a6');
+      // Polished slate-marble 16px tiles with soft veins
+      for (let r = 0; r < 2; r += 1) {
+        for (let c = 0; c < 2; c += 1) {
+          const x = c * 16;
+          const y = r * 16;
+          const tone = ['#4f5d76', '#536179', '#4b5972'][hashTile(tx * 2 + c, ty * 2 + r, 109) % 3];
+          px(ctx, x, y, 16, 16, tone);
+          px(ctx, x, y, 16, 1, '#6a7b98');
+          px(ctx, x, y, 1, 16, '#62728e');
+          px(ctx, x + 15, y + 1, 1, 15, '#3c4760');
+          px(ctx, x + 1, y + 15, 15, 1, '#3c4760');
+          // soft marble cloud (two faint lighter flecks), no scratch-like veins
+          const vx = x + 3 + (hashTile(tx * 2 + c, ty * 2 + r, 113) % 7);
+          const vy = y + 4 + (hashTile(tx * 2 + c, ty * 2 + r, 127) % 6);
+          px(ctx, vx, vy, 4, 1, mixHex(tone, '#8090a8', 0.28));
+          px(ctx, vx + 2, vy + 1, 3, 1, mixHex(tone, '#8090a8', 0.18));
+          px(ctx, x + 2, y + 2, 3, 1, '#6f7f99');
+        }
       }
       break;
     }
     case 'locker_rubber': {
-      // Calm matte pro-club athletic slate flooring (rich low-noise base so rugs & players pop)
-      px(ctx, 0, 0, 16, 16, '#1a2231');
-      px(ctx, 0, 0, 16, 1, '#202a3c');
-      px(ctx, 0, 15, 16, 1, '#141b27');
-      px(ctx, (variant * 5 + 3) % 13 + 1, 5, 1, 1, '#242f42');
-      if (variant % 2 === 0) {
-        px(ctx, (variant * 3 + 9) % 13 + 1, 11, 1, 1, '#242f42');
+      // Calm dark stone slabs (32x16, half bond) with fine speckle
+      for (let r = 0; r < 2; r += 1) {
+        const y = r * 16;
+        const xs = r % 2 === 0 ? [0] : [0, 16];
+        for (let b = 0; b < xs.length; b += 1) {
+          const x0 = xs[b];
+          const w = r % 2 === 0 ? 32 : 16;
+          const edge = r % 2 === 1;
+          const tone = edge ? '#1b2333' : ['#1a2232', '#1c2435', '#192130'][hashTile(tx, ty * 2 + r, 127) % 3];
+          px(ctx, x0, y, w, 16, tone);
+          px(ctx, x0, y, w, 1, '#232d40');
+          px(ctx, x0, y + 15, w, 1, '#121925');
+          if (!(edge && b === 0)) px(ctx, x0 + w - 1, y + 1, 1, 14, '#141b28');
+        }
+      }
+      for (let i = 0; i < 10; i += 1) {
+        px(
+          ctx,
+          Math.floor(noise01(tx * 10 + i, ty, 131) * 31),
+          Math.floor(noise01(tx, ty * 10 + i, 137) * 31),
+          1,
+          1,
+          i % 3 === 0 ? '#273246' : '#161d2b',
+        );
       }
       break;
     }
     case 'locker_runner': {
-      // Refined club-woven locker runner stripe
-      px(ctx, 0, 0, 16, 16, mixHex('#101726', kit.primary, 0.42));
-      px(ctx, 0, 1, 16, 14, mixHex('#151f33', kit.primary, 0.56));
-      px(ctx, 0, 2, 16, 1, kit.trim);
-      px(ctx, 0, 13, 16, 1, kit.trim);
+      const weaveA = mixHex('#141c2d', kit.primary, 0.5);
+      const weaveB = mixHex('#111827', kit.primary, 0.4);
+      px(ctx, 0, 0, 32, 32, mixHex('#0f1625', kit.primary, 0.38));
+      for (let y = 3; y < 29; y += 1) {
+        for (let x = (y % 2) * 2; x < 32; x += 4) {
+          px(ctx, x, y, 2, 1, y % 4 < 2 ? weaveA : weaveB);
+        }
+      }
+      px(ctx, 0, 3, 32, 1, kit.trim);
+      px(ctx, 0, 4, 32, 1, shadeHex(kit.trim, 0.7));
+      px(ctx, 0, 27, 32, 1, shadeHex(kit.trim, 0.7));
+      px(ctx, 0, 28, 32, 1, kit.trim);
       break;
     }
     case 'medical_tile': {
-      // Bright clean clinical porcelain tiles
-      px(ctx, 0, 0, 16, 16, '#c6d5e6');
-      px(ctx, 1, 1, 14, 14, '#e6eef7');
-      px(ctx, 1, 1, 13, 1, '#f4f8fc');
-      px(ctx, 1, 1, 1, 13, '#f4f8fc');
-      if (variant % 3 === 0) {
-        px(ctx, 10, 4, 2, 2, '#f8fbff');
+      // Warm mint-ivory 16px porcelain with soft grout (no glare)
+      px(ctx, 0, 0, 32, 32, '#a9bab0');
+      for (let r = 0; r < 2; r += 1) {
+        for (let c = 0; c < 2; c += 1) {
+          const x = c * 16;
+          const y = r * 16;
+          const tone = ['#c5d4c9', '#c9d7cc', '#c1d1c6'][hashTile(tx * 2 + c, ty * 2 + r, 139) % 3];
+          px(ctx, x + 1, y + 1, 15, 15, tone);
+          px(ctx, x + 1, y + 1, 15, 1, '#d3dfd5');
+          px(ctx, x + 1, y + 1, 1, 15, '#d0dcd2');
+          px(ctx, x + 2, y + 15, 14, 1, '#b7c8bc');
+          if (hashTile(tx * 2 + c, ty * 2 + r, 149) % 4 === 0) {
+            px(ctx, x + 10, y + 4, 3, 1, '#d8e3da');
+            px(ctx, x + 11, y + 5, 1, 1, '#d8e3da');
+          }
+        }
       }
       break;
     }
     case 'glass_partition': {
-      // Frosted clinic glass divider wall
-      px(ctx, 0, 0, 16, 16, '#334155');
-      px(ctx, 2, 0, 12, 16, '#94a3b8');
-      px(ctx, 4, 1, 8, 14, '#cbd5e1');
-      px(ctx, 5, 2, 3, 12, '#e2e8f0');
-      px(ctx, 0, 7, 16, 2, '#475569');
+      // Translucent mint glass panes between brushed steel posts (floor tone shows through)
+      px(ctx, 0, 0, 32, 32, '#7f9a90');
+      px(ctx, 4, 0, 24, 32, '#9fb9ae');
+      px(ctx, 6, 0, 20, 32, '#b3cbc1');
+      for (let i = 0; i < 6; i += 1) px(ctx, 9 + i, 4 + i * 2, 2, 2, '#d5e6de');
+      px(ctx, 19, 18, 1, 8, '#c8ddd3');
+      px(ctx, 0, 0, 4, 32, '#475569');
+      px(ctx, 0, 0, 1, 32, '#64748b');
+      px(ctx, 28, 0, 4, 32, '#3a4658');
+      px(ctx, 28, 0, 1, 32, '#56637a');
+      px(ctx, 0, 14, 32, 3, '#55637a');
+      px(ctx, 0, 14, 32, 1, '#7a889d');
       break;
     }
     case 'gravel_path': {
-      // Sunlit warm European courtyard stone promenade
-      px(ctx, 0, 0, 16, 16, '#9c9284');
-      px(ctx, 1, 1, 6, 6, '#aba193');
-      px(ctx, 9, 1, 6, 6, '#a59b8d');
-      px(ctx, 1, 9, 6, 6, '#a59b8d');
-      px(ctx, 9, 9, 6, 6, '#b0a698');
-      px(ctx, 1, 1, 5, 1, '#bdb4a6');
-      px(ctx, 9, 9, 5, 1, '#bdb4a6');
-      px(ctx, 0, 0, 16, 1, '#c4bbb0');
-      px(ctx, 0, 15, 16, 1, '#787064');
+      // Warm sandstone flag pavers with mortar joints
+      px(ctx, 0, 0, 32, 32, '#857c6f');
+      const slabs: [number, number, number, number][] = [
+        [1, 1, 13, 12],
+        [15, 1, 16, 7],
+        [15, 9, 8, 6],
+        [24, 9, 7, 9],
+        [1, 14, 9, 17],
+        [11, 14, 12, 8],
+        [11, 23, 20, 8],
+        [24, 19, 7, 3],
+      ];
+      slabs.forEach(([x, y, w, h], i) => {
+        const tone = ['#a99f90', '#a39a8b', '#ada494', '#9f9687'][(hashTile(tx, ty, 151 + i) + variant) % 4];
+        px(ctx, x, y, w, h, tone);
+        px(ctx, x, y, w, 1, shadeHex(tone, 1.08));
+        px(ctx, x, y + h - 1, w, 1, shadeHex(tone, 0.88));
+      });
       break;
     }
     case 'grass_light':
     case 'grass_dark':
     case 'academy_light':
     case 'academy_dark': {
-      // Silky pro stadium mowed turf — gentle tone contrast, natural tufts, ZERO grid dot noise!
-      const base =
+      const key =
         tileId === 'grass_light'
-          ? '#32854b'
+          ? 'pitch_light'
           : tileId === 'grass_dark'
-            ? '#2a7540'
-            : tileId === 'academy_light'
-              ? '#349257'
-              : '#2b804a';
-      const blade =
-        tileId === 'grass_light'
-          ? '#419a5b'
-          : tileId === 'grass_dark'
-            ? '#36874e'
-            : tileId === 'academy_light'
-              ? '#45ab6b'
-              : '#379459';
-      const shade =
-        tileId === 'grass_light'
-          ? '#2a7641'
-          : tileId === 'grass_dark'
-            ? '#226435'
-            : tileId === 'academy_light'
-              ? '#2b804b'
-              : '#236e3e';
-      px(ctx, 0, 0, 16, 16, base);
-      // Soft delicate grass blade accent (1-2 tiny clusters per tile, very clean)
-      const bx = (variant * 5 + 3) % 11 + 1;
-      const by = (variant * 3 + 4) % 10 + 2;
-      px(ctx, bx, by, 1, 2, blade);
-      px(ctx, bx + 2, by + 1, 1, 1, blade);
-      if (variant % 2 === 1) {
-        px(ctx, (bx + 6) % 13 + 1, (by + 5) % 12 + 1, 1, 1, shade);
-      }
+            ? 'pitch_dark'
+            : tileId;
+      paintTurf(ctx, GRASS_TONES[key], tx, ty);
       break;
     }
     case 'grass_line_h':
@@ -703,131 +934,684 @@ function bakeGroundTile(
     case 'grass_line_bl':
     case 'grass_line_br':
     case 'grass_spot': {
-      const base = variant % 2 === 0 ? '#32854b' : '#2a7540';
-      px(ctx, 0, 0, 16, 16, base);
-      const chalk = '#eefcf3';
-      const soft = '#bfe3cc';
+      const stripe = resolveGrassStripe(tx);
+      const tone =
+        GRASS_TONES[
+          stripe.academy
+            ? stripe.light
+              ? 'academy_light'
+              : 'academy_dark'
+            : stripe.light
+              ? 'pitch_light'
+              : 'pitch_dark'
+        ];
+      paintTurf(ctx, tone, tx, ty);
       if (tileId === 'grass_line_h') {
-        px(ctx, 0, 7, 16, 2, chalk);
-        px(ctx, 0, 9, 16, 1, soft);
+        paintChalk(ctx, 0, 14, 32, 3, true, tone.shade);
       } else if (tileId === 'grass_line_v') {
-        px(ctx, 7, 0, 2, 16, chalk);
-        px(ctx, 9, 0, 1, 16, soft);
+        paintChalk(ctx, 14, 0, 3, 32, false, tone.shade);
       } else if (tileId === 'grass_line_tl') {
-        px(ctx, 7, 7, 9, 2, chalk);
-        px(ctx, 7, 7, 2, 9, chalk);
+        paintChalk(ctx, 14, 14, 18, 3, true, tone.shade);
+        paintChalk(ctx, 14, 14, 3, 18, false, tone.shade);
       } else if (tileId === 'grass_line_tr') {
-        px(ctx, 0, 7, 9, 2, chalk);
-        px(ctx, 7, 7, 2, 9, chalk);
+        paintChalk(ctx, 0, 14, 17, 3, true, tone.shade);
+        paintChalk(ctx, 14, 14, 3, 18, false, tone.shade);
       } else if (tileId === 'grass_line_bl') {
-        px(ctx, 7, 7, 9, 2, chalk);
-        px(ctx, 7, 0, 2, 9, chalk);
+        paintChalk(ctx, 14, 14, 18, 3, true, tone.shade);
+        paintChalk(ctx, 14, 0, 3, 17, false, tone.shade);
       } else if (tileId === 'grass_line_br') {
-        px(ctx, 0, 7, 9, 2, chalk);
-        px(ctx, 7, 0, 2, 9, chalk);
-      } else if (tileId === 'grass_spot') {
-        px(ctx, 6, 6, 4, 4, soft);
-        px(ctx, 7, 7, 2, 2, chalk);
+        paintChalk(ctx, 0, 14, 17, 3, true, tone.shade);
+        paintChalk(ctx, 14, 0, 3, 17, false, tone.shade);
+      } else {
+        paintChalk(ctx, 14, 14, 4, 4, true, tone.shade);
       }
       break;
     }
     case 'fence_h': {
-      px(ctx, 0, 0, 16, 16, '#276e3c');
-      px(ctx, 0, 12, 16, 3, 'rgba(10, 24, 16, 0.35)');
-      // Modern training ground perimeter railing with club banner strip
-      px(ctx, 1, 3, 2, 11, '#64748b');
-      px(ctx, 13, 3, 2, 11, '#64748b');
-      px(ctx, 0, 5, 16, 3, kit.primary);
-      px(ctx, 0, 5, 16, 1, clubLight);
-      px(ctx, 0, 8, 16, 1, kit.trim);
-      px(ctx, 0, 10, 16, 1, '#94a3b8');
+      paintTurf(ctx, GRASS_TONES.pitch_dark, tx, ty);
+      // Mesh behind the rail
+      for (let x = 1; x < 32; x += 4) px(ctx, x, 4, 1, 20, 'rgba(203, 213, 225, 0.32)');
+      for (let y = 6; y < 24; y += 4) px(ctx, 0, y, 32, 1, 'rgba(203, 213, 225, 0.22)');
+      px(ctx, 0, 24, 32, 6, 'rgba(10, 24, 16, 0.32)');
+      // Posts
+      px(ctx, 2, 4, 3, 22, '#64748b');
+      px(ctx, 2, 4, 1, 22, '#94a3b8');
+      px(ctx, 27, 4, 3, 22, '#64748b');
+      px(ctx, 27, 4, 1, 22, '#94a3b8');
+      // Club banner with sponsor dashes
+      px(ctx, 0, 9, 32, 7, kit.primary);
+      px(ctx, 0, 9, 32, 1, clubLight);
+      px(ctx, 0, 15, 32, 1, clubDark);
+      px(ctx, 0, 16, 32, 1, kit.trim);
+      px(ctx, 8 + (variant % 2) * 4, 12, 10, 1, mixHex(kit.primary, kit.trim, 0.55));
+      px(ctx, 0, 20, 32, 1, '#94a3b8');
+      px(ctx, 0, 21, 32, 1, '#64748b');
       break;
     }
     case 'hedge': {
-      px(ctx, 0, 0, 16, 16, '#1f5b31');
-      px(ctx, 0, 13, 16, 3, '#10311a');
-      px(ctx, 0, 2, 16, 11, '#1a4c2a');
-      px(ctx, 1, 1, 14, 9, '#266b3d');
-      px(ctx, 2, 1, 12, 4, '#388d53');
-      px(ctx, 3, 2, 3, 2, '#50b06d');
-      px(ctx, 10, 3, 3, 2, '#50b06d');
-      if (variant % 3 === 0) {
-        px(ctx, 6, 5, 2, 1, '#fef08a');
-        px(ctx, 11, 7, 1, 1, '#fbcfe8');
-      }
+      px(ctx, 0, 0, 32, 32, '#17462a');
+      px(ctx, 0, 26, 32, 6, '#0f2f1b');
+      // Leaf clumps: lit crown, mid body, shaded base
+      const clumps: [number, number, number][] = [
+        [1, 2, 10],
+        [10, 1, 12],
+        [21, 3, 11],
+        [4, 12, 11],
+        [16, 12, 12],
+      ];
+      clumps.forEach(([x, y, s], i) => {
+        px(ctx, x, y + 2, s, s - 2, '#1f5a33');
+        px(ctx, x + 1, y, s - 2, s - 3, '#2a7040');
+        px(ctx, x + 2, y + 1, s - 5, 3, '#3a8c52');
+        px(ctx, x + 3, y + 1, 2, 1, '#57ad6e');
+        px(ctx, x + 1, y + s - 2, s - 2, 1, '#174528');
+        if ((hashTile(tx, ty, 157 + i) + variant) % 5 === 0) {
+          px(ctx, x + 5, y + 4, 1, 1, '#fef08a');
+          px(ctx, x + 7, y + 6, 1, 1, '#fbcfe8');
+        }
+      });
       break;
     }
     case 'stadium_wall_upper': {
-      // Modern European stadium upper acoustic slate wall with club-color recessed LED light cove
-      const wallTint = mixHex('#111724', kit.primary, 0.14);
+      const wallTint = mixHex('#111724', kit.primary, 0.12);
       const ribShade = mixHex('#0a0e17', kit.primary, 0.08);
+      const ribLight = mixHex('#1c2434', kit.primary, 0.1);
       const ledCore = mixHex(kit.primary, '#ffffff', 0.45);
-      px(ctx, 0, 0, 16, 16, wallTint);
-      px(ctx, 0, 0, 16, 1, '#090c14');
-      px(ctx, 0, 1, 16, 1, '#253046');
-      // Subtle vertical architectural acoustic ribbing
-      for (let rx = 1; rx < 16; rx += 4) {
-        px(ctx, rx, 2, 1, 14, ribShade);
+      px(ctx, 0, 0, 32, 32, wallTint);
+      px(ctx, 0, 0, 32, 2, '#090c14');
+      px(ctx, 0, 2, 32, 1, '#253046');
+      for (let x = 2; x < 32; x += 6) {
+        px(ctx, x, 13, 1, 19, ribLight);
+        px(ctx, x + 1, 13, 1, 19, ribShade);
       }
-      // Continuous glowing club-color horizontal LED light cove
-      px(ctx, 0, 4, 16, 1, '#080b12');
-      px(ctx, 0, 5, 16, 2, kit.primary);
-      px(ctx, 0, 5, 16, 1, ledCore);
-      px(ctx, 0, 7, 16, 1, kit.trim);
-      // Recessed warm ceiling downlight lens on alternating bays
+      // Recessed club LED cove with a soft bloom row above and below
+      px(ctx, 0, 6, 32, 1, '#080b12');
+      px(ctx, 0, 7, 32, 1, hexToRgba(kit.primary, 0.5));
+      px(ctx, 0, 8, 32, 3, kit.primary);
+      px(ctx, 0, 9, 32, 1, ledCore);
+      px(ctx, 0, 11, 32, 1, kit.trim);
+      px(ctx, 0, 12, 32, 1, hexToRgba(kit.primary, 0.28));
       if (variant % 2 === 0) {
-        px(ctx, 6, 11, 4, 2, '#334155');
-        px(ctx, 7, 11, 2, 1, '#fef08a');
+        px(ctx, 12, 22, 8, 4, '#2b3647');
+        px(ctx, 14, 22, 4, 2, '#fef08a');
+        px(ctx, 15, 22, 2, 1, '#fffbeb');
       }
       break;
     }
     case 'stadium_wall_lower': {
-      // Lower brushed-slate dressing/tunnel paneling + metallic chair rail + dark plinth
-      const panelBase = mixHex('#151d2d', kit.primary, 0.10);
+      const panelBase = mixHex('#151d2d', kit.primary, 0.1);
       const panelFace = mixHex('#1c263b', kit.primary, 0.13);
-      px(ctx, 0, 0, 16, 16, panelBase);
-      px(ctx, 1, 1, 14, 10, panelFace);
-      px(ctx, 1, 1, 14, 1, '#27344f');
-      px(ctx, 1, 10, 14, 1, '#0d131f');
-      // Club accent hairline & brushed steel trim rail
-      px(ctx, 0, 11, 16, 1, kit.primary);
-      px(ctx, 0, 12, 16, 1, '#475569');
-      // Dark architectural baseboard & grounded floor contact shadow
-      px(ctx, 0, 13, 16, 2, '#0c101a');
-      px(ctx, 0, 15, 16, 1, '#06090f');
+      px(ctx, 0, 0, 32, 32, panelBase);
+      paintPanel(ctx, 2, 2, 28, 18, panelFace, '#2a3753', '#0d131f');
+      px(ctx, 4, 4, 10, 1, mixHex(panelFace, '#ffffff', 0.06));
+      px(ctx, 0, 21, 32, 1, kit.primary);
+      px(ctx, 0, 22, 32, 1, hexToRgba(kit.primary, 0.45));
+      px(ctx, 0, 23, 32, 2, '#475569');
+      px(ctx, 0, 23, 32, 1, '#7c8aa0');
+      px(ctx, 0, 25, 32, 4, '#0c101a');
+      px(ctx, 0, 29, 32, 3, '#06090f');
       break;
     }
     case 'tunnel_pillar': {
-      // Heavy brushed-steel structural stadium partition column with vertical club LED inlay
-      px(ctx, 0, 0, 16, 16, '#101724');
-      px(ctx, 0, 0, 2, 16, '#1c273b');
-      px(ctx, 14, 0, 2, 16, '#090d16');
-      px(ctx, 6, 0, 4, 16, '#0b0f18');
-      px(ctx, 7, 0, 2, 16, variant % 2 === 0 ? kit.primary : mixHex('#1a2335', kit.primary, 0.45));
-      px(ctx, 7, 0, 1, 16, variant % 2 === 0 ? mixHex(kit.primary, '#ffffff', 0.35) : '#1e293b');
+      px(ctx, 0, 0, 32, 32, '#101724');
+      px(ctx, 0, 0, 4, 32, '#1d283c');
+      px(ctx, 0, 0, 1, 32, '#2a3750');
+      px(ctx, 28, 0, 4, 32, '#090d16');
+      px(ctx, 11, 0, 10, 32, '#0b0f18');
+      const lit = variant % 2 === 0;
+      px(ctx, 14, 0, 4, 32, lit ? kit.primary : mixHex('#1a2335', kit.primary, 0.45));
+      px(ctx, 15, 0, 1, 32, lit ? mixHex(kit.primary, '#ffffff', 0.4) : '#1e293b');
+      if (lit) {
+        px(ctx, 12, 0, 2, 32, hexToRgba(kit.primary, 0.22));
+        px(ctx, 18, 0, 2, 32, hexToRgba(kit.primary, 0.22));
+      }
+      for (let y = 6; y < 32; y += 13) {
+        px(ctx, 5, y, 2, 2, '#334155');
+        px(ctx, 25, y, 2, 2, '#1e293b');
+      }
       break;
     }
     case 'tunnel_floor': {
-      // Matte dark stadium basalt architectural floor slabs (low-noise, premium finish)
-      const slab = variant % 2 === 0 ? '#18202e' : '#1b2433';
-      px(ctx, 0, 0, 16, 16, slab);
-      px(ctx, 0, 0, 16, 1, '#222d40');
-      px(ctx, 0, 0, 1, 16, '#212b3d');
-      px(ctx, 15, 1, 1, 15, '#121824');
-      px(ctx, 1, 15, 15, 1, '#121824');
-      if (variant % 3 === 0) {
-        px(ctx, 5, 6, 2, 1, '#263347');
-        px(ctx, 10, 11, 1, 1, '#263347');
+      for (let r = 0; r < 2; r += 1) {
+        for (let c = 0; c < 2; c += 1) {
+          const x = c * 16;
+          const y = r * 16;
+          const tone = ['#18202e', '#1b2433', '#19212f'][hashTile(tx * 2 + c, ty * 2 + r, 163) % 3];
+          px(ctx, x, y, 16, 16, tone);
+          px(ctx, x, y, 16, 1, '#222d40');
+          px(ctx, x, y, 1, 16, '#202a3c');
+          px(ctx, x + 15, y + 1, 1, 15, '#111723');
+          px(ctx, x + 1, y + 15, 15, 1, '#111723');
+        }
+      }
+      for (let i = 0; i < 6; i += 1) {
+        px(ctx, Math.floor(noise01(tx * 6 + i, ty, 167) * 31), Math.floor(noise01(tx, ty * 6 + i, 173) * 31), 1, 1, '#263347');
       }
       break;
     }
     case 'tunnel_carpet': {
-      // Clean dark matte base beneath the seamless tunnel carpet overlay
-      px(ctx, 0, 0, 16, 16, '#131a27');
+      px(ctx, 0, 0, 32, 32, '#131a27');
       break;
     }
   }
+}
 
+/** Bake-cache key: pattern tiles that span tiles (herringbone, stone bonds) cycle every 4 tiles. */
+function resolveGroundBakeKey(tileId: GroundTileId, tx: number, ty: number): string {
+  switch (tileId) {
+    case 'oak_floor':
+    case 'oak_rug':
+      return `${tileId}@${tx & 3},${ty & 3}`;
+    case 'exterior_roof':
+      return `${tileId}@${tx & 3},${ty % 2}`;
+    case 'exterior_wall':
+    case 'exterior_window':
+    case 'exterior_door':
+      return `${tileId}@${tx & 3},${ty % 2}`;
+    case 'grass_line_h':
+    case 'grass_line_v':
+    case 'grass_line_tl':
+    case 'grass_line_tr':
+    case 'grass_line_bl':
+    case 'grass_line_br':
+    case 'grass_spot': {
+      const s = resolveGrassStripe(tx);
+      return `${tileId}@${s.academy ? 'a' : 'p'}${s.light ? 'L' : 'D'}${tx & 3},${ty & 3}`;
+    }
+    default:
+      return `${tileId}@${tx & 3},${ty & 3}`;
+  }
+}
+
+/** Props whose art changes over time (screens, shimmer, trophies) re-bake at this rate. */
+export const ATLAS_ANIMATED_PROP_FPS = 12;
+
+const ANIMATED_PROP_KINDS: ReadonlySet<PropKind> = new Set<PropKind>([
+  'trophy_cabinet',
+  'trophy_plinth',
+  'split_final_banner',
+  'tactics_tv',
+  'tactical_whiteboard',
+  'ice_bath_tub',
+  'tunnel_media_board',
+]);
+
+let propScratch: HTMLCanvasElement | null = null;
+
+function shiftRgb(data: Uint8ClampedArray, i: number, factor: number): void {
+  data[i] = Math.max(0, Math.min(255, Math.round(data[i] * factor)));
+  data[i + 1] = Math.max(0, Math.min(255, Math.round(data[i + 1] * factor)));
+  data[i + 2] = Math.max(0, Math.min(255, Math.round(data[i + 2] * factor)));
+}
+
+/**
+ * v12.40 2x prop refinement: Scale2x (EPX) rounds staircase diagonals and corners at the doubled
+ * resolution, then every colour cluster taller than one source pixel gets a 1-atlas-pixel top
+ * rim light and bottom shade (the 42deg key light), and flat interiors get a sparse +-3% material
+ * grain. All of it lives at the 32px-per-tile density the 64x64 characters are drawn at.
+ */
+export function upscalePixelArt2x(
+  src: Uint8ClampedArray,
+  w: number,
+  h: number,
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(w * 2 * h * 2 * 4);
+  const ow = w * 2;
+  const at = (x: number, y: number): number => {
+    const cx = x < 0 ? 0 : x >= w ? w - 1 : x;
+    const cy = y < 0 ? 0 : y >= h ? h - 1 : y;
+    return (cy * w + cx) * 4;
+  };
+  const same = (a: number, b: number): boolean =>
+    src[a] === src[b] && src[a + 1] === src[b + 1] && src[a + 2] === src[b + 2] && src[a + 3] === src[b + 3];
+  const put = (ox: number, oy: number, from: number): number => {
+    const o = (oy * ow + ox) * 4;
+    out[o] = src[from];
+    out[o + 1] = src[from + 1];
+    out[o + 2] = src[from + 2];
+    out[o + 3] = src[from + 3];
+    return o;
+  };
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const p = at(x, y);
+      const a = at(x, y - 1);
+      const b = at(x + 1, y);
+      const c = at(x - 1, y);
+      const d = at(x, y + 1);
+      const e0 = same(c, a) && !same(c, d) && !same(a, b) ? a : p;
+      const e1 = same(a, b) && !same(a, c) && !same(b, d) ? b : p;
+      const e2 = same(d, c) && !same(d, b) && !same(c, a) ? c : p;
+      const e3 = same(b, d) && !same(b, a) && !same(d, c) ? d : p;
+      const o0 = put(x * 2, y * 2, e0);
+      const o1 = put(x * 2 + 1, y * 2, e1);
+      const o2 = put(x * 2, y * 2 + 1, e2);
+      const o3 = put(x * 2 + 1, y * 2 + 1, e3);
+      if (src[p + 3] < 200) continue;
+      const topEdge = y === 0 || !same(a, p);
+      const bottomEdge = y === h - 1 || !same(d, p);
+      if (topEdge && !bottomEdge) {
+        if (e0 === p) shiftRgb(out, o0, 1.1);
+        if (e1 === p) shiftRgb(out, o1, 1.1);
+      } else if (bottomEdge && !topEdge) {
+        if (e2 === p) shiftRgb(out, o2, 0.86);
+        if (e3 === p) shiftRgb(out, o3, 0.86);
+      } else if (!topEdge && !bottomEdge && same(b, p) && same(c, p)) {
+        const n = hashTile(x, y, 181) % 11;
+        if (n === 0) shiftRgb(out, o1, 1.04);
+        else if (n === 1) shiftRgb(out, o2, 0.96);
+      }
+    }
+  }
+  return out;
+}
+
+/** Paints a prop at logical size, then writes its 2x refined bake into `target` (created if null). */
+function bakeHiResProp(
+  target: HTMLCanvasElement | null,
+  w: number,
+  h: number,
+  paint: (ctx: CanvasRenderingContext2D) => void,
+  detail?: (ctx: CanvasRenderingContext2D) => void,
+): HTMLCanvasElement | null {
+  const out = target ?? createOffscreen(w * ATLAS_PIXEL_SCALE, h * ATLAS_PIXEL_SCALE);
+  if (!out) return null;
+  const octx = out.getContext('2d');
+  if (!octx) return null;
+  octx.imageSmoothingEnabled = false;
+  octx.clearRect(0, 0, out.width, out.height);
+  if (!propScratch) propScratch = createOffscreen(w, h);
+  const scratch = propScratch;
+  const sctx = scratch?.getContext('2d') ?? null;
+  if (!scratch || !sctx) return out;
+  if (scratch.width < w) scratch.width = w;
+  if (scratch.height < h) scratch.height = h;
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.imageSmoothingEnabled = false;
+  sctx.clearRect(0, 0, w, h);
+  paint(sctx);
+  let refined = false;
+  if (typeof sctx.getImageData === 'function' && typeof octx.createImageData === 'function') {
+    try {
+      const srcData = sctx.getImageData(0, 0, w, h);
+      const img = octx.createImageData(w * 2, h * 2);
+      img.data.set(upscalePixelArt2x(srcData.data, w, h));
+      octx.putImageData(img, 0, 0);
+      refined = true;
+    } catch {
+      refined = false;
+    }
+  }
+  if (!refined) {
+    octx.drawImage(scratch, 0, 0, w, h, 0, 0, w * ATLAS_PIXEL_SCALE, h * ATLAS_PIXEL_SCALE);
+  }
+  detail?.(octx);
+  return out;
+}
+
+/**
+ * v12.40 hand-placed detail that only exists at the 2x atlas density, painted on top of the refined
+ * bake in atlas pixels (0..2w, 0..2h).
+ */
+function paintHiResPropDetail(
+  ctx: CanvasRenderingContext2D,
+  kind: PropKind,
+  w: number,
+  opts: PropRenderOptions,
+): void {
+  const W = w * ATLAS_PIXEL_SCALE;
+  const kit = guardClubKitContrast(opts.clubPrimary, opts.clubSecondary);
+  switch (kind) {
+    case 'manager_desk': {
+      // Mahogany grain across the top
+      const grain = ['#8a5232', '#74432a', '#93603d'];
+      for (let i = 0; i < 9; i += 1) {
+        const gy = 24 + ((i * 5) % 15);
+        const gx = 12 + ((i * 37) % (W - 40));
+        px(ctx, gx, gy, 10 + (i % 3) * 6, 1, grain[i % 3]);
+      }
+      px(ctx, 10, 22, W - 20, 1, '#b77650');
+      // Front panel bevels and brass pull glints
+      px(ctx, 12, 46, 28, 1, '#6e3f24');
+      px(ctx, 88, 46, 28, 1, '#6e3f24');
+      px(ctx, 24, 48, 2, 1, '#fde68a');
+      px(ctx, 98, 48, 2, 1, '#fde68a');
+      // Banker's lamp: green glass shade, brass stem, warm bulb
+      px(ctx, 8, 18, 18, 18, 'rgba(253, 224, 138, 0.16)');
+      px(ctx, 6, 22, 22, 10, 'rgba(253, 224, 138, 0.12)');
+      px(ctx, 12, 33, 10, 2, '#8a5a12');
+      px(ctx, 11, 32, 12, 1, '#d4a531');
+      px(ctx, 16, 24, 2, 9, '#b8862a');
+      px(ctx, 16, 24, 1, 9, '#e7c063');
+      px(ctx, 9, 18, 16, 5, '#14532d');
+      px(ctx, 10, 18, 14, 3, '#1f7a46');
+      px(ctx, 11, 18, 6, 1, '#5fd08f');
+      px(ctx, 9, 23, 16, 1, '#c99a3a');
+      px(ctx, 11, 24, 12, 1, '#fde68a');
+      px(ctx, 13, 25, 8, 1, '#fff7d6');
+      // Mini tactics board on the match sheet: pitch, halfway line, two units of dots
+      px(ctx, 84, 24, 16, 12, '#14532d');
+      px(ctx, 85, 25, 14, 10, '#1f7a46');
+      px(ctx, 85, 29, 14, 1, '#d1fae5');
+      px(ctx, 91, 25, 1, 10, 'rgba(209, 250, 229, 0.6)');
+      px(ctx, 87, 27, 1, 1, kit.trim);
+      px(ctx, 90, 31, 1, 1, kit.trim);
+      px(ctx, 94, 26, 1, 1, kit.trim);
+      px(ctx, 96, 32, 1, 1, '#f43f5e');
+      px(ctx, 88, 33, 1, 1, '#f43f5e');
+      px(ctx, 84, 36, 16, 1, '#0b2b18');
+      break;
+    }
+    case 'potted_plant': {
+      // Glazed pot rim + soil + extra lit leaf blades
+      px(ctx, 7, 17, 18, 1, '#f0a17a');
+      px(ctx, 8, 18, 16, 1, '#3b2415');
+      px(ctx, 10, 22, 2, 5, '#d47a52');
+      const leaves: [number, number, number, number, string][] = [
+        [4, 8, 6, 2, '#2f8a50'],
+        [22, 7, 6, 2, '#2f8a50'],
+        [8, 3, 5, 2, '#4cb873'],
+        [18, 2, 5, 2, '#4cb873'],
+        [13, 1, 4, 2, '#6fd193'],
+        [6, 12, 4, 1, '#1f6b3c'],
+        [23, 12, 4, 1, '#1f6b3c'],
+      ];
+      for (const [x, y, lw, lh, c] of leaves) px(ctx, x, y, lw, lh, c);
+      px(ctx, 15, 4, 1, 9, '#256f40');
+      px(ctx, 11, 6, 1, 6, '#256f40');
+      px(ctx, 20, 6, 1, 6, '#256f40');
+      break;
+    }
+    case 'medical_bed': {
+      // Warm recovery bed: mint-teal mattress, ivory pillow, chrome rails
+      px(ctx, 22, 10, W - 30, 12, '#4fa596');
+      px(ctx, 22, 10, W - 30, 3, '#7cc7b8');
+      px(ctx, 22, 21, W - 30, 1, '#2f7a6e');
+      for (let x = 28; x < W - 10; x += 8) px(ctx, x, 14, 1, 6, '#469687');
+      px(ctx, 8, 10, 12, 10, '#efe9dc');
+      px(ctx, 9, 10, 10, 4, '#fbf7ee');
+      px(ctx, 8, 19, 12, 1, '#d6cdbb');
+      px(ctx, 4, 7, W - 8, 1, '#e2e8f0');
+      px(ctx, 4, 24, W - 8, 1, '#cbd5e1');
+      px(ctx, 6, 22, 3, 8, '#94a3b8');
+      px(ctx, W - 9, 22, 3, 8, '#94a3b8');
+      px(ctx, 6, 22, 1, 8, '#e2e8f0');
+      break;
+    }
+    case 'ice_bath_tub': {
+      // Stainless rim glint, floating ice cubes and frost specks
+      px(ctx, 6, 6, W - 12, 1, '#f1f5f9');
+      const t = Math.floor(opts.timeSec * 2);
+      const cubes: [number, number][] = [
+        [14 + (t % 3), 12],
+        [28, 15 + (t % 2)],
+        [40 - (t % 3), 11],
+        [48, 17],
+      ];
+      for (const [x, y] of cubes) {
+        if (x + 4 > W - 10) continue;
+        px(ctx, x, y, 4, 3, '#e0f2fe');
+        px(ctx, x, y, 4, 1, '#ffffff');
+        px(ctx, x + 3, y + 1, 1, 2, '#93c5fd');
+      }
+      px(ctx, 10, 2, 1, 1, '#e0f2fe');
+      px(ctx, W - 12, 3, 1, 1, '#e0f2fe');
+      break;
+    }
+    case 'locker_bank': {
+      // LED crown bloom and a soft cubby down-light cone per bay
+      px(ctx, 2, 8, W - 4, 1, hexToRgba(kit.primary, 0.45));
+      const bayCount = Math.max(2, Math.floor((w - 2) / 14));
+      const bayW = Math.floor((w - 2) / bayCount) * ATLAS_PIXEL_SCALE;
+      for (let i = 0; i < bayCount; i += 1) {
+        const lx = 4 + i * bayW;
+        px(ctx, lx + 4, 12, bayW - 10, 2, 'rgba(254, 240, 138, 0.18)');
+        px(ctx, lx + 6, 14, bayW - 14, 2, 'rgba(254, 240, 138, 0.1)');
+        px(ctx, lx + 1, 10, 1, 46, '#5a3b27');
+      }
+      break;
+    }
+    case 'tree_trunk': {
+      // Bark ridges and a mossy root flare
+      px(ctx, 13, 6, 1, 18, '#3e2616');
+      px(ctx, 17, 8, 1, 14, '#9a6a44');
+      px(ctx, 19, 10, 1, 12, '#3e2616');
+      px(ctx, 8, 24, 4, 2, '#2f6b3c');
+      px(ctx, 20, 24, 4, 2, '#2f6b3c');
+      break;
+    }
+    case 'outdoor_bench':
+    case 'locker_bench': {
+      // Slat seams on the seat
+      for (let x = 6; x < W - 6; x += 10) px(ctx, x, 9, 1, 6, 'rgba(40, 24, 12, 0.35)');
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+/** Leafy cluster canopy drawn at the 2x atlas density, centred over the trunk (one tile right). */
+function paintHiResTreeCanopy(ctx: CanvasRenderingContext2D, dx: number, dy: number): void {
+  // centre in world units; the trunk stands in the canopy box's right tile
+  const cx = dx + 24;
+  const cy = dy + 17;
+  const blob = (bx: number, by: number, r: number, color: string) => {
+    const rows = Math.round(r * ATLAS_PIXEL_SCALE);
+    for (let i = -rows; i <= rows; i += 1) {
+      const half = Math.floor(Math.sqrt(rows * rows - i * i)) / ATLAS_PIXEL_SCALE;
+      hpx(ctx, bx - half, by + i / ATLAS_PIXEL_SCALE, half * 2, 1 / ATLAS_PIXEL_SCALE, color);
+    }
+  };
+  // ground-facing shade, body, lit crowns, highlights
+  const clusters: [number, number, number][] = [
+    [-9, 3, 8],
+    [9, 3, 8],
+    [0, 6, 9],
+    [-6, -5, 8],
+    [6, -6, 8],
+    [0, -10, 7],
+  ];
+  for (const [ox, oy, r] of clusters) blob(cx + ox, cy + oy + 1, r + 0.5, '#0c2618');
+  for (const [ox, oy, r] of clusters) blob(cx + ox, cy + oy, r, '#18492b');
+  for (const [ox, oy, r] of clusters) blob(cx + ox - 1, cy + oy - 1.5, r - 2, '#246a3d');
+  for (const [ox, oy, r] of clusters) blob(cx + ox - 2, cy + oy - 3, r - 4.5, '#378b52');
+  for (const [ox, oy, r] of clusters) blob(cx + ox - 3, cy + oy - 4, Math.max(1, r - 6.5), '#58b272');
+  // leaf notches: tiny dark gaps and lit leaf tips scattered over the crown
+  for (let i = 0; i < 26; i += 1) {
+    const lx = cx - 16 + noise01(i, Math.round(dx), 191) * 32;
+    const ly = cy - 16 + noise01(Math.round(dy), i, 193) * 28;
+    hpx(ctx, lx, ly, 1, 0.5, i % 2 === 0 ? '#123a22' : '#6cc487');
+  }
+}
+
+const ARCHITECTURE_TILES: ReadonlySet<GroundTileId> = new Set<GroundTileId>([
+  'void',
+  'wall_top',
+  'wall_face',
+  'wall_window',
+  'exterior_roof',
+  'exterior_wall',
+  'exterior_window',
+  'stadium_wall_upper',
+  'stadium_wall_lower',
+  'tunnel_pillar',
+  'glass_partition',
+  'hedge',
+  'fence_h',
+]);
+
+/** True for walls, roofs, partitions and hedges (tiles that cast contact AO onto a floor). */
+export function isClubhouseArchitectureTile(tile: GroundTileId | undefined): boolean {
+  return tile !== undefined && ARCHITECTURE_TILES.has(tile);
+}
+
+/**
+ * v12.40 contact AO + wall lips at the 2x density: floors darken in 0.5-unit steps where they meet
+ * a wall or partition, dark wall caps get a lit edge over the floor, and every free-standing solid
+ * prop gets a tight base shadow (wall-mounted props are skipped).
+ */
+export function drawClubhouseContactShading(
+  ctx: CanvasRenderingContext2D,
+  ground: ReadonlyArray<ReadonlyArray<GroundTileId>>,
+  props: ReadonlyArray<PropPlacement>,
+  minTx: number,
+  maxTx: number,
+  minTy: number,
+  maxTy: number,
+): void {
+  const T = CLUBHOUSE_TILE_SIZE;
+  const at = (tx: number, ty: number): GroundTileId | undefined => ground[ty]?.[tx];
+  for (let ty = minTy; ty <= maxTy; ty += 1) {
+    for (let tx = minTx; tx <= maxTx; tx += 1) {
+      const tile = at(tx, ty);
+      if (tile === undefined) continue;
+      const x = tx * T;
+      const y = ty * T;
+      if (tile === 'wall_top') {
+        const s = at(tx, ty + 1);
+        if (s !== undefined && s !== 'wall_top' && s !== 'void') {
+          hpx(ctx, x, y + T - 1.5, T, 0.5, '#202b3f');
+          hpx(ctx, x, y + T - 1, T, 0.5, '#33415c');
+          hpx(ctx, x, y + T - 0.5, T, 0.5, '#0a0f18');
+        }
+        const e = at(tx + 1, ty);
+        if (e !== undefined && !isClubhouseArchitectureTile(e)) hpx(ctx, x + T - 0.5, y, 0.5, T, '#2b3852');
+        const w = at(tx - 1, ty);
+        if (w !== undefined && !isClubhouseArchitectureTile(w)) hpx(ctx, x, y, 0.5, T, '#2b3852');
+        continue;
+      }
+      if (isClubhouseArchitectureTile(tile)) continue;
+      if (isClubhouseArchitectureTile(at(tx, ty - 1))) {
+        hpx(ctx, x, y, T, 0.5, 'rgba(6, 9, 15, 0.34)');
+        hpx(ctx, x, y + 0.5, T, 0.5, 'rgba(6, 9, 15, 0.2)');
+        hpx(ctx, x, y + 1, T, 0.5, 'rgba(6, 9, 15, 0.11)');
+        hpx(ctx, x, y + 1.5, T, 0.5, 'rgba(6, 9, 15, 0.05)');
+      }
+      if (isClubhouseArchitectureTile(at(tx - 1, ty))) {
+        hpx(ctx, x, y, 0.5, T, 'rgba(6, 9, 15, 0.24)');
+        hpx(ctx, x + 0.5, y, 0.5, T, 'rgba(6, 9, 15, 0.1)');
+      }
+      if (isClubhouseArchitectureTile(at(tx + 1, ty))) {
+        hpx(ctx, x + T - 0.5, y, 0.5, T, 'rgba(6, 9, 15, 0.2)');
+        hpx(ctx, x + T - 1, y, 0.5, T, 'rgba(6, 9, 15, 0.08)');
+      }
+    }
+  }
+  for (const p of props) {
+    if (!p.solid) continue;
+    if (p.tx + p.wTiles < minTx || p.tx > maxTx + 1) continue;
+    const footTy = Math.round(p.footY / T);
+    if (footTy < minTy || footTy - 1 > maxTy + 1) continue;
+    if (isClubhouseArchitectureTile(at(p.tx, footTy - 1))) continue;
+    const x = p.tx * T;
+    const wpx = p.wTiles * T;
+    hpx(ctx, x + 2, p.footY - 1.5, wpx - 4, 0.5, 'rgba(6, 9, 15, 0.12)');
+    hpx(ctx, x + 1.5, p.footY - 1, wpx - 3, 0.5, 'rgba(6, 9, 15, 0.2)');
+    hpx(ctx, x + 2.5, p.footY - 0.5, wpx - 5, 0.5, 'rgba(6, 9, 15, 0.12)');
+  }
+}
+
+/** Morning sun from the upper left: one stepped light pool per window tile, with mullion/transom shade. */
+export function drawClubhouseWindowLight(
+  ctx: CanvasRenderingContext2D,
+  ground: ReadonlyArray<ReadonlyArray<GroundTileId>>,
+  minTx: number,
+  maxTx: number,
+  isNight: boolean,
+): void {
+  if (isNight) return;
+  const T = CLUBHOUSE_TILE_SIZE;
+  const rows = 64;
+  for (let ty = 0; ty < Math.min(4, ground.length); ty += 1) {
+    const row = ground[ty];
+    for (let tx = Math.max(0, minTx - 3); tx <= Math.min(row.length - 1, maxTx); tx += 1) {
+      if (row[tx] !== 'wall_window') continue;
+      const y0 = (ty + 1) * T;
+      for (let r = 0; r < rows; r += 1) {
+        const k = r / rows;
+        const alpha = 0.17 * Math.pow(1 - k, 0.8);
+        if (alpha < 0.012) continue;
+        const shift = Math.floor(r * 0.55) / ATLAS_PIXEL_SCALE;
+        const y = y0 + r / ATLAS_PIXEL_SCALE;
+        const x = tx * T + 2 + shift;
+        if (r >= 20 && r < 22) {
+          // transom shadow band
+          hpx(ctx, x, y, 12, 0.5, `rgba(255, 236, 190, ${(alpha * 0.45).toFixed(3)})`);
+          continue;
+        }
+        const color = `rgba(255, 236, 190, ${alpha.toFixed(3)})`;
+        hpx(ctx, x, y, 5.5, 0.5, color);
+        hpx(ctx, x + 6.5, y, 5.5, 0.5, color);
+        if (r < 6) hpx(ctx, x + 0.5, y, 11, 0.5, `rgba(255, 248, 220, ${(alpha * 0.35).toFixed(3)})`);
+      }
+    }
+  }
+}
+
+/** Warm pools under desk lamps (stronger in the evening). */
+export function drawClubhouseLampGlows(
+  ctx: CanvasRenderingContext2D,
+  props: ReadonlyArray<PropPlacement>,
+  isNight: boolean,
+): void {
+  for (const p of props) {
+    if (p.kind !== 'manager_desk') continue;
+    const lx = p.tx * CLUBHOUSE_TILE_SIZE + 8.5;
+    const ly = p.ty * CLUBHOUSE_TILE_SIZE + 14;
+    const r = isNight ? 44 : 26;
+    const g = ctx.createRadialGradient(lx, ly, 2, lx, ly, r);
+    g.addColorStop(0, `rgba(253, 224, 138, ${isNight ? 0.24 : 0.11})`);
+    g.addColorStop(0.55, `rgba(253, 214, 120, ${isNight ? 0.09 : 0.04})`);
+    g.addColorStop(1, 'rgba(253, 214, 120, 0)');
+    ctx.save();
+    ctx.fillStyle = g;
+    ctx.fillRect(lx - r, ly - r, r * 2, r * 2);
+    ctx.restore();
+  }
+}
+
+/** Outdoor time-of-day grade: warm low morning sun from the upper left, cool dusk at night. */
+export function drawOutdoorDaylightGrade(
+  ctx: CanvasRenderingContext2D,
+  worldW: number,
+  worldH: number,
+  isNight: boolean,
+): void {
+  ctx.save();
+  if (isNight) {
+    const g = ctx.createLinearGradient(0, 0, 0, worldH);
+    g.addColorStop(0, 'rgba(10, 18, 40, 0.16)');
+    g.addColorStop(1, 'rgba(10, 18, 40, 0.04)');
+    ctx.fillStyle = g;
+  } else {
+    const g = ctx.createLinearGradient(0, 0, worldW * 0.7, worldH);
+    g.addColorStop(0, 'rgba(255, 214, 150, 0.12)');
+    g.addColorStop(0.45, 'rgba(255, 236, 190, 0.04)');
+    g.addColorStop(1, 'rgba(120, 160, 210, 0.05)');
+    ctx.fillStyle = g;
+  }
+  ctx.fillRect(0, 0, worldW, worldH);
+  ctx.restore();
+}
+
+function bakeGroundTile(
+  tileId: GroundTileId,
+  tx: number,
+  ty: number,
+  clubPrimary: string,
+  clubSecondary: string,
+): HTMLCanvasElement | null {
+  const canvas = createOffscreen(ATLAS_TILE_PX, ATLAS_TILE_PX);
+  if (!canvas) return null;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  ctx.imageSmoothingEnabled = false;
+  // paint in atlas pixels: px() snaps to 1/ATLAS_PIXEL_SCALE, so scale by ATLAS_PIXEL_SCALE^2 / ATLAS_PIXEL_SCALE
+  ctx.scale(1 / ATLAS_PIXEL_SCALE, 1 / ATLAS_PIXEL_SCALE);
+  ctx.scale(ATLAS_PIXEL_SCALE, ATLAS_PIXEL_SCALE);
+  const kit = guardClubKitContrast(clubPrimary, clubSecondary);
+  paintHiResGroundTile(ctx, tileId, hashTile(tx, ty) % 4, tx, ty, kit);
   return canvas;
 }
 
@@ -1849,18 +2633,7 @@ function drawOverheadToCtx(
       break;
     }
     case 'tree_canopy': {
-      px(ctx, dx + 4, dy + 6, 24, 20, '#0d2b1a');
-      px(ctx, dx + 2, dy + 9, 28, 15, '#16452a');
-      px(ctx, dx + 5, dy + 4, 22, 18, '#16452a');
-      px(ctx, dx + 4, dy + 7, 24, 13, '#246a3f');
-      px(ctx, dx + 7, dy + 3, 18, 12, '#246a3f');
-      px(ctx, dx + 8, dy + 4, 12, 6, '#3f965c');
-      px(ctx, dx + 6, dy + 8, 8, 5, '#3f965c');
-      px(ctx, dx + 17, dy + 7, 7, 5, '#3f965c');
-      px(ctx, dx + 10, dy + 5, 5, 3, '#63c480');
-      px(ctx, dx + 19, dy + 8, 3, 2, '#63c480');
-      px(ctx, dx + 6, dy + 20, 6, 3, '#0d2b1a');
-      px(ctx, dx + 16, dy + 21, 8, 2, '#0d2b1a');
+      paintHiResTreeCanopy(ctx, dx, dy);
       break;
     }
     case 'floodlight_head': {
@@ -1887,6 +2660,7 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
 
   private groundCache = new Map<string, HTMLCanvasElement>();
   private propCache = new Map<string, HTMLCanvasElement>();
+  private animatedPropCache = new Map<string, { canvas: HTMLCanvasElement; stamp: string }>();
 
   public drawGroundTile(
     ctx: CanvasRenderingContext2D,
@@ -1898,19 +2672,19 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
     clubPrimary: string,
     clubSecondary: string,
   ): void {
-    const variant = hashTile(tx, ty) % 4;
-    const cacheKey = `${clubPrimary}|${clubSecondary}|${tileId}:${variant}`;
+    const cacheKey = `${clubPrimary}|${clubSecondary}|${resolveGroundBakeKey(tileId, tx, ty)}`;
     let baked = this.groundCache.get(cacheKey);
     if (!baked) {
-      if (this.groundCache.size > 400) {
+      if (this.groundCache.size > 900) {
         this.groundCache.clear();
       }
-      const created = bakeGroundTile(tileId, variant, clubPrimary, clubSecondary);
+      const created = bakeGroundTile(tileId, tx, ty, clubPrimary, clubSecondary);
       if (!created) return;
       this.groundCache.set(cacheKey, created);
       baked = created;
     }
-    ctx.drawImage(baked, Math.round(dx), Math.round(dy));
+    // 32x32 atlas pixels into one 16-unit tile: 1:1 on the CHAR_RENDER_RES 2 back buffer
+    ctx.drawImage(baked, Math.round(dx), Math.round(dy), this.tileSize, this.tileSize);
   }
 
   public drawProp(
@@ -1922,20 +2696,33 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
   ): void {
     const w = prop.wTiles * this.tileSize;
     const h = prop.hTiles * this.tileSize;
+    const paint = (bctx: CanvasRenderingContext2D) => drawStaticPropToCtx(bctx, prop.kind, w, h, opts);
+    const detail = (dctx: CanvasRenderingContext2D) => paintHiResPropDetail(dctx, prop.kind, w, opts);
 
-    if (
-      prop.kind === 'trophy_cabinet' ||
-      prop.kind === 'trophy_plinth' ||
-      prop.kind === 'split_final_banner' ||
-      prop.kind === 'tactics_tv' ||
-      prop.kind === 'tactical_whiteboard' ||
-      prop.kind === 'ice_bath_tub' ||
-      prop.kind === 'tunnel_media_board'
-    ) {
-      ctx.save();
-      ctx.translate(Math.round(dx), Math.round(dy));
-      drawStaticPropToCtx(ctx, prop.kind, w, h, opts);
-      ctx.restore();
+    if (ANIMATED_PROP_KINDS.has(prop.kind)) {
+      // v12.40: animated props re-bake (2x refined) at ATLAS_ANIMATED_PROP_FPS into one canvas each
+      const magnets = (opts.formationMagnetCoords ?? []).map((m) => `${m[0]},${m[1]}`).join(';');
+      const stamp = [
+        opts.clubPrimary,
+        opts.clubSecondary,
+        opts.opponentPrimary ?? '',
+        opts.opponentSecondary ?? '',
+        opts.trophyStyle ?? '',
+        opts.trophyCount,
+        opts.isNight ? 1 : 0,
+        magnets,
+        Math.floor(opts.timeSec * ATLAS_ANIMATED_PROP_FPS),
+      ].join('|');
+      const key = `${prop.id}:${prop.kind}:${w}x${h}`;
+      let entry = this.animatedPropCache.get(key);
+      if (!entry || entry.stamp !== stamp) {
+        if (!entry && this.animatedPropCache.size > 48) this.animatedPropCache.clear();
+        const canvas = bakeHiResProp(entry?.canvas ?? null, w, h, paint, detail);
+        if (!canvas) return;
+        entry = { canvas, stamp };
+        this.animatedPropCache.set(key, entry);
+      }
+      ctx.drawImage(entry.canvas, Math.round(dx), Math.round(dy), w, h);
       return;
     }
 
@@ -1945,16 +2732,13 @@ export class ProceduralClubhouseAtlas implements ClubhouseTilesetAdapter {
       if (this.propCache.size > 400) {
         this.propCache.clear();
       }
-      const created = createOffscreen(w, h);
+      const created = bakeHiResProp(null, w, h, paint, detail);
       if (!created) return;
-      const bctx = created.getContext('2d');
-      if (!bctx) return;
-      bctx.imageSmoothingEnabled = false;
-      drawStaticPropToCtx(bctx, prop.kind, w, h, opts);
       this.propCache.set(cacheKey, created);
       baked = created;
     }
-    ctx.drawImage(baked, Math.round(dx), Math.round(dy));
+    // 2x refined bake drawn into the logical footprint: 1:1 on the 2x back buffer
+    ctx.drawImage(baked, Math.round(dx), Math.round(dy), w, h);
   }
 
   public drawOverhead(

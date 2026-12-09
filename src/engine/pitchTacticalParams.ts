@@ -1151,7 +1151,7 @@ type DecisionSocketProfile = Pick<
 > &
   Partial<Pick<PlayerAgentProfile, 'footballIq' | 'composure' | 'ageYears'>>;
 
-/** Optional future attribute keys (v12.40 stat sockets) read without changing the 7-stat schema. */
+/** Optional extra attribute keys (`dec` / `men` / `composure`) read when a save carries them. */
 function readFutureAttr(attrs: PlayerAttributes, keys: readonly string[]): number | null {
   const bag = attrs as unknown as Record<string, unknown>;
   for (const k of keys) {
@@ -1159,6 +1159,11 @@ function readFutureAttr(attrs: PlayerAttributes, keys: readonly string[]): numbe
     if (typeof v === 'number' && Number.isFinite(v)) return clamp(v, 40, 99);
   }
   return null;
+}
+
+/** v12.40.0: the `iq` attribute (판단·침착) when present on the profile's attributes. */
+export function readProfileIqAttr(attrs: PlayerAttributes): number | null {
+  return typeof attrs.iq === 'number' && Number.isFinite(attrs.iq) ? clamp(attrs.iq, 40, 99) : null;
 }
 
 /** Position-weighted "reading of the game" blend (CB = defending/positioning heavy, small pas share). */
@@ -1200,14 +1205,17 @@ const IQ_PLAYSTYLE_BONUS: Partial<Record<PlaystyleId, number>> = {
 };
 
 /**
- * Football IQ socket (40..99): decision quality, self-calibration of risk, 2-move lookahead.
- * Independent from `pas` (a 64-pas centre-back with elite positioning can read the game at 80+).
- * Reads a future `iq` / `dec` attribute when one exists; otherwise derives it from OVR, the
- * position-weighted reading blend, playstyles and age.
+ * Football IQ socket (40..99): decision quality, self-calibration of risk, 2-move lookahead and
+ * (v12.40.0) the relational off-ball intelligence of `pitchRelationalSpatialAi`.
+ * Order: the kick-off cached `profile.footballIq` (itself resolved from `attrs.iq`) → `attrs.iq`
+ * (the 8th attribute, 판단·침착) → a legacy `dec` key → derived from OVR, the position-weighted reading
+ * blend, playstyles and age (only for hand-built test profiles without `iq`).
  */
 export function resolveAgentFootballIq(profile: DecisionSocketProfile): number {
   if (typeof profile.footballIq === 'number') return clamp(profile.footballIq, 40, 99);
-  const future = readFutureAttr(profile.attrs, ['iq', 'dec']);
+  const attrIq = readProfileIqAttr(profile.attrs);
+  if (attrIq !== null) return attrIq;
+  const future = readFutureAttr(profile.attrs, ['dec']);
   if (future !== null) return future;
   let iq = profile.ovr * 0.55 + positionalReadAttr(profile.subPosition, profile.attrs) * 0.45;
   for (const ps of profile.playstyles) iq += IQ_PLAYSTYLE_BONUS[ps] ?? 0;
@@ -1221,12 +1229,14 @@ export function resolveAgentFootballIq(profile: DecisionSocketProfile): number {
 
 /**
  * Composure socket (40..99): resistance to tunnel vision and pressure / clutch execution errors.
- * Reads a future `men` / `composure` attribute when one exists. `live` folds in current fatigue and
- * the team's doctrine composure (manager / chemistry / momentum proxy) without touching the base.
+ * v12.40.0: the base reads `attrs.iq` (판단·침착) first — `0.62 × IQ + 0.38 × (OVR · touch · body blend)`
+ * plus a small star bonus; a legacy `men` / `composure` key still wins when present.
+ * `live` folds in current fatigue, the team's doctrine composure (manager / chemistry / morale / momentum)
+ * and big-match nerves (high IQ / stars steady themselves, low IQ wobbles) without touching the base.
  */
 export function resolveAgentComposure(
   profile: DecisionSocketProfile,
-  live?: { staminaPct?: number; teamComposure?: number },
+  live?: { staminaPct?: number; teamComposure?: number; bigMatch?: boolean },
 ): number {
   let base: number;
   if (typeof profile.composure === 'number') {
@@ -1237,13 +1247,18 @@ export function resolveAgentComposure(
       base = future;
     } else {
       const a = profile.attrs;
-      base =
-        profile.ovr * 0.5 + a.dri * 0.18 + a.phy * 0.12 + a.def * 0.1 + a.sho * 0.1 +
-        (profile.isStar ? 3 : 0);
-      const age = profile.ageYears;
-      if (typeof age === 'number') {
-        if (age >= 29) base += Math.min(4, (age - 28) * 0.9);
-        else if (age < 21) base -= (21 - age) * 1.1;
+      const bodyTouch =
+        profile.ovr * 0.5 + a.dri * 0.18 + a.phy * 0.12 + a.def * 0.1 + a.sho * 0.1;
+      const attrIq = readProfileIqAttr(a);
+      if (attrIq !== null) {
+        base = attrIq * 0.62 + bodyTouch * 0.38 + (profile.isStar ? 2 : 0);
+      } else {
+        base = bodyTouch + (profile.isStar ? 3 : 0);
+        const age = profile.ageYears;
+        if (typeof age === 'number') {
+          if (age >= 29) base += Math.min(4, (age - 28) * 0.9);
+          else if (age < 21) base -= (21 - age) * 1.1;
+        }
       }
       base = Math.round(clamp(base, 40, 99));
     }
@@ -1255,6 +1270,10 @@ export function resolveAgentComposure(
   }
   if (typeof live.teamComposure === 'number') {
     v += (live.teamComposure - 0.6) * 12;
+  }
+  if (live.bigMatch) {
+    const iqRef = readProfileIqAttr(profile.attrs) ?? base;
+    v += profile.isStar || iqRef >= 85 ? 1.5 : iqRef < 65 ? -2.5 : -1;
   }
   return clamp(v, 40, 99);
 }

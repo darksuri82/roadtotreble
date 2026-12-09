@@ -198,22 +198,26 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 // ----------------------------------------------------------------------------
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
-  it('1. release: v12.33.0 stays in the notes (v12.39.0 is current), What\'s New keeps the latest 5 updates (v12.36.0 ~ v12.39.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.39.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.39.0');
+  it('1. release: v12.33.0 stays in the notes (v12.40.0 is current), What\'s New keeps the latest 5 updates (v12.37.0 ~ v12.40.0) without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.40.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.40.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.38.1');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[2].version).toBe('v12.38.0');
-    expect(PATCH_NOTES[2].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[3].version).toBe('v12.37.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.39.0');
+    expect(PATCH_NOTES[1].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[2].version).toBe('v12.38.1');
+    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.38.0');
     expect(PATCH_NOTES[3].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[4].version).toBe('v12.37.0');
+    expect(PATCH_NOTES[4].tag).toBe('MAJOR');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.33.0')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.36.0 ~ v12.39.0');
-    // v12.39.0: the v12.35.0 tab rolled off the popup (it lives on in the full patch notes)
-    expect(whatsNewSrc).toContain('version="v12.36.0"');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.37.0 ~ v12.40.0');
+    // v12.40.0: the v12.36.0 tab rolled off the popup (it lives on in the full patch notes)
+    expect(whatsNewSrc).toContain('version="v12.37.0"');
+    expect(whatsNewSrc).not.toContain('version="v12.36.0"');
+    expect(whatsNewSrc).not.toContain('v12360');
     expect(whatsNewSrc).not.toContain('version="v12.35.0"');
     expect(whatsNewSrc).not.toContain('v12350');
     expect(whatsNewSrc).not.toContain('version="v12.34.0"');

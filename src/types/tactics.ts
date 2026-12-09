@@ -98,7 +98,7 @@ export interface PostMatchRoleStatGainItem {
   playerId: string;
   playerName: string;
   roleLabel: string;
-  statKey: 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy';
+  statKey: 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy' | 'iq';
   statLabel: string;
   before: number;
   after: number;

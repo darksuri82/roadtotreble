@@ -356,6 +356,49 @@ function Step4Visual() {
           </div>
         </div>
       </div>
+
+      {/* v12.40.0: 8번째 능력치 IQ · 2D 관계형 연계 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 flex items-center gap-3">
+        <svg
+          viewBox="0 0 64 64"
+          className="h-14 w-14 shrink-0"
+          aria-hidden="true"
+          shapeRendering="crispEdges"
+        >
+          <polygon
+            points="32,4 51.8,12.2 60,32 51.8,51.8 32,60 12.2,51.8 4,32 12.2,12.2"
+            fill="none"
+            stroke="#334155"
+            strokeWidth="1.5"
+          />
+          <polygon
+            points="32,12 46,18 53,32 44,44 32,50 19,45 15,32 17,21"
+            fill="rgba(56,189,248,0.22)"
+            stroke="#38bdf8"
+            strokeWidth="1.5"
+          />
+          <circle cx="17" cy="21" r="3" fill="#7dd3fc" />
+        </svg>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+            <span className="hud-chip border-sky-400/45 bg-sky-500/15 text-sky-200">
+              IQ (판단·침착)
+            </span>
+            <span className="text-slate-400 whitespace-nowrap">필드 8대 · GK 6대</span>
+          </div>
+          <div className="flex flex-wrap gap-1 text-[9.5px] font-extrabold">
+            <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200 whitespace-nowrap">
+              ↩ 숨통 트기
+            </span>
+            <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-amber-200 whitespace-nowrap">
+              ↔ 수비 끌어내기
+            </span>
+            <span className="rounded border border-rose-400/35 bg-rose-500/12 px-1.5 py-0.5 text-rose-200 whitespace-nowrap">
+              ⛨ 빈자리 메우기
+            </span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -570,6 +613,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     bullets: [
       `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 10종 포메이션·5대 전술을 한 번만 변주해도 즉시 완화됩니다.`,
       '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
+      'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다.',
     ],
     visual: <Step4Visual />,
   },

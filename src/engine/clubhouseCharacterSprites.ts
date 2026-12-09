@@ -101,8 +101,31 @@ export interface CharacterSpriteSheet {
 export const CHAR_RENDER_RES = 2;
 const HI_RES_DRAW = SD_SPRITE_CELL / CHAR_RENDER_RES;
 const HI_RES_WALK_FRAMES = 4;
-/** World rows from the cell top to the sole outline (row 59 of 64 at half size). */
-const HI_RES_FOOT_OFFSET = (SD_SPRITE_FOOT_Y + 2) / CHAR_RENDER_RES;
+/** Cell rows from the top to the bottom edge of the sole outline (row 59 of 64). */
+const HI_RES_SOLE_EDGE_ROW = SD_SPRITE_FOOT_Y + 2;
+
+/**
+ * v12.40: hi-res managers and players draw 76/64 (1.1875x) over the 2x tile art - the 16-bit RPG
+ * ratio where a character stands a little taller than a desk or a locker instead of matching it.
+ * The sole edge stays on the same world row and the centre column on footX, so collisions,
+ * click targets and Y-sorting never move. 76 back-buffer pixels per cell keep a fixed
+ * nearest-neighbour pattern on every frame (no shimmer while walking).
+ */
+export const CLUBHOUSE_CHARACTER_PRESENCE_SCALE = 76 / 64;
+
+/** World-space rectangle a hi-res 64x64 cell is drawn into (snapped to back-buffer pixels). */
+export function resolveHiResCharacterDrawRect(
+  footX: number,
+  footY: number,
+  presenceScale: number = CLUBHOUSE_CHARACTER_PRESENCE_SCALE,
+): { x: number; y: number; size: number } {
+  const size = Math.round(HI_RES_DRAW * presenceScale * CHAR_RENDER_RES) / CHAR_RENDER_RES;
+  const unit = size / SD_SPRITE_CELL;
+  const x = Math.round((footX - SD_SPRITE_CENTER_X * unit) * CHAR_RENDER_RES) / CHAR_RENDER_RES;
+  const y =
+    Math.round((footY + 1 - HI_RES_SOLE_EDGE_ROW * unit) * CHAR_RENDER_RES) / CHAR_RENDER_RES;
+  return { x, y, size };
+}
 
 export const OUTLINE = '#141016';
 export { PixelGrid };
@@ -492,6 +515,7 @@ export function drawCharacterSpriteFrame(
   frameIdx: number,
   footX: number,
   footY: number,
+  presenceScale: number = CLUBHOUSE_CHARACTER_PRESENCE_SCALE,
 ): void {
   let sprite: HTMLCanvasElement | null;
   if (sheet.getFrame) {
@@ -503,9 +527,8 @@ export function drawCharacterSpriteFrame(
   }
   if (!sprite) return;
   if (sheet.hiRes) {
-    const x = Math.round(footX * CHAR_RENDER_RES) / CHAR_RENDER_RES - HI_RES_DRAW / 2;
-    const y = Math.round((footY + 1 - HI_RES_FOOT_OFFSET) * CHAR_RENDER_RES) / CHAR_RENDER_RES;
-    ctx.drawImage(sprite, x, y, HI_RES_DRAW, HI_RES_DRAW);
+    const rect = resolveHiResCharacterDrawRect(footX, footY, presenceScale);
+    ctx.drawImage(sprite, rect.x, rect.y, rect.size, rect.size);
     return;
   }
   ctx.drawImage(

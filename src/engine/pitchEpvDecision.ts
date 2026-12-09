@@ -50,11 +50,13 @@ export function norm40to99(v: number): number {
 export function resolveAgentDecisionSockets(
   agent: Pick<PlayerAgentState, 'profile' | 'staminaPct'>,
   teamComposure?: number,
+  bigMatch?: boolean,
 ): { iq: number; composure: number; iqNorm: number; composureNorm: number } {
   const iq = resolveAgentFootballIq(agent.profile);
   const composure = resolveAgentComposure(agent.profile, {
     staminaPct: agent.staminaPct,
     teamComposure,
+    bigMatch,
   });
   return { iq, composure, iqNorm: norm40to99(iq), composureNorm: norm40to99(composure) };
 }

@@ -616,6 +616,14 @@ export function AcademyPanel({
                                 ★ 감독 궁합
                               </span>
                             )}
+                            {youth.youthIqProdigy && (
+                              <span
+                                title="축구 도사 잠재: 어린 나이부터 판단·침착(IQ)이 높게 출발"
+                                className="rounded border border-sky-400/45 bg-sky-500/[0.12] px-1.5 py-px text-[9.5px] font-black text-sky-200 whitespace-nowrap"
+                              >
+                                IQ 축구 도사
+                              </span>
+                            )}
                           </div>
 
                           <button

@@ -1050,6 +1050,10 @@ function resolveMatchStrengths(params: {
         ? awayAiBundle.effectiveRoster
         : awayRoster;
 
+  // v12.40.0: IQ(판단·침착) 팀 엣지 — 원본 로스터 기준(시너지 OVR 보정과 섞지 않음)
+  const homeIqNudge = resolveIqMatchNudges(computeTeamIqEdge(homeRoster), isSecondHalf);
+  const awayIqNudge = resolveIqMatchNudges(computeTeamIqEdge(awayRoster), isSecondHalf);
+
   const homeIndiv =
     effectiveHomeRoster.length > 0
       ? computeIndividualRosterImpact(effectiveHomeRoster)
@@ -1516,8 +1520,10 @@ function resolveMatchStrengths(params: {
       (homePreMatchCounter ? homePreMatchCounter.aiXgBonus : 0) -
       (awayPreMatchCounter ? awayPreMatchCounter.userXgPenalty : 0) +
       homeTouchline.xgBonus +
-      homeGambitMods.userXgBonus,
+      homeGambitMods.userXgBonus +
+      homeIqNudge.xgBonus,
     oppXgPenalty:
+      homeIqNudge.oppXgPenalty +
       (homeHumanTraitMod ? homeHumanTraitMod.oppXgPenalty : 0) +
       (!homeIsHuman && homeAiTraitMod ? homeAiTraitMod.oppXgPenalty * homeAiScale : 0) +
       (unifiedMatchup ? unifiedMatchup.oppXgPenalty : 0) +
@@ -1589,8 +1595,10 @@ function resolveMatchStrengths(params: {
       (awayPreMatchCounter ? awayPreMatchCounter.aiXgBonus : 0) -
       (homePreMatchCounter ? homePreMatchCounter.userXgPenalty : 0) +
       awayTouchline.xgBonus +
-      awayGambitMods.userXgBonus,
+      awayGambitMods.userXgBonus +
+      awayIqNudge.xgBonus,
     oppXgPenalty:
+      awayIqNudge.oppXgPenalty +
       (awayHumanTraitMod ? awayHumanTraitMod.oppXgPenalty : 0) +
       (!awayIsHuman && awayAiTraitMod ? awayAiTraitMod.oppXgPenalty * awayAiScale : 0) +
       (unifiedMatchup ? unifiedMatchup.awayOppXgPenalty : 0) +
@@ -1791,6 +1799,43 @@ function resolveMatchStrengths(params: {
     awayShotVolumeMult: awayGambitMods.userShotVolumeMult,
     homeYellowCardRiskBonus: homeGambitMods.userYellowCardRiskBonus,
     awayYellowCardRiskBonus: awayGambitMods.userYellowCardRiskBonus,
+  };
+}
+
+/** v12.40.0: 팀 IQ 엣지(선발 11명의 `iq − OVR` 평균) 상한 */
+export const IQ_TEAM_EDGE_CAP = 4;
+/** IQ 엣지 1점당 xG 가산 — 압박 파훼·연계 효율 */
+export const IQ_XG_PER_POINT = 0.006;
+/** IQ 엣지 1점당 상대 xG 감산 — 패스 길목 차단·커버 효율 */
+export const IQ_BLOCK_PER_POINT = 0.004;
+/** 후반(클러치) 구간 배수 */
+export const IQ_CLUTCH_SECOND_HALF_MULT = 1.35;
+
+/**
+ * v12.40.0: 같은 OVR이라도 판단·침착(IQ)이 높은 선발진의 엣지(`−4..+4`).
+ * OVR과 상관된 부분은 빼고 OVR 대비 잔차만 쓰므로 강팀 편향(승점 분포)을 키우지 않는다.
+ */
+export function computeTeamIqEdge(roster: readonly (Player | null | undefined)[]): number {
+  let sum = 0;
+  let n = 0;
+  for (const p of roster.slice(0, 11)) {
+    if (!p) continue;
+    sum += getPlayerAttributes(p).iq - p.ovr;
+    n += 1;
+  }
+  if (n === 0) return 0;
+  return Math.max(-IQ_TEAM_EDGE_CAP, Math.min(IQ_TEAM_EDGE_CAP, sum / n));
+}
+
+/** v12.40.0: IQ 엣지 → 소폭 xG 가산/상대 xG 감산 (후반 ×1.35, 최대 약 ±0.03 xG) */
+export function resolveIqMatchNudges(
+  edge: number,
+  isSecondHalf: boolean,
+): { xgBonus: number; oppXgPenalty: number } {
+  const mult = isSecondHalf ? IQ_CLUTCH_SECOND_HALF_MULT : 1;
+  return {
+    xgBonus: edge * IQ_XG_PER_POINT * mult,
+    oppXgPenalty: edge * IQ_BLOCK_PER_POINT * mult,
   };
 }
 

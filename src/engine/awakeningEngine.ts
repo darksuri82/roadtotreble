@@ -47,6 +47,9 @@ import { STAFF_COACH_DEV_AWAKENING_MULT } from './staffCoachEngine';
  * - Permanent pure OVR +2..+10 growth (low-OVR <= 79 can rarely hit +9/+10 jackpot) + position-tailored sub-attribute growth
  *   applied ONLY to freshly cloned player instances — static DB is NEVER mutated.
  */
+/** v12.40.0: 각성 시 IQ(판단·침착) 상승 배수 (OVR 상승폭 × 0.6, 최소 +1) */
+export const AWAKENING_IQ_GAIN_MULT = 0.6;
+
 export const AWAKENING_MIN_GAIN = 2;
 export const AWAKENING_MAX_GAIN = 10;
 export const AWAKENING_SUPERSTAR_OVR_THRESHOLD = 88;
@@ -600,6 +603,12 @@ export function applyAwakeningToPlayer(
         after,
       });
     }
+    // v12.40.0: 각성 키퍼는 판단·침착(IQ)도 함께 오른다
+    const iqBefore = baseAttrs.iq;
+    const iqAfter = clamp(iqBefore + Math.max(1, Math.round(ovrGain * AWAKENING_IQ_GAIN_MULT)), 40, 99);
+    if (statDeltas.length >= 4 && iqAfter > iqBefore) {
+      statDeltas.splice(3, 0, { key: 'IQ', label: '판단/침착', before: iqBefore, after: iqAfter });
+    }
     nextAttrs = {
       sho: baseAttrs.sho,
       pas: clamp(baseAttrs.pas + Math.round(ovrGain * 0.7), 40, 99),
@@ -608,6 +617,7 @@ export function applyAwakeningToPlayer(
       aer: clamp(baseAttrs.aer + Math.round(ovrGain * 0.8), 40, 99),
       def: clamp(baseAttrs.def + ovrGain, 40, 99),
       phy: clamp(baseAttrs.phy + Math.round(ovrGain * 0.7), 40, 99),
+      iq: iqAfter,
       gk: nextGk,
     };
     attGain = Math.round(ovrGain * 0.35);
@@ -632,8 +642,10 @@ export function applyAwakeningToPlayer(
       weight: number;
     }[] = [];
 
+    // v12.40.0: 8대 가중치에서 IQ 몫을 걷어낸 7대 기준 가중치로 기존 성장 배수를 그대로 유지
+    const sevenScale = 1 / (1 - weights.iq);
     for (const key of fieldKeys) {
-      const w = weights[key];
+      const w = weights[key] * sevenScale;
       const before = baseAttrs[key];
       // Core position stats (w >= 0.20) grow 1.15~1.30x; secondary stats grow 0.85~1.05x; non-core grow ~0.35x
       const mult = w >= 0.25 ? 1.28 : w >= 0.16 ? 1.1 : w > 0 ? 0.85 : 0.35;
@@ -652,13 +664,21 @@ export function applyAwakeningToPlayer(
       }
     }
     rankedDeltas.sort((a, b) => b.weight - a.weight || (b.after - b.before) - (a.after - a.before));
-    for (const d of rankedDeltas.slice(0, 4)) {
+    // v12.40.0: 상위 3개 핵심 능력치 + IQ(판단·침착) 각성 델타를 함께 표시
+    const iqBefore = baseAttrs.iq;
+    const iqAfter = clamp(iqBefore + Math.max(1, Math.round(ovrGain * AWAKENING_IQ_GAIN_MULT)), 40, 99);
+    nextField.iq = iqAfter;
+    const topCore = rankedDeltas.slice(0, iqAfter > iqBefore ? 3 : 4);
+    for (const d of topCore) {
       statDeltas.push({
         key: d.key,
         label: d.label,
         before: d.before,
         after: d.after,
       });
+    }
+    if (iqAfter > iqBefore) {
+      statDeltas.push({ key: 'IQ', label: '판단/침착', before: iqBefore, after: iqAfter });
     }
     nextAttrs = nextField;
 

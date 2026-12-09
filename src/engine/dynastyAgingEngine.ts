@@ -156,6 +156,16 @@ function isLongLivedProfile(player: Player): boolean {
 }
 
 /**
+ * v12.40.0: 노화·성장 시 IQ(판단·침착) 변화 — 31세 이상은 피지컬이 떨어져도 유지/소폭 상승(경험),
+ * 24세 이하는 OVR 성장의 0.8배 + 성숙 +1, 그 사이는 OVR 변화의 0.5배(하락은 0.3배만).
+ */
+export function resolveAgingIqDelta(newAge: number, ovrDelta: number): number {
+  if (newAge >= 31) return newAge <= 34 ? 1 : 0;
+  if (newAge <= 24) return Math.max(0, Math.round(ovrDelta * 0.8)) + 1;
+  return ovrDelta >= 0 ? Math.round(ovrDelta * 0.5) : Math.round(ovrDelta * 0.3);
+}
+
+/**
  * Pure helper that applies OVR, stamina, and physical/sub-attribute deltas to a cloned Player instance.
  */
 export function applyOffseasonDeltaToPlayer(params: {
@@ -194,6 +204,7 @@ export function applyOffseasonDeltaToPlayer(params: {
     aer: scaleAttr(baseAttrs.aer, player.position === 'DF' || player.position === 'FW' ? 0.9 : 0.6),
     def: scaleAttr(baseAttrs.def, player.position === 'DF' ? 1.15 : player.position === 'MF' ? 0.9 : 0.5),
     phy: clamp(Math.round(baseAttrs.phy + phyDelta), 40, 99),
+    iq: clamp(baseAttrs.iq + resolveAgingIqDelta(newAge, actualOvrDelta), 40, awkBonus > 0 || player.isLegend ? 99 : 97),
     ...(baseAttrs.gk
       ? {
           gk: {

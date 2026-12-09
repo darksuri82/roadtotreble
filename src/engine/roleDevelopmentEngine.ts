@@ -28,6 +28,7 @@ import {
 } from '../types/tactics';
 import {
   computePositionWeightedAttributeOvr,
+  readFieldAttr,
   getPlayerAttributes,
 } from './attributeEngine';
 import { getPlayerAge, getPlayerPotentialCap } from './dynastyAgingEngine';
@@ -77,15 +78,19 @@ export const ROLE_FAMILIARITY_GAIN_SUB = 5;
 /** Conservative focused-dev awakening gauge bonus when starting in role/focal with 7.4+ rating (+8% <= 10%) */
 export const ROLE_AWAKENING_HIGH_FORM_MULT = 1.08;
 
+/**
+ * v12.40.0: 판단 중심 역할(레지스타 · 프리롤 10번 · 인버티드 풀백 · 빌드업 CB · 커버 스토퍼)은
+ * 실전에서 IQ(판단·침착)도 함께 성숙한다. IQ는 `ROLE_IQ_PICK_HANDICAP`만큼 늦게 선택돼 기술 능력치 성장을 밀어내지 않는다.
+ */
 export const ROLE_KEY_GROWTH_STATS: Record<PlayerRoleId, readonly RoleGrowableStatKey[]> = {
-  regista: ['pas', 'dri'],
+  regista: ['pas', 'dri', 'iq'],
   ball_winner_anchor: ['def', 'phy'],
   mezzala: ['pas', 'dri', 'phy'],
-  free_roam_10: ['pas', 'dri'],
+  free_roam_10: ['pas', 'dri', 'iq'],
   overlapping_wb: ['cro', 'phy'],
-  inverted_fb: ['pas', 'def'],
-  ball_playing_cb: ['pas', 'def'],
-  covering_stopper: ['def', 'aer', 'phy'],
+  inverted_fb: ['pas', 'def', 'iq'],
+  ball_playing_cb: ['pas', 'def', 'iq'],
+  covering_stopper: ['def', 'aer', 'phy', 'iq'],
   touchline_winger: ['cro', 'dri', 'phy'],
   inside_forward: ['sho', 'dri'],
   target_man: ['aer', 'phy', 'sho'],
@@ -113,6 +118,9 @@ export const ROLE_UNLOCK_PLAYSTYLE_MAP: Record<PlayerRoleId, PlaystyleId> = {
   inverted_fb: 'deep_playmaker',
 };
 
+/** v12.40.0: 역할 성장 후보에서 IQ를 고를 때 더하는 가산치(기술 능력치보다 한 박자 늦게 성장) */
+export const ROLE_IQ_PICK_HANDICAP = 3;
+
 const STAT_SHORT_LABELS: Record<RoleGrowableStatKey, string> = {
   sho: 'SHO',
   pas: 'PAS',
@@ -121,6 +129,7 @@ const STAT_SHORT_LABELS: Record<RoleGrowableStatKey, string> = {
   aer: 'AER',
   def: 'DEF',
   phy: 'PHY',
+  iq: 'IQ',
 };
 
 const FOCAL_KOREAN_LABELS: Record<FocalPointMode, string> = {
@@ -602,10 +611,11 @@ function pickNextGrowableKeyStat(
   for (const key of candidateKeys) {
     const seasonSingle = dev.seasonStatGainsByKey[key] ?? 0;
     if (seasonSingle >= ROLE_DEV_SEASON_SINGLE_STAT_CAP) continue;
-    const currentVal = attrs[key];
+    const currentVal = readFieldAttr(attrs, key);
     if (currentVal >= statCeiling) continue;
-    if (currentVal < bestVal) {
-      bestVal = currentVal;
+    const pickVal = key === 'iq' ? currentVal + ROLE_IQ_PICK_HANDICAP : currentVal;
+    if (pickVal < bestVal) {
+      bestVal = pickVal;
       bestKey = key;
     }
   }
@@ -877,7 +887,7 @@ export function computePostMatchRoleGrowth(
         }
 
         dev.progress = Math.max(0, round2(dev.progress - ROLE_DEV_PROGRESS_THRESHOLD));
-        const beforeVal = cloned.attrs![chosenKey];
+        const beforeVal = readFieldAttr(cloned.attrs!, chosenKey);
         const afterVal = beforeVal + 1;
         cloned.attrs = {
           ...cloned.attrs!,
@@ -914,7 +924,7 @@ export function computePostMatchRoleGrowth(
                   ? clamp(cloned.att + 1, 30, 97)
                   : cloned.att,
               mid:
-                chosenKey === 'pas' || chosenKey === 'dri'
+                chosenKey === 'pas' || chosenKey === 'dri' || chosenKey === 'iq'
                   ? clamp(cloned.mid + 1, 35, 97)
                   : cloned.mid,
               def:

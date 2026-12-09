@@ -31,6 +31,7 @@ import { resolvePlayerAppearance } from '../../engine/playerAppearanceEngine';
 import {
   CLUBHOUSE_TILE_SIZE,
   ProceduralClubhouseAtlas,
+  drawClubhouseContactShading,
   drawMatchdayAmbientLighting,
   drawSeamlessLockerClubRug,
   drawSeamlessStadiumTunnelCarpet,
@@ -49,9 +50,9 @@ import {
   stepMatchdayRoomWorld,
 } from '../../engine/matchdayRoomEngine';
 import {
-  RPG_FOLLOW_VIEW_H,
-  RPG_FOLLOW_VIEW_W,
+  RPG_DEFAULT_CAMERA_MODE,
   computeRpgCameraViewport,
+  resolveRpgFollowViewSize,
   screenToWorld,
   worldToViewportPct,
   type RpgCameraMode,
@@ -218,13 +219,26 @@ export function MatchdayLockerTunnelView({
   const enteringPitchRef = useRef<boolean>(false);
   const enterTimerRef = useRef<number | null>(null);
 
-  const [cameraMode, setCameraMode] = useState<RpgCameraMode>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768
-      ? 'follow_zoom'
-      : 'full_map',
-  );
+  // v12.40: PC and mobile both open on the follow-zoom camera (desktop 360x192, mobile 320x240)
+  const [cameraMode, setCameraMode] = useState<RpgCameraMode>(RPG_DEFAULT_CAMERA_MODE);
   const cameraModeRef = useRef<RpgCameraMode>(cameraMode);
   cameraModeRef.current = cameraMode;
+  const [followView, setFollowView] = useState(() =>
+    resolveRpgFollowViewSize(typeof window !== 'undefined' ? window.innerWidth : undefined),
+  );
+  const followViewRef = useRef(followView);
+  useEffect(() => {
+    followViewRef.current = followView;
+  }, [followView]);
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onResize = () => {
+      const next = resolveRpgFollowViewSize(window.innerWidth);
+      setFollowView((prev) => (prev.isDesktop === next.isDesktop ? prev : next));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const cameraPosRef = useRef<{ x: number; y: number; snapped: boolean }>({
     x: 0,
     y: 0,
@@ -662,8 +676,8 @@ export function MatchdayLockerTunnelView({
       const vp: RpgCameraViewport = computeRpgCameraViewport(
         MATCHDAY_LOGICAL_WIDTH,
         MATCHDAY_LOGICAL_HEIGHT,
-        RPG_FOLLOW_VIEW_W,
-        RPG_FOLLOW_VIEW_H,
+        followViewRef.current.viewW,
+        followViewRef.current.viewH,
         camPos.x,
         camPos.y,
         cameraModeRef.current,
@@ -791,6 +805,7 @@ export function MatchdayLockerTunnelView({
         map.tunnelSecondary,
         world.timeSec,
       );
+      drawClubhouseContactShading(ctx, map.layers.ground, map.layers.props, minTx, maxTx, minTy, maxTy);
       drawMatchdayAmbientLighting(ctx, {
         lockerPrimary: map.lockerPrimary,
         tunnelPrimary: map.tunnelPrimary,
@@ -978,8 +993,8 @@ export function MatchdayLockerTunnelView({
     const vp = computeRpgCameraViewport(
       MATCHDAY_LOGICAL_WIDTH,
       MATCHDAY_LOGICAL_HEIGHT,
-      RPG_FOLLOW_VIEW_W,
-      RPG_FOLLOW_VIEW_H,
+      followView.viewW,
+      followView.viewH,
       camPos.x || world.manager.x,
       camPos.y || world.manager.y,
       cameraMode,
@@ -1028,9 +1043,9 @@ export function MatchdayLockerTunnelView({
   });
 
   const canvasWidth =
-    cameraMode === 'follow_zoom' ? RPG_FOLLOW_VIEW_W : MATCHDAY_LOGICAL_WIDTH;
+    cameraMode === 'follow_zoom' ? followView.viewW : MATCHDAY_LOGICAL_WIDTH;
   const canvasHeight =
-    cameraMode === 'follow_zoom' ? RPG_FOLLOW_VIEW_H : MATCHDAY_LOGICAL_HEIGHT;
+    cameraMode === 'follow_zoom' ? followView.viewH : MATCHDAY_LOGICAL_HEIGHT;
 
   const venueBadgeLabel = isFinal
     ? '결승 중립 스타디움'
@@ -1207,7 +1222,9 @@ export function MatchdayLockerTunnelView({
           <div
             className={`relative -mx-2.5 sm:mx-0 overflow-hidden rounded-none sm:rounded-xl border-y sm:border border-line-strong bg-[#070b12] ${
               cameraMode === 'follow_zoom'
-                ? 'aspect-[4/3] min-h-[270px] sm:max-h-[70dvh]'
+                ? followView.isDesktop
+                  ? 'aspect-[15/8] min-h-[200px]'
+                  : 'aspect-[4/3] min-h-[270px] sm:max-h-[70dvh]'
                 : 'aspect-[2/1] min-h-[200px]'
             }`}
           >

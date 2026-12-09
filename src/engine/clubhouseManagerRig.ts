@@ -578,14 +578,14 @@ const FACES: Readonly<
       default: [
         '....................',
         '....................',
-        '....BBBB....BBBB....',
-        '....................',
-        '....LLLL....LLLL....',
-        '.....wPI....IPw.....',
+        '.....BBB....BBB.....',
+        '....B..........B....',
+        '.....LLL....LLL.....',
+        '....LGPI....GPIL....',
         '.........hN.........',
         '..........N.........',
         '.........nn.........',
-        '....................',
+        '.......M....M.......',
         '........MMMM........',
         '....................',
       ],
@@ -636,14 +636,14 @@ const FACES: Readonly<
       default: [
         '.....................',
         '.....................',
-        '.........BBBB...BBB..',
-        '.....................',
+        '..........BBB...BBB..',
+        '.........B...........',
         '.........LLL....LL...',
-        '.........wIP....IP...',
+        '.........GPI....GP...',
         '..................N..',
         '..................N..',
         '..................nn.',
-        '.....................',
+        '.............M...M...',
         '..............MMM....',
         '.....................',
       ],
@@ -697,12 +697,12 @@ const FACES: Readonly<
         '....................',
         '.....BBB....BBB.....',
         '....B..........B....',
-        '...LLLLL....LLLLL...',
-        '....CPIw....wCPI....',
-        '....IPIw....wIPI....',
+        '....LLL......LLL....',
+        '...LCPIL....LCPIL...',
+        '...lIPIl....lIPIl...',
         '....GGG......GGG....',
-        '..KK......N.....KK..',
-        '....................',
+        '...KK.....N....KK...',
+        '........m..m........',
         '.........mm.........',
         '....................',
         '....................',
@@ -755,13 +755,13 @@ const FACES: Readonly<
         '.....................',
         '.........BBB.....BB..',
         '........B............',
-        '........LLLLL....LLL.',
-        '.........CPIw....CPI.',
-        '.........IPIw....IPI.',
+        '.........LLL.....LL..',
+        '........LCPIL...LCP..',
+        '........lIPIl...lIP..',
         '.........GGG.....GG..',
-        '.........KK.....K.N..',
-        '..................n..',
-        '...............mm....',
+        '........KK......K.N..',
+        '..............m...n..',
+        '...............mmm...',
         '.....................',
         '.....................',
       ],
@@ -1674,6 +1674,20 @@ function applyFaceAccent(rows: string[], accent: ManagerRigFaceAccent, look: Loo
       put(10, 11, 'Z');
     }
   } else if (accent === 'glare') {
+    // a fierce glare keeps a set, level mouth instead of the default warm smile
+    const female = look.gender === 'female';
+    const mouthY = female ? 15 : 16;
+    for (let y = mouthY - 1; y <= mouthY; y += 1) {
+      const r = y - FACE_TOP;
+      rows[r] = rows[r].replace(/[mM]/g, '.');
+    }
+    const [m0, m1] = view === 'front' ? (female ? [9, 10] : [8, 11]) : female ? [15, 16] : [14, 16];
+    for (let x = m0; x <= m1; x += 1) put(x, mouthY, female ? 'm' : 'M');
+    if (!female) {
+      // level lids under the angled brows (the warm arched lid would read as squinting)
+      rows[10 - FACE_TOP] = view === 'front' ? '....LLLL....LLLL....' : '.........LLL....LL...';
+      rows[11 - FACE_TOP] = view === 'front' ? '.....wPI....IPw.....' : '.........wIP....IP...';
+    }
     if (view === 'front') {
       for (let y = 7; y <= 9; y += 1) clearRow(y, 2, 17);
       put(4, 8, 'B');

@@ -1,7 +1,34 @@
 export type RpgCameraMode = 'follow_zoom' | 'full_map';
 
+/** Mobile / narrow follow-zoom viewport (4:3, 2x of the 640x320 map width). */
 export const RPG_FOLLOW_VIEW_W = 320;
 export const RPG_FOLLOW_VIEW_H = 240;
+
+/**
+ * v12.40: desktop follow-zoom viewport (15:8). 640x320 / 360x192 = 1.78x wider pixels, so the 64x64
+ * managers and players read as characters instead of specks on a wide PC frame.
+ */
+export const RPG_DESKTOP_FOLLOW_VIEW_W = 360;
+export const RPG_DESKTOP_FOLLOW_VIEW_H = 192;
+
+/** Viewport widths from this many CSS pixels up use the desktop follow view. */
+export const RPG_DESKTOP_MIN_WIDTH_PX = 768;
+
+/** v12.40: every RPG room (campus, matchday locker/tunnel) opens on the follow-zoom camera. */
+export const RPG_DEFAULT_CAMERA_MODE: RpgCameraMode = 'follow_zoom';
+
+/** Follow-zoom viewport size for the current window width (desktop 360x192, mobile 320x240). */
+export function resolveRpgFollowViewSize(windowWidthPx: number | undefined): {
+  viewW: number;
+  viewH: number;
+  isDesktop: boolean;
+} {
+  const isDesktop =
+    typeof windowWidthPx === 'number' && windowWidthPx >= RPG_DESKTOP_MIN_WIDTH_PX;
+  return isDesktop
+    ? { viewW: RPG_DESKTOP_FOLLOW_VIEW_W, viewH: RPG_DESKTOP_FOLLOW_VIEW_H, isDesktop }
+    : { viewW: RPG_FOLLOW_VIEW_W, viewH: RPG_FOLLOW_VIEW_H, isDesktop };
+}
 
 export interface RpgCameraViewport {
   camX: number;
@@ -20,7 +47,8 @@ function clamp(v: number, min: number, max: number): number {
 /**
  * Pure camera viewport helper shared by Clubhouse Campus and Phase 3 Matchday Locker/Tunnel.
  * - `full_map`: fits the entire logical map (640x320) cleanly on desktop.
- * - `follow_zoom`: clamps a 320x240 (4:3, ~2x~2.2x enlarged) viewport around the manager with integer pixel snap.
+ * - `follow_zoom`: clamps a 320x240 (mobile 4:3) or 360x192 (desktop 15:8) viewport around the
+ *   manager with integer pixel snap.
  */
 export function computeRpgCameraViewport(
   worldW: number,

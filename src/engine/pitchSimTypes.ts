@@ -375,6 +375,52 @@ export const OFF_BALL_INTENT_IDS = [
 ] as const;
 export type OffBallIntentId = (typeof OFF_BALL_INTENT_IDS)[number];
 
+/** v12.40 relational roles: off-ball jobs given from the carrier / team-mates / opponents picture. */
+export const RELATIONAL_ATTACK_ROLE_IDS = [
+  'relief_check_to_ball',
+  'stretch_pin_away',
+  'clear_for_iso',
+  'support_outlet',
+  'depth_stretch',
+  'width_stretch',
+  'weak_side_balance',
+  'central_pocket_run',
+] as const;
+export const RELATIONAL_DEFENSE_ROLE_IDS = [
+  'cover_vacated_gap',
+  'protect_danger_pocket',
+  'handoff_mark',
+] as const;
+export const RELATIONAL_ROLE_IDS = [...RELATIONAL_ATTACK_ROLE_IDS, ...RELATIONAL_DEFENSE_ROLE_IDS] as const;
+export type RelationalAttackRoleId = (typeof RELATIONAL_ATTACK_ROLE_IDS)[number];
+export type RelationalDefenseRoleId = (typeof RELATIONAL_DEFENSE_ROLE_IDS)[number];
+export type RelationalRoleId = (typeof RELATIONAL_ROLE_IDS)[number];
+
+export interface RelationalSlotAssignment {
+  role: RelationalRoleId;
+  /** Target spot (static for the refresh window; marking roles follow refIdx live). */
+  x: number;
+  y: number;
+  /** Opponent index the role works on (marker dragged along / runner marked / free man), -1 = none. */
+  refIdx: number;
+  /** Role blend strength before the IQ weight. */
+  strength: number;
+  /** IQ collaboration weight (0.36..1). */
+  weight: number;
+  /** Tick the slot took this role (reaction latency ramps from here). */
+  sinceTick: number;
+}
+
+export interface TeamRelationalPlanCache {
+  phase: 'attack' | 'defense';
+  ownerKey: number;
+  computedTick: number;
+  assignments: (RelationalSlotAssignment | null)[];
+  openPassOptionCount: number;
+  carrierPressed: boolean;
+  isoActive: boolean;
+}
+
 export interface ActiveSkillMoveState {
   id: PitchSkillMoveId;
   isHome: boolean;
@@ -516,6 +562,8 @@ export interface PlayerAgentState {
   dribbleTouchPhase: number;
   /** v12.34 distance-driven gait phase in cycles (see advanceLocomotionAnimPhase). */
   animPhase: number;
+  /** v12.40: relational role this agent is playing this tick (null = own anchor / pattern). */
+  relationalRole?: RelationalRoleId | null;
   profile: PlayerAgentProfile;
 }
 
@@ -1026,6 +1074,9 @@ export interface PitchSimState {
   /** Last shared non-gk defensive line X for offside_trap_step synchronization */
   lastTeamBacklineXHome: number;
   lastTeamBacklineXAway: number;
+  /** v12.40 relational plan per side (refreshed about every 0.2s) */
+  relationalPlanHome?: TeamRelationalPlanCache | null;
+  relationalPlanAway?: TeamRelationalPlanCache | null;
   /** Telemetry counters for verification & testing */
   stats: {
     passesAttempted: number;
@@ -1062,6 +1113,8 @@ export interface PitchSimState {
     shotStyleCountsById: Record<PitchShotStyleId, number>;
     passPatternCountsById: Record<PitchPassPatternId, number>;
     offBallIntentTicksById: Record<OffBallIntentId, number>;
+    /** v12.40: ticks each relational role was applied */
+    relationalRoleTicksById: Record<RelationalRoleId, number>;
     rondoPassIntervals: number[];
     laPausaDurations: number[];
     oneTwoWallCompleted: number;

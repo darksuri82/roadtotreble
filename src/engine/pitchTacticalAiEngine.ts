@@ -6,9 +6,21 @@ import type {
   PitchSimState,
   PlayerAgentState,
   SimVec2,
+  TeamRelationalPlanCache,
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
 import { isBallOutOfPlay, isRestartActor, wasSteeredByRestartThisTick } from './pitchRestartEngine';
+import {
+  buildRelationalCache,
+  computeAttackingRelationalPlan,
+  computeDefensiveRelationalPlan,
+  dangerBlockPoint,
+  goalSideMarkPoint,
+  ISO_CLEARED_TAKE_ON_BONUS,
+  isComplementaryRelationalRole,
+  resolveRelationalBlend,
+  shouldRefreshRelationalCache,
+} from './pitchRelationalSpatialAi';
 import {
   applyTeamBlockEnvelope,
   resolveAgentFootballIq,
@@ -1857,7 +1869,7 @@ export function executeCarrierUtilityDecision(
   // (softmax temperature from football IQ, composure and pressure); the pass itself is then drawn
   // from every pass option on the same scale. Pass patterns can only claim a decision a pass won.
   const prof = carrier.profile;
-  const sockets = resolveAgentDecisionSockets(carrier, atkDoctrine.composure);
+  const sockets = resolveAgentDecisionSockets(carrier, atkDoctrine.composure, state.isBigMatch);
   let nearDef: PlayerAgentState | null = null;
   let nearDefDist = 1.0;
   for (let i = 1; i < defenders.length; i += 1) {
@@ -2348,6 +2360,11 @@ export function executeCarrierUtilityDecision(
           takeOnScore = epvToSoftmaxScore(scaleEpv(ev.pPerceived, ev.vNext, ev.cTurn, inBoxZone));
           // v12.37 clutch ③: the ace takes his man on
           if (clutchAce) takeOnScore += clutchGamble * 0.24;
+          // v12.40 relational iso: team-mates have cleared his 1v1 space, so the dribbler goes
+          const relPlan = isHome ? state.relationalPlanHome : state.relationalPlanAway;
+          if (relPlan && relPlan.phase === 'attack' && relPlan.isoActive && relPlan.ownerKey === carrierIdx) {
+            takeOnScore += ISO_CLEARED_TAKE_ON_BONUS;
+          }
         }
       }
     }
@@ -3300,8 +3317,107 @@ export function updateTeamAgentsTactical(params: {
     }
   }
 
+  // v12.40 relational spatial intelligence: one team-wide reading of carrier / team-mates /
+  // opponents, refreshed about every 0.2s, hands out complementary off-ball roles
+  let relationalPlan: TeamRelationalPlanCache | null = null;
+  {
+    const prevPlan = isHome ? state.relationalPlanHome : state.relationalPlanAway;
+    const relationalLive = !state.director && !state.restart;
+    if (relationalLive && hasBall && carrier) {
+      const ownerKey = carrier.slotIndex;
+      if (shouldRefreshRelationalCache(prevPlan, 'attack', ownerKey, tickIdx)) {
+        const excluded = new Set<number>();
+        if (state.oneTwoWall.active && state.oneTwoWall.isHome === isHome) excluded.add(state.oneTwoWall.passerIdx);
+        if (state.thirdMan && state.thirdMan.active && state.thirdMan.teamIsHome === isHome) {
+          excluded.add(state.thirdMan.bIdx);
+          excluded.add(state.thirdMan.cIdx);
+        }
+        if (lavolpianaSlot >= 0) excluded.add(lavolpianaSlot);
+        // a bounce-role passer (regista / free 10 / target man) offers the A -> B -> A return
+        const bounceIdx =
+          state.lastPasserIsHome === isHome &&
+          state.lastPasserIdx !== null &&
+          state.lastPasserIdx !== carrier.slotIndex &&
+          (agents[state.lastPasserIdx]?.profile.returnPassBias ?? 0) > 0.35
+            ? state.lastPasserIdx
+            : undefined;
+        // a user-assigned individual role keeps its own movement (only the bounce wall joins in)
+        for (let j = 1; j < agents.length; j += 1) {
+          if (agents[j].profile.assignedRole && j !== bounceIdx) excluded.add(j);
+        }
+        const atkPlan = computeAttackingRelationalPlan({
+          agents,
+          opponents: oppAgents,
+          carrierIdx: carrier.slotIndex,
+          isHome,
+          oppBacklineX,
+          defLineDiscipline: oppDoctrine.lineDiscipline,
+          excluded,
+          bounceIdx,
+        });
+        relationalPlan = buildRelationalCache({
+          prev: prevPlan,
+          phase: 'attack',
+          ownerKey,
+          tickIdx,
+          assignments: atkPlan.assignments,
+          openPassOptionCount: atkPlan.openPassOptionCount,
+          carrierPressed: atkPlan.carrierPressed,
+          isoActive: atkPlan.isoActive,
+        });
+      } else {
+        relationalPlan = prevPlan ?? null;
+      }
+    } else if (relationalLive && !hasBall) {
+      const oppCarrierIdx =
+        state.ball.ownerTeamIsHome === !isHome && state.ball.ownerIdx !== null ? state.ball.ownerIdx : -1;
+      const ownerKey = 100 + oppCarrierIdx;
+      if (shouldRefreshRelationalCache(prevPlan, 'defense', ownerKey, tickIdx)) {
+        const pressers: number[] = [];
+        if (primaryPresserIdx >= 0) pressers.push(primaryPresserIdx);
+        for (const pIdx of presserIndices) if (pIdx !== primaryPresserIdx) pressers.push(pIdx);
+        if (stepInIdx >= 0 && !pressers.includes(stepInIdx)) pressers.push(stepInIdx);
+        const excluded = new Set<number>();
+        if (coverDefenderIdx >= 0) excluded.add(coverDefenderIdx);
+        if (shadowDefenderIdx >= 0) excluded.add(shadowDefenderIdx);
+        if (looseChaserIdx >= 0) excluded.add(looseChaserIdx);
+        if (duelDefenderIdx >= 0) excluded.add(duelDefenderIdx);
+        if (doctrine.manMark) {
+          const markerIdx = agents.findIndex((a) => a.profile.playerId === doctrine.manMark!.markerPlayerId);
+          if (markerIdx >= 0) excluded.add(markerIdx);
+        }
+        for (let j = 1; j < agents.length; j += 1) {
+          if (agents[j].profile.assignedRole) excluded.add(j);
+        }
+        const defPlan = computeDefensiveRelationalPlan({
+          agents,
+          opponents: oppAgents,
+          isHome,
+          anchors: teamAnchors,
+          ball: { x: state.ball.x, y: state.ball.y },
+          oppCarrierIdx,
+          presserIdxs: pressers,
+          excluded,
+          lineDiscipline: doctrine.lineDiscipline,
+        });
+        relationalPlan = buildRelationalCache({
+          prev: prevPlan,
+          phase: 'defense',
+          ownerKey,
+          tickIdx,
+          assignments: defPlan.assignments,
+        });
+      } else {
+        relationalPlan = prevPlan ?? null;
+      }
+    }
+    if (isHome) state.relationalPlanHome = relationalPlan;
+    else state.relationalPlanAway = relationalPlan;
+  }
+
   for (let i = 0; i < 11; i += 1) {
     const agent = agents[i];
+    agent.relationalRole = null;
 
     // v12.32: the restart taker and his offered options are moved by the restart routine
     // (v12.39: also on the tick it is released - they were already stepped by it this tick)
@@ -4045,6 +4161,11 @@ export function updateTeamAgentsTactical(params: {
           anchorDrift > 0.16 ||
           agent.supportSpotScore < -100;
 
+        // v12.40 complementary relational slot (outlet / depth / width / weak side / pocket) shapes
+        // the support spot itself, so the stored spot stays the target between evaluations
+        const compSlot = relationalPlan?.phase === 'attack' ? relationalPlan.assignments[i] : null;
+        const compBlend =
+          compSlot && isComplementaryRelationalRole(compSlot.role) ? resolveRelationalBlend(compSlot, tickIdx) : 0;
         if (shouldReeval) {
           const evalRes = pickBestSupportSpot({
             agent,
@@ -4057,11 +4178,21 @@ export function updateTeamAgentsTactical(params: {
             oppBacklineX,
           });
           // Hysteresis: switch spot only if strictly better by +0.08 or previous drifted
-          if (evalRes.score > agent.supportSpotScore + 0.08 || anchorDrift > 0.16) {
-            agent.supportSpotX = evalRes.spot.x;
-            agent.supportSpotY = evalRes.spot.y;
+          const candX = compSlot && compBlend > 0 ? lerp(evalRes.spot.x, compSlot.x, compBlend) : evalRes.spot.x;
+          const candY = compSlot && compBlend > 0 ? lerp(evalRes.spot.y, compSlot.y, compBlend) : evalRes.spot.y;
+          if (
+            evalRes.score > agent.supportSpotScore + 0.08 ||
+            anchorDrift > 0.16 ||
+            (compBlend > 0 && Math.hypot(candX - agent.supportSpotX, candY - agent.supportSpotY) > 0.07)
+          ) {
+            agent.supportSpotX = candX;
+            agent.supportSpotY = candY;
             agent.supportSpotScore = evalRes.score;
           }
+        }
+        if (compSlot && compBlend > 0) {
+          agent.relationalRole = compSlot.role;
+          state.stats.relationalRoleTicksById[compSlot.role] += 1;
         }
         targetX = agent.supportSpotX;
         targetY = agent.supportSpotY;
@@ -4105,6 +4236,35 @@ export function updateTeamAgentsTactical(params: {
           targetX = atkX(isHome, clamp(curDepth, cbDepth + 0.065, cbDepth + 0.165));
         } else if (curDepth < cbDepth + 0.045) {
           targetX = atkX(isHome, cbDepth + 0.045);
+        }
+      }
+
+      // v12.40 relational role (team-mate / opponent aware), weighted by football IQ
+      const relSlot = relationalPlan?.phase === 'attack' ? relationalPlan.assignments[i] : null;
+      if (relSlot && !isComplementaryRelationalRole(relSlot.role)) {
+        const role = relSlot.role;
+        const fitsIntent =
+          role === 'clear_for_iso'
+            ? intent !== 'lavolpiana_drop' && intent !== 'run_in_behind' && intent !== 'late_box_crash'
+            : role === 'relief_check_to_ball'
+              ? intent === 'support_spot' ||
+                intent === 'underlap_run' ||
+                intent === 'dummy_run' ||
+                intent === 'late_box_crash'
+              : role === 'stretch_pin_away'
+                ? intent === 'support_spot' || intent === 'underlap_run'
+                : false;
+        if (fitsIntent) {
+          const blend = resolveRelationalBlend(relSlot, tickIdx);
+          if (blend > 0) {
+            targetX = lerp(targetX, relSlot.x, blend);
+            targetY = lerp(targetY, relSlot.y, blend);
+            const roleSprint = role === 'relief_check_to_ball' ? 0.84 : role === 'clear_for_iso' ? 0.8 : 0.78;
+            sprintDemand = Math.max(sprintDemand, lerp(sprintDemand, roleSprint, blend));
+            if (role === 'relief_check_to_ball' || role === 'clear_for_iso') intent = 'support_spot';
+            agent.relationalRole = role;
+            state.stats.relationalRoleTicksById[role] += 1;
+          }
         }
       }
 
@@ -4221,6 +4381,32 @@ export function updateTeamAgentsTactical(params: {
       } else {
         targetY = lerp(targetY, clamp(anchor.y + ballSideOffsetY * 0.9, 0.10, 0.90), 0.40);
         intent = 'hold_shape';
+      }
+      // v12.40 relational cover: fill a pressing team-mate's gap, screen a free man, hand over runners
+      const relSlot = relationalPlan?.phase === 'defense' ? relationalPlan.assignments[i] : null;
+      if (relSlot) {
+        const blend = resolveRelationalBlend(relSlot, tickIdx);
+        if (blend > 0) {
+          let relX = relSlot.x;
+          let relY = relSlot.y;
+          const ref = relSlot.refIdx >= 0 ? oppAgents[relSlot.refIdx] : null;
+          if (ref && relSlot.role === 'handoff_mark') {
+            const p = goalSideMarkPoint(ref, isHome);
+            relX = p.x;
+            relY = p.y;
+          } else if (ref && relSlot.role === 'protect_danger_pocket') {
+            const p = dangerBlockPoint({ x: state.ball.x, y: state.ball.y }, ref, isHome);
+            relX = p.x;
+            relY = p.y;
+          }
+          targetX = lerp(targetX, relX, blend);
+          targetY = lerp(targetY, relY, blend);
+          const roleSprint = relSlot.role === 'handoff_mark' ? 0.84 : relSlot.role === 'cover_vacated_gap' ? 0.82 : 0.8;
+          sprintDemand = Math.max(sprintDemand, lerp(sprintDemand, roleSprint, blend));
+          if (intent === 'hold_shape') intent = 'cover_shadow';
+          agent.relationalRole = relSlot.role;
+          state.stats.relationalRoleTicksById[relSlot.role] += 1;
+        }
       }
       agent.offBallIntent = intent;
       state.stats.offBallIntentTicksById[intent] += 1;

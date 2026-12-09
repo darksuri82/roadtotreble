@@ -13,6 +13,7 @@ import type {
   PlayerAttributes,
   PlaystyleId,
   Position,
+  RoleGrowableStatKey,
   SubPosition,
 } from '../types/player';
 import { round1 } from '../utils/numberFormat';
@@ -32,6 +33,22 @@ import {
   isSoleClubGoalkeeper,
   removePlayerFromFluidSquad,
 } from './rosterIntegrity';
+
+/** v12.40.0: 축구 도사(IQ 영재) 유스 등장 확률 — 일반 `5%`, 잠재 88+ 원석 `14%` */
+export const YOUTH_IQ_PRODIGY_RATE = 0.05;
+export const YOUTH_IQ_PRODIGY_HIGH_POT_RATE = 0.14;
+
+/** 유스 ID 해시로 결정되는 '축구 도사' 잠재 판정 (난수 소비 없음) */
+export function isYouthIqProdigyRoll(id: string, potentialCap: number | undefined): boolean {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i += 1) {
+    h ^= id.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const roll = ((h >>> 0) % 10000) / 10000;
+  const rate = (potentialCap ?? 0) >= 88 ? YOUTH_IQ_PRODIGY_HIGH_POT_RATE : YOUTH_IQ_PRODIGY_RATE;
+  return roll < rate;
+}
 
 export const ACADEMY_MAX_SLOTS = 3;
 export const ACADEMY_MIN_OPENING_AGE = 17;
@@ -1598,6 +1615,8 @@ export function generateHomegrownYouthPlayer(params: {
     scoutNote: `${userClubName} 성골 유스 (${age}세 · 아카데미 육성 원석)`,
     isLegend: false,
     isGenerated: true,
+    // v12.40.0: 드문 '축구 도사' 잠재 (ID 해시 기반 — 기존 난수 순서를 건드리지 않음)
+    ...(isYouthIqProdigyRoll(id, potentialCap) ? { youthIqProdigy: true } : {}),
   };
 
   const withAttrs: Player = {
@@ -1938,7 +1957,7 @@ export function refillAcademyYouthToThree(params: {
  */
 function applyYouthMatchOvrStepUp(
   player: Player,
-  preferredRoleStats?: readonly ('sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy')[],
+  preferredRoleStats?: readonly RoleGrowableStatKey[],
 ): Player {
   const awkBonus = getPlayerAwakeningOvrBonus(player);
   const maxOvrClamp = awkBonus > 0 ? 99 : 95;
@@ -1966,6 +1985,8 @@ function applyYouthMatchOvrStepUp(
     aer: bump(baseAttrs.aer, roleSet?.has('aer') ? 2 : isDf || isFw ? 1 : 0),
     def: bump(baseAttrs.def, roleSet?.has('def') ? 2 : isDf ? 2 : isMf ? 1 : 0),
     phy: bump(baseAttrs.phy, roleSet?.has('phy') ? 2 : 1),
+    // v12.40.0: 실전 출전으로 판단·침착이 성숙 (역할 핵심이면 +2)
+    iq: bump(baseAttrs.iq, roleSet?.has('iq') ? 2 : 1),
     ...(baseAttrs.gk
       ? {
           gk: {
@@ -2012,10 +2033,7 @@ export function evaluateHomegrownYouthMatchExp(params: {
   seasonNumber?: number;
   midSeasonRound?: number;
   /** v12.14.0: Assigned role/focal key sub-stats per player for role-guided youth OVR growth */
-  roleKeyStatsByPlayerId?: Record<
-    string,
-    readonly ('sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy')[]
-  >;
+  roleKeyStatsByPlayerId?: Record<string, readonly RoleGrowableStatKey[]>;
 }): {
   starters: (Player | null)[];
   bench: (Player | null)[];
