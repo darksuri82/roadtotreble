@@ -540,8 +540,9 @@ describe('v12.32.0 contact realism and restarts', () => {
     expect(tryBeginOpenPlayRestart(ck, false)).toBe(true);
     expect(ck.restart?.kind).toBe('corner_kick');
     expect(ck.restart?.teamIsHome).toBe(true);
-    expect(ck.restart?.spotX).toBeCloseTo(0.982, 5);
-    expect(ck.restart?.spotY).toBeCloseTo(0.964, 5);
+    // v12.38.0: the ball is placed on the corner arc (outside the 0.992 line), not inside the pitch
+    expect(ck.restart?.spotX).toBeCloseTo(0.996, 5);
+    expect(ck.restart?.spotY).toBeCloseTo(0.992, 5);
     expect(ck.cornerCooldown).toBe(CORNER_SHOWCASE_COOLDOWN_SEC);
     expect(ck.stats.openPlayCorners).toBe(1);
     ticks = 0;

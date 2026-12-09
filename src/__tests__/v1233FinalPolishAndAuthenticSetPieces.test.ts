@@ -488,7 +488,8 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(tryBeginOpenPlayRestart(sim, false)).toBe(true);
     expect(sim.restart?.kind).toBe('corner_kick');
     expect(sim.restart?.teamIsHome).toBe(true);
-    expect(sim.restart?.spotY).toBeCloseTo(0.036, 5);
+    // v12.38.0: corner ball on the arc (y 0.008 / 0.992)
+    expect(sim.restart?.spotY).toBeCloseTo(0.008, 5);
     expect(sim.stats.inFlightLineExits).toBe(1);
 
     const side = makeSim('v1233-inflight-side');

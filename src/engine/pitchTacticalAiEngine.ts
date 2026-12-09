@@ -23,6 +23,10 @@ import {
   CONTACT_LUNGE_WINDOW_SEC,
   GK_DIVE_CONTACT_RADIUS,
   GK_DIVE_LUNGE_SPEED,
+  INTERCEPT_FOOT_RADIUS,
+  PASS_RECEPTION_RADIUS,
+  planPassFlight,
+  samplePassFlightAt,
   GOAL_POST_RADIUS,
   GOAL_POST_Y_MAX,
   GOAL_POST_Y_MIN,
@@ -790,8 +794,139 @@ export function triggerOpenPlayBoxAction(
 export const SIX_YARD_OWN_DEPTH = 0.085;
 export const SIX_YARD_HALF_WIDTH = 0.135;
 
-/** v12.32: a defender this close to an opponent pass still in flight steps into its lane. */
-export const PASS_LANE_STEP_IN_RADIUS = 0.11;
+/** v12.32: a defender this close to an opponent pass still in flight steps into its lane (v12.38: 0.11 -> 0.18). */
+export const PASS_LANE_STEP_IN_RADIUS = 0.18;
+/**
+ * v12.38 no spectating defenders: the step-in defender who is no further from the pass (its path or
+ * its destination) than the intended receiver plus this margin goes for it flat out, to cut it out on
+ * contact or to make it a 50:50 (never a magnet steal).
+ */
+export const PASS_LANE_STEP_IN_CLOSER_MARGIN = 0.03;
+export const PASS_LANE_STEP_IN_SPRINT_DEMAND = 1.0;
+export const PASS_LANE_STEP_IN_SPEED_BOOST = 1.05;
+/** A step-in defender who is further from the ball than the receiver only closes the lane at pace. */
+export const PASS_LANE_STEP_IN_COVER_SPRINT_DEMAND = 0.9;
+
+// ============================================================================
+// v12.38 Realistic through balls: length cap + time-based path interception
+// ============================================================================
+
+/** Open-play ground through ball: at most ~35m. A longer ball in behind is lofted (`long_switch`). */
+export const MAX_THROUGH_BALL_DIST = 0.34;
+/** Points along a pass (fraction of its length) checked for a defender who gets there before the ball. */
+export const PASS_PATH_SAMPLE_FRACTIONS = [0.25, 0.5, 0.75, 1.0] as const;
+/** A defender needs this long to read the pass before he can move onto its line. */
+export const PASS_PATH_DEFENDER_REACTION_SEC = 0.12;
+/** Full sprint (x1.10) at the step-in pace. */
+export const PASS_PATH_DEFENDER_SPEED_MULT = 1.1 * PASS_LANE_STEP_IN_SPEED_BOOST;
+/** Utility cost of a lane a defender can cut (scaled up by the passer's vision: high `pas` avoids it). */
+export const PASS_PATH_CUT_PENALTY = 0.55;
+/** v12.38 through-ball / ball-over-the-top utility bonus scale (was 1.0: through balls were ~16% of passes). */
+export const THROUGH_BALL_BONUS_SCALE = 0.5;
+
+export function resolveOpenPlayThroughBallFlight(dist: number): BallFlightType {
+  return dist > MAX_THROUGH_BALL_DIST ? 'long_switch' : 'through_ball';
+}
+
+export interface PassPathSample {
+  u: number;
+  x: number;
+  y: number;
+  z: number;
+  /** Seconds after the kick the ball reaches this point (rigid-body roll / flight of the real launch). */
+  ballTime: number;
+  /** Fastest opponent to this point (slot index, -1 when none) and his arrival time. */
+  defenderIdx: number;
+  defenderTime: number;
+  /** He is there first (and the ball is low enough for his foot), so the pass can be cut out here. */
+  cut: boolean;
+}
+
+export interface PassPathInterception {
+  samples: PassPathSample[];
+  /** First point along the pass a defender reaches before the ball (null = clean lane). */
+  cutU: number | null;
+  cutDefenderIdx: number;
+  /** Largest lead (ball time - defender time) any defender has on any sampled point (< 0 = clean). */
+  worstMargin: number;
+}
+
+/**
+ * v12.38 time-based lane check of a pass BEFORE it is played. At u = 0.25 / 0.50 / 0.75 / 1.0 of the
+ * pass the ball's arrival time comes from the same rigid-body launch `launchBallFlight` would really
+ * use (`planPassFlight`), each opponent's from his reaction + sprint to that point (foot reach
+ * included). A low ball the defender gets to first is cut; at the destination he must also beat the
+ * intended receiver (otherwise it is a 50:50, not a cut).
+ */
+export function evaluatePassPathInterception(params: {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  flightType: BallFlightType;
+  speedOverride?: number;
+  maxArcZ?: number;
+  defenders: readonly PlayerAgentState[];
+  receiver?: Pick<PlayerAgentState, 'x' | 'y' | 'profile'> | null;
+}): PassPathInterception {
+  const plan = planPassFlight({
+    fromX: params.fromX,
+    fromY: params.fromY,
+    toX: params.toX,
+    toY: params.toY,
+    flightType: params.flightType,
+    speedOverride: params.speedOverride,
+    maxArcZ: params.maxArcZ,
+  });
+  const recv = params.receiver ?? null;
+  const samples: PassPathSample[] = [];
+  let cutU: number | null = null;
+  let cutDefenderIdx = -1;
+  let worstMargin = -9;
+  for (const u of PASS_PATH_SAMPLE_FRACTIONS) {
+    const pt = samplePassFlightAt(plan, u);
+    let bestIdx = -1;
+    let bestTime = 99;
+    for (let i = 0; i < params.defenders.length; i += 1) {
+      const d = params.defenders[i];
+      const reach = i === 0 ? GK_DIVE_CONTACT_RADIUS : INTERCEPT_FOOT_RADIUS;
+      const gap = Math.max(0, Math.hypot(pt.x - d.x, pt.y - d.y) - reach);
+      // A man already standing in the lane needs no reaction time: the ball runs into him
+      const t =
+        PASS_PATH_DEFENDER_REACTION_SEC * clamp(gap / 0.03, 0, 1) +
+        gap / Math.max(0.04, d.profile.baseMaxSpeed * PASS_PATH_DEFENDER_SPEED_MULT);
+      if (t < bestTime) {
+        bestTime = t;
+        bestIdx = i;
+      }
+    }
+    const lowEnough = pt.z <= INTERCEPT_MAX_Z;
+    let beatsReceiver = true;
+    if (u >= 1 && recv) {
+      const rGap = Math.max(0, Math.hypot(pt.x - recv.x, pt.y - recv.y) - PASS_RECEPTION_RADIUS);
+      const recvTime = rGap / Math.max(0.04, recv.profile.baseMaxSpeed * 1.1);
+      beatsReceiver = bestTime < recvTime;
+    }
+    const margin = pt.t - bestTime;
+    const cut = bestIdx >= 0 && lowEnough && margin > 0 && beatsReceiver;
+    if (lowEnough && margin > worstMargin) worstMargin = margin;
+    if (cut && cutU === null) {
+      cutU = u;
+      cutDefenderIdx = bestIdx;
+    }
+    samples.push({
+      u,
+      x: pt.x,
+      y: pt.y,
+      z: pt.z,
+      ballTime: pt.t,
+      defenderIdx: bestIdx,
+      defenderTime: bestTime,
+      cut,
+    });
+  }
+  return { samples, cutU, cutDefenderIdx, worstMargin };
+}
 
 /** An outfield defender this close to the shot line (between ball and goal) throws his body at it. */
 export const OPEN_PLAY_SHOT_LINE_BLOCK_RADIUS = 0.042;
@@ -1609,7 +1744,10 @@ export function executeCarrierUtilityDecision(
       state.tacticalLabelTeamIsHome = isHome;
       launchBallFlight({
         state,
-        flightType: 'through_ball',
+        // v12.38: a return ball longer than ~35m is lofted over the top, never rolled
+        flightType: resolveOpenPlayThroughBallFlight(
+          Math.hypot(leadX - state.ball.x, leadY - state.ball.y),
+        ),
         fromX: carrier.x,
         fromY: carrier.y,
         toX: leadX,
@@ -1655,16 +1793,22 @@ export function executeCarrierUtilityDecision(
     state.tacticalLabel = '하프스페이스 침투';
     state.tacticalLabelTeamIsHome = isHome;
     state.stats.passesAttempted += 1;
-    state.stats.passPatternCountsById.through_ball_lead += 1;
-    state.stats.throughBallsAttempted += 1;
-    if (runner.vx * dir > THROUGH_BALL_MIN_RUN_SPEED) state.stats.throughBallsToLiveRuns += 1;
+    // v12.38: only a rolled ball (<= MAX_THROUGH_BALL_DIST) is a through ball; a longer one is lofted
+    const releaseFlight = resolveOpenPlayThroughBallFlight(
+      Math.hypot(leadX - state.ball.x, leadY - state.ball.y),
+    );
+    if (releaseFlight === 'through_ball') {
+      state.stats.passPatternCountsById.through_ball_lead += 1;
+      state.stats.throughBallsAttempted += 1;
+      if (runner.vx * dir > THROUGH_BALL_MIN_RUN_SPEED) state.stats.throughBallsToLiveRuns += 1;
+    }
     recordProgressivePassXt(state, isHome, carrier.x, carrier.y, leadX, leadY);
     state.lastPasserIsHome = isHome;
     state.lastPasserIdx = carrierIdx;
 
     launchBallFlight({
       state,
-      flightType: 'through_ball',
+      flightType: releaseFlight,
       fromX: carrier.x,
       fromY: carrier.y,
       toX: leadX,
@@ -1674,8 +1818,8 @@ export function executeCarrierUtilityDecision(
       passerIsHome: isHome,
       passerIdx: carrierIdx,
       speedOverride: 0.45 + ((carrier.profile.attrs.pas - 75) / 100) * 0.12,
-      arcColor: '#34d399',
-      passPattern: 'through_ball_lead',
+      arcColor: releaseFlight === 'through_ball' ? '#34d399' : '#38bdf8',
+      passPattern: releaseFlight === 'through_ball' ? 'through_ball_lead' : null,
     });
     return;
   }
@@ -2186,6 +2330,8 @@ export function executeCarrierUtilityDecision(
     // Through ball: only to a runner who has ALREADY set off, into a lane that is open, and only when
     // he gets to the ball no later than the nearest defender
     let isThrough = false;
+    // v12.38: a ball in behind longer than MAX_THROUGH_BALL_DIST (~35m) is lofted over the top
+    let isOverTop = false;
     if (
       forwardDelta > 0.12 &&
       mateDepth > 0.54 &&
@@ -2197,12 +2343,14 @@ export function executeCarrierUtilityDecision(
     ) {
       const tdx = clamp(mate.x + mate.vx * 0.44 + dir * 0.035, 0.05, 0.95);
       const tdy = clamp(mate.y + mate.vy * 0.44, 0.05, 0.95);
+      const lofted =
+        resolveOpenPlayThroughBallFlight(Math.hypot(tdx - carrier.x, tdy - carrier.y)) === 'long_switch';
       const lane = evaluatePassLaneSafety(
         { x: carrier.x, y: carrier.y },
         { x: tdx, y: tdy },
         defenders,
         defDoctrine,
-        false,
+        lofted,
       );
       const runTime = Math.hypot(tdx - mate.x, tdy - mate.y) / Math.max(0.08, mate.profile.baseMaxSpeed);
       let defTime = 9;
@@ -2213,23 +2361,38 @@ export function executeCarrierUtilityDecision(
           Math.hypot(tdx - dd.x, tdy - dd.y) / Math.max(0.08, dd.profile.baseMaxSpeed),
         );
       }
-      isThrough =
-        lane >= THROUGH_BALL_MIN_LANE_SAFETY && defTime - runTime >= THROUGH_BALL_MIN_ARRIVAL_MARGIN;
+      if (lane >= THROUGH_BALL_MIN_LANE_SAFETY && defTime - runTime >= THROUGH_BALL_MIN_ARRIVAL_MARGIN) {
+        // v12.38: nobody may get onto the rolling ball (or its landing spot) before it on the real launch
+        const runPath = evaluatePassPathInterception({
+          fromX: carrier.x,
+          fromY: carrier.y,
+          toX: tdx,
+          toY: tdy,
+          flightType: lofted ? 'long_switch' : 'through_ball',
+          defenders,
+          receiver: mate,
+        });
+        if (runPath.cutU === null) {
+          if (lofted) isOverTop = true;
+          else isThrough = true;
+        }
+      }
     }
     const isRecycle = forwardDelta <= 0.025 && !isCutback && !isBoxCross;
+    const isRunInBehind = isThrough || isOverTop;
 
     const flightType: BallFlightType = isBoxCross
       ? 'cross'
-      : isSwitch
+      : isSwitch || isOverTop
         ? 'long_switch'
         : isThrough
           ? 'through_ball'
           : 'ground_pass';
 
-    const leadScale = isThrough ? 0.44 : isBoxCross ? 0.28 : 0.16;
-    let rawLeadDx = mate.vx * leadScale + (isThrough ? dir * 0.035 : 0);
+    const leadScale = isRunInBehind ? 0.44 : isBoxCross ? 0.28 : 0.16;
+    let rawLeadDx = mate.vx * leadScale + (isRunInBehind ? dir * 0.035 : 0);
     let rawLeadDy = mate.vy * leadScale;
-    if (!isThrough) {
+    if (!isRunInBehind) {
       const leadMag = Math.hypot(rawLeadDx, rawLeadDy);
       if (leadMag > 0.065) {
         const leadCapScale = 0.065 / leadMag;
@@ -2258,11 +2421,22 @@ export function executeCarrierUtilityDecision(
       { x: destX, y: destY },
       defenders,
       defDoctrine,
-      isSwitch || isBoxCross,
+      isSwitch || isBoxCross || isOverTop,
     );
     if (forwardDelta > 0.06 && laneSafety > maxForwardSafety) {
       maxForwardSafety = laneSafety;
     }
+    // v12.38 time-based lane check on the real launch: a defender who gets to a point of the pass
+    // before the ball can cut it out there. A passer with vision (`pas`) reads it and looks elsewhere.
+    const pathCheck = evaluatePassPathInterception({
+      fromX: carrier.x,
+      fromY: carrier.y,
+      toX: destX,
+      toY: destY,
+      flightType,
+      defenders,
+      receiver: mate,
+    });
 
     const spaceFree = evaluateSpotClearance({ x: destX, y: destY }, defenders);
     const synergyLink = carrier.profile.synergyWithSlot[i];
@@ -2289,7 +2463,7 @@ export function executeCarrierUtilityDecision(
     const isRondoTriangle =
       !isSwitch &&
       !isBoxCross &&
-      !isThrough &&
+      !isRunInBehind &&
       !inBoxZone &&
       dist <= 0.28 &&
       laneSafety > 0.44 &&
@@ -2368,7 +2542,7 @@ export function executeCarrierUtilityDecision(
       utility += atkDoctrine.thirdManFreq * 0.22 + (synBonus > 0 ? 0.10 : 0);
     }
     if (wasPausaActive && isThrough) {
-      utility += 0.65;
+      utility += 0.4;
     }
 
     if (forwardDelta > 0.03) {
@@ -2386,13 +2560,15 @@ export function executeCarrierUtilityDecision(
       if (forwardDelta >= 0.08 || deltaXT >= 0.008) {
         utility += stallPressure * 0.48;
       }
-      if (isThrough) {
+      if (isRunInBehind) {
+        // v12.38: a ball in behind is a real option, not the default (realistic share of passes)
         utility +=
-          pasNorm * 0.32 +
-          atkDoctrine.counterSprintUrgency * 0.26 +
-          mate.profile.runBehindBias * 0.24 +
-          urgency * 0.55 +
-          stallPressure * 0.38;
+          THROUGH_BALL_BONUS_SCALE *
+          (pasNorm * 0.32 +
+            atkDoctrine.counterSprintUrgency * 0.26 +
+            mate.profile.runBehindBias * 0.24 +
+            urgency * 0.55 +
+            stallPressure * 0.38);
       }
       if (mateDepth >= 0.76) {
         utility += urgency * 0.45 + stallPressure * 0.22;
@@ -2463,6 +2639,13 @@ export function executeCarrierUtilityDecision(
       if (mateDepth >= 0.45 && Math.abs(destY - 0.5) > 0.3) utility += protect * 0.22;
       if (isThrough && laneSafety >= 0.55) utility += protect * 0.34;
       if (mateDepth < 0.3 && Math.abs(destY - 0.5) < 0.2 && laneSafety < 0.7) utility -= protect * 0.3;
+    }
+
+    if (pathCheck.cutU !== null) {
+      // The lane is cut (a defender gets there first): the better the passer reads the game, the
+      // less he plays it. A cut at the destination only is a 50:50 on arrival, so it costs less.
+      utility -=
+        PASS_PATH_CUT_PENALTY * (0.35 + pasNorm * 1.25) * (pathCheck.cutU < 1 ? 1 : 0.6);
     }
 
     utility += (nextSimRng(state) - 0.5) * 0.14;
@@ -2708,6 +2891,83 @@ export function executeCarrierUtilityDecision(
 // Expanded 22-Player Off-Ball Positioning & Pressing AI
 // ============================================================================
 
+/**
+ * v12.32 pass-lane step-in: ONE defender of `isHome` near an opponent pass still in flight attacks the
+ * point of its path he can reach first (the contact itself is resolved by the ball physics, never a
+ * magnet). v12.38: radius 0.11 -> 0.18, and a defender who is no further from the pass (its path or
+ * its destination) than the intended receiver + 0.03 goes for it flat out (`aggressive`): to the lane,
+ * or to the destination for a 50:50. Nobody watches a pass go by.
+ */
+export function resolvePassLaneStepIn(
+  state: PitchSimState,
+  isHome: boolean,
+): { idx: number; point: SimVec2; aggressive: boolean } | null {
+  const b = state.ball;
+  if (
+    state.director ||
+    state.restart ||
+    b.ownerIdx !== null ||
+    b.flightProgress >= INTERCEPT_MAX_PROGRESS ||
+    b.flightType === 'shot' ||
+    b.flightType === 'loose' ||
+    b.lastTouchTeamIsHome !== !isHome ||
+    b.passTargetTeamIsHome !== !isHome
+  ) {
+    return null;
+  }
+  const agents = isHome ? state.homeAgents : state.awayAgents;
+  const oppAgents = isHome ? state.awayAgents : state.homeAgents;
+  const pNow = b.flightProgress;
+  const receiver = b.passTargetIdx !== null ? oppAgents[b.passTargetIdx] : undefined;
+  const atkDist = receiver ? Math.hypot(b.destX - receiver.x, b.destY - receiver.y) : 9;
+  let bestReach = 999;
+  let bestClosest = 9;
+  let best: { idx: number; point: SimVec2; aggressive: boolean } | null = null;
+  for (let i = 1; i < agents.length; i += 1) {
+    const a = agents[i];
+    const runSpeed = Math.max(0.08, a.profile.baseMaxSpeed) * PASS_PATH_DEFENDER_SPEED_MULT;
+    let myReach = 999;
+    let myNear = 9;
+    let myPoint: SimVec2 | null = null;
+    let nearPoint: SimVec2 | null = null;
+    for (let k = 1; k <= 6; k += 1) {
+      const u = pNow + ((INTERCEPT_MAX_PROGRESS - pNow) * k) / 6;
+      if (u < INTERCEPT_MIN_PROGRESS) continue;
+      const pt = predictFlightPoint(b, u);
+      if (pt.z > INTERCEPT_MAX_Z) continue;
+      const d = Math.hypot(pt.x - a.x, pt.y - a.y);
+      if (d > PASS_LANE_STEP_IN_RADIUS) continue;
+      if (d < myNear) {
+        myNear = d;
+        nearPoint = { x: pt.x, y: pt.y };
+      }
+      const ballTime = (u - pNow) * b.flightDuration;
+      const reachTime = d / runSpeed;
+      if (reachTime <= ballTime + 0.05 && reachTime < myReach) {
+        myReach = reachTime;
+        myPoint = { x: pt.x, y: pt.y };
+      }
+    }
+    const dDest = Math.hypot(b.destX - a.x, b.destY - a.y);
+    const closest = Math.min(myNear, dDest);
+    if (closest > PASS_LANE_STEP_IN_RADIUS) continue;
+    const aggressive = closest < atkDist + PASS_LANE_STEP_IN_CLOSER_MARGIN;
+    // Only the destination is in range and the receiver is nearer: nothing to step into
+    if (!nearPoint && !aggressive) continue;
+    // Prefer a point he can get to before the ball; otherwise whoever is nearest the pass
+    const score = myPoint ? myReach : 10 + closest;
+    if (score < bestReach || (score === bestReach && closest < bestClosest)) {
+      bestReach = score;
+      bestClosest = closest;
+      const point =
+        myPoint ??
+        (aggressive && dDest <= myNear ? { x: b.destX, y: b.destY } : nearPoint ?? { x: b.destX, y: b.destY });
+      best = { idx: i, point, aggressive };
+    }
+  }
+  return best;
+}
+
 export function updateTeamAgentsTactical(params: {
   state: PitchSimState;
   isHome: boolean;
@@ -2795,49 +3055,11 @@ export function updateTeamAgentsTactical(params: {
     }
   }
 
-  // v12.32 pass-lane step-in: ONE defender within 0.11 of an opponent pass still in flight attacks the
-  // point of its path he can reach first (the contact itself is resolved by the ball physics)
-  let stepInIdx = -1;
-  let stepInPoint: SimVec2 | null = null;
-  {
-    const b = state.ball;
-    if (
-      !state.director &&
-      !state.restart &&
-      b.ownerIdx === null &&
-      b.flightProgress < INTERCEPT_MAX_PROGRESS &&
-      b.flightType !== 'shot' &&
-      b.flightType !== 'loose' &&
-      b.lastTouchTeamIsHome === !isHome &&
-      b.passTargetTeamIsHome === !isHome
-    ) {
-      const pNow = b.flightProgress;
-      let bestNear = PASS_LANE_STEP_IN_RADIUS;
-      let bestReach = 999;
-      for (let i = 1; i < 11; i += 1) {
-        const a = agents[i];
-        const runSpeed = Math.max(0.08, a.profile.baseMaxSpeed) * 1.15;
-        for (let k = 1; k <= 6; k += 1) {
-          const u = pNow + ((INTERCEPT_MAX_PROGRESS - pNow) * k) / 6;
-          if (u < INTERCEPT_MIN_PROGRESS) continue;
-          const pt = predictFlightPoint(b, u);
-          if (pt.z > INTERCEPT_MAX_Z) continue;
-          const d = Math.hypot(pt.x - a.x, pt.y - a.y);
-          if (d > PASS_LANE_STEP_IN_RADIUS) continue;
-          const ballTime = (u - pNow) * b.flightDuration;
-          const reachTime = d / runSpeed;
-          // Prefer a point he can get to before the ball; otherwise the nearest point of the lane
-          const score = reachTime <= ballTime + 0.05 ? reachTime : 10 + d;
-          if (score < bestReach || (score === bestReach && d < bestNear)) {
-            bestReach = score;
-            bestNear = d;
-            stepInIdx = i;
-            stepInPoint = { x: pt.x, y: pt.y };
-          }
-        }
-      }
-    }
-  }
+  // v12.32 pass-lane step-in (v12.38: 0.18 radius, flat out when no further than the receiver)
+  const stepIn = resolvePassLaneStepIn(state, isHome);
+  const stepInIdx = stepIn ? stepIn.idx : -1;
+  const stepInPoint: SimVec2 | null = stepIn ? stepIn.point : null;
+  const stepInAggressive = stepIn ? stepIn.aggressive : false;
 
   // v12.32 6-yard box: keeper + at most 2 (3 with the ball in the 6-yard box) outfielders inside it;
   // everyone else holds the penalty-spot band or the far-post / arc band instead of piling onto the line
@@ -3392,7 +3614,9 @@ export function updateTeamAgentsTactical(params: {
         agent,
         targetX: stepInPoint.x,
         targetY: stepInPoint.y,
-        sprintDemand: 1.0,
+        sprintDemand: stepInAggressive
+          ? PASS_LANE_STEP_IN_SPRINT_DEMAND
+          : PASS_LANE_STEP_IN_COVER_SPRINT_DEMAND,
         teammates: agents,
         opponents: oppAgents,
         jockeyBallPos: { x: state.ball.x, y: state.ball.y },
@@ -3400,7 +3624,7 @@ export function updateTeamAgentsTactical(params: {
         dt: effDt,
         skipSeparation: true,
         noArriveSlowdown: true,
-        speedBoost: 1.15,
+        speedBoost: stepInAggressive ? PASS_LANE_STEP_IN_SPEED_BOOST : 1.0,
         isDefendingTeam: true,
       });
       continue;
