@@ -309,6 +309,8 @@ export const PHANTOM_TOUCH_LATERAL = 0.022;
 export const NUTMEG_THROUGH_DEPTH = 0.068;
 export const SOMBRERO_PEAK_Z = 0.85;
 export const STEPOVER_KNOCK_ON = 0.055;
+/** v12.38: share of the exit burst that still shows the move's own skill_* body before the sprint. */
+export const SKILL_BODY_EXIT_HOLD = 0.35;
 /** v12.34 a beaten defender bites for ~2 steps the wrong way, then skids to a stop. */
 export const WRONG_FOOTED_TIMER_SEC = 0.78;
 export const WRONG_FOOTED_BRAKE_AT = 0.36;
@@ -395,7 +397,12 @@ export function setAgentPose(
     pose === 'slide_tackle' ||
     pose === 'skill_feint' ||
     pose === 'throw_in' ||
-    pose === 'volley_kick'
+    pose === 'volley_kick' ||
+    pose === 'skill_elastico' ||
+    pose === 'skill_croqueta' ||
+    pose === 'skill_cruyff' ||
+    pose === 'skill_nutmeg' ||
+    pose === 'skill_sombrero'
   ) {
     // Restart one-shot strips only when the action actually changes (re-asserting a pose keeps its timeline)
     if (poseChanged || pose === 'pass_kick' || pose === 'power_kick' || pose === 'volley_kick') {
@@ -738,7 +745,7 @@ export interface SkillMoveSpec {
   advanceX: number;
   lateralDelta: number;
   burstSpeedMult: number;
-  spritePose: PitchSpriteAction; // skill_spin | skill_feint | skill_stepover
+  spritePose: PitchSpriteAction; // v12.38: one dedicated skill_* body per move (1:1)
   fxCue: PitchFxCueId;
   ballLiftZ: number;
   successBase: number;
@@ -786,7 +793,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     advanceX: 0.062,
     lateralDelta: 0.058,
     burstSpeedMult: 1.20,
-    spritePose: 'skill_feint',
+    spritePose: 'skill_croqueta',
     fxCue: 'feint_ghost',
     ballLiftZ: 0,
     successBase: 0.60,
@@ -809,7 +816,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     advanceX: 0.068,
     lateralDelta: 0.062,
     burstSpeedMult: 1.24,
-    spritePose: 'skill_feint',
+    spritePose: 'skill_elastico',
     fxCue: 'feint_ghost',
     ballLiftZ: 0,
     successBase: 0.62,
@@ -878,7 +885,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     advanceX: -0.012,
     lateralDelta: 0.062,
     burstSpeedMult: 1.16,
-    spritePose: 'skill_feint',
+    spritePose: 'skill_cruyff',
     fxCue: 'spin_dust',
     ballLiftZ: 0,
     successBase: 0.61,
@@ -901,7 +908,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     advanceX: 0.080,
     lateralDelta: 0.022,
     burstSpeedMult: 1.28,
-    spritePose: 'skill_feint',
+    spritePose: 'skill_nutmeg',
     fxCue: 'nutmeg_flash',
     ballLiftZ: 0,
     successBase: 0.54,
@@ -924,7 +931,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     advanceX: 0.074,
     lateralDelta: 0.024,
     burstSpeedMult: 1.18,
-    spritePose: 'skill_spin',
+    spritePose: 'skill_sombrero',
     fxCue: 'flick_arc',
     ballLiftZ: 0.85,
     successBase: 0.52,
@@ -1164,6 +1171,9 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   let ballTargetY = move.startY + Math.sin(baseHeading) * 0.015;
   let ballZ = 0;
   let poseForBeat: PitchSpriteAction = spec.spritePose;
+  // v12.38: every move plays its own dedicated 8f skill_* body (1:1) across setup + signature
+  // touch(es) and the first 35% of the exit burst, then hands over to the sprint
+  const exitBody = (): PitchSpriteAction => (s3 < SKILL_BODY_EXIT_HOLD ? spec.spritePose : 'sprint');
 
   // v12.33 authentic 3-beat choreographies (setup -> signature touch(es) -> exit burst).
   // `beatCue` drives the ball FX per beat; `headingOverride` lets a move face away from the path.
@@ -1215,12 +1225,12 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       const touch2 = smoothStep01((s2 - 0.5) / 0.35);
       ballTargetX = actorTargetX + dir * 0.012;
       ballTargetY = move.startY + lat * (PHANTOM_TOUCH_LATERAL * touch1 + PHANTOM_TOUCH_LATERAL * touch2);
-      poseForBeat = 'skill_feint';
+      poseForBeat = 'skill_croqueta';
       beatCue = s2 >= 0.5 ? 'feint_ghost' : 'none';
     } else {
       ballTargetX = actorTargetX + dir * (stage === 'exit' ? 0.018 : 0.014);
       ballTargetY = actorTargetY + (stage === 'exit' ? lat * 0.004 : 0);
-      poseForBeat = stage === 'exit' ? 'sprint' : 'dribble_run';
+      poseForBeat = stage === 'exit' ? exitBody() : 'skill_croqueta';
     }
   } else if (move.id === 'elastico') {
     // Outside of the foot pushes OUT (-lat * 0.036), then the same foot snaps it back IN (+lat * 0.052)
@@ -1230,6 +1240,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     if (stage === 'setup') {
       ballTargetX = actorTargetX + dir * 0.014;
       ballTargetY = actorTargetY - lat * 0.008 * s1;
+      poseForBeat = 'skill_elastico';
     } else if (stage === 'choreography') {
       if (s2 < 0.45) {
         const wOut = Math.sin((s2 / 0.45) * Math.PI * 0.5);
@@ -1242,11 +1253,11 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
         ballTargetY = actorTargetY + lat * lerp(-ELASTICO_OUT_LATERAL, ELASTICO_IN_LATERAL, wIn);
         beatCue = 'curve_ribbon';
       }
-      poseForBeat = 'skill_feint';
+      poseForBeat = 'skill_elastico';
     } else {
       ballTargetX = actorTargetX + dir * 0.020;
       ballTargetY = actorTargetY + lat * lerp(0.03, 0.005, s3);
-      poseForBeat = 'sprint';
+      poseForBeat = exitBody();
     }
   } else if (move.id === 'stepover_burst') {
     // Two full stepovers (6-frame strip twice) while the ball rolls, then a long knock-on (+0.055)
@@ -1272,18 +1283,18 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       actorTargetY = lerp(move.startY, move.endY, burstT);
       ballTargetX = actorTargetX + dir * lerp(STEPOVER_KNOCK_ON, 0.018, s3);
       ballTargetY = actorTargetY;
-      poseForBeat = 'sprint';
+      poseForBeat = exitBody();
     }
   } else if (move.id === 'cruyff_turn') {
-    // Beat 1 fake shot (power_kick wind-up) -> Beat 2 inside-heel chop behind the plant foot with a
-    // 180-degree facing flip (skill_feint, no 360 spin) -> Beat 3 burst away the other way
+    // Beat 1 fake shot (skill_cruyff dummy back-swing) -> Beat 2 inside-heel chop behind the plant foot
+    // with a 180-degree facing flip (skill_cruyff, no 360 spin) -> Beat 3 burst away the other way
     const chopHeading = Math.atan2(lat * CRUYFF_CHOP_LATERAL, -dir * CRUYFF_CHOP_BACK);
     if (stage === 'setup') {
       actorTargetX = move.startX + dir * 0.006 * s1;
       actorTargetY = move.startY;
       ballTargetX = actorTargetX + dir * 0.018 * s1;
       ballTargetY = actorTargetY;
-      poseForBeat = 'power_kick';
+      poseForBeat = 'skill_cruyff';
       headingOverride = fwdHeading;
     } else if (stage === 'choreography') {
       const tA = s2 * 0.3;
@@ -1292,7 +1303,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       const chop = smoothStep01(s2 / 0.5);
       ballTargetX = actorTargetX + dir * lerp(0.018, -CRUYFF_CHOP_BACK, chop);
       ballTargetY = actorTargetY + lat * CRUYFF_CHOP_LATERAL * chop;
-      poseForBeat = 'skill_feint';
+      poseForBeat = 'skill_cruyff';
       headingOverride = chop >= 0.5 ? chopHeading : fwdHeading;
       beatCue = chop >= 0.5 ? 'feint_ghost' : 'none';
     } else {
@@ -1301,7 +1312,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       actorTargetY = lerp(move.startY, move.endY, burstT);
       ballTargetX = actorTargetX + Math.cos(chopHeading) * 0.018;
       ballTargetY = actorTargetY + Math.sin(chopHeading) * 0.018;
-      poseForBeat = 'sprint';
+      poseForBeat = exitBody();
       headingOverride = chopHeading;
     }
   } else if (move.id === 'nutmeg_poke') {
@@ -1316,17 +1327,17 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     if (stage === 'setup') {
       ballTargetX = actorTargetX + dir * 0.015;
       ballTargetY = actorTargetY;
-      poseForBeat = 'dribble_run';
+      poseForBeat = 'skill_nutmeg';
     } else if (stage === 'choreography') {
       const throughT = Math.min(1, s2 * 1.18);
       ballTargetX = lerp(move.startX + dir * 0.015, defMidX + dir * NUTMEG_THROUGH_DEPTH, throughT);
       ballTargetY = lerp(move.startY, defMidY, throughT);
-      poseForBeat = 'skill_feint';
+      poseForBeat = 'skill_nutmeg';
       beatCue = 'nutmeg_flash';
     } else {
       ballTargetX = lerp(defMidX + dir * NUTMEG_THROUGH_DEPTH, move.endX + dir * 0.015, s3);
       ballTargetY = lerp(defMidY, move.endY, s3);
-      poseForBeat = 'sprint';
+      poseForBeat = exitBody();
     }
   } else if (move.id === 'sombrero_flick') {
     // Ball scooped over the defender's head (peak z 0.85) while the player runs round to meet it
@@ -1339,18 +1350,18 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       ballTargetX = actorTargetX + dir * 0.016;
       ballTargetY = actorTargetY;
       ballZ = s1 * 0.10;
-      poseForBeat = 'dribble_run';
+      poseForBeat = 'skill_sombrero';
     } else if (stage === 'choreography') {
       ballTargetX = lerp(move.startX + dir * 0.016, move.endX + dir * 0.014, s2);
       ballTargetY = lerp(move.startY, move.endY, s2);
       ballZ = Math.sin(s2 * Math.PI) * Math.max(SOMBRERO_PEAK_Z, spec.ballLiftZ);
-      poseForBeat = 'skill_spin';
+      poseForBeat = 'skill_sombrero';
       beatCue = 'flick_arc';
     } else {
       ballTargetX = actorTargetX + dir * 0.016;
       ballTargetY = actorTargetY;
       ballZ = (1 - s3) * 0.08;
-      poseForBeat = 'sprint';
+      poseForBeat = exitBody();
     }
   } else {
     // body_feint_drop: a deep shoulder drop and half-step toward the fake side, ball held still,
@@ -1371,7 +1382,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     } else {
       ballTargetX = actorTargetX + dir * 0.018;
       ballTargetY = actorTargetY + lat * lerp(0.020, 0.004, s3);
-      poseForBeat = 'sprint';
+      poseForBeat = exitBody();
     }
   }
 

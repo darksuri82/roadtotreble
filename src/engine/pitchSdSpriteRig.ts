@@ -2943,6 +2943,11 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     celebrate,
     throw_in: throwIn,
     volley_kick: volleyKick,
+    skill_elastico: feint,
+    skill_croqueta: feint,
+    skill_cruyff: feint,
+    skill_nutmeg: feint,
+    skill_sombrero: spinFrames(),
   };
 }
 

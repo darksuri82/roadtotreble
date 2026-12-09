@@ -139,6 +139,11 @@ const ACTION_TIMING: Readonly<
   celebrate: { loop: true, baseHz: 8.0, durationSec: 1.0 },
   throw_in: { loop: false, baseHz: 10.7, durationSec: 0.56 },
   volley_kick: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  skill_elastico: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  skill_croqueta: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  skill_cruyff: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  skill_nutmeg: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  skill_sombrero: { loop: false, baseHz: 14.2, durationSec: 0.56 },
 };
 
 const REFERENCE_HEAD = (() => {

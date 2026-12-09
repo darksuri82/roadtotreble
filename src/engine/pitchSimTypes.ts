@@ -201,6 +201,12 @@ export const PITCH_SPRITE_ACTIONS = [
   'celebrate',
   'throw_in',
   'volley_kick',
+  // v12.38 dedicated 8f bodies for the 5 skill moves that used to borrow spin / feint
+  'skill_elastico',
+  'skill_croqueta',
+  'skill_cruyff',
+  'skill_nutmeg',
+  'skill_sombrero',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 

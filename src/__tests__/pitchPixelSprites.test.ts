@@ -186,6 +186,11 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
       celebrate: 8,
       throw_in: 6,
       volley_kick: 8,
+      skill_elastico: 8,
+      skill_croqueta: 8,
+      skill_cruyff: 8,
+      skill_nutmeg: 8,
+      skill_sombrero: 8,
     };
 
     const seenIndices = new Set<number>();
