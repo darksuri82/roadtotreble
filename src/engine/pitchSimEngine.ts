@@ -201,6 +201,13 @@ export const CORNER_EARN_MIN_ACTOR_DEPTH = 0.84;
 export const CORNER_EARN_CARRIER_MIN_DEPTH = 0.62;
 /** v12.38 extra build time a corner earn gets (ball won back / run to the byline) before the fallback whistle. */
 export const CORNER_EARN_BUILD_EXTRA_SEC = 1.6;
+/** v12.39: extra build time while the actor still drives at the byline with the ball (>= this deep). */
+export const CORNER_EARN_DRIVE_GRACE_SEC = 1.4;
+export const CORNER_EARN_DRIVE_GRACE_MIN_DEPTH = 0.66;
+/** v12.39: the crosser's set touch at the byline keeps this share of his own pace on the ball. */
+export const CORNER_EARN_SET_TOUCH_KEEP = 0.5;
+/** v12.39: he starts shortening his touches this far before CORNER_EARN_MIN_ACTOR_DEPTH. */
+export const CORNER_EARN_SHORTEN_DEPTH = 0.08;
 export const CORNER_DEFLECT_BLOCK_RADIUS = 0.06;
 /** Wide of this (|y - 0.5|) the actor crosses, inside it he shoots. */
 export const CORNER_EARN_CROSS_MIN_WIDTH = 0.2;
@@ -810,6 +817,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       contactInterceptions: 0,
       contestedReceptions: 0,
       looseFromCarry: 0,
+      heavyFirstTouches: 0,
+      cleanTraps: 0,
       throwIns: 0,
       goalKicks: 0,
       openPlayCorners: 0,
@@ -2470,7 +2479,13 @@ function stepCornerEarnBuild(
     return;
   }
 
-  if (dirCue.stageTimer >= earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC + CORNER_EARN_BUILD_EXTRA_SEC) {
+  // v12.39: a winger still driving at the byline with the ball gets a short grace to strike it
+  const drivingGrace =
+    actorHasBall && actorDepth >= CORNER_EARN_DRIVE_GRACE_MIN_DEPTH ? CORNER_EARN_DRIVE_GRACE_SEC : 0;
+  if (
+    dirCue.stageTimer >=
+    earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC + CORNER_EARN_BUILD_EXTRA_SEC + drivingGrace
+  ) {
     // Referee had already blown for an earlier offence (rare: only after advantage ran out)
     beginEarnWhistle(state, dirCue, false);
   }
@@ -2609,11 +2624,31 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     const lookingUp =
       dirCue.pattern === 'corner_kick' &&
       getAttackDepth(isH, actor.x) >= CORNER_EARN_MIN_ACTOR_DEPTH;
+    // v12.39: nearing the byline he shortens his knock-ons (no full-pace touch over the line)
+    const nearingByline =
+      dirCue.pattern === 'corner_kick' &&
+      getAttackDepth(isH, actor.x) >= CORNER_EARN_MIN_ACTOR_DEPTH - CORNER_EARN_SHORTEN_DEPTH;
+    // v12.39: his last knock-on runs a stride ahead - looking up, he steps onto it, and once his foot
+    // reaches it he takes a set touch that takes the pace off it for the cross (a real touch)
+    const ballGap = Math.hypot(actor.x - ball.x, actor.y - ball.y);
+    const stepOntoBall = lookingUp && ballGap > GHOST_KICK_RADIUS * 0.6;
+    if (
+      lookingUp &&
+      ballGap <= GHOST_KICK_RADIUS * 0.8 &&
+      ball.z < 0.03 &&
+      ball.touchTimer >= 0.2 &&
+      Math.hypot(ball.vx, ball.vy) > Math.hypot(actor.vx, actor.vy) * 0.8
+    ) {
+      ball.vx = actor.vx * CORNER_EARN_SET_TOUCH_KEEP;
+      ball.vy = actor.vy * CORNER_EARN_SET_TOUCH_KEEP;
+      ball.touchTimer = 0;
+      recordBallTouch(ball, isH, actor.slotIndex);
+    }
     applyAgentSteering({
       agent: actor,
-      targetX: reached ? actor.x : zone.x,
-      targetY: reached ? actor.y : zone.y,
-      sprintDemand: lookingUp ? 0.55 : 1.0,
+      targetX: stepOntoBall ? ball.x : reached ? actor.x : zone.x,
+      targetY: stepOntoBall ? ball.y : reached ? actor.y : zone.y,
+      sprintDemand: lookingUp ? (stepOntoBall ? 0.42 : 0.3) : nearingByline ? 0.6 : 1.0,
       teammates: atkAgents,
       opponents: defAgents,
       jockeyBallPos: { x: ball.x, y: ball.y },
@@ -2621,7 +2656,7 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
       dt,
       skipSeparation: true,
       noArriveSlowdown: dirCue.pattern !== 'direct_free_kick' && !lookingUp,
-      speedBoost: lookingUp ? 1.0 : 1.22,
+      speedBoost: nearingByline ? 1.0 : 1.22,
       isCarrier: true,
     });
   } else if (ball.ownerTeamIsHome === !isH && ball.ownerIdx !== null) {

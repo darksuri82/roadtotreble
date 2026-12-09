@@ -326,8 +326,9 @@ describe('v12.35.0 the ball is a pure physical body', () => {
     expect(carry).not.toMatch(/owner\.(x|y)\s*[+-]?=/);
     expect(carry).toContain('DRIBBLE_CONTACT_REACH');
     expect(carry).toContain('DRIBBLE_LOOSE_RADIUS');
-    expect(DRIBBLE_CONTACT_REACH).toBe(0.018);
-    expect(DRIBBLE_LOOSE_RADIUS).toBe(0.038);
+    // v12.39.0: a real foot's reach (0.018 -> 0.026) and a little more room before it is lost
+    expect(DRIBBLE_CONTACT_REACH).toBe(0.026);
+    expect(DRIBBLE_LOOSE_RADIUS).toBe(0.044);
     const duelAt = pitchSkillBallPhysicsSrc.indexOf('function stepContestedBallDuel(');
     expect(duelAt).toBeGreaterThan(0);
     const duel = pitchSkillBallPhysicsSrc.slice(duelAt, duelAt + 7000);

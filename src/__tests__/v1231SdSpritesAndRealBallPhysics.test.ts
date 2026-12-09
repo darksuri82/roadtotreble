@@ -246,6 +246,8 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   skill_cruyff: 8,
   skill_nutmeg: 8,
   skill_sombrero: 8,
+  // v12.39 first-touch trap
+  receive_trap: 6,
 };
 
 // ----------------------------------------------------------------------------
@@ -263,7 +265,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -381,8 +383,9 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
   });
 
   it('7. dribble is touch-impulse: knock-ons at x1.18-1.28 of carrier speed, in rhythm, never teleporting around the body', () => {
-    expect(DRIBBLE_TOUCH_SPEED_MULT).toBeGreaterThanOrEqual(1.18);
-    expect(SPRINT_KNOCK_ON_SPEED_MULT).toBeLessThanOrEqual(1.28);
+    // v12.39.0 2-beat dribble: x1.32 at a jog .. x1.44 flat out (was x1.18 .. x1.28)
+    expect(DRIBBLE_TOUCH_SPEED_MULT).toBeGreaterThanOrEqual(1.32);
+    expect(SPRINT_KNOCK_ON_SPEED_MULT).toBeLessThanOrEqual(1.44);
 
     const sim = makeTestSim('v1231-dribble-touch');
     const dt = 1 / 60;

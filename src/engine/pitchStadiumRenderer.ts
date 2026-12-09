@@ -19,6 +19,12 @@ export const STADIUM_TURF_STRIPE_COUNT = 16;
 export const STADIUM_LIGHT_ANGLE_DEG = 42;
 export const STADIUM_SHADOW_CAST_DX = 0.85;
 export const STADIUM_SHADOW_CAST_DY = 0.36;
+/** v12.39: at or below this height the ball rolls on the turf (bottom on the boot line, contact AO). */
+export const PITCH_BALL_GROUND_Z = 0.015;
+/** v12.39: above this height the ball's shadow separates and casts away from it. */
+export const PITCH_BALL_SHADOW_SPLIT_Z = 0.02;
+/** v12.39: dark contact occlusion right under a grounded ball (0px offset). */
+export const PITCH_BALL_CONTACT_AO = 'rgba(10, 18, 12, 0.48)';
 
 /**
  * v12.38 green run-off apron: real grass between the white lines and the perimeter (world px).
@@ -1109,6 +1115,19 @@ export function drawStadiumWorldShadows(
   // 3) 2.5D Height-Coupled Ball Contact AO + Z-Offset Directional Shadow
   const bp = proj.pitchToScreen(ball.nx, ball.ny);
   const bz = Math.max(0, ball.bz);
+  if (bz <= PITCH_BALL_SHADOW_SPLIT_Z) {
+    // v12.39 on the turf: a tight contact AO exactly under the ball's bottom pixel (0px offset), so the
+    // ball sits on the grass like the players' boots; between 0.015 and 0.02 it starts to soften
+    const t = bz <= PITCH_BALL_GROUND_Z ? 0 : (bz - PITCH_BALL_GROUND_Z) / (PITCH_BALL_SHADOW_SPLIT_Z - PITCH_BALL_GROUND_Z);
+    const aoRx = Math.max(2.5, Math.round((4.6 + t * 0.6) * proj.pixelScale));
+    const aoRy = Math.max(1.2, Math.round(aoRx * 0.34));
+    ctx.fillStyle = PITCH_BALL_CONTACT_AO;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(bp.x), Math.round(bp.y), aoRx, aoRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return;
+  }
   const shiftPx = bz * 26 * proj.pixelScale;
   const ballShadowX = Math.round(bp.x + shiftPx * STADIUM_SHADOW_CAST_DX);
   const ballShadowY = Math.round(

@@ -1020,12 +1020,13 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
     expect(chasing.backPasses / chasing.passes).toBeLessThan(control.backPasses / control.passes);
   });
 
-  it('11. open-play shots end as saves / blocks / wide / woodwork in a believable mix and never change the score', { timeout: 120000 }, () => {
+  it('11. open-play shots end as saves / blocks / wide / woodwork in a believable mix and never change the score', { timeout: 240000 }, () => {
     let saves = 0;
     let blocks = 0;
     let wides = 0;
     let woodwork = 0;
-    for (let s = 0; s < 90; s += 1) {
+    // v12.39.0: woodwork is a rare outcome (~5-8% of shots), so the mix is read over 180 halves
+    for (let s = 0; s < 180; s += 1) {
       const sim = makeSim(`v1237-shot-mix-${s}`);
       runUntilDone(sim);
       saves += sim.stats.openPlayShotSaves;
@@ -1257,8 +1258,8 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
   });
 
   it('A6. 25 actions x 186 frames stay 1-connected, grounded on footY 58 and ordered L < M < S', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(25);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(26);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
     const hairByTier: Record<PlayerHeightTier, (typeof PLAYER_HAIR_STYLE_IDS)[number]> = {
       S: 'spiky',
       M: 'long_flow',

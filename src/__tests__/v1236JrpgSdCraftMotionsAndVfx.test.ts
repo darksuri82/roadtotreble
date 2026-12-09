@@ -111,9 +111,9 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
     // v12.38.0: 20x19 head (was 18x15), 186 frames on a 64px cell (was 146 on 52px)
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(19);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
     expect(PITCH_SPRITE_STRIP_W).toBe(PITCH_SPRITE_FRAME_COUNT * SD_SPRITE_CELL);
-    expect(PITCH_SPRITE_STRIP_W).toBe(11904);
+    expect(PITCH_SPRITE_STRIP_W).toBe(12288);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     let eightCount = 0;
@@ -126,7 +126,8 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
     }
     // v12.38.0: +5 dedicated 8f skill bodies (13 -> 18 eight-frame actions)
     expect(eightCount).toBe(18);
-    expect(sixCount).toBe(7);
+    // v12.39.0: + the 6f receive_trap
+    expect(sixCount).toBe(8);
 
     for (const tier of ['S', 'M', 'L'] as const) {
       const hair: PlayerHairStyleId = tier === 'L' ? 'afro' : 'short_neat';

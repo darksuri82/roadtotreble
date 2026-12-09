@@ -208,11 +208,12 @@ describe('v12.35.0 bright-kit twin clash guard', () => {
 
 describe('v12.35.0 user-team marking', () => {
   it('3. the aura and double ring are sky-cyan (never emerald); opponents get only a thin dark ring', () => {
-    expect(USER_TEAM_FOOT_AURA_FILL).toBe('rgba(56, 189, 248, 0.30)');
+    // v12.39.0: aura 0.30 -> 0.40, ring 2.4 -> 2.8px (1.6 main + 1.2 core) over a dark rim
+    expect(USER_TEAM_FOOT_AURA_FILL).toBe('rgba(56, 189, 248, 0.40)');
     expect(USER_TEAM_FOOT_AURA_FILL).not.toContain('52, 211, 153');
     expect(USER_TEAM_RING_OUTER).toBe('#e0f2fe');
     expect(USER_TEAM_RING_INNER).toBe('#38bdf8');
-    expect(USER_TEAM_RING_WIDTH).toBe(2.4);
+    expect(USER_TEAM_RING_WIDTH).toBe(2.8);
     expect(USER_TEAM_RING_OUTER_WIDTH + USER_TEAM_RING_INNER_WIDTH).toBeCloseTo(USER_TEAM_RING_WIDTH, 6);
     expect(OPPONENT_FOOT_RING_COLOR).toBe('rgba(15, 23, 42, 0.35)');
     expect(OPPONENT_FOOT_RING_WIDTH).toBe(1);
@@ -223,7 +224,9 @@ describe('v12.35.0 user-team marking', () => {
     expect(mine.lineWidth).toBe(USER_TEAM_RING_WIDTH);
     expect(theirs.fill).toBeNull();
     expect(theirs.lineWidth).toBe(1);
-    expect(theirs.alpha).toBe(0.35);
+    // v12.39.0: the opponent ring is stroked at globalAlpha 0.5 (0.175 effective, <= 0.18)
+    expect(theirs.alpha).toBeCloseTo(0.175, 6);
+    expect(theirs.alpha).toBeLessThanOrEqual(0.18);
 
     // Whatever the shirt, the ring is sky - or gold when the shirt itself is sky / cyan
     const shirts = [
@@ -268,11 +271,14 @@ describe('v12.35.0 user-team marking', () => {
     const userStrokes = user.ops.filter((o) => o.op === 'stroke');
     expect(userFills.map((o) => o.style)).toContain(USER_TEAM_FOOT_AURA_FILL);
     expect(userFills.length).toBe(2); // ground glow + aura
-    expect(userStrokes.length).toBe(2);
-    expect(userStrokes[0].style).toBe('rgba(56, 189, 248, 0.96)');
-    expect(userStrokes[0].lineWidth).toBe(USER_TEAM_RING_INNER_WIDTH);
-    expect(userStrokes[1].style).toBe('rgba(224, 242, 254, 0.96)');
-    expect(userStrokes[1].lineWidth).toBe(USER_TEAM_RING_OUTER_WIDTH);
+    // v12.39.0: dark rim, then the bright 1.6px main + 1.2px pale core ring
+    expect(userStrokes.length).toBe(3);
+    expect(userStrokes[0].style).toBe('rgba(10, 15, 28, 0.85)');
+    expect(userStrokes[0].lineWidth).toBe(1.2);
+    expect(userStrokes[1].style).toBe('rgba(56, 189, 248, 0.96)');
+    expect(userStrokes[1].lineWidth).toBe(USER_TEAM_RING_INNER_WIDTH);
+    expect(userStrokes[2].style).toBe('rgba(224, 242, 254, 0.96)');
+    expect(userStrokes[2].lineWidth).toBe(USER_TEAM_RING_OUTER_WIDTH);
     for (const op of user.ops) {
       expect(op.style.includes('52, 211, 153')).toBe(false);
       expect(op.style.includes('220, 38, 38')).toBe(false); // never the kit colour
@@ -292,11 +298,13 @@ describe('v12.35.0 user-team marking', () => {
     expect(oppStrokes.length).toBe(1);
     expect(oppStrokes[0].style).toBe(OPPONENT_FOOT_RING_COLOR);
     expect(oppStrokes[0].lineWidth).toBe(1);
+    expect(0.35 * oppStrokes[0].alpha).toBeLessThanOrEqual(0.18);
   });
 
-  it('5. the carrier pointer is a 10x7 gold triangle with a bold navy outline, plus a hollow pass-target hint', () => {
-    expect(USER_CARRIER_POINTER_W).toBe(10);
-    expect(USER_CARRIER_POINTER_H).toBe(7);
+  it('5. the carrier pointer is a 12x8 gold triangle with a bold navy outline, plus a hollow pass-target hint', () => {
+    // v12.39.0: 10x7 -> 12x8
+    expect(USER_CARRIER_POINTER_W).toBe(12);
+    expect(USER_CARRIER_POINTER_H).toBe(8);
     expect(USER_CARRIER_POINTER_ROWS.length).toBe(USER_CARRIER_POINTER_H);
     expect(Math.max(...USER_CARRIER_POINTER_ROWS)).toBe(USER_CARRIER_POINTER_W);
     expect(USER_CARRIER_POINTER_ROWS[0]).toBe(USER_CARRIER_POINTER_W);

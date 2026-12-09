@@ -147,6 +147,7 @@ const ACTION_TIMING: Readonly<
   skill_cruyff: { loop: false, baseHz: 14.2, durationSec: 0.56 },
   skill_nutmeg: { loop: false, baseHz: 14.2, durationSec: 0.56 },
   skill_sombrero: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  receive_trap: { loop: false, baseHz: 22.0, durationSec: 0.27 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -155,18 +156,104 @@ const REFERENCE_HEAD = (() => {
   return { x: a.headCenter.x, y: a.headCenter.y + (SD_SPRITE_FOOT_Y - ground) };
 })();
 
-/** v12.35: width / height (sprite pixels) of the inverted triangle over the user's ball carrier. */
-export const USER_CARRIER_POINTER_W = 10;
-export const USER_CARRIER_POINTER_H = 7;
-/** v12.35: 10x7 pixel inverted triangle (row widths, top to tip). */
-export const USER_CARRIER_POINTER_ROWS: readonly number[] = [10, 10, 8, 6, 6, 4, 2];
+/** v12.39: width / height (sprite pixels) of the inverted triangle over the user's ball carrier. */
+export const USER_CARRIER_POINTER_W = 12;
+export const USER_CARRIER_POINTER_H = 8;
+/** v12.39: 12x8 pixel inverted triangle (row widths, top to tip). */
+export const USER_CARRIER_POINTER_ROWS: readonly number[] = [12, 12, 10, 8, 8, 6, 4, 2];
 /** v12.35: gold pointer fill; a yellow-ish user shirt takes the sky fill instead. */
 export const USER_CARRIER_POINTER_FILL = '#fde047';
 export const USER_CARRIER_POINTER_ALT_FILL = '#38bdf8';
+/** v12.39: white top sheen of the gold pointer (gold-white read on any turf). */
+export const USER_CARRIER_POINTER_SHEEN = 'rgba(255, 251, 235, 0.78)';
 export const USER_CARRIER_POINTER_OUTLINE = '#0f172a';
 export const USER_CARRIER_POINTER_OUTLINE_WIDTH = 1.5;
 /** v12.35: hollow 7x4 triangle (row widths) hinting the user-team receiver of a pass in flight. */
 export const USER_PASS_TARGET_HINT_ROWS: readonly number[] = [7, 5, 3, 1];
+/** v12.39: smaller static 9x6 white-rose triangle over the opponent's ball carrier. */
+export const OPPONENT_CARRIER_POINTER_W = 9;
+export const OPPONENT_CARRIER_POINTER_H = 6;
+export const OPPONENT_CARRIER_POINTER_ROWS: readonly number[] = [9, 9, 7, 5, 3, 1];
+export const OPPONENT_CARRIER_POINTER_FILL = '#ffffff';
+export const OPPONENT_CARRIER_POINTER_CORE = '#fb7185';
+/** v12.39: 5x3 micro pip (row widths) over the head of every non-carrier user-team player. */
+export const USER_TEAM_MICRO_PIP_W = 5;
+export const USER_TEAM_MICRO_PIP_H = 3;
+export const USER_TEAM_MICRO_PIP_ROWS: readonly number[] = [5, 3, 1];
+export const USER_TEAM_MICRO_PIP_OUTLINE = '#0f172a';
+/** Gap (sprite pixels) between the top of the hair and the pip's tip. */
+export const USER_TEAM_MICRO_PIP_HEAD_GAP = 4;
+
+/**
+ * v12.39: pixel inverted triangle with a 1-unit outline. `rows` are the row widths from the top
+ * edge to the tip; `tipY` is the screen y just below the tip row. Optional `core` paints the
+ * inner pixels (rows of width >= 3, inset by one unit) in a second colour.
+ */
+export function drawPixelInvertedTriangle(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  tipY: number,
+  unit: number,
+  rows: readonly number[],
+  fill: string,
+  outline: string,
+  outlineUnits: number,
+  core?: string,
+): void {
+  const cols = rows[0] ?? 0;
+  if (cols <= 0) return;
+  const u = Math.max(1, Math.round(unit));
+  const left = Math.round(centerX) - Math.floor((cols * u) / 2);
+  const top = Math.round(tipY) - rows.length * u;
+  const o = outlineUnits * u;
+  ctx.fillStyle = outline;
+  for (let r = 0; r < rows.length; r += 1) {
+    const w = rows[r];
+    const rowX = left + ((cols - w) / 2) * u;
+    ctx.fillRect(rowX - o, top + r * u - o, w * u + o * 2, u + o * 2);
+  }
+  ctx.fillStyle = fill;
+  for (let r = 0; r < rows.length; r += 1) {
+    const w = rows[r];
+    const rowX = left + ((cols - w) / 2) * u;
+    ctx.fillRect(rowX, top + r * u, w * u, u);
+  }
+  if (core) {
+    ctx.fillStyle = core;
+    for (let r = 1; r < rows.length; r += 1) {
+      const w = rows[r];
+      if (w < 3) continue;
+      const rowX = left + ((cols - w) / 2) * u;
+      ctx.fillRect(rowX + u, top + r * u, (w - 2) * u, u);
+    }
+  }
+}
+
+/**
+ * v12.39: 5x3 inverted micro pip (1px navy border) 4 sprite pixels above the head of each of the
+ * user's players that is not carrying the ball - the whole user XI reads at a glance.
+ */
+export function drawUserTeamMicroPip(
+  ctx: CanvasRenderingContext2D,
+  centerX: number,
+  headTopY: number,
+  unit: number,
+  fill: string,
+): void {
+  const u = Math.max(1, Math.round(unit));
+  ctx.save();
+  drawPixelInvertedTriangle(
+    ctx,
+    centerX,
+    Math.round(headTopY) - USER_TEAM_MICRO_PIP_HEAD_GAP * u,
+    u,
+    USER_TEAM_MICRO_PIP_ROWS,
+    fill,
+    USER_TEAM_MICRO_PIP_OUTLINE,
+    1,
+  );
+  ctx.restore();
+}
 
 /** v12.33: sprite-space Y of the top of the hair on the idle reference frame (pointer anchor). */
 export const PITCH_SPRITE_HEAD_TOP_Y = Math.round(REFERENCE_HEAD.y - SD_TIER_METRICS.M.headRy - 2.4);
@@ -1707,6 +1794,11 @@ export const PITCH_ACTION_KEYFRAME_FX: Readonly<
     { frame: 6, kind: 'puff_cloud', count: 4 },
     { frame: 6, kind: 'turf_spray', count: 3 },
   ],
+  // v12.39 first touch: a soft puff where the cushioning foot meets the ball, grass under the set
+  receive_trap: [
+    { frame: 1, kind: 'puff_cloud', count: 1, ahead: 0.007, sizeMult: 0.6 },
+    { frame: 3, kind: 'dust_burst', count: 2, ahead: 0.004 },
+  ],
   // shoulder contact spark on the deepest lean (once per duel)
   duel_clash: [
     { frame: 2, kind: 'duel_spark', count: 4, ahead: 0.006, z: 0.9, once: true },
@@ -2069,31 +2161,45 @@ export interface PitchFootIndicatorParams {
   readonly isUserTeam?: boolean;
 }
 
-/** v12.35: translucent sky-cyan aura painted under every player of the user's team. */
-export const USER_TEAM_FOOT_AURA_FILL = 'rgba(56, 189, 248, 0.30)';
+/** v12.39: translucent sky-cyan aura painted under every player of the user's team (0.30 -> 0.40). */
+export const USER_TEAM_FOOT_AURA_FILL = 'rgba(56, 189, 248, 0.40)';
 /** v12.35: faint wider ground glow under the user's players (drawn below the aura). */
 export const USER_TEAM_GROUND_GLOW_FILL = 'rgba(56, 189, 248, 0.12)';
-/** v12.35: double foot ring of the user's team (pale outer line over a sky inner line). */
+/** v12.35: double foot ring of the user's team (pale core line over a sky main line). */
 export const USER_TEAM_RING_OUTER = '#e0f2fe';
 export const USER_TEAM_RING_INNER = '#38bdf8';
-/** Total stroke of the double ring: 1.0px outer + 1.4px inner. */
-export const USER_TEAM_RING_WIDTH = 2.4;
-export const USER_TEAM_RING_OUTER_WIDTH = 1.0;
-export const USER_TEAM_RING_INNER_WIDTH = 1.4;
+/** v12.39: total stroke of the bright ring: 1.6px main + 1.2px pale core (2.4 -> 2.8). */
+export const USER_TEAM_RING_WIDTH = 2.8;
+export const USER_TEAM_RING_OUTER_WIDTH = 1.2;
+export const USER_TEAM_RING_INNER_WIDTH = 1.6;
+/** v12.39: dark rim just outside the bright ring so it separates from any grass stripe. */
+export const USER_TEAM_RING_DARK_RIM = 'rgba(10, 15, 28, 0.85)';
+export const USER_TEAM_RING_DARK_RIM_WIDTH = 1.2;
 /** v12.35: gold-white fallback pair for a user shirt that is itself sky / cyan. */
 export const USER_TEAM_RING_FALLBACK_INNER = '#fde047';
 export const USER_TEAM_RING_FALLBACK_OUTER = '#fffbeb';
-export const USER_TEAM_FALLBACK_AURA_FILL = 'rgba(253, 224, 71, 0.28)';
+export const USER_TEAM_FALLBACK_AURA_FILL = 'rgba(253, 224, 71, 0.38)';
 export const USER_TEAM_FALLBACK_GROUND_GLOW_FILL = 'rgba(253, 224, 71, 0.11)';
 /** Shirts closer than this to the sky ring colour take the gold-white fallback. */
 export const USER_TEAM_RING_SKY_CLASH_DISTANCE = 90;
 /** v12.35: opponents get no aura, only a very thin dark translucent ring. */
 export const OPPONENT_FOOT_RING_COLOR = 'rgba(15, 23, 42, 0.35)';
 export const OPPONENT_FOOT_RING_WIDTH = 1.0;
+/** v12.39: the opponent ring is stroked at this globalAlpha (0.35 x 0.5 = 0.175 effective). */
+export const OPPONENT_FOOT_RING_GLOBAL_ALPHA = 0.5;
+export const OPPONENT_FOOT_RING_EFFECTIVE_ALPHA = 0.35 * OPPONENT_FOOT_RING_GLOBAL_ALPHA;
+/** v12.39: pulsing carrier ring (both teams): rx x 1.48, 2.4px over a 1px dark rim. */
+export const CARRIER_RING_RADIUS_MULT = 1.48;
+export const CARRIER_RING_WIDTH = 2.4;
+export const CARRIER_RING_DARK_RIM = 'rgba(10, 15, 28, 0.85)';
+export const CARRIER_RING_DARK_RIM_WIDTH = 1;
+export const OPPONENT_CARRIER_RING_MAIN = '#ffffff';
+export const OPPONENT_CARRIER_RING_CORE = '#fb7185';
+export const CARRIER_DIRECTION_ARROW_OUTLINE = '#0f172a';
 
 /**
- * Foot ring for the user's team vs. the opponent. v12.35: user = 2.4px double ring over a
- * sky-cyan aura fill; opponent = thin 1.0px dark ring at 0.35 alpha and no fill.
+ * Foot ring for the user's team vs. the opponent. v12.39: user = 2.8px bright ring (over a dark
+ * rim) on a sky-cyan aura fill; opponent = thin 1.0px dark ring at 0.175 effective alpha.
  */
 export function resolveFootRingStroke(
   isUserTeam: boolean | undefined,
@@ -2103,9 +2209,27 @@ export function resolveFootRingStroke(
     return { alpha: 0.96, lineWidth: USER_TEAM_RING_WIDTH, fill: USER_TEAM_FOOT_AURA_FILL };
   }
   if (isUserTeam === false) {
-    return { alpha: 0.35, lineWidth: OPPONENT_FOOT_RING_WIDTH, fill: null };
+    return { alpha: OPPONENT_FOOT_RING_EFFECTIVE_ALPHA, lineWidth: OPPONENT_FOOT_RING_WIDTH, fill: null };
   }
   return { alpha: isCarrier ? 0.85 : 0.48, lineWidth: isCarrier ? 1.8 : 1.25, fill: null };
+}
+
+/**
+ * v12.39: colours of the carrier highlight. User carrier = gold (sky on a yellow shirt) main ring
+ * and arrow; opponent carrier = white ring with a rose core; neutral view = white with gold core.
+ */
+export function resolveCarrierHighlightColors(
+  isUserTeam: boolean | undefined,
+  teamColor: string,
+): { readonly main: string; readonly core: string | null; readonly arrow: string } {
+  if (isUserTeam === true) {
+    const gold = resolveUserCarrierPointerColor(teamColor);
+    return { main: gold, core: null, arrow: gold };
+  }
+  if (isUserTeam === false) {
+    return { main: OPPONENT_CARRIER_RING_MAIN, core: OPPONENT_CARRIER_RING_CORE, arrow: OPPONENT_CARRIER_RING_MAIN };
+  }
+  return { main: '#f8fafc', core: USER_CARRIER_POINTER_FILL, arrow: '#fef08a' };
 }
 
 /** v12.35: true when a shirt sits in the sky / cyan family the user ring itself uses. */
@@ -2197,7 +2321,8 @@ export function drawPitchFootIndicator(
 
   const ringStroke = resolveFootRingStroke(isUserTeam, isCarrier);
   if (isUserTeam === true) {
-    // v12.35: all 11 of the user's players - ground glow, sky aura, then a pale-over-sky double ring
+    // v12.39: all 11 of the user's players - ground glow, sky aura, a dark rim, then the bright
+    // 1.6px main + 1.2px pale core ring (2.8px) that reads on any grass stripe
     const mark = resolveUserTeamMarkPalette(teamColor);
     ctx.fillStyle = mark.glow;
     ctx.beginPath();
@@ -2207,23 +2332,32 @@ export function drawPitchFootIndicator(
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.fill();
+    const coreGrow = (USER_TEAM_RING_INNER_WIDTH + USER_TEAM_RING_OUTER_WIDTH) * 0.5;
+    const rimGrow = coreGrow + (USER_TEAM_RING_OUTER_WIDTH + USER_TEAM_RING_DARK_RIM_WIDTH) * 0.5;
+    ctx.strokeStyle = USER_TEAM_RING_DARK_RIM;
+    ctx.lineWidth = USER_TEAM_RING_DARK_RIM_WIDTH;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx + rimGrow, ry + rimGrow, 0, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.strokeStyle = hexToRgba(mark.inner, ringStroke.alpha);
     ctx.lineWidth = USER_TEAM_RING_INNER_WIDTH;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.stroke();
-    const outerGrow = (USER_TEAM_RING_INNER_WIDTH + USER_TEAM_RING_OUTER_WIDTH) * 0.5;
     ctx.strokeStyle = hexToRgba(mark.outer, ringStroke.alpha);
     ctx.lineWidth = USER_TEAM_RING_OUTER_WIDTH;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx + outerGrow, ry + outerGrow, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, rx + coreGrow, ry + coreGrow, 0, 0, Math.PI * 2);
     ctx.stroke();
   } else if (isUserTeam === false) {
+    // v12.39: the opponent ring steps back (0.175 effective alpha) so the user XI pops
+    ctx.globalAlpha = OPPONENT_FOOT_RING_GLOBAL_ALPHA;
     ctx.strokeStyle = OPPONENT_FOOT_RING_COLOR;
     ctx.lineWidth = OPPONENT_FOOT_RING_WIDTH;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.globalAlpha = 1;
   } else {
     ctx.strokeStyle = hexToRgba(isGk ? '#facc15' : teamColor, ringStroke.alpha);
     ctx.lineWidth = ringStroke.lineWidth;
@@ -2278,33 +2412,59 @@ export function drawPitchFootIndicator(
   }
 
   if (isCarrier) {
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.90)';
-    ctx.lineWidth = 1.4;
+    // v12.39: pulsing carrier ring for both teams (rx x 1.48, 2.4px over a 1px dark rim) and a
+    // navy-outlined direction arrow - who has the ball reads instantly at any zoom
+    const hl = resolveCarrierHighlightColors(isUserTeam, teamColor);
+    const pulse = 0.5 + 0.5 * Math.sin(pulsePhase * 6.0);
+    const ringMult = CARRIER_RING_RADIUS_MULT * (1 + pulse * 0.05);
+    const crx = rx * ringMult;
+    const cry = ry * ringMult;
+    const rimGrow = (CARRIER_RING_WIDTH + CARRIER_RING_DARK_RIM_WIDTH) * 0.5;
+    ctx.strokeStyle = CARRIER_RING_DARK_RIM;
+    ctx.lineWidth = CARRIER_RING_DARK_RIM_WIDTH;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, rx * 1.42, ry * 1.42, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, crx + rimGrow, cry + rimGrow, 0, 0, Math.PI * 2);
     ctx.stroke();
+    ctx.globalAlpha = 0.8 + pulse * 0.2;
+    ctx.strokeStyle = hl.main;
+    ctx.lineWidth = CARRIER_RING_WIDTH;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, crx, cry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    if (hl.core) {
+      ctx.strokeStyle = hl.core;
+      ctx.lineWidth = CARRIER_RING_WIDTH * 0.5;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, crx, cry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
 
     const dirX = Math.cos(facingAngle);
     const dirY = Math.sin(facingAngle);
-    const tipX = cx + dirX * (rx * 1.55);
-    const tipY = cy + dirY * (ry * 1.55);
+    const tipX = cx + dirX * (crx + rimGrow + 3.2);
+    const tipY = cy + dirY * (cry + rimGrow + 3.2);
     const perpX = -dirY;
     const perpY = dirX;
-    const chevLen = Math.max(3.5, rx * 0.36);
+    const chevLen = Math.max(4, rx * 0.4);
 
-    ctx.fillStyle = '#fef08a';
+    ctx.fillStyle = hl.arrow;
+    ctx.strokeStyle = CARRIER_DIRECTION_ARROW_OUTLINE;
+    ctx.lineWidth = 1;
+    ctx.lineJoin = 'round';
     ctx.beginPath();
     ctx.moveTo(tipX, tipY);
     ctx.lineTo(
-      tipX - dirX * chevLen + perpX * (chevLen * 0.55),
-      tipY - dirY * chevLen + perpY * (chevLen * 0.55),
+      tipX - dirX * chevLen + perpX * (chevLen * 0.6),
+      tipY - dirY * chevLen + perpY * (chevLen * 0.6),
     );
     ctx.lineTo(
-      tipX - dirX * chevLen - perpX * (chevLen * 0.55),
-      tipY - dirY * chevLen - perpY * (chevLen * 0.55),
+      tipX - dirX * chevLen - perpX * (chevLen * 0.6),
+      tipY - dirY * chevLen - perpY * (chevLen * 0.6),
     );
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
   }
 
   if (!isGk && staminaPct < 65) {
@@ -3671,6 +3831,14 @@ export function bakePixelBallFrameGrid(frameIndex: number): PixelGrid {
 
   g.applyOuterOutline(PITCH_BALL_OUTLINE);
   return g;
+}
+
+/**
+ * v12.39 screen px from the ball's ground point up to its sprite centre, so a ball on the turf sits
+ * with its bottom (outline) pixel on the boot line instead of being centred on it.
+ */
+export function resolvePixelBallRestLiftPx(pixelScale: number): number {
+  return Math.max(8, Math.round(PITCH_BALL_CELL_SIZE * pixelScale)) * 0.5;
 }
 
 /** v12.34 sprite scale of the ball at height `bz`: exactly 1.0 on the turf, up to 1.38x in the air. */

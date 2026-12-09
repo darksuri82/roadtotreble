@@ -3540,6 +3540,41 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     },
   ];
 
+  // v12.39 6f first-touch trap (side-on): the cushioning foot goes out to meet the ball, gives with
+  // it on contact (knee folds, sole back), sets it in front, then the body steps into the carry
+  const receiveTrap: SdPose[] = [
+    {
+      yaw: 24, headYaw: 40, headTilt: 16, pitch: -2, bob: 0, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 34, knee: 26, ab: 14, toe: 70 }, legL: { hip: -4, knee: 22, ab: 6 },
+      armR: { sh: 30, el: 28, ab: 44 }, armL: { sh: 36, el: 24, ab: 56 },
+    },
+    {
+      yaw: 24, headYaw: 40, headTilt: 20, pitch: -4, bob: -0.4, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 26, knee: 40, ab: 18, toe: 60 }, legL: { hip: -2, knee: 30, ab: 6 },
+      armR: { sh: 38, el: 22, ab: 58 }, armL: { sh: 44, el: 20, ab: 64 },
+    },
+    {
+      yaw: 24, headYaw: 42, headTilt: 20, pitch: 0, bob: -1.2, faceMood: 'determined', hairLag: { x: 0, y: 1 },
+      legR: { hip: 10, knee: 58, ab: 14, toe: 30 }, legL: { hip: 4, knee: 40, ab: 6 },
+      armR: { sh: 30, el: 26, ab: 54 }, armL: { sh: 34, el: 24, ab: 60 },
+    },
+    {
+      yaw: 24, headYaw: 46, headTilt: 14, pitch: 6, bob: -0.8, faceMood: 'confident', hairLag: { x: 0, y: 1 },
+      legR: { hip: 4, knee: 34, ab: 8 }, legL: { hip: 10, knee: 30, ab: 6 },
+      armR: { sh: 16, el: 32, ab: 36 }, armL: { sh: 20, el: 30, ab: 42 },
+    },
+    {
+      yaw: 24, headYaw: 50, headTilt: 8, pitch: 10, bob: -0.2, faceMood: 'confident', hairLag: { x: 1, y: 0 },
+      legR: { hip: -14, knee: 30, ab: 6 }, legL: { hip: 24, knee: 26, ab: 6 },
+      armR: { sh: 28, el: 36, ab: 24 }, armL: { sh: -16, el: 34, ab: 28 },
+    },
+    {
+      yaw: 24, headYaw: 52, headTilt: 4, pitch: 10, bob: -0.6, faceMood: 'confident',
+      legR: { hip: 18, knee: 24, ab: 6 }, legL: { hip: -12, knee: 30, ab: 6 },
+      armR: { sh: -14, el: 34, ab: 24 }, armL: { sh: 22, el: 32, ab: 26 },
+    },
+  ];
+
   return {
     idle,
     jog,
@@ -3566,6 +3601,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     skill_cruyff: cruyff,
     skill_nutmeg: nutmeg,
     skill_sombrero: sombrero,
+    receive_trap: receiveTrap,
   };
 }
 

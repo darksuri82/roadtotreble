@@ -217,6 +217,8 @@ export const PITCH_SPRITE_ACTIONS = [
   'skill_cruyff',
   'skill_nutmeg',
   'skill_sombrero',
+  // v12.39 6f first-touch trap: cushion foot out -> contact -> withdraw -> set -> step into the carry
+  'receive_trap',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -504,6 +506,8 @@ export interface PlayerAgentState {
   carrierPhase: CarrierDecisionPhase;
   carrierShieldTimer: number;
   carrierShieldTargetDur: number;
+  /** v12.39: set by the steering each call - the carrier is going to fetch his own ball first. */
+  fetchingOwnBall?: boolean;
   callForBallTimer: number;
   /** v12.39 pass-and-move: seconds left of the run into space a passer makes after his pass. */
   postPassMoveTimer?: number;
@@ -1037,6 +1041,10 @@ export interface PitchSimState {
     contactInterceptions: number;
     contestedReceptions: number;
     looseFromCarry: number;
+    /** v12.39: first touches that got away (fast ball + pressure + poor touch / tired legs). */
+    heavyFirstTouches: number;
+    /** v12.39: clean traps (ball absorbed and set in front of the receiver). */
+    cleanTraps: number;
     throwIns: number;
     goalKicks: number;
     openPlayCorners: number;

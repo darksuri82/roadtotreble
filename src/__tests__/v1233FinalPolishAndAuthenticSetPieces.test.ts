@@ -311,16 +311,18 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   });
 
   it('5. 25 actions / 186 frames: volley_kick is an 8-frame airborne strike and bobbing run frames stay grounded', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(25);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(26);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
     const volley = PITCH_SPRITE_ACTION_SPECS.volley_kick;
-    // v12.38.0: volley_kick (frames 138-145) is followed by the 5 new dedicated skill bodies,
-    // and skill_sombrero now closes the sheet
+    // v12.38.0: volley_kick (frames 138-145) is followed by the 5 new dedicated skill bodies;
+    // v12.39.0: the 6f receive_trap follows skill_sombrero and closes the sheet
     expect(volley.startFrame + volley.frameCount).toBe(146);
     expect(PITCH_SPRITE_ACTION_SPECS.skill_elastico.startFrame).toBe(volley.startFrame + volley.frameCount);
     const sombrero = PITCH_SPRITE_ACTION_SPECS.skill_sombrero;
-    expect(sombrero.startFrame + sombrero.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
+    const trap = PITCH_SPRITE_ACTION_SPECS.receive_trap;
+    expect(trap.startFrame).toBe(sombrero.startFrame + sombrero.frameCount);
+    expect(trap.startFrame + trap.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);
     // v12.38.0: the volley spring is a bob lift (up to +6px) instead of an airborne-flagged air lift
