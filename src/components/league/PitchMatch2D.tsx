@@ -16,12 +16,15 @@ import {
   resolveRestartBroadcastKind,
   resolveSetPiecePrepLabel,
   resolveSetPieceSprayArcPoints,
+  resolveSetPieceVisualPaceMult,
   resolveSetPieceWipeProgress,
   resolveThrowInLocalFrame,
   SET_PIECE_SPRAY_COLOR,
   THROW_IN_RELEASE_FRAME,
   type SetPieceBroadcastKind,
 } from '../../engine/pitchRestartEngine';
+import { resolveVarReviewTitle, VAR_VERDICT_AT_SEC } from '../../engine/pitchOffsideEngine';
+import { resolveBallFrontFootRenderPoint } from '../../engine/pitchSkillBallPhysics';
 import {
   bakePixelBallStrip,
   drawBakedPixelBall,
@@ -2101,8 +2104,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           }
           bctx.restore();
         } else if (dirCue.outcome === 'var_offside') {
-          if (t >= 0.25) {
-            if (varLinePxX !== null) {
+          if (t >= 0.12) {
+            if (varLinePxX !== null && !sim.varReview) {
               bctx.save();
               bctx.globalAlpha = fadeAlpha * 0.9;
               bctx.strokeStyle = '#ef4444';
@@ -2134,15 +2137,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             bctx.font = '800 11px system-ui, sans-serif';
             bctx.textAlign = 'center';
             bctx.textBaseline = 'middle';
+            const varTimer = sim.varReview?.timer ?? dirCue.stageTimer;
             bctx.fillText(
-              `VAR 판독 · ${teamShort} ${dirCue.event.minute}'`,
+              `${resolveVarReviewTitle(varTimer, true)} · ${teamShort} ${dirCue.event.minute}'`,
               viewW / 2,
               bTop + 16,
             );
-            bctx.fillStyle = '#fb7185';
+            bctx.fillStyle = varTimer >= VAR_VERDICT_AT_SEC ? '#fb7185' : '#cbd5e1';
             bctx.font = '800 12px system-ui, sans-serif';
             bctx.fillText(
-              `오프사이드 · ${dirCue.event.scorerName ?? teamShort} 득점 취소`,
+              varTimer >= VAR_VERDICT_AT_SEC
+                ? `${dirCue.event.scorerName ?? teamShort} 득점 취소`
+                : `${dirCue.event.scorerName ?? teamShort} 위치 확인`,
               viewW / 2,
               bTop + 36,
             );
@@ -2259,6 +2265,66 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ? 'free_kick'
             : null;
     };
+    // v12.42 VAR offside review: the frozen picture of the pass - the crimson line through the
+    // second-last defender (or the ball), the sky-blue line through the offender, a ring at each
+    // pair of feet. 4x shows only the ribbon.
+    const drawVarReviewOverlay = (
+      vctx: CanvasRenderingContext2D,
+      viewW: number,
+      viewH: number,
+      sim: PitchSimState,
+      proj: ReturnType<typeof computeCameraProjection>,
+      curSpeed: 1 | 2 | 4,
+    ) => {
+      const review = sim.varReview;
+      if (!review || curSpeed === 4) return;
+      const snap = review.snapshot;
+      const offX = snap.attackerX[review.offenderIdx];
+      const offY = snap.attackerY[review.offenderIdx];
+      if (offX === undefined || offY === undefined) return;
+      const appear = Math.min(1, review.timer / 0.25);
+      const fadeOut = Math.min(1, Math.max(0, (review.duration - review.timer) / 0.3));
+      const alpha = appear * fadeOut;
+      if (alpha <= 0.01) return;
+      vctx.save();
+      // Freeze-frame tint
+      vctx.globalAlpha = 0.22 * alpha;
+      vctx.fillStyle = 'rgb(8, 12, 22)';
+      vctx.fillRect(0, 0, viewW, viewH);
+      const drawLine = (x: number, color: string, width: number) => {
+        const top = proj.pitchToScreen(x, 0);
+        const bot = proj.pitchToScreen(x, 1);
+        vctx.globalAlpha = 0.92 * alpha;
+        vctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
+        vctx.lineWidth = width + 2;
+        vctx.beginPath();
+        vctx.moveTo(Math.round(top.x), top.y);
+        vctx.lineTo(Math.round(bot.x), bot.y);
+        vctx.stroke();
+        vctx.strokeStyle = color;
+        vctx.lineWidth = width;
+        vctx.beginPath();
+        vctx.moveTo(Math.round(top.x), top.y);
+        vctx.lineTo(Math.round(bot.x), bot.y);
+        vctx.stroke();
+      };
+      const ring = (x: number, y: number, color: string) => {
+        const p = proj.pitchToScreen(x, y);
+        const r = Math.max(5, 7 * proj.pixelScale);
+        vctx.globalAlpha = 0.95 * alpha;
+        vctx.strokeStyle = color;
+        vctx.lineWidth = 2;
+        vctx.beginPath();
+        vctx.ellipse(p.x, p.y, r, r * 0.45, 0, 0, Math.PI * 2);
+        vctx.stroke();
+      };
+      drawLine(snap.lineX, '#dc2626', 2);
+      if (review.timer >= 0.35) drawLine(offX, '#38bdf8', 2);
+      ring(snap.defenderLineX, snap.defenderY, '#dc2626');
+      if (review.timer >= 0.35) ring(offX, offY, '#38bdf8');
+      vctx.restore();
+    };
+
     const drawSetPieceWipe = (
       wctx: CanvasRenderingContext2D,
       viewW: number,
@@ -2294,13 +2360,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         wctx.closePath();
         wctx.fill();
       };
+      // v12.42 navy broadcast wipe with a 2px team-colour leading edge
       wctx.save();
-      wctx.globalAlpha = 0.5 * fade;
-      wctx.fillStyle = 'rgb(11, 16, 24)';
+      wctx.globalAlpha = 0.58 * fade;
+      wctx.fillStyle = 'rgb(14, 24, 46)';
       band(x0, bandW);
-      wctx.globalAlpha = 0.75 * fade;
+      wctx.globalAlpha = 0.85 * fade;
       wctx.fillStyle = teamIsHome ? homeColor : awayColor;
-      band(x0 + bandW, 5);
+      band(x0 + bandW, 2);
       wctx.restore();
     };
     const drawSetPiecePrepPill = (
@@ -2587,12 +2654,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       // All v12.36 hit-flash / bounce / shake effects live strictly on the render layer.
       let revealedThisFrame = false;
       if (isLiveRunning && !sim.completed) {
+        // v12.42: at 2x a dramatic dead ball is felt at ~1.35x (render-only, FIXED_DT untouched)
         const visualPaceMult =
-          isPixelBroadcastMode(curViewMode) &&
+          (isPixelBroadcastMode(curViewMode) &&
           curSpeed === 1 &&
           Boolean(sim.activeSkillMove || sim.director?.stage === 'shot_flight')
             ? 0.86
-            : 1.0;
+            : 1.0) * resolveSetPieceVisualPaceMult(sim, curSpeed);
         accumulatorRef.current += frameDelta * curSpeed * visualPaceMult;
         let safetySteps = 0;
         while (accumulatorRef.current >= FIXED_DT && !sim.completed && safetySteps < 20) {
@@ -3773,7 +3841,26 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           } else {
             // 2.5D Pixel Football + Style Comet Trail + Detached Ground Shadow
             // v12.39: the ball's bottom pixel rests on the boot line (its centre sits half a ball up)
-            const bp = proj.pitchToScreen(bx, by);
+            // v12.42: a carried ball is drawn on the carrier's front foot, never under / behind him
+            const footOwner =
+              sim.ball.ownerIdx !== null && sim.ball.ownerTeamIsHome !== null && !sim.activeSkillMove
+                ? (sim.ball.ownerTeamIsHome ? sim.homeAgents : sim.awayAgents)[sim.ball.ownerIdx] ?? null
+                : null;
+            const footBall = resolveBallFrontFootRenderPoint(
+              bx,
+              by,
+              bz,
+              footOwner
+                ? {
+                    x: lerp(footOwner.prevX, footOwner.x, alpha),
+                    y: lerp(footOwner.prevY, footOwner.y, alpha),
+                    vx: footOwner.vx,
+                    vy: footOwner.vy,
+                    facingAngle: footOwner.facingAngle,
+                  }
+                : null,
+            );
+            const bp = proj.pitchToScreen(footBall.x, footBall.y);
             const ballRestPx = resolvePixelBallRestLiftPx(proj.pixelScale);
             const liftPx = bz * 28 * proj.pixelScale + ballRestPx;
 
@@ -4099,6 +4186,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.fillRect(0, 0, width, height);
         }
 
+        drawVarReviewOverlay(ctx, width, height, sim, proj, curSpeed);
         drawSetPieceWipe(ctx, width, height, sim, homeFill, awayFill, curSpeed);
         const topBannerPad = Math.max(10, height * 0.05);
         const ribbonActive = isRibbonVisible(sim);

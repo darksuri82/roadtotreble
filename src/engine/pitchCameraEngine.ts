@@ -1,11 +1,18 @@
 import type { BallFlightType, SimVec2 } from './pitchSimTypes';
 
-export const PITCH_WORLD_W = 1280;
-export const PITCH_WORLD_H = 624;
-export const PITCH_WORLD_PAD_X = 40;
-export const PITCH_WORLD_PAD_Y = 32;
-export const PITCH_WORLD_TURF_W = PITCH_WORLD_W - PITCH_WORLD_PAD_X * 2; // 1200
-export const PITCH_WORLD_TURF_H = PITCH_WORLD_H - PITCH_WORLD_PAD_Y * 2; // 560
+/**
+ * v12.42 world 1280x624 -> 1600x780 (+25% each way, same 2.05:1 frame / 2.14:1 turf). The camera
+ * zooms in by the same factor (resolveTargetCamScale), so a 64x64 player keeps its on-screen size
+ * while the grass around him grows to 1.56x the area.
+ */
+export const PITCH_WORLD_W = 1600;
+export const PITCH_WORLD_H = 780;
+export const PITCH_WORLD_PAD_X = 50;
+export const PITCH_WORLD_PAD_Y = 40;
+export const PITCH_WORLD_TURF_W = PITCH_WORLD_W - PITCH_WORLD_PAD_X * 2; // 1500
+export const PITCH_WORLD_TURF_H = PITCH_WORLD_H - PITCH_WORLD_PAD_Y * 2; // 700
+/** v12.42: world px of the new turf per world px of the v12.41 1200px turf (1.25). */
+export const PITCH_WORLD_LEGACY_SCALE = PITCH_WORLD_TURF_W / 1200;
 
 export const CAMERA_DEADZONE_RADIUS = 0.018;
 export const CAMERA_TELEPORT_SNAP_DIST = 0.28;
@@ -121,19 +128,21 @@ export function resolveTargetCamScale(
   cameraMode: PitchCameraMode = 'wide_tv',
   isBoxAction = false,
 ): number {
+  // v12.42: every zoom is scaled up with the 1.25x world (1280 -> 1600) so that
+  // baseFitScale (viewW / 1600, 0.8x) x camScale keeps the v12.41 on-screen player size
   let baseScale: number;
   if (cameraMode === 'action_zoom') {
-    if (speedMult === 4) baseScale = 1.42;
-    else if (flightType === 'long_switch') baseScale = 1.48;
-    else if (speedMult === 2) baseScale = 1.56;
-    else if (isBoxAction) baseScale = 1.72;
-    else baseScale = 1.64;
+    if (speedMult === 4) baseScale = 1.68;
+    else if (flightType === 'long_switch') baseScale = 1.78;
+    else if (speedMult === 2) baseScale = 1.88;
+    else if (isBoxAction) baseScale = 2.05;
+    else baseScale = 1.96;
   } else {
-    if (speedMult === 4) baseScale = 1.06;
-    else if (flightType === 'long_switch') baseScale = 1.02;
-    else if (speedMult === 2) baseScale = 1.10;
-    else if (isBoxAction) baseScale = 1.28;
-    else baseScale = 1.16;
+    if (speedMult === 4) baseScale = 1.28;
+    else if (flightType === 'long_switch') baseScale = 1.26;
+    else if (speedMult === 2) baseScale = 1.36;
+    else if (isBoxAction) baseScale = 1.54;
+    else baseScale = 1.42;
   }
 
   if (viewW && viewH && viewW > 0 && viewH > 0) {

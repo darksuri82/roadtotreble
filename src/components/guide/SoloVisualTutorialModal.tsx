@@ -426,6 +426,32 @@ function Step4Visual() {
           </div>
         </div>
       </div>
+
+      {/* v12.42.0: 오프사이드 라인 · VAR · 능동형 GK 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">🚩 오프사이드 · VAR</span>
+          <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+            FIFA 규칙 11
+          </span>
+        </div>
+        <div className="relative h-10 overflow-hidden rounded bg-emerald-950/70" aria-hidden="true">
+          <div className="absolute inset-y-1 w-px bg-white/25" style={{ left: '50%' }} />
+          <div className="absolute inset-y-0 w-0.5 bg-rose-400/80" style={{ left: '71%' }} />
+          <div className="absolute inset-y-0 w-0.5 bg-sky-300/80" style={{ left: '74.5%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-sky-200" style={{ left: '38%', top: '58%' }} />
+          <span className="absolute h-1.5 w-1.5 rounded-full bg-white" style={{ left: '41%', top: '62%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-rose-300" style={{ left: '70%', top: '24%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-rose-300" style={{ left: '67%', top: '66%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-sky-200" style={{ left: '73.6%', top: '42%' }} />
+          <span className="absolute h-2.5 w-2 rounded-sm bg-amber-300/90" style={{ left: '93%', top: '40%' }} />
+        </div>
+        <div className="grid grid-cols-3 gap-1 text-center text-[9.5px] font-extrabold">
+          <span className="rounded bg-raised px-1 py-1 text-sky-200">VAR 1.8~2.2초</span>
+          <span className="rounded bg-raised px-1 py-1 text-rose-200">간접 프리킥</span>
+          <span className="rounded bg-raised px-1 py-1 text-amber-200">GK 스위핑</span>
+        </div>
+      </div>
     </div>
   );
 }
@@ -642,6 +668,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다.',
       '상대 감독도 개별 역할·중심축을 씁니다. 선수 중심 전술의 📖 역할·상성 가이드에서 카운터 역할을 고르고, 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽는다는 점을 기억하세요.',
+      '2D 경기는 FIFA 오프사이드 규칙을 따릅니다. 공격수는 라인 바로 안쪽에서 기다렸다 패스와 함께 출발하고, 박빙 판정은 VAR이 판독해 수비 팀 간접 프리킥으로 다시 시작합니다. 골키퍼도 뒷공간 공을 먼저 걷어내러 나옵니다.',
     ],
     visual: <Step4Visual />,
   },

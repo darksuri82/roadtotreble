@@ -248,6 +248,10 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   skill_sombrero: 8,
   // v12.39 first-touch trap
   receive_trap: 6,
+  dribble_cut: 6,
+  sole_roll_turn: 6,
+  chest_trap: 6,
+  gk_sweep_clear: 6,
 };
 
 // ----------------------------------------------------------------------------
@@ -265,7 +269,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -404,8 +408,9 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       if (ball.touchTimer === 0 && before > 0) {
         touches += 1;
         const ratio = ball.vx / speed;
+        // v12.42.0: the knock-on is sized by distance (0.020-0.032 ahead in space): x1.12 .. x1.95
         expect(ratio).toBeGreaterThan(1.0);
-        expect(ratio).toBeLessThan(1.6);
+        expect(ratio).toBeLessThan(2.0);
       }
       maxStep = Math.max(maxStep, Math.hypot(ball.x - lastBallX, ball.y - lastBallY));
       maxDist = Math.max(maxDist, Math.hypot(ball.x - owner.x, ball.y - owner.y));
@@ -416,7 +421,8 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     }
     // 3 seconds of carrying -> a visible touch rhythm (not a magnet, not a single kick)
     expect(touches).toBeGreaterThanOrEqual(4);
-    expect(touches).toBeLessThanOrEqual(9);
+    // v12.42.0: with a defender within 0.11 the touches are close (every stride), long knocks in space
+    expect(touches).toBeLessThanOrEqual(14);
     expect(maxStep).toBeLessThan(0.008);
     // v12.35.0: no guard rail pulls the ball back; it simply never leaves his stride on a straight run
     expect(maxDist).toBeLessThanOrEqual(DRIBBLE_LOOSE_RADIUS);

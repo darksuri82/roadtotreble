@@ -5,6 +5,37 @@
 
 ---
 
+## v12.42.0 — FIFA 규칙 11 오프사이드(`pitchOffsideEngine.ts`) · VAR 판독 & 수비 팀 간접 프리킥 · 22명의 라인 읽기 · 여유 있는 세트피스 리듬 · 앞발 드리블 + 볼 터치 모션 4종(30종 216프레임) · 능동형 골키퍼(`pitchGoalkeeperEngine.ts`) · 월드 `1600×780` · 볼 주변 간격(anti-swarm)과 전술 흐름
+
+> 롤백: 태그 `stable-before-v1242` · 로컬 백업 브랜치 `backup-before-v1242` (`7e09fec`, `v12.41.0`) · 보존: `SD_SPRITE_CELL 64`/`FOOT_Y 58` · 지연 굽기 · 개인기 8종 본체 · 내 팀 링/▼/스포트라이트 · IQ·EPV·관계형 연계 · 14종 역할 · 전·후반 진영 고정 · 강체 공(모든 터치 `recordBallTouch`) · 확정 스코어 동기화 · `1x:2x:4x` 결정성 · `v1143Pitch2dGoalSync` · `speedBoost ≤ 1.32` · 난수는 `nextSimRng`만 · `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx`에 `backdrop-blur`·`zoom:` 0건 · `isFocalPoint`/`resolveDisplayPhaseLabel`
+
+- **1. 오프사이드 (`pitchOffsideEngine.ts` 신설, `pitchSimEngine.ts`, `pitchSkillBallPhysics.ts`, `pitchSimTypes.ts`)**: `computeOffsideLineX` = 뒤에서 두 번째 수비수(GK 포함) · 공 · 하프라인 `0.5` 중 골문에 가장 가까운 선, 자기 진영 항상 온사이드, `OFFSIDE_POSITION_TOLERANCE 0.004`. `launchBallFlight`가 모든 패스에 `recordPassOffsideSnapshot`(스로인·골킥·코너킥·PK·킥오프·슈팅·드리블·물리 바운스는 `OFFSIDE_EXEMPT_RESTARTS`/비대상). 패스 후 첫 터치(`ball.touchSeq`, 모든 터치는 `recordBallTouch`)로 판정, 상대 터치는 스냅샷 해제. `applyOffsideWatch`가 `stepBallPhysics` 뒤와 팀 업데이트 뒤에 실행 → `beginOffsideIndirectFreeKick`(반칙 지점 · 수비 팀 · 빌드업 프리킥 · 벽 없음).
+- **2. VAR (`pitchOffsideEngine.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**: 박빙(`margin ≤ 0.018`) + 공격 깊이 `≥ 0.72` + `35초` 쿨다운 → `1.8~2.2초` 판독(경기 정지), `VAR CHECK · 오프사이드 판독 중` → `VAR 판정 · 오프사이드 (간접 프리킥)`. 판독 라인(진홍 수비/하늘색 공격수/발밑 링)은 렌더 전용, 4배속은 리본만. Director `var_offside` 득점자는 `resolveDirectorVarOffsideExcess`(해시 · 난수 소모 없음)로 `0.0048~0.014` 앞에 서고 `NO GOAL`(`resolveVarReviewTitle`), 그 외 골·선방·찬스 득점자는 온사이드. 확정 스코어 동기화 불변.
+- **3. 22명의 라인 읽기 (`pitchTacticalAiEngine.ts`, `pitchEpvDecision.ts`)**: 패스 전 공격 팀은 라인 너머에서 대기하지 않음 — `OFFSIDE_HOLD_MARGIN 0.008`(`line_breaker_st`·고IQ `0.006`). 저IQ 러너·급한 역습은 `900`틱 결정적 창에서 `0.008~0.016` 조기 출발(난수 없음). 공중에 뜬 뒤엔 패스 대상만 라인 너머로 질주. 패스 EPV는 오프사이드 수신자 `pComp`를 IQ만큼 감쇠(`receiverOffsideExcess`).
+- **4. 세트피스 리듬 (`pitchRestartEngine.ts`, `pitchSimEngine.ts`, `PitchMatch2D.tsx`)**: `RESTART_READY_SEC` 코너 `1.55`(퀵 `1.05`) · 프리킥 `1.50`(빌드업 `1.05`) · 골킥 롱 `1.35`/숏 `1.05` · 스로인 `0.95`(퀵 `0.70`), 걷기 코너 `1.15~1.55` · 프리킥 `1.05~1.45`, 휘슬 `0.85~1.05초`, 네이비 와이프 `0.30초`, Director `set_piece_setup` `2.05~2.35초`, 2배속 극적 데드볼 `SET_PIECE_2X_FELT_PACE 1.35`(렌더 누산기만). `9.15m` 스프레이 아크 유지.
+- **5. 앞발 드리블 · 모션 4종 (`pitchSkillBallPhysics.ts`, `pitchSdSpriteRig.ts`, `pitchPixelSprites.ts`, `pitchSimTypes.ts`)**: 위성 공 수정 — 공은 앞발에 렌더, `along < 0.006` → `+0.012~0.022`로 다시 밀고 캐리어가 공에 보폭을 맞춤, `along < −0.004` → `sole_roll_turn`, 진행 방향 `≥ 32°` 변화 → `dribble_cut` + 먼지. 넉온 롱 `0.020~0.032` / 근접 수비(`0.11` 이내) `0.010~0.016`. 신규 6프레임 `dribble_cut`(192..197) · `sole_roll_turn`(198..203) · `chest_trap`(204..209, `ball.z > 0.08` 수신) · `gk_sweep_clear`(210..215) → 30종 216프레임, 스트립 `13824×128`.
+- **6. 능동형 GK (`pitchGoalkeeperEngine.ts` 신설, `stepGoalkeeperIntelligence`)**: 루즈/느린 공에 먼저 닿으면(`gkEta < oppEta + 0.06`) 자기 깊이 `0.19`(스위퍼 키퍼 `0.26`) 안에서 전력 스위핑(`speedBoost 1.15`), 상대 `0.06` 이내면 원터치 클리어(`gk_sweep_clear`). 크로스 클레임 깊이 `≤ 0.095` · `|y−0.5| ≤ 0.16`. 1대1(`≤ 0.20`)은 이등분선 위 `0.06~0.12`(스위퍼 `0.15`)로 각 좁히기, 긴 터치(`> 0.022`, 공 `< 0.075`) 덮치기. Director 루트 중에는 각도만 추적(확정 골 불변). 압박받는 GK(`≤ 0.15`)는 `≤ 0.25초` 결정(`capPressedKeeperDecision`).
+- **7. 월드 `1600×780` (`pitchCameraEngine.ts`, `pitchStadiumRenderer.ts`, `PitchMatch2D.tsx`)**: 잔디 `1500×700`, 패딩 `50/40`, `PITCH_WORLD_LEGACY_SCALE 1.25`, camScale 상향으로 화면 속 월드 픽셀 크기는 v12.41 대비 `±8%` 이내. 보폭 `×0.8`(`PITCH_STRIDE_LENGTHS`), 케이던스 `×1.25`.
+- **8. 볼 주변 간격 · 전술 흐름 (`pitchTacticalAiEngine.ts`, `pitchEpvDecision.ts`, `pitchTacticalParams.ts`)**: 캐리어·짧은 옵션·압박 유닛을 뺀 동료는 캐리어 중심 `BALL_ZONE_SUPPORT_CLEAR 0.19`(패스 비행 중엔 도착점), 압박하지 않는 수비 `BALL_ZONE_BLOCK_CLEAR 0.155`/커버 `0.135`(수비는 위로 물러나지 않음 · 자기 박스 깊이 `≤ 0.18`에선 밀착). 역압박 `resolveCounterPressWindowSec`(게겐 `3.0` · 점유 `2.2` · 밸런스/윙 `1.6` · 역습 `0.9`). A→B→A→B 핑퐁 EPV 감점 + 3자 침투 B 선택 제외(`isPingPongReturn`). 라인 위 롱볼(EPV 옵션 · 3자 침투 릴리스)은 러너가 `THROUGH_BALL_MIN_ARRIVAL_MARGIN + OVER_TOP_EXTRA_ARRIVAL_MARGIN`(`0.08초`) 먼저 닿을 때만(`isOverTopRaceWon`, 아니면 3자 침투 취소 → `overTopReleasesDropped`). 약측 가치의 볼 쪽 블록 반경 `EPV_BALL_SIDE_BLOCK_RADIUS 0.22`(이전 `0.2` — 간격 블록이 볼에서 `0.155` 떨어져 서면서 볼 쪽 과부하가 덜 잡혀 윙플레이 측면 전환이 절반으로 줄던 것을 보정. `0.25`는 전환은 더 회복하지만 전 전술 크로스가 약 30% 줄어 제외 — 윙플레이 42하프: `0.20` 전환 1.55/크로스 1.30, `0.22` 1.38/1.20, `0.25` 1.71/0.80, v12.41 1.43/0.90).
+- **9. 측정 (105하프 = 전술 5종 × 21, 같은 시드 · v12.41.0 → v12.42.0)**:
+
+  | 지표 | v12.41.0 | v12.42.0 |
+  |---|---|---|
+  | 볼 주변 5명+ 몰림 (`0.11` 이내) | 22.72% | 10.12% |
+  | 라인 너머 대기 프레임 | 12.70% | 0.88% |
+  | 핑퐁 / 100 점유 체인 | 0.48 | 0.46 |
+  | 패스 성공률 | 70.00% | 77.69% |
+  | 측면 전환 / 하프 | 1.29 | 1.22 |
+  | 턴오버 3초 내 전진(공 기준 / 되찾은 팀 유지) | 61.12% / 15.48% | 54.93% / 19.89% |
+  | 위성 공 사례 (최장 프레임) | 284 (83) | 13 (21) |
+  | GK 스위핑 / 1대1 각 좁히기 | 0 / 0 | 5 / 45 (크로스 캐치 2) |
+  | 오픈 플레이 오프사이드 판정 / 하프 | — | 0.00 (패스 4,196회 중 받을 선수가 라인 너머였던 패스 4회 · 판정으로 이어진 경우 0회) |
+
+  전술별: 몰림 게겐 `12.97%` > 점유 `11.46%` > 윙 `10.23%` > 밸런스 `8.14%` > 역습 `7.76%`, 홈 크로스/하프 윙 `0.90` > 게겐 `0.52` > 밸런스 `0.48` > 역습 `0.29` > 점유 `0.10`, 5초 내 재탈환 게겐 `77.5%` vs 역습 `64.1%`, 측면 전환/하프 역습 `1.52` · 윙 `1.48` > 점유 `0.81`. 턴오버 3초 내 공 전진(fwd3s)이 낮아진 것은 가망 없는 롱볼(대부분 CB에게 끊기던 3자 침투 로브)이 빠졌기 때문이며, 되찾은 팀이 공을 지키며 전진한 비율(fwdKeep3)은 오히려 올랐습니다. 오픈 플레이 오프사이드는 패서가 라인 너머 동료를 거의 고르지 않아 실제 판정이 드뭅니다(판정·VAR 경로는 테스트로 검증).
+- **10. 테스트·문서**: `v1242OffsideVarGkAiBallHandlingAndLargerPitch.test.ts`(17건: 라인·예외·간접 프리킥·VAR·Director var_offside, 라인 너머 대기 `< 3%`, 세트피스 타이밍, 위성 공, 30종 프레임, GK 스위핑·Director 추적·압박 결정, 월드·픽셀 배율, 몰림·패스 성공률, 템포 헬퍼, UI 가드). 기존 테스트의 동작 수 `26 → 30`, 월드 크기, 역압박 시간 기대값 갱신. `CURRENT_APP_VERSION v12.42.0` · What's New `v12.38.1 ~ v12.42.0`(v12.38.0 탭 삭제) · 가이드북 2D 중계 문단 · 입문 튜토리얼 4단계 오프사이드·VAR 미니 도식 · `.agent/skills/pixel-2d-football-sim/SKILL.md` 17항.
+
+---
+
 ## v12.41.0 — 감독 옆모습 16비트 프로필(둥근 뒤통수 · `1px` 코끝 · 단일 측면 눈) & 남성 `스킨헤드 (삭발)` · 유스/영입생 가짜 구단 시너지 수정 + `iq` 시너지 반영 · GK 개별 역할 2종(`sweeper_keeper` · `line_shot_stopper`) · 역할 상성 18쌍 & 상대 감독 역할 운용 · 14종 역할 2D 시그니처 움직임 · `PlayerRoleGuideModal`
 
 > 롤백: 태그 `stable-before-v1241` · 로컬 백업 브랜치 `backup-before-v1241` (`6f1e125`, `v12.40.0`) · 보존: `SD_SPRITE_CELL 64`/`FOOT_Y 58` · 26종 동작 · 무슬립 보행 · IQ 8대/GK 6대 · 2배 아틀라스 · 따라가는 줌 카메라 · EPV · 팀 블록 · 관계형 연계 · 전·후반 진영 고정 · `speedBoost ≤ 1.32` · `1x:2x:4x` 결정성 · `v1143Pitch2dGoalSync` · 세트피스 키커 GK 제외 · PitchBoard `isolateFromGameContext` · 하프타임 `soloPlayerTactics`

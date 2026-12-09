@@ -10,6 +10,17 @@ import type {
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
 import { isBallOutOfPlay, isRestartActor, wasSteeredByRestartThisTick } from './pitchRestartEngine';
+import { capPressedKeeperDecision, stepGoalkeeperIntelligence } from './pitchGoalkeeperEngine';
+import {
+  OFFSIDE_EARLY_LEAVE_MAX,
+  OFFSIDE_EARLY_LEAVE_MIN,
+  OFFSIDE_HOLD_MARGIN,
+  OFFSIDE_HOLD_MARGIN_ELITE,
+  computeOffsideLineX,
+  isInOffsidePosition,
+  resolveOffsideExcess,
+  resolveOnsideHoldX,
+} from './pitchOffsideEngine';
 import {
   buildRelationalCache,
   computeAttackingRelationalPlan,
@@ -1208,7 +1219,8 @@ export function pickBestSupportSpot(params: {
       ),
     },
     {
-      x: clamp(oppBacklineX + dir * 0.03, 0.08, 0.92),
+      // v12.42: on the last defender's shoulder, a stride onside (never waiting beyond the line)
+      x: clamp(oppBacklineX - dir * OFFSIDE_HOLD_MARGIN, 0.08, 0.92),
       y: clamp(anchor.y * 0.72 + 0.5 * 0.28, 0.12, 0.88),
     },
     {
@@ -1344,6 +1356,8 @@ export function tryInitiateThirdManRun(params: {
   let bestBScore = 0.35;
   for (let i = 1; i < teammates.length; i += 1) {
     if (i === carrier.slotIndex) continue;
+    // v12.42: never the fourth leg of an A-B-A-B ping-pong
+    if (isPingPongReturn(state, carrier.isHome, carrier.slotIndex, i)) continue;
     const b = teammates[i];
     const dist = Math.hypot(b.x - carrier.x, b.y - carrier.y);
     if (dist < 0.09 || dist > 0.34) continue;
@@ -1629,6 +1643,24 @@ export const THROUGH_BALL_MIN_RUN_SPEED = 0.05;
 export const THROUGH_BALL_MIN_LANE_SAFETY = 0.48;
 /** Runner may arrive at most this much later than the nearest defender (seconds). */
 export const THROUGH_BALL_MIN_ARRIVAL_MARGIN = -0.04;
+/** v12.42: extra head start (s) a lofted ball over the top needs on top of the arrival margin. */
+export const OVER_TOP_EXTRA_ARRIVAL_MARGIN = 0.12;
+
+/** v12.42: does the runner reach a ball played over the top clearly before the nearest outfield defender? */
+export function isOverTopRaceWon(
+  runner: Pick<PlayerAgentState, 'x' | 'y' | 'profile'>,
+  toX: number,
+  toY: number,
+  defenders: readonly PlayerAgentState[],
+): boolean {
+  const runTime = Math.hypot(toX - runner.x, toY - runner.y) / Math.max(0.08, runner.profile.baseMaxSpeed);
+  let defTime = 9;
+  for (let di = 1; di < defenders.length; di += 1) {
+    const dd = defenders[di];
+    defTime = Math.min(defTime, Math.hypot(toX - dd.x, toY - dd.y) / Math.max(0.08, dd.profile.baseMaxSpeed));
+  }
+  return defTime - runTime >= THROUGH_BALL_MIN_ARRIVAL_MARGIN + OVER_TOP_EXTRA_ARRIVAL_MARGIN;
+}
 /** Long progressive carry (knock-on sprint) distance band and the open space it needs. */
 export const PROGRESSIVE_CARRY_MIN_DIST = 0.18;
 export const PROGRESSIVE_CARRY_MAX_DIST = 0.28;
@@ -1774,6 +1806,8 @@ export function executeCarrierUtilityDecision(
     getAttackDepth(isHome, state.ball.x),
   );
   const oppBacklineX = getDefensiveBacklineX(defenders, !isHome);
+  // v12.42 Law 11: the line a pass from here is judged on (a team-mate beyond it is flagged)
+  const passOffsideLineX = computeOffsideLineX(defenders, state.ball.x, isHome);
   const clutchGamble = resolveClutchGamble(atkDoctrine.attackUrgency);
   const protectingLead = atkDoctrine.protectUrgency >= PROTECT_LEAD_URGENCY;
   const clutchAce = clutchGamble > 0 && isClutchAce(carrier.profile);
@@ -1856,42 +1890,49 @@ export function executeCarrierUtilityDecision(
         leadX = isHome ? minDepth : 1 - minDepth;
       }
     }
-    state.thirdMan.stage = 'b_to_c';
-    state.tacticalLabel = '하프스페이스 침투';
-    state.tacticalLabelTeamIsHome = isHome;
-    state.stats.passesAttempted += 1;
-    // v12.38: only a rolled ball (<= MAX_THROUGH_BALL_DIST) is a through ball; a longer one is lofted
-    // v12.39: and only to a runner who has really set off - a C still standing gets it into feet
-    const runnerLive = runner.vx * dir > THROUGH_BALL_MIN_RUN_SPEED;
     const releaseRaw = resolveOpenPlayThroughBallFlight(
       Math.hypot(leadX - state.ball.x, leadY - state.ball.y),
     );
-    const releaseFlight = releaseRaw === 'through_ball' && !runnerLive ? 'ground_pass' : releaseRaw;
-    if (releaseFlight === 'through_ball') {
-      state.stats.passPatternCountsById.through_ball_lead += 1;
-      state.stats.throughBallsAttempted += 1;
-      state.stats.throughBallsToLiveRuns += 1;
-    }
-    recordProgressivePassXt(state, isHome, carrier.x, carrier.y, leadX, leadY);
-    state.lastPasserIsHome = isHome;
-    state.lastPasserIdx = carrierIdx;
+    // v12.42: C has to stay onside until the release, so he starts level with the line - a ball over
+    // the top is only on when he really wins the race to it; otherwise B drops the move and plays on
+    if (releaseRaw === 'long_switch' && !isOverTopRaceWon(runner, leadX, leadY, defenders)) {
+      state.thirdMan = null;
+      state.stats.overTopReleasesDropped = (state.stats.overTopReleasesDropped ?? 0) + 1;
+    } else {
+      state.thirdMan.stage = 'b_to_c';
+      state.tacticalLabel = '하프스페이스 침투';
+      state.tacticalLabelTeamIsHome = isHome;
+      state.stats.passesAttempted += 1;
+      // v12.38: only a rolled ball (<= MAX_THROUGH_BALL_DIST) is a through ball; a longer one is lofted
+      // v12.39: and only to a runner who has really set off - a C still standing gets it into feet
+      const runnerLive = runner.vx * dir > THROUGH_BALL_MIN_RUN_SPEED;
+      const releaseFlight = releaseRaw === 'through_ball' && !runnerLive ? 'ground_pass' : releaseRaw;
+      if (releaseFlight === 'through_ball') {
+        state.stats.passPatternCountsById.through_ball_lead += 1;
+        state.stats.throughBallsAttempted += 1;
+        state.stats.throughBallsToLiveRuns += 1;
+      }
+      recordProgressivePassXt(state, isHome, carrier.x, carrier.y, leadX, leadY);
+      state.lastPasserIsHome = isHome;
+      state.lastPasserIdx = carrierIdx;
 
-    launchBallFlight({
-      state,
-      flightType: releaseFlight,
-      fromX: carrier.x,
-      fromY: carrier.y,
-      toX: leadX,
-      toY: leadY,
-      targetTeamIsHome: isHome,
-      targetIdx: runner.slotIndex,
-      passerIsHome: isHome,
-      passerIdx: carrierIdx,
-      speedOverride: 0.45 + ((carrier.profile.attrs.pas - 75) / 100) * 0.12,
-      arcColor: releaseFlight === 'through_ball' ? '#34d399' : '#38bdf8',
-      passPattern: releaseFlight === 'through_ball' ? 'through_ball_lead' : null,
-    });
-    return;
+      launchBallFlight({
+        state,
+        flightType: releaseFlight,
+        fromX: carrier.x,
+        fromY: carrier.y,
+        toX: leadX,
+        toY: leadY,
+        targetTeamIsHome: isHome,
+        targetIdx: runner.slotIndex,
+        passerIsHome: isHome,
+        passerIdx: carrierIdx,
+        speedOverride: 0.45 + ((carrier.profile.attrs.pas - 75) / 100) * 0.12,
+        arcColor: releaseFlight === 'through_ball' ? '#34d399' : '#38bdf8',
+        passPattern: releaseFlight === 'through_ball' ? 'through_ball_lead' : null,
+      });
+      return;
+    }
   }
 
   // ── v12.39 EPV arbitration ─────────────────────────────────────────────────────────────
@@ -2066,7 +2107,10 @@ export function executeCarrierUtilityDecision(
           Math.hypot(tdx - dd.x, tdy - dd.y) / Math.max(0.08, dd.profile.baseMaxSpeed),
         );
       }
-      if (lane >= THROUGH_BALL_MIN_LANE_SAFETY && defTime - runTime >= THROUGH_BALL_MIN_ARRIVAL_MARGIN) {
+      // v12.42: an onside runner starts level with the line, so a ball over the top needs a real head start
+      // on the defence (it hangs in the air while the centre-backs turn and race him)
+      const arrivalMargin = THROUGH_BALL_MIN_ARRIVAL_MARGIN + (lofted ? OVER_TOP_EXTRA_ARRIVAL_MARGIN : 0);
+      if (lane >= THROUGH_BALL_MIN_LANE_SAFETY && defTime - runTime >= arrivalMargin) {
         // v12.38: nobody may get onto the rolling ball (or its landing spot) before it on the real launch
         const runPath = evaluatePassPathInterception({
           fromX: carrier.x,
@@ -2165,9 +2209,17 @@ export function executeCarrierUtilityDecision(
       iqNorm: sockets.iqNorm,
       composureNorm: sockets.composureNorm,
       transition: transitionOn,
+      receiverOffside: isInOffsidePosition(mate.x, passOffsideLineX, isHome),
+      receiverOffsideExcess: resolveOffsideExcess(mate.x, passOffsideLineX, isHome),
     });
     const endsInBox = getAttackDepth(isHome, destX) >= BOX_ZONE_MIN_DEPTH;
     let value = scaleEpv(ev.pPerceived, ev.vPerceived, ev.cTurn, endsInBox);
+    // v12.42 A->B->A->B: he gave it to this man and got it straight back - a third ball to him is
+    // circulation going nowhere (a sharp passer looks elsewhere first)
+    if (isPingPongReturn(state, isHome, carrierIdx, i)) {
+      value -= PING_PONG_EPV_PENALTY * (0.6 + sockets.iqNorm * 0.4);
+      state.stats.pingPongPenalties = (state.stats.pingPongPenalties ?? 0) + 1;
+    }
     // Give-and-go: a short ball into a wall is worth the return pass into the space he runs into
     let isWallPass = false;
     if (
@@ -2547,7 +2599,9 @@ export function executeCarrierUtilityDecision(
     state.lastPasserIsHome === isHome &&
     state.lastPasserIdx !== null &&
     state.lastPasserIdx !== carrierIdx &&
-    state.lastPasserIdx !== 0
+    state.lastPasserIdx !== 0 &&
+    // v12.42 one bounce is a give-and-go; a second straight back is ping-pong
+    !isPingPongReturn(state, isHome, carrierIdx, state.lastPasserIdx)
   ) {
     const prevPasser = teammates[state.lastPasserIdx];
     if (prevPasser && prevPasser.profile.returnPassBias > 0.35) {
@@ -3016,9 +3070,23 @@ export function updateTeamAgentsTactical(params: {
   const base = cache.coords;
 
   const hasBall = state.possessionIsHome === isHome;
+  // v12.42 a pressed keeper on the ball decides quickly
+  capPressedKeeperDecision(state, isHome);
   const dir = isHome ? 1 : -1;
   const ballDepth = isHome ? state.ball.x : 1 - state.ball.x;
   const oppBacklineX = getDefensiveBacklineX(oppAgents, !isHome);
+  // v12.42 Law 11: the live offside line (second-last opponent / ball / halfway) everybody reads.
+  // A line stepping up is read ahead (where it will be in 0.35 s), so nobody is left behind it.
+  const offsideLineNowX = computeOffsideLineX(oppAgents, state.ball.x, isHome);
+  const offsideLineAheadX = computeOffsideLineX(
+    oppAgents.map((o) => ({ x: o.x + o.vx * OFFSIDE_LINE_LOOKAHEAD_SEC, y: o.y })),
+    state.ball.x,
+    isHome,
+  );
+  const offsideLineX =
+    getAttackDepth(isHome, offsideLineAheadX) < getAttackDepth(isHome, offsideLineNowX)
+      ? offsideLineAheadX
+      : offsideLineNowX;
   const myGegenpressActive = isHome
     ? state.homeGegenpressTimer > 0
     : state.awayGegenpressTimer > 0;
@@ -3083,13 +3151,12 @@ export function updateTeamAgentsTactical(params: {
     !state.restart &&
     !isBallOutOfPlay(state.ball)
   ) {
-    const ballOwnDepth = isHome ? state.ball.x : 1 - state.ball.x;
-    const ballInOwnBox = ballOwnDepth <= 0.175 && Math.abs(state.ball.y - 0.5) <= 0.27;
     let bestLooseDist = 999;
     for (let i = 0; i < 11; i += 1) {
-      if (i === 0 && !ballInOwnBox) continue;
+      // v12.42 the keeper's rush-out is his own decision (stepGoalkeeperIntelligence), not the chase
+      if (i === 0) continue;
       const ld = Math.hypot(agents[i].x - state.ball.x, agents[i].y - state.ball.y);
-      const effectiveDist = i === 0 ? ld - 0.04 : ld;
+      const effectiveDist = ld;
       if (effectiveDist < bestLooseDist) {
         bestLooseDist = effectiveDist;
         looseChaserIdx = i;
@@ -3238,6 +3305,22 @@ export function updateTeamAgentsTactical(params: {
     hasBall && state.ball.ownerTeamIsHome === isHome && state.ball.ownerIdx !== null
       ? agents[state.ball.ownerIdx]
       : null;
+
+  // v12.42 ball-zone spacing: the carrier keeps one short option close; every other team-mate offers
+  // (or holds the block) from 12 m+ instead of crowding the ball
+  let shortOptionIdx = -1;
+  if (carrier) {
+    let bestShort = 999;
+    for (let j = 1; j < 11; j += 1) {
+      if (j === carrier.slotIndex) continue;
+      const d = Math.hypot(agents[j].x - carrier.x, agents[j].y - carrier.y);
+      if (d < bestShort) {
+        bestShort = d;
+        shortOptionIdx = j;
+      }
+    }
+  }
+  const ballOwnDepth = 1 - getAttackDepth(isHome, state.ball.x);
 
   // Detect Lavolpiana 3-2 / 2-3 buildup drop & synchronized CB offside trap step
   let lavolpianaSlot = -1;
@@ -3503,7 +3586,7 @@ export function updateTeamAgentsTactical(params: {
               (dStage === 'approach' && i === state.director.approachRecoverIdx) ||
               dPat === 'penalty_kick')) ||
           (!isDirAtk &&
-            ((dStage !== 'approach' && i === 0) ||
+            ((dStage === 'shot_flight' && i === 0) ||
               i === state.director.defenderIdx ||
               dPat === 'penalty_kick' ||
               (dPat === 'direct_free_kick' && i >= 4 && i <= 7)))
@@ -3532,6 +3615,11 @@ export function updateTeamAgentsTactical(params: {
     }
 
     // Active 2-on-1 wall passer sprints into return space!
+    // (v12.42: onside until the wall plays the return - the line moves with the ball)
+    const returnIncoming =
+      state.ball.ownerTeamIsHome === null &&
+      state.ball.passTargetTeamIsHome === isHome &&
+      state.ball.passTargetIdx === i;
     if (
       state.oneTwoWall.active &&
       state.oneTwoWall.isHome === isHome &&
@@ -3540,9 +3628,14 @@ export function updateTeamAgentsTactical(params: {
       agent.roleAction = 'support';
       agent.offBallIntent = 'overlap_run';
       state.stats.offBallIntentTicksById.overlap_run += 1;
+      const wallRunHold = resolveOnsideHoldX(offsideLineX, isHome, offsideHoldMarginOf(agent));
       applyAgentSteering({
         agent,
-        targetX: state.oneTwoWall.returnTargetX,
+        targetX:
+          !returnIncoming &&
+          getAttackDepth(isHome, state.oneTwoWall.returnTargetX) > getAttackDepth(isHome, wallRunHold)
+            ? wallRunHold
+            : state.oneTwoWall.returnTargetX,
         targetY: state.oneTwoWall.returnTargetY,
         sprintDemand: 0.98,
         teammates: agents,
@@ -3580,9 +3673,14 @@ export function updateTeamAgentsTactical(params: {
         agent.roleAction = 'third_man_runner';
         agent.offBallIntent = 'overlap_run';
         state.stats.offBallIntentTicksById.overlap_run += 1;
+        // v12.42: the third man times his run from onside (the ball to him is played from B)
+        const thirdManHold = resolveOnsideHoldX(offsideLineX, isHome, offsideHoldMarginOf(agent));
         applyAgentSteering({
           agent,
-          targetX: state.thirdMan.runTarget.x,
+          targetX:
+            getAttackDepth(isHome, state.thirdMan.runTarget.x) > getAttackDepth(isHome, thirdManHold)
+              ? thirdManHold
+              : state.thirdMan.runTarget.x,
           targetY: state.thirdMan.runTarget.y,
           sprintDemand: 1.0,
           teammates: agents,
@@ -3661,6 +3759,11 @@ export function updateTeamAgentsTactical(params: {
           }
         }
       }
+    }
+
+    // v12.42 active keeper: sweeps out, claims crosses, comes for the 1v1, tracks the Director's angle
+    if (i === 0 && stepGoalkeeperIntelligence({ state, isHome, agents, oppAgents, doctrine, dt: effDt })) {
+      continue;
     }
 
     // v12.37 long goal kick: the centre-back goes to the dropping ball with the target man
@@ -3974,8 +4077,9 @@ export function updateTeamAgentsTactical(params: {
       } else if (coverShadowOutlet && pressTriggered) {
         agent.offBallIntent = myGegenpressActive ? 'gegenpress_swarm' : 'cover_shadow';
         state.stats.offBallIntentTicksById[agent.offBallIntent] += 1;
-        pursueX = clamp(lerp(pursueX, coverShadowOutlet.x, 0.40), 0.05, 0.95);
-        pursueY = clamp(lerp(pursueY, coverShadowOutlet.y, 0.40), 0.06, 0.94);
+        // v12.42 the second presser cuts the nearest outlet rather than joining the scrum on the ball
+        pursueX = clamp(lerp(pursueX, coverShadowOutlet.x, SECOND_PRESSER_OUTLET_BLEND), 0.05, 0.95);
+        pursueY = clamp(lerp(pursueY, coverShadowOutlet.y, SECOND_PRESSER_OUTLET_BLEND), 0.06, 0.94);
       } else {
         agent.offBallIntent = 'gegenpress_swarm';
         state.stats.offBallIntentTicksById.gegenpress_swarm += 1;
@@ -3986,6 +4090,11 @@ export function updateTeamAgentsTactical(params: {
         targetX: pursueX,
         targetY: pursueY,
         sprintDemand: isTackling ? 1.0 : 0.86,
+        // v12.42 the counter-press of a gegenpressing side closes the ball down a step quicker
+        speedBoost:
+          myGegenpressActive && (doctrine.tactic === 'gegenpressing' || doctrine.managerTraitId === 'gegenpress_guru')
+            ? GEGENPRESS_HUNT_SPEED_BOOST
+            : 1,
         teammates: agents,
         opponents: oppAgents,
         jockeyBallPos: { x: state.ball.x, y: state.ball.y },
@@ -4005,8 +4114,16 @@ export function updateTeamAgentsTactical(params: {
       const toGoalX = ownGoalX - primary.x;
       const toGoalY = 0.50 - primary.y;
       const dGoal = Math.hypot(toGoalX, toGoalY) || 1;
-      const coverX = clamp(primary.x + (toGoalX / dGoal) * 0.095, 0.06, 0.94);
-      const coverY = clamp(lerp(primary.y + (toGoalY / dGoal) * 0.065, 0.50, 0.18), 0.12, 0.88);
+      let coverX = clamp(primary.x + (toGoalX / dGoal) * 0.095, 0.06, 0.94);
+      let coverY = clamp(lerp(primary.y + (toGoalY / dGoal) * 0.065, 0.50, 0.18), 0.12, 0.88);
+      // v12.42 the cover man sits behind the duel, not in it (>= ~14 m off the ball)
+      const cdx = coverX - state.ball.x;
+      const cdy = coverY - state.ball.y;
+      const cd = Math.hypot(cdx, cdy);
+      if (cd > 1e-4 && cd < BALL_ZONE_COVER_CLEAR) {
+        coverX = clamp(state.ball.x + (cdx / cd) * BALL_ZONE_COVER_CLEAR, 0.06, 0.94);
+        coverY = clamp(state.ball.y + (cdy / cd) * BALL_ZONE_COVER_CLEAR, 0.12, 0.88);
+      }
       agent.roleAction = 'cover';
       agent.offBallIntent = 'cover_shadow';
       state.stats.offBallIntentTicksById.cover_shadow += 1;
@@ -4028,8 +4145,11 @@ export function updateTeamAgentsTactical(params: {
 
     // Layer 2b (Cover Shadow): Third defender screens opponent primary outlet passing lane
     if (i === shadowDefenderIdx && coverShadowOutlet && !hasBall) {
-      const laneX = clamp(lerp(state.ball.x, coverShadowOutlet.x, 0.54), 0.06, 0.94);
-      const laneY = clamp(lerp(state.ball.y, coverShadowOutlet.y, 0.54), 0.08, 0.92);
+      // v12.42 he screens the lane from ~16 m+ off the ball (the presser owns the ball zone)
+      const laneLen = Math.hypot(coverShadowOutlet.x - state.ball.x, coverShadowOutlet.y - state.ball.y);
+      const laneT = laneLen > 1e-4 ? clamp(Math.max(0.54, BALL_ZONE_BLOCK_CLEAR / laneLen), 0, 0.8) : 0.54;
+      const laneX = clamp(lerp(state.ball.x, coverShadowOutlet.x, laneT), 0.06, 0.94);
+      const laneY = clamp(lerp(state.ball.y, coverShadowOutlet.y, laneT), 0.08, 0.92);
       agent.roleAction = 'cover';
       agent.offBallIntent = 'cover_shadow';
       state.stats.offBallIntentTicksById.cover_shadow += 1;
@@ -4166,11 +4286,15 @@ export function updateTeamAgentsTactical(params: {
           agent.profile.playstyles.includes('line_breaker') ||
           agent.profile.playstyles.includes('poacher') ||
           agent.profile.runBehindBias > 0.55) &&
-        (tickIdx + i * 37) % RUN_IN_BEHIND_CYCLE_TICKS < RUN_IN_BEHIND_ACTIVE_TICKS
+        ((tickIdx + i * 37) % RUN_IN_BEHIND_CYCLE_TICKS < RUN_IN_BEHIND_ACTIVE_TICKS ||
+          // v12.42 a counter-minded side breaks on the turnover: every runner goes at once
+          (mode === 'transition_attack' && doctrine.counterSprintUrgency >= COUNTER_ALL_RUNS_URGENCY))
       ) {
-        // 5a) Run in behind: he goes FIRST, off the last defender's shoulder; the pass has to find him
-        targetX = clamp(oppBacklineX + dir * 0.085, 0.1, 0.93);
-        targetY = clamp(lerp(agent.y, 0.5, 0.12), 0.12, 0.88);
+        // 5a) Run in behind: he goes FIRST, off the last defender's shoulder; the pass has to find him.
+        // v12.42 Law 11: until the ball is played he bends his run along the line (onside), then goes
+        const shoulderY = clamp(lerp(agent.y, 0.5, 0.12), 0.12, 0.88);
+        targetX = clamp(offsideLineX - dir * offsideHoldMarginOf(agent), 0.1, 0.93);
+        targetY = clamp(shoulderY + (shoulderY < 0.5 ? 0.035 : -0.035), 0.12, 0.88);
         sprintDemand = 1.0;
         intent = 'run_in_behind';
       } else if (
@@ -4180,7 +4304,7 @@ export function updateTeamAgentsTactical(params: {
       ) {
         // 5) Dummy run pulling central marker laterally to unlock inside lane for carrier/runner
         const pullSign = carrier.y < 0.5 ? 1 : -1;
-        targetX = clamp(oppBacklineX + dir * 0.025, 0.12, 0.91);
+        targetX = clamp(offsideLineX - dir * OFFSIDE_HOLD_MARGIN, 0.12, 0.91);
         targetY = clamp(0.5 + pullSign * 0.18, 0.20, 0.80);
         sprintDemand = 0.92;
         intent = 'dummy_run';
@@ -4489,6 +4613,90 @@ export function updateTeamAgentsTactical(params: {
       state.stats.sixYardSpreads += 1;
     }
 
+    // v12.42 ball-zone spacing (anti-swarm): off-ball players who are not the carrier's short option or
+    // the press unit (those `continue`d above) leave the ball zone. Runs past the ball, box crashes and
+    // a defence protecting its own box keep their spots.
+    if (
+      i !== 0 &&
+      (!carrier || i !== carrier.slotIndex) &&
+      i !== shortOptionIdx &&
+      overflowRank === undefined &&
+      intent !== 'overlap_run' &&
+      intent !== 'underlap_run' &&
+      intent !== 'late_box_crash' &&
+      (hasBall || ballOwnDepth > BALL_ZONE_BOX_EXEMPT_OWN_DEPTH)
+    ) {
+      const clearR = hasBall ? BALL_ZONE_SUPPORT_CLEAR : BALL_ZONE_BLOCK_CLEAR;
+      // a pass in flight: the zone is where it will be received
+      const passing = state.ball.ownerIdx === null && state.ball.passTargetIdx !== null && state.ball.flightProgress < 1;
+      // our own carrier: the zone is centred on him (the ball sits at his front foot)
+      const zoneX = carrier ? carrier.x : passing ? state.ball.destX : state.ball.x;
+      const zoneY = carrier ? carrier.y : passing ? state.ball.destY : state.ball.y;
+      const ox = targetX - zoneX;
+      const oy = targetY - zoneY;
+      const od = Math.hypot(ox, oy);
+      if (od < clearR) {
+        let ux = od > 1e-4 ? ox / od : agent.x - zoneX;
+        let uy = od > 1e-4 ? oy / od : agent.y - zoneY;
+        const un = Math.hypot(ux, uy);
+        if (un < 1e-4) {
+          ux = -dir;
+          uy = 0;
+        } else {
+          ux /= un;
+          uy /= un;
+        }
+        // a defender gives ground goal-side, never upfield of the ball
+        if (!hasBall && ux * dir > 0) ux = -ux;
+        targetX = clamp(zoneX + ux * clearR, 0.04, 0.96);
+        targetY = clamp(zoneY + uy * clearR, 0.06, 0.94);
+        state.stats.ballZoneSpacings = (state.stats.ballZoneSpacings ?? 0) + 1;
+      }
+      // caught inside the ball zone: he moves out of it briskly instead of strolling
+      if (Math.hypot(agent.x - zoneX, agent.y - zoneY) < clearR) {
+        sprintDemand = Math.max(sprintDemand, BALL_ZONE_EXIT_SPRINT);
+      }
+    }
+
+    // v12.42 Law 11: before the ball is played nobody in possession waits beyond the offside line.
+    // Line-breakers / high IQ ride it at 0.6 m, the rest at 0.8 m; a low-IQ runner (or a rushed counter)
+    // now and then leaves 0.8 - 1.6 m too early - and is flagged if the ball then comes to him.
+    if (hasBall && i !== 0 && (!carrier || i !== carrier.slotIndex)) {
+      let margin = offsideHoldMarginOf(agent);
+      const iq = resolveAgentFootballIq(agent.profile);
+      const rushedCounter = mode === 'transition_attack';
+      const forwardRun =
+        intent === 'run_in_behind' || intent === 'late_box_crash' || intent === 'dummy_run' || intent === 'overlap_run';
+      if (forwardRun) {
+        // every runner mistimes one now and then (a sharp one rarely, a low-IQ one or a rushed counter more)
+        const window = (tickIdx + i * 53) % OFFSIDE_MISTIME_CYCLE_TICKS;
+        const earlyTicks = Math.round(
+          OFFSIDE_MISTIME_BASE_TICKS +
+            Math.max(0, 100 - iq) * OFFSIDE_MISTIME_TICKS_PER_IQ +
+            (iq < 64 ? (64 - iq) * 3 : 0) +
+            (rushedCounter ? 60 : 0),
+        );
+        if (window < earlyTicks) {
+          const t = ((i * 7 + Math.floor(tickIdx / OFFSIDE_MISTIME_CYCLE_TICKS)) % 5) / 4;
+          margin = -(OFFSIDE_EARLY_LEAVE_MIN + t * (OFFSIDE_EARLY_LEAVE_MAX - OFFSIDE_EARLY_LEAVE_MIN));
+        }
+      }
+      const holdX = resolveOnsideHoldX(offsideLineX, isHome, margin);
+      if (getAttackDepth(isHome, targetX) > getAttackDepth(isHome, holdX)) targetX = holdX;
+      // a mistimed runner riding the line drifts the step over it he meant to make after the pass
+      else if (
+        margin < 0 &&
+        getAttackDepth(isHome, targetX) >= getAttackDepth(isHome, offsideLineX) - OFFSIDE_MISTIME_RIDE_DEPTH
+      ) {
+        targetX = holdX;
+        sprintDemand = Math.max(sprintDemand, 0.9);
+      }
+      // Caught beyond it (the line stepped up / the ball was turned over): he hurries back onside
+      if (margin > 0 && isInOffsidePosition(agent.x, offsideLineNowX, isHome)) {
+        sprintDemand = Math.max(sprintDemand, 0.95);
+      }
+    }
+
     applyAgentSteering({
       agent,
       targetX,
@@ -4502,4 +4710,65 @@ export function updateTeamAgentsTactical(params: {
       isDefendingTeam: !hasBall,
     });
   }
+}
+
+/** v12.42 ball-zone spacing: off-ball team-mates of the carrier offer from this far (~20 m). */
+export const BALL_ZONE_SUPPORT_CLEAR = 0.19;
+/** v12.42 ball-zone spacing: defenders outside the press unit hold the block this far from the ball (~16 m). */
+export const BALL_ZONE_BLOCK_CLEAR = 0.155;
+/** v12.42 the presser's cover man stays this far off the ball, behind the duel. */
+export const BALL_ZONE_COVER_CLEAR = 0.135;
+/** v12.42 a player caught inside the ball zone leaves it at this sprint demand. */
+export const BALL_ZONE_EXIT_SPRINT = 0.9;
+/** v12.42 a second presser (gegenpress / double team) leans this far onto the nearest outlet. */
+export const SECOND_PRESSER_OUTLET_BLEND = 0.58;
+/** v12.42 in the transition window a side this counter-minded sends every eligible runner in behind. */
+export const COUNTER_ALL_RUNS_URGENCY = 0.72;
+/** v12.42 a gegenpressing side's pressers in its counter-press window. */
+export const GEGENPRESS_HUNT_SPEED_BOOST = 1.12;
+/** v12.42 inside its own box (own depth <= 0.18) a defence marks tight: no spacing. */
+export const BALL_ZONE_BOX_EXEMPT_OWN_DEPTH = 0.18;
+
+/** v12.42 EPV marked off a third ball back to the same partner (A->B->A->B). */
+export const PING_PONG_EPV_PENALTY = 0.03;
+/** v12.42 the A->B->A memory lasts this long. */
+export const PING_PONG_MEMORY_SEC = 6;
+
+/** v12.42 true when `carrierIdx` passed to `mateIdx` and got it straight back from him (A->B->A). */
+export function isPingPongReturn(
+  state: PitchSimState,
+  isHome: boolean,
+  carrierIdx: number,
+  mateIdx: number,
+): boolean {
+  const pairs = state.recentPassPairs;
+  if (!pairs || pairs.length < 2) return false;
+  const last = pairs[pairs.length - 1];
+  const prev = pairs[pairs.length - 2];
+  return (
+    last.isHome === isHome &&
+    prev.isHome === isHome &&
+    last.from === mateIdx &&
+    last.to === carrierIdx &&
+    prev.from === carrierIdx &&
+    prev.to === mateIdx &&
+    state.simTime - prev.simTime <= PING_PONG_MEMORY_SEC
+  );
+}
+
+/** v12.42 runner mistiming window (ticks of a 900-tick cycle, ~15s): base + per IQ point under 100. */
+const OFFSIDE_MISTIME_CYCLE_TICKS = 900;
+const OFFSIDE_MISTIME_BASE_TICKS = 50;
+const OFFSIDE_MISTIME_TICKS_PER_IQ = 1.6;
+/** v12.42 a runner whose spot is within this of the line is riding it (and can mistime it). */
+const OFFSIDE_MISTIME_RIDE_DEPTH = 0.03;
+
+/** v12.42 attackers read a moving defensive line this far ahead. */
+const OFFSIDE_LINE_LOOKAHEAD_SEC = 0.35;
+
+/** v12.42 how far onside of the line he waits before the pass (line-breakers / high IQ ride it). */
+function offsideHoldMarginOf(agent: PlayerAgentState): number {
+  return agent.profile.assignedRole === 'line_breaker_st' || resolveAgentFootballIq(agent.profile) >= 80
+    ? OFFSIDE_HOLD_MARGIN_ELITE
+    : OFFSIDE_HOLD_MARGIN;
 }

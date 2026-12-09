@@ -611,15 +611,15 @@ describe('v12.38.0 run-off apron', () => {
     return { createCanvas, rects };
   }
 
-  it('11. a 26-30px (top/bottom) and 36-44px (left/right) green apron, boards and dugouts beyond it', () => {
-    expect(PITCH_WORLD_W).toBe(1280);
-    expect(PITCH_WORLD_H).toBe(624);
-    expect(PITCH_WORLD_TURF_W).toBe(1200);
-    expect(PITCH_WORLD_TURF_H).toBe(560);
-    expect(STADIUM_RUNOFF_APRON_Y_PX).toBeGreaterThanOrEqual(26);
-    expect(STADIUM_RUNOFF_APRON_Y_PX).toBeLessThanOrEqual(30);
-    expect(STADIUM_RUNOFF_APRON_X_PX).toBeGreaterThanOrEqual(36);
-    expect(STADIUM_RUNOFF_APRON_X_PX).toBeLessThanOrEqual(44);
+  it('11. a 32-38px (top/bottom) and 44-50px (left/right) green apron (v12.42 1600x780 world), boards and dugouts beyond it', () => {
+    expect(PITCH_WORLD_W).toBe(1600);
+    expect(PITCH_WORLD_H).toBe(780);
+    expect(PITCH_WORLD_TURF_W).toBe(1500);
+    expect(PITCH_WORLD_TURF_H).toBe(700);
+    expect(STADIUM_RUNOFF_APRON_Y_PX).toBeGreaterThanOrEqual(32);
+    expect(STADIUM_RUNOFF_APRON_Y_PX).toBeLessThanOrEqual(38);
+    expect(STADIUM_RUNOFF_APRON_X_PX).toBeGreaterThanOrEqual(44);
+    expect(STADIUM_RUNOFF_APRON_X_PX).toBeLessThanOrEqual(50);
     expect(STADIUM_PERIMETER_BAND_X_PX + STADIUM_RUNOFF_APRON_X_PX).toBe(PITCH_WORLD_PAD_X);
     expect(STADIUM_PERIMETER_BAND_Y_PX + STADIUM_RUNOFF_APRON_Y_PX).toBe(PITCH_WORLD_PAD_Y);
     const apron = resolveStadiumRunoffApronRect();

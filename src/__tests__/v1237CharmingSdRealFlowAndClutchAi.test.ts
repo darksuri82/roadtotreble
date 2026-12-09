@@ -345,27 +345,27 @@ const readRestart = (sim: PitchSimState) => sim.restart;
 // ----------------------------------------------------------------------------
 
 describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game clutch AI', () => {
-  it('1. set pieces breathe: whistle 0.65-0.80s, setup 1.35-1.65s, a 0.22s render-only dissolve, slower open-play restarts', () => {
+  it('1. set pieces breathe: whistle 0.85-1.05s, setup 2.05-2.35s (v12.42), a 0.22s render-only dissolve, slower open-play restarts', () => {
     for (const v of Object.values(SET_PIECE_WHISTLE_SEC)) {
-      expect(v).toBeGreaterThanOrEqual(0.65);
-      expect(v).toBeLessThanOrEqual(0.8);
+      expect(v).toBeGreaterThanOrEqual(0.85);
+      expect(v).toBeLessThanOrEqual(1.05);
     }
     for (const v of Object.values(SET_PIECE_SETUP_SEC)) {
-      expect(v).toBeGreaterThanOrEqual(1.35);
-      expect(v).toBeLessThanOrEqual(1.65);
+      expect(v).toBeGreaterThanOrEqual(2.05);
+      expect(v).toBeLessThanOrEqual(2.35);
     }
     expect(SET_PIECE_DISSOLVE_SEC).toBe(0.22);
-    // corner / free kick 0.75-0.95, goal kick 0.70-0.90, throw-in 0.50-0.65 (the spec's own ranges)
-    expect(RESTART_READY_SEC.corner_kick).toBeGreaterThanOrEqual(0.75);
-    expect(RESTART_READY_SEC.corner_kick).toBeLessThanOrEqual(0.95);
-    expect(RESTART_READY_SEC.corner_kick_quick).toBeGreaterThanOrEqual(0.75);
-    expect(RESTART_READY_SEC.free_kick).toBeGreaterThanOrEqual(0.75);
-    expect(RESTART_READY_SEC.free_kick).toBeLessThanOrEqual(0.95);
-    expect(RESTART_READY_SEC.goal_kick_short).toBeGreaterThanOrEqual(0.7);
-    expect(RESTART_READY_SEC.goal_kick_long).toBeLessThanOrEqual(0.9);
-    expect(RESTART_READY_SEC.throw_in).toBeGreaterThanOrEqual(0.5);
-    expect(RESTART_READY_SEC.throw_in).toBeLessThanOrEqual(0.65);
-    expect(RESTART_READY_SEC.throw_in_quick).toBeGreaterThanOrEqual(0.5);
+    // v12.42 unhurried restarts: corner 1.55 (quick 1.05), free kick 1.50, long goal kick 1.35 (short 1.05), throw-in 0.95 (quick 0.70)
+    expect(RESTART_READY_SEC.corner_kick).toBeGreaterThanOrEqual(1.45);
+    expect(RESTART_READY_SEC.corner_kick).toBeLessThanOrEqual(1.65);
+    expect(RESTART_READY_SEC.corner_kick_quick).toBeGreaterThanOrEqual(1.0);
+    expect(RESTART_READY_SEC.free_kick).toBeGreaterThanOrEqual(1.4);
+    expect(RESTART_READY_SEC.free_kick).toBeLessThanOrEqual(1.6);
+    expect(RESTART_READY_SEC.goal_kick_short).toBeGreaterThanOrEqual(1.0);
+    expect(RESTART_READY_SEC.goal_kick_long).toBeLessThanOrEqual(1.4);
+    expect(RESTART_READY_SEC.throw_in).toBeGreaterThanOrEqual(0.9);
+    expect(RESTART_READY_SEC.throw_in).toBeLessThanOrEqual(1.0);
+    expect(RESTART_READY_SEC.throw_in_quick).toBeGreaterThanOrEqual(0.65);
 
     // the dissolve is a pure function of the cue (render only): up at the end of the whistle, down into the setup
     expect(resolveSetPieceDissolveAlpha(null)).toBe(0);
@@ -397,17 +397,18 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
           if (prev !== 'set_piece_setup') {
             setups += 1;
             setupTicks = 0;
-            expect(d.stageDuration, seed).toBeGreaterThanOrEqual(1.3);
-            expect(d.stageDuration, seed).toBeLessThanOrEqual(1.65);
+            // v12.42.0 unhurried: setup 2.05-2.35s, whistle 0.85-1.05s
+            expect(d.stageDuration, seed).toBeGreaterThanOrEqual(2.0);
+            expect(d.stageDuration, seed).toBeLessThanOrEqual(2.35);
             if (d.earnWhistleDur !== undefined) {
-              expect(d.earnWhistleDur, seed).toBeGreaterThanOrEqual(0.6);
-              expect(d.earnWhistleDur, seed).toBeLessThanOrEqual(0.8);
+              expect(d.earnWhistleDur, seed).toBeGreaterThanOrEqual(0.8);
+              expect(d.earnWhistleDur, seed).toBeLessThanOrEqual(1.05);
             }
           }
           setupTicks += 1;
         } else if (prev === 'set_piece_setup') {
           // the setup stage really lasted that long on the pitch
-          expect(setupTicks * FIXED_DT, seed).toBeGreaterThanOrEqual(1.3);
+          expect(setupTicks * FIXED_DT, seed).toBeGreaterThanOrEqual(2.0);
         }
         prev = stage;
         expect(st.whistlePauseTimer, seed).toBeLessThanOrEqual(MAX_WHISTLE_PAUSE_SEC + 1e-9);
@@ -1258,8 +1259,8 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
   });
 
   it('A6. 25 actions x 186 frames stay 1-connected, grounded on footY 58 and ordered L < M < S', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(26);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(30);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
     const hairByTier: Record<PlayerHeightTier, (typeof PLAYER_HAIR_STYLE_IDS)[number]> = {
       S: 'spiky',
       M: 'long_flow',

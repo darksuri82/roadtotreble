@@ -335,16 +335,17 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(youthPortraitSrc).toContain('resolveYouthRigBust(');
   });
 
-  it('10. release v12.38.1 stays three under v12.41.0; the popup opens on the newest and keeps the latest five tabs', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.41.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.41.0');
+  it('10. release v12.38.1 stays four under v12.42.0 (the oldest tab); the popup opens on the newest and keeps the latest five tabs', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.42.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.42.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.40.0');
-    expect(PATCH_NOTES[2].version).toBe('v12.39.0');
-    expect(PATCH_NOTES[3].version).toBe('v12.38.1');
+    expect(PATCH_NOTES[1].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[3].version).toBe('v12.39.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.38.1');
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.38.0 ~ v12.41.0');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12410')");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.38.1 ~ v12.42.0');
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12420')");
     expect(whatsNewSrc).toContain("activeTab === 'v12381'");
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
     const text = JSON.stringify(PATCH_NOTES[0]);

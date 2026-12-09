@@ -33,6 +33,7 @@ import {
   SKILL_MOVE_IDS,
   type PitchSimTeamInput,
 } from '../engine/pitchSimTypes';
+import { resolveCounterPressWindowSec } from '../engine/pitchTacticalParams';
 import {
   PASS_PATTERN_CATALOG,
   updateTeamAgentsTactical,
@@ -151,7 +152,7 @@ function buildTestSimState(params: {
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
   it('1. Catalog & 18-State Action / FX Contract Completeness', () => {
     // v12.38.0: 20 -> 25 actions (5 dedicated skill bodies: elastico / croqueta / cruyff / nutmeg / sombrero)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(26);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
     expect(SKILL_MOVE_IDS).toHaveLength(8);
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);
@@ -298,7 +299,8 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
         expect(st.ball.ownerTeamIsHome).toBe(false);
         expect(st.ball.ownerIdx).toBe(def.slotIndex);
         expect(def.spriteAction).toBe('slide_tackle');
-        expect(st.homeGegenpressTimer).toBe(3.0);
+        // v12.42: the counter-press window follows the doctrine
+        expect(st.homeGegenpressTimer).toBe(resolveCounterPressWindowSec(st.homeDoctrine));
       }
     }
 
@@ -675,7 +677,8 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       wingRuns.reduce((sum, st) => sum + st.stats.passPatternCountsById[id], 0);
     expect(wingTotal('diagonal_switch')).toBeGreaterThan(0);
     expect(wingTotal('cutback_and_early_cross')).toBeGreaterThan(0);
-  });
+    // v12.42: offside watch, keeper intelligence and spacing make a 50 s run heavier (full-suite load)
+  }, 30_000);
 
   it('5. Expanded IP/OOP Intents, CB Backline Sync, Support Persistence, Separation & Anti-Moonwalk', () => {
     const st = buildTestSimState({

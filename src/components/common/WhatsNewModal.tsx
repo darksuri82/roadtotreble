@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.38.0 ~ v12.41.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.38.1 ~ v12.42.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12410' | 'v12400' | 'v12390' | 'v12381' | 'v12380';
+type WhatsNewTabId = 'v12420' | 'v12410' | 'v12400' | 'v12390' | 'v12381';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12420', label: '오프사이드·VAR·여유 있는 세트피스·앞발 드리블·능동형 GK·넓은 경기장', badge: '12.42.0' },
   { id: 'v12410', label: '감독 옆모습·스킨헤드·GK 역할·역할 상성·역할 가이드', badge: '12.41.0' },
   { id: 'v12400', label: '미소 짓는 감독·줌 카메라 2배 밀도·IQ 능력치·관계형 연계', badge: '12.40.0' },
   { id: 'v12390', label: '내 팀 식별·첫 터치 드리블·남녀 감독·진짜 세트피스·팀 블록', badge: '12.39.0' },
   { id: 'v12381', label: '더 큰 동작·프레임 맞춤 이펙트·렉 개선', badge: '12.38.1' },
-  { id: 'v12380', label: '64px 고해상 SD·스포츠컷·개인기 8종 동작·진짜 코너킥·즉시 킥오프', badge: '12.38.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12410');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12420');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,67 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12420' && (
+            <UpdateSheet
+              version="v12.42.0"
+              isLatest
+              headline="FIFA 오프사이드 규칙과 VAR 판독 · 22명이 읽는 라인 · 여유 있는 세트피스 · 앞발 드리블과 볼 터치 모션 4종 · 능동형 골키퍼 · 1600×780 경기장"
+              sections={[
+                {
+                  title: '오프사이드 · VAR · 간접 프리킥',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">FIFA 규칙 11</strong>: 골키퍼 포함 뒤에서 두 번째 수비수 · 공 · 하프라인 중 골문에 가까운 선이 라인입니다. 패스 순간의 위치로 판정하고, 스로인·골킥·코너킥·페널티킥은 오프사이드가 없습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">간접 프리킥</strong>: 오프사이드는 반칙 지점에서 수비 팀의 간접 프리킥으로 다시 시작합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">VAR 판독</strong>: 결승 지역의 아슬아슬한 판정은 1.8~2.2초 동안 진홍·하늘색 판독 라인과 함께 <strong className="text-white">VAR CHECK</strong> 배너로 확인합니다. 기록의 VAR 취소 골은 <strong className="text-white">NO GOAL</strong>로 끝납니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '라인 읽기 · 세트피스 · 드리블',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">22명이 라인을 읽는다</strong>: 공격수는 라인 바로 안쪽에서 기다렸다 패스와 함께 출발합니다. IQ가 낮거나 급한 역습 러너는 가끔 일찍 나가 깃발에 걸립니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">여유 있는 세트피스</strong>: 휘슬 → 준비 → 킥이 차례로 흐릅니다(코너킥 1.55초 · 프리킥 1.50초 · 골킥 1.05~1.35초 · 스로인 0.95초). 빠른 재개는 그대로 빠릅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-violet-200">앞발 드리블</strong>: 공이 선수 뒤에 떠 있지 않고 진행 방향 앞발 앞에 붙습니다. 드리블 컷 · 솔 롤 턴 · 가슴 트래핑 · GK 스위핑 클리어 모션이 추가됐습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '능동형 골키퍼 · 넓은 경기장 · 간격',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-cyan-200">능동형 골키퍼</strong>: 뒷공간으로 굴러오는 공을 먼저 걷어내고, 골문 앞 크로스를 잡고, 1대1에서 각을 좁히며 나옵니다. 기록된 골·선방 연출 중에도 공을 따라 움직입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">1600×780 경기장</strong>: 경기장이 넓어졌고 화면 속 선수 크기는 그대로입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">볼 주변 간격</strong>: 동료는 거리를 벌려 패스 길을 열고 수비는 블록을 지켜, 공 주변에 우르르 몰리는 장면이 절반 아래로 줄었습니다. 역압박 시간은 전술마다 다릅니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12410' && (
             <UpdateSheet
               version="v12.41.0"
-              isLatest
               headline="둥근 뒤통수의 감독 옆모습 · 스킨헤드 · 가짜 구단 시너지 수정 · GK 개별 역할 2종 · 역할 상성과 상대 감독의 역할 운용 · 📖 역할·상성 가이드"
               sections={[
                 {
@@ -427,57 +484,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-white">경기장 도트로 통일</strong>: 치료실에 누운 부상 선수와 유스 아카데미 초상화가 경기장과 같은 얼굴·헤어 도트로 나옵니다. 감독은 모습 그대로 앞모습 걸음만 다듬었습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12380' && (
-            <UpdateSheet
-              version="v12.38.0"
-              headline="64px 고해상 SD 도트 · 축구선수 얼굴과 스포츠컷 · 게임 전체 아트 통일 · 개인기 전용 동작 · 발 미끄러짐 제로 · 진짜 코너킥 · 즉시 킥오프"
-              sections={[
-                {
-                  title: '64px 고해상 도트 · 축구선수 얼굴 · 스포츠컷 헤어',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">64×64 셀</strong>: 선수 도트를 <code className="text-sky-300">64×64</code>로 키우고 머리를 기울임 없는 <code className="text-sky-300">20×19</code>로 그렸습니다. 경기 화면은 1:1 배율에 픽셀 보간 없이 그려 선이 또렷합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">얼굴 &amp; 헤어 &amp; 수염</strong>: 작은 3칸 눈과 눈썹, 또렷한 코·입, 얼굴형별 턱선으로 다듬고 헤어라인을 내려 얼굴이 길어 보이지 않게 했습니다. 단정·투블럭·가르마·스파이크·올백은 옆과 뒤를 짧게 친 페이드, 까까머리는 바리깡 결로 다시 그렸고, 수염은 턱선을 따라 붙어 자랍니다. 실존 선수 외형 데이터는 그대로입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">클럽하우스 = 경기장 도트</strong>: 클럽하우스·대기실·훈련 드릴의 선수와 대화 초상화가 경기장과 같은 도트로 걷습니다. 눈은 반짝이·홍조 없이 작고 진하게 그리고, 감독은 기존 치비 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '25종 186프레임 · 개인기 전용 동작 · 발 미끄러짐 제로',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">개인기 8종 1:1</strong>: 엘라스티코·크로케타·크루이프 턴·넛메그·사포 동작이 더해져 25종 <code className="text-amber-300">186</code>프레임이 되었고, 개인기마다 전용 8프레임 몸동작이 나옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">발 미끄러짐 제로</strong>: 실제 발 이동 거리로 보폭을 다시 맞추고 1·2배속은 걸음과 이동을 1:1로 맞췄습니다. 프레임 상한은 <code className="text-sky-300">40/32/16Hz</code>이고, 아주 느리게 밀릴 때는 걸음을 떼지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '현실 스루패스 · 진짜 코너킥 · 즉시 킥오프',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">스루패스 &amp; 코너킥</strong>: 스루패스는 <code className="text-sky-300">0.34</code> 이내로만 찌르고 길목의 수비수가 실제로 끊을 수 있습니다. 코너킥은 깊은 곳의 크로스·슈팅이 굴절돼야 나오고, 코너킥·스로인 키커는 라인 밖 잔디에서 찹니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">즉시 킥오프</strong>: 첫 화면에 필요한 도트만 먼저 굽고 나머지는 뒤에서 구워 경기가 바로 시작합니다. 후반에는 전반에 구운 도트를 그대로 씁니다.
                       </p>
                     </>
                   ),

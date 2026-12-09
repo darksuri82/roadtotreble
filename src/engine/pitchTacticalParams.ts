@@ -2142,6 +2142,26 @@ export function applyTeamBlockEnvelope(params: {
   return { anchors: out, lines };
 }
 
+/**
+ * v12.42 counter-press window of the side that just lost the ball: a gegenpressing side hunts it for
+ * 3s, a possession side 2.2s, balanced / wing play 1.6s, a counter side 0.9s before dropping off.
+ */
+export const COUNTER_PRESS_WINDOW_SEC = {
+  gegenpressing: 3.0,
+  possession: 2.2,
+  balanced: 1.6,
+  wingplay: 1.6,
+  counter: 0.9,
+} as const;
+export function resolveCounterPressWindowSec(
+  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId'>,
+): number {
+  if (doctrine.tactic === 'gegenpressing' || doctrine.managerTraitId === 'gegenpress_guru') {
+    return COUNTER_PRESS_WINDOW_SEC.gegenpressing;
+  }
+  return COUNTER_PRESS_WINDOW_SEC[doctrine.tactic] ?? COUNTER_PRESS_WINDOW_SEC.balanced;
+}
+
 /** v12.39 a counter side (or very high counter-sprint urgency) keeps the 3-wave counter open 4.5s. */
 export const COUNTER_TRANSITION_SEC = 4.5;
 export const DEFAULT_TRANSITION_SEC = 3.2;

@@ -346,17 +346,17 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     expect(sim.stats.recycles).toBeGreaterThan(0);
   });
 
-  it('4) scales 1280x624 (2.14:1) 11v11 pitch, separates wide_tv vs action_zoom scales, and clamps viewport bounds', () => {
-    expect(PITCH_WORLD_W).toBe(1280);
-    expect(PITCH_WORLD_H).toBe(624);
-    expect(PITCH_WORLD_PAD_X).toBe(40);
-    expect(PITCH_WORLD_PAD_Y).toBe(32);
-    expect(PITCH_WORLD_TURF_W).toBe(1200);
-    expect(PITCH_WORLD_TURF_H).toBe(560);
+  it('4) scales the v12.42 1600x780 (2.14:1) 11v11 pitch, separates wide_tv vs action_zoom scales, and clamps viewport bounds', () => {
+    expect(PITCH_WORLD_W).toBe(1600);
+    expect(PITCH_WORLD_H).toBe(780);
+    expect(PITCH_WORLD_PAD_X).toBe(50);
+    expect(PITCH_WORLD_PAD_Y).toBe(40);
+    expect(PITCH_WORLD_TURF_W).toBe(1500);
+    expect(PITCH_WORLD_TURF_H).toBe(700);
 
     const wideDesktop = resolveTargetCamScale(1, 'carry', 1280, 520, 'wide_tv', false);
-    expect(wideDesktop).toBeGreaterThanOrEqual(1.12);
-    expect(wideDesktop).toBeLessThanOrEqual(1.22);
+    expect(wideDesktop).toBeGreaterThanOrEqual(1.38);
+    expect(wideDesktop).toBeLessThanOrEqual(1.5);
     expect(resolveTargetCamScale(1, 'long_switch', 1280, 520, 'wide_tv', false)).toBeLessThan(
       wideDesktop,
     );
@@ -365,8 +365,8 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     );
 
     const actionDesktop = resolveTargetCamScale(1, 'carry', 1280, 520, 'action_zoom', false);
-    expect(actionDesktop).toBeGreaterThanOrEqual(1.55);
-    expect(actionDesktop).toBeLessThanOrEqual(1.78);
+    expect(actionDesktop).toBeGreaterThanOrEqual(1.86);
+    expect(actionDesktop).toBeLessThanOrEqual(2.14);
 
     const cam = createPitchCameraState(0.98, 0.96, 1, 'wide_tv');
     stepPitchCamera(cam, {
@@ -388,10 +388,10 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
   });
 
   it('5) animates all 8 skills in 3-beat 0.56-0.76s ball-foot choreography with 25 dedicated action states', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(26);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
     // v12.38.0: 64x64 hero SD sheet, 186 frames (18x8f + 7x6f) -> 11904x128 strip
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
-    expect(PITCH_SPRITE_STRIP_W).toBe(12288);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
+    expect(PITCH_SPRITE_STRIP_W).toBe(13824);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     for (const action of PITCH_SPRITE_ACTIONS) {
