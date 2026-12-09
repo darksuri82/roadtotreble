@@ -54,14 +54,14 @@ export const SD_HAIR_RAMPS: Readonly<Record<PlayerHairColorId, SdArtRamp & { rea
 
 /** Natural footballer iris tones (espresso / navy / hazel / charcoal) keyed by hair colour. */
 export const SD_IRIS_TONES: Readonly<Record<PlayerHairColorId, { readonly iris: string; readonly gleam: string }>> = {
-  black: { iris: '#3a2c2a', gleam: '#7a5c4c' },
-  dark_brown: { iris: '#4e3324', gleam: '#93684a' },
-  light_brown: { iris: '#5a3d28', gleam: '#a47a54' },
-  blonde: { iris: '#2c4368', gleam: '#6f93c4' },
-  platinum: { iris: '#31496b', gleam: '#7da0c9' },
-  ginger: { iris: '#3d5440', gleam: '#86a37c' },
-  gray: { iris: '#3a4353', gleam: '#8391a6' },
-  dyed_highlight: { iris: '#3a2c2a', gleam: '#7a5c4c' },
+  black: { iris: '#5b3f31', gleam: '#a27a5a' },
+  dark_brown: { iris: '#6a442c', gleam: '#b4875a' },
+  light_brown: { iris: '#7a5232', gleam: '#c49a66' },
+  blonde: { iris: '#2f5b94', gleam: '#79a8dc' },
+  platinum: { iris: '#3a6290', gleam: '#8cb4dc' },
+  ginger: { iris: '#4a6a44', gleam: '#94b884' },
+  gray: { iris: '#4a5870', gleam: '#93a3bc' },
+  dyed_highlight: { iris: '#5b3f31', gleam: '#a27a5a' },
 };
 
 /**

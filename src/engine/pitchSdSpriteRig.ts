@@ -149,22 +149,23 @@ export interface SdTierMetrics {
 }
 
 /**
- * v12.37 sturdy A-frame SD body: an 18x15 head on shoulders that are nearly as wide, a broad
- * waist / hip block and hips set wide enough (`hipHalf >= 3.6`) that both legs read apart.
+ * v12.38 athletic footballer body under the 20x19 head: longer legs (thigh + shin) and spine so the
+ * head is ~40% of the height instead of a toddler half, broad shoulders over a narrow waist (V-taper)
+ * and slim shorts, with hips still set wide enough (`hipHalf >= 4.3`) that both legs read apart.
  */
 export const SD_TIER_METRICS: Readonly<Record<PlayerHeightTier, SdTierMetrics>> = {
   S: {
     tier: 'S',
-    thigh: 6.2,
-    shin: 5.8,
-    spine: 11.4,
+    thigh: 7.2,
+    shin: 6.8,
+    spine: 12.0,
     headOffset: 7.6,
-    shoulderHalf: 7.6,
+    shoulderHalf: 8.0,
     hipHalf: 4.3,
-    upperArm: 4.4,
-    foreArm: 4.1,
-    waistW: 12,
-    hipW: 13,
+    upperArm: 4.8,
+    foreArm: 4.5,
+    waistW: 11,
+    hipW: 12,
     chestA: 7.8,
     chestB: 4.8,
     waistA: 6.1,
@@ -177,16 +178,16 @@ export const SD_TIER_METRICS: Readonly<Record<PlayerHeightTier, SdTierMetrics>> 
   },
   M: {
     tier: 'M',
-    thigh: 7.0,
-    shin: 6.5,
-    spine: 13.0,
+    thigh: 8.0,
+    shin: 7.5,
+    spine: 13.6,
     headOffset: 7.6,
-    shoulderHalf: 7.9,
+    shoulderHalf: 8.4,
     hipHalf: 4.4,
-    upperArm: 4.7,
-    foreArm: 4.4,
-    waistW: 12.8,
-    hipW: 13.8,
+    upperArm: 5.1,
+    foreArm: 4.8,
+    waistW: 11.8,
+    hipW: 12.8,
     chestA: 8.1,
     chestB: 5.0,
     waistA: 6.5,
@@ -199,16 +200,16 @@ export const SD_TIER_METRICS: Readonly<Record<PlayerHeightTier, SdTierMetrics>> 
   },
   L: {
     tier: 'L',
-    thigh: 8.0,
-    shin: 7.6,
-    spine: 15.4,
+    thigh: 8.9,
+    shin: 8.4,
+    spine: 15.8,
     headOffset: 7.6,
-    shoulderHalf: 8.3,
+    shoulderHalf: 8.8,
     hipHalf: 4.6,
-    upperArm: 5.1,
-    foreArm: 4.7,
-    waistW: 13.6,
-    hipW: 14.6,
+    upperArm: 5.5,
+    foreArm: 5.1,
+    waistW: 12.6,
+    hipW: 13.6,
     chestA: 8.5,
     chestB: 5.2,
     waistA: 6.9,
@@ -578,7 +579,8 @@ function castLayerShadows(B: SdLayerBuffer): void {
         const lb = B.layer[j];
         if (lb === 0 || lb >= la || lb === L_SMEAR || B.lock[j]) continue;
         if (isHeadLayer(la) && isHeadLayer(lb)) {
-          if (la === L_HEAD && lb === L_NECK && j === below) marks[j] = 2;
+          // v12.38 chin line: a crisp outline-dark row under the jaw separates the face from the neck
+          if (la === L_HEAD && lb === L_NECK && j === below) marks[j] = 3;
           continue;
         }
         // v12.37 structure line 1: the jaw drops a deep 1px line on the collar / shoulders below it
@@ -591,7 +593,10 @@ function castLayerShadows(B: SdLayerBuffer): void {
     }
   }
   for (let i = 0; i < BUF_N; i += 1) {
-    if (marks[i] === 2) B.tone[i] = TONE_DEEP;
+    if (marks[i] === 3) {
+      B.raw[i] = SD_SPRITE_OUTLINE;
+      B.lock[i] = 1;
+    } else if (marks[i] === 2) B.tone[i] = TONE_DEEP;
     else if (marks[i] === 1 && B.tone[i] < TONE_DEEP) B.tone[i] += 1;
   }
 }
@@ -721,31 +726,31 @@ type JawView = 'front' | 'q' | 'side';
 const JAW_ROWS: Readonly<Record<SdFaceShape, Readonly<Record<JawView, readonly RowSpan[]>>>> = {
   athletic: {
     front: [[1, 18], [1, 18], [2, 17], [3, 16], [4, 15], [5, 14], [6, 13], [7, 12]],
-    q: [[0, 19], [1, 19], [2, 18], [3, 18], [4, 17], [6, 16], [8, 15], [10, 13]],
+    q: [[0, 19], [1, 19], [2, 19], [3, 18], [4, 18], [6, 17], [8, 16], [10, 15]],
     side: [[0, 18], [0, 19], [0, 20], [1, 19], [2, 18], [3, 18], [5, 17], [8, 15]],
   },
   oval_soft: {
     front: [[0, 19], [1, 18], [1, 18], [2, 17], [3, 16], [4, 15], [5, 14], [6, 13]],
-    q: [[0, 19], [0, 19], [1, 19], [2, 18], [3, 18], [4, 17], [6, 16], [8, 14]],
+    q: [[0, 19], [0, 19], [1, 19], [2, 19], [3, 18], [4, 18], [6, 17], [9, 15]],
     side: [[0, 18], [0, 19], [0, 20], [0, 19], [1, 18], [2, 18], [3, 17], [6, 15]],
   },
   strong_jaw: {
     front: [[0, 19], [1, 18], [1, 18], [2, 17], [2, 17], [3, 16], [4, 15], [6, 13]],
-    q: [[0, 19], [0, 19], [1, 19], [1, 18], [2, 18], [3, 17], [4, 16], [6, 14]],
+    q: [[0, 19], [0, 19], [1, 19], [1, 19], [2, 18], [3, 18], [5, 17], [8, 15]],
     side: [[0, 18], [0, 19], [0, 20], [0, 19], [1, 18], [1, 18], [2, 17], [5, 15]],
   },
 };
 
 export interface EyeBitmap {
-  /** Skull row of the top eye row (the lash arch); every style ends on skull row 12. */
+  /** Skull row of the top eye row (the upper lid); every style ends on skull row 12. */
   readonly top: number;
-  /** Near / left eye rows, outer side first: L lash, W white, w soft white, P pupil, C catchlight, I iris, G lower gleam. */
+  /** Near / left eye rows, outer side first: L lid, W white, w soft white, P pupil, C catchlight, I iris, G lower gleam. */
   readonly rows: readonly string[];
-  /** Front-view right eye when its lash shape is not symmetric (the catchlight stays top-left on both eyes). */
+  /** Front-view right eye when its lid shape is not symmetric (the catchlight stays top-left on both eyes). */
   readonly rowsRight?: readonly string[];
-  /** Brow rows (row offsets relative to `top`), B = brow pixel. Only drawn on focused moods unless `browAlways`. */
+  /** Brow rows (row offsets relative to `top`), B = brow pixel, outer side first. Drawn on every mood. */
   readonly brow: readonly (readonly [number, string])[];
-  /** `sharp` keeps its brow on every mood; the other styles are framed by the fringe instead. */
+  /** `sharp` keeps its angled brow even when the fringe would frame the eye. */
   readonly browAlways?: boolean;
   readonly blush?: boolean;
   /** Closed happy eye, two rows ending on skull row 12 (outer side first): every style smiles its own way. */
@@ -753,47 +758,47 @@ export interface EyeBitmap {
 }
 
 /**
- * v12.38 big clear 16-bit jewel eyes (4x5 .. 5x5): a curved dark lash arch on top, pure-white sclera
- * on the outer side, a deep pupil over a natural iris, a pure-white top-left catchlight and a soft
- * lower gleam. `narrow` is a sleek horizontal eye that stays OPEN (3 rows: white + pupil + catchlight).
+ * v12.38 grown-up footballer eyes: compact 3px-wide eyes (2~4 rows) set a full 4px apart, each
+ * with a dark upper lid, white sclera on the outer side, a top-left catchlight over the pupil,
+ * the iris and a soft lower gleam, framed by a real brow on every mood. `narrow` stays open.
  */
 export const SD_EYE_BITMAPS: Readonly<Record<PlayerEyeStyleId, EyeBitmap>> = {
   normal: {
-    top: 8,
-    rows: ['.LLL', 'WCPP', 'WPPP', 'WIIG', '.II.'],
-    rowsRight: ['LLL.', 'CPPW', 'PPPW', 'IIGW', '.II.'],
-    brow: [[-1, '.BBB']],
-    joy: ['.LL.', 'L..L'],
+    top: 10,
+    rows: ['LLL', 'WCP', 'WIG'],
+    rowsRight: ['LLL', 'CPW', 'IGW'],
+    brow: [[-2, 'BBB']],
+    joy: ['.L.', 'L.L'],
   },
   wide: {
-    top: 8,
-    rows: ['.LLLL', 'WCCPP', 'WCPPP', 'WIIIG', '.wII.'],
-    rowsRight: ['LLLL.', 'CCPPW', 'CPPPW', 'IIIGW', '.IIw.'],
-    brow: [[-1, '.BBBB']],
-    joy: ['.LLL.', 'L...L'],
+    top: 9,
+    rows: ['LLL', 'WCP', 'WPI', '.IG'],
+    rowsRight: ['LLL', 'CPW', 'PIW', 'IG.'],
+    brow: [[-2, 'BBB']],
+    joy: ['LLL', 'L.L'],
   },
   gentle: {
-    top: 8,
-    rows: ['.LL.', 'LCPP', 'WPPP', 'WIIG', '.II.'],
-    rowsRight: ['.LL.', 'CPPL', 'PPPW', 'IIGW', '.II.'],
-    brow: [[-1, '..BB']],
+    top: 10,
+    rows: ['.LL', 'LCP', 'WIG'],
+    rowsRight: ['LL.', 'CPL', 'IGW'],
+    brow: [[-2, '.BB'], [-1, 'B..']],
     blush: true,
-    joy: ['L..L', '.LL.'],
+    joy: ['L.L', '.L.'],
   },
   sharp: {
-    top: 9,
-    rows: ['LLLL', 'WWCP', 'WPPP', '.wIG'],
-    rowsRight: ['LLLL', 'CPWW', 'PPPW', 'IGw.'],
-    brow: [[-2, 'BBB.'], [-1, '...B']],
+    top: 10,
+    rows: ['LLL', 'WCP', '.wG'],
+    rowsRight: ['LLL', 'CPW', 'Gw.'],
+    brow: [[-2, 'BB.'], [-1, '..B']],
     browAlways: true,
-    joy: ['LLLL', '....'],
+    joy: ['LLL', '...'],
   },
   narrow: {
-    top: 10,
-    rows: ['LLLL', 'WCPP', 'wIIG'],
-    rowsRight: ['LLLL', 'CPPW', 'IIGw'],
-    brow: [[-1, 'BBB.']],
-    joy: ['.LL.', 'L..L'],
+    top: 11,
+    rows: ['LLL', 'WCP'],
+    rowsRight: ['LLL', 'CPW'],
+    brow: [[-2, 'BBB']],
+    joy: ['...', 'LLL'],
   },
 };
 
@@ -833,69 +838,67 @@ const HAIR_ART: Readonly<Record<PlayerHairStyleId, HairArtDef | null>> = {
     ],
   },
   short_neat: {
-    nape: 12, sb: 9,
+    nape: 12, sb: 8, fadeRow: 5,
     front: [
-      [-2, 7, 'bbhhbbb'], [-1, 4, 'bbhhhhbbbbbs'], [0, 2, 'bbhhhbbbdbbbbbs'], [1, 1, 'bbhhbbbdbbbbdbbbs'],
-      [2, 0, 'bbhbbbbdbbbbdbbbbbs'], [3, -1, 'sbbbbbbdbbbbdbbbbdbbbs'], [4, -1, 'sbbbbbdbbbbdbbbbdbbbbs'],
-      [5, -1, 'sbbbbdbbbbdbbbbdbbbbbs'], [6, -1, 'sbb.bbbbb.bbbbbb.bbbbs'], [7, -1, 'sb'], [7, 3, 'bb'],
-      [7, 8, 'b'], [7, 13, 'bb'], [7, 19, 'bs'], [8, -1, 'sb'], [8, 19, 'bs'], [9, 0, 's'], [9, 19, 's'],
+      [-3, 6, 'b..b..b..b'], [-2, 4, 'bbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbb'], [0, 1, 'bbbbbbbbbbbbbbbbbb'],
+      [1, 0, 'bbbbbbbbbbbbbbbbbbbb'], [2, -1, 'ubbbbbbbbbbbbbbbbbbbbv'], [3, -1, 'kubbbbbbbbbbbbbbbbbbuv'],
+      [4, -1, 'ku.bbbb.bbbbbb.bbbb.uv'], [5, 0, 'ku'], [5, 18, 'uv'], [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'u'],
+      [7, 19, 'v'], [8, 0, 'u'], [8, 19, 'v'],
     ],
     q: [
-      [-2, 8, 'bbhhbbb'], [-1, 5, 'bbhhhhbbbbbs'], [0, 3, 'bbbhhhbbbdbbbbbs'], [1, 1, 'bbbhhbbbbdbbbbdbbbs'],
-      [2, 0, 'sbbbbbbbdbbbbdbbbbbbs'], [3, -1, 'sbbbbbbbbdbbbbdbbbbbbs'], [4, -1, 'sbbbbbbbbbdbbbbdbbbbbs'],
-      [5, -1, 'ssbbbbbbbdbbbbdbbbbdbs'], [6, -1, 'ssbbbbbbbbbb.bbbbb.bbs'], [7, -1, 'ssbbbbbbbb'], [7, 12, 'bb'],
-      [7, 17, 'b'], [8, -1, 'ssbbbbbb'], [9, -1, 'ssbbbbb'], [10, -1, 'ssbbb'], [11, 0, 'ssbb'], [12, 1, 'ss'],
+      [-3, 7, 'b..b..b..b'], [-2, 5, 'bbbbbbbbbbbb'], [-1, 3, 'bbbbbbbbbbbbbbbb'], [0, 1, 'ubbbbbbbbbbbbbbbbbb'],
+      [1, 0, 'uubbbbbbbbbbbbbbbbbb'], [2, -1, 'kuubbbbbbbbbbbbbbbbbbb'], [3, -1, 'kuuubbbbbbbbbbbbbbbbbb'],
+      [4, -1, 'kuuuuuu.bbbb.bbbb.bb'], [5, 0, 'kuuuuu'], [6, 0, 'kuuuuu'], [7, 0, 'kuuuu'], [8, 0, 'vuuuuuu'],
+      [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'], [11, 0, 'v'],
     ],
   },
   two_block: {
-    nape: 12, sb: 9, fadeRow: 6,
+    nape: 12, sb: 8, fadeRow: 5,
     front: [
-      [-3, 7, 'bbhhbbb'], [-2, 4, 'bbhhhbbbbbbs'], [-1, 2, 'bbhhhbbbbdbbbbbs'], [0, 1, 'bbhhbbbbdbbbbdbbbs'],
-      [1, 0, 'bbbbbbbdbbbbdbbbbbbs'], [2, -1, 'sbbbbbbdbbbbdbbbbdbbbs'], [3, -1, 'sbbbbbdbbbbdbbbbdbbbbs'],
-      [4, -1, 'sbbbbdbbbbdbbbbdbbbbbs'], [5, -1, 'sbbb.bbbbbb.bbbbb.bbbs'], [6, 0, 'u'], [6, 3, 'bb'],
-      [6, 9, 'bbb'], [6, 15, 'bb'], [6, 19, 'v'], [7, 0, 'u'], [7, 19, 'v'], [8, 0, 'u'], [8, 19, 'v'],
-      [9, 0, 'v'], [9, 19, 'v'],
+      [-3, 5, 'bb.bbbb.bb'], [-2, 3, 'bbbbbbbbbbbbbb'], [-1, 1, 'bbbbbbbbbbbbbbbbbb'],
+      [0, 0, 'bbbbbbbbbbbbbbbbbbbb'], [1, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [2, -1, 'bbbbbbbbbbbbbbbbbbbbbb'],
+      [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [4, -1, 'kbbbbbbbbbbbbbbbbbbbbv'], [5, -1, 'ku.bbbb.bbbbbb.bbbb.uv'],
+      [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'ku'], [7, 18, 'uv'], [8, 0, 'u'], [8, 19, 'v'], [9, 0, 'v'],
+      [9, 19, 'v'],
     ],
     q: [
-      [-3, 8, 'bbhhbbb'], [-2, 5, 'bbhhhbbbbbbs'], [-1, 3, 'bbhhhbbbbdbbbbbs'], [0, 1, 'bbbhhbbbbdbbbbdbbs'],
-      [1, 0, 'bbbbbbbbdbbbbdbbbbbs'], [2, -1, 'sbbbbbbbbdbbbbdbbbbbs'], [3, -1, 'sbbbbbbbdbbbbdbbbbdbbs'],
-      [4, -1, 'ssbbbbbbbbbbdbbbbdbbbs'], [5, -1, 'ssbbbbbbbbb.bbbbb.bbs'], [6, 0, 'uuuuuuu'], [6, 10, 'bb'],
-      [6, 15, 'bb'], [7, 0, 'vuuuuuu'], [8, 0, 'vuuuuu'], [9, 0, 'vuuu'], [9, 6, 'u'], [10, 0, 'vuu'], [11, 1, 'vu'],
+      [-3, 6, 'bb.bbbb.bb'], [-2, 4, 'bbbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbbb'],
+      [0, 0, 'bbbbbbbbbbbbbbbbbbbb'], [1, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [2, -1, 'bbbbbbbbbbbbbbbbbbbbbb'],
+      [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [4, -1, 'kbbbbbbbbbbbbbbbbbbbbb'], [5, -1, 'kuuuuuu.bbbb.bbbb.bb'],
+      [6, 0, 'kuuuuu'], [7, 0, 'kuuuuu'], [8, 0, 'vuuuuuu'], [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'],
+      [11, 0, 'v'],
     ],
   },
   parted: {
-    nape: 12, sb: 9,
+    nape: 12, sb: 8, fadeRow: 4,
     front: [
-      [-2, 7, 'bbhhbbb'], [-1, 3, 'bbhhhdbbbbbbs'], [0, 1, 'bbhhhbdhhbbbbbbbs'], [1, 0, 'bbhhbbdbhhbbbbdbbbs'],
-      [2, -1, 'sbbbbbdbbbbbbdbbbbbbs'], [3, -1, 'sbbbbbdbbbbbbdbbbbbbbs'], [4, -1, 'sbbbbdbbbbbbdbbbbbbbbs'],
-      [5, -1, 'sbb'], [5, 5, 'bbbbdbbbbbbbbbbs'], [6, -1, 'sb'], [6, 8, 'bbbbbdbbbbbbs'], [7, -1, 'sb'],
-      [7, 12, 'bbbsbbbbs'], [8, -1, 'sb'], [8, 18, 'bbs'], [9, 0, 's'], [9, 19, 's'],
+      [-4, 8, 'bbbb'], [-3, 5, 'bbbbbbbbbb'], [-2, 3, 'bbbbbbbbbbbbbb'], [-1, 1, 'bbbbbbbbbbbbbbbbbb'],
+      [0, 0, 'ubbbbbbbbbbbbbbbbbbb'], [1, -1, 'kubbbbbbbbbbbbbbbbbbbv'], [2, -1, 'kubbbbbbbbbbbbbbbbbbuv'],
+      [3, -1, 'ku.bbbbbbbbbbbbbbbb.uv'], [4, -1, 'ku'], [4, 4, 'bb.bbb.bbbb'], [4, 19, 'uv'], [5, 0, 'ku'],
+      [5, 18, 'uv'], [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'u'], [7, 19, 'v'], [8, 0, 'u'], [8, 19, 'v'],
     ],
     q: [
-      [-2, 7, 'bbhhhbbb'], [-1, 4, 'bbhhhbdbbbbbs'], [0, 2, 'bbbhhhbbdbbbbbbs'], [1, 0, 'sbbbhhbbbdbbbbbbbbs'],
-      [2, -1, 'sbbbbbbbbdbbbbbbdbbbs'], [3, -1, 'sbbbbbbbbbdbbbbbbdbbbs'], [4, -1, 'ssbbbbbbbbbbdbbbbbbbbs'],
-      [5, -1, 'ssbbbbbbbb'], [5, 10, 'bbdbbbbbbbs'], [6, -1, 'ssbbbbbbb'], [6, 13, 'bbbbbbbs'], [7, -1, 'ssbbbbbbb'],
-      [7, 16, 'bbbs'], [8, -1, 'ssbbbbbb'], [9, -1, 'ssbbbbb'], [10, -1, 'ssbbb'], [11, 0, 'ssbb'], [12, 1, 'ss'],
+      [-4, 9, 'bbbb'], [-3, 6, 'bbbbbbbbbb'], [-2, 4, 'bbbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbbb'],
+      [0, 0, 'ubbbbbbbbbbbbbbbbbbb'], [1, -1, 'kuubbbbbbbbbbbbbbbbbb'], [2, -1, 'kuuubbbbbbbbbbbbbbbbb'],
+      [3, -1, 'kuuuuubbbbbbbbbbbbbb'], [4, -1, 'kuuuuuu..bbb.bbbb.b'], [5, 0, 'kuuuuu'], [6, 0, 'kuuuuu'],
+      [7, 0, 'kuuuu'], [8, 0, 'vuuuuuu'], [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'], [11, 0, 'v'],
     ],
   },
   spiky: {
-    nape: 12, sb: 9,
+    nape: 12, sb: 8, fadeRow: 5,
     front: [
-      [-5, 8, 'b'], [-5, 13, 'b'], [-4, 4, 'b'], [-4, 7, 'bh'], [-4, 12, 'bh'], [-4, 17, 'b'],
-      [-3, 3, 'bb'], [-3, 6, 'bhhb'], [-3, 11, 'bhhb'], [-3, 16, 'bbs'], [-2, 2, 'bbbbhhbbbbhhbbbbbs'],
-      [-1, 1, 'bbbbhhbbbbhhbbbbdbs'], [0, 0, 'bbbbhbbdbbbbbdbbbbds'], [1, -1, 'bbbbbbbdbbbbbdbbbbbdbs'],
-      [2, -1, 'sbbbbbdbbbbbdbbbbbdbbs'], [3, -1, 'sbbbbdbbbbbdbbbbbdbbbs'], [4, -1, 'sbbbbbbbbbbbbbbbbbbbbs'],
-      [5, -1, 'sbbb.bbbb.bbbbb.bbbbbs'], [6, -1, 'sb'], [6, 3, 'bb'], [6, 8, 'bbb'], [6, 14, 'bb'], [6, 19, 'bs'],
-      [7, -1, 's'], [7, 4, 'b'], [7, 9, 'b'], [7, 14, 'b'], [7, 19, 'bs'], [8, 0, 'b'], [8, 19, 's'],
-      [9, 0, 's'], [9, 19, 's'],
+      [-5, 4, 'b'], [-5, 8, 'b..b'], [-5, 15, 'b'], [-4, 3, 'bb..bbb.bbb..bb'], [-3, 2, 'bbbb.bbbbbbbb.bbb'],
+      [-2, 2, 'bbbbbbbbbbbbbbbbbb'], [-1, 1, 'bbbbbbbbbbbbbbbbbbb'], [0, 0, 'bbbbbbbbbbbbbbbbbbbbb'],
+      [1, 0, 'bbbbbbbbbbbbbbbbbbbbb'], [2, -1, 'ubbbbbbbbbbbbbbbbbbbbbv'], [3, -1, 'kubbbbbbbbbbbbbbbbbbbuv'],
+      [4, -1, 'ku.bb.bbbb.bbbb.bbb.uv'], [5, 0, 'ku'], [5, 18, 'uv'], [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'u'],
+      [7, 19, 'v'], [8, 0, 'u'], [8, 19, 'v'],
     ],
     q: [
-      [-5, 9, 'b'], [-5, 14, 'b'], [-4, 5, 'b'], [-4, 8, 'bh'], [-4, 13, 'bhh'], [-4, 18, 'b'],
-      [-3, 3, 'bb'], [-3, 7, 'bhhb'], [-3, 12, 'bhhb'], [-3, 17, 'bbs'], [-2, 1, 'bbbbbhhbbbbhhbbbbbs'],
-      [-1, 0, 'bbbbbhhbbbbhhbbbbdbs'], [0, -1, 'bbbbbhbbdbbbbbdbbbbds'], [1, -2, 'bbbbbbbbdbbbbbdbbbbbds'],
-      [2, -2, 'sbbbbbbbdbbbbbdbbbbdbbs'], [3, -2, 'sbbbbbbbbbbbbdbbbbdbbs'], [4, -1, 'ssbbbbbbbbbbb.bbbb.bbs'],
-      [5, -1, 'ssbbbbbbbb.b.bbb..bs'], [6, -1, 'ssbbbbbbb'], [6, 11, 'bb'], [6, 16, 'b'], [7, -1, 'ssbbbbbbb'],
-      [8, -1, 'ssbbbbb'], [9, 0, 'sbbbb'], [10, 0, 'ssbb'], [11, 1, 'ss'],
+      [-5, 5, 'b'], [-5, 9, 'b..b'], [-5, 16, 'b'], [-4, 4, 'bb..bbb.bbb..bb'], [-3, 3, 'bbbb.bbbbbbbb.bbb'],
+      [-2, 3, 'bbbbbbbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbbbbb'], [0, 1, 'bbbbbbbbbbbbbbbbbbbb'],
+      [1, 0, 'ubbbbbbbbbbbbbbbbbbbb'], [2, -1, 'kuubbbbbbbbbbbbbbbbbbb'], [3, -1, 'kuuubbbbbbbbbbbbbbbbbb'],
+      [4, -1, 'kuuuuuu.bb.bbbb.bbb'], [5, 0, 'kuuuuu'], [6, 0, 'kuuuuu'], [7, 0, 'kuuuu'], [8, 0, 'vuuuuuu'],
+      [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'], [11, 0, 'v'],
     ],
   },
   curly: {
@@ -1006,17 +1009,18 @@ const HAIR_ART: Readonly<Record<PlayerHairStyleId, HairArtDef | null>> = {
     ],
   },
   swept_back: {
-    nape: 13, sb: 9,
+    nape: 12, sb: 8, fadeRow: 5,
     front: [
-      [-3, 6, 'bbhhbbbb'], [-2, 3, 'bbhbbhbbhbbbbs'], [-1, 1, 'bbbhbdhbbdhbbdbbs'], [0, 0, 'bbbdhbbdhbbdhbbdbbs'],
-      [1, 0, 'bbdbbbbdbbbbdbbbbdbs'], [2, 0, 'bbdbbbdbbbbbdbbbbdbs'], [3, 0, 'bbb'], [3, 7, 'bbbbbb'], [3, 17, 'bbs'],
-      [4, 0, 'bb'], [4, 18, 'bs'], [5, 0, 'b'], [5, 19, 's'], [6, 0, 'b'], [6, 19, 's'], [7, 0, 'b'], [7, 19, 's'],
+      [-3, 6, 'bbbbbbbb'], [-2, 3, 'bbbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbb'], [0, 1, 'bbbbbbbbbbbbbbbbbb'],
+      [1, 0, 'ubbbbbbbbbbbbbbbbbbv'], [2, -1, 'kubbbbbbbbbbbbbbbbbbuv'], [3, -1, 'kubbbbbbbbbbbbbbbbbbuv'],
+      [4, -1, 'ku.bbbbbbbbbbbbbbbb.uv'], [5, 0, 'ku'], [5, 18, 'uv'], [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'u'],
+      [7, 19, 'v'], [8, 0, 'u'], [8, 19, 'v'],
     ],
     q: [
-      [-3, 5, 'bbbhhhbbbb'], [-2, 2, 'bbbhhhhbbbdbbbbs'], [-1, 0, 'bbbhhbbbbdbbbdbbbbs'], [0, -1, 'bbbbbbbdbbbdbbbdbbbbs'],
-      [1, -1, 'sbbbbdbbbdbbbdbbbhhbs'], [2, -1, 'sbbbdbbbdbbbdbbbbbbs'], [3, -1, 'sbbdbbbdbbbb'], [3, 15, 'bbbs'],
-      [4, -1, 'sbdbbbdbbb'], [5, -1, 'sdbbbdbbb'], [6, -1, 'ssbbdbbbb'], [7, -1, 'ssbdbbbb'], [8, -1, 'ssdbbb'],
-      [9, 0, 'ssbbb'], [10, 0, 'sssb'], [11, 1, 'ss'],
+      [-3, 7, 'bbbbbbbb'], [-2, 4, 'bbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbbb'], [0, 1, 'ubbbbbbbbbbbbbbbbbb'],
+      [1, 0, 'uubbbbbbbbbbbbbbbbbb'], [2, -1, 'kuubbbbbbbbbbbbbbbbbb'], [3, -1, 'kuuubbbbbbbbbbbbbbbbb'],
+      [4, -1, 'kuuuuuu.bbbbbbbbbbbb'], [5, 0, 'kuuuuu'], [6, 0, 'kuuuuu'], [7, 0, 'kuuuu'], [8, 0, 'vuuuuuu'],
+      [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'], [11, 0, 'v'],
     ],
   },
 };
@@ -1219,14 +1223,110 @@ function curlTone(x: number, y: number): number {
   return rx === 2 ? TONE_DEEP : rx === 3 ? TONE_SH : TONE_BASE;
 }
 
+/**
+ * v12.38 hair flow: locks radiate from a crown point (or rise from the hairline for spiky / combed-back
+ * styles). Lock seams, the broken "angel ring" sheen and the pointed fringe tips all follow it, so
+ * every style reads as big glossy clumps instead of a striped helmet.
+ */
+interface HairFlowSpec {
+  readonly cx: number;
+  readonly cy: number;
+  /** Angular lock width in radians (~3-4px per lock at the hairline). */
+  readonly lock: number;
+  /** Distance from the crown point where the sheen band runs. */
+  readonly ring: number;
+  readonly phase: number;
+}
+
+function resolveHairFlow(style: PlayerHairStyleId, view: HeadBaseView): HairFlowSpec {
+  const front = view === 'front';
+  const q = view === 'q';
+  if (view === 'back') {
+    // a whorl on the crown with locks fanning down the back of the head
+    return { cx: 9.5, cy: 1, lock: 0.55, ring: 5.5, phase: 0.2 };
+  }
+  if (style === 'spiky') {
+    return front
+      ? { cx: 9.5, cy: 11, lock: 0.36, ring: 12.5, phase: 0.5 }
+      : { cx: q ? 9 : 8, cy: 11, lock: 0.36, ring: 12.5, phase: 0.5 };
+  }
+  if (style === 'swept_back' || style === 'ponytail') {
+    return front
+      ? { cx: 9.5, cy: 14, lock: 0.3, ring: 14.5, phase: 0.5 }
+      : { cx: q ? 17 : 18, cy: 9, lock: 0.34, ring: 12.5, phase: 0.3 };
+  }
+  if (style === 'parted') {
+    return front
+      ? { cx: 6, cy: -6, lock: 0.42, ring: 9.5, phase: 0 }
+      : { cx: q ? 10 : 8, cy: -6, lock: 0.42, ring: 9.5, phase: 0 };
+  }
+  const lock = style === 'long_flow' ? 0.36 : 0.44;
+  if (front) return { cx: 9.5, cy: -7, lock, ring: 10, phase: 0.5 };
+  if (q) return { cx: 7, cy: -6, lock, ring: 9.5, phase: 0.35 };
+  if (view === 'side') return { cx: 5, cy: -5, lock, ring: 9, phase: 0.2 };
+  return { cx: 9, cy: -5, lock, ring: 9.5, phase: 0.35 };
+}
+
+function isFlowHairLetter(c: number): boolean {
+  return c === C_H || c === C_B || c === C_S || c === C_D;
+}
+
+function flowCoord(f: HairFlowSpec, x: number, y: number): { r: number; u: number } {
+  const dx = x - f.cx;
+  const dy = y - f.cy;
+  const r = Math.hypot(dx, dy);
+  return { r, u: Math.atan2(dy, dx) / f.lock + f.phase };
+}
+
+/**
+ * Pointed fringe: over the face the lowest hair pixel of each column is cut back at a lock seam and
+ * pulled one pixel further down at a lock centre, so the fringe ends in sharp V-shaped clumps.
+ */
+function carveFringeTips(
+  cells: HairCells,
+  view: HeadBaseView,
+  skull: readonly RowSpan[],
+  flow: HairFlowSpec,
+  def: HairArtDef,
+): void {
+  if (view === 'back' || view === 'bq') return;
+  const inSkull = (x: number, y: number) => y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1];
+  const faceMin = view === 'front' ? 2 : view === 'q' ? 6 : 11;
+  const faceMax = view === 'front' ? 17 : 19;
+  // the deepest a tip may hang: one row above the lash line (row 7), lower on long fringes
+  const tipLimit = def.nape >= 14 ? 8 : 7;
+  for (let x = faceMin; x <= faceMax; x += 1) {
+    let yb = -99;
+    for (let y = -HG_OY; y < HEAD_H; y += 1) {
+      const i = hgIndex(x, y);
+      if (i >= 0 && isFlowHairLetter(cells[i])) yb = y;
+      else if (yb > -99 && y > 0) break;
+    }
+    if (yb < 3 || !inSkull(x, yb + 1)) continue;
+    const { r, u } = flowCoord(flow, x, yb);
+    if (r < 4) continue;
+    const fr = u - Math.floor(u);
+    const center = Math.abs(fr - 0.5) * 2; // 0 = lock centre, 1 = seam
+    if (center > 0.72) {
+      cells[hgIndex(x, yb)] = 0;
+    } else if (center < 0.34 && yb + 1 <= tipLimit) {
+      const i = hgIndex(x, yb + 1);
+      if (i >= 0) cells[i] = C_S;
+    }
+  }
+}
+
 function paintHairCap(
   art: SdHeadArt,
   view: HeadBaseView,
   def: HairArtDef,
   skull: readonly RowSpan[],
   pal: SdPaintPalette,
+  style: PlayerHairStyleId,
 ): void {
   const cells = deriveHairCells(def, view, skull);
+  const flow = resolveHairFlow(style, view);
+  carveFringeTips(cells, view, skull, flow, def);
   const tip = pal.hairTip;
   const profile = view === 'front' || view === 'back';
   // extents of the hair mass (for the curl / cornrow light falloff)
@@ -1246,6 +1346,13 @@ function paintHairCap(
     const i = hgIndex(x, y);
     return i >= 0 && cells[i] !== 0;
   };
+  const hasFlow = (x: number, y: number): boolean => {
+    const i = hgIndex(x, y);
+    return i >= 0 && isFlowHairLetter(cells[i]);
+  };
+  // light from the top-left: the far side of the head turns into the form shadow
+  const shadowX = view === 'front' || view === 'back' ? 15 : view === 'q' ? 17 : 99;
+  const lightMaxX = view === 'front' || view === 'back' ? 12 : 13;
   for (let y = -HG_OY; y < HG_H - HG_OY; y += 1) {
     for (let x = -HG_OX; x < HG_W - HG_OX; x += 1) {
       const i = hgIndex(x, y);
@@ -1254,10 +1361,35 @@ function paintHairCap(
       if (c === 0) continue;
       let ramp = pal.hair;
       let tone = TONE_BASE;
-      if (c === C_H) tone = TONE_HI;
-      else if (c === C_S) tone = TONE_SH;
-      else if (c === C_D) tone = has(x, y + 2) && has(x, y + 1) ? TONE_SH : TONE_DEEP;
-      else if (c === C_K || c === C_U || c === C_V) {
+      if (isFlowHairLetter(c)) {
+        const { r, u } = flowCoord(flow, x, y);
+        const fr = u - Math.floor(u);
+        const pxFrac = 1 / (Math.max(1, r) * flow.lock);
+        const ringD = r - flow.ring;
+        // clumps stay smooth over the crown and only split into locks around / below the sheen band
+        const splits = r >= 4 && ringD > -1.6;
+        const seam = splits && fr < pxFrac * 0.95;
+        const nearSeam = splits && fr > 1 - pxFrac * 0.95;
+        const edgeBottom = !hasFlow(x, y + 1);
+        const edgeRight = !hasFlow(x + 1, y);
+        const edgeTop = !hasFlow(x, y - 1);
+        if (seam) {
+          tone = y >= 0 ? TONE_DEEP : TONE_SH;
+        } else if (Math.abs(ringD) <= 0.72 && x <= lightMaxX) {
+          // glossy sheen band, broken at every seam
+          tone = TONE_HI;
+        } else if (edgeBottom || (edgeRight && y >= 1) || nearSeam) {
+          tone = TONE_SH;
+        } else if (x >= shadowX && y >= 2) {
+          tone = TONE_SH;
+        } else if (y >= 9) {
+          tone = TONE_SH;
+        } else if (edgeTop && x <= lightMaxX - 3 && y <= 2) {
+          tone = TONE_HI;
+        }
+        // the tip of every fringe clump sinks into the deepest shade on the shaded side
+        if (edgeBottom && y >= 5 && x >= shadowX - 1) tone = TONE_DEEP;
+      } else if (c === C_K || c === C_U || c === C_V) {
         ramp = pal.stubble;
         tone = c === C_K ? TONE_HI : c === C_V ? TONE_SH : TONE_BASE;
       } else if (c === C_C) {
@@ -1474,20 +1606,90 @@ function paintEye(
       }
     }
   }
-  // no floating brow on a relaxed face: only a focused / shouting mood (or the sharp style) draws it,
-  // snug above the lash arch
-  if (bitmap.browAlways !== true && mood !== 'focus') return;
+  // a real brow on every mood frames the compact eye (grown-up footballer face); a focused /
+  // shouting mood knits it one row lower
+  const knit = mood === 'focus' ? 1 : 0;
   for (const [dy, row] of bitmap.brow) {
     for (let k = dropOuter; k < w; k += 1) {
       if (row[k] !== 'B') continue;
       const bx = place(k);
-      const by = top + dy;
+      const by = top + dy + knit;
       if (art.kindAt(bx, by) === K_SKIN) art.detail(bx, by, pal.brow);
     }
   }
 }
 
-/** v12.38 clean 1px nose and 2~3px warm mouths (zero outline-dark pixels on facial features). */
+type FeatureView = 'front' | 'q' | 'side';
+
+/** One authored face feature: top-left skull cell + rows of tone letters. */
+interface FeatureArt {
+  readonly x: number;
+  readonly y: number;
+  readonly rows: readonly string[];
+}
+
+/**
+ * v12.38 sculpted noses (2~3 px): a lit bridge pixel, a shade on the far side of the tip and a
+ * deep nostril / cast-shadow pixel under it. Letters: H skin highlight, S skin shade, D skin deep,
+ * B skin base. The side view nose is part of the profile silhouette.
+ */
+const SD_NOSE_ART: Readonly<Record<FeatureView, FeatureArt>> = {
+  front: { x: 9, y: 12, rows: ['H.', 'HS', 'SD'] },
+  q: { x: 13, y: 13, rows: ['HS', '.D'] },
+  side: { x: 18, y: 12, rows: ['HB.', 'BBB', '.SD'] },
+};
+
+/**
+ * v12.38 bold readable mouths (3~4 px wide, 2~3 rows for open shapes) per facial mood and view.
+ * Letters: L dark lip line, l soft lip, T teeth, M mouth inside, S skin shade, H skin highlight.
+ */
+const SD_MOUTH_ART: Readonly<Record<SdFaceMood, Readonly<Record<FeatureView, FeatureArt>>>> = {
+  confident: {
+    front: { x: 8, y: 15, rows: ['l..l', '.LL.'] },
+    q: { x: 12, y: 16, rows: ['lLLl'] },
+    side: { x: 16, y: 15, rows: ['.l', 'LL'] },
+  },
+  determined: {
+    front: { x: 8, y: 16, rows: ['LLLL', '.SS.'] },
+    q: { x: 12, y: 16, rows: ['LLLl', '.SS.'] },
+    side: { x: 16, y: 16, rows: ['LLL', '.S.'] },
+  },
+  shout: {
+    front: { x: 8, y: 15, rows: ['LTTL', 'LMML', '.LL.'] },
+    q: { x: 12, y: 15, rows: ['LTTL', 'LMML', '.LL.'] },
+    side: { x: 17, y: 15, rows: ['LT', 'MM', 'L.'] },
+  },
+  joy: {
+    front: { x: 7, y: 15, rows: ['LTTTL', '.MMM.', '..L..'] },
+    q: { x: 12, y: 15, rows: ['LTTL', '.MML', '..L.'] },
+    side: { x: 16, y: 15, rows: ['LTT', '.ML'] },
+  },
+};
+
+function paintFeatureArt(
+  art: SdHeadArt,
+  skull: readonly RowSpan[],
+  f: FeatureArt,
+  nod: number,
+  colorOf: (ch: string) => string | null,
+  allowOutside = false,
+): void {
+  for (let r = 0; r < f.rows.length; r += 1) {
+    const y = f.y + r + nod;
+    const row = f.rows[r];
+    for (let k = 0; k < row.length; k += 1) {
+      const c = colorOf(row[k]);
+      if (!c) continue;
+      const x = f.x + k;
+      const inside = y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1];
+      if (!inside && !allowOutside) continue;
+      if (art.kindAt(x, y) === K_HAIR) continue;
+      art.detail(x, y, c);
+    }
+  }
+}
+
+/** v12.38 sculpted 2~3px nose + bold 3~4px mouths with a dark lip line (never a black outline). */
 function paintSdNoseAndMouth(
   art: SdHeadArt,
   skull: readonly RowSpan[],
@@ -1496,52 +1698,41 @@ function paintSdNoseAndMouth(
   nod: number,
   pal: SdPaintPalette,
 ): void {
-  const lip = pal.lipTone ?? mixTone(pal.skin.sh, '#b85c58');
+  if (view !== 'front' && view !== 'q' && view !== 'side') return;
+  const skin = pal.skin;
+  const lipSoft = pal.lipTone ?? mixTone(skin.sh, '#b85c58');
+  const lipLine = mixTone(skin.deep, '#8a2c34');
   const inside = pal.mouthInside ?? SD_MOUTH_COLORS.inside;
   const teeth = pal.teeth ?? SD_MOUTH_COLORS.teeth;
-  const safeDetail = (x: number, y: number, color: string): void => {
-    if (y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1]) {
-      art.detail(x, y, color);
+  const skinColor = (ch: string): string | null => {
+    switch (ch) {
+      case 'H':
+        return skin.hi;
+      case 'B':
+        return skin.base;
+      case 'S':
+        return skin.sh;
+      case 'D':
+        return skin.deep;
+      default:
+        return null;
     }
   };
-  const ny = 14 + nod;
-  const my = 16 + nod;
-  // mouth columns: centred under the eyes (front), on the face centre line (q), near the lips (side)
-  const mx = view === 'front' ? 9 : view === 'q' ? 12 : 16;
-  if (view === 'front') {
-    safeDetail(10, ny, pal.skin.sh);
-  } else if (view === 'q') {
-    safeDetail(14, ny, pal.skin.sh);
-  } else if (view === 'side') {
-    // profile: the 1px nose tip of the skull silhouette with a shade pixel under it
-    safeDetail(20, 13, pal.skin.base);
-    safeDetail(19, 14, pal.skin.sh);
-  } else {
-    return;
-  }
-  if (faceMood === 'confident') {
-    safeDetail(mx, my, lip);
-    safeDetail(mx + 1, my, lip);
-  } else if (faceMood === 'determined') {
-    safeDetail(mx, my, pal.skin.deep);
-    safeDetail(mx + 1, my, pal.skin.deep);
-    if (view !== 'side') safeDetail(mx + 2, my, pal.skin.sh);
-  } else if (faceMood === 'shout') {
-    // compact open mouth: a soft tooth row over a warm inside (never a white teeth bar)
-    safeDetail(mx, my, teeth);
-    safeDetail(mx + 1, my, teeth);
-    safeDetail(mx, my + 1, inside);
-    safeDetail(mx + 1, my + 1, inside);
-    if (view !== 'side') safeDetail(mx + 2, my, lip);
-  } else {
-    // half-moon grin
-    safeDetail(mx - 1, my, lip);
-    safeDetail(mx, my, teeth);
-    safeDetail(mx + 1, my, teeth);
-    if (view !== 'side') safeDetail(mx + 2, my, lip);
-    safeDetail(mx, my + 1, inside);
-    safeDetail(mx + 1, my + 1, inside);
-  }
+  paintFeatureArt(art, skull, SD_NOSE_ART[view], nod, skinColor, view === 'side');
+  paintFeatureArt(art, skull, SD_MOUTH_ART[faceMood][view], nod, (ch) => {
+    switch (ch) {
+      case 'L':
+        return lipLine;
+      case 'l':
+        return lipSoft;
+      case 'T':
+        return teeth;
+      case 'M':
+        return inside;
+      default:
+        return skinColor(ch);
+    }
+  });
 }
 
 function paintFace(
@@ -1571,12 +1762,12 @@ function paintFace(
       art.detail(16, by, cheekTone);
     }
   } else if (view === 'q') {
-    // three-quarter: near eye ends on column 11, a 2px bridge, far eye from column 14
+    // three-quarter: near eye ends on column 11, a 3px bridge, the foreshortened far eye on 15..16
     paintEye(art, bitmap, 12 - w, false, w, eyeMood, nod, pal);
-    paintEye(art, bitmap, 14, false, w - 1, eyeMood, nod, pal);
+    paintEye(art, bitmap, 15, false, w - 1, eyeMood, nod, pal);
     if (bitmap.blush || faceMood === 'joy') {
+      art.detail(7, by, cheekTone);
       art.detail(8, by, cheekTone);
-      art.detail(9, by, cheekTone);
     }
   } else {
     paintEye(art, bitmap, 16 - (w - 1), false, w - 1, eyeMood, nod, pal);
@@ -1592,47 +1783,53 @@ function mixTone(a: string, b: string): string {
   return `#${((ch(16) << 16) | (ch(8) << 8) | ch(0)).toString(16).padStart(6, '0')}`;
 }
 
-type BeardRow = readonly [number, number, number, number?]; // [row, x0, x1, tone]
-
-/** v12.38 beards on the 20 x 19 skull: they frame the jaw and leave the mouth columns clean. */
-const BEARD_ROWS: Readonly<
-  Record<Exclude<SdBeardStyle, 'none'>, Readonly<Partial<Record<HeadBaseView, readonly BeardRow[]>>>>
+/**
+ * v12.38 groomed footballer beards, drawn as masks on the 20 x 19 skull (rows >= 19 hang under the
+ * chin). Each beard follows the jaw: a sideburn in front of the ear, a clean cheek line running down
+ * to the mouth corner, a mustache on the upper lip that leaves the mouth clear, and a short rounded
+ * volume under the chin. Tones are sculpted per pixel (lit edge, wavy strand shade, deep under-row).
+ */
+const BEARD_ART: Readonly<
+  Record<Exclude<SdBeardStyle, 'none'>, Readonly<Partial<Record<HeadBaseView, readonly HairRow[]>>>>
 > = {
   stubble: {
     front: [
-      [13, 1, 3], [13, 16, 18], [14, 3, 6], [14, 13, 16], [15, 4, 15, TONE_SH], [16, 5, 8], [16, 11, 14],
-      [17, 6, 13], [18, 7, 12, TONE_SH],
+      [12, 1, 'bb'], [12, 17, 'bb'], [13, 2, 'bbb'], [13, 15, 'bbb'], [14, 3, 'bbbb'], [14, 13, 'bbbb'],
+      [15, 4, 'bbbbbbbbbbbb'], [16, 5, 'bbb....bbb'], [17, 6, 'bbbbbbbb'], [18, 7, 'bbbbbb'],
     ],
     q: [
-      [13, 6, 8], [13, 18, 18], [14, 7, 10], [14, 16, 18], [15, 8, 17, TONE_SH], [16, 8, 11], [16, 14, 16],
-      [17, 8, 15], [18, 10, 13, TONE_SH],
+      [11, 6, 'bb'], [12, 3, 'bbbbbb'], [13, 2, 'bbbbbbbb'], [14, 3, 'bbbbbbbbb'], [15, 4, 'bbbbbbbbbbbbb'],
+      [16, 6, 'bbbbbb....bb'], [17, 7, 'bbbbbbbbbbb'], [18, 8, 'bbbbbbbbbbb'],
     ],
-    side: [[13, 11, 13], [14, 11, 16], [15, 10, 17, TONE_SH], [16, 9, 15], [17, 8, 16], [18, 9, 14, TONE_SH]],
-    bq: [[14, 15, 18], [15, 15, 17], [16, 15, 16]],
+    side: [
+      [11, 10, 'bb'], [12, 9, 'bbbb'], [13, 8, 'bbbbbb'], [14, 7, 'bbbbbbbbb'], [15, 6, 'bbbbbbbbbbbbb'],
+      [16, 5, 'bbbbbbbbbbb'], [17, 5, 'bbbbbbbbbbbb'], [18, 8, 'bbbbbbbb'],
+    ],
+    bq: [[14, 15, 'bbbb'], [15, 15, 'bbb'], [16, 15, 'bb']],
   },
   goatee: {
-    front: [
-      [15, 8, 8, TONE_SH], [15, 11, 11, TONE_SH], [16, 8, 8], [16, 11, 11], [17, 8, 11], [18, 8, 11, TONE_SH],
-      [19, 9, 10, TONE_SH],
-    ],
-    q: [[15, 11, 11, TONE_SH], [15, 14, 14, TONE_SH], [16, 11, 11], [16, 14, 14], [17, 11, 14], [18, 11, 13, TONE_SH]],
-    side: [[15, 15, 16, TONE_SH], [16, 15, 15], [17, 13, 16], [18, 12, 15, TONE_SH]],
+    front: [[15, 7, 'bbbbbb'], [16, 7, 'b....b'], [17, 8, 'bbbb'], [18, 8, 'bbbb'], [19, 9, 'bb']],
+    q: [[15, 11, 'bbbbbb'], [16, 11, 'b....b'], [17, 12, 'bbbb'], [18, 12, 'bbbb'], [19, 13, 'bb']],
+    side: [[15, 15, 'bbbb'], [16, 15, 'b'], [17, 14, 'bbbb'], [18, 13, 'bbb'], [19, 13, 'bb']],
   },
   full_beard: {
     front: [
-      [10, 0, 0], [10, 19, 19], [11, 1, 1], [11, 18, 18], [12, 1, 2], [12, 17, 18], [13, 2, 4], [13, 15, 17],
-      [14, 3, 6], [14, 13, 16], [15, 4, 8], [15, 11, 15], [15, 9, 10, TONE_SH], [16, 5, 8], [16, 11, 14],
-      [17, 6, 13], [18, 7, 12], [19, 8, 11, TONE_SH],
+      [9, 0, 'b'], [9, 19, 'b'], [10, 0, 'bb'], [10, 18, 'bb'], [11, 1, 'bb'], [11, 17, 'bb'], [12, 1, 'bbb'],
+      [12, 16, 'bbb'], [13, 2, 'bbbb'], [13, 14, 'bbbb'], [14, 3, 'bbbbb'], [14, 12, 'bbbbb'],
+      [15, 4, 'bbbbbbbbbbbb'], [16, 5, 'bbb....bbb'], [17, 6, 'bbbbbbbb'], [18, 7, 'bbbbbb'], [19, 7, 'bbbbbb'],
+      [20, 8, 'bbbb'],
     ],
     q: [
-      [10, 6, 7], [11, 6, 7], [12, 6, 8], [13, 6, 9], [13, 17, 18], [14, 6, 10], [14, 15, 18], [15, 6, 17],
-      [15, 12, 13, TONE_SH], [16, 6, 11], [16, 14, 16], [17, 8, 15], [18, 10, 13], [19, 11, 13, TONE_SH],
+      [9, 6, 'bb'], [10, 6, 'bb'], [11, 6, 'bbb'], [12, 2, 'bbbbbbb'], [13, 2, 'bbbbbbbb'], [14, 3, 'bbbbbbbbb'],
+      [15, 4, 'bbbbbbbbbbbbbb'], [16, 6, 'bbbbbb....bbb'], [17, 7, 'bbbbbbbbbbbb'], [18, 8, 'bbbbbbbbbbb'],
+      [19, 9, 'bbbbbbbb'], [20, 11, 'bbbbb'],
     ],
     side: [
-      [10, 10, 11], [11, 10, 12], [12, 10, 13], [13, 10, 14], [14, 10, 18], [15, 10, 15], [15, 16, 17, TONE_SH],
-      [16, 9, 15], [17, 8, 16], [18, 9, 15], [19, 10, 14, TONE_SH],
+      [9, 10, 'bb'], [10, 10, 'bb'], [11, 10, 'bbb'], [12, 9, 'bbbbb'], [13, 8, 'bbbbbbb'], [14, 7, 'bbbbbbbbbb'],
+      [15, 6, 'bbbbbbbbbbbbbb'], [16, 5, 'bbbbbbbbbbb'], [17, 5, 'bbbbbbbbbbbbb'], [18, 7, 'bbbbbbbbb'],
+      [19, 9, 'bbbbbbb'], [20, 11, 'bbbb'],
     ],
-    bq: [[12, 16, 19], [13, 16, 18], [14, 15, 18], [15, 15, 17], [16, 14, 16]],
+    bq: [[12, 16, 'bbbb'], [13, 16, 'bbb'], [14, 15, 'bbbb'], [15, 15, 'bbb'], [16, 14, 'bbb']],
   },
 };
 
@@ -1644,43 +1841,53 @@ function paintBeard(
   pal: SdPaintPalette,
 ): void {
   if (beard === 'none') return;
-  const rows = BEARD_ROWS[beard][view];
+  const rows = BEARD_ART[beard][view];
   if (!rows) return;
-  const ramp = beard === 'stubble' ? pal.stubble : pal.hair;
-  for (const [row, x0, x1, tone] of rows) {
-    for (let x = x0; x <= x1; x += 1) {
-      const onSkull = row < HEAD_H && x >= skull[row][0] && x <= skull[row][1];
-      // the row under the chin extends the silhouette (goatee / full beard only)
-      if (!onSkull && row < HEAD_H) continue;
-      const k = art.kindAt(x, row);
-      if (k === K_HAIR || k === K_DETAIL) continue;
-      art.put(x, row, ramp, tone ?? TONE_BASE, K_BEARD);
+  // 1) mask: skull cells not covered by hair; rows under the chin only hang below a beard cell
+  const mask = new Set<number>();
+  const key = (x: number, y: number) => (y + 8) * 64 + (x + 16);
+  const sorted = [...rows].sort((r1, r2) => r1[0] - r2[0]);
+  for (const [y, x0, pattern] of sorted) {
+    for (let k = 0; k < pattern.length; k += 1) {
+      if (pattern[k] === '.') continue;
+      const x = x0 + k;
+      if (y < HEAD_H) {
+        if (x < skull[y][0] || x > skull[y][1]) continue;
+      } else if (!mask.has(key(x, y - 1))) {
+        continue;
+      }
+      const kd = art.kindAt(x, y);
+      if (kd === K_HAIR || kd === K_DETAIL) continue;
+      mask.add(key(x, y));
     }
   }
-  // the right edge of a full beard picks up the form shadow, the chin a deep under-row, and a lit
-  // cluster on the left jaw keeps it dimensional
-  if (beard === 'full_beard' || beard === 'goatee') {
-    for (let y = 10; y <= 19; y += 1) {
-      for (let x = HEAD_W + 1; x >= -1; x -= 1) {
-        if (art.kindAt(x, y) === K_BEARD) {
-          art.setTone(x, y, TONE_SH);
-          if (art.kindAt(x - 1, y) === K_BEARD && y >= 14) art.setTone(x - 1, y, TONE_SH);
-          break;
-        }
+  const has = (x: number, y: number) => mask.has(key(x, y));
+  const stubble = beard === 'stubble';
+  const ramp = stubble ? pal.stubble : pal.hair;
+  for (const [y, x0, pattern] of sorted) {
+    for (let k = 0; k < pattern.length; k += 1) {
+      const x = x0 + k;
+      if (!has(x, y)) continue;
+      if (stubble) {
+        // soft shadow beard: a solid stubble tone on the lip, jaw and chin that only dithers out
+        // at its upper cheek edge, with the shaded side one tone deeper
+        const fadeEdge = y <= 13 && !has(x, y - 1);
+        if (fadeEdge && (x + y) % 2 !== 0) continue;
+        const shaded = !has(x + 1, y) || !has(x, y + 1) || x >= 14;
+        art.put(x, y, ramp, shaded ? TONE_SH : TONE_BASE, K_BEARD);
+        continue;
       }
-    }
-    for (let x = -1; x <= HEAD_W; x += 1) {
-      if (art.kindAt(x, 19) === K_BEARD) art.setTone(x, 19, TONE_DEEP);
-    }
-    if (beard === 'full_beard') {
-      for (let y = 13; y <= 16; y += 1) {
-        for (let x = -1; x <= HEAD_W; x += 1) {
-          if (art.kindAt(x, y) === K_BEARD) {
-            if ((x + y) % 3 === 0) art.setTone(x, y, TONE_HI);
-            break;
-          }
-        }
-      }
+      let tone = TONE_BASE;
+      const below = has(x, y + 1);
+      const right = has(x + 1, y);
+      const above = has(x, y - 1);
+      const left = has(x - 1, y);
+      if (!below) tone = y >= 17 ? TONE_DEEP : TONE_SH;
+      else if (!right) tone = TONE_SH;
+      else if (y >= 14 && (x * 2 + (y >> 1)) % 5 === 0) tone = TONE_SH; // wavy strand seams
+      if (tone === TONE_BASE && (!above || !left) && (x + y) % 2 === 0) tone = TONE_HI;
+      if (tone === TONE_BASE && y === 15 && !above) tone = TONE_HI; // mustache sheen
+      art.put(x, y, ramp, tone, K_BEARD);
     }
   }
 }
@@ -1709,7 +1916,7 @@ function buildHeadArt(
     for (let x = x0; x <= x1; x += 1) {
       let tone = TONE_BASE;
       const rightEdge = x === x1 && y >= 3;
-      const rightCheek = x >= x1 - 1 && y >= 10;
+      const rightCheek = x >= x1 - 1 && y >= 13;
       const jaw = y === HEAD_H - 1 || (y >= HEAD_H - 3 && x >= x1 - 1);
       if (rightEdge || rightCheek || jaw) tone = TONE_SH;
       if (y === HEAD_H - 1 && x === x1) tone = TONE_DEEP;
@@ -1731,7 +1938,7 @@ function buildHeadArt(
   }
   // 2) hair cap (hand-drawn clusters), then the loose drapes
   if (def) {
-    paintHairCap(art, view, def, skull, pal);
+    paintHairCap(art, view, def, skull, pal, spec.hairStyle);
     paintHairDrapes(art, view, spec.hairStyle, pal);
   }
   // 3) ears (skin) on top of short side hair
