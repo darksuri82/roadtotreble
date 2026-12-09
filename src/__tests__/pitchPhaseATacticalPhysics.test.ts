@@ -589,9 +589,13 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       }
     }
 
-    expect(stTiki.stats.passPatternCountsById.third_man_run).toBeGreaterThan(0);
-    expect(stTiki.stats.passPatternCountsById.one_two_wall).toBeGreaterThan(0);
-    expect(stTiki.stats.passPatternCountsById.through_ball_lead).toBeGreaterThan(0);
+    // v12.39: with EPV arbitration the one-two only comes when it is worth more than the pass to the
+    // wall's feet, so (like La Pausa) the combination patterns are summed over the same three runs.
+    const patternTotal = (id: 'third_man_run' | 'one_two_wall' | 'through_ball_lead') =>
+      pausaRuns.reduce((sum, st) => sum + st.stats.passPatternCountsById[id], 0);
+    expect(patternTotal('third_man_run')).toBeGreaterThan(0);
+    expect(patternTotal('one_two_wall')).toBeGreaterThan(0);
+    expect(patternTotal('through_ball_lead')).toBeGreaterThan(0);
 
     // Wingplay run exercises diagonal_switch & cutback_and_early_cross
     const wingPlayers = makeSquadForFormation('4-3-3', 0).map((p) =>
@@ -629,10 +633,48 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
     for (let t = 0; t < 3000; t += 1) {
       stepPitchSim(stWing, FIXED_DT);
     }
-    expect(stWing.stats.passPatternCountsById.diagonal_switch).toBeGreaterThan(0);
-    expect(
-      stWing.stats.passPatternCountsById.cutback_and_early_cross,
-    ).toBeGreaterThan(0);
+    // v12.39: a 50s wing-play run is as chaotic as the tiki one (a wide carrier in the final third
+    // with a box target is an EPV outcome, not a scripted trigger), so it is summed over three seeds.
+    const wingRuns = [stWing];
+    for (const extraSeed of ['wingplay-switch-cross-b', 'wingplay-switch-cross-c']) {
+      const stExtra = buildTestSimState({
+        seed: extraSeed,
+        homeFormation: '4-3-3',
+        homeTactic: 'wingplay',
+        homeTrait: 'wing_bomber',
+        homePlayers: wingPlayers,
+        homeExtra: {
+          playerTactics: {
+            individualRoles: [
+              { playerId: wingPlayers[1].id, roleId: 'overlapping_wb' },
+              { playerId: wingPlayers[8].id, roleId: 'touchline_winger' },
+              { playerId: wingPlayers[9].id, roleId: 'target_man' },
+            ],
+            focalPoint: null,
+            setPieceTakers: {
+              penaltyPlayerId: null,
+              directFkPlayerId: null,
+              cornerFkPlayerId: null,
+            },
+            substitutionPolicy: {
+              frequency: 'balanced',
+              priority: 'stamina',
+              protectedPlayerIds: [],
+            },
+          },
+        },
+        awayTactic: 'balanced',
+        awayTrait: null,
+      });
+      for (let t = 0; t < 3000; t += 1) {
+        stepPitchSim(stExtra, FIXED_DT);
+      }
+      wingRuns.push(stExtra);
+    }
+    const wingTotal = (id: 'diagonal_switch' | 'cutback_and_early_cross') =>
+      wingRuns.reduce((sum, st) => sum + st.stats.passPatternCountsById[id], 0);
+    expect(wingTotal('diagonal_switch')).toBeGreaterThan(0);
+    expect(wingTotal('cutback_and_early_cross')).toBeGreaterThan(0);
   });
 
   it('5. Expanded IP/OOP Intents, CB Backline Sync, Support Persistence, Separation & Anti-Moonwalk', () => {

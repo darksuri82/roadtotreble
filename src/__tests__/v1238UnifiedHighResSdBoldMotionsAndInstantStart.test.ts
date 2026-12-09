@@ -433,7 +433,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(Math.sign(first.homeAgents[0].x - 0.5)).not.toBe(Math.sign(first.awayAgents[0].x - 0.5));
   });
 
-  it('10. clubhouse players walk on the pitch rig (grown-up eyes); the manager chibi stays legacy', () => {
+  it('10. clubhouse players walk on the pitch rig (grown-up eyes); managers use the v12.39 manager rig', () => {
     // grown-up eyes: no sparkle catchlight, no glossy gleam, no blush on any style
     for (const bitmap of Object.values(SD_EYE_BITMAPS)) {
       for (const row of [...bitmap.rows, ...(bitmap.rowsRight ?? [])]) expect(row).not.toMatch(/[CG]/);
@@ -472,11 +472,13 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(countColor(plain, '#a855f7')).toBe(0);
     expect(countColor(bibbed, '#a855f7')).toBeGreaterThanOrEqual(12);
 
-    // sheets: players carry hi-res cells, managers / coaches keep the legacy 28x40 chibi
+    // sheets: players carry pitch-rig cells; v12.39 retired the 28x40 manager chibi for the 64x64
+    // manager rig (managers / opponent coaches are hi-res cells too)
     expect(clubhouseSpritesSrc).toContain('bakeClubhousePlayerFrameGrid(');
     expect(clubhouseSpritesSrc).toContain('hiRes: true');
     expect(clubhouseSpritesSrc).toContain('export const CHAR_RENDER_RES = 2;');
-    expect(clubhouseSpritesSrc).toContain('const baseRects = getManagerAvatarRects({');
+    expect(clubhouseSpritesSrc).toContain('bakeManagerFrameGrid(app, view, f)');
+    expect(clubhouseSpritesSrc).not.toContain('getManagerAvatarRects(');
     expect(clubhouseSpritesSrc).not.toContain('sdChibiArt');
     // every clubhouse canvas renders at 2x and draws characters through the foot-anchored helper
     for (const src of [clubhouseCampusSrc, matchdayLockerSrc, clubhouseDrillSrc]) {

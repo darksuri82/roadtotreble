@@ -19,7 +19,7 @@ import {
   type SimVec2,
   type TeamTacticalDoctrine,
 } from './pitchSimTypes';
-import { getStaminaKinematicFactor } from './pitchTacticalParams';
+import { getStaminaKinematicFactor, resolveTransitionWindowSec } from './pitchTacticalParams';
 
 export const SUBSTEP_DT = 1 / 60;
 export const BALL_GRAVITY = 2.6;
@@ -1506,6 +1506,9 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   advanceBallSpin(b);
   move.ballOffsetX = b.x - actor.x;
   move.ballOffsetY = b.y - actor.y;
+  // The skill moved the ball this tick: the owned-ball step must not move it again on the tick the
+  // move ends (that was a one-tick double step)
+  state.skillBallSteppedAt = state.simTime;
 
   // v12.33 wrong-footed defender: bites on the fake (1-2 steps toward -lateralSign), then plants
   // and brakes (dust + skid in the renderer) while the attacker goes the other way
@@ -3204,7 +3207,7 @@ function completePassReception(
     state.thirdMan = null;
     state.oneTwoWall.active = false;
     state.laPausaActive = false;
-    state.transitionTimer = 3.2;
+    state.transitionTimer = resolveTransitionWindowSec(newTeam ? state.homeDoctrine : state.awayDoctrine);
     state.transitionTeamIsHome = newTeam;
     // Start 3-second Gegenpressing counterpress on the team that just lost the ball!
     if (prevTeam) state.homeGegenpressTimer = 3.0;
@@ -3376,9 +3379,10 @@ function stepBallPhysicsCore(
     state.openPlayShot = null;
     // Active skill move owns ball kinematics cleanly while executing
     if (
-      state.activeSkillMove &&
-      state.activeSkillMove.isHome === ball.ownerTeamIsHome &&
-      state.activeSkillMove.actorIdx === ball.ownerIdx
+      (state.activeSkillMove &&
+        state.activeSkillMove.isHome === ball.ownerTeamIsHome &&
+        state.activeSkillMove.actorIdx === ball.ownerIdx) ||
+      state.skillBallSteppedAt === state.simTime
     ) {
       if (ball.trail.length > 0) ball.trail = [];
       return;
@@ -4361,6 +4365,9 @@ export function applyAgentSteering(params: {
   }
   if (agent.callForBallTimer > 0) {
     agent.callForBallTimer = Math.max(0, agent.callForBallTimer - dt);
+  }
+  if ((agent.postPassMoveTimer ?? 0) > 0) {
+    agent.postPassMoveTimer = Math.max(0, (agent.postPassMoveTimer ?? 0) - dt);
   }
   if (agent.wrongFootedTimer > 0) {
     agent.wrongFootedTimer = Math.max(0, agent.wrongFootedTimer - dt);

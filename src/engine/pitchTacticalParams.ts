@@ -340,7 +340,7 @@ export function applyGameStateUrgencyToDoctrine(
     defensiveLineOffset: clamp(defensiveLineOffset, -0.14, 0.16),
     pressTriggerRadius: clamp(pressTriggerRadius, 0.12, 0.44),
     pressersCount: Math.max(1, Math.min(3, pressersCount)),
-    defensiveCompactness: clamp(defensiveCompactness, 0.64, 1.08),
+    defensiveCompactness: clamp(defensiveCompactness, 0.74, 1.08),
     counterSprintUrgency: clamp(counterSprintUrgency, 0.18, 0.99),
     flankBias: clamp(flankBias, 0.18, 0.96),
     attackUrgency: mergedAttackUrgency,
@@ -680,7 +680,7 @@ export function buildTeamTacticalDoctrine(params: {
     pressTriggerRadius: clamp(pressTriggerRadius, 0.12, 0.44),
     pressersCount: Math.max(1, Math.min(3, pressersCount)),
     attackWidthScale: clamp(attackWidthScale, 0.78, 1.18),
-    defensiveCompactness: clamp(defensiveCompactness, 0.62, 1.08),
+    defensiveCompactness: clamp(defensiveCompactness, 0.74, 1.08),
     flankBias: clamp(flankBias, 0.18, 0.96),
     centralBias: clamp(centralBias, 0.20, 0.95),
     thirdManFreq: clamp(thirdManFreq, 0.18, 0.95),
@@ -1079,7 +1079,7 @@ export function buildTeamAgentProfiles(
       }
     }
 
-    return {
+    const profileOut: PlayerAgentProfile = {
       slotIndex,
       playerId: p?.id ?? `slot-${slotIndex}`,
       name: p?.name ?? slot.label,
@@ -1122,7 +1122,141 @@ export function buildTeamAgentProfiles(
       // v12.33: body height tier (curated appearance data) for aerial duels / headers
       heightTier: p ? resolvePlayerAppearance(p).height : 'M',
     };
+    // v12.39 decision sockets (IQ / composure), resolved once per kick-off
+    const ageYears = typeof p?.age === 'number' ? p.age : undefined;
+    const socketBase = {
+      attrs,
+      ovr,
+      subPosition: sub,
+      playstyles,
+      isStar: Boolean(p?.isLegend || ovr >= 87),
+      ageYears,
+    };
+    return {
+      ...profileOut,
+      ageYears,
+      footballIq: resolveAgentFootballIq(socketBase),
+      composure: resolveAgentComposure(socketBase),
+    };
   });
+}
+
+// ============================================================================
+// v12.39 Decision sockets: Football IQ & Composure (separate from pas / vision)
+// ============================================================================
+
+type DecisionSocketProfile = Pick<
+  PlayerAgentProfile,
+  'attrs' | 'ovr' | 'subPosition' | 'playstyles' | 'isStar'
+> &
+  Partial<Pick<PlayerAgentProfile, 'footballIq' | 'composure' | 'ageYears'>>;
+
+/** Optional future attribute keys (v12.40 stat sockets) read without changing the 7-stat schema. */
+function readFutureAttr(attrs: PlayerAttributes, keys: readonly string[]): number | null {
+  const bag = attrs as unknown as Record<string, unknown>;
+  for (const k of keys) {
+    const v = bag[k];
+    if (typeof v === 'number' && Number.isFinite(v)) return clamp(v, 40, 99);
+  }
+  return null;
+}
+
+/** Position-weighted "reading of the game" blend (CB = defending/positioning heavy, small pas share). */
+function positionalReadAttr(sub: SubPosition, a: PlayerAttributes): number {
+  switch (sub) {
+    case 'GK':
+      return a.gk ? a.gk.pos * 0.6 + a.gk.han * 0.2 + a.gk.kic * 0.2 : a.def;
+    case 'CB':
+      return a.def * 0.6 + a.phy * 0.13 + a.aer * 0.12 + a.pas * 0.15;
+    case 'LB':
+    case 'RB':
+    case 'LWB':
+    case 'RWB':
+      return a.def * 0.4 + a.pas * 0.22 + a.dri * 0.18 + a.phy * 0.2;
+    case 'CDM':
+      return a.def * 0.42 + a.pas * 0.33 + a.phy * 0.13 + a.dri * 0.12;
+    case 'CM':
+      return a.pas * 0.42 + a.def * 0.2 + a.dri * 0.22 + a.phy * 0.16;
+    case 'CAM':
+      return a.pas * 0.48 + a.dri * 0.32 + a.sho * 0.2;
+    case 'LM':
+    case 'RM':
+    case 'LW':
+    case 'RW':
+      return a.dri * 0.4 + a.pas * 0.3 + a.sho * 0.2 + a.phy * 0.1;
+    case 'ST':
+    default:
+      return a.sho * 0.5 + a.dri * 0.2 + a.aer * 0.15 + a.pas * 0.15;
+  }
+}
+
+const IQ_PLAYSTYLE_BONUS: Partial<Record<PlaystyleId, number>> = {
+  deep_playmaker: 4,
+  playmaker_10: 4,
+  ball_playing_cb: 3,
+  complete_forward: 3,
+  box_to_box: 1.5,
+  sweeper_keeper: 2,
+};
+
+/**
+ * Football IQ socket (40..99): decision quality, self-calibration of risk, 2-move lookahead.
+ * Independent from `pas` (a 64-pas centre-back with elite positioning can read the game at 80+).
+ * Reads a future `iq` / `dec` attribute when one exists; otherwise derives it from OVR, the
+ * position-weighted reading blend, playstyles and age.
+ */
+export function resolveAgentFootballIq(profile: DecisionSocketProfile): number {
+  if (typeof profile.footballIq === 'number') return clamp(profile.footballIq, 40, 99);
+  const future = readFutureAttr(profile.attrs, ['iq', 'dec']);
+  if (future !== null) return future;
+  let iq = profile.ovr * 0.55 + positionalReadAttr(profile.subPosition, profile.attrs) * 0.45;
+  for (const ps of profile.playstyles) iq += IQ_PLAYSTYLE_BONUS[ps] ?? 0;
+  const age = profile.ageYears;
+  if (typeof age === 'number') {
+    if (age >= 30) iq += Math.min(5, (age - 29) * 1.2);
+    else if (age < 21) iq -= (21 - age) * 1.2;
+  }
+  return Math.round(clamp(iq, 40, 99));
+}
+
+/**
+ * Composure socket (40..99): resistance to tunnel vision and pressure / clutch execution errors.
+ * Reads a future `men` / `composure` attribute when one exists. `live` folds in current fatigue and
+ * the team's doctrine composure (manager / chemistry / momentum proxy) without touching the base.
+ */
+export function resolveAgentComposure(
+  profile: DecisionSocketProfile,
+  live?: { staminaPct?: number; teamComposure?: number },
+): number {
+  let base: number;
+  if (typeof profile.composure === 'number') {
+    base = clamp(profile.composure, 40, 99);
+  } else {
+    const future = readFutureAttr(profile.attrs, ['men', 'composure']);
+    if (future !== null) {
+      base = future;
+    } else {
+      const a = profile.attrs;
+      base =
+        profile.ovr * 0.5 + a.dri * 0.18 + a.phy * 0.12 + a.def * 0.1 + a.sho * 0.1 +
+        (profile.isStar ? 3 : 0);
+      const age = profile.ageYears;
+      if (typeof age === 'number') {
+        if (age >= 29) base += Math.min(4, (age - 28) * 0.9);
+        else if (age < 21) base -= (21 - age) * 1.1;
+      }
+      base = Math.round(clamp(base, 40, 99));
+    }
+  }
+  if (!live) return base;
+  let v = base;
+  if (typeof live.staminaPct === 'number' && live.staminaPct < 60) {
+    v -= (60 - live.staminaPct) * 0.22;
+  }
+  if (typeof live.teamComposure === 'number') {
+    v += (live.teamComposure - 0.6) * 12;
+  }
+  return clamp(v, 40, 99);
 }
 
 /**
@@ -1220,11 +1354,13 @@ export function computeDynamicFormationTarget(params: {
   const ballShiftY =
     (ball.y - 0.5) * (isInPoss ? (isWinger || isFB ? 0.075 : 0.16) : 0.24);
 
-  let x = base.x + ballShiftX + territorialShiftX * 0.45 * lineFactor;
+  let x = base.x + ballShiftX + clamp(territorialShiftX * 0.45 * lineFactor, -0.05, 0.05);
   let y = 0.5 + (base.y - 0.5) * (isInPoss ? doctrine.attackWidthScale : doctrine.defensiveCompactness) + ballShiftY;
 
-  // Apply defensive line height / pressing line doctrine
-  x += dir * doctrine.defensiveLineOffset * (isCB || isFB || isCDM ? 1.1 : 0.75);
+  // Defensive line height / pressing line doctrine (v12.39: in possession a deep line no longer
+  // shackles the block - only a high line still pushes it up; the team block envelope sets the lines)
+  const lineOffset = isInPoss ? Math.max(0, doctrine.defensiveLineOffset) : doctrine.defensiveLineOffset;
+  x += dir * lineOffset * (isCB || isFB || isCDM ? 1.1 : 0.75);
   const preRoleX = x;
 
   // ── Formation-Specific 3-Phase Structural Geometry (ALL 9 FORMATIONS) ──
@@ -1641,4 +1777,315 @@ export function computeDynamicFormationTarget(params: {
     x: clamp(x, 0.06, 0.94),
     y: clamp(y, 0.06, 0.94),
   };
+}
+
+// ============================================================================
+// v12.39 Team block architecture: one envelope for the whole side, then line invariants
+// ============================================================================
+
+export type TeamBlockLine =
+  | 'goalkeeper'
+  | 'backline'
+  | 'midfield_pivot'
+  | 'midfield_attack'
+  | 'frontline';
+
+export interface TeamBlockEnvelope {
+  /** Depth of the ball from this side's own goal line (0 = own goal, 1 = opponent goal). */
+  ballOwnDepth: number;
+  inPossession: boolean;
+  backDepth: number;
+  pivotDepth: number;
+  attackMidDepth: number;
+  frontDepth: number;
+  /** Backline -> frontline depth, kept inside [spanMin, spanMax]. */
+  blockSpan: number;
+  spanMin: number;
+  spanMax: number;
+  /** Minimum pivot gap over the backline (0.10; 0.075 with the ball in the own box). */
+  pivotGapMin: number;
+  /** Out of possession the side engages (presses) once the ball is at or below this own depth. */
+  engagementDepth: number;
+}
+
+/** Defending band: high (gegenpressing), mid (possession / balanced / wingplay), low (counter / catenaccio). */
+export function resolveTeamBlockBand(
+  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId'>,
+): 'high' | 'mid' | 'low' {
+  if (doctrine.tactic === 'gegenpressing') return 'high';
+  if (doctrine.tactic === 'counter' || doctrine.managerTraitId === 'catenaccio') return 'low';
+  return 'mid';
+}
+
+/** Engagement (press) line: gegen 0.78, possession / balanced / wingplay 0.56-0.64, counter 0.48. */
+export function resolveEngagementDepth(
+  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId' | 'attackUrgency' | 'protectUrgency'>,
+): number {
+  let e: number;
+  switch (doctrine.tactic) {
+    case 'gegenpressing':
+      e = 0.78;
+      break;
+    case 'counter':
+      e = 0.48;
+      break;
+    case 'possession':
+      e = 0.64;
+      break;
+    case 'wingplay':
+      e = 0.58;
+      break;
+    default:
+      e = 0.6;
+  }
+  if (doctrine.managerTraitId === 'catenaccio') e = Math.min(e, 0.5);
+  e += doctrine.attackUrgency * 0.12 - doctrine.protectUrgency * 0.06;
+  return clamp(e, 0.42, 0.86);
+}
+
+function smooth01(v: number, a: number, b: number): number {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+function lerpN(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+/**
+ * The side's block for the current ball depth, possession and tactic. Out of possession with the
+ * ball at own depth >= 0.65 the backline holds high (gegen 0.40-0.46, mid 0.34-0.41, low 0.28-0.34) and
+ * the midfield sits 0.13-0.18 above it; only with the ball at <= 0.24 does the backline drop to
+ * 0.14-0.19, the midfield 0.10-0.14 ahead of it (Zone 14, 0.25-0.32). In possession the backline
+ * climbs to 0.36-0.46 with the ball in the attacking half (no defensive-line shackle).
+ */
+export function resolveTeamBlockEnvelope(params: {
+  ballOwnDepth: number;
+  inPossession: boolean;
+  doctrine: Pick<
+    TeamTacticalDoctrine,
+    'tactic' | 'managerTraitId' | 'attackUrgency' | 'protectUrgency'
+  >;
+  /** Opponent just played it backwards / sideways under pressure: the block steps up 3-6m. */
+  stepUp?: boolean;
+}): TeamBlockEnvelope {
+  const { ballOwnDepth: b, inPossession, doctrine } = params;
+  const band = resolveTeamBlockBand(doctrine);
+  const urg = doctrine.attackUrgency;
+  const prot = doctrine.protectUrgency;
+  let back: number;
+  let pivot: number;
+  let attackMid: number;
+  let front: number;
+  let spanMin: number;
+  let spanMax: number;
+  if (!inPossession) {
+    const s = clamp((b - 0.65) / 0.25, 0, 1);
+    const hiBack = band === 'high' ? lerpN(0.4, 0.46, s) : band === 'mid' ? lerpN(0.34, 0.41, s) : lerpN(0.28, 0.34, s);
+    const hiPivot = band === 'high' ? lerpN(0.55, 0.64, s) : band === 'mid' ? lerpN(0.48, 0.56, s) : lerpN(0.41, 0.48, s);
+    const hiFront = band === 'low' ? lerpN(0.54, 0.62, s) : hiPivot + (band === 'high' ? 0.15 : 0.13);
+    const loBack = lerpN(0.14, 0.19, clamp((b - 0.1) / 0.14, 0, 1));
+    const loPivot = clamp(loBack + 0.12, 0.25, 0.32);
+    const loFront = loPivot + 0.16;
+    const t = smooth01(b, 0.24, 0.65);
+    back = lerpN(loBack, hiBack, t);
+    pivot = lerpN(loPivot, hiPivot, t);
+    front = lerpN(loFront, hiFront, t);
+    attackMid = Math.min(front - 0.03, pivot + 0.09);
+    spanMin = 0.26;
+    spanMax = 0.38;
+  } else {
+    const t = smooth01(b, 0.2, 0.62);
+    const hiBack = band === 'high' ? 0.44 : band === 'mid' ? 0.41 : 0.37;
+    const deep = clamp((b - 0.62) / 0.25, 0, 1) * 0.03;
+    back = lerpN(0.18, hiBack, t) + deep * t;
+    pivot = back + lerpN(0.13, 0.17, t);
+    attackMid = pivot + lerpN(0.1, 0.13, t);
+    front = attackMid + lerpN(0.1, 0.09, t);
+    spanMin = 0.32;
+    spanMax = 0.44;
+  }
+  // Late chase pushes the whole block up, a late lead drops it a little
+  const shift = urg * 0.05 - prot * 0.04 + (params.stepUp && !inPossession ? 0.04 : 0);
+  back = clamp(back + shift, 0.12, 0.5);
+  pivot += shift;
+  attackMid += shift;
+  front += shift;
+  const span = clamp(front - back, spanMin, spanMax);
+  front = back + span;
+  return {
+    ballOwnDepth: b,
+    inPossession,
+    backDepth: back,
+    pivotDepth: pivot,
+    attackMidDepth: Math.min(attackMid, front),
+    frontDepth: front,
+    blockSpan: span,
+    spanMin,
+    spanMax,
+    pivotGapMin: b < 0.22 ? 0.075 : 0.1,
+    engagementDepth: resolveEngagementDepth(doctrine),
+  };
+}
+
+export function classifyTeamBlockLine(
+  sub: SubPosition,
+  inPossession: boolean,
+  hasCdm: boolean,
+): TeamBlockLine {
+  switch (sub) {
+    case 'GK':
+      return 'goalkeeper';
+    case 'CB':
+    case 'LB':
+    case 'RB':
+      return 'backline';
+    case 'LWB':
+    case 'RWB':
+      return inPossession ? 'midfield_attack' : 'backline';
+    case 'CDM':
+      return 'midfield_pivot';
+    case 'CM':
+      return hasCdm ? 'midfield_attack' : 'midfield_pivot';
+    case 'LM':
+    case 'RM':
+      return hasCdm || inPossession ? 'midfield_attack' : 'midfield_pivot';
+    case 'CAM':
+      return 'midfield_attack';
+    default:
+      return 'frontline';
+  }
+}
+
+/** Minimum lateral gap between two men of the same line (no stacking in one lane). */
+export const TEAM_BLOCK_MIN_LATERAL_GAP = 0.08;
+/** No midfielder inside the own box once the ball is beyond this own depth. */
+export const TEAM_BLOCK_MID_OWN_BOX_DEPTH = 0.22;
+
+/**
+ * Applies the envelope to the 11 formation anchors (in place on a copy) and enforces the line
+ * invariants: backline at the envelope depth, pivot >= back + gap, attacking midfield >= pivot + 0.07,
+ * frontline inside the span, no midfielder in the own box while the ball is beyond own depth 0.34,
+ * at least 0.08 between neighbours of one line.
+ */
+export function applyTeamBlockEnvelope(params: {
+  anchors: SimVec2[];
+  profiles: readonly Pick<PlayerAgentProfile, 'subPosition'>[];
+  isHome: boolean;
+  envelope: TeamBlockEnvelope;
+  /** 0..1 how hard the group means are pulled onto the envelope (1 = exactly). */
+  strength?: number;
+}): { anchors: SimVec2[]; lines: TeamBlockLine[] } {
+  const { profiles, isHome, envelope: env } = params;
+  const k = clamp(params.strength ?? 1, 0, 1);
+  const depth = (x: number) => (isHome ? x : 1 - x);
+  const toX = (d: number) => (isHome ? d : 1 - d);
+  const out = params.anchors.map((a) => ({ x: a.x, y: a.y }));
+  const hasCdm = profiles.some((p) => p.subPosition === 'CDM');
+  const lines = profiles.map((p) => classifyTeamBlockLine(p.subPosition, env.inPossession, hasCdm));
+  const idxOf = (line: TeamBlockLine) => {
+    const r: number[] = [];
+    for (let i = 0; i < lines.length; i += 1) if (lines[i] === line) r.push(i);
+    return r;
+  };
+  const meanDepth = (ids: number[]) =>
+    ids.length === 0 ? 0 : ids.reduce((s, i) => s + depth(out[i].x), 0) / ids.length;
+  const shiftGroup = (ids: number[], target: number, w: number) => {
+    if (ids.length === 0) return;
+    const delta = (target - meanDepth(ids)) * w;
+    for (const i of ids) out[i].x = toX(depth(out[i].x) + delta);
+  };
+  const setMin = (i: number, d: number) => {
+    if (depth(out[i].x) < d) out[i].x = toX(d);
+  };
+  const setMax = (i: number, d: number) => {
+    if (depth(out[i].x) > d) out[i].x = toX(d);
+  };
+
+  const backIds = idxOf('backline');
+  const cbIds = backIds.filter((i) => profiles[i].subPosition === 'CB');
+  const pivotIds = idxOf('midfield_pivot');
+  const atkIds = idxOf('midfield_attack');
+  const frontIds = idxOf('frontline');
+
+  // 1) Backline
+  if (env.inPossession) {
+    // In possession the backline climbs with the ball (no defensive-line shackle), never above it
+    if (env.ballOwnDepth >= 0.45) {
+      const cbs = cbIds.length > 0 ? cbIds : backIds;
+      if (meanDepth(cbs) < env.backDepth) shiftGroup(cbs, env.backDepth, k * 0.6);
+    }
+  } else {
+    shiftGroup(backIds, env.backDepth, k * 0.75);
+  }
+  const backRef = cbIds.length > 0 ? meanDepth(cbIds) : backIds.length > 0 ? meanDepth(backIds) : env.backDepth;
+
+  // 2) Pivot
+  if (!env.inPossession) shiftGroup(pivotIds, env.pivotDepth, k * 0.3);
+  for (const i of pivotIds) {
+    setMin(i, backRef + env.pivotGapMin);
+    if (env.inPossession && env.ballOwnDepth >= 0.62) setMin(i, env.pivotDepth - 0.1);
+  }
+  const pivotRef = pivotIds.length > 0 ? meanDepth(pivotIds) : backRef + env.pivotGapMin;
+
+  // 3) Attacking midfield
+  if (!env.inPossession) shiftGroup(atkIds, env.attackMidDepth, k * 0.25);
+  for (const i of atkIds) {
+    setMin(i, pivotRef + 0.07);
+    if (env.inPossession && env.ballOwnDepth >= 0.62) setMin(i, env.attackMidDepth - 0.1);
+  }
+
+  // 4) Frontline inside the span
+  if (!env.inPossession) shiftGroup(frontIds, env.frontDepth, k * 0.2);
+  if (!env.inPossession) {
+    for (const i of frontIds) {
+      setMax(i, backRef + env.spanMax);
+      setMin(i, backRef + env.spanMin * 0.85);
+    }
+  }
+
+  // 5) No midfielder in the own box once the ball is away from it
+  if (env.ballOwnDepth > 0.34) {
+    for (const i of [...pivotIds, ...atkIds]) setMin(i, TEAM_BLOCK_MID_OWN_BOX_DEPTH);
+  }
+  // Pivot >= back + gap again after the clamps (a line never folds onto the one behind)
+  for (const i of pivotIds) setMin(i, backRef + env.pivotGapMin);
+  for (const i of atkIds) setMin(i, pivotRef + 0.07);
+
+  // 6) Lateral spacing inside each line
+  for (const ids of env.inPossession ? [] : [backIds, pivotIds, atkIds, frontIds]) {
+    if (ids.length < 2) continue;
+    for (let pass = 0; pass < 2; pass += 1) {
+      const sorted = [...ids].sort((a, b) => out[a].y - out[b].y);
+      for (let j = 1; j < sorted.length; j += 1) {
+        const lo = out[sorted[j - 1]];
+        const hi = out[sorted[j]];
+        const gap = hi.y - lo.y;
+        if (gap < TEAM_BLOCK_MIN_LATERAL_GAP) {
+          const push = (TEAM_BLOCK_MIN_LATERAL_GAP - gap) * 0.5;
+          lo.y = clamp(lo.y - push, 0.06, 0.94);
+          hi.y = clamp(hi.y + push, 0.06, 0.94);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < out.length; i += 1) {
+    if (lines[i] === 'goalkeeper') {
+      out[i] = { x: params.anchors[i].x, y: params.anchors[i].y };
+      continue;
+    }
+    out[i].x = clamp(out[i].x, 0.06, 0.94);
+  }
+  return { anchors: out, lines };
+}
+
+/** v12.39 a counter side (or very high counter-sprint urgency) keeps the 3-wave counter open 4.5s. */
+export const COUNTER_TRANSITION_SEC = 4.5;
+export const DEFAULT_TRANSITION_SEC = 3.2;
+export function resolveTransitionWindowSec(
+  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'counterSprintUrgency'>,
+): number {
+  return doctrine.tactic === 'counter' || doctrine.counterSprintUrgency >= 0.72
+    ? COUNTER_TRANSITION_SEC
+    : DEFAULT_TRANSITION_SEC;
 }

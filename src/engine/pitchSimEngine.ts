@@ -27,6 +27,7 @@ import {
   computeAgentLiveStamina,
   computeDynamicFormationTarget,
   computeGameStateUrgency,
+  resolveTransitionWindowSec,
 } from './pitchTacticalParams';
 import {
   isKickoffHoldActive,
@@ -530,6 +531,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     carrierShieldTimer: 0,
     carrierShieldTargetDur: 0.60,
     callForBallTimer: 0,
+    postPassMoveTimer: 0,
     wrongFootedTimer: 0,
     wrongFootedSign: 1,
     dribbleTouchPhase: 0,
@@ -696,6 +698,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     liveMetrics: initialLiveMetrics,
     transitionTimer: 0,
     transitionTeamIsHome: null,
+    setPieceFollowUpTimer: 0,
+    setPieceFollowUpTeamIsHome: null,
     tacticalLabel: '후방 빌드업',
     tacticalLabelTeamIsHome: startHomePoss,
     thirdMan: null,
@@ -740,6 +744,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     laPausaActive: false,
     activeCallout: null,
     restart: null,
+    restartReleasedAt: null,
+    skillBallSteppedAt: null,
     throwInCooldown: 0,
     cornerCooldown: 0,
     freeKickCooldown: 0,
@@ -5586,7 +5592,7 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     state.possessionStallTime = 0;
     state.pressTriggerTimer = 0;
     state.thirdMan = null;
-    state.transitionTimer = 3.2;
+    state.transitionTimer = resolveTransitionWindowSec(defIsHome ? state.homeDoctrine : state.awayDoctrine);
     state.transitionTeamIsHome = defIsHome;
     if (duel.carrierIsHome) state.homeGegenpressTimer = 3.0;
     else state.awayGegenpressTimer = 3.0;
@@ -5839,6 +5845,13 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   }
 
   // Update transition window & active pressing trigger timer
+  if (state.setPieceFollowUpTimer > 0) {
+    state.setPieceFollowUpTimer = Math.max(0, state.setPieceFollowUpTimer - effDt);
+    if (state.setPieceFollowUpTimer === 0 || state.possessionIsHome !== state.setPieceFollowUpTeamIsHome) {
+      state.setPieceFollowUpTimer = 0;
+      state.setPieceFollowUpTeamIsHome = null;
+    }
+  }
   if (state.transitionTimer > 0) {
     state.transitionTimer = Math.max(0, state.transitionTimer - effDt);
     if (state.transitionTimer === 0) state.transitionTeamIsHome = null;

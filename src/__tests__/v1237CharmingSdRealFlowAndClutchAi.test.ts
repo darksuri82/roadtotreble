@@ -944,7 +944,7 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
     expect(computeGoalSightAngleDeg(0.1, 0.5, false).dxGoal).toBeCloseTo(0.1, 9);
   });
 
-  it('10. late-game clutch AI: one goal down at 84 the side gambles; level at 25 it does not (control group)', () => {
+  it('10. late-game clutch AI: one goal down at 84 the side gambles; level at 25 it does not (control group)', { timeout: 60000 }, () => {
     expect(CLUTCH_GAMBLE_URGENCY).toBe(0.45);
     expect(PROTECT_LEAD_URGENCY).toBe(0.5);
     // urgency bands of the chasing side

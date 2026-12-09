@@ -499,6 +499,20 @@ export function settleBallOutOfPlay(state: PitchSimState): void {
 export function isRestartActor(state: PitchSimState, isHome: boolean, idx: number): boolean {
   const r = state.restart;
   if (!r) return false;
+  return isActorOfRestart(r, isHome, idx);
+}
+
+/**
+ * v12.39: true for a player the restart routine already moved on this very tick (the restart was
+ * released this tick) - the team update skips him once so no one is stepped twice in one tick.
+ */
+export function wasSteeredByRestartThisTick(state: PitchSimState, isHome: boolean, idx: number): boolean {
+  const rel = state.restartReleasedAt;
+  if (!rel || rel.simTime !== state.simTime) return false;
+  return isActorOfRestart(rel.restart, isHome, idx);
+}
+
+function isActorOfRestart(r: PitchRestartState, isHome: boolean, idx: number): boolean {
   if (r.teamIsHome !== isHome) return r.wallIdxs?.includes(idx) ?? false;
   return r.takerIdx === idx || r.offerIdxs.includes(idx);
 }
@@ -1227,6 +1241,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
   // Release: the taker plays it from his own hands / feet
   const target = pickRestartTarget(state, r);
   state.restart = null;
+  state.restartReleasedAt = { restart: r, simTime: state.simTime };
   if (!target) return;
   r.targetIdx = target.slotIndex;
   const dir = r.teamIsHome ? 1 : -1;

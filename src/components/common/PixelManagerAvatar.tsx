@@ -7,6 +7,17 @@ import type {
   ManagerSkinToneId,
 } from '../../types/game';
 import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
+import {
+  bakeManagerFrameGrid,
+  MANAGER_RIG_CELL,
+  MANAGER_TEAM_WEAR,
+  resolveManagerOutfitTrims,
+  scaleManagerHex,
+  type ManagerRigArmPose,
+  type ManagerRigExpression,
+  type ManagerRigFaceAccent,
+  type ManagerRigSource,
+} from '../../engine/clubhouseManagerRig';
 
 export const GENDER_OPTIONS: {
   id: ManagerGenderId;
@@ -427,8 +438,10 @@ export interface PixelManagerAvatarRects {
 }
 
 /**
- * Pure pixel-grid builder for the 28x34 chibi pixel manager so both
- * PixelManagerAvatar and RoadToTrebleHeroSvg share one pixel-accurate source.
+ * Pure pixel-grid builder for the legacy 28x34 chibi pixel manager. It stays for the full-scene SVG
+ * banners (title hero, dynasty / news / academy scenes, title minigame) whose layouts are built on
+ * the 28x34 grid; the `PixelManagerAvatar` component itself draws the v12.39 64x64 SD head coach
+ * (`getManagerAvatarHiResRects`).
  */
 export function getManagerAvatarRects({
   avatar,
@@ -1900,10 +1913,177 @@ export function getManagerAvatarRects({
   return { width: W, height: H, rects };
 }
 
+// ===========================================================================
+// v12.39 64x64 SD head-coach avatar (the clubhouse manager rig, cropped)
+// ===========================================================================
+
 /**
- * 2-head-tall chibi pixel-art football manager avatar (28x34 pixel grid)
- * with strictly separated Male/Female silhouettes, faces, hairstyles, outfits,
- * plus optional dynamic facial expressions and celebration/despair arm poses.
+ * The rig paint input for an avatar config + club colours: the same palette, kit-contrast guard
+ * and outfit trims as the clubhouse sheet (`resolveManagerAppearance`), so the avatar and the
+ * walking clubhouse manager are one look.
+ */
+export function resolveManagerRigSourceFromAvatar(
+  avatar: Partial<ManagerAvatarConfig> | null | undefined,
+  clubPrimaryColor = '#10b981',
+  clubSecondaryColor = '#f8fafc',
+): ManagerRigSource {
+  const pal = resolveManagerPalette(avatar, clubPrimaryColor, clubSecondaryColor);
+  const kit = guardClubKitContrast(clubPrimaryColor, clubSecondaryColor);
+  const outfit = pal.cfg.outfit;
+  const teamWear = MANAGER_TEAM_WEAR.has(outfit);
+  const trims = resolveManagerOutfitTrims(outfit, kit.primary, kit.trim);
+  return {
+    avatarConfig: pal.cfg,
+    clubPrimary: clubPrimaryColor,
+    clubSecondary: clubSecondaryColor,
+    skinBase: pal.skin.base,
+    skinShadow: pal.skin.shadow,
+    skinHighlight: pal.skin.highlight,
+    skinBlush: pal.skin.blush,
+    hairBase: pal.hair.base,
+    hairShadow: pal.hair.shadow,
+    hairHighlight: pal.hair.highlight,
+    topMain: pal.topMain,
+    topShade: teamWear ? scaleManagerHex(pal.topMain, 0.76) : pal.topShade,
+    topHighlight: teamWear ? scaleManagerHex(pal.topMain, 1.18) : pal.topHighlight,
+    topAccent: trims.topAccent,
+    innerMain: trims.innerMain,
+    bottomMain: pal.bottomMain,
+    shoeMain: pal.shoeMain,
+  };
+}
+
+const RIG_EXPRESSION: Readonly<
+  Record<ManagerExpressionId, { readonly expr: ManagerRigExpression; readonly accent: ManagerRigFaceAccent }>
+> = {
+  default: { expr: 'default', accent: 'none' },
+  cheer_grin: { expr: 'celebrate', accent: 'none' },
+  smug_wink: { expr: 'default', accent: 'wink' },
+  cool_shades: { expr: 'default', accent: 'shades' },
+  crying_wail: { expr: 'dejected', accent: 'tears' },
+  dizzy_shock: { expr: 'shocked', accent: 'none' },
+  fierce_glare: { expr: 'default', accent: 'glare' },
+};
+
+const RIG_POSE: Readonly<Record<ManagerPoseId, ManagerRigArmPose>> = {
+  default: 'walk',
+  arms_up_cheer: 'arms_up',
+  fist_pump: 'fist_pump',
+  arms_crossed_smug: 'arms_crossed',
+  hands_on_head_despair: 'hands_on_head',
+};
+
+/** `full`: head-to-toe 48x58; `bust`: head and shoulders 28x34 for small chips. */
+export type ManagerAvatarCrop = 'full' | 'bust';
+
+const AVATAR_CROPS: Readonly<Record<ManagerAvatarCrop, { x: number; y: number; w: number; h: number }>> = {
+  full: { x: 8, y: 2, w: 48, h: 58 },
+  bust: { x: 18, y: 1, w: 28, h: 34 },
+};
+
+/** Avatars narrower than this show the bust so the face stays readable. */
+const AVATAR_BUST_BELOW = 48;
+
+/**
+ * Pure run-length rects of the 64x64 SD head coach (front view, expression + arm pose), cropped to
+ * the avatar frame. Same `{ width, height, rects }` shape as `getManagerAvatarRects`.
+ */
+export function getManagerAvatarHiResRects({
+  avatar,
+  clubPrimaryColor = '#10b981',
+  clubSecondaryColor = '#f8fafc',
+  expression = 'default',
+  pose = 'default',
+  crop = 'full',
+}: Pick<
+  PixelManagerAvatarProps,
+  'avatar' | 'clubPrimaryColor' | 'clubSecondaryColor' | 'expression' | 'pose'
+> & { crop?: ManagerAvatarCrop }): PixelManagerAvatarRects {
+  const src = resolveManagerRigSourceFromAvatar(avatar, clubPrimaryColor, clubSecondaryColor);
+  const face = RIG_EXPRESSION[expression] ?? RIG_EXPRESSION.default;
+  const grid = bakeManagerFrameGrid(src, 'front', 0, face.expr, {
+    armPose: RIG_POSE[pose] ?? 'walk',
+    accent: face.accent,
+  });
+  const box = AVATAR_CROPS[crop];
+  const rects: PixelManagerAvatarRects['rects'] = [];
+  for (let y = 0; y < box.h; y += 1) {
+    let x = 0;
+    while (x < box.w) {
+      const col = box.y + y < MANAGER_RIG_CELL ? grid.get(box.x + x, box.y + y) : null;
+      if (!col) {
+        x += 1;
+        continue;
+      }
+      let w = 1;
+      while (x + w < box.w && grid.get(box.x + x + w, box.y + y) === col) w += 1;
+      rects.push({ x, y, w, fill: col });
+      x += w;
+    }
+  }
+  return { width: box.w, height: box.h, rects };
+}
+
+interface ManagerAvatarArt {
+  readonly width: number;
+  readonly height: number;
+  /** One SVG path per colour (a few dozen nodes instead of a node per pixel run). */
+  readonly paths: readonly { readonly fill: string; readonly d: string }[];
+}
+
+const AVATAR_ART_CACHE = new Map<string, ManagerAvatarArt>();
+const AVATAR_ART_CACHE_MAX = 48;
+
+function getManagerAvatarArt(
+  params: Parameters<typeof getManagerAvatarHiResRects>[0],
+): ManagerAvatarArt {
+  const cfg = normalizeAvatarForGender(params.avatar);
+  const key = [
+    cfg.gender,
+    cfg.skinTone,
+    cfg.hairStyle,
+    cfg.hairColor,
+    cfg.outfit,
+    params.clubPrimaryColor ?? '',
+    params.clubSecondaryColor ?? '',
+    params.expression ?? 'default',
+    params.pose ?? 'default',
+    params.crop ?? 'full',
+  ].join('|');
+  const hit = AVATAR_ART_CACHE.get(key);
+  if (hit) {
+    // refresh recency
+    AVATAR_ART_CACHE.delete(key);
+    AVATAR_ART_CACHE.set(key, hit);
+    return hit;
+  }
+  const { width, height, rects } = getManagerAvatarHiResRects(params);
+  const byFill = new Map<string, string[]>();
+  for (const r of rects) {
+    let list = byFill.get(r.fill);
+    if (!list) {
+      list = [];
+      byFill.set(r.fill, list);
+    }
+    list.push(`M${r.x} ${r.y}h${r.w}v1h-${r.w}z`);
+  }
+  const art: ManagerAvatarArt = {
+    width,
+    height,
+    paths: [...byFill].map(([fill, parts]) => ({ fill, d: parts.join('') })),
+  };
+  if (AVATAR_ART_CACHE.size >= AVATAR_ART_CACHE_MAX) {
+    const oldest = AVATAR_ART_CACHE.keys().next().value;
+    if (oldest !== undefined) AVATAR_ART_CACHE.delete(oldest);
+  }
+  AVATAR_ART_CACHE.set(key, art);
+  return art;
+}
+
+/**
+ * v12.39 SD head-coach avatar: the clubhouse manager rig (64x64, male / female bodies, faces,
+ * hairstyles and outfits) cropped head-to-toe, or to the bust on small chips, with the same
+ * expression and arm-pose props as before.
  */
 export function PixelManagerAvatar({
   avatar,
@@ -1914,12 +2094,13 @@ export function PixelManagerAvatar({
   expression = 'default',
   pose = 'default',
 }: PixelManagerAvatarProps) {
-  const { width: W, height: H, rects } = getManagerAvatarRects({
+  const { width: W, height: H, paths } = getManagerAvatarArt({
     avatar,
     clubPrimaryColor,
     clubSecondaryColor,
     expression,
     pose,
+    crop: size < AVATAR_BUST_BELOW ? 'bust' : 'full',
   });
 
   return (
@@ -1931,15 +2112,8 @@ export function PixelManagerAvatar({
       className={`pixel-crisp select-none ${className}`}
       aria-label="감독 도트 캐릭터"
     >
-      {rects.map((r, idx) => (
-        <rect
-          key={idx}
-          x={r.x}
-          y={r.y}
-          width={r.w}
-          height={1}
-          fill={r.fill}
-        />
+      {paths.map((p) => (
+        <path key={p.fill} d={p.d} fill={p.fill} />
       ))}
     </svg>
   );

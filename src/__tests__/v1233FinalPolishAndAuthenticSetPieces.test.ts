@@ -645,7 +645,11 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     const share = (level: number) => {
       let won = 0;
       let lost = 0;
-      for (const seed of ['v1233-ctl-a', 'v1233-ctl-b', 'v1233-ctl-c', 'v1233-ctl-d']) {
+      // v12.39: ~6 physical duels a half, so the sample doubles (assertions unchanged)
+      for (const seed of [
+        'v1233-ctl-a', 'v1233-ctl-b', 'v1233-ctl-c', 'v1233-ctl-d',
+        'v1233-ctl-e', 'v1233-ctl-f', 'v1233-ctl-g', 'v1233-ctl-h',
+      ]) {
         const sim = makeSim(seed, withFlatAttrs(HOME_SQUAD, level));
         let ticks = 0;
         while (sim.matchMinuteFloat < sim.endMinute && ticks < 60 * 600) {

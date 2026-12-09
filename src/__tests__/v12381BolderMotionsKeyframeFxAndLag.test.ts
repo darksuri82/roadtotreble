@@ -285,7 +285,10 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(clubhouseSpritesSrc).toContain('function bakeRestingPlayerCanvas(');
     expect(clubhouseSpritesSrc).toContain("bakeClubhousePlayerFrameGrid(clubhousePlayerBakeInput(app, appearance), 'front', 0)");
     expect(clubhouseSpritesSrc).toContain('RESTING_PLAYER_CACHE_MAX');
-    expect(clubhouseSpritesSrc).toContain('function liftManagerFrontStep(');
+    // v12.39: the chibi manager step (liftManagerFrontStep) is retired; manager walk cells come from
+    // the 64x64 manager rig, whose planted foot stays on row 58 in every frame
+    expect(clubhouseSpritesSrc).not.toContain('function liftManagerFrontStep(');
+    expect(clubhouseSpritesSrc).toContain('bakeManagerFrameGrid(app, view, f)');
     expect(clubhouseSpritesSrc).not.toContain('ctx.clearRect(8, 29 + bob, 6, 5);');
   });
 

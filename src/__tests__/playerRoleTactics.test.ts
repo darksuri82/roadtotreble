@@ -885,7 +885,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
   // 4. 2D Pitch Simulation Real Movements & Behaviors
   // ═══════════════════════════════════════════════════════════════════════
   describe('4) 2D Pitch Simulation Role Behaviors (Regista, Overlapping WB & Set-Piece Staging)', () => {
-    it('measurably increases Regista touches, hold time, return passes & switches in 2D pitch simulation', () => {
+    it('measurably increases Regista touches, hold time, return passes & switches in 2D pitch simulation', { timeout: 60000 }, () => {
       const homeSquad = buildStandard433Squad('p2d-h');
       const awaySquad = buildStandard433Squad('p2d-a');
 

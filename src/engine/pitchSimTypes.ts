@@ -178,6 +178,16 @@ export interface PlayerAgentProfile {
   roleStaminaMult: number;
   /** v12.33 S / M / L body height (aerial reach in headers and 50:50 air duels). */
   heightTier?: PlayerHeightTier;
+  /**
+   * v12.39 decision sockets (40..99). Football IQ = reading of the game / decision quality,
+   * deliberately separate from `pas` (vision + passing technique). Composure = resistance to
+   * pressure errors and tunnel vision. Filled by resolveAgentFootballIq / resolveAgentComposure;
+   * a future `iq` / `dec` / `men` / `composure` attribute (v12.40) overrides the derived value.
+   */
+  footballIq?: number;
+  composure?: number;
+  /** Player age in years when known (veteran reading of the game vs. youthful rush). */
+  ageYears?: number;
 }
 
 export const PITCH_SPRITE_ACTIONS = [
@@ -495,6 +505,8 @@ export interface PlayerAgentState {
   carrierShieldTimer: number;
   carrierShieldTargetDur: number;
   callForBallTimer: number;
+  /** v12.39 pass-and-move: seconds left of the run into space a passer makes after his pass. */
+  postPassMoveTimer?: number;
   wrongFootedTimer: number;
   wrongFootedSign: -1 | 1;
   dribbleTouchPhase: number;
@@ -867,6 +879,12 @@ export interface PitchSimState {
   liveMetrics: PitchSimLiveMetrics;
   transitionTimer: number;
   transitionTeamIsHome: boolean | null;
+  /**
+   * v12.39 set-piece follow-up: for this long after a corner / free-kick delivery reaches an attacker in
+   * the box or on the arc, that side plays it forward first time (shot / header / cutback), no back pass.
+   */
+  setPieceFollowUpTimer: number;
+  setPieceFollowUpTeamIsHome: boolean | null;
   tacticalLabel: TacticalPhaseLabel;
   tacticalLabelTeamIsHome: boolean;
   thirdMan: ThirdManRunState | null;
@@ -910,6 +928,13 @@ export interface PitchSimState {
   activeCallout: ActivePitchCallout | null;
   /** v12.32 open-play restart (throw-in / goal kick / corner) outside the Director */
   restart: PitchRestartState | null;
+  /**
+   * v12.39: the restart released on this tick (its taker / offers / wall were already steered by the
+   * restart routine this tick, so the team update must not step them a second time).
+   */
+  restartReleasedAt?: { restart: PitchRestartState; simTime: number } | null;
+  /** v12.39: simTime of the tick a skill move last moved the ball (the owned-ball step skips it). */
+  skillBallSteppedAt?: number | null;
   /** Seconds until another showcased throw-in (callout + staged offers) may run */
   throwInCooldown: number;
   /** Seconds until another showcased open-play corner may run */
