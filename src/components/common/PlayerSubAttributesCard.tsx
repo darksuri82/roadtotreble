@@ -4,6 +4,8 @@ import {
   getEffectivePlayerAttributes,
   getPlayerArchetypeProfile,
   GK_ATTR_META,
+  readFieldAttr,
+  readGoalkeeperAttr,
 } from '../../engine/attributeEngine';
 import type { Player } from '../../types/player';
 
@@ -34,18 +36,18 @@ export function PlayerSubAttributesCard({
   const archetype = getPlayerArchetypeProfile(player);
   const isGk = player.position === 'GK' && Boolean(attrs.gk);
 
-  const items: { key: string; label: string; value: number }[] =
-    isGk && attrs.gk
-      ? GK_ATTR_META.map((m) => ({
-          key: m.shortLabel,
-          label: m.fullLabel,
-          value: attrs.gk![m.key],
-        }))
-      : FIELD_ATTR_META.map((m) => ({
-          key: m.shortLabel,
-          label: m.fullLabel,
-          value: attrs[m.key],
-        }));
+  // v12.40.0: 필드 8대(정8각 레이더 · 4×2 대칭) / GK 6대(정6각 레이더 · 3×2 대칭), 8·6번째 = IQ(판단/침착)
+  const items: { key: string; label: string; value: number }[] = isGk
+    ? GK_ATTR_META.map((m) => ({
+        key: m.shortLabel,
+        label: m.fullLabel,
+        value: readGoalkeeperAttr(attrs, m.key),
+      }))
+    : FIELD_ATTR_META.map((m) => ({
+        key: m.shortLabel,
+        label: m.fullLabel,
+        value: readFieldAttr(attrs, m.key),
+      }));
 
   // Compact SVG polygon radar chart (40..99 scale)
   const size = 148;
@@ -169,7 +171,7 @@ export function PlayerSubAttributesCard({
                   y={lbl.y}
                   textAnchor="middle"
                   dominantBaseline="central"
-                  fill="#94a3b8"
+                  fill={it.key === 'IQ' ? '#7dd3fc' : '#94a3b8'}
                   fontSize="9"
                   fontWeight="700"
                 >
@@ -180,17 +182,24 @@ export function PlayerSubAttributesCard({
           </svg>
         </div>
 
-        <div className="space-y-1.5 tabular-nums">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 tabular-nums">
           {items.map((it) => {
             const pct = Math.max(8, Math.min(100, ((it.value - 35) / 64) * 100));
+            const isIq = it.key === 'IQ';
             return (
-              <div key={it.key} className="space-y-0.5">
-                <div className="flex items-center justify-between text-[11px]">
-                  <span className="flex items-center gap-1.5 text-slate-300">
-                    <span className="inline-block w-7 font-mono text-[10px] font-bold text-slate-400">
+              <div
+                key={it.key}
+                className="min-w-0 space-y-0.5"
+                title={isIq ? 'IQ(판단·침착): 동료·빈 공간 인지와 선택지 판단, 압박 속 침착성' : undefined}
+              >
+                <div className="flex items-center justify-between gap-1 text-[11px]">
+                  <span className="flex min-w-0 items-center gap-1 text-slate-300">
+                    <span
+                      className={`inline-block w-7 shrink-0 font-mono text-[10px] font-bold ${isIq ? 'text-sky-300' : 'text-slate-400'}`}
+                    >
                       {it.key}
                     </span>
-                    <span className="text-[10px] text-slate-400">{it.label}</span>
+                    <span className="truncate text-[10px] text-slate-400">{it.label}</span>
                   </span>
                   <span className={`font-display text-xs font-extrabold ${statTextColor(it.value)}`}>
                     {it.value}

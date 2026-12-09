@@ -7,12 +7,12 @@ description: >
   (pitchSdSpriteRig, 186 lazily baked frames, 25 dedicated 6-8f animations incl. 8 unique skill bodies, throw_in 6f and volley_kick 8f,
   20x19 footballer faces (3-col eyes + brows, 3 jaw lines)/nose/4-mood mouths/jaw-hugging beards, 14 DB hairstyles incl. sporty fades + hairLag, athletic bodies,
   run bob and torso yaw, bright-kit cool-slate shading, saturation- and luminance-aware match kit clash guard and sky-cyan user-team marking),
-  rigid-body ball flight (no rails), EPV carrier decisions with football-IQ/composure sockets (pitchEpvDecision), team block envelope, contact-only saves/blocks/interceptions, earned set pieces with corner zone plans and 3-tier free kicks, touch-ledger line restarts (pitchRestartEngine), receive_trap first touch, broadcast ribbons, card cuts and goal celebrations, 64x64 male/female manager rig (clubhouseManagerRig),
+  rigid-body ball flight (no rails), EPV carrier decisions with football-IQ/composure sockets fed by the 8th attribute `iq` (pitchEpvDecision), IQ-weighted relational off-ball/defensive collaboration (pitchRelationalSpatialAi), team block envelope, contact-only saves/blocks/interceptions, earned set pieces with corner zone plans and 3-tier free kicks, touch-ledger line restarts (pitchRestartEngine), receive_trap first touch, broadcast ribbons, card cuts and goal celebrations, 64x64 male/female manager rig (clubhouseManagerRig),
   1280x624 sunlit stadium compositor with live crowd/flags/net spring (pitchStadiumRenderer),
   TV broadcast look-ahead camera + render-only damped micro-shake & key-moment pixel VFX, 60fps Canvas 2D caching, and strict
   matchEngine balance/test-guardrail preservation. Use whenever modifying or extending
   pitchSimEngine, pitchTacticalAiEngine, pitchSkillBallPhysics, pitchPixelSprites,
-  pitchSdSpriteRig, pitchStadiumRenderer, pitchCameraEngine, PitchMatch2D, or LiveMatchBroadcast.
+  pitchSdSpriteRig, pitchStadiumRenderer, pitchCameraEngine, pitchRelationalSpatialAi, PitchMatch2D, or LiveMatchBroadcast.
 ---
 
 # Pixel 2D Football Simulation Standard (Road To Treble)
@@ -195,6 +195,13 @@ Companion discipline skills installed in this workspace (`.agents/skills/`):
    - **Set pieces:** the restart engine never imports the tactical engine (cycle) - direct free-kick shots go through `OpenPlayRestartHooks.directFreeKickShot` and stay honest open-play shots (score untouched). Corner plans (`planCornerKick`: 4 zones + short option, 4 man-markers, 5 zonal, 1 outlet) and their defenders are excluded from tactical steering via `isRestartActor`. Every curled delivery is validated along its real `solvePassLaunch` path (`resolveCurledCrossCtrl`); an out-swinger that cannot bend inside the lines from the flag becomes an in-swinger. Broadcast wipe / prep pill / `9.15m` spray arc helpers are pure (`resolveSetPieceWipeProgress`, `resolveSetPiecePrepLabel`, `resolveSetPieceSprayArcPoints`) and skipped at 4x.
    - **Block envelope:** `resolveTeamBlockEnvelope` + `applyTeamBlockEnvelope` own line heights and gaps; the CB floor (`backDepth − 0.02`) applies to **back threes only** - widening it to back fours shifts the real-match distributions other suites read. Real-engine shape tests read `targetX` on every frame and actual positions only on settled frames.
    - **EPV:** every carrier option is `P × V_next − (1 − P) × C_turn` (`pitchEpvDecision.ts`); no pattern bonuses. Football IQ / composure are **derived sockets** (`resolveAgentFootballIq`, `resolveAgentComposure`) - see section 7 before adding stats.
+15. **Relational Spatial Collaboration (`v12.40.0`, `pitchRelationalSpatialAi.ts`):**
+   - **Plans, not per-agent guesses:** `computeAttackingRelationalPlan` (relief / stretch-pin when the carrier has `<= 1` open lane or is pressed, `clear_for_iso` for a `76+` dribbler in a 1v1, then complementary outlet / depth / pocket / width / weak-side slots) and `computeDefensiveRelationalPlan` (`cover_vacated_gap`, `protect_danger_pocket`, `handoff_mark` via exact bitmask min-cost matching on crossover runs) run once per team and are cached on `state.relationalPlanHome/Away`.
+   - **Determinism:** refresh only on `tickIdx` multiples of `RELATIONAL_REFRESH_TICKS 12` or when phase / owner changes; per-slot `sinceTick` drives the IQ reaction ramp (`round((1 − weight) × 26)` ticks). No wall-clock, no `Math.random`. Off during director sequences and restarts.
+   - **IQ weight:** `resolveRelationalCollabWeight` (50 → `0.42`, 70 → `0.65`, 85 → `0.85`, 99 → `1.0`); blend = `strength × weight × ramp`.
+   - **Integration order:** complementary roles feed the support-spot evaluation (keep its hysteresis); strong roles (relief / pin / iso) override the target afterwards; defensive roles re-read live `refIdx` targets (`goalSideMarkPoint`, `dangerBlockPoint`). Exclude one-two / third-man / lavolpiana / cover / shadow / duel / man-mark actors from the plan.
+   - **User roles win:** players with a user-assigned individual role (`profile.assignedRole`) are excluded from both plans; a bounce-role last passer (`returnPassBias > 0.35`) joins only as the `bounceIdx` wall (`BOUNCE_WALL_RADII`, strength `0.85`). `playerRoleTactics.test.ts` (regista return passes, overlapping WB) guards this.
+   - **Balance:** keep the narrow open-angle search (`0, ±0.35, ±0.7, ±1.05` rad) - a 360° search lowered pass completion and broke real-match distribution suites (v1235 #9). Re-measure 240 seeds (completion `≈ 0.71`) before widening anything.
 
 ## 4. `matchEngine` Win-Rate & Goal Balance Preservation Rules
 
@@ -249,12 +256,13 @@ Distilled from the open-source skills reviewed for this release and applied in `
 
 ---
 
-## 7. v12.40.0 Stat-Socket Roadmap (planned, not shipped)
+## 7. `iq` Attribute (판단·침착) Rules (`v12.40.0`, shipped)
 
-v12.39.0 ships the **sockets** only. The player schema in `src/types/player.ts` (7 stats), the OVR weights, the save format and the player-card stat list were deliberately left untouched. The next release wires real attributes into the sockets:
+The 8th field attribute (`PlayerAttributes.iq?`, `40..99`) and the 6th keeper attribute (same top-level `attrs.iq`) now feed the sockets.
 
-1. **New optional attributes:** `iq` (or `dec`) for decision quality and `composure` for pressure handling, added as optional fields so old saves load unchanged. `resolveAgentFootballIq` / `resolveAgentComposure` already read `attrs.iq` / `attrs.dec` and `attrs.men` / `attrs.composure` first (`readFutureAttr`, clamped `40..99`) and fall back to today's derivation (OVR `0.55` + position-weighted reading blend `0.45` + playstyles + age).
-2. **Data integrity:** values for real players must come from documented sources (no invented ratings). Until a player has a sourced value the derived socket stays in use.
-3. **Save migration:** bump the save version, default missing fields to the derived socket value at load time, and keep the compaction test (`v817AntiExploitAndPersistence`) under its quota.
-4. **OVR & cards:** decide separately whether the new stats enter OVR (it changes every rating and the match engine balance targets) and add them to the player card list only together with the guide (`SystemGuideModal.tsx`) and the What's New / patch notes.
-5. **Tests to extend:** `v1239ClarityTrappingManagersSetPiecesAndEpvAi.test.ts` #20–24 (EPV / IQ / temperature), plus a parity check that a player with explicit `iq` equal to the derived value plays identically (1x/2x/4x determinism).
+1. **Sockets read `iq` first:** `resolveAgentFootballIq` → kick-off cached `profile.footballIq` → `attrs.iq` (`readProfileIqAttr`) → legacy `dec` → derivation (only for hand-built test profiles). `resolveAgentComposure` base = `0.62 × IQ + 0.38 × bodyTouch (+2 star)`; legacy `men` / `composure` keys still win when present.
+2. **OVR coherence:** `resolveIqPositionWeight` (`0.08..0.14`, GK `0.08`); the seven classic weights are scaled by `1 − w_iq` so totals stay `1.0`. The normaliser never moves `iq`. Every DB player must stay in `40..99` and within `±2` OVR (`playerDbProfileIntegrity.test.ts`).
+3. **Data integrity:** `derivePlayerIq` (position read + playstyles + age trend + prodigy exception) covers everyone; `CURATED_IQ_OVERRIDES` (by player id) only for documented prodigies / football brains. Never invent ratings.
+4. **Old saves:** a player without `iq` reads the neutral value (`seven / (1 − w_iq)`), so OVR and play are unchanged - no save migration.
+5. **Match-engine effect is intentionally tiny:** team IQ edge `±4` → at most about `±0.03` xG. Re-run `balanceVerification` if you raise it.
+6. **Tests:** `v1240CozyArtIqAttributeAndRelationalAi.test.ts` (IQ B1–B6, relational C1–C6 incl. a real half's determinism).

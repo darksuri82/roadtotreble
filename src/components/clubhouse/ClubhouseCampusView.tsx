@@ -39,8 +39,7 @@ import {
 import {
   CAMPUS_LOGICAL_HEIGHT,
   CAMPUS_LOGICAL_WIDTH,
-  RPG_FOLLOW_VIEW_H,
-  RPG_FOLLOW_VIEW_W,
+  RPG_DEFAULT_CAMERA_MODE,
   applyPortalTransition,
   buildCampusNpcsFromGameState,
   buildClubhouseSceneBundle,
@@ -49,6 +48,7 @@ import {
   commandManagerMoveToPixel,
   computeRpgCameraViewport,
   createClubhouseWorld,
+  resolveRpgFollowViewSize,
   determineCampusAtmosphere,
   findNearestInteractable,
   getClubhouseEffectiveRound,
@@ -66,6 +66,10 @@ import {
 import {
   CLUBHOUSE_TILE_SIZE,
   ProceduralClubhouseAtlas,
+  drawClubhouseContactShading,
+  drawClubhouseLampGlows,
+  drawClubhouseWindowLight,
+  drawOutdoorDaylightGrade,
   drawOutdoorPitchMarkings,
   drawSeamlessExecutiveCarpet,
   drawSeamlessLockerClubRug,
@@ -282,13 +286,26 @@ export function ClubhouseCampusView({
     clubhouseSfx.isMuted(),
   );
   const [showDpad, setShowDpad] = useState<boolean>(false);
-  const [cameraMode, setCameraMode] = useState<RpgCameraMode>(() =>
-    typeof window !== 'undefined' && window.innerWidth < 768
-      ? 'follow_zoom'
-      : 'full_map',
-  );
+  // v12.40: PC and mobile both open on the follow-zoom camera (desktop 360x192, mobile 320x240)
+  const [cameraMode, setCameraMode] = useState<RpgCameraMode>(RPG_DEFAULT_CAMERA_MODE);
   const cameraModeRef = useRef<RpgCameraMode>(cameraMode);
   cameraModeRef.current = cameraMode;
+  const [followView, setFollowView] = useState(() =>
+    resolveRpgFollowViewSize(typeof window !== 'undefined' ? window.innerWidth : undefined),
+  );
+  const followViewRef = useRef(followView);
+  useEffect(() => {
+    followViewRef.current = followView;
+  }, [followView]);
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const onResize = () => {
+      const next = resolveRpgFollowViewSize(window.innerWidth);
+      setFollowView((prev) => (prev.isDesktop === next.isDesktop ? prev : next));
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
   const smoothCamTargetRef = useRef<{
     x: number;
     y: number;
@@ -298,8 +315,8 @@ export function ClubhouseCampusView({
     computeRpgCameraViewport(
       CAMPUS_LOGICAL_WIDTH,
       CAMPUS_LOGICAL_HEIGHT,
-      RPG_FOLLOW_VIEW_W,
-      RPG_FOLLOW_VIEW_H,
+      followView.viewW,
+      followView.viewH,
       160,
       200,
       cameraMode,
@@ -880,8 +897,8 @@ export function ClubhouseCampusView({
       const vp = computeRpgCameraViewport(
         CAMPUS_LOGICAL_WIDTH,
         CAMPUS_LOGICAL_HEIGHT,
-        RPG_FOLLOW_VIEW_W,
-        RPG_FOLLOW_VIEW_H,
+        followViewRef.current.viewW,
+        followViewRef.current.viewH,
         camTarget.x,
         camTarget.y,
         cameraModeRef.current,
@@ -1095,12 +1112,11 @@ export function ClubhouseCampusView({
         drawOutdoorPitchMarkings(ctx, 10 * 16 + 8, 11 * 16 + 8, 24);
       }
 
-      // Warm architectural sunlight shafts from indoor windows (morning mode)
-      if (world.activeScene === 'indoor' && !isNight) {
-        ctx.fillStyle = 'rgba(254, 243, 199, 0.14)';
-        for (const wx of [7, 8, 15, 16, 33, 36]) {
-          ctx.fillRect(wx * 16 + 1, 32, 14, 28);
-        }
+      // v12.40: 2x contact AO / wall lips, diagonal window light pools and desk-lamp glow
+      drawClubhouseContactShading(ctx, ground, props, minTx, maxTx, minTy, maxTy);
+      if (world.activeScene === 'indoor') {
+        drawClubhouseWindowLight(ctx, ground, minTx, maxTx, isNight);
+        drawClubhouseLampGlows(ctx, props, isNight);
       }
 
       // Soft pulsing floor highlight on exit portals
@@ -1281,8 +1297,7 @@ export function ClubhouseCampusView({
           ctx.fillRect(0, 0, CAMPUS_LOGICAL_WIDTH, CAMPUS_LOGICAL_HEIGHT);
         }
       } else if (world.activeScene === 'outdoor') {
-        ctx.fillStyle = 'rgba(254, 249, 195, 0.04)';
-        ctx.fillRect(0, 64, CAMPUS_LOGICAL_WIDTH, CAMPUS_LOGICAL_HEIGHT - 64);
+        drawOutdoorDaylightGrade(ctx, CAMPUS_LOGICAL_WIDTH, CAMPUS_LOGICAL_HEIGHT, false);
       }
 
       // Outdoor-only crisp rain particles
@@ -1498,7 +1513,7 @@ export function ClubhouseCampusView({
               title={
                 cameraMode === 'follow_zoom'
                   ? '전체 맵(640×320) 한눈에 보기'
-                  : '2.2배 확대 추적 카메라로 전환'
+                  : '확대 추적 카메라로 전환'
               }
               className={`inline-flex h-7 items-center gap-1 rounded border px-2 text-[10.5px] font-extrabold transition-colors cursor-pointer touch-manipulation whitespace-nowrap ${
                 cameraMode === 'follow_zoom'
@@ -1558,20 +1573,22 @@ export function ClubhouseCampusView({
         </div>
       </div>
 
-      {/* Full-Bleed Mobile 4:3 Follow-Zoom / Desktop 2:1 Widescreen Campus Frame */}
+      {/* Full-Bleed Mobile 4:3 / Desktop 15:8 Follow-Zoom · 2:1 Full-Map Campus Frame */}
       <div className="relative -mx-2.5 sm:mx-0 w-auto sm:w-full rounded-none sm:rounded-lg border-y sm:border border-line-strong bg-[#070c14] overflow-hidden">
         <div
           className={
             cameraMode === 'follow_zoom'
-              ? 'relative mx-auto w-full min-h-[270px]'
+              ? followView.isDesktop
+                ? 'relative mx-auto w-full'
+                : 'relative mx-auto w-full min-h-[270px]'
               : 'relative mx-auto w-full'
           }
           style={
             cameraMode === 'follow_zoom'
               ? {
-                  aspectRatio: '4 / 3',
+                  aspectRatio: `${followView.viewW} / ${followView.viewH}`,
                   maxHeight: 'calc(100dvh - 215px)',
-                  maxWidth: 'calc((100dvh - 215px) * 4 / 3)',
+                  maxWidth: `calc((100dvh - 215px) * ${followView.viewW} / ${followView.viewH})`,
                 }
               : {
                   aspectRatio: '2 / 1',
@@ -1584,12 +1601,12 @@ export function ClubhouseCampusView({
             ref={canvasRef}
             width={
               (cameraMode === 'follow_zoom'
-                ? RPG_FOLLOW_VIEW_W
+                ? followView.viewW
                 : CAMPUS_LOGICAL_WIDTH) * CHAR_RENDER_RES
             }
             height={
               (cameraMode === 'follow_zoom'
-                ? RPG_FOLLOW_VIEW_H
+                ? followView.viewH
                 : CAMPUS_LOGICAL_HEIGHT) * CHAR_RENDER_RES
             }
             onClick={handleCanvasClick}

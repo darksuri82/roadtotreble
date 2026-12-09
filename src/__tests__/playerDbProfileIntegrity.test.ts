@@ -151,7 +151,11 @@ describe('v12.23.0 Full Player DB Profile Integrity (2026-12 Audit)', () => {
           expect(Math.max(...vals)).toBeLessThanOrEqual(p.ovr + 16);
         }
       }
-      expect(getPlayerAttributes(p)).toEqual(attrs);
+      // v12.40.0: the stored seven skills are returned untouched; IQ is resolved on top (40..99)
+      const resolved = getPlayerAttributes(p);
+      expect(resolved.iq).toBeGreaterThanOrEqual(40);
+      expect(resolved.iq).toBeLessThanOrEqual(99);
+      expect(resolved).toEqual({ ...attrs, iq: resolved.iq });
     }
 
     for (const [id, ov] of Object.entries(CURATED_ATTRIBUTE_OVERRIDES)) {

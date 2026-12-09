@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.36.0 ~ v12.39.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.37.0 ~ v12.40.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12390' | 'v12381' | 'v12380' | 'v12370' | 'v12360';
+type WhatsNewTabId = 'v12400' | 'v12390' | 'v12381' | 'v12380' | 'v12370';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12400', label: '미소 짓는 감독·줌 카메라 2배 밀도·IQ 능력치·관계형 연계', badge: '12.40.0' },
   { id: 'v12390', label: '내 팀 식별·첫 터치 드리블·남녀 감독·진짜 세트피스·팀 블록', badge: '12.39.0' },
   { id: 'v12381', label: '더 큰 동작·프레임 맞춤 이펙트·렉 개선', badge: '12.38.1' },
   { id: 'v12380', label: '64px 고해상 SD·스포츠컷·개인기 8종 동작·진짜 코너킥·즉시 킥오프', badge: '12.38.0' },
   { id: 'v12370', label: 'A자 SD 도트·손그림 헤어·킥오프·막판 승부수', badge: '12.37.0' },
-  { id: 'v12360', label: '16비트 히어로 SD·146f 28Hz·픽셀 VFX', badge: '12.36.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12390');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12400');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,67 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12400' && (
+            <UpdateSheet
+              version="v12.40.0"
+              isLatest
+              headline="미소 짓는 감독 · 따라가는 줌 카메라와 2배 밀도 클럽하우스 · 고밀도 타이틀 배너 · 8번째 능력치 IQ(판단·침착) · 동료와 빈 공간을 읽는 연계"
+              sections={[
+                {
+                  title: '미소 짓는 감독 · 2배 밀도 클럽하우스',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">따뜻한 미소</strong>: 남녀 감독의 기본 표정이 입꼬리가 올라간 미소로 바뀌었습니다. 여성 감독은 아치형 눈매·캐치라이트·복숭앗빛 볼터치, 남성 감독은 따뜻한 눈빛으로 웃습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">줌 카메라 기본</strong>: PC(<code className="text-sky-300">360×192</code>)와 모바일(<code className="text-sky-300">320×240</code>) 모두 감독을 따라가는 줌 카메라로 시작하고, [🗺️ 전체 보기]로 전체 캠퍼스를 볼 수 있습니다. 캐릭터는 약 <code className="text-sky-300">1.19배</code> 크게 섭니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">2배 밀도 타일</strong>: 4개 구역의 바닥·벽·소품을 <code className="text-emerald-300">32×32</code> 타일로 다시 칠했고, 타이틀 배너도 같은 도트 밀도의 트레블 길 디오라마로 새로 그렸습니다. 지도와 이동 경로는 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '8번째 능력치 IQ (판단·침착)',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">8대 · 6대 레이더</strong>: 필드 선수는 정8각 레이더와 <code className="text-sky-300">4×2</code> 칸, 골키퍼는 정6각 레이더와 <code className="text-sky-300">3×2</code> 칸으로 보입니다. OVR은 전 DB에서 <code className="text-sky-300">±2</code> 안으로 유지되고 기존 저장도 그대로 열립니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">나이와 천재</strong>: IQ는 나이가 들수록 오르지만, 야말·쿠바르시·페드리 같은 조숙한 천재는 예외입니다. 로드리·모드리치·부스케츠·피를로 같은 축구 도사는 <code className="text-amber-300">90~98</code>이며, 유스에서도 드물게 축구 도사가 나옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">성장 · 각성</strong>: 31세 이후 몸이 떨어져도 IQ는 유지되거나 오르고, 판단형 역할과 각성에서도 IQ가 함께 자랍니다. 같은 OVR이라면 IQ가 높은 선발진이 아주 조금 더 많은 기회를 만듭니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '동료와 빈 공간을 읽는 연계',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">공격</strong>: 공 가진 동료가 압박받으면 가까운 선수가 패스길이 열리는 각으로 다가와 숨통을 틔우고, 다른 선수는 마커를 끌고 반대로 벌립니다. 드리블러가 1:1이면 주변 동료가 비켜 줍니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">수비</strong>: 압박하러 나간 동료의 빈자리를 옆 선수가 메우고, Zone 14·하프스페이스·먼 포스트를 막으며, 엇갈려 뛰는 공격수의 마크를 넘겨받습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">IQ가 빠를수록</strong>: IQ가 높을수록 더 빨리, 더 정확하게 움직이고 낮을수록 반 박자 늦습니다. 같은 경기는 <code className="text-sky-300">1x·2x·4x</code>에서 같은 결과로 이어집니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12390' && (
             <UpdateSheet
               version="v12.39.0"
-              isLatest
               headline="내 팀이 한눈에 · 공 가진 선수 강조 · 받는 순간의 첫 터치와 2박자 드리블 · 64px 남녀 감독 · 진짜 세트피스 · 간격을 지키는 팀 블록"
               sections={[
                 {
@@ -415,54 +472,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-emerald-300">막판 승부수</strong>: <code className="text-sky-300">72분</code>부터 지고 있는 팀은 중거리 슈팅·돌파·이른 크로스를 늘리고, 이기는 팀은 <code className="text-sky-300">78분</code>부터 리드를 지킵니다. 하이라이트가 나올 때 시계도 그 장면의 분에 맞춰집니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12360' && (
-            <UpdateSheet
-              version="v12.36.0"
-              headline="16비트 히어로 SD 도트 · 실존 외형 기반 입체 코 & 4종 표정 · 전 20동작 146프레임(2배속 28Hz) · 주요 장면 픽셀 VFX"
-              sections={[
-                {
-                  title: '1.95~2.05등신 SD 비율 · 실존 DB 외형 고증',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">황금 얼굴 비율 &amp; 4톤 휴시프트</strong>: 얼굴 영역(<code className="text-sky-300">20×17</code>)과 턱-목 <code className="text-sky-300">1px</code> 음영·묵직한 축구화로 16비트 명작 도트 감성을 살렸습니다. <code className="text-amber-300">S/M/L</code> 체급 차이를 점프까지 유지합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">선수 개성 100% 유지</strong>: 14헤어·8머리색·5눈매(<code className="text-sky-300">2px</code> 간격·자연 동공)·4수염·6피부를 실존 선수 데이터 그대로 살리고, 3각도 입체 코(측면 돌출)와 동작 연동 4종 표정(미소·집중·기합·환호)을 더했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '전 20동작 146프레임 · 2배속 28Hz 실크 모션',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">6~8프레임 풀 보간</strong>: 슈팅·발리·헤더·태클·개인기·GK 다이빙·세리머니까지 전 20동작을 <code className="text-sky-300">146</code>프레임(13종 8프레임 + 7종 6프레임)으로 확장했습니다. 스로인은 <code className="text-amber-300">0.56초</code> 6프레임으로 자연스럽게 던집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">예비 → 스미어 → 2차 흔들림</strong>: 강슛·발리·패스 임팩트 스미어와 머리카락 지연 흔들림을 보강하고, 2배속 재생 상한을 <code className="text-emerald-300">28Hz</code>로 높여 실크처럼 매끄럽게 이어집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '주요 장면 픽셀 VFX & 렌더 타격감',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">6종 정통 픽셀 VFX</strong>: 슈퍼세이브 별폭발·돌파 속도선·공기 링·골 축포·임팩트 섬광·골대 스파크와 킬 패스 점선 궤적으로 주요 장면 손맛을 살렸습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">미세 카메라 쉐이크 &amp; 반동</strong>: 골·골대·강슛·세이브 순간에만 <code className="text-sky-300">2~4px</code> 미세 쉐이크와 반동이 들어가며 경기 결과에는 영향을 주지 않습니다.
                       </p>
                     </>
                   ),

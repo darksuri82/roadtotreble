@@ -9,7 +9,7 @@ export function AttributeRoutesGuideContent() {
       <div className="border-t border-line pt-3.5 first:border-t-0 first:pt-0 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="hud-title text-[13px]">
-            1. 선수 세부 능력치 체계 (필드 7대 항목 · GK 5대 항목 · OVR 정합성 ±2)
+            1. 선수 세부 능력치 체계 (필드 8대 항목 · GK 6대 항목 · OVR 정합성 ±2)
           </div>
           <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
             전 선수 {totalPlayers.toLocaleString()}명 적용
@@ -50,11 +50,18 @@ export function AttributeRoutesGuideContent() {
             <div className="font-mono text-[11px] font-black text-violet-300">PHY · 스피드/피지컬</div>
             <div className="mt-0.5 text-[10px] text-slate-400">역습 침투 가속, 몸싸움, 압박 강도</div>
           </div>
-          <div className="rounded-md bg-amber-500/8 p-2">
-            <div className="font-mono text-[11px] font-black text-amber-200">GK · 5대 전문 스탯</div>
-            <div className="mt-0.5 text-[10px] text-amber-100/80">DIV·HAN·REF·KIC(빌드업)·POS</div>
+          <div className="rounded-md bg-sky-500/8 p-2">
+            <div className="font-mono text-[11px] font-black text-sky-300">IQ · 판단/침착</div>
+            <div className="mt-0.5 text-[10px] text-slate-400">빈 공간 읽기, 받으러 가기·수비 커버 협업, 압박 속 선택, 큰 경기 침착성</div>
           </div>
         </div>
+        <div className="rounded-md bg-amber-500/8 p-2">
+          <div className="font-mono text-[11px] font-black text-amber-200">GK · 6대 전문 스탯</div>
+          <div className="mt-0.5 text-[10px] text-amber-100/80">DIV·HAN·REF·KIC(빌드업)·POS·IQ</div>
+        </div>
+        <p className="text-[11px] text-slate-400">
+          <strong className="text-sky-300">IQ</strong>는 나이가 들수록 대체로 오르지만(10대 낮음 · 30대 유지·소폭 상승) 야말·벨링엄·페드리 같은 영재는 어려도 높습니다. 유스에는 드물게 <strong className="text-sky-300">축구 도사</strong> 태그가 붙어 일찍부터 높은 IQ로 등장하며, 실전 출전과 역할 성장으로 자랍니다. 2D 경기에서는 IQ가 높을수록 동료의 패스 출구 위기·1대1·압박 뒷공간을 빨리 읽고 정확한 자리로 움직입니다.
+        </p>
       </div>
 
       {/* 2. Staged Attack Chain & Scoring/Assist Routes */}

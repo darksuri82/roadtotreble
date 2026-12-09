@@ -9,7 +9,7 @@ import type {
 } from '../types/league';
 import type { Player, SubPosition } from '../types/player';
 import type { SetPieceTakersConfig } from '../types/tactics';
-import { getPlayerAttributes, getPrimarySubPosition } from './attributeEngine';
+import { getPlayerAttributes, getPrimarySubPosition, readFieldAttr } from './attributeEngine';
 import type { PlayerShareModifier } from './playerRoleTacticsEngine';
 
 export interface AttackChainResult {
@@ -45,6 +45,15 @@ function pickWeightedItem<T>(
 
 function fastAttr(p: Player) {
   return p.attrs ?? getPlayerAttributes(p);
+}
+
+/**
+ * v12.40.0: IQ(판단·침착) 득점자 배분 계수 — 침투 타이밍·리바운드 위치 선점·PK 침착성.
+ * 팀 안에서 누가 마무리하느냐만 바꾸고(팀 xG 불변) 지수 `0.45`로 완만하게 반영한다.
+ */
+export const IQ_SCORER_EXPONENT = 0.45;
+export function resolveIqScorerFactor(iq: number): number {
+  return Math.pow(Math.max(45, iq) / 80, IQ_SCORER_EXPONENT);
 }
 
 export function mapPatternToAttackRoute(params: {
@@ -313,7 +322,8 @@ export function pickChainScorer(params: {
         attrScore =
           Math.pow(Math.max(45, attrs.sho) / 80, 1.85) *
           Math.pow(Math.max(45, attrs.phy) / 80, 1.2) *
-          Math.pow(Math.max(45, attrs.dri) / 80, 0.8);
+          Math.pow(Math.max(45, attrs.dri) / 80, 0.8) *
+          resolveIqScorerFactor(readFieldAttr(attrs, 'iq'));
         if (p.playstyles.some((s) => ['line_breaker', 'poacher', 'complete_forward'].includes(s))) {
           attrScore *= 1.22;
         }
@@ -326,7 +336,7 @@ export function pickChainScorer(params: {
         break;
       }
       case 'penalty_kick': {
-        const pkSkill = attrs.sho * 0.72 + p.ovr * 0.28;
+        const pkSkill = attrs.sho * 0.62 + p.ovr * 0.22 + readFieldAttr(attrs, 'iq') * 0.16;
         attrScore = Math.pow(Math.max(50, pkSkill) / 82, 2.6);
         if (p.playstyles.some((s) => ['complete_forward', 'poacher', 'playmaker_10'].includes(s))) {
           attrScore *= 1.28;
@@ -340,7 +350,8 @@ export function pickChainScorer(params: {
       default: {
         attrScore =
           Math.pow(Math.max(45, attrs.sho) / 80, 1.95) *
-          Math.pow(Math.max(45, attrs.dri) / 80, 0.7);
+          Math.pow(Math.max(45, attrs.dri) / 80, 0.7) *
+          resolveIqScorerFactor(readFieldAttr(attrs, 'iq'));
         if (p.playstyles.some((s) => ['poacher', 'complete_forward'].includes(s))) {
           attrScore *= 1.2;
         }

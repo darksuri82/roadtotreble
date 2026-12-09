@@ -99,6 +99,7 @@ import {
   resolveCornerKickPoint,
 } from './pitchRestartEngine';
 import type { OpenPlayRestartHooks } from './pitchRestartEngine';
+import { createEmptyRelationalRoleRecord } from './pitchRelationalSpatialAi';
 import {
   computeCarrierDecisionDelay,
   executeCarrierUtilityDecision,
@@ -137,6 +138,10 @@ export {
 } from './pitchTacticalAiEngine';
 
 export const FIXED_DT = 1 / 60;
+/** v12.40: share of the ball's pace left after a Director recovery tackle during a set-piece build. */
+export const DIRECTOR_RECOVER_TACKLE_BALL_KEEP = 0.25;
+/** v12.40: a Director actor's ball beyond this |y - 0.5| that is still drifting out is hooked back in. */
+export const EARN_TOUCHLINE_KEEP_ABS_Y = 0.44;
 /** v12.35 goal reveal: celebration run + team-mates arriving (was 1.55s). */
 export const GOAL_REVEAL_SEC = 2.35;
 /** v12.35 booking: the tackle cut before the whistle, and how long the referee holds the card up. */
@@ -807,6 +812,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       shotStyleCountsById: createEmptyShotStyleRecord(),
       passPatternCountsById: createEmptyPassPatternRecord(),
       offBallIntentTicksById: createEmptyOffBallIntentRecord(),
+      relationalRoleTicksById: createEmptyRelationalRoleRecord(),
       rondoPassIntervals: [],
       laPausaDurations: [],
       oneTwoWallCompleted: 0,
@@ -2651,6 +2657,16 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     // reaches it he takes a set touch that takes the pace off it for the cross (a real touch)
     const ballGap = Math.hypot(actor.x - ball.x, actor.y - ball.y);
     const stepOntoBall = lookingUp && ballGap > GHOST_KICK_RADIUS * 0.6;
+    // v12.40: running down the flank he keeps it in - a knock-on drifting at the touchline is
+    // hooked back infield instead of rolling out (the move would otherwise stall)
+    const outward = Math.sign(ball.y - 0.5);
+    if (
+      ball.z < 0.05 &&
+      Math.abs(ball.y - 0.5) > EARN_TOUCHLINE_KEEP_ABS_Y &&
+      ball.vy * outward > 0
+    ) {
+      ball.vy = -ball.vy * 0.35;
+    }
     if (
       lookingUp &&
       ballGap <= GHOST_KICK_RADIUS * 0.8 &&
@@ -2716,6 +2732,9 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
       ball.ownerIdx = recIdx;
       recordBallTouch(ball, isH, recIdx);
       ball.flightType = 'carry';
+      // v12.40: the tackle stops the ball - the loser's dribbling pace no longer carries it over a line
+      ball.vx *= DIRECTOR_RECOVER_TACKLE_BALL_KEEP;
+      ball.vy *= DIRECTOR_RECOVER_TACKLE_BALL_KEEP;
       state.possessionIsHome = isH;
       rec.carrierPhase = 'carry_space';
     }

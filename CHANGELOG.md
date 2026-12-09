@@ -5,6 +5,36 @@
 
 ---
 
+## v12.40.0 — 미소 짓는 남녀 감독 · 클럽하우스 따라가는 줌 카메라 기본(PC `360×192` · 모바일 `320×240`) & 캐릭터 `76/64` 존재감 · `ATLAS_PIXEL_SCALE 2`(32×32 타일) 전 구역 재질 · 2배 격자 타이틀 디오라마 · 8번째 능력치 `iq`(판단·침착) · 관계형 공간 연계(`pitchRelationalSpatialAi.ts`)
+
+> 롤백: 태그 `stable-before-v1240` · 로컬 백업 브랜치 `backup-before-v1240` (`212fe5c`, `v12.39.0`) · 보존: v12.39 내 팀 식별 링/▼ · 공 가진 선수 강조 · `receive_trap` · 64×64 감독 리그 · 세트피스 · 팀 블록 · EPV 판단, `1x:2x:4x` 결정성, `v1143Pitch2dGoalSync`, `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx`에 `backdrop-blur`·`zoom:` 0건
+
+- **1. 감독 미소 (`clubhouseManagerRig.ts`, `PixelManagerAvatar.tsx`)**: `default` 입 = 윗줄이 아랫입술 줄보다 넓은 2줄 미소. 여성 = 아치형 눈 + 흰 캐치라이트 + 복숭앗빛 볼터치, 남성 = 따뜻한 눈빛 반짝임(볼터치·흰 캐치라이트 없음). `default`/`celebrate`/`shocked`/`dejected` 4종은 성별·방향별로 서로 다른 해시, 매서운 눈매 액센트는 일자 입(1줄) 유지.
+- **2. 클럽하우스 (`rpgCameraEngine.ts`, `ClubhouseCampusView.tsx`, `MatchdayLockerTunnelView.tsx`, `clubhousePixelAtlas.ts`, `clubhouseCharacterSprites.ts`, `clubhouseMapEngine.ts`)**:
+  - 카메라: `RPG_DEFAULT_CAMERA_MODE = 'follow_zoom'`(PC·모바일 공통) · `resolveRpgFollowViewSize`(PC `RPG_DESKTOP_FOLLOW_VIEW_W/H 360×192`, 모바일 `320×240`) · `[🗺️ 전체 보기]` 토글은 `640×320` 전체 · 지도 안 클램프 · 두 모드 클릭 좌표 왕복.
+  - 존재감: `CLUBHOUSE_CHARACTER_PRESENCE_SCALE = 76/64`(≈`1.19`) — 발 기준선·몸 중심 열은 같은 월드 픽셀(충돌·Y 정렬 불변), presence `1`이면 기존 32단위 사각형 그대로.
+  - 아틀라스: `ATLAS_PIXEL_SCALE 2` · `ATLAS_TILE_PX 32` · `upscalePixelArt2x`(Scale2x/EPX) · 2배 밀도 전용 손 디테일 · 접촉 AO와 벽 턱(`0.5`단위) · 헤링본 4타일 주기 재사용 · 정적 소품 2배 굽기 · `ATLAS_ANIMATED_PROP_FPS 12`. 논리 `40×20` 지도·충돌·경로 불변.
+- **3. 타이틀 배너 (`RoadToTrebleHeroSvg.tsx`)**: `HERO_ART_SCALE 2` 격자(viewBox `0 0 280 108` 유지, 아트 레이어 `scale(0.5)` 그룹) · Bayer 4×4 디더 하늘 · 4단 트레블 길(출발 → 리그 → 자국 컵 → UCL 정상 단상) · 같은 색 칸 탐욕 사각형 병합 → 색당 1 path(DOM 캔버스 없을 때). 내 깃발 무늬와 64×64 감독이 같은 격자, 모든 유니폼 무늬 상이. `crispEdges`.
+- **4. IQ 능력치 (`types/player.ts`, `attributeEngine.ts`, `attributeOverrides.ts`, `activePlayers.json`)**:
+  - 스키마: `PlayerAttributes.iq?`(40..99) · `ResolvedPlayerAttributes`(`iq` 항상 채움) · `FieldAttrKey`에 `iq` · `GoalkeeperAttrKey = keyof GoalkeeperAttributes | 'iq'` · `RoleGrowableStatKey`에 `iq` · `Player.youthIqProdigy?`.
+  - OVR: `resolveIqPositionWeight` `0.08~0.14`, 기존 7대 × `(1 − w_iq)` → 합계 `1.0`. GK 6대 가중치 `iq 0.08`. 노멀라이저는 IQ를 움직이지 않고 7대(× `1/(1 − w_iq)`)가 보정 흡수. `iq` 없는 레거시 저장은 `seven / (1 − w_iq)` 중립값 → OVR 불변.
+  - 산출 `derivePlayerIq`: 포지션 읽기(`IQ_READ_BLEND 0.35`) + 플레이스타일 보너스 + `resolveIqAgeTendency`(≤18 `−6` … 25~28 `0` … 36+ `+5`). 영재 예외 `isFootballProdigy`(≤ `IQ_PRODIGY_MAX_AGE 22` & OVR ≥ `82`, 또는 `IQ_THINKER_PLAYSTYLES` + 패스/수비 ≥ `80`). 유스 축구 도사 `YOUTH_IQ_PRODIGY_BONUS +7`.
+  - 큐레이션 `CURATED_IQ_OVERRIDES`(ID 기준): 영재 야말 90 · 벨링엄 91 · 페드리 93 · 쿠바르시 88 · 비르츠 89 · 무시알라 88 등, 축구 도사 로드리 95 · 케인 94 · 모드리치 92 · 판 다이크 92 · 더 브라위너 93 · 키미히 93, 클래식 부스케츠/모드리치(10s)/피를로/사비/말디니/베켄바워/메시/크루이프 98 등. 모드리치(41) DB 드리블 `80→77` · 피지컬 `76→72` 보정.
+  - UI: `PlayerSubAttributesCard` 필드 정8각 레이더 `4×2` / GK 정6각 `3×2`, IQ 축 하늘색(`#7dd3fc`) + `title` 툴팁. `AcademyPanel` 축구 도사 유스에 `IQ 축구 도사` 칩(툴팁). 가이드 `AttributeRoutesGuideContent` 필드 8대 · GK 6대 + IQ 카드.
+- **5. IQ 소켓·결과 엔진 (`pitchTacticalParams.ts`, `pitchEpvDecision.ts`, `pitchSkillBallPhysics.ts`, `matchEngine.ts`, `attackChainEngine.ts`)**: `readProfileIqAttr` → `resolveAgentFootballIq`가 `attrs.iq` 우선(레거시 `dec` → 파생). `resolveAgentComposure` 기본 = `0.62 × IQ + 0.38 × bodyTouch (+ 스타 2)`, `live.bigMatch` 긴장(고IQ 안정). 첫 터치 침착성 `profile.composure ?? attrs.iq`. `computeTeamIqEdge`(선발 `iq − OVR` 평균, `IQ_TEAM_EDGE_CAP 4`) → `resolveIqMatchNudges`(xG `+0.006`/점, 상대 xG `−0.004`/점, 후반 `×1.35`). `resolveIqScorerFactor = (max(45, iq)/80)^0.45`, PK 실력 `sho 0.62 + ovr 0.22 + iq 0.16`.
+- **6. 성장 (`dynastyAgingEngine.ts`, `youthAcademyEngine.ts`, `roleDevelopmentEngine.ts`, `awakeningEngine.ts`, `GameContext.tsx`)**: `resolveAgingIqDelta`(31~34 `+1`, 35+ `0`, ≤24 `round(ovrΔ × 0.8) + 1`, 그 사이 `+0.5×`/`−0.3×`; 상한 97, 각성·클래식 99). `isYouthIqProdigyRoll`(FNV 해시, `YOUTH_IQ_PRODIGY_RATE 0.05` · 잠재 88+ `0.14`, 난수 소비 없음). `ROLE_KEY_GROWTH_STATS` regista/free_roam_10/inverted_fb/ball_playing_cb/covering_stopper에 `iq`(`ROLE_IQ_PICK_HANDICAP 3`). `AWAKENING_IQ_GAIN_MULT 0.6`(최소 `+1`, 결과 델타에 `IQ` 표시).
+- **7. 관계형 공간 연계 (`pitchRelationalSpatialAi.ts` 신규, `pitchTacticalAiEngine.ts`, `pitchSimTypes.ts`)**:
+  - 공격 `computeAttackingRelationalPlan`: 열린 패스길(`OPEN_LANE_SAFETY_MIN 0.56` · 도착 여유 `0.36`) ≤ 1 또는 압박(`CARRIER_PRESS_DIST 0.055`) → `relief_check_to_ball`(반경 `0.11/0.14/0.17`, 강도 `0.92`) + `stretch_pin_away`(마커 `refIdx`, 분리 ≥ `0.14`, `0.85`). 드리블 ≥ `76` & 주변 수비 1명(`0.1`) → `clear_for_iso`(먼 포스트/하프스페이스, 캐리어에서 ≥ `0.17`) + 돌파 `ISO_CLEARED_TAKE_ON_BONUS +0.08`. 보완 슬롯 `support_outlet 0.42` · `depth_stretch 0.4` · `central_pocket_run 0.6` · `width_stretch 0.3` · `weak_side_balance 0.32`.
+  - 수비 `computeDefensiveRelationalPlan`: `cover_vacated_gap`(이탈 ≥ `0.06`, 공 깊이 ≤ `0.58`, 1차 lerp `0.5`·강도 `0.62`, 백라인 프레서면 2차 슬라이드 `0.5`) · `protect_danger_pocket`(Zone 14/하프스페이스/먼 포스트, 레인 ≥ `0.45`, `0.72`) · `handoff_mark`(`detectCrossoverRun` 시 `solveMinCostMatching` 비트마스크 DP, `0.45`).
+  - 개인 역할: 사용자가 개인 역할을 준 선수(`profile.assignedRole`)는 공격·수비 계획에서 제외(역할 고유 움직임 유지, 상대 팀은 `playerTactics: null`이라 영향 없음). 리턴 패스 역할(`returnPassBias > 0.35` — 레지스타/프리롤 10번/타깃맨)이 직전 패서면 `bounceIdx`로 넘겨 `BOUNCE_WALL_RADII 0.12/0.16/0.2` 열린 각에 `relief_check_to_ball`(`BOUNCE_WALL_STRENGTH 0.85`, 캐리어와 `0.055~0.44` 거리일 때) — `playerRoleTactics` 레지스타 리턴 패스·오버래핑 WB 회귀 해소.
+  - IQ 가중 `resolveRelationalCollabWeight`: 50 → `0.42`, 70 → `0.65`, 85 → `0.85`, 99 → `1.0`(하한 `0.36`), 반응 지연 `round((1 − w) × 26)`틱 램프. 계획 캐시 `state.relationalPlanHome/Away`(`RELATIONAL_REFRESH_TICKS 12`, 단계·소유자 변경 시 즉시), 보완 역할은 지원 지점 평가(히스테리시스 유지)로, 강한 역할(relief/pin/iso)은 사후 덮어쓰기. 연출·재개 중 비활성(`relationalLive = !state.director && !state.restart`). 통계 `relationalRoleTicksById`.
+  - 밸런스(240시드 하프): 패스 성공률 `0.7177 → 0.7107`, 돌파 232 · 슈팅 280 · 스루패스 622.
+- **8. 연출 안정화 (`pitchSimEngine.ts`)**: `DIRECTOR_RECOVER_TACKLE_BALL_KEEP 0.25`(빌드업 연출 회수 태클 후 공 속도) · `EARN_TOUCHLINE_KEEP_ABS_Y 0.44`(공 가진 빌드업 중 낮은 공이 터치라인 밖으로 향하면 `vy × −0.35`) — v1238 #7 `build → whistle` 연출 끊김 해소.
+- **9. 테스트·문서**: `v1240CozyArtIqAttributeAndRelationalAi.test.ts`(16건, C7 리턴 패스 벽) · `v1240ArtManagersHero.test.ts` · `v1240ClubhouseZoomAtlas.test.ts` 신규, `playerDbProfileIntegrity.test.ts` IQ 범위·OVR ±2 반영. 가이드북(2D·클럽하우스 줄) · 능력치 가이드(필드 8대 · GK 6대) · 입문 튜토리얼 4단계(IQ 미니 레이더 + 연계 칩) · 업데이트 팝업 5탭 `v12.37.0 ~ v12.40.0`. 시각 점검 PNG `/tmp/v1240_manager_warm_smiles.png` · `/tmp/v1240_clubhouse_2x_zoomed_scene.png` · `/tmp/v1240_title_hero_harmony.png`.
+- **미검증/후속 후보**: 모바일 실기에서 2배 아틀라스 메모리·첫 굽기 시간 확인. 관계형 연계의 360° 열린 각 탐색은 밸런스(패스 성공률 하락)로 되돌려 좁은 각(`0/±0.35/±0.7/±1.05` rad)만 사용 — 넓히려면 대조 시뮬레이션 필수.
+
+---
+
 ## v12.39.0 — 내 팀 식별(어두운 테두리 + `2.8px` 링 · `5×3` 마이크로 ▼) · 양 팀 공 가진 선수 강조 · `receive_trap` 첫 터치 & 2박자 드리블 · `64×64` 남녀 감독 · 진짜 세트피스(코너 4지역 · 프리킥 3단계 · 와이프/준비 알약/스프레이 아크) · 팀 블록 엔벨로프 · EPV 판단 + 축구 지능/침착성 소켓
 
 > 롤백: 태그 `stable-before-v1239` · 로컬 백업 브랜치 `backup-before-v1239` (`8a46f16`, `v12.38.1`) · 보존: `src/types/player.ts` 7개 능력치·OVR 가중치·저장 포맷·선수 카드 능력치 목록 · `SD_SPRITE_CELL 64`/`FOOT_Y 58` · 동작 폭 ≥ `V1237_WIDTH_OVER_IDLE` · `PITCH_ACTION_SCREEN_LIFT`/`PITCH_ACTION_KEYFRAME_FX` · 지연 굽기(`lazy: true`, `beginRenderFrame(4)`, `prewarmEssentialSync`) · 순수 물리 강체 공 · `recordBallTouch` · v12.37 킥오프/골킥/멈춤 방지/`clear_danger`/각 없는 슈팅 금지/막판 승부수 · 전·후반 진영 고정 · v1143(일반 슈팅은 확정 스코어 불변)

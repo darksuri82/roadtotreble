@@ -408,7 +408,7 @@ import {
   type SeasonAchievementTrackers,
 } from '../types/legacy';
 import { formatPlayerRecordName } from '../types/player';
-import type { Player, PlayerAwakeningRecord, Position } from '../types/player';
+import type { Player, PlayerAwakeningRecord, Position, RoleGrowableStatKey } from '../types/player';
 import {
   hasCelebratedGlobalTop15,
   markGlobalTop15Celebrated,
@@ -1493,7 +1493,7 @@ function applyPostUserMatchConditionAndEvents(params: {
   const roleActivePlayerIds = new Set<string>();
   const roleKeyStatsByPlayerId: Record<
     string,
-    readonly ('sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy')[]
+    readonly RoleGrowableStatKey[]
   > = {};
   if (playerTactics) {
     for (const r of playerTactics.individualRoles) {

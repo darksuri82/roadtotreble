@@ -143,7 +143,7 @@ export interface TrapContext {
  */
 export function resolveTrapQuality(receiver: ExecutionAgent, ctx: TrapContext = {}): number {
   const driN = clamp((receiver.profile.attrs.dri - 55) / 40, 0, 1);
-  const comp = receiver.profile.composure ?? 70;
+  const comp = receiver.profile.composure ?? receiver.profile.attrs.iq ?? 70;
   const compN = clamp((comp - 55) / 40, 0, 1);
   const fatigue = resolveFatigueLoad(receiver.staminaPct);
   const pace = clamp(((ctx.incomingSpeed ?? 0.3) - 0.3) / 0.35, 0, 1);
