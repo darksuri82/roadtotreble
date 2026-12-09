@@ -76,8 +76,15 @@ export function resolveActionFaceMood(action: PitchSpriteAction, localFrame = 0)
     case 'skill_spin':
     case 'skill_feint':
     case 'skill_stepover':
+    case 'skill_elastico':
+    case 'skill_croqueta':
+    case 'skill_cruyff':
+    case 'skill_nutmeg':
     case 'throw_in':
       return 'determined';
+    case 'skill_sombrero':
+      // the lift is concentration, the landing on the far side a cheeky grin
+      return localFrame >= 6 ? 'confident' : 'determined';
     default:
       return 'confident';
   }
@@ -838,67 +845,71 @@ const HAIR_ART: Readonly<Record<PlayerHairStyleId, HairArtDef | null>> = {
     ],
   },
   short_neat: {
-    nape: 12, sb: 8, fadeRow: 5,
+    nape: 12, sb: 9, fadeRow: 6,
     front: [
       [-3, 6, 'b..b..b..b'], [-2, 4, 'bbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbb'], [0, 1, 'bbbbbbbbbbbbbbbbbb'],
-      [1, 0, 'bbbbbbbbbbbbbbbbbbbb'], [2, -1, 'ubbbbbbbbbbbbbbbbbbbbv'], [3, -1, 'kubbbbbbbbbbbbbbbbbbuv'],
-      [4, -1, 'ku.bbbb.bbbbbb.bbbb.uv'], [5, 0, 'ku'], [5, 18, 'uv'], [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'u'],
-      [7, 19, 'v'], [8, 0, 'u'], [8, 19, 'v'],
+      [1, 0, 'bbbbbbbbbbbbbbbbbbbb'], [2, -1, 'ubbbbbbbbbbbbbbbbbbbbv'], [3, -1, 'kbbbbbbbbbbbbbbbbbbbbv'],
+      [4, -1, 'kbbbbbbbbbbbbbbbbbbbbv'], [5, -1, 'kubbbbbbbbbbbbbbbbbbuv'], [6, -1, 'ku.bbbb.bbbbbb.bbbb.uv'],
+      [7, 0, 'ku'], [7, 18, 'uv'], [8, 0, 'ku'], [8, 18, 'uv'], [9, 0, 'u'], [9, 19, 'v'], [10, 0, 'v'],
+      [10, 19, 'v'],
     ],
     q: [
-      [-3, 7, 'b..b..b..b'], [-2, 5, 'bbbbbbbbbbbb'], [-1, 3, 'bbbbbbbbbbbbbbbb'], [0, 1, 'ubbbbbbbbbbbbbbbbbb'],
-      [1, 0, 'uubbbbbbbbbbbbbbbbbb'], [2, -1, 'kuubbbbbbbbbbbbbbbbbbb'], [3, -1, 'kuuubbbbbbbbbbbbbbbbbb'],
-      [4, -1, 'kuuuuuu.bbbb.bbbb.bb'], [5, 0, 'kuuuuu'], [6, 0, 'kuuuuu'], [7, 0, 'kuuuu'], [8, 0, 'vuuuuuu'],
-      [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'], [11, 0, 'v'],
+      [-3, 7, 'b..b..b..b'], [-2, 5, 'bbbbbbbbbbbb'], [-1, 3, 'bbbbbbbbbbbbbbbb'], [0, 1, 'bbbbbbbbbbbbbbbbbbb'],
+      [1, 0, 'bbbbbbbbbbbbbbbbbbbb'], [2, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'],
+      [4, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [5, -1, 'vvvvvvbbbbbbbbbbbbbbbb'], [6, -1, 'vvvvvvv.bbbb.bbbb.bbb'],
+      [7, 0, 'uuuuuuu'], [8, 0, 'uuuuuuu'], [9, 0, 'kkk'], [9, 6, 'k'], [10, 0, 'kk'], [11, 0, 'k'], [12, 0, 'k'],
     ],
   },
   two_block: {
-    nape: 12, sb: 8, fadeRow: 5,
+    nape: 12, sb: 9, fadeRow: 6,
     front: [
       [-3, 5, 'bb.bbbb.bb'], [-2, 3, 'bbbbbbbbbbbbbb'], [-1, 1, 'bbbbbbbbbbbbbbbbbb'],
       [0, 0, 'bbbbbbbbbbbbbbbbbbbb'], [1, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [2, -1, 'bbbbbbbbbbbbbbbbbbbbbb'],
-      [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [4, -1, 'kbbbbbbbbbbbbbbbbbbbbv'], [5, -1, 'ku.bbbb.bbbbbb.bbbb.uv'],
-      [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'ku'], [7, 18, 'uv'], [8, 0, 'u'], [8, 19, 'v'], [9, 0, 'v'],
-      [9, 19, 'v'],
+      [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [4, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [5, -1, 'kbbbbbbbbbbbbbbbbbbbbv'],
+      [6, -1, 'ku.bbbbbbbbbbbbbbbb.uv'], [7, 0, 'ku.bb.bbbb.bbbb.bbuv'], [8, 0, 'ku'], [8, 18, 'uv'], [9, 0, 'u'],
+      [9, 19, 'v'], [10, 0, 'v'], [10, 19, 'v'],
     ],
     q: [
       [-3, 6, 'bb.bbbb.bb'], [-2, 4, 'bbbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbbb'],
       [0, 0, 'bbbbbbbbbbbbbbbbbbbb'], [1, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [2, -1, 'bbbbbbbbbbbbbbbbbbbbbb'],
-      [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [4, -1, 'kbbbbbbbbbbbbbbbbbbbbb'], [5, -1, 'kuuuuuu.bbbb.bbbb.bb'],
-      [6, 0, 'kuuuuu'], [7, 0, 'kuuuuu'], [8, 0, 'vuuuuuu'], [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'],
-      [11, 0, 'v'],
+      [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [4, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [5, -1, 'vvvbbbbbbbbbbbbbbbbbbb'],
+      [6, -1, 'vvvvvvvbbbbbbbbbbbbbb'], [7, 0, 'uuuuuu.bb.bbbb.bbb'], [8, 0, 'uuuuuuu'], [9, 0, 'kkkk..k'],
+      [10, 0, 'kkk'], [11, 0, 'kk'], [12, 0, 'k'],
     ],
   },
   parted: {
-    nape: 12, sb: 8, fadeRow: 4,
+    nape: 12, sb: 9, fadeRow: 6,
     front: [
       [-4, 8, 'bbbb'], [-3, 5, 'bbbbbbbbbb'], [-2, 3, 'bbbbbbbbbbbbbb'], [-1, 1, 'bbbbbbbbbbbbbbbbbb'],
-      [0, 0, 'ubbbbbbbbbbbbbbbbbbb'], [1, -1, 'kubbbbbbbbbbbbbbbbbbbv'], [2, -1, 'kubbbbbbbbbbbbbbbbbbuv'],
-      [3, -1, 'ku.bbbbbbbbbbbbbbbb.uv'], [4, -1, 'ku'], [4, 4, 'bb.bbb.bbbb'], [4, 19, 'uv'], [5, 0, 'ku'],
-      [5, 18, 'uv'], [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'u'], [7, 19, 'v'], [8, 0, 'u'], [8, 19, 'v'],
+      [0, 0, 'bbbbbbbbbbbbbbbbbbbb'], [1, -1, 'ubbbbbbbbbbbbbbbbbbbbv'], [2, -1, 'kbbbbbbbbbbbbbbbbbbbbv'],
+      [3, -1, 'kbbbbbbbbbbbbbbbbbbbbv'], [4, -1, 'kubbbbbbbbbbbbbbbbbbuv'], [5, -1, 'ku.bbbbbbbbbbbbbbbb.uv'],
+      [6, -1, 'ku..bbb.bbbb.bbbbb..uv'], [7, 0, 'ku'], [7, 18, 'uv'], [8, 0, 'ku'], [8, 18, 'uv'], [9, 0, 'u'],
+      [9, 19, 'v'], [10, 0, 'v'], [10, 19, 'v'],
     ],
     q: [
       [-4, 9, 'bbbb'], [-3, 6, 'bbbbbbbbbb'], [-2, 4, 'bbbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbbb'],
-      [0, 0, 'ubbbbbbbbbbbbbbbbbbb'], [1, -1, 'kuubbbbbbbbbbbbbbbbbb'], [2, -1, 'kuuubbbbbbbbbbbbbbbbb'],
-      [3, -1, 'kuuuuubbbbbbbbbbbbbb'], [4, -1, 'kuuuuuu..bbb.bbbb.b'], [5, 0, 'kuuuuu'], [6, 0, 'kuuuuu'],
-      [7, 0, 'kuuuu'], [8, 0, 'vuuuuuu'], [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'], [11, 0, 'v'],
+      [0, 0, 'bbbbbbbbbbbbbbbbbbbb'], [1, -1, 'bbbbbbbbbbbbbbbbbbbbb'], [2, -1, 'bbbbbbbbbbbbbbbbbbbbbb'],
+      [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [4, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [5, -1, 'vvvvvvvbbbbbbbbbbbbbb'],
+      [6, -1, 'vvvvvvv..bbb.bbbb.bb'], [7, 0, 'uuuuuuu'], [8, 0, 'uuuuuuu'], [9, 0, 'kkkk..k'], [10, 0, 'kkk'],
+      [11, 0, 'kk'], [12, 0, 'k'],
     ],
   },
   spiky: {
-    nape: 12, sb: 8, fadeRow: 5,
+    nape: 12, sb: 9, fadeRow: 6,
     front: [
       [-5, 4, 'b'], [-5, 8, 'b..b'], [-5, 15, 'b'], [-4, 3, 'bb..bbb.bbb..bb'], [-3, 2, 'bbbb.bbbbbbbb.bbb'],
       [-2, 2, 'bbbbbbbbbbbbbbbbbb'], [-1, 1, 'bbbbbbbbbbbbbbbbbbb'], [0, 0, 'bbbbbbbbbbbbbbbbbbbbb'],
-      [1, 0, 'bbbbbbbbbbbbbbbbbbbbb'], [2, -1, 'ubbbbbbbbbbbbbbbbbbbbbv'], [3, -1, 'kubbbbbbbbbbbbbbbbbbbuv'],
-      [4, -1, 'ku.bb.bbbb.bbbb.bbb.uv'], [5, 0, 'ku'], [5, 18, 'uv'], [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'u'],
-      [7, 19, 'v'], [8, 0, 'u'], [8, 19, 'v'],
+      [1, 0, 'bbbbbbbbbbbbbbbbbbbbb'], [2, -1, 'ubbbbbbbbbbbbbbbbbbbbbv'], [3, -1, 'kbbbbbbbbbbbbbbbbbbbbbv'],
+      [4, -1, 'kbbbbbbbbbbbbbbbbbbbbv'], [5, -1, 'kubbbbbbbbbbbbbbbbbbuv'], [6, -1, 'ku.bb.bbbb.bbbb.bbb.uv'],
+      [7, 0, 'ku'], [7, 18, 'uv'], [8, 0, 'ku'], [8, 18, 'uv'], [9, 0, 'u'], [9, 19, 'v'], [10, 0, 'v'],
+      [10, 19, 'v'],
     ],
     q: [
       [-5, 5, 'b'], [-5, 9, 'b..b'], [-5, 16, 'b'], [-4, 4, 'bb..bbb.bbb..bb'], [-3, 3, 'bbbb.bbbbbbbb.bbb'],
       [-2, 3, 'bbbbbbbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbbbbb'], [0, 1, 'bbbbbbbbbbbbbbbbbbbb'],
-      [1, 0, 'ubbbbbbbbbbbbbbbbbbbb'], [2, -1, 'kuubbbbbbbbbbbbbbbbbbb'], [3, -1, 'kuuubbbbbbbbbbbbbbbbbb'],
-      [4, -1, 'kuuuuuu.bb.bbbb.bbb'], [5, 0, 'kuuuuu'], [6, 0, 'kuuuuu'], [7, 0, 'kuuuu'], [8, 0, 'vuuuuuu'],
-      [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'], [11, 0, 'v'],
+      [1, 0, 'bbbbbbbbbbbbbbbbbbbbb'], [2, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'],
+      [4, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [5, -1, 'vvvvvvbbbbbbbbbbbbbbbb'], [6, -1, 'vvvvvvv.bb.bbbb.bbb'],
+      [7, 0, 'uuuuuuu'], [8, 0, 'uuuuuuu'], [9, 0, 'kkkk..k'], [10, 0, 'kkk'], [11, 0, 'kk'], [12, 0, 'k'],
     ],
   },
   curly: {
@@ -1009,18 +1020,18 @@ const HAIR_ART: Readonly<Record<PlayerHairStyleId, HairArtDef | null>> = {
     ],
   },
   swept_back: {
-    nape: 12, sb: 8, fadeRow: 5,
+    nape: 12, sb: 9, fadeRow: 6,
     front: [
       [-3, 6, 'bbbbbbbb'], [-2, 3, 'bbbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbb'], [0, 1, 'bbbbbbbbbbbbbbbbbb'],
-      [1, 0, 'ubbbbbbbbbbbbbbbbbbv'], [2, -1, 'kubbbbbbbbbbbbbbbbbbuv'], [3, -1, 'kubbbbbbbbbbbbbbbbbbuv'],
-      [4, -1, 'ku.bbbbbbbbbbbbbbbb.uv'], [5, 0, 'ku'], [5, 18, 'uv'], [6, 0, 'ku'], [6, 18, 'uv'], [7, 0, 'u'],
-      [7, 19, 'v'], [8, 0, 'u'], [8, 19, 'v'],
+      [1, 0, 'bbbbbbbbbbbbbbbbbbbb'], [2, -1, 'ubbbbbbbbbbbbbbbbbbbbv'], [3, -1, 'kbbbbbbbbbbbbbbbbbbbbv'],
+      [4, -1, 'kubbbbbbbbbbbbbbbbbbuv'], [5, -1, 'ku.bbbbbbbbbbbbbbbb.uv'], [6, 0, 'ku'], [6, 18, 'uv'],
+      [7, 0, 'ku'], [7, 18, 'uv'], [8, 0, 'u'], [8, 19, 'v'], [9, 0, 'v'], [9, 19, 'v'],
     ],
     q: [
-      [-3, 7, 'bbbbbbbb'], [-2, 4, 'bbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbbb'], [0, 1, 'ubbbbbbbbbbbbbbbbbb'],
-      [1, 0, 'uubbbbbbbbbbbbbbbbbb'], [2, -1, 'kuubbbbbbbbbbbbbbbbbb'], [3, -1, 'kuuubbbbbbbbbbbbbbbbb'],
-      [4, -1, 'kuuuuuu.bbbbbbbbbbbb'], [5, 0, 'kuuuuu'], [6, 0, 'kuuuuu'], [7, 0, 'kuuuu'], [8, 0, 'vuuuuuu'],
-      [9, 0, 'vuu'], [9, 6, 'u'], [10, 0, 'vu'], [11, 0, 'v'],
+      [-3, 7, 'bbbbbbbb'], [-2, 4, 'bbbbbbbbbbbbb'], [-1, 2, 'bbbbbbbbbbbbbbbbb'], [0, 1, 'bbbbbbbbbbbbbbbbbbb'],
+      [1, 0, 'bbbbbbbbbbbbbbbbbbbb'], [2, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [3, -1, 'bbbbbbbbbbbbbbbbbbbbbb'],
+      [4, -1, 'bbbbbbbbbbbbbbbbbbbbb'], [5, -1, 'vvvvvvv.bbbbbbbbbbbb'], [6, 0, 'vvvvvvv'], [7, 0, 'uuuuuuu'],
+      [8, 0, 'uuuu..u'], [9, 0, 'kkk'], [10, 0, 'kk'], [11, 0, 'k'],
     ],
   },
 };
@@ -1141,11 +1152,21 @@ function deriveHairCells(
   const src = hairCellsFromRows(view === 'back' ? def.front : def.q);
   const out = new Uint8Array(HG_W * HG_H);
   const inSkull = (x: number, y: number) => y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1];
-  let family = C_B;
+  // the fill family is the dominant texture of the authored view (a fade's cropped sides never
+  // decide it: the back of a sports crop is hair, cropped below `fadeRow`)
+  const familyCount = new Map<number, number>();
   for (let i = 0; i < src.length; i += 1) {
     if (src[i] !== 0) {
-      family = hairFillLetter(src[i]);
-      if (family !== C_B) break;
+      const f = hairFillLetter(src[i]);
+      familyCount.set(f, (familyCount.get(f) ?? 0) + 1);
+    }
+  }
+  let family = C_B;
+  let best = -1;
+  for (const [f, n] of familyCount) {
+    if (n > best) {
+      best = n;
+      family = f;
     }
   }
   const at = (x: number, y: number): number => {
@@ -1185,7 +1206,11 @@ function deriveHairCells(
       if (c === 0) continue;
       // cropped back and sides under a fade / undercut
       if (def.fadeRow !== undefined && inside && y >= def.fadeRow + 1 && (c === C_B || c === C_H || c === C_S || c === C_D)) {
-        c = C_U;
+        // dark crop under the hair, dithered steps, the lightest skin-tinted rows at the nape
+        const checker = (x + y) % 2 === 0;
+        if (y <= def.fadeRow + 2 || (y === def.fadeRow + 3 && checker)) c = C_V;
+        else if (y >= def.nape - 1 || (y === def.nape - 2 && checker)) c = C_K;
+        else c = C_U;
       }
       out[i] = c;
     }
@@ -1784,54 +1809,84 @@ function mixTone(a: string, b: string): string {
 }
 
 /**
- * v12.38 groomed footballer beards, drawn as masks on the 20 x 19 skull (rows >= 19 hang under the
- * chin). Each beard follows the jaw: a sideburn in front of the ear, a clean cheek line running down
- * to the mouth corner, a mustache on the upper lip that leaves the mouth clear, and a short rounded
- * volume under the chin. Tones are sculpted per pixel (lit edge, wavy strand shade, deep under-row).
+ * v12.38 groomed footballer beards grown straight from the skull outline, so they hug every jaw shape
+ * (athletic / oval / strong) and never hang off the head: a sideburn in front of the ear, a band that
+ * follows the jaw contour and thickens toward the chin, a clean cheek line down to the mouth corner,
+ * a mustache on the upper lip that leaves the mouth clear and a fully covered chin.
  */
-const BEARD_ART: Readonly<
-  Record<Exclude<SdBeardStyle, 'none'>, Readonly<Partial<Record<HeadBaseView, readonly HairRow[]>>>>
-> = {
-  stubble: {
-    front: [
-      [12, 1, 'bb'], [12, 17, 'bb'], [13, 2, 'bbb'], [13, 15, 'bbb'], [14, 3, 'bbbb'], [14, 13, 'bbbb'],
-      [15, 4, 'bbbbbbbbbbbb'], [16, 5, 'bbb....bbb'], [17, 6, 'bbbbbbbb'], [18, 7, 'bbbbbb'],
-    ],
-    q: [
-      [11, 6, 'bb'], [12, 3, 'bbbbbb'], [13, 2, 'bbbbbbbb'], [14, 3, 'bbbbbbbbb'], [15, 4, 'bbbbbbbbbbbbb'],
-      [16, 6, 'bbbbbb....bb'], [17, 7, 'bbbbbbbbbbb'], [18, 8, 'bbbbbbbbbbb'],
-    ],
-    side: [
-      [11, 10, 'bb'], [12, 9, 'bbbb'], [13, 8, 'bbbbbb'], [14, 7, 'bbbbbbbbb'], [15, 6, 'bbbbbbbbbbbbb'],
-      [16, 5, 'bbbbbbbbbbb'], [17, 5, 'bbbbbbbbbbbb'], [18, 8, 'bbbbbbbb'],
-    ],
-    bq: [[14, 15, 'bbbb'], [15, 15, 'bbb'], [16, 15, 'bb']],
-  },
-  goatee: {
-    front: [[15, 7, 'bbbbbb'], [16, 7, 'b....b'], [17, 8, 'bbbb'], [18, 8, 'bbbb'], [19, 9, 'bb']],
-    q: [[15, 11, 'bbbbbb'], [16, 11, 'b....b'], [17, 12, 'bbbb'], [18, 12, 'bbbb'], [19, 13, 'bb']],
-    side: [[15, 15, 'bbbb'], [16, 15, 'b'], [17, 14, 'bbbb'], [18, 13, 'bbb'], [19, 13, 'bb']],
-  },
-  full_beard: {
-    front: [
-      [9, 0, 'b'], [9, 19, 'b'], [10, 0, 'bb'], [10, 18, 'bb'], [11, 1, 'bb'], [11, 17, 'bb'], [12, 1, 'bbb'],
-      [12, 16, 'bbb'], [13, 2, 'bbbb'], [13, 14, 'bbbb'], [14, 3, 'bbbbb'], [14, 12, 'bbbbb'],
-      [15, 4, 'bbbbbbbbbbbb'], [16, 5, 'bbb....bbb'], [17, 6, 'bbbbbbbb'], [18, 7, 'bbbbbb'], [19, 7, 'bbbbbb'],
-      [20, 8, 'bbbb'],
-    ],
-    q: [
-      [9, 6, 'bb'], [10, 6, 'bb'], [11, 6, 'bbb'], [12, 2, 'bbbbbbb'], [13, 2, 'bbbbbbbb'], [14, 3, 'bbbbbbbbb'],
-      [15, 4, 'bbbbbbbbbbbbbb'], [16, 6, 'bbbbbb....bbb'], [17, 7, 'bbbbbbbbbbbb'], [18, 8, 'bbbbbbbbbbb'],
-      [19, 9, 'bbbbbbbb'], [20, 11, 'bbbbb'],
-    ],
-    side: [
-      [9, 10, 'bb'], [10, 10, 'bb'], [11, 10, 'bbb'], [12, 9, 'bbbbb'], [13, 8, 'bbbbbbb'], [14, 7, 'bbbbbbbbbb'],
-      [15, 6, 'bbbbbbbbbbbbbb'], [16, 5, 'bbbbbbbbbbb'], [17, 5, 'bbbbbbbbbbbbb'], [18, 7, 'bbbbbbbbb'],
-      [19, 9, 'bbbbbbb'], [20, 11, 'bbbb'],
-    ],
-    bq: [[12, 16, 'bbbb'], [13, 16, 'bbb'], [14, 15, 'bbbb'], [15, 15, 'bbb'], [16, 14, 'bbb']],
-  },
-};
+function beardMaskCells(view: HeadBaseView, beard: Exclude<SdBeardStyle, 'none'>, skull: readonly RowSpan[]): [number, number][] {
+  const cells: [number, number][] = [];
+  const add = (x: number, y: number) => {
+    if (y >= 0 && y < HEAD_H && x >= skull[y][0] && x <= skull[y][1]) cells.push([x, y]);
+  };
+  const span = (y: number, x0: number, x1: number) => {
+    for (let x = x0; x <= x1; x += 1) add(x, y);
+  };
+  const full = beard === 'full_beard';
+  const goatee = beard === 'goatee';
+  const chinRows = (y0: number, y1: number, cx0: number, cx1: number) => {
+    for (let y = y0; y <= y1; y += 1) {
+      if (goatee) span(y, cx0, cx1);
+      else span(y, skull[y][0], skull[y][1]);
+    }
+  };
+  if (view === 'front') {
+    span(15, 7, 12); // mustache
+    if (goatee) {
+      add(7, 16);
+      add(12, 16);
+    } else {
+      // jaw bands on both sides: 1px sideburns that thicken to the mouth corners
+      const thick: Readonly<Record<number, number>> = full
+        ? { 9: 1, 10: 1, 11: 1, 12: 2, 13: 3, 14: 4, 15: 5, 16: 6 }
+        : { 12: 1, 13: 2, 14: 3, 15: 4, 16: 5 };
+      for (let y = 9; y <= 16; y += 1) {
+        const t = thick[y] ?? 0;
+        if (t <= 0) continue;
+        span(y, skull[y][0], skull[y][0] + t - 1);
+        span(y, skull[y][1] - t + 1, skull[y][1]);
+      }
+    }
+    chinRows(17, 18, 8, 11);
+  } else if (view === 'q') {
+    span(15, 11, 16); // mustache (the nose sits on rows 13..14 above it)
+    if (goatee) {
+      add(11, 16);
+      add(16, 16);
+    } else {
+      if (full) {
+        span(9, 6, 7);
+        span(10, 6, 7);
+      }
+      span(11, 6, full ? 7 : 6);
+      // near jaw: from the jaw contour to a cheek line that runs down to the mouth corner
+      const cheek: Readonly<Record<number, number>> = { 12: 8, 13: 9, 14: 10, 15: 11, 16: 11 };
+      for (let y = 12; y <= 16; y += 1) span(y, full ? skull[y][0] : Math.max(skull[y][0], 3), cheek[y]);
+      // far jaw edge wraps around the face
+      for (let y = 13; y <= 16; y += 1) span(y, skull[y][1] - (y >= 15 ? 1 : 0), skull[y][1]);
+      span(16, 16, skull[16][1]);
+    }
+    chinRows(17, 18, 12, 15);
+  } else if (view === 'side') {
+    span(15, 15, 19); // mustache to the lip
+    if (goatee) {
+      add(15, 16);
+    } else {
+      if (full) {
+        span(9, 10, 11);
+        span(10, 10, 11);
+      }
+      span(11, 10, full ? 11 : 10);
+      const back: Readonly<Record<number, number>> = { 12: 9, 13: 8, 14: 7, 15: 6, 16: 5 };
+      const cheek: Readonly<Record<number, number>> = { 12: 12, 13: 13, 14: 15, 15: 15, 16: 15 };
+      for (let y = 12; y <= 16; y += 1) span(y, Math.max(skull[y][0], back[y]), cheek[y]);
+    }
+    chinRows(17, 18, 13, 17);
+  } else if (view === 'bq' && !goatee) {
+    for (let y = full ? 12 : 14; y <= 16; y += 1) span(y, skull[y][1] - (y >= 14 ? 3 : 2), skull[y][1]);
+  }
+  return cells;
+}
 
 function paintBeard(
   art: SdHeadArt,
@@ -1841,54 +1896,34 @@ function paintBeard(
   pal: SdPaintPalette,
 ): void {
   if (beard === 'none') return;
-  const rows = BEARD_ART[beard][view];
-  if (!rows) return;
-  // 1) mask: skull cells not covered by hair; rows under the chin only hang below a beard cell
   const mask = new Set<number>();
   const key = (x: number, y: number) => (y + 8) * 64 + (x + 16);
-  const sorted = [...rows].sort((r1, r2) => r1[0] - r2[0]);
-  for (const [y, x0, pattern] of sorted) {
-    for (let k = 0; k < pattern.length; k += 1) {
-      if (pattern[k] === '.') continue;
-      const x = x0 + k;
-      if (y < HEAD_H) {
-        if (x < skull[y][0] || x > skull[y][1]) continue;
-      } else if (!mask.has(key(x, y - 1))) {
-        continue;
-      }
-      const kd = art.kindAt(x, y);
-      if (kd === K_HAIR || kd === K_DETAIL) continue;
-      mask.add(key(x, y));
-    }
-  }
+  const cells = beardMaskCells(view, beard, skull).filter(([x, y]) => {
+    const kd = art.kindAt(x, y);
+    return kd !== K_HAIR && kd !== K_DETAIL;
+  });
+  for (const [x, y] of cells) mask.add(key(x, y));
   const has = (x: number, y: number) => mask.has(key(x, y));
   const stubble = beard === 'stubble';
   const ramp = stubble ? pal.stubble : pal.hair;
-  for (const [y, x0, pattern] of sorted) {
-    for (let k = 0; k < pattern.length; k += 1) {
-      const x = x0 + k;
-      if (!has(x, y)) continue;
-      if (stubble) {
-        // soft shadow beard: a solid stubble tone on the lip, jaw and chin that only dithers out
-        // at its upper cheek edge, with the shaded side one tone deeper
-        const fadeEdge = y <= 13 && !has(x, y - 1);
-        if (fadeEdge && (x + y) % 2 !== 0) continue;
-        const shaded = !has(x + 1, y) || !has(x, y + 1) || x >= 14;
-        art.put(x, y, ramp, shaded ? TONE_SH : TONE_BASE, K_BEARD);
-        continue;
-      }
-      let tone = TONE_BASE;
-      const below = has(x, y + 1);
-      const right = has(x + 1, y);
-      const above = has(x, y - 1);
-      const left = has(x - 1, y);
-      if (!below) tone = y >= 17 ? TONE_DEEP : TONE_SH;
-      else if (!right) tone = TONE_SH;
-      else if (y >= 14 && (x * 2 + (y >> 1)) % 5 === 0) tone = TONE_SH; // wavy strand seams
-      if (tone === TONE_BASE && (!above || !left) && (x + y) % 2 === 0) tone = TONE_HI;
-      if (tone === TONE_BASE && y === 15 && !above) tone = TONE_HI; // mustache sheen
-      art.put(x, y, ramp, tone, K_BEARD);
+  for (const [x, y] of cells) {
+    if (stubble) {
+      // soft shadow beard: solid stubble tone that only dithers out at its upper cheek edge
+      if (y <= 13 && !has(x, y - 1) && (x + y) % 2 !== 0) continue;
+      const shaded = !has(x + 1, y) || y === HEAD_H - 1 || x >= skull[y][1] - 1;
+      art.put(x, y, ramp, shaded ? TONE_SH : TONE_BASE, K_BEARD);
+      continue;
     }
+    let tone = TONE_BASE;
+    const right = has(x + 1, y);
+    const above = has(x, y - 1);
+    const left = has(x - 1, y);
+    if (y === HEAD_H - 1) tone = TONE_DEEP; // the chin edge under the jaw
+    else if (!right || x >= skull[y][1] - 1) tone = TONE_SH;
+    else if (y >= 14 && (x * 2 + (y >> 1)) % 5 === 0) tone = TONE_SH; // wavy strand seams
+    if (tone === TONE_BASE && (!above || !left) && (x + y) % 2 === 0) tone = TONE_HI;
+    if (tone === TONE_BASE && y === 15 && !above) tone = TONE_HI; // mustache sheen
+    art.put(x, y, ramp, tone, K_BEARD);
   }
 }
 

@@ -1161,19 +1161,52 @@ export interface ResolvedAgentSpriteFrame {
   readonly effectiveHz: number;
 }
 
-/** Visual frame-rate ceilings: 1x / 2x 28Hz (silky 8-frame cycles), 4x 12Hz (light). */
-export const PITCH_SPRITE_MAX_HZ_NORMAL = 28;
-export const PITCH_SPRITE_MAX_HZ_FAST = 12;
+/** Visual frame-rate ceilings: 1x 40Hz (a foot-locked 5 cycle/s sprint), 2x 32Hz, 4x 16Hz (light). */
+export const PITCH_SPRITE_MAX_HZ_NORMAL = 40;
+export const PITCH_SPRITE_MAX_HZ_2X = 32;
+export const PITCH_SPRITE_MAX_HZ_FAST = 16;
 /**
- * v12.36 gait cycles shown per distance-driven cycle at each playback speed. The scale is a constant
- * per speed, so a frame only ever advances with the distance covered: 1x plays every stride, 2x and
- * 4x thin the cadence so the top running speed lands cleanly on the 28Hz / 12Hz ceiling.
+ * v12.38 gait cycles shown per distance-driven cycle at each playback speed. 1x and 2x play every
+ * stride 1:1 (zero foot sliding); when the cadence would exceed the speed's ceiling the frame snaps
+ * to every 2nd / 4th key pose of the same cycle, so the planted foot still lands on the true phase.
+ * 4x keeps a light 0.45 cadence.
  */
 export const PITCH_LOCOMOTION_PHASE_SCALE: Readonly<Record<1 | 2 | 4, number>> = {
   1: 1,
-  2: 7 / 12,
-  4: 0.125,
+  2: 1,
+  4: 0.45,
 };
+
+export function resolvePitchSpriteMaxHz(speedMult: 1 | 2 | 4): number {
+  return speedMult === 4 ? PITCH_SPRITE_MAX_HZ_FAST : speedMult === 2 ? PITCH_SPRITE_MAX_HZ_2X : PITCH_SPRITE_MAX_HZ_NORMAL;
+}
+
+/**
+ * v12.38 eight dedicated 8-frame skill bodies (1:1 with the skill ids). The body plays through its
+ * strip with the move progress: setup (p <= 0.22) -> choreography (<= 0.74) -> exit, ending on the
+ * last frame at p = 0.831 (the exit hold).
+ */
+export const PITCH_SKILL_BODY_ACTIONS: readonly PitchSpriteAction[] = [
+  'skill_spin',
+  'skill_feint',
+  'skill_stepover',
+  'skill_elastico',
+  'skill_croqueta',
+  'skill_cruyff',
+  'skill_nutmeg',
+  'skill_sombrero',
+];
+export const PITCH_SKILL_BODY_END_PROGRESS = 0.831;
+
+export function isSkillBodyAction(action: PitchSpriteAction): boolean {
+  return PITCH_SKILL_BODY_ACTIONS.includes(action);
+}
+
+/** Local frame (0..7) of a dedicated skill body for the given move progress. */
+export function resolveSkillBodyFrame(progress: number, frameCount = 8): number {
+  const t = Math.max(0, Math.min(0.9999, progress / PITCH_SKILL_BODY_END_PROGRESS));
+  return Math.floor(t * frameCount);
+}
 
 export function isDistanceSyncedLocomotion(action: PitchSpriteAction): boolean {
   return action === 'jog' || action === 'sprint' || action === 'dribble_run' || action === 'jockey_defend';
@@ -1230,7 +1263,7 @@ export function resolveAgentSpriteFrame(
     : 'idle';
   const spec = PITCH_SPRITE_ACTION_SPECS[action];
   const row: 0 | 1 = agent.facingRight ? 0 : 1;
-  const maxVisualHz = speedMult === 4 ? PITCH_SPRITE_MAX_HZ_FAST : PITCH_SPRITE_MAX_HZ_NORMAL;
+  const maxVisualHz = resolvePitchSpriteMaxHz(speedMult);
   const timer = Math.max(0, agent.spriteAnimTimer);
   const cappedHz = Math.min(spec.baseHz * speedMult, maxVisualHz);
 
@@ -1239,22 +1272,14 @@ export function resolveAgentSpriteFrame(
     return frameResult(action, resolveSkillSpinFrame(activeSkillMove), row, cappedHz);
   }
 
-  // Skill feint (8f): plant(0..1) -> drop/cut/burst(2..5) -> accelerate exit(6..7)
-  if (action === 'skill_feint') {
-    const t = activeSkillMove
-      ? activeSkillMove.stage === 'setup'
-        ? (activeSkillMove.progress / 0.22) * 0.25
-        : activeSkillMove.stage === 'choreography'
-          ? 0.25 + ((activeSkillMove.progress - 0.22) / 0.52) * 0.5
-          : 0.75 + ((activeSkillMove.progress - 0.74) / 0.26) * 0.25
-      : timer / (spec.durationSec * PITCH_DEFAULT_TIMER_RATE);
+  // v12.38 every other dedicated skill body (feint, stepover, elastico, croqueta, cruyff, nutmeg,
+  // sombrero) plays its own 8 frames 1:1 with the move progress, holding the last frame on exit
+  if (isSkillBodyAction(action)) {
+    if (activeSkillMove) {
+      return frameResult(action, resolveSkillBodyFrame(activeSkillMove.progress, spec.frameCount), row, cappedHz);
+    }
+    const t = timer / Math.max(0.001, spec.durationSec * PITCH_DEFAULT_TIMER_RATE);
     return frameResult(action, Math.min(0.9999, Math.max(0, t)) * spec.frameCount, row, cappedHz);
-  }
-
-  // Stepover: two full circles over the ball across setup + choreography
-  if (action === 'skill_stepover' && activeSkillMove) {
-    const t = Math.min(1, activeSkillMove.progress / 0.74);
-    return frameResult(action, Math.floor(t * spec.frameCount * 2) % spec.frameCount, row, cappedHz);
   }
 
   // One-shot actions: progress through the strip by elapsed timer and hold the last frame
@@ -1296,8 +1321,11 @@ export function resolveAgentSpriteFrame(
     const cycle = (((agent.animPhase * scale) % 1) + 1) % 1;
     const stride = resolveLocomotionStrideLength(action);
     const cyclesPerSec = Math.min(PITCH_STRIDE_MAX_CYCLES_PER_SEC, stride > 0 ? moveSpeed / stride : 0);
-    const strideHz = Math.min(cyclesPerSec * spec.frameCount * speedMult * scale, maxVisualHz);
-    return frameResult(action, Math.floor(cycle * spec.frameCount) % spec.frameCount, row, strideHz);
+    const rawHz = cyclesPerSec * spec.frameCount * speedMult * scale;
+    // above the ceiling, snap to every 2nd / 4th key pose of the SAME cycle (feet stay on phase)
+    const snap = rawHz > maxVisualHz ? (rawHz > maxVisualHz * 2 ? 4 : 2) : 1;
+    const local = Math.floor((cycle * spec.frameCount) / snap) * snap;
+    return frameResult(action, local % spec.frameCount, row, Math.min(rawHz / snap, maxVisualHz));
   }
 
   // Dribble run: frame 0 is the touch contact, synced to the physics touch phase at 1x / 2x

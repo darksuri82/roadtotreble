@@ -1,6 +1,8 @@
 import type { PlaystyleId } from '../types/player';
 import {
   advanceLocomotionAnimPhase,
+  PITCH_GAIT_IDLE_SETTLE_SPEED,
+  PITCH_GAIT_PHASE_MIN_SPEED,
   computeAgentAnimTimerRate,
   type BallFlightType,
   type BallState,
@@ -4443,7 +4445,12 @@ export function applyAgentSteering(params: {
       nextAction = 'call_for_ball';
     } else if (postSpeed >= 0.13 || (postSpeed >= 0.085 && sprintDemand >= 0.85)) {
       nextAction = 'sprint';
-    } else if (postSpeed > 0.022) {
+    } else if (
+      postSpeed >= PITCH_GAIT_PHASE_MIN_SPEED ||
+      (postSpeed >= PITCH_GAIT_IDLE_SETTLE_SPEED &&
+        (agent.spriteAction === 'jog' || agent.spriteAction === 'sprint' || agent.spriteAction === 'dribble_run'))
+    ) {
+      // v12.38 gait hysteresis: start striding at 0.010, settle to idle only below 0.008
       nextAction = 'jog';
     } else {
       nextAction = 'idle';

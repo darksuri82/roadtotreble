@@ -248,14 +248,23 @@ export function computeAgentAnimTimerRate(
  * v12.34 stride sync: pitch units covered by one full 8-frame gait cycle (two steps). The gait
  * phase advances by the distance really travelled, so feet never skate and a slow jog steps slowly.
  */
+/**
+ * v12.38 stride lengths (pitch units per full gait cycle) measured from the 64px SD rig: the planted
+ * foot of the M-tier sprite travels 38.5 / 46.5 / 40.2 px per jog / sprint / dribble cycle at a 1:1
+ * sprite scale on the 1200px turf, so one cycle covers exactly the ground the sprite's feet push back.
+ */
 export const PITCH_STRIDE_LENGTHS = {
-  sprint: 0.08,
-  dribble_run: 0.072,
-  jog: 0.068,
-  jockey_defend: 0.05,
+  sprint: 0.039,
+  dribble_run: 0.0335,
+  jog: 0.032,
+  jockey_defend: 0.036,
 } as const;
-/** Fastest gait cadence in cycles per sim second (8 frames x 3 = 24 frames / s at 1x). */
-export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 3;
+/** Fastest gait cadence in cycles per sim second (a 0.2 u/s sprint stays foot-locked). */
+export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 5.2;
+/** The gait phase only advances above this speed (sub-pixel arrive creep never animates a stride). */
+export const PITCH_GAIT_PHASE_MIN_SPEED = 0.01;
+/** A moving player only settles back to idle below this speed (0.008..0.010 hysteresis band). */
+export const PITCH_GAIT_IDLE_SETTLE_SPEED = 0.008;
 
 export function resolveLocomotionStrideLength(action: PitchSpriteAction): number {
   if (action === 'sprint') return PITCH_STRIDE_LENGTHS.sprint;
@@ -274,6 +283,7 @@ export function advanceLocomotionAnimPhase(
 ): number {
   const stride = resolveLocomotionStrideLength(action);
   if (stride <= 0 || !(stepDistance > 0)) return phase;
+  if (dt > 0 && stepDistance / dt < PITCH_GAIT_PHASE_MIN_SPEED) return phase;
   const advance = Math.min(stepDistance / stride, PITCH_STRIDE_MAX_CYCLES_PER_SEC * Math.max(0, dt));
   return (phase + advance) % 4096;
 }
