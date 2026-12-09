@@ -61,15 +61,17 @@ import type { PlayerAppearance } from '../types/appearance';
 
 /** Recording 2d context: keeps the ImageData words written into the strip so pixels can be checked. */
 function recordingCanvasFactory() {
-  const created: {
+  type CanvasRecord = {
     width: number;
     height: number;
     puts: number;
     fills: number;
     pixels: Map<string, number>;
-  }[] = [];
+  };
+  const created: CanvasRecord[] = [];
+  const byCanvas = new Map<PitchSpriteStripCanvas, CanvasRecord>();
   const createCanvas = (w: number, h: number): PitchSpriteStripCanvas => {
-    const rec = { width: w, height: h, puts: 0, fills: 0, pixels: new Map<string, number>() };
+    const rec: CanvasRecord = { width: w, height: h, puts: 0, fills: 0, pixels: new Map<string, number>() };
     created.push(rec);
     const ctx = {
       imageSmoothingEnabled: true,
@@ -95,7 +97,7 @@ function recordingCanvasFactory() {
         }
       },
     };
-    return {
+    const canvas: PitchSpriteStripCanvas = {
       get width() {
         return rec.width;
       },
@@ -110,8 +112,10 @@ function recordingCanvasFactory() {
       },
       getContext: () => ctx as unknown as CanvasRenderingContext2D,
     };
+    byCanvas.set(canvas, rec);
+    return canvas;
   };
-  return { createCanvas, created };
+  return { createCanvas, created, byCanvas };
 }
 
 function squadRequests(): PitchSpriteBakeRequest[] {
@@ -264,7 +268,9 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     const reqs = squadRequests();
     const entry = cache.getOrBake(reqs[3]);
     expect(entry.isFrameBaked?.(0)).toBe(false);
-    expect(factory.created[0].puts).toBe(0);
+    // v12.38.1: a lazy entry allocates no canvas until its first frame (one small canvas per action)
+    expect(factory.created).toHaveLength(0);
+    expect(entry.canvas).toBeNull();
     expect(cache.pendingFrameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
 
     // budget 0: only the mandatory standing frame per player (+ the set stance for the two keepers)
@@ -274,6 +280,9 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(entry.isFrameBaked?.(PITCH_SPRITE_ACTION_SPECS.idle.startFrame)).toBe(true);
     const gk = cache.getOrBake(reqs[0]);
     expect(gk.isFrameBaked?.(PITCH_SPRITE_ACTION_SPECS.gk_ready.startFrame)).toBe(true);
+    // 22 idle canvases + 2 keeper set-stance canvases, each only frameCount cells wide
+    expect(factory.created).toHaveLength(24);
+    expect(factory.created.every((c) => c.width <= 8 * PITCH_SPRITE_CELL_W && c.height === 2 * PITCH_SPRITE_CELL_H)).toBe(true);
 
     // on-demand: drawing a frame the baker has not reached bakes it first
     const lateFrame = PITCH_SPRITE_ACTION_SPECS.skill_sombrero.startFrame + 5;
@@ -284,7 +293,8 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
 
     cache.dispose();
     expect(cache.size).toBe(0);
-    expect(factory.created.slice(0, 22).every((c) => c.width === 0 && c.height === 0)).toBe(true);
+    const targetRec = factory.created[24];
+    expect(factory.created.filter((c) => c !== targetRec).every((c) => c.width === 0 && c.height === 0)).toBe(true);
 
     // background slices (budget 0 = one frame each) finish the essential cycles first, then everything
     const small = recordingCanvasFactory();
@@ -304,10 +314,17 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(PITCH_SPRITE_ESSENTIAL_ACTIONS).toEqual(['idle', 'jog', 'sprint', 'gk_ready']);
 
     // ImageData flush: one putImageData per frame, no per-run fillRect, both facings written
-    const rec = small.created[1];
-    expect(rec.puts).toBe(PITCH_SPRITE_FRAME_COUNT);
-    expect(rec.fills).toBe(0);
-    const jogStart = PITCH_SPRITE_ACTION_SPECS.jog.startFrame;
+    const runnerRecs = new Set(
+      Array.from({ length: PITCH_SPRITE_FRAME_COUNT }, (_, f) => small.byCanvas.get(runner.frameSource!(f, 0)!.canvas)!),
+    );
+    expect(runnerRecs.size).toBe(25);
+    expect([...runnerRecs].reduce((n, r) => n + r.puts, 0)).toBe(PITCH_SPRITE_FRAME_COUNT);
+    expect([...runnerRecs].reduce((n, r) => n + r.fills, 0)).toBe(0);
+    const jogStart = PITCH_SPRITE_ACTION_SPECS.jog.startFrame + 2;
+    const src = runner.frameSource!(jogStart, 0)!;
+    expect(src.sx).toBe(2 * PITCH_SPRITE_CELL_W);
+    const rec = small.byCanvas.get(src.canvas)!;
+    expect(rec.width).toBe(PITCH_SPRITE_ACTION_SPECS.jog.frameCount * PITCH_SPRITE_CELL_W);
     const grid = runner.frameGrids[jogStart];
     let checked = 0;
     for (let y = 0; y < grid.h && checked < 40; y += 1) {
@@ -315,7 +332,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
         const col = grid.get(x, y);
         if (!col) continue;
         const word = packPitchStripColor(col);
-        const dx = jogStart * PITCH_SPRITE_CELL_W;
+        const dx = src.sx;
         expect(rec.pixels.get(`${dx + x},${y}`)).toBe(word);
         expect(rec.pixels.get(`${dx + grid.w - 1 - x},${PITCH_SPRITE_CELL_H + y}`)).toBe(word);
         checked += 1;
@@ -364,7 +381,8 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(broadcast).toContain('renderAssets={pitchRenderAssets}');
     expect(pitch).toContain('const PLAYER_SPRITE_SCALE_MULT = 1.0;');
     expect(pitch).toContain('ctx.imageSmoothingEnabled = false;');
-    expect(pitch).toContain('prewarmEssentialSync(undefined, 35)');
+    expect(pitch).toContain('prewarmEssentialSync(undefined, 0)');
+    expect(pitch).toContain('spriteCache.beginRenderFrame(4)');
     expect(pitch).toContain('stepBackgroundBake(4)');
     expect(pitch).toContain('if (!sharedAssets) spriteCache.dispose();');
     expect(pitch).toContain('isSkillBodyAction(ag.spriteAction)');

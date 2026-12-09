@@ -3,7 +3,7 @@ import type {
   PlayerHairStyleId,
   PlayerHeightTier,
 } from '../types/appearance';
-import { PixelGrid } from './pixelGrid';
+import { createNullCells, PixelGrid } from './pixelGrid';
 import { SD_ART_OUTLINE, SD_EYE_COLORS, SD_MOUTH_COLORS } from './sdArtDna';
 import type { PitchSpriteAction } from './pitchSimTypes';
 
@@ -523,8 +523,8 @@ function isHeadLayer(layer: number): boolean {
 
 /** Flat 2D cell buffer: one ramp + tone per pixel, the layer that painted it and a detail lock. */
 class SdLayerBuffer {
-  readonly ramp: (SdRamp | null)[] = Array.from<SdRamp | null>({ length: BUF_N }).fill(null);
-  readonly raw: (string | null)[] = Array.from<string | null>({ length: BUF_N }).fill(null);
+  readonly ramp: (SdRamp | null)[] = createNullCells<SdRamp>(BUF_N);
+  readonly raw: (string | null)[] = createNullCells<string>(BUF_N);
   readonly tone = new Int8Array(BUF_N);
   readonly layer = new Uint8Array(BUF_N);
   readonly lock = new Uint8Array(BUF_N);
@@ -560,6 +560,15 @@ class SdLayerBuffer {
     return i >= 0 && this.layer[i] !== 0;
   }
 
+  /** v12.38.1 reuse between frames (one shared buffer: a frame render is synchronous). */
+  reset(): void {
+    this.ramp.fill(null);
+    this.raw.fill(null);
+    this.tone.fill(0);
+    this.layer.fill(0);
+    this.lock.fill(0);
+  }
+
   colorAt(i: number): string | null {
     if (this.layer[i] === 0) return null;
     const raw = this.raw[i];
@@ -569,12 +578,26 @@ class SdLayerBuffer {
   }
 }
 
+let sharedSdLayerBuffer: SdLayerBuffer | null = null;
+
+/** The one layer buffer every frame render paints into (cleared, never re-allocated). */
+function acquireSdLayerBuffer(): SdLayerBuffer {
+  if (!sharedSdLayerBuffer) {
+    sharedSdLayerBuffer = new SdLayerBuffer();
+    return sharedSdLayerBuffer;
+  }
+  sharedSdLayerBuffer.reset();
+  return sharedSdLayerBuffer;
+}
+
 /**
  * Cel-shaded layer separation: a part drawn in front drops a one-tone shadow on the part behind
  * it, on the side away from the top-left light (right and below). No dark inner contour lines.
  */
+const SHADOW_MARKS_SCRATCH = new Uint8Array(BUF_N);
+
 function castLayerShadows(B: SdLayerBuffer): void {
-  const marks = new Uint8Array(BUF_N);
+  const marks = SHADOW_MARKS_SCRATCH.fill(0);
   for (let y = 0; y < BUF_H - 1; y += 1) {
     for (let x = 0; x < BUF_W - 1; x += 1) {
       const i = y * BUF_W + x;
@@ -1038,8 +1061,8 @@ const HAIR_ART: Readonly<Record<PlayerHairStyleId, HairArtDef | null>> = {
 
 /** One baked head view: skull-local cells (skin, hair, beard, details) plus loose hair parts. */
 class SdHeadArt {
-  readonly ramp: (SdRamp | null)[] = Array.from<SdRamp | null>({ length: HG_W * HG_H }).fill(null);
-  readonly raw: (string | null)[] = Array.from<string | null>({ length: HG_W * HG_H }).fill(null);
+  readonly ramp: (SdRamp | null)[] = createNullCells<SdRamp>(HG_W * HG_H);
+  readonly raw: (string | null)[] = createNullCells<string>(HG_W * HG_H);
   readonly tone = new Int8Array(HG_W * HG_H);
   readonly kind = new Uint8Array(HG_W * HG_H);
   readonly loose = new Uint8Array(HG_W * HG_H);
@@ -2349,9 +2372,11 @@ function paintLegSmear(
 const CELL_N = SD_SPRITE_CELL * SD_SPRITE_CELL;
 
 /** Drop pixels that are not 4-connected to the main body (one solid silhouette). */
+const COMPONENT_LABEL_SCRATCH = new Int32Array(CELL_N);
+
 function keepLargestComponent(cells: (string | null)[]): void {
   const w = SD_SPRITE_CELL;
-  const label = new Int32Array(CELL_N).fill(-1);
+  const label = COMPONENT_LABEL_SCRATCH.fill(-1);
   let best = -1;
   let bestSize = 0;
   let next = 0;
@@ -2448,7 +2473,7 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
   const soleRaw = Math.max(raw.heelR.y, raw.heelL.y, raw.toeR.y, raw.toeL.y) + 1;
   const preShift = Math.round(BUF_SOLE_Y - soleRaw);
   const an = shiftAnchors(raw, 0, preShift);
-  const B = new SdLayerBuffer();
+  const B = acquireSdLayerBuffer();
 
   // the side of the body turned to the camera is drawn in front; keep near-frontal poses symmetric
   const depthDiff = an.shoulderR.z - an.shoulderL.z;
@@ -2518,7 +2543,7 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
   else if (maxX > SD_SPRITE_CELL - 3) shiftX = SD_SPRITE_CELL - 3 - maxX;
   if (minX + shiftX < 1) shiftX = 1 - minX;
 
-  const cells: (string | null)[] = Array.from<string | null>({ length: CELL_N }).fill(null);
+  const cells: (string | null)[] = createNullCells<string>(CELL_N);
   let clippedPixels = 0;
   for (let y = 0; y < BUF_H; y += 1) {
     const ty = y + shiftY;
@@ -2779,6 +2804,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   }));
 
   // 8f jockey: low wide stance, arms spread for balance, big lateral side steps
+  // v12.38.1: wider shuffle (leg abduction up to 48deg, arms out to 84deg) with a springy +1 hop on
+  // each cross-over so the defender visibly bounces on the balls of the feet
   const jockey: SdPose[] = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
     const s = Math.sin((k / 8) * Math.PI * 2);
     const c = Math.cos((k / 8) * Math.PI * 2);
@@ -2786,16 +2813,16 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
       yaw: 42,
       headYaw: 46,
       headTilt: 6,
-      pitch: 14,
-      dx: s * 1.8,
-      bob: [-1.2, -0.4, 0.4, -0.4, -1.2, -0.4, 0.4, -0.4][k],
-      torsoYaw: s * 8,
+      pitch: 16,
+      dx: s * 2.4,
+      bob: [-1.4, 0, 1.5, 0, -1.4, 0, 1.5, 0][k],
+      torsoYaw: s * 10,
       faceMood: 'determined' as const,
       hairLag: { x: s > 0 ? -1 : 1, y: k % 4 === 2 ? -1 : 0 },
-      legR: { hip: 22 + s * 8, knee: 58 + c * 10, ab: 24 + s * 12 },
-      legL: { hip: 26 - s * 8, knee: 60 - c * 10, ab: 24 - s * 12 },
-      armR: { sh: 24 + c * 8, el: 42, ab: 66 },
-      armL: { sh: 28 - c * 8, el: 40, ab: 62 },
+      legR: { hip: 22 + s * 10, knee: 60 + c * 12, ab: 30 + s * 18 },
+      legL: { hip: 26 - s * 10, knee: 62 - c * 12, ab: 30 - s * 18 },
+      armR: { sh: 28 + c * 10, el: 40, ab: 80 + s * 4 },
+      armL: { sh: 32 - c * 10, el: 38, ab: 78 - s * 4 },
     };
   });
 
@@ -2811,8 +2838,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     hairLag: { x: 0, y: k === 2 || k === 3 ? -1 : 0 },
     legR: { hip: -5, knee: [8, 12, 10, 12, 10, 8][k], ab: 17 },
     legL: { hip: 6, knee: [10, 12, 14, 12, 12, 10][k], ab: 17 },
-    armR: { sh: [128, 160, 178, 168, 150, 136][k], el: [46, 18, 4, 26, 12, 34][k], ab: [26, 40, 48, 40, 30, 24][k] },
-    armL: { sh: [6, 12, 18, 10, 14, 8][k], el: [16, 24, 28, 20, 24, 18][k], ab: [22, 26, 30, 26, 26, 22][k] },
+    armR: { sh: [128, 160, 178, 168, 150, 136][k], el: [46, 18, 4, 26, 12, 34][k], ab: [30, 48, 58, 50, 38, 28][k] },
+    armL: { sh: [6, 12, 18, 10, 14, 8][k], el: [16, 24, 28, 20, 24, 18][k], ab: [26, 36, 44, 38, 34, 26][k] },
   }));
 
   // 6f pass kick: plant -> hip opened wide (inside foot cocked) -> smear strike -> long push-through
@@ -2850,44 +2877,45 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     },
   ];
 
-  // 8f power kick: approach -> full backswing (hip -68 / knee 105, far arm high) -> whip -> smear
-  // strike -> waist-high follow-through (hip +76) -> hold -> absorb -> recover
+  // 8f power kick: approach -> full backswing (hip -74 / knee 122, far arm flung high) -> whip ->
+  // smear strike -> chest-high follow-through (hip +94, trunk thrown back) -> skip-through hop on
+  // the plant foot -> absorb -> recover (v12.38.1: wider than the v12.37 swing at both ends)
   const powerKick: SdPose[] = [
     {
       yaw: 20, headYaw: 52, headTilt: 6, pitch: 11, torsoYaw: 6, faceMood: 'determined', hairLag: { x: -1, y: 0 },
-      legR: { hip: -26, knee: 62 }, legL: { hip: 28, knee: 20 },
-      armR: { sh: 26, el: 82, ab: 14 }, armL: { sh: -22, el: 72, ab: 14 },
+      legR: { hip: -30, knee: 66 }, legL: { hip: 30, knee: 20 },
+      armR: { sh: 30, el: 80, ab: 16 }, armL: { sh: -26, el: 70, ab: 16 },
     },
     {
-      yaw: 20, headYaw: 52, headTilt: 10, pitch: 3, roll: -6, torsoYaw: 16, faceMood: 'determined', hairLag: { x: -1, y: 0 },
-      legR: { hip: -68, knee: 105, ab: 6 }, legL: { hip: 6, knee: 30, ab: 4 },
-      armR: { sh: -52, el: 22, ab: 34 }, armL: { sh: 98, el: 16, ab: 58 },
+      yaw: 20, headYaw: 52, headTilt: 10, pitch: 2, roll: -8, torsoYaw: 20, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: -74, knee: 122, ab: 6 }, legL: { hip: 6, knee: 32, ab: 4 },
+      armR: { sh: -62, el: 18, ab: 42 }, armL: { sh: 116, el: 12, ab: 70 },
     },
     {
-      yaw: 20, headYaw: 52, headTilt: 14, pitch: 8, roll: -4, torsoYaw: 8, faceMood: 'shout', hairLag: { x: -1, y: 0 },
-      legR: { hip: -26, knee: 100, ab: 4 }, legL: { hip: 2, knee: 32, ab: 4 },
-      armR: { sh: -26, el: 28, ab: 38 }, armL: { sh: 70, el: 22, ab: 54 },
+      yaw: 20, headYaw: 52, headTilt: 14, pitch: 8, roll: -5, torsoYaw: 10, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: -32, knee: 114, ab: 4 }, legL: { hip: 2, knee: 34, ab: 4 },
+      armR: { sh: -32, el: 24, ab: 44 }, armL: { sh: 84, el: 18, ab: 62 },
     },
     {
-      yaw: 20, headYaw: 52, headTilt: 14, pitch: 10, torsoYaw: -6, faceMood: 'shout', hairLag: { x: 1, y: 0 },
-      legR: { hip: 40, knee: 8, ab: 2, toe: 124 }, legL: { hip: -2, knee: 26, ab: 4 },
-      smear: { leg: 'R', hip: -26, knee: 100 },
-      armR: { sh: 42, el: 32, ab: 34 }, armL: { sh: -26, el: 30, ab: 48 },
+      yaw: 20, headYaw: 52, headTilt: 14, pitch: 10, torsoYaw: -8, faceMood: 'shout', hairLag: { x: 1, y: 0 },
+      legR: { hip: 44, knee: 6, ab: 2, toe: 124 }, legL: { hip: -2, knee: 26, ab: 4 },
+      smear: { leg: 'R', hip: -32, knee: 114 },
+      armR: { sh: 46, el: 30, ab: 40 }, armL: { sh: -32, el: 26, ab: 56 },
     },
     {
-      yaw: 20, headYaw: 54, headTilt: 4, pitch: -6, torsoYaw: -14, faceMood: 'shout', hairLag: { x: 1, y: -1 },
-      legR: { hip: 76, knee: 6, ab: 2 }, legL: { hip: -12, knee: 14, ab: 4 },
-      armR: { sh: 32, el: 40, ab: 42 }, armL: { sh: -44, el: 24, ab: 52 },
+      yaw: 20, headYaw: 54, headTilt: 4, pitch: -12, torsoYaw: -16, faceMood: 'shout', hairLag: { x: 1, y: -1 },
+      legR: { hip: 94, knee: 4, ab: 2 }, legL: { hip: -14, knee: 12, ab: 4 },
+      armR: { sh: 40, el: 36, ab: 52 }, armL: { sh: -62, el: 18, ab: 64 },
     },
     {
-      yaw: 20, headYaw: 54, headTilt: 2, pitch: -3, torsoYaw: -10, faceMood: 'shout', hairLag: { x: 1, y: 0 },
-      legR: { hip: 66, knee: 20, ab: 2 }, legL: { hip: -14, knee: 18, ab: 4 },
-      armR: { sh: 24, el: 44, ab: 36 }, armL: { sh: -30, el: 32, ab: 40 },
+      yaw: 20, headYaw: 54, headTilt: 2, pitch: -6, torsoYaw: -12, bob: 1, faceMood: 'shout', hairLag: { x: 1, y: -1 },
+      legR: { hip: 84, knee: 18, ab: 2 }, legL: { hip: -18, knee: 22, ab: 4 },
+      armR: { sh: 30, el: 42, ab: 44 }, armL: { sh: -44, el: 28, ab: 50 },
     },
     {
-      yaw: 20, headYaw: 56, headTilt: 0, pitch: 6, torsoYaw: -4, bob: -0.8, faceMood: 'determined',
-      legR: { hip: 30, knee: 42 }, legL: { hip: -16, knee: 24 },
-      armR: { sh: 10, el: 50, ab: 22 }, armL: { sh: -10, el: 44, ab: 24 },
+      yaw: 20, headYaw: 56, headTilt: 0, pitch: 6, torsoYaw: -4, bob: -1, faceMood: 'determined',
+      legR: { hip: 34, knee: 44 }, legL: { hip: -18, knee: 26 },
+      armR: { sh: 12, el: 50, ab: 24 }, armL: { sh: -12, el: 44, ab: 26 },
     },
     {
       yaw: 20, headYaw: 56, headTilt: 0, pitch: 8, torsoYaw: 0, bob: 0, faceMood: 'determined',
@@ -3217,20 +3245,21 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   ];
 
   // 6f duel clash: shoulder driven low into the opponent, arms braced wide
+  // v12.38.1: longer lunge (front hip 38, rear leg driving at -30) and elbows braced far out
   const duel: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
     yaw: 30,
     headYaw: [44, 48, 52, 44, 40, 46][k],
     headTilt: 8,
-    pitch: [18, 24, 26, 22, 18, 16][k],
-    roll: [-12, -22, -26, -20, -12, -8][k],
-    dx: [0, 1.0, 1.6, 0.6, -0.6, -0.2][k],
-    bob: [-0.6, -1.2, -1.4, -1.0, -0.6, -0.2][k],
+    pitch: [18, 25, 26, 23, 18, 16][k],
+    roll: [-12, -24, -27, -21, -12, -8][k],
+    dx: [0, 1.2, 1.6, 0.8, -0.8, -0.2][k],
+    bob: [-0.6, -1.4, -1.6, -1.0, -0.6, -0.2][k],
     faceMood: k >= 1 && k <= 4 ? ('shout' as const) : ('determined' as const),
     hairLag: { x: k >= 1 && k <= 3 ? -1 : 0, y: 0 },
-    legR: { hip: [24, 30, 32, 26, 20, 22][k], knee: [44, 52, 56, 46, 40, 40][k], ab: 16 },
-    legL: { hip: [-20, -18, -16, -24, -26, -18][k], knee: [34, 38, 40, 34, 30, 32][k], ab: 16 },
-    armR: { sh: [34, 44, 50, 38, 30, 30][k], el: 84, ab: 48 },
-    armL: { sh: [-14, -8, -4, -14, -18, -10][k], el: 50, ab: 44 },
+    legR: { hip: [26, 34, 38, 30, 22, 24][k], knee: [46, 56, 60, 48, 42, 42][k], ab: 20 },
+    legL: { hip: [-22, -26, -30, -28, -28, -20][k], knee: [34, 36, 38, 34, 30, 32][k], ab: 20 },
+    armR: { sh: [38, 52, 62, 44, 34, 32][k], el: 80, ab: 62 },
+    armL: { sh: [-18, -14, -10, -18, -22, -12][k], el: 46, ab: 58 },
   }));
 
   // 8f slide tackle: stride -> drop -> body laid almost flat along the turf, front leg fully
@@ -3288,23 +3317,23 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     },
     {
       yaw: 22, headYaw: 54, headTilt: -14, pitch: 4, air: 3, faceMood: 'determined', hairLag: { x: 0, y: 1 },
-      legR: { hip: 8, knee: 18 }, legL: { hip: -10, knee: 30 },
-      armR: { sh: 112, el: 40, ab: 30 }, armL: { sh: 102, el: 44, ab: 30 },
+      legR: { hip: 48, knee: 72 }, legL: { hip: -12, knee: 30 },
+      armR: { sh: 118, el: 36, ab: 36 }, armL: { sh: 108, el: 40, ab: 36 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: -16, pitch: -14, air: 6, faceMood: 'shout', hairLag: { x: -1, y: 1 },
-      legR: { hip: 30, knee: 84 }, legL: { hip: -14, knee: 56 },
-      armR: { sh: -36, el: 30, ab: 50 }, armL: { sh: -44, el: 34, ab: 50 },
+      yaw: 22, headYaw: 54, headTilt: -16, pitch: -18, air: 6, faceMood: 'shout', hairLag: { x: -1, y: 1 },
+      legR: { hip: 30, knee: 92 }, legL: { hip: -18, knee: 62 },
+      armR: { sh: -44, el: 26, ab: 60 }, armL: { sh: -52, el: 30, ab: 60 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: -20, pitch: -24, air: 7, faceMood: 'shout', hairLag: { x: -1, y: 0 },
-      legR: { hip: 18, knee: 100 }, legL: { hip: -20, knee: 74 },
-      armR: { sh: -56, el: 24, ab: 58 }, armL: { sh: -64, el: 28, ab: 58 },
+      yaw: 22, headYaw: 54, headTilt: -20, pitch: -30, air: 7, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: 14, knee: 112 }, legL: { hip: -26, knee: 84 },
+      armR: { sh: -68, el: 18, ab: 70 }, armL: { sh: -76, el: 22, ab: 70 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: 20, pitch: 22, air: 7, faceMood: 'shout', hairLag: { x: -1, y: -1 },
-      legR: { hip: 34, knee: 64 }, legL: { hip: -22, knee: 48 },
-      armR: { sh: 40, el: 20, ab: 56 }, armL: { sh: 30, el: 24, ab: 56 },
+      yaw: 22, headYaw: 54, headTilt: 22, pitch: 26, air: 7, faceMood: 'shout', hairLag: { x: -1, y: -1 },
+      legR: { hip: 46, knee: 60 }, legL: { hip: -26, knee: 50 },
+      armR: { sh: 52, el: 16, ab: 66 }, armL: { sh: 40, el: 20, ab: 66 },
     },
     {
       yaw: 22, headYaw: 54, headTilt: 10, pitch: 14, air: 4, faceMood: 'shout', hairLag: { x: 0, y: -1 },
@@ -3337,20 +3366,20 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
       armR: { sh: -14, el: 34, ab: 46 }, armL: { sh: 68, el: 20, ab: 78 },
     },
     {
-      yaw: 20, headYaw: 50, headTilt: 4, pitch: -18, roll: -28, torsoYaw: 4, bob: 5, faceMood: 'shout', hairLag: { x: -1, y: 1 },
-      legR: { hip: 66, knee: 92, ab: 32 }, legL: { hip: -12, knee: 52 },
-      armR: { sh: -32, el: 30, ab: 50 }, armL: { sh: 88, el: 14, ab: 86 },
+      yaw: 20, headYaw: 50, headTilt: 4, pitch: -24, roll: -32, torsoYaw: 4, bob: 5, faceMood: 'shout', hairLag: { x: -1, y: 1 },
+      legR: { hip: 70, knee: 100, ab: 32 }, legL: { hip: -18, knee: 60 },
+      armR: { sh: -40, el: 26, ab: 58 }, armL: { sh: 100, el: 10, ab: 90 },
     },
     {
-      yaw: 20, headYaw: 50, headTilt: 12, pitch: -26, roll: -34, torsoYaw: -10, bob: 6, faceMood: 'shout', hairLag: { x: -1, y: 0 },
-      legR: { hip: 100, knee: 6, ab: 36, toe: 104 }, legL: { hip: -32, knee: 70 },
-      smear: { leg: 'R', hip: 66, knee: 92 },
-      armR: { sh: -44, el: 28, ab: 52 }, armL: { sh: 96, el: 8, ab: 90 },
+      yaw: 20, headYaw: 50, headTilt: 12, pitch: -38, roll: -40, torsoYaw: -12, bob: 6, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: 112, knee: 4, ab: 36, toe: 104 }, legL: { hip: -40, knee: 74 },
+      smear: { leg: 'R', hip: 70, knee: 100 },
+      armR: { sh: -56, el: 22, ab: 62 }, armL: { sh: 112, el: 4, ab: 96 },
     },
     {
-      yaw: 20, headYaw: 50, headTilt: 10, pitch: -14, roll: -26, torsoYaw: -16, bob: 5, faceMood: 'shout', hairLag: { x: 1, y: -1 },
-      legR: { hip: 58, knee: 30, ab: -20 }, legL: { hip: 30, knee: 76, ab: 12 },
-      armR: { sh: 18, el: 38, ab: 50 }, armL: { sh: 66, el: 22, ab: 76 },
+      yaw: 20, headYaw: 50, headTilt: 10, pitch: -20, roll: -30, torsoYaw: -18, bob: 5, faceMood: 'shout', hairLag: { x: 1, y: -1 },
+      legR: { hip: 62, knee: 28, ab: -20 }, legL: { hip: 36, knee: 80, ab: 12 },
+      armR: { sh: 22, el: 34, ab: 58 }, armL: { sh: 76, el: 18, ab: 82 },
     },
     {
       yaw: 20, headYaw: 52, headTilt: 8, pitch: 4, roll: -14, torsoYaw: -10, bob: 2, faceMood: 'shout', hairLag: { x: 1, y: -1 },
@@ -3404,13 +3433,13 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
       armR: { sh: 96, el: 2, ab: 10 }, armL: { sh: 90, el: 2, ab: 12 },
     },
     {
-      yaw: 20, headYaw: 44, headTilt: 6, pitch: 78, headAngle: 30, air: 10, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
-      legR: { hip: -66, knee: 14 }, legL: { hip: -78, knee: 22 },
-      armR: { sh: 94, el: 0, ab: 6 }, armL: { sh: 88, el: 0, ab: 8 },
+      yaw: 20, headYaw: 44, headTilt: 6, pitch: 80, headAngle: 30, air: 10, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: -72, knee: 6 }, legL: { hip: -84, knee: 12 },
+      armR: { sh: 96, el: 0, ab: 6 }, armL: { sh: 90, el: 0, ab: 8 },
     },
     {
-      yaw: 20, headYaw: 44, headTilt: 6, pitch: 86, headAngle: 32, air: 10, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
-      legR: { hip: -76, knee: 8 }, legL: { hip: -86, knee: 14 },
+      yaw: 20, headYaw: 44, headTilt: 6, pitch: 88, headAngle: 32, air: 10, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: -80, knee: 0 }, legL: { hip: -88, knee: 6 },
       armR: { sh: 92, el: 0, ab: 6 }, armL: { sh: 86, el: 0, ab: 8 },
     },
     {
@@ -3445,13 +3474,13 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     },
     {
       yaw: 72, headYaw: 82, headTilt: -16, pitch: -4, bob: 6, faceMood: 'joy', hairLag: { x: -1, y: 1 },
-      legR: { hip: 40, knee: 92, ab: 14 }, legL: { hip: 4, knee: 40, ab: 12 },
-      armR: { sh: 172, el: 4, ab: 50 }, armL: { sh: 164, el: 8, ab: 50 },
+      legR: { hip: 52, knee: 112, ab: 18 }, legL: { hip: 30, knee: 96, ab: 16 },
+      armR: { sh: 168, el: 4, ab: 66 }, armL: { sh: 160, el: 8, ab: 66 },
     },
     {
       yaw: 74, headYaw: 84, headTilt: -12, pitch: -2, bob: 5, faceMood: 'joy', hairLag: { x: -1, y: -1 },
-      legR: { hip: 26, knee: 62, ab: 14 }, legL: { hip: -2, knee: 30, ab: 12 },
-      armR: { sh: 160, el: 10, ab: 58 }, armL: { sh: 152, el: 14, ab: 58 },
+      legR: { hip: 40, knee: 90, ab: 16 }, legL: { hip: 18, knee: 70, ab: 14 },
+      armR: { sh: 158, el: 10, ab: 72 }, armL: { sh: 150, el: 14, ab: 72 },
     },
     {
       yaw: 72, headYaw: 82, headTilt: -8, pitch: 4, bob: 1, faceMood: 'joy', hairLag: { x: 0, y: -1 },
@@ -3465,8 +3494,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     },
     {
       yaw: 80, headYaw: 88, headTilt: -14, pitch: -2, bob: 4, faceMood: 'joy', hairLag: { x: 0, y: 1 },
-      legR: { hip: 14, knee: 34, ab: 14 }, legL: { hip: -6, knee: 24, ab: 14 },
-      armR: { sh: 168, el: 8, ab: 48 }, armL: { sh: 162, el: 10, ab: 48 },
+      legR: { hip: 30, knee: 70, ab: 16 }, legL: { hip: 4, knee: 44, ab: 16 },
+      armR: { sh: 166, el: 8, ab: 62 }, armL: { sh: 160, el: 10, ab: 62 },
     },
     {
       yaw: 84, headYaw: 90, headTilt: -8, pitch: 2, faceMood: 'joy',
@@ -3477,36 +3506,37 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
 
   // 6f throw-in: ball held -> carried far behind the head with the back arched like a bow -> coil
   // -> overhead release (f=3) -> whip follow -> recover (both feet stay planted: zero lift)
+  // v12.38.1: a longer split stance (hips +-26) and a deeper bow so the release whips through wider
   const throwIn: SdPose[] = [
     {
       yaw: 24, headYaw: 50, headTilt: -2, pitch: 8, dx: 0.2, faceMood: 'determined',
-      legR: { hip: 16, knee: 30, ab: 8 }, legL: { hip: -14, knee: 26, ab: 8 },
+      legR: { hip: 20, knee: 30, ab: 10 }, legL: { hip: -18, knee: 26, ab: 10 },
       armR: { sh: 76, el: 84, ab: 30 }, armL: { sh: 70, el: 88, ab: 30 },
     },
     {
-      yaw: 24, headYaw: 50, headTilt: -12, pitch: -24, dx: -1.0, faceMood: 'determined', hairLag: { x: -1, y: 0 },
-      legR: { hip: 10, knee: 24, ab: 8 }, legL: { hip: -18, knee: 30, ab: 8 },
-      armR: { sh: 168, el: 64, ab: 70 }, armL: { sh: 164, el: 68, ab: 70 },
+      yaw: 24, headYaw: 50, headTilt: -12, pitch: -28, dx: -1.0, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 16, knee: 28, ab: 10 }, legL: { hip: -24, knee: 32, ab: 10 },
+      armR: { sh: 172, el: 72, ab: 72 }, armL: { sh: 168, el: 76, ab: 72 },
     },
     {
-      yaw: 24, headYaw: 52, headTilt: -10, pitch: -16, dx: -0.6, faceMood: 'determined', hairLag: { x: -1, y: 0 },
-      legR: { hip: 12, knee: 20, ab: 8 }, legL: { hip: -18, knee: 24, ab: 8 },
-      armR: { sh: 172, el: 30, ab: 56 }, armL: { sh: 168, el: 32, ab: 56 },
+      yaw: 24, headYaw: 52, headTilt: -10, pitch: -20, dx: -0.8, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 18, knee: 22, ab: 10 }, legL: { hip: -24, knee: 26, ab: 10 },
+      armR: { sh: 174, el: 34, ab: 58 }, armL: { sh: 170, el: 36, ab: 58 },
     },
     {
-      yaw: 24, headYaw: 52, headTilt: 2, pitch: 10, dx: 0.4, faceMood: 'shout', hairLag: { x: 1, y: 0 },
-      legR: { hip: 16, knee: 22, ab: 8 }, legL: { hip: -20, knee: 16, ab: 8 },
-      armR: { sh: 134, el: 6, ab: 26 }, armL: { sh: 128, el: 8, ab: 26 },
+      yaw: 24, headYaw: 52, headTilt: 2, pitch: 12, dx: 0.6, faceMood: 'shout', hairLag: { x: 1, y: 0 },
+      legR: { hip: 22, knee: 22, ab: 10 }, legL: { hip: -26, knee: 16, ab: 10 },
+      armR: { sh: 132, el: 4, ab: 26 }, armL: { sh: 126, el: 6, ab: 26 },
     },
     {
-      yaw: 24, headYaw: 54, headTilt: 6, pitch: 20, dx: 0.9, faceMood: 'determined', hairLag: { x: 1, y: 0 },
-      legR: { hip: 22, knee: 26, ab: 8 }, legL: { hip: -22, knee: 14, ab: 8 },
-      armR: { sh: 92, el: 6, ab: 16 }, armL: { sh: 86, el: 8, ab: 16 },
+      yaw: 24, headYaw: 54, headTilt: 6, pitch: 26, dx: 1.3, faceMood: 'determined', hairLag: { x: 1, y: 0 },
+      legR: { hip: 26, knee: 28, ab: 10 }, legL: { hip: -26, knee: 14, ab: 10 },
+      armR: { sh: 98, el: 4, ab: 18 }, armL: { sh: 92, el: 6, ab: 18 },
     },
     {
-      yaw: 24, headYaw: 54, headTilt: 2, pitch: 10, dx: 0.2, faceMood: 'determined',
-      legR: { hip: 14, knee: 22, ab: 8 }, legL: { hip: -12, knee: 18, ab: 8 },
-      armR: { sh: 62, el: 16, ab: 14 }, armL: { sh: 56, el: 18, ab: 14 },
+      yaw: 24, headYaw: 54, headTilt: 2, pitch: 12, dx: 0.3, faceMood: 'determined',
+      legR: { hip: 18, knee: 22, ab: 10 }, legL: { hip: -16, knee: 18, ab: 10 },
+      armR: { sh: 66, el: 14, ab: 16 }, armL: { sh: 60, el: 16, ab: 16 },
     },
   ];
 

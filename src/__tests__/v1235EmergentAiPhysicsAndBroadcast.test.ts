@@ -1165,15 +1165,16 @@ describe('v12.35.0 broadcast rhythm', () => {
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
   });
 
-  it('20. the release is v12.38.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.38.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.38.0');
+  it('20. the release is v12.38.1 and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.38.1');
+    expect(PATCH_NOTES[0].version).toBe('v12.38.1');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     const text = JSON.stringify(PATCH_NOTES[0]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.38.0', 'v12.37.0', 'v12.36.0', 'v12.35.0', 'v12.34.0']) {
+    for (const v of ['v12.38.1', 'v12.38.0', 'v12.37.0', 'v12.36.0', 'v12.35.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    expect(whatsNewSrc).not.toContain('v12.34.0');
     expect(whatsNewSrc).not.toContain('v12.33.0');
     expect(whatsNewSrc).toContain('WHATS_NEW_MAX_UPDATES = 5');
   });

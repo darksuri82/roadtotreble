@@ -5,6 +5,31 @@
 
 ---
 
+## v12.38.1 — 더 크고 시원한 동작 · 디딤/임팩트/착지 프레임 맞춤 동작 이펙트 · 킥오프·대기실 렉 개선 · 부상 선수/유스 초상화 = 경기장 도트 · 감독 앞모습 걸음 보정
+
+> 롤백: 태그 `stable-before-v12381` (`8f75810`, `v12.38.0`) · 보존: `data/appearances/beards.ts`(161명) · 순수 물리 강체 공 · `recordBallTouch` · 내 팀 하늘색 오라 · 중계 리본 · v12.37 킥오프/골킥/멈춤 방지/`clear_danger`/각 없는 슈팅 금지/막판 승부수 · 클럽하우스 충돌/포털/A*/격려 상한/저장 호환 · **전·후반 진영 고정** · `agent.profile.isFocalPoint` · `resolveDisplayPhaseLabel` · `1x:2x:4x` 결정론 & `v1143Pitch2dGoalSync` · 감독 치비 외형·작은 눈(사용자 결정) 그대로
+
+- **1. 동작 보강 (`pitchSdSpriteRig.ts`)**: v12.37 기준 선수(M · `short_neat`)와 같은 측정으로 모든 동작의 최대 폭(대기 자세 폭 대비)이 넓어짐 — `call 1.15→1.36` · `gk_ready 1.28→1.45` · `jog 1.15→1.32` · `sprint 1.22→1.45` · `jockey 1.22→1.36` · `pass 1.15→1.40` · `power 1.18→1.32` · `volley 1.18→1.32` · `header 1.09→1.21` · `duel 1.15→1.21` · `slide 1.78→2.01` · `gk_dive 1.81→1.92` · `throw 1.05→1.17` · `celebrate 1.45→1.60`.
+  - 강슛: f1 백스윙 `hip -74 / knee 122`(팔 `sh 116 / -62`) → f3 스미어 → f4 팔로스루 `hip 94 / knee 4`, `pitch -12` → f5 디딤발 홉(`bob 1`) → f6 착지(`bob -1`).
+  - 헤더: f1 웅크림(`hip 48 / knee 72`, 팔 `118/108`) → f3 활 자세(`pitch -30`, 팔 `-68/-76`) → f4 내리찍기(`pitch 26`, `headTilt 22`). 발리: f3 `pitch -38 / roll -40`, 차는 다리 `hip 112 / knee 4`(가위차기). 세리머니: 무릎 턱(`52/112`, `30/96`) V자 만세. 다이빙: f3~f4 다리 `-72~-88°` 일직선, f4 `pitch 88`.
+  - 수비 스텝(`jockey`): `pitch 16`, 다리 벌림 `ab 30±18`, 교차마다 `bob ±1.4~1.5`. 몸싸움(`duel`): `pitch` 최대 `26` · `roll -27` · `dx 1.6`. 스로인: f1 `pitch -28 / dx -1.0` → f4 `pitch 26 / dx 1.3`. 부르기(`callForBall`) 팔 벌림 최대 `58`.
+- **2. 화면 체공 (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**: `PITCH_ACTION_SCREEN_LIFT`(`header_jump [0,2,5,7,6,3,1,0]` · `volley_kick [0,1,3,4,3,1,0,0]` · `celebrate [0,2,5,4,1,0,3,0]` · `gk_dive [0,1,3,4,4,2,0,0]`) · `resolvePitchSpriteScreenLift` · `resolvePitchSpriteHeadLiftPx`. 셀 머리 공간(티어별 `topMin 2/3/4`) 때문에 칸 안 점프 높이가 막히던 것을 그리기 Y에서만 추가로 올림(발밑 링·그림자는 땅에 남음, 잔상 `gdy`도 같은 값). 시뮬레이션은 읽지 않음(`pitchSimEngine.ts` 참조 0건). 최고 높이/키: 헤더 `12%→26%` · 다이빙 `14%→26%` · 세리머니 `12%→20%` · 발리 `10%→19%`.
+- **3. 프레임 맞춤 동작 이펙트 (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**: `PITCH_ACTION_KEYFRAME_FX`(`frame` · `kind` · `count` · `sizeMult` · `ttl` · `ahead` · `turn` · `z` · `atHead` · `skipOnShot` · `once` · `minSpeed`) — 스프린트 착지 먼지(f1/f5) + 스피드 라인(f3, `minSpeed 0.2`), 드리블 착지 먼지, 패스/강슛/발리 디딤 먼지 → 킥 아크(스미어 프레임) → 바람 선 → 착지 먼지, 헤더 웅크림 먼지 → `air_ring` → 머리 높이 `header_shock`(`atHead`) → 착지 먼지, 슬라이딩 `skid_mark` + f2~f5 `turf_spray` + 멈춤 먼지, 다이빙 바람 선 + 착지 먼지/잔디, 몸싸움 `duel_spark`(`once`), 세리머니 점프/착지 먼지. `collectEnteredActionFrames(prev, local, frameCount, loop, out)`가 2배속 키 포즈 스냅으로 건너뛴 프레임·루프 순환·원샷 재시작을 모두 잡음. 트래커 `prevAgentFxFrames` · `agentFxOnceMask` · `agentShotStruck`(슈팅 순간 공 쪽 `resolveShotImpactFxBurst`와 겹치는 큐는 `skipOnShot`)는 `syncEdgeTrackersToSim`에서 초기화. 기존 동작 시작 시점 스폰(슬라이딩/패스/강슛/헤더/다이빙/몸싸움/세리머니)과 스프린트 타이머 먼지는 표로 이전, 개인기·잘못 디딘 스키드는 그대로. 2배속 절반 규칙·4배속 생략·`PitchFxPool` 48슬롯 그대로.
+- **4. 렉 개선 (`pitchPixelSprites.ts`, `pixelGrid.ts`, `PitchMatch2D.tsx`, `clubhouseCharacterSprites.ts`)**:
+  - `PitchSpriteSheetCache({ lazy: true })`는 `11904×128` 스트립 대신 동작별 캔버스(`segments`, 처음 쓸 때 할당) + `resolvePitchSpriteFrameSource`. `createNullCells`(템플릿 복사, `Array.from` 대비 약 40배) 로 그리드 할당 비용 절감.
+  - `beginRenderFrame(4)` — 그리기 프레임당 즉시 굽기 `4ms` 상한, 초과 시 `bakeOrStandIn`이 같은 동작의 가장 가까운 구운 프레임(없으면 `idle`/`gk_ready`)을 대신 보여 줌. 킥오프는 `prewarmEssentialSync(undefined, 0)`(선 자세만) + `4ms` 백그라운드.
+  - 경기 캔버스 루프를 `useLayoutEffect`로 옮겨 첫 프레임이 브라우저 첫 페인트 전에 그려짐(킥오프·후반 재마운트 검은 프레임 제거).
+  - 클럽하우스 선수 hi-res 시트는 `getFrame(dir, frame)`로 처음 그릴 때 굽기(`HI_RES_WALK_FRAMES 4`).
+  - 측정(GPU 없는 컨테이너 Chromium): 킥오프 도트 준비 약 `150ms → 13~25ms`(첫 콜드 실행 약 `50ms`), 백그라운드 슬라이스 중앙값 `3.8ms`, 빌드본 클릭 → 첫 경기 화면 `101~124ms`, 대기실/터널 진입 `249ms → 73~94ms`. 남은 약 `110ms` 롱태스크는 대부분 페인트/GC라 실기 확인 필요.
+- **5. 부상 선수 · 유스 초상화 · 감독 걸음 (`clubhouseCharacterSprites.ts`, `PixelYouthPortraitSvg.tsx`)**:
+  - 치료실 부상 선수: `bakeRestingPlayerCanvas`가 정면 0프레임 리그 그리드를 90° 돌려(머리 왼쪽) 굽고 `RESTING_PLAYER_CACHE`(최대 24, 밀려난 캔버스 해제)에 보관, `drawRestingInjuredNpc`가 `1/CHAR_RENDER_RES`로 그린 뒤 담요(`#0ea5e9`/`#7dd3fc`/`#0369a1`, 몸 `42%`부터)와 얼음팩을 덮음. 캔버스가 없으면 기존 그림.
+  - 유스 초상화: `resolveYouthRigBust(playerId, nat, position, primary, secondary)` — `resolvePlayerAppearance({ age: 17 })`(수염 없음)로 `bakeClubhousePlayerFrameGrid` 정면을 굽고 머리 기준 `28×28` 크롭(캐시 64). 배경·액자(1·6구역)만 남기고 기존 손그림 흉상/머리/눈/헤어(2~5구역) 삭제, `resolveYouthPortraitTraits`는 배너용으로 유지.
+  - 감독(외형 그대로): `liftManagerFrontStep`이 앞모습 걸음 프레임에서 엉덩이 위를 1칸, 드는 다리만 2칸 올리고 그림자를 `destination-over`로 깔아 떠 있던 디딤발과 남던 외곽선 점 제거.
+- **6. 테스트·문서**: `v12381BolderMotionsKeyframeFxAndLag.test.ts`(10건: v12.37 폭/높이 기준선 · 포즈 범위 · 화면 체공 · 키프레임 배치 · `collectEnteredActionFrames` · 대체 프레임 예산 · 클럽하우스 · 유스 초상화 리그 색 공유 · 릴리스) 신설. 갱신 — `v1231…` 15번(킥 아크가 키프레임 표에 있어도 통과), `v1233…` 1번·`v1234…` 18번·`v1235…` 20번(버전/팝업 5탭 `v12.35.0 ~ v12.38.1`). `patchNotes.ts` · `WhatsNewModal.tsx`(v12.34.0 탭 삭제) · `SystemGuideModal.tsx` · `PROJECT_HANDOFF.md` 동기화. 전체 `npm run lint` · `npm run build` · `npm run test` **138 파일 · 842 테스트 통과**.
+- **미검증/후속 후보**: 실제 모바일 GPU에서 남은 롱태스크(페인트/GC) 확인. 화면 체공은 그리기 전용이라 공과 머리의 접점은 기존 시뮬레이션 높이 기준.
+
+---
+
 ## v12.38.0 — 64px 고해상 SD 도트(`20×19` 머리) · 축구선수 얼굴 · 스포츠컷 헤어 · 턱선 밀착 수염 · 클럽하우스 선수 = 경기장 도트 · 25동작 186프레임 & 개인기 전용 동작 8종 · 발 미끄러짐 제로 · 현실 스루패스 · 진짜 코너킥/라인 밖 재개 · 즉시 킥오프
 
 > 롤백: 로컬 백업 브랜치 `backup-before-v1238` (`2e446f2`, `v12.37.0`) · 보존: `data/appearances/beards.ts`(161명) · 순수 물리 강체 공 · `recordBallTouch` 터치 원장 · 내 팀 하늘색 오라 · 중계 리본 · v12.37 킥오프/골킥/멈춤 방지/`clear_danger`/각 없는 슈팅 금지/막판 승부수 · 클럽하우스 충돌/포털/A*/저장 호환 · **전·후반 진영 고정** · `1x:2x:4x` 결정론 & `v1143Pitch2dGoalSync`

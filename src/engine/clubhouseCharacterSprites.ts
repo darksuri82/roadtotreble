@@ -90,11 +90,18 @@ export interface CharacterSpriteSheet {
    * pixel on the clubhouse canvases (which render at CHAR_RENDER_RES x the world grid).
    */
   hiRes?: boolean;
+  /**
+   * v12.38.1 lazy hi-res sheets: a frame is baked the first time it is drawn (a tunnel or campus with
+   * 20+ players no longer bakes 16 rig frames each before its first paint). `frames` stays empty.
+   */
+  getFrame?: (dir: ClubhouseDirection, frameIdx: number) => HTMLCanvasElement | null;
+  frameCount?: number;
 }
 
 /** v12.38 clubhouse canvases render at 2x the world grid so pitch-rig players stay pixel-exact. */
 export const CHAR_RENDER_RES = 2;
 const HI_RES_DRAW = SD_SPRITE_CELL / CHAR_RENDER_RES;
+const HI_RES_WALK_FRAMES = 4;
 /** World rows from the cell top to the sole outline (row 59 of 64 at half size). */
 const HI_RES_FOOT_OFFSET = (SD_SPRITE_FOOT_Y + 2) / CHAR_RENDER_RES;
 
@@ -1065,28 +1072,42 @@ function bakeChibiFrame(
   // Manager / Coach Front (`down`) view: exact PixelManagerAvatar chibi shifted +4px into 28x40
   const stepLeft = frameIdx === 1;
   const stepRight = frameIdx === 3;
-  const bob = (stepLeft || stepRight ? -1 : 0) + MANAGER_Y_OFFSET;
 
+  drawAvatarRects(ctx, baseRects, 0, MANAGER_Y_OFFSET);
+  if (stepLeft || stepRight) liftManagerFrontStep(ctx, stepLeft);
+
+  // ground shadow under the boots (behind the figure)
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-over';
   px(ctx, 7, 33 + MANAGER_Y_OFFSET, 14, 2, 'rgba(9, 13, 22, 0.36)');
   px(ctx, 9, 32 + MANAGER_Y_OFFSET, 10, 1, 'rgba(9, 13, 22, 0.2)');
-
-  drawAvatarRects(ctx, baseRects, 0, bob);
-
-  if (stepLeft) {
-    ctx.clearRect(8, 29 + bob, 6, 5);
-    px(ctx, 9, 28 + bob, 4, 2, app.shoeMain);
-    px(ctx, 9, 30 + bob, 4, 1, OUTLINE);
-    px(ctx, 8, 28 + bob, 1, 2, OUTLINE);
-    px(ctx, 13, 28 + bob, 1, 2, OUTLINE);
-  } else if (stepRight) {
-    ctx.clearRect(14, 29 + bob, 6, 5);
-    px(ctx, 15, 28 + bob, 4, 2, app.shoeMain);
-    px(ctx, 15, 30 + bob, 4, 1, OUTLINE);
-    px(ctx, 14, 28 + bob, 1, 2, OUTLINE);
-    px(ctx, 19, 28 + bob, 1, 2, OUTLINE);
-  }
+  ctx.restore();
 
   return canvas;
+}
+
+/**
+ * v12.38.1 front walk step: the body rises 1px over the planted leg (which stretches, so its boot
+ * stays on the ground) while the swing boot lifts 2px - the same art, without the old floating hop
+ * or the stray outline pixel the redrawn shoe used to leave behind.
+ */
+function liftManagerFrontStep(ctx: CanvasRenderingContext2D, swingLeft: boolean): void {
+  const W = CHAR_SPRITE_W;
+  const H = CHAR_SPRITE_H;
+  const img = ctx.getImageData(0, 0, W, H);
+  const src = new Uint32Array(img.data.buffer.slice(0));
+  const dst = new Uint32Array(img.data.buffer);
+  const hip = 26 + MANAGER_Y_OFFSET;
+  const sole = 32 + MANAGER_Y_OFFSET;
+  for (let y = 0; y <= hip; y += 1) {
+    for (let x = 0; x < W; x += 1) dst[y * W + x] = src[(y + 1) * W + x];
+  }
+  const x0 = swingLeft ? 6 : 15;
+  const x1 = swingLeft ? 13 : 22;
+  for (let y = hip + 1; y <= sole; y += 1) {
+    for (let x = x0; x < x1; x += 1) dst[y * W + x] = y + 2 <= sole ? src[(y + 2) * W + x] : 0;
+  }
+  ctx.putImageData(img, 0, 0);
 }
 
 const HI_RES_VIEW: Readonly<Record<ClubhouseDirection, SdClubhouseView>> = {
@@ -1114,6 +1135,7 @@ function bakeHiResPlayerFrame(
   appearance: PlayerAppearance,
   dir: ClubhouseDirection,
   frameIdx: number,
+  mirrorOf: HTMLCanvasElement | null = null,
 ): HTMLCanvasElement | null {
   const canvas = document.createElement('canvas');
   canvas.width = SD_SPRITE_CELL;
@@ -1121,6 +1143,15 @@ function bakeHiResPlayerFrame(
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
   ctx.imageSmoothingEnabled = false;
+  if (mirrorOf) {
+    // the left-facing frame is the right-facing one flipped (shadow included): no second rig render
+    ctx.save();
+    ctx.translate(SD_SPRITE_CELL, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(mirrorOf, 0, 0);
+    ctx.restore();
+    return canvas;
+  }
   const cx = SD_SPRITE_CENTER_X;
   px(ctx, cx - 13, SD_SPRITE_FOOT_Y + 1, 26, 3, 'rgba(9, 13, 22, 0.36)');
   px(ctx, cx - 9, SD_SPRITE_FOOT_Y, 18, 1, 'rgba(9, 13, 22, 0.2)');
@@ -1156,14 +1187,24 @@ export function buildCharacterSpriteSheet(
   // v12.38: players are painted by the pitch rig (same face, hair, beard and kit as in matches)
   const appearance = app.isPlayerKit ? app.appearance : undefined;
   if (appearance) {
-    for (const dir of DIRECTIONS) {
-      for (let f = 0; f < 4; f += 1) {
-        const c = bakeHiResPlayerFrame(app, appearance, dir, f);
-        if (!c) return null;
-        frames[dir].push(c);
-      }
-    }
-    return { heightTier: app.heightTier, frames, hiRes: true };
+    const baked: Record<ClubhouseDirection, (HTMLCanvasElement | null | undefined)[]> = {
+      down: [],
+      up: [],
+      left: [],
+      right: [],
+    };
+    const getFrame = (dir: ClubhouseDirection, frameIdx: number): HTMLCanvasElement | null => {
+      const f = ((Math.floor(frameIdx) % HI_RES_WALK_FRAMES) + HI_RES_WALK_FRAMES) % HI_RES_WALK_FRAMES;
+      const hit = baked[dir][f];
+      if (hit !== undefined) return hit;
+      const made =
+        dir === 'left'
+          ? bakeHiResPlayerFrame(app, appearance, dir, f, getFrame('right', f))
+          : bakeHiResPlayerFrame(app, appearance, dir, f);
+      baked[dir][f] = made;
+      return made;
+    };
+    return { heightTier: app.heightTier, frames, hiRes: true, getFrame, frameCount: HI_RES_WALK_FRAMES };
   }
 
   const baseRects = getManagerAvatarRects({
@@ -1195,9 +1236,15 @@ export function drawCharacterSpriteFrame(
   footX: number,
   footY: number,
 ): void {
-  const list = sheet.frames[dir];
-  if (list.length === 0) return;
-  const sprite = list[((Math.floor(frameIdx) % list.length) + list.length) % list.length];
+  let sprite: HTMLCanvasElement | null;
+  if (sheet.getFrame) {
+    sprite = sheet.getFrame(dir, frameIdx);
+  } else {
+    const list = sheet.frames[dir];
+    if (list.length === 0) return;
+    sprite = list[((Math.floor(frameIdx) % list.length) + list.length) % list.length];
+  }
+  if (!sprite) return;
   if (sheet.hiRes) {
     const x = Math.round(footX * CHAR_RENDER_RES) / CHAR_RENDER_RES - HI_RES_DRAW / 2;
     const y = Math.round((footY + 1 - HI_RES_FOOT_OFFSET) * CHAR_RENDER_RES) / CHAR_RENDER_RES;
@@ -1211,6 +1258,91 @@ export function drawCharacterSpriteFrame(
   );
 }
 
+/**
+ * v12.38.1: a resting injured player is the pitch-rig figure (same face, hair, beard and kit as in
+ * matches) laid flat on the treatment bed - an exact 90deg pixel rotation, cached per look - under
+ * a sky-blue blanket with an ice pack. Legacy chibi art stays for non-player NPCs.
+ */
+const RESTING_PLAYER_CACHE = new Map<string, HTMLCanvasElement | null>();
+const RESTING_PLAYER_CACHE_MAX = 24;
+
+interface RestingPlayerCanvas {
+  readonly canvas: HTMLCanvasElement;
+  /** Rotated columns where the shoulders start (the blanket is drawn from here to the feet). */
+  readonly blanketFrom: number;
+}
+
+function restingPlayerKey(app: LayeredCharAppearance): string {
+  return `${app.playerId ?? ''}|${app.topMain}|${app.topAccent}|${app.bottomMain}|${app.isGk ? 1 : 0}`;
+}
+
+function bakeRestingPlayerCanvas(
+  app: LayeredCharAppearance,
+  appearance: PlayerAppearance,
+): RestingPlayerCanvas | null {
+  const key = restingPlayerKey(app);
+  let canvas = RESTING_PLAYER_CACHE.get(key);
+  if (canvas === undefined) {
+    canvas = null;
+    const grid = bakeClubhousePlayerFrameGrid(clubhousePlayerBakeInput(app, appearance), 'front', 0);
+    let minX = SD_SPRITE_CELL;
+    let maxX = -1;
+    let minY = SD_SPRITE_CELL;
+    let maxY = -1;
+    for (let y = 0; y < SD_SPRITE_CELL; y += 1) {
+      for (let x = 0; x < SD_SPRITE_CELL; x += 1) {
+        if (!grid.get(x, y)) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+    if (maxX >= minX && typeof document !== 'undefined') {
+      const w = maxY - minY + 1;
+      const h = maxX - minX + 1;
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const cctx = c.getContext('2d');
+      if (cctx) {
+        // head to the left: (x, y) -> (y - minY, maxX - x)
+        for (let y = minY; y <= maxY; y += 1) {
+          for (let x = minX; x <= maxX; x += 1) {
+            const col = grid.get(x, y);
+            if (!col) continue;
+            cctx.fillStyle = col;
+            cctx.fillRect(y - minY, maxX - x, 1, 1);
+          }
+        }
+        canvas = c;
+      }
+    }
+    if (RESTING_PLAYER_CACHE.size >= RESTING_PLAYER_CACHE_MAX) {
+      const oldest = RESTING_PLAYER_CACHE.keys().next().value;
+      if (oldest !== undefined) {
+        const old = RESTING_PLAYER_CACHE.get(oldest);
+        if (old) {
+          old.width = 0;
+          old.height = 0;
+        }
+        RESTING_PLAYER_CACHE.delete(oldest);
+      }
+    }
+    RESTING_PLAYER_CACHE.set(key, canvas);
+  }
+  if (!canvas) return null;
+  // the SD head takes ~40% of the figure: the blanket starts just under the chin
+  return { canvas, blanketFrom: Math.round(canvas.width * 0.42) };
+}
+
+/** fillRect snapped to the hi-res clubhouse grid (half world pixels). */
+function hpx(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, color: string): void {
+  const r = CHAR_RENDER_RES;
+  ctx.fillStyle = color;
+  ctx.fillRect(Math.round(x * r) / r, Math.round(y * r) / r, Math.round(w * r) / r, Math.round(h * r) / r);
+}
+
 export function drawRestingInjuredNpc(
   ctx: CanvasRenderingContext2D,
   app: LayeredCharAppearance,
@@ -1221,6 +1353,32 @@ export function drawRestingInjuredNpc(
   const x = Math.round(dx);
   const y = Math.round(dy);
   const breath = Math.sin(timeSec * 2.4) > 0.3 ? -1 : 0;
+
+  const appearance = app.isPlayerKit ? app.appearance : undefined;
+  const resting = appearance ? bakeRestingPlayerCanvas(app, appearance) : null;
+  if (resting) {
+    const r = CHAR_RENDER_RES;
+    const w = resting.canvas.width / r;
+    const h = resting.canvas.height / r;
+    // centred on the legacy 28x10 bed footprint, lying on its surface
+    const ox = x + 1;
+    const oy = y + 10 - h;
+    ctx.drawImage(resting.canvas, ox, oy, w, h);
+    const bx = ox + resting.blanketFrom / r;
+    const bw = w - resting.blanketFrom / r + 0.5;
+    const by = oy + 1.5 + breath / r;
+    const bh = h - 2;
+    hpx(ctx, bx, by - 0.5, bw, bh + 0.5, OUTLINE);
+    hpx(ctx, bx + 0.5, by, bw - 1, bh - 0.5, '#0ea5e9');
+    hpx(ctx, bx + 0.5, by, bw - 1, 1.5, '#7dd3fc');
+    hpx(ctx, bx + 0.5, by + bh - 1.5, bw - 1, 1, '#0369a1');
+    // ice pack resting on the knee
+    const ix = ox + w * 0.72;
+    hpx(ctx, ix, by - 2 + breath / r, 6, 4, OUTLINE);
+    hpx(ctx, ix + 1, by - 1 + breath / r, 4, 2, '#e0f2fe');
+    hpx(ctx, ix + 2, by - 1 + breath / r, 2, 2, '#38bdf8');
+    return;
+  }
 
   px(ctx, x + 2, y + 1, 9, 9, OUTLINE);
   px(ctx, x + 3, y + 2, 7, 7, app.skinBase);

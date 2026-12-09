@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { getPlayerById } from '../../engine/dataLoader';
 import {
   computeCameraProjection,
@@ -38,6 +38,12 @@ import {
   BROADCAST_BANNER_HEIGHT,
   CARD_FLASH_H,
   resolveAgentSpriteFrame,
+  collectEnteredActionFrames,
+  PITCH_ACTION_KEYFRAME_FX,
+  PITCH_SPRITE_ACTION_SPECS,
+  resolvePitchSpriteHeadLiftPx,
+  resolvePitchSpriteFrameSource,
+  resolvePitchSpriteScreenLift,
   resolveBroadcastBannerAlpha,
   resolveBroadcastBannerVisual,
   resolveCardFlashAlpha,
@@ -664,7 +670,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   ]);
 
   // Fixed-Timestep Accumulator Loop + Crisp Tactical 2D Renderer
-  useEffect(() => {
+  // (v12.38.1 layout effect: the first frame is drawn before the browser's first paint, so the
+  // empty canvas is never shown at kick-off or after the half-time remount)
+  useLayoutEffect(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
     if (!canvas || !container) return;
@@ -727,6 +735,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const sprintDustTimers = new Float32Array(22);
     const roleFxCooldowns = new Float32Array(22);
     const agentBounceTimers = new Float32Array(22);
+    // v12.38.1 frame-synced action FX trackers (last local frame, once-cue mask, shot struck)
+    const prevAgentFxFrames = new Int16Array(22).fill(-1);
+    const agentFxOnceMask = new Uint32Array(22);
+    const agentShotStruck = new Uint8Array(22);
+    const enteredFxFrames: number[] = [];
 
     interface AfterimageSlot {
       active: boolean;
@@ -1416,6 +1429,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       sprintDustTimers.fill(0);
       roleFxCooldowns.fill(0);
       agentBounceTimers.fill(0);
+      prevAgentFxFrames.fill(-1);
+      agentFxOnceMask.fill(0);
+      agentShotStruck.fill(0);
       prevThrowInReleaseMask = 0;
       for (let s = 0; s < afterimageSlots.length; s += 1) {
         afterimageSlots[s].active = false;
@@ -1468,53 +1484,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         for (const [ag, flatIdx] of [agentsPair, awayPair] as const) {
           const actionChanged = ag.spriteAction !== prevAgentActions[flatIdx];
           if (actionChanged) {
-            if (ag.spriteAction === 'slide_tackle') {
-              fxPool.spawn({
-                kind: 'skid_mark',
-                x: ag.x,
-                y: ag.y,
-                angle: ag.heading,
-                speedMult: curSpeed,
-              });
-              fxPool.spawn({
-                kind: 'dust_burst',
-                x: ag.x,
-                y: ag.y,
-                angle: ag.heading,
-                count: 5,
-                speedMult: curSpeed,
-              });
-              fxPool.spawn({
-                kind: 'turf_spray',
-                x: ag.x,
-                y: ag.y,
-                angle: ag.heading,
-                count: 5,
-                speedMult: curSpeed,
-              });
-            } else if (ag.spriteAction === 'pass_kick' || ag.spriteAction === 'power_kick') {
-              fxPool.spawn({
-                kind: 'puff_cloud',
-                x: ag.x,
-                y: ag.y,
-                angle: ag.facingAngle,
-                count: ag.spriteAction === 'power_kick' ? 3 : 2,
-                speedMult: curSpeed,
-              });
-              // Kick arc: a crescent swept by the striking foot toward the kick direction
-              // (passes stay small; struck shots get the full 8.4px arc from the strike burst)
-              fxPool.spawn({
-                kind: 'kick_arc',
-                x: ag.x + Math.cos(ag.facingAngle) * 0.008,
-                y: ag.y + Math.sin(ag.facingAngle) * 0.008,
-                angle: ag.facingAngle,
-                count: 1,
-                sizeMult: ag.spriteAction === 'power_kick' ? 0.84 : 0.62,
-                speedMult: curSpeed,
-              });
-              if (ag.spriteAction === 'power_kick') {
-                agentBounceTimers[flatIdx] = 0.12;
-              }
+            // v12.38.1: dust / arcs / rings now fire on their key frames (PITCH_ACTION_KEYFRAME_FX)
+            if (ag.spriteAction === 'power_kick') {
+              agentBounceTimers[flatIdx] = 0.12;
             } else if (ag.spriteAction === 'skill_spin') {
               fxPool.spawn({
                 kind: 'spin_arc',
@@ -1547,47 +1519,56 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 angle: ag.facingAngle,
                 speedMult: curSpeed,
               });
-            } else if (ag.spriteAction === 'header_jump') {
-              agentBounceTimers[flatIdx] = 0.12;
-              fxPool.spawn({
-                kind: 'air_ring',
-                x: ag.x,
-                y: ag.y,
-                z: 0.08,
-                speedMult: curSpeed,
-              });
-            } else if (ag.spriteAction === 'volley_kick') {
-              agentBounceTimers[flatIdx] = 0.12;
-            } else if (ag.spriteAction === 'gk_dive') {
-              agentBounceTimers[flatIdx] = 0.12;
-              fxPool.spawn({
-                kind: 'puff_cloud',
-                x: ag.x,
-                y: ag.y,
-                angle: ag.heading + Math.PI,
-                count: 3,
-                speedMult: curSpeed,
-              });
-            } else if (ag.spriteAction === 'celebrate') {
-              agentBounceTimers[flatIdx] = 0.12;
-            } else if (ag.spriteAction === 'duel_clash') {
-              fxPool.spawn({
-                kind: 'duel_spark',
-                x: ag.x,
-                y: ag.y,
-                angle: ag.facingAngle,
-                speedMult: curSpeed,
-              });
-              fxPool.spawn({
-                kind: 'dust_burst',
-                x: ag.x,
-                y: ag.y,
-                angle: ag.facingAngle,
-                count: 3,
-                speedMult: curSpeed,
-              });
             }
+            prevAgentFxFrames[flatIdx] = -1;
+            agentFxOnceMask[flatIdx] = 0;
+            agentShotStruck[flatIdx] = 0;
             prevAgentActions[flatIdx] = ag.spriteAction;
+          }
+
+          // v12.38.1 frame-synced action FX: each cue fires as its sprite frame is entered
+          const keyFx = PITCH_ACTION_KEYFRAME_FX[ag.spriteAction];
+          if (keyFx) {
+            const local = resolveAgentSpriteFrame(ag, curSpeed, null).localFrame;
+            const prevLocal = prevAgentFxFrames[flatIdx];
+            if (local !== prevLocal) {
+              const keySpec = PITCH_SPRITE_ACTION_SPECS[ag.spriteAction];
+              collectEnteredActionFrames(prevLocal, local, keySpec.frameCount, keySpec.loop, enteredFxFrames);
+              prevAgentFxFrames[flatIdx] = local;
+              const moveSpeed = Math.hypot(ag.vx, ag.vy);
+              const cosF = Math.cos(ag.facingAngle);
+              const sinF = Math.sin(ag.facingAngle);
+              for (let ei = 0; ei < enteredFxFrames.length; ei += 1) {
+                const entered = enteredFxFrames[ei];
+                for (let ci = 0; ci < keyFx.length; ci += 1) {
+                  const cue = keyFx[ci];
+                  if (cue.frame !== entered) continue;
+                  if (cue.skipOnShot && agentShotStruck[flatIdx] !== 0) continue;
+                  if (cue.minSpeed !== undefined && moveSpeed < cue.minSpeed) continue;
+                  if (cue.once) {
+                    const bit = 1 << ci;
+                    if ((agentFxOnceMask[flatIdx] & bit) !== 0) continue;
+                    agentFxOnceMask[flatIdx] |= bit;
+                  }
+                  const ahead = cue.ahead ?? 0;
+                  fxPool.spawn({
+                    kind: cue.kind,
+                    x: ag.x + cosF * ahead,
+                    y: ag.y + sinF * ahead,
+                    z: cue.atHead
+                      ? (resolvePitchSpriteHeadLiftPx(keySpec.startFrame + entered) *
+                          PLAYER_SPRITE_SCALE_MULT) /
+                        28
+                      : cue.z ?? 0,
+                    angle: ag.facingAngle + (cue.turn ?? 0),
+                    count: cue.count,
+                    sizeMult: cue.sizeMult,
+                    ttl: cue.ttl,
+                    speedMult: curSpeed,
+                  });
+                }
+              }
+            }
           }
 
           if (ag.spriteAction === 'throw_in') {
@@ -1682,19 +1663,6 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 speedMult: curSpeed,
               });
               sprintDustTimers[flatIdx] = 0.22;
-            }
-          } else if (isFastStride && Math.hypot(ag.vx, ag.vy) > 0.145) {
-            sprintDustTimers[flatIdx] -= stepDt;
-            if (sprintDustTimers[flatIdx] <= 0) {
-              fxPool.spawn({
-                kind: 'dust_burst',
-                x: ag.x,
-                y: ag.y,
-                angle: ag.heading + Math.PI,
-                count: 1,
-                speedMult: curSpeed,
-              });
-              sprintDustTimers[flatIdx] = curSpeed === 2 ? 0.42 : 0.26;
             }
           } else if (!isFastStride) {
             sprintDustTimers[flatIdx] = 0;
@@ -1848,6 +1816,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       // v12.36 shot strike burst: kick arc (volley/header extras + style trail + comet tail) + render-only micro shake
       if (sim.shotStrikeSeq !== prevShotStrikeSeq) {
         prevShotStrikeSeq = sim.shotStrikeSeq;
+        // the strike burst already draws this shot's arc / shock: the shooter's key frames skip theirs
+        if (sim.ball.lastTouchIdx >= 0 && sim.ball.lastTouchIdx < 11) {
+          agentShotStruck[(sim.ball.lastTouchTeamIsHome ? 0 : 11) + sim.ball.lastTouchIdx] = 1;
+        }
         const burst = resolveShotImpactFxBurst(sim.ball.shotStyle, sim.lastShotAirborne);
         for (const fx of burst) {
           fxPool.spawn({
@@ -2307,6 +2279,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
     const renderFrame = (now: number) => {
       animId = 0;
+      // v12.38.1: at most 4ms of on-demand sprite baking per drawn frame (stand-in poses past that)
+      spriteCache.beginRenderFrame(4);
       const sim = simRef.current;
       if (!sim) {
         return;
@@ -3041,10 +3015,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           aShadow.facingRight = aa.facingRight;
         }
         if (!essentialPrewarmed) {
-          // kick-off: every player's standing frame (keepers: set stance) + as much of the
-          // stand/jog/sprint cycles as fits in 35ms, the rest streams in from the background baker
+          // kick-off: only every player's standing frame (keepers: set stance) before the first paint;
+          // the stand/jog/sprint cycles and everything else stream in from the 4ms background baker
           essentialPrewarmed = true;
-          spriteCache.prewarmEssentialSync(undefined, 35);
+          spriteCache.prewarmEssentialSync(undefined, 0);
           scheduleBackgroundBake();
         }
         drawStadiumWorldShadows(ctx, proj, {
@@ -3058,7 +3032,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         if (curSpeed !== 4) {
           let hasActiveGhost = false;
           for (let gi = 0; gi < afterimageSlots.length; gi += 1) {
-            if (afterimageSlots[gi].active && afterimageSlots[gi].entry?.canvas) {
+            if (afterimageSlots[gi].active && afterimageSlots[gi].entry) {
               hasActiveGhost = true;
               break;
             }
@@ -3078,17 +3052,19 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               ctx.imageSmoothingEnabled = false;
               for (let gi = 0; gi < afterimageSlots.length; gi += 1) {
                 const slot = afterimageSlots[gi];
-                if (!slot.active || !slot.entry?.canvas) continue;
+                if (!slot.active || !slot.entry) continue;
                 const lifeFrac = Math.max(0, 1 - slot.age / Math.max(0.01, slot.ttl));
                 if (lifeFrac <= 0.02) continue;
+                const ghostSrc = resolvePitchSpriteFrameSource(slot.entry, slot.frameIndex, slot.row);
+                if (!ghostSrc) continue;
 
                 tctx.imageSmoothingEnabled = false;
                 tctx.globalCompositeOperation = 'source-over';
                 tctx.clearRect(0, 0, PITCH_SPRITE_CELL_W, PITCH_SPRITE_CELL_H);
                 tctx.drawImage(
-                  slot.entry.canvas as unknown as CanvasImageSource,
-                  slot.frameIndex * PITCH_SPRITE_CELL_W,
-                  slot.row * PITCH_SPRITE_CELL_H,
+                  ghostSrc.canvas as unknown as CanvasImageSource,
+                  ghostSrc.sx,
+                  ghostSrc.sy,
                   PITCH_SPRITE_CELL_W,
                   PITCH_SPRITE_CELL_H,
                   0,
@@ -3103,7 +3079,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
                 const gp = proj.pitchToScreen(slot.x, slot.y);
                 const gdx = Math.round(gp.x - PITCH_SPRITE_CENTER_X * ghostScale);
-                const gdy = Math.round(gp.y - PITCH_SPRITE_FOOT_Y * ghostScale);
+                const gdy = Math.round(
+                  gp.y -
+                    (PITCH_SPRITE_FOOT_Y + resolvePitchSpriteScreenLift(slot.frameIndex)) * ghostScale,
+                );
                 ctx.globalAlpha = lifeFrac * (curSpeed === 2 ? 0.24 : 0.42);
                 ctx.drawImage(tintScratchCanvas, 0, 0, PITCH_SPRITE_CELL_W, PITCH_SPRITE_CELL_H, gdx, gdy, dw, dh);
               }
@@ -3459,13 +3438,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               curSpeed !== 4 && bounceT > 0
                 ? Math.round(Math.sin((bounceT / 0.12) * Math.PI) * 1.4 * proj.pixelScale)
                 : 0;
+            // v12.38.1: jump flight frames also rise on screen above the (grounded) foot ring
+            const airLiftPx = Math.round(
+              resolvePitchSpriteScreenLift(resolvedFrame.frameIndex) * agentSpriteScale,
+            );
             drawBakedPitchSpriteFrame(
               ctx,
               entry,
               resolvedFrame.frameIndex,
               resolvedFrame.row,
               footX,
-              footY - bounceLiftPx,
+              footY - bounceLiftPx - airLiftPx,
               agentSpriteScale,
             );
 
@@ -4317,6 +4300,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const ro = new ResizeObserver(resize);
     ro.observe(container);
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    // first frame synchronously (stadium, 22 players, ball), then the rAF loop takes over
+    if (animId !== 0) {
+      window.cancelAnimationFrame(animId);
+      animId = 0;
+    }
+    if (!document.hidden) {
+      lastTs = performance.now();
+      renderFrame(lastTs);
+    }
     scheduleFrame();
 
     return () => {

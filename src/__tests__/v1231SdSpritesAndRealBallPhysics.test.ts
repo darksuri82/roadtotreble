@@ -12,6 +12,7 @@ import {
   getAllSupportedPitchFxKinds,
   hashPixelGrid,
   makePitchSpriteCacheKey,
+  PITCH_ACTION_KEYFRAME_FX,
   PITCH_FIELD_FX_KINDS,
   PITCH_SPRITE_ACTION_SPECS,
   PITCH_SPRITE_CELL_H,
@@ -759,7 +760,11 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
   it('15. new field FX kinds are wired into the match view and skipped at 4x; 2x sprites run at <= 32Hz', () => {
     for (const kind of ['puff_cloud', 'turf_spray', 'kick_arc', 'spin_arc', 'foot_ring', 'comet_tail'] as const) {
       expect(PITCH_FIELD_FX_KINDS).toContain(kind);
-      expect(pitchMatch2dSrc).toContain(`'${kind}'`);
+      // v12.38.1: action FX may be wired through the frame-synced key-frame table instead
+      const viaKeyframes =
+        pitchMatch2dSrc.includes('PITCH_ACTION_KEYFRAME_FX') &&
+        Object.values(PITCH_ACTION_KEYFRAME_FX).some((cues) => cues?.some((c) => c.kind === kind));
+      expect(pitchMatch2dSrc.includes(`'${kind}'`) || viaKeyframes, kind).toBe(true);
       const pool = new PitchFxPool();
       expect(pool.spawn({ kind, x: 0.5, y: 0.5, speedMult: 1 })).toBeGreaterThanOrEqual(1);
       expect(new PitchFxPool().spawn({ kind, x: 0.5, y: 0.5, speedMult: 4 })).toBe(0);

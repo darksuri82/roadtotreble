@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.34.0 ~ v12.38.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.35.0 ~ v12.38.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12380' | 'v12370' | 'v12360' | 'v12350' | 'v12340';
+type WhatsNewTabId = 'v12381' | 'v12380' | 'v12370' | 'v12360' | 'v12350';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12381', label: '더 큰 동작·프레임 맞춤 이펙트·렉 개선', badge: '12.38.1' },
   { id: 'v12380', label: '64px 고해상 SD·스포츠컷·개인기 8종 동작·진짜 코너킥·즉시 킥오프', badge: '12.38.0' },
   { id: 'v12370', label: 'A자 SD 도트·손그림 헤어·킥오프·막판 승부수', badge: '12.37.0' },
   { id: 'v12360', label: '16비트 히어로 SD·146f 28Hz·픽셀 VFX', badge: '12.36.0' },
   { id: 'v12350', label: '진짜 공 물리·자율 판단·내 팀 하늘색 링·중계 리본', badge: '12.35.0' },
-  { id: 'v12340', label: '손맛 2D 도트·실존 수염·보폭 싱크·16×16 공', badge: '12.34.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12380');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12381');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,61 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12381' && (
+            <UpdateSheet
+              version="v12.38.1"
+              isLatest
+              headline="더 크고 시원한 동작 · 디딤·임팩트·착지 프레임에 맞춘 이펙트 · 킥오프와 대기실 렉 개선 · 부상 선수와 유스 초상화도 경기장 도트"
+              sections={[
+                {
+                  title: '더 크고 시원한 동작',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">강슛</strong>: 백스윙 <code className="text-sky-300">-74°</code>·무릎 <code className="text-sky-300">122°</code>, 팔로스루 <code className="text-sky-300">+94°</code>로 v12.37보다 크게 휘두르고, 차고 나서 디딤발로 한 번 튀어 나갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">점프 동작</strong>: 헤더는 활처럼 젖혔다 이마를 내리찍고, 발리는 몸을 눕혀 가위차기로, 세리머니는 무릎을 끌어올린 만세 점프로 바꿨습니다. 체공 프레임은 화면에서 한 번 더 떠오르고 발밑 링은 땅에 남아, 가장 높은 순간이 키의 <code className="text-amber-300">19~26%</code>(v12.37 <code className="text-amber-300">10~14%</code>)입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">수비 스텝·몸싸움·스로인</strong>: 다리와 팔을 더 넓게 벌리고, 수비 스텝은 교차할 때마다 통통 튑니다. 모든 동작의 가장 넓은 프레임이 v12.37보다 넓습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '프레임에 맞춘 동작 이펙트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">스프린트·킥</strong>: 발이 땅에 닿을 때 흙먼지, 전력 질주에는 옅은 스피드 라인이 붙습니다. 패스·강슛·발리는 디딤발 먼지 → 임팩트 킥 아크 → 팔로스루 바람 선 → 착지 먼지 순서로 나옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">헤더·태클·다이빙</strong>: 헤더는 도약 링과 머리 높이의 충격파, 슬라이딩은 미끄러지는 내내 잔디가 튀고, 골키퍼 다이빙은 쭉 뻗는 순간의 바람 선과 착지 먼지, 몸싸움은 어깨가 닿는 순간 스파크가 한 번 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '렉 개선 · 부상 선수와 유스 초상화',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">렉 개선</strong>: 킥오프 직전 도트 준비가 약 <code className="text-sky-300">150ms</code>에서 <code className="text-sky-300">13~25ms</code>로, 대기실 진입 지연이 약 <code className="text-sky-300">250ms</code>에서 <code className="text-sky-300">75~95ms</code>로 줄었습니다. 한 프레임에 굽는 도트는 <code className="text-sky-300">4ms</code>까지이고 첫 화면은 검은 프레임 없이 바로 그립니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">경기장 도트로 통일</strong>: 치료실에 누운 부상 선수와 유스 아카데미 초상화가 경기장과 같은 얼굴·헤어 도트로 나옵니다. 감독은 모습 그대로 앞모습 걸음만 다듬었습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12380' && (
             <UpdateSheet
               version="v12.38.0"
-              isLatest
               headline="64px 고해상 SD 도트 · 축구선수 얼굴과 스포츠컷 · 게임 전체 아트 통일 · 개인기 전용 동작 · 발 미끄러짐 제로 · 진짜 코너킥 · 즉시 킥오프"
               sections={[
                 {
@@ -420,53 +471,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12340' && (
-            <UpdateSheet
-              version="v12.34.0"
-              headline="손으로 찍은 2D 도트 SD · 실존 선수 수염 · 보폭-속도 1:1 & 24Hz · 개인기 8종 박자 · 16×16 8프레임 축구공"
-              sections={[
-                {
-                  title: '2D 도트 SD 캐릭터 · 실존 선수 수염',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">손맛 2D 도트</strong>: 경기장 선수를 클럽하우스 캐릭터와 같은 결의 2D 도트로 새로 그렸습니다. 큰 머리(<code className="text-sky-300">18×16</code>)에 흰자·눈동자·반짝이 하이라이트가 또렷한 눈매 5종, 앞·옆·뒤에서 모두 구분되는 헤어 14종, 차가운 그림자·따뜻한 하이라이트 3톤 명암과 1px 외곽선으로 마감했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">실존 선수 수염</strong>: 살라·알리송·지루·라모스·벤제마는 풍성한 턱수염, 메시·브루노 페르난데스는 염소수염, 케인·로드리는 짧은 수염 자국으로 나오고, 손흥민·이강인·김민재·야말·벨링엄·홀란은 깔끔한 맨턱입니다(등록 <code className="text-amber-300">161</code>명). 만 20세 미만 선수는 수염이 없습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '보폭-속도 1:1 · 2배속 24Hz · 킥 스미어',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">미끄러지지 않는 발</strong>: 조깅·전력질주·드리블·수비 스텝의 걸음이 실제로 움직인 거리에 맞춰 넘어갑니다. 천천히 걸으면 천천히, 빨리 달리면 빨리 발을 딛고, 2배속은 최대 <code className="text-sky-300">24Hz</code>(4배속 <code className="text-sky-300">12Hz</code>)로 8프레임 달리기가 부드럽게 이어집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">킥 스미어</strong>: 패스·파워 킥·발리의 임팩트 직전 프레임에 발끝 궤적이 한 번 번져, 백스윙에서 팔로우스루까지 한 호흡으로 읽힙니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '개인기 8종 박자 · 16×16 축구공',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">개인기 박자</strong>: 8종 모두 <code className="text-sky-300">0.56~0.72초</code>로 맞췄습니다. 엘라스티코는 바깥으로 크게 밀었다 안쪽으로 꺾고, 스텝오버는 긴 넉온으로 치고 나가며, 넛메그는 가랑이 사이로 더 깊게, 솜브레로는 머리 위 <code className="text-amber-300">0.85</code>까지 띄웁니다. 속은 수비수는 <code className="text-amber-300">0.78초</code> 동안 반대로 쏠렸다가 흙먼지를 내며 멈춥니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">16×16 8프레임 공</strong>: 진한 외곽선·순백 바탕·검은 오각형이 8단계로 구르는 공을 정배율로 그립니다. 뜨면 최대 <code className="text-sky-300">1.38배</code>까지 커지고, 빠르게 날아갈 때는 뒤로 2~3단 잔상이 붙습니다. 50:50 경합에 들어갈 때 공이 순간 이동하던 현상도 없앴습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
 
         </div>

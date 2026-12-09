@@ -965,6 +965,12 @@ export interface PitchSpriteBakeRequest {
   readonly player?: AppearanceInputPlayer;
 }
 
+export interface PitchSpriteFrameSource {
+  readonly canvas: PitchSpriteStripCanvas;
+  readonly sx: number;
+  readonly sy: number;
+}
+
 export interface BakedPitchSpriteEntry {
   readonly cacheKey: string;
   readonly playerId: string;
@@ -976,6 +982,11 @@ export interface BakedPitchSpriteEntry {
   readonly frameGrids: readonly PixelGrid[];
   /** v12.38 lazy strips: bakes one frame into the strip on first use (no-op once baked). */
   readonly ensureFrame?: (frameIndex: number) => void;
+  /**
+   * v12.38.1 lazy entries keep one small canvas per action (allocated on that action's first frame)
+   * instead of one 11904px strip; this maps a frame + facing row to its canvas and source x/y.
+   */
+  readonly frameSource?: (frameIndex: number, row: 0 | 1) => PitchSpriteFrameSource | null;
   readonly isFrameBaked?: (frameIndex: number) => boolean;
 }
 
@@ -1155,15 +1166,40 @@ function spriteBakeNowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
 }
 
+interface SpriteStripSurface {
+  readonly canvas: PitchSpriteStripCanvas;
+  readonly ctx: CanvasRenderingContext2D | null;
+}
+
 interface SpriteStripBakeState {
   readonly spec: SdCharacterSpec;
   readonly grids: PixelGrid[];
   readonly baked: Uint8Array;
   readonly order: Uint16Array;
   readonly essentialCount: number;
-  readonly ctx: CanvasRenderingContext2D | null;
+  /** Eager entries: the whole 11904x128 strip. */
+  readonly strip: SpriteStripSurface | null;
+  /** Lazy entries: one canvas per action (undefined = not allocated yet, null = no canvas support). */
+  readonly segments: (SpriteStripSurface | null | undefined)[] | null;
   bakedCount: number;
   cursor: number;
+}
+
+/** Action index (into PITCH_SPRITE_ACTIONS) and local frame of every global frame index. */
+const FRAME_ACTION_INDEX = new Uint8Array(PITCH_SPRITE_FRAME_COUNT);
+const FRAME_LOCAL_INDEX = new Uint8Array(PITCH_SPRITE_FRAME_COUNT);
+PITCH_SPRITE_ACTIONS.forEach((action, ai) => {
+  const spec = PITCH_SPRITE_ACTION_SPECS[action];
+  for (let i = 0; i < spec.frameCount; i += 1) {
+    FRAME_ACTION_INDEX[spec.startFrame + i] = ai;
+    FRAME_LOCAL_INDEX[spec.startFrame + i] = i;
+  }
+});
+
+function releaseStripSurface(surface: SpriteStripSurface | null | undefined): void {
+  if (!surface) return;
+  surface.canvas.width = 0;
+  surface.canvas.height = 0;
 }
 
 /**
@@ -1183,6 +1219,11 @@ export class PitchSpriteSheetCache {
   private readonly lazy: boolean;
   private scratch: StripFlushScratch | null | undefined;
   private roundRobin: number;
+  /** Running average cost of one frame bake (ms), used to keep background slices inside budget. */
+  private frameCostMs: number;
+  /** v12.38.1 on-demand bake budget for the frame being drawn (Infinity until beginRenderFrame). */
+  private onDemandBudgetMs: number;
+  private onDemandSpentMs: number;
 
   constructor(options?: {
     createCanvas?: (w: number, h: number) => PitchSpriteStripCanvas | null;
@@ -1194,6 +1235,44 @@ export class PitchSpriteSheetCache {
     this.lazy = options?.lazy === true;
     this.scratch = undefined;
     this.roundRobin = 0;
+    this.frameCostMs = 1;
+    this.onDemandBudgetMs = Number.POSITIVE_INFINITY;
+    this.onDemandSpentMs = 0;
+  }
+
+  /**
+   * v12.38.1: called once per drawn frame. Frames that are not baked yet are baked on demand until
+   * `onDemandBudgetMs` is spent; past that, the nearest baked frame of the same action (else the
+   * standing frame) is drawn for this one frame, so 22 players breaking into a run at the whistle
+   * never stall the main thread. The background baker fills the rest within a second or two.
+   */
+  public beginRenderFrame(onDemandBudgetMs: number): void {
+    this.onDemandBudgetMs = onDemandBudgetMs;
+    this.onDemandSpentMs = 0;
+  }
+
+  /** The frame to draw for `f`: baked now if the budget allows, else the closest baked stand-in. */
+  private bakeOrStandIn(st: SpriteStripBakeState, f: number): number {
+    if (st.baked[f] === 1) return f;
+    if (this.onDemandSpentMs < this.onDemandBudgetMs) {
+      const t = spriteBakeNowMs();
+      this.bakeFrame(st, f);
+      this.onDemandSpentMs += spriteBakeNowMs() - t;
+      return f;
+    }
+    const spec = PITCH_SPRITE_ACTION_SPECS[PITCH_SPRITE_ACTIONS[FRAME_ACTION_INDEX[f]]];
+    const local = FRAME_LOCAL_INDEX[f];
+    for (let d = 1; d < spec.frameCount; d += 1) {
+      const back = spec.startFrame + ((local - d + spec.frameCount) % spec.frameCount);
+      if (st.baked[back] === 1) return back;
+      const fwd = spec.startFrame + ((local + d) % spec.frameCount);
+      if (st.baked[fwd] === 1) return fwd;
+    }
+    const stand = st.order === SPRITE_BAKE_ORDER_OUTFIELD
+      ? PITCH_SPRITE_ACTION_SPECS.idle.startFrame
+      : PITCH_SPRITE_ACTION_SPECS.gk_ready.startFrame;
+    if (st.baked[stand] !== 1) this.bakeFrame(st, stand);
+    return stand;
   }
 
   public get size(): number {
@@ -1229,9 +1308,36 @@ export class PitchSpriteSheetCache {
     if (st.baked[f] === 1) return;
     const grid = renderSdCharacterFrame(st.spec, poseForFrame(f)).grid;
     st.grids[f] = grid;
-    if (st.ctx) flushGridCellToStrip(st.ctx, grid, f * PITCH_SPRITE_CELL_W, this.flushScratch(st.ctx));
+    if (st.strip) {
+      if (st.strip.ctx) {
+        flushGridCellToStrip(st.strip.ctx, grid, f * PITCH_SPRITE_CELL_W, this.flushScratch(st.strip.ctx));
+      }
+    } else if (st.segments) {
+      const seg = this.segmentFor(st, FRAME_ACTION_INDEX[f]);
+      if (seg?.ctx) {
+        flushGridCellToStrip(seg.ctx, grid, FRAME_LOCAL_INDEX[f] * PITCH_SPRITE_CELL_W, this.flushScratch(seg.ctx));
+      }
+    }
     st.baked[f] = 1;
     st.bakedCount += 1;
+  }
+
+  /** The action's own small canvas (frameCount cells x 2 facing rows), allocated on first use. */
+  private segmentFor(st: SpriteStripBakeState, actionIndex: number): SpriteStripSurface | null {
+    const segments = st.segments;
+    if (!segments) return null;
+    const existing = segments[actionIndex];
+    if (existing !== undefined) return existing;
+    const frameCount = PITCH_SPRITE_ACTION_SPECS[PITCH_SPRITE_ACTIONS[actionIndex]].frameCount;
+    const canvas = this.createCanvas(frameCount * PITCH_SPRITE_CELL_W, PITCH_SPRITE_STRIP_H);
+    let surface: SpriteStripSurface | null = null;
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      if (ctx) ctx.imageSmoothingEnabled = false;
+      surface = { canvas, ctx };
+    }
+    segments[actionIndex] = surface;
+    return surface;
   }
 
   private bakeAll(st: SpriteStripBakeState): void {
@@ -1280,18 +1386,21 @@ export class PitchSpriteSheetCache {
       kitShorts: request.kitShorts,
     });
 
-    const canvas = this.createCanvas(
-      PITCH_SPRITE_STRIP_W,
-      PITCH_SPRITE_STRIP_H,
-    );
-    let ctx: CanvasRenderingContext2D | null = null;
-    if (canvas) {
-      ctx = canvas.getContext('2d');
-      if (ctx) {
-        ctx.imageSmoothingEnabled = false;
-        ctx.clearRect(0, 0, PITCH_SPRITE_STRIP_W, PITCH_SPRITE_STRIP_H);
+    // v12.38.1: a lazy entry allocates nothing here (each action gets its own small canvas on its first
+    // frame); an eager entry keeps the single strip. A fresh canvas is already transparent, so it is
+    // never cleared (that forced the whole 6MB backing store to be allocated and wiped up front).
+    let strip: SpriteStripSurface | null = null;
+    if (!this.lazy) {
+      const canvas = this.createCanvas(PITCH_SPRITE_STRIP_W, PITCH_SPRITE_STRIP_H);
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) ctx.imageSmoothingEnabled = false;
+        strip = { canvas, ctx };
       }
     }
+    const segments: (SpriteStripSurface | null | undefined)[] | null = this.lazy
+      ? Array.from<SpriteStripSurface | null | undefined>({ length: PITCH_SPRITE_ACTIONS.length })
+      : null;
 
     const st: SpriteStripBakeState = {
       spec,
@@ -1299,7 +1408,8 @@ export class PitchSpriteSheetCache {
       baked: new Uint8Array(PITCH_SPRITE_FRAME_COUNT),
       order: request.isGk ? SPRITE_BAKE_ORDER_GK : SPRITE_BAKE_ORDER_OUTFIELD,
       essentialCount: request.isGk ? SPRITE_ESSENTIAL_FRAME_COUNT_GK : SPRITE_ESSENTIAL_FRAME_COUNT_OUTFIELD,
-      ctx,
+      strip,
+      segments,
       bakedCount: 0,
       cursor: 0,
     };
@@ -1311,13 +1421,19 @@ export class PitchSpriteSheetCache {
       appearance,
       heightTier: appearance.height,
       kit,
-      canvas,
+      canvas: strip ? strip.canvas : null,
       get frameGrids(): readonly PixelGrid[] {
         bakeAll();
         return st.grids;
       },
       ensureFrame: bakeFrame,
       isFrameBaked: (frameIndex: number) => st.baked[clampFrameIndex(frameIndex)] === 1,
+      frameSource: (frameIndex: number, row: 0 | 1): PitchSpriteFrameSource | null => {
+        const f = this.bakeOrStandIn(st, clampFrameIndex(frameIndex));
+        if (st.strip) return { canvas: st.strip.canvas, sx: f * PITCH_SPRITE_CELL_W, sy: row * PITCH_SPRITE_CELL_H };
+        const seg = this.segmentFor(st, FRAME_ACTION_INDEX[f]);
+        return seg ? { canvas: seg.canvas, sx: FRAME_LOCAL_INDEX[f] * PITCH_SPRITE_CELL_W, sy: row * PITCH_SPRITE_CELL_H } : null;
+      },
     };
     this.cache.set(cacheKey, entry);
     this.states.set(cacheKey, st);
@@ -1380,6 +1496,7 @@ export class PitchSpriteSheetCache {
     if (states.length === 0) return 0;
     const t0 = spriteBakeNowMs();
     let idle = 0;
+    let bakedHere = 0;
     while (idle < states.length) {
       const st = states[this.roundRobin % states.length];
       this.roundRobin = (this.roundRobin + 1) % states.length;
@@ -1389,7 +1506,13 @@ export class PitchSpriteSheetCache {
         continue;
       }
       idle = 0;
+      // v12.38.1: stop before a frame that would overrun the slice (the first frame always goes)
+      const spent = spriteBakeNowMs() - t0;
+      if (bakedHere > 0 && spent + this.frameCostMs > budgetMs) break;
+      const fs = spriteBakeNowMs();
       this.bakeFrame(st, f);
+      this.frameCostMs = this.frameCostMs * 0.8 + (spriteBakeNowMs() - fs) * 0.2;
+      bakedHere += 1;
       if (spriteBakeNowMs() - t0 >= budgetMs) break;
     }
     return this.pendingFrameCount;
@@ -1398,25 +1521,39 @@ export class PitchSpriteSheetCache {
   public delete(cacheKey: string): boolean {
     const entry = this.cache.get(cacheKey);
     if (!entry) return false;
-    if (entry.canvas) {
-      entry.canvas.width = 0;
-      entry.canvas.height = 0;
-    }
+    const st = this.states.get(cacheKey);
+    if (st) this.releaseSurfaces(st);
     this.states.delete(cacheKey);
     return this.cache.delete(cacheKey);
   }
 
+  private releaseSurfaces(st: SpriteStripBakeState): void {
+    releaseStripSurface(st.strip);
+    if (st.segments) for (const seg of st.segments) releaseStripSurface(seg);
+  }
+
   public dispose(): void {
-    for (const entry of this.cache.values()) {
-      if (entry.canvas) {
-        entry.canvas.width = 0;
-        entry.canvas.height = 0;
-      }
-    }
+    for (const st of this.states.values()) this.releaseSurfaces(st);
     this.cache.clear();
     this.states.clear();
     this.roundRobin = 0;
   }
+}
+
+/**
+ * Where a baked frame lives (strip or per-action canvas), baking it first if the background baker has
+ * not reached it yet (v12.38 on-demand bake). null = no canvas support (tests / SSR).
+ */
+export function resolvePitchSpriteFrameSource(
+  entry: BakedPitchSpriteEntry,
+  frameIndex: number,
+  row: 0 | 1,
+): PitchSpriteFrameSource | null {
+  const f = Math.max(0, Math.min(PITCH_SPRITE_FRAME_COUNT - 1, Math.floor(frameIndex)));
+  if (entry.frameSource) return entry.frameSource(f, row);
+  entry.ensureFrame?.(f);
+  if (!entry.canvas) return null;
+  return { canvas: entry.canvas, sx: f * PITCH_SPRITE_CELL_W, sy: row * PITCH_SPRITE_CELL_H };
 }
 
 export function drawBakedPitchSpriteFrame(
@@ -1428,15 +1565,8 @@ export function drawBakedPitchSpriteFrame(
   footY: number,
   scale = 1,
 ): boolean {
-  if (!entry.canvas) return false;
-  const clampedFrame = Math.max(
-    0,
-    Math.min(PITCH_SPRITE_FRAME_COUNT - 1, Math.floor(frameIndex)),
-  );
-  // v12.38 on-demand bake: a frame the background baker has not reached yet is baked right here
-  entry.ensureFrame?.(clampedFrame);
-  const sx = clampedFrame * PITCH_SPRITE_CELL_W;
-  const sy = row * PITCH_SPRITE_CELL_H;
+  const src = resolvePitchSpriteFrameSource(entry, frameIndex, row);
+  if (!src) return false;
   const dw = Math.round(PITCH_SPRITE_CELL_W * scale);
   const dh = Math.round(PITCH_SPRITE_CELL_H * scale);
   const dx = Math.round(footX - PITCH_SPRITE_CENTER_X * scale);
@@ -1444,9 +1574,9 @@ export function drawBakedPitchSpriteFrame(
 
   ctx.imageSmoothingEnabled = false;
   ctx.drawImage(
-    entry.canvas as unknown as CanvasImageSource,
-    sx,
-    sy,
+    src.canvas as unknown as CanvasImageSource,
+    src.sx,
+    src.sy,
     PITCH_SPRITE_CELL_W,
     PITCH_SPRITE_CELL_H,
     dx,
@@ -1455,6 +1585,165 @@ export function drawBakedPitchSpriteFrame(
     dh,
   );
   return true;
+}
+
+/**
+ * v12.38.1 render-only airborne lift in sprite pixels per local frame. A 64px cell caps how high a
+ * baked jump can rise, so the flight frames of a header / volley / celebration leap / GK dive are
+ * also lifted on screen above the foot ring (which stays on the turf and reads as the shadow).
+ * Purely visual: the match simulation never reads it, so 1x/2x/4x stay deterministic.
+ */
+export const PITCH_ACTION_SCREEN_LIFT: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = {
+  header_jump: [0, 2, 5, 7, 6, 3, 1, 0],
+  volley_kick: [0, 1, 3, 4, 3, 1, 0, 0],
+  celebrate: [0, 2, 5, 4, 1, 0, 3, 0],
+  gk_dive: [0, 1, 3, 4, 4, 2, 0, 0],
+};
+
+const FRAME_SCREEN_LIFT = new Uint8Array(PITCH_SPRITE_FRAME_COUNT);
+for (const action of PITCH_SPRITE_ACTIONS) {
+  const lifts = PITCH_ACTION_SCREEN_LIFT[action];
+  if (!lifts) continue;
+  const spec = PITCH_SPRITE_ACTION_SPECS[action];
+  for (let i = 0; i < spec.frameCount; i += 1) FRAME_SCREEN_LIFT[spec.startFrame + i] = lifts[i] ?? 0;
+}
+
+/** Extra on-screen lift (sprite px, multiply by the draw scale) of a global sprite frame. */
+export function resolvePitchSpriteScreenLift(frameIndex: number): number {
+  const f = Math.floor(frameIndex);
+  return f >= 0 && f < PITCH_SPRITE_FRAME_COUNT ? FRAME_SCREEN_LIFT[f] : 0;
+}
+
+/** Sprite-pixel height of the head centre above the foot line on a frame (incl. its screen lift). */
+export function resolvePitchSpriteHeadLiftPx(frameIndex: number): number {
+  const f = Math.max(0, Math.min(PITCH_SPRITE_FRAME_COUNT - 1, Math.floor(frameIndex)));
+  const head = PITCH_SPRITE_FRAMES[f].headAnchor;
+  return PITCH_SPRITE_FOOT_Y - (REFERENCE_HEAD.y + head.dy) + FRAME_SCREEN_LIFT[f];
+}
+
+/**
+ * v12.38.1 frame-synced action FX: one cue fires when its local frame is entered, so the dust,
+ * rings and sprays land on the plant / strike / take-off / landing poses instead of the first
+ * frame of the action. Render-only (the simulation never reads it) and skipped at 4x.
+ */
+export interface PitchActionKeyframeFx {
+  readonly frame: number;
+  readonly kind: PitchFxKind;
+  readonly count?: number;
+  readonly sizeMult?: number;
+  readonly ttl?: number;
+  /** Offset along the facing direction (pitch units; negative = behind). */
+  readonly ahead?: number;
+  /** Effect angle relative to the facing direction (radians, PI = backwards). */
+  readonly turn?: number;
+  /** Fixed effect height (pitch z units). */
+  readonly z?: number;
+  /** Spawn at the sprite's head height on that frame (header contact). */
+  readonly atHead?: boolean;
+  /** Skipped for an action that struck a shot (the shot strike burst already draws it). */
+  readonly skipOnShot?: boolean;
+  /** Fires only on the first pass of a looping action. */
+  readonly once?: boolean;
+  /** Fires only while the player moves at least this fast (pitch units / s). */
+  readonly minSpeed?: number;
+}
+
+const BEHIND = Math.PI;
+
+export const PITCH_ACTION_KEYFRAME_FX: Readonly<
+  Partial<Record<PitchSpriteAction, readonly PitchActionKeyframeFx[]>>
+> = {
+  // foot-plant dust on both contact squashes, a faint speed streak at full tilt
+  sprint: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 0.2 },
+  ],
+  dribble_run: [
+    { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+    { frame: 5, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+  ],
+  // plant -> inside-foot sweep on the smear frame -> turf puff under the push-through
+  pass_kick: [
+    { frame: 0, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.62, ahead: 0.008, z: 0.12 },
+    { frame: 3, kind: 'puff_cloud', count: 2, ahead: 0.006 },
+  ],
+  // plant dust on the backswing, a big sweep on the strike, swoosh on the follow-through, skip landing
+  power_kick: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.9, ahead: 0.009, z: 0.25, skipOnShot: true },
+    { frame: 3, kind: 'puff_cloud', count: 3, ahead: 0.006 },
+    { frame: 4, kind: 'speed_lines', count: 3, ahead: 0.004 },
+    { frame: 6, kind: 'dust_burst', count: 2 },
+  ],
+  // spring take-off puff -> airborne scissor arc -> landing puff + turf
+  volley_kick: [
+    { frame: 1, kind: 'puff_cloud', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 1.05, ttl: 0.32, ahead: 0.008, z: 0.75, skipOnShot: true },
+    { frame: 6, kind: 'puff_cloud', count: 3 },
+    { frame: 6, kind: 'turf_spray', count: 2 },
+  ],
+  // crouch dust -> take-off ring at the boots -> forehead shock at the head -> landing puff
+  header_jump: [
+    { frame: 0, kind: 'dust_burst', count: 3 },
+    { frame: 1, kind: 'air_ring', z: 0.04 },
+    { frame: 4, kind: 'header_shock', count: 1, atHead: true, ahead: 0.005, skipOnShot: true },
+    { frame: 7, kind: 'puff_cloud', count: 3 },
+  ],
+  // drop skid -> continuous turf spray through the whole slide -> brace dust
+  slide_tackle: [
+    { frame: 1, kind: 'skid_mark' },
+    { frame: 2, kind: 'turf_spray', count: 3 },
+    { frame: 3, kind: 'turf_spray', count: 3 },
+    { frame: 4, kind: 'turf_spray', count: 3 },
+    { frame: 5, kind: 'turf_spray', count: 2 },
+    { frame: 6, kind: 'dust_burst', count: 3 },
+  ],
+  // take-off dust -> stretch streaks at full extension -> turf impact
+  gk_dive: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND },
+    { frame: 3, kind: 'speed_lines', count: 3, z: 0.8 },
+    { frame: 6, kind: 'puff_cloud', count: 4 },
+    { frame: 6, kind: 'turf_spray', count: 3 },
+  ],
+  // shoulder contact spark on the deepest lean (once per duel)
+  duel_clash: [
+    { frame: 2, kind: 'duel_spark', count: 4, ahead: 0.006, z: 0.9, once: true },
+    { frame: 2, kind: 'dust_burst', count: 2, once: true },
+  ],
+  // leap dust -> landing puff -> second hop landing
+  celebrate: [
+    { frame: 1, kind: 'dust_burst', count: 2 },
+    { frame: 4, kind: 'puff_cloud', count: 2 },
+    { frame: 7, kind: 'puff_cloud', count: 1 },
+  ],
+};
+
+/**
+ * Local frames entered between two samples of the same action (prevLocal -1 = just started).
+ * Writes into `out` (no allocation); a one-shot that restarted counts from frame 0 again.
+ */
+export function collectEnteredActionFrames(
+  prevLocal: number,
+  local: number,
+  frameCount: number,
+  loop: boolean,
+  out: number[],
+): number[] {
+  out.length = 0;
+  if (local === prevLocal || frameCount <= 0) return out;
+  if (prevLocal < 0 || (!loop && local < prevLocal)) {
+    for (let f = 0; f <= local; f += 1) out.push(f);
+    return out;
+  }
+  let f = prevLocal;
+  for (let guard = 0; guard < frameCount; guard += 1) {
+    f = (f + 1) % frameCount;
+    out.push(f);
+    if (f === local) break;
+  }
+  return out;
 }
 
 // ============================================================================

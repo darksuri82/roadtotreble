@@ -183,6 +183,13 @@ Companion discipline skills installed in this workspace (`.agents/skills/`):
    - **Hair stays masculine:** `long_flow` stops at the jaw, `ponytail` is a low bun (no hanging tail). The L tier never sinks under the foot line (grounded frames give up the top margin first; real jumps lift at least 1px).
    - **No side swap at half-time:** each team attacks the same goal in both halves (kick-off staging, camera and restarts assume it).
 
+13. **Bold Motions, Frame-Synced Action FX & Frame-Budgeted Baking (`v12.38.1`):**
+   - **Motions only get bigger:** every action's widest frame / idle width must stay at or above the v12.37 baseline (`V1237_WIDTH_OVER_IDLE` in `v12381BolderMotionsKeyframeFxAndLag.test.ts`; e.g. `power 1.32`, `slide 2.01`, `celebrate 1.60`). When widening a pose, keep `headAnchor dx <= 12` and the frame-to-frame centroid jump `<= 8`.
+   - **Screen lift is render-only:** `PITCH_ACTION_SCREEN_LIFT` (`header_jump` / `volley_kick` / `celebrate` / `gk_dive`) raises the sprite above its foot ring in `PitchMatch2D` (`footY - bounceLiftPx - airLiftPx`, ghosts too). In-cell jump height is capped by the tier head-room (`topMin`), so raise this table rather than the pose `air`. The sim never reads it.
+   - **Action FX live in `PITCH_ACTION_KEYFRAME_FX`,** keyed by local frame (dust on grounded `bob <= 0` frames, `kick_arc` on smear frames, `header_shock` with `atHead`), with `skipOnShot` where `resolveShotImpactFxBurst` already draws the ball-side burst and `once` for single bursts. Fire them through `collectEnteredActionFrames` (catches frames skipped by the 2x key-pose snap, loop wraps and one-shot restarts) — never `localFrame === n`, and never from the `actionChanged` block.
+   - **Baking budget:** call `spriteCache.beginRenderFrame(4)` each drawn frame; past `4ms` the cache shows the nearest baked frame of the same action (`bakeOrStandIn`). Kick-off prewarms standing frames only (`prewarmEssentialSync(undefined, 0)`); lazy caches store one canvas per action (`resolvePitchSpriteFrameSource`). The match loop is a `useLayoutEffect` so the first frame lands before the first paint.
+   - **Clubhouse:** the injured player on the treatment bed (`bakeRestingPlayerCanvas`) and youth portraits (`resolveYouthRigBust`, age-17 look) come from the pitch rig; the manager chibi stays as it is (front step fixed by `liftManagerFrontStep` only).
+
 ## 4. `matchEngine` Win-Rate & Goal Balance Preservation Rules
 
 1. **One-Way Authority Boundary:**
