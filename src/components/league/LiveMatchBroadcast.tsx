@@ -31,7 +31,7 @@ import {
   resolvePitchFinalTheme,
 } from '../../engine/pitchSimEngine';
 import type { PitchSimLiveMetrics } from '../../engine/pitchSimTypes';
-import { resolveMatchKitColors } from '../../engine/pitchPixelSprites';
+import { PitchRenderAssetCache, resolveMatchKitColors } from '../../engine/pitchPixelSprites';
 import {
   computePlayerStaminaPct,
   getPlayerStaminaStat,
@@ -348,16 +348,20 @@ export function LiveMatchBroadcast({
   // Snapshot 1st-half starters once per fixture so starts vs subAppearances are exact
   const firstHalfStartersRef = useRef<Player[]>([]);
   const lastFixtureIdRef = useRef<string | null>(null);
+  // v12.38 one sprite/ball strip bake per match: the pitch unmounts at half-time, the strips stay here
+  const [pitchRenderAssets] = useState(() => new PitchRenderAssetCache());
+  useEffect(() => () => pitchRenderAssets.dispose(), [pitchRenderAssets]);
 
   useEffect(() => {
     if (halftime && lastFixtureIdRef.current !== halftime.fixtureId) {
+      if (lastFixtureIdRef.current !== null) pitchRenderAssets.dispose();
       lastFixtureIdRef.current = halftime.fixtureId;
       firstHalfStartersRef.current = state.starters.filter(
         (p): p is Player => p !== null,
       );
       setConfirmedSubRecords([]);
     }
-  }, [halftime, state.starters]);
+  }, [halftime, state.starters, pitchRenderAssets]);
 
   const phase = halftime?.phase ?? null;
 
@@ -2586,6 +2590,7 @@ export function LiveMatchBroadcast({
               {/* 1) 2D Pitch */}
               <div className="lg:col-span-9">
                 <PitchMatch2D
+                  renderAssets={pitchRenderAssets}
                   simSessionKey={simSessionKey}
                   simSeed={override?.simSeed ?? halftime.fixtureId}
                   homeClub={home}

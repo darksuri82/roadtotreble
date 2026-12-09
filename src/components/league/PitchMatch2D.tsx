@@ -34,6 +34,7 @@ import {
   PITCH_SPRITE_HEAD_TOP_Y,
   PitchFxPool,
   PitchSpriteSheetCache,
+  isSkillBodyAction,
   BROADCAST_BANNER_HEIGHT,
   CARD_FLASH_H,
   resolveAgentSpriteFrame,
@@ -54,6 +55,7 @@ import {
   USER_CARRIER_POINTER_W,
   USER_PASS_TARGET_HINT_ROWS,
 } from '../../engine/pitchPixelSprites';
+import type { PitchRenderAssetCache } from '../../engine/pitchPixelSprites';
 import {
   applyStadiumLightingPass,
   drawPixelGoalsBackLayer,
@@ -104,7 +106,8 @@ function isPixelBroadcastMode(mode: PitchViewMode): boolean {
   return mode !== 'tactical';
 }
 
-const PLAYER_SPRITE_SCALE_MULT = 1.06;
+// v12.38 64px SD cells already carry the taller athletic figure: draw them 1:1 on the projection scale
+const PLAYER_SPRITE_SCALE_MULT = 1.0;
 
 function loadSavedPitchViewMode(): PitchViewMode {
   if (typeof window === 'undefined') return 'wide_tv';
@@ -197,6 +200,8 @@ export interface PitchMatch2DProps {
   onHalfComplete?: () => void;
   /** Which side the user manages (sky aura + double foot ring, carrier pointer, pass hint, 내 팀 badge). */
   userSide?: 'home' | 'away' | null;
+  /** v12.38 match-level sprite + ball strips owned by the broadcast so both halves share one bake. */
+  renderAssets?: PitchRenderAssetCache | null;
 }
 
 const PATTERN_BADGE_LABELS: Record<HighlightPatternId, string> = {
@@ -391,8 +396,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   onLiveMetricsChange,
   onHalfComplete,
   userSide = null,
+  renderAssets = null,
 }: PitchMatch2DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const renderAssetsRef = useRef<PitchRenderAssetCache | null>(renderAssets);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<PitchSimState | null>(null);
   const sessionKeyRef = useRef<string | null>(null);
@@ -675,8 +682,25 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let dirty = true;
     let lastTs = performance.now();
 
-    const spriteCache = new PitchSpriteSheetCache();
-    const pixelBallStrip = bakePixelBallStrip();
+    // v12.38 instant start: lazy strips (on-demand frames + kick-off prewarm + a 4ms background baker);
+    // a broadcast-owned cache keeps every baked strip across the half-time remount
+    const sharedAssets = renderAssetsRef.current;
+    const spriteCache = sharedAssets ? sharedAssets.sprites : new PitchSpriteSheetCache({ lazy: true });
+    const pixelBallStrip = sharedAssets ? sharedAssets.getBallStrip() : bakePixelBallStrip();
+    let essentialPrewarmed = false;
+    let bakeAnimId = 0;
+    const runBackgroundBake = () => {
+      bakeAnimId = 0;
+      if (document.hidden) return;
+      if (spriteCache.stepBackgroundBake(4) > 0) {
+        bakeAnimId = window.requestAnimationFrame(runBackgroundBake);
+      }
+    };
+    const scheduleBackgroundBake = () => {
+      if (bakeAnimId === 0 && spriteCache.pendingFrameCount > 0) {
+        bakeAnimId = window.requestAnimationFrame(runBackgroundBake);
+      }
+    };
     const fxPool = new PitchFxPool();
     const cameraState = createPitchCameraState(
       0.5,
@@ -870,6 +894,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const handleVisibilityChange = () => {
       if (!document.hidden) {
         wakeRender();
+        if (essentialPrewarmed) scheduleBackgroundBake();
       } else if (animId !== 0) {
         window.cancelAnimationFrame(animId);
         animId = 0;
@@ -1514,10 +1539,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 angle: ag.facingAngle,
                 speedMult: curSpeed,
               });
-            } else if (
-              ag.spriteAction === 'skill_feint' ||
-              ag.spriteAction === 'skill_stepover'
-            ) {
+            } else if (isSkillBodyAction(ag.spriteAction)) {
               fxPool.spawn({
                 kind: 'speed_lines',
                 x: ag.x,
@@ -1771,10 +1793,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const isSkillMoveActor = Boolean(
             skillMove && skillMove.isHome === isH && skillMove.actorIdx === idx,
           );
-          const isSkillAction =
-            ag.spriteAction === 'skill_feint' ||
-            ag.spriteAction === 'skill_stepover' ||
-            ag.spriteAction === 'skill_spin';
+          const isSkillAction = isSkillBodyAction(ag.spriteAction);
           const isExplosiveSprint =
             ag.spriteAction === 'sprint' &&
             ag.sprintFactor > 0.88 &&
@@ -1798,6 +1817,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           );
           const slot = afterimageSlots[afterimageCursor];
           afterimageCursor = (afterimageCursor + 1) % afterimageSlots.length;
+          entry.ensureFrame?.(resolved.frameIndex);
           slot.active = true;
           slot.entry = entry;
           slot.frameIndex = resolved.frameIndex;
@@ -2303,7 +2323,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         for (const preKey of sim.revealedEventKeys) {
           emittedReveals.add(preKey);
         }
-        spriteCache.dispose();
+        if (!sharedAssets) spriteCache.dispose();
+        essentialPrewarmed = false;
         fxPool.clear();
         resetPitchCamera(
           cameraState,
@@ -3018,6 +3039,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           aShadow.heightTier = aEntry.heightTier;
           aShadow.spriteAction = aa.spriteAction;
           aShadow.facingRight = aa.facingRight;
+        }
+        if (!essentialPrewarmed) {
+          // kick-off: every player's standing frame (keepers: set stance) + as much of the
+          // stand/jog/sprint cycles as fits in 35ms, the rest streams in from the background baker
+          essentialPrewarmed = true;
+          spriteCache.prewarmEssentialSync(undefined, 35);
+          scheduleBackgroundBake();
         }
         drawStadiumWorldShadows(ctx, proj, {
           players: shadowPlayerBuffer,
@@ -4299,8 +4327,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       wakeRenderRef.current = null;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       ro.disconnect();
-      spriteCache.dispose();
-      pixelBallStrip.dispose();
+      if (bakeAnimId !== 0) {
+        window.cancelAnimationFrame(bakeAnimId);
+        bakeAnimId = 0;
+      }
+      if (!sharedAssets) {
+        spriteCache.dispose();
+        pixelBallStrip.dispose();
+      }
       fxPool.clear();
       playerLookupRef.current.clear();
       if (tintScratchCanvas) {
