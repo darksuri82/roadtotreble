@@ -1,5 +1,6 @@
 import type {
   BallState,
+  PitchFreeKickTier,
   PitchGoalKickMode,
   PitchRestartKind,
   PitchRestartState,
@@ -14,14 +15,17 @@ import {
   clamp,
   getAttackDepth,
   launchBallFlight,
+  markSetPieceDelivery,
   nextSimRng,
   noteOpenPlayShotResult,
   placeAgentForSetPiece,
   resetBallToSpot,
   resolveFatigueLoad,
   resolveGoalKickExecution,
+  resolvePassFlightTiming,
   setAgentPose,
   showBroadcastBanner,
+  solvePassLaunch,
 } from './pitchSkillBallPhysics';
 
 // ============================================================================
@@ -307,7 +311,70 @@ export const FREE_KICK_COOLDOWN_SEC = 24;
 /** Wall 9.15m from the ball. */
 export const FREE_KICK_WALL_DISTANCE = 0.09;
 /** From this attacking depth on the free kick is delivered into the box (otherwise a build-up pass). */
-export const FREE_KICK_BOX_DELIVERY_DEPTH = 0.68;
+export const FREE_KICK_BOX_DELIVERY_DEPTH = 0.62;
+/**
+ * v12.39 free-kick tiers. Direct (shooting range, central enough): a wall of 3-4, the taker strikes at
+ * goal or curls it in. Cross (from 0.62): runners on the offside line attack a curled ball into the box.
+ * Build-up (deeper): forward / diagonal outlets only - never a pass back toward his own goal.
+ */
+export const FREE_KICK_DIRECT_DEPTH = 0.72;
+export const FREE_KICK_DIRECT_MAX_Y_OFFSET = 0.24;
+export const FREE_KICK_WALL4_DEPTH = 0.8;
+export const FREE_KICK_RUNNER_LINE_MIN = 0.8;
+export const FREE_KICK_RUNNER_LINE_MAX = 0.86;
+/** How far beyond the line the runners attack, and how long before the kick they go. */
+export const FREE_KICK_RUNNER_RUN_DEPTH = 0.075;
+export const FREE_KICK_RUN_SEC = 0.45;
+/** A build-up free kick is played at least this much forward of the spot. */
+export const FREE_KICK_FORWARD_MIN_GAIN = 0.02;
+/** Ctrl-point offset of a curled free-kick cross (bends toward goal, away from the keeper). */
+export const FREE_KICK_CROSS_CURL_OFFSET = 0.05;
+/** v12.39 attacking throw-ins (from this depth) are thrown forward only. */
+export const ATTACKING_THROW_IN_DEPTH = 0.64;
+
+/**
+ * v12.39 corner routine. 75-80% are whipped in (arcZ 0.65-0.85, in- or out-swinging) to four zones:
+ * penalty spot, far post, near post (the three best headers) and the box edge (the best shooter left);
+ * a fifth man offers the short corner. Two weak headers of the back line stay home. The defenders
+ * split into 5 zonal spots, 4 man-markers (goal side) and one outlet left upfield.
+ */
+export const CORNER_CROSS_SHARE = 0.8;
+export const CORNER_INSWING_SHARE = 0.55;
+export const CORNER_CROSS_MIN_ARC_Z = 0.65;
+export const CORNER_CROSS_MAX_ARC_Z = 0.85;
+export const CORNER_CROSS_SPEED = 0.44;
+export const CORNER_SWING_CTRL_OFFSET = 0.06;
+export const CORNER_ZONE_RUN_SEC = 0.45;
+export const CORNER_WALK_MIN_SEC = 0.9;
+export const CORNER_WALK_MAX_SEC = 1.3;
+export const CORNER_QUICK_WALK_MIN_SEC = 0.6;
+export const CORNER_QUICK_WALK_MAX_SEC = 0.8;
+export const CORNER_REST_DEFENDERS = 2;
+export const CORNER_OUTLET_DEPTH = 0.52;
+export const CORNER_MARK_GOAL_SIDE = 0.014;
+/** Attacking zones (attack depth, y for a corner taken from the y < 0.5 side). */
+export const CORNER_ATTACK_ZONES: readonly { id: string; depth: number; y: number }[] = [
+  { id: 'penalty_spot', depth: 0.892, y: 0.5 },
+  { id: 'far_post', depth: 0.935, y: 0.565 },
+  { id: 'near_post', depth: 0.94, y: 0.455 },
+  { id: 'edge', depth: 0.815, y: 0.52 },
+];
+/** Where the three headers wait before their late runs (crossing paths into the zones). */
+const CORNER_ZONE_STARTS: readonly { depth: number; y: number }[] = [
+  { depth: 0.862, y: 0.6 },
+  { depth: 0.872, y: 0.64 },
+  { depth: 0.868, y: 0.5 },
+];
+/** Defending zonal spots: near post, the 6-yard line x3, the edge of the box. */
+export const CORNER_ZONAL_SPOTS: readonly { id: string; depth: number; y: number }[] = [
+  { id: 'near_post', depth: 0.985, y: 0.455 },
+  { id: 'six_yard_centre', depth: 0.952, y: 0.5 },
+  { id: 'six_yard_near', depth: 0.952, y: 0.445 },
+  { id: 'six_yard_far', depth: 0.952, y: 0.555 },
+  { id: 'edge', depth: 0.83, y: 0.5 },
+];
+/** The short-corner option stands ~10m from the flag along the byline. */
+const CORNER_SHORT_SPOT = { depth: 0.955, y: 0.15 } as const;
 /** Base chance that a won physical tackle is whistled as a foul (average tackler, fresh legs). */
 export const OPEN_PLAY_FOUL_BASE_CHANCE = 0.16;
 /** Taker must be this close to his stand point before the restart can be taken. */
@@ -513,7 +580,14 @@ export function wasSteeredByRestartThisTick(state: PitchSimState, isHome: boolea
 }
 
 function isActorOfRestart(r: PitchRestartState, isHome: boolean, idx: number): boolean {
-  if (r.teamIsHome !== isHome) return r.wallIdxs?.includes(idx) ?? false;
+  if (r.teamIsHome !== isHome) {
+    return (
+      (r.wallIdxs?.includes(idx) ?? false) ||
+      (r.cornerZonal?.some((z) => z.idx === idx) ?? false) ||
+      (r.cornerMarkers?.some((m) => m.defIdx === idx) ?? false) ||
+      (idx > 0 && r.cornerOutletIdx === idx)
+    );
+  }
   return r.takerIdx === idx || r.offerIdxs.includes(idx);
 }
 
@@ -610,6 +684,14 @@ export function restartStandPoint(
 function offerSpot(r: PitchRestartState, k: number): { x: number; y: number } {
   const inward = r.spotY < 0.5 ? 1 : -1;
   const dir = r.teamIsHome ? 1 : -1;
+  // v12.39: free kicks place runners on the line / forward outlets, corners their zones + short option
+  const fkSpot = r.kind === 'free_kick' ? r.fkOfferSpots?.[k] : undefined;
+  if (fkSpot) return fkSpot;
+  if (r.kind === 'corner_kick') {
+    const zone = r.cornerZones?.[k];
+    if (zone) return r.cornerStarts?.[k] ?? zone;
+    return resolveCornerShortSpot(r);
+  }
   if (r.kind === 'free_kick') {
     // Short options either side of the ball, clear of the wall
     return {
@@ -621,8 +703,12 @@ function offerSpot(r: PitchRestartState, k: number): { x: number; y: number } {
     // Short option down the line
     return { x: clamp(r.spotX + dir * 0.07, 0.06, 0.94), y: clamp(r.spotY + inward * 0.1, 0.08, 0.92) };
   }
-  // Inside option, checking back toward the taker
-  return { x: clamp(r.spotX - dir * 0.03, 0.06, 0.94), y: clamp(r.spotY + inward * 0.17, 0.12, 0.88) };
+  // Inside option, checking back toward the taker (v12.39: an attacking throw-in only goes forward)
+  const attackingThrow = r.kind === 'throw_in' && getAttackDepth(r.teamIsHome, r.spotX) >= ATTACKING_THROW_IN_DEPTH;
+  return {
+    x: clamp(r.spotX + dir * (attackingThrow ? 0.03 : -0.03), 0.06, 0.94),
+    y: clamp(r.spotY + inward * 0.17, 0.12, 0.88),
+  };
 }
 
 /** v12.33: wall slot k of n, 9.15m (0.09) from the ball on the line to the defended goal. */
@@ -654,6 +740,344 @@ function pressureAt(state: PitchSimState, teamIsHome: boolean, x: number, y: num
     if (d < 0.12) p += 0.12 - d;
   }
   return p;
+}
+
+/** v12.39 y of a corner landmark given for the y < 0.5 side, mirrored for a corner from the other side. */
+function cornerYOf(r: Pick<PitchRestartState, 'spotY'>, nearY: number): number {
+  return r.spotY < 0.5 ? nearY : 1 - nearY;
+}
+
+function cornerPoint(r: Pick<PitchRestartState, 'teamIsHome' | 'spotY'>, depth: number, nearY: number): { x: number; y: number } {
+  return { x: atkX(r.teamIsHome, depth), y: cornerYOf(r, nearY) };
+}
+
+function isRestDefenceRole(agent: PlayerAgentState): boolean {
+  const sp = agent.profile.subPosition;
+  return sp === 'CB' || sp === 'LB' || sp === 'RB' || sp === 'LWB' || sp === 'RWB' || sp === 'CDM';
+}
+
+function isForwardRole(agent: PlayerAgentState): boolean {
+  const sp = agent.profile.subPosition;
+  return sp === 'ST' || sp === 'LW' || sp === 'RW' || sp === 'CAM';
+}
+
+/** v12.39 where the short-corner option shows for the ball. */
+export function resolveCornerShortSpot(r: Pick<PitchRestartState, 'teamIsHome' | 'spotY'>): { x: number; y: number } {
+  return cornerPoint(r, CORNER_SHORT_SPOT.depth, CORNER_SHORT_SPOT.y);
+}
+
+/**
+ * v12.39 corner plan: delivery (cross 80% / short), swing, the four zone attackers + the short option,
+ * two rest defenders kept home, and the defending shape (zonal / man-markers / one outlet).
+ */
+function planCornerKick(state: PitchSimState, r: PitchRestartState, quickOnly: boolean): void {
+  const agents = teamOf(state, r.teamIsHome);
+  const opps = teamOf(state, !r.teamIsHome);
+  r.cornerDelivery = quickOnly ? 'short' : nextSimRng(state) < CORNER_CROSS_SHARE ? 'cross' : 'short';
+  r.cornerSwing = nextSimRng(state) < CORNER_INSWING_SHARE ? 1 : -1;
+
+  // Rest defence: the two weakest headers of the back line / the holder stay home
+  const rest = agents
+    .filter((a) => a.slotIndex !== 0 && a.slotIndex !== r.takerIdx && isRestDefenceRole(a))
+    .sort((a, b) => a.profile.attrs.aer - b.profile.attrs.aer || a.slotIndex - b.slotIndex)
+    .slice(0, CORNER_REST_DEFENDERS)
+    .map((a) => a.slotIndex);
+  const pool = agents.filter((a) => a.slotIndex !== 0 && a.slotIndex !== r.takerIdx && !rest.includes(a.slotIndex));
+  const headers = [...pool].sort(
+    (a, b) => b.profile.attrs.aer - a.profile.attrs.aer || a.slotIndex - b.slotIndex,
+  );
+  const offerIdxs: number[] = [];
+  for (let k = 0; k < 3 && k < headers.length; k += 1) offerIdxs.push(headers[k].slotIndex);
+  const edge = pool
+    .filter((a) => !offerIdxs.includes(a.slotIndex))
+    .sort((a, b) => b.profile.attrs.sho - a.profile.attrs.sho || a.slotIndex - b.slotIndex)[0];
+  if (edge) offerIdxs.push(edge.slotIndex);
+  const zones = offerIdxs.map((_, k) => cornerPoint(r, CORNER_ATTACK_ZONES[k].depth, CORNER_ATTACK_ZONES[k].y));
+  const starts = offerIdxs.map((_, k) =>
+    k < CORNER_ZONE_STARTS.length ? cornerPoint(r, CORNER_ZONE_STARTS[k].depth, CORNER_ZONE_STARTS[k].y) : zones[k],
+  );
+  const shortOpt = nearestOutfield(agents, r.spotX, r.spotY, undefined, [r.takerIdx, ...offerIdxs, ...rest]);
+  if (shortOpt) offerIdxs.push(shortOpt.slotIndex);
+  r.offerIdxs = offerIdxs;
+  r.cornerZones = zones;
+  r.cornerStarts = starts;
+
+  // Defending shape: one outlet upfield, the best headers mark the zone attackers, the rest go zonal
+  let outlet: PlayerAgentState | null = null;
+  let outletDepth = -1;
+  for (const preferForward of [true, false]) {
+    for (let i = 1; i < opps.length; i += 1) {
+      const a = opps[i];
+      if (preferForward && !isForwardRole(a)) continue;
+      const depth = getAttackDepth(!r.teamIsHome, a.x);
+      if (depth > outletDepth) {
+        outletDepth = depth;
+        outlet = a;
+      }
+    }
+    if (outlet) break;
+  }
+  r.cornerOutletIdx = outlet?.slotIndex ?? null;
+  const defPool = opps
+    .filter((a) => a.slotIndex !== 0 && a.slotIndex !== r.cornerOutletIdx)
+    .sort((a, b) => b.profile.attrs.aer - a.profile.attrs.aer || a.slotIndex - b.slotIndex);
+  const markers: { defIdx: number; atkIdx: number }[] = [];
+  const zoneAttackers = Math.min(zones.length, CORNER_ATTACK_ZONES.length);
+  for (let k = 0; k < zoneAttackers && k < defPool.length; k += 1) {
+    markers.push({ defIdx: defPool[k].slotIndex, atkIdx: offerIdxs[k] });
+  }
+  const zonal: { idx: number; x: number; y: number }[] = [];
+  for (let k = 0; k < CORNER_ZONAL_SPOTS.length && markers.length + k < defPool.length; k += 1) {
+    const spot = cornerPoint(r, CORNER_ZONAL_SPOTS[k].depth, CORNER_ZONAL_SPOTS[k].y);
+    zonal.push({ idx: defPool[markers.length + k].slotIndex, x: spot.x, y: spot.y });
+  }
+  r.cornerMarkers = markers;
+  r.cornerZonal = zonal;
+}
+
+/**
+ * v12.39 control point of a curled corner / free-kick cross. `swing` 1 bends the ball toward the goal
+ * (the path bulges back into the field), -1 away from it. The bend is the largest of `maxOffset`,
+ * 3/4, 1/2, 1/4 of it (or none) whose real rigid-body flight stays inside the lines past the first
+ * metres (an out-swinger from the arc must not run over the byline).
+ */
+export function resolveCurledCrossCtrl(params: {
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  attackIsHome: boolean;
+  swing: 1 | -1;
+  maxArcZ: number;
+  speed: number;
+  maxOffset: number;
+}): { x: number; y: number; offset: number } {
+  const { fromX, fromY, toX, toY, attackIsHome, swing, maxArcZ, speed, maxOffset } = params;
+  const dx = toX - fromX;
+  const dy = toY - fromY;
+  const dist = Math.hypot(dx, dy);
+  const midX = (fromX + toX) * 0.5;
+  const midY = (fromY + toY) * 0.5;
+  if (dist < 1e-4) return { x: midX, y: midY, offset: 0 };
+  // Unit normal of the chord, pointing back into the field (away from the goal line attacked)
+  let nx = -dy / dist;
+  let ny = dx / dist;
+  if (nx * (attackIsHome ? -1 : 1) < 0) {
+    nx = -nx;
+    ny = -ny;
+  }
+  // The same normal launchBallFlight measures the bend along
+  const lnx = -dy / dist;
+  const lny = dx / dist;
+  const timing = resolvePassFlightTiming('cross', dist, speed, maxArcZ);
+  const margin = 0.004;
+  for (const share of [1, 0.75, 0.5, 0.25, 0]) {
+    const offset = maxOffset * share;
+    const cx = midX + nx * offset * swing;
+    const cy = midY + ny * offset * swing;
+    if (offset <= 0) return { x: cx, y: cy, offset: 0 };
+    const curve = clamp(0.5 * ((cx - midX) * lnx + (cy - midY) * lny), -0.06, 0.06);
+    const launch = solvePassLaunch({
+      fromX,
+      fromY,
+      fromZ: 0,
+      toX,
+      toY,
+      duration: timing.duration,
+      aerial: timing.aerial,
+      curve,
+    });
+    let inside = true;
+    for (let i = 0; i + 1 < launch.path.length; i += 3) {
+      const px = launch.path[i];
+      const py = launch.path[i + 1];
+      if (Math.hypot(px - fromX, py - fromY) <= RESTART_DELIVERY_ENTRY_RADIUS) continue;
+      if (
+        px < PITCH_LINE_OUT_MIN + margin ||
+        px > PITCH_LINE_OUT_MAX - margin ||
+        py < PITCH_LINE_OUT_MIN + margin ||
+        py > PITCH_LINE_OUT_MAX - margin
+      ) {
+        inside = false;
+        break;
+      }
+    }
+    if (inside) return { x: cx, y: cy, offset: offset * swing };
+  }
+  return { x: midX, y: midY, offset: 0 };
+}
+
+/** v12.39 the defending side of a corner: zonal spots, goal-side markers and the outlet. */
+function stepCornerDefenders(state: PitchSimState, r: PitchRestartState, dt: number): void {
+  const opps = teamOf(state, !r.teamIsHome);
+  const agents = teamOf(state, r.teamIsHome);
+  const oppDoctrine = r.teamIsHome ? state.awayDoctrine : state.homeDoctrine;
+  const goalX = atkX(r.teamIsHome, 1);
+  const faceBall = (a: PlayerAgentState) => {
+    const face = Math.atan2(state.ball.y - a.y, state.ball.x - a.x);
+    a.heading = face;
+    a.facingAngle = face;
+    if (Math.abs(Math.cos(face)) > 0.309) a.facingRight = Math.cos(face) > 0;
+  };
+  for (const z of r.cornerZonal ?? []) {
+    const d = opps[z.idx];
+    if (!d) continue;
+    applyAgentSteering({
+      agent: d,
+      targetX: z.x,
+      targetY: z.y,
+      sprintDemand: 0.85,
+      teammates: opps,
+      doctrine: oppDoctrine,
+      dt,
+      skipSeparation: true,
+      isDefendingTeam: true,
+    });
+    if (Math.hypot(d.x - z.x, d.y - z.y) < 0.014) faceBall(d);
+  }
+  for (const m of r.cornerMarkers ?? []) {
+    const d = opps[m.defIdx];
+    const a = agents[m.atkIdx];
+    if (!d || !a) continue;
+    const gx = goalX - a.x;
+    const gy = 0.5 - a.y;
+    const g = Math.max(1e-5, Math.hypot(gx, gy));
+    applyAgentSteering({
+      agent: d,
+      targetX: clamp(a.x + (gx / g) * CORNER_MARK_GOAL_SIDE, 0.02, 0.98),
+      targetY: clamp(a.y + (gy / g) * CORNER_MARK_GOAL_SIDE, 0.03, 0.97),
+      sprintDemand: 0.95,
+      teammates: opps,
+      doctrine: oppDoctrine,
+      dt,
+      skipSeparation: true,
+      isDefendingTeam: true,
+    });
+  }
+  const o = r.cornerOutletIdx !== null && r.cornerOutletIdx !== undefined ? opps[r.cornerOutletIdx] : null;
+  if (o) {
+    applyAgentSteering({
+      agent: o,
+      targetX: atkX(!r.teamIsHome, CORNER_OUTLET_DEPTH),
+      targetY: clamp(0.5 + (o.y - 0.5) * 0.4, 0.3, 0.7),
+      sprintDemand: 0.6,
+      teammates: opps,
+      doctrine: oppDoctrine,
+      dt,
+      skipSeparation: true,
+    });
+  }
+}
+
+/** v12.39 the shooting chance of a direct free kick: finishing, distance and angle. */
+export function resolveDirectFreeKickShootChance(sho: number, depth: number, yOffset: number): number {
+  return clamp(0.42 + (sho - 70) * 0.012 + (depth - FREE_KICK_DIRECT_DEPTH) * 1.2 - yOffset * 0.6, 0.25, 0.85);
+}
+
+/** v12.39 restart hooks owned by the match engine (the restart engine cannot import the tactical AI). */
+export interface OpenPlayRestartHooks {
+  /** Strikes a direct free kick at goal through the honest open-play shot; true when it was struck. */
+  directFreeKickShot?: (state: PitchSimState, taker: PlayerAgentState, isHome: boolean) => boolean;
+}
+
+// ----------------------------------------------------------------------------
+// v12.39 set-piece broadcast: wipe, prep pill, dead-ball focus + 9.15m spray arc (render-only reads)
+// ----------------------------------------------------------------------------
+
+export type SetPieceBroadcastKind = 'corner_kick' | 'free_kick' | 'penalty_kick' | 'goal_kick_long';
+/** Length of the TV wipe that opens a corner / free kick / penalty / long goal kick (0.24-0.28s). */
+export const SET_PIECE_WIPE_SEC: Readonly<Record<SetPieceBroadcastKind, number>> = {
+  corner_kick: 0.26,
+  free_kick: 0.26,
+  penalty_kick: 0.28,
+  goal_kick_long: 0.24,
+};
+export const SET_PIECE_PREP_STATUS = '세트피스 준비 중';
+/** 9.15m (10 yards) on the 105 x 68 pitch, in normalized units per axis. */
+export const SET_PIECE_SPRAY_RADIUS_M = 9.15;
+export const SET_PIECE_SPRAY_RX = SET_PIECE_SPRAY_RADIUS_M / 105;
+export const SET_PIECE_SPRAY_RY = SET_PIECE_SPRAY_RADIUS_M / 68;
+export const SET_PIECE_SPRAY_COLOR = 'rgba(255,255,255,0.45)';
+
+/** Which broadcast set piece an open-play restart is (null: no wipe for it). */
+export function resolveRestartBroadcastKind(
+  r: Pick<PitchRestartState, 'kind' | 'goalKickMode' | 'quick'> | null,
+): SetPieceBroadcastKind | null {
+  if (!r || r.quick) return null;
+  if (r.kind === 'corner_kick') return 'corner_kick';
+  if (r.kind === 'free_kick') return 'free_kick';
+  if (r.kind === 'goal_kick' && r.goalKickMode === 'long_kick') return 'goal_kick_long';
+  return null;
+}
+
+/** Wipe progress 0..1 while it runs, null once it is over (pure: the same at 1x / 2x / 4x). */
+export function resolveSetPieceWipeProgress(kind: SetPieceBroadcastKind | null, elapsed: number): number | null {
+  if (!kind) return null;
+  const dur = SET_PIECE_WIPE_SEC[kind];
+  if (elapsed < 0 || elapsed >= dur) return null;
+  return elapsed / dur;
+}
+
+/** The short status of the set piece being prepared (shown in the top pill while the players set). */
+export function resolveSetPiecePrepLabel(input: {
+  kind: PitchRestartKind | 'penalty_kick' | 'direct_free_kick';
+  teamName: string;
+  fkTier?: PitchFreeKickTier;
+  goalKickMode?: PitchGoalKickMode;
+}): string {
+  switch (input.kind) {
+    case 'corner_kick':
+      return `코너킥 준비 · ${input.teamName}`;
+    case 'direct_free_kick':
+      return '직접 프리킥 준비 · 슈팅 사정권';
+    case 'free_kick':
+      return input.fkTier === 'direct'
+        ? '직접 프리킥 준비 · 슈팅 사정권'
+        : input.fkTier === 'cross'
+          ? '프리킥 준비 · 크로스 대형'
+          : '프리킥 준비';
+    case 'penalty_kick':
+      return '페널티킥 준비';
+    case 'goal_kick':
+      return input.goalKickMode === 'long_kick' ? '골킥 준비 · 롱볼 전개' : '골킥 준비';
+    default:
+      return '스로인 준비';
+  }
+}
+
+/**
+ * The referee's 9.15m spray arc around a dead ball (pitch coordinates, metric radius): a half circle
+ * facing the defended goal for a free kick, the quarter circle into the pitch for a corner.
+ */
+export function resolveSetPieceSprayArcPoints(
+  r: { kind: PitchRestartKind | 'penalty_kick'; teamIsHome: boolean; spotX: number; spotY: number },
+  segments = 28,
+): { x: number; y: number }[] {
+  let a0: number;
+  let sweep: number;
+  if (r.kind === 'free_kick') {
+    const gx = ((r.teamIsHome ? 1 : 0) - r.spotX) * 105;
+    const gy = (0.5 - r.spotY) * 68;
+    const face = Math.atan2(gy, gx);
+    a0 = face - Math.PI / 2;
+    sweep = Math.PI;
+  } else if (r.kind === 'corner_kick') {
+    const intoX = r.spotX > 0.5 ? Math.PI : 0;
+    const intoY = r.spotY > 0.5 ? -Math.PI / 2 : Math.PI / 2;
+    a0 = intoX;
+    sweep = Math.atan2(Math.sin(intoY - intoX), Math.cos(intoY - intoX));
+  } else {
+    return [];
+  }
+  const pts: { x: number; y: number }[] = [];
+  for (let i = 0; i <= segments; i += 1) {
+    const a = a0 + (sweep * i) / segments;
+    const x = r.spotX + Math.cos(a) * SET_PIECE_SPRAY_RX;
+    const y = r.spotY + Math.sin(a) * SET_PIECE_SPRAY_RY;
+    if (x < 0 || x > 1 || y < 0 || y > 1) continue;
+    pts.push({ x, y });
+  }
+  return pts;
 }
 
 /**
@@ -722,14 +1146,19 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
 
   const takerDist = Math.hypot(taker.x - spotX, taker.y - spotY);
   const walkSpeed = Math.max(0.08, taker.profile.baseMaxSpeed);
+  // v12.39: a corner gives the box time to set (0.9-1.3s, 0.6-0.8s inside the showcase cooldown)
   const walkDuration =
     kind === 'goal_kick'
       ? GOAL_KICK_RESTART_SEC * 0.6
-      : quick
-        ? clamp(takerDist / walkSpeed, 0.3, 0.45)
-        : kind === 'throw_in'
-          ? clamp(takerDist / walkSpeed, 0.55, 0.85)
-          : clamp(takerDist / walkSpeed, 0.6, 0.9);
+      : kind === 'corner_kick' && !quickOnly
+        ? quick
+          ? clamp(takerDist / walkSpeed, CORNER_QUICK_WALK_MIN_SEC, CORNER_QUICK_WALK_MAX_SEC)
+          : clamp(takerDist / walkSpeed, CORNER_WALK_MIN_SEC, CORNER_WALK_MAX_SEC)
+        : quick
+          ? clamp(takerDist / walkSpeed, 0.3, 0.45)
+          : kind === 'throw_in'
+            ? clamp(takerDist / walkSpeed, 0.55, 0.85)
+            : clamp(takerDist / walkSpeed, 0.6, 0.9);
   // v12.37 breathing room: the taker stands over the ball long enough to be read
   const readyDuration =
     kind === 'goal_kick'
@@ -758,6 +1187,7 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
     elapsed: 0,
   };
   if (kind === 'goal_kick') planGoalKick(state, state.restart);
+  else if (kind === 'corner_kick') planCornerKick(state, state.restart, quickOnly);
 
   stopLivePlayForRestart(state, teamIsHome);
 
@@ -826,7 +1256,16 @@ export function beginOpenPlayFreeKick(
   const spotX = clamp(fouled.x, 0.03, 0.97);
   const spotY = clamp(fouled.y, 0.04, 0.96);
   const depth = getAttackDepth(fouledIsHome, spotX);
-  const fkDelivery: 'box' | 'buildup' = depth >= FREE_KICK_BOX_DELIVERY_DEPTH ? 'box' : 'buildup';
+  const yOffset = Math.abs(spotY - 0.5);
+  // v12.39 three tiers: direct (shooting range) / cross (runners on the line) / forward build-up
+  const fkTier: PitchFreeKickTier =
+    depth >= FREE_KICK_DIRECT_DEPTH && yOffset <= FREE_KICK_DIRECT_MAX_Y_OFFSET
+      ? 'direct'
+      : depth >= FREE_KICK_BOX_DELIVERY_DEPTH
+        ? 'cross'
+        : 'buildup';
+  const fkDelivery: 'box' | 'buildup' = fkTier === 'buildup' ? 'buildup' : 'box';
+  const dir = fouledIsHome ? 1 : -1;
 
   const fkId = (fouledIsHome ? state.homeDoctrine : state.awayDoctrine).setPieceTakers
     ?.directFkPlayerId;
@@ -836,8 +1275,8 @@ export function beginOpenPlayFreeKick(
     nearestOutfield(agents, spotX, spotY, undefined, [fouledIdx]);
   if (!taker) return false;
 
-  // Wall: the defenders nearest the wall line (the fouler is usually one of them)
-  const wallCount = depth >= 0.6 ? 3 : 2;
+  // Wall: the defenders nearest the wall line (the fouler is usually one of them); 4 when it is close
+  const wallCount = fkTier === 'direct' ? (depth >= FREE_KICK_WALL4_DEPTH ? 4 : 3) : depth >= 0.6 ? 3 : 2;
   const wallCenter = freeKickWallSpot(spotX, spotY, fouledIsHome, 0, 1);
   const wallIdxs: number[] = [];
   for (let k = 0; k < wallCount; k += 1) {
@@ -845,8 +1284,10 @@ export function beginOpenPlayFreeKick(
     if (w) wallIdxs.push(w.slotIndex);
   }
 
-  // Options: box runners (attacking third) or two short outlets (build-up)
+  // Options: runners on the offside line (direct / cross) or two forward outlets (build-up)
   const offerIdxs: number[] = [];
+  const fkOfferSpots: { x: number; y: number }[] = [];
+  const fkRunSpots: { x: number; y: number }[] = [];
   const exclude = [taker.slotIndex, fouledIdx];
   if (fkDelivery === 'box') {
     const ranked = agents
@@ -856,13 +1297,39 @@ export function beginOpenPlayFreeKick(
         score: a.profile.attrs.aer + getAttackDepth(fouledIsHome, a.x) * 30,
       }))
       .sort((a, b) => b.score - a.score || a.idx - b.idx);
-    for (let k = 0; k < Math.min(2, ranked.length); k += 1) offerIdxs.push(ranked[k].idx);
+    const runners = Math.min(fkTier === 'direct' ? 3 : 4, ranked.length);
+    // The line they stand on: the last defender (the keeper aside), between 0.80 and 0.86
+    let lastDefDepth = 0;
+    for (let i = 1; i < opps.length; i += 1) {
+      if (wallIdxs.includes(i)) continue;
+      lastDefDepth = Math.max(lastDefDepth, getAttackDepth(fouledIsHome, opps[i].x));
+    }
+    const lineDepth = clamp(lastDefDepth, FREE_KICK_RUNNER_LINE_MIN, FREE_KICK_RUNNER_LINE_MAX);
+    const farBias = (spotY < 0.5 ? 1 : -1) * 0.02;
+    for (let k = 0; k < runners; k += 1) {
+      offerIdxs.push(ranked[k].idx);
+      const y = clamp(0.5 + (k - (runners - 1) * 0.5) * 0.075 + farBias, 0.3, 0.7);
+      fkOfferSpots.push({ x: atkX(fouledIsHome, lineDepth), y });
+      fkRunSpots.push({
+        x: atkX(fouledIsHome, Math.min(0.94, lineDepth + FREE_KICK_RUNNER_RUN_DEPTH)),
+        y: y * 0.85 + 0.5 * 0.15,
+      });
+    }
   } else {
     for (let k = 0; k < 2; k += 1) {
       const o = nearestOutfield(agents, spotX, spotY, undefined, [...exclude, ...offerIdxs]);
       if (o) offerIdxs.push(o.slotIndex);
     }
+    // Forward / diagonal outlets: one toward the middle, one wide - never behind the ball
+    const inward = spotY < 0.5 ? 1 : -1;
+    fkOfferSpots.push(
+      { x: clamp(spotX + dir * 0.1, 0.06, 0.94), y: clamp(spotY + inward * 0.11, 0.08, 0.92) },
+      { x: clamp(spotX + dir * 0.07, 0.06, 0.94), y: clamp(spotY - inward * 0.09, 0.08, 0.92) },
+    );
   }
+  const fkShoot =
+    fkTier === 'direct' &&
+    nextSimRng(state) < resolveDirectFreeKickShootChance(taker.profile.attrs.sho, depth, yOffset);
 
   const takerDist = Math.hypot(taker.x - spotX, taker.y - spotY);
   const walkDuration = Math.max(
@@ -885,6 +1352,10 @@ export function beginOpenPlayFreeKick(
     quick: false,
     wallIdxs,
     fkDelivery,
+    fkTier,
+    fkShoot,
+    fkOfferSpots,
+    fkRunSpots: fkRunSpots.length > 0 ? fkRunSpots : undefined,
     elapsed: 0,
   };
   stopLivePlayForRestart(state, fouledIsHome);
@@ -931,6 +1402,23 @@ function fetchDeadBallToward(
 
 function pickRestartTarget(state: PitchSimState, r: PitchRestartState): PlayerAgentState | null {
   const agents = teamOf(state, r.teamIsHome);
+  if (r.kind === 'free_kick' && r.fkDelivery === 'box' && r.fkRunSpots && r.fkRunSpots.length > 0) {
+    // v12.39: the curled ball goes into the run of the best header among the runners, least marked
+    let best: PlayerAgentState | null = null;
+    let bestScore = -999;
+    for (let k = 0; k < r.offerIdxs.length; k += 1) {
+      const a = agents[r.offerIdxs[k]];
+      const run = r.fkRunSpots[k];
+      if (!a || !run) continue;
+      const score =
+        a.profile.attrs.aer * 0.04 - pressureAt(state, r.teamIsHome, run.x, run.y) * 6 + nextSimRng(state) * 0.4;
+      if (score > bestScore) {
+        bestScore = score;
+        best = a;
+      }
+    }
+    if (best) return best;
+  }
   if (r.kind === 'free_kick' && r.fkDelivery === 'box') {
     // The best header of the ball attacking the box, least marked
     let best: PlayerAgentState | null = null;
@@ -1003,9 +1491,32 @@ function pickRestartTarget(state: PitchSimState, r: PitchRestartState): PlayerAg
     }
     return best ?? agents[6] ?? agents[5] ?? null;
   }
-  // Corner: delivered to the most advanced attacker in the box (showcase) or played short (quick)
-  if (r.quick) {
-    return nearestOutfield(agents, r.spotX, r.spotY, undefined, [r.takerIdx]);
+  // v12.39 corner: the short option, or the zone attacker the cross is aimed at (best header, least
+  // marked, a little luck; the edge of the box only now and then)
+  const zones = r.cornerZones ?? [];
+  if (r.cornerDelivery === 'short' || (r.cornerDelivery === undefined && r.quick)) {
+    const shortOpt = agents[r.offerIdxs[zones.length] ?? -1];
+    return shortOpt && shortOpt.slotIndex !== 0
+      ? shortOpt
+      : nearestOutfield(agents, r.spotX, r.spotY, undefined, [r.takerIdx]);
+  }
+  if (zones.length > 0) {
+    let best: PlayerAgentState | null = null;
+    let bestScore = -999;
+    for (let k = 0; k < zones.length; k += 1) {
+      const a = agents[r.offerIdxs[k]];
+      if (!a) continue;
+      const score =
+        a.profile.attrs.aer * 0.04 -
+        pressureAt(state, r.teamIsHome, zones[k].x, zones[k].y) * 6 +
+        nextSimRng(state) * 0.6 -
+        (k === 3 ? 0.9 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = a;
+      }
+    }
+    if (best) return best;
   }
   let best: PlayerAgentState | null = null;
   let bestDepth = -1;
@@ -1023,7 +1534,7 @@ function pickRestartTarget(state: PitchSimState, r: PitchRestartState): PlayerAg
 }
 
 /** Advances the active restart: walk to the spot -> set -> take it (the taker is at the ball). */
-export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
+export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: OpenPlayRestartHooks = {}): void {
   const r = state.restart;
   if (!r) return;
   const agents = teamOf(state, r.teamIsHome);
@@ -1087,17 +1598,31 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
     }
   }
 
-  // Offers make themselves available
+  if (r.kind === 'corner_kick') stepCornerDefenders(state, r, dt);
+
+  // Offers make themselves available (v12.39: corner zone attackers and free-kick runners hold their
+  // marks, then attack the box in the last beat before the kick)
+  const lateRun =
+    r.phase === 'ready' &&
+    r.timer >= r.readyDuration - (r.kind === 'corner_kick' ? CORNER_ZONE_RUN_SEC : FREE_KICK_RUN_SEC);
   for (let k = 0; k < r.offerIdxs.length; k += 1) {
     const o = agents[r.offerIdxs[k]];
     if (!o) continue;
     const isGoalKick = r.kind === 'goal_kick';
-    const spot = isGoalKick ? goalKickStageSpot(state, r, r.offerIdxs[k]) : offerSpot(r, k);
+    const runSpot =
+      !lateRun
+        ? undefined
+        : r.kind === 'corner_kick'
+          ? r.cornerZones?.[k]
+          : r.kind === 'free_kick'
+            ? r.fkRunSpots?.[k]
+            : undefined;
+    const spot = runSpot ?? (isGoalKick ? goalKickStageSpot(state, r, r.offerIdxs[k]) : offerSpot(r, k));
     applyAgentSteering({
       agent: o,
       targetX: spot.x,
       targetY: spot.y,
-      sprintDemand: isGoalKick && r.goalKickMode === 'long_kick' ? 0.92 : 0.7,
+      sprintDemand: runSpot ? 1 : isGoalKick && r.goalKickMode === 'long_kick' ? 0.92 : 0.7,
       teammates: agents,
       doctrine,
       dt,
@@ -1239,23 +1764,40 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
   }
 
   // Release: the taker plays it from his own hands / feet
-  const target = pickRestartTarget(state, r);
   state.restart = null;
   state.restartReleasedAt = { restart: r, simTime: state.simTime };
+  // v12.39 direct free kick: he goes for goal (the honest open-play shot: saves / wall / wide / frame)
+  if (r.kind === 'free_kick' && r.fkShoot && hooks.directFreeKickShot?.(state, taker, r.teamIsHome)) {
+    state.stats.directFreeKickShots += 1;
+    state.carrierHoldTimer = 0;
+    state.carrierDecisionDelay = 0.3;
+    return;
+  }
+  const target = pickRestartTarget(state, r);
   if (!target) return;
   r.targetIdx = target.slotIndex;
   const dir = r.teamIsHome ? 1 : -1;
+  const spotDepth = getAttackDepth(r.teamIsHome, r.spotX);
   state.stats.passesAttempted += 1;
   state.carrierHoldTimer = 0;
   state.carrierDecisionDelay = 0.3;
   if (r.kind === 'throw_in') {
     const keepTimer = taker.spriteAnimTimer;
+    let throwToX = clamp(target.x + dir * 0.01, 0.05, 0.95);
+    // v12.39: an attacking throw-in is thrown forward, never back toward his own goal
+    if (spotDepth >= ATTACKING_THROW_IN_DEPTH) {
+      throwToX = clamp(
+        atkX(r.teamIsHome, Math.max(getAttackDepth(r.teamIsHome, throwToX), spotDepth + 0.01)),
+        0.05,
+        0.95,
+      );
+    }
     launchBallFlight({
       state,
       flightType: 'ground_pass',
       fromX: state.ball.x,
       fromY: state.ball.y,
-      toX: clamp(target.x + dir * 0.01, 0.05, 0.95),
+      toX: throwToX,
       toY: clamp(target.y, 0.06, 0.94),
       targetTeamIsHome: r.teamIsHome,
       targetIdx: target.slotIndex,
@@ -1264,6 +1806,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
       speedOverride: 0.3,
       maxArcZ: THROW_IN_ARC_MIN_Z + nextSimRng(state) * (THROW_IN_ARC_MAX_Z - THROW_IN_ARC_MIN_Z),
     });
+    markSetPieceDelivery(state, r.teamIsHome);
     // Two-handed overhead throw keeps its own strip (not a kick pose)
     taker.spriteAction = 'throw_in';
     taker.spriteAnimTimer = keepTimer;
@@ -1271,33 +1814,55 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
     return;
   }
   if (r.kind === 'free_kick') {
-    if (r.fkDelivery === 'box' && getAttackDepth(r.teamIsHome, target.x) >= 0.74) {
-      // Whipped into the box toward the best header of the ball (a delivery, never a goal)
+    const runK = r.offerIdxs.indexOf(target.slotIndex);
+    const run = runK >= 0 ? r.fkRunSpots?.[runK] : undefined;
+    if (r.fkDelivery === 'box' && (run || getAttackDepth(r.teamIsHome, target.x) >= 0.74)) {
+      // v12.39: curled into the runner's path, ahead of him (a delivery, never a goal)
+      const toX = run?.x ?? target.x;
+      const toY = clamp(run?.y ?? target.y, 0.3, 0.7);
+      const arcZ = 0.62 + nextSimRng(state) * 0.1;
+      r.deliveryArcZ = arcZ;
+      const ctrl = resolveCurledCrossCtrl({
+        fromX: state.ball.x,
+        fromY: state.ball.y,
+        toX,
+        toY,
+        attackIsHome: r.teamIsHome,
+        swing: 1,
+        maxArcZ: arcZ,
+        speed: 0.46,
+        maxOffset: FREE_KICK_CROSS_CURL_OFFSET,
+      });
       launchBallFlight({
         state,
         flightType: 'cross',
         fromX: state.ball.x,
         fromY: state.ball.y,
-        toX: target.x,
-        toY: clamp(target.y, 0.3, 0.7),
-        ctrlX: (state.ball.x + target.x) * 0.5,
-        ctrlY: (state.ball.y + target.y) * 0.5,
+        toX,
+        toY,
+        ctrlX: ctrl.x,
+        ctrlY: ctrl.y,
         targetTeamIsHome: r.teamIsHome,
         targetIdx: target.slotIndex,
         passerIsHome: r.teamIsHome,
         passerIdx: taker.slotIndex,
         speedOverride: 0.46,
-        maxArcZ: 0.7,
+        maxArcZ: arcZ,
       });
+      markSetPieceDelivery(state, r.teamIsHome);
       return;
     }
-    // Quick build-up pass to the free outlet
+    // Quick build-up pass to the free outlet - v12.39: always forward of the spot
+    const passDepth = Math.max(
+      getAttackDepth(r.teamIsHome, clamp(target.x + dir * 0.008, 0.05, 0.95)),
+      spotDepth + FREE_KICK_FORWARD_MIN_GAIN,
+    );
     launchBallFlight({
       state,
       flightType: 'ground_pass',
       fromX: state.ball.x,
       fromY: state.ball.y,
-      toX: clamp(target.x + dir * 0.008, 0.05, 0.95),
+      toX: clamp(atkX(r.teamIsHome, passDepth), 0.05, 0.95),
       toY: clamp(target.y, 0.06, 0.94),
       targetTeamIsHome: r.teamIsHome,
       targetIdx: target.slotIndex,
@@ -1305,6 +1870,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
       passerIdx: taker.slotIndex,
       speedOverride: 0.38,
     });
+    markSetPieceDelivery(state, r.teamIsHome);
     return;
   }
   if (r.kind === 'goal_kick' && r.goalKickMode === 'short_buildup') {
@@ -1390,7 +1956,8 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
     return;
   }
   // Corner
-  if (r.quick) {
+  if (r.cornerDelivery === 'short' || (r.cornerDelivery === undefined && r.quick)) {
+    state.stats.cornerShorts += 1;
     launchBallFlight({
       state,
       flightType: 'ground_pass',
@@ -1405,22 +1972,50 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
       passerIdx: taker.slotIndex,
       speedOverride: 0.36,
     });
+    markSetPieceDelivery(state, r.teamIsHome);
     return;
   }
+  // v12.39: whipped into the zone the attacker is running into, in- or out-swinging, arcZ 0.65-0.85
+  const zoneK = r.offerIdxs.indexOf(target.slotIndex);
+  const zone = zoneK >= 0 ? r.cornerZones?.[zoneK] : undefined;
+  const crossToX = zone?.x ?? target.x;
+  const crossToY = clamp(zone?.y ?? target.y, 0.3, 0.7);
+  const crossArcZ = lerp01(CORNER_CROSS_MIN_ARC_Z, CORNER_CROSS_MAX_ARC_Z, nextSimRng(state));
+  const curlInto = (swing: 1 | -1) =>
+    resolveCurledCrossCtrl({
+      fromX: state.ball.x,
+      fromY: state.ball.y,
+      toX: crossToX,
+      toY: crossToY,
+      attackIsHome: r.teamIsHome,
+      swing,
+      maxArcZ: crossArcZ,
+      speed: CORNER_CROSS_SPEED,
+      maxOffset: CORNER_SWING_CTRL_OFFSET,
+    });
+  let crossCtrl = curlInto(r.cornerSwing ?? 1);
+  if (crossCtrl.offset === 0 && r.cornerSwing === -1) {
+    // an out-swinger to the posts would bend over the goal line from the flag: the taker whips it in instead
+    r.cornerSwing = 1;
+    crossCtrl = curlInto(1);
+  }
+  state.stats.cornerCrosses += 1;
+  r.deliveryArcZ = crossArcZ;
   launchBallFlight({
     state,
     flightType: 'cross',
     fromX: state.ball.x,
     fromY: state.ball.y,
-    toX: target.x,
-    toY: clamp(target.y, 0.3, 0.7),
-    ctrlX: atkX(r.teamIsHome, 0.93),
-    ctrlY: (state.ball.y + target.y) * 0.5,
+    toX: crossToX,
+    toY: crossToY,
+    ctrlX: crossCtrl.x,
+    ctrlY: crossCtrl.y,
     targetTeamIsHome: r.teamIsHome,
     targetIdx: target.slotIndex,
     passerIsHome: r.teamIsHome,
     passerIdx: taker.slotIndex,
-    speedOverride: 0.44,
-    maxArcZ: 0.8,
+    speedOverride: CORNER_CROSS_SPEED,
+    maxArcZ: crossArcZ,
   });
+  markSetPieceDelivery(state, r.teamIsHome);
 }

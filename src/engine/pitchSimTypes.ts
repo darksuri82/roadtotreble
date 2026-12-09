@@ -548,6 +548,13 @@ export interface BallState {
   ownerIdx: number | null;
   lastTouchTeamIsHome: boolean;
   lastTouchIdx: number;
+  /**
+   * v12.39 this flight is a corner / free-kick / throw-in delivery of `setPieceDeliveryIsHome`
+   * (struck at sim time `setPieceDeliveryAt`); reset by every new flight, read once on reception.
+   */
+  setPieceDelivery?: boolean;
+  setPieceDeliveryIsHome?: boolean;
+  setPieceDeliveryAt?: number;
   passTargetTeamIsHome: boolean | null;
   passTargetIdx: number | null;
   originX: number;
@@ -731,7 +738,34 @@ export interface PitchRestartState {
   goalKickMode?: PitchGoalKickMode;
   goalKickTargetIdx?: number;
   goalKickMarkerIdx?: number;
+  /** v12.39 corner: whipped into the four box zones (75-80%) or played short */
+  cornerDelivery?: 'cross' | 'short';
+  /** v12.39 corner: 1 in-swinger (bends toward goal), -1 out-swinger (bends away) */
+  cornerSwing?: 1 | -1;
+  /** v12.39 corner: attacking zone of offerIdxs[k] - penalty spot / far post / near post / box edge */
+  cornerZones?: { x: number; y: number }[];
+  /** v12.39 corner: where each zone attacker stands before the late run into his zone */
+  cornerStarts?: { x: number; y: number }[];
+  /** v12.39 corner: defenders holding zonal spots (near post, 6-yard line x3, box edge) */
+  cornerZonal?: { idx: number; x: number; y: number }[];
+  /** v12.39 corner: man-markers, each goal side of one zone attacker */
+  cornerMarkers?: { defIdx: number; atkIdx: number }[];
+  /** v12.39 corner: the one forward left upfield for the counter */
+  cornerOutletIdx?: number | null;
+  /** v12.39 free kick: direct (shooting range), cross (runners on the line) or build-up */
+  fkTier?: PitchFreeKickTier;
+  /** v12.39 direct free kick: the taker goes for goal (else he curls it in) */
+  fkShoot?: boolean;
+  /** v12.39 free kick: where offerIdxs[k] stands (runners on the offside line / forward outlets) */
+  fkOfferSpots?: { x: number; y: number }[];
+  /** v12.39 free kick: where each runner attacks once the taker strikes it */
+  fkRunSpots?: { x: number; y: number }[];
+  /** v12.39 the arc asked of a whipped corner / free-kick cross (the real apex follows its hang time) */
+  deliveryArcZ?: number;
 }
+
+/** v12.39 free-kick routine by position on the pitch. */
+export type PitchFreeKickTier = 'direct' | 'cross' | 'buildup';
 
 /** v12.37 kick-off: both teams staged in their own halves, the taker must play a clean first pass. */
 export interface PitchKickoffPending {
@@ -1063,6 +1097,10 @@ export interface PitchSimState {
     contestedDuelReceiverWins: number;
     duelSparkTicks: number;
     openPlayFreeKicks: number;
+    /** v12.39 corners whipped into the box / played short, direct free kicks struck at goal */
+    cornerCrosses: number;
+    cornerShorts: number;
+    directFreeKickShots: number;
     inFlightLineExits: number;
     /** v12.33 physical + 50:50 duels won, per side (attributes decide who wins) */
     duelWinsHome: number;

@@ -13,8 +13,14 @@ import {
   triggerMicroCameraShake,
 } from '../../engine/pitchCameraEngine';
 import {
+  resolveRestartBroadcastKind,
+  resolveSetPiecePrepLabel,
+  resolveSetPieceSprayArcPoints,
+  resolveSetPieceWipeProgress,
   resolveThrowInLocalFrame,
+  SET_PIECE_SPRAY_COLOR,
   THROW_IN_RELEASE_FRAME,
+  type SetPieceBroadcastKind,
 } from '../../engine/pitchRestartEngine';
 import {
   bakePixelBallStrip,
@@ -2212,11 +2218,184 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         bctx.font = '700 10.5px system-ui, sans-serif';
         bctx.textAlign = 'center';
         bctx.textBaseline = 'middle';
-        bctx.fillText(`${teamShort} · ${patternLabel}`, viewW / 2, bTop + bh / 2 + 0.5);
+        // v12.39: a set piece being prepared reads as its prep status (코너킥 준비 · 팀 / 페널티킥 준비 ...)
+        const setupKind =
+          dirCue.stage === 'set_piece_setup' &&
+          (dirCue.pattern === 'corner_kick' ||
+            dirCue.pattern === 'direct_free_kick' ||
+            dirCue.pattern === 'penalty_kick')
+            ? dirCue.pattern
+            : null;
+        bctx.fillText(
+          setupKind
+            ? resolveSetPiecePrepLabel({ kind: setupKind, teamName: teamShort })
+            : `${teamShort} · ${patternLabel}`,
+          viewW / 2,
+          bTop + bh / 2 + 0.5,
+        );
         bctx.restore();
         topSlotBottom = bTop + bh;
       }
       return topSlotBottom;
+    };
+
+    // v12.39 set-piece broadcast layer (render-only, driven by sim time: the same at 1x / 2x / 4x).
+    // Wipe: a short slanted band crossing the screen as a corner / free kick / penalty / long goal kick
+    // is set up. Prep pill: the set piece's status while the players set. Focus: a ring on the dead
+    // ball and the referee's dotted 9.15m spray arc.
+    const resolveDirectorSetPieceKind = (sim: PitchSimState): SetPieceBroadcastKind | null => {
+      const d = sim.director;
+      if (!d || d.stage !== 'set_piece_setup') return null;
+      return d.pattern === 'penalty_kick'
+        ? 'penalty_kick'
+        : d.pattern === 'corner_kick'
+          ? 'corner_kick'
+          : d.pattern === 'direct_free_kick'
+            ? 'free_kick'
+            : null;
+    };
+    const drawSetPieceWipe = (
+      wctx: CanvasRenderingContext2D,
+      viewW: number,
+      viewH: number,
+      sim: PitchSimState,
+      homeColor: string,
+      awayColor: string,
+      curSpeed: 1 | 2 | 4,
+    ) => {
+      if (curSpeed === 4) return;
+      let progress: number | null;
+      let teamIsHome: boolean;
+      if (sim.director) {
+        progress = resolveSetPieceWipeProgress(resolveDirectorSetPieceKind(sim), sim.director.stageTimer);
+        teamIsHome = sim.director.isHomeAttack;
+      } else {
+        const r = sim.restart;
+        progress = r ? resolveSetPieceWipeProgress(resolveRestartBroadcastKind(r), r.elapsed ?? 0) : null;
+        teamIsHome = r?.teamIsHome ?? true;
+      }
+      if (progress === null) return;
+      const ease = progress < 0.5 ? 2 * progress * progress : 1 - 2 * (1 - progress) * (1 - progress);
+      const bandW = Math.max(56, viewW * 0.3);
+      const slant = viewH * 0.35;
+      const x0 = -bandW + (viewW + bandW + slant) * ease;
+      const fade = Math.sin(progress * Math.PI);
+      const band = (left: number, w: number) => {
+        wctx.beginPath();
+        wctx.moveTo(left, 0);
+        wctx.lineTo(left + w, 0);
+        wctx.lineTo(left + w - slant, viewH);
+        wctx.lineTo(left - slant, viewH);
+        wctx.closePath();
+        wctx.fill();
+      };
+      wctx.save();
+      wctx.globalAlpha = 0.5 * fade;
+      wctx.fillStyle = 'rgb(11, 16, 24)';
+      band(x0, bandW);
+      wctx.globalAlpha = 0.75 * fade;
+      wctx.fillStyle = teamIsHome ? homeColor : awayColor;
+      band(x0 + bandW, 5);
+      wctx.restore();
+    };
+    const drawSetPiecePrepPill = (
+      pctx: CanvasRenderingContext2D,
+      viewW: number,
+      padYTop: number,
+      sim: PitchSimState,
+      hClub: Club,
+      aClub: Club,
+      homeColor: string,
+      awayColor: string,
+      hideForRibbon: boolean,
+    ): number => {
+      const r = sim.restart;
+      if (sim.director || !r || r.quick || r.phase === 'release' || hideForRibbon) return 0;
+      const label = resolveSetPiecePrepLabel({
+        kind: r.kind,
+        teamName: r.teamIsHome ? hClub.shortName : aClub.shortName,
+        fkTier: r.fkTier,
+        goalKickMode: r.goalKickMode,
+      });
+      const bw = Math.min(viewW * 0.76, 250);
+      const bh = 24;
+      const bLeft = (viewW - bw) / 2;
+      const bTop = padYTop + 7;
+      pctx.save();
+      pctx.fillStyle = 'rgba(11, 16, 24, 0.88)';
+      pctx.strokeStyle = 'rgba(56, 189, 248, 0.72)';
+      pctx.lineWidth = 1.3;
+      pctx.beginPath();
+      pctx.roundRect(bLeft, bTop, bw, bh, 999);
+      pctx.fill();
+      pctx.stroke();
+      // a pulsing team dot: the set piece is being prepared
+      pctx.globalAlpha = 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(sim.simTime * 6));
+      pctx.fillStyle = r.teamIsHome ? homeColor : awayColor;
+      pctx.beginPath();
+      pctx.arc(bLeft + 13, bTop + bh / 2, 3.2, 0, Math.PI * 2);
+      pctx.fill();
+      pctx.globalAlpha = 1;
+      pctx.fillStyle = '#bae6fd';
+      pctx.font = '700 10.5px system-ui, sans-serif';
+      pctx.textAlign = 'center';
+      pctx.textBaseline = 'middle';
+      pctx.fillText(label, viewW / 2 + 4, bTop + bh / 2 + 0.5);
+      pctx.restore();
+      return bTop + bh;
+    };
+    const drawDeadBallFocus = (
+      fctx: CanvasRenderingContext2D,
+      sim: PitchSimState,
+      project: (x: number, y: number) => { x: number; y: number },
+      unit: number,
+    ) => {
+      type DeadBallFocus = {
+        x: number;
+        y: number;
+        kind: 'corner_kick' | 'free_kick' | 'goal_kick' | 'penalty_kick';
+        teamIsHome: boolean;
+      };
+      let focus: DeadBallFocus | null = null;
+      const dKind = resolveDirectorSetPieceKind(sim);
+      if (sim.director) {
+        if (dKind && dKind !== 'goal_kick_long') {
+          focus = { x: sim.ball.x, y: sim.ball.y, kind: dKind, teamIsHome: sim.director.isHomeAttack };
+        }
+      } else if (sim.restart && sim.restart.phase !== 'release') {
+        const r = sim.restart;
+        if (r.kind !== 'throw_in') focus = { x: r.spotX, y: r.spotY, kind: r.kind, teamIsHome: r.teamIsHome };
+      }
+      if (!focus) return;
+      const pulse = 0.5 + 0.5 * Math.sin(sim.simTime * 5.2);
+      fctx.save();
+      const arc = resolveSetPieceSprayArcPoints({
+        kind: focus.kind,
+        teamIsHome: focus.teamIsHome,
+        spotX: focus.x,
+        spotY: focus.y,
+      });
+      if (arc.length > 0) {
+        fctx.fillStyle = SET_PIECE_SPRAY_COLOR;
+        const dot = Math.max(1.5, 1.3 * unit);
+        for (const pt of arc) {
+          const sp = project(pt.x, pt.y);
+          fctx.fillRect(Math.round(sp.x - dot / 2), Math.round(sp.y - dot / 2), dot, dot);
+        }
+      }
+      const c = project(focus.x, focus.y);
+      const rx = (8 + pulse * 1.6) * unit;
+      fctx.lineWidth = Math.max(1, 1 * unit);
+      fctx.strokeStyle = 'rgba(10, 15, 28, 0.55)';
+      fctx.beginPath();
+      fctx.ellipse(Math.round(c.x), Math.round(c.y), rx + unit, (rx + unit) * 0.5, 0, 0, Math.PI * 2);
+      fctx.stroke();
+      fctx.lineWidth = Math.max(1, 1.4 * unit);
+      fctx.strokeStyle = `rgba(255, 255, 255, ${(0.55 + pulse * 0.25).toFixed(3)})`;
+      fctx.beginPath();
+      fctx.ellipse(Math.round(c.x), Math.round(c.y), rx, rx * 0.5, 0, 0, Math.PI * 2);
+      fctx.stroke();
+      fctx.restore();
     };
 
     // v12.35 TV ribbon (restart / foul / card): screen-space, one slot per banner instance.
@@ -2805,6 +2984,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.stroke();
           ctx.restore();
         }
+        drawDeadBallFocus(ctx, sim, (x, y) => proj.pitchToScreen(x, y), proj.pixelScale);
 
         const drawWorldManMarkLink = (
           markingHome: boolean,
@@ -3908,8 +4088,20 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.fillRect(0, 0, width, height);
         }
 
+        drawSetPieceWipe(ctx, width, height, sim, homeFill, awayFill, curSpeed);
         const topBannerPad = Math.max(10, height * 0.05);
         const ribbonActive = isRibbonVisible(sim);
+        const prepPillBottom = drawSetPiecePrepPill(
+          ctx,
+          width,
+          topBannerPad,
+          sim,
+          hClub,
+          aClub,
+          homeFill,
+          awayFill,
+          ribbonActive,
+        );
         const directorPillBottom = drawDirectorBanners(
           ctx,
           width,
@@ -3933,7 +4125,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           aClub,
           homeFill,
           awayFill,
-          directorPillBottom > 0 ? directorPillBottom + 5 : topBannerPad + 7,
+          Math.max(directorPillBottom, prepPillBottom) > 0
+            ? Math.max(directorPillBottom, prepPillBottom) + 5
+            : topBannerPad + 7,
           height - radarReserveH - BROADCAST_BANNER_HEIGHT - 6,
           ballHudPos.x,
           ballHudY,
@@ -4119,6 +4313,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.stroke();
           ctx.restore();
         }
+        drawDeadBallFocus(ctx, sim, (x, y) => toPx({ x, y }), 1);
 
         const markerR = Math.max(7.2, Math.min(10.2, width / 68));
         const shirtFont = `700 ${Math.round(markerR * 1.0)}px system-ui, sans-serif`;
@@ -4366,6 +4561,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             );
           }
         }
+        drawSetPieceWipe(ctx, width, height, sim, homeFill, awayFill, curSpeed);
+        const discPrepBottom = drawSetPiecePrepPill(
+          ctx,
+          width,
+          padY,
+          sim,
+          hClub,
+          aClub,
+          homeFill,
+          awayFill,
+          isRibbonVisible(sim),
+        );
         const discPillBottom = drawDirectorBanners(
           ctx,
           width,
@@ -4387,7 +4594,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           aClub,
           homeFill,
           awayFill,
-          discPillBottom > 0 ? discPillBottom + 5 : padY + 7,
+          Math.max(discPillBottom, discPrepBottom) > 0
+            ? Math.max(discPillBottom, discPrepBottom) + 5
+            : padY + 7,
           height - padY - BROADCAST_BANNER_HEIGHT - 8,
           bp.x,
           bp.y - liftOffsetPx,

@@ -98,9 +98,11 @@ import {
   resolveCornerKickerStart,
   resolveCornerKickPoint,
 } from './pitchRestartEngine';
+import type { OpenPlayRestartHooks } from './pitchRestartEngine';
 import {
   computeCarrierDecisionDelay,
   executeCarrierUtilityDecision,
+  launchOpenPlayShotOnGoal,
   MIN_BOX_FINISH_SHOT_DEPTH,
   MIN_DIRECT_FK_SHOT_DEPTH,
   MIN_LONG_RANGE_SHOT_DEPTH,
@@ -833,6 +835,9 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       contestedDuelReceiverWins: 0,
       duelSparkTicks: 0,
       openPlayFreeKicks: 0,
+      cornerCrosses: 0,
+      cornerShorts: 0,
+      directFreeKickShots: 0,
       inFlightLineExits: 0,
       duelWinsHome: 0,
       duelWinsAway: 0,
@@ -1285,6 +1290,20 @@ export function syncPitchSimConfig(
     );
   }
 }
+
+/** v12.39 xG credited to a direct free kick struck at goal from open play. */
+export const DIRECT_FREE_KICK_SHOT_XG = 0.06;
+
+/**
+ * v12.39 the restart engine's hooks into the match engine: a direct free kick is struck through the
+ * honest open-play shot (it never changes the confirmed score - only Director cues score).
+ */
+const OPEN_PLAY_RESTART_HOOKS: OpenPlayRestartHooks = {
+  directFreeKickShot: (state, taker, isHome) => {
+    launchOpenPlayShotOnGoal(state, taker, isHome, 'finesse_curler', recordLiveShotEvent, DIRECT_FREE_KICK_SHOT_XG);
+    return true;
+  },
+};
 
 /**
  * Increments live 2D-synchronized match metrics the exact moment a shot/save/goal occurs on the pitch.
@@ -5942,7 +5961,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   // v12.32 open-play restarts: a ball that really crossed a line -> throw-in / goal kick / corner
   if (!state.director) {
     if (state.restart) {
-      stepOpenPlayRestart(state, effDt);
+      stepOpenPlayRestart(state, effDt, OPEN_PLAY_RESTART_HOOKS);
     } else {
       tryBeginOpenPlayRestart(state, isDirectorCueImminent(state));
     }

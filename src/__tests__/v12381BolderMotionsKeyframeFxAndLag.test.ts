@@ -335,14 +335,16 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(youthPortraitSrc).toContain('resolveYouthRigBust(');
   });
 
-  it('10. release v12.38.1: patch note on top, the popup opens on it and keeps the latest five tabs', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.38.1');
-    expect(PATCH_NOTES[0].version).toBe('v12.38.1');
+  it('10. release v12.38.1 stays right under v12.39.0; the popup opens on the newest and keeps the latest five tabs', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.39.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.39.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.38.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.38.1');
+    expect(PATCH_NOTES[2].version).toBe('v12.38.0');
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.35.0 ~ v12.38.1');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12381')");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.36.0 ~ v12.39.0');
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12390')");
+    expect(whatsNewSrc).toContain("activeTab === 'v12381'");
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
     const text = JSON.stringify(PATCH_NOTES[0]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);

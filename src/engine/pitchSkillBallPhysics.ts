@@ -2787,6 +2787,8 @@ export function launchBallFlight(params: {
   ball.ownerTeamIsHome = null;
   ball.ownerIdx = null;
   ball.ownedTime = 0;
+  // v12.39: a new flight is never a set-piece delivery until the restart routine marks it
+  ball.setPieceDelivery = false;
   recordBallTouch(ball, passerIsHome, passerIdx);
   ball.passTargetTeamIsHome = targetTeamIsHome;
   ball.passTargetIdx = targetIdx;
@@ -3224,6 +3226,40 @@ export function stepCarrierBallControl(
  * running onto a just-missed rolling ball). Possession transfers WITHOUT any position snap: the ball
  * keeps 24% of its pace plus 65% of the receiver's run (first-touch cushion).
  */
+/** v12.39 a set-piece delivery won by an attacker in the box / on the arc: 1.6s of first-time intent. */
+export const SET_PIECE_FOLLOW_UP_SEC = 1.6;
+export const SET_PIECE_FOLLOW_UP_MIN_DEPTH = 0.74;
+export const SET_PIECE_FOLLOW_UP_MAX_Y_OFFSET = 0.26;
+/** v12.39 a delivery older than this (a loose ball that rolled on) no longer counts as one. */
+export const SET_PIECE_DELIVERY_MAX_AGE_SEC = 3.2;
+
+/**
+ * v12.39 reads (once) whether the ball just received was a corner / free-kick / throw-in delivery of
+ * the receiver's own team, received in the box or on the arc: the set-piece follow-up window opens.
+ */
+export function noteSetPieceDeliveryReception(
+  state: PitchSimState,
+  receiver: PlayerAgentState | undefined,
+  receiverIsHome: boolean,
+): void {
+  const ball = state.ball;
+  if (!ball.setPieceDelivery) return;
+  ball.setPieceDelivery = false;
+  if (!receiver || ball.setPieceDeliveryIsHome !== receiverIsHome) return;
+  if (state.simTime - (ball.setPieceDeliveryAt ?? state.simTime) > SET_PIECE_DELIVERY_MAX_AGE_SEC) return;
+  if (getAttackDepth(receiverIsHome, receiver.x) < SET_PIECE_FOLLOW_UP_MIN_DEPTH) return;
+  if (Math.abs(receiver.y - 0.5) > SET_PIECE_FOLLOW_UP_MAX_Y_OFFSET) return;
+  state.setPieceFollowUpTimer = SET_PIECE_FOLLOW_UP_SEC;
+  state.setPieceFollowUpTeamIsHome = receiverIsHome;
+}
+
+/** v12.39 marks the flight just launched by a restart as that team's set-piece delivery. */
+export function markSetPieceDelivery(state: PitchSimState, teamIsHome: boolean): void {
+  state.ball.setPieceDelivery = true;
+  state.ball.setPieceDeliveryIsHome = teamIsHome;
+  state.ball.setPieceDeliveryAt = state.simTime;
+}
+
 function completePassReception(
   state: PitchSimState,
   receiver: PlayerAgentState | undefined,
@@ -3247,6 +3283,7 @@ function completePassReception(
   ball.flightPath = [];
   // v12.35: the receiver is now the last player to touch the ball (line restarts read this)
   recordBallTouch(ball, newTeam, receiverIdx);
+  noteSetPieceDeliveryReception(state, receiver, newTeam);
   ball.flightType = 'carry';
   ball.flightProgress = 1;
   ball.shotStyle = null;

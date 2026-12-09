@@ -2017,6 +2017,11 @@ export function applyTeamBlockEnvelope(params: {
     }
   } else {
     shiftGroup(backIds, env.backDepth, k * 0.75);
+    // The centre-backs set the line height: a back three / five (wing-backs dropped in) never drags
+    // them more than 0.02 under the envelope's back depth (a back four keeps its own line)
+    if (cbIds.length >= 3 && meanDepth(cbIds) < env.backDepth - 0.02) {
+      shiftGroup(cbIds, env.backDepth - 0.02, k);
+    }
   }
   const backRef = cbIds.length > 0 ? meanDepth(cbIds) : backIds.length > 0 ? meanDepth(backIds) : env.backDepth;
 
