@@ -20,9 +20,12 @@ import {
   PITCH_SPRITE_FOOT_Y,
   PITCH_SPRITE_FRAME_COUNT,
   PITCH_SPRITE_FRAMES,
+  PITCH_SPRITE_MAX_HZ_2X,
   PITCH_SPRITE_MAX_HZ_FAST,
   PITCH_SPRITE_MAX_HZ_NORMAL,
   PITCH_SPRITE_OUTLINE,
+  PITCH_SPRITE_STRIP_H,
+  PITCH_SPRITE_STRIP_W,
   PitchFxPool,
   PitchSpriteSheetCache,
   resolveAgentSpriteFrame,
@@ -66,6 +69,7 @@ import {
   STADIUM_FLAG_FRAME_COUNT,
   STADIUM_LIGHT_ANGLE_DEG,
 } from '../engine/pitchStadiumRenderer';
+import { SD_ART_OUTLINE } from '../engine/sdArtDna';
 import {
   makePlayerAppearance,
   PLAYER_EYE_STYLE_IDS,
@@ -130,6 +134,9 @@ function makeTestSim(seed: string): PitchSimState {
 }
 
 const BASE_APPEARANCE = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
+
+/** v12.38.0 cell growth (52 -> 64px) used to scale the old pixel-distance thresholds. */
+const CELL_SCALE = PITCH_SPRITE_CELL_W / 52;
 
 function bake(frameIndex: number, appearance: PlayerAppearance = BASE_APPEARANCE): PixelGrid {
   return bakePitchPlayerFrameGrid({
@@ -232,22 +239,30 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   celebrate: 8,
   throw_in: 6,
   volley_kick: 8,
+  // v12.38.0 dedicated skill bodies
+  skill_elastico: 8,
+  skill_croqueta: 8,
+  skill_cruyff: 8,
+  skill_nutmeg: 8,
+  skill_sombrero: 8,
 };
 
 // ----------------------------------------------------------------------------
 // tests
 // ----------------------------------------------------------------------------
 
-describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball physics', () => {
-  it('1. ships the 52x52 hero SD sheet: 20 actions / 146 frames, foot line 47, single outline colour', () => {
+describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig & real ball physics', () => {
+  it('1. ships the 64x64 hero SD sheet: 25 actions / 186 frames, foot line 58, single outline colour', () => {
     expect(PATCH_NOTES.some((n) => n.version === 'v12.31.0')).toBe(true);
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
-    expect(PITCH_SPRITE_CELL_W).toBe(52);
-    expect(PITCH_SPRITE_CELL_H).toBe(52);
-    expect(PITCH_SPRITE_CENTER_X).toBe(26);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(47);
-    expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
+    expect(PITCH_SPRITE_CELL_W).toBe(64);
+    expect(PITCH_SPRITE_CELL_H).toBe(64);
+    expect(PITCH_SPRITE_CENTER_X).toBe(32);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(58);
+    // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
+    expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
+    expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -256,26 +271,31 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
       expect(spec.frameCount, action).toBe(count);
       total += count;
     }
-    expect(total).toBe(146);
+    expect(total).toBe(PITCH_SPRITE_FRAME_COUNT);
 
     // v12.34: tapered whole-pixel limbs, not 1-2px stick segments
     expect(pitchSdSpriteRigSrc).not.toContain('paintLimbSegment');
     expect(pitchSdSpriteRigSrc).toContain('drawTaperedPixelLimb');
   });
 
-  it('2. every frame is one connected figure with a grounded sole on y=47 (+-1) unless the rig flags it airborne', () => {
+  it('2. every frame is one connected figure with a grounded sole on y=58 (+-1) unless the rig flags it airborne', () => {
     for (const height of PLAYER_HEIGHT_TIERS) {
       const appearance = makePlayerAppearance(height, 3, 'ponytail', 'blonde', 'normal');
       for (let i = 0; i < PITCH_SPRITE_FRAME_COUNT; i += 1) {
         const grid = bake(i, appearance);
-        expect(grid.w).toBe(52);
-        expect(grid.h).toBe(52);
+        expect(grid.w).toBe(PITCH_SPRITE_CELL_W);
+        expect(grid.h).toBe(PITCH_SPRITE_CELL_H);
         expect(countOpaqueComponents(grid), `${height} frame ${i}`).toBe(1);
         const b = computePixelGridBounds(grid);
-        expect(b.pixelCount).toBeGreaterThan(380);
-        expect(b.outlineCount).toBeGreaterThan(60);
+        // v12.38.0: floors scaled with the 64px cell (area x(64/52)^2: 380 -> 576, outline x64/52: 60 -> 74)
+        expect(b.pixelCount).toBeGreaterThan(380 * CELL_SCALE ** 2);
+        expect(b.outlineCount).toBeGreaterThan(60 * CELL_SCALE);
         if (!PITCH_SPRITE_FRAMES[i].airborne) {
-          expect(b.maxY, `${height} frame ${i} sole`).toBeGreaterThanOrEqual(PITCH_SPRITE_FOOT_Y - 1);
+          // v12.38.0: the celebrate leap and volley spring are bob lifts (no longer airborne-flagged),
+          // so the sole may rise by the frame's bobLift (less where the tier's head-room row caps
+          // it) but never sinks below the foot line
+          const lift = PITCH_SPRITE_FRAMES[i].bobLift;
+          expect(b.maxY, `${height} frame ${i} sole`).toBeGreaterThanOrEqual(PITCH_SPRITE_FOOT_Y - 1 - lift);
           expect(b.maxY, `${height} frame ${i} sole`).toBeLessThanOrEqual(PITCH_SPRITE_FOOT_Y + 1);
         }
       }
@@ -307,7 +327,10 @@ describe('v12.31.0 52x52 golden-balance SD sprites, 3D-lite rig & real ball phys
           action === 'header_jump' ||
           action === 'celebrate' ||
           action === 'volley_kick';
-        const cap = travels ? 9 : 4.5;
+        // v12.38.0: caps scaled by 64/52 (~1.23): 9 -> 11.1px, 4.5 -> 5.5px. The v12.38 throw-in
+        // carries the ball far behind the head with the back arched like a bow (arms 76 -> 168 deg),
+        // so its wind-up / release swing moves the mass centre up to ~6.8px: capped at 8px.
+        const cap = travels ? 9 * CELL_SCALE : action === 'throw_in' ? 8 : 4.5 * CELL_SCALE;
         expect(jump, `${action} ${k}->${(k + 1) % count}`).toBeLessThanOrEqual(cap);
       }
     }
@@ -733,7 +756,7 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     expect(rebounds).toBeGreaterThanOrEqual(2);
   });
 
-  it('15. new field FX kinds are wired into the match view and skipped at 4x; 2x sprites run at <= 24Hz', () => {
+  it('15. new field FX kinds are wired into the match view and skipped at 4x; 2x sprites run at <= 32Hz', () => {
     for (const kind of ['puff_cloud', 'turf_spray', 'kick_arc', 'spin_arc', 'foot_ring', 'comet_tail'] as const) {
       expect(PITCH_FIELD_FX_KINDS).toContain(kind);
       expect(pitchMatch2dSrc).toContain(`'${kind}'`);
@@ -744,18 +767,20 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     expect(getAllSupportedPitchFxKinds()).toContain('spin_dust');
     expect(pitchMatch2dSrc).toContain('crowdExcitement');
 
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(28);
-    expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(12);
+    // v12.38.0 caps: 1x 28 -> 40Hz, 2x 28 -> 32Hz, 4x 12 -> 16Hz
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(40);
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(32);
+    expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       2,
     );
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(28);
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(PITCH_SPRITE_MAX_HZ_2X);
     const run4x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       4,
     );
-    expect(run4x.effectiveHz).toBeLessThanOrEqual(12);
+    expect(run4x.effectiveHz).toBeLessThanOrEqual(PITCH_SPRITE_MAX_HZ_FAST);
 
     // Guardrails preserved in the broadcast views
     for (const src of [pitchMatch2dSrc, liveMatchBroadcastSrc]) {
@@ -808,8 +833,8 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     });
     expect(makePitchSpriteCacheKey('p-1', '#2563eb', '#f8fafc', false)).toContain('p-1');
     const strip = created[0];
-    expect(strip.width).toBe(7592);
-    expect(strip.height).toBe(104);
+    expect(strip.width).toBe(PITCH_SPRITE_STRIP_W);
+    expect(strip.height).toBe(PITCH_SPRITE_STRIP_H);
     cache.dispose();
     expect(strip.width).toBe(0);
     expect(strip.height).toBe(0);

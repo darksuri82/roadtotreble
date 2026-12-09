@@ -3,7 +3,7 @@ import type {
   PlayerHairStyleId,
   PlayerHeightTier,
 } from '../types/appearance';
-import { PixelGrid } from './clubhouseCharacterSprites';
+import { PixelGrid } from './pixelGrid';
 import { SD_ART_OUTLINE, SD_EYE_COLORS, SD_MOUTH_COLORS } from './sdArtDna';
 import type { PitchSpriteAction } from './pitchSimTypes';
 
@@ -209,7 +209,7 @@ export const SD_TIER_METRICS: Readonly<Record<PlayerHeightTier, SdTierMetrics>> 
     tier: 'L',
     thigh: 8.9,
     shin: 8.4,
-    spine: 15.8,
+    spine: 14.8,
     headOffset: 7.6,
     shoulderHalf: 8.8,
     hipHalf: 4.6,
@@ -759,51 +759,50 @@ export interface EyeBitmap {
   readonly brow: readonly (readonly [number, string])[];
   /** `sharp` keeps its angled brow even when the fringe would frame the eye. */
   readonly browAlways?: boolean;
-  readonly blush?: boolean;
   /** Closed happy eye, two rows ending on skull row 12 (outer side first): every style smiles its own way. */
   readonly joy: readonly [string, string];
 }
 
 /**
- * v12.38 grown-up footballer eyes: compact 3px-wide eyes (2~4 rows) set a full 4px apart, each
- * with a dark upper lid, white sclera on the outer side, a top-left catchlight over the pupil,
- * the iris and a soft lower gleam, framed by a real brow on every mood. `narrow` stays open.
+ * v12.38 grown-up footballer eyes: compact 3px-wide, 2-row eyes (3 rows for `wide`) set a full 4px
+ * apart: a dark upper lid over a dim sclera sliver, the pupil and the iris - no sparkle catchlight,
+ * no glossy lower gleam and no cheek blush, so every player reads as a grown man - framed by a
+ * real brow on every mood. `narrow` stays open as a dark squint.
  */
 export const SD_EYE_BITMAPS: Readonly<Record<PlayerEyeStyleId, EyeBitmap>> = {
   normal: {
-    top: 10,
-    rows: ['LLL', 'WCP', 'WIG'],
-    rowsRight: ['LLL', 'CPW', 'IGW'],
+    top: 11,
+    rows: ['LLL', 'wPI'],
+    rowsRight: ['LLL', 'IPw'],
     brow: [[-2, 'BBB']],
     joy: ['.L.', 'L.L'],
   },
   wide: {
-    top: 9,
-    rows: ['LLL', 'WCP', 'WPI', '.IG'],
-    rowsRight: ['LLL', 'CPW', 'PIW', 'IG.'],
+    top: 10,
+    rows: ['LLL', 'wPI', '.II'],
+    rowsRight: ['LLL', 'IPw', 'II.'],
     brow: [[-2, 'BBB']],
     joy: ['LLL', 'L.L'],
   },
   gentle: {
-    top: 10,
-    rows: ['.LL', 'LCP', 'WIG'],
-    rowsRight: ['LL.', 'CPL', 'IGW'],
+    top: 11,
+    rows: ['.LL', 'wPI'],
+    rowsRight: ['LL.', 'IPw'],
     brow: [[-2, '.BB'], [-1, 'B..']],
-    blush: true,
     joy: ['L.L', '.L.'],
   },
   sharp: {
-    top: 10,
-    rows: ['LLL', 'WCP', '.wG'],
-    rowsRight: ['LLL', 'CPW', 'Gw.'],
+    top: 11,
+    rows: ['LLL', '.PI'],
+    rowsRight: ['LLL', 'IP.'],
     brow: [[-2, 'BB.'], [-1, '..B']],
     browAlways: true,
     joy: ['LLL', '...'],
   },
   narrow: {
     top: 11,
-    rows: ['LLL', 'WCP'],
-    rowsRight: ['LLL', 'CPW'],
+    rows: ['LLL', '.PP'],
+    rowsRight: ['LLL', 'PP.'],
     brow: [[-2, 'BBB']],
     joy: ['...', 'LLL'],
   },
@@ -980,7 +979,7 @@ const HAIR_ART: Readonly<Record<PlayerHairStyleId, HairArtDef | null>> = {
     ],
   },
   long_flow: {
-    nape: 15, sb: 12, coverEar: true,
+    nape: 13, sb: 12, coverEar: true,
     front: [
       [-2, 5, 'bbhhbbbbbb'], [-1, 2, 'bbhhhbbdbbbbbbbs'], [0, 0, 'bbbhhbbbbdhbbbbbbss'],
       [1, -1, 'bbbbhbbbbbdhhbbbbbbss'], [2, -1, 'bbbbbbbbbd.bbbbbbbbbbs'], [3, -1, 'bbbbbbbbd...dbbbbbbbbs'],
@@ -1454,26 +1453,25 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
   };
   if (style === 'long_flow') {
     if (view === 'front') {
-      block(-3, 0, 7, 19);
-      block(19, 22, 7, 19, TONE_SH);
-      art.span(20, -2, 0, H, TONE_SH, K_HAIR, 1);
-      art.span(20, 19, 21, H, TONE_DEEP, K_HAIR, 1);
-      art.put(-2, 21, H, TONE_SH, K_HAIR, 1);
-      art.put(20, 21, H, TONE_DEEP, K_HAIR, 1);
-      for (let y = 8; y <= 18; y += 1) {
-        art.setTone(-2, y, TONE_HI);
+      // v12.38 jaw-length flow: the locks stop at the jaw corners (a footballer's flow, not a bob)
+      block(-2, 0, 7, 12);
+      block(19, 21, 7, 12, TONE_SH);
+      art.span(13, -1, 0, H, TONE_SH, K_HAIR, 1);
+      art.span(13, 19, 20, H, TONE_DEEP, K_HAIR, 1);
+      for (let y = 8; y <= 12; y += 1) {
+        art.setTone(-1, y, TONE_HI);
         art.setTone(0, y, y % 3 === 0 ? TONE_DEEP : TONE_BASE);
-        art.setTone(-3, y, TONE_SH);
+        art.setTone(-2, y, TONE_SH);
         art.setTone(20, y, y % 3 === 1 ? TONE_DEEP : TONE_SH);
-        art.setTone(22, y, TONE_DEEP);
+        art.setTone(21, y, TONE_DEEP);
       }
     } else if (view === 'back') {
-      block(-3, 22, 5, 19);
-      block(-2, 21, 20, 20, TONE_SH);
-      art.span(21, 0, 4, H, TONE_SH, K_HAIR, 1);
-      art.span(21, 8, 12, H, TONE_SH, K_HAIR, 1);
-      art.span(21, 15, 19, H, TONE_SH, K_HAIR, 1);
-      for (let y = 6; y <= 19; y += 1) {
+      block(-3, 22, 5, 14);
+      block(-2, 21, 15, 15, TONE_SH);
+      art.span(16, 0, 4, H, TONE_SH, K_HAIR, 1);
+      art.span(16, 8, 12, H, TONE_SH, K_HAIR, 1);
+      art.span(16, 15, 19, H, TONE_SH, K_HAIR, 1);
+      for (let y = 6; y <= 14; y += 1) {
         art.setTone(3, y, TONE_HI);
         art.setTone(4, y, TONE_HI);
         art.setTone(7, y, TONE_DEEP);
@@ -1485,15 +1483,15 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
       // a tapered curtain falling behind the ear: strands end at staggered tips, a lit sheen band
       // runs down the outer strands and 1px deep gaps split it into 2~3px locks
       const x1 = view === 'bq' ? 14 : view === 'q' ? 4 : 6;
-      const tips = [17, 20, 21, 19, 21, 20, 18, 20, 21, 19, 20, 18, 19, 21, 20, 19, 18, 17, 19];
-      for (let x = -4; x <= x1; x += 1) {
+      const tips = [12, 14, 15, 13, 15, 14, 12, 14, 15, 13, 14, 12, 13, 15, 14, 13, 12, 11, 13];
+      for (let x = -3; x <= x1; x += 1) {
         const k = x + 4;
-        const tip = Math.min(tips[k % tips.length], x === -4 ? 17 : 21);
-        const y0 = x <= -3 ? 8 : 6;
+        const tip = Math.min(tips[k % tips.length], x === -3 ? 12 : 15);
+        const y0 = x <= -2 ? 8 : 6;
         for (let y = y0; y <= tip; y += 1) {
           let tone = TONE_BASE;
           if (k % 3 === 2) tone = y >= 9 ? TONE_DEEP : TONE_SH;
-          else if (x === -4 || x === x1) tone = TONE_SH;
+          else if (x === -3 || x === x1) tone = TONE_SH;
           else if ((y >= 7 && y <= 9 && k % 3 === 0) || (y === 10 && k % 3 === 1 && x < 0)) tone = TONE_HI;
           if (y === tip) tone = TONE_SH;
           art.put(x, y, H, tone, K_HAIR, 1);
@@ -1544,31 +1542,26 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
       if (view === 'bq') braid(-2, 8, 19);
     }
   } else if (style === 'ponytail') {
-    if (view === 'front') {
-      block(19, 21, 6, 15);
-      block(20, 21, 16, 17, TONE_SH);
-      art.put(19, 6, H, TONE_SH, K_HAIR, 1);
-      for (let y = 7; y <= 14; y += 1) art.setTone(20, y, TONE_DEEP);
-      art.detail(19, 5, pal.hairTie);
-    } else if (view === 'back') {
-      block(8, 11, 3, 18);
-      block(9, 10, 19, 20, TONE_SH);
-      for (let y = 5; y <= 16; y += 1) {
-        art.setTone(9, y, TONE_HI);
-        art.setTone(11, y, TONE_DEEP);
-      }
-      art.span(3, 8, 11, H, TONE_SH, K_HAIR, 1);
-      art.detail(9, 4, pal.hairTie);
-      art.detail(10, 4, pal.hairTie);
+    // v12.38 tied-back hair is a compact low bun at the nape (no hanging tail); hidden from the front
+    if (view === 'front') return;
+    if (view === 'back') {
+      block(7, 12, 9, 12);
+      art.span(13, 8, 11, H, TONE_SH, K_HAIR, 1);
+      art.setTone(8, 9, TONE_HI);
+      art.setTone(9, 9, TONE_HI);
+      art.setTone(11, 11, TONE_DEEP);
+      art.setTone(12, 10, TONE_SH);
+      art.detail(9, 8, pal.hairTie);
+      art.detail(10, 8, pal.hairTie);
     } else {
-      // tail swings out of the back of the crown, down past the nape
-      block(-4, -1, 3, 6);
-      block(-6, -2, 7, 16);
-      block(-6, -3, 17, 18, TONE_SH);
-      for (let y = 8; y <= 15; y += 1) art.setTone(-5, y, TONE_HI);
-      for (let y = 7; y <= 16; y += 1) art.setTone(-2, y, TONE_DEEP);
-      art.detail(-1, 4, pal.hairTie);
-      art.detail(0, 4, pal.hairTie);
+      // the bun sits behind the crown line, just above the nape
+      block(-4, -1, 6, 9);
+      art.span(10, -3, -1, H, TONE_SH, K_HAIR, 1);
+      art.setTone(-3, 6, TONE_HI);
+      art.setTone(-2, 6, TONE_HI);
+      art.setTone(-4, 8, TONE_SH);
+      art.detail(0, 7, pal.hairTie);
+      art.detail(0, 8, pal.hairTie);
     }
   }
 }
@@ -1775,30 +1768,17 @@ function paintFace(
   if (view === 'back' || view === 'bq') return;
   const bitmap = SD_EYE_BITMAPS[eyeStyle];
   const w = bitmap.rows[0].length;
-  const cheekTone = mixTone(pal.skin.base, '#e47a78');
-  const by = 13 + nod;
 
   if (view === 'front') {
     // 4px between the eyes: left eye ends on column 7, right eye starts on column 12
     paintEye(art, bitmap, 8 - w, false, w, eyeMood, nod, pal);
     paintEye(art, bitmap, 12, true, w, eyeMood, nod, pal);
-    if (bitmap.blush || faceMood === 'joy') {
-      art.detail(3, by, cheekTone);
-      art.detail(4, by, cheekTone);
-      art.detail(15, by, cheekTone);
-      art.detail(16, by, cheekTone);
-    }
   } else if (view === 'q') {
     // three-quarter: near eye ends on column 11, a 3px bridge, the foreshortened far eye on 15..16
     paintEye(art, bitmap, 12 - w, false, w, eyeMood, nod, pal);
     paintEye(art, bitmap, 15, false, w - 1, eyeMood, nod, pal);
-    if (bitmap.blush || faceMood === 'joy') {
-      art.detail(7, by, cheekTone);
-      art.detail(8, by, cheekTone);
-    }
   } else {
     paintEye(art, bitmap, 16 - (w - 1), false, w - 1, eyeMood, nod, pal);
-    if (bitmap.blush || faceMood === 'joy') art.detail(13, by, cheekTone);
   }
   paintSdNoseAndMouth(art, skull, view, faceMood, nod, pal);
 }
@@ -2520,13 +2500,19 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
 
   // Grounding: lowest pixel sits on the foot line (airborne frames lifted, never clipped at the top).
   // A positive bob lifts flight-phase gait frames off the line; contact frames stay on it.
-  let shiftY = SD_SPRITE_FOOT_Y - Math.max(0, Math.round(pose.air ?? 0)) - resolveSdPoseLift(pose) - maxY;
+  const groundShift = SD_SPRITE_FOOT_Y - maxY;
+  let shiftY = groundShift - Math.max(0, Math.round(pose.air ?? 0)) - resolveSdPoseLift(pose);
   // tall hair on a jump never clips: each tier keeps its own head-room row so L < M < S still reads
   // v12.38: a 2px safe margin keeps the 1px outline itself off the cell edge
   const topMin = spec.metrics.tier === 'L' ? 2 : spec.metrics.tier === 'M' ? 3 : 4;
   const lifted = (pose.air ?? 0) > 0 || resolveSdPoseLift(pose) > 0;
   if (lifted && minY + shiftY < topMin) shiftY = topMin - minY;
-  if (minY + shiftY < 2) shiftY = 2 - minY;
+  if (minY + shiftY < 1) shiftY = 1 - minY;
+  // v12.38: the boots never sink under the foot line - a figure short of head room gives up its
+  // lift (and at worst its top outline row) instead
+  if (shiftY > groundShift) shiftY = groundShift;
+  // a real jump always leaves the ground (tall L-tier hair may lose its top outline row on take-off)
+  if ((pose.air ?? 0) > 0 && shiftY > groundShift - 1) shiftY = groundShift - 1;
   let shiftX = 0;
   if (minX < 2) shiftX = 2 - minX;
   else if (maxX > SD_SPRITE_CELL - 3) shiftX = SD_SPRITE_CELL - 3 - maxX;
@@ -3555,3 +3541,41 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
 
 export const SD_ACTION_POSES: Readonly<Record<PitchSpriteAction, readonly SdPose[]>> =
   buildActionPoses();
+
+// ============================================================================
+// v12.38 — clubhouse walk cycle on the same rig (front / back / side, 4 frames)
+// ============================================================================
+
+export type SdClubhouseView = 'front' | 'back' | 'side';
+
+/** [hipR, kneeR, hipL, kneeL]: passing (also the standing frame), right step, passing, left step. */
+const CLUBHOUSE_WALK_LEGS: readonly (readonly [number, number, number, number])[] = [
+  [3, 6, -3, 8],
+  [20, 8, -18, 22],
+  [-4, 6, 8, 30],
+  [-18, 22, 20, 8],
+];
+
+function buildClubhouseWalkPoses(view: SdClubhouseView): SdPose[] {
+  const yaw = view === 'front' ? 90 : view === 'back' ? 270 : 24;
+  const headYaw = view === 'front' ? 90 : view === 'back' ? 270 : 46;
+  return CLUBHOUSE_WALK_LEGS.map(([hipR, kneeR, hipL, kneeL]) => ({
+    yaw,
+    headYaw,
+    headTilt: 0,
+    pitch: 2,
+    roll: 0,
+    faceMood: 'confident' as const,
+    legR: { hip: hipR, knee: kneeR, ab: 6 },
+    legL: { hip: hipL, knee: kneeL, ab: 6 },
+    armR: { sh: -hipR * 0.8 + 2, el: 18, ab: 14 },
+    armL: { sh: -hipL * 0.8 + 2, el: 18, ab: 14 },
+  }));
+}
+
+/** Clubhouse walk sheets (frame 0 doubles as the standing pose); the left facing mirrors `side`. */
+export const SD_CLUBHOUSE_WALK_POSES: Readonly<Record<SdClubhouseView, readonly SdPose[]>> = {
+  front: buildClubhouseWalkPoses('front'),
+  back: buildClubhouseWalkPoses('back'),
+  side: buildClubhouseWalkPoses('side'),
+};

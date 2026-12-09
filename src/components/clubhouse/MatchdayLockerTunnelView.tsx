@@ -17,9 +17,9 @@ import {
 } from 'lucide-react';
 import { FORMATIONS } from '../../data/formations';
 import {
-  CHAR_SPRITE_H,
-  CHAR_SPRITE_W,
+  CHAR_RENDER_RES,
   buildCharacterSpriteSheet,
+  drawCharacterSpriteFrame,
   drawNpcPortraitCanvas,
   getCharacterHeadTopOffset,
   resolveAiManagerAppearance,
@@ -734,6 +734,8 @@ export function MatchdayLockerTunnelView({
         rafId = window.requestAnimationFrame(frame);
         return;
       }
+      // v12.38: 2x backing store (pitch-rig players stay pixel-exact)
+      ctx.setTransform(CHAR_RENDER_RES, 0, 0, CHAR_RENDER_RES, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
@@ -893,11 +895,13 @@ export function MatchdayLockerTunnelView({
               ctx.stroke();
               ctx.restore();
             }
-            const sprite = sheet.frames[npc.dir][0];
-            ctx.drawImage(
-              sprite,
-              Math.round(npc.x - CHAR_SPRITE_W / 2),
-              Math.round(npc.y - CHAR_SPRITE_H + 3 - breath),
+            drawCharacterSpriteFrame(
+              ctx,
+              sheet,
+              npc.dir,
+              0,
+              npc.x,
+              npc.y - breath,
             );
           },
         });
@@ -912,11 +916,13 @@ export function MatchdayLockerTunnelView({
           const bounceY = m.isMoving
             ? Math.round(Math.abs(Math.sin(m.animPhase)) * 2)
             : 0;
-          const sprite = managerSheet.frames[m.dir][frameIdx];
-          ctx.drawImage(
-            sprite,
-            Math.round(m.x - CHAR_SPRITE_W / 2),
-            Math.round(m.y - CHAR_SPRITE_H + 3 - bounceY),
+          drawCharacterSpriteFrame(
+            ctx,
+            managerSheet,
+            m.dir,
+            frameIdx,
+            m.x,
+            m.y - bounceY,
           );
           const iy = Math.round(
             m.y - getCharacterHeadTopOffset('M') - 3 - bounceY,
@@ -1207,8 +1213,8 @@ export function MatchdayLockerTunnelView({
           >
             <canvas
               ref={canvasRef}
-              width={canvasWidth}
-              height={canvasHeight}
+              width={canvasWidth * CHAR_RENDER_RES}
+              height={canvasHeight * CHAR_RENDER_RES}
               onPointerDown={handleCanvasPointerDown}
               className="block h-full w-full select-none cursor-pointer touch-none"
               style={{ imageRendering: 'pixelated' }}

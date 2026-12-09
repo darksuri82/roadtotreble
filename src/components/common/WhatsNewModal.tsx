@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.33.0 ~ v12.37.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.34.0 ~ v12.38.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12370' | 'v12360' | 'v12350' | 'v12340' | 'v12330';
+type WhatsNewTabId = 'v12380' | 'v12370' | 'v12360' | 'v12350' | 'v12340';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12380', label: '64px 고해상 SD·스포츠컷·개인기 8종 동작·진짜 코너킥·즉시 킥오프', badge: '12.38.0' },
   { id: 'v12370', label: 'A자 SD 도트·손그림 헤어·킥오프·막판 승부수', badge: '12.37.0' },
   { id: 'v12360', label: '16비트 히어로 SD·146f 28Hz·픽셀 VFX', badge: '12.36.0' },
   { id: 'v12350', label: '진짜 공 물리·자율 판단·내 팀 하늘색 링·중계 리본', badge: '12.35.0' },
   { id: 'v12340', label: '손맛 2D 도트·실존 수염·보폭 싱크·16×16 공', badge: '12.34.0' },
-  { id: 'v12330', label: '내 팀 표시·SD 얼굴/발리·50:50·실제 위치 세트피스', badge: '12.33.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12370');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12380');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,61 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12380' && (
+            <UpdateSheet
+              version="v12.38.0"
+              isLatest
+              headline="64px 고해상 SD 도트 · 축구선수 얼굴과 스포츠컷 · 게임 전체 아트 통일 · 개인기 전용 동작 · 발 미끄러짐 제로 · 진짜 코너킥 · 즉시 킥오프"
+              sections={[
+                {
+                  title: '64px 고해상 도트 · 축구선수 얼굴 · 스포츠컷 헤어',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">64×64 셀</strong>: 선수 도트를 <code className="text-sky-300">64×64</code>로 키우고 머리를 기울임 없는 <code className="text-sky-300">20×19</code>로 그렸습니다. 경기 화면은 1:1 배율에 픽셀 보간 없이 그려 선이 또렷합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">얼굴 &amp; 헤어 &amp; 수염</strong>: 작은 3칸 눈과 눈썹, 또렷한 코·입, 얼굴형별 턱선으로 다듬고 헤어라인을 내려 얼굴이 길어 보이지 않게 했습니다. 단정·투블럭·가르마·스파이크·올백은 옆과 뒤를 짧게 친 페이드, 까까머리는 바리깡 결로 다시 그렸고, 수염은 턱선을 따라 붙어 자랍니다. 실존 선수 외형 데이터는 그대로입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">클럽하우스 = 경기장 도트</strong>: 클럽하우스·대기실·훈련 드릴의 선수와 대화 초상화가 경기장과 같은 도트로 걷습니다. 눈은 반짝이·홍조 없이 작고 진하게 그리고, 감독은 기존 치비 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '25종 186프레임 · 개인기 전용 동작 · 발 미끄러짐 제로',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">개인기 8종 1:1</strong>: 엘라스티코·크로케타·크루이프 턴·넛메그·사포 동작이 더해져 25종 <code className="text-amber-300">186</code>프레임이 되었고, 개인기마다 전용 8프레임 몸동작이 나옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">발 미끄러짐 제로</strong>: 실제 발 이동 거리로 보폭을 다시 맞추고 1·2배속은 걸음과 이동을 1:1로 맞췄습니다. 프레임 상한은 <code className="text-sky-300">40/32/16Hz</code>이고, 아주 느리게 밀릴 때는 걸음을 떼지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '현실 스루패스 · 진짜 코너킥 · 즉시 킥오프',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">스루패스 &amp; 코너킥</strong>: 스루패스는 <code className="text-sky-300">0.34</code> 이내로만 찌르고 길목의 수비수가 실제로 끊을 수 있습니다. 코너킥은 깊은 곳의 크로스·슈팅이 굴절돼야 나오고, 코너킥·스로인 키커는 라인 밖 잔디에서 찹니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">즉시 킥오프</strong>: 첫 화면에 필요한 도트만 먼저 굽고 나머지는 뒤에서 구워 경기가 바로 시작합니다. 후반에는 전반에 구운 도트를 그대로 씁니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12370' && (
             <UpdateSheet
               version="v12.37.0"
-              isLatest
               headline="듬직한 A자 SD 도트 & 손그림 헤어 14종 · 진짜 킥오프와 세트피스 호흡 · 롱 골킥 공중볼 · 멈춤 방지 · 막판 승부수"
               sections={[
                 {
@@ -417,53 +468,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12330' && (
-            <UpdateSheet
-              version="v12.33.0"
-              headline="피날레 폴리싱 · 채도 기반 킷 충돌 & 내 팀 4중 표시 · SD 얼굴·수염·바운스·발리 · 정통 개인기 & 50:50 경합 · 실제 위치 세트피스 · 능력치가 결정하는 실행"
-              sections={[
-                {
-                  title: '내 팀 4중 표시 · SD 얼굴/수염/바운스 · 발리 킥',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">무채색 킷 충돌 &amp; 내 팀 표시</strong>: 두 상의가 모두 무채색(채도 <code className="text-sky-300">0.24</code> 미만)이면 원정팀이 선명한 대체 킷으로 갈아입습니다. 내 팀은 에메랄드 발밑 오라·공 소유 시 ▼·에메랄드 이름 알약·상단 <code className="text-emerald-300">내 팀</code> 배지(상의/반바지 견본)로 구분됩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">SD 얼굴 · 동작</strong>: 얼굴형 3종·속눈썹/홍채 눈매·수염 4종, 달리기 바운스와 상체 비틀림이 더해졌고, 새 <code className="text-amber-300">volley_kick</code>과 6프레임 헤딩·슬라이딩·파워 킥·GK 다이빙으로 20종 <code className="text-sky-300">115</code>프레임이 되었습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '정통 개인기 · 50:50 경합 · 임팩트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">개인기 8종</strong>: 크루이프·엘라스티코·마르세유·라 크로케타·넛메그·사포가 실제 기술 궤적대로 공을 움직이고, 속은 수비수는 <code className="text-amber-300">0.68초</code> 동안 반대쪽으로 넘어갔다 제동합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">스루패스 링 · 50:50</strong>: 스루패스 도착 지점에 링이 깜빡이고, 받는 선수와 상대가 함께 도착하면 <code className="text-sky-300">0.36~0.50초</code> 몸싸움·헤딩 경합이 벌어집니다. 모든 슈팅에 킥 아크·스파크·충격파가 붙고 2배속에서도 빠지지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '실제 위치 세트피스 · 능력치가 결정하는 실행',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">세트피스</strong>: 박스 밖 거친 태클은 반칙 지점 프리킥(벽 2~3명 <code className="text-sky-300">0.09</code>, 공격 3선이면 박스로 크로스)으로, 비행 중 골라인 이탈은 마지막 터치에 따라 코너킥/골킥으로, 스로인은 공이 나간 위치에서 손을 따라 던집니다. 페널티킥은 박스 안 반칙일 때만 선언됩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">성향은 시도, 능력치는 성공</strong>: 패스 오차·첫 터치·몸싸움·골키퍼 캐치·슈팅 정확도·골킥이 능력치와 체력으로 정해집니다(대조 시뮬레이션 경합 승률 92 팀 약 70% · 60 팀 약 38%).
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
         </div>
 

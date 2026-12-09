@@ -21,12 +21,15 @@ import {
   PITCH_BALL_STREAK_MIN_SPEED,
   PITCH_LOCOMOTION_PHASE_SCALE,
   PITCH_SPRITE_ACTION_SPECS,
+  PITCH_SPRITE_CELL_W,
   PITCH_SPRITE_FOOT_Y,
   PITCH_SPRITE_FRAME_COUNT,
   PITCH_SPRITE_FRAMES,
+  PITCH_SPRITE_MAX_HZ_2X,
   PITCH_SPRITE_MAX_HZ_FAST,
   PITCH_SPRITE_MAX_HZ_NORMAL,
   resolveAgentSpriteFrame,
+  resolvePitchSpriteMaxHz,
   resolvePixelBallAirScale,
   resolvePixelBallStreakSteps,
 } from '../engine/pitchPixelSprites';
@@ -42,6 +45,7 @@ import {
 import { createPitchSimState, indexMatchEventsWithStableKeys, stepPitchSim } from '../engine/pitchSimEngine';
 import {
   advanceLocomotionAnimPhase,
+  PITCH_GAIT_PHASE_MIN_SPEED,
   PITCH_SPRITE_ACTIONS,
   PITCH_STRIDE_LENGTHS,
   PITCH_STRIDE_MAX_CYCLES_PER_SEC,
@@ -65,6 +69,7 @@ import {
   getPlayerAppearanceVisualTokens,
   resolvePlayerAppearance,
 } from '../engine/playerAppearanceEngine';
+import { SD_ART_OUTLINE } from '../engine/sdArtDna';
 import {
   makePlayerAppearance,
   PLAYER_BEARD_STYLE_IDS,
@@ -80,6 +85,31 @@ import {
 // ----------------------------------------------------------------------------
 
 const BASE = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
+
+/** v12.38.0 cell growth (52 -> 64px) used to scale the old pixel thresholds. */
+const CELL_SCALE = PITCH_SPRITE_CELL_W / 52;
+
+/**
+ * v12.38.0: a lifted (bob > 0) frame of the taller 64px figure can meet its tier head-room row
+ * (rig topMin L 2 / M 3 / S 4, plus the 1px outline above it) before the full bob is applied; the
+ * rig then lifts it only as far as the head-room allows instead of clipping the hair. Every other
+ * grounded frame sits exactly on its sole line, and no frame ever sinks below the foot line.
+ */
+const HEADROOM_TOP: Readonly<Record<PlayerAppearance['height'], number>> = { S: 3, M: 2, L: 1 };
+
+function expectGroundedSole(
+  b: ReturnType<typeof computePixelGridBounds>,
+  height: PlayerAppearance['height'],
+  bobLift: number,
+  label: string,
+): void {
+  const soleY = PITCH_SPRITE_FOOT_Y + 1 - bobLift;
+  if (b.maxY === soleY) return;
+  expect(bobLift, `${label} sole`).toBeGreaterThan(0);
+  expect(b.minY, `${label} head-room`).toBe(HEADROOM_TOP[height]);
+  expect(b.maxY, `${label} sole`).toBeGreaterThan(soleY);
+  expect(b.maxY, `${label} sole`).toBeLessThanOrEqual(PITCH_SPRITE_FOOT_Y + 1);
+}
 
 function bake(frameIndex: number, appearance: PlayerAppearance = BASE, isGk = false): PixelGrid {
   return bakePitchPlayerFrameGrid({
@@ -305,24 +335,27 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
     expect(pitchSdSpriteRigSrc).toContain('drawTaperedPixelLimb');
     expect(pitchSdSpriteRigSrc).toContain('castLayerShadows');
     expect(pitchSdSpriteRigSrc).toContain('applyOuterOutline(SD_SPRITE_OUTLINE)');
-    expect(pitchSdSpriteRigSrc).toContain("from './clubhouseCharacterSprites'");
-    expect(SD_SPRITE_CELL).toBe(52);
-    expect(SD_SPRITE_CENTER_X).toBe(26);
-    expect(SD_SPRITE_FOOT_Y).toBe(47);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(47);
-    expect(SD_SPRITE_OUTLINE).toBe('#1e1a26');
-    // five flat eye bitmaps: white, pupil and a catchlight in every style
+    // v12.38: the shared PixelGrid lives in its own module (clubhouse sheets bake players on this rig)
+    expect(pitchSdSpriteRigSrc).toContain("from './pixelGrid'");
+    // v12.38.0: 64px cell (52 -> 64, centre 26 -> 32, foot line 47 -> 58), shared SD art DNA outline
+    expect(SD_SPRITE_CELL).toBe(64);
+    expect(SD_SPRITE_CENTER_X).toBe(32);
+    expect(SD_SPRITE_FOOT_Y).toBe(58);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(58);
+    expect(SD_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
+    // v12.38 five flat grown-up eye bitmaps: a dark lid and a pupil in every style, no sparkle catchlight
     for (const eye of PLAYER_EYE_STYLE_IDS) {
       const rows = SD_EYE_BITMAPS[eye].rows.join('');
-      expect(rows, eye).toMatch(/[Ww]/);
+      expect(rows, eye).toContain('L');
       expect(rows, eye).toContain('P');
-      expect(rows, eye).toContain('C');
+      expect(rows, eye).not.toContain('C');
+      expect(rows, eye).not.toContain('G');
     }
   });
 
-  it('7. all 20 actions / 146 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
+  it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(25);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -339,12 +372,13 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
           const label = `${action}#${k} ${appearance.hairStyle}`;
           expect(countComponents4(grid), label).toBe(1);
           const b = computePixelGridBounds(grid);
-          expect(b.pixelCount, label).toBeGreaterThan(380);
-          expect(b.outlineCount, label).toBeGreaterThan(60);
+          // v12.38.0: floors scaled with the 64px cell (area x(64/52)^2: 380 -> 576, outline x64/52: 60 -> 74)
+          expect(b.pixelCount, label).toBeGreaterThan(380 * CELL_SCALE ** 2);
+          expect(b.outlineCount, label).toBeGreaterThan(60 * CELL_SCALE);
           expect(b.minX, label).toBeGreaterThanOrEqual(0);
-          expect(b.maxX, label).toBeLessThan(52);
+          expect(b.maxX, label).toBeLessThan(PITCH_SPRITE_CELL_W);
           if (frame.airborne) expect(b.maxY, label).toBeLessThan(PITCH_SPRITE_FOOT_Y + 1);
-          else expect(b.maxY, label).toBe(PITCH_SPRITE_FOOT_Y + 1 - frame.bobLift);
+          else expectGroundedSole(b, appearance.height, frame.bobLift, label);
           hashes.push(hashPixelGrid(grid));
         }
         // no duplicated frame anywhere inside an action (so adjacent frames always differ)
@@ -426,7 +460,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
       for (const half of [lifts.slice(0, 4), lifts.slice(4)]) {
         expect(Math.min(...half), action).toBe(0);
         expect(Math.max(...half), action).toBeGreaterThanOrEqual(1);
-        expect(Math.max(...half), action).toBeLessThanOrEqual(2);
+        // v12.38.0 bolder flight split on the 64px rig (jog +3 / sprint +4 / dribble +2, was <= 2)
+        expect(Math.max(...half), action).toBeLessThanOrEqual(4);
       }
     }
   });
@@ -450,9 +485,12 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
       for (let i = 0; i < 25; i += 1) coarse = advanceLocomotionAnimPhase(coarse, action, stride / 25, 1 / 15);
       expect(fine).toBeCloseTo(1, 9);
       expect(coarse).toBeCloseTo(1, 9);
-      // twice the distance = twice the phase
+      // twice the distance = twice the phase (v12.38.0: the quarter stride is covered in 0.5s so the
+      // step speed stays above the PITCH_GAIT_PHASE_MIN_SPEED hysteresis floor)
       expect(advanceLocomotionAnimPhase(0, action, stride * 0.5, 1)).toBeCloseTo(0.5, 9);
-      expect(advanceLocomotionAnimPhase(0, action, stride * 0.25, 1)).toBeCloseTo(0.25, 9);
+      expect(advanceLocomotionAnimPhase(0, action, stride * 0.25, 0.5)).toBeCloseTo(0.25, 9);
+      // v12.38.0 hysteresis: sub-floor creep never animates a stride
+      expect(advanceLocomotionAnimPhase(0.3, action, PITCH_GAIT_PHASE_MIN_SPEED * 0.9, 1)).toBe(0.3);
     }
     // non-locomotion actions never touch the gait phase
     expect(advanceLocomotionAnimPhase(0.4, 'idle', 0.05, 0.1)).toBe(0.4);
@@ -478,10 +516,12 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
     expect(advanced).toBeGreaterThan(2000);
   });
 
-  it('12. sprite frames follow the gait phase; 2x plays up to 28Hz and 4x up to 12Hz', () => {
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(28);
-    expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(12);
-    expect(PITCH_LOCOMOTION_PHASE_SCALE).toEqual({ 1: 1, 2: 7 / 12, 4: 0.125 });
+  it('12. sprite frames follow the gait phase; 1x plays up to 40Hz, 2x up to 32Hz and 4x up to 16Hz', () => {
+    // v12.38.0 ceilings (were 28 / 28 / 12Hz) and phase scale (was 1 / 7/12 / 0.125)
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(40);
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(32);
+    expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
+    expect(PITCH_LOCOMOTION_PHASE_SCALE).toEqual({ 1: 1, 2: 1, 4: 0.45 });
     for (const action of ['jog', 'sprint', 'dribble_run'] as const) {
       // 1x: the 8 frames are visited in order over exactly one cycle, never skipping or repeating
       const seen: number[] = [];
@@ -498,32 +538,57 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
       const b = resolveAgentSpriteFrame({ spriteAction: action, spriteAnimTimer: 77, facingRight: true, vx: 0.15, vy: 0, animPhase: 0.4 }, 1);
       expect(a.localFrame).toBe(b.localFrame);
     }
-    // 2x keeps the full 8-frame cycle (smooth 7/12 scaling)
+    // 2x keeps the full 8-frame cycle while its cadence fits under the 32Hz ceiling (1:1 phase)
     const frames2x = new Set<number>();
     for (let k = 0; k < 64; k += 1) {
       frames2x.add(
         resolveAgentSpriteFrame(
-          { spriteAction: 'sprint', spriteAnimTimer: 0, facingRight: true, vx: 0.2, vy: 0, animPhase: (k / 64) * 2 },
+          { spriteAction: 'sprint', spriteAnimTimer: 0, facingRight: true, vx: 0.07, vy: 0, animPhase: (k / 64) * 2 },
           2,
         ).localFrame,
       );
     }
     expect(frames2x.size).toBe(8);
+    // v12.38.0: above the ceiling it snaps to every 2nd / 4th key pose of the SAME cycle, so the shown
+    // pose never runs ahead of the true gait phase, nor a full step (4 frames) behind it
+    const snapped2x = new Set<number>();
+    for (let k = 0; k < 64; k += 1) {
+      const phase = (k / 64) * 2;
+      const r = resolveAgentSpriteFrame(
+        { spriteAction: 'sprint', spriteAnimTimer: 0, facingRight: true, vx: 0.2, vy: 0, animPhase: phase },
+        2,
+      );
+      const truth = Math.floor((phase % 1) * 8);
+      expect(r.localFrame % 2).toBe(0);
+      expect(r.localFrame).toBeLessThanOrEqual(truth);
+      expect(truth - r.localFrame).toBeLessThan(4);
+      snapped2x.add(r.localFrame);
+    }
+    expect(snapped2x.has(0) && snapped2x.has(4)).toBe(true);
     for (const speed of [0.05, 0.12, 0.2, 0.24, 0.4]) {
       for (const action of ['jog', 'sprint', 'dribble_run', 'jockey_defend'] as const) {
         const agent = { spriteAction: action, spriteAnimTimer: 0, facingRight: true, vx: speed, vy: 0, animPhase: 1 };
-        expect(resolveAgentSpriteFrame(agent, 1).effectiveHz).toBeLessThanOrEqual(28 + 1e-9);
-        expect(resolveAgentSpriteFrame(agent, 2).effectiveHz).toBeLessThanOrEqual(28 + 1e-9);
-        expect(resolveAgentSpriteFrame(agent, 4).effectiveHz).toBeLessThanOrEqual(12 + 1e-9);
+        for (const mult of [1, 2, 4] as const) {
+          expect(resolveAgentSpriteFrame(agent, mult).effectiveHz).toBeLessThanOrEqual(resolvePitchSpriteMaxHz(mult) + 1e-9);
+        }
       }
     }
-    // a top-speed sprint really reaches the 28Hz ceiling at 2x
+    // the 2x ceiling is really used: some sprint speed plays it at >= 90% of 32Hz
+    let peak2x = 0;
+    for (let vx = 0.01; vx <= 0.24; vx += 0.002) {
+      const r = resolveAgentSpriteFrame({ spriteAction: 'sprint', spriteAnimTimer: 0, facingRight: true, vx, vy: 0, animPhase: 1 }, 2);
+      peak2x = Math.max(peak2x, r.effectiveHz);
+    }
+    expect(peak2x).toBeLessThanOrEqual(PITCH_SPRITE_MAX_HZ_2X + 1e-9);
+    expect(peak2x).toBeGreaterThan(PITCH_SPRITE_MAX_HZ_2X * 0.9);
+    // a top-speed sprint really reaches the 16Hz ceiling at 4x
     const top = { spriteAction: 'sprint' as const, spriteAnimTimer: 0, facingRight: true, vx: 0.24, vy: 0, animPhase: 1 };
-    expect(resolveAgentSpriteFrame(top, 2).effectiveHz).toBeCloseTo(28, 6);
-    expect(resolveAgentSpriteFrame(top, 4).effectiveHz).toBeCloseTo(12, 6);
-    // faster running = faster feet, at every playback speed
-    const slow = { ...top, vx: 0.1 };
-    expect(resolveAgentSpriteFrame(slow, 2).effectiveHz).toBeLessThan(resolveAgentSpriteFrame(top, 2).effectiveHz);
+    expect(resolveAgentSpriteFrame(top, 4).effectiveHz).toBeCloseTo(PITCH_SPRITE_MAX_HZ_FAST, 6);
+    // faster running = faster feet (compared below the 2x snap threshold, where every frame shows)
+    const slow = { ...top, vx: 0.05 };
+    const brisk = { ...top, vx: 0.07 };
+    expect(resolveAgentSpriteFrame(slow, 2).effectiveHz).toBeLessThan(resolveAgentSpriteFrame(brisk, 2).effectiveHz);
+    expect(resolveAgentSpriteFrame(slow, 1).effectiveHz).toBeLessThan(resolveAgentSpriteFrame(brisk, 1).effectiveHz);
     expect(pitchMatch2dSrc).toContain('resolveAgentSpriteFrame(');
   });
 
@@ -786,15 +851,17 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.37.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.37.0');
+  it('18. v12.34.0 stays in the notes (v12.38.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.38.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.37.0', 'v12.36.0', 'v12.35.0', 'v12.34.0', 'v12.33.0']) {
+    for (const v of ['v12.38.0', 'v12.37.0', 'v12.36.0', 'v12.35.0', 'v12.34.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.38.0: the v12.33.0 tab rolled off (only the latest five stay)
+    expect(whatsNewSrc).not.toContain('v12.33.0');
     expect(whatsNewSrc).not.toContain('v12.32.0');
     expect(whatsNewSrc).toContain('WHATS_NEW_MAX_UPDATES = 5');
   });

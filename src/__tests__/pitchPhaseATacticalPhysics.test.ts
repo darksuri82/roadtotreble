@@ -37,6 +37,7 @@ import {
   PASS_PATTERN_CATALOG,
   updateTeamAgentsTactical,
 } from '../engine/pitchTacticalAiEngine';
+import { PITCH_SKILL_BODY_ACTIONS } from '../engine/pitchPixelSprites';
 import type { FormationId, ManagerTraitId } from '../types/game';
 import type { MatchEvent, TacticId } from '../types/league';
 import type { Player, PlayerAttributes } from '../types/player';
@@ -149,7 +150,8 @@ function buildTestSimState(params: {
 
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
   it('1. Catalog & 18-State Action / FX Contract Completeness', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
+    // v12.38.0: 20 -> 25 actions (5 dedicated skill bodies: elastico / croqueta / cruyff / nutmeg / sombrero)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(25);
     expect(SKILL_MOVE_IDS).toHaveLength(8);
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);
@@ -163,9 +165,14 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       expect(spec).toBeDefined();
       expect(spec.id).toBe(id);
       expect(validPoses.has(spec.spritePose)).toBe(true);
-      expect(['skill_spin', 'skill_feint', 'skill_stepover', 'power_kick']).toContain(spec.spritePose);
+      // v12.38.0: every skill move plays its own dedicated 8f skill body
+      expect(PITCH_SKILL_BODY_ACTIONS).toContain(spec.spritePose);
       expect(validFx.has(spec.fxCue)).toBe(true);
     }
+    // ...mapped 1:1 (no two moves share a body)
+    expect(new Set(SKILL_MOVE_IDS.map((id) => SKILL_MOVE_CATALOG[id].spritePose)).size).toBe(
+      SKILL_MOVE_IDS.length,
+    );
 
     for (const id of SHOT_STYLE_IDS) {
       const spec = SHOT_STYLE_CATALOG[id];
@@ -261,7 +268,8 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       expect(st.activeSkillMove).not.toBeNull();
       expect(carrier.skillCooldown).toBeGreaterThanOrEqual(6.5);
       expect(st.homeSkillTeamCooldown).toBeGreaterThanOrEqual(2.6);
-      expect(['skill_spin', 'skill_feint', 'skill_stepover', 'power_kick']).toContain(carrier.spriteAction);
+      // v12.38.0: a dedicated skill body (cruyff_turn opens on the power_kick fake-shot windup)
+      expect([...PITCH_SKILL_BODY_ACTIONS, 'power_kick']).toContain(carrier.spriteAction);
       expect(st.activeCallout).not.toBeNull();
 
       // Immediate second call while active or on cooldown must return false

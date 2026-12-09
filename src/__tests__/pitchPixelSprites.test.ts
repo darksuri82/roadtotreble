@@ -33,6 +33,8 @@ import {
   PITCH_SPRITE_FOOT_Y,
   PITCH_SPRITE_FRAME_COUNT,
   PITCH_SPRITE_FRAMES,
+  PITCH_SPRITE_MAX_HZ_2X,
+  PITCH_SPRITE_MAX_HZ_FAST,
   PITCH_SPRITE_OUTLINE,
   PITCH_SPRITE_STRIP_H,
   PITCH_SPRITE_STRIP_W,
@@ -56,6 +58,7 @@ import {
   type PitchSpriteAction,
 } from '../engine/pitchSimTypes';
 import { resolvePlayerAppearance } from '../engine/playerAppearanceEngine';
+import { SD_ART_OUTLINE } from '../engine/sdArtDna';
 import {
   makePlayerAppearance,
   PLAYER_EYE_STYLE_IDS,
@@ -66,6 +69,9 @@ import {
   type PlayerAppearance,
 } from '../types/appearance';
 import type { Player } from '../types/player';
+
+/** v12.38.0 cell growth (52 -> 64px) used to scale the old pixel-distance thresholds. */
+const CELL_SCALE = PITCH_SPRITE_CELL_W / 52;
 
 function createMockCanvasFactory() {
   const created: Array<{
@@ -151,19 +157,22 @@ function makeTestPlayersForPitch(offset = 0): Player[] {
   });
 }
 
-describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Unified FX Pool', () => {
-  it('1. 52x52 x 146-frame specification covers all 20 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
+describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Unified FX Pool', () => {
+  it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
-    expect(PITCH_SPRITE_CELL_W).toBe(52);
-    expect(PITCH_SPRITE_CELL_H).toBe(52);
-    expect(PITCH_SPRITE_CENTER_X).toBe(26);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(47);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
-    expect(PITCH_SPRITE_STRIP_W).toBe(7592);
-    expect(PITCH_SPRITE_STRIP_H).toBe(104);
-    expect(PITCH_SPRITE_OUTLINE).toBe('#1e1a26');
-    expect(PITCH_SPRITE_FRAMES).toHaveLength(146);
+    // v12.38.0 spec lock: 64x64 cell (was 52x52), 25 actions (was 20), 186 frames (was 146)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(25);
+    expect(PITCH_SPRITE_CELL_W).toBe(64);
+    expect(PITCH_SPRITE_CELL_H).toBe(64);
+    expect(PITCH_SPRITE_CENTER_X).toBe(32);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(58);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_STRIP_W).toBe(11904);
+    expect(PITCH_SPRITE_STRIP_H).toBe(128);
+    // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
+    expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
+    expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
+    expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
 
     const expectedCounts: Record<PitchSpriteAction, number> = {
       idle: 6,
@@ -223,14 +232,18 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
           expect(frame.headView).toBe(spec.frames[0].headView);
         }
         if (action !== 'slide_tackle' && action !== 'gk_dive') {
-          expect(Math.abs(frame.headAnchor.dx)).toBeLessThanOrEqual(8);
-          expect(frame.headAnchor.dy).toBeGreaterThanOrEqual(-6);
-          expect(frame.headAnchor.dy).toBeLessThanOrEqual(14);
+          // v12.38.0: pixel bounds scaled by 64/52 (~1.23) from the 52px cell (|dx| 8, dy -6..14).
+          // The two deliberately low v12.38 leans (duel_clash shoulder charge, skill_feint 2x-lean
+          // drop) carry the head further forward: up to 12px.
+          const maxDx = action === 'duel_clash' || action === 'skill_feint' ? 12 : 8 * CELL_SCALE;
+          expect(Math.abs(frame.headAnchor.dx)).toBeLessThanOrEqual(maxDx);
+          expect(frame.headAnchor.dy).toBeGreaterThanOrEqual(-6 * CELL_SCALE);
+          expect(frame.headAnchor.dy).toBeLessThanOrEqual(14 * CELL_SCALE);
         }
       });
     }
-    expect(seenIndices.size).toBe(146);
-    for (let i = 0; i < 146; i += 1) {
+    expect(seenIndices.size).toBe(PITCH_SPRITE_FRAME_COUNT);
+    for (let i = 0; i < PITCH_SPRITE_FRAME_COUNT; i += 1) {
       expect(seenIndices.has(i)).toBe(true);
     }
 
@@ -242,7 +255,7 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
         kitSecondary: '#ffffff',
         isGk: false,
       });
-      expect(frames).toHaveLength(146);
+      expect(frames).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
       for (const grid of frames) {
         const bounds = computePixelGridBounds(grid);
         expect(bounds.pixelCount).toBeGreaterThan(120);
@@ -287,6 +300,23 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
       'spiky',
       'ponytail',
     ];
+    // v12.38.0: a lifted (bob > 0) frame of the taller 64px figure can meet its tier head-room row
+    // (rig topMin L 2 / M 3 / S 4, plus the 1px outline above it) before the full bob is applied; the
+    // rig then lifts it only as far as the head-room allows instead of clipping the hair. Any other
+    // grounded frame must sit exactly on its sole line.
+    const headroomTop = { S: 3, M: 2, L: 1 } as const;
+    const expectSoleOrHeadroom = (
+      b: ReturnType<typeof computePixelGridBounds>,
+      tier: keyof typeof headroomTop,
+      frameIndex: number,
+      soleY: number,
+    ) => {
+      if (b.maxY === soleY) return;
+      expect(PITCH_SPRITE_FRAMES[frameIndex].bobLift).toBeGreaterThan(0);
+      expect(b.minY).toBe(headroomTop[tier]);
+      expect(b.maxY).toBeGreaterThan(soleY);
+      expect(b.maxY).toBeLessThanOrEqual(PITCH_SPRITE_FOOT_Y + 1);
+    };
 
     for (const hairStyle of testedHairs) {
       for (const frameIndex of groundedFrames) {
@@ -322,9 +352,9 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
         expect(bM.minY).toBeLessThan(bS.minY);
         // v12.33: a positive gait bob lifts the whole figure (flight phase of the run)
         const soleY = PITCH_SPRITE_FOOT_Y + 1 - PITCH_SPRITE_FRAMES[frameIndex].bobLift;
-        expect(bL.maxY).toBe(soleY);
-        expect(bM.maxY).toBe(soleY);
-        expect(bS.maxY).toBe(soleY);
+        expectSoleOrHeadroom(bL, 'L', frameIndex, soleY);
+        expectSoleOrHeadroom(bM, 'M', frameIndex, soleY);
+        expectSoleOrHeadroom(bS, 'S', frameIndex, soleY);
       }
 
       for (const airIdx of airborneSet) {
@@ -381,7 +411,7 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
     }
   }, 20000);
 
-  it('3. All 20 actions produce distinct visual hashes, skill_spin rotates 360° across 8 yaws, and phase sync + 2x/4x caps work', () => {
+  it('3. All 25 actions produce distinct visual hashes, skill_spin rotates 360° across 8 yaws, and phase sync + 2x/4x caps work', () => {
     const app = makePlayerAppearance('M', 2, 'two_block', 'black', 'normal');
     const actionStartHashes = new Set<number>();
 
@@ -404,7 +434,7 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
       }
       expect(frameHashes.size).toBe(spec.frameCount);
     }
-    expect(actionStartHashes.size).toBe(20);
+    expect(actionStartHashes.size).toBe(PITCH_SPRITE_ACTIONS.length);
 
     // True 8-yaw 360-deg spin views (right -> right-back -> back -> ... -> front -> right-front)
     const spinSpec = PITCH_SPRITE_ACTION_SPECS.skill_spin;
@@ -696,7 +726,7 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
     expect(skid2x).toBe(skid1x * 0.5);
   });
 
-  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 5980x104 strips with live-sub key isolation & dispose()', () => {
+  it('6. resolveAgentSpriteFrame honors 2x/4x Hz caps and PitchSpriteSheetCache bakes 11904x128 strips with live-sub key isolation & dispose()', () => {
     for (const action of PITCH_SPRITE_ACTIONS) {
       for (const facingRight of [true, false]) {
         for (let t = 0; t < 2.0; t += 0.13) {
@@ -751,8 +781,9 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
       { spriteAction: 'sprint', spriteAnimTimer: 0.5, facingRight: true, vx: 0.35, vy: 0 },
       4,
     );
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(28);
-    expect(run4x.effectiveHz).toBeLessThanOrEqual(12);
+    // v12.38.0 caps: 2x 28 -> 32Hz, 4x 12 -> 16Hz
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(PITCH_SPRITE_MAX_HZ_2X);
+    expect(run4x.effectiveHz).toBeLessThanOrEqual(PITCH_SPRITE_MAX_HZ_FAST);
 
     const mockFactory = createMockCanvasFactory();
     const cache = new PitchSpriteSheetCache({
@@ -789,8 +820,8 @@ describe('v12.36.0 52x52 hero SD 20-Action Pixel Sprites (146f), 16x16 Ball & Un
     expect(subEntry.heightTier).toBe('L');
     expect(starterEntry.heightTier).toBe('S');
     expect(cache.size).toBe(2);
-    expect(mockFactory.created[0].width).toBe(7592);
-    expect(mockFactory.created[0].height).toBe(104);
+    expect(mockFactory.created[0].width).toBe(PITCH_SPRITE_STRIP_W);
+    expect(mockFactory.created[0].height).toBe(PITCH_SPRITE_STRIP_H);
     expect(mockFactory.created[0].imageSmoothingEnabledHistory).toContain(false);
     expect(mockFactory.created[0].fillRectCalls).toBeGreaterThan(500);
 

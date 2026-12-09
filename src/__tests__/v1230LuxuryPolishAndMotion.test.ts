@@ -20,6 +20,7 @@ import {
   PITCH_SPRITE_CENTER_X,
   PITCH_SPRITE_FOOT_Y,
   PITCH_SPRITE_FRAME_COUNT,
+  PITCH_SPRITE_MAX_HZ_2X,
   PITCH_SPRITE_STRIP_H,
   PITCH_SPRITE_STRIP_W,
   PitchFxPool,
@@ -309,14 +310,14 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(agent.facingRight).toBe(true);
   });
 
-  it('3. sprite sheet geometry (v12.36.0: 52x52 hero SD, 146f) keeps cool slate-blue 4-tone shadows on bright/white kits', () => {
-    expect(PITCH_SPRITE_CELL_W).toBe(52);
-    expect(PITCH_SPRITE_CELL_H).toBe(52);
-    expect(PITCH_SPRITE_CENTER_X).toBe(26);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(47);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
-    expect(PITCH_SPRITE_STRIP_W).toBe(7592);
-    expect(PITCH_SPRITE_STRIP_H).toBe(104);
+  it('3. sprite sheet geometry (v12.38.0: 64x64 hero SD, 186f) keeps cool slate-blue 4-tone shadows on bright/white kits', () => {
+    expect(PITCH_SPRITE_CELL_W).toBe(64);
+    expect(PITCH_SPRITE_CELL_H).toBe(64);
+    expect(PITCH_SPRITE_CENTER_X).toBe(32);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(58);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_STRIP_W).toBe(11904);
+    expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     expect(computeHexLuminance('#ffffff')).toBeGreaterThan(0.8);
     expect(computeHexLuminance('#0f172a')).toBeLessThan(0.2);
@@ -339,7 +340,7 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(hashPixelGrid(whiteGrid)).not.toBe(hashPixelGrid(redGrid));
 
     // White kit must render cool slate-blue shadow tones rather than washing out
-    // (v12.31.0 52x52 SD has no back number, so the shirt shade/deep ramp carries the contrast)
+    // (the SD sheet, 64x64 since v12.38.0, has no back number, so the shirt shade/deep ramp carries the contrast)
     const whiteKit = resolvePitchKitPalette('#f8fafc', '#1d4ed8', false, `${app.height}:${app.hairStyle}`);
     const usedPalette = new Set<string>();
     for (let y = 0; y < PITCH_SPRITE_CELL_H; y += 1) {
@@ -385,13 +386,14 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     }
   });
 
-  it('5. enhances 2x viewing polish (v12.36.0: 28Hz cap, skill guide, live stadium details) and preserves 1x:2x:4x determinism', () => {
+  it('5. enhances 2x viewing polish (v12.38.0: 32Hz cap, skill guide, live stadium details) and preserves 1x:2x:4x determinism', () => {
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },
       2,
     );
     expect(run2x.effectiveHz).toBeGreaterThan(12);
-    expect(run2x.effectiveHz).toBeLessThanOrEqual(28);
+    // v12.38.0: 2x cap 28 -> 32Hz
+    expect(run2x.effectiveHz).toBeLessThanOrEqual(PITCH_SPRITE_MAX_HZ_2X);
 
     const cam = createPitchCameraState(0.5, 0.5, 1, 'wide_tv');
     const proj = computeCameraProjection(cam, 960, 520);

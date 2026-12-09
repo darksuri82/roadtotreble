@@ -24,9 +24,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATIONS } from '../../data/formations';
 import { getPlayerAttributes } from '../../engine/attributeEngine';
 import {
-  CHAR_SPRITE_H,
-  CHAR_SPRITE_W,
+  CHAR_RENDER_RES,
   buildCharacterSpriteSheet,
+  drawCharacterSpriteFrame,
   drawNpcPortraitCanvas,
   drawPixelHeartFx,
   drawRestingInjuredNpc,
@@ -1015,13 +1015,17 @@ export function ClubhouseCampusView({
       }
 
       // Render Pixel Canvas at crisp integer viewport resolution (640x320 or 320x240)
-      if (canvas.width !== vp.viewW) canvas.width = vp.viewW;
-      if (canvas.height !== vp.viewH) canvas.height = vp.viewH;
+      // v12.38: 2x backing store so pitch-rig players draw one sprite pixel per canvas pixel
+      const backW = vp.viewW * CHAR_RENDER_RES;
+      const backH = vp.viewH * CHAR_RENDER_RES;
+      if (canvas.width !== backW) canvas.width = backW;
+      if (canvas.height !== backH) canvas.height = backH;
       const ctx = canvas.getContext('2d');
       if (!ctx) {
         rafId = window.requestAnimationFrame(renderFrame);
         return;
       }
+      ctx.setTransform(CHAR_RENDER_RES, 0, 0, CHAR_RENDER_RES, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, vp.viewW, vp.viewH);
       ctx.save();
@@ -1170,11 +1174,13 @@ export function ClubhouseCampusView({
           const frameIdx = mgr.isMoving ? Math.floor(mgr.animPhase) % 4 : 0;
           const idleBob =
             !mgr.isMoving && Math.sin(world.timeSec * 3.1) > 0.65 ? -1 : 0;
-          const sprite = activeMgrSheet.frames[mgr.dir][frameIdx];
-          ctx.drawImage(
-            sprite,
-            Math.round(mgr.x - CHAR_SPRITE_W / 2),
-            Math.round(mgr.y - CHAR_SPRITE_H + 3 + idleBob),
+          drawCharacterSpriteFrame(
+            ctx,
+            activeMgrSheet,
+            mgr.dir,
+            frameIdx,
+            mgr.x,
+            mgr.y + idleBob,
           );
           // Crisp emerald diamond cursor above manager crown
           const iy = Math.round(
@@ -1220,11 +1226,13 @@ export function ClubhouseCampusView({
                   ? 0
                   : 1
                 : 0;
-            const sprite = entry.sheet.frames[npc.dir][frameIdx];
-            ctx.drawImage(
-              sprite,
-              Math.round(npc.x - CHAR_SPRITE_W / 2),
-              Math.round(npc.y - CHAR_SPRITE_H + 3),
+            drawCharacterSpriteFrame(
+              ctx,
+              entry.sheet,
+              npc.dir,
+              frameIdx,
+              npc.x,
+              npc.y,
             );
           },
         });
@@ -1575,14 +1583,14 @@ export function ClubhouseCampusView({
           <canvas
             ref={canvasRef}
             width={
-              cameraMode === 'follow_zoom'
+              (cameraMode === 'follow_zoom'
                 ? RPG_FOLLOW_VIEW_W
-                : CAMPUS_LOGICAL_WIDTH
+                : CAMPUS_LOGICAL_WIDTH) * CHAR_RENDER_RES
             }
             height={
-              cameraMode === 'follow_zoom'
+              (cameraMode === 'follow_zoom'
                 ? RPG_FOLLOW_VIEW_H
-                : CAMPUS_LOGICAL_HEIGHT
+                : CAMPUS_LOGICAL_HEIGHT) * CHAR_RENDER_RES
             }
             onClick={handleCanvasClick}
             onMouseMove={handleCanvasMouseMove}

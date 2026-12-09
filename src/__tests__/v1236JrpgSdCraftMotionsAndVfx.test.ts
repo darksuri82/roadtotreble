@@ -20,6 +20,7 @@ import {
   PITCH_LOCOMOTION_PHASE_SCALE,
   PITCH_SPRITE_ACTION_SPECS,
   PITCH_SPRITE_FRAME_COUNT,
+  PITCH_SPRITE_MAX_HZ_2X,
   PITCH_SPRITE_MAX_HZ_FAST,
   PITCH_SPRITE_MAX_HZ_NORMAL,
   PITCH_SPRITE_STRIP_H,
@@ -105,14 +106,15 @@ function getBounds(grid: { w: number; h: number; get: (x: number, y: number) => 
   return { minX, maxX, minY, maxY };
 }
 
-describe('v12.36.0 — 16-bit JRPG SD craft, 146-frame ultra-smooth motion, and key-moment VFX', () => {
-  it('1. locks 20 actions into 146 total frames (7592x104 strip) with 1-connected pixel integrity across S/M/L', () => {
-    expect(SD_HEAD_W).toBe(18);
-    expect(SD_HEAD_H).toBe(15);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
-    expect(PITCH_SPRITE_STRIP_W).toBe(146 * SD_SPRITE_CELL);
-    expect(PITCH_SPRITE_STRIP_W).toBe(7592);
-    expect(PITCH_SPRITE_STRIP_H).toBe(104);
+describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth motion, and key-moment VFX', () => {
+  it('1. locks 25 actions into 186 total frames (11904x128 strip) with 1-connected pixel integrity across S/M/L', () => {
+    // v12.38.0: 20x19 head (was 18x15), 186 frames on a 64px cell (was 146 on 52px)
+    expect(SD_HEAD_W).toBe(20);
+    expect(SD_HEAD_H).toBe(19);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_STRIP_W).toBe(PITCH_SPRITE_FRAME_COUNT * SD_SPRITE_CELL);
+    expect(PITCH_SPRITE_STRIP_W).toBe(11904);
+    expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     let eightCount = 0;
     let sixCount = 0;
@@ -122,7 +124,8 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 146-frame ultra-smooth motion, and 
       if (len === 8) eightCount += 1;
       else sixCount += 1;
     }
-    expect(eightCount).toBe(13);
+    // v12.38.0: +5 dedicated 8f skill bodies (13 -> 18 eight-frame actions)
+    expect(eightCount).toBe(18);
     expect(sixCount).toBe(7);
 
     for (const tier of ['S', 'M', 'L'] as const) {
@@ -340,7 +343,7 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 146-frame ultra-smooth motion, and 
       expect(hashes.size).toBe(4);
     }
 
-    // Center facial interior on clean-shaven front view must contain ZERO black (#1e1a26) mouth/nose lines
+    // Center facial interior on clean-shaven front view must contain ZERO outline-black (SD_SPRITE_OUTLINE) mouth/nose lines
     const frontInfo = renderSdCharacterFrame(
       { ...specBase, beardStyle: 'none' },
       {
@@ -395,12 +398,14 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 146-frame ultra-smooth motion, and 
     expect(resolveActionFaceMood('power_kick', 3)).toBe('shout');
   });
 
-  it('5. calibrates 2x 28Hz smooth playback, grounded 6f throw-in release at frame 3, and shield_scan steady headView', () => {
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(28);
-    expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(12);
+  it('5. calibrates 2x 32Hz smooth playback, grounded 6f throw-in release at frame 3, and shield_scan steady headView', () => {
+    // v12.38.0: 1x 40 / 2x 32 / 4x 16Hz ceilings (were 28 / 28 / 12), 1:1 phase at 1x and 2x
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(40);
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(32);
+    expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
     expect(PITCH_LOCOMOTION_PHASE_SCALE[1]).toBe(1);
-    expect(PITCH_LOCOMOTION_PHASE_SCALE[2]).toBeCloseTo(7 / 12, 8);
-    expect(PITCH_LOCOMOTION_PHASE_SCALE[4]).toBe(0.125);
+    expect(PITCH_LOCOMOTION_PHASE_SCALE[2]).toBe(1);
+    expect(PITCH_LOCOMOTION_PHASE_SCALE[4]).toBe(0.45);
 
     expect(THROW_IN_STRIP_FRAMES).toBe(6);
     expect(THROW_IN_RELEASE_FRAME).toBe(3);

@@ -18,6 +18,8 @@ import {
   KIT_GUARD_MIN_GRASS_DISTANCE,
   KIT_GUARD_MIN_HOME_DISTANCE,
   PITCH_GRASS_REFERENCE_HEX,
+  PITCH_SPRITE_CELL_H,
+  PITCH_SPRITE_CELL_W,
   PITCH_SPRITE_FOOT_Y,
   PITCH_SPRITE_FRAME_COUNT,
   PITCH_SPRITE_FRAMES,
@@ -253,7 +255,7 @@ describe('v12.32.0 kit clash guard', () => {
     expect(note).toBeDefined();
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    // v12.37.0: the popup keeps v12.33.0 ~ v12.37.0, older updates live on in the full patch notes
+    // v12.38.0: the popup keeps v12.34.0 ~ v12.38.0, older updates live on in the full patch notes
     expect(whatsNewSrc).toContain(`version="${CURRENT_APP_VERSION}"`);
     expect(whatsNewSrc).not.toContain('version="v12.32.0"');
     expect(whatsNewSrc).not.toContain('version="v12.28.0"');
@@ -271,7 +273,7 @@ describe('v12.32.0 kit clash guard', () => {
 // ----------------------------------------------------------------------------
 
 describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
-  it('4. all 14 hairstyles bake a distinct, connected 52x52 head silhouette', () => {
+  it('4. all 14 hairstyles bake a distinct, connected 64x64 head silhouette', () => {
     expect(PLAYER_HAIR_STYLE_IDS.length).toBe(14);
     const grids = PLAYER_HAIR_STYLE_IDS.map((style) =>
       bake(0, makePlayerAppearance('M', 3, style, 'dark_brown', 'normal')),
@@ -279,8 +281,8 @@ describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
     const hashes = new Set(grids.map((g) => hashPixelGrid(g)));
     expect(hashes.size).toBe(14);
     for (let i = 0; i < grids.length; i += 1) {
-      expect(grids[i].w).toBe(52);
-      expect(grids[i].h).toBe(52);
+      expect(grids[i].w).toBe(PITCH_SPRITE_CELL_W);
+      expect(grids[i].h).toBe(PITCH_SPRITE_CELL_H);
       expect(countOpaqueComponents(grids[i]), PLAYER_HAIR_STYLE_IDS[i]).toBe(1);
       for (let j = i + 1; j < grids.length; j += 1) {
         expect(
@@ -297,8 +299,9 @@ describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
     expect(countDifferentPixels(dark, blonde)).toBeGreaterThan(20);
   });
 
-  it('6. throw_in is a 6-frame grounded strip and the sheet holds 146 frames', () => {
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
+  it('6. throw_in is a 6-frame grounded strip and the sheet holds 186 frames', () => {
+    // v12.38.0: 146 -> 186 frames (+5 dedicated 8f skill bodies)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
     const frames = PITCH_SPRITE_FRAMES.filter((f) => f.action === 'throw_in');
     expect(frames.length).toBe(6);
     const appearance = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');

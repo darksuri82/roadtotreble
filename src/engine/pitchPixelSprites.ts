@@ -2,12 +2,13 @@ import { guardClubKitContrast } from '../components/common/PixelManagerAvatar';
 import type { PlayerAppearance, PlayerHairColorId, PlayerHeightTier, PlayerSkinTone } from '../types/appearance';
 import type { AttackRouteId, HighlightOutcomeType, HighlightPatternId } from '../types/league';
 import type { PlayerRoleId } from '../types/tactics';
-import { PixelGrid } from './clubhouseCharacterSprites';
+import { PixelGrid } from './pixelGrid';
 import { hexToRgba, mixHex, shadeHex } from './clubhousePixelAtlas';
 import {
   computePoseAnchors,
   renderSdCharacterFrame,
   SD_ACTION_POSES,
+  SD_CLUBHOUSE_WALK_POSES,
   SD_SPRITE_CELL,
   SD_SPRITE_CENTER_X,
   SD_SPRITE_FOOT_Y,
@@ -16,7 +17,9 @@ import {
   resolveSdPoseLift,
   type SdBeardStyle,
   type SdCharacterSpec,
+  type SdClubhouseView,
   type SdFaceMood,
+  type SdFrameRenderInfo,
   type SdFaceShape,
   type SdNumberGlyph,
   type SdPaintPalette,
@@ -848,6 +851,49 @@ export function bakePitchPlayerAllFrameGrids(
     frames.push(renderSdCharacterFrame(spec, poseForFrame(i)).grid);
   }
   return frames;
+}
+
+export interface ClubhousePlayerFrameBakeInput extends Omit<PitchSpriteFrameBakeInput, 'frameIndex'> {
+  /** Training-bib colour (focus / role / POTM marker) painted over the shirt on the torso. */
+  readonly bib?: string | null;
+}
+
+/**
+ * v12.38 clubhouse walk frame painted by the pitch rig: the very same 64x64 head, hair, beard, kit
+ * and body the player has on the pitch, on a calm 4-frame walk in front / back / side view.
+ */
+export function bakeClubhousePlayerFrameGrid(
+  input: ClubhousePlayerFrameBakeInput,
+  view: SdClubhouseView,
+  frameIdx: number,
+): PixelGrid {
+  const spec = resolveSdCharacterSpec(input);
+  const poses = SD_CLUBHOUSE_WALK_POSES[view];
+  const k = ((Math.floor(frameIdx) % poses.length) + poses.length) % poses.length;
+  const info = renderSdCharacterFrame(spec, poses[k]);
+  if (input.bib) paintTrainingBib(info, spec.palette.shirt, input.bib);
+  return info.grid;
+}
+
+/** Repaints the shirt tones inside the torso box with a bib ramp (sleeves keep the kit colour). */
+function paintTrainingBib(info: SdFrameRenderInfo, shirt: SdRamp, bib: string): void {
+  const tones = new Map<string, string>([
+    [shirt.hi, shadeHex(bib, 1.22)],
+    [shirt.base, bib],
+    [shirt.sh, shadeHex(bib, 0.78)],
+    [shirt.deep, shadeHex(bib, 0.58)],
+  ]);
+  const an = info.anchors;
+  const cx = Math.round(an.torsoCenter.x);
+  const y0 = Math.round(an.neck.y) + 2;
+  const y1 = Math.round(an.pelvis.y) - 1;
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = cx - 5; x <= cx + 5; x += 1) {
+      const c = info.grid.get(x, y);
+      const t = c ? tones.get(c) : undefined;
+      if (t) info.grid.set(x, y, t);
+    }
+  }
 }
 
 export interface PixelGridBounds {

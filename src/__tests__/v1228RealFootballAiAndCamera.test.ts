@@ -387,12 +387,12 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     expect(proj.viewMaxPitchY).toBeLessThanOrEqual(1.08);
   });
 
-  it('5) animates all 8 skills in 3-beat 0.56-0.76s ball-foot choreography with 20 dedicated action states', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(20);
-    // v12.36.0: 52x52 hero SD sheet, 146 frames (13x8f + 7x6f)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
-    expect(PITCH_SPRITE_STRIP_W).toBe(7592);
-    expect(PITCH_SPRITE_STRIP_H).toBe(104);
+  it('5) animates all 8 skills in 3-beat 0.56-0.76s ball-foot choreography with 25 dedicated action states', () => {
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(25);
+    // v12.38.0: 64x64 hero SD sheet, 186 frames (18x8f + 7x6f) -> 11904x128 strip
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_STRIP_W).toBe(11904);
+    expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     for (const action of PITCH_SPRITE_ACTIONS) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];

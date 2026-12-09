@@ -10,9 +10,9 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CHAR_SPRITE_H,
-  CHAR_SPRITE_W,
+  CHAR_RENDER_RES,
   buildCharacterSpriteSheet,
+  drawCharacterSpriteFrame,
   getCharacterHeadTopOffset,
   resolveManagerAppearance,
   resolvePlayerNpcAppearance,
@@ -938,6 +938,8 @@ export function ClubhouseDrillModal({
         rafId = window.requestAnimationFrame(frame);
         return;
       }
+      // v12.38: 2x backing store (pitch-rig players stay pixel-exact)
+      ctx.setTransform(CHAR_RENDER_RES, 0, 0, CHAR_RENDER_RES, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
@@ -1039,11 +1041,13 @@ export function ClubhouseDrillModal({
             lungeX = Math.round(m.kickDirX * 3 * punch);
             lungeY = Math.round(m.kickDirY * 2 * punch);
           }
-          const sprite = managerSheet.frames[m.dir][frameIdx];
-          ctx.drawImage(
-            sprite,
-            Math.round(m.x - CHAR_SPRITE_W / 2 + lungeX),
-            Math.round(m.y - CHAR_SPRITE_H + 3 - bounceY + lungeY),
+          drawCharacterSpriteFrame(
+            ctx,
+            managerSheet,
+            m.dir,
+            frameIdx,
+            m.x + lungeX,
+            m.y - bounceY + lungeY,
           );
           // Emerald diamond above manager
           const iy = Math.round(
@@ -1085,11 +1089,13 @@ export function ClubhouseDrillModal({
               ctx.stroke();
               ctx.restore();
             }
-            const sprite = sheet.frames[npc.dir][frameIdx];
-            ctx.drawImage(
-              sprite,
-              Math.round(npc.x - CHAR_SPRITE_W / 2),
-              Math.round(npc.y - CHAR_SPRITE_H + 3 - kickHop),
+            drawCharacterSpriteFrame(
+              ctx,
+              sheet,
+              npc.dir,
+              frameIdx,
+              npc.x,
+              npc.y - kickHop,
             );
           },
         });
@@ -1370,8 +1376,8 @@ export function ClubhouseDrillModal({
             >
               <canvas
                 ref={canvasRef}
-                width={canvasW}
-                height={canvasH}
+                width={canvasW * CHAR_RENDER_RES}
+                height={canvasH * CHAR_RENDER_RES}
                 onPointerDown={(e) => {
                   if (hud.finished) return;
                   canvasDragRef.current = {

@@ -1066,23 +1066,28 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
 });
 
 describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered hair, warm skin, structure lines', () => {
-  it('A1. 18x15 head on a broad A-frame rig: shoulders >= 7.0, hips >= 3.5, legs and boots stand apart', () => {
-    expect(SD_HEAD_W).toBe(18);
-    expect(SD_HEAD_H).toBe(15);
-    expect(SD_SPRITE_CELL).toBe(52);
-    expect(SD_SPRITE_CENTER_X).toBe(26);
-    expect(SD_SPRITE_FOOT_Y).toBe(47);
+  it('A1. 20x19 head on an athletic V-taper rig: shoulders >= 8.0, hips >= 4.3, legs and boots stand apart', () => {
+    // v12.38.0: 20x19 head (was 18x15) on the 64px cell (was 52px, centre 26, foot line 47)
+    expect(SD_HEAD_W).toBe(20);
+    expect(SD_HEAD_H).toBe(19);
+    expect(SD_SPRITE_CELL).toBe(64);
+    expect(SD_SPRITE_CENTER_X).toBe(32);
+    expect(SD_SPRITE_FOOT_Y).toBe(58);
+    // v12.38.0 athletic footballer body: broad shoulders (7.0-7.6 -> 8.0-8.8) over a narrow waist, hips
+    // set wide enough that both legs read apart (3.8-4.0 -> 4.3-4.6); the L waist / hips grew to 12.6 / 13.6
     for (const tier of ['S', 'M', 'L'] as const) {
       const m = SD_TIER_METRICS[tier];
-      expect(m.shoulderHalf).toBeGreaterThanOrEqual(7.0);
-      expect(m.shoulderHalf).toBeLessThanOrEqual(7.6);
-      expect(m.hipHalf).toBeGreaterThanOrEqual(3.5);
-      expect(m.hipHalf).toBeLessThanOrEqual(4.0);
+      expect(m.shoulderHalf).toBeGreaterThanOrEqual(8.0);
+      expect(m.shoulderHalf).toBeLessThanOrEqual(9.0);
+      expect(m.hipHalf).toBeGreaterThanOrEqual(4.3);
+      expect(m.hipHalf).toBeLessThanOrEqual(4.8);
       expect(m.waistW).toBeGreaterThanOrEqual(11);
-      expect(m.waistW).toBeLessThanOrEqual(12.5);
+      expect(m.waistW).toBeLessThanOrEqual(13);
       expect(m.hipW).toBeGreaterThanOrEqual(12);
-      expect(m.hipW).toBeLessThanOrEqual(13.5);
+      expect(m.hipW).toBeLessThanOrEqual(14);
       expect(m.hipW).toBeGreaterThan(m.waistW);
+      // V-taper: the shoulder span is clearly wider than the waist
+      expect(2 * m.shoulderHalf).toBeGreaterThan(m.waistW + 3);
     }
     // standing poses: a see-through gap between the two boots (no fused toothpick legs)
     for (const action of ['idle', 'gk_ready', 'call_for_ball', 'jockey_defend', 'shield_scan'] as const) {
@@ -1102,20 +1107,23 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
     expect(countColor(idleGrid, bootSpec.palette.boot.hi)).toBeGreaterThanOrEqual(1);
   });
 
-  it('A2. low-set eyes end on skull row 9, no floating brow on a relaxed face, five distinct styles', () => {
+  it('A2. compact low-set eyes end on skull row 12, a real brow frames every mood, five distinct styles', () => {
     for (const eye of PLAYER_EYE_STYLE_IDS) {
       const bm = SD_EYE_BITMAPS[eye];
-      expect(bm.top).toBeGreaterThanOrEqual(6);
-      expect(bm.top + bm.rows.length - 1).toBe(9);
-      expect(SD_HEAD_H - 1 - 9).toBeGreaterThanOrEqual(4);
-      expect(bm.rows.join('')).toMatch(/C/);
+      // v12.38.0 compact grown-up eyes: 3px wide, 2 rows (3 for wide) starting on skull rows 10-11
+      expect(bm.top).toBeGreaterThanOrEqual(10);
+      expect(bm.top).toBeLessThanOrEqual(11);
+      expect(bm.rows.length).toBeLessThanOrEqual(3);
+      expect(bm.top + bm.rows.length - 1).toBe(12);
+      expect(SD_HEAD_H - 1 - 12).toBeGreaterThanOrEqual(4);
+      for (const row of [...bm.rows, ...(bm.rowsRight ?? [])]) expect(row, eye).toHaveLength(3);
+      // a dark lid row over the pupil; no sparkle catchlight or glossy gleam (players never look girly)
+      expect(bm.rows[0]).toMatch(/^[L.]+$/);
       expect(bm.rows.join('')).toMatch(/P/);
-      expect(bm.rows.join('')).toMatch(/[Ww]/);
-      // the catchlight sits on the top-left of the pupil, never in the lid row
-      expect(bm.rows[0]).not.toMatch(/C/);
-      expect(bm.rows[1].indexOf('C')).toBeLessThan(bm.rows[1].lastIndexOf('P'));
-      // a brow is authored on the single row right above the lid
-      expect(bm.brow.every(([dy]) => dy === -1)).toBe(true);
+      expect(bm.rows.join('')).not.toMatch(/[CG]/);
+      // v12.38.0: the brow sits within the two rows above the lid (one row of skin between brow and lid)
+      expect(bm.brow.some(([dy]) => dy === -2)).toBe(true);
+      expect(bm.brow.every(([dy]) => dy === -2 || dy === -1)).toBe(true);
       expect(bm.browAlways === true).toBe(eye === 'sharp');
     }
     for (const eye of PLAYER_EYE_STYLE_IDS) {
@@ -1124,8 +1132,8 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
         const relaxed = countColor(renderSdCharacterFrame(spec, withMood(pose, 'confident')).grid, BROW_PROBE);
         const focused = countColor(renderSdCharacterFrame(spec, withMood(pose, 'determined')).grid, BROW_PROBE);
         const shouting = countColor(renderSdCharacterFrame(spec, withMood(pose, 'shout')).grid, BROW_PROBE);
-        if (eye === 'sharp') expect(relaxed).toBeGreaterThan(0);
-        else expect(relaxed, `${eye} relaxed face has no brow`).toBe(0);
+        // v12.38.0 (user feedback): a real brow on every mood, the relaxed face included
+        expect(relaxed, `${eye} relaxed face keeps its brow`).toBeGreaterThan(0);
         expect(focused).toBeGreaterThan(0);
         expect(shouting).toBeGreaterThan(0);
       }
@@ -1211,12 +1219,14 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
     const spec = specFor(makePlayerAppearance('L', 3, 'short_neat', 'dark_brown', 'normal'), 'full_beard', true);
     const teeth = spec.palette.teeth ?? '#f6e2cc';
     for (const pose of [FRONT_POSE, SD_ACTION_POSES.gk_ready[0]]) {
+      // v12.38.0 sculpted mouths: shout 'LTTL' (2 teeth, was 1), joy 'LTTTL' (3 teeth, was 2) -
+      // still a compact few pixels, never a teeth bar
       const shout = renderSdCharacterFrame(spec, withMood(pose, 'shout')).grid;
-      expect(countColor(shout, teeth)).toBe(1);
+      expect(countColor(shout, teeth)).toBe(2);
       expect(countColor(shout, spec.palette.mouthInside ?? '')).toBeGreaterThanOrEqual(2);
       expect(countColor(shout, spec.palette.mouthInside ?? '')).toBeLessThanOrEqual(3);
       const joy = renderSdCharacterFrame(spec, withMood(pose, 'joy')).grid;
-      expect(countColor(joy, teeth)).toBe(2);
+      expect(countColor(joy, teeth)).toBe(3);
       const calm = renderSdCharacterFrame(spec, withMood(pose, 'confident')).grid;
       expect(countColor(calm, teeth)).toBe(0);
       expect(countColor(calm, spec.palette.mouthInside ?? '')).toBe(0);
@@ -1246,9 +1256,9 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
     }
   });
 
-  it('A6. 20 actions x 146 frames stay 1-connected, grounded on footY 47 and ordered L < M < S', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(20);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(146);
+  it('A6. 25 actions x 186 frames stay 1-connected, grounded on footY 58 and ordered L < M < S', () => {
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(25);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
     const hairByTier: Record<PlayerHeightTier, (typeof PLAYER_HAIR_STYLE_IDS)[number]> = {
       S: 'spiky',
       M: 'long_flow',
@@ -1285,8 +1295,8 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
         const b = spriteBounds(info.grid);
         expect(b.maxY, `${action}/${tier} stands on footY`).toBe(SD_SPRITE_FOOT_Y + 1);
         tops[tier] = b.minY;
-        // the outline is the single shared outline tone
-        expect(countColor(info.grid, SD_SPRITE_OUTLINE)).toBeGreaterThan(60);
+        // the outline is the single shared outline tone (v12.38.0: floor scaled by 64/52, 60 -> 74)
+        expect(countColor(info.grid, SD_SPRITE_OUTLINE)).toBeGreaterThan((60 * SD_SPRITE_CELL) / 52);
       }
       expect(tops.L).toBeLessThan(tops.M);
       expect(tops.M).toBeLessThan(tops.S);
