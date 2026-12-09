@@ -832,16 +832,17 @@ interface HairArtDef {
 const HAIR_ART: Readonly<Record<PlayerHairStyleId, HairArtDef | null>> = {
   bald: null,
   buzz: {
+    // clipper buzz: dark crop with grain, lit crown on the upper left, a soft hairline on row 6
     nape: 12, sb: 8,
     front: [
-      [0, 6, 'kkkkuuuu'], [1, 4, 'ukkkkuuuuuuv'], [2, 2, 'uukkkuuuuuuuuuuv'], [3, 1, 'uuuuuuuuuuuuuuuuuv'],
-      [4, 1, 'uuuuu.uuuuuuu.uuuv'], [5, 0, 'uu'], [5, 18, 'uv'], [6, 0, 'u'], [6, 19, 'v'], [7, 0, 'u'], [7, 19, 'v'],
-      [8, 0, 'v'], [8, 19, 'v'],
+      [0, 6, 'kkkuuvvv'], [1, 4, 'ukkkuuvvvvvv'], [2, 2, 'uukkuvvuvvvvvvvv'], [3, 1, 'uuuvvvvvvuvvvvvvvv'],
+      [4, 1, 'uvvvvvvuvvvvvvvvvv'], [5, 0, 'vvvvvvvvvvvvvvuvvvvv'], [6, 0, 'vvvv.v.v.vv.v.v.vvvv'],
+      [7, 0, 'vv'], [7, 18, 'vv'], [8, 0, 'v'], [8, 19, 'v'], [9, 0, 'v'], [9, 19, 'v'],
     ],
     q: [
-      [0, 6, 'kkkkuuuu'], [1, 4, 'ukkkkuuuuuuu'], [2, 2, 'uukkkuuuuuuuuuuv'], [3, 1, 'uuuuuuuuuuuuuuuuuv'],
-      [4, 1, 'vuuuuuuuuuuuu.uuuv'], [5, 0, 'vuuuuuuuuu'], [6, 0, 'vuuuuuuu'], [7, 0, 'vvuuuuuu'], [8, 0, 'vvuuuuuu'],
-      [9, 0, 'vvuu'], [9, 6, 'uu'], [10, 0, 'vvuu'], [11, 1, 'vvu'],
+      [0, 6, 'kkkuuvvv'], [1, 4, 'ukkkuuvvvvvv'], [2, 2, 'uukkuvvuvvvvvvvv'], [3, 1, 'uuuvvvvvvuvvvvvvvv'],
+      [4, 1, 'vvvvvvvuvvvvvvvvvv'], [5, 0, 'vvvvvvvvvvvvvvvuvvvv'], [6, 0, 'vvvvvvvvvv.v.v.vvv'],
+      [7, 0, 'vvvvvvvv'], [8, 0, 'vvvvvvvv'], [9, 0, 'vvvv'], [9, 6, 'vv'], [10, 0, 'vvvu'], [11, 1, 'vvu'],
     ],
   },
   short_neat: {
@@ -1157,7 +1158,8 @@ function deriveHairCells(
   const familyCount = new Map<number, number>();
   for (let i = 0; i < src.length; i += 1) {
     if (src[i] !== 0) {
-      const f = hairFillLetter(src[i]);
+      // clipper letters keep their own tone so a dark buzz cut stays dark from behind
+      const f = src[i] === C_K || src[i] === C_U || src[i] === C_V ? src[i] : hairFillLetter(src[i]);
       familyCount.set(f, (familyCount.get(f) ?? 0) + 1);
     }
   }

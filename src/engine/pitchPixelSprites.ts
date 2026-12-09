@@ -724,10 +724,11 @@ export function buildSdPaintPalette(
         shadeHex(hairTok.highlight, 0.52),
       )
     : null;
+  // clipper-short hair (buzz cut, fade crops, stubble): reads as hair first, with the scalp showing through
   const stubble = makeRamp(
-    mixHex(hairTok.base, skin.hi, 0.6),
-    mixHex(hairTok.base, skin.base, 0.52),
-    mixHex(hairTok.shadow, skin.sh, 0.46),
+    mixHex(hairTok.base, skin.hi, 0.5),
+    mixHex(hairTok.base, skin.base, 0.4),
+    mixHex(hairTok.shadow, skin.sh, 0.3),
     skin.deep,
   );
   const brow =
