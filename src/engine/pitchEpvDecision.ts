@@ -18,6 +18,7 @@
  * (vision + technique): IQ calibrates the perceived risk, the 2-move lookahead and the softmax
  * temperature; composure resists tunnel vision and pressure errors.
  */
+import type { PlayerRoleId } from '../types/tactics';
 import type { BallFlightType, PlayerAgentState, TeamTacticalDoctrine } from './pitchSimTypes';
 import {
   resolveAgentComposure,
@@ -266,6 +267,179 @@ export function countBypassedDefenders(
   return n;
 }
 
+// ── v12.41.0 role reads ───────────────────────────────────────────────────────────────────
+// An assigned role changes what a player *sees* in an option (perceived V_next only). The true
+// P / V / C stay physical, so roles change choices and shapes, never outcomes by fiat.
+
+/** Perceived-value lean of one pass for the passer's and the receiver's assigned roles. */
+export function resolveRolePassLean(params: {
+  passerRole: PlayerRoleId | null | undefined;
+  receiverRole: PlayerRoleId | null | undefined;
+  isHome: boolean;
+  fromX: number;
+  fromY: number;
+  destX: number;
+  destY: number;
+  flightType: BallFlightType;
+  bypassed: number;
+  transition?: boolean;
+}): number {
+  const { passerRole, receiverRole, isHome, fromX, fromY, destX, destY, flightType } = params;
+  if (!passerRole && !receiverRole) return 0;
+  const dir = isHome ? 1 : -1;
+  const dist = Math.hypot(destX - fromX, destY - fromY);
+  const fwd = (destX - fromX) * dir;
+  const lateral = Math.abs(destY - fromY);
+  const fromDepth = depthOf(isHome, fromX);
+  const destDepth = depthOf(isHome, destX);
+  const central = Math.abs(destY - 0.5) < 0.2;
+  const aerial = flightType === 'cross' || flightType === 'long_switch';
+  const bypassed = Math.min(4, params.bypassed);
+  let lean = 0;
+  switch (passerRole) {
+    case 'sweeper_keeper':
+      // recover and restart short: the keeper is the first build-up man
+      if (dist <= EPV_SHORT_SAFE_DIST && !aerial) lean += 0.01;
+      else if (dist > 0.32) lean -= 0.006;
+      break;
+    case 'line_shot_stopper':
+      // safety first: a long clearance over the press, never a short ball across his own box
+      if (dist > 0.3 || flightType === 'long_switch') lean += 0.008;
+      else if (dist <= 0.18 && fromDepth < 0.2) lean -= 0.006;
+      break;
+    case 'regista':
+      if (flightType === 'long_switch' || (lateral > 0.25 && dist > 0.24)) lean += 0.008;
+      if (bypassed >= 2) lean += bypassed * 0.003;
+      break;
+    case 'ball_playing_cb':
+      if (bypassed >= 2 && fwd > 0.1) lean += bypassed * 0.0035;
+      break;
+    case 'ball_winner_anchor':
+      // win it, give it: one simple forward-facing ball to start the break
+      if (params.transition && dist <= 0.2 && fwd >= 0) lean += 0.006;
+      break;
+    case 'covering_stopper':
+      if (dist <= 0.18) lean += 0.003;
+      else if (fwd > 0.25) lean -= 0.004;
+      break;
+    case 'inverted_fb':
+      if (central && dist <= 0.22) lean += 0.004;
+      break;
+    case 'overlapping_wb':
+    case 'touchline_winger': {
+      const cutback = destDepth > 0.82 && central && fwd < 0.02;
+      if (flightType === 'cross' || cutback) lean += 0.008;
+      break;
+    }
+    case 'free_roam_10':
+      if (bypassed >= 1 && destDepth > 0.72) lean += 0.006;
+      else if (dist <= 0.14) lean += 0.002;
+      break;
+    case 'mezzala':
+      if (destDepth > 0.8) lean += 0.003;
+      break;
+    case 'target_man':
+      // up-back-through: the wall lays it off to the runner facing the play
+      if (fwd < 0 && dist <= 0.16) lean += 0.007;
+      break;
+    default:
+      break;
+  }
+  switch (receiverRole) {
+    case 'line_breaker_st':
+      if (fwd > 0.08 && (flightType === 'through_ball' || bypassed >= 1)) lean += 0.006;
+      break;
+    case 'target_man':
+      if (aerial) lean += 0.006;
+      break;
+    case 'mezzala':
+      if (destDepth > 0.82) lean += 0.003;
+      break;
+    default:
+      break;
+  }
+  return lean;
+}
+
+/** Perceived-value lean of a carry corridor for the carrier's role. */
+export function resolveRoleCarryLean(params: {
+  role: PlayerRoleId | null | undefined;
+  isHome: boolean;
+  fromX: number;
+  toX: number;
+  corridorSpace: number;
+}): number {
+  const { role, isHome, fromX, toX, corridorSpace } = params;
+  if (!role) return 0;
+  const dir = isHome ? 1 : -1;
+  const fwd = (toX - fromX) * dir;
+  const fromDepth = depthOf(isHome, fromX);
+  const toDepth = depthOf(isHome, toX);
+  switch (role) {
+    case 'ball_playing_cb':
+      // progressive carry: an open lane ahead invites him out of the line to the halfway line
+      return fwd > 0.04 && fromDepth < 0.55 && corridorSpace > 0.5 ? 0.01 : 0;
+    case 'free_roam_10':
+      return corridorSpace > 0.4 && toDepth >= 0.6 && toDepth <= 0.85 ? 0.004 : 0;
+    case 'regista':
+      return -0.003;
+    case 'target_man':
+      return -0.004;
+    default:
+      return 0;
+  }
+}
+
+/** Perceived-value lean of a 1v1 take-on for the carrier's role. */
+export function resolveRoleTakeOnLean(params: {
+  role: PlayerRoleId | null | undefined;
+  isHome: boolean;
+  x: number;
+  y: number;
+}): number {
+  const { role, isHome, x, y } = params;
+  if (!role) return 0;
+  const depth = depthOf(isHome, x);
+  const off = Math.abs(y - 0.5);
+  switch (role) {
+    case 'touchline_winger':
+      return off > 0.3 ? 0.008 : 0;
+    case 'inside_forward':
+      return depth > 0.7 && off >= 0.12 && off <= 0.32 ? 0.007 : 0;
+    case 'free_roam_10':
+      return depth > 0.6 ? 0.004 : 0;
+    default:
+      return 0;
+  }
+}
+
+/** Perceived-value lean of an open-play shot for the shooter's role. */
+export function resolveRoleShotLean(params: {
+  role: PlayerRoleId | null | undefined;
+  isHome: boolean;
+  x: number;
+  y: number;
+}): number {
+  const { role, isHome, x, y } = params;
+  if (!role) return 0;
+  const depth = depthOf(isHome, x);
+  const off = Math.abs(y - 0.5);
+  switch (role) {
+    case 'inside_forward':
+      // the far-post curler from the corner of the box
+      return depth >= 0.78 && depth <= 0.9 && off >= 0.08 && off <= 0.22 ? 0.012 : 0;
+    case 'line_breaker_st':
+      return depth > 0.85 && off < 0.15 ? 0.008 : 0;
+    case 'target_man':
+      return depth > 0.88 ? 0.006 : 0;
+    case 'regista':
+    case 'ball_winner_anchor':
+      return -0.006;
+    default:
+      return 0;
+  }
+}
+
 /**
  * Full EPV of one pass option. True values (for tests and the replay of the decision) and the
  * passer's perceived ones (IQ calibration + 2-move lookahead, composure tunnel vision).
@@ -343,7 +517,20 @@ export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
   const lookahead = 0.35 + params.iqNorm * 0.65;
   // The weak side is only valued by someone who has looked at it (a scanning deep playmaker does)
   const weakSideRead = 0.7 + clamp(carrier.profile.longSwitchBias, 0, 1) * 0.9;
-  const vPerceived = firstOrder + (secondOrder + weakSide * (weakSideRead - 1)) * lookahead;
+  const roleLean = resolveRolePassLean({
+    passerRole: carrier.profile.assignedRole,
+    receiverRole: receiver.profile.assignedRole,
+    isHome,
+    fromX: carrier.x,
+    fromY: carrier.y,
+    destX,
+    destY,
+    flightType,
+    bypassed,
+    transition: params.transition,
+  });
+  const vPerceived =
+    firstOrder + (secondOrder + weakSide * (weakSideRead - 1)) * lookahead + roleLean;
 
   // ── C_turn ──────────────────────────────────────────────────────────────────────────────
   // Lost where the defender cuts it (mid-path) or at the arrival spot
@@ -383,6 +570,8 @@ export function evaluateShotEpv(params: {
   pressure01: number;
   composureNorm: number;
   iqNorm: number;
+  /** v12.41.0: the shooter's assigned role (perceived value only). */
+  role?: PlayerRoleId | null;
 }): { xg: number; epv: number; epvPerceived: number } {
   const depth = depthOf(params.isHome, params.x);
   const distM = Math.hypot((1 - depth) * 105, (params.y - 0.5) * 68);
@@ -397,7 +586,10 @@ export function evaluateShotEpv(params: {
   const epv = xg - (1 - xg) * cTurn;
   // Low IQ shooters over-rate long shots (they shoot from anywhere)
   const xgPerceived = xg + (1 - params.iqNorm) * 0.03 * clamp((distM - 16) / 14, 0, 1);
-  const epvPerceived = xgPerceived - (1 - xgPerceived) * cTurn;
+  const epvPerceived =
+    xgPerceived -
+    (1 - xgPerceived) * cTurn +
+    resolveRoleShotLean({ role: params.role, isHome: params.isHome, x: params.x, y: params.y });
   return { xg, epv, epvPerceived };
 }
 
@@ -421,10 +613,14 @@ export function evaluateCarryEpv(params: {
   defenders: readonly PlayerAgentState[];
   atkDoctrine: TeamTacticalDoctrine;
   transition?: boolean;
+  /** v12.41.0: the carrier's assigned role (perceived value only). */
+  role?: PlayerRoleId | null;
 }): {
   pKeep: number;
   pPerceived: number;
   vNext: number;
+  /** V_next as the carrier's role reads it (v12.41.0). */
+  vPerceived: number;
   cTurn: number;
   epv: number;
   epvPerceived: number;
@@ -452,13 +648,23 @@ export function evaluateCarryEpv(params: {
   });
   const epv = pKeep * vNext - (1 - pKeep) * cTurn;
   const pPerc = clamp(pKeep + (1 - params.iqNorm) * 0.3 * (1 - pKeep), 0.08, 0.98);
+  const vPerceived =
+    vNext +
+    resolveRoleCarryLean({
+      role: params.role,
+      isHome: params.isHome,
+      fromX: params.fromX,
+      toX: params.toX,
+      corridorSpace: params.corridorSpace,
+    });
   return {
     pKeep,
     pPerceived: pPerc,
     vNext,
+    vPerceived,
     cTurn,
     epv,
-    epvPerceived: pPerc * vNext - (1 - pPerc) * cTurn,
+    epvPerceived: pPerc * vPerceived - (1 - pPerc) * cTurn,
   };
 }
 
@@ -480,10 +686,14 @@ export function evaluateTakeOnEpv(params: {
   teammates: readonly PlayerAgentState[];
   defenders: readonly PlayerAgentState[];
   atkDoctrine: TeamTacticalDoctrine;
+  /** v12.41.0: the carrier's assigned role (perceived value only). */
+  role?: PlayerRoleId | null;
 }): {
   pBeat: number;
   pPerceived: number;
   vNext: number;
+  /** V_next as the carrier's role reads it (v12.41.0). */
+  vPerceived: number;
   cTurn: number;
   epv: number;
   epvPerceived: number;
@@ -508,13 +718,16 @@ export function evaluateTakeOnEpv(params: {
   });
   const epv = pBeat * vNext - (1 - pBeat) * cTurn;
   const pPerc = clamp(pBeat + (1 - params.iqNorm) * 0.35 * (1 - pBeat), 0.08, 0.95);
+  const vPerceived =
+    vNext + resolveRoleTakeOnLean({ role: params.role, isHome: params.isHome, x: params.x, y: params.y });
   return {
     pBeat,
     pPerceived: pPerc,
     vNext,
+    vPerceived,
     cTurn,
     epv,
-    epvPerceived: pPerc * vNext - (1 - pPerc) * cTurn,
+    epvPerceived: pPerc * vPerceived - (1 - pPerc) * cTurn,
   };
 }
 

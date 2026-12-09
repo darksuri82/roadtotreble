@@ -131,6 +131,8 @@ export interface MarketPreviewParams {
   ffpChemPenalty?: number;
   adaptationMatches?: Record<string, number> | null;
   replaceSlot?: MarketPreviewSlotRef | null;
+  /** v12.41: the user's club name (no fake same-club lines for signings / academy graduates). */
+  userClubName?: string | null;
 }
 
 /**
@@ -268,6 +270,7 @@ export function simulateTransferSquadPreview(
     ffpChemPenalty = 0,
     adaptationMatches = null,
     replaceSlot,
+    userClubName = null,
   } = params;
 
   const formDef = FORMATIONS[formation] ?? FORMATIONS['4-3-3'];
@@ -306,6 +309,7 @@ export function simulateTransferSquadPreview(
     staffCoachId,
     ffpChemPenalty,
     adaptationMatches,
+    userClubName,
   };
 
   const beforeChem = calculateChemistry(
@@ -604,6 +608,8 @@ export function createQuickChemEvaluator(params: {
   staffCoachId?: StaffCoachId | null;
   ffpChemPenalty?: number;
   adaptationMatches?: Record<string, number> | null;
+  /** v12.41: the user's club name (no fake same-club lines for signings / academy graduates). */
+  userClubName?: string | null;
 }): (candidate: Player) => QuickChemEvalResult {
   const {
     formation,
@@ -614,6 +620,7 @@ export function createQuickChemEvaluator(params: {
     staffCoachId = null,
     ffpChemPenalty = 0,
     adaptationMatches = null,
+    userClubName = null,
   } = params;
 
   const formDef = FORMATIONS[formation] ?? FORMATIONS['4-3-3'];
@@ -624,7 +631,7 @@ export function createQuickChemEvaluator(params: {
     tactic,
     managerTraitId,
     managerOvr,
-    { staffCoachId, ffpChemPenalty, adaptationMatches },
+    { staffCoachId, ffpChemPenalty, adaptationMatches, userClubName },
   );
 
   const totalLinkCount = Math.max(1, formDef.links.length);
@@ -704,6 +711,7 @@ export function createQuickChemEvaluator(params: {
         tactic,
         managerTraitId,
         managerOvr,
+        { userClubName },
       );
       if (ev.hasHomegrownLink) newHomegrown += 1;
       else if (ev.hasClubLink) newClub += 1;

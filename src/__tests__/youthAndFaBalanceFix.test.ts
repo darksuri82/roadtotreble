@@ -234,7 +234,8 @@ describe('v12.6.2 Urgent 4-Part Youth & FA Balance Hotfix Regression Suite', () 
     );
     expect(pairLinkBefore).toBeDefined();
     expect(pairLinkBefore!.hasNationLink).toBe(true);
-    expect(pairLinkBefore!.hasClubLink).toBe(true);
+    // v12.41: academy youth never form a (fake) same-club line — the Platinum Homegrown Bond is their only club link
+    expect(pairLinkBefore!.hasClubLink).toBe(false);
     expect(pairLinkBefore!.hasStyleLink).toBe(true);
 
     // Verify legacy save youth with old 'GB-ENG' and '<Club> 아카데미' gets auto-normalized on normalize + call-up
@@ -282,7 +283,7 @@ describe('v12.6.2 Urgent 4-Part Youth & FA Balance Hotfix Regression Suite', () 
     );
     expect(pairLinkAfter).toBeDefined();
     expect(pairLinkAfter!.hasNationLink).toBe(true);
-    expect(pairLinkAfter!.hasClubLink).toBe(true);
+    expect(pairLinkAfter!.hasClubLink).toBe(false);
     expect(pairLinkAfter!.hasStyleLink).toBe(true);
   });
 

@@ -663,7 +663,7 @@ function buildManagerBackRects(
 ): PxRect[] {
   const pal = resolveManagerPalette(avatar, primary, secondary);
   const style = pal.cfg.hairStyle;
-  const bald = style === 'bald';
+  const bald = style === 'bald' || style === 'shaved';
   const long = ['long_wave', 'half_up', 'long_tied', 'ponytail', 'braid', 'twintail', 'bob'].includes(style);
   const rows = [
     '....OOOOOO....',

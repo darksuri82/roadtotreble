@@ -436,6 +436,7 @@ function LegacyHubModalContent({
       selectedEntry.defaultTactic,
       selectedEntry.managerTraitId,
       mgrRating,
+      { userClubName: selectedEntry.userClub.name },
     );
     const slotSyns = Object.values(chem.slotSynergies);
     const avgSynBonus =
@@ -467,6 +468,7 @@ function LegacyHubModalContent({
       selectedGlobal.defaultTactic,
       selectedGlobal.managerTraitId,
       selectedGlobal.managerRating,
+      { userClubName: selectedGlobal.clubProfile?.name || selectedGlobal.clubName },
     );
     const slotSyns = Object.values(chem.slotSynergies);
     const avgSynBonus =

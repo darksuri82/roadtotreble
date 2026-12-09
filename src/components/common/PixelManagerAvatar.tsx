@@ -75,7 +75,8 @@ export const MALE_HAIR_STYLE_OPTIONS: HairStyleOption[] = [
   { id: 'mohawk', label: '모히칸 페이드', gender: 'male' },
   { id: 'long_tied', label: '장발 묶음머리', gender: 'male' },
   { id: 'cap', label: '터치라인 캡', gender: 'male' },
-  { id: 'bald', label: '대머리 (민머리)', gender: 'male' },
+  { id: 'bald', label: '대머리 (옆머리)', gender: 'male' },
+  { id: 'shaved', label: '스킨헤드 (삭발)', gender: 'male' },
 ];
 
 export const FEMALE_HAIR_STYLE_OPTIONS: HairStyleOption[] = [
@@ -163,7 +164,7 @@ function mapHairToGender(
     if (hairStyle && FEMALE_HAIR_IDS.has(hairStyle)) return hairStyle;
     if (hairStyle === 'parted' || hairStyle === 'curly') return 'long_wave';
     if (hairStyle === 'slick') return 'updo_bun';
-    if (hairStyle === 'buzz' || hairStyle === 'mohawk') return 'pixie';
+    if (hairStyle === 'buzz' || hairStyle === 'mohawk' || hairStyle === 'shaved') return 'pixie';
     if (hairStyle === 'long_tied') return 'braid';
     if (hairStyle === 'cap') return 'ponytail';
     return 'bob';
@@ -733,7 +734,7 @@ export function getManagerAvatarRects({
   // =========================================================================
   // 3) FRONT HAIR / BALD CRANIUM / TOUCHLINE CAP (9 Male-only + 8 Female-only)
   // =========================================================================
-  if (cfg.hairStyle === 'bald') {
+  if (cfg.hairStyle === 'bald' || cfg.hairStyle === 'shaved') {
     // Smooth rounded cranium with iconic touchline tactician gleam
     rect(9, 4, 10, 4, skin.base);
     rect(7, 6, 14, 5, skin.base);
@@ -753,6 +754,13 @@ export function getManagerAvatarRects({
     px(21, 6, O);
     rect(6, 7, 1, 5, O);
     rect(21, 7, 1, 5, O);
+    if (cfg.hairStyle === 'bald') {
+      // the receding horseshoe: short side hair above the ears
+      rect(7, 9, 2, 3, hair.base);
+      rect(19, 9, 2, 3, hair.base);
+      px(7, 11, hair.shadow);
+      px(20, 11, hair.shadow);
+    }
   } else if (cfg.hairStyle === 'fluffy') {
     // Male: clean layered natural short cut
     rect(7, 3, 14, 7, hair.base);

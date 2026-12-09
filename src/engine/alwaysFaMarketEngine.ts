@@ -8,6 +8,7 @@ import type {
 } from '../types/game';
 import type { Club, LeagueId } from '../types/league';
 import type { Player, Position } from '../types/player';
+import { appendFormerClubOnTransfer } from '../data/formerClubs';
 import { REGULAR_TRANSFER_ADAPTATION_MATCHES } from './chemistryEngine';
 import { clampMorale, createDefaultCondition } from './conditionEngine';
 import { ACTIVE_PLAYERS } from './dataLoader';
@@ -959,6 +960,8 @@ export function executeAlwaysFaSigning(
   const signedPlayer: Player = {
     ...target.player,
     club: state.userClub.name,
+    // v12.41: keep the real pre-signing club so genuine former-teammate links survive the move
+    formerClubs: appendFormerClubOnTransfer(target.player, state.userClub.name),
     leagueId: nextSeason.leagueId,
     acquiredSeasonNumber: nextSeason.seasonNumber ?? 1,
     acquiredVia: 'fa',

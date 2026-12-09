@@ -15,6 +15,7 @@ import type { FormationId, ManagerTraitId } from '../../types/game';
 import type { TacticId } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
 import {
+  isGoalkeeperRoleId,
   PLAYER_ROLE_DEFINITIONS,
   PLAYER_ROLE_IDS,
   type FocalPointMode,
@@ -39,15 +40,19 @@ export const ROLE_CHIP_SHORT_LABELS: Record<PlayerRoleId, string> = {
   inside_forward: '컷인FW',
   target_man: '타겟',
   line_breaker_st: '배후ST',
+  sweeper_keeper: '스위퍼',
+  line_shot_stopper: '수호신',
 };
 
 export const ROLE_LINE_GROUP_LABELS: Record<PlayerRoleLineGroup, string> = {
+  GK: '골키퍼',
   MF: '미드필더',
   DF: '수비수',
   FW: '공격수',
 };
 
 export const ROLE_PITCH_CHIP_CLS: Record<PlayerRoleLineGroup, string> = {
+  GK: 'border-violet-400/55 bg-violet-950/95 text-violet-200',
   MF: 'border-sky-400/55 bg-sky-950/95 text-sky-200',
   DF: 'border-emerald-400/55 bg-emerald-950/95 text-emerald-200',
   FW: 'border-amber-400/55 bg-amber-950/95 text-amber-200',
@@ -62,6 +67,12 @@ export const ATTR_SHORT_CODE: Record<RoleAttributeKey, string> = {
   def: 'DEF',
   phy: 'PHY',
   stamina: 'STA',
+  iq: 'IQ',
+  gk_div: 'DIV',
+  gk_han: 'HAN',
+  gk_kic: 'KIC',
+  gk_ref: 'REF',
+  gk_pos: 'POS',
 };
 
 export function getGradeBadgeClasses(grade: RoleSuitabilityGrade): string {
@@ -212,8 +223,11 @@ export function getSortedRoleCandidatesForStarter(
 } {
   const recommended: RoleCandidateEvaluation[] = [];
   const others: RoleCandidateEvaluation[] = [];
+  // v12.41.0: GK starters only see GK roles; outfield starters never see GK roles.
+  const isKeeper = player.position === 'GK';
 
   for (const roleId of PLAYER_ROLE_IDS) {
+    if (isGoalkeeperRoleId(roleId) !== isKeeper) continue;
     const definition = PLAYER_ROLE_DEFINITIONS[roleId];
     const suitability = evaluatePlayerRoleSuitability(
       player,
@@ -586,6 +600,40 @@ export function buildMatchupFacingDetail(params: {
       }
       if (item.verdict === 'risk') {
         actionHint = '로우블록·빠른 CB 상대 — 타겟맨 전환 또는 역할 해제 권장';
+      }
+      break;
+    }
+    case 'sweeper_keeper': {
+      const topRunner = pickTopPlayer(
+        oppStrikers.length > 0 ? oppStrikers : oppFront,
+        (p) => {
+          const a = getPlayerAttributes(p);
+          return a.phy * 0.62 + a.dri * 0.38;
+        },
+      );
+      if (topRunner) {
+        const a = getPlayerAttributes(topRunner.player);
+        oppFacingSummary = `상대 ${topRunner.sub} ${topRunner.player.name} 배후 침투 (PHY ${a.phy}·DRI ${a.dri})`;
+      }
+      if (item.verdict === 'risk') {
+        actionHint = '빠른 침투 상대 — 라인 샷스토퍼 전환 또는 라인 하향 권장';
+      }
+      break;
+    }
+    case 'line_shot_stopper': {
+      const topFinisher = pickTopPlayer(
+        [...oppStrikers, ...oppWideAtt],
+        (p) => {
+          const a = getPlayerAttributes(p);
+          return a.sho * 0.62 + a.dri * 0.2 + a.phy * 0.18;
+        },
+      );
+      if (topFinisher) {
+        const a = getPlayerAttributes(topFinisher.player);
+        oppFacingSummary = `상대 해결사 ${topFinisher.sub} ${topFinisher.player.name} (SHO ${a.sho})`;
+      }
+      if (item.verdict === 'risk') {
+        actionHint = '마무리 질 우세 상대 — 커버링 스토퍼로 슈팅 각도 동반 차단 권장';
       }
       break;
     }

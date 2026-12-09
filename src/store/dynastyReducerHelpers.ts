@@ -252,6 +252,7 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
     state.manager.traitId,
     undefined,
     {
+      userClubName: state.userClub.name,
       ffpChemPenalty: season.budgetState?.chemPenalty ?? 0,
       staffCoachId: season.staffCoach?.hiredCoachId ?? null,
     },
@@ -856,7 +857,7 @@ export function handleEnterDynastyOffseason(
     season.defaultTactic,
     state.manager.traitId,
     undefined,
-    { ffpChemPenalty: season.budgetState?.chemPenalty ?? 0 },
+    { userClubName: state.userClub.name, ffpChemPenalty: season.budgetState?.chemPenalty ?? 0 },
   );
 
   // Step 1: Run full World & User aging / performance growth / AI breakouts / AI rebuilding
@@ -1978,10 +1979,11 @@ export function handleOffseasonAttemptCashSigning(
     };
   }
 
-  // Complete cash-only signing
+  // Complete cash-only signing (v12.41: the real pre-signing club is kept in formerClubs)
   const signedPlayer: Player = {
     ...foundTarget.player,
     club: state.userClub.name,
+    formerClubs: appendFormerClubOnTransfer(foundTarget.player, state.userClub.name),
   };
   const inserted = insertPlayerIntoEmptySlot(state.starters, state.bench, signedPlayer);
   const ownedIds = new Set<string>(
@@ -3324,6 +3326,7 @@ export function handleStartNextDynastySeason(
       state.formation,
       state.defaultTactic,
       state.manager.traitId,
+      state.userClub.name,
     );
     nextStarters = optimizedLineup.starters;
     nextBench = Array.from(
@@ -3367,7 +3370,7 @@ export function handleStartNextDynastySeason(
     state.defaultTactic,
     state.manager.traitId,
     undefined,
-    { staffCoachId: off.selectedStaffCoachId },
+    { userClubName: state.userClub.name, staffCoachId: off.selectedStaffCoachId },
   );
   const ratings = calculateTeamRatings(
     state.formation,

@@ -235,7 +235,7 @@ describe('v2.7 Stage 1 Core Engine: Synergy OVR, Strict League Points, Concrete 
     const maleOutfits = new Set(getOutfitOptionsForGender('male').map((o) => o.id));
     const femaleOutfits = new Set(getOutfitOptionsForGender('female').map((o) => o.id));
 
-    expect(maleHairs.size).toBe(9);
+    expect(maleHairs.size).toBe(10);
     expect(femaleHairs.size).toBe(8);
     expect(maleOutfits.size).toBe(9);
     expect(femaleOutfits.size).toBe(8);

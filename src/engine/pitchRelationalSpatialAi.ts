@@ -711,17 +711,31 @@ export function computeDefensiveRelationalPlan(input: DefensiveRelationalInput):
     const cands: { idx: number; d: number }[] = [];
     for (let j = 1; j < agents.length; j += 1) {
       if (!isFree(j) || !anchors[j]) continue;
-      const d = dist(anchors[j], gap);
-      if (d <= 0.3) cands.push({ idx: j, d });
+      const raw = dist(anchors[j], gap);
+      // v12.41.0: a covering stopper reads the gap first (his job is the man behind the step-up)
+      const d = agents[j].profile.assignedRole === 'covering_stopper' ? raw * 0.6 : raw;
+      if (raw <= 0.3) cands.push({ idx: j, d });
     }
     cands.sort((a, b) => a.d - b.d || a.idx - b.idx);
     if (cands.length === 0) continue;
     const first = cands[0].idx;
-    const firstTarget = {
-      x: lerp(anchors[first].x, gap.x, 0.5),
-      y: lerp(anchors[first].y, gap.y, 0.5),
-    };
-    assignments[first] = assignment('cover_vacated_gap', agents[first], firstTarget, 0.62);
+    const isCoveringStopper = agents[first].profile.assignedRole === 'covering_stopper';
+    // ...one tempo behind on the diagonal: goal-side of the gap, cutting the ball in behind
+    const firstTarget = isCoveringStopper
+      ? {
+          x: lerp(anchors[first].x, gap.x + towardOwnGoal * 0.03, 0.6),
+          y: lerp(anchors[first].y, gap.y, 0.6),
+        }
+      : {
+          x: lerp(anchors[first].x, gap.x, 0.5),
+          y: lerp(anchors[first].y, gap.y, 0.5),
+        };
+    assignments[first] = assignment(
+      'cover_vacated_gap',
+      agents[first],
+      firstTarget,
+      isCoveringStopper ? 0.72 : 0.62,
+    );
     // A back-line presser pulls the line across: the next man slides into the coverer's slot
     if (presserIsBackline && cands.length > 1 && cands[1].d <= 0.34) {
       const second = cands[1].idx;

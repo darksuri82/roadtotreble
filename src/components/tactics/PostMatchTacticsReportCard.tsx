@@ -1,5 +1,6 @@
-import { AlertTriangle, CheckCircle2, Flame, Sparkles, TrendingUp } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Crosshair, Flame, Sparkles, TrendingUp } from 'lucide-react';
 import type { PostMatchTacticsGrowthReport } from '../../types/tactics';
+import { ROLE_CHIP_SHORT_LABELS } from './playerTacticsUiMeta';
 
 interface PostMatchTacticsReportCardProps {
   report: PostMatchTacticsGrowthReport | null | undefined;
@@ -20,8 +21,10 @@ export function PostMatchTacticsReportCard({
     Boolean(report.resonanceSummary) ||
     report.statGains.length > 0 ||
     report.pressureEvents.length > 0 ||
-    report.playstyleUnlocks.length > 0;
+    report.playstyleUnlocks.length > 0 ||
+    (report.turningPoints?.length ?? 0) > 0;
   if (!hasContent) return null;
+  const turningPoints = report.turningPoints ?? [];
 
   const toneCls =
     report.resonanceTone === 'resonance'
@@ -71,6 +74,35 @@ export function PostMatchTacticsReportCard({
         ) : null}
         <span className="min-w-0 truncate">{report.resonanceSummary}</span>
       </div>
+
+      {/* v12.41: role counter turning points vs the opposing manager's roles */}
+      {turningPoints.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+          <span className="inline-flex items-center gap-1 font-extrabold text-slate-300 whitespace-nowrap">
+            <Crosshair className="w-3 h-3 shrink-0" />
+            전술 승부처
+          </span>
+          {turningPoints.map((tp, idx) => {
+            const hit = tp.kind === 'counter_hit';
+            return (
+              <span
+                key={`${tp.playerId}-${tp.kind}-${idx}`}
+                className={`rounded border px-1.5 py-px font-bold whitespace-nowrap ${
+                  hit
+                    ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-100'
+                    : 'border-rose-500/40 bg-rose-500/12 text-rose-100'
+                }`}
+              >
+                <span className={hit ? 'text-emerald-300' : 'text-rose-300'}>
+                  {hit ? '카운터 적중' : '상성 고전'}
+                </span>{' '}
+                {tp.playerName} {ROLE_CHIP_SHORT_LABELS[tp.roleId]}
+                {tp.oppPlayerName ? ` vs ${tp.oppPlayerName} ${ROLE_CHIP_SHORT_LABELS[tp.oppRoleId]}` : ''}
+              </span>
+            );
+          })}
+        </div>
+      )}
 
       {/* Line 2: Sub-attribute gains (role-specialized) */}
       {report.statGains.length > 0 && (

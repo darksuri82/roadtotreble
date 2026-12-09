@@ -159,11 +159,12 @@ export function TeamSeasonArchiveTab({
         managerTraitId,
         undefined,
         {
+          userClubName: club.name,
           ffpChemPenalty,
           staffCoachId,
         },
       ),
-    [formation, filledStarters, tactic, managerTraitId, ffpChemPenalty, staffCoachId],
+    [formation, filledStarters, tactic, managerTraitId, ffpChemPenalty, staffCoachId, club.name],
   );
 
   const ratings = useMemo(

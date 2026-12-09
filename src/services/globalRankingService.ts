@@ -698,6 +698,7 @@ export function buildGlobalClubForMatch(
     entry.defaultTactic,
     entry.managerTraitId,
     managerRating,
+    { userClubName: entry.clubProfile?.name || entry.clubName },
   );
   const effRatings = calculateTeamRatings(
     entry.formation,

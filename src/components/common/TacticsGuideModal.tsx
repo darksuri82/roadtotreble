@@ -4,6 +4,10 @@ import { FORMATION_LIST } from '../../data/formations';
 import { HISTORICAL_BENCHMARK_TEAMS } from '../../data/historicalTeams';
 import { PLAYSTYLES } from '../../data/playstyles';
 import {
+  FOCAL_STREAK_READ_MIN_OVR,
+  FOCAL_STREAK_READ_THRESHOLD,
+} from '../../engine/aiPlayerTacticsEngine';
+import {
   COMPLEMENTARY_STYLE_PAIRS,
   ELITE_PAIR_MIN_OVR,
 } from '../../engine/chemistryEngine';
@@ -396,6 +400,24 @@ function TacticsGuideModalInner({
                     <p className="text-slate-400 leading-relaxed">
                       유망주(21↓)·전성기 도약(22~26세)·늦게 핀 꽃(27~29세 OVR 84↓)이 역할을 맡아 뛰면 핵심 세부능력치가 성장합니다(시즌 +3·단일 +2·통산 +6·비유스 OVR 시즌 +1 상한, OVR 88+/30세+ 제외).{' '}
                       <strong className="text-amber-200">10G+ · 품질 숙련 12.0(유망주 10.0) · 평균 7.10+ · 역할군 임팩트</strong> 3중 게이트 통과 시 역할 고유 플레이스타일 1개를 해금합니다.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
+                    <div className="font-extrabold text-white">
+                      GK 개별 역할 2종 (스위퍼 키퍼 · 라인 샷스토퍼)
+                    </div>
+                    <p className="text-slate-400 leading-relaxed">
+                      <strong className="text-cyan-200">스위퍼 키퍼</strong>(KIC·POS·IQ)는 높은 위치에서 뒷공간을 먼저 걷어내고 짧은 빌드업에 가담합니다.{' '}
+                      <strong className="text-indigo-200">라인 샷스토퍼</strong>(REF·DIV·HAN)는 골라인을 지키며 반사 선방·안전한 롱 클리어를 맡습니다. GK 역할은 골키퍼 능력치로 성장합니다.
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
+                    <div className="font-extrabold text-white">
+                      역할 상성 카운터 &amp; {FOCAL_STREAK_READ_THRESHOLD}연속 중심축 견제
+                    </div>
+                    <p className="text-slate-400 leading-relaxed">
+                      상대 감독도 선발에 개별 역할·중심축을 씁니다. <strong className="text-emerald-300">상성 우위</strong> 역할(예: 커버링 CB ▶ 배후 침투 ST, 홀딩 앵커 ▶ 프리롤 10번)로 맞서면 승부처를 잡습니다. 같은 중심축을{' '}
+                      <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 쓰면 OVR {FOCAL_STREAK_READ_MIN_OVR}+ 감독이 동선을 읽어 중심축 효과가 35~65% 줄어듭니다. 전체 상성표는 선수 중심 전술의 <strong className="text-sky-300">📖 역할·상성 가이드</strong>에 있습니다.
                     </p>
                   </div>
                 </div>

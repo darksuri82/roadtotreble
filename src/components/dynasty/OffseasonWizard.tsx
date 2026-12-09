@@ -168,6 +168,7 @@ export function OffseasonWizard() {
     const outSlot = isEmptyInsert ? firstEmptySlot : selectedReleaseSlot;
     if (!outSlot) return null;
     return computeTradeSwapPreview({
+      userClubName: state.userClub.name,
       formationId: state.formation,
       starters: state.starters,
       bench: state.bench,
@@ -184,6 +185,7 @@ export function OffseasonWizard() {
       allowEmptySlotInsert: isEmptyInsert,
     });
   }, [
+    state.userClub.name,
     selectedYouthCand,
     off?.youthDecisionDone,
     state.formation,

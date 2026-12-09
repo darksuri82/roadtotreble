@@ -225,7 +225,21 @@ export interface PlayerAwakeningRecord {
 
 export type RoleGrowthBracket = 'youth' | 'prime_entry' | 'late_bloomer' | 'complete';
 
-export type RoleGrowableStatKey = 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy' | 'iq';
+export type RoleGrowableStatKey =
+  | 'sho'
+  | 'pas'
+  | 'cro'
+  | 'dri'
+  | 'aer'
+  | 'def'
+  | 'phy'
+  | 'iq'
+  // v12.41.0: GK 역할(스위퍼 키퍼 · 라인 샷스토퍼) 성장 — `attrs.gk.*`
+  | 'gk_div'
+  | 'gk_han'
+  | 'gk_ref'
+  | 'gk_kic'
+  | 'gk_pos';
 
 export interface PlayerRoleMasteryEntry {
   matches: number;

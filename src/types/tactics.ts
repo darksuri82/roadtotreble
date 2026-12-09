@@ -1,4 +1,4 @@
-import type { Player, PlaystyleId, SubPosition } from './player';
+import type { Player, PlaystyleId, RoleGrowableStatKey, SubPosition } from './player';
 
 export const PLAYER_ROLE_IDS = [
   // Midfielders
@@ -16,11 +16,21 @@ export const PLAYER_ROLE_IDS = [
   'inside_forward',
   'target_man',
   'line_breaker_st',
+  // Goalkeepers (v12.41.0)
+  'sweeper_keeper',
+  'line_shot_stopper',
 ] as const;
 
 export type PlayerRoleId = (typeof PLAYER_ROLE_IDS)[number];
 
-export type PlayerRoleLineGroup = 'MF' | 'DF' | 'FW';
+export type PlayerRoleLineGroup = 'GK' | 'MF' | 'DF' | 'FW';
+
+/** v12.41.0: 골키퍼 전용 개별 역할 (GK 선발에게만 배정 가능) */
+export const GOALKEEPER_ROLE_IDS = ['sweeper_keeper', 'line_shot_stopper'] as const;
+
+export function isGoalkeeperRoleId(roleId: PlayerRoleId): boolean {
+  return (GOALKEEPER_ROLE_IDS as readonly string[]).includes(roleId);
+}
 
 export interface PlayerIndividualRoleAssignment {
   playerId: string;
@@ -98,7 +108,7 @@ export interface PostMatchRoleStatGainItem {
   playerId: string;
   playerName: string;
   roleLabel: string;
-  statKey: 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy' | 'iq';
+  statKey: RoleGrowableStatKey;
   statLabel: string;
   before: number;
   after: number;
@@ -128,6 +138,18 @@ export interface PostMatchPlaystyleUnlockItem {
   headline: string;
 }
 
+/** v12.41.0: role-vs-role counter turning point surfaced in the post-match report */
+export interface TacticalTurningPoint {
+  kind: 'counter_hit' | 'counter_struggle';
+  playerId: string;
+  playerName: string;
+  roleId: PlayerRoleId;
+  oppPlayerName: string;
+  oppRoleId: PlayerRoleId;
+  /** Normalized counter edge (-0.3..+0.3) */
+  delta: number;
+}
+
 export interface PostMatchTacticsGrowthReport {
   round: number;
   competition: 'league' | 'cup' | 'ucl';
@@ -137,6 +159,8 @@ export interface PostMatchTacticsGrowthReport {
   statGains: PostMatchRoleStatGainItem[];
   pressureEvents: PostMatchPressureEventItem[];
   playstyleUnlocks: PostMatchPlaystyleUnlockItem[];
+  /** v12.41.0: optional (older saves omit it) */
+  turningPoints?: TacticalTurningPoint[];
 }
 
 export type RoleAttributeKey =
@@ -147,7 +171,13 @@ export type RoleAttributeKey =
   | 'aer'
   | 'def'
   | 'phy'
-  | 'stamina';
+  | 'stamina'
+  | 'iq'
+  | 'gk_div'
+  | 'gk_han'
+  | 'gk_kic'
+  | 'gk_ref'
+  | 'gk_pos';
 
 export interface PlayerRoleDefinition {
   id: PlayerRoleId;
@@ -338,6 +368,36 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     ipSummary: '수비 최종 라인 뒷공간 직선 침투·스루패스 1대1 및 고속 역습 마무리',
     oopTradeoff: '후방 연계 참여 감소 및 로우블록 밀집 수비 상대 시 공간 부족(체력 ×1.12)',
   },
+
+  // ── Goalkeepers (v12.41.0) ──
+  sweeper_keeper: {
+    id: 'sweeper_keeper',
+    name: '스위퍼 키퍼',
+    shortName: '스위퍼 키퍼',
+    lineGroup: 'GK',
+    allowedSubPositions: ['GK'],
+    keyStats: ['gk_kic', 'gk_pos', 'iq'],
+    prefStats: ['gk_ref', 'phy'],
+    affinityPlaystyles: ['sweeper_keeper'],
+    conflictPlaystyles: ['shot_stopper'],
+    staminaMult: 1.04,
+    ipSummary: '높은 위치에서 뒷공간 스루패스 선제 차단·후방 빌드업 숫자 우위 및 롱킥 전환',
+    oopTradeoff: '골문을 비우는 전진으로 중거리 로빙슛·1대1 각도 노출 리스크(체력 ×1.04)',
+  },
+  line_shot_stopper: {
+    id: 'line_shot_stopper',
+    name: '라인 샷스토퍼',
+    shortName: '샷스토퍼',
+    lineGroup: 'GK',
+    allowedSubPositions: ['GK'],
+    keyStats: ['gk_ref', 'gk_div', 'gk_han'],
+    prefStats: ['gk_pos', 'iq'],
+    affinityPlaystyles: ['shot_stopper'],
+    conflictPlaystyles: ['sweeper_keeper'],
+    staminaMult: 0.94,
+    ipSummary: '골라인 근처 반사 선방·박스 안 슈팅 각도 차단 및 세컨볼 안정 처리',
+    oopTradeoff: '하이라인 뒷공간 커버·후방 빌드업 가담 축소(로우블록과 궁합)',
+  },
 };
 
 export function createDefaultPlayerTacticsConfig(): PlayerTacticsConfig {
@@ -424,9 +484,11 @@ export function isPlayerTacticsCustomized(
  * Defensively cleans up PlayerTacticsConfig whenever players are sold, released,
  * or moved between starters and bench so stale IDs or GK assignments can never break engines.
  *
- * - `individualRoles`, `focalPoint`, `setPieceTakers`, and `protectedPlayerIds` only keep
- *   active non-GK starters (pass `includeBench: true` during temporary mid-match live-sub swaps
- *   so pre-match tactics aren't wiped while a player is temporarily subbed off).
+ * - `focalPoint`, `setPieceTakers`, and `protectedPlayerIds` only keep active non-GK starters
+ *   (pass `includeBench: true` during temporary mid-match live-sub swaps so pre-match tactics
+ *   aren't wiped while a player is temporarily subbed off).
+ * - v12.41.0: `individualRoles` also accepts the starting GK, but only with a GK role
+ *   (`sweeper_keeper` · `line_shot_stopper`); outfield players keep outfield roles only.
  */
 export function sanitizePlayerTactics(
   config: PlayerTacticsConfig | null | undefined,
@@ -439,12 +501,17 @@ export function sanitizePlayerTactics(
 
   const includeBench = Boolean(options?.includeBench);
   const eligibleOutfieldIds = new Set<string>();
+  const eligibleKeeperIds = new Set<string>();
   for (const p of starters) {
-    if (p && p.position !== 'GK') eligibleOutfieldIds.add(p.id);
+    if (!p) continue;
+    if (p.position === 'GK') eligibleKeeperIds.add(p.id);
+    else eligibleOutfieldIds.add(p.id);
   }
   if (includeBench) {
     for (const p of bench) {
-      if (p && p.position !== 'GK') eligibleOutfieldIds.add(p.id);
+      if (!p) continue;
+      if (p.position === 'GK') eligibleKeeperIds.add(p.id);
+      else eligibleOutfieldIds.add(p.id);
     }
   }
 
@@ -460,7 +527,11 @@ export function sanitizePlayerTactics(
       ) {
         continue;
       }
-      if (!eligibleOutfieldIds.has(entry.playerId)) continue;
+      const keeperRole = isGoalkeeperRoleId(entry.roleId);
+      const eligible = keeperRole
+        ? eligibleKeeperIds.has(entry.playerId)
+        : eligibleOutfieldIds.has(entry.playerId);
+      if (!eligible) continue;
       if (seenRolePlayers.has(entry.playerId)) continue;
       seenRolePlayers.add(entry.playerId);
       individualRoles.push({

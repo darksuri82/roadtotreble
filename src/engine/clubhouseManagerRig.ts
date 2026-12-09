@@ -53,6 +53,7 @@ export const MALE_MANAGER_HAIRS: readonly ManagerHairStyleId[] = [
   'slick',
   'buzz',
   'bald',
+  'shaved',
   'curly',
   'mohawk',
   'long_tied',
@@ -539,23 +540,68 @@ function legRows(m: Mask, top: Pt, bottom: Pt, wTop: number, wBottom: number): v
 // Head: skull span tables (head-local, 20 x 19) and ears
 // ----------------------------------------------------------------------------
 
-type RowSpan = readonly [number, number];
+export type RowSpan = readonly [number, number];
 
 const CRANIUM: readonly RowSpan[] = [
   [6, 13], [4, 15], [2, 17], [1, 18], [1, 18], [0, 19], [0, 19], [0, 19], [0, 19], [0, 19], [0, 19],
 ];
 
-/** Sharp, squared male jaw (8px chin) vs a slim V-line female jaw (6px chin). */
+/**
+ * Sharp, squared male jaw (8px chin) vs a slim V-line female jaw (6px chin). The side view is a true
+ * 16-bit profile (v12.41): a smooth forehead, a single 1px nose tip (x 18), lips tucked back under it
+ * and a rounded chin, over a full, round occiput — the back of the skull swells out to x 0 at the
+ * crown-to-ear rows and tucks back in to the nape, so the profile never reads as a flat-backed box.
+ */
 const SKULL: Readonly<Record<ManagerGenderId, Readonly<Record<'front' | 'side', readonly RowSpan[]>>>> = {
   male: {
     front: [...CRANIUM, [0, 19], [0, 19], [1, 18], [1, 18], [2, 17], [3, 16], [4, 15], [6, 13]],
-    side: [...CRANIUM, [0, 19], [0, 20], [1, 19], [2, 19], [3, 18], [4, 18], [6, 17], [9, 15]],
+    side: [
+      [5, 12], [3, 14], [1, 15], [0, 16], [0, 16], [0, 17], [0, 17], [0, 17], [1, 17], [1, 17], [2, 17],
+      [3, 17], [3, 18], [4, 17], [4, 16], [5, 16], [6, 16], [7, 15], [9, 14],
+    ],
   },
   female: {
     front: [...CRANIUM, [0, 19], [1, 18], [1, 18], [2, 17], [3, 16], [4, 15], [5, 14], [7, 12]],
-    side: [...CRANIUM, [0, 19], [0, 20], [1, 19], [2, 19], [3, 18], [5, 18], [7, 16], [10, 14]],
+    side: [
+      [5, 12], [3, 14], [1, 15], [0, 16], [0, 16], [0, 17], [0, 17], [0, 17], [1, 17], [1, 17], [2, 17],
+      [3, 17], [3, 18], [4, 17], [5, 16], [6, 16], [7, 15], [8, 14], [10, 13],
+    ],
   },
 };
+
+/**
+ * Side-view occiput swell (px, by head-local row): the back half of every side hair layer is
+ * stretched back by this much, peaking over the crown-to-ear rows and easing to 0 at the nape, so
+ * hair and skull share one round back-of-head curve. Layers hanging behind the head (tails, buns)
+ * simply move back with it.
+ */
+/**
+ * Side-view back edge of a clean-shaven skull (one x per skull row): the cranium bulges back at
+ * eye / ear level and tucks in to the nape, the round head shape the hair layers are swelled to.
+ */
+const SHAVED_SIDE_BACK: readonly number[] = [5, 3, 1, 0, 0, -1, -1, -1, -1, -1, 0, 0, 1, 2, 3, 4, 5, 7, 9];
+const SIDE_OCCIPUT_PIVOT = 9;
+const SIDE_OCCIPUT_BEHIND_SHIFT = 2;
+function sideOcciputSwell(ly: number, longFall = false): number {
+  // long hair falls straight from the widest point instead of tucking in at the nape
+  if (longFall && ly >= 1) return 2;
+  if (ly <= -4 || ly >= 11) return 0;
+  if (ly === -3) return 0.5;
+  if (ly <= -1) return 1;
+  if (ly === 0) return 1.5;
+  if (ly <= 7) return 2;
+  if (ly === 8) return 1.5;
+  if (ly === 9) return 1;
+  return 0.5;
+}
+
+/** v12.41 side-profile skull spans (head-local rows 0..18), exported for the audit tests. */
+export const MANAGER_SIDE_SKULL_SPANS: Readonly<Record<ManagerGenderId, readonly RowSpan[]>> = {
+  male: SKULL.male.side,
+  female: SKULL.female.side,
+};
+/** Head-local column of the single side eye's front-most pixel (the outline sits at x 17..18). */
+export const MANAGER_SIDE_EYE_MAX_X = 14;
 
 const HEAD_W = 20;
 const HEAD_H = 19;
@@ -574,15 +620,17 @@ const FACES: Readonly<
   Record<ManagerGenderId, Readonly<Record<FaceView, Readonly<Record<ManagerRigExpression, readonly string[]>>>>>
 > = {
   male: {
+    // v12.41: clear, masculine eyes — a heavy straight brow, a flat 4px upper lid, a white
+    // catchlight and a 2-row pupil (no lash flicks, gloss or blush), so the eyes read at any zoom
     front: {
       default: [
         '....................',
         '....................',
-        '.....BBB....BBB.....',
-        '....B..........B....',
-        '.....LLL....LLL.....',
-        '....LGPI....GPIL....',
-        '.........hN.........',
+        '....BBBB....BBBB....',
+        '....................',
+        '....LLLL....LLLL....',
+        '....wCPw....wCPw....',
+        '.....IP..hN..IP.....',
         '..........N.........',
         '.........nn.........',
         '.......M....M.......',
@@ -594,8 +642,8 @@ const FACES: Readonly<
         '....BBBB....BBBB....',
         '....................',
         '....................',
-        '......L......L......',
-        '.....L.L....L.L.....',
+        '.....LL......LL.....',
+        '....L..L....L..L....',
         '.........hN.........',
         '..........N.........',
         '.........nn.........',
@@ -607,9 +655,9 @@ const FACES: Readonly<
         '....BBBB....BBBB..x.',
         '..................x.',
         '....................',
-        '.....LLL....LLL.....',
-        '.....wPw....wPw.....',
-        '.....www....www.....',
+        '....LLLL....LLLL....',
+        '....wwPw....wPww....',
+        '....wwww....wwww....',
         '.........hN.........',
         '..........N.........',
         '.........nn.........',
@@ -623,8 +671,8 @@ const FACES: Readonly<
         '......BB....BB......',
         '....BB........BB....',
         '....................',
-        '.....LLL....LLL.....',
-        '.....lPl....lPl.....',
+        '....LLLL....LLLL....',
+        '.....lPI....IPl.....',
         '..........N.........',
         '.........nn.........',
         '....................',
@@ -632,62 +680,64 @@ const FACES: Readonly<
         '........M..M........',
       ],
     },
+    // v12.41 true side profile: one clear eye set 3px inside the outline (flat 4px lid, catchlight,
+    // 2-row pupil), a straight brow and a 1px nose tip
     side: {
       default: [
-        '.....................',
-        '.....................',
-        '..........BBB...BBB..',
-        '.........B...........',
-        '.........LLL....LL...',
-        '.........GPI....GP...',
-        '..................N..',
-        '..................N..',
-        '..................nn.',
-        '.............M...M...',
-        '..............MMM....',
-        '.....................',
+        '...................',
+        '...................',
+        '...........BBBB....',
+        '...................',
+        '...........LLLL....',
+        '............wCP....',
+        '.............IP....',
+        '.................N.',
+        '...................',
+        '.............M.....',
+        '..............MMM..',
+        '...................',
       ],
       celebrate: [
-        '.....................',
-        '.........BBBB...BBB..',
-        '.....................',
-        '.....................',
-        '..........L......L...',
-        '.........L.L....L.L..',
-        '..................N..',
-        '..................N..',
-        '..................nn.',
-        '.............MMMMM...',
-        '.............MTTTM...',
-        '..............MOM....',
+        '...................',
+        '...........BBBB....',
+        '...................',
+        '...................',
+        '............LL.....',
+        '...........L..L....',
+        '...................',
+        '.................N.',
+        '...................',
+        '............MMMMM..',
+        '.............MTTM..',
+        '..............MO...',
       ],
       shocked: [
-        '.........BBBB...BBB..',
-        '.....................',
-        '.....................',
-        '.........LLL....LL...',
-        '.........wwP....wP...',
-        '.........www....ww...',
-        '..................N..',
-        '..................N..',
-        '..................nn.',
-        '...............M.....',
-        '..............MOM....',
-        '...............M.....',
+        '...........BBBB....',
+        '...................',
+        '...................',
+        '...........LLLL....',
+        '............wPw....',
+        '.........x..www....',
+        '.........x.........',
+        '.................N.',
+        '...................',
+        '...............M...',
+        '..............MO...',
+        '...............M...',
       ],
       dejected: [
-        '.....................',
-        '.....................',
-        '...........BB....BB..',
-        '.........BB.....B....',
-        '.....................',
-        '.........LLL....LL...',
-        '.........lPl....lP...',
-        '..................N..',
-        '..................nn.',
-        '.....................',
-        '..............MMM....',
-        '.............M...M...',
+        '...................',
+        '...................',
+        '.............BB....',
+        '...........BB......',
+        '...................',
+        '...........LLLL....',
+        '............lPI....',
+        '.................N.',
+        '...................',
+        '...................',
+        '...............MM..',
+        '..............M....',
       ],
     },
   },
@@ -750,62 +800,64 @@ const FACES: Readonly<
         '....................',
       ],
     },
+    // v12.41 true side profile: one bright almond eye (lash flick, catchlight, lower gloss) set
+    // 3px inside the outline, peach blush on the cheek and a soft 1px-lifted smile under the nose
     side: {
       default: [
-        '.....................',
-        '.........BBB.....BB..',
-        '........B............',
-        '.........LLL.....LL..',
-        '........LCPIL...LCP..',
-        '........lIPIl...lIP..',
-        '.........GGG.....GG..',
-        '........KK......K.N..',
-        '..............m...n..',
-        '...............mmm...',
-        '.....................',
-        '.....................',
+        '...................',
+        '............BBB....',
+        '...........B.......',
+        '............LLL....',
+        '...........LCPI....',
+        '...........lIPI....',
+        '............GGG....',
+        '..........KK.....N.',
+        '..............m....',
+        '...............mm..',
+        '...................',
+        '...................',
       ],
       celebrate: [
-        '.........BBB.....BB..',
-        '........B............',
-        '.....................',
-        '.....................',
-        '..........LL.....LL..',
-        '.........L..L...L..L.',
-        '.....................',
-        '........KKK.....K.N..',
-        '..................n..',
-        '..............mTTm...',
-        '...............OO....',
-        '.....................',
+        '............BBB....',
+        '...........B.......',
+        '...................',
+        '...................',
+        '............LL.....',
+        '...........L..L....',
+        '...................',
+        '..........KKK....N.',
+        '.............mTTm..',
+        '..............OO...',
+        '...................',
+        '...................',
       ],
       shocked: [
-        '.........BBB.....BB..',
-        '........B............',
-        '.....................',
-        '........LLLLL....LLL.',
-        '.........wwww....www.',
-        '.........wPIw....wPI.',
-        '.........wwww....www.',
-        '.........KK.....K.N..',
-        '...............mm.n..',
-        '...............OO....',
-        '...............mm....',
-        '.....................',
+        '............BBB....',
+        '...........B.......',
+        '...................',
+        '...........LLLL....',
+        '............www....',
+        '............wPI....',
+        '............www....',
+        '..........KK.....N.',
+        '...............m...',
+        '...............O...',
+        '...............m...',
+        '...................',
       ],
       dejected: [
-        '.....................',
-        '..........BB.....BB..',
-        '........BB......B....',
-        '.....................',
-        '........LLLLL....LLL.',
-        '.........lPIl....lPI.',
-        '..........GG......G..',
-        '.........KK.....K.N..',
-        '..................n..',
-        '...............mm....',
-        '..............m..m...',
-        '.....................',
+        '...................',
+        '.............BB....',
+        '...........BB......',
+        '...................',
+        '...........LLLL....',
+        '............lPI....',
+        '.............GG....',
+        '..........KK.....N.',
+        '...................',
+        '...............mm..',
+        '..............m....',
+        '...................',
       ],
     },
   },
@@ -892,9 +944,12 @@ const TIED_TOPS = [4, 1, -1, -2, -2, -2, -3, -3, -3, -3, -3, -3, -3, -3, -3, -2,
 const FEM_TOPS = [4, 1, -1, -2, -2, -3, -3, -3, -3, -4, -4, -4, -4, -4, -4, -4, -4, -3, -3, -3, -3, -2, -2, -1, 1, 4];
 const FEM_TIGHT = [1, -1, -2, -2, -2, -2, -3, -3, -3, -3, -3, -3, -3, -3, -3, -2, -2, -2, -1, -1, 0, 1];
 
-/** Side (3/4, facing right) domes from x = -2. */
-const SIDE_TOPS_M = [4, 1, -1, -2, -3, -3, -3, -3, -3, -3, -3, -3, -3, -3, -3, -3, -3, -2, -2, -1, 0, 2, 4];
-const SIDE_TOPS_F = [4, 1, -1, -2, -3, -3, -4, -4, -4, -4, -4, -4, -4, -4, -4, -4, -3, -3, -2, -2, -1, 1, 3];
+/**
+ * v12.41 side-profile domes over the compact 16px skull: male from x = 1, female from x = 0. The
+ * back of the hair stays within 1-2px of the skull so the head reads round, never a bulging bun.
+ */
+const SIDE_DOME_M = [5, 2, 0, -1, -2, -2, -3, -3, -3, -3, -3, -3, -2, -2, -1, 0, 2, 4];
+const SIDE_DOME_F = [7, 3, 1, -1, -2, -3, -3, -4, -4, -4, -4, -4, -4, -3, -3, -2, -1, 1, 3];
 
 const RIGHT_TAIL: readonly ColSpan[] = [[20, 13, 24], [21, 12, 27], [22, 12, 28], [23, 13, 27], [24, 16, 25]];
 const LEFT_TAIL: readonly ColSpan[] = [[-5, 16, 25], [-4, 13, 27], [-3, 12, 28], [-2, 12, 27], [-1, 13, 24]];
@@ -912,7 +967,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-2, SIDE_TOPS_M.map((t, i) => t - (i === 8 || i === 11 ? 1 : 0)), [12, 14, 15, 15, 15, 14, 8, 8, 8, 10, 6, 6, 5, 6, 7, 6, 5, 6, 7, 6, 5, 6, 6]),
+          cols: cols(1, SIDE_DOME_M.map((t, i) => t - (i === 7 || i === 10 ? 1 : 0)), [11, 13, 13, 13, 12, 8, 8, 9, 10, 6, 5, 6, 5, 5, 6, 5, 6, 6]),
           texture: 'strands',
         },
       ],
@@ -932,9 +987,9 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-2, SIDE_TOPS_M.map((t, i) => t - (i >= 12 && i <= 16 ? 1 : 0)), [12, 14, 15, 15, 15, 14, 8, 8, 8, 10, 5, 5, 5, 6, 6, 7, 7, 7, 7, 8, 8, 7, 7]),
+          cols: cols(1, SIDE_DOME_M.map((t, i) => t - (i >= 10 && i <= 14 ? 1 : 0)), [11, 13, 13, 13, 12, 8, 8, 9, 10, 4, 4, 5, 5, 6, 6, 7, 7, X]),
           texture: 'strands',
-          marks: [[8, -2, 'd'], [8, -1, 'd'], [9, 0, 'd']],
+          marks: [[9, -2, 'd'], [9, -1, 'd'], [10, 0, 'd']],
         },
       ],
     },
@@ -954,7 +1009,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-2, SIDE_TOPS_M.map((t) => t + 1), [11, 13, 14, 14, 14, 13, 8, 8, 8, 9, 4, 3, 3, 2, 2, 2, 2, 2, 3, 3, 4, 5, 6]),
+          cols: cols(1, SIDE_DOME_M.map((t) => t + 1), [11, 12, 12, 12, 11, 8, 8, 8, 9, 4, 3, 3, 3, 3, 3, 3, 4, X]),
           texture: 'slick',
         },
       ],
@@ -968,7 +1023,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-2, SIDE_TOPS_M.map((t) => t + 2), [10, 12, 13, 13, 13, 12, 8, 8, 8, 9, 5, 4, 4, 4, 4, 4, 4, 4, 4, 4, 4, 5, 6]),
+          cols: cols(1, SIDE_DOME_M.map((t) => t + 2), [10, 12, 12, 12, 11, 8, 8, 8, 9, 4, 4, 4, 4, 4, 4, 4, 5, X]),
           texture: 'crop',
         },
       ],
@@ -980,7 +1035,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
       over: [{ cols: [[-1, 6, 9], [0, 5, 10], [1, 7, 9], [18, 7, 9], [19, 5, 10], [20, 6, 9]], texture: 'crop' }],
     },
     side: {
-      over: [{ cols: [[-1, 7, 11], [0, 6, 13], [1, 6, 13], [2, 7, 13], [3, 7, 12], [4, 7, 10], [7, 7, 10]], texture: 'crop' }],
+      over: [{ cols: [[1, 6, 11], [2, 5, 12], [3, 6, 12], [4, 7, 12], [5, 7, 11], [6, 7, 8], [7, 7, 8], [8, 8, 9]], texture: 'crop' }],
     },
     back: {
       over: [
@@ -991,6 +1046,8 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
       ],
     },
   },
+  // a clean full shave: the bare skull alone (the scalp shine comes from paintSkull)
+  shaved: { front: {}, side: {}, back: {} },
   curly: {
     front: {
       over: [
@@ -1003,7 +1060,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-3, [6, 2, 0, -2, -3, -4, -3, -4, -4, -3, -4, -4, -3, -4, -4, -3, -4, -3, -3, -2, -1, 0, 2, 4], [11, 13, 15, 16, 16, 16, 15, 9, 9, 9, 10, 7, 6, 6, 7, 6, 6, 7, 6, 7, 6, 6, 6, 5]),
+          cols: cols(0, [6, 2, 0, -2, -3, -4, -3, -4, -4, -3, -4, -4, -3, -4, -3, -3, -2, 0, 3], [11, 13, 14, 14, 14, 13, 9, 9, 10, 11, 7, 6, 6, 7, 6, 6, 7, 6, 6]),
           texture: 'curls',
         },
       ],
@@ -1030,11 +1087,12 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-2, [8, 4, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5], [9, 12, 13, 13, 13, 12, 8, 8, 8, 9, 6, 5, 5, 5, 5, 5, 5, 5, 5]),
+          cols: cols(1, [7, 4, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 4], [10, 12, 12, 12, 11, 8, 8, 8, 9, 5, 5, 5, 5, 5, 5, 5, 5]),
           texture: 'crop',
         },
         {
-          cols: cols(-1, [2, -1, -3, -4, -5, -5, -6, -6, -6, -6, -6, -5, -5, -4, -3, -3, -2, -1, 1, 3], [6, 4, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 2, 3, 3, 4, 4]),
+          // a tall jagged fin from the brow to the crown (not a helmet): the shaved dome shows below
+          cols: cols(4, [-1, -3, -2, -5, -3, -6, -4, -6, -4, -6, -3, -4, -1, 0], [1, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, 0, 1, 3]),
           texture: 'strands',
         },
       ],
@@ -1058,12 +1116,12 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
       ],
     },
     side: {
-      behind: [{ cols: cols(-6, [4, 3, 3, 3, 4], [13, 16, 18, 16, 13]), texture: 'straight' }],
+      behind: [{ cols: cols(-1, [7, 6, 7], [15, 19, 17]), texture: 'straight', swayFrom: 10 }],
       over: [
         {
-          cols: cols(-2, SIDE_TOPS_M.map((t) => t + 1), [9, 11, 13, 14, 14, 13, 8, 8, 8, 9, 4, 3, 3, 2, 2, 2, 2, 2, 3, 3, 4, 5, 6]),
+          cols: cols(1, SIDE_DOME_M.map((t) => t + 1), [11, 12, 12, 12, 11, 8, 8, 8, 9, 4, 3, 3, 3, 3, 3, 3, 4, X]),
           texture: 'slick',
-          marks: [[-2, 5, 'r'], [-2, 6, 'q'], [-1, 5, 'q']],
+          marks: [[1, 7, 'r'], [1, 8, 'q'], [0, 8, 'q']],
         },
       ],
     },
@@ -1079,7 +1137,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
       over: [{ cols: [[-1, 5, 9], [0, 4, 10], [1, 5, 9], [18, 5, 9], [19, 4, 10], [20, 5, 9]], texture: 'strands' }],
     },
     side: {
-      over: [{ cols: cols(-1, [5, 4, 4, 4, 5, 5, 6, 6], [12, 13, 14, 13, 12, 8, 8, 10]), texture: 'strands' }],
+      over: [{ cols: cols(1, [5, 4, 4, 4, 5, 5, 6, 6, 6], [11, 13, 13, 13, 12, 8, 8, 9, 10]), texture: 'strands' }],
     },
     back: {
       over: [{ cols: shortBack(BUZZ_TOPS.map((t) => t + 2), -1, 14), texture: 'strands' }],
@@ -1099,7 +1157,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-3, [5, ...SIDE_TOPS_F], [14, 16, 17, 18, 18, 18, 18, 18, 17, 16, 15, 7, 6, 6, 5, 6, 6, 5, 6, 6, 5, 6, 6, 6]),
+          cols: cols(0, SIDE_DOME_F, [13, 15, 16, 17, 17, 17, 17, 16, 15, 13, 8, 6, 6, 5, 6, 6, 5, 6, 6]),
           texture: 'straight',
           ring: true,
         },
@@ -1131,17 +1189,17 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       behind: [
         {
-          cols: [[-1, -1, 2], [-2, -2, 6], [-3, -1, 12], [-4, 1, 17], [-5, 4, 19], [-6, 8, 18]],
+          cols: [[0, -1, 4], [-1, 0, 10], [-2, 2, 15], [-2, 6, 18], [-1, 10, 19]],
           texture: 'straight',
           swayFrom: 4,
+          marks: [[0, 0, 'r'], [0, 1, 'q'], [-1, 1, 'r']],
         },
       ],
       over: [
         {
-          cols: cols(-2, SIDE_TOPS_F, [8, 11, 12, 12, 11, 10, 8, 8, 8, 9, 6, 5, 5, 4, 4, 4, 4, 4, 5, 5, 6, 6, 6]),
+          cols: cols(1, SIDE_DOME_F.slice(1), [11, 12, 12, 12, 11, 8, 8, 8, 9, 6, 5, 5, 5, 5, 5, 5, 6, 6]),
           texture: 'straight',
           ring: true,
-          marks: [[-1, -2, 'r'], [-1, -1, 'q'], [0, -2, 'r']],
         },
       ],
     },
@@ -1177,10 +1235,9 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
       ],
     },
     side: {
-      behind: [{ cols: cols(-6, [6, 3, 1, 0, 0, 0, 0], [24, 28, 30, 31, 30, 28, 22]), texture: 'wave', swayFrom: 12 }],
       over: [
         {
-          cols: cols(-3, [5, ...SIDE_TOPS_F], [16, 19, 22, 24, 25, 26, 26, 25, 22, 12, 10, 7, 6, 5, 6, 6, 7, 7, 7, 8, 8, 8, 9, 9]),
+          cols: cols(0, SIDE_DOME_F, [20, 24, 26, 26, 25, 23, 20, 16, 13, 12, 9, 6, 5, 6, 6, 7, 7, 7, 8]),
           texture: 'wave',
           ring: true,
           swayFrom: 12,
@@ -1211,10 +1268,10 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
       ],
     },
     side: {
-      behind: [{ cols: cols(-3, [-3, -4, -5, -5, -5, -4], [0, 1, 1, 1, 0, -1]), texture: 'bun', marks: [[0, -5, 'g'], [1, -6, 'g'], [1, -5, 'G']] }],
+      behind: [{ cols: cols(-1, [-1, -3, -4, -4, -3, -1], [2, 2, 3, 3, 2, 1]), texture: 'bun', marks: [[0, -3, 'g'], [1, -4, 'g'], [1, -3, 'G']] }],
       over: [
         {
-          cols: [...cols(-2, SIDE_TOPS_F.map((t) => t + 1), [8, 10, 12, 12, 11, 10, 8, 8, 8, 10, 6, 5, 4, 4, 3, 3, 3, 4, 5, 6, 7, 7, 6]), [7, 10, 15]],
+          cols: cols(1, SIDE_DOME_F.slice(1).map((t) => t + 1), [10, 12, 12, 11, 10, 8, 8, 8, 11, 6, 5, 4, 4, 3, 3, 4, 5, X]),
           texture: 'straight',
           ring: true,
         },
@@ -1240,7 +1297,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-2, SIDE_TOPS_F, [9, 12, 13, 13, 12, 11, 8, 8, 8, 10, 6, 5, 5, 6, 6, 5, 6, 7, 7, 7, 8, 8, 7]),
+          cols: cols(1, SIDE_DOME_F.slice(1), [11, 12, 12, 12, 11, 8, 8, 9, 10, 6, 5, 5, 6, 6, 5, 6, 7, 7]),
           texture: 'strands',
           ring: true,
         },
@@ -1267,15 +1324,15 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-2, SIDE_TOPS_F, [9, 12, 13, 13, 12, 11, 8, 8, 8, 10, 6, 6, 6, 5, 5, 6, 6, 6, 6, 6, 6, 6, 6]),
+          cols: cols(1, SIDE_DOME_F.slice(1), [11, 12, 12, 12, 11, 8, 8, 8, 9, 6, 6, 6, 5, 5, 6, 6, 6, 6]),
           texture: 'straight',
           ring: true,
         },
         {
-          cols: [[0, 13, 24], [1, 12, 27], [2, 12, 28], [3, 13, 27], [4, 15, 24]],
+          cols: [[3, 12, 23], [4, 11, 26], [5, 11, 27], [6, 12, 26], [7, 14, 22]],
           texture: 'straight',
           swayFrom: 15,
-          marks: [[1, 12, 'r'], [2, 12, 'r'], [3, 13, 'q'], [0, 13, 'q']],
+          marks: [[4, 11, 'r'], [5, 11, 'r'], [6, 12, 'q'], [3, 12, 'q']],
         },
       ],
     },
@@ -1312,14 +1369,13 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
       ],
     },
     side: {
-      behind: [{ cols: cols(-5, [4, 1, 0, 0, 0, 0], [26, 29, 31, 31, 30, 26]), texture: 'straight', swayFrom: 12 }],
       over: [
         {
-          cols: cols(-3, [5, ...SIDE_TOPS_F], [14, 18, 22, 24, 25, 25, 24, 22, 18, 12, 10, 7, 6, 5, 7, 6, 5, 7, 6, 7, 6, 7, 7, 7]),
+          cols: cols(0, SIDE_DOME_F, [19, 23, 25, 25, 24, 22, 19, 15, 13, 12, 9, 6, 5, 7, 6, 5, 7, 6, 7]),
           texture: 'straight',
           ring: true,
           swayFrom: 12,
-          marks: [[0, -2, 'r'], [1, -3, 'r'], [0, -1, 'q'], [1, -2, 'q']],
+          marks: [[2, -1, 'r'], [3, -2, 'r'], [2, 0, 'q'], [3, -1, 'q']],
         },
       ],
     },
@@ -1357,15 +1413,15 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     side: {
       over: [
         {
-          cols: cols(-2, SIDE_TOPS_F, [9, 12, 14, 15, 15, 14, 13, 12, 8, 9, 6, 5, 5, 4, 4, 3, 3, 4, 5, 6, 7, 7, 6]),
+          cols: cols(1, SIDE_DOME_F.slice(1), [11, 13, 14, 14, 13, 11, 9, 9, 9, 6, 5, 5, 4, 4, 4, 5, 6, 6]),
           texture: 'straight',
           ring: true,
         },
         {
-          cols: [[4, 14, 24], [5, 14, 28], [6, 15, 30], [7, 16, 30], [8, 20, 29]],
+          cols: [[4, 13, 22], [5, 13, 26], [6, 14, 28], [7, 15, 28], [8, 19, 27]],
           texture: 'braid',
           swayFrom: 20,
-          marks: [[6, 31, 'r'], [7, 31, 'q']],
+          marks: [[6, 29, 'r'], [7, 29, 'q']],
         },
       ],
     },
@@ -1458,6 +1514,74 @@ function textureLetter(tex: HairTexture | undefined, lx: number, ly: number): st
     default:
       return null;
   }
+}
+
+const sideHairLayerCache = new WeakMap<HairLayerDef, HairLayerDef>();
+
+/** Side-view hair layer reshaped over the round occiput (see `sideOcciputSwell`). */
+function roundSideHairLayer(layer: HairLayerDef, behind: boolean): HairLayerDef {
+  const cached = sideHairLayerCache.get(layer);
+  if (cached) return cached;
+  let out: HairLayerDef;
+  if (behind) {
+    const d = SIDE_OCCIPUT_BEHIND_SHIFT;
+    out = {
+      ...layer,
+      cols: layer.cols.map(([x, t, btm]) => [x - d, t, btm] as const),
+      ...(layer.marks ? { marks: layer.marks.map(([x, y, l]) => [x - d, y, l] as const) } : {}),
+    };
+  } else {
+    const P = SIDE_OCCIPUT_PIVOT;
+    const src = new Set<number>();
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minY = Infinity;
+    let maxY = -Infinity;
+    const key = (x: number, y: number) => (y + 64) * 256 + (x + 64);
+    for (const [x, t, btm] of layer.cols) {
+      for (let y = t; y <= btm; y += 1) src.add(key(x, y));
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minY = Math.min(minY, t);
+      maxY = Math.max(maxY, btm);
+    }
+    // a layer whose back edge runs well below the ear is long hair falling down the back
+    let longFall = false;
+    for (const [x, , btm] of layer.cols) {
+      if (x <= 2 && btm >= 14) longFall = true;
+    }
+    const reach = P - 1;
+    const colRuns = new Map<number, number[]>();
+    for (let y = minY; y <= maxY; y += 1) {
+      const k = reach / (reach + sideOcciputSwell(y, longFall));
+      for (let x = Math.floor(minX) - 3; x <= maxX; x += 1) {
+        const sx = x >= P ? x : Math.round(P - (P - x) * k);
+        if (!src.has(key(sx, y))) continue;
+        const ys = colRuns.get(x) ?? [];
+        ys.push(y);
+        colRuns.set(x, ys);
+      }
+    }
+    const cols: ColSpan[] = [];
+    for (const [x, ys] of [...colRuns.entries()].sort((a, c) => a[0] - c[0])) {
+      let start = ys[0];
+      for (let i = 1; i <= ys.length; i += 1) {
+        if (i === ys.length || ys[i] !== ys[i - 1] + 1) {
+          cols.push([x, start, ys[i - 1]]);
+          if (i < ys.length) start = ys[i];
+        }
+      }
+    }
+    const moveX = (x: number, y: number) =>
+      x >= P ? x : Math.round(P - (P - x) * ((reach + sideOcciputSwell(y, longFall)) / reach));
+    out = {
+      ...layer,
+      cols,
+      ...(layer.marks ? { marks: layer.marks.map(([x, y, l]) => [moveX(x, y), y, l] as const) } : {}),
+    };
+  }
+  sideHairLayerCache.set(layer, out);
+  return out;
 }
 
 function paintHairLayer(
@@ -1574,7 +1698,8 @@ function faceLetterColor(look: Look, l: string): string | null {
     case 'G':
       return look.irisHi;
     case 'C':
-      return '#ffffff';
+      // male catchlights stay a crisp cool off-white: clear, without the female gloss sparkle
+      return female ? '#ffffff' : '#f1f4f8';
     case 'N':
       return look.skin.sh;
     case 'n':
@@ -1607,21 +1732,34 @@ function faceLetterColor(look: Look, l: string): string | null {
 
 function paintSkull(b: Buf, look: Look, view: ManagerRigView, hx: number, hy: number): void {
   const spans = SKULL[look.gender][view === 'side' ? 'side' : 'front'];
+  const last = spans.length - 1;
+  // a bare shaved scalp shows the skull itself, so its back gets a fuller, rounder occiput
+  const back = view === 'side' && look.hairStyle === 'shaved' ? SHAVED_SIDE_BACK : null;
   for (let r = 0; r < spans.length; r += 1) {
-    const [a, c] = spans[r];
+    const [a0, c] = spans[r];
+    const a = back ? Math.min(a0, back[r] ?? a0) : a0;
     for (let x = a; x <= c; x += 1) {
       let tone = look.skin.base;
-      if (x === c) tone = look.skin.sh;
-      else if (r >= 12 && x === c - 1 && view !== 'side') tone = look.skin.sh;
-      else if (x === a && r >= 3 && r <= 12) tone = look.skin.hi;
-      if (r === spans.length - 1) tone = x === c ? look.skin.deep : look.skin.sh;
-      if (view === 'side' && r === 12 && x === c) tone = look.skin.base;
+      if (view === 'side') {
+        // profile: the lit face edge stays clean (no dark rim on the nose / lips), the jaw line and
+        // the underside of the chin carry the shadow that separates the head from the neck
+        if (x === a && r >= 3 && r <= 10) tone = look.skin.hi;
+        else if (x === a && r >= 13) tone = look.skin.sh;
+        else if (back && x <= a + 1 && r >= 11) tone = look.skin.sh;
+        else if (x === c && (r <= 4 || r >= 16)) tone = look.skin.sh;
+        if (r === last) tone = x === c ? look.skin.deep : look.skin.sh;
+      } else {
+        if (x === c) tone = look.skin.sh;
+        else if (r >= 12 && x === c - 1) tone = look.skin.sh;
+        else if (x === a && r >= 3 && r <= 12) tone = look.skin.hi;
+        if (r === last) tone = x === c ? look.skin.deep : look.skin.sh;
+      }
       b.set(hx + x, hy + r, tone, K_SKIN);
     }
   }
-  if (look.hairStyle === 'bald') {
+  if (look.hairStyle === 'bald' || look.hairStyle === 'shaved') {
     const glow = mixManagerHex(look.skin.hi, '#ffffff', 0.55);
-    const ox = view === 'side' ? 3 : 0;
+    const ox = view === 'side' ? 4 : 0;
     b.span(hy + 1, hx + 4 + ox, hx + 6 + ox, look.skin.hi, K_SKIN);
     b.span(hy + 2, hx + 3 + ox, hx + 4 + ox, look.skin.hi, K_SKIN);
     b.set(hx + 5 + ox, hy + 1, glow, K_SKIN);
@@ -1631,13 +1769,14 @@ function paintSkull(b: Buf, look: Look, view: ManagerRigView, hx: number, hy: nu
 function paintEars(b: Buf, look: Look, view: ManagerRigView, hx: number, hy: number): void {
   const s = look.skin;
   if (view === 'side') {
-    b.set(hx + 5, hy + 9, s.sh, K_SKIN);
+    // a small C-shaped ear just behind the skull's centre line (head-local x 6..7, rows 9..12)
     b.set(hx + 6, hy + 9, s.sh, K_SKIN);
-    b.set(hx + 5, hy + 10, s.sh, K_SKIN);
-    b.set(hx + 6, hy + 10, s.deep, K_SKIN);
-    b.set(hx + 5, hy + 11, s.sh, K_SKIN);
-    b.set(hx + 6, hy + 11, s.hi, K_SKIN);
-    b.set(hx + 6, hy + 12, s.sh, K_SKIN);
+    b.set(hx + 7, hy + 9, s.sh, K_SKIN);
+    b.set(hx + 6, hy + 10, s.sh, K_SKIN);
+    b.set(hx + 7, hy + 10, s.deep, K_SKIN);
+    b.set(hx + 6, hy + 11, s.sh, K_SKIN);
+    b.set(hx + 7, hy + 11, s.hi, K_SKIN);
+    b.set(hx + 7, hy + 12, s.sh, K_SKIN);
     return;
   }
   const left = [s.base, s.sh, s.sh, s.base];
@@ -1667,11 +1806,12 @@ function applyFaceAccent(rows: string[], accent: ManagerRigFaceAccent, look: Loo
         put(x0 + 1, 11, 'Z');
       }
     } else {
-      for (let y = 9; y <= 12; y += 1) clearRow(y, 8, 19);
-      for (let x = 8; x <= 19; x += 1) put(x, 10, 'Y');
-      for (let x = 9; x <= 12; x += 1) put(x, 11, 'Y');
-      for (let x = 16; x <= 18; x += 1) put(x, 11, 'Y');
-      put(10, 11, 'Z');
+      // one lens over the single profile eye, the temple arm running back to the ear
+      for (let y = 9; y <= 12; y += 1) clearRow(y, 10, 15);
+      for (let x = 8; x <= 15; x += 1) put(x, 10, 'Y');
+      for (let x = 11; x <= 15; x += 1) put(x, 11, 'Y');
+      for (let x = 12; x <= 14; x += 1) put(x, 12, 'Y');
+      put(12, 11, 'Z');
     }
   } else if (accent === 'glare') {
     // a fierce glare keeps a set, level mouth instead of the default warm smile
@@ -1681,12 +1821,33 @@ function applyFaceAccent(rows: string[], accent: ManagerRigFaceAccent, look: Loo
       const r = y - FACE_TOP;
       rows[r] = rows[r].replace(/[mM]/g, '.');
     }
-    const [m0, m1] = view === 'front' ? (female ? [9, 10] : [8, 11]) : female ? [15, 16] : [14, 16];
+    const [m0, m1] = view === 'front' ? (female ? [9, 10] : [8, 11]) : [14, 16];
     for (let x = m0; x <= m1; x += 1) put(x, mouthY, female ? 'm' : 'M');
     if (!female) {
-      // level lids under the angled brows (the warm arched lid would read as squinting)
-      rows[10 - FACE_TOP] = view === 'front' ? '....LLLL....LLLL....' : '.........LLL....LL...';
-      rows[11 - FACE_TOP] = view === 'front' ? '.....wPI....IPw.....' : '.........wIP....IP...';
+      // level, wide-open lids under the angled brows (an arched lid would read as squinting)
+      const eyes: readonly (readonly [number, number, string])[] =
+        view === 'front'
+          ? [
+              [4, 10, 'L'], [5, 10, 'L'], [6, 10, 'L'], [7, 10, 'L'],
+              [12, 10, 'L'], [13, 10, 'L'], [14, 10, 'L'], [15, 10, 'L'],
+              [4, 11, 'w'], [5, 11, 'C'], [6, 11, 'P'], [7, 11, 'w'],
+              [12, 11, 'w'], [13, 11, 'C'], [14, 11, 'P'], [15, 11, 'w'],
+              [5, 12, 'I'], [6, 12, 'P'], [13, 12, 'I'], [14, 12, 'P'],
+            ]
+          : [
+              [11, 10, 'L'], [12, 10, 'L'], [13, 10, 'L'], [14, 10, 'L'],
+              [12, 11, 'w'], [13, 11, 'C'], [14, 11, 'P'],
+              [13, 12, 'I'], [14, 12, 'P'],
+            ];
+      for (let y = 10; y <= 12; y += 1) {
+        if (view === 'front') {
+          clearRow(y, 3, 8);
+          clearRow(y, 11, 16);
+        } else {
+          clearRow(y, 10, 15);
+        }
+      }
+      for (const [x, y, l] of eyes) put(x, y, l);
     }
     if (view === 'front') {
       for (let y = 7; y <= 9; y += 1) clearRow(y, 2, 17);
@@ -1699,13 +1860,12 @@ function applyFaceAccent(rows: string[], accent: ManagerRigFaceAccent, look: Loo
       put(14, 8, 'B');
       put(15, 8, 'B');
     } else {
-      for (let y = 7; y <= 9; y += 1) clearRow(y, 8, 19);
-      put(9, 8, 'B');
-      put(10, 8, 'B');
-      put(11, 9, 'B');
-      put(12, 9, 'B');
-      put(16, 9, 'B');
-      put(17, 8, 'B');
+      // one brow angled down toward the nose
+      for (let y = 7; y <= 9; y += 1) clearRow(y, 10, 16);
+      put(11, 8, 'B');
+      put(12, 8, 'B');
+      put(13, 9, 'B');
+      put(14, 9, 'B');
     }
   } else if (accent === 'wink' && view === 'front') {
     const female = look.gender === 'female';
@@ -1714,14 +1874,17 @@ function applyFaceAccent(rows: string[], accent: ManagerRigFaceAccent, look: Loo
       put(3, 10, 'L');
       for (let x = 4; x <= 7; x += 1) put(x, 11, 'L');
     } else {
-      put(5, 10, 'L');
+      // a firm closed lid with a little lift at the outer corner
+      put(4, 11, 'L');
+      put(5, 11, 'L');
       put(6, 11, 'L');
       put(7, 11, 'L');
+      put(4, 10, 'L');
     }
   } else if (accent === 'tears') {
     const female = look.gender === 'female';
-    const xs = view === 'front' ? (female ? [5, 14] : [6, 13]) : [10];
-    const y0 = female ? 13 : 12;
+    const xs = view === 'front' ? (female ? [5, 14] : [6, 13]) : [13];
+    const y0 = 13;
     for (const x of xs) {
       put(x, y0, 't');
       put(x, y0 + 1, 't');
@@ -1773,8 +1936,11 @@ function paintCap(b: Buf, look: Look, view: ManagerRigView, hx: number, hy: numb
   const trim = look.trim.base;
   const visor = mixManagerHex(k.sh, '#0b0d14', 0.35);
   const m = new Mask();
-  // crown dome rows -4..3
-  const dome: readonly RowSpan[] = [[5, 14], [3, 16], [1, 18], [0, 19], [-1, 20], [-1, 20], [-1, 20], [-1, 20]];
+  // crown dome rows -4..3 (the side dome follows the round occiput)
+  const dome: readonly RowSpan[] =
+    view === 'side'
+      ? [[5, 13], [2, 15], [0, 16], [-1, 17], [-1, 18], [-2, 18], [-2, 18], [-2, 18]]
+      : [[5, 14], [3, 16], [1, 18], [0, 19], [-1, 20], [-1, 20], [-1, 20], [-1, 20]];
   for (let i = 0; i < dome.length; i += 1) m.span(hy - 4 + i, hx + dome[i][0], hx + dome[i][1]);
   paintMask(b, m, k, K_ACC, { hiCols: 2, shCols: 2, hiTop: true });
   const seam = mixManagerHex(k.sh, k.base, 0.4);
@@ -1796,14 +1962,14 @@ function paintCap(b: Buf, look: Look, view: ManagerRigView, hx: number, hy: numb
     b.set(hx - 1, hy + 4, k.base, K_ACC);
     b.set(hx + 20, hy + 5, mixManagerHex(visor, '#000000', 0.35), K_ACC);
   } else if (view === 'side') {
-    for (let y = -3; y <= 3; y += 1) b.set(hx + 9 + (y < -1 ? 0 : 1), hy + y, seam, K_ACC);
+    for (let y = -3; y <= 3; y += 1) b.set(hx + 8 + (y < -1 ? 0 : 1), hy + y, seam, K_ACC);
     b.span(hy - 5, hx + 8, hx + 9, trim, K_ACC);
-    b.span(hy - 1, hx + 13, hx + 16, trim, K_ACC);
-    b.span(hy, hx + 13, hx + 16, trim, K_ACC);
+    b.span(hy - 1, hx + 12, hx + 15, trim, K_ACC);
+    b.span(hy, hx + 12, hx + 15, trim, K_ACC);
     // brim juts forward to the right
-    b.span(hy + 4, hx + 6, hx + 25, k.hi, K_ACC);
-    b.span(hy + 5, hx + 8, hx + 26, visor, K_ACC);
-    b.span(hy + 6, hx + 14, hx + 25, mixManagerHex(visor, '#000000', 0.35), K_ACC);
+    b.span(hy + 4, hx + 8, hx + 22, k.hi, K_ACC);
+    b.span(hy + 5, hx + 10, hx + 23, visor, K_ACC);
+    b.span(hy + 6, hx + 15, hx + 22, mixManagerHex(visor, '#000000', 0.35), K_ACC);
   } else {
     for (let y = -3; y <= 3; y += 1) b.set(hx + 9 + (y < 0 ? 0 : 1), hy + y, seam, K_ACC);
     b.span(hy - 5, hx + 9, hx + 10, trim, K_ACC);
@@ -1817,7 +1983,7 @@ function paintCap(b: Buf, look: Look, view: ManagerRigView, hx: number, hy: numb
 function paintEarrings(b: Buf, view: ManagerRigView, hx: number, hy: number): void {
   const gold = '#f5c542';
   const goldSh = '#b8862a';
-  const xs = view === 'side' ? [hx + 6] : [hx - 1, hx + HEAD_W];
+  const xs = view === 'side' ? [hx + 7] : [hx - 1, hx + HEAD_W];
   for (const x of xs) {
     b.set(x, hy + 13, gold, K_ACC);
     b.set(x, hy + 14, goldSh, K_ACC);
@@ -1839,7 +2005,9 @@ function paintHead(
   if (!def.coversEars) paintEars(b, look, view, hx, hy);
   if (view !== 'back') paintFace(b, look, view, hx, hy, expr, accent);
   const vdef = def[view];
-  for (const layer of vdef.over ?? []) paintHairLayer(b, look, layer, hx, hy, sway);
+  for (const layer of vdef.over ?? []) {
+    paintHairLayer(b, look, view === 'side' ? roundSideHairLayer(layer, false) : layer, hx, hy, sway);
+  }
   if (look.hairStyle === 'cap') paintCap(b, look, view, hx, hy);
   if (view !== 'back') castFringeShadow(b, look, hx, hy);
   if (look.gender === 'female') paintEarrings(b, view, hx, hy);
@@ -3021,7 +3189,9 @@ function paintSide(
       b.set(x, y, y <= chin + 1 ? look.skin.sh : x === nx0 ? look.skin.sh : look.skin.base, K_BODY_SKIN);
     }
   }
-  for (const layer of HAIR_DEFS[look.hairStyle].side.behind ?? []) paintHairLayer(b, look, layer, hx, hy, sway);
+  for (const layer of HAIR_DEFS[look.hairStyle].side.behind ?? []) {
+    paintHairLayer(b, look, roundSideHairLayer(layer, true), hx, hy, sway);
+  }
   paintHead(b, look, 'side', hx, hy, expr, accent, sway);
 
   // near arm in front of the body

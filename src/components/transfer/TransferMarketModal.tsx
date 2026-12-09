@@ -447,6 +447,7 @@ function TransferMarketModalInner({
   const quickChemEval = useMemo(
     () =>
       createQuickChemEvaluator({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: state.starters,
         tactic: activeTactic,
@@ -456,6 +457,7 @@ function TransferMarketModalInner({
         adaptationMatches,
       }),
     [
+      state.userClub.name,
       state.formation,
       state.starters,
       activeTactic,
@@ -675,6 +677,7 @@ function TransferMarketModalInner({
   const activeExplorePreview = useMemo(() => {
     if (!activeExploreRow) return null;
     return simulateTransferSquadPreview({
+      userClubName: state.userClub.name,
       candidate: activeExploreRow.player,
       formation: state.formation,
       starters: state.starters,
@@ -687,6 +690,7 @@ function TransferMarketModalInner({
       replaceSlot: customPreviewSlot,
     });
   }, [
+    state.userClub.name,
     activeExploreRow,
     state.formation,
     state.starters,
@@ -1056,6 +1060,7 @@ function TransferMarketModalInner({
   const activeFeaturedPreview = useMemo(() => {
     if (!activeFeaturedCandidate) return null;
     return simulateTransferSquadPreview({
+      userClubName: state.userClub.name,
       candidate: activeFeaturedCandidate.player,
       formation: state.formation,
       starters: state.starters,
@@ -1068,6 +1073,7 @@ function TransferMarketModalInner({
       replaceSlot: featuredCustomSlot,
     });
   }, [
+    state.userClub.name,
     activeFeaturedCandidate,
     state.formation,
     state.starters,

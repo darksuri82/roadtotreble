@@ -404,7 +404,7 @@ export function DynastyArchiveDetailView({
         tac,
         data.managerTraitId,
         data.managerRating,
-        { staffCoachId: coachId },
+        { userClubName: data.clubProfile.name, staffCoachId: coachId },
       );
       return {
         starters: reconstructed.starters,
@@ -425,6 +425,7 @@ export function DynastyArchiveDetailView({
         data.defaultTactic,
         data.managerTraitId,
         data.managerRating,
+        { userClubName: data.clubProfile.name },
       );
       return {
         starters: data.finalStarters,

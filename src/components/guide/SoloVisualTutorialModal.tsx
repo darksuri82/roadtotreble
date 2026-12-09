@@ -399,6 +399,33 @@ function Step4Visual() {
           </div>
         </div>
       </div>
+
+      {/* v12.41.0: 개별 역할 상성 카운터 미니 카드 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">📖 역할·상성 가이드</span>
+          <span className="hud-chip border-violet-400/40 bg-violet-500/12 text-violet-200 whitespace-nowrap">
+            GK 포함 14종
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 text-[9.5px] font-extrabold">
+          <div className="flex items-center gap-1 rounded bg-raised px-1.5 py-1">
+            <span className="rounded border border-emerald-400/50 bg-emerald-950/90 px-1 text-emerald-200">커버CB</span>
+            <span className="text-emerald-300">▶</span>
+            <span className="rounded border border-amber-400/50 bg-amber-950/90 px-1 text-amber-200">배후ST</span>
+          </div>
+          <div className="flex items-center gap-1 rounded bg-raised px-1.5 py-1">
+            <span className="rounded border border-sky-400/50 bg-sky-950/90 px-1 text-sky-200">앵커</span>
+            <span className="text-emerald-300">▶</span>
+            <span className="rounded border border-sky-400/50 bg-sky-950/90 px-1 text-sky-200">프리10</span>
+          </div>
+          <div className="flex items-center gap-1 rounded bg-raised px-1.5 py-1">
+            <span className="rounded border border-violet-400/50 bg-violet-950/90 px-1 text-violet-200">스위퍼</span>
+            <span className="text-emerald-300">▶</span>
+            <span className="rounded border border-amber-400/50 bg-amber-950/90 px-1 text-amber-200">배후ST</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -614,6 +641,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 10종 포메이션·5대 전술을 한 번만 변주해도 즉시 완화됩니다.`,
       '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다.',
+      '상대 감독도 개별 역할·중심축을 씁니다. 선수 중심 전술의 📖 역할·상성 가이드에서 카운터 역할을 고르고, 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽는다는 점을 기억하세요.',
     ],
     visual: <Step4Visual />,
   },

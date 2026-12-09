@@ -152,6 +152,7 @@ export function FreeAgentMarketModal({
   const quickChemEval = useMemo(
     () =>
       createQuickChemEvaluator({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: state.starters,
         tactic: activeTactic,
@@ -161,6 +162,7 @@ export function FreeAgentMarketModal({
         adaptationMatches,
       }),
     [
+      state.userClub.name,
       state.formation,
       state.starters,
       activeTactic,
@@ -359,6 +361,7 @@ export function FreeAgentMarketModal({
   const activePreview = useMemo(() => {
     if (!activeListing) return null;
     return simulateTransferSquadPreview({
+      userClubName: state.userClub.name,
       candidate: activeListing.player,
       formation: state.formation,
       starters: state.starters,
@@ -371,6 +374,7 @@ export function FreeAgentMarketModal({
       replaceSlot: customPreviewSlot,
     });
   }, [
+    state.userClub.name,
     activeListing,
     state.formation,
     state.starters,

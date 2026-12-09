@@ -5,6 +5,7 @@ import {
   ChevronDown,
   ChevronUp,
   Columns2,
+  Crosshair,
   Eye,
   Swords,
   UserCog,
@@ -19,6 +20,12 @@ import {
   evaluateManagerTeamEffect,
   MANAGER_TRAITS,
 } from '../../data/managerTraits';
+import {
+  buildAiPlayerTacticsConfig,
+  evaluateFocalPointStreakRead,
+  resolveAiAceMark,
+  TURNING_POINT_MIN_DELTA,
+} from '../../engine/aiPlayerTacticsEngine';
 import {
   applySlotSynergiesToStarters,
   calculateTeamRatings,
@@ -66,6 +73,7 @@ import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 import {
   buildMatchupFacingDetail,
   getGradeBadgeClasses,
+  ROLE_CHIP_SHORT_LABELS,
 } from '../tactics/playerTacticsUiMeta';
 import {
   OpponentPitchView,
@@ -384,6 +392,58 @@ export function MatchDayTacticsRoom({
 
   const effectiveRoleFamiliarity = isolateFromGameContext ? null : roleFamiliarity;
 
+  // v12.41.0: the opposing manager's own role plan (the same deterministic plan the match fields)
+  const oppRolePlan = useMemo(() => {
+    if (blindOpponentStatus || isolateFromGameContext) return null;
+    const xi = opponentRoster.slice(0, 11);
+    if (xi.length < 11) return null;
+    return buildAiPlayerTacticsConfig({
+      starters: xi,
+      formation: opponent.formation,
+      tactic: opponent.defaultTactic,
+      managerOvr: oppManager.ovr,
+      managerTraitId: oppManager.traitId ?? null,
+    });
+  }, [
+    blindOpponentStatus,
+    isolateFromGameContext,
+    opponentRoster,
+    opponent.formation,
+    opponent.defaultTactic,
+    oppManager,
+  ]);
+
+  const focalStreakRead = useMemo(() => {
+    if (!oppRolePlan || !effectivePlayerTactics?.focalPoint) return null;
+    return evaluateFocalPointStreakRead({
+      history: tacticalHistory,
+      focalPlayerId: effectivePlayerTactics.focalPoint.playerId,
+      opponentManagerOvr: oppManager.ovr,
+    });
+  }, [oppRolePlan, effectivePlayerTactics, tacticalHistory, oppManager]);
+
+  const oppAceMark = useMemo(() => {
+    if (!oppRolePlan || !effectivePlayerTactics) return null;
+    return resolveAiAceMark({
+      managerOvr: oppManager.ovr,
+      userPlayerTactics: effectivePlayerTactics,
+      userStarters: filledStarters,
+    });
+  }, [oppRolePlan, effectivePlayerTactics, filledStarters, oppManager]);
+
+  const oppPlanInput = useMemo(
+    () =>
+      oppRolePlan
+        ? {
+            playerTactics: oppRolePlan.config,
+            roleFamiliarity: oppRolePlan.roleFamiliarity,
+            roleImpactScale: oppRolePlan.roleImpactScale,
+          }
+        : {},
+    [oppRolePlan],
+  );
+  const focalReadCutPct = focalStreakRead?.cutPct ?? 0;
+
   const unifiedMatchup = useMemo(
     () =>
       evaluateUnifiedTacticalMatchup(
@@ -395,6 +455,7 @@ export function MatchDayTacticsRoom({
           managerOvr: 86,
           playerTactics: effectivePlayerTactics,
           roleFamiliarity: effectiveRoleFamiliarity,
+          focalReadCutPct,
         },
         {
           starters: opponentRoster.slice(0, 11),
@@ -402,6 +463,7 @@ export function MatchDayTacticsRoom({
           tactic: opponent.defaultTactic,
           managerTraitId: oppManager.traitId,
           managerOvr: oppManager.ovr,
+          ...oppPlanInput,
         },
       ),
     [
@@ -411,10 +473,12 @@ export function MatchDayTacticsRoom({
       managerTraitId,
       effectivePlayerTactics,
       effectiveRoleFamiliarity,
+      focalReadCutPct,
       opponentRoster,
       opponent.formation,
       opponent.defaultTactic,
       oppManager,
+      oppPlanInput,
     ],
   );
 
@@ -429,6 +493,7 @@ export function MatchDayTacticsRoom({
         managerOvr: 86,
         playerTactics: effectivePlayerTactics,
         roleFamiliarity: effectiveRoleFamiliarity,
+        focalReadCutPct,
       },
       {
         starters: opponentRoster.slice(0, 11),
@@ -436,12 +501,15 @@ export function MatchDayTacticsRoom({
         tactic: opponent.defaultTactic,
         managerTraitId: oppManager.traitId,
         managerOvr: oppManager.ovr,
+        ...oppPlanInput,
       },
     );
   }, [
     blindOpponentStatus,
     effectivePlayerTactics,
     effectiveRoleFamiliarity,
+    focalReadCutPct,
+    oppPlanInput,
     synergyStarters,
     formation,
     activeTactic,
@@ -492,6 +560,7 @@ export function MatchDayTacticsRoom({
           tactic: opponent.defaultTactic,
           managerTraitId: oppManager.traitId,
           managerOvr: oppManager.ovr,
+          ...oppPlanInput,
         },
       );
       const upCount = m.zones.filter((z) => z.status === 'up').length;
@@ -516,6 +585,7 @@ export function MatchDayTacticsRoom({
     opponent.formation,
     opponent.defaultTactic,
     oppManager,
+    oppPlanInput,
     managerPreferredTactic,
   ]);
 
@@ -923,7 +993,7 @@ export function MatchDayTacticsRoom({
           <UnifiedTacticsStrip matchup={unifiedMatchup} />
         )}
 
-        {/* Compact AI Pre-Match Tactical Exposure & Hired Staff Coach Strip */}
+        {/* Compact Opposing-Manager Pre-Match Tactical Exposure & Hired Staff Coach Strip */}
         {(tacticalExposure || staffCoachId) && !blindOpponentStatus && (
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border border-line px-2.5 py-1.5 text-[10.5px]">
@@ -1282,6 +1352,103 @@ export function MatchDayTacticsRoom({
                 </div>
               </div>
             )}
+
+          {/* v12.41.0: opposing manager's expected roles, counter risks, focal read, ace mark */}
+          {!blindOpponentStatus && oppRolePlan && (() => {
+            const oppById = new Map(opponentRoster.map((p) => [p.id, p] as const));
+            const lastName = (n: string) => n.split(' ').pop() ?? n;
+            const oppRoles = oppRolePlan.config.individualRoles;
+            const oppFocal = oppRolePlan.config.focalPoint;
+            const counters = (directRoleMatchup?.playerMatchups ?? []).filter(
+              (m) =>
+                m.counterRoleId &&
+                m.roleId &&
+                m.counterDelta !== undefined &&
+                Math.abs(m.counterDelta) >= TURNING_POINT_MIN_DELTA,
+            );
+            if (oppRoles.length === 0 && !oppFocal && counters.length === 0 && !focalStreakRead?.active && !oppAceMark) {
+              return null;
+            }
+            return (
+              <div className="space-y-1 rounded-md border border-line bg-panel px-2.5 py-1.5 text-[10.5px] break-keep">
+                <div className="flex flex-wrap items-center gap-1">
+                  <span className="font-extrabold text-slate-300 whitespace-nowrap">
+                    상대 예상 역할
+                  </span>
+                  {oppRoles.map((r) => {
+                    const p = oppById.get(r.playerId);
+                    return (
+                      <span
+                        key={`${r.playerId}-${r.roleId}`}
+                        className="rounded border border-line bg-canvas px-1.5 py-px font-bold text-slate-200 whitespace-nowrap"
+                      >
+                        {p ? lastName(p.name) : '?'} {ROLE_CHIP_SHORT_LABELS[r.roleId]}
+                      </span>
+                    );
+                  })}
+                  {oppFocal && (
+                    <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-px font-bold text-amber-200 whitespace-nowrap">
+                      중심축 {lastName(oppById.get(oppFocal.playerId)?.name ?? '?')}
+                    </span>
+                  )}
+                  <span className="text-[9.5px] font-semibold text-slate-500 tabular-nums whitespace-nowrap">
+                    숙련 {oppRolePlan.proficiencyPct}%
+                  </span>
+                  <InfoHelpButton
+                    title="상대 감독 선수 전술"
+                    align="left"
+                    size="xs"
+                    guideTab="tactics"
+                    items={[
+                      '상대 감독도 전술·포메이션에 맞춰 선수 역할과 중심축을 고정 배치합니다. 감독 OVR이 높을수록 역할 숙련도(82~98%)와 배치 수가 늘어납니다.',
+                      `역할끼리 상성이 맞물리면 킥오프 전에 '상성 주의'로 표시되고, 경기 후 리포트에 '카운터 적중' / '상성 고전'으로 남습니다.`,
+                      '같은 선수를 4경기 연속 중심축으로 쓰면 OVR 82+ 감독이 동선을 읽어 중심축 효과가 35~65% 줄어듭니다.',
+                      'OVR 83+ 감독은 우리 중심축을 전담 마크합니다. 대신 마커 쪽 수비 밸런스가 흔들리고(후반 더 크게), 2옵션 공격수에게 득점 기회가 몰립니다.',
+                    ]}
+                  />
+                </div>
+                {counters.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1">
+                    {counters.map((m) => {
+                      const hit = (m.counterDelta ?? 0) > 0;
+                      return (
+                        <span
+                          key={`${m.playerId}-${m.counterRoleId}`}
+                          className={`rounded border px-1.5 py-px font-bold whitespace-nowrap ${
+                            hit
+                              ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-100'
+                              : 'border-rose-500/45 bg-rose-500/12 text-rose-100'
+                          }`}
+                        >
+                          {hit ? '상성 우위' : '상성 주의'} {lastName(m.playerName)}{' '}
+                          {m.roleId ? ROLE_CHIP_SHORT_LABELS[m.roleId] : ''} vs{' '}
+                          {lastName(m.counterOppPlayerName ?? '?')}{' '}
+                          {m.counterRoleId ? ROLE_CHIP_SHORT_LABELS[m.counterRoleId] : ''}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+                {focalStreakRead?.active && focalStreakRead.warning && (
+                  <div className="flex items-center gap-1 font-bold text-amber-200">
+                    <Eye className="w-3 h-3 shrink-0" />
+                    <span className="min-w-0">{focalStreakRead.warning}</span>
+                  </div>
+                )}
+                {oppAceMark && (
+                  <div className="flex items-center gap-1 font-bold text-rose-200">
+                    <Crosshair className="w-3 h-3 shrink-0" />
+                    <span className="min-w-0">
+                      {lastName(oppAceMark.targetName)} 전담 마크 예상 · xG -{oppAceMark.xgPenalty.toFixed(2)}
+                      {oppAceMark.secondOptionName
+                        ? ` · ${lastName(oppAceMark.secondOptionName)} 득점 기회 ↑`
+                        : ''}
+                    </span>
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Compact Always-Visible Direct Matchup Cards when collapsed and roles/focal are active */}
           {!playerTacticsOpen &&

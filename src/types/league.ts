@@ -255,6 +255,8 @@ export interface MatchResult {
   momRating: number;
   /** v12.14.0: Post-match tactics resonance & age-open role growth report (optional for legacy saves) */
   tacticsGrowthReport?: import('./tactics').PostMatchTacticsGrowthReport;
+  /** v12.41.0: user-side role counter turning points (computed by the match engine) */
+  roleTurningPoints?: import('./tactics').TacticalTurningPoint[];
   /** v12.15.0: Big-match spotlight tag/badge, applied 1-match gambit, and 1-line post-match outcome note */
   spotlightTag?: import('./game').BigMatchSpotlightTag;
   spotlightBadge?: string;

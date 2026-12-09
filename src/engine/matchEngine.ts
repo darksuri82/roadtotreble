@@ -43,6 +43,7 @@ import type {
   PlayerTacticsConfig,
   RoleFamiliarityMap,
   SetPieceTakersConfig,
+  TacticalTurningPoint,
 } from '../types/tactics';
 import {
   computeTeamSubAttributeModifier,
@@ -94,6 +95,15 @@ import {
   computeGambitMatchModifiers,
   findOpponentAceStarter,
 } from './bigMatchSpotlightEngine';
+import {
+  applyAiAceMarkToShares,
+  buildAiPlayerTacticsConfig,
+  buildRoleCounterTurningPoints,
+  evaluateFocalPointStreakRead,
+  resolveAiAceMark,
+  type AiAceMarkPlan,
+  type AiPlayerTacticsPlan,
+} from './aiPlayerTacticsEngine';
 
 export const USER_CLUB_ID = 'user-club';
 
@@ -811,6 +821,8 @@ function resolveMatchStrengths(params: {
   awayShotVolumeMult: number;
   homeYellowCardRiskBonus: number;
   awayYellowCardRiskBonus: number;
+  /** v12.41.0: user-side role counter turning points (empty when no direct counters) */
+  userRoleTurningPoints: TacticalTurningPoint[];
 } {
   const {
     homeClub,
@@ -1127,6 +1139,46 @@ function resolveMatchStrengths(params: {
 
   // Unified v5.0 Tactical Matchup Engine (Manager + Formation + Tactic + Full XI Sub-Attributes & Styles + v12.13 Player Roles)
   const hasFullRosters = effectiveHomeRoster.length >= 11 && effectiveAwayRoster.length >= 11;
+
+  // v12.41.0: the opposing manager fields its own individual roles + focal point vs a human side
+  const isHumanVsAi = homeIsHuman !== awayIsHuman;
+  const homeAiPlan: AiPlayerTacticsPlan | null =
+    isHumanVsAi && !homeIsHuman && homeManager && hasFullRosters
+      ? buildAiPlayerTacticsConfig({
+          starters: effectiveHomeRoster.slice(0, 11),
+          formation: homeFormation,
+          tactic: homeTactic,
+          managerOvr: homeManager.ovr,
+          managerTraitId: homeManager.traitId ?? null,
+        })
+      : null;
+  const awayAiPlan: AiPlayerTacticsPlan | null =
+    isHumanVsAi && !awayIsHuman && awayManager && hasFullRosters
+      ? buildAiPlayerTacticsConfig({
+          starters: effectiveAwayRoster.slice(0, 11),
+          formation: awayFormation,
+          tactic: awayTactic,
+          managerOvr: awayManager.ovr,
+          managerTraitId: awayManager.traitId ?? null,
+        })
+      : null;
+  // v12.41.0: 4+ straight matches with the same focal player → an 82+ opposing manager reads it
+  const homeFocalRead =
+    homeUserCtx && awayManager
+      ? evaluateFocalPointStreakRead({
+          history: homeUserCtx.tacticalHistory,
+          focalPlayerId: homeUserCtx.playerTactics?.focalPoint?.playerId,
+          opponentManagerOvr: awayManager.ovr,
+        })
+      : null;
+  const awayFocalRead =
+    awayUserCtx && homeManager
+      ? evaluateFocalPointStreakRead({
+          history: awayUserCtx.tacticalHistory,
+          focalPlayerId: awayUserCtx.playerTactics?.focalPoint?.playerId,
+          opponentManagerOvr: homeManager.ovr,
+        })
+      : null;
   const unifiedMatchup: UnifiedTacticalMatchup | null = hasFullRosters
     ? evaluateUnifiedTacticalMatchup(
         {
@@ -1135,8 +1187,10 @@ function resolveMatchStrengths(params: {
           tactic: homeTactic,
           managerTraitId: homeUserCtx ? (homeUserCtx.managerTraitId ?? null) : (homeManager?.traitId ?? null),
           managerOvr: homeIsHuman ? 86 : (homeManager?.ovr ?? 80),
-          playerTactics: homeUserCtx?.playerTactics ?? null,
-          roleFamiliarity: homeUserCtx?.roleFamiliarity ?? null,
+          playerTactics: homeUserCtx?.playerTactics ?? homeAiPlan?.config ?? null,
+          roleFamiliarity: homeUserCtx?.roleFamiliarity ?? homeAiPlan?.roleFamiliarity ?? null,
+          focalReadCutPct: homeFocalRead?.cutPct ?? 0,
+          roleImpactScale: homeAiPlan ? homeAiPlan.roleImpactScale : 1,
         },
         {
           starters: effectiveAwayRoster.slice(0, 11),
@@ -1144,8 +1198,10 @@ function resolveMatchStrengths(params: {
           tactic: awayTactic,
           managerTraitId: awayUserCtx ? (awayUserCtx.managerTraitId ?? null) : (awayManager?.traitId ?? null),
           managerOvr: awayIsHuman ? 86 : (awayManager?.ovr ?? 80),
-          playerTactics: awayUserCtx?.playerTactics ?? null,
-          roleFamiliarity: awayUserCtx?.roleFamiliarity ?? null,
+          playerTactics: awayUserCtx?.playerTactics ?? awayAiPlan?.config ?? null,
+          roleFamiliarity: awayUserCtx?.roleFamiliarity ?? awayAiPlan?.roleFamiliarity ?? null,
+          focalReadCutPct: awayFocalRead?.cutPct ?? 0,
+          roleImpactScale: awayAiPlan ? awayAiPlan.roleImpactScale : 1,
         },
       )
     : null;
@@ -1200,9 +1256,9 @@ function resolveMatchStrengths(params: {
       })
     : null;
 
-  // v9.4: AI Manager tactical trait modifiers (24%..58% scaled by manager OVR: gives top & upper-midtable AI managers authentic effective strength)
+  // v12.41.0: opposing manager trait damping 42%..85% by manager OVR on a convex curve (was 24%..58% linear)
   const computeAiTraitScale = (mgrOvr: number) =>
-    clamp(0.24 + ((mgrOvr - 74) / 19) * 0.34, 0.24, 0.58);
+    0.42 + Math.pow(clamp((mgrOvr - 74) / 19, 0, 1), 1.5) * 0.43;
 
   const homeAiTraitMod =
     !homeIsHuman && homeManager && effectiveHomeRoster.length > 0
@@ -1454,6 +1510,26 @@ function resolveMatchStrengths(params: {
     evalMinute,
   });
 
+  // v12.41.0: an 83+ opposing manager man-marks the human focal point (tradeoff: own shape / marker fatigue)
+  const homeAiAceMark: AiAceMarkPlan | null =
+    homeIsHuman !== awayIsHuman && homeUserCtx && awayManager
+      ? resolveAiAceMark({
+          managerOvr: awayManager.ovr,
+          userPlayerTactics: homeUserCtx.playerTactics,
+          userStarters: effectiveHomeRoster.slice(0, 11),
+          isSecondHalf,
+        })
+      : null;
+  const awayAiAceMark: AiAceMarkPlan | null =
+    homeIsHuman !== awayIsHuman && awayUserCtx && homeManager
+      ? resolveAiAceMark({
+          managerOvr: homeManager.ovr,
+          userPlayerTactics: awayUserCtx.playerTactics,
+          userStarters: effectiveAwayRoster.slice(0, 11),
+          isSecondHalf,
+        })
+      : null;
+
   // v12.15.0: Pre-match `mark_ace` gambit suppresses opponent's highest-OVR starter (-3 effective influence)
   const homeGambitMarkedAce =
     homeGambitMods.markOpponentAceOvrPenalty > 0
@@ -1499,7 +1575,8 @@ function resolveMatchStrengths(params: {
       (homeStaminaMod ? homeStaminaMod.defDelta : 0) +
       homeAdaptDefPenalty +
       homeTouchline.defDelta +
-      homeGambitMods.userDefDelta,
+      homeGambitMods.userDefDelta +
+      (awayAiAceMark ? awayAiAceMark.markerDefDelta : 0),
     tacticBonus:
       Math.round(
         ((unifiedMatchup ? unifiedMatchup.netOvrEquivalent : fallbackTacticHome) +
@@ -1521,7 +1598,8 @@ function resolveMatchStrengths(params: {
       (awayPreMatchCounter ? awayPreMatchCounter.userXgPenalty : 0) +
       homeTouchline.xgBonus +
       homeGambitMods.userXgBonus +
-      homeIqNudge.xgBonus,
+      homeIqNudge.xgBonus -
+      (homeAiAceMark ? homeAiAceMark.xgPenalty : 0),
     oppXgPenalty:
       homeIqNudge.oppXgPenalty +
       (homeHumanTraitMod ? homeHumanTraitMod.oppXgPenalty : 0) +
@@ -1574,7 +1652,8 @@ function resolveMatchStrengths(params: {
       (awayStaminaMod ? awayStaminaMod.defDelta : 0) +
       awayAdaptDefPenalty +
       awayTouchline.defDelta +
-      awayGambitMods.userDefDelta,
+      awayGambitMods.userDefDelta +
+      (homeAiAceMark ? homeAiAceMark.markerDefDelta : 0),
     tacticBonus:
       Math.round(
         (-(unifiedMatchup ? unifiedMatchup.netOvrEquivalent : fallbackTacticHome) -
@@ -1596,7 +1675,8 @@ function resolveMatchStrengths(params: {
       (homePreMatchCounter ? homePreMatchCounter.userXgPenalty : 0) +
       awayTouchline.xgBonus +
       awayGambitMods.userXgBonus +
-      awayIqNudge.xgBonus,
+      awayIqNudge.xgBonus -
+      (awayAiAceMark ? awayAiAceMark.xgPenalty : 0),
     oppXgPenalty:
       awayIqNudge.oppXgPenalty +
       (awayHumanTraitMod ? awayHumanTraitMod.oppXgPenalty : 0) +
@@ -1753,17 +1833,23 @@ function resolveMatchStrengths(params: {
     return next;
   };
 
-  const finalHomeShareModifiers = applyAceGambitSuppression(
-    homeShareModifiers,
-    awayGambitMarkedAce?.playerId,
-    awayGambitMods.markOpponentAceOvrPenalty,
-    awayGambitMods.markOpponentAceShareMult,
+  const finalHomeShareModifiers = applyAiAceMarkToShares(
+    applyAceGambitSuppression(
+      homeShareModifiers,
+      awayGambitMarkedAce?.playerId,
+      awayGambitMods.markOpponentAceOvrPenalty,
+      awayGambitMods.markOpponentAceShareMult,
+    ),
+    homeAiAceMark,
   );
-  const finalAwayShareModifiers = applyAceGambitSuppression(
-    awayShareModifiers,
-    homeGambitMarkedAce?.playerId,
-    homeGambitMods.markOpponentAceOvrPenalty,
-    homeGambitMods.markOpponentAceShareMult,
+  const finalAwayShareModifiers = applyAiAceMarkToShares(
+    applyAceGambitSuppression(
+      awayShareModifiers,
+      homeGambitMarkedAce?.playerId,
+      homeGambitMods.markOpponentAceOvrPenalty,
+      homeGambitMods.markOpponentAceShareMult,
+    ),
+    awayAiAceMark,
   );
 
   return {
@@ -1799,6 +1885,13 @@ function resolveMatchStrengths(params: {
     awayShotVolumeMult: awayGambitMods.userShotVolumeMult,
     homeYellowCardRiskBonus: homeGambitMods.userYellowCardRiskBonus,
     awayYellowCardRiskBonus: awayGambitMods.userYellowCardRiskBonus,
+    userRoleTurningPoints: buildRoleCounterTurningPoints(
+      isHomeUser
+        ? unifiedMatchup?.myRoleMatchup
+        : isAwayUser
+          ? unifiedMatchup?.oppRoleMatchup
+          : null,
+    ),
   };
 }
 
@@ -3812,6 +3905,9 @@ export function simulateSecondHalf(params: {
     halftimeAwayGoals: halftime.awayGoals,
     events: allEvents,
     ...ratingsInfo,
+    ...(resolved.userRoleTurningPoints.length > 0
+      ? { roleTurningPoints: resolved.userRoleTurningPoints }
+      : {}),
   };
 
   const spotlightNote = buildSpotlightPostMatchSummary({
@@ -4879,6 +4975,9 @@ export function simulateMatch(
       : {}),
     events,
     ...ratingsInfo,
+    ...(involvesUser && resolved.userRoleTurningPoints.length > 0
+      ? { roleTurningPoints: resolved.userRoleTurningPoints }
+      : {}),
   };
 
   if (involvesUser && userContext) {

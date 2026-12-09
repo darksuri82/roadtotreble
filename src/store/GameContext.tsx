@@ -621,6 +621,8 @@ function computeUserChemAndRatings(params: {
   tactic: TacticId;
   managerTraitId: ManagerTraitId | null;
   season?: SeasonState | null;
+  /** v12.41: the user's club name (no fake same-club lines for signings / academy graduates). */
+  userClubName?: string | null;
 }) {
   const staffCoachId = params.season?.staffCoach?.hiredCoachId ?? null;
   const ffpChemPenalty = params.season?.budgetState?.chemPenalty ?? 0;
@@ -631,7 +633,7 @@ function computeUserChemAndRatings(params: {
     params.tactic,
     params.managerTraitId,
     undefined,
-    { staffCoachId, ffpChemPenalty, adaptationMatches },
+    { staffCoachId, ffpChemPenalty, adaptationMatches, userClubName: params.userClubName ?? null },
   );
   const ratings = calculateTeamRatings(
     params.formation,
@@ -1350,6 +1352,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     tactic,
     staffCoachId,
     managerTraitId,
+    focalPointPlayerId: playerTactics?.focalPoint?.playerId ?? null,
   });
 
   // v9.7 Record notable injuries & tactical counter crises for documentary season storytelling
@@ -1453,6 +1456,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     managerTraitId,
     undefined,
     {
+      userClubName: teamName,
       staffCoachId,
       ffpChemPenalty: season.budgetState?.chemPenalty ?? 0,
       adaptationMatches: prevAdaptationMatches,
@@ -1886,7 +1890,12 @@ function applyPostUserMatchConditionAndEvents(params: {
     roleFamiliarity: roleGrowthRes.nextRoleFamiliarity,
     ...(roleDevUpdatedById ? { roleDevUpdatedById } : {}),
     ...(roleGrowthRes.report
-      ? { lastPostMatchTacticsReport: roleGrowthRes.report }
+      ? {
+          lastPostMatchTacticsReport:
+            (userMatchResult.roleTurningPoints?.length ?? 0) > 0
+              ? { ...roleGrowthRes.report, turningPoints: userMatchResult.roleTurningPoints }
+              : roleGrowthRes.report,
+        }
       : {}),
     ...(roleGrowthRes.playstyleUnlocks.length > 0
       ? { newRolePlaystyleUnlocks: roleGrowthRes.playstyleUnlocks }
@@ -2048,6 +2057,7 @@ function simulateFullSingleRound(
   );
 
   const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+    userClubName: options?.teamName ?? null,
     formation,
     starters: effectiveUserStarters,
     tactic,
@@ -2409,6 +2419,7 @@ function syncCupAfterRound(params: {
 
     // Either user was already eliminated OR fast-simming -> auto-resolve this cup stage
     const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+      userClubName: teamName ?? null,
       formation,
       starters: effectiveUserStarters,
       tactic,
@@ -2558,6 +2569,7 @@ function computeSeasonScoreFromState(state: GameState): SeasonState['seasonScore
   if (!state.season) return null;
   const filledStarters = state.starters.filter((p): p is Player => p !== null);
   const { chem, ratings } = computeUserChemAndRatings({
+    userClubName: state.userClub.name,
     formation: state.formation,
     starters: filledStarters,
     tactic: state.season.defaultTactic,
@@ -2735,6 +2747,8 @@ function finalizeSeasonIfEnded(state: GameState): GameState {
       filledStarters,
       finalSeason.defaultTactic,
       state.manager.traitId,
+      undefined,
+      { userClubName: state.userClub.name },
     );
     const ratings = calculateTeamRatings(
       state.formation,
@@ -3362,6 +3376,7 @@ function commitLiveMatchResult(
   );
 
   const { ratings } = computeUserChemAndRatings({
+    userClubName: state.userClub.name,
     formation: restoredFormation,
     starters: filledStarters,
     tactic: activeTactic,
@@ -4265,6 +4280,7 @@ function executeBidirectionalTrade(params: {
     nextUclAiRosters[USER_CLUB_ID] = nextFilledStarters.slice(0, 11);
 
     const { ratings: ratingsAfter } = computeUserChemAndRatings({
+      userClubName: state.userClub.name,
       formation: state.formation,
       starters: nextFilledStarters,
       tactic: season.defaultTactic,
@@ -4906,6 +4922,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.formation,
         currentTactic,
         state.manager.traitId,
+        state.userClub.name,
       );
 
       let nextDraft = state.draft;
@@ -4939,6 +4956,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.formation,
         currentTactic,
         state.manager.traitId,
+        state.userClub.name,
       );
       return {
         ...state,
@@ -5271,7 +5289,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.defaultTactic,
         state.manager.traitId,
         undefined,
-        { ffpChemPenalty: budgetState.chemPenalty },
+        { userClubName: state.userClub.name, ffpChemPenalty: budgetState.chemPenalty },
       );
       const ratings = calculateTeamRatings(
         state.formation,
@@ -5506,6 +5524,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.season.monthlyAwards,
       );
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: effectiveUserStarters,
         tactic: activeTactic,
@@ -5752,6 +5771,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const { secondHalfTactic, subPlayerIds, firstHalfStarters } = action.payload;
 
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: filledStarters,
         tactic: secondHalfTactic,
@@ -5994,6 +6014,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         : currentResult.awayTactic;
 
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: filledStarters,
         tactic: userTactic,
@@ -6179,6 +6200,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const userTactic = currentSegmentTactic;
 
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: filledStarters,
         tactic: userTactic,
@@ -6445,6 +6467,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         (halftime.isUserHome ? baseResult.homeTactic : baseResult.awayTactic);
 
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: filledStarters,
         tactic: userTactic,
@@ -6635,6 +6658,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         (halftime.isUserHome ? et1Result.homeTactic : et1Result.awayTactic);
 
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: filledStarters,
         tactic: userTactic,
@@ -6866,6 +6890,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             filledStarters,
             userTactic,
             state.manager.traitId,
+            undefined,
+            { userClubName: state.userClub.name },
           );
           const ratings = calculateTeamRatings(
             state.formation,
@@ -6919,6 +6945,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               filledStarters,
               userTactic,
               state.manager.traitId,
+              undefined,
+              { userClubName: state.userClub.name },
             );
             const ratings = calculateTeamRatings(
               state.formation,
@@ -6968,6 +6996,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         filledStarters,
         secondHalfTactic,
         state.manager.traitId,
+        undefined,
+        { userClubName: state.userClub.name },
       );
       const ratings = calculateTeamRatings(
         state.formation,
@@ -7327,6 +7357,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         );
 
         const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+          userClubName: state.userClub.name,
           formation: state.formation,
           starters: effectiveUserStarters,
           tactic: activeTactic,
@@ -8480,6 +8511,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         }
 
         const { ratings: ratingsAfter } = computeUserChemAndRatings({
+          userClubName: state.userClub.name,
           formation: state.formation,
           starters: nextFilledStarters,
           tactic: state.season.defaultTactic,
@@ -10100,6 +10132,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         filledStarters,
         state.season.defaultTactic,
         state.manager.traitId,
+        undefined,
+        { userClubName: state.userClub.name },
       );
       const ratings = calculateTeamRatings(
         state.formation,
@@ -10283,6 +10317,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const activeTactic =
         state.season.nextMatchTactic ?? state.season.defaultTactic;
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: filledStarters,
         tactic: activeTactic,
@@ -10513,6 +10548,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.season.departedPlayerIds,
       );
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: filledStarters,
         tactic: activeTactic,
@@ -10676,6 +10712,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const filledBench = state.bench.filter((p): p is Player => p !== null);
       const activeTactic = state.season.defaultTactic;
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
+        userClubName: state.userClub.name,
         formation: state.formation,
         starters: filledStarters,
         tactic: activeTactic,
@@ -10938,6 +10975,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           filledStarters,
           activeTactic,
           state.manager.traitId,
+          undefined,
+          { userClubName: state.userClub.name },
         );
         const ratings = calculateTeamRatings(
           state.formation,
@@ -11908,6 +11947,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         filledStarters,
         state.defaultTactic,
         state.manager.traitId,
+        undefined,
+        { userClubName: state.userClub.name },
       );
       const ratings = calculateTeamRatings(
         state.formation,
@@ -14894,6 +14935,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
         state.manager.traitId,
         undefined,
         {
+          userClubName: state.userClub.name,
           staffCoachId: activeStaffCoachId,
           ffpChemPenalty: activeFfpChemPenalty,
           adaptationMatches: activeAdaptationMatches,
@@ -14907,6 +14949,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
       activeStaffCoachId,
       activeFfpChemPenalty,
       activeAdaptationMatches,
+      state.userClub.name,
     ],
   );
 

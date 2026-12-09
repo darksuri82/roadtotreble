@@ -1990,11 +1990,12 @@ function applyYouthMatchOvrStepUp(
     ...(baseAttrs.gk
       ? {
           gk: {
-            div: bump(baseAttrs.gk.div, isGk ? 2 : 1),
-            han: bump(baseAttrs.gk.han, isGk ? 1 : 0),
-            ref: bump(baseAttrs.gk.ref, isGk ? 2 : 1),
-            kic: bump(baseAttrs.gk.kic, 1),
-            pos: bump(baseAttrs.gk.pos, isGk ? 1 : 0),
+            // v12.41.0: GK 역할 핵심 능력치(스위퍼 키퍼 · 라인 샷스토퍼)는 +2
+            div: bump(baseAttrs.gk.div, roleSet?.has('gk_div') ? 2 : isGk ? 2 : 1),
+            han: bump(baseAttrs.gk.han, roleSet?.has('gk_han') ? 2 : isGk ? 1 : 0),
+            ref: bump(baseAttrs.gk.ref, roleSet?.has('gk_ref') ? 2 : isGk ? 2 : 1),
+            kic: bump(baseAttrs.gk.kic, roleSet?.has('gk_kic') ? 2 : 1),
+            pos: bump(baseAttrs.gk.pos, roleSet?.has('gk_pos') ? 2 : isGk ? 1 : 0),
           },
         }
       : {}),

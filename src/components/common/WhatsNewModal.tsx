@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.37.0 ~ v12.40.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.38.0 ~ v12.41.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12400' | 'v12390' | 'v12381' | 'v12380' | 'v12370';
+type WhatsNewTabId = 'v12410' | 'v12400' | 'v12390' | 'v12381' | 'v12380';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12410', label: '감독 옆모습·스킨헤드·GK 역할·역할 상성·역할 가이드', badge: '12.41.0' },
   { id: 'v12400', label: '미소 짓는 감독·줌 카메라 2배 밀도·IQ 능력치·관계형 연계', badge: '12.40.0' },
   { id: 'v12390', label: '내 팀 식별·첫 터치 드리블·남녀 감독·진짜 세트피스·팀 블록', badge: '12.39.0' },
   { id: 'v12381', label: '더 큰 동작·프레임 맞춤 이펙트·렉 개선', badge: '12.38.1' },
   { id: 'v12380', label: '64px 고해상 SD·스포츠컷·개인기 8종 동작·진짜 코너킥·즉시 킥오프', badge: '12.38.0' },
-  { id: 'v12370', label: 'A자 SD 도트·손그림 헤어·킥오프·막판 승부수', badge: '12.37.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12400');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12410');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,64 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12410' && (
+            <UpdateSheet
+              version="v12.41.0"
+              isLatest
+              headline="둥근 뒤통수의 감독 옆모습 · 스킨헤드 · 가짜 구단 시너지 수정 · GK 개별 역할 2종 · 역할 상성과 상대 감독의 역할 운용 · 📖 역할·상성 가이드"
+              sections={[
+                {
+                  title: '감독 옆모습 · 스킨헤드 · 구단 시너지',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">16비트 옆모습</strong>: 작은 코끝, 안으로 들어간 입술, 둥근 턱과 둥근 뒤통수로 다시 그렸고 옆모습 눈은 하나만 또렷하게 보입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">스킨헤드 (삭발)</strong>: 남성 감독 헤어에 옆머리가 남는 대머리와 별도로 완전 삭발을 추가했습니다(남성 10종).
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">가짜 구단 시너지 수정</strong>: 성골 유스는 백금선(성골 유대)으로만, 영입생은 실제 같은 구단 출신끼리만 구단 시너지가 이어집니다. 시너지 보너스는 IQ에도 함께 붙습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: 'GK 역할 · 역할 상성 · 상대 감독',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-violet-200">GK 개별 역할</strong>: <strong className="text-cyan-200">스위퍼 키퍼</strong>(KIC·POS·IQ)는 박스 앞까지 올라와 뒷공간을 쓸고, <strong className="text-indigo-200">라인 샷스토퍼</strong>(REF·DIV·HAN)는 골라인에서 선방합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">역할 상성 18쌍</strong>: 상대 감독도 선발에 개별 역할과 중심축을 씁니다. 커버링 CB ▶ 배후 침투 ST, 홀딩 앵커 ▶ 프리롤 10번처럼 상성으로 맞서면 경기 후 <strong className="text-white">전술 승부처</strong>에 남습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">명장의 견제</strong>: 같은 중심축을 4경기 연속 쓰면 OVR 82+ 감독이 동선을 읽고(효과 −35~65%), OVR 83+ 감독은 중심축을 전담 마크합니다. 대신 2옵션 공격수에게 기회가 열립니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '2D 역할 움직임 · 역할·상성 가이드',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">14종 역할의 2D 움직임</strong>: 레지스타의 대각 전환, 빌드업 CB의 전진 드리블, 인사이드 FW의 컷인 감아차기, 앵커의 Zone 14 그림자 마크, 스위퍼 키퍼의 박스 앞 쓸기를 양 팀 모두 2D 경기에서 볼 수 있습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">📖 역할·상성 가이드</strong>: 선수 중심 전술과 역할 배정 창 상단 버튼으로 역할 도감(전체/GK/DF/MF/FW), 상대 유형별 카운터, 중심축·성장 단계 카드를 바로 엽니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12400' && (
             <UpdateSheet
               version="v12.40.0"
-              isLatest
               headline="미소 짓는 감독 · 따라가는 줌 카메라와 2배 밀도 클럽하우스 · 고밀도 타이틀 배너 · 8번째 능력치 IQ(판단·침착) · 동료와 빈 공간을 읽는 연계"
               sections={[
                 {
@@ -424,54 +478,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-emerald-300">즉시 킥오프</strong>: 첫 화면에 필요한 도트만 먼저 굽고 나머지는 뒤에서 구워 경기가 바로 시작합니다. 후반에는 전반에 구운 도트를 그대로 씁니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12370' && (
-            <UpdateSheet
-              version="v12.37.0"
-              headline="듬직한 A자 SD 도트 & 손그림 헤어 14종 · 진짜 킥오프와 세트피스 호흡 · 롱 골킥 공중볼 · 멈춤 방지 · 막판 승부수"
-              sections={[
-                {
-                  title: '다시 그린 선수 도트 · 실존 외형 그대로',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">듬직한 A자 체형</strong>: 머리를 <code className="text-sky-300">18×15</code>로 줄이고 어깨·골반을 넓혔습니다. 서 있을 때 두 발 사이에 틈이 보이고, 밑창·발목·앞코가 살아 있는 묵직한 축구화를 신깁니다. <code className="text-amber-300">S/M/L</code> 체급 차이는 그대로입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">낮고 또렷한 눈 &amp; 손그림 헤어</strong>: 눈을 얼굴 아래쪽으로 내리고 평소 표정의 떠 있는 눈썹을 없앴습니다. 헤어 14종은 가닥 덩어리와 틈새 음영, V자 앞머리로 다시 그렸고, 따뜻한 피부 6톤과 <code className="text-sky-300">2×2</code> 기합 입으로 정리했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '진짜 킥오프 · 세트피스 호흡 · 골킥',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">킥오프 &amp; 세트피스</strong>: 전·후반 시작과 득점 뒤에는 22명이 자기 진영에 서서 <code className="text-amber-300">0.40~0.55초</code> 뒤 첫 패스로 시작합니다. 코너킥·프리킥·페널티킥은 휘슬과 <code className="text-sky-300">1.45~1.65초</code> 준비 시간을 둡니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">짧은 골킥과 롱킥</strong>: 골키퍼가 전술과 압박을 보고 짧은 빌드업과 롱킥 중에서 고르고, 롱킥은 공중볼 경합과 세컨드볼로 이어집니다. 휘슬 정지는 <code className="text-emerald-300">0.85초</code>를 넘지 않고 멈춰 선 공은 가까운 선수가 가지러 갑니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '위험 지역 클리어링 · 슈팅 판단 · 막판 승부수',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">걷어내기 &amp; 각 없는 슈팅 금지</strong>: 자기 골문 앞에서 압박받으면 개인기 대신 걷어내고, 골라인 옆 각 없는 자리에서는 컷백·크로스를 고릅니다. 슈팅은 선방·블록·빗나감·골대로 고르게 갈립니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">막판 승부수</strong>: <code className="text-sky-300">72분</code>부터 지고 있는 팀은 중거리 슈팅·돌파·이른 크로스를 늘리고, 이기는 팀은 <code className="text-sky-300">78분</code>부터 리드를 지킵니다. 하이라이트가 나올 때 시계도 그 장면의 분에 맞춰집니다.
                       </p>
                     </>
                   ),

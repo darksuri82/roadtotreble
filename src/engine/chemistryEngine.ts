@@ -1,5 +1,5 @@
 import { FORMATIONS } from '../data/formations';
-import { evaluateSharedClubHeritage } from '../data/formerClubs';
+import { evaluateSharedClubHeritage, isHomegrownYouthLinkEligible } from '../data/formerClubs';
 import {
   evaluateManagerPlayerSynergy,
   evaluateManagerTeamEffect,
@@ -129,17 +129,14 @@ export interface PairLinkEval {
 }
 
 /**
- * Returns true if the player qualifies as a Homegrown Youth for the Platinum Homegrown Bond.
- * Respects explicit `isHomegrownYouth: false`, activates immediately on `isHomegrownYouth: true`,
- * and falls back to `isYouthAcademy` for legacy saves.
+ * Returns true if the player qualifies as a Homegrown Youth for the Platinum Homegrown Bond
+ * (lives in `data/formerClubs` so club heritage can exclude academy players without an import cycle).
  */
-export function isHomegrownYouthLinkEligible(
-  player: Pick<Player, 'isHomegrownYouth' | 'isYouthAcademy'> | null | undefined,
-): boolean {
-  if (!player) return false;
-  if (player.isHomegrownYouth === true) return true;
-  if (player.isHomegrownYouth === false) return false;
-  return Boolean(player.isYouthAcademy);
+export { isHomegrownYouthLinkEligible };
+
+/** v12.41: the user's own club name (signings / academy graduates carry it as `club`). */
+export interface ChemistryClubOptions {
+  readonly userClubName?: string | null;
 }
 
 /**
@@ -236,6 +233,7 @@ export function evaluatePairLink(
   _tactic: TacticId = 'balanced',
   managerTraitId: ManagerTraitId | null = null,
   managerOvr = 84,
+  clubOptions: ChemistryClubOptions = {},
 ): PairLinkEval {
   void _tactic;
 
@@ -267,7 +265,11 @@ export function evaluatePairLink(
     }
   }
 
-  const clubHeritage = evaluateSharedClubHeritage(a, b);
+  // v12.41: academy players link only through the Platinum bond, and the user's own club name
+  // (stamped on every signing) never fakes a "same club" line
+  const clubHeritage = evaluateSharedClubHeritage(a, b, {
+    excludedCurrentClubName: clubOptions.userClubName ?? null,
+  });
   // Deduplication guard: when Platinum Homegrown Bond activates, NEVER also count/render green Club line
   const sameClub = !hasHomegrownLink && clubHeritage.type === 'current';
   const isFormerClubLink = !hasHomegrownLink && clubHeritage.type === 'former';
@@ -361,6 +363,8 @@ export function calculateChemistry(
     staffCoachId?: StaffCoachId | null;
     ffpChemPenalty?: number;
     adaptationMatches?: Record<string, number> | null;
+    /** v12.41: the user's club name, so signings / academy graduates never share a fake club line. */
+    userClubName?: string | null;
   },
 ): ChemistryResult {
   const formation = FORMATIONS[formationId] ?? FORMATIONS['4-3-3'];
@@ -423,7 +427,9 @@ export function calculateChemistry(
       continue;
     }
 
-    const result = evaluatePairLink(a, b, tactic, managerTraitId, managerOvr);
+    const result = evaluatePairLink(a, b, tactic, managerTraitId, managerOvr, {
+      userClubName: options?.userClubName ?? null,
+    });
     if (result.hasHomegrownLink) homegrownLines += 1;
     else if (result.hasClubLink) clubLines += 1;
     if (result.hasNationLink) nationLines += 1;
@@ -647,6 +653,8 @@ export function applySlotSynergiesToStarters(
         aer: clampAttr(baseAttrs.aer + lift),
         def: clampAttr(baseAttrs.def + lift),
         phy: clampAttr(baseAttrs.phy + lift),
+        // v12.41: the 8th attribute (football IQ) is lifted with the rest instead of being dropped
+        iq: clampAttr(baseAttrs.iq + lift),
         ...(baseAttrs.gk
           ? {
               gk: {
@@ -953,6 +961,8 @@ export function computeTradeSwapPreview(params: {
   cashOfferM?: number;
   /** When true, allows inserting incoming players into empty (null) slots for offseason cash-only / youth previews */
   allowEmptySlotInsert?: boolean;
+  /** v12.41: the user's club name (no fake same-club lines for signings / academy graduates). */
+  userClubName?: string | null;
 }): TradeSwapPreviewResult {
   const {
     formationId,
@@ -970,7 +980,7 @@ export function computeTradeSwapPreview(params: {
   } = params;
 
   const formation = FORMATIONS[formationId] ?? FORMATIONS['4-3-3'];
-  const chemOpts = { staffCoachId, ffpChemPenalty };
+  const chemOpts = { staffCoachId, ffpChemPenalty, userClubName: params.userClubName ?? null };
 
   const beforeChemistry =
     params.beforeChemistry ??

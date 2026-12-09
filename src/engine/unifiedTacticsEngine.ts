@@ -20,6 +20,7 @@ import { optimizeCurrentStartersForFormation } from './lineupOptimizer';
 import {
   evaluateInternalPlayerTacticsOverlay,
   evaluatePlayerRoleMatchups,
+  ROLE_SUITABILITY_GAIN_SCALE,
   type PlayerRoleMatchupReport,
 } from './playerRoleTacticsEngine';
 import { evaluatePositionFit } from './positionEngine';
@@ -218,6 +219,13 @@ export interface TeamTacticalInput {
   managerOvr?: number; // 70..99 (default 84 for user if unspecified)
   playerTactics?: PlayerTacticsConfig | null;
   roleFamiliarity?: RoleFamiliarityMap | null;
+  /** v12.41.0: focal bonus share already read by the opposing manager (0..0.65) */
+  focalReadCutPct?: number;
+  /**
+   * v12.41.0: execution weight (0..1) on this side's own role gains (zones, fit, positive xG).
+   * Opposing managers' role plans run below 1 so they act mostly through direct counters.
+   */
+  roleImpactScale?: number;
 }
 
 export interface TeamTacticalProfile {
@@ -298,10 +306,11 @@ export function evaluateTeamTacticalProfile(
     playerTactics,
     roleFamiliarity,
   } = input;
+  const roleImpactScale = clamp(input.roleImpactScale ?? 1, 0, 1);
 
   const cacheKey = `${formation}|${tactic}|${managerTraitId ?? ''}|${managerOvr}|${starters
     .map((p) => (p ? `${p.id}:${p.ovr}:${p.stamina ?? 78}:${p.playstyles.join('.')}` : '_'))
-    .join(',')}${buildPlayerTacticsCacheSig(playerTactics, roleFamiliarity)}`;
+    .join(',')}${buildPlayerTacticsCacheSig(playerTactics, roleFamiliarity)}|ris${roleImpactScale}`;
   const cached = tacticalProfileCache.get(cacheKey);
   if (cached) return cached;
 
@@ -657,10 +666,24 @@ export function evaluateTeamTacticalProfile(
       playerTactics,
       roleFamiliarity,
     });
-    const zm = overlay.zoneModifiers;
-    const fitNudge =
-      Math.round(clamp((overlay.avgSuitability - 74) * 0.14, -4, 3)) +
-      overlay.tripleFit.tacticalFitDelta;
+    const rawZm = overlay.zoneModifiers;
+    const zm = { ...rawZm };
+    if (roleImpactScale < 1) {
+      for (const k of Object.keys(zm) as (keyof typeof zm)[]) {
+        zm[k] *= roleImpactScale;
+      }
+    }
+    // v12.41.0: positive suitability nudge trimmed ~35% (ROLE_SUITABILITY_GAIN_SCALE)
+    const suitNudgeRaw = (overlay.avgSuitability - 74) * 0.14;
+    const fitNudgeRaw =
+      Math.round(
+        clamp(
+          suitNudgeRaw > 0 ? suitNudgeRaw * ROLE_SUITABILITY_GAIN_SCALE : suitNudgeRaw,
+          -4,
+          3,
+        ),
+      ) + overlay.tripleFit.tacticalFitDelta;
+    const fitNudge = fitNudgeRaw > 0 ? Math.round(fitNudgeRaw * roleImpactScale) : fitNudgeRaw;
     result = {
       ...result,
       tacticalFit: clamp(result.tacticalFit + fitNudge, 45, 99),

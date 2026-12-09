@@ -5,6 +5,36 @@
 
 ---
 
+## v12.41.0 — 감독 옆모습 16비트 프로필(둥근 뒤통수 · `1px` 코끝 · 단일 측면 눈) & 남성 `스킨헤드 (삭발)` · 유스/영입생 가짜 구단 시너지 수정 + `iq` 시너지 반영 · GK 개별 역할 2종(`sweeper_keeper` · `line_shot_stopper`) · 역할 상성 18쌍 & 상대 감독 역할 운용 · 14종 역할 2D 시그니처 움직임 · `PlayerRoleGuideModal`
+
+> 롤백: 태그 `stable-before-v1241` · 로컬 백업 브랜치 `backup-before-v1241` (`6f1e125`, `v12.40.0`) · 보존: `SD_SPRITE_CELL 64`/`FOOT_Y 58` · 26종 동작 · 무슬립 보행 · IQ 8대/GK 6대 · 2배 아틀라스 · 따라가는 줌 카메라 · EPV · 팀 블록 · 관계형 연계 · 전·후반 진영 고정 · `speedBoost ≤ 1.32` · `1x:2x:4x` 결정성 · `v1143Pitch2dGoalSync` · 세트피스 키커 GK 제외 · PitchBoard `isolateFromGameContext` · 하프타임 `soloPlayerTactics`
+
+- **1. 감독 옆모습 (`clubhouseManagerRig.ts`, `PixelManagerAvatar.tsx`)**: 측면 두상 `MANAGER_SIDE_SKULL_SPANS`(19행, `x 0..17` + 코끝 1행 `x 18`), 뒤통수가 귀 높이에서 부풀었다 목덜미로 들어가는 둥근 곡선(`sideOcciputSwell` · `roundSideHairLayer` 헤어 워프, 긴 머리는 등 뒤로 낙하). 반대쪽 눈 제거 → 외곽선 2~3칸 안쪽 단일 눈(`MANAGER_SIDE_EYE_MAX_X 14`), 여성 아치형 속눈썹 + 흰 캐치라이트 + 볼터치, 남성 일자 눈썹 + 또렷한 눈동자(캐치라이트 `#f1f4f8`, 순백 없음). 남성 헤어 10종: `대머리 (옆머리)` + 신규 `shaved` `스킨헤드 (삭발)`(`SHAVED_SIDE_BACK` 손그림 뒤통수 · 목덜미 음영 · 정수리 광택), 여성 저장은 `pixie`로 매핑. `isBald` 계열 3곳(`ProfileCustomizerModal`, `MpPostMatchManagerPopup`, `PixelDynastyEpilogueSvg`)도 `shaved` 포함.
+- **2. 가짜 구단 시너지 (`formerClubs.ts`, `chemistryEngine.ts` + 호출부)**: `evaluateSharedClubHeritage`/`getPlayerAllClubs`에 `options.excludedCurrentClubName`. 2중 가드 — `isHomegrownYouthLinkEligible` 유스는 항상 `{ type: 'none' }`(성골 유대만), 우리 구단명은 `current`·전 소속 집합에서 제외(실제 원소속은 `appendFormerClubOnTransfer`로 `formerClubs`에 남아 같은 실존 구단 출신끼리 `former` 연결 유지). `calculateChemistry`·`evaluatePairLink`·`computeTradeSwapPreview`에 `userClubName`. 유저 스쿼드 케미 계산부(`GameContext` 11곳 · `dynastyReducerHelpers` · `LiveMatchBroadcast` · 이적시장 · FA · 오프시즌 · 시즌 아카이브 · `marketPreviewEngine` · `lineupOptimizer` · `phase2Bridge`)가 전달하고, `PitchBoard`·`MatchDayTacticsRoom`·경기 계산은 `GameContext`가 계산한 케미를 그대로 씀. 상대 구단 케미(`matchEngine` 상대 클럽 리프트)는 실제 소속이라 그대로. `applySlotSynergiesToStarters`가 `iq`도 리프트.
+- **3. GK 역할 (`types/tactics.ts`, `playerRoleTacticsEngine.ts`, `roleDevelopmentEngine.ts`, `RolePickerModal.tsx`)**: `PLAYER_ROLE_IDS` 14종, `lineGroup 'GK'`, `isGoalkeeperRoleId`. `sweeper_keeper`(핵심 `gk_kic`·`gk_pos`·`iq`, 체력 `×1.04`) · `line_shot_stopper`(`gk_ref`·`gk_div`·`gk_han`, `×0.94`). 성장 스탯은 `attrs.gk`(+IQ), 해금 스타일 `sweeper_keeper`/`shot_stopper`. 조합 시너지 `gk_sweeper_buildup_triangle`(+빌드업 CB) · `gk_box_wall`(+커버링 CB). 역할 배정 창은 선발 GK를 맨 앞에, GK에는 GK 역할만.
+- **4. 난이도 · 카운터 (`aiPlayerTacticsEngine.ts` 신설, `unifiedTacticsEngine.ts`, `playerRoleTacticsEngine.ts`, `matchEngine.ts`, `tacticalAdaptationEngine.ts`)**:
+  - 상대 감독 역할 운용 `buildAiPlayerTacticsConfig`(결정적 · 캐시): 적합도 `≥ 70` 역할, `≥ 72` 중심축, 숙련 `getAiRoleProficiencyPct` `82~98%`, 자체 이득 가중 `getAiRoleImpactScale` `0.05~0.10`(직접 상성으로 주로 작동).
+  - `ROLE_COUNTER_PAIRS` 18쌍(반대칭, `getRoleCounterDelta`, 합계 상한 `ROLE_COUNTER_TOTAL_CAP 0.3`).
+  - 5구역 이중 합산 제거: 대면 매치업 존 수정치는 순수 상성 델타만, 역할·조합·3중 공명 존은 `evaluateInternalPlayerTacticsOverlay`에서 1회. 플러스 적합도 넛지 `ROLE_SUITABILITY_GAIN_SCALE 0.65`.
+  - 상대 감독 특성 반영 `0.42 + ((OVR − 74)/19)^1.5 × 0.43`(42~85%, 이전 선형 24~58%). 시너지 축소 완화안은 밸런스 밴드를 깨서 미적용.
+  - 4연속 중심축 견제 `evaluateFocalPointStreakRead`(`FOCAL_STREAK_READ_THRESHOLD 4`, OVR `82+`, 감소 `35~65%`) · 에이스 마크 `resolveAiAceMark`(OVR `83+`, xG `−0.12~−0.22`, 득점 지분 `×0.78`, 2옵션 득점 `×1.2`·도움 `×1.1`, 마크 팀 수비 `−0.25`/후반 `−0.45`).
+  - 승부처 `buildRoleCounterTurningPoints`(`|Δ| ≥ 0.12`, 최대 3) → `PostMatchTacticsReportCard` `전술 승부처` 줄(카운터 적중/상성 고전). `MatchDayTacticsRoom` 상대 예상 역할·중심축·숙련·상성 칩·견제/마크 경고.
+- **5. 2D 시그니처 움직임 (`pitchEpvDecision.ts`, `pitchTacticalAiEngine.ts`, `pitchTacticalParams.ts`, `pitchRelationalSpatialAi.ts`, `pitchPixelSprites.ts`, `PitchMatch2D.tsx`, `LiveMatchBroadcast.tsx`)**: 역할 성향은 체감값(`vPerceived`/`epvPerceived`)에만 더함 — `resolveRolePassLean`/`resolveRoleCarryLean`/`resolveRoleTakeOnLean`/`resolveRoleShotLean`(±`0.003~0.012`), 실제 EPV 불변. GK 깊이 `SWEEPER_KEEPER_DEPTH_MIN/MAX 0.14/0.20`(소유 시, 수비 시 `0.07~0.16`) · `LINE_KEEPER_DEPTH_MIN/MAX 0.04/0.08`, 스위퍼 `sweeperGkBias ≥ 0.82` · 리턴 패스 · 롱 전환 `−0.2`, 샷스토퍼 롱 전환 `+0.3`. 앵커 `findZone14Playmaker` 그림자 마크(`ANCHOR_SHADOW_BLEND 0.55`), 커버링 CB `cover_vacated_gap` 후보 거리 `×0.6` + 골문 쪽 대각 커버, 터치라인 윙 폭 `y 0.05~0.095 / 0.905~0.95`. FX 카테고리 `keeper`(스위퍼 `#22d3ee` 레이더 링 · 샷스토퍼 `#818cf8` 방패 맥박, `gk_dive` 허용). 상대 팀도 `oppSidePitchTactics`로 같은 움직임(오버라이드 시 제외).
+- **6. 역할·상성 가이드 (`PlayerRoleGuideModal.tsx`·`playerRoleGuideData.ts` 신설, `PlayerTacticsPanel.tsx`, `RolePickerModal.tsx`)**: `📖 역할·상성 가이드` 1클릭(z `94`, 역할 배정 창 위 Esc는 가이드 먼저 닫힘). 3탭 — 역할 도감(필터 칩 · 5줄 카드), 상성 카운터(상대 유형 5종 2열 카드 + 전체 상성표 18쌍), 중심축·성장(단계 카드 4개). `useBodyScrollLock` · `max-h-[90dvh]` · 360px 가로 넘침 0. `TacticsGuideModal` `5. 선수 중심 전술` · `SystemGuideModal` `guide-tactics-player-roles`에 GK 역할·상성·4연속 견제 카드, 입문 튜토리얼 4단계 상성 미니 카드.
+- **7. 밸런스 측정 (20시즌 복제 하네스, 표본 1회씩 — 난수 잡음 있음)**:
+
+  | 구간 | v12.40.0 평균순위 / 승점 / 우승률 | v12.41.0 평균순위 / 승점 / 우승률 |
+  |---|---|---|
+  | OVR 90 | 1.75 / 83.9 / 45% | 1.9 / 83.1 / 45% |
+  | OVR 85 | 4.55 / 67.9 / 0% | 4.6 / 68.2 / 5% |
+  | OVR 79 | 13.6 / 44.0 / 0% | 14.05 / 43.4 / 0% |
+  | 84 풀시너지 vs 89 강팀 200경기 | 승 33% · 무패 63% | 승 36% · 무패 56% |
+
+  79 구간 평균순위가 상한(14.5)에 가까워 `balanceVerification`이 10회 중 약 1회 실패할 수 있음(단독 재실행으로 구분).
+- **8. 테스트·문서**: `v1241ManagerSideSynergyGkRolesAndDifficulty.test.ts`(7건: 측면 두상·스킨헤드, 가짜 시너지·IQ, GK 역할 깊이(실제 하프), 견제·마크, 상성·가이드 데이터, 2D 성향, 가이드 UI 위생). `youthAndFaBalanceFix` #2는 유스 구단선 `false`로 갱신(성골 유대만), 헤어 개수 테스트 10종. `CURRENT_APP_VERSION v12.41.0` · `WhatsNewModal` 5탭 `v12.38.0 ~ v12.41.0`.
+
+---
+
 ## v12.40.0 — 미소 짓는 남녀 감독 · 클럽하우스 따라가는 줌 카메라 기본(PC `360×192` · 모바일 `320×240`) & 캐릭터 `76/64` 존재감 · `ATLAS_PIXEL_SCALE 2`(32×32 타일) 전 구역 재질 · 2배 격자 타이틀 디오라마 · 8번째 능력치 `iq`(판단·침착) · 관계형 공간 연계(`pitchRelationalSpatialAi.ts`)
 
 > 롤백: 태그 `stable-before-v1240` · 로컬 백업 브랜치 `backup-before-v1240` (`212fe5c`, `v12.39.0`) · 보존: v12.39 내 팀 식별 링/▼ · 공 가진 선수 강조 · `receive_trap` · 64×64 감독 리그 · 세트피스 · 팀 블록 · EPV 판단, `1x:2x:4x` 결정성, `v1143Pitch2dGoalSync`, `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx`에 `backdrop-blur`·`zoom:` 0건

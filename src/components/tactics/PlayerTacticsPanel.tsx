@@ -66,6 +66,7 @@ import {
   SUB_FREQUENCY_OPTIONS,
   SUB_PRIORITY_OPTIONS,
 } from './playerTacticsUiMeta';
+import { PlayerRoleGuideModal } from './PlayerRoleGuideModal';
 import { RolePickerModal } from './RolePickerModal';
 
 export type PlayerTacticsSectionId = 'roles' | 'focal_setpiece' | 'subs' | 'matchup';
@@ -186,6 +187,7 @@ export function PlayerTacticsPanel({
   const [localPickerPlayerId, setLocalPickerPlayerId] = useState<string | null>(null);
   const [localPickerOpen, setLocalPickerOpen] = useState(false);
   const [focalPickerOpen, setFocalPickerOpen] = useState(false);
+  const [roleGuideOpen, setRoleGuideOpen] = useState(false);
   const [expandedSetPieceAll, setExpandedSetPieceAll] = useState<SetPieceKind | null>(null);
 
   const pickerOpen = localPickerOpen || Boolean(externalPickerPlayerId);
@@ -228,6 +230,31 @@ export function PlayerTacticsPanel({
     }
     return map;
   }, [outfieldList]);
+
+  // v12.41.0: individual roles also cover the starting GK (GK roles only), listed first.
+  const roleEligibleList = useMemo<OutfieldSlotInfo[]>(() => {
+    const keepers: OutfieldSlotInfo[] = [];
+    starters.forEach((p, idx) => {
+      if (!p || p.position !== 'GK') return;
+      const slot = formCfg.slots[idx];
+      keepers.push({
+        player: p,
+        slotIndex: idx,
+        slotLabel: slot?.label ?? p.position,
+        subPosition: slot?.subPosition ?? 'GK',
+        x: slot?.x ?? 50,
+      });
+    });
+    return [...keepers, ...outfieldList];
+  }, [starters, formCfg.slots, outfieldList]);
+
+  const roleEligibleById = useMemo(() => {
+    const map = new Map<string, OutfieldSlotInfo>();
+    for (const item of roleEligibleList) {
+      map.set(item.player.id, item);
+    }
+    return map;
+  }, [roleEligibleList]);
 
   const focusedIdSet = useMemo(() => new Set(focusedPlayerIds), [focusedPlayerIds]);
 
@@ -376,16 +403,25 @@ export function PlayerTacticsPanel({
           )}
         </div>
 
-        {customized && !locked && (
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={onResetPlayerTactics}
-            className="btn-ghost min-h-7 gap-1 px-2 py-0.5 text-[10.5px] text-slate-400 hover:text-rose-200 hover:border-rose-400/45 whitespace-nowrap"
+            onClick={() => setRoleGuideOpen(true)}
+            className="btn-ghost min-h-7 gap-1 px-2 py-0.5 text-[10.5px] font-bold text-sky-200 hover:border-sky-400/45 whitespace-nowrap"
           >
-            <RotateCcw className="w-3 h-3" />
-            초기화
+            📖 역할·상성 가이드
           </button>
-        )}
+          {customized && !locked && (
+            <button
+              type="button"
+              onClick={onResetPlayerTactics}
+              className="btn-ghost min-h-7 gap-1 px-2 py-0.5 text-[10.5px] text-slate-400 hover:text-rose-200 hover:border-rose-400/45 whitespace-nowrap"
+            >
+              <RotateCcw className="w-3 h-3" />
+              초기화
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 4-Section Clean Sub-Tab Switcher (2x2 on 360px mobile, 4-col on sm+) */}
@@ -468,7 +504,7 @@ export function PlayerTacticsPanel({
           {/* 3 Individual Role Slots */}
           <div className="space-y-2">
             {config.individualRoles.map((assign) => {
-              const info = outfieldById.get(assign.playerId);
+              const info = roleEligibleById.get(assign.playerId);
               const def = PLAYER_ROLE_DEFINITIONS[assign.roleId];
               if (!info) {
                 const benched = bench.find((b) => b?.id === assign.playerId) ?? null;
@@ -704,7 +740,7 @@ export function PlayerTacticsPanel({
             {config.individualRoles.length < MAX_INDIVIDUAL_ROLES && (
               <button
                 type="button"
-                disabled={locked || outfieldList.length === 0}
+                disabled={locked || roleEligibleList.length === 0}
                 onClick={() => openRolePickerFor(null)}
                 className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-emerald-500/45 bg-canvas px-3 py-2.5 text-xs font-extrabold text-emerald-300 hover:border-emerald-400/75 hover:bg-emerald-500/[0.08] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-45"
               >
@@ -717,15 +753,15 @@ export function PlayerTacticsPanel({
           </div>
 
           {/* Quick Starter Picker Strip (Click any outfield starter to inspect/assign role) */}
-          {!locked && outfieldList.length > 0 && (
+          {!locked && roleEligibleList.length > 0 && (
             <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-[10px]">
                 <span className="font-bold text-slate-400">
-                  선발 10인 빠른 역할 선택 (피치 역할 칩 클릭도 가능)
+                  선발 {roleEligibleList.length}인 빠른 역할 선택 (피치 역할 칩 클릭도 가능)
                 </span>
               </div>
               <div className="flex flex-wrap gap-1">
-                {outfieldList.map((item) => {
+                {roleEligibleList.map((item) => {
                   const assigned = config.individualRoles.find(
                     (r) => r.playerId === item.player.id,
                   );
@@ -1547,7 +1583,7 @@ export function PlayerTacticsPanel({
               ) : (
                 <div className="space-y-2">
                   {matchupReport.playerMatchups.map((item) => {
-                    const info = outfieldById.get(item.playerId);
+                    const info = roleEligibleById.get(item.playerId);
                     if (!info) return null;
                     const vMeta = getVerdictMeta(item.verdict);
                     const facing = buildMatchupFacingDetail({
@@ -1687,6 +1723,7 @@ export function PlayerTacticsPanel({
         onAssignRole={onSetPlayerIndividualRole}
         onClose={closeRolePicker}
       />
+      <PlayerRoleGuideModal open={roleGuideOpen} onClose={() => setRoleGuideOpen(false)} />
     </div>
   );
 }

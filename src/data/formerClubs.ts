@@ -425,6 +425,31 @@ export const VERIFIED_CAREER_CLUBS_BY_NAME: Record<string, string[]> = {
   '은완코 카누': ['AFC 아약스', '인테르 밀란', '아스널'],
 };
 
+type ClubHeritagePlayer = Pick<Player, 'name' | 'club' | 'formerClubs' | 'isLegend'> &
+  Partial<Pick<Player, 'isHomegrownYouth' | 'isYouthAcademy'>>;
+
+/**
+ * v12.41 — club-heritage options. `excludedCurrentClubName` is the user's own club: every signing and
+ * academy graduate carries it as `club`, so it can never prove a real shared club history.
+ */
+export interface ClubHeritageOptions {
+  readonly excludedCurrentClubName?: string | null;
+}
+
+/**
+ * Returns true if the player qualifies as a Homegrown Youth for the Platinum Homegrown Bond.
+ * Respects explicit `isHomegrownYouth: false`, activates immediately on `isHomegrownYouth: true`,
+ * and falls back to `isYouthAcademy` for legacy saves.
+ */
+export function isHomegrownYouthLinkEligible(
+  player: Partial<Pick<Player, 'isHomegrownYouth' | 'isYouthAcademy'>> | null | undefined,
+): boolean {
+  if (!player) return false;
+  if (player.isHomegrownYouth === true) return true;
+  if (player.isHomegrownYouth === false) return false;
+  return Boolean(player.isYouthAcademy);
+}
+
 /**
  * Returns verified former clubs (excluding the player's current club to avoid duplicate listing).
  */
@@ -443,21 +468,28 @@ export function getPlayerFormerClubs(
 /**
  * Returns all canonical clubs associated with a player (current club + verified former clubs).
  * For Legends (whose `club` is '레전드' / 'ICON'), returns their verified career clubs only.
+ * `options.excludedCurrentClubName` (the user's club) is dropped from the set: the real pre-transfer
+ * club survives in `formerClubs` via `appendFormerClubOnTransfer`.
  */
 export function getPlayerAllClubs(
   player: Pick<Player, 'name' | 'club' | 'formerClubs' | 'isLegend'>,
+  options?: ClubHeritageOptions,
 ): string[] {
+  const excluded = options?.excludedCurrentClubName?.trim() || null;
   const set = new Set<string>();
   if (
     !player.isLegend &&
     player.club &&
     player.club !== '레전드' &&
     player.club !== 'ICON' &&
-    player.club !== 'FA'
+    player.club !== 'FA' &&
+    player.club !== '유스 아카데미' &&
+    player.club !== excluded
   ) {
     set.add(player.club);
   }
   for (const c of getPlayerFormerClubs(player)) {
+    if (c === excluded || c === '유스 아카데미') continue;
     set.add(c);
   }
   return Array.from(set);
@@ -468,14 +500,20 @@ export function getPlayerAllClubs(
  * - 'current': both currently play for the exact same active club
  * - 'former': at least one shared club exists across current + verified formerClubs
  * - 'none': no shared club heritage
+ *
+ * v12.41 guards: a homegrown academy player never forms a club line (the Platinum Homegrown Bond is
+ * their only link), and the user's own club name never counts as shared heritage.
  */
 export function evaluateSharedClubHeritage(
-  a: Pick<Player, 'name' | 'club' | 'formerClubs' | 'isLegend'>,
-  b: Pick<Player, 'name' | 'club' | 'formerClubs' | 'isLegend'>,
+  a: ClubHeritagePlayer,
+  b: ClubHeritagePlayer,
+  options?: ClubHeritageOptions,
 ): {
   type: 'current' | 'former' | 'none';
   clubName?: string;
 } {
+  if (isHomegrownYouthLinkEligible(a) || isHomegrownYouthLinkEligible(b)) return { type: 'none' };
+  const excluded = options?.excludedCurrentClubName?.trim() || null;
   if (
     !a.isLegend &&
     !b.isLegend &&
@@ -483,14 +521,16 @@ export function evaluateSharedClubHeritage(
     b.club &&
     a.club === b.club &&
     a.club !== '레전드' &&
-    a.club !== 'FA'
+    a.club !== 'FA' &&
+    a.club !== '유스 아카데미' &&
+    a.club !== excluded
   ) {
     return { type: 'current', clubName: a.club };
   }
 
-  const clubsA = getPlayerAllClubs(a);
+  const clubsA = getPlayerAllClubs(a, options);
   if (clubsA.length === 0) return { type: 'none' };
-  const clubsB = new Set(getPlayerAllClubs(b));
+  const clubsB = new Set(getPlayerAllClubs(b, options));
   for (const c of clubsA) {
     if (clubsB.has(c)) {
       return { type: 'former', clubName: c };

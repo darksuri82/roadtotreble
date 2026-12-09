@@ -62,6 +62,8 @@ export function buildPhase2HandoffState(params: {
     starters,
     defaultTactic,
     managerTraitId,
+    undefined,
+    { userClubName: userClub.name },
   );
   const teamRatings = calculateTeamRatings(
     formation,

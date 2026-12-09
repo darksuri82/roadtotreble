@@ -224,6 +224,7 @@ export type ManagerHairStyleId =
   | 'slick'
   | 'buzz'
   | 'bald'
+  | 'shaved'
   | 'curly'
   | 'mohawk'
   | 'long_tied'
@@ -678,6 +679,8 @@ export interface TacticalHistoryEntry {
   tactic: TacticId;
   round: number;
   competition: 'league' | 'cup' | 'ucl';
+  /** v12.41.0: focal point player used in that match (optional for old saves) */
+  focalPointPlayerId?: string | null;
 }
 
 export interface TacticalAdaptationAlert {

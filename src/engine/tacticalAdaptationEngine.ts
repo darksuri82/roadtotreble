@@ -450,6 +450,8 @@ export function recordMatchTacticalAdaptation(params: {
   competition: 'league' | 'cup' | 'ucl';
   staffCoachId?: StaffCoachId | null;
   managerTraitId?: ManagerTraitId | null;
+  /** v12.41.0: focal point player of this match (feeds the 4-match read) */
+  focalPointPlayerId?: string | null;
 }): TacticalAdaptationState {
   const base = params.prev ?? createInitialTacticalAdaptationState();
   const nextHistory: TacticalHistoryEntry[] = [
@@ -459,6 +461,7 @@ export function recordMatchTacticalAdaptation(params: {
       tactic: params.tactic,
       round: params.round,
       competition: params.competition,
+      ...(params.focalPointPlayerId ? { focalPointPlayerId: params.focalPointPlayerId } : {}),
     },
   ].slice(-ADAPTATION_STREAK_HISTORY_LIMIT);
 

@@ -947,7 +947,7 @@ export function buildTeamAgentProfiles(
       0.04,
       1.0,
     );
-    const sweeperGkBias = clamp(
+    let sweeperGkBias = clamp(
       (slotIndex === 0 ? 0.35 : 0) +
         (ps.has('sweeper_keeper') ? 0.52 : 0) -
         (ps.has('shot_stopper') ? 0.28 : 0) +
@@ -966,6 +966,9 @@ export function buildTeamAgentProfiles(
     const roleStaminaMult =
       (p ? roleStaminaMap[p.id] : undefined) ??
       (assignedRole ? PLAYER_ROLE_DEFINITIONS[assignedRole].staminaMult : 1.0);
+    // v12.41.0 keeper roles: the sweeper reads the space behind the line, the shot stopper his line
+    if (assignedRole === 'sweeper_keeper') sweeperGkBias = Math.max(sweeperGkBias, 0.82);
+    else if (assignedRole === 'line_shot_stopper') sweeperGkBias = Math.min(sweeperGkBias, 0.06);
 
     let ballMagnetBias = 0;
     let carrierHoldMult = 1.0;
@@ -977,6 +980,16 @@ export function buildTeamAgentProfiles(
     const suitScale = clamp(0.62 + roleSuitability * 0.45, 0.72, 1.08);
 
     switch (assignedRole) {
+      case 'sweeper_keeper':
+        // quick short restart to the first build-up man
+        returnPassBias += 0.32 * suitScale;
+        carrierHoldMult = 0.92;
+        longSwitchBias = clamp(longSwitchBias - 0.2, 0.05, 1.0);
+        break;
+      case 'line_shot_stopper':
+        // safety first: the long clearance over the press
+        longSwitchBias = clamp(longSwitchBias + 0.3 * suitScale, 0.05, 1.0);
+        break;
       case 'regista':
         dropToLinkBias = Math.max(dropToLinkBias, 0.92);
         ballMagnetBias += 0.64 * suitScale;
@@ -1302,6 +1315,12 @@ export function computeAgentLiveStamina(
   });
 }
 
+/** v12.41.0 keeper role depth bands (pitch-length fraction off the own goal line). */
+export const SWEEPER_KEEPER_DEPTH_MIN = 0.14;
+export const SWEEPER_KEEPER_DEPTH_MAX = 0.2;
+export const LINE_KEEPER_DEPTH_MIN = 0.04;
+export const LINE_KEEPER_DEPTH_MAX = 0.08;
+
 /**
  * Layer 1 + 2 + 3 + 4 Unified 3-Phase Formation Anchor Calculator.
  * Transforms every one of the 9 formations dynamically across:
@@ -1351,6 +1370,20 @@ export function computeDynamicFormationTarget(params: {
       (0.45 + ballAdvance * 0.9);
     gx += dir * sweepStep;
     const gy = clamp(0.5 + (ball.y - 0.5) * 0.24, 0.36, 0.64);
+    // v12.41.0 keeper roles: fixed depth bands off the goal line (advance with the ball)
+    const keeperRole = profile.assignedRole;
+    if (keeperRole === 'sweeper_keeper' || keeperRole === 'line_shot_stopper') {
+      const adv01 = clamp(ballAdvance / 0.45, 0, 1);
+      const inPossession =
+        mode === 'buildup' || mode === 'progression' || mode === 'transition_attack';
+      const depth =
+        keeperRole === 'sweeper_keeper'
+          ? inPossession
+            ? SWEEPER_KEEPER_DEPTH_MIN + adv01 * (SWEEPER_KEEPER_DEPTH_MAX - SWEEPER_KEEPER_DEPTH_MIN)
+            : 0.07 + adv01 * 0.09
+          : LINE_KEEPER_DEPTH_MIN + adv01 * (LINE_KEEPER_DEPTH_MAX - LINE_KEEPER_DEPTH_MIN);
+      return { x: isHome ? depth : 1 - depth, y: gy };
+    }
     return {
       x: isHome ? clamp(gx, 0.038, 0.18) : clamp(gx, 0.82, 0.962),
       y: gy,
@@ -1648,10 +1681,16 @@ export function computeDynamicFormationTarget(params: {
           profile.assignedRole === 'inverted_fb');
 
       if (isWinger && !isInvertedWinger && laneSide !== 0) {
+        // v12.41.0: a touchline winger holds the outermost lane (y < 0.10 / y > 0.90)
+        const hugLine = profile.assignedRole === 'touchline_winger';
         y =
           laneSide < 0
-            ? clamp(Math.min(y, 0.135), 0.06, 0.14)
-            : clamp(Math.max(y, 0.865), 0.86, 0.94);
+            ? hugLine
+              ? clamp(Math.min(y, 0.095), 0.05, 0.095)
+              : clamp(Math.min(y, 0.135), 0.06, 0.14)
+            : hugLine
+              ? clamp(Math.max(y, 0.905), 0.905, 0.95)
+              : clamp(Math.max(y, 0.865), 0.86, 0.94);
       } else if (isCM || isCAM || (isWinger && isInvertedWinger) || isInvertedFb) {
         if (Math.abs(base.y - 0.5) >= 0.04) {
           const hsSign = laneSide !== 0 ? laneSide : base.y < 0.5 ? -1 : 1;

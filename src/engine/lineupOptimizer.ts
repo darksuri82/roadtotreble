@@ -166,6 +166,7 @@ function evaluateFullLineupObjective(
   formation: FormationId,
   tactic: TacticId,
   managerTraitId: ManagerTraitId | null,
+  userClubName: string | null = null,
 ): number {
   const slots = FORMATIONS[formation].slots;
   let effectiveOvrSum = 0;
@@ -186,7 +187,7 @@ function evaluateFullLineupObjective(
     else if (fit.fit === 'severe') fitShapeBonus -= 18;
   }
 
-  const chem = calculateChemistry(formation, starters, tactic, managerTraitId);
+  const chem = calculateChemistry(formation, starters, tactic, managerTraitId, undefined, { userClubName });
   // Chemistry OVR bonus applies across the whole XI (11 players) plus gentle tie-breaker on total chemistry
   return effectiveOvrSum + chem.chemistryOvrBonus * 11 + chem.total * 0.08 + fitShapeBonus;
 }
@@ -222,6 +223,8 @@ export function optimizeBestLineup(
   formation: FormationId,
   tactic: TacticId,
   managerTraitId: ManagerTraitId | null = null,
+  /** v12.41: the user's club name (no fake same-club lines in the chemistry tie-breaker). */
+  userClubName: string | null = null,
 ): { starters: (Player | null)[]; bench: (Player | null)[] } {
   const targetBenchSize = Math.max(5, currentBench.length);
   const pool: Player[] = [];
@@ -287,6 +290,7 @@ export function optimizeBestLineup(
     formation,
     tactic,
     managerTraitId,
+    userClubName,
   );
 
   for (let pass = 0; pass < 6; pass += 1) {
@@ -302,6 +306,7 @@ export function optimizeBestLineup(
           formation,
           tactic,
           managerTraitId,
+          userClubName,
         );
         if (candidateScore > bestScore + 0.001) {
           bestScore = candidateScore;
@@ -323,6 +328,7 @@ export function optimizeBestLineup(
           formation,
           tactic,
           managerTraitId,
+          userClubName,
         );
         if (candidateScore > bestScore + 0.001) {
           bestScore = candidateScore;
@@ -359,6 +365,8 @@ export function optimizeCurrentStartersForFormation(
   formation: FormationId,
   tactic: TacticId,
   managerTraitId: ManagerTraitId | null = null,
+  /** v12.41: the user's club name (no fake same-club lines in the chemistry tie-breaker). */
+  userClubName: string | null = null,
 ): (Player | null)[] {
   const activePlayers = currentStarters.filter((p): p is Player => p !== null);
   if (activePlayers.length === 0) {
@@ -403,6 +411,7 @@ export function optimizeCurrentStartersForFormation(
     formation,
     tactic,
     managerTraitId,
+    userClubName,
   );
 
   for (let pass = 0; pass < 5; pass += 1) {
@@ -416,6 +425,7 @@ export function optimizeCurrentStartersForFormation(
           formation,
           tactic,
           managerTraitId,
+          userClubName,
         );
         if (candidateScore > bestScore + 0.001) {
           bestScore = candidateScore;

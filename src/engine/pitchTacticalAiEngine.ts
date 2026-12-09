@@ -100,6 +100,37 @@ export const MIN_LONG_RANGE_SHOT_DEPTH = 0.68;
 export const MIN_DIRECT_FK_SHOT_DEPTH = 0.66;
 export const MIN_BOX_FINISH_SHOT_DEPTH = 0.78;
 
+/** v12.41.0: how far a ball-winning anchor leans onto the free 10 / focal point he shadows */
+export const ANCHOR_SHADOW_BLEND = 0.55;
+
+/**
+ * v12.41.0: the opposing playmaker sitting in Zone 14 in front of our box (their free-roam 10 or
+ * focal point first, then a CAM), or null. Depth is measured from our own goal line.
+ */
+export function findZone14Playmaker(
+  oppAgents: readonly PlayerAgentState[],
+  isHome: boolean,
+): PlayerAgentState | null {
+  let best: PlayerAgentState | null = null;
+  let bestRank = -1;
+  for (let j = 1; j < oppAgents.length; j += 1) {
+    const o = oppAgents[j];
+    const ownDepth = isHome ? o.x : 1 - o.x;
+    if (ownDepth < 0.16 || ownDepth > 0.46 || Math.abs(o.y - 0.5) > 0.2) continue;
+    const rank =
+      o.profile.assignedRole === 'free_roam_10' || o.profile.isFocalPoint
+        ? 2
+        : o.profile.subPosition === 'CAM'
+          ? 1
+          : 0;
+    if (rank > bestRank) {
+      best = rank > 0 ? o : null;
+      bestRank = rank;
+    }
+  }
+  return best;
+}
+
 /** Zone-based backpass caps (prevent absurd box -> own-half 50m backpasses) */
 export const BOX_ZONE_MIN_DEPTH = 0.78;
 export const FINAL_THIRD_MIN_DEPTH = 0.66;
@@ -2238,6 +2269,7 @@ export function executeCarrierUtilityDecision(
         pressure01,
         composureNorm: sockets.composureNorm,
         iqNorm: sockets.iqNorm,
+        role: prof.assignedRole,
       });
       const m = state.liveMetrics;
       const shotsLeft = isHome
@@ -2304,9 +2336,10 @@ export function executeCarrierUtilityDecision(
             defenders,
             atkDoctrine,
             transition: transitionOn,
+            role: prof.assignedRole,
           });
           const endsInBox = getAttackDepth(isHome, spot.x) >= BOX_ZONE_MIN_DEPTH;
-          let value = scaleEpv(ev.pPerceived, ev.vNext, ev.cTurn, endsInBox);
+          let value = scaleEpv(ev.pPerceived, ev.vPerceived, ev.cTurn, endsInBox);
           // v12.37 protecting a lead: running it to the corner flag burns the clock
           if (protectingLead && carrierDepth >= 0.5 && Math.abs(spot.y - 0.5) > 0.3) {
             value += atkDoctrine.protectUrgency * 0.012;
@@ -2356,8 +2389,9 @@ export function executeCarrierUtilityDecision(
             teammates,
             defenders,
             atkDoctrine,
+            role: prof.assignedRole,
           });
-          takeOnScore = epvToSoftmaxScore(scaleEpv(ev.pPerceived, ev.vNext, ev.cTurn, inBoxZone));
+          takeOnScore = epvToSoftmaxScore(scaleEpv(ev.pPerceived, ev.vPerceived, ev.cTurn, inBoxZone));
           // v12.37 clutch ③: the ace takes his man on
           if (clutchAce) takeOnScore += clutchGamble * 0.24;
           // v12.40 relational iso: team-mates have cleared his 1v1 space, so the dribbler goes
@@ -4378,6 +4412,15 @@ export function updateTeamAgentsTactical(params: {
         targetX = lerp(targetX, teamCbLineX + dir * 0.085, 0.35);
         targetY = lerp(targetY, clamp(state.ball.y, 0.32, 0.68), 0.42);
         intent = 'cover_shadow';
+        // v12.41.0: the ball-winning anchor shadows their free 10 / focal point in Zone 14
+        if (agent.profile.assignedRole === 'ball_winner_anchor') {
+          const shadowRef = findZone14Playmaker(oppAgents, isHome);
+          if (shadowRef) {
+            const mp = goalSideMarkPoint(shadowRef, isHome);
+            targetX = lerp(targetX, mp.x, ANCHOR_SHADOW_BLEND);
+            targetY = lerp(targetY, mp.y, ANCHOR_SHADOW_BLEND);
+          }
+        }
       } else {
         targetY = lerp(targetY, clamp(anchor.y + ballSideOffsetY * 0.9, 0.10, 0.90), 0.40);
         intent = 'hold_shape';

@@ -14,6 +14,7 @@ import { BOTTLENECK_THRESHOLD } from '../../engine/playerRoleTacticsEngine';
 import { getPrimaryPosition } from '../../engine/positionEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
+import { PlayerRoleGuideModal } from './PlayerRoleGuideModal';
 import type { FormationId, ManagerTraitId } from '../../types/game';
 import type { Player, SubPosition } from '../../types/player';
 import {
@@ -207,25 +208,32 @@ function RolePickerModalInner({
   onAssignRole,
   onClose,
 }: Omit<RolePickerModalProps, 'open'>) {
-  useModalEscape(onClose);
+  const [guideOpen, setGuideOpen] = useState(false);
+  // the stacked guide closes first on Escape
+  useModalEscape(onClose, !guideOpen);
 
   const formCfg = FORMATIONS[formation] ?? FORMATIONS['4-3-3'];
 
+  // v12.41.0: the starting GK is listed first and only receives GK roles.
   const outfieldStarters = useMemo<OutfieldStarterEntry[]>(() => {
     const roleMap = new Map(individualRoles.map((r) => [r.playerId, r.roleId]));
+    const keepers: OutfieldStarterEntry[] = [];
     const list: OutfieldStarterEntry[] = [];
     starters.forEach((p, idx) => {
-      if (!p || p.position === 'GK') return;
+      if (!p) return;
       const slot = formCfg.slots[idx];
-      list.push({
+      const entry: OutfieldStarterEntry = {
         player: p,
         slotIndex: idx,
         slotLabel: slot?.label ?? p.position,
-        subPosition: slot?.subPosition ?? getPrimaryPosition(p),
+        subPosition:
+          slot?.subPosition ?? (p.position === 'GK' ? 'GK' : getPrimaryPosition(p)),
         assignedRoleId: roleMap.get(p.id) ?? null,
-      });
+      };
+      if (p.position === 'GK') keepers.push(entry);
+      else list.push(entry);
     });
-    return list;
+    return [...keepers, ...list];
   }, [starters, formCfg.slots, individualRoles]);
 
   const [selectedPlayerId, setSelectedPlayerId] = useState<string>(() => {
@@ -235,7 +243,9 @@ function RolePickerModalInner({
     ) {
       return initialPlayerId;
     }
-    const firstUnassigned = outfieldStarters.find((e) => !e.assignedRoleId);
+    const firstUnassigned =
+      outfieldStarters.find((e) => !e.assignedRoleId && e.player.position !== 'GK') ??
+      outfieldStarters.find((e) => !e.assignedRoleId);
     return firstUnassigned?.player.id ?? outfieldStarters[0]?.player.id ?? '';
   });
 
@@ -278,21 +288,30 @@ function RolePickerModalInner({
               선발 선수를 고르면 배치 포지션에 맞는 역할이 적합도 순으로 정렬됩니다.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="닫기"
-            className="modal-close shrink-0"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setGuideOpen(true)}
+              className="btn-ghost min-h-7 gap-1 px-2 py-0.5 text-[10.5px] font-bold text-sky-200 hover:border-sky-400/45 whitespace-nowrap"
+            >
+              📖 역할·상성 가이드
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="닫기"
+              className="modal-close shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Starter Strip Selector */}
         <div className="shrink-0 border-b border-line bg-canvas px-3 py-2.5 space-y-2">
           <div className="flex items-center justify-between gap-2 text-[10.5px]">
             <span className="font-bold text-slate-400 whitespace-nowrap">
-              선발 필드 플레이어 선택
+              선발 선수 선택
             </span>
             {activeEntry?.assignedRoleId && (
               <button
@@ -504,11 +523,12 @@ function RolePickerModalInner({
             </>
           ) : (
             <div className="empty-state">
-              선발 필드 플레이어가 배치된 뒤 개별 역할을 지정할 수 있습니다.
+              선발 선수가 배치된 뒤 개별 역할을 지정할 수 있습니다.
             </div>
           )}
         </div>
       </div>
+      <PlayerRoleGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }

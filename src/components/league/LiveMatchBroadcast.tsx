@@ -20,6 +20,7 @@ import { getClubManager } from '../../data/aiManagers';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
+import { buildAiPlayerTacticsConfig } from '../../engine/aiPlayerTacticsEngine';
 import { calculateChemistry } from '../../engine/chemistryEngine';
 import { buildAiClubRoster } from '../../engine/dataLoader';
 import {
@@ -1486,6 +1487,8 @@ export function LiveMatchBroadcast({
         draftStarters,
         userActiveTactic,
         state.manager.traitId,
+        undefined,
+        { userClubName: state.userClub.name },
       )
     : chemistry;
 
@@ -1546,7 +1549,7 @@ export function LiveMatchBroadcast({
   );
   const rawHomeTacticLive = fullResult?.homeTactic ?? halftime.homeTactic;
   const rawAwayTacticLive = fullResult?.awayTactic ?? halftime.awayTactic;
-  // When an elite AI triggers a mid-1st-half twist, show & simulate the preview tactic until `counterMinute`
+  // When an elite opposing manager triggers a mid-1st-half twist, show & simulate the preview tactic until `counterMinute`
   const homeTacticLive: TacticId =
     !halftime.isUserHome &&
     activePreMatchCounter &&
@@ -1931,6 +1934,20 @@ export function LiveMatchBroadcast({
     ? oppManager.ovr
     : myManagerOvr;
 
+  // v12.41.0: the opposing manager fields his own roles / focal point on the 2D pitch too (the
+  // same cached deterministic plan the match engine uses; overrides such as MP pass none)
+  const oppSideXi = oppActiveStarters.filter((p): p is Player => p !== null);
+  const oppSidePitchTactics =
+    !override && oppSideXi.length >= 11
+      ? buildAiPlayerTacticsConfig({
+          starters: oppSideXi,
+          formation: halftime.isUserHome ? liveAwayFormation : liveHomeFormation,
+          tactic: halftime.isUserHome ? awayTacticLive : homeTacticLive,
+          managerOvr: oppManager.ovr,
+          managerTraitId: oppManager.traitId ?? null,
+        }).config
+      : undefined;
+
   const homeChemistryForPitch =
     halftime.isUserHome && !override?.homeStartersOverride
       ? chemistry
@@ -1939,6 +1956,8 @@ export function LiveMatchBroadcast({
           homeStartersForPitch,
           homeTacticLive,
           homeManagerTraitForPitch,
+          undefined,
+          { userClubName: halftime.isUserHome ? state.userClub.name : null },
         );
   const awayChemistryForPitch =
     !halftime.isUserHome && !override?.awayStartersOverride
@@ -1948,6 +1967,8 @@ export function LiveMatchBroadcast({
           awayStartersForPitch,
           awayTacticLive,
           awayManagerTraitForPitch,
+          undefined,
+          { userClubName: halftime.isUserHome ? null : state.userClub.name },
         );
 
   const userEnteredAtRecord: Record<string, number> = {};
@@ -2206,7 +2227,7 @@ export function LiveMatchBroadcast({
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2 sm:p-3 space-y-2">
           {/* Compact Live Scoreboard & Stats Strip */}
           <div className="rounded-lg border border-line bg-canvas px-2.5 sm:px-3 py-1.5 space-y-1.5">
-            {/* 1-Line AI Pre-Match / 1st-Half Tactical Counter Notification */}
+            {/* 1-Line Opposing-Manager Pre-Match / 1st-Half Tactical Counter Notification */}
             {(phase === 'first_half' || phase === 'halftime') &&
               activePreMatchCounter &&
               preMatchCounterRevealed && (
@@ -2216,7 +2237,7 @@ export function LiveMatchBroadcast({
                 </div>
               )}
 
-            {/* 1-Line AI Manager Halftime Counter Notification */}
+            {/* 1-Line Opposing-Manager Halftime Counter Notification */}
             {phase === 'second_half' &&
               (fullResult?.aiHalftimeAdjustment ?? halftime.aiHalftimeAdjustment) && (
                 <div className="flex items-center justify-center rounded-md border border-amber-400/35 bg-amber-500/10 px-2.5 py-1 text-[11px] font-bold text-amber-200">
@@ -2641,12 +2662,16 @@ export function LiveMatchBroadcast({
                   homePlayerTactics={
                     !override && halftime.isUserHome && 'playerTactics' in state
                       ? state.playerTactics
-                      : undefined
+                      : !halftime.isUserHome
+                        ? oppSidePitchTactics
+                        : undefined
                   }
                   awayPlayerTactics={
                     !override && !halftime.isUserHome && 'playerTactics' in state
                       ? state.playerTactics
-                      : undefined
+                      : halftime.isUserHome
+                        ? oppSidePitchTactics
+                        : undefined
                   }
                   homePreMatchGambit={null}
                   awayPreMatchGambit={null}

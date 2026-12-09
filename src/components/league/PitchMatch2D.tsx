@@ -1618,8 +1618,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           // Role signature micro-FX (1x/2x active, 4x skipped, 1.8s per-agent cooldown)
           roleFxCooldowns[flatIdx] = Math.max(0, roleFxCooldowns[flatIdx] - stepDt);
           const isOutfield = flatIdx !== 0 && flatIdx !== 11;
+          const hasKeeperRole =
+            !isOutfield &&
+            (ag.profile.assignedRole === 'sweeper_keeper' ||
+              ag.profile.assignedRole === 'line_shot_stopper');
           if (
-            isOutfield &&
+            (isOutfield || hasKeeperRole) &&
             (ag.profile.isFocalPoint || ag.profile.assignedRole) &&
             roleFxCooldowns[flatIdx] <= 0
           ) {
@@ -1635,7 +1639,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               (ag.spriteAction === 'pass_kick' ||
                 ag.spriteAction === 'power_kick' ||
                 ag.spriteAction === 'shield_scan' ||
-                ag.spriteAction === 'jockey_defend');
+                ag.spriteAction === 'jockey_defend' ||
+                (hasKeeperRole && ag.spriteAction === 'gk_dive'));
             if (enteredRoleIntent || enteredRoleAction) {
               const roleStyle = resolvePitchRoleBadgeStyle(
                 ag.profile.assignedRole,
@@ -3631,8 +3636,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             const teamSecondary = item.isHome ? homeStroke : awayStroke;
             const isUserTeamAgent =
               curUserSide === null ? undefined : (curUserSide === 'home') === item.isHome;
+            const keeperRoleRing =
+              isGk &&
+              (agent.profile.assignedRole === 'sweeper_keeper' ||
+                agent.profile.assignedRole === 'line_shot_stopper');
             const roleStyle =
-              !isGk && (agent.profile.isFocalPoint || agent.profile.assignedRole)
+              (!isGk && (agent.profile.isFocalPoint || agent.profile.assignedRole)) || keeperRoleRing
                 ? resolvePitchRoleBadgeStyle(
                     agent.profile.assignedRole,
                     agent.profile.isFocalPoint,
@@ -3655,7 +3664,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               staminaPct: agent.staminaPct,
               pulsePhase: sim.simTime,
               roleRingColor:
-                !isGk && agent.profile.assignedRole ? roleStyle?.accentColor ?? null : null,
+                (!isGk || keeperRoleRing) && agent.profile.assignedRole
+                  ? roleStyle?.accentColor ?? null
+                  : null,
               roleActivePulse,
               isUserTeam: isUserTeamAgent,
             });

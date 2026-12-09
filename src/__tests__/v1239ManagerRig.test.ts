@@ -121,7 +121,7 @@ describe('v12.39 64x64 SD manager rig (male vs female head coaches)', () => {
     expect(new Set(FEMALE_MANAGER_HAIRS)).toEqual(new Set(getHairStyleOptionsForGender('female').map((o) => o.id)));
     expect(new Set(MALE_MANAGER_OUTFITS)).toEqual(new Set(getOutfitOptionsForGender('male').map((o) => o.id)));
     expect(new Set(FEMALE_MANAGER_OUTFITS)).toEqual(new Set(getOutfitOptionsForGender('female').map((o) => o.id)));
-    expect(MALE_MANAGER_HAIRS).toHaveLength(9);
+    expect(MALE_MANAGER_HAIRS).toHaveLength(10);
     expect(FEMALE_MANAGER_HAIRS).toHaveLength(8);
     expect(MALE_MANAGER_OUTFITS).toHaveLength(9);
     expect(FEMALE_MANAGER_OUTFITS).toHaveLength(8);

@@ -157,7 +157,7 @@ export function ProfileCustomizerModal({
 
   const activeGender: ManagerGenderId =
     avatar.gender === 'female' ? 'female' : 'male';
-  const isBald = avatar.hairStyle === 'bald';
+  const isBald = avatar.hairStyle === 'bald' || avatar.hairStyle === 'shaved';
   const genderHairOptions = getHairStyleOptionsForGender(activeGender);
   const genderOutfitOptions = getOutfitOptionsForGender(activeGender);
 

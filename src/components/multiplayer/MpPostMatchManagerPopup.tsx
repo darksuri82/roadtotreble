@@ -173,7 +173,7 @@ function PixelDefeatedManagerMotionSvg({
     clubSecondaryColor,
   );
   const { cfg, skin, hair, topMain, topShade, bottomMain, shoeMain } = pal;
-  const isBald = cfg.hairStyle === 'bald';
+  const isBald = cfg.hairStyle === 'bald' || cfg.hairStyle === 'shaved';
   const O = '#141016';
 
   const W = 44;

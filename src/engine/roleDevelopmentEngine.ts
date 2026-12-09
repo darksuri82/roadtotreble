@@ -95,6 +95,9 @@ export const ROLE_KEY_GROWTH_STATS: Record<PlayerRoleId, readonly RoleGrowableSt
   inside_forward: ['sho', 'dri'],
   target_man: ['aer', 'phy', 'sho'],
   line_breaker_st: ['phy', 'sho'],
+  // v12.41.0: GK 역할은 진짜 `attrs.gk` 능력치(+IQ)로 성장
+  sweeper_keeper: ['gk_kic', 'gk_pos', 'iq'],
+  line_shot_stopper: ['gk_ref', 'gk_div', 'gk_han'],
 };
 
 export const FOCAL_KEY_GROWTH_STATS: Record<FocalPointMode, readonly RoleGrowableStatKey[]> = {
@@ -116,6 +119,8 @@ export const ROLE_UNLOCK_PLAYSTYLE_MAP: Record<PlayerRoleId, PlaystyleId> = {
   target_man: 'complete_forward',
   line_breaker_st: 'line_breaker',
   inverted_fb: 'deep_playmaker',
+  sweeper_keeper: 'sweeper_keeper',
+  line_shot_stopper: 'shot_stopper',
 };
 
 /** v12.40.0: 역할 성장 후보에서 IQ를 고를 때 더하는 가산치(기술 능력치보다 한 박자 늦게 성장) */
@@ -130,7 +135,48 @@ const STAT_SHORT_LABELS: Record<RoleGrowableStatKey, string> = {
   def: 'DEF',
   phy: 'PHY',
   iq: 'IQ',
+  gk_div: 'DIV',
+  gk_han: 'HAN',
+  gk_ref: 'REF',
+  gk_kic: 'KIC',
+  gk_pos: 'POS',
 };
+
+type GoalkeeperGrowableKey = 'gk_div' | 'gk_han' | 'gk_ref' | 'gk_kic' | 'gk_pos';
+
+function isGoalkeeperGrowableKey(key: RoleGrowableStatKey): key is GoalkeeperGrowableKey {
+  return (
+    key === 'gk_div' ||
+    key === 'gk_han' ||
+    key === 'gk_ref' ||
+    key === 'gk_kic' ||
+    key === 'gk_pos'
+  );
+}
+
+/** v12.41.0: reads any role-growable stat, including keeper skills in `attrs.gk`. */
+export function readRoleGrowableAttr(attrs: PlayerAttributes, key: RoleGrowableStatKey): number {
+  if (isGoalkeeperGrowableKey(key)) {
+    const gk = attrs.gk;
+    if (!gk) return attrs.def;
+    return gk[key.slice(3) as 'div' | 'han' | 'ref' | 'kic' | 'pos'];
+  }
+  return readFieldAttr(attrs, key);
+}
+
+/** v12.41.0: returns a copy of `attrs` with one role-growable stat set to `value`. */
+function withRoleGrowableAttr(
+  attrs: PlayerAttributes,
+  key: RoleGrowableStatKey,
+  value: number,
+): PlayerAttributes {
+  if (isGoalkeeperGrowableKey(key)) {
+    if (!attrs.gk) return attrs;
+    const sub = key.slice(3) as 'div' | 'han' | 'ref' | 'kic' | 'pos';
+    return { ...attrs, gk: { ...attrs.gk, [sub]: value } };
+  }
+  return { ...attrs, [key]: value };
+}
 
 const FOCAL_KOREAN_LABELS: Record<FocalPointMode, string> = {
   finish: '피니시 중심축',
@@ -157,6 +203,8 @@ const DEFENSIVE_ROLES = new Set<PlayerRoleId>([
   'ball_playing_cb',
   'covering_stopper',
   'ball_winner_anchor',
+  'sweeper_keeper',
+  'line_shot_stopper',
 ]);
 
 function clamp(v: number, min: number, max: number): number {
@@ -611,7 +659,8 @@ function pickNextGrowableKeyStat(
   for (const key of candidateKeys) {
     const seasonSingle = dev.seasonStatGainsByKey[key] ?? 0;
     if (seasonSingle >= ROLE_DEV_SEASON_SINGLE_STAT_CAP) continue;
-    const currentVal = readFieldAttr(attrs, key);
+    if (isGoalkeeperGrowableKey(key) && !attrs.gk) continue;
+    const currentVal = readRoleGrowableAttr(attrs, key);
     if (currentVal >= statCeiling) continue;
     const pickVal = key === 'iq' ? currentVal + ROLE_IQ_PICK_HANDICAP : currentVal;
     if (pickVal < bestVal) {
@@ -887,12 +936,9 @@ export function computePostMatchRoleGrowth(
         }
 
         dev.progress = Math.max(0, round2(dev.progress - ROLE_DEV_PROGRESS_THRESHOLD));
-        const beforeVal = readFieldAttr(cloned.attrs!, chosenKey);
+        const beforeVal = readRoleGrowableAttr(cloned.attrs!, chosenKey);
         const afterVal = beforeVal + 1;
-        cloned.attrs = {
-          ...cloned.attrs!,
-          [chosenKey]: afterVal,
-        };
+        cloned.attrs = withRoleGrowableAttr(cloned.attrs!, chosenKey, afterVal);
         dev.seasonStatGains += 1;
         dev.seasonStatGainsByKey[chosenKey] =
           (dev.seasonStatGainsByKey[chosenKey] ?? 0) + 1;
@@ -928,7 +974,10 @@ export function computePostMatchRoleGrowth(
                   ? clamp(cloned.mid + 1, 35, 97)
                   : cloned.mid,
               def:
-                chosenKey === 'def' || chosenKey === 'aer' || chosenKey === 'phy'
+                chosenKey === 'def' ||
+                chosenKey === 'aer' ||
+                chosenKey === 'phy' ||
+                isGoalkeeperGrowableKey(chosenKey)
                   ? clamp(cloned.def + 1, 30, 97)
                   : cloned.def,
             };

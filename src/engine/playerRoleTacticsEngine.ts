@@ -6,6 +6,7 @@ import {
   getFocalFamiliarityKey,
   getRoleFamiliarityKey,
   hasActiveOnPitchTactics,
+  isGoalkeeperRoleId,
   PLAYER_ROLE_DEFINITIONS,
   ROLE_FAMILIARITY_INITIAL,
   ROLE_FAMILIARITY_MAX,
@@ -40,6 +41,11 @@ export const BOTTLENECK_PENALTY_SLOPE = 0.9;
 export const PLAYSTYLE_AFFINITY_BONUS = 5;
 export const PLAYSTYLE_CONFLICT_PENALTY = -3;
 export const FOCAL_POINT_STAMINA_MULT = 1.15;
+/**
+ * v12.41.0: scale on the positive (above-68) suitability gain inside the internal overlay.
+ * Trimmed ~35% so a well-suited role nudges zones instead of overwhelming squad quality.
+ */
+export const ROLE_SUITABILITY_GAIN_SCALE = 0.65;
 
 export type RoleSuitabilityGrade = 'S' | 'A' | 'B' | 'C' | 'D';
 
@@ -160,6 +166,11 @@ export interface PlayerRoleMatchupItem {
   rawDelta: number;
   suitability: RoleSuitabilityResult;
   comment: string;
+  /** v12.41.0: strongest direct role-vs-role counter against an opposing assigned role */
+  counterRoleId?: PlayerRoleId;
+  counterOppPlayerName?: string;
+  /** Normalized counter edge (-0.3..+0.3): positive = our role counters theirs */
+  counterDelta?: number;
 }
 
 export interface PlayerShareModifier {
@@ -182,6 +193,8 @@ export interface PlayerRoleMatchupReport {
   roleEdgeByPlayerId: Record<string, { edge: number; suitability: number }>;
   xgBonusDelta: number;
   oppXgPenaltyDelta: number;
+  /** v12.41.0: focal bonus share removed by the opposing manager's 4-match read (0 when inactive) */
+  focalReadCutPct?: number;
 }
 
 export interface RoleMatchupTeamInput {
@@ -192,6 +205,13 @@ export interface RoleMatchupTeamInput {
   managerOvr?: number;
   playerTactics?: PlayerTacticsConfig | null;
   roleFamiliarity?: RoleFamiliarityMap | null;
+  /**
+   * v12.41.0: fraction (0..0.65) of the focal point's xG / build-up bonus that the opposing
+   * manager has already read after 4+ straight matches with the same focal player.
+   */
+  focalReadCutPct?: number;
+  /** v12.41.0: execution weight (0..1) on this side's own positive role gains */
+  roleImpactScale?: number;
 }
 
 export interface OpponentTacticalSnapshot {
@@ -212,15 +232,37 @@ const ATTR_KOREAN_LABELS: Record<RoleAttributeKey, string> = {
   def: '수비',
   phy: '피지컬',
   stamina: '체력',
+  iq: 'IQ',
+  gk_div: '다이빙',
+  gk_han: '핸들링',
+  gk_kic: '킥·빌드업',
+  gk_ref: '반사신경',
+  gk_pos: '위치선정',
 };
 
-function readRoleAttr(player: Player, key: RoleAttributeKey): number {
+/** Field players have no `attrs.gk`; their keeper skills are read as a weak fallback. */
+const NON_KEEPER_GK_SKILL_CAP = 50;
+
+export function readRoleAttr(player: Player, key: RoleAttributeKey): number {
   if (key === 'stamina') {
     return typeof player.stamina === 'number' && !Number.isNaN(player.stamina)
       ? clamp(Math.round(player.stamina), 40, 99)
       : 78;
   }
   const attrs = getPlayerAttributes(player);
+  if (key === 'iq') return attrs.iq;
+  if (
+    key === 'gk_div' ||
+    key === 'gk_han' ||
+    key === 'gk_kic' ||
+    key === 'gk_ref' ||
+    key === 'gk_pos'
+  ) {
+    const gk = attrs.gk;
+    if (!gk) return Math.min(NON_KEEPER_GK_SKILL_CAP, attrs.def);
+    const sub = key.slice(3) as 'div' | 'han' | 'kic' | 'ref' | 'pos';
+    return gk[sub];
+  }
   return attrs[key];
 }
 
@@ -289,6 +331,8 @@ function evaluateWeightedSuitability(params: {
   roleLabel: string;
   managerTraitId?: ManagerTraitId | null;
   skipPositionCheck?: boolean;
+  /** v12.41.0: GK-only role (sweeper keeper / line shot stopper) */
+  goalkeeperRole?: boolean;
 }): RoleSuitabilityResult {
   const {
     player,
@@ -301,6 +345,7 @@ function evaluateWeightedSuitability(params: {
     roleLabel,
     managerTraitId = null,
     skipPositionCheck = false,
+    goalkeeperRole = false,
   } = params;
 
   const warnings: string[] = [];
@@ -362,7 +407,13 @@ function evaluateWeightedSuitability(params: {
   let positionPenalty = 0;
   let scoreCap = 100;
 
-  if (!skipPositionCheck) {
+  if (!skipPositionCheck && goalkeeperRole) {
+    if (player.position !== 'GK' || deployedSubPos !== 'GK') {
+      positionPenalty = 50;
+      scoreCap = 20;
+      warnings.push('골키퍼 역할은 선발 골키퍼만 수행할 수 있습니다');
+    }
+  } else if (!skipPositionCheck) {
     if (player.position === 'GK' || deployedSubPos === 'GK') {
       positionPenalty = 50;
       scoreCap = 20;
@@ -442,6 +493,7 @@ export function evaluatePlayerRoleSuitability(
     conflictPlaystyles: def.conflictPlaystyles,
     roleLabel: def.name,
     managerTraitId,
+    goalkeeperRole: isGoalkeeperRoleId(roleId),
   });
 }
 
@@ -626,6 +678,8 @@ export function evaluateRoleCombinationSynergy(
   const bpCbs = active.filter((a) => a.roleId === 'ball_playing_cb');
   const freeRoam10s = active.filter((a) => a.roleId === 'free_roam_10');
   const mezzalas = active.filter((a) => a.roleId === 'mezzala');
+  const sweeperKeepers = active.filter((a) => a.roleId === 'sweeper_keeper');
+  const lineShotStoppers = active.filter((a) => a.roleId === 'line_shot_stopper');
 
   const hasCoverRole = anchors.length > 0 || stoppers.length > 0;
   let overlapCoverMitigation = 0;
@@ -719,6 +773,28 @@ export function evaluateRoleCombinationSynergy(
       involvedPlayerIds: [bpCbs[0].playerId, stoppers[0].playerId],
     });
     addZoneModifiers(zoneModifiers, { pressResistance: 2.0, boxCompactness: 1.8 });
+  }
+
+  // Synergy 8 (v12.41.0): sweeper_keeper + ball_playing_cb -> back-line build-up triangle
+  if (sweeperKeepers.length > 0 && bpCbs.length > 0) {
+    synergies.push({
+      id: 'gk_sweeper_buildup_triangle',
+      label: '스위퍼 키퍼 빌드업 삼각형',
+      detail: '전진한 골키퍼가 빌드업 CB와 후방 삼각형을 만들어 1차 압박을 수적 우위로 벗겨냅니다',
+      involvedPlayerIds: [sweeperKeepers[0].playerId, bpCbs[0].playerId],
+    });
+    addZoneModifiers(zoneModifiers, { pressResistance: 1.8, highLineExposure: -1.2 });
+  }
+
+  // Synergy 9 (v12.41.0): line_shot_stopper + covering_stopper -> last-line box wall
+  if (lineShotStoppers.length > 0 && stoppers.length > 0) {
+    synergies.push({
+      id: 'gk_box_wall',
+      label: '박스 최종 방벽',
+      detail: '라인을 지키는 샷스토퍼와 커버링 스토퍼가 박스 안 슈팅 각도와 세컨볼을 이중으로 지웁니다',
+      involvedPlayerIds: [lineShotStoppers[0].playerId, stoppers[0].playerId],
+    });
+    addZoneModifiers(zoneModifiers, { boxCompactness: 2.0 });
   }
 
   // ── Space Vacancy Warnings & Penalties ──
@@ -948,6 +1024,8 @@ export function evaluateTacticFormationRoleFit(params: {
   const insideForwards = byRole('inside_forward');
   const targetMen = byRole('target_man');
   const lineBreakers = byRole('line_breaker_st');
+  const sweeperKeepers = byRole('sweeper_keeper');
+  const lineShotStoppers = byRole('line_shot_stopper');
 
   const focalMode = activeFocal?.mode ?? null;
   const hasCoverRole = anchors.length > 0 || stoppers.length > 0;
@@ -1516,6 +1594,89 @@ export function evaluateTacticFormationRoleFit(params: {
     }
   }
 
+  // ── LAYER C (v12.41.0): Goalkeeper Role × Defensive Line Height ─────────
+  const isHighLineSetup =
+    tactic === 'possession' ||
+    tactic === 'gegenpressing' ||
+    formation === '3-3-3-1' ||
+    formation === '3-2-4-1';
+  const isLowBlockSetup = tactic === 'counter' || formation === '3-5-2-dm';
+  if (sweeperKeepers.length > 0) {
+    const gkIds = sweeperKeepers.map((r) => r.playerId);
+    if (isHighLineSetup) {
+      pushResonance(
+        {
+          id: 'gk_sweeper_high_line_res',
+          scope: 'tactic',
+          label: '하이라인 × 스위퍼 키퍼 공명',
+          detail: '높은 수비 라인 뒷공간을 골키퍼가 먼저 쓸어내고 후방 빌드업 숫자 우위까지 더합니다.',
+          involvedPlayerIds: gkIds,
+        },
+        {
+          xg: 0.02,
+          oppPen: 0.06,
+          fit: 1.8,
+          score: 0.3,
+          zones: { highLineExposure: -3.0, pressResistance: 1.8 },
+        },
+      );
+    } else if (isLowBlockSetup) {
+      pushDissonance(
+        {
+          id: 'gk_sweeper_low_block_dissonance',
+          scope: 'tactic',
+          severity: 'warn',
+          label: '로우블록 × 스위퍼 키퍼 전진 불협화음',
+          detail: '내려앉은 수비 블록 뒤에서 골키퍼만 높이 서 있어 중거리 로빙슛 각도가 열립니다.',
+          involvedPlayerIds: gkIds,
+        },
+        {
+          oppPen: -0.045,
+          fit: -1.8,
+          score: -0.26,
+          zones: { boxCompactness: -1.6 },
+        },
+      );
+    }
+  }
+  if (lineShotStoppers.length > 0) {
+    const gkIds = lineShotStoppers.map((r) => r.playerId);
+    if (isLowBlockSetup) {
+      pushResonance(
+        {
+          id: 'gk_shot_stopper_low_block_res',
+          scope: 'tactic',
+          label: '로우블록 × 라인 샷스토퍼 공명',
+          detail: '촘촘한 저블록이 슈팅 각도를 좁히고 골라인의 반사 선방이 마지막 문을 닫습니다.',
+          involvedPlayerIds: gkIds,
+        },
+        {
+          oppPen: 0.07,
+          fit: 1.8,
+          score: 0.3,
+          zones: { boxCompactness: 2.6 },
+        },
+      );
+    } else if (tactic === 'gegenpressing' || formation === '3-3-3-1') {
+      pushDissonance(
+        {
+          id: 'gk_shot_stopper_high_line_dissonance',
+          scope: 'tactic',
+          severity: 'warn',
+          label: '하이라인 × 라인 샷스토퍼 뒷공간 불협화음',
+          detail: '전방 압박으로 올라간 라인 뒤를 골키퍼가 커버하지 못해 스루패스 1대1 노출이 늘어납니다.',
+          involvedPlayerIds: gkIds,
+        },
+        {
+          oppPen: -0.05,
+          fit: -1.8,
+          score: -0.26,
+          zones: { highLineExposure: 2.6 },
+        },
+      );
+    }
+  }
+
   // Clamp symmetric bounds cleanly
   xgDelta = round3(clamp(xgDelta, -0.14, 0.14));
   oppXgPenaltyDelta = round3(clamp(oppXgPenaltyDelta, -0.14, 0.14));
@@ -1660,7 +1821,7 @@ export function buildRoleStaminaMultMap(
 }
 
 // ============================================================================
-// 4. OPPONENT ZONE POOL & DIRECT MATCHUP ENGINE (12 ROLES + FOCAL POINT)
+// 4. OPPONENT ZONE POOL & DIRECT MATCHUP ENGINE (14 ROLES + FOCAL POINT)
 // ============================================================================
 
 function avgOf(players: Player[], getter: (p: Player) => number, fallback = 78): number {
@@ -1860,7 +2021,7 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
       getRoleFamiliarityPct(roleFamiliarity, player.id, assign.roleId),
     );
     const f = clamp((suit.score - 68) / 22, -1.25, 1.0);
-    const posF = Math.max(0, f) * famScale;
+    const posF = Math.max(0, f) * famScale * ROLE_SUITABILITY_GAIN_SCALE;
     const negF = Math.min(0, f);
 
     switch (assign.roleId) {
@@ -1949,6 +2110,20 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
           midfieldControl: -1.3,
         });
         break;
+      case 'sweeper_keeper':
+        addZoneModifiers(zero, {
+          highLineExposure: -(posF * 2.6) - negF * 2.0,
+          pressResistance: posF * 1.6 + negF * 1.8,
+          boxCompactness: -0.6, // OOP: keeper off the line opens lob angles
+        });
+        break;
+      case 'line_shot_stopper':
+        addZoneModifiers(zero, {
+          boxCompactness: posF * 2.6 + negF * 2.2,
+          highLineExposure: 0.8, // OOP: stays deep behind a high line
+          pressResistance: -0.8,
+        });
+        break;
     }
   }
 
@@ -1965,7 +2140,7 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
         getFocalFamiliarityPct(roleFamiliarity, player.id, fp.mode),
       );
       const rawF = clamp((suit.score - 70) / 22, -1.2, 1.0);
-      const f = rawF > 0 ? rawF * famScale : rawF;
+      const f = rawF > 0 ? rawF * famScale * ROLE_SUITABILITY_GAIN_SCALE : rawF;
       if (fp.mode === 'finish') {
         addZoneModifiers(zero, {
           boxPresence: f * 2.6,
@@ -2013,6 +2188,68 @@ function zoneModifiersFrom(
   addZoneModifiers(target, source);
   return target;
 }
+
+// ============================================================================
+// 4B. ROLE-VS-ROLE COUNTER MATRIX (v12.41.0)
+//     Anti-symmetric: if A counters B by d, then B vs A is -d.
+// ============================================================================
+
+export interface RoleCounterPair {
+  winner: PlayerRoleId;
+  loser: PlayerRoleId;
+  /** Normalized edge swing (0.06..0.22) */
+  delta: number;
+  reason: string;
+}
+
+export const ROLE_COUNTER_PAIRS: readonly RoleCounterPair[] = [
+  { winner: 'ball_winner_anchor', loser: 'free_roam_10', delta: 0.2, reason: '홀딩 앵커가 프리롤 10번의 포켓을 그림자처럼 지운다' },
+  { winner: 'ball_winner_anchor', loser: 'mezzala', delta: 0.12, reason: '앵커가 하프스페이스 늦은 침투 길목을 먼저 막는다' },
+  { winner: 'mezzala', loser: 'regista', delta: 0.12, reason: '메찰라의 전진 압박이 레지스타의 첫 터치를 노린다' },
+  { winner: 'regista', loser: 'ball_winner_anchor', delta: 0.08, reason: '레지스타의 원터치 전환이 앵커의 커버 범위를 벗어난다' },
+  { winner: 'touchline_winger', loser: 'inverted_fb', delta: 0.18, reason: '안쪽으로 좁힌 인버티드 FB 바깥에서 윙어가 1대1로 고립된다' },
+  { winner: 'touchline_winger', loser: 'overlapping_wb', delta: 0.14, reason: '윙백이 올라간 뒷공간을 윙어가 그대로 찌른다' },
+  { winner: 'inside_forward', loser: 'overlapping_wb', delta: 0.12, reason: '오버래핑 뒤 하프스페이스로 컷인 침투가 열린다' },
+  { winner: 'inverted_fb', loser: 'inside_forward', delta: 0.12, reason: '인버티드 FB가 컷인 동선인 하프스페이스를 미리 메운다' },
+  { winner: 'covering_stopper', loser: 'line_breaker_st', delta: 0.2, reason: '커버링 스토퍼가 라인 뒤 침투 공간을 먼저 지운다' },
+  { winner: 'covering_stopper', loser: 'target_man', delta: 0.12, reason: '스토퍼의 공중 경합·몸싸움이 타겟맨 포스트 플레이를 끊는다' },
+  { winner: 'target_man', loser: 'ball_playing_cb', delta: 0.16, reason: '타겟맨의 피지컬 경합이 빌드업 CB의 수비 약점을 파고든다' },
+  { winner: 'line_breaker_st', loser: 'ball_playing_cb', delta: 0.1, reason: '전진한 빌드업 CB 뒤 공간으로 배후 침투가 쏟아진다' },
+  { winner: 'sweeper_keeper', loser: 'line_breaker_st', delta: 0.18, reason: '스위퍼 키퍼가 스루패스를 박스 밖에서 먼저 걷어낸다' },
+  { winner: 'line_breaker_st', loser: 'line_shot_stopper', delta: 0.12, reason: '라인에 머무는 키퍼 앞 넓은 공간에서 1대1이 반복된다' },
+  { winner: 'target_man', loser: 'sweeper_keeper', delta: 0.1, reason: '크로스·세컨볼 공중전에서 전진한 키퍼의 골문이 빈다' },
+  { winner: 'line_shot_stopper', loser: 'inside_forward', delta: 0.14, reason: '컷인 감아차기 각도를 골라인 반사 선방이 지운다' },
+  { winner: 'line_shot_stopper', loser: 'target_man', delta: 0.08, reason: '골라인 근처 헤더를 반사 선방으로 막아낸다' },
+  { winner: 'free_roam_10', loser: 'covering_stopper', delta: 0.08, reason: '라인 사이 포켓에서 스토퍼를 끌어내 뒷공간을 연다' },
+] as const;
+
+const ROLE_COUNTER_LOOKUP: Map<string, RoleCounterPair> = (() => {
+  const map = new Map<string, RoleCounterPair>();
+  for (const pair of ROLE_COUNTER_PAIRS) {
+    map.set(`${pair.winner}>${pair.loser}`, pair);
+  }
+  return map;
+})();
+
+/** v12.41.0: anti-symmetric counter edge for `myRole` facing `oppRole` (-0.22..+0.22). */
+export function getRoleCounterDelta(myRole: PlayerRoleId, oppRole: PlayerRoleId): number {
+  const win = ROLE_COUNTER_LOOKUP.get(`${myRole}>${oppRole}`);
+  if (win) return win.delta;
+  const loss = ROLE_COUNTER_LOOKUP.get(`${oppRole}>${myRole}`);
+  if (loss) return -loss.delta;
+  return 0;
+}
+
+export function getRoleCounterReason(myRole: PlayerRoleId, oppRole: PlayerRoleId): string | null {
+  return (
+    ROLE_COUNTER_LOOKUP.get(`${myRole}>${oppRole}`)?.reason ??
+    ROLE_COUNTER_LOOKUP.get(`${oppRole}>${myRole}`)?.reason ??
+    null
+  );
+}
+
+/** Max total counter swing a single role can receive from every opposing role combined */
+export const ROLE_COUNTER_TOTAL_CAP = 0.3;
 
 /**
  * Direct Opponent Tactic + Direct Opposing Starter Sub-Attribute Matchup Engine.
@@ -2063,19 +2300,10 @@ export function evaluatePlayerRoleMatchups(
     myInput.formation,
   );
   const coverMit = synergyReport.overlapCoverMitigation;
+  // v12.41.0: zone modifiers here are the PURE head-to-head delta. Internal role/synergy/triple-fit
+  // zones are applied once in `evaluateInternalPlayerTacticsOverlay` (no double-dipping).
   const zoneModifiers = createZeroZoneModifiers();
   const routeModifiers = createZeroRouteModifiers();
-  addZoneModifiers(zoneModifiers, {
-    midfieldControl: tripleFit.zoneModifiers.midfieldControl * 0.7,
-    flankAttack: tripleFit.zoneModifiers.flankAttack * 0.7,
-    flankDefense: tripleFit.zoneModifiers.flankDefense * 0.7,
-    highLineExposure: tripleFit.zoneModifiers.highLineExposure * 0.7,
-    transitionThreat: tripleFit.zoneModifiers.transitionThreat * 0.7,
-    boxPresence: tripleFit.zoneModifiers.boxPresence * 0.7,
-    boxCompactness: tripleFit.zoneModifiers.boxCompactness * 0.7,
-    pressIntensity: tripleFit.zoneModifiers.pressIntensity * 0.7,
-    pressResistance: tripleFit.zoneModifiers.pressResistance * 0.7,
-  });
   addRouteModifiers(routeModifiers, synergyReport.routeModifiers);
   addRouteModifiers(routeModifiers, tripleFit.routeModifiers);
 
@@ -2202,6 +2430,23 @@ export function evaluatePlayerRoleMatchups(
     (p) => getPlayerAttributes(p).def,
     78,
   );
+  // v12.41.0: keeper duels — runner pace behind the line / finishing quality in the box
+  const oppRunnerPaceScore = avgOf(
+    safePool(oppStrikers.length > 0 ? oppStrikers : oppWideAtt),
+    (p) => {
+      const a = getPlayerAttributes(p);
+      return a.phy * 0.62 + a.dri * 0.38;
+    },
+    79,
+  );
+  const oppFinisherScore = maxOf(
+    safePool([...oppStrikers, ...oppWideAtt]),
+    (p) => {
+      const a = getPlayerAttributes(p);
+      return a.sho * 0.62 + a.dri * 0.2 + a.phy * 0.18;
+    },
+    80,
+  );
 
   const playerMatchups: PlayerRoleMatchupItem[] = [];
   const shareModifiers: Record<string, PlayerShareModifier> = {};
@@ -2211,12 +2456,34 @@ export function evaluatePlayerRoleMatchups(
   let xgBonusDelta = 0;
   let oppXgPenaltyDelta = 0;
 
+  // v12.41.0: opposing assigned roles (only players actually on the pitch) for the counter matrix
+  const oppActiveRoles: { roleId: PlayerRoleId; playerName: string }[] = [];
+  for (const r of oppInput.playerTactics?.individualRoles ?? []) {
+    const oppPlayer = oppInput.starters.find((p) => p?.id === r.playerId);
+    if (oppPlayer) oppActiveRoles.push({ roleId: r.roleId, playerName: oppPlayer.name });
+  }
+
   // ── Evaluate each Individual Role (max 3) ──
   for (const assign of playerTactics.individualRoles) {
     const slotIdx = myInput.starters.findIndex((p) => p?.id === assign.playerId);
     if (slotIdx < 0) continue;
     const player = myInput.starters[slotIdx];
     if (!player) continue;
+
+    let counterSum = 0;
+    let counterBest: { roleId: PlayerRoleId; playerName: string; delta: number } | null = null;
+    for (const opp of oppActiveRoles) {
+      const d = getRoleCounterDelta(assign.roleId, opp.roleId);
+      if (d === 0) continue;
+      counterSum += d;
+      if (!counterBest || Math.abs(d) > Math.abs(counterBest.delta)) {
+        counterBest = { roleId: opp.roleId, playerName: opp.playerName, delta: d };
+      }
+    }
+    counterSum = clamp(counterSum, -ROLE_COUNTER_TOTAL_CAP, ROLE_COUNTER_TOTAL_CAP);
+    // Expressed in raw-delta units (edge = rawDelta / 14)
+    const roleCounterRaw = counterSum * 14;
+    const itemCountBefore = playerMatchups.length;
 
     const sub = myFormCfg.slots[slotIdx]?.subPosition ?? getPrimaryPosition(player);
     const attrs = getPlayerAttributes(player);
@@ -2238,7 +2505,7 @@ export function evaluatePlayerRoleMatchups(
       case 'regista': {
         const mySkill = attrs.dri * 0.52 + attrs.pas * 0.48;
         const oppThreat = oppProfile.pressIntensity * 0.48 + oppFrontMidPressScore * 0.52;
-        rawDelta = mySkill - oppThreat + suitBias * 5.0;
+        rawDelta = mySkill - oppThreat + suitBias * 5.0 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         if (edge >= 0) {
@@ -2283,7 +2550,7 @@ export function evaluatePlayerRoleMatchups(
 
       case 'ball_winner_anchor': {
         const mySkill = attrs.def * 0.55 + attrs.phy * 0.45;
-        rawDelta = mySkill - oppTopCreatorScore + suitBias * 4.5;
+        rawDelta = mySkill - oppTopCreatorScore + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         addZoneModifiers(zoneModifiers, {
@@ -2317,7 +2584,7 @@ export function evaluatePlayerRoleMatchups(
 
       case 'mezzala': {
         const mySkill = attrs.dri * 0.40 + attrs.pas * 0.35 + attrs.phy * 0.25;
-        rawDelta = mySkill - oppMidDefScore + suitBias * 4.5;
+        rawDelta = mySkill - oppMidDefScore + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         addZoneModifiers(zoneModifiers, {
@@ -2353,7 +2620,7 @@ export function evaluatePlayerRoleMatchups(
       case 'free_roam_10': {
         const mySkill = attrs.pas * 0.52 + attrs.dri * 0.48;
         const oppBlock = oppProfile.boxCompactness * 0.45 + oppMidDefScore * 0.55;
-        rawDelta = mySkill - oppBlock + suitBias * 5.0;
+        rawDelta = mySkill - oppBlock + suitBias * 5.0 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         addZoneModifiers(zoneModifiers, {
@@ -2394,7 +2661,7 @@ export function evaluatePlayerRoleMatchups(
 
         const myRecDef = attrs.def * 0.52 + sta * 0.48;
         const counterRiskRaw = Math.max(0, oppWideAttCounterScore - myRecDef) * (1 - coverMit);
-        rawDelta = atkDelta - counterRiskRaw * 0.55;
+        rawDelta = atkDelta - counterRiskRaw * 0.55 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
 
@@ -2438,7 +2705,7 @@ export function evaluatePlayerRoleMatchups(
 
       case 'inverted_fb': {
         const mySkill = attrs.pas * 0.50 + attrs.dri * 0.25 + attrs.def * 0.25;
-        rawDelta = mySkill - oppMidDefScore + suitBias * 4.5;
+        rawDelta = mySkill - oppMidDefScore + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         addZoneModifiers(zoneModifiers, {
@@ -2473,7 +2740,7 @@ export function evaluatePlayerRoleMatchups(
       case 'ball_playing_cb': {
         const mySkill = attrs.pas * 0.55 + attrs.dri * 0.25 + attrs.def * 0.20;
         const oppThreat = oppProfile.pressIntensity * 0.50 + oppFrontPressScore * 0.50;
-        rawDelta = mySkill - oppThreat + suitBias * 4.5;
+        rawDelta = mySkill - oppThreat + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         if (edge >= 0) {
@@ -2514,7 +2781,7 @@ export function evaluatePlayerRoleMatchups(
       case 'covering_stopper': {
         const mySkill = attrs.def * 0.45 + attrs.aer * 0.30 + attrs.phy * 0.25;
         const oppThreat = oppProfile.transitionThreat * 0.45 + oppStrikerThreat * 0.55;
-        rawDelta = mySkill - oppThreat + suitBias * 4.5;
+        rawDelta = mySkill - oppThreat + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         addZoneModifiers(zoneModifiers, {
@@ -2547,7 +2814,7 @@ export function evaluatePlayerRoleMatchups(
 
       case 'touchline_winger': {
         const mySkill = attrs.dri * 0.40 + attrs.cro * 0.35 + attrs.phy * 0.25;
-        rawDelta = mySkill - oppWideDefScore + suitBias * 4.5;
+        rawDelta = mySkill - oppWideDefScore + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         addZoneModifiers(zoneModifiers, { flankAttack: edge * 4.0 });
@@ -2582,7 +2849,7 @@ export function evaluatePlayerRoleMatchups(
       case 'inside_forward': {
         const mySkill = attrs.sho * 0.45 + attrs.dri * 0.40 + attrs.phy * 0.15;
         const oppBlock = oppWideDefScore * 0.55 + oppProfile.boxCompactness * 0.45;
-        rawDelta = mySkill - oppBlock + suitBias * 4.5;
+        rawDelta = mySkill - oppBlock + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         addZoneModifiers(zoneModifiers, { boxPresence: edge * 3.6 });
@@ -2615,7 +2882,7 @@ export function evaluatePlayerRoleMatchups(
 
       case 'target_man': {
         const mySkill = attrs.aer * 0.48 + attrs.phy * 0.34 + attrs.sho * 0.18;
-        rawDelta = mySkill - oppCbAerialScore + suitBias * 4.5;
+        rawDelta = mySkill - oppCbAerialScore + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         addZoneModifiers(zoneModifiers, { boxPresence: edge * 4.2 });
@@ -2652,7 +2919,7 @@ export function evaluatePlayerRoleMatchups(
         const mySkill = attrs.phy * 0.45 + attrs.sho * 0.35 + attrs.dri * 0.20;
         // High defensive line unlocks huge space behind; deep low block starves space!
         const lineSpaceBonus = (oppProfile.highLineExposure - 58) * 0.34;
-        rawDelta = mySkill + lineSpaceBonus - oppCbPaceDefScore + suitBias * 4.5;
+        rawDelta = mySkill + lineSpaceBonus - oppCbPaceDefScore + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
         addZoneModifiers(zoneModifiers, { transitionThreat: edge * 4.2 });
@@ -2683,6 +2950,84 @@ export function evaluatePlayerRoleMatchups(
         });
         break;
       }
+
+      case 'sweeper_keeper': {
+        const mySkill =
+          readRoleAttr(player, 'gk_kic') * 0.36 +
+          readRoleAttr(player, 'gk_pos') * 0.36 +
+          readRoleAttr(player, 'iq') * 0.28;
+        const oppThreat = oppRunnerPaceScore * 0.6 + oppProfile.transitionThreat * 0.4;
+        rawDelta = mySkill - oppThreat + suitBias * 4.5 + roleCounterRaw;
+        const edge = clamp(rawDelta / 14, -1, 1);
+        const verdict = verdictFromEdge(edge, suit.score);
+        addZoneModifiers(zoneModifiers, {
+          highLineExposure: -edge * 3.4,
+          pressResistance: Math.max(0, edge) * 2.0,
+        });
+        oppXgPenaltyDelta += edge * 0.045;
+        share.ratingMod += edge * 0.2;
+        comment =
+          edge >= 0.15
+            ? `상대 배후 침투(속도 ${Math.round(oppRunnerPaceScore)})를 박스 밖에서 먼저 쓸어내며 하이라인 보호`
+            : edge <= -0.2
+              ? `상대 빠른 침투(속도 ${Math.round(oppRunnerPaceScore)})에 전진 타이밍이 늦어 빈 골문 노출 위험`
+              : '뒷공간 볼 처리와 골문 복귀 사이 균형 대치';
+        roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
+        playerMatchups.push({
+          playerId: player.id,
+          playerName: player.name,
+          kind: 'role',
+          roleId: assign.roleId,
+          label: roleDef.name,
+          verdict,
+          edge: round2(edge),
+          rawDelta: round1(rawDelta),
+          suitability: suit,
+          comment,
+        });
+        break;
+      }
+
+      case 'line_shot_stopper': {
+        const mySkill =
+          readRoleAttr(player, 'gk_ref') * 0.4 +
+          readRoleAttr(player, 'gk_div') * 0.34 +
+          readRoleAttr(player, 'gk_han') * 0.26;
+        rawDelta = mySkill - oppFinisherScore + suitBias * 4.5 + roleCounterRaw;
+        const edge = clamp(rawDelta / 14, -1, 1);
+        const verdict = verdictFromEdge(edge, suit.score);
+        addZoneModifiers(zoneModifiers, { boxCompactness: edge * 2.8 });
+        oppXgPenaltyDelta += edge * 0.06;
+        share.ratingMod += edge * 0.22;
+        comment =
+          edge >= 0.15
+            ? `상대 해결사(결정력 ${Math.round(oppFinisherScore)}) 슈팅을 골라인 반사 선방으로 압도`
+            : edge <= -0.2
+              ? `상대 해결사(결정력 ${Math.round(oppFinisherScore)})의 마무리 질이 선방 범위를 넘어섬`
+              : '박스 안 슈팅과 골라인 선방의 정면 승부';
+        roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
+        playerMatchups.push({
+          playerId: player.id,
+          playerName: player.name,
+          kind: 'role',
+          roleId: assign.roleId,
+          label: roleDef.name,
+          verdict,
+          edge: round2(edge),
+          rawDelta: round1(rawDelta),
+          suitability: suit,
+          comment,
+        });
+        break;
+      }
+    }
+
+    const pushedItem =
+      playerMatchups.length > itemCountBefore ? playerMatchups[playerMatchups.length - 1] : null;
+    if (pushedItem && counterBest && Math.abs(counterBest.delta) >= 0.06) {
+      pushedItem.counterRoleId = counterBest.roleId;
+      pushedItem.counterOppPlayerName = counterBest.playerName;
+      pushedItem.counterDelta = round2(counterSum);
     }
   }
 
@@ -2716,19 +3061,23 @@ export function evaluatePlayerRoleMatchups(
       const edge = clamp(rawDelta / 14, -1, 1);
       const verdict = verdictFromEdge(edge, suit.score);
 
+      // v12.41.0: a manager who has read the same focal point for 4+ straight matches removes
+      // 35~65% of its positive xG / build-up output (penalties are never softened).
+      const focalKeep = 1 - clamp(myInput.focalReadCutPct ?? 0, 0, 0.65);
+      const focalEdge = edge > 0 ? edge * focalKeep : edge;
       const share = getOrCreateShare(shareModifiers, player.id);
       if (fp.mode === 'finish') {
-        share.goalMult *= 1.24 + clamp(edge, -0.5, 1) * 0.14;
-        addZoneModifiers(zoneModifiers, { boxPresence: edge * 3.0 });
+        share.goalMult *= 1 + (0.24 + clamp(focalEdge, -0.5, 1) * 0.14) * focalKeep;
+        addZoneModifiers(zoneModifiers, { boxPresence: focalEdge * 3.0 });
       } else if (fp.mode === 'playmaking') {
-        share.assistMult *= 1.26 + clamp(edge, -0.5, 1) * 0.16;
-        addZoneModifiers(zoneModifiers, { midfieldControl: edge * 3.0 });
+        share.assistMult *= 1 + (0.26 + clamp(focalEdge, -0.5, 1) * 0.16) * focalKeep;
+        addZoneModifiers(zoneModifiers, { midfieldControl: focalEdge * 3.0 });
       } else {
-        share.goalMult *= 1.14 + clamp(edge, -0.4, 1) * 0.12;
-        share.assistMult *= 1.16 + clamp(edge, -0.4, 1) * 0.12;
-        addZoneModifiers(zoneModifiers, { flankAttack: edge * 3.0 });
+        share.goalMult *= 1 + (0.14 + clamp(focalEdge, -0.4, 1) * 0.12) * focalKeep;
+        share.assistMult *= 1 + (0.16 + clamp(focalEdge, -0.4, 1) * 0.12) * focalKeep;
+        addZoneModifiers(zoneModifiers, { flankAttack: focalEdge * 3.0 });
       }
-      xgBonusDelta += edge * 0.045;
+      xgBonusDelta += focalEdge * 0.045;
       share.ratingMod += edge * 0.22;
 
       const prevEdge = roleEdgeByPlayerId[player.id];
@@ -2769,8 +3118,17 @@ export function evaluatePlayerRoleMatchups(
   const scaledDirectXg = xgBonusDelta > 0 ? xgBonusDelta * famScale : xgBonusDelta;
   const scaledDirectDef =
     oppXgPenaltyDelta > 0 ? oppXgPenaltyDelta * famScale : oppXgPenaltyDelta;
-  const combinedXgDelta = scaledDirectXg + tripleFit.xgDelta;
-  const combinedOppPenaltyDelta = scaledDirectDef + tripleFit.oppXgPenaltyDelta;
+  const roleImpactScale = clamp(myInput.roleImpactScale ?? 1, 0, 1);
+  const rawCombinedXg = scaledDirectXg + tripleFit.xgDelta;
+  const rawCombinedDef = scaledDirectDef + tripleFit.oppXgPenaltyDelta;
+  const combinedXgDelta = rawCombinedXg > 0 ? rawCombinedXg * roleImpactScale : rawCombinedXg;
+  const combinedOppPenaltyDelta =
+    rawCombinedDef > 0 ? rawCombinedDef * roleImpactScale : rawCombinedDef;
+  if (roleImpactScale < 1) {
+    for (const k of Object.keys(zoneModifiers) as (keyof RoleZoneModifiers)[]) {
+      zoneModifiers[k] *= roleImpactScale;
+    }
+  }
 
   // Clamp aggregate matchup deltas so player tactics complement (never overwhelm) team tactics & OVR
   zoneModifiers.midfieldControl = round1(clamp(zoneModifiers.midfieldControl, -10, 10));
@@ -2807,5 +3165,6 @@ export function evaluatePlayerRoleMatchups(
     roleEdgeByPlayerId,
     xgBonusDelta: round3(clamp(combinedXgDelta, -0.22, 0.22)),
     oppXgPenaltyDelta: round3(clamp(combinedOppPenaltyDelta, -0.22, 0.22)),
+    focalReadCutPct: round2(clamp(myInput.focalReadCutPct ?? 0, 0, 0.65)),
   };
 }

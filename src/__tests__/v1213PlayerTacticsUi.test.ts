@@ -23,6 +23,7 @@ import { evaluatePlayerRoleMatchups } from '../engine/playerRoleTacticsEngine';
 import type { Player, PlaystyleId, SubPosition } from '../types/player';
 import {
   createDefaultPlayerTacticsConfig,
+  isGoalkeeperRoleId,
   PLAYER_ROLE_IDS,
   type PlayerTacticsConfig,
 } from '../types/tactics';
@@ -188,7 +189,10 @@ describe('v12.13.0 Player-Centric Tactics Phase 2 UI & Direct Matchup Briefing',
         recommended[i].suitability.score,
       );
     }
-    expect(recommended.length + others.length).toBe(PLAYER_ROLE_IDS.length);
+    // v12.41.0: GK-only roles (sweeper_keeper · line_shot_stopper) are never offered to outfield starters
+    expect(recommended.length + others.length).toBe(
+      PLAYER_ROLE_IDS.filter((id) => !isGoalkeeperRoleId(id)).length,
+    );
 
     for (const id of PLAYER_ROLE_IDS) {
       expect(ROLE_CHIP_SHORT_LABELS[id].length).toBeGreaterThanOrEqual(2);

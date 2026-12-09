@@ -2044,6 +2044,7 @@ export type PitchRoleFxKind = (typeof PITCH_ROLE_FX_KINDS)[number];
 
 export type PitchRoleVisualCategory =
   | 'focal'
+  | 'keeper'
   | 'playmaker'
   | 'anchor'
   | 'runner'
@@ -2072,6 +2073,23 @@ export function resolvePitchRoleBadgeStyle(
     };
   }
   switch (role) {
+    // v12.41.0 keeper roles: cyan sweep ring / indigo shield pulse
+    case 'sweeper_keeper':
+      return {
+        category: 'keeper',
+        accentColor: '#22d3ee',
+        borderColor: 'rgba(34, 211, 238, 0.7)',
+        dotColor: '#67e8f9',
+        fxKind: 'role_radar_ring',
+      };
+    case 'line_shot_stopper':
+      return {
+        category: 'keeper',
+        accentColor: '#818cf8',
+        borderColor: 'rgba(129, 140, 248, 0.72)',
+        dotColor: '#a5b4fc',
+        fxKind: 'role_shield_pulse',
+      };
     case 'regista':
     case 'free_roam_10':
     case 'ball_playing_cb':
