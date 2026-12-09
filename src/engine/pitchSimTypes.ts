@@ -178,6 +178,16 @@ export interface PlayerAgentProfile {
   roleStaminaMult: number;
   /** v12.33 S / M / L body height (aerial reach in headers and 50:50 air duels). */
   heightTier?: PlayerHeightTier;
+  /**
+   * v12.39 decision sockets (40..99). Football IQ = reading of the game / decision quality,
+   * deliberately separate from `pas` (vision + passing technique). Composure = resistance to
+   * pressure errors and tunnel vision. Filled by resolveAgentFootballIq / resolveAgentComposure;
+   * a future `iq` / `dec` / `men` / `composure` attribute (v12.40) overrides the derived value.
+   */
+  footballIq?: number;
+  composure?: number;
+  /** Player age in years when known (veteran reading of the game vs. youthful rush). */
+  ageYears?: number;
 }
 
 export const PITCH_SPRITE_ACTIONS = [
@@ -207,6 +217,8 @@ export const PITCH_SPRITE_ACTIONS = [
   'skill_cruyff',
   'skill_nutmeg',
   'skill_sombrero',
+  // v12.39 6f first-touch trap: cushion foot out -> contact -> withdraw -> set -> step into the carry
+  'receive_trap',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -494,7 +506,11 @@ export interface PlayerAgentState {
   carrierPhase: CarrierDecisionPhase;
   carrierShieldTimer: number;
   carrierShieldTargetDur: number;
+  /** v12.39: set by the steering each call - the carrier is going to fetch his own ball first. */
+  fetchingOwnBall?: boolean;
   callForBallTimer: number;
+  /** v12.39 pass-and-move: seconds left of the run into space a passer makes after his pass. */
+  postPassMoveTimer?: number;
   wrongFootedTimer: number;
   wrongFootedSign: -1 | 1;
   dribbleTouchPhase: number;
@@ -532,6 +548,13 @@ export interface BallState {
   ownerIdx: number | null;
   lastTouchTeamIsHome: boolean;
   lastTouchIdx: number;
+  /**
+   * v12.39 this flight is a corner / free-kick / throw-in delivery of `setPieceDeliveryIsHome`
+   * (struck at sim time `setPieceDeliveryAt`); reset by every new flight, read once on reception.
+   */
+  setPieceDelivery?: boolean;
+  setPieceDeliveryIsHome?: boolean;
+  setPieceDeliveryAt?: number;
   passTargetTeamIsHome: boolean | null;
   passTargetIdx: number | null;
   originX: number;
@@ -715,7 +738,34 @@ export interface PitchRestartState {
   goalKickMode?: PitchGoalKickMode;
   goalKickTargetIdx?: number;
   goalKickMarkerIdx?: number;
+  /** v12.39 corner: whipped into the four box zones (75-80%) or played short */
+  cornerDelivery?: 'cross' | 'short';
+  /** v12.39 corner: 1 in-swinger (bends toward goal), -1 out-swinger (bends away) */
+  cornerSwing?: 1 | -1;
+  /** v12.39 corner: attacking zone of offerIdxs[k] - penalty spot / far post / near post / box edge */
+  cornerZones?: { x: number; y: number }[];
+  /** v12.39 corner: where each zone attacker stands before the late run into his zone */
+  cornerStarts?: { x: number; y: number }[];
+  /** v12.39 corner: defenders holding zonal spots (near post, 6-yard line x3, box edge) */
+  cornerZonal?: { idx: number; x: number; y: number }[];
+  /** v12.39 corner: man-markers, each goal side of one zone attacker */
+  cornerMarkers?: { defIdx: number; atkIdx: number }[];
+  /** v12.39 corner: the one forward left upfield for the counter */
+  cornerOutletIdx?: number | null;
+  /** v12.39 free kick: direct (shooting range), cross (runners on the line) or build-up */
+  fkTier?: PitchFreeKickTier;
+  /** v12.39 direct free kick: the taker goes for goal (else he curls it in) */
+  fkShoot?: boolean;
+  /** v12.39 free kick: where offerIdxs[k] stands (runners on the offside line / forward outlets) */
+  fkOfferSpots?: { x: number; y: number }[];
+  /** v12.39 free kick: where each runner attacks once the taker strikes it */
+  fkRunSpots?: { x: number; y: number }[];
+  /** v12.39 the arc asked of a whipped corner / free-kick cross (the real apex follows its hang time) */
+  deliveryArcZ?: number;
 }
+
+/** v12.39 free-kick routine by position on the pitch. */
+export type PitchFreeKickTier = 'direct' | 'cross' | 'buildup';
 
 /** v12.37 kick-off: both teams staged in their own halves, the taker must play a clean first pass. */
 export interface PitchKickoffPending {
@@ -867,6 +917,12 @@ export interface PitchSimState {
   liveMetrics: PitchSimLiveMetrics;
   transitionTimer: number;
   transitionTeamIsHome: boolean | null;
+  /**
+   * v12.39 set-piece follow-up: for this long after a corner / free-kick delivery reaches an attacker in
+   * the box or on the arc, that side plays it forward first time (shot / header / cutback), no back pass.
+   */
+  setPieceFollowUpTimer: number;
+  setPieceFollowUpTeamIsHome: boolean | null;
   tacticalLabel: TacticalPhaseLabel;
   tacticalLabelTeamIsHome: boolean;
   thirdMan: ThirdManRunState | null;
@@ -910,6 +966,13 @@ export interface PitchSimState {
   activeCallout: ActivePitchCallout | null;
   /** v12.32 open-play restart (throw-in / goal kick / corner) outside the Director */
   restart: PitchRestartState | null;
+  /**
+   * v12.39: the restart released on this tick (its taker / offers / wall were already steered by the
+   * restart routine this tick, so the team update must not step them a second time).
+   */
+  restartReleasedAt?: { restart: PitchRestartState; simTime: number } | null;
+  /** v12.39: simTime of the tick a skill move last moved the ball (the owned-ball step skips it). */
+  skillBallSteppedAt?: number | null;
   /** Seconds until another showcased throw-in (callout + staged offers) may run */
   throwInCooldown: number;
   /** Seconds until another showcased open-play corner may run */
@@ -1012,6 +1075,10 @@ export interface PitchSimState {
     contactInterceptions: number;
     contestedReceptions: number;
     looseFromCarry: number;
+    /** v12.39: first touches that got away (fast ball + pressure + poor touch / tired legs). */
+    heavyFirstTouches: number;
+    /** v12.39: clean traps (ball absorbed and set in front of the receiver). */
+    cleanTraps: number;
     throwIns: number;
     goalKicks: number;
     openPlayCorners: number;
@@ -1030,6 +1097,10 @@ export interface PitchSimState {
     contestedDuelReceiverWins: number;
     duelSparkTicks: number;
     openPlayFreeKicks: number;
+    /** v12.39 corners whipped into the box / played short, direct free kicks struck at goal */
+    cornerCrosses: number;
+    cornerShorts: number;
+    directFreeKickShots: number;
     inFlightLineExits: number;
     /** v12.33 physical + 50:50 duels won, per side (attributes decide who wins) */
     duelWinsHome: number;

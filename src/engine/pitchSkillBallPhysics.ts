@@ -3,6 +3,7 @@ import {
   advanceLocomotionAnimPhase,
   PITCH_GAIT_IDLE_SETTLE_SPEED,
   PITCH_GAIT_PHASE_MIN_SPEED,
+  PITCH_STRIDE_LENGTHS,
   computeAgentAnimTimerRate,
   type BallFlightType,
   type BallState,
@@ -19,7 +20,7 @@ import {
   type SimVec2,
   type TeamTacticalDoctrine,
 } from './pitchSimTypes';
-import { getStaminaKinematicFactor } from './pitchTacticalParams';
+import { getStaminaKinematicFactor, resolveTransitionWindowSec } from './pitchTacticalParams';
 
 export const SUBSTEP_DT = 1 / 60;
 export const BALL_GRAVITY = 2.6;
@@ -40,18 +41,45 @@ export const DRIBBLE_SETTLE_DIST = 0.011;
  * v12.35: the carrier's foot only acts on a ball it can really touch. Beyond this distance the owned
  * ball just rolls on the grass until the carrier gets back to it (no pull, no body slide).
  */
-export const DRIBBLE_CONTACT_REACH = 0.018;
+export const DRIBBLE_CONTACT_REACH = 0.026;
+/** v12.39 drag-back turn: target behind his run (cos below this, target further than the min). */
+export const DRIBBLE_TURN_BACK_COS = -0.2;
+export const DRIBBLE_TURN_INTENT_MIN_DIST = 0.03;
+/** Pace of the drag-back touch toward where he is going (the ball barely rolls; he turns onto it). */
+export const DRIBBLE_TURN_TOUCH_SPEED = 0.05;
 /** v12.35: an owned ball farther than this has got away -> a real loose ball rolling on its own inertia. */
-export const DRIBBLE_LOOSE_RADIUS = 0.038;
+export const DRIBBLE_LOOSE_RADIUS = 0.044;
 /** v12.35: a first touch may be taken on the stretch, so a just-won ball gets this radius for a moment. */
-export const DRIBBLE_FIRST_TOUCH_LOOSE_RADIUS = 0.05;
+export const DRIBBLE_FIRST_TOUCH_LOOSE_RADIUS = 0.056;
 export const DRIBBLE_FIRST_TOUCH_GRACE_SEC = 0.45;
-/** Touch speed multipliers over the carrier speed (jog/dribble vs sprint knock-on). */
-export const DRIBBLE_TOUCH_SPEED_MULT = 1.2;
-export const SPRINT_KNOCK_ON_SPEED_MULT = 1.27;
+/** Touch speed multipliers over the carrier speed (v12.39: jog/dribble x1.32 .. sprint knock-on x1.44). */
+export const DRIBBLE_TOUCH_SPEED_MULT = 1.32;
+export const SPRINT_KNOCK_ON_SPEED_MULT = 1.44;
+/** v12.39 2-beat dribble: one touch per stride cycle (every second foot plant), 0.22-0.34s apart. */
+export const DRIBBLE_TOUCH_MIN_INTERVAL = 0.22;
+export const DRIBBLE_TOUCH_MAX_INTERVAL = 0.34;
+/** v12.39: even a correcting touch (turn / ball getting away) never comes sooner than this. */
+export const DRIBBLE_TOUCH_HARD_MIN_INTERVAL = 0.2;
+
+/** v12.39: seconds between two dribble touches at this carrier speed (one per stride cycle). */
+export function resolveDribbleTouchInterval(ownerSpeed: number): number {
+  const stride = PITCH_STRIDE_LENGTHS.dribble_run;
+  return clamp(stride / Math.max(1e-3, ownerSpeed), DRIBBLE_TOUCH_MIN_INTERVAL, DRIBBLE_TOUCH_MAX_INTERVAL);
+}
 /** First-touch cushion: keep 24% of the incoming pace and 65% of the receiver's own velocity. */
 export const FIRST_TOUCH_INCOMING_KEEP = 0.24;
 export const FIRST_TOUCH_RECEIVER_KEEP = 0.65;
+/** v12.39 trap: a clean first touch absorbs 88-94% of the pace and sets the ball 0.012-0.018 ahead. */
+export const TRAP_ABSORB_MIN = 0.88;
+export const TRAP_ABSORB_MAX = 0.94;
+export const TRAP_LEAD_MIN = 0.012;
+export const TRAP_LEAD_MAX = 0.018;
+/** v12.39: below this trap quality the touch is heavy (fast ball + pressure + poor touch / tired legs). */
+export const TRAP_HEAVY_QUALITY = 0.22;
+/** v12.39: a pass arriving at or below this height is killed dead on the grass (no bounce). */
+export const TRAP_LOW_BALL_Z = 0.08;
+/** v12.39: a pass faster than this plays the 6f receive_trap body. */
+export const TRAP_POSE_MIN_SPEED = 0.14;
 
 // ============================================================================
 // v12.33 Execution layer: a player's tendency decides WHAT he attempts, his attributes, legs and
@@ -60,7 +88,7 @@ export const FIRST_TOUCH_RECEIVER_KEEP = 0.65;
 
 type ExecutionAgent = Pick<PlayerAgentState, 'staminaPct'> & {
   readonly profile: Pick<PlayerAgentState['profile'], 'attrs'> &
-    Partial<Pick<PlayerAgentState['profile'], 'synergyWithSlot' | 'isFreshSub'>>;
+    Partial<Pick<PlayerAgentState['profile'], 'synergyWithSlot' | 'isFreshSub' | 'composure'>>;
 };
 
 /** 0 for fresh legs, up to ~0.28 when exhausted (mirrors the kinematic stamina curve). */
@@ -101,10 +129,35 @@ export function resolvePassExecutionError(
  * Share of the incoming pace the receiver's first touch keeps: a silky touch (high dri) kills the
  * ball at his feet, a heavy or tired touch lets it run away from him.
  */
-export function resolveFirstTouchKeep(receiver: ExecutionAgent): number {
-  const driNorm = clamp((receiver.profile.attrs.dri - 55) / 40, 0, 1);
+export interface TrapContext {
+  /** Speed of the arriving ball (pitch units / s). */
+  readonly incomingSpeed?: number;
+  /** 0..1 how tight the nearest opponent is on the receiver. */
+  readonly pressure01?: number;
+}
+
+/**
+ * v12.39 trap quality 0..1 from dribbling, composure (socket), pressure, legs and the pace of the
+ * ball. Each alone barely matters: a heavy touch (< TRAP_HEAVY_QUALITY) takes a fast ball, a man
+ * on him and a poor touch / tired legs together.
+ */
+export function resolveTrapQuality(receiver: ExecutionAgent, ctx: TrapContext = {}): number {
+  const driN = clamp((receiver.profile.attrs.dri - 55) / 40, 0, 1);
+  const comp = receiver.profile.composure ?? 70;
+  const compN = clamp((comp - 55) / 40, 0, 1);
   const fatigue = resolveFatigueLoad(receiver.staminaPct);
-  return clamp(FIRST_TOUCH_INCOMING_KEEP * (1.4 - driNorm * 0.7 + fatigue * 0.9), 0.14, 0.42);
+  const pace = clamp(((ctx.incomingSpeed ?? 0.3) - 0.3) / 0.35, 0, 1);
+  const pressure = clamp(ctx.pressure01 ?? 0, 0, 1);
+  return clamp(0.55 + driN * 0.28 + compN * 0.17 - pressure * 0.22 - fatigue * 0.8 - pace * 0.22, 0, 1);
+}
+
+/** Share of the incoming pace the first touch keeps (0.06-0.12 clean, up to 0.24 on a heavy touch). */
+export function resolveFirstTouchKeep(receiver: ExecutionAgent, ctx: TrapContext = {}): number {
+  const q = resolveTrapQuality(receiver, ctx);
+  if (q < TRAP_HEAVY_QUALITY) {
+    return lerp(FIRST_TOUCH_INCOMING_KEEP, 0.16, q / TRAP_HEAVY_QUALITY);
+  }
+  return 1 - lerp(TRAP_ABSORB_MIN, TRAP_ABSORB_MAX, (q - TRAP_HEAVY_QUALITY) / (1 - TRAP_HEAVY_QUALITY));
 }
 
 /**
@@ -404,7 +457,8 @@ export function setAgentPose(
     pose === 'skill_croqueta' ||
     pose === 'skill_cruyff' ||
     pose === 'skill_nutmeg' ||
-    pose === 'skill_sombrero'
+    pose === 'skill_sombrero' ||
+    pose === 'receive_trap'
   ) {
     // Restart one-shot strips only when the action actually changes (re-asserting a pose keeps its timeline)
     if (poseChanged || pose === 'pass_kick' || pose === 'power_kick' || pose === 'volley_kick') {
@@ -1506,6 +1560,9 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   advanceBallSpin(b);
   move.ballOffsetX = b.x - actor.x;
   move.ballOffsetY = b.y - actor.y;
+  // The skill moved the ball this tick: the owned-ball step must not move it again on the tick the
+  // move ends (that was a one-tick double step)
+  state.skillBallSteppedAt = state.simTime;
 
   // v12.33 wrong-footed defender: bites on the fake (1-2 steps toward -lateralSign), then plants
   // and brakes (dust + skid in the renderer) while the attacker goes the other way
@@ -2730,6 +2787,8 @@ export function launchBallFlight(params: {
   ball.ownerTeamIsHome = null;
   ball.ownerIdx = null;
   ball.ownedTime = 0;
+  // v12.39: a new flight is never a set-piece delivery until the restart routine marks it
+  ball.setPieceDelivery = false;
   recordBallTouch(ball, passerIsHome, passerIdx);
   ball.passTargetTeamIsHome = targetTeamIsHome;
   ball.passTargetIdx = targetIdx;
@@ -2993,9 +3052,10 @@ function wrapAnglePi(a: number): number {
 
 /**
  * v12.35 touch-impulse ball control. The owned ball is a rigid body rolling on the grass (own vx/vy +
- * friction); the carrier's foot only acts while the ball is inside his real contact reach (0.018):
- * - moving: knock-on touches (speed x1.2, sprint x1.27) synced to dribbleTouchPhase (frame 0 = contact),
- *   and a turn touch when he changes direction with the ball at his foot
+ * friction); the carrier's foot only acts while the ball is inside his real contact reach (0.026):
+ * - moving (v12.39 2-beat dribble): one knock-on per stride cycle (0.22-0.34s, x1.32 jog .. x1.44
+ *   sprint, with topspin), aimed at a point ahead on his line - no lateral magnet - and the grass
+ *   slows it between touches; a turn / escaping touch never comes sooner than 0.2s
  * - stopped / shielding: a settle touch rolls it onto the front foot, the sole traps it there
  * A ball he cannot reach is never pulled back and his body is never slid toward it: it keeps rolling,
  * he has to get to it, and past DRIBBLE_LOOSE_RADIUS it is a loose ball anyone can win.
@@ -3013,6 +3073,7 @@ export function stepCarrierBallControl(
   const decay = Math.exp(-GRASS_DRAG * dt);
   ball.vx *= decay;
   ball.vy *= decay;
+  ball.spinY *= decay;
   ball.x += ball.vx * dt;
   ball.y += ball.vy * dt;
   if (ball.z > 0 || ball.vz !== 0) {
@@ -3041,28 +3102,56 @@ export function stepCarrierBallControl(
     const hy = Math.sin(heading);
     const along = relX * hx + relY * hy;
     const lateral = -relX * hy + relY * hx;
-    const touchRate = clamp(1.6 + ownerSpeed * 3.2, 1.6, 2.3);
-    const prevPhase = owner.dribbleTouchPhase;
-    owner.dribbleTouchPhase = (owner.dribbleTouchPhase + dt * touchRate) % 1;
-    const phaseWrapped = owner.dribbleTouchPhase < prevPhase;
+    // One touch per stride cycle (every second foot plant), the sprite's contact frame on phase 0
+    const interval = resolveDribbleTouchInterval(ownerSpeed);
+    owner.dribbleTouchPhase = (owner.dribbleTouchPhase + dt / interval) % 1;
     const behindFoot = along < DRIBBLE_FOOT_REACH;
-    const drifting = Math.abs(lateral) > 0.008;
+    const drifting = Math.abs(lateral) > 0.012;
     // Turn touch: the ball is rolling somewhere he is no longer going
     const ballSpeed = Math.hypot(ball.vx, ball.vy);
     const turning = ballSpeed > 0.02 && (ball.vx * hx + ball.vy * hy) / ballSpeed < 0.9;
     // Getting away: the ball outruns the foot toward the edge of his reach
     const escaping = dist > DRIBBLE_CONTACT_REACH * 0.8 && ball.vx * relX + ball.vy * relY > owner.vx * relX + owner.vy * relY;
-    if (
-      footOnBall &&
-      (((phaseWrapped || behindFoot || drifting) && ball.touchTimer > 0.12) ||
-        ((turning || escaping) && ball.touchTimer > 0.04))
-    ) {
-      const mult = ownerSpeed > 0.15 ? SPRINT_KNOCK_ON_SPEED_MULT : DRIBBLE_TOUCH_SPEED_MULT;
-      const alongErr = clamp(0.012 - along, -0.012, 0.02);
-      const vAlong = Math.max(ownerSpeed * 0.9, ownerSpeed * mult + alongErr * 4.0);
-      const vLat = -lateral * 4.5;
-      ball.vx = hx * vAlong - hy * vLat;
-      ball.vy = hy * vAlong + hx * vLat;
+    const due =
+      ball.touchTimer >= interval ||
+      ((turning || escaping || behindFoot || drifting) && ball.touchTimer >= DRIBBLE_TOUCH_HARD_MIN_INTERVAL);
+    // v12.39 drag-back turn: he is running one way to fetch it but means to go the other (his
+    // steering target is behind his run) - the touch rolls it softly toward where he is going
+    const intentX = owner.targetX - owner.x;
+    const intentY = owner.targetY - owner.y;
+    const intentLen = Math.hypot(intentX, intentY);
+    const turnBack =
+      owner.fetchingOwnBall === true &&
+      intentLen > DRIBBLE_TURN_INTENT_MIN_DIST &&
+      (intentX * hx + intentY * hy) / intentLen < DRIBBLE_TURN_BACK_COS;
+    if (footOnBall && turnBack && ball.touchTimer >= DRIBBLE_TOUCH_HARD_MIN_INTERVAL) {
+      ball.vx = (intentX / intentLen) * DRIBBLE_TURN_TOUCH_SPEED;
+      ball.vy = (intentY / intentLen) * DRIBBLE_TURN_TOUCH_SPEED;
+      ball.spinY = 0;
+      ball.touchTimer = 0;
+      owner.dribbleTouchPhase = 0;
+      ball.dribbleControlAngle = Math.atan2(intentY, intentX);
+      recordBallTouch(ball, owner.isHome, owner.slotIndex);
+    } else if (footOnBall && due) {
+      // x1.32 at a jog .. x1.44 flat out, aimed at where his foot will be after the next stride
+      const sprintT = clamp((ownerSpeed - 0.08) / 0.12, 0, 1);
+      const mult = lerp(DRIBBLE_TOUCH_SPEED_MULT, SPRINT_KNOCK_ON_SPEED_MULT, sprintT);
+      const lead = ownerSpeed * interval + 0.012;
+      let ax = owner.x + hx * lead - ball.x;
+      let ay = owner.y + hy * lead - ball.y;
+      const an = Math.hypot(ax, ay);
+      if (an < 1e-6 || ax * hx + ay * hy <= 0) {
+        ax = hx;
+        ay = hy;
+      } else {
+        ax /= an;
+        ay /= an;
+      }
+      const v = ownerSpeed * mult;
+      ball.vx = ax * v;
+      ball.vy = ay * v;
+      // laces under the ball: a little topspin so it rolls true (render roll, no flight effect)
+      ball.spinY = clamp(v * 6, 0, MAX_SPIN_Y * 0.4);
       ball.touchTimer = 0;
       owner.dribbleTouchPhase = 0;
       ball.dribbleControlAngle = heading;
@@ -3120,6 +3209,7 @@ export function stepCarrierBallControl(
   if (rd > looseRadius) {
     ball.ownerTeamIsHome = null;
     ball.ownerIdx = null;
+    ball.spinY = 0;
     ball.flightType = 'loose';
     ball.flightProgress = 1;
     recordBallTouch(ball, owner.isHome, owner.slotIndex);
@@ -3136,6 +3226,40 @@ export function stepCarrierBallControl(
  * running onto a just-missed rolling ball). Possession transfers WITHOUT any position snap: the ball
  * keeps 24% of its pace plus 65% of the receiver's run (first-touch cushion).
  */
+/** v12.39 a set-piece delivery won by an attacker in the box / on the arc: 1.6s of first-time intent. */
+export const SET_PIECE_FOLLOW_UP_SEC = 1.6;
+export const SET_PIECE_FOLLOW_UP_MIN_DEPTH = 0.74;
+export const SET_PIECE_FOLLOW_UP_MAX_Y_OFFSET = 0.26;
+/** v12.39 a delivery older than this (a loose ball that rolled on) no longer counts as one. */
+export const SET_PIECE_DELIVERY_MAX_AGE_SEC = 3.2;
+
+/**
+ * v12.39 reads (once) whether the ball just received was a corner / free-kick / throw-in delivery of
+ * the receiver's own team, received in the box or on the arc: the set-piece follow-up window opens.
+ */
+export function noteSetPieceDeliveryReception(
+  state: PitchSimState,
+  receiver: PlayerAgentState | undefined,
+  receiverIsHome: boolean,
+): void {
+  const ball = state.ball;
+  if (!ball.setPieceDelivery) return;
+  ball.setPieceDelivery = false;
+  if (!receiver || ball.setPieceDeliveryIsHome !== receiverIsHome) return;
+  if (state.simTime - (ball.setPieceDeliveryAt ?? state.simTime) > SET_PIECE_DELIVERY_MAX_AGE_SEC) return;
+  if (getAttackDepth(receiverIsHome, receiver.x) < SET_PIECE_FOLLOW_UP_MIN_DEPTH) return;
+  if (Math.abs(receiver.y - 0.5) > SET_PIECE_FOLLOW_UP_MAX_Y_OFFSET) return;
+  state.setPieceFollowUpTimer = SET_PIECE_FOLLOW_UP_SEC;
+  state.setPieceFollowUpTeamIsHome = receiverIsHome;
+}
+
+/** v12.39 marks the flight just launched by a restart as that team's set-piece delivery. */
+export function markSetPieceDelivery(state: PitchSimState, teamIsHome: boolean): void {
+  state.ball.setPieceDelivery = true;
+  state.ball.setPieceDeliveryIsHome = teamIsHome;
+  state.ball.setPieceDeliveryAt = state.simTime;
+}
+
 function completePassReception(
   state: PitchSimState,
   receiver: PlayerAgentState | undefined,
@@ -3159,20 +3283,75 @@ function completePassReception(
   ball.flightPath = [];
   // v12.35: the receiver is now the last player to touch the ball (line restarts read this)
   recordBallTouch(ball, newTeam, receiverIdx);
+  noteSetPieceDeliveryReception(state, receiver, newTeam);
   ball.flightType = 'carry';
   ball.flightProgress = 1;
   ball.shotStyle = null;
   ball.passPattern = null;
   ball.fxCue = 'none';
   ball.originZ = 0;
-  // First-touch cushion: absorb most of the pace, keep the receiver's own momentum (no position snap)
-  const touchKeep = receiver ? resolveFirstTouchKeep(receiver) : FIRST_TOUCH_INCOMING_KEEP;
-  ball.vx = incomingVx * touchKeep + (receiver ? receiver.vx : 0) * FIRST_TOUCH_RECEIVER_KEEP;
-  ball.vy = incomingVy * touchKeep + (receiver ? receiver.vy : 0) * FIRST_TOUCH_RECEIVER_KEEP;
-  ball.vz = 0;
+  // v12.39 trap: a clean first touch absorbs 88-94% of the pace and the cushioning foot sets the ball
+  // 0.012-0.018 ahead of him (no position snap: only its velocity changes); a heavy touch keeps
+  // 16-24% of the pace and can run away from him
+  const incomingSpeed = Math.hypot(incomingVx, incomingVy);
+  let trapQuality = 1;
+  let heavyTouch = false;
+  if (receiver) {
+    const opps = newTeam ? state.awayAgents : state.homeAgents;
+    let nearOpp = 1;
+    for (let i = 1; i < opps.length; i += 1) {
+      const d = Math.hypot(opps[i].x - receiver.x, opps[i].y - receiver.y);
+      if (d < nearOpp) nearOpp = d;
+    }
+    const trapCtx: TrapContext = { incomingSpeed, pressure01: clamp((0.11 - nearOpp) / 0.08, 0, 1) };
+    trapQuality = resolveTrapQuality(receiver, trapCtx);
+    heavyTouch = trapQuality < TRAP_HEAVY_QUALITY && incomingSpeed > 0.2;
+    const touchKeep = resolveFirstTouchKeep(receiver, trapCtx);
+    if (heavyTouch) {
+      ball.vx = incomingVx * touchKeep + receiver.vx * FIRST_TOUCH_RECEIVER_KEEP;
+      ball.vy = incomingVy * touchKeep + receiver.vy * FIRST_TOUCH_RECEIVER_KEEP;
+      state.stats.heavyFirstTouches += 1;
+    } else {
+      // Where the cushioning foot puts it: ahead on his run, or in front of him if he is standing
+      const rSpeed = Math.hypot(receiver.vx, receiver.vy);
+      const fx = rSpeed > 0.03 ? receiver.vx / rSpeed : Math.cos(receiver.facingAngle);
+      const fy = rSpeed > 0.03 ? receiver.vy / rSpeed : Math.sin(receiver.facingAngle);
+      const lead = lerp(TRAP_LEAD_MAX, TRAP_LEAD_MIN, trapQuality);
+      const settleT = 0.24;
+      const spotX = receiver.x + receiver.vx * settleT + fx * lead;
+      const spotY = receiver.y + receiver.vy * settleT + fy * lead;
+      const gain = GRASS_DRAG / (1 - Math.exp(-GRASS_DRAG * settleT));
+      let px = (spotX - ball.x) * gain - receiver.vx;
+      let py = (spotY - ball.y) * gain - receiver.vy;
+      // The foot can only redirect what is left of the pace after the cushion
+      const cap = incomingSpeed * touchKeep;
+      const pm = Math.hypot(px, py);
+      if (pm > cap && pm > 1e-9) {
+        px *= cap / pm;
+        py *= cap / pm;
+      }
+      ball.vx = receiver.vx + px;
+      ball.vy = receiver.vy + py;
+      state.stats.cleanTraps += 1;
+    }
+  } else {
+    ball.vx = incomingVx * FIRST_TOUCH_INCOMING_KEEP;
+    ball.vy = incomingVy * FIRST_TOUCH_INCOMING_KEEP;
+  }
+  // A low ball is killed dead on the grass; a higher one pops off the thigh / chest, well damped
+  if (ball.z <= TRAP_LOW_BALL_Z) {
+    ball.z = 0;
+    ball.vz = 0;
+  } else {
+    ball.vz = Math.abs(ball.vz) * BALL_RESTITUTION * 0.45;
+  }
   ball.touchTimer = 0;
   if (receiver) {
     ball.dribbleControlAngle = Math.atan2(ball.y - receiver.y, ball.x - receiver.x);
+    // v12.39: a pass with pace on it plays the 6f trap body (cushion -> set) unless he is mid-action
+    if (incomingSpeed > TRAP_POSE_MIN_SPEED && receiver.spriteActionLockTimer <= 0) {
+      setAgentPose(receiver, 'receive_trap', lerp(0.22, 0.28, trapQuality), 'none');
+    }
   }
   ball.spinZ = 0;
   ball.spinY = 0;
@@ -3204,7 +3383,7 @@ function completePassReception(
     state.thirdMan = null;
     state.oneTwoWall.active = false;
     state.laPausaActive = false;
-    state.transitionTimer = 3.2;
+    state.transitionTimer = resolveTransitionWindowSec(newTeam ? state.homeDoctrine : state.awayDoctrine);
     state.transitionTeamIsHome = newTeam;
     // Start 3-second Gegenpressing counterpress on the team that just lost the ball!
     if (prevTeam) state.homeGegenpressTimer = 3.0;
@@ -3376,9 +3555,10 @@ function stepBallPhysicsCore(
     state.openPlayShot = null;
     // Active skill move owns ball kinematics cleanly while executing
     if (
-      state.activeSkillMove &&
-      state.activeSkillMove.isHome === ball.ownerTeamIsHome &&
-      state.activeSkillMove.actorIdx === ball.ownerIdx
+      (state.activeSkillMove &&
+        state.activeSkillMove.isHome === ball.ownerTeamIsHome &&
+        state.activeSkillMove.actorIdx === ball.ownerIdx) ||
+      state.skillBallSteppedAt === state.simTime
     ) {
       if (ball.trail.length > 0) ball.trail = [];
       return;
@@ -4328,6 +4508,8 @@ export function applyAgentSteering(params: {
     isCarrier &&
     jockeyBallPos !== null &&
     Math.hypot(jockeyBallPos.x - agent.x, jockeyBallPos.y - agent.y) > DRIBBLE_CONTACT_REACH;
+  // v12.39: the dribble reads this - a touch made while fetching turns the ball toward his target
+  agent.fetchingOwnBall = fetchOwnBall;
   const targetX = fetchOwnBall && jockeyBallPos ? jockeyBallPos.x : params.targetX;
   const targetY = fetchOwnBall && jockeyBallPos ? jockeyBallPos.y : params.targetY;
   const noArriveSlowdown = fetchOwnBall || (params.noArriveSlowdown ?? false);
@@ -4361,6 +4543,9 @@ export function applyAgentSteering(params: {
   }
   if (agent.callForBallTimer > 0) {
     agent.callForBallTimer = Math.max(0, agent.callForBallTimer - dt);
+  }
+  if ((agent.postPassMoveTimer ?? 0) > 0) {
+    agent.postPassMoveTimer = Math.max(0, (agent.postPassMoveTimer ?? 0) - dt);
   }
   if (agent.wrongFootedTimer > 0) {
     agent.wrongFootedTimer = Math.max(0, agent.wrongFootedTimer - dt);

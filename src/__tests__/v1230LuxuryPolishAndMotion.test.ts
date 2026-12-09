@@ -315,8 +315,8 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
-    expect(PITCH_SPRITE_STRIP_W).toBe(11904);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
+    expect(PITCH_SPRITE_STRIP_W).toBe(12288);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     expect(computeHexLuminance('#ffffff')).toBeGreaterThan(0.8);

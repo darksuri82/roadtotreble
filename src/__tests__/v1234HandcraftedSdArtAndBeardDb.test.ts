@@ -354,8 +354,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(25);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(26);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -851,16 +851,17 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.38.1 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.38.1');
+  it('18. v12.34.0 stays in the notes (v12.39.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.39.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.38.1', 'v12.38.0', 'v12.37.0', 'v12.36.0', 'v12.35.0']) {
+    for (const v of ['v12.39.0', 'v12.38.1', 'v12.38.0', 'v12.37.0', 'v12.36.0']) {
       expect(whatsNewSrc).toContain(v);
     }
-    // v12.38.1: the v12.34.0 tab rolled off (only the latest five stay)
+    // v12.39.0: the v12.35.0 tab rolled off (only the latest five stay)
+    expect(whatsNewSrc).not.toContain('v12.35.0');
     expect(whatsNewSrc).not.toContain('v12.34.0');
     expect(whatsNewSrc).not.toContain('v12.33.0');
     expect(whatsNewSrc).not.toContain('v12.32.0');

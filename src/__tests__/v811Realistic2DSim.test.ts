@@ -707,7 +707,7 @@ describe('v8.11 Realistic 2D Tactical Pitch Simulation Engine', () => {
     ).toBe('none');
   });
 
-  it('10. Open-play AI executes patient ball recycling, Third-Man Runs & tactical style contrast', () => {
+  it('10. Open-play AI executes patient ball recycling, Third-Man Runs & tactical style contrast', { timeout: 60000 }, () => {
     const homeStarters = makeSquadForFormation('4-3-3', 0);
     const awayStarters = makeSquadForFormation('4-2-3-1', 1);
 

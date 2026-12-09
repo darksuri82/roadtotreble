@@ -27,6 +27,7 @@ import {
   computeAgentLiveStamina,
   computeDynamicFormationTarget,
   computeGameStateUrgency,
+  resolveTransitionWindowSec,
 } from './pitchTacticalParams';
 import {
   isKickoffHoldActive,
@@ -97,9 +98,11 @@ import {
   resolveCornerKickerStart,
   resolveCornerKickPoint,
 } from './pitchRestartEngine';
+import type { OpenPlayRestartHooks } from './pitchRestartEngine';
 import {
   computeCarrierDecisionDelay,
   executeCarrierUtilityDecision,
+  launchOpenPlayShotOnGoal,
   MIN_BOX_FINISH_SHOT_DEPTH,
   MIN_DIRECT_FK_SHOT_DEPTH,
   MIN_LONG_RANGE_SHOT_DEPTH,
@@ -200,6 +203,13 @@ export const CORNER_EARN_MIN_ACTOR_DEPTH = 0.84;
 export const CORNER_EARN_CARRIER_MIN_DEPTH = 0.62;
 /** v12.38 extra build time a corner earn gets (ball won back / run to the byline) before the fallback whistle. */
 export const CORNER_EARN_BUILD_EXTRA_SEC = 1.6;
+/** v12.39: extra build time while the actor still drives at the byline with the ball (>= this deep). */
+export const CORNER_EARN_DRIVE_GRACE_SEC = 1.4;
+export const CORNER_EARN_DRIVE_GRACE_MIN_DEPTH = 0.66;
+/** v12.39: the crosser's set touch at the byline keeps this share of his own pace on the ball. */
+export const CORNER_EARN_SET_TOUCH_KEEP = 0.5;
+/** v12.39: he starts shortening his touches this far before CORNER_EARN_MIN_ACTOR_DEPTH. */
+export const CORNER_EARN_SHORTEN_DEPTH = 0.08;
 export const CORNER_DEFLECT_BLOCK_RADIUS = 0.06;
 /** Wide of this (|y - 0.5|) the actor crosses, inside it he shoots. */
 export const CORNER_EARN_CROSS_MIN_WIDTH = 0.2;
@@ -530,6 +540,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     carrierShieldTimer: 0,
     carrierShieldTargetDur: 0.60,
     callForBallTimer: 0,
+    postPassMoveTimer: 0,
     wrongFootedTimer: 0,
     wrongFootedSign: 1,
     dribbleTouchPhase: 0,
@@ -696,6 +707,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     liveMetrics: initialLiveMetrics,
     transitionTimer: 0,
     transitionTeamIsHome: null,
+    setPieceFollowUpTimer: 0,
+    setPieceFollowUpTeamIsHome: null,
     tacticalLabel: '후방 빌드업',
     tacticalLabelTeamIsHome: startHomePoss,
     thirdMan: null,
@@ -740,6 +753,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     laPausaActive: false,
     activeCallout: null,
     restart: null,
+    restartReleasedAt: null,
+    skillBallSteppedAt: null,
     throwInCooldown: 0,
     cornerCooldown: 0,
     freeKickCooldown: 0,
@@ -804,6 +819,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       contactInterceptions: 0,
       contestedReceptions: 0,
       looseFromCarry: 0,
+      heavyFirstTouches: 0,
+      cleanTraps: 0,
       throwIns: 0,
       goalKicks: 0,
       openPlayCorners: 0,
@@ -818,6 +835,9 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       contestedDuelReceiverWins: 0,
       duelSparkTicks: 0,
       openPlayFreeKicks: 0,
+      cornerCrosses: 0,
+      cornerShorts: 0,
+      directFreeKickShots: 0,
       inFlightLineExits: 0,
       duelWinsHome: 0,
       duelWinsAway: 0,
@@ -1270,6 +1290,20 @@ export function syncPitchSimConfig(
     );
   }
 }
+
+/** v12.39 xG credited to a direct free kick struck at goal from open play. */
+export const DIRECT_FREE_KICK_SHOT_XG = 0.06;
+
+/**
+ * v12.39 the restart engine's hooks into the match engine: a direct free kick is struck through the
+ * honest open-play shot (it never changes the confirmed score - only Director cues score).
+ */
+const OPEN_PLAY_RESTART_HOOKS: OpenPlayRestartHooks = {
+  directFreeKickShot: (state, taker, isHome) => {
+    launchOpenPlayShotOnGoal(state, taker, isHome, 'finesse_curler', recordLiveShotEvent, DIRECT_FREE_KICK_SHOT_XG);
+    return true;
+  },
+};
 
 /**
  * Increments live 2D-synchronized match metrics the exact moment a shot/save/goal occurs on the pitch.
@@ -2464,7 +2498,13 @@ function stepCornerEarnBuild(
     return;
   }
 
-  if (dirCue.stageTimer >= earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC + CORNER_EARN_BUILD_EXTRA_SEC) {
+  // v12.39: a winger still driving at the byline with the ball gets a short grace to strike it
+  const drivingGrace =
+    actorHasBall && actorDepth >= CORNER_EARN_DRIVE_GRACE_MIN_DEPTH ? CORNER_EARN_DRIVE_GRACE_SEC : 0;
+  if (
+    dirCue.stageTimer >=
+    earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC + CORNER_EARN_BUILD_EXTRA_SEC + drivingGrace
+  ) {
     // Referee had already blown for an earlier offence (rare: only after advantage ran out)
     beginEarnWhistle(state, dirCue, false);
   }
@@ -2603,11 +2643,31 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     const lookingUp =
       dirCue.pattern === 'corner_kick' &&
       getAttackDepth(isH, actor.x) >= CORNER_EARN_MIN_ACTOR_DEPTH;
+    // v12.39: nearing the byline he shortens his knock-ons (no full-pace touch over the line)
+    const nearingByline =
+      dirCue.pattern === 'corner_kick' &&
+      getAttackDepth(isH, actor.x) >= CORNER_EARN_MIN_ACTOR_DEPTH - CORNER_EARN_SHORTEN_DEPTH;
+    // v12.39: his last knock-on runs a stride ahead - looking up, he steps onto it, and once his foot
+    // reaches it he takes a set touch that takes the pace off it for the cross (a real touch)
+    const ballGap = Math.hypot(actor.x - ball.x, actor.y - ball.y);
+    const stepOntoBall = lookingUp && ballGap > GHOST_KICK_RADIUS * 0.6;
+    if (
+      lookingUp &&
+      ballGap <= GHOST_KICK_RADIUS * 0.8 &&
+      ball.z < 0.03 &&
+      ball.touchTimer >= 0.2 &&
+      Math.hypot(ball.vx, ball.vy) > Math.hypot(actor.vx, actor.vy) * 0.8
+    ) {
+      ball.vx = actor.vx * CORNER_EARN_SET_TOUCH_KEEP;
+      ball.vy = actor.vy * CORNER_EARN_SET_TOUCH_KEEP;
+      ball.touchTimer = 0;
+      recordBallTouch(ball, isH, actor.slotIndex);
+    }
     applyAgentSteering({
       agent: actor,
-      targetX: reached ? actor.x : zone.x,
-      targetY: reached ? actor.y : zone.y,
-      sprintDemand: lookingUp ? 0.55 : 1.0,
+      targetX: stepOntoBall ? ball.x : reached ? actor.x : zone.x,
+      targetY: stepOntoBall ? ball.y : reached ? actor.y : zone.y,
+      sprintDemand: lookingUp ? (stepOntoBall ? 0.42 : 0.3) : nearingByline ? 0.6 : 1.0,
       teammates: atkAgents,
       opponents: defAgents,
       jockeyBallPos: { x: ball.x, y: ball.y },
@@ -2615,7 +2675,7 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
       dt,
       skipSeparation: true,
       noArriveSlowdown: dirCue.pattern !== 'direct_free_kick' && !lookingUp,
-      speedBoost: lookingUp ? 1.0 : 1.22,
+      speedBoost: nearingByline ? 1.0 : 1.22,
       isCarrier: true,
     });
   } else if (ball.ownerTeamIsHome === !isH && ball.ownerIdx !== null) {
@@ -5586,7 +5646,7 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     state.possessionStallTime = 0;
     state.pressTriggerTimer = 0;
     state.thirdMan = null;
-    state.transitionTimer = 3.2;
+    state.transitionTimer = resolveTransitionWindowSec(defIsHome ? state.homeDoctrine : state.awayDoctrine);
     state.transitionTeamIsHome = defIsHome;
     if (duel.carrierIsHome) state.homeGegenpressTimer = 3.0;
     else state.awayGegenpressTimer = 3.0;
@@ -5839,6 +5899,13 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   }
 
   // Update transition window & active pressing trigger timer
+  if (state.setPieceFollowUpTimer > 0) {
+    state.setPieceFollowUpTimer = Math.max(0, state.setPieceFollowUpTimer - effDt);
+    if (state.setPieceFollowUpTimer === 0 || state.possessionIsHome !== state.setPieceFollowUpTeamIsHome) {
+      state.setPieceFollowUpTimer = 0;
+      state.setPieceFollowUpTeamIsHome = null;
+    }
+  }
   if (state.transitionTimer > 0) {
     state.transitionTimer = Math.max(0, state.transitionTimer - effDt);
     if (state.transitionTimer === 0) state.transitionTeamIsHome = null;
@@ -5894,7 +5961,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   // v12.32 open-play restarts: a ball that really crossed a line -> throw-in / goal kick / corner
   if (!state.director) {
     if (state.restart) {
-      stepOpenPlayRestart(state, effDt);
+      stepOpenPlayRestart(state, effDt, OPEN_PLAY_RESTART_HOOKS);
     } else {
       tryBeginOpenPlayRestart(state, isDirectorCueImminent(state));
     }

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.35.0 ~ v12.38.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.36.0 ~ v12.39.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12381' | 'v12380' | 'v12370' | 'v12360' | 'v12350';
+type WhatsNewTabId = 'v12390' | 'v12381' | 'v12380' | 'v12370' | 'v12360';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12390', label: '내 팀 식별·첫 터치 드리블·남녀 감독·진짜 세트피스·팀 블록', badge: '12.39.0' },
   { id: 'v12381', label: '더 큰 동작·프레임 맞춤 이펙트·렉 개선', badge: '12.38.1' },
   { id: 'v12380', label: '64px 고해상 SD·스포츠컷·개인기 8종 동작·진짜 코너킥·즉시 킥오프', badge: '12.38.0' },
   { id: 'v12370', label: 'A자 SD 도트·손그림 헤어·킥오프·막판 승부수', badge: '12.37.0' },
   { id: 'v12360', label: '16비트 히어로 SD·146f 28Hz·픽셀 VFX', badge: '12.36.0' },
-  { id: 'v12350', label: '진짜 공 물리·자율 판단·내 팀 하늘색 링·중계 리본', badge: '12.35.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12381');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12390');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12390' && (
+            <UpdateSheet
+              version="v12.39.0"
+              isLatest
+              headline="내 팀이 한눈에 · 공 가진 선수 강조 · 받는 순간의 첫 터치와 2박자 드리블 · 64px 남녀 감독 · 진짜 세트피스 · 간격을 지키는 팀 블록"
+              sections={[
+                {
+                  title: '내 팀 식별 · 공 가진 선수 강조',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">밝은 링과 작은 ▼</strong>: 내 팀 11명은 <code className="text-sky-300">1.2px</code> 어두운 테두리 위 <code className="text-sky-300">2.8px</code> 밝은 링과 진한 오라, 머리 위 <code className="text-sky-300">5×3</code> ▼로 어떤 잔디에서도 먼저 보입니다. 하늘색 유니폼이면 금빛-흰색으로 바뀌고, 상대 링은 투명도 <code className="text-sky-300">0.175</code>로 물러납니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">공 가진 선수</strong>: 양 팀 모두 링 <code className="text-amber-300">1.48배</code> 맥박 링과 방향 화살표가 붙습니다. 내 팀은 금색 ▼, 상대는 흰색-장밋빛 ▼이고 이름표 왼쪽에는 <code className="text-amber-300">3px</code> 팀 색 막대가 붙습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '받는 순간의 첫 터치 · 2박자 드리블',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">첫 터치</strong>: 패스가 발 가까이 오면 6프레임 받는 동작으로 공 속도의 <code className="text-sky-300">88~94%</code>를 죽이고 몸 앞에 놓습니다. 받은 뒤 흘리는 공이 크게 줄었습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">발끝 드리블</strong>: 달리는 동안 두 걸음마다 한 번(<code className="text-sky-300">0.22~0.34초</code>) 발이 닿을 때만 공을 밀어 놓고, 반대로 돌 때는 끌어 돌립니다. 구르는 공 아래에는 잔디 그림자가 깔립니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '64×64 남녀 감독',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">새 감독 도트</strong>: 선수와 같은 <code className="text-sky-300">64×64</code> 도트로 어깨 넓은 정장 체형의 남성 감독과 허리선이 들어간 슬림한 여성 감독을 그렸습니다. 헤어·의상 각 <code className="text-sky-300">17</code>종, 표정 4종과 팔 동작을 가집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">아바타 · 터널</strong>: 아바타는 크기 <code className="text-sky-300">48</code> 이상에서 전신, 작으면 상반신으로 나옵니다. 터널의 상대 감독은 의상이 다양하지만 실제 감독들처럼 남성입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '진짜 세트피스 · 팀 블록 · 기대 가치 판단',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">세트피스</strong>: 코너킥은 4개 지역으로 뛰어드는 공격과 대인 4명·지역 5명·역습 대기 1명 수비가 맞서고, 약 <code className="text-amber-300">80%</code>는 감아 차는 크로스입니다. 프리킥은 직접(벽 3~4명)·크로스 대형(러너 4명)·빌드업 3단계로 나뉘고, 공격 진영 스로인은 앞으로 던집니다. 킥 직전 중계 와이프·준비 알약·<code className="text-amber-300">9.15m</code> 스프레이 아크가 나옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">팀 블록과 판단</strong>: 공 위치에 맞춰 수비 라인·미드필드 간격을 지키고 전술별 압박 시작선에서 압박합니다. 공을 가진 선수는 슈팅·드리블·돌파·패스를 성공 확률 × 다음 가치 − 실패 비용 하나의 기준으로 고르고, 축구 지능과 침착성이 판단의 정확도를 정합니다. 득점은 여전히 경기 기록만 바꿉니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12381' && (
             <UpdateSheet
               version="v12.38.1"
-              isLatest
               headline="더 크고 시원한 동작 · 디딤·임팩트·착지 프레임에 맞춘 이펙트 · 킥오프와 대기실 렉 개선 · 부상 선수와 유스 초상화도 경기장 도트"
               sections={[
                 {
@@ -409,70 +470,6 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-          {activeTab === 'v12350' && (
-            <UpdateSheet
-              version="v12.35.0"
-              headline="진짜 물리로 구르는 공 · 스스로 판단하는 22명 · 세트피스 소유권 정리 · 하늘색 내 팀 표시 · 중계 리본 & 옐로카드 · 골 세리머니"
-              sections={[
-                {
-                  title: '진짜 물리로 움직이는 공',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">한 번의 킥, 그다음은 물리</strong>: 패스·크로스·스루패스·클리어링이 정해진 곡선을 따라가지 않습니다. 킥으로 받은 속도에서 중력·공기 저항·잔디 마찰·회전·바운스(탄성 <code className="text-sky-300">0.50</code>)만으로 구르고 날아갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">발에 닿아야 움직이는 드리블</strong>: 공이 발에 끌려오지 않습니다. 발이 닿을 때만 방향이 바뀌고, 멀어지면 그대로 루즈볼이 됩니다. 골대에 맞으면 튕겨 나오고, 낮은 패스는 상대 몸을 통과하지 못합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '스스로 판단하는 22명',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">슈팅 · 치고 달리기 · 1대1 · 패스</strong>: 공을 잡은 선수가 네 가지를 같은 저울에서 고릅니다. 스트라이커는 슈팅, 윙백과 윙어는 긴 전진 드리블(<code className="text-sky-300">0.18~0.28</code>), 1대1 에이스는 돌파, 레지스타와 점유 전술은 패스 쪽으로 기웁니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">먼저 뛰고 받는 스루패스</strong>: 공격수가 최종 수비 뒤로 먼저 달린 다음, 이미 달리고 있는 동료에게만 스루패스가 나갑니다. 슈팅은 골문 구석을 노리고, 골키퍼와 수비수는 몸이 실제로 닿았을 때만 막아냅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '세트피스 소유권 · 하늘색 내 팀 표시',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-white">마지막 터치 한 가지 기준</strong>: 공격 팀이 마지막에 건드려 엔드라인을 넘으면 수비 팀 골킥, 수비수나 골키퍼가 건드렸으면 코너킥, 터치라인을 넘으면 반대 팀 스로인으로만 판정합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">하늘색 이중 링과 큰 ▼</strong>: 내 팀 발밑에 하늘색 이중 링이 깔리고, 공을 가진 내 선수 위에는 <code className="text-amber-300">10×7</code> 크기 ▼가, 패스를 받을 선수에게는 ▽가 뜹니다. 밝은 유니폼끼리 만나면 원정팀이 짙은 색 세트로 갈아입습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '중계 리본 · 옐로카드 · 골 세리머니',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">리본과 휘슬 호흡</strong>: 스로인·골킥·코너킥·프리킥·파울·카드를 리본 한 줄(<code className="text-sky-300">1.1~1.6초</code>)로 알리고, 휘슬이 울리면 <code className="text-sky-300">0.20~0.55초</code> 동안 경기가 잠시 멈춥니다. 떠다니던 전술 문구는 개인기와 시그니처 슛만 남겼습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">옐로카드와 세리머니</strong>: 경기 기록의 옐로카드가 그 시각에 태클 장면·휘슬·카드 순서로 재현되고 프리킥으로 이어집니다. 골이 들어가면 <code className="text-amber-300">2.35초</code> 동안 득점자와 동료 2명이 함께 기뻐합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-
-
         </div>
 
         {/* Footer */}

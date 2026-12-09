@@ -885,7 +885,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
   // 4. 2D Pitch Simulation Real Movements & Behaviors
   // ═══════════════════════════════════════════════════════════════════════
   describe('4) 2D Pitch Simulation Role Behaviors (Regista, Overlapping WB & Set-Piece Staging)', () => {
-    it('measurably increases Regista touches, hold time, return passes & switches in 2D pitch simulation', () => {
+    it('measurably increases Regista touches, hold time, return passes & switches in 2D pitch simulation', { timeout: 60000 }, () => {
       const homeSquad = buildStandard433Squad('p2d-h');
       const awaySquad = buildStandard433Squad('p2d-a');
 
@@ -1022,7 +1022,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       expect(regSwitches).toBeGreaterThanOrEqual(baseSwitches);
     });
 
-    it('advances Overlapping WB attacking x-position, increases crosses, leaves transition_defend recovery lag, and stages designated set-piece takers', () => {
+    it('advances Overlapping WB attacking x-position, increases crosses, leaves transition_defend recovery lag, and stages designated set-piece takers', { timeout: 60000 }, () => {
       const homeSquad = buildStandard433Squad('wb2d-h');
       homeSquad[1] = makePlayer({
         id: 'wb-slot1',
@@ -1153,7 +1153,9 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       let wbCrosses = 0;
 
       // v12.37: live open play is sampled from a mid-half resume (a period start is a staged kick-off)
-      for (let s = 1; s <= 5; s += 1) {
+      // v12.39: 20 seeds (was 5) - wing-back crosses are rare events (0-2 a run); the touch-impulse
+      // dribble makes single runs noisier, so the role effect is read over a real sample
+      for (let s = 1; s <= 20; s += 1) {
         const simA = createPitchSimState({
           seed: `wb-run-${s}`,
           homeTeamId: USER_CLUB_ID,

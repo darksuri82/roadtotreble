@@ -144,20 +144,20 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(19);
     expect(PITCH_SPRITE_STRIP_W).toBe(64 * PITCH_SPRITE_FRAME_COUNT);
-    expect(PITCH_SPRITE_STRIP_W).toBe(11904);
+    expect(PITCH_SPRITE_STRIP_W).toBe(12288);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
   });
 
   it('2. 25 actions / 186 frames with 8 unique 8-frame skill bodies mapped 1:1 to the 8 skill moves', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(25);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(186);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(26);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
     let next = 0;
     for (const action of PITCH_SPRITE_ACTIONS) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(spec.startFrame).toBe(next);
       next += spec.frameCount;
     }
-    expect(next).toBe(186);
+    expect(next).toBe(192);
 
     expect(PITCH_SKILL_BODY_ACTIONS).toHaveLength(8);
     for (const action of PITCH_SKILL_BODY_ACTIONS) {
@@ -317,7 +317,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     const runnerRecs = new Set(
       Array.from({ length: PITCH_SPRITE_FRAME_COUNT }, (_, f) => small.byCanvas.get(runner.frameSource!(f, 0)!.canvas)!),
     );
-    expect(runnerRecs.size).toBe(25);
+    expect(runnerRecs.size).toBe(26);
     expect([...runnerRecs].reduce((n, r) => n + r.puts, 0)).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect([...runnerRecs].reduce((n, r) => n + r.fills, 0)).toBe(0);
     const jogStart = PITCH_SPRITE_ACTION_SPECS.jog.startFrame + 2;
@@ -433,7 +433,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(Math.sign(first.homeAgents[0].x - 0.5)).not.toBe(Math.sign(first.awayAgents[0].x - 0.5));
   });
 
-  it('10. clubhouse players walk on the pitch rig (grown-up eyes); the manager chibi stays legacy', () => {
+  it('10. clubhouse players walk on the pitch rig (grown-up eyes); managers use the v12.39 manager rig', () => {
     // grown-up eyes: no sparkle catchlight, no glossy gleam, no blush on any style
     for (const bitmap of Object.values(SD_EYE_BITMAPS)) {
       for (const row of [...bitmap.rows, ...(bitmap.rowsRight ?? [])]) expect(row).not.toMatch(/[CG]/);
@@ -472,11 +472,13 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(countColor(plain, '#a855f7')).toBe(0);
     expect(countColor(bibbed, '#a855f7')).toBeGreaterThanOrEqual(12);
 
-    // sheets: players carry hi-res cells, managers / coaches keep the legacy 28x40 chibi
+    // sheets: players carry pitch-rig cells; v12.39 retired the 28x40 manager chibi for the 64x64
+    // manager rig (managers / opponent coaches are hi-res cells too)
     expect(clubhouseSpritesSrc).toContain('bakeClubhousePlayerFrameGrid(');
     expect(clubhouseSpritesSrc).toContain('hiRes: true');
     expect(clubhouseSpritesSrc).toContain('export const CHAR_RENDER_RES = 2;');
-    expect(clubhouseSpritesSrc).toContain('const baseRects = getManagerAvatarRects({');
+    expect(clubhouseSpritesSrc).toContain('bakeManagerFrameGrid(app, view, f)');
+    expect(clubhouseSpritesSrc).not.toContain('getManagerAvatarRects(');
     expect(clubhouseSpritesSrc).not.toContain('sdChibiArt');
     // every clubhouse canvas renders at 2x and draws characters through the foot-anchored helper
     for (const src of [clubhouseCampusSrc, matchdayLockerSrc, clubhouseDrillSrc]) {
