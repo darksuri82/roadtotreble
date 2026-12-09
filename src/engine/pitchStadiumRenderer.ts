@@ -20,6 +20,27 @@ export const STADIUM_LIGHT_ANGLE_DEG = 42;
 export const STADIUM_SHADOW_CAST_DX = 0.85;
 export const STADIUM_SHADOW_CAST_DY = 0.36;
 
+/**
+ * v12.38 green run-off apron: real grass between the white lines and the perimeter (world px).
+ * Throw-in takers and corner kickers stand on it; LED boards and dugouts sit beyond it, in the
+ * outer perimeter band. The world stays 1280x624 (pad 40/32 = apron + band).
+ */
+export const STADIUM_RUNOFF_APRON_X_PX = 36;
+export const STADIUM_RUNOFF_APRON_Y_PX = 26;
+/** Perimeter band beyond the apron: LED boards, dugouts and the front terrace row (world px). */
+export const STADIUM_PERIMETER_BAND_X_PX = PITCH_WORLD_PAD_X - STADIUM_RUNOFF_APRON_X_PX; // 4
+export const STADIUM_PERIMETER_BAND_Y_PX = PITCH_WORLD_PAD_Y - STADIUM_RUNOFF_APRON_Y_PX; // 6
+
+/** v12.38 the run-off apron rectangle in world px (outer edge; the turf sits inside it). */
+export function resolveStadiumRunoffApronRect(): { x: number; y: number; w: number; h: number } {
+  return {
+    x: STADIUM_PERIMETER_BAND_X_PX,
+    y: STADIUM_PERIMETER_BAND_Y_PX,
+    w: PITCH_WORLD_W - STADIUM_PERIMETER_BAND_X_PX * 2,
+    h: PITCH_WORLD_H - STADIUM_PERIMETER_BAND_Y_PX * 2,
+  };
+}
+
 export const BAYER_4X4: readonly (readonly number[])[] = [
   [0, 8, 2, 10],
   [12, 4, 14, 6],
@@ -395,15 +416,14 @@ export class PitchStadiumRenderer {
     wctx.fillStyle = profile.surroundBg;
     wctx.fillRect(0, 0, PITCH_WORLD_W, PITCH_WORLD_H);
 
-    // Subtle concrete terrace bands along top & bottom perimeter (behind LED boards)
+    // v12.38 perimeter band beyond the run-off apron (front terrace row + LED boards + dugouts)
+    const bandY = STADIUM_PERIMETER_BAND_Y_PX;
+    const bandX = STADIUM_PERIMETER_BAND_X_PX;
     wctx.fillStyle = '#0c121e';
-    wctx.fillRect(0, 0, PITCH_WORLD_W, 6);
-    wctx.fillRect(0, PITCH_WORLD_H - 6, PITCH_WORLD_W, 6);
-    wctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-    wctx.fillRect(0, 5, PITCH_WORLD_W, 1);
-    wctx.fillRect(0, PITCH_WORLD_H - 6, PITCH_WORLD_W, 1);
+    wctx.fillRect(0, 0, PITCH_WORLD_W, bandY);
+    wctx.fillRect(0, PITCH_WORLD_H - bandY, PITCH_WORLD_W, bandY);
 
-    // Deterministic pixel spectator crowd bands (home end on left, away end on right)
+    // Deterministic front terrace row (home end on left, away end on right) peeking over the boards
     const neutralCrowd = ['#e2e8f0', '#94a3b8', '#cbd5e1', '#fbbf24', '#334155'];
     for (let cx = 6; cx < PITCH_WORLD_W - 6; cx += 5) {
       const h = ((cx * 73 + 19) >>> 0) % 13;
@@ -423,164 +443,174 @@ export class PitchStadiumRenderer {
           : (cx + 17) % 11 < 7
             ? params.homeColor
             : neutralCrowd[(h + 2) % neutralCrowd.length];
-
-      // Top terrace two rows
-      const rowOffTop = (cx % 2);
       wctx.fillStyle = jacketTop;
-      wctx.fillRect(cx, 1 + rowOffTop, 3, 2);
+      wctx.fillRect(cx, 0, 3, 1);
       wctx.fillStyle = '#e2bfa3';
-      wctx.fillRect(cx + 1, rowOffTop, 1, 1);
-
-      // Bottom terrace two rows
-      const rowOffBot = ((cx + 3) % 2);
+      wctx.fillRect(cx + 1 + (cx % 2), 0, 1, 1);
       wctx.fillStyle = jacketBot;
-      wctx.fillRect(cx, PITCH_WORLD_H - 4 + rowOffBot, 3, 2);
+      wctx.fillRect(cx, PITCH_WORLD_H - 1, 3, 1);
       wctx.fillStyle = '#d4a37f';
-      wctx.fillRect(cx + 1, PITCH_WORLD_H - 5 + rowOffBot, 1, 1);
+      wctx.fillRect(cx + 1 + ((cx + 1) % 2), PITCH_WORLD_H - 1, 1, 1);
     }
 
-    // Subtle pixel track texture along outer edge
-    wctx.fillStyle = 'rgba(255, 255, 255, 0.035)';
-    wctx.fillRect(0, 22, PITCH_WORLD_W, 1);
-    wctx.fillRect(0, PITCH_WORLD_H - 23, PITCH_WORLD_W, 1);
+    // 2. Run-off apron: real grass from the white lines out to the boards, the mow stripes running on
+    const apron = resolveStadiumRunoffApronRect();
+    const runoffLight = mixHex(profile.stripeLight, profile.surroundBg, 0.14);
+    const runoffDark = mixHex(profile.stripeDark, profile.surroundBg, 0.14);
+    wctx.fillStyle = runoffDark;
+    wctx.fillRect(apron.x, apron.y, apron.w, apron.h);
+    const apronStripeW = PITCH_WORLD_TURF_W / STADIUM_TURF_STRIPE_COUNT;
+    for (let i = 0; i < STADIUM_TURF_STRIPE_COUNT; i += 2) {
+      wctx.fillStyle = runoffLight;
+      wctx.fillRect(PITCH_WORLD_PAD_X + i * apronStripeW, apron.y, apronStripeW, STADIUM_RUNOFF_APRON_Y_PX);
+      wctx.fillRect(
+        PITCH_WORLD_PAD_X + i * apronStripeW,
+        PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H,
+        apronStripeW,
+        STADIUM_RUNOFF_APRON_Y_PX,
+      );
+    }
+    // Board-side kerb of the apron (1px darker grass edge)
+    wctx.fillStyle = mixHex(runoffDark, profile.apronBg, 0.5);
+    wctx.fillRect(apron.x, apron.y, apron.w, 1);
+    wctx.fillRect(apron.x, apron.y + apron.h - 1, apron.w, 1);
+    wctx.fillRect(apron.x, apron.y, 1, apron.h);
+    wctx.fillRect(apron.x + apron.w - 1, apron.y, 1, apron.h);
 
-    // 2. Top & Bottom Upgraded LED Advertising Boards + 3px Apron Glow Spill
+    // 3. Top & bottom LED advertising boards (in the band, beyond the apron) + 1px glow on the grass
     const ledColors = [
       profile.ledAccentA,
       params.homeColor,
       profile.ledAccentB,
       params.awayColor,
     ];
+    const dugoutXs = [426, 796];
+    const dugoutW = 58;
     for (let sx = 52; sx < PITCH_WORLD_W - 52; sx += 76) {
       const col = ledColors[((sx - 52) / 76) % ledColors.length];
       const boardW = Math.min(68, PITCH_WORLD_W - 52 - sx);
       if (boardW < 18) break;
 
-      // Top LED board housing & chevrons
+      // Top board (the dugouts are drawn over it afterwards)
       wctx.fillStyle = '#090d16';
-      wctx.fillRect(sx - 1, 6, boardW + 2, 10);
+      wctx.fillRect(sx - 1, 1, boardW + 2, bandY - 1);
       wctx.fillStyle = mixHex('#0e1726', col, 0.46);
-      wctx.fillRect(sx, 7, boardW, 8);
+      wctx.fillRect(sx, 2, boardW, bandY - 3);
       wctx.fillStyle = hexToRgba(col, 0.78);
-      wctx.fillRect(sx + 2, 8, boardW - 4, 2);
-      // Chevron & ticker accents
+      wctx.fillRect(sx + 2, 2, boardW - 4, 1);
       wctx.fillStyle = '#f8fafc';
-      wctx.fillRect(sx + 4, 11, 6, 2);
-      wctx.fillRect(sx + 12, 12, 4, 1);
+      wctx.fillRect(sx + 4, 3, 6, 1);
       wctx.fillStyle = hexToRgba(col, 0.52);
-      wctx.fillRect(sx + 20, 11, Math.max(4, boardW - 26), 2);
-      // 3px apron LED spill downward
-      wctx.fillStyle = hexToRgba(col, 0.14);
-      wctx.fillRect(sx, 16, boardW, 1);
-      wctx.fillStyle = hexToRgba(col, 0.06);
-      wctx.fillRect(sx - 1, 17, boardW + 2, 2);
+      wctx.fillRect(sx + 14, 3, Math.max(4, boardW - 20), 1);
+      wctx.fillStyle = hexToRgba(col, 0.12);
+      wctx.fillRect(sx, bandY, boardW, 1);
 
-      // Bottom LED board housing & chevrons
+      // Bottom board
       wctx.fillStyle = '#090d16';
-      wctx.fillRect(sx - 1, PITCH_WORLD_H - 16, boardW + 2, 10);
+      wctx.fillRect(sx - 1, PITCH_WORLD_H - bandY, boardW + 2, bandY - 1);
       wctx.fillStyle = mixHex('#0e1726', col, 0.44);
-      wctx.fillRect(sx, PITCH_WORLD_H - 15, boardW, 8);
+      wctx.fillRect(sx, PITCH_WORLD_H - bandY + 1, boardW, bandY - 3);
       wctx.fillStyle = hexToRgba(col, 0.74);
-      wctx.fillRect(sx + 2, PITCH_WORLD_H - 14, boardW - 4, 2);
+      wctx.fillRect(sx + 2, PITCH_WORLD_H - bandY + 1, boardW - 4, 1);
       wctx.fillStyle = '#f8fafc';
-      wctx.fillRect(sx + 4, PITCH_WORLD_H - 10, 6, 1);
+      wctx.fillRect(sx + 4, PITCH_WORLD_H - bandY + 2, 6, 1);
       wctx.fillStyle = hexToRgba(col, 0.48);
-      wctx.fillRect(sx + 14, PITCH_WORLD_H - 11, Math.max(4, boardW - 20), 2);
-      // 3px apron LED spill upward
-      wctx.fillStyle = hexToRgba(col, 0.14);
-      wctx.fillRect(sx, PITCH_WORLD_H - 17, boardW, 1);
-      wctx.fillStyle = hexToRgba(col, 0.06);
-      wctx.fillRect(sx - 1, PITCH_WORLD_H - 19, boardW + 2, 2);
+      wctx.fillRect(sx + 14, PITCH_WORLD_H - bandY + 2, Math.max(4, boardW - 20), 1);
+      wctx.fillStyle = hexToRgba(col, 0.12);
+      wctx.fillRect(sx, PITCH_WORLD_H - bandY - 1, boardW, 1);
+    }
+    // End boards behind the goals (thin side band)
+    for (let sy = 52; sy < PITCH_WORLD_H - 52; sy += 64) {
+      const col = ledColors[((sy - 52) / 64) % ledColors.length];
+      const boardH = Math.min(56, PITCH_WORLD_H - 52 - sy);
+      if (boardH < 16) break;
+      for (const bx of [0, PITCH_WORLD_W - bandX]) {
+        wctx.fillStyle = '#090d16';
+        wctx.fillRect(bx, sy - 1, bandX, boardH + 2);
+        wctx.fillStyle = mixHex('#0e1726', col, 0.44);
+        wctx.fillRect(bx + 1, sy, bandX - 2, boardH);
+      }
     }
 
-    // 3. Dark stadium turf apron & crisp border curb
-    wctx.fillStyle = profile.apronBg;
-    wctx.fillRect(
-      PITCH_WORLD_PAD_X - 6,
-      PITCH_WORLD_PAD_Y - 5,
-      PITCH_WORLD_TURF_W + 12,
-      PITCH_WORLD_TURF_H + 10,
-    );
-
-    // Home & Away Technical Areas + Enriched Dugouts (Subs, Manager, Water Tray)
+    // Home & Away dugouts in the band (canopy + seated subs); technical area marked on the apron
     const drawDugout = (dx: number, teamColor: string, managerOnRight: boolean) => {
-      // 42° shadow below dugout
-      wctx.fillStyle = 'rgba(4, 9, 8, 0.52)';
-      wctx.fillRect(dx + 3, 21, 58, 8);
-      // Canopy frame
       wctx.fillStyle = '#141016';
-      wctx.fillRect(dx, 17, 58, 10);
+      wctx.fillRect(dx, 0, dugoutW, bandY);
       wctx.fillStyle = '#1e293b';
-      wctx.fillRect(dx + 1, 18, 56, 8);
-      // Glass roof sheen & rib dividers
+      wctx.fillRect(dx + 1, 1, dugoutW - 2, bandY - 2);
       wctx.fillStyle = 'rgba(186, 230, 253, 0.28)';
-      wctx.fillRect(dx + 2, 18, 54, 2);
+      wctx.fillRect(dx + 2, 1, dugoutW - 4, 1);
       wctx.fillStyle = '#64748b';
-      wctx.fillRect(dx + 19, 18, 1, 8);
-      wctx.fillRect(dx + 38, 18, 1, 8);
-      // 4 seated substitute silhouettes in team bibs + heads
+      wctx.fillRect(dx + 19, 1, 1, bandY - 2);
+      wctx.fillRect(dx + 38, 1, 1, bandY - 2);
+      // 4 seated substitutes (team bibs + heads)
       for (let seat = 0; seat < 4; seat += 1) {
         const sxSub = dx + 6 + seat * 12;
-        wctx.fillStyle = seat === 2 ? '#e2e8f0' : teamColor;
-        wctx.fillRect(sxSub, 22, 6, 3);
         wctx.fillStyle = seat % 2 === 0 ? '#f1c27d' : '#8d5524';
-        wctx.fillRect(sxSub + 2, 20, 2, 2);
-        wctx.fillStyle = '#0f172a';
-        wctx.fillRect(sxSub + 2, 19, 2, 1);
+        wctx.fillRect(sxSub + 2, 2, 2, 1);
+        wctx.fillStyle = seat === 2 ? '#e2e8f0' : teamColor;
+        wctx.fillRect(sxSub, 3, 6, 2);
       }
-      // Water bottle carrier beside dugout
-      const trayX = managerOnRight ? dx - 7 : dx + 60;
+      // Canopy shadow on the apron grass (42-deg sun)
+      wctx.fillStyle = 'rgba(4, 9, 8, 0.30)';
+      wctx.fillRect(dx + 3, bandY, dugoutW, 2);
+      // Water bottle carrier at the apron edge
+      const trayX = managerOnRight ? dx - 7 : dx + dugoutW + 2;
       wctx.fillStyle = '#0f172a';
-      wctx.fillRect(trayX, 24, 5, 3);
+      wctx.fillRect(trayX, bandY + 1, 5, 3);
       wctx.fillStyle = '#38bdf8';
-      wctx.fillRect(trayX + 1, 22, 1, 2);
-      wctx.fillRect(trayX + 3, 22, 1, 2);
-      // Standing manager silhouette inside technical area
-      const mgrX = managerOnRight ? dx + 63 : dx - 9;
+      wctx.fillRect(trayX + 1, bandY, 1, 1);
+      wctx.fillRect(trayX + 3, bandY, 1, 1);
+      // Manager standing in his technical area on the apron
+      const mgrX = managerOnRight ? dx + dugoutW + 5 : dx - 9;
       wctx.fillStyle = 'rgba(4, 9, 8, 0.45)';
-      wctx.fillRect(mgrX + 1, 27, 6, 2);
+      wctx.fillRect(mgrX + 1, bandY + 8, 6, 2);
       wctx.fillStyle = '#0f172a';
-      wctx.fillRect(mgrX, 22, 4, 5);
+      wctx.fillRect(mgrX, bandY + 3, 4, 5);
       wctx.fillStyle = teamColor;
-      wctx.fillRect(mgrX + 1, 23, 2, 1);
+      wctx.fillRect(mgrX + 1, bandY + 4, 2, 1);
       wctx.fillStyle = '#e2bfa3';
-      wctx.fillRect(mgrX + 1, 20, 2, 2);
-      // Dashed technical area boundary
+      wctx.fillRect(mgrX + 1, bandY + 1, 2, 2);
+      // Dashed technical area boundary on the grass
       wctx.fillStyle = 'rgba(248, 250, 252, 0.40)';
-      for (let tx = dx - 6; tx <= dx + 64; tx += 6) {
-        wctx.fillRect(tx, 29, 3, 1);
+      for (let tx = dx - 12; tx <= dx + dugoutW + 10; tx += 6) {
+        wctx.fillRect(tx, bandY + 12, 3, 1);
+      }
+      for (let ty = bandY + 1; ty < bandY + 12; ty += 4) {
+        wctx.fillRect(dx - 12, ty, 1, 2);
+        wctx.fillRect(dx + dugoutW + 12, ty, 1, 2);
       }
     };
-    drawDugout(426, params.homeColor, true);
-    drawDugout(796, params.awayColor, false);
+    drawDugout(dugoutXs[0], params.homeColor, true);
+    drawDugout(dugoutXs[1], params.awayColor, false);
 
-    // Midline broadcast TV camera tripod & operator
+    // Midline broadcast TV camera & operator on the apron, against the boards
     wctx.fillStyle = '#0f172a';
-    wctx.fillRect(634, 21, 5, 5);
+    wctx.fillRect(634, bandY + 1, 5, 5);
     wctx.fillStyle = '#94a3b8';
-    wctx.fillRect(635, 22, 4, 2);
+    wctx.fillRect(635, bandY + 2, 4, 2);
     wctx.fillStyle = '#38bdf8';
-    wctx.fillRect(638, 22, 1, 1);
+    wctx.fillRect(638, bandY + 2, 1, 1);
     wctx.fillStyle = '#1e293b';
-    wctx.fillRect(633, 26, 2, 2);
-    wctx.fillRect(638, 26, 2, 2);
+    wctx.fillRect(633, bandY + 6, 2, 2);
+    wctx.fillRect(638, bandY + 6, 2, 2);
 
-    // Corner high-vis stewards & spare match footballs
+    // Corner high-vis stewards in the band & spare match balls against the boards
     for (const stX of [24, PITCH_WORLD_W - 28]) {
       wctx.fillStyle = '#facc15';
-      wctx.fillRect(stX, 20, 4, 5);
+      wctx.fillRect(stX, 2, 4, bandY - 2);
       wctx.fillStyle = '#0f172a';
-      wctx.fillRect(stX + 1, 18, 2, 2);
+      wctx.fillRect(stX + 1, 0, 2, 2);
       wctx.fillStyle = '#facc15';
-      wctx.fillRect(stX, PITCH_WORLD_H - 25, 4, 5);
+      wctx.fillRect(stX, PITCH_WORLD_H - bandY, 4, bandY - 2);
       wctx.fillStyle = '#0f172a';
-      wctx.fillRect(stX + 1, PITCH_WORLD_H - 27, 2, 2);
+      wctx.fillRect(stX + 1, PITCH_WORLD_H - 2, 2, 2);
     }
     for (const [bx, by] of [
-      [58, 23],
-      [PITCH_WORLD_W - 62, 23],
-      [68, PITCH_WORLD_H - 26],
-      [PITCH_WORLD_W - 72, PITCH_WORLD_H - 26],
+      [58, bandY + 1],
+      [PITCH_WORLD_W - 62, bandY + 1],
+      [68, PITCH_WORLD_H - bandY - 4],
+      [PITCH_WORLD_W - 72, PITCH_WORLD_H - bandY - 4],
     ]) {
       wctx.fillStyle = '#141016';
       wctx.fillRect(bx - 1, by - 1, 5, 5);
@@ -1202,8 +1232,8 @@ export function drawStadiumLiveDetails(
   const sweepX = ledX0 + ((t * 96) % sweepSpan);
   const sweepW = 10;
   for (const [wy, h] of [
-    [8, 2],
-    [PITCH_WORLD_H - 14, 2],
+    [2, STADIUM_PERIMETER_BAND_Y_PX - 3],
+    [PITCH_WORLD_H - STADIUM_PERIMETER_BAND_Y_PX + 1, STADIUM_PERIMETER_BAND_Y_PX - 3],
   ] as const) {
     const a = proj.worldToScreen(sweepX, wy);
     const b = proj.worldToScreen(Math.min(ledX1, sweepX + sweepW), wy + h);
@@ -1216,15 +1246,14 @@ export function drawStadiumLiveDetails(
     for (let cx = 6; cx < PITCH_WORLD_W - 6; cx += 5) {
       if (((cx * 73 + 19) >>> 0) % 13 === 0) continue;
       if (!isCrowdColumnCheering(cx, t, excitement)) continue;
+      // Arms raised in the front terrace row (alternating hands on the beat)
       const hop = Math.floor(t * 8 + cx * 0.37) % 2;
-      const top = proj.worldToScreen(cx + 1, 0);
-      const bot = proj.worldToScreen(cx + 1, PITCH_WORLD_H - 6);
+      const top = proj.worldToScreen(cx, 0);
+      const bot = proj.worldToScreen(cx, PITCH_WORLD_H - 1);
       ctx.fillStyle = '#e2bfa3';
-      ctx.fillRect(Math.round(top.x), Math.round(top.y) - hop * u, u, u);
-      ctx.fillRect(Math.round(top.x) + 2 * u, Math.round(top.y) - (1 - hop) * u, u, u);
+      ctx.fillRect(Math.round(top.x) + hop * 2 * u, Math.round(top.y), u, u);
       ctx.fillStyle = '#d4a37f';
-      ctx.fillRect(Math.round(bot.x), Math.round(bot.y) - hop * u, u, u);
-      ctx.fillRect(Math.round(bot.x) + 2 * u, Math.round(bot.y) - (1 - hop) * u, u, u);
+      ctx.fillRect(Math.round(bot.x) + (1 - hop) * 2 * u, Math.round(bot.y), u, u);
     }
   }
 
@@ -1240,7 +1269,7 @@ export function drawStadiumLiveDetails(
       const seed = (beat * 97 + f * 313 + 17) >>> 0;
       const wx = 44 + (seed % (PITCH_WORLD_W - 88));
       const isTop = seed % 2 === 0;
-      const wy = isTop ? 2 + (seed % 3) : PITCH_WORLD_H - 4 + (seed % 2);
+      const wy = isTop ? 0 : PITCH_WORLD_H - 2;
       const fp = proj.worldToScreen(wx, wy);
       ctx.fillStyle =
         f % 3 === 0

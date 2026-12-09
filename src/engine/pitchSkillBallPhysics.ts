@@ -685,6 +685,50 @@ export const CONTACT_LUNGE_WINDOW_SEC = 0.24;
 export const GK_DIVE_LUNGE_SPEED = 0.42;
 export const BLOCK_LUNGE_SPEED = 0.36;
 
+/** In-play players stay inside the white lines (agents never run onto the paint or past it). */
+export const AGENT_IN_PLAY_MIN_X = 0.032;
+export const AGENT_IN_PLAY_MAX_X = 0.968;
+export const AGENT_IN_PLAY_MIN_Y = 0.04;
+export const AGENT_IN_PLAY_MAX_Y = 0.96;
+/**
+ * v12.38 run-off apron: only the throw-in taker / corner kicker may stand OUTSIDE the lines
+ * (`allowOutsideLines`), on the green apron between the white line and the boards.
+ */
+export const AGENT_OUTSIDE_LINES_MIN_X = -0.028;
+export const AGENT_OUTSIDE_LINES_MAX_X = 1.028;
+export const AGENT_OUTSIDE_LINES_MIN_Y = -0.042;
+export const AGENT_OUTSIDE_LINES_MAX_Y = 1.042;
+
+/**
+ * Moves an agent to (nx, ny) inside the legal area. In play that is inside the lines; a player who
+ * is still outside them (he has just thrown the ball in / taken the corner) may only come back in,
+ * never further out, so he walks back onto the pitch without a snap.
+ */
+export function commitAgentPosition(
+  agent: PlayerAgentState,
+  nx: number,
+  ny: number,
+  allowOutsideLines: boolean,
+): void {
+  const loX = allowOutsideLines
+    ? AGENT_OUTSIDE_LINES_MIN_X
+    : Math.max(AGENT_OUTSIDE_LINES_MIN_X, Math.min(AGENT_IN_PLAY_MIN_X, agent.x));
+  const hiX = allowOutsideLines
+    ? AGENT_OUTSIDE_LINES_MAX_X
+    : Math.min(AGENT_OUTSIDE_LINES_MAX_X, Math.max(AGENT_IN_PLAY_MAX_X, agent.x));
+  const loY = allowOutsideLines
+    ? AGENT_OUTSIDE_LINES_MIN_Y
+    : Math.max(AGENT_OUTSIDE_LINES_MIN_Y, Math.min(AGENT_IN_PLAY_MIN_Y, agent.y));
+  const hiY = allowOutsideLines
+    ? AGENT_OUTSIDE_LINES_MAX_Y
+    : Math.min(AGENT_OUTSIDE_LINES_MAX_Y, Math.max(AGENT_IN_PLAY_MAX_Y, agent.y));
+  agent.x = clamp(nx, loX, hiX);
+  agent.y = clamp(ny, loY, hiY);
+  // v12.38: at the boundary the run stops - no speed kept into the line (it would carry his ball out)
+  if ((nx > hiX && agent.vx > 0) || (nx < loX && agent.vx < 0)) agent.vx = 0;
+  if ((ny > hiY && agent.vy > 0) || (ny < loY && agent.vy < 0)) agent.vy = 0;
+}
+
 /** Fast but bounded body move toward the contact point (a dive is never a teleport). */
 export function applyContactLunge(
   agent: PlayerAgentState,
@@ -696,8 +740,12 @@ export function applyContactLunge(
   const d = Math.hypot(tx - agent.x, ty - agent.y);
   if (d < 1e-5) return;
   const step = Math.min(d, speed * dt);
-  agent.x = clamp(agent.x + ((tx - agent.x) / d) * step, 0.032, 0.968);
-  agent.y = clamp(agent.y + ((ty - agent.y) / d) * step, 0.04, 0.96);
+  commitAgentPosition(
+    agent,
+    agent.x + ((tx - agent.x) / d) * step,
+    agent.y + ((ty - agent.y) / d) * step,
+    false,
+  );
 }
 
 /** Diagnostic: counts kicks whose kicker is not at the ball (must stay 0). */
@@ -2332,6 +2380,143 @@ export function solvePassLaunch(params: {
   return { vx0, vy0, vz0, spinZ, duration, apexZ, path };
 }
 
+/** Travel time / loft `launchBallFlight` gives a pass of this type and length (single source of truth). */
+export interface PassFlightTiming {
+  aerial: boolean;
+  arcZ: number;
+  /** Requested hang time handed to `solvePassLaunch` (a pure roll re-solves it from its end pace). */
+  duration: number;
+}
+
+export function resolvePassFlightTiming(
+  flightType: BallFlightType,
+  dist: number,
+  speedOverride?: number,
+  maxArcZ?: number,
+): PassFlightTiming {
+  const cappedSpeedOverride =
+    speedOverride === undefined
+      ? undefined
+      : flightType === 'shot'
+        ? speedOverride
+        : Math.min(speedOverride, MAX_PASS_SPEED_OVERRIDE);
+  const baseSpeed =
+    cappedSpeedOverride ??
+    (flightType === 'shot'
+      ? 0.58
+      : flightType === 'through_ball'
+        ? 0.44
+        : flightType === 'long_switch'
+          ? 0.39
+          : flightType === 'cross'
+            ? 0.37
+            : 0.36);
+  const arcZ =
+    maxArcZ ??
+    (flightType === 'long_switch'
+      ? clamp(dist * 1.35, 0.40, 1.0)
+      : flightType === 'cross'
+        ? clamp(dist * 1.4, 0.40, 0.95)
+        : flightType === 'shot'
+          ? 0.24
+          : 0);
+  // v12.35: the ball is launched as a rigid body. A lofted ball needs hang time for its height
+  // (apex = g * T^2 / 8), so a requested arc stretches the travel time instead of bending physics.
+  const aerial = arcZ > 0.02;
+  const speedDuration = clamp(dist / Math.max(0.18, baseSpeed), 0.24, 1.35);
+  const arcDuration = aerial ? 0.72 * Math.sqrt((8 * arcZ) / BALL_GRAVITY) : 0;
+  return { aerial, arcZ, duration: clamp(Math.max(speedDuration, arcDuration), 0.24, 1.45) };
+}
+
+/**
+ * v12.38 closed-form plan of the rigid-body pass `launchBallFlight` would really play (same launch
+ * pace, same drag / gravity), used to ask "where is the ball at fraction u of the pass, and when".
+ */
+export interface PassFlightProfile {
+  fromX: number;
+  fromY: number;
+  fromZ: number;
+  toX: number;
+  toY: number;
+  dist: number;
+  aerial: boolean;
+  duration: number;
+  /** Horizontal launch pace and its exponential drag (grass for a roll, air for a lofted ball). */
+  v0: number;
+  drag: number;
+  vz0: number;
+}
+
+export function planPassFlight(params: {
+  fromX: number;
+  fromY: number;
+  fromZ?: number;
+  toX: number;
+  toY: number;
+  flightType: BallFlightType;
+  speedOverride?: number;
+  maxArcZ?: number;
+}): PassFlightProfile {
+  const { fromX, fromY, toX, toY } = params;
+  const fromZ = params.fromZ !== undefined && params.fromZ > 0.04 ? clamp(params.fromZ, 0.04, 0.95) : 0;
+  const dist = Math.max(1e-5, Math.hypot(toX - fromX, toY - fromY));
+  const timing = resolvePassFlightTiming(params.flightType, dist, params.speedOverride, params.maxArcZ);
+  let duration = Math.max(SUBSTEP_DT * 2, timing.duration);
+  if (!timing.aerial && fromZ <= 0.04) {
+    const wantedEnd = (dist * GRASS_DRAG) / Math.max(1e-6, Math.exp(GRASS_DRAG * duration) - 1);
+    const endSpeed = clamp(wantedEnd, PASS_END_SPEED_MIN, PASS_END_SPEED_MAX);
+    duration = resolveGroundPassTravelTime(dist, endSpeed);
+    return {
+      fromX,
+      fromY,
+      fromZ,
+      toX,
+      toY,
+      dist,
+      aerial: false,
+      duration,
+      v0: resolveGroundPassLaunchSpeed(dist, endSpeed),
+      drag: GRASS_DRAG,
+      vz0: 0,
+    };
+  }
+  const vz0 = timing.aerial ? clamp(0.5 * BALL_GRAVITY * duration - fromZ / duration, -1.6, 3.2) : 0;
+  return {
+    fromX,
+    fromY,
+    fromZ,
+    toX,
+    toY,
+    dist,
+    aerial: timing.aerial,
+    duration,
+    v0: (dist * AIR_DRAG) / Math.max(1e-6, 1 - Math.exp(-AIR_DRAG * duration)),
+    drag: AIR_DRAG,
+    vz0,
+  };
+}
+
+/** Ball point at fraction `u` (0..1) of the pass length: position, height and time since the kick. */
+export function samplePassFlightAt(
+  plan: PassFlightProfile,
+  u: number,
+): { x: number; y: number; z: number; t: number } {
+  const uu = clamp(u, 0, 1);
+  const s = uu * plan.dist;
+  const arg = 1 - (plan.drag * s) / Math.max(1e-6, plan.v0);
+  const t = arg <= 1e-6 ? plan.duration : Math.min(plan.duration, -Math.log(arg) / plan.drag);
+  const z =
+    plan.aerial || plan.fromZ > 0.04
+      ? Math.max(0, plan.fromZ + plan.vz0 * t - 0.5 * BALL_GRAVITY * t * t)
+      : 0;
+  return {
+    x: plan.fromX + (plan.toX - plan.fromX) * uu,
+    y: plan.fromY + (plan.toY - plan.fromY) * uu,
+    z,
+    t,
+  };
+}
+
 /**
  * Atomically resets the single ball entity to an exact coordinate, wiping interpolation & trail buffers
  * so set-pieces, kickoffs, restarts, and scene cuts NEVER leave a ghost/duplicate ball behind.
@@ -2404,9 +2589,15 @@ export function placeAgentForSetPiece(
   x: number,
   y: number,
   heading: number,
+  /** v12.38: throw-in taker / corner kicker only - placed on the apron outside the white lines. */
+  allowOutsideLines = false,
 ) {
-  const cx = clamp(x, 0.025, 0.975);
-  const cy = clamp(y, 0.03, 0.97);
+  const cx = allowOutsideLines
+    ? clamp(x, AGENT_OUTSIDE_LINES_MIN_X, AGENT_OUTSIDE_LINES_MAX_X)
+    : clamp(x, 0.025, 0.975);
+  const cy = allowOutsideLines
+    ? clamp(y, AGENT_OUTSIDE_LINES_MIN_Y, AGENT_OUTSIDE_LINES_MAX_Y)
+    : clamp(y, 0.03, 0.97);
   agent.x = cx;
   agent.y = cy;
   agent.prevX = cx;
@@ -2483,37 +2674,8 @@ export function launchBallFlight(params: {
   const incomingZ = ball.z > 0.04 ? clamp(ball.z, 0.04, 0.95) : 0;
 
   const dist = Math.hypot(toX - actualFromX, toY - actualFromY);
-  const cappedSpeedOverride =
-    speedOverride === undefined
-      ? undefined
-      : flightType === 'shot'
-        ? speedOverride
-        : Math.min(speedOverride, MAX_PASS_SPEED_OVERRIDE);
-  const baseSpeed =
-    cappedSpeedOverride ??
-    (flightType === 'shot'
-      ? 0.58
-      : flightType === 'through_ball'
-        ? 0.44
-        : flightType === 'long_switch'
-          ? 0.39
-          : flightType === 'cross'
-            ? 0.37
-            : 0.36);
-  const requestedArcZ =
-    maxArcZ ??
-    (flightType === 'long_switch'
-      ? clamp(dist * 1.35, 0.40, 1.0)
-      : flightType === 'cross'
-        ? clamp(dist * 1.4, 0.40, 0.95)
-        : flightType === 'shot'
-          ? 0.24
-          : 0);
-  // v12.35: the ball is launched as a rigid body. A lofted ball needs hang time for its height
-  // (apex = g * T^2 / 8), so a requested arc stretches the travel time instead of bending physics.
-  const aerial = requestedArcZ > 0.02;
-  const speedDuration = clamp(dist / Math.max(0.18, baseSpeed), 0.24, 1.35);
-  const arcDuration = aerial ? 0.72 * Math.sqrt((8 * requestedArcZ) / BALL_GRAVITY) : 0;
+  const timing = resolvePassFlightTiming(flightType, dist, speedOverride, maxArcZ);
+  const aerial = timing.aerial;
   const chordMidX = (actualFromX + toX) * 0.5;
   const chordMidY = (actualFromY + toY) * 0.5;
   let curve = 0;
@@ -2532,7 +2694,7 @@ export function launchBallFlight(params: {
     fromZ: incomingZ,
     toX,
     toY,
-    duration: clamp(Math.max(speedDuration, arcDuration), 0.24, 1.45),
+    duration: timing.duration,
     aerial,
     curve,
   });
@@ -3900,8 +4062,8 @@ function stepContestedBallDuel(
     const gd = Math.hypot(gx, gy);
     const stepLen = Math.min(gd * k, Math.max(0.08, ag.profile.baseMaxSpeed) * 1.1 * dt);
     if (gd > 1e-6) {
-      ag.x = clamp(ag.x + (gx / gd) * stepLen, 0.03, 0.97);
-      ag.y = clamp(ag.y + (gy / gd) * stepLen, 0.04, 0.96);
+      // v12.38: a man who has just taken a throw-in / corner from the apron comes in without a snap
+      commitAgentPosition(ag, ag.x + (gx / gd) * stepLen, ag.y + (gy / gd) * stepLen, false);
     }
     ag.vx = (ag.x - ag.prevX) / Math.max(1e-4, dt);
     ag.vy = (ag.y - ag.prevY) / Math.max(1e-4, dt);
@@ -4138,6 +4300,8 @@ export function applyAgentSteering(params: {
   isTackling?: boolean;
   noArriveSlowdown?: boolean;
   isDefendingTeam?: boolean;
+  /** v12.38: throw-in taker / corner kicker only - he may stand on the apron outside the lines. */
+  allowOutsideLines?: boolean;
 }) {
   const {
     agent,
@@ -4154,6 +4318,7 @@ export function applyAgentSteering(params: {
     isJockeying = false,
     isTackling = false,
     isDefendingTeam = false,
+    allowOutsideLines = false,
   } = params;
   // v12.35: the ball is its own body. A carrier whose ball has rolled out of his stride goes and gets
   // it first (toward where it is rolling), then carries on to where he was heading.
@@ -4348,8 +4513,7 @@ export function applyAgentSteering(params: {
     agent.vy *= 0.85;
   }
 
-  agent.x = clamp(agent.x + agent.vx * dt, 0.032, 0.968);
-  agent.y = clamp(agent.y + agent.vy * dt, 0.04, 0.96);
+  commitAgentPosition(agent, agent.x + agent.vx * dt, agent.y + agent.vy * dt, allowOutsideLines);
 
   // 5) Real-Football Facing Angle: GK always faces pitch/ball; OOP defenders & stopped off-ball players track ball unconditionally
   const postSpeed = Math.hypot(agent.vx, agent.vy);

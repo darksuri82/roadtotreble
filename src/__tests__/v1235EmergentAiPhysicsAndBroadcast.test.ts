@@ -758,7 +758,8 @@ describe('v12.35.0 whose ball is it', () => {
         expect(awayTouch.kind).toBe('corner_kick');
         expect(awayTouch.teamIsHome).toBe(true);
         expect(awayTouch.spotX).toBeGreaterThan(0.95);
-        expect(awayTouch.spotY).toBeCloseTo(y < 0.5 ? 0.036 : 0.964, 9);
+        // v12.38.0: corner ball on the arc (y 0.008 / 0.992)
+        expect(awayTouch.spotY).toBeCloseTo(y < 0.5 ? 0.008 : 0.992, 9);
         // left end (home goal)
         const awayShot = resolveOutOfPlayRestartDecision({ x: 0.004, y, z, lastTouchTeamIsHome: false, possessionIsHome: false })!;
         expect(awayShot.kind).toBe('goal_kick');

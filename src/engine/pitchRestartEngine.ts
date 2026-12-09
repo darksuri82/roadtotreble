@@ -35,6 +35,43 @@ export const PITCH_LINE_OUT_MAX = 0.992;
 /** Goal mouth on the goal line (between the posts). */
 export const GOAL_MOUTH_MIN_Y = 0.405;
 export const GOAL_MOUTH_MAX_Y = 0.595;
+/**
+ * v12.38 run-off apron: the throw-in taker stands on the grass outside the touch line (feet behind
+ * it, as the law asks), not on the pitch (was y 0.04 / 0.96).
+ */
+export const THROW_IN_TAKER_Y_MIN = -0.018;
+export const THROW_IN_TAKER_Y_MAX = 1.018;
+/** v12.38 the corner is taken from the arc at the flag: the ball sits on the corner of the lines. */
+export const CORNER_ARC_SPOT_DEPTH = 0.996;
+export const CORNER_ARC_SPOT_Y_MIN = 0.008;
+export const CORNER_ARC_SPOT_Y_MAX = 0.992;
+/** v12.38 the corner kicker starts his diagonal run-up from the apron behind the flag. */
+export const CORNER_KICKER_START_DEPTH = 1.016;
+export const CORNER_KICKER_START_Y_MIN = -0.016;
+export const CORNER_KICKER_START_Y_MAX = 1.016;
+/** v12.38 the last part of the corner's ready beat is the kicker's run-up to the ball. */
+export const CORNER_RUN_UP_SEC = 0.3;
+/**
+ * v12.38 a ball played in from outside the lines (throw-in from the apron, corner from the arc) is
+ * not "out" while it is still this close to where it was struck, on its way to a spot on the pitch.
+ */
+export const RESTART_DELIVERY_ENTRY_RADIUS = 0.05;
+
+/** v12.38 the corner ball on the arc at the flag nearest `nearTop` (the y < 0.5 touch line). */
+export function resolveCornerArcSpot(attackIsHome: boolean, nearTop: boolean): { x: number; y: number } {
+  return {
+    x: atkX(attackIsHome, CORNER_ARC_SPOT_DEPTH),
+    y: nearTop ? CORNER_ARC_SPOT_Y_MIN : CORNER_ARC_SPOT_Y_MAX,
+  };
+}
+
+/** v12.38 where the corner kicker stands before his diagonal run-up (on the apron, both axes out). */
+export function resolveCornerKickerStart(attackIsHome: boolean, nearTop: boolean): { x: number; y: number } {
+  return {
+    x: atkX(attackIsHome, CORNER_KICKER_START_DEPTH),
+    y: nearTop ? CORNER_KICKER_START_Y_MIN : CORNER_KICKER_START_Y_MAX,
+  };
+}
 /** A full throw-in showcase (callout + staged offers) at most once per this many sim seconds. */
 export const THROW_IN_SHOWCASE_COOLDOWN_SEC = 18;
 /** A full corner showcase (callout + delivery into the box) at most once per this many sim seconds. */
@@ -342,8 +379,9 @@ export function resolveOutOfPlayRestartDecision(input: {
     return {
       kind: 'corner_kick',
       teamIsHome: attackingIsHome,
-      spotX: atkX(attackingIsHome, 0.982),
-      spotY: input.y < 0.5 ? 0.036 : 0.964,
+      // v12.38: on the arc at the flag (was 0.982 / 0.036-0.964, a metre inside the pitch)
+      spotX: resolveCornerArcSpot(attackingIsHome, input.y < 0.5).x,
+      spotY: resolveCornerArcSpot(attackingIsHome, input.y < 0.5).y,
       zone,
     };
   }
@@ -371,6 +409,23 @@ export function isBallLeavingPlay(ball: Pick<BallState, 'x' | 'y' | 'vx' | 'vy'>
 
 export function isBallOutOfPlay(ball: Pick<BallState, 'x' | 'y'>): boolean {
   return classifyBallOutOfPlay(ball.x, ball.y) !== null;
+}
+
+/**
+ * v12.38 a restart delivery struck from outside the lines (a throw-in from the apron, a corner from
+ * the arc) that is still on its first metres into the pitch: never a new out-of-play event, however
+ * flat its line (a short corner along the byline included).
+ */
+export function isRestartDeliveryEnteringPlay(
+  ball: Pick<
+    BallState,
+    'x' | 'y' | 'originX' | 'originY' | 'destX' | 'destY' | 'flightProgress' | 'ownerIdx' | 'flightType'
+  >,
+): boolean {
+  if (ball.ownerIdx !== null || ball.flightProgress >= 1 || ball.flightType === 'shot') return false;
+  if (classifyBallOutOfPlay(ball.originX, ball.originY) === null) return false;
+  if (classifyBallOutOfPlay(ball.destX, ball.destY) !== null) return false;
+  return Math.hypot(ball.x - ball.originX, ball.y - ball.originY) <= RESTART_DELIVERY_ENTRY_RADIUS;
 }
 
 /** v12.33: the throw_in strip frame the taker is on (one-shot, stationary timer rate). */
@@ -493,14 +548,34 @@ function nearestOutfield(
   return best;
 }
 
-/** Where the taker stands to take the restart (agents can't step past the pitch margin). */
-function restartStandPoint(r: PitchRestartState): { x: number; y: number } {
+/** v12.38 where the corner kicker's run-up ends: just behind the ball on his line from the start. */
+export function resolveCornerKickPoint(
+  r: Pick<PitchRestartState, 'teamIsHome' | 'spotX' | 'spotY'>,
+): { x: number; y: number } {
+  const start = resolveCornerKickerStart(r.teamIsHome, r.spotY < 0.5);
+  const dx = start.x - r.spotX;
+  const dy = start.y - r.spotY;
+  const d = Math.max(1e-6, Math.hypot(dx, dy));
+  return { x: r.spotX + (dx / d) * 0.012, y: r.spotY + (dy / d) * 0.012 };
+}
+
+/** v12.38 only the throw-in taker and the corner kicker take their restart from the apron. */
+export function isOutsideLinesRestart(kind: PitchRestartKind): boolean {
+  return kind === 'throw_in' || kind === 'corner_kick';
+}
+
+/**
+ * Where the taker stands to take the restart. v12.38: the throw-in taker stands on the apron behind
+ * the touch line, the corner kicker behind the flag (both outside the lines); the others on the pitch.
+ */
+export function restartStandPoint(
+  r: Pick<PitchRestartState, 'kind' | 'teamIsHome' | 'spotX' | 'spotY'>,
+): { x: number; y: number } {
   if (r.kind === 'throw_in') {
-    return { x: clamp(r.spotX, 0.04, 0.96), y: r.spotY < 0.5 ? 0.04 : 0.96 };
+    return { x: clamp(r.spotX, 0.04, 0.96), y: r.spotY < 0.5 ? THROW_IN_TAKER_Y_MIN : THROW_IN_TAKER_Y_MAX };
   }
   if (r.kind === 'corner_kick') {
-    const back = r.spotX > 0.5 ? 1 : -1;
-    return { x: clamp(r.spotX + back * 0.01, 0.032, 0.968), y: clamp(r.spotY, 0.04, 0.96) };
+    return resolveCornerKickerStart(r.teamIsHome, r.spotY < 0.5);
   }
   if (r.kind === 'free_kick') {
     // A short run-up behind the ball, on the line to the goal he attacks
@@ -578,6 +653,8 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
   // v12.35: out is out. The moment the ball is past a line (and not on its way back in from a
   // restart) play stops, mid-flight or not; who restarts is decided by the last real touch alone.
   if (!isBallLeavingPlay(ball)) return false;
+  // v12.38: a throw-in / corner struck from outside the lines is coming IN (not a new exit)
+  if (isRestartDeliveryEnteringPlay(ball)) return false;
   const decision = resolveOutOfPlayRestartDecision({
     x: ball.x,
     y: ball.y,
@@ -1017,7 +1094,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
   // v12.37 hard cap: no restart outlives MAX_RESTART_TOTAL_SEC (taker put on his mark, ball released)
   if ((r.elapsed ?? 0) >= MAX_RESTART_TOTAL_SEC && r.phase !== 'release') {
     state.stats.restartFailsafes += 1;
-    placeAgentForSetPiece(taker, stand.x, stand.y, facing);
+    placeAgentForSetPiece(taker, stand.x, stand.y, facing, isOutsideLinesRestart(r.kind));
     resetBallToSpot(state, r.spotX, r.spotY, null, null, { isHome: r.teamIsHome, idx: r.takerIdx });
     r.phase = 'release';
   }
@@ -1040,6 +1117,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
       dt,
       skipSeparation: true,
       speedBoost: need > 1 ? clamp(need, 1, 1.28) : 1,
+      allowOutsideLines: isOutsideLinesRestart(r.kind),
     });
     // v12.37: past walkDuration + 1.8s the restart is forced through once the taker has settled nearby
     const overtime = r.timer > r.walkDuration + RESTART_WALK_OVERTIME_SEC;
@@ -1072,8 +1150,40 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
   }
 
   if (r.phase === 'ready') {
-    taker.vx = 0;
-    taker.vy = 0;
+    const runUp = r.kind === 'corner_kick' && r.timer >= r.readyDuration - CORNER_RUN_UP_SEC;
+    if (runUp) {
+      // v12.38: the diagonal run-up from behind the flag to the ball on the arc (a few strides)
+      const kickPoint = resolveCornerKickPoint(r);
+      applyAgentSteering({
+        agent: taker,
+        targetX: kickPoint.x,
+        targetY: kickPoint.y,
+        sprintDemand: 0.7,
+        teammates: agents,
+        jockeyBallPos: { x: r.spotX, y: r.spotY },
+        doctrine,
+        dt,
+        skipSeparation: true,
+        allowOutsideLines: true,
+      });
+    } else if (r.kind === 'corner_kick') {
+      // He settles on his mark behind the flag (outside both lines), eyes on the ball
+      applyAgentSteering({
+        agent: taker,
+        targetX: stand.x,
+        targetY: stand.y,
+        sprintDemand: 0.45,
+        teammates: agents,
+        jockeyBallPos: { x: r.spotX, y: r.spotY },
+        doctrine,
+        dt,
+        skipSeparation: true,
+        allowOutsideLines: true,
+      });
+    } else {
+      taker.vx = 0;
+      taker.vy = 0;
+    }
     if (r.kind === 'throw_in') {
       // v12.33: the ball follows the hands on the throw_in strip (feet on the line): chest ->
       // behind the head (f1) -> overhead (f2) -> released on f3
@@ -1271,7 +1381,8 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number): void {
       flightType: 'ground_pass',
       fromX: state.ball.x,
       fromY: state.ball.y,
-      toX: clamp(target.x, 0.05, 0.95),
+      // v12.38: played off the arc it always runs INTO the pitch (never along / over the byline)
+      toX: atkX(r.teamIsHome, Math.min(0.95, getAttackDepth(r.teamIsHome, clamp(target.x, 0.05, 0.95)))),
       toY: clamp(target.y, 0.06, 0.94),
       targetTeamIsHome: r.teamIsHome,
       targetIdx: target.slotIndex,
