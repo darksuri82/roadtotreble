@@ -6198,6 +6198,9 @@ function applyOffsideWatch(state: PitchSimState): boolean {
  */
 function handleOffsideCall(state: PitchSimState, call: PitchOffsideCall): void {
   state.stats.offsideCalls = (state.stats.offsideCalls ?? 0) + 1;
+  const bySide = state.stats.offsideCallsBySide ?? [0, 0];
+  bySide[call.attackIsHome ? 0 : 1] += 1;
+  state.stats.offsideCallsBySide = bySide;
   const defendingIsHome = !call.attackIsHome;
   if (shouldReviewOffsideWithVar(call, state.varReviewCooldown ?? 0)) {
     settleBallOutOfPlay(state);

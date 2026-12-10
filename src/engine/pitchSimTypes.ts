@@ -573,6 +573,15 @@ export interface PlayerAgentState {
   callForBallTimer: number;
   /** v12.39 pass-and-move: seconds left of the run into space a passer makes after his pass. */
   postPassMoveTimer?: number;
+  /**
+   * v12.42.1 timed run: sim time he set off on the pass he reads coming (null = holding the line).
+   * He goes a beat before the carrier releases it - early, he is offside when the ball is played.
+   */
+  timedRunGoAt?: number | null;
+  /** v12.42.1 sim time of the release he timed his run to - he checks back if the ball never comes. */
+  timedRunReleaseAt?: number;
+  /** v12.42.1 no new timed run before this sim time (he just checked back onside). */
+  timedRunRestUntil?: number;
   wrongFootedTimer: number;
   wrongFootedSign: -1 | 1;
   dribbleTouchPhase: number;
@@ -683,6 +692,8 @@ export interface PitchOffsideSnapshot {
   ballY: number;
   /** Attackers standing in an offside position when the ball was played. */
   offsideIdxs: number[];
+  /** v12.42.1 the team-mate it was played to (null for clearances / loose balls). */
+  targetIdx?: number | null;
   /** Attacker positions when the ball was played (index = slot). */
   attackerX: number[];
   attackerY: number[];
@@ -1283,8 +1294,14 @@ export interface PitchSimState {
     maxGlobalStallSec: number;
     /** v12.42 offside telemetry */
     offsideCalls?: number;
+    /** v12.42.1 offside calls against [home, away] */
+    offsideCallsBySide?: number[];
     offsideVarReviews?: number;
     offsideSnapshots?: number;
+    /** v12.42.1 timed runs off the line (a runner going a beat before the release he reads) */
+    timedRuns?: number;
+    /** v12.42.1 offside calls for challenging the defender who reached the ball first. */
+    offsideChallengeCalls?: number;
     /** v12.42 Director assists: scorer onside / offside (var_offside) when the pass was struck */
     directorAssistOnside?: number;
     directorAssistOffside?: number;

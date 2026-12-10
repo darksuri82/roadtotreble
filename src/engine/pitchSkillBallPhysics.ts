@@ -2905,6 +2905,7 @@ export function launchBallFlight(params: {
     passerIdx,
     flightType,
     physicalBounce: params.physicalBounce,
+    targetIdx: targetTeamIsHome === passerIsHome ? targetIdx : null,
   });
   // v12.42 remember who played it to whom (the pass chooser marks down a third ball to the same man)
   if (

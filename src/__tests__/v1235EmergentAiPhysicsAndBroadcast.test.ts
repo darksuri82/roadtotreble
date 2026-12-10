@@ -613,7 +613,7 @@ describe('v12.35.0 shoot / carry / take-on / pass compete fairly', () => {
     expect(OFF_BALL_INTENT_IDS).toContain('underlap_run');
   });
 
-  it('9. real halves: carries, take-ons and shots all happen, runs come first, and nobody but the match record scores', () => {
+  it('9. real halves: carries, take-ons and shots all happen, runs come first, and nobody but the match record scores', { timeout: 60_000 }, () => {
     let passes = 0;
     let completed = 0;
     let dribbles = 0;
@@ -624,7 +624,8 @@ describe('v12.35.0 shoot / carry / take-on / pass compete fairly', () => {
     let throughLive = 0;
     let runTicks = 0;
     const carriersBySlot = Array.from({ length: 11 }, () => 0);
-    const seeds = ['v1235-half-a', 'v1235-half-b', 'v1235-half-c', 'v1235-half-d', 'v1235-half-e', 'v1235-half-f'];
+    // v12.42.1 ten halves: open-play box shots are rare (about one a half), six was too few to count them
+    const seeds = 'abcdefghij'.split('').map((c) => `v1235-half-${c}`);
     for (const seed of seeds) {
       const sim = makeSim(seed);
       let maxBoost = 0;
@@ -1166,16 +1167,18 @@ describe('v12.35.0 broadcast rhythm', () => {
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
   });
 
-  it('20. the release is v12.42.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.42.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.42.0');
+  it('20. the release is v12.42.1 and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.42.1');
+    expect(PATCH_NOTES[0].version).toBe('v12.42.1');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     const text = JSON.stringify(PATCH_NOTES[0]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.42.0', 'v12.41.0', 'v12.40.0', 'v12.39.0', 'v12.38.1']) {
+    for (const v of ['v12.42.1', 'v12.42.0', 'v12.41.0', 'v12.40.0', 'v12.39.0']) {
       expect(whatsNewSrc).toContain(v);
     }
-    // v12.42.0: the v12.38.0 tab rolled off (it lives on in the full patch notes)
+    // v12.42.1: the v12.38.1 tab rolled off (it lives on in the full patch notes)
+    expect(PATCH_NOTES.some((n) => n.version === 'v12.38.1')).toBe(true);
+    expect(whatsNewSrc).not.toContain('v12.38.1');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.38.0')).toBe(true);
     expect(whatsNewSrc).not.toContain('v12.38.0');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.37.0')).toBe(true);

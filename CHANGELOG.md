@@ -5,6 +5,34 @@
 
 ---
 
+## v12.42.1 — 타이밍 침투(`stepTimedRun`) · 마지막으로 본 그림으로 주는 패서(`resolvePasserScanLagSec`) · 라인 착각과 패스 직전 오프사이드 트랩 · 규칙 11 경합 오프사이드(`OFFSIDE_CHALLENGE_RADIUS`) · 팀과 선수 스타일에 따라 달라지는 깃발
+
+> 롤백: 태그 `stable-before-v12421` (`f4eb745`, `v12.42.0`) · 보존: VAR은 결승 지역 박빙만(`≤ 0.018` · 깊이 `≥ 0.72` · `35초`), 나머지는 즉시 간접 프리킥 · 확정 스코어 동기화 · `1x:2x:4x` 결정성 · `v1143Pitch2dGoalSync` · 난수는 `nextSimRng`만(새 타이밍·착각은 모두 `hashUnit` 결정적 계산) · `speedBoost ≤ 1.32` · 8종 스킬 본체 · 내 팀 링/▼/스포트라이트 · 14종 역할 · `isFocalPoint`/`resolveDisplayPhaseLabel`
+
+- **배경**: v12.42.0은 22명이 라인을 완벽하게 지켜 오픈 플레이 오프사이드가 105하프에서 0회였습니다(패스 4,196회 중 받을 선수가 라인 너머였던 패스 4회). 사람처럼 타이밍을 재다 한 박자 일찍 나가고, 패서가 애매한 러너에게 그대로 찔러 주는 구조로 바꿨습니다.
+- **1. 타이밍 침투 (`pitchOffsideEngine.ts`, `pitchTacticalAiEngine.ts`, `pitchSimTypes.ts`)**: 라인 `TIMED_RUN_RIDE_DEPTH 0.12` 안쪽 러너가 캐리어의 남은 판단 시간(`carrierDecisionDelay − carrierHoldTimer`, 압박받는 캐리어 `0.22초`, `1.2초` 앞까지만 읽음)과 자기 가속(`resolveRunUpSec`)으로 출발 시점을 정하고 라인 너머 `TIMED_RUN_BEYOND 0.07`로 질주(`timedRunGoAt`/`timedRunReleaseAt`). 리드 시간 `resolveTimedRunLeadSec` = 해시 3개 합의 종형 분포(솔트 접두 — 접미 솔트는 FNV 상관) · 평균 `resolveTimedRunBiasSec`(`TIMED_RUN_BASE_BIAS_SEC 0.3` + `(75−IQ)×0.004` + 라인 브레이커/포처 `+0.05` · 타깃맨 `−0.08` + `passLengthBias×0.1` + `(csu−0.5)×0.2` − `(bup−0.5)×0.16` + 역습 중 `+0.06`) · 편차 `resolveTimedRunSpreadSec`(`0.07 + (100−IQ)×0.0035`, 역습 중 ×1.2). 읽은 시점 + `TIMED_RUN_GIVE_UP_SEC 0.25`까지 공이 안 오거나 캐리어가 더 끌면 복귀 후 `1.2초` 휴식. 출발한 러너는 의도(intent)가 바뀌어도 침투를 이어감(초기 구현에서 의도 전환 때 침투가 취소되던 버그 수정). 공격 진영(공 깊이 `≥ 0.42`)에서 공격수는 `resolveLinePinWeight`만큼 마지막 수비 어깨로 붙음(라인 브레이커 `1.0` · 포처 `0.9` · ST `0.7` · 타깃맨/플레이메이킹 중심축 `0.3` · 윙 `0.4~0.6` + 직선·역습 교리).
+- **2. 패서의 지난 그림 (`pitchEpvDecision.ts`, `pitchTacticalAiEngine.ts`)**: 패스 EPV가 `resolvePasserScanLagSec`(IQ 최하 `0.55초` ~ 최상 `0.25초`) 전의 러너·수비 위치로 라인을 봄(`receiverSeenOffsideExcess`). 온사이드로 보였으면 `OFFSIDE_UNSEEN_READ 0.03`, 아슬아슬하면 `0.05 + IQ×0.30`, 확실하면 `0.55 + IQ×0.45`만큼 `OFFSIDE_PASS_COMPLETION 0.04` 쪽으로 낮춰 봄.
+- **3. 라인 착각 · 오프사이드 트랩 (`pitchTacticalAiEngine.ts`)**: 공격수의 라인 읽기 오차 `resolveLineReadErrorX` = `±(0.003 + max(0, 85−IQ)×0.0004)`(IQ 55 약 `±1.6m`), `2.5초`마다 새로 읽음(해시). 라인 규율 `≥ 0.62` 수비는 상대 패서가 `0.3초` 안에 줄 때 함께 올라섬(`OFFSIDE_TRAP_STEP 0.012` + `defensiveLineOffset × 0.15`). 고정된 조기 출발 창(`OFFSIDE_EARLY_LEAVE_*`, `OFFSIDE_MISTIME_*`)은 제거.
+- **4. 경합 오프사이드 (`pitchOffsideEngine.ts`, `pitchSkillBallPhysics.ts`)**: 스냅샷이 패스 대상(`targetIdx`)을 기억. 수비가 먼저 닿아도 오프사이드 위치의 패스 대상이 공에서 `OFFSIDE_CHALLENGE_RADIUS 0.045` 안에서 공 쪽으로 `0.02+`로 다가가고 있었거나 `0.012` 안에 있었다면 규칙 11 상대 방해로 판정(`stats.offsideChallengeCalls`). 다른 동료에게 간 패스·멀리 있거나 등을 돌린 선수는 수비 플레이로 그림이 지워짐. 튜닝 측정에서 오프사이드 위치 동료에게 간 패스 약 90회 중 절반 넘게 수비가 먼저 끊어 판정이 사라지던 것을 일부 되살림. 팀별 집계 `stats.offsideCallsBySide`.
+- **5. 측정 (105하프 = 전술 5종 × 21, 같은 시드 · v12.42.0 → v12.42.1)**:
+
+  | 지표 | v12.42.0 | v12.42.1 |
+  |---|---|---|
+  | 오프사이드 / 하프 | 0.00 | 0.47 (0회 63 · 1회 36 · 2회 5 · 3회 1) |
+  | VAR 판독 (105하프) | 0 | 12 |
+  | 홈 팀 오프사이드 / 하프 (역습 · 게겐 · 밸런스 · 윙 · 점유) | 0 | 0.52 · 0.38 · 0.33 · 0.19 · 0.10 |
+  | 라인 너머 1초+ 서성임 프레임 | 0.01% | 0.23% |
+  | 라인 너머 순간 프레임(타이밍 침투 포함) | 0.88% | 4.39% |
+  | 패스 성공률 | 77.69% | 77.76% |
+  | 볼 주변 5명+ 몰림 | 10.12% | 9.11% |
+  | 오픈 플레이 박스 슈팅 / 하프 | 1.18 | 1.20 |
+  | 전진 드리블 / 하프 | 5.4 | 4.2 |
+
+  한 단계 낮은 스쿼드(OVR 약 76 / 70)는 공격 진영 침투 자체가 줄어 `0.31 / 0.26`. 튜닝 과정: 기본 편향 `0.45`는 오프사이드 빈도가 거의 같으면서(`0.50`) `v1237` #11 시드의 오픈 플레이 슈팅 결과에서 선방 비중을 `0.586 → 0.656`(한계 `0.64`)으로 밀어 제외, 패서 시야 지연 `0.8초`·라인 착각 확대·트랩 확대·스트라이커 완전 고정은 빈도를 올리지 못하거나 라인 너머 대기를 늘려 제외. 전진 드리블 감소는 라인 위 러너가 패스 길을 먼저 열어 캐리어가 더 일찍 주기 때문.
+- **6. 테스트·문서**: `v12421TimedRunsAndHumanOffside.test.ts` 신설(11건: 리드 분포·IQ 편차·스타일 편향·런업·시야 지연·보인/안 보인 오프사이드 EPV·라인 고정 가중치·라인 착각·실경기 타이밍 침투·경합 오프사이드·릴리스). `v1242` #6을 라인 너머 1초+ 서성임 지표(`< 3%`)로 변경. `v1235` #9 표본을 6 → 10하프(오픈 플레이 박스 슈팅은 하프당 약 1회라 6하프 합계 `≥ 2`는 시드 운에 좌우됨) + 타임아웃 `60초`. `CURRENT_APP_VERSION v12.42.1` · What's New `v12.39.0 ~ v12.42.1`(v12.38.1 탭 삭제) · 가이드북 2D 중계 문단 · 입문 튜토리얼 4단계 문구·칩 · `SKILL.md`.
+
+---
+
 ## v12.42.0 — FIFA 규칙 11 오프사이드(`pitchOffsideEngine.ts`) · VAR 판독 & 수비 팀 간접 프리킥 · 22명의 라인 읽기 · 여유 있는 세트피스 리듬 · 앞발 드리블 + 볼 터치 모션 4종(30종 216프레임) · 능동형 골키퍼(`pitchGoalkeeperEngine.ts`) · 월드 `1600×780` · 볼 주변 간격(anti-swarm)과 전술 흐름
 
 > 롤백: 태그 `stable-before-v1242` · 로컬 백업 브랜치 `backup-before-v1242` (`7e09fec`, `v12.41.0`) · 보존: `SD_SPRITE_CELL 64`/`FOOT_Y 58` · 지연 굽기 · 개인기 8종 본체 · 내 팀 링/▼/스포트라이트 · IQ·EPV·관계형 연계 · 14종 역할 · 전·후반 진영 고정 · 강체 공(모든 터치 `recordBallTouch`) · 확정 스코어 동기화 · `1x:2x:4x` 결정성 · `v1143Pitch2dGoalSync` · `speedBoost ≤ 1.32` · 난수는 `nextSimRng`만 · `PitchMatch2D.tsx`/`LiveMatchBroadcast.tsx`에 `backdrop-blur`·`zoom:` 0건 · `isFocalPoint`/`resolveDisplayPhaseLabel`

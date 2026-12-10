@@ -25,9 +25,99 @@ export const OFFSIDE_POSITION_TOLERANCE = 0.004;
 export const OFFSIDE_HOLD_MARGIN = 0.008;
 /** Line-breaker strikers and high off-ball IQ ride the line tighter. */
 export const OFFSIDE_HOLD_MARGIN_ELITE = 0.006;
-/** A low-IQ or over-eager runner sometimes leaves this much too early and gets caught. */
-export const OFFSIDE_EARLY_LEAVE_MIN = 0.008;
-export const OFFSIDE_EARLY_LEAVE_MAX = 0.016;
+
+// ----------------------------------------------------------------------------
+// v12.42.1 timed runs: the runner on the line reads the carrier and sets off a beat before the ball is
+// played, so he is already at speed when it is. Too early and he is beyond the line when it is played -
+// if the passer cannot see it (a tight one rarely can be seen from the ball) and plays it, he is flagged.
+// How early he tends to go, and how much he varies, comes from his IQ, his role and his team's style.
+// ----------------------------------------------------------------------------
+
+/** He means to reach the line this long before the release he reads (0 = as the ball is played). */
+export const TIMED_RUN_IDEAL_LEAD_SEC = 0;
+/** An average runner errs this much on the early side (the ball is often played a beat before he reads it). */
+export const TIMED_RUN_BASE_BIAS_SEC = 0.3;
+/** The release he read has not come this long after it: he checks back onside. */
+export const TIMED_RUN_GIVE_UP_SEC = 0.25;
+/** After checking back he holds the line this long before timing another run. */
+export const TIMED_RUN_REST_SEC = 1.2;
+/** A released runner attacks the space this far beyond the line. */
+export const TIMED_RUN_BEYOND = 0.07;
+/** A runner within this of the line (behind it, ~12 m) can time a run off it. */
+export const TIMED_RUN_RIDE_DEPTH = 0.12;
+
+export interface TimedRunStyle {
+  /** Football IQ of the runner (40..99). */
+  iq: number;
+  /** Lives on the last defender's shoulder (line-breaker / poacher): gambles a beat earlier. */
+  shoulderRunner: boolean;
+  /** Target man: he comes short for it, he does not gamble on the line. */
+  targetMan: boolean;
+  /** His team's style: -1 short .. +1 direct. */
+  passLengthBias: number;
+  /** His team's style: 0..1 urgency to break on the turnover. */
+  counterSprintUrgency: number;
+  /** His team's style: 0..1 patience on the ball. */
+  buildUpPatience: number;
+  /** A counter is on (the transition window is open): everybody goes sooner. */
+  rushedCounter: boolean;
+}
+
+/** Mean timing error (seconds, + = early) of a runner of this style. */
+export function resolveTimedRunBiasSec(style: TimedRunStyle): number {
+  const iq = Math.min(99, Math.max(40, style.iq));
+  return (
+    TIMED_RUN_BASE_BIAS_SEC +
+    (75 - iq) * 0.004 +
+    (style.shoulderRunner ? 0.05 : 0) +
+    (style.targetMan ? -0.08 : 0) +
+    style.passLengthBias * 0.1 +
+    (style.counterSprintUrgency - 0.5) * 0.2 -
+    (style.buildUpPatience - 0.5) * 0.16 +
+    (style.rushedCounter ? 0.06 : 0)
+  );
+}
+
+/** Spread of his timing (seconds): a sharp runner is consistent, a low-IQ one is all over the place. */
+export function resolveTimedRunSpreadSec(style: TimedRunStyle): number {
+  const iq = Math.min(99, Math.max(40, style.iq));
+  return (0.07 + (100 - iq) * 0.0035) * (style.rushedCounter ? 1.2 : 1);
+}
+
+/** The passer's picture of the line is this old: 0.55 s for the worst reader, 0.25 s for the best. */
+export const PASSER_SCAN_LAG_MAX_SEC = 0.55;
+export const PASSER_SCAN_LAG_MIN_SEC = 0.25;
+
+/** How old the passer's picture of the runner and the line is when he plays it (by his IQ, 0..1). */
+export function resolvePasserScanLagSec(iqNorm: number): number {
+  const q = Math.min(1, Math.max(0, iqNorm));
+  return PASSER_SCAN_LAG_MAX_SEC - (PASSER_SCAN_LAG_MAX_SEC - PASSER_SCAN_LAG_MIN_SEC) * q;
+}
+
+/**
+ * Seconds a runner needs to cover `dist` from his speed `v0` toward it, accelerating at `accel` up to
+ * `vMax` (he reads his own run-up: from deep, or from a standing start, he goes sooner).
+ */
+export function resolveRunUpSec(dist: number, v0: number, accel: number, vMax: number): number {
+  if (dist <= 0) return 0;
+  const vm = Math.max(0.02, vMax);
+  const a = Math.max(0.05, accel);
+  const v = Math.min(vm, Math.max(0, v0));
+  const tAcc = (vm - v) / a;
+  const dAcc = v * tAcc + 0.5 * a * tAcc * tAcc;
+  if (dist <= dAcc) return (-v + Math.sqrt(v * v + 2 * a * dist)) / a;
+  return tAcc + (dist - dAcc) / vm;
+}
+
+/**
+ * How long before the release he reads coming he sets off: the ideal run-up plus his style's bias and a
+ * deterministic draw of his spread (no match RNG is used, so the rest of the match stream is unchanged).
+ */
+export function resolveTimedRunLeadSec(key: string, style: TimedRunStyle): number {
+  // three uniform draws make a bell-shaped one (sd 1); the salt leads so each key is mixed through
+  const z = (hashUnit(`a|${key}`) + hashUnit(`b|${key}`) + hashUnit(`c|${key}`) - 1.5) * 2;
+  return Math.max(0, TIMED_RUN_IDEAL_LEAD_SEC + resolveTimedRunBiasSec(style) + resolveTimedRunSpreadSec(style) * z);
+}
 /** VAR: only close calls (within ~1.7 m) in the final third are reviewed, at most once per 35 s. */
 export const VAR_REVIEW_CLOSE_MARGIN = 0.018;
 export const VAR_REVIEW_MIN_DEPTH = 0.72;
@@ -138,7 +228,13 @@ export function computeLiveOffsideLineX(state: PitchSimState, attackIsHome: bool
  */
 export function recordPassOffsideSnapshot(
   state: PitchSimState,
-  params: { passerIsHome: boolean; passerIdx: number; flightType: BallFlightType; physicalBounce?: boolean },
+  params: {
+    passerIsHome: boolean;
+    passerIdx: number;
+    flightType: BallFlightType;
+    physicalBounce?: boolean;
+    targetIdx?: number | null;
+  },
 ): void {
   if (params.physicalBounce) return;
   if (params.flightType === 'shot' || params.flightType === 'carry' || state.kickoffPending) {
@@ -156,6 +252,7 @@ export function recordPassOffsideSnapshot(
     return;
   }
   state.passOffsideSnapshot = buildOffsideSnapshot(state, params.passerIsHome, params.passerIdx);
+  state.passOffsideSnapshot.targetIdx = params.targetIdx ?? null;
   state.stats.offsideSnapshots = (state.stats.offsideSnapshots ?? 0) + 1;
 }
 
@@ -210,9 +307,20 @@ export interface PitchOffsideCall {
 }
 
 /**
+ * v12.42.1 Law 11 "interfering with an opponent": the man the ball was played to, offside when it was
+ * played, is still penalised when a defender reaches it first while he is right there challenging for it
+ * (within this radius of the ball at the defender's touch).
+ */
+export const OFFSIDE_CHALLENGE_RADIUS = 0.045;
+/** ... closer than this (~1.2 m) he is in it anyway; further out he must be closing on the ball this fast. */
+export const OFFSIDE_CHALLENGE_NEAR = 0.012;
+export const OFFSIDE_CHALLENGE_CLOSING_SPEED = 0.02;
+
+/**
  * The first touch after a pass decides it: a team-mate who was in an offside position when the ball
- * was played is penalised. An opponent's touch (deliberate play / deflection), the passer's own touch,
- * a dead ball or a Director route clears the picture.
+ * was played is penalised. An opponent's touch (deliberate play / deflection) clears the picture unless
+ * the offside target was challenging him for the ball; the passer's own touch, a dead ball or a Director
+ * route clears it too.
  */
 export function stepOffsideWatch(state: PitchSimState): PitchOffsideCall | null {
   const snap = state.passOffsideSnapshot;
@@ -225,11 +333,34 @@ export function stepOffsideWatch(state: PitchSimState): PitchOffsideCall | null 
   if ((ball.touchSeq ?? 0) <= snap.seq) return null;
   state.passOffsideSnapshot = null;
   if (snap.director) return null;
-  if (ball.lastTouchTeamIsHome !== snap.attackIsHome) return null;
+  if (ball.lastTouchTeamIsHome !== snap.attackIsHome) return resolveOffsideChallenge(state, snap);
   const idx = ball.lastTouchIdx;
   if (idx === snap.passerIdx || !snap.offsideIdxs.includes(idx)) return null;
   const offender = (snap.attackIsHome ? state.homeAgents : state.awayAgents)[idx];
   if (!offender) return null;
+  return {
+    attackIsHome: snap.attackIsHome,
+    offenderIdx: idx,
+    margin: resolveOffsideExcess(snap.attackerX[idx] ?? offender.x, snap.lineX, snap.attackIsHome),
+    spotX: offender.x,
+    spotY: offender.y,
+    snapshot: snap,
+  };
+}
+
+/** The offside target challenging the defender who reached the ball first (Law 11 interference), if any. */
+function resolveOffsideChallenge(state: PitchSimState, snap: PitchOffsideSnapshot): PitchOffsideCall | null {
+  const idx = snap.targetIdx;
+  if (idx === null || idx === undefined || idx === snap.passerIdx || !snap.offsideIdxs.includes(idx)) return null;
+  const offender = (snap.attackIsHome ? state.homeAgents : state.awayAgents)[idx];
+  if (!offender) return null;
+  const dx = state.ball.x - offender.x;
+  const dy = state.ball.y - offender.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist > OFFSIDE_CHALLENGE_RADIUS) return null;
+  // he has to be going for it (closing on the ball), not jogging back out of play
+  if (dist > OFFSIDE_CHALLENGE_NEAR && (offender.vx * dx + offender.vy * dy) / dist < OFFSIDE_CHALLENGE_CLOSING_SPEED) return null;
+  state.stats.offsideChallengeCalls = (state.stats.offsideChallengeCalls ?? 0) + 1;
   return {
     attackIsHome: snap.attackIsHome,
     offenderIdx: idx,

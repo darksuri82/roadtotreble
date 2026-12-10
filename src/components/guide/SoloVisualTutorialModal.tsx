@@ -451,6 +451,11 @@ function Step4Visual() {
           <span className="rounded bg-raised px-1 py-1 text-rose-200">간접 프리킥</span>
           <span className="rounded bg-raised px-1 py-1 text-amber-200">GK 스위핑</span>
         </div>
+        {/* v12.42.1: 타이밍 침투 · 패서의 지난 그림 */}
+        <div className="grid grid-cols-2 gap-1 text-center text-[9.5px] font-extrabold">
+          <span className="rounded bg-raised px-1 py-1 text-emerald-200">⏱ 타이밍 침투</span>
+          <span className="rounded bg-raised px-1 py-1 text-rose-200">🚩 한 박자 빠르면 깃발</span>
+        </div>
       </div>
     </div>
   );
@@ -668,7 +673,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다.',
       '상대 감독도 개별 역할·중심축을 씁니다. 선수 중심 전술의 📖 역할·상성 가이드에서 카운터 역할을 고르고, 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽는다는 점을 기억하세요.',
-      '2D 경기는 FIFA 오프사이드 규칙을 따릅니다. 공격수는 라인 바로 안쪽에서 기다렸다 패스와 함께 출발하고, 박빙 판정은 VAR이 판독해 수비 팀 간접 프리킥으로 다시 시작합니다. 골키퍼도 뒷공간 공을 먼저 걷어내러 나옵니다.',
+      '2D 경기는 FIFA 오프사이드 규칙을 따릅니다. 공격수는 패스 타이밍에 맞춰 뛰어들다 한 박자 일찍 나가면 깃발에 걸리고(역습 팀일수록 자주), 박빙 판정은 VAR이 판독해 수비 팀 간접 프리킥으로 다시 시작합니다. 골키퍼도 뒷공간 공을 먼저 걷어내러 나옵니다.',
     ],
     visual: <Step4Visual />,
   },

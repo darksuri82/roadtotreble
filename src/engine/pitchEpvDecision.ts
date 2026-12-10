@@ -149,10 +149,18 @@ export interface PassEpvParams {
   receiverOffside?: boolean;
   /** v12.42 how far beyond the line he stands (pitch units): a tight one is hard to see from the ball. */
   receiverOffsideExcess?: number;
+  /**
+   * v12.42.1 how far beyond the line he was on the passer's last look up (his scan lag ago): a runner
+   * who has gone early since then still looks onside to him.
+   */
+  receiverSeenOffsideExcess?: number;
 }
 
 /** v12.42 an offside up to this far (1.7 m) is tight: the passer often cannot see it. */
 export const OFFSIDE_TIGHT_EXCESS = 0.016;
+
+/** v12.42.1 a runner who looked onside on the passer's last look up: the flag is a surprise to him. */
+export const OFFSIDE_UNSEEN_READ = 0.03;
 
 /** v12.42 completion of a pass to an offside team-mate (it is whistled: possession is lost). */
 export const OFFSIDE_PASS_COMPLETION = 0.04;
@@ -574,11 +582,14 @@ export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
   let pTrue = pComp;
   if (params.receiverOffside) {
     // He reads the flag by his IQ: 55% of it for the worst reader, all of it for the best; a tight one
-    // (<= 1.7 m) is mostly hidden from the ball - 5% ... 35% of it
+    // (<= 1.7 m) is mostly hidden from the ball - 5% ... 35% of it.
+    // v12.42.1 he judges it on his last look up: a runner who was onside then (he went early since) or
+    // only tightly beyond it looks onside or tight to him
     pTrue = OFFSIDE_PASS_COMPLETION;
     const iqN = clamp(params.iqNorm, 0, 1);
-    const tight = (params.receiverOffsideExcess ?? 1) <= OFFSIDE_TIGHT_EXCESS;
-    const read = tight ? 0.05 + iqN * 0.3 : 0.55 + iqN * 0.45;
+    const seen = Math.min(params.receiverOffsideExcess ?? 1, params.receiverSeenOffsideExcess ?? 1);
+    const tight = seen <= OFFSIDE_TIGHT_EXCESS;
+    const read = seen <= 0 ? OFFSIDE_UNSEEN_READ : tight ? 0.05 + iqN * 0.3 : 0.55 + iqN * 0.45;
     pPerceived = clamp(pPerceived + (OFFSIDE_PASS_COMPLETION - pPerceived) * read, 0.02, 0.99);
   }
 

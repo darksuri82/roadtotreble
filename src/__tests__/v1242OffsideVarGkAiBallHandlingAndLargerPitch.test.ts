@@ -269,6 +269,9 @@ interface FlowAgg {
 
 let flowCache: FlowAgg | null = null;
 
+/** v12.42.1 an attacker beyond the line for longer than this (1 s) is waiting there. */
+const OFFSIDE_WAIT_FRAMES = 60;
+
 function runFlowHalves(): FlowAgg {
   if (flowCache) return flowCache;
   const agg: FlowAgg = {
@@ -295,6 +298,9 @@ function runFlowHalves(): FlowAgg {
   pairs.forEach(([homeTactic, awayTactic], k) => {
     const sim = makeSim(`v1242-flow-${k}`, { homeTactic, awayTactic });
     let behindStreak = 0;
+    // v12.42.1 frames each attacker has stood beyond the line in a row (a mistimed run is flagged or
+    // checks back within a second; waiting there is what this guards against)
+    const offStreak = new Array<number>(22).fill(0);
     runHalf(sim, (st) => {
       const live = !st.director && !st.restart && !st.kickoffPending && !st.varReview && st.whistlePauseTimer <= 0;
       if (!live) {
@@ -315,9 +321,14 @@ function runFlowHalves(): FlowAgg {
       const atk = isH ? st.homeAgents : st.awayAgents;
       const defs = isH ? st.awayAgents : st.homeAgents;
       const lineX = computeOffsideLineX(defs, b.x, isH);
-      if (atk.some((a) => a.slotIndex !== 0 && a.slotIndex !== b.ownerIdx && isInOffsidePosition(a.x, lineX, isH))) {
-        agg.offWaitFrames += 1;
+      let waiting = false;
+      for (const a of atk) {
+        if (a.slotIndex === 0 || a.slotIndex === b.ownerIdx) continue;
+        const k2 = (isH ? 0 : 11) + a.slotIndex;
+        offStreak[k2] = isInOffsidePosition(a.x, lineX, isH) ? offStreak[k2] + 1 : 0;
+        if (offStreak[k2] > OFFSIDE_WAIT_FRAMES) waiting = true;
       }
+      if (waiting) agg.offWaitFrames += 1;
       // the ball never orbits behind a running carrier (a skill move or a duel owns the ball itself)
       const c = atk[b.ownerIdx];
       const sp = Math.hypot(c.vx, c.vy);
@@ -531,7 +542,7 @@ describe('v12.42.0 Law 11 offside, VAR and the indirect free kick', () => {
     expect(sim.homeGoalsLive + sim.awayGoalsLive).toBe(0);
   });
 
-  it('6. 22 players read the line: in real halves almost nobody waits offside (< 3% of live frames)', () => {
+  it('6. 22 players read the line: in real halves almost nobody waits offside (> 1 s beyond it in < 3% of live frames)', () => {
     const agg = runFlowHalves();
     expect(agg.liveFrames).toBeGreaterThan(10000);
     expect(agg.offWaitFrames / agg.liveFrames).toBeLessThan(0.03);
@@ -788,11 +799,14 @@ describe('v12.42.0 larger pitch and spacing', () => {
     for (const title of [VAR_CHECK_TITLE, VAR_VERDICT_TITLE_IFK, VAR_VERDICT_TITLE_NO_GOAL]) {
       expect(title).not.toMatch(/AI|봇|컴퓨터/);
     }
-    expect(CURRENT_APP_VERSION).toBe('v12.42.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.42.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.42.1');
+    expect(PATCH_NOTES[0].version).toBe('v12.42.1');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
+    expect(PATCH_NOTES[1].version).toBe('v12.42.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[0]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12420')");
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[1]))).toBe(false);
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12421')");
     expect(whatsNewSrc).toContain('version="v12.42.0"');
+    expect(whatsNewSrc).toContain('version="v12.42.1"');
   });
 });
