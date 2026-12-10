@@ -707,20 +707,21 @@ describe('v12.44.0 64x64 team-play and sprint sprites', () => {
 // ============================================================================
 
 describe('v12.44.0 release', () => {
-  it('12. version, notes, the 5-tab update window and no meta words / blur / zoom', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.44.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.44.0');
+  it('12. v12.44.0 stays in the notes and the 5-tab update window under v12.45.0; no meta words / blur / zoom', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.45.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.41.0 ~ v12.44.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.42.0 ~ v12.45.0');
     for (const src of [pitchMatch2dSrc, liveMatchBroadcastSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/zoom:/);
     }
     const banned = /\bAI\b|봇|컴퓨터/;
-    expect(banned.test(PATCH_NOTES[0].summary)).toBe(false);
-    expect(banned.test(PATCH_NOTES[0].codename)).toBe(false);
-    for (const sec of PATCH_NOTES[0].sections) {
+    expect(banned.test(PATCH_NOTES[1].summary)).toBe(false);
+    expect(banned.test(PATCH_NOTES[1].codename)).toBe(false);
+    for (const sec of PATCH_NOTES[1].sections) {
       for (const line of [sec.category, ...sec.items]) expect(banned.test(line), line).toBe(false);
     }
     const comboCallouts = comboSrc.slice(comboSrc.indexOf('const CALLOUT_LABEL'), comboSrc.indexOf('};', comboSrc.indexOf('const CALLOUT_LABEL')));
