@@ -427,6 +427,27 @@ function Step4Visual() {
         </div>
       </div>
 
+      {/* v12.43.0: 매치 프리뷰 [상대 선수별 역할] 미니 카드 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="grid grid-cols-2 gap-0.5 rounded border border-line bg-canvas p-0.5 text-center text-[9.5px] font-bold">
+          <span className="rounded px-1 py-0.5 text-slate-400">내 팀 전술 · 매치업</span>
+          <span className="rounded bg-hover px-1 py-0.5 text-white">상대 선수별 역할</span>
+        </div>
+        <div className="space-y-1 text-[9.5px] font-bold">
+          <div className="flex items-center gap-1.5 rounded border border-emerald-500/30 bg-emerald-950/15 px-1.5 py-1">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
+            <span className="text-white whitespace-nowrap">배후 침투 ST</span>
+            <span className="min-w-0 truncate text-emerald-200">✓ 대응 중 · 우리 커버CB</span>
+          </div>
+          <div className="flex items-center gap-1.5 rounded border border-amber-500/35 bg-amber-950/15 px-1.5 py-1">
+            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-400" />
+            <span className="text-white whitespace-nowrap">프리롤 10번</span>
+            <span className="min-w-0 truncate text-amber-200">⚠ 주의 · 추천 앵커</span>
+            <span className="ml-auto shrink-0 rounded border border-sky-400/35 bg-sky-500/10 px-1 text-sky-200">카운터 설정</span>
+          </div>
+        </div>
+      </div>
+
       {/* v12.42.0: 오프사이드 라인 · VAR · 능동형 GK 미니 도식 */}
       <div className="rounded-md bg-panel p-2.5 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
@@ -564,14 +585,39 @@ function Step5Visual() {
             </div>
             <div className="flex items-center justify-between gap-2 text-[9.5px] text-slate-400 tabular-nums">
               <span>
-                <strong className="text-rose-200">3박자</strong> 약 22~28G
+                <strong className="text-rose-200">3박자</strong> 약 26~33G
               </span>
               <span>
-                <strong className="text-sky-200">2박자</strong> 약 48~65G
+                <strong className="text-sky-200">2박자</strong> 약 56~76G
               </span>
               <span>
                 <strong className="text-emerald-300">성골</strong> +30%
               </span>
+            </div>
+          </div>
+        </div>
+
+        {/* v12.43.0: 📈 성장 기록 탭 미리보기 */}
+        <div className="sm:col-span-12 rounded-md bg-panel p-3 space-y-2">
+          <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold">
+            <span className="text-sky-200">📈 성장 기록</span>
+            <span className="hud-chip">선수별 최근 40건</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-center text-[9.5px] font-extrabold tabular-nums">
+            <span className="rounded bg-raised px-1 py-1 text-sky-200">누적 스탯 +7</span>
+            <span className="rounded bg-raised px-1 py-1 text-amber-200">해금 스타일 1개</span>
+            <span className="rounded bg-raised px-1 py-1 text-rose-200">포텐 각성 1명</span>
+          </div>
+          <div className="space-y-1 text-[9.5px] font-bold">
+            <div className="flex items-center gap-1.5 rounded bg-raised px-1.5 py-1">
+              <span className="hud-chip shrink-0">S1 리그 14R</span>
+              <span className="shrink-0 rounded border border-sky-400/30 bg-sky-500/10 px-1 text-sky-200">능력치</span>
+              <span className="min-w-0 truncate text-slate-300">레지스타 실전 · PAS 81→82</span>
+            </div>
+            <div className="flex items-center gap-1.5 rounded bg-raised px-1.5 py-1">
+              <span className="hud-chip shrink-0">S1 리그 22R</span>
+              <span className="shrink-0 rounded border border-amber-400/35 bg-amber-500/10 px-1 text-amber-200">스타일</span>
+              <span className="min-w-0 truncate text-slate-300">「후방조율」 영구 해금</span>
             </div>
           </div>
         </div>
@@ -672,7 +718,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 10종 포메이션·5대 전술을 한 번만 변주해도 즉시 완화됩니다.`,
       '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다.',
-      '상대 감독도 개별 역할·중심축을 씁니다. 선수 중심 전술의 📖 역할·상성 가이드에서 카운터 역할을 고르고, 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽는다는 점을 기억하세요.',
+      '상대 감독도 개별 역할·중심축을 씁니다. 매치 프리뷰 [상대 선수별 역할] 탭에서 선수마다 ✓ 대응 중 / ⚠ 주의를 확인하고 [카운터 설정]으로 바로 맞서세요. 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽습니다.',
       '2D 경기는 FIFA 오프사이드 규칙을 따릅니다. 공격수는 패스 타이밍에 맞춰 뛰어들다 한 박자 일찍 나가면 깃발에 걸리고(역습 팀일수록 자주), 박빙 판정은 VAR이 판독해 수비 팀 간접 프리킥으로 다시 시작합니다. 골키퍼도 뒷공간 공을 먼저 걷어내러 나옵니다.',
     ],
     visual: <Step4Visual />,
@@ -682,8 +728,8 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '5. 훈련·유스·FA',
     headline: '훈련장 육성 · 성골 유스 아카데미 · 피치 프리뷰 & 실시간 배당',
     bullets: [
-      '[훈련장] 집중 육성은 ① 시너지 4선+ · ② OVR 84 이하 · ③ 감독 궁합 3박자가 계단식으로 반영되어 3박자 일반 약 22~28경기(성골 유스 약 16~21경기), 2박자 일반 약 48~65경기(유스 약 34~45경기) 내외로 영구 각성에 도달하며, 각성 상승분은 잠재력 한계치에서 제외되어 진정한 한계 돌파로 누적됩니다. 성골 유스 3명(OVR 74~80 · 극희귀 최대 95 세대 천재 · 비공개 잠재력 스카우트 리포트 · €0 콜업 · 훈련 +30% · 성골 유대 백금선)과 함께 키워 보세요.',
-      '대시보드 [실시간 배당] · UCL [UCL · 발롱도르 배당] · 반환점 4탭 [전반기 중간결산] · 상시 [FA 영입] 및 이적시장 피치 프리뷰와 [스쿼드 · 전술] 탭으로 시즌 중 라인업을 손쉽게 정비할 수 있습니다.',
+      '[훈련장] 집중 육성은 ① 시너지 4선+ · ② OVR 84 이하 · ③ 감독 궁합 3박자가 계단식으로 반영되어 3박자 일반 약 26~33경기(성골 유스 약 20~26경기), 2박자 일반 약 56~76경기(유스 약 40~55경기) 내외로 영구 각성에 도달하며, 각성 상승분은 잠재력 한계치에서 제외되어 진정한 한계 돌파로 누적됩니다. 성골 유스 3명(OVR 74~80 · 극희귀 최대 95 세대 천재 · 비공개 잠재력 스카우트 리포트 · €0 콜업 · 훈련 +30% · 성골 유대 백금선)과 함께 키워 보세요.',
+      '스쿼드 [📈 성장 기록] 탭에서 역할 실전 스탯 상승 · 스타일 해금 · 포텐 각성 · 유스 성장을 시간순으로 모아 보고, 대시보드 [실시간 배당] · 반환점 [전반기 중간결산] · 상시 [FA 영입]으로 시즌 중 라인업을 정비하세요.',
     ],
     visual: <Step5Visual />,
   },

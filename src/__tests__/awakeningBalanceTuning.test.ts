@@ -258,7 +258,7 @@ describe('Awakening 3-Condition Balance & Tempo Tuning', () => {
     expect(condOvrMgr.canReachPremonition).toBe(true);
   });
 
-  it('2) prevents <10-match early awakening for 3-of-3 normal players and hits ~22-28G (3/3), ~16-21G (Youth 3/3) & ~48-65G (2/3) tempo', () => {
+  it('2) prevents <10-match early awakening for 3-of-3 normal players and hits ~26-33G (3/3), ~20-26G (Youth 3/3) & ~56-76G (2/3) tempo (v12.43.0)', () => {
     const normal3Player = makePlayer({ id: 'norm-3', ovr: 82 });
 
     // Deterministic 9-match strong run check: must NOT reach 100% premonition or awaken within 9 matches
@@ -356,20 +356,20 @@ describe('Awakening 3-Condition Balance & Tempo Tuning', () => {
 
     const res3of3 = res3of3_82;
 
-    // 3-of-3 normal: reliably awakens inside 22..28 matches
+    // v12.43.0 (~15~22% slower): 3-of-3 normal reliably awakens inside ~26..33 matches
     expect(res3of3.rate).toBeGreaterThanOrEqual(0.95);
-    expect(res3of3.avg).toBeGreaterThanOrEqual(21.5);
-    expect(res3of3.avg).toBeLessThanOrEqual(29);
+    expect(res3of3.avg).toBeGreaterThanOrEqual(25.5);
+    expect(res3of3.avg).toBeLessThanOrEqual(34);
 
-    // Homegrown youth keeps clear speed advantage over normal 3-of-3 (~16..21 matches)
+    // Homegrown youth keeps clear speed advantage over normal 3-of-3 (~20..26 matches, +30% kept)
     expect(resYouth3of3.avg).toBeLessThan(res3of3.avg);
-    expect(resYouth3of3.avg).toBeGreaterThanOrEqual(15.5);
-    expect(resYouth3of3.avg).toBeLessThanOrEqual(22);
+    expect(resYouth3of3.avg).toBeGreaterThanOrEqual(18.5);
+    expect(resYouth3of3.avg).toBeLessThanOrEqual(27);
 
-    // All three 2-of-3 pairs land in ~48..65 match window (>2x slower than 3-of-3)
+    // All three 2-of-3 pairs land in ~56..76 match window (>1.85x slower than 3-of-3)
     for (const r of [res2SynOvr, res2SynMgr, res2OvrMgr3, res2OvrMgr2]) {
-      expect(r.avg).toBeGreaterThanOrEqual(46);
-      expect(r.avg).toBeLessThanOrEqual(66);
+      expect(r.avg).toBeGreaterThanOrEqual(52);
+      expect(r.avg).toBeLessThanOrEqual(80);
       expect(r.avg / res3of3.avg).toBeGreaterThanOrEqual(1.85);
     }
     // 1-of-3 rarely ever pops inside a 38-match season

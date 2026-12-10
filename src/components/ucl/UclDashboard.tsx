@@ -123,6 +123,10 @@ import type { MatchdayWalkinMode } from '../../types/matchdayRoom';
 import { ClubhouseCampusView } from '../clubhouse/ClubhouseCampusView';
 import { MatchdayLockerTunnelView } from '../clubhouse/MatchdayLockerTunnelView';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
+import {
+  SquadGrowthHistoryTab,
+  useSquadGrowthOverview,
+} from '../league/SquadGrowthHistoryTab';
 import { TrainingGroundTab } from '../league/TrainingGroundTab';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
@@ -255,8 +259,8 @@ export function UclDashboard() {
     setSeenTrophyCount(liveTrophyItems.length);
     setTrophyCabinetOpen(true);
   };
-  const [squadRightTab, setSquadRightTab] = useState<
-    'tactics' | 'training' | 'academy' | 'stats'
+  const [squadRightTab, setSquadRightTabRaw] = useState<
+    'tactics' | 'training' | 'academy' | 'growth' | 'stats'
   >('tactics');
   const [uclRolePickerPlayerId, setUclRolePickerPlayerId] = useState<string | null>(
     null,
@@ -299,8 +303,20 @@ export function UclDashboard() {
   const [inspectedClub, setInspectedClub] = useState<Club | null>(null);
 
   const squadRightTabs = useMemo<
-    readonly ('tactics' | 'training' | 'academy' | 'stats')[]
-  >(() => ['tactics', 'training', 'academy', 'stats'], []);
+    readonly ('tactics' | 'training' | 'academy' | 'growth' | 'stats')[]
+  >(() => ['tactics', 'training', 'academy', 'growth', 'stats'], []);
+  const squadGrowth = useSquadGrowthOverview({
+    starters: state.starters,
+    bench: state.bench,
+    season: state.season,
+    storageKey: state.userClub.name,
+  });
+  const setSquadRightTab = (
+    next: 'tactics' | 'training' | 'academy' | 'growth' | 'stats',
+  ) => {
+    if (next === 'growth') squadGrowth.markSeen();
+    setSquadRightTabRaw(next);
+  };
   const squadRightSwipeHandlers = useTabSwipeAndKeys({
     tabs: squadRightTabs,
     activeTab: squadRightTab,
@@ -3255,7 +3271,7 @@ export function UclDashboard() {
                 className="lg:col-span-7 space-y-2.5"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center border-b border-line w-full sm:w-auto">
+                  <div className="flex items-center overflow-x-auto overflow-y-hidden border-b border-line w-full sm:w-auto">
                     <button
                       type="button"
                       onClick={() => setSquadRightTab('tactics')}
@@ -3329,6 +3345,24 @@ export function UclDashboard() {
                           ? `★${academyYouth.length}`
                           : `${academyYouth.length}/${ACADEMY_MAX_SLOTS}`}
                       </span>
+                    </button>
+                    <button
+                      id="ucl-squad-growth-tab-btn"
+                      type="button"
+                      onClick={() => setSquadRightTab('growth')}
+                      className={`-mb-px inline-flex min-h-8 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                        squadRightTab === 'growth'
+                          ? 'border-sky-400 text-sky-100'
+                          : 'border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <TrendingUp className="w-3.5 h-3.5 text-sky-300" />
+                      성장 기록
+                      {squadGrowth.newCount > 0 && squadRightTab !== 'growth' && (
+                        <span className="rounded bg-sky-500/20 px-1.5 py-px text-[9.5px] font-black text-sky-200 tabular-nums">
+                          {squadGrowth.newCount > 99 ? '99+' : squadGrowth.newCount}
+                        </span>
+                      )}
                     </button>
                     <button
                       type="button"
@@ -3423,6 +3457,16 @@ export function UclDashboard() {
                     editLocked={uclEditLocked}
                     onCallUpYouth={callUpAcademyYouth}
                     onInspectPlayer={(player) => setInspected({ player })}
+                  />
+                ) : squadRightTab === 'growth' ? (
+                  <SquadGrowthHistoryTab
+                    overview={squadGrowth.overview}
+                    starters={state.starters}
+                    playerTactics={state.playerTactics}
+                    focusedPlayerIds={focusedIds}
+                    awakeningPremonitions={premonitions}
+                    awakeningProgressByPlayerId={season.awakeningProgressByPlayerId ?? {}}
+                    onInspectPlayer={(playerId) => openPlayerById(playerId)}
                   />
                 ) : squadRightTab === 'training' ? (
                   <TrainingGroundTab

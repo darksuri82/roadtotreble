@@ -9,7 +9,7 @@
 import { FORMATIONS } from '../data/formations';
 import type { FormationId, ManagerTraitId, TacticalHistoryEntry } from '../types/game';
 import type { TacticId } from '../types/league';
-import type { Player, SubPosition } from '../types/player';
+import type { Player, Position, SubPosition } from '../types/player';
 import {
   createDefaultPlayerTacticsConfig,
   FOCAL_POINT_MODES,
@@ -23,6 +23,7 @@ import {
   type PlayerIndividualRoleAssignment,
   type PlayerRoleId,
   type PlayerTacticsConfig,
+  type RoleAttributeKey,
   type RoleFamiliarityMap,
   type TacticalTurningPoint,
 } from '../types/tactics';
@@ -31,8 +32,13 @@ import {
   evaluateFocalPointSuitability,
   evaluatePlayerRoleSuitability,
   evaluateTacticFormationRoleFit,
+  getRoleCounterDelta,
+  getRoleCounterReason,
+  ROLE_COUNTER_PAIRS,
   type PlayerRoleMatchupReport,
   type PlayerShareModifier,
+  type RoleSuitabilityGrade,
+  type RoleSuitabilityResult,
 } from './playerRoleTacticsEngine';
 
 function clamp(v: number, min: number, max: number): number {
@@ -104,14 +110,18 @@ const TACTIC_FOCAL_BONUS: Record<TacticId, Partial<Record<FocalPointMode, number
 const TACTIC_PREF_BONUS = 4;
 
 /**
- * Weight on the opposing plan's own positive role gains by manager OVR (74 → 0.05, 92+ → 0.10).
- * The plan's real teeth are its counters against the human roles (unscaled); its own buffs stay
- * light so the base tier bands (rank / points) hold while the matchup reads as a real opponent.
+ * Weight on the opposing plan's own positive role gains by manager OVR on a convex curve.
+ * v12.43.0: `0.05~0.10` → `0.10~0.24` (74 → 0.10 · 78 → 0.12 · 84 → 0.165 · 88 → 0.20 · 92+ → 0.24).
+ * Lower-table benches stay restrained (0.10~0.13) so the OVR 79 survival band holds, while
+ * top clubs and elite managers clearly carry a finished role plan. Counters against the human
+ * roles stay unscaled as before.
  */
-export const AI_ROLE_IMPACT_BASE = 0.05;
-export const AI_ROLE_IMPACT_SPAN = 0.05;
+export const AI_ROLE_IMPACT_BASE = 0.1;
+export const AI_ROLE_IMPACT_SPAN = 0.14;
+export const AI_ROLE_IMPACT_CURVE = 1.3;
 export function getAiRoleImpactScale(managerOvr: number): number {
-  const v = AI_ROLE_IMPACT_BASE + clamp((managerOvr - 74) / 18, 0, 1) * AI_ROLE_IMPACT_SPAN;
+  const t = clamp((managerOvr - 74) / 18, 0, 1);
+  const v = AI_ROLE_IMPACT_BASE + Math.pow(t, AI_ROLE_IMPACT_CURVE) * AI_ROLE_IMPACT_SPAN;
   return Math.round(v * 1000) / 1000;
 }
 
@@ -451,4 +461,260 @@ export function buildRoleCounterTurningPoints(
   }
   out.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta));
   return out.slice(0, max);
+}
+
+// ============================================================================
+// 5. MATCH PREVIEW — OPPONENT PLAYER ROLE SCOUT (v12.43.0)
+// ============================================================================
+
+/**
+ * Roles that cover an opposing focal point (same rule the matchup briefing uses:
+ * a holding anchor or covering stopper absorbs the focal player's zone).
+ */
+export const FOCAL_COVER_ROLE_IDS: readonly PlayerRoleId[] = ['ball_winner_anchor', 'covering_stopper'];
+
+const FOCAL_THREAT_TEXT: Record<FocalPointMode, string> = {
+  finish: '박스 마무리·슈팅 지분 집중',
+  playmaking: '최종 패스·전개 지분 집중',
+  iso_crack: '측면 1대1 돌파·찬스 창출 집중',
+};
+
+export type OpponentRoleScoutStatus = 'countered' | 'reverse' | 'unanswered' | 'neutral';
+
+export interface OpponentRoleScoutItem {
+  kind: 'role' | 'focal';
+  playerId: string;
+  playerName: string;
+  position: Position;
+  subPosition: SubPosition;
+  ovr: number;
+  roleId?: PlayerRoleId;
+  focalMode?: FocalPointMode;
+  /** Key stats of the role/focal (2..3) read from the opposing player */
+  keyStats: { key: RoleAttributeKey; value: number }[];
+  grade: RoleSuitabilityGrade;
+  status: OpponentRoleScoutStatus;
+  /** Our player/role answering (countered) or losing to (reverse) this role */
+  myPlayerId?: string;
+  myPlayerName?: string;
+  myRoleId?: PlayerRoleId;
+  counterDelta?: number;
+  /** Counter pair reason (countered / reverse) */
+  reason?: string;
+  /** What this player does when left alone */
+  threat: string;
+  /** Roles that beat this opposing role, strongest first */
+  recommendedRoleIds: PlayerRoleId[];
+  /** Best placed starter for the top feasible recommendation (null when none fits) */
+  recommendedPlayerId: string | null;
+  recommendedPlayerName: string | null;
+  recommendedRoleId: PlayerRoleId | null;
+}
+
+export interface OpponentRoleScoutReport {
+  items: OpponentRoleScoutItem[];
+  counteredCount: number;
+  /** unanswered + reverse */
+  exposedCount: number;
+  proficiencyPct: number;
+  tacticFitTone: 'resonance' | 'dissonance' | 'neutral';
+  tacticFitLine: string;
+}
+
+function pickScoutKeyStats(suit: RoleSuitabilityResult): { key: RoleAttributeKey; value: number }[] {
+  return [...suit.keyStats.slice(0, 2), ...suit.prefStats.slice(0, 1)].map((k) => ({
+    key: k.key,
+    value: k.value,
+  }));
+}
+
+function findCounterCandidate(params: {
+  roleIds: readonly PlayerRoleId[];
+  myStarters: readonly (Player | null)[];
+  myFormation: FormationId;
+  myPlayerTactics: PlayerTacticsConfig | null | undefined;
+  managerTraitId: ManagerTraitId | null;
+}): { playerId: string; playerName: string; roleId: PlayerRoleId } | null {
+  const formCfg = FORMATIONS[params.myFormation] ?? FORMATIONS['4-3-3'];
+  const assigned = new Map(
+    (params.myPlayerTactics?.individualRoles ?? []).map((r) => [r.playerId, r.roleId] as const),
+  );
+  for (const roleId of params.roleIds) {
+    const def = PLAYER_ROLE_DEFINITIONS[roleId];
+    const keeperRole = isGoalkeeperRoleId(roleId);
+    let best: { playerId: string; playerName: string; score: number } | null = null;
+    for (let i = 0; i < formCfg.slots.length && i < params.myStarters.length; i += 1) {
+      const p = params.myStarters[i];
+      if (!p) continue;
+      const sub = formCfg.slots[i].subPosition;
+      if ((sub === 'GK') !== keeperRole) continue;
+      if (!def.allowedSubPositions.includes(sub)) continue;
+      const suit = evaluatePlayerRoleSuitability(p, sub, roleId, params.managerTraitId);
+      const otherRole = assigned.get(p.id);
+      const score = suit.score - (otherRole && otherRole !== roleId ? 12 : 0);
+      if (suit.score >= 60 && (!best || score > best.score)) {
+        best = { playerId: p.id, playerName: p.name, score };
+      }
+    }
+    if (best) return { playerId: best.playerId, playerName: best.playerName, roleId };
+  }
+  return null;
+}
+
+/**
+ * Per-player scout of the opposing manager's role plan for the match preview tab:
+ * every opposing role (GK included, max 3) and focal point, with our counter status.
+ * Uses the very plan `buildAiPlayerTacticsConfig` fields in the match.
+ */
+export function buildOpponentRoleScoutReport(params: {
+  plan: AiPlayerTacticsPlan;
+  oppStarters: readonly (Player | null)[];
+  oppFormation: FormationId;
+  oppTactic: TacticId;
+  oppManagerTraitId: ManagerTraitId | null;
+  myStarters: readonly (Player | null)[];
+  myFormation: FormationId;
+  myPlayerTactics: PlayerTacticsConfig | null | undefined;
+  myManagerTraitId: ManagerTraitId | null;
+}): OpponentRoleScoutReport {
+  const { plan, oppStarters, oppFormation, oppTactic } = params;
+  const xi = oppStarters.slice(0, 11);
+  const oppForm = FORMATIONS[oppFormation] ?? FORMATIONS['4-3-3'];
+  const slotById = new Map<string, { player: Player; sub: SubPosition }>();
+  for (let i = 0; i < oppForm.slots.length && i < xi.length; i += 1) {
+    const p = xi[i];
+    if (p) slotById.set(p.id, { player: p, sub: oppForm.slots[i].subPosition });
+  }
+  const myById = new Map(
+    params.myStarters.filter((p): p is Player => p !== null).map((p) => [p.id, p] as const),
+  );
+  const myRoles = (params.myPlayerTactics?.individualRoles ?? []).filter((r) => myById.has(r.playerId));
+
+  const items: OpponentRoleScoutItem[] = [];
+  for (const r of plan.config.individualRoles) {
+    const slot = slotById.get(r.playerId);
+    if (!slot) continue;
+    const def = PLAYER_ROLE_DEFINITIONS[r.roleId];
+    const suit = evaluatePlayerRoleSuitability(slot.player, slot.sub, r.roleId, params.oppManagerTraitId);
+    let bestPos: { playerId: string; roleId: PlayerRoleId; delta: number } | null = null;
+    let worstNeg: { playerId: string; roleId: PlayerRoleId; delta: number } | null = null;
+    for (const mine of myRoles) {
+      const delta = getRoleCounterDelta(mine.roleId, r.roleId);
+      if (delta > 0 && (!bestPos || delta > bestPos.delta)) {
+        bestPos = { playerId: mine.playerId, roleId: mine.roleId, delta };
+      } else if (delta < 0 && (!worstNeg || delta < worstNeg.delta)) {
+        worstNeg = { playerId: mine.playerId, roleId: mine.roleId, delta };
+      }
+    }
+    const recommendedRoleIds = ROLE_COUNTER_PAIRS.filter((pair) => pair.loser === r.roleId)
+      .sort((a, b) => b.delta - a.delta)
+      .map((pair) => pair.winner);
+    const status: OpponentRoleScoutStatus = bestPos
+      ? 'countered'
+      : worstNeg
+        ? 'reverse'
+        : recommendedRoleIds.length > 0
+          ? 'unanswered'
+          : 'neutral';
+    const link = bestPos ?? worstNeg;
+    const rec =
+      status === 'countered'
+        ? null
+        : findCounterCandidate({
+            roleIds: recommendedRoleIds,
+            myStarters: params.myStarters,
+            myFormation: params.myFormation,
+            myPlayerTactics: params.myPlayerTactics,
+            managerTraitId: params.myManagerTraitId,
+          });
+    items.push({
+      kind: 'role',
+      playerId: slot.player.id,
+      playerName: slot.player.name,
+      position: slot.player.position,
+      subPosition: slot.sub,
+      ovr: slot.player.ovr,
+      roleId: r.roleId,
+      keyStats: pickScoutKeyStats(suit),
+      grade: suit.grade,
+      status,
+      ...(link
+        ? {
+            myPlayerId: link.playerId,
+            myPlayerName: myById.get(link.playerId)?.name ?? '',
+            myRoleId: link.roleId,
+            counterDelta: Math.round(link.delta * 100) / 100,
+            reason: getRoleCounterReason(link.roleId, r.roleId) ?? undefined,
+          }
+        : {}),
+      threat: def.ipSummary,
+      recommendedRoleIds,
+      recommendedPlayerId: rec?.playerId ?? null,
+      recommendedPlayerName: rec?.playerName ?? null,
+      recommendedRoleId: rec?.roleId ?? null,
+    });
+  }
+
+  const focal = plan.config.focalPoint;
+  const focalSlot = focal ? slotById.get(focal.playerId) : undefined;
+  if (focal && focalSlot) {
+    const suit = evaluateFocalPointSuitability(
+      focalSlot.player,
+      focalSlot.sub,
+      focal.mode,
+      params.oppManagerTraitId,
+    );
+    const cover = myRoles.find((r) => FOCAL_COVER_ROLE_IDS.includes(r.roleId));
+    const rec = cover
+      ? null
+      : findCounterCandidate({
+          roleIds: FOCAL_COVER_ROLE_IDS,
+          myStarters: params.myStarters,
+          myFormation: params.myFormation,
+          myPlayerTactics: params.myPlayerTactics,
+          managerTraitId: params.myManagerTraitId,
+        });
+    items.push({
+      kind: 'focal',
+      playerId: focalSlot.player.id,
+      playerName: focalSlot.player.name,
+      position: focalSlot.player.position,
+      subPosition: focalSlot.sub,
+      ovr: focalSlot.player.ovr,
+      focalMode: focal.mode,
+      keyStats: pickScoutKeyStats(suit),
+      grade: suit.grade,
+      status: cover ? 'countered' : 'unanswered',
+      ...(cover
+        ? {
+            myPlayerId: cover.playerId,
+            myPlayerName: myById.get(cover.playerId)?.name ?? '',
+            myRoleId: cover.roleId,
+            reason: '커버 역할이 중심축 활동 구역을 먼저 지운다',
+          }
+        : {}),
+      threat: FOCAL_THREAT_TEXT[focal.mode],
+      recommendedRoleIds: [...FOCAL_COVER_ROLE_IDS],
+      recommendedPlayerId: rec?.playerId ?? null,
+      recommendedPlayerName: rec?.playerName ?? null,
+      recommendedRoleId: rec?.roleId ?? null,
+    });
+  }
+
+  const fit = evaluateTacticFormationRoleFit({
+    starters: xi,
+    formation: oppFormation,
+    tactic: oppTactic,
+    playerTactics: plan.config,
+    roleFamiliarity: plan.roleFamiliarity,
+  });
+
+  return {
+    items,
+    counteredCount: items.filter((i) => i.status === 'countered').length,
+    exposedCount: items.filter((i) => i.status === 'unanswered' || i.status === 'reverse').length,
+    proficiencyPct: plan.proficiencyPct,
+    tacticFitTone: fit.tone,
+    tacticFitLine: fit.summaryLine,
+  };
 }

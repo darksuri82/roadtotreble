@@ -21,6 +21,7 @@ import type { Player, PlayerAttributes, Position } from '../types/player';
 import { appendFormerClubOnTransfer } from '../data/formerClubs';
 import { getPlayerAttributes } from './attributeEngine';
 import { stripAwakeningForOtherClub } from './awakeningEngine';
+import { appendPlayerGrowthLog, buildPlayerGrowthDiffEntry } from './growthLogEngine';
 import { ACTIVE_PLAYERS, pickReplacementForAiClub } from './dataLoader';
 import { reoptimizeAiClubRoster } from './lineupOptimizer';
 import { computePlayerMarketValueM } from './transferEngine';
@@ -899,7 +900,17 @@ export function runOffseasonWorldEvolution(params: {
       userRetirements.push(change);
       return null;
     }
-    return updatedPlayer;
+    // v12.43.0: 성장 기록 — 오프시즌 OVR 상승만 기록 (하락·유지는 생략)
+    const offLog = buildPlayerGrowthDiffEntry({
+      id: `gl-off-s${params.seasonNumberCompleted}-${p.id}`,
+      before: p,
+      after: updatedPlayer,
+      season: params.seasonNumberCompleted,
+      round: 0,
+      phase: 'offseason',
+      source: 'offseason',
+    });
+    return offLog ? appendPlayerGrowthLog(updatedPlayer, [offLog]) : updatedPlayer;
   };
 
   const nextUserStarters = params.userStarters.map(evolveUserSlot);

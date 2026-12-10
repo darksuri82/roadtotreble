@@ -262,9 +262,11 @@ describe('v12.41.0 manager side profile · fake club synergy · GK roles · diff
   });
 
   it('4. difficulty: opposing role plans, 4-match focal read and ace mark scale with the opposing manager', () => {
-    expect(getAiRoleImpactScale(70)).toBe(0.05);
-    expect(getAiRoleImpactScale(92)).toBe(0.1);
-    expect(getAiRoleImpactScale(83)).toBeGreaterThan(0.05);
+    // v12.43.0: opposing role impact 0.05~0.10 → 0.10~0.24 (curved toward elite managers)
+    expect(getAiRoleImpactScale(70)).toBe(0.1);
+    expect(getAiRoleImpactScale(92)).toBe(0.24);
+    expect(getAiRoleImpactScale(83)).toBeGreaterThan(0.1);
+    expect(getAiRoleImpactScale(83)).toBeLessThan(0.17);
 
     const history = (n: number) =>
       Array.from({ length: n }, () => ({ focalPointPlayerId: 'ace' })) as unknown as Parameters<
@@ -395,7 +397,7 @@ describe('v12.41.0 manager side profile · fake club synergy · GK roles · diff
       expect(src).toContain('스위퍼 키퍼');
       expect(src).toContain('FOCAL_STREAK_READ_THRESHOLD');
     }
-    // v12.42.1 is current; v12.41.0 stays in the full patch notes
-    expect(CURRENT_APP_VERSION).toBe('v12.42.1');
+    // v12.43.0 is current; v12.41.0 stays in the full patch notes
+    expect(CURRENT_APP_VERSION).toBe('v12.43.0');
   });
 });

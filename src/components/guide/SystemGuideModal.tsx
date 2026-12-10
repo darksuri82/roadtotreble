@@ -675,7 +675,7 @@ export function SystemGuideContent({
                 </div>
                 <div className="text-slate-400">
                   유망주(21↓)·전성기 도약(22~26세)·늦게 핀 꽃(27~29세 OVR 84↓, 만개 폼 가속)의 역할 핵심 세부능력치가 성장합니다(시즌 +3·단일 +2·통산 +6·비유스 OVR 시즌 +1 상한, OVR 88+/30세+/클래식 제외).{' '}
-                  <strong className="text-amber-200">10G+ · 품질 숙련 12.0(유망주 10.0, 6.3↓ -0.5) · 평균 7.10+ · 역할군 임팩트</strong>를 모두 통과해야 스타일 1개(최대 3개 미만)가 해금됩니다.
+                  <strong className="text-amber-200">11G+ · 품질 숙련 13.5(유망주 11.25, 6.3↓ -0.5) · 평균 7.10+ · 역할군 임팩트</strong>를 모두 통과해야 스타일 1개(최대 3개 미만)가 해금됩니다.
                 </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5 space-y-1">
@@ -694,6 +694,11 @@ export function SystemGuideContent({
                 <div className="text-slate-400">
                   상대 감독도 선발에 개별 역할·중심축을 운용합니다. <strong className="text-emerald-300">상성 우위</strong> 역할(커버링 CB ▶ 배후 침투 ST, 홀딩 앵커 ▶ 프리롤 10번, 스위퍼 키퍼 ▶ 배후 침투 ST 등)로 맞서면 경기 후 <strong className="text-slate-200">전술 승부처</strong>에 카운터 적중으로 기록됩니다. 같은 중심축을{' '}
                   <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 쓰면 OVR {FOCAL_STREAK_READ_MIN_OVR}+ 감독이 동선을 읽어 중심축 효과가 35~65% 줄고, OVR {AI_ACE_MARK_MIN_OVR}+ 감독은 중심축을 전담 마크합니다(중심축 득점 지분 ↓ · 2옵션 기회 ↑).
+                </div>
+                <div className="text-slate-400">
+                  매치 프리뷰 <strong className="text-slate-200">선수 전술 · 대면 매치업</strong>의 <strong className="text-sky-300">[상대 선수별 역할]</strong> 탭은 상대 감독이 경기에서 실제로 쓰는 역할(GK 포함 최대 3)과 중심축을 선수별로 보여 줍니다.{' '}
+                  우리 역할이 이미 상성 우위면 <strong className="text-emerald-300">✓ 카운터 대응 중</strong>, 비어 있으면 <strong className="text-amber-300">⚠ 주의</strong>와 추천 카운터가 표시되고 <strong className="text-white">[카운터 설정]</strong>으로 추천 선수의 역할 선택 창을 바로 엽니다.
+                  상대 감독의 역할 효과는 감독 OVR에 따라 0.10~0.24입니다. 1대1 블라인드 편집 중에는 숨겨집니다.
                 </div>
               </div>
             </div>
@@ -1007,10 +1012,11 @@ export function SystemGuideContent({
             <div className="rounded-md bg-canvas px-3 py-2 text-[10.5px] text-slate-300 space-y-1.5">
               <div>
                 <strong className="text-teal-300">전용 훈련장 · 집중 육성 (최대 2명 · OVR 89 이하 현역):</strong>{' '}
-                리그 <strong className="text-white">[스쿼드/전술]</strong> · UCL <strong className="text-white">[스쿼드]</strong> · 스토리 모드 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장 ↔ 아카데미]</strong> 탭을 전환해
+                리그 <strong className="text-white">[스쿼드/전술]</strong> · UCL <strong className="text-white">[스쿼드]</strong> · 스토리 모드 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장 ↔ 아카데미 ↔ 성장 기록]</strong> 탭을 전환해
                 좌측 포메이션·시너지선을 실시간으로 보며 최대 2명을 훈련장에 보내고, 성골 유스 아카데미를 상시 관리할 수 있습니다.
-                주포지션 선발 기준으로 <strong className="text-emerald-200">3박자 풀충족 시 일반 약 22~28경기 · 성골 유스 약 16~21경기</strong>,{' '}
-                <strong className="text-sky-200">2박자 충족 시 일반 약 48~65경기 · 성골 유스 약 34~45경기</strong>(3박자 대비 2배+ 느림) 내외에서{' '}
+                <strong className="text-sky-300">[성장 기록]</strong>은 역할 실전 스탯 상승 · 스타일 해금 · 포텐 각성 · 유스/오프시즌 성장을 선수별 최근 40건까지 시간순으로 모아 보여 주며(전체 · 능력치 성장 · 스타일 해금 · 포텐 각성), 선수 상세 창의 [성장 기록]에서도 볼 수 있습니다.
+                주포지션 선발 기준으로 <strong className="text-emerald-200">3박자 풀충족 시 일반 약 26~33경기 · 성골 유스 약 20~26경기</strong>,{' '}
+                <strong className="text-sky-200">2박자 충족 시 일반 약 56~76경기 · 성골 유스 약 40~55경기</strong>(3박자 대비 2배+ 느림) 내외에서{' '}
                 <strong className="text-violet-300">⚡ 잠재력 꿈틀(100%)</strong> 전조를 거쳐 각성에 도달합니다. (1박자 이하는 120~150경기+ 극미량 · 95% 대기, 85~89 고OVR은 난육성)
               </div>
               <div>
@@ -1396,7 +1402,7 @@ export function SystemGuideContent({
                   <div className="text-slate-300">
                     시즌 1 개막부터 현 감독 철학 궁합(약 70% · 1~2명+ 확정), 자연 멀티 포지션(약 75% · 2명+ 확정), <strong className="text-sky-200">우리 스쿼드 다수 국적 연동(1~2명)</strong>을 갖춘 17~19세 <strong className="text-white">OVR 74~80</strong> 성골 유스 3명이 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(일반 원석 74~77 · 1군 유망주 76~78 · <strong className="text-amber-300">희귀 초신성 77~80, 기수당 24% 최대 1명 · 극희귀 최대 95 세대급 천재 포함</strong> · 유일 GK 방출 금지).
                     실제 잠재력 수치는 비공개이며 <strong className="text-sky-200">별점(2.5~5.0)·추정 구간·신뢰도</strong> 스카우트 리포트로 표시됩니다(약 20% 과대/과소 착시 포함 · 1군 실전 <strong className="text-white">0~4G 낮음 → 5~11G 보통 → 12G+ 높음</strong>으로 수렴 · 정점 도달 시 안내 배지 전환).
-                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30%(3박자 약 16~21경기) · 유지비/재계약 면제(OVR 84↓ 무료 · 85+ 성골 50% 우대)</strong> · 구단 시너지급 <strong className="text-slate-100">성골 유대(플래티넘 백금선)</strong> · <strong className="text-emerald-200">실전 출전 확정 성장(5.5 EXP마다 OVR +1, 시즌 최대 +4, 잠재력 상한 준수)</strong>을 지원하며, <strong className="text-rose-300">영구 각성 상승분은 잠재력 한계치에서 제외(한계 돌파)</strong>되어 각성 후에도 본래 잠재력만큼 추가 성장합니다.
+                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30%(3박자 약 20~26경기) · 유지비/재계약 면제(OVR 84↓ 무료 · 85+ 성골 50% 우대)</strong> · 구단 시너지급 <strong className="text-slate-100">성골 유대(플래티넘 백금선)</strong> · <strong className="text-emerald-200">실전 출전 확정 성장(6.5 EXP마다 OVR +1, 시즌 최대 +4, 잠재력 상한 준수)</strong>을 지원하며, <strong className="text-rose-300">영구 각성 상승분은 잠재력 한계치에서 제외(한계 돌파)</strong>되어 각성 후에도 본래 잠재력만큼 추가 성장합니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">

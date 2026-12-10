@@ -5,6 +5,45 @@
 
 ---
 
+## v12.43.0 — 📈 성장 기록(`growthLogEngine.ts` · `SquadGrowthHistoryTab.tsx`) · 매치 프리뷰 상대 선수별 역할(`buildOpponentRoleScoutReport` · `OpponentRoleScoutPanel.tsx`) · 전체 육성 속도 약 15~22% 감속(성골 유스 +30% 비율 유지) · 상대 감독 역할 효과·조직력 소폭 강화
+
+> 롤백: 로컬 백업 브랜치 `backup-before-v1243` (`d064454`, `v12.42.1`) · 보존: v12.42.0~v12.42.1 2D 피치 로직(FIFA 오프사이드 · VAR · 타이밍 침투 · 사람다운 오프사이드 · 능동형 GK · 월드 `1600×780` · 볼 핸들링 30종) 무변경 · 스토리 공명 속도 · ⚡꿈틀 점화 확률 · 각성 OVR 보상 · 성골 유스 `×1.30` 가속 · 유스 시즌 상한 `+4` · 기존 세이브 100% 호환(`Player.growthLog`는 선택 필드)
+
+- **1. 성장 기록 데이터 (`types/player.ts`, `growthLogEngine.ts` 신설, `data/roleUnlockPlaystyles.ts` 신설)**: `PlayerGrowthLogEntry` + 선택 필드 `Player.growthLog`(선수당 최근 `GROWTH_LOG_MAX_ENTRIES 40`건, 내 구단만). 종류 4개 `role_stat` · `playstyle_unlock` · `awakening` · `youth_or_season`(출처 `youth_match` · `academy` · `offseason`, 시점 `in_season` · `midseason` · `offseason`). id는 사건마다 고정(`gl-rs-s{시즌}-{대회}-r{라운드}-{선수}-{스탯}-{값}`, `gl-ps-{선수}-{스타일}`, `gl-awk-{선수}`, `gl-ymg-…`, `gl-acad-mid-…`, `gl-acad-off-…`, `gl-off-…`) → `mergeGrowthLogs`가 id로 합치고 시간순(`getGrowthEntrySortKey` = 시즌×100000 + 오프시즌 90000 | 통산 경기 순번×10 + 종류)으로 정렬해 40건 유지. `ROLE_UNLOCK_PLAYSTYLE_MAP`은 기록 엔진과 공유하려고 `data/roleUnlockPlaystyles.ts`로 옮기고 `roleDevelopmentEngine.ts`에서 다시 내보냄.
+- **2. 기록 지점 (`roleDevelopmentEngine.ts`, `youthAcademyEngine.ts`, `dynastyAgingEngine.ts`, `awakeningEngine.ts`, `GameContext.tsx`)**: 역할 실전 스탯 +1 · 스타일 해금(`computePostMatchRoleGrowth`에 `seasonNumber` · `matchIndex`), 유스 실전 OVR 상승(`evaluateHomegrownYouthMatchExp`), 전반기 · 오프시즌 아카데미 성장, 오프시즌 내 구단 성장(`evolveUserSlot`), 각성(`applyAwakenedPlayersToSlots` · 불러오기 `applyOrPreserveAwakening`에서 `stampAwakeningGrowthLog`, `PlayerAwakeningRecord.matchIndex` 추가). `youthMatchUpdatedById` · `roleDevUpdatedById` 패치 맵이 `growthLog`를 함께 실어 선발/벤치 재적용 때 기록을 합침(`growthLogCovers`). `hydratePlayerFromCatalog`는 시즌 2+ 보존 필드에 `growthLog` 포함.
+- **3. 이전 세이브 복원 (`resolvePlayerGrowthLog`)**: 선수를 바꾸지 않고 읽을 때만 채움 — 각성 기록, 시즌의 `youthMatchGrowthEvents` · `academyGrowthEvents`, `roleDev.seasonStatGainsByKey`(이번 시즌 스탯별) + 나머지 통산 상승 묶음(`gainCount`), 해금 스타일(`masteryByRole`로 역할 · 평균 평점 추정). 복원분은 `legacy` 표시, 새 기록 배지 수에서 제외.
+- **4. [성장 기록] 탭 (`SquadGrowthHistoryTab.tsx` 신설, `SquadManagerModal.tsx`, `UclDashboard.tsx`, `PlayerDetailModal.tsx`)**: 리그 · UCL 스쿼드 오른쪽 패널 탭 `[선수 전술 · 훈련장 · 아카데미 · 성장 기록 · 목록/기록]`(360px 한 줄 가로 스크롤), 마지막으로 연 뒤 새 기록 수 배지(`localStorage` `rtt-growth-log-seen:{구단}`, 탭을 누를 때만 갱신). 상단 3칸 `누적 스탯 성장 (+N)` · `해금 스타일 (N개)` · `포텐 각성 (N명)`, 보기 4개 `전체 | 능력치 성장 | 스타일 해금 | 포텐 각성`(타임라인 · OVR 초기→현재 · 스탯 칩 · 역할 진척 `시즌 n/3 · 통산 n/6` · 3관문 진행 · 크림슨 각성 카드와 상위 4개 능력치 막대 · ⚡꿈틀/집중 육성 진행). 선수 상세 창 `[선수 정보] ↔ [성장 기록]` 하위 탭(`PlayerGrowthDetailPanel`).
+- **5. 상대 선수별 역할 (`aiPlayerTacticsEngine.ts` `buildOpponentRoleScoutReport`, `OpponentRoleScoutPanel.tsx` 신설, `MatchDayTacticsRoom.tsx`)**: 선수 전술 · 대면 매치업 아래 2탭 `내 팀 전술 · 매치업` ↔ `상대 선수별 역할`. 경기에서 실제로 쓰는 `buildAiPlayerTacticsConfig` 계획을 읽어 역할(GK 포함 최대 3) · 중심축 카드마다 상태(`countered` · `reverse` · `unanswered` · `neutral`) · 핵심 능력치 2~3개 · 적합도 등급 · `✓ 카운터 대응 중`/`⚠ 주의 · 추천 카운터` 표시. 추천 선수는 적합도 `60+`(다른 역할이 있으면 `−12`), 중심축 대응은 `ball_winner_anchor` · `covering_stopper`. [카운터 설정] → 역할 설정 + 해당 선수 역할 선택 창. 블라인드 편집(`blindOpponentStatus`) · 분리 화면(`isolateFromGameContext`)에서는 숨김.
+- **6. 육성 속도 (전체 감속 · 성골 유스 비율 유지)**:
+
+  | 항목 | v12.42.1 | v12.43.0 |
+  |---|---|---|
+  | 집중 육성 3박자 배수 (`FOCUSED_DEV_FULL_RESONANCE_TIER_MULT`) | 1.18 | 0.98 |
+  | 집중 육성 2박자 배수 | 0.50~0.54 | 0.43~0.47 |
+  | 성골 유스 집중 육성 가속 (`HOMEGROWN_FOCUSED_DEV_ACCEL_MULT`) | ×1.30 | ×1.30 (유지) |
+  | 3박자 각성 — 일반 / 성골 유스 | 약 22~28 / 16~21경기 | 약 26~33 / 20~26경기 (측정 30.1~30.8 / 23.0~24.7) |
+  | 2박자 각성 — 일반 / 성골 유스 | 약 48~65 / 34~45경기 | 약 56~76 / 40~55경기 (측정 60.6~66.1 / 50.5) |
+  | 역할 스탯 +1 진척 (`ROLE_DEV_PROGRESS_THRESHOLD`) | 4.5 | 5.5 |
+  | 스타일 해금 출전 · 품질(유망주) | 10경기 · 12.0(10.0) | 11경기 · 13.5(11.25, 비율 유지) |
+  | 성골 유스 실전 OVR +1 EXP · 시즌 상한 | 5.5 · +4 | 6.5 · +4 (유지) |
+
+  스토리 공명 속도, ⚡꿈틀 점화 확률, 각성 OVR 보상은 그대로. 초안에서 성골 유스 가속을 `×1.22`, 시즌 상한을 `+3`으로 함께 낮췄다가 "전체를 느리게 하되 유스가 더 빠른 비율은 그대로" 요청에 따라 되돌림.
+- **7. 상대 감독 전술 · 시너지 (`aiPlayerTacticsEngine.ts`, `matchEngine.ts`, `unifiedTacticsEngine.ts`)**: 역할 효과 `getAiRoleImpactScale` `0.05~0.10 → 0.10~0.24`(곡선 `1.3`, 74 이하 `0.10` · 92 `0.24`), 케미 조직 보너스 가중치 `AI_CHEM_ORG_BONUS_WEIGHT 0.26 → 0.34`, 조직력 상향 `resolveAiOrganizationSynergyLift`(상위권 비례 `+0.10~+0.55`, 케미 70~95에 따라 60~100%), 감독 특성 발현 `resolveAiManagerTraitScale` `0.42~0.89`(OVR 74 → 93, 볼록 곡선), 하프타임 폭 `resolveAiHalftimeSwingMult` `1.18(+0.12) → 1.22(+0.06@84 · +0.14@88)`, OVR 82+ 감독은 지고 있거나 점유 `44%` 미만 · xG `0.25` 이상 열세면 하프타임 수정 확률 최대 `+12%`(`resolveAiHalftimeReadBonus`). 역대 강팀(`hist-`)은 중복 상향 없음.
+- **8. 20시즌 측정 (5대 리그 기본 운영, OVR 90 / 85 / 79 — 순위 · 승점 · 우승률)**:
+
+  | 리그 | v12.42.1 | v12.43.0 |
+  |---|---|---|
+  | EPL | 1.95위 · 81.5 · 35% / 4.7 · 65.7 · 0% / 14.05 · 43.9 | 2.2위 · 80.1 · 35% / 5.45 · 65.3 · 5% / 15.2 · 40.9 |
+  | 라리가 | 1.9 · 95.7 · 35% / 3.5 · 82.2 · 5% / 6.7 · 60.1 | 2.65 · 93.4 · 20% / 3.65 · 80.7 · 0% / 6.25 · 60.8 |
+  | 세리에 A | 1.15 · 95.3 · 90% / 2.25 · 82.5 · 15% / 8.35 · 57.5 | 1.35 · 91.9 · 65% / 2.9 · 78.6 · 10% / 8.8 · 54.6 |
+  | 분데스리가 | 1.1 · 88 · 90% / 1.75 · 75.8 · 35% / 5.25 · 56.1 | 1.25 · 86.2 · 75% / 2.2 · 74.9 · 0% / 5.55 · 56 |
+  | 리그 1 | 1.8 · 89 · 20% / 2 · 79.8 · 0% / 3.7 · 62.4 | 1.75 · 88.6 · 25% / 2 · 79.3 · 5% / 4.85 · 58.7 |
+
+  EPL 같은 조건 60시즌 × 3회 평균: OVR 90 `1.78위 · 83.0점 · 우승 55% → 2.23위 · 81.3점 · 42%`, 85 `5.05 · 65.9 → 5.59 · 64.2`, 79 `13.92 · 43.7 → 14.29 · 42.6`. 시너지 완성 84 vs 89(400경기) 승 `33.8% → 31.8%` · 무패 `57.5% → 55.0%`. 20시즌 단일 측정은 리그·시드에 따라 ±0.3~0.6위 흔들림.
+- **9. 테스트 · 문서**: `v1243GrowthLogOppRoleTabAndBalance.test.ts` 신설(12건: 역할 성장 기록 · 유스 실전 기록 · 병합/40건 상한 · 이전 세이브 복원 · 탭/상세 렌더 · 상대 역할 상태 전환과 역상성 · 패널 렌더와 블라인드/분리 숨김 · 속도 상수와 성골 유스 +30% 비율 · 상대 강화 곡선 · EPL 20시즌 점검 · 릴리스 가드레일). 기준값 갱신: `awakeningBalanceTuning` #2 · `coreBalanceOverhaul`(각성 경기 수 · 유스 EXP `6.5`) · `balanceVerification`(밴드 · 목표 문구) · `feedbackPatchA` #4(6.5 EXP 단계) · `tacticsResonanceAndRoleGrowth`(10경기 · 품질 13.8 픽스처) · `v40AttributeEngine`(장거리 비율 `≥ 0.017`) · `v1241` #4(역할 효과 `0.1~0.24`) · 버전 고정 `v1241` #7 · `v1242` #17 · `v12421` #11. `CURRENT_APP_VERSION v12.43.0` · What's New `v12.40.0 ~ v12.43.0`(v12.39.0 탭 삭제) · 가이드북(역할 상성 카드 · 훈련장 탭 순서 · 육성 수치) · 입문 튜토리얼 4·5단계(상대 역할 미니 카드 · 성장 기록 미리보기) · 훈련장/아카데미/시즌 킥오프/전반기 리뷰의 육성 수치 문구.
+
+---
+
 ## v12.42.1 — 타이밍 침투(`stepTimedRun`) · 마지막으로 본 그림으로 주는 패서(`resolvePasserScanLagSec`) · 라인 착각과 패스 직전 오프사이드 트랩 · 규칙 11 경합 오프사이드(`OFFSIDE_CHALLENGE_RADIUS`) · 팀과 선수 스타일에 따라 달라지는 깃발
 
 > 롤백: 태그 `stable-before-v12421` (`f4eb745`, `v12.42.0`) · 보존: VAR은 결승 지역 박빙만(`≤ 0.018` · 깊이 `≥ 0.72` · `35초`), 나머지는 즉시 간접 프리킥 · 확정 스코어 동기화 · `1x:2x:4x` 결정성 · `v1143Pitch2dGoalSync` · 난수는 `nextSimRng`만(새 타이밍·착각은 모두 `hashUnit` 결정적 계산) · `speedBoost ≤ 1.32` · 8종 스킬 본체 · 내 팀 링/▼/스포트라이트 · 14종 역할 · `isFocalPoint`/`resolveDisplayPhaseLabel`

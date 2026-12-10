@@ -297,7 +297,7 @@ describe('Core Balance Overhaul (v12.12.0) — 3-Pillar Regression Suite', () =>
       const pairs = [pairSynOvr, pairSynMgr, pairOvrMgr3, pairOvrMgr2];
       expect(Math.max(...pairs) / Math.min(...pairs)).toBeLessThanOrEqual(1.25);
 
-      // Homegrown youth keeps ~+30% faster pace than normal
+      // Homegrown youth keeps ~+30% faster pace than normal (ratio unchanged in v12.43.0)
       expect(full3Youth).toBeGreaterThan(full3Normal * 1.25);
       expect(full3Youth).toBeLessThan(full3Normal * 1.38);
 
@@ -306,7 +306,7 @@ describe('Core Balance Overhaul (v12.12.0) — 3-Pillar Regression Suite', () =>
       expect(single1Youth).toBeLessThan(1.2);
     });
 
-    it('hits target match counts: 3/3 Normal ~22-28G, 3/3 Youth ~16-21G (no <12G pop), 2/3 Normal ~48-65G, 2/3 Youth ~34-45G, 1/3 <50% after 38G', () => {
+    it('hits target match counts (v12.43.0): 3/3 Normal ~26-33G, 3/3 Youth ~20-26G (no <14G pop), 2/3 Normal ~56-76G, 2/3 Youth ~40-55G, 1/3 <50% after 38G', () => {
       const seeds = [101, 202, 303, 404, 505, 606, 707, 808, 909, 1010];
       const avg = (arr: number[]) => arr.reduce((a, b) => a + b, 0) / arr.length;
 
@@ -343,7 +343,7 @@ describe('Core Balance Overhaul (v12.12.0) — 3-Pillar Regression Suite', () =>
           synLines: 4,
           managerTraitId: 'catenaccio',
           seed,
-          maxMatches: 75,
+          maxMatches: 90,
         }),
       );
       const normal1 = simulateAwakeningRun({
@@ -365,31 +365,30 @@ describe('Core Balance Overhaul (v12.12.0) — 3-Pillar Regression Suite', () =>
       const y3Awk = youth3.map((r) => r.awakeningMatch!).filter(Boolean);
       const n2Awk = normal2.map((r) => r.awakeningMatch!).filter(Boolean);
       const y2Awk = youth2.map((r) => r.awakeningMatch!).filter(Boolean);
-
       expect(n3Awk.length).toBe(seeds.length);
       expect(y3Awk.length).toBe(seeds.length);
       expect(n2Awk.length).toBe(seeds.length);
       expect(y2Awk.length).toBe(seeds.length);
 
-      // 3-of-3 Normal ~22-28G, never <16G
-      expect(avg(n3Awk)).toBeGreaterThanOrEqual(21);
-      expect(avg(n3Awk)).toBeLessThanOrEqual(30);
-      expect(Math.min(...n3Awk)).toBeGreaterThanOrEqual(16);
+      // 3-of-3 Normal ~26-33G, never <19G
+      expect(avg(n3Awk)).toBeGreaterThanOrEqual(25);
+      expect(avg(n3Awk)).toBeLessThanOrEqual(35);
+      expect(Math.min(...n3Awk)).toBeGreaterThanOrEqual(19);
 
-      // 3-of-3 Youth ~16-21G, faster than normal, never <12G
-      expect(avg(y3Awk)).toBeGreaterThanOrEqual(15);
-      expect(avg(y3Awk)).toBeLessThanOrEqual(23);
+      // 3-of-3 Youth ~20-26G (homegrown +30% kept), faster than normal, never <14G
+      expect(avg(y3Awk)).toBeGreaterThanOrEqual(18.5);
+      expect(avg(y3Awk)).toBeLessThanOrEqual(28);
       expect(avg(y3Awk)).toBeLessThan(avg(n3Awk));
-      expect(Math.min(...y3Awk)).toBeGreaterThanOrEqual(12);
+      expect(Math.min(...y3Awk)).toBeGreaterThanOrEqual(14);
 
-      // 2-of-3 Normal ~48-65G (>2x slower than 3-of-3)
-      expect(avg(n2Awk)).toBeGreaterThanOrEqual(46);
-      expect(avg(n2Awk)).toBeLessThanOrEqual(68);
+      // 2-of-3 Normal ~56-76G (>1.85x slower than 3-of-3)
+      expect(avg(n2Awk)).toBeGreaterThanOrEqual(54);
+      expect(avg(n2Awk)).toBeLessThanOrEqual(82);
       expect(avg(n2Awk) / avg(n3Awk)).toBeGreaterThanOrEqual(1.85);
 
-      // 2-of-3 Youth ~34-45G
-      expect(avg(y2Awk)).toBeGreaterThanOrEqual(33);
-      expect(avg(y2Awk)).toBeLessThanOrEqual(50);
+      // 2-of-3 Youth ~40-55G
+      expect(avg(y2Awk)).toBeGreaterThanOrEqual(38);
+      expect(avg(y2Awk)).toBeLessThanOrEqual(60);
       expect(avg(y2Awk)).toBeLessThan(avg(n2Awk));
 
       // 1-of-3 after 38 matches stays well below 50% progress and never triggers awakening
@@ -412,8 +411,8 @@ describe('Core Balance Overhaul (v12.12.0) — 3-Pillar Regression Suite', () =>
       expect(cond1.canReachPremonition).toBe(false);
     });
 
-    it('moderates youthMatchExp threshold (5.5) and season OVR gain cap (+4)', () => {
-      expect(YOUTH_MATCH_EXP_THRESHOLD).toBe(5.5);
+    it('moderates youthMatchExp threshold (v12.43.0: 6.5) and keeps season OVR gain cap (+4)', () => {
+      expect(YOUTH_MATCH_EXP_THRESHOLD).toBe(6.5);
       expect(YOUTH_MATCH_EXP_MAX_SEASON_OVR_GAIN).toBe(4);
     });
   });

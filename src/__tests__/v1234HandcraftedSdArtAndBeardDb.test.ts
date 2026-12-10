@@ -852,16 +852,17 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.42.1 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.42.1');
+  it('18. v12.34.0 stays in the notes (v12.43.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.43.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.42.1', 'v12.42.0', 'v12.41.0', 'v12.40.0', 'v12.39.0']) {
+    for (const v of ['v12.43.0', 'v12.42.1', 'v12.42.0', 'v12.41.0', 'v12.40.0']) {
       expect(whatsNewSrc).toContain(v);
     }
-    // v12.42.1: the v12.38.1 tab rolled off (only the latest five stay)
+    // v12.43.0: the v12.39.0 tab rolled off; v12.42.1: the v12.38.1 tab rolled off (only the latest five stay)
+    expect(whatsNewSrc).not.toContain('v12.39.0');
     expect(whatsNewSrc).not.toContain('v12.38.1');
     expect(whatsNewSrc).not.toContain('v12.38.0');
     expect(whatsNewSrc).not.toContain('v12.37.0');

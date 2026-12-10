@@ -399,7 +399,7 @@ function TacticsGuideModalInner({
                     </div>
                     <p className="text-slate-400 leading-relaxed">
                       유망주(21↓)·전성기 도약(22~26세)·늦게 핀 꽃(27~29세 OVR 84↓)이 역할을 맡아 뛰면 핵심 세부능력치가 성장합니다(시즌 +3·단일 +2·통산 +6·비유스 OVR 시즌 +1 상한, OVR 88+/30세+ 제외).{' '}
-                      <strong className="text-amber-200">10G+ · 품질 숙련 12.0(유망주 10.0) · 평균 7.10+ · 역할군 임팩트</strong> 3중 게이트 통과 시 역할 고유 플레이스타일 1개를 해금합니다.
+                      <strong className="text-amber-200">11G+ · 품질 숙련 13.5(유망주 11.25) · 평균 7.10+ · 역할군 임팩트</strong> 3중 게이트 통과 시 역할 고유 플레이스타일 1개를 해금합니다.
                     </p>
                   </div>
                   <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">

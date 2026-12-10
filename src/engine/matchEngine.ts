@@ -539,6 +539,42 @@ function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
 
+/** v12.43.0: weight on the opposing club's chemistry organization bonus (was 0.26) */
+export const AI_CHEM_ORG_BONUS_WEIGHT = 0.34;
+/** v12.43.0: opposing organization synergy lift floor / ceiling (by contender scale) */
+export const AI_ORG_SYNERGY_LIFT_MIN = 0.1;
+/** v12.43.0: convex rise so mid-table peers of a lower-half side stay restrained */
+export const AI_ORG_SYNERGY_LIFT_CURVE = 1.6;
+export const AI_ORG_SYNERGY_LIFT_MAX = 0.55;
+
+/**
+ * v12.43.0: a modest cohesion lift for non-human, non-historic clubs.
+ * `contenderScale` 0 (avg OVR ≤ 76.5) → 1 (avg OVR ≥ 85); cohesion scales 60%..100% by chemistry 70..95.
+ * Lower-mid ≈ +0.10~+0.20, upper-mid ≈ +0.25~+0.40, contenders ≈ +0.33~+0.55.
+ */
+export function resolveAiOrganizationSynergyLift(chemTotal: number, contenderScale: number): number {
+  const scale = clamp(contenderScale, 0, 1);
+  const cohesion = 0.6 + 0.4 * clamp((chemTotal - 70) / 25, 0, 1);
+  const lift =
+    (AI_ORG_SYNERGY_LIFT_MIN +
+      (AI_ORG_SYNERGY_LIFT_MAX - AI_ORG_SYNERGY_LIFT_MIN) * Math.pow(scale, AI_ORG_SYNERGY_LIFT_CURVE)) *
+    cohesion;
+  return Math.round(lift * 1000) / 1000;
+}
+
+/** v12.43.0: opposing manager trait expression 42%..89% (OVR 74 → 93) on a convex curve (was ×1.5 · 43%) */
+export function resolveAiManagerTraitScale(mgrOvr: number): number {
+  return 0.42 + Math.pow(clamp((mgrOvr - 74) / 19, 0, 1), 1.4) * 0.47;
+}
+
+/**
+ * v12.43.0: second-half swing on the opposing manager's tactical edge after a halftime adjustment.
+ * Was 1.18 (+0.12 at OVR 88+); now 1.22, +0.06 at OVR 84+, +0.14 at OVR 88+.
+ */
+export function resolveAiHalftimeSwingMult(mgrOvr: number): number {
+  return 1.22 + (mgrOvr >= 88 ? 0.14 : mgrOvr >= 84 ? 0.06 : 0);
+}
+
 const aiClubSynergyLiftCache = new Map<string, number>();
 const MAX_AI_SYNERGY_CACHE = 512;
 
@@ -1023,8 +1059,15 @@ function resolveMatchStrengths(params: {
       userContext?.competition === 'ucl' && clubBaseAvg >= 81
         ? 0.4
         : 0;
+    // v12.43.0: organized sides turn their cohesion into a little more real strength
+    // (top / upper-mid ≈ +0.25~+0.55, lower-mid ≈ +0.10~+0.20). `hist-` sides returned above.
+    const aiOrgSynergyLift = resolveAiOrganizationSynergyLift(chem.total, contenderScale);
     const totalAiLift =
-      cohesionSynLift + chemOrgBonus * 0.26 + mgrCoachingBonus + uclPrestigeBonus;
+      cohesionSynLift +
+      chemOrgBonus * AI_CHEM_ORG_BONUS_WEIGHT +
+      aiOrgSynergyLift +
+      mgrCoachingBonus +
+      uclPrestigeBonus;
 
     if (aiClubSynergyLiftCache.size >= MAX_AI_SYNERGY_CACHE) {
       aiClubSynergyLiftCache.clear();
@@ -1256,9 +1299,9 @@ function resolveMatchStrengths(params: {
       })
     : null;
 
-  // v12.41.0: opposing manager trait damping 42%..85% by manager OVR on a convex curve (was 24%..58% linear)
-  const computeAiTraitScale = (mgrOvr: number) =>
-    0.42 + Math.pow(clamp((mgrOvr - 74) / 19, 0, 1), 1.5) * 0.43;
+  // v12.41.0: opposing manager trait damping by manager OVR on a convex curve (was 24%..58% linear)
+  // v12.43.0: 42%..85% → 42%..89% with a slightly earlier rise so OVR 80+ benches show their philosophy
+  const computeAiTraitScale = resolveAiManagerTraitScale;
 
   const homeAiTraitMod =
     !homeIsHuman && homeManager && effectiveHomeRoster.length > 0
@@ -1383,13 +1426,13 @@ function resolveMatchStrengths(params: {
     (isSecondHalf && homeUserCtx?.halftimeAdjusted
       ? 1.25 * (homeHumanTraitMod?.halftimeTacticMultiplier ?? 1.0)
       : !homeIsHuman && isAwayUser && isSecondHalf && aiHalftimeAdjusted
-        ? 1.18 + ((homeManager?.ovr ?? 80) >= 88 ? 0.12 : 0)
+        ? resolveAiHalftimeSwingMult(homeManager?.ovr ?? 80)
         : 1.0) * homeMasteryMult;
   const awayHtSwingMult =
     (isSecondHalf && awayUserCtx?.halftimeAdjusted
       ? 1.25 * (awayHumanTraitMod?.halftimeTacticMultiplier ?? 1.0)
       : !awayIsHuman && isHomeUser && isSecondHalf && aiHalftimeAdjusted
-        ? 1.18 + ((awayManager?.ovr ?? 80) >= 88 ? 0.12 : 0)
+        ? resolveAiHalftimeSwingMult(awayManager?.ovr ?? 80)
         : 1.0) * awayMasteryMult;
 
   const homeAttTac = unifiedMatchup

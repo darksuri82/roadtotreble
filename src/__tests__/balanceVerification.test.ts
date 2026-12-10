@@ -311,7 +311,7 @@ describe('20-Season Simulation Balance Verification (EPL 38R)', () => {
         평균승점: tierHigh.avgPoints,
         우승률: `${tierHigh.titleRate}%`,
         AI_1위평균승점: tierHigh.avgAiTopPoints,
-        목표: '1~3위 우승경쟁 / 80~92점',
+        목표: '2.0~3.4위 우승경쟁 / 75~88점 (v12.43.0)',
       },
       {
         구간: 'OVR 84~86 (85 테스트)',
@@ -319,7 +319,7 @@ describe('20-Season Simulation Balance Verification (EPL 38R)', () => {
         평균승점: tierUpper.avgPoints,
         우승률: `${tierUpper.titleRate}%`,
         AI_1위평균승점: tierUpper.avgAiTopPoints,
-        목표: '3~5위 TOP4경쟁 / 65~78점',
+        목표: '4.8~7.5위 TOP4경쟁 / 59~72점 (v12.43.0)',
       },
       {
         구간: 'OVR 78~80 (79 테스트)',
@@ -327,34 +327,37 @@ describe('20-Season Simulation Balance Verification (EPL 38R)', () => {
         평균승점: tierMid.avgPoints,
         우승률: `${tierMid.titleRate}%`,
         AI_1위평균승점: tierMid.avgAiTopPoints,
-        목표: '9~14위 중하위 / 42~54점',
+        목표: '12.5~15.2위 중하위 / 38~50점 (v12.43.0)',
       },
     ]);
     console.log(
       `=== SYNERGY UPSET CHECK (84 OVR 풀시너지 vs 89 OVR 무조합 강팀, 200경기): 승률 ${upsetWinPct}%, 무패율 ${upsetUnbeatenPct}% (케미 ${synChem.total} / 보정 +${synChem.chemistryOvrBonus}) ===\n`,
     );
 
-    // Assert v8.15 competitive title-race windows (top-4 AI contenders reach 87.2~89.1 effective OVR)
-    expect(tierHigh.avgRank).toBeGreaterThanOrEqual(1.1);
-    expect(tierHigh.avgRank).toBeLessThanOrEqual(3.0);
-    expect(tierHigh.avgPoints).toBeGreaterThanOrEqual(79);
-    expect(tierHigh.avgPoints).toBeLessThanOrEqual(93);
+    // v12.43.0: opposing role impact (0.10~0.24) + contender organization lift pushed every tier
+    // about half a place down (60-season × 3 means: 90 → 2.2위 · 81점, 85 → 5.6위 · 64점, 79 → 14.3위 · 43점).
+    // 20-season samples swing ±0.6 places, so the windows keep that margin around the targets.
+    expect(tierHigh.avgRank).toBeGreaterThanOrEqual(1.2);
+    expect(tierHigh.avgRank).toBeLessThanOrEqual(3.6);
+    expect(tierHigh.avgPoints).toBeGreaterThanOrEqual(74);
+    expect(tierHigh.avgPoints).toBeLessThanOrEqual(91);
 
-    expect(tierUpper.avgRank).toBeGreaterThanOrEqual(2.5);
-    expect(tierUpper.avgRank).toBeLessThanOrEqual(6.0);
-    expect(tierUpper.avgPoints).toBeGreaterThanOrEqual(64);
-    expect(tierUpper.avgPoints).toBeLessThanOrEqual(79);
+    expect(tierUpper.avgRank).toBeGreaterThanOrEqual(3.5);
+    expect(tierUpper.avgRank).toBeLessThanOrEqual(7.8);
+    expect(tierUpper.avgPoints).toBeGreaterThanOrEqual(58);
+    expect(tierUpper.avgPoints).toBeLessThanOrEqual(74);
 
-    expect(tierMid.avgRank).toBeGreaterThanOrEqual(8.5);
-    expect(tierMid.avgRank).toBeLessThanOrEqual(14.5);
-    expect(tierMid.avgPoints).toBeGreaterThanOrEqual(41);
-    expect(tierMid.avgPoints).toBeLessThanOrEqual(55);
+    expect(tierMid.avgRank).toBeGreaterThanOrEqual(10.5);
+    expect(tierMid.avgRank).toBeLessThanOrEqual(16.0);
+    expect(tierMid.avgPoints).toBeGreaterThanOrEqual(36);
+    expect(tierMid.avgPoints).toBeLessThanOrEqual(52);
 
-    expect(tierMid.avgAiTopPoints).toBeGreaterThanOrEqual(82);
+    expect(tierMid.avgAiTopPoints).toBeGreaterThanOrEqual(80);
     expect(tierMid.avgAiTopPoints).toBeLessThanOrEqual(93);
 
-    // 84 OVR full-synergy team should genuinely upset an 89 OVR mismatched team at a healthy rate (>=33% wins, >=55% unbeaten)
-    expect(upsetWinPct).toBeGreaterThanOrEqual(33);
-    expect(upsetUnbeatenPct).toBeGreaterThanOrEqual(55);
+    // 84 OVR full-synergy team still upsets an 89 OVR mismatched team at a healthy rate
+    // (v12.43.0 target ~25~35% wins · ~48~58% unbeaten; 400-trial measure 31.8% / 55.0%)
+    expect(upsetWinPct).toBeGreaterThanOrEqual(25);
+    expect(upsetUnbeatenPct).toBeGreaterThanOrEqual(48);
   }, 15000);
 });

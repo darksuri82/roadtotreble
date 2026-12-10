@@ -36,6 +36,7 @@ import {
   stripAwakeningForOtherClub,
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
 } from '../engine/awakeningEngine';
+import { mergeGrowthLogs, stampAwakeningGrowthLog } from '../engine/growthLogEngine';
 import { computeGlobalSeasonAwards, computeSeasonAwards } from '../engine/awardsEngine';
 import {
   computeCashLegendChanceBonus,
@@ -789,6 +790,17 @@ function applyPlayerTransferToStatsEntry(params: {
   return nextMap;
 }
 
+/** v12.43.0: true when every growth-log entry in the patch is already on the player */
+function growthLogCovers(
+  own: Player['growthLog'],
+  patch: Player['growthLog'],
+): boolean {
+  if (!patch || patch.length === 0) return true;
+  if (!own || own.length === 0) return false;
+  const ids = new Set(own.map((e) => e.id));
+  return patch.every((e) => ids.has(e.id));
+}
+
 function applyAwakenedPlayersToSlots(
   slots: (Player | null)[],
   awakenedMap: Record<string, PlayerAwakeningRecord> | undefined,
@@ -800,7 +812,7 @@ function applyAwakenedPlayersToSlots(
     const rec = awakenedMap[p.id];
     if (!rec || p.awakening || p.awakeningSpent) return p;
     changed = true;
-    return applyAwakeningToPlayer(p, rec);
+    return stampAwakeningGrowthLog(applyAwakeningToPlayer(p, rec), rec.awakenedSeasonNumber ?? 1);
   });
   return changed ? next : slots;
 }
@@ -837,11 +849,13 @@ function applyYouthMatchGrowthToSlots(
       p.stamina === patch.stamina &&
       p.youthMatchExp === patch.youthMatchExp &&
       p.youthInSeasonOvrGain === patch.youthInSeasonOvrGain &&
-      sameScout
+      sameScout &&
+      growthLogCovers(p.growthLog, patch.growthLog)
     ) {
       return p;
     }
     changed = true;
+    const mergedLog = mergeGrowthLogs(p.growthLog, patch.growthLog);
     return {
       ...p,
       ovr: Math.max(p.ovr, patch.ovr),
@@ -853,6 +867,7 @@ function applyYouthMatchGrowthToSlots(
       youthMatchExp: patch.youthMatchExp,
       youthInSeasonOvrGain: patch.youthInSeasonOvrGain,
       ...(patch.youthScout ? { youthScout: patch.youthScout } : {}),
+      ...(mergedLog ? { growthLog: mergedLog } : {}),
     };
   });
   return changed ? next : slots;
@@ -880,11 +895,13 @@ function applyRoleDevUpdatesToSlots(
       p.ovr === patch.ovr &&
       p.att === patch.att &&
       p.mid === patch.mid &&
-      p.def === patch.def
+      p.def === patch.def &&
+      growthLogCovers(p.growthLog, patch.growthLog)
     ) {
       return p;
     }
     changed = true;
+    const mergedLog = mergeGrowthLogs(p.growthLog, patch.growthLog);
     return {
       ...p,
       ovr: Math.max(p.ovr, patch.ovr),
@@ -894,6 +911,7 @@ function applyRoleDevUpdatesToSlots(
       attrs: patch.attrs ? { ...patch.attrs } : p.attrs,
       playstyles: [...patch.playstyles],
       roleDev: patch.roleDev,
+      ...(mergedLog ? { growthLog: mergedLog } : {}),
     };
   });
   return changed ? next : slots;
@@ -1696,6 +1714,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     midSeasonRound:
       season.transferWindows?.[0] ?? Math.floor((season.totalRounds || 38) / 2),
     roleKeyStatsByPlayerId,
+    matchIndex: totalUserMatchesPlayed,
   });
   let youthMatchUpdatedById: SeasonState['youthMatchUpdatedById'];
   if (youthRes.changed) {
@@ -1711,6 +1730,7 @@ function applyPostUserMatchConditionAndEvents(params: {
         youthMatchExp: up.youthMatchExp,
         youthInSeasonOvrGain: up.youthInSeasonOvrGain,
         youthScout: up.youthScout,
+        ...(up.growthLog ? { growthLog: up.growthLog } : {}),
       };
     }
     youthMatchUpdatedById = map;
@@ -1743,6 +1763,8 @@ function applyPostUserMatchConditionAndEvents(params: {
     competition,
     opponentAvgOvr: oppAvgOvr,
     opponentRank: oppLeagueRank,
+    seasonNumber: season.seasonNumber ?? 1,
+    matchIndex: totalUserMatchesPlayed,
   });
 
   // Apply any high-pressure strain morale delta (-1) cleanly onto mergedConditions
@@ -1774,6 +1796,7 @@ function applyPostUserMatchConditionAndEvents(params: {
         attrs: up.attrs,
         playstyles: up.playstyles,
         roleDev: up.roleDev,
+        ...(up.growthLog ? { growthLog: up.growthLog } : {}),
       };
     }
     roleDevUpdatedById = rMap;
@@ -12802,7 +12825,8 @@ function hydratePlayerFromCatalog(
         player.isRetiringThisSeason === true ||
         player.awakeningSpent === true ||
         Boolean(player.awakening) ||
-        Boolean(player.formerClubs && player.formerClubs.length > 0);
+        Boolean(player.formerClubs && player.formerClubs.length > 0) ||
+        Boolean(player.growthLog && player.growthLog.length > 0);
       if (!hasDelta) return canonical;
       const combinedFormerBase =
         player.club !== canonical.club
@@ -12837,6 +12861,9 @@ function hydratePlayerFromCatalog(
         ...(player.awakening ? { awakening: player.awakening } : {}),
         ...(player.awakeningSpent ? { awakeningSpent: true } : {}),
         ...(player.attrs ? { attrs: player.attrs } : {}),
+        ...(player.growthLog && player.growthLog.length > 0
+          ? { growthLog: player.growthLog }
+          : {}),
       };
       return merged.attrs
         ? merged
@@ -14051,9 +14078,9 @@ export function loadSavedGameState(): GameState {
           // If dynasty evolution was preserved on a player that already had awakening baked in,
           // keep the evolved stats (e.g. post-awakening offseason growth) and only stamp `awakening`.
           if (preserveDynastyDeltas && target.awakening) {
-            return { ...target, awakening: rec };
+            return stampAwakeningGrowthLog({ ...target, awakening: rec }, loadSeasonNumber);
           }
-          return applyAwakeningToPlayer(target, rec);
+          return stampAwakeningGrowthLog(applyAwakeningToPlayer(target, rec), loadSeasonNumber);
         };
         if (!isAwakeningRecordFromSeason(rec, loadSeasonNumber)) {
           // Earlier-season awakening: keep the permanent boost, never list it as this season's.

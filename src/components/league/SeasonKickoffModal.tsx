@@ -503,13 +503,13 @@ export function SeasonKickoffModal({
                   <div className="rounded-md border border-line bg-panel p-2.5">
                     <div className="font-black text-emerald-300">① 즉시 적응 (0경기)</div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
-                      외부 영입 3경기 적응기 페널티가 완전 면제되며, 1군 실전 5.5 EXP마다 각성과 별개로 OVR +1이 확정 상승합니다(시즌 최대 +4).
+                      외부 영입 3경기 적응기 페널티가 완전 면제되며, 1군 실전 6.5 EXP마다 각성과 별개로 OVR +1이 확정 상승합니다(시즌 최대 +4).
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-panel p-2.5">
                     <div className="font-black text-sky-300">② 훈련 +30% · 빠른 포텐 각성</div>
                     <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
-                      훈련장 집중 육성 속도가 일반 대비 +30% 가속되어 3박자 충족 시 약 16~21경기(2박자 약 34~45경기) 만에 ⚡꿈틀 → 영구 각성에 도달합니다.
+                      훈련장 집중 육성 속도가 일반 대비 +30% 가속되어 3박자 충족 시 약 20~26경기(2박자 약 40~55경기) 만에 ⚡꿈틀 → 영구 각성에 도달합니다.
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-panel p-2.5">

@@ -71,6 +71,15 @@ export const MAX_FOCUSED_DEVELOPMENT_PLAYERS = 2;
 export const FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR = 84;
 export const FOCUSED_DEVELOPMENT_MAX_OVR = 89;
 export const PREMONITION_PROGRESS_THRESHOLD = 100;
+/**
+ * v12.43.0: 집중 육성 페이스 소폭 절제(~15% 감속) — 3박자 풀 공명 `1.18 → 0.98`
+ * (일반 약 26~33경기 · 성골 유스 약 20~26경기). 점화 확률·`+OVR` 보상 폭은 그대로.
+ */
+export const FOCUSED_DEV_FULL_RESONANCE_TIER_MULT = 0.98;
+/** v12.43.0: 2박자 균형 페어 기준 배율(`0.52 → 0.45`, ~14% 감속) — 페어 A·B 기본값 */
+export const FOCUSED_DEV_BALANCED_PAIR_TIER_MULT = 0.45;
+/** 성골 유스 집중 육성 가속 `×1.30` (화면 표기 "훈련 +30%") — v12.43.0 전체 감속 후에도 일반 대비 비율 유지 */
+export const HOMEGROWN_FOCUSED_DEV_ACCEL_MULT = 1.3;
 
 /**
  * Returns connected synergy line count for a slot. Falls back to `neighborBonus`
@@ -706,6 +715,7 @@ export function applyAwakeningToPlayer(
     ...(record.awakenedSeasonNumber !== undefined
       ? { awakenedSeasonNumber: record.awakenedSeasonNumber }
       : {}),
+    ...(record.matchIndex !== undefined ? { matchIndex: record.matchIndex } : {}),
     statDeltas:
       record.statDeltas && record.statDeltas.length > 0
         ? record.statDeltas
@@ -1155,9 +1165,9 @@ export function evaluatePostMatchAwakening(
       // - Three core conditions carry strictly symmetric weight:
       //   ① Synergy 4+ lines  ② OVR <= 84  ③ Manager Fit
       // - 3-of-3 Full Resonance unlocks a clear synergy multiplier (>2.2x faster than 2-of-3):
-      //   Normal ~22~28 matches | Homegrown Youth (+30%) ~16~21 matches (never <12G early pop)
+      //   v12.43.0: Normal ~26~33 matches | Homegrown Youth (+30%) ~20~26 matches (never <12G early pop)
       // - 2-of-3 Balanced Pairs (all 3 pairs tightly balanced, >2x slower than 3-of-3):
-      //   Normal ~48~65 matches | Homegrown Youth (+30%) ~34~45 matches
+      //   v12.43.0: Normal ~56~76 matches | Homegrown Youth (+30%) ~40~55 matches
       // - 1-of-3 or 0-of-3: Near-impossible trickle (~125~170+ matches; 38G stays well under 50%)
       // - Post-premonition ignition odds stay intact (no RNG nerf).
       let perfBase = mins >= 65 ? 1.8 : 0.75;
@@ -1213,7 +1223,7 @@ export function evaluatePostMatchAwakening(
         let tierMult: number;
         if (metCoreConditions === 3) {
           // 3-of-3 Full Resonance: clear synergy bonus (>2.2x vs 2-of-3)
-          tierMult = 1.18;
+          tierMult = FOCUSED_DEV_FULL_RESONANCE_TIER_MULT;
           if (synLines >= 8) tierMult *= 1.08;
           if (p.ovr <= 78) tierMult *= 1.05;
           else if (p.ovr <= 81) tierMult *= 1.02;
@@ -1223,23 +1233,23 @@ export function evaluatePostMatchAwakening(
             // Pair C: OVR <= 84 + Manager Fit (Synergy < 4)
             tierMult =
               synLines === 3
-                ? 0.54
+                ? 0.47
                 : synLines === 2
-                  ? 0.5
+                  ? 0.43
                   : synLines === 1
-                    ? 0.42
-                    : 0.36;
+                    ? 0.36
+                    : 0.31;
           } else if (!isUnderStandardOvr) {
             // Pair B: Synergy 4+ + Manager Fit (OVR 85..89)
             tierMult =
               p.ovr >= AWAKENING_SUPERSTAR_OVR_THRESHOLD
-                ? 0.22
+                ? 0.19
                 : p.ovr === 87
-                  ? 0.38
-                  : 0.52;
+                  ? 0.33
+                  : FOCUSED_DEV_BALANCED_PAIR_TIER_MULT;
           } else {
             // Pair A: Synergy 4+ + OVR <= 84 (Manager Mismatch)
-            tierMult = 0.52;
+            tierMult = FOCUSED_DEV_BALANCED_PAIR_TIER_MULT;
           }
           if (synLines >= 8) tierMult *= 1.06;
         } else if (metCoreConditions === 1) {
@@ -1259,8 +1269,9 @@ export function evaluatePostMatchAwakening(
         delta *= 1.15;
       }
       // Phase 2 Homegrown Youth Perk #2: +30% training & potential cultivation acceleration
+      // (v12.43.0: base pace slows for everyone, the homegrown +30% ratio stays)
       if (p.isHomegrownYouth || p.isYouthAcademy) {
-        delta *= 1.3;
+        delta *= HOMEGROWN_FOCUSED_DEV_ACCEL_MULT;
       }
       // v12.14.0 Guard #4: Conservative +8% (<= 10%) bonus ONLY when active role/focal starter delivers rating 7.4+
       if (roleActivePlayerIds?.has(p.id) && rating >= 7.4) {
@@ -1620,6 +1631,7 @@ export function evaluatePostMatchAwakening(
         round,
         competition,
         ...(seasonNumber !== undefined ? { awakenedSeasonNumber: seasonNumber } : {}),
+        matchIndex: matchPlayedNumber,
         statDeltas: [],
       };
       const awakenedPlayer = applyAwakeningToPlayer(player, draftRecord);

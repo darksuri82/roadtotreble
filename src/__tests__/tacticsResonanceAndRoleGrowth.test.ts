@@ -525,7 +525,8 @@ describe('2. Age-Open Role Growth, High-Pressure Risk/Return & Static DB Immutab
     let fam: RoleFamiliarityMap = {};
     const starterIds = new Set(squad.map((p) => p.id));
 
-    for (let r = 1; r <= 8; r += 1) {
+    // v12.43.0: role stat progress threshold 4.5 → 5.5 (~22% slower) — 8 → 10 strong starts for the same 2 gains
+    for (let r = 1; r <= 10; r += 1) {
       const res = computePostMatchRoleGrowth({
         starters: currentStarters,
         bench: [],
@@ -956,7 +957,7 @@ describe('4. Performance-Gated 3-Gate Playstyle Unlock & Legacy Save Compatibili
     }).starters;
     expect(slumpSquad[5]!.roleDev!.masteryByRole.regista!.qualityPoints).toBe(0.7);
 
-    // 3) Gate B block: >=10 matches, quality >=12, impact met, but avg < 7.10 -> blocked!
+    // 3) Gate B block: >=11 matches, quality >=13.5 (v12.43.0), impact met, but avg < 7.10 -> blocked!
     const gateBPlayer = makePlayer({
       id: 'gate-b',
       name: 'Gate B Test',
@@ -995,7 +996,7 @@ describe('4. Performance-Gated 3-Gate Playstyle Unlock & Legacy Save Compatibili
     expect(gateBCheck.gateCPassed).toBe(true);
     expect(gateBCheck.allGatesPassed).toBe(false);
 
-    // 4) Gate C block: >=10 matches, quality >=12, avg >=7.10, but attack impact unmet -> blocked!
+    // 4) Gate C block: >=11 matches, quality >=13.5 (v12.43.0), avg >=7.10, but attack impact unmet -> blocked!
     const gateCPlayer = makePlayer({
       id: 'gate-c',
       name: 'Gate C Test',
@@ -1016,7 +1017,7 @@ describe('4. Performance-Gated 3-Gate Playstyle Unlock & Legacy Save Compatibili
       masteryByRole: {
         inside_forward: {
           matches: 11,
-          qualityPoints: 13.2,
+          qualityPoints: 13.8,
           ratingSum: 11 * 7.25,
           goals: 2,
           assists: 2,
