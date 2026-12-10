@@ -599,8 +599,8 @@ describe('v12.42.0 ball handling', () => {
   }, 180_000);
 
   it('9. 30 actions / 216 frames: dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear are 6 real frames', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(30);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(39);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     for (const action of ['dribble_cut', 'sole_roll_turn', 'chest_trap', 'gk_sweep_clear'] as const) {
@@ -799,15 +799,15 @@ describe('v12.42.0 larger pitch and spacing', () => {
     for (const title of [VAR_CHECK_TITLE, VAR_VERDICT_TITLE_IFK, VAR_VERDICT_TITLE_NO_GOAL]) {
       expect(title).not.toMatch(/AI|봇|컴퓨터/);
     }
-    // v12.43.0 is current; v12.42.0 / v12.42.1 stay in the patch notes and the five-tab popup
-    expect(CURRENT_APP_VERSION).toBe('v12.43.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.43.0');
+    // v12.44.0 is current; v12.42.0 / v12.42.1 stay in the patch notes and the five-tab popup
+    expect(CURRENT_APP_VERSION).toBe('v12.44.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.44.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[2].version).toBe('v12.42.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[1]))).toBe(false);
+    expect(PATCH_NOTES[2].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[3].version).toBe('v12.42.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[2]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12430')");
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[3]))).toBe(false);
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12440')");
     expect(whatsNewSrc).toContain('version="v12.42.0"');
     expect(whatsNewSrc).toContain('version="v12.42.1"');
   });

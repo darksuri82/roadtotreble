@@ -154,6 +154,18 @@ const ACTION_TIMING: Readonly<
   sole_roll_turn: { loop: false, baseHz: 20.0, durationSec: 0.3 },
   chest_trap: { loop: false, baseHz: 17.6, durationSec: 0.34 },
   gk_sweep_clear: { loop: false, baseHz: 15.0, durationSec: 0.4 },
+  // v12.44 team play: one-touch lay-offs are quick (0.26..0.30s), the finishes a touch longer, the
+  // dummy plays through the sell and the spin away (0.42s)
+  backheel_pass: { loop: false, baseHz: 20.0, durationSec: 0.3 },
+  first_time_flick: { loop: false, baseHz: 20.0, durationSec: 0.3 },
+  dummy_leave: { loop: false, baseHz: 14.3, durationSec: 0.42 },
+  chip_dink: { loop: false, baseHz: 16.6, durationSec: 0.36 },
+  diving_tap_in: { loop: false, baseHz: 15.0, durationSec: 0.4 },
+  knockdown_header: { loop: false, baseHz: 15.4, durationSec: 0.39 },
+  // v12.44 high-speed gaits (distance-synced like sprint / dribble_run)
+  knock_on_sprint: { loop: true, baseHz: 15.6, durationSec: 0.51 },
+  dribble_sprint: { loop: true, baseHz: 14.8, durationSec: 0.54 },
+  chase_sprint: { loop: true, baseHz: 15.4, durationSec: 0.52 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -1227,6 +1239,16 @@ function defaultCreateStripCanvas(
 
 /** Cycles every player needs from the first second of a half: stand, jog, sprint (keepers: set stance). */
 export const PITCH_SPRITE_ESSENTIAL_ACTIONS: readonly PitchSpriteAction[] = ['idle', 'jog', 'sprint', 'gk_ready'];
+/**
+ * v12.44 gait loops baked in the background right after the essential cycles (never in the kick-off
+ * prewarm, so the first paint costs exactly what it did with 30 actions).
+ */
+export const PITCH_SPRITE_PRIORITY_GAITS: readonly PitchSpriteAction[] = [
+  'dribble_run',
+  'chase_sprint',
+  'dribble_sprint',
+  'knock_on_sprint',
+];
 
 function buildSpriteBakeOrder(isGk: boolean): Uint16Array {
   const order: number[] = [];
@@ -1241,6 +1263,14 @@ function buildSpriteBakeOrder(isGk: boolean): Uint16Array {
     if (action === 'gk_ready' && !isGk) continue;
     const spec = PITCH_SPRITE_ACTION_SPECS[action];
     for (let i = 0; i < spec.frameCount; i += 1) push(spec.startFrame + i);
+  }
+  // v12.44 the gait loops every outfielder runs in the first minutes come next in the background
+  // bake (dribble / knock-on / ball-glued / chase), before the one-shot bodies
+  if (!isGk) {
+    for (const action of PITCH_SPRITE_PRIORITY_GAITS) {
+      const spec = PITCH_SPRITE_ACTION_SPECS[action];
+      for (let i = 0; i < spec.frameCount; i += 1) push(spec.startFrame + i);
+    }
   }
   for (let f = 0; f < PITCH_SPRITE_FRAME_COUNT; f += 1) push(f);
   return Uint16Array.from(order);
@@ -1691,6 +1721,9 @@ export const PITCH_ACTION_SCREEN_LIFT: Readonly<Partial<Record<PitchSpriteAction
   volley_kick: [0, 1, 3, 4, 3, 1, 0, 0],
   celebrate: [0, 2, 5, 4, 1, 0, 3, 0],
   gk_dive: [0, 1, 3, 4, 4, 2, 0, 0],
+  // v12.44 the knock-down is a real leap; the diving tap-in only skims the turf (micro lift)
+  knockdown_header: [0, 2, 5, 4, 2, 0],
+  diving_tap_in: [0, 1, 2, 2, 0, 0],
 };
 
 const FRAME_SCREEN_LIFT = new Uint8Array(PITCH_SPRITE_FRAME_COUNT);
@@ -1755,6 +1788,52 @@ export const PITCH_ACTION_KEYFRAME_FX: Readonly<
   dribble_run: [
     { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
     { frame: 5, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+  ],
+  // v12.44 knock-on: hard plant dust on both landings, a streak once he is flying after it
+  knock_on_sprint: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
+    { frame: 5, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
+    { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 0.17 },
+  ],
+  // v12.44 ball-glued run at pace: lighter dust, a faint streak only on a real burst
+  dribble_sprint: [
+    { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+    { frame: 5, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+    { frame: 3, kind: 'speed_lines', count: 1, minSpeed: 0.185 },
+  ],
+  // v12.44 the chase: plain foot-plant dust (no arcade streaks)
+  chase_sprint: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+  ],
+  // v12.44 team play: a small pulse where the heel / instep meets the ball, dust under the dummy,
+  // turf spray under the stretching tap-in, impact rings on the chip and the knock-down
+  backheel_pass: [
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.5, ahead: -0.006, z: 0.1, turn: BEHIND, skipOnShot: true },
+    { frame: 3, kind: 'puff_cloud', count: 1, ahead: -0.005, sizeMult: 0.6 },
+  ],
+  first_time_flick: [
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.55, ahead: 0.007, z: 0.16, skipOnShot: true },
+    { frame: 3, kind: 'air_ring', z: 0.2, ahead: 0.008 },
+  ],
+  dummy_leave: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.003 },
+    { frame: 4, kind: 'dust_burst', count: 2, turn: BEHIND },
+  ],
+  chip_dink: [
+    { frame: 0, kind: 'dust_burst', count: 1, turn: BEHIND },
+    { frame: 2, kind: 'air_ring', z: 0.08, ahead: 0.007, skipOnShot: true },
+  ],
+  diving_tap_in: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.7, ahead: 0.01, z: 0.08, skipOnShot: true },
+    { frame: 4, kind: 'turf_spray', count: 3 },
+    { frame: 5, kind: 'puff_cloud', count: 2 },
+  ],
+  knockdown_header: [
+    { frame: 0, kind: 'dust_burst', count: 2 },
+    { frame: 3, kind: 'air_ring', atHead: true, ahead: 0.004, skipOnShot: true },
+    { frame: 5, kind: 'puff_cloud', count: 2 },
   ],
   // plant -> inside-foot sweep on the smear frame -> turf puff under the push-through
   pass_kick: [
@@ -1917,7 +1996,15 @@ export function resolveSkillBodyFrame(progress: number, frameCount = 8): number 
 }
 
 export function isDistanceSyncedLocomotion(action: PitchSpriteAction): boolean {
-  return action === 'jog' || action === 'sprint' || action === 'dribble_run' || action === 'jockey_defend';
+  return (
+    action === 'jog' ||
+    action === 'sprint' ||
+    action === 'dribble_run' ||
+    action === 'jockey_defend' ||
+    action === 'knock_on_sprint' ||
+    action === 'dribble_sprint' ||
+    action === 'chase_sprint'
+  );
 }
 
 function frameResult(
@@ -1997,9 +2084,11 @@ export function resolveAgentSpriteFrame(
   }
 
   const defaultSpeed =
-    action === 'sprint'
+    action === 'sprint' || action === 'knock_on_sprint' || action === 'chase_sprint'
       ? 0.18
-      : action === 'dribble_run'
+      : action === 'dribble_sprint'
+        ? 0.16
+        : action === 'dribble_run'
         ? 0.14
         : action === 'jog'
           ? 0.09
@@ -2012,7 +2101,7 @@ export function resolveAgentSpriteFrame(
       : defaultSpeed;
   const simTimerRate = computeAgentAnimTimerRate(action, moveSpeed);
   const speedScale =
-    action === 'sprint'
+    action === 'sprint' || action === 'knock_on_sprint' || action === 'dribble_sprint' || action === 'chase_sprint'
       ? 0.78 + Math.min(0.62, moveSpeed * 3.0)
       : action === 'dribble_run'
         ? 0.7 + Math.min(0.55, moveSpeed * 2.8)

@@ -354,8 +354,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -852,16 +852,17 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.43.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.43.0');
+  it('18. v12.34.0 stays in the notes (v12.44.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.44.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.43.0', 'v12.42.1', 'v12.42.0', 'v12.41.0', 'v12.40.0']) {
+    for (const v of ['v12.44.0', 'v12.43.0', 'v12.42.1', 'v12.42.0', 'v12.41.0']) {
       expect(whatsNewSrc).toContain(v);
     }
-    // v12.43.0: the v12.39.0 tab rolled off; v12.42.1: the v12.38.1 tab rolled off (only the latest five stay)
+    // v12.44.0: the v12.40.0 tab rolled off; v12.43.0: the v12.39.0 tab rolled off (only the latest five stay)
+    expect(whatsNewSrc).not.toContain('v12.40.0');
     expect(whatsNewSrc).not.toContain('v12.39.0');
     expect(whatsNewSrc).not.toContain('v12.38.1');
     expect(whatsNewSrc).not.toContain('v12.38.0');

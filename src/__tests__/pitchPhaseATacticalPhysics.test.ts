@@ -152,7 +152,7 @@ function buildTestSimState(params: {
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
   it('1. Catalog & 18-State Action / FX Contract Completeness', () => {
     // v12.38.0: 20 -> 25 actions (5 dedicated skill bodies: elastico / croqueta / cruyff / nutmeg / sombrero)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
     expect(SKILL_MOVE_IDS).toHaveLength(8);
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);

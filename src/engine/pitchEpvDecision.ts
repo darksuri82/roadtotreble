@@ -351,7 +351,8 @@ export function resolveRolePassLean(params: {
     case 'overlapping_wb':
     case 'touchline_winger': {
       const cutback = destDepth > 0.82 && central && fwd < 0.02;
-      if (flightType === 'cross' || cutback) lean += 0.008;
+      // v12.44: under wing play every full-back overlaps, so the specialist wing-back's delivery leans harder
+      if (flightType === 'cross' || cutback) lean += passerRole === 'overlapping_wb' ? 0.012 : 0.008;
       break;
     }
     case 'free_roam_10':

@@ -161,13 +161,13 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
   it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     // v12.38.0 spec lock: 64x64 cell (was 52x52), 25 actions (was 20), 186 frames (was 146)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
-    expect(PITCH_SPRITE_STRIP_W).toBe(13824);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
+    expect(PITCH_SPRITE_STRIP_W).toBe(17664);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
@@ -205,6 +205,15 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       sole_roll_turn: 6,
       chest_trap: 6,
       gk_sweep_clear: 6,
+      backheel_pass: 6,
+      first_time_flick: 6,
+      dummy_leave: 6,
+      chip_dink: 6,
+      diving_tap_in: 6,
+      knockdown_header: 6,
+      knock_on_sprint: 8,
+      dribble_sprint: 8,
+      chase_sprint: 8,
     };
 
     const seenIndices = new Set<number>();
@@ -236,7 +245,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           // One stable head view across the scan cycle (no head snap)
           expect(frame.headView).toBe(spec.frames[0].headView);
         }
-        if (action !== 'slide_tackle' && action !== 'gk_dive') {
+        if (action !== 'slide_tackle' && action !== 'gk_dive' && action !== 'diving_tap_in') {
           // v12.38.0: pixel bounds scaled by 64/52 (~1.23) from the 52px cell (|dx| 8, dy -6..14).
           // The two deliberately low v12.38 leans (duel_clash shoulder charge, skill_feint 2x-lean
           // drop) carry the head further forward: up to 12px.
@@ -291,7 +300,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
     );
     for (const f of PITCH_SPRITE_FRAMES) {
       if (f.airborne) {
-        expect(['header_jump', 'gk_dive', 'celebrate', 'volley_kick']).toContain(f.action);
+        // v12.44: + the diving tap-in and the knock-down header leap
+        expect(['header_jump', 'gk_dive', 'celebrate', 'volley_kick', 'diving_tap_in', 'knockdown_header']).toContain(f.action);
       }
     }
     const groundedFrames: number[] = [];
