@@ -42,6 +42,8 @@ export const EPV_SOFTMAX_OFFSET = 1.2;
 export const EPV_SHORT_SAFE_DIST = 0.2;
 export const EPV_SHORT_SAFE_LANE = 0.72;
 export const EPV_SHORT_SAFE_CLEARANCE = 0.5;
+/** v12.42: the ball side a switch leaves - the shifted block around the carrier (it holds 0.155 off the ball). */
+export const EPV_BALL_SIDE_BLOCK_RADIUS = 0.22;
 
 export function norm40to99(v: number): number {
   return clamp((v - 40) / 59, 0, 1);
@@ -140,7 +142,28 @@ export interface PassEpvParams {
   composureNorm: number;
   /** Transition (counter) window open for the passing side. */
   transition?: boolean;
+  /**
+   * v12.42 Law 11: the receiver stands in an offside position right now - the ball to him is flagged
+   * (a free kick to them). A high-IQ passer sees it; a low-IQ one partly misses the flag.
+   */
+  receiverOffside?: boolean;
+  /** v12.42 how far beyond the line he stands (pitch units): a tight one is hard to see from the ball. */
+  receiverOffsideExcess?: number;
+  /**
+   * v12.42.1 how far beyond the line he was on the passer's last look up (his scan lag ago): a runner
+   * who has gone early since then still looks onside to him.
+   */
+  receiverSeenOffsideExcess?: number;
 }
+
+/** v12.42 an offside up to this far (1.7 m) is tight: the passer often cannot see it. */
+export const OFFSIDE_TIGHT_EXCESS = 0.016;
+
+/** v12.42.1 a runner who looked onside on the passer's last look up: the flag is a surprise to him. */
+export const OFFSIDE_UNSEEN_READ = 0.03;
+
+/** v12.42 completion of a pass to an offside team-mate (it is whistled: possession is lost). */
+export const OFFSIDE_PASS_COMPLETION = 0.04;
 
 export interface PassEpvResult {
   /** True completion probability (time race + technique + first touch + pressure + legs). */
@@ -491,8 +514,11 @@ export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
     if (d < nearDefToDest) nearDefToDest = d;
   }
   const hospital = nearDefToDest < 0.05 ? (0.05 - nearDefToDest) * 0.55 : 0;
+  // v12.42 how hard a side goes forward on the turnover is its tactic (counter 0.94 ... possession 0.28)
   const momentum =
-    params.transition && (destX - carrier.x) * dir > 0.05 ? 0.012 + bypassed * 0.004 : 0;
+    params.transition && (destX - carrier.x) * dir > 0.05
+      ? (0.006 + params.atkDoctrine.counterSprintUrgency * 0.012) * (1 + bypassed * 0.33)
+      : 0;
   // Tactic weights act through what a side values next (not pattern bonuses)
   const d = params.atkDoctrine;
   const wide = Math.abs(destY - 0.5) > 0.28;
@@ -506,7 +532,10 @@ export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
   let defsNearBall = 0;
   let defsNearDest = 0;
   for (let i = 1; i < defenders.length; i += 1) {
-    if (Math.hypot(defenders[i].x - carrier.x, defenders[i].y - carrier.y) < 0.2) defsNearBall += 1;
+    // v12.42: the shifted block holds 16 m off the ball (ball-zone spacing), so the ball side reaches further
+    if (Math.hypot(defenders[i].x - carrier.x, defenders[i].y - carrier.y) < EPV_BALL_SIDE_BLOCK_RADIUS) {
+      defsNearBall += 1;
+    }
     if (Math.hypot(defenders[i].x - destX, defenders[i].y - destY) < 0.2) defsNearDest += 1;
   }
   const weakSide =
@@ -549,11 +578,24 @@ export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
   // ── IQ self-calibration: a low-IQ passer over-rates risky balls ─────────────────────────
   const fwd = (destX - carrier.x) * dir;
   const riskiness = clamp((fwd > 0.06 ? 0.6 : 0.2) + (dist > 0.26 ? 0.4 : 0) + (aerial ? 0.2 : 0), 0, 1);
-  const pPerceived = clamp(pComp + (1 - params.iqNorm) * 0.45 * (1 - pComp) * riskiness, 0.03, 0.99);
+  let pPerceived = clamp(pComp + (1 - params.iqNorm) * 0.45 * (1 - pComp) * riskiness, 0.03, 0.99);
+  let pTrue = pComp;
+  if (params.receiverOffside) {
+    // He reads the flag by his IQ: 55% of it for the worst reader, all of it for the best; a tight one
+    // (<= 1.7 m) is mostly hidden from the ball - 5% ... 35% of it.
+    // v12.42.1 he judges it on his last look up: a runner who was onside then (he went early since) or
+    // only tightly beyond it looks onside or tight to him
+    pTrue = OFFSIDE_PASS_COMPLETION;
+    const iqN = clamp(params.iqNorm, 0, 1);
+    const seen = Math.min(params.receiverOffsideExcess ?? 1, params.receiverSeenOffsideExcess ?? 1);
+    const tight = seen <= OFFSIDE_TIGHT_EXCESS;
+    const read = seen <= 0 ? OFFSIDE_UNSEEN_READ : tight ? 0.05 + iqN * 0.3 : 0.55 + iqN * 0.45;
+    pPerceived = clamp(pPerceived + (OFFSIDE_PASS_COMPLETION - pPerceived) * read, 0.02, 0.99);
+  }
 
-  const epv = pComp * vNext - (1 - pComp) * cTurn;
+  const epv = pTrue * vNext - (1 - pTrue) * cTurn;
   const epvPerceived = pPerceived * vPerceived - (1 - pPerceived) * cTurn;
-  return { pComp, pPerceived, vNext, vPerceived, cTurn, epv, epvPerceived, bypassed };
+  return { pComp: pTrue, pPerceived, vNext, vPerceived, cTurn, epv, epvPerceived, bypassed };
 }
 
 /**

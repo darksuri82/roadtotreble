@@ -161,13 +161,13 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
   it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     // v12.38.0 spec lock: 64x64 cell (was 52x52), 25 actions (was 20), 186 frames (was 146)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(26);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
-    expect(PITCH_SPRITE_STRIP_W).toBe(12288);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
+    expect(PITCH_SPRITE_STRIP_W).toBe(13824);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
@@ -201,6 +201,10 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       skill_nutmeg: 8,
       skill_sombrero: 8,
       receive_trap: 6,
+      dribble_cut: 6,
+      sole_roll_turn: 6,
+      chest_trap: 6,
+      gk_sweep_clear: 6,
     };
 
     const seenIndices = new Set<number>();

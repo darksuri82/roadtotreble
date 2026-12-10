@@ -219,6 +219,11 @@ export const PITCH_SPRITE_ACTIONS = [
   'skill_sombrero',
   // v12.39 6f first-touch trap: cushion foot out -> contact -> withdraw -> set -> step into the carry
   'receive_trap',
+  // v12.42 6f ball-handling bodies: the cut, the sole roll, the chest trap and the keeper's sweeping clear
+  'dribble_cut',
+  'sole_roll_turn',
+  'chest_trap',
+  'gk_sweep_clear',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -265,14 +270,19 @@ export function computeAgentAnimTimerRate(
  * foot of the M-tier sprite travels 38.5 / 46.5 / 40.2 px per jog / sprint / dribble cycle at a 1:1
  * sprite scale on the 1200px turf, so one cycle covers exactly the ground the sprite's feet push back.
  */
+/**
+ * v12.42: the turf grew 1200 -> 1500 world px, so the same 64px foot travel covers 0.8x the pitch
+ * units (sprint 0.039 -> 0.0312, dribble 0.0335 -> 0.0268, jog 0.032 -> 0.0256, jockey 0.036 -> 0.0288)
+ * and the cadence cap rises by 1.25 (5.2 -> 6.5) so the same 0.2 u/s sprint stays foot-locked.
+ */
 export const PITCH_STRIDE_LENGTHS = {
-  sprint: 0.039,
-  dribble_run: 0.0335,
-  jog: 0.032,
-  jockey_defend: 0.036,
+  sprint: 0.0312,
+  dribble_run: 0.0268,
+  jog: 0.0256,
+  jockey_defend: 0.0288,
 } as const;
 /** Fastest gait cadence in cycles per sim second (a 0.2 u/s sprint stays foot-locked). */
-export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 5.2;
+export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 6.5;
 /** The gait phase only advances above this speed (sub-pixel arrive creep never animates a stride). */
 export const PITCH_GAIT_PHASE_MIN_SPEED = 0.01;
 /** A moving player only settles back to idle below this speed (0.008..0.010 hysteresis band). */
@@ -495,7 +505,9 @@ export type PitchBroadcastBannerKind =
   | 'yellow_card'
   | 'red_card'
   | 'goal'
-  | 'var_offside';
+  | 'var_offside'
+  /** v12.42 open-play offside flag (assistant referee) - an indirect free kick to the defending side */
+  | 'offside';
 
 export interface PitchBroadcastBanner {
   kind: PitchBroadcastBannerKind;
@@ -554,9 +566,22 @@ export interface PlayerAgentState {
   carrierShieldTargetDur: number;
   /** v12.39: set by the steering each call - the carrier is going to fetch his own ball first. */
   fetchingOwnBall?: boolean;
+  /** v12.42 keeper: what he is doing off his line (rush to a loose ball, cross claim, 1v1) */
+  gkMode?: 'sweep' | 'claim' | 'one_v_one' | null;
+  /** v12.42 keeper: simTime of the last tick the Director itself moved him (the AI then leaves him) */
+  directorSteerAt?: number;
   callForBallTimer: number;
   /** v12.39 pass-and-move: seconds left of the run into space a passer makes after his pass. */
   postPassMoveTimer?: number;
+  /**
+   * v12.42.1 timed run: sim time he set off on the pass he reads coming (null = holding the line).
+   * He goes a beat before the carrier releases it - early, he is offside when the ball is played.
+   */
+  timedRunGoAt?: number | null;
+  /** v12.42.1 sim time of the release he timed his run to - he checks back if the ball never comes. */
+  timedRunReleaseAt?: number;
+  /** v12.42.1 no new timed run before this sim time (he just checked back onside). */
+  timedRunRestUntil?: number;
   wrongFootedTimer: number;
   wrongFootedSign: -1 | 1;
   dribbleTouchPhase: number;
@@ -639,7 +664,59 @@ export interface BallState {
   flightElapsed: number;
   /** v12.35: seconds the current owner has had the ball (first-touch grace before it can get away). */
   ownedTime: number;
+  /**
+   * v12.42: increments on every recorded touch (recordBallTouch). The offside watch compares it with
+   * the pass snapshot: the first touch after a pass decides whether an offside player got involved.
+   */
+  touchSeq?: number;
   trail: BallTrailPoint[];
+}
+
+/**
+ * v12.42 FIFA Law 11: the offside picture frozen at the moment a team-mate plays the ball. The line is
+ * the second-last opponent (keeper counted), the ball or the halfway line - whichever is nearest the
+ * attacked goal line. A player in an offside position is only penalised when he then touches the ball.
+ */
+export interface PitchOffsideSnapshot {
+  /** ball.touchSeq right after the pass was struck: the next touch decides involvement. */
+  seq: number;
+  attackIsHome: boolean;
+  passerIdx: number;
+  /** Offside line X (second-last defender / ball / halfway, whichever is nearest the attacked goal). */
+  lineX: number;
+  /** Second-last defender (keeper counted): slot, X and Y. */
+  defenderIdx: number;
+  defenderLineX: number;
+  defenderY: number;
+  ballX: number;
+  ballY: number;
+  /** Attackers standing in an offside position when the ball was played. */
+  offsideIdxs: number[];
+  /** v12.42.1 the team-mate it was played to (null for clearances / loose balls). */
+  targetIdx?: number | null;
+  /** Attacker positions when the ball was played (index = slot). */
+  attackerX: number[];
+  attackerY: number[];
+  simTime: number;
+  /** Struck inside a Director route: telemetry / VAR picture only, never whistled by the open-play watch. */
+  director: boolean;
+}
+
+/** v12.42 VAR offside review: play is held while the frozen picture of the pass is checked. */
+export interface PitchVarReviewState {
+  timer: number;
+  duration: number;
+  /** `check` (lines drawn, 판독 중) until the verdict beat, then `verdict`. */
+  stage: 'check' | 'verdict';
+  snapshot: PitchOffsideSnapshot;
+  offenderIdx: number;
+  /** How far beyond the line the offender stood (pitch units, positive = offside). */
+  margin: number;
+  /** Director `var_offside` reveal (display only: the Director owns the clock and the restart). */
+  fromDirector: boolean;
+  /** Open play: the indirect free kick spot for the defending side. */
+  spotX: number;
+  spotY: number;
 }
 
 export interface ThirdManRunState {
@@ -703,6 +780,14 @@ export interface DirectorCueState {
   shotEnd: SimVec2;
   revealed: boolean;
   varOffsideLineX: number;
+  /** v12.42 offside picture of the route's assist (the VAR replay of a var_offside reveal). */
+  assistOffside?: PitchOffsideSnapshot | null;
+  /** v12.42 set piece: the taker's arm signal / the keeper's wall gesture has been given */
+  setPieceSignalled?: boolean;
+  /** v12.42 corner: the three-man train in the box and the zone each one splits into */
+  cornerTrain?: { idx: number; x: number; y: number }[];
+  /** v12.42 corner: 1 in-swinger, -1 out-swinger (seeded from the cue key) */
+  cornerSwing?: 1 | -1;
   /** Intermediate step inside multi-touch routes (0 = initial, 1 = pass sent, 2 = scramble/drive, 3 = second-chance finish) */
   routeSubStep: number;
   reboundTriggered: boolean;
@@ -810,6 +895,8 @@ export interface PitchRestartState {
   fkRunSpots?: { x: number; y: number }[];
   /** v12.39 the arc asked of a whipped corner / free-kick cross (the real apex follows its hang time) */
   deliveryArcZ?: number;
+  /** v12.42 the taker's arm signal / the keeper's wall gesture has been given */
+  signalled?: boolean;
 }
 
 /** v12.39 free-kick routine by position on the pitch. */
@@ -1071,6 +1158,14 @@ export interface PitchSimState {
     /** Booked player's record name for the ribbon. */
     playerName: string;
   } | null;
+  /** v12.42 offside picture of the last pass in play (cleared on the next touch / dead ball). */
+  passOffsideSnapshot?: PitchOffsideSnapshot | null;
+  /** v12.42 the last two open-play passes between team-mates (anti A->B->A->B ping-pong). */
+  recentPassPairs?: { isHome: boolean; from: number; to: number; simTime: number }[];
+  /** v12.42 VAR offside review in progress (open play holds play; the Director only draws it). */
+  varReview?: PitchVarReviewState | null;
+  /** v12.42 seconds until another open-play VAR review may run (close calls only). */
+  varReviewCooldown?: number;
   /** Last shared non-gk defensive line X for offside_trap_step synchronization */
   lastTeamBacklineXHome: number;
   lastTeamBacklineXAway: number;
@@ -1197,5 +1292,34 @@ export interface PitchSimState {
     safeBackPassesBySide: number[];
     maxWhistlePauseSec: number;
     maxGlobalStallSec: number;
+    /** v12.42 offside telemetry */
+    offsideCalls?: number;
+    /** v12.42.1 offside calls against [home, away] */
+    offsideCallsBySide?: number[];
+    offsideVarReviews?: number;
+    offsideSnapshots?: number;
+    /** v12.42.1 timed runs off the line (a runner going a beat before the release he reads) */
+    timedRuns?: number;
+    /** v12.42.1 offside calls for challenging the defender who reached the ball first. */
+    offsideChallengeCalls?: number;
+    /** v12.42 Director assists: scorer onside / offside (var_offside) when the pass was struck */
+    directorAssistOnside?: number;
+    directorAssistOffside?: number;
+    /** v12.42 worst scorer excess beyond the line at a Director assist that had to be onside */
+    maxDirectorOnsideExcess?: number;
+    /** v12.42 ball handling: cuts, sole-roll turns, chest traps, keeper sweeps / claims / 1v1 rushes */
+    dribbleCuts?: number;
+    soleRollTurns?: number;
+    chestTraps?: number;
+    gkSweeps?: number;
+    gkClaims?: number;
+    gkRushes?: number;
+    gkFirstTimeClears?: number;
+    /** v12.42 off-ball targets moved out of the ball zone (anti-swarm spacing) */
+    ballZoneSpacings?: number;
+    /** v12.42 pass options marked down as a third ball back to the same partner (A->B->A->B) */
+    pingPongPenalties?: number;
+    /** v12.42: third-man balls over the top dropped because the onside runner could not win the race. */
+    overTopReleasesDropped?: number;
   };
 }

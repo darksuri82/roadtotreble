@@ -2,6 +2,7 @@ import type { PlayerHeightTier } from '../types/appearance';
 import { hexToRgba, mixHex } from './clubhousePixelAtlas';
 import {
   PITCH_WORLD_H,
+  PITCH_WORLD_LEGACY_SCALE,
   PITCH_WORLD_PAD_X,
   PITCH_WORLD_PAD_Y,
   PITCH_WORLD_TURF_H,
@@ -29,10 +30,14 @@ export const PITCH_BALL_CONTACT_AO = 'rgba(10, 18, 12, 0.48)';
 /**
  * v12.38 green run-off apron: real grass between the white lines and the perimeter (world px).
  * Throw-in takers and corner kickers stand on it; LED boards and dugouts sit beyond it, in the
- * outer perimeter band. The world stays 1280x624 (pad 40/32 = apron + band).
+ * outer perimeter band. v12.42: world 1600x780 (pad 50/40 = apron 46/34 + band 4/6).
  */
-export const STADIUM_RUNOFF_APRON_X_PX = 36;
-export const STADIUM_RUNOFF_APRON_Y_PX = 26;
+export const STADIUM_RUNOFF_APRON_X_PX = 46;
+export const STADIUM_RUNOFF_APRON_Y_PX = 34;
+/** v12.42 goal mouth half-height (world px): the GOAL_POST_Y 0.405..0.595 mouth on the 700px turf. */
+export const STADIUM_GOAL_HALF_H_PX = Math.round(55 * PITCH_WORLD_LEGACY_SCALE);
+/** v12.42 goal net depth (world px). */
+export const STADIUM_GOAL_DEPTH_PX = Math.round(24 * PITCH_WORLD_LEGACY_SCALE);
 /** Perimeter band beyond the apron: LED boards, dugouts and the front terrace row (world px). */
 export const STADIUM_PERIMETER_BAND_X_PX = PITCH_WORLD_PAD_X - STADIUM_RUNOFF_APRON_X_PX; // 4
 export const STADIUM_PERIMETER_BAND_Y_PX = PITCH_WORLD_PAD_Y - STADIUM_RUNOFF_APRON_Y_PX; // 6
@@ -76,35 +81,42 @@ export function computeTurfWearIntensity(wx: number, wy: number): number {
   let wear = 0;
 
   // Goalmouth heavy keeper wear boxes (left & right)
-  const leftGoalDist = Math.hypot((wx - (padX + 18)) * 0.65, wy - midY);
-  if (leftGoalDist < 52) {
-    wear = Math.max(wear, (1 - leftGoalDist / 52) * 0.78);
+  // v12.42: wear radii follow the turf (1200 -> 1500px)
+  const ws = PITCH_WORLD_LEGACY_SCALE;
+  const goalR = 52 * ws;
+  const goalInset = 18 * ws;
+  const leftGoalDist = Math.hypot((wx - (padX + goalInset)) * 0.65, wy - midY);
+  if (leftGoalDist < goalR) {
+    wear = Math.max(wear, (1 - leftGoalDist / goalR) * 0.78);
   }
-  const rightGoalDist = Math.hypot((wx - (padX + pw - 18)) * 0.65, wy - midY);
-  if (rightGoalDist < 52) {
-    wear = Math.max(wear, (1 - rightGoalDist / 52) * 0.78);
+  const rightGoalDist = Math.hypot((wx - (padX + pw - goalInset)) * 0.65, wy - midY);
+  if (rightGoalDist < goalR) {
+    wear = Math.max(wear, (1 - rightGoalDist / goalR) * 0.78);
   }
 
   // Penalty spots wear
+  const spotR = 24 * ws;
   const lSpotDist = Math.hypot(wx - (padX + spotOffset), wy - midY);
-  if (lSpotDist < 24) {
-    wear = Math.max(wear, (1 - lSpotDist / 24) * 0.45);
+  if (lSpotDist < spotR) {
+    wear = Math.max(wear, (1 - lSpotDist / spotR) * 0.45);
   }
   const rSpotDist = Math.hypot(wx - (padX + pw - spotOffset), wy - midY);
-  if (rSpotDist < 24) {
-    wear = Math.max(wear, (1 - rSpotDist / 24) * 0.45);
+  if (rSpotDist < spotR) {
+    wear = Math.max(wear, (1 - rSpotDist / spotR) * 0.45);
   }
 
   // Center circle kickoff spot wear
+  const centerR = 26 * ws;
   const centerDist = Math.hypot(wx - midX, wy - midY);
-  if (centerDist < 26) {
-    wear = Math.max(wear, (1 - centerDist / 26) * 0.40);
+  if (centerDist < centerR) {
+    wear = Math.max(wear, (1 - centerDist / centerR) * 0.40);
   }
 
   // Top & bottom touchline linesman / winger wear tracks
+  const edgeR = 12 * ws;
   const edgeDist = Math.min(wy - padY, padY + ph - wy);
-  if (edgeDist < 12) {
-    wear = Math.max(wear, (1 - edgeDist / 12) * 0.34);
+  if (edgeDist < edgeR) {
+    wear = Math.max(wear, (1 - edgeDist / edgeR) * 0.34);
   }
 
   return Math.max(0, Math.min(1, wear));
@@ -939,11 +951,15 @@ export class PitchStadiumRenderer {
     const drawFloodBeam = (
       sx: number,
       sy: number,
-      tx: number,
-      ty: number,
-      widthSpread: number,
+      legacyTx: number,
+      legacyTy: number,
+      legacyWidthSpread: number,
       color: string,
     ) => {
+      // v12.42: beam targets were authored for the 1280x624 world; scale them with the 1.25x world
+      const tx = legacyTx * PITCH_WORLD_LEGACY_SCALE;
+      const ty = legacyTy * PITCH_WORLD_LEGACY_SCALE;
+      const widthSpread = legacyWidthSpread * PITCH_WORLD_LEGACY_SCALE;
       sctx.save();
       const grad = sctx.createLinearGradient(sx, sy, tx, ty);
       grad.addColorStop(0, color);
@@ -1030,8 +1046,8 @@ export function drawStadiumWorldShadows(
   // 1) Goalpost & crossbar 42° turf shadows (skipped at 4x)
   if (speedMult !== 4) {
     const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H * 0.5;
-    const goalTop = midY - 55;
-    const goalBot = midY + 55;
+    const goalTop = midY - STADIUM_GOAL_HALF_H_PX;
+    const goalBot = midY + STADIUM_GOAL_HALF_H_PX;
     ctx.fillStyle = 'rgba(6, 14, 10, 0.28)';
 
     // Left goal shadow inside/behind mouth
@@ -1333,9 +1349,9 @@ export function drawPixelGoalsBackLayer(
   goalRipple: PitchGoalRippleLike | null,
 ): void {
   const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
-  const goalTop = midY - 55;
-  const goalH = 110;
-  const goalD = 24;
+  const goalTop = midY - STADIUM_GOAL_HALF_H_PX;
+  const goalH = STADIUM_GOAL_HALF_H_PX * 2;
+  const goalD = STADIUM_GOAL_DEPTH_PX;
   const SLICES = 22;
 
   const renderBackSide = (side: 'left' | 'right') => {
@@ -1461,9 +1477,9 @@ export function drawPixelGoalsFrontLayer(
   goalRipple: PitchGoalRippleLike | null,
 ): void {
   const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
-  const goalTop = midY - 55;
-  const goalH = 110;
-  const goalD = 24;
+  const goalTop = midY - STADIUM_GOAL_HALF_H_PX;
+  const goalH = STADIUM_GOAL_HALF_H_PX * 2;
+  const goalD = STADIUM_GOAL_DEPTH_PX;
 
   const renderFrontSide = (side: 'left' | 'right') => {
     const isRippling = Boolean(goalRipple && goalRipple.side === side);

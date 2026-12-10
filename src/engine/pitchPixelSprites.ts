@@ -148,6 +148,12 @@ const ACTION_TIMING: Readonly<
   skill_nutmeg: { loop: false, baseHz: 14.2, durationSec: 0.56 },
   skill_sombrero: { loop: false, baseHz: 14.2, durationSec: 0.56 },
   receive_trap: { loop: false, baseHz: 22.0, durationSec: 0.27 },
+  // v12.42 ball handling: the cut and the sole roll are quick (0.28 / 0.30s), the chest trap gives
+  // with the ball (0.34s), the keeper's sweep is a full clearing swing (0.40s)
+  dribble_cut: { loop: false, baseHz: 21.4, durationSec: 0.28 },
+  sole_roll_turn: { loop: false, baseHz: 20.0, durationSec: 0.3 },
+  chest_trap: { loop: false, baseHz: 17.6, durationSec: 0.34 },
+  gk_sweep_clear: { loop: false, baseHz: 15.0, durationSec: 0.4 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -1799,6 +1805,17 @@ export const PITCH_ACTION_KEYFRAME_FX: Readonly<
     { frame: 1, kind: 'puff_cloud', count: 1, ahead: 0.007, sizeMult: 0.6 },
     { frame: 3, kind: 'dust_burst', count: 2, ahead: 0.004 },
   ],
+  // v12.42 the cut throws up a dust burst at the plant foot; the sole roll a scuff as the ball turns
+  dribble_cut: [
+    { frame: 1, kind: 'dust_burst', count: 3, ahead: 0.002 },
+    { frame: 2, kind: 'dust_burst', count: 2, turn: BEHIND },
+  ],
+  sole_roll_turn: [{ frame: 2, kind: 'dust_burst', count: 2, ahead: 0.004 }],
+  chest_trap: [{ frame: 2, kind: 'puff_cloud', count: 1, z: 0.6, sizeMult: 0.6 }],
+  gk_sweep_clear: [
+    { frame: 2, kind: 'dust_burst', count: 3, ahead: 0.006 },
+    { frame: 3, kind: 'speed_lines', count: 2, z: 0.4 },
+  ],
   // shoulder contact spark on the deepest lean (once per duel)
   duel_clash: [
     { frame: 2, kind: 'duel_spark', count: 4, ahead: 0.006, z: 0.9, once: true },
@@ -2553,6 +2570,7 @@ const BROADCAST_BANNER_ICON_BY_KIND: Record<PitchBroadcastBannerKind, PitchBroad
   yellow_card: 'yellow_card',
   red_card: 'red_card',
   var_offside: 'whistle',
+  offside: 'flag',
 };
 
 /** Kinds whose second half names the player (when the engine supplies one) instead of the club. */

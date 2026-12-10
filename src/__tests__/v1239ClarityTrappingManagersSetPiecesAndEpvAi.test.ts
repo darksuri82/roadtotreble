@@ -672,16 +672,13 @@ describe('v12.39.0 ⑤ set pieces', () => {
     expect(sim.setPieceFollowUpTimer).toBe(0);
   });
 
-  it('15. broadcast: 0.24-0.28s wipe, prep pill labels, 9.15m dotted spray arc, no blur / zoom', () => {
+  it('15. broadcast: 0.30s navy wipe (v12.42), prep pill labels, 9.15m dotted spray arc, no blur / zoom', () => {
     for (const sec of Object.values(SET_PIECE_WIPE_SEC)) {
-      expect(sec).toBeGreaterThanOrEqual(0.24);
-      expect(sec).toBeLessThanOrEqual(0.28);
+      expect(sec).toBeCloseTo(0.3, 6);
     }
-    expect(SET_PIECE_WIPE_SEC.penalty_kick).toBeCloseTo(0.28, 6);
-    expect(SET_PIECE_WIPE_SEC.goal_kick_long).toBeCloseTo(0.24, 6);
     expect(resolveSetPieceWipeProgress('corner_kick', 0)).toBe(0);
-    expect(resolveSetPieceWipeProgress('corner_kick', 0.13)).toBeCloseTo(0.5, 5);
-    expect(resolveSetPieceWipeProgress('corner_kick', 0.27)).toBeNull();
+    expect(resolveSetPieceWipeProgress('corner_kick', 0.15)).toBeCloseTo(0.5, 5);
+    expect(resolveSetPieceWipeProgress('corner_kick', 0.31)).toBeNull();
     expect(resolveSetPieceWipeProgress(null, 0.05)).toBeNull();
     expect(resolveRestartBroadcastKind({ kind: 'throw_in', quick: false })).toBeNull();
     expect(resolveRestartBroadcastKind({ kind: 'goal_kick', goalKickMode: 'short_buildup', quick: false })).toBeNull();

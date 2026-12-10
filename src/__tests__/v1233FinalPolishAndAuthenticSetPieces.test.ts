@@ -198,24 +198,28 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 // ----------------------------------------------------------------------------
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
-  it('1. release: v12.33.0 stays in the notes (v12.41.0 is current), What\'s New keeps the latest 5 updates (v12.38.0 ~ v12.41.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.41.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.41.0');
+  it('1. release: v12.33.0 stays in the notes (v12.42.1 is current), What\'s New keeps the latest 5 updates (v12.39.0 ~ v12.42.1) without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.42.1');
+    expect(PATCH_NOTES[0].version).toBe('v12.42.1');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.42.0');
     expect(PATCH_NOTES[1].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[2].version).toBe('v12.39.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.41.0');
     expect(PATCH_NOTES[2].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[3].version).toBe('v12.38.1');
-    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.38.0');
+    expect(PATCH_NOTES[3].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[3].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[4].version).toBe('v12.39.0');
     expect(PATCH_NOTES[4].tag).toBe('MAJOR');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.33.0')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.38.0 ~ v12.41.0');
-    // v12.41.0: the v12.37.0 tab rolled off the popup (it lives on in the full patch notes)
-    expect(whatsNewSrc).toContain('version="v12.38.0"');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.39.0 ~ v12.42.1');
+    // v12.42.1: the v12.38.1 tab rolled off the popup (it lives on in the full patch notes)
+    expect(whatsNewSrc).toContain('version="v12.39.0"');
+    expect(whatsNewSrc).not.toContain('version="v12.38.1"');
+    expect(whatsNewSrc).not.toContain('v12381');
+    expect(whatsNewSrc).not.toContain('version="v12.38.0"');
+    expect(whatsNewSrc).not.toContain('v12380');
     expect(whatsNewSrc).not.toContain('version="v12.37.0"');
     expect(whatsNewSrc).not.toContain('v12370');
     expect(whatsNewSrc).not.toContain('version="v12.36.0"');
@@ -321,8 +325,8 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   });
 
   it('5. 25 actions / 186 frames: volley_kick is an 8-frame airborne strike and bobbing run frames stay grounded', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(26);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
     const volley = PITCH_SPRITE_ACTION_SPECS.volley_kick;
     // v12.38.0: volley_kick (frames 138-145) is followed by the 5 new dedicated skill bodies;
@@ -332,7 +336,10 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     const sombrero = PITCH_SPRITE_ACTION_SPECS.skill_sombrero;
     const trap = PITCH_SPRITE_ACTION_SPECS.receive_trap;
     expect(trap.startFrame).toBe(sombrero.startFrame + sombrero.frameCount);
-    expect(trap.startFrame + trap.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
+    // v12.42.0: the four 6f ball-handling bodies follow receive_trap and now close the sheet
+    expect(PITCH_SPRITE_ACTION_SPECS.dribble_cut.startFrame).toBe(trap.startFrame + trap.frameCount);
+    const sweep = PITCH_SPRITE_ACTION_SPECS.gk_sweep_clear;
+    expect(sweep.startFrame + sweep.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);
     // v12.38.0: the volley spring is a bob lift (up to +6px) instead of an airborne-flagged air lift

@@ -27,6 +27,7 @@ import {
   computeAgentLiveStamina,
   computeDynamicFormationTarget,
   computeGameStateUrgency,
+  resolveCounterPressWindowSec,
   resolveTransitionWindowSec,
 } from './pitchTacticalParams';
 import {
@@ -89,16 +90,39 @@ import {
   isBallOutOfPlay,
   settleBallOutOfPlay,
   beginOpenPlayFreeKick,
+  beginOffsideIndirectFreeKick,
   isInsideOwnPenaltyArea,
   resolveOpenPlayFoulChance,
   stepOpenPlayRestart,
   tryBeginOpenPlayRestart,
   CORNER_RUN_UP_SEC,
+  CORNER_SIGNAL_SEC,
+  FREE_KICK_GK_GESTURE_SEC,
   resolveCornerArcSpot,
   resolveCornerKickerStart,
   resolveCornerKickPoint,
 } from './pitchRestartEngine';
 import type { OpenPlayRestartHooks } from './pitchRestartEngine';
+import {
+  VAR_CHECK_TITLE,
+  VAR_REVIEW_COOLDOWN_SEC,
+  VAR_REVIEW_MAX_SEC,
+  VAR_REVIEW_MIN_SEC,
+  VAR_VERDICT_AT_SEC,
+  VAR_VERDICT_TITLE_IFK,
+  buildOffsideSnapshot,
+  computeOffsideLineX,
+  resolveDirectorVarOffsideExcess,
+  hashUnit,
+  resolveOffsideExcess,
+  resolveOnsideHoldX,
+  DIRECTOR_ONSIDE_HOLD_MARGIN,
+  DIRECTOR_VAR_OFFSIDE_MAX_EXCESS,
+  DIRECTOR_VAR_OFFSIDE_MIN_EXCESS,
+  shouldReviewOffsideWithVar,
+  stepOffsideWatch,
+} from './pitchOffsideEngine';
+import type { PitchOffsideCall } from './pitchOffsideEngine';
 import { createEmptyRelationalRoleRecord } from './pitchRelationalSpatialAi';
 import {
   computeCarrierDecisionDelay,
@@ -155,6 +179,40 @@ export const CARD_FOUL_MAX_WAIT_MINUTES = 0.6;
 export const MAX_FRAME_DELTA = 0.05;
 /** A-Option: 1.20 sim seconds per match minute -> 1x ~2m05s (90m), 2x ~1m02s, 4x ~31s */
 export const SIM_SECONDS_PER_MATCH_MINUTE = 1.2;
+
+/** v12.42 tackle bonus of a gegenpressing side (tactic or trait) inside its counter-press window. */
+export const GEGENPRESS_STEAL_BONUS = 0.12;
+/** v12.42 the side `isHome` plays gegenpressing (tactic or trait) and is in its counter-press window. */
+export function isGegenpressHunting(state: PitchSimState, isHome: boolean): boolean {
+  const doc = isHome ? state.homeDoctrine : state.awayDoctrine;
+  const timer = isHome ? state.homeGegenpressTimer : state.awayGegenpressTimer;
+  return timer > 0 && (doc.tactic === 'gegenpressing' || doc.managerTraitId === 'gegenpress_guru');
+}
+/** v12.42 sides at least this counter-minded break on the turnover instead of shielding. */
+export const COUNTER_BREAK_MIN_URGENCY = 0.72;
+/** v12.42 ...and the breaking carrier decides within this long. */
+export const COUNTER_BREAK_RELEASE_SEC = 0.12;
+/** v12.42 a shielding carrier with this many other players inside the ball zone lays it off. */
+export const SHIELD_CROWD_RELEASE_COUNT = 3;
+/** v12.42 ...but only after he has shielded at least this long. */
+export const SHIELD_CROWD_MIN_SEC = 0.2;
+/** v12.42 the ball zone counted for a crowd (and the swarm metric): 0.11 pitch units. */
+export const BALL_ZONE_CROWD_RADIUS = 0.11;
+
+/** v12.42 players of both sides (the carrier excluded) inside the ball zone around him. */
+export function countBallZoneCrowd(state: PitchSimState, carrier: PlayerAgentState): number {
+  let n = 0;
+  const all = [state.homeAgents, state.awayAgents];
+  for (let t = 0; t < 2; t += 1) {
+    const list = all[t];
+    for (let i = 0; i < list.length; i += 1) {
+      const a = list[i];
+      if (a === carrier) continue;
+      if (Math.hypot(a.x - state.ball.x, a.y - state.ball.y) < BALL_ZONE_CROWD_RADIUS) n += 1;
+    }
+  }
+  return n;
+}
 export const DIRECTOR_LEAD_MINUTES = 1.75;
 /** v12.32: set pieces are now earned on the pitch first (1.1-1.7s lead-in), so their cue starts a bit earlier. */
 export const DIRECTOR_SET_PIECE_EXTRA_LEAD_MINUTES = 0.12;
@@ -166,18 +224,27 @@ export const EARN_SET_PIECE_SLACK_SEC = 0.35;
 export const EARN_SET_PIECE_ADVANTAGE_SEC = 1.8;
 /** v12.32: a Director actor must be this close to the ball to touch / win / kick it (no remote snaps). */
 export const DIRECTOR_BALL_CONTACT_RADIUS = 0.042;
-/** v12.37 set-piece breathing room: whistle + ribbon + spot ring are held this long before the staging. */
-export const SET_PIECE_WHISTLE_SEC = { corner_kick: 0.66, direct_free_kick: 0.72, penalty_kick: 0.8 } as const;
-export const SET_PIECE_WHISTLE_MIN_SEC = 0.65;
-export const SET_PIECE_WHISTLE_MAX_SEC = 0.8;
-/** v12.37 set_piece_setup: the wall / the box settle before the run-up (was 0.88s). */
-export const SET_PIECE_SETUP_SEC = { corner_kick: 1.45, direct_free_kick: 1.55, penalty_kick: 1.65 } as const;
-export const SET_PIECE_SETUP_MIN_SEC = 1.35;
-export const SET_PIECE_SETUP_MAX_SEC = 1.65;
+/** v12.42 set-piece breathing room: whistle + ribbon + spot ring are held this long before the staging (0.85-1.05s). */
+export const SET_PIECE_WHISTLE_SEC = { corner_kick: 0.85, direct_free_kick: 0.95, penalty_kick: 1.05 } as const;
+export const SET_PIECE_WHISTLE_MIN_SEC = 0.85;
+export const SET_PIECE_WHISTLE_MAX_SEC = 1.05;
+/** v12.42 set_piece_setup: the wall lines up, the box train sets, the taker steps back (2.05-2.35s). */
+export const SET_PIECE_SETUP_SEC = { corner_kick: 2.05, direct_free_kick: 2.25, penalty_kick: 2.35 } as const;
+export const SET_PIECE_SETUP_MIN_SEC = 2.05;
+export const SET_PIECE_SETUP_MAX_SEC = 2.35;
 /** v12.37 render-only dark dissolve pulse just before earn_set_piece -> set_piece_setup. */
 export const SET_PIECE_DISSOLVE_SEC = 0.22;
 /** v12.37 every execute_route sub-step is abandoned for the next one after this long. */
 export const MAX_ROUTE_STAGE_SEC = 4.2;
+/** v12.42 Director free kick: the taker stands over the ball, steps 3-4 paces back, then a 0.38s run-up. */
+export const DIRECTOR_FK_PLACE_DEPTH = 0.012;
+export const DIRECTOR_FK_BACKSTEP_DEPTH = 0.03;
+export const DIRECTOR_FK_BACKSTEP_SEC = 0.95;
+export const DIRECTOR_FK_RUN_UP_SEC = 0.38;
+/** v12.42 the Director wall is placed this far short of its line and shuffles into it during the setup. */
+export const DIRECTOR_WALL_FORM_OFFSET = 0.012;
+/** v12.42 the corner train splits into its three zones over the last part of the setup. */
+export const DIRECTOR_CORNER_TRAIN_SPLIT_SEC = 0.6;
 /** v12.37 approach: after this long past its duration the nearest attacker is designated and the cue goes on. */
 export const MAX_APPROACH_OVERTIME_SEC = 1.6;
 /** v12.37 anti-stall watchdogs (live play). */
@@ -1770,6 +1837,32 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
  * Stages all 22 players cleanly into realistic formation for a set-piece whistle cut
  * (Penalty Kick, Corner Kick, or Direct Free Kick) and locks the single ball on the spot.
  */
+/** v12.42 the corner train splits three ways (near post / penalty spot / far post). */
+function steerDirectorCornerTrain(
+  state: PitchSimState,
+  dirCue: DirectorCueState,
+  atkAgents: PlayerAgentState[],
+  atkDoctrine: TeamTacticalDoctrine,
+  dt: number,
+) {
+  const train = dirCue.cornerTrain;
+  if (!train) return;
+  for (const t of train) {
+    const a = atkAgents[t.idx];
+    if (!a || a.slotIndex === dirCue.scorerIdx || a.slotIndex === dirCue.assisterIdx) continue;
+    applyAgentSteering({
+      agent: a,
+      targetX: t.x,
+      targetY: t.y,
+      sprintDemand: 1,
+      teammates: atkAgents,
+      jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+      doctrine: atkDoctrine,
+      dt,
+    });
+  }
+}
+
 function stageSetPieceFormation(
   state: PitchSimState,
   dirCue: DirectorCueState,
@@ -1847,13 +1940,40 @@ function stageSetPieceFormation(
       { x: atkX(isH, 0.60), y: 0.40 },
       { x: atkX(isH, 0.58), y: 0.60 },
     ];
+    // v12.42 three of them queue in a train by the penalty spot, then split three ways on the run-up
+    const nearY = spot.y < 0.5 ? 0.455 : 0.545;
+    const farY = 1 - nearY;
+    const trainZones: SimVec2[] = [
+      { x: atkX(isH, 0.94), y: nearY },
+      { x: atkX(isH, 0.892), y: 0.5 },
+      { x: atkX(isH, 0.935), y: farY },
+    ];
+    const trainStarts: SimVec2[] = [
+      { x: atkX(isH, 0.848), y: spot.y < 0.5 ? 0.559 : 0.441 },
+      { x: atkX(isH, 0.862), y: spot.y < 0.5 ? 0.552 : 0.448 },
+      { x: atkX(isH, 0.876), y: spot.y < 0.5 ? 0.545 : 0.455 },
+    ];
+    const scorerGoal = { x: atkX(isH, 0.9), y: dirCue.targetY };
+    const train: { idx: number; x: number; y: number }[] = [];
     let aPtr = 0;
     for (let k = 1; k < 11; k += 1) {
       if (k === assister.slotIndex || k === scorer.slotIndex) continue;
-      const p = boxAtkSpots[aPtr % boxAtkSpots.length];
+      if (train.length < trainStarts.length) {
+        const st = trainStarts[train.length];
+        const z = trainZones[train.length];
+        // keep clear of the scorer's own run (he owns the target zone)
+        const zd = Math.hypot(z.x - scorerGoal.x, z.y - scorerGoal.y);
+        const zy = zd < 0.05 ? clamp(z.y + (z.y >= scorerGoal.y ? 1 : -1) * 0.05, 0.36, 0.64) : z.y;
+        placeAgentForSetPiece(atkAgents[k], st.x, st.y, atkHeading);
+        train.push({ idx: k, x: z.x, y: zy });
+        continue;
+      }
+      const p = boxAtkSpots[(aPtr + 3) % boxAtkSpots.length];
       placeAgentForSetPiece(atkAgents[k], p.x, p.y, atkHeading);
       aPtr += 1;
     }
+    dirCue.cornerTrain = train;
+    dirCue.cornerSwing = hashUnit(`${dirCue.key}:swing`) < 0.62 ? 1 : -1;
 
     const boxDefSpots: SimVec2[] = [
       { x: atkX(isH, 0.945), y: 0.44 },
@@ -1875,7 +1995,8 @@ function stageSetPieceFormation(
   }
 
   // Direct Free Kick: foul spot in attacking third, 4-man wall, GK offset to far post, box runners ready
-  placeAgentForSetPiece(scorer, atkX(isH, getAttackDepth(isH, spot.x) - 0.037), spot.y, atkHeading);
+  // v12.42 the taker places the ball and stands over it (he steps back during the setup)
+  placeAgentForSetPiece(scorer, atkX(isH, getAttackDepth(isH, spot.x) - DIRECTOR_FK_PLACE_DEPTH), spot.y, atkHeading);
   placeAgentForSetPiece(
     defAgents[0],
     atkX(isH, 0.960),
@@ -1888,8 +2009,14 @@ function stageSetPieceFormation(
   const wallX = atkX(isH, Math.min(0.88, getAttackDepth(isH, spot.x) + 0.09));
   const wallY = lerp(spot.y, 0.5, 0.36);
   const wallIds = new Set([4, 5, 6, 7]);
+  // v12.42 the wall is still forming at the cut: a step short and loose, the keeper lines it up
   [4, 5, 6, 7].forEach((wIdx, idx) => {
-    placeAgentForSetPiece(defAgents[wIdx], wallX, wallY + (idx - 1.5) * 0.03, defHeading);
+    placeAgentForSetPiece(
+      defAgents[wIdx],
+      wallX - (isH ? 1 : -1) * DIRECTOR_WALL_FORM_OFFSET,
+      wallY + (idx - 1.5) * 0.03 * 1.35,
+      defHeading,
+    );
   });
 
   const defEdgeSpots: SimVec2[] = [
@@ -2306,7 +2433,7 @@ function isEarnZoneReached(dirCue: DirectorCueState, actor: PlayerAgentState, zo
   return Math.hypot(actor.x - zone.x, actor.y - zone.y) <= 0.014;
 }
 
-/** v12.37 whistle hold before a Director set piece is staged (0.65-0.80s). */
+/** v12.42 whistle hold before a Director set piece is staged (0.85-1.05s). */
 export function resolveSetPieceWhistleSec(pattern: HighlightPatternId): number {
   return pattern === 'corner_kick'
     ? SET_PIECE_WHISTLE_SEC.corner_kick
@@ -2315,7 +2442,7 @@ export function resolveSetPieceWhistleSec(pattern: HighlightPatternId): number {
       : SET_PIECE_WHISTLE_SEC.direct_free_kick;
 }
 
-/** v12.37 set_piece_setup hold: the wall and the box settle (1.35-1.65s). */
+/** v12.42 set_piece_setup hold: the wall and the box settle (2.05-2.35s). */
 export function resolveSetPieceSetupSec(pattern: HighlightPatternId): number {
   return pattern === 'corner_kick'
     ? SET_PIECE_SETUP_SEC.corner_kick
@@ -2826,7 +2953,14 @@ function stepGoalCelebration(state: PitchSimState, dirCue: DirectorCueState, dt:
   const scorer = atkAgents[dirCue.scorerIdx];
   if (!scorer) return;
   // v12.38: a shorter, slower wheel-away so the support (now arriving from further back) gets to him
-  const running = dirCue.stageTimer < dirCue.stageDuration * 0.5;
+  // v12.42 support held onside comes from deeper still: he stops sooner when they are far off
+  const mateIdxs = dirCue.celebrateMateIdxs ?? [];
+  let farMate = 0;
+  for (let k = 0; k < mateIdxs.length; k += 1) {
+    const m = atkAgents[mateIdxs[k]];
+    if (m) farMate = Math.max(farMate, Math.hypot(m.x - scorer.x, m.y - scorer.y));
+  }
+  const running = dirCue.stageTimer < dirCue.stageDuration * (farMate > 0.22 ? 0.3 : 0.5);
   if (running) {
     applyAgentSteering({
       agent: scorer,
@@ -2842,9 +2976,8 @@ function stepGoalCelebration(state: PitchSimState, dirCue: DirectorCueState, dt:
     scorer.vx *= Math.exp(-6 * dt);
     scorer.vy *= Math.exp(-6 * dt);
   }
-  const mates = dirCue.celebrateMateIdxs ?? [];
-  for (let k = 0; k < mates.length; k += 1) {
-    const mate = atkAgents[mates[k]];
+  for (let k = 0; k < mateIdxs.length; k += 1) {
+    const mate = atkAgents[mateIdxs[k]];
     if (!mate) continue;
     const side = k === 0 ? -1 : 1;
     const tx = clamp(scorer.x - (isH ? 1 : -1) * 0.022, 0.04, 0.96);
@@ -2861,6 +2994,7 @@ function stepGoalCelebration(state: PitchSimState, dirCue: DirectorCueState, dt:
       dt,
       skipSeparation: true,
       noArriveSlowdown: gap > 0.06,
+      speedBoost: gap > 0.08 ? 1.26 : 1,
     });
     if (gap < 0.03 && mate.spriteAction !== 'celebrate') {
       setAgentPose(mate, 'celebrate', Math.max(0.3, dirCue.stageDuration - dirCue.stageTimer), 'none');
@@ -3251,6 +3385,143 @@ function stepDirectorFailsafeFinish(
   }
 }
 
+// ============================================================================
+// v12.42 Director and Law 11: a goal / save / chance is assisted from onside; a var_offside scorer
+// really stands 0.5 - 1.5 m beyond the line when the ball is played to him
+// ============================================================================
+
+/** Depth of the second-last defender with one defender left out (the marker who steps up for a trap). */
+function secondLastDefenderDepthExcluding(
+  defAgents: readonly PlayerAgentState[],
+  attackIsHome: boolean,
+  excludeIdx: number,
+): number {
+  let first = -Infinity;
+  let second = -Infinity;
+  for (const d of defAgents) {
+    if (d.slotIndex === excludeIdx) continue;
+    const depth = getAttackDepth(attackIsHome, d.x);
+    if (depth > first) {
+      second = first;
+      first = depth;
+    } else if (depth > second) {
+      second = depth;
+    }
+  }
+  return Number.isFinite(second) ? second : 0.5;
+}
+
+/** Where the Director scorer stands before the ball is played to him (attack depth). */
+function resolveDirectorScorerHoldDepth(
+  state: PitchSimState,
+  dirCue: DirectorCueState,
+  defAgents: readonly PlayerAgentState[],
+  runDepth: number,
+): number {
+  const isH = dirCue.isHomeAttack;
+  if (dirCue.outcome === 'var_offside') {
+    const trapDepth = Math.max(
+      0.5,
+      secondLastDefenderDepthExcluding(defAgents, isH, dirCue.defenderIdx),
+      getAttackDepth(isH, state.ball.x),
+    );
+    return clamp(trapDepth + resolveDirectorVarOffsideExcess(dirCue.key), 0.52, 0.95);
+  }
+  const lineX = computeOffsideLineX(defAgents, state.ball.x, isH);
+  const holdX = resolveOnsideHoldX(lineX, isH, DIRECTOR_ONSIDE_HOLD_MARGIN);
+  return Math.min(runDepth, getAttackDepth(isH, holdX));
+}
+
+/** Is the scorer where the route needs him when the ball is played (onside / var: just offside)? */
+function isDirectorScorerLineReady(
+  state: PitchSimState,
+  dirCue: DirectorCueState,
+  scorer: PlayerAgentState,
+  defAgents: readonly PlayerAgentState[],
+): boolean {
+  const isH = dirCue.isHomeAttack;
+  const lineX = computeOffsideLineX(defAgents, state.ball.x, isH);
+  const depth = getAttackDepth(isH, scorer.x);
+  const excess = resolveOffsideExcess(scorer.x, lineX, isH);
+  if (dirCue.outcome === 'var_offside') {
+    return depth > 0.5 && excess >= DIRECTOR_VAR_OFFSIDE_MIN_EXCESS && excess <= DIRECTOR_VAR_OFFSIDE_MAX_EXCESS;
+  }
+  return depth <= 0.5 || excess <= 0;
+}
+
+/** Gate timeout: the scorer is set on his mark (a small correction) so the route never stalls. */
+const DIRECTOR_LINE_GATE_TIMEOUT_SEC = 1.55;
+
+function snapDirectorScorerToLine(
+  state: PitchSimState,
+  dirCue: DirectorCueState,
+  scorer: PlayerAgentState,
+  defAgents: readonly PlayerAgentState[],
+): void {
+  const isH = dirCue.isHomeAttack;
+  const lineX = computeOffsideLineX(defAgents, state.ball.x, isH);
+  const lineDepth = getAttackDepth(isH, lineX);
+  const depth = getAttackDepth(isH, scorer.x);
+  const target =
+    dirCue.outcome === 'var_offside'
+      ? lineDepth + resolveDirectorVarOffsideExcess(dirCue.key)
+      : Math.min(depth, lineDepth - 0.002);
+  scorer.x = atkX(isH, clamp(target, 0.3, 0.95));
+  if ((scorer.vx > 0) === isH) scorer.vx *= 0.3;
+}
+
+/** Telemetry + VAR picture of the assist the moment it is struck. */
+function noteDirectorAssistLine(
+  state: PitchSimState,
+  dirCue: DirectorCueState,
+  scorer: PlayerAgentState,
+  lineXBeforeKick: number,
+): void {
+  const isH = dirCue.isHomeAttack;
+  const depth = getAttackDepth(isH, scorer.x);
+  const rawExcess = resolveOffsideExcess(scorer.x, lineXBeforeKick, isH);
+  const excess = depth <= 0.5 ? Math.min(0, rawExcess) : rawExcess;
+  dirCue.assistOffside = buildOffsideSnapshot(state, isH, dirCue.assisterIdx);
+  if (dirCue.outcome === 'var_offside') {
+    dirCue.varOffsideLineX = lineXBeforeKick;
+    if (excess > 0.004) state.stats.directorAssistOffside = (state.stats.directorAssistOffside ?? 0) + 1;
+  } else {
+    if (excess <= 0.004) state.stats.directorAssistOnside = (state.stats.directorAssistOnside ?? 0) + 1;
+    state.stats.maxDirectorOnsideExcess = Math.max(state.stats.maxDirectorOnsideExcess ?? -1, excess);
+  }
+}
+
+/** v12.42 the var_offside reveal is a VAR review (1.8 - 2.2 s): check, then the NO GOAL verdict. */
+const DIRECTOR_VAR_REVEAL_SEC = 2.05;
+
+function startDirectorVarReview(state: PitchSimState, dirCue: DirectorCueState): void {
+  const isH = dirCue.isHomeAttack;
+  let snapshot = dirCue.assistOffside ?? null;
+  if (!snapshot) {
+    // A route without a pass picture (solo / set piece): the line of the review is the Director's own
+    snapshot = buildOffsideSnapshot(state, isH, dirCue.assisterIdx);
+    const lineX = dirCue.varOffsideLineX;
+    snapshot.lineX = lineX;
+    snapshot.defenderLineX = lineX;
+    snapshot.attackerX[dirCue.scorerIdx] = atkX(isH, getAttackDepth(isH, lineX) + 0.008);
+    snapshot.offsideIdxs = [dirCue.scorerIdx];
+  }
+  const scorerX = snapshot.attackerX[dirCue.scorerIdx] ?? snapshot.lineX;
+  state.varReview = {
+    timer: 0,
+    duration: DIRECTOR_VAR_REVEAL_SEC,
+    stage: 'check',
+    snapshot,
+    offenderIdx: dirCue.scorerIdx,
+    margin: resolveOffsideExcess(scorerX, snapshot.lineX, isH),
+    fromDirector: true,
+    spotX: scorerX,
+    spotY: snapshot.attackerY[dirCue.scorerIdx] ?? 0.5,
+  };
+  dirCue.varOffsideLineX = snapshot.lineX;
+  state.stats.offsideVarReviews = (state.stats.offsideVarReviews ?? 0) + 1;
+}
+
 function stepDirectorCue(state: PitchSimState, dt: number) {
   const dirCue = state.director;
   if (!dirCue) return;
@@ -3390,7 +3661,19 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
     // Keep ball strictly locked on the set-piece spot (ownerIdx = null prevents stepBallPhysics pulling it!)
     resetBallToSpot(state, spot.x, spot.y, null, null);
 
+    // v12.42 signals: the corner taker raises an arm, the keeper waves his wall into line
+    if (!dirCue.setPieceSignalled) {
+      dirCue.setPieceSignalled = true;
+      if (dirCue.pattern === 'corner_kick' && assister) {
+        setAgentPose(assister, 'call_for_ball', CORNER_SIGNAL_SEC, 'none');
+      } else if (dirCue.pattern === 'direct_free_kick') {
+        setAgentPose(defGk, 'call_for_ball', FREE_KICK_GK_GESTURE_SEC, 'none');
+      }
+    }
     if (dirCue.pattern === 'corner_kick') {
+      // v12.42 the train holds by the penalty spot, then splits three ways as the kicker runs up
+      const splitting = dirCue.stageTimer >= dirCue.stageDuration - DIRECTOR_CORNER_TRAIN_SPLIT_SEC;
+      if (splitting) steerDirectorCornerTrain(state, dirCue, atkAgents, atkDoctrine, dt);
       // Subtle pre-kick jostling inside box while taker stands ready at corner flag
       applyAgentSteering({
         agent: scorer,
@@ -3417,6 +3700,43 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           allowOutsideLines: true,
         });
       }
+    } else if (dirCue.pattern === 'direct_free_kick') {
+      // v12.42 3-4 steps back facing the ball, then still over it; the wall shuffles into its line
+      const spotDepth = getAttackDepth(isH, spot.x);
+      if (dirCue.stageTimer < DIRECTOR_FK_BACKSTEP_SEC) {
+        applyAgentSteering({
+          agent: scorer,
+          targetX: atkX(isH, spotDepth - DIRECTOR_FK_BACKSTEP_DEPTH),
+          targetY: spot.y,
+          sprintDemand: 0.3,
+          teammates: atkAgents,
+          jockeyBallPos: { x: spot.x, y: spot.y },
+          doctrine: atkDoctrine,
+          dt,
+          skipSeparation: true,
+        });
+      } else {
+        scorer.vx = 0;
+        scorer.vy = 0;
+      }
+      const wallX = atkX(isH, Math.min(0.88, spotDepth + 0.09));
+      const wallY = lerp(spot.y, 0.5, 0.36);
+      [4, 5, 6, 7].forEach((wIdx, idx) => {
+        const w = defAgents[wIdx];
+        if (!w) return;
+        applyAgentSteering({
+          agent: w,
+          targetX: wallX,
+          targetY: wallY + (idx - 1.5) * 0.03,
+          sprintDemand: 0.4,
+          teammates: defAgents,
+          jockeyBallPos: { x: spot.x, y: spot.y },
+          doctrine: defDoctrine,
+          dt,
+          skipSeparation: true,
+          isDefendingTeam: true,
+        });
+      });
     } else if (dirCue.pattern === 'penalty_kick') {
       // GK bounces subtly on goal line; kicker poised at run-up
       applyAgentSteering({
@@ -3431,15 +3751,18 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         skipSeparation: true,
         isDefendingTeam: true,
       });
+      defGk.directorSteerAt = state.simTime;
     }
 
     if (dirCue.stageTimer >= dirCue.stageDuration) {
       dirCue.stage = 'execute_route';
       dirCue.stageTimer = 0;
       dirCue.stageDuration =
-        dirCue.pattern === 'penalty_kick' || dirCue.pattern === 'direct_free_kick'
-          ? 0.52
-          : 1.05;
+        dirCue.pattern === 'direct_free_kick'
+          ? DIRECTOR_FK_RUN_UP_SEC
+          : dirCue.pattern === 'penalty_kick'
+            ? 0.52
+            : 1.05;
       dirCue.routeSubStep = 0;
     }
     return;
@@ -3677,9 +4000,16 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           speedBoost: 1.26,
         });
       }
+      // v12.42: he waits on the line until the ball is played (never offside before the pass)
+      const approachHoldX = resolveOnsideHoldX(
+        computeOffsideLineX(defAgents, state.ball.x, isH),
+        isH,
+        DIRECTOR_ONSIDE_HOLD_MARGIN,
+      );
       const intermediateScorerDepth = Math.min(
         getAttackDepth(isH, scorerDest.x),
         Math.max(0.54, getAttackDepth(isH, passerDest.x) + 0.08),
+        getAttackDepth(isH, approachHoldX),
       );
       if (dirCue.approachPhase !== 'recover' || dirCue.approachRecoverIdx !== scorer.slotIndex) {
         applyAgentSteering({
@@ -3810,19 +4140,23 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       const spot = dirCue.setPieceSpot ?? scorerDest;
       // Keep ball locked on the spot until foot strikes it!
       resetBallToSpot(state, spot.x, spot.y, null, null);
+      const isFk = dirCue.pattern === 'direct_free_kick';
       applyAgentSteering({
         agent: scorer,
         targetX: spot.x,
         targetY: spot.y,
         sprintDemand: 0.95,
         teammates: atkAgents,
+        jockeyBallPos: isFk ? { x: spot.x, y: spot.y } : undefined,
         doctrine: atkDoctrine,
         dt,
         skipSeparation: true,
-        speedBoost: 1.22,
+        noArriveSlowdown: isFk,
+        speedBoost: isFk ? 1.28 : 1.22,
       });
       const distToSpot = Math.hypot(scorer.x - spot.x, scorer.y - spot.y);
-      if (distToSpot < 0.022 || dirCue.stageTimer >= dirCue.stageDuration) {
+      // v12.42 a free kick is struck at the end of its 0.38s run-up (the foot on the ball), a penalty on arrival
+      if (distToSpot < (isFk ? 0.008 : 0.022) || dirCue.stageTimer >= dirCue.stageDuration) {
         triggerDirectorShot(state, dirCue, scorer);
       }
       return;
@@ -3837,8 +4171,9 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           dirCue.scrambleMode === 'goalmouth_scramble'
             ? { x: atkX(isH, 0.918), y: clamp(0.5 + fl * 0.055, 0.40, 0.60) }
             : scorerDest;
+        // v12.42 in-swinger bends toward goal, out-swinger away from it
         const ctrl: SimVec2 = {
-          x: atkX(isH, 0.93),
+          x: atkX(isH, (dirCue.cornerSwing ?? 1) > 0 ? 0.955 : 0.9),
           y: lerp(cornerSpot.y, firstDrop.y, 0.42),
         };
         launchBallFlight({
@@ -3866,6 +4201,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           isThirdMan: false,
         });
       }
+      // v12.42 the train keeps attacking its three zones while the ball is in the air
+      if (dirCue.routeSubStep === 1) steerDirectorCornerTrain(state, dirCue, atkAgents, atkDoctrine, dt);
       if (assister && assister !== scorer) {
         // v12.38: the kicker walks back onto the pitch from the apron after his delivery
         applyAgentSteering({
@@ -3962,6 +4299,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           skipSeparation: true,
           isDefendingTeam: true,
         });
+        defGk.directorSteerAt = state.simTime;
       }
 
       applyAgentSteering({
@@ -4286,9 +4624,17 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
             speedBoost: 1.26,
           });
         }
+        // v12.42: the rebound poacher holds the line until the first shot is struck (a parry or a
+        // block never puts an offside player back onside)
+        const poacherHoldDepth = resolveDirectorScorerHoldDepth(
+          state,
+          dirCue,
+          defAgents,
+          getAttackDepth(isH, scorerDest.x),
+        );
         applyAgentSteering({
           agent: scorer,
-          targetX: scorerDest.x,
+          targetX: atkX(isH, poacherHoldDepth),
           targetY: scorerDest.y,
           sprintDemand: 1.0,
           teammates: atkAgents,
@@ -4297,10 +4643,18 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           skipSeparation: true,
           speedBoost: 1.26,
         });
+        const poacherReady =
+          isDirectorScorerLineReady(state, dirCue, scorer, defAgents) ||
+          dirCue.stageTimer >= DIRECTOR_LINE_GATE_TIMEOUT_SEC;
         if (
           hasAssisterBall &&
+          poacherReady &&
           (isWithinShootingZone(isH, assister.x, 0.70) || dirCue.stageTimer >= 1.15)
         ) {
+          if (!isDirectorScorerLineReady(state, dirCue, scorer, defAgents)) {
+            snapDirectorScorerToLine(state, dirCue, scorer, defAgents);
+          }
+          noteDirectorAssistLine(state, dirCue, scorer, computeOffsideLineX(defAgents, state.ball.x, isH));
           dirCue.routeSubStep = 1;
           const deflectSpot: SimVec2 =
             dirCue.reboundOrigin === 'woodwork'
@@ -4477,6 +4831,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         skipSeparation: true,
         isDefendingTeam: true,
       });
+      defGk.directorSteerAt = state.simTime;
 
       const finalReadyStep =
         dirCue.scrambleMode === 'goalmouth_scramble' ? 3 : 2;
@@ -4553,9 +4908,17 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           speedBoost: 1.26,
         });
       }
+      // v12.42 Law 11: before the pass he holds the line (var_offside: he is caught just beyond it)
+      const isVarRoute = dirCue.outcome === 'var_offside';
+      const scorerHoldDepth = resolveDirectorScorerHoldDepth(
+        state,
+        dirCue,
+        defAgents,
+        getAttackDepth(isH, lerp(scorer.x, scorerDest.x, 0.72)),
+      );
       applyAgentSteering({
         agent: scorer,
-        targetX: lerp(scorer.x, scorerDest.x, 0.72),
+        targetX: atkX(isH, scorerHoldDepth),
         targetY: lerp(scorer.y, scorerDest.y, 0.72),
         sprintDemand: 1.0,
         teammates: atkAgents,
@@ -4566,12 +4929,22 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       });
       if (defender) {
         // v12.38: his marker goes with the run (lane-side shoulder) while the ball is still at the feet
-        const markTo = resolveDirectorMarkerTarget({
+        // (v12.42 var_offside: he steps up with the rest of the line instead - the trap is set)
+        const markRun = resolveDirectorMarkerTarget({
           attackIsHome: isH,
           attacker: scorer,
           attackerRunTo: scorerDest,
           laneFrom: state.ball,
         });
+        const markTo = isVarRoute
+          ? {
+              x: atkX(
+                isH,
+                Math.max(0.5, secondLastDefenderDepthExcluding(defAgents, isH, defender.slotIndex) - 0.006),
+              ),
+              y: markRun.y,
+            }
+          : markRun;
         applyAgentSteering({
           agent: defender,
           targetX: markTo.x,
@@ -4587,7 +4960,15 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
 
       const assisterInLaunchZone =
         getAttackDepth(isH, assister.x) >= passerMinLaunchDepth;
-      if (assisterOnBall && (assisterInLaunchZone || dirCue.stageTimer >= 0.78)) {
+      const lineGateTimedOut = dirCue.stageTimer >= DIRECTOR_LINE_GATE_TIMEOUT_SEC;
+      const scorerLineReady = isDirectorScorerLineReady(state, dirCue, scorer, defAgents);
+      if (
+        assisterOnBall &&
+        (assisterInLaunchZone || dirCue.stageTimer >= 0.78) &&
+        (scorerLineReady || lineGateTimedOut)
+      ) {
+        if (!scorerLineReady) snapDirectorScorerToLine(state, dirCue, scorer, defAgents);
+        const lineXAtKick = computeOffsideLineX(defAgents, state.ball.x, isH);
         dirCue.routeSubStep = 1;
         // For fast counters, lead the pass into space ahead of scorer so scorer drives cleanly into box!
         const rawPassTarget: SimVec2 =
@@ -4635,6 +5016,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
                 ? '#38bdf8'
                 : '#34d399',
         });
+        noteDirectorAssistLine(state, dirCue, scorer, lineXAtKick);
         state.runIndicators.push({
           from: { x: scorer.x, y: scorer.y },
           to: scorerDest,
@@ -4830,6 +5212,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         speedBoost: saveDive ? 1.3 : undefined,
         isDefendingTeam: true,
       });
+      defGk.directorSteerAt = state.simTime;
     }
 
     if (dirCue.outcome === 'blocked' && defender) {
@@ -4878,7 +5261,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       // v12.37: the scoreboard clock meets the minute of the highlight (forward only, never back)
       syncClockToRevealMinute(state, dirCue.event.minute);
       dirCue.stageDuration =
-        dirCue.outcome === 'var_offside' ? 1.85 : dirCue.outcome === 'goal' ? GOAL_REVEAL_SEC : 1.55;
+        dirCue.outcome === 'var_offside'
+          ? DIRECTOR_VAR_REVEAL_SEC
+          : dirCue.outcome === 'goal'
+            ? GOAL_REVEAL_SEC
+            : 1.55;
       dirCue.revealed = true;
       state.revealedEventKeys.add(dirCue.key);
       state.localPaceMult = 1.0;
@@ -4922,6 +5309,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           intensity: 0.75,
           impactY: clamp(dirCue.shotEnd.y, 0.05, 0.95),
         };
+        // v12.42 VAR: the replay of the assist (frozen lines + feet) under `VAR CHECK` -> `NO GOAL`
+        startDirectorVarReview(state, dirCue);
         resetBallToSpot(state, atkX(isH, 0.994), dirCue.targetY, null, null);
       } else if (dirCue.outcome === 'save') {
         recordLiveShotEvent(state, isH, {
@@ -5667,8 +6056,8 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     state.thirdMan = null;
     state.transitionTimer = resolveTransitionWindowSec(defIsHome ? state.homeDoctrine : state.awayDoctrine);
     state.transitionTeamIsHome = defIsHome;
-    if (duel.carrierIsHome) state.homeGegenpressTimer = 3.0;
-    else state.awayGegenpressTimer = 3.0;
+    if (duel.carrierIsHome) state.homeGegenpressTimer = resolveCounterPressWindowSec(state.homeDoctrine);
+    else state.awayGegenpressTimer = resolveCounterPressWindowSec(state.awayDoctrine);
     state.tacticalLabel =
       defDoc.tactic === 'gegenpressing' ||
       defDoc.managerTraitId === 'gegenpress_guru' ||
@@ -5790,6 +6179,100 @@ function stepLiveAntiStall(state: PitchSimState, dt: number): void {
   }
 }
 
+// ============================================================================
+// v12.42 Law 11 offside: flag / VAR review / indirect free kick
+// ============================================================================
+
+/** Runs the offside watch; true when the flag went up this tick (play stopped). */
+function applyOffsideWatch(state: PitchSimState): boolean {
+  if (state.varReview) return false;
+  const call = stepOffsideWatch(state);
+  if (!call) return false;
+  handleOffsideCall(state, call);
+  return true;
+}
+
+/**
+ * The flag is up: a close call in the final third goes to a VAR review (play held on the picture of
+ * the pass), anything else is an indirect free kick to the defending side at once.
+ */
+function handleOffsideCall(state: PitchSimState, call: PitchOffsideCall): void {
+  state.stats.offsideCalls = (state.stats.offsideCalls ?? 0) + 1;
+  const bySide = state.stats.offsideCallsBySide ?? [0, 0];
+  bySide[call.attackIsHome ? 0 : 1] += 1;
+  state.stats.offsideCallsBySide = bySide;
+  const defendingIsHome = !call.attackIsHome;
+  if (shouldReviewOffsideWithVar(call, state.varReviewCooldown ?? 0)) {
+    settleBallOutOfPlay(state);
+    state.activeDuel = null;
+    state.activeSkillMove = null;
+    state.thirdMan = null;
+    state.oneTwoWall.active = false;
+    state.possessionIsHome = defendingIsHome;
+    const duration = VAR_REVIEW_MIN_SEC + nextSimRng(state) * (VAR_REVIEW_MAX_SEC - VAR_REVIEW_MIN_SEC);
+    state.varReview = {
+      timer: 0,
+      duration,
+      stage: 'check',
+      snapshot: call.snapshot,
+      offenderIdx: call.offenderIdx,
+      margin: call.margin,
+      fromDirector: false,
+      spotX: call.spotX,
+      spotY: call.spotY,
+    };
+    state.varReviewCooldown = VAR_REVIEW_COOLDOWN_SEC;
+    state.stats.offsideVarReviews = (state.stats.offsideVarReviews ?? 0) + 1;
+    showBroadcastBanner(state, 'offside', call.attackIsHome, {
+      title: VAR_CHECK_TITLE,
+      ttl: VAR_VERDICT_AT_SEC + 0.05,
+      whistle: false,
+    });
+    return;
+  }
+  if (
+    !beginOffsideIndirectFreeKick(state, defendingIsHome, call.spotX, call.spotY, {
+      offenderIdx: call.offenderIdx,
+    })
+  ) {
+    // (a restart / Director already owns the ball: the flag only stops the move)
+    settleBallOutOfPlay(state);
+  }
+}
+
+/** Open-play VAR review: everyone holds still while the lines are drawn; true while play is held. */
+function stepOpenPlayVarReview(state: PitchSimState, dt: number): boolean {
+  const review = state.varReview;
+  if (!review || review.fromDirector) return false;
+  review.timer += dt;
+  for (const team of [state.homeAgents, state.awayAgents]) {
+    for (const a of team) {
+      a.vx *= 0.82;
+      a.vy *= 0.82;
+      if (Math.hypot(a.vx, a.vy) < 0.004) {
+        a.vx = 0;
+        a.vy = 0;
+      }
+      a.x = clamp(a.x + a.vx * dt, 0.01, 0.99);
+      a.y = clamp(a.y + a.vy * dt, 0.01, 0.99);
+    }
+  }
+  if (review.stage === 'check' && review.timer >= VAR_VERDICT_AT_SEC) {
+    review.stage = 'verdict';
+    showBroadcastBanner(state, 'offside', review.snapshot.attackIsHome, {
+      title: VAR_VERDICT_TITLE_IFK,
+      ttl: Math.max(0.6, review.duration - review.timer + 0.5),
+      whistle: false,
+    });
+  }
+  if (review.timer < review.duration) return true;
+  state.varReview = null;
+  beginOffsideIndirectFreeKick(state, !review.snapshot.attackIsHome, review.spotX, review.spotY, {
+    silent: true,
+  });
+  return true;
+}
+
 export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   if (state.completed) return;
 
@@ -5903,9 +6386,24 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     }
   }
 
+  // v12.42 VAR offside review: play is held on the frozen picture of the pass (the clock runs on)
+  if ((state.varReviewCooldown ?? 0) > 0) {
+    state.varReviewCooldown = Math.max(0, (state.varReviewCooldown ?? 0) - effDt);
+  }
+  if (state.varReview) {
+    if (state.varReview.fromDirector) {
+      state.varReview.timer += dt;
+      if (state.varReview.timer >= VAR_VERDICT_AT_SEC) state.varReview.stage = 'verdict';
+      if (!state.director || state.varReview.timer >= state.varReview.duration) state.varReview = null;
+    } else if (stepOpenPlayVarReview(state, effDt)) {
+      updateLiveMetrics(state, effDt, false);
+      return;
+    }
+  }
+
   // Trigger upcoming matchEngine highlight smoothly ~1.25 minutes ahead
   // (an open-play restart in progress is finished first: Director and restarts never overlap)
-  if (!state.director && !state.restart && !state.cardFoul) {
+  if (!state.director && !state.restart && !state.cardFoul && !state.varReview) {
     const upcoming = state.scheduledEvents.find(
       ({ key, event }) =>
         isDirectorRelevantEvent(state, key, event) &&
@@ -5977,6 +6475,12 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   // Step Ball Physics (micro-substepped 2.5D Magnus + gravity + bounce + rondo cadence)
   stepBallPhysics(state, effDt, computeCarrierDecisionDelay);
 
+  // v12.42 Law 11: the first touch after a pass by a player who stood offside when it was played
+  if (applyOffsideWatch(state)) {
+    updateLiveMetrics(state, effDt, false);
+    return;
+  }
+
   // v12.32 open-play restarts: a ball that really crossed a line -> throw-in / goal kick / corner
   if (!state.director) {
     if (state.restart) {
@@ -6037,6 +6541,10 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
       const inBoxZone =
         getAttackDepth(carrierIsHome, carrier.x) >= 0.80 &&
         Math.abs(carrier.y - 0.5) < 0.25;
+      const counterBreak =
+        state.transitionTimer > 0 &&
+        state.transitionTeamIsHome === carrierIsHome &&
+        atkDoc.counterSprintUrgency >= COUNTER_BREAK_MIN_URGENCY;
       // v12.37 clear_danger: deep in the own half with a man on him he neither shields nor dribbles,
       // the decision (safe pass / clearance) is taken at once
       const clearDangerNow =
@@ -6063,6 +6571,14 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
               atkDoctrine: atkDoc,
               stallPressure: clamp(state.stallPassCount * 0.2, 0, 1),
             });
+          } else if (counterBreak && closestDefDist >= 0.048) {
+            // v12.42 a counter-minded side breaking on the turnover does not stop to shield:
+            // he lets it go (or carries on) at once
+            carrier.carrierPhase = 'draw_and_release';
+            state.carrierDecisionDelay = Math.min(
+              state.carrierDecisionDelay,
+              state.carrierHoldTimer + COUNTER_BREAK_RELEASE_SEC,
+            );
           } else if (
             !inBoxZone &&
             state.carrierHoldTimer >= 0.12 &&
@@ -6083,9 +6599,14 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
         carrier.carrierShieldTimer += effDt;
         carrier.targetX = carrier.x;
         carrier.targetY = carrier.y;
+        // v12.42 a crowd is closing on him: he lays it off before it becomes a scrum
+        const crowded =
+          carrier.carrierShieldTimer >= SHIELD_CROWD_MIN_SEC &&
+          countBallZoneCrowd(state, carrier) >= SHIELD_CROWD_RELEASE_COUNT;
         if (
           carrier.carrierShieldTimer >= carrier.carrierShieldTargetDur ||
-          !frontBlocked
+          !frontBlocked ||
+          crowded
         ) {
           carrier.carrierPhase = 'draw_and_release';
           state.carrierDecisionDelay = Math.min(
@@ -6145,6 +6666,8 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
           defDoc.zonePressEdge * 0.25 +
           defDoc.attackUrgency * 0.25 +
           activePressBoost +
+          // v12.42 a gegenpressing side in its counter-press window wins it back sooner
+          (isGegenpressHunting(state, !carrierIsHome) ? GEGENPRESS_STEAL_BONUS : 0) +
           rolePressDelta -
           atkDoc.composure * 0.22 +
           (0.55 - targetPoss) * 0.45,
@@ -6254,6 +6777,9 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
 
   // v12.37 long goal kick: target man and centre-back meet the ball in the air
   stepLongKickAerialDuel(state, effDt);
+
+  // v12.42 a touch taken in the team update (loose-ball pick-up, run onto a pass) is judged this tick
+  applyOffsideWatch(state);
 
   // v12.37 global anti-stall: a dead ball or 22 statues never last
   stepLiveAntiStall(state, effDt);

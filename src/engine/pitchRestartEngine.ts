@@ -82,15 +82,42 @@ export const THROW_IN_SHOWCASE_COOLDOWN_SEC = 18;
 export const CORNER_SHOWCASE_COOLDOWN_SEC = 20;
 export const GOAL_KICK_RESTART_SEC = 0.6;
 /** v12.37 set-piece breathing room: how long the taker stands over the dead ball before he plays it. */
+// v12.42: real dead-ball rhythm - the taker sets the ball, looks up and the box settles before the kick
 export const RESTART_READY_SEC = {
-  corner_kick: 0.85,
-  corner_kick_quick: 0.75,
-  free_kick: 0.82,
-  goal_kick_short: 0.72,
-  goal_kick_long: 0.86,
-  throw_in: 0.58,
-  throw_in_quick: 0.5,
+  corner_kick: 1.55,
+  corner_kick_quick: 1.05,
+  free_kick: 1.5,
+  free_kick_buildup: 1.05,
+  goal_kick_short: 1.05,
+  goal_kick_long: 1.35,
+  throw_in: 0.95,
+  throw_in_quick: 0.7,
 } as const;
+/**
+ * v12.42 at 2x a dramatic dead ball (corner, free kick into the box / at goal, long goal kick, the
+ * Director's set-piece whistle and setup) is felt at about 1.35x: render-only, the accumulator just
+ * collects time more slowly - the fixed 1/60 s simulation step and its determinism are untouched.
+ */
+export const SET_PIECE_2X_FELT_PACE = 1.35;
+
+export function resolveSetPieceVisualPaceMult(
+  sim: Pick<PitchSimState, 'restart' | 'director'>,
+  curSpeed: number,
+): number {
+  if (curSpeed !== 2) return 1;
+  const r = sim.restart;
+  const dramaticRestart =
+    r !== null &&
+    (r.kind === 'corner_kick' ||
+      (r.kind === 'free_kick' && r.fkTier !== undefined && r.fkTier !== 'buildup') ||
+      (r.kind === 'goal_kick' && r.goalKickMode === 'long_kick'));
+  const d = sim.director;
+  const directorSetPiece =
+    d !== null &&
+    (d.stage === 'set_piece_setup' || (d.stage === 'earn_set_piece' && d.earnPhase === 'whistle'));
+  return dramaticRestart || directorSetPiece ? SET_PIECE_2X_FELT_PACE / 2 : 1;
+}
+
 /** v12.37 goal kick walk: the short option is quick, the long kick waits for the forwards to push up. */
 export const GOAL_KICK_SHORT_WALK_SEC = 0.55;
 export const GOAL_KICK_LONG_WALK_SEC = 1.15;
@@ -325,6 +352,18 @@ export const FREE_KICK_RUNNER_LINE_MAX = 0.86;
 /** How far beyond the line the runners attack, and how long before the kick they go. */
 export const FREE_KICK_RUNNER_RUN_DEPTH = 0.075;
 export const FREE_KICK_RUN_SEC = 0.45;
+/** v12.42 direct / box free kick: 3-4 measured steps back from the ball, a pause, then a 0.38s run-up. */
+export const FREE_KICK_BACKSTEP_DIST = 0.026;
+export const FREE_KICK_BACKSTEP_SEC = 0.55;
+export const FREE_KICK_RUN_UP_SEC = 0.38;
+/** v12.42 the corner taker raises an arm to signal the routine at the start of his set. */
+export const CORNER_SIGNAL_SEC = 0.45;
+/** v12.42 the defending keeper waves his wall into line at a direct free kick. */
+export const FREE_KICK_GK_GESTURE_SEC = 0.6;
+/** v12.42 the thrower holds the ball overhead this long before the throw. */
+export const THROW_IN_OVERHEAD_HOLD_SEC = 0.4;
+/** v12.42 the two throw-in options swap sides (cross-switch) until this far into the set. */
+export const THROW_IN_SWITCH_SEC = 0.3;
 /** A build-up free kick is played at least this much forward of the spot. */
 export const FREE_KICK_FORWARD_MIN_GAIN = 0.02;
 /** Ctrl-point offset of a curled free-kick cross (bends toward goal, away from the keeper). */
@@ -344,9 +383,12 @@ export const CORNER_CROSS_MIN_ARC_Z = 0.65;
 export const CORNER_CROSS_MAX_ARC_Z = 0.85;
 export const CORNER_CROSS_SPEED = 0.44;
 export const CORNER_SWING_CTRL_OFFSET = 0.06;
-export const CORNER_ZONE_RUN_SEC = 0.45;
-export const CORNER_WALK_MIN_SEC = 0.9;
-export const CORNER_WALK_MAX_SEC = 1.3;
+export const CORNER_ZONE_RUN_SEC = 0.6;
+export const CORNER_WALK_MIN_SEC = 1.15;
+/** v12.42 open-play free kick walk window (the wall and the runners form while the taker places the ball). */
+export const FREE_KICK_WALK_MIN_SEC = 1.05;
+export const FREE_KICK_WALK_MAX_SEC = 1.45;
+export const CORNER_WALK_MAX_SEC = 1.55;
 export const CORNER_QUICK_WALK_MIN_SEC = 0.6;
 export const CORNER_QUICK_WALK_MAX_SEC = 0.8;
 export const CORNER_REST_DEFENDERS = 2;
@@ -359,11 +401,14 @@ export const CORNER_ATTACK_ZONES: readonly { id: string; depth: number; y: numbe
   { id: 'near_post', depth: 0.94, y: 0.455 },
   { id: 'edge', depth: 0.815, y: 0.52 },
 ];
-/** Where the three headers wait before their late runs (crossing paths into the zones). */
-const CORNER_ZONE_STARTS: readonly { depth: number; y: number }[] = [
-  { depth: 0.862, y: 0.6 },
-  { depth: 0.872, y: 0.64 },
-  { depth: 0.868, y: 0.5 },
+/**
+ * v12.42 the three headers queue in a train by the penalty spot (front: far post, middle: penalty spot,
+ * back: near post) and split three ways on the late run.
+ */
+export const CORNER_TRAIN_STARTS: readonly { depth: number; y: number }[] = [
+  { depth: 0.862, y: 0.552 },
+  { depth: 0.876, y: 0.545 },
+  { depth: 0.848, y: 0.559 },
 ];
 /** Defending zonal spots: near post, the 6-yard line x3, the edge of the box. */
 export const CORNER_ZONAL_SPOTS: readonly { id: string; depth: number; y: number }[] = [
@@ -794,7 +839,7 @@ function planCornerKick(state: PitchSimState, r: PitchRestartState, quickOnly: b
   if (edge) offerIdxs.push(edge.slotIndex);
   const zones = offerIdxs.map((_, k) => cornerPoint(r, CORNER_ATTACK_ZONES[k].depth, CORNER_ATTACK_ZONES[k].y));
   const starts = offerIdxs.map((_, k) =>
-    k < CORNER_ZONE_STARTS.length ? cornerPoint(r, CORNER_ZONE_STARTS[k].depth, CORNER_ZONE_STARTS[k].y) : zones[k],
+    k < CORNER_TRAIN_STARTS.length ? cornerPoint(r, CORNER_TRAIN_STARTS[k].depth, CORNER_TRAIN_STARTS[k].y) : zones[k],
   );
   const shortOpt = nearestOutfield(agents, r.spotX, r.spotY, undefined, [r.takerIdx, ...offerIdxs, ...rest]);
   if (shortOpt) offerIdxs.push(shortOpt.slotIndex);
@@ -985,12 +1030,12 @@ export interface OpenPlayRestartHooks {
 // ----------------------------------------------------------------------------
 
 export type SetPieceBroadcastKind = 'corner_kick' | 'free_kick' | 'penalty_kick' | 'goal_kick_long';
-/** Length of the TV wipe that opens a corner / free kick / penalty / long goal kick (0.24-0.28s). */
+/** v12.42 length of the navy TV wipe that opens a corner / free kick / penalty / long goal kick (0.30s). */
 export const SET_PIECE_WIPE_SEC: Readonly<Record<SetPieceBroadcastKind, number>> = {
-  corner_kick: 0.26,
-  free_kick: 0.26,
-  penalty_kick: 0.28,
-  goal_kick_long: 0.24,
+  corner_kick: 0.3,
+  free_kick: 0.3,
+  penalty_kick: 0.3,
+  goal_kick_long: 0.3,
 };
 export const SET_PIECE_PREP_STATUS = '세트피스 준비 중';
 /** 9.15m (10 yards) on the 105 x 68 pitch, in normalized units per axis. */
@@ -1332,9 +1377,10 @@ export function beginOpenPlayFreeKick(
     nextSimRng(state) < resolveDirectFreeKickShootChance(taker.profile.attrs.sho, depth, yOffset);
 
   const takerDist = Math.hypot(taker.x - spotX, taker.y - spotY);
+  // v12.42 unhurried: the free-kick shape takes 1.05-1.45s to form
   const walkDuration = Math.max(
     opts.minWalkSec ?? 0,
-    clamp(takerDist / Math.max(0.08, taker.profile.baseMaxSpeed), 0.7, 1.3),
+    clamp(takerDist / Math.max(0.08, taker.profile.baseMaxSpeed), FREE_KICK_WALK_MIN_SEC, FREE_KICK_WALK_MAX_SEC),
   );
 
   state.restart = {
@@ -1346,7 +1392,7 @@ export function beginOpenPlayFreeKick(
     timer: 0,
     phase: 'walk',
     walkDuration,
-    readyDuration: RESTART_READY_SEC.free_kick,
+    readyDuration: fkTier === 'buildup' ? RESTART_READY_SEC.free_kick_buildup : RESTART_READY_SEC.free_kick,
     targetIdx: null,
     offerIdxs,
     quick: false,
@@ -1374,6 +1420,69 @@ export function beginOpenPlayFreeKick(
   fouled.touchCooldown = Math.max(fouled.touchCooldown, 0.6);
   setAgentPose(fouled, 'duel_clash', 0.55, 'duel_spark');
   showBroadcastBanner(state, 'free_kick', fouledIsHome);
+  return true;
+}
+
+/**
+ * v12.42 Law 11: an offside offence is an indirect free kick to the defending side where the offender
+ * became involved. Always a build-up restart (nobody may score from it directly), no wall, and it is
+ * not limited by the foul free-kick cooldown. `silent`: the VAR verdict already announced it.
+ */
+export function beginOffsideIndirectFreeKick(
+  state: PitchSimState,
+  defendingIsHome: boolean,
+  spotXRaw: number,
+  spotYRaw: number,
+  opts: { silent?: boolean; offenderIdx?: number } = {},
+): boolean {
+  if (state.director || state.restart) return false;
+  const agents = teamOf(state, defendingIsHome);
+  const spotX = clamp(spotXRaw, 0.03, 0.97);
+  const spotY = clamp(spotYRaw, 0.04, 0.96);
+  const dir = defendingIsHome ? 1 : -1;
+  const taker =
+    nearestOutfield(agents, spotX, spotY, (a) => !isForwardRole(a)) ?? nearestOutfield(agents, spotX, spotY);
+  if (!taker) return false;
+  // Two outlets: one into midfield, one wide - never behind the ball
+  const offerIdxs: number[] = [];
+  for (let k = 0; k < 2; k += 1) {
+    const o = nearestOutfield(agents, spotX, spotY, undefined, [taker.slotIndex, ...offerIdxs]);
+    if (o) offerIdxs.push(o.slotIndex);
+  }
+  const inward = spotY < 0.5 ? 1 : -1;
+  const fkOfferSpots = [
+    { x: clamp(spotX + dir * 0.11, 0.06, 0.94), y: clamp(spotY + inward * 0.12, 0.08, 0.92) },
+    { x: clamp(spotX + dir * 0.08, 0.06, 0.94), y: clamp(spotY - inward * 0.1, 0.08, 0.92) },
+  ];
+  const takerDist = Math.hypot(taker.x - spotX, taker.y - spotY);
+  const walkDuration = clamp(takerDist / Math.max(0.08, taker.profile.baseMaxSpeed), 0.7, 1.3);
+  state.restart = {
+    kind: 'free_kick',
+    teamIsHome: defendingIsHome,
+    takerIdx: taker.slotIndex,
+    spotX,
+    spotY,
+    timer: 0,
+    phase: 'walk',
+    walkDuration,
+    readyDuration: RESTART_READY_SEC.free_kick_buildup,
+    targetIdx: null,
+    offerIdxs,
+    quick: true,
+    wallIdxs: [],
+    fkDelivery: 'buildup',
+    fkTier: 'buildup',
+    fkShoot: false,
+    fkOfferSpots,
+    elapsed: 0,
+  };
+  stopLivePlayForRestart(state, defendingIsHome);
+  if (opts.silent) return true;
+  state.impactRing = { x: spotX, y: spotY, alpha: 1, color: '#fbbf24' };
+  const offender = opts.offenderIdx !== undefined ? teamOf(state, !defendingIsHome)[opts.offenderIdx] : undefined;
+  showBroadcastBanner(state, 'offside', !defendingIsHome, {
+    subtitle: offender?.profile.name,
+  });
   return true;
 }
 
@@ -1617,12 +1726,26 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
           : r.kind === 'free_kick'
             ? r.fkRunSpots?.[k]
             : undefined;
-    const spot = runSpot ?? (isGoalKick ? goalKickStageSpot(state, r, r.offerIdxs[k]) : offerSpot(r, k));
+    // v12.42 throw-in cross-switch: the two options start on each other's spot, then cross to lose markers
+    const crossSwitch =
+      r.kind === 'throw_in' &&
+      !r.quick &&
+      r.offerIdxs.length === 2 &&
+      (r.phase === 'walk' || (r.phase === 'ready' && r.timer < THROW_IN_SWITCH_SEC));
+    const switchedCross =
+      r.kind === 'throw_in' && !r.quick && r.offerIdxs.length === 2 && r.phase === 'ready' && !crossSwitch;
+    const spot =
+      runSpot ??
+      (isGoalKick
+        ? goalKickStageSpot(state, r, r.offerIdxs[k])
+        : crossSwitch
+          ? offerSpot(r, 1 - k)
+          : offerSpot(r, k));
     applyAgentSteering({
       agent: o,
       targetX: spot.x,
       targetY: spot.y,
-      sprintDemand: runSpot ? 1 : isGoalKick && r.goalKickMode === 'long_kick' ? 0.92 : 0.7,
+      sprintDemand: runSpot || switchedCross ? 1 : isGoalKick && r.goalKickMode === 'long_kick' ? 0.92 : 0.7,
       teammates: agents,
       doctrine,
       dt,
@@ -1690,7 +1813,66 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
 
   if (r.phase === 'ready') {
     const runUp = r.kind === 'corner_kick' && r.timer >= r.readyDuration - CORNER_RUN_UP_SEC;
-    if (runUp) {
+    // v12.42 signals: the corner taker raises an arm; at a direct free kick the keeper waves his wall
+    if (!r.signalled) {
+      r.signalled = true;
+      if (r.kind === 'corner_kick' && !r.quick) {
+        setAgentPose(taker, 'call_for_ball', CORNER_SIGNAL_SEC, 'none');
+      } else if (r.kind === 'free_kick' && r.fkTier === 'direct') {
+        const gk = teamOf(state, !r.teamIsHome)[0];
+        if (gk) setAgentPose(gk, 'call_for_ball', FREE_KICK_GK_GESTURE_SEC, 'none');
+      }
+    }
+    const setPieceFk = r.kind === 'free_kick' && !r.quick && r.fkTier !== undefined && r.fkTier !== 'buildup';
+    if (setPieceFk) {
+      // v12.42 3-4 steps back facing the ball, a pause over it, then a 0.38s run-up onto the strike
+      const goalX = r.teamIsHome ? 1 : 0;
+      const gx = goalX - r.spotX;
+      const gy = 0.5 - r.spotY;
+      const g = Math.max(1e-5, Math.hypot(gx, gy));
+      const ux = gx / g;
+      const uy = gy / g;
+      const runUpStart = r.readyDuration - FREE_KICK_RUN_UP_SEC;
+      const back = {
+        x: clamp(stand.x - ux * FREE_KICK_BACKSTEP_DIST, 0.02, 0.98),
+        y: clamp(stand.y - uy * FREE_KICK_BACKSTEP_DIST, 0.03, 0.97),
+      };
+      if (r.timer < FREE_KICK_BACKSTEP_SEC) {
+        applyAgentSteering({
+          agent: taker,
+          targetX: back.x,
+          targetY: back.y,
+          sprintDemand: 0.3,
+          teammates: agents,
+          jockeyBallPos: { x: r.spotX, y: r.spotY },
+          doctrine,
+          dt,
+          skipSeparation: true,
+        });
+      } else if (r.timer < runUpStart) {
+        taker.vx = 0;
+        taker.vy = 0;
+      } else {
+        const strikeX = r.spotX - ux * 0.006;
+        const strikeY = r.spotY - uy * 0.006;
+        const dist = Math.hypot(strikeX - taker.x, strikeY - taker.y);
+        const left = Math.max(dt, r.readyDuration - r.timer);
+        const need = dist / (Math.max(0.08, taker.profile.baseMaxSpeed) * left);
+        applyAgentSteering({
+          agent: taker,
+          targetX: strikeX,
+          targetY: strikeY,
+          sprintDemand: clamp(0.55 + need * 0.5, 0.55, 1),
+          teammates: agents,
+          jockeyBallPos: { x: r.spotX, y: r.spotY },
+          doctrine,
+          dt,
+          skipSeparation: true,
+          noArriveSlowdown: true,
+          speedBoost: need > 1 ? clamp(need, 1, 1.28) : 1,
+        });
+      }
+    } else if (runUp) {
       // v12.38: the diagonal run-up from behind the flag to the ball on the arc (a few strides)
       const kickPoint = resolveCornerKickPoint(r);
       applyAgentSteering({
@@ -1727,11 +1909,15 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
       // v12.33: the ball follows the hands on the throw_in strip (feet on the line): chest ->
       // behind the head (f1) -> overhead (f2) -> released on f3
       // v12.37: he holds the ball for a breath first, so the release lands on readyDuration
-      const stripLead = Math.max(
-        0,
-        r.readyDuration - (THROW_IN_STRIP_SEC * THROW_IN_RELEASE_FRAME) / THROW_IN_STRIP_FRAMES,
-      );
-      if (r.timer >= stripLead) taker.spriteAnimTimer += dt * PITCH_ANIM_TIMER_RATES.default.base;
+      // v12.42: the ball is held overhead (f2) for 0.4s before the throw (quick throws barely pause)
+      const frameSec = THROW_IN_STRIP_SEC / THROW_IN_STRIP_FRAMES;
+      const overheadHold = r.quick ? 0 : THROW_IN_OVERHEAD_HOLD_SEC;
+      const stripLead = Math.max(0, r.readyDuration - frameSec * THROW_IN_RELEASE_FRAME - overheadHold);
+      const holdingOverhead =
+        overheadHold > 0 &&
+        resolveThrowInLocalFrame(taker.spriteAnimTimer) === THROW_IN_RELEASE_FRAME - 1 &&
+        r.timer < r.readyDuration - frameSec;
+      if (r.timer >= stripLead && !holdingOverhead) taker.spriteAnimTimer += dt * PITCH_ANIM_TIMER_RATES.default.base;
       const frame = resolveThrowInLocalFrame(taker.spriteAnimTimer);
       const hold = resolveThrowInHandHold(frame);
       const b = state.ball;
@@ -1768,6 +1954,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
   state.restartReleasedAt = { restart: r, simTime: state.simTime };
   // v12.39 direct free kick: he goes for goal (the honest open-play shot: saves / wall / wide / frame)
   if (r.kind === 'free_kick' && r.fkShoot && hooks.directFreeKickShot?.(state, taker, r.teamIsHome)) {
+    setAgentPose(taker, 'power_kick', 0.42, taker.fxCue);
     state.stats.directFreeKickShots += 1;
     state.carrierHoldTimer = 0;
     state.carrierDecisionDelay = 0.3;

@@ -354,8 +354,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(26);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -524,18 +524,19 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
     expect(PITCH_LOCOMOTION_PHASE_SCALE).toEqual({ 1: 1, 2: 1, 4: 0.45 });
     for (const action of ['jog', 'sprint', 'dribble_run'] as const) {
       // 1x: the 8 frames are visited in order over exactly one cycle, never skipping or repeating
+      // (v12.42: strides x0.8 for the 1500px turf, so 0.12/s keeps jog cadence under the 40Hz ceiling)
       const seen: number[] = [];
       for (let k = 0; k < 64; k += 1) {
         const r = resolveAgentSpriteFrame(
-          { spriteAction: action, spriteAnimTimer: 999, facingRight: true, vx: 0.15, vy: 0, animPhase: 3 + k / 64 },
+          { spriteAction: action, spriteAnimTimer: 999, facingRight: true, vx: 0.12, vy: 0, animPhase: 3 + k / 64 },
           1,
         );
         if (seen[seen.length - 1] !== r.localFrame) seen.push(r.localFrame);
       }
       expect(seen, action).toEqual([0, 1, 2, 3, 4, 5, 6, 7]);
       // the timer is irrelevant: only the phase picks the frame
-      const a = resolveAgentSpriteFrame({ spriteAction: action, spriteAnimTimer: 0, facingRight: true, vx: 0.15, vy: 0, animPhase: 0.4 }, 1);
-      const b = resolveAgentSpriteFrame({ spriteAction: action, spriteAnimTimer: 77, facingRight: true, vx: 0.15, vy: 0, animPhase: 0.4 }, 1);
+      const a = resolveAgentSpriteFrame({ spriteAction: action, spriteAnimTimer: 0, facingRight: true, vx: 0.12, vy: 0, animPhase: 0.4 }, 1);
+      const b = resolveAgentSpriteFrame({ spriteAction: action, spriteAnimTimer: 77, facingRight: true, vx: 0.12, vy: 0, animPhase: 0.4 }, 1);
       expect(a.localFrame).toBe(b.localFrame);
     }
     // 2x keeps the full 8-frame cycle while its cadence fits under the 32Hz ceiling (1:1 phase)
@@ -543,7 +544,7 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
     for (let k = 0; k < 64; k += 1) {
       frames2x.add(
         resolveAgentSpriteFrame(
-          { spriteAction: 'sprint', spriteAnimTimer: 0, facingRight: true, vx: 0.07, vy: 0, animPhase: (k / 64) * 2 },
+          { spriteAction: 'sprint', spriteAnimTimer: 0, facingRight: true, vx: 0.055, vy: 0, animPhase: (k / 64) * 2 },
           2,
         ).localFrame,
       );
@@ -585,8 +586,8 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
     const top = { spriteAction: 'sprint' as const, spriteAnimTimer: 0, facingRight: true, vx: 0.24, vy: 0, animPhase: 1 };
     expect(resolveAgentSpriteFrame(top, 4).effectiveHz).toBeCloseTo(PITCH_SPRITE_MAX_HZ_FAST, 6);
     // faster running = faster feet (compared below the 2x snap threshold, where every frame shows)
-    const slow = { ...top, vx: 0.05 };
-    const brisk = { ...top, vx: 0.07 };
+    const slow = { ...top, vx: 0.04 };
+    const brisk = { ...top, vx: 0.055 };
     expect(resolveAgentSpriteFrame(slow, 2).effectiveHz).toBeLessThan(resolveAgentSpriteFrame(brisk, 2).effectiveHz);
     expect(resolveAgentSpriteFrame(slow, 1).effectiveHz).toBeLessThan(resolveAgentSpriteFrame(brisk, 1).effectiveHz);
     expect(pitchMatch2dSrc).toContain('resolveAgentSpriteFrame(');
@@ -851,16 +852,18 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.41.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.41.0');
+  it('18. v12.34.0 stays in the notes (v12.42.1 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.42.1');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.41.0', 'v12.40.0', 'v12.39.0', 'v12.38.1', 'v12.38.0']) {
+    for (const v of ['v12.42.1', 'v12.42.0', 'v12.41.0', 'v12.40.0', 'v12.39.0']) {
       expect(whatsNewSrc).toContain(v);
     }
-    // v12.41.0: the v12.37.0 tab rolled off (only the latest five stay)
+    // v12.42.1: the v12.38.1 tab rolled off (only the latest five stay)
+    expect(whatsNewSrc).not.toContain('v12.38.1');
+    expect(whatsNewSrc).not.toContain('v12.38.0');
     expect(whatsNewSrc).not.toContain('v12.37.0');
     expect(whatsNewSrc).not.toContain('v12.36.0');
     expect(whatsNewSrc).not.toContain('v12.35.0');

@@ -144,20 +144,20 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(19);
     expect(PITCH_SPRITE_STRIP_W).toBe(64 * PITCH_SPRITE_FRAME_COUNT);
-    expect(PITCH_SPRITE_STRIP_W).toBe(12288);
+    expect(PITCH_SPRITE_STRIP_W).toBe(13824);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
   });
 
   it('2. 25 actions / 186 frames with 8 unique 8-frame skill bodies mapped 1:1 to the 8 skill moves', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(26);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(192);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
     let next = 0;
     for (const action of PITCH_SPRITE_ACTIONS) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(spec.startFrame).toBe(next);
       next += spec.frameCount;
     }
-    expect(next).toBe(192);
+    expect(next).toBe(216);
 
     expect(PITCH_SKILL_BODY_ACTIONS).toHaveLength(8);
     for (const action of PITCH_SKILL_BODY_ACTIONS) {
@@ -211,11 +211,12 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(resolvePitchSpriteMaxHz(2)).toBe(32);
     expect(resolvePitchSpriteMaxHz(4)).toBe(16);
 
-    // strides re-tuned to the measured 64px foot travel per gait cycle (M tier)
-    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.032, 4);
-    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.039, 4);
-    expect(PITCH_STRIDE_LENGTHS.dribble_run).toBeCloseTo(0.0335, 4);
-    expect(PITCH_STRIDE_MAX_CYCLES_PER_SEC).toBeCloseTo(5.2, 4);
+    // strides re-tuned to the measured 64px foot travel per gait cycle (M tier),
+    // v12.42: x0.8 for the 1.25x larger 1500px turf, cadence cap 5.2 -> 6.5
+    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.0256, 4);
+    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0312, 4);
+    expect(PITCH_STRIDE_LENGTHS.dribble_run).toBeCloseTo(0.0268, 4);
+    expect(PITCH_STRIDE_MAX_CYCLES_PER_SEC).toBeCloseTo(6.5, 4);
 
     // hysteresis: a drifting player below 0.010/s never paddles his feet
     expect(PITCH_GAIT_PHASE_MIN_SPEED).toBeCloseTo(0.01, 5);
@@ -317,7 +318,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     const runnerRecs = new Set(
       Array.from({ length: PITCH_SPRITE_FRAME_COUNT }, (_, f) => small.byCanvas.get(runner.frameSource!(f, 0)!.canvas)!),
     );
-    expect(runnerRecs.size).toBe(26);
+    expect(runnerRecs.size).toBe(30);
     expect([...runnerRecs].reduce((n, r) => n + r.puts, 0)).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect([...runnerRecs].reduce((n, r) => n + r.fills, 0)).toBe(0);
     const jogStart = PITCH_SPRITE_ACTION_SPECS.jog.startFrame + 2;

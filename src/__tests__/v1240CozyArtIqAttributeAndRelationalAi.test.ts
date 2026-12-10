@@ -206,8 +206,8 @@ describe('v12.40 Part A: cozy art harmony', () => {
       expect(src).not.toContain('backdrop-blur');
       expect(src).not.toMatch(/zoom\s*:/);
     }
-    // v12.41.0 is current; v12.40.0 stays in the full patch notes
-    expect(CURRENT_APP_VERSION).toBe('v12.41.0');
+    // v12.42.1 is current; v12.40.0 stays in the full patch notes
+    expect(CURRENT_APP_VERSION).toBe('v12.42.1');
   });
 });
 

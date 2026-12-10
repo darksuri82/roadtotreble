@@ -132,11 +132,11 @@ function createMockStadiumContextFactory() {
 }
 
 describe('v12.30.0 1280x624 Luxury Stadium Renderer, Live Details & Guardrails', () => {
-  it('1. preserves 1280x624 (1200x560 turf, 16 stripes) & Bayer 4x4 3-tone dither wear profile', () => {
-    expect(PITCH_WORLD_W).toBe(1280);
-    expect(PITCH_WORLD_H).toBe(624);
-    expect(PITCH_WORLD_TURF_W).toBe(1200);
-    expect(PITCH_WORLD_TURF_H).toBe(560);
+  it('1. preserves the v12.42 1600x780 world (1500x700 turf, 16 stripes) & Bayer 4x4 3-tone dither wear profile', () => {
+    expect(PITCH_WORLD_W).toBe(1600);
+    expect(PITCH_WORLD_H).toBe(780);
+    expect(PITCH_WORLD_TURF_W).toBe(1500);
+    expect(PITCH_WORLD_TURF_H).toBe(700);
     expect(STADIUM_TURF_STRIPE_COUNT).toBe(16);
 
     const flatBayer = BAYER_4X4.flat();
@@ -147,10 +147,10 @@ describe('v12.30.0 1280x624 Luxury Stadium Renderer, Live Details & Guardrails',
     expect(sampleBayer4x4(5, 7)).toBeLessThan(1);
 
     // Goalmouth wears heavily while deep midfield off-spot turf stays fresh
-    const leftGoalWear = computeTurfWearIntensity(58, 312);
-    const rightGoalWear = computeTurfWearIntensity(1222, 312);
-    const midfieldSpotless = computeTurfWearIntensity(450, 220);
-    const touchlineWear = computeTurfWearIntensity(640, 34);
+    const leftGoalWear = computeTurfWearIntensity(72, 390);
+    const rightGoalWear = computeTurfWearIntensity(1528, 390);
+    const midfieldSpotless = computeTurfWearIntensity(562, 275);
+    const touchlineWear = computeTurfWearIntensity(800, 42);
     const outsideTurfWear = computeTurfWearIntensity(10, 10);
 
     expect(leftGoalWear).toBeGreaterThan(0.5);
@@ -193,8 +193,8 @@ describe('v12.30.0 1280x624 Luxury Stadium Renderer, Live Details & Guardrails',
       isBigMatch: false,
     });
     expect(base1).toBe(base1Repeat);
-    expect(factory.canvases[0].width).toBe(1280);
-    expect(factory.canvases[0].height).toBe(624);
+    expect(factory.canvases[0].width).toBe(1600);
+    expect(factory.canvases[0].height).toBe(780);
     expect(factory.canvases[0].imageSmoothingHistory).toContain(false);
     expect(factory.canvases[0].fillRectCalls).toBeGreaterThan(300);
 
@@ -202,10 +202,10 @@ describe('v12.30.0 1280x624 Luxury Stadium Renderer, Live Details & Guardrails',
       theme: 'ucl_final',
       isBigMatch: true,
     });
-    expect(light1.multiplyCanvas?.width).toBe(1280);
-    expect(light1.multiplyCanvas?.height).toBe(624);
-    expect(light1.screenCanvas?.width).toBe(1280);
-    expect(light1.screenCanvas?.height).toBe(624);
+    expect(light1.multiplyCanvas?.width).toBe(1600);
+    expect(light1.multiplyCanvas?.height).toBe(780);
+    expect(light1.screenCanvas?.width).toBe(1600);
+    expect(light1.screenCanvas?.height).toBe(780);
     expect(light1.profile.isNightMatch).toBe(true);
 
     renderer.dispose();
