@@ -1033,6 +1033,27 @@ const CANDIDATE_COUNTER_FORMATIONS: FormationId[] = [
  * - Established (OVR 80~87): Responds reliably when trailing or losing tactical zones (~60~78%)
  * - Lower-tier (OVR <80): Simpler, slower reactions mainly when clearly trailing (~30~48%)
  */
+/**
+ * v12.43.0: extra halftime-change odds for an opposing manager who is losing the first half.
+ * OVR 82+ only (+0.04 .. +0.12, OVR 86+ a little more); nothing while comfortably ahead.
+ */
+export function resolveAiHalftimeReadBonus(params: {
+  ovr: number;
+  scoreDiff: number;
+  xgDiff: number;
+  aiPossession: number;
+}): number {
+  const { ovr, scoreDiff, xgDiff, aiPossession } = params;
+  if (ovr < 82 || scoreDiff >= 2) return 0;
+  let pressure = 0;
+  if (scoreDiff < 0) pressure += 1;
+  if (aiPossession < 44) pressure += 1;
+  if (xgDiff < -0.25) pressure += 1;
+  if (pressure === 0) return 0;
+  const tierBoost = ovr >= 86 ? 0.04 : 0.03;
+  return Math.min(0.12, pressure * tierBoost);
+}
+
 export function decideAiHalftimeAdjustment(params: {
   aiManager: AiManagerProfile;
   aiStarters: Player[];
@@ -1064,6 +1085,7 @@ export function decideAiHalftimeAdjustment(params: {
     userGoals,
     aiXg,
     userXg,
+    aiPossession,
     rng = Math.random,
   } = params;
 
@@ -1113,6 +1135,9 @@ export function decideAiHalftimeAdjustment(params: {
     else if (scoreDiff < 0) triggerProb = 0.36;
     else triggerProb = 0.14;
   }
+  // v12.43.0: 82+ benches read a lost first half sooner — trailing, out-possessed (<44%) or out-shot
+  // (xG -0.25) raises the odds of a real halftime change a little (strong sides most of all).
+  triggerProb = clamp(triggerProb + resolveAiHalftimeReadBonus({ ovr, scoreDiff, xgDiff, aiPossession }), 0, 0.96);
 
   if (rng() > triggerProb) {
     return null;

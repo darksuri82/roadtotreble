@@ -926,6 +926,7 @@ export interface SeasonState {
       | 'youthMatchExp'
       | 'youthInSeasonOvrGain'
       | 'youthScout'
+      | 'growthLog'
     >
   >;
   /** v12.14.0: Tactical role familiarity (0..100%) per player-role/focal pair (defaults to 75% when newly assigned) */
@@ -935,7 +936,7 @@ export interface SeasonState {
     string,
     Pick<
       Player,
-      'ovr' | 'att' | 'mid' | 'def' | 'attrs' | 'playstyles' | 'roleDev'
+      'ovr' | 'att' | 'mid' | 'def' | 'attrs' | 'playstyles' | 'roleDev' | 'growthLog'
     >
   >;
   /** v12.14.0: Most recent post-match tactics resonance & role growth summary report */

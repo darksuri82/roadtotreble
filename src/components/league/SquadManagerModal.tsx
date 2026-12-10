@@ -8,6 +8,7 @@ import {
   GraduationCap,
   ListOrdered,
   SlidersHorizontal,
+  TrendingUp,
   UserCheck,
   UserCog,
   Wand2,
@@ -57,6 +58,7 @@ import {
   PlayerTacticsPanel,
   type NextOpponentMatchupContext,
 } from '../tactics/PlayerTacticsPanel';
+import { SquadGrowthHistoryTab, useSquadGrowthOverview } from './SquadGrowthHistoryTab';
 import { TrainingGroundTab } from './TrainingGroundTab';
 
 export interface SquadLiveAutoEditProps {
@@ -66,7 +68,7 @@ export interface SquadLiveAutoEditProps {
   onConfirmEdit: () => void;
 }
 
-export type SquadRightPanelTab = 'tactics' | 'training' | 'academy' | 'stats';
+export type SquadRightPanelTab = 'tactics' | 'training' | 'academy' | 'growth' | 'stats';
 
 interface SquadManagerModalProps {
   onClose?: () => void;
@@ -110,7 +112,7 @@ export function SquadManagerModal({
   const [pitchClickMode, setPitchClickMode] = useState<'swap' | 'role'>('swap');
   const [externalPickerPlayerId, setExternalPickerPlayerId] = useState<string | null>(null);
   const [sortBy, setSortBy] = useState<SortKey>('rating');
-  const [rightTab, setRightTab] = useState<RightPanelTab>(initialRightTab);
+  const [rightTab, setRightTabRaw] = useState<RightPanelTab>(initialRightTab);
   const [faModalOpen, setFaModalOpen] = useState(false);
   const [inspected, setInspected] = useState<{
     player: Player;
@@ -129,9 +131,19 @@ export function SquadManagerModal({
   );
   const squadRightTabs: readonly RightPanelTab[] = state.season
     ? showAcademyAndFa
-      ? ['tactics', 'training', 'academy', 'stats']
-      : ['tactics', 'training', 'stats']
+      ? ['tactics', 'training', 'academy', 'growth', 'stats']
+      : ['tactics', 'training', 'growth', 'stats']
     : ['tactics', 'stats'];
+  const growth = useSquadGrowthOverview({
+    starters: state.starters,
+    bench: state.bench,
+    season: state.season,
+    storageKey: state.userClub.name,
+  });
+  const setRightTab = (tab: RightPanelTab) => {
+    if (tab === 'growth') growth.markSeen();
+    setRightTabRaw(tab);
+  };
 
   const rightSwipeHandlers = useTabSwipeAndKeys({
     tabs: squadRightTabs,
@@ -495,7 +507,7 @@ export function SquadManagerModal({
         className="lg:col-span-7 space-y-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="grid grid-cols-2 sm:inline-flex items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5 w-full sm:w-auto">
+          <div className="flex items-center gap-0.5 overflow-x-auto rounded-md border border-line bg-canvas p-0.5 w-full sm:w-auto">
             <button
               type="button"
               onClick={() => setRightTab('tactics')}
@@ -573,6 +585,26 @@ export function SquadManagerModal({
                 </span>
               </button>
             )}
+            {state.season && (
+              <button
+                id="squad-growth-tab-btn"
+                type="button"
+                onClick={() => setRightTab('growth')}
+                className={`flex-1 sm:flex-none inline-flex min-h-8 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                  rightTab === 'growth'
+                    ? 'border-transparent bg-hover text-sky-100'
+                    : 'border-transparent text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <TrendingUp className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+                성장 기록
+                {growth.newCount > 0 && rightTab !== 'growth' && (
+                  <span className="rounded bg-sky-500/20 px-1.5 py-px text-[9.5px] font-black text-sky-200 tabular-nums">
+                    {growth.newCount > 99 ? '99+' : growth.newCount}
+                  </span>
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setRightTab('stats')}
@@ -644,6 +676,24 @@ export function SquadManagerModal({
             editLocked={editLocked}
             onCallUpYouth={callUpAcademyYouth}
             onInspectPlayer={(player) => setInspected({ player })}
+          />
+        ) : rightTab === 'growth' && state.season ? (
+          <SquadGrowthHistoryTab
+            overview={growth.overview}
+            starters={state.starters}
+            playerTactics={state.playerTactics}
+            focusedPlayerIds={focusedIds}
+            awakeningPremonitions={premonitions}
+            awakeningProgressByPlayerId={state.season.awakeningProgressByPlayerId ?? {}}
+            onInspectPlayer={(playerId) => {
+              const found = rows.find((item) => item.player.id === playerId);
+              if (found) {
+                setInspected({
+                  player: found.player,
+                  slotSubPosition: found.slotSubPosition,
+                });
+              }
+            }}
           />
         ) : rightTab === 'training' && state.season ? (
           <TrainingGroundTab

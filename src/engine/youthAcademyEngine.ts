@@ -24,6 +24,7 @@ import {
   getPlayerAge,
   getPlayerAwakeningOvrBonus,
 } from './dynastyAgingEngine';
+import { appendPlayerGrowthLog, buildPlayerGrowthDiffEntry } from './growthLogEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
 import {
   addPlayerToFreeAgentPool,
@@ -85,7 +86,8 @@ export const ACADEMY_MANAGER_FIT_PROB = 0.7;
 export const ACADEMY_MULTI_POS_PROB = 0.75;
 
 /** v12.12.0: Real-time in-season match experience growth constants (paced harmoniously with slower awakening) */
-export const YOUTH_MATCH_EXP_THRESHOLD = 5.5;
+/** v12.43.0: `5.5 → 6.5` (~18% 완만화) */
+export const YOUTH_MATCH_EXP_THRESHOLD = 6.5;
 export const YOUTH_MATCH_EXP_STARTER = 1.0;
 export const YOUTH_MATCH_EXP_SUB = 0.6;
 export const YOUTH_MATCH_EXP_PERF_BONUS = 0.4;
@@ -2035,6 +2037,8 @@ export function evaluateHomegrownYouthMatchExp(params: {
   midSeasonRound?: number;
   /** v12.14.0: Assigned role/focal key sub-stats per player for role-guided youth OVR growth */
   roleKeyStatsByPlayerId?: Record<string, readonly RoleGrowableStatKey[]>;
+  /** v12.43.0: 성장 기록 정렬용 유저 통산 경기 순번 */
+  matchIndex?: number;
 }): {
   starters: (Player | null)[];
   bench: (Player | null)[];
@@ -2055,6 +2059,7 @@ export function evaluateHomegrownYouthMatchExp(params: {
     seasonNumber = 1,
     midSeasonRound = 19,
     roleKeyStatsByPlayerId,
+    matchIndex,
   } = params;
 
   const eventPhase: YouthGrowthPhase =
@@ -2127,6 +2132,22 @@ export function evaluateHomegrownYouthMatchExp(params: {
       youthInSeasonOvrGain: seasonGain,
       youthScout: nextYouthScout,
     };
+
+    if (nextPlayer.ovr > oldOvr) {
+      const eventId = `ymg-s${seasonNumber}-${competition}-r${round}-${nextPlayer.id}-${nextPlayer.ovr}`;
+      const logEntry = buildPlayerGrowthDiffEntry({
+        id: `gl-${eventId}`,
+        before: player,
+        after: nextPlayer,
+        season: seasonNumber,
+        round,
+        ...(matchIndex !== undefined ? { matchIndex } : {}),
+        competition,
+        phase: 'in_season',
+        source: 'youth_match',
+      });
+      if (logEntry) nextPlayer = appendPlayerGrowthLog(nextPlayer, [logEntry]);
+    }
 
     changed = true;
     updatedPlayersById[nextPlayer.id] = nextPlayer;
@@ -2208,7 +2229,7 @@ export function evaluateMidseasonAcademyGrowth(params: {
           })
         : { ...p };
 
-    const updated: Player = {
+    const updatedRaw: Player = {
       ...updatedBase,
       isYouthAcademy: true,
       isHomegrownYouth: true,
@@ -2217,6 +2238,16 @@ export function evaluateMidseasonAcademyGrowth(params: {
       academyLastGrowthDelta: clampedDelta,
       ...(breakthroughTag ? { academyBreakthroughTag: breakthroughTag } : {}),
     };
+    const midLog = buildPlayerGrowthDiffEntry({
+      id: `gl-acad-mid-s${seasonNumber}-r${round}-${p.id}`,
+      before: p,
+      after: updatedRaw,
+      season: seasonNumber,
+      round,
+      phase: 'midseason',
+      source: 'academy',
+    });
+    const updated = midLog ? appendPlayerGrowthLog(updatedRaw, [midLog]) : updatedRaw;
     nextAcademyYouth.push(updated);
 
     if (clampedDelta > 0 || isBreakthrough) {
@@ -2314,7 +2345,7 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
       ? '아카데미 역대급 폭발'
       : p.academyBreakthroughTag;
 
-    const updated: Player = {
+    const updatedRaw: Player = {
       ...normalizeHomegrownYouthPlayer(updatedBase, { userClubName, leagueId }),
       isYouthAcademy: true,
       isHomegrownYouth: true,
@@ -2323,6 +2354,16 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
       academyLastGrowthDelta: updatedBase.ovr - oldOvr,
       ...(breakthroughTag ? { academyBreakthroughTag: breakthroughTag } : {}),
     };
+    const offLog = buildPlayerGrowthDiffEntry({
+      id: `gl-acad-off-s${finishedSeason}-to-s${targetSeasonNumber}-${p.id}`,
+      before: p,
+      after: updatedRaw,
+      season: finishedSeason,
+      round: 0,
+      phase: 'offseason',
+      source: 'academy',
+    });
+    const updated = offLog ? appendPlayerGrowthLog(updatedRaw, [offLog]) : updatedRaw;
     grownRemaining.push(updated);
 
     events.push({

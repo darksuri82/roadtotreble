@@ -314,7 +314,7 @@ export function AcademyPanel({
                   <div className="rounded-md border border-line bg-canvas p-2">
                     <div className="font-black text-sky-300">② 훈련장 +30% · 빠른 각성</div>
                     <p className="mt-0.5 text-slate-400">
-                      집중 육성 진행 <strong className="text-sky-200">+30%</strong> 가속(3박자 약 16~21경기 · 2박자 약 34~45경기, 육성 코치 +15% 중첩).
+                      집중 육성 진행 <strong className="text-sky-200">+30%</strong> 가속(3박자 약 20~26경기 · 2박자 약 40~55경기, 육성 코치 +15% 중첩).
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-canvas p-2">
@@ -419,7 +419,7 @@ export function AcademyPanel({
                     <p className="mt-0.5 text-slate-300">
                       선발 <strong className="text-white">+1.0</strong> · 교체 <strong className="text-white">+0.6</strong> · 평점 7.2+/공격포인트{' '}
                       <strong className="text-white">+0.4</strong> 누적{' '}
-                      <strong className="text-emerald-300">5.5 EXP마다 즉시 OVR +1</strong> (시즌 최대 +4) + 오프시즌 주전·훈련{' '}
+                      <strong className="text-emerald-300">6.5 EXP마다 즉시 OVR +1</strong> (시즌 최대 +4) + 오프시즌 주전·훈련{' '}
                       <strong className="text-emerald-200">+5~+8</strong>(로테이션 +3~+5 · 벤치 +2~+3).
                     </p>
                   </div>
@@ -431,7 +431,7 @@ export function AcademyPanel({
                     </div>
                     <p className="mt-0.5 text-slate-300">
                       훈련장 배치 시 <strong className="text-sky-200">일반 대비 +30% 가속</strong>(육성 코치 +15% 중첩).{' '}
-                      <strong className="text-white">주 포지션 + 인접 4선+(백금선 활용) + ★감독 궁합 + 65분+ 출전</strong> 3박자 충족 시 약 <strong className="text-orange-300">16~21경기</strong> 만에{' '}
+                      <strong className="text-white">주 포지션 + 인접 4선+(백금선 활용) + ★감독 궁합 + 65분+ 출전</strong> 3박자 충족 시 약 <strong className="text-orange-300">20~26경기</strong> 만에{' '}
                       <strong className="text-orange-300">⚡꿈틀 → 영구 각성(+2~+10)</strong> 도달!
                     </p>
                   </div>

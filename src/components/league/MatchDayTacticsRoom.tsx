@@ -22,6 +22,7 @@ import {
 } from '../../data/managerTraits';
 import {
   buildAiPlayerTacticsConfig,
+  buildOpponentRoleScoutReport,
   evaluateFocalPointStreakRead,
   resolveAiAceMark,
   TURNING_POINT_MIN_DELTA,
@@ -75,6 +76,7 @@ import {
   getGradeBadgeClasses,
   ROLE_CHIP_SHORT_LABELS,
 } from '../tactics/playerTacticsUiMeta';
+import { OpponentRoleScoutPanel } from './OpponentRoleScoutPanel';
 import {
   OpponentPitchView,
   type OpponentPlayerInspectContext,
@@ -237,6 +239,8 @@ export function MatchDayTacticsRoom({
   const [rolePickerPlayerId, setRolePickerPlayerId] = useState<string | null>(
     null,
   );
+  // v12.43.0: [내 팀 전술 · 매치업] ↔ [상대 선수별 역할]
+  const [matchupTab, setMatchupTab] = useState<'mine' | 'opp'>('mine');
   const pitchSectionRef = useRef<HTMLDivElement | null>(null);
 
   const hasPlayerTacticsControls = Boolean(
@@ -412,6 +416,35 @@ export function MatchDayTacticsRoom({
     opponent.defaultTactic,
     oppManager,
   ]);
+
+  // v12.43.0: per-player scout of the opposing plan (hidden in blind / isolated views)
+  const oppRoleScout = useMemo(() => {
+    if (!oppRolePlan || blindOpponentStatus || isolateFromGameContext) return null;
+    return buildOpponentRoleScoutReport({
+      plan: oppRolePlan,
+      oppStarters: opponentRoster.slice(0, 11),
+      oppFormation: opponent.formation,
+      oppTactic: opponent.defaultTactic,
+      oppManagerTraitId: oppManager.traitId ?? null,
+      myStarters: starters,
+      myFormation: formation,
+      myPlayerTactics: effectivePlayerTactics,
+      myManagerTraitId: managerTraitId ?? null,
+    });
+  }, [
+    oppRolePlan,
+    blindOpponentStatus,
+    isolateFromGameContext,
+    opponentRoster,
+    opponent.formation,
+    opponent.defaultTactic,
+    oppManager,
+    starters,
+    formation,
+    effectivePlayerTactics,
+    managerTraitId,
+  ]);
+  const showOppScoutTab = matchupTab === 'opp' && oppRoleScout !== null;
 
   const focalStreakRead = useMemo(() => {
     if (!oppRolePlan || !effectivePlayerTactics?.focalPoint) return null;
@@ -1309,11 +1342,18 @@ export function MatchDayTacticsRoom({
 
             <button
               type="button"
-              onClick={() => setPlayerTacticsOpen((prev) => !prev)}
+              onClick={() => {
+                if (showOppScoutTab) {
+                  setMatchupTab('mine');
+                  setPlayerTacticsOpen(true);
+                  return;
+                }
+                setPlayerTacticsOpen((prev) => !prev);
+              }}
               className="btn-ghost min-h-7 gap-1 px-2.5 py-1 text-[10.5px] border-sky-400/35 text-sky-200 hover:bg-sky-500/10 whitespace-nowrap"
             >
-              <span>{playerTacticsOpen ? '접기' : '역할·키커·교체 설정'}</span>
-              {playerTacticsOpen ? (
+              <span>{playerTacticsOpen && !showOppScoutTab ? '접기' : '역할·키커·교체 설정'}</span>
+              {playerTacticsOpen && !showOppScoutTab ? (
                 <ChevronUp className="w-3.5 h-3.5" />
               ) : (
                 <ChevronDown className="w-3.5 h-3.5" />
@@ -1321,6 +1361,54 @@ export function MatchDayTacticsRoom({
             </button>
           </div>
 
+          {/* v12.43.0: [내 팀 전술 · 매치업] ↔ [상대 선수별 역할] */}
+          {oppRoleScout && (
+            <div className="grid grid-cols-2 gap-0.5 rounded-md border border-line bg-panel p-0.5">
+              <button
+                type="button"
+                onClick={() => setMatchupTab('mine')}
+                className={`min-h-8 rounded px-1.5 py-1 text-left sm:text-center text-[11px] font-bold leading-tight transition-colors duration-150 cursor-pointer ${
+                  !showOppScoutTab ? 'bg-hover text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <span className="block sm:inline">내 팀 전술 · 매치업</span>
+                <span className="block sm:inline sm:ml-1 text-[9.5px] font-semibold text-slate-500 tabular-nums">
+                  역할 {effectivePlayerTactics.individualRoles.length}/{MAX_INDIVIDUAL_ROLES}
+                  {effectivePlayerTactics.focalPoint ? ' · 중심축' : ''}
+                </span>
+              </button>
+              <button
+                id="match-preview-opp-roles-tab-btn"
+                type="button"
+                onClick={() => setMatchupTab('opp')}
+                className={`min-h-8 rounded px-1.5 py-1 text-left sm:text-center text-[11px] font-bold leading-tight transition-colors duration-150 cursor-pointer ${
+                  showOppScoutTab ? 'bg-hover text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <span className="block sm:inline">상대 선수별 역할</span>
+                <span className="block sm:inline sm:ml-1 text-[9.5px] font-semibold text-slate-500 tabular-nums">
+                  역할 {oppRoleScout.items.filter((i) => i.kind === 'role').length}
+                  {oppRoleScout.items.some((i) => i.kind === 'focal') ? ' · 중심축' : ''}
+                  {oppRoleScout.exposedCount > 0 && (
+                    <span className="ml-1 text-amber-300">⚠{oppRoleScout.exposedCount}</span>
+                  )}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {showOppScoutTab && oppRoleScout ? (
+            <OpponentRoleScoutPanel
+              report={oppRoleScout}
+              locked={locked}
+              onCounterSetup={(playerId) => {
+                setMatchupTab('mine');
+                setPlayerTacticsOpen(true);
+                if (playerId) setRolePickerPlayerId(playerId);
+              }}
+            />
+          ) : (
+          <>
           {/* v12.14.0: Compact Tactic × Formation × Role Triple Resonance / Dissonance Strip */}
           {!playerTacticsOpen &&
             !blindOpponentStatus &&
@@ -1622,6 +1710,8 @@ export function MatchDayTacticsRoom({
               onSetSubstitutionPolicy={onSetSubstitutionPolicy!}
               onResetPlayerTactics={onResetPlayerTactics!}
             />
+          )}
+          </>
           )}
         </div>
       )}

@@ -1,5 +1,5 @@
 import { ArrowRight, Crown, Diamond, Flame, Star, Trophy, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import {
@@ -50,6 +50,10 @@ import type {
   SubPosition,
 } from '../../types/player';
 import type { PlayerCompetitionStatsBreakdown } from '../../utils/playerLookup';
+import {
+  buildGrowthLogContext,
+  PlayerGrowthDetailPanel,
+} from '../league/SquadGrowthHistoryTab';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PixelStatusIcon } from './PixelStatusIcon';
 import { PlayerSubAttributesCard } from './PlayerSubAttributesCard';
@@ -93,6 +97,8 @@ export function PlayerDetailModal({
 }: PlayerDetailModalProps) {
   const { state, toggleFocusedDevelopmentPlayer } = useGame();
   useBodyScrollLock(Boolean(player));
+  // v12.43.0: [성장 기록] subtab — keyed by player id so a newly opened player starts on [선수 정보]
+  const [growthTabPlayerId, setGrowthTabPlayerId] = useState<string | null>(null);
   const condition = ignoreSeasonCondition
     ? conditionProp
     : (conditionProp ??
@@ -143,6 +149,10 @@ export function PlayerDetailModal({
         ? (state.season?.playerAdaptationMatches?.[player.id] ?? 0)
         : 0;
   const handleToggleFocused = onToggleFocusedPlayerOverride ?? toggleFocusedDevelopmentPlayer;
+  const showGrowthSubtab =
+    (isInUserCurrentSquad && !hasExplicitOverride) ||
+    Boolean(player.growthLog && player.growthLog.length > 0);
+  const growthTabActive = showGrowthSubtab && growthTabPlayerId === player.id;
 
   const tier = getCardTier(player);
   const isLegend = tier === 'legend';
@@ -467,6 +477,40 @@ export function PlayerDetailModal({
 
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y space-y-4 p-4 sm:p-5">
+          {showGrowthSubtab && (
+            <div className="grid grid-cols-2 gap-0.5 rounded-md border border-line bg-canvas p-0.5">
+              <button
+                type="button"
+                onClick={() => setGrowthTabPlayerId(null)}
+                className={`min-h-8 rounded px-2 py-1 text-xs font-bold transition-colors duration-150 cursor-pointer ${
+                  !growthTabActive ? 'bg-hover text-white' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                선수 정보
+              </button>
+              <button
+                id="player-detail-growth-subtab-btn"
+                type="button"
+                onClick={() => setGrowthTabPlayerId(player.id)}
+                className={`min-h-8 rounded px-2 py-1 text-xs font-bold transition-colors duration-150 cursor-pointer ${
+                  growthTabActive ? 'bg-hover text-sky-100' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                성장 기록
+              </button>
+            </div>
+          )}
+          {growthTabActive ? (
+            <PlayerGrowthDetailPanel
+              player={player}
+              ctx={
+                ignoreSeasonCondition || hasExplicitOverride
+                  ? {}
+                  : buildGrowthLogContext(state.season)
+              }
+            />
+          ) : (
+          <>
           {/* Unified OVR Calculation Breakdown Strip (기본 OVR / 시너지 / 사기 / 부상 -> 최종 실효 OVR) */}
           <div className="rounded-lg border border-line bg-canvas p-3 space-y-2 tabular-nums">
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] font-extrabold text-slate-200">
@@ -1084,6 +1128,8 @@ export function PlayerDetailModal({
                   : player.scoutNote}
               </span>
             </div>
+          )}
+          </>
           )}
         </div>
       </div>

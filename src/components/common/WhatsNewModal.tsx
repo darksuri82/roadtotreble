@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.39.0 ~ v12.42.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.40.0 ~ v12.43.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12421' | 'v12420' | 'v12410' | 'v12400' | 'v12390';
+type WhatsNewTabId = 'v12430' | 'v12421' | 'v12420' | 'v12410' | 'v12400';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12430', label: '성장 기록·상대 선수별 역할·차분한 육성 속도·한층 단단한 상대', badge: '12.43.0' },
   { id: 'v12421', label: '타이밍 침투·사람다운 오프사이드·경합 오프사이드', badge: '12.42.1' },
   { id: 'v12420', label: '오프사이드·VAR·여유 있는 세트피스·앞발 드리블·능동형 GK·넓은 경기장', badge: '12.42.0' },
   { id: 'v12410', label: '감독 옆모습·스킨헤드·GK 역할·역할 상성·역할 가이드', badge: '12.41.0' },
   { id: 'v12400', label: '미소 짓는 감독·줌 카메라 2배 밀도·IQ 능력치·관계형 연계', badge: '12.40.0' },
-  { id: 'v12390', label: '내 팀 식별·첫 터치 드리블·남녀 감독·진짜 세트피스·팀 블록', badge: '12.39.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12421');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12430');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,74 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12430' && (
+            <UpdateSheet
+              version="v12.43.0"
+              isLatest
+              headline="📈 성장 기록 탭 · 상대 선수별 역할 미리보기 · 한 박자 차분해진 육성 속도 · 역할과 조직력이 단단해진 상대 감독"
+              sections={[
+                {
+                  title: '📈 성장 기록',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">스쿼드 [성장 기록] 탭</strong>: 선수 전술·훈련장·아카데미 옆에 새 탭이 생겼습니다. 상단에 누적 스탯 성장 · 해금 스타일 · 포텐 각성 수를 보여 주고, 새 기록이 생기면 탭에 작은 숫자가 붙습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">4가지 보기</strong>: 전체(최신순 타임라인) · 능력치 성장(초기 → 현재 OVR, 스탯 칩, 시즌 n/3 · 통산 n/6) · 스타일 해금(해금 카드와 3관문 진행) · 포텐 각성(원래 → 각성 OVR, ⚡꿈틀 · 집중 육성 진행).
+                      </p>
+                      <p>
+                        • <strong className="text-white">선수 상세에도</strong>: 선수 상세 창의 [성장 기록]에서 그 선수의 OVR 변화와 기록 전체를 볼 수 있습니다. 이전 세이브도 각성·역할 성장·유스 기록에서 자동으로 복원합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '상대 선수별 역할',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">매치 프리뷰 새 탭</strong>: 선수 전술 · 대면 매치업에서 [상대 선수별 역할]을 누르면 상대 감독이 경기에 실제로 쓰는 역할(GK 포함 최대 3개)과 중심축을 선수별로 보여 줍니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">카운터 한눈에</strong>: 이미 막고 있으면 초록 ✓, 비어 있으면 주의와 추천 카운터가 나오고, [카운터 설정]을 누르면 추천 선수의 역할 선택 창이 바로 열립니다. 1대1 블라인드 경기에서는 숨겨집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '차분해진 육성 속도',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">약 15~22% 느리게</strong>: 모든 선수의 기준 속도가 함께 느려지고 성골 유스 +30% 가속은 그대로입니다. 집중 육성 3박자는 일반 약 26~33경기 · 성골 유스 약 20~26경기, 2박자는 약 56~76경기 · 40~55경기가 걸립니다. 역할 스탯 +1은 진척 5.5마다, 스타일 해금은 11경기 · 품질 13.5(유망주 11.25)가 필요합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">유스 실전 성장</strong>: 6.5 EXP마다 OVR +1, 시즌 최대 +4 그대로입니다. 스토리 공명 속도와 각성 확률·OVR 보상은 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '한층 단단한 상대',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">역할과 조직력</strong>: 상대 감독의 선수 역할 효과가 감독 OVR에 따라 0.10~0.24로 커졌고, 상위권 팀일수록 조직력 보정이 조금 더 붙습니다. 하프타임 수정도 더 자주, 더 크게 합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">20시즌 측정</strong>: 같은 조건 60시즌 평균으로 OVR 90 팀은 1.8위 → 2.2위, 85 팀은 5.1위 → 5.6위, 79 팀은 13.9위 → 14.3위로 한 걸음씩 밀렸습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12421' && (
             <UpdateSheet
               version="v12.42.1"
-              isLatest
               headline="패스 타이밍에 맞춰 뛰어드는 침투 · 라인 위의 스트라이커 · 마지막으로 본 그림으로 주는 패서 · 공을 다투면 깃발 · 팀과 선수 스타일에 따라 달라지는 오프사이드"
               sections={[
                 {
@@ -416,67 +480,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-sky-300">IQ가 빠를수록</strong>: IQ가 높을수록 더 빨리, 더 정확하게 움직이고 낮을수록 반 박자 늦습니다. 같은 경기는 <code className="text-sky-300">1x·2x·4x</code>에서 같은 결과로 이어집니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12390' && (
-            <UpdateSheet
-              version="v12.39.0"
-              headline="내 팀이 한눈에 · 공 가진 선수 강조 · 받는 순간의 첫 터치와 2박자 드리블 · 64px 남녀 감독 · 진짜 세트피스 · 간격을 지키는 팀 블록"
-              sections={[
-                {
-                  title: '내 팀 식별 · 공 가진 선수 강조',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">밝은 링과 작은 ▼</strong>: 내 팀 11명은 <code className="text-sky-300">1.2px</code> 어두운 테두리 위 <code className="text-sky-300">2.8px</code> 밝은 링과 진한 오라, 머리 위 <code className="text-sky-300">5×3</code> ▼로 어떤 잔디에서도 먼저 보입니다. 하늘색 유니폼이면 금빛-흰색으로 바뀌고, 상대 링은 투명도 <code className="text-sky-300">0.175</code>로 물러납니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">공 가진 선수</strong>: 양 팀 모두 링 <code className="text-amber-300">1.48배</code> 맥박 링과 방향 화살표가 붙습니다. 내 팀은 금색 ▼, 상대는 흰색-장밋빛 ▼이고 이름표 왼쪽에는 <code className="text-amber-300">3px</code> 팀 색 막대가 붙습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '받는 순간의 첫 터치 · 2박자 드리블',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">첫 터치</strong>: 패스가 발 가까이 오면 6프레임 받는 동작으로 공 속도의 <code className="text-sky-300">88~94%</code>를 죽이고 몸 앞에 놓습니다. 받은 뒤 흘리는 공이 크게 줄었습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">발끝 드리블</strong>: 달리는 동안 두 걸음마다 한 번(<code className="text-sky-300">0.22~0.34초</code>) 발이 닿을 때만 공을 밀어 놓고, 반대로 돌 때는 끌어 돌립니다. 구르는 공 아래에는 잔디 그림자가 깔립니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '64×64 남녀 감독',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">새 감독 도트</strong>: 선수와 같은 <code className="text-sky-300">64×64</code> 도트로 어깨 넓은 정장 체형의 남성 감독과 허리선이 들어간 슬림한 여성 감독을 그렸습니다. 헤어·의상 각 <code className="text-sky-300">17</code>종, 표정 4종과 팔 동작을 가집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">아바타 · 터널</strong>: 아바타는 크기 <code className="text-sky-300">48</code> 이상에서 전신, 작으면 상반신으로 나옵니다. 터널의 상대 감독은 의상이 다양하지만 실제 감독들처럼 남성입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '진짜 세트피스 · 팀 블록 · 기대 가치 판단',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">세트피스</strong>: 코너킥은 4개 지역으로 뛰어드는 공격과 대인 4명·지역 5명·역습 대기 1명 수비가 맞서고, 약 <code className="text-amber-300">80%</code>는 감아 차는 크로스입니다. 프리킥은 직접(벽 3~4명)·크로스 대형(러너 4명)·빌드업 3단계로 나뉘고, 공격 진영 스로인은 앞으로 던집니다. 킥 직전 중계 와이프·준비 알약·<code className="text-amber-300">9.15m</code> 스프레이 아크가 나옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">팀 블록과 판단</strong>: 공 위치에 맞춰 수비 라인·미드필드 간격을 지키고 전술별 압박 시작선에서 압박합니다. 공을 가진 선수는 슈팅·드리블·돌파·패스를 성공 확률 × 다음 가치 − 실패 비용 하나의 기준으로 고르고, 축구 지능과 침착성이 판단의 정확도를 정합니다. 득점은 여전히 경기 기록만 바꿉니다.
                       </p>
                     </>
                   ),

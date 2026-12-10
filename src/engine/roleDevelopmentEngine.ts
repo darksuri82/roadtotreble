@@ -1,5 +1,6 @@
 import { FORMATIONS } from '../data/formations';
 import { PLAYSTYLES } from '../data/playstyles';
+import { ROLE_UNLOCK_PLAYSTYLE_MAP } from '../data/roleUnlockPlaystyles';
 import type { FormationId, ManagerTraitId } from '../types/game';
 import type { TacticId } from '../types/league';
 import type {
@@ -10,6 +11,7 @@ import type {
   PlaystyleId,
   RoleGrowableStatKey,
   RoleGrowthBracket,
+  PlayerGrowthLogEntry,
 } from '../types/player';
 import {
   getFocalFamiliarityKey,
@@ -33,6 +35,11 @@ import {
 } from './attributeEngine';
 import { getPlayerAge, getPlayerPotentialCap } from './dynastyAgingEngine';
 import {
+  appendPlayerGrowthLog,
+  buildPlaystyleUnlockGrowthEntry,
+  buildRoleStatGrowthEntry,
+} from './growthLogEngine';
+import {
   evaluateFocalPointSuitability,
   evaluateHighPressureRoleContext,
   evaluatePlayerRoleSuitability,
@@ -47,7 +54,8 @@ import { isHomegrownYouthPlayer } from './youthAcademyEngine';
 // CONSTANTS & 4-LAYER ANTI-INFLATION HARD CAPS
 // ============================================================================
 
-export const ROLE_DEV_PROGRESS_THRESHOLD = 4.5;
+/** v12.43.0: `4.5 → 5.5` (~22% 완만화) — 시즌을 꾸준히 뛰어야 시즌 상한 `+3`에 닿는다 */
+export const ROLE_DEV_PROGRESS_THRESHOLD = 5.5;
 /** Guard 1: Max sub-stat gains per player per season via role growth */
 export const ROLE_DEV_SEASON_STAT_CAP = 3;
 /** Guard 1B: Max gain for a single sub-stat per season via role growth */
@@ -63,10 +71,10 @@ export const ROLE_DEV_MAX_ELIGIBLE_AGE = 29;
 export const ROLE_DEV_MAX_PLAYSTYLES_PER_PLAYER = 3;
 export const ROLE_DEV_MAX_UNLOCKED_PLAYSTYLES = 1;
 
-/** Performance-gated playstyle mastery thresholds */
-export const ROLE_MASTERY_MIN_MATCHES = 10;
-export const ROLE_MASTERY_POINTS_TARGET = 12.0;
-export const ROLE_MASTERY_POINTS_TARGET_YOUTH = 10.0;
+/** Performance-gated playstyle mastery thresholds (v12.43.0: 10경기·12.0·10.0 → 11경기·13.5·11.25, 유망주 비율 그대로) */
+export const ROLE_MASTERY_MIN_MATCHES = 11;
+export const ROLE_MASTERY_POINTS_TARGET = 13.5;
+export const ROLE_MASTERY_POINTS_TARGET_YOUTH = 11.25;
 export const ROLE_MASTERY_MIN_AVG_RATING = 7.1;
 
 /** Familiarity increments per match (starts at 75 -> reaches 100 in 3 starts) */
@@ -106,22 +114,8 @@ export const FOCAL_KEY_GROWTH_STATS: Record<FocalPointMode, readonly RoleGrowabl
   iso_crack: ['dri', 'cro'],
 };
 
-export const ROLE_UNLOCK_PLAYSTYLE_MAP: Record<PlayerRoleId, PlaystyleId> = {
-  regista: 'deep_playmaker',
-  overlapping_wb: 'attacking_wingback',
-  inside_forward: 'inverted_winger',
-  touchline_winger: 'classic_winger',
-  ball_winner_anchor: 'ball_winner',
-  mezzala: 'box_to_box',
-  free_roam_10: 'playmaker_10',
-  ball_playing_cb: 'ball_playing_cb',
-  covering_stopper: 'stopper_cb',
-  target_man: 'complete_forward',
-  line_breaker_st: 'line_breaker',
-  inverted_fb: 'deep_playmaker',
-  sweeper_keeper: 'sweeper_keeper',
-  line_shot_stopper: 'shot_stopper',
-};
+/** v12.43.0: moved to `data/roleUnlockPlaystyles.ts` (shared with the growth log) — re-exported here */
+export { ROLE_UNLOCK_PLAYSTYLE_MAP };
 
 /** v12.40.0: 역할 성장 후보에서 IQ를 고를 때 더하는 가산치(기술 능력치보다 한 박자 늦게 성장) */
 export const ROLE_IQ_PICK_HANDICAP = 3;
@@ -690,6 +684,10 @@ export interface ComputePostMatchRoleGrowthParams {
   competition: 'league' | 'cup' | 'ucl';
   opponentAvgOvr?: number;
   opponentRank?: number;
+  /** v12.43.0: 성장 기록 스탬프용 시즌 번호 (생략 시 1) */
+  seasonNumber?: number;
+  /** v12.43.0: 성장 기록 정렬용 유저 통산 경기 순번 (컵·UCL 포함) */
+  matchIndex?: number;
 }
 
 export interface ComputePostMatchRoleGrowthResult {
@@ -736,6 +734,8 @@ export function computePostMatchRoleGrowth(
     competition,
     opponentAvgOvr = 80,
     opponentRank,
+    seasonNumber = 1,
+    matchIndex,
   } = params;
 
   const nextRoleFamiliarity: RoleFamiliarityMap = { ...roleFamiliarity };
@@ -857,6 +857,7 @@ export function computePostMatchRoleGrowth(
     };
     const dev = cloned.roleDev!;
     let playerModified = false;
+    const growthEntries: PlayerGrowthLogEntry[] = [];
 
     // 2) Age-Open Role Sub-Stat Development
     if (
@@ -996,6 +997,21 @@ export function computePostMatchRoleGrowth(
           after: afterVal,
           ...(ovrAfter !== undefined ? { ovrBefore, ovrAfter } : {}),
         });
+        growthEntries.push(
+          buildRoleStatGrowthEntry({
+            playerId: cloned.id,
+            season: seasonNumber,
+            round,
+            ...(matchIndex !== undefined ? { matchIndex } : {}),
+            competition,
+            roleLabel: primaryRoleLabel,
+            statKey: chosenKey,
+            before: beforeVal,
+            after: afterVal,
+            ovrBefore,
+            ovrAfter: ovrAfter ?? ovrBefore,
+          }),
+        );
       }
 
       // Clamp leftover progress once seasonal/career cap is hit
@@ -1069,12 +1085,26 @@ export function computePostMatchRoleGrowth(
             matches: postCheck.matches,
             headline,
           });
+          growthEntries.push(
+            buildPlaystyleUnlockGrowthEntry({
+              playerId: cloned.id,
+              season: seasonNumber,
+              round,
+              ...(matchIndex !== undefined ? { matchIndex } : {}),
+              competition,
+              roleLabel: PLAYER_ROLE_DEFINITIONS[assignedRole].shortName,
+              playstyleId: unlockedId,
+              playstyleName: postCheck.targetPlaystyleName,
+              avgRating: postCheck.avgRating,
+            }),
+          );
         }
       }
     }
 
     if (playerModified) {
       changed = true;
+      cloned = appendPlayerGrowthLog(cloned, growthEntries);
       updatedPlayersById[cloned.id] = cloned;
       return cloned;
     }

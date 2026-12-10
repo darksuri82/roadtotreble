@@ -221,6 +221,57 @@ export interface PlayerAwakeningRecord {
   awakenedSeasonNumber?: 1 | 2 | 3;
   /** Top boosted sub-attribute deltas for celebration UI & detail modal */
   statDeltas: { key: string; label: string; before: number; after: number }[];
+  /** v12.43.0: user matches played this season when the awakening fired (growth log ordering) */
+  matchIndex?: number;
+}
+
+/** v12.43.0: 성장 기록 유형 — 역할 실전 스탯 · 스타일 해금 · 포텐 각성 · 유스/시즌 성장 */
+export type PlayerGrowthLogKind =
+  | 'role_stat'
+  | 'playstyle_unlock'
+  | 'awakening'
+  | 'youth_or_season';
+
+/** v12.43.0: 성장 시점 — 시즌 중 실전 · 전반기 아카데미 점검 · 오프시즌 */
+export type PlayerGrowthLogPhase = 'in_season' | 'midseason' | 'offseason';
+
+/** v12.43.0: 유스/시즌 성장의 출처 */
+export type PlayerGrowthLogSource = 'youth_match' | 'academy' | 'offseason';
+
+export interface PlayerGrowthStatDelta {
+  key: string;
+  label: string;
+  before: number;
+  after: number;
+}
+
+/**
+ * v12.43.0: 선수 1명의 성장 이력 1건 (유저 구단 선수 전용, 선수당 최근 40건).
+ * `id`는 결정적이어서 같은 사건을 두 번 기록해도 1건으로 합쳐진다.
+ */
+export interface PlayerGrowthLogEntry {
+  id: string;
+  kind: PlayerGrowthLogKind;
+  /** 왕조 시즌 번호 (1..3) */
+  season: number;
+  /** 라운드 (오프시즌은 0) */
+  round: number;
+  /** 시즌 내 유저 경기 순번 — 시간순 정렬용 (없으면 라운드로 대체) */
+  matchIndex?: number;
+  competition?: 'league' | 'cup' | 'ucl';
+  phase: PlayerGrowthLogPhase;
+  ovrBefore?: number;
+  ovrAfter?: number;
+  statDeltas?: PlayerGrowthStatDelta[];
+  roleLabel?: string;
+  playstyleId?: PlaystyleId;
+  playstyleName?: string;
+  avgRating?: number;
+  source?: PlayerGrowthLogSource;
+  /** 세부 내역 없이 횟수만 남은 역할 성장(구버전 이전 시즌 합계) */
+  gainCount?: number;
+  /** 구버전 세이브에서 기존 필드로 복원한 기록 */
+  legacy?: boolean;
 }
 
 export type RoleGrowthBracket = 'youth' | 'prime_entry' | 'late_bloomer' | 'complete';
@@ -255,7 +306,7 @@ export interface PlayerRoleMasteryEntry {
 }
 
 export interface PlayerRoleDevelopmentState {
-  /** Accumulated role growth progress toward next +1 key stat (threshold: 4.5) */
+  /** Accumulated role growth progress toward next +1 key stat (threshold: 5.5 since v12.43.0) */
   progress: number;
   /** Sub-stat increments gained this season via role growth (hard cap: 3) */
   seasonStatGains: number;
@@ -360,6 +411,8 @@ export interface Player {
   youthScout?: YouthScoutProfile;
   /** v12.40.0: 드문 '축구 도사/천재' 잠재 유스 — 17세 전후부터 높은 IQ(판단·침착)로 등장 */
   youthIqProdigy?: boolean;
+  /** v12.43.0: 성장 기록 (유저 구단 선수 전용 · 최근 40건) — 없으면 `resolvePlayerGrowthSummary`가 기존 필드에서 복원 */
+  growthLog?: PlayerGrowthLogEntry[];
 }
 
 export type PositionFitLevel = 'main' | 'secondary' | 'out_of_pos' | 'severe';
