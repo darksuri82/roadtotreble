@@ -599,14 +599,14 @@ describe('v12.42.0 ball handling', () => {
   }, 180_000);
 
   it('9. 30 actions / 216 frames: dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear are 6 real frames', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(39);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(74); // v12.45 motion library
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     for (const action of ['dribble_cut', 'sole_roll_turn', 'chest_trap', 'gk_sweep_clear'] as const) {
       expect(PITCH_SPRITE_ACTIONS).toContain(action);
       const frames = PITCH_SPRITE_ACTION_SPECS[action].frames;
-      expect(frames.length, action).toBe(6);
+      expect(frames.length, action).toBe(8); // v12.45: 6 keys + 2 spline in-betweens
       const hashes: string[] = [];
       for (const fr of frames) {
         const info = bakePitchPlayerFrameInfo({

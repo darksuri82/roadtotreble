@@ -176,19 +176,25 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
 
   it('4. the screen lift is render-only, grounded at take-off / landing and drawn under the foot ring', () => {
     // v12.44: + the knock-down header leap and the diving tap-in micro lift
+    // v12.45: + the keeper's high claim / punch, the scissors volley, the diving header, the header cushion
     expect(Object.keys(PITCH_ACTION_SCREEN_LIFT).sort()).toEqual([
       'celebrate',
       'diving_tap_in',
       'gk_dive',
+      'gk_high_claim',
+      'gk_punch_clear',
       'header_jump',
       'knockdown_header',
+      'shot_diving_header',
+      'shot_scissors_volley',
+      'trap_header_cushion',
       'volley_kick',
     ]);
     for (const [action, lifts] of Object.entries(PITCH_ACTION_SCREEN_LIFT) as [PitchSpriteAction, readonly number[]][]) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(lifts).toHaveLength(spec.frameCount);
       expect(lifts[0]).toBe(0);
-      expect(Math.max(...lifts)).toBeGreaterThanOrEqual(action === 'diving_tap_in' ? 2 : 4);
+      expect(Math.max(...lifts)).toBeGreaterThanOrEqual(action === 'diving_tap_in' || action === 'trap_header_cushion' ? 2 : 4);
       lifts.forEach((v, i) => expect(resolvePitchSpriteScreenLift(spec.startFrame + i)).toBe(v));
     }
     expect(resolvePitchSpriteScreenLift(PITCH_SPRITE_ACTION_SPECS.sprint.startFrame + 2)).toBe(0);

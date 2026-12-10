@@ -5,6 +5,7 @@ import {
   PITCH_GAIT_PHASE_MIN_SPEED,
   PITCH_STRIDE_LENGTHS,
   computeAgentAnimTimerRate,
+  type ActiveSkillMoveState,
   type BallFlightType,
   type BallState,
   type OffBallIntentId,
@@ -20,7 +21,12 @@ import {
   type SimVec2,
   type TeamTacticalDoctrine,
 } from './pitchSimTypes';
-import { getStaminaKinematicFactor, resolveCounterPressWindowSec, resolveTransitionWindowSec } from './pitchTacticalParams';
+import {
+  getStaminaKinematicFactor,
+  resolveAgentFootballIq,
+  resolveCounterPressWindowSec,
+  resolveTransitionWindowSec,
+} from './pitchTacticalParams';
 import { recordPassOffsideSnapshot } from './pitchOffsideEngine';
 
 export const SUBSTEP_DT = 1 / 60;
@@ -122,44 +128,15 @@ export function resolveDribbleKnockDistance(ownerSpeed: number, closeDefender: b
     : lerp(DRIBBLE_KNOCK_LONG_MIN, DRIBBLE_KNOCK_LONG_MAX, sprintT);
 }
 
-/** v12.42 render: a carried ball is drawn no further back than the front foot (render-only, never the sim). */
-export const BALL_RENDER_FRONT_FOOT_ALONG = 0.008;
-const BALL_RENDER_FRONT_FOOT_LATERAL = 0.006;
-
-/**
- * v12.42 where to draw a ball on the ground at its carrier's feet: a ball that sits under / behind his
- * body line is drawn on his front foot (his run, or his facing when standing). Pure, render-only.
- */
-export function resolveBallFrontFootRenderPoint(
-  bx: number,
-  by: number,
-  bz: number,
-  owner: { x: number; y: number; vx: number; vy: number; facingAngle: number } | null,
-): { x: number; y: number } {
-  if (!owner || bz > 0.03) return { x: bx, y: by };
-  const rx = bx - owner.x;
-  const ry = by - owner.y;
-  if (Math.hypot(rx, ry) > DRIBBLE_CONTACT_REACH) return { x: bx, y: by };
-  const sp = Math.hypot(owner.vx, owner.vy);
-  const h = sp > 0.03 ? Math.atan2(owner.vy, owner.vx) : owner.facingAngle;
-  const hx = Math.cos(h);
-  const hy = Math.sin(h);
-  const along = rx * hx + ry * hy;
-  if (along >= BALL_RENDER_FRONT_FOOT_ALONG) return { x: bx, y: by };
-  const lat = clamp(-rx * hy + ry * hx, -BALL_RENDER_FRONT_FOOT_LATERAL, BALL_RENDER_FRONT_FOOT_LATERAL);
-  return {
-    x: owner.x + hx * BALL_RENDER_FRONT_FOOT_ALONG - hy * lat,
-    y: owner.y + hy * BALL_RENDER_FRONT_FOOT_ALONG + hx * lat,
-  };
-}
-
 /** A locomotion pose a touch may replace (never a skill body, a kick or a duel in progress). */
 function isDribbleTouchPoseFree(owner: PlayerAgentState): boolean {
   if (owner.spriteActionLockTimer <= 0) return true;
   const a = owner.spriteAction;
   return (
     a === 'dribble_run' || a === 'dribble_sprint' || a === 'knock_on_sprint' || a === 'chase_sprint' ||
-    a === 'jog' || a === 'sprint' || a === 'idle' || a === 'shield_scan' || a === 'receive_trap'
+    a === 'jog' || a === 'sprint' || a === 'idle' || a === 'shield_scan' || a === 'receive_trap' ||
+    a === 'dribble_slow_stalk' || a === 'walk_scan' || a === 'tempo_stride' || a === 'stop_and_go_burst' ||
+    a === 'decel_plant_cut' || a === 'backpedal_track'
   );
 }
 
@@ -390,6 +367,12 @@ export function createEmptySkillRecord(): Record<PitchSkillMoveId, number> {
     cruyff_turn: 0,
     nutmeg_poke: 0,
     sombrero_flick: 0,
+    v_drag: 0,
+    berbatov_turn: 0,
+    mcgeady_spin: 0,
+    ronaldo_chop: 0,
+    scoop_turn: 0,
+    fake_shot_stop: 0,
   };
 }
 
@@ -463,7 +446,8 @@ export const ELASTICO_OUT_LATERAL = 0.036;
 export const ELASTICO_IN_LATERAL = 0.052;
 export const PHANTOM_TOUCH_LATERAL = 0.022;
 export const NUTMEG_THROUGH_DEPTH = 0.068;
-export const SOMBRERO_PEAK_Z = 0.85;
+/** v12.45 physical scoop apex (~1.9 m, over the defender's head); flight time = 2*sqrt(2h/g). */
+export const SOMBRERO_PEAK_Z = 0.3;
 export const STEPOVER_KNOCK_ON = 0.055;
 /** v12.38: share of the exit burst that still shows the move's own skill_* body before the sprint. */
 export const SKILL_BODY_EXIT_HOLD = 0.35;
@@ -531,6 +515,132 @@ export function resolveTackleContact(
   return false;
 }
 
+/**
+ * v12.45 a deterministic cosmetic roll from the sim tick and a salt. It never draws on the sim RNG, so
+ * choosing a flourish (trivela, rabona, scissors) changes no outcome and 1x:2x:4x stay identical.
+ */
+export function cosmeticRoll(state: Pick<PitchSimState, 'simTime'>, salt: number): number {
+  const tick = Math.floor(state.simTime * 60 + 0.5);
+  let h = Math.imul(tick ^ 0x5bd1e995, 0x9e3779b1) ^ Math.imul(salt + 0x27d4eb2d, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d);
+  h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  h ^= h >>> 15;
+  return (h >>> 0) / 4294967296;
+}
+
+/** v12.45 outside-of-the-boot / behind-the-leg deliveries. */
+export const TRIVELA_MIN_TECHNIQUE = 82;
+export const TRIVELA_CHANCE = 0.4;
+export const RABONA_MIN_DRI = 87;
+export const RABONA_MIN_CRO = 82;
+export const RABONA_CHANCE = 0.14;
+
+/**
+ * v12.45 the kick body of a pass: a pass across the run with the outside of the boot (trivela) or a
+ * cross from the wrong side wrapped behind the standing leg (rabona, rare). Plain passers and every
+ * clumsy defender keep the ordinary inside-foot / instep strike.
+ */
+export function resolvePassKickPose(
+  state: Pick<PitchSimState, 'simTime'>,
+  passer: PlayerAgentState,
+  flightType: BallFlightType,
+  isPowerStrike: boolean,
+  aim: number,
+  runHeading: number,
+): PitchSpriteAction {
+  const base: PitchSpriteAction = isPowerStrike ? 'power_kick' : 'pass_kick';
+  if (passer.slotIndex === 0) {
+    // v12.45 out of his hands: a long ball is punted, a short one thrown / rolled out
+    if (passer.gkBallInHands && isKeeperInOwnBox(passer)) return isPowerStrike ? 'gk_punt_kick' : 'gk_throw_roll';
+    return base;
+  }
+  if (flightType === 'shot' || flightType === 'carry' || flightType === 'loose') return base;
+  if (isClumsyTechnician(passer.profile)) return base;
+  const a = passer.profile.attrs;
+  const salt = passer.slotIndex * 31 + (passer.isHome ? 7 : 19);
+  if (
+    flightType === 'cross' &&
+    a.dri >= RABONA_MIN_DRI &&
+    a.cro >= RABONA_MIN_CRO &&
+    Math.abs(passer.y - 0.5) > 0.28 &&
+    cosmeticRoll(state, salt + 101) < RABONA_CHANCE
+  ) {
+    return 'pass_rabona';
+  }
+  if (Math.max(a.pas, a.cro) >= TRIVELA_MIN_TECHNIQUE) {
+    let diff = aim - runHeading;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const across = Math.abs(diff);
+    if (across >= 0.45 && across <= 1.35 && cosmeticRoll(state, salt + 211) < TRIVELA_CHANCE) return 'pass_trivela';
+  }
+  return base;
+}
+
+/** v12.45 overhead scissors: a ball at chest height or above, struck by a strong, athletic finisher. */
+export const SCISSORS_MIN_Z = 0.15;
+export const SCISSORS_MIN_SHO = 82;
+export const SCISSORS_MIN_PHY = 78;
+export const SCISSORS_CHANCE = 0.45;
+/** v12.45 a low cross met with a full-length dive (between knee and waist height). */
+export const DIVING_HEADER_MIN_Z = 0.05;
+export const DIVING_HEADER_MAX_Z = 0.17;
+
+export function resolveSpecialStrikePose(
+  state: Pick<PitchSimState, 'simTime'>,
+  shooter: PlayerAgentState,
+  shotStyle: PitchShotStyleId,
+  strikeZ: number,
+  basePose: PitchSpriteAction,
+): PitchSpriteAction {
+  const a = shooter.profile.attrs;
+  if (shotStyle === 'power_header' && strikeZ >= DIVING_HEADER_MIN_Z && strikeZ <= DIVING_HEADER_MAX_Z) {
+    return 'shot_diving_header';
+  }
+  if (
+    basePose === 'volley_kick' &&
+    strikeZ >= SCISSORS_MIN_Z &&
+    a.sho >= SCISSORS_MIN_SHO &&
+    a.phy >= SCISSORS_MIN_PHY &&
+    cosmeticRoll(state, shooter.slotIndex * 13 + (shooter.isHome ? 3 : 5)) < SCISSORS_CHANCE
+  ) {
+    return 'shot_scissors_volley';
+  }
+  return basePose;
+}
+
+/** v12.45 one-shot strips (keeper hands, traps, turns, tricks, special passes / strikes). */
+const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'gk_low_scoop_collect',
+  'gk_mid_catch',
+  'gk_high_claim',
+  'gk_punch_clear',
+  'gk_low_collapse_save',
+  'gk_one_v_one_spread',
+  'gk_throw_roll',
+  'gk_punt_kick',
+  'trap_directional_inside',
+  'trap_outside_speed',
+  'trap_sole_kill',
+  'trap_thigh',
+  'trap_aerial_dead_kill',
+  'trap_header_cushion',
+  'turn_hook_inside_out',
+  'turn_sole_drag_spin',
+  'turn_infront_lift',
+  'skill_v_drag',
+  'skill_berbatov_turn',
+  'skill_mcgeady_spin',
+  'skill_ronaldo_chop',
+  'skill_scoop_turn',
+  'skill_fake_shot_stop',
+  'pass_trivela',
+  'pass_rabona',
+  'pass_sliding_save',
+  'shot_scissors_volley',
+  'shot_diving_header',
+]);
+
 export function setAgentPose(
   agent: PlayerAgentState,
   pose: PitchSpriteAction,
@@ -569,7 +679,8 @@ export function setAgentPose(
     pose === 'dummy_leave' ||
     pose === 'chip_dink' ||
     pose === 'diving_tap_in' ||
-    pose === 'knockdown_header'
+    pose === 'knockdown_header' ||
+    V1245_ONE_SHOT_POSES.has(pose)
   ) {
     // Restart one-shot strips only when the action actually changes (re-asserting a pose keeps its timeline)
     if (poseChanged || pose === 'pass_kick' || pose === 'power_kick' || pose === 'volley_kick') {
@@ -971,7 +1082,38 @@ export interface SkillMoveSpec {
   successBase: number;
   personalCooldown: number;
   teamCooldown: number;
+  /** v12.45 reading of the game the trick needs (the fake shot sells only to a clever player). */
+  minIq?: number;
+  /** v12.45 reserved for elite technicians (dri >= 85 + a creative playstyle). */
+  eliteOnly?: boolean;
+  /** v12.45 how long the bitten defender stays wrong-footed (default WRONG_FOOTED_TIMER_SEC). */
+  wrongFootSec?: number;
 }
+
+/** v12.45 creative playstyles whose dri >= 85 owners play the advanced turns, flicks and passes. */
+export const ELITE_TECHNICIAN_PLAYSTYLES: readonly PlaystyleId[] = [
+  'playmaker_10',
+  'inverted_winger',
+  'classic_winger',
+  'complete_forward',
+];
+export const ELITE_TECHNICIAN_MIN_DRI = 85;
+/** Below this dribbling a player keeps it simple: sole kill, sole-drag turn, plain passes. */
+export const CLUMSY_TECHNICIAN_MAX_DRI = 75;
+
+export function isEliteTechnician(profile: Pick<PlayerAgentState['profile'], 'attrs' | 'playstyles'>): boolean {
+  return (
+    profile.attrs.dri >= ELITE_TECHNICIAN_MIN_DRI &&
+    profile.playstyles.some((ps) => ELITE_TECHNICIAN_PLAYSTYLES.includes(ps))
+  );
+}
+
+export function isClumsyTechnician(profile: Pick<PlayerAgentState['profile'], 'attrs'>): boolean {
+  return profile.attrs.dri < CLUMSY_TECHNICIAN_MAX_DRI;
+}
+
+/** v12.45 the fake shot holds the bitten defender a beat longer. */
+export const FAKE_SHOT_WRONG_FOOT_SEC = 0.85;
 
 export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
   marseille_turn: {
@@ -1147,16 +1289,165 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     maxDefenderDist: 0.095,
     preferredPlaystyles: ['playmaker_10', 'complete_forward', 'inverted_winger'],
     rarityWeight: 0.32,
-    duration: 0.72,
+    duration: 1.24,
     advanceX: 0.074,
     lateralDelta: 0.024,
     burstSpeedMult: 1.18,
     spritePose: 'skill_sombrero',
     fxCue: 'flick_arc',
-    ballLiftZ: 0.85,
+    ballLiftZ: 0.3,
     successBase: 0.52,
     personalCooldown: 12.0,
     teamCooldown: 5.0,
+  },
+  // v12.45: sole drag-back, then the inside of the same foot plays it out on a V
+  v_drag: {
+    id: 'v_drag',
+    labelKo: 'V 드래그',
+    minDri: 80,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.36,
+    maxDepth: 0.9,
+    wideBandOnly: false,
+    maxDefenderDist: 0.104,
+    preferredPlaystyles: ['playmaker_10', 'deep_playmaker', 'box_to_box'],
+    rarityWeight: 0.9,
+    duration: 0.6,
+    advanceX: 0.05,
+    lateralDelta: 0.05,
+    burstSpeedMult: 1.14,
+    spritePose: 'skill_v_drag',
+    fxCue: 'feint_ghost',
+    ballLiftZ: 0,
+    successBase: 0.58,
+    personalCooldown: 6.5,
+    teamCooldown: 2.6,
+  },
+  // v12.45: the sole rolls the ball across the body while he pivots off the defender (touchline / box edge)
+  berbatov_turn: {
+    id: 'berbatov_turn',
+    labelKo: '베르바토프 턴',
+    minDri: 85,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.5,
+    maxDepth: 0.92,
+    wideBandOnly: true,
+    maxDefenderDist: 0.1,
+    preferredPlaystyles: ['complete_forward', 'playmaker_10'],
+    rarityWeight: 0.5,
+    duration: 0.7,
+    advanceX: 0.046,
+    lateralDelta: 0.06,
+    burstSpeedMult: 1.16,
+    spritePose: 'skill_berbatov_turn',
+    fxCue: 'spin_dust',
+    ballLiftZ: 0,
+    successBase: 0.6,
+    personalCooldown: 9.0,
+    teamCooldown: 3.6,
+    eliteOnly: true,
+  },
+  // v12.45: a sole drag back into a full spin, out the other side
+  mcgeady_spin: {
+    id: 'mcgeady_spin',
+    labelKo: '맥기디 스핀',
+    minDri: 84,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.42,
+    maxDepth: 0.9,
+    wideBandOnly: false,
+    maxDefenderDist: 0.104,
+    preferredPlaystyles: ['classic_winger', 'inverted_winger'],
+    rarityWeight: 0.6,
+    duration: 0.66,
+    advanceX: 0.052,
+    lateralDelta: 0.054,
+    burstSpeedMult: 1.18,
+    spritePose: 'skill_mcgeady_spin',
+    fxCue: 'spin_dust',
+    ballLiftZ: 0,
+    successBase: 0.59,
+    personalCooldown: 8.0,
+    teamCooldown: 3.2,
+    eliteOnly: true,
+  },
+  // v12.45: at full tilt the inside of the trailing foot chops it behind the standing leg (90-degree cut)
+  ronaldo_chop: {
+    id: 'ronaldo_chop',
+    labelKo: '찹 컷',
+    minDri: 82,
+    minPhy: 78,
+    minPas: 0,
+    minDepth: 0.4,
+    maxDepth: 0.9,
+    wideBandOnly: false,
+    maxDefenderDist: 0.11,
+    preferredPlaystyles: ['classic_winger', 'inverted_winger', 'line_breaker'],
+    rarityWeight: 0.85,
+    duration: 0.58,
+    advanceX: 0.05,
+    lateralDelta: 0.06,
+    burstSpeedMult: 1.26,
+    spritePose: 'skill_ronaldo_chop',
+    fxCue: 'feint_ghost',
+    ballLiftZ: 0,
+    successBase: 0.58,
+    personalCooldown: 7.0,
+    teamCooldown: 2.8,
+  },
+  // v12.45: the inside of the foot scoops the ball round in a half circle as he turns
+  scoop_turn: {
+    id: 'scoop_turn',
+    labelKo: '스쿱 턴',
+    minDri: 83,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.44,
+    maxDepth: 0.92,
+    wideBandOnly: false,
+    maxDefenderDist: 0.104,
+    preferredPlaystyles: ['playmaker_10', 'inverted_winger', 'complete_forward'],
+    rarityWeight: 0.55,
+    duration: 0.64,
+    advanceX: 0.012,
+    lateralDelta: 0.058,
+    burstSpeedMult: 1.16,
+    spritePose: 'skill_scoop_turn',
+    fxCue: 'spin_dust',
+    ballLiftZ: 0,
+    successBase: 0.6,
+    personalCooldown: 8.5,
+    teamCooldown: 3.4,
+    eliteOnly: true,
+  },
+  // v12.45: winds up the shot, stops on the ball as the blocker throws himself in, goes round him
+  fake_shot_stop: {
+    id: 'fake_shot_stop',
+    labelKo: '슈팅 페이크',
+    minDri: 81,
+    minPhy: 0,
+    minPas: 0,
+    minDepth: 0.62,
+    maxDepth: 0.93,
+    wideBandOnly: false,
+    maxDefenderDist: 0.11,
+    preferredPlaystyles: ['complete_forward', 'poacher', 'inverted_winger', 'playmaker_10'],
+    rarityWeight: 0.75,
+    duration: 0.62,
+    advanceX: 0.03,
+    lateralDelta: 0.056,
+    burstSpeedMult: 1.2,
+    spritePose: 'skill_fake_shot_stop',
+    fxCue: 'feint_ghost',
+    ballLiftZ: 0,
+    successBase: 0.6,
+    personalCooldown: 8.0,
+    teamCooldown: 3.2,
+    minIq: 78,
+    wrongFootSec: FAKE_SHOT_WRONG_FOOT_SEC,
   },
 };
 
@@ -1175,6 +1466,8 @@ export function isEligibleForSkillMove(
   if (carrierDepth < spec.minDepth || carrierDepth > spec.maxDepth) return false;
   if (nearestDefDist > spec.maxDefenderDist) return false;
   if (spec.wideBandOnly && Math.abs(carrier.y - 0.5) < 0.14) return false;
+  if (spec.eliteOnly && !isEliteTechnician(carrier.profile)) return false;
+  if (spec.minIq !== undefined && resolveAgentFootballIq(carrier.profile) < spec.minIq) return false;
   return true;
 }
 
@@ -1350,34 +1643,40 @@ export function selectAndTrySkillMove(params: {
   return true;
 }
 
-export function stepActiveSkillMove(state: PitchSimState, dt: number) {
-  const move = state.activeSkillMove;
-  if (!move) return;
+/** v12.45 one sampled frame of a skill move's choreography (where the feet want the ball to be). */
+interface SkillChoreoFrame {
+  stage: 'setup' | 'choreography' | 'exit';
+  spinPhase: 0 | 1 | 2 | 3;
+  actorX: number;
+  actorY: number;
+  ballX: number;
+  ballY: number;
+  ballZ: number;
+  pose: PitchSpriteAction;
+  cue: PitchFxCueId;
+  headingOverride: number | null;
+  baseHeading: number;
+}
 
-  const teamAgents = move.isHome ? state.homeAgents : state.awayAgents;
-  const oppAgents = move.isHome ? state.awayAgents : state.homeAgents;
-  const actor = teamAgents[move.actorIdx];
-  if (!actor || (state.director && !move.allowDuringDirector)) {
-    state.activeSkillMove = null;
-    return;
-  }
-
-  const spec = SKILL_MOVE_CATALOG[move.id];
-  const prevP = move.progress;
-  move.progress = Math.min(1, move.progress + dt / Math.max(0.24, move.duration));
-  const p = move.progress;
+/**
+ * v12.45 pure choreography of a skill move at progress `p`: the actor's path and where each touch wants
+ * the ball. The ball itself is never placed here: the touch beats aim real foot impulses at these
+ * points and the rigid-body integrator carries it between touches.
+ */
+function resolveSkillChoreography(
+  move: ActiveSkillMoveState,
+  spec: SkillMoveSpec,
+  p: number,
+  defender: PlayerAgentState | undefined,
+): SkillChoreoFrame {
   const dir = move.isHome ? 1 : -1;
-  const defender =
-    move.defenderIdx !== null ? oppAgents[move.defenderIdx] : undefined;
-
   // 3-Beat Choreography Stages: Setup (0..22%) -> Choreography (22..74%) -> Exit (74..100%)
   const stage: 'setup' | 'choreography' | 'exit' =
     p <= 0.22 ? 'setup' : p <= 0.74 ? 'choreography' : 'exit';
-  move.stage = stage;
   const s1 = clamp(p / 0.22, 0, 1);
   const s2 = clamp((p - 0.22) / 0.52, 0, 1);
   const s3 = clamp((p - 0.74) / 0.26, 0, 1);
-  move.spinPhase = (
+  const spinPhase = (
     stage === 'setup' ? 0 : stage === 'exit' ? 3 : Math.min(3, Math.floor(s2 * 4))
   ) as 0 | 1 | 2 | 3;
 
@@ -1583,6 +1882,150 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       ballZ = (1 - s3) * 0.08;
       poseForBeat = exitBody();
     }
+  } else if (move.id === 'v_drag') {
+    // Sole drags the ball back under the hips, then the inside of the same foot plays it out on a V
+    if (stage === 'setup') {
+      const tA = s1 * 0.08;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * 0.014;
+      ballTargetY = actorTargetY;
+    } else if (stage === 'choreography') {
+      if (s2 < 0.45) {
+        const k = smoothStep01(s2 / 0.45);
+        const tA = 0.08 + 0.04 * k;
+        actorTargetX = lerp(move.startX, move.endX, tA);
+        actorTargetY = lerp(move.startY, move.endY, tA);
+        ballTargetX = actorTargetX + dir * lerp(0.014, -0.004, k);
+        ballTargetY = actorTargetY - lat * 0.004 * k;
+      } else {
+        const k = smoothStep01((s2 - 0.45) / 0.55);
+        const tA = 0.12 + 0.2 * k;
+        actorTargetX = lerp(move.startX, move.endX, tA);
+        actorTargetY = lerp(move.startY, move.endY, tA);
+        ballTargetX = actorTargetX + dir * lerp(-0.004, 0.016, k);
+        ballTargetY = actorTargetY + lat * lerp(-0.004, 0.03, k);
+        beatCue = 'feint_ghost';
+      }
+    } else {
+      const tA = 0.32 + (1 - Math.pow(1 - s3, 2)) * 0.68;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * 0.018;
+      ballTargetY = actorTargetY + lat * lerp(0.02, 0.004, s3);
+      poseForBeat = exitBody();
+    }
+  } else if (move.id === 'berbatov_turn' || move.id === 'scoop_turn') {
+    // Berbatov: the sole rolls the ball across the body as he pivots off the defender's hip.
+    // Scoop: the inside of the foot carries it round a half circle as he turns. Both keep the ball
+    // on a radius around the planted foot, then push out along the new line.
+    const R = move.id === 'berbatov_turn' ? 0.015 : 0.016;
+    const sweep = move.id === 'berbatov_turn' ? Math.PI * 0.5 : Math.PI * 0.55;
+    if (stage === 'setup') {
+      const tA = s1 * 0.06;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * 0.014;
+      ballTargetY = actorTargetY;
+    } else if (stage === 'choreography') {
+      const k = smoothStep01(s2 / 0.7);
+      const tA = 0.06 + 0.2 * s2;
+      actorTargetX = lerp(move.startX, move.endX, tA) - dir * Math.sin(s2 * Math.PI) * 0.005;
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      const phi = lat * sweep * k;
+      ballTargetX = actorTargetX + dir * Math.cos(phi) * R;
+      ballTargetY = actorTargetY + Math.sin(phi) * R;
+      if (k >= 0.5) headingOverride = Math.atan2(Math.sin(phi), dir * Math.cos(phi));
+      beatCue = s2 >= 0.3 ? 'spin_dust' : 'none';
+    } else {
+      const tA = 0.26 + (1 - Math.pow(1 - s3, 2)) * 0.74;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + Math.cos(baseHeading) * 0.018;
+      ballTargetY = actorTargetY + Math.sin(baseHeading) * 0.018;
+      poseForBeat = exitBody();
+    }
+  } else if (move.id === 'mcgeady_spin') {
+    // Sole drag back into a full spin on the standing foot, then out diagonally the other side
+    if (stage === 'setup') {
+      const tA = s1 * 0.1;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * 0.014;
+      ballTargetY = actorTargetY;
+    } else if (stage === 'choreography') {
+      const tA = 0.1 + 0.12 * s2;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA) + lat * Math.sin(s2 * Math.PI) * 0.004;
+      if (s2 < 0.5) {
+        const k = smoothStep01(s2 / 0.5);
+        ballTargetX = actorTargetX + dir * lerp(0.014, -0.003, k);
+        ballTargetY = actorTargetY;
+      } else {
+        const k = smoothStep01((s2 - 0.5) / 0.5);
+        ballTargetX = actorTargetX + dir * lerp(-0.003, 0.012, k);
+        ballTargetY = actorTargetY + lat * 0.03 * k;
+      }
+      beatCue = s2 >= 0.3 ? 'spin_dust' : 'none';
+    } else {
+      const tA = 0.22 + (1 - Math.pow(1 - s3, 2)) * 0.78;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * 0.016;
+      ballTargetY = actorTargetY + lat * lerp(0.016, 0.004, s3);
+      poseForBeat = exitBody();
+    }
+  } else if (move.id === 'ronaldo_chop') {
+    // Running at him, the inside of the trailing foot chops the ball behind the standing leg: a hard
+    // 90-degree cut, then the burst along the new line
+    if (stage === 'setup') {
+      actorTargetX = lerp(move.startX, move.endX, s1 * 0.4);
+      actorTargetY = move.startY;
+      ballTargetX = actorTargetX + dir * 0.016;
+      ballTargetY = actorTargetY;
+    } else if (stage === 'choreography') {
+      const k = smoothStep01(s2 / 0.45);
+      actorTargetX = lerp(move.startX, move.endX, 0.4 + 0.1 * s2);
+      actorTargetY = move.startY + (move.endY - move.startY) * 0.25 * smoothStep01((s2 - 0.4) / 0.6);
+      ballTargetX = actorTargetX + dir * lerp(0.016, -0.002, k);
+      ballTargetY = actorTargetY + lat * 0.022 * k;
+      beatCue = s2 >= 0.4 ? 'feint_ghost' : 'none';
+      headingOverride = k >= 0.5 ? Math.atan2(lat, dir * 0.15) : fwdHeading;
+    } else {
+      const ease = 1 - Math.pow(1 - s3, 2);
+      actorTargetX = lerp(move.startX, move.endX, 0.5 + 0.5 * ease);
+      actorTargetY = move.startY + (move.endY - move.startY) * (0.25 + 0.75 * ease);
+      ballTargetX = actorTargetX + dir * 0.006;
+      ballTargetY = actorTargetY + lat * 0.016;
+      poseForBeat = exitBody();
+      headingOverride = Math.atan2(lat, dir * 0.4);
+    }
+  } else if (move.id === 'fake_shot_stop') {
+    // Winds up the shot, swings over the ball, the sole stops it as the blocker commits, then out wide
+    if (stage === 'setup') {
+      const tA = s1 * 0.12;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * 0.016;
+      ballTargetY = actorTargetY;
+      headingOverride = fwdHeading;
+    } else if (stage === 'choreography') {
+      const k = smoothStep01((s2 - 0.35) / 0.65);
+      const tA = 0.12 + 0.18 * k;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * lerp(0.013, 0.014, k);
+      ballTargetY = actorTargetY + lat * 0.03 * k;
+      beatCue = s2 < 0.35 ? 'none' : 'feint_ghost';
+      headingOverride = s2 < 0.35 ? fwdHeading : null;
+    } else {
+      const tA = 0.3 + (1 - Math.pow(1 - s3, 2)) * 0.7;
+      actorTargetX = lerp(move.startX, move.endX, tA);
+      actorTargetY = lerp(move.startY, move.endY, tA);
+      ballTargetX = actorTargetX + dir * 0.018;
+      ballTargetY = actorTargetY + lat * lerp(0.02, 0.004, s3);
+      poseForBeat = exitBody();
+    }
   } else {
     // body_feint_drop: a deep shoulder drop and half-step toward the fake side, ball held still,
     // then it explodes the other way
@@ -1606,9 +2049,155 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     }
   }
 
-  // Failed duel: the defender reads the move and steps across the ball's path, so the ball runs
-  // into the tackle foot physically (blocked choreography, short lunge capped at a real stride speed)
+  return {
+    stage,
+    spinPhase,
+    actorX: actorTargetX,
+    actorY: actorTargetY,
+    ballX: ballTargetX,
+    ballY: ballTargetY,
+    ballZ,
+    pose: poseForBeat,
+    cue: beatCue,
+    headingOverride,
+    baseHeading,
+  };
+}
+
+/**
+ * v12.45 the real foot touches of every skill move (progress fractions). The ball is struck only on
+ * these beats; between them it rolls / flies on the unified rigid-body integrator.
+ */
+export const SKILL_TOUCH_BEATS: Record<PitchSkillMoveId, readonly number[]> = {
+  marseille_turn: [0, 0.22, 0.5, 0.74],
+  phantom_dribble: [0, 0.22, 0.48, 0.74],
+  elastico: [0, 0.22, 0.454, 0.74],
+  stepover_burst: [0, 0.22, 0.558, 0.74],
+  cruyff_turn: [0, 0.22, 0.48, 0.74],
+  nutmeg_poke: [0, 0.22],
+  sombrero_flick: [0, 0.14, 0.92],
+  body_feint_drop: [0, 0.376, 0.74],
+  v_drag: [0, 0.22, 0.47, 0.74],
+  berbatov_turn: [0, 0.22, 0.5, 0.74],
+  mcgeady_spin: [0, 0.22, 0.48, 0.74],
+  ronaldo_chop: [0, 0.22, 0.46, 0.74],
+  scoop_turn: [0, 0.22, 0.52, 0.74],
+  fake_shot_stop: [0, 0.3, 0.55, 0.74],
+};
+/** v12.45 a lofted touch: beat index + the apex it is scooped to (the flight time follows from g). */
+export const SKILL_AIR_TOUCHES: Partial<Record<PitchSkillMoveId, { beatIdx: number; apexZ: number }>> = {
+  sombrero_flick: { beatIdx: 1, apexZ: SOMBRERO_PEAK_Z },
+};
+/** A skill touch only lands when the ball is this close to the actor and low enough for a foot. */
+export const SKILL_TOUCH_REACH = 0.062;
+export const SKILL_TOUCH_MAX_Z = 0.12;
+export const SKILL_TOUCH_MAX_DELTA_V = 0.95;
+/** The exit touch is weighted to roll this much longer than the move (the burst runs onto it). */
+export const SKILL_EXIT_CARRY_SEC = 0.16;
+/** Failed duel: the tackle foot wins the ball once it rolls within this of the foot. */
+export const FAILED_DUEL_CONTACT_REACH = 0.018;
+
+/**
+ * v12.45 strike one choreography beat: the foot plays the ball so that, under the same drag / gravity
+ * the integrator applies, it arrives at the choreography point of the next beat. Returns whether
+ * the foot reached it.
+ */
+function applySkillTouchBeat(
+  state: PitchSimState,
+  move: ActiveSkillMoveState,
+  spec: SkillMoveSpec,
+  actor: PlayerAgentState,
+  defender: PlayerAgentState | undefined,
+  beatIdx: number,
+  pNow: number,
+  durationSec: number,
+): boolean {
+  const b = state.ball;
+  if (Math.hypot(b.x - actor.x, b.y - actor.y) > SKILL_TOUCH_REACH || b.z > SKILL_TOUCH_MAX_Z) {
+    return false;
+  }
+  const dir = move.isHome ? 1 : -1;
+  const beats = SKILL_TOUCH_BEATS[move.id];
+  const air = SKILL_AIR_TOUCHES[move.id];
+  const lofted =
+    air !== undefined && air.beatIdx === beatIdx && (move.beatDefender || Boolean(move.allowDuringDirector));
+  let vz = 0;
+  let flightT: number;
+  let pNext: number;
+  if (lofted) {
+    vz = Math.sqrt(2 * BALL_GRAVITY * air.apexZ);
+    flightT = (2 * vz) / BALL_GRAVITY;
+    pNext = Math.min(1, pNow + flightT / durationSec);
+  } else {
+    const last = beatIdx + 1 >= beats.length;
+    pNext = last ? 1 : beats[beatIdx + 1];
+    flightT = Math.max(1 / 60, (pNext - pNow) * durationSec) + (last ? SKILL_EXIT_CARRY_SEC : 0);
+  }
+  const aim = resolveSkillChoreography(move, spec, pNext, defender);
+  let tx = aim.ballX;
+  let ty = aim.ballY;
   if (!move.beatDefender && defender && !move.allowDuringDirector) {
+    // the defender has read it: the touch runs into the tackle foot's line
+    const blockNext = smoothStep01((pNext - 0.34) / 0.5);
+    if (blockNext > 0) {
+      tx = lerp(tx, defender.x - dir * FAILED_DUEL_FOOT_OFFSET, blockNext);
+      ty = lerp(ty, defender.y, blockNext);
+    }
+  }
+  tx = clamp(tx, 0.025, 0.975);
+  ty = clamp(ty, 0.035, 0.965);
+  const kDrag = lofted ? AIR_DRAG : GRASS_DRAG;
+  const inv = kDrag / (1 - Math.exp(-kDrag * flightT));
+  const reqVx = (tx - b.x) * inv;
+  const reqVy = (ty - b.y) * inv;
+  // the foot plays it so the ball LEAVES at the required pace: push = required - unabsorbed residual
+  const absorb = resolveFootTouchAbsorb(actor);
+  applyFootBallImpulse(b, {
+    vx: reqVx - (b.vx - actor.vx) * (1 - absorb),
+    vy: reqVy - (b.vy - actor.vy) * (1 - absorb),
+    absorb,
+    footVx: actor.vx,
+    footVy: actor.vy,
+    maxSpeed: SKILL_BALL_MAX_SPEED + Math.hypot(actor.vx, actor.vy),
+    maxDeltaV: SKILL_TOUCH_MAX_DELTA_V,
+    vz: lofted ? vz : 0,
+  });
+  if (!lofted && b.z <= 0.05) b.z = 0;
+  return true;
+}
+
+export function stepActiveSkillMove(state: PitchSimState, dt: number) {
+  const move = state.activeSkillMove;
+  if (!move) return;
+
+  const teamAgents = move.isHome ? state.homeAgents : state.awayAgents;
+  const oppAgents = move.isHome ? state.awayAgents : state.homeAgents;
+  const actor = teamAgents[move.actorIdx];
+  if (!actor || (state.director && !move.allowDuringDirector)) {
+    state.activeSkillMove = null;
+    return;
+  }
+
+  const spec = SKILL_MOVE_CATALOG[move.id];
+  const prevP = move.progress;
+  const durationSec = Math.max(0.24, move.duration);
+  move.progress = Math.min(1, move.progress + dt / durationSec);
+  const p = move.progress;
+  const dir = move.isHome ? 1 : -1;
+  const defender =
+    move.defenderIdx !== null ? oppAgents[move.defenderIdx] : undefined;
+
+  const frame = resolveSkillChoreography(move, spec, p, defender);
+  move.stage = frame.stage;
+  move.spinPhase = frame.spinPhase;
+  let actorTargetX = frame.actorX;
+  let actorTargetY = frame.actorY;
+  const poseForBeat = frame.pose;
+  const failedDuel = !move.beatDefender && Boolean(defender) && !move.allowDuringDirector;
+
+  // Failed duel: the defender reads the move and steps across the ball's path (short lunge capped at a
+  // real stride speed); the touches are aimed into his foot and the ball runs into it physically
+  if (failedDuel && defender) {
     const block = smoothStep01((p - 0.34) / 0.5);
     if (block > 0) {
       const toBallX = state.ball.x - defender.x;
@@ -1625,9 +2214,6 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       defender.vy = (defender.y - defender.prevY) / Math.max(1e-4, dt);
       const footX = defender.x - dir * FAILED_DUEL_FOOT_OFFSET;
       const footY = defender.y;
-      ballTargetX = lerp(ballTargetX, footX, block);
-      ballTargetY = lerp(ballTargetY, footY, block);
-      ballZ *= 1 - block;
       actorTargetX = lerp(actorTargetX, footX - dir * 0.02, block * 0.75);
       actorTargetY = lerp(actorTargetY, footY, block * 0.6);
     }
@@ -1639,7 +2225,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   actor.y = clamp(actorTargetY, 0.05, 0.95);
   actor.vx = (actor.x - actor.prevX) / Math.max(1e-4, dt);
   actor.vy = (actor.y - actor.prevY) / Math.max(1e-4, dt);
-  actor.heading = headingOverride ?? baseHeading;
+  actor.heading = frame.headingOverride ?? frame.baseHeading;
   actor.facingAngle = actor.heading;
   if (Math.abs(Math.cos(actor.facingAngle)) > 0.309) {
     actor.facingRight = Math.cos(actor.facingAngle) > 0;
@@ -1648,30 +2234,32 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   setAgentPose(actor, poseForBeat, 0.08, move.fxCue);
   actor.spriteAnimTimer += dt * (poseForBeat === 'skill_spin' ? 6.5 : 8.2);
 
-  // Blend first 12% cleanly from ballStartX/Y, then follow the choreography with a speed cap so
-  // beat changes never teleport the ball (ball & foot move 1:1, zero snaps)
-  const blendStart = clamp(p / 0.12, 0, 1);
+  // v12.45 real foot touches: only on a beat does the foot strike the ball; between beats it rolls,
+  // flies and bounces on the unified rigid-body integrator (no per-tick coordinate dragging)
   const b = state.ball;
   b.prevX = b.x;
   b.prevY = b.y;
   b.prevZ = b.z;
-  const desiredX = clamp(lerp(move.ballStartX, ballTargetX, blendStart), 0.025, 0.975);
-  const desiredY = clamp(lerp(move.ballStartY, ballTargetY, blendStart), 0.035, 0.965);
-  const stepDx = desiredX - b.x;
-  const stepDy = desiredY - b.y;
-  const stepD = Math.hypot(stepDx, stepDy);
-  const maxBallStep = (SKILL_BALL_MAX_SPEED + Math.hypot(actor.vx, actor.vy)) * dt;
-  const stepK = stepD > maxBallStep ? maxBallStep / stepD : 1;
-  b.x += stepDx * stepK;
-  b.y += stepDy * stepK;
-  const dz = ballZ - b.z;
-  const maxZStep = SKILL_BALL_MAX_LIFT_SPEED * dt;
-  b.z = Math.max(0, b.z + clamp(dz, -maxZStep, maxZStep));
-  b.vx = (b.x - b.prevX) / Math.max(1e-4, dt);
-  b.vy = (b.y - b.prevY) / Math.max(1e-4, dt);
-  b.vz = 0;
+  const beats = SKILL_TOUCH_BEATS[move.id];
+  const lastStruck = move.touchBeatIdx ?? -1;
+  for (let i = beats.length - 1; i > lastStruck; i -= 1) {
+    if (beats[i] <= p + 1e-9) {
+      move.touchBeatIdx = i;
+      applySkillTouchBeat(state, move, spec, actor, defender, i, prevP, durationSec);
+      break;
+    }
+  }
+  integrateRigidBall(b, dt);
+  if (b.x < 0.025 || b.x > 0.975) {
+    b.x = clamp(b.x, 0.025, 0.975);
+    b.vx = 0;
+  }
+  if (b.y < 0.035 || b.y > 0.965) {
+    b.y = clamp(b.y, 0.035, 0.965);
+    b.vy = 0;
+  }
   b.touchTimer = 0;
-  b.fxCue = beatCue;
+  b.fxCue = frame.cue;
   b.trail = [];
   advanceBallSpin(b);
   move.ballOffsetX = b.x - actor.x;
@@ -1680,10 +2268,17 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   // move ends (that was a one-tick double step)
   state.skillBallSteppedAt = state.simTime;
 
+  // Failed duel: the moment the ball rolls into the tackle foot, the defender has it (no waiting out
+  // the clock while the ball sits on his boot)
+  if (failedDuel && defender && p >= 0.34 && b.z <= 0.14) {
+    const footX = defender.x - dir * FAILED_DUEL_FOOT_OFFSET;
+    if (Math.hypot(b.x - footX, b.y - defender.y) <= FAILED_DUEL_CONTACT_REACH) move.progress = 1;
+  }
+
   // v12.33 wrong-footed defender: bites on the fake (1-2 steps toward -lateralSign), then plants
   // and brakes (dust + skid in the renderer) while the attacker goes the other way
   if (move.beatDefender && defender && p >= 0.42 && prevP < 0.42) {
-    defender.wrongFootedTimer = Math.max(defender.wrongFootedTimer, WRONG_FOOTED_TIMER_SEC);
+    defender.wrongFootedTimer = Math.max(defender.wrongFootedTimer, spec.wrongFootSec ?? WRONG_FOOTED_TIMER_SEC);
     defender.wrongFootedSign = (-move.lateralSign) as -1 | 1;
     defender.touchCooldown = Math.max(defender.touchCooldown, 0.72);
     defender.vx *= 0.35;
@@ -2045,7 +2640,7 @@ export function selectShotStyle(params: {
   return nextSimRng(state) < 0.35 ? 'low_driven' : 'power_drive';
 }
 
-interface BallStepKinematics {
+export interface BallStepKinematics {
   x: number;
   y: number;
   z: number;
@@ -2064,6 +2659,144 @@ function knuckleWaveDeriv(progress: number, amp: number, duration: number): numb
   return (amp * dWdu) / duration;
 }
 
+/**
+ * v12.45 the forces on the ball for one rigid-body substep. Every moving ball - a carried ball between
+ * touches, a skill touch in flight, a pass, a cross, a loose ball, a contested ball and a struck shot -
+ * goes through `stepUnifiedRigidBall` with one of these (a mutable scratch is reused on hot loops).
+ */
+export interface RigidBallForces {
+  /** Side-spin (rad/s): Magnus lateral curve while airborne. */
+  spinZ: number;
+  /** Top / back-spin (rad/s): Magnus lift (+) or dip (-) while airborne. */
+  spinY: number;
+  /** Struck shot: guided aerodynamics (RK2 Magnus, knuckle wake, low-driven skid). null = free ball. */
+  shot: {
+    u: number;
+    duration: number;
+    wobbleAmp: number;
+    style: PitchShotStyleId | null;
+    perpX: number;
+    perpY: number;
+  } | null;
+}
+
+/**
+ * v12.45 THE ball integrator (h <= 1/60s): inertia + gravity + air drag / grass rolling friction +
+ * Magnus side curve and lift + restitution bounce with turf grip. Exact for the drag and the parabola,
+ * so coarse and fine steps land on the same point (1x / 2x / 4x determinism). Nothing else may move
+ * the ball between two contacts: feet and bodies only change its velocity (applyFootBallImpulse,
+ * resolvePassiveBodyBallCollision).
+ */
+export function stepUnifiedRigidBall(k: BallStepKinematics, h: number, f: RigidBallForces): void {
+  const shot = f.shot;
+  if (shot) {
+    const shotStyle = shot.style;
+    const spinZ = f.spinZ;
+    const dragCoeff =
+      k.z <= 0.002
+        ? shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble'
+          ? LOW_DRIVEN_GRASS_DRAG
+          : GRASS_DRAG
+        : AIR_DRAG;
+
+    const drag = Math.exp(-dragCoeff * h);
+    const k1ax = -MAGNUS_LAT_COEFF * spinZ * k.vy;
+    const k1ay = MAGNUS_LAT_COEFF * spinZ * k.vx;
+    const midVx = k.vx + 0.5 * k1ax * h;
+    const midVy = k.vy + 0.5 * k1ay * h;
+    const k2ax = -MAGNUS_LAT_COEFF * spinZ * midVy;
+    const k2ay = MAGNUS_LAT_COEFF * spinZ * midVx;
+
+    const prevVx = k.vx;
+    const prevVy = k.vy;
+    k.vx = (k.vx + k2ax * h) * drag;
+    k.vy = (k.vy + k2ay * h) * drag;
+    const speedXY = Math.hypot((prevVx + k.vx) * 0.5, (prevVy + k.vy) * 0.5);
+    const azMagnus = MAGNUS_LIFT_COEFF * f.spinY * speedXY;
+
+    const prevVz = k.vz;
+    if (shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble') {
+      k.vz += (-BALL_GRAVITY * 1.45 + azMagnus) * h;
+    } else if (shotStyle === 'knuckleball' && shot.u > 0.55) {
+      // Late aerodynamic drop after boundary-layer drag transition
+      k.vz += (-BALL_GRAVITY - 2.4 + azMagnus) * h;
+    } else {
+      k.vz += (-BALL_GRAVITY + azMagnus) * h;
+    }
+
+    const wobVel = knuckleWaveDeriv(shot.u, shot.wobbleAmp, shot.duration);
+    k.x += ((prevVx + k.vx) * 0.5 + wobVel * shot.perpX) * h;
+    k.y += ((prevVy + k.vy) * 0.5 + wobVel * shot.perpY) * h;
+    k.z += (prevVz + k.vz) * 0.5 * h;
+
+    if (k.z < 0) {
+      k.z = -k.z * BALL_RESTITUTION;
+      if (shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble') {
+        k.vz = Math.abs(k.vz) * 0.22;
+        if (k.z < 0.006) k.z = 0;
+      } else {
+        k.vz = Math.abs(k.vz) * BALL_RESTITUTION;
+        if (k.vz < 0.08 && k.z < 0.01) {
+          k.z = 0;
+          k.vz = 0;
+        }
+      }
+    }
+    return;
+  }
+
+  const airborne = k.z > 1e-6 || k.vz > 0;
+  if (airborne) {
+    const spinZ = f.spinZ;
+    if (spinZ !== 0) {
+      const ax = -MAGNUS_LAT_COEFF * spinZ * k.vy;
+      const ay = MAGNUS_LAT_COEFF * spinZ * k.vx;
+      k.vx += ax * h;
+      k.vy += ay * h;
+    }
+    // top-spin dips a lofted touch, back-spin floats it (Magnus lift on the horizontal pace)
+    const lift = f.spinY !== 0 ? MAGNUS_LIFT_COEFF * f.spinY * Math.hypot(k.vx, k.vy) : 0;
+    const damp = Math.exp(-AIR_DRAG * h);
+    const gain = (1 - damp) / AIR_DRAG;
+    k.x += k.vx * gain;
+    k.y += k.vy * gain;
+    k.vx *= damp;
+    k.vy *= damp;
+    const g = BALL_GRAVITY - lift;
+    k.z += k.vz * h - 0.5 * g * h * h;
+    k.vz -= g * h;
+    if (k.z <= 0) {
+      const impact = Math.max(0, -k.vz);
+      k.z = 0;
+      const rebound = impact * BALL_RESTITUTION;
+      if (rebound < BALL_BOUNCE_SETTLE_VZ) {
+        k.vz = 0;
+      } else {
+        k.vz = rebound;
+        k.vx *= BALL_BOUNCE_GRIP;
+        k.vy *= BALL_BOUNCE_GRIP;
+      }
+    }
+    return;
+  }
+  const damp = Math.exp(-GRASS_DRAG * h);
+  const gain = (1 - damp) / GRASS_DRAG;
+  k.x += k.vx * gain;
+  k.y += k.vy * gain;
+  k.vx *= damp;
+  k.vy *= damp;
+  k.z = 0;
+  k.vz = 0;
+}
+
+/** Reusable force scratch for the hot substep loops (the integrator never keeps a reference). */
+const RIGID_FREE_FORCES: RigidBallForces = { spinZ: 0, spinY: 0, shot: null };
+const RIGID_SHOT_FORCES: RigidBallForces = {
+  spinZ: 0,
+  spinY: 0,
+  shot: { u: 0, duration: 1, wobbleAmp: 0, style: null, perpX: 0, perpY: 0 },
+};
+
 function stepShotKinematicsSubstep(
   k: BallStepKinematics,
   h: number,
@@ -2076,56 +2809,40 @@ function stepShotKinematicsSubstep(
   perpX: number,
   perpY: number,
 ) {
-  const dragCoeff =
-    k.z <= 0.002
-      ? shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble'
-        ? LOW_DRIVEN_GRASS_DRAG
-        : GRASS_DRAG
-      : AIR_DRAG;
+  const f = RIGID_SHOT_FORCES;
+  const sh = f.shot!;
+  f.spinZ = spinZ;
+  f.spinY = spinY;
+  sh.u = tNormalized;
+  sh.duration = duration;
+  sh.wobbleAmp = wobbleAmp;
+  sh.style = shotStyle;
+  sh.perpX = perpX;
+  sh.perpY = perpY;
+  stepUnifiedRigidBall(k, h, f);
+}
 
-  const drag = Math.exp(-dragCoeff * h);
-  const k1ax = -MAGNUS_LAT_COEFF * spinZ * k.vy;
-  const k1ay = MAGNUS_LAT_COEFF * spinZ * k.vx;
-  const midVx = k.vx + 0.5 * k1ax * h;
-  const midVy = k.vy + 0.5 * k1ay * h;
-  const k2ax = -MAGNUS_LAT_COEFF * spinZ * midVy;
-  const k2ay = MAGNUS_LAT_COEFF * spinZ * midVx;
-
-  const prevVx = k.vx;
-  const prevVy = k.vy;
-  k.vx = (k.vx + k2ax * h) * drag;
-  k.vy = (k.vy + k2ay * h) * drag;
-  const speedXY = Math.hypot((prevVx + k.vx) * 0.5, (prevVy + k.vy) * 0.5);
-  const azMagnus = MAGNUS_LIFT_COEFF * spinY * speedXY;
-
-  const prevVz = k.vz;
-  if (shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble') {
-    k.vz += (-BALL_GRAVITY * 1.45 + azMagnus) * h;
-  } else if (shotStyle === 'knuckleball' && tNormalized > 0.55) {
-    // Late aerodynamic drop after boundary-layer drag transition
-    k.vz += (-BALL_GRAVITY - 2.4 + azMagnus) * h;
-  } else {
-    k.vz += (-BALL_GRAVITY + azMagnus) * h;
+/**
+ * v12.45 integrate a ball for `dt` seconds in <= 1/60s substeps of the unified integrator (free flight,
+ * no shot model). Used by the carried ball between touches, skill touches and contested balls.
+ */
+export function integrateRigidBall(ball: BallState, dt: number, spinZ = 0, spinY = 0): void {
+  const k: BallStepKinematics = { x: ball.x, y: ball.y, z: ball.z, vx: ball.vx, vy: ball.vy, vz: ball.vz };
+  const f = RIGID_FREE_FORCES;
+  f.spinZ = spinZ;
+  f.spinY = spinY;
+  let left = dt;
+  while (left > 1e-9) {
+    const h = Math.min(SUBSTEP_DT, left);
+    stepUnifiedRigidBall(k, h, f);
+    left -= h;
   }
-
-  const wobVel = knuckleWaveDeriv(tNormalized, wobbleAmp, duration);
-  k.x += ((prevVx + k.vx) * 0.5 + wobVel * perpX) * h;
-  k.y += ((prevVy + k.vy) * 0.5 + wobVel * perpY) * h;
-  k.z += (prevVz + k.vz) * 0.5 * h;
-
-  if (k.z < 0) {
-    k.z = -k.z * BALL_RESTITUTION;
-    if (shotStyle === 'low_driven' || shotStyle === 'gk_round_dribble') {
-      k.vz = Math.abs(k.vz) * 0.22;
-      if (k.z < 0.006) k.z = 0;
-    } else {
-      k.vz = Math.abs(k.vz) * BALL_RESTITUTION;
-      if (k.vz < 0.08 && k.z < 0.01) {
-        k.z = 0;
-        k.vz = 0;
-      }
-    }
-  }
+  ball.x = k.x;
+  ball.y = k.y;
+  ball.z = k.z;
+  ball.vx = k.vx;
+  ball.vy = k.vy;
+  ball.vz = k.vz;
 }
 
 export interface GuidedBallisticsSolution {
@@ -2396,44 +3113,10 @@ export const GOAL_FRAME_RESTITUTION = 0.65;
  * Exact for the drag and the parabola, so coarse and fine steps land on the same point.
  */
 export function stepFreeBallSubstep(k: BallStepKinematics, h: number, spinZ: number): void {
-  const airborne = k.z > 1e-6 || k.vz > 0;
-  if (airborne) {
-    if (spinZ !== 0) {
-      const ax = -MAGNUS_LAT_COEFF * spinZ * k.vy;
-      const ay = MAGNUS_LAT_COEFF * spinZ * k.vx;
-      k.vx += ax * h;
-      k.vy += ay * h;
-    }
-    const damp = Math.exp(-AIR_DRAG * h);
-    const gain = (1 - damp) / AIR_DRAG;
-    k.x += k.vx * gain;
-    k.y += k.vy * gain;
-    k.vx *= damp;
-    k.vy *= damp;
-    k.z += k.vz * h - 0.5 * BALL_GRAVITY * h * h;
-    k.vz -= BALL_GRAVITY * h;
-    if (k.z <= 0) {
-      const impact = Math.max(0, -k.vz);
-      k.z = 0;
-      const rebound = impact * BALL_RESTITUTION;
-      if (rebound < BALL_BOUNCE_SETTLE_VZ) {
-        k.vz = 0;
-      } else {
-        k.vz = rebound;
-        k.vx *= BALL_BOUNCE_GRIP;
-        k.vy *= BALL_BOUNCE_GRIP;
-      }
-    }
-    return;
-  }
-  const damp = Math.exp(-GRASS_DRAG * h);
-  const gain = (1 - damp) / GRASS_DRAG;
-  k.x += k.vx * gain;
-  k.y += k.vy * gain;
-  k.vx *= damp;
-  k.vy *= damp;
-  k.z = 0;
-  k.vz = 0;
+  const f = RIGID_FREE_FORCES;
+  f.spinZ = spinZ;
+  f.spinY = 0;
+  stepUnifiedRigidBall(k, h, f);
 }
 
 function rolloutFreeBall(
@@ -2952,6 +3635,7 @@ export function launchBallFlight(params: {
   const passer = params.physicalBounce ? undefined : passerTeam[passerIdx];
   noteKickContact(state, passer, actualFromX, actualFromY);
   if (passer) {
+    const runHeading = Math.hypot(passer.vx, passer.vy) > 0.04 ? Math.atan2(passer.vy, passer.vx) : passer.heading;
     const rawAim = Math.atan2(toY - actualFromY, toX - actualFromX);
     const aim =
       passer.slotIndex === 0
@@ -2974,10 +3658,25 @@ export function launchBallFlight(params: {
       flightType === 'long_switch' ||
       flightType === 'cross' ||
       (flightType === 'through_ball' && dist > 0.30);
+    const kickPose = resolvePassKickPose(state, passer, flightType, isPowerStrike, aim, runHeading);
+    passer.gkBallInHands = false;
+    if ((kickPose === 'pass_trivela' || kickPose === 'pass_rabona') && ball.fxCue === 'none') {
+      ball.fxCue = 'curve_ribbon';
+    }
     setAgentPose(
       passer,
-      isPowerStrike ? 'power_kick' : 'pass_kick',
-      isPowerStrike ? 0.28 : 0.24,
+      kickPose,
+      kickPose === 'pass_trivela'
+        ? 0.44
+        : kickPose === 'pass_rabona'
+          ? 0.47
+          : kickPose === 'gk_punt_kick'
+            ? 0.5
+            : kickPose === 'gk_throw_roll'
+              ? 0.53
+              : isPowerStrike
+                ? 0.28
+                : 0.24,
       ball.fxCue,
     );
   }
@@ -3136,9 +3835,15 @@ export function launchBallisticShot(params: {
   // v12.33: any foot strike on a ball already off the ground (z > 0.04) is a volley
   const strikeZ = params.startZ ?? incomingZ ?? 0;
   const airborneStrike = shotStyle !== 'power_header' && strikeZ > VOLLEY_STRIKE_MIN_Z;
-  const strikePose: PitchSpriteAction =
+  const basePose: PitchSpriteAction =
     airborneStrike && spec.spritePose === 'power_kick' ? 'volley_kick' : spec.spritePose;
-  setAgentPose(shooter, strikePose, 0.38, spec.fxCue);
+  const strikePose = resolveSpecialStrikePose(state, shooter, shotStyle, strikeZ, basePose);
+  setAgentPose(
+    shooter,
+    strikePose,
+    strikePose === 'shot_scissors_volley' ? 0.6 : strikePose === 'shot_diving_header' ? 0.5 : 0.38,
+    spec.fxCue,
+  );
   state.shotStrikeSeq += 1;
   state.lastShotAirborne = airborneStrike || shotStyle === 'first_time_volley';
   const calloutLabel = SIGNATURE_SHOT_CALLOUT_LABELS[shotStyle];
@@ -3189,6 +3894,104 @@ function wrapAnglePi(a: number): number {
   return x;
 }
 
+/** v12.45 foot contact: the share of the ball's pace (relative to the foot) a touch cancels. */
+export const FOOT_TOUCH_ABSORB_MIN = 0.84;
+export const FOOT_TOUCH_ABSORB_MAX = 0.97;
+/** v12.45 a sole on the ball cancels nearly all of its pace relative to the boot. */
+export const SOLE_TRAP_ABSORB = 0.94;
+/** v12.45 one foot contact changes the ball's velocity by at most this (a touch, not a strike). */
+export const FOOT_TOUCH_MAX_DELTA_V = 0.66;
+/** v12.45 shin / instep bump when the carrier runs into his own ball (coefficient of restitution). */
+export const SHIN_BUMP_RESTITUTION = 0.32;
+/** v12.45 the bump acts on a ball within this lateral band of his run line and below this height. */
+export const SHIN_BUMP_LATERAL = 0.011;
+export const SHIN_BUMP_MAX_Z = 0.05;
+
+/** v12.45 touch absorb 0.84 (heavy-footed, tired) .. 0.97 (silk) from dribbling and fatigue. */
+export function resolveFootTouchAbsorb(agent: ExecutionAgent): number {
+  const dri = agent.profile.attrs.dri ?? 60;
+  const t = clamp((dri - 55) / 40, 0, 1) * (1 - resolveFatigueLoad(agent.staminaPct) * 0.35);
+  return lerp(FOOT_TOUCH_ABSORB_MIN, FOOT_TOUCH_ABSORB_MAX, t);
+}
+
+export interface FootBallImpulse {
+  /** Velocity the foot means to give the ball. */
+  vx: number;
+  vy: number;
+  /** 0..1 share of the ball's velocity relative to the foot that the contact cancels. */
+  absorb: number;
+  /** The foot's own velocity (what the uncancelled residue is measured against). Default 0. */
+  footVx?: number;
+  footVy?: number;
+  /** Speed cap after the contact. */
+  maxSpeed?: number;
+  /** Cap on the velocity change of this one contact. Default FOOT_TOUCH_MAX_DELTA_V. */
+  maxDeltaV?: number;
+  /** Vertical velocity the touch gives (a scoop / flick / lift). Default: unchanged on the ground. */
+  vz?: number;
+  /** Spin after the contact (top-spin + / back-spin -, side-spin). */
+  topSpin?: number;
+  sideSpin?: number;
+}
+
+/**
+ * v12.45 action-reaction foot contact: `v_new = v_push + (v_ball - v_foot) * (1 - absorb)`, capped by
+ * what one contact can deliver. The ball keeps its inertia between contacts (stepUnifiedRigidBall);
+ * this is the ONLY way a foot changes it. Returns the velocity change actually applied.
+ */
+export function applyFootBallImpulse(ball: BallState, imp: FootBallImpulse): number {
+  const a = clamp(imp.absorb, 0, 1);
+  const fvx = imp.footVx ?? 0;
+  const fvy = imp.footVy ?? 0;
+  let nvx = imp.vx + (ball.vx - fvx) * (1 - a);
+  let nvy = imp.vy + (ball.vy - fvy) * (1 - a);
+  const maxDv = imp.maxDeltaV ?? FOOT_TOUCH_MAX_DELTA_V;
+  let dvx = nvx - ball.vx;
+  let dvy = nvy - ball.vy;
+  const dv = Math.hypot(dvx, dvy);
+  if (dv > maxDv && dv > 1e-9) {
+    dvx *= maxDv / dv;
+    dvy *= maxDv / dv;
+    nvx = ball.vx + dvx;
+    nvy = ball.vy + dvy;
+  }
+  if (imp.maxSpeed !== undefined) {
+    const sp = Math.hypot(nvx, nvy);
+    if (sp > imp.maxSpeed && sp > 1e-9) {
+      nvx *= imp.maxSpeed / sp;
+      nvy *= imp.maxSpeed / sp;
+    }
+  }
+  const applied = Math.hypot(nvx - ball.vx, nvy - ball.vy);
+  ball.vx = nvx;
+  ball.vy = nvy;
+  if (imp.vz !== undefined) ball.vz = imp.vz;
+  if (imp.topSpin !== undefined) ball.spinY = clamp(imp.topSpin, -MAX_SPIN_Y, MAX_SPIN_Y);
+  if (imp.sideSpin !== undefined) ball.spinZ = clamp(imp.sideSpin, -MAX_SPIN_Z, MAX_SPIN_Z);
+  return applied;
+}
+
+/**
+ * v12.45 the carrier's leg is a solid body: a ball on his run line at his feet (not yet ahead of the
+ * front foot) that he is running into is bumped on - v_along' = v_body(1 + e) - e * v_ball.
+ */
+function applyCarrierShinBump(ball: BallState, owner: PlayerAgentState, relX: number, relY: number): void {
+  if (ball.z > SHIN_BUMP_MAX_Z) return;
+  const sp = Math.hypot(owner.vx, owner.vy);
+  if (sp < 0.03) return;
+  const hx = owner.vx / sp;
+  const hy = owner.vy / sp;
+  const along = relX * hx + relY * hy;
+  const lateral = -relX * hy + relY * hx;
+  if (along > DRIBBLE_UNDERFOOT_ALONG || along < -DRIBBLE_UNDERFOOT_ALONG || Math.abs(lateral) > SHIN_BUMP_LATERAL) return;
+  const ballAlong = ball.vx * hx + ball.vy * hy;
+  if (ballAlong >= sp) return;
+  const e = SHIN_BUMP_RESTITUTION;
+  const next = sp * (1 + e) - e * ballAlong;
+  ball.vx += (next - ballAlong) * hx;
+  ball.vy += (next - ballAlong) * hy;
+}
+
 /**
  * v12.35 touch-impulse ball control. The owned ball is a rigid body rolling on the grass (own vx/vy +
  * friction); the carrier's foot only acts while the ball is inside his real contact reach (0.026):
@@ -3208,22 +4011,10 @@ export function stepCarrierBallControl(
   ball.pickupRollTimer = 0;
   ball.pickupRollDuration = 0;
 
-  // 1) Free roll on grass between touches
-  const decay = Math.exp(-GRASS_DRAG * dt);
-  ball.vx *= decay;
-  ball.vy *= decay;
-  ball.spinY *= decay;
-  ball.x += ball.vx * dt;
-  ball.y += ball.vy * dt;
-  if (ball.z > 0 || ball.vz !== 0) {
-    ball.vz -= BALL_GRAVITY * dt;
-    ball.z += ball.vz * dt;
-    if (ball.z <= 0) {
-      ball.z = 0;
-      ball.vz = Math.abs(ball.vz) * BALL_RESTITUTION;
-      if (ball.vz < BALL_BOUNCE_SETTLE_VZ) ball.vz = 0;
-    }
-  }
+  // 1) Free roll between touches: the very same rigid body as every other ball (v12.45 - no carry-only
+  // integration). The roll spin decays with the grass.
+  integrateRigidBall(ball, dt);
+  ball.spinY *= Math.exp(-GRASS_DRAG * dt);
   ball.touchTimer += dt;
   ball.ownedTime += dt;
 
@@ -3233,6 +4024,11 @@ export function stepCarrierBallControl(
   const relY = ball.y - owner.y;
   const dist = Math.hypot(relX, relY);
   const footOnBall = dist <= DRIBBLE_CONTACT_REACH && ball.z < 0.03;
+  // v12.45 how cleanly his foot meets it (dri, tired legs): the rest of the ball's own pace stays on it
+  const touchAbsorb = resolveFootTouchAbsorb(owner);
+  // v12.45 the body is solid: running into a ball at his feet, the shin bumps it on (restitution)
+  // instead of the ball sliding under him - velocity only, never a position snap
+  applyCarrierShinBump(ball, owner, relX, relY);
 
   if (ownerSpeed > 0.02 && (!shielding || ownerSpeed > DRIBBLE_SHIELD_MOVE_SPEED)) {
     // 2a) Running with the ball: knock-on touches while the foot can reach it
@@ -3301,9 +4097,15 @@ export function stepCarrierBallControl(
         vx = (vx / vm) * vCap;
         vy = (vy / vm) * vCap;
       }
-      ball.vx = vx;
-      ball.vy = vy;
-      ball.spinY = 0;
+      applyFootBallImpulse(ball, {
+        vx,
+        vy,
+        absorb: touchAbsorb,
+        footVx: owner.vx,
+        footVy: owner.vy,
+        maxSpeed: vCap,
+        topSpin: 0,
+      });
       ball.touchTimer = 0;
       owner.dribbleTouchPhase = 0;
       ball.dribbleControlAngle = heading;
@@ -3318,9 +4120,14 @@ export function stepCarrierBallControl(
       }
       recordBallTouch(ball, owner.isHome, owner.slotIndex);
     } else if (footOnBall && turnBack && ball.touchTimer >= DRIBBLE_TOUCH_HARD_MIN_INTERVAL) {
-      ball.vx = (intentX / intentLen) * DRIBBLE_TURN_TOUCH_SPEED;
-      ball.vy = (intentY / intentLen) * DRIBBLE_TURN_TOUCH_SPEED;
-      ball.spinY = 0;
+      applyFootBallImpulse(ball, {
+        vx: (intentX / intentLen) * DRIBBLE_TURN_TOUCH_SPEED,
+        vy: (intentY / intentLen) * DRIBBLE_TURN_TOUCH_SPEED,
+        absorb: touchAbsorb,
+        footVx: owner.vx,
+        footVy: owner.vy,
+        topSpin: 0,
+      });
       ball.touchTimer = 0;
       owner.dribbleTouchPhase = 0;
       ball.dribbleControlAngle = Math.atan2(intentY, intentX);
@@ -3345,10 +4152,15 @@ export function stepCarrierBallControl(
         ay /= an;
       }
       const v = ownerSpeed * mult;
-      ball.vx = ax * v;
-      ball.vy = ay * v;
       // laces under the ball: a little topspin so it rolls true (render roll, no flight effect)
-      ball.spinY = clamp(v * 6, 0, MAX_SPIN_Y * 0.4);
+      applyFootBallImpulse(ball, {
+        vx: ax * v,
+        vy: ay * v,
+        absorb: touchAbsorb,
+        footVx: owner.vx,
+        footVy: owner.vy,
+        topSpin: clamp(v * 6, 0, MAX_SPIN_Y * 0.4),
+      });
       ball.touchTimer = 0;
       owner.dribbleTouchPhase = 0;
       // v12.42 a touch that changes his line by >= 32 degrees is a cut (with a dust burst)
@@ -3391,8 +4203,13 @@ export function stepCarrierBallControl(
       // Sole / settle touch: roll the ball onto the front-foot target in ~0.2s
       const T = 0.2;
       const gain = GRASS_DRAG / (1 - Math.exp(-GRASS_DRAG * T));
-      ball.vx = ex * gain + owner.vx;
-      ball.vy = ey * gain + owner.vy;
+      applyFootBallImpulse(ball, {
+        vx: ex * gain + owner.vx,
+        vy: ey * gain + owner.vy,
+        absorb: touchAbsorb,
+        footVx: owner.vx,
+        footVy: owner.vy,
+      });
       ball.touchTimer = 0;
       recordBallTouch(ball, owner.isHome, owner.slotIndex);
     } else if (
@@ -3400,9 +4217,15 @@ export function stepCarrierBallControl(
       (relVx !== 0 || relVy !== 0) &&
       (relVx * ex + relVy * ey <= 0 || err <= 0.0022)
     ) {
-      // Sole trap: once the ball reaches (or rolls past) the front-foot target the sole stops it there
-      ball.vx = owner.vx;
-      ball.vy = owner.vy;
+      // Sole trap: once the ball reaches (or rolls past) the front-foot target the sole pins it - the
+      // contact cancels the ball's pace relative to his foot (a real stop, not a velocity overwrite)
+      applyFootBallImpulse(ball, {
+        vx: owner.vx,
+        vy: owner.vy,
+        absorb: SOLE_TRAP_ABSORB,
+        footVx: owner.vx,
+        footVy: owner.vy,
+      });
     }
   }
 
@@ -3523,6 +4346,7 @@ function completePassReception(
   const incomingSpeed = Math.hypot(incomingVx, incomingVy);
   let trapQuality = 1;
   let heavyTouch = false;
+  let touchPlan: ReceptionTouchPlan | null = null;
   if (receiver) {
     const opps = newTeam ? state.awayAgents : state.homeAgents;
     let nearOpp = 1;
@@ -3533,6 +4357,16 @@ function completePassReception(
     const trapCtx: TrapContext = { incomingSpeed, pressure01: clamp((0.11 - nearOpp) / 0.08, 0, 1) };
     trapQuality = resolveTrapQuality(receiver, trapCtx);
     heavyTouch = trapQuality < TRAP_HEAVY_QUALITY && incomingSpeed > 0.2;
+    touchPlan = resolveReceptionTouchPlan({
+      receiver,
+      receiveZ: ball.z,
+      incomingSpeed,
+      trapQuality,
+      heavyTouch,
+      pressure01: trapCtx.pressure01 ?? 0,
+      attackDir: newTeam ? 1 : -1,
+      handsAllowed: newTeam !== prevTeam,
+    });
     const touchKeep = resolveFirstTouchKeep(receiver, trapCtx);
     if (heavyTouch) {
       ball.vx = incomingVx * touchKeep + receiver.vx * FIRST_TOUCH_RECEIVER_KEEP;
@@ -3541,8 +4375,17 @@ function completePassReception(
     } else {
       // Where the cushioning foot puts it: ahead on his run, or in front of him if he is standing
       const rSpeed = Math.hypot(receiver.vx, receiver.vy);
-      const fx = rSpeed > 0.03 ? receiver.vx / rSpeed : Math.cos(receiver.facingAngle);
-      const fy = rSpeed > 0.03 ? receiver.vy / rSpeed : Math.sin(receiver.facingAngle);
+      let fx = rSpeed > 0.03 ? receiver.vx / rSpeed : Math.cos(receiver.facingAngle);
+      let fy = rSpeed > 0.03 ? receiver.vy / rSpeed : Math.sin(receiver.facingAngle);
+      if (touchPlan?.turn) {
+        // v12.45 the turning touch: the ball is set toward the attack, angled off his nearer shoulder
+        const attackDir = newTeam ? 1 : -1;
+        const side = receiver.y >= 0.5 ? -1 : 1;
+        const ang = Math.atan2(side * 0.55, attackDir);
+        fx = Math.cos(ang);
+        fy = Math.sin(ang);
+        state.stats.firstTouchTurns = (state.stats.firstTouchTurns ?? 0) + 1;
+      }
       const lead = lerp(TRAP_LEAD_MAX, TRAP_LEAD_MIN, trapQuality);
       const settleT = 0.24;
       const spotX = receiver.x + receiver.vx * settleT + fx * lead;
@@ -3576,13 +4419,15 @@ function completePassReception(
   ball.touchTimer = 0;
   if (receiver) {
     ball.dribbleControlAngle = Math.atan2(ball.y - receiver.y, ball.x - receiver.x);
-    // v12.42: a dropping ball above the knee is taken on the chest (6f chest_trap: arms out, give, drop)
-    if (receiveZ > CHEST_TRAP_MIN_Z && receiver.spriteActionLockTimer <= 0) {
-      setAgentPose(receiver, 'chest_trap', CHEST_TRAP_POSE_SEC, 'none');
-      state.stats.chestTraps = (state.stats.chestTraps ?? 0) + 1;
-    } else if (incomingSpeed > TRAP_POSE_MIN_SPEED && receiver.spriteActionLockTimer <= 0) {
-      // v12.39: a pass with pace on it plays the 6f trap body (cushion -> set) unless he is mid-action
-      setAgentPose(receiver, 'receive_trap', lerp(0.22, 0.28, trapQuality), 'none');
+    // v12.45 the trap body follows the height, his run, the pressure and his technique (header
+    // cushion / aerial kill / chest / thigh / directional / outside / sole / first-touch turns)
+    if (receiver.slotIndex === 0) {
+      receiver.gkBallInHands = touchPlan?.pose === 'gk_mid_catch' || touchPlan?.pose === 'gk_low_scoop_collect';
+    }
+    if (touchPlan?.pose && receiver.spriteActionLockTimer <= 0) {
+      setAgentPose(receiver, touchPlan.pose, touchPlan.lockSec, 'none');
+      if (receiveZ > CHEST_TRAP_MIN_Z) state.stats.chestTraps = (state.stats.chestTraps ?? 0) + 1;
+      if (touchPlan.pose === 'turn_infront_lift') ball.vz = Math.max(ball.vz, FIRST_TOUCH_LIFT_VZ);
     }
   }
   ball.spinZ = 0;
@@ -3721,6 +4566,277 @@ export function predictFlightPoint(ball: BallState, u: number): { x: number; y: 
     y: path[a + 1] + (path[a + 4] - path[a + 1]) * w,
     z: path[a + 2] + (path[a + 5] - path[a + 2]) * w,
   };
+}
+
+// ============================================================================
+// v12.45 loose-ball body contact: a rolling / bouncing ball that reaches a boot or a shin is either
+// killed by a real first touch or bounces off the leg (restitution + spin), never ignored.
+// ============================================================================
+
+/** Foot / shin contact reach and height (the ball is at the leg). */
+export const PASSIVE_BODY_CONTACT_RADIUS = 0.018;
+export const PASSIVE_BODY_CONTACT_MAX_Z = 0.14;
+/** Leg restitution along the contact normal, tangential grip, and the re-contact lockout. */
+export const PASSIVE_BODY_RESTITUTION = 0.34;
+export const PASSIVE_BODY_TANGENT_KEEP = 0.82;
+export const PASSIVE_BODY_RECONTACT_SEC = 0.2;
+/** A loose ball can be collected up to this height (thigh / chest traps above TRAP_LOW_BALL_Z). */
+export const LOOSE_BALL_COLLECT_MAX_Z = 0.18;
+/** Relative-speed ceiling (units/s) of a clean trap: clumsy / from behind -> low, silky / facing -> high. */
+export const LOOSE_TRAP_SPEED_MIN = 0.24;
+export const LOOSE_TRAP_SPEED_MAX = 0.62;
+
+/** v12.45 a keeper inside his own box (depth <= 0.165) takes a reachable loose ball with his hands. */
+export function isKeeperInOwnBox(agent: PlayerAgentState): boolean {
+  return (
+    agent.slotIndex === 0 &&
+    1 - getAttackDepth(agent.isHome, agent.x) <= 0.165 &&
+    agent.y >= 0.16 &&
+    agent.y <= 0.84
+  );
+}
+
+/**
+ * v12.45 the fastest loose ball (relative to his own run) this player can kill with a first touch:
+ * touch (dri), reading of the bounce (def) and composure set the base, a ball arriving from behind
+ * or above the knee and tired legs bring it down.
+ */
+export function resolveLooseTrapSpeedLimit(agent: PlayerAgentState, ball: BallState): number {
+  if (isKeeperInOwnBox(agent)) return Number.POSITIVE_INFINITY;
+  const a = agent.profile.attrs;
+  const comp = agent.profile.composure ?? a.iq ?? 70;
+  const skill = clamp((a.dri * 0.5 + a.def * 0.25 + comp * 0.25 - 50) / 45, 0, 1);
+  const toBX = ball.x - agent.x;
+  const toBY = ball.y - agent.y;
+  const toBD = Math.hypot(toBX, toBY);
+  const front =
+    toBD > 1e-6
+      ? (toBX * Math.cos(agent.facingAngle) + toBY * Math.sin(agent.facingAngle)) / toBD
+      : 1;
+  const angleK = lerp(0.55, 1, (front + 1) * 0.5);
+  const heightK = ball.z > TRAP_LOW_BALL_Z ? 0.85 : 1;
+  const fatigueK = 1 - resolveFatigueLoad(agent.staminaPct) * 0.6;
+  return lerp(LOOSE_TRAP_SPEED_MIN, LOOSE_TRAP_SPEED_MAX, skill) * angleK * heightK * fatigueK;
+}
+
+/** v12.45 whether this player's first touch kills the loose ball (else it bounces off him). */
+export function canTrapLooseBall(agent: PlayerAgentState, ball: BallState): boolean {
+  const rel = Math.hypot(ball.vx - agent.vx, ball.vy - agent.vy) + Math.abs(ball.vz) * 0.35;
+  return rel <= resolveLooseTrapSpeedLimit(agent, ball);
+}
+
+/** v12.45 the body a loose / bouncing ball is taken with, by its height. */
+export function resolveLooseTrapPose(
+  agent: PlayerAgentState,
+  z: number,
+  lastTouchTeamIsHome: boolean | null = null,
+): PitchSpriteAction {
+  // the hands only for a ball the opponents played (Law 12: never a team-mate's deliberate kick)
+  if (isKeeperInOwnBox(agent) && lastTouchTeamIsHome !== agent.isHome) {
+    return z > 0.12 ? 'gk_mid_catch' : 'gk_low_scoop_collect';
+  }
+  if (z > AERIAL_DEAD_KILL_MIN_Z && agent.profile.attrs.dri >= AERIAL_DEAD_KILL_MIN_DRI) return 'trap_aerial_dead_kill';
+  if (z > PASSIVE_BODY_CONTACT_MAX_Z) return 'chest_trap';
+  if (z > TRAP_LOW_BALL_Z) return 'trap_thigh';
+  return isClumsyTechnician(agent.profile) ? 'trap_sole_kill' : 'receive_trap';
+}
+
+/** v12.45 trap bodies by height: header cushion / aerial dead kill / chest / thigh / foot. */
+export const HEADER_CUSHION_MIN_Z = 0.2;
+export const AERIAL_DEAD_KILL_MIN_Z = 0.16;
+export const AERIAL_DEAD_KILL_MIN_DRI = 84;
+export const CHEST_TRAP_BODY_MIN_Z = 0.14;
+export const THIGH_TRAP_MIN_Z = 0.06;
+/** A receiver this far facing his own goal turns with the first touch (when he has the time). */
+export const FIRST_TOUCH_TURN_BACK_COS = -0.2;
+/** The in-front lift turn pops the ball ~0.15 m up (vz^2 / 2g) while he spins under it. */
+export const FIRST_TOUCH_LIFT_VZ = 0.36;
+export const FIRST_TOUCH_TURN_MIN_QUALITY = 0.55;
+
+export interface ReceptionTouchPlan {
+  readonly pose: PitchSpriteAction | null;
+  readonly lockSec: number;
+  /** A turning first touch: the ball is set toward the attack instead of along his run. */
+  readonly turn: boolean;
+}
+
+/**
+ * v12.45 the body (and whether he turns) of a pass reception, from the ball height, his run, the
+ * pressure and his technique. A clumsy defender keeps it simple (sole kill / sole-drag turn); an
+ * elite technician kills a dropping ball dead or turns with the ball lifted in front of him.
+ */
+export function resolveReceptionTouchPlan(params: {
+  receiver: PlayerAgentState;
+  receiveZ: number;
+  incomingSpeed: number;
+  trapQuality: number;
+  heavyTouch: boolean;
+  pressure01: number;
+  attackDir: 1 | -1;
+  /** false for a team-mate's pass to the keeper (Law 12 back-pass: he plays it with his feet). */
+  handsAllowed?: boolean;
+}): ReceptionTouchPlan {
+  const { receiver, receiveZ, incomingSpeed, trapQuality, heavyTouch, pressure01, attackDir } = params;
+  if (isKeeperInOwnBox(receiver) && params.handsAllowed !== false) {
+    return receiveZ > 0.12
+      ? { pose: 'gk_mid_catch', lockSec: 0.33, turn: false }
+      : { pose: 'gk_low_scoop_collect', lockSec: 0.44, turn: false };
+  }
+  const dri = receiver.profile.attrs.dri;
+  const clumsy = isClumsyTechnician(receiver.profile);
+  if (receiveZ >= HEADER_CUSHION_MIN_Z) return { pose: 'trap_header_cushion', lockSec: 0.4, turn: false };
+  if (receiveZ > AERIAL_DEAD_KILL_MIN_Z && dri >= AERIAL_DEAD_KILL_MIN_DRI) {
+    return { pose: 'trap_aerial_dead_kill', lockSec: 0.4, turn: false };
+  }
+  if (receiveZ > CHEST_TRAP_BODY_MIN_Z) return { pose: 'chest_trap', lockSec: CHEST_TRAP_POSE_SEC, turn: false };
+  if (receiveZ > THIGH_TRAP_MIN_Z) return { pose: 'trap_thigh', lockSec: 0.38, turn: false };
+  // ground ball: turn on the first touch when his back is to the attack and he has a yard
+  const backToAttack =
+    receiver.slotIndex !== 0 && Math.cos(receiver.facingAngle) * attackDir < FIRST_TOUCH_TURN_BACK_COS;
+  if (!heavyTouch && backToAttack && trapQuality >= FIRST_TOUCH_TURN_MIN_QUALITY && pressure01 < 0.75) {
+    if (clumsy || dri < 78) return { pose: 'turn_sole_drag_spin', lockSec: 0.44, turn: true };
+    if (dri >= 84 && pressure01 < 0.35 && isEliteTechnician(receiver.profile)) {
+      return { pose: 'turn_infront_lift', lockSec: 0.44, turn: true };
+    }
+    return { pose: 'turn_hook_inside_out', lockSec: 0.4, turn: true };
+  }
+  if (incomingSpeed <= TRAP_POSE_MIN_SPEED) return { pose: null, lockSec: 0, turn: false };
+  const runSpeed = Math.hypot(receiver.vx, receiver.vy);
+  if (clumsy || (runSpeed < 0.03 && pressure01 > 0.5)) return { pose: 'trap_sole_kill', lockSec: 0.36, turn: false };
+  if (!heavyTouch && runSpeed >= 0.085 && pressure01 < 0.5 && dri >= 80) {
+    return { pose: 'trap_outside_speed', lockSec: 0.33, turn: false };
+  }
+  if (!heavyTouch && runSpeed >= 0.03 && trapQuality >= 0.6) {
+    return { pose: 'trap_directional_inside', lockSec: 0.36, turn: false };
+  }
+  return { pose: 'receive_trap', lockSec: lerp(0.22, 0.28, trapQuality), turn: false };
+}
+
+/**
+ * v12.45 passive body collision on a loose ball. The first leg the ball meets (foot/shin reach,
+ * height <= 0.14) either keeps it (a controllable touch: the collection pass takes it this tick) or
+ * deflects it: relative velocity reflected on the contact normal with leg restitution, tangential
+ * grip, side-spin from the glancing angle, a small seeded variance and a recorded touch.
+ * Returns true when the ball was deflected.
+ */
+export function resolvePassiveBodyBallCollision(state: PitchSimState): boolean {
+  const ball = state.ball;
+  if (
+    state.director ||
+    state.restart ||
+    ball.ownerIdx !== null ||
+    ball.flightProgress < 1 ||
+    ball.z > PASSIVE_BODY_CONTACT_MAX_Z
+  ) {
+    return false;
+  }
+  let hit: PlayerAgentState | null = null;
+  let hitD = PASSIVE_BODY_CONTACT_RADIUS;
+  for (let side = 0; side < 2; side += 1) {
+    const list = side === 0 ? state.homeAgents : state.awayAgents;
+    for (let i = 0; i < list.length; i += 1) {
+      const ag = list[i];
+      if (ag.touchCooldown > 0) continue;
+      const d = Math.hypot(ball.x - ag.x, ball.y - ag.y);
+      if (d > hitD) continue;
+      // the kicker's own boot right after the kick is not a contact
+      if (
+        ag.isHome === ball.lastTouchTeamIsHome &&
+        ag.slotIndex === ball.lastTouchIdx &&
+        ball.flightElapsed < PASS_SELF_CONTACT_GRACE_SEC
+      ) {
+        continue;
+      }
+      hit = ag;
+      hitD = d;
+    }
+  }
+  if (!hit) return false;
+  // a ball he can control is his first touch (the collection pass claims it); a pending receiver too
+  if (canTrapLooseBall(hit, ball)) return false;
+
+  const relVx = ball.vx - hit.vx;
+  const relVy = ball.vy - hit.vy;
+  let nx = ball.x - hit.x;
+  let ny = ball.y - hit.y;
+  let nd = Math.hypot(nx, ny);
+  if (nd < 1e-6) {
+    const rs = Math.hypot(relVx, relVy);
+    nx = rs > 1e-6 ? -relVx / rs : Math.cos(hit.facingAngle);
+    ny = rs > 1e-6 ? -relVy / rs : Math.sin(hit.facingAngle);
+    nd = 1;
+  }
+  nx /= nd;
+  ny /= nd;
+  const vn = relVx * nx + relVy * ny;
+  if (vn >= 0) return false; // already leaving the leg
+  const tx = -ny;
+  const ty = nx;
+  const vt = relVx * tx + relVy * ty;
+  const outN = -vn * PASSIVE_BODY_RESTITUTION;
+  const jitter = (nextSimRng(state) - 0.5) * 0.024 * Math.abs(vn);
+  const outT = vt * PASSIVE_BODY_TANGENT_KEEP + jitter;
+  ball.vx = hit.vx + nx * outN + tx * outT;
+  ball.vy = hit.vy + ny * outN + ty * outT;
+  ball.vz = ball.z > 0.02 ? ball.vz * 0.6 : ball.vz;
+  ball.spinZ = clamp(-vt * 9, -MAX_SPIN_Z * 0.5, MAX_SPIN_Z * 0.5);
+  ball.spinY = 0;
+  ball.flightType = 'loose';
+  ball.flightProgress = 1;
+  ball.flightElapsed = 0;
+  ball.receptionWindow = 0;
+  ball.passTargetTeamIsHome = null;
+  ball.passTargetIdx = null;
+  ball.passPattern = null;
+  recordBallTouch(ball, hit.isHome, hit.slotIndex);
+  hit.touchCooldown = Math.max(hit.touchCooldown, PASSIVE_BODY_RECONTACT_SEC);
+  state.stats.bodyDeflections = (state.stats.bodyDeflections ?? 0) + 1;
+  return true;
+}
+
+/**
+ * v12.45 where a chaser meets a loose / bouncing ball: the landing spot of a ball in the air (when he
+ * is there first), otherwise the first point on its decaying roll he can reach - under the same
+ * air / grass drag and landing grip the rigid-body integrator applies.
+ */
+export function predictLooseBallMeetPoint(
+  ball: Pick<BallState, 'x' | 'y' | 'z' | 'vx' | 'vy' | 'vz'>,
+  agent: Pick<PlayerAgentState, 'x' | 'y' | 'profile'>,
+  speedBoost = 1.2,
+): { x: number; y: number } {
+  const speed = Math.max(0.06, agent.profile.baseMaxSpeed * speedBoost);
+  let x0 = ball.x;
+  let y0 = ball.y;
+  let vx = ball.vx;
+  let vy = ball.vy;
+  let tAir = 0;
+  if (ball.z > 0.05 || ball.vz > 0.2) {
+    tAir = (ball.vz + Math.sqrt(Math.max(0, ball.vz * ball.vz + 2 * BALL_GRAVITY * Math.max(0, ball.z)))) / BALL_GRAVITY;
+    const f = (1 - Math.exp(-AIR_DRAG * tAir)) / AIR_DRAG;
+    x0 += vx * f;
+    y0 += vy * f;
+    const decay = Math.exp(-AIR_DRAG * tAir) * BALL_BOUNCE_GRIP;
+    vx *= decay;
+    vy *= decay;
+    if (Math.hypot(x0 - agent.x, y0 - agent.y) / speed <= tAir) {
+      return { x: clamp(x0, 0.02, 0.98), y: clamp(y0, 0.03, 0.97) };
+    }
+  }
+  let px = x0;
+  let py = y0;
+  for (let k = 0; k <= 14; k += 1) {
+    const t = k * 0.1;
+    const f = (1 - Math.exp(-GRASS_DRAG * t)) / GRASS_DRAG;
+    px = x0 + vx * f;
+    py = y0 + vy * f;
+    if (Math.hypot(px - agent.x, py - agent.y) <= speed * (tAir + t)) break;
+  }
+  return { x: clamp(px, 0.02, 0.98), y: clamp(py, 0.03, 0.97) };
+}
+
+/** v12.45 a ball nobody owns that is no longer a pass / shot in flight. */
+export function isLooseBall(ball: Pick<BallState, 'ownerIdx' | 'flightType' | 'flightProgress'>): boolean {
+  return ball.ownerIdx === null && (ball.flightType === 'loose' || ball.flightProgress >= 1);
 }
 
 export function stepBallPhysics(
@@ -4069,7 +5185,7 @@ function stepBallPhysicsCore(
       if (
         receiver &&
         tgtTeam !== null &&
-        ball.z < 0.06 &&
+        ball.z <= LOOSE_BALL_COLLECT_MAX_Z &&
         Math.hypot(ball.x - receiver.x, ball.y - receiver.y) <= PASS_RECEPTION_RADIUS
       ) {
         completePassReception(
@@ -4090,6 +5206,8 @@ function stepBallPhysicsCore(
         ball.passPattern = null;
       }
     }
+    // v12.45 a loose ball that runs into a leg is trapped or bounces off it physically
+    if (ball.ownerIdx === null) resolvePassiveBodyBallCollision(state);
   }
 }
 
@@ -4709,7 +5827,50 @@ export const CHASE_SPRINT_MIN_DEMAND = 0.5;
 const SPRINT_GAIT_DEMAND_SPEED_FLOOR = 0.088;
 
 function isCarrierGait(a: PitchSpriteAction): boolean {
-  return a === 'dribble_run' || a === 'dribble_sprint' || a === 'knock_on_sprint';
+  return a === 'dribble_run' || a === 'dribble_sprint' || a === 'knock_on_sprint' || a === 'dribble_slow_stalk';
+}
+
+/**
+ * v12.45 pace gaits (all distance-synced 1:1): walk_scan below 0.042 (held to 0.038 / 0.008), the
+ * tempo stride 0.085..0.132 (held to 0.079), a defender's backpedal watching the ball, the
+ * explosive stop-and-go and the plant-and-cut deceleration (each held for its own short beat).
+ */
+export const WALK_SCAN_MAX_SPEED = 0.042;
+export const WALK_SCAN_HELD_MAX_SPEED = 0.046;
+export const JOG_TO_WALK_SPEED = 0.038;
+export const TEMPO_STRIDE_MIN_SPEED = 0.085;
+export const TEMPO_STRIDE_HELD_MIN_SPEED = 0.079;
+export const TEMPO_STRIDE_MAX_SPEED = 0.132;
+export const DRIBBLE_STALK_MAX_SPEED = 0.06;
+export const DRIBBLE_STALK_HELD_MAX_SPEED = 0.066;
+export const BACKPEDAL_MIN_SPEED = 0.02;
+export const BACKPEDAL_MAX_SPEED = 0.115;
+export const STOP_AND_GO_HOLD_SEC = 0.34;
+export const DECEL_PLANT_HOLD_SEC = 0.26;
+export const GK_SHUFFLE_MIN_SPEED = 0.012;
+export const GK_SHUFFLE_MAX_SPEED = 0.1;
+
+function isOffBallPaceGait(a: PitchSpriteAction): boolean {
+  return (
+    a === 'idle' ||
+    a === 'jog' ||
+    a === 'sprint' ||
+    a === 'chase_sprint' ||
+    a === 'jockey_defend' ||
+    a === 'walk_scan' ||
+    a === 'tempo_stride' ||
+    a === 'backpedal_track' ||
+    a === 'stop_and_go_burst' ||
+    a === 'decel_plant_cut'
+  );
+}
+
+/** A defender dropping off while he keeps his eyes on the ball (moving against his facing). */
+function isBackpedalTracking(agent: PlayerAgentState, postSpeed: number, defending: boolean): boolean {
+  if (!defending || postSpeed < BACKPEDAL_MIN_SPEED || postSpeed > BACKPEDAL_MAX_SPEED) return false;
+  const along = agent.vx * Math.cos(agent.facingAngle) + agent.vy * Math.sin(agent.facingAngle);
+  const gate = agent.spriteAction === 'backpedal_track' ? -0.4 : -0.55;
+  return along < gate * postSpeed;
 }
 
 function isSprintFamilyGait(a: PitchSpriteAction): boolean {
@@ -4743,7 +5904,9 @@ function resolveCarrierGait(
   ) {
     return ballAhead >= aheadGate ? 'knock_on_sprint' : 'dribble_sprint';
   }
-  return 'dribble_run';
+  // v12.45 a slow, low stalk with the ball under the sole (sizing a defender up)
+  const stalkCap = held === 'dribble_slow_stalk' ? DRIBBLE_STALK_HELD_MAX_SPEED : DRIBBLE_STALK_MAX_SPEED;
+  return postSpeed < stalkCap ? 'dribble_slow_stalk' : 'dribble_run';
 }
 
 function isChaseSprinting(
@@ -4971,6 +6134,7 @@ export function applyAgentSteering(params: {
     desVy += sepY;
   }
 
+  const preSpeed = Math.hypot(agent.vx, agent.vy);
   // 3) Smooth steering acceleration clamp
   let steerX = (desVx - agent.vx) * 6.0;
   let steerY = (desVy - agent.vy) * 6.0;
@@ -5100,9 +6264,18 @@ export function applyAgentSteering(params: {
 
   // 6) 18-State Action Resolution when no action lock is active (with locomotion hysteresis)
   if (agent.spriteActionLockTimer <= 0) {
+    const held = agent.spriteAction;
+    const speedRate = dt > 0 ? (postSpeed - preSpeed) / dt : 0;
     let nextAction: PitchSpriteAction;
     if (agent.slotIndex === 0) {
-      nextAction = postSpeed > 0.035 ? 'jog' : 'gk_ready';
+      // v12.45 the keeper sets his feet with a lateral shuffle across his line; he jogs only a real run
+      const lateral = Math.abs(agent.vy) >= Math.abs(agent.vx) * (held === 'gk_sidestep_shuffle' ? 0.8 : 1.1);
+      const shuffleFloor = held === 'gk_sidestep_shuffle' ? PITCH_GAIT_IDLE_SETTLE_SPEED : GK_SHUFFLE_MIN_SPEED;
+      if (postSpeed >= shuffleFloor && postSpeed <= GK_SHUFFLE_MAX_SPEED && lateral) {
+        nextAction = 'gk_sidestep_shuffle';
+      } else {
+        nextAction = postSpeed > 0.035 ? 'jog' : 'gk_ready';
+      }
     } else if (isShielding) {
       nextAction = 'shield_scan';
     } else if (isCarrier) {
@@ -5122,38 +6295,59 @@ export function applyAgentSteering(params: {
     } else if (isDefendingTeam && isChaseSprinting(agent, postSpeed, sprintDemand, jockeyBallPos)) {
       // v12.44: a presser closing the carrier / a beaten man running back gets the hunting sprint
       nextAction = 'chase_sprint';
+    } else if (isBackpedalTracking(agent, postSpeed, isDefendingAction && jockeyBallPos !== null)) {
+      nextAction = 'backpedal_track';
+    } else if (
+      (held === 'stop_and_go_burst' || held === 'decel_plant_cut') &&
+      agent.actionHoldTimer > 0 &&
+      postSpeed >= 0.03
+    ) {
+      // the burst / plant plays out its beat
+      nextAction = held;
+    } else if (preSpeed >= 0.075 && postSpeed >= 0.03 && postSpeed < 0.12 && speedRate <= -maxAccel * 1.1) {
+      // a hard plant-and-cut (the turn projection bleeds more pace than the legs alone could)
+      nextAction = 'decel_plant_cut';
+    } else if (preSpeed < 0.05 && postSpeed >= 0.04 && sprintDemand >= 0.6 && speedRate >= maxAccel * 0.72) {
+      // an explosive first step out of a near stop
+      nextAction = 'stop_and_go_burst';
     } else if (postSpeed >= 0.13 || (postSpeed >= 0.085 && sprintDemand >= 0.85)) {
       nextAction = 'sprint';
     } else if (
+      postSpeed < TEMPO_STRIDE_MAX_SPEED &&
+      postSpeed >= (held === 'tempo_stride' ? TEMPO_STRIDE_HELD_MIN_SPEED : TEMPO_STRIDE_MIN_SPEED)
+    ) {
+      nextAction = 'tempo_stride';
+    } else if (
       postSpeed >= PITCH_GAIT_PHASE_MIN_SPEED ||
-      (postSpeed >= PITCH_GAIT_IDLE_SETTLE_SPEED && isSprintFamilyGait(agent.spriteAction)) ||
+      (postSpeed >= PITCH_GAIT_IDLE_SETTLE_SPEED && isSprintFamilyGait(held)) ||
       (postSpeed >= PITCH_GAIT_IDLE_SETTLE_SPEED &&
-        (agent.spriteAction === 'jog' || agent.spriteAction === 'dribble_run'))
+        (held === 'jog' || held === 'dribble_run' || held === 'walk_scan' || held === 'tempo_stride'))
     ) {
       // v12.38 gait hysteresis: start striding at 0.010, settle to idle only below 0.008
-      nextAction = 'jog';
+      // v12.45 a scanning walk below 0.042 (held to 0.046), the jog drops back to it below 0.038
+      const walkCap =
+        held === 'walk_scan' ? WALK_SCAN_HELD_MAX_SPEED : held === 'jog' ? JOG_TO_WALK_SPEED : WALK_SCAN_MAX_SPEED;
+      nextAction = postSpeed < walkCap ? 'walk_scan' : 'jog';
     } else {
       nextAction = 'idle';
     }
 
-    if (nextAction !== agent.spriteAction) {
-      const bothNormalLoco =
-        (agent.spriteAction === 'idle' ||
-          agent.spriteAction === 'jog' ||
-          agent.spriteAction === 'sprint' ||
-          agent.spriteAction === 'chase_sprint' ||
-          agent.spriteAction === 'jockey_defend') &&
-        (nextAction === 'idle' ||
-          nextAction === 'jog' ||
-          nextAction === 'sprint' ||
-          nextAction === 'chase_sprint' ||
-          nextAction === 'jockey_defend');
-      // v12.44: the carrier's three gaits hand over with the same hold (no flicker on a knock)
-      const bothCarrierGaits = isCarrierGait(agent.spriteAction) && isCarrierGait(nextAction);
+    if (nextAction !== held) {
+      const bothNormalLoco = isOffBallPaceGait(held) && isOffBallPaceGait(nextAction);
+      // v12.44: the carrier's gaits hand over with the same hold (no flicker on a knock)
+      const bothCarrierGaits = isCarrierGait(held) && isCarrierGait(nextAction);
+      const cueGait = nextAction === 'stop_and_go_burst' || nextAction === 'decel_plant_cut';
       if ((!bothNormalLoco && !bothCarrierGaits) || agent.actionHoldTimer <= 0) {
         // v12.44: switching between distance-synced gaits keeps the stride phase (no foot pop)
         agent.spriteAction = nextAction;
-        agent.actionHoldTimer = bothNormalLoco || bothCarrierGaits ? ACTION_HOLD_HYSTERESIS_SEC : 0;
+        agent.actionHoldTimer =
+          nextAction === 'stop_and_go_burst'
+            ? STOP_AND_GO_HOLD_SEC
+            : nextAction === 'decel_plant_cut'
+              ? DECEL_PLANT_HOLD_SEC
+              : bothNormalLoco || bothCarrierGaits || cueGait
+                ? ACTION_HOLD_HYSTERESIS_SEC
+                : 0;
       }
     }
   }

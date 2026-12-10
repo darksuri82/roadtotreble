@@ -354,8 +354,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74); // v12.45: +35 motion-library actions (keeper, traps, pace gaits, turns, skills, strikes)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -388,7 +388,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('8. S / M / L tiers keep head-top L < M < S on standing, running and jumping frames', () => {
-    const lying = new Set<PitchSpriteAction>(['gk_dive', 'slide_tackle']);
+    // v12.45: the keeper's collapse save and the diving header end lying flat (height reads as length)
+    const lying = new Set<PitchSpriteAction>(['gk_dive', 'slide_tackle', 'gk_low_collapse_save', 'shot_diving_header']);
     for (const hairStyle of ['short_neat', 'afro', 'long_flow'] as const) {
       for (const f of PITCH_SPRITE_FRAMES) {
         if (lying.has(f.action)) continue;
@@ -518,8 +519,8 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
 
   it('12. sprite frames follow the gait phase; 1x plays up to 40Hz, 2x up to 32Hz and 4x up to 16Hz', () => {
     // v12.38.0 ceilings (were 28 / 28 / 12Hz) and phase scale (was 1 / 7/12 / 0.125)
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(40);
-    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(32);
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(42); // v12.45: 40 -> 42
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(36); // v12.45: 32 -> 36
     expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
     expect(PITCH_LOCOMOTION_PHASE_SCALE).toEqual({ 1: 1, 2: 1, 4: 0.45 });
     for (const action of ['jog', 'sprint', 'dribble_run'] as const) {
@@ -595,17 +596,20 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
 
   it('13. eight skill moves last 0.56-0.72s with their real-football touch distances', () => {
     const ids = Object.keys(SKILL_MOVE_CATALOG);
-    expect(ids).toHaveLength(8);
+    expect(ids).toHaveLength(14); // v12.45: + v-drag, Berbatov, McGeady, chop, scoop, fake shot
     for (const spec of Object.values(SKILL_MOVE_CATALOG)) {
+      // v12.45: the sombrero is a real lofted flight (2*sqrt(2h/g)), so it lasts longer
+      const maxDur = spec.id === 'sombrero_flick' ? 1.3 : 0.72;
       expect(spec.duration, spec.id).toBeGreaterThanOrEqual(0.56);
-      expect(spec.duration, spec.id).toBeLessThanOrEqual(0.72);
+      expect(spec.duration, spec.id).toBeLessThanOrEqual(maxDur);
     }
     expect(ELASTICO_OUT_LATERAL).toBeCloseTo(0.036, 9);
     expect(ELASTICO_IN_LATERAL).toBeCloseTo(0.052, 9);
     expect(STEPOVER_KNOCK_ON).toBeCloseTo(0.055, 9);
     expect(NUTMEG_THROUGH_DEPTH).toBeCloseTo(0.068, 9);
-    expect(SOMBRERO_PEAK_Z).toBeCloseTo(0.85, 9);
-    expect(SKILL_MOVE_CATALOG.sombrero_flick.ballLiftZ).toBeCloseTo(0.85, 9);
+    // v12.45: physical scoop apex (~1.9 m over the defender's head) under the game's own gravity
+    expect(SOMBRERO_PEAK_Z).toBeCloseTo(0.3, 9);
+    expect(SKILL_MOVE_CATALOG.sombrero_flick.ballLiftZ).toBeCloseTo(0.3, 9);
     expect(WRONG_FOOTED_TIMER_SEC).toBeGreaterThanOrEqual(0.72);
     expect(WRONG_FOOTED_TIMER_SEC).toBeCloseTo(0.78, 9);
     expect(SKILL_MOVE_CATALOG.nutmeg_poke.fxCue).toBe('nutmeg_flash');
@@ -686,15 +690,16 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
         steps += 1;
       }
       expect(sim.activeSkillMove, spec.id).toBeNull();
-      // 0.56-0.72s at 60Hz
-      expect(steps, spec.id).toBeGreaterThanOrEqual(33);
-      expect(steps, spec.id).toBeLessThanOrEqual(45);
+      // the move's own duration at 60Hz
+      expect(steps, spec.id).toBeGreaterThanOrEqual(Math.floor(spec.duration * 60) - 2);
+      expect(steps, spec.id).toBeLessThanOrEqual(Math.ceil(spec.duration * 60) + 2);
       expect(maxStep, spec.id).toBeLessThanOrEqual(0.025);
       expect(peakWrongFoot, spec.id).toBeGreaterThanOrEqual(0.72);
       expect(defender.wrongFootedSign, spec.id).toBe(-1);
       if (spec.id === 'sombrero_flick') {
-        expect(peakZ).toBeGreaterThan(0.7);
-        expect(peakZ).toBeLessThanOrEqual(0.85 + 1e-9);
+        // v12.45: a real ballistic scoop to the physical apex (no scripted sine)
+        expect(peakZ).toBeGreaterThan(0.26);
+        expect(peakZ).toBeLessThanOrEqual(SOMBRERO_PEAK_Z + 0.01);
         expect(cues.has('flick_arc')).toBe(true);
       } else {
         expect(peakZ, spec.id).toBeLessThan(0.05);

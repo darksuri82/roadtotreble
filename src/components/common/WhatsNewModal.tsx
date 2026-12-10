@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.41.0 ~ v12.44.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.42.0 ~ v12.45.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12440' | 'v12430' | 'v12421' | 'v12420' | 'v12410';
+type WhatsNewTabId = 'v12450' | 'v12440' | 'v12430' | 'v12421' | 'v12420';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12450', label: '하나의 물리로 움직이는 공·멈추지 않는 루즈볼·새 동작 35종', badge: '12.45.0' },
   { id: 'v12440', label: '전술 문법·다섯 전술 색깔·원터치 연계·새 동작 9종', badge: '12.44.0' },
   { id: 'v12430', label: '성장 기록·상대 선수별 역할·차분한 육성 속도·한층 단단한 상대', badge: '12.43.0' },
   { id: 'v12421', label: '타이밍 침투·사람다운 오프사이드·경합 오프사이드', badge: '12.42.1' },
   { id: 'v12420', label: '오프사이드·VAR·여유 있는 세트피스·앞발 드리블·능동형 GK·넓은 경기장', badge: '12.42.0' },
-  { id: 'v12410', label: '감독 옆모습·스킨헤드·GK 역할·역할 상성·역할 가이드', badge: '12.41.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12440');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12450');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,93 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12450' && (
+            <UpdateSheet
+              version="v12.45.0"
+              isLatest
+              headline="하나의 물리로 움직이는 공 · 멈추지 않는 루즈볼과 살아 있는 수비 · 골키퍼 12동작 · 트래핑 · 걸음 · 턴 · 개인기 새 동작 35종"
+              sections={[
+                {
+                  title: '하나의 물리로 움직이는 공',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">모든 공이 같은 물리</strong>: 드리블 · 패스 · 크로스 · 슈팅 · 튕김이 모두 같은 물리(1/60초 단위)로 움직이고, 발이 닿는 순간의 힘으로만 방향이 바뀝니다. 화면의 공은 물리 위치 그대로 그려져 공이 순간이동하듯 튀는 장면이 사라졌습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">몸에 맞으면 튕겨 나감</strong>: 낮게 굴러온 공이 선수 몸에 닿으면 그 자리에서 튕겨 나갑니다. 개인기도 발이 공을 건드리는 박자에만 공을 밀어 줍니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '멈추지 않는 루즈볼 · 살아 있는 수비',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">골키퍼</strong>: 손이 닿는 루즈볼은 바로 잡고, 공격수가 바짝 붙어 있으면 그 자리에서 걷어냅니다. 박스 안의 느린 공에는 수비수보다 확실히 가깝거나 수비수가 등을 지고 있으면 먼저 나옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">튀는 공도 바로</strong>: 튀어 오른 공도 가슴 · 허벅지로 받아 내고, 양 팀에서 가장 가까운 1~2명이 공이 떨어질 자리로 곧바로 달려갑니다. 루즈볼 주변에서 서로 간격만 벌리며 멈춰 서는 장면도 없어졌습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">득점 장면에서도</strong>: 골로 이어지는 장면에서도 수비와 골키퍼가 압박하고 각을 좁힙니다. 기록된 스코어와 시간은 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '골키퍼 12동작',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">다듬은 동작</strong>: 준비 자세 · 10프레임 다이빙 · 스위핑 클리어가 더 또렷해졌습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">새 동작 9종</strong>: 좌우 스텝 · 낮은 공 걷어 올리기 · 가슴 높이 캐치 · 공중볼 잡기 · 펀칭 · 주저앉으며 막기 · 1대1 몸 펼치기 · 굴려 던지기 · 펀트킥.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '트래핑 · 걸음 · 턴 · 개인기',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">첫 터치 6종</strong>: 안쪽으로 방향 바꾸기 · 바깥발로 치고 나가기 · 발바닥으로 멈추기 · 허벅지 · 공중볼 죽이기(드리블 84 이상) · 머리로 받아 내리기. 받기 · 가슴 트래핑도 8프레임이 되었습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">걸음 6종</strong>: 둘러보며 걷기 · 템포 조절 걸음 · 천천히 노리는 드리블 · 멈췄다 치고 나가기 · 디딤 후 꺾기 · 뒷걸음 추적. 달린 거리에 맞춰 보폭이 재생됩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">턴 3종 · 개인기 6종</strong>: 훅 턴 · 발바닥 끌어 돌기 · 앞으로 띄워 돌기 · V 드래그 · 베르바토프 턴 · 맥기디 스핀 · 호날두 찹 · 스쿱 턴 · 슈팅 페인트 후 멈춤.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">패스 · 슈팅</strong>: 트리벨라 · 라보나(드리블 87 · 크로스 82 이상, 드물게) · 슬라이딩으로 살려 주는 패스 · 시저스 발리(10프레임) · 다이빙 헤더.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">능력치에 맞는 동작</strong>: 화려한 기술은 드리블 85 이상의 기술자 스타일 선수가 쓰고, 드리블 75 미만 선수는 발바닥 멈춤 · 발바닥 턴 · 기본 패스로 침착하게 처리합니다. 전체 74종 590프레임이며, 새 동작은 처음 쓰일 때만 그려져 킥오프는 그대로 빠릅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '절제된 이펙트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">동작에 맞춘 작은 효과</strong>: 급정거 먼지 · 속도선 · 잔디 튐 · 감아 차기 궤적 · 회전 호 · 페인트 순간 섬광 · 발리와 헤더 임팩트(화면만 0.036초 멈춤) · 펀칭 별폭발 · 장갑 스파크 · 공중볼 잡기 반짝임. 4배속은 가볍게 유지됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12440' && (
             <UpdateSheet
               version="v12.44.0"
-              isLatest
               headline="22명이 함께 쓰는 전술 문법 · 점유·게겐프레싱·역습·측면·균형 다섯 가지 색깔 · 받기 전에 읽는 원터치 연계 · 새 동작 9종"
               sections={[
                 {
@@ -439,60 +522,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-emerald-300">볼 주변 간격</strong>: 동료는 거리를 벌려 패스 길을 열고 수비는 블록을 지켜, 공 주변에 우르르 몰리는 장면이 절반 아래로 줄었습니다. 역압박 시간은 전술마다 다릅니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12410' && (
-            <UpdateSheet
-              version="v12.41.0"
-              headline="둥근 뒤통수의 감독 옆모습 · 스킨헤드 · 가짜 구단 시너지 수정 · GK 개별 역할 2종 · 역할 상성과 상대 감독의 역할 운용 · 📖 역할·상성 가이드"
-              sections={[
-                {
-                  title: '감독 옆모습 · 스킨헤드 · 구단 시너지',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">16비트 옆모습</strong>: 작은 코끝, 안으로 들어간 입술, 둥근 턱과 둥근 뒤통수로 다시 그렸고 옆모습 눈은 하나만 또렷하게 보입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">스킨헤드 (삭발)</strong>: 남성 감독 헤어에 옆머리가 남는 대머리와 별도로 완전 삭발을 추가했습니다(남성 10종).
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">가짜 구단 시너지 수정</strong>: 성골 유스는 백금선(성골 유대)으로만, 영입생은 실제 같은 구단 출신끼리만 구단 시너지가 이어집니다. 시너지 보너스는 IQ에도 함께 붙습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: 'GK 역할 · 역할 상성 · 상대 감독',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-violet-200">GK 개별 역할</strong>: <strong className="text-cyan-200">스위퍼 키퍼</strong>(KIC·POS·IQ)는 박스 앞까지 올라와 뒷공간을 쓸고, <strong className="text-indigo-200">라인 샷스토퍼</strong>(REF·DIV·HAN)는 골라인에서 선방합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">역할 상성 18쌍</strong>: 상대 감독도 선발에 개별 역할과 중심축을 씁니다. 커버링 CB ▶ 배후 침투 ST, 홀딩 앵커 ▶ 프리롤 10번처럼 상성으로 맞서면 경기 후 <strong className="text-white">전술 승부처</strong>에 남습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">명장의 견제</strong>: 같은 중심축을 4경기 연속 쓰면 OVR 82+ 감독이 동선을 읽고(효과 −35~65%), OVR 83+ 감독은 중심축을 전담 마크합니다. 대신 2옵션 공격수에게 기회가 열립니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '2D 역할 움직임 · 역할·상성 가이드',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">14종 역할의 2D 움직임</strong>: 레지스타의 대각 전환, 빌드업 CB의 전진 드리블, 인사이드 FW의 컷인 감아차기, 앵커의 Zone 14 그림자 마크, 스위퍼 키퍼의 박스 앞 쓸기를 양 팀 모두 2D 경기에서 볼 수 있습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">📖 역할·상성 가이드</strong>: 선수 중심 전술과 역할 배정 창 상단 버튼으로 역할 도감(전체/GK/DF/MF/FW), 상대 유형별 카운터, 중심축·성장 단계 카드를 바로 엽니다.
                       </p>
                     </>
                   ),

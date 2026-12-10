@@ -111,23 +111,29 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
     // v12.38.0: 20x19 head (was 18x15), 186 frames on a 64px cell (was 146 on 52px)
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(19);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
     expect(PITCH_SPRITE_STRIP_W).toBe(PITCH_SPRITE_FRAME_COUNT * SD_SPRITE_CELL);
-    expect(PITCH_SPRITE_STRIP_W).toBe(17664);
+    expect(PITCH_SPRITE_STRIP_W).toBe(37760);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     let eightCount = 0;
     let sixCount = 0;
+    let tenCount = 0;
     for (const action of PITCH_SPRITE_ACTIONS) {
       const len = SD_ACTION_POSES[action].length;
-      expect(len === 8 || len === 6).toBe(true);
+      expect(len === 8 || len === 6 || len === 10).toBe(true);
       if (len === 8) eightCount += 1;
+      else if (len === 10) tenCount += 1;
       else sixCount += 1;
     }
     // v12.38.0: +5 dedicated 8f skill bodies (13 -> 18 eight-frame actions)
-    expect(eightCount).toBe(21); // v12.44: + knock_on_sprint, dribble_sprint, chase_sprint
-    // v12.39.0: + the 6f receive_trap; v12.42.0: + dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
-    expect(sixCount).toBe(18); // v12.44: + 6 team-play one-shots
+    // v12.44: + knock_on_sprint, dribble_sprint, chase_sprint; v12.45: the 6f one-shots gained key
+    // in-betweens (8f) and the 35-action motion library is 8f apart from gk_mid_catch (6f)
+    expect(eightCount).toBe(65);
+    // v12.45: the 6f left are call_for_ball, pass_kick, duel_clash, throw_in and gk_mid_catch
+    expect(sixCount).toBe(5);
+    // v12.45: gk_dive, stop_and_go_burst, skill_berbatov_turn and shot_scissors_volley run 10 frames
+    expect(tenCount).toBe(4);
 
     for (const tier of ['S', 'M', 'L'] as const) {
       const hair: PlayerHairStyleId = tier === 'L' ? 'afro' : 'short_neat';
@@ -401,8 +407,8 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
 
   it('5. calibrates 2x 32Hz smooth playback, grounded 6f throw-in release at frame 3, and shield_scan steady headView', () => {
     // v12.38.0: 1x 40 / 2x 32 / 4x 16Hz ceilings (were 28 / 28 / 12), 1:1 phase at 1x and 2x
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(40);
-    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(32);
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(42); // v12.45: 40 -> 42
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(36); // v12.45: 32 -> 36
     expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
     expect(PITCH_LOCOMOTION_PHASE_SCALE[1]).toBe(1);
     expect(PITCH_LOCOMOTION_PHASE_SCALE[2]).toBe(1);

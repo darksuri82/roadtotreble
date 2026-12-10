@@ -252,7 +252,7 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(PITCH_SPRITE_ACTION_SPECS.jog.frameCount).toBe(8);
     expect(PITCH_SPRITE_ACTION_SPECS.sprint.frameCount).toBe(8);
     expect(PITCH_SPRITE_ACTION_SPECS.dribble_run.frameCount).toBe(8);
-    expect(PITCH_SPRITE_ACTION_SPECS.shield_scan.frameCount).toBe(6);
+    expect(PITCH_SPRITE_ACTION_SPECS.shield_scan.frameCount).toBe(8); // v12.45: +2 key in-betweens, still one stable view
     expect(PITCH_SPRITE_ACTION_SPECS.jockey_defend.frameCount).toBe(8);
     expect(PITCH_SPRITE_ACTION_SPECS.skill_stepover.frameCount).toBe(8);
     expect(PITCH_SPRITE_ACTION_SPECS.skill_feint.frameCount).toBe(8);
@@ -315,8 +315,8 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
-    expect(PITCH_SPRITE_STRIP_W).toBe(17664);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
+    expect(PITCH_SPRITE_STRIP_W).toBe(37760);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     expect(computeHexLuminance('#ffffff')).toBeGreaterThan(0.8);

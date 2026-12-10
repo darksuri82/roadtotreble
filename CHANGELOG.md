@@ -5,6 +5,41 @@
 
 ---
 
+## v12.45.0 — 하나의 뉴턴 강체 공(`stepUnifiedRigidBall` · `applyFootBallImpulse` · 수동 몸 충돌) · 루즈볼 멈춤 원인 제거(골키퍼 즉시 처리 · 튀는 공 수거 · 루즈볼 간격 유지 해제 · 연출 중 살아 있는 수비) · 64×64 새 동작 35종(74종 590프레임 · 필요할 때만 굽기) · 절제된 FX · `pixelfx` 참고 스킬
+
+> 롤백: 로컬 백업 브랜치 `backup-before-v1245` + 로컬 태그 `stable-before-v1245` (`d6d001f`, `v12.44.0`) · 보존: `v1143Pitch2dGoalSync` 확정 스코어 · `1x/2x/4x` 결정성(`nextSimRng`만, `Math.random` 0, 연출 선택은 `cosmeticRoll`) · `recordBallTouch` 장부 · FIFA 규칙 11 오프사이드 / VAR · 전·후반 진영 고정 · `SD_SPRITE_CELL 64` · `FOOT_Y 58` · `1600×780` · 1:1 무슬립 걸음 · 지연 굽기 · `matchEngine` 승률 · 기존 세이브 100% 호환 · 런타임 npm 의존성 추가 0
+
+- **1. 하나의 강체 공 (`pitchSkillBallPhysics.ts`, `pitchSimEngine.ts`, `PitchMatch2D.tsx`)**
+  - **한 적분기**: 캐리 · 패스 · 크로스 · 슈팅 · 루즈 · 바운드 · 굴절 · 개인기 터치가 모두 `stepUnifiedRigidBall`(`SUBSTEP_DT = 1/60`)을 거침. 발은 `applyFootBallImpulse`로만 공을 움직이고, 개인기 14종은 안무의 터치 박자에만 임펄스를 줌(위치 보간 없음).
+  - **렌더 스냅 제거**: `resolveBallFrontFootRenderPoint` 삭제. 공은 `lerp(sim.ball.prevX, sim.ball.x, alpha)`로 그림. Director 2차 구간의 `resetBallToSpot(state, scorer.x, scorer.y …)` 순간이동도 삭제.
+  - **수동 몸 충돌 `resolvePassiveBodyBallCollision`**: 루즈볼이 `PASSIVE_BODY_CONTACT_RADIUS 0.018` 안 · `z ≤ 0.14`에서 몸에 닿으면 법선 반발 `0.34`, 접선 유지 `0.82`, 같은 선수 재접촉 `0.2초` 제한. `stats.bodyDeflections`.
+- **2. 루즈볼 멈춤 원인 4가지 (`pitchGoalkeeperEngine.ts`, `pitchSkillBallPhysics.ts`, `pitchTacticalAiEngine.ts`, `pitchSimEngine.ts`)**
+  - **① 골키퍼 즉시 처리**: `gkToBall ≤ GK_LOOSE_CLAIM_REACH 0.032` · `z ≤ GK_LOOSE_CLAIM_MAX_Z 0.22`이면 그 틱에 판단 — 상대가 `GK_LOOSE_CLEAR_OPP_DIST 0.065` 안이면 `gk_sweep_clear`로 첫 터치 클리어, 아니면 박스 안에서 0ms 캐치(`gk_low_scoop_collect` / `gk_mid_catch`, `gkBallInHands`). 박스 안의 느린 루즈볼(`GK_BOX_LOOSE_MAX_SPEED 0.26`)은 수비수보다 `GK_BOX_MATE_CLEARLY_CLOSER_SEC 0.12` 이상 빨리 닿거나 수비수가 등을 지고 있으면 먼저 나감. 엔진의 루즈볼 수거 패스는 상대가 `0.065` 안에 있을 때 골키퍼를 건너뛰어 골키퍼 자신의 판단(클리어)이 실행되게 함. `stats.gkLooseClaims`.
+  - **② 튀는 공 수거**: 수거 높이 `LOOSE_BALL_COLLECT_MAX_Z 0.18`, `z > 0.08`은 `chest_trap` / `trap_thigh`. 수신 창(`receptionWindow`) 동안 상대와 골키퍼도 가로챌 수 있음. `0.45초` 대기 삭제 — 팀마다 가장 가까운 1~2명이 `predictLooseBallMeetPoint` 낙하 지점으로 첫 프레임부터 달림(`stats.looseChaseTicks`).
+  - **③ 루즈볼 간격 유지 해제**: `BALL_ZONE_SUPPORT_CLEAR` / `BALL_ZONE_BLOCK_CLEAR` 간격 유지는 `!isLooseBall(state.ball)`일 때만.
+  - **④ 연출 중 살아 있는 수비**: Director `approach` / `execute_route` 동안 수비와 골키퍼가 압박 · 견제 거리 유지(`stats.directorContainTicks`) · 각 좁히기를 계속함. 확정 골의 마지막 슈팅 직전 강제 가로채기만 막음.
+- **3. 64×64 새 동작 35종 (`pitchSimTypes.ts`, `pitchSdSpriteRig.ts`, `pitchPixelSprites.ts`)**: 39종 276 → **74종 590프레임**(6f 5종 · 8f 65종 · 10f 4종, 키 사이 스플라인 보간 `SD_KEY_INBETWEENS`).
+
+  | 묶음 | 동작 (프레임) | 조건 |
+  |---|---|---|
+  | 골키퍼 | `gk_ready` 8 · `gk_dive` 10 · `gk_sweep_clear` 8 다듬기 + `gk_sidestep_shuffle` 8 · `gk_low_scoop_collect` 8 · `gk_mid_catch` 6 · `gk_high_claim` 8 · `gk_punch_clear` 8 · `gk_low_collapse_save` 8 · `gk_one_v_one_spread` 8 · `gk_throw_roll` 8 · `gk_punt_kick` 8 | 펀칭은 경합(`GK_PUNCH_CONTEST_DIST 0.042`) · `z ≥ 0.18` |
+  | 첫 터치 | `receive_trap` · `chest_trap` 6 → 8 + `trap_directional_inside` · `trap_outside_speed` · `trap_sole_kill` · `trap_thigh` · `trap_aerial_dead_kill` · `trap_header_cushion` (각 8) | 공중볼 죽이기 드리블 `≥ 84` · 엘리트 |
+  | 걸음 (거리 동기 · 히스테리시스) | `walk_scan` (`0.008~0.042`) · `tempo_stride` (`0.085~0.132`) · `dribble_slow_stalk` · `stop_and_go_burst` 10 · `decel_plant_cut` · `backpedal_track` | |
+  | 턴 | `turn_hook_inside_out` · `turn_sole_drag_spin` · `turn_infront_lift` | |
+  | 개인기 | `skill_v_drag` · `skill_berbatov_turn` 10 · `skill_mcgeady_spin` · `skill_ronaldo_chop` · `skill_scoop_turn` · `skill_fake_shot_stop` | 베르바토프 드리블 `85` · 측면 띠, 맥기디 `84`, 호날두 찹 드리블 `82` · 피지컬 `78`, 스쿱 `83`, 페인트 드리블 `81` · IQ `78`(속은 수비 `0.85`) |
+  | 패스 | `pass_trivela` · `pass_rabona` · `pass_sliding_save` | 트리벨라 PAS/CRO `≥ 82`, 라보나 DRI `≥ 87` · CRO `≥ 82`(`0.14`) |
+  | 슈팅 | `shot_scissors_volley` 10 · `shot_diving_header` | 시저스 SHO `≥ 82` · PHY `≥ 78` · `z ≥ 0.15`, 다이빙 헤더 `z 0.05~0.17` |
+
+  - **능력치 게이트**: `isEliteTechnician`(DRI `≥ 85` + `playmaker_10` / `inverted_winger` / `classic_winger` / `complete_forward`)만 고급 턴 · 트래핑 · 개인기. `isClumsyTechnician`(DRI `< 75`)은 라보나 · 트리벨라 없이 기본 패스, 첫 터치는 `trap_sole_kill`, 턴은 `turn_sole_drag_spin`(개인기 최소 DRI `80`이라 마르세유 · 베르바토프도 불가).
+  - **품질**: 모든 프레임 4-연결 1덩어리 · 인접 중복 0 · `V1237_WIDTH_OVER_IDLE`(골키퍼 `1.28` · 트래핑/걸음/턴 `1.15` · 패스/슈팅 `1.18`) 충족. 넓이 미달이던 걷어 올리기 · 가슴 캐치 · 공중볼 잡기 · 펀칭 · 발바닥 멈춤 · 허벅지 · 헤더 쿠션 · 둘러보며 걷기 자세를 정면 각도와 팔다리 벌림으로 다듬음. `walk_scan` 바운스 `[0.4, -0.3, 0.2, 0.4]`(걷기는 잔디에서 뜨지 않음).
+  - **메모리**: 새 35종(`PITCH_SPRITE_ON_DEMAND_ACTIONS`)은 `entry.ensureFrame`으로 처음 그릴 때만 굽고(`beginRenderFrame(4)`) 백그라운드 굽기 순서에서 제외. `PITCH_SPRITE_ESSENTIAL_ACTIONS` = `idle · jog · sprint · gk_ready · gk_sidestep_shuffle`, `prewarmEssentialSync` `< 40ms`. Hz 상한 `PITCH_SPRITE_MAX_HZ` 1x `40 → 42` · 2x `32 → 36`.
+- **4. 절제된 FX (`pitchPixelSprites.ts`, `PitchMatch2D.tsx`)**: `skid_mark` + `dust_burst` + `speed_lines`(급정거 · 치고 나가기), `turf_spray`(슬라이딩 · 다이빙 · 주저앉기), `curve_ribbon`(트리벨라 · 라보나), `spin_arc`(스핀 · 턴), 페인트 순간 `impact_flash`(`0.45` 크기), `volley_spark` / `header_shock` + 렌더 전용 히트스톱 `PITCH_STRIKE_HITSTOP_SEC 0.036`(한 번, `renderHitstopTimer` — 시뮬레이션 `dt` 무변경), 펀칭 `save_starburst`, `glove_spark`, `claim_glint`. `4x` 경량 경로 유지.
+- **5. 스킬 (`.agent/skills/`)**: `pixelfx`(`patch-gg/pixelfx` @ `5294518`, MIT) 설치 — `SKILL.md` · `LICENSE` · `NOTICE.md` · `references/AUTHORING.md`만 원본 그대로 복사, `SOURCE.md`에 범위(참고 전용 · 코드 미사용 · 게시 절 미적용)와 적용 표. `pixel-2d-football-sim/SKILL.md`에 8절(강체 공 · 멈춤 0 · 새 동작 · 게이트 · 메모리 · FX) 추가.
+- **6. 측정 (헤드리스 100하프, `v1245` #2)**: 데드볼 외 `298,037`틱에서 한 틱 최대 공 이동 `0.0298`(기준 `0.045` 초과 `0`), 루즈볼 간격 유지 `0`, 골키퍼 무반응 `0`틱, 멈춘 루즈볼 무관심 최장 `0.55초`, 확정 골 `50/50`, `gkLooseClaims 12` · `looseChaseTicks 44,491` · `directorContainTicks 5,552` · `bodyDeflections 43` · `firstTouchTurns 1,078`.
+- **7. 테스트**: `v1245RigidBallPhysicsZeroFreezeAndRichMotions.test.ts` 15건 신설. 기존 테스트의 동작 수 · 프레임 수 · Hz · 스트립 폭(`17664 → 37760`) · 개인기 수(`8 → 14`) · 프레임 표 · 공중/누운 동작 예외 갱신. `v1244` #3의 5레인 · 대기 공격수 비교는 시드 동전 던지기(기준 빌드에서도 4/8)라 전술 가중치를 곱한 레인 끌림과 평균 대비 여유로 판정.
+
+---
+
 ## v12.44.0 — 22명이 함께 쓰는 전술 문법(`pitchTacticalGrammar.ts` · 5레인 × 깊이 24구역) · 다섯 가지 전술 색깔(`resolveTacticIdentityProfile`) · 받기 전에 읽는 원터치 연계(`pitchTeamplayCombo.ts` · `preScanFirstTimeAction` / `executeFirstTimeTouch`) · 64×64 새 동작 9종(39종 276프레임)
 
 > 롤백: 로컬 백업 브랜치 `backup-before-v1244` + 태그 `stable-before-v1244` (`7fc620a`, `v12.43.0`) · 보존: `v1143Pitch2dGoalSync` 확정 스코어 · `1x/2x/4x` 결정성(`nextSimRng`만, `Math.random` 0) · 모든 터치는 `recordBallTouch` / `launchBallFlight` · `quadBezier` 0 · `SD_SPRITE_CELL 64` · `FOOT_Y 58` · 지연 굽기(`lazy` · `beginRenderFrame(4)` · `prewarmEssentialSync`) · `matchEngine` 승률 · 기존 세이브 100% 호환
