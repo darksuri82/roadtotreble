@@ -155,7 +155,8 @@ describe('v8.13 — 2D xT/Stall/Pressing/ET Urgency, MP Pre-Season Readiness & D
     expect(totalPressTriggers).toBeGreaterThan(10);
     // Stall Decay + Pressing Triggers cap consecutive non-progressive passes cleanly
     expect(worstStallStreak).toBeLessThanOrEqual(12);
-  });
+    // ~2.4s alone; the suite's 100-half run (v1245 #2) shares the workers, so allow headroom
+  }, 20_000);
 
   it('4. Multiplayer League starts with pre-season readiness consent before Round 1 and unlocks after all managers ready', () => {
     const usedIds = new Set<string>();
