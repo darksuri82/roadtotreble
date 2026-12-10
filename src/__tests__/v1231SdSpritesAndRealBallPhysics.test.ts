@@ -252,6 +252,16 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   sole_roll_turn: 6,
   chest_trap: 6,
   gk_sweep_clear: 6,
+  // v12.44 team-play one-shots + sprint variants
+  backheel_pass: 6,
+  first_time_flick: 6,
+  dummy_leave: 6,
+  chip_dink: 6,
+  diving_tap_in: 6,
+  knockdown_header: 6,
+  knock_on_sprint: 8,
+  dribble_sprint: 8,
+  chase_sprint: 8,
 };
 
 // ----------------------------------------------------------------------------
@@ -269,7 +279,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -311,7 +321,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne).map((f) => f.action),
     );
     for (const a of airborneActions) {
-      expect(['header_jump', 'gk_dive', 'celebrate', 'volley_kick']).toContain(a);
+      expect(['header_jump', 'gk_dive', 'celebrate', 'volley_kick', 'diving_tap_in', 'knockdown_header']).toContain(a);
     }
   });
 

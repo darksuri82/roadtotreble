@@ -12,6 +12,8 @@ import type {
 } from '../types/league';
 import type { Player, PlayerAttributes, PlaystyleId, SubPosition } from '../types/player';
 import type { PlayerHeightTier } from '../types/appearance';
+import type { BalancedGear, TeamGrammarState } from './pitchTacticalGrammar';
+import type { TeamplayState, TeamplayStats } from './pitchTeamplayCombo';
 import type {
   FocalPointMode,
   PlayerRoleId,
@@ -224,11 +226,27 @@ export const PITCH_SPRITE_ACTIONS = [
   'sole_roll_turn',
   'chest_trap',
   'gk_sweep_clear',
+  // v12.44 6f team-play one-shots: back-heel lay-off, first-time scoop flick, the dummy that lets the
+  // ball run, the chipped finish, the stretching tap-in and the headed knock-down to a team-mate
+  'backheel_pass',
+  'first_time_flick',
+  'dummy_leave',
+  'chip_dink',
+  'diving_tap_in',
+  'knockdown_header',
+  // v12.44 8f high-speed gaits: knock it long and chase it, the ball glued to the boot at pace, and
+  // the defender's recovery / pressing chase (sprint stays the off-ball run in behind)
+  'knock_on_sprint',
+  'dribble_sprint',
+  'chase_sprint',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
 export const PITCH_ANIM_TIMER_RATES = {
   sprint: { base: 2.8, slope: 18.0 },
+  knock_on_sprint: { base: 2.9, slope: 18.6 },
+  dribble_sprint: { base: 2.6, slope: 16.6 },
+  chase_sprint: { base: 2.8, slope: 18.2 },
   dribble_run: { base: 2.4, slope: 15.0 },
   jog: { base: 1.8, slope: 13.0 },
   jockey_defend: { base: 1.8, slope: 10.0 },
@@ -240,6 +258,10 @@ export function computeAgentAnimTimerRate(
   moveSpeed: number,
 ): number {
   const safeSpeed = Math.max(0, moveSpeed);
+  if (action === 'knock_on_sprint' || action === 'dribble_sprint' || action === 'chase_sprint') {
+    const r = PITCH_ANIM_TIMER_RATES[action];
+    return r.base + safeSpeed * r.slope;
+  }
   if (action === 'sprint') {
     return PITCH_ANIM_TIMER_RATES.sprint.base + safeSpeed * PITCH_ANIM_TIMER_RATES.sprint.slope;
   }
@@ -280,6 +302,12 @@ export const PITCH_STRIDE_LENGTHS = {
   dribble_run: 0.0268,
   jog: 0.0256,
   jockey_defend: 0.0288,
+  // v12.44 measured on the M-tier 64px rig like the four above (planted-foot travel per gait cycle):
+  // the knock-on drive reaches further than a sprint, the ball-glued run sits between dribble and sprint,
+  // the chase is a quicker, lower-flight sprint
+  knock_on_sprint: 0.0324,
+  dribble_sprint: 0.029,
+  chase_sprint: 0.0296,
 } as const;
 /** Fastest gait cadence in cycles per sim second (a 0.2 u/s sprint stays foot-locked). */
 export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 6.5;
@@ -290,6 +318,9 @@ export const PITCH_GAIT_IDLE_SETTLE_SPEED = 0.008;
 
 export function resolveLocomotionStrideLength(action: PitchSpriteAction): number {
   if (action === 'sprint') return PITCH_STRIDE_LENGTHS.sprint;
+  if (action === 'knock_on_sprint') return PITCH_STRIDE_LENGTHS.knock_on_sprint;
+  if (action === 'dribble_sprint') return PITCH_STRIDE_LENGTHS.dribble_sprint;
+  if (action === 'chase_sprint') return PITCH_STRIDE_LENGTHS.chase_sprint;
   if (action === 'dribble_run') return PITCH_STRIDE_LENGTHS.dribble_run;
   if (action === 'jog') return PITCH_STRIDE_LENGTHS.jog;
   if (action === 'jockey_defend') return PITCH_STRIDE_LENGTHS.jockey_defend;
@@ -1172,6 +1203,11 @@ export interface PitchSimState {
   /** v12.40 relational plan per side (refreshed about every 0.2s) */
   relationalPlanHome?: TeamRelationalPlanCache | null;
   relationalPlanAway?: TeamRelationalPlanCache | null;
+  /** v12.44 shared tactical grammar per side (balanced gear, flank rotation, vacancy cache) */
+  grammarHome?: TeamGrammarState;
+  grammarAway?: TeamGrammarState;
+  /** v12.44 first-time team play (receiver pre-scan plan, one-touch chain, Director signature) */
+  teamplay?: TeamplayState;
   /** Telemetry counters for verification & testing */
   stats: {
     passesAttempted: number;
@@ -1321,5 +1357,21 @@ export interface PitchSimState {
     pingPongPenalties?: number;
     /** v12.42: third-man balls over the top dropped because the onside runner could not win the race. */
     overTopReleasesDropped?: number;
+    /** v12.44 tactical grammar: balanced gear ticks / shifts, flank rotations, five-lane / inverted ticks */
+    balancedGearTicks?: Record<BalancedGear, number>;
+    balancedGearShifts?: number;
+    flankRotations?: number;
+    flankRotationReleases?: number;
+    fiveLaneTicks?: number;
+    invertedFbTicks?: number;
+    counterFrontWaiterTicks?: number;
+    grammarRestDefenceHolds?: number;
+    grammarIsolations?: number;
+    grammarOverloads?: number;
+    grammarVacancyFills?: number;
+    grammarStaggerAdjusts?: number;
+    /** v12.44 first-time team play per side */
+    teamplayHome?: TeamplayStats;
+    teamplayAway?: TeamplayStats;
   };
 }

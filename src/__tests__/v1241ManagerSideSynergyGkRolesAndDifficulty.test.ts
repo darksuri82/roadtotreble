@@ -397,7 +397,7 @@ describe('v12.41.0 manager side profile · fake club synergy · GK roles · diff
       expect(src).toContain('스위퍼 키퍼');
       expect(src).toContain('FOCAL_STREAK_READ_THRESHOLD');
     }
-    // v12.43.0 is current; v12.41.0 stays in the full patch notes
-    expect(CURRENT_APP_VERSION).toBe('v12.43.0');
+    // v12.44.0 is current; v12.41.0 stays in the full patch notes
+    expect(CURRENT_APP_VERSION).toBe('v12.44.0');
   });
 });

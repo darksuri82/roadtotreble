@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.40.0 ~ v12.43.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.41.0 ~ v12.44.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12430' | 'v12421' | 'v12420' | 'v12410' | 'v12400';
+type WhatsNewTabId = 'v12440' | 'v12430' | 'v12421' | 'v12420' | 'v12410';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12440', label: '전술 문법·다섯 전술 색깔·원터치 연계·새 동작 9종', badge: '12.44.0' },
   { id: 'v12430', label: '성장 기록·상대 선수별 역할·차분한 육성 속도·한층 단단한 상대', badge: '12.43.0' },
   { id: 'v12421', label: '타이밍 침투·사람다운 오프사이드·경합 오프사이드', badge: '12.42.1' },
   { id: 'v12420', label: '오프사이드·VAR·여유 있는 세트피스·앞발 드리블·능동형 GK·넓은 경기장', badge: '12.42.0' },
   { id: 'v12410', label: '감독 옆모습·스킨헤드·GK 역할·역할 상성·역할 가이드', badge: '12.41.0' },
-  { id: 'v12400', label: '미소 짓는 감독·줌 카메라 2배 밀도·IQ 능력치·관계형 연계', badge: '12.40.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12430');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12440');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,80 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12440' && (
+            <UpdateSheet
+              version="v12.44.0"
+              isLatest
+              headline="22명이 함께 쓰는 전술 문법 · 점유·게겐프레싱·역습·측면·균형 다섯 가지 색깔 · 받기 전에 읽는 원터치 연계 · 새 동작 9종"
+              sections={[
+                {
+                  title: '하나의 전술 문법',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">5레인 × 깊이 = 24구역</strong>: 양쪽 측면·하프스페이스·중앙 5개 레인을 깊이로 나눠 읽습니다. 같은 레인 같은 높이에 두 명이 서지 않고, 대각선으로 엇갈려 패스 각을 만듭니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">빈 공간 채우기</strong>: 비어 있는 레인은 가장 가까운 선수가 채우며, IQ가 높을수록 더 과감하게 들어갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">세 가지 우위</strong>: 압박받는 동료 곁에 세 번째 선수가 붙어 3대2를 만들고(수적), 반대편 에이스는 넓게 남아 1대1을 노리며(질적), 공 뒤에는 늘 3~4명이 남아 역습에 대비합니다(위치).
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '다섯 가지 전술 색깔',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">점유</strong>: 수비형 미드필더가 센터백 사이로 내려오고(라 볼피아나) 반대편 풀백이 안으로 좁혀 5레인을 채웁니다. 잃으면 2.2초 동안 좁게 되찾으러 갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">게겐프레싱 · 역습</strong>: 게겐프레싱은 가장 높은 라인에서 3초 동안 2~3명이 몰아붙이고, 되찾으면 바로 세로로 찌릅니다. 역습은 촘촘한 블록에 공격수 1~2명을 하프라인 근처에 남겨 4.5초 안에 끝냅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">측면 · 균형</strong>: 측면 전술은 터치라인까지 넓게 서고 세 명이 측면 자리를 돌아가며 바꾸며, 이른 크로스와 컷백을 노립니다. 균형 전술은 상대가 높게 누르면 탈압박, 깊게 내려앉으면 공략 모드로 기어를 바꿉니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '받기 전에 읽는 원터치 연계',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">미리 보기</strong>: 공이 오는 동안 받는 선수가 주변을 살피고, 한 번에 처리하는 편이 더 낫다고 판단하면 원터치로 2~4번 이어 갑니다. IQ · 패스 · 시너지 · 조직력이 높을수록 자주 나옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">기술 8가지</strong>: 원터치 · 백힐 · 플릭 · 흘리기(공을 건드리지 않고 뒤 동료에게 흘려 수비를 속임) · 헤더로 떨궈주기 · 발리 · 칩샷 · 다이빙 마무리. 모든 터치는 오프사이드 판정을 그대로 따릅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">하이라이트에도</strong>: 조직력 72 이상이거나 선수들의 IQ가 높으면 골 장면도 그 팀 색깔의 연계로 그려집니다. 기록된 스코어는 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '새 동작 9종',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">연계 동작 6종</strong>: 백힐 · 플릭 · 흘리기 · 칩샷 · 다이빙 마무리 · 헤더 떨궈주기가 64×64 도트로 새로 그려졌습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">질주 4종</strong>: 기본 질주에 공을 길게 치고 달리기 · 드리블 질주 · 추격 질주가 더해져, 상황에 맞는 질주가 보폭에 맞춰 재생됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12430' && (
             <UpdateSheet
               version="v12.43.0"
-              isLatest
               headline="📈 성장 기록 탭 · 상대 선수별 역할 미리보기 · 한 박자 차분해진 육성 속도 · 역할과 조직력이 단단해진 상대 감독"
               sections={[
                 {
@@ -423,63 +493,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-sky-300">📖 역할·상성 가이드</strong>: 선수 중심 전술과 역할 배정 창 상단 버튼으로 역할 도감(전체/GK/DF/MF/FW), 상대 유형별 카운터, 중심축·성장 단계 카드를 바로 엽니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12400' && (
-            <UpdateSheet
-              version="v12.40.0"
-              headline="미소 짓는 감독 · 따라가는 줌 카메라와 2배 밀도 클럽하우스 · 고밀도 타이틀 배너 · 8번째 능력치 IQ(판단·침착) · 동료와 빈 공간을 읽는 연계"
-              sections={[
-                {
-                  title: '미소 짓는 감독 · 2배 밀도 클럽하우스',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">따뜻한 미소</strong>: 남녀 감독의 기본 표정이 입꼬리가 올라간 미소로 바뀌었습니다. 여성 감독은 아치형 눈매·캐치라이트·복숭앗빛 볼터치, 남성 감독은 따뜻한 눈빛으로 웃습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">줌 카메라 기본</strong>: PC(<code className="text-sky-300">360×192</code>)와 모바일(<code className="text-sky-300">320×240</code>) 모두 감독을 따라가는 줌 카메라로 시작하고, [🗺️ 전체 보기]로 전체 캠퍼스를 볼 수 있습니다. 캐릭터는 약 <code className="text-sky-300">1.19배</code> 크게 섭니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">2배 밀도 타일</strong>: 4개 구역의 바닥·벽·소품을 <code className="text-emerald-300">32×32</code> 타일로 다시 칠했고, 타이틀 배너도 같은 도트 밀도의 트레블 길 디오라마로 새로 그렸습니다. 지도와 이동 경로는 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '8번째 능력치 IQ (판단·침착)',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">8대 · 6대 레이더</strong>: 필드 선수는 정8각 레이더와 <code className="text-sky-300">4×2</code> 칸, 골키퍼는 정6각 레이더와 <code className="text-sky-300">3×2</code> 칸으로 보입니다. OVR은 전 DB에서 <code className="text-sky-300">±2</code> 안으로 유지되고 기존 저장도 그대로 열립니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">나이와 천재</strong>: IQ는 나이가 들수록 오르지만, 야말·쿠바르시·페드리 같은 조숙한 천재는 예외입니다. 로드리·모드리치·부스케츠·피를로 같은 축구 도사는 <code className="text-amber-300">90~98</code>이며, 유스에서도 드물게 축구 도사가 나옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">성장 · 각성</strong>: 31세 이후 몸이 떨어져도 IQ는 유지되거나 오르고, 판단형 역할과 각성에서도 IQ가 함께 자랍니다. 같은 OVR이라면 IQ가 높은 선발진이 아주 조금 더 많은 기회를 만듭니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '동료와 빈 공간을 읽는 연계',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">공격</strong>: 공 가진 동료가 압박받으면 가까운 선수가 패스길이 열리는 각으로 다가와 숨통을 틔우고, 다른 선수는 마커를 끌고 반대로 벌립니다. 드리블러가 1:1이면 주변 동료가 비켜 줍니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">수비</strong>: 압박하러 나간 동료의 빈자리를 옆 선수가 메우고, Zone 14·하프스페이스·먼 포스트를 막으며, 엇갈려 뛰는 공격수의 마크를 넘겨받습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">IQ가 빠를수록</strong>: IQ가 높을수록 더 빨리, 더 정확하게 움직이고 낮을수록 반 박자 늦습니다. 같은 경기는 <code className="text-sky-300">1x·2x·4x</code>에서 같은 결과로 이어집니다.
                       </p>
                     </>
                   ),

@@ -87,6 +87,22 @@ export function resolveActionFaceMood(action: PitchSpriteAction, localFrame = 0)
       return 'determined';
     case 'gk_sweep_clear':
       return localFrame >= 2 && localFrame <= 3 ? 'shout' : 'determined';
+    // v12.44 high-speed gaits: all business
+    case 'knock_on_sprint':
+    case 'dribble_sprint':
+    case 'chase_sprint':
+    case 'dummy_leave':
+      return 'determined';
+    // v12.44 team play: the cheeky touches finish on a grin, the finishes are a shout at the strike
+    case 'backheel_pass':
+    case 'first_time_flick':
+      return localFrame >= 4 ? 'confident' : 'determined';
+    case 'chip_dink':
+      return localFrame >= 3 ? 'confident' : 'determined';
+    case 'diving_tap_in':
+      return localFrame >= 1 && localFrame <= 4 ? 'shout' : 'determined';
+    case 'knockdown_header':
+      return localFrame >= 2 && localFrame <= 3 ? 'shout' : 'determined';
     case 'skill_sombrero':
       // the lift is concentration, the landing on the far side a cheeky grin
       return localFrame >= 6 ? 'confident' : 'determined';
@@ -2638,6 +2654,54 @@ const DRIBBLE_KEYS: readonly GaitKey[] = [
   [1.0, 46, 10],
 ];
 
+/**
+ * v12.44 knock-on sprint (치달): the ball is pushed 4-5 m ahead and chased down - a longer, harder
+ * drive than the off-ball sprint (+68 / -60) with a long toe reach on the knock frame.
+ */
+const KNOCK_ON_SPRINT_KEYS: readonly GaitKey[] = [
+  [0.0, 68, 36],
+  [0.125, 36, 18],
+  [0.25, 2, 26],
+  [0.375, -34, 18],
+  [0.5, -60, 28],
+  [0.625, -36, 112],
+  [0.75, 12, 130],
+  [0.875, 54, 90],
+  [1.0, 68, 36],
+];
+
+/**
+ * v12.44 dribble sprint: the ball stays on the boot at pace - shorter, quicker strides than a sprint
+ * (+54 / -48) with the toe touching the ball on frames 0 and 4.
+ */
+const DRIBBLE_SPRINT_KEYS: readonly GaitKey[] = [
+  [0.0, 54, 16],
+  [0.125, 30, 26],
+  [0.25, 0, 28],
+  [0.375, -30, 20],
+  [0.5, -48, 34],
+  [0.625, -26, 104],
+  [0.75, 14, 108],
+  [0.875, 46, 60],
+  [1.0, 54, 16],
+];
+
+/**
+ * v12.44 chase sprint: a defender running a man down - quick ground contacts, less flight (+58 / -52),
+ * ready to put a foot in.
+ */
+const CHASE_SPRINT_KEYS: readonly GaitKey[] = [
+  [0.0, 58, 30],
+  [0.125, 32, 20],
+  [0.25, 2, 24],
+  [0.375, -30, 18],
+  [0.5, -52, 26],
+  [0.625, -30, 100],
+  [0.75, 12, 112],
+  [0.875, 48, 80],
+  [1.0, 58, 30],
+];
+
 function gaitFrames(
   keys: readonly GaitKey[],
   count: number,
@@ -3722,6 +3786,274 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     },
   ];
 
+  // ==========================================================================
+  // v12.44 high-speed gaits (8f, distance-synced) - three cousins of the off-ball sprint
+  // ==========================================================================
+  // 치달: deeper drive (pitch 17), eyes down on the ball rolling ahead (+6), wider balancing arms
+  const knockOnSprint = gaitFrames(KNOCK_ON_SPRINT_KEYS, 8, {
+    yaw: 22,
+    headYaw: 50,
+    pitch: 17,
+    armGain: 1.08,
+    armOffset: 6,
+    elbow: 84,
+    armAb: 22,
+    faceMood: 'determined',
+    headTilt: () => 6,
+    touchToe: 122,
+    bob: [3.2, -1.0, 0.3, 1.8],
+    torsoGain: 0.36,
+  });
+  // ball glued to the boot at pace: low centre (pitch 14), elbows lower and out for balance and to
+  // hold a man off, the eyes flick between the ball (+10) and the man in front (+2)
+  const dribbleSprint = gaitFrames(DRIBBLE_SPRINT_KEYS, 8, {
+    yaw: 26,
+    headYaw: 52,
+    pitch: 14,
+    armGain: 0.84,
+    armOffset: 8,
+    elbow: 64,
+    armAb: 32,
+    faceMood: 'determined',
+    headTilt: (k) => (k <= 2 ? 10 : 2),
+    touchToe: 116,
+    legAb: 4,
+    bob: [2.2, -0.9, 0.3, 1.3],
+    torsoGain: 0.3,
+  });
+  // the chase: side-on wariness (yaw 28), the head turned to watch the man / ball (44), straighter
+  // arms held out to ride a shoulder, quick low steps
+  const chaseSprint = gaitFrames(CHASE_SPRINT_KEYS, 8, {
+    yaw: 28,
+    headYaw: 44,
+    pitch: 13,
+    armGain: 0.96,
+    armOffset: 10,
+    elbow: 72,
+    armAb: 28,
+    faceMood: 'determined',
+    headTilt: () => 4,
+    bob: [2.4, -1.0, 0.2, 1.4],
+    torsoGain: 0.38,
+  });
+
+  // ==========================================================================
+  // v12.44 team-play one-shots (6f)
+  // ==========================================================================
+  // back-heel lay-off: plant ahead of the ball -> step over it -> chamber the heel -> flick it back
+  // (heel smear) -> heel high follow-through -> turn the head to see it arrive
+  const backheelPass: SdPose[] = [
+    {
+      yaw: 26, headYaw: 50, headTilt: 10, pitch: 10, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 18, knee: 40, ab: 8 }, legL: { hip: -22, knee: 30, ab: 8 },
+      armR: { sh: -20, el: 40, ab: 34 }, armL: { sh: 26, el: 40, ab: 40 },
+    },
+    {
+      yaw: 26, headYaw: 48, headTilt: 14, pitch: 14, bob: -0.4, torsoYaw: 6, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 36, knee: 72, ab: 10 }, legL: { hip: 6, knee: 24, ab: 10 },
+      armR: { sh: -30, el: 34, ab: 52 }, armL: { sh: 34, el: 36, ab: 58 },
+    },
+    {
+      yaw: 28, headYaw: 46, headTilt: 18, pitch: 18, bob: -1.0, torsoYaw: 10, faceMood: 'determined', hairLag: { x: -1, y: 1 },
+      legR: { hip: -2, knee: 104, ab: 12 }, legL: { hip: 14, knee: 32, ab: 12 },
+      armR: { sh: -38, el: 28, ab: 66 }, armL: { sh: 40, el: 30, ab: 70 },
+    },
+    {
+      yaw: 28, headYaw: 44, headTilt: 20, pitch: 22, bob: -1.2, torsoYaw: 4, faceMood: 'determined', hairLag: { x: 1, y: 1 },
+      legR: { hip: -48, knee: 34, ab: 10, toe: 62 }, legL: { hip: 18, knee: 36, ab: 12 },
+      smear: { leg: 'R', hip: -2, knee: 104 },
+      armR: { sh: 30, el: 30, ab: 74 }, armL: { sh: -30, el: 30, ab: 78 },
+    },
+    {
+      yaw: 28, headYaw: 40, headTilt: 16, pitch: 18, bob: -0.6, torsoYaw: -6, faceMood: 'confident', hairLag: { x: 1, y: 0 },
+      legR: { hip: -62, knee: 52, ab: 8, toe: 70 }, legL: { hip: 16, knee: 30, ab: 10 },
+      armR: { sh: 38, el: 34, ab: 62 }, armL: { sh: -24, el: 34, ab: 66 },
+    },
+    {
+      yaw: 34, headYaw: 74, headTilt: 6, pitch: 9, bob: 0.2, torsoYaw: -10, faceMood: 'confident', hairLag: { x: 1, y: 0 },
+      legR: { hip: -16, knee: 34, ab: 8 }, legL: { hip: 10, knee: 26, ab: 8 },
+      armR: { sh: 14, el: 40, ab: 40 }, armL: { sh: -6, el: 40, ab: 44 },
+    },
+  ];
+
+  // first-time scoop flick: on the run -> knee opens -> instep slides under the ball (smear) -> lift
+  // with the trunk easing back and the eyes on the ball rising -> land -> carry on
+  const firstTimeFlick: SdPose[] = [
+    {
+      yaw: 24, headYaw: 52, headTilt: 8, pitch: 10, bob: 0.6, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: -32, knee: 62, ab: 6 }, legL: { hip: 30, knee: 22, ab: 6 },
+      armR: { sh: 34, el: 70, ab: 18 }, armL: { sh: -30, el: 64, ab: 18 },
+    },
+    {
+      yaw: 24, headYaw: 52, headTilt: 12, pitch: 8, bob: -0.4, torsoYaw: 8, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 8, knee: 76, ab: 28 }, legL: { hip: 12, knee: 30, ab: 8 },
+      armR: { sh: -16, el: 40, ab: 48 }, armL: { sh: 36, el: 36, ab: 56 },
+    },
+    {
+      yaw: 24, headYaw: 52, headTilt: 12, pitch: 4, bob: -0.6, torsoYaw: 2, faceMood: 'determined', hairLag: { x: 1, y: 0 },
+      legR: { hip: 34, knee: 30, ab: 20, toe: 132 }, legL: { hip: 4, knee: 30, ab: 8 },
+      smear: { leg: 'R', hip: 8, knee: 76 },
+      armR: { sh: 20, el: 34, ab: 62 }, armL: { sh: 40, el: 30, ab: 66 },
+    },
+    {
+      yaw: 24, headYaw: 54, headTilt: -10, pitch: -6, bob: 0.4, torsoYaw: -8, faceMood: 'determined', hairLag: { x: 1, y: -1 },
+      legR: { hip: 60, knee: 14, ab: 12, toe: 120 }, legL: { hip: -6, knee: 24, ab: 8 },
+      armR: { sh: 46, el: 28, ab: 74 }, armL: { sh: 30, el: 26, ab: 78 },
+    },
+    {
+      yaw: 24, headYaw: 54, headTilt: -6, pitch: 4, bob: -0.8, torsoYaw: -4, faceMood: 'confident', hairLag: { x: 0, y: 1 },
+      legR: { hip: 30, knee: 32, ab: 8 }, legL: { hip: -14, knee: 30, ab: 8 },
+      armR: { sh: 24, el: 36, ab: 50 }, armL: { sh: 10, el: 36, ab: 54 },
+    },
+    {
+      yaw: 24, headYaw: 54, headTilt: 2, pitch: 9, bob: 0.4, faceMood: 'confident', hairLag: { x: -1, y: 0 },
+      legR: { hip: -12, knee: 40, ab: 6 }, legL: { hip: 26, knee: 32, ab: 6 },
+      armR: { sh: 26, el: 60, ab: 22 }, armL: { sh: -22, el: 56, ab: 22 },
+    },
+  ];
+
+  // the dummy: wide-legged over the ball -> sells the touch (shoulders and trunk twist) -> lets it run
+  // between the feet with the hips swung the other way -> holds the sell -> spins and goes
+  const dummyLeave: SdPose[] = [
+    {
+      yaw: 30, headYaw: 50, headTilt: 12, pitch: 10, bob: -0.4, faceMood: 'determined', hairLag: { x: 0, y: 0 },
+      legR: { hip: 14, knee: 34, ab: 24 }, legL: { hip: -10, knee: 32, ab: 24 },
+      armR: { sh: 16, el: 40, ab: 48 }, armL: { sh: 10, el: 40, ab: 50 },
+    },
+    {
+      yaw: 32, headYaw: 56, headTilt: 14, pitch: 13, roll: -10, dx: -1.0, bob: -0.8, torsoYaw: 16, faceMood: 'determined', hairLag: { x: 1, y: 0 },
+      legR: { hip: 28, knee: 46, ab: 12 }, legL: { hip: -8, knee: 36, ab: 22 },
+      armR: { sh: 34, el: 34, ab: 62 }, armL: { sh: -12, el: 36, ab: 58 },
+    },
+    {
+      yaw: 34, headYaw: 72, headTilt: 14, pitch: 14, roll: 12, dx: 1.2, bob: -1.4, torsoYaw: -18, faceMood: 'determined', hairLag: { x: -1, y: 1 },
+      legR: { hip: -12, knee: 40, ab: 36 }, legL: { hip: 16, knee: 40, ab: 36 },
+      armR: { sh: -18, el: 30, ab: 78 }, armL: { sh: 42, el: 30, ab: 80 },
+    },
+    {
+      yaw: 36, headYaw: 80, headTilt: 10, pitch: 12, roll: 16, dx: 1.8, bob: -1.2, torsoYaw: -14, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: -18, knee: 44, ab: 40 }, legL: { hip: 20, knee: 42, ab: 38 },
+      armR: { sh: -26, el: 26, ab: 84 }, armL: { sh: 50, el: 26, ab: 86 },
+    },
+    {
+      yaw: 46, headYaw: 60, headTilt: 6, pitch: 14, roll: 6, dx: 0.6, bob: -0.2, torsoYaw: -6, faceMood: 'determined', hairLag: { x: 1, y: 0 },
+      legR: { hip: 32, knee: 72, ab: 14 }, legL: { hip: -30, knee: 30, ab: 12 },
+      armR: { sh: -40, el: 70, ab: 30 }, armL: { sh: 42, el: 74, ab: 30 },
+    },
+    {
+      yaw: 30, headYaw: 54, headTilt: 2, pitch: 12, bob: 1.2, torsoYaw: 6, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: -34, knee: 42, ab: 6 }, legL: { hip: 44, knee: 74, ab: 6 },
+      armR: { sh: 50, el: 90, ab: 16 }, armL: { sh: -42, el: 82, ab: 16 },
+    },
+  ];
+
+  // chip / dink: plant -> short backswing -> toe slides under the ball with the trunk easing back
+  // (smear) -> it rises, arms open -> eyes up following the arc -> settle
+  const chipDink: SdPose[] = [
+    {
+      yaw: 24, headYaw: 50, headTilt: 12, pitch: 8, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: -20, knee: 50, ab: 6 }, legL: { hip: 20, knee: 22, ab: 6 },
+      armR: { sh: 20, el: 50, ab: 30 }, armL: { sh: -16, el: 46, ab: 30 },
+    },
+    {
+      yaw: 24, headYaw: 50, headTilt: 14, pitch: 4, torsoYaw: 10, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: -38, knee: 76, ab: 8 }, legL: { hip: 8, knee: 28, ab: 6 },
+      armR: { sh: -30, el: 30, ab: 48 }, armL: { sh: 44, el: 30, ab: 58 },
+    },
+    {
+      yaw: 24, headYaw: 50, headTilt: 14, pitch: -8, torsoYaw: 2, faceMood: 'determined', hairLag: { x: 1, y: 0 },
+      legR: { hip: 18, knee: 26, ab: 8, toe: 140 }, legL: { hip: 2, knee: 30, ab: 6 },
+      smear: { leg: 'R', hip: -38, knee: 76 },
+      armR: { sh: 24, el: 30, ab: 64 }, armL: { sh: 34, el: 28, ab: 70 },
+    },
+    {
+      yaw: 24, headYaw: 52, headTilt: -10, pitch: -14, bob: 0.2, torsoYaw: -6, faceMood: 'confident', hairLag: { x: 1, y: -1 },
+      legR: { hip: 42, knee: 14, ab: 6, toe: 128 }, legL: { hip: -6, knee: 26, ab: 6 },
+      armR: { sh: 44, el: 22, ab: 80 }, armL: { sh: 40, el: 22, ab: 82 },
+    },
+    {
+      yaw: 24, headYaw: 54, headTilt: -14, pitch: -10, bob: -0.4, torsoYaw: -4, faceMood: 'confident', hairLag: { x: 0, y: -1 },
+      legR: { hip: 22, knee: 28, ab: 6 }, legL: { hip: -10, knee: 28, ab: 6 },
+      armR: { sh: 36, el: 26, ab: 86 }, armL: { sh: 34, el: 26, ab: 86 },
+    },
+    {
+      yaw: 26, headYaw: 56, headTilt: -4, pitch: 2, bob: -0.6, faceMood: 'confident', hairLag: { x: 0, y: 0 },
+      legR: { hip: 6, knee: 26, ab: 6 }, legL: { hip: -8, knee: 24, ab: 6 },
+      armR: { sh: 16, el: 34, ab: 52 }, armL: { sh: 12, el: 34, ab: 54 },
+    },
+  ];
+
+  // diving tap-in: last stride -> launch low at the ball -> full stretch of the front leg (smear) ->
+  // toe pokes it home -> land on the forearms / knee -> crouch back up (not a slide: body forward)
+  const divingTapIn: SdPose[] = [
+    {
+      yaw: 20, headYaw: 50, headTilt: 8, pitch: 16, bob: -0.6, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: -30, knee: 70, ab: 6 }, legL: { hip: 40, knee: 30, ab: 6 },
+      armR: { sh: 40, el: 80, ab: 18 }, armL: { sh: -34, el: 70, ab: 18 },
+    },
+    {
+      yaw: 20, headYaw: 50, headTilt: 4, pitch: 30, air: 2, faceMood: 'shout', hairLag: { x: -1, y: 1 },
+      legR: { hip: 58, knee: 24, ab: 6 }, legL: { hip: -40, knee: 22, ab: 6 },
+      armR: { sh: -40, el: 30, ab: 30 }, armL: { sh: -30, el: 30, ab: 34 },
+    },
+    {
+      yaw: 18, headYaw: 48, headTilt: 0, pitch: 38, air: 3, faceMood: 'shout', hairLag: { x: -1, y: 1 },
+      legR: { hip: 88, knee: 6, ab: 4, toe: 122 }, legL: { hip: -48, knee: 34, ab: 6 },
+      smear: { leg: 'R', hip: 58, knee: 24 },
+      armR: { sh: 24, el: 30, ab: 70 }, armL: { sh: 34, el: 30, ab: 72 },
+    },
+    {
+      yaw: 18, headYaw: 48, headTilt: -4, pitch: 40, air: 2, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: 94, knee: 2, ab: 4, toe: 132 }, legL: { hip: -42, knee: 50, ab: 6 },
+      armR: { sh: 50, el: 24, ab: 60 }, armL: { sh: 56, el: 24, ab: 62 },
+    },
+    {
+      yaw: 20, headYaw: 50, headTilt: 4, pitch: 28, bob: -1.4, faceMood: 'shout', hairLag: { x: 0, y: 1 },
+      legR: { hip: 66, knee: 40, ab: 6 }, legL: { hip: -20, knee: 66, ab: 8 },
+      armR: { sh: 62, el: 40, ab: 40 }, armL: { sh: 66, el: 38, ab: 42 },
+    },
+    {
+      yaw: 22, headYaw: 52, headTilt: 6, pitch: 22, bob: -1.2, faceMood: 'determined', hairLag: { x: 0, y: 0 },
+      legR: { hip: 46, knee: 60, ab: 8 }, legL: { hip: -14, knee: 58, ab: 8 },
+      armR: { sh: 44, el: 46, ab: 34 }, armL: { sh: 40, el: 46, ab: 36 },
+    },
+  ];
+
+  // headed knock-down: load -> spring up eyes on the ball -> peak, neck cocked to the side -> nod it
+  // down and across to a team-mate's feet -> drop -> land
+  const knockdownHeader: SdPose[] = [
+    {
+      yaw: 24, headYaw: 54, headTilt: -8, pitch: 14, bob: -1.6, faceMood: 'determined', hairLag: { x: 0, y: 1 },
+      legR: { hip: 30, knee: 66, ab: 8 }, legL: { hip: 26, knee: 62, ab: 8 },
+      armR: { sh: -40, el: 32, ab: 20 }, armL: { sh: -36, el: 32, ab: 20 },
+    },
+    {
+      yaw: 24, headYaw: 54, headTilt: -16, pitch: 6, air: 2, faceMood: 'determined', hairLag: { x: 0, y: 1 },
+      legR: { hip: 40, knee: 70, ab: 8 }, legL: { hip: -10, knee: 30, ab: 8 },
+      armR: { sh: 112, el: 36, ab: 40 }, armL: { sh: 104, el: 40, ab: 40 },
+    },
+    {
+      yaw: 24, headYaw: 60, headTilt: -10, pitch: -8, roll: 10, air: 5, torsoYaw: 10, faceMood: 'shout', hairLag: { x: -1, y: 1 },
+      legR: { hip: 26, knee: 88, ab: 10 }, legL: { hip: -16, knee: 64, ab: 10 },
+      armR: { sh: 80, el: 24, ab: 72 }, armL: { sh: 70, el: 28, ab: 74 },
+    },
+    {
+      yaw: 24, headYaw: 66, headTilt: 20, pitch: 14, roll: 16, air: 4, torsoYaw: -4, faceMood: 'shout', hairLag: { x: -1, y: -1 },
+      legR: { hip: 34, knee: 64, ab: 10 }, legL: { hip: -18, knee: 48, ab: 10 },
+      armR: { sh: 40, el: 24, ab: 82 }, armL: { sh: 58, el: 22, ab: 84 },
+    },
+    {
+      yaw: 24, headYaw: 60, headTilt: 10, pitch: 8, roll: 6, air: 2, faceMood: 'determined', hairLag: { x: 0, y: -1 },
+      legR: { hip: 18, knee: 36, ab: 8 }, legL: { hip: -8, knee: 30, ab: 8 },
+      armR: { sh: 30, el: 34, ab: 52 }, armL: { sh: 26, el: 34, ab: 54 },
+    },
+    {
+      yaw: 24, headYaw: 56, headTilt: 4, pitch: 12, bob: -1.2, faceMood: 'determined', hairLag: { x: 0, y: 0 },
+      legR: { hip: 24, knee: 54, ab: 8 }, legL: { hip: -12, knee: 44, ab: 8 },
+      armR: { sh: 24, el: 44, ab: 32 }, armL: { sh: 18, el: 44, ab: 34 },
+    },
+  ];
+
   return {
     idle,
     jog,
@@ -3753,6 +4085,15 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     sole_roll_turn: soleRollTurn,
     chest_trap: chestTrap,
     gk_sweep_clear: gkSweepClear,
+    backheel_pass: backheelPass,
+    first_time_flick: firstTimeFlick,
+    dummy_leave: dummyLeave,
+    chip_dink: chipDink,
+    diving_tap_in: divingTapIn,
+    knockdown_header: knockdownHeader,
+    knock_on_sprint: knockOnSprint,
+    dribble_sprint: dribbleSprint,
+    chase_sprint: chaseSprint,
   };
 }
 

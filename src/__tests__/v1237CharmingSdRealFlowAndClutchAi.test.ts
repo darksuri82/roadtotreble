@@ -345,7 +345,8 @@ const readRestart = (sim: PitchSimState) => sim.restart;
 // ----------------------------------------------------------------------------
 
 describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game clutch AI', () => {
-  it('1. set pieces breathe: whistle 0.85-1.05s, setup 2.05-2.35s (v12.42), a 0.22s render-only dissolve, slower open-play restarts', () => {
+  // v12.44: real halves with the tactical grammar run ~4-5s alone, so a 5s default trips under a full parallel run
+  it('1. set pieces breathe: whistle 0.85-1.05s, setup 2.05-2.35s (v12.42), a 0.22s render-only dissolve, slower open-play restarts', { timeout: 60000 }, () => {
     for (const v of Object.values(SET_PIECE_WHISTLE_SEC)) {
       expect(v).toBeGreaterThanOrEqual(0.85);
       expect(v).toBeLessThanOrEqual(1.05);
@@ -689,7 +690,8 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
     expect(gk.ball.flightProgress).toBeLessThan(1);
   });
 
-  it('5. a full 90 minutes never freezes: no stretch with all 22 standing still beyond the failsafe window', () => {
+  // v12.44: real halves with the tactical grammar run ~4-5s alone, so a 5s default trips under a full parallel run
+  it('5. a full 90 minutes never freezes: no stretch with all 22 standing still beyond the failsafe window', { timeout: 60000 }, () => {
     for (const seed of ['v1237-ninety-a', 'v1237-ninety-b', 'v1237-ninety-c']) {
       for (const half of [1, 2] as const) {
         const events =
@@ -1259,8 +1261,8 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
   });
 
   it('A6. 25 actions x 186 frames stay 1-connected, grounded on footY 58 and ordered L < M < S', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(30);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(39);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
     const hairByTier: Record<PlayerHeightTier, (typeof PLAYER_HAIR_STYLE_IDS)[number]> = {
       S: 'spiky',
       M: 'long_flow',

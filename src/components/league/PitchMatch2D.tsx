@@ -1664,7 +1664,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
           // Sprint / dribble grass dust and wrong-footed defender skid burst
           const isFastStride =
-            ag.spriteAction === 'sprint' || ag.spriteAction === 'dribble_run';
+            ag.spriteAction === 'sprint' ||
+            ag.spriteAction === 'dribble_run' ||
+            ag.spriteAction === 'knock_on_sprint' ||
+            ag.spriteAction === 'dribble_sprint' ||
+            ag.spriteAction === 'chase_sprint';
           if (ag.wrongFootedTimer > 0.2 && ag.wrongFootedTimer <= 0.42) {
             sprintDustTimers[flatIdx] -= stepDt;
             if (sprintDustTimers[flatIdx] <= 0) {
@@ -1784,7 +1788,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           );
           const isSkillAction = isSkillBodyAction(ag.spriteAction);
           const isExplosiveSprint =
-            ag.spriteAction === 'sprint' &&
+            (ag.spriteAction === 'sprint' || ag.spriteAction === 'knock_on_sprint') &&
             ag.sprintFactor > 0.88 &&
             Math.hypot(ag.vx, ag.vy) > 0.21;
           if (!isSkillMoveActor && !isSkillAction && !isExplosiveSprint) continue;

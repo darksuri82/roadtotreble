@@ -339,7 +339,8 @@ describe('v12.35.0 the ball is a pure physical body', () => {
     expect(CONTESTED_TOUCH_IMPULSE_MAX).toBe(0.1);
   });
 
-  it('4. dribbling: out of reach the ball is never pulled, and a ball that gets away is a loose ball', () => {
+  // v12.44: real halves with the tactical grammar run ~4-5s alone, so a 5s default trips under a full parallel run
+  it('4. dribbling: out of reach the ball is never pulled, and a ball that gets away is a loose ball', { timeout: 60000 }, () => {
     // a) unit: beyond the foot's reach nothing changes the ball but the grass
     const sim = makeSim('v1235-no-pull');
     clearPitch(sim);
@@ -1167,15 +1168,18 @@ describe('v12.35.0 broadcast rhythm', () => {
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
   });
 
-  it('20. the release is v12.43.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.43.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.43.0');
+  it('20. the release is v12.44.0 and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.44.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.44.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     const text = JSON.stringify(PATCH_NOTES[0]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.43.0', 'v12.42.1', 'v12.42.0', 'v12.41.0', 'v12.40.0']) {
+    for (const v of ['v12.44.0', 'v12.43.0', 'v12.42.1', 'v12.42.0', 'v12.41.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.44.0: the v12.40.0 tab rolled off (it lives on in the full patch notes)
+    expect(PATCH_NOTES.some((n) => n.version === 'v12.40.0')).toBe(true);
+    expect(whatsNewSrc).not.toContain('v12.40.0');
     // v12.43.0: the v12.39.0 tab rolled off (it lives on in the full patch notes)
     expect(PATCH_NOTES.some((n) => n.version === 'v12.39.0')).toBe(true);
     expect(whatsNewSrc).not.toContain('v12.39.0');

@@ -157,7 +157,10 @@ export function resolveBallFrontFootRenderPoint(
 function isDribbleTouchPoseFree(owner: PlayerAgentState): boolean {
   if (owner.spriteActionLockTimer <= 0) return true;
   const a = owner.spriteAction;
-  return a === 'dribble_run' || a === 'jog' || a === 'sprint' || a === 'idle' || a === 'shield_scan' || a === 'receive_trap';
+  return (
+    a === 'dribble_run' || a === 'dribble_sprint' || a === 'knock_on_sprint' || a === 'chase_sprint' ||
+    a === 'jog' || a === 'sprint' || a === 'idle' || a === 'shield_scan' || a === 'receive_trap'
+  );
 }
 
 export function resolveDribbleTouchInterval(ownerSpeed: number): number {
@@ -560,7 +563,13 @@ export function setAgentPose(
     pose === 'dribble_cut' ||
     pose === 'sole_roll_turn' ||
     pose === 'chest_trap' ||
-    pose === 'gk_sweep_clear'
+    pose === 'gk_sweep_clear' ||
+    pose === 'backheel_pass' ||
+    pose === 'first_time_flick' ||
+    pose === 'dummy_leave' ||
+    pose === 'chip_dink' ||
+    pose === 'diving_tap_in' ||
+    pose === 'knockdown_header'
   ) {
     // Restart one-shot strips only when the action actually changes (re-asserting a pose keeps its timeline)
     if (poseChanged || pose === 'pass_kick' || pose === 'power_kick' || pose === 'volley_kick') {
@@ -4687,6 +4696,75 @@ const OOP_TEAM_SEP_RADIUS = 0.056;
 /** v12.32: inside a penalty box team-mates keep at least this much room (no goalmouth pile-up). */
 export const BOX_TEAM_SEP_RADIUS = 0.064;
 
+/** v12.44 carrier gaits: ball knocked well ahead = knock-on sprint, ball at the feet at pace = dribble sprint. */
+export const KNOCK_ON_SPRINT_MIN_SPEED = 0.14;
+export const KNOCK_ON_SPRINT_MIN_DEMAND = 0.55;
+export const KNOCK_ON_BALL_AHEAD = 0.017;
+export const DRIBBLE_SPRINT_MIN_SPEED = 0.135;
+export const DRIBBLE_SPRINT_MIN_DEMAND = 0.5;
+/** v12.44 chase sprint: out-of-possession pressing / recovering run. */
+export const CHASE_SPRINT_MIN_SPEED = 0.135;
+export const CHASE_SPRINT_MIN_DEMAND = 0.5;
+/** A sprint picture held by demand alone still needs real pace (never a sprint strip at walking speed). */
+const SPRINT_GAIT_DEMAND_SPEED_FLOOR = 0.088;
+
+function isCarrierGait(a: PitchSpriteAction): boolean {
+  return a === 'dribble_run' || a === 'dribble_sprint' || a === 'knock_on_sprint';
+}
+
+function isSprintFamilyGait(a: PitchSpriteAction): boolean {
+  return a === 'sprint' || a === 'chase_sprint' || a === 'knock_on_sprint' || a === 'dribble_sprint';
+}
+
+function resolveCarrierGait(
+  agent: PlayerAgentState,
+  postSpeed: number,
+  sprintDemand: number,
+  ballPos: { x: number; y: number } | null,
+): PitchSpriteAction {
+  const held = agent.spriteAction;
+  // Hysteresis: a sprinting carrier keeps the sprint picture down to 90% of the entry pace
+  const speedGate = held === 'knock_on_sprint' || held === 'dribble_sprint' ? 0.9 : 1;
+  let ballAhead = 0;
+  if (ballPos !== null && postSpeed > 1e-4) {
+    ballAhead = ((ballPos.x - agent.x) * agent.vx + (ballPos.y - agent.y) * agent.vy) / postSpeed;
+  }
+  const aheadGate = held === 'knock_on_sprint' ? KNOCK_ON_BALL_AHEAD * 0.8 : KNOCK_ON_BALL_AHEAD;
+  const demandPace = postSpeed >= SPRINT_GAIT_DEMAND_SPEED_FLOOR;
+  if (
+    ballAhead >= aheadGate &&
+    (postSpeed >= KNOCK_ON_SPRINT_MIN_SPEED * speedGate || (demandPace && sprintDemand >= KNOCK_ON_SPRINT_MIN_DEMAND))
+  ) {
+    return 'knock_on_sprint';
+  }
+  if (
+    postSpeed >= DRIBBLE_SPRINT_MIN_SPEED * speedGate ||
+    (demandPace && sprintDemand >= DRIBBLE_SPRINT_MIN_DEMAND)
+  ) {
+    return ballAhead >= aheadGate ? 'knock_on_sprint' : 'dribble_sprint';
+  }
+  return 'dribble_run';
+}
+
+function isChaseSprinting(
+  agent: PlayerAgentState,
+  postSpeed: number,
+  sprintDemand: number,
+  ballPos: { x: number; y: number } | null,
+): boolean {
+  const held = agent.spriteAction === 'chase_sprint' ? 0.9 : 1;
+  const fast =
+    postSpeed >= CHASE_SPRINT_MIN_SPEED * held ||
+    (postSpeed >= SPRINT_GAIT_DEMAND_SPEED_FLOOR && sprintDemand >= CHASE_SPRINT_MIN_DEMAND);
+  if (!fast) return false;
+  if (agent.roleAction === 'press' || agent.offBallIntent === 'gegenpress_swarm') return true;
+  // Recovering: running back toward his own goal while the ball is on his goal side
+  const ownGoalDir = agent.isHome ? -1 : 1;
+  const runningBack = agent.vx * ownGoalDir > postSpeed * 0.55;
+  if (!runningBack) return false;
+  return ballPos === null || (ballPos.x - agent.x) * ownGoalDir > -0.02;
+}
+
 export function applyAgentSteering(params: {
   agent: PlayerAgentState;
   targetX: number;
@@ -5028,7 +5106,7 @@ export function applyAgentSteering(params: {
     } else if (isShielding) {
       nextAction = 'shield_scan';
     } else if (isCarrier) {
-      nextAction = postSpeed > 0.018 ? 'dribble_run' : 'shield_scan';
+      nextAction = postSpeed > 0.018 ? resolveCarrierGait(agent, postSpeed, sprintDemand, jockeyBallPos) : 'shield_scan';
     } else if (
       isJockeying ||
       (isDefendingAction &&
@@ -5041,12 +5119,16 @@ export function applyAgentSteering(params: {
       nextAction = 'jockey_defend';
     } else if (agent.callForBallTimer > 0 && postSpeed < 0.09) {
       nextAction = 'call_for_ball';
+    } else if (isDefendingTeam && isChaseSprinting(agent, postSpeed, sprintDemand, jockeyBallPos)) {
+      // v12.44: a presser closing the carrier / a beaten man running back gets the hunting sprint
+      nextAction = 'chase_sprint';
     } else if (postSpeed >= 0.13 || (postSpeed >= 0.085 && sprintDemand >= 0.85)) {
       nextAction = 'sprint';
     } else if (
       postSpeed >= PITCH_GAIT_PHASE_MIN_SPEED ||
+      (postSpeed >= PITCH_GAIT_IDLE_SETTLE_SPEED && isSprintFamilyGait(agent.spriteAction)) ||
       (postSpeed >= PITCH_GAIT_IDLE_SETTLE_SPEED &&
-        (agent.spriteAction === 'jog' || agent.spriteAction === 'sprint' || agent.spriteAction === 'dribble_run'))
+        (agent.spriteAction === 'jog' || agent.spriteAction === 'dribble_run'))
     ) {
       // v12.38 gait hysteresis: start striding at 0.010, settle to idle only below 0.008
       nextAction = 'jog';
@@ -5059,14 +5141,19 @@ export function applyAgentSteering(params: {
         (agent.spriteAction === 'idle' ||
           agent.spriteAction === 'jog' ||
           agent.spriteAction === 'sprint' ||
+          agent.spriteAction === 'chase_sprint' ||
           agent.spriteAction === 'jockey_defend') &&
         (nextAction === 'idle' ||
           nextAction === 'jog' ||
           nextAction === 'sprint' ||
+          nextAction === 'chase_sprint' ||
           nextAction === 'jockey_defend');
-      if (!bothNormalLoco || agent.actionHoldTimer <= 0) {
+      // v12.44: the carrier's three gaits hand over with the same hold (no flicker on a knock)
+      const bothCarrierGaits = isCarrierGait(agent.spriteAction) && isCarrierGait(nextAction);
+      if ((!bothNormalLoco && !bothCarrierGaits) || agent.actionHoldTimer <= 0) {
+        // v12.44: switching between distance-synced gaits keeps the stride phase (no foot pop)
         agent.spriteAction = nextAction;
-        agent.actionHoldTimer = bothNormalLoco ? ACTION_HOLD_HYSTERESIS_SEC : 0;
+        agent.actionHoldTimer = bothNormalLoco || bothCarrierGaits ? ACTION_HOLD_HYSTERESIS_SEC : 0;
       }
     }
   }

@@ -12,6 +12,16 @@ import type {
 import { isBallOutOfPlay, isRestartActor, wasSteeredByRestartThisTick } from './pitchRestartEngine';
 import { capPressedKeeperDecision, stepGoalkeeperIntelligence } from './pitchGoalkeeperEngine';
 import {
+  applyGrammarAnchors,
+  applyGrammarToSupportTarget,
+  buildTeamGrammarFrame,
+  holdFrontWaiterTarget,
+  readTeamGear,
+  resolveFrontWaiterIdxs,
+  resolveLavolpianaCandidate,
+  resolveTacticIdentityProfile,
+} from './pitchTacticalGrammar';
+import {
   OFFSIDE_HOLD_MARGIN,
   OFFSIDE_HOLD_MARGIN_ELITE,
   TIMED_RUN_BEYOND,
@@ -1505,7 +1515,7 @@ export function tryInitiateThirdManRun(params: {
 
 // Stat-only: count scripted pattern releases (one-two return, third-man B->C) that are
 // meaningful progressive xT passes, using the same criterion as the utility carrier decision.
-function recordProgressivePassXt(
+export function recordProgressivePassXt(
   state: PitchSimState,
   isHome: boolean,
   fromX: number,
@@ -3210,6 +3220,19 @@ export function updateTeamAgentsTactical(params: {
     }
   }
 
+  // v12.44 counter identity: the forwards this side leaves waiting up the pitch (resolved before the
+  // press jobs, so the cover / shadow job goes to somebody else)
+  const frontWaiterIdxs =
+    !hasBall && !state.director && !state.restart
+      ? resolveFrontWaiterIdxs({
+          agents,
+          profile: resolveTacticIdentityProfile(doctrine, readTeamGear(state, isHome)),
+          isHome,
+          ballDepth,
+          baseCoords: base,
+        })
+      : [];
+
   const presserIndices = new Set<number>();
   let primaryPresserIdx = -1;
   let secondaryPresserIdx = -1;
@@ -3271,12 +3294,17 @@ export function updateTeamAgentsTactical(params: {
       secondaryPresserIdx = pressScores[1].idx;
     }
 
-    if (pressScores.length > maxLivePressers) {
-      coverDefenderIdx = pressScores[maxLivePressers].idx;
+    // the cover and the outlet shadow never take a waiting forward (he may still be the presser)
+    const jobScores =
+      frontWaiterIdxs.length > 0
+        ? pressScores.filter((p, k) => k < maxLivePressers || !frontWaiterIdxs.includes(p.idx))
+        : pressScores;
+    if (jobScores.length > maxLivePressers) {
+      coverDefenderIdx = jobScores[maxLivePressers].idx;
     } else if (primaryPresserIdx >= 0) {
       let bestCoverD = 999;
       for (let i = 1; i < 11; i += 1) {
-        if (presserIndices.has(i)) continue;
+        if (presserIndices.has(i) || frontWaiterIdxs.includes(i)) continue;
         const cd = Math.hypot(agents[i].x - state.ball.x, agents[i].y - state.ball.y);
         if (cd < bestCoverD && cd < 0.42) {
           bestCoverD = cd;
@@ -3285,8 +3313,8 @@ export function updateTeamAgentsTactical(params: {
       }
     }
 
-    if (pressScores.length > maxLivePressers + 1) {
-      shadowDefenderIdx = pressScores[maxLivePressers + 1].idx;
+    if (jobScores.length > maxLivePressers + 1) {
+      shadowDefenderIdx = jobScores[maxLivePressers + 1].idx;
     }
     if (screenOnly) {
       coverDefenderIdx = -1;
@@ -3338,21 +3366,13 @@ export function updateTeamAgentsTactical(params: {
   const ballOwnDepth = 1 - getAttackDepth(isHome, state.ball.x);
 
   // Detect Lavolpiana 3-2 / 2-3 buildup drop & synchronized CB offside trap step
+  // v12.44: the tactic identity decides it - possession always drops a pivot (a CM if no CDM),
+  // gegenpressing / counter only a regista or anchor, wing play / balanced any pivot
+  const grammarProfile = resolveTacticIdentityProfile(doctrine, readTeamGear(state, isHome));
   let lavolpianaSlot = -1;
   const overlapTakenSides = new Set<number>();
-  if (hasBall && mode === 'buildup' && ballDepth < 0.30 && !state.director) {
-    for (let i = 1; i < 11; i += 1) {
-      const p = agents[i].profile;
-      if (
-        (p.assignedRole === 'ball_winner_anchor' ||
-          p.assignedRole === 'regista' ||
-          p.subPosition === 'CDM') &&
-        i !== carrier?.slotIndex
-      ) {
-        lavolpianaSlot = i;
-        break;
-      }
-    }
+  if (hasBall && mode === 'buildup' && ballDepth < grammarProfile.lavolpianaMaxDepth && !state.director) {
+    lavolpianaSlot = resolveLavolpianaCandidate(agents, grammarProfile, carrier ? carrier.slotIndex : -1);
   }
 
   const teamCbLineX = getTeamCbLineX(agents, isHome);
@@ -3458,6 +3478,35 @@ export function updateTeamAgentsTactical(params: {
       const push = front ? 0.1 : mid && counterWave >= 1.4 ? 0.08 : wide && counterWave >= 2.8 ? 0.09 : 0;
       if (push > 0) teamAnchors[i] = { x: clamp(teamAnchors[i].x + dir * push, 0.06, 0.94), y: teamAnchors[i].y };
     }
+  }
+
+  // v12.44 shared tactical grammar: this side's identity shape on the anchors, then its frame
+  // (rest defence, 3v2 third man, weak-side ace, vacant lane, flank rotation)
+  const grammarFrame = buildTeamGrammarFrame({
+    state,
+    isHome,
+    agents,
+    oppAgents,
+    doctrine,
+    hasBall,
+    carrier: carrier ?? null,
+    mode,
+    ballDepth,
+    tickIdx,
+    anchors: teamAnchors,
+    shortOptionIdx,
+    dt: effDt,
+  });
+  if (grammarFrame.live && !hasBall) grammarFrame.frontWaiterIdxs = frontWaiterIdxs;
+  if (grammarFrame.live) {
+    const shaped = applyGrammarAnchors({
+      frame: grammarFrame,
+      anchors: teamAnchors,
+      agents,
+      state,
+      counterPressActive: myGegenpressActive,
+    });
+    for (let i = 1; i < 11; i += 1) teamAnchors[i] = shaped[i];
   }
 
   // v12.40 relational spatial intelligence: one team-wide reading of carrier / team-mates /
@@ -3877,7 +3926,14 @@ export function updateTeamAgentsTactical(params: {
       // reach in time (a late runner cuts across instead of arriving after the ball has rolled past)
       let meetX = meetBallStep ? lerp(state.ball.destX, state.ball.x, 0.35) : state.ball.destX;
       let meetY = meetBallStep ? lerp(state.ball.destY, state.ball.y, 0.35) : state.ball.destY;
-      if (!runOnto && state.ball.flightProgress < 1 && state.ball.flightType !== 'shot') {
+      // v12.44: a receiver who means to head / volley it first time goes to meet the dropping ball in the air
+      const airPlan = state.teamplay?.plan;
+      const airMeet =
+        airPlan && airPlan.meet && airPlan.isHome === isHome && airPlan.receiverIdx === i ? airPlan.meet : null;
+      if (airMeet) {
+        meetX = airMeet.x;
+        meetY = airMeet.y;
+      } else if (!runOnto && state.ball.flightProgress < 1 && state.ball.flightType !== 'shot') {
         const runSpeed = baseMax * purBoost;
         const pNow = state.ball.flightProgress;
         for (let k = 1; k <= 8; k += 1) {
@@ -4601,6 +4657,8 @@ export function updateTeamAgentsTactical(params: {
           state.stats.relationalRoleTicksById[relSlot.role] += 1;
         }
       }
+      // v12.44 counter identity: the waiting forwards stay on the halfway line for the outlet
+      if (grammarFrame.live) targetX = holdFrontWaiterTarget(grammarFrame, i, targetX);
       agent.offBallIntent = intent;
       state.stats.offBallIntentTicksById[intent] += 1;
     }
@@ -4623,6 +4681,29 @@ export function updateTeamAgentsTactical(params: {
       }
       if (minOppD > 0.085 && Math.hypot(agent.vx, agent.vy) < 0.045) {
         agent.callForBallTimer = 0.60;
+      }
+    }
+
+    // v12.44 grammar on the support target: rest defence, flank rotation, isolation, 3v2, vacant lane,
+    // staggered diagonal angles (ball-zone spacing and the offside hold still apply after it)
+    if (hasBall && grammarFrame.live && i !== 0 && (!carrier || i !== carrier.slotIndex)) {
+      const gr = applyGrammarToSupportTarget({
+        frame: grammarFrame,
+        state,
+        agents,
+        agent,
+        idx: i,
+        targetX,
+        targetY,
+        sprintDemand,
+        intent,
+      });
+      targetX = gr.x;
+      targetY = gr.y;
+      sprintDemand = gr.sprintDemand;
+      if (gr.intent !== intent) {
+        intent = gr.intent;
+        agent.offBallIntent = intent;
       }
     }
 

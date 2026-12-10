@@ -144,20 +144,20 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(19);
     expect(PITCH_SPRITE_STRIP_W).toBe(64 * PITCH_SPRITE_FRAME_COUNT);
-    expect(PITCH_SPRITE_STRIP_W).toBe(13824);
+    expect(PITCH_SPRITE_STRIP_W).toBe(17664);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
   });
 
   it('2. 25 actions / 186 frames with 8 unique 8-frame skill bodies mapped 1:1 to the 8 skill moves', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(30); // v12.42: +dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(216);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
     let next = 0;
     for (const action of PITCH_SPRITE_ACTIONS) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(spec.startFrame).toBe(next);
       next += spec.frameCount;
     }
-    expect(next).toBe(216);
+    expect(next).toBe(276);
 
     expect(PITCH_SKILL_BODY_ACTIONS).toHaveLength(8);
     for (const action of PITCH_SKILL_BODY_ACTIONS) {
@@ -318,7 +318,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     const runnerRecs = new Set(
       Array.from({ length: PITCH_SPRITE_FRAME_COUNT }, (_, f) => small.byCanvas.get(runner.frameSource!(f, 0)!.canvas)!),
     );
-    expect(runnerRecs.size).toBe(30);
+    expect(runnerRecs.size).toBe(39);
     expect([...runnerRecs].reduce((n, r) => n + r.puts, 0)).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect([...runnerRecs].reduce((n, r) => n + r.fills, 0)).toBe(0);
     const jogStart = PITCH_SPRITE_ACTION_SPECS.jog.startFrame + 2;

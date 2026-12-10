@@ -20,6 +20,11 @@ import type {
 } from './pitchSimTypes';
 import { advanceLocomotionAnimPhase } from './pitchSimTypes';
 import {
+  applyGrammarGearToDoctrine,
+  readTeamGear,
+  updateTacticalGrammarGears,
+} from './pitchTacticalGrammar';
+import {
   applyGameStateUrgencyToDoctrine,
   buildBaseFormationCoords,
   buildTeamAgentProfiles,
@@ -124,6 +129,14 @@ import {
 } from './pitchOffsideEngine';
 import type { PitchOffsideCall } from './pitchOffsideEngine';
 import { createEmptyRelationalRoleRecord } from './pitchRelationalSpatialAi';
+import {
+  executeFirstTimeTouch,
+  noteTrappedReception,
+  preScanFirstTimeAction,
+  stepDirectorSignatureTeamplay,
+  stepFinishSignature,
+  stepTeamplayTimers,
+} from './pitchTeamplayCombo';
 import {
   computeCarrierDecisionDelay,
   executeCarrierUtilityDecision,
@@ -426,25 +439,31 @@ function refreshLiveUrgencyDoctrines(state: PitchSimState) {
   const homeBallDepth = state.ball.x;
   const awayBallDepth = 1 - state.ball.x;
 
-  state.homeDoctrine = applyGameStateUrgencyToDoctrine(
-    state.baseHomeDoctrine,
-    computeGameStateUrgency({
-      minute: curMin,
-      scoreDiff: homeEffDiff,
-      isKnockoutDecider: state.isKnockoutDecider,
-      ballDepth: homeBallDepth,
-      allOutMentality: state.baseHomeDoctrine.tempoMode === 'all_out',
-    }),
+  state.homeDoctrine = applyGrammarGearToDoctrine(
+    applyGameStateUrgencyToDoctrine(
+      state.baseHomeDoctrine,
+      computeGameStateUrgency({
+        minute: curMin,
+        scoreDiff: homeEffDiff,
+        isKnockoutDecider: state.isKnockoutDecider,
+        ballDepth: homeBallDepth,
+        allOutMentality: state.baseHomeDoctrine.tempoMode === 'all_out',
+      }),
+    ),
+    readTeamGear(state, true),
   );
-  state.awayDoctrine = applyGameStateUrgencyToDoctrine(
-    state.baseAwayDoctrine,
-    computeGameStateUrgency({
-      minute: curMin,
-      scoreDiff: awayEffDiff,
-      isKnockoutDecider: state.isKnockoutDecider,
-      ballDepth: awayBallDepth,
-      allOutMentality: state.baseAwayDoctrine.tempoMode === 'all_out',
-    }),
+  state.awayDoctrine = applyGrammarGearToDoctrine(
+    applyGameStateUrgencyToDoctrine(
+      state.baseAwayDoctrine,
+      computeGameStateUrgency({
+        minute: curMin,
+        scoreDiff: awayEffDiff,
+        isKnockoutDecider: state.isKnockoutDecider,
+        ballDepth: awayBallDepth,
+        allOutMentality: state.baseAwayDoctrine.tempoMode === 'all_out',
+      }),
+    ),
+    readTeamGear(state, false),
   );
 }
 
@@ -6184,6 +6203,24 @@ function stepLiveAntiStall(state: PitchSimState, dt: number): void {
 // ============================================================================
 
 /** Runs the offside watch; true when the flag went up this tick (play stopped). */
+/**
+ * v12.44 reception: a planned first-time touch is played straight off the arriving ball (no trap);
+ * anything else is a normal reception with its decision delay.
+ */
+function resolveReceptionWithFirstTime(
+  state: PitchSimState,
+  newTeam: boolean,
+  prevTeam: boolean,
+  receiver: PlayerAgentState | undefined,
+  passerSlot?: number,
+): void {
+  if (executeFirstTimeTouch({ state, receiver, newTeam, prevTeam, passerSlot, recordLiveShot: recordLiveShotEvent })) {
+    return;
+  }
+  noteTrappedReception(state);
+  computeCarrierDecisionDelay(state, newTeam, prevTeam, receiver, passerSlot);
+}
+
 function applyOffsideWatch(state: PitchSimState): boolean {
   if (state.varReview) return false;
   const call = stepOffsideWatch(state);
@@ -6473,13 +6510,18 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   }
 
   // Step Ball Physics (micro-substepped 2.5D Magnus + gravity + bounce + rondo cadence)
-  stepBallPhysics(state, effDt, computeCarrierDecisionDelay);
+  stepBallPhysics(state, effDt, resolveReceptionWithFirstTime);
 
   // v12.42 Law 11: the first touch after a pass by a player who stood offside when it was played
   if (applyOffsideWatch(state)) {
     updateLiveMetrics(state, effDt, false);
     return;
   }
+
+  // v12.44 the receiver of a pass in flight reads his first touch (one-touch / dummy / flick / finish)
+  stepTeamplayTimers(state, effDt);
+  preScanFirstTimeAction(state, recordLiveShotEvent);
+  stepDirectorSignatureTeamplay(state);
 
   // v12.32 open-play restarts: a ball that really crossed a line -> throw-in / goal kick / corner
   if (!state.director) {
@@ -6762,6 +6804,9 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     (state.targetHomePossession / 100) * 0.52 + shotShare * 0.24 + xgShare * 0.24;
   const territorialShiftX = (territorialHome - 0.5) * 0.24;
 
+  // v12.44 a balanced side shifts gear against the opponent's defensive height (high press / low block)
+  if (updateTacticalGrammarGears(state, effDt)) refreshLiveUrgencyDoctrines(state);
+
   updateTeamAgentsTactical({
     state,
     isHome: true,
@@ -6774,6 +6819,9 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     effDt,
     territorialShiftX,
   });
+
+  // v12.44 a box finish struck just now: dink over an advancing keeper / far-post slide (pose only)
+  stepFinishSignature(state);
 
   // v12.37 long goal kick: target man and centre-back meet the ball in the air
   stepLongKickAerialDuel(state, effDt);
