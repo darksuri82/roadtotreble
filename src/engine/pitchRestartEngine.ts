@@ -9,6 +9,7 @@ import type {
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
 import { PITCH_ANIM_TIMER_RATES } from './pitchSimTypes';
+import { getBuildupStats, resolveGoalKickCbSplit } from './pitchBuildupIntelligence';
 import {
   applyAgentSteering,
   atkX,
@@ -211,11 +212,23 @@ function goalKickStageSpot(state: PitchSimState, r: PitchRestartState, idx: numb
     return { x: atkX(r.teamIsHome, depth), y: clamp(baseY, 0.08, 0.92) };
   }
   // Short build-up: centre-backs split to the sides of the box, full-backs wide, the holder shows
+  // (v12.46 2019 law: both centre-backs take it inside the box, split wider when they press it)
   const k = r.offerIdxs.indexOf(idx);
   const side = baseY < 0.5 ? -1 : 1;
-  if (k <= 1) return { x: atkX(r.teamIsHome, 0.1), y: 0.5 + (k === 0 ? -0.21 : 0.21) };
+  if (k <= 1) {
+    const split = resolveGoalKickCbSplit(countGoalKickPressers(state, r.teamIsHome));
+    return { x: atkX(r.teamIsHome, split.depth), y: 0.5 + (k === 0 ? -split.halfWidth : split.halfWidth) };
+  }
   if (k === 2) return { x: atkX(r.teamIsHome, 0.215), y: clamp(0.5 + (r.spotY < 0.5 ? 0.04 : -0.04), 0.4, 0.6) };
   return { x: atkX(r.teamIsHome, 0.17), y: 0.5 + side * 0.4 };
+}
+
+/** v12.46 their men inside the kicking side's defensive third (pressing the short goal kick). */
+function countGoalKickPressers(state: PitchSimState, teamIsHome: boolean): number {
+  const opps = teamOf(state, !teamIsHome);
+  let n = 0;
+  for (let i = 1; i < opps.length; i += 1) if (getAttackDepth(teamIsHome, opps[i].x) <= 0.34) n += 1;
+  return n;
 }
 
 function lerp01(a: number, b: number, t: number): number {
@@ -322,6 +335,7 @@ function planGoalKick(state: PitchSimState, r: PitchRestartState): void {
   r.walkDuration = GOAL_KICK_SHORT_WALK_SEC;
   r.readyDuration = RESTART_READY_SEC.goal_kick_short;
   state.stats.goalKicksShort += 1;
+  if (cbs.length >= 2) getBuildupStats(state, r.teamIsHome).goalKickInBoxSplits += 1;
 }
 /** Overhead throw arc peak height band. */
 export const THROW_IN_ARC_MIN_Z = 0.22;

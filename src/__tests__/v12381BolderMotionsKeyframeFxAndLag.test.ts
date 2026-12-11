@@ -349,22 +349,24 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(youthPortraitSrc).toContain('resolveYouthRigBust(');
   });
 
-  it('10. release v12.38.1 stays in the notes eight under v12.45.0 (its tab rolled off); the popup opens on the newest and keeps the latest five tabs', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.45.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.45.0');
+  it('10. release v12.38.1 stays in the notes nine under v12.46.0 (its tab rolled off); the popup opens on the newest and keeps the latest five tabs', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.46.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.46.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.44.0');
-    expect(PATCH_NOTES[2].version).toBe('v12.43.0');
-    expect(PATCH_NOTES[3].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[4].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[5].version).toBe('v12.41.0');
-    expect(PATCH_NOTES[6].version).toBe('v12.40.0');
-    expect(PATCH_NOTES[7].version).toBe('v12.39.0');
-    expect(PATCH_NOTES[8].version).toBe('v12.38.1');
+    expect(PATCH_NOTES[1].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[3].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[5].version).toBe('v12.42.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[7].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[8].version).toBe('v12.39.0');
+    expect(PATCH_NOTES[9].version).toBe('v12.38.1');
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.42.0 ~ v12.45.0');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12450')");
-    expect(whatsNewSrc).toContain("activeTab === 'v12420'");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.42.1 ~ v12.46.0');
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12460')");
+    expect(whatsNewSrc).toContain("activeTab === 'v12421'");
+    expect(whatsNewSrc).not.toContain("activeTab === 'v12420'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12410'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12400'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12390'");

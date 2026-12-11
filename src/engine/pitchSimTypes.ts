@@ -14,6 +14,9 @@ import type { Player, PlayerAttributes, PlaystyleId, SubPosition } from '../type
 import type { PlayerHeightTier } from '../types/appearance';
 import type { BalancedGear, TeamGrammarState } from './pitchTacticalGrammar';
 import type { TeamplayState, TeamplayStats } from './pitchTeamplayCombo';
+import type { BuildupIntelStats, BuildupSideState } from './pitchBuildupIntelligence';
+import type { PressEscapeSideState, PressEscapeStats } from './pitchPressEscapeEngine';
+import type { PressingSideState, PressingSystemStats } from './pitchPressingSystems';
 import type {
   FocalPointMode,
   PlayerRoleId,
@@ -711,8 +714,48 @@ export interface PlayerAgentState {
   animPhase: number;
   /** v12.40: relational role this agent is playing this tick (null = own anchor / pattern). */
   relationalRole?: RelationalRoleId | null;
+  /**
+   * v12.46 tactical-mastery job this tick (build-up unit, press-escape principle, pressing system);
+   * null = his ordinary anchor / support spot. Read by telemetry and tests, never by the renderer.
+   */
+  masteryRole?: TacticalMasteryRoleId | null;
+  /**
+   * v12.46 half-turn open body: seconds left of a reception he has already opened his hips for
+   * (he scanned over his shoulder and takes the ball facing forward instead of with his back to it).
+   */
+  openBodyTimer?: number;
   profile: PlayerAgentProfile;
 }
+
+/**
+ * v12.46 tactical-mastery jobs. Build-up: back unit (+1 over their first line), the man released between
+ * the lines, the Stones-style centre-back stepping into midfield, the keeper's triangle, the dropping 9.
+ * Press escape (the six principles): channel link, follow-the-press pocket, skip-to-third drop / follow,
+ * jumped-midfielder gap call, 45-degree support. Pressing: man marker, spare sweeper, delay press, block
+ * recovery, centre-forward compass, block sync, trigger bite, chain cover.
+ */
+export const TACTICAL_MASTERY_ROLE_IDS = [
+  'back_unit',
+  'released_between_lines',
+  'stones_step',
+  'gk_triangle',
+  'drop_nine',
+  'channel_link',
+  'follow_press_pocket',
+  'skip_drop',
+  'skip_follow',
+  'gap_call',
+  'diag45_support',
+  'man_mark',
+  'sweeper',
+  'delay_press',
+  'block_recover',
+  'cf_compass',
+  'block_sync',
+  'trigger_bite',
+  'chain_cover',
+] as const;
+export type TacticalMasteryRoleId = (typeof TACTICAL_MASTERY_ROLE_IDS)[number];
 
 export interface BallTrailPoint {
   x: number;
@@ -1299,6 +1342,15 @@ export interface PitchSimState {
   grammarAway?: TeamGrammarState;
   /** v12.44 first-time team play (receiver pre-scan plan, one-touch chain, Director signature) */
   teamplay?: TeamplayState;
+  /** v12.46 build-up intelligence (+1 unit, press bait, short-to-long) per side */
+  buildupHome?: BuildupSideState;
+  buildupAway?: BuildupSideState;
+  /** v12.46 press-escape reading (opponent shape memory, six principles, pending escape) per side */
+  pressEscapeHome?: PressEscapeSideState;
+  pressEscapeAway?: PressEscapeSideState;
+  /** v12.46 pressing system (man-to-man / zonal block) per side */
+  pressingHome?: PressingSideState;
+  pressingAway?: PressingSideState;
   /** Telemetry counters for verification & testing */
   stats: {
     passesAttempted: number;
@@ -1442,6 +1494,11 @@ export interface PitchSimState {
     bodyDeflections?: number;
     /** v12.45 first touches that turned the receiver toward the attack. */
     firstTouchTurns?: number;
+    /** v12.46 receptions with a man on the back: turned away from him / killed and played back. */
+    receiveBehindTurns?: number;
+    receiveBehindKills?: number;
+    /** v12.46 elite 1v1: the stalking beat before the take-on (slow approach, then the burst / trick). */
+    stalk1v1Beats?: number;
     /** v12.45 keeper: loose balls taken in hand at his feet, punches, 1v1 spreads. */
     gkLooseClaims?: number;
     gkPunches?: number;
@@ -1477,5 +1534,12 @@ export interface PitchSimState {
     /** v12.44 first-time team play per side */
     teamplayHome?: TeamplayStats;
     teamplayAway?: TeamplayStats;
+    /** v12.46 build-up / press-escape / pressing-system telemetry per side */
+    buildupHome?: BuildupIntelStats;
+    buildupAway?: BuildupIntelStats;
+    pressEscapeHome?: PressEscapeStats;
+    pressEscapeAway?: PressEscapeStats;
+    pressingHome?: PressingSystemStats;
+    pressingAway?: PressingSystemStats;
   };
 }
