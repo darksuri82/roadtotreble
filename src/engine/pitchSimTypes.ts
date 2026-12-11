@@ -283,6 +283,21 @@ export const PITCH_SPRITE_ACTIONS = [
   'pass_sliding_save',
   'shot_scissors_volley',
   'shot_diving_header',
+  // v12.47 fouls (victim fall / stumble, the fouler's late lunge)
+  'foul_trip_fall',
+  'foul_stumble_hold',
+  'foul_late_challenge',
+  // v12.47 keeper ball in hands and distribution
+  'gk_hold_scan',
+  'gk_overarm_throw',
+  'gk_side_volley_drop',
+  'gk_drop_to_feet',
+  // v12.47 set-piece routines
+  'set_piece_screen_block',
+  'near_post_flick_header',
+  'long_throw_in',
+  'wall_jump_block',
+  'set_piece_signal_double',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -646,6 +661,51 @@ export interface PitchBroadcastBanner {
 }
 
 /** v12.35 card shown over the booked player's head (synced with the timeline card event). */
+/**
+ * v12.47 where the foul happened, held for a breath after the whistle: a crimson ring on the contact
+ * spot, the fouled player's ring and the fouler's ring (the camera frames it while play is held).
+ */
+export interface PitchFoulSpotHighlight {
+  x: number;
+  y: number;
+  victimIsHome: boolean;
+  victimIdx: number;
+  foulerIdx: number;
+  style: PitchFoulStyle;
+  ttl: number;
+  maxTtl: number;
+}
+
+/** v12.47 a tackle from the side / behind (trip) or a push / hold in a contest (stagger). */
+export type PitchFoulStyle = 'tackle' | 'push';
+
+/** v12.47 near-post flick-on of a corner / long throw. */
+export interface PitchSetPieceFlick {
+  teamIsHome: boolean;
+  flickerIdx: number;
+  farIdx: number;
+  ttl: number;
+  source: 'corner' | 'long_throw';
+}
+
+/** v12.47 a keeper with the ball in his hands: how he gets it out (pace, safety, length). */
+export type PitchKeeperDistributionMode = 'fast_counter' | 'calm_buildup' | 'slow_safe_punt';
+export type PitchKeeperDistributionStyle = 'overarm_throw' | 'side_volley' | 'throw_roll' | 'drop_to_feet' | 'punt';
+
+export interface PitchKeeperDistribution {
+  teamIsHome: boolean;
+  mode: PitchKeeperDistributionMode;
+  /** how long he holds it (scan) before the release */
+  holdSec: number;
+  timer: number;
+  /** where he walks with it (inside his box) */
+  spotX: number;
+  spotY: number;
+  /** drop_to_feet: the ball is down, the short pass follows when this runs out */
+  dropTimer: number | null;
+  dropTargetIdx: number | null;
+}
+
 export interface PitchCardFlash {
   isHome: boolean;
   idx: number;
@@ -953,6 +1013,8 @@ export interface DirectorCueState {
   cornerTrain?: { idx: number; x: number; y: number }[];
   /** v12.42 corner: 1 in-swinger, -1 out-swinger (seeded from the cue key) */
   cornerSwing?: 1 | -1;
+  /** v12.47 corner routine shown by the Director's corner (presentation only) */
+  cornerRoutine?: PitchCornerRoutineId;
   /** Intermediate step inside multi-touch routes (0 = initial, 1 = pass sent, 2 = scramble/drive, 3 = second-chance finish) */
   routeSubStep: number;
   reboundTriggered: boolean;
@@ -1005,7 +1067,7 @@ export interface DirectorCueState {
 }
 
 /** v12.37 goal kick: short build-up from the back, or a long kick onto the target man. */
-export type PitchGoalKickMode = 'short_buildup' | 'long_kick';
+export type PitchGoalKickMode = 'short_buildup' | 'medium_wide_clip' | 'long_kick';
 
 /** v12.32 open-play restart (isolated from the Director): throw-in / goal kick / corner;
  * v12.33 adds the open-play free kick taken on the exact foul spot. */
@@ -1036,6 +1098,8 @@ export interface PitchRestartState {
   goalKickMode?: PitchGoalKickMode;
   goalKickTargetIdx?: number;
   goalKickMarkerIdx?: number;
+  /** v12.47 the target man a short / clipped goal kick falls back to when every short lane is cut */
+  goalKickLongIdx?: number;
   /** v12.39 corner: whipped into the four box zones (75-80%) or played short */
   cornerDelivery?: 'cross' | 'short';
   /** v12.39 corner: 1 in-swinger (bends toward goal), -1 out-swinger (bends away) */
@@ -1062,10 +1126,49 @@ export interface PitchRestartState {
   deliveryArcZ?: number;
   /** v12.42 the taker's arm signal / the keeper's wall gesture has been given */
   signalled?: boolean;
+  /** v12.47 corner routine and the defending scheme / keeper depth / screeners / near-post flicker */
+  cornerRoutine?: PitchCornerRoutineId;
+  cornerDefScheme?: PitchCornerDefScheme;
+  cornerKeeperDepth?: number;
+  cornerScreenIdxs?: number[];
+  cornerFlickIdx?: number;
+  /** v12.47 free-kick routine and the attackers screening the keeper's sightline */
+  fkRoutine?: PitchFreeKickRoutineId;
+  fkScreenIdxs?: number[];
+  /** v12.47 throw-in routine (long throw at the near post / three short options) */
+  throwRoutine?: PitchThrowInRoutineId;
+  /** v12.47 the taker already waited one beat for a receiver to check in */
+  checkInWaited?: boolean;
+  /** v12.47 corner: a second forward left upfield for the counter (counter side / chasing) */
+  cornerExtraOutletIdx?: number | null;
+  /** v12.47 free kick: the man beside the ball for a lay-off / two-stage routine, and where he stands */
+  fkLayoffIdx?: number;
+  fkLayoffSpot?: { x: number; y: number };
 }
 
 /** v12.39 free-kick routine by position on the pitch. */
 export type PitchFreeKickTier = 'direct' | 'cross' | 'buildup';
+
+/** v12.47 corner routines (pitchSetPieceTactics). */
+export type PitchCornerRoutineId =
+  | 'inswing_six_yard_crowd'
+  | 'near_post_flick_far_post'
+  | 'screen_decoy_target_free'
+  | 'short_corner_2v1_angle'
+  | 'edge_box_volley'
+  | 'quick_corner_surprise';
+/** v12.47 how the defending side marks a corner. */
+export type PitchCornerDefScheme = 'zonal' | 'man_to_man' | 'hybrid';
+/** v12.47 free-kick routines. */
+export type PitchFreeKickRoutineId =
+  | 'direct_shot'
+  | 'chip_over_wall'
+  | 'short_layoff'
+  | 'two_stage'
+  | 'far_post_overload'
+  | 'buildup_outlet';
+/** v12.47 throw-in routines. */
+export type PitchThrowInRoutineId = 'long_throw' | 'normal';
 
 /** v12.37 kick-off: both teams staged in their own halves, the taker must play a clean first pass. */
 export interface PitchKickoffPending {
@@ -1283,6 +1386,12 @@ export interface PitchSimState {
   broadcastBanner: PitchBroadcastBanner | null;
   /** v12.35 card raised over a booked player's head */
   cardFlash: PitchCardFlash | null;
+  /** v12.47 foul spot / fouled / fouler rings held for a breath after the whistle */
+  foulSpotHighlight?: PitchFoulSpotHighlight | null;
+  /** v12.47 a set-piece flick-on in flight: the near-post man glances it on to the far-post runner */
+  setPieceFlick?: PitchSetPieceFlick | null;
+  /** v12.47 the keeper's distribution with the ball in his hands (hold -> throw / volley / punt / drop) */
+  keeperDistribution?: PitchKeeperDistribution | null;
   /** v12.35 whistle beat: live play is frozen for this many seconds (foul / card / PK / corner / FK) */
   whistlePauseTimer: number;
   /** v12.35 an open-play shot in flight whose result (save / block / woodwork / wide) is still open */
@@ -1424,6 +1533,24 @@ export interface PitchSimState {
     contestedDuelReceiverWins: number;
     duelSparkTicks: number;
     openPlayFreeKicks: number;
+    /** v12.47 telemetry: foul motions, keeper catches / distribution modes, set-piece routines */
+    foulMotions?: number;
+    gkOpenPlayCatches?: number;
+    gkDirectorCatches?: number;
+    gkDistFastCounter?: number;
+    gkDistCalmBuildup?: number;
+    gkDistSlowPunt?: number;
+    goalKicksClip?: number;
+    goalKickLaneSwaps?: number;
+    restartLaneSwaps?: number;
+    restartCheckInWaits?: number;
+    cornerFlickOns?: number;
+    longThrowFlickOns?: number;
+    fkScreens?: number;
+    longThrowIns?: number;
+    cornerRoutines?: Record<string, number>;
+    cornerDefShapes?: Record<string, number>;
+    fkRoutines?: Record<string, number>;
     /** v12.39 corners whipped into the box / played short, direct free kicks struck at goal */
     cornerCrosses: number;
     cornerShorts: number;

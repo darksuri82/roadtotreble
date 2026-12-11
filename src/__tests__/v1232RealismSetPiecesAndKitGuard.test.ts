@@ -301,7 +301,7 @@ describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
 
   it('6. throw_in is a 6-frame grounded strip and the sheet holds 186 frames', () => {
     // v12.38.0: 146 -> 186 frames (+5 dedicated 8f skill bodies)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions)
     const frames = PITCH_SPRITE_FRAMES.filter((f) => f.action === 'throw_in');
     expect(frames.length).toBe(6);
     const appearance = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
@@ -447,7 +447,8 @@ describe('v12.32.0 contact realism and restarts', () => {
     expect(r.kind).toBe('throw_in');
     expect(r.teamIsHome).toBe(false);
     expect(r.quick).toBe(false);
-    expect(r.offerIdxs.length).toBe(2);
+    // v12.47: three options (down the line, inside, the safe one) each only played into a lane nobody cuts
+    expect(r.offerIdxs.length).toBe(3);
     expect(r.walkDuration).toBeGreaterThanOrEqual(0.55);
     expect(r.walkDuration).toBeLessThanOrEqual(0.85);
     expect(sim.stats.throwIns).toBe(1);

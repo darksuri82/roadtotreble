@@ -354,8 +354,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74); // v12.45: +35 motion-library actions (keeper, traps, pace gaits, turns, skills, strikes)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(86); // v12.47: +12 foul / keeper distribution / set-piece actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions)
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -393,6 +393,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
     for (const hairStyle of ['short_neat', 'afro', 'long_flow'] as const) {
       for (const f of PITCH_SPRITE_FRAMES) {
         if (lying.has(f.action)) continue;
+        // v12.47: the tripped man lies on the grass from frame 3
+        if (f.action === 'foul_trip_fall' && f.localFrame >= 3) continue;
         const top = (tier: 'S' | 'M' | 'L') =>
           computePixelGridBounds(
             bake(f.frameIndex, makePlayerAppearance(tier, 2, hairStyle, 'blonde', 'normal')),
@@ -857,15 +859,17 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.46.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.46.0');
+  it('18. v12.34.0 stays in the notes (v12.47.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.47.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.46.0', 'v12.45.0', 'v12.44.0', 'v12.43.0', 'v12.42.1']) {
+    for (const v of ['v12.47.0', 'v12.46.0', 'v12.45.0', 'v12.44.0', 'v12.43.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.47.0: the v12.42.1 tab rolled off
+    expect(whatsNewSrc).not.toContain('v12.42.1');
     // v12.46.0: the v12.42.0 tab rolled off
     expect(whatsNewSrc).not.toContain('v12.42.0');
     // v12.45.0: the v12.41.0 tab rolled off

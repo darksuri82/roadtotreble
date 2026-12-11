@@ -315,8 +315,8 @@ describe('v12.30.0 Anti-Surge, Smooth Motion, Hero Athletic 48x56 & Real-Name Ro
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
-    expect(PITCH_SPRITE_STRIP_W).toBe(37760);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions)
+    expect(PITCH_SPRITE_STRIP_W).toBe(43264); // v12.47: 676 frames x 64
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     expect(computeHexLuminance('#ffffff')).toBeGreaterThan(0.8);

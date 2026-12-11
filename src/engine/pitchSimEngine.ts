@@ -32,6 +32,7 @@ import {
   computeAgentLiveStamina,
   computeDynamicFormationTarget,
   computeGameStateUrgency,
+  resolveAgentFootballIq,
   resolveCounterPressWindowSec,
   resolveTransitionWindowSec,
 } from './pitchTacticalParams';
@@ -39,8 +40,11 @@ import {
   isKickoffHoldActive,
   applyAgentSteering,
   applyContactLunge,
+  applyFoulContactMotions,
+  resolveFoulStyle,
   atkX,
   BLOCK_LUNGE_SPEED,
+  catchBallInKeeperHands,
   clamp,
   CONTACT_LUNGE_WINDOW_SEC,
   createEmptyOffBallIntentRecord,
@@ -111,6 +115,9 @@ import {
   resolveCornerArcSpot,
   resolveCornerKickerStart,
   resolveCornerKickPoint,
+  GOAL_KICK_CLIP_FLIGHT_SEC,
+  THROW_IN_ARC_MIN_Z,
+  THROW_IN_ARC_MAX_Z,
 } from './pitchRestartEngine';
 import type { OpenPlayRestartHooks } from './pitchRestartEngine';
 import {
@@ -134,7 +141,8 @@ import {
 } from './pitchOffsideEngine';
 import type { PitchOffsideCall } from './pitchOffsideEngine';
 import { createEmptyRelationalRoleRecord } from './pitchRelationalSpatialAi';
-import { GK_LOOSE_CLEAR_OPP_DIST } from './pitchGoalkeeperEngine';
+import { GK_LOOSE_CLEAR_OPP_DIST, stepKeeperDistributionDecision } from './pitchGoalkeeperEngine';
+import { planCornerTacticalRoutine } from './pitchSetPieceTactics';
 import { observePressEscape, updateOpponentShapeMemory } from './pitchPressEscapeEngine';
 import { observeBuildup } from './pitchBuildupIntelligence';
 import { observePressingSystems } from './pitchPressingSystems';
@@ -148,6 +156,9 @@ import {
 } from './pitchTeamplayCombo';
 import {
   computeCarrierDecisionDelay,
+  evaluatePassLaneSafety as evaluateRestartLaneSafety,
+  evaluatePassPathInterception,
+  evaluateSpotClearance,
   executeCarrierUtilityDecision,
   launchOpenPlayShotOnGoal,
   MIN_BOX_FINISH_SHOT_DEPTH,
@@ -860,6 +871,9 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     freeKickCooldown: 0,
     broadcastBanner: null,
     cardFlash: null,
+    foulSpotHighlight: null,
+    setPieceFlick: null,
+    keeperDistribution: null,
     whistlePauseTimer: 0,
     openPlayShot: null,
     kickoffPending: null,
@@ -1120,6 +1134,8 @@ export function stageKickoffFormation(state: PitchSimState, kickoffIsHome: boole
   state.laPausaActive = false;
   state.openPlayShot = null;
   state.longKickDuel = null;
+  state.setPieceFlick = null;
+  state.keeperDistribution = null;
   state.antiStallWake = null;
   state.liveLooseStallTimer = 0;
   state.globalStallTimer = 0;
@@ -1400,11 +1416,98 @@ export const DIRECT_FREE_KICK_SHOT_XG = 0.06;
  * honest open-play shot (it never changes the confirmed score - only Director cues score).
  */
 const OPEN_PLAY_RESTART_HOOKS: OpenPlayRestartHooks = {
-  directFreeKickShot: (state, taker, isHome) => {
-    launchOpenPlayShotOnGoal(state, taker, isHome, 'finesse_curler', recordLiveShotEvent, DIRECT_FREE_KICK_SHOT_XG);
+  directFreeKickShot: (state, taker, isHome, style) => {
+    // v12.47 a chip over the wall is the chip_lob strike (same honest shot, it never changes the score)
+    launchOpenPlayShotOnGoal(
+      state,
+      taker,
+      isHome,
+      style === 'chip' ? 'chip_lob' : 'finesse_curler',
+      recordLiveShotEvent,
+      DIRECT_FREE_KICK_SHOT_XG,
+    );
     return true;
   },
+  // v12.47 a restart pass is read with the same lane / interception / arrival reads as open play
+  laneEvaluator: (state, from, receiver, teamIsHome, lofted) => {
+    const defenders = teamIsHome ? state.awayAgents : state.homeAgents;
+    const defDoctrine = teamIsHome ? state.awayDoctrine : state.homeDoctrine;
+    const r = state.restart;
+    const to = { x: receiver.x, y: receiver.y };
+    const dist = Math.hypot(to.x - from.x, to.y - from.y);
+    const throwIn = r?.kind === 'throw_in';
+    const path = evaluatePassPathInterception({
+      fromX: from.x,
+      fromY: from.y,
+      toX: to.x,
+      toY: to.y,
+      flightType: lofted ? 'long_switch' : 'ground_pass',
+      speedOverride: lofted ? dist / GOAL_KICK_CLIP_FLIGHT_SEC : throwIn ? 0.3 : r?.kind === 'goal_kick' ? 0.36 : 0.38,
+      maxArcZ: lofted ? 0.35 : throwIn ? (THROW_IN_ARC_MIN_Z + THROW_IN_ARC_MAX_Z) * 0.5 : undefined,
+      defenders,
+      receiver,
+    });
+    return {
+      laneSafety: evaluateRestartLaneSafety(from, to, defenders, defDoctrine, lofted),
+      cutU: path.cutU,
+      arrivalClearance: evaluateSpotClearance(to, defenders),
+    };
+  },
 };
+
+/** v12.47 the flick-on: the near-post man meets the dropping ball within this reach (head height). */
+export const SET_PIECE_FLICK_REACH = 0.034;
+export const SET_PIECE_FLICK_SPEED = 0.34;
+export const SET_PIECE_FLICK_ARC_Z = 0.2;
+
+/**
+ * v12.47 near-post flick-on of a corner / long throw: as the ball drops at the near post (last part of
+ * the flight, head height) the near-post man glances it on toward the far-post runner. A real touch
+ * (recordBallTouch through launchBallFlight), so offside is judged on the flick as Law 11 asks.
+ */
+function stepSetPieceFlickOn(state: PitchSimState, dt: number): void {
+  const fl = state.setPieceFlick;
+  if (!fl) return;
+  fl.ttl -= dt;
+  const ball = state.ball;
+  if (fl.ttl <= 0 || state.director || state.restart || ball.ownerIdx !== null || state.activeDuel) {
+    if (fl.ttl <= 0 || state.director || state.restart || ball.ownerIdx !== null) state.setPieceFlick = null;
+    return;
+  }
+  const team = fl.teamIsHome ? state.homeAgents : state.awayAgents;
+  const flicker = team[fl.flickerIdx];
+  const far = team[fl.farIdx];
+  const flying =
+    ball.flightProgress < 1 && ball.passTargetTeamIsHome === fl.teamIsHome && ball.passTargetIdx === fl.flickerIdx;
+  if (!flicker || !far || !flying) {
+    if (ball.flightProgress >= 1) state.setPieceFlick = null;
+    return;
+  }
+  if (ball.flightProgress < 0.86 || ball.vz > 0 || ball.z < 0.06 || ball.z > 0.36) return;
+  if (Math.hypot(flicker.x - ball.x, flicker.y - ball.y) > SET_PIECE_FLICK_REACH) return;
+  state.setPieceFlick = null;
+  const goalX = fl.teamIsHome ? 1 : 0;
+  const toX = clamp(far.x + (goalX - far.x) * 0.25, 0.04, 0.96);
+  const toY = clamp(far.y, 0.36, 0.64);
+  launchBallFlight({
+    state,
+    flightType: 'cross',
+    fromX: ball.x,
+    fromY: ball.y,
+    toX,
+    toY,
+    targetTeamIsHome: fl.teamIsHome,
+    targetIdx: far.slotIndex,
+    passerIsHome: fl.teamIsHome,
+    passerIdx: flicker.slotIndex,
+    speedOverride: SET_PIECE_FLICK_SPEED,
+    maxArcZ: SET_PIECE_FLICK_ARC_Z,
+  });
+  setAgentPose(flicker, 'near_post_flick_header', 0.4, 'header_shock');
+  flicker.touchCooldown = Math.max(flicker.touchCooldown, 0.3);
+  if (fl.source === 'corner') state.stats.cornerFlickOns = (state.stats.cornerFlickOns ?? 0) + 1;
+  else state.stats.longThrowFlickOns = (state.stats.longThrowFlickOns ?? 0) + 1;
+}
 
 /**
  * Increments live 2D-synchronized match metrics the exact moment a shot/save/goal occurs on the pitch.
@@ -1605,6 +1708,11 @@ function findDirectorKicker(state: PitchSimState, teamIsHome: boolean): PlayerAg
   return best;
 }
 
+/** v12.47 Director saves held in the hands: a shot at him (|y - 0.5| <= 0.035) / a stretch. */
+export const DIRECTOR_GK_FRONTAL_Y_OFFSET = 0.035;
+export const DIRECTOR_GK_CATCH_FRONTAL_SHARE = 0.62;
+export const DIRECTOR_GK_CATCH_STRETCH_SHARE = 0.34;
+
 /** v12.45 a ball running out this fast over a line is stretched for and kept in. */
 export const SLIDING_SAVE_MIN_OUT_SPEED = 0.1;
 
@@ -1637,11 +1745,17 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
     ball.ownerIdx !== null && ball.ownerTeamIsHome !== null
       ? (ball.ownerTeamIsHome ? state.homeAgents : state.awayAgents)[ball.ownerIdx]
       : undefined;
+  // v12.47 a keeper holding it in his hands (or dropping it for the short pass) is no stall
+  const keeperHolding =
+    stallOwner !== undefined &&
+    stallOwner.slotIndex === 0 &&
+    (stallOwner.gkBallInHands === true || state.keeperDistribution?.teamIsHome === stallOwner.isHome);
   const isNearStationary =
-    ballSpeed < 0.04 ||
+    !keeperHolding &&
+    (ballSpeed < 0.04 ||
     (stallOwner !== undefined &&
       Math.hypot(stallOwner.vx, stallOwner.vy) < 0.04 &&
-      Math.hypot(ball.x - stallOwner.x, ball.y - stallOwner.y) <= DRIBBLE_CONTACT_REACH);
+      Math.hypot(ball.x - stallOwner.x, ball.y - stallOwner.y) <= DRIBBLE_CONTACT_REACH));
 
   // 1) Loose ball recovery (ownerIdx === null && flightProgress >= 1): physical first touch within 0.03, zero ghost magnet pass!
   //    v12.45: the nearest ELIGIBLE foot within reach collects a rolling or bouncing ball up to chest
@@ -1991,6 +2105,35 @@ function stageSetPieceFormation(
     }
     dirCue.cornerTrain = train;
     dirCue.cornerSwing = hashUnit(`${dirCue.key}:swing`) < 0.62 ? 1 : -1;
+    // v12.47 the corner routine (presentation only: the Director's delivery and outcome are untouched)
+    const atkDoctrine = isH ? state.homeDoctrine : state.awayDoctrine;
+    const cornerPlan = planCornerTacticalRoutine({
+      tactic: atkDoctrine.tactic,
+      managerTraitId: atkDoctrine.managerTraitId,
+      kickerCro: assister.profile.attrs.cro,
+      kickerIq: resolveAgentFootballIq(assister.profile),
+      bestTargetAer: scorer.profile.attrs.aer,
+      setPieceFocus: atkDoctrine.setPieceFocus,
+      edgeShooterSho: scorer.profile.attrs.sho,
+      roll: hashUnit(`${dirCue.key}:routine`),
+      swingRoll: hashUnit(`${dirCue.key}:routine-swing`),
+      quickRoll: 1,
+    });
+    const dirRoutine = cornerPlan.delivery === 'short' ? 'inswing_six_yard_crowd' : cornerPlan.routine;
+    dirCue.cornerRoutine = dirRoutine;
+    const dirRoutines = (state.stats.cornerRoutines ??= {});
+    dirRoutines[dirRoutine] = (dirRoutines[dirRoutine] ?? 0) + 1;
+    // screeners stand in front of the keeper, arms out
+    let screensLeft = cornerPlan.delivery === 'short' ? 1 : cornerPlan.screens;
+    for (let k = 1; k < 11 && screensLeft > 0; k += 1) {
+      if (k === assister.slotIndex || k === scorer.slotIndex || train.some((t) => t.idx === k)) continue;
+      const a = atkAgents[k];
+      if (getAttackDepth(isH, a.x) < 0.84) continue;
+      const sy = 0.5 + fl * (0.012 + (cornerPlan.screens - screensLeft) * 0.02);
+      placeAgentForSetPiece(a, atkX(isH, 0.946), sy, atkHeading);
+      setAgentPose(a, 'set_piece_screen_block', SET_PIECE_SETUP_SEC.corner_kick, 'none');
+      screensLeft -= 1;
+    }
 
     const boxDefSpots: SimVec2[] = [
       { x: atkX(isH, 0.945), y: 0.44 },
@@ -2938,16 +3081,21 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     actorHasBall &&
     Math.hypot(fouler.x - ball.x, fouler.y - ball.y) <= DIRECTOR_BALL_CONTACT_RADIUS
   ) {
-    setAgentPose(fouler, 'slide_tackle', 0.32, 'duel_spark');
-    setAgentPose(actor, 'duel_clash', 0.4, 'duel_spark');
     // Foul: dead ball where it happened (penalty in the box / free kick on the mark)
     if (dirCue.pattern === 'direct_free_kick') {
       const fkSpot = resolveDirectFreeKickSpot(isH, actor.x, actor.y);
       if (fkSpot) dirCue.setPieceSpot = fkSpot;
     }
-    // The fouled attacker goes down in the challenge; foul ring on the contact point
-    state.impactRing = { x: ball.x, y: ball.y, alpha: 1, color: '#f87171' };
-    setAgentPose(actor, 'duel_clash', 0.6, 'duel_spark');
+    // v12.47 the fouled attacker is tripped / pushed over in the challenge: the late lunge, the fall,
+    // a crimson ring on the contact point and both men ringed while the whistle holds play
+    applyFoulContactMotions(state, {
+      fouler,
+      victim: actor,
+      victimIsHome: isH,
+      style: resolveFoulStyle(state, fouler, dirCue.pattern !== 'penalty_kick'),
+      spotX: ball.x,
+      spotY: ball.y,
+    });
     settleBallOutOfPlay(state);
     beginEarnWhistle(state, dirCue, true);
     return;
@@ -3120,17 +3268,24 @@ function stepCardFoulCut(state: PitchSimState, dt: number): void {
   cf.whistled = true;
   cf.timer = 0;
   cf.fouledIdx = victim.slotIndex;
-  setAgentPose(fouler, 'slide_tackle', 0.45, 'duel_spark');
-  setAgentPose(victim, 'duel_clash', 0.6, 'duel_spark');
   const kx = victim.x - fouler.x;
   const ky = victim.y - fouler.y;
   const kd = Math.max(1e-5, Math.hypot(kx, ky));
   victim.vx = (kx / kd) * 0.06;
   victim.vy = (ky / kd) * 0.06;
-  state.impactRing = { x: victim.x, y: victim.y, alpha: 1, color: '#f87171' };
+  // v12.47 the booking foul is a late challenge that takes the man down (crimson ring on the spot)
+  applyFoulContactMotions(state, {
+    fouler,
+    victim,
+    victimIsHome: !cf.isHome,
+    style: 'tackle',
+    spotX: (victim.x + fouler.x) * 0.5,
+    spotY: (victim.y + fouler.y) * 0.5,
+  });
   state.activeDuel = null;
   state.activeSkillMove = null;
-  showBroadcastBanner(state, 'foul', !cf.isHome, { subtitle: cf.playerName });
+  // v12.47 the foul ribbon names the fouled player, the card ribbon (next) the booked one
+  showBroadcastBanner(state, 'foul', !cf.isHome, { subtitle: victim.profile.name });
 }
 
 /** After the whistle: the card comes out, is held up, then the fouled side takes the free kick. */
@@ -3683,7 +3838,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
     if (!dirCue.setPieceSignalled) {
       dirCue.setPieceSignalled = true;
       if (dirCue.pattern === 'corner_kick' && assister) {
-        setAgentPose(assister, 'call_for_ball', CORNER_SIGNAL_SEC, 'none');
+        const worked = dirCue.cornerRoutine !== undefined && dirCue.cornerRoutine !== 'inswing_six_yard_crowd';
+        setAgentPose(assister, worked ? 'set_piece_signal_double' : 'call_for_ball', CORNER_SIGNAL_SEC, 'none');
       } else if (dirCue.pattern === 'direct_free_kick') {
         setAgentPose(defGk, 'call_for_ball', FREE_KICK_GK_GESTURE_SEC, 'none');
       }
@@ -5341,23 +5497,36 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         state.impactRing = { x: state.ball.x, y: state.ball.y, alpha: 1.0, color: '#38bdf8' };
         noteDirectorBodyContact(state, defGk);
         if (defGk) state.stats.gkContactSaves += 1;
-        const rebToX = atkX(isH, 0.80);
-        const rebToY = dirCue.targetY < 0.5 ? 0.22 : 0.78;
-        launchBallFlight({
-          state,
-          flightType: 'loose',
-          fromX: state.ball.x,
-          fromY: state.ball.y,
-          toX: rebToX,
-          toY: rebToY,
-          targetTeamIsHome: !isH,
-          targetIdx: findClosestAgentIdxToPoint(defAgents, rebToX, rebToY, true),
-          passerIsHome: !isH,
-          passerIdx: 0,
-          speedOverride: 0.30,
-          maxArcZ: 0.35,
-          physicalBounce: true,
-        });
+        // v12.47 a save is held about half the time (a frontal one more often than a stretch): his hands
+        // close on it, he lands / stands with it and distributes once play is back (presentation hash)
+        const frontalSave = Math.abs(dirCue.shotEnd.y - 0.5) <= DIRECTOR_GK_FRONTAL_Y_OFFSET;
+        const catchSave =
+          defGk !== undefined &&
+          dirCue.pattern !== 'penalty_kick' &&
+          hashUnit(`${dirCue.key}:gk_catch`) <
+            (frontalSave ? DIRECTOR_GK_CATCH_FRONTAL_SHARE : DIRECTOR_GK_CATCH_STRETCH_SHARE);
+        if (catchSave && defGk) {
+          catchBallInKeeperHands(state, defGk, !isH, frontalSave ? 'gk_mid_catch' : 'gk_dive', frontalSave ? 0.42 : 0.5);
+          state.possessionIsHome = !isH;
+        } else {
+          const rebToX = atkX(isH, 0.80);
+          const rebToY = dirCue.targetY < 0.5 ? 0.22 : 0.78;
+          launchBallFlight({
+            state,
+            flightType: 'loose',
+            fromX: state.ball.x,
+            fromY: state.ball.y,
+            toX: rebToX,
+            toY: rebToY,
+            targetTeamIsHome: !isH,
+            targetIdx: findClosestAgentIdxToPoint(defAgents, rebToX, rebToY, true),
+            passerIsHome: !isH,
+            passerIdx: 0,
+            speedOverride: 0.30,
+            maxArcZ: 0.35,
+            physicalBounce: true,
+          });
+        }
       } else if (dirCue.outcome === 'woodwork') {
         recordLiveShotEvent(state, isH, {
           onTarget: false,
@@ -6010,7 +6179,9 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     !isInsideOwnPenaltyArea(!duel.carrierIsHome, carrier.x, carrier.y) &&
     !isDirectorCueImminent(state) &&
     nextSimRng(state) < resolveOpenPlayFoulChance(defender) &&
-    beginOpenPlayFreeKick(state, duel.carrierIsHome, carrier.slotIndex, defender.slotIndex)
+    beginOpenPlayFreeKick(state, duel.carrierIsHome, carrier.slotIndex, defender.slotIndex, {
+      foulStyle: resolveFoulStyle(state, defender, true),
+    })
   ) {
     // Drawing the foul is the carrier's duel: his side keeps the ball with a free kick
     state.stats.physicalDuelAtkWins += 1;
@@ -6344,6 +6515,10 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     state.cardFlash.ttl -= dt;
     if (state.cardFlash.ttl <= 0) state.cardFlash = null;
   }
+  if (state.foulSpotHighlight) {
+    state.foulSpotHighlight.ttl -= dt;
+    if (state.foulSpotHighlight.ttl <= 0) state.foulSpotHighlight = null;
+  }
   // v12.35 referee's whistle: play (and the match clock) is held for a breath, then goes on
   stepCardFoulAftermath(state, dt);
   if (state.whistlePauseTimer > 0) {
@@ -6533,6 +6708,13 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
 
   // Enforce penalty/6-yard box freeze guard & orphaned loose-ball resolver
   enforcePenaltyBoxFreezeGuard(state, effDt);
+
+  // v12.47 a keeper with the ball in his hands holds, scans and distributes it (his own decision)
+  const keeperDistributing = stepKeeperDistributionDecision(
+    state,
+    effDt,
+    state.ball.ownerIdx === 0 && isDirectorCueImminent(state),
+  );
 
   // Carrier decision timer, reactive press release & pressing turnover in open play
   if (!state.director && state.ball.ownerTeamIsHome !== null && state.ball.ownerIdx !== null) {
@@ -6786,6 +6968,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
       !state.activeDuel &&
       !state.activeSkillMove &&
       carrierOnBall &&
+      !keeperDistributing &&
       (state.carrierHoldTimer >= state.carrierDecisionDelay || reactivePressRelease)
     ) {
       executeCarrierUtilityDecision(state, recordLiveShotEvent);
@@ -6827,6 +7010,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
 
   // v12.37 long goal kick: target man and centre-back meet the ball in the air
   stepLongKickAerialDuel(state, effDt);
+  stepSetPieceFlickOn(state, effDt);
 
   // v12.42 a touch taken in the team update (loose-ball pick-up, run onto a pass) is judged this tick
   applyOffsideWatch(state);

@@ -60,6 +60,11 @@ import {
   resolveHighlightOutcomeCaption,
   resolveMatchKitColors,
   resolvePitchRoleBadgeStyle,
+  OPPONENT_FOCAL_BAR,
+  OPPONENT_FOCAL_BORDER,
+  OPPONENT_FOCAL_DOT,
+  OPPONENT_ROLE_BAR,
+  USER_FOCAL_GLYPH,
   resolveShotImpactFxBurst,
   resolveUserCarrierPointerColor,
   resolveUserTeamMarkPalette,
@@ -75,6 +80,7 @@ import {
   OPPONENT_CARRIER_POINTER_ROWS,
   drawPixelInvertedTriangle,
   drawUserTeamMicroPip,
+  drawFoulSpotHighlight,
 } from '../../engine/pitchPixelSprites';
 import type { PitchRenderAssetCache } from '../../engine/pitchPixelSprites';
 import {
@@ -1656,9 +1662,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 ag.spriteAction === 'jockey_defend' ||
                 (hasKeeperRole && ag.spriteAction === 'gk_dive'));
             if (enteredRoleIntent || enteredRoleAction) {
+              // v12.47 the opponent's focal point flares crimson, never the user's gold
+              const fxUserSide = livePropsRef.current.userSide ?? null;
               const roleStyle = resolvePitchRoleBadgeStyle(
                 ag.profile.assignedRole,
                 ag.profile.isFocalPoint,
+                fxUserSide === null || (fxUserSide === 'home') === flatIdx < 11,
               );
               fxPool.spawn({
                 kind: roleStyle.fxKind,
@@ -2820,7 +2829,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         const ballWorldTarget = pitchNormToWorldNorm(bx, by);
         let framingPitchX: number | null = null;
         let framingPitchY: number | null = null;
-        if (sim.director?.stage === 'set_piece_setup') {
+        const foulFrame = sim.foulSpotHighlight;
+        if (foulFrame && foulFrame.ttl > 0 && sim.whistlePauseTimer > 0) {
+          // v12.47 the whistle holds play: the camera frames the foul spot
+          framingPitchX = foulFrame.x;
+          framingPitchY = foulFrame.y;
+        } else if (sim.director?.stage === 'set_piece_setup') {
           if (sim.director.setPieceSpot) {
             const spDist = Math.hypot(
               bx - sim.director.setPieceSpot.x,
@@ -3075,6 +3089,24 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           );
           ctx.stroke();
           ctx.restore();
+        }
+        if (sim.foulSpotHighlight && sim.foulSpotHighlight.ttl > 0) {
+          const fh = sim.foulSpotHighlight;
+          const victimTeam = fh.victimIsHome ? sim.homeAgents : sim.awayAgents;
+          const foulerTeam = fh.victimIsHome ? sim.awayAgents : sim.homeAgents;
+          const victimAgent = victimTeam[fh.victimIdx];
+          const foulerAgent = foulerTeam[fh.foulerIdx];
+          const toAgentScreen = (a: (typeof victimTeam)[number] | undefined) =>
+            a ? proj.pitchToScreen(lerp(a.prevX, a.x, alpha), lerp(a.prevY, a.y, alpha)) : null;
+          drawFoulSpotHighlight(ctx, {
+            spot: proj.pitchToScreen(fh.x, fh.y),
+            victim: toAgentScreen(victimAgent),
+            fouler: toAgentScreen(foulerAgent),
+            pixelScale: proj.pixelScale,
+            radiusPx: Math.max(6, 10.5 * proj.pixelScale),
+            life: fh.ttl / Math.max(0.01, fh.maxTtl),
+            pulsePhase: curSpeed === 4 ? null : sim.simTime,
+          });
         }
         drawDeadBallFocus(ctx, sim, (x, y) => proj.pitchToScreen(x, y), proj.pixelScale);
 
@@ -3452,7 +3484,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         };
         const NAME_PILL_FONT = '700 8.5px system-ui, sans-serif';
         const NAME_PILL_FOCAL_FONT = '800 9px system-ui, sans-serif';
-        const NAME_PILL_KIT_BAR_W = 3;
+        const NAME_PILL_KIT_BAR_W = 3.5;
+        // v12.47 user pill = deep navy with the team-mark bar; opponent pill = dark wine with a rose
+        // bar (crimson for their focal point)
+        const USER_NAME_PILL_FILL = 'rgba(10, 22, 42, 0.88)';
+        const OPPONENT_NAME_PILL_FILL = 'rgba(30, 14, 22, 0.86)';
         // v12.39: placement keeps the priority order (carrier, focal, others); painting happens
         // later in reverse so the carrier's pill ends up on top of everything else
         const placeRealNameRolePill = (
@@ -3463,7 +3499,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         ): PlacedNamePill | null => {
           const shortName = formatPitchPlayerShortName(fullName, 8);
           if (!shortName) return null;
-          const baseText = options.isFocal ? `★ ${shortName}` : shortName;
+          const baseText = options.isFocal
+            ? `${options.roleStyle?.glyph ?? USER_FOCAL_GLYPH} ${shortName}`
+            : shortName;
           const text = options.isCarrier ? `⚽ ${baseText}` : baseText;
           const tx = Math.round(fx);
           let ty = Math.round(fy + Math.max(8, 7.5 * proj.pixelScale));
@@ -3509,11 +3547,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const pillH = 13;
           const pillX = Math.round(tx - pillW * 0.5);
 
-          ctx.fillStyle = options.isFocal
-            ? 'rgba(20, 15, 6, 0.84)'
-            : options.isCarrier
-              ? 'rgba(9, 13, 22, 0.88)'
-              : 'rgba(9, 13, 22, 0.76)';
+          const isOpponentPill = options.isUserTeam === false;
+          const isOpponentFocal = isOpponentPill && options.isFocal;
+          ctx.fillStyle = isUserPill
+            ? USER_NAME_PILL_FILL
+            : isOpponentPill
+              ? OPPONENT_NAME_PILL_FILL
+              : options.isFocal
+                ? 'rgba(20, 15, 6, 0.84)'
+                : options.isCarrier
+                  ? 'rgba(9, 13, 22, 0.88)'
+                  : 'rgba(9, 13, 22, 0.76)';
           // v12.39: the carrier's pill takes the carrier-highlight colour (user gold / opponent
           // rose) with a heavier border; user team = team-mark border, opponent = calm slate
           ctx.strokeStyle = options.isCarrier
@@ -3522,15 +3566,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               : options.isUserTeam === false
                 ? OPPONENT_CARRIER_POINTER_CORE
                 : 'rgba(248, 250, 252, 0.86)'
-            : options.isFocal
-              ? 'rgba(251, 191, 36, 0.90)'
-              : isUserPill && userMarkPalette
-                ? userMarkPalette.inner
-                : options.isUserTeam === false
-                  ? 'rgba(71, 85, 105, 0.42)'
-                  : options.roleStyle && options.roleStyle.category !== 'default'
-                    ? options.roleStyle.borderColor
-                    : 'rgba(148, 163, 184, 0.42)';
+            : isOpponentFocal
+              ? OPPONENT_FOCAL_BORDER
+              : options.isFocal
+                ? 'rgba(251, 191, 36, 0.90)'
+                : isUserPill && userMarkPalette
+                  ? userMarkPalette.inner
+                  : options.isUserTeam === false
+                    ? 'rgba(71, 85, 105, 0.42)'
+                    : options.roleStyle && options.roleStyle.category !== 'default'
+                      ? options.roleStyle.borderColor
+                      : 'rgba(148, 163, 184, 0.42)';
           ctx.lineWidth = options.isCarrier ? 1.8 : isUserPill ? 1.4 : options.isFocal ? 1.15 : 1;
           ctx.beginPath();
           ctx.roundRect(pillX, ty, pillW, pillH, 3);
@@ -3544,11 +3590,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ctx.fillRect(pillX + 1, ty + 1, kitBarW, pillH - 2);
             ctx.fillStyle = options.kitColor;
             ctx.fillRect(pillX + 2, ty + 3, 1, pillH - 6);
+          } else if (isOpponentPill) {
+            ctx.fillStyle = isOpponentFocal ? OPPONENT_FOCAL_BAR : OPPONENT_ROLE_BAR;
+            ctx.fillRect(pillX + 1, ty + 1, kitBarW, pillH - 2);
           } else {
             ctx.fillStyle = options.kitColor;
-            ctx.globalAlpha = options.isUserTeam === false ? 0.7 : 1;
             ctx.fillRect(pillX + 1, ty + 1, kitBarW, pillH - 2);
-            ctx.globalAlpha = 1;
           }
 
           const midPillY = ty + pillH * 0.5 + 0.3;
@@ -3567,11 +3614,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ctx.textBaseline = 'middle';
             ctx.fillText(text, pillX + 11 + kitBarW, midPillY);
           } else {
-            ctx.fillStyle = options.isFocal
-              ? '#fef08a'
-              : options.isUserTeam === false
-                ? '#cbd5e1'
-                : '#f8fafc';
+            ctx.fillStyle = isOpponentFocal
+              ? OPPONENT_FOCAL_DOT
+              : options.isFocal
+                ? '#fef08a'
+                : options.isUserTeam === false
+                  ? '#cbd5e1'
+                  : '#f8fafc';
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
             ctx.fillText(text, tx + kitBarW * 0.5, midPillY);
@@ -3732,6 +3781,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 ? resolvePitchRoleBadgeStyle(
                     agent.profile.assignedRole,
                     agent.profile.isFocalPoint,
+                    isUserTeamAgent !== false,
                   )
                 : null;
             const roleActivePulse =
@@ -3799,7 +3849,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             const hasRoleBadge = Boolean(
               !isGk && (agent.profile.isFocalPoint || agent.profile.assignedRole),
             );
-            if (isCarrier || (curSpeed !== 4 && hasRoleBadge)) {
+            // v12.47 a role / focal player's name pill stays on at every speed (1x / 2x / 4x)
+            if (isCarrier || hasRoleBadge) {
               pendingNamePills.push({
                 fullName: agent.profile.name,
                 fx: footX,

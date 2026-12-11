@@ -213,14 +213,15 @@ function clearAround(sim: PitchSimState, keep: PlayerAgentState[]) {
 // ----------------------------------------------------------------------------
 
 describe('v12.39.0 ① ③ user-team clarity and carrier highlight', () => {
-  it('1. user ring: dark rim + 2.8px bright ring, 0.40 aura; the opponent ring stays at <= 0.18 alpha', () => {
-    expect(USER_TEAM_RING_WIDTH).toBeCloseTo(2.8, 5);
+  it('1. user ring: dark rim + bright ring, sky aura; the opponent ring stays at <= 0.18 alpha', () => {
+    // v12.47.0: 2.8 -> 3.0px ring, 1.2 -> 1.5px rim, 0.40 -> 0.46 aura, opponent 0.175 -> 0.14
+    expect(USER_TEAM_RING_WIDTH).toBeCloseTo(3.0, 5);
     expect(USER_TEAM_RING_DARK_RIM).toBe('rgba(10, 15, 28, 0.85)');
-    expect(USER_TEAM_RING_DARK_RIM_WIDTH).toBeCloseTo(1.2, 5);
-    expect(USER_TEAM_FOOT_AURA_FILL).toContain('0.40');
+    expect(USER_TEAM_RING_DARK_RIM_WIDTH).toBeCloseTo(1.5, 5);
+    expect(USER_TEAM_FOOT_AURA_FILL).toContain('0.46');
     const mine = resolveFootRingStroke(true, false);
     const theirs = resolveFootRingStroke(false, false);
-    expect(mine.lineWidth).toBeCloseTo(2.8, 5);
+    expect(mine.lineWidth).toBeCloseTo(3.0, 5);
     expect(theirs.alpha).toBeLessThanOrEqual(0.18);
     expect(OPPONENT_FOOT_RING_EFFECTIVE_ALPHA).toBeLessThanOrEqual(0.18);
     // sky / cyan shirts switch the mark to gold-white, any other kit keeps the sky mark
@@ -230,8 +231,9 @@ describe('v12.39.0 ① ③ user-team clarity and carrier highlight', () => {
     expect([red.inner, red.outer]).toEqual(['#38bdf8', '#e0f2fe']);
   });
 
-  it('2. user micro pip 5x3 (4px over the head, navy outline) and the pill kit bar', () => {
-    expect([USER_TEAM_MICRO_PIP_W, USER_TEAM_MICRO_PIP_H]).toEqual([5, 3]);
+  it('2. user micro pip (4px over the head, navy outline) and the pill kit bar', () => {
+    // v12.47.0: 5x3 -> 7x4
+    expect([USER_TEAM_MICRO_PIP_W, USER_TEAM_MICRO_PIP_H]).toEqual([7, 4]);
     expect(USER_TEAM_MICRO_PIP_HEAD_GAP).toBe(4);
     expect(USER_TEAM_MICRO_PIP_OUTLINE).toBe('#0f172a');
     expect(pitchMatch2dSrc).toContain('drawUserTeamMicroPip');

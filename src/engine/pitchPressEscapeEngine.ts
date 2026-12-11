@@ -260,9 +260,12 @@ export function resolveEscapeReadSkill(
   return clamp(ind * 0.8 + chem * 0.2, 0, 1);
 }
 
-/** Chance (0.05..0.95) that a player with this read skill sees a given picture at all. */
+/** v12.47: even the rawest side sees the obvious relay now and then (floor 0.05 -> 0.09). */
+export const ESCAPE_READ_FLOOR = 0.09;
+
+/** Chance (0.09..0.95) that a player with this read skill sees a given picture at all. */
 export function resolveEscapeReadChance(skill: number): number {
-  return 0.05 + 0.9 * Math.pow(clamp(skill, 0, 1), 1.3);
+  return Math.max(ESCAPE_READ_FLOOR, 0.05 + 0.9 * Math.pow(clamp(skill, 0, 1), 1.3));
 }
 
 /** Seconds after the picture appeared before he acts on it. */

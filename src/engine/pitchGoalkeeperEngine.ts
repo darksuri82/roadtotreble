@@ -3,20 +3,30 @@
 // angle tracking while the Director plays a highlight (never touching a confirmed outcome).
 // ============================================================================
 
-import { isBallOutOfPlay } from './pitchRestartEngine';
+import { isBallOutOfPlay, isLongBallTargetMan, STRONG_TARGET_MAN_AER } from './pitchRestartEngine';
 import {
   applyAgentSteering,
   atkX,
+  catchBallInKeeperHands,
   claimBallForKeeper,
   clamp,
   getAttackDepth,
   GK_DIVE_CONTACT_RADIUS,
   INTERCEPT_MAX_Z,
   launchBallFlight,
+  lerp,
+  nextSimRng,
   recordBallTouch,
   setAgentPose,
 } from './pitchSkillBallPhysics';
-import type { PitchSimState, PlayerAgentState, TeamTacticalDoctrine } from './pitchSimTypes';
+import { resolveAgentComposure, resolveAgentFootballIq } from './pitchTacticalParams';
+import type {
+  PitchKeeperDistribution,
+  PitchKeeperDistributionMode,
+  PitchSimState,
+  PlayerAgentState,
+  TeamTacticalDoctrine,
+} from './pitchSimTypes';
 
 /** A loose / slow ball the keeper sweeps out to must be this close to his goal line (sweeper keeper 0.26). */
 export const GK_RUSH_MAX_DEPTH = 0.19;
@@ -188,9 +198,7 @@ function isInOwnBox(isHome: boolean, x: number, y: number): boolean {
 
 /** v12.45 a keeper's hands on a ball in his box: the scoop below the knee, the catch above it. */
 function keeperHandsClaim(state: PitchSimState, gk: PlayerAgentState, isHome: boolean, z: number): void {
-  claimBallForKeeper(state, gk, isHome);
-  setAgentPose(gk, z > 0.12 ? 'gk_mid_catch' : 'gk_low_scoop_collect', z > 0.12 ? 0.33 : 0.44, 'none');
-  gk.gkBallInHands = true;
+  catchBallInKeeperHands(state, gk, isHome, z > 0.12 ? 'gk_mid_catch' : 'gk_low_scoop_collect', z > 0.12 ? 0.33 : 0.44);
 }
 
 function setKeeperMode(state: PitchSimState, gk: PlayerAgentState, mode: PlayerAgentState['gkMode']): void {
@@ -212,6 +220,11 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
   const gkIsCarrier = ball.ownerTeamIsHome === isHome && ball.ownerIdx === 0;
   if (gkIsCarrier) {
     setKeeperMode(state, gk, null);
+    // v12.47 ball in his hands (or just dropped for the short pass): he walks it to his release spot
+    if (!state.director && (gk.gkBallInHands || state.keeperDistribution?.teamIsHome === isHome)) {
+      steerKeeperHoldingBall(ctx, gk);
+      return true;
+    }
     return false;
   }
   const ballOwnDepth = getAttackDepth(isHome, ball.x);
@@ -281,9 +294,13 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
       if (claimZ >= GK_PUNCH_MIN_Z && nearestOutfieldDist(oppAgents, ball.x, ball.y) <= GK_PUNCH_CONTEST_DIST) {
         keeperPunchClear(ctx, gk);
       } else {
-        claimBallForKeeper(state, gk, isHome);
-        setAgentPose(gk, claimZ >= 0.2 ? 'gk_high_claim' : 'gk_mid_catch', claimZ >= 0.2 ? 0.5 : 0.33, 'none');
-        gk.gkBallInHands = true;
+        catchBallInKeeperHands(
+          state,
+          gk,
+          isHome,
+          claimZ >= 0.2 ? 'gk_high_claim' : 'gk_mid_catch',
+          claimZ >= 0.2 ? 0.5 : 0.33,
+        );
         state.stats.gkClaims = (state.stats.gkClaims ?? 0) + 1;
       }
       setKeeperMode(state, gk, null);
@@ -334,9 +351,7 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
             getAttackDepth(isHome, gk.x) <= OWN_BOX_DEPTH && Math.abs(gk.y - 0.5) <= OWN_BOX_HALF_WIDTH;
           if (inBox) {
             // v12.45 the low collapse onto the long touch (smothered at the striker's feet)
-            claimBallForKeeper(state, gk, isHome);
-            setAgentPose(gk, 'gk_low_collapse_save', 0.5, 'none');
-            gk.gkBallInHands = true;
+            catchBallInKeeperHands(state, gk, isHome, 'gk_low_collapse_save', 0.5);
           } else {
             keeperFirstTimeClear(ctx, gk);
           }
@@ -483,4 +498,509 @@ export function capPressedKeeperDecision(state: PitchSimState, isHome: boolean):
   if (nearestOutfieldDist(opps, gk.x, gk.y) <= GK_PRESSED_RADIUS) {
     state.carrierDecisionDelay = Math.min(state.carrierDecisionDelay, GK_PRESSED_DECISION_SEC);
   }
+}
+
+// ============================================================================
+// v12.47 keeper distribution: the ball in his hands -> hold & scan -> overarm throw / side volley
+// (fast counter), roll / drop to feet + short pass (calm build-up), or a high punt (slow and safe).
+// ============================================================================
+
+/** Law 12: the ball leaves his hands within six seconds (the cap sits a breath under it). */
+export const GK_HOLD_MAX_SEC = 6;
+const GK_HOLD_CAP_SEC = GK_HOLD_MAX_SEC - 0.3;
+export const GK_FAST_COUNTER_HOLD_MIN_SEC = 0.45;
+export const GK_FAST_COUNTER_HOLD_MAX_SEC = 0.9;
+export const GK_CALM_HOLD_MIN_SEC = 1.05;
+export const GK_CALM_HOLD_MAX_SEC = 1.85;
+export const GK_PUNT_HOLD_MIN_SEC = 2.0;
+export const GK_PUNT_HOLD_MAX_SEC = 3.2;
+/** A Director highlight about to start: he gets rid of it at once. */
+export const GK_HOLD_CUE_IMMINENT_SEC = 0.45;
+/** Overarm throw 20-42 m (apex 0.24-0.38), side volley 35-62 m (apex 0.22-0.36, driven at 0.52). */
+export const GK_OVERARM_MIN_M = 20;
+export const GK_OVERARM_MAX_M = 42;
+export const GK_OVERARM_ARC_MIN_Z = 0.24;
+export const GK_OVERARM_ARC_MAX_Z = 0.38;
+export const GK_OVERARM_SPEED = 0.46;
+export const GK_SIDE_VOLLEY_MIN_M = 35;
+export const GK_SIDE_VOLLEY_MAX_M = 62;
+export const GK_SIDE_VOLLEY_ARC_MIN_Z = 0.22;
+export const GK_SIDE_VOLLEY_ARC_MAX_Z = 0.36;
+export const GK_SIDE_VOLLEY_SPEED = 0.52;
+/** Punt 45-68 m, a high ball (apex 0.45-0.60). */
+export const GK_PUNT_MIN_M = 45;
+export const GK_PUNT_MAX_M = 68;
+export const GK_PUNT_ARC_MIN_Z = 0.45;
+export const GK_PUNT_ARC_MAX_Z = 0.6;
+/** Roll out to a free man 8-30 m away; the drop to feet then a short pass to one 8-34 m away. */
+export const GK_ROLL_MIN_M = 8;
+export const GK_ROLL_MAX_M = 30;
+export const GK_ROLL_SPEED = 0.34;
+export const GK_DROP_PASS_MAX_M = 34;
+export const GK_DROP_TO_FEET_SEC = 0.43;
+export const GK_DROP_PASS_SPEED = 0.4;
+/** Four or more of them still in our half: there is space to counter into. */
+export const GK_COUNTER_SPACE_OPPS = 4;
+/** A throw / roll target needs this much room (nearest opponent) and this clear a line. */
+const GK_THROW_MIN_SPACE = 0.045;
+const GK_THROW_MIN_LANE = 0.026;
+const GK_ROLL_MIN_SPACE = 0.06;
+const GK_ROLL_MIN_LANE = 0.034;
+/** Where he walks with it: the edge of the six-yard box (calm) .. toward the box edge (punt). */
+const GK_HOLD_SPOT_DEPTH = { fast_counter: 0.1, calm_buildup: 0.065, slow_safe_punt: 0.125 } as const;
+const GK_HOLD_SPOT_DEMAND = { fast_counter: 0.55, calm_buildup: 0.18, slow_safe_punt: 0.28 } as const;
+
+export interface KeeperDistributionModeParams {
+  tactic: TeamTacticalDoctrine['tactic'];
+  attackUrgency: number;
+  protectUrgency: number;
+  keeperRole: string | null | undefined;
+  keeperKic: number;
+  keeperIq: number;
+  keeperComposure: number;
+  /** opponents (outfield) still in our half when he has it */
+  oppsInOurHalf: number;
+  hasTargetMan: boolean;
+  roll: number;
+}
+
+export interface KeeperDistributionModeDecision {
+  mode: PitchKeeperDistributionMode;
+  fast: number;
+  calm: number;
+  punt: number;
+}
+
+/**
+ * v12.47 how the keeper gets it out: a counter side / a chasing side / their men left upfield = the
+ * fast throw or volley; a possession side / a ball-playing keeper = the calm roll or drop; a side
+ * protecting a lead / a line keeper / a weak kicker = the slow, safe punt.
+ */
+export function chooseKeeperDistributionMode(p: KeeperDistributionModeParams): KeeperDistributionModeDecision {
+  let fast = 0.18;
+  let calm = 0.42;
+  let punt = 0.22;
+  if (p.tactic === 'counter') {
+    fast += 0.3;
+    punt += 0.1;
+    calm -= 0.18;
+  } else if (p.tactic === 'possession') {
+    calm += 0.38;
+    punt -= 0.14;
+  } else if (p.tactic === 'gegenpressing') {
+    fast += 0.14;
+  } else if (p.tactic === 'wingplay') {
+    fast += 0.06;
+    calm += 0.04;
+  }
+  fast += Math.max(0, p.attackUrgency) * 0.38;
+  punt += Math.max(0, p.protectUrgency) * 0.5;
+  calm -= Math.max(0, p.protectUrgency) * 0.14;
+  if (p.keeperRole === 'sweeper_keeper') {
+    calm += 0.2;
+    fast += 0.08;
+    punt -= 0.1;
+  } else if (p.keeperRole === 'line_shot_stopper') {
+    punt += 0.18;
+    calm -= 0.1;
+  }
+  const tech = clamp((p.keeperKic + p.keeperIq) / 2 - 72, -16, 16);
+  calm += tech * 0.012;
+  punt -= tech * 0.008;
+  if (p.keeperKic < 64) punt += 0.1;
+  fast += clamp((p.keeperIq - 72) * 0.006, -0.08, 0.1);
+  calm += clamp((p.keeperComposure - 72) * 0.006, -0.1, 0.1);
+  if (p.oppsInOurHalf >= GK_COUNTER_SPACE_OPPS) fast += 0.32 + (p.oppsInOurHalf - GK_COUNTER_SPACE_OPPS) * 0.05;
+  else fast -= 0.08;
+  if (p.hasTargetMan) punt += 0.08;
+  fast = Math.max(0.02, fast);
+  calm = Math.max(0.02, calm);
+  punt = Math.max(0.02, punt);
+  const total = fast + calm + punt;
+  const r = clamp(p.roll, 0, 0.999999) * total;
+  const mode: PitchKeeperDistributionMode = r < fast ? 'fast_counter' : r < fast + calm ? 'calm_buildup' : 'slow_safe_punt';
+  return { mode, fast: fast / total, calm: calm / total, punt: punt / total };
+}
+
+function distanceMeters(ax: number, ay: number, bx: number, by: number): number {
+  return Math.hypot((ax - bx) * 105, (ay - by) * 68);
+}
+
+/** Closest an opponent stands to the line from (ax, ay) to (bx, by). */
+function laneClearance(opps: readonly PlayerAgentState[], ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = Math.max(1e-6, dx * dx + dy * dy);
+  let best = 9;
+  for (let i = 1; i < opps.length; i += 1) {
+    const o = opps[i];
+    const t = clamp(((o.x - ax) * dx + (o.y - ay) * dy) / len2, 0, 1);
+    best = Math.min(best, Math.hypot(o.x - (ax + dx * t), o.y - (ay + dy * t)));
+  }
+  return best;
+}
+
+interface DistributionTarget {
+  idx: number;
+  toX: number;
+  toY: number;
+  distM: number;
+}
+
+/** The best free team-mate between minM and maxM (forward first for a throw, closest-safe for a roll). */
+function pickDistributionTarget(
+  gk: PlayerAgentState,
+  isHome: boolean,
+  agents: readonly PlayerAgentState[],
+  opps: readonly PlayerAgentState[],
+  minM: number,
+  maxM: number,
+  minSpace: number,
+  minLane: number,
+  forward: boolean,
+): DistributionTarget | null {
+  const dir = isHome ? 1 : -1;
+  let best: DistributionTarget | null = null;
+  let bestScore = -999;
+  for (let i = 1; i < agents.length; i += 1) {
+    const a = agents[i];
+    // the man he throws to is met a stride ahead of his run (forward) / where he stands (short)
+    const toX = clamp(a.x + (forward ? dir * 0.018 + a.vx * 0.3 : a.vx * 0.15), 0.04, 0.96);
+    const toY = clamp(a.y + a.vy * (forward ? 0.3 : 0.15), 0.05, 0.95);
+    const distM = distanceMeters(gk.x, gk.y, toX, toY);
+    if (distM < minM || distM > maxM) continue;
+    if ((toX - gk.x) * dir < 0.02) continue;
+    const space = nearestOutfieldDist(opps, toX, toY);
+    if (space < minSpace) continue;
+    const lane = laneClearance(opps, gk.x, gk.y, toX, toY);
+    if (lane < minLane) continue;
+    const gain = getAttackDepth(isHome, toX);
+    const score = forward
+      ? gain * 2.2 + Math.min(space, 0.14) * 6 + Math.min(lane, 0.1) * 3
+      : Math.min(space, 0.16) * 8 + Math.min(lane, 0.12) * 6 - Math.abs(distM - 18) * 0.012;
+    if (score > bestScore) {
+      bestScore = score;
+      best = { idx: i, toX, toY, distM };
+    }
+  }
+  return best;
+}
+
+/** A point along the line to (toX, toY) at a distance clamped into [minM, maxM] metres. */
+function clampLandingMeters(
+  fromX: number,
+  fromY: number,
+  toX: number,
+  toY: number,
+  minM: number,
+  maxM: number,
+): { x: number; y: number } {
+  const dm = Math.max(1e-4, distanceMeters(fromX, fromY, toX, toY));
+  const k = clamp(dm, minM, maxM) / dm;
+  return { x: clamp(fromX + (toX - fromX) * k, 0.05, 0.95), y: clamp(fromY + (toY - fromY) * k, 0.08, 0.92) };
+}
+
+function bumpDistributionStat(state: PitchSimState, mode: PitchKeeperDistributionMode): void {
+  if (mode === 'fast_counter') state.stats.gkDistFastCounter = (state.stats.gkDistFastCounter ?? 0) + 1;
+  else if (mode === 'calm_buildup') state.stats.gkDistCalmBuildup = (state.stats.gkDistCalmBuildup ?? 0) + 1;
+  else state.stats.gkDistSlowPunt = (state.stats.gkDistSlowPunt ?? 0) + 1;
+}
+
+function startKeeperDistribution(
+  state: PitchSimState,
+  gk: PlayerAgentState,
+  isHome: boolean,
+  cueImminent: boolean,
+): PitchKeeperDistribution {
+  const agents = isHome ? state.homeAgents : state.awayAgents;
+  const opps = isHome ? state.awayAgents : state.homeAgents;
+  const doctrine = isHome ? state.homeDoctrine : state.awayDoctrine;
+  let oppsInOurHalf = 0;
+  for (let i = 1; i < opps.length; i += 1) if (getAttackDepth(isHome, opps[i].x) < 0.5) oppsInOurHalf += 1;
+  let hasTargetMan = false;
+  for (let i = 1; i < agents.length; i += 1) {
+    if (isLongBallTargetMan(agents[i]) || agents[i].profile.attrs.aer >= STRONG_TARGET_MAN_AER) hasTargetMan = true;
+  }
+  const decision = chooseKeeperDistributionMode({
+    tactic: doctrine.tactic,
+    attackUrgency: doctrine.attackUrgency,
+    protectUrgency: doctrine.protectUrgency,
+    keeperRole: gk.profile.assignedRole ?? null,
+    keeperKic: gk.profile.attrs.gk?.kic ?? 72,
+    keeperIq: resolveAgentFootballIq(gk.profile),
+    keeperComposure: resolveAgentComposure(gk.profile, { staminaPct: gk.staminaPct }),
+    oppsInOurHalf,
+    hasTargetMan,
+    roll: nextSimRng(state),
+  });
+  const mode = decision.mode;
+  const holdRoll = nextSimRng(state);
+  let holdSec =
+    mode === 'fast_counter'
+      ? lerp(GK_FAST_COUNTER_HOLD_MIN_SEC, GK_FAST_COUNTER_HOLD_MAX_SEC, holdRoll)
+      : mode === 'calm_buildup'
+        ? lerp(GK_CALM_HOLD_MIN_SEC, GK_CALM_HOLD_MAX_SEC, holdRoll)
+        : lerp(GK_PUNT_HOLD_MIN_SEC, GK_PUNT_HOLD_MAX_SEC, holdRoll);
+  if (cueImminent) holdSec = Math.min(holdSec, GK_HOLD_CUE_IMMINENT_SEC);
+  const depth = GK_HOLD_SPOT_DEPTH[mode];
+  return {
+    teamIsHome: isHome,
+    mode,
+    holdSec: Math.min(holdSec, GK_HOLD_CAP_SEC),
+    timer: 0,
+    spotX: atkX(isHome, depth),
+    spotY: clamp(0.5 + (gk.y - 0.5) * 0.5, 0.4, 0.6),
+    dropTimer: null,
+    dropTargetIdx: null,
+  };
+}
+
+/** The ball leaves his hands: an aerial throw / volley / punt or a roll along the grass. */
+function releaseKeeperBall(
+  state: PitchSimState,
+  gk: PlayerAgentState,
+  isHome: boolean,
+  flightType: 'ground_pass' | 'long_switch',
+  target: { idx: number; x: number; y: number },
+  speed: number | undefined,
+  arcZ: number | undefined,
+  pose: 'gk_overarm_throw' | 'gk_side_volley_drop' | 'gk_throw_roll' | 'gk_punt_kick' | 'pass_kick',
+  lockSec: number,
+): void {
+  launchBallFlight({
+    state,
+    flightType,
+    fromX: state.ball.x,
+    fromY: state.ball.y,
+    toX: target.x,
+    toY: target.y,
+    targetTeamIsHome: isHome,
+    targetIdx: target.idx,
+    passerIsHome: isHome,
+    passerIdx: gk.slotIndex,
+    speedOverride: speed,
+    maxArcZ: arcZ,
+    arcColor: flightType === 'long_switch' ? '#38bdf8' : undefined,
+  });
+  gk.gkBallInHands = false;
+  setAgentPose(gk, pose, lockSec, 'none');
+  gk.touchCooldown = Math.max(gk.touchCooldown, 0.3);
+  state.carrierHoldTimer = 0;
+}
+
+/** The long punt: to the target man / the most advanced forward, 45-68 m, a high ball. */
+function puntKeeperBall(state: PitchSimState, gk: PlayerAgentState, isHome: boolean): void {
+  const agents = isHome ? state.homeAgents : state.awayAgents;
+  let idx = -1;
+  let score = -999;
+  for (let i = 1; i < agents.length; i += 1) {
+    const a = agents[i];
+    const s =
+      getAttackDepth(isHome, a.x) * 60 +
+      a.profile.attrs.aer * 0.3 +
+      (isLongBallTargetMan(a) ? 10 : 0) -
+      Math.abs(a.y - 0.5) * 20;
+    if (s > score) {
+      score = s;
+      idx = i;
+    }
+  }
+  const tgt = agents[Math.max(1, idx)] ?? agents[1];
+  if (!tgt) return;
+  const errAng = nextSimRng(state) * Math.PI * 2;
+  const err = 0.012 + clamp((80 - (gk.profile.attrs.gk?.kic ?? 72)) / 400, 0, 0.06);
+  const aimed = clampLandingMeters(
+    state.ball.x,
+    state.ball.y,
+    tgt.x + Math.cos(errAng) * err,
+    tgt.y + Math.sin(errAng) * err,
+    GK_PUNT_MIN_M,
+    GK_PUNT_MAX_M,
+  );
+  releaseKeeperBall(
+    state,
+    gk,
+    isHome,
+    'long_switch',
+    { idx: tgt.slotIndex, x: aimed.x, y: aimed.y },
+    undefined,
+    lerp(GK_PUNT_ARC_MIN_Z, GK_PUNT_ARC_MAX_Z, nextSimRng(state)),
+    'gk_punt_kick',
+    0.5,
+  );
+}
+
+/**
+ * v12.47 the keeper's distribution with the ball in his hands (called every open-play tick before the
+ * carrier decision). Returns true while it owns the keeper's decision (the carrier decision waits).
+ * Nobody may challenge him while he holds it (the tackle / duel / press release paths skip slot 0).
+ */
+export function stepKeeperDistributionDecision(state: PitchSimState, dt: number, cueImminent: boolean): boolean {
+  const ball = state.ball;
+  // hands off a ball he no longer owns
+  for (const side of [true, false]) {
+    const gk = (side ? state.homeAgents : state.awayAgents)[0];
+    if (gk?.gkBallInHands && !(ball.ownerTeamIsHome === side && ball.ownerIdx === 0)) gk.gkBallInHands = false;
+  }
+  let plan = state.keeperDistribution ?? null;
+  if (plan && !(ball.ownerTeamIsHome === plan.teamIsHome && ball.ownerIdx === 0)) {
+    state.keeperDistribution = null;
+    plan = null;
+  }
+  if (state.director || state.restart || state.kickoffPending || state.varReview || state.cardFoul) return false;
+  if (ball.ownerTeamIsHome === null || ball.ownerIdx !== 0) return false;
+  const isHome = ball.ownerTeamIsHome;
+  const gk = (isHome ? state.homeAgents : state.awayAgents)[0];
+  if (!gk) return false;
+  if (!plan) {
+    if (!gk.gkBallInHands) return false;
+    plan = startKeeperDistribution(state, gk, isHome, cueImminent);
+    state.keeperDistribution = plan;
+    bumpDistributionStat(state, plan.mode);
+  }
+  const agents = isHome ? state.homeAgents : state.awayAgents;
+  const opps = isHome ? state.awayAgents : state.homeAgents;
+
+  // (b) dropped to his feet: the short pass once the ball is down at his feet
+  if (plan.dropTimer !== null) {
+    plan.dropTimer -= dt;
+    if (plan.dropTimer > 0) return true;
+    const atFeet = Math.hypot(ball.x - gk.x, ball.y - gk.y) <= 0.03 && ball.z < 0.05;
+    if (!atFeet && plan.dropTimer > -0.6) return true;
+    state.keeperDistribution = null;
+    const short = atFeet
+      ? pickDistributionTarget(gk, isHome, agents, opps, GK_ROLL_MIN_M, GK_DROP_PASS_MAX_M, GK_ROLL_MIN_SPACE * 0.8, GK_ROLL_MIN_LANE * 0.8, false)
+      : null;
+    if (short) {
+      releaseKeeperBall(
+        state,
+        gk,
+        isHome,
+        'ground_pass',
+        { idx: short.idx, x: short.toX, y: short.toY },
+        GK_DROP_PASS_SPEED,
+        undefined,
+        'pass_kick',
+        0.24,
+      );
+      state.tacticalLabel = '후방 빌드업';
+      state.tacticalLabelTeamIsHome = isHome;
+      return true;
+    }
+    // nobody free: his ordinary on-the-ball decision takes it from here
+    state.carrierDecisionDelay = Math.min(state.carrierDecisionDelay, state.carrierHoldTimer + 0.1);
+    return false;
+  }
+
+  // (a) holding it: scan, then release
+  plan.timer += dt;
+  if (gk.spriteActionLockTimer <= 0 && gk.spriteAction !== 'gk_hold_scan') setAgentPose(gk, 'gk_hold_scan', 0.2, 'none');
+  if (plan.timer < plan.holdSec && plan.timer < GK_HOLD_CAP_SEC) return true;
+  if (gk.spriteActionLockTimer > 0 && gk.spriteAction !== 'gk_hold_scan' && plan.timer < GK_HOLD_CAP_SEC) return true;
+
+  if (plan.mode === 'fast_counter') {
+    const throwTo = pickDistributionTarget(gk, isHome, agents, opps, GK_OVERARM_MIN_M, GK_OVERARM_MAX_M, GK_THROW_MIN_SPACE, GK_THROW_MIN_LANE, true);
+    const volleyTo = pickDistributionTarget(gk, isHome, agents, opps, GK_SIDE_VOLLEY_MIN_M, GK_SIDE_VOLLEY_MAX_M, GK_THROW_MIN_SPACE, GK_THROW_MIN_LANE * 0.6, true);
+    // the volley when there is a man free further up (and he can strike it), else the throw
+    const kic = gk.profile.attrs.gk?.kic ?? 72;
+    const useVolley = volleyTo !== null && (throwTo === null || (kic >= 70 && nextSimRng(state) < 0.5));
+    state.keeperDistribution = null;
+    if (useVolley && volleyTo) {
+      releaseKeeperBall(
+        state,
+        gk,
+        isHome,
+        'long_switch',
+        { idx: volleyTo.idx, x: volleyTo.toX, y: volleyTo.toY },
+        GK_SIDE_VOLLEY_SPEED,
+        lerp(GK_SIDE_VOLLEY_ARC_MIN_Z, GK_SIDE_VOLLEY_ARC_MAX_Z, nextSimRng(state)),
+        'gk_side_volley_drop',
+        0.5,
+      );
+      state.tacticalLabel = '역습 전환';
+      state.tacticalLabelTeamIsHome = isHome;
+      return true;
+    }
+    if (throwTo) {
+      releaseKeeperBall(
+        state,
+        gk,
+        isHome,
+        'long_switch',
+        { idx: throwTo.idx, x: throwTo.toX, y: throwTo.toY },
+        GK_OVERARM_SPEED,
+        lerp(GK_OVERARM_ARC_MIN_Z, GK_OVERARM_ARC_MAX_Z, nextSimRng(state)),
+        'gk_overarm_throw',
+        0.53,
+      );
+      state.tacticalLabel = '역습 전환';
+      state.tacticalLabelTeamIsHome = isHome;
+      return true;
+    }
+    // nobody free to counter through: the safe long punt
+    puntKeeperBall(state, gk, isHome);
+    return true;
+  }
+
+  if (plan.mode === 'calm_buildup') {
+    const rollTo = pickDistributionTarget(gk, isHome, agents, opps, GK_ROLL_MIN_M, GK_ROLL_MAX_M, GK_ROLL_MIN_SPACE, GK_ROLL_MIN_LANE, false);
+    const kic = gk.profile.attrs.gk?.kic ?? 72;
+    const dropShare = clamp(0.32 + (kic - 72) * 0.012, 0.15, 0.6);
+    if (rollTo && nextSimRng(state) >= dropShare) {
+      state.keeperDistribution = null;
+      releaseKeeperBall(
+        state,
+        gk,
+        isHome,
+        'ground_pass',
+        { idx: rollTo.idx, x: rollTo.toX, y: rollTo.toY },
+        GK_ROLL_SPEED,
+        undefined,
+        'gk_throw_roll',
+        0.53,
+      );
+      state.tacticalLabel = '후방 빌드업';
+      state.tacticalLabelTeamIsHome = isHome;
+      return true;
+    }
+    if (rollTo || pickDistributionTarget(gk, isHome, agents, opps, GK_ROLL_MIN_M, GK_DROP_PASS_MAX_M, GK_ROLL_MIN_SPACE * 0.8, GK_ROLL_MIN_LANE * 0.8, false)) {
+      // drops it to his feet (it falls from his hands as a real ball) and plays it short
+      gk.gkBallInHands = false;
+      ball.vx = gk.vx;
+      ball.vy = gk.vy;
+      ball.vz = -0.1;
+      setAgentPose(gk, 'gk_drop_to_feet', GK_DROP_TO_FEET_SEC, 'none');
+      plan.dropTimer = GK_DROP_TO_FEET_SEC;
+      plan.dropTargetIdx = rollTo?.idx ?? null;
+      return true;
+    }
+    state.keeperDistribution = null;
+    puntKeeperBall(state, gk, isHome);
+    return true;
+  }
+
+  state.keeperDistribution = null;
+  puntKeeperBall(state, gk, isHome);
+  return true;
+}
+
+/** v12.47 while he holds it he walks it to his release spot inside the box, scanning. */
+function steerKeeperHoldingBall(ctx: GoalkeeperStepContext, gk: PlayerAgentState): void {
+  const { state, isHome, agents, doctrine, dt } = ctx;
+  const plan = state.keeperDistribution;
+  const mode = plan?.mode ?? 'calm_buildup';
+  const tx = plan ? plan.spotX : gk.x;
+  const ty = plan ? plan.spotY : gk.y;
+  const depth = clamp(getAttackDepth(isHome, tx), 0.02, OWN_BOX_DEPTH - 0.02);
+  applyAgentSteering({
+    agent: gk,
+    targetX: atkX(isHome, depth),
+    targetY: clamp(ty, 0.5 - OWN_BOX_HALF_WIDTH + 0.06, 0.5 + OWN_BOX_HALF_WIDTH - 0.06),
+    sprintDemand: plan?.dropTimer !== null && plan ? 0.05 : GK_HOLD_SPOT_DEMAND[mode],
+    teammates: agents,
+    doctrine,
+    dt,
+    skipSeparation: true,
+  });
+  gk.roleAction = 'keeper';
 }

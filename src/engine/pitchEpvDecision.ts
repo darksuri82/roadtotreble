@@ -75,6 +75,13 @@ export function resolveCarrierPressure01(nearestDefDist: number): number {
  * Softmax temperature: a high-IQ, composed player picks the best action almost every time; a low-IQ
  * player under pressure spreads his choices (more random, more mistakes).
  */
+/** v12.47: ceiling of the decision softmax temperature (was 0.36). */
+export const DECISION_TEMPERATURE_MAX = 0.25;
+/** v12.47: how strongly a low-IQ passer over-rates a risky ball (was 0.45). */
+export const LOW_IQ_PASS_OVERRATE = 0.28;
+/** v12.47: tunnel-vision shrink of the passer's reach under stress (was 0.42). */
+export const VISION_TUNNEL_FACTOR = 0.28;
+
 export function resolveDecisionTemperature(params: {
   iqNorm: number;
   composureNorm: number;
@@ -83,10 +90,12 @@ export function resolveDecisionTemperature(params: {
 }): number {
   const { iqNorm, composureNorm, pressure01 } = params;
   const clutch = params.clutch ?? 0;
+  // v12.47: softened (max 0.36 -> 0.25) - a weak side still errs more, but no longer gifts the ball
+  // away every other phase
   return clamp(
-    0.06 + (1 - iqNorm) * 0.16 + (pressure01 + clutch * 0.6) * (1 - composureNorm) * 0.14,
+    0.06 + (1 - iqNorm) * 0.11 + (pressure01 + clutch * 0.5) * (1 - composureNorm) * 0.09,
     0.05,
-    0.36,
+    DECISION_TEMPERATURE_MAX,
   );
 }
 
@@ -112,7 +121,7 @@ export function resolveVisionReach(params: {
     ? 0.3 + kicN * 0.34
     : 0.27 + pasN * 0.33 + (params.aerial ? croN * 0.12 : 0) + scan;
   const stress = clamp(params.pressure01 + (params.clutch ?? 0) * 0.5, 0, 1.2);
-  const tunnel = stress * (1 - params.composureNorm) * 0.42;
+  const tunnel = stress * (1 - params.composureNorm) * VISION_TUNNEL_FACTOR;
   return base * (1 - tunnel);
 }
 
@@ -579,7 +588,7 @@ export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
   // ── IQ self-calibration: a low-IQ passer over-rates risky balls ─────────────────────────
   const fwd = (destX - carrier.x) * dir;
   const riskiness = clamp((fwd > 0.06 ? 0.6 : 0.2) + (dist > 0.26 ? 0.4 : 0) + (aerial ? 0.2 : 0), 0, 1);
-  let pPerceived = clamp(pComp + (1 - params.iqNorm) * 0.45 * (1 - pComp) * riskiness, 0.03, 0.99);
+  let pPerceived = clamp(pComp + (1 - params.iqNorm) * LOW_IQ_PASS_OVERRATE * (1 - pComp) * riskiness, 0.03, 0.99);
   let pTrue = pComp;
   if (params.receiverOffside) {
     // He reads the flag by his IQ: 55% of it for the worst reader, all of it for the best; a tight one

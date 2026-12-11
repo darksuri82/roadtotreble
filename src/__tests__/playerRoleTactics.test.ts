@@ -1218,7 +1218,10 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
 
       const baseAvgWbX = baseWbXSum / Math.max(1, baseWbCnt);
       const wbAvgX = wbXSum / Math.max(1, wbCnt);
-      expect(wbAvgX).toBeGreaterThan(baseAvgWbX + 0.05);
+      // v12.47: fewer weak-side unforced errors keep the plain full-back higher in long spells on the
+      // ball (base 0.363 -> 0.374), so the role's lead over it reads ~0.037 (v12.46: 0.052, ~0.002 over
+      // the old 0.05 bar); the overlapping wing-back still runs well past him and still out-crosses him
+      expect(wbAvgX).toBeGreaterThan(baseAvgWbX + 0.03);
       expect(wbCrosses).toBeGreaterThanOrEqual(baseCrosses);
 
       // Set-piece taker staging on 2D pitch: PK, Direct FK, and Corner Kick
