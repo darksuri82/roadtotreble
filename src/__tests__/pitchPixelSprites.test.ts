@@ -70,6 +70,21 @@ import {
 } from '../types/appearance';
 import type { Player } from '../types/player';
 
+// v12.45: the motion library adds keeper claims / punches / the collapse save / the punt, the header
+// cushion, the in-front lift and scoop turns, and the scissors volley / diving header
+const V1245_AIRBORNE_BASE = ['header_jump', 'gk_dive', 'celebrate', 'volley_kick', 'diving_tap_in', 'knockdown_header'];
+const V1245_AIRBORNE_ACTIONS = [
+  'gk_high_claim',
+  'gk_punch_clear',
+  'gk_low_collapse_save',
+  'gk_punt_kick',
+  'trap_header_cushion',
+  'turn_infront_lift',
+  'skill_scoop_turn',
+  'shot_scissors_volley',
+  'shot_diving_header',
+];
+
 /** v12.38.0 cell growth (52 -> 64px) used to scale the old pixel-distance thresholds. */
 const CELL_SCALE = PITCH_SPRITE_CELL_W / 52;
 
@@ -161,13 +176,13 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
   it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     // v12.38.0 spec lock: 64x64 cell (was 52x52), 25 actions (was 20), 186 frames (was 146)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74); // v12.45: +35 motion-library actions (keeper, traps, pace gaits, turns, skills, strikes)
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
-    expect(PITCH_SPRITE_STRIP_W).toBe(17664);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
+    expect(PITCH_SPRITE_STRIP_W).toBe(37760);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
@@ -175,11 +190,12 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
 
     const expectedCounts: Record<PitchSpriteAction, number> = {
-      idle: 6,
+      // v12.45: idle / shield_scan / gk_ready / receive_trap / the 6f one-shots gained 2 key in-betweens, gk_dive 8 -> 10
+      idle: 8,
       jog: 8,
       sprint: 8,
       dribble_run: 8,
-      shield_scan: 6,
+      shield_scan: 8,
       jockey_defend: 8,
       call_for_ball: 6,
       pass_kick: 6,
@@ -190,8 +206,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       duel_clash: 6,
       slide_tackle: 8,
       header_jump: 8,
-      gk_ready: 6,
-      gk_dive: 8,
+      gk_ready: 8,
+      gk_dive: 10,
       celebrate: 8,
       throw_in: 6,
       volley_kick: 8,
@@ -200,20 +216,59 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       skill_cruyff: 8,
       skill_nutmeg: 8,
       skill_sombrero: 8,
-      receive_trap: 6,
-      dribble_cut: 6,
-      sole_roll_turn: 6,
-      chest_trap: 6,
-      gk_sweep_clear: 6,
-      backheel_pass: 6,
-      first_time_flick: 6,
-      dummy_leave: 6,
-      chip_dink: 6,
-      diving_tap_in: 6,
-      knockdown_header: 6,
+      receive_trap: 8,
+      dribble_cut: 8,
+      sole_roll_turn: 8,
+      chest_trap: 8,
+      gk_sweep_clear: 8,
+      backheel_pass: 8,
+      first_time_flick: 8,
+      dummy_leave: 8,
+      chip_dink: 8,
+      diving_tap_in: 8,
+      knockdown_header: 8,
       knock_on_sprint: 8,
       dribble_sprint: 8,
       chase_sprint: 8,
+      // v12.45 keeper library
+      gk_sidestep_shuffle: 8,
+      gk_low_scoop_collect: 8,
+      gk_mid_catch: 6,
+      gk_high_claim: 8,
+      gk_punch_clear: 8,
+      gk_low_collapse_save: 8,
+      gk_one_v_one_spread: 8,
+      gk_throw_roll: 8,
+      gk_punt_kick: 8,
+      // v12.45 first-touch traps
+      trap_directional_inside: 8,
+      trap_outside_speed: 8,
+      trap_sole_kill: 8,
+      trap_thigh: 8,
+      trap_aerial_dead_kill: 8,
+      trap_header_cushion: 8,
+      // v12.45 pace gaits
+      walk_scan: 8,
+      tempo_stride: 8,
+      dribble_slow_stalk: 8,
+      stop_and_go_burst: 10,
+      decel_plant_cut: 8,
+      backpedal_track: 8,
+      // v12.45 turns, elite skills, special passes and strikes
+      turn_hook_inside_out: 8,
+      turn_sole_drag_spin: 8,
+      turn_infront_lift: 8,
+      skill_v_drag: 8,
+      skill_berbatov_turn: 10,
+      skill_mcgeady_spin: 8,
+      skill_ronaldo_chop: 8,
+      skill_scoop_turn: 8,
+      skill_fake_shot_stop: 8,
+      pass_trivela: 8,
+      pass_rabona: 8,
+      pass_sliding_save: 8,
+      shot_scissors_volley: 10,
+      shot_diving_header: 8,
     };
 
     const seenIndices = new Set<number>();
@@ -245,7 +300,19 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           // One stable head view across the scan cycle (no head snap)
           expect(frame.headView).toBe(spec.frames[0].headView);
         }
-        if (action !== 'slide_tackle' && action !== 'gk_dive' && action !== 'diving_tap_in') {
+        // v12.45: the keeper's scoop / collapse / roll-out, the scissors volley and the diving header lunge
+        // the head past the upright bounds on purpose, like the slide and the dive
+        const lunges = [
+          'slide_tackle',
+          'gk_dive',
+          'diving_tap_in',
+          'gk_low_scoop_collect',
+          'gk_low_collapse_save',
+          'gk_throw_roll',
+          'shot_scissors_volley',
+          'shot_diving_header',
+        ];
+        if (!lunges.includes(action)) {
           // v12.38.0: pixel bounds scaled by 64/52 (~1.23) from the 52px cell (|dx| 8, dy -6..14).
           // The two deliberately low v12.38 leans (duel_clash shoulder charge, skill_feint 2x-lean
           // drop) carry the head further forward: up to 12px.
@@ -287,11 +354,11 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
     // The last gk_dive frames lie horizontally, where body height no longer changes the top row.
     const diveStart = PITCH_SPRITE_ACTION_SPECS.gk_dive.startFrame;
     const lyingFrames = new Set<number>([
-      diveStart + 3,
-      diveStart + 4,
-      diveStart + 5,
-      diveStart + 6,
-      diveStart + 7,
+      // v12.45: the dive gained 2 key in-betweens (8 -> 10 frames): it lies flat from frame 3 to the end
+      ...Array.from({ length: PITCH_SPRITE_ACTION_SPECS.gk_dive.frameCount - 3 }, (_, k) => diveStart + 3 + k),
+      // v12.45: the keeper's collapse save ends flat on the turf and the diving header lands chest-first
+      ...[4, 5, 6, 7].map((k) => PITCH_SPRITE_ACTION_SPECS.gk_low_collapse_save.startFrame + k),
+      ...[3, 4, 5, 6, 7].map((k) => PITCH_SPRITE_ACTION_SPECS.shot_diving_header.startFrame + k),
     ]);
     const airborneSet = new Set<number>(
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne && !lyingFrames.has(f.frameIndex)).map(
@@ -301,7 +368,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
     for (const f of PITCH_SPRITE_FRAMES) {
       if (f.airborne) {
         // v12.44: + the diving tap-in and the knock-down header leap
-        expect(['header_jump', 'gk_dive', 'celebrate', 'volley_kick', 'diving_tap_in', 'knockdown_header']).toContain(f.action);
+        expect([...V1245_AIRBORNE_BASE, ...V1245_AIRBORNE_ACTIONS]).toContain(f.action);
       }
     }
     const groundedFrames: number[] = [];

@@ -100,6 +100,8 @@ import {
   nextSimRng,
   pointToSegmentDistance,
   predictFlightPoint,
+  predictLooseBallMeetPoint,
+  isLooseBall,
   resolveShotFlightDuration,
   selectAndTrySkillMove,
   selectShotStyle,
@@ -3140,6 +3142,18 @@ export function updateTeamAgentsTactical(params: {
   const ballOwnedByOpp = state.ball.ownerIdx !== null && state.ball.ownerTeamIsHome === !isHome;
   const engagementActive =
     !hasBall && ballOwnedByOpp && ballDepth <= blockEnvelope.engagementDepth;
+  // v12.45 (freeze fix) while the Director plays the approach / route of an open-play highlight the
+  // defending side stays alive: it presses and contains goal-side (no tackle: the record's outcome
+  // is guarded by the Director), the keeper narrows the angle
+  const dirNow = state.director;
+  const directorLivePress =
+    !hasBall &&
+    dirNow !== null &&
+    dirNow.isHomeAttack !== isHome &&
+    (dirNow.stage === 'approach' || dirNow.stage === 'execute_route') &&
+    dirNow.pattern !== 'penalty_kick' &&
+    dirNow.pattern !== 'corner_kick' &&
+    dirNow.pattern !== 'direct_free_kick';
   const pressTriggered =
     !hasBall &&
     !state.director &&
@@ -3164,29 +3178,40 @@ export function updateTeamAgentsTactical(params: {
 
   const directorAllowsLooseChase =
     !state.director ||
+    directorLivePress ||
     (state.director.stage === 'reveal' &&
       state.director.outcome !== 'goal' &&
       state.director.outcome !== 'var_offside');
 
+  // v12.45 (freeze fix) from the very first frame of a loose / bouncing ball the two nearest of each
+  // side race to where they can meet it (its landing spot / the reachable point of its roll) - no
+  // 0.45 s wait. The keeper's own rush-out stays his decision (stepGoalkeeperIntelligence).
   let looseChaserIdx = -1;
+  let looseChaser2Idx = -1;
+  const looseMeet: (SimVec2 | null)[] = [];
   if (
-    state.ball.ownerIdx === null &&
-    state.ball.flightProgress >= 1 &&
+    isLooseBall(state.ball) &&
     directorAllowsLooseChase &&
     !state.restart &&
     !isBallOutOfPlay(state.ball)
   ) {
-    let bestLooseDist = 999;
-    for (let i = 0; i < 11; i += 1) {
-      // v12.42 the keeper's rush-out is his own decision (stepGoalkeeperIntelligence), not the chase
-      if (i === 0) continue;
-      const ld = Math.hypot(agents[i].x - state.ball.x, agents[i].y - state.ball.y);
-      const effectiveDist = ld;
-      if (effectiveDist < bestLooseDist) {
-        bestLooseDist = effectiveDist;
+    let best = 999;
+    let second = 999;
+    for (let i = 1; i < 11; i += 1) {
+      const meet = predictLooseBallMeetPoint(state.ball, agents[i], LOOSE_CHASE_SPEED_BOOST);
+      looseMeet[i] = meet;
+      const d = Math.hypot(agents[i].x - meet.x, agents[i].y - meet.y);
+      if (d < best) {
+        second = best;
+        looseChaser2Idx = looseChaserIdx;
+        best = d;
         looseChaserIdx = i;
+      } else if (d < second) {
+        second = d;
+        looseChaser2Idx = i;
       }
     }
+    if (looseChaser2Idx >= 0 && second > LOOSE_SECOND_CHASER_MAX_DIST) looseChaser2Idx = -1;
   }
 
   // v12.32 pass-lane step-in (v12.38: 0.18 radius, flat out when no further than the receiver)
@@ -3245,7 +3270,7 @@ export function updateTeamAgentsTactical(params: {
   const duelDefenderIdx =
     state.activeDuel && state.activeDuel.carrierIsHome !== isHome ? state.activeDuel.defenderIdx : -1;
 
-  if (!hasBall && !state.director && !state.restart && looseChaserIdx < 0) {
+  if (!hasBall && (!state.director || directorLivePress) && !state.restart && looseChaserIdx < 0) {
     const pressScores: { idx: number; score: number }[] = [];
     for (let i = 1; i < 11; i += 1) {
       if (i === duelDefenderIdx) continue;
@@ -3573,6 +3598,7 @@ export function updateTeamAgentsTactical(params: {
         if (coverDefenderIdx >= 0) excluded.add(coverDefenderIdx);
         if (shadowDefenderIdx >= 0) excluded.add(shadowDefenderIdx);
         if (looseChaserIdx >= 0) excluded.add(looseChaserIdx);
+        if (looseChaser2Idx >= 0) excluded.add(looseChaser2Idx);
         if (duelDefenderIdx >= 0) excluded.add(duelDefenderIdx);
         if (doctrine.manMark) {
           const markerIdx = agents.findIndex((a) => a.profile.playerId === doctrine.manMark!.markerPlayerId);
@@ -4008,15 +4034,16 @@ export function updateTeamAgentsTactical(params: {
       continue;
     }
 
-    // Single closest chaser per team sprints onto any completed-flight loose ball
-    if (i === looseChaserIdx && (!carrier || i !== carrier.slotIndex)) {
+    // v12.45 the two nearest of each side race to the meet point of a loose ball from frame 0
+    if ((i === looseChaserIdx || i === looseChaser2Idx) && (!carrier || i !== carrier.slotIndex)) {
       agent.roleAction = 'press';
       agent.offBallIntent = 'gegenpress_swarm';
       state.stats.offBallIntentTicksById.gegenpress_swarm += 1;
+      const meet = looseMeet[i] ?? { x: state.ball.x, y: state.ball.y };
       applyAgentSteering({
         agent,
-        targetX: clamp(state.ball.x + state.ball.vx * 0.10, 0.04, 0.96),
-        targetY: clamp(state.ball.y + state.ball.vy * 0.10, 0.04, 0.96),
+        targetX: clamp(meet.x, 0.04, 0.96),
+        targetY: clamp(meet.y, 0.04, 0.96),
         sprintDemand: 1.0,
         teammates: agents,
         opponents: oppAgents,
@@ -4025,9 +4052,10 @@ export function updateTeamAgentsTactical(params: {
         dt: effDt,
         skipSeparation: true,
         noArriveSlowdown: true,
-        speedBoost: state.looseBallStallTimer >= 0.45 ? 1.24 : 1.15,
+        speedBoost: i === looseChaserIdx ? LOOSE_CHASE_SPEED_BOOST : LOOSE_SECOND_CHASE_SPEED_BOOST,
         isDefendingTeam: !hasBall,
       });
+      state.stats.looseChaseTicks = (state.stats.looseChaseTicks ?? 0) + 1;
       continue;
     }
 
@@ -4116,12 +4144,15 @@ export function updateTeamAgentsTactical(params: {
         state.ball.ownerTeamIsHome === !isHome && state.ball.ownerIdx !== null
           ? oppAgents[state.ball.ownerIdx]
           : null;
-      const isTackling = Boolean(
-        myGegenpressActive ||
-          state.pressTriggerTimer > 0 ||
-          oppCarrier?.carrierPhase === 'engage_1v1' ||
-          (agent.profile.assignedRole === 'ball_winner_anchor' && state.carrierHoldTimer > 0.60),
-      );
+      // v12.45 during a Director highlight he contains goal-side (the record's outcome is never stolen)
+      const isTackling =
+        !directorLivePress &&
+        Boolean(
+          myGegenpressActive ||
+            state.pressTriggerTimer > 0 ||
+            oppCarrier?.carrierPhase === 'engage_1v1' ||
+            (agent.profile.assignedRole === 'ball_winner_anchor' && state.carrierHoldTimer > 0.60),
+        );
       const leadT = isTackling ? 0.16 : 0.12;
       const bx = clamp(state.ball.x + state.ball.vx * leadT, 0.05, 0.95);
       const by = clamp(state.ball.y + state.ball.vy * leadT, 0.06, 0.94);
@@ -4148,8 +4179,10 @@ export function updateTeamAgentsTactical(params: {
           const gx = ownGoalX - bx;
           const gy = 0.50 - by;
           const gDist = Math.hypot(gx, gy) || 1;
-          pursueX = clamp(bx + (gx / gDist) * 0.058, 0.05, 0.95);
-          pursueY = clamp(by + (gy / gDist) * 0.058, 0.06, 0.94);
+          const standOff = directorLivePress ? DIRECTOR_CONTAIN_STAND_OFF : 0.058;
+          pursueX = clamp(bx + (gx / gDist) * standOff, 0.05, 0.95);
+          pursueY = clamp(by + (gy / gDist) * standOff, 0.06, 0.94);
+          if (directorLivePress) state.stats.directorContainTicks = (state.stats.directorContainTicks ?? 0) + 1;
         }
         if (coverShadowOutlet) {
           const shadowBias = isTackling ? 0.22 : 0.16;
@@ -4731,7 +4764,9 @@ export function updateTeamAgentsTactical(params: {
       intent !== 'overlap_run' &&
       intent !== 'underlap_run' &&
       intent !== 'late_box_crash' &&
-      (hasBall || ballOwnDepth > BALL_ZONE_BOX_EXEMPT_OWN_DEPTH)
+      (hasBall || ballOwnDepth > BALL_ZONE_BOX_EXEMPT_OWN_DEPTH) &&
+      // v12.45 (freeze fix) nobody is pushed away from a loose ball: it is there to be won
+      !isLooseBall(state.ball)
     ) {
       const clearR = hasBall ? BALL_ZONE_SUPPORT_CLEAR : BALL_ZONE_BLOCK_CLEAR;
       // a pass in flight: the zone is where it will be received
@@ -4847,6 +4882,12 @@ export function updateTeamAgentsTactical(params: {
 export const BALL_ZONE_SUPPORT_CLEAR = 0.19;
 /** v12.42 ball-zone spacing: defenders outside the press unit hold the block this far from the ball (~16 m). */
 export const BALL_ZONE_BLOCK_CLEAR = 0.155;
+/** v12.45 loose-ball race: the nearest flat out (x1.2), a second man (x1.12) within 0.22 of his meet point. */
+export const LOOSE_CHASE_SPEED_BOOST = 1.2;
+export const LOOSE_SECOND_CHASE_SPEED_BOOST = 1.12;
+export const LOOSE_SECOND_CHASER_MAX_DIST = 0.22;
+/** v12.45 a presser during a Director highlight holds this goal-side stand-off (contain, no tackle). */
+export const DIRECTOR_CONTAIN_STAND_OFF = 0.045;
 /** v12.42 the presser's cover man stays this far off the ball, behind the duel. */
 export const BALL_ZONE_COVER_CLEAR = 0.135;
 /** v12.42 a player caught inside the ball zone leaves it at this sprint demand. */

@@ -152,8 +152,8 @@ function buildTestSimState(params: {
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
   it('1. Catalog & 18-State Action / FX Contract Completeness', () => {
     // v12.38.0: 20 -> 25 actions (5 dedicated skill bodies: elastico / croqueta / cruyff / nutmeg / sombrero)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
-    expect(SKILL_MOVE_IDS).toHaveLength(8);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74); // v12.45: +35 motion-library actions (keeper, traps, pace gaits, turns, skills, strikes)
+    expect(SKILL_MOVE_IDS).toHaveLength(14); // v12.45: +6 elite moves
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);
     expect(OFF_BALL_INTENT_IDS.length).toBeGreaterThanOrEqual(10);
@@ -188,7 +188,7 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
       expect(PASS_PATTERN_CATALOG[id].id).toBe(id);
     }
 
-    expect(Object.keys(createEmptySkillRecord())).toHaveLength(8);
+    expect(Object.keys(createEmptySkillRecord())).toHaveLength(14);
     expect(Object.keys(createEmptyShotStyleRecord())).toHaveLength(9);
     expect(Object.keys(createEmptyPassPatternRecord())).toHaveLength(7);
     expect(Object.keys(createEmptyOffBallIntentRecord())).toHaveLength(

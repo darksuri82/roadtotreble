@@ -81,6 +81,21 @@ import {
   type PlayerAppearance,
 } from '../types/appearance';
 
+// v12.45: the motion library adds keeper claims / punches / the collapse save / the punt, the header
+// cushion, the in-front lift and scoop turns, and the scissors volley / diving header
+const V1245_AIRBORNE_BASE = ['header_jump', 'gk_dive', 'celebrate', 'volley_kick', 'diving_tap_in', 'knockdown_header'];
+const V1245_AIRBORNE_ACTIONS = [
+  'gk_high_claim',
+  'gk_punch_clear',
+  'gk_low_collapse_save',
+  'gk_punt_kick',
+  'trap_header_cushion',
+  'turn_infront_lift',
+  'skill_scoop_turn',
+  'shot_scissors_volley',
+  'shot_diving_header',
+];
+
 // ----------------------------------------------------------------------------
 // helpers
 // ----------------------------------------------------------------------------
@@ -220,11 +235,12 @@ function placeCarrier(sim: PitchSimState, x: number, y: number, vx: number, vy: 
 }
 
 const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
-  idle: 6,
+  // v12.45: idle / shield_scan / gk_ready / receive_trap / the 6f one-shots gained 2 key in-betweens, gk_dive 8 -> 10
+  idle: 8,
   jog: 8,
   sprint: 8,
   dribble_run: 8,
-  shield_scan: 6,
+  shield_scan: 8,
   jockey_defend: 8,
   call_for_ball: 6,
   pass_kick: 6,
@@ -235,8 +251,8 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   duel_clash: 6,
   slide_tackle: 8,
   header_jump: 8,
-  gk_ready: 6,
-  gk_dive: 8,
+  gk_ready: 8,
+  gk_dive: 10,
   celebrate: 8,
   throw_in: 6,
   volley_kick: 8,
@@ -247,21 +263,60 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   skill_nutmeg: 8,
   skill_sombrero: 8,
   // v12.39 first-touch trap
-  receive_trap: 6,
-  dribble_cut: 6,
-  sole_roll_turn: 6,
-  chest_trap: 6,
-  gk_sweep_clear: 6,
+  receive_trap: 8,
+  dribble_cut: 8,
+  sole_roll_turn: 8,
+  chest_trap: 8,
+  gk_sweep_clear: 8,
   // v12.44 team-play one-shots + sprint variants
-  backheel_pass: 6,
-  first_time_flick: 6,
-  dummy_leave: 6,
-  chip_dink: 6,
-  diving_tap_in: 6,
-  knockdown_header: 6,
+  backheel_pass: 8,
+  first_time_flick: 8,
+  dummy_leave: 8,
+  chip_dink: 8,
+  diving_tap_in: 8,
+  knockdown_header: 8,
   knock_on_sprint: 8,
   dribble_sprint: 8,
   chase_sprint: 8,
+  // v12.45 keeper library
+  gk_sidestep_shuffle: 8,
+  gk_low_scoop_collect: 8,
+  gk_mid_catch: 6,
+  gk_high_claim: 8,
+  gk_punch_clear: 8,
+  gk_low_collapse_save: 8,
+  gk_one_v_one_spread: 8,
+  gk_throw_roll: 8,
+  gk_punt_kick: 8,
+  // v12.45 first-touch traps
+  trap_directional_inside: 8,
+  trap_outside_speed: 8,
+  trap_sole_kill: 8,
+  trap_thigh: 8,
+  trap_aerial_dead_kill: 8,
+  trap_header_cushion: 8,
+  // v12.45 pace gaits
+  walk_scan: 8,
+  tempo_stride: 8,
+  dribble_slow_stalk: 8,
+  stop_and_go_burst: 10,
+  decel_plant_cut: 8,
+  backpedal_track: 8,
+  // v12.45 turns, elite skills, special passes and strikes
+  turn_hook_inside_out: 8,
+  turn_sole_drag_spin: 8,
+  turn_infront_lift: 8,
+  skill_v_drag: 8,
+  skill_berbatov_turn: 10,
+  skill_mcgeady_spin: 8,
+  skill_ronaldo_chop: 8,
+  skill_scoop_turn: 8,
+  skill_fake_shot_stop: 8,
+  pass_trivela: 8,
+  pass_rabona: 8,
+  pass_sliding_save: 8,
+  shot_scissors_volley: 10,
+  shot_diving_header: 8,
 };
 
 // ----------------------------------------------------------------------------
@@ -279,7 +334,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -321,7 +376,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne).map((f) => f.action),
     );
     for (const a of airborneActions) {
-      expect(['header_jump', 'gk_dive', 'celebrate', 'volley_kick', 'diving_tap_in', 'knockdown_header']).toContain(a);
+      expect([...V1245_AIRBORNE_BASE, ...V1245_AIRBORNE_ACTIONS]).toContain(a);
     }
   });
 
@@ -343,7 +398,14 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           action === 'slide_tackle' ||
           action === 'header_jump' ||
           action === 'celebrate' ||
-          action === 'volley_kick';
+          action === 'volley_kick' ||
+          // v12.45: keeper leaps / the collapse dive, the scissors volley, the diving header, the sliding save
+          action === 'gk_high_claim' ||
+          action === 'gk_punch_clear' ||
+          action === 'gk_low_collapse_save' ||
+          action === 'shot_scissors_volley' ||
+          action === 'shot_diving_header' ||
+          action === 'pass_sliding_save';
         // v12.38.0: caps scaled by 64/52 (~1.23): 9 -> 11.1px, 4.5 -> 5.5px. The v12.38 throw-in
         // carries the ball far behind the head with the back arched like a bow (arms 76 -> 168 deg),
         // so its wind-up / release swing moves the mass centre up to ~6.8px: capped at 8px.
@@ -369,7 +431,8 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
   it('5. height tiers keep head-top order L < M < S on every grounded frame', () => {
     for (let i = 0; i < PITCH_SPRITE_FRAME_COUNT; i += 1) {
       const f = PITCH_SPRITE_FRAMES[i];
-      if (f.airborne || f.action === 'gk_dive') continue;
+      // v12.45: the collapse save and the diving header lie flat (height reads as length, like the dive)
+      if (f.airborne || f.action === 'gk_dive' || f.action === 'gk_low_collapse_save' || f.action === 'shot_diving_header') continue;
       const top = (h: PlayerAppearance['height']) =>
         computePixelGridBounds(bake(i, makePlayerAppearance(h, 2, 'short_neat', 'black', 'normal'))).minY;
       const tS = top('S');
@@ -792,8 +855,8 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
     expect(pitchMatch2dSrc).toContain('crowdExcitement');
 
     // v12.38.0 caps: 1x 28 -> 40Hz, 2x 28 -> 32Hz, 4x 12 -> 16Hz
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(40);
-    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(32);
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(42); // v12.45: 40 -> 42
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(36); // v12.45: 32 -> 36
     expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
     const run2x = resolveAgentSpriteFrame(
       { spriteAction: 'sprint', spriteAnimTimer: 0.4, facingRight: true, vx: 0.35, vy: 0 },

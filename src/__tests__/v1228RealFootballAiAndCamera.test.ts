@@ -388,10 +388,10 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
   });
 
   it('5) animates all 8 skills in 3-beat 0.56-0.76s ball-foot choreography with 25 dedicated action states', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74); // v12.45: +35 motion-library actions (keeper, traps, pace gaits, turns, skills, strikes)
     // v12.38.0: 64x64 hero SD sheet, 186 frames (18x8f + 7x6f) -> 11904x128 strip
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
-    expect(PITCH_SPRITE_STRIP_W).toBe(17664);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
+    expect(PITCH_SPRITE_STRIP_W).toBe(37760);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     for (const action of PITCH_SPRITE_ACTIONS) {
@@ -416,7 +416,8 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
     for (const id of SKILL_MOVE_IDS) {
       const spec = SKILL_MOVE_CATALOG[id];
       expect(spec.duration).toBeGreaterThanOrEqual(0.56);
-      expect(spec.duration).toBeLessThanOrEqual(0.76);
+      // v12.45: the sombrero is a real lofted flight under gravity, so it runs longer
+      expect(spec.duration).toBeLessThanOrEqual(id === 'sombrero_flick' ? 1.3 : 0.76);
 
       const st = createSim({ seed: `skill-3beat-${id}` });
       const actor = st.homeAgents[9];

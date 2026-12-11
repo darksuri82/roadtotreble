@@ -9,12 +9,14 @@ import {
   renderSdCharacterFrame,
   SD_ACTION_POSES,
   SD_CLUBHOUSE_WALK_POSES,
+  SD_KEY_INBETWEENS,
   SD_SPRITE_CELL,
   SD_SPRITE_CENTER_X,
   SD_SPRITE_FOOT_Y,
   SD_SPRITE_OUTLINE,
   SD_TIER_METRICS,
   resolveSdPoseLift,
+  sdKeyToFrame,
   type SdBeardStyle,
   type SdCharacterSpec,
   type SdClubhouseView,
@@ -166,6 +168,45 @@ const ACTION_TIMING: Readonly<
   knock_on_sprint: { loop: true, baseHz: 15.6, durationSec: 0.51 },
   dribble_sprint: { loop: true, baseHz: 14.8, durationSec: 0.54 },
   chase_sprint: { loop: true, baseHz: 15.4, durationSec: 0.52 },
+  // v12.45 keeper: the shuffle is a loop, the catches quick, the saves / punch / punt full actions
+  gk_sidestep_shuffle: { loop: true, baseHz: 10.0, durationSec: 0.8 },
+  gk_low_scoop_collect: { loop: false, baseHz: 18.0, durationSec: 0.44 },
+  gk_mid_catch: { loop: false, baseHz: 18.0, durationSec: 0.33 },
+  gk_high_claim: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  gk_punch_clear: { loop: false, baseHz: 17.0, durationSec: 0.47 },
+  gk_low_collapse_save: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  gk_one_v_one_spread: { loop: false, baseHz: 15.0, durationSec: 0.53 },
+  gk_throw_roll: { loop: false, baseHz: 15.0, durationSec: 0.53 },
+  gk_punt_kick: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  // v12.45 traps (0.30..0.40s: the touch, the give, the set)
+  trap_directional_inside: { loop: false, baseHz: 22.0, durationSec: 0.36 },
+  trap_outside_speed: { loop: false, baseHz: 24.0, durationSec: 0.33 },
+  trap_sole_kill: { loop: false, baseHz: 22.0, durationSec: 0.36 },
+  trap_thigh: { loop: false, baseHz: 21.0, durationSec: 0.38 },
+  trap_aerial_dead_kill: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  trap_header_cushion: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  // v12.45 pace gaits (distance-synced like jog / sprint)
+  walk_scan: { loop: true, baseHz: 8.0, durationSec: 1.0 },
+  tempo_stride: { loop: true, baseHz: 13.8, durationSec: 0.58 },
+  dribble_slow_stalk: { loop: true, baseHz: 10.0, durationSec: 0.8 },
+  stop_and_go_burst: { loop: true, baseHz: 17.0, durationSec: 0.59 },
+  decel_plant_cut: { loop: true, baseHz: 13.0, durationSec: 0.62 },
+  backpedal_track: { loop: true, baseHz: 11.0, durationSec: 0.73 },
+  // v12.45 turns / skills / specials
+  turn_hook_inside_out: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  turn_sole_drag_spin: { loop: false, baseHz: 18.0, durationSec: 0.44 },
+  turn_infront_lift: { loop: false, baseHz: 18.0, durationSec: 0.44 },
+  skill_v_drag: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  skill_berbatov_turn: { loop: false, baseHz: 15.0, durationSec: 0.67 },
+  skill_mcgeady_spin: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  skill_ronaldo_chop: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  skill_scoop_turn: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  skill_fake_shot_stop: { loop: false, baseHz: 14.2, durationSec: 0.56 },
+  pass_trivela: { loop: false, baseHz: 18.0, durationSec: 0.44 },
+  pass_rabona: { loop: false, baseHz: 17.0, durationSec: 0.47 },
+  pass_sliding_save: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  shot_scissors_volley: { loop: false, baseHz: 17.0, durationSec: 0.59 },
+  shot_diving_header: { loop: false, baseHz: 16.0, durationSec: 0.5 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -1238,7 +1279,24 @@ function defaultCreateStripCanvas(
 }
 
 /** Cycles every player needs from the first second of a half: stand, jog, sprint (keepers: set stance). */
-export const PITCH_SPRITE_ESSENTIAL_ACTIONS: readonly PitchSpriteAction[] = ['idle', 'jog', 'sprint', 'gk_ready'];
+export const PITCH_SPRITE_ESSENTIAL_ACTIONS: readonly PitchSpriteAction[] = [
+  'idle',
+  'jog',
+  'sprint',
+  'gk_ready',
+  // v12.45 the keeper's line shuffle is part of his standing set (keepers only)
+  'gk_sidestep_shuffle',
+];
+/** Essential cycles that only a keeper's strip carries. */
+const PITCH_SPRITE_GK_ONLY_ESSENTIALS: readonly PitchSpriteAction[] = ['gk_ready', 'gk_sidestep_shuffle'];
+/**
+ * v12.45 the 35 actions of the v12.45 motion library are never streamed by the background baker:
+ * each segment is baked on demand only (`ensureFrame` / the per-frame `beginRenderFrame` budget), so a
+ * player's strip costs the same memory as before unless he actually plays those bodies.
+ */
+export const PITCH_SPRITE_ON_DEMAND_ACTIONS: readonly PitchSpriteAction[] = PITCH_SPRITE_ACTIONS.slice(
+  PITCH_SPRITE_ACTIONS.indexOf('gk_sidestep_shuffle'),
+);
 /**
  * v12.44 gait loops baked in the background right after the essential cycles (never in the kick-off
  * prewarm, so the first paint costs exactly what it did with 30 actions).
@@ -1260,7 +1318,7 @@ function buildSpriteBakeOrder(isGk: boolean): Uint16Array {
     }
   };
   for (const action of PITCH_SPRITE_ESSENTIAL_ACTIONS) {
-    if (action === 'gk_ready' && !isGk) continue;
+    if (PITCH_SPRITE_GK_ONLY_ESSENTIALS.includes(action) && !isGk) continue;
     const spec = PITCH_SPRITE_ACTION_SPECS[action];
     for (let i = 0; i < spec.frameCount; i += 1) push(spec.startFrame + i);
   }
@@ -1272,7 +1330,9 @@ function buildSpriteBakeOrder(isGk: boolean): Uint16Array {
       for (let i = 0; i < spec.frameCount; i += 1) push(spec.startFrame + i);
     }
   }
-  for (let f = 0; f < PITCH_SPRITE_FRAME_COUNT; f += 1) push(f);
+  for (let f = 0; f < PITCH_SPRITE_FRAME_COUNT; f += 1) {
+    if (!PITCH_SPRITE_ON_DEMAND_ACTIONS.includes(PITCH_SPRITE_FRAMES[f].action)) push(f);
+  }
   return Uint16Array.from(order);
 }
 
@@ -1283,7 +1343,15 @@ const SPRITE_ESSENTIAL_FRAME_COUNT_OUTFIELD = ['idle', 'jog', 'sprint'].reduce(
   0,
 );
 const SPRITE_ESSENTIAL_FRAME_COUNT_GK =
-  SPRITE_ESSENTIAL_FRAME_COUNT_OUTFIELD + PITCH_SPRITE_ACTION_SPECS.gk_ready.frameCount;
+  SPRITE_ESSENTIAL_FRAME_COUNT_OUTFIELD +
+  PITCH_SPRITE_ACTION_SPECS.gk_ready.frameCount +
+  PITCH_SPRITE_ACTION_SPECS.gk_sidestep_shuffle.frameCount;
+/** v12.45 frames the background baker streams for one strip (the on-demand library excluded). */
+export const PITCH_SPRITE_BACKGROUND_FRAME_COUNT = SPRITE_BAKE_ORDER_OUTFIELD.length;
+const IN_BAKE_ORDER_OUTFIELD = new Uint8Array(PITCH_SPRITE_FRAME_COUNT);
+for (const f of SPRITE_BAKE_ORDER_OUTFIELD) IN_BAKE_ORDER_OUTFIELD[f] = 1;
+const IN_BAKE_ORDER_GK = new Uint8Array(PITCH_SPRITE_FRAME_COUNT);
+for (const f of SPRITE_BAKE_ORDER_GK) IN_BAKE_ORDER_GK[f] = 1;
 
 function spriteBakeNowMs(): number {
   return typeof performance !== 'undefined' ? performance.now() : Date.now();
@@ -1296,9 +1364,13 @@ interface SpriteStripSurface {
 
 interface SpriteStripBakeState {
   readonly spec: SdCharacterSpec;
+  /** Eager entries keep their grids; v12.45 lazy entries never retain them (canvas only). */
   readonly grids: PixelGrid[];
   readonly baked: Uint8Array;
   readonly order: Uint16Array;
+  readonly inOrder: Uint8Array;
+  /** Frames of `order` baked so far (the background baker's progress). */
+  orderBaked: number;
   readonly essentialCount: number;
   /** Eager entries: the whole 11904x128 strip. */
   readonly strip: SpriteStripSurface | null;
@@ -1409,7 +1481,7 @@ export class PitchSpriteSheetCache {
   /** Frames still waiting for the background baker, over every cached strip. */
   public get pendingFrameCount(): number {
     let pending = 0;
-    for (const st of this.states.values()) pending += PITCH_SPRITE_FRAME_COUNT - st.bakedCount;
+    for (const st of this.states.values()) pending += st.order.length - st.orderBaked;
     return pending;
   }
 
@@ -1430,7 +1502,8 @@ export class PitchSpriteSheetCache {
     const f = clampFrameIndex(frameIndex);
     if (st.baked[f] === 1) return;
     const grid = renderSdCharacterFrame(st.spec, poseForFrame(f)).grid;
-    st.grids[f] = grid;
+    // v12.45: a lazy strip keeps only its canvas (a retained 4096-cell grid per frame was ~32KB each)
+    if (st.strip) st.grids[f] = grid;
     if (st.strip) {
       if (st.strip.ctx) {
         flushGridCellToStrip(st.strip.ctx, grid, f * PITCH_SPRITE_CELL_W, this.flushScratch(st.strip.ctx));
@@ -1443,6 +1516,7 @@ export class PitchSpriteSheetCache {
     }
     st.baked[f] = 1;
     st.bakedCount += 1;
+    if (st.inOrder[f] === 1) st.orderBaked += 1;
   }
 
   /** The action's own small canvas (frameCount cells x 2 facing rows), allocated on first use. */
@@ -1530,6 +1604,8 @@ export class PitchSpriteSheetCache {
       grids: [] as PixelGrid[],
       baked: new Uint8Array(PITCH_SPRITE_FRAME_COUNT),
       order: request.isGk ? SPRITE_BAKE_ORDER_GK : SPRITE_BAKE_ORDER_OUTFIELD,
+      inOrder: request.isGk ? IN_BAKE_ORDER_GK : IN_BAKE_ORDER_OUTFIELD,
+      orderBaked: 0,
       essentialCount: request.isGk ? SPRITE_ESSENTIAL_FRAME_COUNT_GK : SPRITE_ESSENTIAL_FRAME_COUNT_OUTFIELD,
       strip,
       segments,
@@ -1547,7 +1623,11 @@ export class PitchSpriteSheetCache {
       canvas: strip ? strip.canvas : null,
       get frameGrids(): readonly PixelGrid[] {
         bakeAll();
-        return st.grids;
+        if (st.strip) return st.grids;
+        // v12.45 lazy: grids are not retained, so they are rendered again for the caller (tests / tools)
+        return Array.from({ length: PITCH_SPRITE_FRAME_COUNT }, (_, f) =>
+          renderSdCharacterFrame(st.spec, poseForFrame(f)).grid,
+        );
       },
       ensureFrame: bakeFrame,
       isFrameBaked: (frameIndex: number) => st.baked[clampFrameIndex(frameIndex)] === 1,
@@ -1716,7 +1796,12 @@ export function drawBakedPitchSpriteFrame(
  * also lifted on screen above the foot ring (which stays on the turf and reads as the shadow).
  * Purely visual: the match simulation never reads it, so 1x/2x/4x stay deterministic.
  */
-export const PITCH_ACTION_SCREEN_LIFT: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = {
+/**
+ * Authored on the hand-made key poses. v12.45 inserts spline in-betweens into the older 6-key
+ * strips (SD_KEY_INBETWEENS), so the table is expanded onto the final strips below: a key keeps its
+ * lift, an in-between takes the rounded midpoint of its two keys.
+ */
+const SCREEN_LIFT_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = {
   header_jump: [0, 2, 5, 7, 6, 3, 1, 0],
   volley_kick: [0, 1, 3, 4, 3, 1, 0, 0],
   celebrate: [0, 2, 5, 4, 1, 0, 3, 0],
@@ -1724,7 +1809,32 @@ export const PITCH_ACTION_SCREEN_LIFT: Readonly<Partial<Record<PitchSpriteAction
   // v12.44 the knock-down is a real leap; the diving tap-in only skims the turf (micro lift)
   knockdown_header: [0, 2, 5, 4, 2, 0],
   diving_tap_in: [0, 1, 2, 2, 0, 0],
+  // v12.45 keeper leaps, the bicycle scissors (widest lift), the flying header, the cushion hop
+  gk_high_claim: [0, 1, 3, 5, 6, 4, 2, 0],
+  gk_punch_clear: [0, 1, 3, 5, 5, 3, 1, 0],
+  shot_scissors_volley: [0, 1, 3, 5, 7, 8, 7, 5, 2, 0],
+  shot_diving_header: [0, 1, 3, 4, 4, 2, 0, 0],
+  trap_header_cushion: [0, 1, 2, 2, 1, 0, 0, 0],
 };
+
+function expandKeyedLift(action: PitchSpriteAction, keys: readonly number[]): readonly number[] {
+  const ins = SD_KEY_INBETWEENS[action];
+  if (!ins) return keys;
+  const out: number[] = [];
+  for (let k = 0; k < keys.length; k += 1) {
+    out.push(keys[k]);
+    if (ins.includes(k)) out.push(Math.round((keys[k] + keys[Math.min(keys.length - 1, k + 1)]) / 2));
+  }
+  return out;
+}
+
+export const PITCH_ACTION_SCREEN_LIFT: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = (() => {
+  const out: Partial<Record<PitchSpriteAction, readonly number[]>> = {};
+  for (const [action, keys] of Object.entries(SCREEN_LIFT_KEYS) as [PitchSpriteAction, readonly number[]][]) {
+    out[action] = expandKeyedLift(action, keys);
+  }
+  return out;
+})();
 
 const FRAME_SCREEN_LIFT = new Uint8Array(PITCH_SPRITE_FRAME_COUNT);
 for (const action of PITCH_SPRITE_ACTIONS) {
@@ -1772,13 +1882,20 @@ export interface PitchActionKeyframeFx {
   readonly once?: boolean;
   /** Fires only while the player moves at least this fast (pitch units / s). */
   readonly minSpeed?: number;
+  /** v12.45 render-only hitstop held once on this frame (seconds; skipped at 4x). */
+  readonly hitstopSec?: number;
 }
+
+/** v12.45 the one strike hitstop of the bicycle scissors and the flying header. */
+export const PITCH_STRIKE_HITSTOP_SEC = 0.036;
 
 const BEHIND = Math.PI;
 
-export const PITCH_ACTION_KEYFRAME_FX: Readonly<
-  Partial<Record<PitchSpriteAction, readonly PitchActionKeyframeFx[]>>
-> = {
+/**
+ * Authored on the hand-made key poses (the frame field is a key index); expanded onto the v12.45
+ * strips with sdKeyToFrame so every cue still lands on the plant / strike / take-off / landing pose.
+ */
+const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly PitchActionKeyframeFx[]>>> = {
   // foot-plant dust on both contact squashes, a faint speed streak at full tilt
   sprint: [
     { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
@@ -1826,7 +1943,7 @@ export const PITCH_ACTION_KEYFRAME_FX: Readonly<
   ],
   diving_tap_in: [
     { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND },
-    { frame: 3, kind: 'kick_arc', sizeMult: 0.7, ahead: 0.01, z: 0.08, skipOnShot: true },
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.7, ahead: 0.01, z: 0.08, skipOnShot: true },
     { frame: 4, kind: 'turf_spray', count: 3 },
     { frame: 5, kind: 'puff_cloud', count: 2 },
   ],
@@ -1906,7 +2023,146 @@ export const PITCH_ACTION_KEYFRAME_FX: Readonly<
     { frame: 4, kind: 'puff_cloud', count: 2 },
     { frame: 7, kind: 'puff_cloud', count: 1 },
   ],
+  // ---- v12.45 pace gaits: plant dust only where a foot really bites, streaks only on a burst ----
+  tempo_stride: [
+    { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+    { frame: 5, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+  ],
+  stop_and_go_burst: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
+    { frame: 6, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 0.16 },
+  ],
+  decel_plant_cut: [
+    { frame: 0, kind: 'skid_mark', once: true },
+    { frame: 0, kind: 'dust_burst', count: 3, ahead: 0.004 },
+    { frame: 4, kind: 'dust_burst', count: 2, ahead: 0.003 },
+    { frame: 2, kind: 'speed_lines', count: 1, turn: BEHIND, once: true, minSpeed: 0.09 },
+  ],
+  // ---- v12.45 first touches: a soft puff where the ball dies, grass under the set ----
+  trap_directional_inside: [
+    { frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.007, sizeMult: 0.6 },
+    { frame: 5, kind: 'dust_burst', count: 1, ahead: 0.004 },
+  ],
+  trap_outside_speed: [
+    { frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.007, sizeMult: 0.55 },
+    { frame: 4, kind: 'dust_burst', count: 2, turn: BEHIND },
+  ],
+  trap_sole_kill: [{ frame: 3, kind: 'dust_burst', count: 1, ahead: 0.005 }],
+  trap_thigh: [{ frame: 3, kind: 'puff_cloud', count: 1, z: 0.35, ahead: 0.005, sizeMult: 0.55 }],
+  trap_aerial_dead_kill: [
+    { frame: 3, kind: 'puff_cloud', count: 1, z: 0.2, ahead: 0.007, sizeMult: 0.7 },
+    { frame: 6, kind: 'dust_burst', count: 1, ahead: 0.004 },
+  ],
+  trap_header_cushion: [
+    { frame: 3, kind: 'air_ring', atHead: true, ahead: 0.003, sizeMult: 0.6 },
+    { frame: 5, kind: 'puff_cloud', count: 1, sizeMult: 0.6 },
+  ],
+  // ---- v12.45 turns and skills: dust on the plant, a spin arc on the pivot ----
+  turn_hook_inside_out: [{ frame: 4, kind: 'dust_burst', count: 2, ahead: 0.003 }],
+  turn_sole_drag_spin: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.003 },
+    { frame: 4, kind: 'spin_arc', sizeMult: 0.7, z: 0.1 },
+  ],
+  turn_infront_lift: [{ frame: 3, kind: 'air_ring', z: 0.08, ahead: 0.006, sizeMult: 0.6 }],
+  skill_v_drag: [{ frame: 4, kind: 'dust_burst', count: 2, turn: BEHIND }],
+  skill_berbatov_turn: [
+    { frame: 2, kind: 'puff_cloud', count: 1, z: 0.25, ahead: 0.006, sizeMult: 0.6 },
+    { frame: 5, kind: 'spin_arc', sizeMult: 0.85, z: 0.12 },
+    { frame: 7, kind: 'dust_burst', count: 2, turn: BEHIND },
+  ],
+  skill_mcgeady_spin: [
+    { frame: 1, kind: 'dust_burst', count: 2 },
+    { frame: 3, kind: 'spin_arc', sizeMult: 0.8, z: 0.12 },
+    { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND },
+  ],
+  skill_ronaldo_chop: [
+    { frame: 4, kind: 'dust_burst', count: 3, ahead: 0.004 },
+    { frame: 5, kind: 'skid_mark' },
+  ],
+  skill_scoop_turn: [{ frame: 3, kind: 'air_ring', z: 0.1, ahead: 0.006, sizeMult: 0.6 }],
+  // the fake shot: a micro-flash on the dummy swing, then the skid of the stop
+  skill_fake_shot_stop: [
+    { frame: 2, kind: 'impact_flash', sizeMult: 0.45, ahead: 0.007, z: 0.1 },
+    { frame: 3, kind: 'skid_mark' },
+    { frame: 4, kind: 'dust_burst', count: 2, ahead: 0.004 },
+  ],
+  // outside-foot / behind-the-leg passes: the strike arc, then the curl ribbon
+  pass_trivela: [
+    { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND },
+    { frame: 4, kind: 'kick_arc', sizeMult: 0.6, ahead: 0.008, z: 0.12, skipOnShot: true },
+    { frame: 5, kind: 'curve_ribbon', sizeMult: 0.7, ahead: 0.012, z: 0.1, skipOnShot: true },
+  ],
+  pass_rabona: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 4, kind: 'kick_arc', sizeMult: 0.65, ahead: 0.008, z: 0.12, skipOnShot: true },
+    { frame: 5, kind: 'curve_ribbon', sizeMult: 0.75, ahead: 0.012, z: 0.1, skipOnShot: true },
+  ],
+  pass_sliding_save: [
+    { frame: 1, kind: 'skid_mark' },
+    { frame: 2, kind: 'turf_spray', count: 3 },
+    { frame: 3, kind: 'turf_spray', count: 3 },
+    { frame: 4, kind: 'turf_spray', count: 2 },
+    { frame: 5, kind: 'kick_arc', sizeMult: 0.55, ahead: 0.009, z: 0.06 },
+  ],
+  // the bicycle scissors: take-off puff, the spark on the overhead strike, landing puff + turf
+  shot_scissors_volley: [
+    { frame: 1, kind: 'puff_cloud', count: 2, turn: BEHIND },
+    { frame: 5, kind: 'volley_spark', count: 6, ahead: 0.006, z: 0.75, skipOnShot: true, hitstopSec: PITCH_STRIKE_HITSTOP_SEC },
+    { frame: 9, kind: 'puff_cloud', count: 3 },
+    { frame: 9, kind: 'turf_spray', count: 2 },
+  ],
+  shot_diving_header: [
+    { frame: 0, kind: 'dust_burst', count: 3, turn: BEHIND },
+    { frame: 3, kind: 'header_shock', count: 1, atHead: true, ahead: 0.005, skipOnShot: true, hitstopSec: PITCH_STRIKE_HITSTOP_SEC },
+    { frame: 6, kind: 'turf_spray', count: 3 },
+    { frame: 6, kind: 'puff_cloud', count: 2 },
+  ],
+  // ---- v12.45 keeper: glove sparks on the hands, a glint on the high claim, a starburst punch ----
+  gk_low_scoop_collect: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.004 },
+    { frame: 3, kind: 'glove_spark', count: 2, ahead: 0.006, z: 0.1 },
+  ],
+  gk_mid_catch: [{ frame: 2, kind: 'glove_spark', count: 3, ahead: 0.006, z: 0.5 }],
+  gk_high_claim: [
+    { frame: 0, kind: 'dust_burst', count: 2 },
+    { frame: 4, kind: 'claim_glint', atHead: true, ahead: 0.003 },
+    { frame: 4, kind: 'glove_spark', count: 3, atHead: true, ahead: 0.004 },
+    { frame: 7, kind: 'puff_cloud', count: 2 },
+  ],
+  gk_punch_clear: [
+    { frame: 0, kind: 'dust_burst', count: 2 },
+    { frame: 4, kind: 'save_starburst', atHead: true, ahead: 0.006 },
+    { frame: 4, kind: 'glove_spark', count: 4, atHead: true, ahead: 0.006 },
+    { frame: 7, kind: 'puff_cloud', count: 2 },
+  ],
+  gk_low_collapse_save: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 4, kind: 'glove_spark', count: 3, ahead: 0.006, z: 0.12 },
+    { frame: 4, kind: 'puff_cloud', count: 3 },
+    { frame: 5, kind: 'turf_spray', count: 2 },
+  ],
+  gk_one_v_one_spread: [
+    { frame: 3, kind: 'dust_burst', count: 3, ahead: 0.004 },
+    { frame: 4, kind: 'turf_spray', count: 2 },
+  ],
+  gk_throw_roll: [{ frame: 4, kind: 'puff_cloud', count: 1, ahead: 0.008, sizeMult: 0.6 }],
+  gk_punt_kick: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.85, ahead: 0.009, z: 0.3 },
+    { frame: 7, kind: 'puff_cloud', count: 2 },
+  ],
 };
+
+export const PITCH_ACTION_KEYFRAME_FX: Readonly<
+  Partial<Record<PitchSpriteAction, readonly PitchActionKeyframeFx[]>>
+> = (() => {
+  const out: Partial<Record<PitchSpriteAction, readonly PitchActionKeyframeFx[]>> = {};
+  for (const [action, cues] of Object.entries(KEYFRAME_FX_KEYS) as [PitchSpriteAction, readonly PitchActionKeyframeFx[]][]) {
+    out[action] = cues.map((cue) => ({ ...cue, frame: sdKeyToFrame(action, cue.frame) }));
+  }
+  return out;
+})();
 
 /**
  * Local frames entered between two samples of the same action (prevLocal -1 = just started).
@@ -1948,9 +2204,9 @@ export interface ResolvedAgentSpriteFrame {
   readonly effectiveHz: number;
 }
 
-/** Visual frame-rate ceilings: 1x 40Hz (a foot-locked 5 cycle/s sprint), 2x 32Hz, 4x 16Hz (light). */
-export const PITCH_SPRITE_MAX_HZ_NORMAL = 40;
-export const PITCH_SPRITE_MAX_HZ_2X = 32;
+/** Visual frame-rate ceilings: v12.45 1x 42Hz (a foot-locked 5 cycle/s sprint), 2x 36Hz, 4x 16Hz (light). */
+export const PITCH_SPRITE_MAX_HZ_NORMAL = 42;
+export const PITCH_SPRITE_MAX_HZ_2X = 36;
 export const PITCH_SPRITE_MAX_HZ_FAST = 16;
 /**
  * v12.38 gait cycles shown per distance-driven cycle at each playback speed. 1x and 2x play every
@@ -1982,6 +2238,13 @@ export const PITCH_SKILL_BODY_ACTIONS: readonly PitchSpriteAction[] = [
   'skill_cruyff',
   'skill_nutmeg',
   'skill_sombrero',
+  // v12.45 six more bodies (the Berbatov turn is 10 frames)
+  'skill_v_drag',
+  'skill_berbatov_turn',
+  'skill_mcgeady_spin',
+  'skill_ronaldo_chop',
+  'skill_scoop_turn',
+  'skill_fake_shot_stop',
 ];
 export const PITCH_SKILL_BODY_END_PROGRESS = 0.831;
 
@@ -2003,9 +2266,43 @@ export function isDistanceSyncedLocomotion(action: PitchSpriteAction): boolean {
     action === 'jockey_defend' ||
     action === 'knock_on_sprint' ||
     action === 'dribble_sprint' ||
-    action === 'chase_sprint'
+    action === 'chase_sprint' ||
+    isV1245PaceGait(action)
   );
 }
+
+/** v12.45 pace gaits + the keeper shuffle: all distance-synced 1:1 with the ground covered. */
+export const PITCH_V1245_PACE_GAITS: readonly PitchSpriteAction[] = [
+  'walk_scan',
+  'tempo_stride',
+  'dribble_slow_stalk',
+  'stop_and_go_burst',
+  'decel_plant_cut',
+  'backpedal_track',
+  'gk_sidestep_shuffle',
+];
+
+export function isV1245PaceGait(action: PitchSpriteAction): boolean {
+  return PITCH_V1245_PACE_GAITS.includes(action);
+}
+
+/** Nominal ground speed of a gait when the caller does not pass a velocity (pitch units / s). */
+const GAIT_DEFAULT_SPEED: Readonly<Partial<Record<PitchSpriteAction, number>>> = {
+  sprint: 0.18,
+  knock_on_sprint: 0.18,
+  chase_sprint: 0.18,
+  dribble_sprint: 0.16,
+  stop_and_go_burst: 0.17,
+  dribble_run: 0.14,
+  tempo_stride: 0.11,
+  decel_plant_cut: 0.1,
+  jog: 0.09,
+  jockey_defend: 0.06,
+  dribble_slow_stalk: 0.05,
+  backpedal_track: 0.05,
+  gk_sidestep_shuffle: 0.05,
+  walk_scan: 0.025,
+};
 
 function frameResult(
   action: PitchSpriteAction,
@@ -2083,25 +2380,19 @@ export function resolveAgentSpriteFrame(
     return frameResult(action, Math.min(0.9999, progress) * spec.frameCount, row, cappedHz);
   }
 
-  const defaultSpeed =
-    action === 'sprint' || action === 'knock_on_sprint' || action === 'chase_sprint'
-      ? 0.18
-      : action === 'dribble_sprint'
-        ? 0.16
-        : action === 'dribble_run'
-        ? 0.14
-        : action === 'jog'
-          ? 0.09
-          : action === 'jockey_defend'
-            ? 0.06
-            : 0;
+  const defaultSpeed = GAIT_DEFAULT_SPEED[action] ?? 0;
   const moveSpeed =
     agent.vx !== undefined && agent.vy !== undefined
       ? Math.hypot(agent.vx, agent.vy)
       : defaultSpeed;
   const simTimerRate = computeAgentAnimTimerRate(action, moveSpeed);
   const speedScale =
-    action === 'sprint' || action === 'knock_on_sprint' || action === 'dribble_sprint' || action === 'chase_sprint'
+    action === 'sprint' ||
+    action === 'knock_on_sprint' ||
+    action === 'dribble_sprint' ||
+    action === 'chase_sprint' ||
+    action === 'stop_and_go_burst' ||
+    action === 'tempo_stride'
       ? 0.78 + Math.min(0.62, moveSpeed * 3.0)
       : action === 'dribble_run'
         ? 0.7 + Math.min(0.55, moveSpeed * 2.8)
@@ -2994,6 +3285,9 @@ export const PITCH_FIELD_FX_KINDS = [
   'goal_confetti',
   'impact_flash',
   'woodwork_spark',
+  // v12.45 keeper hands: glove sparks on a catch / punch, a small glint on the high claim
+  'glove_spark',
+  'claim_glint',
 ] as const;
 export type PitchFieldFxKind = (typeof PITCH_FIELD_FX_KINDS)[number];
 export type PitchFxKind = ActivePitchFxCueId | PitchFieldFxKind | PitchRoleFxKind;
@@ -3366,6 +3660,28 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     drag: 2.4,
     gravityZ: 0.7,
   },
+  glove_spark: {
+    kind: 'glove_spark',
+    shape: 'spark',
+    defaultColor: '#f1f5f9',
+    defaultTtl: 0.26,
+    baseSize: 3.0,
+    burstCount: 4,
+    baseSpeed: 0.06,
+    drag: 3.2,
+    gravityZ: 0.5,
+  },
+  claim_glint: {
+    kind: 'claim_glint',
+    shape: 'star',
+    defaultColor: '#fefce8',
+    defaultTtl: 0.3,
+    baseSize: 3.4,
+    burstCount: 1,
+    baseSpeed: 0,
+    drag: 0,
+    gravityZ: 0,
+  },
 };
 
 export interface PitchFxParticle {
@@ -3415,6 +3731,8 @@ export const PITCH_FX_2X_CRITICAL_KINDS: ReadonlySet<PitchFxKind> = new Set<Pitc
   'goal_confetti',
   'impact_flash',
   'woodwork_spark',
+  'glove_spark',
+  'claim_glint',
 ]);
 
 /** Shot-strike kick arc (8.4 px / 0.26s) and the larger volley arc (9.2 px / 0.28s). */

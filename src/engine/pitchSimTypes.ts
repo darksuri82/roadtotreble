@@ -239,6 +239,47 @@ export const PITCH_SPRITE_ACTIONS = [
   'knock_on_sprint',
   'dribble_sprint',
   'chase_sprint',
+  // v12.45 keeper library (12 actions with gk_ready / gk_dive / gk_sweep_clear): the line shuffle,
+  // low scoop, chest catch, high claim, punch, collapsing low save, 1v1 spread, roll-out and punt
+  'gk_sidestep_shuffle',
+  'gk_low_scoop_collect',
+  'gk_mid_catch',
+  'gk_high_claim',
+  'gk_punch_clear',
+  'gk_low_collapse_save',
+  'gk_one_v_one_spread',
+  'gk_throw_roll',
+  'gk_punt_kick',
+  // v12.45 first touches by height and intent (8 with receive_trap / chest_trap)
+  'trap_directional_inside',
+  'trap_outside_speed',
+  'trap_sole_kill',
+  'trap_thigh',
+  'trap_aerial_dead_kill',
+  'trap_header_cushion',
+  // v12.45 pace gaits (distance-synced 1:1): walk, cruising stride, stalking dribble, burst from a
+  // standstill, braking plant, backpedal
+  'walk_scan',
+  'tempo_stride',
+  'dribble_slow_stalk',
+  'stop_and_go_burst',
+  'decel_plant_cut',
+  'backpedal_track',
+  // v12.45 turns, skills and special techniques
+  'turn_hook_inside_out',
+  'turn_sole_drag_spin',
+  'turn_infront_lift',
+  'skill_v_drag',
+  'skill_berbatov_turn',
+  'skill_mcgeady_spin',
+  'skill_ronaldo_chop',
+  'skill_scoop_turn',
+  'skill_fake_shot_stop',
+  'pass_trivela',
+  'pass_rabona',
+  'pass_sliding_save',
+  'shot_scissors_volley',
+  'shot_diving_header',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -250,6 +291,14 @@ export const PITCH_ANIM_TIMER_RATES = {
   dribble_run: { base: 2.4, slope: 15.0 },
   jog: { base: 1.8, slope: 13.0 },
   jockey_defend: { base: 1.8, slope: 10.0 },
+  // v12.45 pace gaits
+  walk_scan: { base: 1.2, slope: 12.0 },
+  tempo_stride: { base: 2.4, slope: 16.0 },
+  dribble_slow_stalk: { base: 1.8, slope: 13.0 },
+  stop_and_go_burst: { base: 2.8, slope: 18.0 },
+  decel_plant_cut: { base: 2.2, slope: 14.0 },
+  backpedal_track: { base: 1.8, slope: 12.0 },
+  gk_sidestep_shuffle: { base: 1.8, slope: 10.0 },
   default: { base: 1.4, slope: 0 },
 } as const;
 
@@ -258,7 +307,18 @@ export function computeAgentAnimTimerRate(
   moveSpeed: number,
 ): number {
   const safeSpeed = Math.max(0, moveSpeed);
-  if (action === 'knock_on_sprint' || action === 'dribble_sprint' || action === 'chase_sprint') {
+  if (
+    action === 'knock_on_sprint' ||
+    action === 'dribble_sprint' ||
+    action === 'chase_sprint' ||
+    action === 'walk_scan' ||
+    action === 'tempo_stride' ||
+    action === 'dribble_slow_stalk' ||
+    action === 'stop_and_go_burst' ||
+    action === 'decel_plant_cut' ||
+    action === 'backpedal_track' ||
+    action === 'gk_sidestep_shuffle'
+  ) {
     const r = PITCH_ANIM_TIMER_RATES[action];
     return r.base + safeSpeed * r.slope;
   }
@@ -308,6 +368,15 @@ export const PITCH_STRIDE_LENGTHS = {
   knock_on_sprint: 0.0324,
   dribble_sprint: 0.029,
   chase_sprint: 0.0296,
+  // v12.45 from the same rig (hip swing of each gait against jog 84deg -> 0.0256 / sprint 122deg -> 0.0312)
+  walk_scan: 0.0185,
+  tempo_stride: 0.0285,
+  dribble_slow_stalk: 0.021,
+  stop_and_go_burst: 0.0321,
+  decel_plant_cut: 0.0244,
+  backpedal_track: 0.019,
+  // the keeper's set-feet shuffle: short lateral steps, shorter than the outfield jockey
+  gk_sidestep_shuffle: 0.0226,
 } as const;
 /** Fastest gait cadence in cycles per sim second (a 0.2 u/s sprint stays foot-locked). */
 export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 6.5;
@@ -324,6 +393,17 @@ export function resolveLocomotionStrideLength(action: PitchSpriteAction): number
   if (action === 'dribble_run') return PITCH_STRIDE_LENGTHS.dribble_run;
   if (action === 'jog') return PITCH_STRIDE_LENGTHS.jog;
   if (action === 'jockey_defend') return PITCH_STRIDE_LENGTHS.jockey_defend;
+  if (
+    action === 'walk_scan' ||
+    action === 'tempo_stride' ||
+    action === 'dribble_slow_stalk' ||
+    action === 'stop_and_go_burst' ||
+    action === 'decel_plant_cut' ||
+    action === 'backpedal_track' ||
+    action === 'gk_sidestep_shuffle'
+  ) {
+    return PITCH_STRIDE_LENGTHS[action];
+  }
   return 0;
 }
 
@@ -373,6 +453,13 @@ export const SKILL_MOVE_IDS = [
   'cruyff_turn',
   'nutmeg_poke',
   'sombrero_flick',
+  // v12.45 real-football turns and tricks (attribute-gated, each with its own 64x64 body)
+  'v_drag',
+  'berbatov_turn',
+  'mcgeady_spin',
+  'ronaldo_chop',
+  'scoop_turn',
+  'fake_shot_stop',
 ] as const;
 export type PitchSkillMoveId = (typeof SKILL_MOVE_IDS)[number];
 
@@ -484,6 +571,8 @@ export interface ActiveSkillMoveState {
   spritePose: PitchSpriteAction;
   fxCue: PitchFxCueId;
   allowDuringDirector?: boolean;
+  /** v12.45 index of the last foot-touch beat already struck (the ball is free between beats) */
+  touchBeatIdx?: number;
 }
 
 export interface ActivePhysicalDuelState {
@@ -599,6 +688,8 @@ export interface PlayerAgentState {
   fetchingOwnBall?: boolean;
   /** v12.42 keeper: what he is doing off his line (rush to a loose ball, cross claim, 1v1) */
   gkMode?: 'sweep' | 'claim' | 'one_v_one' | null;
+  /** v12.45 the keeper holds the ball in his hands (his next release is a throw or a punt). */
+  gkBallInHands?: boolean;
   /** v12.42 keeper: simTime of the last tick the Director itself moved him (the AI then leaves him) */
   directorSteerAt?: number;
   callForBallTimer: number;
@@ -1347,6 +1438,19 @@ export interface PitchSimState {
     dribbleCuts?: number;
     soleRollTurns?: number;
     chestTraps?: number;
+    /** v12.45 loose balls that bounced off a leg (passive body collision) */
+    bodyDeflections?: number;
+    /** v12.45 first touches that turned the receiver toward the attack. */
+    firstTouchTurns?: number;
+    /** v12.45 keeper: loose balls taken in hand at his feet, punches, 1v1 spreads. */
+    gkLooseClaims?: number;
+    gkPunches?: number;
+    gkSpreads?: number;
+    /** v12.45 balls kept in at the line with a sliding stretch. */
+    slidingSaves?: number;
+    /** v12.45 ticks of the loose-ball race and of Director-time goal-side containment. */
+    looseChaseTicks?: number;
+    directorContainTicks?: number;
     gkSweeps?: number;
     gkClaims?: number;
     gkRushes?: number;

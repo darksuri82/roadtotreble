@@ -198,26 +198,31 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 // ----------------------------------------------------------------------------
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
-  it('1. release: v12.33.0 stays in the notes (v12.44.0 is current), What\'s New keeps the latest 5 updates (v12.41.0 ~ v12.44.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.44.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.44.0');
+  it('1. release: v12.33.0 stays in the notes (v12.45.0 is current), What\'s New keeps the latest 5 updates (v12.42.0 ~ v12.45.0) without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.45.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.45.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.44.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[2].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[2].version).toBe('v12.43.0');
     expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[3].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[3].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[4].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[3].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[4].version).toBe('v12.42.0');
     expect(PATCH_NOTES[4].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[5].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.41.0');
     expect(PATCH_NOTES[5].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[6].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[6].tag).toBe('MAJOR');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.33.0')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.41.0 ~ v12.44.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.42.0 ~ v12.45.0');
+    // v12.45.0: the v12.41.0 tab rolled off the popup (it lives on in the full patch notes)
+    expect(whatsNewSrc).toContain('version="v12.42.0"');
+    expect(whatsNewSrc).not.toContain('version="v12.41.0"');
+    expect(whatsNewSrc).not.toContain('v12410');
     // v12.44.0: the v12.40.0 tab rolled off the popup (it lives on in the full patch notes)
-    expect(whatsNewSrc).toContain('version="v12.41.0"');
     expect(whatsNewSrc).not.toContain('version="v12.40.0"');
     expect(whatsNewSrc).not.toContain('v12400');
     // v12.43.0: the v12.39.0 tab rolled off the popup (it lives on in the full patch notes)
@@ -333,13 +338,14 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   });
 
   it('5. 25 actions / 186 frames: volley_kick is an 8-frame airborne strike and bobbing run frames stay grounded', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74); // v12.45: +35 motion-library actions (keeper, traps, pace gaits, turns, skills, strikes)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
     const volley = PITCH_SPRITE_ACTION_SPECS.volley_kick;
     // v12.38.0: volley_kick (frames 138-145) is followed by the 5 new dedicated skill bodies;
     // v12.39.0: the 6f receive_trap follows skill_sombrero and closes the sheet
-    expect(volley.startFrame + volley.frameCount).toBe(146);
+    // v12.45: + 8 key in-between frames before the volley (idle, shield_scan, gk_ready, gk_dive) -> 154
+    expect(volley.startFrame + volley.frameCount).toBe(154);
     expect(PITCH_SPRITE_ACTION_SPECS.skill_elastico.startFrame).toBe(volley.startFrame + volley.frameCount);
     const sombrero = PITCH_SPRITE_ACTION_SPECS.skill_sombrero;
     const trap = PITCH_SPRITE_ACTION_SPECS.receive_trap;
@@ -347,17 +353,22 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     // v12.42.0: the four 6f ball-handling bodies follow receive_trap and now close the sheet
     expect(PITCH_SPRITE_ACTION_SPECS.dribble_cut.startFrame).toBe(trap.startFrame + trap.frameCount);
     const sweep = PITCH_SPRITE_ACTION_SPECS.gk_sweep_clear;
-    expect(sweep.startFrame + sweep.frameCount).toBe(216);
-    // v12.44.0: the 6 team-play one-shots + 3 sprint variants follow it and close the sheet
-    expect(PITCH_SPRITE_ACTION_SPECS.backheel_pass.startFrame).toBe(216);
+    // v12.45: + 18 key in-between frames up to the keeper sweep (216 -> 234)
+    expect(sweep.startFrame + sweep.frameCount).toBe(234);
+    // v12.44.0: the 6 team-play one-shots + 3 sprint variants follow it
+    expect(PITCH_SPRITE_ACTION_SPECS.backheel_pass.startFrame).toBe(234);
     const chase = PITCH_SPRITE_ACTION_SPECS.chase_sprint;
-    expect(chase.startFrame + chase.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
+    // v12.45: the 35-action motion library follows the sprint variants and closes the sheet
+    expect(PITCH_SPRITE_ACTION_SPECS.gk_sidestep_shuffle.startFrame).toBe(chase.startFrame + chase.frameCount);
+    const lastAction = PITCH_SPRITE_ACTION_SPECS.shot_diving_header;
+    expect(lastAction.startFrame + lastAction.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);
     // v12.38.0: the volley spring is a bob lift (up to +6px) instead of an airborne-flagged air lift
     expect(volley.frames.some((f) => f.airborne || f.bobLift >= 4)).toBe(true);
     for (const action of ['slide_tackle', 'header_jump', 'power_kick', 'gk_dive'] as const) {
-      expect(PITCH_SPRITE_ACTION_SPECS[action].frameCount).toBe(8);
+      // v12.45: the dive gained 2 key in-betweens (8 -> 10)
+      expect(PITCH_SPRITE_ACTION_SPECS[action].frameCount).toBe(action === 'gk_dive' ? 10 : 8);
     }
     let bobbing = 0;
     for (const action of ['jog', 'sprint', 'dribble_run'] as const) {
@@ -374,10 +385,10 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
   });
 
-  it('6. skills: wrong-footed defenders bite for 0.78s, the sombrero lifts to 0.85 and the 50:50 window is 0.36-0.50s', () => {
+  it('6. skills: wrong-footed defenders bite for 0.78s, the sombrero lifts to its physical apex and the 50:50 window is 0.36-0.50s', () => {
     expect(WRONG_FOOTED_TIMER_SEC).toBeCloseTo(0.78, 5);
     expect(WRONG_FOOTED_BRAKE_AT).toBeLessThan(WRONG_FOOTED_TIMER_SEC);
-    expect(SOMBRERO_PEAK_Z).toBeCloseTo(0.85, 5);
+    expect(SOMBRERO_PEAK_Z).toBeCloseTo(0.3, 5);
     expect(CONTESTED_DUEL_RADIUS).toBeCloseTo(0.048, 5);
     expect(CONTESTED_DUEL_MIN_SEC).toBeCloseTo(0.36, 5);
     expect(CONTESTED_DUEL_MAX_SEC).toBeCloseTo(0.5, 5);

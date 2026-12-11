@@ -17,6 +17,7 @@ import {
   PITCH_SPRITE_CELL_W,
   PITCH_SPRITE_CENTER_X,
   PITCH_SPRITE_ESSENTIAL_ACTIONS,
+  PITCH_SPRITE_ON_DEMAND_ACTIONS,
   PITCH_SPRITE_FOOT_Y,
   PITCH_SPRITE_FRAME_COUNT,
   PITCH_SPRITE_MAX_HZ_2X,
@@ -144,24 +145,25 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(19);
     expect(PITCH_SPRITE_STRIP_W).toBe(64 * PITCH_SPRITE_FRAME_COUNT);
-    expect(PITCH_SPRITE_STRIP_W).toBe(17664);
+    expect(PITCH_SPRITE_STRIP_W).toBe(37760);
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
   });
 
   it('2. 25 actions / 186 frames with 8 unique 8-frame skill bodies mapped 1:1 to the 8 skill moves', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(39); // v12.44: +6 team-play one-shots, +3 sprint variants
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(276);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74); // v12.45: +35 motion-library actions (keeper, traps, pace gaits, turns, skills, strikes)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
     let next = 0;
     for (const action of PITCH_SPRITE_ACTIONS) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(spec.startFrame).toBe(next);
       next += spec.frameCount;
     }
-    expect(next).toBe(276);
+    expect(next).toBe(590);
 
-    expect(PITCH_SKILL_BODY_ACTIONS).toHaveLength(8);
+    // v12.45: + 6 skill bodies (v-drag, Berbatov, McGeady, chop, scoop, fake shot); the Berbatov turn runs 10 frames
+    expect(PITCH_SKILL_BODY_ACTIONS).toHaveLength(14);
     for (const action of PITCH_SKILL_BODY_ACTIONS) {
-      expect(PITCH_SPRITE_ACTION_SPECS[action].frameCount).toBe(8);
+      expect(PITCH_SPRITE_ACTION_SPECS[action].frameCount).toBe(action === 'skill_berbatov_turn' ? 10 : 8);
       expect(isSkillBodyAction(action)).toBe(true);
     }
     expect(isSkillBodyAction('jog')).toBe(false);
@@ -178,12 +180,12 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
       );
     const peakHashes = new Set<number>();
     for (const action of PITCH_SKILL_BODY_ACTIONS) {
-      const start = PITCH_SPRITE_ACTION_SPECS[action].startFrame;
-      const hashes = Array.from({ length: 8 }, (_, f) => bake(start + f));
-      for (let f = 1; f < 8; f += 1) expect(hashes[f]).not.toBe(hashes[f - 1]);
+      const { startFrame: start, frameCount } = PITCH_SPRITE_ACTION_SPECS[action];
+      const hashes = Array.from({ length: frameCount }, (_, f) => bake(start + f));
+      for (let f = 1; f < frameCount; f += 1) expect(hashes[f]).not.toBe(hashes[f - 1]);
       peakHashes.add(hashes[4]);
     }
-    expect(peakHashes.size).toBe(8);
+    expect(peakHashes.size).toBe(PITCH_SKILL_BODY_ACTIONS.length);
   });
 
   it('3. skill body frames follow the move progress 0..0.831 over 8 frames', () => {
@@ -204,11 +206,11 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(PITCH_LOCOMOTION_PHASE_SCALE[1]).toBe(1);
     expect(PITCH_LOCOMOTION_PHASE_SCALE[2]).toBe(1);
     expect(PITCH_LOCOMOTION_PHASE_SCALE[4]).toBeCloseTo(0.45, 5);
-    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(40);
-    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(32);
+    expect(PITCH_SPRITE_MAX_HZ_NORMAL).toBe(42); // v12.45: 40 -> 42
+    expect(PITCH_SPRITE_MAX_HZ_2X).toBe(36); // v12.45: 32 -> 36
     expect(PITCH_SPRITE_MAX_HZ_FAST).toBe(16);
-    expect(resolvePitchSpriteMaxHz(1)).toBe(40);
-    expect(resolvePitchSpriteMaxHz(2)).toBe(32);
+    expect(resolvePitchSpriteMaxHz(1)).toBe(42);
+    expect(resolvePitchSpriteMaxHz(2)).toBe(36);
     expect(resolvePitchSpriteMaxHz(4)).toBe(16);
 
     // strides re-tuned to the measured 64px foot travel per gait cycle (M tier),
@@ -272,7 +274,9 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     // v12.38.1: a lazy entry allocates no canvas until its first frame (one small canvas per action)
     expect(factory.created).toHaveLength(0);
     expect(entry.canvas).toBeNull();
-    expect(cache.pendingFrameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
+    // v12.45: the motion-library actions are on-demand only, so the background queue holds the rest
+    const onDemandFrames = PITCH_SPRITE_ON_DEMAND_ACTIONS.reduce((n, a) => n + PITCH_SPRITE_ACTION_SPECS[a].frameCount, 0);
+    expect(cache.pendingFrameCount).toBe(PITCH_SPRITE_FRAME_COUNT - onDemandFrames);
 
     // budget 0: only the mandatory standing frame per player (+ the set stance for the two keepers)
     const baked = cache.prewarmEssentialSync(reqs, 0);
@@ -312,13 +316,13 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     while (pair.stepBackgroundBake(4) > 0 && guard < 5000) guard += 1;
     expect(pair.pendingFrameCount).toBe(0);
     expect(keeper.isFrameBaked?.(PITCH_SPRITE_ACTION_SPECS.gk_ready.startFrame + 1)).toBe(true);
-    expect(PITCH_SPRITE_ESSENTIAL_ACTIONS).toEqual(['idle', 'jog', 'sprint', 'gk_ready']);
+    expect(PITCH_SPRITE_ESSENTIAL_ACTIONS).toEqual(['idle', 'jog', 'sprint', 'gk_ready', 'gk_sidestep_shuffle']);
 
     // ImageData flush: one putImageData per frame, no per-run fillRect, both facings written
     const runnerRecs = new Set(
       Array.from({ length: PITCH_SPRITE_FRAME_COUNT }, (_, f) => small.byCanvas.get(runner.frameSource!(f, 0)!.canvas)!),
     );
-    expect(runnerRecs.size).toBe(39);
+    expect(runnerRecs.size).toBe(74);
     expect([...runnerRecs].reduce((n, r) => n + r.puts, 0)).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect([...runnerRecs].reduce((n, r) => n + r.fills, 0)).toBe(0);
     const jogStart = PITCH_SPRITE_ACTION_SPECS.jog.startFrame + 2;

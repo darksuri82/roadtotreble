@@ -13,6 +13,7 @@ import {
   GK_DIVE_CONTACT_RADIUS,
   INTERCEPT_MAX_Z,
   launchBallFlight,
+  recordBallTouch,
   setAgentPose,
 } from './pitchSkillBallPhysics';
 import type { PitchSimState, PlayerAgentState, TeamTacticalDoctrine } from './pitchSimTypes';
@@ -46,6 +47,21 @@ export const GK_LONG_TOUCH_REACH = 0.075;
 /** Pressed keeper: an opponent within 0.15 makes him decide within 0.25s. */
 export const GK_PRESSED_RADIUS = 0.15;
 export const GK_PRESSED_DECISION_SEC = 0.25;
+/**
+ * v12.45 a loose ball at his feet (<= 0.032, below 0.22) is taken at once: in his box with the hands
+ * (scoop / mid catch, 0 ms), or cleared first time when an opponent is within 0.065.
+ */
+export const GK_LOOSE_CLAIM_REACH = 0.032;
+export const GK_LOOSE_CLAIM_MAX_Z = 0.22;
+export const GK_LOOSE_CLEAR_OPP_DIST = 0.065;
+/** In his box he comes for a slow loose ball when no team-mate is clearly closer and facing it. */
+export const GK_BOX_LOOSE_MAX_SPEED = 0.26;
+export const GK_BOX_MATE_CLEARLY_CLOSER_SEC = 0.12;
+/** A cross with an opponent this close to the drop is punched, not caught. */
+export const GK_PUNCH_CONTEST_DIST = 0.042;
+export const GK_PUNCH_MIN_Z = 0.18;
+/** 1v1: he spreads himself (star block) once the carrier is this close. */
+export const GK_SPREAD_CARRIER_DIST = 0.06;
 /** Inside his own penalty area (16.5m x 40.3m on 105 x 68). */
 const OWN_BOX_DEPTH = 16.5 / 105;
 const OWN_BOX_HALF_WIDTH = 20.16 / 68;
@@ -138,6 +154,45 @@ function keeperFirstTimeClear(ctx: GoalkeeperStepContext, gk: PlayerAgentState):
   state.stats.gkFirstTimeClears = (state.stats.gkFirstTimeClears ?? 0) + 1;
 }
 
+/** v12.45 the punch: fist through the ball, up and out toward the touchline on its side. */
+function keeperPunchClear(ctx: GoalkeeperStepContext, gk: PlayerAgentState): void {
+  const { state, isHome } = ctx;
+  const ball = state.ball;
+  const side = ball.y < 0.5 ? -1 : 1;
+  ball.ownerTeamIsHome = null;
+  ball.ownerIdx = null;
+  ball.flightType = 'loose';
+  ball.flightProgress = 1;
+  ball.flightElapsed = 0;
+  ball.flightPath = [];
+  ball.receptionWindow = 0;
+  ball.passTargetTeamIsHome = null;
+  ball.passTargetIdx = null;
+  ball.passPattern = null;
+  ball.shotStyle = null;
+  ball.vx = (isHome ? 1 : -1) * 0.6;
+  ball.vy = side * 0.24;
+  ball.vz = 0.85;
+  ball.spinZ = 0;
+  ball.spinY = 0;
+  recordBallTouch(ball, isHome, gk.slotIndex);
+  gk.touchCooldown = Math.max(gk.touchCooldown, 0.3);
+  setAgentPose(gk, 'gk_punch_clear', 0.47, 'none');
+  state.carrierHoldTimer = 0;
+  state.stats.gkPunches = (state.stats.gkPunches ?? 0) + 1;
+}
+
+function isInOwnBox(isHome: boolean, x: number, y: number): boolean {
+  return getAttackDepth(isHome, x) <= OWN_BOX_DEPTH && Math.abs(y - 0.5) <= OWN_BOX_HALF_WIDTH;
+}
+
+/** v12.45 a keeper's hands on a ball in his box: the scoop below the knee, the catch above it. */
+function keeperHandsClaim(state: PitchSimState, gk: PlayerAgentState, isHome: boolean, z: number): void {
+  claimBallForKeeper(state, gk, isHome);
+  setAgentPose(gk, z > 0.12 ? 'gk_mid_catch' : 'gk_low_scoop_collect', z > 0.12 ? 0.33 : 0.44, 'none');
+  gk.gkBallInHands = true;
+}
+
 function setKeeperMode(state: PitchSimState, gk: PlayerAgentState, mode: PlayerAgentState['gkMode']): void {
   if (gk.gkMode === mode) return;
   gk.gkMode = mode;
@@ -221,9 +276,16 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
     });
     const reach = Math.hypot(ball.x - gk.x, ball.y - gk.y);
     if (ball.flightProgress >= 0.55 && ball.z <= GK_CLAIM_MAX_Z && reach <= GK_CLAIM_REACH) {
-      claimBallForKeeper(state, gk, isHome);
-      setAgentPose(gk, 'header_jump', 0.4, 'none');
-      state.stats.gkClaims = (state.stats.gkClaims ?? 0) + 1;
+      // v12.45: a contested high ball is punched; otherwise the leap-and-catch (or a chest-high catch)
+      const claimZ = ball.z;
+      if (claimZ >= GK_PUNCH_MIN_Z && nearestOutfieldDist(oppAgents, ball.x, ball.y) <= GK_PUNCH_CONTEST_DIST) {
+        keeperPunchClear(ctx, gk);
+      } else {
+        claimBallForKeeper(state, gk, isHome);
+        setAgentPose(gk, claimZ >= 0.2 ? 'gk_high_claim' : 'gk_mid_catch', claimZ >= 0.2 ? 0.5 : 0.33, 'none');
+        gk.gkBallInHands = true;
+        state.stats.gkClaims = (state.stats.gkClaims ?? 0) + 1;
+      }
       setKeeperMode(state, gk, null);
     }
     return true;
@@ -271,8 +333,10 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
           const inBox =
             getAttackDepth(isHome, gk.x) <= OWN_BOX_DEPTH && Math.abs(gk.y - 0.5) <= OWN_BOX_HALF_WIDTH;
           if (inBox) {
+            // v12.45 the low collapse onto the long touch (smothered at the striker's feet)
             claimBallForKeeper(state, gk, isHome);
-            setAgentPose(gk, 'gk_dive', 0.4, 'none');
+            setAgentPose(gk, 'gk_low_collapse_save', 0.5, 'none');
+            gk.gkBallInHands = true;
           } else {
             keeperFirstTimeClear(ctx, gk);
           }
@@ -294,6 +358,15 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
         speedBoost: GK_RUSH_SPEED_BOOST,
         isDefendingTeam: true,
       });
+      // v12.45 set and spread (star block) as the striker arrives
+      if (
+        Math.hypot(carrier.x - gk.x, carrier.y - gk.y) <= GK_SPREAD_CARRIER_DIST &&
+        gk.spriteAction !== 'gk_one_v_one_spread' &&
+        gk.spriteActionLockTimer <= 0
+      ) {
+        setAgentPose(gk, 'gk_one_v_one_spread', 0.53, 'none');
+        state.stats.gkSpreads = (state.stats.gkSpreads ?? 0) + 1;
+      }
       return true;
     }
   }
@@ -309,6 +382,28 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
       ball.z < INTERCEPT_MAX_Z &&
       ballSpeed <= GK_SLOW_PASS_MAX_SPEED;
     if (loose || slowPass) {
+      // v12.45 (freeze fix) the ball at his feet is never left standing: hands in the box (0 ms),
+      // a first-time clear with an opponent closing in
+      const gkToBallNow = Math.hypot(ball.x - gk.x, ball.y - gk.y);
+      if (gkToBallNow <= GK_LOOSE_CLAIM_REACH && ball.z <= GK_LOOSE_CLAIM_MAX_Z && gk.touchCooldown <= 0) {
+        if (nearestOutfieldDist(oppAgents, ball.x, ball.y) <= GK_LOOSE_CLEAR_OPP_DIST) {
+          keeperFirstTimeClear(ctx, gk);
+          setKeeperMode(state, gk, null);
+          return true;
+        }
+        if (isInOwnBox(isHome, ball.x, ball.y)) {
+          if (ball.lastTouchTeamIsHome !== isHome) {
+            keeperHandsClaim(state, gk, isHome, ball.z);
+          } else {
+            // a team-mate's ball: he takes it with his feet (Law 12), still at once
+            claimBallForKeeper(state, gk, isHome);
+            setAgentPose(gk, 'trap_sole_kill', 0.36, 'none');
+          }
+          state.stats.gkLooseClaims = (state.stats.gkLooseClaims ?? 0) + 1;
+          setKeeperMode(state, gk, null);
+          return true;
+        }
+      }
       const px = loose ? clamp(ball.x + ball.vx * 0.25, 0.01, 0.99) : ball.destX;
       const py = loose ? clamp(ball.y + ball.vy * 0.25, 0.02, 0.98) : ball.destY;
       const maxDepth = sweeper ? GK_RUSH_MAX_DEPTH_SWEEPER : GK_RUSH_MAX_DEPTH;
@@ -317,8 +412,27 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
         let oppEta = 99;
         for (let i = 1; i < oppAgents.length; i += 1) oppEta = Math.min(oppEta, etaOf(oppAgents[i], px, py));
         let mateEta = 99;
-        for (let i = 1; i < agents.length; i += 1) mateEta = Math.min(mateEta, etaOf(agents[i], px, py));
-        const goes = gkEta < oppEta + GK_RUSH_ETA_MARGIN && !(mateEta < gkEta - 0.15 && mateEta < oppEta);
+        let mateIdx = -1;
+        for (let i = 1; i < agents.length; i += 1) {
+          const e = etaOf(agents[i], px, py);
+          if (e < mateEta) {
+            mateEta = e;
+            mateIdx = i;
+          }
+        }
+        // v12.45 a slow loose ball in his own box is his unless a team-mate is clearly closer AND
+        // facing it (a defender running back toward his own goal leaves it to the keeper)
+        const boxLoose =
+          loose && isInOwnBox(isHome, px, py) && Math.hypot(ball.vx, ball.vy) <= GK_BOX_LOOSE_MAX_SPEED;
+        let mateFacesBall = false;
+        if (mateIdx > 0) {
+          const m = agents[mateIdx];
+          mateFacesBall = (px - m.x) * Math.cos(m.facingAngle) + (py - m.y) * Math.sin(m.facingAngle) > 0;
+        }
+        const mateTakesIt = boxLoose
+          ? mateEta < gkEta - GK_BOX_MATE_CLEARLY_CLOSER_SEC && mateFacesBall && mateEta < oppEta
+          : mateEta < gkEta - 0.15 && mateEta < oppEta;
+        const goes = gkEta < oppEta + GK_RUSH_ETA_MARGIN + (boxLoose ? 0.1 : 0) && !mateTakesIt;
         if (goes || gk.gkMode === 'sweep') {
           if (!goes && gkEta > oppEta + GK_RUSH_ETA_MARGIN + 0.25) {
             // Beaten to it: back to his goal

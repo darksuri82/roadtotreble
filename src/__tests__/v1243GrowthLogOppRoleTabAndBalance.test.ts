@@ -792,7 +792,7 @@ describe('v12.43.0 20-season check (EPL basic ops)', () => {
 // ============================================================================
 
 describe('v12.43.0 release and UI guardrails', () => {
-  it('12. the new tabs are wired, the sources stay plain, and v12.43.0 stays in the five popup tabs under v12.44.0', () => {
+  it('12. the new tabs are wired, the sources stay plain, and v12.43.0 stays in the five popup tabs under v12.45.0', () => {
     for (const [name, src] of Object.entries(UI_TEXT_SOURCES)) {
       expect(src, name).not.toMatch(/backdrop-blur/);
       expect(src, name).not.toMatch(/zoom\s*:/);
@@ -806,17 +806,18 @@ describe('v12.43.0 release and UI guardrails', () => {
     expect(tutorialSrc).toContain('성장 기록');
     expect(tutorialSrc).toContain('상대 선수별 역할');
 
-    // v12.44.0 is current; v12.43.0 stays in the patch notes and the five-tab popup
-    expect(CURRENT_APP_VERSION).toBe('v12.44.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.44.0');
+    // v12.45.0 is current; v12.43.0 stays in the patch notes and the five-tab popup
+    expect(CURRENT_APP_VERSION).toBe('v12.45.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.45.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.43.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[0]))).toBe(false);
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[1]))).toBe(false);
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[2]))).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12440')");
-    expect(whatsNewSrc).toContain("'v12.41.0 ~ v12.44.0'");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12450')");
+    expect(whatsNewSrc).toContain("'v12.42.0 ~ v12.45.0'");
+    expect(whatsNewSrc).not.toContain("'v12410'");
     expect(whatsNewSrc).toContain('version="v12.43.0"');
     expect(whatsNewSrc).not.toContain("'v12400'");
     expect(whatsNewSrc).not.toContain("'v12390'");

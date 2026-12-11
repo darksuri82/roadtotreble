@@ -70,6 +70,11 @@ import {
   GK_DIVE_LUNGE_SPEED,
   SHOT_BLOCK_CONTACT_RADIUS,
   LOOSE_BALL_CONTROL_RADIUS,
+  LOOSE_BALL_COLLECT_MAX_Z,
+  TRAP_LOW_BALL_Z,
+  CHEST_TRAP_POSE_SEC,
+  canTrapLooseBall,
+  resolveLooseTrapPose,
   resolveGroundDuelStrength,
   setAgentPose,
   SKILL_MOVE_CATALOG,
@@ -129,6 +134,7 @@ import {
 } from './pitchOffsideEngine';
 import type { PitchOffsideCall } from './pitchOffsideEngine';
 import { createEmptyRelationalRoleRecord } from './pitchRelationalSpatialAi';
+import { GK_LOOSE_CLEAR_OPP_DIST } from './pitchGoalkeeperEngine';
 import {
   executeFirstTimeTouch,
   noteTrappedReception,
@@ -1596,6 +1602,9 @@ function findDirectorKicker(state: PitchSimState, teamIsHome: boolean): PlayerAg
   return best;
 }
 
+/** v12.45 a ball running out this fast over a line is stretched for and kept in. */
+export const SLIDING_SAVE_MIN_OUT_SPEED = 0.1;
+
 /**
  * Mandatory penalty-box / 6-yard-box anti-freeze guard (~0.42s threshold).
  * Eliminates any possibility of ball, attacker, defender, or GK freezing in front of goal.
@@ -1632,62 +1641,65 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
       Math.hypot(ball.x - stallOwner.x, ball.y - stallOwner.y) <= DRIBBLE_CONTACT_REACH);
 
   // 1) Loose ball recovery (ownerIdx === null && flightProgress >= 1): physical first touch within 0.03, zero ghost magnet pass!
+  //    v12.45: the nearest ELIGIBLE foot within reach collects a rolling or bouncing ball up to chest
+  //    height (thigh / chest trap above the knee). Only the pending receiver himself is left to the
+  //    reception handler (opponents and the keeper can still nick it); a ball too quick for this
+  //    player's touch bounces off his leg instead (resolvePassiveBodyBallCollision); during a
+  //    confirmed-goal highlight the defending side contains but cannot steal it.
   if (ball.ownerIdx === null && ball.flightProgress >= 1) {
-    let bestIsHome = ball.x < 0.5;
+    const directorGoalGuard =
+      dirCue !== null &&
+      dirCue.outcome === 'goal' &&
+      (dirCue.stage === 'approach' || dirCue.stage === 'execute_route' || dirCue.stage === 'shot_flight');
+    let collector: PlayerAgentState | undefined;
+    let bestIsHome = true;
     let bestIdx = 0;
-    let bestScoreDist = 999;
-    let bestActualDist = 999;
-    let homeBestIdx = 1;
-    let homeBestScore = 999;
-    let awayBestIdx = 1;
-    let awayBestScore = 999;
-    for (const sideHome of [true, false]) {
-      const list = sideHome ? state.homeAgents : state.awayAgents;
-      for (let i = 0; i < list.length; i += 1) {
-        const d = Math.hypot(list[i].x - ball.x, list[i].y - ball.y);
-        const gkBonus =
-          i === 0 && ((sideHome && ball.x < 0.12) || (!sideHome && ball.x > 0.88))
-            ? -0.05
-            : 0;
-        const effD = d + gkBonus;
-        if (sideHome && effD < homeBestScore) {
-          homeBestScore = effD;
-          homeBestIdx = i;
-        }
-        if (!sideHome && effD < awayBestScore) {
-          awayBestScore = effD;
-          awayBestIdx = i;
-        }
-        if (effD < bestScoreDist) {
-          bestScoreDist = effD;
-          bestActualDist = d;
+    let bestD = LOOSE_BALL_CONTROL_RADIUS;
+    if (ball.z <= LOOSE_BALL_COLLECT_MAX_Z) {
+      for (const sideHome of [true, false]) {
+        if (directorGoalGuard && dirCue && sideHome !== dirCue.isHomeAttack) continue;
+        const list = sideHome ? state.homeAgents : state.awayAgents;
+        for (let i = 0; i < list.length; i += 1) {
+          const ag = list[i];
+          const d = Math.hypot(ag.x - ball.x, ag.y - ball.y);
+          if (d >= bestD) continue;
+          // The intended receiver of a just-missed pass takes it through the reception handler (inside 0.026)
+          if (ball.receptionWindow > 0 && ball.passTargetTeamIsHome === sideHome && ball.passTargetIdx === i) {
+            continue;
+          }
+          // v12.35: a kicker cannot take his own kick straight back - it has to leave his foot first
+          if (
+            sideHome === ball.lastTouchTeamIsHome &&
+            i === ball.lastTouchIdx &&
+            ball.flightElapsed < PASS_SELF_CONTACT_GRACE_SEC &&
+            Math.hypot(ball.vx, ball.vy) > 0.1
+          ) {
+            continue;
+          }
+          if (ag.touchCooldown > 0 || !canTrapLooseBall(ag, ball)) continue;
+          // v12.45 a keeper with an opponent closing in plays it first time (his own decision this
+          // tick, stepGoalkeeperIntelligence) instead of stopping it under the striker's boot
+          if (i === 0) {
+            const opps = sideHome ? state.awayAgents : state.homeAgents;
+            let oppD = 99;
+            for (let k = 1; k < opps.length; k += 1) oppD = Math.min(oppD, Math.hypot(opps[k].x - ball.x, opps[k].y - ball.y));
+            if (oppD <= GK_LOOSE_CLEAR_OPP_DIST) continue;
+          }
+          collector = ag;
+          bestD = d;
           bestIsHome = sideHome;
           bestIdx = i;
         }
       }
     }
-
-    const collectorList = bestIsHome ? state.homeAgents : state.awayAgents;
-    const collector = collectorList[bestIdx];
-
-    // The intended receiver of a just-missed pass takes it through the reception handler (inside 0.026)
-    const pendingReceiver =
-      ball.receptionWindow > 0 &&
-      ball.passTargetTeamIsHome === bestIsHome &&
-      ball.passTargetIdx === bestIdx;
-    if (
-      bestActualDist < LOOSE_BALL_CONTROL_RADIUS &&
-      collector &&
-      ball.z < 0.05 &&
-      !pendingReceiver &&
-      // v12.35: a kicker cannot take his own kick straight back - it has to leave his foot first
-      !(
-        bestIsHome === ball.lastTouchTeamIsHome &&
-        bestIdx === ball.lastTouchIdx &&
-        ball.flightElapsed < PASS_SELF_CONTACT_GRACE_SEC &&
-        Math.hypot(ball.vx, ball.vy) > 0.1
-      )
-    ) {
+    if (collector) {
+      const trapZ = ball.z;
+      // v12.45 a ball running out over a line is kept in with a sliding stretch (pass_sliding_save)
+      const outX = ball.x < 0.03 ? -1 : ball.x > 0.97 ? 1 : 0;
+      const outY = ball.y < 0.045 ? -1 : ball.y > 0.955 ? 1 : 0;
+      const outward = ball.vx * outX + ball.vy * outY;
+      const slidingSave =
+        collector.slotIndex !== 0 && trapZ <= 0.06 && (outX !== 0 || outY !== 0) && outward > SLIDING_SAVE_MIN_OUT_SPEED;
       ball.receptionWindow = 0;
       ball.ownedTime = 0;
       ball.flightPath = [];
@@ -1697,8 +1709,25 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
       // First-touch cushion on the loose ball: it keeps 24% of its roll and takes the collector's run
       ball.vx = ball.vx * FIRST_TOUCH_INCOMING_KEEP + collector.vx * FIRST_TOUCH_RECEIVER_KEEP;
       ball.vy = ball.vy * FIRST_TOUCH_INCOMING_KEEP + collector.vy * FIRST_TOUCH_RECEIVER_KEEP;
+      // a bouncing ball is killed on the thigh / chest: it drops at his feet, well damped
+      ball.vz = trapZ > 0.02 ? -Math.abs(ball.vz) * 0.2 : 0;
       ball.touchTimer = 0;
       ball.dribbleControlAngle = Math.atan2(ball.y - collector.y, ball.x - collector.x);
+      if (collector.spriteActionLockTimer <= 0 || trapZ > TRAP_LOW_BALL_Z) {
+        const trapPose = resolveLooseTrapPose(collector, trapZ, ball.lastTouchTeamIsHome);
+        setAgentPose(collector, trapPose, trapZ > TRAP_LOW_BALL_Z ? CHEST_TRAP_POSE_SEC : 0.22, 'none');
+        if (trapZ > TRAP_LOW_BALL_Z) state.stats.chestTraps = (state.stats.chestTraps ?? 0) + 1;
+        if (collector.slotIndex === 0) {
+          collector.gkBallInHands = trapPose === 'gk_mid_catch' || trapPose === 'gk_low_scoop_collect';
+        }
+      }
+      if (slidingSave) {
+        // the stretching boot turns it back infield (the cushion keeps a little of the pace)
+        if (outX !== 0) ball.vx = -outX * Math.abs(ball.vx) * 0.35;
+        if (outY !== 0) ball.vy = -outY * Math.abs(ball.vy) * 0.35;
+        setAgentPose(collector, 'pass_sliding_save', 0.5, 'none');
+        state.stats.slidingSaves = (state.stats.slidingSaves ?? 0) + 1;
+      }
       const isLooseTurnover =
         state.possessionIsHome !== bestIsHome ||
         (ball.lastTouchTeamIsHome !== null && ball.lastTouchTeamIsHome !== bestIsHome);
@@ -1737,42 +1766,8 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
       state.stats.boxFreezeGuardsFired += 1;
     }
 
-    if (state.looseBallStallTimer >= 0.45) {
-      const homeChaser = state.homeAgents[homeBestIdx];
-      const awayChaser = state.awayAgents[awayBestIdx];
-      if (homeChaser) {
-        applyAgentSteering({
-          agent: homeChaser,
-          targetX: ball.x,
-          targetY: ball.y,
-          sprintDemand: 1.0,
-          teammates: state.homeAgents,
-          opponents: state.awayAgents,
-          jockeyBallPos: { x: ball.x, y: ball.y },
-          doctrine: state.homeDoctrine,
-          dt,
-          skipSeparation: true,
-          noArriveSlowdown: true,
-          speedBoost: 1.24,
-        });
-      }
-      if (awayChaser) {
-        applyAgentSteering({
-          agent: awayChaser,
-          targetX: ball.x,
-          targetY: ball.y,
-          sprintDemand: 1.0,
-          teammates: state.awayAgents,
-          opponents: state.homeAgents,
-          jockeyBallPos: { x: ball.x, y: ball.y },
-          doctrine: state.awayDoctrine,
-          dt,
-          skipSeparation: true,
-          noArriveSlowdown: true,
-          speedBoost: 1.24,
-        });
-      }
-    }
+    // v12.45: no delayed chase here - the 1-2 nearest of each side (keeper in his box) already run to the
+    // predicted meeting point from frame 0 in the tactical layer (a second steering call would double-step them)
 
     if (dirCue && dirCue.stage === 'execute_route' && state.looseBallStallTimer >= 1.5) {
       const atkAgents = dirCue.isHomeAttack ? state.homeAgents : state.awayAgents;
@@ -3254,8 +3249,8 @@ function playDirectorDeepClearance(
 /**
  * v12.37 execute_route failsafe. Whatever the route was doing, the move is finished the plain way: the
  * nearest attacker wins the ball on real contact, feeds the scorer, the scorer carries it to his
- * finishing spot and strikes it. Spot kicks just keep the run-up going. Never a ghost kick; the only
- * reset is the dead-ball `resetBallToSpot` after a second full window (so the cue always ends).
+ * finishing spot and strikes it. Spot kicks just keep the run-up going. Never a ghost kick and (v12.45)
+ * never a teleport: after a second full window the getter only runs harder and reaches further.
  */
 function stepDirectorFailsafeFinish(
   state: PitchSimState,
@@ -3283,12 +3278,12 @@ function stepDirectorFailsafeFinish(
   }
 
   const scorerHasBall = ball.ownerTeamIsHome === isH && ball.ownerIdx === scorer.slotIndex;
-  if (!scorerHasBall && (dirCue.routeStepTimer ?? 0) > MAX_ROUTE_STAGE_SEC * 2) {
-    // Second window gone as well: dead-ball reset at the scorer's feet (the one permitted reset)
-    resetBallToSpot(state, scorer.x, scorer.y, isH, scorer.slotIndex);
-    state.possessionIsHome = isH;
+  // v12.45: no teleport even after the second window - the nearest attacker simply runs harder and
+  // wins it on real contact (the only resets left are dead balls: spot kicks, kick-off, after a goal)
+  const routeT = dirCue.routeStepTimer ?? 0;
+  const lateFailsafe = !scorerHasBall && routeT > MAX_ROUTE_STAGE_SEC * 2;
+  if (lateFailsafe && routeT - dt <= MAX_ROUTE_STAGE_SEC * 2) {
     state.stats.directorFailsafes += 1;
-    return;
   }
   if (scorerHasBall) {
     state.possessionIsHome = isH;
@@ -3336,7 +3331,7 @@ function stepDirectorFailsafeFinish(
     dt,
     skipSeparation: true,
     noArriveSlowdown: true,
-    speedBoost: 1.3,
+    speedBoost: lateFailsafe ? 1.5 : 1.3,
   });
   if (getter !== scorer) {
     applyAgentSteering({
@@ -3364,8 +3359,9 @@ function stepDirectorFailsafeFinish(
   }
   if (
     !teamOwns &&
-    ball.z < 0.1 &&
-    Math.hypot(getter.x - ball.x, getter.y - ball.y) <= DIRECTOR_BALL_CONTACT_RADIUS &&
+    ball.z <= LOOSE_BALL_COLLECT_MAX_Z &&
+    Math.hypot(getter.x - ball.x, getter.y - ball.y) <=
+      DIRECTOR_BALL_CONTACT_RADIUS * (lateFailsafe ? 1.35 : 1) &&
     (oppOwns || ball.flightProgress >= 1)
   ) {
     if (oppOwns) {

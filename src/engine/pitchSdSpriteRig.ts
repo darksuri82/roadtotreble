@@ -55,7 +55,9 @@ export type SdEyeMood = 'normal' | 'joy' | 'focus';
 export type SdFaceMood = 'confident' | 'determined' | 'shout' | 'joy';
 
 /** Maps each action + local frame index onto the 4 JRPG facial expressions. */
-export function resolveActionFaceMood(action: PitchSpriteAction, localFrame = 0): SdFaceMood {
+export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdFaceMood {
+  // v12.45 upgraded strips keep their moods on the hand-made keys (in-betweens follow the key before)
+  const localFrame = sdFrameToKey(action, frame);
   switch (action) {
     case 'celebrate':
       return 'joy';
@@ -106,6 +108,48 @@ export function resolveActionFaceMood(action: PitchSpriteAction, localFrame = 0)
     case 'skill_sombrero':
       // the lift is concentration, the landing on the far side a cheeky grin
       return localFrame >= 6 ? 'confident' : 'determined';
+    // v12.45 keeper: the claim / punch / save are a shout at contact, the rest pure focus
+    case 'gk_high_claim':
+    case 'gk_punch_clear':
+      return localFrame >= 3 && localFrame <= 4 ? 'shout' : 'determined';
+    case 'gk_low_collapse_save':
+      return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
+    case 'gk_one_v_one_spread':
+      return localFrame >= 3 && localFrame <= 5 ? 'shout' : 'determined';
+    case 'gk_punt_kick':
+    case 'gk_throw_roll':
+      return localFrame >= 3 && localFrame <= 4 ? 'shout' : 'determined';
+    case 'gk_sidestep_shuffle':
+    case 'gk_low_scoop_collect':
+    case 'gk_mid_catch':
+      return 'determined';
+    // v12.45 the flair finishes are a shout at the strike, the turns end on a grin
+    case 'shot_scissors_volley':
+      return localFrame >= 4 && localFrame <= 6 ? 'shout' : 'determined';
+    case 'shot_diving_header':
+      return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
+    case 'pass_rabona':
+    case 'pass_trivela':
+    case 'skill_ronaldo_chop':
+      return localFrame === 4 ? 'shout' : localFrame >= 6 ? 'confident' : 'determined';
+    case 'skill_fake_shot_stop':
+      return localFrame === 3 ? 'shout' : localFrame >= 6 ? 'confident' : 'determined';
+    case 'pass_sliding_save':
+      return localFrame >= 3 && localFrame <= 5 ? 'shout' : 'determined';
+    case 'turn_hook_inside_out':
+    case 'turn_sole_drag_spin':
+    case 'turn_infront_lift':
+    case 'skill_v_drag':
+    case 'skill_berbatov_turn':
+    case 'skill_mcgeady_spin':
+    case 'skill_scoop_turn':
+      return localFrame >= 7 ? 'confident' : 'determined';
+    case 'tempo_stride':
+    case 'stop_and_go_burst':
+    case 'decel_plant_cut':
+    case 'backpedal_track':
+    case 'dribble_slow_stalk':
+      return 'determined';
     default:
       return 'confident';
   }
@@ -2796,6 +2840,321 @@ function spinFrames(): SdPose[] {
   return frames;
 }
 
+// ============================================================================
+// v12.45 keyframe tweening: Catmull-Rom on every joint / spine / head / hair channel
+// ============================================================================
+
+function crSpline(p0: number, p1: number, p2: number, p3: number, t: number): number {
+  const t2 = t * t;
+  const t3 = t2 * t;
+  return 0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+}
+
+/** Optional channel: interpolated when either neighbour has it (missing -> `dflt`), else undefined. */
+function crOpt(
+  a: number | undefined,
+  b: number | undefined,
+  c: number | undefined,
+  d: number | undefined,
+  t: number,
+  dflt: number,
+): number | undefined {
+  if (b === undefined && c === undefined) return undefined;
+  const bb = b ?? dflt;
+  const cc = c ?? dflt;
+  return crSpline(a ?? bb, bb, cc, d ?? cc, t);
+}
+
+/** Channel with no neutral value (toe, headAngle): interpolated only when both keys define it. */
+function crBoth(
+  a: number | undefined,
+  b: number | undefined,
+  c: number | undefined,
+  d: number | undefined,
+  t: number,
+): number | undefined {
+  if (b === undefined || c === undefined) return t < 0.5 ? b : c;
+  return crSpline(a ?? b, b, c, d ?? c, t);
+}
+
+const r1 = (v: number): number => Math.round(v * 10) / 10;
+
+function tweenLeg(a: SdLegPose, b: SdLegPose, c: SdLegPose, d: SdLegPose, t: number): SdLegPose {
+  const toe = b.toe !== undefined && c.toe !== undefined ? crSpline(a.toe ?? b.toe, b.toe, c.toe, d.toe ?? c.toe, t) : undefined;
+  return {
+    hip: r1(crSpline(a.hip, b.hip, c.hip, d.hip, t)),
+    knee: r1(Math.max(0, crSpline(a.knee, b.knee, c.knee, d.knee, t))),
+    ab: crOpt(a.ab, b.ab, c.ab, d.ab, t, 3),
+    toe: toe !== undefined ? r1(toe) : undefined,
+  };
+}
+
+function tweenArm(a: SdArmPose, b: SdArmPose, c: SdArmPose, d: SdArmPose, t: number): SdArmPose {
+  return {
+    sh: r1(crSpline(a.sh, b.sh, c.sh, d.sh, t)),
+    el: r1(Math.max(0, crSpline(a.el, b.el, c.el, d.el, t))),
+    ab: crOpt(a.ab, b.ab, c.ab, d.ab, t, 14),
+  };
+}
+
+/** v12.45 one in-between pose at `t` (0..1) from key b to key c, with a / d as the spline neighbours. */
+export function tweenSdPose(a: SdPose, b: SdPose, c: SdPose, d: SdPose, t: number): SdPose {
+  const near = t < 0.5 ? b : c;
+  const hb = b.hairLag ?? { x: 0, y: 0 };
+  const hc = c.hairLag ?? { x: 0, y: 0 };
+  const hairLag =
+    b.hairLag || c.hairLag
+      ? { x: Math.round(lerp(hb.x, hc.x, t)), y: Math.round(lerp(hb.y, hc.y, t)) }
+      : undefined;
+  const air = crOpt(a.air, b.air, c.air, d.air, t, 0);
+  return {
+    yaw: r1(crSpline(a.yaw, b.yaw, c.yaw, d.yaw, t)),
+    headYaw: r1(crSpline(a.headYaw, b.headYaw, c.headYaw, d.headYaw, t)),
+    headTilt: crOpt(a.headTilt, b.headTilt, c.headTilt, d.headTilt, t, 0),
+    pitch: r1(crSpline(a.pitch, b.pitch, c.pitch, d.pitch, t)),
+    headAngle: crBoth(a.headAngle, b.headAngle, c.headAngle, d.headAngle, t),
+    armFront: b.armFront !== undefined || c.armFront !== undefined ? Math.max(b.armFront ?? 0, c.armFront ?? 0) : undefined,
+    roll: crOpt(a.roll, b.roll, c.roll, d.roll, t, 0),
+    dx: crOpt(a.dx, b.dx, c.dx, d.dx, t, 0),
+    air: air !== undefined ? Math.max(0, r1(air)) : undefined,
+    bob: crOpt(a.bob, b.bob, c.bob, d.bob, t, 0),
+    torsoYaw: crOpt(a.torsoYaw, b.torsoYaw, c.torsoYaw, d.torsoYaw, t, 0),
+    legR: tweenLeg(a.legR, b.legR, c.legR, d.legR, t),
+    legL: tweenLeg(a.legL, b.legL, c.legL, d.legL, t),
+    armR: tweenArm(a.armR, b.armR, c.armR, d.armR, t),
+    armL: tweenArm(a.armL, b.armL, c.armL, d.armL, t),
+    mood: near.mood,
+    faceMood: b.faceMood ?? c.faceMood,
+    hairLag,
+  };
+}
+
+/**
+ * v12.45 build an n-frame strip from sparse keys ([frame, pose]): keyed frames are kept exactly
+ * (strike / contact / apex poses never get smoothed away) and the frames between them are
+ * Catmull-Rom in-betweens. Loops wrap the spline across the seam.
+ */
+export function sdFramesFromKeys(n: number, keys: readonly (readonly [number, SdPose])[], loop: boolean): SdPose[] {
+  const out: SdPose[] = [];
+  const kn = keys.length;
+  for (let f = 0; f < n; f += 1) {
+    let hit = -1;
+    for (let i = 0; i < kn; i += 1) if (keys[i][0] === f) hit = i;
+    if (hit >= 0) {
+      out.push(keys[hit][1]);
+      continue;
+    }
+    let bi = -1;
+    for (let i = 0; i < kn; i += 1) if (keys[i][0] < f) bi = i;
+    let ci = bi + 1;
+    let bF: number;
+    let cF: number;
+    if (loop) {
+      if (bi < 0) bi = kn - 1;
+      if (ci >= kn) ci = 0;
+      bF = keys[bi][0] > f ? keys[bi][0] - n : keys[bi][0];
+      cF = keys[ci][0] < f ? keys[ci][0] + n : keys[ci][0];
+    } else {
+      if (bi < 0) bi = 0;
+      if (ci >= kn) ci = kn - 1;
+      bF = keys[bi][0];
+      cF = keys[ci][0];
+    }
+    const ai = loop ? (bi - 1 + kn) % kn : Math.max(0, bi - 1);
+    const di = loop ? (ci + 1) % kn : Math.min(kn - 1, ci + 1);
+    const t = cF === bF ? 0 : (f - bF) / (cF - bF);
+    out.push(tweenSdPose(keys[ai][1], keys[bi][1], keys[ci][1], keys[di][1], t));
+  }
+  return out;
+}
+
+/**
+ * v12.45 existing hand-made strips upgraded to 8-10 frames: one spline in-between is inserted after
+ * each listed key (the hand-made keys stay exactly as they were). Per-frame tables authored on key
+ * indices (FX cues, screen lift, face moods) are remapped through `sdKeyToFrame` / `sdFrameToKey`.
+ */
+export const SD_KEY_INBETWEENS: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = {
+  idle: [1, 4],
+  shield_scan: [1, 4],
+  gk_ready: [1, 4],
+  gk_dive: [0, 6],
+  gk_sweep_clear: [0, 3],
+  receive_trap: [1, 3],
+  chest_trap: [1, 3],
+  dribble_cut: [0, 2],
+  sole_roll_turn: [0, 2],
+  backheel_pass: [1, 4],
+  first_time_flick: [1, 3],
+  dummy_leave: [1, 4],
+  chip_dink: [1, 3],
+  diving_tap_in: [0, 4],
+  knockdown_header: [0, 4],
+};
+
+/** New local frame of hand-made key `key` once the in-betweens are inserted. */
+export function sdKeyToFrame(action: PitchSpriteAction, key: number): number {
+  const ins = SD_KEY_INBETWEENS[action];
+  if (!ins) return key;
+  let n = key;
+  for (const k of ins) if (k < key) n += 1;
+  return n;
+}
+
+/** Hand-made key a local frame belongs to (an in-between maps to the key before it). */
+export function sdFrameToKey(action: PitchSpriteAction, frame: number): number {
+  const ins = SD_KEY_INBETWEENS[action];
+  if (!ins) return frame;
+  let f = 0;
+  for (let k = 0; k < 64; k += 1) {
+    if (f >= frame) return k;
+    f += 1;
+    if (ins.includes(k)) {
+      if (f >= frame) return k;
+      f += 1;
+    }
+  }
+  return frame;
+}
+
+function insertKeyInbetweens(keys: readonly SdPose[], after: readonly number[], loop: boolean): SdPose[] {
+  const n = keys.length;
+  const at = (i: number): SdPose => (loop ? keys[((i % n) + n) % n] : keys[Math.max(0, Math.min(n - 1, i))]);
+  const out: SdPose[] = [];
+  for (let k = 0; k < n; k += 1) {
+    out.push(keys[k]);
+    if (after.includes(k)) out.push(tweenSdPose(at(k - 1), at(k), at(k + 1), at(k + 2), 0.5));
+  }
+  return out;
+}
+
+/** Compact authoring for the v12.45 strips: legs [hip, knee, ab?, toe?], arms [sh, el, ab?]. */
+interface SdKeySpec {
+  readonly y?: number;
+  readonly hy?: number;
+  readonly ht?: number;
+  readonly p: number;
+  readonly r?: number;
+  readonly dx?: number;
+  readonly air?: number;
+  readonly bob?: number;
+  readonly tw?: number;
+  readonly fm?: SdFaceMood;
+  readonly hl?: readonly [number, number];
+  readonly ha?: number;
+  readonly af?: number;
+  readonly R: readonly number[];
+  readonly L: readonly number[];
+  readonly aR: readonly number[];
+  readonly aL: readonly number[];
+  readonly sm?: { readonly leg: 'R' | 'L'; readonly hip: number; readonly knee: number };
+}
+
+function K(o: SdKeySpec): SdPose {
+  return {
+    yaw: o.y ?? 26,
+    headYaw: o.hy ?? (o.y !== undefined ? o.y + 24 : 52),
+    headTilt: o.ht ?? 4,
+    pitch: o.p,
+    roll: o.r,
+    dx: o.dx,
+    air: o.air,
+    bob: o.bob,
+    torsoYaw: o.tw,
+    faceMood: o.fm ?? 'determined',
+    hairLag: o.hl ? { x: o.hl[0], y: o.hl[1] } : undefined,
+    headAngle: o.ha,
+    armFront: o.af,
+    smear: o.sm,
+    legR: { hip: o.R[0], knee: o.R[1], ab: o.R[2], toe: o.R[3] },
+    legL: { hip: o.L[0], knee: o.L[1], ab: o.L[2], toe: o.L[3] },
+    armR: { sh: o.aR[0], el: o.aR[1], ab: o.aR[2] },
+    armL: { sh: o.aL[0], el: o.aL[1], ab: o.aL[2] },
+  };
+}
+
+/** Normalise yaw into [0, 360) after a turn was authored as a continuous (possibly negative) sweep. */
+function wrapYaw(poses: SdPose[]): SdPose[] {
+  return poses.map((p) => ({
+    ...p,
+    yaw: ((p.yaw % 360) + 360) % 360,
+    headYaw: ((p.headYaw % 360) + 360) % 360,
+  }));
+}
+
+// v12.45 pace gaits (all distance-synced 1:1 with the stride table)
+/** Walking scan: relaxed steps (+34 / -30), no flight. */
+const WALK_SCAN_KEYS: readonly GaitKey[] = [
+  [0.0, 34, 8],
+  [0.125, 20, 14],
+  [0.25, 2, 12],
+  [0.375, -14, 10],
+  [0.5, -30, 18],
+  [0.625, -14, 52],
+  [0.75, 12, 56],
+  [0.875, 28, 28],
+  [1.0, 34, 8],
+];
+/** Tempo stride: the long cruising stride between a jog and a sprint (+54 / -50). */
+const TEMPO_STRIDE_KEYS: readonly GaitKey[] = [
+  [0.0, 54, 26],
+  [0.125, 30, 20],
+  [0.25, 2, 24],
+  [0.375, -28, 18],
+  [0.5, -50, 28],
+  [0.625, -28, 102],
+  [0.75, 12, 116],
+  [0.875, 46, 72],
+  [1.0, 54, 26],
+];
+/** Slow stalking dribble: crouched, short probing touches (+32 / -26). */
+const STALK_KEYS: readonly GaitKey[] = [
+  [0.0, 32, 20],
+  [0.125, 20, 34],
+  [0.25, 4, 36],
+  [0.375, -14, 30],
+  [0.5, -26, 40],
+  [0.625, -12, 76],
+  [0.75, 12, 70],
+  [0.875, 28, 40],
+  [1.0, 32, 20],
+];
+/** Stop-and-go burst: explosive first steps from a standstill, deep drive (+66 / -62). */
+const BURST_KEYS: readonly GaitKey[] = [
+  [0.0, 66, 54],
+  [0.125, 40, 28],
+  [0.25, 6, 30],
+  [0.375, -36, 22],
+  [0.5, -62, 30],
+  [0.625, -40, 112],
+  [0.75, 10, 132],
+  [0.875, 54, 98],
+  [1.0, 66, 54],
+];
+/** Deceleration: braking strides, the front leg reaching out straight to plant (+58 / -18). */
+const DECEL_KEYS: readonly GaitKey[] = [
+  [0.0, 58, 6],
+  [0.125, 42, 18],
+  [0.25, 22, 34],
+  [0.375, 0, 40],
+  [0.5, -18, 44],
+  [0.625, -6, 80],
+  [0.75, 22, 74],
+  [0.875, 46, 30],
+  [1.0, 58, 6],
+];
+/** Backpedal: stepping backwards, the free foot reaching behind (-30 / +18), knees soft. */
+const BACKPEDAL_KEYS: readonly GaitKey[] = [
+  [0.0, -30, 34],
+  [0.125, -18, 30],
+  [0.25, -4, 36],
+  [0.375, 8, 40],
+  [0.5, 18, 46],
+  [0.625, 6, 76],
+  [0.75, -14, 84],
+  [0.875, -26, 58],
+  [1.0, -30, 34],
+];
+
 function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[]>> {
   // 6f idle: straight, proud A-frame stance (pitch 0~1, roll 0, yaw 55~68) with a soft breath
   const idle: SdPose[] = [0, 1, 2, 3, 4, 5].map((k) => ({
@@ -4054,7 +4413,351 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     },
   ];
 
-  return {
+  // ==========================================================================
+  // v12.45 motion library: 9 keeper actions, 6 traps, 6 pace gaits, 14 turns / skills / specials.
+  // Sparse hand keys on the contact / apex frames, Catmull-Rom in-betweens for the rest.
+  // ==========================================================================
+  // --- keeper ---------------------------------------------------------------
+  // lateral shuffle along the line: set low, gloves out, the feet open and close without crossing
+  const gkSidestepShuffle: SdPose[] = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+    const s = Math.sin((k / 8) * Math.PI * 2);
+    const c = Math.cos((k / 8) * Math.PI * 2);
+    return {
+      yaw: 66,
+      headYaw: 72,
+      headTilt: 6,
+      pitch: 9,
+      dx: r1(s * 2.2),
+      bob: [-0.8, 0.2, 1.4, 0.2, -0.8, 0.2, 1.4, 0.2][k],
+      faceMood: 'determined' as const,
+      hairLag: { x: s > 0 ? -1 : 1, y: k % 4 === 2 ? -1 : 0 },
+      legR: { hip: r1(26 + s * 7), knee: r1(56 + c * 12), ab: r1(26 + s * 16) },
+      legL: { hip: r1(28 - s * 7), knee: r1(58 - c * 12), ab: r1(26 - s * 16) },
+      armR: { sh: r1(50 + c * 8), el: r1(50 - s * 6), ab: r1(64 + s * 6) },
+      armL: { sh: r1(52 - c * 8), el: r1(50 + s * 6), ab: r1(64 - s * 6) },
+    };
+  });
+  // low scoop: drops into the long barrier (knee behind the ball), palms scoop it into the chest
+  const gkLowScoopCollect = sdFramesFromKeys(8, [
+    [0, K({ y: 54, p: 18, bob: -0.6, R: [30, 52, 24], L: [12, 44, 24], aR: [62, 40, 50], aL: [58, 42, 50] })],
+    [2, K({ y: 50, p: 36, bob: -2.2, ht: 14, R: [80, 124, 24], L: [-50, 104, 24], aR: [56, 6, 38], aL: [50, 8, 40], hl: [0, 1] })],
+    [4, K({ y: 50, p: 30, bob: -2.0, ht: 18, R: [78, 120, 24], L: [-46, 100, 24], aR: [56, 74, 42], aL: [52, 76, 44] })],
+    [6, K({ y: 52, p: 14, bob: -0.8, ht: 10, R: [30, 58, 24], L: [20, 44, 24], aR: [42, 112, 46], aL: [40, 114, 46] })],
+    [7, K({ y: 54, p: 6, ht: 6, fm: 'confident', R: [10, 22, 24], L: [-6, 20, 24], aR: [36, 118, 44], aL: [34, 120, 44] })],
+  ], false);
+  // chest-high catch: the W behind the ball, give with it, clutch
+  const gkMidCatch = sdFramesFromKeys(6, [
+    [0, K({ y: 56, p: 6, bob: -0.4, R: [18, 34, 22], L: [10, 30, 22], aR: [70, 42, 70], aL: [68, 44, 70] })],
+    [2, K({ y: 54, p: 2, ht: -2, R: [42, 40, 22], L: [-30, 30, 22], aR: [94, 8, 48], aL: [92, 10, 50], hl: [0, -1] })],
+    [3, K({ y: 54, p: -6, dx: -1, bob: -0.6, R: [40, 46, 22], L: [-28, 36, 22], aR: [70, 72, 52], aL: [68, 74, 52] })],
+    [5, K({ y: 56, p: 8, fm: 'confident', R: [12, 26, 22], L: [-4, 24, 22], aR: [40, 120, 48], aL: [38, 122, 48] })],
+  ], false);
+  // high claim: knee up for protection, both gloves at full height, pulled down to the chest
+  const gkHighClaim = sdFramesFromKeys(8, [
+    [0, K({ y: 58, p: 14, bob: -1.6, R: [30, 66, 26], L: [26, 62, 26], aR: [-50, 12, 62], aL: [-46, 14, 62] })],
+    [2, K({ y: 56, p: 2, air: 3, ht: -14, R: [90, 76, 38], L: [-30, 30, 24], aR: [140, 16, 62], aL: [134, 18, 62], hl: [0, 1] })],
+    [4, K({ y: 56, p: -6, air: 7, ht: -18, fm: 'shout', R: [96, 84, 40], L: [-34, 40, 24], aR: [142, 6, 58], aL: [136, 8, 58], hl: [0, 1] })],
+    [5, K({ y: 56, p: 0, air: 5, ht: -6, R: [70, 86, 34], L: [-20, 38, 24], aR: [118, 64, 56], aL: [112, 66, 56] })],
+    [7, K({ y: 58, p: 10, bob: -1.2, fm: 'confident', R: [24, 52, 26], L: [10, 44, 26], aR: [40, 118, 46], aL: [38, 120, 46] })],
+  ], false);
+  // punch clear: take-off, the near fist cocked, punched up and through, land
+  const gkPunchClear = sdFramesFromKeys(8, [
+    [0, K({ y: 50, p: 12, bob: -1.4, R: [28, 62, 20], L: [24, 58, 20], aR: [60, 60, 44], aL: [56, 62, 44] })],
+    [2, K({ y: 48, p: 0, air: 3, ht: -12, tw: 14, R: [58, 88, 20], L: [-8, 24, 20], aR: [100, 112, 38], aL: [124, 40, 50], hl: [0, 1] })],
+    [3, K({ y: 48, p: -4, air: 6, ht: -16, tw: -10, fm: 'shout', R: [84, 84, 20], L: [-42, 36, 20], aR: [120, 0, 34], aL: [-64, 20, 54], hl: [-1, 1] })],
+    [4, K({ y: 48, p: -2, air: 6, ht: -10, tw: -14, fm: 'shout', R: [76, 84, 20], L: [-36, 36, 20], aR: [112, 4, 40], aL: [-54, 24, 50] })],
+    [6, K({ y: 50, p: 8, air: 2, R: [30, 50, 20], L: [6, 30, 20], aR: [80, 40, 54], aL: [70, 44, 54] })],
+    [7, K({ y: 52, p: 12, bob: -1.2, fm: 'confident', R: [22, 48, 20], L: [12, 44, 20], aR: [44, 50, 60], aL: [40, 52, 60] })],
+  ], false);
+  // low collapse save: the legs go from under him, he falls sideways onto the low shot, gathers it
+  const gkLowCollapseSave = sdFramesFromKeys(8, [
+    [0, K({ y: 40, p: 12, bob: -0.8, R: [26, 56, 22], L: [20, 52, 22], aR: [56, 46, 44], aL: [52, 48, 44] })],
+    [2, K({ y: 30, p: 46, air: 2, ha: 18, af: 2, fm: 'shout', R: [10, 40, 20], L: [-30, 30, 20], aR: [84, 10, 22], aL: [80, 12, 24], hl: [-1, 0] })],
+    [4, K({ y: 24, p: 80, ha: 30, af: 3, fm: 'shout', R: [-58, 14, 10], L: [-70, 24, 10], aR: [92, 2, 12], aL: [86, 4, 14], hl: [-1, 0] })],
+    [6, K({ y: 26, p: 76, ha: 36, af: 3, R: [-50, 50, 12], L: [-62, 64, 12], aR: [64, 64, 20], aL: [60, 66, 22] })],
+    [7, K({ y: 30, p: 58, ha: 30, af: 2, R: [-10, 90, 16], L: [-30, 96, 16], aR: [44, 100, 26], aL: [40, 104, 26] })],
+  ], false);
+  // 1v1 spread: rushes out, sets low, then the K-block - one knee down, the other leg and both arms
+  // flung wide to fill the goal
+  const gkOneVOneSpread = sdFramesFromKeys(8, [
+    [0, K({ y: 30, p: 16, bob: 1.0, R: [40, 40, 8], L: [-30, 50, 8], aR: [-30, 70, 20], aL: [36, 70, 20] })],
+    [2, K({ y: 50, p: 14, bob: -1.6, R: [30, 64, 28], L: [28, 62, 28], aR: [44, 40, 60], aL: [42, 42, 60] })],
+    [4, K({ y: 60, p: 10, bob: -2.4, fm: 'shout', R: [62, 106, 32], L: [-8, 30, 42], aR: [36, 8, 86], aL: [32, 10, 88], hl: [0, 1] })],
+    [6, K({ y: 60, p: 12, bob: -2.2, R: [58, 102, 30], L: [-10, 34, 40], aR: [40, 12, 82], aL: [36, 14, 84] })],
+    [7, K({ y: 54, p: 14, bob: -1.0, R: [32, 66, 24], L: [16, 50, 26], aR: [50, 40, 60], aL: [48, 42, 60] })],
+  ], false);
+  // underarm throw / roll: ball at the chest, step and swing back, bowl it low along the turf
+  const gkThrowRoll = sdFramesFromKeys(8, [
+    [0, K({ y: 30, p: 6, R: [4, 20, 8], L: [-4, 18, 8], aR: [40, 112, 26], aL: [38, 114, 26] })],
+    [2, K({ y: 28, p: 18, tw: 16, R: [-20, 34, 8], L: [40, 32, 8], aR: [-62, 12, 22], aL: [64, 40, 44] })],
+    [4, K({ y: 26, p: 34, bob: -1.6, tw: 4, fm: 'shout', R: [-34, 60, 8], L: [62, 82, 8], aR: [56, 8, 20], aL: [40, 30, 50], hl: [-1, 0] })],
+    [6, K({ y: 26, p: 26, bob: -1.0, tw: -10, R: [-30, 52, 8], L: [54, 70, 8], aR: [100, 10, 24], aL: [10, 30, 46] })],
+    [7, K({ y: 28, p: 12, fm: 'confident', R: [-8, 30, 8], L: [20, 34, 8], aR: [40, 40, 30], aL: [10, 36, 30] })],
+  ], false);
+  // punt: ball held out, dropped, the laces swing through on the volley, follow-through hop
+  const gkPuntKick = sdFramesFromKeys(8, [
+    [0, K({ y: 26, p: 6, R: [-10, 30, 8], L: [12, 26, 8], aR: [74, 70, 30], aL: [72, 72, 30] })],
+    [2, K({ y: 24, p: 8, tw: 12, R: [-52, 104, 8], L: [14, 30, 8], aR: [40, 30, 56], aL: [50, 28, 60] })],
+    [3, K({ y: 24, p: -12, tw: 0, fm: 'shout', R: [92, 10, 6, 100], L: [-2, 30, 8], aR: [20, 26, 70], aL: [64, 22, 72], sm: { leg: 'R', hip: -52, knee: 104 } })],
+    [4, K({ y: 24, p: -24, air: 2, tw: -12, fm: 'shout', R: [122, 8, 6], L: [-12, 26, 8], aR: [70, 18, 72], aL: [-20, 24, 64], hl: [1, 0] })],
+    [6, K({ y: 26, p: -6, air: 1, R: [52, 30, 8], L: [-14, 34, 8], aR: [40, 30, 50], aL: [6, 30, 46] })],
+    [7, K({ y: 28, p: 6, bob: -0.8, fm: 'confident', R: [12, 32, 8], L: [-8, 30, 8], aR: [16, 40, 30], aL: [12, 40, 32] })],
+  ], false);
+
+  // --- traps ----------------------------------------------------------------
+  // directional inside touch: the inside of the boot takes it across the body onto the new line
+  const trapDirectionalInside = sdFramesFromKeys(8, [
+    [0, K({ y: 24, hy: 44, ht: 14, p: 2, R: [30, 30, 30, 80], L: [-6, 24, 8], aR: [30, 30, 46], aL: [36, 26, 56] })],
+    [2, K({ y: 32, hy: 60, ht: 16, p: 6, tw: 14, bob: -0.6, R: [18, 42, 40, 74], L: [2, 32, 8], aR: [40, 26, 60], aL: [-10, 30, 54] })],
+    [4, K({ y: 44, hy: 70, ht: 10, p: 10, tw: 6, bob: -0.8, R: [-12, 40, 10], L: [30, 34, 10], aR: [-20, 40, 40], aL: [30, 40, 44] })],
+    [6, K({ y: 50, hy: 72, ht: 6, p: 12, bob: 0.6, R: [40, 46, 6], L: [-30, 40, 6], aR: [-30, 70, 20], aL: [36, 70, 20] })],
+    [7, K({ y: 52, hy: 74, ht: 4, p: 12, fm: 'confident', R: [10, 70, 6], L: [-16, 30, 6], aR: [-10, 70, 18], aL: [20, 70, 18] })],
+  ], false);
+  // outside-of-the-boot touch into space without breaking stride
+  const trapOutsideSpeed = sdFramesFromKeys(8, [
+    [0, K({ y: 24, ht: 10, p: 12, bob: 1.0, R: [40, 30, 4], L: [-34, 40, 4], aR: [-36, 74, 20], aL: [40, 74, 20] })],
+    [2, K({ y: 22, ht: 14, p: 10, tw: -10, bob: -0.4, R: [30, 40, 0, 142], L: [-20, 30, 6], aR: [-20, 60, 34], aL: [44, 60, 40] })],
+    [4, K({ y: 22, ht: 8, p: 15, bob: 1.6, R: [-30, 30, 4], L: [56, 40, 4], aR: [50, 80, 18], aL: [-44, 80, 18], hl: [-1, 0] })],
+    [6, K({ y: 22, ht: 6, p: 15, bob: -0.6, R: [10, 110, 4], L: [-40, 30, 4], aR: [-30, 80, 18], aL: [36, 80, 18] })],
+    [7, K({ y: 22, ht: 6, p: 14, fm: 'confident', bob: 0.4, R: [44, 70, 4], L: [-50, 30, 4], aR: [-44, 84, 18], aL: [44, 84, 18] })],
+  ], false);
+  // sole kill: the studs come down on top of the ball and stop it dead
+  const trapSoleKill = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 14, p: 6, R: [30, 40, 10], L: [-8, 26, 8], aR: [24, 34, 40], aL: [30, 32, 44] })],
+    [2, K({ y: 26, ht: 18, p: 2, R: [62, 76, 12, 150], L: [-22, 30, 10], aR: [-56, 16, 56], aL: [72, 14, 62] })],
+    [3, K({ y: 26, ht: 20, p: 4, bob: -0.6, R: [46, 52, 12, 162], L: [-20, 34, 10], aR: [-50, 18, 58], aL: [66, 16, 64] })],
+    [5, K({ y: 26, ht: 16, p: 6, bob: -0.8, R: [28, 50, 12, 158], L: [0, 36, 10], aR: [20, 34, 46], aL: [26, 32, 50] })],
+    [7, K({ y: 28, ht: 8, p: 8, fm: 'confident', R: [10, 30, 8], L: [-8, 28, 8], aR: [10, 36, 30], aL: [14, 36, 32] })],
+  ], false);
+  // thigh: the thigh rises to meet a dropping ball, gives with it, it falls onto the foot
+  const trapThigh = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: -12, p: -4, R: [20, 24, 8], L: [-6, 22, 8], aR: [30, 30, 50], aL: [34, 28, 54] })],
+    [2, K({ y: 26, ht: 6, p: 0, R: [86, 84, 10], L: [-24, 20, 8], aR: [-62, 10, 60], aL: [78, 8, 66], hl: [0, -1] })],
+    [4, K({ y: 26, ht: 14, p: 4, bob: -0.4, R: [66, 96, 10], L: [-18, 26, 8], aR: [-48, 20, 58], aL: [62, 18, 62] })],
+    [6, K({ y: 26, ht: 16, p: 8, bob: -0.6, R: [22, 44, 8, 100], L: [-6, 30, 8], aR: [20, 34, 44], aL: [24, 32, 48] })],
+    [7, K({ y: 26, ht: 8, p: 10, fm: 'confident', R: [8, 28, 8], L: [-10, 26, 8], aR: [10, 38, 30], aL: [14, 38, 32] })],
+  ], false);
+  // aerial dead kill: the boot goes up to meet the dropping ball and kills it in the air
+  const trapAerialDeadKill = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: -18, p: -6, R: [14, 20, 8], L: [-6, 20, 8], aR: [30, 30, 56], aL: [34, 28, 60] })],
+    [2, K({ y: 26, ht: -8, p: -12, R: [100, 40, 10, 122], L: [-6, 24, 10], aR: [40, 20, 78], aL: [44, 20, 82], hl: [0, -1] })],
+    [3, K({ y: 26, ht: -2, p: -14, R: [112, 30, 10, 128], L: [-4, 26, 10], aR: [44, 18, 84], aL: [48, 18, 86] })],
+    [5, K({ y: 26, ht: 12, p: -2, bob: -0.4, R: [54, 64, 10, 110], L: [-2, 30, 10], aR: [34, 26, 66], aL: [38, 24, 70] })],
+    [7, K({ y: 26, ht: 10, p: 8, fm: 'confident', R: [12, 30, 8], L: [-8, 28, 8], aR: [12, 36, 34], aL: [16, 36, 36] })],
+  ], false);
+  // header cushion: rises on the toes, neck goes soft on contact, the ball drops to the feet
+  const trapHeaderCushion = sdFramesFromKeys(8, [
+    [0, K({ y: 28, ht: -20, p: -8, R: [10, 24, 8], L: [-6, 22, 8], aR: [30, 34, 52], aL: [34, 32, 56] })],
+    [2, K({ y: 28, ht: -24, p: -12, air: 2, R: [30, 40, 8], L: [-22, 30, 8], aR: [-52, 18, 66], aL: [64, 16, 70], hl: [0, 1] })],
+    [3, K({ y: 28, ht: -14, p: -18, air: 2, R: [28, 44, 8], L: [-20, 34, 8], aR: [-46, 22, 68], aL: [60, 20, 72], hl: [0, -1] })],
+    [5, K({ y: 28, ht: 12, p: 4, bob: -0.8, R: [16, 40, 8], L: [-6, 36, 8], aR: [24, 34, 50], aL: [28, 32, 54] })],
+    [7, K({ y: 28, ht: 14, p: 10, fm: 'confident', R: [22, 30, 8, 100], L: [-10, 28, 8], aR: [12, 38, 32], aL: [16, 38, 34] })],
+  ], false);
+
+  // --- pace gaits -------------------------------------------------------------
+  const walkScanBase = gaitFrames(WALK_SCAN_KEYS, 8, {
+    yaw: 32,
+    headYaw: 58,
+    pitch: 3,
+    armGain: 1.2,
+    armOffset: 2,
+    elbow: 22,
+    armAb: 24,
+    faceMood: 'confident',
+    // a walk never leaves the turf: the mid-stance rise stays sub-pixel (rounds to 0px lift)
+    bob: [0.4, -0.3, 0.2, 0.4],
+    torsoGain: 0.2,
+  });
+  // the head checks over each shoulder while walking (scan)
+  const walkScan = walkScanBase.map((p, k) => ({ ...p, headYaw: [40, 46, 58, 70, 78, 70, 58, 46][k] }));
+  const tempoStride = gaitFrames(TEMPO_STRIDE_KEYS, 8, {
+    yaw: 26,
+    headYaw: 54,
+    pitch: 11,
+    armGain: 1.1,
+    armOffset: 4,
+    elbow: 86,
+    armAb: 18,
+    faceMood: 'determined',
+    bob: [2.8, -0.8, 0.3, 1.6],
+    torsoGain: 0.32,
+  });
+  const dribbleSlowStalk = gaitFrames(STALK_KEYS, 8, {
+    yaw: 30,
+    headYaw: 52,
+    pitch: 16,
+    armGain: 0.6,
+    armOffset: 12,
+    elbow: 52,
+    armAb: 36,
+    faceMood: 'determined',
+    headTilt: (k) => (k % 4 === 0 ? 14 : 8),
+    touchToe: 108,
+    legAb: 6,
+    bob: [0.8, -1.0, -0.2, 0.4],
+    torsoGain: 0.24,
+  });
+  const stopAndGoBurst = gaitFrames(BURST_KEYS, 10, {
+    yaw: 22,
+    headYaw: 50,
+    pitch: 22,
+    armGain: 1.18,
+    armOffset: 6,
+    elbow: 82,
+    armAb: 20,
+    faceMood: 'determined',
+    headTilt: () => 6,
+    bob: [3.0, -1.2, -0.4, 0.6, 2.0],
+    torsoGain: 0.4,
+  });
+  const decelPlantCut = gaitFrames(DECEL_KEYS, 8, {
+    yaw: 30,
+    headYaw: 56,
+    pitch: -6,
+    armGain: 0.62,
+    armOffset: 30,
+    elbow: 40,
+    armAb: 34,
+    faceMood: 'determined',
+    headTilt: () => 8,
+    legAb: 8,
+    bob: [-1.2, -0.6, 0.2, 0.0],
+    torsoGain: 0.18,
+  });
+  const backpedalTrack = gaitFrames(BACKPEDAL_KEYS, 8, {
+    yaw: 34,
+    headYaw: 50,
+    pitch: -3,
+    armGain: 0.8,
+    armOffset: 14,
+    elbow: 70,
+    armAb: 30,
+    faceMood: 'determined',
+    headTilt: () => 6,
+    legAb: 8,
+    bob: [0.9, -0.6, 0.2, 0.7],
+    torsoGain: 0.22,
+  });
+
+  // --- turns / skills / specials ---------------------------------------------
+  // inside hook: the inside of the boot hooks the ball back and the body pivots 180 over it
+  const turnHookInsideOut = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 10, p: 10, R: [36, 34, 10], L: [-20, 30, 8], aR: [-24, 50, 30], aL: [30, 50, 34] })],
+    [2, K({ y: 60, ht: 14, p: 12, tw: 12, bob: -0.6, R: [40, 92, 32, 70], L: [-2, 34, 10], aR: [36, 34, 60], aL: [-10, 36, 58] })],
+    [4, K({ y: 110, hy: 130, ht: 10, p: 12, bob: -1.0, R: [10, 60, 16], L: [6, 40, 12], aR: [30, 36, 66], aL: [26, 36, 64] })],
+    [6, K({ y: 150, hy: 160, ht: 6, p: 12, bob: 0.6, R: [-24, 40, 8], L: [34, 40, 8], aR: [40, 70, 24], aL: [-30, 70, 24] })],
+    [7, K({ y: 160, hy: 166, ht: 4, p: 12, fm: 'confident', R: [20, 60, 6], L: [-20, 30, 6], aR: [-20, 70, 20], aL: [30, 70, 20] })],
+  ], false);
+  // sole drag spin: sole rolls it back, the body spins round through its back
+  const turnSoleDragSpin = wrapYaw(sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 14, p: 8, R: [34, 70, 10, 150], L: [-8, 28, 8], aR: [24, 40, 44], aL: [30, 40, 48] })],
+    [2, K({ y: -20, hy: 0, ht: 14, p: 10, dx: -1, R: [-6, 84, 12, 156], L: [6, 34, 10], aR: [36, 30, 66], aL: [30, 30, 62], hl: [1, 0] })],
+    [4, K({ y: -80, hy: -60, ht: 10, p: 10, bob: -0.6, R: [14, 40, 14], L: [-10, 36, 12], aR: [40, 30, 72], aL: [36, 30, 70], hl: [1, 0] })],
+    [6, K({ y: -140, hy: -150, ht: 8, p: 10, R: [-20, 40, 10], L: [26, 40, 10], aR: [34, 40, 60], aL: [30, 40, 58], hl: [-1, 0] })],
+    [7, K({ y: -170, hy: -175, ht: 6, p: 12, fm: 'confident', R: [24, 50, 8], L: [-20, 34, 8], aR: [-20, 60, 30], aL: [28, 60, 30] })],
+  ], false));
+  // in-front lift turn: the instep lifts the ball up in front, he turns under it as it drops
+  const turnInfrontLift = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 14, p: 8, R: [26, 26, 10, 132], L: [-8, 26, 8], aR: [24, 40, 40], aL: [30, 40, 44] })],
+    [2, K({ y: 30, ht: -6, p: -6, R: [64, 30, 10, 120], L: [-6, 22, 8], aR: [40, 26, 66], aL: [44, 26, 70], hl: [0, -1] })],
+    [4, K({ y: 80, hy: 100, ht: -10, p: -2, air: 1, R: [30, 60, 12], L: [10, 40, 12], aR: [44, 30, 74], aL: [40, 30, 72] })],
+    [6, K({ y: 140, hy: 150, ht: 6, p: 6, R: [30, 44, 10], L: [-10, 34, 10], aR: [30, 36, 54], aL: [26, 36, 52] })],
+    [7, K({ y: 156, hy: 160, ht: 10, p: 10, fm: 'confident', R: [12, 36, 8, 100], L: [-12, 30, 8], aR: [14, 40, 34], aL: [18, 40, 36] })],
+  ], false);
+  // V-drag: sole pulls it back, the inside pushes it out sideways, away
+  const skillVDrag = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 14, p: 8, R: [32, 72, 10, 150], L: [-8, 28, 8], aR: [22, 40, 42], aL: [28, 40, 46] })],
+    [2, K({ y: 28, ht: 16, p: 12, dx: -1.2, bob: -0.6, R: [-10, 80, 12, 152], L: [8, 36, 10], aR: [34, 30, 60], aL: [-14, 34, 58] })],
+    [4, K({ y: 40, hy: 66, ht: 14, p: 12, tw: 14, bob: -0.8, R: [20, 32, 38, 70], L: [6, 38, 12], aR: [40, 30, 70], aL: [-20, 34, 66], hl: [-1, 0] })],
+    [6, K({ y: 56, hy: 72, ht: 8, p: 14, bob: 0.8, R: [-30, 40, 8], L: [40, 44, 8], aR: [44, 74, 20], aL: [-36, 74, 20] })],
+    [7, K({ y: 60, hy: 74, ht: 6, p: 14, fm: 'confident', R: [30, 80, 6], L: [-24, 30, 6], aR: [-30, 74, 18], aL: [36, 74, 18] })],
+  ], false);
+  // Berbatov turn: the outside of the boot kills the ball dead in the air, then a spin away (10f)
+  const skillBerbatovTurn = sdFramesFromKeys(10, [
+    [0, K({ y: 26, ht: -14, p: -4, R: [12, 22, 8], L: [-6, 20, 8], aR: [30, 30, 54], aL: [34, 28, 58] })],
+    [2, K({ y: 26, ht: -6, p: -10, R: [88, 44, 6, 140], L: [-6, 24, 10], aR: [44, 22, 78], aL: [48, 22, 82], hl: [0, -1] })],
+    [4, K({ y: 30, ht: 10, p: -2, bob: -0.4, R: [46, 70, 8, 128], L: [-2, 30, 10], aR: [36, 26, 70], aL: [40, 24, 74] })],
+    [6, K({ y: 80, hy: 100, ht: 12, p: 8, bob: -0.8, R: [16, 52, 16], L: [-6, 36, 14], aR: [40, 30, 76], aL: [36, 30, 74], hl: [1, 0] })],
+    [8, K({ y: 140, hy: 150, ht: 8, p: 10, R: [-20, 40, 10], L: [28, 40, 10], aR: [34, 40, 60], aL: [30, 40, 58], hl: [-1, 0] })],
+    [9, K({ y: 160, hy: 164, ht: 6, p: 12, fm: 'confident', R: [24, 56, 8], L: [-22, 32, 8], aR: [-22, 66, 26], aL: [30, 66, 26] })],
+  ], false);
+  // McGeady spin: sole drag back, then the outside of the same foot spins him 180 away
+  const skillMcgeadySpin = wrapYaw(sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 12, p: 10, R: [36, 70, 10, 150], L: [-10, 28, 8], aR: [-20, 50, 34], aL: [30, 50, 38] })],
+    [2, K({ y: -10, hy: 10, ht: 14, p: 10, dx: -1, bob: -0.6, R: [-8, 86, 12, 154], L: [8, 36, 10], aR: [36, 30, 68], aL: [30, 30, 64], hl: [1, 0] })],
+    [4, K({ y: -70, hy: -50, ht: 10, p: 12, bob: -1.0, R: [20, 40, 4, 140], L: [-6, 38, 14], aR: [44, 30, 76], aL: [40, 30, 74], hl: [1, 0] })],
+    [6, K({ y: -140, hy: -150, ht: 8, p: 12, bob: 0.6, R: [-24, 40, 8], L: [34, 44, 8], aR: [40, 72, 24], aL: [-30, 72, 24], hl: [-1, 0] })],
+    [7, K({ y: -170, hy: -176, ht: 6, p: 12, fm: 'confident', R: [28, 70, 6], L: [-24, 30, 6], aR: [-26, 72, 20], aL: [34, 72, 20] })],
+  ], false));
+  // Ronaldo chop: the kicking foot whips the ball behind the standing leg, hard change of direction
+  const skillRonaldoChop = sdFramesFromKeys(8, [
+    [0, K({ y: 24, ht: 8, p: 14, bob: 1.0, R: [44, 34, 6], L: [-36, 40, 6], aR: [-38, 76, 20], aL: [42, 76, 20] })],
+    [2, K({ y: 26, ht: 12, p: 12, tw: 16, bob: -0.6, R: [10, 96, 2], L: [24, 34, 8], aR: [44, 30, 66], aL: [-24, 34, 62] })],
+    [4, K({ y: 30, ht: 14, p: 14, tw: 22, bob: -1.2, fm: 'shout', R: [-30, 58, 0, 90], L: [18, 40, 10], aR: [50, 24, 78], aL: [-30, 30, 74], sm: { leg: 'R', hip: 10, knee: 96 }, hl: [1, 0] })],
+    [6, K({ y: 64, hy: 80, ht: 8, p: 14, bob: 0.6, R: [-28, 40, 8], L: [42, 46, 8], aR: [44, 76, 20], aL: [-36, 76, 20] })],
+    [7, K({ y: 70, hy: 82, ht: 6, p: 14, fm: 'confident', R: [30, 84, 6], L: [-26, 30, 6], aR: [-30, 76, 18], aL: [36, 76, 18] })],
+  ], false);
+  // scoop turn: the toe digs under the ball, scoops it up and over, he turns to collect it behind
+  const skillScoopTurn = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 14, p: 10, R: [28, 22, 10, 140], L: [-10, 28, 8], aR: [20, 40, 40], aL: [26, 40, 44] })],
+    [2, K({ y: 28, ht: -8, p: -10, R: [72, 10, 10, 130], L: [-8, 24, 8], aR: [44, 24, 72], aL: [48, 24, 76], hl: [0, -1] })],
+    [4, K({ y: 90, hy: 110, ht: -14, p: -4, air: 1, R: [30, 60, 12], L: [6, 44, 12], aR: [46, 30, 76], aL: [42, 30, 74] })],
+    [6, K({ y: 150, hy: 156, ht: -6, p: 4, R: [-14, 40, 10], L: [26, 40, 10], aR: [36, 40, 56], aL: [30, 40, 54] })],
+    [7, K({ y: 164, hy: 166, ht: 8, p: 10, fm: 'confident', R: [20, 50, 8], L: [-18, 30, 8], aR: [-14, 60, 28], aL: [26, 60, 28] })],
+  ], false);
+  // fake shot: the full shooting backswing, the swing stops dead over the ball, sole stop, go
+  const skillFakeShotStop = sdFramesFromKeys(8, [
+    [0, K({ y: 24, ht: 12, p: 8, R: [-16, 40, 6], L: [24, 26, 6], aR: [24, 50, 30], aL: [-20, 46, 30] })],
+    [2, K({ y: 24, ht: 14, p: 4, tw: 14, R: [-62, 112, 8], L: [10, 30, 8], aR: [-50, 24, 56], aL: [96, 18, 70], hl: [-1, 0] })],
+    [3, K({ y: 24, ht: 16, p: 12, tw: 2, fm: 'shout', R: [26, 46, 8], L: [6, 32, 8], aR: [-10, 30, 62], aL: [60, 24, 70] })],
+    [5, K({ y: 26, ht: 18, p: 10, bob: -0.8, R: [22, 58, 10, 156], L: [2, 36, 10], aR: [20, 34, 56], aL: [30, 32, 60] })],
+    [7, K({ y: 50, hy: 70, ht: 8, p: 14, fm: 'confident', bob: 0.6, R: [-26, 40, 8], L: [40, 44, 8], aR: [42, 74, 20], aL: [-34, 74, 20] })],
+  ], false);
+  // trivela: the outside of the boot wraps round the ball, the leg finishes across the body
+  const passTrivela = sdFramesFromKeys(8, [
+    [0, K({ y: 24, ht: 12, p: 8, R: [-20, 46, 6], L: [22, 24, 6], aR: [22, 50, 30], aL: [-18, 46, 30] })],
+    [2, K({ y: 24, ht: 14, p: 6, tw: 14, R: [-44, 94, 2], L: [10, 28, 8], aR: [-34, 28, 52], aL: [60, 28, 64] })],
+    [4, K({ y: 24, ht: 14, p: 2, tw: 0, fm: 'shout', R: [48, 22, 0, 150], L: [4, 30, 8], aR: [20, 26, 66], aL: [44, 24, 70], sm: { leg: 'R', hip: -44, knee: 94 } })],
+    [5, K({ y: 24, ht: 10, p: -2, r: 6, tw: -18, R: [78, 10, 0, 140], L: [-2, 30, 8], aR: [54, 24, 72], aL: [10, 26, 66], hl: [1, 0] })],
+    [7, K({ y: 26, ht: 6, p: 8, fm: 'confident', R: [16, 34, 6], L: [-10, 30, 6], aR: [16, 40, 36], aL: [12, 40, 38] })],
+  ], false);
+  // rabona: the kicking leg wraps behind the standing leg and strikes from behind it
+  const passRabona = sdFramesFromKeys(8, [
+    [0, K({ y: 24, ht: 10, p: 10, R: [-24, 50, 6], L: [26, 26, 6], aR: [24, 54, 30], aL: [-20, 50, 30] })],
+    [2, K({ y: 26, ht: 14, p: 8, tw: 12, R: [-34, 104, 0], L: [14, 32, 10], aR: [-30, 30, 58], aL: [70, 26, 66], hl: [-1, 0] })],
+    [4, K({ y: 28, ht: 16, p: 6, tw: 20, fm: 'shout', R: [30, 40, 0, 110], L: [8, 36, 12], aR: [30, 26, 72], aL: [50, 24, 74], sm: { leg: 'R', hip: -34, knee: 104 } })],
+    [5, K({ y: 28, ht: 12, p: 2, r: -6, tw: 14, R: [58, 22, 0, 120], L: [2, 34, 12], aR: [50, 26, 72], aL: [30, 26, 70], hl: [1, 0] })],
+    [7, K({ y: 26, ht: 6, p: 8, fm: 'confident', R: [14, 34, 6], L: [-10, 30, 6], aR: [16, 40, 36], aL: [12, 40, 38] })],
+  ], false);
+  // sliding save: drops into a slide to keep the ball in / hook it back into play
+  const passSlidingSave = sdFramesFromKeys(8, [
+    [0, K({ y: 22, ht: 8, p: 14, bob: 1.0, R: [40, 34, 6], L: [-34, 40, 6], aR: [-34, 74, 20], aL: [40, 74, 20] })],
+    [2, K({ y: 22, ht: 6, p: -18, bob: -2.0, R: [70, 10, 8], L: [20, 80, 10], aR: [-40, 30, 40], aL: [40, 30, 60], hl: [-1, 0] })],
+    [4, K({ y: 22, ht: 4, p: -32, bob: -2.6, fm: 'shout', R: [84, 6, 8, 96], L: [30, 96, 12], aR: [-60, 20, 50], aL: [30, 30, 74], hl: [-1, 0] })],
+    [5, K({ y: 22, ht: 8, p: -30, bob: -2.6, fm: 'shout', R: [76, 20, 20, 70], L: [32, 98, 12], aR: [-62, 20, 52], aL: [26, 30, 76], sm: { leg: 'R', hip: 84, knee: 6 } })],
+    [7, K({ y: 24, ht: 8, p: -6, bob: -1.4, R: [40, 80, 10], L: [10, 100, 12], aR: [-30, 40, 40], aL: [20, 40, 50] })],
+  ], false);
+  // scissors volley (10f): springs off, legs scissor in the air, strikes it side-on, lands on the hands
+  const shotScissorsVolley = sdFramesFromKeys(10, [
+    [0, K({ y: 26, ht: -12, p: 6, bob: -1.2, R: [20, 50, 8], L: [10, 46, 8], aR: [30, 40, 40], aL: [34, 40, 44] })],
+    [2, K({ y: 26, ht: -14, p: -10, air: 4, R: [-10, 40, 8], L: [70, 80, 8], aR: [80, 30, 60], aL: [60, 30, 66], hl: [0, 1] })],
+    [4, K({ y: 26, ht: -8, p: -44, air: 9, r: 10, fm: 'shout', R: [60, 70, 8], L: [96, 20, 8], aR: [100, 20, 72], aL: [-30, 30, 70], hl: [0, 1] })],
+    [5, K({ y: 26, ht: -4, p: -52, air: 10, r: 12, fm: 'shout', R: [118, 8, 6, 110], L: [40, 60, 8], aR: [110, 16, 76], aL: [-40, 26, 74], sm: { leg: 'R', hip: 60, knee: 70 } })],
+    [6, K({ y: 26, ht: 0, p: -58, air: 8, r: 10, fm: 'shout', R: [128, 6, 6], L: [20, 70, 8], aR: [90, 20, 78], aL: [-50, 26, 76], hl: [-1, 1] })],
+    [8, K({ y: 26, ht: 4, p: -36, air: 2, R: [80, 30, 8], L: [30, 60, 8], aR: [-60, 20, 50], aL: [-56, 22, 52] })],
+    [9, K({ y: 28, ht: 6, p: -10, bob: -1.4, R: [40, 70, 10], L: [20, 80, 10], aR: [-20, 40, 40], aL: [-18, 40, 42] })],
+  ], false);
+  // diving header: launches flat at the low cross, neck snaps through it, lands on the chest
+  const shotDivingHeader = sdFramesFromKeys(8, [
+    [0, K({ y: 22, ht: 6, p: 18, bob: -0.6, R: [-30, 70, 6], L: [40, 30, 6], aR: [40, 80, 18], aL: [-34, 70, 18] })],
+    [2, K({ y: 20, ht: -4, p: 52, air: 3, ha: 24, fm: 'shout', R: [-30, 30, 6], L: [-10, 40, 6], aR: [-40, 30, 30], aL: [-36, 30, 32], hl: [-1, 1] })],
+    [3, K({ y: 18, ht: -8, p: 84, air: 6, ha: 26, af: 1, fm: 'shout', R: [-70, 10, 6], L: [-80, 20, 6], aR: [-30, 20, 40], aL: [-26, 20, 42], hl: [-1, 0] })],
+    [4, K({ y: 18, ht: 10, p: 86, air: 6, ha: 40, af: 1, fm: 'shout', R: [-74, 14, 6], L: [-82, 24, 6], aR: [-20, 24, 46], aL: [-16, 24, 48], hl: [-1, -1] })],
+    [6, K({ y: 20, ht: 6, p: 84, ha: 38, af: 3, R: [-64, 40, 8], L: [-74, 54, 8], aR: [80, 34, 30], aL: [76, 36, 32] })],
+    [7, K({ y: 22, ht: 6, p: 66, ha: 34, af: 2, R: [-20, 90, 10], L: [-40, 96, 10], aR: [50, 80, 24], aL: [46, 84, 24] })],
+  ], false);
+
+  const base: Record<PitchSpriteAction, readonly SdPose[]> = {
     idle,
     jog,
     sprint,
@@ -4094,7 +4797,53 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     knock_on_sprint: knockOnSprint,
     dribble_sprint: dribbleSprint,
     chase_sprint: chaseSprint,
+    // v12.45 keeper
+    gk_sidestep_shuffle: gkSidestepShuffle,
+    gk_low_scoop_collect: gkLowScoopCollect,
+    gk_mid_catch: gkMidCatch,
+    gk_high_claim: gkHighClaim,
+    gk_punch_clear: gkPunchClear,
+    gk_low_collapse_save: gkLowCollapseSave,
+    gk_one_v_one_spread: gkOneVOneSpread,
+    gk_throw_roll: gkThrowRoll,
+    gk_punt_kick: gkPuntKick,
+    // v12.45 traps
+    trap_directional_inside: trapDirectionalInside,
+    trap_outside_speed: trapOutsideSpeed,
+    trap_sole_kill: trapSoleKill,
+    trap_thigh: trapThigh,
+    trap_aerial_dead_kill: trapAerialDeadKill,
+    trap_header_cushion: trapHeaderCushion,
+    // v12.45 pace
+    walk_scan: walkScan,
+    tempo_stride: tempoStride,
+    dribble_slow_stalk: dribbleSlowStalk,
+    stop_and_go_burst: stopAndGoBurst,
+    decel_plant_cut: decelPlantCut,
+    backpedal_track: backpedalTrack,
+    // v12.45 turns / skills / specials
+    turn_hook_inside_out: turnHookInsideOut,
+    turn_sole_drag_spin: turnSoleDragSpin,
+    turn_infront_lift: turnInfrontLift,
+    skill_v_drag: skillVDrag,
+    skill_berbatov_turn: skillBerbatovTurn,
+    skill_mcgeady_spin: skillMcgeadySpin,
+    skill_ronaldo_chop: skillRonaldoChop,
+    skill_scoop_turn: skillScoopTurn,
+    skill_fake_shot_stop: skillFakeShotStop,
+    pass_trivela: passTrivela,
+    pass_rabona: passRabona,
+    pass_sliding_save: passSlidingSave,
+    shot_scissors_volley: shotScissorsVolley,
+    shot_diving_header: shotDivingHeader,
   };
+  // v12.45 the hand-made 6f strips of the core actions gain spline in-betweens (8-10f)
+  const loops: readonly PitchSpriteAction[] = ['idle', 'shield_scan', 'gk_ready'];
+  for (const action of Object.keys(SD_KEY_INBETWEENS) as PitchSpriteAction[]) {
+    const ins = SD_KEY_INBETWEENS[action];
+    if (ins) base[action] = insertKeyInbetweens(base[action], ins, loops.includes(action));
+  }
+  return base;
 }
 
 export const SD_ACTION_POSES: Readonly<Record<PitchSpriteAction, readonly SdPose[]>> =

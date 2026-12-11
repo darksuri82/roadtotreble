@@ -24,7 +24,6 @@ import {
   type SetPieceBroadcastKind,
 } from '../../engine/pitchRestartEngine';
 import { resolveVarReviewTitle, VAR_VERDICT_AT_SEC } from '../../engine/pitchOffsideEngine';
-import { resolveBallFrontFootRenderPoint } from '../../engine/pitchSkillBallPhysics';
 import {
   bakePixelBallStrip,
   drawBakedPixelBall,
@@ -834,6 +833,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     );
 
     let renderImpactFlashTimer = 0;
+    // v12.45 render-only hitstop (scissors volley / diving header strike): the sim clock simply
+    // waits, so the tick sequence (and 1x:2x:4x determinism) is untouched
+    let renderHitstopTimer = 0;
     let prevThrowInReleaseMask = 0;
     let prevBallZ = 0;
     let oneTwoFlashTimer = 0;
@@ -1208,7 +1210,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       gctx.lineCap = 'round';
       gctx.globalAlpha = alphaFade * 0.72;
 
-      if (guide.id === 'marseille_turn' || guide.id === 'cruyff_turn') {
+      if (
+        guide.id === 'marseille_turn' ||
+        guide.id === 'cruyff_turn' ||
+        guide.id === 'mcgeady_spin' ||
+        guide.id === 'berbatov_turn' ||
+        guide.id === 'scoop_turn'
+      ) {
         const rx = 11 * proj.pixelScale;
         const ry = 5.5 * proj.pixelScale;
         const baseAng = guide.isHome ? 0 : Math.PI;
@@ -1559,6 +1567,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 for (let ci = 0; ci < keyFx.length; ci += 1) {
                   const cue = keyFx[ci];
                   if (cue.frame !== entered) continue;
+                  if (cue.hitstopSec !== undefined) {
+                    renderHitstopTimer = Math.max(renderHitstopTimer, cue.hitstopSec);
+                  }
                   if (cue.skipOnShot && agentShotStruck[flatIdx] !== 0) continue;
                   if (cue.minSpeed !== undefined && moveSpeed < cue.minSpeed) continue;
                   if (cue.once) {
@@ -1788,7 +1799,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           );
           const isSkillAction = isSkillBodyAction(ag.spriteAction);
           const isExplosiveSprint =
-            (ag.spriteAction === 'sprint' || ag.spriteAction === 'knock_on_sprint') &&
+            (ag.spriteAction === 'sprint' ||
+              ag.spriteAction === 'knock_on_sprint' ||
+              ag.spriteAction === 'stop_and_go_burst') &&
             ag.sprintFactor > 0.88 &&
             Math.hypot(ag.vx, ag.vy) > 0.21;
           if (!isSkillMoveActor && !isSkillAction && !isExplosiveSprint) continue;
@@ -2665,7 +2678,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           Boolean(sim.activeSkillMove || sim.director?.stage === 'shot_flight')
             ? 0.86
             : 1.0) * resolveSetPieceVisualPaceMult(sim, curSpeed);
-        accumulatorRef.current += frameDelta * curSpeed * visualPaceMult;
+        const hitstopHold = Math.min(frameDelta, renderHitstopTimer);
+        renderHitstopTimer -= hitstopHold;
+        accumulatorRef.current += (frameDelta - hitstopHold) * curSpeed * visualPaceMult;
         let safetySteps = 0;
         while (accumulatorRef.current >= FIXED_DT && !sim.completed && safetySteps < 20) {
           stepPitchSim(sim, FIXED_DT);
@@ -3845,26 +3860,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           } else {
             // 2.5D Pixel Football + Style Comet Trail + Detached Ground Shadow
             // v12.39: the ball's bottom pixel rests on the boot line (its centre sits half a ball up)
-            // v12.42: a carried ball is drawn on the carrier's front foot, never under / behind him
-            const footOwner =
-              sim.ball.ownerIdx !== null && sim.ball.ownerTeamIsHome !== null && !sim.activeSkillMove
-                ? (sim.ball.ownerTeamIsHome ? sim.homeAgents : sim.awayAgents)[sim.ball.ownerIdx] ?? null
-                : null;
-            const footBall = resolveBallFrontFootRenderPoint(
-              bx,
-              by,
-              bz,
-              footOwner
-                ? {
-                    x: lerp(footOwner.prevX, footOwner.x, alpha),
-                    y: lerp(footOwner.prevY, footOwner.y, alpha),
-                    vx: footOwner.vx,
-                    vy: footOwner.vy,
-                    facingAngle: footOwner.facingAngle,
-                  }
-                : null,
-            );
-            const bp = proj.pitchToScreen(footBall.x, footBall.y);
+            // v12.45: the ball is drawn exactly where the rigid body is (render === physics, no foot snap):
+            // the carrier's touches and shin keep it in front of him for real
+            const bp = proj.pitchToScreen(bx, by);
             const ballRestPx = resolvePixelBallRestLiftPx(proj.pixelScale);
             const liftPx = bz * 28 * proj.pixelScale + ballRestPx;
 

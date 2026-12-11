@@ -176,19 +176,25 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
 
   it('4. the screen lift is render-only, grounded at take-off / landing and drawn under the foot ring', () => {
     // v12.44: + the knock-down header leap and the diving tap-in micro lift
+    // v12.45: + the keeper's high claim / punch, the scissors volley, the diving header, the header cushion
     expect(Object.keys(PITCH_ACTION_SCREEN_LIFT).sort()).toEqual([
       'celebrate',
       'diving_tap_in',
       'gk_dive',
+      'gk_high_claim',
+      'gk_punch_clear',
       'header_jump',
       'knockdown_header',
+      'shot_diving_header',
+      'shot_scissors_volley',
+      'trap_header_cushion',
       'volley_kick',
     ]);
     for (const [action, lifts] of Object.entries(PITCH_ACTION_SCREEN_LIFT) as [PitchSpriteAction, readonly number[]][]) {
       const spec = PITCH_SPRITE_ACTION_SPECS[action];
       expect(lifts).toHaveLength(spec.frameCount);
       expect(lifts[0]).toBe(0);
-      expect(Math.max(...lifts)).toBeGreaterThanOrEqual(action === 'diving_tap_in' ? 2 : 4);
+      expect(Math.max(...lifts)).toBeGreaterThanOrEqual(action === 'diving_tap_in' || action === 'trap_header_cushion' ? 2 : 4);
       lifts.forEach((v, i) => expect(resolvePitchSpriteScreenLift(spec.startFrame + i)).toBe(v));
     }
     expect(resolvePitchSpriteScreenLift(PITCH_SPRITE_ACTION_SPECS.sprint.startFrame + 2)).toBe(0);
@@ -343,21 +349,23 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(youthPortraitSrc).toContain('resolveYouthRigBust(');
   });
 
-  it('10. release v12.38.1 stays in the notes seven under v12.44.0 (its tab rolled off); the popup opens on the newest and keeps the latest five tabs', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.44.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.44.0');
+  it('10. release v12.38.1 stays in the notes eight under v12.45.0 (its tab rolled off); the popup opens on the newest and keeps the latest five tabs', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.45.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.45.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.43.0');
-    expect(PATCH_NOTES[2].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[3].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[4].version).toBe('v12.41.0');
-    expect(PATCH_NOTES[5].version).toBe('v12.40.0');
-    expect(PATCH_NOTES[6].version).toBe('v12.39.0');
-    expect(PATCH_NOTES[7].version).toBe('v12.38.1');
+    expect(PATCH_NOTES[1].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[3].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[4].version).toBe('v12.42.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[7].version).toBe('v12.39.0');
+    expect(PATCH_NOTES[8].version).toBe('v12.38.1');
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.41.0 ~ v12.44.0');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12440')");
-    expect(whatsNewSrc).toContain("activeTab === 'v12410'");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.42.0 ~ v12.45.0');
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12450')");
+    expect(whatsNewSrc).toContain("activeTab === 'v12420'");
+    expect(whatsNewSrc).not.toContain("activeTab === 'v12410'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12400'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12390'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12381'");
