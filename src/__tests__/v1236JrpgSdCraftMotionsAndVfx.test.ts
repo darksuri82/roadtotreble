@@ -111,9 +111,9 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
     // v12.38.0: 20x19 head (was 18x15), 186 frames on a 64px cell (was 146 on 52px)
     expect(SD_HEAD_W).toBe(20);
     expect(SD_HEAD_H).toBe(19);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions)
     expect(PITCH_SPRITE_STRIP_W).toBe(PITCH_SPRITE_FRAME_COUNT * SD_SPRITE_CELL);
-    expect(PITCH_SPRITE_STRIP_W).toBe(37760);
+    expect(PITCH_SPRITE_STRIP_W).toBe(43264); // v12.47: 676 frames x 64
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     let eightCount = 0;
@@ -129,9 +129,11 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
     // v12.38.0: +5 dedicated 8f skill bodies (13 -> 18 eight-frame actions)
     // v12.44: + knock_on_sprint, dribble_sprint, chase_sprint; v12.45: the 6f one-shots gained key
     // in-betweens (8f) and the 35-action motion library is 8f apart from gk_mid_catch (6f)
-    expect(eightCount).toBe(65);
+    // v12.47: + the three fouls, gk_hold_scan, the overarm throw, the side volley, the long throw (8f)
+    expect(eightCount).toBe(72);
     // v12.45: the 6f left are call_for_ball, pass_kick, duel_clash, throw_in and gk_mid_catch
-    expect(sixCount).toBe(5);
+    // v12.47: + gk_drop_to_feet, the screen block, the flick-on, the wall jump and the double signal
+    expect(sixCount).toBe(10);
     // v12.45: gk_dive, stop_and_go_burst, skill_berbatov_turn and shot_scissors_volley run 10 frames
     expect(tenCount).toBe(4);
 

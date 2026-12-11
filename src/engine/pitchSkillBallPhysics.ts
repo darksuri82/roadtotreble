@@ -9,6 +9,7 @@ import {
   type BallFlightType,
   type BallState,
   type OffBallIntentId,
+  type PitchFoulStyle,
   type PitchFxCueId,
   type PitchPassPatternId,
   type PitchBroadcastBannerKind,
@@ -179,6 +180,12 @@ export function resolveFatigueLoad(staminaPct: number): number {
  * crossing (cro, for crosses / switches) sets the base, pressure on the passer and tired legs add
  * to it, a chemistry link with the receiver trims it.
  */
+/** v12.47: ground-pass execution error base / pressure coefficients (were 0.022 / 0.024). */
+export const GROUND_PASS_ERROR_BASE = 0.015;
+export const GROUND_PASS_ERROR_PRESSURE = 0.017;
+/** v12.47: trap-quality floor before skill (was 0.55). */
+export const TRAP_QUALITY_BASE = 0.6;
+
 export function resolvePassExecutionError(
   passer: ExecutionAgent,
   flightType: BallFlightType,
@@ -196,9 +203,14 @@ export function resolvePassExecutionError(
   const pressure = clamp(pressure01, 0, 1);
   const link =
     receiverSlot !== null ? clamp(passer.profile.synergyWithSlot?.[receiverSlot] ?? 0, 0, 4) : 0;
+  // v12.47: a plain ground pass from a weak passer drifts less (0.022/0.024 -> 0.015/0.017);
+  // long switches and crosses keep the wider gap between good and poor technique
+  const ground = flightType === 'ground_pass';
+  const baseErr = ground ? GROUND_PASS_ERROR_BASE : 0.022;
+  const pressErr = ground ? GROUND_PASS_ERROR_PRESSURE : 0.024;
   const raw =
-    (1 - norm) * 0.022 +
-    pressure * (0.024 - norm * 0.014) +
+    (1 - norm) * baseErr +
+    pressure * (pressErr - norm * 0.014) +
     resolveFatigueLoad(passer.staminaPct) * 0.04;
   return clamp(raw * (1 - link * 0.06), 0, 0.05);
 }
@@ -226,7 +238,7 @@ export function resolveTrapQuality(receiver: ExecutionAgent, ctx: TrapContext = 
   const fatigue = resolveFatigueLoad(receiver.staminaPct);
   const pace = clamp(((ctx.incomingSpeed ?? 0.3) - 0.3) / 0.35, 0, 1);
   const pressure = clamp(ctx.pressure01 ?? 0, 0, 1);
-  return clamp(0.55 + driN * 0.28 + compN * 0.17 - pressure * 0.22 - fatigue * 0.8 - pace * 0.22, 0, 1);
+  return clamp(TRAP_QUALITY_BASE + driN * 0.28 + compN * 0.17 - pressure * 0.22 - fatigue * 0.8 - pace * 0.22, 0, 1);
 }
 
 /** Share of the incoming pace the first touch keeps (0.06-0.12 clean, up to 0.24 on a heavy touch). */
@@ -639,6 +651,17 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   'pass_sliding_save',
   'shot_scissors_volley',
   'shot_diving_header',
+  // v12.47 fouls, keeper distribution, set pieces (the loops gk_hold_scan / set_piece_screen_block stay out)
+  'foul_trip_fall',
+  'foul_stumble_hold',
+  'foul_late_challenge',
+  'gk_overarm_throw',
+  'gk_side_volley_drop',
+  'gk_drop_to_feet',
+  'near_post_flick_header',
+  'long_throw_in',
+  'wall_jump_block',
+  'set_piece_signal_double',
 ]);
 
 export function setAgentPose(
@@ -687,6 +710,65 @@ export function setAgentPose(
       agent.spriteAnimTimer = 0;
     }
   }
+}
+
+/** v12.47 the foul spot / fouled / fouler rings stay up this long after the whistle. */
+export const FOUL_SPOT_HIGHLIGHT_SEC = 1.35;
+export const FOUL_SPOT_RING_COLOR = '#e11d48';
+export const FOUL_VICTIM_RING_COLOR = '#f87171';
+export const FOUL_FOULER_RING_COLOR = '#fbbf24';
+/** Seconds the fouled player stays down / staggered, and the fouler's lunge. */
+export const FOUL_VICTIM_DOWN_SEC = 0.75;
+export const FOUL_FOULER_LUNGE_SEC = 0.53;
+
+/**
+ * v12.47 the kind of foul a challenge reads as (render-side choice of motion, from a cosmetic hash so the
+ * sim RNG is untouched): a slide / a lunge from the side trips him, a shoulder contest that went too far
+ * is a push / hold.
+ */
+export function resolveFoulStyle(
+  state: Pick<PitchSimState, 'simTime'>,
+  fouler: Pick<PlayerAgentState, 'slotIndex' | 'spriteAction' | 'profile'>,
+  contested: boolean,
+): PitchFoulStyle {
+  if (!contested || fouler.spriteAction === 'slide_tackle') return 'tackle';
+  const def = fouler.profile.attrs.def ?? 70;
+  // a sharper defender stays on his feet and leans on the man; a rash one dives in
+  const tackleShare = clamp(0.62 - (def - 70) / 80, 0.3, 0.8);
+  return cosmeticRoll(state, 0x5f01 + fouler.slotIndex) < tackleShare ? 'tackle' : 'push';
+}
+
+/**
+ * v12.47 one foul, one picture: the fouler in his late lunge (or still in the contest for a push), the
+ * fouled player tripped onto the turf (or staggered off his feet), a crimson ring on the contact spot
+ * and the two players ringed for the breath the whistle holds play.
+ */
+export function applyFoulContactMotions(
+  state: PitchSimState,
+  params: {
+    fouler: PlayerAgentState;
+    victim: PlayerAgentState;
+    victimIsHome: boolean;
+    style: PitchFoulStyle;
+    spotX: number;
+    spotY: number;
+  },
+): void {
+  const { fouler, victim, victimIsHome, style, spotX, spotY } = params;
+  setAgentPose(fouler, style === 'push' ? 'duel_clash' : 'foul_late_challenge', FOUL_FOULER_LUNGE_SEC, 'duel_spark');
+  setAgentPose(victim, style === 'push' ? 'foul_stumble_hold' : 'foul_trip_fall', FOUL_VICTIM_DOWN_SEC, 'duel_spark');
+  state.impactRing = { x: spotX, y: spotY, alpha: 1, color: FOUL_SPOT_RING_COLOR };
+  state.foulSpotHighlight = {
+    x: spotX,
+    y: spotY,
+    victimIsHome,
+    victimIdx: victim.slotIndex,
+    foulerIdx: fouler.slotIndex,
+    style,
+    ttl: FOUL_SPOT_HIGHLIGHT_SEC,
+    maxTtl: FOUL_SPOT_HIGHLIGHT_SEC,
+  };
+  state.stats.foulMotions = (state.stats.foulMotions ?? 0) + 1;
 }
 
 export function triggerPitchCallout(
@@ -783,8 +865,11 @@ export function showBroadcastBanner(
   state: PitchSimState,
   kind: PitchBroadcastBannerKind,
   teamIsHome: boolean,
-  /** v12.42 `title` / `ttl`: a custom ribbon line (VAR check / verdict) held for its own beat. */
-  opts: { subtitle?: string; whistle?: boolean; title?: string; ttl?: number } = {},
+  /**
+   * v12.42 `title` / `ttl`: a custom ribbon line (VAR check / verdict) held for its own beat.
+   * v12.47 `beat`: the whistle beat of the restart that follows (a named foul ribbon on a free kick).
+   */
+  opts: { subtitle?: string; whistle?: boolean; title?: string; ttl?: number; beat?: number } = {},
 ): void {
   const ttl = opts.ttl ?? BROADCAST_BANNER_SECONDS[kind];
   state.broadcastBanner = {
@@ -797,7 +882,7 @@ export function showBroadcastBanner(
     accentColor: BROADCAST_BANNER_ACCENTS[kind],
   };
   state.stats.broadcastBanners += 1;
-  const beat = opts.whistle === false ? 0 : WHISTLE_BEAT_SECONDS[kind];
+  const beat = opts.whistle === false ? 0 : (opts.beat ?? WHISTLE_BEAT_SECONDS[kind]);
   if (beat > 0) {
     state.whistlePauseTimer = Math.min(MAX_WHISTLE_PAUSE_SEC, Math.max(state.whistlePauseTimer, beat));
     state.stats.whistleBeats += 1;
@@ -3992,6 +4077,95 @@ function applyCarrierShinBump(ball: BallState, owner: PlayerAgentState, relX: nu
   ball.vy += (next - ballAlong) * hy;
 }
 
+/** v12.47 the ball in a keeper's hands rides at waist height (z 0.14) just in front of his chest. */
+export const GK_HELD_BALL_Z = 0.14;
+export const GK_HELD_BALL_AHEAD = 0.005;
+/** It is eased there from where it was caught (never a position snap). */
+const GK_HELD_BALL_PULL = 22;
+const GK_HELD_BALL_Z_PULL = 9;
+const GK_HELD_BALL_MAX_SPEED = 0.9;
+
+function stepKeeperHeldBall(ball: BallState, owner: PlayerAgentState, dt: number): void {
+  // in front of his chest: along his walk when he moves, toward the pitch when he stands
+  const ownerSpeed = Math.hypot(owner.vx, owner.vy);
+  const fx = ownerSpeed > 0.03 ? owner.vx / ownerSpeed : owner.isHome ? 1 : -1;
+  const fy = ownerSpeed > 0.03 ? owner.vy / ownerSpeed : 0;
+  const hx = owner.x + fx * GK_HELD_BALL_AHEAD;
+  const hy = owner.y + fy * GK_HELD_BALL_AHEAD;
+  let vx = owner.vx + (hx - ball.x) * GK_HELD_BALL_PULL;
+  let vy = owner.vy + (hy - ball.y) * GK_HELD_BALL_PULL;
+  const sp = Math.hypot(vx, vy);
+  if (sp > GK_HELD_BALL_MAX_SPEED) {
+    vx *= GK_HELD_BALL_MAX_SPEED / sp;
+    vy *= GK_HELD_BALL_MAX_SPEED / sp;
+  }
+  ball.x += vx * dt;
+  ball.y += vy * dt;
+  ball.vx = vx;
+  ball.vy = vy;
+  const vz = (GK_HELD_BALL_Z - ball.z) * GK_HELD_BALL_Z_PULL;
+  ball.z = Math.max(0, ball.z + vz * dt);
+  ball.vz = vz;
+  ball.spinZ = 0;
+  ball.spinY = 0;
+  ball.wobbleAmp = 0;
+  ball.touchTimer += dt;
+  ball.ownedTime += dt;
+}
+
+/**
+ * v12.47 the keeper's hands close on the ball (shot / cross / loose ball / Director save): he owns
+ * it, held at the height it was caught and eased up to the hands (no z snap), with the catch pose.
+ */
+export function catchBallInKeeperHands(
+  state: PitchSimState,
+  gk: PlayerAgentState,
+  gkIsHome: boolean,
+  pose: PitchSpriteAction,
+  lockSec: number,
+  resolveReceiverDelay?: ReceiverDelayResolver,
+): void {
+  const z = state.ball.z;
+  claimBallForKeeper(state, gk, gkIsHome, resolveReceiverDelay);
+  state.ball.z = clamp(z, 0, 0.5);
+  state.ball.prevZ = state.ball.z;
+  state.ball.vz = 0;
+  gk.gkBallInHands = true;
+  setAgentPose(gk, pose, lockSec, 'none');
+  if (state.director) state.stats.gkDirectorCatches = (state.stats.gkDirectorCatches ?? 0) + 1;
+  else state.stats.gkOpenPlayCatches = (state.stats.gkOpenPlayCatches ?? 0) + 1;
+}
+
+/** v12.47 thigh cushion: an airborne ball (0.03..0.32) within reach, behind his run, every 0.12s at most. */
+export const THIGH_CUSHION_MIN_Z = 0.03;
+export const THIGH_CUSHION_MAX_Z = 0.32;
+const THIGH_CUSHION_AHEAD = 0.006;
+const THIGH_CUSHION_CATCH_SEC = 0.18;
+const THIGH_CUSHION_MIN_INTERVAL = 0.12;
+
+function applyCarrierThighCushion(
+  ball: BallState,
+  owner: PlayerAgentState,
+  relX: number,
+  relY: number,
+  dist: number,
+): void {
+  if (ball.z < THIGH_CUSHION_MIN_Z || ball.z > THIGH_CUSHION_MAX_Z || dist > DRIBBLE_CONTACT_REACH) return;
+  if (ball.touchTimer < THIGH_CUSHION_MIN_INTERVAL) return;
+  const sp = Math.hypot(owner.vx, owner.vy);
+  if (sp < 0.03) return;
+  const hx = owner.vx / sp;
+  const hy = owner.vy / sp;
+  const along = relX * hx + relY * hy;
+  if (along >= 0) return;
+  const lateral = -relX * hy + relY * hx;
+  const catchUp = (THIGH_CUSHION_AHEAD - along) / THIGH_CUSHION_CATCH_SEC;
+  ball.vx = owner.vx + hx * catchUp + hy * lateral * 2;
+  ball.vy = owner.vy + hy * catchUp - hx * lateral * 2;
+  ball.vz = Math.min(ball.vz, -0.2);
+  ball.touchTimer = 0;
+}
+
 /**
  * v12.35 touch-impulse ball control. The owned ball is a rigid body rolling on the grass (own vx/vy +
  * friction); the carrier's foot only acts while the ball is inside his real contact reach (0.026):
@@ -4010,6 +4184,14 @@ export function stepCarrierBallControl(
 ): void {
   ball.pickupRollTimer = 0;
   ball.pickupRollDuration = 0;
+  // v12.47 the keeper has it in his hands (in his box): it rides at the hands, not on the grass
+  if (owner.slotIndex === 0 && owner.gkBallInHands) {
+    if (isKeeperInOwnBox(owner)) {
+      stepKeeperHeldBall(ball, owner, dt);
+      return;
+    }
+    owner.gkBallInHands = false;
+  }
 
   // 1) Free roll between touches: the very same rigid body as every other ball (v12.45 - no carry-only
   // integration). The roll spin decays with the grass.
@@ -4029,6 +4211,9 @@ export function stepCarrierBallControl(
   // v12.45 the body is solid: running into a ball at his feet, the shin bumps it on (restitution)
   // instead of the ball sliding under him - velocity only, never a position snap
   applyCarrierShinBump(ball, owner, relX, relY);
+  // v12.47 a ball still in the air at his body (thigh / chest height) that has dropped behind his run
+  // is cushioned down onto his line (a velocity touch inside his reach, never a snap)
+  applyCarrierThighCushion(ball, owner, relX, relY, dist);
 
   if (ownerSpeed > 0.02 && (!shielding || ownerSpeed > DRIBBLE_SHIELD_MOVE_SPEED)) {
     // 2a) Running with the ball: knock-on touches while the foot can reach it
@@ -4600,14 +4785,16 @@ export const PASSIVE_BODY_RECONTACT_SEC = 0.2;
 /** A loose ball can be collected up to this height (thigh / chest traps above TRAP_LOW_BALL_Z). */
 export const LOOSE_BALL_COLLECT_MAX_Z = 0.18;
 /** Relative-speed ceiling (units/s) of a clean trap: clumsy / from behind -> low, silky / facing -> high. */
-export const LOOSE_TRAP_SPEED_MIN = 0.24;
+// v12.47: the clumsiest first touch kills a little more pace (0.24 -> 0.30)
+export const LOOSE_TRAP_SPEED_MIN = 0.3;
 export const LOOSE_TRAP_SPEED_MAX = 0.62;
 
 /** v12.45 a keeper inside his own box (depth <= 0.165) takes a reachable loose ball with his hands. */
 export function isKeeperInOwnBox(agent: PlayerAgentState): boolean {
+  // v12.47 fix: his own box is at his own end (attack depth <= 0.165), not the far one
   return (
     agent.slotIndex === 0 &&
-    1 - getAttackDepth(agent.isHome, agent.x) <= 0.165 &&
+    getAttackDepth(agent.isHome, agent.x) <= 0.165 &&
     agent.y >= 0.16 &&
     agent.y <= 0.84
   );
@@ -5807,6 +5994,10 @@ function stepContestedBallDuel(
   }
 }
 
+/** v12.47 shot catch picture: a ball this far off his body is a diving catch, this low a scoop. */
+export const GK_CATCH_DIVE_GAP = 0.014;
+export const GK_CATCH_LOW_Z = 0.06;
+
 /**
  * A shot arriving at the keeper (dive) or at a blocker's body: contact save / block at the real contact
  * point. Keeper catches or parries wide, a blocker deflects it loose. The impact ring is lit on contact.
@@ -5820,7 +6011,6 @@ function resolveShotBodyContact(
   resolveReceiverDelay?: ReceiverDelayResolver,
 ): void {
   const ball = state.ball;
-  const prevTeam = ball.lastTouchTeamIsHome;
   const isKeeper = body.slotIndex === 0;
   state.impactRing = {
     x: ball.x,
@@ -5834,11 +6024,21 @@ function resolveShotBodyContact(
     const speed = Math.hypot(incomingVx, incomingVy);
     const catchChance = resolveKeeperCatchChance(body, speed);
     if (nextSimRng(state) < catchChance) {
-      ball.passTargetTeamIsHome = bodyIsHome;
-      ball.passTargetIdx = 0;
-      completePassReception(state, body, bodyIsHome, prevTeam, null, 0, 0, resolveReceiverDelay);
-      ball.vx = 0;
-      ball.vy = 0;
+      // v12.47 the catch is held in the hands: low = scoop, at the body = catch, a stretch = the dive
+      // (he lands with it and scans, gk_hold_scan, before the distribution)
+      const reachGap = Math.abs(ball.y - body.y) + Math.abs(ball.x - body.x) * 0.5;
+      const pose: PitchSpriteAction =
+        reachGap > GK_CATCH_DIVE_GAP ? 'gk_dive' : ball.z <= GK_CATCH_LOW_Z ? 'gk_low_scoop_collect' : 'gk_mid_catch';
+      catchBallInKeeperHands(
+        state,
+        body,
+        bodyIsHome,
+        pose,
+        pose === 'gk_dive' ? 0.42 : pose === 'gk_low_scoop_collect' ? 0.44 : 0.33,
+        resolveReceiverDelay,
+      );
+      ball.vx = body.vx;
+      ball.vy = body.vy;
       return;
     }
   } else {

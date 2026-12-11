@@ -112,6 +112,8 @@ export interface BuildupIntelStats {
   /** A short ball played into the marked lanes while the long one was on (not read). */
   shortPersist: number;
   goalKickInBoxSplits: number;
+  /** v12.47 a raw passer in danger hit the safe long ball to the 9 / a flank. */
+  dangerClears: number;
 }
 
 function variantRecord(): Record<BuildupVariant, number> {
@@ -144,6 +146,7 @@ export function createBuildupIntelStats(): BuildupIntelStats {
     dropNineTicks: 0,
     shortPersist: 0,
     goalKickInBoxSplits: 0,
+    dangerClears: 0,
   };
 }
 
@@ -240,6 +243,18 @@ export const BYPASS_ACTIVE_SEC = 2.5;
 export const BYPASS_MIN_LONG_DIST = 0.26;
 /** EPV of the ball over the press for a passer who reads it (before his read weight). */
 export const BYPASS_EPV_BONUS = 0.008;
+/**
+ * v12.47 danger clear: a back-unit man closed down this tight in his own third with this many of them up
+ * hits it long to the 9 / a wide man even when he does not read the press - the safe ball of a side
+ * that cannot play through it.
+ */
+export const BYPASS_DANGER_CARRIER_DIST = 0.07;
+export const BYPASS_DANGER_MAX_DEPTH = 0.34;
+export const BYPASS_DANGER_MIN_HIGH = 2;
+/** Chance a raw passer still sees the safe long ball (scaled down as he gets sharper - he reads it instead). */
+export const BYPASS_CLEAR_CHANCE = 0.62;
+/** EPV pull of that safe long ball (a panic ball: less than the read one at the top end). */
+export const BYPASS_CLEAR_EPV_BONUS = 0.011;
 /** The dropping 9 comes this far toward the ball (drags his centre-back with him). */
 export const DROP_NINE_COME_SHORT = 0.07;
 
@@ -699,6 +714,8 @@ export function isPressBaitHolding(state: PitchSimState, isHome: boolean, carrie
 export interface ShortToLongBypass {
   /** The passer reads it (a raw / nervous one keeps playing short). */
   read: boolean;
+  /** v12.47 he does not read it but, in danger, still clears it long to the 9 / a flank. */
+  clear: boolean;
   targets: number[];
   dropNineIdx: number;
   runnerIdx: number;
@@ -721,9 +738,10 @@ export function evaluateShortToLongBypass(params: {
   const { state, isHome, carrier, agents, oppAgents, doctrine } = params;
   if (state.director || state.restart) return null;
   const sp = carrier.profile.subPosition;
-  if (carrier.slotIndex !== 0 && sp !== 'CB' && sp !== 'CDM' && !FB_SUBS.has(sp)) return null;
+  const backUnit = carrier.slotIndex === 0 || sp === 'CB' || sp === 'CDM' || FB_SUBS.has(sp);
   const depth = getAttackDepth(isHome, carrier.x);
-  if (depth > 0.32) return null;
+  // v12.47 the danger clear is open to anyone caught in the own third, the read press bypass to the back unit
+  if (depth > (backUnit ? 0.32 : BYPASS_DANGER_MAX_DEPTH)) return null;
   let shortN = 0;
   let marked = 0;
   for (let i = 1; i < agents.length; i += 1) {
@@ -738,9 +756,15 @@ export function evaluateShortToLongBypass(params: {
     if (getAttackDepth(isHome, oppAgents[i].x) <= BYPASS_HIGH_PRESS_DEPTH) high += 1;
   }
   const side = getBuildupSide(state, isHome);
-  const lure = state.simTime - side.lureAt <= BYPASS_LURE_SEC && high >= BYPASS_MIN_HIGH_PRESSERS - 1;
-  const marking = shortN > 0 && marked / shortN >= BYPASS_MARKED_SHARE && high >= BYPASS_MIN_HIGH_PRESSERS;
-  if (!marking && !lure) return null;
+  const lure =
+    backUnit && state.simTime - side.lureAt <= BYPASS_LURE_SEC && high >= BYPASS_MIN_HIGH_PRESSERS - 1;
+  const marking =
+    backUnit && shortN > 0 && marked / shortN >= BYPASS_MARKED_SHARE && high >= BYPASS_MIN_HIGH_PRESSERS;
+  const danger =
+    depth <= BYPASS_DANGER_MAX_DEPTH &&
+    high >= BYPASS_DANGER_MIN_HIGH &&
+    nearestOpp(carrier, oppAgents).d < BYPASS_DANGER_CARRIER_DIST;
+  if (!marking && !lure && !danger) return null;
 
   // the targets: a 9 who comes short (drags his centre-back), the wide men, a runner beyond
   const lineX = computeOffsideLineX(oppAgents, state.ball.x, isHome);
@@ -787,9 +811,12 @@ export function evaluateShortToLongBypass(params: {
   const comp = resolveAgentComposure(carrier.profile, { staminaPct: carrier.staminaPct, teamComposure: doctrine.composure });
   const skill = clamp(((iq - 62) / 30) * 0.6 + ((comp - 62) / 30) * 0.4, 0, 1);
   const key = `bypass|${state.homeTeamId}|${state.awayTeamId}|${isHome ? 1 : 0}|${state.ball.touchSeq ?? 0}|${carrier.slotIndex}`;
-  const read = hashUnit(key) < 0.08 + 0.87 * Math.pow(skill, 1.2);
-  const bonus = BYPASS_EPV_BONUS * (0.4 + skill * 0.6);
-  return { read, targets, dropNineIdx, runnerIdx, bonus };
+  const read = (marking || lure) && hashUnit(key) < 0.08 + 0.87 * Math.pow(skill, 1.2);
+  // v12.47 the raw passer in danger: no read, but the safe ball long to the 9 / flank
+  const clear =
+    !read && (danger || marking) && hashUnit(`${key}|clear`) < BYPASS_CLEAR_CHANCE * (0.3 + 0.7 * (1 - skill));
+  const bonus = read ? BYPASS_EPV_BONUS * (0.4 + skill * 0.6) : clear ? BYPASS_CLEAR_EPV_BONUS : 0;
+  return { read, clear, targets, dropNineIdx, runnerIdx, bonus };
 }
 
 /** The bypass is read: the dropping 9 / runner act on it for a moment. */
@@ -850,7 +877,9 @@ export function noteBuildupPass(params: {
     side.lureAt = state.simTime;
   }
   if (bypass) {
-    if (isLong && bypass.read && bypass.targets.includes(receiver.slotIndex)) {
+    if (isLong && bypass.clear && bypass.targets.includes(receiver.slotIndex)) {
+      stats.dangerClears += 1;
+    } else if (isLong && bypass.read && bypass.targets.includes(receiver.slotIndex)) {
       stats.bypassLongPlayed += 1;
       side.pendingLong = {
         receiverIdx: receiver.slotIndex,

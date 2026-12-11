@@ -152,7 +152,7 @@ function buildTestSimState(params: {
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
   it('1. Catalog & 18-State Action / FX Contract Completeness', () => {
     // v12.38.0: 20 -> 25 actions (5 dedicated skill bodies: elastico / croqueta / cruyff / nutmeg / sombrero)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74); // v12.45: +35 motion-library actions (keeper, traps, pace gaits, turns, skills, strikes)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(86); // v12.47: +12 foul / keeper distribution / set-piece actions
     expect(SKILL_MOVE_IDS).toHaveLength(14); // v12.45: +6 elite moves
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);

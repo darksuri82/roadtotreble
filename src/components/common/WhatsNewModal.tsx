@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.42.1 ~ v12.46.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.43.0 ~ v12.47.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12460' | 'v12450' | 'v12440' | 'v12430' | 'v12421';
+type WhatsNewTabId = 'v12470' | 'v12460' | 'v12450' | 'v12440' | 'v12430';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12470', label: '약팀의 버티기·반칙 장면·골킥과 골키퍼 배급·세트피스 루틴', badge: '12.47.0' },
   { id: 'v12460', label: '빌드업 +1·압박 탈출 6원리·맨투맨과 지역 블록', badge: '12.46.0' },
   { id: 'v12450', label: '하나의 물리로 움직이는 공·멈추지 않는 루즈볼·새 동작 35종', badge: '12.45.0' },
   { id: 'v12440', label: '전술 문법·다섯 전술 색깔·원터치 연계·새 동작 9종', badge: '12.44.0' },
   { id: 'v12430', label: '성장 기록·상대 선수별 역할·차분한 육성 속도·한층 단단한 상대', badge: '12.43.0' },
-  { id: 'v12421', label: '타이밍 침투·사람다운 오프사이드·경합 오프사이드', badge: '12.42.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12460');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12470');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,78 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12470' && (
+            <UpdateSheet
+              version="v12.47.0"
+              isLatest
+              headline="쉽게 무너지지 않는 약팀 · 반칙 장면 · 상대 압박을 읽는 골킥 · 공을 들고 배급하는 골키퍼 · 세트피스 루틴 · 더 또렷한 우리 팀"
+              sections={[
+                {
+                  title: '약팀도 버틴다',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">실수 완화</strong>: 전력이 약한 팀의 판단 흔들림 · 패스 오차 · 첫 터치 실수가 줄었습니다. 약팀 패스 성공률은 70.5%에서 77.6%로 올랐습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">위험하면 길게</strong>: 자기 진영에서 몰리면 압박을 읽지 못하는 선수도 9번이나 측면으로 길게 걷어냅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '반칙 장면',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">넘어지는 피해자</strong>: 반칙은 늦은 태클과 걸려 넘어지거나 밀려 비틀거리는 동작으로 보이고, 반칙 지점에 진홍 링, 피해자와 반칙 선수에게 각각 붉은 · 호박색 링이 잠시 남습니다. 휘슬 동안 카메라가 그 지점을 비춥니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '골킥과 골키퍼',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">상대 압박을 읽는 골킥</strong>: 상대 전술의 압박 높이 · 맨투맨 여부를 보고 짧은 빌드업 · 측면 풀백에게 띄우는 칩 · 롱킥 중 고릅니다. 점유 팀은 주로 짧게, 역습 팀과 타깃맨이 있는 팀은 길게 찹니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">손에 든 공</strong>: 골키퍼는 잡은 공을 손에 들고 살핀 뒤(최대 6초, 그동안 태클 불가) 역습이면 오버암 스로 · 사이드 발리, 차분할 때는 굴려 주거나 발밑에 내려놓고, 지킬 때는 높은 펀트로 내보냅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '세트피스 루틴',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">코너킥 6가지</strong>: 골문 앞 밀집 · 니어포스트 헤더 떨궈주기 · 스크린 · 짧은 2대1 · 박스 밖 발리 · 기습 퀵 코너. 수비는 지역 · 대인 · 혼합으로 섭니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">프리킥 · 스로인</strong>: 벽이 함께 점프하고, 벽 넘기는 칩과 짧게 내주는 패턴이 나옵니다. 상대 진영 깊은 곳에서는 롱스로 전문가가 니어포스트로 던집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '더 또렷한 우리 팀',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">머리 위 표시</strong>: 우리 선수 머리 위 ▼가 커지고 흰 하이라이트가 더해졌습니다. 역할 · 중심축 선수의 이름 알약은 항상 보이며, 상대 중심축은 진홍 ◆로 구분됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12460' && (
             <UpdateSheet
               version="v12.46.0"
-              isLatest
               headline="네 가지 실전 전술 원리 · 빌드업 +1 · 압박 탈출 6원리 · 맨투맨과 지역 블록 · 머리 좋은 팀이 압박을 푸는 경기"
               sections={[
                 {
@@ -485,50 +553,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-amber-300">20시즌 측정</strong>: 같은 조건 60시즌 평균으로 OVR 90 팀은 1.8위 → 2.2위, 85 팀은 5.1위 → 5.6위, 79 팀은 13.9위 → 14.3위로 한 걸음씩 밀렸습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12421' && (
-            <UpdateSheet
-              version="v12.42.1"
-              headline="패스 타이밍에 맞춰 뛰어드는 침투 · 라인 위의 스트라이커 · 마지막으로 본 그림으로 주는 패서 · 공을 다투면 깃발 · 팀과 선수 스타일에 따라 달라지는 오프사이드"
-              sections={[
-                {
-                  title: '타이밍 침투',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">패스와 함께 출발</strong>: 라인 근처의 러너는 볼을 가진 동료를 읽고, 패스가 나오기 직전에 뛰어듭니다. 압박받는 동료는 공을 빨리 내주니 더 일찍 출발합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">스타일에 따라 다른 타이밍</strong>: IQ가 높은 러너는 일정하고, 낮은 러너는 더 일찍 나가며 들쭉날쭉합니다. 라인 브레이커·포처와 직선적인 역습 팀은 한 박자 일찍 도박하고, 타깃맨과 점유 팀은 신중합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">라인 위의 스트라이커</strong>: 공격 진영에서 스트라이커는 마지막 수비의 어깨에 서고, 패스가 오지 않으면 곧바로 라인 안으로 돌아옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '사람다운 오프사이드',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">애매하면 함께 간다</strong>: 패서는 마지막으로 고개를 든 순간(0.25~0.55초 전)의 그림으로 판단합니다. 그 사이 한 박자 일찍 나간 러너는 온사이드로 보여 패스가 나가고, 실제로 넘었으면 깃발이 올라갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">라인을 잘못 읽는 선수</strong>: 누구도 라인을 1cm 단위로 읽지 못합니다. IQ가 낮을수록 더 크게 착각하고, 라인을 높이 올리는 수비는 패스 직전에 함께 올라서 러너를 가둡니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">공을 다투면 깃발</strong>: 오프사이드 위치에서 패스를 받으려던 선수가 먼저 공에 닿은 수비수와 바로 옆에서 공을 다투고 있었다면, 직접 건드리지 않아도 오프사이드입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">경기마다 다르게</strong>: 한 하프에 하나도 없을 수도, 두세 번 나올 수도 있고 직선적인 역습 팀이 점유 팀보다 약 5배 자주 걸립니다. 결승 지역의 아슬아슬한 장면은 그대로 VAR이 판독합니다.
                       </p>
                     </>
                   ),

@@ -209,11 +209,12 @@ describe('v12.35.0 bright-kit twin clash guard', () => {
 describe('v12.35.0 user-team marking', () => {
   it('3. the aura and double ring are sky-cyan (never emerald); opponents get only a thin dark ring', () => {
     // v12.39.0: aura 0.30 -> 0.40, ring 2.4 -> 2.8px (1.6 main + 1.2 core) over a dark rim
-    expect(USER_TEAM_FOOT_AURA_FILL).toBe('rgba(56, 189, 248, 0.40)');
+    // v12.47.0: aura 0.40 -> 0.46, ring 2.8 -> 3.0px (1.8 main + 1.2 core)
+    expect(USER_TEAM_FOOT_AURA_FILL).toBe('rgba(56, 189, 248, 0.46)');
     expect(USER_TEAM_FOOT_AURA_FILL).not.toContain('52, 211, 153');
     expect(USER_TEAM_RING_OUTER).toBe('#e0f2fe');
     expect(USER_TEAM_RING_INNER).toBe('#38bdf8');
-    expect(USER_TEAM_RING_WIDTH).toBe(2.8);
+    expect(USER_TEAM_RING_WIDTH).toBe(3.0);
     expect(USER_TEAM_RING_OUTER_WIDTH + USER_TEAM_RING_INNER_WIDTH).toBeCloseTo(USER_TEAM_RING_WIDTH, 6);
     expect(OPPONENT_FOOT_RING_COLOR).toBe('rgba(15, 23, 42, 0.35)');
     expect(OPPONENT_FOOT_RING_WIDTH).toBe(1);
@@ -225,7 +226,8 @@ describe('v12.35.0 user-team marking', () => {
     expect(theirs.fill).toBeNull();
     expect(theirs.lineWidth).toBe(1);
     // v12.39.0: the opponent ring is stroked at globalAlpha 0.5 (0.175 effective, <= 0.18)
-    expect(theirs.alpha).toBeCloseTo(0.175, 6);
+    // v12.47.0: globalAlpha 0.4 (0.14 effective)
+    expect(theirs.alpha).toBeCloseTo(0.14, 6);
     expect(theirs.alpha).toBeLessThanOrEqual(0.18);
 
     // Whatever the shirt, the ring is sky - or gold when the shirt itself is sky / cyan
@@ -271,10 +273,10 @@ describe('v12.35.0 user-team marking', () => {
     const userStrokes = user.ops.filter((o) => o.op === 'stroke');
     expect(userFills.map((o) => o.style)).toContain(USER_TEAM_FOOT_AURA_FILL);
     expect(userFills.length).toBe(2); // ground glow + aura
-    // v12.39.0: dark rim, then the bright 1.6px main + 1.2px pale core ring
+    // v12.39.0: dark rim, then the bright main + 1.2px pale core ring (v12.47.0: 1.5px rim, 1.8px main)
     expect(userStrokes.length).toBe(3);
     expect(userStrokes[0].style).toBe('rgba(10, 15, 28, 0.85)');
-    expect(userStrokes[0].lineWidth).toBe(1.2);
+    expect(userStrokes[0].lineWidth).toBe(1.5);
     expect(userStrokes[1].style).toBe('rgba(56, 189, 248, 0.96)');
     expect(userStrokes[1].lineWidth).toBe(USER_TEAM_RING_INNER_WIDTH);
     expect(userStrokes[2].style).toBe('rgba(224, 242, 254, 0.96)');

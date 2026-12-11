@@ -31,6 +31,7 @@ import {
   readPressEscapeSlot,
   refreshPressEscapePicture,
   resolvePressEscapePassBonus,
+  resolveEscapeReadSkill,
 } from './pitchPressEscapeEngine';
 import type { PressEscapePassRead } from './pitchPressEscapeEngine';
 import {
@@ -154,6 +155,12 @@ import {
 } from './pitchSkillBallPhysics';
 
 /** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
+/** v12.47 safety first: risk aversion (EPV per unit of fail chance) of a raw reader pressed in his own half. */
+export const SAFETY_FIRST_EPV_PENALTY = 0.03;
+export const SAFETY_FIRST_MAX_DEPTH = 0.45;
+/** Escape read skill at and above which a passer needs no such caution. */
+export const SAFETY_FIRST_SKILL = 0.5;
+
 export const MIN_OPEN_PLAY_SHOT_DEPTH = 0.72;
 export const MIN_LONG_RANGE_SHOT_DEPTH = 0.68;
 export const MIN_DIRECT_FK_SHOT_DEPTH = 0.66;
@@ -2063,6 +2070,12 @@ export function executeCarrierUtilityDecision(
     doctrine: atkDoctrine,
   });
   if (bypass && bypass.read) noteBypassRead(state, isHome, bypass);
+  const safetyFirstWeight =
+    carrierIdx !== 0 && carrierDepth <= SAFETY_FIRST_MAX_DEPTH && pressure01 > 0.15
+      ? SAFETY_FIRST_EPV_PENALTY *
+        pressure01 *
+        clamp((SAFETY_FIRST_SKILL - resolveEscapeReadSkill(carrier, atkDoctrine)) / SAFETY_FIRST_SKILL, 0, 1)
+      : 0;
   // v12.46 press escape: the relay value of each pass, read by this passer (null = he does not see it)
   const escapeReads: (PressEscapePassRead | null)[] = [];
 
@@ -2225,7 +2238,7 @@ export function executeCarrierUtilityDecision(
     // v12.46 over the press: the ball to the dropping 9 / wide man / runner goes long and lofted
     const bypassLong =
       bypass !== null &&
-      bypass.read &&
+      (bypass.read || bypass.clear) &&
       flightType === 'ground_pass' &&
       dist >= BYPASS_MIN_LONG_DIST &&
       bypass.targets.includes(i);
@@ -2316,6 +2329,9 @@ export function executeCarrierUtilityDecision(
     }
     // v12.46 the ball over the press (read by him) and the relay a pass starts round the press
     if (bypassLong && bypass) value += bypass.bonus;
+    // v12.47 safety first: a raw side pressed in its own half keeps it simple - the risky ball costs
+    // him more in his head than it does a passer who can see the way out
+    if (safetyFirstWeight > 0 && !bypassLong) value -= (1 - ev.pComp) * safetyFirstWeight;
     const escRead = resolvePressEscapePassBonus({ state, isHome, carrier, receiverIdx: i, laneSafety });
     escapeReads[i] = escRead;
     if (escRead) value += escRead.bonus;

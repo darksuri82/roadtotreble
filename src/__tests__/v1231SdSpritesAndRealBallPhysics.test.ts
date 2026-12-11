@@ -94,6 +94,11 @@ const V1245_AIRBORNE_ACTIONS = [
   'skill_scoop_turn',
   'shot_scissors_volley',
   'shot_diving_header',
+  // v12.47 the trip-and-fall, the keeper's side volley, the near-post flick and the wall's jump
+  'foul_trip_fall',
+  'gk_side_volley_drop',
+  'near_post_flick_header',
+  'wall_jump_block',
 ];
 
 // ----------------------------------------------------------------------------
@@ -317,6 +322,19 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   pass_sliding_save: 8,
   shot_scissors_volley: 10,
   shot_diving_header: 8,
+  // v12.47: foul contact, keeper distribution and set-piece routines
+  foul_trip_fall: 8,
+  foul_stumble_hold: 8,
+  foul_late_challenge: 8,
+  gk_hold_scan: 8,
+  gk_overarm_throw: 8,
+  gk_side_volley_drop: 8,
+  gk_drop_to_feet: 6,
+  set_piece_screen_block: 6,
+  near_post_flick_header: 6,
+  long_throw_in: 8,
+  wall_jump_block: 6,
+  set_piece_signal_double: 6,
 };
 
 // ----------------------------------------------------------------------------
@@ -334,7 +352,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions)
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -405,11 +423,19 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           action === 'gk_low_collapse_save' ||
           action === 'shot_scissors_volley' ||
           action === 'shot_diving_header' ||
-          action === 'pass_sliding_save';
+          action === 'pass_sliding_save' ||
+          // v12.47: the tripped man goes down to the grass, the late challenge lunges through the man,
+          // the near-post flick and the wall's block spring off both feet like the header jump
+          action === 'foul_trip_fall' ||
+          action === 'foul_late_challenge' ||
+          action === 'near_post_flick_header' ||
+          action === 'wall_jump_block';
         // v12.38.0: caps scaled by 64/52 (~1.23): 9 -> 11.1px, 4.5 -> 5.5px. The v12.38 throw-in
         // carries the ball far behind the head with the back arched like a bow (arms 76 -> 168 deg),
         // so its wind-up / release swing moves the mass centre up to ~6.8px: capped at 8px.
-        const cap = travels ? 9 * CELL_SCALE : action === 'throw_in' ? 8 : 4.5 * CELL_SCALE;
+        // v12.47: the long throw bows the back deeper still, so it shares the throw-in's 8px cap
+        const throws = action === 'throw_in' || action === 'long_throw_in';
+        const cap = travels ? 9 * CELL_SCALE : throws ? 8 : 4.5 * CELL_SCALE;
         expect(jump, `${action} ${k}->${(k + 1) % count}`).toBeLessThanOrEqual(cap);
       }
     }
@@ -433,6 +459,8 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       const f = PITCH_SPRITE_FRAMES[i];
       // v12.45: the collapse save and the diving header lie flat (height reads as length, like the dive)
       if (f.airborne || f.action === 'gk_dive' || f.action === 'gk_low_collapse_save' || f.action === 'shot_diving_header') continue;
+      // v12.47: the tripped man lies on the grass from frame 3
+      if (f.action === 'foul_trip_fall' && f.localFrame >= 3) continue;
       const top = (h: PlayerAppearance['height']) =>
         computePixelGridBounds(bake(i, makePlayerAppearance(h, 2, 'short_neat', 'black', 'normal'))).minY;
       const tS = top('S');

@@ -83,6 +83,11 @@ const V1245_AIRBORNE_ACTIONS = [
   'skill_scoop_turn',
   'shot_scissors_volley',
   'shot_diving_header',
+  // v12.47: the trip falls through the air, the keeper's drop-volley hop, the near-post flick and the wall jump
+  'foul_trip_fall',
+  'gk_side_volley_drop',
+  'near_post_flick_header',
+  'wall_jump_block',
 ];
 
 /** v12.38.0 cell growth (52 -> 64px) used to scale the old pixel-distance thresholds. */
@@ -176,13 +181,13 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
   it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     // v12.38.0 spec lock: 64x64 cell (was 52x52), 25 actions (was 20), 186 frames (was 146)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74); // v12.45: +35 motion-library actions (keeper, traps, pace gaits, turns, skills, strikes)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(86); // v12.47: +12 foul / keeper distribution / set-piece actions
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
-    expect(PITCH_SPRITE_STRIP_W).toBe(37760);
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions)
+    expect(PITCH_SPRITE_STRIP_W).toBe(43264); // v12.47: 676 frames x 64
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
@@ -269,6 +274,19 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       pass_sliding_save: 8,
       shot_scissors_volley: 10,
       shot_diving_header: 8,
+      // v12.47: foul contact, keeper distribution and set-piece routines
+      foul_trip_fall: 8,
+      foul_stumble_hold: 8,
+      foul_late_challenge: 8,
+      gk_hold_scan: 8,
+      gk_overarm_throw: 8,
+      gk_side_volley_drop: 8,
+      gk_drop_to_feet: 6,
+      set_piece_screen_block: 6,
+      near_post_flick_header: 6,
+      long_throw_in: 8,
+      wall_jump_block: 6,
+      set_piece_signal_double: 6,
     };
 
     const seenIndices = new Set<number>();
@@ -311,6 +329,10 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           'gk_throw_roll',
           'shot_scissors_volley',
           'shot_diving_header',
+          // v12.47: the tripped man goes down, the overarm throw and the long throw whip the head through
+          'foul_trip_fall',
+          'gk_overarm_throw',
+          'long_throw_in',
         ];
         if (!lunges.includes(action)) {
           // v12.38.0: pixel bounds scaled by 64/52 (~1.23) from the 52px cell (|dx| 8, dy -6..14).
@@ -359,6 +381,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       // v12.45: the keeper's collapse save ends flat on the turf and the diving header lands chest-first
       ...[4, 5, 6, 7].map((k) => PITCH_SPRITE_ACTION_SPECS.gk_low_collapse_save.startFrame + k),
       ...[3, 4, 5, 6, 7].map((k) => PITCH_SPRITE_ACTION_SPECS.shot_diving_header.startFrame + k),
+      // v12.47: the tripped man ends flat on the turf
+      ...[3, 4, 5, 6, 7].map((k) => PITCH_SPRITE_ACTION_SPECS.foul_trip_fall.startFrame + k),
     ]);
     const airborneSet = new Set<number>(
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne && !lyingFrames.has(f.frameIndex)).map(

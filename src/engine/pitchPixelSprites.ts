@@ -207,6 +207,21 @@ const ACTION_TIMING: Readonly<
   pass_sliding_save: { loop: false, baseHz: 16.0, durationSec: 0.5 },
   shot_scissors_volley: { loop: false, baseHz: 17.0, durationSec: 0.59 },
   shot_diving_header: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  // v12.47 fouls: the trip / the stagger play out in full (0.57s), the late lunge a touch quicker
+  foul_trip_fall: { loop: false, baseHz: 14.0, durationSec: 0.57 },
+  foul_stumble_hold: { loop: false, baseHz: 14.0, durationSec: 0.57 },
+  foul_late_challenge: { loop: false, baseHz: 15.0, durationSec: 0.53 },
+  // v12.47 keeper in possession: a slow scanning hold (loop), then the throw / volley / drop
+  gk_hold_scan: { loop: true, baseHz: 6.4, durationSec: 1.25 },
+  gk_overarm_throw: { loop: false, baseHz: 15.0, durationSec: 0.53 },
+  gk_side_volley_drop: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  gk_drop_to_feet: { loop: false, baseHz: 14.0, durationSec: 0.43 },
+  // v12.47 set pieces: the screen is held (loop), the flick / wall jump are quick, the long throw a full bow
+  set_piece_screen_block: { loop: true, baseHz: 8.0, durationSec: 0.75 },
+  near_post_flick_header: { loop: false, baseHz: 15.0, durationSec: 0.4 },
+  long_throw_in: { loop: false, baseHz: 12.0, durationSec: 0.67 },
+  wall_jump_block: { loop: false, baseHz: 13.0, durationSec: 0.46 },
+  set_piece_signal_double: { loop: false, baseHz: 10.0, durationSec: 0.6 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -235,11 +250,14 @@ export const OPPONENT_CARRIER_POINTER_H = 6;
 export const OPPONENT_CARRIER_POINTER_ROWS: readonly number[] = [9, 9, 7, 5, 3, 1];
 export const OPPONENT_CARRIER_POINTER_FILL = '#ffffff';
 export const OPPONENT_CARRIER_POINTER_CORE = '#fb7185';
-/** v12.39: 5x3 micro pip (row widths) over the head of every non-carrier user-team player. */
-export const USER_TEAM_MICRO_PIP_W = 5;
-export const USER_TEAM_MICRO_PIP_H = 3;
-export const USER_TEAM_MICRO_PIP_ROWS: readonly number[] = [5, 3, 1];
+/** v12.47: 7x4 micro pip (row widths, was 5x3) over the head of every non-carrier user-team player. */
+export const USER_TEAM_MICRO_PIP_W = 7;
+export const USER_TEAM_MICRO_PIP_H = 4;
+export const USER_TEAM_MICRO_PIP_ROWS: readonly number[] = [7, 5, 3, 1];
 export const USER_TEAM_MICRO_PIP_OUTLINE = '#0f172a';
+/** v12.47: a 1px white sheen along its top edge; the navy outline is never thinner than 2 screen px. */
+export const USER_TEAM_MICRO_PIP_HIGHLIGHT = 'rgba(255, 255, 255, 0.92)';
+export const USER_TEAM_MICRO_PIP_MIN_OUTLINE_PX = 2;
 /** Gap (sprite pixels) between the top of the hair and the pip's tip. */
 export const USER_TEAM_MICRO_PIP_HEAD_GAP = 4;
 
@@ -289,8 +307,9 @@ export function drawPixelInvertedTriangle(
 }
 
 /**
- * v12.39: 5x3 inverted micro pip (1px navy border) 4 sprite pixels above the head of each of the
- * user's players that is not carrying the ball - the whole user XI reads at a glance.
+ * v12.47: 7x4 inverted micro pip (thick navy border, 1px white sheen on top) 4 sprite pixels above
+ * the head of each of the user's players that is not carrying the ball - the whole user XI reads at
+ * a glance at 1x / 2x / 4x.
  */
 export function drawUserTeamMicroPip(
   ctx: CanvasRenderingContext2D,
@@ -300,17 +319,24 @@ export function drawUserTeamMicroPip(
   fill: string,
 ): void {
   const u = Math.max(1, Math.round(unit));
+  const tipY = Math.round(headTopY) - USER_TEAM_MICRO_PIP_HEAD_GAP * u;
   ctx.save();
   drawPixelInvertedTriangle(
     ctx,
     centerX,
-    Math.round(headTopY) - USER_TEAM_MICRO_PIP_HEAD_GAP * u,
+    tipY,
     u,
     USER_TEAM_MICRO_PIP_ROWS,
     fill,
     USER_TEAM_MICRO_PIP_OUTLINE,
-    1,
+    Math.max(1, USER_TEAM_MICRO_PIP_MIN_OUTLINE_PX / u),
   );
+  // the sheen: one screen pixel along the inside of the top row
+  const cols = USER_TEAM_MICRO_PIP_ROWS[0];
+  const left = Math.round(centerX) - Math.floor((cols * u) / 2);
+  const top = tipY - USER_TEAM_MICRO_PIP_ROWS.length * u;
+  ctx.fillStyle = USER_TEAM_MICRO_PIP_HIGHLIGHT;
+  ctx.fillRect(left + u, top, (cols - 2) * u, 1);
   ctx.restore();
 }
 
@@ -1815,6 +1841,10 @@ const SCREEN_LIFT_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly numb
   shot_scissors_volley: [0, 1, 3, 5, 7, 8, 7, 5, 2, 0],
   shot_diving_header: [0, 1, 3, 4, 4, 2, 0, 0],
   trap_header_cushion: [0, 1, 2, 2, 1, 0, 0, 0],
+  // v12.47 the trip is a short skim off the turf, the flick and the wall jump real (small) leaps
+  foul_trip_fall: [0, 0, 1, 2, 2, 1, 0, 0],
+  near_post_flick_header: [0, 2, 4, 3, 1, 0],
+  wall_jump_block: [0, 0, 3, 5, 2, 0],
 };
 
 function expandKeyedLift(action: PitchSpriteAction, keys: readonly number[]): readonly number[] {
@@ -2152,6 +2182,39 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 3, kind: 'kick_arc', sizeMult: 0.85, ahead: 0.009, z: 0.3 },
     { frame: 7, kind: 'puff_cloud', count: 2 },
   ],
+  // ---- v12.47 fouls: turf where the body lands, a skid under the late lunge (no hitstop) ----
+  foul_trip_fall: [
+    { frame: 2, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 6, kind: 'puff_cloud', count: 2 },
+    { frame: 6, kind: 'turf_spray', count: 2 },
+  ],
+  foul_stumble_hold: [{ frame: 6, kind: 'dust_burst', count: 2 }],
+  foul_late_challenge: [
+    { frame: 2, kind: 'skid_mark' },
+    { frame: 3, kind: 'turf_spray', count: 3 },
+    { frame: 5, kind: 'dust_burst', count: 2 },
+  ],
+  // ---- v12.47 keeper distribution ----
+  gk_overarm_throw: [
+    { frame: 3, kind: 'dust_burst', count: 1, turn: BEHIND },
+    { frame: 4, kind: 'puff_cloud', count: 1, ahead: 0.006, sizeMult: 0.6 },
+  ],
+  gk_side_volley_drop: [
+    { frame: 2, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.8, ahead: 0.008, z: 0.26 },
+  ],
+  gk_drop_to_feet: [{ frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.006, sizeMult: 0.5 }],
+  // ---- v12.47 set pieces ----
+  near_post_flick_header: [
+    { frame: 0, kind: 'dust_burst', count: 2 },
+    { frame: 2, kind: 'header_shock', count: 1, atHead: true, ahead: 0.004, skipOnShot: true },
+    { frame: 5, kind: 'puff_cloud', count: 1 },
+  ],
+  long_throw_in: [{ frame: 4, kind: 'air_ring', atHead: true, ahead: 0.004 }],
+  wall_jump_block: [
+    { frame: 1, kind: 'dust_burst', count: 2 },
+    { frame: 5, kind: 'puff_cloud', count: 2 },
+  ],
 };
 
 export const PITCH_ACTION_KEYFRAME_FX: Readonly<
@@ -2454,19 +2517,42 @@ export interface PitchRoleBadgeStyle {
   readonly borderColor: string;
   readonly dotColor: string;
   readonly fxKind: PitchRoleFxKind;
+  /** v12.47 the focal point's glyph on his name pill: ★ (user / neutral, gold) or ◆ (opponent, crimson) */
+  readonly glyph?: string;
 }
+
+/** v12.47 the opponent's focal point: crimson-rose (◆) so it never reads as the user's gold star. */
+export const OPPONENT_FOCAL_ACCENT = '#f43f5e';
+export const OPPONENT_FOCAL_BORDER = 'rgba(251, 113, 133, 0.78)';
+export const OPPONENT_FOCAL_DOT = '#fda4af';
+export const OPPONENT_FOCAL_BAR = '#f43f5e';
+export const OPPONENT_ROLE_BAR = '#fb7185';
+export const USER_FOCAL_GLYPH = '★';
+export const OPPONENT_FOCAL_GLYPH = '◆';
 
 export function resolvePitchRoleBadgeStyle(
   role?: PlayerRoleId | null,
   isFocalPoint = false,
+  isUserTeam = true,
 ): PitchRoleBadgeStyle {
   if (isFocalPoint) {
+    if (isUserTeam === false) {
+      return {
+        category: 'focal',
+        accentColor: OPPONENT_FOCAL_ACCENT,
+        borderColor: OPPONENT_FOCAL_BORDER,
+        dotColor: OPPONENT_FOCAL_DOT,
+        fxKind: 'role_star_flare',
+        glyph: OPPONENT_FOCAL_GLYPH,
+      };
+    }
     return {
       category: 'focal',
       accentColor: '#fbbf24',
       borderColor: 'rgba(251, 191, 36, 0.76)',
       dotColor: '#fde047',
       fxKind: 'role_star_flare',
+      glyph: USER_FOCAL_GLYPH,
     };
   }
   switch (role) {
@@ -2559,6 +2645,62 @@ export function formatPitchPlayerShortName(
   return candidate.slice(0, safeMax);
 }
 
+/** v12.47 foul spot / fouled / fouler ring colours (crimson spot, red victim, amber fouler). */
+export const FOUL_HIGHLIGHT_SPOT_COLOR = '#e11d48';
+export const FOUL_HIGHLIGHT_VICTIM_COLOR = '#f87171';
+export const FOUL_HIGHLIGHT_FOULER_COLOR = '#fbbf24';
+
+export interface FoulSpotHighlightDrawParams {
+  readonly spot: { readonly x: number; readonly y: number };
+  readonly victim: { readonly x: number; readonly y: number } | null;
+  readonly fouler: { readonly x: number; readonly y: number } | null;
+  readonly pixelScale: number;
+  readonly radiusPx: number;
+  /** 0..1 remaining share of the highlight (fades over the last 25%). */
+  readonly life: number;
+  /** Pulse phase in seconds; null at 4x (drawn static). */
+  readonly pulsePhase: number | null;
+}
+
+/**
+ * v12.47 the foul at a glance: a crimson double ring on the contact spot, a red ring under the fouled
+ * player and an amber one under the fouler, held while the whistle stops play (render only).
+ */
+export function drawFoulSpotHighlight(ctx: CanvasRenderingContext2D, p: FoulSpotHighlightDrawParams): void {
+  const fade = Math.max(0, Math.min(1, p.life / 0.25));
+  if (fade <= 0.01) return;
+  const pulse = p.pulsePhase === null ? 0.5 : 0.5 + 0.5 * Math.sin(p.pulsePhase * 9);
+  const s = Math.max(1, p.pixelScale);
+  ctx.save();
+  // contact spot: crimson outer ring + inner tick ring
+  ctx.globalAlpha = 0.92 * fade;
+  ctx.strokeStyle = FOUL_HIGHLIGHT_SPOT_COLOR;
+  ctx.lineWidth = 2.2 * s;
+  ctx.beginPath();
+  ctx.ellipse(Math.round(p.spot.x), Math.round(p.spot.y), (9 + pulse * 2) * s, (4.5 + pulse) * s, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 0.55 * fade;
+  ctx.lineWidth = 1.2 * s;
+  ctx.beginPath();
+  ctx.ellipse(Math.round(p.spot.x), Math.round(p.spot.y), 4.5 * s, 2.2 * s, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  const ringAt = (pos: { readonly x: number; readonly y: number } | null, color: string) => {
+    if (!pos) return;
+    ctx.globalAlpha = 0.9 * fade;
+    ctx.strokeStyle = 'rgba(10, 15, 28, 0.8)';
+    ctx.lineWidth = 3.2 * s;
+    ctx.beginPath();
+    ctx.ellipse(Math.round(pos.x), Math.round(pos.y), p.radiusPx * 1.25, p.radiusPx * 0.62, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.8 * s;
+    ctx.stroke();
+  };
+  ringAt(p.fouler, FOUL_HIGHLIGHT_FOULER_COLOR);
+  ringAt(p.victim, FOUL_HIGHLIGHT_VICTIM_COLOR);
+  ctx.restore();
+}
+
 export interface PitchFootIndicatorParams {
   readonly x: number;
   readonly y: number;
@@ -2576,32 +2718,32 @@ export interface PitchFootIndicatorParams {
   readonly isUserTeam?: boolean;
 }
 
-/** v12.39: translucent sky-cyan aura painted under every player of the user's team (0.30 -> 0.40). */
-export const USER_TEAM_FOOT_AURA_FILL = 'rgba(56, 189, 248, 0.40)';
+/** v12.47: translucent sky-cyan aura painted under every player of the user's team (0.40 -> 0.46). */
+export const USER_TEAM_FOOT_AURA_FILL = 'rgba(56, 189, 248, 0.46)';
 /** v12.35: faint wider ground glow under the user's players (drawn below the aura). */
 export const USER_TEAM_GROUND_GLOW_FILL = 'rgba(56, 189, 248, 0.12)';
 /** v12.35: double foot ring of the user's team (pale core line over a sky main line). */
 export const USER_TEAM_RING_OUTER = '#e0f2fe';
 export const USER_TEAM_RING_INNER = '#38bdf8';
-/** v12.39: total stroke of the bright ring: 1.6px main + 1.2px pale core (2.4 -> 2.8). */
-export const USER_TEAM_RING_WIDTH = 2.8;
+/** v12.47: total stroke of the bright ring: 1.8px main + 1.2px pale core (2.8 -> 3.0). */
+export const USER_TEAM_RING_WIDTH = 3.0;
 export const USER_TEAM_RING_OUTER_WIDTH = 1.2;
-export const USER_TEAM_RING_INNER_WIDTH = 1.6;
+export const USER_TEAM_RING_INNER_WIDTH = 1.8;
 /** v12.39: dark rim just outside the bright ring so it separates from any grass stripe. */
 export const USER_TEAM_RING_DARK_RIM = 'rgba(10, 15, 28, 0.85)';
-export const USER_TEAM_RING_DARK_RIM_WIDTH = 1.2;
+export const USER_TEAM_RING_DARK_RIM_WIDTH = 1.5;
 /** v12.35: gold-white fallback pair for a user shirt that is itself sky / cyan. */
 export const USER_TEAM_RING_FALLBACK_INNER = '#fde047';
 export const USER_TEAM_RING_FALLBACK_OUTER = '#fffbeb';
-export const USER_TEAM_FALLBACK_AURA_FILL = 'rgba(253, 224, 71, 0.38)';
+export const USER_TEAM_FALLBACK_AURA_FILL = 'rgba(253, 224, 71, 0.44)';
 export const USER_TEAM_FALLBACK_GROUND_GLOW_FILL = 'rgba(253, 224, 71, 0.11)';
 /** Shirts closer than this to the sky ring colour take the gold-white fallback. */
 export const USER_TEAM_RING_SKY_CLASH_DISTANCE = 90;
 /** v12.35: opponents get no aura, only a very thin dark translucent ring. */
 export const OPPONENT_FOOT_RING_COLOR = 'rgba(15, 23, 42, 0.35)';
 export const OPPONENT_FOOT_RING_WIDTH = 1.0;
-/** v12.39: the opponent ring is stroked at this globalAlpha (0.35 x 0.5 = 0.175 effective). */
-export const OPPONENT_FOOT_RING_GLOBAL_ALPHA = 0.5;
+/** v12.47: the opponent ring is stroked at this globalAlpha (0.35 x 0.4 = 0.14 effective, was 0.175). */
+export const OPPONENT_FOOT_RING_GLOBAL_ALPHA = 0.4;
 export const OPPONENT_FOOT_RING_EFFECTIVE_ALPHA = 0.35 * OPPONENT_FOOT_RING_GLOBAL_ALPHA;
 /** v12.39: pulsing carrier ring (both teams): rx x 1.48, 2.4px over a 1px dark rim. */
 export const CARRIER_RING_RADIUS_MULT = 1.48;
@@ -2611,10 +2753,13 @@ export const CARRIER_RING_DARK_RIM_WIDTH = 1;
 export const OPPONENT_CARRIER_RING_MAIN = '#ffffff';
 export const OPPONENT_CARRIER_RING_CORE = '#fb7185';
 export const CARRIER_DIRECTION_ARROW_OUTLINE = '#0f172a';
+/** v12.47 the opponent focal point's foot pulse: crimson-rose outer, pale rose inner (rgb triples). */
+export const OPPONENT_FOCAL_PULSE_OUTER_RGB = '244, 63, 94';
+export const OPPONENT_FOCAL_PULSE_INNER_RGB = '253, 164, 175';
 
 /**
- * Foot ring for the user's team vs. the opponent. v12.39: user = 2.8px bright ring (over a dark
- * rim) on a sky-cyan aura fill; opponent = thin 1.0px dark ring at 0.175 effective alpha.
+ * Foot ring for the user's team vs. the opponent. v12.47: user = 3.0px bright ring (over a 1.5px dark
+ * rim) on a sky-cyan aura fill (0.46); opponent = thin 1.0px dark ring at 0.14 effective alpha.
  */
 export function resolveFootRingStroke(
   isUserTeam: boolean | undefined,
@@ -2736,8 +2881,8 @@ export function drawPitchFootIndicator(
 
   const ringStroke = resolveFootRingStroke(isUserTeam, isCarrier);
   if (isUserTeam === true) {
-    // v12.39: all 11 of the user's players - ground glow, sky aura, a dark rim, then the bright
-    // 1.6px main + 1.2px pale core ring (2.8px) that reads on any grass stripe
+    // v12.47: all 11 of the user's players - ground glow, sky aura, a 1.5px dark rim, then the bright
+    // 1.8px main + 1.2px pale core ring (3.0px) that reads on any grass stripe
     const mark = resolveUserTeamMarkPalette(teamColor);
     ctx.fillStyle = mark.glow;
     ctx.beginPath();
@@ -2765,7 +2910,7 @@ export function drawPitchFootIndicator(
     ctx.ellipse(cx, cy, rx + coreGrow, ry + coreGrow, 0, 0, Math.PI * 2);
     ctx.stroke();
   } else if (isUserTeam === false) {
-    // v12.39: the opponent ring steps back (0.175 effective alpha) so the user XI pops
+    // v12.47: the opponent ring steps back (0.14 effective alpha) so the user XI pops
     ctx.globalAlpha = OPPONENT_FOOT_RING_GLOBAL_ALPHA;
     ctx.strokeStyle = OPPONENT_FOOT_RING_COLOR;
     ctx.lineWidth = OPPONENT_FOOT_RING_WIDTH;
@@ -2813,13 +2958,17 @@ export function drawPitchFootIndicator(
     const pulse = 0.5 + 0.5 * Math.sin(pulsePhase * 4.2);
     const outerRx = rx * (1.28 + pulse * 0.11);
     const outerRy = ry * (1.28 + pulse * 0.11);
-    ctx.strokeStyle = `rgba(251, 191, 36, ${(isCarrier ? 0.68 + pulse * 0.28 : 0.48 + pulse * 0.36).toFixed(2)})`;
+    // v12.47 the opponent's focal man pulses crimson-rose, the user's stays gold
+    const oppFocal = isUserTeam === false;
+    const outerRgb = oppFocal ? OPPONENT_FOCAL_PULSE_OUTER_RGB : '251, 191, 36';
+    const innerRgb = oppFocal ? OPPONENT_FOCAL_PULSE_INNER_RGB : '254, 240, 138';
+    ctx.strokeStyle = `rgba(${outerRgb}, ${(isCarrier ? 0.68 + pulse * 0.28 : 0.48 + pulse * 0.36).toFixed(2)})`;
     ctx.lineWidth = isCarrier ? 2.2 : 1.7;
     ctx.beginPath();
     ctx.ellipse(cx, cy, outerRx, outerRy, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    ctx.strokeStyle = `rgba(254, 240, 138, ${(0.72 + pulse * 0.24).toFixed(2)})`;
+    ctx.strokeStyle = `rgba(${innerRgb}, ${(0.72 + pulse * 0.24).toFixed(2)})`;
     ctx.lineWidth = 1.2;
     ctx.beginPath();
     ctx.ellipse(cx, cy, rx * 1.16, ry * 1.16, 0, 0, Math.PI * 2);

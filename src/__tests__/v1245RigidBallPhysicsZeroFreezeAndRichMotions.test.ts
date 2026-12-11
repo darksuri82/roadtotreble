@@ -694,12 +694,14 @@ describe('v12.45.0 zero-freeze loose balls', () => {
 
 describe('v12.45.0 64x64 motion library', () => {
   it('10. 35 new actions are registered: 1-connected frames, no repeated neighbour, wider than v12.37 idle', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(74);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(86); // v12.47 +12 foul / keeper / set-piece actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47 +12 actions
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     expect(Object.keys(V1245_NEW_ACTIONS)).toHaveLength(35);
-    expect([...PITCH_SPRITE_ON_DEMAND_ACTIONS].sort()).toEqual(Object.keys(V1245_NEW_ACTIONS).sort());
+    // v12.47: the 12 new actions join the on-demand set too (every v12.45 body stays on demand)
+    for (const action of Object.keys(V1245_NEW_ACTIONS)) expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toContain(action);
+    expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toHaveLength(47);
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame));
     const idleW = idle.maxX - idle.minX + 1;
     for (const [action, frames] of Object.entries(V1245_NEW_ACTIONS) as [PitchSpriteAction, number][]) {
@@ -887,15 +889,15 @@ describe('v12.45.0 attribute gates, determinism and release', () => {
     expect(sim.rngState).toBe(rng);
   }, 120_000);
 
-  it('15. v12.45.0 stays in the notes and the 5-tab update window under v12.46.0, without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.46.0');
-    expect(PATCH_NOTES[1].version).toBe('v12.45.0');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+  it('15. v12.45.0 stays in the notes and the 5-tab update window under v12.47.0, without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.47.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(whatsNewSrc).toContain('version="v12.45.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12460')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12470')");
     const forbidden = /\bAI\b|봇|컴퓨터/;
-    expect(JSON.stringify(PATCH_NOTES[1])).not.toMatch(forbidden);
+    expect(JSON.stringify(PATCH_NOTES[2])).not.toMatch(forbidden);
     expect(patchNotesSrc.slice(0, patchNotesSrc.indexOf("'v12.44.0'"))).not.toMatch(forbidden);
   });
 });

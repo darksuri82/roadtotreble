@@ -599,8 +599,8 @@ describe('v12.42.0 ball handling', () => {
   }, 180_000);
 
   it('9. 30 actions / 216 frames: dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear are 6 real frames', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(74); // v12.45 motion library
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(590); // v12.45: 276 -> 590 (35 new actions + key in-betweens)
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(86); // v12.47 +12 foul / keeper / set-piece actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions)
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     for (const action of ['dribble_cut', 'sole_roll_turn', 'chest_trap', 'gk_sweep_clear'] as const) {
@@ -799,17 +799,17 @@ describe('v12.42.0 larger pitch and spacing', () => {
     for (const title of [VAR_CHECK_TITLE, VAR_VERDICT_TITLE_IFK, VAR_VERDICT_TITLE_NO_GOAL]) {
       expect(title).not.toMatch(/AI|봇|컴퓨터/);
     }
-    // v12.46.0 is current; v12.42.0 / v12.42.1 stay in the patch notes, v12.42.1 in the five-tab popup
-    // (the v12.42.0 tab rolled off with v12.46.0)
-    expect(CURRENT_APP_VERSION).toBe('v12.46.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.46.0');
+    // v12.47.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
+    // the five-tab popup with v12.46.0, the v12.42.1 tab with v12.47.0)
+    expect(CURRENT_APP_VERSION).toBe('v12.47.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.47.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[4].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[5].version).toBe('v12.42.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[4]))).toBe(false);
+    expect(PATCH_NOTES[5].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[6].version).toBe('v12.42.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[5]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12460')");
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[6]))).toBe(false);
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12470')");
     expect(whatsNewSrc).not.toContain('version="v12.42.0"');
-    expect(whatsNewSrc).toContain('version="v12.42.1"');
+    expect(whatsNewSrc).not.toContain('version="v12.42.1"');
   });
 });
