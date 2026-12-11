@@ -799,16 +799,17 @@ describe('v12.42.0 larger pitch and spacing', () => {
     for (const title of [VAR_CHECK_TITLE, VAR_VERDICT_TITLE_IFK, VAR_VERDICT_TITLE_NO_GOAL]) {
       expect(title).not.toMatch(/AI|봇|컴퓨터/);
     }
-    // v12.45.0 is current; v12.42.0 / v12.42.1 stay in the patch notes and the five-tab popup
-    expect(CURRENT_APP_VERSION).toBe('v12.45.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.45.0');
+    // v12.46.0 is current; v12.42.0 / v12.42.1 stay in the patch notes, v12.42.1 in the five-tab popup
+    // (the v12.42.0 tab rolled off with v12.46.0)
+    expect(CURRENT_APP_VERSION).toBe('v12.46.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.46.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[3].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[4].version).toBe('v12.42.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[3]))).toBe(false);
+    expect(PATCH_NOTES[4].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[5].version).toBe('v12.42.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[4]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12450')");
-    expect(whatsNewSrc).toContain('version="v12.42.0"');
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[5]))).toBe(false);
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12460')");
+    expect(whatsNewSrc).not.toContain('version="v12.42.0"');
     expect(whatsNewSrc).toContain('version="v12.42.1"');
   });
 });

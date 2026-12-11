@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.42.0 ~ v12.45.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.42.1 ~ v12.46.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12450' | 'v12440' | 'v12430' | 'v12421' | 'v12420';
+type WhatsNewTabId = 'v12460' | 'v12450' | 'v12440' | 'v12430' | 'v12421';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12460', label: '빌드업 +1·압박 탈출 6원리·맨투맨과 지역 블록', badge: '12.46.0' },
   { id: 'v12450', label: '하나의 물리로 움직이는 공·멈추지 않는 루즈볼·새 동작 35종', badge: '12.45.0' },
   { id: 'v12440', label: '전술 문법·다섯 전술 색깔·원터치 연계·새 동작 9종', badge: '12.44.0' },
   { id: 'v12430', label: '성장 기록·상대 선수별 역할·차분한 육성 속도·한층 단단한 상대', badge: '12.43.0' },
   { id: 'v12421', label: '타이밍 침투·사람다운 오프사이드·경합 오프사이드', badge: '12.42.1' },
-  { id: 'v12420', label: '오프사이드·VAR·여유 있는 세트피스·앞발 드리블·능동형 GK·넓은 경기장', badge: '12.42.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12450');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12460');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,74 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12460' && (
+            <UpdateSheet
+              version="v12.46.0"
+              isLatest
+              headline="네 가지 실전 전술 원리 · 빌드업 +1 · 압박 탈출 6원리 · 맨투맨과 지역 블록 · 머리 좋은 팀이 압박을 푸는 경기"
+              sections={[
+                {
+                  title: '빌드업 +1',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">상대보다 한 명 더</strong>: 우리 진영으로 올라온 상대 수보다 한 명 많게(최대 4명) 뒤에 남고, 발을 잘 쓰는 골키퍼는 그 한 명으로 셉니다. 나머지는 라인 사이 빈자리로 올라갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">상대에 맞춘 모양</strong>: 압박이 가운데로 오면 센터백이 넓게, 측면으로 오면 좁게 섭니다. 스리백 · 라 볼피아나 · 비대칭 풀백 · 스톤스 피벗(볼 플레잉 센터백이 미드필드로 올라섰다가 공을 잃으면 복귀)으로 모양이 바뀝니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">골킥과 유인</strong>: 짧은 골킥은 두 센터백이 박스 안에서 벌려 받습니다. 침착한 센터백은 발바닥으로 공을 세워 상대를 끌어낸 뒤 그 뒤로 주고, 1대1로 묶이면 내려오는 9번이나 측면으로 길게 넘깁니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '압박 탈출 6원리',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">빈자리 읽기</strong>: 압박수의 곡선 달리기 뒤 빈 동료 · 상대가 뛰쳐나와 비운 자리 · 한 줄 건너 3자 연결 · 미드필더가 비운 틈 · 몸을 열고 받아 원터치 · 측면 45도 지원과 뒷공간.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">읽는 만큼</strong>: IQ · 패스 · 침착성 · 조직력이 높을수록 더 자주, 더 빨리 봅니다. 압박 속에서 소유를 지켜 나간 비율은 강팀 38%, 약팀 8%였습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '두 가지 압박 체계',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">맨투맨</strong>: 게겐프레싱은 스위퍼 한 명을 빼고 모두 한 명씩 맡습니다. 뚫리면 공격수가 늦추고 뒤 두 줄은 중간 블록으로 돌아오며, 지친 마커는 상대를 놓칩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">지역 블록</strong>: 나머지 전술은 최전방 공격수가 길을 막는 나침반이 되고 블록이 함께 밀립니다. 상대가 갈 곳이 없어지면 가장 가까운 선수가 달려들고 다음 선수가 뒤를 메웁니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '능력치에 맞는 고급 동작',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">등 뒤의 수비</strong>: 드리블 80 · IQ 75 이상이면 수비 반대쪽으로 돌아서고, 그렇지 않으면 발바닥으로 세워 뒤로 내줍니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">1대1</strong>: IQ 78 이상의 드리블 기술자는 천천히 다가가 수비를 먼저 움직이게 한 뒤 치고 나갑니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12450' && (
             <UpdateSheet
               version="v12.45.0"
-              isLatest
               headline="하나의 물리로 움직이는 공 · 멈추지 않는 루즈볼과 살아 있는 수비 · 골키퍼 12동작 · 트래핑 · 걸음 · 턴 · 개인기 새 동작 35종"
               sections={[
                 {
@@ -465,63 +529,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-sky-300">경기마다 다르게</strong>: 한 하프에 하나도 없을 수도, 두세 번 나올 수도 있고 직선적인 역습 팀이 점유 팀보다 약 5배 자주 걸립니다. 결승 지역의 아슬아슬한 장면은 그대로 VAR이 판독합니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12420' && (
-            <UpdateSheet
-              version="v12.42.0"
-              headline="FIFA 오프사이드 규칙과 VAR 판독 · 22명이 읽는 라인 · 여유 있는 세트피스 · 앞발 드리블과 볼 터치 모션 4종 · 능동형 골키퍼 · 1600×780 경기장"
-              sections={[
-                {
-                  title: '오프사이드 · VAR · 간접 프리킥',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">FIFA 규칙 11</strong>: 골키퍼 포함 뒤에서 두 번째 수비수 · 공 · 하프라인 중 골문에 가까운 선이 라인입니다. 패스 순간의 위치로 판정하고, 스로인·골킥·코너킥·페널티킥은 오프사이드가 없습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">간접 프리킥</strong>: 오프사이드는 반칙 지점에서 수비 팀의 간접 프리킥으로 다시 시작합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">VAR 판독</strong>: 결승 지역의 아슬아슬한 판정은 1.8~2.2초 동안 진홍·하늘색 판독 라인과 함께 <strong className="text-white">VAR CHECK</strong> 배너로 확인합니다. 기록의 VAR 취소 골은 <strong className="text-white">NO GOAL</strong>로 끝납니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '라인 읽기 · 세트피스 · 드리블',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">22명이 라인을 읽는다</strong>: 공격수는 라인 바로 안쪽에서 기다렸다 패스와 함께 출발합니다. IQ가 낮거나 급한 역습 러너는 가끔 일찍 나가 깃발에 걸립니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">여유 있는 세트피스</strong>: 휘슬 → 준비 → 킥이 차례로 흐릅니다(코너킥 1.55초 · 프리킥 1.50초 · 골킥 1.05~1.35초 · 스로인 0.95초). 빠른 재개는 그대로 빠릅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-violet-200">앞발 드리블</strong>: 공이 선수 뒤에 떠 있지 않고 진행 방향 앞발 앞에 붙습니다. 드리블 컷 · 솔 롤 턴 · 가슴 트래핑 · GK 스위핑 클리어 모션이 추가됐습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '능동형 골키퍼 · 넓은 경기장 · 간격',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-cyan-200">능동형 골키퍼</strong>: 뒷공간으로 굴러오는 공을 먼저 걷어내고, 골문 앞 크로스를 잡고, 1대1에서 각을 좁히며 나옵니다. 기록된 골·선방 연출 중에도 공을 따라 움직입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">1600×780 경기장</strong>: 경기장이 넓어졌고 화면 속 선수 크기는 그대로입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">볼 주변 간격</strong>: 동료는 거리를 벌려 패스 길을 열고 수비는 블록을 지켜, 공 주변에 우르르 몰리는 장면이 절반 아래로 줄었습니다. 역압박 시간은 전술마다 다릅니다.
                       </p>
                     </>
                   ),

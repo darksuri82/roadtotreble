@@ -135,6 +135,9 @@ import {
 import type { PitchOffsideCall } from './pitchOffsideEngine';
 import { createEmptyRelationalRoleRecord } from './pitchRelationalSpatialAi';
 import { GK_LOOSE_CLEAR_OPP_DIST } from './pitchGoalkeeperEngine';
+import { observePressEscape, updateOpponentShapeMemory } from './pitchPressEscapeEngine';
+import { observeBuildup } from './pitchBuildupIntelligence';
+import { observePressingSystems } from './pitchPressingSystems';
 import {
   executeFirstTimeTouch,
   noteTrappedReception,
@@ -6803,6 +6806,9 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   // v12.44 a balanced side shifts gear against the opponent's defensive height (high press / low block)
   if (updateTacticalGrammarGears(state, effDt)) refreshLiveUrgencyDoctrines(state);
 
+  // v12.46 each side's memory of where the opponents have been standing (who jumped out to press)
+  updateOpponentShapeMemory(state, effDt);
+
   updateTeamAgentsTactical({
     state,
     isHome: true,
@@ -6834,6 +6840,11 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
 
   // Sync live 2D possession / shots / SOT / saves / xG with pitch state
   updateLiveMetrics(state, effDt, false);
+
+  // v12.46 tactical-mastery telemetry (reads the pitch, draws no RNG, moves nobody)
+  observePressEscape(state, effDt);
+  observeBuildup(state);
+  observePressingSystems(state);
 
   // Check half completion (only when no active Director highlight is still playing)
   if (state.matchMinuteFloat >= state.endMinute && !state.director) {

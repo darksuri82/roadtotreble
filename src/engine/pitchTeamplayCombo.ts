@@ -55,7 +55,17 @@ import {
   resolveAgentDecisionSockets,
   resolveCarrierPressure01,
 } from './pitchEpvDecision';
-import { readTeamGear, resolveTacticIdentityProfile } from './pitchTacticalGrammar';
+import { readDefensiveHeight, readTeamGear, resolveTacticIdentityProfile } from './pitchTacticalGrammar';
+import {
+  DIAG45_HIGH_LINE,
+  getPressEscapeStats,
+  notePressEscapePass,
+  readPendingEscapeHint,
+  resolveEscapeReadChance,
+  resolveEscapeReadSkill,
+  resolveOpenBodyReception,
+} from './pitchPressEscapeEngine';
+import type { PressEscapePrinciple } from './pitchPressEscapeEngine';
 import type { FirstTimeAccent } from './pitchTacticalGrammar';
 import { resolveAgentFootballIq } from './pitchTacticalParams';
 
@@ -91,6 +101,22 @@ export interface FirstTimePlan {
   epvGain: number;
   /** Header / volley: the point of the descending flight he meets it at (null: at his feet) */
   meet: AerialMeet | null;
+  /**
+   * v12.46 a one-touch ball that escapes the press (the relay to the third man, the half-turn into the
+   * pocket, the 45-degree supporter's direct ball in behind): its principle and its ball.
+   */
+  escape?: FirstTimeEscape | null;
+}
+
+/** v12.46 the ball of a press-escape first-time touch. */
+export interface FirstTimeEscape {
+  principle: PressEscapePrinciple;
+  flightType: BallFlightType;
+  maxArcZ?: number;
+  speed: number;
+  leadSec: number;
+  /** A new relay starts with this touch (the half-turn); false: it completes one already under way. */
+  starts: boolean;
 }
 
 export interface TeamplayChain {
@@ -349,6 +375,136 @@ interface Option {
   targetIdx: number;
   gain: number;
   meet: AerialMeet | null;
+  escape?: FirstTimeEscape | null;
+}
+
+/** v12.46 the escape one-touch counts as worth this much over holding it for a receiver who reads it. */
+export const ESCAPE_FIRST_TIME_EDGE = 0.006;
+/** v12.46 a one-touch ball in behind for the 45-degree supporter: lead on the runner and its length band. */
+export const DIAG45_RUNNER_LEAD_SEC = 0.5;
+export const DIAG45_DIRECT_MAX_GROUND = 0.3;
+
+/**
+ * v12.46 the receiver's escape read: the relay ball to the third man (pending), the half-turn into the
+ * pocket / far side (open body), the 45-degree supporter's direct ball in behind a high line.
+ */
+function findEscapeFirstTime(params: {
+  state: PitchSimState;
+  isHome: boolean;
+  receiver: PlayerAgentState;
+  receiverIdx: number;
+  passerIdx: number;
+  at: SimVec2;
+  proxy: PlayerAgentState;
+  hold: number;
+  openBody: boolean;
+  seedKey: string;
+}): Option | null {
+  const { state, isHome, receiver, receiverIdx, passerIdx, at, proxy, hold, openBody, seedKey } = params;
+  const team = teamOf(state, isHome);
+  const opps = teamOf(state, !isHome);
+  const doctrine = doctrineOf(state, isHome);
+  const hint = readPendingEscapeHint(state, isHome, receiverIdx);
+  if (!hint && !openBody) return null;
+  const skill = resolveEscapeReadSkill(receiver, doctrine);
+  const understanding = resolveFirstTimeUnderstanding(receiver, passerIdx, doctrine);
+  const chance = resolveEscapeReadChance(skill) * (0.55 + 0.45 * understanding);
+  if (hashUnit(`ftesc|${seedKey}|${receiverIdx}`) >= chance) return null;
+  const pressureEdge = 1 + resolveCarrierPressure01(nearestOpponent(opps, at.x, at.y).d);
+  const depth = getAttackDepth(isHome, at.x);
+  const dir = isHome ? 1 : -1;
+  // the relay to the man it was meant for
+  if (hint && hint.thirdIdx > 0 && hint.thirdIdx !== receiverIdx) {
+    const m = team[hint.thirdIdx];
+    if (m && isOnsideNow(state, isHome, m, at.x)) {
+      if (hint.principle === 'diagonal_45_direct_behind') {
+        // their line is high: straight in behind it to the runner, along the ground or over it
+        if (readDefensiveHeight(opps, !isHome) >= DIAG45_HIGH_LINE) {
+          const lead = leadPoint(m, DIAG45_RUNNER_LEAD_SEC);
+          const to: SimVec2 = { x: clamp(lead.x + dir * 0.04, 0.05, 0.95), y: lead.y };
+          const dist = Math.hypot(to.x - at.x, to.y - at.y);
+          const lofted = dist > DIAG45_DIRECT_MAX_GROUND;
+          const flightType: BallFlightType = lofted ? 'long_switch' : 'through_ball';
+          const maxArcZ = lofted ? clamp(0.14 + (dist - 0.3) * 0.5, 0.14, 0.3) : undefined;
+          if (dist >= 0.12 && dist <= 0.48 && isFlickRaceWon(m, to, opps)) {
+            const e = firstTimePassEpv({ state, isHome, proxy, mate: m, dest: to, flightType, maxArcZ });
+            if (e && e.pComp >= FIRST_TIME_MIN_COMPLETION - 0.12) {
+              const gain = e.epv + ESCAPE_FIRST_TIME_EDGE * (0.5 + skill) - hold;
+              if (gain > 0) {
+                return {
+                  kind: 'one_touch',
+                  targetIdx: hint.thirdIdx,
+                  gain,
+                  meet: null,
+                  escape: {
+                    principle: 'diagonal_45_direct_behind',
+                    flightType,
+                    maxArcZ,
+                    speed: lofted ? 0.52 : 0.5,
+                    leadSec: DIAG45_RUNNER_LEAD_SEC,
+                    starts: false,
+                  },
+                };
+              }
+            }
+          }
+        }
+      } else {
+        const d = Math.hypot(m.x - at.x, m.y - at.y);
+        if (d >= 0.06 && d <= 0.42) {
+          const to = leadPoint(m, 0.25);
+          const flightType: BallFlightType = d > 0.3 ? 'long_switch' : 'ground_pass';
+          const e = firstTimePassEpv({ state, isHome, proxy, mate: m, dest: to, flightType });
+          if (e && e.pComp >= FIRST_TIME_MIN_COMPLETION - 0.06) {
+            const gain = e.epv + ESCAPE_FIRST_TIME_EDGE * pressureEdge * (0.5 + skill) - hold;
+            if (gain > 0) {
+              return {
+                kind: 'one_touch',
+                targetIdx: hint.thirdIdx,
+                gain,
+                meet: null,
+                escape: { principle: hint.principle, flightType, speed: ONE_TOUCH_PASS_SPEED, leadSec: 0.25, starts: false },
+              };
+            }
+          }
+        }
+      }
+    }
+  }
+  // the half-turn: hips open, first time into the pocket ahead or out to the far side
+  if (openBody) {
+    let best: Option | null = null;
+    for (let j = 1; j < team.length; j += 1) {
+      if (j === receiverIdx) continue;
+      const m = team[j];
+      const md = getAttackDepth(isHome, m.x);
+      if (md < depth + 0.05) continue;
+      const d = Math.hypot(m.x - at.x, m.y - at.y);
+      if (d < 0.1 || d > 0.34) continue;
+      if (!isOnsideNow(state, isHome, m, at.x)) continue;
+      const to = leadPoint(m, 0.25);
+      const e = firstTimePassEpv({ state, isHome, proxy, mate: m, dest: to, flightType: 'ground_pass' });
+      if (!e || e.pComp < FIRST_TIME_MIN_COMPLETION - 0.04) continue;
+      const gain = e.epv + ESCAPE_FIRST_TIME_EDGE * pressureEdge * (0.5 + skill) - hold;
+      if (gain > 0 && (!best || gain > best.gain)) {
+        best = {
+          kind: 'one_touch',
+          targetIdx: j,
+          gain,
+          meet: null,
+          escape: {
+            principle: 'open_body_behind_one_touch',
+            flightType: 'ground_pass',
+            speed: ONE_TOUCH_PASS_SPEED,
+            leadSec: 0.25,
+            starts: true,
+          },
+        };
+      }
+    }
+    return best;
+  }
+  return null;
 }
 
 function receiverProxy(receiver: PlayerAgentState, at: SimVec2): PlayerAgentState {
@@ -644,6 +800,24 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
       }
     }
 
+    // v12.46 press escape: he has scanned the press - the half-turn (open body) and the relay ball
+    if (options.length === 0 && arrival.z < 0.06) {
+      const openBody = resolveOpenBodyReception({ state, isHome, receiver, at, timeLeft });
+      const esc = findEscapeFirstTime({
+        state,
+        isHome,
+        receiver,
+        receiverIdx,
+        passerIdx,
+        at,
+        proxy,
+        hold,
+        openBody,
+        seedKey,
+      });
+      if (esc) options.push(esc);
+    }
+
     // dummy: let it run to the man behind (marked decoy, onside team-mate on the line)
     if (ball.flightType !== 'cross' && arrival.z < 0.06) {
       // read where the marker and the men around will be when the ball gets there
@@ -757,6 +931,7 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
     flightSeq: seq,
     epvGain: pick.gain,
     meet: pick.meet,
+    escape: pick.escape ?? null,
   };
 }
 
@@ -954,12 +1129,24 @@ function playFirstTime(
   } else if (plan.kind === 'backheel_pass') {
     to = leadPoint(mate, 0.3);
     speed = 0.42;
+  } else if (plan.escape) {
+    // v12.46 the escape ball: the relay to the third man, the half-turn ball, the direct ball in behind
+    const esc = plan.escape;
+    const lead = leadPoint(mate, esc.leadSec);
+    to =
+      esc.principle === 'diagonal_45_direct_behind'
+        ? { x: clamp(lead.x + (isHome ? 0.04 : -0.04), 0.05, 0.95), y: lead.y }
+        : lead;
+    flightType = esc.flightType;
+    maxArcZ = esc.maxArcZ;
+    speed = esc.speed;
+    if (esc.principle === 'diagonal_45_direct_behind' && !isFlickRaceWon(mate, to, opps)) return false;
   } else {
     to = leadPoint(mate, mate.slotIndex === receivedFrom ? 0.4 : 0.25);
   }
   // a last look: nobody stepped into the lane since he read it
   const lane = evaluatePassLaneSafety({ x: ball.x, y: ball.y }, to, opps, doctrineOf(state, !isHome), flightType !== 'ground_pass');
-  if (lane < 0.45 && plan.kind !== 'first_time_flick') return false;
+  if (lane < 0.45 && plan.kind !== 'first_time_flick' && plan.escape?.principle !== 'diagonal_45_direct_behind') return false;
 
   state.stats.passesAttempted += 1;
   recordProgressivePassXt(state, isHome, ball.x, ball.y, to.x, to.y);
@@ -1016,6 +1203,20 @@ function playFirstTime(
     }
   } else {
     stats.oneTouchPasses += 1;
+  }
+  // v12.46 the escape touch: a half-turn starts a relay of its own (the relay balls complete theirs)
+  if (plan.escape) {
+    const escStats = getPressEscapeStats(state, isHome);
+    if (plan.escape.principle === 'open_body_behind_one_touch') escStats.openBodyOneTouches += 1;
+    if (plan.escape.starts) {
+      notePressEscapePass({
+        state,
+        isHome,
+        passerIdx: receiver.slotIndex,
+        receiverIdx: mate.slotIndex,
+        read: { principle: plan.escape.principle, bonus: 0, thirdIdx: mate.slotIndex },
+      });
+    }
   }
   bumpChain(state, isHome, receiver.slotIndex, receivedFrom);
   calloutFor(state, isHome, plan.kind, receiver);

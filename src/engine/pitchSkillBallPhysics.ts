@@ -4350,10 +4350,18 @@ function completePassReception(
   if (receiver) {
     const opps = newTeam ? state.awayAgents : state.homeAgents;
     let nearOpp = 1;
+    let nearOppIdx = -1;
     for (let i = 1; i < opps.length; i += 1) {
       const d = Math.hypot(opps[i].x - receiver.x, opps[i].y - receiver.y);
-      if (d < nearOpp) nearOpp = d;
+      if (d < nearOpp) {
+        nearOpp = d;
+        nearOppIdx = i;
+      }
     }
+    // v12.46 the man on his back: on the attack side of him (between him and their goal)
+    const recvAttackDir = newTeam ? 1 : -1;
+    const behindOpp =
+      nearOppIdx > 0 && (opps[nearOppIdx].x - receiver.x) * recvAttackDir > -0.005 ? opps[nearOppIdx] : null;
     const trapCtx: TrapContext = { incomingSpeed, pressure01: clamp((0.11 - nearOpp) / 0.08, 0, 1) };
     trapQuality = resolveTrapQuality(receiver, trapCtx);
     heavyTouch = trapQuality < TRAP_HEAVY_QUALITY && incomingSpeed > 0.2;
@@ -4366,7 +4374,16 @@ function completePassReception(
       pressure01: trapCtx.pressure01 ?? 0,
       attackDir: newTeam ? 1 : -1,
       handsAllowed: newTeam !== prevTeam,
+      openBody: newTeam === prevTeam && (receiver.openBodyTimer ?? 0) > 0,
+      defenderBehind: behindOpp ? { dist: nearOpp, lateral: behindOpp.y - receiver.y } : null,
     });
+    receiver.openBodyTimer = 0;
+    if (behindOpp && nearOpp < RECEIVE_DEF_BEHIND_RADIUS && touchPlan.pose && receiver.slotIndex !== 0 && ball.z <= THIGH_TRAP_MIN_Z) {
+      if (touchPlan.turn) state.stats.receiveBehindTurns = (state.stats.receiveBehindTurns ?? 0) + 1;
+      else if (touchPlan.pose === 'trap_sole_kill' || touchPlan.pose === 'receive_trap') {
+        state.stats.receiveBehindKills = (state.stats.receiveBehindKills ?? 0) + 1;
+      }
+    }
     const touchKeep = resolveFirstTouchKeep(receiver, trapCtx);
     if (heavyTouch) {
       ball.vx = incomingVx * touchKeep + receiver.vx * FIRST_TOUCH_RECEIVER_KEEP;
@@ -4380,7 +4397,7 @@ function completePassReception(
       if (touchPlan?.turn) {
         // v12.45 the turning touch: the ball is set toward the attack, angled off his nearer shoulder
         const attackDir = newTeam ? 1 : -1;
-        const side = receiver.y >= 0.5 ? -1 : 1;
+        const side = touchPlan.turnSide ?? (receiver.y >= 0.5 ? -1 : 1);
         const ang = Math.atan2(side * 0.55, attackDir);
         fx = Math.cos(ang);
         fy = Math.sin(ang);
@@ -4658,7 +4675,19 @@ export interface ReceptionTouchPlan {
   readonly lockSec: number;
   /** A turning first touch: the ball is set toward the attack instead of along his run. */
   readonly turn: boolean;
+  /** v12.46 which way he turns (pitch y sign): away from the man behind him. Default: his nearer shoulder. */
+  readonly turnSide?: -1 | 1;
 }
+
+/** v12.46 a man this close behind the receiver (on the attack side of him) is on his back. */
+export const RECEIVE_DEF_BEHIND_RADIUS = 0.08;
+/** v12.46 ... and this tight he cannot be turned on with a plain hook (sole drag / roll instead). */
+export const RECEIVE_DEF_TIGHT_RADIUS = 0.04;
+/** v12.46 a pass this fast is killed first by anyone short of a fine technician. */
+export const RECEIVE_FAST_PASS_SPEED = 0.55;
+/** v12.46 the read of the man behind and the pace of the ball takes this DRI / IQ. */
+export const RECEIVE_READ_MIN_DRI = 80;
+export const RECEIVE_READ_MIN_IQ = 75;
 
 /**
  * v12.45 the body (and whether he turns) of a pass reception, from the ball height, his run, the
@@ -4675,6 +4704,10 @@ export function resolveReceptionTouchPlan(params: {
   attackDir: 1 | -1;
   /** false for a team-mate's pass to the keeper (Law 12 back-pass: he plays it with his feet). */
   handsAllowed?: boolean;
+  /** v12.46 he opened his hips before the ball arrived (half-turn): the first touch goes forward. */
+  openBody?: boolean;
+  /** v12.46 the nearest man on his back (attack side of him): distance and lateral offset (his y - ours). */
+  defenderBehind?: { dist: number; lateral: number } | null;
 }): ReceptionTouchPlan {
   const { receiver, receiveZ, incomingSpeed, trapQuality, heavyTouch, pressure01, attackDir } = params;
   if (isKeeperInOwnBox(receiver) && params.handsAllowed !== false) {
@@ -4690,9 +4723,41 @@ export function resolveReceptionTouchPlan(params: {
   }
   if (receiveZ > CHEST_TRAP_BODY_MIN_Z) return { pose: 'chest_trap', lockSec: CHEST_TRAP_POSE_SEC, turn: false };
   if (receiveZ > THIGH_TRAP_MIN_Z) return { pose: 'trap_thigh', lockSec: 0.38, turn: false };
+  const defBehind = params.defenderBehind ?? null;
+  const awaySide: -1 | 1 | undefined = defBehind ? (defBehind.lateral >= 0 ? -1 : 1) : undefined;
+  // v12.46 half-turn: he scanned and opened his hips before the ball came - he takes it facing forward,
+  // across his body away from the man near him
+  if (params.openBody && receiver.slotIndex !== 0 && !heavyTouch && trapQuality >= 0.5) {
+    return { pose: 'trap_directional_inside', lockSec: 0.34, turn: true, turnSide: awaySide };
+  }
   // ground ball: turn on the first touch when his back is to the attack and he has a yard
   const backToAttack =
     receiver.slotIndex !== 0 && Math.cos(receiver.facingAngle) * attackDir < FIRST_TOUCH_TURN_BACK_COS;
+  // v12.46 a man on his back: a fine technician reads which side he is on and the pace of the ball and
+  // turns away from him; anyone else kills it and plays it back
+  if (defBehind && defBehind.dist < RECEIVE_DEF_BEHIND_RADIUS && backToAttack && !heavyTouch) {
+    const iq = receiver.profile.footballIq ?? receiver.profile.ovr;
+    const fast = incomingSpeed > RECEIVE_FAST_PASS_SPEED;
+    const reads = !clumsy && dri >= RECEIVE_READ_MIN_DRI && iq >= RECEIVE_READ_MIN_IQ;
+    if (!reads || (fast && dri < 86) || trapQuality < FIRST_TOUCH_TURN_MIN_QUALITY) {
+      return { pose: clumsy || fast ? 'trap_sole_kill' : 'receive_trap', lockSec: 0.36, turn: false };
+    }
+    const runSpeed = Math.hypot(receiver.vx, receiver.vy);
+    if (defBehind.dist < RECEIVE_DEF_TIGHT_RADIUS) {
+      // right on him: roll it away under the sole and spin off the other shoulder
+      return { pose: 'turn_sole_drag_spin', lockSec: 0.44, turn: true, turnSide: awaySide };
+    }
+    if (isEliteTechnician(receiver.profile) && dri >= 84 && pressure01 < 0.6 && !fast) {
+      return { pose: 'turn_infront_lift', lockSec: 0.44, turn: true, turnSide: awaySide };
+    }
+    if (runSpeed >= 0.06 && dri >= 82) {
+      return { pose: 'trap_outside_speed', lockSec: 0.33, turn: true, turnSide: awaySide };
+    }
+    if (Math.abs(defBehind.lateral) > 0.012) {
+      return { pose: 'turn_hook_inside_out', lockSec: 0.4, turn: true, turnSide: awaySide };
+    }
+    return { pose: 'trap_directional_inside', lockSec: 0.36, turn: true, turnSide: awaySide };
+  }
   if (!heavyTouch && backToAttack && trapQuality >= FIRST_TOUCH_TURN_MIN_QUALITY && pressure01 < 0.75) {
     if (clumsy || dri < 78) return { pose: 'turn_sole_drag_spin', lockSec: 0.44, turn: true };
     if (dri >= 84 && pressure01 < 0.35 && isEliteTechnician(receiver.profile)) {

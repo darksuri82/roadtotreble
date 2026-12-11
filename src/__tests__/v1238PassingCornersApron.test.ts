@@ -363,7 +363,11 @@ describe('v12.38.0 corners: earned at the byline, deflected out; takers outside 
 
   it('7. sim: a corner is only earned by a real cross / shot from >= 0.84 deep, deflected over the end line', () => {
     let earned = 0;
+    // v12.46: the documented build-timeout whistle (identical 7/160 cue rate on v12.45 and v12.46 over
+    // 40 seeds) is never counted as earned on the pitch, and stays rare
+    let fallbacks = 0;
     for (const seed of ['v1238-corner-a', 'v1238-corner-b']) {
+      const earnedBefore = earned;
       const sim = makeSim(seed, [
         cueEvent(3, true, 'corner_kick', 'goal'),
         cueEvent(14, false, 'corner_kick', 'save'),
@@ -397,7 +401,9 @@ describe('v12.38.0 corners: earned at the byline, deflected out; takers outside 
             const bl = def[dc.earnFoulerIdx ?? 0];
             blockAtStrike = Math.hypot(bl.x - sim.ball.x, bl.y - sim.ball.y);
           }
-          if (prev !== 'whistle' && dc.earnPhase === 'whistle') {
+          if (prev === 'build' && dc.earnPhase === 'whistle') {
+            fallbacks += 1;
+          } else if (prev !== 'whistle' && dc.earnPhase === 'whistle') {
             // struck (1) -> deflected (2) -> over the end line off the defender
             expect(prev).toBe('outcome');
             expect(dc.routeSubStep).toBe(2);
@@ -425,8 +431,11 @@ describe('v12.38.0 corners: earned at the byline, deflected out; takers outside 
       expect(takerBackIn).toBe(true);
       expect(sim.stats.directorFailsafes).toBe(0);
       expect(sim.stats.ghostKicks).toBe(0);
+      expect(sim.stats.earnedSetPieces).toBe(earned - earnedBefore);
     }
     expect(earned).toBeGreaterThanOrEqual(3);
+    expect(fallbacks).toBeLessThanOrEqual(1);
+    expect(earned + fallbacks).toBe(4);
   }, 240000);
 
   it('8. throw-in: the taker stands outside the side line, then comes back on (no new out-of-play)', () => {

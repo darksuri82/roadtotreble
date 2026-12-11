@@ -12,6 +12,35 @@ import type {
 import { isBallOutOfPlay, isRestartActor, wasSteeredByRestartThisTick } from './pitchRestartEngine';
 import { capPressedKeeperDecision, stepGoalkeeperIntelligence } from './pitchGoalkeeperEngine';
 import {
+  applyBuildupToSupportTarget,
+  applyBypassToSupportTarget,
+  buildBuildupFrame,
+  BYPASS_MIN_LONG_DIST,
+  evaluatePressBaitPause,
+  evaluateShortToLongBypass,
+  getBuildupSide,
+  noteBuildupPass,
+  noteBypassRead,
+  notePressBaitStart,
+  readBuildupKeeperSpot,
+} from './pitchBuildupIntelligence';
+import type { ShortToLongBypass } from './pitchBuildupIntelligence';
+import {
+  applyPressEscapeToSupportTarget,
+  notePressEscapePass,
+  readPressEscapeSlot,
+  refreshPressEscapePicture,
+  resolvePressEscapePassBonus,
+} from './pitchPressEscapeEngine';
+import type { PressEscapePassRead } from './pitchPressEscapeEngine';
+import {
+  applyPressingToDefendTarget,
+  applyZonalBlockSlide,
+  buildPressingPlan,
+  readCarrierMarkerIdx,
+  readPressingBiteIdx,
+} from './pitchPressingSystems';
+import {
   applyGrammarAnchors,
   applyGrammarToSupportTarget,
   buildTeamGrammarFrame,
@@ -106,6 +135,7 @@ import {
   selectAndTrySkillMove,
   selectShotStyle,
   setAgentPose,
+  isEliteTechnician,
   CLEAR_DANGER_MAX_ARC_Z,
   CLEAR_DANGER_MIN_ARC_Z,
   CLEAR_DANGER_OWN_DEPTH,
@@ -2007,6 +2037,35 @@ export function executeCarrierUtilityDecision(
     return;
   }
 
+  // v12.46 De Zerbi bait: nobody is pressing him yet - a centre-back / pivot with the head for it stops
+  // the ball under his sole and waits for their man to jump, then plays behind him
+  if (!passOnly && !inBoxZone && !transitionOn && !setPieceFollowUp && clutchGamble <= 0) {
+    const bait = evaluatePressBaitPause({ state, isHome, carrier, oppAgents: defenders, doctrine: atkDoctrine });
+    if (bait) {
+      notePressBaitStart(state, isHome, carrierIdx, bait);
+      setAgentPose(carrier, bait.pose, Math.min(0.5, bait.pauseSec), 'none');
+      carrier.carrierPhase = 'draw_and_release';
+      carrier.targetX = clamp(carrier.x + dir * 0.018, 0.05, 0.95);
+      carrier.targetY = carrier.y;
+      carrier.lastActionId = 'press_bait';
+      state.carrierDecisionDelay = state.carrierHoldTimer + bait.pauseSec;
+      return;
+    }
+  }
+  // v12.46 short-to-long: their man-to-man press has marked the short lanes (or been lured in) - a
+  // passer who reads it goes long over it; a raw one keeps playing short into the trap
+  const bypass: ShortToLongBypass | null = evaluateShortToLongBypass({
+    state,
+    isHome,
+    carrier,
+    agents: teammates,
+    oppAgents: defenders,
+    doctrine: atkDoctrine,
+  });
+  if (bypass && bypass.read) noteBypassRead(state, isHome, bypass);
+  // v12.46 press escape: the relay value of each pass, read by this passer (null = he does not see it)
+  const escapeReads: (PressEscapePassRead | null)[] = [];
+
   // ── Pass options: zone back-pass rules, honest classification, EPV ──
   type PassCandidate = {
     id: string;
@@ -2156,13 +2215,21 @@ export function executeCarrierUtilityDecision(
     const isRecycle = forwardDelta <= 0.025 && !isCutback && !isBoxCross;
     const isRunInBehind = isThrough || isOverTop;
 
-    const flightType: BallFlightType = isBoxCross
+    let flightType: BallFlightType = isBoxCross
       ? 'cross'
       : isSwitch || isOverTop
         ? 'long_switch'
         : isThrough
           ? 'through_ball'
           : 'ground_pass';
+    // v12.46 over the press: the ball to the dropping 9 / wide man / runner goes long and lofted
+    const bypassLong =
+      bypass !== null &&
+      bypass.read &&
+      flightType === 'ground_pass' &&
+      dist >= BYPASS_MIN_LONG_DIST &&
+      bypass.targets.includes(i);
+    if (bypassLong) flightType = 'long_switch';
     const aerial = flightType === 'cross' || flightType === 'long_switch';
 
     // Vision (pas / cro / kic) decides what he sees at all; pressure narrows it for a nervous passer
@@ -2247,6 +2314,11 @@ export function executeCarrierUtilityDecision(
       value -= PING_PONG_EPV_PENALTY * (0.6 + sockets.iqNorm * 0.4);
       state.stats.pingPongPenalties = (state.stats.pingPongPenalties ?? 0) + 1;
     }
+    // v12.46 the ball over the press (read by him) and the relay a pass starts round the press
+    if (bypassLong && bypass) value += bypass.bonus;
+    const escRead = resolvePressEscapePassBonus({ state, isHome, carrier, receiverIdx: i, laneSafety });
+    escapeReads[i] = escRead;
+    if (escRead) value += escRead.bonus;
     // Give-and-go: a short ball into a wall is worth the return pass into the space he runs into
     let isWallPass = false;
     if (
@@ -2545,6 +2617,27 @@ export function executeCarrierUtilityDecision(
     }
 
     if (pick && pick.id === 'uni_take_on') {
+      // v12.46 an elite dribbler stalks his man first: a slow walk at him (he has to commit), then the
+      // burst or the trick on the next look
+      if (
+        nearDef &&
+        carrier.lastActionId !== 'stalk_1v1' &&
+        nearDefDist >= STALK_1V1_MIN_DIST &&
+        nearDefDist <= STALK_1V1_MAX_DIST &&
+        isEliteTechnician(prof) &&
+        resolveAgentFootballIq(prof) >= STALK_1V1_MIN_IQ &&
+        hashUnit(`stalk|${state.homeTeamId}|${state.ball.touchSeq ?? 0}|${isHome ? 1 : 0}|${carrierIdx}`) < STALK_1V1_CHANCE
+      ) {
+        const stalkSec = lerp(0.4, 0.6, hashUnit(`stalkLen|${state.ball.touchSeq ?? 0}|${carrierIdx}`));
+        carrier.carrierPhase = 'engage_1v1';
+        carrier.targetX = clamp(lerp(carrier.x, nearDef.x, 0.35), 0.05, 0.95);
+        carrier.targetY = carrier.y;
+        setAgentPose(carrier, 'dribble_slow_stalk', 0.3, 'none');
+        carrier.lastActionId = 'stalk_1v1';
+        state.carrierDecisionDelay = state.carrierHoldTimer + stalkSec;
+        state.stats.stalk1v1Beats = (state.stats.stalk1v1Beats ?? 0) + 1;
+        return;
+      }
       if (isHome) state.stats.takeOnsBySlotHome[carrierIdx] += 1;
       else state.stats.takeOnsBySlotAway[carrierIdx] += 1;
       carrier.carrierPhase = 'engage_1v1';
@@ -2967,6 +3060,22 @@ export function executeCarrierUtilityDecision(
   const targetIdx: number = chosen.idx;
 
   state.stats.passesAttempted += 1;
+  // v12.46 build-up bookkeeping (lure, long ball over the press, bait release) and the escape relay
+  {
+    const receiver = teammates[chosen.idx];
+    if (receiver) {
+      noteBuildupPass({
+        state,
+        isHome,
+        passer: carrier,
+        receiver,
+        isLong: chosen.flightType === 'long_switch',
+        bypass,
+      });
+    }
+    const esc = escapeReads[chosen.idx];
+    if (esc) notePressEscapePass({ state, isHome, passerIdx: carrierIdx, receiverIdx: chosen.idx, read: esc });
+  }
   // v12.39 pass and move: the passer does not admire his pass, he runs into the next space
   if (carrierIdx !== 0) carrier.postPassMoveTimer = chosen.isRecycle ? 0.9 : 1.3;
   launchBallFlight({
@@ -2991,6 +3100,12 @@ export function executeCarrierUtilityDecision(
     passPattern: chosen.passPattern,
   });
 }
+
+/** v12.46 elite 1v1 stalk: his man this far off (he has room to walk at him), IQ and a share of the time. */
+export const STALK_1V1_MIN_DIST = 0.05;
+export const STALK_1V1_MAX_DIST = 0.11;
+export const STALK_1V1_MIN_IQ = 78;
+export const STALK_1V1_CHANCE = 0.55;
 
 /** v12.39 once the ball crosses a side's engagement line, its nearest man engages from at least this far. */
 export const ENGAGEMENT_MIN_PRESS_RADIUS = 0.2;
@@ -3258,6 +3373,17 @@ export function updateTeamAgentsTactical(params: {
         })
       : [];
 
+  // v12.46 pressing system of this side (man-to-man / zonal block) for this tick
+  const pressPlan = buildPressingPlan({
+    state,
+    isHome,
+    agents,
+    oppAgents,
+    doctrine,
+    tickIdx: Math.floor(state.simTime * 60),
+    dt: effDt,
+  });
+
   const presserIndices = new Set<number>();
   let primaryPresserIdx = -1;
   let secondaryPresserIdx = -1;
@@ -3369,6 +3495,38 @@ export function updateTeamAgentsTactical(params: {
     }
   }
 
+  // v12.46 the pressing system shapes the press jobs: under man-to-man the man marking their carrier is
+  // the presser (no cover / shadow: everybody has a man); a broken press delays instead of hunting; the
+  // zonal block bites once their man on the ball has one way out
+  const biteIdx = readPressingBiteIdx(pressPlan);
+  if (pressPlan && !directorLivePress && looseChaserIdx < 0 && duelDefenderIdx < 0) {
+    if (pressPlan.manActive) {
+      const marker = readCarrierMarkerIdx(
+        pressPlan,
+        state.ball.ownerTeamIsHome === !isHome ? state.ball.ownerIdx : null,
+      );
+      if (marker > 0) {
+        if (primaryPresserIdx >= 0 && primaryPresserIdx !== marker) presserIndices.delete(primaryPresserIdx);
+        presserIndices.add(marker);
+        primaryPresserIdx = marker;
+      }
+      coverDefenderIdx = -1;
+      shadowDefenderIdx = -1;
+    } else if (pressPlan.broken && ballDepth >= 0.42) {
+      presserIndices.clear();
+      primaryPresserIdx = -1;
+      secondaryPresserIdx = -1;
+      coverDefenderIdx = -1;
+      shadowDefenderIdx = -1;
+    }
+    if (biteIdx > 0) {
+      presserIndices.add(biteIdx);
+      if (primaryPresserIdx < 0) primaryPresserIdx = biteIdx;
+      if (coverDefenderIdx === biteIdx || coverDefenderIdx === pressPlan.chainIdx) coverDefenderIdx = -1;
+      if (shadowDefenderIdx === biteIdx || shadowDefenderIdx === pressPlan.chainIdx) shadowDefenderIdx = -1;
+    }
+  }
+
   const carrier =
     hasBall && state.ball.ownerTeamIsHome === isHome && state.ball.ownerIdx !== null
       ? agents[state.ball.ownerIdx]
@@ -3399,6 +3557,25 @@ export function updateTeamAgentsTactical(params: {
   if (hasBall && mode === 'buildup' && ballDepth < grammarProfile.lavolpianaMaxDepth && !state.director) {
     lavolpianaSlot = resolveLavolpianaCandidate(agents, grammarProfile, carrier ? carrier.slotIndex : -1);
   }
+  // v12.46 build-up frame (+1 back unit, CB width, shape) and the press-escape picture of this side
+  const buildupFrame = buildBuildupFrame({
+    state,
+    isHome,
+    agents,
+    oppAgents,
+    doctrine,
+    carrier: hasBall ? carrier : null,
+    lavolpianaSlot,
+    tickIdx: Math.floor(state.simTime * 60),
+  });
+  refreshPressEscapePicture({
+    state,
+    isHome,
+    agents,
+    oppAgents,
+    carrier: hasBall ? carrier : null,
+    tickIdx: Math.floor(state.simTime * 60),
+  });
 
   const teamCbLineX = getTeamCbLineX(agents, isHome);
   const prevTeamLine = isHome ? state.lastTeamBacklineXHome : state.lastTeamBacklineXAway;
@@ -3533,6 +3710,8 @@ export function updateTeamAgentsTactical(params: {
     });
     for (let i = 1; i < 11; i += 1) teamAnchors[i] = shaped[i];
   }
+  // v12.46 zonal block: the nine slide with the centre-forward compass (as sharply as each reads it)
+  if (!state.restart) applyZonalBlockSlide({ plan: pressPlan, anchors: teamAnchors, agents, doctrine, state, isHome });
 
   // v12.40 relational spatial intelligence: one team-wide reading of carrier / team-mates /
   // opponents, refreshed about every 0.2s, hands out complementary off-ball roles
@@ -3550,6 +3729,8 @@ export function updateTeamAgentsTactical(params: {
           excluded.add(state.thirdMan.cIdx);
         }
         if (lavolpianaSlot >= 0) excluded.add(lavolpianaSlot);
+        // v12.46 a man on a press-escape job keeps it
+        for (let j = 1; j < agents.length; j += 1) if (readPressEscapeSlot(state, isHome, j)) excluded.add(j);
         // a bounce-role passer (regista / free 10 / target man) offers the A -> B -> A return
         const bounceIdx =
           state.lastPasserIsHome === isHome &&
@@ -3607,6 +3788,19 @@ export function updateTeamAgentsTactical(params: {
         for (let j = 1; j < agents.length; j += 1) {
           if (agents[j].profile.assignedRole) excluded.add(j);
         }
+        // v12.46 the pressing system's men keep their jobs (marks, sweeper, compass, chain cover, delay)
+        if (pressPlan) {
+          for (let j = 1; j < agents.length; j += 1) {
+            if (
+              (pressPlan.manActive && (pressPlan.marks[j] >= 0 || j === pressPlan.sweeperIdx)) ||
+              j === pressPlan.compassIdx ||
+              j === pressPlan.chainIdx ||
+              j === pressPlan.delayIdx
+            ) {
+              excluded.add(j);
+            }
+          }
+        }
         const defPlan = computeDefensiveRelationalPlan({
           agents,
           opponents: oppAgents,
@@ -3636,6 +3830,7 @@ export function updateTeamAgentsTactical(params: {
   for (let i = 0; i < 11; i += 1) {
     const agent = agents[i];
     agent.relationalRole = null;
+    agent.masteryRole = null;
 
     // v12.32: the restart taker and his offered options are moved by the restart routine
     // (v12.39: also on the tick it is released - they were already stepped by it this tick)
@@ -4151,8 +4346,11 @@ export function updateTeamAgentsTactical(params: {
           myGegenpressActive ||
             state.pressTriggerTimer > 0 ||
             oppCarrier?.carrierPhase === 'engage_1v1' ||
-            (agent.profile.assignedRole === 'ball_winner_anchor' && state.carrierHoldTimer > 0.60),
+            (agent.profile.assignedRole === 'ball_winner_anchor' && state.carrierHoldTimer > 0.60) ||
+            // v12.46 zonal block: the trigger bite goes in
+            i === biteIdx,
         );
+      if (i === biteIdx) agent.masteryRole = 'trigger_bite';
       const leadT = isTackling ? 0.16 : 0.12;
       const bx = clamp(state.ball.x + state.ball.vx * leadT, 0.05, 0.95);
       const by = clamp(state.ball.y + state.ball.vy * leadT, 0.06, 0.94);
@@ -4299,6 +4497,9 @@ export function updateTeamAgentsTactical(params: {
       sprintDemand = Math.max(sprintDemand, 0.90);
     }
     let intent: OffBallIntentId = 'hold_shape';
+    // v12.46 the pressing system asks some men to jockey (marks, compass, chain cover, delay)
+    let jockeyNow = false;
+    // v12.46 a press-escape / long-ball job comes short on purpose (the ball-zone spacing leaves it)
 
     if (i === 0) {
       agent.roleAction = 'keeper';
@@ -4316,6 +4517,16 @@ export function updateTeamAgentsTactical(params: {
             const sweepAdvance = agent.profile.sweeperGkBias * 0.045;
             targetX = clamp(targetX + dir * sweepAdvance, 0.035, 0.965);
           }
+        }
+      }
+      // v12.46 the keeper is the +1: pressed man on the ball -> he drops 5 m to re-form the triangle
+      if (hasBall) {
+        const tri = readBuildupKeeperSpot(state, isHome);
+        if (tri) {
+          targetX = tri.x;
+          targetY = tri.y;
+          sprintDemand = Math.max(sprintDemand, 0.7);
+          agent.masteryRole = 'gk_triangle';
         }
       }
       agent.offBallIntent = 'hold_shape';
@@ -4690,6 +4901,31 @@ export function updateTeamAgentsTactical(params: {
           state.stats.relationalRoleTicksById[relSlot.role] += 1;
         }
       }
+      // v12.46 pressing system: the man, the sweeper, the delay / run back, the compass, the chain cover
+      const pr = applyPressingToDefendTarget({
+        state,
+        isHome,
+        plan: pressPlan,
+        agent,
+        idx: i,
+        oppAgents,
+        anchor,
+        targetX,
+        targetY,
+        sprintDemand,
+      });
+      if (pr.active) {
+        targetX = pr.x;
+        targetY = pr.y;
+        sprintDemand = pr.sprintDemand;
+        jockeyNow = pr.jockey;
+        if (intent === 'hold_shape' && pr.jockey) intent = 'cover_shadow';
+      }
+      // v12.46 the Stones centre-back who stepped into midfield sprints back on the turnover
+      {
+        const bu = getBuildupSide(state, isHome);
+        if (bu.stonesIdx === i && state.simTime - bu.stonesAt < 3) sprintDemand = Math.max(sprintDemand, 0.95);
+      }
       // v12.44 counter identity: the waiting forwards stay on the halfway line for the outlet
       if (grammarFrame.live) targetX = holdFrontWaiterTarget(grammarFrame, i, targetX);
       agent.offBallIntent = intent;
@@ -4737,6 +4973,40 @@ export function updateTeamAgentsTactical(params: {
       if (gr.intent !== intent) {
         intent = gr.intent;
         agent.offBallIntent = intent;
+      }
+    }
+
+    // v12.46 build-up shape (+1 back unit, released men, Stones step), the long-ball 9 and the six
+    // press-escape jobs (each only when the player has read it)
+    if (hasBall && i !== 0 && (!carrier || i !== carrier.slotIndex) && !state.director && !state.restart) {
+      const bu = applyBuildupToSupportTarget({
+        state,
+        isHome,
+        frame: buildupFrame,
+        agent,
+        idx: i,
+        targetX,
+        targetY,
+        sprintDemand,
+      });
+      targetX = bu.x;
+      targetY = bu.y;
+      sprintDemand = bu.sprintDemand;
+      const by = applyBypassToSupportTarget({ state, isHome, agent, idx: i, targetX, targetY, sprintDemand });
+      if (by.active) {
+        targetX = by.x;
+        targetY = by.y;
+        sprintDemand = by.sprintDemand;
+      }
+      const pe = applyPressEscapeToSupportTarget({ state, isHome, agent, idx: i, targetX, targetY, sprintDemand });
+      if (pe.active) {
+        targetX = pe.x;
+        targetY = pe.y;
+        sprintDemand = pe.sprintDemand;
+        if (intent !== 'support_spot') {
+          intent = 'support_spot';
+          agent.offBallIntent = intent;
+        }
       }
     }
 
@@ -4873,6 +5143,7 @@ export function updateTeamAgentsTactical(params: {
       jockeyBallPos: { x: state.ball.x, y: state.ball.y },
       doctrine,
       dt: effDt,
+      isJockeying: jockeyNow || undefined,
       isDefendingTeam: !hasBall,
     });
   }
