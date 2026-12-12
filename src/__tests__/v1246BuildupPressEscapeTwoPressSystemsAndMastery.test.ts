@@ -1027,8 +1027,10 @@ describe('v12.46 build-up +1, the six press escapes, two pressing systems and th
     const S = tot(true);
     const W = tot(false);
     const runs: [TacticId, boolean, number][] = [];
+    // v12.48 four seeds a side (24 halves): a press escape is tried only a few times a match, two seeds
+    // left the attempt count at 1 - 1 on a reshuffled draw (36 halves: sharp 7 / raw 1, v12.47 9 / 0)
     for (const tactic of ['possession', 'gegenpressing', 'balanced'] as const) {
-      for (const strongHome of [true, false]) for (const seed of [0, 1]) runs.push([tactic, strongHome, seed]);
+      for (const strongHome of [true, false]) for (const seed of [0, 1, 2, 3]) runs.push([tactic, strongHome, seed]);
     }
     for (const [tactic, strongHome, seed] of runs) {
       const strongSq = rankedSquad('4-3-3', true);
@@ -1116,19 +1118,19 @@ describe('v12.46 build-up +1, the six press escapes, two pressing systems and th
     }
   }, 120_000);
 
-  it('16. v12.46.0 stays in the notes and the 5-tab update window under v12.47.0, without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.47.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.47.0');
+  it('16. v12.46.0 stays in the notes and the 5-tab update window under v12.48.0, without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.48.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.48.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.46.0');
-    expect(PATCH_NOTES[2].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[3].version).toBe('v12.45.0');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(whatsNewSrc).toContain('version="v12.46.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12470')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12480')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
     expect(tabIds.length).toBe(5);
     expect(tabIds).toContain("'v12460'");
-    const text = [PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((s) => s.items)].join('\n');
+    const text = [PATCH_NOTES[2].summary, ...PATCH_NOTES[2].sections.flatMap((s) => s.items)].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
   });

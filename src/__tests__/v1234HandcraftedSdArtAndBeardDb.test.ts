@@ -354,8 +354,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(86); // v12.47: +12 foul / keeper distribution / set-piece actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(88); // v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove)
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -859,15 +859,17 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.47.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.47.0');
+  it('18. v12.34.0 stays in the notes (v12.48.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.48.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.47.0', 'v12.46.0', 'v12.45.0', 'v12.44.0', 'v12.43.0']) {
+    for (const v of ['v12.48.0', 'v12.47.0', 'v12.46.0', 'v12.45.0', 'v12.44.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.48.0: the v12.43.0 tab rolled off
+    expect(whatsNewSrc).not.toContain('v12.43.0');
     // v12.47.0: the v12.42.1 tab rolled off
     expect(whatsNewSrc).not.toContain('v12.42.1');
     // v12.46.0: the v12.42.0 tab rolled off

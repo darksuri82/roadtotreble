@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.43.0 ~ v12.47.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.44.0 ~ v12.48.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12470' | 'v12460' | 'v12450' | 'v12440' | 'v12430';
+type WhatsNewTabId = 'v12480' | 'v12470' | 'v12460' | 'v12450' | 'v12440';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12480', label: '세부 능력치까지 오르는 성장·몸이 닿아야 부는 휘슬·반칙 종류별 동작·차분한 킥오프', badge: '12.48.0' },
   { id: 'v12470', label: '약팀의 버티기·반칙 장면·골킥과 골키퍼 배급·세트피스 루틴', badge: '12.47.0' },
   { id: 'v12460', label: '빌드업 +1·압박 탈출 6원리·맨투맨과 지역 블록', badge: '12.46.0' },
   { id: 'v12450', label: '하나의 물리로 움직이는 공·멈추지 않는 루즈볼·새 동작 35종', badge: '12.45.0' },
   { id: 'v12440', label: '전술 문법·다섯 전술 색깔·원터치 연계·새 동작 9종', badge: '12.44.0' },
-  { id: 'v12430', label: '성장 기록·상대 선수별 역할·차분한 육성 속도·한층 단단한 상대', badge: '12.43.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12470');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12480');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12480' && (
+            <UpdateSheet
+              version="v12.48.0"
+              isLatest
+              headline="세부 능력치까지 오르는 성장 · 각성 · 몸이 닿아야 부는 휘슬 · 반칙 종류별 동작 · 차분한 킥오프 · 멈추지 않는 하이라이트"
+              sections={[
+                {
+                  title: '성장 · 각성',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">세부 능력치도 함께</strong>: 유망주 성장 · 각성으로 오른 OVR만큼 세부 능력치도 오르고, 다음 경기에서 예전 능력치로 덮어써지던 문제를 고쳤습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">기존 세이브 복구</strong>: 세부 능력치가 OVR보다 낮게 남은 우리 선수는 불러올 때 자동으로 맞춰집니다. 어떤 능력치도 내려가지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '몸이 닿아야 부는 휘슬',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">접촉 반칙</strong>: 멀리 떨어진 선수에게 반칙이 불리던 장면이 사라졌습니다. 경고를 받을 선수는 그 시간대에 공 가진 상대에게 직접 달려들고, 몸이 닿는 순간 휘슬이 울립니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">상황에 맞는 반칙</strong>: 뚫린 뒤 잡아채기 · 역습 끊기 반칙이 나오고, 공을 깔끔하게 따낸 태클은 거의 반칙이 되지 않습니다. 자기 박스 근처에서는 더 조심합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '반칙 종류별 동작',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">다섯 가지</strong>: 늦은 태클 · 백태클 · 홀딩(유니폼 잡아끌기) · 푸싱(두 손 밀치기) · 몸싸움. 피해자는 걸려 넘어지거나 밀려 비틀거리고, 리본에 반칙 종류가 함께 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '킥오프 · 하이라이트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">차분한 킥오프</strong>: 첫 패스는 가볍게 내주고, 선수마다 조금씩 다르게 반응한 뒤 속도를 올립니다. 킥오프 직후 하이라이트가 공을 가져가던 장면이 사라졌습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">득점 뒤 화면 전환</strong>: 세리머니 뒤 화면이 잠깐 어두워졌다 밝아지며 양 팀이 자기 진영에 섭니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">멈추지 않는 경기</strong>: 하이라이트 도중 공이 밖으로 나가 경기가 멈추던 문제, 골키퍼가 잡은 공이 바로 손에서 빠지던 문제를 고쳤습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12470' && (
             <UpdateSheet
               version="v12.47.0"
-              isLatest
               headline="쉽게 무너지지 않는 약팀 · 반칙 장면 · 상대 압박을 읽는 골킥 · 공을 들고 배급하는 골키퍼 · 세트피스 루틴 · 더 또렷한 우리 팀"
               sections={[
                 {
@@ -489,70 +550,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-sky-300">질주 4종</strong>: 기본 질주에 공을 길게 치고 달리기 · 드리블 질주 · 추격 질주가 더해져, 상황에 맞는 질주가 보폭에 맞춰 재생됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12430' && (
-            <UpdateSheet
-              version="v12.43.0"
-              headline="📈 성장 기록 탭 · 상대 선수별 역할 미리보기 · 한 박자 차분해진 육성 속도 · 역할과 조직력이 단단해진 상대 감독"
-              sections={[
-                {
-                  title: '📈 성장 기록',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">스쿼드 [성장 기록] 탭</strong>: 선수 전술·훈련장·아카데미 옆에 새 탭이 생겼습니다. 상단에 누적 스탯 성장 · 해금 스타일 · 포텐 각성 수를 보여 주고, 새 기록이 생기면 탭에 작은 숫자가 붙습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">4가지 보기</strong>: 전체(최신순 타임라인) · 능력치 성장(초기 → 현재 OVR, 스탯 칩, 시즌 n/3 · 통산 n/6) · 스타일 해금(해금 카드와 3관문 진행) · 포텐 각성(원래 → 각성 OVR, ⚡꿈틀 · 집중 육성 진행).
-                      </p>
-                      <p>
-                        • <strong className="text-white">선수 상세에도</strong>: 선수 상세 창의 [성장 기록]에서 그 선수의 OVR 변화와 기록 전체를 볼 수 있습니다. 이전 세이브도 각성·역할 성장·유스 기록에서 자동으로 복원합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '상대 선수별 역할',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">매치 프리뷰 새 탭</strong>: 선수 전술 · 대면 매치업에서 [상대 선수별 역할]을 누르면 상대 감독이 경기에 실제로 쓰는 역할(GK 포함 최대 3개)과 중심축을 선수별로 보여 줍니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">카운터 한눈에</strong>: 이미 막고 있으면 초록 ✓, 비어 있으면 주의와 추천 카운터가 나오고, [카운터 설정]을 누르면 추천 선수의 역할 선택 창이 바로 열립니다. 1대1 블라인드 경기에서는 숨겨집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '차분해진 육성 속도',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">약 15~22% 느리게</strong>: 모든 선수의 기준 속도가 함께 느려지고 성골 유스 +30% 가속은 그대로입니다. 집중 육성 3박자는 일반 약 26~33경기 · 성골 유스 약 20~26경기, 2박자는 약 56~76경기 · 40~55경기가 걸립니다. 역할 스탯 +1은 진척 5.5마다, 스타일 해금은 11경기 · 품질 13.5(유망주 11.25)가 필요합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">유스 실전 성장</strong>: 6.5 EXP마다 OVR +1, 시즌 최대 +4 그대로입니다. 스토리 공명 속도와 각성 확률·OVR 보상은 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '한층 단단한 상대',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">역할과 조직력</strong>: 상대 감독의 선수 역할 효과가 감독 OVR에 따라 0.10~0.24로 커졌고, 상위권 팀일수록 조직력 보정이 조금 더 붙습니다. 하프타임 수정도 더 자주, 더 크게 합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">20시즌 측정</strong>: 같은 조건 60시즌 평균으로 OVR 90 팀은 1.8위 → 2.2위, 85 팀은 5.1위 → 5.6위, 79 팀은 13.9위 → 14.3위로 한 걸음씩 밀렸습니다.
                       </p>
                     </>
                   ),

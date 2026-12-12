@@ -370,17 +370,17 @@ describe('v12.42.1 Law 11: the offside target challenging for the ball', () => {
 // ----------------------------------------------------------------------------
 
 describe('v12.42.1 release', () => {
-  it('11. v12.42.1 stays in the patch notes after v12.47.0 (its popup tab rolled off), no meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.47.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.47.0');
+  it('11. v12.42.1 stays in the patch notes after v12.48.0 (its popup tab rolled off), no meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.48.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.48.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[5].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[6].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[6].tag).toBe('MAJOR');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[5]))).toBe(false);
+    expect(PATCH_NOTES[6].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[7].version).toBe('v12.42.0');
+    expect(PATCH_NOTES[7].tag).toBe('MAJOR');
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[6]))).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12470')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12480')");
     // v12.47.0: the v12.42.1 tab rolled off the five-tab popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);

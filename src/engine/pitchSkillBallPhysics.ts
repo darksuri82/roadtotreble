@@ -300,6 +300,11 @@ export const BALL_SPIN_FRAMES_PER_UNIT = 84;
 /** Bounces end once the rebound speed drops under this (1-2 visible bounces after an aerial landing). */
 export const BALL_BOUNCE_SETTLE_VZ = 0.22;
 export const MAX_PASS_SPEED_OVERRIDE = 0.56;
+/** v12.48 kick-off start-up: pace / acceleration build up over this long after a player's reaction beat. */
+export const KICKOFF_STARTUP_RAMP_SEC = 1.3;
+/** v12.48 share of top pace / acceleration a player has at the very start of the ramp (a walk-jog). */
+export const KICKOFF_STARTUP_MIN_PACE = 0.3;
+export const KICKOFF_STARTUP_MIN_ACCEL = 0.35;
 export const ACTION_HOLD_HYSTERESIS_SEC = 0.16;
 export const DEFENDER_FACING_DEADBAND_COS = 0.27;
 export const OUTFIELD_FACING_DEADBAND_COS = 0.309;
@@ -655,6 +660,8 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   'foul_trip_fall',
   'foul_stumble_hold',
   'foul_late_challenge',
+  'foul_shirt_pull',
+  'foul_shove',
   'gk_overarm_throw',
   'gk_side_volley_drop',
   'gk_drop_to_feet',
@@ -718,8 +725,24 @@ export const FOUL_SPOT_RING_COLOR = '#e11d48';
 export const FOUL_VICTIM_RING_COLOR = '#f87171';
 export const FOUL_FOULER_RING_COLOR = '#fbbf24';
 /** Seconds the fouled player stays down / staggered, and the fouler's lunge. */
-export const FOUL_VICTIM_DOWN_SEC = 0.75;
+export const FOUL_VICTIM_DOWN_SEC = 1.1;
 export const FOUL_FOULER_LUNGE_SEC = 0.53;
+/** v12.48 the fouler's pose and the fouled player's pose for each kind of foul. */
+export const FOUL_STYLE_POSES: Record<PitchFoulStyle, { fouler: PitchSpriteAction; victim: PitchSpriteAction }> = {
+  tackle: { fouler: 'foul_late_challenge', victim: 'foul_trip_fall' },
+  push: { fouler: 'duel_clash', victim: 'foul_stumble_hold' },
+  hold: { fouler: 'foul_shirt_pull', victim: 'foul_stumble_hold' },
+  shove: { fouler: 'foul_shove', victim: 'foul_trip_fall' },
+  slide: { fouler: 'slide_tackle', victim: 'foul_trip_fall' },
+};
+/** v12.48 short ribbon tag of the kind of foul ("파울 · 이름 · 홀딩"). */
+export const FOUL_STYLE_LABELS: Record<PitchFoulStyle, string> = {
+  tackle: '늦은 태클',
+  push: '몸싸움',
+  hold: '홀딩',
+  shove: '푸싱',
+  slide: '백태클',
+};
 
 /**
  * v12.47 the kind of foul a challenge reads as (render-side choice of motion, from a cosmetic hash so the
@@ -731,11 +754,16 @@ export function resolveFoulStyle(
   fouler: Pick<PlayerAgentState, 'slotIndex' | 'spriteAction' | 'profile'>,
   contested: boolean,
 ): PitchFoulStyle {
-  if (!contested || fouler.spriteAction === 'slide_tackle') return 'tackle';
+  // v12.48 a man already sliding in reads as the sliding foul from behind
+  if (fouler.spriteAction === 'slide_tackle') return 'slide';
+  if (!contested) return 'tackle';
   const def = fouler.profile.attrs.def ?? 70;
-  // a sharper defender stays on his feet and leans on the man; a rash one dives in
-  const tackleShare = clamp(0.62 - (def - 70) / 80, 0.3, 0.8);
-  return cosmeticRoll(state, 0x5f01 + fouler.slotIndex) < tackleShare ? 'tackle' : 'push';
+  // a sharper defender stays on his feet and leans on / holds the man; a rash one dives in
+  const tackleShare = clamp(0.56 - (def - 70) / 80, 0.26, 0.76);
+  const roll = cosmeticRoll(state, 0x5f01 + fouler.slotIndex);
+  if (roll < tackleShare) return 'tackle';
+  const rest = (roll - tackleShare) / Math.max(1e-6, 1 - tackleShare);
+  return rest < 0.45 ? 'push' : rest < 0.8 ? 'hold' : 'shove';
 }
 
 /**
@@ -755,8 +783,17 @@ export function applyFoulContactMotions(
   },
 ): void {
   const { fouler, victim, victimIsHome, style, spotX, spotY } = params;
-  setAgentPose(fouler, style === 'push' ? 'duel_clash' : 'foul_late_challenge', FOUL_FOULER_LUNGE_SEC, 'duel_spark');
-  setAgentPose(victim, style === 'push' ? 'foul_stumble_hold' : 'foul_trip_fall', FOUL_VICTIM_DOWN_SEC, 'duel_spark');
+  const poses = FOUL_STYLE_POSES[style] ?? FOUL_STYLE_POSES.tackle;
+  // v12.48 the fouler turns into the man he fouls (the grab / shove / lunge points at him)
+  const fx = victim.x - fouler.x;
+  const fy = victim.y - fouler.y;
+  if (Math.hypot(fx, fy) > 1e-4) {
+    fouler.heading = Math.atan2(fy, fx);
+    fouler.facingAngle = fouler.heading;
+    if (Math.abs(fx) > 1e-4) fouler.facingRight = fx > 0;
+  }
+  setAgentPose(fouler, poses.fouler, FOUL_FOULER_LUNGE_SEC + (style === 'hold' ? 0.1 : 0), 'duel_spark');
+  setAgentPose(victim, poses.victim, FOUL_VICTIM_DOWN_SEC, 'duel_spark');
   state.impactRing = { x: spotX, y: spotY, alpha: 1, color: FOUL_SPOT_RING_COLOR };
   state.foulSpotHighlight = {
     x: spotX,
@@ -4127,6 +4164,10 @@ export function catchBallInKeeperHands(
 ): void {
   const z = state.ball.z;
   claimBallForKeeper(state, gk, gkIsHome, resolveReceiverDelay);
+  // v12.48 a caught ball is no longer anybody's to fight for: a duel / skill move still running over
+  // the previous carrier ends here (it would knock the ball out of his hands on the next step)
+  state.activeDuel = null;
+  state.activeSkillMove = null;
   state.ball.z = clamp(z, 0, 0.5);
   state.ball.prevZ = state.ball.z;
   state.ball.vz = 0;
@@ -6294,6 +6335,16 @@ export function applyAgentSteering(params: {
 
   const effectiveSpeedBoost = clamp(speedBoost, 0.5, MAX_AGENT_SPEED_BOOST);
   const stamFactor = getStaminaKinematicFactor(agent.staminaPct);
+  // v12.48 kick-off start-up: reaction beat, then pace builds (nobody goes 0 -> sprint in one stride)
+  let startupPaceMult = 1;
+  let startupAccelMult = 1;
+  if ((agent.startupPaceTimer ?? 0) > 0) {
+    agent.startupPaceTimer = Math.max(0, (agent.startupPaceTimer ?? 0) - dt);
+    const ramp = clamp(1 - agent.startupPaceTimer / KICKOFF_STARTUP_RAMP_SEC, 0, 1);
+    const eased = ramp * ramp * (3 - 2 * ramp);
+    startupPaceMult = KICKOFF_STARTUP_MIN_PACE + (1 - KICKOFF_STARTUP_MIN_PACE) * eased;
+    startupAccelMult = KICKOFF_STARTUP_MIN_ACCEL + (1 - KICKOFF_STARTUP_MIN_ACCEL) * ramp;
+  }
   const freshMult = agent.profile.isFreshSub
     ? 1.04 + doctrine.freshSubBoost * 0.10
     : 1.0;
@@ -6310,7 +6361,8 @@ export function applyAgentSteering(params: {
     (0.76 + 0.34 * sprintDemand) *
     effectiveSpeedBoost *
     wrongFootMult *
-    ballPaceMult;
+    ballPaceMult *
+    startupPaceMult;
   // v12.42 going back for a ball behind him: he checks his run hard (plant and turn) instead of gliding on
   const fetchBehindMult =
     fetchOwnBall &&
@@ -6324,7 +6376,8 @@ export function applyAgentSteering(params: {
     freshMult *
     (0.80 + 0.30 * sprintDemand) *
     (0.5 + 0.5 * effectiveSpeedBoost) *
-    fetchBehindMult;
+    fetchBehindMult *
+    startupAccelMult;
 
   // 1) Arrive steering vector
   const toX = targetX - agent.x;

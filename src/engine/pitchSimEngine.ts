@@ -9,6 +9,7 @@ import type {
   BallFlightType,
   DirectorCueState,
   DirectorScrambleMode,
+  PitchFoulStyle,
   PitchSimInitConfig,
   PitchSimLiveMetrics,
   PitchSimState,
@@ -41,6 +42,7 @@ import {
   applyAgentSteering,
   applyContactLunge,
   applyFoulContactMotions,
+  FOUL_STYLE_LABELS,
   resolveFoulStyle,
   atkX,
   BLOCK_LUNGE_SPEED,
@@ -97,6 +99,7 @@ import {
   PASS_RECEPTION_RADIUS,
   resolvePassFlightTiming,
   commitAgentPosition,
+  KICKOFF_STARTUP_RAMP_SEC,
 } from './pitchSkillBallPhysics';
 import {
   GOAL_MOUTH_MAX_Y,
@@ -106,7 +109,8 @@ import {
   beginOpenPlayFreeKick,
   beginOffsideIndirectFreeKick,
   isInsideOwnPenaltyArea,
-  resolveOpenPlayFoulChance,
+  resolveDuelFoulChance,
+  DUEL_FOUL_NEAR_BOX_DEPTH,
   stepOpenPlayRestart,
   tryBeginOpenPlayRestart,
   CORNER_RUN_UP_SEC,
@@ -205,10 +209,22 @@ export const GOAL_REVEAL_SEC = 2.35;
 export const CARD_FOUL_CUT_SEC = 0.85;
 export const CARD_SHOW_SEC = 1.0;
 export const CARD_FLASH_SEC = 1.6;
-/** The booked player has to be this close to the ball carrier for the cut to start on its minute. */
-export const CARD_FOUL_START_RANGE = 0.3;
-/** After this many match minutes past the event the cut starts anyway. */
-export const CARD_FOUL_MAX_WAIT_MINUTES = 0.6;
+/** v12.48 the booked player has to be this close to the man on the ball for the cut to start (~10 m). */
+export const CARD_FOUL_START_RANGE = 0.1;
+/** v12.48 the booking is looked for from this many match minutes before its minute ... */
+export const CARD_FOUL_LOOK_AHEAD_MINUTES = 1.5;
+/** ... until this many after it; no chance by then -> the booking is reported by the ribbon alone. */
+export const CARD_FOUL_MAX_WAIT_MINUTES = 6.0;
+/** v12.48 ... and never past this close to the end of the half (the ribbon still shows before the whistle). */
+export const CARD_FOUL_HALF_END_MARGIN_MINUTES = 1.0;
+/** v12.48 the whistle goes on real contact only: bodies this close (~1.5 m centre to centre). */
+export const FOUL_CONTACT_GAP = 0.015;
+/** v12.48 a booking cut that never reaches the man is called off (no whistle for nothing). */
+export const CARD_FOUL_CUT_MAX_SEC = 1.5;
+/** v12.48 Director set-piece foul: the challenge has to reach the man / the ball (~2 m). */
+export const EARN_FOUL_CONTACT_RADIUS = 0.022;
+/** v12.48 after the advantage beat the challenge is forced in; the plain whistle only after this too. */
+export const EARN_FOUL_FORCE_SEC = 1.6;
 export const MAX_FRAME_DELTA = 0.05;
 /** A-Option: 1.20 sim seconds per match minute -> 1x ~2m05s (90m), 2x ~1m02s, 4x ~31s */
 export const SIM_SECONDS_PER_MATCH_MINUTE = 1.2;
@@ -257,6 +273,12 @@ export const EARN_SET_PIECE_SLACK_SEC = 0.35;
 export const EARN_SET_PIECE_ADVANTAGE_SEC = 1.8;
 /** v12.32: a Director actor must be this close to the ball to touch / win / kick it (no remote snaps). */
 export const DIRECTOR_BALL_CONTACT_RADIUS = 0.042;
+/** v12.48 a loose ball resting beyond a line this long during approach / route is a dead ball. */
+export const DIRECTOR_DEAD_BALL_RELEASE_SEC = 0.4;
+/** v12.48 approach + route can never run longer than this; the cue is handed back and re-staged. */
+export const DIRECTOR_LIVE_STAGE_HARD_CAP_SEC = 18;
+/** v12.48 a cue is handed back at most this many times before it is left to finish as it is. */
+export const DIRECTOR_MAX_RELEASES_PER_CUE = 2;
 /** v12.42 set-piece breathing room: whistle + ribbon + spot ring are held this long before the staging (0.85-1.05s). */
 export const SET_PIECE_WHISTLE_SEC = { corner_kick: 0.85, direct_free_kick: 0.95, penalty_kick: 1.05 } as const;
 export const SET_PIECE_WHISTLE_MIN_SEC = 0.85;
@@ -877,6 +899,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     whistlePauseTimer: 0,
     openPlayShot: null,
     kickoffPending: null,
+    kickoffCalmTimer: 0,
+    sceneCut: null,
     longKickDuel: null,
     whistlePauseStreak: 0,
     liveLooseStallTimer: 0,
@@ -1020,6 +1044,23 @@ export const KICKOFF_SHAPE_BASE_DEPTH = 0.09;
 export const KICKOFF_SHAPE_DEPTH_SCALE = 0.78;
 /** Extra clearance the defending side keeps outside the centre circle. */
 export const KICKOFF_RING_MARGIN = 0.012;
+/** v12.48 first pass of a kick-off: a firm tap back to a team-mate, not a driven pass. */
+export const KICKOFF_FIRST_PASS_SPEED = 0.14;
+/** v12.48 after the first pass no highlight cue may take the ball over for this long ... */
+export const KICKOFF_CALM_SEC = 2.0;
+/** ... and nothing at all for the first part of it (a cue already late may cut the rest short). */
+export const KICKOFF_HARD_CALM_SEC = 1.4;
+/** v12.48 a due highlight is late from this many match minutes before its minute ... */
+export const DIRECTOR_CUE_OVERDUE_MINUTES = 0.4;
+/** ... and while one is held back (a restart / a booking / the kick-off) the clock runs at this share. */
+export const DIRECTOR_HELD_CLOCK_SHARE = 0.3;
+/** The held-back clock is never slowed past this many match minutes after the cue's minute. */
+export const DIRECTOR_HELD_CLOCK_MAX_LATE_MINUTES = 0.5;
+/** v12.48 everybody reacts to the kick-off on his own beat, then builds up to full pace. */
+export const KICKOFF_STARTUP_REACT_MIN_SEC = 0.06;
+export const KICKOFF_STARTUP_REACT_MAX_SEC = 0.42;
+/** v12.48 broadcast cut between the goal celebration and the kick-off (no visible teleport). */
+export const GOAL_KICKOFF_CUT_SEC = 0.9;
 
 function pickKickoffTrio(agents: PlayerAgentState[], coords: SimVec2[], isHome: boolean) {
   // Taker: the most advanced central outfielder; receivers: the two nearest team-mates behind him
@@ -1231,10 +1272,49 @@ function stepKickoffPending(state: PitchSimState, dt: number): boolean {
     targetIdx: receiver.slotIndex,
     passerIsHome: kp.teamIsHome,
     passerIdx: kp.takerIdx,
-    speedOverride: 0.34,
+    speedOverride: KICKOFF_FIRST_PASS_SPEED,
   });
   state.carrierDecisionDelay = 0.42;
+  state.kickoffCalmTimer = KICKOFF_CALM_SEC;
+  armKickoffStartup(state);
   return false;
+}
+
+/**
+ * v12.48 nobody bursts from a standstill to a sprint the instant the ball is played: each player
+ * reacts on his own beat (a deterministic spread, no sim RNG) and then builds up to full pace.
+ */
+function armKickoffStartup(state: PitchSimState): void {
+  for (const side of [state.homeAgents, state.awayAgents]) {
+    const sideSalt = side === state.homeAgents ? 0.23 : 0.71;
+    for (const a of side) {
+      const beat = (a.slotIndex * 0.618034 + sideSalt + state.stats.kickoffsStaged * 0.29) % 1;
+      a.startupPaceTimer =
+        KICKOFF_STARTUP_RAMP_SEC + lerp(KICKOFF_STARTUP_REACT_MIN_SEC, KICKOFF_STARTUP_REACT_MAX_SEC, beat);
+    }
+  }
+}
+
+/**
+ * v12.48 goal -> kick-off as a broadcast cut: the picture fades out after the celebration, both sides
+ * are back in their halves when it fades in. Returns true while the cut owns the tick.
+ */
+function stepGoalKickoffCut(state: PitchSimState, dt: number): boolean {
+  const cut = state.sceneCut;
+  if (!cut) return false;
+  cut.timer += dt;
+  if (!cut.staged && cut.timer >= cut.duration * 0.5) {
+    cut.staged = true;
+    stageKickoffFormation(state, cut.kickoffIsHome);
+    state.tacticalLabel = '후방 빌드업';
+    state.tacticalLabelTeamIsHome = cut.kickoffIsHome;
+  }
+  if (cut.timer >= cut.duration) {
+    if (!cut.staged) stageKickoffFormation(state, cut.kickoffIsHome);
+    state.sceneCut = null;
+    return false;
+  }
+  return true;
 }
 
 /**
@@ -2249,6 +2329,19 @@ function isDirectorRelevantEvent(state: PitchSimState, key: string, ev: MatchEve
   );
 }
 
+/**
+ * v12.48 a highlight that should already be running (its minute is close) but is held back. `maxLate`
+ * bounds how late it may be and still count (the held-back clock is slowed only inside that window).
+ */
+function isDirectorCueOverdue(state: PitchSimState, maxLate = Infinity): boolean {
+  return state.scheduledEvents.some(
+    ({ key, event }) =>
+      isDirectorRelevantEvent(state, key, event) &&
+      state.matchMinuteFloat >= event.minute - DIRECTOR_CUE_OVERDUE_MINUTES &&
+      state.matchMinuteFloat < event.minute + maxLate,
+  );
+}
+
 /** A highlight is due within ~0.7 match minutes: restarts are taken quickly so it starts on time. */
 function isDirectorCueImminent(state: PitchSimState): boolean {
   return state.scheduledEvents.some(
@@ -2609,6 +2702,16 @@ export function resolveSetPieceSetupSec(pattern: HighlightPatternId): number {
     : pattern === 'penalty_kick'
       ? SET_PIECE_SETUP_SEC.penalty_kick
       : SET_PIECE_SETUP_SEC.direct_free_kick;
+}
+
+/**
+ * v12.48 render-only fade (0..1) of the goal -> kick-off broadcast cut: dark on the cut itself (the
+ * frame where both sides are put back in their halves), clear at both ends.
+ */
+export function resolveSceneCutAlpha(cut: PitchSimState['sceneCut']): number {
+  if (!cut || cut.duration <= 0) return 0;
+  const t = clamp(cut.timer / cut.duration, 0, 1);
+  return clamp((1 - Math.abs(2 * t - 1)) * 1.7, 0, 1);
 }
 
 /**
@@ -3076,11 +3179,14 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     applyContactLunge(fouler, ball.x, ball.y, BLOCK_LUNGE_SPEED, dt);
   }
 
-  if (
-    commit &&
-    actorHasBall &&
-    Math.hypot(fouler.x - ball.x, fouler.y - ball.y) <= DIRECTOR_BALL_CONTACT_RADIUS
-  ) {
+  // v12.48 after the advantage beat the defender goes through the man (no whistle for thin air)
+  const forceChallenge = dirCue.stageTimer >= earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC;
+  if (forceChallenge) {
+    applyContactLunge(fouler, actor.x, actor.y, BLOCK_LUNGE_SPEED, dt);
+  }
+  // the challenge has to reach the man himself (a toe on a ball he knocked two strides ahead is no foul)
+  const contact = Math.hypot(fouler.x - actor.x, fouler.y - actor.y) <= EARN_FOUL_CONTACT_RADIUS;
+  if ((commit && actorHasBall && contact) || (forceChallenge && contact)) {
     // Foul: dead ball where it happened (penalty in the box / free kick on the mark)
     if (dirCue.pattern === 'direct_free_kick') {
       const fkSpot = resolveDirectFreeKickSpot(isH, actor.x, actor.y);
@@ -3101,8 +3207,8 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     return;
   }
 
-  if (dirCue.stageTimer >= earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC) {
-    // Referee had already blown for an earlier offence (rare: only after advantage ran out)
+  if (dirCue.stageTimer >= earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC + EARN_FOUL_FORCE_SEC) {
+    // Referee had already blown for an earlier offence (rare: the challenge never got there)
     beginEarnWhistle(state, dirCue, false);
   }
 }
@@ -3180,6 +3286,7 @@ function findBookedSlot(agents: PlayerAgentState[], playerId: string | undefined
  * -> free kick for the fouled side. The match record is never changed, only shown.
  */
 function tryBeginCardFoul(state: PitchSimState): void {
+  state.cardFoulHunter = null;
   if (state.director || state.restart || state.cardFoul || state.whistlePauseTimer > 0) return;
   const due = state.scheduledEvents.find(
     ({ key, event }) =>
@@ -3187,7 +3294,7 @@ function tryBeginCardFoul(state: PitchSimState): void {
       !state.handledEventKeys.has(key) &&
       event.minute >= state.startMinute &&
       event.minute <= state.endMinute &&
-      state.matchMinuteFloat >= event.minute - 0.25,
+      state.matchMinuteFloat >= event.minute - CARD_FOUL_LOOK_AHEAD_MINUTES,
   );
   if (!due) return;
   const isHome = due.event.teamId === state.homeTeamId;
@@ -3201,13 +3308,34 @@ function tryBeginCardFoul(state: PitchSimState): void {
     return;
   }
   const ball = state.ball;
-  const overdue = state.matchMinuteFloat >= due.event.minute + CARD_FOUL_MAX_WAIT_MINUTES;
-  const oppHasBall = ball.ownerTeamIsHome === !isHome && ball.ownerIdx !== null && ball.ownerIdx !== 0;
-  if (!overdue) {
-    if (!oppHasBall || state.activeSkillMove || state.activeDuel) return;
-    if (Math.hypot(agents[idx].x - ball.x, agents[idx].y - ball.y) > CARD_FOUL_START_RANGE) return;
+  const deadline = Math.min(
+    due.event.minute + CARD_FOUL_MAX_WAIT_MINUTES,
+    Math.max(due.event.minute, state.endMinute - CARD_FOUL_HALF_END_MARGIN_MINUTES),
+  );
+  const overdue = state.matchMinuteFloat >= deadline;
+  if (overdue) {
+    // v12.48 no man on the ball came near him in time: the booking (an offence off camera, dissent)
+    // is reported by the ribbon alone - never a whistle for a "foul" on somebody 30 m away
+    state.handledEventKeys.add(due.key);
+    showBroadcastBanner(state, 'yellow_card', isHome, { subtitle: playerName, whistle: false });
+    state.stats.cardRibbonOnly = (state.stats.cardRibbonOnly ?? 0) + 1;
+    return;
   }
+  // v12.48 until then he is his side's eager presser (the man who ends up in the book goes in hard)
+  state.cardFoulHunter = { isHome, idx };
+  const oppHasBall = ball.ownerTeamIsHome === !isHome && ball.ownerIdx !== null && ball.ownerIdx !== 0;
+  // v12.48 he is already shoulder to shoulder with their man on the ball: that duel is the booking
+  const duel = state.activeDuel;
+  const hisDuel =
+    !!duel && !duel.contested && duel.carrierIsHome === !isHome && duel.defenderIdx === idx && oppHasBall;
+  if (!oppHasBall || state.activeSkillMove || (duel && !hisDuel) || isKickoffHoldActive(state)) return;
+  const victimIdx = ball.ownerIdx as number;
+  const carrierAgent = (isHome ? state.awayAgents : state.homeAgents)[victimIdx];
+  if (!carrierAgent) return;
+  if (Math.hypot(agents[idx].x - carrierAgent.x, agents[idx].y - carrierAgent.y) > CARD_FOUL_START_RANGE) return;
+  if (hisDuel) state.activeDuel = null;
   state.handledEventKeys.add(due.key);
+  state.cardFoulHunter = null;
   state.cardFoul = {
     key: due.key,
     isHome,
@@ -3219,6 +3347,7 @@ function tryBeginCardFoul(state: PitchSimState): void {
     carded: false,
     fouledIdx: -1,
     playerName,
+    victimIdx,
   };
 }
 
@@ -3235,36 +3364,32 @@ function stepCardFoulCut(state: PitchSimState, dt: number): void {
   const agents = cf.isHome ? state.homeAgents : state.awayAgents;
   const opps = cf.isHome ? state.awayAgents : state.homeAgents;
   const fouler = agents[cf.idx];
-  const ball = state.ball;
   cf.timer += dt;
-  // The man he fouls: the opponent on the ball, else the opponent nearest to him
-  let victim: PlayerAgentState | null =
-    ball.ownerTeamIsHome === !cf.isHome && ball.ownerIdx !== null && ball.ownerIdx !== 0
-      ? opps[ball.ownerIdx]
-      : null;
-  if (!victim) {
-    let best = 9;
-    for (let i = 1; i < opps.length; i += 1) {
-      const d = Math.hypot(opps[i].x - fouler.x, opps[i].y - fouler.y);
-      if (d < best) {
-        best = d;
-        victim = opps[i];
-      }
-    }
-  }
+  // v12.48 the man he goes in on is the one who had the ball when the cut started (a late challenge
+  // on a man who has just released it is still a foul); nobody else, never a man far away
+  const victim: PlayerAgentState | null =
+    cf.victimIdx !== undefined && cf.victimIdx > 0 ? (opps[cf.victimIdx] ?? null) : null;
   if (!victim) {
     state.cardFoul = null;
     return;
   }
   const gap = Math.hypot(victim.x - fouler.x, victim.y - fouler.y);
-  if (gap > 0.03 && cf.timer < cf.duration) {
-    applyContactLunge(fouler, victim.x, victim.y, BLOCK_LUNGE_SPEED * 0.7, dt);
-    if (gap < 0.07 && fouler.spriteAction !== 'slide_tackle') {
+  if (gap > FOUL_CONTACT_GAP) {
+    if (cf.timer >= CARD_FOUL_CUT_MAX_SEC || gap > CARD_FOUL_START_RANGE * 1.6) {
+      // He never got to him: no whistle. The booking waits for its next real chance (or the ribbon).
+      state.handledEventKeys.delete(cf.key);
+      state.cardFoul = null;
+      state.stats.cardCutsCalledOff = (state.stats.cardCutsCalledOff ?? 0) + 1;
+      return;
+    }
+    // He closes in at his own top pace (a hard, late run in - not a glide)
+    applyContactLunge(fouler, victim.x, victim.y, fouler.profile.baseMaxSpeed * 1.18, dt);
+    if (gap < 0.045 && fouler.spriteAction !== 'slide_tackle') {
       setAgentPose(fouler, 'slide_tackle', 0.5, 'duel_spark');
     }
     return;
   }
-  // Contact (or the cut ran out next to him): whistle
+  // Real contact: whistle
   cf.whistled = true;
   cf.timer = 0;
   cf.fouledIdx = victim.slotIndex;
@@ -3274,18 +3399,22 @@ function stepCardFoulCut(state: PitchSimState, dt: number): void {
   victim.vx = (kx / kd) * 0.06;
   victim.vy = (ky / kd) * 0.06;
   // v12.47 the booking foul is a late challenge that takes the man down (crimson ring on the spot)
+  // v12.48 one that came in sliding is the sliding foul from behind
+  const cardFoulStyle: PitchFoulStyle = fouler.spriteAction === 'slide_tackle' ? 'slide' : 'tackle';
   applyFoulContactMotions(state, {
     fouler,
     victim,
     victimIsHome: !cf.isHome,
-    style: 'tackle',
+    style: cardFoulStyle,
     spotX: (victim.x + fouler.x) * 0.5,
     spotY: (victim.y + fouler.y) * 0.5,
   });
   state.activeDuel = null;
   state.activeSkillMove = null;
   // v12.47 the foul ribbon names the fouled player, the card ribbon (next) the booked one
-  showBroadcastBanner(state, 'foul', !cf.isHome, { subtitle: victim.profile.name });
+  showBroadcastBanner(state, 'foul', !cf.isHome, {
+    subtitle: `${victim.profile.name} · ${FOUL_STYLE_LABELS[cardFoulStyle]}`,
+  });
 }
 
 /** After the whistle: the card comes out, is held up, then the fouled side takes the free kick. */
@@ -3695,11 +3824,48 @@ function startDirectorVarReview(state: PitchSimState, dirCue: DirectorCueState):
   state.stats.offsideVarReviews = (state.stats.offsideVarReviews ?? 0) + 1;
 }
 
+/**
+ * v12.48 hands a highlight back to live play without spending its event: the ball is dead beyond a
+ * line (the referee's normal throw-in / corner / goal kick follows) or the cue overran. The match
+ * event stays scheduled, so the highlight re-stages from the restart (never a ball nobody can reach).
+ */
+function releaseDirectorCueForRestart(state: PitchSimState, dirCue: DirectorCueState): void {
+  const releases = state.directorCueReleases ?? (state.directorCueReleases = {});
+  releases[dirCue.key] = (releases[dirCue.key] ?? 0) + 1;
+  state.handledEventKeys.delete(dirCue.key);
+  state.director = null;
+  state.localPaceMult = 1.0;
+  state.goalRipple = null;
+  state.activeDuel = null;
+  state.activeSkillMove = null;
+  state.carrierHoldTimer = 0;
+  state.stats.directorDeadBallReleases = (state.stats.directorDeadBallReleases ?? 0) + 1;
+}
+
 function stepDirectorCue(state: PitchSimState, dt: number) {
   const dirCue = state.director;
   if (!dirCue) return;
 
   dirCue.stageTimer += dt;
+  if (dirCue.stage === 'approach' || dirCue.stage === 'execute_route') {
+    const b = state.ball;
+    const canRelease = (state.directorCueReleases?.[dirCue.key] ?? 0) < DIRECTOR_MAX_RELEASES_PER_CUE;
+    const deadBeyondLine =
+      b.ownerIdx === null &&
+      b.z <= LOOSE_BALL_COLLECT_MAX_Z &&
+      (b.flightType === 'loose' || b.flightProgress >= 1) &&
+      isBallOutOfPlay(b);
+    dirCue.deadBallTimer = deadBeyondLine ? (dirCue.deadBallTimer ?? 0) + dt : 0;
+    dirCue.liveStageTimer = (dirCue.liveStageTimer ?? 0) + dt;
+    if (
+      canRelease &&
+      ((dirCue.deadBallTimer ?? 0) >= DIRECTOR_DEAD_BALL_RELEASE_SEC ||
+        dirCue.liveStageTimer >= DIRECTOR_LIVE_STAGE_HARD_CAP_SEC)
+    ) {
+      releaseDirectorCueForRestart(state, dirCue);
+      return;
+    }
+  }
   // v12.37 execute_route watchdog: time spent in the current sub-step (reset whenever it changes)
   if (dirCue.stage === 'execute_route') {
     const stepKey = `${dirCue.routeSubStep}|${dirCue.soloPhase ?? ''}|${dirCue.forcedFinish ? 'f' : ''}`;
@@ -5612,8 +5778,10 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
 
       if (wasGoal) {
         // v12.37: a real kick-off after every goal (22 players back in their halves, first pass)
+        // v12.48 reached through a short broadcast cut instead of a visible teleport
         const restartHome = !isH;
-        stageKickoffFormation(state, restartHome);
+        state.sceneCut = { timer: 0, duration: GOAL_KICKOFF_CUT_SEC, kickoffIsHome: restartHome, staged: false };
+        state.possessionIsHome = restartHome;
         state.tacticalLabel = '후방 빌드업';
         state.tacticalLabelTeamIsHome = restartHome;
       } else {
@@ -6173,14 +6341,35 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
   if (duel.timer < duel.duration) return;
 
   // v12.33 open-play foul: a rough tackle outside the box is whistled -> free kick on the spot
+  // v12.48 decided by how the challenge went in (beaten and dragging back / through the man from
+  // behind), not by a flat dice roll after every clash
+  const fromBehind = duel.fromBehind ?? 0;
+  const duelDepth = getAttackDepth(duel.carrierIsHome, carrier.x);
   if (
     state.freeKickCooldown <= 0 &&
     carrier.slotIndex !== 0 &&
     !isInsideOwnPenaltyArea(!duel.carrierIsHome, carrier.x, carrier.y) &&
     !isDirectorCueImminent(state) &&
-    nextSimRng(state) < resolveOpenPlayFoulChance(defender) &&
+    nextSimRng(state) <
+      resolveDuelFoulChance({
+        def: defender.profile.attrs.def,
+        staminaPct: defender.staminaPct,
+        defenderBeaten: duel.carrierWins,
+        fromBehind,
+        carrierPace: duel.carrierPace ?? 0,
+        breakingForward: duelDepth >= 0.45 && duelDepth < DUEL_FOUL_NEAR_BOX_DEPTH,
+        nearOwnBox: duelDepth >= DUEL_FOUL_NEAR_BOX_DEPTH,
+      }) &&
     beginOpenPlayFreeKick(state, duel.carrierIsHome, carrier.slotIndex, defender.slotIndex, {
-      foulStyle: resolveFoulStyle(state, defender, true),
+      // beaten -> he holds / shoves the man going past him; won it through the man from behind ->
+      // the late tackle (a slide when he went to ground)
+      foulStyle: duel.carrierWins
+        ? fromBehind >= 0.55
+          ? 'shove'
+          : 'hold'
+        : fromBehind >= 0.55 && defender.profile.attrs.def < 72
+          ? 'slide'
+          : 'tackle',
     })
   ) {
     // Drawing the foul is the carrier's duel: his side keeps the ball with a free kick
@@ -6539,6 +6728,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     }
   }
   state.whistlePauseStreak = 0;
+  if (stepGoalKickoffCut(state, dt)) return;
   if (state.homeSkillTeamCooldown > 0) {
     state.homeSkillTeamCooldown = Math.max(0, state.homeSkillTeamCooldown - effDt);
   }
@@ -6570,9 +6760,13 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   state.runIndicators = [];
 
   // Advance match minute clock (gently paused while a Director highlight finishes right on its minute)
+  // v12.48 ... and slowed while a due highlight is still held back by a restart / a booking / the
+  // kick-off, so that it is still shown on its own minute
   const clockRate = state.director
     ? 0.08 / SIM_SECONDS_PER_MATCH_MINUTE
-    : 1 / SIM_SECONDS_PER_MATCH_MINUTE;
+    : isDirectorCueOverdue(state, DIRECTOR_HELD_CLOCK_MAX_LATE_MINUTES)
+      ? DIRECTOR_HELD_CLOCK_SHARE / SIM_SECONDS_PER_MATCH_MINUTE
+      : 1 / SIM_SECONDS_PER_MATCH_MINUTE;
   state.matchMinuteFloat = Math.min(
     state.endMinute,
     state.matchMinuteFloat + dt * clockRate,
@@ -6614,7 +6808,22 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
 
   // Trigger upcoming matchEngine highlight smoothly ~1.25 minutes ahead
   // (an open-play restart in progress is finished first: Director and restarts never overlap)
-  if (!state.director && !state.restart && !state.cardFoul && !state.varReview) {
+  if ((state.kickoffCalmTimer ?? 0) > 0) {
+    state.kickoffCalmTimer = Math.max(0, (state.kickoffCalmTimer ?? 0) - effDt);
+  }
+  // v12.48 the kick-off is played first; only a highlight that is already late may end the calm early
+  const calmLeft = state.kickoffCalmTimer ?? 0;
+  const kickoffCalm =
+    calmLeft > 0 && (KICKOFF_CALM_SEC - calmLeft < KICKOFF_HARD_CALM_SEC || !isDirectorCueOverdue(state));
+  if (
+    !state.director &&
+    !state.restart &&
+    !state.cardFoul &&
+    !state.varReview &&
+    !state.kickoffPending &&
+    !state.sceneCut &&
+    !kickoffCalm
+  ) {
     const upcoming = state.scheduledEvents.find(
       ({ key, event }) =>
         isDirectorRelevantEvent(state, key, event) &&
@@ -6930,6 +7139,14 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
       if (nextSimRng(state) < duelProbPerSec * effDt) {
         const carrierWins = nextSimRng(state) >= defWinProb;
         const duelDuration = 0.22 + nextSimRng(state) * 0.16; // 0.22..0.38s
+        // v12.48 where the challenge comes from, measured on the carrier's running line
+        const carrierPace = Math.hypot(carrier.vx, carrier.vy);
+        const runX = carrierPace > 0.02 ? carrier.vx / carrierPace : carrierIsHome ? 1 : -1;
+        const runY = carrierPace > 0.02 ? carrier.vy / carrierPace : 0;
+        const relX = closestDef.x - carrier.x;
+        const relY = closestDef.y - carrier.y;
+        const relD = Math.max(1e-5, Math.hypot(relX, relY));
+        const along = (relX * runX + relY * runY) / relD;
         state.activeDuel = {
           carrierIsHome,
           carrierIdx: carrier.slotIndex,
@@ -6938,6 +7155,8 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
           duration: duelDuration,
           carrierWins,
           sparkCooldown: 0,
+          fromBehind: clamp(-along * 1.25 + 0.15, 0, 1),
+          carrierPace,
         };
         state.stats.physicalDuels += 1;
         state.laPausaActive = false;

@@ -156,6 +156,10 @@ export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdF
       return localFrame >= 2 && localFrame <= 5 ? 'shout' : 'determined';
     case 'foul_late_challenge':
       return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
+    // v12.48 the grab / the shove: a grimace in the effort, then the innocent hands
+    case 'foul_shirt_pull':
+    case 'foul_shove':
+      return localFrame >= 2 && localFrame <= 5 ? 'shout' : 'determined';
     // v12.47 keeper distribution: calm scan, a shout on the release
     case 'gk_hold_scan':
     case 'gk_drop_to_feet':
@@ -4805,6 +4809,25 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [6, K({ y: 20, p: 10, bob: -2.4, R: [50, 60, 10], L: [-10, 110, 12], aR: [40, 60, 60], aL: [-20, 50, 52] })],
     [7, K({ y: 60, hy: 80, p: 6, bob: -1.0, R: [20, 40, 14], L: [-10, 50, 14], aR: [150, 40, 52], aL: [146, 42, 52] })],
   ], false);
+  // --- v12.48 fouls by type -------------------------------------------------
+  // shirt pull: the arm shoots out and grabs the shirt, he leans back on his heels dragging the man,
+  // lets go and puts both hands up
+  const foulShirtPull = sdFramesFromKeys(8, [
+    [0, K({ y: 20, p: 12, bob: 0.6, R: [34, 40, 6], L: [-28, 44, 6], aR: [-24, 66, 20], aL: [30, 66, 20] })],
+    [2, K({ y: 22, p: 6, R: [12, 30, 8], L: [-12, 34, 8], aR: [98, 6, 16], aL: [22, 44, 32], hl: [-1, 0] })],
+    [4, K({ y: 22, p: -16, bob: -0.6, R: [-24, 26, 12], L: [36, 30, 12], aR: [92, 14, 14], aL: [44, 54, 42] })],
+    [5, K({ y: 22, p: -18, bob: -0.8, R: [-28, 28, 12], L: [40, 32, 12], aR: [88, 20, 14], aL: [48, 56, 44] })],
+    [6, K({ y: 26, p: -6, bob: -0.3, R: [-12, 30, 10], L: [22, 34, 10], aR: [60, 44, 22], aL: [30, 52, 40] })],
+    [7, K({ y: 40, hy: 60, p: 2, R: [10, 30, 10], L: [-8, 30, 10], aR: [140, 40, 48], aL: [136, 42, 48] })],
+  ], false);
+  // shove: both arms cocked, a two-handed push square in the man's back, then the hands go up
+  const foulShove = sdFramesFromKeys(8, [
+    [0, K({ y: 18, p: 14, bob: 0.6, R: [38, 40, 6], L: [-30, 46, 6], aR: [-26, 70, 20], aL: [32, 70, 20] })],
+    [2, K({ y: 18, p: 18, R: [36, 30, 6], L: [-30, 44, 6], aR: [64, 80, 14], aL: [64, 80, 14] })],
+    [3, K({ y: 18, p: 26, R: [8, 24, 6], L: [-36, 30, 6], aR: [98, 4, 10], aL: [98, 4, 10], hl: [-1, 0] })],
+    [5, K({ y: 20, p: 10, R: [-10, 30, 8], L: [22, 30, 8], aR: [72, 30, 16], aL: [72, 30, 16] })],
+    [7, K({ y: 40, hy: 60, p: 2, R: [10, 30, 10], L: [-8, 30, 10], aR: [140, 40, 48], aL: [136, 42, 48] })],
+  ], false);
   // --- v12.47 keeper ball in hands ---------------------------------------------
   // hold & scan: ball cradled at the chest, the head sweeps the field, one arm points out a runner
   const gkHoldScan = sdFramesFromKeys(8, [
@@ -4963,6 +4986,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     foul_trip_fall: foulTripFall,
     foul_stumble_hold: foulStumbleHold,
     foul_late_challenge: foulLateChallenge,
+    foul_shirt_pull: foulShirtPull,
+    foul_shove: foulShove,
     gk_hold_scan: gkHoldScan,
     gk_overarm_throw: gkOverarmThrow,
     gk_side_volley_drop: gkSideVolleyDrop,

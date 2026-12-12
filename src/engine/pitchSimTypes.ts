@@ -287,6 +287,9 @@ export const PITCH_SPRITE_ACTIONS = [
   'foul_trip_fall',
   'foul_stumble_hold',
   'foul_late_challenge',
+  // v12.48 fouls by type: the shirt pull / the two-handed shove in the back
+  'foul_shirt_pull',
+  'foul_shove',
   // v12.47 keeper ball in hands and distribution
   'gk_hold_scan',
   'gk_overarm_throw',
@@ -601,6 +604,10 @@ export interface ActivePhysicalDuelState {
   duration: number; // 0.22..0.38s (tackle duel) / 0.36..0.50s (v12.33 contested 50:50)
   carrierWins: boolean;
   sparkCooldown: number;
+  /** v12.48 0..1 how much the defender came in from behind the carrier's running line */
+  fromBehind?: number;
+  /** v12.48 carrier pace (pitch units / s) when the duel started */
+  carrierPace?: number;
   /** v12.33 50:50 at an arriving pass: the ball is loose between the two bodies. */
   contested?: boolean;
   /** v12.33 contested ball in the air (header duel instead of a shoulder duel). */
@@ -677,7 +684,12 @@ export interface PitchFoulSpotHighlight {
 }
 
 /** v12.47 a tackle from the side / behind (trip) or a push / hold in a contest (stagger). */
-export type PitchFoulStyle = 'tackle' | 'push';
+/**
+ * v12.37 / v12.48 how the foul was committed (one picture each):
+ * tackle - late lunge, the man is tripped; push - shoulder barge, he staggers; hold - shirt pull as he
+ * goes past; shove - two hands in his back, he goes down; slide - sliding in from behind.
+ */
+export type PitchFoulStyle = 'tackle' | 'push' | 'hold' | 'shove' | 'slide';
 
 /** v12.47 near-post flick-on of a corner / long throw. */
 export interface PitchSetPieceFlick {
@@ -769,6 +781,8 @@ export interface PlayerAgentState {
   timedRunRestUntil?: number;
   wrongFootedTimer: number;
   wrongFootedSign: -1 | 1;
+  /** v12.48 seconds left of the kick-off start-up (reaction beat + pace ramp, no 0-to-sprint burst) */
+  startupPaceTimer?: number;
   dribbleTouchPhase: number;
   /** v12.34 distance-driven gait phase in cycles (see advanceLocomotionAnimPhase). */
   animPhase: number;
@@ -1064,6 +1078,10 @@ export interface DirectorCueState {
   failsafeCount?: number;
   /** v12.37 the route was abandoned for the plain failsafe finish (win the ball, carry, strike) */
   forcedFinish?: boolean;
+  /** v12.48 seconds the ball has rested loose beyond a line during approach / route (dead-ball release) */
+  deadBallTimer?: number;
+  /** v12.48 seconds spent in approach + route together (hard cap) */
+  liveStageTimer?: number;
 }
 
 /** v12.37 goal kick: short build-up from the back, or a long kick onto the target man. */
@@ -1332,6 +1350,8 @@ export interface PitchSimState {
   director: DirectorCueState | null;
   scheduledEvents: { key: string; event: MatchEvent }[];
   handledEventKeys: Set<string>;
+  /** v12.48 times each highlight cue was handed back for a real restart */
+  directorCueReleases?: Record<string, number>;
   revealedEventKeys: Set<string>;
   passArc: PassArcVisual | null;
   /** v12.33 increments on every struck shot (renderer spawns the impact burst once per strike). */
@@ -1406,6 +1426,10 @@ export interface PitchSimState {
   } | null;
   /** v12.37 kick-off staging in progress (null = live play) */
   kickoffPending: PitchKickoffPending | null;
+  /** v12.48 seconds after the kick-off pass in which no highlight cue may take the ball over */
+  kickoffCalmTimer?: number;
+  /** v12.48 broadcast cut after a goal (fade out, players back in their halves, fade in) */
+  sceneCut?: { timer: number; duration: number; kickoffIsHome: boolean; staged: boolean } | null;
   /** v12.37 long goal kick in flight / header duel under it */
   longKickDuel: PitchLongKickDuel | null;
   /** v12.37 seconds the whistle beat has frozen play without a live tick in between */
@@ -1416,6 +1440,8 @@ export interface PitchSimState {
   antiStallWake: PitchAntiStallWake | null;
   /** v12.37 last open-play shot result (render callout + telemetry) */
   lastOpenPlayShotResult: PitchOpenPlayShotResult | null;
+  /** v12.48 the player a due booking belongs to: he is the eager presser until the foul happens */
+  cardFoulHunter?: { isHome: boolean; idx: number } | null;
   /** v12.35 a card foul cut in progress (fouler closes in on the carrier, then the whistle) */
   cardFoul: {
     key: string;
@@ -1431,6 +1457,8 @@ export interface PitchSimState {
     fouledIdx: number;
     /** Booked player's record name for the ribbon. */
     playerName: string;
+    /** v12.48 the opponent he goes in on (the man on the ball when the cut started) */
+    victimIdx?: number;
   } | null;
   /** v12.42 offside picture of the last pass in play (cleared on the next touch / dead ball). */
   passOffsideSnapshot?: PitchOffsideSnapshot | null;
@@ -1586,6 +1614,12 @@ export interface PitchSimState {
     openPlayShotWoodwork: number;
     antiStallWakes: number;
     directorFailsafes: number;
+    /** v12.48 highlights handed back for a real restart (ball dead beyond a line / cue overran) */
+    directorDeadBallReleases?: number;
+    /** v12.48 bookings reported by the ribbon alone (no man on the ball came near the booked player) */
+    cardRibbonOnly?: number;
+    /** v12.48 booking cuts called off because the challenge never reached the man (no whistle) */
+    cardCutsCalledOff?: number;
     restartFailsafes: number;
     clearDangerClearances: number;
     zeroAngleShotVetoes: number;

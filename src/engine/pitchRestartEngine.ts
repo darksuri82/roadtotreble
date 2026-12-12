@@ -30,6 +30,7 @@ import {
   applyFoulContactMotions,
   atkX,
   BROADCAST_BANNER_SECONDS,
+  FOUL_STYLE_LABELS,
   clamp,
   getAttackDepth,
   launchBallFlight,
@@ -782,6 +783,47 @@ export function resolveOpenPlayFoulChance(
 }
 
 /**
+ * v12.48 a shoulder-to-shoulder duel ends in a foul for a reason, not a dice roll:
+ * - the defender who has been beaten drags / trips the man breaking away from him (tactical foul), more
+ *   so when the carrier is running onto open space at pace, when he is tired or a weaker defender;
+ * - the defender who wins the ball has fouled only when he went through the man from behind / the side.
+ * A clean front-on tackle is (almost) never whistled.
+ */
+/** v12.48 share of the beaten defender's tactical foul left around his own box (~25 m out). */
+export const DUEL_FOUL_NEAR_BOX_SHARE = 0.5;
+/** v12.48 attack depth from which a duel counts as around the defender's own box. */
+export const DUEL_FOUL_NEAR_BOX_DEPTH = 0.76;
+
+export function resolveDuelFoulChance(params: {
+  def: number;
+  staminaPct: number;
+  /** the carrier won the duel (the defender is beaten) */
+  defenderBeaten: boolean;
+  /** 0..1 how much the defender came from behind the carrier's running line */
+  fromBehind: number;
+  /** carrier pace in pitch units / s at the start of the duel */
+  carrierPace: number;
+  /** the carrier breaks through midfield into the opponents' half (a counter worth stopping) */
+  breakingForward: boolean;
+  /** the duel is around the defender's own box: a free kick there costs, so he stays on his feet */
+  nearOwnBox?: boolean;
+}): number {
+  const tired = resolveFatigueLoad(params.staminaPct);
+  const weakDef = clamp((70 - params.def) * 0.004, -0.06, 0.12);
+  const behind = clamp(params.fromBehind, 0, 1);
+  if (params.defenderBeaten) {
+    const pace = clamp((params.carrierPace - 0.06) * 1.6, 0, 0.1);
+    const chance = clamp(
+      0.05 + (params.breakingForward ? 0.08 : 0) + behind * 0.1 + pace + weakDef + tired * 0.25,
+      0.03,
+      0.3,
+    );
+    return params.nearOwnBox ? chance * DUEL_FOUL_NEAR_BOX_SHARE : chance;
+  }
+  return clamp(0.012 + behind * 0.3 + weakDef * 0.6 + tired * 0.22, 0.005, 0.36);
+}
+
+/**
  * v12.33: inside the fouling side's own penalty area (no open-play penalties: those are Director-only).
  * Home defends x = 0, away defends x = 1.
  */
@@ -841,7 +883,14 @@ function isActorOfRestart(r: PitchRestartState, isHome: boolean, idx: number): b
       (idx > 0 && r.cornerOutletIdx === idx)
     );
   }
-  return r.takerIdx === idx || r.offerIdxs.includes(idx);
+  // v12.48 the free-kick lay-off man and the screens are stepped by the restart routine too
+  return (
+    r.takerIdx === idx ||
+    r.offerIdxs.includes(idx) ||
+    (r.kind === 'free_kick' && r.fkLayoffIdx === idx && r.fkLayoffSpot !== undefined) ||
+    (r.kind === 'free_kick' && (r.fkScreenIdxs?.includes(idx) ?? false)) ||
+    (r.kind === 'corner_kick' && (r.cornerScreenIdxs?.includes(idx) ?? false))
+  );
 }
 
 function teamOf(state: PitchSimState, isHome: boolean): PlayerAgentState[] {
@@ -2029,7 +2078,7 @@ export function beginOpenPlayFreeKick(
   // v12.47 the ribbon names the foul and the fouled player ("파울 · 이름"), on the fouled side's colour,
   // held and whistled for as long as the free-kick ribbon it replaces
   showBroadcastBanner(state, 'foul', fouledIsHome, {
-    subtitle: fouled.profile.name,
+    subtitle: `${fouled.profile.name} · ${FOUL_STYLE_LABELS[opts.foulStyle ?? 'tackle']}`,
     ttl: BROADCAST_BANNER_SECONDS.free_kick,
     beat: WHISTLE_BEAT_SECONDS.free_kick,
   });

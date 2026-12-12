@@ -21,7 +21,11 @@ import {
   MANAGER_TRAIT_LIST,
 } from '../data/managerTraits';
 import { mergePlayerStatsMaps } from '../engine/analyticsEngine';
-import { getPlayerAttributes } from '../engine/attributeEngine';
+import {
+  computePositionWeightedAttributeOvr,
+  getPlayerAttributes,
+  rebaseAttributesToOvr,
+} from '../engine/attributeEngine';
 import {
   applyAwakeningToPlayer,
   dropForeignAwakeningFromUserPlayer,
@@ -801,6 +805,55 @@ function growthLogCovers(
   return patch.every((e) => ids.has(e.id));
 }
 
+const FIELD_GROWTH_ATTR_KEYS = ['sho', 'pas', 'cro', 'dri', 'aer', 'def', 'phy'] as const;
+const GK_GROWTH_ATTR_KEYS = ['div', 'han', 'ref', 'kic', 'pos'] as const;
+
+/**
+ * v12.48.0: true when `own` already holds every sub-attribute of a growth patch at least as high.
+ * Growth patches (youth match growth / role development) are snapshots taken after a match; a later
+ * awakening, offseason step or another patch can only have raised the player since.
+ */
+function attrsCoverPatch(own: Player['attrs'], patch: Player['attrs']): boolean {
+  if (!patch) return true;
+  if (!own) return false;
+  for (const k of FIELD_GROWTH_ATTR_KEYS) if (own[k] < patch[k]) return false;
+  if (typeof patch.iq === 'number' && (own.iq ?? 0) < patch.iq) return false;
+  if (patch.gk) {
+    if (!own.gk) return false;
+    for (const k of GK_GROWTH_ATTR_KEYS) if (own.gk[k] < patch.gk[k]) return false;
+  }
+  return true;
+}
+
+/** v12.48.0: per-stat max - a stale growth snapshot never takes a stat below what the player holds. */
+function mergeAttrsKeepHigher(own: Player['attrs'], patch: Player['attrs']): Player['attrs'] {
+  if (!patch) return own;
+  if (!own) return { ...patch, ...(patch.gk ? { gk: { ...patch.gk } } : {}) };
+  const next: NonNullable<Player['attrs']> = { ...own };
+  for (const k of FIELD_GROWTH_ATTR_KEYS) next[k] = Math.max(own[k], patch[k]);
+  if (typeof patch.iq === 'number') next.iq = Math.max(own.iq ?? patch.iq, patch.iq);
+  if (patch.gk) {
+    const og = own.gk;
+    next.gk = og
+      ? {
+          div: Math.max(og.div, patch.gk.div),
+          han: Math.max(og.han, patch.gk.han),
+          ref: Math.max(og.ref, patch.gk.ref),
+          kic: Math.max(og.kic, patch.gk.kic),
+          pos: Math.max(og.pos, patch.gk.pos),
+        }
+      : { ...patch.gk };
+  }
+  return next;
+}
+
+/** v12.48.0: structural equality for small plain records (role development state after a save/load). */
+function sameJsonShape(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
 function applyAwakenedPlayersToSlots(
   slots: (Player | null)[],
   awakenedMap: Record<string, PlayerAwakeningRecord> | undefined,
@@ -841,15 +894,18 @@ function applyYouthMatchGrowthToSlots(
       (p.youthScout?.seniorMatchesScouted ?? 0) ===
         (patch.youthScout?.seniorMatchesScouted ?? 0) &&
       p.youthScout?.bias === patch.youthScout?.bias;
+    // v12.48.0: "covers" instead of "equals" - an awakened / further-grown player is never rolled
+    // back to the match-day snapshot (the old equality test re-applied the stale attrs every action)
     if (
-      p.ovr === patch.ovr &&
-      p.att === patch.att &&
-      p.mid === patch.mid &&
-      p.def === patch.def &&
-      p.stamina === patch.stamina &&
+      p.ovr >= patch.ovr &&
+      p.att >= patch.att &&
+      p.mid >= patch.mid &&
+      p.def >= patch.def &&
+      p.stamina >= patch.stamina &&
       p.youthMatchExp === patch.youthMatchExp &&
       p.youthInSeasonOvrGain === patch.youthInSeasonOvrGain &&
       sameScout &&
+      attrsCoverPatch(p.attrs, patch.attrs) &&
       growthLogCovers(p.growthLog, patch.growthLog)
     ) {
       return p;
@@ -863,7 +919,7 @@ function applyYouthMatchGrowthToSlots(
       mid: Math.max(p.mid, patch.mid),
       def: Math.max(p.def, patch.def),
       stamina: Math.max(p.stamina, patch.stamina),
-      attrs: patch.attrs ?? p.attrs,
+      attrs: mergeAttrsKeepHigher(p.attrs, patch.attrs),
       youthMatchExp: patch.youthMatchExp,
       youthInSeasonOvrGain: patch.youthInSeasonOvrGain,
       ...(patch.youthScout ? { youthScout: patch.youthScout } : {}),
@@ -883,19 +939,18 @@ function applyRoleDevUpdatesToSlots(
     if (!p) return null;
     const patch = roleDevMap[p.id];
     if (!patch) return p;
-    const sameRoleDev = p.roleDev === patch.roleDev;
-    const sameAttrs = p.attrs === patch.attrs;
-    const samePlaystyles =
-      p.playstyles.length === patch.playstyles.length &&
-      p.playstyles.every((ps, i) => ps === patch.playstyles[i]);
+    // v12.48.0: structural / "covers" checks - reference equality made every action re-apply the
+    // match-day attrs over an awakening or later growth (and rebuilt the slots on every dispatch)
+    const sameRoleDev = sameJsonShape(p.roleDev, patch.roleDev);
+    const samePlaystyles = patch.playstyles.every((ps) => p.playstyles.includes(ps));
     if (
       sameRoleDev &&
-      sameAttrs &&
       samePlaystyles &&
-      p.ovr === patch.ovr &&
-      p.att === patch.att &&
-      p.mid === patch.mid &&
-      p.def === patch.def &&
+      attrsCoverPatch(p.attrs, patch.attrs) &&
+      p.ovr >= patch.ovr &&
+      p.att >= patch.att &&
+      p.mid >= patch.mid &&
+      p.def >= patch.def &&
       growthLogCovers(p.growthLog, patch.growthLog)
     ) {
       return p;
@@ -908,8 +963,8 @@ function applyRoleDevUpdatesToSlots(
       att: Math.max(p.att, patch.att),
       mid: Math.max(p.mid, patch.mid),
       def: Math.max(p.def, patch.def),
-      attrs: patch.attrs ? { ...patch.attrs } : p.attrs,
-      playstyles: [...patch.playstyles],
+      attrs: mergeAttrsKeepHigher(p.attrs, patch.attrs),
+      playstyles: samePlaystyles ? p.playstyles : [...patch.playstyles],
       roleDev: patch.roleDev,
       ...(mergedLog ? { growthLog: mergedLog } : {}),
     };
@@ -12804,7 +12859,11 @@ function hydratePlayerFromCatalog(
       ...(raw.awakeningSpent ? { awakeningSpent: true } : {}),
       ...(formerClubs ? { formerClubs } : {}),
     };
-    return { ...merged, attrs: getPlayerAttributes(merged) };
+    const withAttrs: Player = { ...merged, attrs: getPlayerAttributes(merged) };
+    // v12.48.0: the catalog sheet belongs to the catalog OVR - a grown / declined OVR gets a sheet to match
+    return raw.ovr !== undefined && raw.ovr !== canonical.ovr
+      ? rebaseAttributesToOvr(withAttrs)
+      : withAttrs;
   }
   const player = raw as Player;
   if (!player.isGenerated) {
@@ -13790,6 +13849,35 @@ export function loadSavedStoryGameState(): GameState | null {
  * 4) Purifies `freeAgentPool` & `alwaysFaMarket` (auto-purging abnormal OVR 82+ general FA & invalid €0 OVR 77+ slots)
  *    while preserving `assertGlobalRosterIntegrity` (0% duplicates).
  */
+/** v12.48.0: OVR this far above the sub-attribute OVR on a saved player is the old patch roll-back. */
+const UNDERSTATED_ATTRS_REPAIR_GAP = 3;
+
+/**
+ * v12.48.0 save repair: before v12.48 a stale match-day growth snapshot was re-applied over every
+ * awakening / later growth, so a player kept his higher OVR while his sub-attributes slid back. An
+ * awakened player gets the awakening gains re-added onto the sheet he has now; anybody still short is
+ * raised to his OVR (no stat ever goes down).
+ */
+function repairUnderstatedSubAttributes(p: Player): Player {
+  if (p.isLegend) return p;
+  const gapOf = (pl: Player) =>
+    pl.ovr - computePositionWeightedAttributeOvr(pl, getPlayerAttributes(pl));
+  if (gapOf(p) < UNDERSTATED_ATTRS_REPAIR_GAP) return p;
+  let next = p;
+  const rec = p.awakening;
+  if (rec && typeof rec.originalOvr === 'number') {
+    const preAwakening: Player = { ...p, ovr: rec.originalOvr, awakening: undefined };
+    // Only when the sheet still reads as the pre-awakening player (the gains were the part lost)
+    if (Math.abs(gapOf(preAwakening)) <= 2) {
+      const reAwakened = applyAwakeningToPlayer(preAwakening, rec);
+      if (reAwakened.attrs) next = { ...p, attrs: reAwakened.attrs };
+    }
+  }
+  return gapOf(next) >= UNDERSTATED_ATTRS_REPAIR_GAP
+    ? rebaseAttributesToOvr(next, { raiseOnly: true })
+    : next;
+}
+
 function migrateYouthAndFaOnSaveLoad(parsed: GameState): GameState {
   if (!parsed.season) return parsed;
   const userClubName = parsed.userClub?.name ?? '구단';
@@ -13800,10 +13888,10 @@ function migrateYouthAndFaOnSaveLoad(parsed: GameState): GameState {
   const normCtx = { userClubName, leagueId };
 
   const normStarters = parsed.starters.map((p) =>
-    p ? normalizeHomegrownYouthPlayer(p, normCtx) : null,
+    p ? repairUnderstatedSubAttributes(normalizeHomegrownYouthPlayer(p, normCtx)) : null,
   );
   const normBench = parsed.bench.map((p) =>
-    p ? normalizeHomegrownYouthPlayer(p, normCtx) : null,
+    p ? repairUnderstatedSubAttributes(normalizeHomegrownYouthPlayer(p, normCtx)) : null,
   );
   const normAcademy = (parsed.season.academyYouth ?? []).map((p) =>
     normalizeHomegrownYouthPlayer(p, normCtx),

@@ -3537,10 +3537,48 @@ export function updateTeamAgentsTactical(params: {
     }
     if (biteIdx > 0) {
       presserIndices.add(biteIdx);
+      // v12.48 Delay-Cover-Balance never goes above two men on the ball: the zonal bite takes the
+      // second presser's job (a gegenpress pair plus the bite was a three-man swarm)
+      if (presserIndices.size > 2 && secondaryPresserIdx > 0 && secondaryPresserIdx !== biteIdx) {
+        presserIndices.delete(secondaryPresserIdx);
+        secondaryPresserIdx = biteIdx;
+      }
       if (primaryPresserIdx < 0) primaryPresserIdx = biteIdx;
       if (coverDefenderIdx === biteIdx || coverDefenderIdx === pressPlan.chainIdx) coverDefenderIdx = -1;
       if (shadowDefenderIdx === biteIdx || shadowDefenderIdx === pressPlan.chainIdx) shadowDefenderIdx = -1;
     }
+  }
+
+  // v12.48 the man a due booking belongs to goes in on their man on the ball himself (the foul that
+  // follows has to be a real challenge, never a whistle for somebody 30 m away)
+  const hunter = state.cardFoulHunter;
+  let cardHunterIdx = -1;
+  if (
+    hunter &&
+    hunter.isHome === isHome &&
+    hunter.idx > 0 &&
+    hunter.idx !== duelDefenderIdx &&
+    !hasBall &&
+    !state.restart &&
+    !state.director &&
+    looseChaserIdx < 0 &&
+    state.ball.ownerTeamIsHome === !isHome &&
+    state.ball.ownerIdx !== null &&
+    state.ball.ownerIdx !== 0 &&
+    Math.hypot(agents[hunter.idx].x - state.ball.x, agents[hunter.idx].y - state.ball.y) <= CARD_FOUL_HUNT_RANGE
+  ) {
+    if (!presserIndices.has(hunter.idx)) {
+      // he and at most the previous primary: Delay-Cover-Balance stays at two men on the ball
+      for (const p of presserIndices) if (p !== primaryPresserIdx) presserIndices.delete(p);
+      presserIndices.add(hunter.idx);
+    }
+    if (primaryPresserIdx !== hunter.idx) {
+      secondaryPresserIdx = primaryPresserIdx;
+      primaryPresserIdx = hunter.idx;
+    }
+    if (coverDefenderIdx === hunter.idx) coverDefenderIdx = -1;
+    if (shadowDefenderIdx === hunter.idx) shadowDefenderIdx = -1;
+    cardHunterIdx = hunter.idx;
   }
 
   const carrier =
@@ -4364,7 +4402,9 @@ export function updateTeamAgentsTactical(params: {
             oppCarrier?.carrierPhase === 'engage_1v1' ||
             (agent.profile.assignedRole === 'ball_winner_anchor' && state.carrierHoldTimer > 0.60) ||
             // v12.46 zonal block: the trigger bite goes in
-            i === biteIdx,
+            i === biteIdx ||
+            // v12.48 the man due a booking goes in (no goal-side jockey at 6 m)
+            i === cardHunterIdx,
         );
       if (i === biteIdx) agent.masteryRole = 'trigger_bite';
       const leadT = isTackling ? 0.16 : 0.12;
@@ -4398,7 +4438,7 @@ export function updateTeamAgentsTactical(params: {
           pursueY = clamp(by + (gy / gDist) * standOff, 0.06, 0.94);
           if (directorLivePress) state.stats.directorContainTicks = (state.stats.directorContainTicks ?? 0) + 1;
         }
-        if (coverShadowOutlet) {
+        if (coverShadowOutlet && i !== cardHunterIdx) {
           const shadowBias = isTackling ? 0.22 : 0.16;
           pursueX = clamp(lerp(pursueX, coverShadowOutlet.x, shadowBias), 0.05, 0.95);
           pursueY = clamp(lerp(pursueY, coverShadowOutlet.y, shadowBias), 0.06, 0.94);
@@ -5181,6 +5221,8 @@ export const BALL_ZONE_COVER_CLEAR = 0.135;
 export const BALL_ZONE_EXIT_SPRINT = 0.9;
 /** v12.42 a second presser (gegenpress / double team) leans this far onto the nearest outlet. */
 export const SECOND_PRESSER_OUTLET_BLEND = 0.58;
+/** v12.48 the player a due booking belongs to presses their man on the ball from this far (~42 m). */
+export const CARD_FOUL_HUNT_RANGE = 0.4;
 /** v12.42 in the transition window a side this counter-minded sends every eligible runner in behind. */
 export const COUNTER_ALL_RUNS_URGENCY = 0.72;
 /** v12.42 a gegenpressing side's pressers in its counter-press window. */

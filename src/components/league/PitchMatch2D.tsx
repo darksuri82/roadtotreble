@@ -97,6 +97,7 @@ import {
   FIXED_DT,
   MAX_FRAME_DELTA,
   refineHighlightOutcomeCaption,
+  resolveSceneCutAlpha,
   resolveSetPieceDissolveAlpha,
   stepPitchSim,
   syncPitchSimConfig,
@@ -4180,6 +4181,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
         drawPixelGoalsFrontLayer(ctx, proj, sim.goalRipple);
 
+        // v12.48 goal -> kick-off broadcast cut (both sides walk back off camera)
+        const goalCutAlpha = resolveSceneCutAlpha(sim.sceneCut);
+        if (goalCutAlpha > 0.01) {
+          ctx.fillStyle = `rgba(2, 6, 23, ${(goalCutAlpha * 0.94).toFixed(3)})`;
+          ctx.fillRect(0, 0, width, height);
+        }
+
         if (curSpeed !== 4) {
           fxPool.draw(
             ctx,
@@ -4712,6 +4720,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               curSpeed === 4 ? 1 : resolveCardFlashAlpha(discCardFlash.ttl),
             );
           }
+        }
+        const discGoalCutAlpha = resolveSceneCutAlpha(sim.sceneCut);
+        if (discGoalCutAlpha > 0.01) {
+          ctx.fillStyle = `rgba(2, 6, 23, ${(discGoalCutAlpha * 0.94).toFixed(3)})`;
+          ctx.fillRect(0, 0, width, height);
         }
         drawSetPieceWipe(ctx, width, height, sim, homeFill, awayFill, curSpeed);
         const discPrepBottom = drawSetPiecePrepPill(

@@ -211,6 +211,9 @@ const ACTION_TIMING: Readonly<
   foul_trip_fall: { loop: false, baseHz: 14.0, durationSec: 0.57 },
   foul_stumble_hold: { loop: false, baseHz: 14.0, durationSec: 0.57 },
   foul_late_challenge: { loop: false, baseHz: 15.0, durationSec: 0.53 },
+  // v12.48 the shirt pull is a held grab (a touch longer), the shove one sharp push
+  foul_shirt_pull: { loop: false, baseHz: 13.0, durationSec: 0.62 },
+  foul_shove: { loop: false, baseHz: 15.0, durationSec: 0.53 },
   // v12.47 keeper in possession: a slow scanning hold (loop), then the throw / volley / drop
   gk_hold_scan: { loop: true, baseHz: 6.4, durationSec: 1.25 },
   gk_overarm_throw: { loop: false, baseHz: 15.0, durationSec: 0.53 },
@@ -2194,6 +2197,9 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 3, kind: 'turf_spray', count: 3 },
     { frame: 5, kind: 'dust_burst', count: 2 },
   ],
+  // ---- v12.48 the braced heels of the shirt pull, the push-off of the shove ----
+  foul_shirt_pull: [{ frame: 4, kind: 'dust_burst', count: 2, turn: BEHIND }],
+  foul_shove: [{ frame: 3, kind: 'dust_burst', count: 1, turn: BEHIND }],
   // ---- v12.47 keeper distribution ----
   gk_overarm_throw: [
     { frame: 3, kind: 'dust_burst', count: 1, turn: BEHIND },

@@ -219,15 +219,18 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
       }
       const prevScorerX = sim.homeAgents[9].x;
       const prevScorerY = sim.homeAgents[9].y;
+      // v12.48 the post-goal scene cut re-stages the kickoff behind its fade (a cut, not open play)
       const wasKickoffOrReset =
         sim.director?.stage === 'set_piece_setup' ||
         sim.director?.stage === 'reveal' ||
-        sim.goalRipple !== null;
+        sim.goalRipple !== null ||
+        !!sim.sceneCut;
       stepPitchSim(sim, FIXED_DT);
       const inKickoffOrReset =
         sim.director?.stage === 'set_piece_setup' ||
         sim.director?.stage === 'reveal' ||
-        sim.goalRipple !== null;
+        sim.goalRipple !== null ||
+        !!sim.sceneCut;
       const jump = Math.hypot(sim.ball.x - prevBallX, sim.ball.y - prevBallY);
       if (!wasKickoffOrReset && !inKickoffOrReset && !prevReset && sim.matchMinuteFloat > 1.2) {
         if (jump > maxOpenPlayBallJump) maxOpenPlayBallJump = jump;
@@ -388,10 +391,10 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
   });
 
   it('5) animates all 8 skills in 3-beat 0.56-0.76s ball-foot choreography with 25 dedicated action states', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(86); // v12.47: +12 foul / keeper distribution / set-piece actions
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(88); // v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds
     // v12.38.0: 64x64 hero SD sheet, 186 frames (18x8f + 7x6f) -> 11904x128 strip
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions)
-    expect(PITCH_SPRITE_STRIP_W).toBe(43264); // v12.47: 676 frames x 64
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove)
+    expect(PITCH_SPRITE_STRIP_W).toBe(44288); // v12.48: 692 frames x 64
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
 
     for (const action of PITCH_SPRITE_ACTIONS) {

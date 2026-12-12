@@ -460,7 +460,8 @@ describe('v12.39.0 ⑤ set pieces', () => {
         expect(sim.ball.spinZ).not.toBe(0);
         expect(sim.ball.setPieceDelivery).toBe(true);
         // the delivery never runs out of play on its way in (no throw-in / goal kick mid-flight)
-        for (let t = 0; t < 90 && sim.ball.flightProgress < 1; t += 1) {
+        // v12.48 until somebody plays it: a volley off the cross that goes wide is a fair goal kick
+        for (let t = 0; t < 90 && sim.ball.flightProgress < 1 && sim.ball.flightType === 'cross'; t += 1) {
           stepPitchSim(sim, FIXED_DT);
           expect(sim.restart?.kind === 'goal_kick' || sim.restart?.kind === 'throw_in').toBe(false);
         }

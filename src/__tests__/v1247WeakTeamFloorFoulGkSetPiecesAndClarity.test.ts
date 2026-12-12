@@ -115,6 +115,7 @@ import {
   isKeeperInOwnBox,
   LOOSE_TRAP_SPEED_MIN,
   resolveFoulStyle,
+  FOUL_STYLE_LABELS,
   TRAP_QUALITY_BASE,
 } from '../engine/pitchSkillBallPhysics';
 import { PITCH_SPRITE_ACTIONS } from '../engine/pitchSimTypes';
@@ -403,8 +404,8 @@ describe('v12.47.0 foul motions and the foul spot', () => {
     expect(sim.foulSpotHighlight).toMatchObject({ x: 0.6, y: 0.4, victimIsHome: true, victimIdx: 9, foulerIdx: 4, style: 'tackle' });
     applyFoulContactMotions(sim, { fouler, victim, victimIsHome: true, style: 'push', spotX: 0.6, spotY: 0.4 });
     expect(victim.spriteAction).toBe('foul_stumble_hold');
-    // a slide tackle or an uncontested foul is always the tackle picture
-    expect(resolveFoulStyle(sim, { ...fouler, spriteAction: 'slide_tackle' }, true)).toBe('tackle');
+    // v12.48: a slide tackle is its own picture (the slide from behind); an uncontested foul stays the tackle
+    expect(resolveFoulStyle(sim, { ...fouler, spriteAction: 'slide_tackle' }, true)).toBe('slide');
     expect(resolveFoulStyle(sim, fouler, false)).toBe('tackle');
     // the open-play foul replaces the old duel clash: same picture, a named ribbon, and it fades away
     const sim2 = makeSim('v1247-foul-open-play');
@@ -418,7 +419,8 @@ describe('v12.47.0 foul motions and the foul spot', () => {
     expect(beginOpenPlayFreeKick(sim2, true, 9, 4)).toBe(true);
     expect(['foul_trip_fall', 'foul_stumble_hold']).toContain(fouled.spriteAction);
     expect(sim2.broadcastBanner?.kind).toBe('foul');
-    expect(sim2.broadcastBanner?.subtitle).toBe(fouled.profile.name);
+    // v12.48: the ribbon names the fouled man and the kind of foul
+    expect(sim2.broadcastBanner?.subtitle).toBe(`${fouled.profile.name} · ${FOUL_STYLE_LABELS[sim2.foulSpotHighlight?.style ?? 'tackle']}`);
     expect(sim2.foulSpotHighlight?.ttl).toBeCloseTo(FOUL_SPOT_HIGHLIGHT_SEC, 6);
     for (let i = 0; i < Math.ceil((FOUL_SPOT_HIGHLIGHT_SEC + 0.1) / FIXED_DT); i += 1) stepPitchSim(sim2, FIXED_DT);
     expect(sim2.foulSpotHighlight ?? null).toBeNull();
@@ -561,7 +563,7 @@ describe('v12.47.0 keeper catches and distribution', () => {
     for (const [s, tactic] of tactics.entries()) {
       const sim = makeSim(`v1247-gk-hold-${s}`, { homeTactic: tactic, awayTactic: 'balanced' });
       warmUp(sim, 120);
-      if (sim.director || sim.restart || sim.kickoffPending) continue;
+      if (sim.director || sim.restart || sim.kickoffPending || sim.sceneCut) continue;
       const gk = sim.homeAgents[0];
       gk.x = 0.07;
       gk.y = 0.5;
@@ -678,8 +680,8 @@ describe('v12.47.0 set-piece tactics', () => {
   });
 
   it('8. twelve new 64x64 actions: on demand, one 4-connected body, no repeated neighbour frame', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(86);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(676);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(88); // v12.48 +2 foul kinds (shirt pull / shove)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692);
     expect(PITCH_SPRITE_ESSENTIAL_ACTIONS).toHaveLength(5);
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame, 'M', false));
     const idleW = idle.maxX - idle.minX + 1;
@@ -784,19 +786,21 @@ describe('v12.47.0 determinism and release', () => {
     for (const src of [setPieceSrc, goalkeeperSrc, restartSrc]) expect(src).not.toMatch(/Math\.random/);
   });
 
-  it('12. ships as v12.47.0 with the update tab, inside the 5-tab window and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.47.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.47.0');
+  it('12. v12.47.0 stays in the notes and the 5-tab update window under v12.48.0, without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.48.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.48.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[2].version).toBe('v12.46.0');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.43.0 ~ v12.47.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.44.0 ~ v12.48.0');
     expect(whatsNewSrc).toContain('version="v12.47.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12470')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12480')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12470'", "'v12460'", "'v12450'", "'v12440'", "'v12430'"]);
+    expect(tabIds).toEqual(["'v12480'", "'v12470'", "'v12460'", "'v12450'", "'v12440'"]);
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
-    const text = [PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((s) => s.items)].join('\n');
+    const text = [PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((s) => s.items)].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

@@ -236,6 +236,49 @@ export function computePositionWeightedAttributeOvr(
   return Math.round(weightedFieldEight(attrs, w));
 }
 
+/**
+ * v12.48.0: brings a player's stored sub-attributes back in line with his OVR after a step that moved
+ * only the OVR (a compact save ref restoring a grown / declined OVR, a legacy save whose growth patch
+ * rolled the sub-attributes back). Within `minGap` nothing changes. `raiseOnly` never lowers a stat.
+ * Legends keep their curated sheets. IQ is a read of the player and is never moved here.
+ */
+export function rebaseAttributesToOvr<P extends Player>(
+  player: P,
+  opts: { raiseOnly?: boolean; minGap?: number } = {},
+): P {
+  if (player.isLegend) return player;
+  const attrs = getPlayerAttributes(player);
+  const weighted = computePositionWeightedAttributeOvr(player, attrs);
+  const gap = player.ovr - weighted;
+  if (Math.abs(gap) < (opts.minGap ?? 2) || (opts.raiseOnly && gap <= 0)) return player;
+  const normalized = normalizeToTargetOvr(player, attrs, 0.6);
+  if (!opts.raiseOnly) return { ...player, attrs: { ...normalized, iq: attrs.iq } };
+  const gk =
+    attrs.gk && normalized.gk
+      ? {
+          div: Math.max(attrs.gk.div, normalized.gk.div),
+          han: Math.max(attrs.gk.han, normalized.gk.han),
+          ref: Math.max(attrs.gk.ref, normalized.gk.ref),
+          kic: Math.max(attrs.gk.kic, normalized.gk.kic),
+          pos: Math.max(attrs.gk.pos, normalized.gk.pos),
+        }
+      : attrs.gk;
+  return {
+    ...player,
+    attrs: {
+      sho: Math.max(attrs.sho, normalized.sho),
+      pas: Math.max(attrs.pas, normalized.pas),
+      cro: Math.max(attrs.cro, normalized.cro),
+      dri: Math.max(attrs.dri, normalized.dri),
+      aer: Math.max(attrs.aer, normalized.aer),
+      def: Math.max(attrs.def, normalized.def),
+      phy: Math.max(attrs.phy, normalized.phy),
+      iq: attrs.iq,
+      ...(gk ? { gk } : {}),
+    },
+  };
+}
+
 function normalizeToTargetOvr(
   player: Pick<Player, 'ovr' | 'position' | 'mainPositions' | 'isLegend'> & {
     playstyles?: readonly PlaystyleId[];

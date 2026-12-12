@@ -17,6 +17,9 @@ import {
 import pitchSimEngineSrc from '../engine/pitchSimEngine.ts?raw';
 import {
   CARD_FOUL_CUT_SEC,
+  CARD_FOUL_CUT_MAX_SEC,
+  CARD_FOUL_LOOK_AHEAD_MINUTES,
+  CARD_FOUL_MAX_WAIT_MINUTES,
   createPitchSimState,
   GOAL_REVEAL_SEC,
   indexMatchEventsWithStableKeys,
@@ -1032,6 +1035,7 @@ describe('v12.35.0 broadcast rhythm', () => {
       let lastKind: string | null = null;
       let cutStartMinute = -1;
       let cutFrames = 0;
+      let hadCut = false;
       let flashIdx = -1;
       let flashHome: boolean | null = null;
       let flashBannerKind: string | null = null;
@@ -1043,6 +1047,9 @@ describe('v12.35.0 broadcast rhythm', () => {
         if (k && k !== lastKind) kinds.push(k);
         lastKind = k;
         if (st.cardFoul && cutStartMinute < 0) cutStartMinute = st.matchMinuteFloat;
+        // v12.48 a run-in that never reaches the man is called off; only the last (real) cut is timed
+        if (st.cardFoul && !hadCut) cutFrames = 0;
+        hadCut = !!st.cardFoul;
         if (st.cardFoul && !st.cardFoul.whistled) cutFrames += 1;
         if (st.cardFlash && flashIdx < 0) {
           flashIdx = st.cardFlash.idx;
@@ -1062,10 +1069,11 @@ describe('v12.35.0 broadcast rhythm', () => {
       expect(kinds.filter((x) => x === 'yellow_card').length, seed).toBe(1);
       if (sim.stats.cardCuts === 1) {
         cuts += 1;
-        // on its minute (never early), tackle cut no longer than 0.85s
-        expect(cutStartMinute, seed).toBeGreaterThanOrEqual(19.7);
-        expect(cutStartMinute, seed).toBeLessThanOrEqual(21);
-        expect(cutFrames, seed).toBeLessThanOrEqual(Math.ceil(CARD_FOUL_CUT_SEC * 60) + 2);
+        // v12.48 around its minute, once the booked man is really near the man on the ball, and the
+        // run-in to contact lasts at most CARD_FOUL_CUT_MAX_SEC
+        expect(cutStartMinute, seed).toBeGreaterThanOrEqual(20 - CARD_FOUL_LOOK_AHEAD_MINUTES - 0.01);
+        expect(cutStartMinute, seed).toBeLessThanOrEqual(20 + CARD_FOUL_MAX_WAIT_MINUTES);
+        expect(cutFrames, seed).toBeLessThanOrEqual(Math.ceil(CARD_FOUL_CUT_MAX_SEC * 60) + 2);
         // foul ribbon first, then the card ribbon
         expect(kinds.indexOf('foul'), seed).toBeGreaterThanOrEqual(0);
         expect(kinds.indexOf('foul'), seed).toBeLessThan(kinds.indexOf('yellow_card'));
@@ -1079,7 +1087,9 @@ describe('v12.35.0 broadcast rhythm', () => {
       // the booking never changes the score or the shot totals
       expect(sim.homeGoalsLive + sim.awayGoalsLive, seed).toBe(0);
     }
-    expect(cuts).toBeGreaterThanOrEqual(2);
+    // v12.48 the cut is a real challenge on their man on the ball: a full-back whose flank the ball never
+    // reaches inside the window is booked by the ribbon alone (about half of all bookings are played)
+    expect(cuts).toBeGreaterThanOrEqual(1);
   });
 
   it('18. a goal is celebrated: reveal >= 2.2s, the scorer wheels away and two team-mates run to him; the score is the record', () => {
@@ -1168,15 +1178,18 @@ describe('v12.35.0 broadcast rhythm', () => {
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
   });
 
-  it('20. the release is v12.47.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.47.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.47.0');
+  it('20. the release is v12.48.0 and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.48.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.48.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     const text = JSON.stringify(PATCH_NOTES[0]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.47.0', 'v12.46.0', 'v12.45.0', 'v12.44.0', 'v12.43.0']) {
+    for (const v of ['v12.48.0', 'v12.47.0', 'v12.46.0', 'v12.45.0', 'v12.44.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.48.0: the v12.43.0 tab rolled off (it lives on in the full patch notes)
+    expect(PATCH_NOTES.some((n) => n.version === 'v12.43.0')).toBe(true);
+    expect(whatsNewSrc).not.toContain('v12.43.0');
     // v12.47.0: the v12.42.1 tab rolled off (it lives on in the full patch notes)
     expect(PATCH_NOTES.some((n) => n.version === 'v12.42.1')).toBe(true);
     expect(whatsNewSrc).not.toContain('v12.42.1');
