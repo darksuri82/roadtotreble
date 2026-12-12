@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.44.0 ~ v12.48.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.45.0 ~ v12.49.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12480' | 'v12470' | 'v12460' | 'v12450' | 'v12440';
+type WhatsNewTabId = 'v12490' | 'v12480' | 'v12470' | 'v12460' | 'v12450';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12490', label: '지켜보지 않는 수비·다시 몸을 던지는 골키퍼·공격수 앞 리바운드·기대 가치로 고르는 연계', badge: '12.49.0' },
   { id: 'v12480', label: '세부 능력치까지 오르는 성장·몸이 닿아야 부는 휘슬·반칙 종류별 동작·차분한 킥오프', badge: '12.48.0' },
   { id: 'v12470', label: '약팀의 버티기·반칙 장면·골킥과 골키퍼 배급·세트피스 루틴', badge: '12.47.0' },
   { id: 'v12460', label: '빌드업 +1·압박 탈출 6원리·맨투맨과 지역 블록', badge: '12.46.0' },
   { id: 'v12450', label: '하나의 물리로 움직이는 공·멈추지 않는 루즈볼·새 동작 35종', badge: '12.45.0' },
-  { id: 'v12440', label: '전술 문법·다섯 전술 색깔·원터치 연계·새 동작 9종', badge: '12.44.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12480');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12490');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12490' && (
+            <UpdateSheet
+              version="v12.49.0"
+              isLatest
+              headline="지켜보지 않는 수비 · 다시 몸을 던지는 골키퍼 · 공격수 앞으로 흐르는 리바운드 · 기대 가치로 고르는 연계 · 걸어서 돌아오는 오프사이드"
+              sections={[
+                {
+                  title: '먼저 닿는 길로 가는 패스',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">패스 길 읽기</strong>: 하이라이트의 마지막 패스는 수비수와 골키퍼보다 공격수가 먼저 닿는 곳으로 갑니다. 그런 길이 없으면 패서가 잠깐 더 공을 갖고 기다립니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">짧은 연결</strong>: 공이 이미 깊이 올라와 있으면 공 가진 선수가 몸으로 지키며 동료를 기다렸다 짧게 내줍니다. 25m짜리 백패스가 크게 줄었습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '지켜보지 않는 수비 · 골키퍼',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">먼저 닿으면 처리</strong>: 가까운 공을 멍하니 보던 수비수 · 골키퍼가 직접 걷어내거나 잡으러 들어갑니다. 골이 기록된 장면에서는 빗맞은 걷어내기나 손에서 빠진 공이 공격수 앞으로 흐릅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">한 발 늦은 태클</strong>: 패스 길의 수비수는 뻗어 막기 · 슬라이딩으로, 골키퍼는 다이빙으로 공에 몸을 던집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '리바운드',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">공격수 쪽으로</strong>: 키퍼 · 몸 · 골대에 맞은 공은 키퍼에서 떨어진, 따라 들어오는 공격수 쪽으로 낮고 빠르게 흐릅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">다시 몸을 던지는 키퍼</strong>: 선방 뒤 쓰러진 키퍼는 일어나 다시 다이빙하고, 더 가까운 수비수는 공을 쫓아갑니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '공격 판단',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">같은 기준의 연계</strong>: 리턴 패스 · 3자 연결도 다른 패스와 같은 기대 가치로 경쟁합니다. 레지스타 · 10번 · 타깃맨에게 돌려주는 패스는 그대로 자주 나옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">걸어서 돌아오는 오프사이드</strong>: 오프사이드 위치의 공격수가 전력 질주 대신 천천히 돌아오고, 공격 3지역에서 공격수는 마지막 라인 근처에 남습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12480' && (
             <UpdateSheet
               version="v12.48.0"
-              isLatest
               headline="세부 능력치까지 오르는 성장 · 각성 · 몸이 닿아야 부는 휘슬 · 반칙 종류별 동작 · 차분한 킥오프 · 멈추지 않는 하이라이트"
               sections={[
                 {
@@ -480,76 +541,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • <strong className="text-sky-300">동작에 맞춘 작은 효과</strong>: 급정거 먼지 · 속도선 · 잔디 튐 · 감아 차기 궤적 · 회전 호 · 페인트 순간 섬광 · 발리와 헤더 임팩트(화면만 0.036초 멈춤) · 펀칭 별폭발 · 장갑 스파크 · 공중볼 잡기 반짝임. 4배속은 가볍게 유지됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12440' && (
-            <UpdateSheet
-              version="v12.44.0"
-              headline="22명이 함께 쓰는 전술 문법 · 점유·게겐프레싱·역습·측면·균형 다섯 가지 색깔 · 받기 전에 읽는 원터치 연계 · 새 동작 9종"
-              sections={[
-                {
-                  title: '하나의 전술 문법',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">5레인 × 깊이 = 24구역</strong>: 양쪽 측면·하프스페이스·중앙 5개 레인을 깊이로 나눠 읽습니다. 같은 레인 같은 높이에 두 명이 서지 않고, 대각선으로 엇갈려 패스 각을 만듭니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">빈 공간 채우기</strong>: 비어 있는 레인은 가장 가까운 선수가 채우며, IQ가 높을수록 더 과감하게 들어갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">세 가지 우위</strong>: 압박받는 동료 곁에 세 번째 선수가 붙어 3대2를 만들고(수적), 반대편 에이스는 넓게 남아 1대1을 노리며(질적), 공 뒤에는 늘 3~4명이 남아 역습에 대비합니다(위치).
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '다섯 가지 전술 색깔',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">점유</strong>: 수비형 미드필더가 센터백 사이로 내려오고(라 볼피아나) 반대편 풀백이 안으로 좁혀 5레인을 채웁니다. 잃으면 2.2초 동안 좁게 되찾으러 갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">게겐프레싱 · 역습</strong>: 게겐프레싱은 가장 높은 라인에서 3초 동안 2~3명이 몰아붙이고, 되찾으면 바로 세로로 찌릅니다. 역습은 촘촘한 블록에 공격수 1~2명을 하프라인 근처에 남겨 4.5초 안에 끝냅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">측면 · 균형</strong>: 측면 전술은 터치라인까지 넓게 서고 세 명이 측면 자리를 돌아가며 바꾸며, 이른 크로스와 컷백을 노립니다. 균형 전술은 상대가 높게 누르면 탈압박, 깊게 내려앉으면 공략 모드로 기어를 바꿉니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '받기 전에 읽는 원터치 연계',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">미리 보기</strong>: 공이 오는 동안 받는 선수가 주변을 살피고, 한 번에 처리하는 편이 더 낫다고 판단하면 원터치로 2~4번 이어 갑니다. IQ · 패스 · 시너지 · 조직력이 높을수록 자주 나옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">기술 8가지</strong>: 원터치 · 백힐 · 플릭 · 흘리기(공을 건드리지 않고 뒤 동료에게 흘려 수비를 속임) · 헤더로 떨궈주기 · 발리 · 칩샷 · 다이빙 마무리. 모든 터치는 오프사이드 판정을 그대로 따릅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">하이라이트에도</strong>: 조직력 72 이상이거나 선수들의 IQ가 높으면 골 장면도 그 팀 색깔의 연계로 그려집니다. 기록된 스코어는 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '새 동작 9종',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">연계 동작 6종</strong>: 백힐 · 플릭 · 흘리기 · 칩샷 · 다이빙 마무리 · 헤더 떨궈주기가 64×64 도트로 새로 그려졌습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">질주 4종</strong>: 기본 질주에 공을 길게 치고 달리기 · 드리블 질주 · 추격 질주가 더해져, 상황에 맞는 질주가 보폭에 맞춰 재생됩니다.
                       </p>
                     </>
                   ),

@@ -1029,7 +1029,10 @@ describe('v12.35.0 broadcast rhythm', () => {
       description: `${booked.name}, 거친 태클로 옐로카드를 받습니다.`,
     } as MatchEvent;
     let cuts = 0;
-    for (const seed of ['v1235-card-a', 'v1235-card-b', 'v1235-card-c']) {
+    // v12.49 eight seeds (was three): only some of these bookings meet their man on the ball inside the
+    // window, so three seeds could all fall to the ribbon (v12.49 6/12 extra seeds played, v12.48 1/12)
+    const seeds = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((s) => `v1235-card-${s}`);
+    for (const seed of seeds) {
       const sim = makeSim(seed, [yellow]);
       const kinds: string[] = [];
       let lastKind: string | null = null;
@@ -1090,7 +1093,7 @@ describe('v12.35.0 broadcast rhythm', () => {
     // v12.48 the cut is a real challenge on their man on the ball: a full-back whose flank the ball never
     // reaches inside the window is booked by the ribbon alone (about half of all bookings are played)
     expect(cuts).toBeGreaterThanOrEqual(1);
-  });
+  }, 30000);
 
   it('18. a goal is celebrated: reveal >= 2.2s, the scorer wheels away and two team-mates run to him; the score is the record', () => {
     expect(GOAL_REVEAL_SEC).toBeGreaterThanOrEqual(2.2);
@@ -1178,15 +1181,18 @@ describe('v12.35.0 broadcast rhythm', () => {
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
   });
 
-  it('20. the release is v12.48.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.48.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.48.0');
+  it('20. the release is v12.49.0 and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.49.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
     const text = JSON.stringify(PATCH_NOTES[0]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.48.0', 'v12.47.0', 'v12.46.0', 'v12.45.0', 'v12.44.0']) {
+    for (const v of ['v12.49.0', 'v12.48.0', 'v12.47.0', 'v12.46.0', 'v12.45.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.49.0: the v12.44.0 tab rolled off (it lives on in the full patch notes)
+    expect(PATCH_NOTES.some((n) => n.version === 'v12.44.0')).toBe(true);
+    expect(whatsNewSrc).not.toContain('v12.44.0');
     // v12.48.0: the v12.43.0 tab rolled off (it lives on in the full patch notes)
     expect(PATCH_NOTES.some((n) => n.version === 'v12.43.0')).toBe(true);
     expect(whatsNewSrc).not.toContain('v12.43.0');

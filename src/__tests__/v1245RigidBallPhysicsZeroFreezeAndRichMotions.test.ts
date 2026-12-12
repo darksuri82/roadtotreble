@@ -890,15 +890,15 @@ describe('v12.45.0 attribute gates, determinism and release', () => {
     expect(sim.rngState).toBe(rng);
   }, 120_000);
 
-  it('15. v12.45.0 stays in the notes and the 5-tab update window under v12.48.0, without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.48.0');
-    expect(PATCH_NOTES[3].version).toBe('v12.45.0');
-    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
+  it('15. v12.45.0 stays in the notes and the 5-tab update window under v12.49.0, without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[4].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(whatsNewSrc).toContain('version="v12.45.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12480')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12490')");
     const forbidden = /\bAI\b|봇|컴퓨터/;
-    expect(JSON.stringify(PATCH_NOTES[3])).not.toMatch(forbidden);
+    expect(JSON.stringify(PATCH_NOTES[4])).not.toMatch(forbidden);
     expect(patchNotesSrc.slice(0, patchNotesSrc.indexOf("'v12.44.0'"))).not.toMatch(forbidden);
   });
 });

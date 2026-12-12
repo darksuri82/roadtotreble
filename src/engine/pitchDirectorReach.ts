@@ -1,0 +1,329 @@
+/**
+ * v12.49 who gets to the ball first during a Director highlight.
+ *
+ * The highlight's outcome is the match record's, but the route that leads to it has to be one a
+ * defender or the keeper would really lose: a pass is played where the runner meets it before any
+ * defender can reach its path, a parried shot bounces away from the keeper toward the poacher who
+ * follows it in. Pure helpers (no state is changed): the Director asks before it kicks.
+ */
+import { GK_CLAIM_MAX_DEPTH, GK_CLAIM_MAX_Y_OFFSET } from './pitchGoalkeeperEngine';
+import type { BallFlightType, PlayerAgentState, SimVec2 } from './pitchSimTypes';
+import {
+  getAttackDepth,
+  GK_DIVE_CONTACT_RADIUS,
+  INTERCEPT_FOOT_RADIUS,
+  INTERCEPT_MAX_Z,
+  INTERCEPT_MIN_PROGRESS,
+  PASS_RECEPTION_RADIUS,
+  resolvePassFlightTiming,
+  solvePassLaunch,
+  SUBSTEP_DT,
+} from './pitchSkillBallPhysics';
+
+/** A defender needs this long to read the pass before he moves for it. */
+export const DIRECTOR_REACH_REACTION_SEC = 0.16;
+/** Flat-out pace a defender can attack a ball's path with (x his top speed). */
+export const DIRECTOR_REACH_DEF_SPEED_MULT = 1.12;
+/** Highest ball an outfield player can still cut out in flight (a block / a stretch up to the chest). */
+export const DIRECTOR_REACH_OUTFIELD_MAX_Z = 0.22;
+/** Highest ball the keeper reaches with his hands inside his own box. */
+export const DIRECTOR_REACH_KEEPER_MAX_Z = 0.44;
+/** Hand reach of the keeper around a ball inside his box. */
+export const DIRECTOR_REACH_KEEPER_RADIUS = 0.034;
+/** The runner must not be beaten to the ball by more than this (seconds; a duel at the spot is fine). */
+export const DIRECTOR_SAFE_DELIVERY_MIN_MARGIN = -0.06;
+/** Both already at the spot when the ball drops: who got there first only tips the duel. */
+const END_DUEL_WEIGHT = 0.12;
+/** A planned delivery already this safe is kept exactly as planned. */
+export const DIRECTOR_SAFE_DELIVERY_KEEP_MARGIN = 0.3;
+/** How long the passer may keep the ball waiting for a lane that is really open / a runner in range. */
+export const DIRECTOR_SAFE_DELIVERY_MAX_HOLD_SEC = 1.1;
+/** The runner may meet the ball this long after it arrives (it is a ball into his run, not a chase). */
+export const DIRECTOR_SAFE_DELIVERY_MAX_LATE_SEC = 0.3;
+/** A parried / blocked rebound lands at least this far from the keeper (5.5 m). */
+export const DIRECTOR_REBOUND_MIN_KEEPER_GAP = 0.052;
+/** ... and at most this far from where the first shot was stopped. */
+export const DIRECTOR_REBOUND_MAX_TRAVEL = 0.11;
+/** How long the keeper is down after the first save before he can push up again. */
+export const DIRECTOR_REBOUND_KEEPER_DOWN_SEC = 0.42;
+
+/** Penalty area of the side defending `defendIsHome`'s goal. */
+export function isInsideOwnBox(defendIsHome: boolean, x: number, y: number): boolean {
+  return getAttackDepth(!defendIsHome, x) >= 1 - 0.157 && Math.abs(y - 0.5) <= 0.296;
+}
+
+/**
+ * Reach of `agent` around a ball at height `z` (Infinity: he does not play it). The keeper smothers
+ * a low ball anywhere in his box but only comes for a high one inside his claim zone (as he does in
+ * open play) - a cross to the penalty spot is the centre-backs' ball, not his.
+ */
+function reachOf(agent: PlayerAgentState, defendIsHome: boolean, x: number, y: number, z: number): number {
+  if (agent.slotIndex === 0 && isInsideOwnBox(defendIsHome, x, y)) {
+    if (z <= INTERCEPT_MAX_Z) return GK_DIVE_CONTACT_RADIUS;
+    const inClaimZone = getAttackDepth(defendIsHome, x) <= GK_CLAIM_MAX_DEPTH && Math.abs(y - 0.5) <= GK_CLAIM_MAX_Y_OFFSET;
+    return inClaimZone && z <= DIRECTOR_REACH_KEEPER_MAX_Z ? DIRECTOR_REACH_KEEPER_RADIUS : Infinity;
+  }
+  return z <= DIRECTOR_REACH_OUTFIELD_MAX_Z ? INTERCEPT_FOOT_RADIUS : Infinity;
+}
+
+function sprintSpeedOf(agent: PlayerAgentState): number {
+  return Math.max(0.06, agent.profile.baseMaxSpeed) * DIRECTOR_REACH_DEF_SPEED_MULT;
+}
+
+/**
+ * How much earlier (s) the runner is on a ball travelling along `path` (x, y, z every SUBSTEP_DT,
+ * `duration` long, ending at `endPoint`) than any of `defenders` - who may cut it out in flight or
+ * be at the end point before him. Negative: a defender gets it first.
+ */
+export function resolveRunnerHeadStart(params: {
+  defenders: PlayerAgentState[];
+  defendIsHome: boolean;
+  path: number[];
+  duration: number;
+  endPoint: SimVec2;
+  /** When the runner can be on the end point. */
+  runnerSec: number;
+  /** Ignore the part of the flight at the kicker's boot (fraction of the path). */
+  minProgress?: number;
+  /** Extra time a player needs before he can move (the keeper getting up after a save). */
+  delayOf?: (agent: PlayerAgentState) => number;
+  /** Pace override (a defender the Director itself steers). */
+  speedOf?: (agent: PlayerAgentState) => number;
+}): { margin: number; idx: number } {
+  const { defenders, defendIsHome, path, duration, endPoint, runnerSec, delayOf, speedOf } = params;
+  const n = Math.floor(path.length / 3);
+  const first = Math.max(1, Math.floor(n * (params.minProgress ?? INTERCEPT_MIN_PROGRESS)));
+  const collectSec = Math.max(duration, runnerSec);
+  let margin = Infinity;
+  let idx = -1;
+  for (const d of defenders) {
+    const v = speedOf ? speedOf(d) : sprintSpeedOf(d);
+    const react = DIRECTOR_REACH_REACTION_SEC + (delayOf ? delayOf(d) : 0);
+    // cut out in flight (the last stretch is the end point's contest below)
+    for (let j = first; j < n - 3; j += 1) {
+      const t = j * SUBSTEP_DT;
+      if (t - collectSec >= margin) break;
+      const px = path[j * 3];
+      const py = path[j * 3 + 1];
+      const r = reachOf(d, defendIsHome, px, py, path[j * 3 + 2]);
+      if (!Number.isFinite(r)) continue;
+      if (Math.hypot(px - d.x, py - d.y) <= r + v * Math.max(0, t - react)) {
+        if (t - collectSec < margin) {
+          margin = t - collectSec;
+          idx = d.slotIndex;
+        }
+        break;
+      }
+    }
+    // the end point: whoever is there first plays it; both already waiting when it drops is a
+    // shoulder-to-shoulder duel (the runner, set for it, is not beaten by a man who is merely there)
+    const rEnd = reachOf(d, defendIsHome, endPoint.x, endPoint.y, 0);
+    const tEnd = react + Math.max(0, Math.hypot(endPoint.x - d.x, endPoint.y - d.y) - rEnd) / v;
+    const endMargin =
+      tEnd < duration && runnerSec < duration
+        ? (tEnd - runnerSec) * END_DUEL_WEIGHT
+        : Math.max(tEnd, duration) - Math.max(runnerSec, duration);
+    if (endMargin < margin) {
+      margin = endMargin;
+      idx = d.slotIndex;
+    }
+  }
+  return { margin, idx };
+}
+
+/** Flight path of a Director kick from `from` to `to` (the same solver `launchBallFlight` uses). */
+export function previewDirectorFlight(params: {
+  from: SimVec2;
+  fromZ: number;
+  to: SimVec2;
+  flightType: BallFlightType;
+  speedOverride?: number;
+  maxArcZ?: number;
+}): { path: number[]; duration: number } {
+  const { from, to, flightType, speedOverride, maxArcZ } = params;
+  const dist = Math.hypot(to.x - from.x, to.y - from.y);
+  const timing = resolvePassFlightTiming(flightType, dist, speedOverride, maxArcZ);
+  const launch = solvePassLaunch({
+    fromX: from.x,
+    fromY: from.y,
+    fromZ: params.fromZ > 0.04 ? Math.min(0.95, params.fromZ) : 0,
+    toX: to.x,
+    toY: to.y,
+    duration: timing.duration,
+    aerial: timing.aerial,
+  });
+  return { path: launch.path, duration: launch.duration };
+}
+
+export interface DirectorDeliveryPick {
+  target: SimVec2;
+  /** The runner still has to chase it this long after it arrives (> 0: he is not there yet). */
+  late: number;
+  /** Seconds the runner is on it before the first defender could be (negative: a defender first). */
+  margin: number;
+  /** The same for the delivery as it was planned. */
+  plannedMargin: number;
+  /** The defender who would get there first on the chosen delivery (-1: nobody can). */
+  threatIdx: number;
+}
+
+/**
+ * Where the Director plays its route pass / cross: the planned spot when the runner clearly gets
+ * there first, otherwise the nearby spot (further into his stride, away from the covering man, a
+ * cross away from the keeper) with the best head start for the runner.
+ */
+export function pickDirectorSafeDelivery(params: {
+  from: SimVec2;
+  fromZ: number;
+  planned: SimVec2;
+  flightType: BallFlightType;
+  speedOverride?: number;
+  receiver: PlayerAgentState;
+  receiverSpeed: number;
+  defenders: PlayerAgentState[];
+  defendIsHome: boolean;
+  attackIsHome: boolean;
+  /** Rolled passes stay within this distance of the passer. */
+  maxRollDist: number;
+  speedOf?: (agent: PlayerAgentState) => number;
+}): DirectorDeliveryPick {
+  const { from, planned, flightType, receiver, receiverSpeed, defenders, defendIsHome, attackIsHome } = params;
+  const evalAt = (c: SimVec2) => {
+    const fl = previewDirectorFlight({ from, fromZ: params.fromZ, to: c, flightType, speedOverride: params.speedOverride });
+    const tRecv = Math.max(0, Math.hypot(c.x - receiver.x, c.y - receiver.y) - PASS_RECEPTION_RADIUS) / receiverSpeed;
+    const h = resolveRunnerHeadStart({
+      defenders,
+      defendIsHome,
+      path: fl.path,
+      duration: fl.duration,
+      endPoint: c,
+      runnerSec: tRecv,
+      speedOf: params.speedOf,
+    });
+    return { margin: h.margin, idx: h.idx, late: tRecv - fl.duration };
+  };
+  const plannedEval = evalAt(planned);
+  if (plannedEval.margin >= DIRECTOR_SAFE_DELIVERY_KEEP_MARGIN && plannedEval.late <= DIRECTOR_SAFE_DELIVERY_MAX_LATE_SEC) {
+    return { target: planned, late: plannedEval.late, margin: plannedEval.margin, plannedMargin: plannedEval.margin, threatIdx: plannedEval.idx };
+  }
+  const rolled = flightType === 'through_ball' || flightType === 'ground_pass';
+  const goalDir = attackIsHome ? 1 : -1;
+  // the runner's direction (toward the planned spot; at the spot already: toward goal)
+  let ux = planned.x - receiver.x;
+  let uy = planned.y - receiver.y;
+  let ul = Math.hypot(ux, uy);
+  if (ul < 0.02) {
+    ux = goalDir;
+    uy = 0;
+    ul = 1;
+  }
+  ux /= ul;
+  uy /= ul;
+  const nx = -uy;
+  const ny = ux;
+  const cands: SimVec2[] = [];
+  const push = (x: number, y: number) => cands.push({ x: Math.min(0.96, Math.max(0.04, x)), y: Math.min(0.95, Math.max(0.05, y)) });
+  // into his stride: where he really is when the ball arrives (he starts from where he holds the line)
+  for (const share of [0.85, 1]) {
+    let c = { x: planned.x, y: planned.y };
+    for (let it = 0; it < 2; it += 1) {
+      const dur = previewDirectorFlight({ from, fromZ: params.fromZ, to: c, flightType, speedOverride: params.speedOverride }).duration;
+      const run = Math.min(ul, receiverSpeed * dur * share);
+      c = { x: receiver.x + ux * run, y: receiver.y + uy * run };
+    }
+    push(c.x, c.y);
+    push(c.x + nx * 0.03, c.y + ny * 0.03);
+    push(c.x - nx * 0.03, c.y - ny * 0.03);
+  }
+  for (const k of [0.025, 0.05, 0.075]) push(planned.x + ux * k, planned.y + uy * k);
+  push(planned.x - ux * 0.025, planned.y - uy * 0.025);
+  for (const k of [-0.06, -0.03, 0.03, 0.06]) push(planned.x + nx * k, planned.y + ny * k);
+  for (const s of [-1, 1]) push(planned.x + ux * 0.04 + nx * 0.04 * s, planned.y + uy * 0.04 + ny * 0.04 * s);
+  if (flightType === 'cross') {
+    // a cross goes where the keeper cannot come: the penalty-spot band or beyond the far post
+    for (const dd of [-0.03, -0.05]) push(planned.x + goalDir * dd, planned.y);
+    for (const dy of [-0.07, 0.07]) push(planned.x - goalDir * 0.02, planned.y + dy);
+  }
+  const scoreOf = (margin: number, late: number, shift: number) =>
+    Math.min(margin, 0.45) * 2.4 - shift * 3.2 - Math.max(0, late) * 1.2;
+  let best: { c: SimVec2; margin: number; idx: number; late: number; score: number } = {
+    c: planned,
+    margin: plannedEval.margin,
+    idx: plannedEval.idx,
+    late: plannedEval.late,
+    score: scoreOf(plannedEval.margin, plannedEval.late, 0),
+  };
+  for (const c of cands) {
+    if (rolled && Math.hypot(c.x - from.x, c.y - from.y) > params.maxRollDist) continue;
+    if (flightType === 'cross') {
+      // still a ball into the box
+      const depth = getAttackDepth(attackIsHome, c.x);
+      if (depth < 0.82 || depth > 0.965 || Math.abs(c.y - 0.5) > 0.22) continue;
+    }
+    // never a ball played behind the runner's back toward his own goal
+    if ((c.x - planned.x) * goalDir < -0.035) continue;
+    const e = evalAt(c);
+    const score = scoreOf(e.margin, e.late, Math.hypot(c.x - planned.x, c.y - planned.y));
+    if (score > best.score) best = { c, margin: e.margin, idx: e.idx, late: e.late, score };
+  }
+  return { target: best.c, late: best.late, margin: best.margin, plannedMargin: plannedEval.margin, threatIdx: best.idx };
+}
+
+/**
+ * v12.49 where a parried / blocked / woodwork rebound runs: toward the poacher who follows the shot
+ * in, at least `DIRECTOR_REBOUND_MIN_KEEPER_GAP` from the keeper, at a point he reaches no later
+ * than the ball and before the keeper (down for a moment) or any defender. Falls back to `planned`.
+ */
+export function pickDirectorReboundSpot(params: {
+  from: SimVec2;
+  planned: SimVec2;
+  scorer: PlayerAgentState;
+  scorerSpeed: number;
+  keeper: PlayerAgentState | undefined;
+  defenders: PlayerAgentState[];
+  defendIsHome: boolean;
+  attackIsHome: boolean;
+  speedOverride: number;
+  maxArcZ?: number;
+  minShotDepth: number;
+}): { target: SimVec2; margin: number } {
+  const { from, planned, scorer, scorerSpeed, keeper, defenders, defendIsHome, attackIsHome } = params;
+  const keeperDelay = (a: PlayerAgentState) => (a.slotIndex === 0 ? DIRECTOR_REBOUND_KEEPER_DOWN_SEC : 0);
+  const evalAt = (c: SimVec2) => {
+    const fl = previewDirectorFlight({ from, fromZ: 0.06, to: c, flightType: 'loose', speedOverride: params.speedOverride, maxArcZ: params.maxArcZ ?? 0.34 });
+    const tRecv = Math.max(0, Math.hypot(c.x - scorer.x, c.y - scorer.y) - PASS_RECEPTION_RADIUS) / scorerSpeed;
+    return resolveRunnerHeadStart({
+      defenders,
+      defendIsHome,
+      path: fl.path,
+      duration: fl.duration,
+      endPoint: c,
+      runnerSec: tRecv,
+      minProgress: 0.25,
+      delayOf: keeperDelay,
+    }).margin;
+  };
+  const keeperGapOk = (c: SimVec2) => !keeper || Math.hypot(c.x - keeper.x, c.y - keeper.y) >= DIRECTOR_REBOUND_MIN_KEEPER_GAP;
+  const shotOk = (c: SimVec2) => getAttackDepth(attackIsHome, c.x) >= params.minShotDepth && Math.abs(c.y - 0.5) <= 0.2;
+  let best = { c: planned, margin: evalAt(planned), score: -Infinity };
+  best.score = (keeperGapOk(planned) ? 0 : -1) + Math.min(best.margin, 0.4) * 2;
+  // along the line from the stop toward the poacher, and fanned a little either side of it
+  const dx = scorer.x - from.x;
+  const dy = scorer.y - from.y;
+  const dl = Math.max(1e-4, Math.hypot(dx, dy));
+  for (const travel of [0.05, 0.065, 0.08, 0.095, DIRECTOR_REBOUND_MAX_TRAVEL]) {
+    const t = Math.min(travel, dl);
+    for (const fan of [-0.35, 0, 0.35]) {
+      const cs = Math.cos(fan);
+      const sn = Math.sin(fan);
+      const ex = (dx / dl) * cs - (dy / dl) * sn;
+      const ey = (dx / dl) * sn + (dy / dl) * cs;
+      const c = { x: Math.min(0.97, Math.max(0.03, from.x + ex * t)), y: Math.min(0.94, Math.max(0.06, from.y + ey * t)) };
+      if (!shotOk(c) || !keeperGapOk(c)) continue;
+      const m = evalAt(c);
+      const score = Math.min(m, 0.4) * 2 - Math.abs(fan) * 0.15 - Math.hypot(c.x - planned.x, c.y - planned.y) * 0.8;
+      if (score > best.score) best = { c, margin: m, score };
+    }
+  }
+  return { target: best.c, margin: best.margin };
+}

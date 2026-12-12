@@ -5324,6 +5324,19 @@ function stepBallPhysicsCore(
     ) {
       return;
     }
+    // v12.49 a Director route pass: the man who attacks its path really goes in for it - the
+    // record's route beats him by a toe (the stretch / slide is shown, the ball runs on)
+    if (
+      state.director &&
+      (state.director.stage === 'approach' || state.director.stage === 'execute_route') &&
+      ball.flightType !== 'shot' &&
+      ball.flightProgress >= INTERCEPT_MIN_PROGRESS &&
+      ball.flightProgress <= INTERCEPT_MAX_PROGRESS &&
+      ball.z < BALL_BODY_CONTACT_MAX_Z &&
+      ball.lastTouchTeamIsHome !== null
+    ) {
+      showDirectorNearMissLunge(state);
+    }
 
     // Continuous first-touch window: a receiver meeting the low ball inside 0.026 controls it early
     let earlyCatch = false;
@@ -5652,6 +5665,50 @@ export const SHOT_BLOCK_CONTACT_RADIUS = 0.03;
  * (DEF/PHY vs pass pace). A clean win is a first-touch interception, a half win deflects the pass loose,
  * otherwise the ball carries on past his foot. Returns true when the flight ended here.
  */
+/** v12.49 a defender's foot this close to a Director pass is shown stretching / sliding for it. */
+export const DIRECTOR_NEAR_MISS_RADIUS = INTERCEPT_FOOT_RADIUS * 1.25;
+/** v12.49 a rebound / ricochet running loose past a defender or the keeper: the reach he throws himself over. */
+export const DIRECTOR_LOOSE_LUNGE_RADIUS = 0.05;
+export const DIRECTOR_LOOSE_KEEPER_LUNGE_RADIUS = 0.062;
+
+function showDirectorNearMissLunge(state: PitchSimState): void {
+  const ball = state.ball;
+  const dir = state.director;
+  if (!dir) return;
+  // the side out of possession in the highlight (a ricochet off one of its own men stays its ball to win)
+  const defIsHome = !dir.isHomeAttack;
+  const defenders = defIsHome ? state.homeAgents : state.awayAgents;
+  const looseRun = ball.flightType === 'loose';
+  for (let i = looseRun ? 0 : 1; i < defenders.length; i += 1) {
+    const bit = 1 << agentFlatIndex(defIsHome, i);
+    if ((ball.interceptTriedMask & bit) !== 0) continue;
+    const d = defenders[i];
+    const dist = Math.hypot(d.x - ball.x, d.y - ball.y);
+    const reach =
+      i === 0 ? DIRECTOR_LOOSE_KEEPER_LUNGE_RADIUS : looseRun ? DIRECTOR_LOOSE_LUNGE_RADIUS : DIRECTOR_NEAR_MISS_RADIUS;
+    if (dist > reach) continue;
+    // the ball has to be running past him, not back into his arms
+    if (looseRun && (ball.vx * (d.x - ball.x) + ball.vy * (d.y - ball.y)) > 0 && dist < INTERCEPT_FOOT_RADIUS) continue;
+    ball.interceptTriedMask |= bit;
+    if (i === 0) {
+      // the keeper throws himself at it a beat late: the dive carries him toward where the ball was
+      setAgentPose(d, 'gk_dive', 0.42, 'none');
+      const ex = ball.x - d.x;
+      const ey = ball.y - d.y;
+      const en = Math.max(1e-4, Math.hypot(ex, ey));
+      const lunge = Math.max(Math.hypot(d.vx, d.vy), 0.06);
+      d.vx = (ex / en) * lunge;
+      d.vy = (ey / en) * lunge;
+    } else {
+      setAgentPose(d, dist > INTERCEPT_FOOT_RADIUS * 0.6 ? 'slide_tackle' : 'jockey_defend', 0.34, 'none');
+      // the lunge costs him his run
+      d.vx *= 0.45;
+      d.vy *= 0.45;
+    }
+    state.stats.directorNearMisses = (state.stats.directorNearMisses ?? 0) + 1;
+  }
+}
+
 function tryInterceptPassInFlight(
   state: PitchSimState,
   resolveReceiverDelay?: ReceiverDelayResolver,

@@ -1118,19 +1118,19 @@ describe('v12.46 build-up +1, the six press escapes, two pressing systems and th
     }
   }, 120_000);
 
-  it('16. v12.46.0 stays in the notes and the 5-tab update window under v12.48.0, without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.48.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.48.0');
+  it('16. v12.46.0 stays in the notes and the 5-tab update window under v12.49.0, without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.49.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[2].version).toBe('v12.46.0');
-    expect(PATCH_NOTES[3].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[3].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.45.0');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(whatsNewSrc).toContain('version="v12.46.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12480')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12490')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
     expect(tabIds.length).toBe(5);
     expect(tabIds).toContain("'v12460'");
-    const text = [PATCH_NOTES[2].summary, ...PATCH_NOTES[2].sections.flatMap((s) => s.items)].join('\n');
+    const text = [PATCH_NOTES[3].summary, ...PATCH_NOTES[3].sections.flatMap((s) => s.items)].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
   });

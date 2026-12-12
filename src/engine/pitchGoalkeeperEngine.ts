@@ -13,9 +13,11 @@ import {
   getAttackDepth,
   GK_DIVE_CONTACT_RADIUS,
   INTERCEPT_MAX_Z,
+  isLooseBall,
   launchBallFlight,
   lerp,
   nextSimRng,
+  predictLooseBallMeetPoint,
   recordBallTouch,
   setAgentPose,
 } from './pitchSkillBallPhysics';
@@ -208,6 +210,44 @@ function setKeeperMode(state: PitchSimState, gk: PlayerAgentState, mode: PlayerA
   else if (mode === 'one_v_one') state.stats.gkRushes = (state.stats.gkRushes ?? 0) + 1;
 }
 
+/** v12.49 the keeper attacks a Director loose ball only with this head start over every attacker. */
+export const GK_DIRECTOR_LOOSE_HEAD_START_SEC = 0.12;
+
+function steerKeeperOntoDirectorLooseBall(ctx: GoalkeeperStepContext, gk: PlayerAgentState): boolean {
+  const { state, isHome, agents, oppAgents, doctrine, dt } = ctx;
+  const ball = state.ball;
+  if (!isLooseBall(ball) || ball.z > 0.18 || isBallOutOfPlay(ball)) return false;
+  const meet = predictLooseBallMeetPoint(ball, gk, GK_RUSH_SPEED_BOOST);
+  const inBox = getAttackDepth(isHome, meet.x) <= 0.157 && Math.abs(meet.y - 0.5) <= 0.296;
+  if (!inBox) return false;
+  const gkT = Math.hypot(meet.x - gk.x, meet.y - gk.y) / (Math.max(0.06, gk.profile.baseMaxSpeed) * GK_RUSH_SPEED_BOOST);
+  let atkT = 99;
+  for (let i = 1; i < oppAgents.length; i += 1) {
+    const o = oppAgents[i];
+    const m = predictLooseBallMeetPoint(ball, o, 1.2);
+    atkT = Math.min(atkT, Math.hypot(m.x - o.x, m.y - o.y) / (Math.max(0.06, o.profile.baseMaxSpeed) * 1.2));
+  }
+  if (gkT + GK_DIRECTOR_LOOSE_HEAD_START_SEC > atkT) return false;
+  setKeeperMode(state, gk, 'sweep');
+  gk.roleAction = 'keeper';
+  applyAgentSteering({
+    agent: gk,
+    targetX: meet.x,
+    targetY: meet.y,
+    sprintDemand: 1,
+    teammates: agents,
+    jockeyBallPos: { x: ball.x, y: ball.y },
+    doctrine,
+    dt,
+    skipSeparation: true,
+    noArriveSlowdown: true,
+    speedBoost: GK_RUSH_SPEED_BOOST,
+    isDefendingTeam: true,
+  });
+  if (Math.hypot(ball.x - gk.x, ball.y - gk.y) <= 0.06) setAgentPose(gk, 'gk_one_v_one_spread', 0.16, 'none');
+  return true;
+}
+
 /**
  * v12.42 the defending keeper's decisions for this tick. Returns true when it moved him (the caller
  * then leaves him alone), false to fall back to his ordinary positioning.
@@ -236,6 +276,11 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
     if (dir.isHomeAttack === isHome) return false;
     if (gk.directorSteerAt === state.simTime) return true;
     if (dir.stage === 'shot_flight' || dir.stage === 'set_piece_setup') return true;
+    // v12.49 a loose low ball in his box he clearly gets to before every attacker: he goes for it
+    // (a confirmed goal's route turns his touch into a spill toward the attackers - he never watches)
+    if ((dir.stage === 'approach' || dir.stage === 'execute_route') && steerKeeperOntoDirectorLooseBall(ctx, gk)) {
+      return true;
+    }
     const p = resolveKeeperBisectorPoint(isHome, ball.x, ball.y, resolveKeeperTrackingDepth(ballOwnDepth));
     applyAgentSteering({
       agent: gk,

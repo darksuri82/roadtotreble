@@ -1082,6 +1082,20 @@ export interface DirectorCueState {
   deadBallTimer?: number;
   /** v12.48 seconds spent in approach + route together (hard cap) */
   liveStageTimer?: number;
+  /** v12.49 seconds the route pass was held back waiting for a lane the runner really wins */
+  deliveryHoldSec?: number;
+  /** v12.49 where the rebound runs (toward the poacher, away from the keeper): his finishing spot */
+  reboundSpot?: SimVec2;
+  /** v12.49 the furthest up the attacking side had the ball in approach (the final ball is played from up there). */
+  approachPlayDepth?: number;
+  /** v12.49 the team-mate shielding the ball while the passer comes up for the lay-off, and for how long. */
+  approachFeedHolderIdx?: number;
+  feedHoldSec?: number;
+  /** v12.49 simTime of the first save: the keeper is down until this + the get-up time */
+  reboundSaveAt?: number;
+  /** v12.49 defender touches already turned into miscues / spills during this cue */
+  miscueCount?: number;
+  lastMiscueAt?: number;
 }
 
 /** v12.37 goal kick: short build-up from the back, or a long kick onto the target man. */
@@ -1669,6 +1683,23 @@ export interface PitchSimState {
     /** v12.45 ticks of the loose-ball race and of Director-time goal-side containment. */
     looseChaseTicks?: number;
     directorContainTicks?: number;
+    /** v12.49 Director route passes held back / moved / still contested, rebounds re-aimed, keeper spills, defender miscues. */
+    directorDeliveryHoldTicks?: number;
+    directorDeliveryShifts?: number;
+    directorDeliveryContested?: number;
+    directorReboundShifts?: number;
+    directorKeeperSpills?: number;
+    directorDefenderMiscues?: number;
+    directorNearMisses?: number;
+    /** v12.49 forwards caught beyond the line who came back onside at a jog. */
+    offsideJogBacks?: number;
+    /** v12.49 ticks the man on the ball shielded it, waiting for the passer to come up for the lay-off. */
+    directorFeedHoldTicks?: number;
+    /** v12.49 times the scorer was set back onside at a line-gate timeout, and the largest correction (pitch units). */
+    directorScorerSnaps?: number;
+    maxDirectorScorerSnap?: number;
+    /** v12.49 return passes / third-man moves that did not fire because a better pass was on (EPV). */
+    patternEpvVetoes?: number;
     gkSweeps?: number;
     gkClaims?: number;
     gkRushes?: number;

@@ -489,21 +489,22 @@ describe('v12.48.0 fouls', () => {
 });
 
 describe('v12.48.0 release', () => {
-  it('11. ships as v12.48.0 with the update tab, inside the 5-tab window, the guide in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.48.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.48.0');
+  it('11. v12.48.0 stays in the notes and the 5-tab update window under v12.49.0, the guide in step and without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.49.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.48.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[2].version).toBe('v12.47.0');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.44.0 ~ v12.48.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.45.0 ~ v12.49.0');
     expect(whatsNewSrc).toContain('version="v12.48.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12480')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12490')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12480'", "'v12470'", "'v12460'", "'v12450'", "'v12440'"]);
+    expect(tabIds).toEqual(["'v12490'", "'v12480'", "'v12470'", "'v12460'", "'v12450'"]);
     expect(whatsNewSrc).not.toContain('version="v12.43.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[0].codename, PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
+    const text = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

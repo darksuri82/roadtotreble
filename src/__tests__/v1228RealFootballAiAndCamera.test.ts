@@ -294,7 +294,10 @@ describe('v12.28.0 Real Football AI, 11v11 Scale Camera & Zero-Teleport Invarian
         const pressCount = defAgents.filter((a) => a.roleAction === 'press').length;
         if (pressCount > maxSimultaneousPressers) maxSimultaneousPressers = pressCount;
         if (!defGegenpress && !flankZone && sim.ball.ownerIdx !== null) {
-          if (pressCount > nonGegenpressMaxPressers) nonGegenpressMaxPressers = pressCount;
+          // v12.49 the v12.46 zonal bite (the nearest man jumping a carrier with one way out) is the one
+          // legitimate second man outside gegenpress: Delay-Cover-Balance counts the others
+          const nonBite = defAgents.filter((a) => a.roleAction === 'press' && a.masteryRole !== 'trigger_bite').length;
+          if (nonBite > nonGegenpressMaxPressers) nonGegenpressMaxPressers = nonBite;
         }
 
         const outfieldY = possAgents.slice(1).map((a) => a.y);

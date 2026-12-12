@@ -1369,6 +1369,8 @@ export function tryInitiateThirdManRun(params: {
   atkDoctrine: TeamTacticalDoctrine;
   defDoctrine: TeamTacticalDoctrine;
   oppBacklineX: number;
+  /** v12.49 the EPV check of the move (wall, runner's target) against the best pass on; omitted = no check. */
+  patternValueOk?: (wallIdx: number, runTarget: SimVec2) => boolean;
 }): boolean {
   const {
     state,
@@ -1507,6 +1509,7 @@ export function tryInitiateThirdManRun(params: {
     }
   }
   if (!bestC) return false;
+  if (params.patternValueOk && !params.patternValueOk(bestB.slotIndex, bestTarget)) return false;
 
   state.thirdMan = {
     active: true,
@@ -2418,6 +2421,18 @@ export function executeCarrierUtilityDecision(
   }
   let bestPassScore = 0;
   for (const o of options) if (o.rawScore > bestPassScore) bestPassScore = o.rawScore;
+  // v12.49 a pass pattern (the ball back to the man who gave it, a third-man move) is one more option on
+  // the EPV scale: it is only played when its value stands up against the best pass on - a long ball
+  // backwards with a forward option on is no longer a dice roll
+  let bestPassEpv = -Infinity;
+  for (const o of options) if (o.epv > bestPassEpv) bestPassEpv = o.epv;
+  const patternCompetes = (mateIdx: number, gain: number): boolean => {
+    const o = options.find((c) => c.idx === mateIdx);
+    if (!o) return false;
+    const ok = o.epv + gain >= bestPassEpv - PATTERN_EPV_SLACK;
+    if (!ok) state.stats.patternEpvVetoes = (state.stats.patternEpvVetoes ?? 0) + 1;
+    return ok;
+  };
 
   if (!passOnly) {
     const wideEarlyCross = options.some((o) => o.isBoxCross);
@@ -2756,7 +2771,18 @@ export function executeCarrierUtilityDecision(
           false,
         );
         const returnProb = clamp(prevPasser.profile.returnPassBias * 0.96, 0.36, 0.72);
-        if (laneSafety > 0.24 && nextSimRng(state) < returnProb) {
+        if (
+          laneSafety > 0.24 &&
+          nextSimRng(state) < returnProb &&
+          // the tempo of the bounce is worth a little to a side that plays it; a ball back past a free
+          // man ahead is not
+          patternCompetes(
+            prevPasser.slotIndex,
+            RETURN_PASS_TEMPO_EPV * prevPasser.profile.returnPassBias +
+              // a regista / free 10 / target man is the hub the side plays through: he wants it back
+              (RETURN_PASS_HUB_ROLES.has(prevPasser.profile.assignedRole ?? '') ? RETURN_PASS_HUB_EPV : 0),
+          )
+        ) {
           state.stats.passesAttempted += 1;
           state.stats.returnPasses += 1;
           if (isHome) state.stats.returnPassesHome += 1;
@@ -2860,6 +2886,17 @@ export function executeCarrierUtilityDecision(
       atkDoctrine,
       defDoctrine,
       oppBacklineX,
+      // the move is worth the ball to the wall plus what the runner adds beyond it (if it comes off)
+      patternValueOk: (wallIdx, runTarget) => {
+        const wall = teammates[wallIdx];
+        const opt = options.find((c) => c.idx === wallIdx);
+        const gain = opt
+          ? opt.pComp *
+            THIRD_MAN_RELEASE_P *
+            Math.max(0, sampleExpectedThreat(isHome, runTarget.x, runTarget.y) - sampleExpectedThreat(isHome, wall.x, wall.y))
+          : 0;
+        return patternCompetes(wallIdx, gain);
+      },
     })
   ) {
     return;
@@ -3142,8 +3179,17 @@ export function resolvePassLaneStepIn(
   isHome: boolean,
 ): { idx: number; point: SimVec2; aggressive: boolean } | null {
   const b = state.ball;
+  // v12.49 also during an open-play highlight's approach / route (nobody watches its passes go by;
+  // the Director's own marker is steered by the Director and is skipped)
+  const dir = state.director;
+  const directorOpenPlay =
+    dir !== null &&
+    (dir.stage === 'approach' || dir.stage === 'execute_route') &&
+    dir.pattern !== 'penalty_kick' &&
+    dir.pattern !== 'corner_kick' &&
+    dir.pattern !== 'direct_free_kick';
   if (
-    state.director ||
+    (dir && !directorOpenPlay) ||
     state.restart ||
     b.ownerIdx !== null ||
     b.flightProgress >= INTERCEPT_MAX_PROGRESS ||
@@ -3163,6 +3209,7 @@ export function resolvePassLaneStepIn(
   let bestClosest = 9;
   let best: { idx: number; point: SimVec2; aggressive: boolean } | null = null;
   for (let i = 1; i < agents.length; i += 1) {
+    if (dir && dir.isHomeAttack !== isHome && i === dir.defenderIdx) continue;
     const a = agents[i];
     const runSpeed = Math.max(0.08, a.profile.baseMaxSpeed) * PASS_PATH_DEFENDER_SPEED_MULT;
     let myReach = 999;
@@ -3933,7 +3980,11 @@ export function updateTeamAgentsTactical(params: {
           (isDirAtk &&
             (i === state.director.scorerIdx ||
               i === state.director.assisterIdx ||
-              (dStage === 'approach' && i === state.director.approachRecoverIdx) ||
+              // v12.49 the recoverer is the Director's only while he is chasing it (never left frozen)
+              (dStage === 'approach' &&
+                i === state.director.approachRecoverIdx &&
+                state.director.approachPhase === 'recover') ||
+              (dStage === 'approach' && i === state.director.approachFeedHolderIdx) ||
               dPat === 'penalty_kick')) ||
           (!isDirAtk &&
             ((dStage === 'shot_flight' && i === 0) ||
@@ -4545,6 +4596,8 @@ export function updateTeamAgentsTactical(params: {
     let targetY = anchor.y;
     let sprintDemand =
       mode === 'transition_attack' || mode === 'transition_defend' ? 0.85 : 0.56;
+    /** v12.49 pace below his running pace (a jog back onside); undefined = his normal pace. */
+    let paceMult: number | undefined;
     if (
       hasBall &&
       agent.profile.assignedRole === 'overlapping_wb' &&
@@ -5182,11 +5235,49 @@ export function updateTeamAgentsTactical(params: {
           (isHome ? 1 : -1) * resolveLineReadErrorX(state, isHome, i, iq);
         const holdX = resolveOnsideHoldX(lineReadX, isHome, offsideHoldMarginOf(agent));
         if (getAttackDepth(isHome, targetX) > getAttackDepth(isHome, holdX)) targetX = holdX;
-        // Caught beyond it as he reads it (the line stepped up / the run was too early): he hurries back
+        // Caught beyond it as he reads it (the line stepped up / the run was too early): he comes back
+        // v12.49 at a jog, facing play (a forward does not sprint at his own goal to get onside); only a
+        // man left well beyond it picks up the pace
         if (isInOffsidePosition(agent.x, lineReadX, isHome)) {
-          sprintDemand = Math.max(sprintDemand, 0.95);
+          const beyond = getAttackDepth(isHome, agent.x) - getAttackDepth(isHome, lineReadX);
+          const hurry = beyond > OFFSIDE_RECOVER_HURRY_GAP;
+          sprintDemand = hurry ? OFFSIDE_RECOVER_HURRY_SPRINT : 0;
+          paceMult = hurry ? OFFSIDE_RECOVER_HURRY_PACE : OFFSIDE_RECOVER_JOG_PACE;
+          state.stats.offsideJogBacks = (state.stats.offsideJogBacks ?? 0) + (hurry ? 0 : 1);
         }
       }
+    }
+
+    // v12.49 with the ball in the final third a forward does not run back to his shape spot: he holds the
+    // edge of the play (the cut-back, the second ball), always behind the ball so onside
+    if (
+      hasBall &&
+      i !== 0 &&
+      intent === 'hold_shape' &&
+      (!carrier || i !== carrier.slotIndex) &&
+      ballDepth >= FINAL_THIRD_MIN_DEPTH &&
+      FORWARD_HOLD_SUBS.has(agent.profile.subPosition)
+    ) {
+      const floor = ballDepth - FORWARD_MAX_BEHIND_BALL;
+      if (getAttackDepth(isHome, targetX) < floor) targetX = atkX(isHome, Math.min(floor, Math.max(getAttackDepth(isHome, agent.x), getAttackDepth(isHome, targetX))));
+    }
+    // v12.49 in possession, a forward up the pitch who drifts back into the shape does it at a jog, facing
+    // play (he is not chasing anything; a man checking short for the ball keeps his pace)
+    const agentDepthNow = getAttackDepth(isHome, agent.x);
+    if (
+      hasBall &&
+      paceMult === undefined &&
+      i !== 0 &&
+      intent === 'hold_shape' &&
+      (!carrier || i !== carrier.slotIndex) &&
+      mode !== 'transition_attack' &&
+      FORWARD_HOLD_SUBS.has(agent.profile.subPosition) &&
+      agentDepthNow >= SHAPE_DRIFT_BACK_MIN_DEPTH &&
+      (agentDepthNow > ballDepth + SHAPE_DRIFT_BACK_MIN_AHEAD || agentDepthNow >= FINAL_THIRD_MIN_DEPTH) &&
+      agentDepthNow - getAttackDepth(isHome, targetX) > SHAPE_DRIFT_BACK_MIN_GAP
+    ) {
+      sprintDemand = 0;
+      paceMult = SHAPE_DRIFT_BACK_PACE;
     }
 
     applyAgentSteering({
@@ -5201,9 +5292,27 @@ export function updateTeamAgentsTactical(params: {
       dt: effDt,
       isJockeying: jockeyNow || undefined,
       isDefendingTeam: !hasBall,
+      speedBoost: paceMult,
     });
   }
 }
+
+/** v12.49 drifting back into the shape in possession: a jog (~40 % of his top speed) ... */
+export const SHAPE_DRIFT_BACK_PACE = 0.52;
+/** v12.49 forwards who hold the edge of play with the ball in the final third, at most this far behind it (~17 m). */
+export const FORWARD_HOLD_SUBS: ReadonlySet<string> = new Set(['ST', 'LW', 'RW', 'CAM']);
+export const FORWARD_MAX_BEHIND_BALL = 0.16;
+/** ... for a forward in their half, this far up the pitch from the ball, going back more than this. */
+export const SHAPE_DRIFT_BACK_MIN_DEPTH = 0.55;
+export const SHAPE_DRIFT_BACK_MIN_AHEAD = 0.05;
+export const SHAPE_DRIFT_BACK_MIN_GAP = 0.02;
+
+/** v12.49 a forward caught offside comes back onside at a jog (~38 % of his top speed) ... */
+export const OFFSIDE_RECOVER_JOG_PACE = 0.5;
+/** ... unless he is left this far beyond the line (~8 m): then briskly, still short of a sprint. */
+export const OFFSIDE_RECOVER_HURRY_GAP = 0.075;
+export const OFFSIDE_RECOVER_HURRY_PACE = 0.82;
+export const OFFSIDE_RECOVER_HURRY_SPRINT = 0.35;
 
 /** v12.42 ball-zone spacing: off-ball team-mates of the carrier offer from this far (~20 m). */
 export const BALL_ZONE_SUPPORT_CLEAR = 0.19;
@@ -5229,6 +5338,16 @@ export const COUNTER_ALL_RUNS_URGENCY = 0.72;
 export const GEGENPRESS_HUNT_SPEED_BOOST = 1.12;
 /** v12.42 inside its own box (own depth <= 0.18) a defence marks tight: no spacing. */
 export const BALL_ZONE_BOX_EXEMPT_OWN_DEPTH = 0.18;
+
+/** v12.49 a pass pattern plays when its EPV is within this of the best pass on (about a softmax coin flip). */
+export const PATTERN_EPV_SLACK = 0.012;
+/** v12.49 the tempo of a return bounce, worth this x the wall's return-pass bias in EPV. */
+export const RETURN_PASS_TEMPO_EPV = 0.01;
+/** v12.49 the side's hub (regista / free 10 / target man) is worth this much more as the man the ball goes back to. */
+export const RETURN_PASS_HUB_ROLES: ReadonlySet<string> = new Set(['regista', 'free_roam_10', 'target_man']);
+export const RETURN_PASS_HUB_EPV = 0.014;
+/** v12.49 the third-man release (B -> running C) comes off about this often, for the value it adds. */
+export const THIRD_MAN_RELEASE_P = 0.6;
 
 /** v12.42 EPV marked off a third ball back to the same partner (A->B->A->B). */
 export const PING_PONG_EPV_PENALTY = 0.03;
