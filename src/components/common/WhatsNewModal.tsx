@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.45.0 ~ v12.49.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.46.0 ~ v12.50.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12490' | 'v12480' | 'v12470' | 'v12460' | 'v12450';
+type WhatsNewTabId = 'v12500' | 'v12490' | 'v12480' | 'v12470' | 'v12460';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12500', label: '미터 단위 공 물리·걷기와 질주·8방향 선수·반칙 종류별 장면·달려와 판정하는 주심', badge: '12.50.0' },
   { id: 'v12490', label: '지켜보지 않는 수비·다시 몸을 던지는 골키퍼·공격수 앞 리바운드·기대 가치로 고르는 연계', badge: '12.49.0' },
   { id: 'v12480', label: '세부 능력치까지 오르는 성장·몸이 닿아야 부는 휘슬·반칙 종류별 동작·차분한 킥오프', badge: '12.48.0' },
   { id: 'v12470', label: '약팀의 버티기·반칙 장면·골킥과 골키퍼 배급·세트피스 루틴', badge: '12.47.0' },
   { id: 'v12460', label: '빌드업 +1·압박 탈출 6원리·맨투맨과 지역 블록', badge: '12.46.0' },
-  { id: 'v12450', label: '하나의 물리로 움직이는 공·멈추지 않는 루즈볼·새 동작 35종', badge: '12.45.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12490');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12500');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,64 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12500' && (
+            <UpdateSheet
+              version="v12.50.0"
+              isLatest
+              headline="미터 단위 공 물리 · 걷기 · 조깅 · 달리기 · 전력 질주 · 8방향 선수 · 반칙 종류별 장면 · 달려와 판정하는 주심"
+              sections={[
+                {
+                  title: '실제 속도로 구르는 공',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">잔디에서 느려지는 공</strong>: 공이 실제 거리와 속도로 움직이고, 구르는 동안 잔디에서 자연스럽게 느려집니다. 터치 없이 혼자 빨라지거나 휘지 않습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">빠른 연계는 그대로</strong>: 땅볼 패스는 전력 질주의 약 두 배 속도로 나가 받는 선수에게 힘 있게 도착합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '걷기 · 조깅 · 달리기 · 전력 질주',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">의도에 맞는 속도</strong>: 급하지 않으면 걷거나 조깅하고, 공을 쫓거나 침투할 때만 전력 질주합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">멈추고 도는 몸</strong>: 멈출 때는 미리 속도를 줄이고, 크게 방향을 틀 때는 디딤발을 딛고 다시 가속합니다. 공을 보며 물러날 때는 뒷걸음, 더 빨라야 하면 돌아서 뜁니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">8방향</strong>: 선수가 위 · 아래 · 대각선까지 8방향을 바라보며 움직입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '반칙과 주심',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">반칙 종류별 장면</strong>: 뒤에서 걸기 · 하이킥 · 진로 방해 · 핸드볼이 더해졌고, 자막이 반칙 이름을 알려 줍니다. 걸려 넘어진 선수는 잠시 쓰러져 있고, 반칙한 선수는 두 팔을 들어 항의합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">주심</strong>: 공 뒤쪽 대각선을 따라 뛰다가 휘슬이 울리면 반칙 지점으로 달려와 판정합니다. 유니폼은 두 팀과 골키퍼 색을 피해 정해집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">휘슬 순간</strong>: 1배속에서는 휘슬 직후 화면이 잠깐 느려지고, 카메라가 반칙 지점을 조금 당겨 보여 줍니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12490' && (
             <UpdateSheet
               version="v12.49.0"
-              isLatest
               headline="지켜보지 않는 수비 · 다시 몸을 던지는 골키퍼 · 공격수 앞으로 흐르는 리바운드 · 기대 가치로 고르는 연계 · 걸어서 돌아오는 오프사이드"
               sections={[
                 {
@@ -466,88 +520,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12450' && (
-            <UpdateSheet
-              version="v12.45.0"
-              headline="하나의 물리로 움직이는 공 · 멈추지 않는 루즈볼과 살아 있는 수비 · 골키퍼 12동작 · 트래핑 · 걸음 · 턴 · 개인기 새 동작 35종"
-              sections={[
-                {
-                  title: '하나의 물리로 움직이는 공',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">모든 공이 같은 물리</strong>: 드리블 · 패스 · 크로스 · 슈팅 · 튕김이 모두 같은 물리(1/60초 단위)로 움직이고, 발이 닿는 순간의 힘으로만 방향이 바뀝니다. 화면의 공은 물리 위치 그대로 그려져 공이 순간이동하듯 튀는 장면이 사라졌습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">몸에 맞으면 튕겨 나감</strong>: 낮게 굴러온 공이 선수 몸에 닿으면 그 자리에서 튕겨 나갑니다. 개인기도 발이 공을 건드리는 박자에만 공을 밀어 줍니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '멈추지 않는 루즈볼 · 살아 있는 수비',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">골키퍼</strong>: 손이 닿는 루즈볼은 바로 잡고, 공격수가 바짝 붙어 있으면 그 자리에서 걷어냅니다. 박스 안의 느린 공에는 수비수보다 확실히 가깝거나 수비수가 등을 지고 있으면 먼저 나옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">튀는 공도 바로</strong>: 튀어 오른 공도 가슴 · 허벅지로 받아 내고, 양 팀에서 가장 가까운 1~2명이 공이 떨어질 자리로 곧바로 달려갑니다. 루즈볼 주변에서 서로 간격만 벌리며 멈춰 서는 장면도 없어졌습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">득점 장면에서도</strong>: 골로 이어지는 장면에서도 수비와 골키퍼가 압박하고 각을 좁힙니다. 기록된 스코어와 시간은 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '골키퍼 12동작',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">다듬은 동작</strong>: 준비 자세 · 10프레임 다이빙 · 스위핑 클리어가 더 또렷해졌습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">새 동작 9종</strong>: 좌우 스텝 · 낮은 공 걷어 올리기 · 가슴 높이 캐치 · 공중볼 잡기 · 펀칭 · 주저앉으며 막기 · 1대1 몸 펼치기 · 굴려 던지기 · 펀트킥.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '트래핑 · 걸음 · 턴 · 개인기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">첫 터치 6종</strong>: 안쪽으로 방향 바꾸기 · 바깥발로 치고 나가기 · 발바닥으로 멈추기 · 허벅지 · 공중볼 죽이기(드리블 84 이상) · 머리로 받아 내리기. 받기 · 가슴 트래핑도 8프레임이 되었습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">걸음 6종</strong>: 둘러보며 걷기 · 템포 조절 걸음 · 천천히 노리는 드리블 · 멈췄다 치고 나가기 · 디딤 후 꺾기 · 뒷걸음 추적. 달린 거리에 맞춰 보폭이 재생됩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">턴 3종 · 개인기 6종</strong>: 훅 턴 · 발바닥 끌어 돌기 · 앞으로 띄워 돌기 · V 드래그 · 베르바토프 턴 · 맥기디 스핀 · 호날두 찹 · 스쿱 턴 · 슈팅 페인트 후 멈춤.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">패스 · 슈팅</strong>: 트리벨라 · 라보나(드리블 87 · 크로스 82 이상, 드물게) · 슬라이딩으로 살려 주는 패스 · 시저스 발리(10프레임) · 다이빙 헤더.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">능력치에 맞는 동작</strong>: 화려한 기술은 드리블 85 이상의 기술자 스타일 선수가 쓰고, 드리블 75 미만 선수는 발바닥 멈춤 · 발바닥 턴 · 기본 패스로 침착하게 처리합니다. 전체 74종 590프레임이며, 새 동작은 처음 쓰일 때만 그려져 킥오프는 그대로 빠릅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '절제된 이펙트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">동작에 맞춘 작은 효과</strong>: 급정거 먼지 · 속도선 · 잔디 튐 · 감아 차기 궤적 · 회전 호 · 페인트 순간 섬광 · 발리와 헤더 임팩트(화면만 0.036초 멈춤) · 펀칭 별폭발 · 장갑 스파크 · 공중볼 잡기 반짝임. 4배속은 가볍게 유지됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
         </div>
 
         {/* Footer */}

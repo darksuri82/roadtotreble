@@ -1,3 +1,4 @@
+import { meterDist } from './pitchBallRoll';
 import type {
   AttackRouteId,
   HighlightOutcomeType,
@@ -19,7 +20,8 @@ import type {
   SimVec2,
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
-import { advanceLocomotionAnimPhase } from './pitchSimTypes';
+import { advanceLocomotionAnimPhase, computeAgentAnimTimerRate } from './pitchSimTypes';
+import { createRefereeState, stepReferee } from './pitchReferee';
 import {
   applyGrammarGearToDoctrine,
   readTeamGear,
@@ -42,6 +44,10 @@ import {
   applyAgentSteering,
   applyContactLunge,
   applyFoulContactMotions,
+  cosmeticRoll,
+  FOUL_PROTEST_AT_SEC,
+  FOUL_PROTEST_SEC,
+  isChallengeFromBehind,
   FOUL_STYLE_LABELS,
   resolveFoulStyle,
   atkX,
@@ -311,6 +317,13 @@ export const DIRECTOR_WALL_FORM_OFFSET = 0.012;
 export const DIRECTOR_CORNER_TRAIN_SPLIT_SEC = 0.6;
 /** v12.37 approach: after this long past its duration the nearest attacker is designated and the cue goes on. */
 export const MAX_APPROACH_OVERTIME_SEC = 1.6;
+/** v12.50 a penalty earned as a handball: the ball must be at the defender (m-equivalent ~2 m), ~1 in 5. */
+export const EARN_HANDBALL_REACH = 0.02;
+export const EARN_PENALTY_HANDBALL_SHARE = 0.22;
+/** v12.50 a fouled man in a Director set-piece earn stays down this long at most (the staging follows). */
+export const EARN_FOUL_MAX_DOWN_SEC = 1.2;
+/** v12.50: longest a solo carrier may drive a deep ball on toward midfield before the duel starts. */
+export const SOLO_APPROACH_CARRY_MAX_SEC = 4.4;
 /** v12.37 anti-stall watchdogs (live play). */
 export const ANTI_STALL_LOOSE_BALL_SEC = 1.8;
 export const ANTI_STALL_ALL_STILL_SEC = 2.2;
@@ -903,6 +916,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     broadcastBanner: null,
     cardFlash: null,
     foulSpotHighlight: null,
+    referee: createRefereeState(),
     setPieceFlick: null,
     keeperDistribution: null,
     whistlePauseTimer: 0,
@@ -938,6 +952,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
       returnPasses: 0,
       returnPassesHome: 0,
       returnPassesAway: 0,
+      returnPassesToSlotHome: Array.from({ length: 11 }, () => 0),
       crossesAttempted: 0,
       touchesBySlotHome: Array.from({ length: 11 }, () => 0),
       touchesBySlotAway: Array.from({ length: 11 }, () => 0),
@@ -2794,6 +2809,9 @@ function beginEarnWhistle(state: PitchSimState, dirCue: DirectorCueState, earned
   dirCue.earnWhistleAt = dirCue.stageTimer;
   dirCue.earnWhistleDur = resolveSetPieceWhistleSec(dirCue.pattern);
   if (earnedOnPitch) state.stats.earnedSetPieces += 1;
+  // v12.50 a foul given on the pitch names its offence on the ribbon (handball, trip, ...)
+  const fh = state.foulSpotHighlight;
+  const named = earnedOnPitch && fh != null && fh.ttl > 0 && dirCue.pattern !== 'corner_kick';
   // One ribbon + the referee's whistle beat (no floating text over the players)
   showBroadcastBanner(
     state,
@@ -2803,6 +2821,7 @@ function beginEarnWhistle(state: PitchSimState, dirCue: DirectorCueState, earned
         ? 'penalty_kick'
         : 'free_kick',
     dirCue.isHomeAttack,
+    named && fh ? { subtitle: FOUL_STYLE_LABELS[fh.style] } : {},
   );
 }
 
@@ -3246,9 +3265,17 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
       fouler,
       victim: actor,
       victimIsHome: isH,
-      style: resolveFoulStyle(state, fouler, dirCue.pattern !== 'penalty_kick'),
+      style:
+        // v12.50 about one penalty in five is a handball: the ball struck the defender's arm
+        dirCue.pattern === 'penalty_kick' &&
+        Math.hypot(fouler.x - ball.x, fouler.y - ball.y) <= EARN_HANDBALL_REACH &&
+        cosmeticRoll(state, 0x5f21) < EARN_PENALTY_HANDBALL_SHARE
+          ? 'handball'
+          : resolveFoulStyle(state, fouler, dirCue.pattern !== 'penalty_kick', actor),
       spotX: ball.x,
       spotY: ball.y,
+      // the set piece is staged right after: he is back up for it
+      maxDownSec: EARN_FOUL_MAX_DOWN_SEC,
     });
     settleBallOutOfPlay(state);
     beginEarnWhistle(state, dirCue, true);
@@ -3448,7 +3475,9 @@ function stepCardFoulCut(state: PitchSimState, dt: number): void {
   victim.vy = (ky / kd) * 0.06;
   // v12.47 the booking foul is a late challenge that takes the man down (crimson ring on the spot)
   // v12.48 one that came in sliding is the sliding foul from behind
-  const cardFoulStyle: PitchFoulStyle = fouler.spriteAction === 'slide_tackle' ? 'slide' : 'tackle';
+  // v12.50 from behind his run it is the trip
+  const cardFoulStyle: PitchFoulStyle =
+    fouler.spriteAction === 'slide_tackle' ? 'slide' : isChallengeFromBehind(fouler, victim) ? 'trip' : 'tackle';
   applyFoulContactMotions(state, {
     fouler,
     victim,
@@ -3508,6 +3537,12 @@ function stepWhistleBeat(state: PitchSimState, dt: number): void {
       const a = agents[i];
       a.prevX = a.x;
       a.prevY = a.y;
+      // v12.50 the challenge / the fall / the protest play out while play is held
+      if (a.spriteActionLockTimer > 0) {
+        a.spriteAnimTimer += dt * computeAgentAnimTimerRate(a.spriteAction, 0);
+        a.spriteActionLockTimer = Math.max(0, a.spriteActionLockTimer - dt);
+      }
+      if ((a.foulDownTimer ?? 0) > 0) a.foulDownTimer = Math.max(0, (a.foulDownTimer ?? 0) - dt);
       a.vx *= decay;
       a.vy *= decay;
       const step = Math.hypot(a.vx, a.vy) * dt;
@@ -4429,6 +4464,24 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       }
     }
 
+    // v12.50 a feed that ran past its man (his run-onto window is over): whoever is now nearest goes
+    // after it, instead of the one man chasing a ball rolling away from him
+    if (
+      dirCue.approachPhase === 'pass_to_actor' &&
+      dirCue.approachPassSent &&
+      state.ball.ownerIdx === null &&
+      state.ball.flightProgress >= 1 &&
+      state.ball.receptionWindow <= 0 &&
+      state.ball.passTargetIdx === null &&
+      Math.hypot(state.ball.x - receiver.x, state.ball.y - receiver.y) > DIRECTOR_BALL_CONTACT_RADIUS
+    ) {
+      dirCue.approachPhase = 'recover';
+      dirCue.approachRecoverIdx = findNearestOutfieldIdx(atkAgents, state.ball.x, state.ball.y);
+      dirCue.approachRecoverTimer = 0;
+      dirCue.approachPassSent = false;
+      state.stats.directorMissedFeedRecovers = (state.stats.directorMissedFeedRecovers ?? 0) + 1;
+    }
+
     const chaseLooseBallTarget =
       state.ball.ownerIdx === null && state.ball.flightProgress >= 1
         ? { x: state.ball.x, y: state.ball.y }
@@ -4542,10 +4595,14 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       Math.hypot(state.ball.x - receiver.x, state.ball.y - receiver.y) <=
         DIRECTOR_BALL_CONTACT_RADIUS;
     const soloReadyInMidfield = !isSolo || getAttackDepth(isH, scorer.x) >= 0.46;
+    // v12.50: real carrying speed (8-9 m/s) needs longer than 1.75 s to bring a deep solo ball
+    // to midfield, so a solo carrier keeps driving on until he gets there (capped).
+    const soloStillCarrying =
+      isSolo && receivedByActor && !soloReadyInMidfield && dirCue.stageTimer < SOLO_APPROACH_CARRY_MAX_SEC;
 
     if (
       (receivedByActor && soloReadyInMidfield) ||
-      (dirCue.stageTimer >= dirCue.stageDuration && (receivedByActor || ballNearActor))
+      (dirCue.stageTimer >= dirCue.stageDuration && !soloStillCarrying && (receivedByActor || ballNearActor))
     ) {
       if (!receivedByActor && ballNearActor) {
         state.ball.ownerTeamIsHome = isH;
@@ -6382,6 +6439,8 @@ export function resolveDirectorRoutePassTarget(params: {
         flightType,
         Math.hypot(target.x - from.x, target.y - from.y),
         speedOverride,
+        undefined,
+        meterDist(target.x - from.x, target.y - from.y),
       ).duration;
       // He has to get going first (0.9): a ball into his stride, not one he chases down
       const reach = runSpeed * flightSec * 0.9 + PASS_RECEPTION_RADIUS;
@@ -6746,13 +6805,20 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     beginOpenPlayFreeKick(state, duel.carrierIsHome, carrier.slotIndex, defender.slotIndex, {
       // beaten -> he holds / shoves the man going past him; won it through the man from behind ->
       // the late tackle (a slide when he went to ground)
+      // v12.50 clipped from behind (trip), a body put in his way (obstruction), a boot up (high foot)
       foulStyle: duel.carrierWins
         ? fromBehind >= 0.55
-          ? 'shove'
-          : 'hold'
+          ? cosmeticRoll(state, 0x5f31 + defender.slotIndex) < 0.55
+            ? 'trip'
+            : 'shove'
+          : cosmeticRoll(state, 0x5f33 + defender.slotIndex) < 0.25
+            ? 'obstruction'
+            : 'hold'
         : fromBehind >= 0.55 && defender.profile.attrs.def < 72
           ? 'slide'
-          : 'tackle',
+          : cosmeticRoll(state, 0x5f35 + defender.slotIndex) < 0.12
+            ? 'high_foot'
+            : 'tackle',
     })
   ) {
     // Drawing the foul is the carrier's duel: his side keeps the ball with a free kick
@@ -7088,9 +7154,18 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     if (state.cardFlash.ttl <= 0) state.cardFlash = null;
   }
   if (state.foulSpotHighlight) {
-    state.foulSpotHighlight.ttl -= dt;
-    if (state.foulSpotHighlight.ttl <= 0) state.foulSpotHighlight = null;
+    const fh = state.foulSpotHighlight;
+    fh.ttl -= dt;
+    // v12.50 the fouler throws his arms up at the call
+    if (!fh.protested && fh.maxTtl - fh.ttl >= FOUL_PROTEST_AT_SEC) {
+      fh.protested = true;
+      const fouler = (fh.victimIsHome ? state.awayAgents : state.homeAgents)[fh.foulerIdx];
+      if (fouler && fouler.slotIndex !== 0) setAgentPose(fouler, 'set_piece_signal_double', FOUL_PROTEST_SEC, 'none');
+    }
+    if (fh.ttl <= 0) state.foulSpotHighlight = null;
   }
+  // v12.50 the referee runs his diagonal, to the foul, and signals (cosmetic, every step)
+  stepReferee(state, dt);
   // v12.35 referee's whistle: play (and the match clock) is held for a breath, then goes on
   stepCardFoulAftermath(state, dt);
   if (state.whistlePauseTimer > 0) {

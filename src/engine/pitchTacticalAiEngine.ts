@@ -2770,9 +2770,12 @@ export function executeCarrierUtilityDecision(
           defDoctrine,
           false,
         );
-        const returnProb = clamp(prevPasser.profile.returnPassBias * 0.96, 0.36, 0.72);
+        const isHub = RETURN_PASS_HUB_ROLES.has(prevPasser.profile.assignedRole ?? '');
+        const returnProb = isHub
+          ? clamp(prevPasser.profile.returnPassBias * 1.12, 0.5, 0.88)
+          : clamp(prevPasser.profile.returnPassBias * 0.96, 0.36, 0.72);
         if (
-          laneSafety > 0.24 &&
+          laneSafety > (isHub ? RETURN_PASS_HUB_LANE_MIN : 0.24) &&
           nextSimRng(state) < returnProb &&
           // the tempo of the bounce is worth a little to a side that plays it; a ball back past a free
           // man ahead is not
@@ -2780,13 +2783,15 @@ export function executeCarrierUtilityDecision(
             prevPasser.slotIndex,
             RETURN_PASS_TEMPO_EPV * prevPasser.profile.returnPassBias +
               // a regista / free 10 / target man is the hub the side plays through: he wants it back
-              (RETURN_PASS_HUB_ROLES.has(prevPasser.profile.assignedRole ?? '') ? RETURN_PASS_HUB_EPV : 0),
+              (isHub ? RETURN_PASS_HUB_EPV : 0),
           )
         ) {
           state.stats.passesAttempted += 1;
           state.stats.returnPasses += 1;
-          if (isHome) state.stats.returnPassesHome += 1;
-          else state.stats.returnPassesAway += 1;
+          if (isHome) {
+            state.stats.returnPassesHome += 1;
+            state.stats.returnPassesToSlotHome[prevPasser.slotIndex] += 1;
+          } else state.stats.returnPassesAway += 1;
           state.recycleCount += 1;
           if (isHome) {
             state.stats.passesBySlotHome[carrierIdx] += 1;
@@ -3075,8 +3080,10 @@ export function executeCarrierUtilityDecision(
 
   if (state.lastPasserIsHome === isHome && state.lastPasserIdx === chosen.idx) {
     state.stats.returnPasses += 1;
-    if (isHome) state.stats.returnPassesHome += 1;
-    else state.stats.returnPassesAway += 1;
+    if (isHome) {
+      state.stats.returnPassesHome += 1;
+      state.stats.returnPassesToSlotHome[chosen.idx] += 1;
+    } else state.stats.returnPassesAway += 1;
   }
   if (isHome) {
     state.stats.passesBySlotHome[carrierIdx] += 1;
@@ -5345,7 +5352,9 @@ export const PATTERN_EPV_SLACK = 0.012;
 export const RETURN_PASS_TEMPO_EPV = 0.01;
 /** v12.49 the side's hub (regista / free 10 / target man) is worth this much more as the man the ball goes back to. */
 export const RETURN_PASS_HUB_ROLES: ReadonlySet<string> = new Set(['regista', 'free_roam_10', 'target_man']);
-export const RETURN_PASS_HUB_EPV = 0.014;
+export const RETURN_PASS_HUB_EPV = 0.028;
+/** v12.50 the hub shows for it in a tighter gap: the lane to him may be this much narrower. */
+export const RETURN_PASS_HUB_LANE_MIN = 0.15;
 /** v12.49 the third-man release (B -> running C) comes off about this often, for the value it adds. */
 export const THIRD_MAN_RELEASE_P = 0.6;
 

@@ -402,9 +402,52 @@ export const PITCH_STRIDE_LENGTHS = {
 /** Fastest gait cadence in cycles per sim second (a 0.2 u/s sprint stays foot-locked). */
 export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 6.5;
 /** The gait phase only advances above this speed (sub-pixel arrive creep never animates a stride). */
-export const PITCH_GAIT_PHASE_MIN_SPEED = 0.01;
+export const PITCH_GAIT_PHASE_MIN_SPEED = 0.6 / 105;
 /** A moving player only settles back to idle below this speed (0.008..0.010 hysteresis band). */
-export const PITCH_GAIT_IDLE_SETTLE_SPEED = 0.008;
+export const PITCH_GAIT_IDLE_SETTLE_SPEED = 0.45 / 105;
+
+/** v12.50 an 8-way facing octant is only left this far past its edge (no flicker between views). */
+export const FACING_OCTANT_HYSTERESIS_DEG = 12;
+
+/**
+ * v12.50 ground facing octant (0 E, 1 SE toward the camera, 2 S, 3 SW, 4 W, 5 NW, 6 N away, 7 NE)
+ * of a normalized-space facing angle, measured on the real 105 x 68 ground, with hysteresis.
+ */
+export function resolveFacingOctant(facingAngle: number, prev: number | undefined): number {
+  const deg = (Math.atan2(Math.sin(facingAngle) * 68, Math.cos(facingAngle) * 105) * 180) / Math.PI;
+  const oct = ((Math.round(deg / 45) % 8) + 8) % 8;
+  if (prev === undefined || prev === oct) return oct;
+  let d = deg - prev * 45;
+  while (d > 180) d -= 360;
+  while (d < -180) d += 360;
+  return Math.abs(d) < 22.5 + FACING_OCTANT_HYSTERESIS_DEG ? prev : oct;
+}
+
+/**
+ * v12.50 sprite row for an 8-way facing octant: view * 2 + mirrored (views 0 side, 1 three-quarter
+ * toward the camera, 2 three-quarter away, 3 front, 4 back). Straight toward / away keeps the side.
+ */
+export function resolvePitchSpriteRowForOctant(octant: number, facingRight: boolean): number {
+  const o = ((Math.round(octant) % 8) + 8) % 8;
+  switch (o) {
+    case 0:
+      return 0;
+    case 1:
+      return 2;
+    case 2:
+      return facingRight ? 6 : 7;
+    case 3:
+      return 3;
+    case 4:
+      return 1;
+    case 5:
+      return 5;
+    case 6:
+      return facingRight ? 8 : 9;
+    default:
+      return 4;
+  }
+}
 
 export function resolveLocomotionStrideLength(action: PitchSpriteAction): number {
   if (action === 'sprint') return PITCH_STRIDE_LENGTHS.sprint;
@@ -681,6 +724,8 @@ export interface PitchFoulSpotHighlight {
   style: PitchFoulStyle;
   ttl: number;
   maxTtl: number;
+  /** v12.50 the fouler has thrown his arms up at the call. */
+  protested?: boolean;
 }
 
 /** v12.47 a tackle from the side / behind (trip) or a push / hold in a contest (stagger). */
@@ -689,7 +734,17 @@ export interface PitchFoulSpotHighlight {
  * tackle - late lunge, the man is tripped; push - shoulder barge, he staggers; hold - shirt pull as he
  * goes past; shove - two hands in his back, he goes down; slide - sliding in from behind.
  */
-export type PitchFoulStyle = 'tackle' | 'push' | 'hold' | 'shove' | 'slide';
+export type PitchFoulStyle =
+  | 'tackle'
+  | 'push'
+  | 'hold'
+  | 'shove'
+  | 'slide'
+  // v12.50 trip from behind, a high boot, a body block off the ball, a handball (penalty in the box)
+  | 'trip'
+  | 'high_foot'
+  | 'obstruction'
+  | 'handball';
 
 /** v12.47 near-post flick-on of a corner / long throw. */
 export interface PitchSetPieceFlick {
@@ -718,6 +773,27 @@ export interface PitchKeeperDistribution {
   dropTargetIdx: number | null;
 }
 
+/** v12.50 the referee (cosmetic: never touches the ball, never blocks a lane). */
+export interface PitchRefereeState {
+  x: number;
+  y: number;
+  prevX: number;
+  prevY: number;
+  vx: number;
+  vy: number;
+  facingRight: boolean;
+  facingAngle: number;
+  facingOctant: number;
+  spriteRow: number;
+  spriteAction: PitchSpriteAction;
+  spriteAnimTimer: number;
+  animPhase: number;
+  /** > 0 while he blows / points / holds the card up. */
+  signalTimer: number;
+  /** the foul / card the current gesture belongs to (one gesture per event). */
+  signalKey: string;
+}
+
 export interface PitchCardFlash {
   isHome: boolean;
   idx: number;
@@ -728,6 +804,8 @@ export interface PitchCardFlash {
 
 export interface PlayerAgentState {
   slotIndex: number;
+  /** v12.50 seconds a fouled player stays down on the turf (he does not move meanwhile). */
+  foulDownTimer?: number;
   isHome: boolean;
   x: number;
   y: number;
@@ -738,6 +816,10 @@ export interface PlayerAgentState {
   heading: number; // radians
   facingAngle: number; // decoupled jockey/visual facing angle (radians)
   facingRight: boolean; // sprite facing direction with +-18deg hysteresis deadband
+  /** v12.50 8-way facing on the ground (0 E, 1 SE toward the camera ... 6 N away, 7 NE), with hysteresis. */
+  facingOctant?: number;
+  /** v12.50 sprite row of the 8-direction locomotion views (see resolvePitchSpriteRowForOctant). */
+  spriteRow?: number;
   targetX: number;
   targetY: number;
   staminaPct: number; // 15..100
@@ -1422,6 +1504,8 @@ export interface PitchSimState {
   cardFlash: PitchCardFlash | null;
   /** v12.47 foul spot / fouled / fouler rings held for a breath after the whistle */
   foulSpotHighlight?: PitchFoulSpotHighlight | null;
+  /** v12.50 the referee figure (absent in old saved states / bare test states). */
+  referee?: PitchRefereeState;
   /** v12.47 a set-piece flick-on in flight: the near-post man glances it on to the far-post runner */
   setPieceFlick?: PitchSetPieceFlick | null;
   /** v12.47 the keeper's distribution with the ball in his hands (hold -> throw / volley / punt / drop) */
@@ -1522,6 +1606,8 @@ export interface PitchSimState {
     returnPasses: number;
     returnPassesHome: number;
     returnPassesAway: number;
+    /** v12.50 home return passes by the slot the ball came back to (the A of A -> B -> A). */
+    returnPassesToSlotHome: number[];
     crossesAttempted: number;
     touchesBySlotHome: number[];
     touchesBySlotAway: number[];
@@ -1695,6 +1781,8 @@ export interface PitchSimState {
     offsideJogBacks?: number;
     /** v12.49 ticks the man on the ball shielded it, waiting for the passer to come up for the lay-off. */
     directorFeedHoldTicks?: number;
+    /** v12.50 approach feeds that ran past their man and were chased down by the nearest attacker. */
+    directorMissedFeedRecovers?: number;
     /** v12.49 times the scorer was set back onside at a line-gate timeout, and the largest correction (pitch units). */
     directorScorerSnaps?: number;
     maxDirectorScorerSnap?: number;

@@ -65,6 +65,8 @@ export interface PitchCameraStepInput {
   framingAnchorX?: number | null;
   framingAnchorY?: number | null;
   framingBlend?: number;
+  /** v12.50 brief push-in at the whistle (1 = none, capped at 1.2) */
+  zoomBoost?: number;
 }
 
 export interface PitchCameraProjection {
@@ -300,7 +302,7 @@ export function stepPitchCamera(
     viewH,
     input.cameraMode ?? 'wide_tv',
     Boolean(input.isBoxAction),
-  );
+  ) * clamp(input.zoomBoost ?? 1, 1, 1.2);
 
   if (!cam.initialized) {
     cam.focusX = rawX;

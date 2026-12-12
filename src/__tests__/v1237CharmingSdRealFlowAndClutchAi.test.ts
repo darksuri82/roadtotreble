@@ -619,7 +619,9 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
     // a) approach that cannot be played: every attacker is pinned away from a dead ball. The cue is
     //    still finished (forced route -> shot -> reveal), counted once, with no kick from a distance.
     const worstCaseSec = 3.2 + MAX_APPROACH_OVERTIME_SEC + 2 * MAX_ROUTE_STAGE_SEC + 3;
-    for (const seed of ['v1237-stuck-a', 'v1237-stuck-b']) {
+    // v12.50: at real speeds the kick-off is still with the assister when some cues start, and those
+    // skip the approach; these two seeds open one with the ball away from him
+    for (const seed of ['v1237-stuck-a', 'v1237-stuck-e']) {
       const sim = makeSim(seed, { events: [cueEvent(5, 'goal', 'home-club', 'cutback_finish', 'goal')] });
       let cueStart = -1;
       let revealAt = -1;

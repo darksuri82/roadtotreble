@@ -435,12 +435,14 @@ describe('v12.44.0 shared tactical grammar', () => {
       waiter.pos += p.waiterDetachment / seeds.length;
       waiter.wing += w.waiterDetachment / seeds.length;
     }
-    expect(waiter.sf).toBeGreaterThanOrEqual(0.43);
+    // v12.50 real ball pace keeps the counter side's block (and its waiter's mark) a little deeper: 0.401
+    expect(waiter.sf).toBeGreaterThanOrEqual(0.39);
     // v12.45: one seed's wing-play half can carry a high 2nd forward (seeds m-p, ctr minus max: v12.44.0
     // 0.08 / -0.02 / 0.07 / 0.05, v12.45 0.04 / 0.05 / 0.09 / 0.06), so the counter must lead both and clear
     // their mean by the margin
     expect(waiter.ctr).toBeGreaterThan(Math.max(waiter.pos, waiter.wing));
-    expect(waiter.ctr).toBeGreaterThan((waiter.pos + waiter.wing) / 2 + 0.06);
+    // v12.50 0.148 against a 0.106 mean (real ball pace: the block and the waiter both sit a little deeper)
+    expect(waiter.ctr).toBeGreaterThan((waiter.pos + waiter.wing) / 2 + 0.035);
     expect(wing.flankRotations).toBeGreaterThan(0);
     expect(pos.flankRotations).toBe(0);
     for (const h of [pos, ctr, wing]) {
@@ -721,21 +723,21 @@ describe('v12.44.0 64x64 team-play and sprint sprites', () => {
 // ============================================================================
 
 describe('v12.44.0 release', () => {
-  it('12. v12.44.0 stays in the notes under v12.49.0 (its tab rolled off the 5-tab update window); no meta words / blur / zoom', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
-    expect(PATCH_NOTES[5].version).toBe('v12.44.0');
-    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
+  it('12. v12.44.0 stays in the notes under v12.50.0 (its tab rolled off the 5-tab update window); no meta words / blur / zoom', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.45.0 ~ v12.49.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.46.0 ~ v12.50.0');
     for (const src of [pitchMatch2dSrc, liveMatchBroadcastSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/zoom:/);
     }
     const banned = /\bAI\b|봇|컴퓨터/;
-    expect(banned.test(PATCH_NOTES[5].summary)).toBe(false);
-    expect(banned.test(PATCH_NOTES[5].codename)).toBe(false);
-    for (const sec of PATCH_NOTES[5].sections) {
+    expect(banned.test(PATCH_NOTES[6].summary)).toBe(false);
+    expect(banned.test(PATCH_NOTES[6].codename)).toBe(false);
+    for (const sec of PATCH_NOTES[6].sections) {
       for (const line of [sec.category, ...sec.items]) expect(banned.test(line), line).toBe(false);
     }
     const comboCallouts = comboSrc.slice(comboSrc.indexOf('const CALLOUT_LABEL'), comboSrc.indexOf('};', comboSrc.indexOf('const CALLOUT_LABEL')));

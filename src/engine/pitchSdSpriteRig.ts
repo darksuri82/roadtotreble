@@ -221,6 +221,11 @@ export interface SdPose {
   readonly smear?: { readonly leg: 'R' | 'L'; readonly hip: number; readonly knee: number };
   /** v12.34 loose-hair lag in px (default: derived from bob / air). */
   readonly hairLag?: { readonly x: number; readonly y: number };
+  /**
+   * v12.50 broadcast camera tilt for the 8-direction views: px of screen drop per px of depth toward
+   * the camera (a foot swung toward the lens sits lower). 0 = the classic side-on strip.
+   */
+  readonly elev?: number;
 }
 
 export interface SdTierMetrics {
@@ -463,20 +468,22 @@ export interface SdPoseAnchors {
   readonly toeL: SdScreenPoint;
 }
 
-function projectPoint(p: V3, yawRad: number): SdScreenPoint {
+function projectPoint(p: V3, yawRad: number, elev = 0): SdScreenPoint {
   const c = Math.cos(yawRad);
   const s = Math.sin(yawRad);
+  const z = p.f * s + p.r * c;
   return {
     x: SD_SPRITE_CENTER_X + p.f * c - p.r * s,
-    y: BUF_BASE_Y - p.u,
-    z: p.f * s + p.r * c,
+    y: BUF_BASE_Y - p.u + z * elev,
+    z,
   };
 }
 
-function projectDir(d: V3, yawRad: number): SdScreenPoint {
+function projectDir(d: V3, yawRad: number, elev = 0): SdScreenPoint {
   const c = Math.cos(yawRad);
   const s = Math.sin(yawRad);
-  return { x: d.f * c - d.r * s, y: -d.u, z: d.f * s + d.r * c };
+  const z = d.f * s + d.r * c;
+  return { x: d.f * c - d.r * s, y: -d.u + z * elev, z };
 }
 
 /**
@@ -546,7 +553,8 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
   const legR = leg(hipR, pose.legR, 1);
   const legL = leg(hipL, pose.legL, -1);
 
-  const P = (p: V3) => projectPoint(p, yawRad);
+  const elev = pose.elev ?? 0;
+  const P = (p: V3) => projectPoint(p, yawRad, elev);
   const pelvisS = P(pelvis);
   const neckS = P(neck);
   return {
@@ -560,7 +568,7 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
     headCenter: P(headCenter),
     headRx: m.headRx,
     headRy: m.headRy,
-    headUp: projectDir(headUp, yawRad),
+    headUp: projectDir(headUp, yawRad, elev),
     shoulderR: P(shoulderR),
     shoulderL: P(shoulderL),
     elbowR: P(armR.elbow),

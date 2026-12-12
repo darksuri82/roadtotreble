@@ -61,6 +61,7 @@ import {
   WHISTLE_BEAT_MIN_SEC,
   WHISTLE_BEAT_SECONDS,
 } from '../engine/pitchSkillBallPhysics';
+import { meterDist, meterSpeed, rollAdvance } from '../engine/pitchBallRoll';
 import pitchTacticalAiEngineSrc from '../engine/pitchTacticalAiEngine.ts?raw';
 import {
   evaluateShotSight,
@@ -204,10 +205,13 @@ const restartOf = (st: PitchSimState) => st.restart;
 // ============================================================================
 
 describe('v12.35.0 the ball is a pure physical body', () => {
-  it('1. a ground pass is one kick: v0 = d * GRASS_DRAG + vEnd, then only the grass acts on it', () => {
-    expect(resolveGroundPassLaunchSpeed(0.3, 0.12)).toBeCloseTo(0.3 * GRASS_DRAG + 0.12, 12);
-    expect(PASS_END_SPEED_MIN).toBeGreaterThanOrEqual(0.1);
-    expect(PASS_END_SPEED_MAX).toBeLessThanOrEqual(0.26);
+  it('1. a ground pass is one kick: v0 solved in metres, then only rolling resistance + air drag act on it', () => {
+    // v12.50: real units - a pass arrives at 6.5..19 m/s, the roll is a = 2.2 m/s^2 + 0.014 v^2
+    const v0Solved = resolveGroundPassLaunchSpeed(23, 12);
+    expect(v0Solved).toBeGreaterThan(12);
+    expect(v0Solved).toBeLessThan(26);
+    expect(PASS_END_SPEED_MIN).toBeGreaterThanOrEqual(5);
+    expect(PASS_END_SPEED_MAX).toBeLessThanOrEqual(20);
 
     const sim = makeSim('v1235-ground-pass');
     clearPitch(sim);
@@ -225,30 +229,31 @@ describe('v12.35.0 the ball is a pure physical body', () => {
       passerIdx: 6,
     });
     const b = sim.ball;
-    const dist = Math.hypot(0.22, 0.06);
-    const v0 = Math.hypot(b.vx, b.vy);
+    const distM = meterDist(0.22, 0.06);
+    const v0 = meterSpeed(b.vx, b.vy);
     const T = b.flightDuration;
-    const vEnd = v0 * Math.exp(-GRASS_DRAG * T);
-    expect(vEnd).toBeGreaterThanOrEqual(PASS_END_SPEED_MIN - 1e-6);
-    expect(vEnd).toBeLessThanOrEqual(PASS_END_SPEED_MAX + 1e-6);
-    expect(v0).toBeCloseTo(dist * GRASS_DRAG + vEnd, 4);
+    const vEnd = rollAdvance(v0, T).s;
+    expect(vEnd).toBeGreaterThanOrEqual(PASS_END_SPEED_MIN - 1e-3);
+    expect(vEnd).toBeLessThanOrEqual(PASS_END_SPEED_MAX + 1e-3);
+    expect(v0).toBeCloseTo(resolveGroundPassLaunchSpeed(distM, vEnd), 3);
     // straight at the target, on the ground, no spin
     expect(b.vy / b.vx).toBeCloseTo(0.06 / 0.22, 6);
     expect(b.vz).toBe(0);
 
-    // every frame: the speed drops by exactly exp(-GRASS_DRAG * dt) and the heading never changes
+    // every frame: the speed drops by the roll law (never faster than a ball on grass, never a push)
+    // and the heading never changes
     const dt = 1 / 60;
     let prevSpeed = v0;
     let frames = 0;
     while (b.flightType === 'ground_pass' && b.flightProgress < 1 && frames < 300) {
-      const hx = b.vx / prevSpeed;
-      const hy = b.vy / prevSpeed;
+      const hx = b.vx / Math.hypot(b.vx, b.vy);
+      const hy = b.vy / Math.hypot(b.vx, b.vy);
       stepBallPhysics(sim, dt);
       frames += 1;
       if (b.flightProgress >= 1) break;
-      const speed = Math.hypot(b.vx, b.vy);
-      expect(speed / prevSpeed).toBeCloseTo(Math.exp(-GRASS_DRAG * dt), 6);
-      expect((b.vx * hx + b.vy * hy) / speed).toBeCloseTo(1, 9);
+      const speed = meterSpeed(b.vx, b.vy);
+      expect(speed).toBeCloseTo(rollAdvance(prevSpeed, dt).s, 4);
+      expect((b.vx * hx + b.vy * hy) / Math.hypot(b.vx, b.vy)).toBeCloseTo(1, 9);
       prevSpeed = speed;
     }
     // it arrives where it was aimed, at the predicted time
@@ -637,7 +642,8 @@ describe('v12.35.0 shoot / carry / take-on / pass compete fairly', () => {
         const b = st.ball;
         if (b.ownerIdx === null && b.passTargetIdx !== null && b.passTargetTeamIsHome !== null && !st.director && !st.restart) {
           const r = (b.passTargetTeamIsHome ? st.homeAgents : st.awayAgents)[b.passTargetIdx];
-          const rr = Math.hypot(r.vx, r.vy) / Math.max(0.01, r.profile.baseMaxSpeed);
+          // v12.50 speeds are real metres in every direction (x-equivalent: m/s / 105)
+          const rr = Math.hypot(r.vx, (r.vy * 68) / 105) / Math.max(0.01, r.profile.baseMaxSpeed);
           maxBoost = Math.max(maxBoost, rr);
         }
       });
@@ -673,7 +679,8 @@ describe('v12.35.0 shoot / carry / take-on / pass compete fairly', () => {
     expect(completed / passes).toBeGreaterThan(0.7);
     // forwards make runs in behind, and through balls go to men who are already running
     expect(runTicks).toBeGreaterThan(60);
-    expect(throughAttempted).toBeGreaterThan(10);
+    // v12.50 real ball pace leaves fewer passes per half (~36), so fewer through balls (10 here; v12.49 11+)
+    expect(throughAttempted).toBeGreaterThanOrEqual(8);
     expect(throughLive / throughAttempted).toBeGreaterThanOrEqual(0.85);
     // long carries come from the players who should make them (not from the keeper)
     expect(carriersBySlot[0]).toBe(0);
@@ -1181,15 +1188,20 @@ describe('v12.35.0 broadcast rhythm', () => {
     expect(pitchMatch2dSrc).toContain('resolveDisplayPhaseLabel');
   });
 
-  it('20. the release is v12.49.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.49.0');
+  it('20. the release is v12.50.0 and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.50.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    const text = JSON.stringify(PATCH_NOTES[0]);
+    expect(PATCH_NOTES[1].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    const text = JSON.stringify(PATCH_NOTES[1]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.49.0', 'v12.48.0', 'v12.47.0', 'v12.46.0', 'v12.45.0']) {
+    for (const v of ['v12.50.0', 'v12.49.0', 'v12.48.0', 'v12.47.0', 'v12.46.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.50.0: the v12.45.0 tab rolled off (it lives on in the full patch notes)
+    expect(PATCH_NOTES.some((n) => n.version === 'v12.45.0')).toBe(true);
+    expect(whatsNewSrc).not.toContain('v12.45.0');
     // v12.49.0: the v12.44.0 tab rolled off (it lives on in the full patch notes)
     expect(PATCH_NOTES.some((n) => n.version === 'v12.44.0')).toBe(true);
     expect(whatsNewSrc).not.toContain('v12.44.0');

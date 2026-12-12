@@ -652,7 +652,8 @@ describe('v12.42.0 active goalkeeper', () => {
     sim.ball.lastTouchTeamIsHome = false;
     const startX = sim.homeAgents[0].x;
     let swept = false;
-    for (let t = 0; t < 40; t += 1) {
+    // v12.50 a keeper's real first steps (~8 m/s^2): 3 m off his line takes a little under a second
+    for (let t = 0; t < 56; t += 1) {
       stepPitchSim(sim, 1 / 60);
       if (sim.homeAgents[0].gkMode === 'sweep') swept = true;
     }
@@ -803,16 +804,18 @@ describe('v12.42.0 larger pitch and spacing', () => {
     for (const title of [VAR_CHECK_TITLE, VAR_VERDICT_TITLE_IFK, VAR_VERDICT_TITLE_NO_GOAL]) {
       expect(title).not.toMatch(/AI|봇|컴퓨터/);
     }
-    // v12.49.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
+    // v12.50.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
     // the five-tab popup with v12.46.0, the v12.42.1 tab with v12.47.0)
-    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.49.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.50.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[7].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[8].version).toBe('v12.42.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[7]))).toBe(false);
+    expect(PATCH_NOTES[1].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[8].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[9].version).toBe('v12.42.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[8]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12490')");
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[9]))).toBe(false);
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12500')");
     expect(whatsNewSrc).not.toContain('version="v12.42.0"');
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
   });

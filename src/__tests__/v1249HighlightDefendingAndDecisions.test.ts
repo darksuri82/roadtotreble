@@ -313,7 +313,8 @@ describe('v12.49.0 attacking decisions', () => {
           const beyond = getAttackDepth(atkHome, a.x) - getAttackDepth(atkHome, line);
           const backV = -(atkHome ? a.vx : -a.vx);
           if (isInOffsidePosition(a.x, line, atkHome) && beyond > 0.015 && backV > 0.005) {
-            speeds.push(Math.hypot(a.vx, a.vy) / a.profile.baseMaxSpeed);
+            // v12.50 real metres in every direction (x-equivalent)
+            speeds.push(Math.hypot(a.vx, (a.vy * 68) / 105) / a.profile.baseMaxSpeed);
           }
         }
       });
@@ -357,22 +358,24 @@ describe('v12.49.0 attacking decisions', () => {
 // 3. Release
 // ============================================================================
 
-describe('v12.49.0 release', () => {
-  it('6. ships as v12.49.0 with the update tab, inside the 5-tab window, the guide in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.49.0');
+describe('v12.49.0 release (now under v12.50.0)', () => {
+  it('6. v12.49.0 stays in the notes and the 5-tab update window under v12.50.0, the guide in step and without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.50.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.49.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[2].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.45.0 ~ v12.49.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.46.0 ~ v12.50.0');
     expect(whatsNewSrc).toContain('version="v12.49.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12490')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12500')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12490'", "'v12480'", "'v12470'", "'v12460'", "'v12450'"]);
+    expect(tabIds).toEqual(["'v12500'", "'v12490'", "'v12480'", "'v12470'", "'v12460'"]);
     expect(whatsNewSrc).not.toContain('version="v12.44.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[0].codename, PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
+    const text = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

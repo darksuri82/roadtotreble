@@ -558,7 +558,8 @@ describe('v12.45.0 zero-freeze loose balls', () => {
     let claimedAt = -1;
     for (let t = 0; t < 120; t += 1) {
       stepPitchSim(sim, FIXED_DT);
-      if (movedAt < 0 && Math.hypot(gk.x - 0.03, gk.y - 0.5) > 0.0015) movedAt = t + 1;
+      // v12.50 real legs: he is off at once (moving over 0.5 m/s), not 16 cm away inside 0.1 s
+      if (movedAt < 0 && Math.hypot(gk.vx * 105, gk.vy * 68) > 0.5) movedAt = t + 1;
       if (sim.ball.ownerIdx === 0 && sim.ball.ownerTeamIsHome === true) {
         claimedAt = t + 1;
         break;
@@ -631,8 +632,9 @@ describe('v12.45.0 zero-freeze loose balls', () => {
     expect(race.stats.looseChaseTicks ?? 0).toBeGreaterThan(0);
     const toward = (ag: PlayerAgentState, m: { x: number; y: number }) =>
       (ag.vx * (m.x - ag.x) + ag.vy * (m.y - ag.y)) / Math.max(1e-6, Math.hypot(ag.vx, ag.vy) * Math.hypot(m.x - ag.x, m.y - ag.y));
-    expect(Math.hypot(h.vx, h.vy)).toBeGreaterThan(0.01);
-    expect(Math.hypot(a.vx, a.vy)).toBeGreaterThan(0.01);
+    // v12.50 real acceleration: after two frames both are already off (over 0.2 m/s)
+    expect(Math.hypot(h.vx * 105, h.vy * 68)).toBeGreaterThan(0.2);
+    expect(Math.hypot(a.vx * 105, a.vy * 68)).toBeGreaterThan(0.2);
     expect(toward(h, hMeet)).toBeGreaterThan(0.7);
     expect(toward(a, aMeet)).toBeGreaterThan(0.7);
     expect(tacticalAiSrc).not.toContain('LOOSE_CHASE_DELAY');
@@ -890,15 +892,16 @@ describe('v12.45.0 attribute gates, determinism and release', () => {
     expect(sim.rngState).toBe(rng);
   }, 120_000);
 
-  it('15. v12.45.0 stays in the notes and the 5-tab update window under v12.49.0, without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
-    expect(PATCH_NOTES[4].version).toBe('v12.45.0');
-    expect(PATCH_NOTES[4].tag).toBe('FEATURE');
+  it('15. v12.45.0 stays in the notes under v12.50.0 (its tab rolled off the 5-tab update window), without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(whatsNewSrc).toContain('version="v12.45.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12490')");
+    // v12.50.0: the v12.45.0 tab rolled off the popup (it lives on in the full patch notes)
+    expect(whatsNewSrc).not.toContain('version="v12.45.0"');
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12500')");
     const forbidden = /\bAI\b|봇|컴퓨터/;
-    expect(JSON.stringify(PATCH_NOTES[4])).not.toMatch(forbidden);
+    expect(JSON.stringify(PATCH_NOTES[5])).not.toMatch(forbidden);
     expect(patchNotesSrc.slice(0, patchNotesSrc.indexOf("'v12.44.0'"))).not.toMatch(forbidden);
   });
 });

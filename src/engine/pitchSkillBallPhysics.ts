@@ -1,5 +1,7 @@
 import type { PlaystyleId } from '../types/player';
 import {
+  resolveFacingOctant,
+  resolvePitchSpriteRowForOctant,
   advanceLocomotionAnimPhase,
   PITCH_GAIT_IDLE_SETTLE_SPEED,
   PITCH_GAIT_PHASE_MIN_SPEED,
@@ -29,6 +31,17 @@ import {
   resolveTransitionWindowSec,
 } from './pitchTacticalParams';
 import { recordPassOffsideSnapshot } from './pitchOffsideEngine';
+import {
+  meterDist,
+  PITCH_LENGTH_M,
+  PITCH_WIDTH_M,
+  rollAdvance,
+  rollLaunchSpeedForEnd,
+  rollLaunchSpeedForTime,
+  rollSpeedKeep,
+  rollTimeToDistance,
+  stepRollingBall,
+} from './pitchBallRoll';
 
 export const SUBSTEP_DT = 1 / 60;
 export const BALL_GRAVITY = 2.6;
@@ -727,6 +740,16 @@ export const FOUL_FOULER_RING_COLOR = '#fbbf24';
 /** Seconds the fouled player stays down / staggered, and the fouler's lunge. */
 export const FOUL_VICTIM_DOWN_SEC = 1.1;
 export const FOUL_FOULER_LUNGE_SEC = 0.53;
+/** v12.50 a man taken down stays on the turf 1.5-2.5 s; one only knocked off balance 0.8-1.1 s. */
+export const FOUL_DOWN_MIN_SEC = 1.5;
+export const FOUL_DOWN_MAX_SEC = 2.5;
+export const FOUL_STAGGER_MIN_SEC = 0.8;
+export const FOUL_STAGGER_MAX_SEC = 1.1;
+/** v12.50 the fouler throws his arms up at the call this long after contact, for this long. */
+export const FOUL_PROTEST_AT_SEC = 0.6;
+export const FOUL_PROTEST_SEC = 0.95;
+/** v12.50 styles that take the man off his feet. */
+export const FOUL_TAKEDOWN_STYLES: ReadonlySet<PitchFoulStyle> = new Set(['tackle', 'shove', 'slide', 'trip']);
 /** v12.48 the fouler's pose and the fouled player's pose for each kind of foul. */
 export const FOUL_STYLE_POSES: Record<PitchFoulStyle, { fouler: PitchSpriteAction; victim: PitchSpriteAction }> = {
   tackle: { fouler: 'foul_late_challenge', victim: 'foul_trip_fall' },
@@ -734,6 +757,11 @@ export const FOUL_STYLE_POSES: Record<PitchFoulStyle, { fouler: PitchSpriteActio
   hold: { fouler: 'foul_shirt_pull', victim: 'foul_stumble_hold' },
   shove: { fouler: 'foul_shove', victim: 'foul_trip_fall' },
   slide: { fouler: 'slide_tackle', victim: 'foul_trip_fall' },
+  // v12.50 clipped from behind, a boot up at the man, a body put in his way, the ball on an arm
+  trip: { fouler: 'foul_late_challenge', victim: 'foul_trip_fall' },
+  high_foot: { fouler: 'volley_kick', victim: 'foul_stumble_hold' },
+  obstruction: { fouler: 'jockey_defend', victim: 'foul_stumble_hold' },
+  handball: { fouler: 'wall_jump_block', victim: 'call_for_ball' },
 };
 /** v12.48 short ribbon tag of the kind of foul ("파울 · 이름 · 홀딩"). */
 export const FOUL_STYLE_LABELS: Record<PitchFoulStyle, string> = {
@@ -742,6 +770,10 @@ export const FOUL_STYLE_LABELS: Record<PitchFoulStyle, string> = {
   hold: '홀딩',
   shove: '푸싱',
   slide: '백태클',
+  trip: '뒤에서 걸기',
+  high_foot: '하이킥',
+  obstruction: '진로 방해',
+  handball: '핸드볼',
 };
 
 /**
@@ -751,19 +783,37 @@ export const FOUL_STYLE_LABELS: Record<PitchFoulStyle, string> = {
  */
 export function resolveFoulStyle(
   state: Pick<PitchSimState, 'simTime'>,
-  fouler: Pick<PlayerAgentState, 'slotIndex' | 'spriteAction' | 'profile'>,
+  fouler: Pick<PlayerAgentState, 'slotIndex' | 'spriteAction' | 'profile' | 'x' | 'y'>,
   contested: boolean,
+  /** v12.50 the fouled man: a challenge from behind his run is the trip. */
+  victim?: Pick<PlayerAgentState, 'x' | 'y' | 'vx' | 'vy' | 'heading'>,
 ): PitchFoulStyle {
   // v12.48 a man already sliding in reads as the sliding foul from behind
   if (fouler.spriteAction === 'slide_tackle') return 'slide';
-  if (!contested) return 'tackle';
+  const roll = cosmeticRoll(state, 0x5f01 + fouler.slotIndex);
+  if (victim && isChallengeFromBehind(fouler, victim)) return roll < 0.7 ? 'trip' : 'tackle';
+  if (!contested) return roll < 0.1 ? 'high_foot' : 'tackle';
   const def = fouler.profile.attrs.def ?? 70;
   // a sharper defender stays on his feet and leans on / holds the man; a rash one dives in
   const tackleShare = clamp(0.56 - (def - 70) / 80, 0.26, 0.76);
-  const roll = cosmeticRoll(state, 0x5f01 + fouler.slotIndex);
   if (roll < tackleShare) return 'tackle';
   const rest = (roll - tackleShare) / Math.max(1e-6, 1 - tackleShare);
-  return rest < 0.45 ? 'push' : rest < 0.8 ? 'hold' : 'shove';
+  return rest < 0.38 ? 'push' : rest < 0.68 ? 'hold' : rest < 0.86 ? 'shove' : 'obstruction';
+}
+
+/** v12.50 the challenge comes in from behind the man's line of running (within ~60 deg of his back). */
+export function isChallengeFromBehind(
+  fouler: Pick<PlayerAgentState, 'x' | 'y'>,
+  victim: Pick<PlayerAgentState, 'x' | 'y' | 'vx' | 'vy' | 'heading'>,
+): boolean {
+  const speed = Math.hypot(victim.vx, victim.vy);
+  const hx = speed > 0.004 ? victim.vx / speed : Math.cos(victim.heading);
+  const hy = speed > 0.004 ? victim.vy / speed : Math.sin(victim.heading);
+  const fx = fouler.x - victim.x;
+  const fy = fouler.y - victim.y;
+  const fd = Math.hypot(fx, fy);
+  if (fd < 1e-5) return false;
+  return (fx * hx + fy * hy) / fd < -0.5;
 }
 
 /**
@@ -780,6 +830,8 @@ export function applyFoulContactMotions(
     style: PitchFoulStyle;
     spotX: number;
     spotY: number;
+    /** v12.50 caps how long he stays down (a set piece staged right after needs him up). */
+    maxDownSec?: number;
   },
 ): void {
   const { fouler, victim, victimIsHome, style, spotX, spotY } = params;
@@ -793,7 +845,16 @@ export function applyFoulContactMotions(
     if (Math.abs(fx) > 1e-4) fouler.facingRight = fx > 0;
   }
   setAgentPose(fouler, poses.fouler, FOUL_FOULER_LUNGE_SEC + (style === 'hold' ? 0.1 : 0), 'duel_spark');
-  setAgentPose(victim, poses.victim, FOUL_VICTIM_DOWN_SEC, 'duel_spark');
+  // v12.50 taken down: on the turf 1.5-2.5 s (he stays where he fell); knocked off balance: ~1 s
+  const downRoll = cosmeticRoll(state, 0x5f11 + victim.slotIndex);
+  const downSec = Math.min(
+    params.maxDownSec ?? Infinity,
+    FOUL_TAKEDOWN_STYLES.has(style)
+      ? FOUL_DOWN_MIN_SEC + (FOUL_DOWN_MAX_SEC - FOUL_DOWN_MIN_SEC) * downRoll
+      : FOUL_STAGGER_MIN_SEC + (FOUL_STAGGER_MAX_SEC - FOUL_STAGGER_MIN_SEC) * downRoll,
+  );
+  setAgentPose(victim, poses.victim, Math.max(FOUL_VICTIM_DOWN_SEC, downSec), 'duel_spark');
+  victim.foulDownTimer = Math.max(victim.foulDownTimer ?? 0, downSec);
   state.impactRing = { x: spotX, y: spotY, alpha: 1, color: FOUL_SPOT_RING_COLOR };
   state.foulSpotHighlight = {
     x: spotX,
@@ -2343,8 +2404,15 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
 
   actor.prevX = actor.x;
   actor.prevY = actor.y;
-  actor.x = clamp(actorTargetX, 0.04, 0.96);
-  actor.y = clamp(actorTargetY, 0.05, 0.95);
+  {
+    const tx = clamp(actorTargetX, 0.04, 0.96);
+    const ty = clamp(actorTargetY, 0.05, 0.95);
+    const stepM = Math.hypot((tx - actor.x) * PITCH_LENGTH_M, (ty - actor.y) * PITCH_WIDTH_M);
+    const maxStepM = SKILL_ACTOR_MAX_SPEED_MS * dt;
+    const k = stepM > maxStepM ? maxStepM / stepM : 1;
+    actor.x += (tx - actor.x) * k;
+    actor.y += (ty - actor.y) * k;
+  }
   actor.vx = (actor.x - actor.prevX) / Math.max(1e-4, dt);
   actor.vy = (actor.y - actor.prevY) / Math.max(1e-4, dt);
   actor.heading = frame.headingOverride ?? frame.baseHeading;
@@ -2371,7 +2439,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       break;
     }
   }
-  integrateRigidBall(b, dt);
+  integrateRigidBall(b, dt, 0, 0, true);
   if (b.x < 0.025 || b.x > 0.975) {
     b.x = clamp(b.x, 0.025, 0.975);
     b.vx = 0;
@@ -2791,6 +2859,11 @@ export interface RigidBallForces {
   spinZ: number;
   /** Top / back-spin (rad/s): Magnus lift (+) or dip (-) while airborne. */
   spinY: number;
+  /**
+   * v12.50 the carrier's own ball between two touches: his close control (soft touches, the sole)
+   * keeps the old firm grass brake. Every free ball rolls on the real metre model (pitchBallRoll).
+   */
+  carry?: boolean;
   /** Struck shot: guided aerodynamics (RK2 Magnus, knuckle wake, low-driven skid). null = free ball. */
   shot: {
     u: number;
@@ -2821,7 +2894,9 @@ export function stepUnifiedRigidBall(k: BallStepKinematics, h: number, f: RigidB
           : GRASS_DRAG
         : AIR_DRAG;
 
-    const drag = Math.exp(-dragCoeff * h);
+    // v12.50 a shot skidding along the grass (not a low drive) slows on the real rolling model
+    const drag =
+      k.z <= 0.002 && dragCoeff === GRASS_DRAG ? rollSpeedKeep(k.vx, k.vy, h) : Math.exp(-dragCoeff * h);
     const k1ax = -MAGNUS_LAT_COEFF * spinZ * k.vy;
     const k1ay = MAGNUS_LAT_COEFF * spinZ * k.vx;
     const midVx = k.vx + 0.5 * k1ax * h;
@@ -2901,18 +2976,23 @@ export function stepUnifiedRigidBall(k: BallStepKinematics, h: number, f: RigidB
     }
     return;
   }
-  const damp = Math.exp(-GRASS_DRAG * h);
-  const gain = (1 - damp) / GRASS_DRAG;
-  k.x += k.vx * gain;
-  k.y += k.vy * gain;
-  k.vx *= damp;
-  k.vy *= damp;
   k.z = 0;
   k.vz = 0;
+  if (f.carry) {
+    const damp = Math.exp(-GRASS_DRAG * h);
+    const gain = (1 - damp) / GRASS_DRAG;
+    k.x += k.vx * gain;
+    k.y += k.vy * gain;
+    k.vx *= damp;
+    k.vy *= damp;
+    return;
+  }
+  // v12.50 a free ball on the grass: rolling resistance + air drag in metres (exact closed form)
+  stepRollingBall(k, h);
 }
 
 /** Reusable force scratch for the hot substep loops (the integrator never keeps a reference). */
-const RIGID_FREE_FORCES: RigidBallForces = { spinZ: 0, spinY: 0, shot: null };
+const RIGID_FREE_FORCES: RigidBallForces = { spinZ: 0, spinY: 0, shot: null, carry: false };
 const RIGID_SHOT_FORCES: RigidBallForces = {
   spinZ: 0,
   spinY: 0,
@@ -2948,17 +3028,19 @@ function stepShotKinematicsSubstep(
  * v12.45 integrate a ball for `dt` seconds in <= 1/60s substeps of the unified integrator (free flight,
  * no shot model). Used by the carried ball between touches, skill touches and contested balls.
  */
-export function integrateRigidBall(ball: BallState, dt: number, spinZ = 0, spinY = 0): void {
+export function integrateRigidBall(ball: BallState, dt: number, spinZ = 0, spinY = 0, carry = false): void {
   const k: BallStepKinematics = { x: ball.x, y: ball.y, z: ball.z, vx: ball.vx, vy: ball.vy, vz: ball.vz };
   const f = RIGID_FREE_FORCES;
   f.spinZ = spinZ;
   f.spinY = spinY;
+  f.carry = carry;
   let left = dt;
   while (left > 1e-9) {
     const h = Math.min(SUBSTEP_DT, left);
     stepUnifiedRigidBall(k, h, f);
     left -= h;
   }
+  f.carry = false;
   ball.x = k.x;
   ball.y = k.y;
   ball.z = k.z;
@@ -3209,9 +3291,29 @@ export function recordBallTouch(ball: BallState, isHome: boolean, slotIndex: num
   ball.touchSeq = (ball.touchSeq ?? 0) + 1;
 }
 
-/** Slowest / fastest pace a ground pass may still carry when it reaches its target. */
-export const PASS_END_SPEED_MIN = 0.1;
-export const PASS_END_SPEED_MAX = 0.26;
+/**
+ * Slowest / fastest pace (m/s) a ground pass may still carry when it reaches its target
+ * (v12.50 metres: a soft lay-off ~6.5, a driven ball ~19; it then rolls on if nobody takes it).
+ */
+export const PASS_END_SPEED_MIN = 6.5;
+export const PASS_END_SPEED_MAX = 19;
+/**
+ * v12.50 pace scale per flight type: the old normalized pass paces (0.36 = 38 m/s along the length)
+ * become real ones - a ground pass about twice a sprint, a cross / switch a little quicker
+ * (game allowance), shots untouched.
+ */
+export const PASS_PACE_SCALE: Record<BallFlightType, number> = {
+  carry: 1,
+  ground_pass: 0.5,
+  through_ball: 0.5,
+  long_switch: 0.58,
+  cross: 0.62,
+  shot: 1,
+  loose: 0.55,
+};
+/** v12.50 a lofted ball hangs at most this long (apex ~1.2 z), a ground pass may roll up to this. */
+export const AERIAL_PASS_MAX_SEC = 2.0;
+export const GROUND_PASS_MAX_SEC = 2.6;
 /** Horizontal pace kept when a dropping ball lands (turf grip). */
 export const BALL_BOUNCE_GRIP = 0.86;
 /** A kicker cannot touch his own kick again inside this window (the ball must leave his foot first). */
@@ -3269,17 +3371,33 @@ export interface PassLaunchSolution {
 }
 
 /**
- * Ground pass pace: `v0 = d * GRASS_DRAG + vEnd`, so the ball leaves the foot briskly, slows on the
- * grass and still carries `vEnd` at the target (it rolls on a little if nobody takes it).
+ * v12.50 ground pass pace in metres: the launch speed (m/s) that rolls `distanceM` metres on the
+ * grass (rolling resistance + air drag) and still carries `endSpeed` m/s at the target.
  */
-export function resolveGroundPassLaunchSpeed(distance: number, endSpeed: number): number {
-  return Math.max(0, distance) * GRASS_DRAG + endSpeed;
+export function resolveGroundPassLaunchSpeed(distanceM: number, endSpeed: number): number {
+  return rollLaunchSpeedForEnd(Math.max(0, distanceM), Math.max(0.1, endSpeed));
 }
 
-/** Time a ground pass launched by `resolveGroundPassLaunchSpeed` needs to cover `distance`. */
-export function resolveGroundPassTravelTime(distance: number, endSpeed: number): number {
-  const v0 = resolveGroundPassLaunchSpeed(distance, endSpeed);
-  return Math.log(v0 / Math.max(1e-4, endSpeed)) / GRASS_DRAG;
+/** Time (s) a ground pass launched by `resolveGroundPassLaunchSpeed` needs to cover `distanceM`. */
+export function resolveGroundPassTravelTime(distanceM: number, endSpeed: number): number {
+  const v0 = resolveGroundPassLaunchSpeed(distanceM, endSpeed);
+  return rollTimeToDistance(v0, Math.max(0, distanceM));
+}
+
+/**
+ * v12.50 the ground pass that covers `distM` metres in about `duration` seconds, with its arrival
+ * pace kept inside the playable band (too slow -> struck firmer, too fast -> weighted softer).
+ */
+export function resolveGroundPassSolution(distM: number, duration: number): { v0: number; duration: number; endSpeed: number } {
+  const d = Math.max(0.05, distM);
+  let v0 = rollLaunchSpeedForTime(d, duration);
+  let endSpeed = rollAdvance(v0, duration).s;
+  if (endSpeed < PASS_END_SPEED_MIN || endSpeed > PASS_END_SPEED_MAX) {
+    endSpeed = clamp(endSpeed, PASS_END_SPEED_MIN, PASS_END_SPEED_MAX);
+    v0 = resolveGroundPassLaunchSpeed(d, endSpeed);
+  }
+  const t = rollTimeToDistance(v0, d);
+  return { v0, duration: Number.isFinite(t) ? t : duration, endSpeed };
 }
 
 /**
@@ -3307,10 +3425,17 @@ export function solvePassLaunch(params: {
   let duration = Math.max(SUBSTEP_DT * 2, params.duration);
 
   if (!aerial && fromZ <= 0.04) {
-    // Pure roll: pick the arrival pace this travel time implies, keep it inside the playable band
-    const wantedEnd = (dist * GRASS_DRAG) / Math.max(1e-6, Math.exp(GRASS_DRAG * duration) - 1);
-    const endSpeed = clamp(wantedEnd, PASS_END_SPEED_MIN, PASS_END_SPEED_MAX);
-    duration = resolveGroundPassTravelTime(dist, endSpeed);
+    // v12.50 pure roll in metres: the pace this travel time implies, kept inside the playable band.
+    // The closed form is exact, so the launch needs no refinement rollouts.
+    const distM = meterDist(dx, dy);
+    const sol = resolveGroundPassSolution(distM, duration);
+    duration = Math.max(SUBSTEP_DT * 2, sol.duration);
+    const vx0 = (dx * sol.v0) / Math.max(1e-6, distM);
+    const vy0 = (dy * sol.v0) / Math.max(1e-6, distM);
+    const k: BallStepKinematics = { x: fromX, y: fromY, z: 0, vx: vx0, vy: vy0, vz: 0 };
+    const path: number[] = [];
+    rolloutFreeBall(k, 0, duration, path);
+    return { vx0, vy0, vz0: 0, spinZ: 0, duration, apexZ: 0, path };
   }
 
   const vz0 = aerial ? clamp(0.5 * BALL_GRAVITY * duration - fromZ / duration, -1.6, 3.2) : 0;
@@ -3375,6 +3500,8 @@ export function resolvePassFlightTiming(
   dist: number,
   speedOverride?: number,
   maxArcZ?: number,
+  /** v12.50 the real length of the pass (m); defaults to a typical diagonal of `dist`. */
+  distM?: number,
 ): PassFlightTiming {
   const cappedSpeedOverride =
     speedOverride === undefined
@@ -3405,9 +3532,22 @@ export function resolvePassFlightTiming(
   // v12.35: the ball is launched as a rigid body. A lofted ball needs hang time for its height
   // (apex = g * T^2 / 8), so a requested arc stretches the travel time instead of bending physics.
   const aerial = arcZ > 0.02;
-  const speedDuration = clamp(dist / Math.max(0.18, baseSpeed), 0.24, 1.35);
+  // v12.50 a lofted kick whose caller set both its arc and its pace (clearance, goal kick, corner,
+  // free kick) was timed on its hang: that time is kept as it was asked for
+  if (aerial && maxArcZ !== undefined && cappedSpeedOverride !== undefined) {
+    const timedSec = clamp(dist / Math.max(0.18, cappedSpeedOverride), 0.24, 1.35);
+    const loftSec = 0.72 * Math.sqrt((8 * arcZ) / BALL_GRAVITY);
+    return { aerial, arcZ, duration: clamp(Math.max(timedSec, loftSec), 0.24, 1.45) };
+  }
+  // v12.50 the old normalized pace becomes a real one (m/s) and the time follows the real length
+  const lengthM = distM ?? dist * PITCH_LENGTH_M * 0.9;
+  const paceMs = Math.max(0.18, baseSpeed) * PITCH_LENGTH_M * PASS_PACE_SCALE[flightType];
+  const maxSec = aerial ? AERIAL_PASS_MAX_SEC : GROUND_PASS_MAX_SEC;
+  const speedDuration = clamp(lengthM / Math.max(4, paceMs), 0.24, maxSec);
   const arcDuration = aerial ? 0.72 * Math.sqrt((8 * arcZ) / BALL_GRAVITY) : 0;
-  return { aerial, arcZ, duration: clamp(Math.max(speedDuration, arcDuration), 0.24, 1.45) };
+  // a lofted ball may not hang so long that it climbs far above its requested arc
+  const hangCap = aerial ? Math.sqrt((8 * Math.max(arcZ, 0.9) * 1.25) / BALL_GRAVITY) : maxSec;
+  return { aerial, arcZ, duration: clamp(Math.max(speedDuration, arcDuration), 0.24, Math.min(maxSec, Math.max(arcDuration, hangCap))) };
 }
 
 /**
@@ -3423,10 +3563,15 @@ export interface PassFlightProfile {
   dist: number;
   aerial: boolean;
   duration: number;
-  /** Horizontal launch pace and its exponential drag (grass for a roll, air for a lofted ball). */
+  /**
+   * Horizontal launch pace and its exponential drag (air for a lofted ball). v12.50 a roll (`roll`)
+   * carries its launch pace in m/s and its real length `distM` (rolling model, no exponential).
+   */
   v0: number;
   drag: number;
   vz0: number;
+  roll?: boolean;
+  distM?: number;
 }
 
 export function planPassFlight(params: {
@@ -3442,12 +3587,12 @@ export function planPassFlight(params: {
   const { fromX, fromY, toX, toY } = params;
   const fromZ = params.fromZ !== undefined && params.fromZ > 0.04 ? clamp(params.fromZ, 0.04, 0.95) : 0;
   const dist = Math.max(1e-5, Math.hypot(toX - fromX, toY - fromY));
-  const timing = resolvePassFlightTiming(params.flightType, dist, params.speedOverride, params.maxArcZ);
+  const distM = Math.max(0.05, meterDist(toX - fromX, toY - fromY));
+  const timing = resolvePassFlightTiming(params.flightType, dist, params.speedOverride, params.maxArcZ, distM);
   let duration = Math.max(SUBSTEP_DT * 2, timing.duration);
   if (!timing.aerial && fromZ <= 0.04) {
-    const wantedEnd = (dist * GRASS_DRAG) / Math.max(1e-6, Math.exp(GRASS_DRAG * duration) - 1);
-    const endSpeed = clamp(wantedEnd, PASS_END_SPEED_MIN, PASS_END_SPEED_MAX);
-    duration = resolveGroundPassTravelTime(dist, endSpeed);
+    const sol = resolveGroundPassSolution(distM, duration);
+    duration = sol.duration;
     return {
       fromX,
       fromY,
@@ -3457,9 +3602,11 @@ export function planPassFlight(params: {
       dist,
       aerial: false,
       duration,
-      v0: resolveGroundPassLaunchSpeed(dist, endSpeed),
-      drag: GRASS_DRAG,
+      v0: sol.v0,
+      drag: 0,
       vz0: 0,
+      roll: true,
+      distM,
     };
   }
   const vz0 = timing.aerial ? clamp(0.5 * BALL_GRAVITY * duration - fromZ / duration, -1.6, 3.2) : 0;
@@ -3484,9 +3631,15 @@ export function samplePassFlightAt(
   u: number,
 ): { x: number; y: number; z: number; t: number } {
   const uu = clamp(u, 0, 1);
-  const s = uu * plan.dist;
-  const arg = 1 - (plan.drag * s) / Math.max(1e-6, plan.v0);
-  const t = arg <= 1e-6 ? plan.duration : Math.min(plan.duration, -Math.log(arg) / plan.drag);
+  let t: number;
+  if (plan.roll) {
+    const tr = rollTimeToDistance(plan.v0, uu * (plan.distM ?? plan.dist * PITCH_LENGTH_M));
+    t = Number.isFinite(tr) ? Math.min(plan.duration, tr) : plan.duration;
+  } else {
+    const s = uu * plan.dist;
+    const arg = 1 - (plan.drag * s) / Math.max(1e-6, plan.v0);
+    t = arg <= 1e-6 ? plan.duration : Math.min(plan.duration, -Math.log(arg) / plan.drag);
+  }
   const z =
     plan.aerial || plan.fromZ > 0.04
       ? Math.max(0, plan.fromZ + plan.vz0 * t - 0.5 * BALL_GRAVITY * t * t)
@@ -3656,7 +3809,13 @@ export function launchBallFlight(params: {
   const incomingZ = ball.z > 0.04 ? clamp(ball.z, 0.04, 0.95) : 0;
 
   const dist = Math.hypot(toX - actualFromX, toY - actualFromY);
-  const timing = resolvePassFlightTiming(flightType, dist, speedOverride, maxArcZ);
+  const timing = resolvePassFlightTiming(
+    flightType,
+    dist,
+    speedOverride,
+    maxArcZ,
+    meterDist(toX - actualFromX, toY - actualFromY),
+  );
   const aerial = timing.aerial;
   const chordMidX = (actualFromX + toX) * 0.5;
   const chordMidY = (actualFromY + toY) * 0.5;
@@ -4236,7 +4395,7 @@ export function stepCarrierBallControl(
 
   // 1) Free roll between touches: the very same rigid body as every other ball (v12.45 - no carry-only
   // integration). The roll spin decays with the grass.
-  integrateRigidBall(ball, dt);
+  integrateRigidBall(ball, dt, 0, 0, true);
   ball.spinY *= Math.exp(-GRASS_DRAG * dt);
   ball.touchTimer += dt;
   ball.ownedTime += dt;
@@ -5117,9 +5276,11 @@ export function predictLooseBallMeetPoint(
   }
   let px = x0;
   let py = y0;
+  // v12.50 the roll in metres (rolling resistance + air drag), along its own line
+  const s0 = Math.hypot(vx * PITCH_LENGTH_M, vy * PITCH_WIDTH_M);
   for (let k = 0; k <= 14; k += 1) {
     const t = k * 0.1;
-    const f = (1 - Math.exp(-GRASS_DRAG * t)) / GRASS_DRAG;
+    const f = s0 > 1e-6 ? rollAdvance(s0, t).d / s0 : 0;
     px = x0 + vx * f;
     py = y0 + vy * f;
     if (Math.hypot(px - agent.x, py - agent.y) <= speed * (tAir + t)) break;
@@ -6177,17 +6338,66 @@ const OOP_TEAM_SEP_RADIUS = 0.056;
 /** v12.32: inside a penalty box team-mates keep at least this much room (no goalmouth pile-up). */
 export const BOX_TEAM_SEP_RADIUS = 0.064;
 
+/**
+ * v12.50 locomotion in metres (sim seconds; 1x plays about x1.2 real time). Paces for the gait cues
+ * below are x-equivalent normalized speeds (m/s / 105): walk < 2.4 m/s, jog 2.4-5.2, run 5.2-7.4,
+ * sprint above 7.4 - a real 1-2 / 2-4 / 4-6 / 6-9.5 m/s at the sim tempo.
+ */
+export const LOCO_JOG_MS = 3.6;
+export const LOCO_RUN_MS = 6.4;
+/** A spot this many seconds away at its distance is run to even without urgency. */
+export const LOCO_ARRIVE_COMFORT_SEC = 1.2;
+export const LOCO_SLOW_RADIUS_M = 4.5;
+export const LOCO_ARRIVE_EPS_M = 0.25;
+/** v12.50 share of the full brake a player plans to use when he pulls up on a spot. */
+export const LOCO_ARRIVE_BRAKE_SHARE = 0.5;
+/** Nobody runs faster than this (a fast winger flat out; a Director boost may add up to 12%). */
+export const LOCO_ABS_MAX_SPEED_MS = 12.4;
+/**
+ * v12.50 a skill move's body follows its authored path no faster than this (a sharp burst off the
+ * ball, a touch above a flat-out sprint). The paths were drawn in pitch units and their eased exits
+ * asked for up to ~60 m/s; the touches still aim at the authored points, so a body that falls a step
+ * behind simply runs onto its own knock-on.
+ */
+export const SKILL_ACTOR_MAX_SPEED_MS = 13.2;
+export const LOCO_BRAKE_EXTRA = 0.6;
+/** The old separation shoves were tuned in normalized pace; this keeps their real push. */
+export const LOCO_LEGACY_PUSH_SCALE = 0.7;
+export const LOCO_MOVING_MS = 0.6;
+/** Running against the body's facing (a check-step) is capped at this pace until he has turned. */
+export const LOCO_REVERSE_COS = -0.2;
+export const LOCO_REVERSE_MAX_MS = 2.4;
+/** A defender backpedals watching the ball up to this pace (held to the second); faster he turns. */
+export const LOCO_BACKPEDAL_MAX_MS = 4.0;
+export const LOCO_BACKPEDAL_HELD_MS = 4.6;
+/** Standing (looking at the ball) below 2 m/s. */
+export const LOCO_STILL_PACE = 2.0 / 105;
+/** Screen depth: the broadcast camera shows the 68m width over 700px against 105m over 1500px. */
+export const LOCO_SCREEN_DEPTH_RATIO = 700 / 1500;
+
 /** v12.44 carrier gaits: ball knocked well ahead = knock-on sprint, ball at the feet at pace = dribble sprint. */
-export const KNOCK_ON_SPRINT_MIN_SPEED = 0.14;
+export const KNOCK_ON_SPRINT_MIN_SPEED = 7.2 / 105;
 export const KNOCK_ON_SPRINT_MIN_DEMAND = 0.55;
 export const KNOCK_ON_BALL_AHEAD = 0.017;
-export const DRIBBLE_SPRINT_MIN_SPEED = 0.135;
+export const DRIBBLE_SPRINT_MIN_SPEED = 6.9 / 105;
 export const DRIBBLE_SPRINT_MIN_DEMAND = 0.5;
 /** v12.44 chase sprint: out-of-possession pressing / recovering run. */
-export const CHASE_SPRINT_MIN_SPEED = 0.135;
+export const CHASE_SPRINT_MIN_SPEED = 6.9 / 105;
 export const CHASE_SPRINT_MIN_DEMAND = 0.5;
 /** A sprint picture held by demand alone still needs real pace (never a sprint strip at walking speed). */
-const SPRINT_GAIT_DEMAND_SPEED_FLOOR = 0.088;
+const SPRINT_GAIT_DEMAND_SPEED_FLOOR = 5.0 / 105;
+/** v12.50 the off-ball sprint strip: from 7.4 m/s, or 5.6 m/s when the run is wanted flat out. */
+export const SPRINT_GAIT_MIN_SPEED = 7.4 / 105;
+export const SPRINT_GAIT_DEMAND_MIN_SPEED = 5.6 / 105;
+export const JOCKEY_MAX_SPEED = 4.2 / 105;
+export const CALL_FOR_BALL_MAX_SPEED = 3.2 / 105;
+export const CARRIER_MOVING_MIN_SPEED = 1.0 / 105;
+export const GK_JOG_MIN_SPEED = 2.4 / 105;
+export const PLANT_CUT_ENTRY_SPEED = 5.5 / 105;
+export const PLANT_CUT_MIN_SPEED = 1.8 / 105;
+export const PLANT_CUT_MAX_SPEED = 7.0 / 105;
+export const BURST_FROM_MAX_SPEED = 1.6 / 105;
+export const BURST_MIN_SPEED = 1.9 / 105;
 
 function isCarrierGait(a: PitchSpriteAction): boolean {
   return a === 'dribble_run' || a === 'dribble_sprint' || a === 'knock_on_sprint' || a === 'dribble_slow_stalk';
@@ -6198,20 +6408,20 @@ function isCarrierGait(a: PitchSpriteAction): boolean {
  * tempo stride 0.085..0.132 (held to 0.079), a defender's backpedal watching the ball, the
  * explosive stop-and-go and the plant-and-cut deceleration (each held for its own short beat).
  */
-export const WALK_SCAN_MAX_SPEED = 0.042;
-export const WALK_SCAN_HELD_MAX_SPEED = 0.046;
-export const JOG_TO_WALK_SPEED = 0.038;
-export const TEMPO_STRIDE_MIN_SPEED = 0.085;
-export const TEMPO_STRIDE_HELD_MIN_SPEED = 0.079;
-export const TEMPO_STRIDE_MAX_SPEED = 0.132;
-export const DRIBBLE_STALK_MAX_SPEED = 0.06;
-export const DRIBBLE_STALK_HELD_MAX_SPEED = 0.066;
-export const BACKPEDAL_MIN_SPEED = 0.02;
-export const BACKPEDAL_MAX_SPEED = 0.115;
+export const WALK_SCAN_MAX_SPEED = 2.4 / 105;
+export const WALK_SCAN_HELD_MAX_SPEED = 2.7 / 105;
+export const JOG_TO_WALK_SPEED = 2.2 / 105;
+export const TEMPO_STRIDE_MIN_SPEED = 5.2 / 105;
+export const TEMPO_STRIDE_HELD_MIN_SPEED = 4.8 / 105;
+export const TEMPO_STRIDE_MAX_SPEED = 7.4 / 105;
+export const DRIBBLE_STALK_MAX_SPEED = 3.0 / 105;
+export const DRIBBLE_STALK_HELD_MAX_SPEED = 3.3 / 105;
+export const BACKPEDAL_MIN_SPEED = 0.9 / 105;
+export const BACKPEDAL_MAX_SPEED = 4.6 / 105;
 export const STOP_AND_GO_HOLD_SEC = 0.34;
 export const DECEL_PLANT_HOLD_SEC = 0.26;
-export const GK_SHUFFLE_MIN_SPEED = 0.012;
-export const GK_SHUFFLE_MAX_SPEED = 0.1;
+export const GK_SHUFFLE_MIN_SPEED = 0.6 / 105;
+export const GK_SHUFFLE_MAX_SPEED = 4.6 / 105;
 
 function isOffBallPaceGait(a: PitchSpriteAction): boolean {
   return (
@@ -6229,11 +6439,11 @@ function isOffBallPaceGait(a: PitchSpriteAction): boolean {
 }
 
 /** A defender dropping off while he keeps his eyes on the ball (moving against his facing). */
-function isBackpedalTracking(agent: PlayerAgentState, postSpeed: number, defending: boolean): boolean {
+function isBackpedalTracking(agent: PlayerAgentState, postSpeed: number, postSpeedN: number, defending: boolean): boolean {
   if (!defending || postSpeed < BACKPEDAL_MIN_SPEED || postSpeed > BACKPEDAL_MAX_SPEED) return false;
   const along = agent.vx * Math.cos(agent.facingAngle) + agent.vy * Math.sin(agent.facingAngle);
   const gate = agent.spriteAction === 'backpedal_track' ? -0.4 : -0.55;
-  return along < gate * postSpeed;
+  return along < gate * postSpeedN;
 }
 
 function isSprintFamilyGait(a: PitchSpriteAction): boolean {
@@ -6243,6 +6453,7 @@ function isSprintFamilyGait(a: PitchSpriteAction): boolean {
 function resolveCarrierGait(
   agent: PlayerAgentState,
   postSpeed: number,
+  postSpeedN: number,
   sprintDemand: number,
   ballPos: { x: number; y: number } | null,
 ): PitchSpriteAction {
@@ -6250,8 +6461,8 @@ function resolveCarrierGait(
   // Hysteresis: a sprinting carrier keeps the sprint picture down to 90% of the entry pace
   const speedGate = held === 'knock_on_sprint' || held === 'dribble_sprint' ? 0.9 : 1;
   let ballAhead = 0;
-  if (ballPos !== null && postSpeed > 1e-4) {
-    ballAhead = ((ballPos.x - agent.x) * agent.vx + (ballPos.y - agent.y) * agent.vy) / postSpeed;
+  if (ballPos !== null && postSpeedN > 1e-4) {
+    ballAhead = ((ballPos.x - agent.x) * agent.vx + (ballPos.y - agent.y) * agent.vy) / postSpeedN;
   }
   const aheadGate = held === 'knock_on_sprint' ? KNOCK_ON_BALL_AHEAD * 0.8 : KNOCK_ON_BALL_AHEAD;
   const demandPace = postSpeed >= SPRINT_GAIT_DEMAND_SPEED_FLOOR;
@@ -6275,6 +6486,7 @@ function resolveCarrierGait(
 function isChaseSprinting(
   agent: PlayerAgentState,
   postSpeed: number,
+  postSpeedN: number,
   sprintDemand: number,
   ballPos: { x: number; y: number } | null,
 ): boolean {
@@ -6286,7 +6498,7 @@ function isChaseSprinting(
   if (agent.roleAction === 'press' || agent.offBallIntent === 'gegenpress_swarm') return true;
   // Recovering: running back toward his own goal while the ball is on his goal side
   const ownGoalDir = agent.isHome ? -1 : 1;
-  const runningBack = agent.vx * ownGoalDir > postSpeed * 0.55;
+  const runningBack = agent.vx * ownGoalDir > postSpeedN * 0.55;
   if (!runningBack) return false;
   return ballPos === null || (ballPos.x - agent.x) * ownGoalDir > -0.02;
 }
@@ -6329,6 +6541,20 @@ export function applyAgentSteering(params: {
     isDefendingTeam = false,
     allowOutsideLines = false,
   } = params;
+  // v12.50 a fouled man on the turf stays where he fell until he gets up (his fall plays out)
+  if ((agent.foulDownTimer ?? 0) > 0) {
+    agent.foulDownTimer = Math.max(0, (agent.foulDownTimer ?? 0) - dt);
+    agent.vx = 0;
+    agent.vy = 0;
+    agent.spriteActionLockTimer = Math.max(0, agent.spriteActionLockTimer - dt);
+    agent.spriteAnimTimer += dt * computeAgentAnimTimerRate(agent.spriteAction, 0);
+    if (agent.foulDownTimer <= 0 && agent.spriteAction !== 'idle') {
+      agent.spriteAction = 'idle';
+      agent.spriteActionLockTimer = 0;
+      agent.spriteAnimTimer = 0;
+    }
+    return;
+  }
   // v12.35: the ball is its own body. A carrier whose ball has rolled out of his stride goes and gets
   // it first (toward where it is rolling), then carries on to where he was heading.
   // v12.42 he also goes back for a ball that has slipped behind his line (one bouncing out of reach of
@@ -6411,15 +6637,24 @@ export function applyAgentSteering(params: {
     isCarrier && !fetchOwnBall && jockeyBallPos !== null && carrierBallAlong < DRIBBLE_UNDERFOOT_ALONG
       ? DRIBBLE_UNDERFOOT_PACE_MULT
       : 1;
-  const maxSpeed =
+  const demand = clamp(sprintDemand, 0, 1);
+  // v12.50 locomotion in metres on the 105 x 68 pitch. The profile pace is the x-equivalent top
+  // speed / 1.1, so this stride's real top speed is base * 1.1 * 105 m/s (one real cap in every
+  // direction - no more 17 m/s runs along the length and 11 across it).
+  const topSpeedM = Math.min(
     agent.profile.baseMaxSpeed *
-    stamFactor *
-    freshMult *
-    (0.76 + 0.34 * sprintDemand) *
-    effectiveSpeedBoost *
-    wrongFootMult *
-    ballPaceMult *
-    startupPaceMult;
+      1.1 *
+      PITCH_LENGTH_M *
+      stamFactor *
+      freshMult *
+      effectiveSpeedBoost *
+      wrongFootMult *
+      ballPaceMult *
+      startupPaceMult,
+    LOCO_ABS_MAX_SPEED_MS * clamp(effectiveSpeedBoost, 1, 1.12),
+  );
+  // intent pace: a jog with no urgency, the full sprint only when it is really wanted
+  const demandPaceM = Math.min(topSpeedM, LOCO_JOG_MS + Math.max(0, topSpeedM - LOCO_JOG_MS) * Math.pow(demand, 1.25));
   // v12.42 going back for a ball behind him: he checks his run hard (plant and turn) instead of gliding on
   const fetchBehindMult =
     fetchOwnBall &&
@@ -6427,33 +6662,44 @@ export function applyAgentSteering(params: {
     (jockeyBallPos.x - agent.x) * agent.vx + (jockeyBallPos.y - agent.y) * agent.vy < 0
       ? DRIBBLE_FETCH_BEHIND_ACCEL_MULT
       : 1;
-  const maxAccel =
+  // v12.50 real legs: about 8-13 m/s^2 of push (sim seconds), a harder brake (x1.6)
+  const accelM =
     agent.profile.baseMaxAccel *
+    PITCH_LENGTH_M *
     stamFactor *
     freshMult *
-    (0.80 + 0.30 * sprintDemand) *
+    (0.80 + 0.30 * demand) *
     (0.5 + 0.5 * effectiveSpeedBoost) *
     fetchBehindMult *
     startupAccelMult;
+  /** x-equivalent normalized acceleration (the gait cues compare the pace change against it). */
+  const maxAccel = accelM / PITCH_LENGTH_M;
 
-  // 1) Arrive steering vector
-  const toX = targetX - agent.x;
-  const toY = targetY - agent.y;
-  const dist = Math.hypot(toX, toY);
-  const slowRadius = 0.06;
+  // 1) Arrive steering vector (m/s)
+  const toXm = (targetX - agent.x) * PITCH_LENGTH_M;
+  const toYm = (targetY - agent.y) * PITCH_WIDTH_M;
+  const distM = Math.hypot(toXm, toYm);
 
   let desVx = 0;
   let desVy = 0;
-  if (dist > 0.0025) {
-    const speedMag =
-      !noArriveSlowdown && dist < slowRadius ? maxSpeed * (dist / slowRadius) : maxSpeed;
-    desVx = (toX / dist) * speedMag;
-    desVy = (toY / dist) * speedMag;
+  if (distM > LOCO_ARRIVE_EPS_M) {
+    // a far spot is run to (never more than a run without urgency); a near one is walked into
+    // (a deliberately slowed stride - jog back, drift into shape - is never hurried up to a run)
+    const needM = Math.min(effectiveSpeedBoost < 0.9 ? demandPaceM : LOCO_RUN_MS, distM / LOCO_ARRIVE_COMFORT_SEC);
+    let speedMag = Math.min(topSpeedM, Math.max(demandPaceM, needM));
+    if (!noArriveSlowdown) {
+      if (distM < LOCO_SLOW_RADIUS_M) speedMag *= distM / LOCO_SLOW_RADIUS_M;
+      // v12.50 a sprint is checked in time: never faster than he can still stop from on this distance
+      const stopDecel = accelM * (1 + LOCO_BRAKE_EXTRA) * LOCO_ARRIVE_BRAKE_SHARE;
+      speedMag = Math.min(speedMag, Math.sqrt(2 * stopDecel * Math.max(0, distM - LOCO_ARRIVE_EPS_M)) + 0.4);
+    }
+    desVx = (toXm / distM) * speedMag;
+    desVy = (toYm / distM) * speedMag;
   }
   if (agent.wrongFootedTimer > WRONG_FOOTED_BRAKE_AT) {
     // Biting on the fake: drift 1-2 steps the wrong way
     desVx *= 0.3;
-    desVy = desVy * 0.3 + agent.wrongFootedSign * 0.07;
+    desVy = desVy * 0.3 + agent.wrongFootedSign * 0.07 * PITCH_WIDTH_M * LOCO_LEGACY_PUSH_SCALE;
   } else if (agent.wrongFootedTimer > 0) {
     // Planted brake: almost no drive until the timer runs out
     desVx *= 0.15;
@@ -6505,71 +6751,66 @@ export function applyAgentSteering(params: {
       }
     }
 
-    desVx += sepX;
-    desVy += sepY;
+    // v12.50 the shoves were tuned in normalized pace: convert them to the real metre pace
+    desVx += sepX * PITCH_LENGTH_M * LOCO_LEGACY_PUSH_SCALE;
+    desVy += sepY * PITCH_WIDTH_M * LOCO_LEGACY_PUSH_SCALE;
   }
 
-  const preSpeed = Math.hypot(agent.vx, agent.vy);
-  // 3) Smooth steering acceleration clamp
-  let steerX = (desVx - agent.vx) * 6.0;
-  let steerY = (desVy - agent.vy) * 6.0;
+  const vxm = agent.vx * PITCH_LENGTH_M;
+  const vym = agent.vy * PITCH_WIDTH_M;
+  const preSpeedM = Math.hypot(vxm, vym);
+  /** x-equivalent normalized pace before this step (gait cues). */
+  const preSpeed = preSpeedM / PITCH_LENGTH_M;
+  // 3) Smooth steering acceleration clamp: push at accelM, brake up to LOCO_BRAKE_EXTRA harder
+  let steerX = (desVx - vxm) * 6.0;
+  let steerY = (desVy - vym) * 6.0;
   const steerMag = Math.hypot(steerX, steerY);
-  if (steerMag > maxAccel) {
-    steerX = (steerX / steerMag) * maxAccel;
-    steerY = (steerY / steerMag) * maxAccel;
+  if (steerMag > 1e-9) {
+    const brake = preSpeedM > 0.3 ? Math.max(0, -(steerX * vxm + steerY * vym) / (steerMag * preSpeedM)) : 0;
+    const cap = accelM * (1 + LOCO_BRAKE_EXTRA * brake);
+    if (steerMag > cap) {
+      steerX = (steerX / steerMag) * cap;
+      steerY = (steerY / steerMag) * cap;
+    }
   }
+  let nvx = vxm + steerX * dt;
+  let nvy = vym + steerY * dt;
 
-  agent.vx += steerX * dt;
-  agent.vy += steerY * dt;
-
-  // 4) Anti-Moonwalk Rotational Alignment + Velocity Projection
-  const curSpeed = Math.hypot(agent.vx, agent.vy);
-  if (curSpeed > 0.006) {
-    const targetHeading = Math.atan2(agent.vy, agent.vx);
+  // 4) The body turns at its own rate (slower at pace). A run against the way the body faces is a
+  // check-step: it is capped, so the player decelerates, plants and turns instead of gliding backwards.
+  const curSpeedM = Math.hypot(nvx, nvy);
+  if (curSpeedM > LOCO_MOVING_MS) {
+    const targetHeading = Math.atan2(nvy / PITCH_WIDTH_M, nvx / PITCH_LENGTH_M);
     let diff = targetHeading - agent.heading;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    const maxTurn = agent.profile.baseTurnRate * stamFactor * dt;
+    const paceTurn = clamp(1.3 - curSpeedM / 12, 0.5, 1.2);
+    const maxTurn = agent.profile.baseTurnRate * stamFactor * paceTurn * dt;
     agent.heading += clamp(diff, -maxTurn, maxTurn);
-
-    // Compute remaining heading offset after turn; strongly prevent backward moonwalk!
     let remDiff = targetHeading - agent.heading;
     while (remDiff > Math.PI) remDiff -= Math.PI * 2;
     while (remDiff < -Math.PI) remDiff += Math.PI * 2;
-    const cosRem = Math.cos(remDiff);
-    const absRem = Math.abs(remDiff);
-
-    if (absRem > 0.25) {
-      // Project speed onto current facing heading while turning cleanly around corners
-      const hx = Math.cos(agent.heading);
-      const hy = Math.sin(agent.heading);
-      const projectedMag = clamp(
-        cosRem > 0 ? curSpeed * Math.max(0.28, cosRem) : curSpeed * 0.14,
-        0,
-        maxSpeed * 1.04,
-      );
-      const projVx = hx * projectedMag;
-      const projVy = hy * projectedMag;
-      const alignBlend = cosRem < 0 ? 0.78 : clamp(0.32 + (1 - cosRem) * 0.55, 0.25, 0.75);
-      agent.vx = lerp(agent.vx, projVx, alignBlend);
-      agent.vy = lerp(agent.vy, projVy, alignBlend);
-    } else {
-      const clampedSpeed = Math.min(curSpeed, maxSpeed * 1.05);
-      if (curSpeed > clampedSpeed) {
-        const s = clampedSpeed / curSpeed;
-        agent.vx *= s;
-        agent.vy *= s;
-      }
+    let speedCap = topSpeedM * 1.05;
+    if (Math.cos(remDiff) < LOCO_REVERSE_COS) speedCap = Math.min(speedCap, LOCO_REVERSE_MAX_MS);
+    if (curSpeedM > speedCap) {
+      const s = speedCap / curSpeedM;
+      nvx *= s;
+      nvy *= s;
     }
   } else {
-    agent.vx *= 0.85;
-    agent.vy *= 0.85;
+    nvx *= 0.85;
+    nvy *= 0.85;
   }
-
+  agent.vx = nvx / PITCH_LENGTH_M;
+  agent.vy = nvy / PITCH_WIDTH_M;
   commitAgentPosition(agent, agent.x + agent.vx * dt, agent.y + agent.vy * dt, allowOutsideLines);
 
   // 5) Real-Football Facing Angle: GK always faces pitch/ball; OOP defenders & stopped off-ball players track ball unconditionally
-  const postSpeed = Math.hypot(agent.vx, agent.vy);
+  // v12.50 every gait / facing gate reads the real pace, as an x-equivalent normalized speed (m/s / 105)
+  const postSpeedM = Math.hypot(agent.vx * PITCH_LENGTH_M, agent.vy * PITCH_WIDTH_M);
+  const postSpeed = postSpeedM / PITCH_LENGTH_M;
+  /** normalized pace (for the direction maths of the gait helpers). */
+  const postSpeedN = Math.hypot(agent.vx, agent.vy);
   const ballDist =
     jockeyBallPos !== null ? Math.hypot(jockeyBallPos.x - agent.x, jockeyBallPos.y - agent.y) : 999;
   const ballAngle =
@@ -6599,15 +6840,18 @@ export function applyAgentSteering(params: {
     agent.facingAngle = oppGoalAngle + clamp(curGkOffset, -1.44, 1.44);
     agent.facingRight = agent.isHome;
   } else {
+    // v12.50 a defender keeps the ball in view only up to a real backpedal pace (held 4.6 m/s, picked
+    // up below 4.0); any faster and he turns and runs with his body on the line
+    const viewCap = agent.spriteAction === 'backpedal_track' || agent.spriteAction === 'jockey_defend' ? LOCO_BACKPEDAL_HELD_MS : LOCO_BACKPEDAL_MAX_MS;
     shouldJockeyBall =
       jockeyBallPos !== null &&
-      ((isDefendingAction && !isCarrier && postSpeed < 0.145) ||
-        (!isCarrier && postSpeed <= 0.025));
+      ((isDefendingAction && !isCarrier && postSpeedM < viewCap) ||
+        (!isCarrier && postSpeed <= LOCO_STILL_PACE));
 
     const desiredFacing =
       (isJockeying || shouldJockeyBall) && jockeyBallPos !== null
         ? ballAngle
-        : postSpeed > 0.008
+        : postSpeed > PITCH_GAIT_IDLE_SETTLE_SPEED
           ? agent.heading
           : agent.facingAngle;
 
@@ -6619,7 +6863,7 @@ export function applyAgentSteering(params: {
 
     const cosFace = Math.cos(agent.facingAngle);
     let desiredFacingRight = agent.facingRight;
-    if ((isDefendingAction || postSpeed <= 0.025) && !isCarrier && jockeyBallPos !== null) {
+    if ((isDefendingAction || postSpeed <= LOCO_STILL_PACE) && !isCarrier && jockeyBallPos !== null) {
       // Defensive backpedal / sidestep / ready stance keeps ball-side facingRight stable with +-15.5 deg deadband
       if (cosFace > DEFENDER_FACING_DEADBAND_COS) desiredFacingRight = true;
       else if (cosFace < -DEFENDER_FACING_DEADBAND_COS) desiredFacingRight = false;
@@ -6636,6 +6880,15 @@ export function applyAgentSteering(params: {
       agent.facingFlipCooldown = FACING_FLIP_COOLDOWN_SEC;
     }
   }
+  // v12.50 8-way facing for the direction sprites: a run straight down the screen shows his front,
+  // a run up it his back, the diagonals three-quarter views; the side strip follows the octant
+  agent.facingOctant = resolveFacingOctant(agent.facingAngle, agent.facingOctant);
+  if (agent.slotIndex !== 0) {
+    const oct = agent.facingOctant;
+    if (oct === 0 || oct === 1 || oct === 7) agent.facingRight = true;
+    else if (oct === 3 || oct === 4 || oct === 5) agent.facingRight = false;
+  }
+  agent.spriteRow = resolvePitchSpriteRowForOctant(agent.facingOctant, agent.facingRight);
 
   // 6) 18-State Action Resolution when no action lock is active (with locomotion hysteresis)
   if (agent.spriteActionLockTimer <= 0) {
@@ -6649,12 +6902,15 @@ export function applyAgentSteering(params: {
       if (postSpeed >= shuffleFloor && postSpeed <= GK_SHUFFLE_MAX_SPEED && lateral) {
         nextAction = 'gk_sidestep_shuffle';
       } else {
-        nextAction = postSpeed > 0.035 ? 'jog' : 'gk_ready';
+        nextAction = postSpeed > GK_JOG_MIN_SPEED ? 'jog' : 'gk_ready';
       }
     } else if (isShielding) {
       nextAction = 'shield_scan';
     } else if (isCarrier) {
-      nextAction = postSpeed > 0.018 ? resolveCarrierGait(agent, postSpeed, sprintDemand, jockeyBallPos) : 'shield_scan';
+      nextAction =
+        postSpeed > CARRIER_MOVING_MIN_SPEED
+          ? resolveCarrierGait(agent, postSpeed, postSpeedN, sprintDemand, jockeyBallPos)
+          : 'shield_scan';
     } else if (
       isJockeying ||
       (isDefendingAction &&
@@ -6662,30 +6918,44 @@ export function applyAgentSteering(params: {
         shouldJockeyBall &&
         ballDist < 0.24 &&
         !isTackling &&
-        postSpeed < 0.115)
+        postSpeed < JOCKEY_MAX_SPEED)
     ) {
       nextAction = 'jockey_defend';
-    } else if (agent.callForBallTimer > 0 && postSpeed < 0.09) {
+    } else if (agent.callForBallTimer > 0 && postSpeed < CALL_FOR_BALL_MAX_SPEED) {
       nextAction = 'call_for_ball';
-    } else if (isDefendingTeam && isChaseSprinting(agent, postSpeed, sprintDemand, jockeyBallPos)) {
+    } else if (isDefendingTeam && isChaseSprinting(agent, postSpeed, postSpeedN, sprintDemand, jockeyBallPos)) {
       // v12.44: a presser closing the carrier / a beaten man running back gets the hunting sprint
       nextAction = 'chase_sprint';
-    } else if (isBackpedalTracking(agent, postSpeed, isDefendingAction && jockeyBallPos !== null)) {
+    } else if (
+      isBackpedalTracking(agent, postSpeed, postSpeedN, (isDefendingAction && jockeyBallPos !== null) || !isCarrier)
+    ) {
+      // v12.50 anyone (not only a defender) drifting back while he watches play backpedals - no
+      // jog / walk cycle sliding the wrong way under him
       nextAction = 'backpedal_track';
     } else if (
       (held === 'stop_and_go_burst' || held === 'decel_plant_cut') &&
       agent.actionHoldTimer > 0 &&
-      postSpeed >= 0.03
+      postSpeed >= PLANT_CUT_MIN_SPEED
     ) {
       // the burst / plant plays out its beat
       nextAction = held;
-    } else if (preSpeed >= 0.075 && postSpeed >= 0.03 && postSpeed < 0.12 && speedRate <= -maxAccel * 1.1) {
+    } else if (
+      preSpeed >= PLANT_CUT_ENTRY_SPEED &&
+      postSpeed >= PLANT_CUT_MIN_SPEED &&
+      postSpeed < PLANT_CUT_MAX_SPEED &&
+      speedRate <= -maxAccel * 1.1
+    ) {
       // a hard plant-and-cut (the turn projection bleeds more pace than the legs alone could)
       nextAction = 'decel_plant_cut';
-    } else if (preSpeed < 0.05 && postSpeed >= 0.04 && sprintDemand >= 0.6 && speedRate >= maxAccel * 0.72) {
+    } else if (
+      preSpeed < BURST_FROM_MAX_SPEED &&
+      postSpeed >= BURST_MIN_SPEED &&
+      sprintDemand >= 0.6 &&
+      speedRate >= maxAccel * 0.72
+    ) {
       // an explosive first step out of a near stop
       nextAction = 'stop_and_go_burst';
-    } else if (postSpeed >= 0.13 || (postSpeed >= 0.085 && sprintDemand >= 0.85)) {
+    } else if (postSpeed >= SPRINT_GAIT_MIN_SPEED || (postSpeed >= SPRINT_GAIT_DEMAND_MIN_SPEED && sprintDemand >= 0.85)) {
       nextAction = 'sprint';
     } else if (
       postSpeed < TEMPO_STRIDE_MAX_SPEED &&
@@ -6730,10 +7000,12 @@ export function applyAgentSteering(params: {
   agent.spriteAnimTimer += dt * computeAgentAnimTimerRate(agent.spriteAction, postSpeed);
   // v12.34: the gait cycle follows the distance really covered this step (no skating)
   // Sub-pixel creep (an arrive that is still decaying) is standing still: it never animates the gait
+  // v12.50 on the screen's own scale (x px per pitch unit, the camera's foreshortened depth)
+  const strideTravel = Math.hypot(agent.vx, agent.vy * LOCO_SCREEN_DEPTH_RATIO);
   agent.animPhase = advanceLocomotionAnimPhase(
     agent.animPhase,
     agent.spriteAction,
-    postSpeed < 1e-6 ? 0 : postSpeed * dt,
+    strideTravel < 1e-6 ? 0 : strideTravel * dt,
     dt,
   );
 

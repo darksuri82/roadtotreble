@@ -821,17 +821,22 @@ export function buildTeamAgentProfiles(
       ? evaluateManagerPlayerSynergy(p, team.managerTraitId, team.managerOvr).isMatch
       : false;
 
-    // Kinematics directly from PHY & DRI (normalized pitch units / sec)
+    // Kinematics directly from PHY & DRI. v12.50 in metres: the top sprint (m/s, sim seconds) is
+    // 8.9-12.1 (+0.65 line breaker / +0.45 classic winger; keeper 7.6-9.4); the profile keeps it as the
+    // x-equivalent normalized pace / 1.1 (so `base * 1.1` is the top pace along the length).
+    // Acceleration 8.0-11.8 m/s^2 (keeper 7.0-9.0), again x-equivalent normalized.
     const phyNorm = clamp((attrs.phy - 55) / 44, 0, 1);
     const driNorm = clamp((attrs.dri - 55) / 44, 0, 1);
-    const baseMaxSpeed =
+    const topSprintMs =
       slotIndex === 0
-        ? 0.088 + phyNorm * 0.022
-        : 0.105 + phyNorm * 0.048 + (ps.has('line_breaker') ? 0.012 : 0) + (ps.has('classic_winger') ? 0.008 : 0);
-    const baseMaxAccel =
+        ? 7.6 + phyNorm * 1.8
+        : 8.9 + phyNorm * 3.2 + (ps.has('line_breaker') ? 0.65 : 0) + (ps.has('classic_winger') ? 0.45 : 0);
+    const baseMaxSpeed = topSprintMs / (1.1 * 105);
+    const accelMs =
       slotIndex === 0
-        ? 0.24 + phyNorm * 0.08
-        : 0.25 + phyNorm * 0.14 + driNorm * 0.06;
+        ? 7.0 + phyNorm * 2.0
+        : 8.0 + phyNorm * 2.6 + driNorm * 1.2;
+    const baseMaxAccel = accelMs / 105;
     const baseTurnRate = 4.6 + driNorm * 4.4; // rad/s
 
     // ALL 14 Playstyles explicitly mapped to distinct behavioral weights!
@@ -994,7 +999,7 @@ export function buildTeamAgentProfiles(
         dropToLinkBias = Math.max(dropToLinkBias, 0.92);
         ballMagnetBias += 0.64 * suitScale;
         carrierHoldMult = clamp(1.32 + (roleSuitability - 0.5) * 0.26, 1.24, 1.46);
-        returnPassBias += 0.56 * suitScale;
+        returnPassBias += 0.74 * suitScale;
         longSwitchBias = clamp(longSwitchBias + 0.36 * suitScale, 0.05, 1.0);
         holdPositionBias = clamp(holdPositionBias + 0.18, 0.05, 1.0);
         break;

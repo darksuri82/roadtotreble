@@ -6,6 +6,7 @@
  * defender can reach its path, a parried shot bounces away from the keeper toward the poacher who
  * follows it in. Pure helpers (no state is changed): the Director asks before it kicks.
  */
+import { meterDist } from './pitchBallRoll';
 import { GK_CLAIM_MAX_DEPTH, GK_CLAIM_MAX_Y_OFFSET } from './pitchGoalkeeperEngine';
 import type { BallFlightType, PlayerAgentState, SimVec2 } from './pitchSimTypes';
 import {
@@ -142,7 +143,7 @@ export function previewDirectorFlight(params: {
 }): { path: number[]; duration: number } {
   const { from, to, flightType, speedOverride, maxArcZ } = params;
   const dist = Math.hypot(to.x - from.x, to.y - from.y);
-  const timing = resolvePassFlightTiming(flightType, dist, speedOverride, maxArcZ);
+  const timing = resolvePassFlightTiming(flightType, dist, speedOverride, maxArcZ, meterDist(to.x - from.x, to.y - from.y));
   const launch = solvePassLaunch({
     fromX: from.x,
     fromY: from.y,

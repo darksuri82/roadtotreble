@@ -305,8 +305,9 @@ describe('v12.42.1 riding the line', () => {
     }
     expect(wentAt).toBeGreaterThanOrEqual(0);
     expect(st.timedRunReleaseAt ?? 0).toBeGreaterThan(sim.simTime - 1 / 60);
-    // he is on his way beyond the line
-    for (let k = 0; k < 30; k += 1) {
+    // he is on his way beyond the line (v12.50 real legs: ~10 m/s^2 from a standstill, so about 0.75 s
+    // to clear a line that also drops back)
+    for (let k = 0; k < 45; k += 1) {
       sim.carrierHoldTimer = 0;
       sim.carrierDecisionDelay = 0.5;
       stepPitchSim(sim, 1 / 60);
@@ -370,17 +371,19 @@ describe('v12.42.1 Law 11: the offside target challenging for the ball', () => {
 // ----------------------------------------------------------------------------
 
 describe('v12.42.1 release', () => {
-  it('11. v12.42.1 stays in the patch notes after v12.49.0 (its popup tab rolled off), no meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.49.0');
+  it('11. v12.42.1 stays in the patch notes after v12.50.0 (its popup tab rolled off), no meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.50.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[7].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[8].tag).toBe('MAJOR');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[7]))).toBe(false);
+    expect(PATCH_NOTES[1].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[8].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[8].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[9].version).toBe('v12.42.0');
+    expect(PATCH_NOTES[9].tag).toBe('MAJOR');
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[8]))).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12490')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12500')");
     // v12.47.0: the v12.42.1 tab rolled off the five-tab popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);

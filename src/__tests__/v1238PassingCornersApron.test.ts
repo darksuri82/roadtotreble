@@ -325,7 +325,9 @@ describe('v12.38.0 realistic passing: through-ball length, path interception, st
         const dc = sim.director;
         if (dc && dc.stage === 'execute_route' && !dc.forcedFinish && dc.attackRoute !== 'solo_dribble') {
           const sc = (dc.isHomeAttack ? sim.homeAgents : sim.awayAgents)[dc.scorerIdx];
-          const ratio = Math.hypot(sc.x - sc.prevX, sc.y - sc.prevY) / FIXED_DT / sc.profile.baseMaxSpeed;
+          // v12.50 pace is one real cap in every direction: measure it in x-equivalent metres
+          const ratio =
+            Math.hypot(sc.x - sc.prevX, ((sc.y - sc.prevY) * 68) / 105) / FIXED_DT / sc.profile.baseMaxSpeed;
           maxRatio = Math.max(maxRatio, ratio);
         }
       }

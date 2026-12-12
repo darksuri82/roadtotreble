@@ -38,12 +38,12 @@ import {
   indexMatchEventsWithStableKeys,
 } from '../engine/pitchSimEngine';
 import type { PitchSimState } from '../engine/pitchSimTypes';
+import { meterSpeed, rollAdvance, rollStopDistance } from '../engine/pitchBallRoll';
 import {
   BALL_RESTITUTION,
   DRIBBLE_CONTACT_REACH,
   DRIBBLE_LOOSE_RADIUS,
   DRIBBLE_TOUCH_SPEED_MULT,
-  GRASS_DRAG,
   FIRST_TOUCH_INCOMING_KEEP,
   FIRST_TOUCH_RECEIVER_KEEP,
   launchBallFlight,
@@ -578,9 +578,25 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     expect(PASS_RECEPTION_RADIUS).toBe(0.026);
     expect(BALL_RESTITUTION).toBe(0.5);
 
-    // v12.35.0: a ground pass is a real kick. Launch speed v0 = d * GRASS_DRAG + vEnd, then the grass
-    // alone slows it (exponential), so it reaches the receiver at a controllable 0.10..0.26
-    expect(resolveGroundPassLaunchSpeed(0.2, 0.14)).toBeCloseTo(0.2 * GRASS_DRAG + 0.14, 9);
+    // v12.35.0: a ground pass is a real kick. v12.50: in metres - rolling resistance + air drag
+    // (pitchBallRoll) slow it, the kick is solved so it reaches the receiver at a controllable pace
+    {
+      const v0 = resolveGroundPassLaunchSpeed(21, 12);
+      expect(rollAdvance(v0, 10).d).toBeGreaterThan(21);
+      expect(rollStopDistance(v0)).toBeGreaterThan(21);
+      // it arrives at the pace it was solved for
+      const { s } = (() => {
+        let lo = 0;
+        let hi = 10;
+        for (let i = 0; i < 60; i += 1) {
+          const mid = (lo + hi) / 2;
+          if (rollAdvance(v0, mid).d < 21) lo = mid;
+          else hi = mid;
+        }
+        return rollAdvance(v0, hi);
+      })();
+      expect(s).toBeCloseTo(12, 3);
+    }
     {
       const probe = makeTestSim('v1231-ground-kick');
       probe.director = null;
@@ -601,12 +617,14 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
         passerIsHome: true,
         passerIdx: 6,
       });
-      const v0 = Math.hypot(probe.ball.vx, probe.ball.vy);
+      const v0 = meterSpeed(probe.ball.vx, probe.ball.vy);
       const T = probe.ball.flightDuration;
-      const vEnd = v0 * Math.exp(-GRASS_DRAG * T);
-      expect(vEnd).toBeGreaterThanOrEqual(PASS_END_SPEED_MIN - 1e-6);
-      expect(vEnd).toBeLessThanOrEqual(PASS_END_SPEED_MAX + 1e-6);
-      expect(v0).toBeCloseTo(resolveGroundPassLaunchSpeed(0.2, vEnd), 4);
+      const vEnd = rollAdvance(v0, T).s;
+      expect(vEnd).toBeGreaterThanOrEqual(PASS_END_SPEED_MIN - 1e-3);
+      expect(vEnd).toBeLessThanOrEqual(PASS_END_SPEED_MAX + 1e-3);
+      expect(v0).toBeCloseTo(resolveGroundPassLaunchSpeed(21, vEnd), 3);
+      // twice a sprint at most: a 21 m pass is no laser
+      expect(v0).toBeLessThan(26);
       // the predicted path is that same roll: half the time covers well over half the distance
       expect(predictFlightPoint(probe.ball, 0).x).toBeCloseTo(0.4, 6);
       expect(predictFlightPoint(probe.ball, 1).x).toBeCloseTo(0.6, 3);

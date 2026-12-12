@@ -47,6 +47,7 @@ import {
   BROADCAST_BANNER_HEIGHT,
   CARD_FLASH_H,
   resolveAgentSpriteFrame,
+  resolveGkPrimaryColor,
   collectEnteredActionFrames,
   PITCH_ACTION_KEYFRAME_FX,
   PITCH_SPRITE_ACTION_SPECS,
@@ -292,6 +293,52 @@ function getContrastText(hex: string): string {
   const [r, g, b] = hexToRgb(hex);
   const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
   return lum > 0.62 ? '#0f172a' : '#f8fafc';
+}
+
+// v12.50 whistle beat: a short slow-motion ease (1x only) and a push-in on the foul spot
+const WHISTLE_SLOWMO_SEC = 0.4;
+const WHISTLE_SLOWMO_MIN_PACE = 0.5;
+const WHISTLE_ZOOM_BOOST = 1.1;
+
+// v12.50 referee kit: the classic black unless it is close to either side's shirt or keeper,
+// then yellow / red / pink / cyan (the first that stands clear of all four)
+const REFEREE_KIT_CANDIDATES: readonly { shirt: string; trim: string; shorts: string }[] = [
+  { shirt: '#151515', trim: '#3f3f46', shorts: '#151515' },
+  { shirt: '#facc15', trim: '#151515', shorts: '#151515' },
+  { shirt: '#dc2626', trim: '#151515', shorts: '#151515' },
+  { shirt: '#ec4899', trim: '#151515', shorts: '#151515' },
+  { shirt: '#22d3ee', trim: '#0f172a', shorts: '#0f172a' },
+];
+const REFEREE_KIT_MIN_RGB_DIST = 120;
+
+function resolveRefereeKit(
+  homeFill: string,
+  awayFill: string,
+): { shirt: string; trim: string; shorts: string } {
+  const avoid = [homeFill, awayFill, resolveGkPrimaryColor(homeFill), resolveGkPrimaryColor(awayFill)].map(hexToRgb);
+  const clearance = (shirt: string) => {
+    const c = hexToRgb(shirt);
+    return Math.min(...avoid.map((d) => Math.hypot(c[0] - d[0], c[1] - d[1], c[2] - d[2])));
+  };
+  let best = REFEREE_KIT_CANDIDATES[0];
+  let bestD = -1;
+  for (const cand of REFEREE_KIT_CANDIDATES) {
+    const d = clearance(cand.shirt);
+    if (d >= REFEREE_KIT_MIN_RGB_DIST) return cand;
+    if (d > bestD) {
+      bestD = d;
+      best = cand;
+    }
+  }
+  return best;
+}
+
+function resolveWhistleSlowMoPace(sim: PitchSimState, speed: number): number {
+  const fh = sim.foulSpotHighlight;
+  if (speed !== 1 || !fh || fh.ttl <= 0) return 1;
+  const age = fh.maxTtl - fh.ttl;
+  if (age >= WHISTLE_SLOWMO_SEC) return 1;
+  return WHISTLE_SLOWMO_MIN_PACE + (1 - WHISTLE_SLOWMO_MIN_PACE) * (age / WHISTLE_SLOWMO_SEC);
 }
 
 function lerp(a: number, b: number, t: number): number {
@@ -767,7 +814,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       active: boolean;
       entry: ReturnType<PitchSpriteSheetCache['getOrBake']> | null;
       frameIndex: number;
-      row: 0 | 1;
+      row: number;
       x: number;
       y: number;
       age: number;
@@ -829,7 +876,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       facingRight: boolean;
     }
     const shadowPlayerBuffer: MutableShadowPlayerInput[] = Array.from(
-      { length: 22 },
+      { length: 23 },
       () => ({
         nx: 0.5,
         ny: 0.5,
@@ -838,6 +885,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         facingRight: true,
       }),
     );
+
+    // the same 22 player entries without the referee (a sim restored without one)
+    const shadowPlayersOnly: MutableShadowPlayerInput[] = shadowPlayerBuffer.slice(0, 22);
 
     let renderImpactFlashTimer = 0;
     // v12.45 render-only hitstop (scissors volley / diving header strike): the sim clock simply
@@ -866,14 +916,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let prevTrackedViewMode: PitchViewMode = livePropsRef.current.viewMode;
 
     interface YSortEntry {
-      kind: 'agent' | 'ball';
+      kind: 'agent' | 'ball' | 'referee';
       isHome: boolean;
       idx: number;
       sortY: number;
       ix: number;
       iy: number;
     }
-    const ySortBuffer: YSortEntry[] = Array.from({ length: 23 }, (_, i) =>
+    const ySortBuffer: YSortEntry[] = Array.from({ length: 24 }, (_, i) =>
       i < 22
         ? {
             kind: 'agent',
@@ -884,7 +934,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             iy: 0,
           }
         : {
-            kind: 'ball',
+            kind: i === 22 ? 'ball' : 'referee',
             isHome: true,
             idx: 0,
             sortY: 0,
@@ -904,6 +954,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       awayText: '#0f172a',
       awayShorts: '#e2e8f0',
     };
+    let cachedRefereeKit = REFEREE_KIT_CANDIDATES[0];
 
     const scheduleFrame = () => {
       if (animId !== 0 || document.hidden) return;
@@ -2687,7 +2738,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           curSpeed === 1 &&
           Boolean(sim.activeSkillMove || sim.director?.stage === 'shot_flight')
             ? 0.86
-            : 1.0) * resolveSetPieceVisualPaceMult(sim, curSpeed);
+            : 1.0) *
+          resolveSetPieceVisualPaceMult(sim, curSpeed) *
+          resolveWhistleSlowMoPace(sim, curSpeed);
         const hitstopHold = Math.min(frameDelta, renderHitstopTimer);
         renderHitstopTimer -= hitstopHold;
         accumulatorRef.current += (frameDelta - hitstopHold) * curSpeed * visualPaceMult;
@@ -2800,6 +2853,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           awayText: getContrastText(matchKits.away.primary),
           awayShorts: matchKits.away.shorts,
         };
+        cachedRefereeKit = resolveRefereeKit(matchKits.home.primary, matchKits.away.primary);
       }
       const {
         homeFill,
@@ -2884,6 +2938,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           isBoxAction,
           framingAnchorX: framingWorld ? framingWorld.x : null,
           framingAnchorY: framingWorld ? framingWorld.y : null,
+          zoomBoost:
+            foulFrame && foulFrame.ttl > 0 && sim.whistlePauseTimer > 0 && curSpeed !== 4
+              ? WHISTLE_ZOOM_BOOST
+              : 1,
         });
 
         const proj = computeCameraProjection(cameraState, width, height);
@@ -3326,6 +3384,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           aShadow.spriteAction = aa.spriteAction;
           aShadow.facingRight = aa.facingRight;
         }
+        const ref = sim.referee;
+        if (ref) {
+          const rShadow = shadowPlayerBuffer[22];
+          rShadow.nx = lerp(ref.prevX, ref.x, alpha);
+          rShadow.ny = lerp(ref.prevY, ref.y, alpha);
+          rShadow.heightTier = 'M';
+          rShadow.spriteAction = ref.spriteAction;
+          rShadow.facingRight = ref.facingRight;
+        }
         if (!essentialPrewarmed) {
           // kick-off: only every player's standing frame (keepers: set stance) before the first paint;
           // the stand/jog/sprint cycles and everything else stream in from the 4ms background baker
@@ -3334,7 +3401,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           scheduleBackgroundBake();
         }
         drawStadiumWorldShadows(ctx, proj, {
-          players: shadowPlayerBuffer,
+          players: ref ? shadowPlayerBuffer : shadowPlayersOnly,
           ball: { nx: bx, ny: by, bz },
           spriteScale: agentSpriteScale,
           speedMult: curSpeed,
@@ -3428,6 +3495,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         ballSlot.ix = bx;
         ballSlot.iy = by;
         ballSlot.sortY = by;
+        const refSlot = ySortBuffer[23];
+        refSlot.kind = 'referee';
+        if (ref) {
+          refSlot.ix = lerp(ref.prevX, ref.x, alpha);
+          refSlot.iy = lerp(ref.prevY, ref.y, alpha);
+          refSlot.sortY = refSlot.iy;
+        } else {
+          refSlot.sortY = Number.POSITIVE_INFINITY;
+        }
 
         ySortBuffer.sort((a, b) => a.sortY - b.sortY);
 
@@ -3864,7 +3940,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               });
             }
             const headDxPx =
-              resolvedFrame.row === 1 ? -resolvedFrame.headAnchor.dx : resolvedFrame.headAnchor.dx;
+              (resolvedFrame.row & 1) === 1 ? -resolvedFrame.headAnchor.dx : resolvedFrame.headAnchor.dx;
             if (isCarrier && isUserTeamAgent === true) {
               userCarrierPointer = {
                 fx: footX,
@@ -3908,6 +3984,28 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 headDy: resolvedFrame.headAnchor.dy,
                 hasPointer: isCarrier,
               };
+            }
+          } else if (item.kind === 'referee') {
+            // v12.50 the referee: no foot ring, no name pill, kit kept clear of both sides
+            if (ref) {
+              const rp = proj.pitchToScreen(item.ix, item.iy);
+              const refEntry = spriteCache.getOrBake({
+                playerId: 'referee',
+                kitPrimary: cachedRefereeKit.shirt,
+                kitSecondary: cachedRefereeKit.trim,
+                kitShorts: cachedRefereeKit.shorts,
+                isGk: false,
+              });
+              const refFrame = resolveAgentSpriteFrame(ref, curSpeed, null);
+              drawBakedPitchSpriteFrame(
+                ctx,
+                refEntry,
+                refFrame.frameIndex,
+                refFrame.row,
+                Math.round(rp.x),
+                Math.round(rp.y),
+                agentSpriteScale,
+              );
             }
           } else {
             // 2.5D Pixel Football + Style Comet Trail + Detached Ground Shadow

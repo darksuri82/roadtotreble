@@ -806,17 +806,19 @@ describe('v12.43.0 release and UI guardrails', () => {
     expect(tutorialSrc).toContain('성장 기록');
     expect(tutorialSrc).toContain('상대 선수별 역할');
 
-    // v12.49.0 is current; v12.43.0 stays in the patch notes (its tab rolled off the five-tab popup)
-    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.49.0');
+    // v12.50.0 is current; v12.43.0 stays in the patch notes (its tab rolled off the five-tab popup)
+    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.50.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[6].version).toBe('v12.43.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[0]))).toBe(false);
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[6]))).toBe(false);
+    expect(PATCH_NOTES[1].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[7].version).toBe('v12.43.0');
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[1]))).toBe(false);
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[7]))).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12490')");
-    expect(whatsNewSrc).toContain("'v12.45.0 ~ v12.49.0'");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12500')");
+    expect(whatsNewSrc).toContain("'v12.46.0 ~ v12.50.0'");
     expect(whatsNewSrc).not.toContain("'v12410'");
     expect(whatsNewSrc).not.toContain('version="v12.43.0"');
     expect(whatsNewSrc).not.toContain("'v12400'");

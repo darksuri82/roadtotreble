@@ -718,7 +718,8 @@ export function resolveMatchKitColors(
   };
 }
 
-function resolveGkPrimaryColor(outfieldPrimary: string): string {
+/** The keeper's shirt worn against this outfield shirt (v12.50 exported: the referee avoids it too). */
+export function resolveGkPrimaryColor(outfieldPrimary: string): string {
   const candidates = ['#eab308', '#22c55e', '#38bdf8', '#f97316'] as const;
   for (const c of candidates) {
     if (colorDistanceHex(outfieldPrimary, c) >= 85) {
@@ -974,7 +975,7 @@ export function resolveSdFaceShape(height: PlayerHeightTier, seed: string): SdFa
   return r < w[0] ? 'oval_soft' : r < w[1] ? 'athletic' : 'strong_jaw';
 }
 
-function resolveSdCharacterSpec(
+export function resolveSdCharacterSpec(
   input: Omit<PitchSpriteFrameBakeInput, 'frameIndex'>,
 ): SdCharacterSpec {
   const tokens = getPlayerAppearanceVisualTokens(input.appearance);
@@ -1005,6 +1006,66 @@ function poseForFrame(frameIndex: number): SdPose {
   const spec = PITCH_SPRITE_FRAMES[clampFrameIndex(frameIndex)];
   return SD_ACTION_POSES[spec.action][spec.localFrame];
 }
+
+/**
+ * v12.50 8-direction sprites. The rig is a 3D skeleton, so every locomotion frame is also painted
+ * turned toward / away from the broadcast camera: view 0 = the classic side strip (rows 0 right /
+ * 1 left), 1 = three-quarter toward the camera (SE / mirrored SW), 2 = three-quarter away (NE / NW),
+ * 3 = front (S), 4 = back (N). Sprite row = view * 2 + mirrored. Kicks, skills and tackles keep the
+ * side strip (the read of the strike).
+ */
+export const PITCH_SPRITE_VIEW_COUNT = 5;
+/**
+ * Body yaw each view turns the action to (deg; 0 right, 90 facing the camera, -90 away). The side
+ * strip itself is drawn at its own ~3/4 yaw; the views keep each frame's sway around these.
+ */
+export const PITCH_SPRITE_VIEW_TARGET_YAW: readonly number[] = [0, 62, -32, 90, -90];
+/** Camera tilt per view (screen px per px of depth toward the lens; the side strip stays flat). */
+export const PITCH_SPRITE_VIEW_ELEV: readonly number[] = [0, 0.26, 0.26, 0.32, 0.32];
+export const PITCH_SPRITE_VIEW_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'idle',
+  'walk_scan',
+  'jog',
+  'tempo_stride',
+  'sprint',
+  'chase_sprint',
+  'backpedal_track',
+  'jockey_defend',
+  'call_for_ball',
+  'dribble_run',
+  'dribble_sprint',
+  'knock_on_sprint',
+  'dribble_slow_stalk',
+  'shield_scan',
+  'stop_and_go_burst',
+  'decel_plant_cut',
+  'gk_ready',
+]);
+const VIEW_ACTION_FLAG = new Uint8Array(PITCH_SPRITE_ACTIONS.length);
+PITCH_SPRITE_ACTIONS.forEach((a, i) => {
+  VIEW_ACTION_FLAG[i] = PITCH_SPRITE_VIEW_ACTIONS.has(a) ? 1 : 0;
+});
+
+/** Mean body yaw of each action's frames (the side strip's own three-quarter angle). */
+const ACTION_MEAN_YAW = new Map<PitchSpriteAction, number>();
+function actionMeanYaw(action: PitchSpriteAction): number {
+  const hit = ACTION_MEAN_YAW.get(action);
+  if (hit !== undefined) return hit;
+  const poses = SD_ACTION_POSES[action];
+  const mean = poses.reduce((sum, p) => sum + p.yaw, 0) / Math.max(1, poses.length);
+  ACTION_MEAN_YAW.set(action, mean);
+  return mean;
+}
+
+/** The frame's pose turned into one of the 8-direction views (view 0 = the side strip pose). */
+export function poseForFrameView(frameIndex: number, view: number): SdPose {
+  const base = poseForFrame(frameIndex);
+  if (view <= 0 || view >= PITCH_SPRITE_VIEW_COUNT) return base;
+  const action = PITCH_SPRITE_FRAMES[clampFrameIndex(frameIndex)].action;
+  const off = PITCH_SPRITE_VIEW_TARGET_YAW[view] - actionMeanYaw(action);
+  return { ...base, yaw: base.yaw + off, headYaw: base.headYaw + off, elev: PITCH_SPRITE_VIEW_ELEV[view] };
+}
+
 
 /** Full render info (grid + grounded rig anchors) for audits & tests. */
 export function bakePitchPlayerFrameInfo(input: PitchSpriteFrameBakeInput) {
@@ -1161,7 +1222,7 @@ export interface BakedPitchSpriteEntry {
    * v12.38.1 lazy entries keep one small canvas per action (allocated on that action's first frame)
    * instead of one 11904px strip; this maps a frame + facing row to its canvas and source x/y.
    */
-  readonly frameSource?: (frameIndex: number, row: 0 | 1) => PitchSpriteFrameSource | null;
+  readonly frameSource?: (frameIndex: number, row: number) => PitchSpriteFrameSource | null;
   readonly isFrameBaked?: (frameIndex: number) => boolean;
 }
 
@@ -1405,6 +1466,9 @@ interface SpriteStripBakeState {
   readonly strip: SpriteStripSurface | null;
   /** Lazy entries: one canvas per action (undefined = not allocated yet, null = no canvas support). */
   readonly segments: (SpriteStripSurface | null | undefined)[] | null;
+  /** v12.50 lazy entries: the 8-direction views (views 1..4) of the locomotion actions, on demand. */
+  readonly viewSegments: (SpriteStripSurface | null | undefined)[] | null;
+  readonly viewBaked: Uint8Array | null;
   bakedCount: number;
   cursor: number;
 }
@@ -1548,6 +1612,49 @@ export class PitchSpriteSheetCache {
     if (st.inOrder[f] === 1) st.orderBaked += 1;
   }
 
+  /**
+   * v12.50 one of the 8-direction views of a locomotion frame: baked on demand inside the frame's
+   * bake budget; past it (or on an eager strip) the caller draws the side strip for this frame.
+   */
+  private viewFrameSource(
+    st: SpriteStripBakeState,
+    f: number,
+    view: number,
+    mirror: 0 | 1,
+  ): PitchSpriteFrameSource | null {
+    const segs = st.viewSegments;
+    const baked = st.viewBaked;
+    if (!segs || !baked) return null;
+    const ai = FRAME_ACTION_INDEX[f];
+    if (VIEW_ACTION_FLAG[ai] !== 1) return null;
+    const slot = ai * (PITCH_SPRITE_VIEW_COUNT - 1) + (view - 1);
+    let seg = segs[slot];
+    const bi = f * (PITCH_SPRITE_VIEW_COUNT - 1) + (view - 1);
+    if (baked[bi] !== 1) {
+      if (this.onDemandSpentMs >= this.onDemandBudgetMs) return null;
+      const t = spriteBakeNowMs();
+      if (seg === undefined) {
+        const frameCount = PITCH_SPRITE_ACTION_SPECS[PITCH_SPRITE_ACTIONS[ai]].frameCount;
+        const canvas = this.createCanvas(frameCount * PITCH_SPRITE_CELL_W, PITCH_SPRITE_STRIP_H);
+        let surface: SpriteStripSurface | null = null;
+        if (canvas) {
+          const ctx = canvas.getContext('2d');
+          if (ctx) ctx.imageSmoothingEnabled = false;
+          surface = { canvas, ctx };
+        }
+        segs[slot] = surface;
+        seg = surface;
+      }
+      if (!seg?.ctx) return null;
+      const grid = renderSdCharacterFrame(st.spec, poseForFrameView(f, view)).grid;
+      flushGridCellToStrip(seg.ctx, grid, FRAME_LOCAL_INDEX[f] * PITCH_SPRITE_CELL_W, this.flushScratch(seg.ctx));
+      baked[bi] = 1;
+      this.onDemandSpentMs += spriteBakeNowMs() - t;
+    }
+    if (!seg) return null;
+    return { canvas: seg.canvas, sx: FRAME_LOCAL_INDEX[f] * PITCH_SPRITE_CELL_W, sy: mirror * PITCH_SPRITE_CELL_H };
+  }
+
   /** The action's own small canvas (frameCount cells x 2 facing rows), allocated on first use. */
   private segmentFor(st: SpriteStripBakeState, actionIndex: number): SpriteStripSurface | null {
     const segments = st.segments;
@@ -1638,6 +1745,10 @@ export class PitchSpriteSheetCache {
       essentialCount: request.isGk ? SPRITE_ESSENTIAL_FRAME_COUNT_GK : SPRITE_ESSENTIAL_FRAME_COUNT_OUTFIELD,
       strip,
       segments,
+      viewSegments: this.lazy
+        ? Array.from<SpriteStripSurface | null | undefined>({ length: PITCH_SPRITE_ACTIONS.length * (PITCH_SPRITE_VIEW_COUNT - 1) })
+        : null,
+      viewBaked: this.lazy ? new Uint8Array(PITCH_SPRITE_FRAME_COUNT * (PITCH_SPRITE_VIEW_COUNT - 1)) : null,
       bakedCount: 0,
       cursor: 0,
     };
@@ -1660,7 +1771,13 @@ export class PitchSpriteSheetCache {
       },
       ensureFrame: bakeFrame,
       isFrameBaked: (frameIndex: number) => st.baked[clampFrameIndex(frameIndex)] === 1,
-      frameSource: (frameIndex: number, row: 0 | 1): PitchSpriteFrameSource | null => {
+      frameSource: (frameIndex: number, rowIn: number): PitchSpriteFrameSource | null => {
+        const row = (rowIn & 1) as 0 | 1;
+        const view = rowIn >> 1;
+        if (view > 0 && view < PITCH_SPRITE_VIEW_COUNT) {
+          const viewSrc = this.viewFrameSource(st, clampFrameIndex(frameIndex), view, row);
+          if (viewSrc) return viewSrc;
+        }
         const f = this.bakeOrStandIn(st, clampFrameIndex(frameIndex));
         if (st.strip) return { canvas: st.strip.canvas, sx: f * PITCH_SPRITE_CELL_W, sy: row * PITCH_SPRITE_CELL_H };
         const seg = this.segmentFor(st, FRAME_ACTION_INDEX[f]);
@@ -1779,20 +1896,21 @@ export class PitchSpriteSheetCache {
 export function resolvePitchSpriteFrameSource(
   entry: BakedPitchSpriteEntry,
   frameIndex: number,
-  row: 0 | 1,
+  row: number,
 ): PitchSpriteFrameSource | null {
   const f = Math.max(0, Math.min(PITCH_SPRITE_FRAME_COUNT - 1, Math.floor(frameIndex)));
   if (entry.frameSource) return entry.frameSource(f, row);
   entry.ensureFrame?.(f);
   if (!entry.canvas) return null;
-  return { canvas: entry.canvas, sx: f * PITCH_SPRITE_CELL_W, sy: row * PITCH_SPRITE_CELL_H };
+  // an eager strip has the side views only
+  return { canvas: entry.canvas, sx: f * PITCH_SPRITE_CELL_W, sy: (row & 1) * PITCH_SPRITE_CELL_H };
 }
 
 export function drawBakedPitchSpriteFrame(
   ctx: CanvasRenderingContext2D,
   entry: BakedPitchSpriteEntry,
   frameIndex: number,
-  row: 0 | 1,
+  row: number,
   footX: number,
   footY: number,
   scale = 1,
@@ -2267,7 +2385,8 @@ export interface ResolvedAgentSpriteFrame {
   readonly action: PitchSpriteAction;
   readonly frameIndex: number;
   readonly localFrame: number;
-  readonly row: 0 | 1;
+  /** v12.50 sprite row: view * 2 + mirrored (0 / 1 = the side strip right / left). */
+  readonly row: number;
   readonly headAnchor: PitchHeadAnchor;
   readonly headView: PitchHeadView;
   readonly effectiveHz: number;
@@ -2376,7 +2495,7 @@ const GAIT_DEFAULT_SPEED: Readonly<Partial<Record<PitchSpriteAction, number>>> =
 function frameResult(
   action: PitchSpriteAction,
   localFrame: number,
-  row: 0 | 1,
+  row: number,
   effectiveHz: number,
 ): ResolvedAgentSpriteFrame {
   const spec = PITCH_SPRITE_ACTION_SPECS[action];
@@ -2407,6 +2526,8 @@ export function resolveAgentSpriteFrame(
     PlayerAgentState,
     'spriteAction' | 'spriteAnimTimer' | 'facingRight'
   > & {
+    /** v12.50 8-direction sprite row of a locomotion action (absent: the side strip). */
+    readonly spriteRow?: number;
     readonly vx?: number;
     readonly vy?: number;
     readonly dribbleTouchPhase?: number;
@@ -2423,7 +2544,8 @@ export function resolveAgentSpriteFrame(
     ? agent.spriteAction
     : 'idle';
   const spec = PITCH_SPRITE_ACTION_SPECS[action];
-  const row: 0 | 1 = agent.facingRight ? 0 : 1;
+  const sideRow: 0 | 1 = agent.facingRight ? 0 : 1;
+  const row = PITCH_SPRITE_VIEW_ACTIONS.has(action) && agent.spriteRow !== undefined ? agent.spriteRow : sideRow;
   const maxVisualHz = resolvePitchSpriteMaxHz(speedMult);
   const timer = Math.max(0, agent.spriteAnimTimer);
   const cappedHz = Math.min(spec.baseHz * speedMult, maxVisualHz);
@@ -3108,12 +3230,17 @@ const BROADCAST_BANNER_ICON_BY_KIND: Record<PitchBroadcastBannerKind, PitchBroad
   offside: 'flag',
 };
 
-/** Kinds whose second half names the player (when the engine supplies one) instead of the club. */
+/**
+ * Kinds whose second half names the player (when the engine supplies one) instead of the club.
+ * v12.50 a free kick / penalty given for a foul on the pitch names the offence there instead.
+ */
 const BROADCAST_BANNER_PLAYER_KINDS: readonly PitchBroadcastBannerKind[] = [
   'foul',
   'yellow_card',
   'red_card',
   'goal',
+  'free_kick',
+  'penalty_kick',
 ];
 
 /** Kinds the Director's own centre-screen reveal banner already announces (never drawn twice). */

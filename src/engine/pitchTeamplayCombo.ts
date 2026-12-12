@@ -30,7 +30,6 @@ import type {
 import {
   clamp,
   getAttackDepth,
-  GRASS_DRAG,
   isZeroAngleShotSpot,
   launchBallFlight,
   lerp,
@@ -40,6 +39,7 @@ import {
   triggerPitchCallout,
 } from './pitchSkillBallPhysics';
 import { computeOffsideLineX, hashUnit, isInOffsidePosition } from './pitchOffsideEngine';
+import { meterDist, meterSpeed, rollSpeedAtDistance, rollStopDistance, rollTimeToDistance } from './pitchBallRoll';
 import {
   evaluatePassLaneSafety,
   evaluatePassPathInterception,
@@ -825,7 +825,6 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
       const marker = nearestOpponent(opps, at.x, at.y);
       const markerD = marker.idx > 0 ? Math.hypot(opps[marker.idx].x + opps[marker.idx].vx * ahead - at.x, opps[marker.idx].y + opps[marker.idx].vy * ahead - at.y) : 9;
       if (Math.min(marker.d, markerD) < DUMMY_MARKED_RADIUS && roll('dummy_leave') < chance('dummy_leave', false, depth)) {
-        const v = Math.hypot(ball.vx, ball.vy);
         for (let j = 1; j < team.length; j += 1) {
           if (j === receiverIdx) continue;
           const m = team[j];
@@ -836,8 +835,8 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
           if (along < DUMMY_BEHIND_MIN || along > DUMMY_BEHIND_MAX || off > DUMMY_LINE_TOLERANCE) continue;
           // his onside / offside picture is the one frozen when the pass was played (no new touch)
           if (snap && snap.offsideIdxs.includes(j)) continue;
-          // the roll still has to reach him: free distance with grass drag = v / k
-          if (v / GRASS_DRAG < along + 0.03) continue;
+          // the roll still has to reach him (v12.50 real rolling distance in metres)
+          if (rollStopDistance(meterSpeed(ball.vx, ball.vy)) < meterDist(ux * (along + 0.03), uy * (along + 0.03))) continue;
           if (nearestOpponent(opps, m.x, m.y, marker.idx).d < DUMMY_RUNNER_SPACE) continue;
           options.push({ kind: 'dummy_leave', targetIdx: j, gain: 0.03, meet: null });
           break;
@@ -947,16 +946,15 @@ function stepDummyLeave(state: PitchSimState, plan: FirstTimePlan): void {
   const mate = team[plan.targetIdx];
   if (!decoy || !mate || ball.passTargetIdx !== plan.receiverIdx) return;
   if (Math.hypot(ball.x - decoy.x, ball.y - decoy.y) > DUMMY_TRIGGER_DIST) return;
-  const v = Math.hypot(ball.vx, ball.vy);
-  const dist = Math.hypot(mate.x - ball.x, mate.y - ball.y);
-  // time for the free roll (grass drag) to reach him
-  const ratio = 1 - (dist * GRASS_DRAG) / Math.max(1e-4, v);
+  // time for the free roll to reach him (v12.50 real rolling model, metres)
+  const s0 = meterSpeed(ball.vx, ball.vy);
+  const distM = meterDist(mate.x - ball.x, mate.y - ball.y);
+  const tReach = rollTimeToDistance(s0, distM);
   const tp = getTeamplayState(state);
-  if (ratio <= 0.05) {
+  if (!Number.isFinite(tReach) || rollSpeedAtDistance(s0, distM) < 1.5) {
     tp.plan = null;
     return;
   }
-  const tReach = -Math.log(ratio) / GRASS_DRAG;
   // the ball runs on untouched: same rigid body, new receiver, the flight just lasts longer
   ball.passTargetIdx = plan.targetIdx;
   ball.destX = mate.x;

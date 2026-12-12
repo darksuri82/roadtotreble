@@ -1,3 +1,4 @@
+import { meterDist, meterSpeed } from './pitchBallRoll';
 import type {
   BallState,
   PitchFoulStyle,
@@ -143,7 +144,12 @@ export const GOAL_KICK_SHORT_WALK_SEC = 0.55;
 export const GOAL_KICK_LONG_WALK_SEC = 1.15;
 /** v12.37 restart failsafes: a taker who cannot settle is forced through, no restart outlives the cap. */
 export const RESTART_WALK_OVERTIME_SEC = 1.8;
+/** v12.50 a taker moving faster than this (m/s) toward his mark is still on his way in. */
+export const RESTART_ARRIVING_MIN_MS = 3;
 export const MAX_RESTART_TOTAL_SEC = 5.5;
+/** v12.50 the shortest beat over the ball after a long run in, and the margin kept under the total cap. */
+export const RESTART_READY_MIN_SEC = 0.6;
+export const RESTART_READY_BUDGET_MARGIN_SEC = 0.3;
 /** v12.37 long goal kick: distance / apex / flight bands and where the outfield pushes up to. */
 export const LONG_GOAL_KICK_MIN_DIST = 0.52;
 export const LONG_GOAL_KICK_MAX_DIST = 0.72;
@@ -1263,7 +1269,7 @@ export function resolveCurledCrossCtrl(params: {
   // The same normal launchBallFlight measures the bend along
   const lnx = -dy / dist;
   const lny = dx / dist;
-  const timing = resolvePassFlightTiming('cross', dist, speed, maxArcZ);
+  const timing = resolvePassFlightTiming('cross', dist, speed, maxArcZ, meterDist(dx, dy));
   const margin = 0.004;
   for (const share of [1, 0.75, 0.5, 0.25, 0]) {
     const offset = maxOffset * share;
@@ -2463,17 +2469,24 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
       allowOutsideLines: isOutsideLinesRestart(r.kind),
     });
     // v12.37: past walkDuration + 1.8s the restart is forced through once the taker has settled nearby
-    const overtime = r.timer > r.walkDuration + RESTART_WALK_OVERTIME_SEC;
+    // v12.50: a taker still running in at real speed is arriving, not stuck (the total cap still holds)
+    const takerArriving =
+      dist > RESTART_STAND_RADIUS && meterSpeed(taker.vx, taker.vy) > RESTART_ARRIVING_MIN_MS;
+    const overtime = r.timer > r.walkDuration + RESTART_WALK_OVERTIME_SEC && !takerArriving;
     if (overtime && dist <= RESTART_STAND_RADIUS * 3 && !ballAtSpot) {
       resetBallToSpot(state, r.spotX, r.spotY, null, null, { isHome: r.teamIsHome, idx: r.takerIdx });
     }
-    const settled =
-      (ballAtSpot && dist <= RESTART_STAND_RADIUS && r.timer >= r.walkDuration) ||
-      (overtime && dist <= RESTART_STAND_RADIUS * 3);
+    const settledOnMark = ballAtSpot && dist <= RESTART_STAND_RADIUS && r.timer >= r.walkDuration;
+    const settled = settledOnMark || (overtime && dist <= RESTART_STAND_RADIUS * 3);
     if (settled) {
-      if (overtime) state.stats.restartFailsafes += 1;
+      if (overtime && !settledOnMark) state.stats.restartFailsafes += 1;
       r.phase = 'ready';
       r.timer = 0;
+      // v12.50 a long run in eats into the beat over the ball, never past the restart's total budget
+      r.readyDuration = Math.min(
+        r.readyDuration,
+        Math.max(RESTART_READY_MIN_SEC, MAX_RESTART_TOTAL_SEC - (r.elapsed ?? 0) - RESTART_READY_BUDGET_MARGIN_SEC),
+      );
       // (his velocity is zeroed from the next tick on, in the ready phase - this tick he really moved)
       taker.heading = facing;
       taker.facingAngle = facing;

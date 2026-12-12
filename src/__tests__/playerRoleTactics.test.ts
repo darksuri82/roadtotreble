@@ -1008,8 +1008,10 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
         baseHoldCnt += baseSim.stats.holdTimeCountBySlotHome[5];
         regHoldSum += regSim.stats.holdTimeSumBySlotHome[5];
         regHoldCnt += regSim.stats.holdTimeCountBySlotHome[5];
-        baseReturn += baseSim.stats.returnPassesHome;
-        regReturn += regSim.stats.returnPassesHome;
+        // v12.50: at real speeds a 30 s window holds fewer passes, and team-wide returns among the
+        // other ten are noise; the role is about the ball coming back to the pivot himself
+        baseReturn += baseSim.stats.returnPassesToSlotHome[5];
+        regReturn += regSim.stats.returnPassesToSlotHome[5];
         baseSwitches += baseSim.stats.switchesBySlotHome[5];
         regSwitches += regSim.stats.switchesBySlotHome[5];
       }

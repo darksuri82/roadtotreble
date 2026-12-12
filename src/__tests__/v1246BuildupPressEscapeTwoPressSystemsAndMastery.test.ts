@@ -1077,7 +1077,9 @@ describe('v12.46 build-up +1, the six press escapes, two pressing systems and th
     // escapes from the press: tried and made by the sharp side
     expect(S.attempts).toBeGreaterThan(W.attempts);
     expect(S.escaped / Math.max(1, S.pressed)).toBeGreaterThan(W.escaped / Math.max(1, W.pressed));
-    expect(S.openBody).toBeGreaterThan(W.openBody * 2);
+    // v12.50 read per pressed possession: the raw side is pressed far more often, so it gets more chances
+    // to open up (sharp 11 / 38 = 0.29, raw 9 / 92 = 0.10; raw counts v12.49 were 11 / 5)
+    expect(S.openBody / Math.max(1, S.pressed)).toBeGreaterThan((W.openBody / Math.max(1, W.pressed)) * 2);
     // fewer possessions under the press to begin with (they play through it before it closes)
     expect(S.pressed).toBeLessThan(W.pressed);
     // the settled +1 is judged on few frames a half (scene 1 checks the unit itself)
@@ -1118,19 +1120,21 @@ describe('v12.46 build-up +1, the six press escapes, two pressing systems and th
     }
   }, 120_000);
 
-  it('16. v12.46.0 stays in the notes and the 5-tab update window under v12.49.0, without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.49.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.49.0');
+  it('16. v12.46.0 stays in the notes and the 5-tab update window under v12.50.0, without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.50.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[3].version).toBe('v12.46.0');
-    expect(PATCH_NOTES[4].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[4].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.45.0');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(whatsNewSrc).toContain('version="v12.46.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12490')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12500')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
     expect(tabIds.length).toBe(5);
     expect(tabIds).toContain("'v12460'");
-    const text = [PATCH_NOTES[3].summary, ...PATCH_NOTES[3].sections.flatMap((s) => s.items)].join('\n');
+    const text = [PATCH_NOTES[4].summary, ...PATCH_NOTES[4].sections.flatMap((s) => s.items)].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
   });

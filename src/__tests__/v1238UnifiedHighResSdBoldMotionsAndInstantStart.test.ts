@@ -220,12 +220,13 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(PITCH_STRIDE_LENGTHS.dribble_run).toBeCloseTo(0.0268, 4);
     expect(PITCH_STRIDE_MAX_CYCLES_PER_SEC).toBeCloseTo(6.5, 4);
 
-    // hysteresis: a drifting player below 0.010/s never paddles his feet
-    expect(PITCH_GAIT_PHASE_MIN_SPEED).toBeCloseTo(0.01, 5);
-    expect(PITCH_GAIT_IDLE_SETTLE_SPEED).toBeCloseTo(0.008, 5);
+    // hysteresis: a drifting player below 0.6 m/s never paddles his feet (v12.50: real metres,
+    // x-equivalent - 0.6 / 105 per second; was 0.010 = 1.05 m/s)
+    expect(PITCH_GAIT_PHASE_MIN_SPEED).toBeCloseTo(0.6 / 105, 6);
+    expect(PITCH_GAIT_IDLE_SETTLE_SPEED).toBeCloseTo(0.45 / 105, 6);
     expect(PITCH_GAIT_IDLE_SETTLE_SPEED).toBeLessThan(PITCH_GAIT_PHASE_MIN_SPEED);
     const dt = 1 / 60;
-    expect(advanceLocomotionAnimPhase(0.3, 'jog', 0.009 * dt, dt)).toBe(0.3);
+    expect(advanceLocomotionAnimPhase(0.3, 'jog', 0.005 * dt, dt)).toBe(0.3);
     const moved = advanceLocomotionAnimPhase(0.3, 'jog', 0.2 * dt, dt);
     expect(moved).toBeGreaterThan(0.3);
     // phase advances with distance: one stride of travel = one full cycle
