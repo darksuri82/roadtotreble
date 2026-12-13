@@ -2724,19 +2724,20 @@ function sampleGait(keys: readonly GaitKey[], phase: number): { hip: number; kne
 }
 
 /**
- * v12.38 full sprint, v12.52 opened up: front thigh driven to +70deg, back leg fully extended to -62deg
- * and a tighter heel tuck on the recovery (flight on f0 / f4).
+ * v12.38 full sprint, v12.52 opened up, v12.54 the off-ball run in behind: the front thigh driven to
+ * +76deg, the back leg fully extended to -68deg and the heel tucked right under the seat on the
+ * recovery (flight on f0 / f4).
  */
 const SPRINT_KEYS: readonly GaitKey[] = [
-  [0.0, 70, 34],
-  [0.125, 38, 18],
-  [0.25, 2, 24],
-  [0.375, -34, 18],
-  [0.5, -62, 26],
-  [0.625, -36, 114],
-  [0.75, 12, 134],
-  [0.875, 56, 90],
-  [1.0, 70, 34],
+  [0.0, 76, 36],
+  [0.125, 42, 16],
+  [0.25, 4, 24],
+  [0.375, -36, 18],
+  [0.5, -68, 26],
+  [0.625, -40, 118],
+  [0.75, 12, 140],
+  [0.875, 60, 94],
+  [1.0, 76, 36],
 ];
 
 /** v12.38 open jog: a clear knee lift (+44deg) and a strong back kick (-40deg). */
@@ -2766,36 +2767,48 @@ const DRIBBLE_KEYS: readonly GaitKey[] = [
 ];
 
 /**
- * v12.44 knock-on sprint (치달): the ball is pushed 4-5 m ahead and chased down - a longer, harder
- * drive than the off-ball sprint (+68 / -60) with a long toe reach on the knock frame.
+ * v12.44 knock-on sprint (치달): the ball is pushed 4-5 m ahead and chased down. v12.54 the most
+ * explosive gait of all: the longest split (+78 / -70) with a long toe reach on the knock frame.
  */
 const KNOCK_ON_SPRINT_KEYS: readonly GaitKey[] = [
-  [0.0, 68, 36],
-  [0.125, 36, 18],
+  [0.0, 78, 38],
+  [0.125, 42, 18],
   [0.25, 2, 26],
-  [0.375, -34, 18],
-  [0.5, -60, 28],
-  [0.625, -36, 112],
-  [0.75, 12, 130],
-  [0.875, 54, 90],
-  [1.0, 68, 36],
+  [0.375, -38, 18],
+  [0.5, -70, 28],
+  [0.625, -42, 116],
+  [0.75, 12, 134],
+  [0.875, 60, 92],
+  [1.0, 78, 38],
 ];
 
 /**
  * v12.44 dribble sprint: the ball stays on the boot at pace - shorter, quicker strides than a sprint
- * (+54 / -48) with the toe touching the ball on frames 0 and 4.
+ * with the toe touching the ball on frames 0 and 4. v12.54 quick little steps (+60 / -52) on bent knees:
+ * the centre of mass stays low over the ball.
  */
 const DRIBBLE_SPRINT_KEYS: readonly GaitKey[] = [
-  [0.0, 54, 16],
-  [0.125, 30, 26],
-  [0.25, 0, 28],
-  [0.375, -30, 20],
-  [0.5, -48, 34],
-  [0.625, -26, 104],
-  [0.75, 14, 108],
-  [0.875, 46, 60],
-  [1.0, 54, 16],
+  [0.0, 60, 22],
+  [0.125, 34, 32],
+  [0.25, 0, 34],
+  [0.375, -32, 24],
+  [0.5, -52, 36],
+  [0.625, -28, 108],
+  [0.75, 14, 112],
+  [0.875, 50, 66],
+  [1.0, 60, 22],
 ];
+
+/**
+ * v12.54 at sprint pace the hair streams back on every frame and bounces with the stride: up on the
+ * contact squash, down as the body rises into flight (the secondary motion that sells the speed).
+ */
+function streamSprintHair(frames: readonly SdPose[]): SdPose[] {
+  return frames.map((f) => {
+    const bob = f.bob ?? 0;
+    return { ...f, hairLag: { x: -1, y: bob >= 1.5 ? 1 : bob < 0 ? -1 : 0 } };
+  });
+}
 
 /**
  * v12.44 chase sprint: a defender running a man down - quick ground contacts, less flight (+58 / -52),
@@ -3252,20 +3265,23 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     bob: [2.5, -0.6, 0.3, 1.4],
     torsoGain: 0.28,
   });
-  // v12.52 a sharper attack angle: more forward lean, a bigger arm drive and a higher flight bounce
-  const sprint = gaitFrames(SPRINT_KEYS, 8, {
-    yaw: 24,
-    headYaw: 52,
-    pitch: 13,
-    armGain: 1.3,
-    armOffset: 6,
-    elbow: 96,
-    armAb: 14,
-    faceMood: 'determined',
-    headTilt: () => -5,
-    bob: [4.2, -1.0, 0.4, 2.4],
-    torsoGain: 0.34,
-  });
+  // v12.52 a sharper attack angle; v12.54 the run in behind: 19deg of lean, a hard 90deg elbow pump
+  // (armGain 1.42), the highest flight bounce of the gaits (4.4) and the hair streaming back
+  const sprint = streamSprintHair(
+    gaitFrames(SPRINT_KEYS, 8, {
+      yaw: 24,
+      headYaw: 52,
+      pitch: 19,
+      armGain: 1.42,
+      armOffset: 4,
+      elbow: 90,
+      armAb: 14,
+      faceMood: 'determined',
+      headTilt: () => -6,
+      bob: [4.4, -1.1, 0.4, 2.6],
+      torsoGain: 0.36,
+    }),
+  );
   // v12.42 polish: a little more lean over the ball and the eyes on it through the touch beat
   const dribbleRun = gaitFrames(DRIBBLE_KEYS, 8, {
     yaw: 30,
@@ -4216,53 +4232,66 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // ==========================================================================
   // v12.44 high-speed gaits (8f, distance-synced) - three cousins of the off-ball sprint
   // ==========================================================================
-  // 치달: deeper drive (pitch 17), eyes down on the ball rolling ahead (+6), wider balancing arms
-  const knockOnSprint = gaitFrames(KNOCK_ON_SPRINT_KEYS, 8, {
-    yaw: 22,
-    headYaw: 50,
-    pitch: 17,
-    armGain: 1.08,
-    armOffset: 6,
-    elbow: 84,
-    armAb: 22,
-    faceMood: 'determined',
-    headTilt: () => 6,
-    touchToe: 122,
-    bob: [3.2, -1.0, 0.3, 1.8],
-    torsoGain: 0.36,
-  });
-  // ball glued to the boot at pace: low centre (pitch 14), elbows lower and out for balance and to
-  // hold a man off, the eyes flick between the ball (+10) and the man in front (+2)
-  const dribbleSprint = gaitFrames(DRIBBLE_SPRINT_KEYS, 8, {
-    yaw: 26,
-    headYaw: 52,
-    pitch: 14,
-    armGain: 0.84,
-    armOffset: 8,
-    elbow: 64,
-    armAb: 32,
-    faceMood: 'determined',
-    headTilt: (k) => (k <= 2 ? 10 : 2),
-    touchToe: 116,
-    legAb: 4,
-    bob: [2.2, -0.9, 0.3, 1.3],
-    torsoGain: 0.3,
-  });
-  // the chase: side-on wariness (yaw 28), the head turned to watch the man / ball (44), straighter
-  // arms held out to ride a shoulder, quick low steps
-  const chaseSprint = gaitFrames(CHASE_SPRINT_KEYS, 8, {
-    yaw: 28,
-    headYaw: 44,
-    pitch: 13,
-    armGain: 0.96,
-    armOffset: 10,
-    elbow: 72,
-    armAb: 28,
-    faceMood: 'determined',
-    headTilt: () => 4,
-    bob: [2.4, -1.0, 0.2, 1.4],
-    torsoGain: 0.38,
-  });
+  // 치달: v12.54 the deepest drive of all (pitch 23), eyes down on the ball rolling ahead (+8), wide
+  // balancing arms and a long flight off every push
+  const knockOnSprint = streamSprintHair(
+    gaitFrames(KNOCK_ON_SPRINT_KEYS, 8, {
+      yaw: 22,
+      headYaw: 50,
+      pitch: 23,
+      armGain: 1.12,
+      armOffset: 4,
+      elbow: 82,
+      armAb: 24,
+      faceMood: 'determined',
+      headTilt: () => 8,
+      touchToe: 122,
+      bob: [3.8, -1.1, 0.3, 2.1],
+      torsoGain: 0.38,
+    }),
+  );
+  // ball glued to the boot at pace: v12.54 a low centre (pitch 16, a shallow bounce that squats on
+  // contact), both arms spread wide for balance (armAb 40), the eyes flick between the ball (+10) and
+  // the man in front (+3)
+  const dribbleSprint = streamSprintHair(
+    gaitFrames(DRIBBLE_SPRINT_KEYS, 8, {
+      yaw: 26,
+      headYaw: 52,
+      pitch: 16,
+      armGain: 0.8,
+      armOffset: 10,
+      elbow: 60,
+      armAb: 40,
+      faceMood: 'determined',
+      headTilt: (k) => (k <= 2 ? 10 : 3),
+      touchToe: 116,
+      legAb: 5,
+      bob: [1.7, -1.4, -0.2, 1.0],
+      torsoGain: 0.3,
+    }),
+  );
+  // the chase: v12.54 a recovery run flat out (pitch 19), the head locked on the man / ball (38, a
+  // fixed stare) while the shoulders wrench against the hips (torsoGain 0.45), and the arms thrash -
+  // the elbow opens and closes and the arms flare out on alternate frames
+  const chaseSprint = streamSprintHair(
+    gaitFrames(CHASE_SPRINT_KEYS, 8, {
+      yaw: 28,
+      headYaw: 38,
+      pitch: 19,
+      armGain: 1.2,
+      armOffset: 12,
+      elbow: 76,
+      armAb: 30,
+      faceMood: 'determined',
+      headTilt: () => 3,
+      bob: [2.6, -1.0, 0.2, 1.5],
+      torsoGain: 0.45,
+    }).map((f, k) => ({
+      ...f,
+      armR: { ...f.armR, el: f.armR.el + (k % 2 === 0 ? 14 : -10), ab: k % 2 === 0 ? 38 : 26 },
+      armL: { ...f.armL, el: f.armL.el + (k % 2 === 0 ? -10 : 14), ab: k % 2 === 0 ? 26 : 38 },
+    })),
+  );
   // v12.54 jostle sprint: flat out beside the other man - the spine leans into him (roll), the near
   // arm is held out bent as a fend / a shoulder braced for the bump, the far arm keeps pumping
   const jostleSprint = gaitFrames(CHASE_SPRINT_KEYS, 8, {

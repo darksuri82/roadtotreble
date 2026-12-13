@@ -414,16 +414,22 @@ export function computeAgentAnimTimerRate(
  * units (sprint 0.039 -> 0.0312, dribble 0.0335 -> 0.0268, jog 0.032 -> 0.0256, jockey 0.036 -> 0.0288)
  * and the cadence cap rises by 1.25 (5.2 -> 6.5) so the same 0.2 u/s sprint stays foot-locked.
  */
+/**
+ * v12.54 the sprint family was redrawn (wider splits, deeper lean): each stride is re-measured as the
+ * planted-foot travel per cycle of the M-tier rig at its drawn yaw, scaled by new / old travel so the
+ * feet stay locked to the turf - sprint 48.3 -> 50.1 px (0.0312 -> 0.0324), knock-on 47.8 -> 51.1 px
+ * (0.0324 -> 0.0346), ball-glued sprint 37.4 -> 39.4 px (0.029 -> 0.0306); the chase legs are unchanged.
+ */
 export const PITCH_STRIDE_LENGTHS = {
-  sprint: 0.0312,
+  sprint: 0.0324,
   dribble_run: 0.0268,
   jog: 0.0256,
   jockey_defend: 0.0288,
   // v12.44 measured on the M-tier 64px rig like the four above (planted-foot travel per gait cycle):
   // the knock-on drive reaches further than a sprint, the ball-glued run sits between dribble and sprint,
   // the chase is a quicker, lower-flight sprint
-  knock_on_sprint: 0.0324,
-  dribble_sprint: 0.029,
+  knock_on_sprint: 0.0346,
+  dribble_sprint: 0.0306,
   chase_sprint: 0.0296,
   // v12.54 the shoulder-to-shoulder run: a chase stride shortened by the lean into the other man
   jostle_sprint: 0.029,

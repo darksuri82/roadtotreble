@@ -14,6 +14,7 @@ import {
   PITCH_ACTION_KEYFRAME_FX,
   PITCH_SPRINT_AFTERIMAGE_MIN_MS,
   PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS,
+  resolveSprintAfterimageKind,
   PITCH_SPRINT_START_FROM_MS,
   PITCH_SPRINT_START_TO_MS,
 } from '../engine/pitchPixelSprites';
@@ -338,7 +339,11 @@ describe('v12.52.0 pace by PHY', () => {
     expect(PITCH_SPRINT_AFTERIMAGE_MIN_MS).toBeLessThan(12.4);
     expect(PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS).toBeGreaterThan(10.7);
     expect(PITCH_SPRINT_START_FROM_MS).toBeLessThan(PITCH_SPRINT_START_TO_MS);
-    expect(pitchMatch2dSrc).toContain('PITCH_SPRINT_AFTERIMAGE_MIN_MS');
+    // v12.54 the renderer asks resolveSprintAfterimageKind, which holds the same m/s gates
+    expect(pitchMatch2dSrc).toContain('resolveSprintAfterimageKind(');
+    expect(resolveSprintAfterimageKind('sprint', PITCH_SPRINT_AFTERIMAGE_MIN_MS - 0.1, 13, 80, 1)).toBe('none');
+    expect(resolveSprintAfterimageKind('sprint', PITCH_SPRINT_AFTERIMAGE_MIN_MS, 13, 80, 1)).toBe('sprint');
+    expect(resolveSprintAfterimageKind('sprint', 12, PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS - 0.1, 80, 1)).toBe('none');
     expect(pitchMatch2dSrc).toContain('sprintStartWindows');
   });
 });
