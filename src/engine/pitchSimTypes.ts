@@ -964,6 +964,13 @@ export interface PlayerAgentState {
   timedRunRestUntil?: number;
   wrongFootedTimer: number;
   wrongFootedSign: -1 | 1;
+  /**
+   * v12.55 reactive slide / stretch: a pass running past him that he throws himself at (sim time
+   * the lunge ends, and where it goes). Steering waits while his body is committed to it.
+   */
+  reactLungeUntil?: number;
+  reactLungeX?: number;
+  reactLungeY?: number;
   /** v12.48 seconds left of the kick-off start-up (reaction beat + pace ramp, no 0-to-sprint burst) */
   startupPaceTimer?: number;
   dribbleTouchPhase: number;
@@ -1078,6 +1085,8 @@ export interface BallState {
   receptionWindow: number;
   /** v12.32: bitmask of opponents (home 0-10, away 11-21) that already met this flight (one contact roll each). */
   interceptTriedMask: number;
+  /** v12.55 bitmask of opponents who already threw a reactive slide / stretch at this flight. */
+  reactTriedMask?: number;
   /**
    * v12.35: predicted rigid-body path of the current pass flight, sampled every 1/60s from launch
    * (x, y, z triplets). Built by the same integrator that moves the ball, so receivers and
@@ -1912,6 +1921,9 @@ export interface PitchSimState {
     liveShotXgTotal?: number;
     liveAttacks?: number;
     liveFinalBalls?: number;
+    /** v12.55 reactive slides / stretched legs at a pass running past. */
+    reactSlides?: number;
+    reactStretches?: number;
     /** v12.55 how the live attacks ended (shot / turnover / out / timeout / goal / handoff). */
     liveAttackEnds?: Record<string, number>;
     /** v12.48 booking cuts called off because the challenge never reached the man (no whistle) */

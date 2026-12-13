@@ -4444,6 +4444,11 @@ export function updateTeamAgentsTactical(params: {
       continue;
     }
 
+    // v12.55 committed to a slide / a stretch at a passing ball: his body is moved by the lunge
+    if ((agent.reactLungeUntil ?? -1) > state.simTime) {
+      continue;
+    }
+
     // v12.51 sent off: he walks to the nearest touchline and off the pitch
     if (agent.sentOff) {
       agent.roleAction = 'support';

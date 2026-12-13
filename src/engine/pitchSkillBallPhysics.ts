@@ -4192,6 +4192,7 @@ export function launchBallFlight(params: {
   ball.trail = [];
   ball.receptionWindow = 0;
   ball.interceptTriedMask = 0;
+  ball.reactTriedMask = 0;
   ball.z = incomingZ;
   ball.vx = launch.vx0;
   ball.vy = launch.vy0;
@@ -5904,6 +5905,15 @@ function stepBallPhysicsCore(
       return;
     }
 
+    // v12.55 a pass running past a man: he reacts and throws a stretched leg / a slide at it
+    if (
+      ball.flightType !== 'shot' &&
+      ball.flightProgress <= INTERCEPT_MAX_PROGRESS &&
+      ball.lastTouchTeamIsHome !== null &&
+      isLiveOpenPlay(state)
+    ) {
+      stepReactiveLungesAtPass(state, dt);
+    }
     // v12.32 real interception: an opponent's foot must physically meet the low pass mid-flight
     if (
       ball.flightType !== 'shot' &&
@@ -6370,6 +6380,110 @@ function showDirectorNearMissLunge(state: PitchSimState): void {
       d.vy *= 0.45;
     }
     state.stats.directorNearMisses = (state.stats.directorNearMisses ?? 0) + 1;
+  }
+}
+
+/** v12.55 a pass passing this close (m) is gone for with a slide; inside STRETCH_REACH_M it is a foot. */
+export const REACT_SLIDE_REACH_M = 2.4;
+/** v12.55 beyond this gap (m) he slides; nearer it is a stretched leg / a quick step across. */
+export const REACT_STRETCH_MAX_M = 1.8;
+/** v12.55 how far ahead (s) he reads the pass coming past him. */
+export const REACT_LOOKAHEAD_SEC = 0.42;
+/** v12.55 body pace of a slide / a lunge across (m/s): fast, but a body, never a teleport. */
+export const REACT_SLIDE_SPEED_MS = 8.2;
+export const REACT_STRETCH_SPEED_MS = 6.4;
+/** v12.55 the man left on the floor after a slide that did not get there (s) - the cost of going to ground. */
+export const REACT_SLIDE_RECOVER_SEC = 0.5;
+export const REACT_STRETCH_RECOVER_SEC = 0.18;
+
+/** v12.55 reaction time (s, from the pass leaving the foot) before he can go for it: reading and defending. */
+export function resolveReactLungeDelaySec(agent: PlayerAgentState): number {
+  const a = agent.profile.attrs;
+  const read = ((a.iq ?? a.def) + a.def) / 2;
+  return clamp(0.24 - (read - 50) * 0.0024, 0.1, 0.26);
+}
+
+/** v12.55 how often he commits to it rather than holding his feet (a defender nearly always does). */
+export function resolveReactLungeCommitChance(agent: PlayerAgentState, gapM: number): number {
+  const a = agent.profile.attrs;
+  const skill = (a.def * 0.7 + a.phy * 0.3) / 100;
+  // a ball that is a slide away is a gamble taken less often than a leg stuck out
+  const far = clamp((gapM - REACT_STRETCH_MAX_M) / (REACT_SLIDE_REACH_M - REACT_STRETCH_MAX_M), 0, 1);
+  return clamp(0.62 + skill * 0.36 - far * 0.22, 0.4, 0.95);
+}
+
+/**
+ * v12.55 nobody watches a pass roll past: an opponent the ball will pass within a slide's reach, once
+ * he has read it, goes to ground (or sticks a leg out, or takes a quick step across) toward where it
+ * will be. The body moves at a real pace; whether he touches it is the ordinary interception contact
+ * (`tryInterceptPassInFlight`), and a slide that misses leaves him on the floor for a beat.
+ */
+export function stepReactiveLungesAtPass(state: PitchSimState, dt: number): void {
+  const ball = state.ball;
+  const passerTeam = ball.lastTouchTeamIsHome;
+  if (passerTeam === null || ball.ownerIdx !== null) return;
+  const defIsHome = !passerTeam;
+  const defenders = defIsHome ? state.homeAgents : state.awayAgents;
+  const path = ball.flightPath;
+  const pathN = path ? Math.floor(path.length / 3) : 0;
+  const nowIdx = Math.round(ball.flightElapsed * 60);
+  for (let i = 1; i < defenders.length; i += 1) {
+    const d = defenders[i];
+    if (d.sentOff) continue;
+    if ((d.reactLungeUntil ?? -1) > state.simTime && d.reactLungeX !== undefined && d.reactLungeY !== undefined) {
+      const sliding = d.spriteAction === 'slide_tackle';
+      applyContactLunge(
+        d,
+        d.reactLungeX,
+        d.reactLungeY,
+        (sliding ? REACT_SLIDE_SPEED_MS : REACT_STRETCH_SPEED_MS) / PITCH_LENGTH_M,
+        dt,
+      );
+      continue;
+    }
+    if (pathN < 2) continue;
+    const bit = 1 << agentFlatIndex(defIsHome, i);
+    if (((ball.reactTriedMask ?? 0) & bit) !== 0 || (ball.interceptTriedMask & bit) !== 0) continue;
+    if (d.wrongFootedTimer > 0 || d.touchCooldown > 0.3) continue;
+    if (ball.flightElapsed < resolveReactLungeDelaySec(d)) continue;
+    // where the ball comes nearest him within his look ahead (low enough for a foot)
+    let bestGap = 999;
+    let bestT = 0;
+    let bx = 0;
+    let by = 0;
+    const lastIdx = Math.min(pathN - 1, nowIdx + Math.round(REACT_LOOKAHEAD_SEC * 60));
+    for (let k = nowIdx + 1; k <= lastIdx; k += 1) {
+      const z = path[k * 3 + 2];
+      if (z > INTERCEPT_MAX_Z) continue;
+      const px = path[k * 3];
+      const py = path[k * 3 + 1];
+      const gap = meterDist(px - d.x, py - d.y);
+      if (gap < bestGap) {
+        bestGap = gap;
+        bestT = (k - nowIdx) / 60;
+        bx = px;
+        by = py;
+      }
+    }
+    if (bestGap <= STRETCH_REACH_M || bestGap > REACT_SLIDE_REACH_M) continue;
+    // a slide only goes for a ball he can get his body to in time (from here, at a slide's pace)
+    const slide = bestGap > REACT_STRETCH_MAX_M;
+    const speed = slide ? REACT_SLIDE_SPEED_MS : REACT_STRETCH_SPEED_MS;
+    const need = bestGap - STRETCH_REACH_M * 0.85;
+    if (need / speed > bestT + 0.04) continue;
+    ball.reactTriedMask = (ball.reactTriedMask ?? 0) | bit;
+    if (nextSimRng(state) >= resolveReactLungeCommitChance(d, bestGap)) continue;
+    const tx = d.x + (bx - d.x) * (need / bestGap);
+    const ty = d.y + (by - d.y) * (need / bestGap);
+    d.reactLungeX = tx;
+    d.reactLungeY = ty;
+    d.reactLungeUntil = state.simTime + Math.min(0.34, bestT + 0.08);
+    d.vx = 0;
+    d.vy = 0;
+    d.wrongFootedTimer = Math.max(d.wrongFootedTimer, slide ? REACT_SLIDE_RECOVER_SEC : REACT_STRETCH_RECOVER_SEC);
+    setAgentPose(d, slide ? 'slide_tackle' : 'pass_sliding_save', slide ? 0.5 : 0.3, slide ? 'duel_spark' : 'none');
+    if (slide) state.stats.reactSlides = (state.stats.reactSlides ?? 0) + 1;
+    else state.stats.reactStretches = (state.stats.reactStretches ?? 0) + 1;
   }
 }
 
