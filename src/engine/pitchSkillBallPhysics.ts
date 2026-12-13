@@ -801,6 +801,12 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   'no_look_disguise_pass',
   'faked_shot_cutback',
   'give_and_go_spin',
+  // v12.54 keeper composure (the hold / bait / smother loops and the gaits stay out)
+  'gk_split_step_set',
+  'gk_tip_over_bar',
+  'gk_calm_fake_cut',
+  'gk_getup_with_ball',
+  'gk_wave_push_up',
 ]);
 
 export function setAgentPose(
@@ -4566,6 +4572,15 @@ function applyCarrierShinBump(ball: BallState, owner: PlayerAgentState, relX: nu
 
 /** v12.47 the ball in a keeper's hands rides at waist height (z 0.14) just in front of his chest. */
 export const GK_HELD_BALL_Z = 0.14;
+/** v12.54 one bounce of the held ball: the 8-frame strip at 11 Hz (sprite timer runs at the default 1.4). */
+export const GK_HOLD_BOUNCE_CYCLE_SEC = 8 / 11;
+const GK_HOLD_BOUNCE_TIMER_RATE = 1.4;
+
+/** v12.54 height of the bounced ball: in his hands at the start of the cycle, on the turf at its middle. */
+export function resolveKeeperHeldBounceZ(spriteAnimTimer: number): number {
+  const cycle = (((spriteAnimTimer / GK_HOLD_BOUNCE_TIMER_RATE) / GK_HOLD_BOUNCE_CYCLE_SEC) % 1 + 1) % 1;
+  return GK_HELD_BALL_Z * Math.abs(Math.cos(Math.PI * cycle));
+}
 export const GK_HELD_BALL_AHEAD = 0.005;
 /** It is eased there from where it was caught (never a position snap). */
 const GK_HELD_BALL_PULL = 22;
@@ -4590,9 +4605,16 @@ function stepKeeperHeldBall(ball: BallState, owner: PlayerAgentState, dt: number
   ball.y += vy * dt;
   ball.vx = vx;
   ball.vy = vy;
-  const vz = (GK_HELD_BALL_Z - ball.z) * GK_HELD_BALL_Z_PULL;
-  ball.z = Math.max(0, ball.z + vz * dt);
-  ball.vz = vz;
+  if (owner.spriteAction === 'gk_hold_bounce') {
+    // v12.54 the bounce: down onto the turf and back into his hands on the strip's own cycle
+    const z = resolveKeeperHeldBounceZ(owner.spriteAnimTimer);
+    ball.vz = dt > 0 ? (z - ball.z) / dt : 0;
+    ball.z = z;
+  } else {
+    const vz = (GK_HELD_BALL_Z - ball.z) * GK_HELD_BALL_Z_PULL;
+    ball.z = Math.max(0, ball.z + vz * dt);
+    ball.vz = vz;
+  }
   ball.spinZ = 0;
   ball.spinY = 0;
   ball.wobbleAmp = 0;
@@ -4624,6 +4646,8 @@ export function catchBallInKeeperHands(
   state.ball.prevZ = state.ball.z;
   state.ball.vz = 0;
   gk.gkBallInHands = true;
+  // v12.54 a catch that took him to ground (the dive, the collapse): he gets up with it afterwards
+  gk.gkGetupPending = pose === 'gk_dive' || pose === 'gk_low_collapse_save';
   setAgentPose(gk, pose, lockSec, 'none');
   if (state.director) state.stats.gkDirectorCatches = (state.stats.gkDirectorCatches ?? 0) + 1;
   else state.stats.gkOpenPlayCatches = (state.stats.gkOpenPlayCatches ?? 0) + 1;
@@ -6748,6 +6772,39 @@ function resolveShotBodyContact(
   ball.spinY = 0;
   ball.wobbleAmp = 0;
   ball.trail = [];
+  // v12.54 a high ball right on his line is not palmed back into the box: he tips it over the bar
+  if (isKeeper) tryKeeperTipOverBar(state, body, bodyIsHome, incomingVy);
+}
+
+/** v12.54 tip over the bar: a ball this high (z 0.26+) this close to his own line (5 m) between the posts. */
+export const GK_TIP_OVER_MIN_Z = 0.26;
+export const GK_TIP_OVER_MAX_DEPTH = 0.05;
+export const GK_TIP_OVER_MAX_Y_OFFSET = 0.11;
+export const GK_TIP_OVER_VZ = 1.0;
+/** The fingertips send it up and back so it crosses the line about at the top of its rise. */
+export const GK_TIP_OVER_CROSS_SEC = 0.34;
+
+/**
+ * v12.54 the fingertip save over the bar (open play only: the Director's saves keep their own parry).
+ * The ball goes up at 1.0 and back toward the line so it crosses near its apex, z0 + 0.19 > the bar
+ * (0.38): over the bar and out, a corner. true = he tipped it.
+ */
+export function tryKeeperTipOverBar(state: PitchSimState, body: PlayerAgentState, bodyIsHome: boolean, incomingVy: number): boolean {
+  const ball = state.ball;
+  if (state.director) return false;
+  if (ball.z < GK_TIP_OVER_MIN_Z || ball.z > GK_DIVE_REACH_MAX_Z) return false;
+  if (getAttackDepth(bodyIsHome, ball.x) > GK_TIP_OVER_MAX_DEPTH) return false;
+  if (Math.abs(ball.y - 0.5) > GK_TIP_OVER_MAX_Y_OFFSET) return false;
+  const lineX = bodyIsHome ? GOAL_LINE_MIN_X : GOAL_LINE_MAX_X;
+  const toLine = lineX - ball.x;
+  const towardLine = bodyIsHome ? -1 : 1;
+  if (toLine * towardLine <= 0) return false;
+  ball.vx = towardLine * Math.max(0.03, Math.abs(toLine) / GK_TIP_OVER_CROSS_SEC);
+  ball.vy = incomingVy * 0.12;
+  ball.vz = GK_TIP_OVER_VZ;
+  setAgentPose(body, 'gk_tip_over_bar', 0.5, 'none');
+  state.stats.gkTipOvers = (state.stats.gkTipOvers ?? 0) + 1;
+  return true;
 }
 
 // ============================================================================
@@ -6893,6 +6950,45 @@ export const STOP_AND_GO_HOLD_SEC = 0.34;
 export const DECEL_PLANT_HOLD_SEC = 0.26;
 export const GK_SHUFFLE_MIN_SPEED = 0.6 / 105;
 export const GK_SHUFFLE_MAX_SPEED = 4.6 / 105;
+/** v12.54 the keeper's own retreat (square to the ball) and his flat-out rush off the line. */
+export const GK_BACKPEDAL_MIN_SPEED = 0.9 / 105;
+export const GK_BACKPEDAL_MAX_SPEED = 4.4 / 105;
+export const GK_RUSH_GAIT_MIN_SPEED = 5.0 / 105;
+export const GK_RUSH_GAIT_HELD_MIN_SPEED = 4.4 / 105;
+/** v12.54 with the ball in his hands: a jog above 1.6 m/s (held to 1.3), a walk above 0.4 (held to 0.25). */
+export const GK_HOLD_JOG_MIN_MS = 1.6;
+export const GK_HOLD_WALK_MIN_MS = 0.4;
+/** v12.54 getting up off the turf with a ground catch. */
+export const GK_GETUP_WITH_BALL_SEC = 0.62;
+
+/** v12.54 the hold poses of a keeper with the ball in his hands (the walk, the jog, the standing scan / bounce). */
+export function isKeeperHoldPose(a: PitchSpriteAction): boolean {
+  return a === 'gk_hold_scan' || a === 'gk_hold_walk_cradle' || a === 'gk_hold_jog_scan' || a === 'gk_hold_bounce';
+}
+
+/** v12.54 which hold pose his pace with the ball in his hands asks for (speed in m/s). */
+export function resolveKeeperHoldGait(speedMs: number, held: PitchSpriteAction): PitchSpriteAction {
+  // the bounce plays on until the release (the ball is never left hanging between the turf and his hands)
+  if (held === 'gk_hold_bounce') return 'gk_hold_bounce';
+  const moving = held === 'gk_hold_walk_cradle' || held === 'gk_hold_jog_scan';
+  if (speedMs >= (held === 'gk_hold_jog_scan' ? GK_HOLD_JOG_MIN_MS - 0.3 : GK_HOLD_JOG_MIN_MS)) return 'gk_hold_jog_scan';
+  if (speedMs >= (moving ? GK_HOLD_WALK_MIN_MS - 0.15 : GK_HOLD_WALK_MIN_MS)) return 'gk_hold_walk_cradle';
+  return 'gk_hold_scan';
+}
+
+/** v12.54 the keeper drops back toward his line watching the ball (moving against his facing). */
+function isKeeperBackpedal(agent: PlayerAgentState, postSpeed: number, postSpeedN: number, held: PitchSpriteAction): boolean {
+  if (postSpeed < GK_BACKPEDAL_MIN_SPEED || postSpeed > GK_BACKPEDAL_MAX_SPEED) return false;
+  const along = agent.vx * Math.cos(agent.facingAngle) + agent.vy * Math.sin(agent.facingAngle);
+  return along < (held === 'gk_backpedal_track' ? -0.4 : -0.55) * postSpeedN;
+}
+
+/** v12.54 the keeper flat out off his line toward the ball (running the way he faces). */
+function isKeeperSprintRush(agent: PlayerAgentState, postSpeed: number, postSpeedN: number, held: PitchSpriteAction): boolean {
+  if (postSpeed < (held === 'gk_sprint_rush' ? GK_RUSH_GAIT_HELD_MIN_SPEED : GK_RUSH_GAIT_MIN_SPEED)) return false;
+  const along = agent.vx * Math.cos(agent.facingAngle) + agent.vy * Math.sin(agent.facingAngle);
+  return along >= 0.5 * postSpeedN;
+}
 
 function isOffBallPaceGait(a: PitchSpriteAction): boolean {
   return (
@@ -7472,17 +7568,32 @@ export function applyAgentSteering(params: {
   }
   agent.spriteRow = resolvePitchSpriteRowForOctant(agent.facingOctant, agent.facingRight);
 
+  // v12.54 a keeper who went to ground for the catch gets up with it before anything else
+  if (agent.slotIndex === 0 && agent.gkGetupPending && agent.spriteActionLockTimer <= 0) {
+    agent.gkGetupPending = false;
+    if (agent.gkBallInHands) setAgentPose(agent, 'gk_getup_with_ball', GK_GETUP_WITH_BALL_SEC, 'none');
+  }
+
   // 6) 18-State Action Resolution when no action lock is active (with locomotion hysteresis)
   if (agent.spriteActionLockTimer <= 0) {
     const held = agent.spriteAction;
     const speedRate = dt > 0 ? (postSpeed - preSpeed) / dt : 0;
     let nextAction: PitchSpriteAction;
-    if (agent.slotIndex === 0) {
+    if (agent.slotIndex === 0 && agent.gkBallInHands) {
+      // v12.54 the ball in his hands: the cradled walk, the jog with it under one arm, the standing scan
+      nextAction = resolveKeeperHoldGait(postSpeedM, held);
+    } else if (agent.slotIndex === 0) {
       // v12.45 the keeper sets his feet with a lateral shuffle across his line; he jogs only a real run
       const lateral = Math.abs(agent.vy) >= Math.abs(agent.vx) * (held === 'gk_sidestep_shuffle' ? 0.8 : 1.1);
       const shuffleFloor = held === 'gk_sidestep_shuffle' ? PITCH_GAIT_IDLE_SETTLE_SPEED : GK_SHUFFLE_MIN_SPEED;
       if (postSpeed >= shuffleFloor && postSpeed <= GK_SHUFFLE_MAX_SPEED && lateral) {
         nextAction = 'gk_sidestep_shuffle';
+      } else if (isKeeperBackpedal(agent, postSpeed, postSpeedN, held)) {
+        // v12.54 back to his line square to the ball (no jog cycle sliding the wrong way under him)
+        nextAction = 'gk_backpedal_track';
+      } else if (isKeeperSprintRush(agent, postSpeed, postSpeedN, held)) {
+        // v12.54 flat out off his line: the rush stride, gloves carried open
+        nextAction = 'gk_sprint_rush';
       } else {
         nextAction = postSpeed > GK_JOG_MIN_SPEED ? 'jog' : 'gk_ready';
       }

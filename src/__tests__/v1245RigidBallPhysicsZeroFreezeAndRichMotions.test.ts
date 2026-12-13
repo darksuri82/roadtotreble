@@ -697,14 +697,14 @@ describe('v12.45.0 zero-freeze loose balls', () => {
 
 describe('v12.45.0 64x64 motion library', () => {
   it('10. 35 new actions are registered: 1-connected frames, no repeated neighbour, wider than v12.37 idle', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(95); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(736); // v12.47 +12 actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(107); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47 +12 actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     expect(Object.keys(V1245_NEW_ACTIONS)).toHaveLength(35);
     // v12.47: the 12 new actions join the on-demand set too (every v12.45 body stays on demand)
     for (const action of Object.keys(V1245_NEW_ACTIONS)) expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toContain(action);
-    expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toHaveLength(56); // v12.48: + shirt pull / shove; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
+    expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toHaveLength(68); // v12.48: + shirt pull / shove; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame));
     const idleW = idle.maxX - idle.minX + 1;
     for (const [action, frames] of Object.entries(V1245_NEW_ACTIONS) as [PitchSpriteAction, number][]) {

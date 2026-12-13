@@ -88,6 +88,8 @@ const V1245_AIRBORNE_ACTIONS = [
   'gk_side_volley_drop',
   'near_post_flick_header',
   'wall_jump_block',
+  // v12.54: the keeper springs back to tip it over the bar
+  'gk_tip_over_bar',
 ];
 
 /** v12.38.0 cell growth (52 -> 64px) used to scale the old pixel-distance thresholds. */
@@ -181,13 +183,13 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
   it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     // v12.38.0 spec lock: 64x64 cell (was 52x52), 25 actions (was 20), 186 frames (was 146)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(95); // v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54: +jostle_sprint; v12.54 +6 team-play actions (6f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(107); // v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54: +jostle_sprint; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(736); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54: -> 700 (jostle_sprint 8f); v12.54 +6 team-play actions (6f)
-    expect(PITCH_SPRITE_STRIP_W).toBe(47104); // v12.54: 700 frames x 64; v12.54 +6 team-play actions (6f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54: -> 700 (jostle_sprint 8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_STRIP_W).toBe(52736); // v12.54: 700 frames x 64; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
@@ -297,6 +299,19 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       no_look_disguise_pass: 6,
       faked_shot_cutback: 6,
       give_and_go_spin: 6,
+      // v12.54 keeper composure
+      gk_split_step_set: 6,
+      gk_sprint_rush: 8,
+      gk_backpedal_track: 8,
+      gk_hold_walk_cradle: 8,
+      gk_tip_over_bar: 8,
+      gk_foot_sole_bait: 6,
+      gk_calm_fake_cut: 8,
+      gk_smother_hold_ground: 6,
+      gk_getup_with_ball: 8,
+      gk_wave_push_up: 6,
+      gk_hold_bounce: 8,
+      gk_hold_jog_scan: 8,
     };
 
     const seenIndices = new Set<number>();

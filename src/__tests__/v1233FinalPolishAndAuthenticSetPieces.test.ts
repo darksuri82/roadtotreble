@@ -377,8 +377,8 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   });
 
   it('5. 25 actions / 186 frames: volley_kick is an 8-frame airborne strike and bobbing run frames stay grounded', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(95); // v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(736); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(107); // v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
     const volley = PITCH_SPRITE_ACTION_SPECS.volley_kick;
     // v12.38.0: volley_kick (frames 138-145) is followed by the 5 new dedicated skill bodies;
@@ -402,8 +402,8 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     // v12.47: the 12 foul / keeper-distribution / set-piece actions follow the diving header
     const diving = PITCH_SPRITE_ACTION_SPECS.shot_diving_header;
     expect(PITCH_SPRITE_ACTION_SPECS.foul_trip_fall.startFrame).toBe(diving.startFrame + diving.frameCount);
-    // v12.54: give_and_go_spin is now the last baked action
-    const lastAction = PITCH_SPRITE_ACTION_SPECS.give_and_go_spin;
+    // v12.54: the keeper's hold-and-jog scan is now the last baked action
+    const lastAction = PITCH_SPRITE_ACTION_SPECS.gk_hold_jog_scan;
     expect(lastAction.startFrame + lastAction.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);

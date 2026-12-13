@@ -178,6 +178,7 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     // v12.44: + the knock-down header leap and the diving tap-in micro lift
     // v12.45: + the keeper's high claim / punch, the scissors volley, the diving header, the header cushion
     // v12.47: + the trip-and-fall skim, the near-post flick and the wall's jump
+    // v12.54: + the keeper's split-step hop and the fingertip tip over the bar
     expect(Object.keys(PITCH_ACTION_SCREEN_LIFT).sort()).toEqual([
       'celebrate',
       'diving_tap_in',
@@ -185,6 +186,8 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
       'gk_dive',
       'gk_high_claim',
       'gk_punch_clear',
+      'gk_split_step_set',
+      'gk_tip_over_bar',
       'header_jump',
       'knockdown_header',
       'near_post_flick_header',
@@ -199,7 +202,12 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
       expect(lifts).toHaveLength(spec.frameCount);
       expect(lifts[0]).toBe(0);
       expect(Math.max(...lifts)).toBeGreaterThanOrEqual(
-        action === 'diving_tap_in' || action === 'trap_header_cushion' || action === 'foul_trip_fall' ? 2 : 4,
+        action === 'diving_tap_in' ||
+          action === 'trap_header_cushion' ||
+          action === 'foul_trip_fall' ||
+          action === 'gk_split_step_set'
+          ? 2
+          : 4,
       );
       lifts.forEach((v, i) => expect(resolvePitchSpriteScreenLift(spec.startFrame + i)).toBe(v));
     }

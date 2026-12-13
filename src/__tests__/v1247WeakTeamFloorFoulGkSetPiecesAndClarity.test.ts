@@ -583,10 +583,21 @@ describe('v12.47.0 keeper catches and distribution', () => {
       while (sim.ball.ownerTeamIsHome === true && sim.ball.ownerIdx === 0 && gk.gkBallInHands && t < 60 * 7) {
         stepPitchSim(sim, FIXED_DT);
         t += 1;
-        if (gk.spriteAction === 'gk_hold_scan') sawScan = true;
+        // v12.54 the hold also walks it cradled, jogs it under one arm or bounces it
+        if (
+          gk.spriteAction === 'gk_hold_scan' ||
+          gk.spriteAction === 'gk_hold_walk_cradle' ||
+          gk.spriteAction === 'gk_hold_jog_scan' ||
+          gk.spriteAction === 'gk_hold_bounce'
+        ) {
+          sawScan = true;
+        }
         if (sim.keeperDistribution) modes.add(sim.keeperDistribution.mode);
         // held at hand height once he has it settled
-        if (t > 30 && gk.gkBallInHands && sim.ball.ownerIdx === 0) expect(Math.abs(sim.ball.z - GK_HELD_BALL_Z)).toBeLessThan(0.03);
+        // (v12.54 except while he bounces it)
+        if (t > 30 && gk.gkBallInHands && sim.ball.ownerIdx === 0 && gk.spriteAction !== 'gk_hold_bounce') {
+          expect(Math.abs(sim.ball.z - GK_HELD_BALL_Z)).toBeLessThan(0.03);
+        }
       }
       // nobody takes it off him: he releases it himself, inside 6 s
       expect(sim.ball.ownerTeamIsHome === false && sim.ball.ownerIdx !== null).toBe(false);
@@ -680,8 +691,8 @@ describe('v12.47.0 set-piece tactics', () => {
   });
 
   it('8. twelve new 64x64 actions: on demand, one 4-connected body, no repeated neighbour frame', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(95); // v12.48 +2 foul kinds (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(736); // v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(107); // v12.48 +2 foul kinds (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     expect(PITCH_SPRITE_ESSENTIAL_ACTIONS).toHaveLength(5);
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame, 'M', false));
     const idleW = idle.maxX - idle.minX + 1;

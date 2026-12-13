@@ -311,6 +311,21 @@ export const PITCH_SPRITE_ACTIONS = [
   'no_look_disguise_pass',
   'faked_shot_cutback',
   'give_and_go_spin',
+  // v12.54 keeper composure: the set before the shot, the rush and the retreat, the walk / jog / bounce
+  // with it in his hands, the wave up the pitch, getting up with it, the sole bait and the fake-and-cut
+  // on the ball at his feet, holding his ground in the 1v1, the fingertips over the bar
+  'gk_split_step_set',
+  'gk_sprint_rush',
+  'gk_backpedal_track',
+  'gk_hold_walk_cradle',
+  'gk_tip_over_bar',
+  'gk_foot_sole_bait',
+  'gk_calm_fake_cut',
+  'gk_smother_hold_ground',
+  'gk_getup_with_ball',
+  'gk_wave_push_up',
+  'gk_hold_bounce',
+  'gk_hold_jog_scan',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -331,6 +346,11 @@ export const PITCH_ANIM_TIMER_RATES = {
   decel_plant_cut: { base: 2.2, slope: 14.0 },
   backpedal_track: { base: 1.8, slope: 12.0 },
   gk_sidestep_shuffle: { base: 1.8, slope: 10.0 },
+  // v12.54 keeper gaits
+  gk_sprint_rush: { base: 2.7, slope: 17.6 },
+  gk_backpedal_track: { base: 1.6, slope: 11.0 },
+  gk_hold_walk_cradle: { base: 1.2, slope: 12.0 },
+  gk_hold_jog_scan: { base: 1.8, slope: 13.0 },
   default: { base: 1.4, slope: 0 },
 } as const;
 
@@ -350,7 +370,11 @@ export function computeAgentAnimTimerRate(
     action === 'stop_and_go_burst' ||
     action === 'decel_plant_cut' ||
     action === 'backpedal_track' ||
-    action === 'gk_sidestep_shuffle'
+    action === 'gk_sidestep_shuffle' ||
+    action === 'gk_sprint_rush' ||
+    action === 'gk_backpedal_track' ||
+    action === 'gk_hold_walk_cradle' ||
+    action === 'gk_hold_jog_scan'
   ) {
     const r = PITCH_ANIM_TIMER_RATES[action];
     return r.base + safeSpeed * r.slope;
@@ -412,6 +436,13 @@ export const PITCH_STRIDE_LENGTHS = {
   backpedal_track: 0.019,
   // the keeper's set-feet shuffle: short lateral steps, shorter than the outfield jockey
   gk_sidestep_shuffle: 0.0226,
+  // v12.54 keeper gaits on the same rig: the rush is a chase stride with the gloves carried open, the
+  // retreat a shorter backpedal than the outfield one, the walk / jog with the ball held are a walk and a
+  // short jog (the arms hold the ball, so the hips swing a little less)
+  gk_sprint_rush: 0.0296,
+  gk_backpedal_track: 0.0182,
+  gk_hold_walk_cradle: 0.0185,
+  gk_hold_jog_scan: 0.0244,
 } as const;
 /** Fastest gait cadence in cycles per sim second (a 0.2 u/s sprint stays foot-locked). */
 export const PITCH_STRIDE_MAX_CYCLES_PER_SEC = 6.5;
@@ -479,7 +510,11 @@ export function resolveLocomotionStrideLength(action: PitchSpriteAction): number
     action === 'stop_and_go_burst' ||
     action === 'decel_plant_cut' ||
     action === 'backpedal_track' ||
-    action === 'gk_sidestep_shuffle'
+    action === 'gk_sidestep_shuffle' ||
+    action === 'gk_sprint_rush' ||
+    action === 'gk_backpedal_track' ||
+    action === 'gk_hold_walk_cradle' ||
+    action === 'gk_hold_jog_scan'
   ) {
     return PITCH_STRIDE_LENGTHS[action];
   }
@@ -796,6 +831,14 @@ export interface PitchKeeperDistribution {
   /** drop_to_feet: the ball is down, the short pass follows when this runs out */
   dropTimer: number | null;
   dropTargetIdx: number | null;
+  /** v12.54 a standing hold with time left: he bounces it once his first look is done */
+  bounceWanted?: boolean;
+  bounced?: boolean;
+  /** v12.54 his back line is still deep: he waves them up once */
+  waveWanted?: boolean;
+  waved?: boolean;
+  /** v12.54 the get-up after a ground catch was counted */
+  gotUp?: boolean;
 }
 
 /** v12.50 the referee (cosmetic: never touches the ball, never blocks a lane). */
@@ -886,6 +929,14 @@ export interface PlayerAgentState {
   gkMode?: 'sweep' | 'claim' | 'one_v_one' | null;
   /** v12.45 the keeper holds the ball in his hands (his next release is a throw or a punt). */
   gkBallInHands?: boolean;
+  /** v12.54 he went to ground for the catch: he gets up with it before anything else */
+  gkGetupPending?: boolean;
+  /** v12.54 simTime of his last split-step set (one per approach) */
+  gkSplitStepAt?: number;
+  /** v12.54 1v1: he holds his ground, set low and not coming, until this simTime */
+  gkHoldGroundUntil?: number | null;
+  /** v12.54 no new sole bait / fake-and-cut on the ball at his feet before this simTime */
+  gkFootComposureCooldownUntil?: number;
   /** v12.42 keeper: simTime of the last tick the Director itself moved him (the AI then leaves him) */
   directorSteerAt?: number;
   callForBallTimer: number;
@@ -1584,6 +1635,8 @@ export interface PitchSimState {
   longKickDuel: PitchLongKickDuel | null;
   /** v12.54 the shot was faked: the cut-back to this team-mate is played on the carrier's next decision. */
   fakedShotCut?: { isHome: boolean; carrierIdx: number; mateIdx: number; at: number } | null;
+  /** v12.54 the keeper's composure on the ball at his feet: the sole bait / the fake-and-cut in play */
+  gkFootComposure?: { isHome: boolean; kind: 'sole_bait' | 'fake_cut'; until: number; pressIdx: number } | null;
   /** v12.37 seconds the whistle beat has frozen play without a live tick in between */
   whistlePauseStreak: number;
   /** v12.37 anti-stall watchdogs: loose ball standing still / all 22 standing still (live play only) */
@@ -1826,6 +1879,17 @@ export interface PitchSimState {
     /** v12.54 ground passes / through balls struck with an elite passer's zip (PAS 85+). */
     zipPasses?: number;
     gkSpreads?: number;
+    /** v12.54 keeper composure: the split step before the shot, holding his ground in the 1v1, the sole
+     * bait and the fake-and-cut on the ball at his feet, the tip over the bar, the wave up, the bounce,
+     * getting up with it after a ground catch */
+    gkSplitSteps?: number;
+    gkHoldGrounds?: number;
+    gkSoleBaits?: number;
+    gkCalmFakeCuts?: number;
+    gkTipOvers?: number;
+    gkWavePushUps?: number;
+    gkHoldBounces?: number;
+    gkGetups?: number;
     /** v12.45 balls kept in at the line with a sliding stretch. */
     slidingSaves?: number;
     /** v12.45 ticks of the loose-ball race and of Director-time goal-side containment. */

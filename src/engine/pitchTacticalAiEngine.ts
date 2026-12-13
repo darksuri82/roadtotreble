@@ -10,7 +10,7 @@ import type {
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
 import { isBallOutOfPlay, isRestartActor, wasSteeredByRestartThisTick } from './pitchRestartEngine';
-import { capPressedKeeperDecision, stepGoalkeeperIntelligence } from './pitchGoalkeeperEngine';
+import { capPressedKeeperDecision, stepGoalkeeperIntelligence, tryKeeperFootComposure } from './pitchGoalkeeperEngine';
 import {
   applyBuildupToSupportTarget,
   applyBypassToSupportTarget,
@@ -2385,6 +2385,8 @@ export function executeCarrierUtilityDecision(
 
   // v12.54 the cut-back after the faked shot: the swing was sold, now the ball goes across
   if (consumeFakedShotCut(state, carrier, isHome, teammates, defenders)) return;
+  // v12.54 the keeper on the ball at his feet under a press: the sole bait / the fake-and-cut
+  if (carrierIdx === 0 && tryKeeperFootComposure(state, carrier, isHome, defenders, atkDoctrine)) return;
 
   // Deep inside the box (six-yard zone): cutback or finish, nothing else
   if (inBoxZone && carrierDepth >= 0.875 && carrierIdx !== 0) {

@@ -188,6 +188,24 @@ export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdF
       return localFrame === 2 ? 'shout' : localFrame >= 4 ? 'confident' : 'determined';
     case 'give_and_go_spin':
       return 'determined';
+    // v12.54 keeper composure: set and focused, calm with it in his hands, a shout to push them up
+    case 'gk_split_step_set':
+    case 'gk_sprint_rush':
+    case 'gk_backpedal_track':
+    case 'gk_foot_sole_bait':
+    case 'gk_smother_hold_ground':
+    case 'gk_hold_jog_scan':
+      return 'determined';
+    case 'gk_hold_walk_cradle':
+    case 'gk_hold_bounce':
+      return 'confident';
+    case 'gk_calm_fake_cut':
+    case 'gk_getup_with_ball':
+      return localFrame >= 6 ? 'confident' : 'determined';
+    case 'gk_wave_push_up':
+      return localFrame >= 1 && localFrame <= 4 ? 'shout' : 'determined';
+    case 'gk_tip_over_bar':
+      return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
     default:
       return 'confident';
   }
@@ -5002,6 +5020,141 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [5, K({ y: 60, hy: 80, p: 2, R: [6, 20, 12], L: [-6, 20, 12], aR: [60, 60, 44], aL: [30, 40, 34] })],
   ], false);
 
+  // ==========================================================================
+  // v12.54 keeper composure
+  // ==========================================================================
+  // split-step set: a small hop on the striker's backswing, both feet land wide on the toes, knees loaded
+  const gkSplitStepSet = sdFramesFromKeys(6, [
+    [0, K({ y: 62, hy: 70, p: 6, bob: -0.4, R: [22, 44, 22], L: [24, 46, 22], aR: [40, 56, 56], aL: [42, 54, 56] })],
+    [1, K({ y: 62, hy: 70, p: 6, bob: 1.0, ht: 4, R: [18, 38, 18], L: [20, 40, 18], aR: [48, 50, 62], aL: [50, 48, 62] })],
+    [2, K({ y: 64, hy: 70, p: 6, bob: 1.4, ht: 4, R: [14, 30, 26, 30], L: [16, 32, 26, 30], aR: [52, 46, 66], aL: [54, 44, 66] })],
+    [3, K({ y: 64, hy: 70, ht: 8, p: 10, bob: -1.6, R: [34, 70, 30], L: [36, 72, 30], aR: [46, 52, 66], aL: [48, 50, 66], hl: [0, -1] })],
+    [5, K({ y: 64, hy: 72, ht: 6, p: 8, bob: -1.0, R: [30, 62, 28], L: [32, 64, 28], aR: [44, 54, 62], aL: [46, 52, 62] })],
+  ], false);
+  // sprint rush off the line: a chase stride, the eyes on the ball and the gloves carried open
+  const gkSprintRush = gaitFrames(CHASE_SPRINT_KEYS, 8, {
+    yaw: 34,
+    headYaw: 46,
+    pitch: 12,
+    armGain: 0.8,
+    armOffset: 12,
+    elbow: 62,
+    armAb: 34,
+    faceMood: 'determined',
+    headTilt: () => 2,
+    bob: [2.0, -0.8, 0.2, 1.2],
+    torsoGain: 0.3,
+  });
+  // backpedal back to his line: square to the ball, short quick steps, the gloves up at the chest
+  const gkBackpedalTrack = gaitFrames(BACKPEDAL_KEYS, 8, {
+    yaw: 56,
+    headYaw: 66,
+    pitch: 5,
+    armGain: 0.3,
+    armOffset: 46,
+    elbow: 56,
+    armAb: 58,
+    faceMood: 'determined',
+    headTilt: () => 5,
+    legAb: 12,
+    bob: [0.6, -0.6, 0.2, 0.5],
+    torsoGain: 0.12,
+  });
+  // walking with it cradled: a walk under the ball held in both arms, the head sweeping the pitch
+  const gkHoldWalkCradle = gaitFrames(WALK_SCAN_KEYS, 8, {
+    yaw: 40,
+    headYaw: 52,
+    pitch: 4,
+    armGain: 0,
+    armOffset: 38,
+    elbow: 120,
+    armAb: 46,
+    faceMood: 'confident',
+    headTilt: () => 4,
+    bob: [0.4, -0.2, 0.2, 0.3],
+    torsoGain: 0.1,
+  }).map((f, k) => ({
+    ...f,
+    headYaw: 52 + [0, 10, 22, 30, 24, 12, 0, -10][k],
+    armR: { sh: 38 + (k % 2), el: 120, ab: 46 },
+    armL: { sh: 36 + ((k + 1) % 2), el: 122, ab: 46 },
+  }));
+  // tip over the bar: the spring back off the near foot, the top hand stretches up and back, the
+  // fingertips flick it over, he lands facing the play
+  const gkTipOverBar = sdFramesFromKeys(8, [
+    [0, K({ y: 54, hy: 60, ht: -8, p: 4, bob: -1.2, R: [26, 56, 24], L: [24, 54, 24], aR: [60, 50, 60], aL: [56, 52, 60] })],
+    [2, K({ y: 50, hy: 54, ht: -16, p: -12, air: 4, r: -8, R: [60, 70, 26], L: [-20, 30, 22], aR: [146, 20, 50], aL: [80, 40, 62], hl: [0, 1] })],
+    [3, K({ y: 48, hy: 52, ht: -22, p: -20, air: 7, r: -12, fm: 'shout', R: [70, 80, 28], L: [-26, 34, 22], aR: [164, 6, 44], aL: [70, 50, 64], hl: [0, 1] })],
+    [4, K({ y: 48, hy: 52, ht: -24, p: -24, air: 7, r: -12, fm: 'shout', R: [66, 84, 28], L: [-30, 38, 22], aR: [170, 10, 40], aL: [60, 54, 64], hl: [-1, 1] })],
+    [6, K({ y: 52, hy: 56, ht: -6, p: -6, air: 2, R: [30, 50, 24], L: [10, 40, 24], aR: [90, 40, 54], aL: [50, 52, 58] })],
+    [7, K({ y: 54, hy: 60, p: 8, bob: -1.0, fm: 'confident', R: [22, 48, 24], L: [14, 44, 24], aR: [46, 50, 60], aL: [42, 52, 60] })],
+  ], false);
+  // sole bait: the sole rolls the ball to and fro, the arms loose, the head up at the man coming
+  const gkFootSoleBait = sdFramesFromKeys(6, [
+    [0, K({ y: 30, hy: 44, ht: 6, p: 4, R: [24, 34, 10, 40], L: [-6, 22, 10], aR: [24, 40, 40], aL: [20, 42, 42] })],
+    [2, K({ y: 30, hy: 60, ht: 6, p: 4, dx: 0.6, R: [30, 40, 12, 46], L: [-8, 24, 10], aR: [28, 38, 44], aL: [18, 44, 40] })],
+    [4, K({ y: 30, hy: 34, ht: 8, p: 6, dx: -0.6, R: [16, 30, 10, 34], L: [-4, 22, 10], aR: [20, 42, 38], aL: [24, 40, 44] })],
+  ], true);
+  // calm fake and cut: the kicking leg swings back as if to clear, stops over the ball, the inside of
+  // the boot drags it across the man, he turns away onto it
+  const gkCalmFakeCut = wrapYaw(sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 8, p: 8, R: [10, 26, 8], L: [-8, 24, 8], aR: [20, 40, 36], aL: [16, 40, 38] })],
+    [2, K({ y: 24, ht: 12, p: 12, tw: 12, R: [-40, 90, 6], L: [16, 32, 8], aR: [-30, 34, 50], aL: [60, 30, 60], hl: [-1, 0] })],
+    [3, K({ y: 24, ht: 12, p: 6, tw: 4, fm: 'shout', R: [24, 46, 6], L: [10, 34, 8], aR: [-10, 40, 48], aL: [40, 36, 56] })],
+    [4, K({ y: 60, hy: 90, ht: 10, p: 10, tw: -10, R: [20, 40, 34, 60], L: [-10, 36, 12], aR: [30, 40, 58], aL: [10, 40, 46], hl: [1, 0] })],
+    [6, K({ y: 96, hy: 110, ht: 6, p: 14, bob: 0.8, R: [-24, 50, 10], L: [36, 34, 10], aR: [36, 60, 28], aL: [-30, 60, 28], hl: [1, 0] })],
+    [7, K({ y: 100, hy: 110, ht: 4, p: 10, fm: 'confident', R: [20, 34, 10], L: [-14, 40, 10], aR: [-20, 56, 26], aL: [24, 56, 26] })],
+  ], false));
+  // holding his ground in the 1v1: set low on the toes, the gloves low and wide, the weight shifts but
+  // he does not go to ground until the striker commits
+  const gkSmotherHoldGround = sdFramesFromKeys(6, [
+    [0, K({ y: 58, hy: 64, ht: 10, p: 16, bob: -1.8, R: [40, 80, 30], L: [42, 82, 30], aR: [30, 30, 74], aL: [28, 32, 74] })],
+    [2, K({ y: 60, hy: 62, ht: 12, p: 18, bob: -2.0, dx: 0.6, R: [44, 86, 32], L: [40, 80, 30], aR: [26, 28, 78], aL: [32, 30, 72] })],
+    [4, K({ y: 58, hy: 66, ht: 12, p: 18, bob: -2.0, dx: -0.6, R: [40, 80, 30], L: [44, 86, 32], aR: [32, 30, 72], aL: [26, 28, 78] })],
+  ], true);
+  // up off the turf with it: from both knees onto one, the ball kept clutched at the chest, then up
+  const gkGetupWithBall = sdFramesFromKeys(8, [
+    [0, K({ y: 30, p: 26, ht: 12, bob: -3.0, R: [-8, 118, 16], L: [-14, 120, 16], aR: [44, 112, 30], aL: [40, 114, 30] })],
+    [2, K({ y: 38, p: 28, ht: 10, bob: -2.6, R: [62, 112, 18], L: [-20, 118, 18], aR: [40, 116, 36], aL: [38, 118, 36] })],
+    [4, K({ y: 44, p: 22, ht: 8, bob: -1.8, R: [66, 100, 20], L: [-30, 100, 20], aR: [40, 118, 42], aL: [38, 120, 42] })],
+    [6, K({ y: 50, p: 14, ht: 6, bob: -0.8, R: [40, 60, 22], L: [-10, 40, 22], aR: [40, 118, 46], aL: [38, 120, 46] })],
+    [7, K({ y: 52, p: 6, fm: 'confident', R: [10, 24, 26], L: [-8, 22, 26], aR: [38, 120, 48], aL: [36, 122, 48] })],
+  ], false);
+  // waves them up: the ball in one arm, the free arm swings up the pitch twice, a shout
+  const gkWavePushUp = sdFramesFromKeys(6, [
+    [0, K({ y: 44, hy: 30, p: 4, R: [10, 24, 26], L: [-8, 22, 26], aR: [38, 118, 46], aL: [36, 122, 48] })],
+    [1, K({ y: 40, hy: 20, ht: -4, p: 2, fm: 'shout', R: [12, 26, 26], L: [-6, 22, 26], aR: [130, 40, 40], aL: [36, 122, 48] })],
+    [2, K({ y: 40, hy: 20, ht: -6, p: 0, fm: 'shout', R: [12, 26, 26], L: [-6, 22, 26], aR: [160, 20, 34], aL: [36, 122, 48], hl: [0, 1] })],
+    [3, K({ y: 40, hy: 20, ht: -4, p: 2, fm: 'shout', R: [12, 26, 26], L: [-6, 22, 26], aR: [110, 30, 38], aL: [36, 122, 48] })],
+    [4, K({ y: 40, hy: 22, ht: -6, p: 0, fm: 'shout', R: [14, 26, 26], L: [-6, 24, 26], aR: [158, 22, 34], aL: [36, 122, 48] })],
+    [5, K({ y: 44, hy: 34, p: 4, R: [10, 24, 26], L: [-8, 22, 26], aR: [60, 80, 44], aL: [36, 122, 48] })],
+  ], false);
+  // bounce: both palms push it down onto the turf, a dip at the knees, it comes back up into his hands
+  const gkHoldBounce = sdFramesFromKeys(8, [
+    [0, K({ y: 52, hy: 56, p: 6, R: [10, 24, 26], L: [-8, 22, 26], aR: [40, 118, 46], aL: [38, 120, 46] })],
+    [2, K({ y: 52, hy: 54, ht: 14, p: 14, bob: -0.6, R: [14, 32, 26], L: [-6, 30, 26], aR: [70, 40, 36], aL: [68, 42, 36] })],
+    [4, K({ y: 52, hy: 54, ht: 18, p: 18, bob: -0.9, R: [16, 36, 26], L: [-4, 34, 26], aR: [62, 30, 40], aL: [60, 32, 40] })],
+    [6, K({ y: 52, hy: 56, ht: 10, p: 10, bob: -0.4, R: [12, 28, 26], L: [-6, 26, 26], aR: [56, 70, 44], aL: [54, 72, 44] })],
+  ], true);
+  // jogging with it under one arm, the other arm swinging, the head turning to find the free man
+  const gkHoldJogScan = gaitFrames(JOG_KEYS, 8, {
+    yaw: 34,
+    headYaw: 40,
+    pitch: 6,
+    armGain: 0.55,
+    armOffset: 10,
+    elbow: 64,
+    armAb: 22,
+    faceMood: 'determined',
+    headTilt: () => 0,
+    bob: [1.2, -0.6, 0.2, 0.8],
+    torsoGain: 0.22,
+  }).map((f, k) => ({
+    ...f,
+    headYaw: 40 + [0, 10, 24, 34, 28, 14, 0, -10][k],
+    armR: { sh: 26 + (k % 2) * 2, el: 112, ab: 32 },
+  }));
+
   const base: Record<PitchSpriteAction, readonly SdPose[]> = {
     idle,
     jog,
@@ -5103,6 +5256,18 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     no_look_disguise_pass: noLookDisguisePass,
     faked_shot_cutback: fakedShotCutback,
     give_and_go_spin: giveAndGoSpin,
+    gk_split_step_set: gkSplitStepSet,
+    gk_sprint_rush: gkSprintRush,
+    gk_backpedal_track: gkBackpedalTrack,
+    gk_hold_walk_cradle: gkHoldWalkCradle,
+    gk_tip_over_bar: gkTipOverBar,
+    gk_foot_sole_bait: gkFootSoleBait,
+    gk_calm_fake_cut: gkCalmFakeCut,
+    gk_smother_hold_ground: gkSmotherHoldGround,
+    gk_getup_with_ball: gkGetupWithBall,
+    gk_wave_push_up: gkWavePushUp,
+    gk_hold_bounce: gkHoldBounce,
+    gk_hold_jog_scan: gkHoldJogScan,
   };
   // v12.45 the hand-made 6f strips of the core actions gain spline in-betweens (8-10f)
   const loops: readonly PitchSpriteAction[] = ['idle', 'shield_scan', 'gk_ready'];

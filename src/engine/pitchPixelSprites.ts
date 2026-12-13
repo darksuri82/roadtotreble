@@ -233,6 +233,19 @@ const ACTION_TIMING: Readonly<
   no_look_disguise_pass: { loop: false, baseHz: 17.0, durationSec: 0.35 },
   faked_shot_cutback: { loop: false, baseHz: 14.0, durationSec: 0.43 },
   give_and_go_spin: { loop: false, baseHz: 16.0, durationSec: 0.38 },
+  // v12.54 keeper composure (6f / 8f)
+  gk_split_step_set: { loop: false, baseHz: 18.0, durationSec: 0.32 },
+  gk_sprint_rush: { loop: true, baseHz: 15.0, durationSec: 0.53 },
+  gk_backpedal_track: { loop: true, baseHz: 10.0, durationSec: 0.8 },
+  gk_hold_walk_cradle: { loop: true, baseHz: 8.0, durationSec: 1.0 },
+  gk_tip_over_bar: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  gk_foot_sole_bait: { loop: true, baseHz: 7.5, durationSec: 0.8 },
+  gk_calm_fake_cut: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  gk_smother_hold_ground: { loop: true, baseHz: 8.0, durationSec: 0.75 },
+  gk_getup_with_ball: { loop: false, baseHz: 13.0, durationSec: 0.62 },
+  gk_wave_push_up: { loop: false, baseHz: 11.0, durationSec: 0.55 },
+  gk_hold_bounce: { loop: true, baseHz: 11.0, durationSec: 0.73 },
+  gk_hold_jog_scan: { loop: true, baseHz: 11.0, durationSec: 0.73 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -1049,6 +1062,11 @@ export const PITCH_SPRITE_VIEW_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set
   'stop_and_go_burst',
   'decel_plant_cut',
   'gk_ready',
+  // v12.54 the keeper's rush / retreat and his walk / jog with the ball are locomotion too
+  'gk_sprint_rush',
+  'gk_backpedal_track',
+  'gk_hold_walk_cradle',
+  'gk_hold_jog_scan',
 ]);
 const VIEW_ACTION_FLAG = new Uint8Array(PITCH_SPRITE_ACTIONS.length);
 PITCH_SPRITE_ACTIONS.forEach((a, i) => {
@@ -1975,6 +1993,9 @@ const SCREEN_LIFT_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly numb
   foul_trip_fall: [0, 0, 1, 2, 2, 1, 0, 0],
   near_post_flick_header: [0, 2, 4, 3, 1, 0],
   wall_jump_block: [0, 0, 3, 5, 2, 0],
+  // v12.54 the keeper's split hop and the backward spring to tip it over
+  gk_split_step_set: [0, 1, 2, 0, 0, 0],
+  gk_tip_over_bar: [0, 1, 3, 5, 5, 4, 2, 0],
 };
 
 function expandKeyedLift(action: PitchSpriteAction, keys: readonly number[]): readonly number[] {
@@ -2375,6 +2396,22 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 3, kind: 'kick_arc', sizeMult: 0.8, ahead: 0.008, z: 0.26 },
   ],
   gk_drop_to_feet: [{ frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.006, sizeMult: 0.5 }],
+  // ---- v12.54 keeper composure ----
+  gk_split_step_set: [{ frame: 3, kind: 'dust_burst', count: 2 }],
+  gk_sprint_rush: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 3, kind: 'speed_lines', count: 1, minSpeed: 8.5 },
+  ],
+  gk_tip_over_bar: [
+    { frame: 0, kind: 'dust_burst', count: 2 },
+    { frame: 3, kind: 'glove_spark', count: 3, atHead: true, ahead: 0.004 },
+    { frame: 7, kind: 'puff_cloud', count: 2 },
+  ],
+  gk_calm_fake_cut: [{ frame: 4, kind: 'dust_burst', count: 1, turn: BEHIND }],
+  gk_smother_hold_ground: [{ frame: 0, kind: 'dust_burst', count: 1 }],
+  gk_getup_with_ball: [{ frame: 2, kind: 'puff_cloud', count: 1 }],
+  gk_hold_bounce: [{ frame: 4, kind: 'puff_cloud', count: 1, ahead: 0.004, sizeMult: 0.4 }],
   // ---- v12.47 set pieces ----
   near_post_flick_header: [
     { frame: 0, kind: 'dust_burst', count: 2 },
@@ -2516,6 +2553,11 @@ export const PITCH_V1245_PACE_GAITS: readonly PitchSpriteAction[] = [
   'decel_plant_cut',
   'backpedal_track',
   'gk_sidestep_shuffle',
+  // v12.54 keeper gaits
+  'gk_sprint_rush',
+  'gk_backpedal_track',
+  'gk_hold_walk_cradle',
+  'gk_hold_jog_scan',
 ];
 
 export function isV1245PaceGait(action: PitchSpriteAction): boolean {
@@ -2538,6 +2580,10 @@ const GAIT_DEFAULT_SPEED: Readonly<Partial<Record<PitchSpriteAction, number>>> =
   dribble_slow_stalk: 0.05,
   backpedal_track: 0.05,
   gk_sidestep_shuffle: 0.05,
+  gk_sprint_rush: 0.16,
+  gk_backpedal_track: 0.04,
+  gk_hold_walk_cradle: 0.02,
+  gk_hold_jog_scan: 0.05,
   walk_scan: 0.025,
 };
 
