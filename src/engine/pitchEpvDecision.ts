@@ -344,7 +344,9 @@ export function resolveRolePassLean(params: {
       if (bypassed >= 2) lean += bypassed * 0.003;
       break;
     case 'ball_playing_cb':
-      if (bypassed >= 2 && fwd > 0.1) lean += bypassed * 0.0035;
+      // v12.51 a line-breaking ball into midfield or a diagonal to the far side is what he is picked for
+      if (bypassed >= 1 && fwd > 0.08) lean += 0.004 + bypassed * 0.004;
+      if (flightType === 'long_switch' || (lateral > 0.3 && dist > 0.3)) lean += 0.006;
       break;
     case 'ball_winner_anchor':
       // win it, give it: one simple forward-facing ball to start the break
@@ -379,6 +381,10 @@ export function resolveRolePassLean(params: {
       break;
   }
   switch (receiverRole) {
+    case 'ball_playing_cb':
+      // recycle through him: the build-up looks for the centre-back who can play the next ball
+      if (fwd <= 0.02 && dist <= 0.26 && fromDepth < 0.6) lean += 0.004;
+      break;
     case 'line_breaker_st':
       if (fwd > 0.08 && (flightType === 'through_ball' || bypassed >= 1)) lean += 0.006;
       break;
@@ -477,6 +483,18 @@ export function resolveRoleShotLean(params: {
  * Full EPV of one pass option. True values (for tests and the replay of the decision) and the
  * passer's perceived ones (IQ calibration + 2-move lookahead, composure tunnel vision).
  */
+/** v12.51 tactic style weights of a pass option (perceived and true value alike). */
+const EPV_STYLE_WIDE = 0.016;
+const EPV_STYLE_CROSS = 0.045;
+const EPV_STYLE_DIRECT = 0.12;
+const EPV_STYLE_LONG_DIST = 0.28;
+const EPV_STYLE_LONG_BALL = 0.012;
+const EPV_STYLE_SHORT = 0.018;
+// v12.51 the turnover push is steeper by tactic: a counter side (urgency 0.94) looks forward at once,
+// a possession side (0.28) secures it first (v12.50 0.006 + u*0.012 kept them within 0.01 of each other)
+const EPV_MOMENTUM_BASE = 0.004;
+const EPV_MOMENTUM_URGENCY = 0.02;
+
 export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
   const { carrier, receiver, isHome, destX, destY, flightType, defenders, teammates } = params;
   const dist = Math.hypot(destX - carrier.x, destY - carrier.y);
@@ -527,17 +545,24 @@ export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
   // v12.42 how hard a side goes forward on the turnover is its tactic (counter 0.94 ... possession 0.28)
   const momentum =
     params.transition && (destX - carrier.x) * dir > 0.05
-      ? (0.006 + params.atkDoctrine.counterSprintUrgency * 0.012) * (1 + bypassed * 0.33)
+      ? (EPV_MOMENTUM_BASE +
+          params.atkDoctrine.counterSprintUrgency * params.atkDoctrine.counterSprintUrgency * EPV_MOMENTUM_URGENCY) *
+        (1 + bypassed * 0.33)
       : 0;
   // Tactic weights act through what a side values next (not pattern bonuses)
   const d = params.atkDoctrine;
   const wide = Math.abs(destY - 0.5) > 0.28;
   const fwdGain = Math.max(0, (destX - carrier.x) * dir);
+  // v12.51 the tactic is now visible in the ball: wing play goes wide and crosses, a direct side plays
+  // it long and forward early, a patient side keeps it on the deck in short passes (v12.50 weights
+  // were too small next to the threat map: every tactic played ~16 passes, 10-17% long, ~1 cross)
   const styleValue =
-    (wide ? (d.flankBias - 0.5) * 0.008 : (d.centralBias - 0.5) * 0.008) +
+    (wide ? (d.flankBias - 0.5) * EPV_STYLE_WIDE : (d.centralBias - 0.5) * 0.008) +
+    (flightType === 'cross' ? Math.max(0, d.flankBias - 0.5) * EPV_STYLE_CROSS : 0) +
     // direct sides value territory, patient sides value the short combination that keeps it
-    fwdGain * Math.max(0, d.passLengthBias) * 0.09 +
-    (dist <= EPV_SHORT_SAFE_DIST ? Math.max(0, -d.passLengthBias) * 0.008 : 0);
+    fwdGain * Math.max(0, d.passLengthBias) * EPV_STYLE_DIRECT +
+    (dist > EPV_STYLE_LONG_DIST && fwdGain > 0.12 ? Math.max(0, d.passLengthBias) * EPV_STYLE_LONG_BALL : 0) +
+    (dist <= EPV_SHORT_SAFE_DIST ? Math.max(0, -d.passLengthBias) * EPV_STYLE_SHORT : 0);
   // Weak side: leaving an overloaded ball side for a sparse far side (they cannot shift in time)
   let defsNearBall = 0;
   let defsNearDest = 0;

@@ -86,6 +86,7 @@ import {
   resolveTeamBlockEnvelope,
   resolveTransitionWindowSec,
   sampleExpectedThreat,
+  resolveCirculationTempo,
 } from './pitchTacticalParams';
 import {
   countBypassedDefenders,
@@ -458,7 +459,7 @@ export function computeCarrierDecisionDelay(
   const holdMult = receiver?.profile.carrierHoldMult ?? 1.0;
   const rawDelay =
     ((0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
-      doc.tempo) *
+      resolveCirculationTempo(doc)) *
     holdMult;
   state.carrierHoldTimer = 0;
   state.carrierDecisionDelay = clamp(
@@ -648,6 +649,7 @@ export function tryClearDanger(state: PitchSimState): boolean {
   for (let i = 0; i < teammates.length; i += 1) {
     if (i === carrierIdx) continue;
     const mate = teammates[i];
+    if (mate.sentOff) continue;
     const dist = Math.hypot(mate.x - carrier.x, mate.y - carrier.y);
     if (dist < 0.06 || dist > 0.42) continue;
     const forward = (mate.x - carrier.x) * dir;
@@ -2132,6 +2134,7 @@ export function executeCarrierUtilityDecision(
     }
 
     const mate = teammates[i];
+    if (mate.sentOff) continue;
     const dist = Math.hypot(mate.x - carrier.x, mate.y - carrier.y);
     if (dist < 0.052) continue;
     // Out of sight even for a lofted ball: not an option at all (cheap early cut)
@@ -2164,10 +2167,12 @@ export function executeCarrierUtilityDecision(
     const isSwitch = lateralDelta > 0.34 && dist > 0.30 && forwardDelta >= -0.10;
     const wideCrossSpecialist =
       prof.crossBias > 0.40 || (atkDoctrine.flankBias >= 0.62 && prof.attrs.cro >= 78);
+    // v12.51 a cross is a ball into the box area: a specialist may whip it early from ~40 m, but to a man
+    // within ~29 m of goal (v12.50 let him "cross" to a team-mate 35 m out, nobody else in the box)
     const isBoxCross =
-      carrierDepth >= (wideCrossSpecialist ? 0.58 : 0.68) &&
+      carrierDepth >= (wideCrossSpecialist ? 0.6 : 0.68) &&
       Math.abs(carrier.y - 0.5) > (wideCrossSpecialist ? 0.18 : 0.26) &&
-      mateDepth >= (wideCrossSpecialist ? 0.66 : 0.78) &&
+      mateDepth >= (wideCrossSpecialist ? BOX_CROSS_SPECIALIST_MIN_TARGET_DEPTH : 0.78) &&
       Math.abs(mate.y - 0.5) < 0.26;
     const isCutback =
       inBoxZone &&
@@ -3481,7 +3486,11 @@ export function updateTeamAgentsTactical(params: {
           agents[i].profile.pressEagerness * 0.45 +
           doctrine.attackUrgency * 0.35 +
           (myGegenpressActive ? 0.32 : pressTriggered ? 0.25 : 0) -
-          (agents[i].profile.subPosition === 'CB' ? 0.35 : 0);
+          (agents[i].profile.subPosition === 'CB' ? 0.35 : 0) +
+          // v12.51 the ball-winning anchor is the one who steps out to a carrier in the middle
+          (agents[i].profile.assignedRole === 'ball_winner_anchor' && Math.abs(state.ball.y - 0.5) < ANCHOR_ENGAGE_MAX_OFF_CENTRE
+            ? ANCHOR_PRESS_SCORE_BONUS
+            : 0);
         pressScores.push({ idx: i, score });
       }
     }
@@ -3751,6 +3760,10 @@ export function updateTeamAgentsTactical(params: {
     }
   }
 
+  // v12.51 our cross is in the air: the men up there attack the near post, the far post and the spot
+  // (and one holds the edge for the cut-back / second ball) instead of drifting back into shape
+  const crossAttackSpots = resolveCrossAttackSpots(state, agents, isHome);
+
   // v12.39 all 11 formation anchors first, then the team block envelope and its line invariants
   const rawAnchors: SimVec2[] = [];
   for (let i = 0; i < 11; i += 1) {
@@ -3943,6 +3956,28 @@ export function updateTeamAgentsTactical(params: {
     // v12.32: the restart taker and his offered options are moved by the restart routine
     // (v12.39: also on the tick it is released - they were already stepped by it this tick)
     if (isRestartActor(state, isHome, i) || wasSteeredByRestartThisTick(state, isHome, i)) {
+      continue;
+    }
+
+    // v12.51 sent off: he walks to the nearest touchline and off the pitch
+    if (agent.sentOff) {
+      agent.roleAction = 'support';
+      agent.offBallIntent = 'hold_shape';
+      applyAgentSteering({
+        agent,
+        targetX: clamp(agent.x, 0.1, 0.9),
+        targetY: agent.y < 0.5 ? -SENT_OFF_PARK_BEYOND_LINE : 1 + SENT_OFF_PARK_BEYOND_LINE,
+        sprintDemand: 0,
+        teammates: agents,
+        opponents: oppAgents,
+        doctrine,
+        dt: effDt,
+        skipSeparation: true,
+        speedBoost: SENT_OFF_WALK_PACE,
+        allowOutsideLines: true,
+      });
+      // he plays no ball on his way off
+      agent.touchCooldown = Math.max(agent.touchCooldown, 1);
       continue;
     }
 
@@ -4458,7 +4493,7 @@ export function updateTeamAgentsTactical(params: {
           myGegenpressActive ||
             state.pressTriggerTimer > 0 ||
             oppCarrier?.carrierPhase === 'engage_1v1' ||
-            (agent.profile.assignedRole === 'ball_winner_anchor' && state.carrierHoldTimer > 0.60) ||
+            (agent.profile.assignedRole === 'ball_winner_anchor' && state.carrierHoldTimer > ANCHOR_TACKLE_HOLD_SEC) ||
             // v12.46 zonal block: the trigger bite goes in
             i === biteIdx ||
             // v12.48 the man due a booking goes in (no goal-side jockey at 6 m)
@@ -4709,11 +4744,23 @@ export function updateTeamAgentsTactical(params: {
           agent.profile.assignedRole === 'mezzala' ||
           agent.profile.playstyles.includes('poacher') ||
           agent.profile.assignedRole === 'target_man' ||
-          (agent.profile.assignedRole === 'inside_forward' && !sameFlankAsCarrier))
+          (agent.profile.assignedRole === 'inside_forward' && !sameFlankAsCarrier) ||
+          // v12.51 on a wide ball the centre-forward always attacks the box, and so does the far-side
+          // wide forward (a wing-play side sends a central midfielder in too)
+          agent.profile.subPosition === 'ST' ||
+          ((agent.profile.subPosition === 'LW' || agent.profile.subPosition === 'RW') && !sameFlankAsCarrier) ||
+          (doctrine.flankBias >= 0.62 && agent.profile.subPosition === 'CM' && agent.profile.boxCrashBias > 0.4))
       ) {
-        // 4) Late Box Crash into penalty spot / far post corridor
-        targetX = atkX(isHome, 0.855);
-        targetY = sameFlankAsCarrier ? 0.50 : clamp(lerp(anchor.y, 0.50, 0.55), 0.36, 0.64);
+        // 4) Late Box Crash: the centre-forward to the near post / penalty spot, the far-side man to the
+        // far post, the rest to the spot corridor (v12.51 deeper into the box than the 0.855 edge)
+        const ballSide = state.ball.y < 0.5 ? -1 : 1;
+        const isCf = agent.profile.subPosition === 'ST';
+        targetX = atkX(isHome, isCf ? BOX_CRASH_CF_DEPTH : BOX_CRASH_DEPTH);
+        targetY = isCf
+          ? 0.5 + ballSide * 0.05
+          : sameFlankAsCarrier
+            ? 0.50
+            : clamp(0.5 - ballSide * 0.1, 0.36, 0.64);
         sprintDemand = 0.94;
         intent = 'late_box_crash';
       } else if (
@@ -4797,6 +4844,17 @@ export function updateTeamAgentsTactical(params: {
         targetX = agent.supportSpotX;
         targetY = agent.supportSpotY;
         intent = 'support_spot';
+        // v12.51 a back-four man supports from his line once the ball is out of the own third, never
+        // from the edge of his own box (v12.50 support spots took the CBs to 7-25 m with the ball at
+        // 45-65 m, so the line was deeper on the ball than off it)
+        const backSub = agent.profile.subPosition;
+        if ((backSub === 'CB' || backSub === 'LB' || backSub === 'RB') && ballDepth >= BACKLINE_SUPPORT_MIN_BALL_DEPTH) {
+          const floor = Math.min(
+            getAttackDepth(isHome, anchor.x) - BACKLINE_SUPPORT_BELOW_ANCHOR,
+            ballDepth - BACKLINE_SUPPORT_MIN_BEHIND_BALL,
+          );
+          if (getAttackDepth(isHome, targetX) < floor) targetX = atkX(isHome, floor);
+        }
 
         // v12.39 pass and move: the man who just passed attacks the next pocket of space ahead of him
         if ((agent.postPassMoveTimer ?? 0) > 0) {
@@ -4926,7 +4984,13 @@ export function updateTeamAgentsTactical(params: {
         agent.profile.assignedRole === 'regista' ||
         agent.profile.assignedRole === 'ball_winner_anchor' ||
         agent.profile.subPosition === 'CDM';
-      if (i === lavolpianaSlot) {
+      const crossSpot = crossAttackSpots?.get(i);
+      if (crossSpot) {
+        targetX = crossSpot.x;
+        targetY = crossSpot.y;
+        sprintDemand = CROSS_ATTACK_SPRINT;
+        intent = 'late_box_crash';
+      } else if (i === lavolpianaSlot) {
         targetX = clamp(teamCbLineX - dir * 0.015, 0.15, 0.85);
         targetY = 0.5;
         intent = 'lavolpiana_drop';
@@ -5191,7 +5255,7 @@ export function updateTeamAgentsTactical(params: {
     // v12.42.1 timed runs: a runner on the line reads the carrier and goes a beat before the ball is played
     // - by his IQ, role and team style a touch late (onside, at speed) or too early (beyond the line when
     // it is played: flagged if the passer cannot see it and plays him in).
-    if (hasBall && i !== 0 && (!carrier || i !== carrier.slotIndex)) {
+    if (hasBall && i !== 0 && (!carrier || i !== carrier.slotIndex) && !crossAttackSpots?.has(i)) {
       // a runner - or a forward held at the line who wants to be beyond it - can time a run off it
       const sub = agent.profile.subPosition;
       const shoulderHoldX = resolveOnsideHoldX(offsideLineNowX, isHome, offsideHoldMarginOf(agent));
@@ -5206,7 +5270,10 @@ export function updateTeamAgentsTactical(params: {
         const pull = getAttackDepth(isHome, shoulderHoldX) - getAttackDepth(isHome, targetX);
         if (pull > 0 && pull < LINE_PIN_MAX_PULL) {
           // he drifts toward it as hard as he pins it; from half a pin on he is the one riding it
-          targetX = lerp(targetX, shoulderHoldX, pinW);
+          // v12.51 a centre-forward who pins it stands ON the last defender's shoulder (v12.50 left him
+          // 8-12 m short of it, so the box was empty when the ball got wide)
+          const centreForward = sub === 'ST' || agent.profile.assignedRole === 'line_breaker_st';
+          targetX = lerp(targetX, shoulderHoldX, centreForward && pinW >= 0.5 ? Math.min(1, pinW + LINE_PIN_ST_EXTRA) : pinW);
           pinned = pinW >= 0.5;
           // well short of it: he gets up there briskly
           if (pinned && getAttackDepth(isHome, shoulderHoldX) - getAttackDepth(isHome, agent.x) > LINE_PIN_HURRY_GAP) {
@@ -5456,8 +5523,96 @@ const TRAP_ON_RELEASE_STEP_PER_LINE = 0.15;
 
 /** v12.42.1 a striker pins the line once the ball is this deep (attacking half). */
 const LINE_PIN_MIN_BALL_DEPTH = 0.42;
+/** v12.51 back-four support spots: from this ball depth on, no deeper than the block anchor less this, */
+const BACKLINE_SUPPORT_MIN_BALL_DEPTH = 0.3;
+const BACKLINE_SUPPORT_BELOW_ANCHOR = 0.05;
+/** ... and never required closer than this behind the ball. */
+const BACKLINE_SUPPORT_MIN_BEHIND_BALL = 0.1;
+/** v12.51 ball-winning anchor: presses a central carrier first and goes in once he has held it this long. */
+const ANCHOR_ENGAGE_MAX_OFF_CENTRE = 0.3;
+const ANCHOR_PRESS_SCORE_BONUS = 0.4;
+const ANCHOR_TACKLE_HOLD_SEC = 0.3;
+/** v12.51 late box crash depths: the centre-forward attacks the near post / spot, the rest the spot corridor. */
+/** v12.51 a sent-off man walks (about a third of his pace) to just beyond the touchline. */
+const SENT_OFF_WALK_PACE = 0.32;
+const SENT_OFF_PARK_BEYOND_LINE = 0.03;
+/** v12.51 the shallowest target of a specialist's early cross (~29 m from goal). */
+const BOX_CROSS_SPECIALIST_MIN_TARGET_DEPTH = 0.72;
+const BOX_CRASH_CF_DEPTH = 0.9;
+const BOX_CRASH_DEPTH = 0.88;
+/**
+ * v12.51 attacking a cross in flight (attack depth, offset from the centre toward the crossing side):
+ * near post, far post, penalty spot, then the edge of the box for the cut-back / second ball.
+ */
+const CROSS_ATTACK_SPOTS: readonly { depth: number; side: number }[] = [
+  { depth: 0.95, side: 0.06 },
+  { depth: 0.945, side: -0.09 },
+  { depth: 0.9, side: -0.01 },
+  { depth: 0.83, side: 0.05 },
+];
+/** ... by men no deeper than this (from about 42 m out), */
+const CROSS_ATTACK_MIN_DEPTH = 0.6;
+/** ... no further than this (~25 m) from the spot, */
+const CROSS_ATTACK_MAX_REACH = 0.24;
+/** ... and never onto the spot the ball is aimed at (the receiver is going there). */
+const CROSS_ATTACK_DEST_CLEAR = 0.06;
+const CROSS_ATTACK_SPRINT = 0.96;
+const CROSS_ATTACK_SUBS: ReadonlySet<string> = new Set(['ST', 'LW', 'RW', 'CAM', 'CM', 'LM', 'RM']);
+
+/** Spots for the men attacking our open-play cross while it is in the air (null: no such cross). */
+function resolveCrossAttackSpots(
+  state: PitchSimState,
+  agents: readonly PlayerAgentState[],
+  isHome: boolean,
+): Map<number, SimVec2> | null {
+  const b = state.ball;
+  if (
+    state.director ||
+    state.restart ||
+    b.ownerIdx !== null ||
+    b.flightType !== 'cross' ||
+    b.setPieceDelivery ||
+    b.lastTouchTeamIsHome !== isHome ||
+    b.flightProgress >= 1
+  ) {
+    return null;
+  }
+  const side = b.originY < 0.5 ? -1 : 1;
+  const taken = new Set<number>();
+  if (b.passTargetTeamIsHome === isHome && b.passTargetIdx !== null) taken.add(b.passTargetIdx);
+  taken.add(b.lastTouchIdx);
+  const spots = new Map<number, SimVec2>();
+  for (const s of CROSS_ATTACK_SPOTS) {
+    const sx = atkX(isHome, s.depth);
+    const sy = 0.5 + side * s.side;
+    if (Math.hypot(sx - b.destX, sy - b.destY) < CROSS_ATTACK_DEST_CLEAR) continue;
+    const edge = s.depth < 0.88;
+    let best = -1;
+    let bestD = CROSS_ATTACK_MAX_REACH;
+    for (let k = 1; k < agents.length; k += 1) {
+      if (taken.has(k)) continue;
+      const a = agents[k];
+      if (!CROSS_ATTACK_SUBS.has(a.profile.subPosition)) continue;
+      // the edge is a midfielder's job; the posts and the spot belong to whoever is up there
+      if (edge && a.profile.subPosition !== 'CM' && a.profile.subPosition !== 'CAM') continue;
+      if (getAttackDepth(isHome, a.x) < CROSS_ATTACK_MIN_DEPTH) continue;
+      const d = Math.hypot(sx - a.x, sy - a.y);
+      if (d < bestD) {
+        bestD = d;
+        best = k;
+      }
+    }
+    if (best >= 0) {
+      taken.add(best);
+      spots.set(best, { x: sx, y: sy });
+    }
+  }
+  return spots.size > 0 ? spots : null;
+}
 /** v12.42.1 he is not dragged further than this (~30 m) from his spot to pin it. */
-const LINE_PIN_MAX_PULL = 0.28;
+const LINE_PIN_MAX_PULL = 0.34;
+/** v12.51 a pinning centre-forward rides the line fully (pin weight + this, capped at 1). */
+const LINE_PIN_ST_EXTRA = 0.35;
 /** v12.42.1 further than this (~4 m) short of the line he gets up there briskly. */
 const LINE_PIN_HURRY_GAP = 0.04;
 const LINE_PIN_HURRY_SPRINT = 0.85;

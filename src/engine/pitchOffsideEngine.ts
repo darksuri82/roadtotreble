@@ -154,7 +154,7 @@ function xOfDepth(attackIsHome: boolean, depth: number): number {
  * greatest depth toward the attacked goal line.
  */
 export function resolveSecondLastDefender(
-  defenders: ReadonlyArray<Pick<PlayerAgentState, 'x' | 'y'> & { slotIndex?: number }>,
+  defenders: ReadonlyArray<Pick<PlayerAgentState, 'x' | 'y'> & { slotIndex?: number; sentOff?: boolean }>,
   attackIsHome: boolean,
 ): { idx: number; x: number; y: number } {
   let firstIdx = -1;
@@ -162,6 +162,8 @@ export function resolveSecondLastDefender(
   let secondIdx = -1;
   let secondDepth = -Infinity;
   for (let i = 0; i < defenders.length; i += 1) {
+    // v12.51 a man walking off after a red card plays nobody onside
+    if (defenders[i].sentOff) continue;
     const d = depthOf(attackIsHome, defenders[i].x);
     if (d > firstDepth) {
       secondIdx = firstIdx;
@@ -185,7 +187,7 @@ export function resolveSecondLastDefender(
  * attacked goal line (home attacks +x).
  */
 export function computeOffsideLineX(
-  defenders: ReadonlyArray<Pick<PlayerAgentState, 'x' | 'y'>>,
+  defenders: ReadonlyArray<Pick<PlayerAgentState, 'x' | 'y'> & { sentOff?: boolean }>,
   ballX: number,
   attackIsHome: boolean,
 ): number {

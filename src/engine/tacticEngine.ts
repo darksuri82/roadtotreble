@@ -760,6 +760,8 @@ function estimateFirstHalfStarterRating(
     if (ev.type === 'goal' && ev.assistId === player.id) rating += 0.6;
     if (ev.type === 'save' && ev.scorerId === player.id) rating += 0.5;
     if (ev.type === 'yellow' && ev.scorerId === player.id) rating -= 0.35;
+    if (ev.type === 'red' && ev.scorerId === player.id) rating -= 1.2;
+    if (ev.type === 'goal' && ev.isOwnGoal && ev.ownGoalPlayerId === player.id) rating -= 0.6;
   }
 
   if (staminaPct < 62) rating -= 0.35;

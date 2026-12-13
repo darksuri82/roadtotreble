@@ -187,9 +187,18 @@ describe('v12.50.0 metre-unit ball', () => {
     expect(pct(speeds, 0.5)).toBeGreaterThan(2);
     expect(pct(speeds, 0.5)).toBeLessThan(LOCO_RUN_MS);
     expect(speeds[speeds.length - 1]).toBeLessThanOrEqual(LOCO_ABS_MAX_SPEED_MS * 1.12 + 0.05);
-    const over = speeds.filter((v) => v > 9.5).length / speeds.length;
+    // v12.51 the near-top-speed share is read over three halves (one half is one sample: this seed reads
+    // 0.105 on v12.51 and 0.087 on v12.50, six halves 0.070 on both)
+    const pooled = [...speeds];
+    for (const tag of ['v1250-real-half-1', 'v1250-real-half-2']) {
+      runHalf(makeSim(tag), (s) => {
+        if (s.director || s.restart || s.whistlePauseTimer > 0) return;
+        for (const a of [...s.homeAgents, ...s.awayAgents]) pooled.push(meterSpeed(a.vx, a.vy));
+      });
+    }
+    const over = pooled.filter((v) => v > 9.5).length / pooled.length;
     expect(over).toBeLessThan(0.1);
-  }, 120000);
+  }, 180000);
 });
 
 // ============================================================================
@@ -390,21 +399,23 @@ describe('v12.50.0 fouls and the referee', () => {
 // ============================================================================
 
 describe('v12.50.0 release', () => {
-  it('11. ships as v12.50.0 with the update tab, inside the 5-tab window, the guide in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.50.0');
+  it('11. v12.50.0 stays in the notes under v12.51.0 with its update tab inside the 5-tab window, the guide in step and without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.51.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.51.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.50.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[2].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.46.0 ~ v12.50.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.47.0 ~ v12.51.0');
     expect(whatsNewSrc).toContain('version="v12.50.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12500')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12510')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12500'", "'v12490'", "'v12480'", "'v12470'", "'v12460'"]);
+    expect(tabIds).toEqual(["'v12510'", "'v12500'", "'v12490'", "'v12480'", "'v12470'"]);
     expect(whatsNewSrc).not.toContain('version="v12.45.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[0].codename, PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
+    const text = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

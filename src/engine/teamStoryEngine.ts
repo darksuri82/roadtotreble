@@ -3030,7 +3030,7 @@ export function generateSoloSeasonTeamStory(
     const userGoalsEv = [
       ...m.events,
       ...(m.extraTime?.etEvents ?? []),
-    ].filter((e) => e.type === 'goal' && e.teamId === userClubId && e.scorerName);
+    ].filter((e) => e.type === 'goal' && e.teamId === userClubId && e.scorerName && !e.isOwnGoal);
     const lastEv = userGoalsEv[userGoalsEv.length - 1];
     if (lastEv && lastEv.minute >= 85) {
       if (!lateWinner || lastEv.minute > lateWinner.minute) {

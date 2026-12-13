@@ -457,8 +457,10 @@ describe('v12.44.0 shared tactical grammar', () => {
 
 describe('v12.44.0 first-time team play', () => {
   it('4. high IQ / chemistry sides string more first-time balls (chains of 2+) than low ones', () => {
-    const high = [runTrackedHalf('possession', 'high', 'h1'), runTrackedHalf('possession', 'high', 'h2')];
-    const low = [runTrackedHalf('possession', 'low', 'l1'), runTrackedHalf('possession', 'low', 'l2')];
+    // v12.51 four halves a side (was two): two read 4 vs 2 first-time balls on the edge of "more than twice";
+    // over twelve halves high 35 vs low 11 (v12.50 45 vs 10)
+    const high = ['h1', 'h2', 'h3', 'h4'].map((tag) => runTrackedHalf('possession', 'high', tag));
+    const low = ['l1', 'l2', 'l3', 'l4'].map((tag) => runTrackedHalf('possession', 'low', tag));
     const sum = (rs: HalfAgg[], k: 'firstTime' | 'oneTouch' | 'chains2') => rs.reduce((s, r) => s + r[k], 0);
     expect(sum(high, 'firstTime')).toBeGreaterThan(sum(low, 'firstTime') * 2);
     expect(sum(high, 'chains2')).toBeGreaterThanOrEqual(1);
@@ -470,7 +472,7 @@ describe('v12.44.0 first-time team play', () => {
     expect(c(1, 1)).toBeGreaterThan(c(0.2, 0.2) * 2.5);
     expect(c(1, 1, 0.7)).toBeGreaterThan(c(1, 1, 0.3));
     expect(FIRST_TIME_PRESCAN_PROGRESS).toBe(0.45);
-  }, 90_000);
+  }, 150_000);
 
   it('5. every first-time ball goes through the touch ledger with its offside picture frozen, to an onside man', () => {
     const halves = [
@@ -723,21 +725,21 @@ describe('v12.44.0 64x64 team-play and sprint sprites', () => {
 // ============================================================================
 
 describe('v12.44.0 release', () => {
-  it('12. v12.44.0 stays in the notes under v12.50.0 (its tab rolled off the 5-tab update window); no meta words / blur / zoom', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.50.0');
-    expect(PATCH_NOTES[6].version).toBe('v12.44.0');
-    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
+  it('12. v12.44.0 stays in the notes under v12.51.0 (its tab rolled off the 5-tab update window); no meta words / blur / zoom', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.51.0');
+    expect(PATCH_NOTES[7].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.46.0 ~ v12.50.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.47.0 ~ v12.51.0');
     for (const src of [pitchMatch2dSrc, liveMatchBroadcastSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/zoom:/);
     }
     const banned = /\bAI\b|봇|컴퓨터/;
-    expect(banned.test(PATCH_NOTES[6].summary)).toBe(false);
-    expect(banned.test(PATCH_NOTES[6].codename)).toBe(false);
-    for (const sec of PATCH_NOTES[6].sections) {
+    expect(banned.test(PATCH_NOTES[7].summary)).toBe(false);
+    expect(banned.test(PATCH_NOTES[7].codename)).toBe(false);
+    for (const sec of PATCH_NOTES[7].sections) {
       for (const line of [sec.category, ...sec.items]) expect(banned.test(line), line).toBe(false);
     }
     const comboCallouts = comboSrc.slice(comboSrc.indexOf('const CALLOUT_LABEL'), comboSrc.indexOf('};', comboSrc.indexOf('const CALLOUT_LABEL')));

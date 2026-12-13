@@ -124,6 +124,7 @@ function etaOf(agent: PlayerAgentState, x: number, y: number, boost = 1): number
 function nearestOutfieldDist(agents: readonly PlayerAgentState[], x: number, y: number): number {
   let best = 9;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const d = Math.hypot(agents[i].x - x, agents[i].y - y);
     if (d < best) best = d;
   }
@@ -139,6 +140,7 @@ function keeperFirstTimeClear(ctx: GoalkeeperStepContext, gk: PlayerAgentState):
   let target = agents[1];
   let bestD = 9;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const d = Math.hypot(agents[i].x - toX, agents[i].y - toY);
     if (d < bestD) {
       bestD = d;
@@ -361,6 +363,7 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
     let through = carrierOwnDepth <= GK_ONE_V_ONE_MAX_DEPTH && Math.abs(carrier.y - 0.5) <= 0.3;
     if (through) {
       for (let i = 1; i < agents.length; i += 1) {
+        if (agents[i].sentOff) continue; // v12.51 walking off after a red card
         const a = agents[i];
         if (getAttackDepth(isHome, a.x) < carrierOwnDepth - 0.005 && Math.abs(a.y - carrier.y) <= 0.12) {
           through = false;
@@ -474,6 +477,7 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
         let mateEta = 99;
         let mateIdx = -1;
         for (let i = 1; i < agents.length; i += 1) {
+          if (agents[i].sentOff) continue; // v12.51 walking off after a red card
           const e = etaOf(agents[i], px, py);
           if (e < mateEta) {
             mateEta = e;
@@ -708,6 +712,7 @@ function pickDistributionTarget(
   let best: DistributionTarget | null = null;
   let bestScore = -999;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const a = agents[i];
     // the man he throws to is met a stride ahead of his run (forward) / where he stands (short)
     const toX = clamp(a.x + (forward ? dir * 0.018 + a.vx * 0.3 : a.vx * 0.15), 0.04, 0.96);
@@ -764,6 +769,7 @@ function startKeeperDistribution(
   for (let i = 1; i < opps.length; i += 1) if (getAttackDepth(isHome, opps[i].x) < 0.5) oppsInOurHalf += 1;
   let hasTargetMan = false;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     if (isLongBallTargetMan(agents[i]) || agents[i].profile.attrs.aer >= STRONG_TARGET_MAN_AER) hasTargetMan = true;
   }
   const decision = chooseKeeperDistributionMode({
@@ -839,6 +845,7 @@ function puntKeeperBall(state: PitchSimState, gk: PlayerAgentState, isHome: bool
   let idx = -1;
   let score = -999;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const a = agents[i];
     const s =
       getAttackDepth(isHome, a.x) * 60 +

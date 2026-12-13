@@ -1922,6 +1922,27 @@ function lerpN(a: number, b: number, t: number): number {
  * 0.14-0.19, the midfield 0.10-0.14 ahead of it (Zone 14, 0.25-0.32). In possession the backline
  * climbs to 0.36-0.46 with the ball in the attacking half (no defensive-line shackle).
  */
+/**
+ * v12.51 how fast a receiver moves the ball on. `tempo` is the side's verticality (a counter side
+ * plays forward fast); a possession side is patient going forward yet circulates the ball quickly,
+ * one or two touches (v12.50 used tempo alone, so possession held it longest and passed least).
+ */
+export function resolveCirculationTempo(doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'tempo'>): number {
+  return doctrine.tempo * (doctrine.tactic === 'possession' ? POSSESSION_CIRCULATION_MULT : 1);
+}
+export const POSSESSION_CIRCULATION_MULT = 1.3;
+
+/** v12.51 a deep block's backline with the ball at its own byline (~9.5 m from goal). */
+export const LOW_BLOCK_BYLINE_BACK = 0.09;
+/** v12.51 in possession the backline is lifted onto the envelope from this ball depth (the own third's edge). */
+export const IN_POSSESSION_LINE_LIFT_MIN_BALL_DEPTH = 0.3;
+/** v12.51 ... and no back-four man stays more than this below the envelope's back depth. */
+export const IN_POSSESSION_BACK_FLOOR_SLACK = 0.07;
+/** v12.51 in possession the backline never trails its own ball by more than this (~40 m). */
+export const IN_POSSESSION_MAX_LINE_TRAIL = 0.38;
+/** v12.51 in possession the pivot stays at least this far ahead of the lifted backline (~10.5 m). */
+export const IN_POSSESSION_MIN_PIVOT_GAP = 0.1;
+
 export function resolveTeamBlockEnvelope(params: {
   ballOwnDepth: number;
   inPossession: boolean;
@@ -1947,7 +1968,9 @@ export function resolveTeamBlockEnvelope(params: {
     const hiBack = band === 'high' ? lerpN(0.4, 0.46, s) : band === 'mid' ? lerpN(0.34, 0.41, s) : lerpN(0.28, 0.34, s);
     const hiPivot = band === 'high' ? lerpN(0.55, 0.64, s) : band === 'mid' ? lerpN(0.48, 0.56, s) : lerpN(0.41, 0.48, s);
     const hiFront = band === 'low' ? lerpN(0.54, 0.62, s) : hiPivot + (band === 'high' ? 0.15 : 0.13);
-    const loBack = lerpN(0.14, 0.19, clamp((b - 0.1) / 0.14, 0, 1));
+    // v12.51 a deep block defends its box: ~16 m out with the ball wide at the edge of the final third,
+    // ~10 m (inside the box) with it at the byline (v12.50 held 15-19 m, so nobody could attack a cross)
+    const loBack = lerpN(LOW_BLOCK_BYLINE_BACK, 0.17, clamp((b - 0.06) / 0.18, 0, 1));
     const loPivot = clamp(loBack + 0.12, 0.25, 0.32);
     const loFront = loPivot + 0.16;
     const t = smooth01(b, 0.24, 0.65);
@@ -1958,19 +1981,28 @@ export function resolveTeamBlockEnvelope(params: {
     spanMin = 0.26;
     spanMax = 0.38;
   } else {
-    const t = smooth01(b, 0.2, 0.62);
-    const hiBack = band === 'high' ? 0.44 : band === 'mid' ? 0.41 : 0.37;
+    // v12.51 the line pushes up behind its own ball much sooner: with the ball on the halfway line a
+    // mid block's backline is already ~40 m out (v12.50 sat ~30 m and was deeper on the ball than off
+    // it), and it never trails the ball by more than ~40 m (no 50 m hole between the lines)
+    const t = smooth01(b, 0.16, 0.52);
+    const hiBack = band === 'high' ? 0.47 : band === 'mid' ? 0.44 : 0.38;
     const deep = clamp((b - 0.62) / 0.25, 0, 1) * 0.03;
-    back = lerpN(0.18, hiBack, t) + deep * t;
-    pivot = back + lerpN(0.13, 0.17, t);
-    attackMid = pivot + lerpN(0.1, 0.13, t);
-    front = attackMid + lerpN(0.1, 0.09, t);
+    back = Math.max(lerpN(0.19, hiBack, t) + deep * t, Math.min(hiBack, b - IN_POSSESSION_MAX_LINE_TRAIL));
+    // only the backline climbs sooner: midfield and front keep the v12.50 shape, so the side gets
+    // shorter instead of carrying its forwards onto the opponents' last line, where nobody can run in
+    // behind (lifting the whole block cut through balls from ~1.6 to ~0.4 a half; this keeps ~0.75)
+    const ts = smooth01(b, 0.2, 0.62);
+    const shapeBack = lerpN(0.18, band === 'high' ? 0.44 : band === 'mid' ? 0.41 : 0.37, ts) + deep * ts;
+    pivot = Math.max(shapeBack + lerpN(0.13, 0.17, ts), back + IN_POSSESSION_MIN_PIVOT_GAP);
+    attackMid = pivot + lerpN(0.1, 0.13, ts);
+    front = attackMid + lerpN(0.1, 0.09, ts);
     spanMin = 0.32;
     spanMax = 0.44;
   }
   // Late chase pushes the whole block up, a late lead drops it a little
   const shift = urg * 0.05 - prot * 0.04 + (params.stepUp && !inPossession ? 0.04 : 0);
-  back = clamp(back + shift, 0.12, 0.5);
+  // a deep block may drop inside its box at the byline (v12.50 floored every line at 12.6 m)
+  back = clamp(back + shift, inPossession ? 0.12 : LOW_BLOCK_BYLINE_BACK, 0.5);
   pivot += shift;
   attackMid += shift;
   front += shift;
@@ -2074,9 +2106,12 @@ export function applyTeamBlockEnvelope(params: {
   // 1) Backline
   if (env.inPossession) {
     // In possession the backline climbs with the ball (no defensive-line shackle), never above it
-    if (env.ballOwnDepth >= 0.45) {
+    // v12.51 from the ball leaving the own third (was 0.45, and only 60% of the way), so the back four
+    // stand ~40 m out with the ball on the halfway line instead of at the edge of their own box
+    if (env.ballOwnDepth >= IN_POSSESSION_LINE_LIFT_MIN_BALL_DEPTH) {
       const cbs = cbIds.length > 0 ? cbIds : backIds;
-      if (meanDepth(cbs) < env.backDepth) shiftGroup(cbs, env.backDepth, k * 0.6);
+      if (meanDepth(cbs) < env.backDepth) shiftGroup(cbs, env.backDepth, k * 0.85);
+      for (const i of backIds) setMin(i, env.backDepth - IN_POSSESSION_BACK_FLOOR_SLACK);
     }
   } else {
     shiftGroup(backIds, env.backDepth, k * 0.75);

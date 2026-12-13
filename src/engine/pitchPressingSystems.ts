@@ -275,9 +275,10 @@ function refreshMarks(
     }
   }
   const markers: number[] = [];
-  for (let i = 1; i < agents.length; i += 1) if (i !== sweeper) markers.push(i);
+  // v12.51 nobody marks, or is marked by, a man walking off after a red card
+  for (let i = 1; i < agents.length; i += 1) if (i !== sweeper && !agents[i].sentOff) markers.push(i);
   const threats: number[] = [];
-  for (let j = 1; j < opps.length; j += 1) threats.push(j);
+  for (let j = 1; j < opps.length; j += 1) if (!opps[j].sentOff) threats.push(j);
   const cost: number[][] = markers.map((m) =>
     threats.map((t) => {
       const a = agents[m];

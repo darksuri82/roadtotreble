@@ -806,6 +806,8 @@ export interface PlayerAgentState {
   slotIndex: number;
   /** v12.50 seconds a fouled player stays down on the turf (he does not move meanwhile). */
   foulDownTimer?: number;
+  /** v12.51 shown a red card: he walks off and takes no further part in this half. */
+  sentOff?: boolean;
   isHome: boolean;
   x: number;
   y: number;

@@ -2733,6 +2733,8 @@ export function LiveMatchBroadcast({
                                 ? 'border-transparent bg-sky-500/10 text-sky-200'
                                 : ev.type === 'yellow'
                                   ? 'border-transparent bg-amber-500/10 text-amber-200'
+                                  : ev.type === 'red'
+                                    ? 'border-rose-500/40 bg-rose-500/15 text-rose-100 font-semibold'
                                   : ev.type === 'sub'
                                     ? 'border-sky-500/30 bg-sky-950/60 text-sky-200 font-semibold'
                                     : 'border-transparent bg-slate-400/4 text-slate-400'

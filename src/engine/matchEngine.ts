@@ -2032,7 +2032,8 @@ export function pickHighlightPattern(params: {
     high_press_counter: 12,
     u_buildup_switch: 13,
     rebound_finish: 11.5,
-    penalty_kick: allowPenalty ? 10.2 : 0,
+    // v12.51: about 9% of goals are penalties (top flights 8-10%; 10.2 gave ~5%)
+    penalty_kick: allowPenalty ? 19 : 0,
   };
 
   // Tactic weighting
@@ -2200,6 +2201,23 @@ function pickPkDirection(rng: () => number): 'left' | 'center' | 'right' {
   return 'center';
 }
 
+/** v12.51 deliveries into the box that can go in off a defender, and the share that do. */
+const OWN_GOAL_PATTERNS: ReadonlySet<HighlightPatternId> = new Set<HighlightPatternId>([
+  'wing_cross_header',
+  'cutback_finish',
+  'corner_kick',
+]);
+export const OWN_GOAL_SHARE_ON_DELIVERIES = 0.075;
+
+function ownGoalWeight(p: Player): number {
+  const sub = p.mainPositions?.[0];
+  if (p.position === 'GK') return 0.15;
+  if (sub === 'CB') return 1.7;
+  if (p.position === 'DF') return 1.0;
+  if (sub === 'CDM') return 0.45;
+  return p.position === 'MF' ? 0.2 : 0.08;
+}
+
 function generateHalfGoalEvents(params: {
   goals: number;
   half: 1 | 2;
@@ -2299,6 +2317,14 @@ function generateHalfGoalEvents(params: {
       rng,
     });
     const contestDefender = pickContestDefender(defendingRoster, rng);
+    // v12.51 a delivery into the box sometimes goes in off a defender (about 2-3% of all goals)
+    const ownGoalBy =
+      OWN_GOAL_PATTERNS.has(pattern) && defendingRoster && defendingRoster.length > 0 && rng() < OWN_GOAL_SHARE_ON_DELIVERIES
+        ? pickWeighted(
+            defendingRoster.slice(0, 11).map((p) => ({ item: p, weight: ownGoalWeight(p) })),
+            rng,
+          )
+        : undefined;
     const scorerAttrs = getPlayerAttributes(scorer);
     const dribbleBeatCount =
       attackRoute === 'solo_dribble'
@@ -2349,6 +2375,34 @@ function generateHalfGoalEvents(params: {
       isJoker,
     });
 
+    if (ownGoalBy) {
+      const ogName = formatPlayerRecordName(ownGoalBy);
+      const deliverer = formatPlayerRecordName(assister ?? scorer);
+      const delivery = pattern === 'corner_kick' ? '코너킥' : pattern === 'cutback_finish' ? '컷백' : '크로스';
+      events.push({
+        minute,
+        half,
+        type: 'goal',
+        teamId: club.id,
+        teamShortName: club.shortName,
+        teamColor: club.primaryColor,
+        isUserTeam: isUser,
+        scorerName: `${ogName} (자책골)`,
+        isOwnGoal: true,
+        ownGoalPlayerId: ownGoalBy.id,
+        ownGoalPlayerName: ogName,
+        xgDelta: Math.round((0.06 + rng() * 0.1) * 100) / 100,
+        highlightPattern: pattern,
+        highlightOutcome: 'goal',
+        attackRoute,
+        finishType: 'one_touch',
+        contestDefenderName: ownGoalBy.name,
+        shotAngle,
+        description: `${deliverer}의 ${delivery}이 ${ogName}의 몸에 맞고 그대로 골문 안으로! 자책골입니다.`,
+      });
+      continue;
+    }
+
     events.push({
       minute,
       half,
@@ -2385,6 +2439,247 @@ function generateHalfGoalEvents(params: {
   return events;
 }
 
+// ============================================================================
+// v12.51 discipline: bookings at a real rate (about 3.7 a match), second yellows and straight reds
+// ============================================================================
+
+/** Bookings per half for both sides together (top-flight 3.5-4 a match; more after the break). */
+export const DISCIPLINE_YELLOWS_PER_HALF: Record<1 | 2, number> = { 1: 1.5, 2: 2.2 };
+/** A booked man who is picked again is usually careful: this share of those picks is a second yellow. */
+export const DISCIPLINE_SECOND_YELLOW_SHARE = 0.18;
+/** Straight reds per half for both sides together (about 0.04 a match). */
+export const DISCIPLINE_STRAIGHT_RED_PER_HALF: Record<1 | 2, number> = { 1: 0.012, 2: 0.028 };
+/** A red never comes before this minute of the second half (the result engine does not play 10 v 11). */
+export const DISCIPLINE_RED_MIN_MINUTE = 55;
+
+const DISCIPLINE_TACTIC_FOUL_MULT: Record<TacticId, number> = {
+  gegenpressing: 1.22,
+  counter: 1.08,
+  balanced: 1,
+  wingplay: 0.96,
+  possession: 0.86,
+};
+
+function disciplineWeight(p: Player): number {
+  if (p.position === 'GK') return 0.06;
+  const sub = p.mainPositions?.[0];
+  let w =
+    sub === 'CDM'
+      ? 1.55
+      : sub === 'CB'
+        ? 1.3
+        : p.position === 'DF'
+          ? 1.12
+          : p.position === 'MF'
+            ? 1.05
+            : 0.55;
+  if (p.playstyles.includes('ball_winner')) w *= 1.4;
+  return w;
+}
+
+/** v12.51 the events that already happened this match (earlier half / kept live minutes). */
+export function collectMatchDiscipline(events: readonly MatchEvent[]): {
+  booked: Map<string, number>;
+  sentOff: Set<string>;
+} {
+  const booked = new Map<string, number>();
+  const sentOff = new Set<string>();
+  for (const ev of events) {
+    if (!ev.scorerId) continue;
+    if (ev.type === 'yellow') booked.set(ev.scorerId, ev.minute);
+    if (ev.type === 'red') sentOff.add(ev.scorerId);
+  }
+  return { booked, sentOff };
+}
+
+/**
+ * v12.51 a sent-off man takes no further part: a red that would come before his own later goal or
+ * assist moves to just after it (or is dropped when the half has no minute left). Only reds after
+ * `movableAfterMinute` move (live minutes already shown stay as they are).
+ */
+/** v12.51 events in which a named man is on the ball (goals, chances, saves, offside calls), not cards or subs. */
+function isPlayInvolvementEvent(ev: MatchEvent): boolean {
+  return ev.type !== 'yellow' && ev.type !== 'red' && ev.type !== 'sub';
+}
+
+export function reconcileRedCardsInPlace(events: MatchEvent[], movableAfterMinute = 0): void {
+  for (let i = events.length - 1; i >= 0; i -= 1) {
+    const red = events[i];
+    if (red.type !== 'red' || !red.scorerId || red.minute <= movableAfterMinute) continue;
+    let last = -1;
+    for (const ev of events) {
+      if (!isPlayInvolvementEvent(ev) || ev.half !== red.half) continue;
+      if (ev.scorerId === red.scorerId || ev.assistId === red.scorerId || ev.ownGoalPlayerId === red.scorerId) {
+        last = Math.max(last, ev.minute);
+      }
+    }
+    if (last < red.minute) continue;
+    const halfEnd = red.half === 1 ? 45 : 90;
+    if (last + 1 <= halfEnd) red.minute = last + 1;
+    else events.splice(i, 1);
+  }
+}
+
+/**
+ * v12.51 bookings for one half (or the rest of it): a Poisson count shared by fouling tendency
+ * (tactic, less of the ball, the mark-ace gambit), defensive midfielders and centre-backs first.
+ * A second booking of the same man is a red; a rare straight red too. Reds come only in the second
+ * half after `DISCIPLINE_RED_MIN_MINUTE` and after the man's last goal involvement, because the score
+ * is decided without a numerical disadvantage.
+ */
+export function generateHalfDisciplineEvents(params: {
+  half: 1 | 2;
+  homeClub: Club;
+  awayClub: Club;
+  homeRoster: Player[];
+  awayRoster: Player[];
+  homeTactic: TacticId;
+  awayTactic: TacticId;
+  isHomeUser: boolean;
+  isAwayUser: boolean;
+  minStart: number;
+  maxMinute: number;
+  homePossession?: number;
+  homeYellowCardRiskBonus?: number;
+  awayYellowCardRiskBonus?: number;
+  priorEvents?: readonly MatchEvent[];
+  sameHalfEvents?: readonly MatchEvent[];
+  rng: () => number;
+}): MatchEvent[] {
+  const {
+    half,
+    homeClub,
+    awayClub,
+    homeRoster,
+    awayRoster,
+    homeTactic,
+    awayTactic,
+    isHomeUser,
+    isAwayUser,
+    minStart,
+    maxMinute,
+    homePossession = 50,
+    homeYellowCardRiskBonus = 0,
+    awayYellowCardRiskBonus = 0,
+    priorEvents = [],
+    sameHalfEvents = [],
+    rng,
+  } = params;
+  const span = maxMinute - minStart + 1;
+  if (span < 3) return [];
+  const halfSpan = half === 1 ? 43 : 44;
+  const spanFrac = clamp(span / halfSpan, 0, 1);
+  const { booked, sentOff } = collectMatchDiscipline([...priorEvents, ...sameHalfEvents]);
+  const lastInvolvement = new Map<string, number>();
+  for (const ev of [...priorEvents, ...sameHalfEvents]) {
+    if (!isPlayInvolvementEvent(ev) || ev.half !== half) continue;
+    for (const id of [ev.scorerId, ev.assistId, ev.ownGoalPlayerId]) {
+      if (id) lastInvolvement.set(id, Math.max(lastInvolvement.get(id) ?? 0, ev.minute));
+    }
+  }
+
+  const possTilt = clamp((50 - homePossession) / 100, -0.2, 0.2);
+  const homeFoul =
+    DISCIPLINE_TACTIC_FOUL_MULT[homeTactic] * (1 + possTilt * 0.8) + homeYellowCardRiskBonus * 2;
+  const awayFoul =
+    DISCIPLINE_TACTIC_FOUL_MULT[awayTactic] * (1 - possTilt * 0.8) + awayYellowCardRiskBonus * 2;
+  const lambdaTotal =
+    DISCIPLINE_YELLOWS_PER_HALF[half] * spanFrac * ((homeFoul + awayFoul) / 2);
+  const count = samplePoisson(lambdaTotal, rng);
+  const events: MatchEvent[] = [];
+
+  const pickPlayer = (roster: Player[], exclude: Set<string>): Player | undefined => {
+    const pool = roster.slice(0, 11).filter((p) => !exclude.has(p.id));
+    const entries = pool.map((p) => ({ item: p, weight: disciplineWeight(p) }));
+    return entries.length > 0 ? pickWeighted(entries, rng) : undefined;
+  };
+  const push = (
+    type: 'yellow' | 'red',
+    isHome: boolean,
+    p: Player,
+    minute: number,
+    description: string,
+    isSecondYellow?: boolean,
+  ) => {
+    const club = isHome ? homeClub : awayClub;
+    events.push({
+      minute,
+      half,
+      type,
+      teamId: club.id,
+      teamShortName: club.shortName,
+      teamColor: club.primaryColor,
+      isUserTeam: isHome ? isHomeUser : isAwayUser,
+      scorerId: p.id,
+      scorerName: formatPlayerRecordName(p),
+      ...(isSecondYellow ? { isSecondYellow: true } : {}),
+      description,
+    });
+  };
+  const redWindow = (p: Player, after: number): [number, number] | null => {
+    if (half !== 2) return null;
+    const lo = Math.max(minStart, DISCIPLINE_RED_MIN_MINUTE, after + 1, (lastInvolvement.get(p.id) ?? 0) + 1);
+    return lo <= maxMinute ? [lo, maxMinute] : null;
+  };
+  const YELLOW_LINES = [
+    '거친 태클로 옐로카드를 받습니다.',
+    '역습을 끊는 반칙으로 경고를 받습니다.',
+    '뒤에서 걸어 넘어뜨려 옐로카드를 받습니다.',
+    '유니폼을 잡아당겨 경고를 받습니다.',
+    '판정에 항의하다 옐로카드를 받습니다.',
+  ];
+
+  for (let i = 0; i < count; i += 1) {
+    const isHome = rng() < homeFoul / Math.max(0.01, homeFoul + awayFoul);
+    const roster = isHome ? homeRoster : awayRoster;
+    const p = pickPlayer(roster, sentOff);
+    if (!p) continue;
+    const name = formatPlayerRecordName(p);
+    const firstMinute = booked.get(p.id);
+    if (firstMinute !== undefined) {
+      // Already on a yellow: most of the time he pulls out of it (a team-mate takes the booking)
+      const win = redWindow(p, firstMinute);
+      if (win && rng() < DISCIPLINE_SECOND_YELLOW_SHARE) {
+        const minute = win[0] + Math.floor(rng() * (win[1] - win[0] + 1));
+        push('red', isHome, p, minute, `${name}, 두 번째 경고로 퇴장당합니다.`, true);
+        sentOff.add(p.id);
+        continue;
+      }
+      const other = pickPlayer(roster, new Set([...sentOff, ...booked.keys()]));
+      if (!other) continue;
+      const minute = minStart + Math.floor(rng() * span);
+      push('yellow', isHome, other, minute, `${formatPlayerRecordName(other)}, ${YELLOW_LINES[Math.floor(rng() * YELLOW_LINES.length)]}`);
+      booked.set(other.id, minute);
+      continue;
+    }
+    const minute = minStart + Math.floor(rng() * span);
+    push('yellow', isHome, p, minute, `${name}, ${YELLOW_LINES[Math.floor(rng() * YELLOW_LINES.length)]}`);
+    booked.set(p.id, minute);
+  }
+
+  // A rare straight red (a last-man foul or a reckless lunge)
+  if (rng() < DISCIPLINE_STRAIGHT_RED_PER_HALF[half] * spanFrac * ((homeFoul + awayFoul) / 2)) {
+    const isHome = rng() < homeFoul / Math.max(0.01, homeFoul + awayFoul);
+    const p = pickPlayer(isHome ? homeRoster : awayRoster, sentOff);
+    // a man already booked (this half the booking may sit at any minute) is sent off after it
+    const win = p ? redWindow(p, booked.get(p.id) ?? 0) : null;
+    if (p && win) {
+      const minute = win[0] + Math.floor(rng() * (win[1] - win[0] + 1));
+      push(
+        'red',
+        isHome,
+        p,
+        minute,
+        rng() < 0.5
+          ? `${formatPlayerRecordName(p)}, 마지막 수비수 반칙으로 곧바로 퇴장당합니다.`
+          : `${formatPlayerRecordName(p)}, 위험한 태클로 곧바로 퇴장당합니다.`,
+      );
+      sentOff.add(p.id);
+    }
+  }
+  return events;
+}
+
 function generateHalfFlavorEvents(params: {
   half: 1 | 2;
   homeClub: Club;
@@ -2416,6 +2711,11 @@ function generateHalfFlavorEvents(params: {
   awaySetPieceTakers?: SetPieceTakersConfig | null;
   homeYellowCardRiskBonus?: number;
   awayYellowCardRiskBonus?: number;
+  /** v12.51 earlier events of this match (bookings carry over, sent-off men stay off). */
+  priorEvents?: readonly MatchEvent[];
+  /** v12.51 this half's goal events (a red never comes before the man's own goal / assist). */
+  sameHalfEvents?: readonly MatchEvent[];
+  homePossession?: number;
   rng: () => number;
 }): MatchEvent[] {
   const {
@@ -2449,6 +2749,9 @@ function generateHalfFlavorEvents(params: {
     awaySetPieceTakers,
     homeYellowCardRiskBonus = 0,
     awayYellowCardRiskBonus = 0,
+    priorEvents = [],
+    sameHalfEvents = [],
+    homePossession,
     rng,
   } = params;
   const span = Math.max(4, maxMinute - minStart);
@@ -2757,44 +3060,29 @@ function generateHalfFlavorEvents(params: {
     });
   }
 
-  // 3) Occasional yellow card (elevated risk when mark_ace gambit is active)
-  const totalYellowChance = Math.min(
-    0.85,
-    0.5 + homeYellowCardRiskBonus + awayYellowCardRiskBonus,
-  );
-  if (rng() < totalYellowChance && span >= 10) {
-    const homeShare =
-      (0.25 + homeYellowCardRiskBonus) /
-      Math.max(0.01, 0.5 + homeYellowCardRiskBonus + awayYellowCardRiskBonus);
-    const cardIsHome = rng() < homeShare;
-    const yClub = cardIsHome ? homeClub : awayClub;
-    const yRoster = cardIsHome ? homeRoster : awayRoster;
-    const defenders = yRoster.filter(
-      (p) => p.position === 'DF' || p.position === 'MF',
-    );
-    const booked =
-      defenders.length > 0
-        ? defenders[Math.floor(rng() * defenders.length)]
-        : yRoster[0];
-    if (booked) {
-      const bookedRecordName = formatPlayerRecordName(booked);
-      events.push({
-        minute: clamp(
-          minStart + Math.floor(rng() * span),
-          minStart,
-          maxMinute,
-        ),
+  // 3) v12.51 bookings at a real rate (second yellows / a rare straight red late in the second half)
+  if (span >= 3) {
+    events.push(
+      ...generateHalfDisciplineEvents({
         half,
-        type: 'yellow',
-        teamId: yClub.id,
-        teamShortName: yClub.shortName,
-        teamColor: yClub.primaryColor,
-        isUserTeam: cardIsHome ? isHomeUser : isAwayUser,
-        scorerId: booked.id,
-        scorerName: bookedRecordName,
-        description: `${bookedRecordName}, 거친 태클로 옐로카드를 받습니다.`,
-      });
-    }
+        homeClub,
+        awayClub,
+        homeRoster,
+        awayRoster,
+        homeTactic,
+        awayTactic,
+        isHomeUser,
+        isAwayUser,
+        minStart: half === 1 ? Math.max(3, minStart - 2) : Math.max(46, minStart - 2),
+        maxMinute: Math.min(half === 1 ? 45 : 90, maxMinute + 1),
+        homePossession,
+        homeYellowCardRiskBonus,
+        awayYellowCardRiskBonus,
+        priorEvents,
+        sameHalfEvents,
+        rng,
+      }),
+    );
   }
 
   return events;
@@ -2900,6 +3188,14 @@ function buildPlayerRatings(params: {
       const k = `${ev.teamId}:${ev.assistId}`;
       assistCounts.set(k, (assistCounts.get(k) ?? 0) + 1);
     }
+  }
+  // v12.51 a booking, a sending-off or an own goal costs the man some of his match rating
+  const disciplineMods = new Map<string, number>();
+  for (const ev of events) {
+    const id = ev.type === 'goal' ? ev.ownGoalPlayerId : ev.type === 'yellow' || ev.type === 'red' ? ev.scorerId : undefined;
+    if (!id) continue;
+    const d = ev.type === 'red' ? -1.1 : ev.type === 'yellow' ? -0.25 : -0.5;
+    disciplineMods.set(id, (disciplineMods.get(id) ?? 0) + d);
   }
 
   const scoreTeam = (
@@ -3062,11 +3358,12 @@ function buildPlayerRatings(params: {
                   : 0;
         const jokerEnergyBonus = isSub && goals + assists > 0 ? 0.25 : 0;
         const roleRatingMod = shareMods?.[p.id]?.ratingMod ?? 0;
+        const disciplineMod = disciplineMods.get(p.id) ?? 0;
         const noise = (rng() - 0.5) * 0.7;
         const rating =
           Math.round(
             clamp(
-              base + contrib + defBonus + jokerEnergyBonus + roleRatingMod + noise,
+              base + contrib + defBonus + jokerEnergyBonus + roleRatingMod + disciplineMod + noise,
               4.2,
               10.0,
             ) * 10,
@@ -3193,11 +3490,11 @@ export function simulateFirstHalf(params: {
   );
   const homeShotsOnTarget = Math.min(
     homeShots,
-    Math.max(homeGoals, Math.round(homeShots * (0.36 + rng() * 0.16))),
+    Math.max(homeGoals, Math.round(homeShots * (0.265 + rng() * 0.15))),
   );
   const awayShotsOnTarget = Math.min(
     awayShots,
-    Math.max(awayGoals, Math.round(awayShots * (0.36 + rng() * 0.16))),
+    Math.max(awayGoals, Math.round(awayShots * (0.265 + rng() * 0.15))),
   );
 
   const homeTraitForGoals = isHomeUser
@@ -3306,6 +3603,7 @@ export function simulateFirstHalf(params: {
       awaySetPieceTakers: resolved.awaySetPieceTakers,
       homeYellowCardRiskBonus: resolved.homeYellowCardRiskBonus,
       awayYellowCardRiskBonus: resolved.awayYellowCardRiskBonus,
+      homePossession: resolved.homePossession,
       rng,
     }),
     {
@@ -3630,11 +3928,11 @@ export function simulateSecondHalf(params: {
   );
   const h2Sot = Math.min(
     h2Shots,
-    Math.max(h2Goals, Math.round(h2Shots * (0.36 + rng() * 0.16))),
+    Math.max(h2Goals, Math.round(h2Shots * (0.265 + rng() * 0.15))),
   );
   const a2Sot = Math.min(
     a2Shots,
-    Math.max(a2Goals, Math.round(a2Shots * (0.36 + rng() * 0.16))),
+    Math.max(a2Goals, Math.round(a2Shots * (0.265 + rng() * 0.15))),
   );
 
   const totalHomeGoals = halftime.homeGoals + h2Goals;
@@ -3866,6 +4164,8 @@ export function simulateSecondHalf(params: {
       awaySetPieceTakers: resolved.awaySetPieceTakers,
       homeYellowCardRiskBonus: resolved.homeYellowCardRiskBonus,
       awayYellowCardRiskBonus: resolved.awayYellowCardRiskBonus,
+      homePossession: resolved.homePossession,
+      priorEvents: halftime.firstHalfEvents,
       rng,
     }),
     {
@@ -3877,6 +4177,7 @@ export function simulateSecondHalf(params: {
     },
   );
 
+  reconcileRedCardsInPlace(secondHalfEvents);
   secondHalfEvents.sort((a, b) => {
     if (a.minute !== b.minute) return a.minute - b.minute;
     if (a.type === 'sub') return -1;
@@ -4086,12 +4387,14 @@ export function resimulateRemainingSecondHalf(params: {
   const remHomeGoals = remainingMinutes > 0 ? samplePoisson(remHomeXg, rng) : 0;
   const remAwayGoals = remainingMinutes > 0 ? samplePoisson(remAwayXg, rng) : 0;
 
-  const homeEventRosterRem = isHomeUser
-    ? applyUserSynergyToRoster(homeRoster, userContext)
-    : homeRoster;
-  const awayEventRosterRem = isAwayUser
-    ? applyUserSynergyToRoster(awayRoster, userContext)
-    : awayRoster;
+  // v12.51 a man already sent off takes no part in the rest of the half
+  const { sentOff: sentOffSoFar } = collectMatchDiscipline(keptEvents);
+  const homeEventRosterRem = (
+    isHomeUser ? applyUserSynergyToRoster(homeRoster, userContext) : homeRoster
+  ).filter((p) => !sentOffSoFar.has(p.id));
+  const awayEventRosterRem = (
+    isAwayUser ? applyUserSynergyToRoster(awayRoster, userContext) : awayRoster
+  ).filter((p) => !sentOffSoFar.has(p.id));
 
   const remStart = Math.min(89, safeFrom + 1);
   const remEvents: MatchEvent[] =
@@ -4155,6 +4458,8 @@ export function resimulateRemainingSecondHalf(params: {
                 awayShareModifiers: resolved.awayShareModifiers,
                 homeSetPieceTakers: resolved.homeSetPieceTakers,
                 awaySetPieceTakers: resolved.awaySetPieceTakers,
+                homePossession: resolved.homePossession,
+                priorEvents: keptEvents,
                 rng,
               })
             : []),
@@ -4193,6 +4498,7 @@ export function resimulateRemainingSecondHalf(params: {
     },
   ];
 
+  reconcileRedCardsInPlace(allEvents, safeFrom);
   allEvents.sort((a, b) => {
     if (a.minute !== b.minute) return a.minute - b.minute;
     if (a.type === 'kickoff') return -1;
@@ -4253,11 +4559,11 @@ export function resimulateRemainingSecondHalf(params: {
     awayShots: resimAwayShots,
     homeShotsOnTarget: Math.min(
       resimHomeShots,
-      Math.max(totalHomeGoals, Math.round(totalHomeXg * 2.5 + 1)),
+      Math.max(totalHomeGoals, Math.round(totalHomeXg * 2.1 + 0.6)),
     ),
     awayShotsOnTarget: Math.min(
       resimAwayShots,
-      Math.max(totalAwayGoals, Math.round(totalAwayXg * 2.4 + 1)),
+      Math.max(totalAwayGoals, Math.round(totalAwayXg * 2.05 + 0.6)),
     ),
     halftimeAdjusted: true,
     halftimeHomeGoals: halftime.homeGoals,
@@ -4404,6 +4710,8 @@ export function resimulateRemainingFirstHalf(params: {
                 awayMarkedTargetMult: resolved.awayMarkedTargetMult,
                 homeSetPieceTakers: resolved.homeSetPieceTakers,
                 awaySetPieceTakers: resolved.awaySetPieceTakers,
+                homePossession: resolved.homePossession,
+                priorEvents: keptEvents,
                 rng,
               })
             : []),
@@ -4461,11 +4769,11 @@ export function resimulateRemainingFirstHalf(params: {
     awayShots: resimAwayShots,
     homeShotsOnTarget: Math.min(
       resimHomeShots,
-      Math.max(totalHomeGoals, Math.round(totalHomeXg * 2.5 + 0.5)),
+      Math.max(totalHomeGoals, Math.round(totalHomeXg * 2.1 + 0.3)),
     ),
     awayShotsOnTarget: Math.min(
       resimAwayShots,
-      Math.max(totalAwayGoals, Math.round(totalAwayXg * 2.4 + 0.5)),
+      Math.max(totalAwayGoals, Math.round(totalAwayXg * 2.05 + 0.3)),
     ),
     firstHalfEvents,
     touchlineDirectives: userContext.touchlineDirectives,
@@ -4550,12 +4858,14 @@ export function resimulateRemainingExtraTime(params: {
   const remHomeGoals = remainingMinutes > 0 ? samplePoisson(remHomeXg, rng) : 0;
   const remAwayGoals = remainingMinutes > 0 ? samplePoisson(remAwayXg, rng) : 0;
 
-  const homeEventRoster = isHomeUser
-    ? applyUserSynergyToRoster(homeRoster, userContext)
-    : homeRoster;
-  const awayEventRoster = isAwayUser
-    ? applyUserSynergyToRoster(awayRoster, userContext)
-    : awayRoster;
+  // v12.51 a man sent off in normal time takes no part in extra time
+  const { sentOff: etSentOff } = collectMatchDiscipline(currentResult.events);
+  const homeEventRoster = (
+    isHomeUser ? applyUserSynergyToRoster(homeRoster, userContext) : homeRoster
+  ).filter((p) => !etSentOff.has(p.id));
+  const awayEventRoster = (
+    isAwayUser ? applyUserSynergyToRoster(awayRoster, userContext) : awayRoster
+  ).filter((p) => !etSentOff.has(p.id));
 
   const remStart = Math.min(endMinute - 1, safeFrom + 1);
   const remEvents: MatchEvent[] =
@@ -4624,8 +4934,8 @@ export function resimulateRemainingExtraTime(params: {
       const pkRes = simulatePenaltyShootoutOnly({
         homeClub,
         awayClub,
-        homeRoster,
-        awayRoster,
+        homeRoster: homeRoster.filter((p) => !etSentOff.has(p.id)),
+        awayRoster: awayRoster.filter((p) => !etSentOff.has(p.id)),
         homePenaltyTakerId: resolved.homeSetPieceTakers?.penaltyPlayerId,
         awayPenaltyTakerId: resolved.awaySetPieceTakers?.penaltyPlayerId,
         rng,
@@ -4756,11 +5066,11 @@ export function simulateMatch(
   );
   const homeShotsOnTarget = Math.min(
     homeShots,
-    Math.max(homeGoals, Math.round(homeShots * (0.37 + rng() * 0.15))),
+    Math.max(homeGoals, Math.round(homeShots * (0.265 + rng() * 0.15))),
   );
   const awayShotsOnTarget = Math.min(
     awayShots,
-    Math.max(awayGoals, Math.round(awayShots * (0.37 + rng() * 0.15))),
+    Math.max(awayGoals, Math.round(awayShots * (0.265 + rng() * 0.15))),
   );
 
   const h1Home = Math.floor(homeGoals / 2);
@@ -4915,34 +5225,48 @@ export function simulateMatch(
         description: `🔄 자동 교체 (${rec.minute}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
       });
     }
-    // v12.15.0: Elevated foul/yellow-card risk when mark_ace pre-match gambit is active
-    const userYellowBonus = isHomeUser
-      ? resolved.homeYellowCardRiskBonus
-      : resolved.awayYellowCardRiskBonus;
-    if (userYellowBonus > 0 && rng() < 0.35 + userYellowBonus) {
-      const uDef = userContext.starters.filter(
-        (p) => p.position === 'DF' || p.position === 'MF',
-      );
-      const booked =
-        uDef.length > 0
-          ? uDef[Math.floor(rng() * uDef.length)]
-          : userContext.starters[0];
-      if (booked) {
-        const bookedName = formatPlayerRecordName(booked);
-        events.push({
-          minute: clamp(22 + Math.floor(rng() * 58), 15, 86),
-          half: 2,
-          type: 'yellow',
-          teamId: userContext.userClubId,
-          teamShortName: uClub.shortName,
-          teamColor: uClub.primaryColor,
-          isUserTeam: true,
-          scorerId: booked.id,
-          scorerName: bookedName,
-          description: `${bookedName}, 상대 에이스 밀착 마크 과정에서 옐로카드를 받습니다.`,
-        });
-      }
-    }
+    // v12.51 bookings at a real rate (the mark-ace gambit raises the user side's share)
+    const h1Goals = events.filter((e) => e.type === 'goal' && e.half === 1);
+    const h2GoalsEv = events.filter((e) => e.type === 'goal' && e.half === 2);
+    const discipline1 = generateHalfDisciplineEvents({
+      half: 1,
+      homeClub,
+      awayClub,
+      homeRoster: homeEventRoster1,
+      awayRoster: awayEventRoster1,
+      homeTactic: resolved.homeTactic,
+      awayTactic: resolved.awayTactic,
+      isHomeUser,
+      isAwayUser,
+      minStart: 3,
+      maxMinute: 45,
+      homePossession: resolved.homePossession,
+      homeYellowCardRiskBonus: resolved.homeYellowCardRiskBonus,
+      awayYellowCardRiskBonus: resolved.awayYellowCardRiskBonus,
+      sameHalfEvents: h1Goals,
+      rng,
+    });
+    const discipline2 = generateHalfDisciplineEvents({
+      half: 2,
+      homeClub,
+      awayClub,
+      homeRoster: homeEventRoster2,
+      awayRoster: awayEventRoster2,
+      homeTactic: resolved.homeTactic,
+      awayTactic: resolved.awayTactic,
+      isHomeUser,
+      isAwayUser,
+      minStart: 47,
+      maxMinute: 90,
+      homePossession: resolved.homePossession,
+      homeYellowCardRiskBonus: resolved.homeYellowCardRiskBonus,
+      awayYellowCardRiskBonus: resolved.awayYellowCardRiskBonus,
+      priorEvents: discipline1,
+      sameHalfEvents: h2GoalsEv,
+      rng,
+    });
+    events.push(...discipline1, ...discipline2);
+    reconcileRedCardsInPlace(events);
     events.push({
       minute: 90,
       half: 2,
@@ -5098,11 +5422,11 @@ export function simulateBackgroundClubMatch(
     awayShots: bgAwayShots,
     homeShotsOnTarget: Math.min(
       bgHomeShots,
-      Math.max(homeGoals, Math.round(lambdaHome * 2.5)),
+      Math.max(homeGoals, Math.round(lambdaHome * 2.1)),
     ),
     awayShotsOnTarget: Math.min(
       bgAwayShots,
-      Math.max(awayGoals, Math.round(lambdaAway * 2.4)),
+      Math.max(awayGoals, Math.round(lambdaAway * 2.05)),
     ),
     homeTactic: resolved.homeTactic,
     awayTactic: resolved.awayTactic,
@@ -5351,6 +5675,11 @@ export function simulateExtraTimeAndPenalties(params: {
     rng = Math.random,
   } = params;
 
+  // v12.51 a man sent off in normal time takes no part in extra time
+  const { sentOff: etSentOff } = collectMatchDiscipline(baseResult.events);
+  const etHomeRoster = homeRoster.filter((p) => !etSentOff.has(p.id));
+  const etAwayRoster = awayRoster.filter((p) => !etSentOff.has(p.id));
+
   const home90 = baseResult.homeGoals90 ?? baseResult.homeGoals;
   const away90 = baseResult.awayGoals90 ?? baseResult.awayGoals;
   const aggBeforeH = aggHomeBeforeMatch ?? 0;
@@ -5420,8 +5749,8 @@ export function simulateExtraTimeAndPenalties(params: {
       goals: homeEtGoals,
       half: 2,
       club: homeClub,
-      roster: homeRoster,
-      defendingRoster: awayRoster,
+      roster: etHomeRoster,
+      defendingRoster: etAwayRoster,
       tactic: resolved.homeTactic,
       managerTraitId: userContext?.managerTraitId,
       isUser: isHomeUser,
@@ -5436,8 +5765,8 @@ export function simulateExtraTimeAndPenalties(params: {
       goals: awayEtGoals,
       half: 2,
       club: awayClub,
-      roster: awayRoster,
-      defendingRoster: homeRoster,
+      roster: etAwayRoster,
+      defendingRoster: etHomeRoster,
       tactic: resolved.awayTactic,
       managerTraitId: userContext?.managerTraitId,
       isUser: isAwayUser,
@@ -5493,8 +5822,8 @@ export function simulateExtraTimeAndPenalties(params: {
     penalties = simulatePenaltyShootoutOnly({
       homeClub,
       awayClub,
-      homeRoster,
-      awayRoster,
+      homeRoster: etHomeRoster,
+      awayRoster: etAwayRoster,
       homePenaltyTakerId: resolved.homeSetPieceTakers?.penaltyPlayerId,
       awayPenaltyTakerId: resolved.awaySetPieceTakers?.penaltyPlayerId,
       rng,
@@ -5604,9 +5933,9 @@ export function simulateExtraTimeAndPenalties(params: {
     homeShots: baseResult.homeShots + Math.max(homeEtGoals, Math.round(homeEtXg * 6)),
     awayShots: baseResult.awayShots + Math.max(awayEtGoals, Math.round(awayEtXg * 6)),
     homeShotsOnTarget:
-      baseResult.homeShotsOnTarget + Math.max(homeEtGoals, Math.round(homeEtXg * 2.4)),
+      baseResult.homeShotsOnTarget + Math.max(homeEtGoals, Math.round(homeEtXg * 2.05)),
     awayShotsOnTarget:
-      baseResult.awayShotsOnTarget + Math.max(awayEtGoals, Math.round(awayEtXg * 2.4)),
+      baseResult.awayShotsOnTarget + Math.max(awayEtGoals, Math.round(awayEtXg * 2.05)),
     extraTime,
     events: [...baseResult.events.filter((e) => e.type !== 'fulltime'), ...etEvents],
     playerRatings: updatedRatings,
@@ -5644,6 +5973,11 @@ export function simulateExtraTimeFirstHalf(params: {
     opponentExtraTimeSubIds = [],
     rng = Math.random,
   } = params;
+
+  // v12.51 a man sent off in normal time takes no part in extra time
+  const { sentOff: etSentOff } = collectMatchDiscipline(baseResult.events);
+  const etHomeRoster = homeRoster.filter((p) => !etSentOff.has(p.id));
+  const etAwayRoster = awayRoster.filter((p) => !etSentOff.has(p.id));
 
   const home90 = baseResult.homeGoals90 ?? baseResult.homeGoals;
   const away90 = baseResult.awayGoals90 ?? baseResult.awayGoals;
@@ -5717,8 +6051,8 @@ export function simulateExtraTimeFirstHalf(params: {
       goals: homeEt1Goals,
       half: 2,
       club: homeClub,
-      roster: homeRoster,
-      defendingRoster: awayRoster,
+      roster: etHomeRoster,
+      defendingRoster: etAwayRoster,
       tactic: resolved.homeTactic,
       managerTraitId: userContext?.managerTraitId,
       isUser: isHomeUser,
@@ -5733,8 +6067,8 @@ export function simulateExtraTimeFirstHalf(params: {
       goals: awayEt1Goals,
       half: 2,
       club: awayClub,
-      roster: awayRoster,
-      defendingRoster: homeRoster,
+      roster: etAwayRoster,
+      defendingRoster: etHomeRoster,
       tactic: resolved.awayTactic,
       managerTraitId: userContext?.managerTraitId,
       isUser: isAwayUser,
@@ -5799,10 +6133,10 @@ export function simulateExtraTimeFirstHalf(params: {
       baseResult.awayShots + Math.max(awayEt1Goals, Math.round(awayEt1Xg * 6)),
     homeShotsOnTarget:
       baseResult.homeShotsOnTarget +
-      Math.max(homeEt1Goals, Math.round(homeEt1Xg * 2.4)),
+      Math.max(homeEt1Goals, Math.round(homeEt1Xg * 2.05)),
     awayShotsOnTarget:
       baseResult.awayShotsOnTarget +
-      Math.max(awayEt1Goals, Math.round(awayEt1Xg * 2.4)),
+      Math.max(awayEt1Goals, Math.round(awayEt1Xg * 2.05)),
     extraTime: {
       homeEtGoals: homeEt1Goals,
       awayEtGoals: awayEt1Goals,
@@ -5848,6 +6182,11 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
     opponentExtraTimeSubIds = [],
     rng = Math.random,
   } = params;
+
+  // v12.51 a man sent off in normal time takes no part in extra time
+  const { sentOff: etSentOff } = collectMatchDiscipline(et1Result.events);
+  const etHomeRoster = homeRoster.filter((p) => !etSentOff.has(p.id));
+  const etAwayRoster = awayRoster.filter((p) => !etSentOff.has(p.id));
 
   const home90 = et1Result.homeGoals90 ?? et1Result.homeGoals;
   const away90 = et1Result.awayGoals90 ?? et1Result.awayGoals;
@@ -5933,8 +6272,8 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
       goals: homeEt2Goals,
       half: 2,
       club: homeClub,
-      roster: homeRoster,
-      defendingRoster: awayRoster,
+      roster: etHomeRoster,
+      defendingRoster: etAwayRoster,
       tactic: resolved.homeTactic,
       managerTraitId: userContext?.managerTraitId,
       isUser: isHomeUser,
@@ -5949,8 +6288,8 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
       goals: awayEt2Goals,
       half: 2,
       club: awayClub,
-      roster: awayRoster,
-      defendingRoster: homeRoster,
+      roster: etAwayRoster,
+      defendingRoster: etHomeRoster,
       tactic: resolved.awayTactic,
       managerTraitId: userContext?.managerTraitId,
       isUser: isAwayUser,
@@ -6008,8 +6347,8 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
     penalties = simulatePenaltyShootoutOnly({
       homeClub,
       awayClub,
-      homeRoster,
-      awayRoster,
+      homeRoster: etHomeRoster,
+      awayRoster: etAwayRoster,
       homePenaltyTakerId: resolved.homeSetPieceTakers?.penaltyPlayerId,
       awayPenaltyTakerId: resolved.awaySetPieceTakers?.penaltyPlayerId,
       rng,
@@ -6121,10 +6460,10 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
       et1Result.awayShots + Math.max(awayEt2Goals, Math.round(awayEt2Xg * 6)),
     homeShotsOnTarget:
       et1Result.homeShotsOnTarget +
-      Math.max(homeEt2Goals, Math.round(homeEt2Xg * 2.4)),
+      Math.max(homeEt2Goals, Math.round(homeEt2Xg * 2.05)),
     awayShotsOnTarget:
       et1Result.awayShotsOnTarget +
-      Math.max(awayEt2Goals, Math.round(awayEt2Xg * 2.4)),
+      Math.max(awayEt2Goals, Math.round(awayEt2Xg * 2.05)),
     extraTime: {
       homeEtGoals: totalHomeEtGoals,
       awayEtGoals: totalAwayEtGoals,

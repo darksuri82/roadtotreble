@@ -66,6 +66,8 @@ import {
   lerp,
   nextSimRng,
   placeAgentForSetPiece,
+  AGENT_OUTSIDE_LINES_MAX_Y,
+  AGENT_OUTSIDE_LINES_MIN_Y,
   quadBezier,
   resetBallToSpot,
   resolveShotFlightDuration,
@@ -232,6 +234,8 @@ export const CARD_FOUL_LOOK_AHEAD_MINUTES = 1.5;
 export const CARD_FOUL_MAX_WAIT_MINUTES = 6.0;
 /** v12.48 ... and never past this close to the end of the half (the ribbon still shows before the whistle). */
 export const CARD_FOUL_HALF_END_MARGIN_MINUTES = 1.0;
+/** v12.51 a sent-off man's touch lock (seconds): longer than any half, so he never plays the ball again. */
+export const SENT_OFF_TOUCH_LOCK_SEC = 1e6;
 /** v12.48 the whistle goes on real contact only: bodies this close (~1.5 m centre to centre). */
 export const FOUL_CONTACT_GAP = 0.015;
 /** v12.48 a booking cut that never reaches the man is called off (no whistle for nothing). */
@@ -445,7 +449,8 @@ function findAgentSlotByIdentity(
   rngVal = 0.5,
   excludeGk = true,
 ): number {
-  const candidates = excludeGk ? agents.filter((a) => a.slotIndex !== 0) : agents;
+  // v12.51 a man sent off (walking off) is never cast in a scene
+  const candidates = agents.filter((a) => !a.sentOff && (!excludeGk || a.slotIndex !== 0));
   if (playerId) {
     const exact = candidates.find((a) => a.profile.playerId === playerId);
     if (exact) return exact.slotIndex;
@@ -454,7 +459,17 @@ function findAgentSlotByIdentity(
     const byName = candidates.find((a) => a.profile.name === playerName);
     if (byName) return byName.slotIndex;
   }
-  return fallbackPool[Math.floor(rngVal * fallbackPool.length) % fallbackPool.length] ?? 9;
+  const pick = fallbackPool[Math.floor(rngVal * fallbackPool.length) % fallbackPool.length] ?? 9;
+  return agents[pick]?.sentOff ? nextAvailableSlot(agents, pick) : pick;
+}
+
+/** v12.51 the nearest outfield slot after `slot` (wrapping) whose man is still on the pitch. */
+function nextAvailableSlot(agents: PlayerAgentState[], slot: number, avoid = -1): number {
+  for (let k = 1; k <= 10; k += 1) {
+    const i = ((slot - 1 + k) % 10) + 1;
+    if (i !== avoid && agents[i] && !agents[i].sentOff) return i;
+  }
+  return slot;
 }
 
 /**
@@ -1091,6 +1106,7 @@ function pickKickoffTrio(agents: PlayerAgentState[], coords: SimVec2[], isHome: 
   let takerIdx = 9;
   let bestScore = -Infinity;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const c = coords[i] ?? agents[i];
     const score = getAttackDepth(isHome, c.x) * 2 - Math.abs(c.y - 0.5) * 1.6;
     if (score > bestScore) {
@@ -1100,7 +1116,7 @@ function pickKickoffTrio(agents: PlayerAgentState[], coords: SimVec2[], isHome: 
   }
   const ranked: Array<{ idx: number; score: number }> = [];
   for (let i = 1; i < agents.length; i += 1) {
-    if (i === takerIdx) continue;
+    if (i === takerIdx || agents[i].sentOff) continue;
     const c = coords[i] ?? agents[i];
     const pas = agents[i].profile.attrs.pas;
     // The first ball goes back to the designated playmaker, else to the nearest good-passing midfielder
@@ -1136,6 +1152,8 @@ export function stageKickoffFormation(state: PitchSimState, kickoffIsHome: boole
     const doctrine = isHome ? state.homeDoctrine : state.awayDoctrine;
     for (let i = 0; i < agents.length; i += 1) {
       const a = agents[i];
+      // v12.51 a man sent off stays where he is (off the pitch / walking off), out of the kick-off shape
+      if (a.sentOff) continue;
       const c = coords[i] ?? { x: a.x, y: a.y };
       let x = c.x;
       let y = c.y;
@@ -1772,6 +1790,7 @@ function findClosestAgentIdxToPoint(
   let bestIdx = startIdx;
   let bestDist = 999;
   for (let i = startIdx; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const d = Math.hypot(agents[i].x - targetX, agents[i].y - targetY);
     if (d < bestDist) {
       bestDist = d;
@@ -1889,7 +1908,7 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
             state.simTime - (dirCue.lastMiscueAt ?? -9) >= DIRECTOR_MISCUE_MIN_GAP_SEC
           ) {
             for (const ag of sideHome ? state.homeAgents : state.awayAgents) {
-              if (ag.touchCooldown > 0) continue;
+              if (ag.touchCooldown > 0 || ag.sentOff) continue;
               const d = Math.hypot(ag.x - ball.x, ag.y - ball.y);
               if (d < guardedD) {
                 guardedD = d;
@@ -1902,6 +1921,7 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
         const list = sideHome ? state.homeAgents : state.awayAgents;
         for (let i = 0; i < list.length; i += 1) {
           const ag = list[i];
+          if (ag.sentOff) continue; // v12.51 walking off after a red card
           const d = Math.hypot(ag.x - ball.x, ag.y - ball.y);
           // v12.49 during any open-play highlight the defending keeper never takes it into his hands
           // before the cue's shot: he spills it (his save is the record's, later)
@@ -2477,6 +2497,7 @@ function activateDirectorCue(
   );
   if (assisterIdx === scorerIdx) {
     assisterIdx = scorerIdx === 9 ? 7 : 6;
+    if (atkAgents[assisterIdx]?.sentOff) assisterIdx = nextAvailableSlot(atkAgents, assisterIdx, scorerIdx);
   }
   const defenderIdx = findAgentSlotByIdentity(
     defAgents,
@@ -3356,6 +3377,45 @@ function findBookedSlot(agents: PlayerAgentState[], playerId: string | undefined
 }
 
 /**
+ * v12.51 a booking of this half still unplayed when it ends (a highlight ran over its whole window) is
+ * reported by the ribbon (no whistle), and a sending-off still takes the man out.
+ */
+function flushDueBookings(state: PitchSimState): void {
+  for (const { key, event } of state.scheduledEvents) {
+    if (event.type !== 'yellow' && event.type !== 'red') continue;
+    if (state.handledEventKeys.has(key) || event.minute < state.startMinute || event.minute > state.endMinute) continue;
+    state.handledEventKeys.add(key);
+    const isHome = event.teamId === state.homeTeamId;
+    const agents = isHome ? state.homeAgents : state.awayAgents;
+    const idx = findBookedSlot(agents, event.scorerId);
+    const kind = event.type === 'red' ? 'red_card' : 'yellow_card';
+    showBroadcastBanner(state, kind, isHome, {
+      subtitle: event.scorerName ?? (idx >= 0 ? agents[idx].profile.name : ''),
+      whistle: false,
+    });
+    if (event.type === 'red' && idx >= 0) sendOffAgent(state, agents[idx]);
+    state.stats.cardRibbonOnly = (state.stats.cardRibbonOnly ?? 0) + 1;
+  }
+}
+
+/**
+ * v12.51 a sent-off outfielder walks off and is out of the half (no pass, restart, offside line or
+ * duel counts him). The keeper is never walked off (the ribbon and the card report it; no 2D sub).
+ */
+function sendOffAgent(state: PitchSimState, agent: PlayerAgentState | undefined): void {
+  if (!agent || agent.slotIndex === 0) return;
+  agent.sentOff = true;
+  // he plays no further touch: a ball at his feet is left where it is
+  agent.touchCooldown = SENT_OFF_TOUCH_LOCK_SEC;
+  const ball = state.ball;
+  if (ball.ownerTeamIsHome === agent.isHome && ball.ownerIdx === agent.slotIndex) {
+    ball.ownerTeamIsHome = null;
+    ball.ownerIdx = null;
+    ball.flightType = 'loose';
+  }
+}
+
+/**
  * v12.35 yellow-card events of the match engine are played on the pitch at their minute:
  * tackle cut (<= 0.85s) -> whistle + `파울` ribbon -> card over the booked player + `옐로카드` ribbon
  * -> free kick for the fouled side. The match record is never changed, only shown.
@@ -3365,7 +3425,7 @@ function tryBeginCardFoul(state: PitchSimState): void {
   if (state.director || state.restart || state.cardFoul || state.whistlePauseTimer > 0) return;
   const due = state.scheduledEvents.find(
     ({ key, event }) =>
-      event.type === 'yellow' &&
+      (event.type === 'yellow' || event.type === 'red') &&
       !state.handledEventKeys.has(key) &&
       event.minute >= state.startMinute &&
       event.minute <= state.endMinute &&
@@ -3376,10 +3436,13 @@ function tryBeginCardFoul(state: PitchSimState): void {
   const agents = isHome ? state.homeAgents : state.awayAgents;
   const idx = findBookedSlot(agents, due.event.scorerId);
   const playerName = due.event.scorerName ?? (idx >= 0 ? agents[idx].profile.name : '');
+  // v12.51 a sending-off (second booking or straight red) is played the same way, with the red card
+  const color: 'yellow' | 'red' = due.event.type === 'red' ? 'red' : 'yellow';
+  const cardBanner = color === 'red' ? 'red_card' : 'yellow_card';
   if (idx < 0) {
     // He is no longer on the pitch (or is the keeper): the ribbon alone reports the booking
     state.handledEventKeys.add(due.key);
-    showBroadcastBanner(state, 'yellow_card', isHome, { subtitle: playerName, whistle: false });
+    showBroadcastBanner(state, cardBanner, isHome, { subtitle: playerName, whistle: false });
     return;
   }
   const ball = state.ball;
@@ -3392,7 +3455,8 @@ function tryBeginCardFoul(state: PitchSimState): void {
     // v12.48 no man on the ball came near him in time: the booking (an offence off camera, dissent)
     // is reported by the ribbon alone - never a whistle for a "foul" on somebody 30 m away
     state.handledEventKeys.add(due.key);
-    showBroadcastBanner(state, 'yellow_card', isHome, { subtitle: playerName, whistle: false });
+    showBroadcastBanner(state, cardBanner, isHome, { subtitle: playerName, whistle: false });
+    if (color === 'red') sendOffAgent(state, agents[idx]);
     state.stats.cardRibbonOnly = (state.stats.cardRibbonOnly ?? 0) + 1;
     return;
   }
@@ -3415,7 +3479,7 @@ function tryBeginCardFoul(state: PitchSimState): void {
     key: due.key,
     isHome,
     idx,
-    color: 'yellow',
+    color,
     timer: 0,
     duration: CARD_FOUL_CUT_SEC,
     whistled: false,
@@ -3433,7 +3497,8 @@ function stepCardFoulCut(state: PitchSimState, dt: number): void {
   if (state.director || state.restart) {
     // A highlight / restart took over first: the booking is reported by the ribbon alone
     state.cardFoul = null;
-    showBroadcastBanner(state, 'yellow_card', cf.isHome, { subtitle: cf.playerName, whistle: false });
+    showBroadcastBanner(state, cf.color === 'red' ? 'red_card' : 'yellow_card', cf.isHome, { subtitle: cf.playerName, whistle: false });
+    if (cf.color === 'red') sendOffAgent(state, (cf.isHome ? state.homeAgents : state.awayAgents)[cf.idx]);
     return;
   }
   const agents = cf.isHome ? state.homeAgents : state.awayAgents;
@@ -3515,6 +3580,7 @@ function stepCardFoulAftermath(state: PitchSimState, dt: number): void {
       whistle: false,
     });
     state.stats.cardCuts += 1;
+    if (cf.color === 'red') sendOffAgent(state, (cf.isHome ? state.homeAgents : state.awayAgents)[cf.idx]);
     // v12.37: play was stopped once, by the foul whistle. While the card is up nobody is frozen: the
     // fouled side walks into its free-kick shape (no second ribbon, no second whistle) and the kick
     // is taken once the card has been shown.
@@ -7098,8 +7164,11 @@ function stepOpenPlayVarReview(state: PitchSimState, dt: number): boolean {
         a.vx = 0;
         a.vy = 0;
       }
+      // v12.51 a man walking off after a red card is not pulled back inside the lines
+      const lo = a.sentOff ? AGENT_OUTSIDE_LINES_MIN_Y : 0.01;
+      const hi = a.sentOff ? AGENT_OUTSIDE_LINES_MAX_Y : 0.99;
       a.x = clamp(a.x + a.vx * dt, 0.01, 0.99);
-      a.y = clamp(a.y + a.vy * dt, 0.01, 0.99);
+      a.y = clamp(a.y + a.vy * dt, lo, hi);
     }
   }
   if (review.stage === 'check' && review.timer >= VAR_VERDICT_AT_SEC) {
@@ -7594,7 +7663,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
           : clamp(baseDuelRate * 0.65, 0.35, 1.55)) *
         composureDamp *
         calmDuelDamp;
-      if (nextSimRng(state) < duelProbPerSec * effDt) {
+      if (!closestDef.sentOff && nextSimRng(state) < duelProbPerSec * effDt) {
         const carrierWins = nextSimRng(state) >= defWinProb;
         const duelDuration = 0.22 + nextSimRng(state) * 0.16; // 0.22..0.38s
         // v12.48 where the challenge comes from, measured on the carrier's running line
@@ -7723,6 +7792,7 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     if (remainingHighlight) {
       activateDirectorCue(state, remainingHighlight);
     } else {
+      flushDueBookings(state);
       updateLiveMetrics(state, 0, true);
       state.completed = true;
     }

@@ -351,6 +351,7 @@ function planGoalKick(state: PitchSimState, r: PitchRestartState): void {
   let hasTargetMan = false;
   let strongTargetMan = false;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const baseDepth = baseDepthOf(state, r.teamIsHome, i);
     if (baseDepth < 0.36) continue;
     const a = agents[i];
@@ -390,6 +391,7 @@ function planGoalKick(state: PitchSimState, r: PitchRestartState): void {
     // Forwards, wingers and midfielders push into the opponents' half
     const group: number[] = [];
     for (let i = 1; i < agents.length; i += 1) {
+      if (agents[i].sentOff) continue; // v12.51 walking off after a red card
       if (baseDepthOf(state, r.teamIsHome, i) >= 0.25) group.push(i);
     }
     if (!group.includes(targetIdx)) group.push(targetIdx);
@@ -406,6 +408,7 @@ function planGoalKick(state: PitchSimState, r: PitchRestartState): void {
   let holderIdx = -1;
   let holderDepth = 9;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const baseDepth = baseDepthOf(state, r.teamIsHome, i);
     const y = baseYOf(state, r.teamIsHome, i, 0.5);
     if (baseDepth < 0.25) {
@@ -446,6 +449,7 @@ function assignLongKickMarker(state: PitchSimState, r: PitchRestartState, target
   let markerScore = 999;
   for (let i = 1; i < opps.length; i += 1) {
     const o = opps[i];
+    if (o.sentOff) continue;
     const cb = o.profile.subPosition === 'CB' ? 0 : 0.2;
     const d = Math.hypot(o.x - atkX(r.teamIsHome, 0.7), o.y - target.y) + cb;
     if (d < markerScore) {
@@ -469,6 +473,7 @@ function pickGoalKickClipTarget(state: PitchSimState, r: PitchRestartState): num
   let best = -1;
   let bestScore = 999;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const sp = agents[i].profile.subPosition;
     const wideBack = sp === 'LB' || sp === 'RB' || sp === 'LWB' || sp === 'RWB';
     const baseY = baseYOf(state, r.teamIsHome, i, 0.5);
@@ -932,8 +937,9 @@ function nearestOutfield(
   let best: PlayerAgentState | null = null;
   let bestD = 999;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     const a = agents[i];
-    if (exclude.includes(i)) continue;
+    if (exclude.includes(i) || a.sentOff) continue;
     if (filter && !filter(a)) continue;
     const d = Math.hypot(a.x - x, a.y - y);
     if (d < bestD) {
@@ -1057,6 +1063,7 @@ function pressureAt(state: PitchSimState, teamIsHome: boolean, x: number, y: num
   const opps = teamOf(state, !teamIsHome);
   let p = 0;
   for (let i = 1; i < opps.length; i += 1) {
+    if (opps[i].sentOff) continue;
     const d = Math.hypot(opps[i].x - x, opps[i].y - y);
     if (d < 0.12) p += 0.12 - d;
   }
@@ -1100,11 +1107,12 @@ function planCornerKick(state: PitchSimState, r: PitchRestartState, quickOnly: b
 
   // Rest defence: the two weakest headers of the back line / the holder stay home
   const rest = agents
-    .filter((a) => a.slotIndex !== 0 && a.slotIndex !== r.takerIdx && isRestDefenceRole(a))
+    .filter((a) => a.slotIndex !== 0 && !a.sentOff && a.slotIndex !== r.takerIdx && isRestDefenceRole(a))
     .sort((a, b) => a.profile.attrs.aer - b.profile.attrs.aer || a.slotIndex - b.slotIndex)
     .slice(0, CORNER_REST_DEFENDERS)
     .map((a) => a.slotIndex);
-  const pool = agents.filter((a) => a.slotIndex !== 0 && a.slotIndex !== r.takerIdx && !rest.includes(a.slotIndex));
+  // v12.51 a man sent off (walking off) is in no set-piece plan
+  const pool = agents.filter((a) => a.slotIndex !== 0 && !a.sentOff && a.slotIndex !== r.takerIdx && !rest.includes(a.slotIndex));
   const headers = [...pool].sort(
     (a, b) => b.profile.attrs.aer - a.profile.attrs.aer || a.slotIndex - b.slotIndex,
   );
@@ -1176,7 +1184,7 @@ function planCornerKick(state: PitchSimState, r: PitchRestartState, quickOnly: b
   for (const preferForward of [true, false]) {
     for (let i = 1; i < opps.length; i += 1) {
       const a = opps[i];
-      if (preferForward && !isForwardRole(a)) continue;
+      if (a.sentOff || (preferForward && !isForwardRole(a))) continue;
       const depth = getAttackDepth(!r.teamIsHome, a.x);
       if (depth > outletDepth) {
         outletDepth = depth;
@@ -1188,7 +1196,7 @@ function planCornerKick(state: PitchSimState, r: PitchRestartState, quickOnly: b
   r.cornerOutletIdx = outlet?.slotIndex ?? null;
   // v12.47 the defending shape: zonal / man-to-man / hybrid, keeper depth by the swing, outlets
   const aerTop = opps
-    .filter((a) => a.slotIndex !== 0)
+    .filter((a) => a.slotIndex !== 0 && !a.sentOff)
     .map((a) => a.profile.attrs.aer)
     .sort((a, b) => b - a)
     .slice(0, 6);
@@ -1209,7 +1217,7 @@ function planCornerKick(state: PitchSimState, r: PitchRestartState, quickOnly: b
     let second: PlayerAgentState | null = null;
     let secondDepth = -1;
     for (let i = 1; i < opps.length; i += 1) {
-      if (i === r.cornerOutletIdx || !isForwardRole(opps[i])) continue;
+      if (i === r.cornerOutletIdx || opps[i].sentOff || !isForwardRole(opps[i])) continue;
       const depth = getAttackDepth(!r.teamIsHome, opps[i].x);
       if (depth > secondDepth) {
         secondDepth = depth;
@@ -1219,7 +1227,7 @@ function planCornerKick(state: PitchSimState, r: PitchRestartState, quickOnly: b
     r.cornerExtraOutletIdx = second?.slotIndex ?? null;
   }
   const defPool = opps
-    .filter((a) => a.slotIndex !== 0 && a.slotIndex !== r.cornerOutletIdx && a.slotIndex !== r.cornerExtraOutletIdx)
+    .filter((a) => a.slotIndex !== 0 && !a.sentOff && a.slotIndex !== r.cornerOutletIdx && a.slotIndex !== r.cornerExtraOutletIdx)
     .sort((a, b) => b.profile.attrs.aer - a.profile.attrs.aer || a.slotIndex - b.slotIndex);
   const markers: { defIdx: number; atkIdx: number }[] = [];
   const zoneAttackers = Math.min(zones.length, CORNER_ATTACK_ZONES.length);
@@ -1462,7 +1470,9 @@ export function resolveSetPieceScreenSpot(
   const g = Math.max(1e-5, Math.hypot(gx, gy));
   const opps = teamOf(state, !r.teamIsHome);
   let lastDef = 0;
-  for (let i = 1; i < opps.length; i += 1) lastDef = Math.max(lastDef, getAttackDepth(r.teamIsHome, opps[i].x));
+  for (let i = 1; i < opps.length; i += 1) {
+    if (!opps[i].sentOff) lastDef = Math.max(lastDef, getAttackDepth(r.teamIsHome, opps[i].x));
+  }
   const side = k === 0 ? 1 : -1;
   const rawX = wall.x + (gx / g) * 0.02 - (gy / g) * 0.018 * side;
   const depth = Math.min(getAttackDepth(r.teamIsHome, rawX), lastDef - 0.012);
@@ -1741,7 +1751,7 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
     const cornerId = (teamIsHome ? state.homeDoctrine : state.awayDoctrine).setPieceTakers
       ?.cornerFkPlayerId;
     taker =
-      (cornerId ? agents.find((a) => a.profile.playerId === cornerId && a.slotIndex !== 0) : null) ??
+      (cornerId ? agents.find((a) => a.profile.playerId === cornerId && a.slotIndex !== 0 && !a.sentOff) : null) ??
       nearestOutfield(agents, spotX, spotY, isWideRole) ??
       nearestOutfield(agents, spotX, spotY);
   } else {
@@ -1758,6 +1768,7 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
   if (kind === 'throw_in' && !quickOnly) {
     const candidates: { idx: number; phy: number }[] = [];
     for (let i = 1; i < agents.length; i += 1) {
+      if (agents[i].sentOff) continue; // v12.51 walking off after a red card
       if (Math.hypot(agents[i].x - spotX, agents[i].y - spotY) > LONG_THROW_FETCH_RADIUS) continue;
       candidates.push({ idx: i, phy: agents[i].profile.attrs.phy });
     }
@@ -1780,7 +1791,7 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
     // v12.47 long throw: the best header to the near post (flick-on), a runner at the far post, a short man
     const exclude = [taker.slotIndex];
     const headers = agents
-      .filter((a) => a.slotIndex !== 0 && a.slotIndex !== taker.slotIndex)
+      .filter((a) => a.slotIndex !== 0 && !a.sentOff && a.slotIndex !== taker.slotIndex)
       .sort((a, b) => b.profile.attrs.aer - a.profile.attrs.aer || a.slotIndex - b.slotIndex);
     for (let k = 0; k < 2 && k < headers.length; k += 1) {
       offerIdxs.push(headers[k].slotIndex);
@@ -1933,7 +1944,7 @@ export function beginOpenPlayFreeKick(
   const fkId = (fouledIsHome ? state.homeDoctrine : state.awayDoctrine).setPieceTakers
     ?.directFkPlayerId;
   const taker =
-    (fkId ? agents.find((a) => a.profile.playerId === fkId && a.slotIndex !== 0) : null) ??
+    (fkId ? agents.find((a) => a.profile.playerId === fkId && a.slotIndex !== 0 && !a.sentOff) : null) ??
     nearestOutfield(agents, spotX, spotY, isMidfieldRole, [fouledIdx]) ??
     nearestOutfield(agents, spotX, spotY, undefined, [fouledIdx]);
   if (!taker) return false;
@@ -1954,7 +1965,7 @@ export function beginOpenPlayFreeKick(
   const exclude = [taker.slotIndex, fouledIdx];
   if (fkDelivery === 'box') {
     const ranked = agents
-      .filter((a) => a.slotIndex !== 0 && !exclude.includes(a.slotIndex))
+      .filter((a) => a.slotIndex !== 0 && !a.sentOff && !exclude.includes(a.slotIndex))
       .map((a) => ({
         idx: a.slotIndex,
         score: a.profile.attrs.aer + getAttackDepth(fouledIsHome, a.x) * 30,
@@ -1964,7 +1975,7 @@ export function beginOpenPlayFreeKick(
     // The line they stand on: the last defender (the keeper aside), between 0.80 and 0.86
     let lastDefDepth = 0;
     for (let i = 1; i < opps.length; i += 1) {
-      if (wallIdxs.includes(i)) continue;
+      if (wallIdxs.includes(i) || opps[i].sentOff) continue;
       lastDefDepth = Math.max(lastDefDepth, getAttackDepth(fouledIsHome, opps[i].x));
     }
     const lineDepth = clamp(lastDefDepth, FREE_KICK_RUNNER_LINE_MIN, FREE_KICK_RUNNER_LINE_MAX);
@@ -2004,7 +2015,7 @@ export function beginOpenPlayFreeKick(
   const fkShoot = fkTier === 'direct' && fkPlan.shoot;
   // Screens in the keeper's sightline (direct) / on the far side (cross), and the lay-off man
   const spareIdxs = agents
-    .filter((a) => a.slotIndex !== 0 && !exclude.includes(a.slotIndex) && !offerIdxs.includes(a.slotIndex))
+    .filter((a) => a.slotIndex !== 0 && !a.sentOff && !exclude.includes(a.slotIndex) && !offerIdxs.includes(a.slotIndex))
     .sort(
       (a, b) =>
         Math.hypot(a.x - spotX, a.y - spotY) - Math.hypot(b.x - spotX, b.y - spotY) || a.slotIndex - b.slotIndex,
@@ -2201,6 +2212,7 @@ function pickRestartTarget(state: PitchSimState, r: PitchRestartState): PlayerAg
     let best: PlayerAgentState | null = null;
     let bestScore = -999;
     for (let i = 1; i < agents.length; i += 1) {
+      if (agents[i].sentOff) continue; // v12.51 walking off after a red card
       if (i === r.takerIdx) continue;
       const a = agents[i];
       const depth = getAttackDepth(r.teamIsHome, a.x);
@@ -2267,6 +2279,7 @@ function pickRestartTarget(state: PitchSimState, r: PitchRestartState): PlayerAg
     let best: PlayerAgentState | null = null;
     let bestScore = -999;
     for (let i = 1; i < agents.length; i += 1) {
+      if (agents[i].sentOff) continue; // v12.51 walking off after a red card
       const a = agents[i];
       const depth = getAttackDepth(r.teamIsHome, a.x);
       if (depth < 0.32 || depth > 0.66) continue;
@@ -2314,6 +2327,7 @@ function pickRestartTarget(state: PitchSimState, r: PitchRestartState): PlayerAg
   let best: PlayerAgentState | null = null;
   let bestDepth = -1;
   for (let i = 1; i < agents.length; i += 1) {
+    if (agents[i].sentOff) continue; // v12.51 walking off after a red card
     if (i === r.takerIdx) continue;
     const a = agents[i];
     const depth = getAttackDepth(r.teamIsHome, a.x);

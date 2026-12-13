@@ -60,6 +60,7 @@ export type MatchEventType =
   | 'save'
   | 'var_offside'
   | 'yellow'
+  | 'red'
   | 'kickoff'
   | 'halftime'
   | 'fulltime'
@@ -147,6 +148,12 @@ export interface MatchEvent {
   secondaryShooterName?: string;
   subOutName?: string;
   subInName?: string;
+  /** v12.51 a goal put in by a defender of the other side: no scorer / assist credit (`scorerId` unset). */
+  isOwnGoal?: boolean;
+  ownGoalPlayerId?: string;
+  ownGoalPlayerName?: string;
+  /** v12.51 a red card that is a second booking (`type: 'red'`). */
+  isSecondYellow?: boolean;
   description: string;
 }
 

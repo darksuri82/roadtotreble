@@ -586,11 +586,13 @@ export function pickFinishType(params: {
   switch (route) {
     case 'early_cross':
       if (attrs.aer >= 84) {
-        return rng() < 0.76 ? 'header' : 'volley';
+        return rng() < 0.8 ? 'header' : 'volley';
       }
-      return rng() < 0.45 ? 'header' : rng() < 0.6 ? 'volley' : 'one_touch';
+      // v12.51 a cross is met with the head more often than not (headed goals ~15-18% overall); the
+      // rest are volleys, so the goal line ("타점 높은 헤더" unless volley) always matches the finish type
+      return rng() < 0.62 ? 'header' : 'volley';
     case 'corner_header':
-      return rng() < 0.84 ? 'header' : 'volley';
+      return rng() < 0.86 ? 'header' : 'volley';
     case 'cutback':
       return rng() < 0.58 ? 'one_touch' : 'inside_shot';
     case 'through_ball':
@@ -613,6 +615,8 @@ export function pickFinishType(params: {
     case 'penalty_kick':
       return 'penalty';
     case 'rebound_poach':
+      // v12.51 a loose ball in the six-yard box is nodded in about one time in five
+      return rng() < 0.2 ? 'header' : 'one_touch';
     default:
       return 'one_touch';
   }

@@ -29,6 +29,7 @@ import {
   resolveAgentFootballIq,
   resolveCounterPressWindowSec,
   resolveTransitionWindowSec,
+  resolveCirculationTempo,
 } from './pitchTacticalParams';
 import { recordPassOffsideSnapshot } from './pitchOffsideEngine';
 import {
@@ -512,6 +513,8 @@ export function resolveTackleContact(
   defender: PlayerAgentState,
   defenderIsHome: boolean,
 ): boolean {
+  // v12.51 a man walking off after a red card makes no tackle
+  if (defender.sentOff) return false;
   const dx = ball.x - defender.x;
   const dy = ball.y - defender.y;
   const d = Math.hypot(dx, dy);
@@ -3727,6 +3730,8 @@ export function placeAgentForSetPiece(
   /** v12.38: throw-in taker / corner kicker only - placed on the apron outside the white lines. */
   allowOutsideLines = false,
 ) {
+  // v12.51 a man walking off after a red card is never staged back onto the pitch
+  if (agent.sentOff) return;
   const cx = allowOutsideLines
     ? clamp(x, AGENT_OUTSIDE_LINES_MIN_X, AGENT_OUTSIDE_LINES_MAX_X)
     : clamp(x, 0.025, 0.975);
@@ -4934,7 +4939,7 @@ function completePassReception(
     const holdMult = receiver?.profile.carrierHoldMult ?? 1.0;
     const rawDelay =
       ((0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
-        doc.tempo) *
+        resolveCirculationTempo(doc)) *
       holdMult;
     state.carrierHoldTimer = 0;
     state.carrierDecisionDelay = clamp(
@@ -5499,6 +5504,15 @@ function stepBallPhysicsCore(
       showDirectorNearMissLunge(state);
     }
 
+    // v12.51 a ball played to a man walking off after a red card is nobody's: it runs on loose
+    if (ball.passTargetTeamIsHome !== null && ball.passTargetIdx !== null) {
+      const target = (ball.passTargetTeamIsHome ? state.homeAgents : state.awayAgents)[ball.passTargetIdx];
+      if (target?.sentOff) {
+        ball.passTargetTeamIsHome = null;
+        ball.passTargetIdx = null;
+      }
+    }
+
     // Continuous first-touch window: a receiver meeting the low ball inside 0.026 controls it early
     let earlyCatch = false;
     if (
@@ -6005,6 +6019,7 @@ export function tryStartContestedBallDuel(
   let rival: PlayerAgentState | null = null;
   let rivalD = duelRadius;
   for (let i = 1; i < opponents.length; i += 1) {
+    if (opponents[i].sentOff) continue; // v12.51 walking off after a red card
     const d = Math.hypot(opponents[i].x - ball.x, opponents[i].y - ball.y);
     if (d <= rivalD) {
       rivalD = d;

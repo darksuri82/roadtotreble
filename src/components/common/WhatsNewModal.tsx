@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.46.0 ~ v12.50.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.47.0 ~ v12.51.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12500' | 'v12490' | 'v12480' | 'v12470' | 'v12460';
+type WhatsNewTabId = 'v12510' | 'v12500' | 'v12490' | 'v12480' | 'v12470';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12510', label: '실제 기록에 맞춘 결과·경고와 퇴장·자책골·올라서는 수비 라인·크로스에 뛰어드는 공격수', badge: '12.51.0' },
   { id: 'v12500', label: '미터 단위 공 물리·걷기와 질주·8방향 선수·반칙 종류별 장면·달려와 판정하는 주심', badge: '12.50.0' },
   { id: 'v12490', label: '지켜보지 않는 수비·다시 몸을 던지는 골키퍼·공격수 앞 리바운드·기대 가치로 고르는 연계', badge: '12.49.0' },
   { id: 'v12480', label: '세부 능력치까지 오르는 성장·몸이 닿아야 부는 휘슬·반칙 종류별 동작·차분한 킥오프', badge: '12.48.0' },
   { id: 'v12470', label: '약팀의 버티기·반칙 장면·골킥과 골키퍼 배급·세트피스 루틴', badge: '12.47.0' },
-  { id: 'v12460', label: '빌드업 +1·압박 탈출 6원리·맨투맨과 지역 블록', badge: '12.46.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12500');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12510');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,61 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12510' && (
+            <UpdateSheet
+              version="v12.51.0"
+              isLatest
+              headline="실제 기록에 맞춘 결과 엔진 · 경고와 퇴장 · 자책골 · 공 뒤로 올라서는 수비 라인 · 크로스에 뛰어드는 공격수 · 더 부지런한 볼 위닝 앵커"
+              sections={[
+                {
+                  title: '실제 기록에 맞춘 결과',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">유효 슈팅 · 페널티킥 · 헤더</strong>: 유효 슈팅 비율 약 34%, 페널티킥 골 약 9%, 헤더 골 약 16%로 유럽 1부 리그 실제 기록 범위에 맞췄습니다. 경기당 득점과 무승부 비율은 그대로입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">자책골</strong>: 크로스 · 컷백 · 코너킥이 수비수 몸에 맞고 들어가는 골이 전체 득점의 약 2.5% 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경고와 퇴장',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">경고</strong>: 내 경기에서 경기당 약 3.7장의 경고가 나오고, 압박이 거센 전술일수록 조금 더 나옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">퇴장</strong>: 후반 55분 이후 드물게(약 10경기에 한 번) 나오며 대부분 경고 누적입니다. 2D 경기에서는 반칙 장면 뒤 레드카드가 나오고, 퇴장당한 선수는 터치라인 밖으로 걸어 나갑니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '전술이 보이는 2D 경기',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">올라서는 라인</strong>: 공을 가지면 수비 라인이 공 뒤로 올라서고, 공이 자기 바이라인까지 오면 깊은 블록은 박스 안까지 내려갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">박스로 뛰어드는 공격</strong>: 최전방 공격수는 마지막 수비수 어깨에 서고, 크로스가 뜨면 니어포스트 · 파포스트 · 페널티 스폿으로 뛰어듭니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">전술과 역할</strong>: 점유 전술은 가장 많이 패스하고, 측면 전술은 크로스를, 역습 전술은 공을 뺏은 직후 앞을 봅니다. 볼 위닝 앵커는 중앙의 공을 먼저 압박해 빼앗습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12500' && (
             <UpdateSheet
               version="v12.50.0"
-              isLatest
               headline="미터 단위 공 물리 · 걷기 · 조깅 · 달리기 · 전력 질주 · 8방향 선수 · 반칙 종류별 장면 · 달려와 판정하는 주심"
               sections={[
                 {
@@ -456,69 +507,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12460' && (
-            <UpdateSheet
-              version="v12.46.0"
-              headline="네 가지 실전 전술 원리 · 빌드업 +1 · 압박 탈출 6원리 · 맨투맨과 지역 블록 · 머리 좋은 팀이 압박을 푸는 경기"
-              sections={[
-                {
-                  title: '빌드업 +1',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">상대보다 한 명 더</strong>: 우리 진영으로 올라온 상대 수보다 한 명 많게(최대 4명) 뒤에 남고, 발을 잘 쓰는 골키퍼는 그 한 명으로 셉니다. 나머지는 라인 사이 빈자리로 올라갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">상대에 맞춘 모양</strong>: 압박이 가운데로 오면 센터백이 넓게, 측면으로 오면 좁게 섭니다. 스리백 · 라 볼피아나 · 비대칭 풀백 · 스톤스 피벗(볼 플레잉 센터백이 미드필드로 올라섰다가 공을 잃으면 복귀)으로 모양이 바뀝니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">골킥과 유인</strong>: 짧은 골킥은 두 센터백이 박스 안에서 벌려 받습니다. 침착한 센터백은 발바닥으로 공을 세워 상대를 끌어낸 뒤 그 뒤로 주고, 1대1로 묶이면 내려오는 9번이나 측면으로 길게 넘깁니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '압박 탈출 6원리',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">빈자리 읽기</strong>: 압박수의 곡선 달리기 뒤 빈 동료 · 상대가 뛰쳐나와 비운 자리 · 한 줄 건너 3자 연결 · 미드필더가 비운 틈 · 몸을 열고 받아 원터치 · 측면 45도 지원과 뒷공간.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">읽는 만큼</strong>: IQ · 패스 · 침착성 · 조직력이 높을수록 더 자주, 더 빨리 봅니다. 압박 속에서 소유를 지켜 나간 비율은 강팀 38%, 약팀 8%였습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '두 가지 압박 체계',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">맨투맨</strong>: 게겐프레싱은 스위퍼 한 명을 빼고 모두 한 명씩 맡습니다. 뚫리면 공격수가 늦추고 뒤 두 줄은 중간 블록으로 돌아오며, 지친 마커는 상대를 놓칩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">지역 블록</strong>: 나머지 전술은 최전방 공격수가 길을 막는 나침반이 되고 블록이 함께 밀립니다. 상대가 갈 곳이 없어지면 가장 가까운 선수가 달려들고 다음 선수가 뒤를 메웁니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '능력치에 맞는 고급 동작',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">등 뒤의 수비</strong>: 드리블 80 · IQ 75 이상이면 수비 반대쪽으로 돌아서고, 그렇지 않으면 발바닥으로 세워 뒤로 내줍니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">1대1</strong>: IQ 78 이상의 드리블 기술자는 천천히 다가가 수비를 먼저 움직이게 한 뒤 치고 나갑니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
         </div>
 
