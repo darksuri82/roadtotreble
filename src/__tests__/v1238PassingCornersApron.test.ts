@@ -24,6 +24,7 @@ import {
   tryBeginOpenPlayRestart,
 } from '../engine/pitchRestartEngine';
 import {
+  AGENT_IN_PLAY_MAX_Y,
   AGENT_OUTSIDE_LINES_MAX_X,
   AGENT_OUTSIDE_LINES_MAX_Y,
   AGENT_OUTSIDE_LINES_MIN_X,
@@ -307,7 +308,9 @@ describe('v12.38.0 realistic passing: through-ball length, path interception, st
     const open: number[] = [];
     const dir: number[] = [];
     let maxRatio = 0;
-    for (const seed of ['v1238-pass-a', 'v1238-pass-b']) {
+    // v12.52 four seeds: the length caps need a few open through balls to check, and with quicker
+    // players and passes they fall elsewhere in these halves (a/b alone can hold just one)
+    for (const seed of ['v1238-pass-a', 'v1238-pass-b', 'v1238-pass-c', 'v1238-pass-d']) {
       const sim = makeSim(seed, events);
       let lastKey = '';
       let ticks = 0;
@@ -445,7 +448,7 @@ describe('v12.38.0 corners: earned at the byline, deflected out; takers outside 
     expect(THROW_IN_TAKER_Y_MAX).toBe(1.018);
     const sim = makeSim('v1238-throw-in');
     warmUp(sim);
-    placeDeadBall(sim, 0.44, 0.996, true);
+    placeDeadBall(sim, 0.44, 1.004, true); // v12.52 the whole ball over the line
     expect(tryBeginOpenPlayRestart(sim, false)).toBe(true);
     const r = sim.restart!;
     expect(r.kind).toBe('throw_in');
@@ -490,7 +493,7 @@ describe('v12.38.0 corners: earned at the byline, deflected out; takers outside 
 
     const ck = makeSim('v1238-corner-restart');
     warmUp(ck);
-    placeDeadBall(ck, 0.996, 0.7, false);
+    placeDeadBall(ck, 1.004, 0.7, false);
     expect(tryBeginOpenPlayRestart(ck, false)).toBe(true);
     const r = ck.restart!;
     expect(r.kind).toBe('corner_kick');
@@ -537,8 +540,8 @@ describe('v12.38.0 corners: earned at the byline, deflected out; takers outside 
     b.ownerIdx = null;
     b.flightType = 'cross';
     b.flightProgress = 0.02;
-    b.originX = 0.996;
-    b.originY = 0.992;
+    b.originX = 1.006; // v12.52 struck from outside the lines (the whole ball out there)
+    b.originY = 1.004;
     b.destX = 0.9;
     b.destY = 0.55;
     b.x = 0.99;
@@ -563,7 +566,7 @@ describe('v12.38.0 corners: earned at the byline, deflected out; takers outside 
     a.vx = 0;
     a.vy = 0.3;
     commitAgentPosition(a, 0.5, 1.2, false);
-    expect(a.y).toBeLessThanOrEqual(0.96 + 1e-9);
+    expect(a.y).toBeLessThanOrEqual(AGENT_IN_PLAY_MAX_Y + 1e-9);
     expect(a.vy).toBe(0);
     commitAgentPosition(a, 0.5, 1.2, true);
     expect(a.y).toBeCloseTo(AGENT_OUTSIDE_LINES_MAX_Y, 6);

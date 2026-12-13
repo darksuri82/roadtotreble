@@ -154,6 +154,8 @@ import {
   VOLLEY_STRIKE_MIN_Z,
   isKickoffHoldActive,
 } from './pitchSkillBallPhysics';
+import { resolveRunnerReachSec } from './pitchDirectorReach';
+import { meterDist } from './pitchBallRoll';
 
 /** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
 /** v12.47 safety first: risk aversion (EPV per unit of fail chance) of a raw reader pressed in his own half. */
@@ -162,6 +164,10 @@ export const SAFETY_FIRST_MAX_DEPTH = 0.45;
 /** Escape read skill at and above which a passer needs no such caution. */
 export const SAFETY_FIRST_SKILL = 0.5;
 
+/** v12.52 a receiver this far ahead of the pass waits on its line (arrive slowdown) instead of running through it. */
+export const RECEIVER_EARLY_SETTLE_SEC = 0.15;
+/** v12.52 the long-kick marker follows the target man once he is this far off the landing spot (m). */
+export const LONG_KICK_MARK_FOLLOW_M = 1.5;
 export const MIN_OPEN_PLAY_SHOT_DEPTH = 0.72;
 export const MIN_LONG_RANGE_SHOT_DEPTH = 0.68;
 export const MIN_DIRECT_FK_SHOT_DEPTH = 0.66;
@@ -4031,6 +4037,13 @@ export function updateTeamAgentsTactical(params: {
           (!isDirAtk &&
             ((dStage === 'shot_flight' && i === 0) ||
               i === state.director.defenderIdx ||
+              // v12.52 ... and the other side's man on the ball while the attacking side wins it back
+              (dStage === 'approach' &&
+                state.director.approachPhase === 'recover' &&
+                i !== 0 &&
+                i !== state.director.defenderIdx &&
+                state.ball.ownerTeamIsHome === isHome &&
+                state.ball.ownerIdx === i) ||
               dPat === 'penalty_kick' ||
               (dPat === 'direct_free_kick' && i >= 4 && i <= 7)))
         ) {
@@ -4219,10 +4232,18 @@ export function updateTeamAgentsTactical(params: {
       state.ball.ownerIdx === null
     ) {
       agent.roleAction = 'press';
+      // v12.52 he marks the man, not the spot: a target man running off the landing spot to meet it early
+      // is beaten to where he is going (his run's end), so he goes up with him instead of guarding an empty
+      // spot or trailing him
+      const markMan = oppAgents[lkd.targetIdx];
+      const manRunOff = markMan ? meterDist(markMan.targetX - lkd.landX, markMan.targetY - lkd.landY) : 0;
+      const followMan = markMan !== undefined && manRunOff > LONG_KICK_MARK_FOLLOW_M;
+      const markX = followMan ? markMan.targetX : lkd.landX;
+      const markY = followMan ? markMan.targetY : lkd.landY;
       applyAgentSteering({
         agent,
-        targetX: clamp(lkd.landX + (isHome ? -0.012 : 0.012), 0.04, 0.96),
-        targetY: clamp(lkd.landY, 0.05, 0.95),
+        targetX: clamp(markX + (isHome ? -0.012 : 0.012), 0.04, 0.96),
+        targetY: clamp(markY, 0.05, 0.95),
         sprintDemand: 1.0,
         teammates: agents,
         opponents: oppAgents,
@@ -4231,6 +4252,7 @@ export function updateTeamAgentsTactical(params: {
         dt: effDt,
         skipSeparation: true,
         isDefendingTeam: true,
+        noArriveSlowdown: followMan,
       });
       continue;
     }
@@ -4294,6 +4316,7 @@ export function updateTeamAgentsTactical(params: {
       // reach in time (a late runner cuts across instead of arriving after the ball has rolled past)
       let meetX = meetBallStep ? lerp(state.ball.destX, state.ball.x, 0.35) : state.ball.destX;
       let meetY = meetBallStep ? lerp(state.ball.destY, state.ball.y, 0.35) : state.ball.destY;
+      let meetBallSec = remTime;
       // v12.44: a receiver who means to head / volley it first time goes to meet the dropping ball in the air
       const airPlan = state.teamplay?.plan;
       const airMeet =
@@ -4302,21 +4325,32 @@ export function updateTeamAgentsTactical(params: {
         meetX = airMeet.x;
         meetY = airMeet.y;
       } else if (!runOnto && state.ball.flightProgress < 1 && state.ball.flightType !== 'shot') {
-        const runSpeed = baseMax * purBoost;
+        // v12.52 his real run (m, from the pace he has, a foot's reach short of the ball)
+        const runSpeed = baseMax * 1.1 * purBoost;
         const pNow = state.ball.flightProgress;
         for (let k = 1; k <= 8; k += 1) {
           const u = pNow + ((1 - pNow) * k) / 8;
           const pt = predictFlightPoint(state.ball, u);
           if (pt.z > 0.06 && u < 0.999) continue;
           const ballTime = (u - pNow) * state.ball.flightDuration;
-          const runTime = Math.hypot(pt.x - agent.x, pt.y - agent.y) / Math.max(0.04, runSpeed);
+          const runTime = resolveRunnerReachSec(agent, pt, runSpeed);
           if (runTime <= ballTime + 0.04) {
             meetX = pt.x;
             meetY = pt.y;
+            meetBallSec = ballTime;
             break;
           }
         }
       }
+      // v12.52 there in time: he pulls up on the ball's line and lets it come (running through the
+      // spot at full tilt left him a stride off its path once the reach is a real leg, not a bubble)
+      const earlyForBall =
+        !runOnto &&
+        !airMeet &&
+        state.ball.flightProgress < 1 &&
+        state.ball.flightType !== 'shot' &&
+        resolveRunnerReachSec(agent, { x: meetX, y: meetY }, baseMax * 1.1 * purBoost) + RECEIVER_EARLY_SETTLE_SEC <
+          meetBallSec;
       applyAgentSteering({
         agent,
         targetX: runOnto ? clamp(state.ball.x + state.ball.vx * 0.12, 0.04, 0.96) : meetX,
@@ -4327,7 +4361,7 @@ export function updateTeamAgentsTactical(params: {
         jockeyBallPos: { x: state.ball.x, y: state.ball.y },
         doctrine,
         dt: effDt,
-        noArriveSlowdown: true,
+        noArriveSlowdown: !earlyForBall,
         speedBoost: purBoost,
         isDefendingTeam: !hasBall,
       });

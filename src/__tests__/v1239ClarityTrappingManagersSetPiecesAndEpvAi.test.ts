@@ -71,8 +71,8 @@ import {
   SET_PIECE_FOLLOW_UP_SEC,
   TRAP_ABSORB_MAX,
   TRAP_ABSORB_MIN,
-  TRAP_LEAD_MAX,
-  TRAP_LEAD_MIN,
+  TRAP_LEAD_MAX_M,
+  TRAP_LEAD_MIN_M,
 } from '../engine/pitchSkillBallPhysics';
 import {
   applyTeamBlockEnvelope,
@@ -266,8 +266,9 @@ describe('v12.39.0 ② receive_trap and the 2-beat dribble', () => {
   it('4. trap constants and the 6-frame receive_trap strip', () => {
     expect(TRAP_ABSORB_MIN).toBeCloseTo(0.88, 5);
     expect(TRAP_ABSORB_MAX).toBeCloseTo(0.94, 5);
-    expect(TRAP_LEAD_MIN).toBeCloseTo(0.012, 5);
-    expect(TRAP_LEAD_MAX).toBeCloseTo(0.018, 5);
+    // v12.52 in metres, inside his own foot (FOOT_REACH_M 1.0)
+    expect(TRAP_LEAD_MIN_M).toBeCloseTo(0.5, 5);
+    expect(TRAP_LEAD_MAX_M).toBeCloseTo(0.85, 5);
     expect(PITCH_SPRITE_ACTIONS).toContain('receive_trap');
     expect(DRIBBLE_TOUCH_HARD_MIN_INTERVAL).toBeGreaterThanOrEqual(0.2);
   });
@@ -376,7 +377,7 @@ describe('v12.39.0 ⑤ set pieces', () => {
       for (let k = 0; k < 50; k += 1) {
         const homeAttack = k % 2 === 0;
         // over the byline the defenders guard, last touched by a defender
-        placeDeadBall(sim, homeAttack ? 0.996 : 0.004, k % 4 < 2 ? 0.7 : 0.3, !homeAttack);
+        placeDeadBall(sim, homeAttack ? 1.004 : -0.004, k % 4 < 2 ? 0.7 : 0.3, !homeAttack); // v12.52 whole ball over
         sim.restart = null;
         expect(tryBeginOpenPlayRestart(sim, false)).toBe(true);
         const r = sim.restart!;
@@ -411,7 +412,7 @@ describe('v12.39.0 ⑤ set pieces', () => {
     // a corner right before a highlight is played short (quickOnly)
     const q = makeSim('v1239-corner-quick');
     warmUp(q);
-    placeDeadBall(q, 0.996, 0.7, false);
+    placeDeadBall(q, 1.004, 0.7, false);
     expect(tryBeginOpenPlayRestart(q, true)).toBe(true);
     expect(q.restart?.cornerDelivery).toBe('short');
   });
@@ -425,7 +426,7 @@ describe('v12.39.0 ⑤ set pieces', () => {
       // an attacking phase: the home side is camped in the away half when the ball goes out
       for (let i = 1; i < 11; i += 1) sim.homeAgents[i].x = Math.min(0.9, sim.homeAgents[i].x + 0.32);
       for (let i = 1; i < 11; i += 1) sim.awayAgents[i].x = Math.min(0.92, sim.awayAgents[i].x + 0.1);
-      placeDeadBall(sim, 0.996, s % 2 === 0 ? 0.7 : 0.3, false);
+      placeDeadBall(sim, 1.004, s % 2 === 0 ? 0.7 : 0.3, false);
       expect(tryBeginOpenPlayRestart(sim, false)).toBe(true);
       const r = sim.restart!;
       let zoneDistAtRelease = -1;
@@ -610,7 +611,7 @@ describe('v12.39.0 ⑤ set pieces', () => {
       warmUp(sim);
       // away last touched it over the y = 1 touch line deep in the away half: home throw
       const x = 0.7 + s * 0.035;
-      placeDeadBall(sim, x, 0.996, false);
+      placeDeadBall(sim, x, 1.004, false);
       expect(tryBeginOpenPlayRestart(sim, false)).toBe(true);
       const r = sim.restart!;
       expect(r.kind).toBe('throw_in');

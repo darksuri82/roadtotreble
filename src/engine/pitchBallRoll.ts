@@ -15,6 +15,23 @@
  */
 export const PITCH_LENGTH_M = 105;
 export const PITCH_WIDTH_M = 68;
+/** v12.52 ball radius (m): a size-5 ball is 22 cm across. */
+export const BALL_RADIUS_M = 0.11;
+/**
+ * v12.52 Law 9: the ball is out only when the WHOLE of it has crossed the goal line / touch line, on
+ * the ground or in the air. The lines are drawn at 0 and 1 (their width is part of the pitch), so the
+ * centre must be one radius past them (was 0.84 m / 0.54 m INSIDE the lines: whistled while in play).
+ */
+export const PITCH_LINE_OUT_X_MIN = -BALL_RADIUS_M / PITCH_LENGTH_M;
+export const PITCH_LINE_OUT_X_MAX = 1 + BALL_RADIUS_M / PITCH_LENGTH_M;
+export const PITCH_LINE_OUT_Y_MIN = -BALL_RADIUS_M / PITCH_WIDTH_M;
+export const PITCH_LINE_OUT_Y_MAX = 1 + BALL_RADIUS_M / PITCH_WIDTH_M;
+
+/** v12.52 the whole ball is over a goal line or a touch line (Law 9). */
+export function isBallWhollyOverLine(x: number, y: number): boolean {
+  return x < PITCH_LINE_OUT_X_MIN || x > PITCH_LINE_OUT_X_MAX || y < PITCH_LINE_OUT_Y_MIN || y > PITCH_LINE_OUT_Y_MAX;
+}
+
 /** Rolling resistance on the grass (m/s^2, in sim seconds). */
 export const ROLL_RESIST = 2.2;
 /** Air drag on a rolling ball (1/m): about 0.014 v^2. */

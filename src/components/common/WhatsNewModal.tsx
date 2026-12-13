@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.47.0 ~ v12.51.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.48.0 ~ v12.52.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12510' | 'v12500' | 'v12490' | 'v12480' | 'v12470';
+type WhatsNewTabId = 'v12520' | 'v12510' | 'v12500' | 'v12490' | 'v12480';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12520', label: '규칙대로의 라인 아웃·몸이 닿아야 하는 선방과 태클·더 빠른 선수와 패스·피지컬로 갈리는 질주', badge: '12.52.0' },
   { id: 'v12510', label: '실제 기록에 맞춘 결과·경고와 퇴장·자책골·올라서는 수비 라인·크로스에 뛰어드는 공격수', badge: '12.51.0' },
   { id: 'v12500', label: '미터 단위 공 물리·걷기와 질주·8방향 선수·반칙 종류별 장면·달려와 판정하는 주심', badge: '12.50.0' },
   { id: 'v12490', label: '지켜보지 않는 수비·다시 몸을 던지는 골키퍼·공격수 앞 리바운드·기대 가치로 고르는 연계', badge: '12.49.0' },
   { id: 'v12480', label: '세부 능력치까지 오르는 성장·몸이 닿아야 부는 휘슬·반칙 종류별 동작·차분한 킥오프', badge: '12.48.0' },
-  { id: 'v12470', label: '약팀의 버티기·반칙 장면·골킥과 골키퍼 배급·세트피스 루틴', badge: '12.47.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12510');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12520');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,58 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12520' && (
+            <UpdateSheet
+              version="v12.52.0"
+              isLatest
+              headline="규칙대로의 라인 아웃 · 몸이 닿아야 하는 선방과 태클 · 조금 더 빠른 선수와 패스 · 피지컬로 갈리는 전력 질주"
+              sections={[
+                {
+                  title: '규칙대로의 라인 아웃',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">공 전체가 넘어야 아웃</strong>: 공 전체가 라인을 완전히 넘어야 아웃입니다. 라인에 걸친 공은 계속 인플레이이고, 한 번 넘어간 공은 휘어 들어와도 아웃입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">보이지 않는 벽 없음</strong>: 선수는 흰 선 바로 안쪽까지 움직이고, 라인을 넘는 공은 마지막으로 닿은 선수 기준으로 스로인 · 골킥 · 코너킥이 됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '몸이 닿아야 하는 선방과 태클',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">골키퍼</strong>: 몸에서 한참 떨어진 공을 막아 내던 장면 대신, 공 쪽으로 몸을 날려 장갑이 닿는 곳에서 막습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">태클 · 몸싸움</strong>: 태클은 다리가 닿는 거리에서만 공을 뺏고, 몸싸움에서 진 선수는 튕겨 나가지 않고 비틀거립니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '더 빠르고 시원한 경기',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">속도</strong>: 선수는 약 10%, 패스는 약 12% 빨라졌습니다. 슈팅 속도는 그대로입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">피지컬로 갈리는 질주</strong>: 피지컬(PHY)이 높을수록 확실히 빠릅니다. 전력 질주는 보폭이 크고 상체를 숙여 달리며, 스피드 라인과 잔상이 남습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12510' && (
             <UpdateSheet
               version="v12.51.0"
-              isLatest
               headline="실제 기록에 맞춘 결과 엔진 · 경고와 퇴장 · 자책골 · 공 뒤로 올라서는 수비 라인 · 크로스에 뛰어드는 공격수 · 더 부지런한 볼 위닝 앵커"
               sections={[
                 {
@@ -438,75 +486,6 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-          {activeTab === 'v12470' && (
-            <UpdateSheet
-              version="v12.47.0"
-              headline="쉽게 무너지지 않는 약팀 · 반칙 장면 · 상대 압박을 읽는 골킥 · 공을 들고 배급하는 골키퍼 · 세트피스 루틴 · 더 또렷한 우리 팀"
-              sections={[
-                {
-                  title: '약팀도 버틴다',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">실수 완화</strong>: 전력이 약한 팀의 판단 흔들림 · 패스 오차 · 첫 터치 실수가 줄었습니다. 약팀 패스 성공률은 70.5%에서 77.6%로 올랐습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">위험하면 길게</strong>: 자기 진영에서 몰리면 압박을 읽지 못하는 선수도 9번이나 측면으로 길게 걷어냅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '반칙 장면',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">넘어지는 피해자</strong>: 반칙은 늦은 태클과 걸려 넘어지거나 밀려 비틀거리는 동작으로 보이고, 반칙 지점에 진홍 링, 피해자와 반칙 선수에게 각각 붉은 · 호박색 링이 잠시 남습니다. 휘슬 동안 카메라가 그 지점을 비춥니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '골킥과 골키퍼',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">상대 압박을 읽는 골킥</strong>: 상대 전술의 압박 높이 · 맨투맨 여부를 보고 짧은 빌드업 · 측면 풀백에게 띄우는 칩 · 롱킥 중 고릅니다. 점유 팀은 주로 짧게, 역습 팀과 타깃맨이 있는 팀은 길게 찹니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">손에 든 공</strong>: 골키퍼는 잡은 공을 손에 들고 살핀 뒤(최대 6초, 그동안 태클 불가) 역습이면 오버암 스로 · 사이드 발리, 차분할 때는 굴려 주거나 발밑에 내려놓고, 지킬 때는 높은 펀트로 내보냅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '세트피스 루틴',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">코너킥 6가지</strong>: 골문 앞 밀집 · 니어포스트 헤더 떨궈주기 · 스크린 · 짧은 2대1 · 박스 밖 발리 · 기습 퀵 코너. 수비는 지역 · 대인 · 혼합으로 섭니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">프리킥 · 스로인</strong>: 벽이 함께 점프하고, 벽 넘기는 칩과 짧게 내주는 패턴이 나옵니다. 상대 진영 깊은 곳에서는 롱스로 전문가가 니어포스트로 던집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '더 또렷한 우리 팀',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">머리 위 표시</strong>: 우리 선수 머리 위 ▼가 커지고 흰 하이라이트가 더해졌습니다. 역할 · 중심축 선수의 이름 알약은 항상 보이며, 상대 중심축은 진홍 ◆로 구분됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
 
         </div>
 

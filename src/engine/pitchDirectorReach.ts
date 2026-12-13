@@ -6,17 +6,20 @@
  * defender can reach its path, a parried shot bounces away from the keeper toward the poacher who
  * follows it in. Pure helpers (no state is changed): the Director asks before it kicks.
  */
-import { meterDist } from './pitchBallRoll';
+import { meterDist, PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
 import { GK_CLAIM_MAX_DEPTH, GK_CLAIM_MAX_Y_OFFSET } from './pitchGoalkeeperEngine';
 import type { BallFlightType, PlayerAgentState, SimVec2 } from './pitchSimTypes';
 import {
+  clamp,
   getAttackDepth,
   GK_DIVE_CONTACT_RADIUS,
   INTERCEPT_FOOT_RADIUS,
   INTERCEPT_MAX_Z,
   INTERCEPT_MIN_PROGRESS,
-  PASS_RECEPTION_RADIUS,
   resolvePassFlightTiming,
+  STRETCH_REACH_M,
+  AERIAL_PASS_MAX_SEC,
+  GROUND_PASS_MAX_SEC,
   solvePassLaunch,
   SUBSTEP_DT,
 } from './pitchSkillBallPhysics';
@@ -40,13 +43,56 @@ export const DIRECTOR_SAFE_DELIVERY_KEEP_MARGIN = 0.3;
 /** How long the passer may keep the ball waiting for a lane that is really open / a runner in range. */
 export const DIRECTOR_SAFE_DELIVERY_MAX_HOLD_SEC = 1.1;
 /** The runner may meet the ball this long after it arrives (it is a ball into his run, not a chase). */
-export const DIRECTOR_SAFE_DELIVERY_MAX_LATE_SEC = 0.3;
+export const DIRECTOR_SAFE_DELIVERY_MAX_LATE_SEC = 0.15;
 /** A parried / blocked rebound lands at least this far from the keeper (5.5 m). */
 export const DIRECTOR_REBOUND_MIN_KEEPER_GAP = 0.052;
 /** ... and at most this far from where the first shot was stopped. */
 export const DIRECTOR_REBOUND_MAX_TRAVEL = 0.11;
 /** How long the keeper is down after the first save before he can push up again. */
 export const DIRECTOR_REBOUND_KEEPER_DOWN_SEC = 0.42;
+
+/**
+ * v12.52 seconds the runner needs to get a foot to a ball at `c`: his real run (m) up to a stretched
+ * leg's reach (the same reach the reception physics allows, not a 2 m normalized bubble).
+ */
+export function resolveRunnerReachSec(
+  runner: SimVec2 & { readonly vx?: number; readonly vy?: number },
+  c: SimVec2,
+  runnerSpeed: number,
+): number {
+  const gapM = meterDist(c.x - runner.x, c.y - runner.y);
+  const runM = Math.max(0, gapM - STRETCH_REACH_M * DIRECTOR_RUNNER_REACH_SHARE);
+  const topMs = Math.max(1, runnerSpeed * PITCH_LENGTH_M);
+  // v12.52 a man standing still has to get up to speed first; only the part of his run already
+  // heading for the spot counts (a man running across it starts that run from scratch)
+  const ux = gapM > 1e-6 ? ((c.x - runner.x) * PITCH_LENGTH_M) / gapM : 0;
+  const uy = gapM > 1e-6 ? ((c.y - runner.y) * PITCH_WIDTH_M) / gapM : 0;
+  const vxM = (runner.vx ?? 0) * PITCH_LENGTH_M;
+  const vyM = (runner.vy ?? 0) * PITCH_WIDTH_M;
+  const along = vxM * ux + vyM * uy;
+  const v0 = clamp(along, 0, topMs);
+  // the run he is on that does not head for the spot has to be braked and turned first (a man
+  // sprinting across the line of the ball cannot be on it at once)
+  const crossMs = Math.hypot(vxM - along * ux, vyM - along * uy) + Math.max(0, -along);
+  const turnSec = (crossMs * DIRECTOR_RUNNER_TURN_SHARE) / DIRECTOR_RUNNER_ACCEL_MS2;
+  const accelSec = (topMs - v0) / DIRECTOR_RUNNER_ACCEL_MS2;
+  const accelRunM = ((v0 + topMs) / 2) * accelSec;
+  if (runM >= accelRunM) return turnSec + accelSec + (runM - accelRunM) / topMs;
+  // he gets there while still accelerating: runM = v0 t + a t^2 / 2
+  const a = DIRECTOR_RUNNER_ACCEL_MS2;
+  return turnSec + (-v0 + Math.sqrt(v0 * v0 + 2 * a * runM)) / a;
+}
+/**
+ * v12.52 the acceleration the planner counts on for a runner getting up to speed (m/s^2): the mean
+ * push from a jog to his top speed (the steering eases off as he nears it), not the first stride's.
+ */
+export const DIRECTOR_RUNNER_ACCEL_MS2 = 6;
+/** v12.52 share of the braking of a run across the spot the planner adds (the turn overlaps the new run). */
+export const DIRECTOR_RUNNER_TURN_SHARE = 0.35;
+/** v12.52 a weighted delivery arrives this long after the runner can reach its spot. */
+export const DIRECTOR_DELIVERY_WEIGHT_SLACK_SEC = 0.04;
+/** v12.52 share of the stretch reach the planner counts on (the rest is the stretch lunge's margin). */
+export const DIRECTOR_RUNNER_REACH_SHARE = 0.8;
 
 /** Penalty area of the side defending `defendIsHome`'s goal. */
 export function isInsideOwnBox(defendIsHome: boolean, x: number, y: number): boolean {
@@ -65,6 +111,26 @@ function reachOf(agent: PlayerAgentState, defendIsHome: boolean, x: number, y: n
     return inClaimZone && z <= DIRECTOR_REACH_KEEPER_MAX_Z ? DIRECTOR_REACH_KEEPER_RADIUS : Infinity;
   }
   return z <= DIRECTOR_REACH_OUTFIELD_MAX_Z ? INTERCEPT_FOOT_RADIUS : Infinity;
+}
+
+/** v12.52 the planner's acceleration in pitch units (x-equivalent) per s^2. */
+const COVER_ACCEL = DIRECTOR_RUNNER_ACCEL_MS2 / PITCH_LENGTH_M;
+
+/** Distance (pitch units) a man covers in `sec` from pace `v0` up to top pace `v`. */
+function coverableDist(sec: number, v0: number, v: number): number {
+  if (sec <= 0) return 0;
+  const tAcc = Math.max(0, (v - v0) / COVER_ACCEL);
+  if (sec <= tAcc) return v0 * sec + 0.5 * COVER_ACCEL * sec * sec;
+  return (v0 + v) * 0.5 * tAcc + v * (sec - tAcc);
+}
+
+/** Seconds a man needs to cover `dist` (pitch units) from pace `v0` up to top pace `v`. */
+function coverSec(dist: number, v0: number, v: number): number {
+  if (dist <= 0) return 0;
+  const tAcc = Math.max(0, (v - v0) / COVER_ACCEL);
+  const accDist = (v0 + v) * 0.5 * tAcc;
+  if (dist >= accDist) return tAcc + (dist - accDist) / Math.max(1e-6, v);
+  return (-v0 + Math.sqrt(v0 * v0 + 2 * COVER_ACCEL * dist)) / COVER_ACCEL;
 }
 
 function sprintSpeedOf(agent: PlayerAgentState): number {
@@ -100,6 +166,9 @@ export function resolveRunnerHeadStart(params: {
   for (const d of defenders) {
     const v = speedOf ? speedOf(d) : sprintSpeedOf(d);
     const react = DIRECTOR_REACH_REACTION_SEC + (delayOf ? delayOf(d) : 0);
+    // v12.52 the same legs as the runner: from the pace he already has up to his top speed
+    const v0 = Math.min(v, Math.hypot(d.vx ?? 0, d.vy ?? 0));
+    const cover = (sec: number) => coverableDist(sec, v0, v);
     // cut out in flight (the last stretch is the end point's contest below)
     for (let j = first; j < n - 3; j += 1) {
       const t = j * SUBSTEP_DT;
@@ -108,7 +177,7 @@ export function resolveRunnerHeadStart(params: {
       const py = path[j * 3 + 1];
       const r = reachOf(d, defendIsHome, px, py, path[j * 3 + 2]);
       if (!Number.isFinite(r)) continue;
-      if (Math.hypot(px - d.x, py - d.y) <= r + v * Math.max(0, t - react)) {
+      if (Math.hypot(px - d.x, py - d.y) <= r + cover(t - react)) {
         if (t - collectSec < margin) {
           margin = t - collectSec;
           idx = d.slotIndex;
@@ -119,7 +188,7 @@ export function resolveRunnerHeadStart(params: {
     // the end point: whoever is there first plays it; both already waiting when it drops is a
     // shoulder-to-shoulder duel (the runner, set for it, is not beaten by a man who is merely there)
     const rEnd = reachOf(d, defendIsHome, endPoint.x, endPoint.y, 0);
-    const tEnd = react + Math.max(0, Math.hypot(endPoint.x - d.x, endPoint.y - d.y) - rEnd) / v;
+    const tEnd = react + coverSec(Math.max(0, Math.hypot(endPoint.x - d.x, endPoint.y - d.y) - rEnd), v0, v);
     const endMargin =
       tEnd < duration && runnerSec < duration
         ? (tEnd - runnerSec) * END_DUEL_WEIGHT
@@ -140,6 +209,8 @@ export function previewDirectorFlight(params: {
   flightType: BallFlightType;
   speedOverride?: number;
   maxArcZ?: number;
+  /** v12.52 the delivery is weighted to arrive no sooner than this (s), as launchBallFlight plays it */
+  minDuration?: number;
 }): { path: number[]; duration: number } {
   const { from, to, flightType, speedOverride, maxArcZ } = params;
   const dist = Math.hypot(to.x - from.x, to.y - from.y);
@@ -150,7 +221,10 @@ export function previewDirectorFlight(params: {
     fromZ: params.fromZ > 0.04 ? Math.min(0.95, params.fromZ) : 0,
     toX: to.x,
     toY: to.y,
-    duration: timing.duration,
+    duration: Math.max(
+      timing.duration,
+      Math.min(params.minDuration ?? 0, timing.aerial ? AERIAL_PASS_MAX_SEC : GROUND_PASS_MAX_SEC),
+    ),
     aerial: timing.aerial,
   });
   return { path: launch.path, duration: launch.duration };
@@ -190,8 +264,9 @@ export function pickDirectorSafeDelivery(params: {
 }): DirectorDeliveryPick {
   const { from, planned, flightType, receiver, receiverSpeed, defenders, defendIsHome, attackIsHome } = params;
   const evalAt = (c: SimVec2) => {
-    const fl = previewDirectorFlight({ from, fromZ: params.fromZ, to: c, flightType, speedOverride: params.speedOverride });
-    const tRecv = Math.max(0, Math.hypot(c.x - receiver.x, c.y - receiver.y) - PASS_RECEPTION_RADIUS) / receiverSpeed;
+    const tRecv = resolveRunnerReachSec(receiver, c, receiverSpeed);
+    // v12.52 the ball is weighted for him (see launchBallFlight minDuration): the defenders get that time too
+    const fl = previewDirectorFlight({ from, fromZ: params.fromZ, to: c, flightType, speedOverride: params.speedOverride, minDuration: tRecv + DIRECTOR_DELIVERY_WEIGHT_SLACK_SEC });
     const h = resolveRunnerHeadStart({
       defenders,
       defendIsHome,
@@ -292,7 +367,7 @@ export function pickDirectorReboundSpot(params: {
   const keeperDelay = (a: PlayerAgentState) => (a.slotIndex === 0 ? DIRECTOR_REBOUND_KEEPER_DOWN_SEC : 0);
   const evalAt = (c: SimVec2) => {
     const fl = previewDirectorFlight({ from, fromZ: 0.06, to: c, flightType: 'loose', speedOverride: params.speedOverride, maxArcZ: params.maxArcZ ?? 0.34 });
-    const tRecv = Math.max(0, Math.hypot(c.x - scorer.x, c.y - scorer.y) - PASS_RECEPTION_RADIUS) / scorerSpeed;
+    const tRecv = resolveRunnerReachSec(scorer, c, scorerSpeed);
     return resolveRunnerHeadStart({
       defenders,
       defendIsHome,

@@ -50,6 +50,10 @@ import {
   resolveGkPrimaryColor,
   collectEnteredActionFrames,
   PITCH_ACTION_KEYFRAME_FX,
+  PITCH_SPRINT_AFTERIMAGE_MIN_MS,
+  PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS,
+  PITCH_SPRINT_START_FROM_MS,
+  PITCH_SPRINT_START_TO_MS,
   PITCH_SPRITE_ACTION_SPECS,
   resolvePitchSpriteHeadLiftPx,
   resolvePitchSpriteFrameSource,
@@ -84,6 +88,7 @@ import {
   drawFoulSpotHighlight,
 } from '../../engine/pitchPixelSprites';
 import type { PitchRenderAssetCache } from '../../engine/pitchPixelSprites';
+import { PITCH_LENGTH_M, PITCH_WIDTH_M } from '../../engine/pitchBallRoll';
 import {
   applyStadiumLightingPass,
   drawPixelGoalsBackLayer,
@@ -802,6 +807,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       () => 'hold_shape',
     );
     const sprintDustTimers = new Float32Array(22);
+    // v12.52 seconds left in which a walk / jog bursting into a sprint kicks up push-off dust
+    const sprintStartWindows = new Float32Array(22);
     const roleFxCooldowns = new Float32Array(22);
     const agentBounceTimers = new Float32Array(22);
     // v12.38.1 frame-synced action FX trackers (last local frame, once-cue mask, shot struck)
@@ -1509,6 +1516,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         prevAgentIntents[11 + i] = aa.offBallIntent;
       }
       sprintDustTimers.fill(0);
+      sprintStartWindows.fill(0);
       roleFxCooldowns.fill(0);
       agentBounceTimers.fill(0);
       prevAgentFxFrames.fill(-1);
@@ -1617,7 +1625,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               const keySpec = PITCH_SPRITE_ACTION_SPECS[ag.spriteAction];
               collectEnteredActionFrames(prevLocal, local, keySpec.frameCount, keySpec.loop, enteredFxFrames);
               prevAgentFxFrames[flatIdx] = local;
-              const moveSpeed = Math.hypot(ag.vx, ag.vy);
+              const moveSpeed = Math.hypot(ag.vx * PITCH_LENGTH_M, ag.vy * PITCH_WIDTH_M);
               const cosF = Math.cos(ag.facingAngle);
               const sinF = Math.sin(ag.facingAngle);
               for (let ei = 0; ei < enteredFxFrames.length; ei += 1) {
@@ -1764,6 +1772,26 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           } else if (!isFastStride) {
             sprintDustTimers[flatIdx] = 0;
           }
+
+          // v12.52 push-off: a walk or jog that bursts into a sprint throws a clean puff of turf behind
+          const speedMs = Math.hypot(ag.vx * PITCH_LENGTH_M, ag.vy * PITCH_WIDTH_M);
+          if (speedMs < PITCH_SPRINT_START_FROM_MS) {
+            sprintStartWindows[flatIdx] = 0.7;
+          } else if (sprintStartWindows[flatIdx] > 0) {
+            sprintStartWindows[flatIdx] -= stepDt;
+            if (speedMs >= PITCH_SPRINT_START_TO_MS && isFastStride && ag.sprintFactor > 0.7) {
+              const pushAngle = Math.atan2(ag.vy, ag.vx);
+              fxPool.spawn({
+                kind: 'dust_burst',
+                x: ag.x - Math.cos(pushAngle) * 0.004,
+                y: ag.y - Math.sin(pushAngle) * 0.004,
+                angle: pushAngle + Math.PI,
+                count: 4,
+                speedMult: curSpeed,
+              });
+              sprintStartWindows[flatIdx] = 0;
+            }
+          }
         }
       }
 
@@ -1859,12 +1887,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             skillMove && skillMove.isHome === isH && skillMove.actorIdx === idx,
           );
           const isSkillAction = isSkillBodyAction(ag.spriteAction);
+          // v12.52 metres / s: only a genuinely quick runner at full tilt trails a silhouette
           const isExplosiveSprint =
             (ag.spriteAction === 'sprint' ||
+              ag.spriteAction === 'chase_sprint' ||
               ag.spriteAction === 'knock_on_sprint' ||
+              ag.spriteAction === 'dribble_sprint' ||
               ag.spriteAction === 'stop_and_go_burst') &&
             ag.sprintFactor > 0.88 &&
-            Math.hypot(ag.vx, ag.vy) > 0.21;
+            ag.profile.baseMaxSpeed * 1.1 * PITCH_LENGTH_M >= PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS &&
+            Math.hypot(ag.vx * PITCH_LENGTH_M, ag.vy * PITCH_WIDTH_M) >= PITCH_SPRINT_AFTERIMAGE_MIN_MS;
           if (!isSkillMoveActor && !isSkillAction && !isExplosiveSprint) continue;
 
           const teamPrimary = isH ? cachedKitColors.homeFill : cachedKitColors.awayFill;

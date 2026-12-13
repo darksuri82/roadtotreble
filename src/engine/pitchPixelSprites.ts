@@ -2031,7 +2031,7 @@ export interface PitchActionKeyframeFx {
   readonly skipOnShot?: boolean;
   /** Fires only on the first pass of a looping action. */
   readonly once?: boolean;
-  /** Fires only while the player moves at least this fast (pitch units / s). */
+  /** Fires only while the player moves at least this fast (v12.52: metres / s on the 105 x 68 m pitch). */
   readonly minSpeed?: number;
   /** v12.45 render-only hitstop held once on this frame (seconds; skipped at 4x). */
   readonly hitstopSec?: number;
@@ -2039,6 +2039,14 @@ export interface PitchActionKeyframeFx {
 
 /** v12.45 the one strike hitstop of the bicycle scissors and the flying header. */
 export const PITCH_STRIKE_HITSTOP_SEC = 0.036;
+
+/** v12.52 metres / s a sprinter must hold before the silhouette afterimage trails him (only the genuinely quick reach it). */
+export const PITCH_SPRINT_AFTERIMAGE_MIN_MS = 11.2;
+/** v12.52 the runner's own top speed (metres / s) must also be this high: a slow player boosted for a moment gets no trail. */
+export const PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS = 10.9;
+/** v12.52 push-off dust when a player bursts into a sprint from a walk or jog (metres / s before / after). */
+export const PITCH_SPRINT_START_FROM_MS = 4.5;
+export const PITCH_SPRINT_START_TO_MS = 6.5;
 
 const BEHIND = Math.PI;
 
@@ -2051,7 +2059,7 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
   sprint: [
     { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
     { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
-    { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 0.2 },
+    { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 10.2 },
   ],
   dribble_run: [
     { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
@@ -2061,13 +2069,13 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
   knock_on_sprint: [
     { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
     { frame: 5, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
-    { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 0.17 },
+    { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 9.8 },
   ],
   // v12.44 ball-glued run at pace: lighter dust, a faint streak only on a real burst
   dribble_sprint: [
     { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
     { frame: 5, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
-    { frame: 3, kind: 'speed_lines', count: 1, minSpeed: 0.185 },
+    { frame: 3, kind: 'speed_lines', count: 1, minSpeed: 9.6 },
   ],
   // v12.44 the chase: plain foot-plant dust (no arcade streaks)
   chase_sprint: [
@@ -2182,13 +2190,13 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
   stop_and_go_burst: [
     { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
     { frame: 6, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
-    { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 0.16 },
+    { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 8.5 },
   ],
   decel_plant_cut: [
     { frame: 0, kind: 'skid_mark', once: true },
     { frame: 0, kind: 'dust_burst', count: 3, ahead: 0.004 },
     { frame: 4, kind: 'dust_burst', count: 2, ahead: 0.003 },
-    { frame: 2, kind: 'speed_lines', count: 1, turn: BEHIND, once: true, minSpeed: 0.09 },
+    { frame: 2, kind: 'speed_lines', count: 1, turn: BEHIND, once: true, minSpeed: 5.5 },
   ],
   // ---- v12.45 first touches: a soft puff where the ball dies, grass under the set ----
   trap_directional_inside: [

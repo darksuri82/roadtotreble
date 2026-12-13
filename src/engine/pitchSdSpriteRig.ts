@@ -2694,17 +2694,20 @@ function sampleGait(keys: readonly GaitKey[], phase: number): { hip: number; kne
   return { hip: keys[0][1], knee: keys[0][2] };
 }
 
-/** v12.38 full sprint: front thigh driven to +64deg, back leg fully extended to -58deg (flight on f0 / f4). */
+/**
+ * v12.38 full sprint, v12.52 opened up: front thigh driven to +70deg, back leg fully extended to -62deg
+ * and a tighter heel tuck on the recovery (flight on f0 / f4).
+ */
 const SPRINT_KEYS: readonly GaitKey[] = [
-  [0.0, 64, 34],
-  [0.125, 34, 18],
+  [0.0, 70, 34],
+  [0.125, 38, 18],
   [0.25, 2, 24],
-  [0.375, -32, 18],
-  [0.5, -58, 26],
-  [0.625, -34, 110],
-  [0.75, 12, 128],
-  [0.875, 52, 88],
-  [1.0, 64, 34],
+  [0.375, -34, 18],
+  [0.5, -62, 26],
+  [0.625, -36, 114],
+  [0.75, 12, 134],
+  [0.875, 56, 90],
+  [1.0, 70, 34],
 ];
 
 /** v12.38 open jog: a clear knee lift (+44deg) and a strong back kick (-40deg). */
@@ -3220,17 +3223,18 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     bob: [2.5, -0.6, 0.3, 1.4],
     torsoGain: 0.28,
   });
+  // v12.52 a sharper attack angle: more forward lean, a bigger arm drive and a higher flight bounce
   const sprint = gaitFrames(SPRINT_KEYS, 8, {
     yaw: 24,
     headYaw: 52,
-    pitch: 10,
-    armGain: 1.15,
-    armOffset: 5.4,
+    pitch: 13,
+    armGain: 1.3,
+    armOffset: 6,
     elbow: 96,
     armAb: 14,
     faceMood: 'determined',
-    headTilt: () => -4,
-    bob: [3.5, -0.8, 0.4, 2.0],
+    headTilt: () => -5,
+    bob: [4.2, -1.0, 0.4, 2.4],
     torsoGain: 0.34,
   });
   // v12.42 polish: a little more lean over the ball and the eyes on it through the touch beat

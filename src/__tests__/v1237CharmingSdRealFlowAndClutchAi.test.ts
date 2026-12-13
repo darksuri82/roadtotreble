@@ -45,7 +45,10 @@ import {
 import type { PitchSimState } from '../engine/pitchSimTypes';
 import {
   CLEAR_DANGER_MAX_ARC_Z,
+  AERIAL_PASS_MAX_SEC,
+  BALL_GRAVITY,
   CLEAR_DANGER_MIN_ARC_Z,
+  LOFTED_MAX_PACE_MS,
   CLEAR_DANGER_OWN_DEPTH,
   CLEAR_DANGER_PRESS_DIST,
   CLEAR_DANGER_SAFE_LANE,
@@ -299,9 +302,9 @@ function forceAwayGoalKick(sim: PitchSimState): boolean {
   b.flightProgress = 1;
   b.passTargetTeamIsHome = null;
   b.passTargetIdx = null;
-  b.x = 0.996;
+  b.x = 1.004; // v12.52 the whole ball over the line
   b.y = 0.3;
-  b.prevX = 0.996;
+  b.prevX = 1.004;
   b.prevY = 0.3;
   b.z = 0;
   b.vx = 0;
@@ -577,10 +580,12 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
         expect(dist).toBeGreaterThanOrEqual(LONG_GOAL_KICK_MIN_DIST - 0.02);
         expect(dist).toBeLessThanOrEqual(LONG_GOAL_KICK_MAX_DIST + 1e-6);
         expect(b.maxArcZ).toBeGreaterThanOrEqual(0.4);
-        // real projectile: a 1.35s flight under the pitch gravity peaks just under 0.60
-        expect(b.maxArcZ).toBeLessThanOrEqual(0.6);
+        // real projectile (apex = g T^2 / 8). v12.52 a lofted kick averages at most LOFTED_MAX_PACE_MS
+        // along the ground, so a 62-69 m goal kick hangs the full ~2.0 s and peaks ~1.3 (~8 m), where the
+        // old 1.35 s / 0.60 kick flew 48 m/s flat
+        expect(b.maxArcZ).toBeLessThanOrEqual((BALL_GRAVITY * AERIAL_PASS_MAX_SEC ** 2) / 8 + 0.01);
         expect(b.flightDuration).toBeGreaterThanOrEqual(LONG_GOAL_KICK_MIN_FLIGHT_SEC - 1e-6);
-        expect(b.flightDuration).toBeLessThanOrEqual(1.75);
+        expect(b.flightDuration).toBeLessThanOrEqual(AERIAL_PASS_MAX_SEC + 1e-6);
         // it is dropped into the opponents' half, onto a target man with a marker on him
         expect(sim.longKickDuel).not.toBeNull();
         expect(b.destX).toBeLessThan(0.5);
@@ -786,9 +791,14 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
       if (carrier.lastActionId === 'clear_danger') {
         cleared += 1;
         // up the pitch, and really in the air: the kick peaks inside the 0.28-0.42 band
+        // v12.52 ... or, for a long hoof, as high as its hang at LOFTED_MAX_PACE_MS asks (apex = g T^2 / 8)
         expect(sim.ball.destX).toBeGreaterThan(carrier.x + 0.2);
         expect(sim.ball.maxArcZ).toBeGreaterThanOrEqual(CLEAR_DANGER_MIN_ARC_Z - 0.005);
-        expect(sim.ball.maxArcZ).toBeLessThanOrEqual(CLEAR_DANGER_MAX_ARC_Z + 0.005);
+        const clearM = Math.hypot((sim.ball.destX - sim.ball.originX) * 105, (sim.ball.destY - sim.ball.originY) * 68);
+        const hangSec = Math.min(AERIAL_PASS_MAX_SEC, clearM / LOFTED_MAX_PACE_MS);
+        expect(sim.ball.maxArcZ).toBeLessThanOrEqual(
+          Math.max(CLEAR_DANGER_MAX_ARC_Z, (BALL_GRAVITY * hangSec ** 2) / 8) + 0.02,
+        );
       } else {
         safePasses += 1;
         expect(sim.ball.passTargetTeamIsHome).toBe(true);

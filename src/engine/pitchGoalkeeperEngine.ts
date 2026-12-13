@@ -11,7 +11,9 @@ import {
   claimBallForKeeper,
   clamp,
   getAttackDepth,
-  GK_DIVE_CONTACT_RADIUS,
+  bodyGapM,
+  FOOT_REACH_M,
+  GK_HANDS_REACH_M,
   INTERCEPT_MAX_Z,
   isLooseBall,
   launchBallFlight,
@@ -48,6 +50,10 @@ export const GK_CLAIM_MAX_DEPTH = 0.095;
 export const GK_CLAIM_MAX_Y_OFFSET = 0.16;
 export const GK_CLAIM_MAX_Z = 0.42;
 export const GK_CLAIM_REACH = 0.034;
+/** v12.52 a claimed cross is caught at the top of his leap: his hands reach this far from his centre (m). */
+export const GK_CLAIM_REACH_M = 1.8;
+/** v12.52 the low collapse onto a long touch reaches the ball at his full length (m). */
+export const GK_SMOTHER_REACH_M = 1.8;
 /** 1v1: a carrier through on goal inside this own depth brings him off his line along the bisector. */
 export const GK_ONE_V_ONE_MAX_DEPTH = 0.2;
 export const GK_ONE_V_ONE_DEPTH_MIN = 0.06;
@@ -334,8 +340,9 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
       speedBoost: GK_RUSH_SPEED_BOOST,
       isDefendingTeam: true,
     });
-    const reach = Math.hypot(ball.x - gk.x, ball.y - gk.y);
-    if (ball.flightProgress >= 0.55 && ball.z <= GK_CLAIM_MAX_Z && reach <= GK_CLAIM_REACH) {
+    // v12.52 metres: his hands at the top of his leap, not a 3.6 m bubble
+    const reach = bodyGapM(gk, ball.x, ball.y);
+    if (ball.flightProgress >= 0.55 && ball.z <= GK_CLAIM_MAX_Z && reach <= GK_CLAIM_REACH_M) {
       // v12.45: a contested high ball is punched; otherwise the leap-and-catch (or a chest-high catch)
       const claimZ = ball.z;
       if (claimZ >= GK_PUNCH_MIN_Z && nearestOutfieldDist(oppAgents, ball.x, ball.y) <= GK_PUNCH_CONTEST_DIST) {
@@ -394,7 +401,8 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
           speedBoost: 1.2,
           isDefendingTeam: true,
         });
-        if (Math.hypot(ball.x - gk.x, ball.y - gk.y) <= GK_DIVE_CONTACT_RADIUS) {
+        // v12.52 the collapse reaches the ball at his full length (m), not from 3.8 m away
+        if (bodyGapM(gk, ball.x, ball.y) <= GK_SMOTHER_REACH_M) {
           const inBox =
             getAttackDepth(isHome, gk.x) <= OWN_BOX_DEPTH && Math.abs(gk.y - 0.5) <= OWN_BOX_HALF_WIDTH;
           if (inBox) {
@@ -447,8 +455,9 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
     if (loose || slowPass) {
       // v12.45 (freeze fix) the ball at his feet is never left standing: hands in the box (0 ms),
       // a first-time clear with an opponent closing in
-      const gkToBallNow = Math.hypot(ball.x - gk.x, ball.y - gk.y);
-      if (gkToBallNow <= GK_LOOSE_CLAIM_REACH && ball.z <= GK_LOOSE_CLAIM_MAX_Z && gk.touchCooldown <= 0) {
+      // v12.52 his hands / feet have to reach it (m)
+      const gkToBallNow = bodyGapM(gk, ball.x, ball.y);
+      if (gkToBallNow <= GK_HANDS_REACH_M && ball.z <= GK_LOOSE_CLAIM_MAX_Z && gk.touchCooldown <= 0) {
         if (nearestOutfieldDist(oppAgents, ball.x, ball.y) <= GK_LOOSE_CLEAR_OPP_DIST) {
           keeperFirstTimeClear(ctx, gk);
           setKeeperMode(state, gk, null);
@@ -506,7 +515,8 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
           setKeeperMode(state, gk, 'sweep');
           gk.roleAction = 'keeper';
           const gkToBall = Math.hypot(ball.x - gk.x, ball.y - gk.y);
-          if (loose && gkToBall <= GK_FIRST_TIME_CLEAR_REACH && ball.z < INTERCEPT_MAX_Z) {
+          // v12.52 his boot has to reach it (m)
+          if (loose && bodyGapM(gk, ball.x, ball.y) <= FOOT_REACH_M * 1.15 && ball.z < INTERCEPT_MAX_Z) {
             if (nearestOutfieldDist(oppAgents, ball.x, ball.y) <= GK_FIRST_TIME_CLEAR_OPP_DIST) {
               keeperFirstTimeClear(ctx, gk);
               setKeeperMode(state, gk, null);

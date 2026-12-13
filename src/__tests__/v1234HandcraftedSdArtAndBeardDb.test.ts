@@ -675,7 +675,7 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
       let peakZ = 0;
       let peakWrongFoot = 0;
       let minLat = 0;
-      let maxLat = 0;
+      let maxInFromStart = 0;
       let steps = 0;
       const cues = new Set<string>();
       while (sim.activeSkillMove && steps < 120) {
@@ -687,7 +687,7 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
         peakWrongFoot = Math.max(peakWrongFoot, defender.wrongFootedTimer);
         // ball offset from the dribbler's own feet (the body keeps moving while the ball is worked)
         minLat = Math.min(minLat, b.y - carrier.y);
-        maxLat = Math.max(maxLat, b.y - carrier.y);
+        maxInFromStart = Math.max(maxInFromStart, b.y - 0.48);
         cues.add(b.fxCue);
         steps += 1;
       }
@@ -708,8 +708,11 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
       }
       if (spec.id === 'elastico') {
         // pushed OUT to the far side first, then snapped back IN past the start line
+        // v12.52 a skill touch is a push (<= 8.5 m/s over his run), not a 30-50 m/s rocket: the snap back
+        // crosses the line the ball started on (here ~3.7 m past it) while the dribbler keeps cutting
+        // across with it, so it no longer overtakes his own feet by 2.4 m
         expect(minLat).toBeLessThan(-0.026);
-        expect(maxLat).toBeGreaterThan(0.036);
+        expect(maxInFromStart).toBeGreaterThan(0.036);
         expect(cues.has('curve_ribbon')).toBe(true);
       }
       if (spec.id === 'nutmeg_poke') {
@@ -859,15 +862,18 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.51.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.51.0');
+  it('18. v12.34.0 stays in the notes (v12.52.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.52.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.51.0', 'v12.50.0', 'v12.49.0', 'v12.48.0', 'v12.47.0']) {
+    for (const v of ['v12.52.0', 'v12.51.0', 'v12.50.0', 'v12.49.0', 'v12.48.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.52.0: the v12.47.0 tab rolled off; v12.51.0: the v12.46.0 tab rolled off
+    expect(whatsNewSrc).not.toContain('v12.47.0');
+    expect(whatsNewSrc).not.toContain('v12.46.0');
     // v12.50.0: the v12.45.0 tab rolled off
     expect(whatsNewSrc).not.toContain('v12.45.0');
     // v12.49.0: the v12.44.0 tab rolled off

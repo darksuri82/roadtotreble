@@ -199,40 +199,45 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 // ----------------------------------------------------------------------------
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
-  it('1. release: v12.33.0 stays in the notes (v12.51.0 is current), What\'s New keeps the latest 5 updates (v12.47.0 ~ v12.51.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.51.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.51.0');
+  it('1. release: v12.33.0 stays in the notes (v12.52.0 is current), What\'s New keeps the latest 5 updates (v12.48.0 ~ v12.52.0) without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.52.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.52.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.50.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.51.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[2].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.50.0');
     expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[3].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[3].version).toBe('v12.49.0');
     expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.48.0');
     expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[5].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.47.0');
     expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[6].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.46.0');
     expect(PATCH_NOTES[6].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[7].version).toBe('v12.45.0');
     expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[8].version).toBe('v12.44.0');
     expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[9].version).toBe('v12.43.0');
     expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[10].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[11].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[10].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[11].version).toBe('v12.42.0');
     expect(PATCH_NOTES[11].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[12].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[12].version).toBe('v12.41.0');
     expect(PATCH_NOTES[12].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[13].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[13].tag).toBe('MAJOR');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.33.0')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.47.0 ~ v12.51.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.48.0 ~ v12.52.0');
+    // v12.52.0: the v12.47.0 tab rolled off the popup (it lives on in the full patch notes)
+    expect(whatsNewSrc).toContain('version="v12.48.0"');
+    expect(whatsNewSrc).not.toContain('version="v12.47.0"');
+    expect(whatsNewSrc).not.toContain('v12470');
     // v12.51.0: the v12.46.0 tab rolled off the popup (it lives on in the full patch notes)
-    expect(whatsNewSrc).toContain('version="v12.47.0"');
     expect(whatsNewSrc).not.toContain('version="v12.46.0"');
     expect(whatsNewSrc).not.toContain('v12460');
     // v12.50.0: the v12.45.0 tab rolled off the popup (it lives on in the full patch notes)
@@ -275,7 +280,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(whatsNewSrc).not.toContain('version="v12.33.0"');
     expect(whatsNewSrc).not.toContain('v12330');
     expect(whatsNewSrc).not.toContain('v12281');
-    const latest = JSON.stringify(PATCH_NOTES[2]);
+    const latest = JSON.stringify(PATCH_NOTES[3]);
     expect(/\bAI\b|봇|컴퓨터/.test(latest)).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
   });
@@ -576,7 +581,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   it('11. end line: a deflected cross is dead mid-flight and gives a corner on the side it crossed; a pass that crosses a touch line mid-flight is a throw-in', () => {
     const sim = makeSim('v1233-inflight-corner');
     warmUp(sim);
-    freezeBallAt(sim, 0.995, 0.28);
+    freezeBallAt(sim, 1.004, 0.28); // v12.52 the whole ball over the line
     sim.ball.flightType = 'cross';
     sim.ball.flightProgress = 0.6;
     sim.ball.lastTouchTeamIsHome = false; // away defends x = 1 -> defender's touch
@@ -590,7 +595,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
 
     const side = makeSim('v1233-inflight-side');
     warmUp(side);
-    freezeBallAt(side, 0.5, 0.996);
+    freezeBallAt(side, 0.5, 1.004);
     side.ball.flightType = 'ground_pass';
     side.ball.flightProgress = 0.5;
     side.ball.lastTouchTeamIsHome = true;
@@ -601,10 +606,16 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     // ...unless the ball is on its way back IN (a throw-in released from behind the line)
     const back = makeSim('v1233-inflight-reentry');
     warmUp(back);
-    freezeBallAt(back, 0.5, 0.996);
+    freezeBallAt(back, 0.5, 1.004);
     back.ball.flightType = 'ground_pass';
     back.ball.flightProgress = 0.2;
     back.ball.vy = -0.3;
+    // v12.52 only a ball struck from out there (a throw-in) is on its way in; a ball that went out
+    // and curls back is out (Law 9)
+    back.ball.originX = 0.5;
+    back.ball.originY = 1.01;
+    back.ball.destX = 0.5;
+    back.ball.destY = 0.85;
     back.ball.lastTouchTeamIsHome = true;
     expect(tryBeginOpenPlayRestart(back, false)).toBe(false);
     expect(back.restart).toBeNull();
@@ -627,7 +638,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
 
     const sim = makeSim('v1233-throw-x');
     warmUp(sim);
-    freezeBallAt(sim, 0.37, 0.995);
+    freezeBallAt(sim, 0.37, 1.004);
     sim.ball.lastTouchTeamIsHome = true;
     expect(tryBeginOpenPlayRestart(sim, false)).toBe(true);
     expect(sim.restart?.kind).toBe('throw_in');

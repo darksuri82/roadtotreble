@@ -1,4 +1,12 @@
-import { meterDist, meterSpeed } from './pitchBallRoll';
+import {
+  isBallWhollyOverLine,
+  meterDist,
+  meterSpeed,
+  PITCH_LINE_OUT_X_MAX,
+  PITCH_LINE_OUT_X_MIN,
+  PITCH_LINE_OUT_Y_MAX,
+  PITCH_LINE_OUT_Y_MIN,
+} from './pitchBallRoll';
 import type {
   BallState,
   PitchFoulStyle,
@@ -44,6 +52,7 @@ import {
   resolveGoalKickExecution,
   resolvePassFlightTiming,
   setAgentPose,
+  recordBallTouch,
   showBroadcastBanner,
   solvePassLaunch,
   WHISTLE_BEAT_SECONDS,
@@ -54,9 +63,16 @@ import {
 // Ball really crosses a line -> throw-in / goal kick / corner, taken by a player who walks to the spot.
 // ============================================================================
 
-/** Sidelines (y) and goal lines (x): the ball is out once its centre is past these. */
-export const PITCH_LINE_OUT_MIN = 0.008;
-export const PITCH_LINE_OUT_MAX = 0.992;
+// v12.52 Law 9 line geometry lives with the metre helpers (the physics reads it too)
+export {
+  BALL_RADIUS_M,
+  PITCH_LINE_OUT_X_MAX,
+  PITCH_LINE_OUT_X_MIN,
+  PITCH_LINE_OUT_Y_MAX,
+  PITCH_LINE_OUT_Y_MIN,
+} from './pitchBallRoll';
+/** v12.52 a corner delivery's bend keeps this far inside the lines (its old clearance). */
+const CORNER_CURVE_LINE_CLEARANCE = 0.008;
 /** Goal mouth on the goal line (between the posts). */
 export const GOAL_MOUTH_MIN_Y = 0.405;
 export const GOAL_MOUTH_MAX_Y = 0.595;
@@ -660,12 +676,12 @@ export const GOAL_MOUTH_MAX_Z = 0.38;
  * posts AND under the bar; over the bar is a plain `goal_line` exit.
  */
 export function classifyBallOutOfPlay(x: number, y: number, z = 0): BallOutOfPlayZone | null {
-  if (x < PITCH_LINE_OUT_MIN || x > PITCH_LINE_OUT_MAX) {
+  if (x < PITCH_LINE_OUT_X_MIN || x > PITCH_LINE_OUT_X_MAX) {
     return y >= GOAL_MOUTH_MIN_Y && y <= GOAL_MOUTH_MAX_Y && z <= GOAL_MOUTH_MAX_Z
       ? 'goal_mouth'
       : 'goal_line';
   }
-  if (y < PITCH_LINE_OUT_MIN || y > PITCH_LINE_OUT_MAX) return 'sideline';
+  if (y < PITCH_LINE_OUT_Y_MIN || y > PITCH_LINE_OUT_Y_MAX) return 'sideline';
   return null;
 }
 
@@ -727,16 +743,13 @@ export function resolveOutOfPlayRestartDecision(input: {
 }
 
 /**
- * True when the ball is beyond a line and NOT on its way back in (a throw-in released from behind
- * the touch line, or a corner swung in from the quadrant, is travelling INTO the pitch).
+ * True when the whole ball is beyond a line. v12.52 Law 9: once it is over it is out, on the ground or
+ * in the air, even if it curls or bounces back (it used to count a ball coming back in at pace as still
+ * in play). A throw-in / corner struck from outside the lines is the one ball travelling INTO the
+ * pitch from out there - callers rule it out with isRestartDeliveryEnteringPlay.
  */
-export function isBallLeavingPlay(ball: Pick<BallState, 'x' | 'y' | 'vx' | 'vy'>): boolean {
-  const REENTRY_SPEED = 0.02;
-  if (ball.x < PITCH_LINE_OUT_MIN) return ball.vx <= REENTRY_SPEED;
-  if (ball.x > PITCH_LINE_OUT_MAX) return ball.vx >= -REENTRY_SPEED;
-  if (ball.y < PITCH_LINE_OUT_MIN) return ball.vy <= REENTRY_SPEED;
-  if (ball.y > PITCH_LINE_OUT_MAX) return ball.vy >= -REENTRY_SPEED;
-  return false;
+export function isBallLeavingPlay(ball: Pick<BallState, 'x' | 'y'> & Partial<Pick<BallState, 'vx' | 'vy'>>): boolean {
+  return isBallWhollyOverLine(ball.x, ball.y);
 }
 
 export function isBallOutOfPlay(ball: Pick<BallState, 'x' | 'y'>): boolean {
@@ -1301,10 +1314,10 @@ export function resolveCurledCrossCtrl(params: {
       const py = launch.path[i + 1];
       if (Math.hypot(px - fromX, py - fromY) <= RESTART_DELIVERY_ENTRY_RADIUS) continue;
       if (
-        px < PITCH_LINE_OUT_MIN + margin ||
-        px > PITCH_LINE_OUT_MAX - margin ||
-        py < PITCH_LINE_OUT_MIN + margin ||
-        py > PITCH_LINE_OUT_MAX - margin
+        px < CORNER_CURVE_LINE_CLEARANCE + margin ||
+        px > 1 - CORNER_CURVE_LINE_CLEARANCE - margin ||
+        py < CORNER_CURVE_LINE_CLEARANCE + margin ||
+        py > 1 - CORNER_CURVE_LINE_CLEARANCE - margin
       ) {
         inside = false;
         break;
@@ -1725,12 +1738,17 @@ export function resolveSetPieceSprayArcPoints(
 export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean): boolean {
   if (state.director || state.restart) return false;
   const ball = state.ball;
-  if (ball.ownerIdx !== null) return false;
-  // v12.35: out is out. The moment the ball is past a line (and not on its way back in from a
-  // restart) play stops, mid-flight or not; who restarts is decided by the last real touch alone.
-  if (!isBallLeavingPlay(ball)) return false;
-  // v12.38: a throw-in / corner struck from outside the lines is coming IN (not a new exit)
-  if (isRestartDeliveryEnteringPlay(ball)) return false;
+  if (ball.ownerIdx !== null) {
+    // v12.52 a ball run over the line at a player's feet is out as well: he played it last
+    if (!isBallOutOfPlay(ball) || ball.ownerTeamIsHome === null) return false;
+    recordBallTouch(ball, ball.ownerTeamIsHome, ball.ownerIdx);
+  } else {
+    // v12.35: out is out. The moment the ball is past a line (and not on its way back in from a
+    // restart) play stops, mid-flight or not; who restarts is decided by the last real touch alone.
+    if (!isBallLeavingPlay(ball)) return false;
+    // v12.38: a throw-in / corner struck from outside the lines is coming IN (not a new exit)
+    if (isRestartDeliveryEnteringPlay(ball)) return false;
+  }
   const decision = resolveOutOfPlayRestartDecision({
     x: ball.x,
     y: ball.y,

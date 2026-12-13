@@ -430,18 +430,21 @@ describe('v12.32.0 contact realism and restarts', () => {
 
   it('9. out-of-play zones: side line, end line and the goal mouth are told apart', () => {
     expect(classifyBallOutOfPlay(0.5, 0.5)).toBeNull();
-    expect(classifyBallOutOfPlay(0.5, 0.995)).toBe('sideline');
-    expect(classifyBallOutOfPlay(0.5, 0.004)).toBe('sideline');
-    expect(classifyBallOutOfPlay(0.996, 0.3)).toBe('goal_line');
-    expect(classifyBallOutOfPlay(0.004, 0.75)).toBe('goal_line');
-    expect(classifyBallOutOfPlay(0.996, 0.5)).toBe('goal_mouth');
+    // v12.52 Law 9: out only once the whole ball is past the line (lines drawn at 0 / 1)
+    expect(classifyBallOutOfPlay(0.5, 1.004)).toBe('sideline');
+    expect(classifyBallOutOfPlay(0.5, -0.004)).toBe('sideline');
+    expect(classifyBallOutOfPlay(1.004, 0.3)).toBe('goal_line');
+    expect(classifyBallOutOfPlay(-0.004, 0.75)).toBe('goal_line');
+    expect(classifyBallOutOfPlay(1.004, 0.5)).toBe('goal_mouth');
     expect(classifyBallOutOfPlay(0.99, 0.3)).toBeNull();
+    expect(classifyBallOutOfPlay(0.5, 0.995)).toBeNull();
+    expect(classifyBallOutOfPlay(0.999, 0.3)).toBeNull();
   });
 
   it('10. throw-in: ribbon + cooldown, the ball is fetched (no teleport), thrown overhead to an offered team-mate', () => {
     const sim = makeSim('v1232-throw-in');
     warmUp(sim);
-    placeDeadBall(sim, 0.44, 0.996, true);
+    placeDeadBall(sim, 0.44, 1.004, true); // v12.52 the whole ball over the line
     expect(tryBeginOpenPlayRestart(sim, false)).toBe(true);
     const r = sim.restart!;
     expect(r.kind).toBe('throw_in');
@@ -505,7 +508,7 @@ describe('v12.32.0 contact realism and restarts', () => {
     expect(sim.ball.maxArcZ).toBeLessThanOrEqual(THROW_IN_ARC_MAX_Z);
 
     // A second throw-in inside the cooldown is taken quickly (no showcase, no callout)
-    placeDeadBall(sim, 0.6, 0.004, false);
+    placeDeadBall(sim, 0.6, -0.004, false);
     sim.activeCallout = null;
     expect(tryBeginOpenPlayRestart(sim, false)).toBe(true);
     expect(sim.restart?.quick).toBe(true);
@@ -518,7 +521,7 @@ describe('v12.32.0 contact realism and restarts', () => {
   it('11. end line: attacker last touch -> goal kick by the keeper, defender last touch -> corner', () => {
     const gk = makeSim('v1232-goal-kick');
     warmUp(gk);
-    placeDeadBall(gk, 0.996, 0.3, true);
+    placeDeadBall(gk, 1.004, 0.3, true);
     expect(tryBeginOpenPlayRestart(gk, false)).toBe(true);
     expect(gk.restart?.kind).toBe('goal_kick');
     expect(gk.restart?.teamIsHome).toBe(false);
@@ -540,7 +543,7 @@ describe('v12.32.0 contact realism and restarts', () => {
 
     const ck = makeSim('v1232-corner');
     warmUp(ck);
-    placeDeadBall(ck, 0.996, 0.7, false);
+    placeDeadBall(ck, 1.004, 0.7, false);
     expect(tryBeginOpenPlayRestart(ck, false)).toBe(true);
     expect(ck.restart?.kind).toBe('corner_kick');
     expect(ck.restart?.teamIsHome).toBe(true);
@@ -568,7 +571,7 @@ describe('v12.32.0 contact realism and restarts', () => {
       ticks += 1;
     }
     expect(sim.director).not.toBeNull();
-    placeDeadBall(sim, 0.5, 0.996, true);
+    placeDeadBall(sim, 0.5, 1.004, true);
     expect(tryBeginOpenPlayRestart(sim, false)).toBe(false);
     expect(sim.restart).toBeNull();
     expect(pitchRestartEngineSrc).not.toContain('Math.random');

@@ -39,6 +39,7 @@ import {
   DRIBBLE_CONTACT_REACH,
   DRIBBLE_LOOSE_RADIUS,
   GOAL_FRAME_RESTITUTION,
+  GOAL_LINE_MAX_X,
   GOAL_POST_Y_MAX,
   GOAL_POST_Y_MIN,
   GRASS_DRAG,
@@ -447,7 +448,7 @@ describe('v12.35.0 the ball is a pure physical body', () => {
       const sim = makeSim(`v1235-post-${postY}`);
       clearPitch(sim);
       const b = sim.ball;
-      freeBallAt(sim, 0.995, postY, 0.1);
+      freeBallAt(sim, 0.9995, postY, 0.1); // v12.52 the frame stands on the drawn goal line
       b.prevX = 0.985;
       b.prevY = postY;
       b.vx = 0.6;
@@ -458,7 +459,7 @@ describe('v12.35.0 the ball is a pure physical body', () => {
       sim.impactRing = null;
       expect(resolveGoalFrameCollision(sim)).toBe(true);
       expect(b.vx).toBeCloseTo(-0.6 * GOAL_FRAME_RESTITUTION, 6);
-      expect(b.x).toBeLessThanOrEqual(0.992);
+      expect(b.x).toBeLessThanOrEqual(GOAL_LINE_MAX_X);
       expect(sim.impactRing).not.toBeNull();
       expect(sim.stats.woodworkRebounds).toBe(1);
       expect(b.lastTouchTeamIsHome).toBe(true);
@@ -467,7 +468,7 @@ describe('v12.35.0 the ball is a pure physical body', () => {
     // wide of the post: no collision, the ball simply goes out
     const wide = makeSim('v1235-wide');
     clearPitch(wide);
-    freeBallAt(wide, 0.995, 0.3, 0.05);
+    freeBallAt(wide, 0.9995, 0.3, 0.05);
     wide.ball.prevX = 0.985;
     wide.ball.prevY = 0.3;
     wide.ball.vx = 0.6;
@@ -476,7 +477,7 @@ describe('v12.35.0 the ball is a pure physical body', () => {
     // open play can never score: a ball inside the frame comes back off the goal line
     const inside = makeSim('v1235-inside');
     clearPitch(inside);
-    freeBallAt(inside, 0.995, 0.5, 0.1);
+    freeBallAt(inside, 0.9995, 0.5, 0.1);
     inside.ball.prevX = 0.985;
     inside.ball.prevY = 0.5;
     inside.ball.vx = 0.6;
@@ -765,22 +766,22 @@ describe('v12.35.0 whose ball is it', () => {
     for (const y of [0.1, 0.3, 0.5, 0.7, 0.9]) {
       for (const z of [0, 0.2, 0.6]) {
         // right end (away goal)
-        const homeTouch = resolveOutOfPlayRestartDecision({ x: 0.996, y, z, lastTouchTeamIsHome: true, possessionIsHome: true })!;
+        const homeTouch = resolveOutOfPlayRestartDecision({ x: 1.004, y, z, lastTouchTeamIsHome: true, possessionIsHome: true })!;
         expect(homeTouch.kind).toBe('goal_kick');
         expect(homeTouch.teamIsHome).toBe(false);
         expect(homeTouch.spotX).toBeGreaterThan(0.9);
-        const awayTouch = resolveOutOfPlayRestartDecision({ x: 0.996, y, z, lastTouchTeamIsHome: false, possessionIsHome: true })!;
+        const awayTouch = resolveOutOfPlayRestartDecision({ x: 1.004, y, z, lastTouchTeamIsHome: false, possessionIsHome: true })!;
         expect(awayTouch.kind).toBe('corner_kick');
         expect(awayTouch.teamIsHome).toBe(true);
         expect(awayTouch.spotX).toBeGreaterThan(0.95);
         // v12.38.0: corner ball on the arc (y 0.008 / 0.992)
         expect(awayTouch.spotY).toBeCloseTo(y < 0.5 ? 0.008 : 0.992, 9);
         // left end (home goal)
-        const awayShot = resolveOutOfPlayRestartDecision({ x: 0.004, y, z, lastTouchTeamIsHome: false, possessionIsHome: false })!;
+        const awayShot = resolveOutOfPlayRestartDecision({ x: -0.004, y, z, lastTouchTeamIsHome: false, possessionIsHome: false })!;
         expect(awayShot.kind).toBe('goal_kick');
         expect(awayShot.teamIsHome).toBe(true);
         expect(awayShot.spotX).toBeLessThan(0.1);
-        const homeBlock = resolveOutOfPlayRestartDecision({ x: 0.004, y, z, lastTouchTeamIsHome: true, possessionIsHome: false })!;
+        const homeBlock = resolveOutOfPlayRestartDecision({ x: -0.004, y, z, lastTouchTeamIsHome: true, possessionIsHome: false })!;
         expect(homeBlock.kind).toBe('corner_kick');
         expect(homeBlock.teamIsHome).toBe(false);
         expect(homeBlock.spotX).toBeLessThan(0.05);
@@ -788,10 +789,10 @@ describe('v12.35.0 whose ball is it', () => {
     }
     // the possession flag never overrides a recorded touch
     expect(
-      resolveOutOfPlayRestartDecision({ x: 0.996, y: 0.3, lastTouchTeamIsHome: true, possessionIsHome: false })!.kind,
+      resolveOutOfPlayRestartDecision({ x: 1.004, y: 0.3, lastTouchTeamIsHome: true, possessionIsHome: false })!.kind,
     ).toBe('goal_kick');
     // with no touch on record the side in possession is taken as the last to play it
-    const unknown = resolveOutOfPlayRestartDecision({ x: 0.996, y: 0.3, lastTouchTeamIsHome: null, possessionIsHome: true })!;
+    const unknown = resolveOutOfPlayRestartDecision({ x: 1.004, y: 0.3, lastTouchTeamIsHome: null, possessionIsHome: true })!;
     expect(unknown.kind).toBe('goal_kick');
     expect(unknown.teamIsHome).toBe(false);
     // in play -> no decision
@@ -802,7 +803,7 @@ describe('v12.35.0 whose ball is it', () => {
   it('12. touch line: always a throw-in for the side that did NOT touch it last, at the exit point', () => {
     for (const x of [0.1, 0.35, 0.5, 0.8]) {
       for (const top of [true, false]) {
-        const y = top ? 0.004 : 0.996;
+        const y = top ? -0.004 : 1.004; // v12.52 Law 9: the whole ball over the line
         for (const lastHome of [true, false]) {
           const d = resolveOutOfPlayRestartDecision({ x, y, lastTouchTeamIsHome: lastHome, possessionIsHome: lastHome })!;
           expect(d.kind).toBe('throw_in');
@@ -813,24 +814,28 @@ describe('v12.35.0 whose ball is it', () => {
       }
     }
     // a corner-flag exit is a goal-line decision (never a throw-in)
-    expect(resolveOutOfPlayRestartDecision({ x: 0.997, y: 0.997, lastTouchTeamIsHome: true, possessionIsHome: true })!.kind).toBe('goal_kick');
+    expect(resolveOutOfPlayRestartDecision({ x: 1.003, y: 1.003, lastTouchTeamIsHome: true, possessionIsHome: true })!.kind).toBe('goal_kick');
   });
 
-  it('13. the goal mouth is only "under the bar": over the bar is a plain goal-line exit, and re-entering balls are not out', () => {
+  it('13. the goal mouth is only "under the bar": over the bar is a plain goal-line exit, and (v12.52) a ball wholly over is out even if it comes back', () => {
     expect(GOAL_MOUTH_MAX_Z).toBe(0.38);
-    expect(classifyBallOutOfPlay(0.996, 0.5, 0.1)).toBe('goal_mouth');
-    expect(classifyBallOutOfPlay(0.996, 0.5, 0.39)).toBe('goal_line');
-    expect(classifyBallOutOfPlay(0.996, 0.5)).toBe('goal_mouth');
-    expect(classifyBallOutOfPlay(0.996, 0.3, 0.1)).toBe('goal_line');
+    expect(classifyBallOutOfPlay(1.004, 0.5, 0.1)).toBe('goal_mouth');
+    expect(classifyBallOutOfPlay(1.004, 0.5, 0.39)).toBe('goal_line');
+    expect(classifyBallOutOfPlay(1.004, 0.5)).toBe('goal_mouth');
+    expect(classifyBallOutOfPlay(1.004, 0.3, 0.1)).toBe('goal_line');
     // over the bar off the striker -> goal kick, tipped over by the keeper -> corner
-    expect(resolveOutOfPlayRestartDecision({ x: 0.996, y: 0.5, z: 0.5, lastTouchTeamIsHome: true, possessionIsHome: true })!.kind).toBe('goal_kick');
-    expect(resolveOutOfPlayRestartDecision({ x: 0.996, y: 0.5, z: 0.5, lastTouchTeamIsHome: false, possessionIsHome: true })!.kind).toBe('corner_kick');
+    expect(resolveOutOfPlayRestartDecision({ x: 1.004, y: 0.5, z: 0.5, lastTouchTeamIsHome: true, possessionIsHome: true })!.kind).toBe('goal_kick');
+    expect(resolveOutOfPlayRestartDecision({ x: 1.004, y: 0.5, z: 0.5, lastTouchTeamIsHome: false, possessionIsHome: true })!.kind).toBe('corner_kick');
 
-    expect(isBallLeavingPlay({ x: 0.5, y: 0.996, vx: 0, vy: 0.2 })).toBe(true);
-    expect(isBallLeavingPlay({ x: 0.5, y: 0.996, vx: 0, vy: 0 })).toBe(true);
-    expect(isBallLeavingPlay({ x: 0.5, y: 0.996, vx: 0, vy: -0.3 })).toBe(false);
-    expect(isBallLeavingPlay({ x: 0.5, y: 0.004, vx: 0, vy: 0.3 })).toBe(false);
-    expect(isBallLeavingPlay({ x: 0.996, y: 0.3, vx: -0.3, vy: 0 })).toBe(false);
+    expect(isBallLeavingPlay({ x: 0.5, y: 1.004, vx: 0, vy: 0.2 })).toBe(true);
+    expect(isBallLeavingPlay({ x: 0.5, y: 1.004, vx: 0, vy: 0 })).toBe(true);
+    // v12.52 Law 9: once wholly over it is out, even curling / bouncing back in
+    expect(isBallLeavingPlay({ x: 0.5, y: 1.004, vx: 0, vy: -0.3 })).toBe(true);
+    expect(isBallLeavingPlay({ x: 0.5, y: -0.004, vx: 0, vy: 0.3 })).toBe(true);
+    expect(isBallLeavingPlay({ x: 1.004, y: 0.3, vx: -0.3, vy: 0 })).toBe(true);
+    // on the line (any part of the ball on it) is still in play
+    expect(isBallLeavingPlay({ x: 0.5, y: 0.996, vx: 0, vy: 0.2 })).toBe(false);
+    expect(isBallLeavingPlay({ x: 1.0, y: 0.3, vx: 0.2, vy: 0 })).toBe(false);
     expect(isBallLeavingPlay({ x: 0.5, y: 0.5, vx: 0, vy: 0 })).toBe(false);
     // the engine routes every exit through the one decision function
     expect(pitchRestartEngineSrc).toContain('resolveOutOfPlayRestartDecision({');
@@ -885,7 +890,7 @@ describe('v12.35.0 whose ball is it', () => {
     expect(pass.ball.lastTouchIdx).toBe(9);
 
     // so: he then lets it run over his own byline -> corner to the other side, not a goal kick
-    freeBallAt(pass, 0.004, 0.3);
+    freeBallAt(pass, -0.004, 0.3); // v12.52 the whole ball over the byline
     pass.restart = null;
     expect(tryBeginOpenPlayRestart(pass, false)).toBe(true);
     expect(pass.restart!.kind).toBe('corner_kick');
@@ -1193,18 +1198,23 @@ describe('v12.35.0 broadcast rhythm', () => {
   });
 
   it('20. the release is v12.50.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.51.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.51.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.52.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.52.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.50.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.51.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[2].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.50.0');
     expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    const text = JSON.stringify(PATCH_NOTES[2]);
+    expect(PATCH_NOTES[3].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
+    const text = JSON.stringify(PATCH_NOTES[3]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.51.0', 'v12.50.0', 'v12.49.0', 'v12.48.0', 'v12.47.0']) {
+    for (const v of ['v12.52.0', 'v12.51.0', 'v12.50.0', 'v12.49.0', 'v12.48.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.52.0: the v12.47.0 tab rolled off (it lives on in the full patch notes)
+    expect(PATCH_NOTES.some((n) => n.version === 'v12.47.0')).toBe(true);
+    expect(whatsNewSrc).not.toContain('v12.47.0');
     // v12.50.0: the v12.45.0 tab rolled off (it lives on in the full patch notes)
     expect(PATCH_NOTES.some((n) => n.version === 'v12.45.0')).toBe(true);
     expect(whatsNewSrc).not.toContain('v12.45.0');

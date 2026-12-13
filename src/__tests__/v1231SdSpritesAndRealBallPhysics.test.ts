@@ -42,6 +42,7 @@ import { meterSpeed, rollAdvance, rollStopDistance } from '../engine/pitchBallRo
 import {
   BALL_RESTITUTION,
   DRIBBLE_CONTACT_REACH,
+  DRIBBLE_SETTLE_REACH_M,
   DRIBBLE_LOOSE_RADIUS,
   DRIBBLE_TOUCH_SPEED_MULT,
   FIRST_TOUCH_INCOMING_KEEP,
@@ -499,6 +500,9 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     const dt = 1 / 60;
     const speed = 0.12;
     const owner = placeCarrier(sim, 0.4, 0.5, speed, 0);
+    // v12.52 he runs where he is going (a target behind him turns the ball back toward it instead)
+    owner.targetX = 0.95;
+    owner.targetY = 0.5;
     const ball = sim.ball;
     let touches = 0;
     let maxStep = 0;
@@ -538,13 +542,13 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     const owner = placeCarrier(sim, 0.5, 0.5, 0, 0);
     owner.facingAngle = 0;
     const ball = sim.ball;
-    // v12.35.0: he can only settle a ball his foot actually reaches (<= DRIBBLE_CONTACT_REACH)
-    ball.x = 0.5 + 0.016;
-    ball.y = 0.5 + 0.005;
+    // v12.35.0: he can only settle a ball his foot actually reaches (v12.52 in metres: his planted sole)
+    ball.x = 0.5 + 0.011;
+    ball.y = 0.5 + 0.004;
     ball.vx = 0;
     ball.vy = 0;
-    ball.dribbleControlAngle = Math.atan2(0.005, 0.016);
-    expect(Math.hypot(0.016, 0.005)).toBeLessThanOrEqual(DRIBBLE_CONTACT_REACH);
+    ball.dribbleControlAngle = Math.atan2(0.004, 0.011);
+    expect(Math.hypot(0.011 * 105, 0.004 * 68)).toBeLessThanOrEqual(DRIBBLE_SETTLE_REACH_M);
     let maxStep = 0;
     for (let step = 0; step < 120; step += 1) {
       const px = ball.x;

@@ -637,6 +637,8 @@ export interface ActiveSkillMoveState {
   allowDuringDirector?: boolean;
   /** v12.45 index of the last foot-touch beat already struck (the ball is free between beats) */
   touchBeatIdx?: number;
+  /** v12.52 failed duel: extra time (s) the tackler lunges on while the ball is still out of his reach */
+  duelOvertime?: number;
 }
 
 export interface ActivePhysicalDuelState {
@@ -845,6 +847,18 @@ export interface PlayerAgentState {
   carrierShieldTargetDur: number;
   /** v12.39: set by the steering each call - the carrier is going to fetch his own ball first. */
   fetchingOwnBall?: boolean;
+  /**
+   * v12.52 he has the ball at his feet this tick (set at the top of every step for the owner): every
+   * steering call then treats him as the carrier - he never runs off and leaves his own ball behind.
+   */
+  carryingBall?: boolean;
+  carryBallX?: number;
+  carryBallY?: number;
+  /** v12.52 his ball's velocity (normalized / s), so he can run down a ball rolling a stride ahead. */
+  carryBallVx?: number;
+  carryBallVy?: number;
+  /** v12.52 his pass / shot is due: he steps onto the ball to strike it (set each step for the carrier). */
+  carryStrikeDue?: boolean;
   /** v12.42 keeper: what he is doing off his line (rush to a loose ball, cross claim, 1v1) */
   gkMode?: 'sweep' | 'claim' | 'one_v_one' | null;
   /** v12.45 the keeper holds the ball in his hands (his next release is a throw or a punt). */

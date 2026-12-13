@@ -42,6 +42,11 @@ import {
   rollSpeedKeep,
   rollTimeToDistance,
   stepRollingBall,
+  isBallWhollyOverLine,
+  meterSpeed,
+  rollStopDistance,
+  rollStopTime,
+  ROLL_STOP_SPEED,
 } from './pitchBallRoll';
 
 export const SUBSTEP_DT = 1 / 60;
@@ -55,10 +60,75 @@ export const BALL_RESTITUTION = 0.5;
 export const MAX_SPIN_Z = 7.0;
 export const MAX_SPIN_Y = 5.0;
 export const MAX_AGENT_SPEED_BOOST = 1.32;
+/** Planning radius of a reception (normalized; who-gets-there reads). The touch itself: STRETCH_REACH_M. */
 export const PASS_RECEPTION_RADIUS = 0.026;
+/**
+ * v12.52 body reach in metres - how far from a player's centre his foot, body or hands really meet the
+ * ball. Every contact is judged on the real 105 x 68 m pitch (a normalized radius was 1.5x longer along
+ * the pitch than across it, and up to 2.7 m: the ball changed hands with a gap between them).
+ */
+export const FOOT_REACH_M = 1.0;
+/** A stretched leg: a reception or an interception on the stretch. */
+export const STRETCH_REACH_M = 1.3;
+/** A pass / shot / clearance is struck only with the ball this close: planted foot + swing (m). */
+export const KICK_REACH_M = 1.1;
+/** v12.52 a carrier plays his pass / shot with the ball this close: one step in and the swing (m). */
+export const CARRIER_STRIKE_REACH_M = 1.4;
+/** A loose ball stopped with a foot. */
+export const LOOSE_CONTROL_REACH_M = 1.15;
+/** A ball running into his legs / body (the bounce off a shin). */
+export const BODY_CONTACT_REACH_M = 0.6;
+/** A timed dribble touch waits until the ball is back this close ahead of his body (m). */
+export const DRIBBLE_CATCH_ALONG_M = 0.85;
+/** v12.52 this long before his next decision the carrier keeps the ball close (set-up touches). */
+export const DRIBBLE_DECISION_SETUP_SEC = 0.35;
+/** v12.52 a carrier whose ball is this far from him goes and gets it first (m). */
+export const DRIBBLE_FETCH_DIST_M = 1.6;
+/** v12.52 a carrier this close (m) to his run's target keeps the ball close (no long knock-on). */
+export const DRIBBLE_NEAR_TARGET_M = 4.5;
+/** v12.52 a carrier runs a ball rolling a stride ahead down this much quicker than it rolls (m/s). */
+export const DRIBBLE_RUN_DOWN_CLOSE_MS = 1.6;
+export const DRIBBLE_RUN_DOWN_LEAD_SEC = 0.25;
+/** v12.52 a carrier whose strike is due steps onto a ball up to this far ahead (m). */
+export const DRIBBLE_STRIKE_STEP_MAX_M = 3.5;
+/** v12.52 ...or a ball that has slipped this far behind his line (m) and beyond his sole. */
+export const DRIBBLE_FETCH_BEHIND_ALONG_M = -0.35;
+export const DRIBBLE_FETCH_BEHIND_DIST_M = 0.9;
+/** v12.52 a ball this close ahead (or under him) checks his stride until it is knocked on (m). */
+export const DRIBBLE_UNDERFOOT_ALONG_M = 0.55;
+
+/** A keeper's hands standing / crouching, and at full stretch in a dive (arms beyond his body). */
+export const GK_HANDS_REACH_M = 1.5;
+export const GK_DIVE_REACH_M = 2.2;
+/** A slide / a block at full length. */
+export const SLIDE_REACH_M = 1.8;
+
+/** v12.52 ground gap (m) between a player's centre and a point. */
+export function bodyGapM(a: { x: number; y: number }, x: number, y: number): number {
+  return meterDist(x - a.x, y - a.y);
+}
+
+/** v12.52 closest ground gap (m) between a player and the ball's path this step (no tunnelling). */
+export function sweptBodyGapM(a: { x: number; y: number }, x0: number, y0: number, x1: number, y1: number): number {
+  const ax = (a.x - x0) * PITCH_LENGTH_M;
+  const ay = (a.y - y0) * PITCH_WIDTH_M;
+  const sx = (x1 - x0) * PITCH_LENGTH_M;
+  const sy = (y1 - y0) * PITCH_WIDTH_M;
+  const ss = sx * sx + sy * sy;
+  const t = ss < 1e-12 ? 1 : clamp((ax * sx + ay * sy) / ss, 0, 1);
+  return Math.hypot(ax - sx * t, ay - sy * t);
+}
 /** v12.31 touch-impulse dribble: front-foot reach and settle distance (normalized pitch units). */
 export const DRIBBLE_FOOT_REACH = 0.009;
-export const DRIBBLE_SETTLE_DIST = 0.011;
+/**
+ * v12.52 a stopped / shielding carrier settles the ball 0.7 m ahead of his body (the old 0.011 sat
+ * 1.15 m out along the pitch - beyond his own foot), and planted he reaches out to it with the sole
+ * up to a stretched leg.
+ */
+export const DRIBBLE_SETTLE_M = 0.7;
+export const DRIBBLE_SETTLE_REACH_M = STRETCH_REACH_M;
+/** v12.52 a slow carrier whose ball lies beyond his foot steps up to it (walking, no sprint into it). */
+export const DRIBBLE_SETTLE_STEP_MAX_SPEED_MS = 2.5;
 /**
  * v12.35: the carrier's foot only acts on a ball it can really touch. Beyond this distance the owned
  * ball just rolls on the grass until the carrier gets back to it (no pull, no body slide).
@@ -122,17 +192,30 @@ const DRIBBLE_KNOCK_MULT_MAX = 1.95;
  * v12.42 the knock-on multiplier m whose free roll puts the ball `lead` further ahead of a carrier at
  * constant speed at its furthest point: lead = s * (m - 1 - ln m) / GRASS_DRAG (Newton, 6 steps).
  */
-export function resolveKnockOnMult(ownerSpeed: number, extraLead: number): number {
-  const s = Math.max(1e-3, ownerSpeed);
-  const target = Math.max(0, (extraLead * GRASS_DRAG) / s);
-  let m = 1.4;
-  for (let k = 0; k < 6; k += 1) {
-    const f = m - 1 - Math.log(m) - target;
-    const df = 1 - 1 / m;
-    if (Math.abs(df) < 1e-6) break;
-    m = clamp(m - f / df, 1.01, 3);
+export function resolveKnockOnMult(
+  ownerSpeed: number,
+  extraLead: number,
+  /** v12.52 his real run speed (m/s); default reads the normalized speed along the pitch */
+  ownerSpeedM = ownerSpeed * PITCH_LENGTH_M,
+): number {
+  // v12.52 sized on the real rolling ball (v12.50 metres): the lead it gains on a runner at s while it
+  // slows from v0 back to s. The old exponential grass drag (10 m/s^2 at a sprint) under-read the roll
+  // (~3 m/s^2), so every knock-on ran away from the carrier.
+  const sM = Math.max(0.3, ownerSpeedM);
+  const leadM = (Math.max(0, extraLead) * sM) / Math.max(1e-3, ownerSpeed);
+  const leadFor = (m: number) => {
+    const v0 = sM * m;
+    return rollStopDistance(v0) - rollStopDistance(sM) - sM * (rollStopTime(v0) - rollStopTime(sM));
+  };
+  let lo = 1.0;
+  let hi = 3.0;
+  if (leadFor(hi) <= leadM) return DRIBBLE_KNOCK_MULT_MAX;
+  for (let k = 0; k < 24; k += 1) {
+    const mid = (lo + hi) * 0.5;
+    if (leadFor(mid) < leadM) lo = mid;
+    else hi = mid;
   }
-  return clamp(m, DRIBBLE_KNOCK_MULT_MIN, DRIBBLE_KNOCK_MULT_MAX);
+  return clamp(hi, DRIBBLE_KNOCK_MULT_MIN, DRIBBLE_KNOCK_MULT_MAX);
 }
 
 /** v12.42 the knock-on distance for this run: long in space, close with a defender within 0.11. */
@@ -162,11 +245,16 @@ export function resolveDribbleTouchInterval(ownerSpeed: number): number {
 /** First-touch cushion: keep 24% of the incoming pace and 65% of the receiver's own velocity. */
 export const FIRST_TOUCH_INCOMING_KEEP = 0.24;
 export const FIRST_TOUCH_RECEIVER_KEEP = 0.65;
-/** v12.39 trap: a clean first touch absorbs 88-94% of the pace and sets the ball 0.012-0.018 ahead. */
+/** v12.39 trap: a clean first touch absorbs 88-94% of the pace and sets the ball just ahead of him. */
 export const TRAP_ABSORB_MIN = 0.88;
 export const TRAP_ABSORB_MAX = 0.94;
-export const TRAP_LEAD_MIN = 0.012;
-export const TRAP_LEAD_MAX = 0.018;
+/**
+ * v12.52 ... in metres: a clean trap sets it 0.5 m ahead, a scruffier one 0.85 m - always inside his
+ * own foot (the old 0.012-0.018 put it 1.3-1.9 m out along the pitch: it rolled away from him and
+ * one pass in six ended loose off the receiver's first touch).
+ */
+export const TRAP_LEAD_MIN_M = 0.5;
+export const TRAP_LEAD_MAX_M = 0.85;
 /** v12.39: below this trap quality the touch is heavy (fast ball + pressure + poor touch / tired legs). */
 export const TRAP_HEAVY_QUALITY = 0.22;
 /** v12.39: a pass arriving at or below this height is killed dead on the grass (no bounce). */
@@ -488,6 +576,12 @@ export const WRONG_FOOTED_BRAKE_AT = 0.36;
 /** Tackle contact: within reach the defender cushions the ball, otherwise it deflects loose. */
 export const TACKLE_CUSHION_REACH = 0.03;
 export const TACKLE_DEFLECT_SPEED = 0.16;
+/**
+ * v12.52 in metres (the pitch-unit reach was 3.1 m along the pitch, the poke 17 m/s): the tackling foot
+ * keeps the ball within a slide's reach, otherwise it pokes it loose at a real deflection pace.
+ */
+export const TACKLE_CUSHION_REACH_M = SLIDE_REACH_M;
+export const TACKLE_DEFLECT_MS = 9;
 /** A just-missed pass stays the receiver's to run onto when they are this close at arrival */
 export const PASS_RUN_ONTO_RANGE = 0.12;
 /** ...for this long (s) while the ball rolls on with its real velocity */
@@ -530,7 +624,7 @@ export function resolveTackleContact(
   ball.touchTimer = 0;
   ball.receptionWindow = 0;
   ball.passPattern = null;
-  if (d <= TACKLE_CUSHION_REACH) {
+  if (d < 1e-9 || bodyGapM(defender, ball.x, ball.y) <= TACKLE_CUSHION_REACH_M) {
     ball.vx = ball.vx * FIRST_TOUCH_INCOMING_KEEP + defender.vx * FIRST_TOUCH_RECEIVER_KEEP;
     ball.vy = ball.vy * FIRST_TOUCH_INCOMING_KEEP + defender.vy * FIRST_TOUCH_RECEIVER_KEEP;
     ball.ownerTeamIsHome = defenderIsHome;
@@ -539,9 +633,9 @@ export function resolveTackleContact(
     ball.dribbleControlAngle = Math.atan2(dy, dx);
     return true;
   }
-  const ang = Math.atan2(dy, dx);
-  ball.vx = Math.cos(ang) * TACKLE_DEFLECT_SPEED + defender.vx * 0.3;
-  ball.vy = Math.sin(ang) * TACKLE_DEFLECT_SPEED + defender.vy * 0.3;
+  const ang = Math.atan2(dy * PITCH_WIDTH_M, dx * PITCH_LENGTH_M);
+  ball.vx = (Math.cos(ang) * TACKLE_DEFLECT_MS) / PITCH_LENGTH_M + defender.vx * 0.3;
+  ball.vy = (Math.sin(ang) * TACKLE_DEFLECT_MS) / PITCH_WIDTH_M + defender.vy * 0.3;
   ball.ownerTeamIsHome = null;
   ball.ownerIdx = null;
   ball.flightType = 'loose';
@@ -1154,11 +1248,68 @@ export const CONTACT_LUNGE_WINDOW_SEC = 0.24;
 export const GK_DIVE_LUNGE_SPEED = 0.42;
 export const BLOCK_LUNGE_SPEED = 0.36;
 
-/** In-play players stay inside the white lines (agents never run onto the paint or past it). */
-export const AGENT_IN_PLAY_MIN_X = 0.032;
-export const AGENT_IN_PLAY_MAX_X = 0.968;
-export const AGENT_IN_PLAY_MIN_Y = 0.04;
-export const AGENT_IN_PLAY_MAX_Y = 0.96;
+/**
+ * In-play players stay on the pitch. v12.52: up to the white lines themselves (about 0.7 m inside;
+ * was 3.4 m / 2.7 m short of them, so a ball rolling to the line was out of every player's reach).
+ */
+export const AGENT_IN_PLAY_MIN_X = 0.007;
+export const AGENT_IN_PLAY_MAX_X = 0.993;
+export const AGENT_IN_PLAY_MIN_Y = 0.01;
+export const AGENT_IN_PLAY_MAX_Y = 0.99;
+/**
+ * v12.52 a highlight whose ball goes out is handed back to the referee's restart and re-staged; only
+ * after this many such hand-backs is its ball kept framed inside the lines (last-resort fallback).
+ */
+export const DIRECTOR_MAX_OUT_RELEASES_PER_CUE = 4;
+
+/** v12.52 the out-release key of a highlight (counted apart from its overrun hand-backs). */
+export function directorOutReleaseKey(cueKey: string): string {
+  return `${cueKey}|out`;
+}
+
+/**
+ * v12.52 Law 9: the whole ball is over a line and play has not been restarted yet - it is dead, so
+ * nobody traps, catches or intercepts it (the referee's throw-in / goal kick / corner follows; the
+ * last real touch decides who takes it). A highlight's shot / reveal / set piece runs its own script,
+ * and a throw-in or corner struck from outside the lines is on its way IN.
+ */
+export function isBallDeadOverLine(state: PitchSimState): boolean {
+  if (state.restart) return false;
+  const ball = state.ball;
+  if (!isBallWhollyOverLine(ball.x, ball.y)) return false;
+  const cue = state.director;
+  if (
+    cue &&
+    cue.stage !== 'approach' &&
+    cue.stage !== 'execute_route' &&
+    !(cue.stage === 'earn_set_piece' && isEarnBuildPhase(cue))
+  ) {
+    return false;
+  }
+  if (isDirectorCueFramed(state)) return false;
+  if (
+    ball.ownerIdx === null &&
+    ball.flightProgress < 1 &&
+    ball.flightType !== 'shot' &&
+    isBallWhollyOverLine(ball.originX, ball.originY) &&
+    !isBallWhollyOverLine(ball.destX, ball.destY)
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** v12.52 a set piece still being won in open play (no whistle / deflection-out phase yet). */
+export function isEarnBuildPhase(cue: { earnPhase?: string }): boolean {
+  return cue.earnPhase !== 'outcome' && cue.earnPhase !== 'whistle';
+}
+
+/** v12.52 the running highlight has used up its out-of-play hand-backs: its ball stays framed. */
+export function isDirectorCueFramed(state: PitchSimState): boolean {
+  const cue = state.director;
+  if (!cue) return false;
+  return (state.directorCueReleases?.[directorOutReleaseKey(cue.key)] ?? 0) >= DIRECTOR_MAX_OUT_RELEASES_PER_CUE;
+}
 /**
  * v12.38 run-off apron: only the throw-in taker / corner kicker may stand OUTSIDE the lines
  * (`allowOutsideLines`), on the green apron between the white line and the boards.
@@ -2280,8 +2431,16 @@ export const SKILL_TOUCH_MAX_Z = 0.12;
 export const SKILL_TOUCH_MAX_DELTA_V = 0.95;
 /** The exit touch is weighted to roll this much longer than the move (the burst runs onto it). */
 export const SKILL_EXIT_CARRY_SEC = 0.16;
-/** Failed duel: the tackle foot wins the ball once it rolls within this of the foot. */
+/** v12.52 after the last touch the dribbler stays at least this far behind his ball along the move (m). */
+export const SKILL_EXIT_BALL_TRAIL_M = 0.5;
+/** v12.52 a skill touch leaves at most this much faster than the dribbler's own run (m/s, any direction). */
+export const SKILL_TOUCH_MAX_PUSH_MS = 8.5;
+/** v12.52 a skill-move touch is aimed no closer to a line than this (1.3 m / 0.8 m inside). */
+export const SKILL_TOUCH_LINE_MIN = 0.012;
+/** Failed duel: the tackle foot wins the ball once it rolls within this of the foot (v12.52 superseded by TACKLE_CUSHION_REACH_M). */
 export const FAILED_DUEL_CONTACT_REACH = 0.018;
+/** v12.52 a failed duel's tackler lunges on at most this long (s) when the clock ends with the ball out of reach. */
+export const FAILED_DUEL_OVERTIME_SEC = 0.45;
 
 /**
  * v12.45 strike one choreography beat: the foot plays the ball so that, under the same drag / gravity
@@ -2330,21 +2489,27 @@ function applySkillTouchBeat(
       ty = lerp(ty, defender.y, blockNext);
     }
   }
-  tx = clamp(tx, 0.025, 0.975);
-  ty = clamp(ty, 0.035, 0.965);
+  // v12.52 the dribbler aims his touches to stay on the pitch (just inside the lines, not 2.6 m in)
+  tx = clamp(tx, SKILL_TOUCH_LINE_MIN, 1 - SKILL_TOUCH_LINE_MIN);
+  ty = clamp(ty, SKILL_TOUCH_LINE_MIN, 1 - SKILL_TOUCH_LINE_MIN);
   const kDrag = lofted ? AIR_DRAG : GRASS_DRAG;
   const inv = kDrag / (1 - Math.exp(-kDrag * flightT));
   const reqVx = (tx - b.x) * inv;
   const reqVy = (ty - b.y) * inv;
   // the foot plays it so the ball LEAVES at the required pace: push = required - unabsorbed residual
   const absorb = resolveFootTouchAbsorb(actor);
+  // the push cap is in metres, the same across the pitch as along it (a sideways snap is not weaker)
+  const reqN = Math.hypot(reqVx, reqVy);
+  const metresPerUnit = reqN > 1e-9 ? Math.hypot(reqVx * PITCH_LENGTH_M, reqVy * PITCH_WIDTH_M) / reqN : PITCH_LENGTH_M;
+  const pushCap = SKILL_TOUCH_MAX_PUSH_MS / metresPerUnit;
   applyFootBallImpulse(b, {
     vx: reqVx - (b.vx - actor.vx) * (1 - absorb),
     vy: reqVy - (b.vy - actor.vy) * (1 - absorb),
     absorb,
     footVx: actor.vx,
     footVy: actor.vy,
-    maxSpeed: SKILL_BALL_MAX_SPEED + Math.hypot(actor.vx, actor.vy),
+    // v12.52 a skill touch is a push past the man, never a 30-50 m/s rocket off the instep
+    maxSpeed: Math.min(SKILL_BALL_MAX_SPEED, pushCap) + Math.hypot(actor.vx, actor.vy),
     maxDeltaV: SKILL_TOUCH_MAX_DELTA_V,
     vz: lofted ? vz : 0,
   });
@@ -2368,10 +2533,23 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   const prevP = move.progress;
   const durationSec = Math.max(0.24, move.duration);
   move.progress = Math.min(1, move.progress + dt / durationSec);
-  const p = move.progress;
   const dir = move.isHome ? 1 : -1;
   const defender =
     move.defenderIdx !== null ? oppAgents[move.defenderIdx] : undefined;
+  // v12.52 the duel he won is only over once his tackle can reach the ball (metres): a short overtime
+  // lunge instead of a tackle 2-3 m from it
+  if (
+    move.progress >= 1 &&
+    !move.beatDefender &&
+    defender &&
+    !move.allowDuringDirector &&
+    bodyGapM(defender, state.ball.x, state.ball.y) > TACKLE_CUSHION_REACH_M &&
+    (move.duelOvertime ?? 0) < FAILED_DUEL_OVERTIME_SEC
+  ) {
+    move.duelOvertime = (move.duelOvertime ?? 0) + dt;
+    move.progress = 0.999;
+  }
+  const p = move.progress;
 
   const frame = resolveSkillChoreography(move, spec, p, defender);
   move.stage = frame.stage;
@@ -2402,6 +2580,21 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       const footY = defender.y;
       actorTargetX = lerp(actorTargetX, footX - dir * 0.02, block * 0.75);
       actorTargetY = lerp(actorTargetY, footY, block * 0.6);
+    }
+  }
+
+  // v12.52 once the last touch is played he runs onto that ball: his loop never carries him past it
+  // along the move (a short push no longer leaves him metres beyond his own ball)
+  const touchBeats = SKILL_TOUCH_BEATS[move.id];
+  if (!failedDuel && (move.touchBeatIdx ?? -1) >= touchBeats.length - 1) {
+    const ux = Math.cos(frame.baseHeading);
+    const uy = Math.sin(frame.baseHeading);
+    const alongOf = (x: number, y: number) =>
+      (x - move.startX) * PITCH_LENGTH_M * ux + (y - move.startY) * PITCH_WIDTH_M * uy;
+    const excessM = alongOf(actorTargetX, actorTargetY) - (alongOf(state.ball.x, state.ball.y) - SKILL_EXIT_BALL_TRAIL_M);
+    if (excessM > 0) {
+      actorTargetX -= (ux * excessM) / PITCH_LENGTH_M;
+      actorTargetY -= (uy * excessM) / PITCH_WIDTH_M;
     }
   }
 
@@ -2443,13 +2636,17 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     }
   }
   integrateRigidBall(b, dt, 0, 0, true);
-  if (b.x < 0.025 || b.x > 0.975) {
-    b.x = clamp(b.x, 0.025, 0.975);
-    b.vx = 0;
-  }
-  if (b.y < 0.035 || b.y > 0.965) {
-    b.y = clamp(b.y, 0.035, 0.965);
-    b.vy = 0;
+  // v12.52 no invisible wall: a touch that still runs over the line is out (the referee restarts);
+  // only a highlight that has used up its hand-backs keeps its ball framed.
+  if (isDirectorCueFramed(state)) {
+    if (b.x < 0.025 || b.x > 0.975) {
+      b.x = clamp(b.x, 0.025, 0.975);
+      b.vx = 0;
+    }
+    if (b.y < 0.035 || b.y > 0.965) {
+      b.y = clamp(b.y, 0.035, 0.965);
+      b.vy = 0;
+    }
   }
   b.touchTimer = 0;
   b.fxCue = frame.cue;
@@ -2463,9 +2660,9 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
 
   // Failed duel: the moment the ball rolls into the tackle foot, the defender has it (no waiting out
   // the clock while the ball sits on his boot)
-  if (failedDuel && defender && p >= 0.34 && b.z <= 0.14) {
-    const footX = defender.x - dir * FAILED_DUEL_FOOT_OFFSET;
-    if (Math.hypot(b.x - footX, b.y - defender.y) <= FAILED_DUEL_CONTACT_REACH) move.progress = 1;
+  // v12.52 in metres, inside his slide (the normalized foot check fired up to 2.8 m from his body)
+  if (failedDuel && defender && p >= 0.34 && b.z <= 0.14 && bodyGapM(defender, b.x, b.y) <= TACKLE_CUSHION_REACH_M) {
+    move.progress = 1;
   }
 
   // v12.33 wrong-footed defender: bites on the fake (1-2 steps toward -lateralSign), then plants
@@ -2969,13 +3166,12 @@ export function stepUnifiedRigidBall(k: BallStepKinematics, h: number, f: RigidB
       const impact = Math.max(0, -k.vz);
       k.z = 0;
       const rebound = impact * BALL_RESTITUTION;
-      if (rebound < BALL_BOUNCE_SETTLE_VZ) {
-        k.vz = 0;
-      } else {
-        k.vz = rebound;
-        k.vx *= BALL_BOUNCE_GRIP;
-        k.vy *= BALL_BOUNCE_GRIP;
-      }
+      // v12.52 the turf grips every landing (the settling one too): a steep drop loses ~40% of its
+      // pace along the ground, a skimming one ~12% (hollow ball sliding into a roll)
+      const grip = resolveLandingGrip(impact, k.vx, k.vy);
+      k.vx *= grip;
+      k.vy *= grip;
+      k.vz = rebound < BALL_BOUNCE_SETTLE_VZ ? 0 : rebound;
     }
     return;
   }
@@ -3307,27 +3503,46 @@ export const PASS_END_SPEED_MAX = 19;
  */
 export const PASS_PACE_SCALE: Record<BallFlightType, number> = {
   carry: 1,
-  ground_pass: 0.5,
-  through_ball: 0.5,
-  long_switch: 0.58,
-  cross: 0.62,
+  // v12.52 every pass about 12% quicker (shots keep their own strike times)
+  ground_pass: 0.56,
+  through_ball: 0.56,
+  long_switch: 0.65,
+  cross: 0.69,
   shot: 1,
-  loose: 0.55,
+  loose: 0.62,
 };
+/** v12.52 the fastest average ground pace of a lofted kick (a driven clearance / long ball, m/s). */
+export const LOFTED_MAX_PACE_MS = 32.5;
 /** v12.50 a lofted ball hangs at most this long (apex ~1.2 z), a ground pass may roll up to this. */
 export const AERIAL_PASS_MAX_SEC = 2.0;
 export const GROUND_PASS_MAX_SEC = 2.6;
 /** Horizontal pace kept when a dropping ball lands (turf grip). */
 export const BALL_BOUNCE_GRIP = 0.86;
+/** v12.52 pace kept by a steep landing (a hollow ball gripping into a roll keeps ~3/5 of it). */
+export const BALL_STEEP_LANDING_GRIP = 0.62;
+/** metres per height unit (BALL_GRAVITY is g in height units). */
+const BALL_Z_UNIT_M = 9.81 / BALL_GRAVITY;
+
+/** v12.52 share of its ground pace a landing ball keeps: by how steeply it drops onto the turf. */
+export function resolveLandingGrip(impactVz: number, vx: number, vy: number): number {
+  if (impactVz <= 1e-4) return 1;
+  const downM = impactVz * BALL_Z_UNIT_M;
+  const steep = downM / Math.max(1e-6, Math.hypot(downM, meterSpeed(vx, vy)));
+  return lerp(BALL_BOUNCE_GRIP, BALL_STEEP_LANDING_GRIP, clamp(steep / 0.7, 0, 1));
+}
 /** A kicker cannot touch his own kick again inside this window (the ball must leave his foot first). */
 export const PASS_SELF_CONTACT_GRACE_SEC = 0.14;
 /** A ball below this height can hit a standing body (above it flies over a foot / shin). */
 export const BALL_BODY_CONTACT_MAX_Z = 0.14;
 /** A pass running straight into a body this close always hits it (trap or deflection, never through). */
 export const BODY_BLOCK_RADIUS = 0.012;
-/** Goal frame: post centres on the goal line, post radius, crossbar height. */
-export const GOAL_LINE_MIN_X = 0.008;
-export const GOAL_LINE_MAX_X = 0.992;
+/**
+ * Goal frame: post centres on the goal line, post radius, crossbar height. v12.52 the ball meets the
+ * frame where its surface reaches the post on the drawn goal line (0.17 m: post half-width + ball
+ * radius), not 0.84 m in front of it.
+ */
+export const GOAL_LINE_MIN_X = 0.17 / PITCH_LENGTH_M;
+export const GOAL_LINE_MAX_X = 1 - 0.17 / PITCH_LENGTH_M;
 export const GOAL_POST_Y_MIN = 0.405;
 export const GOAL_POST_Y_MAX = 0.595;
 export const GOAL_POST_RADIUS = 0.006;
@@ -3540,7 +3755,14 @@ export function resolvePassFlightTiming(
   if (aerial && maxArcZ !== undefined && cappedSpeedOverride !== undefined) {
     const timedSec = clamp(dist / Math.max(0.18, cappedSpeedOverride), 0.24, 1.35);
     const loftSec = 0.72 * Math.sqrt((8 * arcZ) / BALL_GRAVITY);
-    return { aerial, arcZ, duration: clamp(Math.max(timedSec, loftSec), 0.24, 1.45) };
+    // v12.52 no lofted ball travels faster than a real hoof along the ground: a long clearance hangs
+    // longer and climbs higher instead of flying 45 m flat in one second (then rolling the length)
+    const paceSec = (distM ?? dist * PITCH_LENGTH_M * 0.9) / LOFTED_MAX_PACE_MS;
+    return {
+      aerial,
+      arcZ,
+      duration: clamp(Math.max(timedSec, loftSec, Math.min(paceSec, AERIAL_PASS_MAX_SEC)), 0.24, Math.max(1.45, Math.min(paceSec, AERIAL_PASS_MAX_SEC))),
+    };
   }
   // v12.50 the old normalized pace becomes a real one (m/s) and the time follows the real length
   const lengthM = distM ?? dist * PITCH_LENGTH_M * 0.9;
@@ -3790,7 +4012,13 @@ export function launchBallFlight(params: {
   passPattern?: PitchPassPatternId | null;
   /** v12.32: rebound off the woodwork / a body (no kicker, no kick pose, no contact check). */
   physicalBounce?: boolean;
+  /**
+   * v12.52 the ball takes at least this long (s) to arrive: a pass / cross weighted for the runner
+   * who has to get there (floated higher / rolled softer), capped at the longest real flight.
+   */
+  minDuration?: number;
 }) {
+
   const {
     state,
     flightType,
@@ -3840,7 +4068,10 @@ export function launchBallFlight(params: {
     fromZ: incomingZ,
     toX,
     toY,
-    duration: timing.duration,
+    duration: Math.max(
+      timing.duration,
+      Math.min(params.minDuration ?? 0, timing.aerial ? AERIAL_PASS_MAX_SEC : GROUND_PASS_MAX_SEC),
+    ),
     aerial,
     curve,
   });
@@ -4326,6 +4557,8 @@ export function catchBallInKeeperHands(
   lockSec: number,
   resolveReceiverDelay?: ReceiverDelayResolver,
 ): void {
+  // v12.52 a ball already wholly over the line is dead: no catch (goal kick / corner follows)
+  if (isBallDeadOverLine(state)) return;
   const z = state.ball.z;
   claimBallForKeeper(state, gk, gkIsHome, resolveReceiverDelay);
   // v12.48 a caught ball is no longer anybody's to fight for: a duel / skill move still running over
@@ -4381,6 +4614,34 @@ function applyCarrierThighCushion(
  * A ball he cannot reach is never pulled back and his body is never slid toward it: it keeps rolling,
  * he has to get to it, and past DRIBBLE_LOOSE_RADIUS it is a loose ball anyone can win.
  */
+/** v12.52 a carrier weights his touches to die this far inside the line (m). */
+export const DRIBBLE_LINE_KEEP_M = 0.45;
+
+/**
+ * v12.52 a carrier never knocks his own ball over the line: a touch whose roll would carry the whole
+ * ball out is weighted (less pace, same line) to die just inside it - the dribbler stops it at the
+ * line and turns, cuts back or crosses, as a real one does. Touches only: a ball rolling free is never
+ * braked by an invisible hand.
+ */
+export function keepDribbleTouchInside(ball: BallState): void {
+  if (ball.z > 0.03) return;
+  const s0 = meterSpeed(ball.vx, ball.vy);
+  if (s0 <= ROLL_STOP_SPEED) return;
+  const ux = (ball.vx * PITCH_LENGTH_M) / s0;
+  const uy = (ball.vy * PITCH_WIDTH_M) / s0;
+  const xm = ball.x * PITCH_LENGTH_M;
+  const ym = ball.y * PITCH_WIDTH_M;
+  let room = Number.POSITIVE_INFINITY;
+  if (ux > 1e-6) room = Math.min(room, (PITCH_LENGTH_M - DRIBBLE_LINE_KEEP_M - xm) / ux);
+  else if (ux < -1e-6) room = Math.min(room, (xm - DRIBBLE_LINE_KEEP_M) / -ux);
+  if (uy > 1e-6) room = Math.min(room, (PITCH_WIDTH_M - DRIBBLE_LINE_KEEP_M - ym) / uy);
+  else if (uy < -1e-6) room = Math.min(room, (ym - DRIBBLE_LINE_KEEP_M) / -uy);
+  if (rollStopDistance(s0) <= room) return;
+  const k = rollLaunchSpeedForEnd(Math.max(0, room), 0) / s0;
+  ball.vx *= k;
+  ball.vy *= k;
+}
+
 export function stepCarrierBallControl(
   state: PitchSimState,
   ball: BallState,
@@ -4410,7 +4671,9 @@ export function stepCarrierBallControl(
   const relX = ball.x - owner.x;
   const relY = ball.y - owner.y;
   const dist = Math.hypot(relX, relY);
-  const footOnBall = dist <= DRIBBLE_CONTACT_REACH && ball.z < 0.03;
+  // v12.52 his foot touches the ball only within a stride's reach of his body (m, not a 2.7 m bubble)
+  const distM = meterDist(relX, relY);
+  const footOnBall = distM <= FOOT_REACH_M && ball.z < 0.03;
   // v12.45 how cleanly his foot meets it (dri, tired legs): the rest of the ball's own pace stays on it
   const touchAbsorb = resolveFootTouchAbsorb(owner);
   // v12.45 the body is solid: running into a ball at his feet, the shin bumps it on (restitution)
@@ -4444,14 +4707,26 @@ export function stepCarrierBallControl(
         break;
       }
     }
-    const knock = resolveDribbleKnockDistance(ownerSpeed, closeDefender);
+    // v12.52 about to play it (pass / shot due): the touches stay close so it is at his foot to strike
+    const decisionSoon = state.carrierHoldTimer >= state.carrierDecisionDelay - DRIBBLE_DECISION_SETUP_SEC;
+    // v12.52 arriving where he was taking it (or past it): close touches, he does not knock it on
+    // past his spot and chase it over the line
+    const tgtDx = owner.targetX - owner.x;
+    const tgtDy = owner.targetY - owner.y;
+    const nearTarget =
+      meterDist(tgtDx, tgtDy) < DRIBBLE_NEAR_TARGET_M || tgtDx * hx + tgtDy * hy < 0;
+    const knock = resolveDribbleKnockDistance(ownerSpeed, closeDefender || decisionSoon || nearTarget);
     // Getting away: the ball outruns the foot past the knock he meant, toward the edge of his reach
     const escaping =
       dist > DRIBBLE_CONTACT_REACH * 0.8 &&
       along > knock + 0.004 &&
       ball.vx * relX + ball.vy * relY > owner.vx * relX + owner.vy * relY;
     // v12.42 the next knock-on waits until he has caught up with the last one (ball back at his front foot)
-    const caughtUp = along <= DRIBBLE_KNOCK_CATCH_ALONG;
+    // v12.52 measured in metres along his run (0.85 m: the ball really is at his front foot)
+    const runM = Math.hypot(owner.vx * PITCH_LENGTH_M, owner.vy * PITCH_WIDTH_M);
+    const alongM =
+      runM > 1e-6 ? (relX * PITCH_LENGTH_M * owner.vx * PITCH_LENGTH_M + relY * PITCH_WIDTH_M * owner.vy * PITCH_WIDTH_M) / runM : 0;
+    const caughtUp = along <= DRIBBLE_KNOCK_CATCH_ALONG && alongM <= DRIBBLE_CATCH_ALONG_M;
     const due =
       (ball.touchTimer >= interval && caughtUp) ||
       ((turning || escaping || behindFoot || drifting) && ball.touchTimer >= DRIBBLE_TOUCH_HARD_MIN_INTERVAL);
@@ -4460,8 +4735,9 @@ export function stepCarrierBallControl(
     const intentX = owner.targetX - owner.x;
     const intentY = owner.targetY - owner.y;
     const intentLen = Math.hypot(intentX, intentY);
+    // v12.52 also once the fetch has closed to his foot (the metre fetch ends just inside his reach):
+    // with his target behind him the touch turns it, it is never knocked on away from where he goes
     const turnBack =
-      owner.fetchingOwnBall === true &&
       intentLen > DRIBBLE_TURN_INTENT_MIN_DIST &&
       (intentX * hx + intentY * hy) / intentLen < DRIBBLE_TURN_BACK_COS;
     const cutAngle = Math.abs(wrapAnglePi(heading - ball.dribbleControlAngle));
@@ -4529,7 +4805,9 @@ export function stepCarrierBallControl(
       const floorMult = closeDefender ? DRIBBLE_KNOCK_MULT_MIN : lerp(DRIBBLE_TOUCH_SPEED_MULT, SPRINT_KNOCK_ON_SPEED_MULT, sprintT) * 0.9;
       // a ball already running past his knock is only cushioned back to his pace
       const mult =
-        escaping && !turning ? 1.02 : Math.max(floorMult, resolveKnockOnMult(ownerSpeed, Math.max(0, knock - along)));
+        escaping && !turning
+          ? 1.02
+          : Math.max(floorMult, resolveKnockOnMult(ownerSpeed, Math.max(0, knock - along), runM));
       const lead = ownerSpeed * interval + 0.012;
       let ax = owner.x + hx * lead - ball.x;
       let ay = owner.y + hy * lead - ball.y;
@@ -4564,6 +4842,15 @@ export function stepCarrierBallControl(
   } else {
     // 2b) Stopped / check_and_shield: settle at the front foot, rotating the control angle at <= 2.2 rad/s
     let desired = owner.facingAngle;
+    // v12.52 a man stood on the ball with somewhere to take it and the ball behind him turns it that
+    // way (a ball received facing his own goal is not left settled behind him while he means to go on)
+    const settleIntentX = owner.targetX - owner.x;
+    const settleIntentY = owner.targetY - owner.y;
+    if (!shielding && Math.hypot(settleIntentX, settleIntentY) > DRIBBLE_TURN_INTENT_MIN_DIST) {
+      const intentAngle = Math.atan2(settleIntentY, settleIntentX);
+      // only a ball the far side of him from where he is going (the settle spot alone never turns it)
+      if (Math.abs(wrapAnglePi(intentAngle - ball.dribbleControlAngle)) > Math.PI / 2) desired = intentAngle;
+    }
     if (shielding) {
       const oppAgents = owner.isHome ? state.awayAgents : state.homeAgents;
       let nearestD = 0.16;
@@ -4580,8 +4867,13 @@ export function stepCarrierBallControl(
     ball.dribbleControlAngle = wrapAnglePi(
       ball.dribbleControlAngle + clamp(diff, -maxTurn, maxTurn),
     );
-    const tx = owner.x + Math.cos(ball.dribbleControlAngle) * DRIBBLE_SETTLE_DIST;
-    const ty = owner.y + Math.sin(ball.dribbleControlAngle) * DRIBBLE_SETTLE_DIST;
+    const ca = Math.cos(ball.dribbleControlAngle);
+    const sa = Math.sin(ball.dribbleControlAngle);
+    const unitM = Math.max(1e-6, Math.hypot(ca * PITCH_LENGTH_M, sa * PITCH_WIDTH_M));
+    const tx = owner.x + (ca * DRIBBLE_SETTLE_M) / unitM;
+    const ty = owner.y + (sa * DRIBBLE_SETTLE_M) / unitM;
+    // planted, his sole reaches a little further than a running stride
+    const soleOnBall = distM <= DRIBBLE_SETTLE_REACH_M && ball.z < 0.03;
     const ex = tx - ball.x;
     const ey = ty - ball.y;
     const err = Math.hypot(ex, ey);
@@ -4589,7 +4881,7 @@ export function stepCarrierBallControl(
     const relVy = ball.vy - owner.vy;
     // v12.42 a carrier still easing to a stop keeps the 2-beat rhythm of his run
     const settleWait = ownerSpeed > 0.01 ? DRIBBLE_TOUCH_HARD_MIN_INTERVAL : 0.16;
-    if (footOnBall && ball.touchTimer >= settleWait && err > 0.0022) {
+    if (soleOnBall && ball.touchTimer >= settleWait && err > 0.0022) {
       // Sole / settle touch: roll the ball onto the front-foot target in ~0.2s
       const T = 0.2;
       const gain = GRASS_DRAG / (1 - Math.exp(-GRASS_DRAG * T));
@@ -4603,7 +4895,7 @@ export function stepCarrierBallControl(
       ball.touchTimer = 0;
       recordBallTouch(ball, owner.isHome, owner.slotIndex);
     } else if (
-      footOnBall &&
+      soleOnBall &&
       (relVx !== 0 || relVy !== 0) &&
       (relVx * ex + relVy * ey <= 0 || err <= 0.0022)
     ) {
@@ -4618,6 +4910,9 @@ export function stepCarrierBallControl(
       });
     }
   }
+
+  // v12.52 every touch this step is weighted to stay on the pitch (the ball dies just inside the line)
+  if (ball.touchTimer === 0) keepDribbleTouchInside(ball);
 
   // 3) A ball that got away is a real loose ball: it keeps its own inertia, nobody is pulled anywhere.
   const rd = Math.hypot(ball.x - owner.x, ball.y - owner.y);
@@ -4648,6 +4943,8 @@ export function claimBallForKeeper(
   gkIsHome: boolean,
   resolveReceiverDelay?: ReceiverDelayResolver,
 ): void {
+  // v12.52 a ball already wholly over the line is dead: the keeper does not take it
+  if (isBallDeadOverLine(state)) return;
   const ball = state.ball;
   const prevTeam = ball.lastTouchTeamIsHome ?? !gkIsHome;
   const ivx = ball.vx;
@@ -4711,6 +5008,8 @@ function completePassReception(
   resolveReceiverDelay?: ReceiverDelayResolver,
 ) {
   const ball = state.ball;
+  // v12.52 a ball already wholly over the line is dead: nobody controls it (the restart follows)
+  if (isBallDeadOverLine(state)) return;
   const receiverIdx = ball.passTargetIdx ?? receiver?.slotIndex ?? 0;
   ball.receptionWindow = 0;
   ball.passTargetTeamIsHome = null;
@@ -4793,10 +5092,11 @@ function completePassReception(
         fy = Math.sin(ang);
         state.stats.firstTouchTurns = (state.stats.firstTouchTurns ?? 0) + 1;
       }
-      const lead = lerp(TRAP_LEAD_MAX, TRAP_LEAD_MIN, trapQuality);
+      const leadM = lerp(TRAP_LEAD_MAX_M, TRAP_LEAD_MIN_M, trapQuality);
+      const dirLenM = Math.max(1e-6, Math.hypot(fx * PITCH_LENGTH_M, fy * PITCH_WIDTH_M));
       const settleT = 0.24;
-      const spotX = receiver.x + receiver.vx * settleT + fx * lead;
-      const spotY = receiver.y + receiver.vy * settleT + fy * lead;
+      const spotX = receiver.x + receiver.vx * settleT + (fx * leadM) / dirLenM;
+      const spotY = receiver.y + receiver.vy * settleT + (fy * leadM) / dirLenM;
       const gain = GRASS_DRAG / (1 - Math.exp(-GRASS_DRAG * settleT));
       let px = (spotX - ball.x) * gain - receiver.vx;
       let py = (spotY - ball.y) * gain - receiver.vy;
@@ -4981,7 +5281,8 @@ export function predictFlightPoint(ball: BallState, u: number): { x: number; y: 
 // ============================================================================
 
 /** Foot / shin contact reach and height (the ball is at the leg). */
-export const PASSIVE_BODY_CONTACT_RADIUS = 0.018;
+/** v12.52 the leg reach in x-normalized units (kept for the old geometry: BODY_CONTACT_REACH_M / 105). */
+export const PASSIVE_BODY_CONTACT_RADIUS = BODY_CONTACT_REACH_M / PITCH_LENGTH_M;
 export const PASSIVE_BODY_CONTACT_MAX_Z = 0.14;
 /** Leg restitution along the contact normal, tangential grip, and the re-contact lockout. */
 export const PASSIVE_BODY_RESTITUTION = 0.34;
@@ -5188,13 +5489,14 @@ export function resolvePassiveBodyBallCollision(state: PitchSimState): boolean {
     return false;
   }
   let hit: PlayerAgentState | null = null;
-  let hitD = PASSIVE_BODY_CONTACT_RADIUS;
+  // v12.52 his legs, not a 1.9 m bubble: the ball bounces off a shin it really runs into
+  let hitD = BODY_CONTACT_REACH_M;
   for (let side = 0; side < 2; side += 1) {
     const list = side === 0 ? state.homeAgents : state.awayAgents;
     for (let i = 0; i < list.length; i += 1) {
       const ag = list[i];
-      if (ag.touchCooldown > 0) continue;
-      const d = Math.hypot(ball.x - ag.x, ball.y - ag.y);
+      if (ag.touchCooldown > 0 || ag.sentOff) continue;
+      const d = sweptBodyGapM(ag, ball.prevX, ball.prevY, ball.x, ball.y);
       if (d > hitD) continue;
       // the kicker's own boot right after the kick is not a contact
       if (
@@ -5272,7 +5574,9 @@ export function predictLooseBallMeetPoint(
     const f = (1 - Math.exp(-AIR_DRAG * tAir)) / AIR_DRAG;
     x0 += vx * f;
     y0 += vy * f;
-    const decay = Math.exp(-AIR_DRAG * tAir) * BALL_BOUNCE_GRIP;
+    const airKeep = Math.exp(-AIR_DRAG * tAir);
+    const impactVz = Math.max(0, -(ball.vz - BALL_GRAVITY * tAir));
+    const decay = airKeep * resolveLandingGrip(impactVz, vx * airKeep, vy * airKeep);
     vx *= decay;
     vy *= decay;
     if (Math.hypot(x0 - agent.x, y0 - agent.y) / speed <= tAir) {
@@ -5526,7 +5830,8 @@ function stepBallPhysicsCore(
       const rcv = (ball.passTargetTeamIsHome ? state.homeAgents : state.awayAgents)[
         ball.passTargetIdx
       ];
-      if (rcv && Math.hypot(ball.x - rcv.x, ball.y - rcv.y) <= PASS_RECEPTION_RADIUS) {
+      // v12.52 the ball has to reach his foot (swept over this step: a fast pass cannot skip past it)
+      if (rcv && sweptBodyGapM(rcv, ball.prevX, ball.prevY, ball.x, ball.y) <= STRETCH_REACH_M) {
         earlyCatch = true;
       }
     }
@@ -5548,13 +5853,17 @@ function stepBallPhysicsCore(
       const incomingVy = ball.vy;
       const incomingVz = ball.flightType === 'shot' ? (ball.z - ball.prevZ) / Math.max(1e-4, dt) : ball.vz;
 
-      const contactRadius =
-        ball.flightType === 'shot' && receiver && receiver.slotIndex === 0
-          ? GK_DIVE_CONTACT_RADIUS
-          : ball.flightType === 'shot'
-            ? SHOT_BLOCK_CONTACT_RADIUS
-            : PASS_RECEPTION_RADIUS;
-      if (recDist > contactRadius) {
+      // v12.52 a pass is taken only where it reaches his foot, a shot where it reaches the keeper's
+      // dive / the blocker's body (m, swept on the ball's path this step)
+      const contactReachM =
+        ball.flightType === 'shot'
+          ? receiver && receiver.slotIndex === 0
+            ? GK_DIVE_REACH_M
+            : SHOT_BLOCK_CONTACT_M
+          : STRETCH_REACH_M;
+      const outOfReach =
+        !receiver || sweptBodyGapM(receiver, ball.prevX, ball.prevY, ball.x, ball.y) > contactReachM;
+      if (outOfReach) {
         // Receiver missed it -> the ball keeps rolling / bouncing with its real velocity (no brake, no snap).
         // A receiver still close to it may run onto the rolling ball inside a short reception window.
         const canRunOnto = receiver !== undefined && recDist <= PASS_RUN_ONTO_RANGE;
@@ -5636,9 +5945,10 @@ function stepBallPhysicsCore(
       ball.vy = k.vy;
       ball.vz = k.vz;
       ball.z = k.z;
-      // v12.32: no invisible wall - a loose ball really crosses the lines (restart logic takes over);
-      // only a Director highlight keeps its loose rebounds framed inside the pitch.
-      if (state.director && state.director.stage !== 'earn_set_piece') {
+      // v12.32: no invisible wall - a loose ball really crosses the lines (restart logic takes over).
+      // v12.52 a highlight's ball does too (it is handed back to the restart and re-staged); only a
+      // highlight that has used up its hand-backs keeps its loose rebounds framed inside the pitch.
+      if (isDirectorCueFramed(state) && state.director?.stage !== 'earn_set_piece') {
         ball.x = clamp(k.x, 0.02, 0.98);
         ball.y = clamp(k.y, 0.025, 0.975);
       } else {
@@ -5667,7 +5977,7 @@ function stepBallPhysicsCore(
         receiver &&
         tgtTeam !== null &&
         ball.z <= LOOSE_BALL_COLLECT_MAX_Z &&
-        Math.hypot(ball.x - receiver.x, ball.y - receiver.y) <= PASS_RECEPTION_RADIUS
+        sweptBodyGapM(receiver, ball.prevX, ball.prevY, ball.x, ball.y) <= STRETCH_REACH_M
       ) {
         completePassReception(
           state,
@@ -5772,6 +6082,14 @@ export function resolveKeeperDiveProfile(keeper: ExecutionAgent): { reactionSec:
 
 /** An outfield body only stops a shot that actually runs into it (shin-to-waist height). */
 export const SHOT_BODY_BLOCK_RADIUS = 0.019;
+/**
+ * v12.52 in metres (the pitch-unit radius was 2.0 m along the pitch, 1.3 m across): a leg thrown at
+ * the ball blocks it within a stretch, the keeper's glove within his dive (GK_DIVE_REACH_M) - read on
+ * the ball's path this step, so a save is never made with the ball still 3-4 m short of him.
+ */
+export const SHOT_BODY_BLOCK_M = STRETCH_REACH_M;
+/** v12.52 a blocker the shot is struck at throws himself across it (a sliding block, m). */
+export const SHOT_BLOCK_CONTACT_M = SLIDE_REACH_M;
 export const SHOT_BODY_BLOCK_MAX_Z = 0.17;
 /** A diving keeper covers the goal up to the bar. */
 export const GK_DIVE_REACH_MAX_Z = 0.46;
@@ -5807,13 +6125,13 @@ function tryOpenPlayShotBodyContact(
   let bodyD = 999;
   for (let i = 0; i < defenders.length; i += 1) {
     const def = defenders[i];
-    const d = Math.hypot(def.x - ball.x, def.y - ball.y);
+    const d = sweptBodyGapM(def, ball.prevX, ball.prevY, ball.x, ball.y);
     // v12.37: the keeper only goes for a shot that is on his goal; one he has judged wide / onto
     // the frame he lets run (it still hits him if it really runs into his body)
     const hit =
       i === 0 && shot.onTargetAim
-        ? d <= GK_DIVE_CONTACT_RADIUS && ball.z <= GK_DIVE_REACH_MAX_Z
-        : ball.flightElapsed >= 0.05 && d <= SHOT_BODY_BLOCK_RADIUS && ball.z <= SHOT_BODY_BLOCK_MAX_Z;
+        ? d <= GK_DIVE_REACH_M && ball.z <= GK_DIVE_REACH_MAX_Z
+        : ball.flightElapsed >= 0.05 && d <= SHOT_BODY_BLOCK_M && ball.z <= SHOT_BODY_BLOCK_MAX_Z;
     if (hit && d < bodyD) {
       bodyD = d;
       body = def;
@@ -5897,11 +6215,14 @@ function tryInterceptPassInFlight(
   let bestD = 999;
   for (let i = 0; i < defenders.length; i += 1) {
     const bit = 1 << agentFlatIndex(defIsHome, i);
-    const d = Math.hypot(defenders[i].x - ball.x, defenders[i].y - ball.y);
+    if (defenders[i].sentOff) continue;
+    // v12.52 metres, swept over this step: his foot / body has to really be on the ball's path
+    const d = sweptBodyGapM(defenders[i], ball.prevX, ball.prevY, ball.x, ball.y);
     // One foot attempt per defender; a ball that then runs into his BODY still hits it
-    if ((ball.interceptTriedMask & bit) !== 0 && d > BODY_BLOCK_RADIUS) continue;
-    // A foot / shin reaches a low ball inside 0.028 (keeper 0.036); a body is only hit head-on
-    const reach = ball.z < INTERCEPT_MAX_Z ? (i === 0 ? GK_DIVE_CONTACT_RADIUS : INTERCEPT_FOOT_RADIUS) : BODY_BLOCK_RADIUS;
+    if ((ball.interceptTriedMask & bit) !== 0 && d > BODY_CONTACT_REACH_M) continue;
+    // A stretched foot / shin reaches a low ball (the keeper's hands a little further); a body head-on only
+    const reach =
+      ball.z < INTERCEPT_MAX_Z ? (i === 0 ? GK_HANDS_REACH_M : STRETCH_REACH_M) : BODY_CONTACT_REACH_M;
     if (d <= reach && d < bestD) {
       bestD = d;
       best = defenders[i];
@@ -5913,7 +6234,7 @@ function tryInterceptPassInFlight(
   const winChance = resolveInterceptContactChance(best, ballSpeed);
   const roll = nextSimRng(state);
   // v12.35: a ball running straight into his body always hits it (trap or deflection)
-  const bodyHit = bestD <= BODY_BLOCK_RADIUS;
+  const bodyHit = bestD <= BODY_CONTACT_REACH_M;
   if (!bodyHit && roll >= winChance + 0.18) {
     // Ball beats the outstretched foot: no touch, the flight continues
     return false;
@@ -6143,8 +6464,9 @@ function stepContestedBallDuel(
     stepFreeBallSubstep(kin, h, 0);
     left -= h;
   }
-  ball.x = clamp(kin.x, 0.012, 0.988);
-  ball.y = clamp(kin.y, 0.012, 0.988);
+  // v12.52 no invisible wall inside a scrum either: a ball squeezed over the line is out
+  ball.x = clamp(kin.x, -0.03, 1.03);
+  ball.y = clamp(kin.y, -0.03, 1.03);
   ball.z = kin.z;
   ball.vx = kin.vx;
   ball.vy = kin.vy;
@@ -6215,8 +6537,9 @@ function stepContestedBallDuel(
     kx /= kn;
     ky /= kn;
   }
-  loser.vx = kx * 0.16;
-  loser.vy = ky * 0.16;
+  // v12.52 in metres: the loser staggers off (~2.5 m/s), not the old pitch-unit 17 m/s shove
+  loser.vx = (kx * DUEL_LOSER_KNOCK_MS) / PITCH_LENGTH_M;
+  loser.vy = (ky * DUEL_LOSER_KNOCK_MS) / PITCH_WIDTH_M;
   loser.touchCooldown = Math.max(loser.touchCooldown, 0.55);
   state.impactRing = { x: ball.x, y: ball.y, alpha: 1, color: '#fde047' };
   if (duel.carrierWins) state.stats.contestedDuelReceiverWins += 1;
@@ -6355,26 +6678,34 @@ export const BOX_TEAM_SEP_RADIUS = 0.064;
 
 /**
  * v12.50 locomotion in metres (sim seconds; 1x plays about x1.2 real time). Paces for the gait cues
- * below are x-equivalent normalized speeds (m/s / 105): walk < 2.4 m/s, jog 2.4-5.2, run 5.2-7.4,
- * sprint above 7.4 - a real 1-2 / 2-4 / 4-6 / 6-9.5 m/s at the sim tempo.
+ * below are x-equivalent normalized speeds (m/s / 105): walk < 2.4 m/s, jog 2.4-5.7, run 5.7-8.1,
+ * sprint above 8.1 (v12.52 every pace about 10% up).
  */
-export const LOCO_JOG_MS = 3.6;
-export const LOCO_RUN_MS = 6.4;
+export const LOCO_JOG_MS = 4.0;
+export const LOCO_RUN_MS = 7.0;
 /** A spot this many seconds away at its distance is run to even without urgency. */
 export const LOCO_ARRIVE_COMFORT_SEC = 1.2;
 export const LOCO_SLOW_RADIUS_M = 4.5;
 export const LOCO_ARRIVE_EPS_M = 0.25;
 /** v12.50 share of the full brake a player plans to use when he pulls up on a spot. */
 export const LOCO_ARRIVE_BRAKE_SHARE = 0.5;
-/** Nobody runs faster than this (a fast winger flat out; a Director boost may add up to 12%). */
-export const LOCO_ABS_MAX_SPEED_MS = 12.4;
+/** Nobody runs faster than this (the fastest winger flat out; a boost adds at most LOCO_BOOST_OVER_TOP_MAX). */
+export const LOCO_ABS_MAX_SPEED_MS = 14.4;
+/**
+ * v12.52 a boost (a highlight run, a recovery sprint) lifts a man at most this far over HIS OWN top
+ * speed: the quick one stays quicker in every scene (no shared ceiling that every boosted run hits).
+ */
+export const LOCO_BOOST_OVER_TOP_MAX = 1.15;
 /**
  * v12.50 a skill move's body follows its authored path no faster than this (a sharp burst off the
  * ball, a touch above a flat-out sprint). The paths were drawn in pitch units and their eased exits
  * asked for up to ~60 m/s; the touches still aim at the authored points, so a body that falls a step
  * behind simply runs onto its own knock-on.
  */
-export const SKILL_ACTOR_MAX_SPEED_MS = 13.2;
+export const SKILL_ACTOR_MAX_SPEED_MS = 14.8;
+/** v12.52 shoulder-duel / 50:50 exits in metres / s: the winner's drive away and the loser's stagger. */
+export const DUEL_WINNER_BURST_MS = 7.5;
+export const DUEL_LOSER_KNOCK_MS = 2.5;
 export const LOCO_BRAKE_EXTRA = 0.6;
 /** The old separation shoves were tuned in normalized pace; this keeps their real push. */
 export const LOCO_LEGACY_PUSH_SCALE = 0.7;
@@ -6397,13 +6728,13 @@ export const KNOCK_ON_BALL_AHEAD = 0.017;
 export const DRIBBLE_SPRINT_MIN_SPEED = 6.9 / 105;
 export const DRIBBLE_SPRINT_MIN_DEMAND = 0.5;
 /** v12.44 chase sprint: out-of-possession pressing / recovering run. */
-export const CHASE_SPRINT_MIN_SPEED = 6.9 / 105;
+export const CHASE_SPRINT_MIN_SPEED = 7.6 / 105;
 export const CHASE_SPRINT_MIN_DEMAND = 0.5;
 /** A sprint picture held by demand alone still needs real pace (never a sprint strip at walking speed). */
-const SPRINT_GAIT_DEMAND_SPEED_FLOOR = 5.0 / 105;
-/** v12.50 the off-ball sprint strip: from 7.4 m/s, or 5.6 m/s when the run is wanted flat out. */
-export const SPRINT_GAIT_MIN_SPEED = 7.4 / 105;
-export const SPRINT_GAIT_DEMAND_MIN_SPEED = 5.6 / 105;
+const SPRINT_GAIT_DEMAND_SPEED_FLOOR = 5.5 / 105;
+/** v12.50 the off-ball sprint strip: from 8.1 m/s, or 6.1 m/s when the run is wanted flat out (v12.52 +10%). */
+export const SPRINT_GAIT_MIN_SPEED = 8.1 / 105;
+export const SPRINT_GAIT_DEMAND_MIN_SPEED = 6.1 / 105;
 export const JOCKEY_MAX_SPEED = 4.2 / 105;
 export const CALL_FOR_BALL_MAX_SPEED = 3.2 / 105;
 export const CARRIER_MOVING_MIN_SPEED = 1.0 / 105;
@@ -6426,9 +6757,9 @@ function isCarrierGait(a: PitchSpriteAction): boolean {
 export const WALK_SCAN_MAX_SPEED = 2.4 / 105;
 export const WALK_SCAN_HELD_MAX_SPEED = 2.7 / 105;
 export const JOG_TO_WALK_SPEED = 2.2 / 105;
-export const TEMPO_STRIDE_MIN_SPEED = 5.2 / 105;
-export const TEMPO_STRIDE_HELD_MIN_SPEED = 4.8 / 105;
-export const TEMPO_STRIDE_MAX_SPEED = 7.4 / 105;
+export const TEMPO_STRIDE_MIN_SPEED = 5.7 / 105;
+export const TEMPO_STRIDE_HELD_MIN_SPEED = 5.3 / 105;
+export const TEMPO_STRIDE_MAX_SPEED = 8.1 / 105;
 export const DRIBBLE_STALK_MAX_SPEED = 3.0 / 105;
 export const DRIBBLE_STALK_HELD_MAX_SPEED = 3.3 / 105;
 export const BACKPEDAL_MIN_SPEED = 0.9 / 105;
@@ -6544,12 +6875,12 @@ export function applyAgentSteering(params: {
     sprintDemand,
     teammates,
     opponents,
-    jockeyBallPos = null,
+    jockeyBallPos: jockeyBallPosParam = null,
     doctrine,
     dt,
     skipSeparation = false,
     speedBoost = 1.0,
-    isCarrier = false,
+    isCarrier: isCarrierParam = false,
     isShielding = false,
     isJockeying = false,
     isTackling = false,
@@ -6570,29 +6901,96 @@ export function applyAgentSteering(params: {
     }
     return;
   }
+  // v12.52 the man with the ball at his feet is the carrier in every steering call (a highlight's run
+  // included): he plays with his ball and never sprints off leaving it behind
+  const autoCarrier = agent.carryingBall === true && agent.carryBallX !== undefined && agent.carryBallY !== undefined;
+  const isCarrier = isCarrierParam || autoCarrier;
+  const jockeyBallPos: SimVec2 | null =
+    jockeyBallPosParam ?? (autoCarrier ? { x: agent.carryBallX ?? agent.x, y: agent.carryBallY ?? agent.y } : null);
   // v12.35: the ball is its own body. A carrier whose ball has rolled out of his stride goes and gets
   // it first (toward where it is rolling), then carries on to where he was heading.
   // v12.42 he also goes back for a ball that has slipped behind his line (one bouncing out of reach of
   // the sole); a ball under his feet makes him check his stride so he never runs over it
-  let carrierBallAlong = 1;
+  // v12.52 all read in metres (his real stride), not a 2.7 m normalized bubble
+  let carrierBallAlongM = 1;
   if (isCarrier && jockeyBallPos !== null) {
-    const tx = params.targetX - agent.x;
-    const ty = params.targetY - agent.y;
+    const tx = (params.targetX - agent.x) * PITCH_LENGTH_M;
+    const ty = (params.targetY - agent.y) * PITCH_WIDTH_M;
     const tl = Math.hypot(tx, ty);
-    if (tl > 1e-4) carrierBallAlong = ((jockeyBallPos.x - agent.x) * tx + (jockeyBallPos.y - agent.y) * ty) / tl;
+    if (tl > 1e-3) {
+      carrierBallAlongM =
+        ((jockeyBallPos.x - agent.x) * PITCH_LENGTH_M * tx + (jockeyBallPos.y - agent.y) * PITCH_WIDTH_M * ty) / tl;
+    }
   }
-  const carrierBallDist =
-    isCarrier && jockeyBallPos !== null ? Math.hypot(jockeyBallPos.x - agent.x, jockeyBallPos.y - agent.y) : 0;
+  const carrierBallDistM = isCarrier && jockeyBallPos !== null ? bodyGapM(agent, jockeyBallPos.x, jockeyBallPos.y) : 0;
   const fetchOwnBall =
     isCarrier &&
     jockeyBallPos !== null &&
-    (carrierBallDist > DRIBBLE_CONTACT_REACH ||
-      (carrierBallAlong < DRIBBLE_SOLE_ROLL_ALONG && carrierBallDist > DRIBBLE_FETCH_BEHIND_MIN_DIST));
+    (carrierBallDistM > DRIBBLE_FETCH_DIST_M ||
+      (carrierBallAlongM < DRIBBLE_FETCH_BEHIND_ALONG_M && carrierBallDistM > DRIBBLE_FETCH_BEHIND_DIST_M));
   // v12.39: the dribble reads this - a touch made while fetching turns the ball toward his target
   agent.fetchingOwnBall = fetchOwnBall;
-  const targetX = fetchOwnBall && jockeyBallPos ? jockeyBallPos.x : params.targetX;
-  const targetY = fetchOwnBall && jockeyBallPos ? jockeyBallPos.y : params.targetY;
-  const noArriveSlowdown = fetchOwnBall || (params.noArriveSlowdown ?? false);
+  // v12.52 his pass / shot is due and the ball sits a stride ahead: he steps onto it to strike
+  const stepOntoStrike =
+    !fetchOwnBall &&
+    isCarrier &&
+    agent.carryStrikeDue === true &&
+    jockeyBallPos !== null &&
+    carrierBallDistM > CARRIER_STRIKE_REACH_M * 0.85 &&
+    carrierBallDistM < DRIBBLE_STRIKE_STEP_MAX_M &&
+    (jockeyBallPos.x - agent.x) * agent.vx + (jockeyBallPos.y - agent.y) * agent.vy > 0;
+  // v12.52 his ball rolls on a stride ahead of him (beyond his foot, short of a fetch) about as fast as
+  // he runs: he runs it down a touch quicker than it rolls instead of trailing it at its own pace
+  let runDownMinM = 0;
+  let runDownLeadX = 0;
+  let runDownLeadY = 0;
+  if (isCarrier && agent.carryingBall === true && jockeyBallPos !== null && !fetchOwnBall) {
+    const bvxM = (agent.carryBallVx ?? 0) * PITCH_LENGTH_M;
+    const bvyM = (agent.carryBallVy ?? 0) * PITCH_WIDTH_M;
+    const dxM = (jockeyBallPos.x - agent.x) * PITCH_LENGTH_M;
+    const dyM = (jockeyBallPos.y - agent.y) * PITCH_WIDTH_M;
+    const dM = Math.hypot(dxM, dyM);
+    if (dM > FOOT_REACH_M * 1.05 && dM <= DRIBBLE_FETCH_DIST_M) {
+      const ballAwayM = (bvxM * dxM + bvyM * dyM) / dM;
+      const selfAlongM = (agent.vx * PITCH_LENGTH_M * dxM + agent.vy * PITCH_WIDTH_M * dyM) / dM;
+      if ((ballAwayM > 0.5 && selfAlongM - ballAwayM < 1.0) || stepOntoStrike) {
+        runDownMinM = Math.max(0, ballAwayM) + DRIBBLE_RUN_DOWN_CLOSE_MS;
+        runDownLeadX = jockeyBallPos.x + (agent.carryBallVx ?? 0) * DRIBBLE_RUN_DOWN_LEAD_SEC;
+        runDownLeadY = jockeyBallPos.y + (agent.carryBallVy ?? 0) * DRIBBLE_RUN_DOWN_LEAD_SEC;
+      }
+    }
+  }
+  const runDown = runDownMinM > 0;
+  const chaseBall = (fetchOwnBall || stepOntoStrike) && jockeyBallPos !== null && !runDown;
+  // v12.52 a slow / shielding carrier whose ball lies just beyond his sole walks up to it (stopping a
+  // front foot short of it) - never left standing a stride from his own ball
+  const settleStep =
+    !chaseBall &&
+    !runDown &&
+    isCarrier &&
+    jockeyBallPos !== null &&
+    carrierBallDistM > DRIBBLE_SETTLE_REACH_M * 0.9 &&
+    Math.hypot(agent.vx * PITCH_LENGTH_M, agent.vy * PITCH_WIDTH_M) < DRIBBLE_SETTLE_STEP_MAX_SPEED_MS;
+  const settleShare = settleStep ? (carrierBallDistM - DRIBBLE_SETTLE_M) / Math.max(1e-6, carrierBallDistM) : 0;
+  const targetX = runDown
+    ? runDownLeadX
+    : chaseBall && jockeyBallPos
+      ? jockeyBallPos.x
+      : settleStep && jockeyBallPos
+        ? agent.x + (jockeyBallPos.x - agent.x) * settleShare
+        : params.targetX;
+  const targetY = runDown
+    ? runDownLeadY
+    : chaseBall && jockeyBallPos
+      ? jockeyBallPos.y
+      : settleStep && jockeyBallPos
+        ? agent.y + (jockeyBallPos.y - agent.y) * settleShare
+        : params.targetY;
+  // v12.52 a ball lying the wrong side of him (behind his target line) is not sprinted onto: he
+  // pulls up at it to turn it (running through it only bumped it on, away from his target)
+  const fetchToTurn = fetchOwnBall && carrierBallAlongM < DRIBBLE_FETCH_BEHIND_ALONG_M;
+  const noArriveSlowdown =
+    (fetchOwnBall && !fetchToTurn) || ((params.noArriveSlowdown ?? false) && !fetchToTurn && !settleStep);
 
   const isDefendingAction =
     isDefendingTeam ||
@@ -6649,24 +7047,26 @@ export function applyAgentSteering(params: {
   const wrongFootMult = agent.wrongFootedTimer > 0 ? 0.45 : 1.0;
   // v12.42 pace to the ball: a ball under his feet (not yet knocked on) checks his stride
   const ballPaceMult =
-    isCarrier && !fetchOwnBall && jockeyBallPos !== null && carrierBallAlong < DRIBBLE_UNDERFOOT_ALONG
+    isCarrier && !fetchOwnBall && jockeyBallPos !== null && carrierBallAlongM < DRIBBLE_UNDERFOOT_ALONG_M
       ? DRIBBLE_UNDERFOOT_PACE_MULT
       : 1;
   const demand = clamp(sprintDemand, 0, 1);
   // v12.50 locomotion in metres on the 105 x 68 pitch. The profile pace is the x-equivalent top
   // speed / 1.1, so this stride's real top speed is base * 1.1 * 105 m/s (one real cap in every
   // direction - no more 17 m/s runs along the length and 11 across it).
-  const topSpeedM = Math.min(
+  // v12.52 his own top speed (PHY, legs, the ball at his feet); a boost is read against it
+  const ownTopM =
     agent.profile.baseMaxSpeed *
-      1.1 *
-      PITCH_LENGTH_M *
-      stamFactor *
-      freshMult *
-      effectiveSpeedBoost *
-      wrongFootMult *
-      ballPaceMult *
-      startupPaceMult,
-    LOCO_ABS_MAX_SPEED_MS * clamp(effectiveSpeedBoost, 1, 1.12),
+    1.1 *
+    PITCH_LENGTH_M *
+    stamFactor *
+    freshMult *
+    wrongFootMult *
+    ballPaceMult *
+    startupPaceMult;
+  const topSpeedM = Math.min(
+    ownTopM * Math.min(effectiveSpeedBoost, LOCO_BOOST_OVER_TOP_MAX),
+    LOCO_ABS_MAX_SPEED_MS * LOCO_BOOST_OVER_TOP_MAX,
   );
   // intent pace: a jog with no urgency, the full sprint only when it is really wanted
   const demandPaceM = Math.min(topSpeedM, LOCO_JOG_MS + Math.max(0, topSpeedM - LOCO_JOG_MS) * Math.pow(demand, 1.25));
@@ -6708,6 +7108,8 @@ export function applyAgentSteering(params: {
       const stopDecel = accelM * (1 + LOCO_BRAKE_EXTRA) * LOCO_ARRIVE_BRAKE_SHARE;
       speedMag = Math.min(speedMag, Math.sqrt(2 * stopDecel * Math.max(0, distM - LOCO_ARRIVE_EPS_M)) + 0.4);
     }
+    // v12.52 running his ball down: always a touch quicker than it rolls (the spot moves with it)
+    if (runDown) speedMag = Math.max(speedMag, Math.min(topSpeedM, runDownMinM));
     desVx = (toXm / distM) * speedMag;
     desVy = (toYm / distM) * speedMag;
   }

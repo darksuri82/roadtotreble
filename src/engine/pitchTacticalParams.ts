@@ -821,21 +821,22 @@ export function buildTeamAgentProfiles(
       ? evaluateManagerPlayerSynergy(p, team.managerTraitId, team.managerOvr).isMatch
       : false;
 
-    // Kinematics directly from PHY & DRI. v12.50 in metres: the top sprint (m/s, sim seconds) is
-    // 8.9-12.1 (+0.65 line breaker / +0.45 classic winger; keeper 7.6-9.4); the profile keeps it as the
-    // x-equivalent normalized pace / 1.1 (so `base * 1.1` is the top pace along the length).
-    // Acceleration 8.0-11.8 m/s^2 (keeper 7.0-9.0), again x-equivalent normalized.
+    // Kinematics directly from PHY & DRI. v12.50 in metres: the top sprint (m/s, sim seconds); the profile
+    // keeps it as the x-equivalent normalized pace / 1.1 (so `base * 1.1` is the top pace along the length).
+    // v12.52 about 10% quicker and a wider spread by PHY (phy 70 ~10.7, phy 90 ~12.4 m/s): 9.4-13.2
+    // (+0.7 line breaker / +0.5 classic winger; keeper 8.3-10.3). Acceleration 8.4-13.2 m/s^2
+    // (keeper 7.6-9.8), again x-equivalent normalized.
     const phyNorm = clamp((attrs.phy - 55) / 44, 0, 1);
     const driNorm = clamp((attrs.dri - 55) / 44, 0, 1);
     const topSprintMs =
       slotIndex === 0
-        ? 7.6 + phyNorm * 1.8
-        : 8.9 + phyNorm * 3.2 + (ps.has('line_breaker') ? 0.65 : 0) + (ps.has('classic_winger') ? 0.45 : 0);
+        ? 8.3 + phyNorm * 2.0
+        : 9.4 + phyNorm * 3.75 + (ps.has('line_breaker') ? 0.7 : 0) + (ps.has('classic_winger') ? 0.5 : 0);
     const baseMaxSpeed = topSprintMs / (1.1 * 105);
     const accelMs =
       slotIndex === 0
-        ? 7.0 + phyNorm * 2.0
-        : 8.0 + phyNorm * 2.6 + driNorm * 1.2;
+        ? 7.6 + phyNorm * 2.2
+        : 8.4 + phyNorm * 3.6 + driNorm * 1.2;
     const baseMaxAccel = accelMs / 105;
     const baseTurnRate = 4.6 + driNorm * 4.4; // rad/s
 
