@@ -14,6 +14,13 @@
  *   chip_dink        dinked over a keeper off his line
  *   diving_tap_in    a fast low cross / cut-back met at the far post
  *   first_time_volley a dropping ball struck in the air at goal
+ *   chest_layoff_drop  v12.54 a dropping ball chested down to a team-mate arriving (lay-off)
+ *   scoop_chip_through v12.54 scooped over the man standing in the lane into a runner's path
+ *   outside_boot_through v12.54 across the body with the outside of the boot into a runner's path
+ *   no_look_disguise_pass v12.54 the one-touch ball played away from where he is looking
+ *
+ * v12.54 every option he sees competes on its EPV gain over stopping the ball (a finish first);
+ * the v12.44 fixed order of daring is gone.
  *
  * Every touch goes through `launchBallFlight` (touch ledger + offside snapshot) or the open-play shot,
  * except the dummy, which does not touch the ball at all (the original pass and its offside picture
@@ -33,6 +40,7 @@ import {
   isZeroAngleShotSpot,
   launchBallFlight,
   lerp,
+  pointToSegmentDistance,
   predictFlightPoint,
   setAgentPose,
   SUBSTEP_DT,
@@ -78,6 +86,11 @@ export const FIRST_TIME_KINDS = [
   'chip_dink',
   'diving_tap_in',
   'first_time_volley',
+  // v12.54 emergent micro-combinations
+  'chest_layoff_drop',
+  'scoop_chip_through',
+  'outside_boot_through',
+  'no_look_disguise_pass',
 ] as const;
 export type FirstTimeKind = (typeof FIRST_TIME_KINDS)[number];
 
@@ -168,6 +181,16 @@ export interface TeamplayStats {
   chipFinishes: number;
   tapInFinishes: number;
   directorSignatures: number;
+  /** v12.54 emergent micro-combinations */
+  chestLayoffs: number;
+  scoopChips: number;
+  outsideBoots: number;
+  noLooks: number;
+  /** v12.54 the shot given up for a free team-mate (and the part of them played off a faked shot) */
+  extraPasses: number;
+  fakedShotCutbacks: number;
+  /** v12.54 passers who spun off their marker into the space behind for the return */
+  giveAndGoSpins: number;
 }
 
 export function createTeamplayStats(): TeamplayStats {
@@ -189,6 +212,13 @@ export function createTeamplayStats(): TeamplayStats {
     chipFinishes: 0,
     tapInFinishes: 0,
     directorSignatures: 0,
+    chestLayoffs: 0,
+    scoopChips: 0,
+    outsideBoots: 0,
+    noLooks: 0,
+    extraPasses: 0,
+    fakedShotCutbacks: 0,
+    giveAndGoSpins: 0,
   };
 }
 
@@ -274,6 +304,38 @@ export const DIRECTOR_SIGNATURE_MIN_CHEM = 72;
 export const DIRECTOR_SIGNATURE_MIN_IQ = 82;
 /** Share of a vertical signature side's 1v1 highlight goals finished with a dink. */
 export const DIRECTOR_DINK_SHARE = 0.6;
+/** v12.54 chest lay-off: the ball drops at chest height (between the knee band and the head). */
+export const CHEST_LAYOFF_MIN_Z = 0.18;
+export const CHEST_LAYOFF_MAX_Z = 0.29;
+/** v12.54 chest lay-off: the team-mate it is laid off to is this close and arriving (not ahead of him). */
+export const CHEST_LAYOFF_MIN_DIST = 0.035;
+export const CHEST_LAYOFF_MAX_DIST = 0.15;
+/** v12.54 a header met at chest height is awkward: its value is cut by this share. */
+export const CHEST_HEIGHT_HEADER_PENALTY = 0.5;
+/** v12.54 scoop: the man in the lane stands within this of the reception and of the line to the runner. */
+export const SCOOP_LANE_BLOCK_DIST = 0.042;
+export const SCOOP_BLOCKER_MAX_DIST = 0.13;
+/** A ground lane this unsafe is shut: the scoop goes over it instead. */
+export const SCOOP_GROUND_LANE_SHUT = 0.42;
+/** A runner for the scoop / the outside-boot ball is going forward at least this fast (normalized/s). */
+export const SCOOP_RUNNER_MIN_VX = 0.035;
+export const SCOOP_MIN_DIST = 0.07;
+export const SCOOP_MAX_DIST = 0.22;
+export const SCOOP_ARC_Z = 0.22;
+export const SCOOP_LEAD_SEC = 0.55;
+/** v12.54 outside boot: the ball goes 35-80 degrees across his line of running, 12-32 (x-equiv) long. */
+export const OUTSIDE_BOOT_MIN_ANGLE = (30 * Math.PI) / 180;
+export const OUTSIDE_BOOT_MAX_ANGLE = (85 * Math.PI) / 180;
+export const OUTSIDE_BOOT_MIN_DIST = 0.12;
+export const OUTSIDE_BOOT_MAX_DIST = 0.32;
+export const OUTSIDE_BOOT_LEAD_SEC = 0.6;
+/** v12.54 no-look: the ball goes at least this far (rad) away from where his head points. */
+export const NO_LOOK_MIN_ANGLE = (70 * Math.PI) / 180;
+/** v12.54 no-look: the disguise is worth this (EPV) and freezes the men round the lane this long (s). */
+export const NO_LOOK_EDGE = 0.002;
+export const NO_LOOK_FREEZE_SEC = 0.28;
+/** v12.54 these touches need this much first-time passing skill (0..1). */
+export const CREATIVE_TOUCH_MIN_SKILL = 0.45;
 
 const CALLOUT_LABEL: Record<FirstTimeKind, string> = {
   one_touch: '원터치',
@@ -284,6 +346,10 @@ const CALLOUT_LABEL: Record<FirstTimeKind, string> = {
   chip_dink: '칩샷',
   diving_tap_in: '다이빙',
   first_time_volley: '발리',
+  chest_layoff_drop: '가슴 떨구기',
+  scoop_chip_through: '스쿱 스루',
+  outside_boot_through: '아웃프런트',
+  no_look_disguise_pass: '노룩',
 };
 
 // ----------------------------------------------------------------------------
@@ -360,7 +426,15 @@ export function resolveFirstTimeChance(params: {
                 ? accent.chip
                 : kind === 'diving_tap_in'
                   ? accent.divingTapIn
-                  : accent.volley;
+                  : kind === 'chest_layoff_drop'
+                    ? accent.chestLayoff
+                    : kind === 'scoop_chip_through'
+                      ? accent.scoopChip
+                      : kind === 'outside_boot_through'
+                        ? accent.outsideBoot
+                        : kind === 'no_look_disguise_pass'
+                          ? accent.noLook
+                          : accent.volley;
   // the near-box accent: possession plays its one-touch football around the box, counter anywhere
   const nearBox = depth >= 0.6 ? 1.2 : depth >= 0.45 ? 0.8 : 0.45;
   const focus = lerp(1, nearBox, accent.nearBoxFocus);
@@ -591,6 +665,20 @@ function leadPoint(mate: PlayerAgentState, lead: number): SimVec2 {
   return { x: clamp(mate.x + mate.vx * lead, 0.06, 0.94), y: clamp(mate.y + mate.vy * lead, 0.07, 0.93) };
 }
 
+/** v12.54 a wall return to a passer spinning round his marker goes into the space he attacks. */
+export const GIVE_AND_GO_WALL_EDGE = 0.003;
+
+/** v12.54 where the return ball of a give-and-go goes (null = he is not on a spin run). */
+export function resolveGiveAndGoReturnPoint(
+  mate: Pick<PlayerAgentState, 'x' | 'y' | 'vx' | 'vy' | 'giveAndGoRun'>,
+  simTime: number,
+): SimVec2 | null {
+  const run = mate.giveAndGoRun;
+  if (!run || run.until <= simTime) return null;
+  const lead = { x: mate.x + mate.vx * 0.4, y: mate.y + mate.vy * 0.4 };
+  return { x: clamp((lead.x + run.x) * 0.5, 0.06, 0.94), y: clamp((lead.y + run.y) * 0.5, 0.07, 0.93) };
+}
+
 /** The runner reaches the drop of a flick before any defender (by `FLICK_RACE_MARGIN`). */
 export function isFlickRaceWon(
   runner: Pick<PlayerAgentState, 'x' | 'y' | 'profile'>,
@@ -758,7 +846,42 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
           best = j;
         }
       }
-      if (best >= 0) options.push({ kind: 'knockdown_header', targetIdx: best, gain: 0.02 + bestScore * 0.01, meet });
+      if (best >= 0) {
+        const chestHigh = meet.z <= CHEST_LAYOFF_MAX_Z;
+        const gain = (0.02 + bestScore * 0.01) * (chestHigh ? 1 - CHEST_HEIGHT_HEADER_PENALTY : 1);
+        options.push({ kind: 'knockdown_header', targetIdx: best, gain, meet });
+      }
+    }
+    // v12.54 chest height: cushioned on the chest and laid off to the man arriving (facing play)
+    if (
+      meet.z >= CHEST_LAYOFF_MIN_Z &&
+      meet.z <= CHEST_LAYOFF_MAX_Z &&
+      passSkill >= CREATIVE_TOUCH_MIN_SKILL * 0.8 &&
+      roll('chest_layoff_drop') < chance('chest_layoff_drop', false, depth)
+    ) {
+      const proxy = receiverProxy(receiver, { x: meet.x, y: meet.y });
+      const hold = holdEpvAt(state, isHome, receiver, { x: meet.x, y: meet.y });
+      let bestLay: Option | null = null;
+      for (let j = 1; j < team.length; j += 1) {
+        if (j === receiverIdx) continue;
+        const m = team[j];
+        if (m.sentOff) continue;
+        const d = Math.hypot(m.x - meet.x, m.y - meet.y);
+        if (d < CHEST_LAYOFF_MIN_DIST || d > CHEST_LAYOFF_MAX_DIST) continue;
+        if (snap && snap.offsideIdxs.includes(j)) continue;
+        if (!isOnsideNow(state, isHome, m, meet.x)) continue;
+        // a lay-off: to the man coming onto it, not one already further on
+        if (getAttackDepth(isHome, m.x) > depth + 0.03) continue;
+        const towardMeet = (m.vx * (meet.x - m.x) + m.vy * (meet.y - m.y)) / Math.max(1e-4, d);
+        if (towardMeet < -0.02) continue;
+        const e = firstTimePassEpv({ state, isHome, proxy, mate: m, dest: leadPoint(m, 0.2), flightType: 'ground_pass' });
+        if (!e || e.pComp < FIRST_TIME_MIN_COMPLETION) continue;
+        const gain = e.epv + FIRST_TIME_TEMPO_EDGE - hold;
+        if (gain > accent.epvMargin && (!bestLay || gain > bestLay.gain)) {
+          bestLay = { kind: 'chest_layoff_drop', targetIdx: j, gain, meet };
+        }
+      }
+      if (bestLay) options.push(bestLay);
     }
   }
 
@@ -869,6 +992,79 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
       }
     }
 
+    // v12.54 the scoop over the man in the lane, and the outside-boot ball across the body, into a
+    // runner's path (onside, going forward, ahead of the ball)
+    const scoopOn =
+      passSkill >= CREATIVE_TOUCH_MIN_SKILL && arrival.z < 0.06 && roll('scoop_chip_through') < chance('scoop_chip_through', false, depth);
+    const rSpd = Math.hypot(receiver.vx, receiver.vy);
+    const outsideOn =
+      passSkill >= CREATIVE_TOUCH_MIN_SKILL + 0.1 &&
+      arrival.z < 0.06 &&
+      rSpd > 0.025 &&
+      roll('outside_boot_through') < chance('outside_boot_through', false, depth) * verticalBoost;
+    if (scoopOn || outsideOn) {
+      const lineX = computeOffsideLineX(opps, at.x, isHome);
+      let bestScoop: Option | null = null;
+      let bestOutside: Option | null = null;
+      for (let j = 1; j < team.length; j += 1) {
+        if (j === receiverIdx) continue;
+        const m = team[j];
+        if (m.sentOff) continue;
+        if (m.vx * (isHome ? 1 : -1) < SCOOP_RUNNER_MIN_VX) continue;
+        if (isInOffsidePosition(m.x, lineX, isHome)) continue;
+        if (getAttackDepth(isHome, m.x) < depth + 0.01) continue;
+        if (scoopOn) {
+          const to = leadPoint(m, SCOOP_LEAD_SEC);
+          const dist = Math.hypot(to.x - at.x, to.y - at.y);
+          if (dist >= SCOOP_MIN_DIST && dist <= SCOOP_MAX_DIST && isFlickRaceWon(m, to, opps)) {
+            // the man standing in the lane, close to him: the ground ball is gone, the scoop goes over
+            let blocked = false;
+            for (let o = 1; o < opps.length; o += 1) {
+              const od = opps[o];
+              if (Math.hypot(od.x - at.x, od.y - at.y) > SCOOP_BLOCKER_MAX_DIST) continue;
+              const seg = pointToSegmentDistance(od.x, od.y, at.x, at.y, to.x, to.y);
+              if (seg.dist <= SCOOP_LANE_BLOCK_DIST && seg.proj > 0.05 && seg.proj < 0.8) {
+                blocked = true;
+                break;
+              }
+            }
+            // or the ground lane is shut anyway (a man reading it): over the top it goes
+            if (!blocked) blocked = evaluatePassLaneSafety(at, to, opps, doctrineOf(state, !isHome), false) < SCOOP_GROUND_LANE_SHUT;
+            if (blocked) {
+              const e = firstTimePassEpv({ state, isHome, proxy, mate: m, dest: to, flightType: 'through_ball', maxArcZ: SCOOP_ARC_Z });
+              if (e && e.pComp >= FIRST_TIME_MIN_COMPLETION - 0.08) {
+                const gain = e.epv + FIRST_TIME_TEMPO_EDGE - hold;
+                if (gain > margin && (!bestScoop || gain > bestScoop.gain)) {
+                  bestScoop = { kind: 'scoop_chip_through', targetIdx: j, gain, meet: null };
+                }
+              }
+            }
+          }
+        }
+        if (outsideOn) {
+          const to = leadPoint(m, OUTSIDE_BOOT_LEAD_SEC);
+          const dist = Math.hypot(to.x - at.x, to.y - at.y);
+          if (dist >= OUTSIDE_BOOT_MIN_DIST && dist <= OUTSIDE_BOOT_MAX_DIST) {
+            const runA = Math.atan2(receiver.vy, receiver.vx);
+            const passA = Math.atan2(to.y - at.y, to.x - at.x);
+            let da = Math.abs(passA - runA);
+            if (da > Math.PI) da = Math.PI * 2 - da;
+            if (da >= OUTSIDE_BOOT_MIN_ANGLE && da <= OUTSIDE_BOOT_MAX_ANGLE && isFlickRaceWon(m, to, opps)) {
+              const e = firstTimePassEpv({ state, isHome, proxy, mate: m, dest: to, flightType: 'through_ball' });
+              if (e && e.pComp >= FIRST_TIME_MIN_COMPLETION - 0.05) {
+                const gain = e.epv + FIRST_TIME_TEMPO_EDGE - hold;
+                if (gain > margin && (!bestOutside || gain > bestOutside.gain)) {
+                  bestOutside = { kind: 'outside_boot_through', targetIdx: j, gain, meet: null };
+                }
+              }
+            }
+          }
+        }
+      }
+      if (bestScoop) options.push(bestScoop);
+      if (bestOutside) options.push(bestOutside);
+    }
+
     // backheel to the man arriving behind him
     const rSpeed = Math.hypot(receiver.vx, receiver.vy);
     if (rSpeed > 0.05 && roll('backheel_pass') < chance('backheel_pass', false, depth)) {
@@ -909,19 +1105,32 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
         const md = getAttackDepth(isHome, m.x);
         if (!isWall && md < depth - 0.03) continue;
         if (inTransition && accent.transitionVertical >= 0.6 && md < depth + 0.02) continue;
-        const to = leadPoint(m, isWall ? 0.4 : 0.25);
+        const spinTo = isWall ? resolveGiveAndGoReturnPoint(m, state.simTime) : null;
+        const to = spinTo ?? leadPoint(m, isWall ? 0.4 : 0.25);
         const e = firstTimePassEpv({ state, isHome, proxy, mate: m, dest: to, flightType: 'ground_pass' });
         if (!e || e.pComp < FIRST_TIME_MIN_COMPLETION) continue;
-        const gain = e.epv + FIRST_TIME_TEMPO_EDGE * pressureEdge - hold;
+        const gain = e.epv + FIRST_TIME_TEMPO_EDGE * pressureEdge - hold + (spinTo ? GIVE_AND_GO_WALL_EDGE : 0);
         if (gain > margin && (!best || gain > best.gain)) best = { kind: 'one_touch', targetIdx: j, gain, meet: null };
+      }
+      // v12.54 the same ball played away from where his head points: the no-look disguise
+      if (best && passSkill >= CREATIVE_TOUCH_MIN_SKILL + 0.15) {
+        const mate = team[best.targetIdx];
+        let da = Math.abs(Math.atan2(mate.y - at.y, mate.x - at.x) - receiver.facingAngle);
+        da %= Math.PI * 2;
+        if (da > Math.PI) da = Math.PI * 2 - da;
+        if (da >= NO_LOOK_MIN_ANGLE && roll('no_look_disguise_pass') < chance('no_look_disguise_pass', false, depth)) {
+          best = { kind: 'no_look_disguise_pass', targetIdx: best.targetIdx, gain: best.gain + NO_LOOK_EDGE, meet: null };
+        }
       }
       if (best) options.push(best);
     }
   }
 
   if (options.length === 0) return;
-  // a finish first, then the knock-down / dummy / flick / backheel / one-touch in that order of daring
-  const pick = options[0];
+  // v12.54 a finish first; otherwise every touch he saw competes on its EPV gain over stopping it
+  const finish = options.find((o) => o.targetIdx < 0);
+  let pick = finish ?? options[0];
+  if (!finish) for (const o of options) if (o.gain > pick.gain) pick = o;
   tp.plan = {
     isHome,
     receiverIdx,
@@ -1127,6 +1336,21 @@ function playFirstTime(
   } else if (plan.kind === 'backheel_pass') {
     to = leadPoint(mate, 0.3);
     speed = 0.42;
+  } else if (plan.kind === 'chest_layoff_drop') {
+    // v12.54 off the chest it drops to his feet and is side-footed softly into the man's stride
+    to = leadPoint(mate, 0.2);
+    speed = 0.3;
+  } else if (plan.kind === 'scoop_chip_through') {
+    to = leadPoint(mate, SCOOP_LEAD_SEC);
+    if (!isFlickRaceWon(mate, to, opps)) return false;
+    flightType = 'through_ball';
+    maxArcZ = SCOOP_ARC_Z;
+    speed = 0.4;
+  } else if (plan.kind === 'outside_boot_through') {
+    to = leadPoint(mate, OUTSIDE_BOOT_LEAD_SEC);
+    if (!isFlickRaceWon(mate, to, opps)) return false;
+    flightType = 'through_ball';
+    speed = 0.52;
   } else if (plan.escape) {
     // v12.46 the escape ball: the relay to the third man, the half-turn ball, the direct ball in behind
     const esc = plan.escape;
@@ -1140,11 +1364,19 @@ function playFirstTime(
     speed = esc.speed;
     if (esc.principle === 'diagonal_45_direct_behind' && !isFlickRaceWon(mate, to, opps)) return false;
   } else {
-    to = leadPoint(mate, mate.slotIndex === receivedFrom ? 0.4 : 0.25);
+    const spinTo = mate.slotIndex === receivedFrom ? resolveGiveAndGoReturnPoint(mate, state.simTime) : null;
+    to = spinTo ?? leadPoint(mate, mate.slotIndex === receivedFrom ? 0.4 : 0.25);
   }
   // a last look: nobody stepped into the lane since he read it
   const lane = evaluatePassLaneSafety({ x: ball.x, y: ball.y }, to, opps, doctrineOf(state, !isHome), flightType !== 'ground_pass');
-  if (lane < 0.45 && plan.kind !== 'first_time_flick' && plan.escape?.principle !== 'diagonal_45_direct_behind') return false;
+  if (
+    lane < 0.45 &&
+    plan.kind !== 'first_time_flick' &&
+    plan.kind !== 'scoop_chip_through' &&
+    plan.escape?.principle !== 'diagonal_45_direct_behind'
+  ) {
+    return false;
+  }
 
   state.stats.passesAttempted += 1;
   recordProgressivePassXt(state, isHome, ball.x, ball.y, to.x, to.y);
@@ -1172,7 +1404,7 @@ function playFirstTime(
     passerIdx: receiver.slotIndex,
     speedOverride: speed,
     maxArcZ,
-    arcColor: plan.kind === 'first_time_flick' ? '#38bdf8' : '#34d399',
+    arcColor: plan.kind === 'first_time_flick' || plan.kind === 'scoop_chip_through' ? '#38bdf8' : '#34d399',
     passPattern: plan.kind === 'one_touch' ? 'one_two_wall' : null,
   });
   stats.firstTimeTouches += 1;
@@ -1182,6 +1414,28 @@ function playFirstTime(
   } else if (plan.kind === 'first_time_flick') {
     setAgentPose(receiver, 'first_time_flick', 0.3, 'flick_arc');
     stats.flicks += 1;
+  } else if (plan.kind === 'chest_layoff_drop') {
+    setAgentPose(receiver, 'chest_layoff_drop', 0.4, 'none');
+    stats.chestLayoffs += 1;
+  } else if (plan.kind === 'scoop_chip_through') {
+    setAgentPose(receiver, 'scoop_chip_through', 0.33, 'flick_arc');
+    stats.scoopChips += 1;
+  } else if (plan.kind === 'outside_boot_through') {
+    setAgentPose(receiver, 'outside_boot_through', 0.33, 'none');
+    stats.outsideBoots += 1;
+  } else if (plan.kind === 'no_look_disguise_pass') {
+    setAgentPose(receiver, 'no_look_disguise_pass', 0.35, 'none');
+    stats.noLooks += 1;
+    stats.oneTouchPasses += 1;
+    // the men round the lane read his eyes, not the ball: a beat late to step in
+    for (let o = 1; o < opps.length; o += 1) {
+      const od = opps[o];
+      if (od.sentOff) continue;
+      const seg = pointToSegmentDistance(od.x, od.y, ball.x, ball.y, to.x, to.y);
+      if (seg.dist < 0.06 && seg.proj > 0 && seg.proj < 1) {
+        od.wrongFootedTimer = Math.max(od.wrongFootedTimer, NO_LOOK_FREEZE_SEC);
+      }
+    }
   } else if (plan.kind === 'knockdown_header') {
     setAgentPose(receiver, 'knockdown_header', 0.39, 'header_shock');
     stats.knockdowns += 1;

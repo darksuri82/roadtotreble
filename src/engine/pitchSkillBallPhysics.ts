@@ -794,6 +794,13 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   'long_throw_in',
   'wall_jump_block',
   'set_piece_signal_double',
+  // v12.54 team play
+  'chest_layoff_drop',
+  'scoop_chip_through',
+  'outside_boot_through',
+  'no_look_disguise_pass',
+  'faked_shot_cutback',
+  'give_and_go_spin',
 ]);
 
 export function setAgentPose(

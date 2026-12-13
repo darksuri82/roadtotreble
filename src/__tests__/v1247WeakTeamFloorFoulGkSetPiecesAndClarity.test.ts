@@ -680,8 +680,8 @@ describe('v12.47.0 set-piece tactics', () => {
   });
 
   it('8. twelve new 64x64 actions: on demand, one 4-connected body, no repeated neighbour frame', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(89); // v12.48 +2 foul kinds (shirt pull / shove); v12.54 +jostle_sprint (8f)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(700); // v12.54 +jostle_sprint (8f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(95); // v12.48 +2 foul kinds (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(736); // v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
     expect(PITCH_SPRITE_ESSENTIAL_ACTIONS).toHaveLength(5);
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame, 'M', false));
     const idleW = idle.maxX - idle.minX + 1;

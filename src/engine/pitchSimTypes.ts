@@ -303,6 +303,14 @@ export const PITCH_SPRITE_ACTIONS = [
   'set_piece_signal_double',
   // v12.54 high-speed shoulder duel: two men running side by side, leaning into each other
   'jostle_sprint',
+  // v12.54 emergent team play: the chest lay-off, the scoop over the man in the lane, the outside-boot
+  // ball across the body, the no-look ball, the shot faked into a cut-back, the give-and-go spin-off
+  'chest_layoff_drop',
+  'scoop_chip_through',
+  'outside_boot_through',
+  'no_look_disguise_pass',
+  'faked_shot_cutback',
+  'give_and_go_spin',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -883,6 +891,11 @@ export interface PlayerAgentState {
   callForBallTimer: number;
   /** v12.39 pass-and-move: seconds left of the run into space a passer makes after his pass. */
   postPassMoveTimer?: number;
+  /**
+   * v12.54 give-and-go spin: after his pass he spins off the man marking him and attacks the space
+   * behind that marker (the wall's return ball goes there). null = an ordinary pass-and-move.
+   */
+  giveAndGoRun?: { x: number; y: number; until: number } | null;
   /**
    * v12.42.1 timed run: sim time he set off on the pass he reads coming (null = holding the line).
    * He goes a beat before the carrier releases it - early, he is offside when the ball is played.
@@ -1569,6 +1582,8 @@ export interface PitchSimState {
   sceneCut?: { timer: number; duration: number; kickoffIsHome: boolean; staged: boolean } | null;
   /** v12.37 long goal kick in flight / header duel under it */
   longKickDuel: PitchLongKickDuel | null;
+  /** v12.54 the shot was faked: the cut-back to this team-mate is played on the carrier's next decision. */
+  fakedShotCut?: { isHome: boolean; carrierIdx: number; mateIdx: number; at: number } | null;
   /** v12.37 seconds the whistle beat has frozen play without a live tick in between */
   whistlePauseStreak: number;
   /** v12.37 anti-stall watchdogs: loose ball standing still / all 22 standing still (live play only) */
@@ -1866,6 +1881,13 @@ export interface PitchSimState {
     /** v12.46 build-up / press-escape / pressing-system telemetry per side */
     buildupHome?: BuildupIntelStats;
     buildupAway?: BuildupIntelStats;
+    /** v12.54 relays played because the passer's read won the tie (within ESCAPE_PICK_SLACK). */
+    pressEscapeReadPicks?: number;
+    /** v12.54 shots given up for a free team-mate in a better spot / of them, played off a faked shot. */
+    extraPasses?: number;
+    fakedShotCutbacks?: number;
+    /** v12.54 passers who spun off their marker for the return (give-and-go). */
+    giveAndGoSpins?: number;
     pressEscapeHome?: PressEscapeStats;
     pressEscapeAway?: PressEscapeStats;
     pressingHome?: PressingSystemStats;

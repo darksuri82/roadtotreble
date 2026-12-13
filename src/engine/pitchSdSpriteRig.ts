@@ -178,6 +178,16 @@ export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdF
       return localFrame >= 4 && localFrame <= 5 ? 'shout' : 'determined';
     case 'set_piece_signal_double':
       return localFrame >= 2 && localFrame <= 3 ? 'shout' : 'confident';
+    // v12.54 team play: the touch is concentration, the ball away a grin
+    case 'chest_layoff_drop':
+    case 'no_look_disguise_pass':
+    case 'scoop_chip_through':
+      return localFrame >= 4 ? 'confident' : 'determined';
+    case 'outside_boot_through':
+    case 'faked_shot_cutback':
+      return localFrame === 2 ? 'shout' : localFrame >= 4 ? 'confident' : 'determined';
+    case 'give_and_go_spin':
+      return 'determined';
     default:
       return 'confident';
   }
@@ -4780,6 +4790,63 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [5, K({ y: 24, ht: 10, p: -2, r: 6, tw: -18, R: [78, 10, 0, 140], L: [-2, 30, 8], aR: [54, 24, 72], aL: [10, 26, 66], hl: [1, 0] })],
     [7, K({ y: 26, ht: 6, p: 8, fm: 'confident', R: [16, 34, 6], L: [-10, 30, 6], aR: [16, 40, 36], aL: [12, 40, 38] })],
   ], false);
+  // v12.54 6f chest lay-off: chest out to the dropping ball, cushion back, it drops, side-foot lay-off
+  const chestLayoffDrop = sdFramesFromKeys(6, [
+    [0, K({ y: 30, ht: -12, p: -8, bob: 0.4, R: [10, 18, 8], L: [-8, 20, 8], aR: [44, 28, 74], aL: [48, 26, 78], hl: [0, -1] })],
+    [1, K({ y: 30, ht: -6, p: -20, dx: -1.2, R: [14, 30, 10], L: [-6, 30, 10], aR: [60, 22, 90], aL: [62, 20, 90], hl: [-1, -1] })],
+    [2, K({ y: 30, ht: 10, p: -8, bob: -0.8, dx: -0.6, R: [18, 44, 12], L: [0, 42, 12], aR: [40, 34, 72], aL: [44, 32, 72] })],
+    [3, K({ y: 28, ht: 18, p: 8, bob: -1.0, tw: 8, R: [-30, 70, 6], L: [12, 34, 10], aR: [-20, 36, 50], aL: [34, 34, 58], hl: [-1, 0] })],
+    [4, K({ y: 28, ht: 16, p: 10, tw: -6, fm: 'confident', R: [30, 24, 4, 110], L: [6, 32, 10], aR: [22, 36, 46], aL: [-10, 36, 50], sm: { leg: 'R', hip: -30, knee: 70 } })],
+    [5, K({ y: 32, hy: 70, ht: 6, p: 6, fm: 'confident', R: [8, 28, 6], L: [-12, 26, 6], aR: [-8, 40, 36], aL: [16, 40, 40] })],
+  ], false);
+  // v12.54 6f scoop through: plant, the toe slides under the ball, the leg lifts it over the man in the lane
+  const scoopChipThrough = sdFramesFromKeys(6, [
+    [0, K({ y: 24, ht: 12, p: 10, R: [-14, 40, 6], L: [22, 26, 6], aR: [24, 50, 30], aL: [-18, 46, 30] })],
+    [1, K({ y: 24, ht: 14, p: 6, tw: 10, R: [-36, 80, 6], L: [12, 30, 8], aR: [-26, 30, 50], aL: [50, 26, 62], hl: [-1, 0] })],
+    [2, K({ y: 24, ht: 18, p: -2, tw: 4, R: [20, 30, 4, 130], L: [8, 34, 10], aR: [10, 28, 64], aL: [40, 26, 68], sm: { leg: 'R', hip: -36, knee: 80 } })],
+    [3, K({ y: 24, ht: -6, p: -10, tw: -8, R: [66, 12, 4, 120], L: [2, 34, 10], aR: [46, 24, 76], aL: [20, 26, 70], hl: [1, -1] })],
+    [4, K({ y: 26, ht: -14, p: -6, fm: 'confident', R: [44, 26, 6], L: [-2, 30, 8], aR: [40, 30, 60], aL: [24, 30, 58] })],
+    [5, K({ y: 28, ht: -4, p: 4, fm: 'confident', R: [12, 30, 6], L: [-10, 28, 6], aR: [14, 40, 36], aL: [10, 40, 38] })],
+  ], false);
+  // v12.54 6f outside-boot through ball on the run: the boot swings across the body, the outside of it
+  // flicks the ball away, the run goes on
+  const outsideBootThrough = sdFramesFromKeys(6, [
+    [0, K({ y: 24, ht: 10, p: 12, bob: 0.6, R: [-24, 52, 6], L: [28, 30, 6], aR: [26, 56, 28], aL: [-22, 52, 28] })],
+    [1, K({ y: 24, ht: 12, p: 10, tw: -12, R: [-40, 88, 2], L: [12, 30, 8], aR: [-30, 30, 50], aL: [54, 28, 60], hl: [-1, 0] })],
+    [2, K({ y: 22, ht: 14, p: 6, tw: -4, fm: 'shout', R: [30, 26, 0, 150], L: [6, 30, 8], aR: [16, 28, 62], aL: [40, 26, 66], sm: { leg: 'R', hip: -40, knee: 88 } })],
+    [3, K({ y: 20, ht: 12, p: 2, r: -6, tw: 14, R: [56, 14, 0, 140], L: [-2, 30, 8], aR: [46, 26, 70], aL: [8, 28, 62], hl: [1, 0] })],
+    [4, K({ y: 24, ht: 8, p: 10, bob: 0.4, fm: 'confident', R: [18, 40, 4], L: [-16, 34, 6], aR: [24, 44, 40], aL: [-6, 44, 40] })],
+    [5, K({ y: 26, ht: 6, p: 12, bob: 0.8, fm: 'confident', R: [-18, 46, 6], L: [26, 30, 6], aR: [22, 52, 30], aL: [-18, 50, 30] })],
+  ], false);
+  // v12.54 6f no-look pass: the head stays turned the other way while the inside of the boot plays it
+  const noLookDisguisePass = wrapYaw(sdFramesFromKeys(6, [
+    [0, K({ y: 26, hy: -10, ht: 8, p: 8, R: [-12, 36, 6], L: [20, 26, 6], aR: [22, 46, 30], aL: [-16, 44, 30] })],
+    [1, K({ y: 26, hy: -30, ht: 6, p: 8, tw: 8, R: [-34, 70, 10], L: [12, 30, 8], aR: [-24, 32, 48], aL: [44, 30, 58], hl: [-1, 0] })],
+    [2, K({ y: 26, hy: -36, ht: 4, p: 6, R: [24, 24, 18, 120], L: [6, 32, 10], aR: [16, 30, 60], aL: [34, 28, 62], sm: { leg: 'R', hip: -34, knee: 70 } })],
+    [3, K({ y: 26, hy: -34, ht: 6, p: 6, tw: -6, R: [40, 20, 14, 110], L: [0, 32, 10], aR: [34, 30, 62], aL: [16, 30, 58] })],
+    [4, K({ y: 28, hy: -18, ht: 6, p: 8, fm: 'confident', R: [14, 30, 8], L: [-8, 30, 8], aR: [18, 40, 40], aL: [8, 40, 42] })],
+    [5, K({ y: 30, hy: 10, ht: 6, p: 8, fm: 'confident', R: [4, 28, 6], L: [-10, 26, 6], aR: [-6, 40, 36], aL: [16, 40, 38] })],
+  ], false));
+  // v12.54 6f faked shot into a cut-back: the full backswing, the swing stops dead over the ball, then
+  // the inside of the boot cuts it back across behind him
+  const fakedShotCutback = sdFramesFromKeys(6, [
+    [0, K({ y: 26, ht: 14, p: 12, bob: 0.4, R: [-22, 48, 6], L: [28, 28, 6], aR: [26, 54, 30], aL: [-22, 50, 30] })],
+    [1, K({ y: 24, ht: 14, p: 4, tw: 14, R: [-62, 112, 8], L: [10, 30, 8], aR: [-50, 24, 56], aL: [96, 18, 70], hl: [-1, 0] })],
+    [2, K({ y: 24, ht: 16, p: 12, tw: 2, fm: 'shout', R: [24, 48, 8], L: [6, 32, 8], aR: [-10, 30, 62], aL: [60, 24, 70] })],
+    [3, K({ y: 40, hy: 80, ht: 10, p: 10, tw: -10, R: [-8, 50, 20], L: [10, 34, 10], aR: [20, 34, 56], aL: [30, 32, 60] })],
+    [4, K({ y: 52, hy: 96, ht: 8, p: 8, tw: -18, R: [30, 22, 26, 120], L: [4, 34, 10], aR: [40, 30, 64], aL: [10, 32, 58], sm: { leg: 'R', hip: -8, knee: 50 } })],
+    [5, K({ y: 56, hy: 96, ht: 6, p: 8, fm: 'confident', R: [10, 30, 8], L: [-10, 28, 8], aR: [10, 40, 38], aL: [16, 40, 40] })],
+  ], false);
+  // v12.54 6f give-and-go spin: off the pass he spins round his marker on the planted foot and bursts
+  // into the space behind him for the return
+  const giveAndGoSpin = wrapYaw(sdFramesFromKeys(6, [
+    [0, K({ y: 26, ht: 6, p: 10, R: [24, 30, 8], L: [-12, 32, 8], aR: [16, 44, 36], aL: [12, 44, 38] })],
+    [1, K({ y: 110, hy: 140, ht: 6, p: 8, bob: -0.4, R: [12, 44, 12], L: [-4, 40, 12], aR: [34, 40, 58], aL: [30, 40, 56], hl: [1, 0] })],
+    [2, K({ y: 200, hy: 226, ht: 6, p: 8, bob: -0.6, R: [-6, 48, 12], L: [14, 42, 12], aR: [40, 40, 62], aL: [36, 40, 60], hl: [1, 0] })],
+    [3, K({ y: 290, hy: 316, ht: 6, p: 10, bob: -0.4, R: [16, 46, 10], L: [-12, 44, 10], aR: [34, 44, 54], aL: [30, 44, 52], hl: [-1, 0] })],
+    [4, K({ y: 386, hy: 400, ht: 10, p: 22, bob: 0.8, R: [-30, 60, 6], L: [44, 34, 6], aR: [44, 72, 22], aL: [-34, 72, 22], hl: [-1, 0] })],
+    [5, K({ y: 386, hy: 400, ht: 10, p: 24, bob: 1.2, R: [46, 30, 6], L: [-30, 64, 6], aR: [-34, 72, 22], aL: [44, 72, 22], hl: [-1, 1] })],
+  ], false));
   // rabona: the kicking leg wraps behind the standing leg and strikes from behind it
   const passRabona = sdFramesFromKeys(8, [
     [0, K({ y: 24, ht: 10, p: 10, R: [-24, 50, 6], L: [26, 26, 6], aR: [24, 54, 30], aL: [-20, 50, 30] })],
@@ -5030,6 +5097,12 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     wall_jump_block: wallJumpBlock,
     set_piece_signal_double: setPieceSignalDouble,
     jostle_sprint: jostleSprint,
+    chest_layoff_drop: chestLayoffDrop,
+    scoop_chip_through: scoopChipThrough,
+    outside_boot_through: outsideBootThrough,
+    no_look_disguise_pass: noLookDisguisePass,
+    faked_shot_cutback: fakedShotCutback,
+    give_and_go_spin: giveAndGoSpin,
   };
   // v12.45 the hand-made 6f strips of the core actions gain spline in-betweens (8-10f)
   const loops: readonly PitchSpriteAction[] = ['idle', 'shield_scan', 'gk_ready'];

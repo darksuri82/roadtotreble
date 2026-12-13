@@ -202,8 +202,10 @@ export const POCKET_CLOSED_RADIUS = 0.055;
 export const POCKET_FOLLOW_MAX_DIST = 0.26;
 /** A lane below this is closed for the direct ball (skip to the third man). */
 export const SKIP_DIRECT_LANE_MAX = 0.42;
-/** The skip ball and the lay-off need at least this lane. */
-export const SKIP_LANE_MIN = 0.5;
+/** The skip ball and the lay-off need at least this lane (v12.54 0.50 -> 0.44: the relays fire). */
+export const SKIP_LANE_MIN = 0.44;
+/** v12.54 the channelling link's two lanes need at least this (was a hard 0.55 that almost never held). */
+export const CHANNEL_LINK_LANE_MIN = 0.45;
 /** Channelling: the presser stands this close to the line to the shadowed team-mate. */
 export const CHANNEL_SHADOW_DIST = 0.04;
 /** The shadowed man is free with nobody within this distance. */
@@ -584,7 +586,7 @@ export function refreshPressEscapePicture(params: {
         // the link: a midfielder steps outside the presser's angle between the ball and the free man
         let bestLink = -1;
         let bestSpot: SimVec2 | null = null;
-        let bestQ = 0.5;
+        let bestQ = CHANNEL_LINK_LANE_MIN - 0.1;
         for (let l = 1; l < agents.length; l += 1) {
           if (taken.has(l) || l === k) continue;
           const lm = agents[l];
@@ -599,7 +601,7 @@ export function refreshPressEscapePicture(params: {
               const q = Math.min(laneSafe(ball, cand, oppAgents, disc), laneSafe(cand, m, oppAgents, disc));
               const travel = Math.hypot(lm.x - cand.x, lm.y - cand.y);
               const score = q - travel * 0.4;
-              if (q >= 0.55 && score > bestQ) {
+              if (q >= CHANNEL_LINK_LANE_MIN && score > bestQ) {
                 bestQ = score;
                 bestLink = l;
                 bestSpot = cand;
@@ -801,16 +803,18 @@ export interface PressEscapePassRead {
 }
 
 /** EPV of the relay a passer who reads the picture sees in a pass (before his own read weight). */
+// v12.54 doubled: at the v12.46 values the relay lost to the safe square ball almost every time (the six
+// principles were read 30-240 times a side over 18 halves and played 0-3 times)
 export const ESCAPE_RELAY_EPV = {
-  pocketDirect: 0.0045,
-  pocketPerBypassed: 0.0035,
-  pocketVia: 0.0035,
-  gapSkip: 0.0045,
-  channelLink: 0.005,
-  skipC: 0.0045,
-  diagSupport: 0.0035,
-  diagRunnerSpace: 0.004,
-  completeThird: 0.006,
+  pocketDirect: 0.009,
+  pocketPerBypassed: 0.007,
+  pocketVia: 0.007,
+  gapSkip: 0.009,
+  channelLink: 0.01,
+  skipC: 0.009,
+  diagSupport: 0.007,
+  diagRunnerSpace: 0.008,
+  completeThird: 0.012,
 } as const;
 
 /**
@@ -880,6 +884,13 @@ export function resolvePressEscapePassBonus(params: {
   }
   return null;
 }
+
+/**
+ * v12.54 the read relay wins the tie: a passer whose own read made the offer plays it when it is worth
+ * within this much (xT) of the best ball on, and is likely enough to arrive.
+ */
+export const ESCAPE_PICK_SLACK = 0.006;
+export const ESCAPE_PICK_MIN_PCOMP = 0.6;
 
 /** A pass that starts (or completes) an escape was played. */
 export function notePressEscapePass(params: {

@@ -31,6 +31,8 @@ import {
   readPressEscapeSlot,
   refreshPressEscapePicture,
   resolvePressEscapePassBonus,
+  ESCAPE_PICK_MIN_PCOMP,
+  ESCAPE_PICK_SLACK,
   resolveEscapeReadSkill,
 } from './pitchPressEscapeEngine';
 import type { PressEscapePassRead } from './pitchPressEscapeEngine';
@@ -948,6 +950,28 @@ export function triggerOpenPlayBoxAction(
   ) {
     playZeroAngleAlternative(state, carrier, isHome);
     return;
+  }
+
+  // v12.54 the extra pass / the faked shot before the cut-back, ahead of the finish
+  {
+    const atkDoctrine = isHome ? state.homeDoctrine : state.awayDoctrine;
+    const defDoctrine = isHome ? state.awayDoctrine : state.homeDoctrine;
+    let near = 1.0;
+    for (let o = 1; o < defenders.length; o += 1) {
+      if (defenders[o].sentOff) continue;
+      near = Math.min(near, Math.hypot(defenders[o].x - carrier.x, defenders[o].y - carrier.y));
+    }
+    const ownXg = evaluateShotEpv({
+      isHome,
+      x: carrier.x,
+      y: carrier.y,
+      sho: carrier.profile.attrs.sho,
+      sight: evaluateShotSight(carrier, atkX(isHome, 0.985), defenders),
+      pressure01: resolveCarrierPressure01(near),
+      composureNorm: 0.6,
+      iqNorm: clamp((resolveAgentFootballIq(carrier.profile) - 40) / 59, 0, 1),
+    }).xg;
+    if (tryCarrierExtraPass(state, carrier, isHome, ownXg, teammates, defenders, atkDoctrine, defDoctrine)) return;
   }
 
   // Open-play shot at the real goal mouth -> saved / blocked only by real body contact (never a goal)
@@ -1887,6 +1911,266 @@ export function resolveCarrierPassTendency(
   return clamp(t, 0.3, 1.4);
 }
 
+// ----------------------------------------------------------------------------
+// v12.54 the extra pass / faked-shot cut-back
+// ----------------------------------------------------------------------------
+
+/** The shot is given up for a team-mate only this deep (the box and its edge). */
+export const EXTRA_PASS_MIN_DEPTH = 0.78;
+/** The team-mate's chance (xG x completion) must beat his own by this ratio (less for the unselfish). */
+export const EXTRA_PASS_XG_EDGE = 1.3;
+export const EXTRA_PASS_MIN_PCOMP = 0.72;
+/** A defender this close to his shooting line in front of him is sold the shot first (faked shot). */
+export const FAKED_SHOT_BLOCK_DIST = 0.045;
+/** The faked swing takes this long before the cut-back is played (s). */
+export const FAKED_SHOT_HOLD_SEC = 0.2;
+/** The man sold the dummy is frozen this long (s). */
+export const FAKED_SHOT_FREEZE_SEC = 0.45;
+
+/** 0..1 how unselfish he is in front of goal: football IQ, passing, the side's chemistry and its style. */
+export function resolveExtraPassAltruism(
+  carrier: Pick<PlayerAgentState, 'profile'>,
+  doctrine: Pick<TeamTacticalDoctrine, 'teamChemistry'>,
+  accent: number,
+): number {
+  const iq = resolveAgentFootballIq(carrier.profile);
+  const raw = (iq * 0.45 + carrier.profile.attrs.pas * 0.35 + doctrine.teamChemistry * 0.2 - 62) / 26;
+  return clamp(raw, 0, 1) * clamp(accent, 0, 1);
+}
+
+/**
+ * v12.54 in the box with the shot on, a sharp, unselfish player looks across first: a free team-mate in a
+ * clearly better spot (his xG x the chance the ball gets there beats the shot) gets the ball instead.
+ * With a defender in the shooting line close in front, the shot is sold first (faked shot) and the
+ * cut-back follows. Deterministic (a hash of the moment, no RNG drawn).
+ */
+function planCarrierExtraPass(
+  state: PitchSimState,
+  carrier: PlayerAgentState,
+  isHome: boolean,
+  ownXg: number,
+  teammates: PlayerAgentState[],
+  defenders: PlayerAgentState[],
+  atkDoctrine: TeamTacticalDoctrine,
+  defDoctrine: TeamTacticalDoctrine,
+): { mateIdx: number; blockerIdx: number } | null {
+  if (getAttackDepth(isHome, carrier.x) < EXTRA_PASS_MIN_DEPTH) return null;
+  const identity = resolveTacticIdentityProfile(atkDoctrine, readTeamGear(state, isHome));
+  const altruism = resolveExtraPassAltruism(carrier, atkDoctrine, identity.firstTime.extraPass);
+  if (altruism <= 0.05) return null;
+  const roll = hashUnit(
+    `xp|${state.homeTeamId}|${state.awayTeamId}|${state.ball.touchSeq ?? 0}|${carrier.slotIndex}|${isHome ? 1 : 0}`,
+  );
+  if (roll >= 0.25 + altruism * 0.7) return null;
+  const lineX = computeOffsideLineX(defenders, carrier.x, isHome);
+  let bestIdx = -1;
+  let bestVal = ownXg * (EXTRA_PASS_XG_EDGE - altruism * 0.25) + 0.015;
+  for (let j = 1; j < teammates.length; j += 1) {
+    if (j === carrier.slotIndex) continue;
+    const m = teammates[j];
+    if (m.sentOff) continue;
+    if (getAttackDepth(isHome, m.x) < MIN_OPEN_PLAY_SHOT_DEPTH + 0.05) continue;
+    if (isInOffsidePosition(m.x, lineX, isHome)) continue;
+    if (isZeroAngleShotSpot(m.x, m.y, isHome)) continue;
+    const d = Math.hypot(m.x - carrier.x, m.y - carrier.y);
+    if (d < 0.04 || d > 0.22) continue;
+    const clear = evaluateSpotClearance(m, defenders);
+    if (clear < 0.1) continue;
+    const lane = evaluatePassLaneSafety({ x: carrier.x, y: carrier.y }, { x: m.x, y: m.y }, defenders, defDoctrine, false);
+    if (lane < 0.5) continue;
+    const path = evaluatePassPathInterception({
+      fromX: carrier.x,
+      fromY: carrier.y,
+      toX: m.x,
+      toY: m.y,
+      flightType: 'ground_pass',
+      defenders,
+      receiver: m,
+    });
+    if (path.cutU !== null) continue;
+    const pComp = clamp(0.55 + lane * 0.4, 0, 0.97);
+    if (pComp < EXTRA_PASS_MIN_PCOMP) continue;
+    const xg = evaluateShotEpv({
+      isHome,
+      x: m.x,
+      y: m.y,
+      sho: m.profile.attrs.sho,
+      sight: evaluateShotSight(m, atkX(isHome, 0.985), defenders),
+      pressure01: resolveCarrierPressure01(Math.max(0.02, clear * 0.5)),
+      composureNorm: 0.6,
+      iqNorm: 0.6,
+    }).xg;
+    const val = xg * pComp;
+    if (val > bestVal) {
+      bestVal = val;
+      bestIdx = j;
+    }
+  }
+  if (bestIdx < 0) return null;
+  // the man in his shooting line close in front is sold the shot first
+  const gx = atkX(isHome, 0.985);
+  let blockerIdx = -1;
+  for (let o = 1; o < defenders.length; o += 1) {
+    const od = defenders[o];
+    if (od.sentOff) continue;
+    const seg = pointToSegmentDistance(od.x, od.y, carrier.x, carrier.y, gx, 0.5);
+    if (seg.dist <= FAKED_SHOT_BLOCK_DIST && seg.proj > 0 && seg.proj < 0.4) {
+      blockerIdx = o;
+      break;
+    }
+  }
+  if (blockerIdx > 0 && carrier.profile.attrs.dri < 68) blockerIdx = -1;
+  return { mateIdx: bestIdx, blockerIdx };
+}
+
+/** v12.54 plays the extra pass / the cut-back after a faked shot (a ground ball into his feet). */
+function playCarrierExtraPass(state: PitchSimState, carrier: PlayerAgentState, isHome: boolean, mate: PlayerAgentState, faked: boolean): void {
+  const toX = clamp(mate.x + mate.vx * 0.15, 0.05, 0.95);
+  const toY = clamp(mate.y + mate.vy * 0.15, 0.05, 0.95);
+  state.stats.passesAttempted += 1;
+  recordProgressivePassXt(state, isHome, carrier.x, carrier.y, toX, toY);
+  state.lastPasserIsHome = isHome;
+  state.lastPasserIdx = carrier.slotIndex;
+  state.carrierHoldTimer = 0;
+  state.carrierDecisionDelay = 0.3;
+  carrier.lastActionId = 'uni_pass';
+  carrier.postPassMoveTimer = Math.max(carrier.postPassMoveTimer ?? 0, 0.9);
+  launchBallFlight({
+    state,
+    flightType: 'ground_pass',
+    fromX: carrier.x,
+    fromY: carrier.y,
+    toX,
+    toY,
+    targetTeamIsHome: isHome,
+    targetIdx: mate.slotIndex,
+    passerIsHome: isHome,
+    passerIdx: carrier.slotIndex,
+    speedOverride: 0.46,
+    passPattern: 'cutback_and_early_cross',
+  });
+  if (!faked) setAgentPose(carrier, 'no_look_disguise_pass', 0.35, 'none');
+  const tps = isHome ? state.stats.teamplayHome : state.stats.teamplayAway;
+  if (tps) {
+    tps.extraPasses += 1;
+    if (faked) tps.fakedShotCutbacks += 1;
+  }
+  state.stats.extraPasses = (state.stats.extraPasses ?? 0) + 1;
+  if (faked) state.stats.fakedShotCutbacks = (state.stats.fakedShotCutbacks ?? 0) + 1;
+}
+
+/**
+ * v12.54 the moment he would shoot: the extra pass to a free team-mate in a better spot, or the faked
+ * shot that sells the man in front of him before the cut-back. true = the shot was not taken.
+ */
+function tryCarrierExtraPass(
+  state: PitchSimState,
+  carrier: PlayerAgentState,
+  isHome: boolean,
+  ownXg: number,
+  teammates: PlayerAgentState[],
+  defenders: PlayerAgentState[],
+  atkDoctrine: TeamTacticalDoctrine,
+  defDoctrine: TeamTacticalDoctrine,
+): boolean {
+  const extra = planCarrierExtraPass(state, carrier, isHome, ownXg, teammates, defenders, atkDoctrine, defDoctrine);
+  if (!extra) return false;
+  const mate = teammates[extra.mateIdx];
+  if (extra.blockerIdx > 0) {
+    const blocker = defenders[extra.blockerIdx];
+    setAgentPose(carrier, 'faked_shot_cutback', 0.43, 'none');
+    blocker.wrongFootedTimer = Math.max(blocker.wrongFootedTimer, FAKED_SHOT_FREEZE_SEC);
+    state.fakedShotCut = { isHome, carrierIdx: carrier.slotIndex, mateIdx: extra.mateIdx, at: state.simTime };
+    carrier.lastActionId = 'faked_shot';
+    state.carrierHoldTimer = 0;
+    state.boxStallTimer = 0;
+    state.carrierDecisionDelay = FAKED_SHOT_HOLD_SEC;
+    return true;
+  }
+  playCarrierExtraPass(state, carrier, isHome, mate, false);
+  return true;
+}
+
+/** v12.54 the cut-back after the faked shot: the swing was sold, now the ball goes across. */
+function consumeFakedShotCut(
+  state: PitchSimState,
+  carrier: PlayerAgentState,
+  isHome: boolean,
+  teammates: PlayerAgentState[],
+  defenders: PlayerAgentState[],
+): boolean {
+  const fsc = state.fakedShotCut;
+  if (!fsc) return false;
+  state.fakedShotCut = null;
+  const mate = teammates[fsc.mateIdx];
+  if (
+    fsc.isHome !== isHome ||
+    fsc.carrierIdx !== carrier.slotIndex ||
+    state.simTime - fsc.at > 1.0 ||
+    !mate ||
+    mate.sentOff ||
+    isInOffsidePosition(mate.x, computeOffsideLineX(defenders, carrier.x, isHome), isHome)
+  ) {
+    return false;
+  }
+  playCarrierExtraPass(state, carrier, isHome, mate, true);
+  return true;
+}
+
+// ----------------------------------------------------------------------------
+// v12.54 give-and-go spin (the one-two round the marker)
+// ----------------------------------------------------------------------------
+
+/** His marker must be this close (m) when he lays the ball off. */
+export const GIVE_AND_GO_MARKER_MAX_M = 5;
+/** The lay-off is short (m) - a wall pass, not a switch. */
+export const GIVE_AND_GO_PASS_MAX_M = 20;
+/** He attacks the space this far (normalized) behind the marker. */
+export const GIVE_AND_GO_BEHIND = 0.075;
+export const GIVE_AND_GO_RUN_SEC = 1.5;
+
+/**
+ * v12.54 a passer whose marker stands goal-side and tight spins off him after a short lay-off and runs
+ * into the space behind him (the wall's return ball). Decided by his football IQ, the receiver's touch
+ * and the side's give-and-go accent - deterministic (a hash of the moment).
+ */
+export function planGiveAndGoSpin(
+  state: PitchSimState,
+  carrier: PlayerAgentState,
+  receiver: PlayerAgentState,
+  isHome: boolean,
+  defenders: PlayerAgentState[],
+  accent: number,
+): { x: number; y: number } | null {
+  if (accent <= 0) return null;
+  const passM = meterDist(receiver.x - carrier.x, receiver.y - carrier.y);
+  if (passM > GIVE_AND_GO_PASS_MAX_M || passM < 4) return null;
+  const cDepth = getAttackDepth(isHome, carrier.x);
+  if (cDepth < 0.35 || cDepth > 0.9) return null;
+  let marker: PlayerAgentState | null = null;
+  let bestM = GIVE_AND_GO_MARKER_MAX_M;
+  for (let o = 1; o < defenders.length; o += 1) {
+    const od = defenders[o];
+    if (od.sentOff) continue;
+    const m = meterDist(od.x - carrier.x, od.y - carrier.y);
+    if (m >= bestM) continue;
+    if (getAttackDepth(isHome, od.x) < cDepth - 0.012) continue;
+    bestM = m;
+    marker = od;
+  }
+  if (!marker) return null;
+  const iq = resolveAgentFootballIq(carrier.profile);
+  const skill = clamp((iq * 0.55 + receiver.profile.attrs.pas * 0.25 + resolveAttrPac(carrier.profile.attrs) * 0.2 - 58) / 30, 0, 1);
+  const roll = hashUnit(`gg|${state.homeTeamId}|${state.awayTeamId}|${state.ball.touchSeq ?? 0}|${carrier.slotIndex}|${isHome ? 1 : 0}`);
+  if (roll >= skill * accent * 0.85) return null;
+  // the side of the marker away from the receiver stays free of his body; behind him, toward goal
+  const dirX = isHome ? 1 : -1;
+  const side = marker.y >= receiver.y ? 1 : -1;
+  const x = clamp(marker.x + dirX * GIVE_AND_GO_BEHIND, 0.06, 0.94);
+  const y = clamp(marker.y + side * 0.035, 0.07, 0.93);
+  return { x, y };
+}
+
 export function executeCarrierUtilityDecision(
   state: PitchSimState,
   recordLiveShot: RecordLiveShotFn,
@@ -2097,6 +2381,9 @@ export function executeCarrierUtilityDecision(
     state.setPieceFollowUpTimer > 0 && state.setPieceFollowUpTeamIsHome === isHome;
   const scaleEpv = (p: number, v: number, c: number, endsInBox: boolean): number =>
     p * v * (1 - (endsInBox ? 0 : clockDiscount)) - (1 - p) * c * turnoverScale;
+
+  // v12.54 the cut-back after the faked shot: the swing was sold, now the ball goes across
+  if (consumeFakedShotCut(state, carrier, isHome, teammates, defenders)) return;
 
   // Deep inside the box (six-yard zone): cutback or finish, nothing else
   if (inBoxZone && carrierDepth >= 0.875 && carrierIdx !== 0) {
@@ -2689,6 +2976,28 @@ export function executeCarrierUtilityDecision(
     );
 
     if (pick && pick.id === 'uni_shoot') {
+      // v12.54 the extra pass: a free team-mate in a better spot gets it (the shot faked first when a
+      // man stands in the line close in front of him)
+      const extraTaken = tryCarrierExtraPass(
+        state,
+        carrier,
+        isHome,
+        evaluateShotEpv({
+          isHome,
+          x: carrier.x,
+          y: carrier.y,
+          sho: prof.attrs.sho,
+          sight: evaluateShotSight(carrier, atkX(isHome, 0.985), defenders),
+          pressure01,
+          composureNorm: sockets.composureNorm,
+          iqNorm: sockets.iqNorm,
+        }).xg,
+        teammates,
+        defenders,
+        atkDoctrine,
+        defDoctrine,
+      );
+      if (extraTaken) return;
       const clutchRange = clutchGamble > 0 && !inBoxZone && isClutchShooter(prof) && carrierDepth < 0.72;
       const style = clutchRange
         ? selectClutchRangeShotStyle(state, carrier)
@@ -3034,7 +3343,21 @@ export function executeCarrierUtilityDecision(
     }
   }
 
-  const chosen = selectSoftmax(options, carrier.lastActionId, nextSimRng(state), decisionTemp, 0);
+  let chosen = selectSoftmax(options, carrier.lastActionId, nextSimRng(state), decisionTemp, 0);
+  // v12.54 the read relay wins the tie: he has read the way out of the press (his read made the offer),
+  // so the relay is played when it stands within a small margin of the best ball on (no RNG drawn)
+  if (chosen && !escapeReads[chosen.idx]) {
+    let relay: (typeof options)[number] | null = null;
+    for (const o of options) {
+      if (!escapeReads[o.idx] || o.pComp < ESCAPE_PICK_MIN_PCOMP) continue;
+      if (o.epv < bestPassEpv - ESCAPE_PICK_SLACK) continue;
+      if (!relay || o.epv > relay.epv) relay = o;
+    }
+    if (relay) {
+      chosen = relay;
+      state.stats.pressEscapeReadPicks = (state.stats.pressEscapeReadPicks ?? 0) + 1;
+    }
+  }
   // v12.39 the give-and-go won on value: play it with the chosen wall
   if (
     chosen?.isWallPass &&
@@ -3206,6 +3529,21 @@ export function executeCarrierUtilityDecision(
   }
   // v12.39 pass and move: the passer does not admire his pass, he runs into the next space
   if (carrierIdx !== 0) carrier.postPassMoveTimer = chosen.isRecycle ? 0.9 : 1.3;
+  // v12.54 give-and-go spin: tight-marked, he lays it off and spins round his marker for the return
+  carrier.giveAndGoRun = null;
+  if (carrierIdx !== 0 && chosen.flightType === 'ground_pass') {
+    const receiver = teammates[chosen.idx];
+    const accent = resolveTacticIdentityProfile(atkDoctrine, readTeamGear(state, isHome)).firstTime.giveAndGo;
+    const spin = receiver && !receiver.sentOff ? planGiveAndGoSpin(state, carrier, receiver, isHome, defenders, accent) : null;
+    if (spin) {
+      carrier.giveAndGoRun = { x: spin.x, y: spin.y, until: state.simTime + GIVE_AND_GO_RUN_SEC };
+      carrier.postPassMoveTimer = Math.max(carrier.postPassMoveTimer ?? 0, GIVE_AND_GO_RUN_SEC);
+      setAgentPose(carrier, 'give_and_go_spin', 0.38, 'none');
+      const tps = isHome ? state.stats.teamplayHome : state.stats.teamplayAway;
+      if (tps) tps.giveAndGoSpins += 1;
+      state.stats.giveAndGoSpins = (state.stats.giveAndGoSpins ?? 0) + 1;
+    }
+  }
   launchBallFlight({
     state,
     flightType: chosen.flightType,
@@ -5010,7 +5348,14 @@ export function updateTeamAgentsTactical(params: {
         }
 
         // v12.39 pass and move: the man who just passed attacks the next pocket of space ahead of him
-        if ((agent.postPassMoveTimer ?? 0) > 0) {
+        const ggRun = agent.giveAndGoRun;
+        if (ggRun && ggRun.until > state.simTime && (agent.postPassMoveTimer ?? 0) > 0) {
+          // v12.54 the spin round the marker: straight into the space behind him for the return ball
+          targetX = ggRun.x;
+          targetY = ggRun.y;
+          sprintDemand = Math.max(sprintDemand, 0.95);
+        } else if ((agent.postPassMoveTimer ?? 0) > 0) {
+          if (ggRun) agent.giveAndGoRun = null;
           let bestSpace = -1;
           for (const lat of [0, -0.07, 0.07]) {
             const cand = {

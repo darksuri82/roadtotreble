@@ -337,6 +337,12 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   wall_jump_block: 6,
   set_piece_signal_double: 6,
   jostle_sprint: 8,
+  chest_layoff_drop: 6,
+  scoop_chip_through: 6,
+  outside_boot_through: 6,
+  no_look_disguise_pass: 6,
+  faked_shot_cutback: 6,
+  give_and_go_spin: 6,
   // v12.48: the shirt pull and the two-handed shove
   foul_shirt_pull: 8,
   foul_shove: 8,
@@ -357,7 +363,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(700); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(736); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f)
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {

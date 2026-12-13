@@ -226,6 +226,13 @@ const ACTION_TIMING: Readonly<
   wall_jump_block: { loop: false, baseHz: 13.0, durationSec: 0.46 },
   set_piece_signal_double: { loop: false, baseHz: 10.0, durationSec: 0.6 },
   jostle_sprint: { loop: true, baseHz: 15.0, durationSec: 0.53 },
+  // v12.54 team play (6f each)
+  chest_layoff_drop: { loop: false, baseHz: 15.0, durationSec: 0.4 },
+  scoop_chip_through: { loop: false, baseHz: 18.0, durationSec: 0.33 },
+  outside_boot_through: { loop: false, baseHz: 18.0, durationSec: 0.33 },
+  no_look_disguise_pass: { loop: false, baseHz: 17.0, durationSec: 0.35 },
+  faked_shot_cutback: { loop: false, baseHz: 14.0, durationSec: 0.43 },
+  give_and_go_spin: { loop: false, baseHz: 16.0, durationSec: 0.38 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -2255,6 +2262,30 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 4, kind: 'dust_burst', count: 2, ahead: 0.004 },
   ],
   // outside-foot / behind-the-leg passes: the strike arc, then the curl ribbon
+  // v12.54 team play: a puff off the chest, a scoop of turf under the lob, the outside-boot curl,
+  // a flash where the faked swing stops dead, dust where the give-and-go spin pushes off
+  chest_layoff_drop: [
+    { frame: 1, kind: 'puff_cloud', count: 1, z: 0.6, sizeMult: 0.6 },
+    { frame: 4, kind: 'kick_arc', sizeMult: 0.45, ahead: -0.004, z: 0.06, turn: BEHIND, skipOnShot: true },
+  ],
+  scoop_chip_through: [
+    { frame: 2, kind: 'dust_burst', count: 1, ahead: 0.004 },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.55, ahead: 0.007, z: 0.18, skipOnShot: true },
+  ],
+  outside_boot_through: [
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.6, ahead: 0.008, z: 0.1, skipOnShot: true },
+    { frame: 3, kind: 'curve_ribbon', sizeMult: 0.6, ahead: 0.012, z: 0.08, skipOnShot: true },
+  ],
+  no_look_disguise_pass: [{ frame: 2, kind: 'kick_arc', sizeMult: 0.5, ahead: 0.007, z: 0.08, skipOnShot: true }],
+  faked_shot_cutback: [
+    { frame: 2, kind: 'impact_flash', sizeMult: 0.45, ahead: 0.007, z: 0.1 },
+    { frame: 4, kind: 'kick_arc', sizeMult: 0.5, ahead: -0.006, z: 0.08, turn: BEHIND, skipOnShot: true },
+  ],
+  give_and_go_spin: [
+    { frame: 1, kind: 'dust_burst', count: 1 },
+    { frame: 4, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 5, kind: 'speed_lines', count: 1, minSpeed: 6.5 },
+  ],
   pass_trivela: [
     { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND },
     { frame: 4, kind: 'kick_arc', sizeMult: 0.6, ahead: 0.008, z: 0.12, skipOnShot: true },
