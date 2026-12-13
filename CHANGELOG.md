@@ -5,6 +5,58 @@
 
 ---
 
+## v12.54.0 — 박스 안에서만 주는 페널티킥 · 옆걸음 대신 쫓아가는 수비와 빨라진 템포 · 선수 판단으로 나오는 연계 · 새 역할 4종 · 침착한 골키퍼 · 다시 그린 전력 질주
+
+> 롤백: 로컬 태그 `stable-before-v1254` · 백업 브랜치 `backup-before-v1254` (`9e94a8f`, `v12.53.0`) · 작업 브랜치 `claude/zealous-shannon-w72q2n` · 원칙: 연출 대본 없이 능력치와 기대 가치(EPV)에서 나오는 팀플레이, 새 동작은 모두 새 64×64 도트. `matchEngine.ts` 결과 · 감독 연출 점수 동기화 · `stepUnifiedRigidBall` · `isBallWhollyOverLine` 무변경, 1x/2x/4x 결정성 유지(`nextSimRng` · `cosmeticRoll` · `hashUnit`만), 속도는 늘 `resolveAttrPac(attrs)`, 새 루프는 모두 `sentOff` 제외.
+
+- **1. 페널티킥 반칙은 박스 안에서만 (`pitchBallRoll.ts` · `pitchSimEngine.ts` · `pitchRestartEngine.ts` · `pitchGoalkeeperEngine.ts`)**
+  - FIFA 페널티 박스 하나로 통일: `PENALTY_BOX_DEPTH = 16.5 / 105` · `PENALTY_BOX_HALF_WIDTH = 20.16 / 68`, `isInsidePenaltyBox(ownDepth, y)`를 재개 · 골키퍼 · 반칙 유도 코드가 함께 씀.
+  - 하이라이트 페널티킥 유도: 공격수 · 공 · 접촉 지점이 모두 박스 안일 때만 반칙. 그 전까지 반칙할 수비수는 골문 쪽 `0.026` · 안쪽 `0.014`로 그림자처럼 따라붙고(`EARN_PK_SHADOW_*`), 박스에 들어온 순간부터 강제 접촉 시간을 다시 잼. `EARN_PK_BOX_WAIT_MAX_SEC 6.0`까지 끝내 못 들어오면 반칙 장면 없이 휘슬(`stats.pkEarnNoBoxFallbacks`).
+  - 측정: 박스 밖에서 불린 페널티 반칙 `22/36 → 0/36`. 새 테스트(32개 장면): 반칙 장면 30 · 늦은 휘슬 2, 반칙 지점 · 피해자가 박스 밖인 경우 0.
+- **2. 옆걸음 대신 쫓아가는 수비 (`pitchTacticalAiEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchSdSpriteRig.ts`)**
+  - 조키(옆걸음)는 초속 `4.2m`(`JOCKEY_GATE_MS`) 아래에서 공을 마주 볼 때만, 그 상태로도 `4.6m`(`JOCKEY_HELD_MAX_MS`)를 넘으면 해제. 옆으로 벌어지거나(`JOCKEY_RUNNER_WIDE_MS`) 지나친(`JOCKEY_RUNNER_PAST_MS`) 드리블러는 돌아서 `chase_sprint`(`JOCKEY_TURN_CHASE_MIN_MS 5.5`).
+  - 새 `jostle_sprint`(8프레임): 초속 `5.5m` 이상으로 같은 방향(`cos ≥ 0.72`) · 공 `2.6m` 안에서 나란히 달리면 어깨를 맞대고 달림.
+  - 쫓는 수비수는 도착 감속(arrive) 대신 상대 속도에 맞춤 — 쫓는 동작 중 초속 4m 아래 비율 약 `2%`.
+  - 조키 자세: 다리를 크게 벌린 게걸음 대신 비스듬히 엇갈려 선 옆선 자세로 다시 그림.
+  - 측정(v12.53 20하프 → v12.54 12하프): 초속 4.6m 넘는 조키 비율 `52% → 1%`, 초속 6m 이상 드리블러 6m 안 수비수의 조키 비율 약 `7%`.
+- **3. 템포 (`pitchTacticalParams.ts` · `pitchSkillBallPhysics.ts`)**
+  - 최고 속도: 필드 `10.3 + pacNorm × 4.15m/s`(v12.53 `9.4 + × 3.75`), 골키퍼 `8.8~10.9`, 가속 `×1.12`(`PLAYER_ACCEL_TEMPO_MULT`). 걸음 기어 `LOCO_JOG_MS 4.0 → 4.6` · `LOCO_RUN_MS 7.0 → 8.0` · `LOCO_ABS_MAX_SPEED_MS 14.4 → 15.8` · 도착 감속 반경 `4.5 → 3.1m`.
+  - 패스 속도 `PASS_PACE_SCALE`: 땅볼 `0.56 → 0.70` · 스루 `0.56 → 0.73` · 롱 스위치 `0.65 → 0.77` · 크로스 `0.69 → 0.81` · 루즈 `0.62 → 0.72`, `PASS_END_SPEED_MIN/MAX 6.5/19 → 9.0/23.5`, `LOFTED_MAX_PACE_MS 32.5 → 36.5`.
+  - 빠른 패스: PAS `85` 이상 땅볼 · 스루패스에 `+8% ~ +12%`(PAS 97에서 최대, `resolvePassZipGain`), 공에 `zipPass` 표시.
+  - 측정(v12.53 20하프 → v12.54 12하프): 땅볼 패스 출발 `24.2 → 29.9m/s` · 스루패스 `26.0 → 32.6m/s` · 선수별 최고 속도 중앙값 `12.0 → 13.2m/s`, 완성률 `80.5% → 78.3%`(72~81% 범위).
+  - 롱 골킥이 공중 경합 뒤 닿지 않는 곳으로 떨어져도 세컨볼로 셈, 길게 구르는 루즈볼을 쫓는 선수에게 짧은 연출 유예.
+- **4. 선수 판단으로 나오는 연계 (`pitchTeamplayCombo.ts` · `pitchPressEscapeEngine.ts` · `pitchEpvDecision.ts` · `pitchTacticalGrammar.ts`)**
+  - 첫 터치 미리 읽기에 새 선택지 4종이 기존 힐패스 · 플릭 · 흘려주기 · 헤더 떨궈주기와 같은 EPV 이득으로 경쟁: 가슴으로 떨궈주기(공 높이 `0.18~0.29`), 막힌 땅볼 길 위로 떠올려 넘기는 스루패스, 아웃프런트 스루패스(`30~85°`), 노룩 패스(위장).
+  - 박스 마무리 판단: 더 좋은 자리의 빈 동료에게 한 번 더(공격 깊이 `0.78` 이상 · xG `1.3배` 이상 · 완성 확률 `0.72` 이상), 앞을 막은 수비수를 슈팅 동작으로 속이고 컷백(`0.2초` 멈춤 · 수비수 `0.45초` 굳음). 오픈 플레이만, 감독 연출 장면은 그대로.
+  - 주고 돌아 뛰기: 마커가 `5m` 안에 붙은 패서가 `20m` 안의 벽에 내주고 마커 뒤로 `1.5초` 돌아 뛰면 벽의 리턴이 그 공간으로.
+  - 압박 탈출: 한 줄 건너 길 문턱 `0.5 → 0.44`, 채널 연결 `0.45`, 중계 패스 EPV 2배, 탈출 패스가 EPV `0.006` 안이면 그쪽을 고름(완성 확률 `0.6` 이상).
+  - 전술별 가중(`BASE_FIRST_TIME`): 점유 노룩 `0.85` · 주고 돌아 뛰기 `0.95` · 한 번 더 `0.92`, 역습 가슴 `0.85` · 아웃프런트 `0.9`, 게겐프레싱 아웃프런트 `0.8` · 떠올려 넘기기 `0.7`, 측면 한 번 더 `0.85`.
+  - 새 6프레임 연계 동작 6종(노룩 패스 · 가슴 떨궈주기 · 아웃프런트 스루 · 떠올려 넘기는 스루 · 주고 돌아 뛰기 · 슈팅 페인트 컷백)과 이펙트.
+  - 측정(같은 11명, IQ 91 · PAS 90 · 케미 92 · 궁합 3 대 IQ 54 · PAS 58 · 케미 42 · 궁합 0, 각 10하프): 하프당 원터치 `3.2 대 0.3`, 2연속 원터치 `0.9 대 0`, 창의적 연계 `1.2 대 0.2`, 압박 탈출 시도 `1.0 대 0`, 완성 `23.1/29.3 대 19.6/26.6`.
+- **5. 새 개별 역할 4종 (`types/tactics.ts` · `playerRoleTacticsEngine.ts` · `roleDevelopmentEngine.ts` · `pitchTacticalAiEngine.ts` · `pitchEpvDecision.ts` · `playerRoleGuideData.ts`)**
+  - 14종 → 18종: `false_nine`(FW · PAS · DRI), `box_to_box`(MF · 체력 · PAS · DEF, 체력 ×1.18), `shadow_striker`(FW · SHO · PAC), `tuck_in_fb`(DF · DEF · PAC). 적합도 · 역할 성장 · 스타일 해금 · 칩 · 배지 · 가이드 데이터 포함.
+  - 호흡: `false_nine_inside_runs`(폴스 9 + 인사이드 FW) · `false_nine_shadow_runs`(+ 섀도 ST) · `asymmetric_back_three`(오버래핑 WB + 턱인 FB) · `regista_box_to_box`, 폴스 9 러너용 포메이션 적합 층.
+  - 상성 8쌍(반대칭): 폴스 9 ▶ 커버링 스토퍼 `+0.14`, 볼 위닝 앵커 ▶ 폴스 9 `+0.12` · 섀도 ST `+0.10`, 박스 투 박스 ▶ 레지스타 `+0.10`, 섀도 ST ▶ 레지스타 `+0.12`, 턱인 FB ▶ 인사이드 FW `+0.10`, 터치라인 윙어 ▶ 턱인 FB `+0.12` 등. 가이드 치트 시트에 `vs_tuck_in`(터치라인 윙어) 추가.
+  - 2D: 공 소유 시 위치 · EPV 기울기 · 러너 목록. 측정(각 10하프): 폴스 9 공 소유 시 깊이 `0.668 → 0.588`(약 `8m` 아래) · 윙어 − 9번 깊이 `−0.064 → +0.025`, 박스 투 박스 깊이 표준편차 `0.143 → 0.170`, 섀도 ST 박스 안 비율 `0.36% → 0.84%`, 턱인 FB는 반대편 풀백이 올라간 동안 3백 비율 `2.8% → 21.4%` · 폭 `0.347 → 0.245`.
+  - 기존 세이브: 역할은 선수별 선택(최대 3명), 모르는 역할 id는 `sanitizePlayerTactics`가 버림.
+- **6. 침착한 골키퍼 (`pitchGoalkeeperEngine.ts` · `pitchSkillBallPhysics.ts`)**
+  - 발밑 압박(`tryKeeperFootComposure`): 침착성이 높은 키퍼는 압박자가 `0.08` 안이면 발바닥으로 세워 `0.35~0.6초` 기다리고(`gk_foot_sole_bait`), 더 가까우면 걷어내는 척 안발로 접어 압박자를 속임(`gk_calm_fake_cut`, `wrongFootedTimer`). 해시 기반, `Math.random` 없음. 새 테스트 각 8회 이상 발동 · 잃은 공 0.
+  - 1대1: 침착성에 따라 `0.35~0.75초` 버티기(`gk_smother_hold_ground`), 슈팅이 준비되면 스플릿 스텝(`gk_split_step_set`).
+  - 크로스바 위로(`tryKeeperTipOverBar`, 오픈 플레이만): 골라인 위로 높게 떨어지는 공을 쳐내 코너킥 — 10회 모두 라인에서 높이 `0.42` 이상(크로스바 `0.38`), 모두 공격 팀 코너킥.
+  - 공을 든 동안: 다이빙 캐치 뒤 공 안고 일어나기, 속도에 따라 둘러보기 · 안고 걷기 · 한 팔에 끼고 뛰기(`resolveKeeperHoldGait`, 히스테리시스), 둘러보는 사이 공 튕기기(`GK_HOLD_BOUNCE_SHARE 0.55`), 깊이 `0.34`(`GK_WAVE_DEEP_DEPTH`, 0.24에서는 한 번도 안 나와 완화) 안에 3명 이상이면 라인을 올리라는 손짓. 튕긴 공은 늘 손으로 돌아오고, 6초 안에 놓음.
+  - 키퍼 이동: 뛰쳐나가는 전력 질주(`gk_sprint_rush`) · 추적 뒷걸음(`gk_backpedal_track`).
+  - 새 64×64 골키퍼 동작 12종(95종 → 107종, 736 → 824프레임), 모두 처음 쓰일 때 굽기.
+- **7. 전력 질주 4종 다시 그리기 · 이펙트 · 빠른 패스 꼬리 (`pitchSdSpriteRig.ts` · `pitchSimTypes.ts` · `pitchPixelSprites.ts` · `PitchMatch2D.tsx`)**
+  - `sprint`: 기울기 19° · 엉덩이 `+76 / −68` · 팔꿈치 90° 펌프(`armGain 1.42`) · 체공 바운스 4.4. `knock_on_sprint`: 23° · 가장 긴 보폭 `+78 / −70`. `dribble_sprint`: 낮은 중심 16° · `+60 / −52` 무릎 굽힌 빠른 걸음 · 균형 잡는 팔(`armAb 40`). `chase_sprint`: 19° · 상대를 보는 고개(`headYaw 38`) · 비트는 몸통(`torsoGain 0.45`) · 흔들리는 팔(`ab 38/26` 번갈아). 네 동작 모두 머리카락이 뒤로 날리고 보폭에 맞춰 튐(`streamSprintHair`).
+  - 보폭 재측정(디딤발 이동 거리, 새/옛 비율): `PITCH_STRIDE_LENGTHS` sprint `0.0312 → 0.0324` · knock-on `0.0324 → 0.0346` · dribble sprint `0.029 → 0.0306`.
+  - 프레임 이펙트: 발끝 잔디 · 하늘색 스피드 라인, 치고 달리기 잔디 폭발 · 쌍 바람 자국(±0.2), 공 붙인 질주 잔디 튐, 추격 흙먼지, 멈췄다 치고 나가기 45° 먼지 구름, 디딤 후 꺾기 진한 스키드. 장식 이펙트는 `only1x`(`isKeyframeFxCueShownAtSpeed`), 2배속은 디딤 먼지만 풀의 절반 비율, 4배속 없음.
+  - 치고 달리기 잔상: 초속 `11.5m` · PAC `84` 이상에서만, 연한 하늘색(`resolveSprintAfterimageKind`).
+  - 빠른 패스 꼬리(`resolveZipPassTrailStyle`): 날아가는 PAS 85+ 땅볼 · 스루패스 — 1배속 빛 번짐 + 잔디 조각, 2배속 선만, 4배속 없음.
+- **8. 테스트**
+  - 새 `v1254EmergentTeamplayRolesGkAndFixes.test.ts`(18건): 페널티킥 32장면의 반칙 지점 · 피해자 박스 안, 조키 · 추격 기어(12하프), 템포 상수와 측정 · 완성률 72~81%, 높은/낮은 IQ · PAS · 호흡 20하프 대비, 새 역할 4종의 정의 · 위치 측정 · 호흡 · 상성 · 예전 세이브, 키퍼 공 든 동안의 동작 · 크로스바 위로 · 발밑 침착 · 하프 안 스플릿 스텝, 새 동작 19종 + 전력 질주 4종의 한 덩어리 · 잘림 0 · 이웃 프레임 다름(S/M/L · 아프로 · 스파이키 · 장발, 8방향 포함), 전력 질주 자세 · 보폭 · 이펙트 단계 · 잔상 · 빠른 패스 꼬리, 1x/2x/4x 결정성, 킥오프 준비 `40ms` 미만, 릴리스.
+  - 새 테스트가 찾은 결함: `gk_foot_sole_bait` 4~5프레임이 키 큰 체형(L) · 아프로 · 스파이키 머리에서 위로 4~10픽셀 잘림 → 0 · 4 키에 `bob −1`.
+  - 조정한 기존 테스트: 동작 수 · 프레임 표(+`jostle_sprint` · 연계 6 · 골키퍼 12), 템포 고정값을 v12.54 값으로, `v1238` · `v1242` 전력 질주 보폭 `0.0324`, `v1252` 잔상 판정은 `resolveSprintAfterimageKind` 동작 검사로, `v12381` 화면 체공 목록에 `gk_split_step_set` · `gk_tip_over_bar`, 릴리스 테스트들은 `v12.54.0`과 최근 5개 탭(`v12.50.0 ~ v12.54.0`)으로.
+
 ## v12.53.0 — 속도(PAC)와 피지컬(PHY) 분리 · 실제 평가(EA SPORTS FC 27 · 전성기 평가)로 다시 매긴 속도와 피지컬 · 판단(IQ)이 빠를수록 빠른 결정(시야는 PAS 그대로)
 
 > 롤백: 로컬 태그 `stable-before-v1253` (`9d5f435`, `v12.52.0`) · 작업 브랜치 `claude/modest-mayer-hhw2tq` · 원칙: 선수 OVR 무변경, 세부 능력치의 `phy`를 속도 `pac`와 힘 `phy`로 나누고 엔진이 각자 맡은 곳에서 읽게 함.

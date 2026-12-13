@@ -116,4 +116,10 @@ export const ROLE_COUNTER_CHEAT_SHEET: readonly RoleCounterCheatEntry[] = [
     answer: ['ball_winner_anchor'],
     why: '내려오는 9번의 하강 지점과 2선 침투 길목을 앵커가 먼저 점유한다',
   },
+  {
+    id: 'vs_tuck_in',
+    threat: '상대 턱인 풀백 · 비대칭 3백',
+    answer: ['touchline_winger'],
+    why: '안으로 좁혀 선 풀백 바깥 터치라인에서 1대1을 연다',
+  },
 ];

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.49.0 ~ v12.53.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.50.0 ~ v12.54.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12530' | 'v12520' | 'v12510' | 'v12500' | 'v12490';
+type WhatsNewTabId = 'v12540' | 'v12530' | 'v12520' | 'v12510' | 'v12500';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12540', label: '박스 안에서만 주는 페널티킥·쫓아가는 수비·선수 판단으로 나오는 연계·새 역할 4종·침착한 골키퍼', badge: '12.54.0' },
   { id: 'v12530', label: '속도와 피지컬 분리·실제 평가로 다시 매긴 속도와 피지컬·판단이 빠를수록 빠른 결정', badge: '12.53.0' },
   { id: 'v12520', label: '규칙대로의 라인 아웃·몸이 닿아야 하는 선방과 태클·더 빠른 선수와 패스·피지컬로 갈리는 질주', badge: '12.52.0' },
   { id: 'v12510', label: '실제 기록에 맞춘 결과·경고와 퇴장·자책골·올라서는 수비 라인·크로스에 뛰어드는 공격수', badge: '12.51.0' },
   { id: 'v12500', label: '미터 단위 공 물리·걷기와 질주·8방향 선수·반칙 종류별 장면·달려와 판정하는 주심', badge: '12.50.0' },
-  { id: 'v12490', label: '지켜보지 않는 수비·다시 몸을 던지는 골키퍼·공격수 앞 리바운드·기대 가치로 고르는 연계', badge: '12.49.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12530');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12540');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12540' && (
+            <UpdateSheet
+              version="v12.54.0"
+              isLatest
+              headline="박스 안에서만 주는 페널티킥 · 쫓아가는 수비 · 선수 판단으로 나오는 연계 · 새 역할 4종 · 침착한 골키퍼 · 다시 그린 전력 질주"
+              sections={[
+                {
+                  title: '페널티킥과 수비',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">박스 안에서만</strong>: 페널티킥 반칙은 공 가진 선수와 반칙 지점이 모두 페널티 박스 안일 때만 불립니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">쫓아가는 수비</strong>: 빠른 드리블러를 옆걸음으로 따라가지 않고 돌아서 쫓거나 어깨를 맞대고 나란히 달립니다. 선수와 패스도 조금 더 빨라졌습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '선수 판단으로 나오는 연계',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">새 원터치</strong>: 가슴으로 떨궈주기 · 떠올려 넘기는 스루패스 · 아웃프런트 스루패스 · 노룩 패스 · 마커를 돌아 뛰는 2대1이 상황과 능력치로 골라집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">능력치가 만드는 차이</strong>: IQ · 패스 · 호흡이 높은 팀일수록 원터치와 창의적인 연계가 훨씬 자주 나옵니다. 정해진 장면이 아닙니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '새 역할 4종',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">폴스 9 · 섀도 스트라이커</strong>: 폴스 9이 내려와 센터백을 끌어내면 윙어가 그 뒤로 뛰고, 섀도 스트라이커는 늦게 박스로 들어갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">박스 투 박스 · 턱인 풀백</strong>: 박스 투 박스는 두 박스를 오가고, 턱인 풀백은 반대편 풀백이 올라가면 좁혀 3백을 만듭니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '골키퍼와 전력 질주',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-yellow-300">침착한 골키퍼</strong>: 압박이 오면 발바닥으로 세워 기다리거나 차는 척 접고, 1대1에서는 버티며, 높은 공은 크로스바 위로 쳐냅니다. 공을 든 동안 걷고 · 튕기고 · 라인을 올리라고 손짓합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">다시 그린 질주</strong>: 전력 질주 4종을 새로 그렸고, 발끝 잔디 · 스피드 라인 같은 이펙트는 1배속에서만 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12530' && (
             <UpdateSheet
               version="v12.53.0"
-              isLatest
               headline="속도와 피지컬 분리 · 실제 평가로 다시 매긴 속도와 피지컬 · 판단(IQ)이 빠를수록 빠른 결정"
               sections={[
                 {
@@ -425,68 +486,6 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-          {activeTab === 'v12490' && (
-            <UpdateSheet
-              version="v12.49.0"
-              headline="지켜보지 않는 수비 · 다시 몸을 던지는 골키퍼 · 공격수 앞으로 흐르는 리바운드 · 기대 가치로 고르는 연계 · 걸어서 돌아오는 오프사이드"
-              sections={[
-                {
-                  title: '먼저 닿는 길로 가는 패스',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">패스 길 읽기</strong>: 하이라이트의 마지막 패스는 수비수와 골키퍼보다 공격수가 먼저 닿는 곳으로 갑니다. 그런 길이 없으면 패서가 잠깐 더 공을 갖고 기다립니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">짧은 연결</strong>: 공이 이미 깊이 올라와 있으면 공 가진 선수가 몸으로 지키며 동료를 기다렸다 짧게 내줍니다. 25m짜리 백패스가 크게 줄었습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '지켜보지 않는 수비 · 골키퍼',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">먼저 닿으면 처리</strong>: 가까운 공을 멍하니 보던 수비수 · 골키퍼가 직접 걷어내거나 잡으러 들어갑니다. 골이 기록된 장면에서는 빗맞은 걷어내기나 손에서 빠진 공이 공격수 앞으로 흐릅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">한 발 늦은 태클</strong>: 패스 길의 수비수는 뻗어 막기 · 슬라이딩으로, 골키퍼는 다이빙으로 공에 몸을 던집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '리바운드',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">공격수 쪽으로</strong>: 키퍼 · 몸 · 골대에 맞은 공은 키퍼에서 떨어진, 따라 들어오는 공격수 쪽으로 낮고 빠르게 흐릅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">다시 몸을 던지는 키퍼</strong>: 선방 뒤 쓰러진 키퍼는 일어나 다시 다이빙하고, 더 가까운 수비수는 공을 쫓아갑니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '공격 판단',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">같은 기준의 연계</strong>: 리턴 패스 · 3자 연결도 다른 패스와 같은 기대 가치로 경쟁합니다. 레지스타 · 10번 · 타깃맨에게 돌려주는 패스는 그대로 자주 나옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">걸어서 돌아오는 오프사이드</strong>: 오프사이드 위치의 공격수가 전력 질주 대신 천천히 돌아오고, 공격 3지역에서 공격수는 마지막 라인 근처에 남습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
 
         </div>
 

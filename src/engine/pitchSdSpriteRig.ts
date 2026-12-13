@@ -5120,9 +5120,9 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   ], false);
   // sole bait: the sole rolls the ball to and fro, the arms loose, the head up at the man coming
   const gkFootSoleBait = sdFramesFromKeys(6, [
-    [0, K({ y: 30, hy: 44, ht: 6, p: 4, R: [24, 34, 10, 40], L: [-6, 22, 10], aR: [24, 40, 40], aL: [20, 42, 42] })],
+    [0, K({ y: 30, hy: 44, ht: 6, p: 4, bob: -1, R: [24, 34, 10, 40], L: [-6, 22, 10], aR: [24, 40, 40], aL: [20, 42, 42] })],
     [2, K({ y: 30, hy: 60, ht: 6, p: 4, dx: 0.6, R: [30, 40, 12, 46], L: [-8, 24, 10], aR: [28, 38, 44], aL: [18, 44, 40] })],
-    [4, K({ y: 30, hy: 34, ht: 8, p: 6, dx: -0.6, R: [16, 30, 10, 34], L: [-4, 22, 10], aR: [20, 42, 38], aL: [24, 40, 44] })],
+    [4, K({ y: 30, hy: 34, ht: 8, p: 6, bob: -1, dx: -0.6, R: [16, 30, 10, 34], L: [-4, 22, 10], aR: [20, 42, 38], aL: [24, 40, 44] })],
   ], true);
   // calm fake and cut: the kicking leg swings back as if to clear, stops over the ball, the inside of
   // the boot drags it across the man, he turns away onto it
