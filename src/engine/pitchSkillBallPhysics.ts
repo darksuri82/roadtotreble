@@ -4670,6 +4670,20 @@ function stepKeeperHeldBall(ball: BallState, owner: PlayerAgentState, dt: number
   ball.ownedTime += dt;
 }
 
+/** Sprite timer rate of one-shot strips (pitchPixelSprites PITCH_DEFAULT_TIMER_RATE). */
+const KEEPER_STRIP_TIMER_RATE = 1.4;
+/**
+ * v12.55 sprite timer at the frame where each catch strip's gloves meet the ball: contact frame /
+ * frame count x strip seconds (PITCH_SPRITE_ACTION_SPECS) x the one-shot timer rate.
+ */
+export const KEEPER_CATCH_CONTACT_TIMER: Readonly<Partial<Record<PitchSpriteAction, number>>> = {
+  gk_mid_catch: (2 / 6) * 0.33 * KEEPER_STRIP_TIMER_RATE,
+  gk_high_claim: (3 / 8) * 0.5 * KEEPER_STRIP_TIMER_RATE,
+  gk_low_scoop_collect: (2 / 8) * 0.44 * KEEPER_STRIP_TIMER_RATE,
+  gk_dive: (3 / 8) * 0.58 * KEEPER_STRIP_TIMER_RATE,
+  gk_low_collapse_save: (3 / 8) * 0.5 * KEEPER_STRIP_TIMER_RATE,
+};
+
 /**
  * v12.47 the keeper's hands close on the ball (shot / cross / loose ball / Director save): he owns
  * it, held at the height it was caught and eased up to the hands (no z snap), with the catch pose.
@@ -4696,7 +4710,12 @@ export function catchBallInKeeperHands(
   gk.gkBallInHands = true;
   // v12.54 a catch that took him to ground (the dive, the collapse): he gets up with it afterwards
   gk.gkGetupPending = pose === 'gk_dive' || pose === 'gk_low_collapse_save';
+  const poseWasRunning = gk.spriteAction === pose;
   setAgentPose(gk, pose, lockSec, 'none');
+  // v12.55 the gloves close on the ball now: a catch strip started this instant opens on its contact
+  // frame (not the ready stance with the ball already held); a dive already in flight keeps its timeline
+  const contactTimer = KEEPER_CATCH_CONTACT_TIMER[pose];
+  if (contactTimer !== undefined && !poseWasRunning) gk.spriteAnimTimer = contactTimer;
   if (state.director) state.stats.gkDirectorCatches = (state.stats.gkDirectorCatches ?? 0) + 1;
   else state.stats.gkOpenPlayCatches = (state.stats.gkOpenPlayCatches ?? 0) + 1;
 }
@@ -5905,8 +5924,10 @@ function stepBallPhysicsCore(
       return;
     }
 
-    // v12.55 a pass running past a man: he reacts and throws a stretched leg / a slide at it
+    // v12.55 a pass running past a man: he reacts and throws a stretched leg / a slide at it (in a
+    // match decided by its play; a scripted multiplayer record keeps its own defending)
     if (
+      state.liveResolve === true &&
       ball.flightType !== 'shot' &&
       ball.flightProgress <= INTERCEPT_MAX_PROGRESS &&
       ball.lastTouchTeamIsHome !== null &&

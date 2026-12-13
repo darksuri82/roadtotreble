@@ -1843,6 +1843,8 @@ export interface PitchSimState {
     shotBlocksOnContact: number;
     gkContactSaves: number;
     earnedSetPieces: number;
+    /** v12.55 corners whistled with the ball still in play or last off an attacker (should be 0). */
+    phantomCornerWhistles?: number;
     directorRecoverTackles: number;
     /** Ticks a defender spent stepping into an opponent pass lane */
     passLaneStepIns: number;

@@ -1966,6 +1966,48 @@ export function drawBakedPitchSpriteFrame(
 }
 
 /**
+ * v12.55 redraws a glove-sized patch (a 5x5 plus, cell px around `cx, cy`) of this frame on top of
+ * whatever was drawn since - the held ball - so the near glove wraps over the ball it holds.
+ */
+export function drawBakedPitchSpriteGlovePatch(
+  ctx: CanvasRenderingContext2D,
+  entry: BakedPitchSpriteEntry,
+  frameIndex: number,
+  row: number,
+  footX: number,
+  footY: number,
+  scale: number,
+  cx: number,
+  cy: number,
+): boolean {
+  const src = resolvePitchSpriteFrameSource(entry, frameIndex, row);
+  if (!src) return false;
+  const dx = Math.round(footX - PITCH_SPRITE_CENTER_X * scale);
+  const dy = Math.round(footY - PITCH_SPRITE_FOOT_Y * scale);
+  const px = (v: number) => Math.round(v * scale);
+  ctx.save();
+  ctx.beginPath();
+  // plus-shaped clip in whole sprite pixels: the round glove, not the shirt at the square's corners
+  ctx.rect(dx + px(cx - 2), dy + px(cy - 1), px(5), px(3));
+  ctx.rect(dx + px(cx - 1), dy + px(cy - 2), px(3), px(5));
+  ctx.clip();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(
+    src.canvas as unknown as CanvasImageSource,
+    src.sx,
+    src.sy,
+    PITCH_SPRITE_CELL_W,
+    PITCH_SPRITE_CELL_H,
+    dx,
+    dy,
+    Math.round(PITCH_SPRITE_CELL_W * scale),
+    Math.round(PITCH_SPRITE_CELL_H * scale),
+  );
+  ctx.restore();
+  return true;
+}
+
+/**
  * v12.38.1 render-only airborne lift in sprite pixels per local frame. A 64px cell caps how high a
  * baked jump can rise, so the flight frames of a header / volley / celebration leap / GK dive are
  * also lifted on screen above the foot ring (which stays on the turf and reads as the shadow).
@@ -4887,4 +4929,102 @@ export function drawBakedPixelBall(
     drawSize,
   );
   return true;
+}
+
+/**
+ * v12.55 keeper bodies that carry the ball in the gloves: a caught / held ball is drawn in his hands
+ * on these frames (the bounce and the releases follow the ball's own flight).
+ */
+export const PITCH_KEEPER_HANDS_HOLD_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'gk_mid_catch',
+  'gk_low_scoop_collect',
+  'gk_high_claim',
+  'gk_dive',
+  'gk_low_collapse_save',
+  'gk_smother_hold_ground',
+  'gk_hold_scan',
+  'gk_hold_walk_cradle',
+  'gk_hold_jog_scan',
+  'gk_getup_with_ball',
+  'gk_wave_push_up',
+  'gk_tip_over_bar',
+  'gk_one_v_one_spread',
+]);
+
+export interface PitchSpriteHeldBallAnchor {
+  /** Ball centre in sprite-cell pixels of the drawn row. */
+  readonly x: number;
+  readonly y: number;
+  /** Gloves on the camera side of the ball: redrawn over it so they wrap it (the far glove stays behind). */
+  readonly grips: readonly { readonly x: number; readonly y: number }[];
+}
+
+const heldBallAnchorCache = new Map<string, PitchSpriteHeldBallAnchor>();
+
+/** Gloves this far apart (cell px) are not both on the ball: one arm points, the other cradles it. */
+const HELD_BALL_TWO_HANDS_MAX_PX = 12;
+/** A near glove this close to the ball centre (cell px) is on it, and is drawn over it. */
+const HELD_BALL_GRIP_MAX_PX = 7;
+
+/**
+ * v12.55 where a held ball sits on this frame, in sprite-cell pixels of the drawn row (a mirrored row
+ * flips x): between the gloves when both are on it, else in the glove nearest his chest. Read from
+ * the rig's own hand joints, so the ball is in the hands the strip draws - never floating in front.
+ */
+export function resolvePitchSpriteHeldBallAnchor(
+  appearance: PlayerAppearance,
+  frameIndex: number,
+  row: number,
+): PitchSpriteHeldBallAnchor {
+  const f = clampFrameIndex(frameIndex);
+  const action = PITCH_SPRITE_FRAMES[f].action;
+  const view = PITCH_SPRITE_VIEW_ACTIONS.has(action) ? Math.max(0, row >> 1) : 0;
+  const mirrored = (row & 1) === 1;
+  const key = `${appearance.height}|${appearance.hairStyle}|${f}|${view}`;
+  let a = heldBallAnchorCache.get(key);
+  if (!a) {
+    const spec = resolveSdCharacterSpec({
+      appearance,
+      kitPrimary: '#334155',
+      kitSecondary: '#e2e8f0',
+      isGk: true,
+      playerId: 'held-ball-anchor',
+    });
+    const pose = view > 0 ? poseForFrameView(f, view) : poseForFrame(f);
+    const an = renderSdCharacterFrame(spec, pose).anchors;
+    const gap = Math.hypot(an.handR.x - an.handL.x, an.handR.y - an.handL.y);
+    const rightNear = an.shoulderR.z - an.shoulderL.z >= 0;
+    const near = rightNear ? an.handR : an.handL;
+    const far = rightNear ? an.handL : an.handR;
+    const front = (pose.armFront ?? 0) > 0;
+    let x: number;
+    let y: number;
+    if (!PITCH_KEEPER_HANDS_HOLD_ACTIONS.has(action)) {
+      // any other body (a run, the set position): tucked against his chest
+      const fwd = Math.cos(an.yawRad) >= 0 ? 1 : -1;
+      x = an.torsoCenter.x + fwd * 3;
+      y = an.torsoCenter.y;
+    } else if (gap <= HELD_BALL_TWO_HANDS_MAX_PX) {
+      x = (an.handR.x + an.handL.x) / 2;
+      y = (an.handR.y + an.handL.y) / 2;
+    } else {
+      const dR = Math.hypot(an.handR.x - an.torsoCenter.x, an.handR.y - an.torsoCenter.y);
+      const dL = Math.hypot(an.handL.x - an.torsoCenter.x, an.handL.y - an.torsoCenter.y);
+      const h = dR <= dL ? an.handR : an.handL;
+      // cradled against the chest: a little in from the glove toward the body
+      x = h.x + (an.torsoCenter.x - h.x) * 0.25;
+      y = h.y + (an.torsoCenter.y - h.y) * 0.25;
+    }
+    const grips: { x: number; y: number }[] = [];
+    if (PITCH_KEEPER_HANDS_HOLD_ACTIONS.has(action)) {
+      for (const h of front ? [near, far] : [near]) {
+        if (Math.hypot(h.x - x, h.y - y) <= HELD_BALL_GRIP_MAX_PX) grips.push({ x: Math.round(h.x), y: Math.round(h.y) });
+      }
+    }
+    a = { x, y, grips };
+    heldBallAnchorCache.set(key, a);
+  }
+  if (!mirrored) return a;
+  const flip = (v: number) => PITCH_SPRITE_CELL_W - 1 - v;
+  return { x: flip(a.x), y: a.y, grips: a.grips.map((g) => ({ x: flip(g.x), y: g.y })) };
 }

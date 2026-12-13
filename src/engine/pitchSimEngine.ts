@@ -2965,6 +2965,9 @@ function beginEarnWhistle(state: PitchSimState, dirCue: DirectorCueState, earned
   dirCue.earnWhistleAt = dirCue.stageTimer;
   dirCue.earnWhistleDur = resolveSetPieceWhistleSec(dirCue.pattern);
   if (earnedOnPitch) state.stats.earnedSetPieces += 1;
+  else if (dirCue.pattern === 'corner_kick') {
+    state.stats.phantomCornerWhistles = (state.stats.phantomCornerWhistles ?? 0) + 1;
+  }
   // v12.50 a foul given on the pitch names its offence on the ribbon (handball, trip, ...)
   const fh = state.foulSpotHighlight;
   const named = earnedOnPitch && fh != null && fh.ttl > 0 && dirCue.pattern !== 'corner_kick';
