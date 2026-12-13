@@ -180,6 +180,12 @@ export interface DramaticHighlightPayload {
 export const DRAMATIC_REVEAL_MS = 1150;
 export const DRAMATIC_TOTAL_MS = 2050;
 
+/** v12.55 what a live-resolved half played. */
+export interface PitchLiveHalfReport {
+  events: { key: string; event: MatchEvent }[];
+  metrics: PitchSimLiveMetrics;
+}
+
 export interface PitchMatch2DProps {
   simSessionKey: string;
   simSeed: string;
@@ -237,7 +243,15 @@ export interface PitchMatch2DProps {
   onEventReveal?: (eventKey: string) => void;
   onHighlightActiveChange?: (active: boolean, activeEventMinute?: number | null) => void;
   onLiveMetricsChange?: (metrics: PitchSimLiveMetrics) => void;
-  onHalfComplete?: () => void;
+  /** v12.55 a live-resolved half hands back what it played (its goals / saves / chances and counts). */
+  onHalfComplete?: (live?: PitchLiveHalfReport) => void;
+  /**
+   * v12.55 live-resolved half: nothing about the goals is scheduled - every shot is struck, kept out
+   * or put in on the pitch (bookings and substitutions still come from the record).
+   */
+  liveResolve?: boolean;
+  /** v12.55 a goal / save / chance the live-resolved half just produced. */
+  onLiveEvent?: (eventKey: string, event: MatchEvent) => void;
   /** Which side the user manages (sky aura + double foot ring, carrier pointer, pass hint, 내 팀 badge). */
   userSide?: 'home' | 'away' | null;
   /** v12.38 match-level sprite + ball strips owned by the broadcast so both halves share one bake. */
@@ -481,6 +495,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   onHighlightActiveChange,
   onLiveMetricsChange,
   onHalfComplete,
+  liveResolve = false,
+  onLiveEvent,
   userSide = null,
   renderAssets = null,
 }: PitchMatch2DProps) {
@@ -519,6 +535,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     onHighlightActiveChange,
     onLiveMetricsChange,
     onHalfComplete,
+    onLiveEvent,
   });
   useEffect(() => {
     callbacksRef.current = {
@@ -527,6 +544,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       onHighlightActiveChange,
       onLiveMetricsChange,
       onHalfComplete,
+      onLiveEvent,
     };
   }, [
     onMinuteChange,
@@ -534,6 +552,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     onHighlightActiveChange,
     onLiveMetricsChange,
     onHalfComplete,
+    onLiveEvent,
   ]);
 
   const wakeRenderRef = useRef<(() => void) | null>(null);
@@ -684,6 +703,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         aggAwayBeforeMatch,
         events: scheduledEvents,
         preHandledKeys,
+        liveResolve,
       });
     } else {
       for (const p of homeStarters) {
@@ -747,6 +767,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     finalTheme,
     scheduledEvents,
     preHandledKeys,
+    liveResolve,
   ]);
 
   // Fixed-Timestep Accumulator Loop + Crisp Tactical 2D Renderer
@@ -1013,6 +1034,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let lastMetricsSig = '';
     let lastMetricsEmitMs = 0;
     const emittedReveals = new Set<string>();
+    let emittedLiveEvents = 0;
 
     const drawStaticPitchBase = (
       ctx: CanvasRenderingContext2D,
@@ -2679,6 +2701,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         lastMetricsSig = '';
         lastMetricsEmitMs = 0;
         emittedReveals.clear();
+        emittedLiveEvents = 0;
         for (const preKey of sim.revealedEventKeys) {
           emittedReveals.add(preKey);
         }
@@ -2818,6 +2841,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               }
             }
           }
+          // v12.55 a live-resolved half reports what the pitch just produced (the goal the moment it is in)
+          while (emittedLiveEvents < sim.liveEvents.length) {
+            const live = sim.liveEvents[emittedLiveEvents];
+            emittedLiveEvents += 1;
+            revealedThisFrame = true;
+            callbacksRef.current.onLiveEvent?.(live.key, live.event);
+          }
         }
         if (sim.completed) {
           accumulatorRef.current = 0;
@@ -2873,7 +2903,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       if (sim.completed && lastCompletedSession !== sessionKeyRef.current) {
         lastCompletedSession = sessionKeyRef.current;
         callbacksRef.current.onLiveMetricsChange?.({ ...sim.liveMetrics });
-        callbacksRef.current.onHalfComplete?.();
+        callbacksRef.current.onHalfComplete?.(
+          sim.liveResolve
+            ? { events: sim.liveEvents.map((e) => ({ ...e })), metrics: { ...sim.liveMetrics } }
+            : undefined,
+        );
       }
 
       // Interpolation alpha for silky rendering at any display refresh rate

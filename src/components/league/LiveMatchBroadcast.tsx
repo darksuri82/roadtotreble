@@ -32,6 +32,9 @@ import {
   resolvePitchFinalTheme,
 } from '../../engine/pitchSimEngine';
 import type { PitchSimLiveMetrics } from '../../engine/pitchSimTypes';
+import { applyLiveSecondHalf } from '../../engine/liveResolveMerge';
+import type { LiveHalfOutcome } from '../../engine/liveResolveMerge';
+import { isLiveResolvedEventType } from '../../engine/pitchLiveResolve';
 import { PitchRenderAssetCache, resolveMatchKitColors } from '../../engine/pitchPixelSprites';
 import {
   computePlayerStaminaPct,
@@ -85,6 +88,7 @@ import { TacticsGuideModal } from '../common/TacticsGuideModal';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 import { PitchMatch2D } from './PitchMatch2D';
+import type { PitchLiveHalfReport } from './PitchMatch2D';
 
 export interface LiveMatchBroadcastOverride {
   state: {
@@ -278,6 +282,8 @@ export function LiveMatchBroadcast({
   const commitLiveMatch = override
     ? override.commitLiveMatch
     : gameCtx.commitLiveMatch;
+  // v12.55 the solo match is decided on the pitch (multiplayer / dream / spectator keep the record's)
+  const applyLiveHalfOutcome = override ? null : gameCtx.applyLiveHalfOutcome;
 
   const rawHalftime = state.season?.liveHalftime ?? null;
   const halftime = shouldRenderLiveMatchBroadcast(rawHalftime)
@@ -535,6 +541,58 @@ export function LiveMatchBroadcast({
 
   const simSessionKey = `${halftime?.fixtureId ?? 'none'}:${phase ?? 'none'}:${phaseClockBounds.startMinute}`;
 
+  // v12.55 a half watched from its kick-off is played for real: its goals / saves / chances are the
+  // pitch's, and they become the match record (a half joined midway keeps the record's)
+  const liveResolveActive = Boolean(
+    applyLiveHalfOutcome &&
+      ((phase === 'first_half' && phaseClockBounds.startMinute === 0) ||
+        (phase === 'second_half' && phaseClockBounds.startMinute === 46)),
+  );
+  const liveResolveHalf: 1 | 2 = phase === 'second_half' ? 2 : 1;
+  const [liveHalfEventsState, setLiveHalfEventsState] = useState<{
+    sessionKey: string;
+    events: { key: string; event: MatchEvent }[];
+  } | null>(null);
+  const liveHalfEvents = useMemo(
+    () =>
+      liveResolveActive && liveHalfEventsState?.sessionKey === simSessionKey
+        ? liveHalfEventsState.events
+        : [],
+    [liveResolveActive, liveHalfEventsState, simSessionKey],
+  );
+  const liveAppliedSessionRef = useRef<string | null>(null);
+  const handleSimLiveEvent = useCallback(
+    (eventKey: string, event: MatchEvent) => {
+      setLiveHalfEventsState((prev) => {
+        const base = prev?.sessionKey === simSessionKey ? prev.events : [];
+        if (base.some((e) => e.key === eventKey)) return prev;
+        return { sessionKey: simSessionKey, events: [...base, { key: eventKey, event }] };
+      });
+    },
+    [simSessionKey],
+  );
+  const buildLiveHalfOutcome = useCallback(
+    (
+      upToMinute: number,
+      events: { key: string; event: MatchEvent }[],
+      metrics: PitchSimLiveMetrics,
+    ): LiveHalfOutcome => ({
+      half: liveResolveHalf,
+      upToMinute,
+      events: events.map((e) => e.event),
+      metrics: {
+        homeShots: metrics.homeShots,
+        awayShots: metrics.awayShots,
+        homeShotsOnTarget: metrics.homeShotsOnTarget,
+        awayShotsOnTarget: metrics.awayShotsOnTarget,
+        homeXg: metrics.homeXg,
+        awayXg: metrics.awayXg,
+        homePossession: metrics.homePossession,
+      },
+    }),
+    [liveResolveHalf],
+  );
+
   // Callbacks driven by PitchMatch2D's Fixed-Timestep Accumulator (exact 1x/2x/4x parity)
   const handleSimMinuteChange = useCallback((nextMin: number) => {
     setMinute((prev) => (nextMin > prev ? nextMin : prev));
@@ -573,10 +631,17 @@ export function LiveMatchBroadcast({
     };
   }, [phase, halftime?.fixtureId]);
 
-  const handleSimHalfComplete = useCallback(() => {
+  const handleSimHalfComplete = useCallback((live?: PitchLiveHalfReport) => {
     if (!halftime) return;
     if (halfCompleteTimerRef.current !== null) {
       window.clearTimeout(halfCompleteTimerRef.current);
+    }
+    // v12.55 the half the pitch just played becomes the record
+    let liveOutcome: LiveHalfOutcome | null = null;
+    if (live && liveResolveActive && applyLiveHalfOutcome && liveAppliedSessionRef.current !== simSessionKey) {
+      liveAppliedSessionRef.current = simSessionKey;
+      liveOutcome = buildLiveHalfOutcome(phase === 'second_half' ? 90 : 45, live.events, live.metrics);
+      applyLiveHalfOutcome(liveOutcome);
     }
 
     if (phase === 'first_half') {
@@ -589,7 +654,10 @@ export function LiveMatchBroadcast({
 
     if (phase === 'second_half') {
       setMinute(90);
-      const fr = halftime.fullMatchResult;
+      const fr =
+        liveOutcome && halftime.fullMatchResult
+          ? applyLiveSecondHalf(halftime.fullMatchResult, liveOutcome, halftime)
+          : halftime.fullMatchResult;
       const isTiedKo = Boolean(
         halftime.isKnockoutDecider &&
           fr &&
@@ -631,6 +699,10 @@ export function LiveMatchBroadcast({
     enterExtraTimeBreak,
     enterEtHalftimeLocker,
     enterPenaltyShootout,
+    liveResolveActive,
+    applyLiveHalfOutcome,
+    simSessionKey,
+    buildLiveHalfOutcome,
   ]);
 
   // Sequential Penalty Shootout kicker reveal ticker
@@ -646,11 +718,14 @@ export function LiveMatchBroadcast({
   }, [phase, revealedPenKicks, totalPenKicks]);
 
   // Visible events exclude any unrevealed highlight (zero spoilers before ball hits target!)
-  const visibleEvents = useMemo(
-    () =>
-      indexedEvents
+  const visibleEvents = useMemo(() => {
+    const recorded = indexedEvents
         .filter(({ ev, key }) => {
           if (phase === 'first_half' && ev.half === 2) return false;
+          // v12.55 a live-resolved half shows the pitch's goals / saves / chances, not the record's
+          if (liveResolveActive && ev.half === liveResolveHalf && isLiveResolvedEventType(ev.type)) {
+            return false;
+          }
           const isHighlight =
             ev.type === 'goal' ||
             ev.type === 'save' ||
@@ -671,9 +746,22 @@ export function LiveMatchBroadcast({
           }
           return ev.minute <= minute;
         })
-        .map(({ ev }) => ev),
-    [indexedEvents, phase, minute, revealedHighlightKeys, halfCompleted],
-  );
+        .map(({ ev }) => ev);
+    if (liveHalfEvents.length === 0) return recorded;
+    return [...recorded, ...liveHalfEvents.map((e) => e.event)]
+      .map((ev, i) => ({ ev, i }))
+      .sort((a, b) => a.ev.minute - b.ev.minute || a.i - b.i)
+      .map(({ ev }) => ev);
+  }, [
+    indexedEvents,
+    phase,
+    minute,
+    revealedHighlightKeys,
+    halfCompleted,
+    liveResolveActive,
+    liveResolveHalf,
+    liveHalfEvents,
+  ]);
 
   if (!halftime) return null;
 
@@ -1312,6 +1400,16 @@ export function LiveMatchBroadcast({
     setHighlightActive(false);
     setLiveSubOpen(false);
     setPendingHtSubConfirm(null);
+    // v12.55 the part of the half that was watched stays as the pitch played it
+    if (
+      liveResolveActive &&
+      applyLiveHalfOutcome &&
+      activeSimMetrics &&
+      liveAppliedSessionRef.current !== simSessionKey
+    ) {
+      liveAppliedSessionRef.current = simSessionKey;
+      applyLiveHalfOutcome(buildLiveHalfOutcome(minute, liveHalfEvents, activeSimMetrics));
+    }
     if (phase === 'second_half') {
       setMinute(90);
       commitLiveMatch();
@@ -2707,6 +2805,8 @@ export function LiveMatchBroadcast({
                   onHighlightActiveChange={handleSimHighlightActiveChange}
                   onLiveMetricsChange={handleSimLiveMetricsChange}
                   onHalfComplete={handleSimHalfComplete}
+                  liveResolve={liveResolveActive}
+                  onLiveEvent={handleSimLiveEvent}
                 />
                 {!override?.touchlineLockerOnly && touchlineBarNode}
               </div>

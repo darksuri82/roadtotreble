@@ -423,6 +423,8 @@ import {
   submitGlobalHofRanking,
 } from '../services/globalRankingService';
 import { extractRoomCodeFromUrl } from '../services/multiplayerService';
+import { applyLiveFirstHalf, applyLiveSecondHalf } from '../engine/liveResolveMerge';
+import type { LiveHalfOutcome } from '../engine/liveResolveMerge';
 import {
   DEFAULT_USER_CLUB_PROFILE,
   hasSavedActiveUserProfile,
@@ -2990,6 +2992,7 @@ type GameAction =
   | { type: 'SET_NEXT_MATCH_GAMBIT'; payload: { gambit: PreMatchGambitId } }
   | { type: 'START_LIVE_MATCH' }
   | { type: 'ENTER_HALFTIME_LOCKER' }
+  | { type: 'APPLY_LIVE_HALF_OUTCOME'; payload: { outcome: LiveHalfOutcome } }
   | {
       type: 'START_SECOND_HALF_BROADCAST';
       payload: { secondHalfTactic: TacticId; subPlayerIds?: string[]; firstHalfStarters?: Player[] };
@@ -5838,6 +5841,32 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             phase: 'halftime',
             staminaSnapshotByPlayerId: frozen45,
             staminaSnapshotMinute: 45,
+          },
+        },
+      };
+    }
+
+    case 'APPLY_LIVE_HALF_OUTCOME': {
+      // v12.55 the 2D match decided this half on the pitch: its goals / saves / chances become the record
+      const season = state.season;
+      const halftime = season?.liveHalftime ?? null;
+      if (!season || !halftime) return state;
+      const { outcome } = action.payload;
+      if (outcome.half === 1) {
+        if (halftime.phase !== 'first_half') return state;
+        return {
+          ...state,
+          season: { ...season, liveHalftime: applyLiveFirstHalf(halftime, outcome) },
+        };
+      }
+      if (halftime.phase !== 'second_half' || !halftime.fullMatchResult) return state;
+      return {
+        ...state,
+        season: {
+          ...season,
+          liveHalftime: {
+            ...halftime,
+            fullMatchResult: applyLiveSecondHalf(halftime.fullMatchResult, outcome, halftime),
           },
         },
       };
@@ -14712,6 +14741,8 @@ interface GameContextValue {
   setNextMatchGambit: (gambit: PreMatchGambitId) => void;
   startLiveMatch: () => void;
   enterHalftimeLocker: () => void;
+  /** v12.55 write a live-resolved half (the 2D match's own goals / shots) into the match record. */
+  applyLiveHalfOutcome: (outcome: LiveHalfOutcome) => void;
   startSecondHalfBroadcast: (params: {
     secondHalfTactic: TacticId;
     subPlayerIds?: string[];
@@ -15835,6 +15866,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dispatch({ type: 'SET_NEXT_MATCH_GAMBIT', payload: { gambit } }),
       startLiveMatch: () => dispatch({ type: 'START_LIVE_MATCH' }),
       enterHalftimeLocker: () => dispatch({ type: 'ENTER_HALFTIME_LOCKER' }),
+      applyLiveHalfOutcome: (outcome) =>
+        dispatch({ type: 'APPLY_LIVE_HALF_OUTCOME', payload: { outcome } }),
       startSecondHalfBroadcast: (payload) =>
         dispatch({ type: 'START_SECOND_HALF_BROADCAST', payload }),
       applySecondHalfLiveSub: (payload) =>
