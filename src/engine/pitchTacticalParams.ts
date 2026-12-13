@@ -1094,6 +1094,38 @@ export function buildTeamAgentProfiles(
         shootBias = clamp(shootBias + 0.18 * suitScale, 0.04, 1.0);
         dropToLinkBias = clamp(dropToLinkBias - 0.26, 0.04, 1.0);
         break;
+      // v12.54.0
+      case 'false_nine':
+        // drops off the centre-backs into the pocket, links and slips the runners in
+        dropToLinkBias = Math.max(dropToLinkBias, 0.9);
+        ballMagnetBias += 0.42 * suitScale;
+        returnPassBias += 0.5 * suitScale;
+        runBehindBias = clamp(runBehindBias - 0.3, 0.05, 1.0);
+        boxCrashBias = clamp(boxCrashBias - 0.12, 0.05, 1.0);
+        carrierHoldMult = clamp(1.14 + (roleSuitability - 0.5) * 0.18, 1.06, 1.26);
+        break;
+      case 'box_to_box':
+        // both boxes: the late run into the box and the press after the loss
+        boxCrashBias = clamp(boxCrashBias + 0.3 * suitScale, 0.05, 1.0);
+        pressEagerness = clamp(pressEagerness + 0.24 * suitScale, 0.08, 1.0);
+        runBehindBias = clamp(runBehindBias + 0.12 * suitScale, 0.05, 1.0);
+        holdPositionBias = clamp(holdPositionBias - 0.1, 0.05, 1.0);
+        break;
+      case 'shadow_striker':
+        // arrives late from behind the striker: box crash, run beyond, shoots
+        boxCrashBias = Math.max(boxCrashBias, 0.86);
+        runBehindBias = clamp(runBehindBias + 0.3 * suitScale, 0.05, 1.0);
+        shootBias = clamp(shootBias + 0.24 * suitScale, 0.04, 1.0);
+        dropToLinkBias = clamp(dropToLinkBias - 0.2, 0.04, 1.0);
+        pressEagerness = clamp(pressEagerness - 0.08, 0.08, 1.0);
+        break;
+      case 'tuck_in_fb':
+        // a third centre-back in possession: no overlap, holds the line
+        overlapBias = clamp(overlapBias - 0.5, 0.0, 1.0);
+        hugTouchlineBias = clamp(hugTouchlineBias - 0.3, 0.0, 1.0);
+        holdPositionBias = clamp(holdPositionBias + 0.34, 0.05, 1.0);
+        dribbleBias = clamp(dribbleBias - 0.12, 0.04, 1.0);
+        break;
       default:
         break;
     }
@@ -1685,6 +1717,27 @@ export function computeDynamicFormationTarget(params: {
           // Line-breaker pushes relentlessly onto shoulder of opponent backline
           x += dir * (isDeep ? 0.048 : 0.105);
           break;
+        // v12.54.0
+        case 'false_nine':
+          // False nine drops off the centre-backs into the pocket in front of them
+          x += -dir * (isDeep ? 0.06 : 0.085);
+          y += (0.5 - y) * 0.4 + (ball.y - 0.5) * 0.12;
+          break;
+        case 'box_to_box':
+          // Box-to-box gets up with the play and arrives at the edge of the box
+          x += dir * (isDeep ? 0.02 : 0.07);
+          y += (ball.y - y) * 0.12;
+          break;
+        case 'shadow_striker':
+          // Shadow striker runs beyond the striker into the box channel
+          x += dir * (isDeep ? 0.03 : 0.09);
+          y += (0.5 - y) * 0.3;
+          break;
+        case 'tuck_in_fb':
+          // Tuck-in full-back narrows next to the centre-backs to make a back three
+          x += -dir * (isDeep ? 0.035 : 0.05);
+          y += (0.5 - y) * 0.32;
+          break;
       }
     }
 
@@ -1702,6 +1755,7 @@ export function computeDynamicFormationTarget(params: {
         profile.cutInsideBias > 0.62 || profile.assignedRole === 'inside_forward';
       const isInvertedFb =
         isFB &&
+        profile.assignedRole !== 'tuck_in_fb' &&
         ((doctrine.tactic === 'possession' && profile.overlapBias < 0.72) ||
           profile.assignedRole === 'inverted_fb');
 
@@ -1733,8 +1787,9 @@ export function computeDynamicFormationTarget(params: {
           y = clamp(y, 0.54, 0.66);
         }
       } else if (isFB && laneSide !== 0) {
-        const fbMin = profile.assignedRole === 'overlapping_wb' ? 0.08 : 0.10;
-        const fbMax = profile.assignedRole === 'overlapping_wb' ? 0.20 : 0.24;
+        // v12.54.0 a tuck-in full-back holds the lane beside the centre-backs (a back three)
+        const fbMin = profile.assignedRole === 'overlapping_wb' ? 0.08 : profile.assignedRole === 'tuck_in_fb' ? 0.2 : 0.10;
+        const fbMax = profile.assignedRole === 'overlapping_wb' ? 0.20 : profile.assignedRole === 'tuck_in_fb' ? 0.3 : 0.24;
         y = laneSide < 0 ? clamp(y, fbMin, fbMax) : clamp(y, 1 - fbMax, 1 - fbMin);
       }
     }
@@ -1827,7 +1882,8 @@ export function computeDynamicFormationTarget(params: {
       } else if (
         (profile.assignedRole === 'free_roam_10' ||
           profile.assignedRole === 'inside_forward' ||
-          profile.assignedRole === 'line_breaker_st') &&
+          profile.assignedRole === 'line_breaker_st' ||
+          profile.assignedRole === 'shadow_striker') &&
         isTransDef
       ) {
         // Attack-oriented roles recover slower on defensive transition

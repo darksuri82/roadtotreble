@@ -2754,6 +2754,7 @@ export function resolvePitchRoleBadgeStyle(
     case 'regista':
     case 'free_roam_10':
     case 'ball_playing_cb':
+    case 'false_nine':
       return {
         category: 'playmaker',
         accentColor: '#38bdf8',
@@ -2764,6 +2765,7 @@ export function resolvePitchRoleBadgeStyle(
     case 'ball_winner_anchor':
     case 'covering_stopper':
     case 'inverted_fb':
+    case 'tuck_in_fb':
       return {
         category: 'anchor',
         accentColor: '#34d399',
@@ -2775,6 +2777,7 @@ export function resolvePitchRoleBadgeStyle(
     case 'overlapping_wb':
     case 'touchline_winger':
     case 'line_breaker_st':
+    case 'box_to_box':
       return {
         category: 'runner',
         accentColor: '#fb923c',
@@ -2784,6 +2787,7 @@ export function resolvePitchRoleBadgeStyle(
       };
     case 'inside_forward':
     case 'target_man':
+    case 'shadow_striker':
       return {
         category: 'finisher',
         accentColor: '#f472b6',

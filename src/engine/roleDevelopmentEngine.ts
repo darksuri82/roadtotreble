@@ -107,6 +107,11 @@ export const ROLE_KEY_GROWTH_STATS: Record<PlayerRoleId, readonly RoleGrowableSt
   // v12.41.0: GK 역할은 진짜 `attrs.gk` 능력치(+IQ)로 성장
   sweeper_keeper: ['gk_kic', 'gk_pos', 'iq'],
   line_shot_stopper: ['gk_ref', 'gk_div', 'gk_han'],
+  // v12.54.0
+  false_nine: ['pas', 'dri', 'iq'],
+  box_to_box: ['pas', 'def', 'phy'],
+  shadow_striker: ['sho', 'pac'],
+  tuck_in_fb: ['def', 'pac', 'iq'],
 };
 
 export const FOCAL_KEY_GROWTH_STATS: Record<FocalPointMode, readonly RoleGrowableStatKey[]> = {
@@ -184,6 +189,7 @@ const ATTACK_IMPACT_ROLES = new Set<PlayerRoleId>([
   'inside_forward',
   'line_breaker_st',
   'target_man',
+  'shadow_striker',
 ]);
 
 const CREATOR_IMPACT_ROLES = new Set<PlayerRoleId>([
@@ -191,6 +197,8 @@ const CREATOR_IMPACT_ROLES = new Set<PlayerRoleId>([
   'mezzala',
   'free_roam_10',
   'touchline_winger',
+  'false_nine',
+  'box_to_box',
 ]);
 
 const DEFENSIVE_ROLES = new Set<PlayerRoleId>([
@@ -198,6 +206,7 @@ const DEFENSIVE_ROLES = new Set<PlayerRoleId>([
   'inverted_fb',
   'ball_playing_cb',
   'covering_stopper',
+  'tuck_in_fb',
   'ball_winner_anchor',
   'sweeper_keeper',
   'line_shot_stopper',

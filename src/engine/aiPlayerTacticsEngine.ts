@@ -86,6 +86,8 @@ const TACTIC_ROLE_PREFERENCES: Record<TacticId, readonly PlayerRoleId[]> = {
     'free_roam_10',
     'sweeper_keeper',
     'mezzala',
+    'false_nine',
+    'tuck_in_fb',
   ],
   gegenpressing: [
     'ball_winner_anchor',
@@ -93,9 +95,11 @@ const TACTIC_ROLE_PREFERENCES: Record<TacticId, readonly PlayerRoleId[]> = {
     'line_breaker_st',
     'sweeper_keeper',
     'overlapping_wb',
+    'box_to_box',
+    'false_nine',
   ],
-  counter: ['covering_stopper', 'ball_winner_anchor', 'line_breaker_st', 'line_shot_stopper'],
-  wingplay: ['overlapping_wb', 'touchline_winger', 'target_man'],
+  counter: ['covering_stopper', 'ball_winner_anchor', 'line_breaker_st', 'line_shot_stopper', 'shadow_striker', 'tuck_in_fb'],
+  wingplay: ['overlapping_wb', 'touchline_winger', 'target_man', 'tuck_in_fb'],
   balanced: [],
 };
 

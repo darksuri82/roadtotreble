@@ -1566,7 +1566,7 @@ export function tryInitiateThirdManRun(params: {
     const roleRunnerBonus =
       c.profile.assignedRole === 'line_breaker_st'
         ? 0.32
-        : c.profile.assignedRole === 'mezzala'
+        : c.profile.assignedRole === 'mezzala' || c.profile.assignedRole === 'shadow_striker'
           ? 0.28
           : c.profile.assignedRole === 'overlapping_wb'
             ? 0.24
@@ -1844,6 +1844,7 @@ export function evaluateShotSight(
 export function resolveCarrierShootTendency(p: TendencyProfile): number {
   let t = 0.55 + p.shootBias * 0.9;
   if (p.assignedRole === 'line_breaker_st' || p.assignedRole === 'inside_forward') t += 0.25;
+  if (p.assignedRole === 'shadow_striker') t += 0.22;
   if (p.assignedRole === 'target_man') t += 0.12;
   if (p.playstyles.includes('poacher') || p.playstyles.includes('complete_forward')) t += 0.25;
   if (p.playstyles.includes('inverted_winger')) t += 0.18;
@@ -4176,7 +4177,9 @@ export function updateTeamAgentsTactical(params: {
         (a.profile.assignedRole === 'target_man' ||
         a.profile.assignedRole === 'line_breaker_st' ||
         a.profile.assignedRole === 'inside_forward' ||
-        a.profile.assignedRole === 'mezzala'
+        a.profile.assignedRole === 'mezzala' ||
+        a.profile.assignedRole === 'shadow_striker' ||
+        a.profile.assignedRole === 'box_to_box'
           ? 0.25
           : 0);
       if (
@@ -5233,6 +5236,8 @@ export function updateTeamAgentsTactical(params: {
         (Math.abs(state.ball.y - 0.5) > 0.18 || doctrine.attackUrgency >= CLUTCH_GAMBLE_URGENCY) &&
         (agent.profile.boxCrashBias > (doctrine.attackUrgency >= CLUTCH_GAMBLE_URGENCY ? 0.45 : 0.65) ||
           agent.profile.assignedRole === 'mezzala' ||
+          agent.profile.assignedRole === 'shadow_striker' ||
+          agent.profile.assignedRole === 'box_to_box' ||
           agent.profile.playstyles.includes('poacher') ||
           agent.profile.assignedRole === 'target_man' ||
           (agent.profile.assignedRole === 'inside_forward' && !sameFlankAsCarrier) ||
@@ -5263,6 +5268,7 @@ export function updateTeamAgentsTactical(params: {
         getAttackDepth(isHome, oppBacklineX) < 0.86 &&
         (agent.profile.assignedRole === 'line_breaker_st' ||
           agent.profile.assignedRole === 'inside_forward' ||
+          agent.profile.assignedRole === 'shadow_striker' ||
           agent.profile.playstyles.includes('line_breaker') ||
           agent.profile.playstyles.includes('poacher') ||
           agent.profile.runBehindBias > 0.55) &&

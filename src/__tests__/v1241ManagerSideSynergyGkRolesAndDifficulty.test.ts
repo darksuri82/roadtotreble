@@ -183,7 +183,7 @@ describe('v12.41.0 manager side profile · fake club synergy · GK roles · diff
   });
 
   it('3. two GK roles use real goalkeeper stats (+IQ), grow them, and hold their own depth bands in the 2D match', () => {
-    expect(PLAYER_ROLE_IDS).toHaveLength(14);
+    expect(PLAYER_ROLE_IDS).toHaveLength(18);
     for (const id of ['sweeper_keeper', 'line_shot_stopper'] as const) {
       const def = PLAYER_ROLE_DEFINITIONS[id];
       expect(def.lineGroup).toBe('GK');
