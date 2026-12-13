@@ -19,6 +19,7 @@ import type {
   PitchShotStyleId,
   PitchSimTeamInput,
   PitchSkillMoveId,
+  PitchLiveMoment,
   PlayerAgentState,
   SimVec2,
   TeamTacticalDoctrine,
@@ -30,6 +31,7 @@ import {
   estimateLiveShotXg,
   filterLiveResolveScheduledEvents,
   observeLiveTouches,
+  beginLiveMoment,
   resolveLiveGoalCredit,
   resolveLiveMoment,
   stepLiveMoment,
@@ -4630,10 +4632,14 @@ function launchLiveFinalBall(
   target: SimVec2,
   flightType: BallFlightType,
   lineXAtKick: number,
+  chance: number,
 ): void {
   const isH = dirCue.isHomeAttack;
   dirCue.scorerIdx = receiver.slotIndex;
   dirCue.routeSubStep = 1;
+  // a ball that opens the goal up is the highlight: the slow-motion starts with the pass, not the result
+  const momentKind = resolveLiveFinalBallMomentKind(isH, passer, target, flightType, chance);
+  if (momentKind) beginLiveMoment(state, momentKind, isH, receiver.slotIndex, chance);
   const ctrl: SimVec2 =
     flightType === 'cross'
       ? { x: atkX(isH, 0.87), y: lerp(state.ball.y, target.y, 0.45) }
@@ -4665,6 +4671,28 @@ function launchLiveFinalBall(
     d.wrongFootedTimer = Math.max(d.wrongFootedTimer, resolveLiveMarkerLagSec(d, receiver));
   }
   state.stats.liveFinalBalls = (state.stats.liveFinalBalls ?? 0) + 1;
+}
+
+/** v12.55 a final ball worth this chance (the receiver's look at goal) starts the slow-motion. */
+export const LIVE_FINAL_BALL_MOMENT_MIN_CHANCE = 0.16;
+
+/** v12.55 what kind of highlight a final ball is (null: an ordinary ball, no slow-motion). */
+export function resolveLiveFinalBallMomentKind(
+  isHomeAttack: boolean,
+  passer: Pick<PlayerAgentState, 'x' | 'y'>,
+  target: SimVec2,
+  flightType: BallFlightType,
+  chance: number,
+): PitchLiveMoment['kind'] | null {
+  if (chance < LIVE_FINAL_BALL_MOMENT_MIN_CHANCE) return null;
+  const passerDepth = getAttackDepth(isHomeAttack, passer.x);
+  const targetDepth = getAttackDepth(isHomeAttack, target.x);
+  if (flightType === 'cross') return 'header';
+  if (flightType === 'through_ball') return chance >= 0.36 ? 'one_v_one' : 'through_ball';
+  // pulled back from the byline to a man arriving: the cutback
+  if (passerDepth >= 0.88 && targetDepth < passerDepth - 0.015) return 'cutback';
+  if (targetDepth >= 0.83) return 'box_combo';
+  return null;
 }
 
 function endLiveAttackCue(state: PitchSimState, reason: 'shot' | 'turnover' | 'out' | 'timeout' | 'goal' | 'handoff'): void {
@@ -6553,7 +6581,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
               receiverSpeedOf: (a) => Math.max(0.08, a.profile.baseMaxSpeed) * 1.1,
             });
             if (pick) {
-              launchLiveFinalBall(state, dirCue, assister, atkAgents[pick.receiverIdx], pick.target, pick.flightType, lineX);
+              launchLiveFinalBall(state, dirCue, assister, atkAgents[pick.receiverIdx], pick.target, pick.flightType, lineX, pick.xg);
               return;
             }
           }

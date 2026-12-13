@@ -115,6 +115,11 @@ import {
   syncPitchSimConfig,
   syncPitchSimTargetsOnly,
 } from '../../engine/pitchSimEngine';
+import {
+  LIVE_MOMENT_KIND_LABELS,
+  LIVE_MOMENT_OUTCOME_LABELS,
+  resolveLiveMomentIntensity,
+} from '../../engine/pitchLiveResolve';
 import type {
   OffBallIntentId,
   PitchFinalTheme,
@@ -325,6 +330,25 @@ const WHISTLE_SLOWMO_SEC = 0.4;
 const WHISTLE_SLOWMO_MIN_PACE = 0.5;
 const WHISTLE_ZOOM_BOOST = 1.1;
 
+// v12.55 a live moment (a big chance as it happens): slow-motion, a push-in and letterbox bars.
+// The play decides the outcome; this only changes how fast it is shown (4x skips it).
+const LIVE_MOMENT_PACE_1X = 0.42;
+const LIVE_MOMENT_PACE_2X = 0.62;
+const LIVE_MOMENT_ZOOM_BOOST = 0.14;
+const LIVE_MOMENT_LETTERBOX_SHARE = 0.06;
+
+function resolveLiveMomentRenderDepth(sim: PitchSimState, speed: number): number {
+  if (speed === 4 || !sim.liveResolve) return 0;
+  return resolveLiveMomentIntensity(sim.liveMoment, sim.simTime);
+}
+
+function resolveLiveMomentPace(sim: PitchSimState, speed: number): number {
+  const k = resolveLiveMomentRenderDepth(sim, speed);
+  if (k <= 0) return 1;
+  const floor = speed === 1 ? LIVE_MOMENT_PACE_1X : LIVE_MOMENT_PACE_2X;
+  return 1 - (1 - floor) * k;
+}
+
 // v12.50 referee kit: the classic black unless it is close to either side's shirt or keeper,
 // then yellow / red / pink / cyan (the first that stands clear of all four)
 const REFEREE_KIT_CANDIDATES: readonly { shirt: string; trim: string; shorts: string }[] = [
@@ -374,6 +398,16 @@ function resolveDisplayPhaseLabel(sim: PitchSimState): {
   label: string;
   isRoleHighlight: boolean;
 } {
+  // v12.55 a live moment names the chance, then how it ended
+  const moment = sim.liveMoment;
+  if (moment) {
+    return {
+      label: moment.outcome
+        ? LIVE_MOMENT_OUTCOME_LABELS[moment.outcome]
+        : `SLOW · ${LIVE_MOMENT_KIND_LABELS[moment.kind]}`,
+      isRoleHighlight: true,
+    };
+  }
   const isHome = sim.tacticalLabelTeamIsHome;
   const teamAgents = isHome ? sim.homeAgents : sim.awayAgents;
   const activeAgent =
@@ -2805,12 +2839,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       let revealedThisFrame = false;
       if (isLiveRunning && !sim.completed) {
         // v12.42: at 2x a dramatic dead ball is felt at ~1.35x (render-only, FIXED_DT untouched)
+        const momentPace = resolveLiveMomentPace(sim, curSpeed);
         const visualPaceMult =
-          (isPixelBroadcastMode(curViewMode) &&
-          curSpeed === 1 &&
-          Boolean(sim.activeSkillMove || sim.director?.stage === 'shot_flight')
-            ? 0.86
-            : 1.0) *
+          (momentPace < 1
+            ? momentPace
+            : isPixelBroadcastMode(curViewMode) &&
+                curSpeed === 1 &&
+                Boolean(sim.activeSkillMove || sim.director?.stage === 'shot_flight')
+              ? 0.86
+              : 1.0) *
           resolveSetPieceVisualPaceMult(sim, curSpeed) *
           resolveWhistleSlowMoPace(sim, curSpeed);
         const hitstopHold = Math.min(frameDelta, renderHitstopTimer);
@@ -2997,7 +3034,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           framingPitchX !== null && framingPitchY !== null
             ? pitchNormToWorldNorm(framingPitchX, framingPitchY)
             : null;
+        const momentDepth = resolveLiveMomentRenderDepth(sim, curSpeed);
         const isBoxAction = Boolean(
+          momentDepth > 0.2 ||
           sim.activeSkillMove ||
             (sim.director &&
               (sim.director.stage === 'set_piece_setup' ||
@@ -3024,7 +3063,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           zoomBoost:
             foulFrame && foulFrame.ttl > 0 && sim.whistlePauseTimer > 0 && curSpeed !== 4
               ? WHISTLE_ZOOM_BOOST
-              : 1,
+              : 1 + LIVE_MOMENT_ZOOM_BOOST * momentDepth,
         });
 
         const proj = computeCameraProjection(cameraState, width, height);
@@ -4461,6 +4500,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           grad.addColorStop(1, 'rgba(2, 6, 23, 0.30)');
           ctx.fillStyle = grad;
           ctx.fillRect(0, 0, width, height);
+        }
+
+        if (momentDepth > 0.01) {
+          // v12.55 slow-motion letterbox (cinema bars slide in with the slow-down)
+          const barH = Math.round(height * LIVE_MOMENT_LETTERBOX_SHARE * momentDepth);
+          if (barH > 0) {
+            ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+            ctx.fillRect(0, 0, width, barH);
+            ctx.fillRect(0, height - barH, width, barH);
+          }
         }
 
         drawVarReviewOverlay(ctx, width, height, sim, proj, curSpeed);

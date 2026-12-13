@@ -1532,6 +1532,8 @@ export interface PitchLiveMoment {
   isHome: boolean;
   actorIdx: number;
   startedAt: number;
+  /** the last time the play added to it (the final ball, then the strike): a fizzled chance ends from here */
+  lastActAt: number;
   /** filled once the ball is dead / caught / cleared: what really happened */
   outcome: 'goal' | 'save' | 'woodwork' | 'wide' | 'blocked' | 'cleared' | null;
   outcomeAt: number | null;

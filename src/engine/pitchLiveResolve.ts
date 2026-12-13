@@ -257,8 +257,8 @@ export const LIVE_MOMENT_MIN_XG = 0.18;
 export const LIVE_MOMENT_GAP_SEC = 4;
 /** How long the slow-motion keeps going after the outcome (s): long enough to read it. */
 export const LIVE_MOMENT_TAIL_SEC = 0.9;
-/** Longest a moment may run without an outcome (s): a chance that fizzles out ends the slow-motion. */
-export const LIVE_MOMENT_MAX_SEC = 3.2;
+/** Longest a moment may run on from its last act without an outcome (s): a chance that fizzles out ends the slow-motion. */
+export const LIVE_MOMENT_MAX_SEC = 3.6;
 
 /**
  * Starts the slow-motion highlight for a big chance as it happens. The outcome is not known yet: the
@@ -278,12 +278,22 @@ export function beginLiveMoment(
       state.liveMoment.kind = kind === 'shot' ? state.liveMoment.kind : kind;
       state.liveMoment.xg = Math.max(state.liveMoment.xg, xg);
       state.liveMoment.actorIdx = actorIdx;
+      state.liveMoment.lastActAt = state.simTime;
       return true;
     }
     return false;
   }
   if (state.simTime - state.liveMomentEndedAt < LIVE_MOMENT_GAP_SEC) return false;
-  state.liveMoment = { kind, isHome, actorIdx, startedAt: state.simTime, outcome: null, outcomeAt: null, xg };
+  state.liveMoment = {
+    kind,
+    isHome,
+    actorIdx,
+    startedAt: state.simTime,
+    lastActAt: state.simTime,
+    outcome: null,
+    outcomeAt: null,
+    xg,
+  };
   state.stats.liveMoments = (state.stats.liveMoments ?? 0) + 1;
   return true;
 }
@@ -300,11 +310,63 @@ export function resolveLiveMoment(state: PitchSimState, outcome: NonNullable<Pit
 export function stepLiveMoment(state: PitchSimState): void {
   const m = state.liveMoment;
   if (!m) return;
+  // the defending side won the ball before anything was struck: the chance was snuffed out
+  if (m.outcome === null && state.ball.ownerTeamIsHome !== null && state.ball.ownerTeamIsHome !== m.isHome) {
+    resolveLiveMoment(state, 'cleared');
+  }
   const done =
     (m.outcomeAt !== null && state.simTime - m.outcomeAt >= LIVE_MOMENT_TAIL_SEC) ||
-    (m.outcome === null && state.simTime - m.startedAt >= LIVE_MOMENT_MAX_SEC);
+    (m.outcome === null && state.simTime - m.lastActAt >= LIVE_MOMENT_MAX_SEC);
   if (done) {
     state.liveMoment = null;
     state.liveMomentEndedAt = state.simTime;
   }
 }
+
+/** v12.55 how fast the slow-motion closes in once a moment starts (s, sim time). */
+export const LIVE_MOMENT_EASE_IN_SEC = 0.28;
+/** v12.55 the share of the outcome tail held at full slow-motion before it eases back to real time. */
+export const LIVE_MOMENT_HOLD_SHARE = 0.45;
+
+/**
+ * v12.55 0..1 depth of a live moment's slow-motion right now: it closes in as the chance opens up,
+ * holds while the play decides it, and eases back out over the outcome tail. Render-only (the match
+ * itself runs at its fixed step either way).
+ */
+export function resolveLiveMomentIntensity(
+  moment: Pick<PitchLiveMoment, 'startedAt' | 'outcomeAt'> | null,
+  simTime: number,
+): number {
+  if (!moment) return 0;
+  let k = Math.max(0, Math.min(1, (simTime - moment.startedAt) / LIVE_MOMENT_EASE_IN_SEC));
+  if (moment.outcomeAt !== null) {
+    const since = simTime - moment.outcomeAt;
+    const hold = LIVE_MOMENT_TAIL_SEC * LIVE_MOMENT_HOLD_SHARE;
+    const out = Math.max(0, Math.min(1, (since - hold) / Math.max(0.01, LIVE_MOMENT_TAIL_SEC - hold)));
+    k *= 1 - out;
+  }
+  // smoothstep: no visible snap at either end
+  return k * k * (3 - 2 * k);
+}
+
+/** v12.55 the broadcast pill while a live moment is on (short broadcast captions, no explanations). */
+export const LIVE_MOMENT_KIND_LABELS: Record<PitchLiveMoment['kind'], string> = {
+  shot: '결정적 슈팅',
+  one_v_one: '1대1 찬스',
+  through_ball: '침투 패스',
+  cutback: '컷백',
+  box_combo: '박스 안 연계',
+  penalty: '페널티킥',
+  free_kick: '프리킥',
+  header: '크로스',
+};
+
+/** v12.55 how the moment ended, as the pill reads it once it is known. */
+export const LIVE_MOMENT_OUTCOME_LABELS: Record<NonNullable<PitchLiveMoment['outcome']>, string> = {
+  goal: '골!',
+  save: '선방',
+  woodwork: '골대 강타',
+  wide: '빗나감',
+  blocked: '몸 날린 블록',
+  cleared: '차단',
+};
