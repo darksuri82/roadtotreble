@@ -1748,7 +1748,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ag.spriteAction === 'dribble_run' ||
             ag.spriteAction === 'knock_on_sprint' ||
             ag.spriteAction === 'dribble_sprint' ||
-            ag.spriteAction === 'chase_sprint';
+            ag.spriteAction === 'chase_sprint' ||
+            ag.spriteAction === 'jostle_sprint';
           if (ag.wrongFootedTimer > 0.2 && ag.wrongFootedTimer <= 0.42) {
             sprintDustTimers[flatIdx] -= stepDt;
             if (sprintDustTimers[flatIdx] <= 0) {

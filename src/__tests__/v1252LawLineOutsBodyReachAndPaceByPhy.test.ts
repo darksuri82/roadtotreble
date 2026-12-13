@@ -274,10 +274,11 @@ describe('v12.52.0 body-reach contacts', () => {
 
 describe('v12.52.0 pace by PHY', () => {
   it('7. passes ~12% quicker than v12.51 (shots keep their own strike times)', () => {
-    expect(PASS_PACE_SCALE.ground_pass).toBeCloseTo(0.56, 6);
-    expect(PASS_PACE_SCALE.through_ball).toBeCloseTo(0.56, 6);
-    expect(PASS_PACE_SCALE.long_switch).toBeCloseTo(0.65, 6);
-    expect(PASS_PACE_SCALE.cross).toBeCloseTo(0.69, 6);
+    // v12.54 broadcast tempo: ground 0.56 -> 0.70, through 0.73, long switch 0.77, cross 0.81
+    expect(PASS_PACE_SCALE.ground_pass).toBeCloseTo(0.7, 6);
+    expect(PASS_PACE_SCALE.through_ball).toBeCloseTo(0.73, 6);
+    expect(PASS_PACE_SCALE.long_switch).toBeCloseTo(0.77, 6);
+    expect(PASS_PACE_SCALE.cross).toBeCloseTo(0.81, 6);
     expect(PASS_PACE_SCALE.shot).toBe(1);
   });
 
@@ -289,8 +290,9 @@ describe('v12.52.0 pace by PHY', () => {
     const sim = makeSim('v1252-race', home);
     const slow = sim.homeAgents[9];
     const quick = sim.homeAgents[10];
-    expect(slow.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(10.74, 1);
-    expect(quick.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(12.53, 1);
+    // v12.54 broadcast tempo: field sprint 10.3 + pacNorm x 4.15 (v12.53 9.4 + 3.75)
+    expect(slow.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(11.78, 1);
+    expect(quick.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(13.76, 1);
     expect(quick.profile.baseMaxAccel - slow.profile.baseMaxAccel).toBeGreaterThan(1.2 / 105);
     for (const boost of [1, 1.25]) {
       for (const ag of [slow, quick]) {

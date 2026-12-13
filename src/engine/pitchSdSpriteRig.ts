@@ -93,6 +93,7 @@ export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdF
     case 'knock_on_sprint':
     case 'dribble_sprint':
     case 'chase_sprint':
+    case 'jostle_sprint':
     case 'dummy_leave':
       return 'determined';
     // v12.44 team play: the cheeky touches finish on a grin, the finishes are a shout at the strike
@@ -3271,26 +3272,26 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     armL: { sh: [28, 34, 38, 30, 24, 30][k], el: 54, ab: 34 },
   }));
 
-  // 8f jockey: low wide stance, arms spread for balance, big lateral side steps
-  // v12.38.1: wider shuffle (leg abduction up to 48deg, arms out to 84deg) with a springy +1 hop on
-  // each cross-over so the defender visibly bounces on the balls of the feet
+  // 8f jockey: v12.54 a side-on, staggered stance - front foot toward the man, back foot behind,
+  // hips low, arms tucked and bent for balance; short springy shuffles on the balls of the feet
+  // (the v12.38 wide crab splay - legs abducted to 48deg, arms out to 84deg - is gone)
   const jockey: SdPose[] = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
     const s = Math.sin((k / 8) * Math.PI * 2);
     const c = Math.cos((k / 8) * Math.PI * 2);
     return {
-      yaw: 42,
+      yaw: 38,
       headYaw: 46,
       headTilt: 6,
-      pitch: 16,
-      dx: s * 2.4,
-      bob: [-1.4, 0, 1.5, 0, -1.4, 0, 1.5, 0][k],
-      torsoYaw: s * 10,
+      pitch: 18,
+      dx: s * 1.6,
+      bob: [-1.2, 0, 1.5, 0, -1.2, 0, 1.5, 0][k],
+      torsoYaw: s * 6,
       faceMood: 'determined' as const,
       hairLag: { x: s > 0 ? -1 : 1, y: k % 4 === 2 ? -1 : 0 },
-      legR: { hip: 22 + s * 10, knee: 60 + c * 12, ab: 30 + s * 18 },
-      legL: { hip: 26 - s * 10, knee: 62 - c * 12, ab: 30 - s * 18 },
-      armR: { sh: 28 + c * 10, el: 40, ab: 80 + s * 4 },
-      armL: { sh: 32 - c * 10, el: 38, ab: 78 - s * 4 },
+      legR: { hip: 16 + s * 8, knee: 52 + c * 10, ab: 20 + s * 2 },
+      legL: { hip: -14 - s * 8, knee: 56 - c * 10, ab: 20 - s * 2 },
+      armR: { sh: 18 + c * 8, el: 72, ab: 44 + s * 4 },
+      armL: { sh: 26 - c * 8, el: 70, ab: 40 - s * 4 },
     };
   });
 
@@ -4234,6 +4235,25 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     bob: [2.4, -1.0, 0.2, 1.4],
     torsoGain: 0.38,
   });
+  // v12.54 jostle sprint: flat out beside the other man - the spine leans into him (roll), the near
+  // arm is held out bent as a fend / a shoulder braced for the bump, the far arm keeps pumping
+  const jostleSprint = gaitFrames(CHASE_SPRINT_KEYS, 8, {
+    yaw: 30,
+    headYaw: 40,
+    pitch: 14,
+    armGain: 0.9,
+    armOffset: 10,
+    elbow: 74,
+    armAb: 24,
+    faceMood: 'determined',
+    headTilt: () => 3,
+    bob: [2.0, -0.8, 0.2, 1.2],
+    torsoGain: 0.32,
+  }).map((f, k) => ({
+    ...f,
+    roll: k % 4 === 3 ? 16 : 12 + (k % 4) * 1.2,
+    armR: { sh: 34 + (k % 2) * 4, el: 58, ab: 54 + (k % 4) * 2 },
+  }));
 
   // ==========================================================================
   // v12.44 team-play one-shots (6f)
@@ -5009,6 +5029,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     long_throw_in: longThrowIn,
     wall_jump_block: wallJumpBlock,
     set_piece_signal_double: setPieceSignalDouble,
+    jostle_sprint: jostleSprint,
   };
   // v12.45 the hand-made 6f strips of the core actions gain spline in-betweens (8-10f)
   const loops: readonly PitchSpriteAction[] = ['idle', 'shield_scan', 'gk_ready'];

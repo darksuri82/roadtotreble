@@ -674,8 +674,8 @@ describe('v12.44.0 physics, Law 11 and determinism', () => {
 
 describe('v12.44.0 64x64 team-play and sprint sprites', () => {
   it('9. 39 actions / 276 frames: the 6 team-play one-shots and 3 sprint variants are 1-connected, no repeated frame', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(88); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove)
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(89); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(700); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f)
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     const idle = computePixelGridBounds(bakeRef('idle', 0));

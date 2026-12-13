@@ -44,6 +44,7 @@ import {
   rollTimeToDistance,
   stepRollingBall,
   isBallWhollyOverLine,
+  isInsidePenaltyBox,
   meterSpeed,
   rollStopDistance,
   rollStopTime,
@@ -233,7 +234,7 @@ function isDribbleTouchPoseFree(owner: PlayerAgentState): boolean {
   const a = owner.spriteAction;
   return (
     a === 'dribble_run' || a === 'dribble_sprint' || a === 'knock_on_sprint' || a === 'chase_sprint' ||
-    a === 'jog' || a === 'sprint' || a === 'idle' || a === 'shield_scan' || a === 'receive_trap' ||
+    a === 'jostle_sprint' || a === 'jog' || a === 'sprint' || a === 'idle' || a === 'shield_scan' || a === 'receive_trap' ||
     a === 'dribble_slow_stalk' || a === 'walk_scan' || a === 'tempo_stride' || a === 'stop_and_go_burst' ||
     a === 'decel_plant_cut' || a === 'backpedal_track'
   );
@@ -3511,8 +3512,9 @@ export function recordBallTouch(ball: BallState, isHome: boolean, slotIndex: num
  * Slowest / fastest pace (m/s) a ground pass may still carry when it reaches its target
  * (v12.50 metres: a soft lay-off ~6.5, a driven ball ~19; it then rolls on if nobody takes it).
  */
-export const PASS_END_SPEED_MIN = 6.5;
-export const PASS_END_SPEED_MAX = 19;
+// v12.54 a firmer pass: arrival pace 9.0-23.5 m/s (was 6.5-19)
+export const PASS_END_SPEED_MIN = 9.0;
+export const PASS_END_SPEED_MAX = 23.5;
 /**
  * v12.50 pace scale per flight type: the old normalized pass paces (0.36 = 38 m/s along the length)
  * become real ones - a ground pass about twice a sprint, a cross / switch a little quicker
@@ -3521,15 +3523,33 @@ export const PASS_END_SPEED_MAX = 19;
 export const PASS_PACE_SCALE: Record<BallFlightType, number> = {
   carry: 1,
   // v12.52 every pass about 12% quicker (shots keep their own strike times)
-  ground_pass: 0.56,
-  through_ball: 0.56,
-  long_switch: 0.65,
-  cross: 0.69,
+  // v12.54 a quicker broadcast tempo: ground 0.56 -> 0.70, through 0.56 -> 0.73, switch 0.65 -> 0.77,
+  // cross 0.69 -> 0.81, loose 0.62 -> 0.72
+  ground_pass: 0.7,
+  through_ball: 0.73,
+  long_switch: 0.77,
+  cross: 0.81,
   shot: 1,
-  loose: 0.62,
+  loose: 0.72,
 };
 /** v12.52 the fastest average ground pace of a lofted kick (a driven clearance / long ball, m/s). */
-export const LOFTED_MAX_PACE_MS = 32.5;
+export const LOFTED_MAX_PACE_MS = 36.5;
+/**
+ * v12.54 zip: a PAS 85+ passer's ground pass / through ball arrives 8 % (PAS 85) to 12 % (PAS 97)
+ * quicker - the snap of an elite passer - unless it was weighted for a runner (`minDuration`).
+ */
+export const ZIP_PASS_MIN_PAS = 85;
+export const ZIP_PASS_MIN_GAIN = 0.08;
+export const ZIP_PASS_MAX_GAIN = 0.12;
+export const ZIP_PASS_FULL_PAS = 97;
+
+/** v12.54 how much quicker (1 = none) this passer's ground pass / through ball travels. */
+export function resolvePassZipGain(pas: number, flightType: BallFlightType): number {
+  if (flightType !== 'ground_pass' && flightType !== 'through_ball') return 1;
+  if (pas < ZIP_PASS_MIN_PAS) return 1;
+  const t = clamp((pas - ZIP_PASS_MIN_PAS) / (ZIP_PASS_FULL_PAS - ZIP_PASS_MIN_PAS), 0, 1);
+  return 1 + ZIP_PASS_MIN_GAIN + (ZIP_PASS_MAX_GAIN - ZIP_PASS_MIN_GAIN) * t;
+}
 /** v12.50 a lofted ball hangs at most this long (apex ~1.2 z), a ground pass may roll up to this. */
 export const AERIAL_PASS_MAX_SEC = 2.0;
 export const GROUND_PASS_MAX_SEC = 2.6;
@@ -4067,6 +4087,17 @@ export function launchBallFlight(params: {
     meterDist(toX - actualFromX, toY - actualFromY),
   );
   const aerial = timing.aerial;
+  // v12.54 an elite passer's ground ball has zip (not one weighted for a runner, not a rebound)
+  const zipPasser =
+    !params.physicalBounce && params.minDuration === undefined && passerIdx >= 0
+      ? (passerIsHome ? state.homeAgents : state.awayAgents)[passerIdx]
+      : undefined;
+  const zipGain = zipPasser && !aerial ? resolvePassZipGain(zipPasser.profile.attrs.pas, flightType) : 1;
+  if (zipGain > 1) {
+    timing.duration = Math.max(0.24, timing.duration / zipGain);
+    state.stats.zipPasses = (state.stats.zipPasses ?? 0) + 1;
+  }
+  ball.zipPass = zipGain > 1;
   const chordMidX = (actualFromX + toX) * 0.5;
   const chordMidY = (actualFromY + toY) * 0.5;
   let curve = 0;
@@ -5312,15 +5343,11 @@ export const LOOSE_BALL_COLLECT_MAX_Z = 0.18;
 export const LOOSE_TRAP_SPEED_MIN = 0.3;
 export const LOOSE_TRAP_SPEED_MAX = 0.62;
 
-/** v12.45 a keeper inside his own box (depth <= 0.165) takes a reachable loose ball with his hands. */
+/** v12.45 a keeper inside his own box takes a reachable loose ball with his hands. */
 export function isKeeperInOwnBox(agent: PlayerAgentState): boolean {
-  // v12.47 fix: his own box is at his own end (attack depth <= 0.165), not the far one
-  return (
-    agent.slotIndex === 0 &&
-    getAttackDepth(agent.isHome, agent.x) <= 0.165 &&
-    agent.y >= 0.16 &&
-    agent.y <= 0.84
-  );
+  // v12.47 fix: his own box is at his own end, not the far one
+  // v12.54 the shared Law 1 box (was 17.3 m deep x 46 m across: hands a step outside the lines)
+  return agent.slotIndex === 0 && isInsidePenaltyBox(getAttackDepth(agent.isHome, agent.x), agent.y);
 }
 
 /**
@@ -6567,7 +6594,15 @@ function stepContestedBallDuel(
   const aerial = duel.aerial === true;
   state.activeDuel = null;
   // v12.53 the winner only takes (or heads on) a ball his body can reach; out of a slide it stays loose
-  if (bodyGapM(winner, ball.x, ball.y) > SLIDE_REACH_M) return;
+  if (bodyGapM(winner, ball.x, ball.y) > SLIDE_REACH_M) {
+    // v12.54 a long goal kick that drops out of both men's reach after the aerial duel is still the
+    // second ball the midfield fights for
+    if (aerial && state.longKickDuel && state.longKickDuel.engaged) {
+      state.longKickDuel = null;
+      state.stats.longKickSecondBalls += 1;
+    }
+    return;
+  }
   let kx = loser.x - winner.x;
   let ky = loser.y - winner.y;
   const kn = Math.hypot(kx, ky);
@@ -6722,16 +6757,17 @@ export const BOX_TEAM_SEP_RADIUS = 0.064;
  * below are x-equivalent normalized speeds (m/s / 105): walk < 2.4 m/s, jog 2.4-5.7, run 5.7-8.1,
  * sprint above 8.1 (v12.52 every pace about 10% up).
  */
-export const LOCO_JOG_MS = 4.0;
-export const LOCO_RUN_MS = 7.0;
+// v12.54 quicker tempo: jog 4.0 -> 4.6, run 7.0 -> 8.0, brake-in radius 4.5 -> 3.1 m, cap 14.4 -> 15.8
+export const LOCO_JOG_MS = 4.6;
+export const LOCO_RUN_MS = 8.0;
 /** A spot this many seconds away at its distance is run to even without urgency. */
 export const LOCO_ARRIVE_COMFORT_SEC = 1.2;
-export const LOCO_SLOW_RADIUS_M = 4.5;
+export const LOCO_SLOW_RADIUS_M = 3.1;
 export const LOCO_ARRIVE_EPS_M = 0.25;
 /** v12.50 share of the full brake a player plans to use when he pulls up on a spot. */
 export const LOCO_ARRIVE_BRAKE_SHARE = 0.5;
 /** Nobody runs faster than this (the fastest winger flat out; a boost adds at most LOCO_BOOST_OVER_TOP_MAX). */
-export const LOCO_ABS_MAX_SPEED_MS = 14.4;
+export const LOCO_ABS_MAX_SPEED_MS = 15.8;
 /**
  * v12.52 a boost (a highlight run, a recovery sprint) lifts a man at most this far over HIS OWN top
  * speed: the quick one stays quicker in every scene (no shared ceiling that every boosted run hits).
@@ -6743,7 +6779,7 @@ export const LOCO_BOOST_OVER_TOP_MAX = 1.15;
  * asked for up to ~60 m/s; the touches still aim at the authored points, so a body that falls a step
  * behind simply runs onto its own knock-on.
  */
-export const SKILL_ACTOR_MAX_SPEED_MS = 14.8;
+export const SKILL_ACTOR_MAX_SPEED_MS = 16.2;
 /** v12.52 shoulder-duel / 50:50 exits in metres / s: the winner's drive away and the loser's stagger. */
 export const DUEL_WINNER_BURST_MS = 7.5;
 export const DUEL_LOSER_KNOCK_MS = 2.5;
@@ -6777,6 +6813,47 @@ const SPRINT_GAIT_DEMAND_SPEED_FLOOR = 5.5 / 105;
 export const SPRINT_GAIT_MIN_SPEED = 8.1 / 105;
 export const SPRINT_GAIT_DEMAND_MIN_SPEED = 6.1 / 105;
 export const JOCKEY_MAX_SPEED = 4.2 / 105;
+/** v12.54 the jockey stance: entered below 4.2 m/s, held to 4.6 m/s; any quicker and he runs. */
+export const JOCKEY_GATE_MS = 4.2;
+export const JOCKEY_HELD_MAX_MS = 4.6;
+/** v12.54 ...and only square to the man: ball in front of him, no wider than this share of the depth (+1 m). */
+export const JOCKEY_FACE_OFF_LAT_RATIO = 1.1;
+/** v12.54 a carrier running down the side (lateral) / past him toward his goal at these paces is chased, not jockeyed. */
+export const JOCKEY_RUNNER_WIDE_MS = 4.5;
+export const JOCKEY_RUNNER_PAST_MS = 4.2;
+/** v12.54 a jockeying man who has turned to run shows the chase from this pace. */
+export const JOCKEY_TURN_CHASE_MIN_MS = 5.5;
+/** v12.54 velocity matching: a tracked man moving at least this fast has his pace carried over. */
+export const PURSUIT_MATCH_MIN_MS = 4.5;
+export const PURSUIT_MATCH_SHARE = 0.96;
+/** v12.54 the jostle sprint: both men at pace, side by side (shoulders within ~2.4 m), running the same way. */
+export const JOSTLE_MIN_SPEED_MS = 5.5;
+export const JOSTLE_BALL_RANGE_M = 2.6;
+export const JOSTLE_SAME_WAY_COS = 0.72;
+
+/** v12.54 a defender running with the carrier at pace, shoulder by shoulder (not behind, not in front). */
+function isJostleAlongside(
+  agent: PlayerAgentState,
+  postSpeedM: number,
+  runnerVxM: number,
+  runnerVyM: number,
+  ballPos: SimVec2,
+  ballDistN: number,
+): boolean {
+  if (postSpeedM < JOSTLE_MIN_SPEED_MS || ballDistN > 0.05) return false;
+  const runnerM = Math.hypot(runnerVxM, runnerVyM);
+  if (runnerM < JOSTLE_MIN_SPEED_MS) return false;
+  const myVxM = agent.vx * PITCH_LENGTH_M;
+  const myVyM = agent.vy * PITCH_WIDTH_M;
+  const sameWay = (myVxM * runnerVxM + myVyM * runnerVyM) / Math.max(1e-6, postSpeedM * runnerM);
+  if (sameWay < JOSTLE_SAME_WAY_COS) return false;
+  const dxM = (ballPos.x - agent.x) * PITCH_LENGTH_M;
+  const dyM = (ballPos.y - agent.y) * PITCH_WIDTH_M;
+  if (Math.hypot(dxM, dyM) > JOSTLE_BALL_RANGE_M) return false;
+  // alongside: the gap is mostly across the run, not along it
+  const alongM = Math.abs((dxM * runnerVxM + dyM * runnerVyM) / runnerM);
+  return alongM <= 1.4;
+}
 export const CALL_FOR_BALL_MAX_SPEED = 3.2 / 105;
 export const CARRIER_MOVING_MIN_SPEED = 1.0 / 105;
 export const GK_JOG_MIN_SPEED = 2.4 / 105;
@@ -6816,6 +6893,7 @@ function isOffBallPaceGait(a: PitchSpriteAction): boolean {
     a === 'jog' ||
     a === 'sprint' ||
     a === 'chase_sprint' ||
+    a === 'jostle_sprint' ||
     a === 'jockey_defend' ||
     a === 'walk_scan' ||
     a === 'tempo_stride' ||
@@ -6834,7 +6912,9 @@ function isBackpedalTracking(agent: PlayerAgentState, postSpeed: number, postSpe
 }
 
 function isSprintFamilyGait(a: PitchSpriteAction): boolean {
-  return a === 'sprint' || a === 'chase_sprint' || a === 'knock_on_sprint' || a === 'dribble_sprint';
+  return (
+    a === 'sprint' || a === 'chase_sprint' || a === 'knock_on_sprint' || a === 'dribble_sprint' || a === 'jostle_sprint'
+  );
 }
 
 function resolveCarrierGait(
@@ -6910,6 +6990,11 @@ export function applyAgentSteering(params: {
   isDefendingTeam?: boolean;
   /** v12.38: throw-in taker / corner kicker only - he may stand on the apron outside the lines. */
   allowOutsideLines?: boolean;
+  /**
+   * v12.54 velocity (normalized) of the man he runs with - a carrier he presses, the man he marks:
+   * matched (x PURSUIT_MATCH_SHARE) on top of the arrive, so he runs alongside instead of trailing.
+   */
+  pursuitVel?: SimVec2 | null;
 }) {
   const {
     agent,
@@ -7135,6 +7220,13 @@ export function applyAgentSteering(params: {
   const toXm = (targetX - agent.x) * PITCH_LENGTH_M;
   const toYm = (targetY - agent.y) * PITCH_WIDTH_M;
   const distM = Math.hypot(toXm, toYm);
+  // v12.54 velocity matching: the man he tracks is on the move (>= 4.5 m/s) - his pace is carried
+  // over and the arrive only closes the gap, so the 3.1 m brake never parks him behind a runner
+  const pursuitVel = params.pursuitVel ?? null;
+  const pursuitVxM = pursuitVel ? pursuitVel.x * PITCH_LENGTH_M : 0;
+  const pursuitVyM = pursuitVel ? pursuitVel.y * PITCH_WIDTH_M : 0;
+  const pursuitSpeedM = Math.hypot(pursuitVxM, pursuitVyM);
+  const matchPursuit = !isCarrier && pursuitSpeedM >= PURSUIT_MATCH_MIN_MS;
 
   let desVx = 0;
   let desVy = 0;
@@ -7153,6 +7245,16 @@ export function applyAgentSteering(params: {
     if (runDown) speedMag = Math.max(speedMag, Math.min(topSpeedM, runDownMinM));
     desVx = (toXm / distM) * speedMag;
     desVy = (toYm / distM) * speedMag;
+  }
+  if (matchPursuit) {
+    // feed-forward of the runner's own velocity + the arrive's closing run, held to his legs
+    desVx += pursuitVxM * PURSUIT_MATCH_SHARE;
+    desVy += pursuitVyM * PURSUIT_MATCH_SHARE;
+    const desM = Math.hypot(desVx, desVy);
+    if (desM > topSpeedM && desM > 1e-6) {
+      desVx *= topSpeedM / desM;
+      desVy *= topSpeedM / desM;
+    }
   }
   if (agent.wrongFootedTimer > WRONG_FOOTED_BRAKE_AT) {
     // Biting on the fake: drift 1-2 steps the wrong way
@@ -7277,6 +7379,21 @@ export function applyAgentSteering(params: {
       : agent.heading;
   const oppGoalAngle = agent.isHome ? 0 : Math.PI;
 
+  // v12.54 three defending gears: the jockey stance only slow (< 4.2 m/s, held to 4.6) and square
+  // to the man in front of him; quicker, or with the carrier running past / down the side, he turns
+  // his hips and runs (chase / jostle sprint) - the jockey flag never holds a sprinting defender
+  let jockeyActive = false;
+  if (isJockeying && jockeyBallPos !== null && agent.slotIndex !== 0) {
+    const gateMs = agent.spriteAction === 'jockey_defend' ? JOCKEY_HELD_MAX_MS : JOCKEY_GATE_MS;
+    const awayFromGoal = agent.isHome ? 1 : -1;
+    const alongM = (jockeyBallPos.x - agent.x) * PITCH_LENGTH_M * awayFromGoal;
+    const latM = Math.abs(jockeyBallPos.y - agent.y) * PITCH_WIDTH_M;
+    const runnerGoingBy =
+      pursuitVel !== null &&
+      (Math.abs(pursuitVyM) >= JOCKEY_RUNNER_WIDE_MS || -pursuitVxM * awayFromGoal >= JOCKEY_RUNNER_PAST_MS);
+    jockeyActive = postSpeedM < gateMs && alongM > 0 && latM <= alongM * JOCKEY_FACE_OFF_LAT_RATIO + 1.0 && !runnerGoingBy;
+  }
+
   let shouldJockeyBall = false;
   if (agent.slotIndex === 0) {
     shouldJockeyBall = true;
@@ -7307,7 +7424,7 @@ export function applyAgentSteering(params: {
         (!isCarrier && postSpeed <= LOCO_STILL_PACE));
 
     const desiredFacing =
-      (isJockeying || shouldJockeyBall) && jockeyBallPos !== null
+      (jockeyActive || shouldJockeyBall) && jockeyBallPos !== null
         ? ballAngle
         : postSpeed > PITCH_GAIT_IDLE_SETTLE_SPEED
           ? agent.heading
@@ -7316,7 +7433,7 @@ export function applyAgentSteering(params: {
     let faceDiff = desiredFacing - agent.facingAngle;
     while (faceDiff > Math.PI) faceDiff -= Math.PI * 2;
     while (faceDiff < -Math.PI) faceDiff += Math.PI * 2;
-    const faceTurnRate = isJockeying || shouldJockeyBall ? dt * 16.0 : dt * 12.0;
+    const faceTurnRate = jockeyActive || shouldJockeyBall ? dt * 16.0 : dt * 12.0;
     agent.facingAngle += clamp(faceDiff, -faceTurnRate, faceTurnRate);
 
     const cosFace = Math.cos(agent.facingAngle);
@@ -7370,7 +7487,7 @@ export function applyAgentSteering(params: {
           ? resolveCarrierGait(agent, postSpeed, postSpeedN, sprintDemand, jockeyBallPos)
           : 'shield_scan';
     } else if (
-      isJockeying ||
+      jockeyActive ||
       (isDefendingAction &&
         !isCarrier &&
         shouldJockeyBall &&
@@ -7381,8 +7498,21 @@ export function applyAgentSteering(params: {
       nextAction = 'jockey_defend';
     } else if (agent.callForBallTimer > 0 && postSpeed < CALL_FOR_BALL_MAX_SPEED) {
       nextAction = 'call_for_ball';
-    } else if (isDefendingTeam && isChaseSprinting(agent, postSpeed, postSpeedN, sprintDemand, jockeyBallPos)) {
+    } else if (
+      isDefendingAction &&
+      matchPursuit &&
+      jockeyBallPos !== null &&
+      isJostleAlongside(agent, postSpeedM, pursuitVxM, pursuitVyM, jockeyBallPos, ballDist)
+    ) {
+      // v12.54 running with the carrier, shoulder to shoulder at pace: the jostle sprint
+      nextAction = 'jostle_sprint';
+    } else if (
+      isDefendingTeam &&
+      (isChaseSprinting(agent, postSpeed, postSpeedN, sprintDemand, jockeyBallPos) ||
+        (isJockeying && !jockeyActive && postSpeedM >= JOCKEY_TURN_CHASE_MIN_MS))
+    ) {
       // v12.44: a presser closing the carrier / a beaten man running back gets the hunting sprint
+      // v12.54 ...and so does a jockeying man who has had to turn and run with him
       nextAction = 'chase_sprint';
     } else if (
       isBackpedalTracking(agent, postSpeed, postSpeedN, (isDefendingAction && jockeyBallPos !== null) || !isCarrier)

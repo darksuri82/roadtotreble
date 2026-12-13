@@ -3,6 +3,7 @@
 // angle tracking while the Director plays a highlight (never touching a confirmed outcome).
 // ============================================================================
 
+import { isInsidePenaltyBox, PENALTY_BOX_DEPTH, PENALTY_BOX_HALF_WIDTH } from './pitchBallRoll';
 import { isBallOutOfPlay, isLongBallTargetMan, STRONG_TARGET_MAN_AER } from './pitchRestartEngine';
 import {
   applyAgentSteering,
@@ -80,9 +81,9 @@ export const GK_PUNCH_CONTEST_DIST = 0.042;
 export const GK_PUNCH_MIN_Z = 0.18;
 /** 1v1: he spreads himself (star block) once the carrier is this close. */
 export const GK_SPREAD_CARRIER_DIST = 0.06;
-/** Inside his own penalty area (16.5m x 40.3m on 105 x 68). */
-const OWN_BOX_DEPTH = 16.5 / 105;
-const OWN_BOX_HALF_WIDTH = 20.16 / 68;
+/** Inside his own penalty area (16.5m x 40.3m on 105 x 68) - v12.54 the shared Law 1 box. */
+const OWN_BOX_DEPTH = PENALTY_BOX_DEPTH;
+const OWN_BOX_HALF_WIDTH = PENALTY_BOX_HALF_WIDTH;
 
 export interface GoalkeeperStepContext {
   state: PitchSimState;
@@ -203,7 +204,7 @@ function keeperPunchClear(ctx: GoalkeeperStepContext, gk: PlayerAgentState): voi
 }
 
 function isInOwnBox(isHome: boolean, x: number, y: number): boolean {
-  return getAttackDepth(isHome, x) <= OWN_BOX_DEPTH && Math.abs(y - 0.5) <= OWN_BOX_HALF_WIDTH;
+  return isInsidePenaltyBox(getAttackDepth(isHome, x), y);
 }
 
 /** v12.45 a keeper's hands on a ball in his box: the scoop below the knee, the catch above it. */

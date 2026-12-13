@@ -4619,6 +4619,8 @@ export function updateTeamAgentsTactical(params: {
           dt: effDt,
           isJockeying: true,
           isDefendingTeam: true,
+          // v12.54 he runs with his man (velocity matched), never parked behind him by the arrive brake
+          pursuitVel: { x: markedTarget.vx, y: markedTarget.vy },
         });
         continue;
       }
@@ -4710,6 +4712,8 @@ export function updateTeamAgentsTactical(params: {
         isJockeying: !isTackling,
         isTackling,
         isDefendingTeam: true,
+        // v12.54 the presser runs with a moving carrier (his pace carried over, the arrive only closes in)
+        pursuitVel: oppCarrier ? { x: oppCarrier.vx, y: oppCarrier.vy } : null,
       });
       continue;
     }
@@ -4746,6 +4750,8 @@ export function updateTeamAgentsTactical(params: {
         dt: effDt,
         isJockeying: true,
         isDefendingTeam: true,
+        // v12.54 the cover spot travels with the presser: so does he
+        pursuitVel: { x: primary.vx, y: primary.vy },
       });
       continue;
     }
@@ -4795,6 +4801,8 @@ export function updateTeamAgentsTactical(params: {
     let intent: OffBallIntentId = 'hold_shape';
     // v12.46 the pressing system asks some men to jockey (marks, compass, chain cover, delay)
     let jockeyNow = false;
+    /** v12.54 the man a pressing-system role runs with (velocity matched). */
+    let pursuitNow: SimVec2 | null = null;
     // v12.46 a press-escape / long-ball job comes short on purpose (the ball-zone spacing leaves it)
 
     if (i === 0) {
@@ -5244,6 +5252,7 @@ export function updateTeamAgentsTactical(params: {
         targetY = pr.y;
         sprintDemand = pr.sprintDemand;
         jockeyNow = pr.jockey;
+        pursuitNow = pr.followVel ?? null;
         if (intent === 'hold_shape' && pr.jockey) intent = 'cover_shadow';
       }
       // v12.46 the Stones centre-back who stepped into midfield sprints back on the turnover
@@ -5512,6 +5521,7 @@ export function updateTeamAgentsTactical(params: {
       isJockeying: jockeyNow || undefined,
       isDefendingTeam: !hasBall,
       speedBoost: paceMult,
+      pursuitVel: pursuitNow,
     });
   }
 }

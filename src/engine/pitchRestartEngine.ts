@@ -1,5 +1,6 @@
 import {
   isBallWhollyOverLine,
+  isInsidePenaltyBox,
   meterDist,
   meterSpeed,
   PITCH_LINE_OUT_X_MAX,
@@ -856,8 +857,8 @@ export function resolveDuelFoulChance(params: {
  * Home defends x = 0, away defends x = 1.
  */
 export function isInsideOwnPenaltyArea(defenderIsHome: boolean, x: number, y: number): boolean {
-  const defDepth = defenderIsHome ? x : 1 - x;
-  return defDepth <= 0.16 && Math.abs(y - 0.5) <= 0.26;
+  // v12.54 the one Law 1 box (was 16.8 m deep x 35.4 m across, narrower than the white lines)
+  return isInsidePenaltyBox(defenderIsHome ? x : 1 - x, y);
 }
 
 /** Dead ball where it lies (e.g. a shot dragged wide past the byline): no roll, no bounce. */

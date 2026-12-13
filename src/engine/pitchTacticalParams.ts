@@ -67,6 +67,17 @@ export function getStaminaKinematicFactor(staminaPct: number): number {
  * Karun Singh-style 12x8 Expected Threat (xT) spatial grid (rows = width 0..7, cols = attacking depth 0..11).
  * Measures probability of scoring within the next few actions from each pitch zone.
  */
+/**
+ * v12.54 top sprint (m/s, sim seconds) = base + pacNorm x pac term: field 10.3 + 4.15 (v12.53 9.4 + 3.75),
+ * keeper 8.8 + 2.1 (8.3 + 2.0); every push (acceleration) x 1.12. The faster tempo is the 2D picture
+ * only - the result engine never reads these.
+ */
+export const FIELD_TOP_SPRINT_BASE_MS = 10.3;
+export const FIELD_TOP_SPRINT_PAC_MS = 4.15;
+export const GK_TOP_SPRINT_BASE_MS = 8.8;
+export const GK_TOP_SPRINT_PAC_MS = 2.1;
+export const PLAYER_ACCEL_TEMPO_MULT = 1.12;
+
 export const XT_GRID_12X8: readonly (readonly number[])[] = [
   [0.0063, 0.0078, 0.0094, 0.0112, 0.0138, 0.0169, 0.0208, 0.0257, 0.0321, 0.0406, 0.0528, 0.0645],
   [0.0074, 0.0090, 0.0108, 0.0128, 0.0156, 0.0191, 0.0236, 0.0298, 0.0384, 0.0524, 0.0752, 0.0985],
@@ -832,15 +843,19 @@ export function buildTeamAgentProfiles(
     const pacNorm =
       slotIndex === 0 ? clamp((pac - 40) / 45, 0, 1) : clamp((pac - 55) / 42, 0, 1);
     const driNorm = clamp((attrs.dri - 55) / 44, 0, 1);
+    // v12.54 a quicker broadcast tempo: pac 70 ~11.8, pac 90 ~13.8 m/s (keeper 8.8-10.9), push +12 %
     const topSprintMs =
       slotIndex === 0
-        ? 8.3 + pacNorm * 2.0
-        : 9.4 + pacNorm * 3.75 + (ps.has('line_breaker') ? 0.7 : 0) + (ps.has('classic_winger') ? 0.5 : 0);
+        ? GK_TOP_SPRINT_BASE_MS + pacNorm * GK_TOP_SPRINT_PAC_MS
+        : FIELD_TOP_SPRINT_BASE_MS +
+          pacNorm * FIELD_TOP_SPRINT_PAC_MS +
+          (ps.has('line_breaker') ? 0.7 : 0) +
+          (ps.has('classic_winger') ? 0.5 : 0);
     const baseMaxSpeed = topSprintMs / (1.1 * 105);
     const accelMs =
-      slotIndex === 0
+      (slotIndex === 0
         ? 7.6 + pacNorm * 2.2
-        : 8.4 + pacNorm * 3.6 + driNorm * 1.2;
+        : 8.4 + pacNorm * 3.6 + driNorm * 1.2) * PLAYER_ACCEL_TEMPO_MULT;
     const baseMaxAccel = accelMs / 105;
     const baseTurnRate = 4.6 + driNorm * 4.4; // rad/s
 

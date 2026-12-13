@@ -1,4 +1,4 @@
-import { meterDist, PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
+import { isInsidePenaltyBoxForPenalty, meterDist, PENALTY_BOX_DEPTH, PENALTY_BOX_HALF_WIDTH, PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
 import { resolveAttrPac } from './attributeEngine';
 import type {
   AttackRouteId,
@@ -8,6 +8,7 @@ import type {
   ShotAngleType,
 } from '../types/league';
 import type {
+  ActivePhysicalDuelState,
   BallFlightType,
   DirectorCueState,
   DirectorScrambleMode,
@@ -264,6 +265,12 @@ export const CARD_FOUL_CUT_MAX_SEC = 1.5;
 export const EARN_FOUL_CONTACT_RADIUS = 0.022;
 /** v12.48 after the advantage beat the challenge is forced in; the plain whistle only after this too. */
 export const EARN_FOUL_FORCE_SEC = 1.6;
+/** v12.54 a penalty's referee waits up to this much longer for the man to get into the box. */
+export const EARN_PK_BOX_WAIT_MAX_SEC = 6.0;
+/** v12.54 outside the box the penalty defender runs with him: goal-side, a half-step inside, led on his pace. */
+export const EARN_PK_SHADOW_GOAL_SIDE = 0.026;
+export const EARN_PK_SHADOW_INSIDE = 0.014;
+export const EARN_PK_SHADOW_LEAD_SEC = 0.2;
 export const MAX_FRAME_DELTA = 0.05;
 /** A-Option: 1.20 sim seconds per match minute -> 1x ~2m05s (90m), 2x ~1m02s, 4x ~31s */
 export const SIM_SECONDS_PER_MATCH_MINUTE = 1.2;
@@ -361,6 +368,12 @@ export const DIRECTOR_WALL_FORM_OFFSET = 0.012;
 export const DIRECTOR_CORNER_TRAIN_SPLIT_SEC = 0.6;
 /** v12.37 approach: after this long past its duration the nearest attacker is designated and the cue goes on. */
 export const MAX_APPROACH_OVERTIME_SEC = 1.6;
+/**
+ * v12.54 the quicker pass pace sends a loose ball further: a recoverer already this close (m, body gap)
+ * to a loose ball he is running down gets this much longer before the approach failsafe rules on it.
+ */
+export const DIRECTOR_RECOVER_LOOSE_GRACE_GAP_M = 8;
+export const DIRECTOR_RECOVER_LOOSE_GRACE_SEC = 1.4;
 /** v12.50 a penalty earned as a handball: the ball must be at the defender (m-equivalent ~2 m), ~1 in 5. */
 export const EARN_HANDBALL_REACH = 0.02;
 export const EARN_PENALTY_HANDBALL_SHARE = 0.22;
@@ -2697,7 +2710,8 @@ function activateDirectorCue(
     pattern === 'corner_kick'
       ? Math.max(0, CORNER_EARN_MIN_ACTOR_DEPTH + 0.03 - earnActorDepth)
       : pattern === 'penalty_kick'
-        ? Math.max(0, 0.84 - earnActorDepth) + Math.max(0, Math.abs(earnActorRef.y - 0.5) - 0.28)
+        ? Math.max(0, 1 - PENALTY_BOX_DEPTH + 0.02 - earnActorDepth) +
+          Math.max(0, Math.abs(earnActorRef.y - 0.5) - (PENALTY_BOX_HALF_WIDTH - 0.03))
         : Math.max(0, Math.hypot(earnActorRef.x - earnZone.x, earnActorRef.y - earnZone.y) - 0.07);
   const earnRunSpeed = Math.max(0.08, earnActorRef.profile.baseMaxSpeed) * 1.22 * 0.85;
   const earnBallIn = carrierFitsEarn ? 0 : 0.45;
@@ -2803,9 +2817,12 @@ function resolveEarnZoneFor(
     : { x: atkX(isH, 0.745), y: fl < 0 ? 0.36 : 0.64 };
 }
 
-/** v12.33: a penalty is only given for a foul on an attacker inside the box. */
+/**
+ * v12.33: a penalty is only given for a foul on an attacker inside the box.
+ * v12.54 the shared Law 1 box with a clear step inside its lines (was its own 0.85 / 0.26 box).
+ */
 export function isInsidePenaltyBoxForFoul(attackDepth: number, y: number): boolean {
-  return attackDepth >= 0.85 && Math.abs(y - 0.5) <= 0.26;
+  return isInsidePenaltyBoxForPenalty(attackDepth, y);
 }
 
 /** v12.33: the direct free kick is taken where the foul really was (clamped to a shooting band). */
@@ -3171,7 +3188,15 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     return;
   }
   const actorHasBall = ball.ownerTeamIsHome === isH && ball.ownerIdx === actor.slotIndex;
-  const reached = actorHasBall && isEarnZoneReached(dirCue, actor, zone);
+  // v12.54 a penalty is given only with the man AND the ball clearly inside the box: until then the
+  // defender runs with him (no contact, no whistle) and the referee waits
+  const isPk = dirCue.pattern === 'penalty_kick';
+  const pkSpotOk =
+    isPk &&
+    isInsidePenaltyBoxForFoul(getAttackDepth(isH, actor.x), actor.y) &&
+    isInsidePenaltyBoxForFoul(getAttackDepth(isH, ball.x), ball.y);
+  if (pkSpotOk && dirCue.earnPkBoxAt === undefined) dirCue.earnPkBoxAt = dirCue.stageTimer;
+  const reached = actorHasBall && (isPk ? pkSpotOk : isEarnZoneReached(dirCue, actor, zone));
   if (actorHasBall) {
     state.possessionIsHome = isH;
     // v12.38: at the byline end he checks his stride to pick out the cross / shot (the defender gets
@@ -3280,11 +3305,7 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
 
   // Defender jockeys in front of the actor, then commits into the ball once he is in the zone
   // (late commit only where the offence is still credible for this set piece)
-  const actorDepth = getAttackDepth(isH, actor.x);
-  const credibleSpot =
-    dirCue.pattern === 'penalty_kick'
-      ? isInsidePenaltyBoxForFoul(actorDepth, actor.y)
-      : Math.hypot(actor.x - zone.x, actor.y - zone.y) <= 0.09;
+  const credibleSpot = isPk ? pkSpotOk : Math.hypot(actor.x - zone.x, actor.y - zone.y) <= 0.09;
   const commit =
     reached || (actorHasBall && credibleSpot && dirCue.stageTimer >= earnDur - 0.55);
   if (commit && Math.hypot(fouler.x - ball.x, fouler.y - ball.y) > 0.07) {
@@ -3299,20 +3320,31 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
       fouler = near;
     }
   }
+  // v12.54 outside the box a penalty defender shadows him goal-side and a half-step to the inside,
+  // running with him at his pace (the run into the box is not stopped by a phantom tackle)
+  const pkShadow = isPk && !pkSpotOk;
+  const shadowLead = pkShadow ? EARN_PK_SHADOW_LEAD_SEC : 0;
+  const shadowX = clamp(actor.x + actor.vx * shadowLead + dir * EARN_PK_SHADOW_GOAL_SIDE, 0.04, 0.96);
+  const shadowY = clamp(
+    actor.y + actor.vy * shadowLead + Math.sign(0.5 - actor.y) * EARN_PK_SHADOW_INSIDE,
+    0.04,
+    0.96,
+  );
   applyAgentSteering({
     agent: fouler,
-    targetX: commit ? ball.x : clamp(actor.x + dir * 0.055, 0.04, 0.96),
-    targetY: commit ? ball.y : actor.y,
+    targetX: commit ? ball.x : pkShadow ? shadowX : clamp(actor.x + dir * 0.055, 0.04, 0.96),
+    targetY: commit ? ball.y : pkShadow ? shadowY : actor.y,
     sprintDemand: 1.0,
     teammates: defAgents,
     jockeyBallPos: { x: ball.x, y: ball.y },
     doctrine: defDoctrine,
     dt,
     skipSeparation: true,
-    noArriveSlowdown: commit,
+    noArriveSlowdown: commit || pkShadow,
     speedBoost: commit ? 1.3 : 1.12,
     isDefendingTeam: true,
     isTackling: commit,
+    pursuitVel: pkShadow ? { x: actor.vx, y: actor.vy } : null,
   });
   if (commit && Math.hypot(fouler.x - ball.x, fouler.y - ball.y) <= 0.1) {
     // Bounded lunge: the tackle has to physically arrive at the ball
@@ -3320,13 +3352,15 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
   }
 
   // v12.48 after the advantage beat the defender goes through the man (no whistle for thin air)
-  const forceChallenge = dirCue.stageTimer >= earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC;
+  // v12.54 ...a penalty defender only once the man and the ball are inside the box
+  const forceDue = dirCue.stageTimer >= earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC;
+  const forceChallenge = forceDue && (!isPk || pkSpotOk);
   if (forceChallenge) {
     applyContactLunge(fouler, actor.x, actor.y, BLOCK_LUNGE_SPEED, dt);
   }
   // the challenge has to reach the man himself (a toe on a ball he knocked two strides ahead is no foul)
   const contact = Math.hypot(fouler.x - actor.x, fouler.y - actor.y) <= EARN_FOUL_CONTACT_RADIUS;
-  if ((commit && actorHasBall && contact) || (forceChallenge && contact)) {
+  if (((commit && actorHasBall && contact) || (forceChallenge && contact)) && (!isPk || pkSpotOk)) {
     // Foul: dead ball where it happened (penalty in the box / free kick on the mark)
     if (dirCue.pattern === 'direct_free_kick') {
       const fkSpot = resolveDirectFreeKickSpot(isH, actor.x, actor.y);
@@ -3355,8 +3389,23 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     return;
   }
 
-  if (dirCue.stageTimer >= earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC + EARN_FOUL_FORCE_SEC) {
+  const plainWhistleAt = earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC + EARN_FOUL_FORCE_SEC;
+  if (isPk && forceDue && !pkSpotOk && dirCue.earnPkBoxAt === undefined && !dirCue.earnPkWaitCounted) {
+    dirCue.earnPkWaitCounted = true;
+    state.stats.pkEarnBoxWaits = (state.stats.pkEarnBoxWaits ?? 0) + 1;
+  }
+  // v12.54 a penalty waits for the box: the forced challenge gets its full beat from the moment the
+  // man and the ball are inside it, and a run that never gets there is whistled late (no foul shown)
+  const whistleAt = isPk
+    ? dirCue.earnPkBoxAt !== undefined
+      ? Math.max(plainWhistleAt, dirCue.earnPkBoxAt + EARN_FOUL_FORCE_SEC)
+      : plainWhistleAt + EARN_PK_BOX_WAIT_MAX_SEC
+    : plainWhistleAt;
+  if (dirCue.stageTimer >= whistleAt) {
     // Referee had already blown for an earlier offence (rare: the challenge never got there)
+    if (isPk && dirCue.earnPkBoxAt === undefined) {
+      state.stats.pkEarnNoBoxFallbacks = (state.stats.pkEarnNoBoxFallbacks ?? 0) + 1;
+    }
     beginEarnWhistle(state, dirCue, false);
   }
 }
@@ -4923,9 +4972,18 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         state.ball.ownerIdx === null &&
         state.ball.flightProgress >= 1 &&
         state.ball.z < 0.1;
+      const recoverChaser =
+        recoverChasingLoose && dirCue.approachRecoverIdx !== undefined
+          ? atkAgents[dirCue.approachRecoverIdx]
+          : undefined;
+      // once granted it holds for the feed he then plays on (the pass is let arrive in the same window)
+      if (recoverChaser && bodyGapM(recoverChaser, state.ball.x, state.ball.y) <= DIRECTOR_RECOVER_LOOSE_GRACE_GAP_M) {
+        dirCue.approachLooseGrace = true;
+      }
+      const recoverGrace = dirCue.approachLooseGrace ? DIRECTOR_RECOVER_LOOSE_GRACE_SEC : 0;
       const feedArriving =
         (ballComingToUs || teamMateOnIt || recoverChasingLoose) &&
-        dirCue.stageTimer < 3.2 + MAX_APPROACH_OVERTIME_SEC + GROUND_PASS_MAX_SEC;
+        dirCue.stageTimer < 3.2 + MAX_APPROACH_OVERTIME_SEC + GROUND_PASS_MAX_SEC + recoverGrace;
       if (dirCue.stageDuration < 3.2) {
         dirCue.stageDuration = Math.min(3.2, dirCue.stageDuration + 0.5);
       } else if (dirCue.stageTimer >= 3.2 + MAX_APPROACH_OVERTIME_SEC && !feedArriving) {
@@ -7041,6 +7099,48 @@ function triggerDirectorShot(
   state.localPaceMult = isPointBlank ? 0.94 : 0.90;
 }
 
+/** v12.54 a duel at a run: at least this carrier pace (m/s) and the two run on side by side. */
+export const DUEL_JOSTLE_MIN_MS = 5.5;
+/** v12.54 ...the carrier keeping this share of his entry velocity (weaker 0.78 -> stronger 0.90). */
+export const DUEL_JOSTLE_KEEP_MIN = 0.78;
+export const DUEL_JOSTLE_KEEP_MAX = 0.9;
+/** v12.54 PHY difference (carrier - defender) across which the kept share goes min -> max. */
+export const DUEL_JOSTLE_PHY_SPAN = 30;
+/** v12.54 the defender's shoulder sits this far across the run from the carrier's (m). */
+export const DUEL_JOSTLE_SIDE_M = 0.85;
+
+/** v12.54 the jostle: the carrier runs on at his kept pace, the defender holds his shoulder beside him. */
+function stepJostleDuelBodies(
+  duel: ActivePhysicalDuelState,
+  carrier: PlayerAgentState,
+  defender: PlayerAgentState,
+  dt: number,
+): void {
+  const keep = duel.jostleKeep ?? DUEL_JOSTLE_KEEP_MIN;
+  const vx = (duel.jostleVx ?? 0) * keep;
+  const vy = (duel.jostleVy ?? 0) * keep;
+  carrier.vx = vx;
+  carrier.vy = vy;
+  carrier.x = clamp(carrier.x + vx * dt, 0.04, 0.96);
+  carrier.y = clamp(carrier.y + vy * dt, 0.05, 0.95);
+  // the shoulder spot: beside him across the run, on the defender's side of it
+  const runXm = vx * PITCH_LENGTH_M;
+  const runYm = vy * PITCH_WIDTH_M;
+  const runM = Math.max(1e-6, Math.hypot(runXm, runYm));
+  const nxm = -runYm / runM;
+  const nym = runXm / runM;
+  const side = ((defender.x - carrier.x) * PITCH_LENGTH_M * nxm + (defender.y - carrier.y) * PITCH_WIDTH_M * nym) >= 0 ? 1 : -1;
+  const sx = carrier.x + (side * nxm * DUEL_JOSTLE_SIDE_M) / PITCH_LENGTH_M;
+  const sy = carrier.y + (side * nym * DUEL_JOSTLE_SIDE_M) / PITCH_WIDTH_M;
+  const pull = Math.min(1, dt * 10);
+  const ndx = clamp(lerp(defender.x, sx, pull), 0.04, 0.96);
+  const ndy = clamp(lerp(defender.y, sy, pull), 0.05, 0.95);
+  defender.vx = dt > 0 ? (ndx - defender.x) / dt : vx;
+  defender.vy = dt > 0 ? (ndy - defender.y) / dt : vy;
+  defender.x = ndx;
+  defender.y = ndy;
+}
+
 function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
   const duel = state.activeDuel;
   if (!duel) return;
@@ -7074,27 +7174,42 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
   defender.prevX = defender.x;
   defender.prevY = defender.y;
 
-  // Shoulder-to-shoulder contest progression
-  carrier.x = clamp(carrier.x + atkDir * dt * 0.045, 0.04, 0.96);
-  defender.x = clamp(
-    lerp(defender.x, carrier.x + atkDir * 0.018, Math.min(1, dt * 10)),
-    0.04,
-    0.96,
-  );
-  defender.y = clamp(
-    lerp(
-      defender.y,
-      carrier.y + (defender.y >= carrier.y ? 0.014 : -0.014),
-      Math.min(1, dt * 10),
-    ),
-    0.05,
-    0.95,
-  );
+  if (duel.jostle) {
+    stepJostleDuelBodies(duel, carrier, defender, dt);
+  } else {
+    // Shoulder-to-shoulder contest progression
+    carrier.x = clamp(carrier.x + atkDir * dt * 0.045, 0.04, 0.96);
+    defender.x = clamp(
+      lerp(defender.x, carrier.x + atkDir * 0.018, Math.min(1, dt * 10)),
+      0.04,
+      0.96,
+    );
+    defender.y = clamp(
+      lerp(
+        defender.y,
+        carrier.y + (defender.y >= carrier.y ? 0.014 : -0.014),
+        Math.min(1, dt * 10),
+      ),
+      0.05,
+      0.95,
+    );
+  }
 
   const dx = defender.x - carrier.x;
   const dy = defender.y - carrier.y;
   const clashDist = Math.hypot(dx, dy);
-  if (clashDist > 1e-4) {
+  if (duel.jostle) {
+    // running side by side: both look down the run, not at each other
+    const runH = Math.atan2(duel.jostleVy ?? 0, duel.jostleVx ?? atkDir);
+    carrier.heading = runH;
+    carrier.facingAngle = runH;
+    defender.heading = runH;
+    defender.facingAngle = runH;
+    if (Math.abs(Math.cos(runH)) > 0.25) {
+      carrier.facingRight = Math.cos(runH) > 0;
+      defender.facingRight = Math.cos(runH) > 0;
+    }
+  } else if (clashDist > 1e-4) {
     carrier.heading = Math.atan2(dy, dx);
     carrier.facingAngle = carrier.heading;
     defender.heading = Math.atan2(-dy, -dx);
@@ -7107,8 +7222,9 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     }
   }
 
-  setAgentPose(carrier, 'duel_clash', 0.14, 'duel_spark');
-  setAgentPose(defender, 'duel_clash', 0.14, 'duel_spark');
+  const duelPose = duel.jostle ? 'jostle_sprint' : 'duel_clash';
+  setAgentPose(carrier, duelPose, 0.14, 'duel_spark');
+  setAgentPose(defender, duelPose, 0.14, 'duel_spark');
 
   // The ball stays a real body at the carrier's feet during the clash: the carrier's touch-impulse
   // control (stepBallPhysics) keeps it — no contested position lerp between the two players.
@@ -7977,6 +8093,14 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
         const relY = closestDef.y - carrier.y;
         const relD = Math.max(1e-5, Math.hypot(relX, relY));
         const along = (relX * runX + relY * runY) / relD;
+        // v12.54 a duel at a run stays a run: the stronger man keeps more of the pace (78-90 %)
+        const carrierPaceM = Math.hypot(carrier.vx * PITCH_LENGTH_M, carrier.vy * PITCH_WIDTH_M);
+        const jostle = carrierPaceM >= DUEL_JOSTLE_MIN_MS;
+        const phyEdge = clamp(
+          (carrier.profile.attrs.phy - closestDef.profile.attrs.phy + DUEL_JOSTLE_PHY_SPAN * 0.5) / DUEL_JOSTLE_PHY_SPAN,
+          0,
+          1,
+        );
         state.activeDuel = {
           carrierIsHome,
           carrierIdx: carrier.slotIndex,
@@ -7987,11 +8111,17 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
           sparkCooldown: 0,
           fromBehind: clamp(-along * 1.25 + 0.15, 0, 1),
           carrierPace,
+          jostle,
+          jostleVx: carrier.vx,
+          jostleVy: carrier.vy,
+          jostleKeep: DUEL_JOSTLE_KEEP_MIN + (DUEL_JOSTLE_KEEP_MAX - DUEL_JOSTLE_KEEP_MIN) * phyEdge,
         };
         state.stats.physicalDuels += 1;
+        if (jostle) state.stats.jostleDuels = (state.stats.jostleDuels ?? 0) + 1;
         state.laPausaActive = false;
-        setAgentPose(carrier, 'duel_clash', duelDuration + 0.05, 'duel_spark');
-        setAgentPose(closestDef, 'duel_clash', duelDuration + 0.05, 'duel_spark');
+        const duelPose = jostle ? 'jostle_sprint' : 'duel_clash';
+        setAgentPose(carrier, duelPose, duelDuration + 0.05, 'duel_spark');
+        setAgentPose(closestDef, duelPose, duelDuration + 0.05, 'duel_spark');
         state.tacticalLabel = '1대1 경합';
         state.tacticalLabelTeamIsHome = carrierIsHome;
       }

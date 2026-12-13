@@ -181,13 +181,13 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
   it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     // v12.38.0 spec lock: 64x64 cell (was 52x52), 25 actions (was 20), 186 frames (was 146)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(88); // v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(89); // v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54: +jostle_sprint
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove)
-    expect(PITCH_SPRITE_STRIP_W).toBe(44288); // v12.48: 692 frames x 64
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(700); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54: -> 700 (jostle_sprint 8f)
+    expect(PITCH_SPRITE_STRIP_W).toBe(44800); // v12.54: 700 frames x 64
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
@@ -289,6 +289,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       long_throw_in: 8,
       wall_jump_block: 6,
       set_piece_signal_double: 6,
+      // v12.54 the side-by-side shoulder duel at pace
+      jostle_sprint: 8,
     };
 
     const seenIndices = new Set<number>();

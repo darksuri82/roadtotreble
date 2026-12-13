@@ -212,7 +212,8 @@ describe('v12.35.0 the ball is a pure physical body', () => {
     expect(v0Solved).toBeGreaterThan(12);
     expect(v0Solved).toBeLessThan(26);
     expect(PASS_END_SPEED_MIN).toBeGreaterThanOrEqual(5);
-    expect(PASS_END_SPEED_MAX).toBeLessThanOrEqual(20);
+    // v12.54 broadcast tempo: the firmest arrival rose 19 -> 23.5 m/s
+    expect(PASS_END_SPEED_MAX).toBeLessThanOrEqual(24);
 
     const sim = makeSim('v1235-ground-pass');
     clearPitch(sim);

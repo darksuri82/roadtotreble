@@ -301,6 +301,8 @@ export const PITCH_SPRITE_ACTIONS = [
   'long_throw_in',
   'wall_jump_block',
   'set_piece_signal_double',
+  // v12.54 high-speed shoulder duel: two men running side by side, leaning into each other
+  'jostle_sprint',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -309,6 +311,7 @@ export const PITCH_ANIM_TIMER_RATES = {
   knock_on_sprint: { base: 2.9, slope: 18.6 },
   dribble_sprint: { base: 2.6, slope: 16.6 },
   chase_sprint: { base: 2.8, slope: 18.2 },
+  jostle_sprint: { base: 2.7, slope: 17.6 },
   dribble_run: { base: 2.4, slope: 15.0 },
   jog: { base: 1.8, slope: 13.0 },
   jockey_defend: { base: 1.8, slope: 10.0 },
@@ -332,6 +335,7 @@ export function computeAgentAnimTimerRate(
     action === 'knock_on_sprint' ||
     action === 'dribble_sprint' ||
     action === 'chase_sprint' ||
+    action === 'jostle_sprint' ||
     action === 'walk_scan' ||
     action === 'tempo_stride' ||
     action === 'dribble_slow_stalk' ||
@@ -389,6 +393,8 @@ export const PITCH_STRIDE_LENGTHS = {
   knock_on_sprint: 0.0324,
   dribble_sprint: 0.029,
   chase_sprint: 0.0296,
+  // v12.54 the shoulder-to-shoulder run: a chase stride shortened by the lean into the other man
+  jostle_sprint: 0.029,
   // v12.45 from the same rig (hip swing of each gait against jog 84deg -> 0.0256 / sprint 122deg -> 0.0312)
   walk_scan: 0.0185,
   tempo_stride: 0.0285,
@@ -454,6 +460,7 @@ export function resolveLocomotionStrideLength(action: PitchSpriteAction): number
   if (action === 'knock_on_sprint') return PITCH_STRIDE_LENGTHS.knock_on_sprint;
   if (action === 'dribble_sprint') return PITCH_STRIDE_LENGTHS.dribble_sprint;
   if (action === 'chase_sprint') return PITCH_STRIDE_LENGTHS.chase_sprint;
+  if (action === 'jostle_sprint') return PITCH_STRIDE_LENGTHS.jostle_sprint;
   if (action === 'dribble_run') return PITCH_STRIDE_LENGTHS.dribble_run;
   if (action === 'jog') return PITCH_STRIDE_LENGTHS.jog;
   if (action === 'jockey_defend') return PITCH_STRIDE_LENGTHS.jockey_defend;
@@ -653,6 +660,14 @@ export interface ActivePhysicalDuelState {
   fromBehind?: number;
   /** v12.48 carrier pace (pitch units / s) when the duel started */
   carrierPace?: number;
+  /**
+   * v12.54 a duel entered at a run (>= 5.5 m/s): the two men run on side by side (jostle sprint) at
+   * `jostleKeep` of the carrier's entry velocity (normalized), instead of a standing shoulder clash.
+   */
+  jostle?: boolean;
+  jostleVx?: number;
+  jostleVy?: number;
+  jostleKeep?: number;
   /** v12.33 50:50 at an arriving pass: the ball is loose between the two bodies. */
   contested?: boolean;
   /** v12.33 contested ball in the air (header duel instead of a shoulder duel). */
@@ -937,6 +952,8 @@ export interface BallTrailPoint {
 }
 
 export interface BallState {
+  /** v12.54 the ball in flight was struck with an elite passer's zip (render: a faint speed trail). */
+  zipPass?: boolean;
   x: number;
   y: number;
   z: number; // 0 = ground, up to ~1.25 aerial apex
@@ -1151,6 +1168,8 @@ export interface DirectorCueState {
   /** Non-teleport approach recovery & pass-to-actor progression */
   approachPhase?: 'recover' | 'pass_to_actor' | 'carry_ready';
   approachRecoverIdx?: number;
+  /** v12.54 a recoverer closed on a long-rolling loose ball: the approach window is extended once. */
+  approachLooseGrace?: boolean;
   /** v12.35 team-mates who run to the scorer during the goal reveal. */
   celebrateMateIdxs?: number[];
   approachRecoverTimer?: number;
@@ -1167,6 +1186,10 @@ export interface DirectorCueState {
   earnOutcomeAt?: number;
   /** v12.37 how long the referee's whistle + ribbon + spot ring hold before the staging (0.65-0.80s) */
   earnWhistleDur?: number;
+  /** v12.54 penalty build: stageTimer when the actor and the ball were first both clearly inside the box */
+  earnPkBoxAt?: number;
+  /** v12.54 this penalty build was already counted as a box wait (telemetry) */
+  earnPkWaitCounted?: boolean;
   /** v12.37 execute_route failsafe: seconds spent in the current routeSubStep (key = step + phase) */
   routeStepTimer?: number;
   routeStepKey?: string;
@@ -1779,6 +1802,14 @@ export interface PitchSimState {
     /** v12.45 keeper: loose balls taken in hand at his feet, punches, 1v1 spreads. */
     gkLooseClaims?: number;
     gkPunches?: number;
+    /** v12.54 penalty builds that had to wait for the actor to get into the box (no foul outside it) */
+    pkEarnBoxWaits?: number;
+    /** v12.54 penalty builds whose actor never reached the box: whistled without a foul on the pitch */
+    pkEarnNoBoxFallbacks?: number;
+    /** v12.54 shoulder duels entered at a run (played as a side-by-side jostle sprint). */
+    jostleDuels?: number;
+    /** v12.54 ground passes / through balls struck with an elite passer's zip (PAS 85+). */
+    zipPasses?: number;
     gkSpreads?: number;
     /** v12.45 balls kept in at the line with a sliding stretch. */
     slidingSaves?: number;

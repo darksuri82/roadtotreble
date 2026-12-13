@@ -225,6 +225,7 @@ const ACTION_TIMING: Readonly<
   long_throw_in: { loop: false, baseHz: 12.0, durationSec: 0.67 },
   wall_jump_block: { loop: false, baseHz: 13.0, durationSec: 0.46 },
   set_piece_signal_double: { loop: false, baseHz: 10.0, durationSec: 0.6 },
+  jostle_sprint: { loop: true, baseHz: 15.0, durationSec: 0.53 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -1029,6 +1030,7 @@ export const PITCH_SPRITE_VIEW_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set
   'tempo_stride',
   'sprint',
   'chase_sprint',
+  'jostle_sprint',
   'backpedal_track',
   'jockey_defend',
   'call_for_ball',
@@ -2082,6 +2084,12 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
     { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
   ],
+  // v12.54 shoulder to shoulder at full pace: plant dust and a small friction spark where they meet
+  jostle_sprint: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 3, kind: 'duel_spark', count: 2, ahead: 0.002, z: 0.9, minSpeed: 7.0 },
+    { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+  ],
   // v12.44 team play: a small pulse where the heel / instep meets the ball, dust under the dummy,
   // turf spray under the stretching tap-in, impact rings on the chip and the knock-down
   backheel_pass: [
@@ -2463,6 +2471,7 @@ export function isDistanceSyncedLocomotion(action: PitchSpriteAction): boolean {
     action === 'knock_on_sprint' ||
     action === 'dribble_sprint' ||
     action === 'chase_sprint' ||
+    action === 'jostle_sprint' ||
     isV1245PaceGait(action)
   );
 }
@@ -2487,6 +2496,7 @@ const GAIT_DEFAULT_SPEED: Readonly<Partial<Record<PitchSpriteAction, number>>> =
   sprint: 0.18,
   knock_on_sprint: 0.18,
   chase_sprint: 0.18,
+  jostle_sprint: 0.17,
   dribble_sprint: 0.16,
   stop_and_go_burst: 0.17,
   dribble_run: 0.14,
@@ -2590,6 +2600,7 @@ export function resolveAgentSpriteFrame(
     action === 'knock_on_sprint' ||
     action === 'dribble_sprint' ||
     action === 'chase_sprint' ||
+    action === 'jostle_sprint' ||
     action === 'stop_and_go_burst' ||
     action === 'tempo_stride'
       ? 0.78 + Math.min(0.62, moveSpeed * 3.0)

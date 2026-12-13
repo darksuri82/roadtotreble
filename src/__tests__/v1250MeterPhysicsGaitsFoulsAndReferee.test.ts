@@ -161,7 +161,7 @@ describe('v12.50.0 metre-unit ball', () => {
     expect(gk.duration).toBeCloseTo(Math.min(1.45, Math.max(0.45 / 0.5, 0.72 * Math.sqrt((8 * 0.9) / 9.81 / 1))), 0);
   });
 
-  it('3. over a real half: ground passes leave at ~15-30 m/s and arrive slower, nobody runs above the hard cap', () => {
+  it('3. over a real half: ground passes leave at ~15-36 m/s and arrive slower, nobody runs above the hard cap', () => {
     const sim = makeSim('v1250-real-half');
     const launches: number[] = [];
     const speeds: number[] = [];
@@ -182,7 +182,8 @@ describe('v12.50.0 metre-unit ball', () => {
     speeds.sort((a, b) => a - b);
     expect(launches.length).toBeGreaterThan(10);
     expect(pct(launches, 0.5)).toBeGreaterThan(15);
-    expect(pct(launches, 0.5)).toBeLessThan(30);
+    // v12.54 broadcast tempo (PASS_PACE_SCALE 0.56 -> 0.70): the median launch rose ~24 -> ~30 m/s
+    expect(pct(launches, 0.5)).toBeLessThan(36);
     // gaits: the median player walks / jogs, a few sprint, nobody beyond the absolute cap (+12% burst)
     expect(pct(speeds, 0.5)).toBeGreaterThan(2);
     expect(pct(speeds, 0.5)).toBeLessThan(LOCO_RUN_MS);

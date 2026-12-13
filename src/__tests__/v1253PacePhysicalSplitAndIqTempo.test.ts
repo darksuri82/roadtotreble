@@ -190,8 +190,9 @@ describe('v12.53.0 PAC / PHY split', () => {
     const sim = makeSim('v1253-race', home);
     const slow = sim.homeAgents[9];
     const quick = sim.homeAgents[10];
-    expect(slow.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(10.74, 1);
-    expect(quick.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(12.53, 1);
+    // v12.54 broadcast tempo: field sprint 10.3 + pacNorm x 4.15 (v12.53 9.4 + 3.75)
+    expect(slow.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(11.78, 1);
+    expect(quick.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(13.76, 1);
     const s = sprint(sim, slow);
     const q = sprint(sim, quick);
     expect(q.top - s.top).toBeGreaterThan(1.5);
