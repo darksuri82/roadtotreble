@@ -117,6 +117,18 @@ export interface FirstTimeAccent {
   nearBoxFocus: number;
   /** 0..1 how hard the first ball after a regain goes forward first time (vertical tempo) */
   transitionVertical: number;
+  /** v12.54 0..1 appetite for a dropping ball chested down to a team-mate arriving */
+  chestLayoff: number;
+  /** v12.54 0..1 a first-time scoop over the man standing in the lane to a runner */
+  scoopChip: number;
+  /** v12.54 0..1 a first-time through ball across the body with the outside of the boot */
+  outsideBoot: number;
+  /** v12.54 0..1 a one-touch ball played away from where he is looking (disguise) */
+  noLook: number;
+  /** v12.54 0..1 the shot given up for a team-mate in a better spot (extra pass / faked-shot cut-back) */
+  extraPass: number;
+  /** v12.54 0..1 the passer spins off his marker into the space behind for the return (give-and-go) */
+  giveAndGo: number;
 }
 
 export interface TacticIdentityProfile {
@@ -159,22 +171,27 @@ const BASE_FIRST_TIME: Record<TacticId, FirstTimeAccent> = {
   possession: {
     oneTouch: 1, backheel: 0.55, flick: 0.35, dummy: 0.8, knockdown: 0.3, chip: 0.45, divingTapIn: 0.45, volley: 0.35,
     chainMax: 4, epvMargin: 0.003, nearBoxFocus: 0.45, transitionVertical: 0.15,
+    chestLayoff: 0.7, scoopChip: 0.55, outsideBoot: 0.55, noLook: 0.85, extraPass: 0.92, giveAndGo: 0.95,
   },
   gegenpressing: {
     oneTouch: 0.6, backheel: 0.3, flick: 0.8, dummy: 0.35, knockdown: 0.45, chip: 0.75, divingTapIn: 0.65, volley: 0.55,
     chainMax: 3, epvMargin: 0.006, nearBoxFocus: 0.35, transitionVertical: 1,
+    chestLayoff: 0.6, scoopChip: 0.7, outsideBoot: 0.8, noLook: 0.4, extraPass: 0.6, giveAndGo: 0.72,
   },
   counter: {
     oneTouch: 0.45, backheel: 0.6, flick: 0.75, dummy: 0.3, knockdown: 0.85, chip: 0.7, divingTapIn: 0.6, volley: 0.45,
     chainMax: 2, epvMargin: 0.008, nearBoxFocus: 0.2, transitionVertical: 0.85,
+    chestLayoff: 0.85, scoopChip: 0.75, outsideBoot: 0.9, noLook: 0.35, extraPass: 0.55, giveAndGo: 0.45,
   },
   wingplay: {
     oneTouch: 0.5, backheel: 0.3, flick: 0.4, dummy: 0.45, knockdown: 0.85, chip: 0.4, divingTapIn: 0.9, volley: 0.8,
     chainMax: 3, epvMargin: 0.007, nearBoxFocus: 0.5, transitionVertical: 0.35,
+    chestLayoff: 0.65, scoopChip: 0.45, outsideBoot: 0.65, noLook: 0.4, extraPass: 0.85, giveAndGo: 0.8,
   },
   balanced: {
     oneTouch: 0.62, backheel: 0.42, flick: 0.5, dummy: 0.5, knockdown: 0.55, chip: 0.5, divingTapIn: 0.6, volley: 0.5,
     chainMax: 3, epvMargin: 0.007, nearBoxFocus: 0.5, transitionVertical: 0.45,
+    chestLayoff: 0.62, scoopChip: 0.55, outsideBoot: 0.6, noLook: 0.55, extraPass: 0.72, giveAndGo: 0.7,
   },
 };
 
@@ -261,6 +278,10 @@ function buildTacticIdentityProfile(
       p.firstTime.dummy = 0.62;
       p.firstTime.chainMax = 4;
       p.firstTime.nearBoxFocus = 0.65;
+      // v12.54 vs a low block: disguise, the scoop over the deep line and the extra pass in the box
+      p.firstTime.noLook = 0.75;
+      p.firstTime.scoopChip = 0.72;
+      p.firstTime.extraPass = 0.86;
     } else if (p.gear === 'escape_press') {
       // vs a high press: 3v2 out of the first line, then go direct
       p.overloadWeight = 1;
@@ -270,6 +291,9 @@ function buildTacticIdentityProfile(
       p.firstTime.flick = 0.72;
       p.firstTime.knockdown = 0.7;
       p.firstTime.nearBoxFocus = 0.3;
+      // v12.54 vs a high press: the chest lay-off and the outside-boot ball in behind
+      p.firstTime.chestLayoff = 0.78;
+      p.firstTime.outsideBoot = 0.82;
     }
   }
   const ft = p.firstTime;
@@ -279,11 +303,15 @@ function buildTacticIdentityProfile(
       ft.dummy = Math.min(1, ft.dummy + 0.1);
       ft.chainMax = Math.min(4, ft.chainMax + 1);
       p.staggerWeight = Math.min(1, p.staggerWeight + 0.1);
+      ft.noLook = Math.min(1, ft.noLook + 0.1);
+      ft.giveAndGo = Math.min(1, ft.giveAndGo + 0.05);
       break;
     case 'midfield_maestro':
       ft.oneTouch = Math.min(1, ft.oneTouch + 0.08);
       ft.backheel = Math.min(1, ft.backheel + 0.1);
       p.overloadWeight = Math.min(1, p.overloadWeight + 0.1);
+      ft.noLook = Math.min(1, ft.noLook + 0.1);
+      ft.outsideBoot = Math.min(1, ft.outsideBoot + 0.08);
       break;
     case 'total_football':
       p.vacancyFillWeight = Math.min(1, p.vacancyFillWeight + 0.15);
@@ -305,11 +333,15 @@ function buildTacticIdentityProfile(
       p.isolationWeight = Math.min(1, p.isolationWeight + 0.1);
       ft.divingTapIn = Math.min(1, ft.divingTapIn + 0.1);
       ft.knockdown = Math.min(1, ft.knockdown + 0.1);
+      ft.extraPass = Math.min(1, ft.extraPass + 0.08);
       break;
     case 'direct_football':
       ft.flick = Math.min(1, ft.flick + 0.12);
       ft.knockdown = Math.min(1, ft.knockdown + 0.12);
       ft.chip = Math.min(1, ft.chip + 0.08);
+      ft.scoopChip = Math.min(1, ft.scoopChip + 0.1);
+      ft.outsideBoot = Math.min(1, ft.outsideBoot + 0.1);
+      ft.chestLayoff = Math.min(1, ft.chestLayoff + 0.08);
       break;
     case 'galactico_manager':
       p.isolationWeight = Math.min(1, p.isolationWeight + 0.15);

@@ -354,8 +354,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(88); // v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(107); // v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -862,15 +862,17 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.53.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
+  it('18. v12.34.0 stays in the notes (v12.54.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.53.0', 'v12.52.0', 'v12.51.0', 'v12.50.0', 'v12.49.0']) {
+    for (const v of ['v12.54.0', 'v12.53.0', 'v12.52.0', 'v12.51.0', 'v12.50.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.54.0: the v12.49.0 tab rolled off (it lives on in the full patch notes)
+    expect(whatsNewSrc).not.toContain('v12.49.0');
     // v12.52.0: the v12.47.0 tab rolled off; v12.51.0: the v12.46.0 tab rolled off
     expect(whatsNewSrc).not.toContain('v12.47.0');
     expect(whatsNewSrc).not.toContain('v12.46.0');

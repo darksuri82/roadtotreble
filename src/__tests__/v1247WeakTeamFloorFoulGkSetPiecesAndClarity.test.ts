@@ -583,10 +583,21 @@ describe('v12.47.0 keeper catches and distribution', () => {
       while (sim.ball.ownerTeamIsHome === true && sim.ball.ownerIdx === 0 && gk.gkBallInHands && t < 60 * 7) {
         stepPitchSim(sim, FIXED_DT);
         t += 1;
-        if (gk.spriteAction === 'gk_hold_scan') sawScan = true;
+        // v12.54 the hold also walks it cradled, jogs it under one arm or bounces it
+        if (
+          gk.spriteAction === 'gk_hold_scan' ||
+          gk.spriteAction === 'gk_hold_walk_cradle' ||
+          gk.spriteAction === 'gk_hold_jog_scan' ||
+          gk.spriteAction === 'gk_hold_bounce'
+        ) {
+          sawScan = true;
+        }
         if (sim.keeperDistribution) modes.add(sim.keeperDistribution.mode);
         // held at hand height once he has it settled
-        if (t > 30 && gk.gkBallInHands && sim.ball.ownerIdx === 0) expect(Math.abs(sim.ball.z - GK_HELD_BALL_Z)).toBeLessThan(0.03);
+        // (v12.54 except while he bounces it)
+        if (t > 30 && gk.gkBallInHands && sim.ball.ownerIdx === 0 && gk.spriteAction !== 'gk_hold_bounce') {
+          expect(Math.abs(sim.ball.z - GK_HELD_BALL_Z)).toBeLessThan(0.03);
+        }
       }
       // nobody takes it off him: he releases it himself, inside 6 s
       expect(sim.ball.ownerTeamIsHome === false && sim.ball.ownerIdx !== null).toBe(false);
@@ -680,8 +691,8 @@ describe('v12.47.0 set-piece tactics', () => {
   });
 
   it('8. twelve new 64x64 actions: on demand, one 4-connected body, no repeated neighbour frame', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(88); // v12.48 +2 foul kinds (shirt pull / shove)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692);
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(107); // v12.48 +2 foul kinds (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     expect(PITCH_SPRITE_ESSENTIAL_ACTIONS).toHaveLength(5);
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame, 'M', false));
     const idleW = idle.maxX - idle.minX + 1;
@@ -786,28 +797,28 @@ describe('v12.47.0 determinism and release', () => {
     for (const src of [setPieceSrc, goalkeeperSrc, restartSrc]) expect(src).not.toMatch(/Math\.random/);
   });
 
-  it('12. v12.47.0 stays in the notes under v12.53.0 (its tab rolled off the 5-tab update window), without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[2].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[3].version).toBe('v12.50.0');
+  it('12. v12.47.0 stays in the notes under v12.54.0 (its tab rolled off the 5-tab update window), without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.51.0');
     expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.50.0');
     expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[6].version).toBe('v12.47.0');
-    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[7].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[8].version).toBe('v12.46.0');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.49.0 ~ v12.53.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.50.0 ~ v12.54.0');
     // v12.52.0: the v12.47.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.47.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12530')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12540')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12530'", "'v12520'", "'v12510'", "'v12500'", "'v12490'"]);
+    expect(tabIds).toEqual(["'v12540'", "'v12530'", "'v12520'", "'v12510'", "'v12500'"]);
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
-    const text = [PATCH_NOTES[6].summary, ...PATCH_NOTES[6].sections.flatMap((s) => s.items)].join('\n');
+    const text = [PATCH_NOTES[7].summary, ...PATCH_NOTES[7].sections.flatMap((s) => s.items)].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

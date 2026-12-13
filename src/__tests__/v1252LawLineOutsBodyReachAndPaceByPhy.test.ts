@@ -14,6 +14,7 @@ import {
   PITCH_ACTION_KEYFRAME_FX,
   PITCH_SPRINT_AFTERIMAGE_MIN_MS,
   PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS,
+  resolveSprintAfterimageKind,
   PITCH_SPRINT_START_FROM_MS,
   PITCH_SPRINT_START_TO_MS,
 } from '../engine/pitchPixelSprites';
@@ -274,10 +275,11 @@ describe('v12.52.0 body-reach contacts', () => {
 
 describe('v12.52.0 pace by PHY', () => {
   it('7. passes ~12% quicker than v12.51 (shots keep their own strike times)', () => {
-    expect(PASS_PACE_SCALE.ground_pass).toBeCloseTo(0.56, 6);
-    expect(PASS_PACE_SCALE.through_ball).toBeCloseTo(0.56, 6);
-    expect(PASS_PACE_SCALE.long_switch).toBeCloseTo(0.65, 6);
-    expect(PASS_PACE_SCALE.cross).toBeCloseTo(0.69, 6);
+    // v12.54 broadcast tempo: ground 0.56 -> 0.70, through 0.73, long switch 0.77, cross 0.81
+    expect(PASS_PACE_SCALE.ground_pass).toBeCloseTo(0.7, 6);
+    expect(PASS_PACE_SCALE.through_ball).toBeCloseTo(0.73, 6);
+    expect(PASS_PACE_SCALE.long_switch).toBeCloseTo(0.77, 6);
+    expect(PASS_PACE_SCALE.cross).toBeCloseTo(0.81, 6);
     expect(PASS_PACE_SCALE.shot).toBe(1);
   });
 
@@ -289,8 +291,9 @@ describe('v12.52.0 pace by PHY', () => {
     const sim = makeSim('v1252-race', home);
     const slow = sim.homeAgents[9];
     const quick = sim.homeAgents[10];
-    expect(slow.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(10.74, 1);
-    expect(quick.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(12.53, 1);
+    // v12.54 broadcast tempo: field sprint 10.3 + pacNorm x 4.15 (v12.53 9.4 + 3.75)
+    expect(slow.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(11.78, 1);
+    expect(quick.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(13.76, 1);
     expect(quick.profile.baseMaxAccel - slow.profile.baseMaxAccel).toBeGreaterThan(1.2 / 105);
     for (const boost of [1, 1.25]) {
       for (const ag of [slow, quick]) {
@@ -336,7 +339,11 @@ describe('v12.52.0 pace by PHY', () => {
     expect(PITCH_SPRINT_AFTERIMAGE_MIN_MS).toBeLessThan(12.4);
     expect(PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS).toBeGreaterThan(10.7);
     expect(PITCH_SPRINT_START_FROM_MS).toBeLessThan(PITCH_SPRINT_START_TO_MS);
-    expect(pitchMatch2dSrc).toContain('PITCH_SPRINT_AFTERIMAGE_MIN_MS');
+    // v12.54 the renderer asks resolveSprintAfterimageKind, which holds the same m/s gates
+    expect(pitchMatch2dSrc).toContain('resolveSprintAfterimageKind(');
+    expect(resolveSprintAfterimageKind('sprint', PITCH_SPRINT_AFTERIMAGE_MIN_MS - 0.1, 13, 80, 1)).toBe('none');
+    expect(resolveSprintAfterimageKind('sprint', PITCH_SPRINT_AFTERIMAGE_MIN_MS, 13, 80, 1)).toBe('sprint');
+    expect(resolveSprintAfterimageKind('sprint', 12, PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS - 0.1, 80, 1)).toBe('none');
     expect(pitchMatch2dSrc).toContain('sprintStartWindows');
   });
 });
@@ -396,24 +403,24 @@ describe('v12.52.0 attributes on the pitch', () => {
 // ============================================================================
 
 describe('v12.52.0 release', () => {
-  it('12. v12.52.0 stays in the notes and the 5-tab update window under v12.53.0, the guide in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.52.0');
+  it('12. v12.52.0 stays in the notes and the 5-tab update window under v12.54.0, the guide in step and without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.53.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[2].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.52.0');
     expect(PATCH_NOTES[2].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.49.0 ~ v12.53.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.50.0 ~ v12.54.0');
     expect(whatsNewSrc).toContain('version="v12.52.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12530')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12540')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12530'", "'v12520'", "'v12510'", "'v12500'", "'v12490'"]);
+    expect(tabIds).toEqual(["'v12540'", "'v12530'", "'v12520'", "'v12510'", "'v12500'"]);
     // the v12.47.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.47.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
+    const text = [PATCH_NOTES[2].codename, PATCH_NOTES[2].summary, ...PATCH_NOTES[2].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

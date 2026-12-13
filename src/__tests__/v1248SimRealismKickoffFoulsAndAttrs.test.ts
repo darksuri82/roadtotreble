@@ -497,34 +497,34 @@ describe('v12.48.0 fouls', () => {
 });
 
 describe('v12.48.0 release', () => {
-  it('11. v12.48.0 stays in the notes under v12.53.0 (its tab rolled off the 5-tab update window), the guide in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[2].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[3].version).toBe('v12.50.0');
+  it('11. v12.48.0 stays in the notes under v12.54.0 (its tab rolled off the 5-tab update window), the guide in step and without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.51.0');
     expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.50.0');
     expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[5].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.49.0');
     expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[6].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[7].version).toBe('v12.47.0');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.49.0 ~ v12.53.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.50.0 ~ v12.54.0');
     // v12.53.0: the v12.48.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.48.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12530')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12540')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12530'", "'v12520'", "'v12510'", "'v12500'", "'v12490'"]);
+    expect(tabIds).toEqual(["'v12540'", "'v12530'", "'v12520'", "'v12510'", "'v12500'"]);
     expect(whatsNewSrc).not.toContain('version="v12.43.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[5].codename, PATCH_NOTES[5].summary, ...PATCH_NOTES[5].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
+    const text = [PATCH_NOTES[6].codename, PATCH_NOTES[6].summary, ...PATCH_NOTES[6].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
-    // the guide names the new foul pictures and the sprite count
-    expect(systemGuideSrc).toContain('전 88종 <code className="text-emerald-300">692</code>프레임');
+    // the guide names the new foul pictures and the sprite count (v12.54.0: 107 actions, 824 frames)
+    expect(systemGuideSrc).toContain('전 107종 <code className="text-emerald-300">824</code>프레임');
     expect(systemGuideSrc).toContain('유니폼 잡아끌기');
     expect(systemGuideSrc).toContain('두 손 밀치기');
   });

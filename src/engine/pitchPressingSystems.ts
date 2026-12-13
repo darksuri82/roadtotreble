@@ -555,7 +555,15 @@ export function applyPressingToDefendTarget(params: {
   targetX: number;
   targetY: number;
   sprintDemand: number;
-}): { x: number; y: number; sprintDemand: number; active: boolean; jockey: boolean } {
+}): {
+  x: number;
+  y: number;
+  sprintDemand: number;
+  active: boolean;
+  jockey: boolean;
+  /** v12.54 the man this role runs with (velocity matched in the steering). */
+  followVel?: SimVec2;
+} {
   const { state, isHome, plan, agent, idx, oppAgents, anchor } = params;
   const none = { x: params.targetX, y: params.targetY, sprintDemand: params.sprintDemand, active: false, jockey: false };
   if (!plan || idx === 0) return none;
@@ -575,6 +583,7 @@ export function applyPressingToDefendTarget(params: {
           y: clamp(oppCarrier.y, 0.06, 0.94),
           sprintDemand: 0.82,
           active: true,
+          followVel: { x: oppCarrier.vx, y: oppCarrier.vy },
           jockey: true,
         };
       }
@@ -622,6 +631,8 @@ export function applyPressingToDefendTarget(params: {
       sprintDemand: Math.max(params.sprintDemand, 0.9),
       active: true,
       jockey: true,
+      // v12.54 a fresh marker runs with his man; a tired one trails on his lagged spot
+      followVel: tired ? undefined : { x: o.vx, y: o.vy },
     };
   }
   // zonal

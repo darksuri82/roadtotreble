@@ -199,42 +199,45 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 // ----------------------------------------------------------------------------
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
-  it('1. release: v12.33.0 stays in the notes (v12.53.0 is current), What\'s New keeps the latest 5 updates (v12.49.0 ~ v12.53.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[2].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[3].version).toBe('v12.50.0');
+  it('1. release: v12.33.0 stays in the notes (v12.54.0 is current), What\'s New keeps the latest 5 updates (v12.50.0 ~ v12.54.0) without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.51.0');
     expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.50.0');
     expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[5].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.49.0');
     expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[6].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.48.0');
     expect(PATCH_NOTES[6].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[7].version).toBe('v12.47.0');
     expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[8].version).toBe('v12.46.0');
     expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[9].version).toBe('v12.45.0');
     expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[10].version).toBe('v12.44.0');
     expect(PATCH_NOTES[10].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[11].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[11].version).toBe('v12.43.0');
     expect(PATCH_NOTES[11].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[12].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[12].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[13].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[12].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[12].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[13].version).toBe('v12.42.0');
     expect(PATCH_NOTES[13].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[14].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[14].version).toBe('v12.41.0');
     expect(PATCH_NOTES[14].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[15].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[15].tag).toBe('MAJOR');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.33.0')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.49.0 ~ v12.53.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.50.0 ~ v12.54.0');
+    // v12.54.0: the v12.49.0 tab rolled off the popup (it lives on in the full patch notes)
+    expect(whatsNewSrc).toContain('version="v12.50.0"');
+    expect(whatsNewSrc).not.toContain('version="v12.49.0"');
+    expect(whatsNewSrc).not.toContain('v12490');
     // v12.53.0: the v12.48.0 tab rolled off the popup (it lives on in the full patch notes)
-    expect(whatsNewSrc).toContain('version="v12.49.0"');
     expect(whatsNewSrc).not.toContain('version="v12.48.0"');
     expect(whatsNewSrc).not.toContain('v12480');
     // v12.52.0: the v12.47.0 tab rolled off the popup (it lives on in the full patch notes)
@@ -283,7 +286,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(whatsNewSrc).not.toContain('version="v12.33.0"');
     expect(whatsNewSrc).not.toContain('v12330');
     expect(whatsNewSrc).not.toContain('v12281');
-    const latest = JSON.stringify(PATCH_NOTES[4]);
+    const latest = JSON.stringify(PATCH_NOTES[5]);
     expect(/\bAI\b|봇|컴퓨터/.test(latest)).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
   });
@@ -377,8 +380,8 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   });
 
   it('5. 25 actions / 186 frames: volley_kick is an 8-frame airborne strike and bobbing run frames stay grounded', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(88); // v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(107); // v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
     const volley = PITCH_SPRITE_ACTION_SPECS.volley_kick;
     // v12.38.0: volley_kick (frames 138-145) is followed by the 5 new dedicated skill bodies;
@@ -402,7 +405,8 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     // v12.47: the 12 foul / keeper-distribution / set-piece actions follow the diving header
     const diving = PITCH_SPRITE_ACTION_SPECS.shot_diving_header;
     expect(PITCH_SPRITE_ACTION_SPECS.foul_trip_fall.startFrame).toBe(diving.startFrame + diving.frameCount);
-    const lastAction = PITCH_SPRITE_ACTION_SPECS.set_piece_signal_double;
+    // v12.54: the keeper's hold-and-jog scan is now the last baked action
+    const lastAction = PITCH_SPRITE_ACTION_SPECS.gk_hold_jog_scan;
     expect(lastAction.startFrame + lastAction.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);

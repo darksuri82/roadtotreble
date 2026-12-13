@@ -100,6 +100,8 @@ const V1245_AIRBORNE_ACTIONS = [
   'gk_side_volley_drop',
   'near_post_flick_header',
   'wall_jump_block',
+  // v12.54: the keeper springs back to tip it over the bar
+  'gk_tip_over_bar',
 ];
 
 // ----------------------------------------------------------------------------
@@ -336,6 +338,26 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   long_throw_in: 8,
   wall_jump_block: 6,
   set_piece_signal_double: 6,
+  jostle_sprint: 8,
+  chest_layoff_drop: 6,
+  scoop_chip_through: 6,
+  outside_boot_through: 6,
+  no_look_disguise_pass: 6,
+  faked_shot_cutback: 6,
+  give_and_go_spin: 6,
+  // v12.54 keeper composure
+  gk_split_step_set: 6,
+  gk_sprint_rush: 8,
+  gk_backpedal_track: 8,
+  gk_hold_walk_cradle: 8,
+  gk_tip_over_bar: 8,
+  gk_foot_sole_bait: 6,
+  gk_calm_fake_cut: 8,
+  gk_smother_hold_ground: 6,
+  gk_getup_with_ball: 8,
+  gk_wave_push_up: 6,
+  gk_hold_bounce: 8,
+  gk_hold_jog_scan: 8,
   // v12.48: the shirt pull and the two-handed shove
   foul_shirt_pull: 8,
   foul_shove: 8,
@@ -356,7 +378,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -628,7 +650,9 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       expect(vEnd).toBeLessThanOrEqual(PASS_END_SPEED_MAX + 1e-3);
       expect(v0).toBeCloseTo(resolveGroundPassLaunchSpeed(21, vEnd), 3);
       // twice a sprint at most: a 21 m pass is no laser
-      expect(v0).toBeLessThan(26);
+      // v12.54 the quicker broadcast tempo (ground pace x0.70, arrival 9-23.5 m/s): about 2.5 x a top
+      // sprint (13.8 m/s) at the boot, still well short of a shot
+      expect(v0).toBeLessThan(36);
       // the predicted path is that same roll: half the time covers well over half the distance
       expect(predictFlightPoint(probe.ball, 0).x).toBeCloseTo(0.4, 6);
       expect(predictFlightPoint(probe.ball, 1).x).toBeCloseTo(0.6, 3);

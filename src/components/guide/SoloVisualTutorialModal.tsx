@@ -416,7 +416,7 @@ function Step4Visual() {
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
           <span className="text-slate-300">📖 역할·상성 가이드</span>
           <span className="hud-chip border-violet-400/40 bg-violet-500/12 text-violet-200 whitespace-nowrap">
-            GK 포함 14종
+            GK 포함 18종
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 text-[9.5px] font-extrabold">
@@ -435,6 +435,40 @@ function Step4Visual() {
             <span className="text-emerald-300">▶</span>
             <span className="rounded border border-amber-400/50 bg-amber-950/90 px-1 text-amber-200">배후ST</span>
           </div>
+        </div>
+      </div>
+
+      {/* v12.54.0: 새 역할 4종 미니 도식 (폴스 9 하강 · 윙어 뒷공간 · 섀도 쇄도 · 턱인 3백) */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">🆕 새 역할 4종</span>
+          <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+            v12.54
+          </span>
+        </div>
+        <div className="relative h-12 overflow-hidden rounded bg-emerald-950/70" aria-hidden="true">
+          <div className="absolute inset-y-1 w-px bg-white/25" style={{ left: '50%' }} />
+          <div className="absolute border-y border-l border-white/25" style={{ right: 0, top: '22%', bottom: '22%', width: '13%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-sky-200" style={{ left: '16%', top: '30%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-sky-200" style={{ left: '16%', top: '52%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-indigo-300" style={{ left: '18%', top: '74%' }} />
+          <div className="absolute h-px bg-indigo-300/70" style={{ left: '19.5%', width: '5%', top: '82%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-emerald-300" style={{ left: '56%', top: '6%' }} />
+          <div className="absolute h-px bg-emerald-300/70" style={{ left: '30%', width: '25%', top: '14%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-sky-300" style={{ left: '60%', top: '44%' }} />
+          <div className="absolute h-px border-t border-dashed border-sky-300/80" style={{ left: '62%', width: '14%', top: '52%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-amber-300" style={{ left: '79%', top: '16%' }} />
+          <div className="absolute h-px bg-amber-300/80" style={{ left: '81%', width: '12%', top: '24%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-amber-300" style={{ left: '79%', top: '72%' }} />
+          <div className="absolute h-px bg-amber-300/80" style={{ left: '81%', width: '12%', top: '80%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-rose-300" style={{ left: '70%', top: '58%' }} />
+          <div className="absolute h-px bg-rose-300/80" style={{ left: '72%', width: '17%', top: '66%' }} />
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-center text-[9.5px] font-extrabold">
+          <span className="rounded bg-raised px-1 py-1 text-sky-200">폴스 9 ◀ 내려옴</span>
+          <span className="rounded bg-raised px-1 py-1 text-amber-200">윙어 ▶ 뒷공간</span>
+          <span className="rounded bg-raised px-1 py-1 text-rose-200">섀도 ST ▶ 박스</span>
+          <span className="rounded bg-raised px-1 py-1 text-indigo-200">턱인 FB ▶ 3백</span>
         </div>
       </div>
 
@@ -730,6 +764,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·속도·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다. 패스가 날아오는 동안 다음 동작을 미리 읽어 원터치·힐패스·플릭으로 바로 이어 주기도 합니다.',
       '5대 전술은 2D 경기에서 모양부터 다릅니다. 점유는 좁은 패스 길과 원터치, 게겐프레싱은 가장 높은 라인과 2~3명 동시 압박, 역습은 촘촘한 블록과 하프라인에 남는 공격수, 측면 공격은 넓은 폭과 이른 크로스, 밸런스는 경기 흐름에 맞춰 기어를 바꿉니다.',
+      '새 역할 4종: 폴스 9가 내려와 센터백을 끌어내면 윙어가 그 뒤로 뛰고, 박스 투 박스는 두 박스를 오가며, 섀도 스트라이커는 늦게 박스로 들어가고, 턱인 풀백은 반대편 풀백이 올라가면 좁혀 3백을 만듭니다. 원터치 연계와 압박 탈출은 정해진 장면이 아니라 선수의 IQ·패스·호흡에서 나옵니다.',
       '상대 감독도 개별 역할·중심축을 씁니다. 매치 프리뷰 [상대 선수별 역할] 탭에서 선수마다 ✓ 대응 중 / ⚠ 주의를 확인하고 [카운터 설정]으로 바로 맞서세요. 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽습니다.',
       '2D 경기는 FIFA 오프사이드 규칙을 따릅니다. 공격수는 패스 타이밍에 맞춰 뛰어들다 한 박자 일찍 나가면 깃발에 걸리고(역습 팀일수록 자주), 박빙 판정은 VAR이 판독해 수비 팀 간접 프리킥으로 다시 시작합니다. 골키퍼도 뒷공간 공을 먼저 걷어내러 나오고, 손 닿는 루즈볼은 바로 잡거나 걷어냅니다. 라보나·베르바토프 턴 같은 화려한 동작은 드리블 85 이상 기술자만 씁니다.',
     ],

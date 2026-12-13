@@ -1,4 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { resolveAttrPac } from '../../engine/attributeEngine';
 import { getPlayerById } from '../../engine/dataLoader';
 import {
   computeCameraProjection,
@@ -50,8 +51,13 @@ import {
   resolveGkPrimaryColor,
   collectEnteredActionFrames,
   PITCH_ACTION_KEYFRAME_FX,
-  PITCH_SPRINT_AFTERIMAGE_MIN_MS,
-  PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS,
+  isKeyframeFxCueShownAtSpeed,
+  PITCH_KNOCK_ON_AFTERIMAGE_TINT,
+  resolveSprintAfterimageKind,
+  resolveZipPassTrailStyle,
+  PITCH_ZIP_TRAIL_CORE_RGB,
+  PITCH_ZIP_TRAIL_GLOW_RGB,
+  PITCH_ZIP_TRAIL_TURF_RGB,
   PITCH_SPRINT_START_FROM_MS,
   PITCH_SPRINT_START_TO_MS,
   PITCH_SPRITE_ACTION_SPECS,
@@ -1633,6 +1639,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 for (let ci = 0; ci < keyFx.length; ci += 1) {
                   const cue = keyFx[ci];
                   if (cue.frame !== entered) continue;
+                  // v12.54 1x full, 2x restrained (no decorative flourish), 4x none
+                  if (!isKeyframeFxCueShownAtSpeed(cue, curSpeed)) continue;
                   if (cue.hitstopSec !== undefined) {
                     renderHitstopTimer = Math.max(renderHitstopTimer, cue.hitstopSec);
                   }
@@ -1657,6 +1665,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     count: cue.count,
                     sizeMult: cue.sizeMult,
                     ttl: cue.ttl,
+                    color: cue.color,
                     speedMult: curSpeed,
                   });
                 }
@@ -1748,7 +1757,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ag.spriteAction === 'dribble_run' ||
             ag.spriteAction === 'knock_on_sprint' ||
             ag.spriteAction === 'dribble_sprint' ||
-            ag.spriteAction === 'chase_sprint';
+            ag.spriteAction === 'chase_sprint' ||
+            ag.spriteAction === 'jostle_sprint';
           if (ag.wrongFootedTimer > 0.2 && ag.wrongFootedTimer <= 0.42) {
             sprintDustTimers[flatIdx] -= stepDt;
             if (sprintDustTimers[flatIdx] <= 0) {
@@ -1887,16 +1897,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             skillMove && skillMove.isHome === isH && skillMove.actorIdx === idx,
           );
           const isSkillAction = isSkillBodyAction(ag.spriteAction);
-          // v12.52 metres / s: only a genuinely quick runner at full tilt trails a silhouette
-          const isExplosiveSprint =
-            (ag.spriteAction === 'sprint' ||
-              ag.spriteAction === 'chase_sprint' ||
-              ag.spriteAction === 'knock_on_sprint' ||
-              ag.spriteAction === 'dribble_sprint' ||
-              ag.spriteAction === 'stop_and_go_burst') &&
-            ag.sprintFactor > 0.88 &&
-            ag.profile.baseMaxSpeed * 1.1 * PITCH_LENGTH_M >= PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS &&
-            Math.hypot(ag.vx * PITCH_LENGTH_M, ag.vy * PITCH_WIDTH_M) >= PITCH_SPRINT_AFTERIMAGE_MIN_MS;
+          // v12.52 metres / s: only a genuinely quick runner at full tilt trails a silhouette;
+          // v12.54 the knock-on has its own sleek one (PAC 84+ at 11.5 m/s)
+          const afterimageKind = resolveSprintAfterimageKind(
+            ag.spriteAction,
+            Math.hypot(ag.vx * PITCH_LENGTH_M, ag.vy * PITCH_WIDTH_M),
+            ag.profile.baseMaxSpeed * 1.1 * PITCH_LENGTH_M,
+            resolveAttrPac(ag.profile.attrs),
+            ag.sprintFactor,
+          );
+          const isExplosiveSprint = afterimageKind !== 'none';
+          const isKnockOnTrail = afterimageKind === 'knock_on';
           if (!isSkillMoveActor && !isSkillAction && !isExplosiveSprint) continue;
 
           const teamPrimary = isH ? cachedKitColors.homeFill : cachedKitColors.awayFill;
@@ -1926,16 +1937,22 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           slot.age = 0;
           slot.ttl =
             curSpeed === 2
-              ? isExplosiveSprint
-                ? 0.14
-                : 0.20
-              : isExplosiveSprint
-                ? 0.20
-                : 0.28;
+              ? isKnockOnTrail
+                ? 0.11
+                : isExplosiveSprint
+                  ? 0.14
+                  : 0.20
+              : isKnockOnTrail
+                ? 0.16
+                : isExplosiveSprint
+                  ? 0.20
+                  : 0.28;
           slot.tintColor =
             ag.spriteAction === 'skill_spin' || skillMove?.id === 'sombrero_flick'
               ? '#fbbf24'
-              : '#38bdf8';
+              : isKnockOnTrail
+                ? PITCH_KNOCK_ON_AFTERIMAGE_TINT
+                : '#38bdf8';
           sampledAny = true;
         }
         afterimageSampleTimer = sampledAny ? sampleInterval : 0.02;
@@ -4167,6 +4184,41 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     ctx.moveTo(origP.x, origP.y - arm);
                     ctx.lineTo(origP.x, origP.y + arm);
                     ctx.stroke();
+                  }
+                }
+                // v12.54 an elite passer's zip: a thin sky-white streak along the ground path (1x adds a
+                // soft glow and turf flecks; 2x the streak alone; 4x never reaches here)
+                const zipTrail = style === null ? resolveZipPassTrailStyle(sim.ball, curSpeed) : null;
+                if (zipTrail) {
+                  ctx.lineCap = 'round';
+                  for (let i = 1; i < pts.length; i += 1) {
+                    const prevPt = pts[i - 1];
+                    const curPt = pts[i];
+                    if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) continue;
+                    const p0 = proj.pitchToScreen(prevPt.x, prevPt.y);
+                    const p1 = proj.pitchToScreen(curPt.x, curPt.y);
+                    const y0 = p0.y - prevPt.z * 28 * proj.pixelScale - ballRestPx;
+                    const y1 = p1.y - curPt.z * 28 * proj.pixelScale - ballRestPx;
+                    const frac = i / pts.length;
+                    if (zipTrail.glowAlpha > 0) {
+                      ctx.strokeStyle = `rgba(${PITCH_ZIP_TRAIL_GLOW_RGB}, ${(frac * zipTrail.glowAlpha).toFixed(2)})`;
+                      ctx.lineWidth = Math.max(1.4, 3.0 * frac * proj.pixelScale);
+                      ctx.beginPath();
+                      ctx.moveTo(p0.x, y0);
+                      ctx.lineTo(p1.x, y1);
+                      ctx.stroke();
+                    }
+                    ctx.strokeStyle = `rgba(${PITCH_ZIP_TRAIL_CORE_RGB}, ${(frac * zipTrail.coreAlpha).toFixed(2)})`;
+                    ctx.lineWidth = Math.max(1, 1.2 * frac * proj.pixelScale);
+                    ctx.beginPath();
+                    ctx.moveTo(p0.x, y0);
+                    ctx.lineTo(p1.x, y1);
+                    ctx.stroke();
+                    if (zipTrail.turfFlecks && i % 2 === 0) {
+                      const fleck = Math.max(1, Math.round(1.2 * proj.pixelScale));
+                      ctx.fillStyle = `rgba(${PITCH_ZIP_TRAIL_TURF_RGB}, ${(frac * 0.7).toFixed(2)})`;
+                      ctx.fillRect(Math.round(p0.x), Math.round(p0.y + fleck), fleck, fleck);
+                    }
                   }
                 }
                 const styleTrailRgb = isSpecialBurst

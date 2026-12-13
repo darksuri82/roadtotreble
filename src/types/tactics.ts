@@ -6,16 +6,20 @@ export const PLAYER_ROLE_IDS = [
   'ball_winner_anchor',
   'mezzala',
   'free_roam_10',
+  'box_to_box',
   // Defenders
   'overlapping_wb',
   'inverted_fb',
   'ball_playing_cb',
   'covering_stopper',
+  'tuck_in_fb',
   // Forwards
   'touchline_winger',
   'inside_forward',
   'target_man',
   'line_breaker_st',
+  'false_nine',
+  'shadow_striker',
   // Goalkeepers (v12.41.0)
   'sweeper_keeper',
   'line_shot_stopper',
@@ -253,6 +257,21 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     ipSummary: '볼 사이드 포켓 자유 이동·볼 매그넷·창의적 최종 패스 집중',
     oopTradeoff: '수비 복귀·전방 압박 가담 감소로 중앙 수비 밀도 저하',
   },
+  // v12.54.0
+  box_to_box: {
+    id: 'box_to_box',
+    name: '박스 투 박스',
+    shortName: '박스투박스',
+    lineGroup: 'MF',
+    allowedSubPositions: ['CM', 'CDM', 'CAM'],
+    keyStats: ['stamina', 'pas', 'def'],
+    prefStats: ['sho', 'phy'],
+    affinityPlaystyles: ['box_to_box', 'ball_winner'],
+    conflictPlaystyles: ['poacher', 'stopper_cb'],
+    staminaMult: 1.18,
+    ipSummary: '양 박스를 오가는 활동량·늦은 박스 쇄도와 전환 수비 복귀 동시 수행',
+    oopTradeoff: '체력 소모 ×1.18 — 후반 활동량 저하 및 포지션 규율 이탈 리스크',
+  },
 
   // ── Defenders ──
   overlapping_wb: {
@@ -311,6 +330,21 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     ipSummary: '수비 뒷공간 커버·공중볼 장악 및 오버래핑 풀백 배후 보호',
     oopTradeoff: '후방 빌드업 전진 패스 기여 축소 및 볼 순환 둔화',
   },
+  // v12.54.0
+  tuck_in_fb: {
+    id: 'tuck_in_fb',
+    name: '턱인 풀백',
+    shortName: '턱인 FB',
+    lineGroup: 'DF',
+    allowedSubPositions: ['LB', 'RB', 'LWB', 'RWB'],
+    keyStats: ['def', 'pac'],
+    prefStats: ['phy', 'pas'],
+    affinityPlaystyles: ['stopper_cb', 'ball_playing_cb'],
+    conflictPlaystyles: ['attacking_wingback', 'classic_winger'],
+    staminaMult: 0.96,
+    ipSummary: '빌드업 시 센터백 옆으로 좁혀 3백 형성·반대 측면 윙백 전진 뒷공간 커버',
+    oopTradeoff: '측면 공격 가담·크로스 공급 거의 없음(측면 폭은 윙어 몫)',
+  },
 
   // ── Forwards ──
   touchline_winger: {
@@ -368,6 +402,35 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     staminaMult: 1.12,
     ipSummary: '수비 최종 라인 뒷공간 직선 침투·스루패스 1대1 및 고속 역습 마무리',
     oopTradeoff: '후방 연계 참여 감소 및 로우블록 밀집 수비 상대 시 공간 부족(체력 ×1.12)',
+  },
+  // v12.54.0
+  false_nine: {
+    id: 'false_nine',
+    name: '폴스 나인',
+    shortName: '폴스 9',
+    lineGroup: 'FW',
+    allowedSubPositions: ['ST', 'CAM'],
+    keyStats: ['pas', 'dri'],
+    prefStats: ['sho', 'iq'],
+    affinityPlaystyles: ['playmaker_10', 'complete_forward'],
+    conflictPlaystyles: ['poacher', 'stopper_cb'],
+    staminaMult: 1.04,
+    ipSummary: '최전방에서 2선으로 내려와 센터백을 끌어내고 라인 사이 연계·침투 공간 개방',
+    oopTradeoff: '박스 안 상주 감소로 크로스 타깃·문전 마무리 볼륨 축소',
+  },
+  shadow_striker: {
+    id: 'shadow_striker',
+    name: '섀도 스트라이커',
+    shortName: '섀도 ST',
+    lineGroup: 'FW',
+    allowedSubPositions: ['CAM', 'ST', 'CM'],
+    keyStats: ['sho', 'pac'],
+    prefStats: ['dri', 'iq'],
+    affinityPlaystyles: ['poacher', 'line_breaker'],
+    conflictPlaystyles: ['deep_playmaker', 'ball_winner'],
+    staminaMult: 1.08,
+    ipSummary: '최전방 공격수 뒤에서 늦게 박스로 파고들어 세컨볼·컷백 마무리',
+    oopTradeoff: '전방 압박·수비 복귀 가담 감소 및 연계 패스 볼륨 축소(체력 ×1.08)',
   },
 
   // ── Goalkeepers (v12.41.0) ──

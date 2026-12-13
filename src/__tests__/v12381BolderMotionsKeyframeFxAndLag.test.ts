@@ -178,6 +178,7 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     // v12.44: + the knock-down header leap and the diving tap-in micro lift
     // v12.45: + the keeper's high claim / punch, the scissors volley, the diving header, the header cushion
     // v12.47: + the trip-and-fall skim, the near-post flick and the wall's jump
+    // v12.54: + the keeper's split-step hop and the fingertip tip over the bar
     expect(Object.keys(PITCH_ACTION_SCREEN_LIFT).sort()).toEqual([
       'celebrate',
       'diving_tap_in',
@@ -185,6 +186,8 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
       'gk_dive',
       'gk_high_claim',
       'gk_punch_clear',
+      'gk_split_step_set',
+      'gk_tip_over_bar',
       'header_jump',
       'knockdown_header',
       'near_post_flick_header',
@@ -199,7 +202,12 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
       expect(lifts).toHaveLength(spec.frameCount);
       expect(lifts[0]).toBe(0);
       expect(Math.max(...lifts)).toBeGreaterThanOrEqual(
-        action === 'diving_tap_in' || action === 'trap_header_cushion' || action === 'foul_trip_fall' ? 2 : 4,
+        action === 'diving_tap_in' ||
+          action === 'trap_header_cushion' ||
+          action === 'foul_trip_fall' ||
+          action === 'gk_split_step_set'
+          ? 2
+          : 4,
       );
       lifts.forEach((v, i) => expect(resolvePitchSpriteScreenLift(spec.startFrame + i)).toBe(v));
     }
@@ -356,31 +364,32 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
   });
 
   it('10. release v12.38.1 stays in the notes thirteen under v12.50.0 (its tab rolled off); the popup opens on the newest and keeps the latest five tabs', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[2].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[3].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.51.0');
     expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.50.0');
     expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[5].version).toBe('v12.48.0');
-    expect(PATCH_NOTES[6].version).toBe('v12.47.0');
-    expect(PATCH_NOTES[7].version).toBe('v12.46.0');
-    expect(PATCH_NOTES[8].version).toBe('v12.45.0');
-    expect(PATCH_NOTES[9].version).toBe('v12.44.0');
-    expect(PATCH_NOTES[10].version).toBe('v12.43.0');
-    expect(PATCH_NOTES[11].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[12].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[13].version).toBe('v12.41.0');
-    expect(PATCH_NOTES[14].version).toBe('v12.40.0');
-    expect(PATCH_NOTES[15].version).toBe('v12.39.0');
-    expect(PATCH_NOTES[16].version).toBe('v12.38.1');
+    expect(PATCH_NOTES[5].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[6].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[7].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[8].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[9].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[10].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[11].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[12].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[13].version).toBe('v12.42.0');
+    expect(PATCH_NOTES[14].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[15].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[16].version).toBe('v12.39.0');
+    expect(PATCH_NOTES[17].version).toBe('v12.38.1');
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.49.0 ~ v12.53.0');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12530')");
-    expect(whatsNewSrc).toContain("activeTab === 'v12490'");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.50.0 ~ v12.54.0');
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12540')");
+    expect(whatsNewSrc).toContain("activeTab === 'v12500'");
+    expect(whatsNewSrc).not.toContain("activeTab === 'v12490'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12480'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12470'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12460'");
@@ -393,7 +402,7 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(whatsNewSrc).not.toContain("activeTab === 'v12390'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12381'");
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = JSON.stringify(PATCH_NOTES[4]);
+    const text = JSON.stringify(PATCH_NOTES[5]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
   });
 });

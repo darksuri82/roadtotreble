@@ -377,6 +377,14 @@ export function resolveRolePassLean(params: {
       // up-back-through: the wall lays it off to the runner facing the play
       if (fwd < 0 && dist <= 0.16) lean += 0.007;
       break;
+    // v12.54.0 the false nine slips the runner in behind; the tuck-in full-back keeps it simple
+    case 'false_nine':
+      if (fwd > 0.06 && (flightType === 'through_ball' || bypassed >= 1)) lean += 0.008;
+      break;
+    case 'tuck_in_fb':
+      if (dist <= 0.2 && !aerial) lean += 0.003;
+      else if (fwd > 0.3) lean -= 0.003;
+      break;
     default:
       break;
   }
@@ -393,6 +401,13 @@ export function resolveRolePassLean(params: {
       break;
     case 'mezzala':
       if (destDepth > 0.82) lean += 0.003;
+      break;
+    // v12.54.0 the shadow striker is found on his late run; the false nine to feet in the pocket
+    case 'shadow_striker':
+      if (destDepth > 0.78 && fwd > 0.02) lean += 0.005;
+      break;
+    case 'false_nine':
+      if (destDepth >= 0.55 && destDepth <= 0.78 && central) lean += 0.003;
       break;
     default:
       break;
@@ -447,6 +462,9 @@ export function resolveRoleTakeOnLean(params: {
       return depth > 0.7 && off >= 0.12 && off <= 0.32 ? 0.007 : 0;
     case 'free_roam_10':
       return depth > 0.6 ? 0.004 : 0;
+    // v12.54.0 the false nine turns and runs at the back line from the pocket
+    case 'false_nine':
+      return depth > 0.55 && off < 0.2 ? 0.004 : 0;
     default:
       return 0;
   }
@@ -474,6 +492,13 @@ export function resolveRoleShotLean(params: {
     case 'regista':
     case 'ball_winner_anchor':
       return -0.006;
+    // v12.54.0 the late arrival finishes, the box-to-box hits it from the edge, the false nine plays in
+    case 'shadow_striker':
+      return depth >= 0.8 && off < 0.2 ? 0.01 : 0;
+    case 'box_to_box':
+      return depth >= 0.75 && depth <= 0.88 && off < 0.22 ? 0.005 : 0;
+    case 'false_nine':
+      return depth < 0.8 ? -0.004 : 0;
     default:
       return 0;
   }

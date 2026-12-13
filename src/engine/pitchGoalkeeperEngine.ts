@@ -3,6 +3,7 @@
 // angle tracking while the Director plays a highlight (never touching a confirmed outcome).
 // ============================================================================
 
+import { isInsidePenaltyBox, PENALTY_BOX_DEPTH, PENALTY_BOX_HALF_WIDTH } from './pitchBallRoll';
 import { isBallOutOfPlay, isLongBallTargetMan, STRONG_TARGET_MAN_AER } from './pitchRestartEngine';
 import {
   applyAgentSteering,
@@ -22,8 +23,13 @@ import {
   predictLooseBallMeetPoint,
   recordBallTouch,
   setAgentPose,
+  GK_HELD_BALL_Z,
+  isKeeperHoldPose,
+  resolveKeeperHoldGait,
 } from './pitchSkillBallPhysics';
+import { meterDist, PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
 import { resolveAgentComposure, resolveAgentFootballIq } from './pitchTacticalParams';
+import { hashUnit } from './pitchOffsideEngine';
 import type {
   PitchKeeperDistribution,
   PitchKeeperDistributionMode,
@@ -80,9 +86,47 @@ export const GK_PUNCH_CONTEST_DIST = 0.042;
 export const GK_PUNCH_MIN_Z = 0.18;
 /** 1v1: he spreads himself (star block) once the carrier is this close. */
 export const GK_SPREAD_CARRIER_DIST = 0.06;
-/** Inside his own penalty area (16.5m x 40.3m on 105 x 68). */
-const OWN_BOX_DEPTH = 16.5 / 105;
-const OWN_BOX_HALF_WIDTH = 20.16 / 68;
+/**
+ * v12.54 1v1 composure: inside this gap he stops coming and holds his ground, set low, for 0.35-0.75 s
+ * by his composure - the striker has to commit first (closer than the spread gap, the block goes in).
+ */
+export const GK_HOLD_GROUND_START_DIST = 0.105;
+export const GK_HOLD_GROUND_MIN_SEC = 0.35;
+export const GK_HOLD_GROUND_MAX_SEC = 0.75;
+/** v12.54 the split-step set: an opponent on the ball within ~22 m of goal, not yet in his face. */
+export const GK_SPLIT_STEP_MAX_DEPTH = 0.21;
+export const GK_SPLIT_STEP_MAX_Y_OFFSET = 0.26;
+export const GK_SPLIT_STEP_MIN_GAP_M = 7;
+export const GK_SPLIT_STEP_MAX_GK_SPEED_MS = 3.2;
+export const GK_SPLIT_STEP_COOLDOWN_SEC = 3.0;
+export const GK_SPLIT_STEP_SEC = 0.32;
+/**
+ * v12.54 the ball at his feet under a press: a composed keeper rolls it under his sole while the man is
+ * still 6-12 m away (the press is drawn in, the lane behind it opens), and with the man on top of him
+ * (< 3 m) sells the clearance and cuts it past him (the presser is wrong-footed).
+ */
+export const GK_SOLE_BAIT_MIN_DIST = 0.06;
+export const GK_SOLE_BAIT_MAX_DIST = 0.12;
+export const GK_SOLE_BAIT_MIN_COMPOSURE = 66;
+export const GK_SOLE_BAIT_MIN_SEC = 0.35;
+export const GK_SOLE_BAIT_MAX_SEC = 0.6;
+export const GK_FAKE_CUT_MAX_DIST = 0.03;
+export const GK_FAKE_CUT_MIN_COMPOSURE = 74;
+export const GK_FAKE_CUT_SEC = 0.5;
+export const GK_FAKE_CUT_WRONG_FOOT_SEC = 0.45;
+export const GK_FOOT_COMPOSURE_COOLDOWN_SEC = 6;
+/** v12.54 the wave up the pitch (calm / punt holds with 3+ of his own still deep) and the bounce. */
+export const GK_WAVE_PUSH_UP_AT_SEC = 0.35;
+export const GK_WAVE_PUSH_UP_SEC = 0.55;
+export const GK_WAVE_DEEP_DEPTH = 0.34;
+export const GK_WAVE_MAX_SPEED_MS = 1.0;
+export const GK_HOLD_BOUNCE_FROM_SEC = 0.3;
+/** He starts a bounce only with this much of his hold left (the release then waits for the catch). */
+export const GK_HOLD_BOUNCE_MIN_LEFT_SEC = 0.55;
+export const GK_HOLD_BOUNCE_SHARE = 0.55;
+/** Inside his own penalty area (16.5m x 40.3m on 105 x 68) - v12.54 the shared Law 1 box. */
+const OWN_BOX_DEPTH = PENALTY_BOX_DEPTH;
+const OWN_BOX_HALF_WIDTH = PENALTY_BOX_HALF_WIDTH;
 
 export interface GoalkeeperStepContext {
   state: PitchSimState;
@@ -203,7 +247,7 @@ function keeperPunchClear(ctx: GoalkeeperStepContext, gk: PlayerAgentState): voi
 }
 
 function isInOwnBox(isHome: boolean, x: number, y: number): boolean {
-  return getAttackDepth(isHome, x) <= OWN_BOX_DEPTH && Math.abs(y - 0.5) <= OWN_BOX_HALF_WIDTH;
+  return isInsidePenaltyBox(getAttackDepth(isHome, x), y);
 }
 
 /** v12.45 a keeper's hands on a ball in his box: the scoop below the knee, the catch above it. */
@@ -214,6 +258,8 @@ function keeperHandsClaim(state: PitchSimState, gk: PlayerAgentState, isHome: bo
 function setKeeperMode(state: PitchSimState, gk: PlayerAgentState, mode: PlayerAgentState['gkMode']): void {
   if (gk.gkMode === mode) return;
   gk.gkMode = mode;
+  // v12.54 a new phase: the next 1v1 starts with a fresh hold
+  if (mode !== 'one_v_one') gk.gkHoldGroundUntil = null;
   if (mode === 'sweep') state.stats.gkSweeps = (state.stats.gkSweeps ?? 0) + 1;
   else if (mode === 'one_v_one') state.stats.gkRushes = (state.stats.gkRushes ?? 0) + 1;
 }
@@ -260,6 +306,22 @@ function steerKeeperOntoDirectorLooseBall(ctx: GoalkeeperStepContext, gk: Player
  * v12.42 the defending keeper's decisions for this tick. Returns true when it moved him (the caller
  * then leaves him alone), false to fall back to his ordinary positioning.
  */
+/**
+ * v12.54 the split-step set: an opponent on the ball comes into shooting range - the keeper times a
+ * small hop and lands set on his toes (once per approach, never while he is on the move or rushing).
+ */
+function maybeKeeperSplitStep(state: PitchSimState, gk: PlayerAgentState, carrier: PlayerAgentState, isHome: boolean): void {
+  if (gk.spriteActionLockTimer > 0 || gk.gkBallInHands || carrier.sentOff) return;
+  if (state.simTime - (gk.gkSplitStepAt ?? -99) < GK_SPLIT_STEP_COOLDOWN_SEC) return;
+  if (getAttackDepth(isHome, carrier.x) > GK_SPLIT_STEP_MAX_DEPTH) return;
+  if (Math.abs(carrier.y - 0.5) > GK_SPLIT_STEP_MAX_Y_OFFSET) return;
+  if (meterDist(carrier.x - gk.x, carrier.y - gk.y) < GK_SPLIT_STEP_MIN_GAP_M) return;
+  if (Math.hypot(gk.vx * PITCH_LENGTH_M, gk.vy * PITCH_WIDTH_M) > GK_SPLIT_STEP_MAX_GK_SPEED_MS) return;
+  gk.gkSplitStepAt = state.simTime;
+  setAgentPose(gk, 'gk_split_step_set', GK_SPLIT_STEP_SEC, 'none');
+  state.stats.gkSplitSteps = (state.stats.gkSplitSteps ?? 0) + 1;
+}
+
 export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean {
   const { state, isHome, agents, oppAgents, doctrine, dt } = ctx;
   const gk = agents[0];
@@ -282,6 +344,11 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
   if (dir) {
     setKeeperMode(state, gk, null);
     if (dir.isHomeAttack === isHome) return false;
+    // v12.54 the set before the shot (pose only: the record still decides the outcome)
+    if ((dir.stage === 'approach' || dir.stage === 'execute_route') && ball.ownerTeamIsHome === !isHome && ball.ownerIdx !== null) {
+      const dirCarrier = oppAgents[ball.ownerIdx];
+      if (dirCarrier) maybeKeeperSplitStep(state, gk, dirCarrier, isHome);
+    }
     if (gk.directorSteerAt === state.simTime) return true;
     if (dir.stage === 'shot_flight' || dir.stage === 'set_piece_setup') return true;
     // v12.49 a loose low ball in his box he clearly gets to before every attacker: he goes for it
@@ -416,19 +483,42 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
         return true;
       }
       const p = resolveKeeperBisectorPoint(isHome, ball.x, ball.y, depth);
+      // v12.54 holding his ground: inside ~11 m he stops coming, sets low and makes the striker commit
+      // first (0.35-0.75 s by his composure); the striker closing to the spread gap ends it at once
+      const carrierGap = Math.hypot(carrier.x - gk.x, carrier.y - gk.y);
+      if (
+        gk.gkHoldGroundUntil == null &&
+        carrierGap <= GK_HOLD_GROUND_START_DIST &&
+        carrierGap > GK_SPREAD_CARRIER_DIST &&
+        gk.spriteActionLockTimer <= 0
+      ) {
+        const comp01 = clamp((resolveAgentComposure(gk.profile, { staminaPct: gk.staminaPct }) - 55) / 40, 0, 1);
+        const holdSec = lerp(GK_HOLD_GROUND_MIN_SEC, GK_HOLD_GROUND_MAX_SEC, comp01);
+        gk.gkHoldGroundUntil = state.simTime + holdSec;
+        setAgentPose(gk, 'gk_smother_hold_ground', holdSec, 'none');
+        state.stats.gkHoldGrounds = (state.stats.gkHoldGrounds ?? 0) + 1;
+      }
+      let holding = gk.gkHoldGroundUntil != null && state.simTime < gk.gkHoldGroundUntil;
+      if (holding && carrierGap <= GK_SPREAD_CARRIER_DIST) {
+        // the striker has committed: the block goes in now
+        gk.gkHoldGroundUntil = state.simTime;
+        if (gk.spriteAction === 'gk_smother_hold_ground') gk.spriteActionLockTimer = 0;
+        holding = false;
+      }
       applyAgentSteering({
         agent: gk,
-        targetX: p.x,
-        targetY: p.y,
-        sprintDemand: 1,
+        targetX: holding ? lerp(gk.x, p.x, 0.2) : p.x,
+        targetY: holding ? lerp(gk.y, p.y, 0.5) : p.y,
+        sprintDemand: holding ? 0.3 : 1,
         teammates: agents,
         jockeyBallPos: { x: ball.x, y: ball.y },
         doctrine,
         dt,
         skipSeparation: true,
-        speedBoost: GK_RUSH_SPEED_BOOST,
+        speedBoost: holding ? undefined : GK_RUSH_SPEED_BOOST,
         isDefendingTeam: true,
       });
+      if (holding) return true;
       // v12.45 set and spread (star block) as the striker arrives
       if (
         Math.hypot(carrier.x - gk.x, carrier.y - gk.y) <= GK_SPREAD_CARRIER_DIST &&
@@ -440,6 +530,8 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
       }
       return true;
     }
+    // v12.54 not through, but on the ball in shooting range: the split-step set
+    maybeKeeperSplitStep(state, gk, carrier, isHome);
   }
 
   // (3) A loose ball / a slow pass into his zone that he reaches first: off his line, flat out
@@ -554,9 +646,95 @@ export function capPressedKeeperDecision(state: PitchSimState, isHome: boolean):
   const gk = (isHome ? state.homeAgents : state.awayAgents)[0];
   const opps = isHome ? state.awayAgents : state.homeAgents;
   if (!gk) return;
-  if (nearestOutfieldDist(opps, gk.x, gk.y) <= GK_PRESSED_RADIUS) {
+  // v12.54 the press can arrive at any moment of his hold, not only when he decides
+  if (tryKeeperFootComposure(state, gk, isHome, opps, isHome ? state.homeDoctrine : state.awayDoctrine)) return;
+  const near = nearestOutfieldDist(opps, gk.x, gk.y);
+  // v12.54 his sole bait / fake-and-cut runs its beat; the man arriving on top of him ends the bait
+  const fc = state.gkFootComposure;
+  if (fc && fc.isHome === isHome && state.simTime < fc.until) {
+    if (fc.kind !== 'sole_bait' || near > GK_FAKE_CUT_MAX_DIST * 1.15) return;
+    fc.until = state.simTime;
+    state.carrierDecisionDelay = Math.min(state.carrierDecisionDelay, state.carrierHoldTimer);
+    return;
+  }
+  if (near <= GK_PRESSED_RADIUS) {
     state.carrierDecisionDelay = Math.min(state.carrierDecisionDelay, GK_PRESSED_DECISION_SEC);
   }
+}
+
+/**
+ * v12.54 the keeper's composure with the ball at his feet in his own third. A composed keeper with the
+ * press coming (6-12 m, closing) rolls it under his sole and waits for the man to commit (0.35-0.6 s):
+ * the press is drawn in and the lane behind it opens for the pass that follows. With the man already on
+ * top of him (< 3 m) a very composed one sells the clearance and cuts it past him (wrong-footed).
+ * true = the decision is this move (the pass comes on the next decision).
+ */
+export function tryKeeperFootComposure(
+  state: PitchSimState,
+  gk: PlayerAgentState,
+  isHome: boolean,
+  opps: readonly PlayerAgentState[],
+  doctrine: TeamTacticalDoctrine,
+): boolean {
+  if (gk.slotIndex !== 0 || gk.gkBallInHands || state.director || state.restart || state.keeperDistribution) return false;
+  if (state.ball.ownerTeamIsHome !== isHome || state.ball.ownerIdx !== 0) return false;
+  if (state.simTime < (gk.gkFootComposureCooldownUntil ?? 0)) return false;
+  const fcActive = state.gkFootComposure;
+  if (fcActive && fcActive.isHome === isHome && state.simTime < fcActive.until) return false;
+  if (getAttackDepth(isHome, gk.x) > 0.3) return false;
+  let pressIdx = -1;
+  let d = 99;
+  for (let i = 1; i < opps.length; i += 1) {
+    const o = opps[i];
+    if (o.sentOff) continue; // v12.51 walking off after a red card
+    const od = Math.hypot(o.x - gk.x, o.y - gk.y);
+    if (od < d) {
+      d = od;
+      pressIdx = i;
+    }
+  }
+  if (pressIdx < 0) return false;
+  const presser = opps[pressIdx];
+  const tx = gk.x - presser.x;
+  const ty = gk.y - presser.y;
+  const tl = Math.max(1e-4, Math.hypot(tx, ty));
+  const closing = (presser.vx * tx + presser.vy * ty) / tl;
+  const comp = resolveAgentComposure(gk.profile, { staminaPct: gk.staminaPct, teamComposure: doctrine.composure });
+  const key = `gkfc|${state.homeTeamId}|${state.awayTeamId}|${isHome ? 1 : 0}|${state.ball.touchSeq ?? 0}`;
+  const dir = isHome ? 1 : -1;
+  if (d < GK_FAKE_CUT_MAX_DIST) {
+    if (comp < GK_FAKE_CUT_MIN_COMPOSURE) return false;
+    const skill = clamp((comp - GK_FAKE_CUT_MIN_COMPOSURE) / 20, 0, 1) * 0.6 + clamp((gk.profile.attrs.dri - 40) / 40, 0, 1) * 0.4;
+    if (hashUnit(`${key}|cut`) >= 0.2 + skill * 0.55) return false;
+    // sells the clearance, then the inside of the boot takes it across, away from the man
+    const side = gk.y >= presser.y ? 1 : -1;
+    gk.targetX = clamp(gk.x + dir * 0.008, 0.02, 0.98);
+    gk.targetY = clamp(gk.y + side * 0.032, 0.06, 0.94);
+    gk.carrierPhase = 'carry_space';
+    gk.lastActionId = 'gk_fake_cut';
+    setAgentPose(gk, 'gk_calm_fake_cut', GK_FAKE_CUT_SEC, 'none');
+    presser.wrongFootedTimer = Math.max(presser.wrongFootedTimer, GK_FAKE_CUT_WRONG_FOOT_SEC);
+    state.gkFootComposure = { isHome, kind: 'fake_cut', until: state.simTime + GK_FAKE_CUT_SEC, pressIdx };
+    gk.gkFootComposureCooldownUntil = state.simTime + GK_FOOT_COMPOSURE_COOLDOWN_SEC;
+    state.carrierDecisionDelay = state.carrierHoldTimer + GK_FAKE_CUT_SEC;
+    state.stats.gkCalmFakeCuts = (state.stats.gkCalmFakeCuts ?? 0) + 1;
+    return true;
+  }
+  if (d < GK_SOLE_BAIT_MIN_DIST || d > GK_SOLE_BAIT_MAX_DIST || closing < 0.02) return false;
+  if (comp < GK_SOLE_BAIT_MIN_COMPOSURE) return false;
+  const skill = clamp((comp - GK_SOLE_BAIT_MIN_COMPOSURE) / 25, 0, 1);
+  if (hashUnit(`${key}|bait`) >= 0.3 + skill * 0.5) return false;
+  const pauseSec = lerp(GK_SOLE_BAIT_MIN_SEC, GK_SOLE_BAIT_MAX_SEC, hashUnit(`${key}|len`) * (0.5 + skill * 0.5));
+  gk.targetX = gk.x;
+  gk.targetY = gk.y;
+  gk.carrierPhase = 'draw_and_release';
+  gk.lastActionId = 'gk_sole_bait';
+  setAgentPose(gk, 'gk_foot_sole_bait', pauseSec, 'none');
+  state.gkFootComposure = { isHome, kind: 'sole_bait', until: state.simTime + pauseSec, pressIdx };
+  gk.gkFootComposureCooldownUntil = state.simTime + GK_FOOT_COMPOSURE_COOLDOWN_SEC;
+  state.carrierDecisionDelay = state.carrierHoldTimer + pauseSec;
+  state.stats.gkSoleBaits = (state.stats.gkSoleBaits ?? 0) + 1;
+  return true;
 }
 
 // ============================================================================
@@ -917,6 +1095,17 @@ export function stepKeeperDistributionDecision(state: PitchSimState, dt: number,
   if (!plan) {
     if (!gk.gkBallInHands) return false;
     plan = startKeeperDistribution(state, gk, isHome, cueImminent);
+    // v12.54 a calm / safe hold: he may bounce it between looks, and waves a deep back line up once
+    if (plan.mode !== 'fast_counter') {
+      const key = `gkhold|${state.homeTeamId}|${state.awayTeamId}|${isHome ? 1 : 0}|${ball.touchSeq ?? 0}`;
+      plan.bounceWanted = hashUnit(`${key}|bounce`) < GK_HOLD_BOUNCE_SHARE;
+      const mates = isHome ? state.homeAgents : state.awayAgents;
+      let deep = 0;
+      for (let i = 1; i < mates.length; i += 1) {
+        if (!mates[i].sentOff && getAttackDepth(isHome, mates[i].x) <= GK_WAVE_DEEP_DEPTH) deep += 1;
+      }
+      plan.waveWanted = deep >= 3 && hashUnit(`${key}|wave`) < 0.75;
+    }
     state.keeperDistribution = plan;
     bumpDistributionStat(state, plan.mode);
   }
@@ -956,9 +1145,37 @@ export function stepKeeperDistributionDecision(state: PitchSimState, dt: number,
 
   // (a) holding it: scan, then release
   plan.timer += dt;
-  if (gk.spriteActionLockTimer <= 0 && gk.spriteAction !== 'gk_hold_scan') setAgentPose(gk, 'gk_hold_scan', 0.2, 'none');
+  if (gk.spriteAction === 'gk_getup_with_ball' && !plan.gotUp) {
+    plan.gotUp = true;
+    state.stats.gkGetups = (state.stats.gkGetups ?? 0) + 1;
+  }
+  if (gk.spriteActionLockTimer <= 0 && !gk.gkGetupPending) {
+    // v12.54 the hold by his pace (the cradled walk / the jog under one arm / the standing scan); standing
+    // with time left he waves a deep line up once, or bounces it between looks
+    const speedMs = Math.hypot(gk.vx * PITCH_LENGTH_M, gk.vy * PITCH_WIDTH_M);
+    let pose = resolveKeeperHoldGait(speedMs, gk.spriteAction);
+    if (speedMs < GK_WAVE_MAX_SPEED_MS && plan.waveWanted && !plan.waved && plan.timer >= GK_WAVE_PUSH_UP_AT_SEC) {
+      plan.waved = true;
+      pose = 'gk_wave_push_up';
+      state.stats.gkWavePushUps = (state.stats.gkWavePushUps ?? 0) + 1;
+    } else if (
+      pose === 'gk_hold_scan' &&
+      plan.bounceWanted &&
+      !plan.bounced &&
+      plan.timer >= GK_HOLD_BOUNCE_FROM_SEC &&
+      plan.holdSec - plan.timer >= GK_HOLD_BOUNCE_MIN_LEFT_SEC
+    ) {
+      plan.bounced = true;
+      pose = 'gk_hold_bounce';
+      gk.spriteAnimTimer = 0;
+      state.stats.gkHoldBounces = (state.stats.gkHoldBounces ?? 0) + 1;
+    }
+    setAgentPose(gk, pose, pose === 'gk_wave_push_up' ? GK_WAVE_PUSH_UP_SEC : 0.2, 'none');
+  }
   if (plan.timer < plan.holdSec && plan.timer < GK_HOLD_CAP_SEC) return true;
-  if (gk.spriteActionLockTimer > 0 && gk.spriteAction !== 'gk_hold_scan' && plan.timer < GK_HOLD_CAP_SEC) return true;
+  if (gk.spriteActionLockTimer > 0 && !isKeeperHoldPose(gk.spriteAction) && plan.timer < GK_HOLD_CAP_SEC) return true;
+  // the bounced ball is released from his hands, never off the turf
+  if (gk.spriteAction === 'gk_hold_bounce' && ball.z < GK_HELD_BALL_Z - 0.02 && plan.timer < GK_HOLD_CAP_SEC) return true;
 
   if (plan.mode === 'fast_counter') {
     const throwTo = pickDistributionTarget(gk, isHome, agents, opps, GK_OVERARM_MIN_M, GK_OVERARM_MAX_M, GK_THROW_MIN_SPACE, GK_THROW_MIN_LANE, true);

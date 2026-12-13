@@ -31,24 +31,34 @@ export const ROLE_GUIDE_USE_CASE: Record<PlayerRoleId, string> = {
   line_breaker_st: '하이라인 상대 · 역습 · 레지스타 롱스루 마무리',
   sweeper_keeper: '하이라인 · 점유 빌드업 · 상대 배후 침투 ST',
   line_shot_stopper: '로우블록 · 상대 타겟맨/컷인 슈터가 위협적일 때',
+  // v12.54.0
+  false_nine: '센터백을 끌어내 인사이드 FW·섀도 ST가 침투할 중앙 통로를 열 때',
+  box_to_box: '레지스타 옆에서 양 박스를 오가며 압박·늦은 쇄도를 더할 때',
+  shadow_striker: '폴스 9·타겟맨 뒤에서 2선 늦은 침투로 박스 숫자를 늘릴 때',
+  tuck_in_fb: '반대편 오버래핑 WB와 짝지어 비대칭 3백 빌드업을 만들 때',
 };
 
 /** ⑤ Recommended combo partners (each pair is a real combination synergy in the engine). */
 export const ROLE_GUIDE_COMBOS: Record<PlayerRoleId, readonly PlayerRoleId[]> = {
-  regista: ['line_breaker_st'],
+  regista: ['line_breaker_st', 'box_to_box'],
   ball_winner_anchor: ['free_roam_10', 'mezzala', 'overlapping_wb'],
   mezzala: ['ball_winner_anchor'],
   free_roam_10: ['ball_winner_anchor'],
-  overlapping_wb: ['inside_forward', 'ball_winner_anchor', 'covering_stopper', 'target_man'],
+  overlapping_wb: ['inside_forward', 'ball_winner_anchor', 'covering_stopper', 'target_man', 'tuck_in_fb'],
   inverted_fb: ['touchline_winger'],
   ball_playing_cb: ['covering_stopper', 'sweeper_keeper'],
   covering_stopper: ['ball_playing_cb', 'overlapping_wb', 'line_shot_stopper'],
   touchline_winger: ['target_man', 'inverted_fb'],
-  inside_forward: ['overlapping_wb'],
+  inside_forward: ['overlapping_wb', 'false_nine'],
   target_man: ['touchline_winger', 'overlapping_wb'],
   line_breaker_st: ['regista'],
   sweeper_keeper: ['ball_playing_cb'],
   line_shot_stopper: ['covering_stopper'],
+  // v12.54.0
+  false_nine: ['inside_forward', 'shadow_striker'],
+  box_to_box: ['regista'],
+  shadow_striker: ['false_nine'],
+  tuck_in_fb: ['overlapping_wb'],
 };
 
 /** ④ Roles that beat this role (counter risks), strongest first. */
@@ -99,5 +109,17 @@ export const ROLE_COUNTER_CHEAT_SHEET: readonly RoleCounterCheatEntry[] = [
     threat: '상대 로우블록',
     answer: ['target_man', 'mezzala', 'free_roam_10'],
     why: '공중전 · 늦은 침투 · 라인 사이 포켓으로 밀집 수비를 연다',
+  },
+  {
+    id: 'vs_false_nine',
+    threat: '상대 폴스 9 · 섀도 ST',
+    answer: ['ball_winner_anchor'],
+    why: '내려오는 9번의 하강 지점과 2선 침투 길목을 앵커가 먼저 점유한다',
+  },
+  {
+    id: 'vs_tuck_in',
+    threat: '상대 턱인 풀백 · 비대칭 3백',
+    answer: ['touchline_winger'],
+    why: '안으로 좁혀 선 풀백 바깥 터치라인에서 1대1을 연다',
   },
 ];

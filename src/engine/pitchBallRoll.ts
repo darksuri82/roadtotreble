@@ -27,6 +27,32 @@ export const PITCH_LINE_OUT_X_MAX = 1 + BALL_RADIUS_M / PITCH_LENGTH_M;
 export const PITCH_LINE_OUT_Y_MIN = -BALL_RADIUS_M / PITCH_WIDTH_M;
 export const PITCH_LINE_OUT_Y_MAX = 1 + BALL_RADIUS_M / PITCH_WIDTH_M;
 
+/**
+ * v12.54 the penalty area, one size for every rule that reads it (Law 1: 16.5 m from the goal line,
+ * 20.16 m either side of the centre - 40.32 m across). Depth is counted from the goal the area guards.
+ */
+export const PENALTY_BOX_DEPTH = 16.5 / PITCH_LENGTH_M;
+export const PENALTY_BOX_HALF_WIDTH = 20.16 / PITCH_WIDTH_M;
+/**
+ * v12.54 a penalty is only given a clear step inside the white line (about 0.6 m deep, 0.8 m in from
+ * the side lines), so no foul on the line - or a pixel outside it - ever reads as a penalty.
+ */
+export const PENALTY_FOUL_DEPTH_MARGIN = 0.006;
+export const PENALTY_FOUL_WIDTH_MARGIN = 0.012;
+
+/** v12.54 inside the penalty area of the goal it guards (`ownDepth` 0 = that goal line). */
+export function isInsidePenaltyBox(ownDepth: number, y: number): boolean {
+  return ownDepth <= PENALTY_BOX_DEPTH && Math.abs(y - 0.5) <= PENALTY_BOX_HALF_WIDTH;
+}
+
+/** v12.54 a foul here is a penalty: clearly inside the box the attack is facing (`attackDepth` 1 = goal line). */
+export function isInsidePenaltyBoxForPenalty(attackDepth: number, y: number): boolean {
+  return (
+    attackDepth >= 1 - PENALTY_BOX_DEPTH + PENALTY_FOUL_DEPTH_MARGIN &&
+    Math.abs(y - 0.5) <= PENALTY_BOX_HALF_WIDTH - PENALTY_FOUL_WIDTH_MARGIN
+  );
+}
+
 /** v12.52 the whole ball is over a goal line or a touch line (Law 9). */
 export function isBallWhollyOverLine(x: number, y: number): boolean {
   return x < PITCH_LINE_OUT_X_MIN || x > PITCH_LINE_OUT_X_MAX || y < PITCH_LINE_OUT_Y_MIN || y > PITCH_LINE_OUT_Y_MAX;

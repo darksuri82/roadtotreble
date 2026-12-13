@@ -611,8 +611,8 @@ describe('v12.42.0 ball handling', () => {
   }, 180_000);
 
   it('9. 30 actions / 216 frames: dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear are 6 real frames', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(88); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove)
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(107); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     for (const action of ['dribble_cut', 'sole_roll_turn', 'chest_trap', 'gk_sweep_clear'] as const) {
@@ -748,7 +748,8 @@ describe('v12.42.0 larger pitch and spacing', () => {
         expect(after / before, `${viewW}x${viewH} #${k}`).toBeLessThan(1.08);
       });
     }
-    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.039 * 0.8, 6);
+    // v12.54 the redrawn sprint (+76 / -68) pushes 50.1 / 48.3 px further per cycle on the same turf
+    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0324, 6);
     expect(PITCH_STRIDE_LENGTHS.dribble_run).toBeCloseTo(0.0335 * 0.8, 6);
     expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.032 * 0.8, 6);
     expect(PITCH_STRIDE_MAX_CYCLES_PER_SEC).toBeCloseTo(5.2 * 1.25, 6);
@@ -814,22 +815,22 @@ describe('v12.42.0 larger pitch and spacing', () => {
     for (const title of [VAR_CHECK_TITLE, VAR_VERDICT_TITLE_IFK, VAR_VERDICT_TITLE_NO_GOAL]) {
       expect(title).not.toMatch(/AI|봇|컴퓨터/);
     }
-    // v12.53.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
+    // v12.54.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
     // the five-tab popup with v12.46.0, the v12.42.1 tab with v12.47.0)
-    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[2].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[3].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.51.0');
     expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.50.0');
     expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[11].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[12].version).toBe('v12.42.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[11]))).toBe(false);
+    expect(PATCH_NOTES[5].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[12].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[13].version).toBe('v12.42.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[12]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12530')");
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[13]))).toBe(false);
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12540')");
     expect(whatsNewSrc).not.toContain('version="v12.42.0"');
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
   });

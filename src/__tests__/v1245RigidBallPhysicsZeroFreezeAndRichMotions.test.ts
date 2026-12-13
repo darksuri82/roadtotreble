@@ -697,14 +697,14 @@ describe('v12.45.0 zero-freeze loose balls', () => {
 
 describe('v12.45.0 64x64 motion library', () => {
   it('10. 35 new actions are registered: 1-connected frames, no repeated neighbour, wider than v12.37 idle', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(88); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(692); // v12.47 +12 actions, v12.48 +2 foul kinds
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(107); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47 +12 actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     expect(Object.keys(V1245_NEW_ACTIONS)).toHaveLength(35);
     // v12.47: the 12 new actions join the on-demand set too (every v12.45 body stays on demand)
     for (const action of Object.keys(V1245_NEW_ACTIONS)) expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toContain(action);
-    expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toHaveLength(49); // v12.48: + shirt pull / shove
+    expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toHaveLength(68); // v12.48: + shirt pull / shove; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame));
     const idleW = idle.maxX - idle.minX + 1;
     for (const [action, frames] of Object.entries(V1245_NEW_ACTIONS) as [PitchSpriteAction, number][]) {
@@ -892,16 +892,16 @@ describe('v12.45.0 attribute gates, determinism and release', () => {
     expect(sim.rngState).toBe(rng);
   }, 120_000);
 
-  it('15. v12.45.0 stays in the notes under v12.53.0 (its tab rolled off the 5-tab update window), without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
-    expect(PATCH_NOTES[8].version).toBe('v12.45.0');
-    expect(PATCH_NOTES[8].tag).toBe('FEATURE');
+  it('15. v12.45.0 stays in the notes under v12.54.0 (its tab rolled off the 5-tab update window), without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
+    expect(PATCH_NOTES[9].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     // v12.50.0: the v12.45.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.45.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12530')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12540')");
     const forbidden = /\bAI\b|봇|컴퓨터/;
-    expect(JSON.stringify(PATCH_NOTES[8])).not.toMatch(forbidden);
+    expect(JSON.stringify(PATCH_NOTES[9])).not.toMatch(forbidden);
     expect(patchNotesSrc.slice(0, patchNotesSrc.indexOf("'v12.44.0'"))).not.toMatch(forbidden);
   });
 });

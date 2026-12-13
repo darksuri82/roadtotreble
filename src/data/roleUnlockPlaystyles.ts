@@ -20,4 +20,9 @@ export const ROLE_UNLOCK_PLAYSTYLE_MAP: Record<PlayerRoleId, PlaystyleId> = {
   inverted_fb: 'deep_playmaker',
   sweeper_keeper: 'sweeper_keeper',
   line_shot_stopper: 'shot_stopper',
+  // v12.54.0
+  false_nine: 'complete_forward',
+  box_to_box: 'box_to_box',
+  shadow_striker: 'poacher',
+  tuck_in_fb: 'stopper_cb',
 };

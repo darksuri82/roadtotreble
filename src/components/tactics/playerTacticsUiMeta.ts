@@ -42,6 +42,11 @@ export const ROLE_CHIP_SHORT_LABELS: Record<PlayerRoleId, string> = {
   line_breaker_st: '배후ST',
   sweeper_keeper: '스위퍼',
   line_shot_stopper: '수호신',
+  // v12.54.0
+  false_nine: '폴스9',
+  box_to_box: 'B2B',
+  shadow_striker: '섀도ST',
+  tuck_in_fb: '턱인FB',
 };
 
 export const ROLE_LINE_GROUP_LABELS: Record<PlayerRoleLineGroup, string> = {

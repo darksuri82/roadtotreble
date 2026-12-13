@@ -35,6 +35,7 @@ import {
   PITCH_FX_CUE_IDS,
   PITCH_SPRITE_ACTIONS,
   type ActiveSkillMoveState,
+  type BallState,
   type PitchBroadcastBannerKind,
   type PitchFxCueId,
   type PitchShotStyleId,
@@ -225,6 +226,27 @@ const ACTION_TIMING: Readonly<
   long_throw_in: { loop: false, baseHz: 12.0, durationSec: 0.67 },
   wall_jump_block: { loop: false, baseHz: 13.0, durationSec: 0.46 },
   set_piece_signal_double: { loop: false, baseHz: 10.0, durationSec: 0.6 },
+  jostle_sprint: { loop: true, baseHz: 15.0, durationSec: 0.53 },
+  // v12.54 team play (6f each)
+  chest_layoff_drop: { loop: false, baseHz: 15.0, durationSec: 0.4 },
+  scoop_chip_through: { loop: false, baseHz: 18.0, durationSec: 0.33 },
+  outside_boot_through: { loop: false, baseHz: 18.0, durationSec: 0.33 },
+  no_look_disguise_pass: { loop: false, baseHz: 17.0, durationSec: 0.35 },
+  faked_shot_cutback: { loop: false, baseHz: 14.0, durationSec: 0.43 },
+  give_and_go_spin: { loop: false, baseHz: 16.0, durationSec: 0.38 },
+  // v12.54 keeper composure (6f / 8f)
+  gk_split_step_set: { loop: false, baseHz: 18.0, durationSec: 0.32 },
+  gk_sprint_rush: { loop: true, baseHz: 15.0, durationSec: 0.53 },
+  gk_backpedal_track: { loop: true, baseHz: 10.0, durationSec: 0.8 },
+  gk_hold_walk_cradle: { loop: true, baseHz: 8.0, durationSec: 1.0 },
+  gk_tip_over_bar: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  gk_foot_sole_bait: { loop: true, baseHz: 7.5, durationSec: 0.8 },
+  gk_calm_fake_cut: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  gk_smother_hold_ground: { loop: true, baseHz: 8.0, durationSec: 0.75 },
+  gk_getup_with_ball: { loop: false, baseHz: 13.0, durationSec: 0.62 },
+  gk_wave_push_up: { loop: false, baseHz: 11.0, durationSec: 0.55 },
+  gk_hold_bounce: { loop: true, baseHz: 11.0, durationSec: 0.73 },
+  gk_hold_jog_scan: { loop: true, baseHz: 11.0, durationSec: 0.73 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -1029,6 +1051,7 @@ export const PITCH_SPRITE_VIEW_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set
   'tempo_stride',
   'sprint',
   'chase_sprint',
+  'jostle_sprint',
   'backpedal_track',
   'jockey_defend',
   'call_for_ball',
@@ -1040,6 +1063,11 @@ export const PITCH_SPRITE_VIEW_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set
   'stop_and_go_burst',
   'decel_plant_cut',
   'gk_ready',
+  // v12.54 the keeper's rush / retreat and his walk / jog with the ball are locomotion too
+  'gk_sprint_rush',
+  'gk_backpedal_track',
+  'gk_hold_walk_cradle',
+  'gk_hold_jog_scan',
 ]);
 const VIEW_ACTION_FLAG = new Uint8Array(PITCH_SPRITE_ACTIONS.length);
 PITCH_SPRITE_ACTIONS.forEach((a, i) => {
@@ -1966,6 +1994,9 @@ const SCREEN_LIFT_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly numb
   foul_trip_fall: [0, 0, 1, 2, 2, 1, 0, 0],
   near_post_flick_header: [0, 2, 4, 3, 1, 0],
   wall_jump_block: [0, 0, 3, 5, 2, 0],
+  // v12.54 the keeper's split hop and the backward spring to tip it over
+  gk_split_step_set: [0, 1, 2, 0, 0, 0],
+  gk_tip_over_bar: [0, 1, 3, 5, 5, 4, 2, 0],
 };
 
 function expandKeyedLift(action: PitchSpriteAction, keys: readonly number[]): readonly number[] {
@@ -2035,6 +2066,19 @@ export interface PitchActionKeyframeFx {
   readonly minSpeed?: number;
   /** v12.45 render-only hitstop held once on this frame (seconds; skipped at 4x). */
   readonly hitstopSec?: number;
+  /**
+   * v12.54 decorative flourish (speed lines, the wind-slice, micro dust): drawn at 1x only. 2x keeps the
+   * plant dust and turf at the pool's half rate, 4x draws no action FX at all.
+   */
+  readonly only1x?: boolean;
+  /** v12.54 colour override for this cue (the sky speed line, the chase's dirt). */
+  readonly color?: string;
+}
+
+/** v12.54 a keyframe cue is drawn at this playback speed (1x full, 2x restrained, 4x none). */
+export function isKeyframeFxCueShownAtSpeed(cue: PitchActionKeyframeFx, speedMult: 1 | 2 | 4): boolean {
+  if (speedMult === 4) return false;
+  return !(cue.only1x && speedMult !== 1);
 }
 
 /** v12.45 the one strike hitstop of the bicycle scissors and the flying header. */
@@ -2044,6 +2088,66 @@ export const PITCH_STRIKE_HITSTOP_SEC = 0.036;
 export const PITCH_SPRINT_AFTERIMAGE_MIN_MS = 11.2;
 /** v12.52 the runner's own top speed (metres / s) must also be this high: a slow player boosted for a moment gets no trail. */
 export const PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS = 10.9;
+/** v12.54 the knock-on's own sleek afterimage: only an explosive runner (PAC 84+) flat out at 11.5 m/s. */
+export const PITCH_KNOCK_ON_AFTERIMAGE_MIN_MS = 11.5;
+export const PITCH_KNOCK_ON_AFTERIMAGE_MIN_PAC = 84;
+/** v12.54 the knock-on silhouette: a pale sky tint and a shorter life than the sprint trail (sleeker). */
+export const PITCH_KNOCK_ON_AFTERIMAGE_TINT = '#e0f2fe';
+
+export type PitchSprintAfterimageKind = 'none' | 'sprint' | 'knock_on';
+
+/**
+ * v12.54 which silhouette trail (if any) a running player leaves. The knock-on has its own: PAC 84+ and
+ * 11.5 m/s or nothing; the other explosive gaits keep the v12.52 rule (11.2 m/s and a 10.9 m/s top
+ * speed). Speeds in metres / s, `pac` from resolveAttrPac. Render-only.
+ */
+export function resolveSprintAfterimageKind(
+  action: PitchSpriteAction,
+  speedMs: number,
+  topSpeedMs: number,
+  pac: number,
+  sprintFactor: number,
+): PitchSprintAfterimageKind {
+  if (sprintFactor <= 0.88) return 'none';
+  if (action === 'knock_on_sprint') {
+    return speedMs >= PITCH_KNOCK_ON_AFTERIMAGE_MIN_MS && pac >= PITCH_KNOCK_ON_AFTERIMAGE_MIN_PAC ? 'knock_on' : 'none';
+  }
+  if (
+    action !== 'sprint' &&
+    action !== 'chase_sprint' &&
+    action !== 'dribble_sprint' &&
+    action !== 'stop_and_go_burst'
+  ) {
+    return 'none';
+  }
+  return topSpeedMs >= PITCH_SPRINT_AFTERIMAGE_TOP_MIN_MS && speedMs >= PITCH_SPRINT_AFTERIMAGE_MIN_MS ? 'sprint' : 'none';
+}
+
+/**
+ * v12.54 the elite passer's zip (PAS 85+ ground ball / through ball in flight): a thin sky-white streak
+ * along the ball's path and, at 1x, flecks of turf it skims up. 2x keeps a fainter streak only, 4x none.
+ */
+export interface PitchZipPassTrailStyle {
+  readonly coreAlpha: number;
+  readonly glowAlpha: number;
+  readonly turfFlecks: boolean;
+}
+export const PITCH_ZIP_TRAIL_CORE_RGB = '224, 242, 254';
+export const PITCH_ZIP_TRAIL_GLOW_RGB = '125, 211, 252';
+export const PITCH_ZIP_TRAIL_TURF_RGB = '74, 140, 62';
+
+export function resolveZipPassTrailStyle(
+  ball: Pick<BallState, 'zipPass' | 'ownerIdx' | 'flightType' | 'flightProgress'>,
+  speedMult: 1 | 2 | 4,
+): PitchZipPassTrailStyle | null {
+  if (speedMult === 4 || !ball.zipPass || ball.ownerIdx !== null) return null;
+  if (ball.flightType !== 'ground_pass' && ball.flightType !== 'through_ball') return null;
+  if (ball.flightProgress >= 1) return null;
+  return speedMult === 1
+    ? { coreAlpha: 0.55, glowAlpha: 0.22, turfFlecks: true }
+    : { coreAlpha: 0.36, glowAlpha: 0, turfFlecks: false };
+}
+
 /** v12.52 push-off dust when a player bursts into a sprint from a walk or jog (metres / s before / after). */
 export const PITCH_SPRINT_START_FROM_MS = 4.5;
 export const PITCH_SPRINT_START_TO_MS = 6.5;
@@ -2055,31 +2159,55 @@ const BEHIND = Math.PI;
  * strips with sdKeyToFrame so every cue still lands on the plant / strike / take-off / landing pose.
  */
 const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly PitchActionKeyframeFx[]>>> = {
-  // foot-plant dust on both contact squashes, a faint speed streak at full tilt
+  // foot-plant dust on both contact squashes; v12.54 the back foot flicks turf off its toe at every
+  // kick-off, white speed lines at full tilt and a sky line on the flight frame (1x only)
   sprint: [
     { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
     { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 3, kind: 'turf_spray', count: 3, ahead: -0.004, sizeMult: 0.8, minSpeed: 7.5 },
+    { frame: 7, kind: 'turf_spray', count: 3, ahead: -0.004, sizeMult: 0.8, minSpeed: 7.5 },
     { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 10.2 },
+    { frame: 0, kind: 'speed_lines', count: 1, minSpeed: 10.2, color: '#7dd3fc', only1x: true },
   ],
   dribble_run: [
     { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
     { frame: 5, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
   ],
-  // v12.44 knock-on: hard plant dust on both landings, a streak once he is flying after it
+  // v12.44 knock-on: hard plant dust on both landings, a streak once he is flying after it; v12.54 the
+  // touch that pushes it on bursts the turf, and at 1x the air splits in a twin wind-slice behind him
   knock_on_sprint: [
     { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
     { frame: 5, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
+    { frame: 0, kind: 'turf_spray', count: 5, ahead: 0.003, sizeMult: 1.1, minSpeed: 7.0 },
+    { frame: 4, kind: 'turf_spray', count: 5, ahead: 0.003, sizeMult: 1.1, minSpeed: 7.0 },
     { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 9.8 },
+    { frame: 2, kind: 'speed_lines', count: 1, turn: 0.2, minSpeed: 9.8, only1x: true },
+    { frame: 2, kind: 'speed_lines', count: 1, turn: -0.2, minSpeed: 9.8, only1x: true },
   ],
-  // v12.44 ball-glued run at pace: lighter dust, a faint streak only on a real burst
+  // v12.44 ball-glued run at pace: lighter dust, a faint streak only on a real burst; v12.54 every touch
+  // on the ball (frames 0 / 4) nicks a sharp spark of turf, with a pinch of micro dust at 1x
   dribble_sprint: [
     { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
     { frame: 5, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+    { frame: 0, kind: 'turf_spray', count: 2, ahead: 0.004, sizeMult: 0.55 },
+    { frame: 4, kind: 'turf_spray', count: 2, ahead: 0.004, sizeMult: 0.55 },
+    { frame: 0, kind: 'dust_burst', count: 1, ahead: 0.004, sizeMult: 0.5, only1x: true },
+    { frame: 4, kind: 'dust_burst', count: 1, ahead: 0.004, sizeMult: 0.5, only1x: true },
     { frame: 3, kind: 'speed_lines', count: 1, minSpeed: 9.6 },
   ],
-  // v12.44 the chase: plain foot-plant dust (no arcade streaks)
+  // v12.44 the chase; v12.54 rough dirt kicked up off every plant, clods of earth thrown back at the
+  // toe-off and, at 1x, a pale amber line of pure effort once he is flat out
   chase_sprint: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003, sizeMult: 1.15, color: '#d6c8a8' },
+    { frame: 5, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003, sizeMult: 1.15, color: '#d6c8a8' },
+    { frame: 3, kind: 'turf_spray', count: 2, ahead: -0.004, sizeMult: 0.9, color: '#7c6a4a', minSpeed: 7.5 },
+    { frame: 7, kind: 'turf_spray', count: 2, ahead: -0.004, sizeMult: 0.9, color: '#7c6a4a', minSpeed: 7.5 },
+    { frame: 0, kind: 'speed_lines', count: 1, minSpeed: 8.5, color: '#fde68a', only1x: true },
+  ],
+  // v12.54 shoulder to shoulder at full pace: plant dust and a small friction spark where they meet
+  jostle_sprint: [
     { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 3, kind: 'duel_spark', count: 2, ahead: 0.002, z: 0.9, minSpeed: 7.0 },
     { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
   ],
   // v12.44 team play: a small pulse where the heel / instep meets the ball, dust under the dummy,
@@ -2187,14 +2315,23 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
     { frame: 5, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
   ],
+  // v12.54 the first step launches a cloud: a rising puff behind the drive foot and two plumes of turf
+  // thrown back at 45deg either side of the line he leaves on
   stop_and_go_burst: [
     { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
+    { frame: 1, kind: 'puff_cloud', count: 3, ahead: -0.004, z: 0.02, sizeMult: 1.25, once: true },
+    { frame: 1, kind: 'turf_spray', count: 3, turn: Math.PI / 4, ahead: -0.003, once: true },
+    { frame: 1, kind: 'turf_spray', count: 3, turn: -Math.PI / 4, ahead: -0.003, once: true },
     { frame: 6, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
     { frame: 3, kind: 'speed_lines', count: 2, minSpeed: 8.5 },
   ],
+  // v12.54 a harder skid: a longer scar, a wall of dust ahead of the planted boot and turf sprayed
+  // forward off it as he stops
   decel_plant_cut: [
-    { frame: 0, kind: 'skid_mark', once: true },
-    { frame: 0, kind: 'dust_burst', count: 3, ahead: 0.004 },
+    { frame: 0, kind: 'skid_mark', once: true, sizeMult: 1.35 },
+    { frame: 0, kind: 'dust_burst', count: 4, ahead: 0.004, sizeMult: 1.25 },
+    { frame: 0, kind: 'turf_spray', count: 3, turn: Math.PI, ahead: 0.004, once: true },
+    { frame: 2, kind: 'puff_cloud', count: 2, ahead: 0.005, sizeMult: 0.9, once: true },
     { frame: 4, kind: 'dust_burst', count: 2, ahead: 0.003 },
     { frame: 2, kind: 'speed_lines', count: 1, turn: BEHIND, once: true, minSpeed: 5.5 },
   ],
@@ -2247,6 +2384,30 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 4, kind: 'dust_burst', count: 2, ahead: 0.004 },
   ],
   // outside-foot / behind-the-leg passes: the strike arc, then the curl ribbon
+  // v12.54 team play: a puff off the chest, a scoop of turf under the lob, the outside-boot curl,
+  // a flash where the faked swing stops dead, dust where the give-and-go spin pushes off
+  chest_layoff_drop: [
+    { frame: 1, kind: 'puff_cloud', count: 1, z: 0.6, sizeMult: 0.6 },
+    { frame: 4, kind: 'kick_arc', sizeMult: 0.45, ahead: -0.004, z: 0.06, turn: BEHIND, skipOnShot: true },
+  ],
+  scoop_chip_through: [
+    { frame: 2, kind: 'dust_burst', count: 1, ahead: 0.004 },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.55, ahead: 0.007, z: 0.18, skipOnShot: true },
+  ],
+  outside_boot_through: [
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.6, ahead: 0.008, z: 0.1, skipOnShot: true },
+    { frame: 3, kind: 'curve_ribbon', sizeMult: 0.6, ahead: 0.012, z: 0.08, skipOnShot: true },
+  ],
+  no_look_disguise_pass: [{ frame: 2, kind: 'kick_arc', sizeMult: 0.5, ahead: 0.007, z: 0.08, skipOnShot: true }],
+  faked_shot_cutback: [
+    { frame: 2, kind: 'impact_flash', sizeMult: 0.45, ahead: 0.007, z: 0.1 },
+    { frame: 4, kind: 'kick_arc', sizeMult: 0.5, ahead: -0.006, z: 0.08, turn: BEHIND, skipOnShot: true },
+  ],
+  give_and_go_spin: [
+    { frame: 1, kind: 'dust_burst', count: 1 },
+    { frame: 4, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 5, kind: 'speed_lines', count: 1, minSpeed: 6.5 },
+  ],
   pass_trivela: [
     { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND },
     { frame: 4, kind: 'kick_arc', sizeMult: 0.6, ahead: 0.008, z: 0.12, skipOnShot: true },
@@ -2336,6 +2497,22 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 3, kind: 'kick_arc', sizeMult: 0.8, ahead: 0.008, z: 0.26 },
   ],
   gk_drop_to_feet: [{ frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.006, sizeMult: 0.5 }],
+  // ---- v12.54 keeper composure ----
+  gk_split_step_set: [{ frame: 3, kind: 'dust_burst', count: 2 }],
+  gk_sprint_rush: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 5, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.003 },
+    { frame: 3, kind: 'speed_lines', count: 1, minSpeed: 8.5 },
+  ],
+  gk_tip_over_bar: [
+    { frame: 0, kind: 'dust_burst', count: 2 },
+    { frame: 3, kind: 'glove_spark', count: 3, atHead: true, ahead: 0.004 },
+    { frame: 7, kind: 'puff_cloud', count: 2 },
+  ],
+  gk_calm_fake_cut: [{ frame: 4, kind: 'dust_burst', count: 1, turn: BEHIND }],
+  gk_smother_hold_ground: [{ frame: 0, kind: 'dust_burst', count: 1 }],
+  gk_getup_with_ball: [{ frame: 2, kind: 'puff_cloud', count: 1 }],
+  gk_hold_bounce: [{ frame: 4, kind: 'puff_cloud', count: 1, ahead: 0.004, sizeMult: 0.4 }],
   // ---- v12.47 set pieces ----
   near_post_flick_header: [
     { frame: 0, kind: 'dust_burst', count: 2 },
@@ -2463,6 +2640,7 @@ export function isDistanceSyncedLocomotion(action: PitchSpriteAction): boolean {
     action === 'knock_on_sprint' ||
     action === 'dribble_sprint' ||
     action === 'chase_sprint' ||
+    action === 'jostle_sprint' ||
     isV1245PaceGait(action)
   );
 }
@@ -2476,6 +2654,11 @@ export const PITCH_V1245_PACE_GAITS: readonly PitchSpriteAction[] = [
   'decel_plant_cut',
   'backpedal_track',
   'gk_sidestep_shuffle',
+  // v12.54 keeper gaits
+  'gk_sprint_rush',
+  'gk_backpedal_track',
+  'gk_hold_walk_cradle',
+  'gk_hold_jog_scan',
 ];
 
 export function isV1245PaceGait(action: PitchSpriteAction): boolean {
@@ -2487,6 +2670,7 @@ const GAIT_DEFAULT_SPEED: Readonly<Partial<Record<PitchSpriteAction, number>>> =
   sprint: 0.18,
   knock_on_sprint: 0.18,
   chase_sprint: 0.18,
+  jostle_sprint: 0.17,
   dribble_sprint: 0.16,
   stop_and_go_burst: 0.17,
   dribble_run: 0.14,
@@ -2497,6 +2681,10 @@ const GAIT_DEFAULT_SPEED: Readonly<Partial<Record<PitchSpriteAction, number>>> =
   dribble_slow_stalk: 0.05,
   backpedal_track: 0.05,
   gk_sidestep_shuffle: 0.05,
+  gk_sprint_rush: 0.16,
+  gk_backpedal_track: 0.04,
+  gk_hold_walk_cradle: 0.02,
+  gk_hold_jog_scan: 0.05,
   walk_scan: 0.025,
 };
 
@@ -2590,6 +2778,7 @@ export function resolveAgentSpriteFrame(
     action === 'knock_on_sprint' ||
     action === 'dribble_sprint' ||
     action === 'chase_sprint' ||
+    action === 'jostle_sprint' ||
     action === 'stop_and_go_burst' ||
     action === 'tempo_stride'
       ? 0.78 + Math.min(0.62, moveSpeed * 3.0)
@@ -2712,6 +2901,7 @@ export function resolvePitchRoleBadgeStyle(
     case 'regista':
     case 'free_roam_10':
     case 'ball_playing_cb':
+    case 'false_nine':
       return {
         category: 'playmaker',
         accentColor: '#38bdf8',
@@ -2722,6 +2912,7 @@ export function resolvePitchRoleBadgeStyle(
     case 'ball_winner_anchor':
     case 'covering_stopper':
     case 'inverted_fb':
+    case 'tuck_in_fb':
       return {
         category: 'anchor',
         accentColor: '#34d399',
@@ -2733,6 +2924,7 @@ export function resolvePitchRoleBadgeStyle(
     case 'overlapping_wb':
     case 'touchline_winger':
     case 'line_breaker_st':
+    case 'box_to_box':
       return {
         category: 'runner',
         accentColor: '#fb923c',
@@ -2742,6 +2934,7 @@ export function resolvePitchRoleBadgeStyle(
       };
     case 'inside_forward':
     case 'target_man':
+    case 'shadow_striker':
       return {
         category: 'finisher',
         accentColor: '#f472b6',

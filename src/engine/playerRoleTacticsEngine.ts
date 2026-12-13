@@ -681,6 +681,11 @@ export function evaluateRoleCombinationSynergy(
   const mezzalas = active.filter((a) => a.roleId === 'mezzala');
   const sweeperKeepers = active.filter((a) => a.roleId === 'sweeper_keeper');
   const lineShotStoppers = active.filter((a) => a.roleId === 'line_shot_stopper');
+  // v12.54.0
+  const falseNines = active.filter((a) => a.roleId === 'false_nine');
+  const boxToBoxes = active.filter((a) => a.roleId === 'box_to_box');
+  const shadowStrikers = active.filter((a) => a.roleId === 'shadow_striker');
+  const tuckInFbs = active.filter((a) => a.roleId === 'tuck_in_fb');
 
   const hasCoverRole = anchors.length > 0 || stoppers.length > 0;
   let overlapCoverMitigation = 0;
@@ -798,12 +803,62 @@ export function evaluateRoleCombinationSynergy(
     addZoneModifiers(zoneModifiers, { boxCompactness: 2.0 });
   }
 
+  // Synergy 10 (v12.54.0): false_nine + inside_forward -> the centre the 9 vacates is attacked from wide
+  if (falseNines.length > 0 && insideForwards.length > 0) {
+    synergies.push({
+      id: 'false_nine_inside_runs',
+      label: '폴스 9 하강 + 인사이드 침투',
+      detail: '폴스 9이 센터백을 끌고 내려온 중앙 통로로 인사이드 포워드가 대각선으로 파고듭니다',
+      involvedPlayerIds: [falseNines[0].playerId, insideForwards[0].playerId],
+    });
+    addZoneModifiers(zoneModifiers, { boxPresence: 2.6, midfieldControl: 1.6 });
+    addRouteModifiers(routeModifiers, { centralMult: 0.07 });
+  }
+
+  // Synergy 11 (v12.54.0): false_nine + shadow_striker -> the 9 drops, the shadow runs beyond
+  if (falseNines.length > 0 && shadowStrikers.length > 0) {
+    synergies.push({
+      id: 'false_nine_shadow_runs',
+      label: '폴스 9 + 섀도 침투 교대',
+      detail: '내려오는 9번과 그 뒤를 지나 박스로 쇄도하는 섀도 스트라이커가 수비 라인의 마크를 엇갈리게 만듭니다',
+      involvedPlayerIds: [falseNines[0].playerId, shadowStrikers[0].playerId],
+    });
+    addZoneModifiers(zoneModifiers, { boxPresence: 2.8, transitionThreat: 1.2 });
+    addRouteModifiers(routeModifiers, { centralMult: 0.06, counterMult: 0.04 });
+  }
+
+  // Synergy 12 (v12.54.0): overlapping_wb + tuck_in_fb -> asymmetric 3-2 build-up
+  if (overlappingWbs.length > 0 && tuckInFbs.length > 0) {
+    synergies.push({
+      id: 'asymmetric_back_three',
+      label: '비대칭 3백 빌드업',
+      detail: '한쪽 풀백은 센터백 옆으로 좁혀 3백을 만들고 반대쪽 윙백은 마음껏 전진해 폭을 확보합니다',
+      involvedPlayerIds: [overlappingWbs[0].playerId, tuckInFbs[0].playerId],
+    });
+    overlapCoverMitigation = Math.max(overlapCoverMitigation, 0.45);
+    addZoneModifiers(zoneModifiers, { flankAttack: 2.2, flankDefense: 2.0, highLineExposure: -1.8 });
+    addRouteModifiers(routeModifiers, { flankMult: 0.05 });
+  }
+
+  // Synergy 13 (v12.54.0): regista + box_to_box -> the conductor and the legs
+  if (registas.length > 0 && boxToBoxes.length > 0) {
+    synergies.push({
+      id: 'regista_box_to_box',
+      label: '레지스타 + 박스투박스 분업',
+      detail: '레지스타가 템포를 잡는 동안 박스투박스가 양 박스를 오가며 압박과 늦은 쇄도를 더합니다',
+      involvedPlayerIds: [registas[0].playerId, boxToBoxes[0].playerId],
+    });
+    addZoneModifiers(zoneModifiers, { midfieldControl: 2.2, pressResistance: 1.4, boxPresence: 1.2 });
+    addRouteModifiers(routeModifiers, { centralMult: 0.05 });
+  }
+
   // ── Space Vacancy Warnings & Penalties ──
   const hasDualOverlap = overlappingWbs.length >= 2;
   const hasOverlapWithRoamingMid =
     overlappingWbs.length >= 1 && (freeRoam10s.length > 0 || mezzalas.length > 0);
 
-  if (hasDualOverlap && !hasCoverRole) {
+  // v12.54.0 a tuck-in full-back is a third centre-back: it covers one overlapping wing-back
+  if (hasDualOverlap && !hasCoverRole && tuckInFbs.length === 0) {
     warnings.push({
       id: 'dual_overlap_no_cover',
       severity: 'danger',
@@ -1027,6 +1082,11 @@ export function evaluateTacticFormationRoleFit(params: {
   const lineBreakers = byRole('line_breaker_st');
   const sweeperKeepers = byRole('sweeper_keeper');
   const lineShotStoppers = byRole('line_shot_stopper');
+  // v12.54.0
+  const falseNines = byRole('false_nine');
+  const boxToBoxes = byRole('box_to_box');
+  const shadowStrikers = byRole('shadow_striker');
+  const tuckInFbs = byRole('tuck_in_fb');
 
   const focalMode = activeFocal?.mode ?? null;
   const hasCoverRole = anchors.length > 0 || stoppers.length > 0;
@@ -1092,6 +1152,8 @@ export function evaluateTacticFormationRoleFit(params: {
       ...invertedFbs,
       ...bpCbs,
       ...freeRoams,
+      ...falseNines,
+      ...tuckInFbs,
     ];
     const posFocalHit = focalMode === 'playmaking';
     const posHitCount = posResRoles.length + (posFocalHit ? 1 : 0);
@@ -1230,7 +1292,7 @@ export function evaluateTacticFormationRoleFit(params: {
 
     const narrowWidthCollapse =
       (invertedFbs.length > 0 && insideForwards.length > 0) ||
-      (invertedFbs.length >= 2 &&
+      (invertedFbs.length + tuckInFbs.length >= 2 &&
         touchlineWingers.length === 0 &&
         overlappingWbs.length === 0);
     if (narrowWidthCollapse) {
@@ -1262,6 +1324,8 @@ export function evaluateTacticFormationRoleFit(params: {
       ...stoppers,
       ...anchors,
       ...lineBreakers,
+      ...shadowStrikers,
+      ...tuckInFbs,
     ];
     const counterFocalHit = focalMode === 'iso_crack' || focalMode === 'finish';
     const counterHitCount = counterResRoles.length + (counterFocalHit ? 1 : 0);
@@ -1339,6 +1403,8 @@ export function evaluateTacticFormationRoleFit(params: {
       ...anchors,
       ...mezzalas,
       ...lineBreakers,
+      ...boxToBoxes,
+      ...falseNines,
       ...(anchors.length > 0 ? overlappingWbs : []),
     ];
     if (pressResRoles.length >= 2) {
@@ -1520,9 +1586,9 @@ export function evaluateTacticFormationRoleFit(params: {
 
   // 3) 3-midfield structure (4-3-3, 4-2-3-1, 3-5-2, etc.)
   if (centralMidCount >= 3) {
-    const hasThirdRunner = mezzalas.length > 0 || freeRoams.length > 0;
+    const hasThirdRunner = mezzalas.length > 0 || freeRoams.length > 0 || boxToBoxes.length > 0;
     if (anchors.length > 0 && registas.length > 0 && hasThirdRunner) {
-      const third = mezzalas[0] ?? freeRoams[0];
+      const third = mezzalas[0] ?? freeRoams[0] ?? boxToBoxes[0];
       pushResonance(
         {
           id: 'form_3mid_triangle_res',
@@ -1571,6 +1637,8 @@ export function evaluateTacticFormationRoleFit(params: {
       overlappingWbs.length > 0 ||
       mezzalas.length > 0 ||
       freeRoams.length > 0 ||
+      shadowStrikers.length > 0 ||
+      boxToBoxes.length > 0 ||
       focalMode === 'iso_crack' ||
       focalMode === 'playmaking';
     if (!hasSupportRunner || (wideAttSlotCount === 0 && !hasSupportRunner)) {
@@ -1590,6 +1658,47 @@ export function evaluateTacticFormationRoleFit(params: {
           fit: -2.5,
           score: -0.36,
           zones: { boxPresence: -3.4, flankAttack: -1.6 },
+        },
+      );
+    }
+  }
+
+  // 5) v12.54.0 a false nine needs runners into the space he vacates
+  if (falseNines.length > 0) {
+    const runners = [...insideForwards, ...shadowStrikers, ...lineBreakers, ...mezzalas, ...boxToBoxes];
+    if (runners.length > 0) {
+      pushResonance(
+        {
+          id: 'form_false_nine_runners_res',
+          scope: 'formation',
+          label: '폴스 9 × 침투 자원 공명',
+          detail: '9번이 내려와 비운 중앙을 2선·측면 침투자가 채워 센터백이 따라 나올지 지킬지 갈등합니다.',
+          involvedPlayerIds: [falseNines[0].playerId, runners[0].playerId],
+        },
+        {
+          xg: 0.06,
+          oppPen: 0.015,
+          fit: 2.4,
+          score: 0.4,
+          zones: { boxPresence: 2.6, midfieldControl: 1.8 },
+          routes: { centralMult: 0.07 },
+        },
+      );
+    } else {
+      pushDissonance(
+        {
+          id: 'form_false_nine_no_runner',
+          scope: 'formation',
+          severity: 'warn',
+          label: '폴스 9 하강 공간에 침투자 부재',
+          detail: '9번이 내려와도 비운 중앙으로 뛰어들 인사이드 FW·섀도 ST·메찰라가 없어 박스가 비게 됩니다.',
+          involvedPlayerIds: [falseNines[0].playerId],
+        },
+        {
+          xg: -0.05,
+          fit: -2.2,
+          score: -0.32,
+          zones: { boxPresence: -3.0 },
         },
       );
     }
@@ -2127,6 +2236,38 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
           pressResistance: -0.8,
         });
         break;
+      // v12.54.0
+      case 'false_nine':
+        addZoneModifiers(zero, {
+          midfieldControl: posF * 2.4 + negF * 2.4,
+          pressResistance: posF * 1.2 + negF * 1.4,
+          boxPresence: posF * 1.2 + negF * 1.6 - 0.8, // OOP: fewer bodies in the box
+        });
+        break;
+      case 'box_to_box':
+        addZoneModifiers(zero, {
+          midfieldControl: posF * 2.2 + negF * 2.2,
+          boxPresence: posF * 1.8 + negF * 1.4,
+          pressIntensity: posF * 1.4,
+          boxCompactness: posF * 1.0 + negF * 1.2,
+        });
+        break;
+      case 'shadow_striker':
+        addZoneModifiers(zero, {
+          boxPresence: posF * 3.2 + negF * 2.6,
+          transitionThreat: posF * 1.4,
+          pressIntensity: -1.2, // OOP: little pressing from the second line
+          midfieldControl: -0.8,
+        });
+        break;
+      case 'tuck_in_fb':
+        addZoneModifiers(zero, {
+          boxCompactness: posF * 2.0 + negF * 2.0,
+          highLineExposure: -(posF * 2.2),
+          pressResistance: posF * 1.2,
+          flankAttack: -2.0, // OOP: no overlap from that side
+        });
+        break;
     }
   }
 
@@ -2224,6 +2365,15 @@ export const ROLE_COUNTER_PAIRS: readonly RoleCounterPair[] = [
   { winner: 'line_shot_stopper', loser: 'inside_forward', delta: 0.14, reason: '컷인 감아차기 각도를 골라인 반사 선방이 지운다' },
   { winner: 'line_shot_stopper', loser: 'target_man', delta: 0.08, reason: '골라인 근처 헤더를 반사 선방으로 막아낸다' },
   { winner: 'free_roam_10', loser: 'covering_stopper', delta: 0.08, reason: '라인 사이 포켓에서 스토퍼를 끌어내 뒷공간을 연다' },
+  // v12.54.0
+  { winner: 'false_nine', loser: 'covering_stopper', delta: 0.14, reason: '내려오는 폴스 9을 따라 나온 스토퍼 뒤 공간이 열린다' },
+  { winner: 'ball_winner_anchor', loser: 'false_nine', delta: 0.12, reason: '앵커가 폴스 9의 하강 지점을 먼저 점유해 연계를 끊는다' },
+  { winner: 'box_to_box', loser: 'regista', delta: 0.1, reason: '박스투박스의 활동량 압박이 레지스타의 템포를 끊는다' },
+  { winner: 'box_to_box', loser: 'free_roam_10', delta: 0.08, reason: '박스투박스가 프리롤 10번을 끝까지 따라붙는다' },
+  { winner: 'shadow_striker', loser: 'regista', delta: 0.12, reason: '레지스타가 놓친 2선 늦은 침투가 박스로 쏟아진다' },
+  { winner: 'ball_winner_anchor', loser: 'shadow_striker', delta: 0.1, reason: '앵커가 섀도 스트라이커의 2선 침투 길목을 따라간다' },
+  { winner: 'tuck_in_fb', loser: 'inside_forward', delta: 0.1, reason: '안쪽으로 좁혀 선 턱인 FB가 컷인 동선을 먼저 막는다' },
+  { winner: 'touchline_winger', loser: 'tuck_in_fb', delta: 0.12, reason: '좁혀 선 턱인 FB 바깥 터치라인에서 1대1이 열린다' },
 ] as const;
 
 const ROLE_COUNTER_LOOKUP: Map<string, RoleCounterPair> = (() => {
@@ -2867,6 +3017,155 @@ export function evaluatePlayerRoleMatchups(
             : edge <= -0.2
               ? '상대 측면 수비와 밀집 블록에 컷인 슈팅 각도 봉쇄'
               : '하프스페이스 컷인 찬스 탐색 대치';
+        roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
+        playerMatchups.push({
+          playerId: player.id,
+          playerName: player.name,
+          kind: 'role',
+          roleId: assign.roleId,
+          label: roleDef.name,
+          verdict,
+          edge: round2(edge),
+          rawDelta: round1(rawDelta),
+          suitability: suit,
+          comment,
+        });
+        break;
+      }
+
+      // v12.54.0 false nine: drops between the lines against the centre-backs and the screen
+      case 'false_nine': {
+        const mySkill = attrs.pas * 0.42 + attrs.dri * 0.38 + attrs.sho * 0.2;
+        const oppScreen = oppCbPaceDefScore * 0.5 + oppMidDefScore * 0.5;
+        rawDelta = mySkill - oppScreen + suitBias * 4.5 + roleCounterRaw;
+        const edge = clamp(rawDelta / 14, -1, 1);
+        const verdict = verdictFromEdge(edge, suit.score);
+        addZoneModifiers(zoneModifiers, { midfieldControl: edge * 2.8, boxPresence: edge * 2.0 });
+        addRouteModifiers(routeModifiers, { centralMult: edge * 0.1 });
+        xgBonusDelta += edge * 0.045;
+        share.assistMult *= 1 + clamp(edge, -0.5, 1) * 0.3;
+        share.goalMult *= 1 + clamp(edge, -0.4, 1) * 0.12;
+        share.routeAssistBonus.through_ball = (share.routeAssistBonus.through_ball ?? 1) * (1 + Math.max(0, edge) * 0.3);
+        share.routeAssistBonus.tiki_taka_triangle = (share.routeAssistBonus.tiki_taka_triangle ?? 1) * (1 + Math.max(0, edge) * 0.26);
+        share.ratingMod += edge * 0.24;
+        comment =
+          edge >= 0.15
+            ? `라인 사이 하강으로 상대 센터백·수비형 미드(${Math.round(oppScreen)}) 사이 균열 — 침투 패스 연결 우세`
+            : edge <= -0.2
+              ? `상대 중앙 수비 차단(${Math.round(oppScreen)})에 하강 연계 봉쇄 — 전방 무게감 상실`
+              : '하강 연계와 상대 센터백의 전진 수비 간 줄다리기';
+        roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
+        playerMatchups.push({
+          playerId: player.id,
+          playerName: player.name,
+          kind: 'role',
+          roleId: assign.roleId,
+          label: roleDef.name,
+          verdict,
+          edge: round2(edge),
+          rawDelta: round1(rawDelta),
+          suitability: suit,
+          comment,
+        });
+        break;
+      }
+
+      // v12.54.0 box-to-box: legs and duels against the opposing midfield and its press
+      case 'box_to_box': {
+        const mySkill = sta * 0.3 + attrs.pas * 0.25 + attrs.def * 0.25 + attrs.phy * 0.2;
+        const oppMidBattle = oppMidDefScore * 0.5 + oppFrontMidPressScore * 0.5;
+        rawDelta = mySkill - oppMidBattle + suitBias * 4.5 + roleCounterRaw;
+        const edge = clamp(rawDelta / 14, -1, 1);
+        const verdict = verdictFromEdge(edge, suit.score);
+        addZoneModifiers(zoneModifiers, {
+          midfieldControl: edge * 2.6,
+          boxPresence: edge * 1.8,
+          pressIntensity: edge * 1.6,
+        });
+        xgBonusDelta += edge * 0.035;
+        oppXgPenaltyDelta += edge * 0.03;
+        share.goalMult *= 1 + clamp(edge, -0.4, 1) * 0.16;
+        share.assistMult *= 1 + clamp(edge, -0.4, 1) * 0.14;
+        share.routeGoalBonus.cutback = (share.routeGoalBonus.cutback ?? 1) * (1 + Math.max(0, edge) * 0.2);
+        share.routeGoalBonus.rebound_poach = (share.routeGoalBonus.rebound_poach ?? 1) * (1 + Math.max(0, edge) * 0.18);
+        share.ratingMod += edge * 0.22;
+        comment =
+          edge >= 0.15
+            ? `활동량·경합(${Math.round(mySkill)})으로 상대 중원(${Math.round(oppMidBattle)}) 제압 — 늦은 박스 쇄도 빈번`
+            : edge <= -0.2
+              ? `상대 중원 압박(${Math.round(oppMidBattle)})에 밀려 왕복 동선 단절 — 체력 소모만 가중`
+              : '양 박스 왕복과 상대 중원 압박 간 백중세';
+        roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
+        playerMatchups.push({
+          playerId: player.id,
+          playerName: player.name,
+          kind: 'role',
+          roleId: assign.roleId,
+          label: roleDef.name,
+          verdict,
+          edge: round2(edge),
+          rawDelta: round1(rawDelta),
+          suitability: suit,
+          comment,
+        });
+        break;
+      }
+
+      // v12.54.0 shadow striker: late runs from the second line against the midfield screen and box block
+      case 'shadow_striker': {
+        const mySkill = attrs.sho * 0.45 + attrs.pac * 0.3 + attrs.dri * 0.25;
+        const oppTrack = oppMidDefScore * 0.55 + oppProfile.boxCompactness * 0.45;
+        rawDelta = mySkill - oppTrack + suitBias * 4.5 + roleCounterRaw;
+        const edge = clamp(rawDelta / 14, -1, 1);
+        const verdict = verdictFromEdge(edge, suit.score);
+        addZoneModifiers(zoneModifiers, { boxPresence: edge * 3.4 });
+        xgBonusDelta += edge * 0.05;
+        share.goalMult *= 1 + clamp(edge, -0.4, 1) * 0.3;
+        share.routeGoalBonus.cutback = (share.routeGoalBonus.cutback ?? 1) * (1 + Math.max(0, edge) * 0.3);
+        share.routeGoalBonus.rebound_poach = (share.routeGoalBonus.rebound_poach ?? 1) * (1 + Math.max(0, edge) * 0.3);
+        share.ratingMod += edge * 0.24;
+        comment =
+          edge >= 0.15
+            ? '상대 미드필더가 놓친 2선 늦은 침투 — 컷백·세컨볼 마무리 우세'
+            : edge <= -0.2
+              ? '상대 중원 추적·박스 밀집에 늦은 침투 동선 봉쇄'
+              : '2선 침투 타이밍과 상대 중원 추적 간 대치';
+        roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
+        playerMatchups.push({
+          playerId: player.id,
+          playerName: player.name,
+          kind: 'role',
+          roleId: assign.roleId,
+          label: roleDef.name,
+          verdict,
+          edge: round2(edge),
+          rawDelta: round1(rawDelta),
+          suitability: suit,
+          comment,
+        });
+        break;
+      }
+
+      // v12.54.0 tuck-in full-back: a third centre-back against the opposing wide runners
+      case 'tuck_in_fb': {
+        const mySkill = attrs.def * 0.5 + attrs.pac * 0.3 + attrs.phy * 0.2;
+        rawDelta = mySkill - oppWideAttCounterScore + suitBias * 4.5 + roleCounterRaw;
+        const edge = clamp(rawDelta / 14, -1, 1);
+        const verdict = verdictFromEdge(edge, suit.score);
+        addZoneModifiers(zoneModifiers, {
+          flankDefense: edge * 3.2,
+          boxCompactness: edge * 2.0,
+          highLineExposure: -edge * 2.0,
+        });
+        oppXgPenaltyDelta += edge * 0.05;
+        share.assistMult *= 0.9;
+        share.ratingMod += edge * 0.2;
+        comment =
+          edge >= 0.15
+            ? `3백 전환으로 상대 측면 속도(${Math.round(oppWideAttCounterScore)}) 역습 차단 우세`
+            : edge <= -0.2
+              ? `상대 측면 속도·드리블(${Math.round(oppWideAttCounterScore)})에 좁혀 선 바깥 공간 노출`
+              : '3백 커버와 상대 측면 공격 간 균형 대치';
         roleEdgeByPlayerId[player.id] = { edge: round2(edge), suitability: suit.score / 100 };
         playerMatchups.push({
           playerId: player.id,

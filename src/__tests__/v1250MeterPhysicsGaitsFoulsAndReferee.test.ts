@@ -161,7 +161,7 @@ describe('v12.50.0 metre-unit ball', () => {
     expect(gk.duration).toBeCloseTo(Math.min(1.45, Math.max(0.45 / 0.5, 0.72 * Math.sqrt((8 * 0.9) / 9.81 / 1))), 0);
   });
 
-  it('3. over a real half: ground passes leave at ~15-30 m/s and arrive slower, nobody runs above the hard cap', () => {
+  it('3. over a real half: ground passes leave at ~15-36 m/s and arrive slower, nobody runs above the hard cap', () => {
     const sim = makeSim('v1250-real-half');
     const launches: number[] = [];
     const speeds: number[] = [];
@@ -182,7 +182,8 @@ describe('v12.50.0 metre-unit ball', () => {
     speeds.sort((a, b) => a - b);
     expect(launches.length).toBeGreaterThan(10);
     expect(pct(launches, 0.5)).toBeGreaterThan(15);
-    expect(pct(launches, 0.5)).toBeLessThan(30);
+    // v12.54 broadcast tempo (PASS_PACE_SCALE 0.56 -> 0.70): the median launch rose ~24 -> ~30 m/s
+    expect(pct(launches, 0.5)).toBeLessThan(36);
     // gaits: the median player walks / jogs, a few sprint, nobody beyond the absolute cap (+12% burst)
     expect(pct(speeds, 0.5)).toBeGreaterThan(2);
     expect(pct(speeds, 0.5)).toBeLessThan(LOCO_RUN_MS);
@@ -400,25 +401,25 @@ describe('v12.50.0 fouls and the referee', () => {
 // ============================================================================
 
 describe('v12.50.0 release', () => {
-  it('11. v12.50.0 stays in the notes under v12.53.0 with its update tab inside the 5-tab window, the guide in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[2].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[3].version).toBe('v12.50.0');
+  it('11. v12.50.0 stays in the notes under v12.54.0 with its update tab inside the 5-tab window, the guide in step and without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.51.0');
     expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.50.0');
     expect(PATCH_NOTES[4].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[5].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.49.0 ~ v12.53.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.50.0 ~ v12.54.0');
     expect(whatsNewSrc).toContain('version="v12.50.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12530')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12540')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12530'", "'v12520'", "'v12510'", "'v12500'", "'v12490'"]);
+    expect(tabIds).toEqual(["'v12540'", "'v12530'", "'v12520'", "'v12510'", "'v12500'"]);
     expect(whatsNewSrc).not.toContain('version="v12.45.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[3].codename, PATCH_NOTES[3].summary, ...PATCH_NOTES[3].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
+    const text = [PATCH_NOTES[4].codename, PATCH_NOTES[4].summary, ...PATCH_NOTES[4].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
