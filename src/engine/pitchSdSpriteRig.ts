@@ -4561,9 +4561,9 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [6, K({ y: 52, p: 14, bob: -0.8, ht: 10, R: [30, 58, 24], L: [20, 44, 24], aR: [-8, 108, -26], aL: [-10, 110, -26] })],
     [7, K({ y: 54, p: 6, ht: 6, fm: 'confident', R: [10, 22, 24], L: [-6, 20, 24], aR: [0, 102, -26], aL: [-2, 104, -26] })],
   ], false);
-  // chest-high catch: the W behind the ball, give with it, clutch
+  // chest-high catch: the open W set behind the ball, the gloves meet it, give with it, clutch it to the chest
   const gkMidCatch = sdFramesFromKeys(6, [
-    [0, K({ y: 56, p: 6, bob: -0.4, R: [18, 34, 22], L: [10, 30, 22], aR: [60, 64, -24], aL: [58, 66, -24] })],
+    [0, K({ y: 56, p: 6, bob: -0.4, R: [18, 34, 22], L: [10, 30, 22], aR: [70, 42, 70], aL: [68, 44, 70] })],
     [2, K({ y: 54, p: 2, ht: -2, R: [42, 40, 22], L: [-30, 30, 22], aR: [78, 6, -26], aL: [76, 8, -26], hl: [0, -1] })],
     [3, K({ y: 54, p: -6, dx: -1, bob: -0.6, R: [40, 46, 22], L: [-28, 36, 22], aR: [46, 68, -26], aL: [44, 70, -26] })],
     [5, K({ y: 56, p: 8, fm: 'confident', R: [12, 26, 22], L: [-4, 24, 22], aR: [0, 102, -26], aL: [-2, 104, -26] })],

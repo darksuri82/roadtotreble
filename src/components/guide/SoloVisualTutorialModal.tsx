@@ -438,6 +438,35 @@ function Step4Visual() {
         </div>
       </div>
 
+      {/* v12.55.0: 플레이가 정하는 결과 · 슬로우 하이라이트 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">🎬 결과는 경기장에서</span>
+          <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+            v12.55
+          </span>
+        </div>
+        <div className="relative h-12 overflow-hidden rounded bg-emerald-950/70" aria-hidden="true">
+          <div className="absolute inset-x-0 top-0 h-1.5 bg-slate-950/80" />
+          <div className="absolute inset-x-0 bottom-0 h-1.5 bg-slate-950/80" />
+          <div className="absolute border-y border-l border-white/25" style={{ right: 0, top: '22%', bottom: '22%', width: '16%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-sky-200" style={{ left: '58%', top: '60%' }} />
+          <div className="absolute h-px border-t border-dashed border-white/70" style={{ left: '60%', width: '22%', top: '50%' }} />
+          <span className="absolute h-1.5 w-1.5 rounded-full bg-white" style={{ left: '82%', top: '44%' }} />
+          <span className="absolute h-2 w-2 rounded-full bg-rose-300" style={{ left: '72%', top: '30%' }} />
+          <span className="absolute h-2.5 w-2 rounded-sm bg-amber-300/90" style={{ left: '93%', top: '40%' }} />
+          <span className="absolute rounded bg-slate-950/80 px-1 text-[8.5px] font-extrabold text-amber-200 whitespace-nowrap" style={{ left: '4%', top: '18%' }}>
+            SLOW · 1대1 찬스
+          </span>
+        </div>
+        <div className="grid grid-cols-4 gap-1 text-center text-[9.5px] font-extrabold">
+          <span className="rounded bg-raised px-1 py-1 text-emerald-200">골!</span>
+          <span className="rounded bg-raised px-1 py-1 text-sky-200">선방</span>
+          <span className="rounded bg-raised px-1 py-1 text-rose-200">블록</span>
+          <span className="rounded bg-raised px-1 py-1 text-slate-300">빗나감</span>
+        </div>
+      </div>
+
       {/* v12.54.0: 새 역할 4종 미니 도식 (폴스 9 하강 · 윙어 뒷공간 · 섀도 쇄도 · 턱인 3백) */}
       <div className="rounded-md bg-panel p-2.5 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
@@ -766,6 +795,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       '5대 전술은 2D 경기에서 모양부터 다릅니다. 점유는 좁은 패스 길과 원터치, 게겐프레싱은 가장 높은 라인과 2~3명 동시 압박, 역습은 촘촘한 블록과 하프라인에 남는 공격수, 측면 공격은 넓은 폭과 이른 크로스, 밸런스는 경기 흐름에 맞춰 기어를 바꿉니다.',
       '새 역할 4종: 폴스 9가 내려와 센터백을 끌어내면 윙어가 그 뒤로 뛰고, 박스 투 박스는 두 박스를 오가며, 섀도 스트라이커는 늦게 박스로 들어가고, 턱인 풀백은 반대편 풀백이 올라가면 좁혀 3백을 만듭니다. 원터치 연계와 압박 탈출은 정해진 장면이 아니라 선수의 IQ·패스·호흡에서 나옵니다.',
       '상대 감독도 개별 역할·중심축을 씁니다. 매치 프리뷰 [상대 선수별 역할] 탭에서 선수마다 ✓ 대응 중 / ⚠ 주의를 확인하고 [카운터 설정]으로 바로 맞서세요. 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽습니다.',
+      '싱글 플레이 2D 경기의 결과는 미리 정해져 있지 않습니다. 좋은 슈팅이나 결정적인 전개가 시작되면 슬로우가 걸리고, 골 · 선방 · 블록 · 빗나감은 그 순간 경기장에서 갈려 스코어와 평점에 그대로 기록됩니다. 팀 전력은 공격을 만드는 횟수로 나타납니다.',
       '2D 경기는 FIFA 오프사이드 규칙을 따릅니다. 공격수는 패스 타이밍에 맞춰 뛰어들다 한 박자 일찍 나가면 깃발에 걸리고(역습 팀일수록 자주), 박빙 판정은 VAR이 판독해 수비 팀 간접 프리킥으로 다시 시작합니다. 골키퍼도 뒷공간 공을 먼저 걷어내러 나오고, 손 닿는 루즈볼은 바로 잡거나 걷어냅니다. 라보나·베르바토프 턴 같은 화려한 동작은 드리블 85 이상 기술자만 씁니다.',
     ],
     visual: <Step4Visual />,

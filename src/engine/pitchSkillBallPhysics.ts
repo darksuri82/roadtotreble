@@ -4680,7 +4680,7 @@ export const KEEPER_CATCH_CONTACT_TIMER: Readonly<Partial<Record<PitchSpriteActi
   gk_mid_catch: (2 / 6) * 0.33 * KEEPER_STRIP_TIMER_RATE,
   gk_high_claim: (3 / 8) * 0.5 * KEEPER_STRIP_TIMER_RATE,
   gk_low_scoop_collect: (2 / 8) * 0.44 * KEEPER_STRIP_TIMER_RATE,
-  gk_dive: (3 / 8) * 0.58 * KEEPER_STRIP_TIMER_RATE,
+  gk_dive: (3 / 10) * 0.58 * KEEPER_STRIP_TIMER_RATE,
   gk_low_collapse_save: (3 / 8) * 0.5 * KEEPER_STRIP_TIMER_RATE,
 };
 
@@ -4712,10 +4712,13 @@ export function catchBallInKeeperHands(
   gk.gkGetupPending = pose === 'gk_dive' || pose === 'gk_low_collapse_save';
   const poseWasRunning = gk.spriteAction === pose;
   setAgentPose(gk, pose, lockSec, 'none');
-  // v12.55 the gloves close on the ball now: a catch strip started this instant opens on its contact
-  // frame (not the ready stance with the ball already held); a dive already in flight keeps its timeline
+  // v12.55 the gloves close on the ball now: the catch strip is never earlier than its contact frame
+  // (the open ready stance is the set before the ball arrives, never a pose with the ball in it); a
+  // dive already past its contact frame keeps its timeline
   const contactTimer = KEEPER_CATCH_CONTACT_TIMER[pose];
-  if (contactTimer !== undefined && !poseWasRunning) gk.spriteAnimTimer = contactTimer;
+  if (contactTimer !== undefined && (!poseWasRunning || gk.spriteAnimTimer < contactTimer)) {
+    gk.spriteAnimTimer = contactTimer;
+  }
   if (state.director) state.stats.gkDirectorCatches = (state.stats.gkDirectorCatches ?? 0) + 1;
   else state.stats.gkOpenPlayCatches = (state.stats.gkOpenPlayCatches ?? 0) + 1;
 }

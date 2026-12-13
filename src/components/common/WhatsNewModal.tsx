@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.50.0 ~ v12.54.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.51.0 ~ v12.55.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12540' | 'v12530' | 'v12520' | 'v12510' | 'v12500';
+type WhatsNewTabId = 'v12550' | 'v12540' | 'v12530' | 'v12520' | 'v12510';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12550', label: '결과를 미리 정하지 않는 경기·좋은 장면에 걸리는 슬로우·몸을 던지는 선수·박스 안 연계·두 손으로 잡는 골키퍼', badge: '12.55.0' },
   { id: 'v12540', label: '박스 안에서만 주는 페널티킥·쫓아가는 수비·선수 판단으로 나오는 연계·새 역할 4종·침착한 골키퍼', badge: '12.54.0' },
   { id: 'v12530', label: '속도와 피지컬 분리·실제 평가로 다시 매긴 속도와 피지컬·판단이 빠를수록 빠른 결정', badge: '12.53.0' },
   { id: 'v12520', label: '규칙대로의 라인 아웃·몸이 닿아야 하는 선방과 태클·더 빠른 선수와 패스·피지컬로 갈리는 질주', badge: '12.52.0' },
   { id: 'v12510', label: '실제 기록에 맞춘 결과·경고와 퇴장·자책골·올라서는 수비 라인·크로스에 뛰어드는 공격수', badge: '12.51.0' },
-  { id: 'v12500', label: '미터 단위 공 물리·걷기와 질주·8방향 선수·반칙 종류별 장면·달려와 판정하는 주심', badge: '12.50.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12540');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12550');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,65 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12550' && (
+            <UpdateSheet
+              version="v12.55.0"
+              isLatest
+              headline="결과를 미리 정하지 않는 경기 · 좋은 장면에 걸리는 슬로우 · 지나가는 공에 몸을 던지는 선수 · 박스 안 연계 · 두 손으로 잡는 골키퍼"
+              sections={[
+                {
+                  title: '결과를 미리 정하지 않는 경기',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">실제로 일어난 대로</strong>: 싱글 플레이 경기의 골 · 선방 · 블록은 미리 정해 두지 않고 경기장에서 일어난 대로 정해지며, 스코어 · 득점자 · 평점도 그대로 기록됩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">전력은 기회의 양으로</strong>: 강한 팀은 공격을 더 자주 만들지만, 골이 될지는 슈팅 · 수비 · 골키퍼가 정합니다. 멀티 리그는 기존 방식 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '좋은 장면에 걸리는 슬로우',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">슬로우 하이라이트</strong>: 결정적인 슈팅 · 1대1 · 침투 패스 · 컷백이 시작되면 화면이 느려지고, 결과는 그동안 실제로 갈립니다. 4배속에서는 걸리지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '몸을 던지는 선수와 박스 안 연계',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">반사 동작</strong>: 옆으로 지나가는 패스에 가까운 선수가 다리를 뻗거나 슬라이딩으로 몸을 던지고, 닿으면 실제로 끊습니다. 빠른 동작에는 짧은 잔상이 남습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">박스 안 연계</strong>: 점유 팀의 삼각 패스 · 침투 패스 · 컷백으로 박스 안까지 들어가 마무리하는 장면이 늘었습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '두 손으로 잡는 골키퍼',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-yellow-300">장갑 사이의 공</strong>: 캐치 · 다이빙 · 공 들고 걷기 동작에서 두 장갑이 공을 감싸고, 공이 몸 앞에 떠 있지 않습니다. 코너킥은 실제로 골라인을 넘은 공에만 주어집니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12540' && (
             <UpdateSheet
               version="v12.54.0"
-              isLatest
               headline="박스 안에서만 주는 페널티킥 · 쫓아가는 수비 · 선수 판단으로 나오는 연계 · 새 역할 4종 · 침착한 골키퍼 · 다시 그린 전력 질주"
               sections={[
                 {
@@ -425,60 +480,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-amber-300">전술과 역할</strong>: 점유 전술은 가장 많이 패스하고, 측면 전술은 크로스를, 역습 전술은 공을 뺏은 직후 앞을 봅니다. 볼 위닝 앵커는 중앙의 공을 먼저 압박해 빼앗습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12500' && (
-            <UpdateSheet
-              version="v12.50.0"
-              headline="미터 단위 공 물리 · 걷기 · 조깅 · 달리기 · 전력 질주 · 8방향 선수 · 반칙 종류별 장면 · 달려와 판정하는 주심"
-              sections={[
-                {
-                  title: '실제 속도로 구르는 공',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">잔디에서 느려지는 공</strong>: 공이 실제 거리와 속도로 움직이고, 구르는 동안 잔디에서 자연스럽게 느려집니다. 터치 없이 혼자 빨라지거나 휘지 않습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">빠른 연계는 그대로</strong>: 땅볼 패스는 전력 질주의 약 두 배 속도로 나가 받는 선수에게 힘 있게 도착합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '걷기 · 조깅 · 달리기 · 전력 질주',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">의도에 맞는 속도</strong>: 급하지 않으면 걷거나 조깅하고, 공을 쫓거나 침투할 때만 전력 질주합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">멈추고 도는 몸</strong>: 멈출 때는 미리 속도를 줄이고, 크게 방향을 틀 때는 디딤발을 딛고 다시 가속합니다. 공을 보며 물러날 때는 뒷걸음, 더 빨라야 하면 돌아서 뜁니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">8방향</strong>: 선수가 위 · 아래 · 대각선까지 8방향을 바라보며 움직입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '반칙과 주심',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">반칙 종류별 장면</strong>: 뒤에서 걸기 · 하이킥 · 진로 방해 · 핸드볼이 더해졌고, 자막이 반칙 이름을 알려 줍니다. 걸려 넘어진 선수는 잠시 쓰러져 있고, 반칙한 선수는 두 팔을 들어 항의합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">주심</strong>: 공 뒤쪽 대각선을 따라 뛰다가 휘슬이 울리면 반칙 지점으로 달려와 판정합니다. 유니폼은 두 팀과 골키퍼 색을 피해 정해집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">휘슬 순간</strong>: 1배속에서는 휘슬 직후 화면이 잠깐 느려지고, 카메라가 반칙 지점을 조금 당겨 보여 줍니다.
                       </p>
                     </>
                   ),
