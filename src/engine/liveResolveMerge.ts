@@ -1,0 +1,290 @@
+/**
+ * v12.55 live-resolved match: the 2D match's own outcome becomes the match record.
+ *
+ * In a live-resolved half nothing about the goals is scheduled - the 2D match plays the half and its
+ * goals / saves / chances are whatever really happened on the pitch. These pure helpers write that
+ * half back into the result: the result engine's goal / save / chance / VAR records of the half are
+ * replaced by the pitch's, the score and the shot counts follow, and the player ratings are re-based
+ * on the new score (the result engine's own rating formula, applied to the difference).
+ *
+ * A half the user skipped part of keeps the result engine's record from the minute he left it on.
+ */
+import type { LiveHalftimeState, MatchEvent, MatchPlayerRating, MatchResult } from '../types/league';
+import { isLiveResolvedEventType } from './pitchLiveResolve';
+
+/** What one live-resolved half (or the part of it that was watched) produced on the pitch. */
+export interface LiveHalfOutcome {
+  half: 1 | 2;
+  /** Last match minute the pitch decided (the half's end, or where the user skipped from). */
+  upToMinute: number;
+  /** The half's live goal / save / chance records. */
+  events: MatchEvent[];
+  /**
+   * The pitch's shot counts. Half 1: the first half's; half 2: the match's so far (the second half
+   * starts from the first half's).
+   */
+  metrics: {
+    homeShots: number;
+    awayShots: number;
+    homeShotsOnTarget: number;
+    awayShotsOnTarget: number;
+    homeXg: number;
+    awayXg: number;
+    homePossession: number;
+  };
+}
+
+const HALF_END_MINUTE: Record<1 | 2, number> = { 1: 45, 2: 90 };
+const HALF_START_MINUTE: Record<1 | 2, number> = { 1: 0, 2: 45 };
+
+function eventHalf(ev: MatchEvent): 1 | 2 {
+  if (ev.half === 1 || ev.half === 2) return ev.half;
+  return ev.minute <= 45 ? 1 : 2;
+}
+
+/**
+ * The half's record: the result engine's events with the half's goal / save / chance / VAR records up
+ * to `upToMinute` taken out and the pitch's put in (in minute order; everything else is kept as it was).
+ */
+export function mergeLiveHalfEvents(engineEvents: MatchEvent[], outcome: LiveHalfOutcome): MatchEvent[] {
+  const kept = engineEvents.filter(
+    (ev) => !(isLiveResolvedEventType(ev.type) && eventHalf(ev) === outcome.half && ev.minute <= outcome.upToMinute),
+  );
+  const live = outcome.events.filter((ev) => ev.minute <= outcome.upToMinute);
+  const merged = [...kept, ...live];
+  // stable by minute: the half's earlier records keep their order
+  return merged
+    .map((ev, i) => ({ ev, i }))
+    .sort((a, b) => a.ev.minute - b.ev.minute || a.i - b.i)
+    .map(({ ev }) => ev);
+}
+
+/** Goals on the record by side (an own goal counts for the side it was scored for, as in the engine). */
+export function countRecordGoals(
+  events: MatchEvent[],
+  homeTeamId: string,
+  awayTeamId: string,
+  maxMinute = Infinity,
+): { home: number; away: number } {
+  let home = 0;
+  let away = 0;
+  for (const ev of events) {
+    if (ev.type !== 'goal' || ev.minute > maxMinute) continue;
+    if (ev.teamId === homeTeamId) home += 1;
+    else if (ev.teamId === awayTeamId) away += 1;
+  }
+  return { home, away };
+}
+
+function round2(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+/**
+ * The half's shot counts: the pitch's for the watched part, the result engine's for the part that was
+ * skipped (its share of the half by minutes).
+ */
+function blendHalfMetric(live: number, engineHalf: number, outcome: LiveHalfOutcome): number {
+  const start = HALF_START_MINUTE[outcome.half];
+  const end = HALF_END_MINUTE[outcome.half];
+  const skippedShare = Math.max(0, Math.min(1, (end - outcome.upToMinute) / Math.max(1, end - start)));
+  return live + engineHalf * skippedShare;
+}
+
+/** v12.55 the first half as the pitch played it, written into the half-time state. */
+export function applyLiveFirstHalf(halftime: LiveHalftimeState, outcome: LiveHalfOutcome): LiveHalftimeState {
+  if (outcome.half !== 1) return halftime;
+  const events = mergeLiveHalfEvents(halftime.firstHalfEvents, outcome);
+  const goals = countRecordGoals(events, halftime.homeTeamId, halftime.awayTeamId);
+  const m = outcome.metrics;
+  const homeShots = Math.round(blendHalfMetric(m.homeShots, halftime.homeShots, outcome));
+  const awayShots = Math.round(blendHalfMetric(m.awayShots, halftime.awayShots, outcome));
+  return {
+    ...halftime,
+    firstHalfEvents: events,
+    homeGoals: goals.home,
+    awayGoals: goals.away,
+    homeShots: Math.max(homeShots, goals.home),
+    awayShots: Math.max(awayShots, goals.away),
+    homeShotsOnTarget: Math.max(
+      goals.home,
+      Math.min(homeShots, Math.round(blendHalfMetric(m.homeShotsOnTarget, halftime.homeShotsOnTarget, outcome))),
+    ),
+    awayShotsOnTarget: Math.max(
+      goals.away,
+      Math.min(awayShots, Math.round(blendHalfMetric(m.awayShotsOnTarget, halftime.awayShotsOnTarget, outcome))),
+    ),
+    homeXg: round2(blendHalfMetric(m.homeXg, halftime.homeXg, outcome)),
+    awayXg: round2(blendHalfMetric(m.awayXg, halftime.awayXg, outcome)),
+    homePossession: Math.round(m.homePossession),
+  };
+}
+
+const teamResultMod = (gf: number, ga: number): number => (gf > ga ? 0.45 : gf < ga ? -0.4 : 0.05);
+
+function defensiveMod(r: MatchPlayerRating, gf: number, ga: number): number {
+  const back = r.position === 'GK' || r.position === 'DF';
+  if (ga === 0 && r.minutesPlayed >= 30 && back) return 0.55;
+  if (ga === 0 && r.minutesPlayed >= 30 && r.position === 'MF') return 0.14;
+  if (ga === 1 && gf > ga && r.minutesPlayed >= 30 && back) return 0.16;
+  if (ga >= 3 && back) return -0.45;
+  return 0;
+}
+
+function goalContribution(events: MatchEvent[]): {
+  goals: Map<string, number>;
+  assists: Map<string, number>;
+  ownGoals: Map<string, number>;
+} {
+  const goals = new Map<string, number>();
+  const assists = new Map<string, number>();
+  const ownGoals = new Map<string, number>();
+  for (const ev of events) {
+    if (ev.type !== 'goal') continue;
+    if (ev.scorerId) goals.set(`${ev.teamId}:${ev.scorerId}`, (goals.get(`${ev.teamId}:${ev.scorerId}`) ?? 0) + 1);
+    if (ev.assistId) assists.set(`${ev.teamId}:${ev.assistId}`, (assists.get(`${ev.teamId}:${ev.assistId}`) ?? 0) + 1);
+    if (ev.ownGoalPlayerId) ownGoals.set(ev.ownGoalPlayerId, (ownGoals.get(ev.ownGoalPlayerId) ?? 0) + 1);
+  }
+  return { goals, assists, ownGoals };
+}
+
+/**
+ * v12.55 the player ratings re-based on the record as it now stands: the same terms the result engine
+ * rates a match with (goals 1.15, assists 0.72, the result, a clean sheet, an own goal), applied to
+ * what changed - everything else in a man's rating (his form, his minutes) is kept.
+ */
+export function rebaseLiveRatings(params: {
+  ratings: MatchPlayerRating[];
+  oldEvents: MatchEvent[];
+  newEvents: MatchEvent[];
+  homeTeamId: string;
+  awayTeamId: string;
+  oldScore: { home: number; away: number };
+  newScore: { home: number; away: number };
+  oldXg: { home: number; away: number };
+  newXg: { home: number; away: number };
+}): { playerRatings: MatchPlayerRating[]; momPlayerId: string; momPlayerName: string; momRating: number } {
+  const before = goalContribution(params.oldEvents);
+  const after = goalContribution(params.newEvents);
+  const rated = params.ratings.map((r) => {
+    const isHome = r.teamId === params.homeTeamId;
+    const gf0 = isHome ? params.oldScore.home : params.oldScore.away;
+    const ga0 = isHome ? params.oldScore.away : params.oldScore.home;
+    const gf1 = isHome ? params.newScore.home : params.newScore.away;
+    const ga1 = isHome ? params.newScore.away : params.newScore.home;
+    const key = `${r.teamId}:${r.playerId}`;
+    const g0 = before.goals.get(key) ?? 0;
+    const a0 = before.assists.get(key) ?? 0;
+    const g1 = after.goals.get(key) ?? 0;
+    const a1 = after.assists.get(key) ?? 0;
+    const og0 = before.ownGoals.get(r.playerId) ?? 0;
+    const og1 = after.ownGoals.get(r.playerId) ?? 0;
+    const joker = (g: number, a: number) => (r.isSub && g + a > 0 ? 0.25 : 0);
+    const delta =
+      (g1 - g0) * 1.15 +
+      (a1 - a0) * 0.72 +
+      (teamResultMod(gf1, ga1) - teamResultMod(gf0, ga0)) +
+      (defensiveMod(r, gf1, ga1) - defensiveMod(r, gf0, ga0)) +
+      (joker(g1, a1) - joker(g0, a0)) -
+      (og1 - og0) * 0.5;
+    const teamXg0 = isHome ? params.oldXg.home : params.oldXg.away;
+    const teamXg1 = isHome ? params.newXg.home : params.newXg.away;
+    const xg = r.position === 'GK' ? 0 : round2(r.xg * (teamXg0 > 0.01 ? teamXg1 / teamXg0 : 1));
+    return {
+      ...r,
+      rating: Math.round(Math.max(4.2, Math.min(10, r.rating + delta)) * 10) / 10,
+      goals: g1,
+      assists: a1,
+      xg,
+    };
+  });
+  let mom = rated[0];
+  for (const r of rated) {
+    if (!mom || r.rating > mom.rating || (r.rating === mom.rating && r.goals + r.assists > mom.goals + mom.assists)) {
+      mom = r;
+    }
+  }
+  return {
+    playerRatings: rated,
+    momPlayerId: mom?.playerId ?? '',
+    momPlayerName: mom?.playerName ?? '',
+    momRating: mom?.rating ?? 7.0,
+  };
+}
+
+/** The first half's counts the second half started from (the half-time state, when it is at hand). */
+export interface LiveFirstHalfCounts {
+  homeShots: number;
+  awayShots: number;
+  homeShotsOnTarget: number;
+  awayShotsOnTarget: number;
+  homeXg: number;
+  awayXg: number;
+}
+
+/**
+ * v12.55 the second half as the pitch played it, written into the 90-minute result (whose first half
+ * already is the pitch's). Any extra time the result carried is dropped: it is decided from this score.
+ * `firstHalf` is what the second half started from; without it the result engine's counts are taken
+ * as half and half.
+ */
+export function applyLiveSecondHalf(
+  result: MatchResult,
+  outcome: LiveHalfOutcome,
+  firstHalf?: LiveFirstHalfCounts,
+): MatchResult {
+  if (outcome.half !== 2) return result;
+  const base90 = result.events.filter((ev) => ev.minute <= 90);
+  const events = mergeLiveHalfEvents(base90, outcome);
+  const oldScore = countRecordGoals(base90, result.homeTeamId, result.awayTeamId);
+  const newScore = countRecordGoals(events, result.homeTeamId, result.awayTeamId);
+  const ht: LiveFirstHalfCounts = firstHalf ?? {
+    homeShots: result.homeShots / 2,
+    awayShots: result.awayShots / 2,
+    homeShotsOnTarget: result.homeShotsOnTarget / 2,
+    awayShotsOnTarget: result.awayShotsOnTarget / 2,
+    homeXg: result.homeXg / 2,
+    awayXg: result.awayXg / 2,
+  };
+  const m = outcome.metrics;
+  // half 2's live counts are the match's so far: the skipped share of the engine's second half goes on top
+  const skippedShare = Math.max(0, Math.min(1, (90 - outcome.upToMinute) / 45));
+  const skipped = (v90: number, vHt: number) => Math.max(0, v90 - vHt) * skippedShare;
+  const homeShots = Math.round(m.homeShots + skipped(result.homeShots, ht.homeShots));
+  const awayShots = Math.round(m.awayShots + skipped(result.awayShots, ht.awayShots));
+  const homeXg = round2(m.homeXg + skipped(result.homeXg, ht.homeXg));
+  const awayXg = round2(m.awayXg + skipped(result.awayXg, ht.awayXg));
+  const homeSot = Math.round(m.homeShotsOnTarget + skipped(result.homeShotsOnTarget, ht.homeShotsOnTarget));
+  const awaySot = Math.round(m.awayShotsOnTarget + skipped(result.awayShotsOnTarget, ht.awayShotsOnTarget));
+  const rebased = rebaseLiveRatings({
+    ratings: result.playerRatings,
+    oldEvents: base90,
+    newEvents: events,
+    homeTeamId: result.homeTeamId,
+    awayTeamId: result.awayTeamId,
+    oldScore,
+    newScore,
+    oldXg: { home: result.homeXg, away: result.awayXg },
+    newXg: { home: homeXg, away: awayXg },
+  });
+  const ht1 = countRecordGoals(events, result.homeTeamId, result.awayTeamId, 45);
+  return {
+    ...result,
+    events,
+    homeGoals: newScore.home,
+    awayGoals: newScore.away,
+    homeGoals90: newScore.home,
+    awayGoals90: newScore.away,
+    halftimeHomeGoals: ht1.home,
+    halftimeAwayGoals: ht1.away,
+    extraTime: undefined,
+    homeShots: Math.max(homeShots, newScore.home),
+    awayShots: Math.max(awayShots, newScore.away),
+    homeShotsOnTarget: Math.max(newScore.home, Math.min(homeShots, homeSot)),
+    awayShotsOnTarget: Math.max(newScore.away, Math.min(awayShots, awaySot)),
+    homeXg,
+    awayXg,
+    homePossession: Math.round(m.homePossession),
+    ...rebased,
+  };
+}

@@ -3938,37 +3938,37 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     {
       yaw: 26, headYaw: 48, headTilt: 2, pitch: 40, headAngle: 16, air: 2, armFront: 2, torsoYaw: -6, faceMood: 'determined',
       legR: { hip: 26, knee: 72 }, legL: { hip: -30, knee: 14 },
-      armR: { sh: 100, el: 10, ab: 16 }, armL: { sh: 94, el: 12, ab: 18 },
+      armR: { sh: 100, el: 10, ab: -16 }, armL: { sh: 94, el: 12, ab: -16 },
     },
     {
       yaw: 22, headYaw: 46, headTilt: 4, pitch: 60, headAngle: 24, air: 7, armFront: 4, torsoYaw: -8, faceMood: 'shout', hairLag: { x: -1, y: 0 },
       legR: { hip: -20, knee: 46 }, legL: { hip: -44, knee: 22 },
-      armR: { sh: 96, el: 2, ab: 10 }, armL: { sh: 90, el: 2, ab: 12 },
+      armR: { sh: 96, el: 2, ab: -22 }, armL: { sh: 90, el: 2, ab: -22 },
     },
     {
       yaw: 20, headYaw: 44, headTilt: 6, pitch: 80, headAngle: 30, air: 10, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
       legR: { hip: -72, knee: 6 }, legL: { hip: -84, knee: 12 },
-      armR: { sh: 96, el: 0, ab: 6 }, armL: { sh: 90, el: 0, ab: 8 },
+      armR: { sh: 96, el: 0, ab: -26 }, armL: { sh: 90, el: 0, ab: -26 },
     },
     {
       yaw: 20, headYaw: 44, headTilt: 6, pitch: 88, headAngle: 32, air: 10, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
       legR: { hip: -80, knee: 0 }, legL: { hip: -88, knee: 6 },
-      armR: { sh: 92, el: 0, ab: 6 }, armL: { sh: 86, el: 0, ab: 8 },
+      armR: { sh: 92, el: 0, ab: -26 }, armL: { sh: 86, el: 0, ab: -26 },
     },
     {
       yaw: 20, headYaw: 44, headTilt: 6, pitch: 86, headAngle: 36, air: 5, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: -1 },
       legR: { hip: -72, knee: 24 }, legL: { hip: -82, knee: 40 },
-      armR: { sh: 86, el: 6, ab: 8 }, armL: { sh: 80, el: 8, ab: 10 },
+      armR: { sh: 86, el: 6, ab: -24 }, armL: { sh: 80, el: 8, ab: -24 },
     },
     {
       yaw: 20, headYaw: 46, headTilt: 4, pitch: 88, headAngle: 40, air: 0, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: -1 },
       legR: { hip: -70, knee: 44 }, legL: { hip: -80, knee: 60 },
-      armR: { sh: 80, el: 14, ab: 8 }, armL: { sh: 74, el: 16, ab: 10 },
+      armR: { sh: 76, el: 52, ab: -28 }, armL: { sh: 74, el: 54, ab: -28 },
     },
     {
       yaw: 24, headYaw: 50, headTilt: 4, pitch: 80, headAngle: 44, air: 0, armFront: 4, faceMood: 'determined',
       legR: { hip: -50, knee: 80 }, legL: { hip: -64, knee: 92 },
-      armR: { sh: 60, el: 40, ab: 12 }, armL: { sh: 54, el: 44, ab: 14 },
+      armR: { sh: 44, el: 76, ab: -20 }, armL: { sh: 42, el: 78, ab: -20 },
     },
   ];
 
@@ -4556,25 +4556,25 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // low scoop: drops into the long barrier (knee behind the ball), palms scoop it into the chest
   const gkLowScoopCollect = sdFramesFromKeys(8, [
     [0, K({ y: 54, p: 18, bob: -0.6, R: [30, 52, 24], L: [12, 44, 24], aR: [62, 40, 50], aL: [58, 42, 50] })],
-    [2, K({ y: 50, p: 36, bob: -2.2, ht: 14, R: [80, 124, 24], L: [-50, 104, 24], aR: [56, 6, 38], aL: [50, 8, 40], hl: [0, 1] })],
-    [4, K({ y: 50, p: 30, bob: -2.0, ht: 18, R: [78, 120, 24], L: [-46, 100, 24], aR: [56, 74, 42], aL: [52, 76, 44] })],
-    [6, K({ y: 52, p: 14, bob: -0.8, ht: 10, R: [30, 58, 24], L: [20, 44, 24], aR: [42, 112, 46], aL: [40, 114, 46] })],
-    [7, K({ y: 54, p: 6, ht: 6, fm: 'confident', R: [10, 22, 24], L: [-6, 20, 24], aR: [36, 118, 44], aL: [34, 120, 44] })],
+    [2, K({ y: 50, p: 36, bob: -2.2, ht: 14, R: [80, 124, 24], L: [-50, 104, 24], aR: [-4, 62, -28], aL: [-6, 64, -28], hl: [0, 1] })],
+    [4, K({ y: 50, p: 30, bob: -2.0, ht: 18, R: [78, 120, 24], L: [-46, 100, 24], aR: [-30, 116, -26], aL: [-32, 118, -26] })],
+    [6, K({ y: 52, p: 14, bob: -0.8, ht: 10, R: [30, 58, 24], L: [20, 44, 24], aR: [-8, 108, -26], aL: [-10, 110, -26] })],
+    [7, K({ y: 54, p: 6, ht: 6, fm: 'confident', R: [10, 22, 24], L: [-6, 20, 24], aR: [0, 102, -26], aL: [-2, 104, -26] })],
   ], false);
-  // chest-high catch: the W behind the ball, give with it, clutch
+  // chest-high catch: the open W set behind the ball, the gloves meet it, give with it, clutch it to the chest
   const gkMidCatch = sdFramesFromKeys(6, [
     [0, K({ y: 56, p: 6, bob: -0.4, R: [18, 34, 22], L: [10, 30, 22], aR: [70, 42, 70], aL: [68, 44, 70] })],
-    [2, K({ y: 54, p: 2, ht: -2, R: [42, 40, 22], L: [-30, 30, 22], aR: [94, 8, 48], aL: [92, 10, 50], hl: [0, -1] })],
-    [3, K({ y: 54, p: -6, dx: -1, bob: -0.6, R: [40, 46, 22], L: [-28, 36, 22], aR: [70, 72, 52], aL: [68, 74, 52] })],
-    [5, K({ y: 56, p: 8, fm: 'confident', R: [12, 26, 22], L: [-4, 24, 22], aR: [40, 120, 48], aL: [38, 122, 48] })],
+    [2, K({ y: 54, p: 2, ht: -2, R: [42, 40, 22], L: [-30, 30, 22], aR: [78, 6, -26], aL: [76, 8, -26], hl: [0, -1] })],
+    [3, K({ y: 54, p: -6, dx: -1, bob: -0.6, R: [40, 46, 22], L: [-28, 36, 22], aR: [46, 68, -26], aL: [44, 70, -26] })],
+    [5, K({ y: 56, p: 8, fm: 'confident', R: [12, 26, 22], L: [-4, 24, 22], aR: [0, 102, -26], aL: [-2, 104, -26] })],
   ], false);
   // high claim: knee up for protection, both gloves at full height, pulled down to the chest
   const gkHighClaim = sdFramesFromKeys(8, [
     [0, K({ y: 58, p: 14, bob: -1.6, R: [30, 66, 26], L: [26, 62, 26], aR: [-50, 12, 62], aL: [-46, 14, 62] })],
-    [2, K({ y: 56, p: 2, air: 3, ht: -14, R: [90, 76, 38], L: [-30, 30, 24], aR: [140, 16, 62], aL: [134, 18, 62], hl: [0, 1] })],
-    [4, K({ y: 56, p: -6, air: 7, ht: -18, fm: 'shout', R: [96, 84, 40], L: [-34, 40, 24], aR: [142, 6, 58], aL: [136, 8, 58], hl: [0, 1] })],
-    [5, K({ y: 56, p: 0, air: 5, ht: -6, R: [70, 86, 34], L: [-20, 38, 24], aR: [118, 64, 56], aL: [112, 66, 56] })],
-    [7, K({ y: 58, p: 10, bob: -1.2, fm: 'confident', R: [24, 52, 26], L: [10, 44, 26], aR: [40, 118, 46], aL: [38, 120, 46] })],
+    [2, K({ y: 56, p: 2, air: 3, ht: -14, R: [90, 76, 38], L: [-30, 30, 24], aR: [130, 40, -26], aL: [128, 42, -26], hl: [0, 1] })],
+    [4, K({ y: 56, p: -6, air: 7, ht: -18, fm: 'shout', R: [96, 84, 40], L: [-34, 40, 24], aR: [140, 44, -24], aL: [138, 46, -24], hl: [0, 1] })],
+    [5, K({ y: 56, p: 0, air: 5, ht: -6, R: [70, 86, 34], L: [-20, 38, 24], aR: [90, 80, -26], aL: [88, 82, -26] })],
+    [7, K({ y: 58, p: 10, bob: -1.2, fm: 'confident', R: [24, 52, 26], L: [10, 44, 26], aR: [0, 102, -26], aL: [-2, 104, -26] })],
   ], false);
   // punch clear: take-off, the near fist cocked, punched up and through, land
   const gkPunchClear = sdFramesFromKeys(8, [
@@ -4588,10 +4588,10 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // low collapse save: the legs go from under him, he falls sideways onto the low shot, gathers it
   const gkLowCollapseSave = sdFramesFromKeys(8, [
     [0, K({ y: 40, p: 12, bob: -0.8, R: [26, 56, 22], L: [20, 52, 22], aR: [56, 46, 44], aL: [52, 48, 44] })],
-    [2, K({ y: 30, p: 46, air: 2, ha: 18, af: 2, fm: 'shout', R: [10, 40, 20], L: [-30, 30, 20], aR: [84, 10, 22], aL: [80, 12, 24], hl: [-1, 0] })],
-    [4, K({ y: 24, p: 80, ha: 30, af: 3, fm: 'shout', R: [-58, 14, 10], L: [-70, 24, 10], aR: [92, 2, 12], aL: [86, 4, 14], hl: [-1, 0] })],
-    [6, K({ y: 26, p: 76, ha: 36, af: 3, R: [-50, 50, 12], L: [-62, 64, 12], aR: [64, 64, 20], aL: [60, 66, 22] })],
-    [7, K({ y: 30, p: 58, ha: 30, af: 2, R: [-10, 90, 16], L: [-30, 96, 16], aR: [44, 100, 26], aL: [40, 104, 26] })],
+    [2, K({ y: 30, p: 46, air: 2, ha: 18, af: 2, fm: 'shout', R: [10, 40, 20], L: [-30, 30, 20], aR: [84, 10, -16], aL: [80, 12, -16], hl: [-1, 0] })],
+    [4, K({ y: 24, p: 80, ha: 30, af: 3, fm: 'shout', R: [-58, 14, 10], L: [-70, 24, 10], aR: [92, 4, -24], aL: [86, 6, -24], hl: [-1, 0] })],
+    [6, K({ y: 26, p: 76, ha: 36, af: 3, R: [-50, 50, 12], L: [-62, 64, 12], aR: [40, 90, -26], aL: [38, 92, -26] })],
+    [7, K({ y: 30, p: 58, ha: 30, af: 2, R: [-10, 90, 16], L: [-30, 96, 16], aR: [10, 102, -26], aL: [8, 104, -26] })],
   ], false);
   // 1v1 spread: rushes out, sets low, then the K-block - one knee down, the other leg and both arms
   // flung wide to fill the goal
@@ -4977,10 +4977,10 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // --- v12.47 keeper ball in hands ---------------------------------------------
   // hold & scan: ball cradled at the chest, the head sweeps the field, one arm points out a runner
   const gkHoldScan = sdFramesFromKeys(8, [
-    [0, K({ y: 50, hy: 30, p: 6, R: [12, 26, 30], L: [-8, 24, 30], aR: [38, 120, 48], aL: [36, 122, 48] })],
-    [2, K({ y: 52, hy: 62, p: 4, bob: 0.4, R: [14, 28, 32], L: [-6, 26, 32], aR: [40, 118, 50], aL: [86, 14, 74] })],
-    [4, K({ y: 58, hy: 100, ht: -3, p: 8, bob: -0.5, R: [10, 32, 32], L: [-12, 30, 32], aR: [34, 124, 46], aL: [98, 6, 84] })],
-    [6, K({ y: 46, hy: 22, p: 2, bob: 0.7, R: [18, 30, 32], L: [-4, 22, 32], aR: [44, 114, 52], aL: [64, 56, 62] })],
+    [0, K({ y: 50, hy: 30, p: 6, R: [12, 26, 30], L: [-8, 24, 30], aR: [0, 102, -26], aL: [-2, 104, -26] })],
+    [2, K({ y: 52, hy: 62, p: 4, bob: 0.4, R: [14, 28, 32], L: [-6, 26, 32], aR: [8, 70, -50], aL: [86, 14, 74] })],
+    [4, K({ y: 58, hy: 100, ht: -3, p: 8, bob: -0.5, R: [10, 32, 32], L: [-12, 30, 32], aR: [6, 72, -50], aL: [98, 6, 84] })],
+    [6, K({ y: 46, hy: 22, p: 2, bob: 0.7, R: [18, 30, 32], L: [-4, 22, 32], aR: [4, 86, -38], aL: [30, 92, 10] })],
   ], true);
   // overarm throw: ball cocked behind the head, the front foot plants, the arm whips over the top
   const gkOverarmThrow = sdFramesFromKeys(8, [
@@ -5105,8 +5105,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   }).map((f, k) => ({
     ...f,
     headYaw: 52 + [0, 10, 22, 30, 24, 12, 0, -10][k],
-    armR: { sh: 38 + (k % 2), el: 120, ab: 46 },
-    armL: { sh: 36 + ((k + 1) % 2), el: 122, ab: 46 },
+    armR: { sh: k % 2, el: 102, ab: -26 },
+    armL: { sh: -2 + ((k + 1) % 2), el: 104, ab: -26 },
   }));
   // tip over the bar: the spring back off the near foot, the top hand stretches up and back, the
   // fingertips flick it over, he lands facing the play
@@ -5143,20 +5143,20 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   ], true);
   // up off the turf with it: from both knees onto one, the ball kept clutched at the chest, then up
   const gkGetupWithBall = sdFramesFromKeys(8, [
-    [0, K({ y: 30, p: 26, ht: 12, bob: -3.0, R: [-8, 118, 16], L: [-14, 120, 16], aR: [44, 112, 30], aL: [40, 114, 30] })],
-    [2, K({ y: 38, p: 28, ht: 10, bob: -2.6, R: [62, 112, 18], L: [-20, 118, 18], aR: [40, 116, 36], aL: [38, 118, 36] })],
-    [4, K({ y: 44, p: 22, ht: 8, bob: -1.8, R: [66, 100, 20], L: [-30, 100, 20], aR: [40, 118, 42], aL: [38, 120, 42] })],
-    [6, K({ y: 50, p: 14, ht: 6, bob: -0.8, R: [40, 60, 22], L: [-10, 40, 22], aR: [40, 118, 46], aL: [38, 120, 46] })],
-    [7, K({ y: 52, p: 6, fm: 'confident', R: [10, 24, 26], L: [-8, 22, 26], aR: [38, 120, 48], aL: [36, 122, 48] })],
+    [0, K({ y: 30, p: 26, ht: 12, bob: -3.0, R: [-8, 118, 16], L: [-14, 120, 16], aR: [4, 100, -26], aL: [2, 102, -26] })],
+    [2, K({ y: 38, p: 28, ht: 10, bob: -2.6, R: [62, 112, 18], L: [-20, 118, 18], aR: [4, 100, -26], aL: [2, 102, -26] })],
+    [4, K({ y: 44, p: 22, ht: 8, bob: -1.8, R: [66, 100, 20], L: [-30, 100, 20], aR: [4, 100, -26], aL: [2, 102, -26] })],
+    [6, K({ y: 50, p: 14, ht: 6, bob: -0.8, R: [40, 60, 22], L: [-10, 40, 22], aR: [4, 100, -26], aL: [2, 102, -26] })],
+    [7, K({ y: 52, p: 6, fm: 'confident', R: [10, 24, 26], L: [-8, 22, 26], aR: [4, 100, -26], aL: [2, 102, -26] })],
   ], false);
-  // waves them up: the ball in one arm, the free arm swings up the pitch twice, a shout
+  // waves them up: the ball tucked in the near arm, the free arm swings up the pitch twice, a shout
   const gkWavePushUp = sdFramesFromKeys(6, [
-    [0, K({ y: 44, hy: 30, p: 4, R: [10, 24, 26], L: [-8, 22, 26], aR: [38, 118, 46], aL: [36, 122, 48] })],
-    [1, K({ y: 40, hy: 20, ht: -4, p: 2, fm: 'shout', R: [12, 26, 26], L: [-6, 22, 26], aR: [130, 40, 40], aL: [36, 122, 48] })],
-    [2, K({ y: 40, hy: 20, ht: -6, p: 0, fm: 'shout', R: [12, 26, 26], L: [-6, 22, 26], aR: [160, 20, 34], aL: [36, 122, 48], hl: [0, 1] })],
-    [3, K({ y: 40, hy: 20, ht: -4, p: 2, fm: 'shout', R: [12, 26, 26], L: [-6, 22, 26], aR: [110, 30, 38], aL: [36, 122, 48] })],
-    [4, K({ y: 40, hy: 22, ht: -6, p: 0, fm: 'shout', R: [14, 26, 26], L: [-6, 24, 26], aR: [158, 22, 34], aL: [36, 122, 48] })],
-    [5, K({ y: 44, hy: 34, p: 4, R: [10, 24, 26], L: [-8, 22, 26], aR: [60, 80, 44], aL: [36, 122, 48] })],
+    [0, K({ y: 44, hy: 30, p: 4, R: [10, 24, 26], L: [-8, 22, 26], aR: [0, 102, -26], aL: [-2, 104, -26] })],
+    [1, K({ y: 40, hy: 20, ht: -4, p: 2, fm: 'shout', R: [12, 26, 26], L: [-6, 22, 26], aR: [8, 70, -50], aL: [130, 40, 40] })],
+    [2, K({ y: 40, hy: 20, ht: -6, p: 0, fm: 'shout', R: [12, 26, 26], L: [-6, 22, 26], aR: [8, 70, -50], aL: [160, 20, 34], hl: [0, 1] })],
+    [3, K({ y: 40, hy: 20, ht: -4, p: 2, fm: 'shout', R: [12, 26, 26], L: [-6, 22, 26], aR: [8, 70, -50], aL: [110, 30, 38] })],
+    [4, K({ y: 40, hy: 22, ht: -6, p: 0, fm: 'shout', R: [14, 26, 26], L: [-6, 24, 26], aR: [8, 70, -50], aL: [158, 22, 34] })],
+    [5, K({ y: 44, hy: 34, p: 4, R: [10, 24, 26], L: [-8, 22, 26], aR: [4, 86, -38], aL: [30, 92, 10] })],
   ], false);
   // bounce: both palms push it down onto the turf, a dip at the knees, it comes back up into his hands
   const gkHoldBounce = sdFramesFromKeys(8, [
@@ -5181,7 +5181,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   }).map((f, k) => ({
     ...f,
     headYaw: 40 + [0, 10, 24, 34, 28, 14, 0, -10][k],
-    armR: { sh: 26 + (k % 2) * 2, el: 112, ab: 32 },
+    armR: { sh: 8 + (k % 2) * 2, el: 70, ab: -50 },
   }));
 
   const base: Record<PitchSpriteAction, readonly SdPose[]> = {

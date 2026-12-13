@@ -5,6 +5,40 @@
 
 ---
 
+## v12.55.0 — 결과를 미리 정하지 않는 경기 · 좋은 장면에 걸리는 슬로우 · 지나가는 공에 몸을 던지는 선수 · 박스 안 연계 · 두 손으로 잡는 골키퍼
+
+> 롤백: 로컬 태그 `stable-before-v1255` (`10317b6`, `v12.54.0`) · 작업 브랜치 `claude/dreamy-gates-ynzqyx` · 원칙: 싱글 플레이 2D는 결과를 미리 정하지 않음. 슬로우는 장면이 시작될 때 걸리고, 결과는 경기장의 물리가 정함
+
+- **1. 결과를 미리 정하지 않는 경기 (`pitchSimEngine.ts` · `pitchLiveResolve.ts` · `liveResolveMerge.ts` · `GameContext.tsx` · `LiveMatchBroadcast.tsx`)**
+  - 싱글 플레이 2D 하프는 `state.liveResolve = true`로 돌고, 정해 둔 골 · 기회 대본(director cue)을 따라가지 않음. 골 · 선방 · 블록 · 빗나감 · 골대는 모두 물리 접촉으로 정해지고 `sim.liveEvents`에 쌓임. 자책골 · 굴절골은 마지막 접촉(`LIVE_DEFLECTION_CREDIT_SEC 1.4`) 기준, 도움은 `LIVE_ASSIST_WINDOW_SEC 9` 안의 마지막 패스.
+  - 공격 빈도: `stepLiveChanceFlow`가 두 팀 전력에서 나온 기대 득점 속도(`LIVE_ATTACK_XG_PER_CUE 0.07`, 하프당 상한 `LIVE_ATTACKS_PER_HALF_CAP 20`)를 따라 공격을 열 뿐, 그 공격의 결과는 정하지 않음. 공격 계획은 전술에서 고름(`resolveLiveAttackPlans`: `tiki_taka_triangle` · `cutback` · `through_ball` · `cut_inside_curler` · `u_buildup_switch` · `early_cross` · `solo_dribble`, DRI `82` 이상만 혼자 몰고 들어감).
+  - 마지막 패스 · 슈팅 판단은 받는 선수 깊이(`LIVE_FINAL_BALL_MIN_RECEIVER_DEPTH 0.5`) · 마커 거리(`LIVE_RUN_MARKER_RADIUS_M 6`) · 전달 여유(`LIVE_ATTACK_DELIVERY_MIN_MARGIN`)로 하고, 끊기거나 나가면 그 공격은 끝(`LIVE_ATTACK_MAX_SEC 7.5`), 다시 장면을 만들지 않음.
+  - 경기 기록: `APPLY_LIVE_HALF_OUTCOME`가 2D로 본 하프의 스코어 · 득점자 · 도움 · 슈팅 · 유효 슈팅 · xG · 평점을 그대로 넣음(`applyLiveFirstHalf` · `applyLiveSecondHalf` · `rebaseLiveRatings`). 중간 즉시 종료는 본 시간까지 2D, 나머지는 기존 결과 엔진.
+  - 한 하프는 경기 시간 약 `90초`(`LIVE_SIM_SECONDS_PER_MATCH_MINUTE 1.3`).
+  - 멀티 리그(방장 권위형)는 기존 대본 방식을 그대로 씀 — 모든 참가자가 같은 기록을 봐야 하므로.
+- **2. 좋은 장면에 걸리는 슬로우 (`pitchLiveResolve.ts` · `pitchSimEngine.ts` · `PitchMatch2D.tsx`)**
+  - `beginLiveMoment`: xG `0.18` 이상 슈팅(`LIVE_MOMENT_MIN_XG`), 1대1, 기회 확률 `0.16` 이상 마지막 패스(`LIVE_FINAL_BALL_MOMENT_MIN_CHANCE`), 컷백 · 박스 안 연계 · 크로스가 시작될 때 걸림. 걸릴 때 결과는 `null`이고, 실제 결과(골 · 선방 · 골대 · 빗나감 · 블록 · 차단)가 나면 `resolveLiveMoment`로 적기만 함.
+  - 화면 전용: 1배속 `0.42배` · 2배속 `0.62배`, 4배속 없음. 줌 `+14%`, 위아래 띠 `6%`, 들어갈 때 `0.28초` · 결과 뒤 `0.9초` 꼬리. 결과 없이 `3.6초`가 지나면 끝, 다음 슬로우까지 `4초` 간격. 경기 진행(FIXED_DT)은 그대로.
+- **3. 지나가는 공에 몸을 던지는 선수 (`pitchSkillBallPhysics.ts` · `pitchTacticalAiEngine.ts` · `PitchMatch2D.tsx`)**
+  - `stepReactiveLungesAtPass`: 패스가 `REACT_LOOKAHEAD_SEC 0.42`초 안에 `REACT_SLIDE_REACH_M 2.4m` 안으로 지나가면 가까운 상대 선수가 다리 뻗기(`1.8m` 안 · 초속 `6.4m`) 또는 슬라이딩(초속 `8.2m`). 반응 시간 `0.10~0.26초`(DEF · IQ), 실제로 끊는지는 기존 패스 차단 접촉이 정함. 놓친 슬라이딩은 `0.5초` 바닥에 남음. 동작 중(`reactLungeUntil`)은 전술 AI가 조종하지 않음.
+  - `state.liveResolve`일 때만 — 멀티 리그 대본 경기의 수비는 기존 그대로(시드 결과가 바뀌어 기존 회귀 테스트 6개가 흔들리던 것을 막음).
+  - 잔상: `AGENT_GHOST_*`(3장 · `0.045초` 간격 · `0.16초` 수명 · 알파 `0.36`), 슬라이딩 · 골키퍼 다이빙/쓰러지며 막기 · 순간 가속 · 개인기 · 반사 동작. 4배속 없음.
+  - 측정(24하프): 하프당 슬라이딩 `4.6` · 다리 뻗기 `1.5` · 패스 차단 `6.8`(v12.54 대본 `3.9`).
+- **4. 박스 안 연계 (`pitchSimEngine.ts` · `pitchDirectorReach.ts`)**
+  - 점유 팀은 짧은 삼각 패스로 박스 안까지, 그 밖은 침투 · 컷백 · 이른 크로스 · 접고 감아 차기를 섞음. 박스 안이면 슈팅 깊이 `LIVE_ATTACK_STRIKE_MIN_DEPTH 0.835` 이상 또는 압박 `2.4m` 안에서 때림.
+  - 측정(24하프): 슈팅 `86/142`(61%) · 골 `24/26`(92%)이 박스 안. 하프당 골 `1.08`(경기당 약 `2.2`) · 슈팅 `6.0` · 유효 슈팅 `3.4` · xG `0.81` · 선방 `2.4` · 블록 `0.8` · 빗나감 `1.17` · 골대 `0.38`, 슬로우 `4.25`번 · 평균 `2.37초`.
+- **5. 두 손으로 잡는 골키퍼 (`pitchSdSpriteRig.ts` · `pitchPixelSprites.ts` · `pitchSkillBallPhysics.ts` · `PitchMatch2D.tsx`)**
+  - 팔 키를 다시 잡음: 가슴 높이 캐치 · 높은 공 · 낮은 공 끌어안기 · 다이빙 · 쓰러지며 막기 · 들고 걷기 · 일어나기는 두 장갑이 가슴 앞에서 만남(안기 자세 aR `[0,102,-26]` · aL `[-2,104,-26]`). 둘러보기 · 손짓은 한 팔로 끼기(`[8,70,-50]`).
+  - 들고 있는 공 위치 = 장갑 사이(`PitchSpriteHeldBallAnchor`, 두 손 간격 `12px` 이내, 장갑은 공에서 `7px` 이내만 잡은 손으로). 공을 `0.64` 크기로 그린 뒤 카메라 쪽 장갑을 `drawBakedPitchSpriteGlovePatch`(십자 5×3 + 3×5)로 공 위에 다시 그림.
+  - 캐치 동작은 장갑이 공에 닿는 프레임부터 재생(`KEEPER_CATCH_CONTACT_TIMER`: 가슴 2/6 · 높은 공 3/8 · 낮은 공 2/8 · 다이빙 3/10 · 쓰러지며 3/8). 미리 시작된 동작도 그 프레임 앞이면 그 프레임으로 — 벌린 준비 자세(W)는 공이 오기 전 자세로만 보임.
+- **6. 실제로 나간 공만 코너킥 (`pitchRestartEngine.ts` · `pitchSimEngine.ts` · `pitchSimTypes.ts`)**
+  - 싱글 플레이는 코너킥 대본이 없음 — 수비수에 마지막으로 맞은 공이 골라인을 완전히 넘을 때만, 나간 쪽 깃발에서.
+  - 멀티 리그의 기록된 코너킥은 수비수 몸에 맞고 실제로 나간 공으로 만듦. 감시용 `stats.phantomCornerWhistles`(공이 안에 있거나 공격 쪽이 마지막으로 닿았는데 불린 코너킥) 추가. 측정(36하프): 코너킥 7번, 가짜 휘슬 `0`, 25m 넘는 장면 건너뛰기 `0`.
+- **7. 조정한 기존 테스트**: 릴리스 테스트(v12.55.0 · 탭 `v12550 ~ v12510`, `v12.50` 탭 내려감, PATCH_NOTES 인덱스 +1, v12.54 태그 `FEATURE`). 새 `v1255LiveResolvedMatch.test.ts` · `v1255KeeperHandsAndReflexes.test.ts`.
+- **8. 남은 숙제**: 멀티 리그는 아직 대본 방식(모든 참가자가 같은 결과를 봐야 함). 싱글 플레이 2D 하프의 경기 시간이 v12.54 약 `70초` → 약 `90초`로 길어짐(1배속 슬로우 포함 약 `100초`).
+
+---
+
 ## v12.54.0 — 박스 안에서만 주는 페널티킥 · 옆걸음 대신 쫓아가는 수비와 빨라진 템포 · 선수 판단으로 나오는 연계 · 새 역할 4종 · 침착한 골키퍼 · 다시 그린 전력 질주
 
 > 롤백: 로컬 태그 `stable-before-v1254` · 백업 브랜치 `backup-before-v1254` (`9e94a8f`, `v12.53.0`) · 작업 브랜치 `claude/zealous-shannon-w72q2n` · 원칙: 연출 대본 없이 능력치와 기대 가치(EPV)에서 나오는 팀플레이, 새 동작은 모두 새 64×64 도트. `matchEngine.ts` 결과 · 감독 연출 점수 동기화 · `stepUnifiedRigidBall` · `isBallWhollyOverLine` 무변경, 1x/2x/4x 결정성 유지(`nextSimRng` · `cosmeticRoll` · `hashUnit`만), 속도는 늘 `resolveAttrPac(attrs)`, 새 루프는 모두 `sentOff` 제외.

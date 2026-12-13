@@ -548,23 +548,23 @@ describe('v12.53.0 defending a loose ball in a highlight', () => {
 });
 
 describe('v12.53.0 release', () => {
-  it('19. v12.53.0 stays in the notes and the 5-tab update window under v12.54.0, the guides in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.54.0');
-    expect(PATCH_NOTES[1].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[2].version).toBe('v12.52.0');
+  it('19. v12.53.0 stays in the notes and the 5-tab update window under v12.55.0, the guides in step and without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.55.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.53.0');
     expect(PATCH_NOTES[2].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.52.0');
+    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.50.0 ~ v12.54.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.51.0 ~ v12.55.0');
     expect(whatsNewSrc).toContain('version="v12.53.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12540')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12550')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12540'", "'v12530'", "'v12520'", "'v12510'", "'v12500'"]);
+    expect(tabIds).toEqual(["'v12550'", "'v12540'", "'v12530'", "'v12520'", "'v12510'"]);
     // the v12.48.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.48.0"');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.48.0')).toBe(true);
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const text = [PATCH_NOTES[2].codename, PATCH_NOTES[2].summary, ...PATCH_NOTES[2].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

@@ -403,3 +403,152 @@ export function pickDirectorReboundSpot(params: {
   }
   return { target: best.c, margin: best.margin };
 }
+
+/** v12.55 a live attack's final ball: where it goes, to whom, and how far ahead of every defender. */
+export interface LiveFinalBallPick {
+  receiverIdx: number;
+  target: SimVec2;
+  flightType: BallFlightType;
+  margin: number;
+  xg: number;
+}
+
+/** v12.55 the final ball is looked at for men this deep (attack depth: the attacking half). */
+export const LIVE_FINAL_BALL_MIN_RECEIVER_DEPTH = 0.5;
+/** v12.55 a marker this close to the man the ball is played to is the one his run has to beat (m). */
+export const LIVE_RUN_MARKER_RADIUS_M = 6;
+
+/**
+ * v12.55 how late a marker reacts to the ball being played into the man he is watching (s): the run off
+ * his shoulder against his reading of it (the runner's pace / movement / IQ vs his defending / IQ).
+ */
+export function resolveLiveMarkerLagSec(marker: PlayerAgentState, runner: PlayerAgentState): number {
+  const ra = runner.profile.attrs;
+  const da = marker.profile.attrs;
+  const runQ = ((ra.pac ?? ra.phy) + ra.dri + (ra.iq ?? ra.pas)) / 3;
+  const readQ = (da.def * 2 + (da.iq ?? da.def)) / 3;
+  const tired = clamp(1 - marker.staminaPct / 100, 0, 1);
+  return clamp(0.16 + (runQ - readQ) * 0.006 + tired * 0.12, 0.05, 0.34);
+}
+
+/** v12.55 a ball that puts a man clean through (no outfield defender goal-side) is worth this chance. */
+export const LIVE_FINAL_BALL_THROUGH_VALUE = 0.38;
+/** v12.55 ... with one defender left to beat, this. */
+export const LIVE_FINAL_BALL_ONE_LEFT_VALUE = 0.14;
+
+/** v12.55 outfield defenders goal-side of a spot (deeper toward their goal and inside its corridor). */
+function countGoalSideDefenders(defenders: PlayerAgentState[], attackIsHome: boolean, c: SimVec2): number {
+  const depth = getAttackDepth(attackIsHome, c.x);
+  let n = 0;
+  for (const d of defenders) {
+    if (d.slotIndex === 0 || d.sentOff) continue;
+    if (getAttackDepth(attackIsHome, d.x) <= depth + 0.004) continue;
+    // inside the corridor from the spot to the goal mouth (widening a little toward the spot)
+    const share = clamp((getAttackDepth(attackIsHome, d.x) - depth) / Math.max(0.02, 1 - depth), 0, 1);
+    const corridorY = lerpNum(c.y, 0.5, share);
+    if (Math.abs(d.y - corridorY) <= 0.1 + (1 - share) * 0.06) n += 1;
+  }
+  return n;
+}
+
+function lerpNum(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
+
+/**
+ * v12.55 the passer looks up and finds the man who is free: every team-mate in or around the box, into
+ * his feet or a stride or two into his run, a ball he really meets before any defender can cut it out
+ * or get to him (the same reach model as the Director's deliveries). The best of them by the chance it
+ * gives (shot quality at the spot); none on: null (he keeps it).
+ */
+export function pickLiveFinalBall(params: {
+  from: SimVec2;
+  fromZ: number;
+  passer: PlayerAgentState;
+  attackers: PlayerAgentState[];
+  defenders: PlayerAgentState[];
+  attackIsHome: boolean;
+  minMargin: number;
+  maxRollDist: number;
+  /** The man the move was built for is looked for a little more. */
+  preferIdx: number;
+  isOnside: (agent: PlayerAgentState) => boolean;
+  chanceAt: (x: number, y: number, aerial: boolean) => number;
+  receiverSpeedOf: (agent: PlayerAgentState) => number;
+}): LiveFinalBallPick | null {
+  const { from, passer, attackers, defenders, attackIsHome } = params;
+  const goalX = attackIsHome ? 1 : 0;
+  const passerDepth = getAttackDepth(attackIsHome, from.x);
+  const passerWide = Math.abs(from.y - 0.5) >= 0.24;
+  let best: LiveFinalBallPick | null = null;
+  let bestScore = -Infinity;
+  for (const a of attackers) {
+    if (a.slotIndex === 0 || a.sentOff || a.slotIndex === passer.slotIndex) continue;
+    if (getAttackDepth(attackIsHome, a.x) < LIVE_FINAL_BALL_MIN_RECEIVER_DEPTH) continue;
+    if (!params.isOnside(a)) continue;
+    // his run: toward the goal mouth from where he is
+    let ux = goalX - a.x;
+    let uy = 0.5 - a.y;
+    const ul = Math.max(1e-6, Math.hypot(ux, uy));
+    ux /= ul;
+    uy /= ul;
+    const spots: SimVec2[] = [{ x: a.x, y: a.y }];
+    // into his feet, into his stride, or into the space in behind for him to run on to
+    for (const k of [0.022, 0.045, 0.08, 0.12]) spots.push({ x: a.x + ux * k, y: a.y + uy * k });
+    const speed = params.receiverSpeedOf(a);
+    for (const raw of spots) {
+      const c = { x: clamp(raw.x, 0.035, 0.965), y: clamp(raw.y, 0.2, 0.8) };
+      const depth = getAttackDepth(attackIsHome, c.x);
+      if (depth > 0.965) continue;
+      const distM = meterDist(c.x - from.x, c.y - from.y);
+      if (distM < 4) continue;
+      const cross = passerWide && passerDepth >= 0.76 && depth >= 0.86 && Math.abs(c.y - from.y) >= 0.14;
+      const flightType: BallFlightType = cross
+        ? 'cross'
+        : depth > passerDepth + 0.04
+          ? 'through_ball'
+          : 'ground_pass';
+      if (!cross && Math.hypot(c.x - from.x, c.y - from.y) > params.maxRollDist) continue;
+      const tRecv = resolveRunnerReachSec(a, c, speed);
+      const fl = previewDirectorFlight({
+        from,
+        fromZ: params.fromZ,
+        to: c,
+        flightType,
+        minDuration: tRecv + DIRECTOR_DELIVERY_WEIGHT_SLACK_SEC,
+      });
+      if (tRecv - fl.duration > DIRECTOR_SAFE_DELIVERY_MAX_LATE_SEC) continue;
+      const h = resolveRunnerHeadStart({
+        defenders,
+        defendIsHome: !attackIsHome,
+        path: fl.path,
+        duration: fl.duration,
+        endPoint: c,
+        runnerSec: tRecv,
+        // his marker reads the ball into him a beat late (the same beat the pitch then gives him)
+        delayOf: (d) =>
+          d.slotIndex !== 0 && meterDist(d.x - a.x, d.y - a.y) <= LIVE_RUN_MARKER_RADIUS_M ? resolveLiveMarkerLagSec(d, a) : 0,
+      });
+      if (h.margin < params.minMargin) continue;
+      // what the ball is worth: the shot from that spot, or the run on goal it sets up
+      const goalSide = cross ? 99 : countGoalSideDefenders(defenders, attackIsHome, c);
+      const xg = Math.max(
+        params.chanceAt(c.x, c.y, cross),
+        goalSide === 0 && depth >= 0.62
+          ? LIVE_FINAL_BALL_THROUGH_VALUE
+          : goalSide === 1 && depth >= 0.74
+            ? LIVE_FINAL_BALL_ONE_LEFT_VALUE
+            : 0,
+      );
+      // a ball square or backwards to a man as far out as the passer is no final ball
+      if (xg < 0.045) continue;
+      // a clean ball is worth more than a 50-50 at the same spot; the planned runner a little more
+      const score = xg * (0.7 + Math.min(0.4, h.margin) * 0.75) * (a.slotIndex === params.preferIdx ? 1.12 : 1);
+      if (score > bestScore) {
+        bestScore = score;
+        best = { receiverIdx: a.slotIndex, target: c, flightType, margin: h.margin, xg };
+      }
+    }
+  }
+  return best;
+}

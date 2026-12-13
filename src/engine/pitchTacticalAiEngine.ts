@@ -120,6 +120,7 @@ import {
   GOAL_POST_Y_MAX,
   GOAL_POST_Y_MIN,
   resolveKeeperDiveProfile,
+  resolveLiveKeeperDiveProfile,
   applyAgentSteering,
   applyContactLunge,
   atkX,
@@ -157,9 +158,11 @@ import {
   SHOT_STYLE_CATALOG,
   VOLLEY_STRIKE_MIN_Z,
   isKickoffHoldActive,
+  isLiveOpenPlay,
 } from './pitchSkillBallPhysics';
 import { resolveRunnerReachSec } from './pitchDirectorReach';
 import { meterDist, PITCH_LENGTH_M } from './pitchBallRoll';
+import { beginLiveMoment, estimateLiveShotXg, LIVE_MOMENT_MIN_XG } from './pitchLiveResolve';
 import { resolveAttrPac } from './attributeEngine';
 
 /** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
@@ -605,9 +608,12 @@ export function evaluateCarrierShootScore(
     4,
   );
   const m = state.liveMetrics;
-  const shotsLeft = isHome
-    ? Math.max(state.homeShotsTarget, state.homeGoalsLive) - m.homeShots
-    : Math.max(state.awayShotsTarget, state.awayGoalsLive) - m.awayShots;
+  // v12.55 a live-resolved match has no shot budget: a chance is a chance
+  const shotsLeft = state.liveResolve
+    ? 1
+    : isHome
+      ? Math.max(state.homeShotsTarget, state.homeGoalsLive) - m.homeShots
+      : Math.max(state.awayShotsTarget, state.awayGoalsLive) - m.awayShots;
   // Clutch gambles: (1) a striker of the ball lets fly from range, (2) second balls are hit first time
   const clutchBonus =
     gamble > 0
@@ -1197,6 +1203,19 @@ export function launchOpenPlayShotOnGoal(
     }
     return clearance;
   };
+  // v12.55 live-resolved match: a finisher looks at the keeper - he puts it the side the keeper has
+  // left (the bigger gap between the keeper and the post on his line), the better finisher more surely
+  const gkNow = defenders[0];
+  if (state.liveResolve && gkNow && !gkNow.sentOff) {
+    const gapTo = (cornerSide: -1 | 1): number => {
+      const ty = cornerSide < 0 ? OPEN_PLAY_SHOT_CORNER_MIN_Y : OPEN_PLAY_SHOT_CORNER_MAX_Y;
+      const share = clamp(Math.abs(gkNow.x - fromX) / Math.max(1e-4, Math.abs(goalX - fromX)), 0, 1);
+      return Math.abs(fromY + (ty - fromY) * share - gkNow.y);
+    };
+    const open: -1 | 1 = gapTo(-1) >= gapTo(1) ? -1 : 1;
+    const reads = clamp(0.5 + (carrier.profile.attrs.sho - 50) * 0.011, 0.5, 0.92);
+    side = nextSimRng(state) < reads ? open : open === 1 ? -1 : 1;
+  }
   const chosenClearance = nearLaneClearance(side);
   if (chosenClearance < OPEN_PLAY_SHOT_NEAR_LANE_RADIUS) {
     const other: -1 | 1 = side === 1 ? -1 : 1;
@@ -1226,7 +1245,8 @@ export function launchOpenPlayShotOnGoal(
   const gk = defenders[0];
   const dist = Math.hypot(goalX - fromX, aimY - fromY);
   const dur = resolveShotFlightDuration(shotStyle, dist);
-  if (onTargetAim && gk) {
+  // v12.55 live-resolved match: no guard. The keeper gets there or he does not.
+  if (onTargetAim && gk && !state.liveResolve) {
     const dive = resolveKeeperDiveProfile(gk);
     const toKeeperShare = clamp(Math.abs(gk.x - fromX) / Math.max(1e-4, Math.abs(goalX - fromX)), 0.2, 1);
     const lineY = fromY + (aimY - fromY) * toKeeperShare;
@@ -1259,12 +1279,29 @@ export function launchOpenPlayShotOnGoal(
   state.stats.openPlayBoxShots += 1;
   if (isHome) state.stats.openPlayShotsBySlotHome[carrier.slotIndex] += 1;
   else state.stats.openPlayShotsBySlotAway[carrier.slotIndex] += 1;
+  // v12.55 live-resolved match: the strike's own xG (distance, angle, header, the man closing him)
+  let liveXg = 0;
+  if (state.liveResolve) {
+    let nearDefM = 99;
+    for (let i = 1; i < defenders.length; i += 1) {
+      nearDefM = Math.min(nearDefM, meterDist(defenders[i].x - fromX, defenders[i].y - fromY));
+    }
+    liveXg = estimateLiveShotXg({
+      isHome,
+      x: fromX,
+      y: fromY,
+      header: shotStyle === 'power_header' || (airborne && state.ball.z > 0.12),
+      pressure: clamp(1 - nearDefM / 3, 0, 1),
+    });
+    state.stats.liveShotXgTotal = (state.stats.liveShotXgTotal ?? 0) + liveXg;
+    if (liveXg >= LIVE_MOMENT_MIN_XG) beginLiveMoment(state, 'shot', isHome, carrier.slotIndex, liveXg);
+  }
   // The attempt counts now; a save is credited by the physics on the keeper's real contact
   recordLiveShot(state, isHome, {
     onTarget: false,
     isSave: false,
     isGoal: false,
-    xgDelta: onTargetAim ? xgDelta : xgDelta * 0.6,
+    xgDelta: state.liveResolve ? liveXg : onTargetAim ? xgDelta : xgDelta * 0.6,
   });
   launchBallisticShot({
     state,
@@ -1289,7 +1326,7 @@ export function launchOpenPlayShotOnGoal(
   } else if (!lowStyle && nextSimRng(state) < OPEN_PLAY_RISING_STRIKE_SHARE) {
     liftShotToLineHeight(state.ball, lerp(OPEN_PLAY_RISING_MIN_LINE_Z, OPEN_PLAY_RISING_MAX_LINE_Z, nextSimRng(state)));
   }
-  state.openPlayShot = { isHome, onTargetAim, resolved: false };
+  state.openPlayShot = { isHome, onTargetAim, resolved: false, shooterIdx: carrier.slotIndex, xg: liveXg };
 }
 
 /** Raises the launch so a shot already struck reaches the goal line at `lineZ` (never lowers it). */
@@ -2805,9 +2842,11 @@ export function executeCarrierUtilityDecision(
         role: prof.assignedRole,
       });
       const m = state.liveMetrics;
-      const shotsLeft = isHome
-        ? Math.max(state.homeShotsTarget, state.homeGoalsLive) - m.homeShots
-        : Math.max(state.awayShotsTarget, state.awayGoalsLive) - m.awayShots;
+      const shotsLeft = state.liveResolve
+        ? 1
+        : isHome
+          ? Math.max(state.homeShotsTarget, state.homeGoalsLive) - m.homeShots
+          : Math.max(state.awayShotsTarget, state.awayGoalsLive) - m.awayShots;
       const budget = shotsLeft > 0 ? 1 : clutchGamble > 0 ? 0.6 : 0.35;
       const finisher = 0.7 + resolveCarrierShootTendency(prof) * 0.6;
       const shoN = Curves.linear(prof.attrs.sho, 55, 94);
@@ -3681,6 +3720,8 @@ export function updateTeamAgentsTactical(params: {
   const oppAgents = isHome ? state.awayAgents : state.homeAgents;
   const doctrine = isHome ? state.homeDoctrine : state.awayDoctrine;
   const oppDoctrine = isHome ? state.awayDoctrine : state.homeDoctrine;
+  // v12.55 a live attack's build-up is open play for everybody the Director does not move itself
+  const noCue = isLiveOpenPlay(state);
 
   // Use cached formation coordinates, rebuilding ONLY when formationId changes
   const cache = isHome ? state.homeFormationCache : state.awayFormationCache;
@@ -3743,6 +3784,7 @@ export function updateTeamAgentsTactical(params: {
   const directorLivePress =
     !hasBall &&
     dirNow !== null &&
+    !dirNow.live &&
     dirNow.isHomeAttack !== isHome &&
     (dirNow.stage === 'approach' || dirNow.stage === 'execute_route') &&
     dirNow.pattern !== 'penalty_kick' &&
@@ -3750,7 +3792,7 @@ export function updateTeamAgentsTactical(params: {
     dirNow.pattern !== 'direct_free_kick';
   const pressTriggered =
     !hasBall &&
-    !state.director &&
+    noCue &&
     (myGegenpressActive ||
       state.pressTriggerTimer > 0 ||
       state.stallPassCount >= 2 ||
@@ -3771,9 +3813,10 @@ export function updateTeamAgentsTactical(params: {
       : doctrine.pressTriggerRadius;
 
   const directorAllowsLooseChase =
-    !state.director ||
+    noCue ||
     directorLivePress ||
-    (state.director.stage === 'reveal' &&
+    (state.director !== null &&
+      state.director.stage === 'reveal' &&
       state.director.outcome !== 'goal' &&
       state.director.outcome !== 'var_offside');
 
@@ -3878,7 +3921,7 @@ export function updateTeamAgentsTactical(params: {
   // v12.44 counter identity: the forwards this side leaves waiting up the pitch (resolved before the
   // press jobs, so the cover / shadow job goes to somebody else)
   const frontWaiterIdxs =
-    !hasBall && !state.director && !state.restart
+    !hasBall && noCue && !state.restart
       ? resolveFrontWaiterIdxs({
           agents,
           profile: resolveTacticIdentityProfile(doctrine, readTeamGear(state, isHome)),
@@ -3911,7 +3954,7 @@ export function updateTeamAgentsTactical(params: {
   const duelDefenderIdx =
     state.activeDuel && state.activeDuel.carrierIsHome !== isHome ? state.activeDuel.defenderIdx : -1;
 
-  if (!hasBall && (!state.director || directorLivePress) && !state.restart && looseChaserIdx < 0 && !looseHoldShape) {
+  if (!hasBall && (noCue || directorLivePress) && !state.restart && looseChaserIdx < 0 && !looseHoldShape) {
     const pressScores: { idx: number; score: number }[] = [];
     for (let i = 1; i < 11; i += 1) {
       if (i === duelDefenderIdx) continue;
@@ -4063,7 +4106,7 @@ export function updateTeamAgentsTactical(params: {
     hunter.idx !== duelDefenderIdx &&
     !hasBall &&
     !state.restart &&
-    !state.director &&
+    noCue &&
     looseChaserIdx < 0 &&
     state.ball.ownerTeamIsHome === !isHome &&
     state.ball.ownerIdx !== null &&
@@ -4111,7 +4154,7 @@ export function updateTeamAgentsTactical(params: {
   const grammarProfile = resolveTacticIdentityProfile(doctrine, readTeamGear(state, isHome));
   let lavolpianaSlot = -1;
   const overlapTakenSides = new Set<number>();
-  if (hasBall && mode === 'buildup' && ballDepth < grammarProfile.lavolpianaMaxDepth && !state.director) {
+  if (hasBall && mode === 'buildup' && ballDepth < grammarProfile.lavolpianaMaxDepth && noCue) {
     lavolpianaSlot = resolveLavolpianaCandidate(agents, grammarProfile, carrier ? carrier.slotIndex : -1);
   }
   // v12.46 build-up frame (+1 back unit, CB width, shape) and the press-escape picture of this side
@@ -4139,14 +4182,14 @@ export function updateTeamAgentsTactical(params: {
   const ballRetreating = state.ball.vx * dir > 0.025; // ball traveling away from my goal toward opp
   const offsideTrapActive =
     !hasBall &&
-    !state.director &&
+    noCue &&
     doctrine.lineDiscipline >= 0.62 &&
     (ballRetreating || state.ball.ownerTeamIsHome !== isHome) &&
     getAttackDepth(isHome, teamCbLineX) >= 0.24;
   // v12.42.1 a disciplined line also steps up together as their passer shapes to play it (the trap)
   const trapOnRelease =
     !hasBall &&
-    !state.director &&
+    noCue &&
     doctrine.lineDiscipline >= 0.62 &&
     state.ball.ownerTeamIsHome === !isHome &&
     state.carrierDecisionDelay - state.carrierHoldTimer < TRAP_ON_RELEASE_READ_SEC;
@@ -4166,7 +4209,7 @@ export function updateTeamAgentsTactical(params: {
   const tickIdx = Math.floor(state.simTime * 60);
 
   const allowedBoxAttackers = new Set<number>();
-  if (hasBall && !state.director && ballDepth >= 0.56) {
+  if (hasBall && noCue && ballDepth >= 0.56) {
     const maxBoxAttackers =
       doctrine.attackUrgency >= 0.45 || doctrine.cbBoxJoin ? 4 : 3;
     const boxCandidates: { idx: number; score: number }[] = [];
@@ -4281,7 +4324,7 @@ export function updateTeamAgentsTactical(params: {
   let relationalPlan: TeamRelationalPlanCache | null = null;
   {
     const prevPlan = isHome ? state.relationalPlanHome : state.relationalPlanAway;
-    const relationalLive = !state.director && !state.restart;
+    const relationalLive = noCue && !state.restart;
     if (relationalLive && hasBall && carrier) {
       const ownerKey = carrier.slotIndex;
       if (shouldRefreshRelationalCache(prevPlan, 'attack', ownerKey, tickIdx)) {
@@ -4401,6 +4444,11 @@ export function updateTeamAgentsTactical(params: {
       continue;
     }
 
+    // v12.55 committed to a slide / a stretch at a passing ball: his body is moved by the lunge
+    if ((agent.reactLungeUntil ?? -1) > state.simTime) {
+      continue;
+    }
+
     // v12.51 sent off: he walks to the nearest touchline and off the pitch
     if (agent.sentOff) {
       agent.roleAction = 'support';
@@ -4471,6 +4519,7 @@ export function updateTeamAgentsTactical(params: {
               (dStage === 'approach' && i === state.director.approachFeedHolderIdx) ||
               dPat === 'penalty_kick')) ||
           (!isDirAtk &&
+            !state.director.live &&
             ((dStage === 'shot_flight' && i === 0) ||
               i === state.director.defenderIdx ||
               // v12.52 ... and the other side's man on the ball while the attacking side wins it back
@@ -4624,7 +4673,7 @@ export function updateTeamAgentsTactical(params: {
       const sdx = sb.destX - sb.x;
       const sdy = sb.destY - sb.y;
       if (i === 0) {
-        const dive = resolveKeeperDiveProfile(agent);
+        const dive = state.liveResolve ? resolveLiveKeeperDiveProfile(agent) : resolveKeeperDiveProfile(agent);
         agent.roleAction = 'support';
         // v12.37: he dives for a shot on his goal and only watches one going wide / onto the frame
         if (state.openPlayShot.onTargetAim && sb.flightElapsed >= dive.reactionSec) {
@@ -5624,7 +5673,7 @@ export function updateTeamAgentsTactical(params: {
       carrier &&
       i !== carrier.slotIndex &&
       i !== 0 &&
-      !state.director &&
+      noCue &&
       agent.callForBallTimer <= 0 &&
       agent.spriteActionLockTimer <= 0 &&
       (tickIdx + i * 23) % 210 === 0 &&
@@ -5665,7 +5714,7 @@ export function updateTeamAgentsTactical(params: {
 
     // v12.46 build-up shape (+1 back unit, released men, Stones step), the long-ball 9 and the six
     // press-escape jobs (each only when the player has read it)
-    if (hasBall && i !== 0 && (!carrier || i !== carrier.slotIndex) && !state.director && !state.restart) {
+    if (hasBall && i !== 0 && (!carrier || i !== carrier.slotIndex) && noCue && !state.restart) {
       const bu = applyBuildupToSupportTarget({
         state,
         isHome,

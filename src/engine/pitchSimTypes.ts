@@ -964,6 +964,13 @@ export interface PlayerAgentState {
   timedRunRestUntil?: number;
   wrongFootedTimer: number;
   wrongFootedSign: -1 | 1;
+  /**
+   * v12.55 reactive slide / stretch: a pass running past him that he throws himself at (sim time
+   * the lunge ends, and where it goes). Steering waits while his body is committed to it.
+   */
+  reactLungeUntil?: number;
+  reactLungeX?: number;
+  reactLungeY?: number;
   /** v12.48 seconds left of the kick-off start-up (reaction beat + pace ramp, no 0-to-sprint burst) */
   startupPaceTimer?: number;
   dribbleTouchPhase: number;
@@ -1078,6 +1085,8 @@ export interface BallState {
   receptionWindow: number;
   /** v12.32: bitmask of opponents (home 0-10, away 11-21) that already met this flight (one contact roll each). */
   interceptTriedMask: number;
+  /** v12.55 bitmask of opponents who already threw a reactive slide / stretch at this flight. */
+  reactTriedMask?: number;
   /**
    * v12.35: predicted rigid-body path of the current pass flight, sampled every 1/60s from launch
    * (x, y, z triplets). Built by the same integrator that moves the ball, so receivers and
@@ -1184,6 +1193,20 @@ export interface PitchSimLiveMetrics {
 export interface DirectorCueState {
   key: string;
   event: MatchEvent;
+  /**
+   * v12.55 live attack (live-resolved match): the build-up is choreographed (the runs, the final ball)
+   * but nothing is decided - the defenders defend as in open play, the move can break down, and the
+   * finish is the honest open-play shot (goal, save, block, miss as it happens).
+   */
+  live?: boolean;
+  /** v12.55 live attack: simTime the runner got the final ball (his finish window starts) */
+  liveFinishAt?: number;
+  /** v12.55 how long this live attack has run (s). */
+  liveElapsedSec?: number;
+  /** v12.55 live attack: simTime the passer last looked up for the final ball. */
+  liveLookAt?: number;
+  /** v12.55 live attack: how long the runner has to get his shot away once he has it (s). */
+  liveFinishBudget?: number;
   isHomeAttack: boolean;
   pattern: HighlightPatternId;
   attackRoute: AttackRouteId;
@@ -1490,6 +1513,40 @@ export interface PitchSimInitConfig {
   aggAwayBeforeMatch?: number;
   events: { key: string; event: MatchEvent }[];
   preHandledKeys?: string[];
+  /**
+   * v12.55 live-resolved match: nothing about the attacking play is decided in advance. Goal / save /
+   * chance records of the result engine are not played; every shot is struck, kept out or put in on
+   * the pitch, and the sim reports what happened (`liveEvents`). Bookings still come from the record.
+   */
+  liveResolve?: boolean;
+  /**
+   * v12.55 live-resolved match: each side's chance volume for this half (xG). It follows the sides'
+   * strength (the result engine's xG expectation) and only sets how often a side builds an attack.
+   */
+  liveXgPace?: { home: number; away: number };
+}
+
+/** v12.55 one touch of the ball (live-resolved match: scorer, assist, own goal and deflections). */
+export interface PitchLiveTouch {
+  isHome: boolean;
+  idx: number;
+  t: number;
+  /** the touch launched a pass / cross / shot (flight type at the touch) */
+  kind: 'pass' | 'shot' | 'other';
+}
+
+/** v12.55 the play-driven slow-motion highlight: a big chance on the pitch (outcome unknown at the start). */
+export interface PitchLiveMoment {
+  kind: 'shot' | 'one_v_one' | 'through_ball' | 'cutback' | 'box_combo' | 'penalty' | 'free_kick' | 'header';
+  isHome: boolean;
+  actorIdx: number;
+  startedAt: number;
+  /** the last time the play added to it (the final ball, then the strike): a fizzled chance ends from here */
+  lastActAt: number;
+  /** filled once the ball is dead / caught / cleared: what really happened */
+  outcome: 'goal' | 'save' | 'woodwork' | 'wide' | 'blocked' | 'cleared' | null;
+  outcomeAt: number | null;
+  xg: number;
 }
 
 export interface PitchSimState {
@@ -1554,6 +1611,27 @@ export interface PitchSimState {
   thirdMan: ThirdManRunState | null;
   director: DirectorCueState | null;
   scheduledEvents: { key: string; event: MatchEvent }[];
+  /** v12.55 live-resolved match (see PitchSimInitConfig.liveResolve). */
+  liveResolve: boolean;
+  /** v12.55 what happened on the pitch in a live-resolved match: goals, saves, chances (in order). */
+  liveEvents: { key: string; event: MatchEvent }[];
+  /** v12.55 the last touches of the ball (newest last, at most PITCH_LIVE_TOUCH_HISTORY). */
+  liveTouches: PitchLiveTouch[];
+  /** v12.55 the slow-motion highlight in progress (render reads it; the sim never slows for it). */
+  liveMoment: PitchLiveMoment | null;
+  /** v12.55 sim time the last live highlight ended (a short gap before the next). */
+  liveMomentEndedAt: number;
+  /** v12.55 ball.touchSeq last read into liveTouches. */
+  liveTouchSeqSeen: number;
+  /** v12.55 live attacks started this half (each side) and the chance volume each side plays for (xG / half). */
+  liveAttacksHome: number;
+  /** v12.55 live chance flow: seconds of open play so far this half, and of each side on the ball where an attack can start */
+  liveFlowSec: number;
+  liveEligibleSecHome: number;
+  liveEligibleSecAway: number;
+  liveAttacksAway: number;
+  liveXgPaceHome: number;
+  liveXgPaceAway: number;
   handledEventKeys: Set<string>;
   /** v12.48 times each highlight cue was handed back for a real restart */
   directorCueReleases?: Record<string, number>;
@@ -1630,6 +1708,9 @@ export interface PitchSimState {
     counted?: boolean;
     /** v12.37 an outfield body touched the shot on its way */
     deflected?: boolean;
+    /** v12.55 the shooter's slot and the strike's xG (live-resolved match) */
+    shooterIdx?: number;
+    xg?: number;
   } | null;
   /** v12.37 kick-off staging in progress (null = live play) */
   kickoffPending: PitchKickoffPending | null;
@@ -1762,6 +1843,8 @@ export interface PitchSimState {
     shotBlocksOnContact: number;
     gkContactSaves: number;
     earnedSetPieces: number;
+    /** v12.55 corners whistled with the ball still in play or last off an attacker (should be 0). */
+    phantomCornerWhistles?: number;
     directorRecoverTackles: number;
     /** Ticks a defender spent stepping into an opponent pass lane */
     passLaneStepIns: number;
@@ -1831,6 +1914,20 @@ export interface PitchSimState {
     directorDeadBallReleases?: number;
     /** v12.48 bookings reported by the ribbon alone (no man on the ball came near the booked player) */
     cardRibbonOnly?: number;
+    /** v12.55 live-resolved match telemetry */
+    liveGoals?: number;
+    liveOwnGoals?: number;
+    liveDeflectedGoals?: number;
+    liveMoments?: number;
+    livePenalties?: number;
+    liveShotXgTotal?: number;
+    liveAttacks?: number;
+    liveFinalBalls?: number;
+    /** v12.55 reactive slides / stretched legs at a pass running past. */
+    reactSlides?: number;
+    reactStretches?: number;
+    /** v12.55 how the live attacks ended (shot / turnover / out / timeout / goal / handoff). */
+    liveAttackEnds?: Record<string, number>;
     /** v12.48 booking cuts called off because the challenge never reached the man (no whistle) */
     cardCutsCalledOff?: number;
     restartFailsafes: number;

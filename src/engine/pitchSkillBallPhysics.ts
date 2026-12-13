@@ -33,6 +33,7 @@ import {
   resolveCirculationTempo,
 } from './pitchTacticalParams';
 import { recordPassOffsideSnapshot } from './pitchOffsideEngine';
+import { buildLiveShotEvent, LIVE_MOMENT_MIN_XG, resolveLiveMoment } from './pitchLiveResolve';
 import {
   meterDist,
   PITCH_LENGTH_M,
@@ -1217,6 +1218,41 @@ export function refineHighlightOutcomeCaption(
   return caption;
 }
 
+/**
+ * v12.55 live-resolved match: how a shot ended is reported as it happened - a keeper's save is a
+ * 'save' record, a big chance that was blocked / went wide / hit the frame a 'chance' record - and
+ * the slow-motion highlight of that chance (if one is running) gets its outcome.
+ */
+function noteLiveShotOutcome(
+  state: PitchSimState,
+  shot: NonNullable<PitchSimState['openPlayShot']>,
+  result: PitchOpenPlayShotResult,
+): void {
+  resolveLiveMoment(state, result === 'save' ? 'save' : result === 'block' ? 'blocked' : result === 'woodwork' ? 'woodwork' : 'wide');
+  const xg = shot.xg ?? 0;
+  const shooterIdx = shot.shooterIdx ?? -1;
+  if (shooterIdx < 0) return;
+  const detail =
+    result === 'save'
+      ? '슈팅, 골키퍼 선방'
+      : result === 'block'
+        ? '슈팅, 수비 몸에 막힘'
+        : result === 'woodwork'
+          ? '슈팅, 골대 강타'
+          : '슈팅, 골문 옆으로';
+  if (result !== 'save' && xg < LIVE_MOMENT_MIN_XG && result !== 'woodwork') return;
+  const event = buildLiveShotEvent({
+    state,
+    isHome: shot.isHome,
+    shooterIdx,
+    kind: result === 'save' ? 'save' : 'chance',
+    xg,
+    detail,
+  });
+  event.highlightOutcome = result === 'save' ? 'save' : result === 'block' ? 'blocked' : result === 'woodwork' ? 'woodwork' : 'near_miss';
+  state.liveEvents.push({ key: `live:${state.half}:${state.liveEvents.length + 1}`, event });
+}
+
 /** v12.37 counts how the open-play shot in flight ended (once per shot). */
 export function noteOpenPlayShotResult(state: PitchSimState, result: PitchOpenPlayShotResult): void {
   const shot = state.openPlayShot;
@@ -1238,6 +1274,7 @@ export function noteOpenPlayShotResult(state: PitchSimState, result: PitchOpenPl
   shot.counted = true;
   if (result === 'block') shot.deflected = true;
   state.lastOpenPlayShotResult = result;
+  if (state.liveResolve) noteLiveShotOutcome(state, shot, result);
   if (result === 'save') state.stats.openPlayShotSaves += 1;
   else if (result === 'block') state.stats.openPlayShotBlocks += 1;
   else if (result === 'wide') state.stats.openPlayShotWides += 1;
@@ -1335,9 +1372,19 @@ export function isEarnBuildPhase(cue: { earnPhase?: string }): boolean {
 /** v12.52 the running highlight has used up its out-of-play hand-backs: its ball stays framed. */
 export function isDirectorCueFramed(state: PitchSimState): boolean {
   const cue = state.director;
-  if (!cue) return false;
+  if (!cue || cue.live) return false;
   return (state.directorCueReleases?.[directorOutReleaseKey(cue.key)] ?? 0) >= DIRECTOR_MAX_OUT_RELEASES_PER_CUE;
 }
+/**
+ * v12.55 open play for the physics and the defending side: no highlight, or a live attack (its
+ * build-up is choreographed, but every interception, tackle, block and save is real).
+ */
+export function isLiveOpenPlay(state: PitchSimState): boolean {
+  const cue = state.director;
+  if (!cue) return true;
+  return cue.live === true && (cue.stage === 'approach' || cue.stage === 'execute_route');
+}
+
 /**
  * v12.38 run-off apron: only the throw-in taker / corner kicker may stand OUTSIDE the lines
  * (`allowOutsideLines`), on the green apron between the white line and the boards.
@@ -4145,6 +4192,7 @@ export function launchBallFlight(params: {
   ball.trail = [];
   ball.receptionWindow = 0;
   ball.interceptTriedMask = 0;
+  ball.reactTriedMask = 0;
   ball.z = incomingZ;
   ball.vx = launch.vx0;
   ball.vy = launch.vy0;
@@ -4622,6 +4670,20 @@ function stepKeeperHeldBall(ball: BallState, owner: PlayerAgentState, dt: number
   ball.ownedTime += dt;
 }
 
+/** Sprite timer rate of one-shot strips (pitchPixelSprites PITCH_DEFAULT_TIMER_RATE). */
+const KEEPER_STRIP_TIMER_RATE = 1.4;
+/**
+ * v12.55 sprite timer at the frame where each catch strip's gloves meet the ball: contact frame /
+ * frame count x strip seconds (PITCH_SPRITE_ACTION_SPECS) x the one-shot timer rate.
+ */
+export const KEEPER_CATCH_CONTACT_TIMER: Readonly<Partial<Record<PitchSpriteAction, number>>> = {
+  gk_mid_catch: (2 / 6) * 0.33 * KEEPER_STRIP_TIMER_RATE,
+  gk_high_claim: (3 / 8) * 0.5 * KEEPER_STRIP_TIMER_RATE,
+  gk_low_scoop_collect: (2 / 8) * 0.44 * KEEPER_STRIP_TIMER_RATE,
+  gk_dive: (3 / 10) * 0.58 * KEEPER_STRIP_TIMER_RATE,
+  gk_low_collapse_save: (3 / 8) * 0.5 * KEEPER_STRIP_TIMER_RATE,
+};
+
 /**
  * v12.47 the keeper's hands close on the ball (shot / cross / loose ball / Director save): he owns
  * it, held at the height it was caught and eased up to the hands (no z snap), with the catch pose.
@@ -4648,7 +4710,15 @@ export function catchBallInKeeperHands(
   gk.gkBallInHands = true;
   // v12.54 a catch that took him to ground (the dive, the collapse): he gets up with it afterwards
   gk.gkGetupPending = pose === 'gk_dive' || pose === 'gk_low_collapse_save';
+  const poseWasRunning = gk.spriteAction === pose;
   setAgentPose(gk, pose, lockSec, 'none');
+  // v12.55 the gloves close on the ball now: the catch strip is never earlier than its contact frame
+  // (the open ready stance is the set before the ball arrives, never a pose with the ball in it); a
+  // dive already past its contact frame keeps its timeline
+  const contactTimer = KEEPER_CATCH_CONTACT_TIMER[pose];
+  if (contactTimer !== undefined && (!poseWasRunning || gk.spriteAnimTimer < contactTimer)) {
+    gk.spriteAnimTimer = contactTimer;
+  }
   if (state.director) state.stats.gkDirectorCatches = (state.stats.gkDirectorCatches ?? 0) + 1;
   else state.stats.gkOpenPlayCatches = (state.stats.gkOpenPlayCatches ?? 0) + 1;
 }
@@ -5555,7 +5625,7 @@ export function resolveReceptionTouchPlan(params: {
 export function resolvePassiveBodyBallCollision(state: PitchSimState): boolean {
   const ball = state.ball;
   if (
-    state.director ||
+    !isLiveOpenPlay(state) ||
     state.restart ||
     ball.ownerIdx !== null ||
     ball.flightProgress < 1 ||
@@ -5695,7 +5765,7 @@ function stepBallPhysicsCore(
 
   // v12.33 a live 50:50 owns the ball until it is decided
   if (state.activeDuel?.contested) {
-    if (state.director) {
+    if (!isLiveOpenPlay(state)) {
       state.activeDuel = null;
     } else {
       stepContestedBallDuel(state, dt, resolveReceiverDelay);
@@ -5844,19 +5914,30 @@ function stepBallPhysicsCore(
     ball.flightElapsed += dt;
 
     // v12.35 goal frame: a ball that really meets a post / the bar rebounds (last touch unchanged)
-    if (!state.director && resolveGoalFrameCollision(state)) {
+    if (isLiveOpenPlay(state) && resolveGoalFrameCollision(state)) {
       return;
     }
     // v12.35 honest open-play shot: saved / blocked only where it really meets a glove or a body
     if (
       ball.flightType === 'shot' &&
       state.openPlayShot &&
-      !state.director &&
+      isLiveOpenPlay(state) &&
       tryOpenPlayShotBodyContact(state, resolveReceiverDelay)
     ) {
       return;
     }
 
+    // v12.55 a pass running past a man: he reacts and throws a stretched leg / a slide at it (in a
+    // match decided by its play; a scripted multiplayer record keeps its own defending)
+    if (
+      state.liveResolve === true &&
+      ball.flightType !== 'shot' &&
+      ball.flightProgress <= INTERCEPT_MAX_PROGRESS &&
+      ball.lastTouchTeamIsHome !== null &&
+      isLiveOpenPlay(state)
+    ) {
+      stepReactiveLungesAtPass(state, dt);
+    }
     // v12.32 real interception: an opponent's foot must physically meet the low pass mid-flight
     if (
       ball.flightType !== 'shot' &&
@@ -5864,7 +5945,7 @@ function stepBallPhysicsCore(
       ball.flightProgress <= INTERCEPT_MAX_PROGRESS &&
       ball.z < BALL_BODY_CONTACT_MAX_Z &&
       ball.lastTouchTeamIsHome !== null &&
-      !state.director &&
+      isLiveOpenPlay(state) &&
       tryInterceptPassInFlight(state, resolveReceiverDelay)
     ) {
       return;
@@ -5873,6 +5954,7 @@ function stepBallPhysicsCore(
     // record's route beats him by a toe (the stretch / slide is shown, the ball runs on)
     if (
       state.director &&
+      !state.director.live &&
       (state.director.stage === 'approach' || state.director.stage === 'execute_route') &&
       ball.flightType !== 'shot' &&
       ball.flightProgress >= INTERCEPT_MIN_PROGRESS &&
@@ -5974,7 +6056,7 @@ function stepBallPhysicsCore(
       }
 
       // v12.33 50:50: an opponent at the ball too -> a real 0.36-0.50s duel decides it
-      if (receiver && !state.director && tryStartContestedBallDuel(state, receiver, newTeam, prevTeam, incomingVz)) {
+      if (receiver && isLiveOpenPlay(state) && tryStartContestedBallDuel(state, receiver, newTeam, prevTeam, incomingVz)) {
         return;
       }
 
@@ -6031,7 +6113,7 @@ function stepBallPhysicsCore(
         ball.y = clamp(k.y, -0.03, 1.03);
       }
       ball.flightElapsed += dt;
-      if (!state.director) {
+      if (isLiveOpenPlay(state)) {
         if (resolveGoalFrameCollision(state)) return;
         if (state.openPlayShot && tryOpenPlayShotBodyContact(state, resolveReceiverDelay)) return;
       }
@@ -6097,7 +6179,8 @@ export function resolveGoalFrameCollision(state: PitchSimState): boolean {
   const insideMouth = yAt > GOAL_POST_Y_MIN && yAt < GOAL_POST_Y_MAX;
   const onPost = postDist <= GOAL_POST_RADIUS && zAt <= GOAL_CROSSBAR_Z + 0.02;
   const onBar = insideMouth && Math.abs(zAt - GOAL_CROSSBAR_Z) <= 0.02;
-  const insideFrame = insideMouth && zAt < GOAL_CROSSBAR_Z - 0.02;
+  // v12.55 live-resolved match: a ball inside the frame is in the net (no wall on the line)
+  const insideFrame = !state.liveResolve && insideMouth && zAt < GOAL_CROSSBAR_Z - 0.02;
   if (!onPost && !onBar && !insideFrame) return false;
 
   const inward = crossedLeft ? 1 : -1;
@@ -6155,6 +6238,41 @@ export function resolveKeeperDiveProfile(keeper: ExecutionAgent): { reactionSec:
   };
 }
 
+/**
+ * v12.55 live-resolved match: the keeper's real reaction and dive (lateral m/s). The old profile
+ * (0.42 pitch units/s, ~28 m/s across) let him reach every shot, which only mattered while the score
+ * guard steered unreachable ones away. Reflexes (`ref`) set how soon he moves, diving (`div`) how
+ * fast he gets across; a tired keeper is slower to both.
+ */
+export const LIVE_GK_TUNING = {
+  /** lateral dive speed (m/s) of a 70-rated diver */
+  diveMs: 8.6,
+  /** reaction time (s) of a 70-rated shot-stopper */
+  reactionSec: 0.23,
+  /** how far from his body a full dive gets a glove to it (m, the goal is drawn ~1.75x real like the players) */
+  reachM: 3.3,
+  /** what he reaches before he has reacted (a reflex hand / leg from where he stands, m) ... */
+  standReachM: 1.6,
+  /** ... growing to the full dive over this long once he has reacted (s) */
+  stretchSec: 0.22,
+};
+
+/** v12.55 how far from his body the keeper gets a glove to a shot `elapsedSec` after it was struck (m). */
+export function resolveLiveKeeperReachM(keeper: ExecutionAgent, elapsedSec: number): number {
+  const { reactionSec } = resolveLiveKeeperDiveProfile(keeper);
+  const t = clamp((elapsedSec - reactionSec) / LIVE_GK_TUNING.stretchSec, 0, 1);
+  return LIVE_GK_TUNING.standReachM + (LIVE_GK_TUNING.reachM - LIVE_GK_TUNING.standReachM) * t;
+}
+export function resolveLiveKeeperDiveProfile(keeper: ExecutionAgent): { reactionSec: number; diveSpeed: number } {
+  const gk = keeper.profile.attrs.gk;
+  const ref = gk?.ref ?? 68;
+  const div = gk?.div ?? 68;
+  const tired = resolveFatigueLoad(keeper.staminaPct);
+  const reactionSec = clamp(LIVE_GK_TUNING.reactionSec - (ref - 70) * 0.004 + tired * 0.08, 0.1, 0.42);
+  const diveMs = LIVE_GK_TUNING.diveMs * clamp(0.9 + (div - 70) * 0.009 - tired * 0.15, 0.7, 1.2);
+  return { reactionSec, diveSpeed: diveMs / PITCH_WIDTH_M };
+}
+
 /** An outfield body only stops a shot that actually runs into it (shin-to-waist height). */
 export const SHOT_BODY_BLOCK_RADIUS = 0.019;
 /**
@@ -6172,6 +6290,17 @@ export const GK_DIVE_REACH_MAX_Z = 0.46;
 /** Credits a keeper save of an open-play shot to the live match metrics (caps follow the match engine). */
 function creditOpenPlayShotSave(state: PitchSimState, attackIsHome: boolean): void {
   const m = state.liveMetrics;
+  if (state.liveResolve) {
+    // v12.55 live-resolved match: the real count (no cap)
+    if (attackIsHome) {
+      m.homeShotsOnTarget = Math.min(m.homeShots, m.homeShotsOnTarget + 1);
+      m.awaySaves += 1;
+    } else {
+      m.awayShotsOnTarget = Math.min(m.awayShots, m.awayShotsOnTarget + 1);
+      m.homeSaves += 1;
+    }
+    return;
+  }
   if (attackIsHome) {
     const capSot = Math.max(state.homeShotsOnTargetTarget, state.homeGoalsLive);
     m.homeShotsOnTarget = Math.min(m.homeShots, Math.min(capSot, m.homeShotsOnTarget + 1));
@@ -6205,7 +6334,8 @@ function tryOpenPlayShotBodyContact(
     // the frame he lets run (it still hits him if it really runs into his body)
     const hit =
       i === 0 && shot.onTargetAim
-        ? d <= GK_DIVE_REACH_M && ball.z <= GK_DIVE_REACH_MAX_Z
+        ? d <= (state.liveResolve ? resolveLiveKeeperReachM(def, ball.flightElapsed) : GK_DIVE_REACH_M) &&
+          ball.z <= GK_DIVE_REACH_MAX_Z
         : ball.flightElapsed >= 0.05 && d <= SHOT_BODY_BLOCK_M && ball.z <= SHOT_BODY_BLOCK_MAX_Z;
     if (hit && d < bodyD) {
       bodyD = d;
@@ -6274,6 +6404,110 @@ function showDirectorNearMissLunge(state: PitchSimState): void {
       d.vy *= 0.45;
     }
     state.stats.directorNearMisses = (state.stats.directorNearMisses ?? 0) + 1;
+  }
+}
+
+/** v12.55 a pass passing this close (m) is gone for with a slide; inside STRETCH_REACH_M it is a foot. */
+export const REACT_SLIDE_REACH_M = 2.4;
+/** v12.55 beyond this gap (m) he slides; nearer it is a stretched leg / a quick step across. */
+export const REACT_STRETCH_MAX_M = 1.8;
+/** v12.55 how far ahead (s) he reads the pass coming past him. */
+export const REACT_LOOKAHEAD_SEC = 0.42;
+/** v12.55 body pace of a slide / a lunge across (m/s): fast, but a body, never a teleport. */
+export const REACT_SLIDE_SPEED_MS = 8.2;
+export const REACT_STRETCH_SPEED_MS = 6.4;
+/** v12.55 the man left on the floor after a slide that did not get there (s) - the cost of going to ground. */
+export const REACT_SLIDE_RECOVER_SEC = 0.5;
+export const REACT_STRETCH_RECOVER_SEC = 0.18;
+
+/** v12.55 reaction time (s, from the pass leaving the foot) before he can go for it: reading and defending. */
+export function resolveReactLungeDelaySec(agent: PlayerAgentState): number {
+  const a = agent.profile.attrs;
+  const read = ((a.iq ?? a.def) + a.def) / 2;
+  return clamp(0.24 - (read - 50) * 0.0024, 0.1, 0.26);
+}
+
+/** v12.55 how often he commits to it rather than holding his feet (a defender nearly always does). */
+export function resolveReactLungeCommitChance(agent: PlayerAgentState, gapM: number): number {
+  const a = agent.profile.attrs;
+  const skill = (a.def * 0.7 + a.phy * 0.3) / 100;
+  // a ball that is a slide away is a gamble taken less often than a leg stuck out
+  const far = clamp((gapM - REACT_STRETCH_MAX_M) / (REACT_SLIDE_REACH_M - REACT_STRETCH_MAX_M), 0, 1);
+  return clamp(0.62 + skill * 0.36 - far * 0.22, 0.4, 0.95);
+}
+
+/**
+ * v12.55 nobody watches a pass roll past: an opponent the ball will pass within a slide's reach, once
+ * he has read it, goes to ground (or sticks a leg out, or takes a quick step across) toward where it
+ * will be. The body moves at a real pace; whether he touches it is the ordinary interception contact
+ * (`tryInterceptPassInFlight`), and a slide that misses leaves him on the floor for a beat.
+ */
+export function stepReactiveLungesAtPass(state: PitchSimState, dt: number): void {
+  const ball = state.ball;
+  const passerTeam = ball.lastTouchTeamIsHome;
+  if (passerTeam === null || ball.ownerIdx !== null) return;
+  const defIsHome = !passerTeam;
+  const defenders = defIsHome ? state.homeAgents : state.awayAgents;
+  const path = ball.flightPath;
+  const pathN = path ? Math.floor(path.length / 3) : 0;
+  const nowIdx = Math.round(ball.flightElapsed * 60);
+  for (let i = 1; i < defenders.length; i += 1) {
+    const d = defenders[i];
+    if (d.sentOff) continue;
+    if ((d.reactLungeUntil ?? -1) > state.simTime && d.reactLungeX !== undefined && d.reactLungeY !== undefined) {
+      const sliding = d.spriteAction === 'slide_tackle';
+      applyContactLunge(
+        d,
+        d.reactLungeX,
+        d.reactLungeY,
+        (sliding ? REACT_SLIDE_SPEED_MS : REACT_STRETCH_SPEED_MS) / PITCH_LENGTH_M,
+        dt,
+      );
+      continue;
+    }
+    if (pathN < 2) continue;
+    const bit = 1 << agentFlatIndex(defIsHome, i);
+    if (((ball.reactTriedMask ?? 0) & bit) !== 0 || (ball.interceptTriedMask & bit) !== 0) continue;
+    if (d.wrongFootedTimer > 0 || d.touchCooldown > 0.3) continue;
+    if (ball.flightElapsed < resolveReactLungeDelaySec(d)) continue;
+    // where the ball comes nearest him within his look ahead (low enough for a foot)
+    let bestGap = 999;
+    let bestT = 0;
+    let bx = 0;
+    let by = 0;
+    const lastIdx = Math.min(pathN - 1, nowIdx + Math.round(REACT_LOOKAHEAD_SEC * 60));
+    for (let k = nowIdx + 1; k <= lastIdx; k += 1) {
+      const z = path[k * 3 + 2];
+      if (z > INTERCEPT_MAX_Z) continue;
+      const px = path[k * 3];
+      const py = path[k * 3 + 1];
+      const gap = meterDist(px - d.x, py - d.y);
+      if (gap < bestGap) {
+        bestGap = gap;
+        bestT = (k - nowIdx) / 60;
+        bx = px;
+        by = py;
+      }
+    }
+    if (bestGap <= STRETCH_REACH_M || bestGap > REACT_SLIDE_REACH_M) continue;
+    // a slide only goes for a ball he can get his body to in time (from here, at a slide's pace)
+    const slide = bestGap > REACT_STRETCH_MAX_M;
+    const speed = slide ? REACT_SLIDE_SPEED_MS : REACT_STRETCH_SPEED_MS;
+    const need = bestGap - STRETCH_REACH_M * 0.85;
+    if (need / speed > bestT + 0.04) continue;
+    ball.reactTriedMask = (ball.reactTriedMask ?? 0) | bit;
+    if (nextSimRng(state) >= resolveReactLungeCommitChance(d, bestGap)) continue;
+    const tx = d.x + (bx - d.x) * (need / bestGap);
+    const ty = d.y + (by - d.y) * (need / bestGap);
+    d.reactLungeX = tx;
+    d.reactLungeY = ty;
+    d.reactLungeUntil = state.simTime + Math.min(0.34, bestT + 0.08);
+    d.vx = 0;
+    d.vy = 0;
+    d.wrongFootedTimer = Math.max(d.wrongFootedTimer, slide ? REACT_SLIDE_RECOVER_SEC : REACT_STRETCH_RECOVER_SEC);
+    setAgentPose(d, slide ? 'slide_tackle' : 'pass_sliding_save', slide ? 0.5 : 0.3, slide ? 'duel_spark' : 'none');
+    if (slide) state.stats.reactSlides = (state.stats.reactSlides ?? 0) + 1;
+    else state.stats.reactStretches = (state.stats.reactStretches ?? 0) + 1;
   }
 }
 
@@ -6791,7 +7025,7 @@ export const GK_TIP_OVER_CROSS_SEC = 0.34;
  */
 export function tryKeeperTipOverBar(state: PitchSimState, body: PlayerAgentState, bodyIsHome: boolean, incomingVy: number): boolean {
   const ball = state.ball;
-  if (state.director) return false;
+  if (!isLiveOpenPlay(state)) return false;
   if (ball.z < GK_TIP_OVER_MIN_Z || ball.z > GK_DIVE_REACH_MAX_Z) return false;
   if (getAttackDepth(bodyIsHome, ball.x) > GK_TIP_OVER_MAX_DEPTH) return false;
   if (Math.abs(ball.y - 0.5) > GK_TIP_OVER_MAX_Y_OFFSET) return false;

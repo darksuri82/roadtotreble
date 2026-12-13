@@ -1,0 +1,372 @@
+/**
+ * v12.55 live-resolved match ("라이브 판정").
+ *
+ * Nothing about the attacking play is decided before it happens. The result engine's goal / save /
+ * chance records are not replayed; the 2D pitch plays the match and reports what really happened:
+ * a ball wholly over the goal line between the posts and under the bar is a goal, credited to the
+ * last attacking touch (a shot deflected in off a defender or the keeper stays the shooter's), and an
+ * attacking pass just before it is the assist. Bookings and substitutions still come from the record.
+ *
+ * Pure helpers only (no sim stepping): touch history, scorer / assist / own-goal resolution, a simple
+ * distance + angle xG model and the play-driven highlight trigger.
+ */
+import type { MatchEvent } from '../types/league';
+import type { PitchLiveMoment, PitchLiveTouch, PitchSimState, PlayerAgentState } from './pitchSimTypes';
+import { PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
+
+/** Result-engine records that a live-resolved match does not replay (decided on the pitch instead). */
+export const LIVE_RESOLVED_EVENT_TYPES: readonly MatchEvent['type'][] = ['goal', 'save', 'chance', 'var_offside'];
+
+export function isLiveResolvedEventType(type: MatchEvent['type']): boolean {
+  return LIVE_RESOLVED_EVENT_TYPES.includes(type);
+}
+
+/** The record events a live-resolved half still plays (bookings, substitutions ...). */
+export function filterLiveResolveScheduledEvents(
+  events: { key: string; event: MatchEvent }[],
+): { key: string; event: MatchEvent }[] {
+  return events.filter(({ event }) => !isLiveResolvedEventType(event.type));
+}
+
+/** Touches kept for scorer / assist resolution. */
+export const PITCH_LIVE_TOUCH_HISTORY = 8;
+/** A defender's / keeper's touch this soon after a shot is a deflection: the goal stays the shooter's. */
+export const LIVE_DEFLECTION_CREDIT_SEC = 1.4;
+/** An attacking pass counts as the assist when the scorer's touch came within this many seconds. */
+export const LIVE_ASSIST_WINDOW_SEC = 9;
+
+/**
+ * Records the ball's touches as they happen (called once per sim step). The ball counts every touch
+ * (`touchSeq`); a new toucher opens an entry, the same toucher keeps his and the entry takes the kind
+ * of what he did with it last (a pass or a shot struck from his foot).
+ */
+export function observeLiveTouches(state: PitchSimState): void {
+  const ball = state.ball;
+  const seq = ball.touchSeq ?? 0;
+  const touches = state.liveTouches;
+  const last = touches.length > 0 ? touches[touches.length - 1] : null;
+  const kind: PitchLiveTouch['kind'] =
+    ball.ownerIdx !== null
+      ? 'other'
+      : ball.flightType === 'shot'
+        ? 'shot'
+        : ball.flightType === 'ground_pass' ||
+            ball.flightType === 'through_ball' ||
+            ball.flightType === 'cross' ||
+            ball.flightType === 'long_switch'
+          ? 'pass'
+          : 'other';
+  if (seq !== state.liveTouchSeqSeen) {
+    state.liveTouchSeqSeen = seq;
+    const isHome = ball.lastTouchTeamIsHome;
+    const idx = ball.lastTouchIdx;
+    if (last && last.isHome === isHome && last.idx === idx) {
+      last.t = state.simTime;
+      if (kind !== 'other') last.kind = kind;
+      return;
+    }
+    touches.push({ isHome, idx, t: state.simTime, kind });
+    if (touches.length > PITCH_LIVE_TOUCH_HISTORY) touches.shift();
+    return;
+  }
+  // the same touch carries on: a carry turned into a pass / shot by the man who has it
+  if (last && kind !== 'other' && last.isHome === ball.lastTouchTeamIsHome && last.idx === ball.lastTouchIdx) {
+    if (last.kind !== 'shot') last.kind = kind;
+  }
+}
+
+export interface LiveGoalCredit {
+  /** side that scored */
+  isHome: boolean;
+  /** slot of the scorer on the scoring side (own goal: -1) */
+  scorerIdx: number;
+  /** slot of the assist on the scoring side, -1 for none */
+  assistIdx: number;
+  /** own goal: the defending side's slot that put it in */
+  ownGoalIdx: number;
+  /** the goal came off a defender / the keeper after the shot */
+  deflected: boolean;
+}
+
+/**
+ * Who scored. The last touch decides it: an attacker's touch is his goal; a defender's touch right
+ * after an attacker's shot (block, parry, keeper's fingertips) leaves it the shooter's; any other last
+ * touch by the defending side is an own goal. The assist is the scoring side's pass that reached the
+ * scorer (no defending touch in between, within LIVE_ASSIST_WINDOW_SEC).
+ */
+export function resolveLiveGoalCredit(
+  touches: readonly PitchLiveTouch[],
+  scoringIsHome: boolean,
+  fallbackIdx: number,
+): LiveGoalCredit {
+  let i = touches.length - 1;
+  let deflected = false;
+  let scorerAt = -1;
+  if (i >= 0 && touches[i].isHome !== scoringIsHome) {
+    const def = touches[i];
+    const prev = i > 0 ? touches[i - 1] : null;
+    if (prev && prev.isHome === scoringIsHome && prev.kind === 'shot' && def.t - prev.t <= LIVE_DEFLECTION_CREDIT_SEC) {
+      deflected = true;
+      scorerAt = i - 1;
+    } else {
+      return { isHome: scoringIsHome, scorerIdx: -1, assistIdx: -1, ownGoalIdx: def.idx, deflected: false };
+    }
+  } else if (i >= 0) {
+    scorerAt = i;
+  }
+  if (scorerAt < 0) {
+    return { isHome: scoringIsHome, scorerIdx: fallbackIdx, assistIdx: -1, ownGoalIdx: -1, deflected: false };
+  }
+  const scorer = touches[scorerAt];
+  let assistIdx = -1;
+  i = scorerAt - 1;
+  if (i >= 0) {
+    const prev = touches[i];
+    if (
+      prev.isHome === scoringIsHome &&
+      prev.idx !== scorer.idx &&
+      prev.kind === 'pass' &&
+      scorer.t - prev.t <= LIVE_ASSIST_WINDOW_SEC
+    ) {
+      assistIdx = prev.idx;
+    }
+  }
+  return { isHome: scoringIsHome, scorerIdx: scorer.idx, assistIdx, ownGoalIdx: -1, deflected };
+}
+
+/** Goal mouth half width (m) for the shooting angle (7.32 m goal). */
+const GOAL_HALF_WIDTH_M = 3.66;
+
+/**
+ * Expected-goals value of a strike from (x, y) for the side attacking `isHome` (home attacks x = 1).
+ * Distance to the goal centre and the angle the goal mouth presents, the standard xG inputs: ~0.5 from
+ * six yards, ~0.21 from the penalty spot, ~0.05 from 20 m, ~0.01 from 30 m; a header is worth about
+ * half as much, a man closing down at the strike less again.
+ */
+export function estimateLiveShotXg(params: {
+  isHome: boolean;
+  x: number;
+  y: number;
+  header?: boolean;
+  pressure?: number;
+  penalty?: boolean;
+}): number {
+  if (params.penalty) return 0.76;
+  const gx = params.isHome ? 1 : 0;
+  const dx = Math.abs(gx - params.x) * PITCH_LENGTH_M;
+  const dy = (params.y - 0.5) * PITCH_WIDTH_M;
+  const d = Math.max(0.5, Math.hypot(dx, dy));
+  const a1 = Math.atan2(dy + GOAL_HALF_WIDTH_M, Math.max(0.2, dx));
+  const a2 = Math.atan2(dy - GOAL_HALF_WIDTH_M, Math.max(0.2, dx));
+  const angle = Math.abs(a1 - a2);
+  const angleFactor = 0.35 + 0.65 * Math.min(1, angle / 0.9);
+  let xg = 1.5 * Math.exp(-0.135 * d) * angleFactor;
+  if (params.header) xg *= 0.55;
+  xg *= 1 - 0.35 * Math.min(1, Math.max(0, params.pressure ?? 0));
+  return Math.round(Math.min(0.8, Math.max(0.01, xg)) * 1000) / 1000;
+}
+
+/** The match minute a live event happened in (the minute the clock is in, never beyond the half). */
+export function resolveLiveEventMinute(state: Pick<PitchSimState, 'matchMinuteFloat' | 'startMinute' | 'endMinute'>): number {
+  const m = Math.floor(state.matchMinuteFloat) + 1;
+  return Math.max(state.startMinute + 1, Math.min(state.endMinute, m));
+}
+
+function agentName(agent: PlayerAgentState | undefined): string {
+  return agent?.profile.name ?? '';
+}
+
+/** The MatchEvent the live goal is reported with (same shape as the result engine's goal record). */
+export function buildLiveGoalEvent(params: {
+  state: PitchSimState;
+  credit: LiveGoalCredit;
+  xg: number;
+  isPenalty?: boolean;
+  isHeader?: boolean;
+}): MatchEvent {
+  const { state, credit } = params;
+  const atk = credit.isHome ? state.homeAgents : state.awayAgents;
+  const def = credit.isHome ? state.awayAgents : state.homeAgents;
+  const teamId = credit.isHome ? state.homeTeamId : state.awayTeamId;
+  const minute = resolveLiveEventMinute(state);
+  if (credit.ownGoalIdx >= 0) {
+    const og = def[credit.ownGoalIdx];
+    return {
+      minute,
+      half: state.half,
+      type: 'goal',
+      teamId,
+      isOwnGoal: true,
+      ownGoalPlayerId: og?.profile.playerId,
+      ownGoalPlayerName: agentName(og),
+      xgDelta: 0,
+      highlightOutcome: 'goal',
+      description: `${agentName(og)}의 몸에 맞고 골문 안으로! 자책골입니다.`,
+    };
+  }
+  const scorer = atk[credit.scorerIdx];
+  const assist = credit.assistIdx >= 0 ? atk[credit.assistIdx] : undefined;
+  const finish = params.isPenalty ? '페널티킥' : params.isHeader ? '헤더' : credit.deflected ? '굴절된 슈팅' : '슈팅';
+  return {
+    minute,
+    half: state.half,
+    type: 'goal',
+    teamId,
+    scorerId: scorer?.profile.playerId,
+    scorerName: agentName(scorer),
+    assistId: assist?.profile.playerId,
+    assistName: assist ? agentName(assist) : undefined,
+    xgDelta: params.xg,
+    isPenalty: params.isPenalty || undefined,
+    finishType: params.isPenalty ? 'penalty' : params.isHeader ? 'header' : 'inside_shot',
+    highlightOutcome: 'goal',
+    description: assist
+      ? `${agentName(assist)}의 패스를 받은 ${agentName(scorer)}의 ${finish}, 골!`
+      : `${agentName(scorer)}의 ${finish}, 골!`,
+  };
+}
+
+/** The live save / chance record (the result engine's 'save' / 'chance' shape). */
+export function buildLiveShotEvent(params: {
+  state: PitchSimState;
+  isHome: boolean;
+  shooterIdx: number;
+  kind: 'save' | 'chance';
+  xg: number;
+  detail: string;
+}): MatchEvent {
+  const { state, isHome } = params;
+  const atk = isHome ? state.homeAgents : state.awayAgents;
+  const shooter = atk[params.shooterIdx];
+  return {
+    minute: resolveLiveEventMinute(state),
+    half: state.half,
+    // a save record names the side that saved it (result engine convention)
+    type: params.kind,
+    teamId: params.kind === 'save' ? (isHome ? state.awayTeamId : state.homeTeamId) : isHome ? state.homeTeamId : state.awayTeamId,
+    scorerId: shooter?.profile.playerId,
+    scorerName: agentName(shooter),
+    xgDelta: params.xg,
+    description: `${agentName(shooter)}의 ${params.detail}`,
+  };
+}
+
+/** A highlight-worthy moment (a big chance) needs at least this xG, or a clear 1v1 / box move. */
+export const LIVE_MOMENT_MIN_XG = 0.18;
+/** A short gap after one live highlight before the next can start (s, sim time). */
+export const LIVE_MOMENT_GAP_SEC = 4;
+/** How long the slow-motion keeps going after the outcome (s): long enough to read it. */
+export const LIVE_MOMENT_TAIL_SEC = 0.9;
+/** Longest a moment may run on from its last act without an outcome (s): a chance that fizzles out ends the slow-motion. */
+export const LIVE_MOMENT_MAX_SEC = 3.6;
+
+/**
+ * Starts the slow-motion highlight for a big chance as it happens. The outcome is not known yet: the
+ * play goes on at its own pace and the moment simply records how it ended.
+ */
+export function beginLiveMoment(
+  state: PitchSimState,
+  kind: PitchLiveMoment['kind'],
+  isHome: boolean,
+  actorIdx: number,
+  xg: number,
+): boolean {
+  if (!state.liveResolve) return false;
+  if (state.liveMoment && state.liveMoment.outcome === null) {
+    // an ongoing chance turning into a shot keeps one highlight (the kind follows the play)
+    if (state.liveMoment.isHome === isHome) {
+      state.liveMoment.kind = kind === 'shot' ? state.liveMoment.kind : kind;
+      state.liveMoment.xg = Math.max(state.liveMoment.xg, xg);
+      state.liveMoment.actorIdx = actorIdx;
+      state.liveMoment.lastActAt = state.simTime;
+      return true;
+    }
+    return false;
+  }
+  if (state.simTime - state.liveMomentEndedAt < LIVE_MOMENT_GAP_SEC) return false;
+  state.liveMoment = {
+    kind,
+    isHome,
+    actorIdx,
+    startedAt: state.simTime,
+    lastActAt: state.simTime,
+    outcome: null,
+    outcomeAt: null,
+    xg,
+  };
+  state.stats.liveMoments = (state.stats.liveMoments ?? 0) + 1;
+  return true;
+}
+
+/** Records how the highlight's chance ended (first outcome wins). */
+export function resolveLiveMoment(state: PitchSimState, outcome: NonNullable<PitchLiveMoment['outcome']>): void {
+  const m = state.liveMoment;
+  if (!m || m.outcome !== null) return;
+  m.outcome = outcome;
+  m.outcomeAt = state.simTime;
+}
+
+/** Ends a finished (or fizzled-out) highlight. Called every step. */
+export function stepLiveMoment(state: PitchSimState): void {
+  const m = state.liveMoment;
+  if (!m) return;
+  // the defending side won the ball before anything was struck: the chance was snuffed out
+  if (m.outcome === null && state.ball.ownerTeamIsHome !== null && state.ball.ownerTeamIsHome !== m.isHome) {
+    resolveLiveMoment(state, 'cleared');
+  }
+  const done =
+    (m.outcomeAt !== null && state.simTime - m.outcomeAt >= LIVE_MOMENT_TAIL_SEC) ||
+    (m.outcome === null && state.simTime - m.lastActAt >= LIVE_MOMENT_MAX_SEC);
+  if (done) {
+    state.liveMoment = null;
+    state.liveMomentEndedAt = state.simTime;
+  }
+}
+
+/** v12.55 how fast the slow-motion closes in once a moment starts (s, sim time). */
+export const LIVE_MOMENT_EASE_IN_SEC = 0.28;
+/** v12.55 the share of the outcome tail held at full slow-motion before it eases back to real time. */
+export const LIVE_MOMENT_HOLD_SHARE = 0.45;
+
+/**
+ * v12.55 0..1 depth of a live moment's slow-motion right now: it closes in as the chance opens up,
+ * holds while the play decides it, and eases back out over the outcome tail. Render-only (the match
+ * itself runs at its fixed step either way).
+ */
+export function resolveLiveMomentIntensity(
+  moment: Pick<PitchLiveMoment, 'startedAt' | 'outcomeAt'> | null,
+  simTime: number,
+): number {
+  if (!moment) return 0;
+  let k = Math.max(0, Math.min(1, (simTime - moment.startedAt) / LIVE_MOMENT_EASE_IN_SEC));
+  if (moment.outcomeAt !== null) {
+    const since = simTime - moment.outcomeAt;
+    const hold = LIVE_MOMENT_TAIL_SEC * LIVE_MOMENT_HOLD_SHARE;
+    const out = Math.max(0, Math.min(1, (since - hold) / Math.max(0.01, LIVE_MOMENT_TAIL_SEC - hold)));
+    k *= 1 - out;
+  }
+  // smoothstep: no visible snap at either end
+  return k * k * (3 - 2 * k);
+}
+
+/** v12.55 the broadcast pill while a live moment is on (short broadcast captions, no explanations). */
+export const LIVE_MOMENT_KIND_LABELS: Record<PitchLiveMoment['kind'], string> = {
+  shot: '결정적 슈팅',
+  one_v_one: '1대1 찬스',
+  through_ball: '침투 패스',
+  cutback: '컷백',
+  box_combo: '박스 안 연계',
+  penalty: '페널티킥',
+  free_kick: '프리킥',
+  header: '크로스',
+};
+
+/** v12.55 how the moment ended, as the pill reads it once it is known. */
+export const LIVE_MOMENT_OUTCOME_LABELS: Record<NonNullable<PitchLiveMoment['outcome']>, string> = {
+  goal: '골!',
+  save: '선방',
+  woodwork: '골대 강타',
+  wide: '빗나감',
+  blocked: '몸 날린 블록',
+  cleared: '차단',
+};
