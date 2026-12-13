@@ -2057,7 +2057,7 @@ export function ClubhouseCampusView({
                             ))}
                           </div>
                         ) : (
-                          <div className="grid grid-cols-7 gap-1 text-center tabular-nums">
+                          <div className="grid grid-cols-8 gap-1 text-center tabular-nums">
                             {[
                               ['슈팅', attrs.sho],
                               ['패스', attrs.pas],
@@ -2065,6 +2065,7 @@ export function ClubhouseCampusView({
                               ['드리블', attrs.dri],
                               ['공중', attrs.aer],
                               ['수비', attrs.def],
+                              ['속도', attrs.pac],
                               ['피지컬', attrs.phy],
                             ].map(([lbl, v]) => (
                               <div

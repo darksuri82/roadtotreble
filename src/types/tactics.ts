@@ -170,6 +170,7 @@ export type RoleAttributeKey =
   | 'dri'
   | 'aer'
   | 'def'
+  | 'pac'
   | 'phy'
   | 'stamina'
   | 'iq'
@@ -230,7 +231,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     shortName: '메찰라',
     lineGroup: 'MF',
     allowedSubPositions: ['CM', 'CAM', 'LM', 'RM'],
-    keyStats: ['pas', 'dri', 'phy'],
+    keyStats: ['pas', 'dri', 'pac'],
     prefStats: ['sho', 'stamina'],
     affinityPlaystyles: ['box_to_box', 'playmaker_10'],
     conflictPlaystyles: ['stopper_cb', 'shot_stopper'],
@@ -260,7 +261,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     shortName: '오버래핑 WB',
     lineGroup: 'DF',
     allowedSubPositions: ['LB', 'RB', 'LWB', 'RWB'],
-    keyStats: ['cro', 'phy', 'stamina'],
+    keyStats: ['cro', 'pac', 'stamina'],
     prefStats: ['dri', 'def'],
     affinityPlaystyles: ['attacking_wingback', 'classic_winger'],
     conflictPlaystyles: ['stopper_cb', 'poacher'],
@@ -302,7 +303,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     shortName: '커버링 CB',
     lineGroup: 'DF',
     allowedSubPositions: ['CB'],
-    keyStats: ['def', 'aer', 'phy'],
+    keyStats: ['def', 'aer', 'pac'],
     prefStats: ['stamina', 'pas'],
     affinityPlaystyles: ['stopper_cb', 'ball_winner'],
     conflictPlaystyles: ['playmaker_10', 'inverted_winger'],
@@ -318,7 +319,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     shortName: '터치라인 윙',
     lineGroup: 'FW',
     allowedSubPositions: ['LW', 'RW', 'LM', 'RM'],
-    keyStats: ['cro', 'dri', 'phy'],
+    keyStats: ['cro', 'dri', 'pac'],
     prefStats: ['pas', 'stamina'],
     affinityPlaystyles: ['classic_winger', 'attacking_wingback'],
     conflictPlaystyles: ['poacher', 'stopper_cb'],
@@ -333,7 +334,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     lineGroup: 'FW',
     allowedSubPositions: ['LW', 'RW', 'LM', 'RM', 'CAM'],
     keyStats: ['sho', 'dri'],
-    prefStats: ['phy', 'pas'],
+    prefStats: ['pac', 'pas'],
     affinityPlaystyles: ['inverted_winger', 'line_breaker'],
     conflictPlaystyles: ['classic_winger', 'ball_winner'],
     staminaMult: 1.08,
@@ -360,7 +361,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
     shortName: '라인 브레이커',
     lineGroup: 'FW',
     allowedSubPositions: ['ST', 'LW', 'RW'],
-    keyStats: ['phy', 'sho'],
+    keyStats: ['pac', 'sho'],
     prefStats: ['dri', 'stamina'],
     affinityPlaystyles: ['line_breaker', 'poacher'],
     conflictPlaystyles: ['deep_playmaker', 'stopper_cb'],

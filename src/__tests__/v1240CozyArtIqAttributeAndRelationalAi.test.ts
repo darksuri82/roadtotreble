@@ -206,8 +206,8 @@ describe('v12.40 Part A: cozy art harmony', () => {
       expect(src).not.toContain('backdrop-blur');
       expect(src).not.toMatch(/zoom\s*:/);
     }
-    // v12.52.0 is current; v12.40.0 stays in the full patch notes
-    expect(CURRENT_APP_VERSION).toBe('v12.52.0');
+    // v12.53.0 is current; v12.40.0 stays in the full patch notes
+    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
   });
 });
 
@@ -219,9 +219,9 @@ describe('v12.40 Part B: IQ attribute', () => {
   const ucl = (uclTeams as unknown as { roster: Player[] }[]).flatMap((t) => t.roster);
   const everyone = [...ALL_PLAYERS, ...ucl];
 
-  it('B1. field cards show 8 stats (4x2) incl. IQ, keepers 6 (3x2) incl. IQ', () => {
-    expect(FIELD_ATTR_META).toHaveLength(8);
-    expect(FIELD_ATTR_META.map((m) => m.key)).toEqual(['sho', 'pas', 'cro', 'dri', 'aer', 'def', 'phy', 'iq']);
+  it('B1. field cards show 9 stats (3x3, v12.53 PAC beside PHY) incl. IQ, keepers 6 (3x2) incl. IQ', () => {
+    expect(FIELD_ATTR_META).toHaveLength(9);
+    expect(FIELD_ATTR_META.map((m) => m.key)).toEqual(['sho', 'pas', 'cro', 'dri', 'aer', 'def', 'pac', 'phy', 'iq']);
     expect(GK_ATTR_META).toHaveLength(6);
     expect(GK_ATTR_META.map((m) => m.key)).toContain('iq');
   });

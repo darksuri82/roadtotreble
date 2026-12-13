@@ -41,7 +41,7 @@ export function buildStoryPlayerFromSeed(
 
   let explicitAttrs: PlayerAttributes | undefined;
   if (seed.f) {
-    const [sho, pas, cro, dri, aer, defAttr, phy] = seed.f;
+    const [sho, pas, cro, dri, aer, defAttr, phy, pac] = seed.f;
     const gkAttrs: GoalkeeperAttributes | undefined = seed.gk
       ? {
           div: seed.gk[0],
@@ -58,6 +58,8 @@ export function buildStoryPlayerFromSeed(
       dri,
       aer,
       def: defAttr,
+      // v12.53.0: 8th value = speed (PAC); a 7-value seed is split by `getPlayerAttributes`
+      ...(typeof pac === 'number' ? { pac } : {}),
       phy,
       ...(gkAttrs ? { gk: gkAttrs } : {}),
     };

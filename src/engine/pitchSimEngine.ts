@@ -1,4 +1,5 @@
 import { meterDist, PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
+import { resolveAttrPac } from './attributeEngine';
 import type {
   AttackRouteId,
   HighlightOutcomeType,
@@ -4897,10 +4898,34 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         dirCue.approachRecoverIdx = findNearestOutfieldIdx(atkAgents, state.ball.x, state.ball.y);
         dirCue.approachRecoverTimer = 0;
         dirCue.approachPassSent = false;
+      } else if (
+        !alreadyFlyingToActor &&
+        !timeoutKicker &&
+        state.ball.ownerIdx === null &&
+        state.ball.flightProgress >= 1 &&
+        dirCue.approachPhase !== 'recover'
+      ) {
+        // v12.53 the feed ran loose and nobody is on it: the nearest attacker goes and gets it (no watching)
+        dirCue.approachPhase = 'recover';
+        dirCue.approachRecoverIdx = findNearestOutfieldIdx(atkAgents, state.ball.x, state.ball.y);
+        dirCue.approachRecoverTimer = 0;
+        dirCue.approachPassSent = false;
       }
       // v12.52 a feed really on its way to him is let arrive (at most one more ground-pass flight)
+      // v12.53 ...and so is any ball still in his side's play: one flying to any of them (a feed played
+      // this very tick, a clearance dropping to a team-mate), one a team-mate won and is a step off,
+      // or a live ball on the ground a team-mate is running down - it is played on, no ruling on it
+      const ballComingToUs =
+        state.ball.ownerIdx === null && state.ball.flightProgress < 1 && state.ball.passTargetTeamIsHome === isH;
+      const teamMateOnIt = state.ball.ownerTeamIsHome === isH && state.ball.ownerIdx !== null;
+      const recoverChasingLoose =
+        dirCue.approachPhase === 'recover' &&
+        state.ball.ownerIdx === null &&
+        state.ball.flightProgress >= 1 &&
+        state.ball.z < 0.1;
       const feedArriving =
-        alreadyFlyingToActor && dirCue.stageTimer < 3.2 + MAX_APPROACH_OVERTIME_SEC + GROUND_PASS_MAX_SEC;
+        (ballComingToUs || teamMateOnIt || recoverChasingLoose) &&
+        dirCue.stageTimer < 3.2 + MAX_APPROACH_OVERTIME_SEC + GROUND_PASS_MAX_SEC;
       if (dirCue.stageDuration < 3.2) {
         dirCue.stageDuration = Math.min(3.2, dirCue.stageDuration + 0.5);
       } else if (dirCue.stageTimer >= 3.2 + MAX_APPROACH_OVERTIME_SEC && !feedArriving) {
@@ -5241,7 +5266,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
               ? rngVal < 0.55
                 ? 'elastico'
                 : 'nutmeg_poke'
-              : scorer.profile.attrs.phy >= 80
+              : resolveAttrPac(scorer.profile.attrs) >= 80
                 ? 'stepover_burst'
                 : rngVal < 0.5
                   ? 'phantom_dribble'

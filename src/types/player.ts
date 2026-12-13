@@ -199,7 +199,16 @@ export interface PlayerAttributes {
   dri: number; // 드리블/볼컨트롤/돌파 (40..99)
   aer: number; // 헤더/공중볼 (40..99)
   def: number; // 수비/태클/위치선정 (40..99)
-  phy: number; // 스피드/피지컬/경합 (40..99)
+  /**
+   * v12.53.0: 피지컬 — 힘·몸싸움·밸런스·점프 경합 (40..99). 스피드는 `pac`으로 분리됐다.
+   * (스태미나는 별도 `Player.stamina`)
+   */
+  phy: number;
+  /**
+   * v12.53.0: 속도 — 최고속도·가속·첫걸음 (40..99). 구버전 세이브에는 없을 수 있어 optional이며,
+   * `getPlayerAttributes`가 저장된 `phy`(옛 스피드+피지컬)를 포지션·체형·나이로 결정적으로 나눠 항상 채운다.
+   */
+  pac?: number;
   /**
    * v12.40.0: IQ (판단·침착) — 공 없이 읽는 공간·동료 인지, 선택지 판단, 압박 속 침착성 (40..99).
    * 구버전 세이브에는 없을 수 있어 optional이며, `getPlayerAttributes`가 결정적으로 보간해 항상 채운다.
@@ -209,8 +218,8 @@ export interface PlayerAttributes {
   gk?: GoalkeeperAttributes;
 }
 
-/** v12.40.0: `getPlayerAttributes` 결과 — `iq`가 항상 채워진 능력치 */
-export type ResolvedPlayerAttributes = PlayerAttributes & { iq: number };
+/** v12.40.0: `getPlayerAttributes` 결과 — `iq`(v12.53.0: `pac`도)가 항상 채워진 능력치 */
+export type ResolvedPlayerAttributes = PlayerAttributes & { iq: number; pac: number };
 
 export interface PlayerAwakeningRecord {
   originalOvr: number;
@@ -283,6 +292,7 @@ export type RoleGrowableStatKey =
   | 'dri'
   | 'aer'
   | 'def'
+  | 'pac'
   | 'phy'
   | 'iq'
   // v12.41.0: GK 역할(스위퍼 키퍼 · 라인 샷스토퍼) 성장 — `attrs.gk.*`

@@ -1784,6 +1784,8 @@ export interface PitchSimState {
     slidingSaves?: number;
     /** v12.45 ticks of the loose-ball race and of Director-time goal-side containment. */
     looseChaseTicks?: number;
+    /** v12.53 ticks a defender in a highlight spent closing down a loose ball their man would have first. */
+    looseCloseDownTicks?: number;
     directorContainTicks?: number;
     /** v12.49 Director route passes held back / moved / still contested, rebounds re-aimed, keeper spills, defender miscues. */
     directorDeliveryHoldTicks?: number;

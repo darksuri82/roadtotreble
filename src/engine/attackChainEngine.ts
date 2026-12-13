@@ -293,7 +293,7 @@ export function pickChainScorer(params: {
         const driRatio = Math.max(45, attrs.dri) / Math.max(60, avgDefTac);
         attrScore =
           Math.pow(driRatio, 2.2) *
-          Math.pow(Math.max(45, attrs.phy) / 80, 1.15) *
+          Math.pow(Math.max(45, readFieldAttr(attrs, 'pac')) / 80, 1.15) *
           Math.pow(Math.max(45, attrs.sho) / 80, 1.25);
         if (p.playstyles.some((s) => ['inverted_winger', 'classic_winger', 'line_breaker'].includes(s))) {
           attrScore *= 1.25;
@@ -321,7 +321,7 @@ export function pickChainScorer(params: {
       case 'gegenpress_steal': {
         attrScore =
           Math.pow(Math.max(45, attrs.sho) / 80, 1.85) *
-          Math.pow(Math.max(45, attrs.phy) / 80, 1.2) *
+          Math.pow(Math.max(45, readFieldAttr(attrs, 'pac')) / 80, 1.2) *
           Math.pow(Math.max(45, attrs.dri) / 80, 0.8) *
           resolveIqScorerFactor(readFieldAttr(attrs, 'iq'));
         if (p.playstyles.some((s) => ['line_breaker', 'poacher', 'complete_forward'].includes(s))) {
@@ -914,7 +914,7 @@ export function computeTeamSubAttributeModifier(params: {
     const a = p.attrs ?? getPlayerAttributes(p);
     defCount += 1;
     defPasSum += a.pas;
-    const res = a.def * 0.7 + a.phy * 0.3;
+    const res = a.def * 0.7 + a.phy * 0.15 + readFieldAttr(a, 'pac') * 0.15;
     if (res >= d1) {
       d4 = d3;
       d3 = d2;

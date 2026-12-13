@@ -22,9 +22,11 @@ import {
 } from '../data/managerTraits';
 import { mergePlayerStatsMaps } from '../engine/analyticsEngine';
 import {
+  adoptCanonicalPacePhysical,
   computePositionWeightedAttributeOvr,
   getPlayerAttributes,
   rebaseAttributesToOvr,
+  resolveAttrPac,
 } from '../engine/attributeEngine';
 import {
   applyAwakeningToPlayer,
@@ -805,7 +807,15 @@ function growthLogCovers(
   return patch.every((e) => ids.has(e.id));
 }
 
-const FIELD_GROWTH_ATTR_KEYS = ['sho', 'pas', 'cro', 'dri', 'aer', 'def', 'phy'] as const;
+const FIELD_GROWTH_ATTR_KEYS = ['sho', 'pas', 'cro', 'dri', 'aer', 'def', 'pac', 'phy'] as const;
+
+/** v12.53.0: a pre-split sheet has no `pac` — read it as its old one-number `phy` */
+function readGrowthAttr(
+  attrs: NonNullable<Player['attrs']>,
+  k: (typeof FIELD_GROWTH_ATTR_KEYS)[number],
+): number {
+  return k === 'pac' ? resolveAttrPac(attrs) : attrs[k];
+}
 const GK_GROWTH_ATTR_KEYS = ['div', 'han', 'ref', 'kic', 'pos'] as const;
 
 /**
@@ -816,7 +826,7 @@ const GK_GROWTH_ATTR_KEYS = ['div', 'han', 'ref', 'kic', 'pos'] as const;
 function attrsCoverPatch(own: Player['attrs'], patch: Player['attrs']): boolean {
   if (!patch) return true;
   if (!own) return false;
-  for (const k of FIELD_GROWTH_ATTR_KEYS) if (own[k] < patch[k]) return false;
+  for (const k of FIELD_GROWTH_ATTR_KEYS) if (readGrowthAttr(own, k) < readGrowthAttr(patch, k)) return false;
   if (typeof patch.iq === 'number' && (own.iq ?? 0) < patch.iq) return false;
   if (patch.gk) {
     if (!own.gk) return false;
@@ -830,7 +840,7 @@ function mergeAttrsKeepHigher(own: Player['attrs'], patch: Player['attrs']): Pla
   if (!patch) return own;
   if (!own) return { ...patch, ...(patch.gk ? { gk: { ...patch.gk } } : {}) };
   const next: NonNullable<Player['attrs']> = { ...own };
-  for (const k of FIELD_GROWTH_ATTR_KEYS) next[k] = Math.max(own[k], patch[k]);
+  for (const k of FIELD_GROWTH_ATTR_KEYS) next[k] = Math.max(readGrowthAttr(own, k), readGrowthAttr(patch, k));
   if (typeof patch.iq === 'number') next.iq = Math.max(own.iq ?? patch.iq, patch.iq);
   if (patch.gk) {
     const og = own.gk;
@@ -12919,7 +12929,10 @@ function hydratePlayerFromCatalog(
         ...(player.isRetiringThisSeason ? { isRetiringThisSeason: true } : {}),
         ...(player.awakening ? { awakening: player.awakening } : {}),
         ...(player.awakeningSpent ? { awakeningSpent: true } : {}),
-        ...(player.attrs ? { attrs: player.attrs } : {}),
+        // v12.53.0: a pre-split sheet takes the catalog's real speed / strength (moved by its growth)
+        ...(player.attrs
+          ? { attrs: adoptCanonicalPacePhysical(player.attrs, getPlayerAttributes(canonical)) }
+          : {}),
         ...(player.growthLog && player.growthLog.length > 0
           ? { growthLog: player.growthLog }
           : {}),

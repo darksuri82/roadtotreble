@@ -1819,7 +1819,7 @@ export function LiveMatchBroadcast({
             )}
           </div>
 
-          {/* Row 2: Ranked Marker Candidates with Suitability Badges (DEF / PHY / STA) */}
+          {/* Row 2: Ranked Marker Candidates with Suitability Badges (DEF / PAC / PHY / STA) */}
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[10px]">
               <span className="font-extrabold text-emerald-300">
@@ -1868,6 +1868,9 @@ export function LiveMatchBroadcast({
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[9.5px] tabular-nums text-slate-400">
                         <span>
                           수비 <strong className="text-slate-200">{suit.defStat}</strong>
+                        </span>
+                        <span>
+                          속도 <strong className="text-slate-200">{suit.pacStat}</strong>
                         </span>
                         <span>
                           피지컬 <strong className="text-slate-200">{suit.phyStat}</strong>

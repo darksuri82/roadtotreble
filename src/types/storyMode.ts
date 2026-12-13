@@ -160,8 +160,10 @@ export interface StoryPlayerSeed {
   sta: number;
   styles: PlaystyleId[];
   note?: string;
-  /** Optional explicit field attrs [sho, pas, cro, dri, aer, def, phy] */
-  f?: [number, number, number, number, number, number, number];
+  /** Optional explicit field attrs [sho, pas, cro, dri, aer, def, phy, pac?] (v12.53.0: 8th = speed) */
+  f?:
+    | [number, number, number, number, number, number, number]
+    | [number, number, number, number, number, number, number, number];
   /** Optional explicit GK attrs [div, han, ref, kic, pos] */
   gk?: [number, number, number, number, number];
 }

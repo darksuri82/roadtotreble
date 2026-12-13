@@ -1,4 +1,5 @@
 import type { PlaystyleId } from '../types/player';
+import { resolveAttrPac } from './attributeEngine';
 import {
   resolveFacingOctant,
   resolvePitchSpriteRowForOctant,
@@ -288,6 +289,19 @@ export const GROUND_PASS_ERROR_PRESSURE = 0.017;
 /** v12.47: trap-quality floor before skill (was 0.55). */
 export const TRAP_QUALITY_BASE = 0.6;
 
+/**
+ * v12.53 how much of a passer's execution error one pass really takes: most passes go close to where
+ * they were meant (a Rayleigh spread, mean ~0.75 of the error), a clearly bad one is rare (above 1.5x
+ * about 1 pass in 23, above 2x about 1 in 250) and none goes beyond 2.2x.
+ */
+export const PASS_ERROR_SPREAD_SIGMA = 0.6;
+/** The largest miss any pass can take (normalized, ~5 m). */
+export const PASS_ERROR_MAX = 0.05;
+export const PASS_ERROR_SPREAD_MAX = 2.2;
+export function resolvePassErrorDraw(u: number): number {
+  return Math.min(PASS_ERROR_SPREAD_MAX, Math.sqrt(-2 * Math.log(Math.max(1e-9, 1 - clamp(u, 0, 1)))) * PASS_ERROR_SPREAD_SIGMA);
+}
+
 export function resolvePassExecutionError(
   passer: ExecutionAgent,
   flightType: BallFlightType,
@@ -314,7 +328,7 @@ export function resolvePassExecutionError(
     (1 - norm) * baseErr +
     pressure * (pressErr - norm * 0.014) +
     resolveFatigueLoad(passer.staminaPct) * 0.04;
-  return clamp(raw * (1 - link * 0.06), 0, 0.05);
+  return clamp(raw * (1 - link * 0.06), 0, PASS_ERROR_MAX);
 }
 
 /**
@@ -1401,7 +1415,8 @@ export interface SkillMoveSpec {
   id: PitchSkillMoveId;
   labelKo: string;
   minDri: number;
-  minPhy: number;
+  /** v12.53: speed gate (PAC) for the full-tilt moves */
+  minPac: number;
   minPas: number;
   minDepth: number;
   maxDepth: number;
@@ -1457,7 +1472,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'marseille_turn',
     labelKo: '마르세유 턴',
     minDri: 84,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.34,
     maxDepth: 0.90,
@@ -1480,7 +1495,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'phantom_dribble',
     labelKo: '라 크로케타',
     minDri: 83,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.44,
     maxDepth: 0.92,
@@ -1503,7 +1518,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'elastico',
     labelKo: '엘라스티코',
     minDri: 87,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.56,
     maxDepth: 0.92,
@@ -1526,7 +1541,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'stepover_burst',
     labelKo: '헛다리 폭발 돌파',
     minDri: 80,
-    minPhy: 78,
+    minPac: 78,
     minPas: 0,
     minDepth: 0.40,
     maxDepth: 0.90,
@@ -1549,7 +1564,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'body_feint_drop',
     labelKo: '바디 페인트',
     minDri: 82,
-    minPhy: 0,
+    minPac: 0,
     minPas: 80,
     minDepth: 0.36,
     maxDepth: 0.90,
@@ -1572,7 +1587,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'cruyff_turn',
     labelKo: '크루이프 턴',
     minDri: 82,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.58,
     maxDepth: 0.94,
@@ -1595,7 +1610,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'nutmeg_poke',
     labelKo: '알까기 돌파',
     minDri: 85,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.48,
     maxDepth: 0.90,
@@ -1618,7 +1633,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'sombrero_flick',
     labelKo: '솜브레로 플릭',
     minDri: 88,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.55,
     maxDepth: 0.89,
@@ -1642,7 +1657,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'v_drag',
     labelKo: 'V 드래그',
     minDri: 80,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.36,
     maxDepth: 0.9,
@@ -1666,7 +1681,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'berbatov_turn',
     labelKo: '베르바토프 턴',
     minDri: 85,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.5,
     maxDepth: 0.92,
@@ -1691,7 +1706,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'mcgeady_spin',
     labelKo: '맥기디 스핀',
     minDri: 84,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.42,
     maxDepth: 0.9,
@@ -1716,7 +1731,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'ronaldo_chop',
     labelKo: '찹 컷',
     minDri: 82,
-    minPhy: 78,
+    minPac: 78,
     minPas: 0,
     minDepth: 0.4,
     maxDepth: 0.9,
@@ -1740,7 +1755,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'scoop_turn',
     labelKo: '스쿱 턴',
     minDri: 83,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.44,
     maxDepth: 0.92,
@@ -1765,7 +1780,7 @@ export const SKILL_MOVE_CATALOG: Record<PitchSkillMoveId, SkillMoveSpec> = {
     id: 'fake_shot_stop',
     labelKo: '슈팅 페이크',
     minDri: 81,
-    minPhy: 0,
+    minPac: 0,
     minPas: 0,
     minDepth: 0.62,
     maxDepth: 0.93,
@@ -1798,7 +1813,7 @@ export function isEligibleForSkillMove(
 ): boolean {
   const a = carrier.profile.attrs;
   if (a.dri < spec.minDri) return false;
-  if (a.phy < spec.minPhy) return false;
+  if (resolveAttrPac(a) < spec.minPac) return false;
   if (a.pas < spec.minPas) return false;
   if (carrierDepth < spec.minDepth || carrierDepth > spec.maxDepth) return false;
   if (nearestDefDist > spec.maxDefenderDist) return false;
@@ -1905,9 +1920,11 @@ export function selectAndTrySkillMove(params: {
     }
   }
 
-  // Contested duel resolution vs defender DEF & PHY
-  const atkScore = carrier.profile.attrs.dri * 0.65 + carrier.profile.attrs.phy * 0.35;
-  const defScore = closestDef.profile.attrs.def * 0.58 + closestDef.profile.attrs.phy * 0.42;
+  // Contested duel resolution vs defender DEF, speed (PAC) & strength (PHY)
+  const ca = carrier.profile.attrs;
+  const da = closestDef.profile.attrs;
+  const atkScore = ca.dri * 0.65 + resolveAttrPac(ca) * 0.2 + ca.phy * 0.15;
+  const defScore = da.def * 0.58 + resolveAttrPac(da) * 0.22 + da.phy * 0.2;
   const duelProb = clamp(
     chosen.successBase + (atkScore - defScore) * 0.016 - (1 - getStaminaKinematicFactor(carrier.staminaPct)) * 0.18,
     0.26,
@@ -6294,6 +6311,8 @@ export const CONTESTED_TOUCH_IMPULSE_MIN = 0.05;
 export const CONTESTED_TOUCH_IMPULSE_MAX = 0.1;
 /** A spark / dust burst / impact ring every 0.10s while the two bodies battle for the ball. */
 export const CONTESTED_DUEL_SPARK_SEC = 0.1;
+/** v12.53 a ball running away from a scrum faster than this (m/s, above a full sprint) was struck through it. */
+export const CONTESTED_ESCAPE_SPEED_MS = 12;
 const HEIGHT_AERIAL_BONUS: Readonly<Record<'S' | 'M' | 'L', number>> = { S: -5, M: 0, L: 6 };
 
 /**
@@ -6452,6 +6471,9 @@ function stepContestedBallDuel(
     if (!duel.aerial) setAgentPose(ag, 'duel_clash', 0.12, 'duel_spark');
   }
 
+  // v12.53 how far each body is from the ball before it moves this step (is it running away from both?)
+  const rcvGap0 = bodyGapM(rcv, ball.x, ball.y);
+  const rivGap0 = bodyGapM(riv, ball.x, ball.y);
   // v12.35: the ball is a loose rigid body inside the scrum. It rolls on the grass (or drops under
   // gravity) and only changes course when a foot / forehead really reaches it: a short poke each time.
   ball.prevX = ball.x;
@@ -6472,6 +6494,23 @@ function stepContestedBallDuel(
   ball.vy = kin.vy;
   ball.vz = kin.vz;
   ball.touchTimer += dt;
+  // v12.53 a ball struck clean through the scrum is nobody's: running away from both bodies faster
+  // than either can follow and out of a slide, the duel is over and the ball rolls on loose (two men
+  // closing on a dropping ball from a few metres are still a duel)
+  const rcvGap1 = bodyGapM(rcv, ball.x, ball.y);
+  const rivGap1 = bodyGapM(riv, ball.x, ball.y);
+  if (
+    meterSpeed(ball.vx, ball.vy) > CONTESTED_ESCAPE_SPEED_MS &&
+    Math.min(rcvGap1, rivGap1) > SLIDE_REACH_M &&
+    rcvGap1 > rcvGap0 &&
+    rivGap1 > rivGap0
+  ) {
+    state.activeDuel = null;
+    ball.ownerTeamIsHome = null;
+    ball.ownerIdx = null;
+    ball.flightType = 'loose';
+    return;
+  }
   if (ball.touchTimer >= CONTESTED_TOUCH_INTERVAL_SEC) {
     const dRcv = Math.hypot(rcv.x - ball.x, rcv.y - ball.y);
     const dRiv = Math.hypot(riv.x - ball.x, riv.y - ball.y);
@@ -6527,6 +6566,8 @@ function stepContestedBallDuel(
   const prevTeam = duel.contestedPrevTeamIsHome ?? ball.lastTouchTeamIsHome;
   const aerial = duel.aerial === true;
   state.activeDuel = null;
+  // v12.53 the winner only takes (or heads on) a ball his body can reach; out of a slide it stays loose
+  if (bodyGapM(winner, ball.x, ball.y) > SLIDE_REACH_M) return;
   let kx = loser.x - winner.x;
   let ky = loser.y - winner.y;
   const kn = Math.hypot(kx, ky);

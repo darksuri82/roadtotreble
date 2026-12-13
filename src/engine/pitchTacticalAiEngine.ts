@@ -125,6 +125,8 @@ import {
   getAttackDepth,
   launchBallFlight,
   resolvePassExecutionError,
+  resolvePassErrorDraw,
+  PASS_ERROR_MAX,
   resolveShotOnTargetChance,
   launchBallisticShot,
   lerp,
@@ -155,7 +157,8 @@ import {
   isKickoffHoldActive,
 } from './pitchSkillBallPhysics';
 import { resolveRunnerReachSec } from './pitchDirectorReach';
-import { meterDist } from './pitchBallRoll';
+import { meterDist, PITCH_LENGTH_M } from './pitchBallRoll';
+import { resolveAttrPac } from './attributeEngine';
 
 /** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
 /** v12.47 safety first: risk aversion (EPV per unit of fail chance) of a raw reader pressed in his own half. */
@@ -440,6 +443,17 @@ function getTeamCbLineX(agents: PlayerAgentState[], isHome: boolean): number {
   return isHome ? 0.25 : 0.75;
 }
 
+/**
+ * v12.53.0: football IQ (판단) sets how quickly a receiver makes up his mind — IQ 95 settles about
+ * 0.14 s sooner than IQ 55 (centred on IQ 75, so the average tempo is unchanged). Vision (how far /
+ * which passes he can see) stays on PAS; this is only the speed of the decision.
+ */
+export const IQ_DECISION_QUICK_SEC = 0.14;
+
+export function resolveIqDecisionQuick(iq: number): number {
+  return (clamp((iq - 55) / 40, 0, 1) - 0.5) * IQ_DECISION_QUICK_SEC;
+}
+
 export function computeCarrierDecisionDelay(
   state: PitchSimState,
   newTeam: boolean,
@@ -460,11 +474,12 @@ export function computeCarrierDecisionDelay(
     receiver && newTeam === prevTeam
       ? receiver.profile.synergyWithSlot[passerSlot] * 0.035
       : 0;
+  const iqQuick = receiver ? resolveIqDecisionQuick(resolveAgentFootballIq(receiver.profile)) : 0;
   const urgencyQuick = doc.attackUrgency * 0.18;
   const minHold = doc.attackUrgency >= 0.25 ? 0.24 : 0.34;
   const holdMult = receiver?.profile.carrierHoldMult ?? 1.0;
   const rawDelay =
-    ((0.76 - driQuick - synQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
+    ((0.76 - driQuick - synQuick - iqQuick - urgencyQuick + (nextSimRng(state) - 0.5) * 0.22) /
       resolveCirculationTempo(doc)) *
     holdMult;
   state.carrierHoldTimer = 0;
@@ -628,6 +643,32 @@ function selectClutchRangeShotStyle(state: PitchSimState, carrier: PlayerAgentSt
  * (lane >= 0.68), otherwise he hoofs it up the pitch / toward the touchline (arc 0.28-0.42). A side
  * protecting a late lead clears earlier (ownDepth <= 0.30, opponent < 0.12).
  */
+/**
+ * v12.53 the team-mate a clearance is played to: the furthest up the pitch within the kicker's range
+ * (not so close it should have been a pass, and well up the pitch from him); null when nobody is.
+ */
+function resolveClearanceTarget(
+  kicker: PlayerAgentState,
+  teammates: PlayerAgentState[],
+  isHome: boolean,
+): PlayerAgentState | null {
+  const maxM = kicker.slotIndex === 0 ? KEEPER_CLEAR_TO_MATE_MAX_M : CLEAR_TO_MATE_MAX_M;
+  let best: PlayerAgentState | null = null;
+  let bestDepth = -1;
+  for (const t of teammates) {
+    if (t.slotIndex === 0 || t.slotIndex === kicker.slotIndex || t.sentOff) continue;
+    const gapM = meterDist(t.x - kicker.x, t.y - kicker.y);
+    if (gapM < CLEAR_TO_MATE_MIN_M || gapM > maxM) continue;
+    const depth = getAttackDepth(isHome, t.x);
+    if ((depth - getAttackDepth(isHome, kicker.x)) * PITCH_LENGTH_M < CLEAR_TO_MATE_MIN_GAIN_M) continue;
+    if (depth > bestDepth) {
+      bestDepth = depth;
+      best = t;
+    }
+  }
+  return best;
+}
+
 export function tryClearDanger(state: PitchSimState): boolean {
   const isHome = state.possessionIsHome;
   const carrierIdx = state.ball.ownerIdx;
@@ -709,19 +750,22 @@ export function tryClearDanger(state: PitchSimState): boolean {
     return true;
   }
   // 2) No safe pass: clear it long, up the pitch and toward the touchline on his own side
-  let outlet: PlayerAgentState | null = null;
-  let outletDepth = 0.42;
-  for (let i = 1; i < teammates.length; i += 1) {
-    if (i === carrierIdx) continue;
-    const d = getAttackDepth(isHome, teammates[i].x);
-    if (d > outletDepth) {
-      outletDepth = d;
-      outlet = teammates[i];
-    }
-  }
+  // v12.53 ... to the furthest team-mate he can reach (dropped on his run, a hurried kick's error on
+  // it); with nobody in range it goes into the channel on his side for whoever gets there
   const wideY = carrier.y < 0.5 ? 0.14 : 0.86;
-  const toX = clamp(carrier.x + dir * (0.34 + nextSimRng(state) * 0.12), 0.08, 0.92);
-  const toY = clamp(outlet ? lerp(wideY, outlet.y, 0.45) : wideY, 0.1, 0.9);
+  const outlet = resolveClearanceTarget(carrier, teammates, isHome);
+  let toX: number;
+  let toY: number;
+  if (outlet) {
+    const errMag =
+      resolvePassExecutionError(carrier, 'long_switch', 1, outlet.slotIndex) * resolvePassErrorDraw(nextSimRng(state));
+    const errAng = nextSimRng(state) * Math.PI * 2;
+    toX = clamp(outlet.x + outlet.vx * CLEAR_TO_MATE_LEAD_SEC + Math.cos(errAng) * errMag, 0.06, 0.94);
+    toY = clamp(outlet.y + outlet.vy * CLEAR_TO_MATE_LEAD_SEC + Math.sin(errAng) * errMag, 0.08, 0.92);
+  } else {
+    toX = clamp(carrier.x + dir * (0.34 + nextSimRng(state) * 0.08), 0.08, 0.92);
+    toY = wideY;
+  }
   carrier.lastActionId = 'clear_danger';
   state.stats.clearDangerClearances += 1;
   state.tacticalLabel = '후방 빌드업';
@@ -830,18 +874,19 @@ export function triggerOpenPlayBoxAction(
 
   // Case 1: Defending team trapped inside own penalty box -> immediate clearance / GK punt upfield!
   if (depth <= 0.22) {
-    const targetMate =
-      teammates
-        .slice(1)
-        .filter((t) => t.slotIndex !== carrier.slotIndex)
-        .sort((a, b) => getAttackDepth(isHome, b.x) - getAttackDepth(isHome, a.x))[0] ??
-      teammates[6];
-    const clearX = clamp(carrier.x + dir * 0.28, 0.24, 0.76);
-    const clearY = clamp(
-      targetMate ? targetMate.y : carrier.y < 0.5 ? 0.24 : 0.76,
-      0.14,
-      0.86,
-    );
+    // v12.53 to the furthest team-mate the kick can reach (a keeper's punt goes further), dropped on
+    // his run - not a 29 m ball toward a man 55 m away; with nobody in range it is cleared wide
+    const targetMate = resolveClearanceTarget(carrier, teammates, isHome);
+    let clearX = clamp(carrier.x + dir * 0.28, 0.24, 0.76);
+    let clearY = carrier.y < 0.5 ? 0.18 : 0.82;
+    if (targetMate) {
+      const errMag =
+        resolvePassExecutionError(carrier, 'long_switch', 1, targetMate.slotIndex) *
+        resolvePassErrorDraw(nextSimRng(state));
+      const errAng = nextSimRng(state) * Math.PI * 2;
+      clearX = clamp(targetMate.x + targetMate.vx * CLEAR_TO_MATE_LEAD_SEC + Math.cos(errAng) * errMag, 0.06, 0.94);
+      clearY = clamp(targetMate.y + targetMate.vy * CLEAR_TO_MATE_LEAD_SEC + Math.sin(errAng) * errMag, 0.1, 0.9);
+    }
     state.carrierHoldTimer = 0;
     state.carrierDecisionDelay = 0.36;
     state.boxStallTimer = 0;
@@ -854,7 +899,7 @@ export function triggerOpenPlayBoxAction(
       toX: clearX,
       toY: clearY,
       targetTeamIsHome: isHome,
-      targetIdx: targetMate ? targetMate.slotIndex : 6,
+      targetIdx: targetMate ? targetMate.slotIndex : null,
       passerIsHome: isHome,
       passerIdx: carrier.slotIndex,
       speedOverride: 0.48,
@@ -1943,7 +1988,7 @@ export function executeCarrierUtilityDecision(
     const blendedX = lerp(runner.x + runner.vx * 0.45, state.thirdMan.runTarget.x, 0.55);
     const blendedY = lerp(runner.y + runner.vy * 0.45, state.thirdMan.runTarget.y, 0.45);
     let leadX = clamp(blendedX + dir * 0.035, 0.08, 0.92);
-    const leadY = clamp(blendedY, 0.08, 0.92);
+    let leadY = clamp(blendedY, 0.08, 0.92);
     if (carrierDepth >= FINAL_THIRD_MIN_DEPTH) {
       const minDepth = Math.max(
         carrierDepth >= BOX_ZONE_MIN_DEPTH ? 0.52 : 0.50,
@@ -1973,6 +2018,11 @@ export function executeCarrierUtilityDecision(
       // v12.39: and only to a runner who has really set off - a C still standing gets it into feet
       const runnerLive = runner.vx * dir > THROUGH_BALL_MIN_RUN_SPEED;
       const releaseFlight = releaseRaw === 'through_ball' && !runnerLive ? 'ground_pass' : releaseRaw;
+      // v12.53 ... and into feet means into his feet, not into the space he has not run into yet
+      if (releaseFlight !== releaseRaw) {
+        leadX = clamp(runner.x + runner.vx * 0.12, 0.06, 0.94);
+        leadY = clamp(runner.y + runner.vy * 0.12, 0.08, 0.92);
+      }
       if (releaseFlight === 'through_ball') {
         state.stats.passPatternCountsById.through_ball_lead += 1;
         state.stats.throughBallsAttempted += 1;
@@ -2575,6 +2625,8 @@ export function executeCarrierUtilityDecision(
             dri: prof.attrs.dri + (tendency - 0.5) * 16,
             markerDef: nearDef.profile.attrs.def,
             markerPhy: nearDef.profile.attrs.phy,
+            pac: resolveAttrPac(prof.attrs),
+            markerPac: resolveAttrPac(nearDef.profile.attrs),
             covered: cover,
             pressure01,
             composureNorm: sockets.composureNorm,
@@ -3119,7 +3171,12 @@ export function executeCarrierUtilityDecision(
   );
   let passDestX = chosen.destX;
   let passDestY = chosen.destY;
-  const errMag = resolvePassExecutionError(carrier, chosen.flightType, pressureErr, chosen.idx);
+  // v12.53 that error is how far off he tends to be, not how far off every pass is: most go close,
+  // a clearly bad one is rare
+  const errMag = Math.min(
+    PASS_ERROR_MAX,
+    resolvePassExecutionError(carrier, chosen.flightType, pressureErr, chosen.idx) * resolvePassErrorDraw(nextSimRng(state)),
+  );
   if (errMag > 0.0015) {
     const errAng = nextSimRng(state) * Math.PI * 2;
     passDestX = clamp(passDestX + Math.cos(errAng) * errMag, 0.03, 0.97);
@@ -3409,6 +3466,42 @@ export function updateTeamAgentsTactical(params: {
     }
     if (looseChaser2Idx >= 0 && second > LOOSE_SECOND_CHASER_MAX_DIST) looseChaser2Idx = -1;
   }
+  // v12.53 defending a highlight: a race he can win (or draw) is run flat out; a ball their man will
+  // have first is closed down goal-side when he is not far behind; otherwise he keeps his place
+  let looseCloseDownAt: SimVec2 | null = null;
+  let looseHoldShape = false;
+  if (looseChaserIdx >= 0 && directorLivePress) {
+    const looseEta = (ag: PlayerAgentState, meet: SimVec2) =>
+      resolveRunnerReachSec(ag, meet, Math.max(0.08, ag.profile.baseMaxSpeed) * 1.1 * LOOSE_CHASE_SPEED_BOOST);
+    let atkEta = Number.POSITIVE_INFINITY;
+    for (let k = 1; k < oppAgents.length; k += 1) {
+      const opp = oppAgents[k];
+      if (opp.sentOff) continue;
+      atkEta = Math.min(atkEta, looseEta(opp, predictLooseBallMeetPoint(state.ball, opp, LOOSE_CHASE_SPEED_BOOST)));
+    }
+    const firstMeet = looseMeet[looseChaserIdx] ?? { x: state.ball.x, y: state.ball.y };
+    const firstEta = looseEta(agents[looseChaserIdx], firstMeet);
+    if (
+      looseChaser2Idx >= 0 &&
+      looseEta(agents[looseChaser2Idx], looseMeet[looseChaser2Idx] ?? firstMeet) > atkEta + LOOSE_DEF_CONTEST_SLACK_SEC
+    ) {
+      looseChaser2Idx = -1;
+    }
+    if (firstEta > atkEta + LOOSE_DEF_CONTEST_SLACK_SEC) {
+      if (firstEta <= atkEta + LOOSE_DEF_CLOSE_DOWN_SEC) {
+        const gx = (isHome ? 0 : 1) - firstMeet.x;
+        const gy = 0.5 - firstMeet.y;
+        const gM = Math.max(1e-6, meterDist(gx, gy));
+        looseCloseDownAt = {
+          x: firstMeet.x + (gx * LOOSE_DEF_CLOSE_DOWN_GOAL_SIDE_M) / gM,
+          y: firstMeet.y + (gy * LOOSE_DEF_CLOSE_DOWN_GOAL_SIDE_M) / gM,
+        };
+      } else {
+        looseChaserIdx = -1;
+        looseHoldShape = true;
+      }
+    }
+  }
 
   // v12.32 pass-lane step-in (v12.38: 0.18 radius, flat out when no further than the receiver)
   const stepIn = resolvePassLaneStepIn(state, isHome);
@@ -3477,7 +3570,7 @@ export function updateTeamAgentsTactical(params: {
   const duelDefenderIdx =
     state.activeDuel && state.activeDuel.carrierIsHome !== isHome ? state.activeDuel.defenderIdx : -1;
 
-  if (!hasBall && (!state.director || directorLivePress) && !state.restart && looseChaserIdx < 0) {
+  if (!hasBall && (!state.director || directorLivePress) && !state.restart && looseChaserIdx < 0 && !looseHoldShape) {
     const pressScores: { idx: number; score: number }[] = [];
     for (let i = 1; i < 11; i += 1) {
       if (i === duelDefenderIdx) continue;
@@ -4415,6 +4508,24 @@ export function updateTeamAgentsTactical(params: {
       agent.roleAction = 'press';
       agent.offBallIntent = 'gegenpress_swarm';
       state.stats.offBallIntentTicksById.gegenpress_swarm += 1;
+      if (i === looseChaserIdx && looseCloseDownAt) {
+        // v12.53 their man will have it first: he closes him down goal-side and arrives under control
+        applyAgentSteering({
+          agent,
+          targetX: clamp(looseCloseDownAt.x, 0.04, 0.96),
+          targetY: clamp(looseCloseDownAt.y, 0.04, 0.96),
+          sprintDemand: 0.9,
+          teammates: agents,
+          opponents: oppAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+          doctrine,
+          dt: effDt,
+          skipSeparation: true,
+          isDefendingTeam: true,
+        });
+        state.stats.looseCloseDownTicks = (state.stats.looseCloseDownTicks ?? 0) + 1;
+        continue;
+      }
       const meet = looseMeet[i] ?? { x: state.ball.x, y: state.ball.y };
       applyAgentSteering({
         agent,
@@ -5430,6 +5541,25 @@ export const BALL_ZONE_BLOCK_CLEAR = 0.155;
 export const LOOSE_CHASE_SPEED_BOOST = 1.2;
 export const LOOSE_SECOND_CHASE_SPEED_BOOST = 1.12;
 export const LOOSE_SECOND_CHASER_MAX_DIST = 0.22;
+/** v12.53 the longest clearance aimed at a team-mate: an outfielder's hoof / a keeper's punt (m). */
+export const CLEAR_TO_MATE_MAX_M = 45;
+export const KEEPER_CLEAR_TO_MATE_MAX_M = 60;
+/** v12.53 ... and the shortest (closer than this it is a pass, not a clearance) (m). */
+export const CLEAR_TO_MATE_MIN_M = 18;
+/** v12.53 ... and he has to be at least this much further up the pitch than the kicker (m). */
+export const CLEAR_TO_MATE_MIN_GAIN_M = 10;
+/** v12.53 a long ball is dropped where he will be about this much later (s of his run). */
+export const CLEAR_TO_MATE_LEAD_SEC = 0.6;
+
+/**
+ * v12.53 the defending side of a highlight reads a loose ball like a defender: he goes for it when he is
+ * on it first or level (at most this much later than their quickest man, s) ...
+ */
+export const LOOSE_DEF_CONTEST_SLACK_SEC = 0.3;
+/** ... closes down the man who will have it when he is only this much later (s) ... */
+export const LOOSE_DEF_CLOSE_DOWN_SEC = 1.5;
+/** ... arriving this far goal-side of where it is met (m), under control, not diving in. Later than that he holds his place. */
+export const LOOSE_DEF_CLOSE_DOWN_GOAL_SIDE_M = 2.5;
 /** v12.45 a presser during a Director highlight holds this goal-side stand-off (contain, no tackle). */
 export const DIRECTOR_CONTAIN_STAND_OFF = 0.045;
 /** v12.42 the presser's cover man stays this far off the ball, behind the duel. */

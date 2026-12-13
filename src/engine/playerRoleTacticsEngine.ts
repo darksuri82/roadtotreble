@@ -230,6 +230,7 @@ const ATTR_KOREAN_LABELS: Record<RoleAttributeKey, string> = {
   dri: '드리블',
   aer: '공중볼',
   def: '수비',
+  pac: '속도',
   phy: '피지컬',
   stamina: '체력',
   iq: 'IQ',
@@ -527,7 +528,7 @@ const FOCAL_POINT_SPECS: Record<
   iso_crack: {
     label: '아이솔레이션 크랙',
     allowedSubPositions: ['LW', 'RW', 'LM', 'RM', 'CAM', 'ST'],
-    keyStats: ['dri', 'phy'],
+    keyStats: ['dri', 'pac'],
     prefStats: ['sho', 'cro'],
     affinityPlaystyles: ['inverted_winger', 'classic_winger', 'line_breaker', 'playmaker_10'],
     conflictPlaystyles: ['stopper_cb', 'ball_winner'],
@@ -1853,11 +1854,13 @@ function estimateFallbackOpponentSnapshot(opp: RoleMatchupTeamInput): OpponentTa
   });
 
   const avgPhy = avgOf(outfield, (p) => getPlayerAttributes(p).phy, 78);
+  // v12.53.0: pressing / transition run on speed (PAC), compactness / midfield duels on strength (PHY)
+  const avgPac = avgOf(outfield, (p) => getPlayerAttributes(p).pac, 78);
   const avgSta = avgOf(outfield, (p) => readRoleAttr(p, 'stamina'), 78);
   const avgCbDef = avgOf(cbs, (p) => getPlayerAttributes(p).def, 78);
   const avgWideDef = avgOf(wideDef, (p) => getPlayerAttributes(p).def, 76);
   const avgMidPas = avgOf(mids, (p) => getPlayerAttributes(p).pas, 78);
-  const avgFwdPhy = avgOf(fwds, (p) => getPlayerAttributes(p).phy, 78);
+  const avgFwdPac = avgOf(fwds, (p) => getPlayerAttributes(p).pac, 78);
 
   const pressMod =
     opp.tactic === 'gegenpressing'
@@ -1910,11 +1913,11 @@ function estimateFallbackOpponentSnapshot(opp: RoleMatchupTeamInput): OpponentTa
             : 66;
 
   return {
-    pressIntensity: clamp(Math.round(avgPhy * 0.5 + avgSta * 0.5 + pressMod), 25, 99),
+    pressIntensity: clamp(Math.round(avgPac * 0.3 + avgPhy * 0.2 + avgSta * 0.5 + pressMod), 25, 99),
     flankDefense: clamp(Math.round(avgWideDef * 0.7 + avgCbDef * 0.3 + flankDefMod), 30, 99),
     highLineExposure: clamp(Math.round(formLineBase + lineMod), 15, 98),
     boxCompactness: clamp(Math.round(avgCbDef * 0.8 + avgPhy * 0.2 + boxMod - 4), 30, 99),
-    transitionThreat: clamp(Math.round(avgFwdPhy * 0.7 + avgMidPas * 0.3 + transMod), 30, 99),
+    transitionThreat: clamp(Math.round(avgFwdPac * 0.7 + avgMidPas * 0.3 + transMod), 30, 99),
     midfieldControl: clamp(Math.round(avgMidPas * 0.7 + avgPhy * 0.3), 30, 99),
   };
 }
@@ -2357,7 +2360,7 @@ export function evaluatePlayerRoleMatchups(
     safePool(oppFrontMid),
     (p) => {
       const a = getPlayerAttributes(p);
-      return a.phy * 0.44 + a.def * 0.34 + readRoleAttr(p, 'stamina') * 0.22;
+      return a.pac * 0.24 + a.phy * 0.2 + a.def * 0.34 + readRoleAttr(p, 'stamina') * 0.22;
     },
     77,
   );
@@ -2365,7 +2368,7 @@ export function evaluatePlayerRoleMatchups(
     safePool(oppFrontPress),
     (p) => {
       const a = getPlayerAttributes(p);
-      return a.phy * 0.52 + a.def * 0.26 + readRoleAttr(p, 'stamina') * 0.22;
+      return a.pac * 0.3 + a.phy * 0.22 + a.def * 0.26 + readRoleAttr(p, 'stamina') * 0.22;
     },
     76,
   );
@@ -2373,7 +2376,7 @@ export function evaluatePlayerRoleMatchups(
     safePool(oppWideDef.length > 0 ? oppWideDef : oppCbs),
     (p) => {
       const a = getPlayerAttributes(p);
-      return a.def * 0.58 + a.phy * 0.42;
+      return a.def * 0.58 + a.pac * 0.28 + a.phy * 0.14;
     },
     78,
   );
@@ -2381,7 +2384,7 @@ export function evaluatePlayerRoleMatchups(
     safePool(oppWideAtt.length > 0 ? oppWideAtt : oppStrikers),
     (p) => {
       const a = getPlayerAttributes(p);
-      return a.phy * 0.52 + a.dri * 0.48;
+      return a.pac * 0.52 + a.dri * 0.48;
     },
     79,
   );
@@ -2397,7 +2400,7 @@ export function evaluatePlayerRoleMatchups(
     safePool(oppCbs),
     (p) => {
       const a = getPlayerAttributes(p);
-      return a.phy * 0.54 + a.def * 0.46;
+      return a.pac * 0.54 + a.def * 0.46;
     },
     79,
   );
@@ -2413,7 +2416,7 @@ export function evaluatePlayerRoleMatchups(
     safePool(oppMid),
     (p) => {
       const a = getPlayerAttributes(p);
-      return a.def * 0.55 + a.phy * 0.45;
+      return a.def * 0.55 + a.phy * 0.3 + a.pac * 0.15;
     },
     77,
   );
@@ -2421,7 +2424,7 @@ export function evaluatePlayerRoleMatchups(
     safePool(oppStrikers.length > 0 ? oppStrikers : oppWideAtt),
     (p) => {
       const a = getPlayerAttributes(p);
-      return a.phy * 0.5 + a.aer * 0.25 + a.sho * 0.25;
+      return a.pac * 0.25 + a.phy * 0.25 + a.aer * 0.25 + a.sho * 0.25;
     },
     80,
   );
@@ -2435,7 +2438,7 @@ export function evaluatePlayerRoleMatchups(
     safePool(oppStrikers.length > 0 ? oppStrikers : oppWideAtt),
     (p) => {
       const a = getPlayerAttributes(p);
-      return a.phy * 0.62 + a.dri * 0.38;
+      return a.pac * 0.62 + a.dri * 0.38;
     },
     79,
   );
@@ -2443,7 +2446,7 @@ export function evaluatePlayerRoleMatchups(
     safePool([...oppStrikers, ...oppWideAtt]),
     (p) => {
       const a = getPlayerAttributes(p);
-      return a.sho * 0.62 + a.dri * 0.2 + a.phy * 0.18;
+      return a.sho * 0.62 + a.dri * 0.2 + a.pac * 0.1 + a.phy * 0.08;
     },
     80,
   );
@@ -2583,7 +2586,7 @@ export function evaluatePlayerRoleMatchups(
       }
 
       case 'mezzala': {
-        const mySkill = attrs.dri * 0.40 + attrs.pas * 0.35 + attrs.phy * 0.25;
+        const mySkill = attrs.dri * 0.40 + attrs.pas * 0.35 + attrs.pac * 0.15 + attrs.phy * 0.1;
         rawDelta = mySkill - oppMidDefScore + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
@@ -2655,7 +2658,7 @@ export function evaluatePlayerRoleMatchups(
       }
 
       case 'overlapping_wb': {
-        const myAtk = attrs.cro * 0.45 + attrs.phy * 0.35 + attrs.dri * 0.20;
+        const myAtk = attrs.cro * 0.45 + attrs.pac * 0.35 + attrs.dri * 0.20;
         const oppFlankBlock = oppProfile.flankDefense * 0.42 + oppWideDefScore * 0.58;
         const atkDelta = myAtk - oppFlankBlock + suitBias * 4.5;
 
@@ -2779,7 +2782,7 @@ export function evaluatePlayerRoleMatchups(
       }
 
       case 'covering_stopper': {
-        const mySkill = attrs.def * 0.45 + attrs.aer * 0.30 + attrs.phy * 0.25;
+        const mySkill = attrs.def * 0.45 + attrs.aer * 0.30 + attrs.pac * 0.15 + attrs.phy * 0.1;
         const oppThreat = oppProfile.transitionThreat * 0.45 + oppStrikerThreat * 0.55;
         rawDelta = mySkill - oppThreat + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
@@ -2813,7 +2816,7 @@ export function evaluatePlayerRoleMatchups(
       }
 
       case 'touchline_winger': {
-        const mySkill = attrs.dri * 0.40 + attrs.cro * 0.35 + attrs.phy * 0.25;
+        const mySkill = attrs.dri * 0.40 + attrs.cro * 0.35 + attrs.pac * 0.25;
         rawDelta = mySkill - oppWideDefScore + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
         const verdict = verdictFromEdge(edge, suit.score);
@@ -2847,7 +2850,7 @@ export function evaluatePlayerRoleMatchups(
       }
 
       case 'inside_forward': {
-        const mySkill = attrs.sho * 0.45 + attrs.dri * 0.40 + attrs.phy * 0.15;
+        const mySkill = attrs.sho * 0.45 + attrs.dri * 0.40 + attrs.pac * 0.15;
         const oppBlock = oppWideDefScore * 0.55 + oppProfile.boxCompactness * 0.45;
         rawDelta = mySkill - oppBlock + suitBias * 4.5 + roleCounterRaw;
         const edge = clamp(rawDelta / 14, -1, 1);
@@ -2916,7 +2919,7 @@ export function evaluatePlayerRoleMatchups(
       }
 
       case 'line_breaker_st': {
-        const mySkill = attrs.phy * 0.45 + attrs.sho * 0.35 + attrs.dri * 0.20;
+        const mySkill = attrs.pac * 0.45 + attrs.sho * 0.35 + attrs.dri * 0.20;
         // High defensive line unlocks huge space behind; deep low block starves space!
         const lineSpaceBonus = (oppProfile.highLineExposure - 58) * 0.34;
         rawDelta = mySkill + lineSpaceBonus - oppCbPaceDefScore + suitBias * 4.5 + roleCounterRaw;
@@ -3051,10 +3054,10 @@ export function evaluatePlayerRoleMatchups(
 
       const myFocalSkill =
         fp.mode === 'finish'
-          ? attrs.sho * 0.55 + attrs.phy * 0.25 + attrs.dri * 0.20
+          ? attrs.sho * 0.55 + attrs.pac * 0.1 + attrs.phy * 0.15 + attrs.dri * 0.20
           : fp.mode === 'playmaking'
             ? attrs.pas * 0.55 + attrs.dri * 0.45
-            : attrs.dri * 0.50 + attrs.phy * 0.30 + attrs.sho * 0.20;
+            : attrs.dri * 0.50 + attrs.pac * 0.30 + attrs.sho * 0.20;
 
       const rawDelta =
         myFocalSkill - (oppDefMidDefAvg + eliteMgrAttention) + suitBias * 4.8;

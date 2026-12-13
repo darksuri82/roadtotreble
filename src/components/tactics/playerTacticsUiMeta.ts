@@ -65,6 +65,7 @@ export const ATTR_SHORT_CODE: Record<RoleAttributeKey, string> = {
   dri: 'DRI',
   aer: 'AER',
   def: 'DEF',
+  pac: 'PAC',
   phy: 'PHY',
   stamina: 'STA',
   iq: 'IQ',
@@ -119,7 +120,7 @@ export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
     label: '측면 크랙 중심',
     shortLabel: '측면 크랙',
     description: '1v1 아이솔레이션 돌파·찬스 창출',
-    keyStatsText: 'DRI · PHY',
+    keyStatsText: 'DRI · PAC',
   },
 ];
 
@@ -423,8 +424,8 @@ export function buildMatchupFacingDetail(params: {
   switch (item.roleId) {
     case 'regista': {
       const pressPool = [...oppFront, ...oppMid];
-      const avgPhy = avgInt(pressPool.map((e) => getPlayerAttributes(e.player).phy), 78);
-      oppFacingSummary = `상대 ${tacticName} 전방 압박 (평균 PHY ${avgPhy})`;
+      const avgPac = avgInt(pressPool.map((e) => getPlayerAttributes(e.player).pac), 78);
+      oppFacingSummary = `상대 ${tacticName} 전방 압박 (평균 PAC ${avgPac})`;
       if (item.verdict === 'risk') {
         actionHint = '압박 강한 상대 — 홀딩 앵커 전환 또는 역할 해제 권장';
       }
@@ -474,25 +475,25 @@ export function buildMatchupFacingDetail(params: {
         oppWideAtt.length > 0 ? oppWideAtt : oppStrikers,
         (p) => {
           const a = getPlayerAttributes(p);
-          return a.phy * 0.52 + a.dri * 0.48;
+          return a.pac * 0.52 + a.dri * 0.48;
         },
       );
       const facingDef = pickFacingFlank(
         oppWideDef.length > 0 ? oppWideDef : oppCbs,
         (p) => {
           const a = getPlayerAttributes(p);
-          return a.def * 0.58 + a.phy * 0.42;
+          return a.def * 0.58 + a.pac * 0.28 + a.phy * 0.14;
         },
       );
       if (item.verdict === 'risk' && facingAtt) {
         const a = getPlayerAttributes(facingAtt.player);
-        oppFacingSummary = `상대 ${facingAtt.sub} ${facingAtt.player.name} (PHY ${a.phy}·DRI ${a.dri})`;
+        oppFacingSummary = `상대 ${facingAtt.sub} ${facingAtt.player.name} (PAC ${a.pac}·DRI ${a.dri})`;
         actionHint = hasCoverRole
           ? '상대 측면 역습 강세 — 인버티드 FB 전환 또는 역할 해제 검토'
           : '홀딩 앵커·커버링 CB 배치 권장 (뒷공간 60% 상쇄)';
       } else if (facingDef) {
         const a = getPlayerAttributes(facingDef.player);
-        oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PHY ${a.phy})`;
+        oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PAC ${a.pac})`;
         if (!hasCoverRole && facingAtt) {
           actionHint = '전환 시 뒷공간 주의 — 커버 앵커 동반 시 안정성↑';
         }
@@ -515,12 +516,12 @@ export function buildMatchupFacingDetail(params: {
         oppFront.length > 0 ? oppFront : oppEntries,
         (p) => {
           const a = getPlayerAttributes(p);
-          return a.phy * 0.55 + a.def * 0.45;
+          return a.pac * 0.3 + a.phy * 0.25 + a.def * 0.45;
         },
       );
       if (topPresser) {
         const a = getPlayerAttributes(topPresser.player);
-        oppFacingSummary = `상대 ${tacticName} 전방 압박 · ${topPresser.sub} ${topPresser.player.name} (PHY ${a.phy})`;
+        oppFacingSummary = `상대 ${tacticName} 전방 압박 · ${topPresser.sub} ${topPresser.player.name} (PAC ${a.pac})`;
       }
       if (item.verdict === 'risk') {
         actionHint = '강압박 상대 — 커버링 스토퍼로 전환 권장';
@@ -532,12 +533,12 @@ export function buildMatchupFacingDetail(params: {
         oppStrikers.length > 0 ? oppStrikers : oppFront,
         (p) => {
           const a = getPlayerAttributes(p);
-          return a.phy * 0.5 + a.sho * 0.3 + a.aer * 0.2;
+          return a.pac * 0.25 + a.phy * 0.25 + a.sho * 0.3 + a.aer * 0.2;
         },
       );
       if (topSt) {
         const a = getPlayerAttributes(topSt.player);
-        oppFacingSummary = `상대 ${topSt.sub} ${topSt.player.name} (PHY ${a.phy}·SHO ${a.sho})`;
+        oppFacingSummary = `상대 ${topSt.sub} ${topSt.player.name} (PAC ${a.pac}·PHY ${a.phy}·SHO ${a.sho})`;
       }
       break;
     }
@@ -546,12 +547,12 @@ export function buildMatchupFacingDetail(params: {
         oppWideDef.length > 0 ? oppWideDef : oppCbs,
         (p) => {
           const a = getPlayerAttributes(p);
-          return a.def * 0.58 + a.phy * 0.42;
+          return a.def * 0.58 + a.pac * 0.28 + a.phy * 0.14;
         },
       );
       if (facingDef) {
         const a = getPlayerAttributes(facingDef.player);
-        oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PHY ${a.phy})`;
+        oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PAC ${a.pac})`;
       }
       if (item.verdict === 'risk') {
         actionHint = '상대 측면 수비 우세 — 인사이드 FW 전환 또는 반대 측면 활용';
@@ -563,12 +564,12 @@ export function buildMatchupFacingDetail(params: {
         oppWideDef.length > 0 ? oppWideDef : oppCbs,
         (p) => {
           const a = getPlayerAttributes(p);
-          return a.def * 0.58 + a.phy * 0.42;
+          return a.def * 0.58 + a.pac * 0.28 + a.phy * 0.14;
         },
       );
       if (facingDef) {
         const a = getPlayerAttributes(facingDef.player);
-        oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PHY ${a.phy}) & 박스 밀집`;
+        oppFacingSummary = `상대 ${facingDef.sub} ${facingDef.player.name} (DEF ${a.def}·PAC ${a.pac}) & 박스 밀집`;
       }
       if (item.verdict === 'risk') {
         actionHint = '밀집 수비 상대 — 터치라인 윙어로 폭 확장 권장';
@@ -592,11 +593,11 @@ export function buildMatchupFacingDetail(params: {
     case 'line_breaker_st': {
       const topCb = pickTopPlayer(oppCbs, (p) => {
         const a = getPlayerAttributes(p);
-        return a.phy * 0.54 + a.def * 0.46;
+        return a.pac * 0.54 + a.def * 0.46;
       });
       if (topCb) {
         const a = getPlayerAttributes(topCb.player);
-        oppFacingSummary = `상대 ${tacticName} 라인 · CB ${topCb.player.name} (PHY ${a.phy}·DEF ${a.def})`;
+        oppFacingSummary = `상대 ${tacticName} 라인 · CB ${topCb.player.name} (PAC ${a.pac}·DEF ${a.def})`;
       }
       if (item.verdict === 'risk') {
         actionHint = '로우블록·빠른 CB 상대 — 타겟맨 전환 또는 역할 해제 권장';
@@ -608,12 +609,12 @@ export function buildMatchupFacingDetail(params: {
         oppStrikers.length > 0 ? oppStrikers : oppFront,
         (p) => {
           const a = getPlayerAttributes(p);
-          return a.phy * 0.62 + a.dri * 0.38;
+          return a.pac * 0.62 + a.dri * 0.38;
         },
       );
       if (topRunner) {
         const a = getPlayerAttributes(topRunner.player);
-        oppFacingSummary = `상대 ${topRunner.sub} ${topRunner.player.name} 배후 침투 (PHY ${a.phy}·DRI ${a.dri})`;
+        oppFacingSummary = `상대 ${topRunner.sub} ${topRunner.player.name} 배후 침투 (PAC ${a.pac}·DRI ${a.dri})`;
       }
       if (item.verdict === 'risk') {
         actionHint = '빠른 침투 상대 — 라인 샷스토퍼 전환 또는 라인 하향 권장';
@@ -625,7 +626,7 @@ export function buildMatchupFacingDetail(params: {
         [...oppStrikers, ...oppWideAtt],
         (p) => {
           const a = getPlayerAttributes(p);
-          return a.sho * 0.62 + a.dri * 0.2 + a.phy * 0.18;
+          return a.sho * 0.62 + a.dri * 0.2 + a.pac * 0.1 + a.phy * 0.08;
         },
       );
       if (topFinisher) {

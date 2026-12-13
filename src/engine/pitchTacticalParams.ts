@@ -2,7 +2,7 @@ import { FORMATIONS } from '../data/formations';
 import { evaluateManagerPlayerSynergy } from '../data/managerTraits';
 import type { FormationId } from '../types/game';
 import type { Player, PlayerAttributes, PlaystyleId, SubPosition } from '../types/player';
-import { getPlayerAttributes } from './attributeEngine';
+import { getPlayerAttributes, resolveAttrPac } from './attributeEngine';
 import { calculateChemistry } from './chemistryEngine';
 import { resolvePlayerAppearance } from './playerAppearanceEngine';
 import type {
@@ -810,6 +810,7 @@ export function buildTeamAgentProfiles(
           dri: 75,
           aer: 75,
           def: 75,
+          pac: slotIndex === 0 ? 58 : 75,
           phy: 75,
           gk: slotIndex === 0 ? { div: 78, han: 76, ref: 78, kic: 74, pos: 77 } : undefined,
         };
@@ -821,22 +822,25 @@ export function buildTeamAgentProfiles(
       ? evaluateManagerPlayerSynergy(p, team.managerTraitId, team.managerOvr).isMatch
       : false;
 
-    // Kinematics directly from PHY & DRI. v12.50 in metres: the top sprint (m/s, sim seconds); the profile
+    // Kinematics from PAC (speed) & DRI. v12.50 in metres: the top sprint (m/s, sim seconds); the profile
     // keeps it as the x-equivalent normalized pace / 1.1 (so `base * 1.1` is the top pace along the length).
-    // v12.52 about 10% quicker and a wider spread by PHY (phy 70 ~10.7, phy 90 ~12.4 m/s): 9.4-13.2
-    // (+0.7 line breaker / +0.5 classic winger; keeper 8.3-10.3). Acceleration 8.4-13.2 m/s^2
-    // (keeper 7.6-9.8), again x-equivalent normalized.
-    const phyNorm = clamp((attrs.phy - 55) / 44, 0, 1);
+    // v12.53: speed is its own attribute (PAC), strength / duels stay PHY — a big, strong, slow centre-back
+    // and a light, quick winger now run as they do. pac 62 ~10.0, pac 75 ~11.2, pac 90 ~12.5, pac 96 ~13.1 m/s
+    // (+0.7 line breaker / +0.5 classic winger). Keepers read their own PAC range (40..85 → 8.3-10.3).
+    // Acceleration 8.4-13.2 m/s^2 (keeper 7.6-9.8), again x-equivalent normalized.
+    const pac = resolveAttrPac(attrs);
+    const pacNorm =
+      slotIndex === 0 ? clamp((pac - 40) / 45, 0, 1) : clamp((pac - 55) / 42, 0, 1);
     const driNorm = clamp((attrs.dri - 55) / 44, 0, 1);
     const topSprintMs =
       slotIndex === 0
-        ? 8.3 + phyNorm * 2.0
-        : 9.4 + phyNorm * 3.75 + (ps.has('line_breaker') ? 0.7 : 0) + (ps.has('classic_winger') ? 0.5 : 0);
+        ? 8.3 + pacNorm * 2.0
+        : 9.4 + pacNorm * 3.75 + (ps.has('line_breaker') ? 0.7 : 0) + (ps.has('classic_winger') ? 0.5 : 0);
     const baseMaxSpeed = topSprintMs / (1.1 * 105);
     const accelMs =
       slotIndex === 0
-        ? 7.6 + phyNorm * 2.2
-        : 8.4 + phyNorm * 3.6 + driNorm * 1.2;
+        ? 7.6 + pacNorm * 2.2
+        : 8.4 + pacNorm * 3.6 + driNorm * 1.2;
     const baseMaxAccel = accelMs / 105;
     const baseTurnRate = 4.6 + driNorm * 4.4; // rad/s
 
@@ -851,7 +855,7 @@ export function buildTeamAgentProfiles(
         (ps.has('poacher') ? 0.14 : 0) +
         (ps.has('classic_winger') ? 0.16 : 0) +
         (ps.has('complete_forward') ? 0.12 : 0) +
-        (attrs.phy - 78) * 0.006,
+        (pac - 78) * 0.006,
       0.05,
       1.0,
     );

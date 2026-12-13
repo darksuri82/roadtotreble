@@ -390,15 +390,18 @@ export function evaluateTeamTacticalProfile(
   const cbDef = normStat(avgAttr(cbPlayers, (p) => getPlayerAttributes(p).def, squadAvgOvr));
   const cbAer = normStat(avgAttr(cbPlayers, (p) => getPlayerAttributes(p).aer, squadAvgOvr));
   const cbPas = normStat(avgAttr(cbPlayers, (p) => getPlayerAttributes(p).pas, squadAvgOvr - 4));
-  const cbPhy = normStat(avgAttr(cbPlayers, (p) => getPlayerAttributes(p).phy, squadAvgOvr));
+  // v12.53.0: a high line is covered by fast CBs (PAC), not merely strong ones
+  const cbPac = normStat(avgAttr(cbPlayers, (p) => getPlayerAttributes(p).pac, squadAvgOvr));
 
   const stSho = normStat(avgAttr(strikerPlayers, (p) => getPlayerAttributes(p).sho, squadAvgOvr + 1));
   const stAer = normStat(avgAttr(strikerPlayers, (p) => getPlayerAttributes(p).aer, squadAvgOvr - 1));
   const attPhy = normStat(avgAttr(attackLine, (p) => getPlayerAttributes(p).phy, squadAvgOvr));
+  const attPac = normStat(avgAttr(attackLine, (p) => getPlayerAttributes(p).pac, squadAvgOvr));
   const attSho = normStat(avgAttr(attackLine, (p) => getPlayerAttributes(p).sho, squadAvgOvr));
 
   const teamSta = normStat(avgAttr(outfield, (p) => p.stamina ?? 78, 78));
   const teamPhy = normStat(avgAttr(outfield, (p) => getPlayerAttributes(p).phy, squadAvgOvr - 1));
+  const teamPac = normStat(avgAttr(outfield, (p) => getPlayerAttributes(p).pac, squadAvgOvr - 1));
   const gkKic = normStat(
     avgAttr(
       gkPlayers,
@@ -442,7 +445,7 @@ export function evaluateTeamTacticalProfile(
       'inverted_winger',
     ]);
     personnelRaw =
-      (teamSta * 0.32 + teamPhy * 0.26 + midDef * 0.22 + attPhy * 0.2) +
+      (teamSta * 0.32 + teamPac * 0.16 + teamPhy * 0.1 + midDef * 0.22 + attPac * 0.12 + attPhy * 0.08) +
       Math.min(10, styleHits * 2.1);
   } else if (tactic === 'wingplay') {
     const styleHits = countStyles(players, [
@@ -464,7 +467,7 @@ export function evaluateTeamTacticalProfile(
       'classic_winger',
     ]);
     personnelRaw =
-      (cbDef * 0.28 + attPhy * 0.26 + attSho * 0.18 + midDef * 0.14 + gkShotStop * 0.14) +
+      (cbDef * 0.28 + attPac * 0.26 + attSho * 0.18 + midDef * 0.14 + gkShotStop * 0.14) +
       Math.min(10, styleHits * 2.2);
   } else {
     // balanced
@@ -561,7 +564,7 @@ export function evaluateTeamTacticalProfile(
   const tacticLineMod =
     tactic === 'gegenpressing' ? 16 : tactic === 'possession' ? 9 : tactic === 'wingplay' ? 4 : tactic === 'counter' ? -20 : 0;
   const sweeperMitigation =
-    countStyles(gkPlayers, ['sweeper_keeper']) * 4 + Math.max(0, (cbPhy - 78) * 0.35);
+    countStyles(gkPlayers, ['sweeper_keeper']) * 4 + Math.max(0, (cbPac - 78) * 0.35);
   const highLineExposure = clamp(
     Math.round(fProf.lineHeight + tacticLineMod - sweeperMitigation),
     15,
@@ -574,7 +577,7 @@ export function evaluateTeamTacticalProfile(
   const mgrDirectMod = managerTraitId === 'direct_football' ? 6 : managerTraitId === 'underdog_killer' ? 4 : 0;
   const transitionThreat = clamp(
     Math.round(
-      (attPhy * 0.42 + attSho * 0.24 + midPas * 0.2 + wideDri * 0.14 + tacticTransitionMod + mgrDirectMod + Math.min(10, transStyleBoost)) *
+      (attPac * 0.42 + attSho * 0.24 + midPas * 0.2 + wideDri * 0.14 + tacticTransitionMod + mgrDirectMod + Math.min(10, transStyleBoost)) *
         execScale,
     ),
     30,
@@ -617,7 +620,7 @@ export function evaluateTeamTacticalProfile(
   const pressStyleBoost = countStyles(outfield, ['box_to_box', 'ball_winner', 'line_breaker']) * 2.2;
   const pressIntensity = clamp(
     Math.round(
-      (fProf.pressTrapShape * 0.46 + (teamSta * 0.38 + teamPhy * 0.34 + midPhy * 0.28) * 0.54 + tacticPressMod + mgrPressMod + Math.min(8, pressStyleBoost)) *
+      (fProf.pressTrapShape * 0.46 + (teamSta * 0.38 + teamPac * 0.2 + teamPhy * 0.14 + midPhy * 0.28) * 0.54 + tacticPressMod + mgrPressMod + Math.min(8, pressStyleBoost)) *
         execScale,
     ),
     25,

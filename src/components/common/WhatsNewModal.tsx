@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.48.0 ~ v12.52.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.49.0 ~ v12.53.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12520' | 'v12510' | 'v12500' | 'v12490' | 'v12480';
+type WhatsNewTabId = 'v12530' | 'v12520' | 'v12510' | 'v12500' | 'v12490';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12530', label: '속도와 피지컬 분리·실제 평가로 다시 매긴 속도와 피지컬·판단이 빠를수록 빠른 결정', badge: '12.53.0' },
   { id: 'v12520', label: '규칙대로의 라인 아웃·몸이 닿아야 하는 선방과 태클·더 빠른 선수와 패스·피지컬로 갈리는 질주', badge: '12.52.0' },
   { id: 'v12510', label: '실제 기록에 맞춘 결과·경고와 퇴장·자책골·올라서는 수비 라인·크로스에 뛰어드는 공격수', badge: '12.51.0' },
   { id: 'v12500', label: '미터 단위 공 물리·걷기와 질주·8방향 선수·반칙 종류별 장면·달려와 판정하는 주심', badge: '12.50.0' },
   { id: 'v12490', label: '지켜보지 않는 수비·다시 몸을 던지는 골키퍼·공격수 앞 리바운드·기대 가치로 고르는 연계', badge: '12.49.0' },
-  { id: 'v12480', label: '세부 능력치까지 오르는 성장·몸이 닿아야 부는 휘슬·반칙 종류별 동작·차분한 킥오프', badge: '12.48.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12520');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12530');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12530' && (
+            <UpdateSheet
+              version="v12.53.0"
+              isLatest
+              headline="속도와 피지컬 분리 · 실제 평가로 다시 매긴 속도와 피지컬 · 판단(IQ)이 빠를수록 빠른 결정"
+              sections={[
+                {
+                  title: '속도와 피지컬 분리',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-yellow-300">속도(PAC)</strong>: 새 세부 능력치입니다. 최고 속도와 첫걸음을 정하고, 피지컬(PHY)은 힘 · 몸싸움 · 균형 · 점프만 맡습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">실제처럼 다른 몸</strong>: 크고 강하지만 느린 선수는 경합에서 이기고, 빠르지만 가벼운 선수는 돌파와 뒷공간 경주에서 앞섭니다. 둘 다 뛰어난 선수도 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '실제 평가로 다시 매긴 능력치',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">현역 선수</strong>: EA SPORTS FC 27 공개 능력치를 기준으로 속도와 피지컬을 매겼습니다. 예: 음바페 96 · 78, 케인 62 · 85, 홀란 87 · 90.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">나이로 깎지 않음</strong>: 나이가 들어도 빠르거나 강한 선수는 그대로이고, 레전드와 역대 스쿼드는 전성기 평가를 따릅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '판단이 빠른 선수',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">결정 속도</strong>: 판단(IQ)이 높을수록 공을 받고 더 빨리 결정합니다. 어떤 패스를 볼 수 있는지(시야)는 지금처럼 패스(PAS)가 맡습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-white">기존 세이브</strong>: 예전 세이브의 선수도 불러올 때 속도와 피지컬이 나뉘고, 그동안 오른 능력치는 그대로 이어집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '패스와 수비',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">드문 패스 실수</strong>: 패스는 대부분 노린 곳 근처로 가고, 크게 빗나가는 패스는 드뭅니다. 걷어내기는 닿는 거리의 동료에게, 없으면 측면으로 갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">수비수의 판단</strong>: 하이라이트에서 이길 수 있는 루즈볼은 다투고, 상대가 먼저 닿으면 골문 쪽에서 막아서며, 한참 늦으면 자리를 지킵니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12520' && (
             <UpdateSheet
               version="v12.52.0"
-              isLatest
               headline="규칙대로의 라인 아웃 · 몸이 닿아야 하는 선방과 태클 · 조금 더 빠른 선수와 패스 · 피지컬로 갈리는 전력 질주"
               sections={[
                 {
@@ -426,66 +487,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12480' && (
-            <UpdateSheet
-              version="v12.48.0"
-              headline="세부 능력치까지 오르는 성장 · 각성 · 몸이 닿아야 부는 휘슬 · 반칙 종류별 동작 · 차분한 킥오프 · 멈추지 않는 하이라이트"
-              sections={[
-                {
-                  title: '성장 · 각성',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">세부 능력치도 함께</strong>: 유망주 성장 · 각성으로 오른 OVR만큼 세부 능력치도 오르고, 다음 경기에서 예전 능력치로 덮어써지던 문제를 고쳤습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">기존 세이브 복구</strong>: 세부 능력치가 OVR보다 낮게 남은 우리 선수는 불러올 때 자동으로 맞춰집니다. 어떤 능력치도 내려가지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '몸이 닿아야 부는 휘슬',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">접촉 반칙</strong>: 멀리 떨어진 선수에게 반칙이 불리던 장면이 사라졌습니다. 경고를 받을 선수는 그 시간대에 공 가진 상대에게 직접 달려들고, 몸이 닿는 순간 휘슬이 울립니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">상황에 맞는 반칙</strong>: 뚫린 뒤 잡아채기 · 역습 끊기 반칙이 나오고, 공을 깔끔하게 따낸 태클은 거의 반칙이 되지 않습니다. 자기 박스 근처에서는 더 조심합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '반칙 종류별 동작',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">다섯 가지</strong>: 늦은 태클 · 백태클 · 홀딩(유니폼 잡아끌기) · 푸싱(두 손 밀치기) · 몸싸움. 피해자는 걸려 넘어지거나 밀려 비틀거리고, 리본에 반칙 종류가 함께 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '킥오프 · 하이라이트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">차분한 킥오프</strong>: 첫 패스는 가볍게 내주고, 선수마다 조금씩 다르게 반응한 뒤 속도를 올립니다. 킥오프 직후 하이라이트가 공을 가져가던 장면이 사라졌습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">득점 뒤 화면 전환</strong>: 세리머니 뒤 화면이 잠깐 어두워졌다 밝아지며 양 팀이 자기 진영에 섭니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">멈추지 않는 경기</strong>: 하이라이트 도중 공이 밖으로 나가 경기가 멈추던 문제, 골키퍼가 잡은 공이 바로 손에서 빠지던 문제를 고쳤습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
         </div>
 

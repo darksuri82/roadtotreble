@@ -45,6 +45,7 @@ export const GROWTH_STAT_SHORT_LABELS: Record<RoleGrowableStatKey, string> = {
   dri: 'DRI',
   aer: 'AER',
   def: 'DEF',
+  pac: 'PAC',
   phy: 'PHY',
   iq: 'IQ',
   gk_div: 'DIV',

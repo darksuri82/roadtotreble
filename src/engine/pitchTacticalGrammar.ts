@@ -10,6 +10,7 @@
  * Everything here is deterministic geometry over the live state (no RNG draw), so 1x / 2x / 4x runs
  * stay identical and the Director's fixed scores are never touched.
  */
+import { resolveAttrPac } from './attributeEngine';
 import type {
   FormationPhaseMode,
   OffBallIntentId,
@@ -641,7 +642,7 @@ export function buildTeamGrammarFrame(params: {
         const p = agents[j].profile;
         if (!isWingerSub(p.subPosition) && p.assignedRole !== 'touchline_winger' && p.assignedRole !== 'inside_forward') continue;
         if (flankOf(anchors[j].y, isHome) === ballFlank) continue;
-        const sc = p.attrs.dri + p.attrs.phy + (p.isStar ? 6 : 0);
+        const sc = p.attrs.dri + resolveAttrPac(p.attrs) + (p.isStar ? 6 : 0);
         if (sc > aceScore) {
           aceScore = sc;
           ace = j;
@@ -873,7 +874,7 @@ export function resolveFrontWaiterIdxs(params: {
     const sp = agents[i].profile.subPosition;
     if (sp !== 'ST' && sp !== 'LW' && sp !== 'RW') continue;
     const bx = baseCoords[i] ? baseCoords[i].x : agents[i].x;
-    fwd.push({ idx: i, s: agents[i].profile.attrs.phy + getAttackDepth(isHome, bx) * 40 });
+    fwd.push({ idx: i, s: resolveAttrPac(agents[i].profile.attrs) + getAttackDepth(isHome, bx) * 40 });
   }
   fwd.sort((a, b) => b.s - a.s || a.idx - b.idx);
   return fwd.slice(0, profile.frontWaiters).map((f) => f.idx);

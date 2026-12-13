@@ -219,6 +219,8 @@ interface HalfAgg {
   flankRotations: number;
   /** while the home side defends in its own half: attack depth of its 2nd-highest forward's target */
   secondForwardTargetDepth: number;
+  /** v12.53 frames the 2nd-forward picture was read on (their ball in our half, open play) */
+  waiterSampleTicks: number;
   /** ... and how far that forward's target sits ahead of the block's (the 7 non-forwards') mean target */
   waiterDetachment: number;
   actionEntries: Record<string, number>;
@@ -247,6 +249,7 @@ function runTrackedHalf(tactic: TacticId, group: Group, seedTag: string, awayTac
     counterFrontWaiterTicks: 0,
     flankRotations: 0,
     secondForwardTargetDepth: 0,
+    waiterSampleTicks: 0,
     waiterDetachment: 0,
     actionEntries: {},
     ledgerChecks: 0,
@@ -309,6 +312,7 @@ function runTrackedHalf(tactic: TacticId, group: Group, seedTag: string, awayTac
   agg.counterFrontWaiterTicks = sim.stats.counterFrontWaiterTicks ?? 0;
   agg.flankRotations = sim.stats.flankRotations ?? 0;
   agg.secondForwardTargetDepth = secondFwdSum / Math.max(1, defTicks);
+  agg.waiterSampleTicks = defTicks;
   agg.waiterDetachment = detachSum / Math.max(1, defTicks);
   agg.passesAttempted = sim.stats.passesAttempted;
   agg.passesCompleted = sim.stats.passesCompleted;
@@ -424,17 +428,33 @@ describe('v12.44.0 shared tactical grammar', () => {
     // v12.47: one half is one sample (v12.46 seed p alone read 0.421 < 0.43), so the waiter picture is
     // read as the mean of the four seeds m-p (v12.46: 0.438 / 0.183 / 0.121 / 0.110; v12.47: 0.453 /
     // 0.200 / 0.127 / 0.117 for 2nd-forward depth / counter, possession and wing-play detachment)
+    // v12.53 a half is ~54 s of play: a seed whose half never sees their ball in our half in open play
+    // has no picture to read (seed p's counter half: v12.52 296 frames, v12.53 0), so the mean is
+    // over the seeds that have one (v12.53 m / n / o: 0.475 / 0.371 / 0.453; v12.52 m-p 0.419 / 0.495 /
+    // 0.406 / 0.480)
     const seeds = ['m', 'n', 'o', 'p'] as const;
-    const waiter = { sf: 0, ctr: 0, pos: 0, wing: 0 };
+    const sum = { sf: 0, ctr: 0, pos: 0, wing: 0 };
+    const n = { ctr: 0, pos: 0, wing: 0 };
     for (const seed of seeds) {
       const c = seed === 'm' ? ctr : runTrackedHalf('counter', 'natural', seed, 'counter');
       const p = seed === 'm' ? pos : runTrackedHalf('possession', 'natural', seed, 'possession');
       const w = seed === 'm' ? wing : runTrackedHalf('wingplay', 'natural', seed, 'wingplay');
-      waiter.sf += c.secondForwardTargetDepth / seeds.length;
-      waiter.ctr += c.waiterDetachment / seeds.length;
-      waiter.pos += p.waiterDetachment / seeds.length;
-      waiter.wing += w.waiterDetachment / seeds.length;
+      if (c.waiterSampleTicks > 0) {
+        sum.sf += c.secondForwardTargetDepth;
+        sum.ctr += c.waiterDetachment;
+        n.ctr += 1;
+      }
+      if (p.waiterSampleTicks > 0) {
+        sum.pos += p.waiterDetachment;
+        n.pos += 1;
+      }
+      if (w.waiterSampleTicks > 0) {
+        sum.wing += w.waiterDetachment;
+        n.wing += 1;
+      }
     }
+    expect(Math.min(n.ctr, n.pos, n.wing)).toBeGreaterThanOrEqual(3);
+    const waiter = { sf: sum.sf / n.ctr, ctr: sum.ctr / n.ctr, pos: sum.pos / n.pos, wing: sum.wing / n.wing };
     // v12.50 real ball pace keeps the counter side's block (and its waiter's mark) a little deeper: 0.401
     expect(waiter.sf).toBeGreaterThanOrEqual(0.39);
     // v12.45: one seed's wing-play half can carry a high 2nd forward (seeds m-p, ctr minus max: v12.44.0
@@ -445,10 +465,19 @@ describe('v12.44.0 shared tactical grammar', () => {
     expect(waiter.ctr).toBeGreaterThan((waiter.pos + waiter.wing) / 2 + 0.035);
     expect(wing.flankRotations).toBeGreaterThan(0);
     expect(pos.flankRotations).toBe(0);
-    for (const h of [pos, ctr, wing]) {
-      expect(h.passesCompleted / Math.max(1, h.passesAttempted), h.tactic).toBeGreaterThanOrEqual(0.68);
+    // v12.53 completion pooled over eight halves a tactic (one ~54 s half is ~25 passes and reads anywhere
+    // from 0.55 to 0.94): possession / counter / wing play 0.776 / 0.757 / 0.813 (v12.52 0.802 / 0.722 / 0.785)
+    for (const t of ['possession', 'counter', 'wingplay'] as const) {
+      let att = 0;
+      let done = 0;
+      for (const seed of ['m', 'n', 'o', 'p', 'q', 'r', 's', 't']) {
+        const h = runTrackedHalf(t, 'natural', seed, t);
+        att += h.passesAttempted;
+        done += h.passesCompleted;
+      }
+      expect(done / Math.max(1, att), t).toBeGreaterThanOrEqual(0.7);
     }
-  }, 180_000);
+  }, 360_000);
 });
 
 // ============================================================================
@@ -725,21 +754,21 @@ describe('v12.44.0 64x64 team-play and sprint sprites', () => {
 // ============================================================================
 
 describe('v12.44.0 release', () => {
-  it('12. v12.44.0 stays in the notes under v12.52.0 (its tab rolled off the 5-tab update window); no meta words / blur / zoom', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.52.0');
-    expect(PATCH_NOTES[8].version).toBe('v12.44.0');
-    expect(PATCH_NOTES[8].tag).toBe('FEATURE');
+  it('12. v12.44.0 stays in the notes under v12.53.0 (its tab rolled off the 5-tab update window); no meta words / blur / zoom', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
+    expect(PATCH_NOTES[9].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.48.0 ~ v12.52.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.49.0 ~ v12.53.0');
     for (const src of [pitchMatch2dSrc, liveMatchBroadcastSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/zoom:/);
     }
     const banned = /\bAI\b|봇|컴퓨터/;
-    expect(banned.test(PATCH_NOTES[8].summary)).toBe(false);
-    expect(banned.test(PATCH_NOTES[8].codename)).toBe(false);
-    for (const sec of PATCH_NOTES[8].sections) {
+    expect(banned.test(PATCH_NOTES[9].summary)).toBe(false);
+    expect(banned.test(PATCH_NOTES[9].codename)).toBe(false);
+    for (const sec of PATCH_NOTES[9].sections) {
       for (const line of [sec.category, ...sec.items]) expect(banned.test(line), line).toBe(false);
     }
     const comboCallouts = comboSrc.slice(comboSrc.indexOf('const CALLOUT_LABEL'), comboSrc.indexOf('};', comboSrc.indexOf('const CALLOUT_LABEL')));

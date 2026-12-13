@@ -9,7 +9,7 @@ export function AttributeRoutesGuideContent() {
       <div className="border-t border-line pt-3.5 first:border-t-0 first:pt-0 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="hud-title text-[13px]">
-            1. 선수 세부 능력치 체계 (필드 8대 항목 · GK 6대 항목 · OVR 정합성 ±2)
+            1. 선수 세부 능력치 체계 (필드 9대 항목 · GK 6대 항목 · OVR 정합성 ±2)
           </div>
           <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
             전 선수 {totalPlayers.toLocaleString()}명 적용
@@ -21,7 +21,7 @@ export function AttributeRoutesGuideContent() {
           <strong className="text-white">세부 능력치(40~99)</strong>로 세분화했습니다. 선수 상세 모달에서 레이더 차트와 스탯 바, 아키타입 배지를 확인할 수 있으며 시너지·감독 궁합·사기·부상으로 변동된 실효 OVR이 세부 능력치에도 그대로 반영됩니다.
         </p>
 
-        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
           <div className="rounded-md bg-canvas p-2">
             <div className="font-mono text-[11px] font-black text-rose-300">SHO · 슈팅/결정력</div>
             <div className="mt-0.5 text-[10px] text-slate-400">박스 마무리, 중거리 슛, 승부차기·PK 성공률</div>
@@ -47,8 +47,12 @@ export function AttributeRoutesGuideContent() {
             <div className="mt-0.5 text-[10px] text-slate-400">드리블 차단, 슈팅 블록, 1대1 대인 방어</div>
           </div>
           <div className="rounded-md bg-canvas p-2">
-            <div className="font-mono text-[11px] font-black text-violet-300">PHY · 스피드/피지컬</div>
-            <div className="mt-0.5 text-[10px] text-slate-400">역습 침투 가속, 몸싸움, 압박 강도</div>
+            <div className="font-mono text-[11px] font-black text-yellow-300">PAC · 속도</div>
+            <div className="mt-0.5 text-[10px] text-slate-400">최고 속도·첫걸음, 뒷공간 경주, 역습 침투, 1대1 돌파</div>
+          </div>
+          <div className="rounded-md bg-canvas p-2">
+            <div className="font-mono text-[11px] font-black text-violet-300">PHY · 피지컬</div>
+            <div className="mt-0.5 text-[10px] text-slate-400">힘·몸싸움·균형·점프, 공 지키기, 공중볼 경합</div>
           </div>
           <div className="rounded-md bg-sky-500/8 p-2">
             <div className="font-mono text-[11px] font-black text-sky-300">IQ · 판단/침착</div>
@@ -60,7 +64,7 @@ export function AttributeRoutesGuideContent() {
           <div className="mt-0.5 text-[10px] text-amber-100/80">DIV·HAN·REF·KIC(빌드업)·POS·IQ</div>
         </div>
         <p className="text-[11px] text-slate-400">
-          <strong className="text-sky-300">IQ</strong>는 나이가 들수록 대체로 오르지만(10대 낮음 · 30대 유지·소폭 상승) 야말·벨링엄·페드리 같은 영재는 어려도 높습니다. 유스에는 드물게 <strong className="text-sky-300">축구 도사</strong> 태그가 붙어 일찍부터 높은 IQ로 등장하며, 실전 출전과 역할 성장으로 자랍니다. 2D 경기에서는 IQ가 높을수록 동료의 패스 출구 위기·1대1·압박 뒷공간을 빨리 읽고 정확한 자리로 움직입니다.
+          <strong className="text-sky-300">IQ</strong>는 나이가 들수록 대체로 오르지만(10대 낮음 · 30대 유지·소폭 상승) 야말·벨링엄·페드리 같은 영재는 어려도 높습니다. 유스에는 드물게 <strong className="text-sky-300">축구 도사</strong> 태그가 붙어 일찍부터 높은 IQ로 등장하며, 실전 출전과 역할 성장으로 자랍니다. 2D 경기에서는 IQ가 높을수록 동료의 패스 출구 위기·1대1·압박 뒷공간을 빨리 읽고 정확한 자리로 움직이며, 공을 받고 결정하는 속도도 빠릅니다. 어떤 패스를 볼 수 있는지(시야)는 PAS가 맡습니다. <strong className="text-yellow-300">PAC</strong>와 <strong className="text-violet-300">PHY</strong>는 따로 매겨져 크고 강하지만 느린 선수, 빠르지만 가벼운 선수가 구분되고, 현역 선수는 실제 평가(EA SPORTS FC 27)를 기준으로 합니다.
         </p>
       </div>
 

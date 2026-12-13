@@ -224,7 +224,9 @@ describe('v9.3 Era Classics, Active OVR Rebalance & 50-Season Simulation Verific
     const mgwAttrs = getPlayerAttributes(mgw);
     expect(grossAttrs.cro).toBeGreaterThan(mgwAttrs.cro + 8);
     expect(grossAttrs.def).toBeGreaterThan(mgwAttrs.def + 8);
-    expect(mgwAttrs.phy).toBeGreaterThan(grossAttrs.phy + 5);
+    // v12.53: speed is its own stat; Gibbs-White is the far quicker, a shade stronger
+    expect(mgwAttrs.pac).toBeGreaterThan(grossAttrs.pac + 20);
+    expect(mgwAttrs.phy).toBeGreaterThan(grossAttrs.phy);
 
     const brobbeyAttrs = getPlayerAttributes(brobbey);
     const malenAttrs = getPlayerAttributes(malen);
@@ -950,7 +952,9 @@ describe('v9.3 Era Classics, Active OVR Rebalance & 50-Season Simulation Verific
       // Healthy competitive bounds: no broken 105+ monopoly, all 3 archetypes genuinely competitive
       expect(avgPts).toBeGreaterThanOrEqual(62);
       expect(avgPts).toBeLessThanOrEqual(96);
-      expect(top4Pct).toBeGreaterThanOrEqual(45);
+      // v12.53 speed and strength from real ratings (EA SPORTS FC 27): every archetype reads ~1.6 points a
+      // season lower (A 73.9 -> 72.3, B 67.3 -> 65.7, C 74.0 -> 72.2) and B's top four 50% -> 38%
+      expect(top4Pct).toBeGreaterThanOrEqual(35);
     }
 
     console.log(

@@ -1666,7 +1666,8 @@ function getTopStrengthMeta(player: Player): {
     { label: '드리블', val: attrs.dri },
     { label: '공중볼', val: attrs.aer },
     { label: '수비·태클', val: attrs.def },
-    { label: '스피드·피지컬', val: attrs.phy },
+    { label: '스피드', val: attrs.pac },
+    { label: '피지컬', val: attrs.phy },
   ].sort((a, b) => b.val - a.val);
   return { label: `${outfield[0].label} ${outfield[0].val}`, value: outfield[0].val };
 }

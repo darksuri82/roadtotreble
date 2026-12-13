@@ -585,6 +585,8 @@ export const FREE_KICK_FORWARD_MIN_GAIN = 0.02;
 export const FREE_KICK_CROSS_CURL_OFFSET = 0.05;
 /** v12.39 attacking throw-ins (from this depth) are thrown forward only. */
 export const ATTACKING_THROW_IN_DEPTH = 0.64;
+/** v12.53 an attacking throw is moved forward of its man by at most this much (m). */
+export const THROW_IN_MAX_FORWARD_SHIFT_M = 4;
 
 /**
  * v12.39 corner routine. 75-80% are whipped in (arcZ 0.65-0.85, in- or out-swinging) to four zones:
@@ -599,6 +601,8 @@ export const CORNER_CROSS_MAX_ARC_Z = 0.85;
 export const CORNER_CROSS_SPEED = 0.44;
 export const CORNER_SWING_CTRL_OFFSET = 0.06;
 export const CORNER_ZONE_RUN_SEC = 0.6;
+/** v12.53 a corner header target farther than this (normalised, ~8 m) from his mark sprints up to it. */
+export const CORNER_CATCH_UP_DIST = 0.08;
 export const CORNER_WALK_MIN_SEC = 1.15;
 /** v12.42 open-play free kick walk window (the wall and the runners form while the taker places the ball). */
 export const FREE_KICK_WALK_MIN_SEC = 1.05;
@@ -2260,10 +2264,17 @@ function pickRestartTarget(state: PitchSimState, r: PitchRestartState): PlayerAg
     }
     let best: PlayerAgentState | null = null;
     let bestScore = 999;
+    // v12.53 an attacking throw goes forward: a man well behind the throw is the last choice (the ball
+    // is thrown to a man, not onto the grass ahead of him)
+    const fwdThrowMinDepth =
+      r.kind === 'throw_in' && getAttackDepth(r.teamIsHome, r.spotX) >= ATTACKING_THROW_IN_DEPTH
+        ? getAttackDepth(r.teamIsHome, r.spotX) + 0.01 - THROW_IN_MAX_FORWARD_SHIFT_M / 105
+        : -1;
     for (const idx of r.offerIdxs) {
       const a = agents[idx];
       if (!a) continue;
-      const score = pressureAt(state, r.teamIsHome, a.x, a.y) + nextSimRng(state) * 0.02;
+      const behindThrow = getAttackDepth(r.teamIsHome, a.x + (r.teamIsHome ? 0.01 : -0.01)) < fwdThrowMinDepth;
+      const score = pressureAt(state, r.teamIsHome, a.x, a.y) + nextSimRng(state) * 0.02 + (behindThrow ? 1 : 0);
       if (score < bestScore) {
         bestScore = score;
         best = a;
@@ -2460,11 +2471,15 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
     if (r.checkInWaited && r.phase === 'ready' && r.kind !== 'corner_kick' && !runSpot) {
       spot = { x: lerp01(spot.x, r.spotX, RESTART_CHECK_IN_PULL), y: lerp01(spot.y, r.spotY, RESTART_CHECK_IN_PULL) };
     }
+    // v12.53 a big man coming up from deep for a corner hurries to his mark (he is the header target)
+    const cornerCatchUp =
+      r.kind === 'corner_kick' && !runSpot && k < 3 && Math.hypot(o.x - spot.x, o.y - spot.y) > CORNER_CATCH_UP_DIST;
     applyAgentSteering({
       agent: o,
       targetX: spot.x,
       targetY: spot.y,
-      sprintDemand: runSpot || switchedCross ? 1 : isGoalKick && r.goalKickMode === 'long_kick' ? 0.92 : 0.7,
+      sprintDemand:
+        runSpot || switchedCross || cornerCatchUp ? 1 : isGoalKick && r.goalKickMode === 'long_kick' ? 0.92 : 0.7,
       teammates: agents,
       doctrine,
       dt,
@@ -2474,7 +2489,9 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
 
   // v12.37 hard cap: no restart outlives MAX_RESTART_TOTAL_SEC (taker put on his mark, ball released)
   if ((r.elapsed ?? 0) >= MAX_RESTART_TOTAL_SEC && r.phase !== 'release') {
-    state.stats.restartFailsafes += 1;
+    // v12.53 a taker already set over the ball (the ready beat) just plays it now: a long walk at real
+    // speed (a slower man coming over from deep) is not a stuck restart
+    if (r.phase !== 'ready') state.stats.restartFailsafes += 1;
     placeAgentForSetPiece(taker, stand.x, stand.y, facing, isOutsideLinesRestart(r.kind));
     resetBallToSpot(state, r.spotX, r.spotY, null, null, { isHome: r.teamIsHome, idx: r.takerIdx });
     r.phase = 'release';
@@ -2762,12 +2779,15 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
     const keepTimer = taker.spriteAnimTimer;
     let throwToX = clamp(target.x + dir * 0.01, 0.05, 0.95);
     // v12.39: an attacking throw-in is thrown forward, never back toward his own goal
+    // v12.53 ... but only a step ahead of a man who has not got there yet: never onto empty grass
+    // well ahead of him (then it goes to where he is)
     if (spotDepth >= ATTACKING_THROW_IN_DEPTH) {
-      throwToX = clamp(
+      const forwardX = clamp(
         atkX(r.teamIsHome, Math.max(getAttackDepth(r.teamIsHome, throwToX), spotDepth + 0.01)),
         0.05,
         0.95,
       );
+      if (meterDist(forwardX - throwToX, 0) <= THROW_IN_MAX_FORWARD_SHIFT_M) throwToX = forwardX;
     }
     launchBallFlight({
       state,

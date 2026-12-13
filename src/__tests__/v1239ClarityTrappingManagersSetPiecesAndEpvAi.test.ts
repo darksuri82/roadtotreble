@@ -53,8 +53,10 @@ import {
   resolveSetPieceWipeProgress,
   SET_PIECE_SPRAY_COLOR,
   SET_PIECE_WIPE_SEC,
+  THROW_IN_MAX_FORWARD_SHIFT_M,
   tryBeginOpenPlayRestart,
 } from '../engine/pitchRestartEngine';
+import { meterDist } from '../engine/pitchBallRoll';
 import {
   createPitchSimState,
   FIXED_DT,
@@ -605,7 +607,8 @@ describe('v12.39.0 ⑤ set pieces', () => {
     expect(shots).toBe(1);
   });
 
-  it('12. attacking throw-ins (depth >= 0.64) are thrown forward', () => {
+  it('12. attacking throw-ins (depth >= 0.64) are thrown forward to a man, never onto the grass ahead of one', () => {
+    let forward = 0;
     for (let s = 0; s < 6; s += 1) {
       const sim = makeSim(`v1239-throw-${s}`);
       warmUp(sim);
@@ -619,8 +622,18 @@ describe('v12.39.0 ⑤ set pieces', () => {
       runRestart(sim);
       expect(sim.restart).toBeNull();
       expect(sim.ball.flightType).toBe('ground_pass');
-      expect(getAttackDepth(true, sim.ball.destX)).toBeGreaterThan(getAttackDepth(true, r.spotX));
+      // v12.53 it goes to a man: a step ahead of him at most (it used to be thrown up to the throw line
+      // at his width - 18 m ahead of a man who had come short); when every forward lane is cut the
+      // free man behind gets it to his feet
+      const t = sim.homeAgents[sim.ball.passTargetIdx ?? 0];
+      expect(meterDist(sim.ball.destX - t.x, sim.ball.destY - t.y)).toBeLessThan(THROW_IN_MAX_FORWARD_SHIFT_M + 1);
+      if (getAttackDepth(true, t.x) > getAttackDepth(true, r.spotX)) {
+        expect(getAttackDepth(true, sim.ball.destX)).toBeGreaterThan(getAttackDepth(true, r.spotX));
+      }
+      if (getAttackDepth(true, sim.ball.destX) > getAttackDepth(true, r.spotX)) forward += 1;
     }
+    // these six read two forward, four to the free man behind (the forward men were marked)
+    expect(forward).toBeGreaterThanOrEqual(1);
   });
 
   it('13. a penalty: everyone but the taker and the keepers outside the box and the arc', () => {

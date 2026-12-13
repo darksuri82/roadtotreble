@@ -924,7 +924,8 @@ function buildYouthScoutTraitComment(
       ['dri', attrs.dri, '볼 운반·드리블(DRI)'],
       ['aer', attrs.aer, '공중볼 장악력(AER)'],
       ['def', attrs.def, '대인 수비력(DEF)'],
-      ['phy', attrs.phy, '스피드·경합(PHY)'],
+      ['pac', attrs.pac, '스피드(PAC)'],
+      ['phy', attrs.phy, '몸싸움·경합(PHY)'],
     ];
     fieldEntries.sort((a, b) => b[1] - a[1]);
     topKey = fieldEntries[0][0];
@@ -1986,6 +1987,7 @@ function applyYouthMatchOvrStepUp(
     dri: bump(baseAttrs.dri, roleSet?.has('dri') ? 2 : isFw || isMf ? 2 : 1),
     aer: bump(baseAttrs.aer, roleSet?.has('aer') ? 2 : isDf || isFw ? 1 : 0),
     def: bump(baseAttrs.def, roleSet?.has('def') ? 2 : isDf ? 2 : isMf ? 1 : 0),
+    pac: bump(baseAttrs.pac, roleSet?.has('pac') ? 2 : 1),
     phy: bump(baseAttrs.phy, roleSet?.has('phy') ? 2 : 1),
     // v12.40.0: 실전 출전으로 판단·침착이 성숙 (역할 핵심이면 +2)
     iq: bump(baseAttrs.iq, roleSet?.has('iq') ? 2 : 1),

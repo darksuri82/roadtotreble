@@ -652,6 +652,7 @@ export function applySlotSynergiesToStarters(
         dri: clampAttr(baseAttrs.dri + lift),
         aer: clampAttr(baseAttrs.aer + lift),
         def: clampAttr(baseAttrs.def + lift),
+        pac: clampAttr(baseAttrs.pac + lift),
         phy: clampAttr(baseAttrs.phy + lift),
         // v12.41: the 8th attribute (football IQ) is lifted with the rest instead of being dropped
         iq: clampAttr(baseAttrs.iq + lift),

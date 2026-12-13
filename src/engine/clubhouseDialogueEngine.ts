@@ -61,7 +61,8 @@ function getTopStatMeta(player: Player): { label: string; value: number } {
     { label: '드리블', value: attrs.dri },
     { label: '공중볼', value: attrs.aer },
     { label: '수비·태클', value: attrs.def },
-    { label: '스피드·피지컬', value: attrs.phy },
+    { label: '스피드', value: attrs.pac },
+    { label: '피지컬', value: attrs.phy },
   ].sort((a, b) => b.value - a.value);
   return list[0];
 }

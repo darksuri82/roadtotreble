@@ -746,7 +746,7 @@ export function evaluateCarryEpv(params: {
 }
 
 /**
- * 1v1 take-on EPV: P from dri vs the marker's def / phy and the cover behind him, V_next = the
+ * 1v1 take-on EPV: P from dri (+ the speed gap, v12.53) vs the marker's def / phy and the cover behind him, V_next = the
  * threat once he is past (the marker is out of the game), C_turn = losing it here.
  */
 export function evaluateTakeOnEpv(params: {
@@ -756,6 +756,9 @@ export function evaluateTakeOnEpv(params: {
   dri: number;
   markerDef: number;
   markerPhy: number;
+  /** v12.53: carrier / marker speed (PAC) — a quick carrier against a slow marker gets away */
+  pac?: number;
+  markerPac?: number;
   covered: boolean;
   pressure01: number;
   composureNorm: number;
@@ -775,7 +778,11 @@ export function evaluateTakeOnEpv(params: {
   epv: number;
   epvPerceived: number;
 } {
-  const edge = (params.dri - (params.markerDef * 0.7 + params.markerPhy * 0.3)) / 40;
+  const paceEdge =
+    typeof params.pac === 'number' && typeof params.markerPac === 'number'
+      ? clamp((params.pac - params.markerPac) * 0.3, -9, 9)
+      : 0;
+  const edge = (params.dri + paceEdge - (params.markerDef * 0.7 + params.markerPhy * 0.3)) / 40;
   const pBeat = clamp(
     0.42 + edge * 0.38 - (params.covered ? 0.18 : 0) + params.composureNorm * 0.06 - params.pressure01 * 0.04,
     0.08,

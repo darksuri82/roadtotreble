@@ -298,6 +298,8 @@ function runFlowHalves(): FlowAgg {
   pairs.forEach(([homeTactic, awayTactic], k) => {
     const sim = makeSim(`v1242-flow-${k}`, { homeTactic, awayTactic });
     let behindStreak = 0;
+    let prevCarrierKey = -1;
+    let prevCarrierSp = 0;
     // v12.42.1 frames each attacker has stood beyond the line in a row (a mistimed run is flagged or
     // checks back within a second; waiting there is what this guards against)
     const offStreak = new Array<number>(22).fill(0);
@@ -332,9 +334,17 @@ function runFlowHalves(): FlowAgg {
       }
       if (waiting) agg.offWaitFrames += 1;
       // the ball never orbits behind a running carrier (a skill move or a duel owns the ball itself)
+      // v12.53 nor a man still sliding on the ground from the tackle that won it (he is not running)
       const c = atk[b.ownerIdx];
       const sp = Math.hypot(c.vx, c.vy);
-      if (sp > 0.05 && !st.activeSkillMove && !st.activeDuel) {
+      const sliding = c.spriteAction === 'slide_tackle' && c.spriteActionLockTimer > 0;
+      // v12.53 nor a man braking hard to turn back with it (overtaking a loose ball he ran down toward
+      // the line, ~18 m/s2): a satellite ball trails a man running on at his pace
+      const carrierKey = (isH ? 0 : 11) + b.ownerIdx;
+      const braking = carrierKey === prevCarrierKey && (prevCarrierSp - sp) * 105 * 60 > 8;
+      prevCarrierKey = carrierKey;
+      prevCarrierSp = sp;
+      if (sp > 0.05 && !st.activeSkillMove && !st.activeDuel && !sliding && !braking) {
         const along = ((b.x - c.x) * c.vx + (b.y - c.y) * c.vy) / sp;
         behindStreak = along < -0.006 ? behindStreak + 1 : 0;
         agg.maxBehindStreak = Math.max(agg.maxBehindStreak, behindStreak);
@@ -804,22 +814,22 @@ describe('v12.42.0 larger pitch and spacing', () => {
     for (const title of [VAR_CHECK_TITLE, VAR_VERDICT_TITLE_IFK, VAR_VERDICT_TITLE_NO_GOAL]) {
       expect(title).not.toMatch(/AI|봇|컴퓨터/);
     }
-    // v12.52.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
+    // v12.53.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
     // the five-tab popup with v12.46.0, the v12.42.1 tab with v12.47.0)
-    expect(CURRENT_APP_VERSION).toBe('v12.52.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.52.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.53.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[2].version).toBe('v12.50.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.51.0');
     expect(PATCH_NOTES[2].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[3].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[3].version).toBe('v12.50.0');
     expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[11].version).toBe('v12.42.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[10]))).toBe(false);
+    expect(PATCH_NOTES[4].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[4].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[11].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[12].version).toBe('v12.42.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[11]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12520')");
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[12]))).toBe(false);
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12530')");
     expect(whatsNewSrc).not.toContain('version="v12.42.0"');
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
   });

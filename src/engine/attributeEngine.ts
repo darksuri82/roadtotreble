@@ -3,6 +3,7 @@ import {
   CURATED_CLASSIC_BY_NAME,
   CURATED_IQ_OVERRIDES,
 } from '../data/attributeOverrides';
+import { resolvePlayerAppearance } from './playerAppearanceEngine';
 import type {
   GoalkeeperAttributes,
   Player,
@@ -12,8 +13,8 @@ import type {
   SubPosition,
 } from '../types/player';
 
-/** v12.40.0: 필드 8대 능력치 키 (`iq` = 판단·침착) */
-export type FieldAttrKey = 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'phy' | 'iq';
+/** v12.40.0: 필드 능력치 키 (`iq` = 판단·침착; v12.53.0 `pac` 속도 / `phy` 피지컬 분리 → 9대) */
+export type FieldAttrKey = 'sho' | 'pas' | 'cro' | 'dri' | 'aer' | 'def' | 'pac' | 'phy' | 'iq';
 /** v12.40.0: GK 6대 능력치 키 (`iq`는 필드와 같은 최상위 `attrs.iq`) */
 export type GoalkeeperAttrKey = keyof GoalkeeperAttributes | 'iq';
 
@@ -69,48 +70,48 @@ function getBaseSevenWeights(
 
   switch (sub) {
     case 'ST':
-      return { sho: 0.34, pas: 0.14, cro: 0.0, dri: 0.16, aer: 0.16, def: 0.0, phy: 0.20 };
+      return { sho: 0.36, pas: 0.14, cro: 0.0, dri: 0.17, aer: 0.17, def: 0.0, pac: 0.10, phy: 0.06 };
     case 'LW':
     case 'RW':
     case 'LM':
     case 'RM':
       if ((isPlaymaker10 || isDeepPlaymaker) && !isLineBreaker && !isBoxToBox) {
-        return { sho: 0.22, pas: 0.26, cro: 0.18, dri: 0.26, aer: 0.0, def: 0.0, phy: 0.08 };
+        return { sho: 0.22, pas: 0.27, cro: 0.18, dri: 0.27, aer: 0.0, def: 0.0, pac: 0.05, phy: 0.01 };
       }
-      return { sho: 0.20, pas: 0.19, cro: 0.17, dri: 0.28, aer: 0.0, def: 0.0, phy: 0.16 };
+      return { sho: 0.20, pas: 0.20, cro: 0.17, dri: 0.29, aer: 0.0, def: 0.0, pac: 0.12, phy: 0.02 };
     case 'CAM':
-      return { sho: 0.21, pas: 0.32, cro: 0.14, dri: 0.27, aer: 0.0, def: 0.0, phy: 0.06 };
+      return { sho: 0.21, pas: 0.32, cro: 0.14, dri: 0.27, aer: 0.0, def: 0.0, pac: 0.04, phy: 0.02 };
     case 'CM':
       if ((isDeepPlaymaker || isPlaymaker10) && !isBoxToBox && !isBallWinner) {
-        return { sho: 0.10, pas: 0.36, cro: 0.14, dri: 0.24, aer: 0.0, def: 0.10, phy: 0.06 };
+        return { sho: 0.10, pas: 0.37, cro: 0.14, dri: 0.25, aer: 0.0, def: 0.10, pac: 0.02, phy: 0.02 };
       }
-      return { sho: 0.10, pas: 0.28, cro: 0.08, dri: 0.18, aer: 0.0, def: 0.18, phy: 0.18 };
+      return { sho: 0.11, pas: 0.31, cro: 0.08, dri: 0.20, aer: 0.0, def: 0.20, pac: 0.05, phy: 0.05 };
     case 'CDM':
       if (isDeepPlaymaker && !isBallWinner && !isBoxToBox) {
         // Regista / technical anchor (Pirlo, Pedri, Kimmich, Zubimendi)
-        return { sho: 0.06, pas: 0.36, cro: 0.14, dri: 0.20, aer: 0.0, def: 0.18, phy: 0.06 };
+        return { sho: 0.06, pas: 0.37, cro: 0.14, dri: 0.21, aer: 0.0, def: 0.18, pac: 0.01, phy: 0.03 };
       }
       if (isDeepPlaymaker && isBallWinner) {
         // Positional pivot / holding playmaker (Busquets, Rodri, Redondo)
-        return { sho: 0.0, pas: 0.32, cro: 0.04, dri: 0.16, aer: 0.08, def: 0.32, phy: 0.08 };
+        return { sho: 0.0, pas: 0.33, cro: 0.04, dri: 0.16, aer: 0.08, def: 0.34, pac: 0.01, phy: 0.04 };
       }
-      return { sho: 0.0, pas: 0.20, cro: 0.0, dri: 0.10, aer: 0.14, def: 0.34, phy: 0.22 };
+      return { sho: 0.0, pas: 0.21, cro: 0.0, dri: 0.10, aer: 0.14, def: 0.37, pac: 0.04, phy: 0.14 };
     case 'LB':
     case 'RB':
     case 'LWB':
     case 'RWB':
       if (isDeepPlaymaker) {
-        return { sho: 0.0, pas: 0.24, cro: 0.22, dri: 0.16, aer: 0.0, def: 0.26, phy: 0.12 };
+        return { sho: 0.0, pas: 0.24, cro: 0.22, dri: 0.16, aer: 0.0, def: 0.26, pac: 0.08, phy: 0.04 };
       }
-      return { sho: 0.0, pas: 0.16, cro: 0.20, dri: 0.16, aer: 0.0, def: 0.26, phy: 0.22 };
+      return { sho: 0.0, pas: 0.16, cro: 0.20, dri: 0.16, aer: 0.0, def: 0.27, pac: 0.14, phy: 0.07 };
     case 'CB':
       if (isBallPlayingCb && !isStopperCb) {
-        return { sho: 0.0, pas: 0.24, cro: 0.0, dri: 0.08, aer: 0.20, def: 0.34, phy: 0.14 };
+        return { sho: 0.0, pas: 0.25, cro: 0.0, dri: 0.08, aer: 0.20, def: 0.37, pac: 0.04, phy: 0.06 };
       }
-      return { sho: 0.0, pas: 0.15, cro: 0.0, dri: 0.0, aer: 0.25, def: 0.38, phy: 0.22 };
+      return { sho: 0.0, pas: 0.15, cro: 0.0, dri: 0.0, aer: 0.25, def: 0.42, pac: 0.05, phy: 0.13 };
     case 'GK':
     default:
-      return { sho: 0.0, pas: 0.15, cro: 0.0, dri: 0.0, aer: 0.25, def: 0.40, phy: 0.20 };
+      return { sho: 0.0, pas: 0.15, cro: 0.0, dri: 0.0, aer: 0.25, def: 0.40, pac: 0.08, phy: 0.12 };
   }
 }
 
@@ -155,8 +156,11 @@ export function resolveIqPositionWeight(
 }
 
 /**
- * Position weights for the 8 field attributes (v12.40.0: `iq` added).
- * The seven classic weights are scaled by `1 - w_iq`, so the total stays exactly `1.0`.
+ * Position weights for the field attributes (v12.40.0: `iq` added). v12.53.0: speed (`pac`) and
+ * physical (`phy`) are separate and weighted the way real overall ratings weigh them — wide players and
+ * full-backs lean on pace, anchors and centre-backs on strength, a central midfielder's rating barely
+ * depends on either, and the share they gave up goes to passing / defending. The skill weights are
+ * scaled by `1 - w_iq`, so the total stays `1.0`.
  */
 export function getPositionWeights(
   sub: SubPosition,
@@ -172,6 +176,7 @@ export function getPositionWeights(
     dri: base.dri * k,
     aer: base.aer * k,
     def: base.def * k,
+    pac: base.pac * k,
     phy: base.phy * k,
     iq: wIq,
   };
@@ -211,8 +216,17 @@ function weightedFieldSeven(attrs: PlayerAttributes, w: Record<FieldAttrKey, num
     attrs.dri * w.dri +
     attrs.aer * w.aer +
     attrs.def * w.def +
+    resolveAttrPac(attrs) * w.pac +
     attrs.phy * w.phy
   );
+}
+
+/**
+ * v12.53.0: speed of a stored sheet. A legacy sheet (no `pac`) still holds the old speed+physical
+ * blend in `phy`, which is the best one-number read of its pace until `getPlayerAttributes` splits it.
+ */
+export function resolveAttrPac(attrs: Pick<PlayerAttributes, 'pac' | 'phy'>): number {
+  return typeof attrs.pac === 'number' && Number.isFinite(attrs.pac) ? attrs.pac : attrs.phy;
 }
 
 /** Weighted field total; a missing `iq` (legacy save) falls back to the neutral seven-stat read. */
@@ -252,7 +266,7 @@ export function rebaseAttributesToOvr<P extends Player>(
   const gap = player.ovr - weighted;
   if (Math.abs(gap) < (opts.minGap ?? 2) || (opts.raiseOnly && gap <= 0)) return player;
   const normalized = normalizeToTargetOvr(player, attrs, 0.6);
-  if (!opts.raiseOnly) return { ...player, attrs: { ...normalized, iq: attrs.iq } };
+  if (!opts.raiseOnly) return { ...player, attrs: { ...normalized, pac: normalized.pac ?? attrs.pac, iq: attrs.iq } };
   const gk =
     attrs.gk && normalized.gk
       ? {
@@ -272,6 +286,7 @@ export function rebaseAttributesToOvr<P extends Player>(
       dri: Math.max(attrs.dri, normalized.dri),
       aer: Math.max(attrs.aer, normalized.aer),
       def: Math.max(attrs.def, normalized.def),
+      pac: Math.max(attrs.pac, normalized.pac ?? attrs.pac),
       phy: Math.max(attrs.phy, normalized.phy),
       iq: attrs.iq,
       ...(gk ? { gk } : {}),
@@ -309,6 +324,7 @@ function normalizeToTargetOvr(
       dri: clampForTier(raw.dri),
       aer: clampForTier(raw.aer),
       def: clampForTier(raw.def),
+      pac: clampForTier(resolveAttrPac(raw)),
       phy: clampForTier(raw.phy),
       ...(typeof raw.iq === 'number' ? { iq: clampAttr(raw.iq) } : {}),
       gk,
@@ -328,6 +344,7 @@ function normalizeToTargetOvr(
     dri: clampForTier(raw.dri),
     aer: clampForTier(raw.aer),
     def: clampForTier(raw.def),
+    pac: clampForTier(resolveAttrPac(raw)),
     phy: clampForTier(raw.phy),
     ...(iqFixed !== undefined ? { iq: iqFixed } : {}),
   };
@@ -336,8 +353,10 @@ function normalizeToTargetOvr(
     const weighted = weightedFieldEight(copy, w);
     const delta = (target - weighted) * iqScale;
     if (Math.abs(delta) <= tolerance) break;
-    // Preserve intentionally low physicality on playmakers (when w.phy <= 0.10)
-    const phyFactor = w.phy >= 0.14 ? 0.90 : w.phy > 0 ? 0.25 : 0.15;
+    // Speed and strength are reads of the athlete (v12.53.0: real-evaluation sheets) - they absorb
+    // only a small share of a correction; the football skills carry it.
+    const pacFactor = w.pac >= 0.1 ? 0.45 : 0.15;
+    const phyFactor = w.phy >= 0.1 ? 0.45 : 0.15;
     copy = {
       sho: clampForTier(copy.sho + delta * (w.sho > 0 ? 0.95 : 0.25)),
       pas: clampForTier(copy.pas + delta * (w.pas > 0 ? 0.95 : 0.25)),
@@ -345,6 +364,7 @@ function normalizeToTargetOvr(
       dri: clampForTier(copy.dri + delta * (w.dri > 0 ? 0.95 : 0.25)),
       aer: clampForTier(copy.aer + delta * (w.aer > 0 ? 0.95 : 0.20)),
       def: clampForTier(copy.def + delta * (w.def > 0 ? 0.95 : 0.18)),
+      pac: clampForTier(resolveAttrPac(copy) + delta * pacFactor),
       phy: clampForTier(copy.phy + delta * phyFactor),
       ...(iqFixed !== undefined ? { iq: iqFixed } : {}),
     };
@@ -381,6 +401,8 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
       dri: clampAttr(isSweeper ? ovr - 16 : ovr - 24),
       aer: clampAttr(ovr - 1 + seededOffset(seed, 7, 2)),
       def: clampAttr(ovr + seededOffset(seed, 8, 1)),
+      // v12.53.0 keepers: real-evaluation pace sits far below outfielders (EA keepers ~45-70)
+      pac: clampAttr(ovr - 25 + (isSweeper ? 3 : 0) + seededOffset(seed, 10, 3)),
       phy: clampAttr(ovr - 3 + seededOffset(seed, 9, 2)),
       gk: { div, han, ref, kic, pos },
     };
@@ -395,6 +417,7 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
   let aer = ovr - 10;
   let def = ovr - 12;
   let phy = ovr - 4;
+  let pac = ovr - 4;
 
   switch (sub) {
     case 'ST':
@@ -404,7 +427,8 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
       dri = ovr - 3;
       aer = ovr - 2;
       def = Math.max(42, player.def - 3);
-      phy = ovr;
+      pac = ovr - 1;
+      phy = ovr - 1;
       break;
     case 'LW':
     case 'RW':
@@ -414,7 +438,8 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
       dri = ovr + 3;
       aer = ovr - 22;
       def = Math.max(44, player.def - 2);
-      phy = ovr - 1;
+      pac = ovr + 1;
+      phy = ovr - 8;
       break;
     case 'LM':
     case 'RM':
@@ -424,7 +449,8 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
       dri = ovr + 2;
       aer = ovr - 18;
       def = Math.max(52, player.def);
-      phy = ovr;
+      pac = ovr;
+      phy = ovr - 6;
       break;
     case 'CAM':
       sho = ovr - 3;
@@ -433,7 +459,8 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
       dri = ovr + 3;
       aer = ovr - 22;
       def = Math.max(48, player.def - 5);
-      phy = ovr - 9;
+      pac = ovr - 6;
+      phy = ovr - 12;
       break;
     case 'CM':
       sho = ovr - 7;
@@ -442,6 +469,7 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
       dri = ovr;
       aer = ovr - 12;
       def = ovr - 4;
+      pac = ovr - 6;
       phy = ovr - 4;
       break;
     case 'CDM':
@@ -451,7 +479,8 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
       dri = ovr - 3;
       aer = ovr - 6;
       def = ovr + 2;
-      phy = ovr - 3;
+      pac = ovr - 8;
+      phy = ovr;
       break;
     case 'LB':
     case 'RB':
@@ -463,7 +492,8 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
       dri = ovr - 2;
       aer = ovr - 11;
       def = ovr;
-      phy = ovr + 2;
+      pac = ovr + 2;
+      phy = ovr - 5;
       break;
     case 'CB':
     default:
@@ -473,7 +503,8 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
       dri = ovr - 14;
       aer = ovr + 2;
       def = ovr + 2;
-      phy = ovr + 1;
+      pac = ovr - 7;
+      phy = ovr + 2;
       break;
   }
 
@@ -487,11 +518,11 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
   if (ps.has('complete_forward')) {
     sho += 2;
     aer += 3;
-    phy += 2;
+    phy += 3;
     pas += 2;
   }
   if (ps.has('line_breaker')) {
-    phy += 4;
+    pac += 5;
     sho += 1;
     dri += 1;
   }
@@ -503,7 +534,7 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
   if (ps.has('classic_winger')) {
     cro += 5;
     dri += 3;
-    phy += 2;
+    pac += 3;
     sho -= 2;
   }
   if (ps.has('playmaker_10')) {
@@ -512,6 +543,7 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
     dri += 3;
     if (!ps.has('line_breaker') && !ps.has('box_to_box')) {
       phy -= 5;
+      pac -= 2;
       aer -= 4;
     }
     if (hasWideMain) {
@@ -526,12 +558,14 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
     dri += 2;
     sho -= 3;
     if (!ps.has('box_to_box') && !ps.has('line_breaker')) {
-      phy -= 6;
+      phy -= 5;
+      pac -= 4;
       aer -= 4;
     }
   }
   if (ps.has('box_to_box')) {
-    phy += 5;
+    phy += 4;
+    pac += 1;
     sho += 2;
     def += 1;
   }
@@ -550,7 +584,7 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
   }
   if (ps.has('attacking_wingback')) {
     cro += 4;
-    phy += 3;
+    pac += 4;
     dri += 2;
     pas += 1;
   }
@@ -558,28 +592,42 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
     pas += 6;
     dri += 4;
     if (!ps.has('stopper_cb')) {
-      phy -= 3;
+      phy -= 2;
     }
   }
   if (ps.has('stopper_cb')) {
     def += 2;
     aer += 4;
-    phy += 3;
+    phy += 4;
+    pac -= 1;
   }
 
   // Hybrid multi-position bonuses
   if (hasStMain && hasWideMain) {
     dri += 2;
-    phy += 2;
+    pac += 2;
   }
   if (hasCamMain && hasWideMain) {
     pas += 2;
     cro += 2;
   }
 
-  // Stamina tie-in to PHY
-  if (player.stamina >= 92) phy += 2;
-  else if (player.stamina <= 76) phy -= 3;
+  // v12.53.0 body: frame from the player's height, a teenager still filling out, a veteran's legs
+  const frame = resolvePlayerAppearance(player).height;
+  if (frame === 'L') {
+    phy += 3;
+    pac -= 2;
+  } else if (frame === 'S') {
+    phy -= 3;
+    pac += 2;
+  }
+  const age = player.age ?? 25;
+  if (age <= 20) {
+    phy -= 3;
+    pac += 1;
+  } else if (age >= 31) {
+    pac -= Math.min(6, age - 30);
+  }
 
   // Subtle deterministic variation per player ID
   const raw: PlayerAttributes = {
@@ -589,6 +637,7 @@ function deriveAttributesFromArchetype(player: Player): PlayerAttributes {
     dri: clampAttr(dri + seededOffset(seed, 19, 2)),
     aer: clampAttr(aer + seededOffset(seed, 23, 2)),
     def: clampAttr(def + seededOffset(seed, 29, 2)),
+    pac: clampAttr(pac + seededOffset(seed, 41, 2)),
     phy: clampAttr(phy + seededOffset(seed, 31, 2)),
   };
 
@@ -765,8 +814,99 @@ const ATTRIBUTE_CACHE = new Map<string, ResolvedPlayerAttributes>();
 /** v12.40.0: 저장된 `attrs`(구버전 세이브 · DB JSON)에 IQ/GK를 보간한 결과 — 같은 객체에는 같은 참조를 돌려준다 */
 const RESOLVED_ATTRS_CACHE = new WeakMap<PlayerAttributes, ResolvedPlayerAttributes>();
 
-function hasResolvedIq(attrs: PlayerAttributes): attrs is ResolvedPlayerAttributes {
+function hasResolvedIq(attrs: PlayerAttributes): attrs is PlayerAttributes & { iq: number } {
   return typeof attrs.iq === 'number' && Number.isFinite(attrs.iq);
+}
+
+function hasResolvedPac(attrs: PlayerAttributes): attrs is PlayerAttributes & { pac: number } {
+  return typeof attrs.pac === 'number' && Number.isFinite(attrs.pac);
+}
+
+function hasResolvedSheet(attrs: PlayerAttributes): attrs is ResolvedPlayerAttributes {
+  return hasResolvedIq(attrs) && hasResolvedPac(attrs);
+}
+
+// ============================================================================
+// v12.53.0 — 속도(PAC) / 피지컬(PHY) 분리: 구버전 시트의 `phy`(스피드+피지컬)를 나누는 규칙
+// ============================================================================
+
+const LEGACY_PACE_LEAN_BY_POSITION: Partial<Record<SubPosition, number>> = {
+  LW: 6,
+  RW: 6,
+  LM: 5,
+  RM: 5,
+  LWB: 5,
+  RWB: 5,
+  LB: 4,
+  RB: 4,
+  CAM: 2,
+  ST: 0,
+  CM: 0,
+  CDM: -4,
+  CB: -6,
+};
+
+const LEGACY_PACE_LEAN_BY_STYLE: Partial<Record<PlaystyleId, number>> = {
+  line_breaker: 5,
+  classic_winger: 3,
+  attacking_wingback: 3,
+  inverted_winger: 1,
+  poacher: 1,
+  playmaker_10: 1,
+  complete_forward: -2,
+  stopper_cb: -3,
+  ball_winner: -2,
+  box_to_box: -1,
+};
+
+/**
+ * v12.53.0: splits a legacy one-number `phy` (speed + physical) into `pac` / `phy`.
+ * Lean (+ = quicker than strong): position, playstyles, frame (height tier) and age (a teenager is
+ * quick but light; past 30 pace fades a little while strength holds). The stronger side keeps the old
+ * number (+a quarter of the lean), the other side gives up the lean — the old rating read the dominant trait.
+ */
+export function splitLegacyPacePhysical(
+  player: Pick<Player, 'id' | 'position' | 'mainPositions' | 'playstyles' | 'age' | 'nationalityCode'> &
+    Partial<Pick<Player, 'isLegend'>>,
+  legacyPhy: number,
+): { pac: number; phy: number } {
+  const cap = player.isLegend ? 99 : 97;
+  const clampTier = (v: number) => Math.max(40, Math.min(cap, Math.round(v)));
+  if (player.position === 'GK') {
+    return { pac: clampTier(legacyPhy - 22), phy: clampTier(legacyPhy) };
+  }
+  let lean = LEGACY_PACE_LEAN_BY_POSITION[getPrimarySubPosition(player)] ?? 0;
+  for (const ps of player.playstyles ?? []) lean += LEGACY_PACE_LEAN_BY_STYLE[ps] ?? 0;
+  const frame = resolvePlayerAppearance(player as Player).height;
+  lean += frame === 'S' ? 3 : frame === 'L' ? -3 : 0;
+  const age = player.age ?? 25;
+  if (age <= 21) lean += 22 - age;
+  else if (age >= 31) lean -= age - 30;
+  lean = Math.max(-16, Math.min(16, lean));
+  const h = Math.abs(lean) * 0.7;
+  return lean >= 0
+    ? { pac: clampTier(legacyPhy + h * 0.25), phy: clampTier(legacyPhy - h) }
+    : { pac: clampTier(legacyPhy - h), phy: clampTier(legacyPhy + h * 0.25) };
+}
+
+/**
+ * v12.53.0: a saved sheet from before the split (grown / declined since the catalog) takes the catalog's
+ * real-evaluation speed and strength, moved by the growth the sheet's football skills show.
+ */
+export function adoptCanonicalPacePhysical(
+  stored: PlayerAttributes,
+  canonical: PlayerAttributes,
+): PlayerAttributes {
+  if (hasResolvedPac(stored) || !hasResolvedPac(canonical)) return stored;
+  const keys = ['sho', 'pas', 'cro', 'dri', 'aer', 'def'] as const;
+  let growth = 0;
+  for (const k of keys) growth += stored[k] - canonical[k];
+  growth = Math.round(growth / keys.length);
+  return {
+    ...stored,
+    pac: clampAttr(canonical.pac + growth),
+    phy: clampAttr(canonical.phy + growth),
+  };
 }
 
 /**
@@ -780,15 +920,19 @@ export function getPlayerAttributes(player: Player): ResolvedPlayerAttributes {
   const stored = player.attrs;
   if (stored && typeof stored.sho === 'number') {
     const needsGk = player.position === 'GK' && !stored.gk;
-    if (!needsGk && hasResolvedIq(stored)) return stored;
+    if (!needsGk && hasResolvedSheet(stored)) return stored;
     const hit = RESOLVED_ATTRS_CACHE.get(stored);
     if (hit) return hit;
     const withGk: PlayerAttributes = needsGk
       ? { ...stored, gk: deriveAttributesFromArchetype(player).gk }
       : stored;
-    const resolved: ResolvedPlayerAttributes = hasResolvedIq(withGk)
-      ? { ...withGk }
-      : { ...withGk, iq: clampIqForOvrCoherence(player, withGk, derivePlayerIq(player, withGk)) };
+    // v12.53.0: a legacy sheet (speed + physical in one `phy`) is split deterministically
+    const withPac: PlayerAttributes & { pac: number } = hasResolvedPac(withGk)
+      ? withGk
+      : { ...withGk, ...splitLegacyPacePhysical(player, withGk.phy) };
+    const resolved: ResolvedPlayerAttributes = hasResolvedIq(withPac)
+      ? { ...withPac }
+      : { ...withPac, iq: clampIqForOvrCoherence(player, withPac, derivePlayerIq(player, withPac)) };
     RESOLVED_ATTRS_CACHE.set(stored, resolved);
     return resolved;
   }
@@ -797,9 +941,13 @@ export function getPlayerAttributes(player: Player): ResolvedPlayerAttributes {
   const cached = ATTRIBUTE_CACHE.get(cacheKey);
   if (cached) return cached;
 
-  const curated =
+  const curatedRaw =
     CURATED_ATTRIBUTE_OVERRIDES[player.id] ??
     (player.isLegend ? CURATED_CLASSIC_BY_NAME[player.name] : undefined);
+  const curated =
+    curatedRaw && !hasResolvedPac(curatedRaw)
+      ? { ...curatedRaw, ...splitLegacyPacePhysical(player, curatedRaw.phy) }
+      : curatedRaw;
   const normalized = curated
     ? normalizeToTargetOvr(
         player,
@@ -807,9 +955,12 @@ export function getPlayerAttributes(player: Player): ResolvedPlayerAttributes {
         1.5,
       )
     : deriveAttributesFromArchetype(player);
-  const computed: ResolvedPlayerAttributes = hasResolvedIq(normalized)
+  const withPac: PlayerAttributes & { pac: number } = hasResolvedPac(normalized)
     ? normalized
-    : { ...normalized, iq: derivePlayerIq(player, normalized) };
+    : { ...normalized, pac: resolveAttrPac(normalized) };
+  const computed: ResolvedPlayerAttributes = hasResolvedIq(withPac)
+    ? withPac
+    : { ...withPac, iq: derivePlayerIq(player, withPac) };
 
   ATTRIBUTE_CACHE.set(cacheKey, computed);
   return computed;
@@ -845,6 +996,7 @@ export function getEffectivePlayerAttributes(
     dri: clampAttr(base.dri + delta),
     aer: clampAttr(base.aer + delta),
     def: clampAttr(base.def + delta),
+    pac: clampAttr(base.pac + delta),
     phy: clampAttr(base.phy + delta),
     // 판단·침착은 컨디션 변동을 절반 남짓만 받는다
     iq: clampAttr(base.iq + delta * 0.6),
@@ -859,7 +1011,7 @@ export interface PlayerArchetypeProfile {
   topStats: { key: string; label: string; value: number }[];
 }
 
-/** v12.40.0: 필드 8대 능력치 (4×2 대칭 · 정8각 레이더) */
+/** v12.40.0: 필드 능력치 (v12.53.0: 속도 PAC / 피지컬 PHY 분리 → 9대 · 3×3 · 정9각 레이더) */
 export const FIELD_ATTR_META: {
   key: FieldAttrKey;
   shortLabel: string;
@@ -871,7 +1023,8 @@ export const FIELD_ATTR_META: {
   { key: 'dri', shortLabel: 'DRI', fullLabel: '드리블/돌파' },
   { key: 'aer', shortLabel: 'AER', fullLabel: '헤더/공중볼' },
   { key: 'def', shortLabel: 'DEF', fullLabel: '수비/태클' },
-  { key: 'phy', shortLabel: 'PHY', fullLabel: '스피드/피지컬' },
+  { key: 'pac', shortLabel: 'PAC', fullLabel: '속도' },
+  { key: 'phy', shortLabel: 'PHY', fullLabel: '피지컬' },
   { key: 'iq', shortLabel: 'IQ', fullLabel: '판단/침착' },
 ];
 
@@ -895,6 +1048,7 @@ export function readFieldAttr(attrs: PlayerAttributes, key: FieldAttrKey): numbe
     if (typeof attrs.iq === 'number') return attrs.iq;
     return Math.round((attrs.pas + attrs.def + attrs.dri) / 3);
   }
+  if (key === 'pac') return resolveAttrPac(attrs);
   return attrs[key];
 }
 
@@ -962,7 +1116,7 @@ export function getPlayerArchetypeProfile(
       tag: '침투형 라인브레이커',
       badgeClass: 'border-orange-400/40 bg-orange-500/15 text-orange-200',
       description:
-        '폭발적인 가속도(PHY)와 드리블(DRI)·마무리(SHO)로 수비 뒷공간을 허무는 침투형 공격수',
+        '폭발적인 속도(PAC)와 드리블(DRI)·마무리(SHO)로 수비 뒷공간을 허무는 침투형 공격수',
       topStats: sortedField.slice(0, 2),
     };
   }
@@ -982,7 +1136,7 @@ export function getPlayerArchetypeProfile(
         tag: '폭발적 크랙 드리블러',
         badgeClass: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
         description:
-          '최상위 1대1 드리블(DRI)과 스피드(PHY)로 측면 수비를 허물어 원맨 돌파·컷백·PK를 만드는 크랙',
+          '최상위 1대1 드리블(DRI)과 스피드(PAC)로 측면 수비를 허물어 원맨 돌파·컷백·PK를 만드는 크랙',
         topStats: sortedField.slice(0, 2),
       };
     }
@@ -1028,7 +1182,7 @@ export function getPlayerArchetypeProfile(
       tag: '박스 투 박스 엔진',
       badgeClass: 'border-amber-400/40 bg-amber-500/15 text-amber-200',
       description:
-        '왕성한 기동력(PHY)과 공수 밸런스(PAS·DEF·SHO)로 전방 압박과 2선 침투를 겸하는 전천후 미드필더',
+        '왕성한 기동력(PAC·PHY)과 공수 밸런스(PAS·DEF·SHO)로 전방 압박과 2선 침투를 겸하는 전천후 미드필더',
       topStats: sortedField.slice(0, 2),
     };
   }
@@ -1039,7 +1193,7 @@ export function getPlayerArchetypeProfile(
         tag: '오버래핑 크로스 윙백',
         badgeClass: 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200',
         description:
-          '빠른 오버래핑(PHY)과 날카로운 얼리 크로스·컷백(CRO)으로 측면 공격을 지원하는 공격형 풀백',
+          '빠른 오버래핑(PAC)과 날카로운 얼리 크로스·컷백(CRO)으로 측면 공격을 지원하는 공격형 풀백',
         topStats: sortedField.slice(0, 2),
       };
     }

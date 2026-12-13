@@ -167,6 +167,19 @@ export function resolveAgingIqDelta(newAge: number, ovrDelta: number): number {
 }
 
 /**
+ * v12.53.0: the season's body delta (`phyDelta`) splits into speed (PAC) and physical (PHY).
+ * Growth: a teenager fills out physically a step faster. Decline: pace goes first, strength holds into the
+ * early thirties and fades more slowly after.
+ */
+export function splitAgingBodyDelta(newAge: number, bodyDelta: number): { pacDelta: number; phyDelta: number } {
+  if (bodyDelta >= 0) {
+    return { pacDelta: bodyDelta, phyDelta: bodyDelta + (newAge <= 21 && bodyDelta > 0 ? 1 : 0) };
+  }
+  const holdFactor = newAge <= 31 ? 0.4 : newAge <= 34 ? 0.6 : 0.8;
+  return { pacDelta: bodyDelta, phyDelta: Math.trunc(bodyDelta * holdFactor) };
+}
+
+/**
  * Pure helper that applies OVR, stamina, and physical/sub-attribute deltas to a cloned Player instance.
  */
 export function applyOffseasonDeltaToPlayer(params: {
@@ -196,6 +209,7 @@ export function applyOffseasonDeltaToPlayer(params: {
   const baseAttrs = getPlayerAttributes(player);
   const scaleAttr = (val: number, weight: number) =>
     clamp(Math.round(val + actualOvrDelta * weight), 40, 99);
+  const body = splitAgingBodyDelta(newAge, phyDelta);
 
   const nextAttrs: PlayerAttributes = {
     sho: scaleAttr(baseAttrs.sho, player.position === 'FW' ? 1.15 : player.position === 'MF' ? 0.9 : 0.6),
@@ -204,7 +218,8 @@ export function applyOffseasonDeltaToPlayer(params: {
     dri: scaleAttr(baseAttrs.dri, player.position === 'FW' || player.position === 'MF' ? 1.05 : 0.7),
     aer: scaleAttr(baseAttrs.aer, player.position === 'DF' || player.position === 'FW' ? 0.9 : 0.6),
     def: scaleAttr(baseAttrs.def, player.position === 'DF' ? 1.15 : player.position === 'MF' ? 0.9 : 0.5),
-    phy: clamp(Math.round(baseAttrs.phy + phyDelta), 40, 99),
+    pac: clamp(Math.round(baseAttrs.pac + body.pacDelta), 40, 99),
+    phy: clamp(Math.round(baseAttrs.phy + body.phyDelta), 40, 99),
     iq: clamp(baseAttrs.iq + resolveAgingIqDelta(newAge, actualOvrDelta), 40, awkBonus > 0 || player.isLegend ? 99 : 97),
     ...(baseAttrs.gk
       ? {
@@ -581,7 +596,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
       ovrDelta = defendProfile ? (rng() < 0.35 ? -1 : 0) : rng() < 0.7 ? -1 : 0;
       staminaDelta = defendProfile ? -2 : -3;
       phyDelta = defendProfile ? -1 : -2;
-      reason = ovrDelta < 0 ? '30대 진입 · 체력/스피드 소폭 하락' : '기량 유지 (체력 소폭 감소)';
+      reason = ovrDelta < 0 ? '30대 진입 · 체력/속도 소폭 하락' : '기량 유지 (체력 소폭 감소)';
     } else {
       // poor or benched
       ovrDelta = -(1 + (rng() < 0.5 ? 1 : 0));

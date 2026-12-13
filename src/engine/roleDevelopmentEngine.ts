@@ -87,22 +87,23 @@ export const ROLE_FAMILIARITY_GAIN_SUB = 5;
 export const ROLE_AWAKENING_HIGH_FORM_MULT = 1.08;
 
 /**
+ * v12.53.0: 속도형 역할(오버래핑 윙백 · 터치라인 윙어 · 라인 브레이커 · 커버 스토퍼)은 PAC, 힘·경합형 역할은 PHY가 자란다.
  * v12.40.0: 판단 중심 역할(레지스타 · 프리롤 10번 · 인버티드 풀백 · 빌드업 CB · 커버 스토퍼)은
  * 실전에서 IQ(판단·침착)도 함께 성숙한다. IQ는 `ROLE_IQ_PICK_HANDICAP`만큼 늦게 선택돼 기술 능력치 성장을 밀어내지 않는다.
  */
 export const ROLE_KEY_GROWTH_STATS: Record<PlayerRoleId, readonly RoleGrowableStatKey[]> = {
   regista: ['pas', 'dri', 'iq'],
   ball_winner_anchor: ['def', 'phy'],
-  mezzala: ['pas', 'dri', 'phy'],
+  mezzala: ['pas', 'dri', 'pac'],
   free_roam_10: ['pas', 'dri', 'iq'],
-  overlapping_wb: ['cro', 'phy'],
+  overlapping_wb: ['cro', 'pac'],
   inverted_fb: ['pas', 'def', 'iq'],
   ball_playing_cb: ['pas', 'def', 'iq'],
-  covering_stopper: ['def', 'aer', 'phy', 'iq'],
-  touchline_winger: ['cro', 'dri', 'phy'],
+  covering_stopper: ['def', 'aer', 'pac', 'iq'],
+  touchline_winger: ['cro', 'dri', 'pac'],
   inside_forward: ['sho', 'dri'],
   target_man: ['aer', 'phy', 'sho'],
-  line_breaker_st: ['phy', 'sho'],
+  line_breaker_st: ['pac', 'sho'],
   // v12.41.0: GK 역할은 진짜 `attrs.gk` 능력치(+IQ)로 성장
   sweeper_keeper: ['gk_kic', 'gk_pos', 'iq'],
   line_shot_stopper: ['gk_ref', 'gk_div', 'gk_han'],
@@ -127,6 +128,7 @@ const STAT_SHORT_LABELS: Record<RoleGrowableStatKey, string> = {
   dri: 'DRI',
   aer: 'AER',
   def: 'DEF',
+  pac: 'PAC',
   phy: 'PHY',
   iq: 'IQ',
   gk_div: 'DIV',
@@ -978,6 +980,7 @@ export function computePostMatchRoleGrowth(
                 chosenKey === 'def' ||
                 chosenKey === 'aer' ||
                 chosenKey === 'phy' ||
+                chosenKey === 'pac' ||
                 isGoalkeeperGrowableKey(chosenKey)
                   ? clamp(cloned.def + 1, 30, 97)
                   : cloned.def,

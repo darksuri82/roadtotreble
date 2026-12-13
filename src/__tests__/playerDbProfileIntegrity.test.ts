@@ -19,6 +19,7 @@ const ACTIVE_LIST = activePlayersRaw as Player[];
 const UCL_TEAMS = uclTeamsRaw as Array<{ club: { id: string; name: string }; country: string; roster: Player[] }>;
 const UCL_LIST = UCL_TEAMS.flatMap((t) => t.roster);
 const ALL_PLAYERS = [...ACTIVE_LIST, ...UCL_LIST];
+const INAKI_ID = 'act-0282';
 
 const FORBIDDEN_BY_POS: Record<Position, Set<PlaystyleId>> = {
   GK: new Set([
@@ -137,6 +138,10 @@ describe('v12.23.0 Full Player DB Profile Integrity (2026-12 Audit)', () => {
       expect(attrs.sho).toBeLessThanOrEqual(99);
       expect(attrs.phy).toBeGreaterThanOrEqual(40);
       expect(attrs.phy).toBeLessThanOrEqual(99);
+      // v12.53.0: speed is its own stat (EA FC pace scale), separate from strength/duels
+      expect(attrs.pac).toBeDefined();
+      expect(attrs.pac!).toBeGreaterThanOrEqual(40);
+      expect(attrs.pac!).toBeLessThanOrEqual(97);
 
       const weightedOvr = computePositionWeightedAttributeOvr(p, attrs);
       expect(Math.abs(weightedOvr - p.ovr)).toBeLessThanOrEqual(2);
@@ -145,10 +150,12 @@ describe('v12.23.0 Full Player DB Profile Integrity (2026-12 Audit)', () => {
         expect(attrs.gk).toBeDefined();
         expect(Math.abs(attrs.def - p.ovr)).toBeLessThanOrEqual(5);
       } else {
-        const vals = [attrs.sho, attrs.pas, attrs.cro, attrs.dri, attrs.aer, attrs.def, attrs.phy];
+        const vals = [attrs.sho, attrs.pas, attrs.cro, attrs.dri, attrs.aer, attrs.def, attrs.pac!, attrs.phy];
         expect(Math.max(...vals) - Math.min(...vals)).toBeGreaterThanOrEqual(10);
         if (p.ovr <= 85) {
-          expect(Math.max(...vals)).toBeLessThanOrEqual(p.ovr + 16);
+          // football skills stay near OVR; raw pace/strength may legitimately exceed it (fast or strong role players)
+          const skills = [attrs.sho, attrs.pas, attrs.cro, attrs.dri, attrs.aer, attrs.def];
+          expect(Math.max(...skills)).toBeLessThanOrEqual(p.ovr + 16);
         }
       }
       // v12.40.0: the stored seven skills are returned untouched; IQ is resolved on top (40..99)
@@ -186,17 +193,45 @@ describe('v12.23.0 Full Player DB Profile Integrity (2026-12 Audit)', () => {
         }
         if (ps === 'attacking_wingback') {
           expect(attrs.cro).toBeGreaterThanOrEqual(p.ovr - 3);
-          expect(attrs.phy).toBeGreaterThanOrEqual(p.ovr - 3);
+          expect(attrs.pac!).toBeGreaterThanOrEqual(50);
         }
         if (ps === 'poacher') expect(attrs.sho).toBeGreaterThanOrEqual(p.ovr);
         if (ps === 'ball_winner') expect(attrs.def).toBeGreaterThanOrEqual(p.ovr - 2);
       }
 
       if ((p.age ?? 25) >= 32 && p.position !== 'GK') {
-        expect(attrs.phy).toBeLessThan(88);
+        expect(attrs.phy).toBeLessThan(90);
         expect(p.stamina).toBeLessThan(88);
       }
     }
+  });
+
+  it('4b) PAC/PHY split follows real evaluations: fast-light, strong-slow, both, and fast veterans exist', () => {
+    const byId = new Map(ALL_PLAYERS.map((p) => [p.id, p]));
+    const sheet = (id: string) => {
+      const p = byId.get(id);
+      expect(p).toBeDefined();
+      return p!.attrs!;
+    };
+    // Mbappé: elite pace, average strength
+    expect(sheet('act-001').pac!).toBeGreaterThanOrEqual(94);
+    expect(sheet('act-001').phy).toBeLessThanOrEqual(82);
+    // Kane: strong target, slow
+    expect(sheet('act-002').phy).toBeGreaterThanOrEqual(82);
+    expect(sheet('act-002').pac!).toBeLessThanOrEqual(68);
+    // Haaland: both
+    expect(sheet('act-006').pac!).toBeGreaterThanOrEqual(85);
+    expect(sheet('act-006').phy).toBeGreaterThanOrEqual(88);
+    // Yamal: quick but slight
+    expect(sheet('act-004').pac!).toBeGreaterThanOrEqual(84);
+    expect(sheet('act-004').phy).toBeLessThanOrEqual(66);
+    // Bernardo Silva: neither fast nor strong, still elite on the ball
+    expect(sheet('act-043').pac!).toBeLessThanOrEqual(60);
+    expect(sheet('act-043').phy).toBeLessThanOrEqual(65);
+    // Van Dijk (35) and Rüdiger (33) still strong; Iñaki Williams (32) still very fast
+    expect(sheet('act-025').phy).toBeGreaterThanOrEqual(84);
+    expect(sheet('act-036').phy).toBeGreaterThanOrEqual(84);
+    expect(sheet(INAKI_ID).pac!).toBeGreaterThanOrEqual(88);
   });
 
   it('5) zero duplicate IDs/names, valid position alignment, and global roster integrity passes on drafted state', () => {

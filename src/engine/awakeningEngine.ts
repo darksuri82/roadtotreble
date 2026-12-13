@@ -625,6 +625,7 @@ export function applyAwakeningToPlayer(
       dri: baseAttrs.dri,
       aer: clamp(baseAttrs.aer + Math.round(ovrGain * 0.8), 40, 99),
       def: clamp(baseAttrs.def + ovrGain, 40, 99),
+      pac: clamp(baseAttrs.pac + Math.round(ovrGain * 0.3), 40, 99),
       phy: clamp(baseAttrs.phy + Math.round(ovrGain * 0.7), 40, 99),
       iq: iqAfter,
       gk: nextGk,
@@ -640,6 +641,7 @@ export function applyAwakeningToPlayer(
       'dri',
       'aer',
       'def',
+      'pac',
       'phy',
     ];
     const nextField: PlayerAttributes = { ...baseAttrs };

@@ -86,9 +86,10 @@ describe('v4.0 Sub-Attributes, Staged Attack Chain & Tactical 2D Movement', () =
     expect(olise.cro).toBeGreaterThan(olise.sho);
     expect(olise.pas).toBeGreaterThan(olise.sho);
     expect(olise.sho).toBeGreaterThanOrEqual(85);
-    // Crack dribbler excels in DRI & PHY
+    // Crack dribbler excels in DRI & pace (v12.53: speed is PAC; PHY is strength only)
     expect(doku.dri).toBeGreaterThanOrEqual(93);
-    expect(doku.phy).toBeGreaterThanOrEqual(90);
+    expect(doku.pac).toBeGreaterThanOrEqual(90);
+    expect(doku.pac).toBeGreaterThan(doku.phy);
     // Target 9 excels in SHO & AER over PAS
     expect(haaland.sho).toBeGreaterThanOrEqual(95);
     expect(haaland.aer).toBeGreaterThanOrEqual(92);

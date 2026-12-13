@@ -573,10 +573,10 @@ describe('2. Age-Open Role Growth, High-Pressure Risk/Return & Static DB Immutab
     const afterStarSt = currentStarters[9]!;
     const afterVetCb = currentStarters[2]!;
 
-    // Late bloomer overlapping_wb grew CRO/PHY
+    // Late bloomer overlapping_wb grew CRO/PAC (v12.53: the overlap runs on pace, PHY is strength)
     expect(
-      afterLateWb.attrs!.cro + afterLateWb.attrs!.phy,
-    ).toBeGreaterThan(squad[1].attrs!.cro + squad[1].attrs!.phy);
+      afterLateWb.attrs!.cro + (afterLateWb.attrs!.pac ?? afterLateWb.attrs!.phy),
+    ).toBeGreaterThan(squad[1].attrs!.cro + (squad[1].attrs!.pac ?? squad[1].attrs!.phy));
     // Prime entry regista grew PAS/DRI
     expect(
       afterPrimeReg.attrs!.pas + afterPrimeReg.attrs!.dri,

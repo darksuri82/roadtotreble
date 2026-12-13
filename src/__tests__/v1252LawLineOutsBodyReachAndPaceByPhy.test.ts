@@ -122,11 +122,12 @@ interface FlowAgg {
 
 let flowCache: FlowAgg | null = null;
 
-/** Four live halves: every out-of-play restart and every change of the man on the ball is read. */
+/** Six live halves: every out-of-play restart and every change of the man on the ball is read. */
 function runFlowHalves(): FlowAgg {
   if (flowCache) return flowCache;
   const agg: FlowAgg = { restarts: 0, insideBeforeOut: [], outfieldTakes: [], keeperTakes: [] };
-  for (const seed of ['v1252-flow-a', 'v1252-flow-b', 'v1252-flow-c', 'v1252-flow-d']) {
+  // v12.53: six halves (about 1.3 line restarts a half), so the sample never hangs on one seed
+  for (const seed of ['v1252-flow-a', 'v1252-flow-b', 'v1252-flow-c', 'v1252-flow-d', 'v1252-flow-e', 'v1252-flow-f']) {
     const sim = makeSim(seed);
     let prevOwner: string | null = null;
     let prevRestart = false;
@@ -280,15 +281,16 @@ describe('v12.52.0 pace by PHY', () => {
     expect(PASS_PACE_SCALE.shot).toBe(1);
   });
 
-  it('8. PHY 70 vs 90: top speed ~10.7 vs ~12.4 m/s, a quicker first step, and the gap stays in a flat-out chase', () => {
+  it('8. pace 70 vs 90: top speed ~10.7 vs ~12.5 m/s, a quicker first step, and the gap stays in a flat-out chase', () => {
+    // v12.53.0: speed moved from PHY to its own PAC stat (same curve shape, PAC scale)
     const home = HOME.slice();
-    home[9] = withAttrs(HOME[9], { phy: 70, dri: 80 });
-    home[10] = withAttrs(HOME[10], { phy: 90, dri: 80 });
+    home[9] = withAttrs(HOME[9], { pac: 70, phy: 80, dri: 80 });
+    home[10] = withAttrs(HOME[10], { pac: 90, phy: 80, dri: 80 });
     const sim = makeSim('v1252-race', home);
     const slow = sim.homeAgents[9];
     const quick = sim.homeAgents[10];
-    expect(slow.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(10.68, 1);
-    expect(quick.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(12.38, 1);
+    expect(slow.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(10.74, 1);
+    expect(quick.profile.baseMaxSpeed * 1.1 * 105).toBeCloseTo(12.53, 1);
     expect(quick.profile.baseMaxAccel - slow.profile.baseMaxAccel).toBeGreaterThan(1.2 / 105);
     for (const boost of [1, 1.25]) {
       for (const ag of [slow, quick]) {
@@ -394,27 +396,29 @@ describe('v12.52.0 attributes on the pitch', () => {
 // ============================================================================
 
 describe('v12.52.0 release', () => {
-  it('12. ships as v12.52.0 with the update tab, inside the 5-tab window, the guide in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.52.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.52.0');
+  it('12. v12.52.0 stays in the notes and the 5-tab update window under v12.53.0, the guide in step and without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
+    expect(PATCH_NOTES[0].version).toBe('v12.53.0');
     expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.52.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[2].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.48.0 ~ v12.52.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.49.0 ~ v12.53.0');
     expect(whatsNewSrc).toContain('version="v12.52.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12520')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12530')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12520'", "'v12510'", "'v12500'", "'v12490'", "'v12480'"]);
+    expect(tabIds).toEqual(["'v12530'", "'v12520'", "'v12510'", "'v12500'", "'v12490'"]);
     // the v12.47.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.47.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[0].codename, PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
+    const text = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
-    // the guide tells about the whole-ball line-out and the pace by PHY
+    // the guide tells about the whole-ball line-out; since v12.53.0 the top speed reads PAC, not PHY
     expect(systemGuideSrc).toContain('공 전체가 라인을 완전히 넘어야');
-    expect(systemGuideSrc).toContain('피지컬(PHY)이 높을수록');
+    expect(systemGuideSrc).toContain('속도(PAC)가 높을수록');
   });
 });

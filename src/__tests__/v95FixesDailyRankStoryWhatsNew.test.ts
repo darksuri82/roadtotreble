@@ -54,14 +54,17 @@ describe('v9.5.0 Realistic Sub-Attributes, FFP -12%, Historical Boss OVR, KST Da
     expect(vvdAttrs.phy - busqAttrs.phy).toBeGreaterThanOrEqual(15);
     expect(busqAttrs.pas - vvdAttrs.pas).toBeGreaterThanOrEqual(8);
     expect(busqAttrs.phy).toBeLessThanOrEqual(78);
-    expect(vvdAttrs.phy).toBeGreaterThanOrEqual(93);
+    // v12.53: PHY is strength / duels only (speed moved to PAC), so the powerhouses sit ~88-93
+    expect(vvdAttrs.phy).toBeGreaterThanOrEqual(88);
+    expect(vvdAttrs.pac - busqAttrs.pac).toBeGreaterThanOrEqual(20);
 
     // Pirlo & Xavi vs Drogba & Vieira
     expect(pirloAttrs.phy).toBeLessThanOrEqual(75);
     expect(xaviAttrs.phy).toBeLessThanOrEqual(77);
     expect(pirloAttrs.pas).toBeGreaterThanOrEqual(97);
-    expect(drogbaAttrs.phy).toBeGreaterThanOrEqual(95);
-    expect(vieiraAttrs.phy).toBeGreaterThanOrEqual(95);
+    expect(drogbaAttrs.phy).toBeGreaterThanOrEqual(90);
+    expect(vieiraAttrs.phy).toBeGreaterThanOrEqual(90);
+    expect(drogbaAttrs.phy - pirloAttrs.phy).toBeGreaterThanOrEqual(20);
 
     // Era Best XI 10s Busquets vs 10s Van Dijk also differentiated via CURATED_CLASSIC_BY_NAME fallback
     const era10 = ERA_BEST_XI_DREAM_TEAMS.find((t) => t.id.includes('10s'))!;
@@ -74,9 +77,12 @@ describe('v9.5.0 Realistic Sub-Attributes, FFP -12%, Historical Boss OVR, KST Da
     // Active Pedri vs Declan Rice
     const pedri = ACTIVE_PLAYERS.find((p) => p.name === '페드리')!;
     const rice = ACTIVE_PLAYERS.find((p) => p.name === '데클런 라이스')!;
-    expect(
-      getPlayerAttributes(rice).phy - getPlayerAttributes(pedri).phy,
-    ).toBeGreaterThanOrEqual(12);
+    // v12.53: on strength alone the gap is smaller (Pedri's balance counts); Rice also wins the air and the tackle
+    const riceAttrs = getPlayerAttributes(rice);
+    const pedriAttrs = getPlayerAttributes(pedri);
+    expect(riceAttrs.phy - pedriAttrs.phy).toBeGreaterThanOrEqual(5);
+    expect(riceAttrs.aer - pedriAttrs.aer).toBeGreaterThanOrEqual(20);
+    expect(riceAttrs.def - pedriAttrs.def).toBeGreaterThanOrEqual(10);
   });
 
   it('5) relaxes FFP Tier 2 final score penalty from 20% to 12%', () => {

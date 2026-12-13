@@ -862,13 +862,13 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.52.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.52.0');
+  it('18. v12.34.0 stays in the notes (v12.53.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.53.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.52.0', 'v12.51.0', 'v12.50.0', 'v12.49.0', 'v12.48.0']) {
+    for (const v of ['v12.53.0', 'v12.52.0', 'v12.51.0', 'v12.50.0', 'v12.49.0']) {
       expect(whatsNewSrc).toContain(v);
     }
     // v12.52.0: the v12.47.0 tab rolled off; v12.51.0: the v12.46.0 tab rolled off

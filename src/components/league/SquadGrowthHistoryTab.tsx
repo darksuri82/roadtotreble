@@ -34,6 +34,7 @@ const STAT_CHIP_CLASSES: Record<string, string> = {
   DRI: 'border-amber-400/30 bg-amber-500/10 text-amber-200',
   AER: 'border-violet-400/30 bg-violet-500/10 text-violet-200',
   DEF: 'border-emerald-400/30 bg-emerald-500/10 text-emerald-200',
+  PAC: 'border-yellow-400/30 bg-yellow-500/10 text-yellow-200',
   PHY: 'border-orange-400/30 bg-orange-500/10 text-orange-200',
   IQ: 'border-teal-400/30 bg-teal-500/10 text-teal-200',
 };

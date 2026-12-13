@@ -14,6 +14,12 @@ interface PlayerSubAttributesCardProps {
   effectiveOvr?: number;
 }
 
+const ATTR_TOOLTIPS: Record<string, string> = {
+  IQ: 'IQ(판단·침착): 선택지 판단과 판단 속도, 압박 속 침착성 (시야·패스 범위는 PAS)',
+  PAC: 'PAC(속도): 가속·최고 속도 — 침투·추격·역습',
+  PHY: 'PHY(피지컬): 힘·몸싸움·밸런스·점프 — 어깨 경합·볼 지키기·공중 경합',
+};
+
 function statTextColor(val: number): string {
   if (val >= 92) return 'text-cyan-300';
   if (val >= 85) return 'text-emerald-300';
@@ -36,7 +42,7 @@ export function PlayerSubAttributesCard({
   const archetype = getPlayerArchetypeProfile(player);
   const isGk = player.position === 'GK' && Boolean(attrs.gk);
 
-  // v12.40.0: 필드 8대(정8각 레이더 · 4×2 대칭) / GK 6대(정6각 레이더 · 3×2 대칭), 8·6번째 = IQ(판단/침착)
+  // v12.53.0: 필드 9대(속도 PAC / 피지컬 PHY 분리 · 정9각 레이더 · 3×3) / GK 6대(정6각 레이더 · 3×2), 마지막 = IQ(판단/침착)
   const items: { key: string; label: string; value: number }[] = isGk
     ? GK_ATTR_META.map((m) => ({
         key: m.shortLabel,
@@ -182,7 +188,9 @@ export function PlayerSubAttributesCard({
           </svg>
         </div>
 
-        <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 tabular-nums">
+        <div
+          className={`grid gap-x-3 gap-y-1.5 tabular-nums ${isGk ? 'grid-cols-2' : 'grid-cols-3'}`}
+        >
           {items.map((it) => {
             const pct = Math.max(8, Math.min(100, ((it.value - 35) / 64) * 100));
             const isIq = it.key === 'IQ';
@@ -190,7 +198,7 @@ export function PlayerSubAttributesCard({
               <div
                 key={it.key}
                 className="min-w-0 space-y-0.5"
-                title={isIq ? 'IQ(판단·침착): 동료·빈 공간 인지와 선택지 판단, 압박 속 침착성' : undefined}
+                title={ATTR_TOOLTIPS[it.key]}
               >
                 <div className="flex items-center justify-between gap-1 text-[11px]">
                   <span className="flex min-w-0 items-center gap-1 text-slate-300">

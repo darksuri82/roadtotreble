@@ -265,6 +265,8 @@ export interface ManMarkSuitabilityResult {
   tier: 'optimal' | 'good' | 'fair' | 'poor';
   tierLabel: '최적' | '추천' | '보통' | '비추천';
   defStat: number;
+  /** v12.53.0: speed (PAC) — staying with a runner */
+  pacStat: number;
   phyStat: number;
   staminaStat: number;
   duelEdge: number; // -1..+1 relative to target (or 0..+1 baseline if no target)
@@ -294,7 +296,7 @@ const MAN_MARK_ROLE_WEIGHT: Record<SubPosition, number> = {
 
 /**
  * Evaluates how well a defender/midfielder is suited to execute a 1v1 man-mark assignment,
- * explicitly factoring in defensive skill (DEF), physicality (PHY), stamina (STA),
+ * explicitly factoring in defensive skill (DEF), speed (PAC) and physicality (PHY), stamina (STA),
  * natural marking position (CDM/CB/FB), and defensive playstyles against an optional target.
  */
 export function evaluateManMarkSuitability(
@@ -303,6 +305,7 @@ export function evaluateManMarkSuitability(
 ): ManMarkSuitabilityResult {
   const mAttrs = getPlayerAttributes(marker);
   const defStat = Math.round(marker.def * 0.55 + mAttrs.def * 0.45);
+  const pacStat = Math.round(mAttrs.pac);
   const phyStat = Math.round(mAttrs.phy);
   const staminaStat = Math.round(marker.stamina ?? 80);
 
@@ -342,7 +345,8 @@ export function evaluateManMarkSuitability(
   // Weighted defensive + physical + stamina core score
   const markerCombatScore =
     defStat * 0.48 +
-    phyStat * 0.32 +
+    pacStat * 0.18 +
+    phyStat * 0.14 +
     staminaStat * 0.20 +
     bestRoleWeight * 0.85 +
     styleBonus * 0.75;
@@ -351,7 +355,8 @@ export function evaluateManMarkSuitability(
   const targetThreatScore = target && targetAttrs
     ? target.att * 0.44 +
       targetAttrs.dri * 0.28 +
-      targetAttrs.phy * 0.14 +
+      targetAttrs.pac * 0.1 +
+      targetAttrs.phy * 0.04 +
       target.ovr * 0.14
     : 82;
 
@@ -360,7 +365,8 @@ export function evaluateManMarkSuitability(
   // Absolute suitability score (0..100) for UI sorting & recommendation badges
   const rawScore =
     (defStat - 55) * 1.15 +
-    (phyStat - 55) * 0.72 +
+    (pacStat - 55) * 0.4 +
+    (phyStat - 55) * 0.32 +
     (staminaStat - 60) * 0.38 +
     bestRoleWeight * 2.1 +
     styleBonus * 1.8 +
@@ -368,7 +374,8 @@ export function evaluateManMarkSuitability(
   const score = Math.round(clamp(rawScore, 15, 99));
 
   if (defStat >= 84) reasons.unshift(`수비 ${defStat}`);
-  if (phyStat >= 82) reasons.push(`피지컬 ${phyStat}`);
+  if (pacStat >= 84) reasons.push(`속도 ${pacStat}`);
+  if (phyStat >= 84 && reasons.length < 3) reasons.push(`피지컬 ${phyStat}`);
   if (staminaStat >= 84 && reasons.length < 3) reasons.push(`체력 ${staminaStat}`);
   if (bestRoleWeight >= 4.5 && reasons.length < 3) reasons.push('전담 포지션');
 
@@ -400,6 +407,7 @@ export function evaluateManMarkSuitability(
     tier,
     tierLabel,
     defStat,
+    pacStat,
     phyStat,
     staminaStat,
     duelEdge: Math.round(duelEdge * 100) / 100,
