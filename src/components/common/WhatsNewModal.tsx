@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.52.0 ~ v12.56.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.53.0 ~ v12.57.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12560' | 'v12550' | 'v12540' | 'v12530' | 'v12520';
+type WhatsNewTabId = 'v12570' | 'v12560' | 'v12550' | 'v12540' | 'v12530';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12570', label: '곡선으로 고르는 선수·제대로 센 패스 성공률·경기 사운드·통통 튀는 도트·오버헤드킥과 무릎 슬라이딩·구장마다 다른 잔디·입체 골대', badge: '12.57.0' },
   { id: 'v12560', label: '실제 반칙에서만 나오는 카드·쓰러졌다 일어나는 선수·실제로 나간 공만 코너킥·과감한 슈팅과 연속 돌파·통통 튀는 옆걸음·실제 추가 시간', badge: '12.56.0' },
   { id: 'v12550', label: '결과를 미리 정하지 않는 경기·좋은 장면에 걸리는 슬로우·몸을 던지는 선수·박스 안 연계·두 손으로 잡는 골키퍼', badge: '12.55.0' },
   { id: 'v12540', label: '박스 안에서만 주는 페널티킥·쫓아가는 수비·선수 판단으로 나오는 연계·새 역할 4종·침착한 골키퍼', badge: '12.54.0' },
   { id: 'v12530', label: '속도와 피지컬 분리·실제 평가로 다시 매긴 속도와 피지컬·판단이 빠를수록 빠른 결정', badge: '12.53.0' },
-  { id: 'v12520', label: '규칙대로의 라인 아웃·몸이 닿아야 하는 선방과 태클·더 빠른 선수와 패스·피지컬로 갈리는 질주', badge: '12.52.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12560');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12570');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12570' && (
+            <UpdateSheet
+              version="v12.57.0"
+              isLatest
+              headline="선 대신 곡선으로 고르는 선수 · 제대로 센 패스 성공률 · 경기 사운드 · 통통 튀는 도트 모션 · 오버헤드킥과 무릎 슬라이딩 · 구장마다 다른 잔디 · 입체 골대"
+              sections={[
+                {
+                  title: '선 대신 곡선으로 고르는 선수',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">정해진 선 없이</strong>: 각도 14° · 드리블 84 · 최대 3명 같은 고정 조건을 걷어내고, 슈팅과 연속 돌파를 능력치 · 판단(IQ) · 성향 · 체력 · 더 좋은 자리의 동료를 함께 보는 확률로 고릅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">제대로 센 패스 성공률</strong>: 95.7%는 집계 오류였고, 공을 직접 보고 세면 오픈 플레이 약 <code className="text-sky-200">77%</code>입니다. 짧은 패스 <code className="text-sky-200">89%</code> · 스루패스 <code className="text-sky-200">54%</code> · 크로스 <code className="text-sky-200">57%</code>처럼 종류마다 어려움이 다릅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기 사운드',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">툭 · 톡 · 쾅</strong>: 터치 · 패스 · 슈팅 · 골대 · 선방 · 골망 · 휘슬 · 골 함성이 들리고, 같은 소리가 연달아 나지 않습니다. 4배속에서는 큰 장면만 들립니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">끄기</strong>: 중계 바의 스피커 버튼으로 끄고 켭니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '통통 튀는 도트 모션',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">살아 있는 몸</strong>: 머리와 척추가 한 박자 늦게 따라오고, 디딤발이 미끄러지지 않습니다(미끄러짐 <code className="text-emerald-200">1.07 → 0.43px</code>).
+                      </p>
+                      <p>
+                        • <strong className="text-yellow-300">오버헤드킥 · 무릎 슬라이딩</strong>: 머리 위로 뜬 공을 뒤로 넘어가며 차는 오버헤드킥과, 골을 넣고 무릎으로 미끄러지는 세리머니가 생겼습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '구장과 카메라',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">구장마다 다른 잔디</strong>: 줄무늬 · 격자 · 다이아몬드 · 넓은 띠 중 홈 구장의 무늬로 깎여 있고, 야간에는 조명탑 네 개의 옅은 그림자가 생깁니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">입체 골대</strong>: 서 있는 금속 기둥과 크로스바, 옆 · 지붕 · 뒷그물이 생겼고 골이 들어가면 뒷그물이 부풉니다. 카메라는 날아가는 패스의 도착 지점을 미리 비춥니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12560' && (
             <UpdateSheet
               version="v12.56.0"
-              isLatest
               headline="실제 반칙에서만 나오는 카드 · 쓰러졌다 일어나는 선수 · 실제로 나간 공만 코너킥 · 과감한 슈팅과 연속 돌파 · 통통 튀는 옆걸음 · 실제 추가 시간"
               sections={[
                 {
@@ -449,56 +510,6 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-          {activeTab === 'v12520' && (
-            <UpdateSheet
-              version="v12.52.0"
-              headline="규칙대로의 라인 아웃 · 몸이 닿아야 하는 선방과 태클 · 조금 더 빠른 선수와 패스 · 피지컬로 갈리는 전력 질주"
-              sections={[
-                {
-                  title: '규칙대로의 라인 아웃',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">공 전체가 넘어야 아웃</strong>: 공 전체가 라인을 완전히 넘어야 아웃입니다. 라인에 걸친 공은 계속 인플레이이고, 한 번 넘어간 공은 휘어 들어와도 아웃입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">보이지 않는 벽 없음</strong>: 선수는 흰 선 바로 안쪽까지 움직이고, 라인을 넘는 공은 마지막으로 닿은 선수 기준으로 스로인 · 골킥 · 코너킥이 됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '몸이 닿아야 하는 선방과 태클',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">골키퍼</strong>: 몸에서 한참 떨어진 공을 막아 내던 장면 대신, 공 쪽으로 몸을 날려 장갑이 닿는 곳에서 막습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">태클 · 몸싸움</strong>: 태클은 다리가 닿는 거리에서만 공을 뺏고, 몸싸움에서 진 선수는 튕겨 나가지 않고 비틀거립니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '더 빠르고 시원한 경기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">속도</strong>: 선수는 약 10%, 패스는 약 12% 빨라졌습니다. 슈팅 속도는 그대로입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">피지컬로 갈리는 질주</strong>: 피지컬(PHY)이 높을수록 확실히 빠릅니다. 전력 질주는 보폭이 크고 상체를 숙여 달리며, 스피드 라인과 잔상이 남습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-
         </div>
 
         {/* Footer */}

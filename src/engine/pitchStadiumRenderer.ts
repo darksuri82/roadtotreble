@@ -8,6 +8,8 @@ import {
   PITCH_WORLD_TURF_H,
   PITCH_WORLD_TURF_W,
   PITCH_WORLD_W,
+  PITCH_GOAL_CROSSBAR_LIFT_PX,
+  resolvePitchBallLiftPx,
   type PitchCameraProjection,
 } from './pitchCameraEngine';
 import type { PitchFinalTheme, PitchSpriteAction } from './pitchSimTypes';
@@ -288,17 +290,91 @@ function drawPixelRectOutline(
 // 2. Prebaked 1280x624 Stadium Base & Multi-Pass Lightmap Generator
 // ============================================================================
 
+/** v12.57 how the home ground's groundstaff cut the grass (one per home club, the same every match there). */
+export type StadiumMowPattern = 'classic' | 'cross' | 'diamond' | 'wide';
+export const STADIUM_MOW_PATTERNS: readonly StadiumMowPattern[] = ['classic', 'cross', 'diamond', 'wide'];
+
+/** The home ground's mow pattern from its club id (a stable string hash; finals always get the cross-cut). */
+export function resolveStadiumMowPattern(homeKey: string, theme: PitchFinalTheme = 'none'): StadiumMowPattern {
+  if (theme !== 'none') return 'cross';
+  let h = 2166136261;
+  for (let i = 0; i < homeKey.length; i += 1) {
+    h ^= homeKey.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return STADIUM_MOW_PATTERNS[h % STADIUM_MOW_PATTERNS.length];
+}
+
+/** The light-to-dark tone (0 light .. 1 dark) of the mown turf at turf-local (u, v) for a pattern. Two cuts
+ * crossing give four tones (with the grain both ways lightest, against it both ways darkest). */
+export function resolveStadiumMowTone(pattern: StadiumMowPattern, u: number, v: number): number {
+  const stripeW = PITCH_WORLD_TURF_W / STADIUM_TURF_STRIPE_COUNT;
+  if (pattern === 'classic') return Math.floor(u / stripeW) % 2;
+  if (pattern === 'wide') {
+    const wide = PITCH_WORLD_TURF_W / 10;
+    const band = Math.floor(u / wide) % 2;
+    // a narrow second pass at each band's edge (the mower's turn) - a half-tone pin line
+    const inBand = u - Math.floor(u / wide) * wide;
+    return inBand < 6 || inBand > wide - 6 ? 0.5 : band;
+  }
+  if (pattern === 'cross') {
+    const a = Math.floor(u / stripeW) % 2;
+    const b = Math.floor(v / (PITCH_WORLD_TURF_H / 8)) % 2;
+    return a === 0 ? (b === 0 ? 0 : 0.42) : b === 0 ? 0.58 : 1;
+  }
+  // diamond: two diagonal cuts at 45 degrees
+  const period = 88;
+  const d1 = Math.floor((u + v) / period) % 2;
+  const d2 = Math.floor((u - v + PITCH_WORLD_TURF_H * 2) / period) % 2;
+  return d1 === d2 ? (d1 === 0 ? 0 : 1) : d1 === 0 ? 0.42 : 0.58;
+}
+
 export interface StadiumBaseBakeParams {
   readonly theme: PitchFinalTheme;
   readonly homeColor?: string;
   readonly awayColor?: string;
   readonly isBigMatch?: boolean;
+  /** v12.57 the home ground's mow pattern (default the classic vertical stripes) */
+  readonly mowPattern?: StadiumMowPattern;
 }
 
 export interface StadiumLightmapPair {
   readonly multiplyCanvas: StadiumCanvasLike | null;
   readonly screenCanvas: StadiumCanvasLike | null;
   readonly profile: StadiumThemeLightingProfile;
+}
+
+/** Bakes a non-classic mow pattern onto the turf: each 2px row as runs of one tone (a pixel staircase on the
+ * diagonals), four tones mixed between the theme's light and dark stripe colours. */
+function bakeStadiumMowPattern(
+  wctx: CanvasRenderingContext2D,
+  pattern: StadiumMowPattern,
+  light: string,
+  dark: string,
+): void {
+  const tones = new Map<number, string>();
+  const toneColor = (t: number): string => {
+    let c = tones.get(t);
+    if (!c) {
+      c = mixHex(light, dark, t);
+      tones.set(t, c);
+    }
+    return c;
+  };
+  const STEP = 2;
+  for (let v = 0; v < PITCH_WORLD_TURF_H; v += STEP) {
+    let runStart = 0;
+    let runTone = resolveStadiumMowTone(pattern, 0, v + 1);
+    for (let u = STEP; u <= PITCH_WORLD_TURF_W; u += STEP) {
+      const t = u < PITCH_WORLD_TURF_W ? resolveStadiumMowTone(pattern, u + 1, v + 1) : -1;
+      if (t !== runTone) {
+        wctx.fillStyle = toneColor(runTone);
+        wctx.fillRect(PITCH_WORLD_PAD_X + runStart, PITCH_WORLD_PAD_Y + v, u - runStart, STEP);
+        runStart = u;
+        runTone = t;
+      }
+    }
+  }
 }
 
 export class PitchStadiumRenderer {
@@ -320,7 +396,8 @@ export class PitchStadiumRenderer {
     const homeColor = params.homeColor ?? '#10b981';
     const awayColor = params.awayColor ?? '#38bdf8';
     const isBigMatch = Boolean(params.isBigMatch);
-    const nextKey = `${params.theme}|${homeColor}|${awayColor}|${isBigMatch}`;
+    const mowPattern = params.mowPattern ?? 'classic';
+    const nextKey = `${params.theme}|${homeColor}|${awayColor}|${isBigMatch}|${mowPattern}`;
 
     if (this.baseCanvas && this.baseKey === nextKey) {
       return this.baseCanvas;
@@ -341,6 +418,7 @@ export class PitchStadiumRenderer {
           homeColor,
           awayColor,
           isBigMatch,
+          mowPattern,
         });
         this.baseKey = nextKey;
       }
@@ -401,6 +479,11 @@ export class PitchStadiumRenderer {
 
   public getLastProfile(): StadiumThemeLightingProfile {
     return this.lastProfile;
+  }
+
+  /** v12.57 whether the last lit profile is a floodlit night (the shadow pass casts four soft shadows then) */
+  public isNightProfile(): boolean {
+    return this.lastProfile.isNightMatch;
   }
 
   public dispose(): void {
@@ -639,9 +722,13 @@ export class PitchStadiumRenderer {
     }
 
     // 4. 16 Mowed Vertical Turf Stripes + 1px Blend Seams + Cross-Mow Sheen
+    // (v12.57: or the home ground's own cut - cross-cut, diamonds or wide bands - baked row by row in 2px runs)
     const stripeW = PITCH_WORLD_TURF_W / STADIUM_TURF_STRIPE_COUNT; // 75
     const seamBlendHex = mixHex(profile.stripeLight, profile.stripeDark, 0.5);
-    for (let i = 0; i < STADIUM_TURF_STRIPE_COUNT; i += 1) {
+    if (params.mowPattern !== 'classic') {
+      bakeStadiumMowPattern(wctx, params.mowPattern, profile.stripeLight, profile.stripeDark);
+    }
+    for (let i = 0; params.mowPattern === 'classic' && i < STADIUM_TURF_STRIPE_COUNT; i += 1) {
       wctx.fillStyle = i % 2 === 0 ? profile.stripeLight : profile.stripeDark;
       wctx.fillRect(
         PITCH_WORLD_PAD_X + i * stripeW,
@@ -1033,7 +1120,17 @@ export interface StadiumShadowPassParams {
   readonly ball: { readonly nx: number; readonly ny: number; readonly bz: number };
   readonly spriteScale: number;
   readonly speedMult: 1 | 2 | 4;
+  /** v12.57 a floodlit night: four soft shadows in an X from the corner towers instead of the one sun shadow */
+  readonly floodlightShadows?: boolean;
 }
+
+/** v12.57 the four corner floodlight towers' shadow directions (screen x/y signs) and their share of darkness */
+export const STADIUM_FLOODLIGHT_SHADOW_DIRS: readonly { sx: number; sy: number; alpha: number; len: number }[] = [
+  { sx: 1, sy: 1, alpha: 0.15, len: 0.9 },
+  { sx: -1, sy: 1, alpha: 0.13, len: 0.9 },
+  { sx: 1, sy: -1, alpha: 0.09, len: 0.62 },
+  { sx: -1, sy: -1, alpha: 0.08, len: 0.62 },
+];
 
 export function drawStadiumWorldShadows(
   ctx: CanvasRenderingContext2D,
@@ -1041,41 +1138,10 @@ export function drawStadiumWorldShadows(
   params: StadiumShadowPassParams,
 ): void {
   const { players, ball, spriteScale, speedMult } = params;
+  const floodlit = Boolean(params.floodlightShadows) && speedMult !== 4;
   ctx.save();
 
-  // 1) Goalpost & crossbar 42° turf shadows (skipped at 4x)
-  if (speedMult !== 4) {
-    const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H * 0.5;
-    const goalTop = midY - STADIUM_GOAL_HALF_H_PX;
-    const goalBot = midY + STADIUM_GOAL_HALF_H_PX;
-    ctx.fillStyle = 'rgba(6, 14, 10, 0.28)';
-
-    // Left goal shadow inside/behind mouth
-    for (const py of [goalTop, goalBot]) {
-      const p0 = proj.worldToScreen(PITCH_WORLD_PAD_X, py);
-      const p1 = proj.worldToScreen(PITCH_WORLD_PAD_X + 13, py + 6);
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y - 2 * proj.pixelScale);
-      ctx.lineTo(p1.x, p1.y - 2 * proj.pixelScale);
-      ctx.lineTo(p1.x, p1.y + 3 * proj.pixelScale);
-      ctx.lineTo(p0.x, p0.y + 3 * proj.pixelScale);
-      ctx.closePath();
-      ctx.fill();
-    }
-
-    // Right goal shadow extending outward to the right along 42° light
-    for (const py of [goalTop, goalBot]) {
-      const p0 = proj.worldToScreen(PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W, py);
-      const p1 = proj.worldToScreen(PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W + 14, py + 6);
-      ctx.beginPath();
-      ctx.moveTo(p0.x, p0.y - 2 * proj.pixelScale);
-      ctx.lineTo(p1.x, p1.y - 2 * proj.pixelScale);
-      ctx.lineTo(p1.x, p1.y + 3 * proj.pixelScale);
-      ctx.lineTo(p0.x, p0.y + 3 * proj.pixelScale);
-      ctx.closePath();
-      ctx.fill();
-    }
-  }
+  // 1) (v12.57 the goal frame casts its own shadow in drawPixelGoalsBackLayer)
 
   // 2) Player Contact AO + 42° Directional Cast Shadows
   for (let i = 0; i < players.length; i += 1) {
@@ -1114,18 +1180,36 @@ export function drawStadiumWorldShadows(
       );
       const bodyRy = Math.max(2.5, Math.round(bodyRx * 0.40));
       const tiltRad = isSlide ? (pl.facingRight ? 0.14 : -0.14) : 0.26;
-      ctx.fillStyle = isAirborne ? 'rgba(8, 18, 14, 0.14)' : 'rgba(8, 18, 14, 0.24)';
-      ctx.beginPath();
-      ctx.ellipse(
-        fx + castOffX,
-        fy + castOffY,
-        bodyRx,
-        bodyRy,
-        tiltRad,
-        0,
-        Math.PI * 2,
-      );
-      ctx.fill();
+      if (floodlit) {
+        // under the floodlights: a soft X of four shadows (the near towers' a little darker and longer)
+        for (const d of STADIUM_FLOODLIGHT_SHADOW_DIRS) {
+          ctx.fillStyle = `rgba(8, 18, 14, ${(isAirborne ? d.alpha * 0.6 : d.alpha).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(
+            fx + Math.round(Math.abs(castOffX) * d.sx * d.len),
+            fy + Math.round(Math.abs(castOffY) * d.sy * d.len),
+            Math.max(4, Math.round(bodyRx * (0.55 + 0.4 * d.len))),
+            bodyRy,
+            isSlide ? tiltRad : 0.26 * d.sx * d.sy,
+            0,
+            Math.PI * 2,
+          );
+          ctx.fill();
+        }
+      } else {
+        ctx.fillStyle = isAirborne ? 'rgba(8, 18, 14, 0.14)' : 'rgba(8, 18, 14, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(
+          fx + castOffX,
+          fy + castOffY,
+          bodyRx,
+          bodyRy,
+          tiltRad,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
     }
   }
 
@@ -1145,7 +1229,8 @@ export function drawStadiumWorldShadows(
     ctx.restore();
     return;
   }
-  const shiftPx = bz * 26 * proj.pixelScale;
+  // v12.57 the shadow slides with the ball's drawn lift (26 / 28 of it, as before)
+  const shiftPx = resolvePitchBallLiftPx(bz) * (26 / 28) * proj.pixelScale;
   const ballShadowX = Math.round(bp.x + shiftPx * STADIUM_SHADOW_CAST_DX);
   const ballShadowY = Math.round(
     bp.y + 2.5 * proj.pixelScale + shiftPx * STADIUM_SHADOW_CAST_DY,
@@ -1344,132 +1429,224 @@ export function computeNetRippleOffset(
   return 7.5 * spring * falloff * Math.min(1, intensity * 1.6);
 }
 
+// v12.57 the TV-view goal: two posts and a crossbar standing up off the goal line (the crossbar at the
+// ball's drawn height for the bar, so a ball over it is drawn over it), side nets, a roof, a sloping back
+// net on rear supports, a soft shadow on the grass, and a back net that bulges where a goal hits it.
+
+interface GoalScreenFrame {
+  /** ground and top of the far post (upper on screen) and the near post */
+  fg: { x: number; y: number };
+  ft: { x: number; y: number };
+  ng: { x: number; y: number };
+  nt: { x: number; y: number };
+  /** the rear top bar ends and the rear ground bar ends */
+  fbt: { x: number; y: number };
+  nbt: { x: number; y: number };
+  fbg: { x: number; y: number };
+  nbg: { x: number; y: number };
+  out: number;
+  post: number;
+  scale: number;
+}
+
+/** How high (screen px) the drawn ball centre sits at rest: half the ball cell (mirrors the sprite helper). */
+export function resolveGoalBallRestLiftPx(pixelScale: number): number {
+  return Math.max(8, Math.round(16 * pixelScale)) * 0.5;
+}
+
+/** The crossbar's height above the goal line in screen px (where a ball at the bar's height is drawn). */
+export function resolveGoalCrossbarScreenLiftPx(pixelScale: number): number {
+  return PITCH_GOAL_CROSSBAR_LIFT_PX * pixelScale + resolveGoalBallRestLiftPx(pixelScale);
+}
+
+/** The rear top bar: half the depth back, a little lower than the crossbar (the net slopes to the ground). */
+export const GOAL_REAR_TOP_DEPTH_FRAC = 0.5;
+export const GOAL_REAR_TOP_HEIGHT_FRAC = 0.8;
+/** The broadcast camera's keystone: the frame's tops lean a little away from the centre (screen px per px of
+ * height), so the crossbar stands clear of the goal line and the box reads as 3D - small enough that a ball
+ * striking the bar still meets it (about a ball's width at the bar's height). */
+export const GOAL_FRAME_LEAN = 0.085;
+
+function resolveGoalScreenFrame(proj: PitchCameraProjection, side: 'left' | 'right'): GoalScreenFrame {
+  const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
+  const goalTop = midY - STADIUM_GOAL_HALF_H_PX;
+  const goalBot = midY + STADIUM_GOAL_HALF_H_PX;
+  const mouthX = side === 'left' ? PITCH_WORLD_PAD_X : PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W;
+  const out = side === 'left' ? -1 : 1;
+  const sc = proj.pixelScale;
+  const hc = resolveGoalCrossbarScreenLiftPx(sc);
+  const hb = hc * GOAL_REAR_TOP_HEIGHT_FRAC;
+  const rearX = mouthX + out * STADIUM_GOAL_DEPTH_PX * GOAL_REAR_TOP_DEPTH_FRAC;
+  const backX = mouthX + out * STADIUM_GOAL_DEPTH_PX;
+  const fg = proj.worldToScreen(mouthX, goalTop);
+  const ng = proj.worldToScreen(mouthX, goalBot);
+  const fr = proj.worldToScreen(rearX, goalTop);
+  const nr = proj.worldToScreen(rearX, goalBot);
+  const leanTop = out * hc * GOAL_FRAME_LEAN;
+  const leanRear = out * hb * GOAL_FRAME_LEAN;
+  return {
+    fg: { x: fg.x, y: fg.y },
+    ft: { x: fg.x + leanTop, y: fg.y - hc },
+    ng: { x: ng.x, y: ng.y },
+    nt: { x: ng.x + leanTop, y: ng.y - hc },
+    fbt: { x: fr.x + leanRear, y: fr.y - hb },
+    nbt: { x: nr.x + leanRear, y: nr.y - hb },
+    fbg: proj.worldToScreen(backX, goalTop),
+    nbg: proj.worldToScreen(backX, goalBot),
+    out,
+    post: Math.max(2, Math.round(2.2 * sc)),
+    scale: sc,
+  };
+}
+
+type Pt = { x: number; y: number };
+const lerpPt = (a: Pt, b: Pt, t: number): Pt => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+/** A point on a quad by its two parameters (u from a to b along both edges, v from the a-b edge to the d-c edge). */
+const quadPt = (a: Pt, b: Pt, c: Pt, d: Pt, u: number, v: number): Pt => lerpPt(lerpPt(a, b, u), lerpPt(d, c, u), v);
+
+function fillQuad(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, c: Pt, d: Pt, color: string): void {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.lineTo(c.x, c.y);
+  ctx.lineTo(d.x, d.y);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** A crisp pixel line (whole pixels, `w` thick) - the net strands and the frame. */
+function pixelLine(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, color: string, w = 1): void {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))));
+  ctx.fillStyle = color;
+  const half = Math.floor(w / 2);
+  for (let i = 0; i <= n; i += 1) {
+    const t = i / n;
+    ctx.fillRect(Math.round(a.x + dx * t) - half, Math.round(a.y + dy * t) - half, w, w);
+  }
+}
+
+/** The mesh of a net panel: strands along both of its parameters, about every 5 screen px. */
+function drawNetMesh(
+  ctx: CanvasRenderingContext2D,
+  a: Pt,
+  b: Pt,
+  c: Pt,
+  d: Pt,
+  color: string,
+  bulge?: (u: number, v: number) => Pt,
+): void {
+  const lenU = Math.max(Math.hypot(b.x - a.x, b.y - a.y), Math.hypot(c.x - d.x, c.y - d.y));
+  const lenV = Math.max(Math.hypot(d.x - a.x, d.y - a.y), Math.hypot(c.x - b.x, c.y - b.y));
+  const nU = Math.max(2, Math.min(28, Math.round(lenU / 5)));
+  const nV = Math.max(2, Math.min(18, Math.round(lenV / 5)));
+  const at = (u: number, v: number): Pt => {
+    const p = quadPt(a, b, c, d, u, v);
+    if (!bulge) return p;
+    const o = bulge(u, v);
+    return { x: p.x + o.x, y: p.y + o.y };
+  };
+  const SEG = 6;
+  for (let i = 1; i < nU; i += 1) {
+    const u = i / nU;
+    for (let k = 0; k < SEG; k += 1) pixelLine(ctx, at(u, k / SEG), at(u, (k + 1) / SEG), color);
+  }
+  for (let j = 1; j < nV; j += 1) {
+    const v = j / nV;
+    for (let k = 0; k < SEG; k += 1) pixelLine(ctx, at(k / SEG, v), at((k + 1) / SEG, v), color);
+  }
+}
+
+/** A metal tube: a dark pixel outline, a white face and a cool shaded edge. */
+function drawFrameTube(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, w: number, flash: number): void {
+  pixelLine(ctx, a, b, '#141016', w + 2);
+  pixelLine(ctx, a, b, flash > 0 ? mixHex('#e2e8f0', '#fffbeb', flash) : '#e2e8f0', w);
+  const hx = a.x === b.x ? -Math.floor(w / 2) : 0;
+  const hy = a.x === b.x ? 0 : -Math.floor(w / 2);
+  pixelLine(ctx, { x: a.x + hx, y: a.y + hy }, { x: b.x + hx, y: b.y + hy }, '#ffffff', 1);
+}
+
+function resolveGoalRipple(goalRipple: PitchGoalRippleLike | null, side: 'left' | 'right') {
+  const active = Boolean(goalRipple && goalRipple.side === side);
+  const intensity = active && goalRipple ? goalRipple.intensity : 0;
+  const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
+  const goalTop = midY - STADIUM_GOAL_HALF_H_PX;
+  const impactWorldY =
+    active && goalRipple && goalRipple.impactY !== undefined ? PITCH_WORLD_PAD_Y + goalRipple.impactY * PITCH_WORLD_TURF_H : midY;
+  const impactFrac = Math.min(0.95, Math.max(0.05, (impactWorldY - goalTop) / (STADIUM_GOAL_HALF_H_PX * 2)));
+  return { active, intensity, impactFrac };
+}
+
 export function drawPixelGoalsBackLayer(
   ctx: CanvasRenderingContext2D,
   proj: PitchCameraProjection,
   goalRipple: PitchGoalRippleLike | null,
 ): void {
-  const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
-  const goalTop = midY - STADIUM_GOAL_HALF_H_PX;
-  const goalH = STADIUM_GOAL_HALF_H_PX * 2;
-  const goalD = STADIUM_GOAL_DEPTH_PX;
-  const SLICES = 22;
-
-  const renderBackSide = (side: 'left' | 'right') => {
-    const isRippling = Boolean(goalRipple && goalRipple.side === side);
-    const rippleInt = isRippling && goalRipple ? goalRipple.intensity : 0;
-    // Impact row inside the goal mouth (pitch Y 0..1 mapped onto the 110px goal height)
-    const impactWorldY =
-      isRippling && goalRipple && goalRipple.impactY !== undefined
-        ? PITCH_WORLD_PAD_Y + goalRipple.impactY * PITCH_WORLD_TURF_H
-        : midY;
-    const impactFrac = Math.min(0.95, Math.max(0.05, (impactWorldY - goalTop) / goalH));
-    const mouthX =
-      side === 'left' ? PITCH_WORLD_PAD_X : PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W;
-    const outward = side === 'left' ? -1 : 1;
-
+  for (const side of ['left', 'right'] as const) {
+    const g = resolveGoalScreenFrame(proj, side);
+    const rip = resolveGoalRipple(goalRipple, side);
+    const flash = rip.active ? Math.min(1, rip.intensity * 1.2) : 0;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-    const meshColor = isRippling ? 'rgba(254, 240, 138, 0.52)' : 'rgba(248, 250, 252, 0.24)';
-    const dotColor = isRippling ? 'rgba(254, 249, 195, 0.56)' : 'rgba(226, 232, 240, 0.20)';
-    const frameColor = isRippling ? 'rgba(251, 191, 36, 0.88)' : 'rgba(203, 213, 225, 0.62)';
-    const frameT = Math.max(1, Math.round(1.4 * proj.pixelScale));
-    const step = Math.max(4, Math.round(4 * proj.pixelScale));
-    const netTopY = Math.round(proj.worldToScreen(mouthX, goalTop).y);
 
-    // Slice-by-slice back net: every slice carries its own spring bulge so the mesh ripples around the
-    // impact point (2-layer diamond mesh kept: orthogonal lattice + diagonal weave dots)
-    for (let k = 0; k < SLICES; k += 1) {
-      const y0w = goalTop + (goalH * k) / SLICES;
-      const y1w = goalTop + (goalH * (k + 1)) / SLICES;
-      const bulge = isRippling ? computeNetRippleOffset(rippleInt, (k + 0.5) / SLICES, impactFrac) : 0;
-      const depth = goalD + bulge;
-      const xA = mouthX;
-      const xB = mouthX + outward * depth;
-      const p0 = proj.worldToScreen(Math.min(xA, xB), y0w);
-      const p1 = proj.worldToScreen(Math.max(xA, xB), y1w);
-      const sx = Math.round(p0.x);
-      const sy = Math.round(p0.y);
-      const sw = Math.max(5, Math.round(p1.x) - sx);
-      const sh = Math.max(1, Math.round(p1.y) - sy);
+    // the frame's shadow on the grass (the sun / the floodlights from the near side, down-right)
+    const shX = (g.ft.y - g.fg.y) * -STADIUM_SHADOW_CAST_DX * 0.42;
+    const shY = (g.ft.y - g.fg.y) * -STADIUM_SHADOW_CAST_DY * 0.42;
+    fillQuad(
+      ctx,
+      g.fg,
+      g.ng,
+      { x: g.ng.x + shX, y: g.ng.y + shY },
+      { x: g.fg.x + shX, y: g.fg.y + shY },
+      'rgba(6, 16, 10, 0.10)',
+    );
+    pixelLine(ctx, { x: g.fg.x + shX, y: g.fg.y + shY }, { x: g.ng.x + shX, y: g.ng.y + shY }, 'rgba(6, 16, 10, 0.22)', Math.max(1, g.post - 1));
 
-      // 3D recess shadow (+ golden glow while rippling)
-      ctx.fillStyle = isRippling
-        ? `rgba(251, 191, 36, ${(0.18 + rippleInt * 0.22).toFixed(2)})`
-        : 'rgba(11, 18, 32, 0.38)';
-      ctx.fillRect(sx, sy, sw, sh);
-      const backBandW = Math.max(2, Math.round(sw * 0.35));
-      ctx.fillStyle = 'rgba(2, 6, 23, 0.42)';
-      ctx.fillRect(side === 'left' ? sx : sx + sw - backBandW, sy, backBandW, sh);
+    // the inside of the goal: a darker pocket of grass under the net
+    fillQuad(ctx, g.fg, g.fbg, g.nbg, g.ng, 'rgba(6, 14, 22, 0.22)');
 
-      // Impact burst around the struck slices
-      if (isRippling && rippleInt > 0.55) {
-        const near = Math.abs((k + 0.5) / SLICES - impactFrac) < 0.2;
-        if (near) {
-          const burstAlpha = ((rippleInt - 0.55) / 0.45) * 0.62;
-          ctx.fillStyle = `rgba(255, 255, 255, ${burstAlpha.toFixed(2)})`;
-          ctx.fillRect(sx + 1, sy, Math.max(2, sw - 2), sh);
-        }
-      }
-
-      // Orthogonal lattice: horizontal strands every ~1/8 of the goal, 4 vertical strands that follow the bulge
-      ctx.fillStyle = meshColor;
-      if (k > 0 && k % Math.max(1, Math.round(SLICES / 8)) === 0) {
-        ctx.fillRect(sx, sy, sw, 1);
-      }
-      for (let c = 1; c <= 4; c += 1) {
-        const nx = sx + Math.round((sw * c) / 5);
-        ctx.fillRect(nx, sy, 1, sh);
-      }
-      // Diagonal diamond weave dots
-      ctx.fillStyle = dotColor;
-      for (let yy = sy; yy < sy + sh; yy += 1) {
-        const rel = yy - netTopY;
-        if (rel < 2 || rel % step !== 2 % step) continue;
-        const diagOff = (Math.floor(rel / step) % 2) * Math.max(2, Math.floor(step * 0.5));
-        for (let dx = 2 + diagOff; dx < sw - 2; dx += step) {
-          ctx.fillRect(sx + dx, yy, 1, 1);
-        }
-      }
-
-      // Rear back-net frame segment (the stanchion bends with the spring bulge)
-      ctx.fillStyle = frameColor;
-      ctx.fillRect(side === 'left' ? sx : sx + sw - frameT, sy, frameT, sh);
+    // the back net slopes from the rear top bar to the ground; a goal bulges it outward at the impact
+    const bulge = (u: number, v: number): Pt => {
+      if (!rip.active) return { x: 0, y: 0 };
+      const push = computeNetRippleOffset(rip.intensity, u, rip.impactFrac) * g.scale * Math.sin(Math.PI * Math.min(1, v * 1.15));
+      return { x: g.out * push, y: 0 };
+    };
+    const backFill = rip.active ? `rgba(255, 251, 235, ${(0.08 + flash * 0.05).toFixed(2)})` : 'rgba(241, 245, 249, 0.07)';
+    const SL = 12;
+    for (let k = 0; k < SL; k += 1) {
+      const u0 = k / SL;
+      const u1 = (k + 1) / SL;
+      const a0 = quadPt(g.fbt, g.nbt, g.nbg, g.fbg, u0, 0);
+      const a1 = quadPt(g.fbt, g.nbt, g.nbg, g.fbg, u1, 0);
+      const b0 = quadPt(g.fbt, g.nbt, g.nbg, g.fbg, u0, 1);
+      const b1 = quadPt(g.fbt, g.nbt, g.nbg, g.fbg, u1, 1);
+      const m0 = bulge(u0, 0.5);
+      const m1 = bulge(u1, 0.5);
+      fillQuad(ctx, { x: a0.x + m0.x * 0.6, y: a0.y }, { x: a1.x + m1.x * 0.6, y: a1.y }, { x: b1.x + m1.x * 0.2, y: b1.y }, { x: b0.x + m0.x * 0.2, y: b0.y }, backFill);
     }
+    const strand = rip.active ? `rgba(255, 251, 235, ${(0.38 + flash * 0.16).toFixed(2)})` : 'rgba(241, 245, 249, 0.34)';
+    drawNetMesh(ctx, g.fbt, g.nbt, g.nbg, g.fbg, strand, bulge);
 
-    // Rear tension guy-ropes from the top/bottom front corners toward the back anchors
-    const tl = proj.worldToScreen(mouthX + (side === 'left' ? -goalD : 0), goalTop);
-    const br = proj.worldToScreen(mouthX + (side === 'left' ? 0 : goalD), goalTop + goalH);
-    const sx = Math.round(tl.x);
-    const sy = Math.round(tl.y);
-    const sw = Math.max(5, Math.round(br.x) - sx);
-    const sh = Math.max(14, Math.round(br.y) - sy);
-    const ropeSteps = Math.max(4, Math.min(sw, 12));
-    ctx.fillStyle = isRippling ? 'rgba(253, 224, 71, 0.72)' : 'rgba(203, 213, 225, 0.42)';
-    for (let k = 0; k < ropeSteps; k += 1) {
-      const t = k / Math.max(1, ropeSteps - 1);
-      const rx =
-        side === 'left'
-          ? Math.round(sx + sw - 1 - t * (sw - 2))
-          : Math.round(sx + t * (sw - 2));
-      const ryTop = Math.round(sy + t * Math.max(4, sh * 0.22));
-      const ryBot = Math.round(sy + sh - 1 - t * Math.max(4, sh * 0.22));
-      ctx.fillRect(rx, ryTop, 1, 1);
-      ctx.fillRect(rx, ryBot, 1, 1);
-    }
+    // the far side net and the roof (both behind anything in the goal mouth)
+    fillQuad(ctx, g.fg, g.ft, g.fbt, g.fbg, 'rgba(241, 245, 249, 0.06)');
+    drawNetMesh(ctx, g.ft, g.fbt, g.fbg, g.fg, 'rgba(241, 245, 249, 0.3)');
+    fillQuad(ctx, g.ft, g.nt, g.nbt, g.fbt, 'rgba(241, 245, 249, 0.05)');
+    drawNetMesh(ctx, g.ft, g.nt, g.nbt, g.fbt, 'rgba(241, 245, 249, 0.22)');
 
-    // Ground anchor bar
-    ctx.fillStyle = frameColor;
-    ctx.fillRect(sx, sy + sh - frameT, sw, frameT);
-    ctx.fillStyle = isRippling ? 'rgba(254, 240, 138, 0.90)' : 'rgba(148, 163, 184, 0.72)';
-    ctx.fillRect(sx, sy + sh - 1, sw, 1);
-    ctx.fillRect(sx, sy, sw, 1);
+    // rear supports: the far side's top bar and stay, the rear top bar, the rear ground bar
+    const sup = Math.max(1, g.post - 1);
+    pixelLine(ctx, g.ft, g.fbt, '#94a3b8', sup);
+    pixelLine(ctx, g.fbt, g.fbg, '#64748b', sup);
+    pixelLine(ctx, g.fbt, g.nbt, '#94a3b8', sup);
+    pixelLine(ctx, g.fbg, g.nbg, '#64748b', sup);
+    pixelLine(ctx, g.fg, g.fbg, 'rgba(148, 163, 184, 0.7)', 1);
 
+    // the far post (anything in front of it in the goal mouth covers it)
+    drawFrameTube(ctx, g.fg, g.ft, g.post, flash);
     ctx.restore();
-  };
-
-  renderBackSide('left');
-  renderBackSide('right');
+  }
 }
 
 export function drawPixelGoalsFrontLayer(
@@ -1477,77 +1654,28 @@ export function drawPixelGoalsFrontLayer(
   proj: PitchCameraProjection,
   goalRipple: PitchGoalRippleLike | null,
 ): void {
-  const midY = PITCH_WORLD_PAD_Y + PITCH_WORLD_TURF_H / 2;
-  const goalTop = midY - STADIUM_GOAL_HALF_H_PX;
-  const goalH = STADIUM_GOAL_HALF_H_PX * 2;
-  const goalD = STADIUM_GOAL_DEPTH_PX;
-
-  const renderFrontSide = (side: 'left' | 'right') => {
-    const isRippling = Boolean(goalRipple && goalRipple.side === side);
-    const rippleInt = isRippling && goalRipple ? goalRipple.intensity : 0;
-    const rippleOffset = isRippling
-      ? Math.sin(rippleInt * Math.PI * 7) * 6.5 * rippleInt
-      : 0;
-    const wx =
-      side === 'left'
-        ? PITCH_WORLD_PAD_X - goalD - Math.max(0, rippleOffset)
-        : PITCH_WORLD_PAD_X + PITCH_WORLD_TURF_W;
-    const ww = goalD + Math.abs(rippleOffset);
-    const topLeft = proj.worldToScreen(wx, goalTop);
-    const sx = Math.round(topLeft.x);
-    const sy = Math.round(topLeft.y);
-    const sw = Math.max(5, Math.round(ww * proj.pixelScale));
-    const sh = Math.max(14, Math.round(goalH * proj.pixelScale));
-    const frameT = Math.max(2, Math.round(2.0 * proj.pixelScale));
-    const frontPostX = side === 'left' ? sx + sw - frameT : sx;
-
+  for (const side of ['left', 'right'] as const) {
+    const g = resolveGoalScreenFrame(proj, side);
+    const rip = resolveGoalRipple(goalRipple, side);
+    const flash = rip.active ? Math.min(1, rip.intensity * 1.2) : 0;
     ctx.save();
     ctx.imageSmoothingEnabled = false;
-
-    // Front top roof overhang net shimmer & dotted drape weave
-    ctx.fillStyle = isRippling
-      ? 'rgba(253, 224, 71, 0.28)'
-      : 'rgba(248, 250, 252, 0.14)';
-    ctx.fillRect(sx, sy, sw, Math.max(2, Math.round(frameT * 1.4)));
-    ctx.fillStyle = 'rgba(226, 232, 240, 0.28)';
-    for (let dx = 2; dx < sw - 2; dx += 4) {
-      ctx.fillRect(sx + dx, sy + frameT + 1, 1, 1);
-    }
-
-    // Crisp #141016-outlined 2-tone metallic top crossbar & side stanchions
-    ctx.fillStyle = '#141016';
-    ctx.fillRect(sx - 1, sy - 1, sw + 2, frameT + 2);
-    ctx.fillStyle = isRippling ? '#fde047' : '#ffffff';
-    ctx.fillRect(sx, sy, sw, Math.max(1, frameT - 1));
-    ctx.fillStyle = isRippling ? '#f59e0b' : '#cbd5e1';
-    ctx.fillRect(sx, sy + Math.max(1, frameT - 1), sw, 1);
-
-    // 2-tone metallic front upright posts (occluding any player/ball stepping inside net)
-    const postH = Math.max(3, Math.round(4.0 * proj.pixelScale));
-    for (const postY of [sy - 1, sy + sh - postH]) {
-      ctx.fillStyle = '#141016';
-      ctx.fillRect(frontPostX - 1, postY - 1, frameT + 3, postH + 2);
-      ctx.fillStyle = isRippling ? '#fde047' : '#ffffff';
-      ctx.fillRect(frontPostX, postY, frameT + 1, Math.max(1, Math.floor(postH * 0.6)));
-      ctx.fillStyle = isRippling ? '#f59e0b' : '#94a3b8';
-      ctx.fillRect(frontPostX, postY + Math.max(1, Math.floor(postH * 0.6)), frameT + 1, Math.max(1, postH - Math.floor(postH * 0.6)));
-    }
-
-    // Crisp front goal-line crossbar vertical edge with highlight & cool metallic shadow
-    ctx.fillStyle = isRippling
-      ? 'rgba(253, 224, 71, 0.96)'
-      : 'rgba(248, 250, 252, 0.92)';
-    ctx.fillRect(frontPostX, sy, Math.max(1, frameT - 1), sh);
-    ctx.fillStyle = isRippling
-      ? 'rgba(245, 158, 11, 0.85)'
-      : 'rgba(148, 163, 184, 0.78)';
-    ctx.fillRect(frontPostX + Math.max(1, frameT - 1), sy, 1, sh);
-
+    // the near side net (nearer the camera than anything inside the goal)
+    fillQuad(ctx, g.ng, g.nt, g.nbt, g.nbg, 'rgba(241, 245, 249, 0.07)');
+    drawNetMesh(ctx, g.nt, g.nbt, g.nbg, g.ng, rip.active ? 'rgba(255, 251, 235, 0.5)' : 'rgba(241, 245, 249, 0.36)');
+    const sup = Math.max(1, g.post - 1);
+    pixelLine(ctx, g.nt, g.nbt, '#94a3b8', sup);
+    pixelLine(ctx, g.nbt, g.nbg, '#64748b', sup);
+    pixelLine(ctx, g.ng, g.nbg, 'rgba(148, 163, 184, 0.75)', 1);
+    // the crossbar and the near post: white tubes with a dark rim
+    drawFrameTube(ctx, g.ft, g.nt, g.post, flash);
+    drawFrameTube(ctx, g.ng, g.nt, g.post, flash);
+    // the post feet on the line
+    ctx.fillStyle = 'rgba(6, 16, 10, 0.35)';
+    ctx.fillRect(Math.round(g.ng.x) - g.post, Math.round(g.ng.y), g.post * 2 + 1, 1);
+    ctx.fillRect(Math.round(g.fg.x) - g.post, Math.round(g.fg.y), g.post * 2 + 1, 1);
     ctx.restore();
-  };
-
-  renderFrontSide('left');
-  renderFrontSide('right');
+  }
 }
 
 // ============================================================================

@@ -672,25 +672,25 @@ describe('v12.56.0 a ball that dies by the line, and the short goal kick', () =>
 // ============================================================================
 
 describe('v12.56.0 release', () => {
-  it('19. ships as v12.56.0 with the update tab inside the 5-tab window and the guides in step', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.56.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.56.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.55.0');
+  it('19. v12.56.0 stays in the notes and the 5-tab update window under v12.57.0, the guides in step', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.57.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.56.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[2].version).toBe('v12.55.0');
+    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
     expect(PATCH_NOTES.slice(1, 6).every((n) => n.tag === 'FEATURE')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.52.0 ~ v12.56.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.53.0 ~ v12.57.0');
     expect(whatsNewSrc).toContain('version="v12.56.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12560')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12570')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12560'", "'v12550'", "'v12540'", "'v12530'", "'v12520'"]);
+    expect(tabIds).toEqual(["'v12570'", "'v12560'", "'v12550'", "'v12540'", "'v12530'"]);
     // the v12.51.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.51.0"');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.51.0')).toBe(true);
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[0].codename, PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const text = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
@@ -702,8 +702,10 @@ describe('v12.56.0 release', () => {
     expect(`${tutorialNew}\n${tutorialLine}`).not.toMatch(/\bAI\b|봇|컴퓨터/);
     // guides: the cards from real fouls, the added time on the board, the chained run and the side steps
     expect(systemGuideSrc).toContain('카드 · 추가 시간 · 종료 휘슬');
-    expect(systemGuideSrc).toContain('과감한 슈팅 · 연속 돌파 · 옆걸음');
-    expect(systemGuideSrc).toContain('전 112종 <code className="text-emerald-300">858</code>프레임');
+    // v12.57.0: the strike and the chained run became curves (no 14 deg / DRI 84 line), the sprite count grew
+    expect(systemGuideSrc).toContain('곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음');
+    expect(systemGuideSrc).not.toContain('각도가 14° 이상이면 바로 슈팅');
+    expect(systemGuideSrc).toContain('전 114종 <code className="text-emerald-300">876</code>프레임');
     expect(tutorialSrc).toContain('반칙이 있어야 카드');
     expect(tutorialSrc).toContain('45+2&apos;');
   });

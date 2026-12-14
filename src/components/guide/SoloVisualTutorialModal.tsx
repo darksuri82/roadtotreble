@@ -12,6 +12,7 @@ import {
   Play,
   ShieldCheck,
   SkipForward,
+  Volume2,
   X,
 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
@@ -435,6 +436,41 @@ function Step4Visual() {
             <span className="text-emerald-300">▶</span>
             <span className="rounded border border-amber-400/50 bg-amber-950/90 px-1 text-amber-200">배후ST</span>
           </div>
+        </div>
+      </div>
+
+      {/* v12.57.0: 경기 사운드 토글 · 구장마다 다른 잔디 무늬 · 입체 골대 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">🔊 소리 · 잔디 · 골대</span>
+          <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+            v12.57
+          </span>
+        </div>
+        <div className="grid grid-cols-4 gap-1" aria-hidden="true">
+          <div className="h-6 rounded-sm" style={{ background: 'repeating-linear-gradient(90deg, #449a46 0 6px, #3b8b3d 6px 12px)' }} />
+          <div className="h-6 rounded-sm" style={{ background: 'repeating-linear-gradient(90deg, rgba(0,0,0,0.08) 0 6px, transparent 6px 12px), repeating-linear-gradient(0deg, #449a46 0 6px, #3b8b3d 6px 12px)' }} />
+          <div className="h-6 rounded-sm" style={{ background: 'repeating-linear-gradient(45deg, #449a46 0 5px, #3b8b3d 5px 10px)' }} />
+          <div className="h-6 rounded-sm" style={{ background: 'repeating-linear-gradient(90deg, #449a46 0 14px, #3b8b3d 14px 28px)' }} />
+        </div>
+        <div className="grid grid-cols-4 gap-1 text-center text-[9px] font-bold text-slate-400">
+          <span>줄무늬</span>
+          <span>격자</span>
+          <span>다이아몬드</span>
+          <span>넓은 띠</span>
+        </div>
+        <div className="flex items-center justify-between gap-2 rounded bg-canvas px-2 py-1.5 text-[10px] font-bold">
+          <span className="inline-flex items-center gap-1 text-emerald-300 whitespace-nowrap">
+            <Volume2 className="h-3.5 w-3.5" />
+            중계 사운드
+          </span>
+          <span className="relative inline-block h-5 w-9 shrink-0" aria-hidden="true">
+            <span className="absolute inset-y-0 left-1 w-px bg-slate-200" />
+            <span className="absolute inset-x-1 top-0 h-px bg-slate-200" />
+            <span className="absolute inset-y-0 right-0 w-px bg-slate-200" />
+            <span className="absolute left-1 right-0 top-0 bottom-0 opacity-40" style={{ background: 'repeating-linear-gradient(90deg, #e2e8f0 0 1px, transparent 1px 3px)' }} />
+          </span>
+          <span className="text-slate-400 whitespace-nowrap">골이면 뒷그물이 출렁</span>
         </div>
       </div>
 

@@ -40,7 +40,10 @@ import {
   isZeroAngleShotSpot,
   launchBallFlight,
   lerp,
+  PASS_ERROR_MAX,
   pointToSegmentDistance,
+  resolvePassErrorDraw,
+  resolvePassExecutionError,
   predictFlightPoint,
   setAgentPose,
   SUBSTEP_DT,
@@ -363,6 +366,9 @@ function teamOf(state: PitchSimState, isHome: boolean): PlayerAgentState[] {
 function doctrineOf(state: PitchSimState, isHome: boolean): TeamTacticalDoctrine {
   return isHome ? state.homeDoctrine : state.awayDoctrine;
 }
+
+/** v12.57 a first-time pass carries this much more of the passer's execution error than a settled one. */
+export const FIRST_TIME_PASS_ERROR_MULT = 1.3;
 
 function nearestOpponent(
   opps: readonly PlayerAgentState[],
@@ -1378,6 +1384,22 @@ function playFirstTime(
     return false;
   }
 
+  // v12.57 a first-time ball is struck without settling it: the passer's technique and the man on him
+  // decide how close it goes (v12.56 it went to the exact spot every time, whoever struck it)
+  {
+    const tight = nearestOpponent(opps, receiver.x, receiver.y);
+    const pressure01 = tight.idx > 0 ? clamp((0.07 - tight.d) / 0.07, 0, 1) : 0;
+    const err = Math.min(
+      PASS_ERROR_MAX,
+      resolvePassExecutionError(receiver, flightType, pressure01, mate.slotIndex) *
+        FIRST_TIME_PASS_ERROR_MULT *
+        resolvePassErrorDraw(hashUnit(`fterr|${state.rngState}|${ball.touchSeq ?? 0}|${receiver.slotIndex}`)),
+    );
+    if (err > 0.0015) {
+      const ang = hashUnit(`fterrA|${state.rngState}|${ball.touchSeq ?? 0}|${receiver.slotIndex}`) * Math.PI * 2;
+      to = { x: clamp(to.x + Math.cos(ang) * err, 0.03, 0.97), y: clamp(to.y + Math.sin(ang) * err, 0.05, 0.95) };
+    }
+  }
   state.stats.passesAttempted += 1;
   recordProgressivePassXt(state, isHome, ball.x, ball.y, to.x, to.y);
   state.lastPasserIsHome = isHome;

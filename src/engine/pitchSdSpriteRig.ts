@@ -126,7 +126,10 @@ export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdF
       return 'determined';
     // v12.45 the flair finishes are a shout at the strike, the turns end on a grin
     case 'shot_scissors_volley':
+    case 'shot_bicycle_kick':
       return localFrame >= 4 && localFrame <= 6 ? 'shout' : 'determined';
+    case 'celebrate_knee_slide':
+      return localFrame >= 3 && localFrame <= 6 ? 'shout' : 'joy';
     case 'shot_diving_header':
       return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
     case 'pass_rabona':
@@ -264,6 +267,13 @@ export interface SdPose {
    * the camera (a foot swung toward the lens sits lower). 0 = the classic side-on strip.
    */
   readonly elev?: number;
+  /**
+   * v12.57 overlapping action: the head's follow-through offset in px (+ = down) against the neck - it
+   * trails the body's rise and fall by a frame (set by `applySdOverlappingAction`, not authored).
+   */
+  readonly headBob?: number;
+  /** v12.57 spine stretch in px (+ = longer on a fast rise / take-off; the landing squash stays on `bob`). */
+  readonly stretch?: number;
 }
 
 export interface SdTierMetrics {
@@ -553,8 +563,10 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
   const pelvis = v3(pose.dx ?? 0, 0, 0);
   const upperBase = v3(pose.dx ?? 0, squash, 0);
   const crotch = add3(pelvis, spineUp, -2.2);
-  const neck = add3(upperBase, spineUp, m.spine);
-  const torsoCenter = add3(upperBase, spineUp, m.spine * 0.45);
+  // v12.57 a stretched spine on a fast rise (the shoulders and the head go with it)
+  const spine = m.spine + (pose.stretch ?? 0);
+  const neck = add3(upperBase, spineUp, spine);
+  const torsoCenter = add3(upperBase, spineUp, spine * 0.45);
 
   // Head follows spine partially; strongly aligned when the whole body is laid out (slide / dive)
   const headFollow = Math.abs(pose.pitch) > 32 ? 0.86 : 0.5;
@@ -562,7 +574,7 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
   const headUp = v3(Math.sin(hp), Math.cos(hp) * Math.cos(roll * 0.6), Math.cos(hp) * Math.sin(roll * 0.6));
   const headCenter = add3(neck, headUp, m.headOffset);
 
-  const shoulderBase = add3(upperBase, spineUp, m.spine - 2.2);
+  const shoulderBase = add3(upperBase, spineUp, spine - 2.2);
   const shoulderR = add3(shoulderBase, shoulderLateral, m.shoulderHalf);
   const shoulderL = add3(shoulderBase, shoulderLateral, -m.shoulderHalf);
 
@@ -595,6 +607,9 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
   const P = (p: V3) => projectPoint(p, yawRad, elev);
   const pelvisS = P(pelvis);
   const neckS = P(neck);
+  const headS = P(headCenter);
+  // v12.57 the head trails the body by a pixel (the neck drawn to it stretches / tucks with it)
+  const headBob = pose.headBob ?? 0;
   return {
     yawRad,
     torsoYawRad,
@@ -603,7 +618,7 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
     torsoCenter: P(torsoCenter),
     torsoTilt: Math.atan2(neckS.x - pelvisS.x, pelvisS.y - neckS.y),
     neck: neckS,
-    headCenter: P(headCenter),
+    headCenter: headBob !== 0 ? { x: headS.x, y: headS.y + headBob, z: headS.z } : headS,
     headRx: m.headRx,
     headRy: m.headRy,
     headUp: projectDir(headUp, yawRad, elev),
@@ -2664,6 +2679,15 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
   // Grounding: lowest pixel sits on the foot line (airborne frames lifted, never clipped at the top).
   // A positive bob lifts flight-phase gait frames off the line; contact frames stay on it.
   const groundShift = SD_SPRITE_FOOT_Y - maxY;
+  // v12.57 the secondary motion (a stretched spine, the head trailing upward) only ever spends spare head
+  // room: a figure it would push into its tier's head-room row with the authored lift is painted without it
+  if ((pose.stretch ?? 0) > 0 || (pose.headBob ?? 0) < 0) {
+    const roomTop = spec.metrics.tier === 'L' ? 2 : spec.metrics.tier === 'M' ? 3 : 4;
+    const wantLift = Math.max(0, Math.round(pose.air ?? 0)) + resolveSdPoseLift(pose);
+    if (minY + groundShift - wantLift < roomTop) {
+      return renderSdCharacterFrame(spec, { ...pose, stretch: 0, headBob: Math.max(0, pose.headBob ?? 0) });
+    }
+  }
   let shiftY = groundShift - Math.max(0, Math.round(pose.air ?? 0)) - resolveSdPoseLift(pose);
   // tall hair on a jump never clips: each tier keeps its own head-room row so L < M < S still reads
   // v12.38: a 2px safe margin keeps the 1px outline itself off the cell edge
@@ -3243,6 +3267,53 @@ const BACKPEDAL_KEYS: readonly GaitKey[] = [
   [0.875, -26, 58],
   [1.0, -30, 34],
 ];
+
+/**
+ * v12.57 the looping strips (gaits, idles, stances): the overlapping-action pass wraps their seam.
+ * Mirrors the loop flags of the timing table in pitchPixelSprites (a test keeps the two in step).
+ */
+export const SD_LOOP_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'idle', 'jog', 'sprint', 'dribble_run', 'shield_scan', 'jockey_defend', 'gk_ready', 'celebrate',
+  'knock_on_sprint', 'dribble_sprint', 'chase_sprint', 'gk_sidestep_shuffle', 'walk_scan', 'tempo_stride',
+  'dribble_slow_stalk', 'stop_and_go_burst', 'decel_plant_cut', 'backpedal_track', 'gk_hold_scan',
+  'set_piece_screen_block', 'jostle_sprint', 'gk_sprint_rush', 'gk_backpedal_track', 'gk_hold_walk_cradle',
+  'gk_foot_sole_bait', 'gk_smother_hold_ground', 'gk_hold_bounce', 'gk_hold_jog_scan', 'side_shuffle_hop',
+  'call_for_ball', 'duel_clash', 'skill_spin', 'skill_stepover',
+]);
+
+/** Height (screen px, + = down) the head would ride at from the body alone: the lift of a jump / flight
+ * phase raises it, the landing squash sinks it. */
+function sdBodyHeadHeight(p: SdPose): number {
+  return -(Math.max(0, p.air ?? 0) + resolveSdPoseLift(p)) - Math.min(0, p.bob ?? 0);
+}
+
+/** v12.57 largest spine pitch (deg) that still takes the follow-through: laid-out bodies (dives, slides,
+ * scissors) keep their authored neck and face exactly. */
+export const SD_OVERLAP_MAX_PITCH = 32;
+
+/**
+ * v12.57 overlapping action (the head trails, the spine stretches): from each frame's change of body
+ * height against the frame before, the head lags a pixel behind it (the neck stretches as the body drops
+ * away under it, tucks as the body rises into it), and a fast rise (a take-off, a gait's push-off) adds a
+ * pixel of spine. Authored `headBob` / `stretch` win; a frame with no height change is left as it was.
+ */
+export function applySdOverlappingAction(poses: readonly SdPose[], loop: boolean): SdPose[] {
+  const n = poses.length;
+  const out: SdPose[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const p = poses[i];
+    const prev = i > 0 ? poses[i - 1] : loop ? poses[n - 1] : null;
+    if (!prev || Math.abs(p.pitch) > SD_OVERLAP_MAX_PITCH || p.headAngle !== undefined) {
+      out.push(p);
+      continue;
+    }
+    const dH = sdBodyHeadHeight(p) - sdBodyHeadHeight(prev);
+    const headBob = p.headBob ?? (dH >= 1.5 ? -1 : dH <= -1.5 ? 1 : 0);
+    const stretch = p.stretch ?? (dH <= -2.5 ? 1 : 0);
+    out.push(headBob !== 0 || stretch !== 0 ? { ...p, headBob, stretch } : p);
+  }
+  return out;
+}
 
 function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[]>> {
   // 6f idle: straight, proud A-frame stance (pitch 0~1, roll 0, yaw 55~68) with a soft breath
@@ -4929,6 +5000,29 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [8, K({ y: 26, ht: 4, p: -36, air: 2, R: [80, 30, 8], L: [30, 60, 8], aR: [-60, 20, 50], aL: [-56, 22, 52] })],
     [9, K({ y: 28, ht: 6, p: -10, bob: -1.4, R: [40, 70, 10], L: [20, 80, 10], aR: [-20, 40, 40], aL: [-18, 40, 42] })],
   ], false);
+  // v12.57 bicycle kick (10f): back to goal (the strip faces away from the way he shoots), he plants, the
+  // free leg swings up as he leaps backwards, the body lays out flat in the air, the striking leg whips
+  // up and over the top (smear) and he comes down on his hands and back. The head is held up at the ball
+  // through the whole layout (its own axis), so the face and neck never fold under the body.
+  const shotBicycleKick = sdFramesFromKeys(10, [
+    [0, K({ y: 156, hy: 140, ht: -10, p: 8, bob: -1.4, R: [18, 52, 8], L: [8, 48, 8], aR: [36, 44, 40], aL: [30, 44, 44] })],
+    [2, K({ y: 156, hy: 142, ht: -16, p: -28, air: 5, R: [-8, 36, 8], L: [96, 50, 8], aR: [96, 24, 66], aL: [70, 28, 70], hl: [0, 1] })],
+    [3, K({ y: 157, hy: 144, ht: -14, p: -48, air: 7, ha: -22, fm: 'shout', R: [52, 70, 8], L: [130, 40, 8], aR: [108, 20, 76], aL: [16, 30, 76], hl: [1, 1] })],
+    [4, K({ y: 158, hy: 146, ht: -12, p: -66, air: 9, ha: -30, fm: 'shout', R: [112, 84, 8], L: [156, 30, 8], aR: [116, 18, 84], aL: [-30, 30, 80], hl: [1, 1] })],
+    [5, K({ y: 158, hy: 146, ht: -8, p: -88, air: 10, ha: -36, fm: 'shout', R: [176, 10, 6, 120], L: [70, 70, 8], aR: [120, 14, 86], aL: [-40, 26, 84], sm: { leg: 'R', hip: 100, knee: 84 } })],
+    [6, K({ y: 158, hy: 146, ht: -4, p: -94, air: 8, ha: -40, fm: 'shout', R: [196, 16, 6], L: [40, 84, 8], aR: [90, 20, 80], aL: [-60, 24, 78], hl: [1, 0] })],
+    [8, K({ y: 158, hy: 144, ht: 2, p: -62, air: 2, ha: -24, R: [100, 50, 8], L: [40, 80, 8], aR: [-70, 20, 50], aL: [-66, 22, 52] })],
+    [9, K({ y: 158, hy: 142, ht: 6, p: -32, bob: -2, ha: -12, R: [56, 84, 10], L: [36, 92, 10], aR: [-60, 34, 42], aL: [-56, 36, 44] })],
+  ], false);
+  // v12.57 knee slide (8f): the last strides in, drops onto both knees, slides on with the back arched,
+  // the arms flung wide and the head up roaring at the stand, then a fist pumped on his knees
+  const celebrateKneeSlide = sdFramesFromKeys(8, [
+    [0, K({ y: 46, hy: 70, ht: -6, p: 14, bob: 1.2, fm: 'joy', R: [40, 40, 10], L: [-30, 60, 10], aR: [60, 60, 30], aL: [-40, 70, 30] })],
+    [2, K({ y: 50, hy: 74, ht: -8, p: 8, bob: -1.2, fm: 'joy', R: [36, 112, 14, -60], L: [-4, 100, 14, -60], aR: [90, 30, 60], aL: [80, 30, 60], hl: [0, -1] })],
+    [3, K({ y: 52, hy: 78, ht: -14, p: -12, fm: 'shout', R: [12, 102, 16, -92], L: [-2, 100, 16, -92], aR: [118, 10, 86], aL: [114, 12, 86], hl: [-1, 1] })],
+    [5, K({ y: 54, hy: 80, ht: -18, p: -22, fm: 'shout', R: [10, 100, 16, -94], L: [-4, 98, 16, -94], aR: [140, 8, 88], aL: [136, 10, 88], hl: [-1, 1] })],
+    [7, K({ y: 56, hy: 80, ht: -10, p: -6, fm: 'joy', R: [10, 100, 16, -94], L: [-2, 98, 16, -94], aR: [166, 30, 40], aL: [40, 110, 30] })],
+  ], false);
   // diving header: launches flat at the low cross, neck snaps through it, lands on the chest
   const shotDivingHeader = sdFramesFromKeys(8, [
     [0, K({ y: 22, ht: 6, p: 18, bob: -0.6, R: [-30, 70, 6], L: [40, 30, 6], aR: [40, 80, 18], aL: [-34, 70, 18] })],
@@ -5329,6 +5423,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     pass_rabona: passRabona,
     pass_sliding_save: passSlidingSave,
     shot_scissors_volley: shotScissorsVolley,
+    shot_bicycle_kick: shotBicycleKick,
+    celebrate_knee_slide: celebrateKneeSlide,
     shot_diving_header: shotDivingHeader,
     // v12.47 fouls / keeper distribution / set pieces
     foul_trip_fall: foulTripFall,
@@ -5375,6 +5471,10 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   for (const action of Object.keys(SD_KEY_INBETWEENS) as PitchSpriteAction[]) {
     const ins = SD_KEY_INBETWEENS[action];
     if (ins) base[action] = insertKeyInbetweens(base[action], ins, loops.includes(action));
+  }
+  // v12.57 secondary motion on every strip: the head trails the body, the spine stretches on the rise
+  for (const action of Object.keys(base) as PitchSpriteAction[]) {
+    base[action] = applySdOverlappingAction(base[action], SD_LOOP_ACTIONS.has(action));
   }
   return base;
 }

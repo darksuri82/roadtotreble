@@ -403,24 +403,25 @@ describe('v12.52.0 attributes on the pitch', () => {
 // ============================================================================
 
 describe('v12.52.0 release', () => {
-  it('12. v12.52.0 stays in the notes and the 5-tab update window under v12.56.0, the guide in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.56.0');
-    expect(PATCH_NOTES[3].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.52.0');
+  it('12. v12.52.0 stays in the notes under v12.57.0 (its update tab rolled off the 5-tab window), the guide in step and without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.57.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.53.0');
     expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[5].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.52.0');
     expect(PATCH_NOTES[5].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[6].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.52.0 ~ v12.56.0');
-    expect(whatsNewSrc).toContain('version="v12.52.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12560')");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.53.0 ~ v12.57.0');
+    // v12.57.0: the v12.52.0 tab rolled off the popup (it lives on in the full patch notes)
+    expect(whatsNewSrc).not.toContain('version="v12.52.0"');
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12570')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12560'", "'v12550'", "'v12540'", "'v12530'", "'v12520'"]);
+    expect(tabIds).toEqual(["'v12570'", "'v12560'", "'v12550'", "'v12540'", "'v12530'"]);
     // the v12.47.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.47.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[4].codename, PATCH_NOTES[4].summary, ...PATCH_NOTES[4].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
+    const text = [PATCH_NOTES[5].codename, PATCH_NOTES[5].summary, ...PATCH_NOTES[5].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

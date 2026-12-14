@@ -5,6 +5,45 @@
 
 ---
 
+## v12.57.0 — 선 대신 곡선으로 고르는 선수 · 제대로 센 패스 성공률 · 경기 사운드 · 통통 튀는 도트 모션 · 오버헤드킥과 무릎 슬라이딩 · 구장마다 다른 잔디 · 입체 골대 · 공을 앞서 보는 카메라
+
+> 롤백: 로컬 태그 `stable-before-v1257` (`69a195a`, `v12.56.0`) · 작업 브랜치 `claude/exciting-cori-8xj06z` · 원칙: 라이브 판정 · 대본 모드 · `1x / 2x / 4x` 결정론(시뮬레이션 RNG만 · 소리 · 흔들림 · 카메라 · 세리머니 변형은 화면 전용) · 64×64 한 덩어리 도트 · 런타임 의존성 추가 없음
+
+- **1. STEP 0-1 감사: 하드 컷오프 → 연속 곡선 (`pitchTacticalAiEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchSimEngine.ts`)**
+  - 확인 결과 v12.56의 `isDecisiveStrikeWindow`(시야 `0.8` · 각도 `14°` 이상이면 점수 `+0.24`로 즉시 슈팅)와 `isChainDribbler`(DRI `84` 이상) · `DRIBBLE_CHAIN_MAX 3`은 실제 고정 조건이었음.
+  - 슈팅: `resolveGoalMouthAngleDeg` → `resolveDecisiveStrikeAppeal`(각도 `DECISIVE_STRIKE_ANGLE_RAMP_FROM/TO_DEG 8 / 22` smoothstep × 시야 × 거리) · `resolveDecisiveStrikeReadiness`(SHO · 침착성 · 체력) · `resolveStrikeTemperament`(IQ · 성향). 매 틱 해저드 `DECISIVE_STRIKE_HAZARD_PER_SEC 7.5`(시뮬 RNG), 더 좋은 자리 동료(`resolveBetterPlacedMate01`)는 `DECISIVE_LAYOFF_HAZARD_PER_SEC 4.5`로 내주기.
+  - 연속 돌파: `resolveChainDribbleAppetite`(DRI 로지스틱 `DRIBBLE_CHAIN_DRI_MID 82.5` · `SPREAD 2.6`, 성향 · 체력) · `resolveChainContinueChance`(제친 사람마다 `DRIBBLE_CHAIN_RUN_FADE 0.58`, 두 명 압박 · 더 좋은 동료 감점) · 상한 `DRIBBLE_CHAIN_MAX 3 → 5`(곡선이 먼저 끊음). 다음 수비수는 한 번만 굴림(`dirCue.chainRollIdx`), 거절하면 오픈 플레이로 넘김.
+  - 단독 돌파 계획 `resolveLiveSoloPlanWeight`(로지스틱, DRI 74 `0.02` · 82 `0.19` · 90 `0.36`), 돌파 기술 `pickWeightedTakeOnSkillId`(DRI · PAC 가중치), 정면 차단 돌파 의지 `resolveFrontBlockedTakeOnWill`.
+- **2. STEP 0-2 패스 성공률 진단 (`pitchPassLedger.ts` 새 파일 · `pitchSkillBallPhysics.ts` · `pitchTeamplayCombo.ts` · `pitchTacticalAiEngine.ts` · `pitchSimEngine.ts`)**
+  - 원인: `stats.passesAttempted`는 오픈 플레이 판단 경로에서만 +1(라이브 공격의 스루 · 크로스 · 컷백, 골키퍼 배급 일부 누락), `passesCompleted`는 같은 팀 안 소유 변경마다 +1 → 분모 누락으로 `95.7%`. 같은 기준의 실제 오픈 플레이 성공률은 `76.9%`. 레거시 카운터는 UI에 노출되지 않으며(해시 salt로만 사용) 그대로 둠.
+  - `pitchPassLedger.ts`: 매 고정 스텝 공을 읽어(`capturePassLedgerPre` → `updatePassLedger`) 패스 비행 시작 → 동료 · 원터치 / 상대 / 아웃으로 종료, 종류 `short_safe · forward · through · long_switch · cross · one_touch · keeper · set_piece`, `summarizePassLedger`. RNG 미사용, 읽기 전용.
+  - 조정: `GROUND_PASS_ERROR_BASE / PRESSURE 0.015 / 0.017 → 0.018 / 0.026` + `GROUND_PASS_PRESSURE_SKILL_RELIEF 0.02`, `CROSS_ERROR_BASE 0.027`, `TRAP_PRESSURE_PENALTY 0.28`, `resolveInterceptContactChance` = `INTERCEPT_CONTACT_BASE 0.18 + INTERCEPT_CONTACT_SKILL 0.76 × 읽기`, `LATERAL_READ_BASE_INTENDED 0.22 → 0.18`.
+  - 72하프(강팀 선발 OVR 84~97 / 약팀 66~79) 전 → 후: 짧은 `87.2 → 89.1%` · 원터치 `90.5 → 88.1%` · 전진 `74.6 → 74.0%` · 롱 스위치 `65.0 → 61.5%` · 크로스 `54.2 → 56.8%` · 스루 `55.1 → 54.1%` · 골키퍼 `76.2 → 73.5%` · 세트피스 `74.3 → 69.4%`, 오픈 플레이 `76.9 → 76.2%`, 강 / 약(세트피스 포함) `77.6 / 76.0 → 76.0 / 75.2%`, 가로채기 `7.81 → 8.04` / 하프.
+  - 강 / 약 종류별(후): 짧은 `91.8 / 87.9` · 스루 `58.9 / 47.8` · 롱 `66.7 / 59.2` · 크로스 `58.5 / 54.3` · 원터치 `89.5 / 86.9` · 전진 `75.7 / 73.1`. 전체가 실제 리그 평균(78~86%)보다 낮은 건 하프당 약 `35개`로 압축된 패스 구성에서 스루패스 비중이 약 `19%`이기 때문(종류별 비율 자체는 실축 범위).
+- **3. 경기 사운드 (`pitchMatchSfxSynth.ts` · `pitchMatchSfx.ts` · `pitchMatchEventFeed.ts` 새 파일 · `LiveMatchBroadcast.tsx` · `PitchMatch2D.tsx`)**
+  - `pitchMatchEventFeed.ts`: 매 렌더 프레임 시뮬 상태를 읽어 휘슬 · 패스 · 첫 터치 · 슈팅 · 골대 · 선방 · 블록 · 골 · 돌파 이벤트를 만듦(읽기 전용).
+  - `pitchMatchSfxSynth.ts`: plinkfx 레이어 모델(트랜지언트 + 바디 + 테일, 음수 shape = 지수 감쇠, curve, 필터 스윕) 순수 TS 렌더러, `PITCH_SFX_IDS` 20여 종 × 4테이크, 피크 정규화 · 양 끝 페이드, `renderCrowdBed` 4초 루프 크로스페이드.
+  - `pitchMatchSfx.ts`: `PitchMatchSfxPlayer` — 지연 AudioContext · 리미터 · StereoPanner, `PITCH_SFX_COOLDOWN`, `PITCH_SFX_MAX_VOICES 6`(우선순위 스틸), 2배속 작은 소리 절반 · 4배속 큰 장면만, 연속 돌파 음 상승, 관중 베드는 4초 무소리 뒤 suspend, Web Audio 없으면 no-op, 음소거 키 `rtt.matchSfx.muted`. 중계 바 `Volume2 / VolumeX` 버튼.
+  - 스킬: `.agent/skills/plinkfx/`(maximilianfeix/plinkfx `0ddad9d`, 코드 MIT · 사운드 정의 CC0, `SOURCE.md`) 참고만 — 런타임 의존성 없음.
+- **4. 손맛 (`PitchMatch2D.tsx` · `pitchPixelSprites.ts`)**
+  - 피드 이벤트로 골 · 선방 · 골대 마이크로 쉐이크와 결과 버스트(대본 장면은 기존 reveal), 돌파 순간 1배속 전용 짧은 줌인 · 차분한 잔상 · 잔디 튐, FX 파티클은 공의 그려진 높이(`z0`)에서 생성. 공 높이는 전부 `resolvePitchBallLiftPx`(tanh) 하나로.
+- **5. 구장 (`pitchStadiumRenderer.ts` · `PitchMatch2D.tsx`)**
+  - 잔디 무늬 `StadiumMowPattern` `classic · cross · diamond · wide`, `resolveStadiumMowPattern(homeClubId, theme)`(FNV 해시, 결승은 `cross`), `resolveStadiumMowTone`(격자 4톤 · 다이아몬드 45° 주기 `88` · 넓은 띠 10줄 + 핀 라인), 베이크 캐시 키에 패턴 포함.
+  - 야간 조명 그림자 `floodlightShadows`(`STADIUM_FLOODLIGHT_SHADOW_DIRS` 4방향 알파 `0.15 / 0.13 / 0.09 / 0.08`), 4배속 제외. `PitchStadiumRenderer.isNightProfile()`.
+  - 2.5D 골대: `drawPixelGoalsBackLayer / FrontLayer` 재작성 — 크로스바 높이 `resolveGoalCrossbarScreenLiftPx = PITCH_GOAL_CROSSBAR_LIFT_PX(z 0.38) × ps + 공 기본 높이`, 키스톤 `GOAL_FRAME_LEAN 0.085`, 뒤 지지대 `GOAL_REAR_TOP_DEPTH_FRAC 0.5 / HEIGHT_FRAC 0.8`, 옆 · 지붕 · 뒷그물 메시(약 5px 간격) · 골망 출렁임(`computeNetRippleOffset`) · 프레임 그림자, 금속 튜브(어두운 외곽 + `#e2e8f0` 면 + 흰 하이라이트), 타원 0개.
+- **6. 도트 모션 (`pitchSdSpriteRig.ts` · `pitchPixelSprites.ts` · `pitchSkillBallPhysics.ts` · `pitchSimTypes.ts`)**
+  - `SdPose.headBob` · `stretch`, `applySdOverlappingAction`(몸 높이 변화 `±1.5px`면 머리 1px 지연, `-2.5px` 이하 상승이면 척추 +1px, `|pitch| > SD_OVERLAP_MAX_PITCH 32` · `headAngle` 지정 프레임 제외)를 모든 동작 끝에 적용, `SD_LOOP_ACTIONS`(타이밍 표 loop 플래그와 테스트로 일치). L 티어 큰 머리가 0행에 닿으면 stretch 없이 다시 굽는 헤드룸 가드.
+  - 발 고정 걸음 타이밍: `GAIT_FOOT_LOCK_ACTIONS` 14종, `measureGaitFootTravel` · `resolveGaitFrameShares`(디딤 프레임은 실제 이동 / 보폭, 비행 프레임이 나머지, 균등과 `GAIT_FOOT_LOCK_BLEND 0.6` 혼합) · `resolveGaitFrameForCycle`. 디딤발 미끄러짐 평균 `1.07 → 0.43px`(전력 질주 `2.82 → 1.13` · 치고 달리기 `2.70 → 1.08` · 추격 `1.47 → 0.59`), 최소 프레임 몫 `0.085`.
+  - 새 동작 `shot_bicycle_kick` 10f(`resolveSpecialStrikePose`: 시저스 조건 + `BICYCLE_MIN_Z 0.24` + `cosmeticRoll` `BICYCLE_SHARE 0.5`, 잠금 `0.6`) · `celebrate_knee_slide` 8f(`resolveCelebrationDisplayAction`: 골 키 해시 `KNEE_SLIDE_CELEBRATION_SHARE 0.4`, 득점자만, 렌더 전용) → 전 `114종` · `876프레임`(스트립 `56064px`), 지연 베이킹.
+- **7. 카메라 (`PitchMatch2D.tsx` · `pitchCameraEngine.ts`)**
+  - 판단: 월드 `1600×780` 유지. 4하프 프로브에서 화면에 보이는 범위 모바일 375×235 `61×53m`(선수 `17.3/22`) · 640 `78×53m` · 1024 `79×47m` · 1280 `79×44m`, 높은 공 화면 밖 `0%`, 슈팅 30% 시점 골문 `100%`. 월드를 바꾸면 선수 · 피치 비율 · 베이크 · 테스트가 모두 바뀌고 측정상 이득이 없음.
+  - 리드 프레이밍: 소유자 없는 패스 · 슈팅 비행 중 framing anchor = `ball.destX / destY`(`CAMERA_FRAMING_BLEND 0.35`). 비행 40% 시점 수신 지점 노출 `100 / 100 / 99.1 / 98.3% → 100%`.
+- **8. 테스트**
+  - 새 `v1257NaturalAiPassRealismSoundStadiumMotion.test.ts`(21개): 곡선 · 패스 장부 · 사운드 렌더 · 플레이어 · 이벤트 피드 · 중계 바 토글 · 잔디 무늬 · 조명 그림자 · 골대 · 겹침 동작 · 발 고정 · 새 동작 베이크(4-연결 한 덩어리 · 클리핑 0 · 이웃 중복 0) · 오버헤드킥 선택 · 무릎 슬라이딩 · 리드 프레이밍.
+  - 조정한 기존 테스트: 동작 수 `112 → 114` · `858 → 876` · 스트립 `56064`, 지연 베이킹 목록, 공중 · 런지 · 화면 체공 · 히트스톱 목록, `v1231` 무게중심 이동 상한에 오버헤드킥(시저스와 같은 뒤집기), `v1234` · `v1244` 걸음 프레임 기준을 `resolveGaitFrameForCycle`로, `v1246` 시드 `4..19`, `v1247` 패스 오차 상수, `v1254` 역할 하프 `24` · 문턱 `+0.06`, 릴리스 테스트(v12.57.0 · 탭 `v12570 ~ v12530`, v12.52 탭 내려감, PATCH_NOTES 인덱스 +1, v12.56 `FEATURE`).
+
+---
+
 ## v12.56.0 — 실제 반칙에서만 나오는 카드 · 쓰러졌다 일어나는 선수 · 실제로 나간 공만 코너킥 · 과감한 슈팅과 연속 돌파 · 통통 튀는 옆걸음 · 실제 추가 시간
 
 > 롤백: 로컬 태그 `stable-before-v1256` (`e467be5`, `v12.55.0`) · 작업 브랜치 `claude/gracious-bell-u7q8zd` · 원칙: 라이브 판정 · 대본 모드(`v1143Pitch2dGoalSync`) · `1x / 2x / 4x` 결정론(시뮬레이션 RNG만) · 단일 강체 공 · `sentOff` 제외 규칙을 그대로 지킴. 측정은 헤드리스 하프 전후 비교로.
