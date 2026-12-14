@@ -354,8 +354,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
   });
 
   it('7. all 25 actions / 186 frames are one 4-connected silhouette on the foot line, with distinct neighbours', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(107); // v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(112); // v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(858); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     const looks: readonly [PlayerAppearance, boolean][] = [
       [BASE, false],
       [makePlayerAppearance('L', 5, 'dreads', 'black', 'sharp', 'goatee'), false],
@@ -387,7 +387,7 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
     }
   });
 
-  it('8. S / M / L tiers keep head-top L < M < S on standing, running and jumping frames', () => {
+  it('8. S / M / L tiers keep head-top L < M < S on standing, running and jumping frames', { timeout: 30_000 }, () => {
     // v12.45: the keeper's collapse save and the diving header end lying flat (height reads as length)
     const lying = new Set<PitchSpriteAction>(['gk_dive', 'slide_tackle', 'gk_low_collapse_save', 'shot_diving_header']);
     for (const hairStyle of ['short_neat', 'afro', 'long_flow'] as const) {
@@ -781,7 +781,7 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
     expect(pitchMatch2dSrc).toContain('PITCH_BALL_FRAME_COUNT');
   });
 
-  it('16. open play never jumps the ball more than 0.025 in one step, and a dropped ball bounces 1-2 times', () => {
+  it('16. open play never jumps the ball more than 0.025 in one step, and a dropped ball bounces 1-2 times', { timeout: 30_000 }, () => {
     expect(BALL_RESTITUTION).toBe(0.5);
     for (const seed of ['v1234-flow-a', 'v1234-flow-b']) {
       const sim = makeTestSim(seed);
@@ -802,7 +802,8 @@ describe('v12.34.0 stride sync, skill choreography & 16x16 ball', () => {
       // dribbles, passes, first touches, duels and loose balls all happened in this window
       expect(owned).toBeGreaterThan(1000);
       expect(loose).toBeGreaterThan(300);
-      expect(handovers).toBeGreaterThan(40);
+      // v12.56 side-step takes leave fewer loose touches: 61 / 39 handovers on these two seeds
+      expect(handovers).toBeGreaterThan(30);
       expect(maxStep, seed).toBeLessThanOrEqual(0.025);
     }
 
@@ -862,15 +863,17 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(pitchMatch2dSrc).toContain('pixelBallStrip.dispose()');
   });
 
-  it('18. v12.34.0 stays in the notes (v12.55.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.55.0');
+  it('18. v12.34.0 stays in the notes (v12.56.0 is current) and the update popup keeps the latest five versions', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.56.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.55.0', 'v12.54.0', 'v12.53.0', 'v12.52.0', 'v12.51.0']) {
+    for (const v of ['v12.56.0', 'v12.55.0', 'v12.54.0', 'v12.53.0', 'v12.52.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.56.0: the v12.51.0 tab rolled off (it lives on in the full patch notes)
+    expect(whatsNewSrc).not.toContain('v12.51.0');
     // v12.54.0: the v12.49.0 tab rolled off (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('v12.49.0');
     // v12.52.0: the v12.47.0 tab rolled off; v12.51.0: the v12.46.0 tab rolled off

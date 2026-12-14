@@ -190,7 +190,8 @@ describe('v8.18 Transfer Market, Compact Squad Popup & 2D Simulation Regression 
     expect(state.boxStallTimer).toBeLessThan(0.42);
   });
 
-  it('6b & 6c) rebound/scramble highlights execute cleanly and liveMetrics converge exactly to official half totals', () => {
+  // v12.56: ~4 s alone (side-step reads, added time), over the 5 s default in a full parallel run
+  it('6b & 6c) rebound/scramble highlights execute cleanly and liveMetrics converge exactly to official half totals', { timeout: 30_000 }, () => {
     const { club: homeClub, roster: homeRoster } = getSampleRoster('epl', 0);
     const { club: awayClub, roster: awayRoster } = getSampleRoster('laliga', 0);
 

@@ -438,6 +438,35 @@ function Step4Visual() {
         </div>
       </div>
 
+      {/* v12.56.0: 실제 반칙에서만 나오는 카드 · 추가 시간 보드 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">🟨 반칙이 있어야 카드</span>
+          <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+            v12.56
+          </span>
+        </div>
+        <div className="flex items-center justify-center gap-1.5 rounded bg-emerald-950/70 px-2 py-2 text-[10px] font-extrabold" aria-hidden="true">
+          <span className="rounded bg-raised px-1.5 py-1 text-rose-200 whitespace-nowrap">반칙 휘슬</span>
+          <span className="text-slate-500">→</span>
+          <span className="rounded bg-raised px-1.5 py-1 text-sky-200 whitespace-nowrap">쓰러졌다 일어나기</span>
+          <span className="text-slate-500">→</span>
+          <span className="inline-flex items-center gap-1 rounded bg-raised px-1.5 py-1 text-amber-200 whitespace-nowrap">
+            <span className="inline-block h-2.5 w-2 rounded-[1px] bg-yellow-300" />
+            경고
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 rounded bg-canvas px-2 py-1.5 text-[10px] font-bold tabular-nums">
+          <span className="text-slate-300">
+            시계 <span className="text-white">45+2&apos;</span>
+          </span>
+          <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-px text-[10px] font-black text-amber-200">
+            +3
+          </span>
+          <span className="text-slate-400">공격 중엔 휘슬 대기</span>
+        </div>
+      </div>
+
       {/* v12.55.0: 플레이가 정하는 결과 · 슬로우 하이라이트 미니 도식 */}
       <div className="rounded-md bg-panel p-2.5 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
@@ -795,6 +824,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       '5대 전술은 2D 경기에서 모양부터 다릅니다. 점유는 좁은 패스 길과 원터치, 게겐프레싱은 가장 높은 라인과 2~3명 동시 압박, 역습은 촘촘한 블록과 하프라인에 남는 공격수, 측면 공격은 넓은 폭과 이른 크로스, 밸런스는 경기 흐름에 맞춰 기어를 바꿉니다.',
       '새 역할 4종: 폴스 9가 내려와 센터백을 끌어내면 윙어가 그 뒤로 뛰고, 박스 투 박스는 두 박스를 오가며, 섀도 스트라이커는 늦게 박스로 들어가고, 턱인 풀백은 반대편 풀백이 올라가면 좁혀 3백을 만듭니다. 원터치 연계와 압박 탈출은 정해진 장면이 아니라 선수의 IQ·패스·호흡에서 나옵니다.',
       '상대 감독도 개별 역할·중심축을 씁니다. 매치 프리뷰 [상대 선수별 역할] 탭에서 선수마다 ✓ 대응 중 / ⚠ 주의를 확인하고 [카운터 설정]으로 바로 맞서세요. 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽습니다.',
+      '경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나오고 기록 · 평점과 그대로 맞습니다. 전 · 후반 끝에는 그 하프의 골 · 카드 · 반칙 · 교체만큼 추가 시간이 붙고(스코어보드 +N, 시계 45+2\'), 위험한 공격 중에는 휘슬이 울리지 않습니다. 박스 안에서 각이 열리면 바로 슈팅하고, 드리블이 뛰어난 선수는 두세 명을 연달아 제칩니다.',
       '싱글 플레이 2D 경기의 결과는 미리 정해져 있지 않습니다. 좋은 슈팅이나 결정적인 전개가 시작되면 슬로우가 걸리고, 골 · 선방 · 블록 · 빗나감은 그 순간 경기장에서 갈려 스코어와 평점에 그대로 기록됩니다. 팀 전력은 공격을 만드는 횟수로 나타납니다.',
       '2D 경기는 FIFA 오프사이드 규칙을 따릅니다. 공격수는 패스 타이밍에 맞춰 뛰어들다 한 박자 일찍 나가면 깃발에 걸리고(역습 팀일수록 자주), 박빙 판정은 VAR이 판독해 수비 팀 간접 프리킥으로 다시 시작합니다. 골키퍼도 뒷공간 공을 먼저 걷어내러 나오고, 손 닿는 루즈볼은 바로 잡거나 걷어냅니다. 라보나·베르바토프 턴 같은 화려한 동작은 드리블 85 이상 기술자만 씁니다.',
     ],

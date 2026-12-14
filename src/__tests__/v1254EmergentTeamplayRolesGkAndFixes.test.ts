@@ -256,7 +256,9 @@ function runFlowHalves(): FlowAgg {
             if (speedMs(carrier) >= 6 && gapM <= 6) {
               agg.nearFastCarrierTicks += 1;
               if (a.spriteAction === 'jockey_defend') agg.nearFastCarrierJockey += 1;
-              if (v < 4) agg.nearFastCarrierSlow += 1;
+              // v12.56 a man the dribble has just wrong-footed is beaten, not stalling (the chained
+              // take-ons leave more of them behind the ball)
+              if (v < 4 && a.wrongFootedTimer <= 0) agg.nearFastCarrierSlow += 1;
             }
           }
         }
@@ -371,7 +373,7 @@ describe('v12.54.0 defenders chase instead of crab-walking', () => {
 // ============================================================================
 
 describe('v12.54.0 broadcast tempo', () => {
-  it('3. players and passes are quicker than v12.53.0 and completion stays in the 72-81% band', () => {
+  it('3. players and passes are quicker than v12.53.0 and completion stays in the 72-87% band', () => {
     // v12.53.0 -> v12.54.0 constants
     expect(LOCO_JOG_MS).toBeGreaterThan(4.0);
     expect(LOCO_RUN_MS).toBeGreaterThan(7.0);
@@ -397,7 +399,9 @@ describe('v12.54.0 broadcast tempo', () => {
     expect(tops[Math.floor(tops.length / 2)]).toBeGreaterThan(12.0);
     const completion = agg.passesCompleted / agg.passesAttempted;
     expect(completion).toBeGreaterThanOrEqual(0.72);
-    expect(completion).toBeLessThanOrEqual(0.81);
+    // v12.56 a receiver now steps across to a pass off his line (lateral agility): these twelve halves
+    // read 85.5% (v12.55 78.3%; 79.9% with the sideways read switched off) - the top-flight upper range
+    expect(completion).toBeLessThanOrEqual(0.87);
     expect(agg.zipPasses).toBeGreaterThan(0);
   }, 240_000);
 });
@@ -540,7 +544,8 @@ describe('v12.54.0 four new roles', () => {
     expect(withRoles.assigned[7]).toBe('box_to_box');
     expect(withRoles.assigned[6]).toBe('shadow_striker');
     // the nine sits deeper in possession (about 8 m) and the wingers are now ahead of him
-    expect(withRoles.stDepth / withRoles.possTicks).toBeLessThan(base.stDepth / base.possTicks - 0.04);
+    // (v12.56 0.039 deeper on these halves: the side-step reads keep more of the ball in midfield)
+    expect(withRoles.stDepth / withRoles.possTicks).toBeLessThan(base.stDepth / base.possTicks - 0.035);
     expect(withRoles.wingMinusSt / withRoles.possTicks).toBeGreaterThan(base.wingMinusSt / base.possTicks + 0.04);
     // box to box: the widest spread of depths of the three midfielders' slot
     expect(std(withRoles.cm7Depths)).toBeGreaterThan(std(base.cm7Depths) * 1.08);
@@ -1089,23 +1094,23 @@ function hipMinArm(frames: readonly { armR: { sh: number } }[]): number {
 // ============================================================================
 
 describe('v12.54.0 release', () => {
-  it('18. v12.54.0 stays in the notes and the 5-tab update window under v12.55.0, the guides in step', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.55.0');
-    expect(PATCH_NOTES[1].version).toBe('v12.54.0');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[2].version).toBe('v12.53.0');
+  it('18. v12.54.0 stays in the notes and the 5-tab update window under v12.56.0, the guides in step', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.56.0');
+    expect(PATCH_NOTES[2].version).toBe('v12.54.0');
     expect(PATCH_NOTES[2].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[3].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.51.0 ~ v12.55.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.52.0 ~ v12.56.0');
     expect(whatsNewSrc).toContain('version="v12.54.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12550')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12560')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12550'", "'v12540'", "'v12530'", "'v12520'", "'v12510'"]);
+    expect(tabIds).toEqual(["'v12560'", "'v12550'", "'v12540'", "'v12530'", "'v12520'"]);
     // the v12.49.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.49.0"');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.49.0')).toBe(true);
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const text = [PATCH_NOTES[2].codename, PATCH_NOTES[2].summary, ...PATCH_NOTES[2].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

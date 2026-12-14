@@ -126,6 +126,7 @@ import {
 import { StandingsTable } from './StandingsTable';
 import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
+import { formatMatchEventMinute } from '../../utils/matchMinute';
 
 type SeasonTab = 'match' | 'cup' | 'squad' | 'clubhouse' | 'standings' | 'transfer';
 type RecordSubTab = 'goals' | 'assists' | 'cleanSheets' | 'rating';
@@ -2371,8 +2372,8 @@ export function SeasonDashboard() {
                             key={`${ev.minute}-${idx}`}
                             className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs"
                           >
-                            <span className="w-7 shrink-0 font-display font-bold text-slate-500 tabular-nums">
-                              {ev.minute}&apos;
+                            <span className="min-w-7 shrink-0 font-display font-bold text-slate-500 tabular-nums">
+                              {formatMatchEventMinute(ev)}
                             </span>
                             {evClub && (
                               <ClubTag

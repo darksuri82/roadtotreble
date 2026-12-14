@@ -7,6 +7,8 @@ import {
   PITCH_LINE_OUT_X_MIN,
   PITCH_LINE_OUT_Y_MAX,
   PITCH_LINE_OUT_Y_MIN,
+  PENALTY_BOX_DEPTH,
+  PENALTY_BOX_HALF_WIDTH,
 } from './pitchBallRoll';
 import type {
   BallState,
@@ -550,7 +552,8 @@ export const THROW_IN_STRIP_FRAMES = 6;
 export const THROW_IN_RELEASE_FRAME = 3;
 
 /** v12.33 open-play free kick: whistle for a rough tackle at most once per this many sim seconds. */
-export const FREE_KICK_COOLDOWN_SEC = 24;
+// v12.56 24 -> 16: a half has room for the fouls it really has (the cards come from them)
+export const FREE_KICK_COOLDOWN_SEC = 16;
 /** Wall 9.15m from the ball. */
 export const FREE_KICK_WALL_DISTANCE = 0.09;
 /** From this attacking depth on the free kick is delivered into the box (otherwise a build-up pass). */
@@ -1615,6 +1618,18 @@ function resolveSafeRestartTarget(
   return { target: agents[best.idx] ?? primary, wait: false };
 }
 
+/** v12.56 a short goal kick with one of its two split centre-backs still out of the box. */
+export function isShortGoalKickAwaitingCbs(state: PitchSimState, r: PitchRestartState): boolean {
+  if (r.kind !== 'goal_kick' || r.goalKickMode !== 'short_buildup') return false;
+  const agents = teamOf(state, r.teamIsHome);
+  for (const idx of r.offerIdxs.slice(0, 2)) {
+    const a = agents[idx];
+    if (!a || idx === 0 || idx === r.takerIdx || a.sentOff) continue;
+    if (getAttackDepth(r.teamIsHome, a.x) > PENALTY_BOX_DEPTH || Math.abs(a.y - 0.5) > PENALTY_BOX_HALF_WIDTH) return true;
+  }
+  return false;
+}
+
 /** v12.47 one beat for the receivers to check in (the thrower goes back to the overhead hold). */
 function beginRestartCheckInWait(state: PitchSimState, r: PitchRestartState, taker: PlayerAgentState): void {
   r.checkInWaited = true;
@@ -1741,7 +1756,8 @@ export function resolveSetPieceSprayArcPoints(
  * `quickOnly` (a Director highlight is about to start) skips the showcase callouts.
  */
 export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean): boolean {
-  if (state.director || state.restart) return false;
+  // v12.56 the ball resting in the net after a goal is not "out": the kick-off cut owns the restart
+  if (state.director || state.restart || state.sceneCut) return false;
   const ball = state.ball;
   if (ball.ownerIdx !== null) {
     // v12.52 a ball run over the line at a player's feet is out as well: he played it last
@@ -2694,6 +2710,12 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
     } else {
       resetBallToSpot(state, r.spotX, r.spotY, null, null, { isHome: r.teamIsHome, idx: r.takerIdx });
       if (r.timer < r.readyDuration) return;
+      // v12.56 a short goal kick is played to the centre-backs in the box (2019 law): the keeper waits
+      // for the two of them to get in there, within the restart's total budget
+      if (isShortGoalKickAwaitingCbs(state, r) && (r.elapsed ?? 0) < MAX_RESTART_TOTAL_SEC - RESTART_READY_BUDGET_MARGIN_SEC) {
+        state.stats.goalKickCbWaits = (state.stats.goalKickCbWaits ?? 0) + 1;
+        return;
+      }
     }
     r.phase = 'release';
   }

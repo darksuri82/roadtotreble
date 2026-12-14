@@ -206,6 +206,15 @@ export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdF
       return localFrame >= 1 && localFrame <= 4 ? 'shout' : 'determined';
     case 'gk_tip_over_bar':
       return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
+    // v12.56 a grimace getting up; the agile reactions are all focus, the side lunge a shout at full stretch
+    case 'foul_get_up':
+    case 'side_shuffle_hop':
+    case 'quick_hop_adjust':
+      return 'determined';
+    case 'lateral_stretch_reach':
+      return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
+    case 'side_trap_cushion':
+      return localFrame >= 4 ? 'confident' : 'determined';
     default:
       return 'confident';
   }
@@ -5184,6 +5193,64 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     armR: { sh: 8 + (k % 2) * 2, el: 70, ab: -50 },
   }));
 
+  // --- v12.56 get-up and agile lateral reactions ----------------------------
+  // up off the turf after a foul: flat, the palms push him up, a knee under him, up, a shake of the legs
+  const foulGetUp = sdFramesFromKeys(8, [
+    [0, K({ y: 24, p: 80, ha: 36, af: 2, bob: -1.6, R: [-40, 92, 12], L: [-70, 34, 10], aR: [110, 70, 40], aL: [80, 60, 34] })],
+    [2, K({ y: 26, p: 58, ht: 8, bob: -3.0, R: [40, 118, 14], L: [-40, 70, 12], aR: [70, 16, 30], aL: [64, 18, 30], hl: [0, 1] })],
+    [4, K({ y: 28, p: 30, ht: 8, bob: -2.6, R: [66, 106, 20], L: [-26, 96, 16], aR: [40, 70, 34], aL: [30, 60, 30] })],
+    [6, K({ y: 28, p: 14, ht: 4, bob: -1.0, R: [34, 54, 16], L: [-10, 34, 14], aR: [10, 50, 26], aL: [16, 50, 26] })],
+    [7, K({ y: 30, p: 4, R: [8, 18, 10], L: [-6, 14, 10], aR: [-8, 40, 22], aL: [14, 56, 30] })],
+  ], false);
+  // springy side shuffle: low, on the balls of his feet, little hops across - the feet come together in
+  // the air and land apart, never crossing
+  const sideShuffleHop: SdPose[] = [0, 1, 2, 3, 4, 5, 6, 7].map((k) => {
+    // a half-frame phase so the sway never sits on zero: frames k and k + 4 lean opposite ways
+    const s = Math.sin(((k + 0.5) / 8) * Math.PI * 2);
+    const c = Math.cos((k / 4) * Math.PI * 2);
+    return {
+      yaw: 64,
+      headYaw: 70,
+      headTilt: 5,
+      pitch: 10,
+      dx: r1(s * 1.6),
+      air: [0, 1.4, 2.2, 0.8, 0, 1.4, 2.2, 0.8][k],
+      bob: [-1.2, 0, 0, -0.4, -1.2, 0, 0, -0.4][k],
+      faceMood: 'determined' as const,
+      hairLag: { x: s > 0 ? -1 : 1, y: k % 4 === 2 ? 1 : 0 },
+      legR: { hip: r1(22 + s * 6), knee: r1(46 - c * 14), ab: r1(18 + c * 10) },
+      legL: { hip: r1(24 - s * 6), knee: r1(48 - c * 14), ab: r1(18 + c * 10) },
+      armR: { sh: r1(34 + c * 8), el: r1(56), ab: r1(40 + s * 8) },
+      armL: { sh: r1(36 + c * 8), el: r1(56), ab: r1(40 - s * 8) },
+    };
+  });
+  // side lunge at a ball going past: one push, the near leg shoots out sideways at full stretch (the
+  // toe gets to it), the other knee bent deep under him, arms out for balance, then back over his feet
+  const lateralStretchReach = sdFramesFromKeys(6, [
+    [0, K({ y: 66, p: 8, bob: -0.8, R: [22, 42, 22], L: [20, 40, 22], aR: [40, 44, 40], aL: [40, 44, 40] })],
+    [1, K({ y: 68, p: 10, r: 6, bob: -1.4, R: [14, 30, 40], L: [30, 70, 14], aR: [56, 30, 60], aL: [48, 40, 52] })],
+    [3, K({ y: 70, p: 12, r: 16, bob: -2.6, ht: 8, R: [8, 6, 64, 24], L: [42, 96, 8], aR: [70, 20, 84], aL: [64, 30, 72], hl: [1, 0] })],
+    [4, K({ y: 70, p: 12, r: 14, bob: -2.4, ht: 8, R: [10, 10, 60, 30], L: [40, 92, 8], aR: [66, 24, 80], aL: [60, 32, 68] })],
+    [5, K({ y: 66, p: 8, r: 4, bob: -1.0, R: [18, 34, 30], L: [26, 56, 16], aR: [44, 40, 48], aL: [42, 42, 46] })],
+  ], false);
+  // quick double hop to re-set the feet for a ball coming off line: up, down, up again a half step over
+  const quickHopAdjust = sdFramesFromKeys(6, [
+    [0, K({ y: 40, p: 8, bob: -1.0, R: [20, 44, 14], L: [16, 42, 14], aR: [30, 50, 30], aL: [28, 52, 30] })],
+    [1, K({ y: 44, p: 6, air: 2.0, R: [12, 22, 20], L: [10, 20, 8], aR: [36, 44, 34], aL: [34, 46, 34], hl: [0, 1] })],
+    [2, K({ y: 46, p: 10, bob: -1.4, R: [22, 50, 18], L: [18, 46, 10], aR: [30, 50, 30], aL: [28, 52, 30] })],
+    [3, K({ y: 50, p: 6, air: 1.6, R: [12, 22, 8], L: [10, 20, 20], aR: [36, 44, 34], aL: [34, 46, 34], hl: [0, 1] })],
+    [4, K({ y: 52, p: 10, bob: -1.2, R: [20, 46, 12], L: [18, 44, 16], aR: [30, 50, 30], aL: [28, 52, 30] })],
+    [5, K({ y: 52, p: 6, bob: -0.4, R: [14, 30, 12], L: [10, 28, 12], aR: [24, 54, 28], aL: [22, 56, 28] })],
+  ], false);
+  // inside-foot trap across the body: the foot opens out to meet the ball from the side, gives with it
+  // and drags it under him, the arms out, the head down on it
+  const sideTrapCushion = sdFramesFromKeys(6, [
+    [0, K({ y: 56, p: 8, ht: 10, R: [30, 40, 30, -20], L: [12, 30, 14], aR: [40, 40, 44], aL: [36, 42, 44] })],
+    [2, K({ y: 58, p: 12, ht: 16, bob: -0.6, R: [26, 32, 42, -24], L: [16, 40, 12], aR: [50, 34, 56], aL: [44, 38, 52], hl: [0, 1] })],
+    [3, K({ y: 58, p: 12, ht: 16, bob: -0.8, R: [12, 48, 26, -16], L: [18, 44, 12], aR: [46, 36, 52], aL: [40, 40, 48] })],
+    [5, K({ y: 54, p: 6, ht: 8, fm: 'confident', R: [6, 22, 14], L: [8, 24, 12], aR: [24, 50, 30], aL: [22, 52, 30] })],
+  ], false);
+
   const base: Record<PitchSpriteAction, readonly SdPose[]> = {
     idle,
     jog,
@@ -5297,6 +5364,11 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     gk_wave_push_up: gkWavePushUp,
     gk_hold_bounce: gkHoldBounce,
     gk_hold_jog_scan: gkHoldJogScan,
+    foul_get_up: foulGetUp,
+    side_shuffle_hop: sideShuffleHop,
+    lateral_stretch_reach: lateralStretchReach,
+    quick_hop_adjust: quickHopAdjust,
+    side_trap_cushion: sideTrapCushion,
   };
   // v12.45 the hand-made 6f strips of the core actions gain spline in-betweens (8-10f)
   const loops: readonly PitchSpriteAction[] = ['idle', 'shield_scan', 'gk_ready'];

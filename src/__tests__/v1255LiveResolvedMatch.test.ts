@@ -46,7 +46,8 @@ describe('v12.55 live-resolved match: the 2D match decides the record', () => {
       metrics: metrics(),
     };
     const merged = mergeLiveHalfEvents(engine, outcome);
-    expect(merged.map((e) => `${e.minute}:${e.type}`)).toEqual(['20:yellow', '31:goal']);
+    // v12.56 bookings are the pitch's too: the engine's scheduled yellow goes with the engine goals
+    expect(merged.map((e) => `${e.minute}:${e.type}`)).toEqual(['31:goal']);
     expect(countRecordGoals(merged, 'H', 'A')).toEqual({ home: 0, away: 1 });
   });
 

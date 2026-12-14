@@ -885,7 +885,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
   // 4. 2D Pitch Simulation Real Movements & Behaviors
   // ═══════════════════════════════════════════════════════════════════════
   describe('4) 2D Pitch Simulation Role Behaviors (Regista, Overlapping WB & Set-Piece Staging)', () => {
-    it('measurably increases Regista touches, hold time, return passes & switches in 2D pitch simulation', { timeout: 60000 }, () => {
+    it('measurably increases Regista touches, hold time, return passes & switches in 2D pitch simulation', { timeout: 240000 }, () => {
       const homeSquad = buildStandard433Squad('p2d-h');
       const awaySquad = buildStandard433Squad('p2d-a');
 
@@ -919,9 +919,11 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       expect(regProfiles[5].returnPassBias).toBeGreaterThan(0.45);
       expect(regProfiles[5].carrierHoldMult).toBeGreaterThan(baseProfiles[5].carrierHoldMult);
 
-      // Multi-seed 2D pitch simulation comparison (20 seeds x 1800 ticks = 30s * 20)
+      // Multi-seed 2D pitch simulation comparison (60 seeds x 1800 ticks = 30s * 60)
       // v12.32: real lane interceptions add variance, so the sample doubles (assertions unchanged)
       // v12.49: return passes now compete on EPV (fewer, noisier per seed), so the sample doubles again
+      // v12.56: fouls, bookings and side-step reads break up more holds; 60 seeds read the pivot's
+      // hold ratio at 1.30 (v12.55: 1.49) where 20 swing 0.99-1.34, so the sample triples
       let baseTouches = 0;
       let regTouches = 0;
       let baseHoldSum = 0;
@@ -933,7 +935,7 @@ describe('Player-Centric Tactics Phase 1: Suitability, Matchups, Set-Pieces, Sub
       let baseSwitches = 0;
       let regSwitches = 0;
 
-      for (let s = 1; s <= 20; s += 1) {
+      for (let s = 1; s <= 60; s += 1) {
         const baseSim = createPitchSimState({
           seed: `regista-bench-${s}`,
           homeTeamId: USER_CLUB_ID,

@@ -89,6 +89,7 @@ import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 import { PitchMatch2D } from './PitchMatch2D';
 import type { PitchLiveHalfReport } from './PitchMatch2D';
+import { formatMatchEventMinute } from '../../utils/matchMinute';
 
 export interface LiveMatchBroadcastOverride {
   state: {
@@ -299,6 +300,8 @@ export function LiveMatchBroadcast({
     metrics: PitchSimLiveMetrics;
   } | null>(null);
   const [minute, setMinute] = useState<number>(0);
+  // v12.56 the added time on the board and the minute of it being played (from the pitch)
+  const [addedTime, setAddedTime] = useState<{ announced: number; minute: number }>({ announced: 0, minute: 0 });
   const [selectedTactic, setSelectedTactic] = useState<TacticId>(
     halftime?.userTacticAtKickoff ?? state.defaultTactic,
   );
@@ -598,6 +601,12 @@ export function LiveMatchBroadcast({
     setMinute((prev) => (nextMin > prev ? nextMin : prev));
   }, []);
 
+  const handleSimAddedTimeChange = useCallback((announced: number, addedMinute: number) => {
+    setAddedTime((prev) =>
+      prev.announced === announced && prev.minute === addedMinute ? prev : { announced, minute: addedMinute },
+    );
+  }, []);
+
   const handleSimEventReveal = useCallback((eventKey: string) => {
     setRevealedHighlightKeys((prev) =>
       prev.includes(eventKey) ? prev : [...prev, eventKey],
@@ -726,11 +735,14 @@ export function LiveMatchBroadcast({
           if (liveResolveActive && ev.half === liveResolveHalf && isLiveResolvedEventType(ev.type)) {
             return false;
           }
+          // v12.56 a booking is listed when the pitch shows it (the foul's card / the next stoppage)
           const isHighlight =
             ev.type === 'goal' ||
             ev.type === 'save' ||
             ev.type === 'chance' ||
-            ev.type === 'var_offside';
+            ev.type === 'var_offside' ||
+            ev.type === 'yellow' ||
+            ev.type === 'red';
           if (isHighlight) {
             if (revealedHighlightKeys.includes(key)) return true;
             if (
@@ -808,6 +820,13 @@ export function LiveMatchBroadcast({
       !needsExtraTimeAt90) ||
     isExtraTimeDone ||
     isPenaltiesDone;
+
+  // v12.56 in added time the clock reads 45+N; the board's minutes sit beside it until the whistle
+  const inPlayingHalf =
+    phase === 'first_half' || phase === 'second_half' || phase === 'extra_time' || phase === 'extra_time_2';
+  const addedOnClock = inPlayingHalf ? addedTime.minute : 0;
+  const addedOnBoard = inPlayingHalf && !halfCompleted ? addedTime.announced : 0;
+  const clockLabel = addedOnClock > 0 ? `${minute}+${addedOnClock}'` : `${minute}'`;
 
   // Live Score derived strictly from revealed goal events up to current clock minute
   const liveHomeGoals = visibleEvents.filter(
@@ -2188,7 +2207,7 @@ export function LiveMatchBroadcast({
               </span>
             )}
             <span className="font-display whitespace-nowrap text-sm font-bold text-white tabular-nums">
-              {competitionTitle} · {minute}&apos;
+              {competitionTitle} · {clockLabel}
             </span>
             <span className="inline-flex items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-[11px] font-black text-slate-100 tabular-nums whitespace-nowrap">
               <span className={home.isUser ? 'text-emerald-300' : 'text-slate-200'}>
@@ -2400,8 +2419,13 @@ export function LiveMatchBroadcast({
                               ? minute > 90
                                 ? "120' AET"
                                 : "90' FT"
-                              : `${minute}'`}
+                              : clockLabel}
                   </span>
+                  {addedOnBoard > 0 && (
+                    <span className="whitespace-nowrap rounded border border-amber-400/40 bg-amber-500/15 px-1.5 py-px text-[10px] font-black text-amber-200 tabular-nums">
+                      +{addedOnBoard}
+                    </span>
+                  )}
                   {isTwoLegSecond && (
                     <span className="hud-chip border-sky-400/40 bg-sky-500/20 text-sky-200">
                       합산 {liveAggHome}:{liveAggAway}
@@ -2807,6 +2831,7 @@ export function LiveMatchBroadcast({
                   onHalfComplete={handleSimHalfComplete}
                   liveResolve={liveResolveActive}
                   onLiveEvent={handleSimLiveEvent}
+                  onAddedTimeChange={handleSimAddedTimeChange}
                 />
                 {!override?.touchlineLockerOnly && touchlineBarNode}
               </div>
@@ -2843,8 +2868,8 @@ export function LiveMatchBroadcast({
                                     : 'border-transparent bg-slate-400/4 text-slate-400'
                         }`}
                       >
-                        <span className="w-6 sm:w-7 shrink-0 font-display text-[10px] sm:text-[11px] font-bold text-slate-400 tabular-nums">
-                          {ev.minute}&apos;
+                        <span className="min-w-6 sm:min-w-7 shrink-0 font-display text-[10px] sm:text-[11px] font-bold text-slate-400 tabular-nums">
+                          {formatMatchEventMinute(ev)}
                         </span>
                         <div className="flex flex-wrap items-center gap-1 min-w-0">
                           {evClub &&
@@ -3501,8 +3526,8 @@ export function LiveMatchBroadcast({
                       key={`${ev.minute}-${ev.type}-${idx}`}
                       className="flex items-start gap-2 rounded-md bg-slate-400/5 px-2.5 py-1.5 text-[11px] text-slate-300"
                     >
-                      <span className="w-7 shrink-0 font-display font-bold text-slate-500 tabular-nums">
-                        {ev.minute}&apos;
+                      <span className="min-w-7 shrink-0 font-display font-bold text-slate-500 tabular-nums">
+                        {formatMatchEventMinute(ev)}
                       </span>
                       {evClub && ev.type !== 'halftime' && ev.type !== 'fulltime' && ev.type !== 'kickoff' && (
                         <ClubTag

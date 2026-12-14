@@ -131,27 +131,39 @@ function defensiveMod(r: MatchPlayerRating, gf: number, ga: number): number {
   return 0;
 }
 
+/** v12.56 what a booking / a sending-off costs a man's match rating (the result engine's own terms). */
+export const LIVE_YELLOW_RATING_MOD = -0.25;
+export const LIVE_RED_RATING_MOD = -1.1;
+
 function goalContribution(events: MatchEvent[]): {
   goals: Map<string, number>;
   assists: Map<string, number>;
   ownGoals: Map<string, number>;
+  cards: Map<string, number>;
 } {
   const goals = new Map<string, number>();
   const assists = new Map<string, number>();
   const ownGoals = new Map<string, number>();
+  const cards = new Map<string, number>();
   for (const ev of events) {
+    if ((ev.type === 'yellow' || ev.type === 'red') && ev.scorerId) {
+      const d = ev.type === 'red' ? LIVE_RED_RATING_MOD : LIVE_YELLOW_RATING_MOD;
+      cards.set(ev.scorerId, (cards.get(ev.scorerId) ?? 0) + d);
+      continue;
+    }
     if (ev.type !== 'goal') continue;
     if (ev.scorerId) goals.set(`${ev.teamId}:${ev.scorerId}`, (goals.get(`${ev.teamId}:${ev.scorerId}`) ?? 0) + 1);
     if (ev.assistId) assists.set(`${ev.teamId}:${ev.assistId}`, (assists.get(`${ev.teamId}:${ev.assistId}`) ?? 0) + 1);
     if (ev.ownGoalPlayerId) ownGoals.set(ev.ownGoalPlayerId, (ownGoals.get(ev.ownGoalPlayerId) ?? 0) + 1);
   }
-  return { goals, assists, ownGoals };
+  return { goals, assists, ownGoals, cards };
 }
 
 /**
  * v12.55 the player ratings re-based on the record as it now stands: the same terms the result engine
  * rates a match with (goals 1.15, assists 0.72, the result, a clean sheet, an own goal), applied to
  * what changed - everything else in a man's rating (his form, his minutes) is kept.
+ * v12.56 the bookings / sending-offs the pitch gave (or took back) are rated the same way.
  */
 export function rebaseLiveRatings(params: {
   ratings: MatchPlayerRating[];
@@ -186,7 +198,8 @@ export function rebaseLiveRatings(params: {
       (teamResultMod(gf1, ga1) - teamResultMod(gf0, ga0)) +
       (defensiveMod(r, gf1, ga1) - defensiveMod(r, gf0, ga0)) +
       (joker(g1, a1) - joker(g0, a0)) -
-      (og1 - og0) * 0.5;
+      (og1 - og0) * 0.5 +
+      ((after.cards.get(r.playerId) ?? 0) - (before.cards.get(r.playerId) ?? 0));
     const teamXg0 = isHome ? params.oldXg.home : params.oldXg.away;
     const teamXg1 = isHome ? params.newXg.home : params.newXg.away;
     const xg = r.position === 'GK' ? 0 : round2(r.xg * (teamXg0 > 0.01 ? teamXg1 / teamXg0 : 1));

@@ -5,6 +5,44 @@
 
 ---
 
+## v12.56.0 — 실제 반칙에서만 나오는 카드 · 쓰러졌다 일어나는 선수 · 실제로 나간 공만 코너킥 · 과감한 슈팅과 연속 돌파 · 통통 튀는 옆걸음 · 실제 추가 시간
+
+> 롤백: 로컬 태그 `stable-before-v1256` (`e467be5`, `v12.55.0`) · 작업 브랜치 `claude/gracious-bell-u7q8zd` · 원칙: 라이브 판정 · 대본 모드(`v1143Pitch2dGoalSync`) · `1x / 2x / 4x` 결정론(시뮬레이션 RNG만) · 단일 강체 공 · `sentOff` 제외 규칙을 그대로 지킴. 측정은 헤드리스 하프 전후 비교로.
+
+- **1. 실제 반칙에서만 나오는 카드 (`pitchDiscipline.ts` 새 파일 · `pitchSimEngine.ts` · `pitchLiveResolve.ts` · `liveResolveMerge.ts` · `LiveMatchBroadcast.tsx` · `MatchReportPanel.tsx` · `MatchDetailModal.tsx`)**
+  - 원인: 라이브 하프에도 결과 엔진 기록의 `yellow` / `red`가 넘어가 경기장 장면과 상관없는 시점에 리본이 뜨고, 기록 · 타임라인 · 평점이 2D와 어긋났음.
+  - 라이브 하프는 `LIVE_RESOLVED_EVENT_TYPES`에 `yellow` · `red`를 넣어 기록 카드를 경기장에 넘기지 않음. 불린 반칙마다 `judgeFoulBooking`(Law 12)이 판단: DOGSO(제쳐짐 · 돌파 중 · 깊이 `0.68` · 중앙 `0.24` 안 · 골문 쪽 수비 0명) 퇴장, serious foul play(뒤에서 `0.8` · `SERIOUS_FOUL_RED_SHARE 0.16` × 공격성), 무모한 반칙 `0.66`, 역습을 끊는 전술적 반칙 `0.82`, 반복(`2`회 이상) `0.72`, 가벼운 반칙은 동작별 낮은 확률, 두 번째 경고 퇴장. 퇴장은 `isPitchRedAllowed`(후반 `55분`부터), 그 전의 두 번째 경고감은 구두 경고.
+  - 카드는 `sim.liveEvents`로 기록되고 `rebaseLiveRatings`가 경고 `-0.25` · 퇴장 `-1.1`을 평점에 반영. 리본은 그 카드가 실제로 꺼내질 때만(공이 멈춘 뒤 한 장씩).
+  - 대본 모드(멀티 리그): 기록 카드는 가능하면 그 선수의 반칙으로 만들고, 못 만들면(골키퍼 · 화면 밖 반칙 · 항의) 다음 경기 중단 때 보여 줌. 플레이 중 리본은 없음(`stats.cardRibbonOnly` 감시).
+- **2. 쓰러졌다 일어나는 선수 · 얼지 않는 22명 (`pitchSkillBallPhysics.ts` · `pitchSimEngine.ts` · `pitchRestartEngine.ts` · `pitchSdSpriteRig.ts`)**
+  - 원인: 휘슬 순간 전원 속도를 0으로 끊어 동상처럼 서 있다가 세트피스 배치로 순간 이동하듯 움직였음.
+  - 접촉 → 쓰러짐(`1.5~2.5초`) → 휘슬 → 새 `foul_get_up`(`0.62초`, 무릎을 꿇은 선수는 마지막 `40%`만) → 세트피스. 휘슬 뒤에는 걸음으로 감속하고, 같은 팀 동료가 쓰러진 선수에게 다가가며, 나머지는 프리킥 위치로 걸어감. 프리킥 사이 최소 간격 `FREE_KICK_COOLDOWN_SEC 24 → 16`.
+- **3. 실제로 나간 공만 코너킥 (`pitchRestartEngine.ts` · `pitchSimEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchTacticalAiEngine.ts`)**
+  - 골 뒤 골망 안의 공은 아웃이 아님(`sceneCut` 동안 `tryBeginOpenPlayRestart` 건너뜀) — 골 뒤 코너킥 · 골킥 0.
+  - 대본 코너 장면에서 슈팅이 안 나왔으면(공을 다투거나 바이라인으로 가는 중) 코너를 주지 않고 cue를 놓아 줌(`releaseDirectorCueForRestart`, cue당 `DIRECTOR_MAX_RELEASES_PER_CUE`).
+  - 라인 앞 동결 공: 정규화 속도 `0.004` 문턱 아래의 잔속도로 공이 라인 `y=0.001`에 42초 서 있던 버그. 루즈볼 적분 문턱을 `ROLL_STOP_SPEED`(m/s)로 바꾸고, 그 아래면 속도를 0으로. 라인 안에서 멈출 공(`isLooseBallComingToRestInside`)은 쫓는 목표를 라인까지 허용(`clampBallChaseTarget`), 나갈 공은 기존처럼 안쪽에서 기다림.
+  - 짧은 골킥: 두 센터백이 박스 밖이면 재개 예산 안에서 골키퍼가 기다림(`isShortGoalKickAwaitingCbs`, `stats.goalKickCbWaits`).
+  - 측정: 가짜 코너(`phantomCornerWhistles`) `0`.
+- **4. 과감한 슈팅과 연속 돌파 (`pitchTacticalAiEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchSimEngine.ts` · `pitchLiveResolve.ts`)**
+  - `isDecisiveStrikeWindow`: 박스(깊이 `0.805` · 측면 `0.22`) 또는 D(측면 `0.12` · 가장 가까운 수비 `6m` 밖), 시야 `0.8`, 골문 각도 `14°` 이상이면 바로 슈팅(점수 `+0.24`). 발 맞추기 `0.14~0.42초`(마무리 · 침착성). 각도 0 근처 슈팅 남발 없음.
+  - 연속 돌파: 드리블 `84` 이상, 한 명을 제친 뒤 `2.2초` 안에 앞을 막는 다음 수비수에게 다시(최대 `3명`), 사람마다 `-8%`, 두 명 압박 · 체력 감점. 실패하면 라이브 공격 끝, 제쳐진 수비수가 끌어내리면 전술적 반칙(`TAKE_ON_FOUL_SHARE`). 상태 `state.dribbleChain`, 골은 `finishType 'solo_finish'` · `dribbleBeatCount`, 기록 문구 `수비 N명을 연달아 제친`.
+- **5. 통통 튀는 옆걸음 · 새 64×64 동작 5종 (`pitchSkillBallPhysics.ts` · `pitchSdSpriteRig.ts` · `pitchPixelSprites.ts` · `PitchMatch2D.tsx`)**
+  - `stepLateralBallReactions`: 공이 몸 옆 `1.0~4.2m`(루즈볼 `2.4m`)로 `0.8초` 안에 지나가면 옆걸음 홉(초속 `4.0~6.0m`) · 짧은 홉(`1.8m` 안) · 옆으로 뻗기(`+0.3~0.6m`). 읽는 확률 `resolveLateralReadChance` = 패스 `0.22` / 루즈볼 `0.12` + 민첩성 × `0.3` + IQ × `0.15`(`0.1~0.8`). 질주 중(`옆걸음 최고 × 1.6` 초과) 금지, 뻗어 받은 공은 첫 터치 감점(`TRAP_STRETCH_PENALTY 0.2`, 옆걸음 `0.4`배). 라인 밖으로 나가는 공은 예측에서 제외.
+  - 버그 수정: 자기 포즈 잠금 때문에 다음 틱에 스스로 취소되어 질주하는 선수가 옆걸음 몸을 하던 문제(최대 `16.9m/s`) — `isLateralPose` 예외 · 취소 시 잠금 해제.
+  - 새 동작 `foul_get_up` 8f · `side_shuffle_hop` 8f · `lateral_stretch_reach` 6f · `quick_hop_adjust` 6f · `side_trap_cushion` 6f, 전 `112종` · `858프레임`. 모두 지연 베이킹(킥오프 프리웜 없음), 4-연결 1덩어리 · 클리핑 0 · 이웃 중복 프레임 0.
+- **6. 실제 추가 시간과 자연스러운 종료 휘슬 (`pitchSimEngine.ts` · `pitchLiveResolve.ts` · `PitchMatch2D.tsx` · `LiveMatchBroadcast.tsx` · `utils/matchMinute.ts` · `types/league.ts`)**
+  - Law 7: 골 `50초` · 경고 `30초` · 반칙 `12초` · VAR `70초` · 교체 `30초` · 페널티킥 `60초` + 기본(전반 `0.6` · 후반 `1.6` · 연장 `0.3`분), 범위 전반 `1~6` · 후반 `2~9` · 연장 `0~3`분(`resolveAnnouncedAddedMinutes`).
+  - 보드는 정규 끝 `0.6분` 전, 스코어보드 `+N` · 시계 `45+2'`. 시간이 다 돼도 슈팅 · 위험 공격(깊이 `0.62`) · 세트피스 중엔 공이 나가거나 공격이 끊길 때까지 대기(최대 `12초` · 보드 초과 `2분`), 종료 휘슬 `1.3초` 동안 감속.
+  - 하위 호환: `matchMinuteFloat`는 `endMinute`에서 멈추고 추가 분은 `state.addedTime`에서 따로 셈 — 기존 `matchMinuteFloat <= endMinute` 가정 그대로. 기록 이벤트의 `addedMinute`는 선택 필드(`formatMatchEventMinute`).
+- **7. 측정 (헤드리스 하프, 전후 비교)**
+  - 라이브 72하프(v12.55는 48하프): 하프당 슈팅 `5.92 → 6.26` · 유효 `2.92 → 3.13` · xG `0.826 → 0.816` · 골 `0.875 → 0.76` · 패스 성공 `93.3% → 95.7%`(옆걸음 반응을 끄면 `93.5%`) · 가로채기 `7.35 → 7.2` · 스로인 `1.06 → 0.83` · 골킥 `2.19 → 1.5`, 바로 때린 슈팅 `0.74` · 2명+ 연속 돌파 `0.42` · 옆걸음 `4.1` · 돌파 저지 반칙 `0.56` · 전술적 반칙 `0.53`.
+  - 24하프: 추가 시간 전반 평균 `+2.25`분(1~4) · 후반 `+3.0`분(2~4), 보드 초과 평균 `0.15`분(최대 `0.77`), 종료 휘슬 19번 공격 끊김 · 5번 공 나감. 반칙 휘슬 `1.42` · 경고 `0.67` / 하프, 퇴장 1번, 가짜 코너 0.
+  - 반응 확률을 넣기 전(모두 반응)에는 패스 성공 `99%` · 스로인 `0.33`까지 올라가 실력 기반 읽기 · 뻗기 감점 · 라인 예측 · 루즈볼 `2.4m`로 되돌림.
+- **8. 조정한 기존 테스트**: 릴리스 테스트(v12.56.0 · 탭 `v12560 ~ v12520`, `v12.51` 탭 내려감, PATCH_NOTES 인덱스 +1, v12.55 `FEATURE`), 스프라이트 수 `858` · 스트립 `54912`. 옆걸음 · 반칙 · 카드로 시드 흐름이 바뀌어 표본 잡음이 커진 테스트는 표본을 늘리고 측정값을 주석에 남김: v1251 #11(점유 패스 ≥ 밸런스 × `0.9` — 24하프 v12.55 `16.8 : 16.5`, v12.56 `16.5 : 17.5`), Regista(`20 → 60`시드, 비율 `1.30`), v1254 #6(폴스 9 여유 `0.04 → 0.035`, 측정 `0.039`), v1234 #16(핸드오버 `> 40 → > 30`, 측정 `61 / 39`), 느린 파일 몇 개 `timeout 30s`. 새 `v1256MatchFlowAttackAgilityAddedTime.test.ts`(18개).
+- **9. 남은 숙제**: 2D 하프가 약 `90초`로 압축되어 반칙 · 카드가 실제 경기보다 적음(경고 경기당 약 `1.3`). 패스 성공률이 v12.55보다 높음 — 낮추려면 `resolveLateralReadChance` 기본값부터. 멀티 리그는 대본 방식 그대로.
+
+---
+
 ## v12.55.0 — 결과를 미리 정하지 않는 경기 · 좋은 장면에 걸리는 슬로우 · 지나가는 공에 몸을 던지는 선수 · 박스 안 연계 · 두 손으로 잡는 골키퍼
 
 > 롤백: 로컬 태그 `stable-before-v1255` (`10317b6`, `v12.54.0`) · 작업 브랜치 `claude/dreamy-gates-ynzqyx` · 원칙: 싱글 플레이 2D는 결과를 미리 정하지 않음. 슬로우는 장면이 시작될 때 걸리고, 결과는 경기장의 물리가 정함

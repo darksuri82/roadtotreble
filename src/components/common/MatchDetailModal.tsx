@@ -9,6 +9,7 @@ import { ClubTag } from './ClubTag';
 import { JerseySvg } from './JerseySvg';
 import { PlayerNameButton } from './PlayerNameButton';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
+import { formatMatchEventMinute } from '../../utils/matchMinute';
 
 export interface MatchDetailModalProps {
   match?: MatchResult | null;
@@ -295,7 +296,7 @@ export function MatchDetailModal({
                 {homeGoalsList.map((ev, idx) => (
                   <div key={idx} className="flex flex-wrap items-center gap-1 text-slate-200">
                     <span className="tabular-nums text-[11px] font-bold text-emerald-400">
-                      {ev.minute}&apos;
+                      {formatMatchEventMinute(ev)}
                     </span>
                     <span>⚽</span>
                     {ev.scorerId && onSelectPlayer ? (
@@ -361,7 +362,7 @@ export function MatchDetailModal({
                     )}
                     <span>⚽</span>
                     <span className="tabular-nums text-[11px] font-bold text-sky-400">
-                      {ev.minute}&apos;
+                      {formatMatchEventMinute(ev)}
                     </span>
                   </div>
                 ))}
@@ -476,8 +477,8 @@ export function MatchDetailModal({
                             : 'text-slate-400'
                     }`}
                   >
-                    <span className="w-8 shrink-0 tabular-nums text-[11px] font-bold text-slate-500">
-                      {ev.minute}&apos;
+                    <span className="min-w-8 shrink-0 tabular-nums text-[11px] font-bold text-slate-500">
+                      {formatMatchEventMinute(ev)}
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                       {evClub &&

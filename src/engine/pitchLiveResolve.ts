@@ -15,7 +15,8 @@ import type { PitchLiveMoment, PitchLiveTouch, PitchSimState, PlayerAgentState }
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
 
 /** Result-engine records that a live-resolved match does not replay (decided on the pitch instead). */
-export const LIVE_RESOLVED_EVENT_TYPES: readonly MatchEvent['type'][] = ['goal', 'save', 'chance', 'var_offside'];
+// v12.56 bookings too: a live half's cards are the referee's answer to the pitch's own fouls
+export const LIVE_RESOLVED_EVENT_TYPES: readonly MatchEvent['type'][] = ['goal', 'save', 'chance', 'var_offside', 'yellow', 'red'];
 
 export function isLiveResolvedEventType(type: MatchEvent['type']): boolean {
   return LIVE_RESOLVED_EVENT_TYPES.includes(type);
@@ -172,6 +173,18 @@ export function resolveLiveEventMinute(state: Pick<PitchSimState, 'matchMinuteFl
   return Math.max(state.startMinute + 1, Math.min(state.endMinute, m));
 }
 
+/** v12.56 the minute of added time it is (0 in regular time): a record line reads 45+N / 90+N. */
+export function resolveLiveAddedMinute(state: Pick<PitchSimState, 'addedTime'>): number {
+  const at = state.addedTime;
+  if (!at || at.playedMinutes <= 0) return 0;
+  return Math.max(1, Math.ceil(at.playedMinutes - 1e-6));
+}
+
+function withAddedMinute(state: Pick<PitchSimState, 'addedTime'>, ev: MatchEvent): MatchEvent {
+  const added = resolveLiveAddedMinute(state);
+  return added > 0 ? { ...ev, addedMinute: added } : ev;
+}
+
 function agentName(agent: PlayerAgentState | undefined): string {
   return agent?.profile.name ?? '';
 }
@@ -191,7 +204,7 @@ export function buildLiveGoalEvent(params: {
   const minute = resolveLiveEventMinute(state);
   if (credit.ownGoalIdx >= 0) {
     const og = def[credit.ownGoalIdx];
-    return {
+    return withAddedMinute(state, {
       minute,
       half: state.half,
       type: 'goal',
@@ -202,12 +215,17 @@ export function buildLiveGoalEvent(params: {
       xgDelta: 0,
       highlightOutcome: 'goal',
       description: `${agentName(og)}의 몸에 맞고 골문 안으로! 자책골입니다.`,
-    };
+    });
   }
   const scorer = atk[credit.scorerIdx];
   const assist = credit.assistIdx >= 0 ? atk[credit.assistIdx] : undefined;
   const finish = params.isPenalty ? '페널티킥' : params.isHeader ? '헤더' : credit.deflected ? '굴절된 슈팅' : '슈팅';
-  return {
+  // v12.56 a goal at the end of a run past two or three men says so
+  const chain = state.dribbleChain;
+  const beaten =
+    chain && chain.isHome === credit.isHome && chain.carrierIdx === credit.scorerIdx && chain.count >= 2 ? chain.count : 0;
+  const lead = beaten > 0 ? `수비 ${beaten}명을 연달아 제친 ` : '';
+  return withAddedMinute(state, {
     minute,
     half: state.half,
     type: 'goal',
@@ -218,12 +236,16 @@ export function buildLiveGoalEvent(params: {
     assistName: assist ? agentName(assist) : undefined,
     xgDelta: params.xg,
     isPenalty: params.isPenalty || undefined,
-    finishType: params.isPenalty ? 'penalty' : params.isHeader ? 'header' : 'inside_shot',
+    finishType: params.isPenalty ? 'penalty' : params.isHeader ? 'header' : beaten > 0 ? 'solo_finish' : 'inside_shot',
+    ...(beaten > 0 ? { dribbleBeatCount: beaten } : {}),
     highlightOutcome: 'goal',
-    description: assist
-      ? `${agentName(assist)}의 패스를 받은 ${agentName(scorer)}의 ${finish}, 골!`
-      : `${agentName(scorer)}의 ${finish}, 골!`,
-  };
+    description:
+      beaten > 0
+        ? `${lead}${agentName(scorer)}의 ${finish}, 골!`
+        : assist
+          ? `${agentName(assist)}의 패스를 받은 ${agentName(scorer)}의 ${finish}, 골!`
+          : `${agentName(scorer)}의 ${finish}, 골!`,
+  });
 }
 
 /** The live save / chance record (the result engine's 'save' / 'chance' shape). */
@@ -238,7 +260,7 @@ export function buildLiveShotEvent(params: {
   const { state, isHome } = params;
   const atk = isHome ? state.homeAgents : state.awayAgents;
   const shooter = atk[params.shooterIdx];
-  return {
+  return withAddedMinute(state, {
     minute: resolveLiveEventMinute(state),
     half: state.half,
     // a save record names the side that saved it (result engine convention)
@@ -248,7 +270,7 @@ export function buildLiveShotEvent(params: {
     scorerName: agentName(shooter),
     xgDelta: params.xg,
     description: `${agentName(shooter)}의 ${params.detail}`,
-  };
+  });
 }
 
 /** A highlight-worthy moment (a big chance) needs at least this xG, or a clear 1v1 / box move. */

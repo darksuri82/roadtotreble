@@ -8,6 +8,7 @@ import { ClubTag } from '../common/ClubTag';
 import { JerseySvg } from '../common/JerseySvg';
 import { PlayerNameButton } from '../common/PlayerNameButton';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
+import { formatMatchEventMinute } from '../../utils/matchMinute';
 
 interface MatchReportPanelProps {
   match: MatchResult;
@@ -237,7 +238,7 @@ export function MatchReportPanel({
             {homeGoalEvents.map((ev, i) => (
               <div key={i} className="text-slate-200 flex items-center gap-1 flex-wrap">
                 <span className="font-display tabular-nums text-emerald-400">
-                  {ev.minute}&apos;
+                  {formatMatchEventMinute(ev)}
                 </span>
                 {ev.scorerId && onSelectPlayer ? (
                   <PlayerNameButton
@@ -298,7 +299,7 @@ export function MatchReportPanel({
                   </span>
                 )}
                 <span className="font-display tabular-nums text-amber-400">
-                  {ev.minute}&apos;
+                  {formatMatchEventMinute(ev)}
                 </span>
               </div>
             ))}
@@ -351,8 +352,8 @@ export function MatchReportPanel({
                         : 'text-slate-400'
                 }`}
               >
-                <span className="w-7 shrink-0 font-display text-xs font-bold text-slate-500 tabular-nums">
-                  {ev.minute}&apos;
+                <span className="min-w-7 shrink-0 font-display text-xs font-bold text-slate-500 tabular-nums">
+                  {formatMatchEventMinute(ev)}
                 </span>
                 <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                   {evClub && ev.type !== 'halftime' && ev.type !== 'fulltime' && ev.type !== 'kickoff' && (
