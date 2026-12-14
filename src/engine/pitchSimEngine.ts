@@ -9,6 +9,7 @@ import type {
 } from '../types/league';
 import type {
   ActivePhysicalDuelState,
+  PitchAddedTimeState,
   BallFlightType,
   DirectorCueState,
   DirectorScrambleMode,
@@ -20,6 +21,8 @@ import type {
   PitchSimTeamInput,
   PitchSkillMoveId,
   PitchLiveMoment,
+  PitchDisciplineState,
+  PitchPendingBooking,
   PlayerAgentState,
   SimVec2,
   TeamTacticalDoctrine,
@@ -27,9 +30,17 @@ import type {
 import { advanceLocomotionAnimPhase, computeAgentAnimTimerRate } from './pitchSimTypes';
 import { createRefereeState, stepReferee } from './pitchReferee';
 import {
+  buildPitchBookingEvent,
+  createPitchDisciplineState,
+  judgeFoulBooking,
+  PITCH_TACTIC_FOUL_MULT,
+  resolveFoulAggression,
+} from './pitchDiscipline';
+import {
   buildLiveGoalEvent,
   estimateLiveShotXg,
   filterLiveResolveScheduledEvents,
+  resolveLiveEventMinute,
   observeLiveTouches,
   beginLiveMoment,
   resolveLiveGoalCredit,
@@ -59,6 +70,10 @@ import {
   applyAgentSteering,
   applyContactLunge,
   applyFoulContactMotions,
+  LOCO_ABS_MAX_SPEED_MS,
+  resolveLateralReachBonusM,
+  stepLateralBallReactions,
+  stepFoulDownBody,
   cosmeticRoll,
   FOUL_PROTEST_AT_SEC,
   FOUL_PROTEST_SEC,
@@ -106,6 +121,11 @@ import {
   setAgentPose,
   SKILL_MOVE_CATALOG,
   stepActiveSkillMove,
+  countDoubleTeamDefenders,
+  DRIBBLE_CHAIN_MAX,
+  DRIBBLE_CHAIN_WINDOW_SEC,
+  isChainDribbler,
+  resolveTakeOnDuelProb,
   stepBallPhysics,
   showBroadcastBanner,
   triggerPitchCallout,
@@ -150,6 +170,7 @@ import {
   beginOpenPlayFreeKick,
   beginOffsideIndirectFreeKick,
   isInsideOwnPenaltyArea,
+  MAX_RESTART_TOTAL_SEC,
   resolveDuelFoulChance,
   DUEL_FOUL_NEAR_BOX_DEPTH,
   stepOpenPlayRestart,
@@ -219,11 +240,13 @@ import {
   evaluatePassPathInterception,
   evaluateSpotClearance,
   executeCarrierUtilityDecision,
+  isDecisiveStrikeWindow,
   launchOpenPlayShotOnGoal,
   MIN_BOX_FINISH_SHOT_DEPTH,
   MIN_DIRECT_FK_SHOT_DEPTH,
   MIN_LONG_RANGE_SHOT_DEPTH,
   MIN_OPEN_PLAY_SHOT_DEPTH,
+  resolveDecisiveStrikeSetSec,
   SHAPE_DRIFT_BACK_PACE,
   triggerOpenPlayBoxAction,
   updateTeamAgentsTactical,
@@ -968,6 +991,12 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     director: null,
     scheduledEvents: config.liveResolve ? filterLiveResolveScheduledEvents(config.events) : [...config.events],
     liveResolve: config.liveResolve === true,
+    // v12.56 bookings already on the record before this half (a second yellow is a red)
+    discipline: createPitchDisciplineState(config.events, config.startMinute),
+    pendingBookings: [],
+    dribbleChain: null,
+    takeOnResult: null,
+    addedTime: createAddedTimeState(),
     liveEvents: [],
     liveTouches: [],
     liveMoment: null,
@@ -1191,6 +1220,12 @@ export const DIRECTOR_CUE_OVERDUE_MINUTES = 0.4;
 export const DIRECTOR_HELD_CLOCK_SHARE = 0.3;
 /** The held-back clock is never slowed past this many match minutes after the cue's minute. */
 export const DIRECTOR_HELD_CLOCK_MAX_LATE_MINUTES = 0.5;
+/**
+ * v12.56 while a scheduled highlight is being played (before its reveal) the clock waits this far past
+ * its minute: a set piece re-staged late (the first try was lost to a restart) still lands on the
+ * minute the record gives it.
+ */
+export const DIRECTOR_PLAYING_CLOCK_HOLD_MINUTES = 0.45;
 /** v12.48 everybody reacts to the kick-off on his own beat, then builds up to full pace. */
 export const KICKOFF_STARTUP_REACT_MIN_SEC = 0.06;
 export const KICKOFF_STARTUP_REACT_MAX_SEC = 0.42;
@@ -2020,7 +2055,9 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
     // still plays it (a miscued clearance / a spill that falls to the attackers), never stands on it
     let guardedDef: PlayerAgentState | undefined;
     let guardedD = Number.POSITIVE_INFINITY;
-    const looseReachM = (ag: PlayerAgentState) => (ag.slotIndex === 0 ? GK_HANDS_REACH_M : LOOSE_CONTROL_REACH_M);
+    // v12.56 a man in the side lunge gets his toe further to a ball rolling past
+    const looseReachM = (ag: PlayerAgentState) =>
+      ag.slotIndex === 0 ? GK_HANDS_REACH_M : LOOSE_CONTROL_REACH_M + resolveLateralReachBonusM(ag);
     const looseGapM = (ag: PlayerAgentState) => sweptBodyGapM(ag, ball.prevX, ball.prevY, ball.x, ball.y);
     if (ball.z <= LOOSE_BALL_COLLECT_MAX_Z) {
       for (const sideHome of [true, false]) {
@@ -3127,6 +3164,12 @@ function stepCornerEarnBuild(
     dirCue.stageTimer >=
     earnDur - 0.25 + EARN_SET_PIECE_ADVANTAGE_SEC + CORNER_EARN_BUILD_EXTRA_SEC + drivingGrace
   ) {
+    // v12.56 the strike never came (he was still winning the ball / getting to the byline): no corner
+    // from nowhere - the move goes back to open play and is staged again from a later ball
+    if ((state.directorCueReleases?.[dirCue.key] ?? 0) < DIRECTOR_MAX_RELEASES_PER_CUE) {
+      releaseDirectorCueForRestart(state, dirCue);
+      return;
+    }
     // Referee had already blown for an earlier offence (rare: only after advantage ran out)
     beginEarnWhistle(state, dirCue, false);
   }
@@ -3669,22 +3712,13 @@ function findBookedSlot(agents: PlayerAgentState[], playerId: string | undefined
 
 /**
  * v12.51 a booking of this half still unplayed when it ends (a highlight ran over its whole window) is
- * reported by the ribbon (no whistle), and a sending-off still takes the man out.
+ * shown at the final whistle (v12.56: queued for the stoppage, never a mid-play ribbon).
  */
 function flushDueBookings(state: PitchSimState): void {
   for (const { key, event } of state.scheduledEvents) {
     if (event.type !== 'yellow' && event.type !== 'red') continue;
     if (state.handledEventKeys.has(key) || event.minute < state.startMinute || event.minute > state.endMinute) continue;
-    state.handledEventKeys.add(key);
-    const isHome = event.teamId === state.homeTeamId;
-    const agents = isHome ? state.homeAgents : state.awayAgents;
-    const idx = findBookedSlot(agents, event.scorerId);
-    const kind = event.type === 'red' ? 'red_card' : 'yellow_card';
-    showBroadcastBanner(state, kind, isHome, {
-      subtitle: event.scorerName ?? (idx >= 0 ? agents[idx].profile.name : ''),
-      whistle: false,
-    });
-    if (event.type === 'red' && idx >= 0) sendOffAgent(state, agents[idx]);
+    queueRecordBooking(state, key, event);
     state.stats.cardRibbonOnly = (state.stats.cardRibbonOnly ?? 0) + 1;
   }
 }
@@ -3704,7 +3738,242 @@ function sendOffAgent(state: PitchSimState, agent: PlayerAgentState | undefined)
     ball.ownerIdx = null;
     ball.flightType = 'loose';
   }
+  // v12.56 a card shown at a stoppage can fall on the man about to take the restart: the nearest
+  // team-mate steps up instead (the sent-off man never takes it)
+  const r = state.restart;
+  const kp = state.kickoffPending;
+  const spotTaker = r && r.teamIsHome === agent.isHome && r.takerIdx === agent.slotIndex;
+  const kickTaker = kp && kp.teamIsHome === agent.isHome && (kp.takerIdx === agent.slotIndex || kp.receiverIdx === agent.slotIndex);
+  if (spotTaker || kickTaker) {
+    const mates = agent.isHome ? state.homeAgents : state.awayAgents;
+    const sx = r ? r.spotX : ball.x;
+    const sy = r ? r.spotY : ball.y;
+    let alt: PlayerAgentState | undefined;
+    let best = Infinity;
+    for (const m of mates) {
+      if (m.slotIndex === 0 || m.sentOff || m.slotIndex === agent.slotIndex) continue;
+      if (kp && (m.slotIndex === kp.takerIdx || m.slotIndex === kp.receiverIdx)) continue;
+      const d = Math.hypot(m.x - sx, m.y - sy);
+      if (d < best) {
+        best = d;
+        alt = m;
+      }
+    }
+    if (alt && r && spotTaker) {
+      r.takerIdx = alt.slotIndex;
+      if (r.phase !== 'walk') {
+        r.phase = 'walk';
+        r.timer = 0;
+      }
+    }
+    if (alt && kp && kickTaker) {
+      if (kp.takerIdx === agent.slotIndex) kp.takerIdx = alt.slotIndex;
+      else kp.receiverIdx = alt.slotIndex;
+    }
+  }
 }
+
+// ============================================================================
+// v12.56 discipline: a card is shown for a foul that really happened, with the ball dead
+// ============================================================================
+
+function disciplineOf(state: PitchSimState): PitchDisciplineState {
+  return (state.discipline ??= createPitchDisciplineState([], 0));
+}
+
+function queueBooking(state: PitchSimState, b: Omit<PitchPendingBooking, 'waited'>): void {
+  const q = (state.pendingBookings ??= []);
+  if (q.some((p) => p.key === b.key)) return;
+  q.push({ ...b, waited: 0 });
+}
+
+/**
+ * v12.56 a record booking (scripted match) that could not be played as a foul (the man is the keeper,
+ * off the pitch, or nobody on the ball came near him) is never reported mid-play: it waits for the
+ * next stoppage and is shown then (an offence the referee let go for the advantage, dissent ...).
+ */
+function queueRecordBooking(state: PitchSimState, key: string, event: MatchEvent): void {
+  state.handledEventKeys.add(key);
+  const isHome = event.teamId === state.homeTeamId;
+  const agents = isHome ? state.homeAgents : state.awayAgents;
+  const found = event.scorerId ? agents.find((a) => a.profile.playerId === event.scorerId) : undefined;
+  queueBooking(state, {
+    isHome,
+    idx: found ? found.slotIndex : -1,
+    playerId: event.scorerId,
+    playerName: event.scorerName ?? found?.profile.name ?? '',
+    color: event.type === 'red' ? 'red' : 'yellow',
+    reason: 'record',
+    isSecondYellow: event.isSecondYellow,
+    key,
+    minute: event.minute,
+    live: false,
+  });
+}
+
+/**
+ * v12.56 the ball is dead long enough to stop for a card: a restart still walking into its shape (with
+ * time left in its budget), the kick-off being staged / the cut after a goal, or the final whistle.
+ */
+export function isStoppageForBooking(state: PitchSimState): boolean {
+  if (state.addedTime?.finalWhistle) return true;
+  if (state.kickoffPending || state.sceneCut) return true;
+  const r = state.restart;
+  if (!r || r.phase !== 'walk') return false;
+  return MAX_RESTART_TOTAL_SEC - (r.elapsed ?? 0) >= CARD_SHOW_SEC + 0.6;
+}
+
+/** v12.56 one waiting card at a time, after the whistle beat, only while the ball is dead. */
+function stepPendingBookings(state: PitchSimState, dt: number): void {
+  const q = state.pendingBookings;
+  if (!q || q.length === 0) return;
+  for (const b of q) b.waited += dt;
+  if (state.whistlePauseTimer > 0 || state.cardFoul) return;
+  if (state.cardFlash && state.cardFlash.ttl > state.cardFlash.maxTtl - CARD_SHOW_SEC) return;
+  if (!isStoppageForBooking(state)) return;
+  const b = q.shift();
+  if (b) showPendingBooking(state, b);
+}
+
+function showPendingBooking(state: PitchSimState, b: PitchPendingBooking): void {
+  const agents = b.isHome ? state.homeAgents : state.awayAgents;
+  const found = b.playerId ? agents.find((a) => a.profile.playerId === b.playerId) : b.idx >= 0 ? agents[b.idx] : undefined;
+  const onPitch = found !== undefined && !found.sentOff;
+  if (onPitch && found) {
+    state.cardFlash = { isHome: b.isHome, idx: found.slotIndex, color: b.color, ttl: CARD_FLASH_SEC, maxTtl: CARD_FLASH_SEC };
+  }
+  showBroadcastBanner(state, b.color === 'red' ? 'red_card' : 'yellow_card', b.isHome, {
+    subtitle: b.playerName,
+    whistle: false,
+  });
+  // the restart waits for the card to be shown
+  const r = state.restart;
+  if (r && r.phase === 'walk') r.walkDuration = Math.max(r.walkDuration, r.timer + CARD_SHOW_SEC);
+  if (b.color === 'red' && found) sendOffAgent(state, found);
+  if (b.live) {
+    const key = `live:${state.half}:${state.liveEvents.length + 1}`;
+    state.liveEvents.push({
+      key,
+      event: buildPitchBookingEvent({
+        minute: b.minute,
+        half: state.half,
+        teamId: b.isHome ? state.homeTeamId : state.awayTeamId,
+        playerId: b.playerId,
+        playerName: b.playerName,
+        color: b.color,
+        reason: b.reason,
+        isSecondYellow: b.isSecondYellow,
+        style: b.style,
+        addedMinute: b.addedMinute,
+      }),
+    });
+    if (b.color === 'red') state.stats.liveReds = (state.stats.liveReds ?? 0) + 1;
+    else state.stats.liveYellows = (state.stats.liveYellows ?? 0) + 1;
+    const reasons = (state.stats.liveBookingReasons ??= {});
+    reasons[b.reason] = (reasons[b.reason] ?? 0) + 1;
+  } else {
+    state.handledEventKeys.add(b.key);
+    state.revealedEventKeys.add(b.key);
+    state.stats.stoppageBookings = (state.stats.stoppageBookings ?? 0) + 1;
+  }
+}
+
+/** v12.56 the fouled man's team-mates of the fouler still goal-side of him (DOGSO / promising attack). */
+function countGoalSideDefenders(state: PitchSimState, foulerIsHome: boolean, foulerIdx: number, victim: PlayerAgentState): number {
+  const defs = foulerIsHome ? state.homeAgents : state.awayAgents;
+  const victimDepth = getAttackDepth(!foulerIsHome, victim.x);
+  let n = 0;
+  for (const d of defs) {
+    if (d.slotIndex === 0 || d.slotIndex === foulerIdx || d.sentOff) continue;
+    if (getAttackDepth(!foulerIsHome, d.x) <= victimDepth + 0.004) continue;
+    if (Math.abs(d.y - victim.y) > 0.3) continue;
+    n += 1;
+  }
+  return n;
+}
+
+/**
+ * v12.56 every whistled open-play foul goes through here: the referee counts it (persistent
+ * infringement, the added time) and, in a live-resolved half, decides the card on what the foul was.
+ * The card itself is shown once the whistle beat is over (`stepPendingBookings`).
+ */
+function noteWhistledFoul(
+  state: PitchSimState,
+  params: {
+    foulerIsHome: boolean;
+    foulerIdx: number;
+    victimIdx: number;
+    style: PitchFoulStyle;
+    fromBehind: number;
+    defenderBeaten: boolean;
+    /** the fouled man's pace toward goal when it happened (m/s) */
+    victimPaceMs: number;
+  },
+): void {
+  const disc = disciplineOf(state);
+  const fouler = (params.foulerIsHome ? state.homeAgents : state.awayAgents)[params.foulerIdx];
+  const victim = (params.foulerIsHome ? state.awayAgents : state.homeAgents)[params.victimIdx];
+  if (!fouler || !victim) return;
+  const pid = fouler.profile.playerId;
+  const priorFouls = disc.fouls[pid] ?? 0;
+  disc.fouls[pid] = priorFouls + 1;
+  if (params.foulerIsHome) disc.teamFoulsHome += 1;
+  else disc.teamFoulsAway += 1;
+  if (!state.liveResolve || disc.sentOffIds[pid]) return;
+  const minute = resolveLiveEventMinute(state);
+  const doctrine = params.foulerIsHome ? state.homeDoctrine : state.awayDoctrine;
+  const verdict = judgeFoulBooking({
+    style: params.style,
+    fromBehind: params.fromBehind,
+    defenderBeaten: params.defenderBeaten,
+    attackDepth: getAttackDepth(!params.foulerIsHome, victim.x),
+    centrality: Math.abs(victim.y - 0.5),
+    goalSideDefenders: countGoalSideDefenders(state, params.foulerIsHome, params.foulerIdx, victim),
+    breakingAway: params.victimPaceMs >= LIVE_BREAKAWAY_MIN_MS,
+    priorFouls,
+    yellowsBefore: disc.yellows[pid] ?? 0,
+    minute,
+    half: state.half,
+    aggression: resolveFoulAggression({
+      def: fouler.profile.attrs.def,
+      phy: fouler.profile.attrs.phy,
+      staminaPct: fouler.staminaPct,
+      ballWinner: fouler.profile.playstyles.includes('ball_winner'),
+      tacticFoulMult: PITCH_TACTIC_FOUL_MULT[doctrine.tactic] ?? 1,
+    }),
+    roll: nextSimRng(state),
+  });
+  if (verdict.warning) {
+    disc.warnings += 1;
+    state.stats.bookingWarnings = (state.stats.bookingWarnings ?? 0) + 1;
+    return;
+  }
+  if (verdict.card === 'none' || !verdict.reason) return;
+  if (verdict.card === 'yellow') disc.yellows[pid] = (disc.yellows[pid] ?? 0) + 1;
+  else disc.sentOffIds[pid] = true;
+  queueBooking(state, {
+    isHome: params.foulerIsHome,
+    idx: fouler.slotIndex,
+    playerId: pid,
+    playerName: fouler.profile.name,
+    color: verdict.card,
+    reason: verdict.reason,
+    isSecondYellow: verdict.isSecondYellow,
+    key: `livecard:${state.half}:${state.simTime.toFixed(3)}:${pid}`,
+    minute,
+    live: true,
+    style: params.style,
+    addedMinute: resolveAddedMinuteNow(state),
+  });
+  // the free kick waits for the card
+  const r = state.restart;
+  if (r && r.phase === 'walk') {
+    r.walkDuration = Math.max(r.walkDuration, state.whistlePauseTimer + CARD_SHOW_SEC + 0.15);
+  }
+}
+
+/** v12.56 a fouled man running at goal at least this fast (m/s) was breaking away. */
+export const LIVE_BREAKAWAY_MIN_MS = 3.0;
 
 /**
  * v12.35 yellow-card events of the match engine are played on the pitch at their minute:
@@ -3729,11 +3998,9 @@ function tryBeginCardFoul(state: PitchSimState): void {
   const playerName = due.event.scorerName ?? (idx >= 0 ? agents[idx].profile.name : '');
   // v12.51 a sending-off (second booking or straight red) is played the same way, with the red card
   const color: 'yellow' | 'red' = due.event.type === 'red' ? 'red' : 'yellow';
-  const cardBanner = color === 'red' ? 'red_card' : 'yellow_card';
   if (idx < 0) {
-    // He is no longer on the pitch (or is the keeper): the ribbon alone reports the booking
-    state.handledEventKeys.add(due.key);
-    showBroadcastBanner(state, cardBanner, isHome, { subtitle: playerName, whistle: false });
+    // He is no longer on the pitch (or is the keeper): v12.56 the card waits for the next stoppage
+    queueRecordBooking(state, due.key, due.event);
     return;
   }
   const ball = state.ball;
@@ -3743,11 +4010,9 @@ function tryBeginCardFoul(state: PitchSimState): void {
   );
   const overdue = state.matchMinuteFloat >= deadline;
   if (overdue) {
-    // v12.48 no man on the ball came near him in time: the booking (an offence off camera, dissent)
-    // is reported by the ribbon alone - never a whistle for a "foul" on somebody 30 m away
-    state.handledEventKeys.add(due.key);
-    showBroadcastBanner(state, cardBanner, isHome, { subtitle: playerName, whistle: false });
-    if (color === 'red') sendOffAgent(state, agents[idx]);
+    // v12.48 no man on the ball came near him in time: never a whistle for a "foul" on somebody 30 m
+    // away. v12.56 the booking (an offence off camera, dissent) is shown at the next stoppage
+    queueRecordBooking(state, due.key, due.event);
     state.stats.cardRibbonOnly = (state.stats.cardRibbonOnly ?? 0) + 1;
     return;
   }
@@ -3786,10 +4051,10 @@ function stepCardFoulCut(state: PitchSimState, dt: number): void {
   const cf = state.cardFoul;
   if (!cf || cf.whistled) return;
   if (state.director || state.restart) {
-    // A highlight / restart took over first: the booking is reported by the ribbon alone
+    // A highlight / restart took over first: v12.56 the card waits for the ball to be dead
     state.cardFoul = null;
-    showBroadcastBanner(state, cf.color === 'red' ? 'red_card' : 'yellow_card', cf.isHome, { subtitle: cf.playerName, whistle: false });
-    if (cf.color === 'red') sendOffAgent(state, (cf.isHome ? state.homeAgents : state.awayAgents)[cf.idx]);
+    const due = state.scheduledEvents.find((e) => e.key === cf.key);
+    if (due) queueRecordBooking(state, due.key, due.event);
     return;
   }
   const agents = cf.isHome ? state.homeAgents : state.awayAgents;
@@ -3844,6 +4109,15 @@ function stepCardFoulCut(state: PitchSimState, dt: number): void {
   });
   state.activeDuel = null;
   state.activeSkillMove = null;
+  noteWhistledFoul(state, {
+    foulerIsHome: cf.isHome,
+    foulerIdx: cf.idx,
+    victimIdx: victim.slotIndex,
+    style: cardFoulStyle,
+    fromBehind: isChallengeFromBehind(fouler, victim) ? 1 : 0,
+    defenderBeaten: false,
+    victimPaceMs: 0,
+  });
   // v12.47 the foul ribbon names the fouled player, the card ribbon (next) the booked one
   showBroadcastBanner(state, 'foul', !cf.isHome, {
     subtitle: `${victim.profile.name} · ${FOUL_STYLE_LABELS[cardFoulStyle]}`,
@@ -3871,6 +4145,8 @@ function stepCardFoulAftermath(state: PitchSimState, dt: number): void {
       whistle: false,
     });
     state.stats.cardCuts += 1;
+    // v12.56 the timeline shows the booking when the pitch shows it
+    state.revealedEventKeys.add(cf.key);
     if (cf.color === 'red') sendOffAgent(state, (cf.isHome ? state.homeAgents : state.awayAgents)[cf.idx]);
     // v12.37: play was stopped once, by the foul whistle. While the card is up nobody is frozen: the
     // fouled side walks into its free-kick shape (no second ribbon, no second whistle) and the kick
@@ -3887,21 +4163,36 @@ function stepCardFoulAftermath(state: PitchSimState, dt: number): void {
 }
 
 /** Referee's whistle beat: play is held, every player eases to a stop over a breath. */
+/** v12.56 at the whistle the players come off their run into a walk (rate /s), they do not freeze. */
+export const WHISTLE_BEAT_EASE_RATE = 3.6;
+/** v12.56 ... down to a walking pace (m/s), from which the set-piece walk-up takes over. */
+export const WHISTLE_BEAT_WALK_MS = 1.1;
+
 function stepWhistleBeat(state: PitchSimState, dt: number): void {
-  const decay = Math.exp(-7 * dt);
+  const decay = Math.exp(-WHISTLE_BEAT_EASE_RATE * dt);
+  const walk = WHISTLE_BEAT_WALK_MS / PITCH_LENGTH_M;
   for (const agents of [state.homeAgents, state.awayAgents]) {
     for (let i = 0; i < agents.length; i += 1) {
       const a = agents[i];
       a.prevX = a.x;
       a.prevY = a.y;
-      // v12.50 the challenge / the fall / the protest play out while play is held
+      // v12.56 the fouled man stays down, then gets up, whatever the whistle holds
+      if (stepFoulDownBody(a, dt)) continue;
+      // v12.50 the challenge / the protest play out while play is held; v12.56 a standing man's idle
+      // keeps breathing (no frozen frame)
       if (a.spriteActionLockTimer > 0) {
         a.spriteAnimTimer += dt * computeAgentAnimTimerRate(a.spriteAction, 0);
         a.spriteActionLockTimer = Math.max(0, a.spriteActionLockTimer - dt);
+      } else if (a.spriteAction === 'idle') {
+        a.spriteAnimTimer += dt * computeAgentAnimTimerRate(a.spriteAction, 0);
       }
-      if ((a.foulDownTimer ?? 0) > 0) a.foulDownTimer = Math.max(0, (a.foulDownTimer ?? 0) - dt);
-      a.vx *= decay;
-      a.vy *= decay;
+      const v0 = Math.hypot(a.vx, a.vy);
+      // eased off the run toward a walk (a man already walking keeps walking, then the walk-up takes him)
+      const v1 = v0 > walk ? Math.max(walk, v0 * decay) : v0 * decay;
+      if (v0 > 1e-9) {
+        a.vx *= v1 / v0;
+        a.vy *= v1 / v0;
+      }
       const step = Math.hypot(a.vx, a.vy) * dt;
       if (step < 1e-6) {
         a.vx = 0;
@@ -4352,7 +4643,7 @@ export const LIVE_ATTACK_MIN_DEPTH = 0.3;
 type LiveAttackPlan = { pattern: HighlightPatternId; route: AttackRouteId; w: number };
 
 /** v12.55 the moves a side plays, by its identity (Barça triangles, Wenger one-touch into the box ...). */
-function resolveLiveAttackPlans(doctrine: TeamTacticalDoctrine, hasDribbler: boolean): LiveAttackPlan[] {
+function resolveLiveAttackPlans(doctrine: TeamTacticalDoctrine, dribbleRating: number | null): LiveAttackPlan[] {
   const t = doctrine.tactic;
   const plans: LiveAttackPlan[] =
     t === 'possession'
@@ -4386,7 +4677,11 @@ function resolveLiveAttackPlans(doctrine: TeamTacticalDoctrine, hasDribbler: boo
               { pattern: 'cut_inside_curler', route: 'cut_inside_curler', w: 0.1 },
               { pattern: 'u_buildup_switch', route: 'u_buildup_switch', w: 0.06 },
             ];
-  if (hasDribbler) plans.push({ pattern: 'through_ball_1v1', route: 'solo_dribble', w: 0.12 });
+  // v12.56 the better he dribbles, the more often he goes himself (a top dribbler about one in four)
+  if (dribbleRating !== null) {
+    const w = clamp(0.12 + (dribbleRating - LIVE_ATTACK_SOLO_MIN_DRI) * 0.022, 0.12, 0.38);
+    plans.push({ pattern: 'through_ball_1v1', route: 'solo_dribble', w });
+  }
   return plans;
 }
 
@@ -4458,7 +4753,10 @@ function stepLiveChanceFlow(state: PitchSimState): void {
   const dt = FIXED_DT * state.localPaceMult;
   state.liveFlowSec += dt;
   if (ball.ownerIdx === null || ball.ownerTeamIsHome === null || ball.ownerIdx === 0) return;
-  if (state.matchMinuteFloat >= state.endMinute - 0.4) return;
+  // v12.56 added time counts: the half's end is its last minute plus what is left on the board
+  const effectiveEnd = resolveEffectiveHalfEndMinute(state);
+  const minuteNow = state.matchMinuteFloat + (state.addedTime?.playedMinutes ?? 0);
+  if (minuteNow >= effectiveEnd - 0.4) return;
   const isHome = ball.ownerTeamIsHome;
   if (state.carrierHoldTimer < 0.05) return;
   if (getAttackDepth(isHome, ball.x) < LIVE_ATTACK_MIN_DEPTH) return;
@@ -4474,7 +4772,7 @@ function stepLiveChanceFlow(state: PitchSimState): void {
   if (remaining <= 0.05) return;
   // the open play left this half (s), and the share of it this side has had the ball where a move can
   // start (measured so far, from a prior): the remaining attacks spread over that time
-  const flowLeftSec = Math.max(0.6, state.endMinute - 0.4 - state.matchMinuteFloat) * resolveSimSecondsPerMinute(state);
+  const flowLeftSec = Math.max(0.6, effectiveEnd - 0.4 - minuteNow) * resolveSimSecondsPerMinute(state);
   const eligibleSec = isHome ? state.liveEligibleSecHome : state.liveEligibleSecAway;
   const share = clamp(
     (eligibleSec + LIVE_ATTACK_ELIGIBLE_SHARE * LIVE_ATTACK_ELIGIBLE_PRIOR_SEC) / (state.liveFlowSec + LIVE_ATTACK_ELIGIBLE_PRIOR_SEC),
@@ -4497,7 +4795,7 @@ function activateLiveAttackCue(state: PitchSimState, isHome: boolean): void {
     carrierNow.profile.position !== 'DF' &&
     carrierNow.profile.attrs.dri >= LIVE_ATTACK_SOLO_MIN_DRI &&
     getAttackDepth(isHome, carrierNow.x) >= 0.5;
-  const plans = resolveLiveAttackPlans(doctrine, carrierDribbles);
+  const plans = resolveLiveAttackPlans(doctrine, carrierDribbles ? carrierNow.profile.attrs.dri : null);
   let r = nextSimRng(state) * plans.reduce((a, p) => a + p.w, 0);
   let plan = plans[0];
   for (const p of plans) {
@@ -4698,7 +4996,10 @@ export function resolveLiveFinalBallMomentKind(
   return null;
 }
 
-function endLiveAttackCue(state: PitchSimState, reason: 'shot' | 'turnover' | 'out' | 'timeout' | 'goal' | 'handoff'): void {
+function endLiveAttackCue(
+  state: PitchSimState,
+  reason: 'shot' | 'turnover' | 'out' | 'timeout' | 'goal' | 'handoff' | 'foul',
+): void {
   state.director = null;
   // the men it committed get back into the side's shape
   refreshLiveUrgencyDoctrines(state);
@@ -4707,6 +5008,328 @@ function endLiveAttackCue(state: PitchSimState, reason: 'shot' | 'turnover' | 'o
   state.carrierHoldTimer = 0;
   const ends = (state.stats.liveAttackEnds ??= {});
   ends[reason] = (ends[reason] ?? 0) + 1;
+}
+
+// ============================================================================
+// v12.56 take-ons: real duels in a live attack, runs past two or three men, the foul that stops one
+// ============================================================================
+
+/** v12.56 a live take-on is on once the man in front of him is this close (m: the defender has set
+ * himself and the move carries the ball past him) ... */
+export const LIVE_TAKE_ON_TRIGGER_M = 3.2;
+/** ... he looks for that man this far ahead (m) ... */
+export const LIVE_TAKE_ON_SCAN_M = 9;
+/** ... and a run goes on at the next one when he steps across within this (m). */
+export const LIVE_TAKE_ON_NEXT_M = 4.4;
+/** v12.56 share of the duel-foul chance a beaten man drags the dribbler down with (a tactical foul). */
+export const TAKE_ON_FOUL_SHARE = 1.3;
+/** v12.56 a run is over this long after its last beat (s) or once the ball has left him. */
+/** v12.56 a live solo run goes at the man in front until it is this deep (into the box edge). */
+export const LIVE_SOLO_ENGAGE_MAX_DEPTH = 0.8;
+export const DRIBBLE_CHAIN_LINGER_SEC = 4;
+
+/** The nearest goal-side outfielder in front of the dribbler (never a man he has already beaten). */
+function findLiveTakeOnTarget(state: PitchSimState, scorer: PlayerAgentState, isH: boolean, withinM: number): PlayerAgentState | undefined {
+  const defs = isH ? state.awayAgents : state.homeAgents;
+  const chain = state.dribbleChain;
+  const onRun = chain && chain.isHome === isH && chain.carrierIdx === scorer.slotIndex;
+  const myDepth = getAttackDepth(isH, scorer.x);
+  let best: PlayerAgentState | undefined;
+  let bestM = withinM;
+  for (const d of defs) {
+    if (d.slotIndex === 0 || d.sentOff) continue;
+    if (onRun && chain.beatenIdxs.includes(d.slotIndex)) continue;
+    if (getAttackDepth(isH, d.x) < myDepth - 0.004) continue;
+    const m = meterDist(d.x - scorer.x, d.y - scorer.y);
+    if (m < bestM) {
+      bestM = m;
+      best = d;
+    }
+  }
+  return best;
+}
+
+/** v12.56 the n-th take-on of his run this would be (1 when he is not on one). */
+function resolveChainIndexFor(state: PitchSimState, isH: boolean, carrier: PlayerAgentState): number {
+  const c = state.dribbleChain;
+  if (!c || c.isHome !== isH || c.carrierIdx !== carrier.slotIndex) return 1;
+  if (state.simTime - c.lastBeatAt > DRIBBLE_CHAIN_WINDOW_SEC) return 1;
+  return c.count + 1;
+}
+
+/** v12.56 a top dribbler who has just gone past one man goes at the next who steps across him. */
+function shouldChainNextTakeOn(state: PitchSimState, scorer: PlayerAgentState, isH: boolean): boolean {
+  if (state.activeSkillMove) return false;
+  if (state.ball.ownerTeamIsHome !== isH || state.ball.ownerIdx !== scorer.slotIndex) return false;
+  if (getAttackDepth(isH, scorer.x) >= 0.9) return false;
+  const c = state.dribbleChain;
+  const onRun =
+    c !== null &&
+    c !== undefined &&
+    c.isHome === isH &&
+    c.carrierIdx === scorer.slotIndex &&
+    state.simTime - c.lastBeatAt <= DRIBBLE_CHAIN_WINDOW_SEC;
+  if (onRun && c.count >= DRIBBLE_CHAIN_MAX) return false;
+  // a top dribbler on a run looks for the next man; anyone has to beat a man who steps right across him
+  const scanM = onRun && isChainDribbler(scorer.profile) ? LIVE_TAKE_ON_NEXT_M : LIVE_TAKE_ON_TRIGGER_M;
+  return findLiveTakeOnTarget(state, scorer, isH, scanM) !== undefined;
+}
+
+function pickTakeOnSkill(state: PitchSimState, scorer: PlayerAgentState): PitchSkillMoveId {
+  const rngVal = nextSimRng(state);
+  return scorer.profile.attrs.dri >= 86
+    ? rngVal < 0.55
+      ? 'elastico'
+      : 'nutmeg_poke'
+    : resolveAttrPac(scorer.profile.attrs) >= 80
+      ? 'stepover_burst'
+      : rngVal < 0.5
+        ? 'phantom_dribble'
+        : 'marseille_turn';
+}
+
+/**
+ * v12.56 live solo run, the engage stage: he drives at goal; once the man in front of him is close the
+ * take-on is a real duel against that man (it can fail: the ball is his), and with nobody in front
+ * of him the run just carries on into the drive.
+ */
+function stepLiveSoloEngage(state: PitchSimState, dirCue: DirectorCueState, scorer: PlayerAgentState, isH: boolean): void {
+  if (state.activeSkillMove) return;
+  const target = findLiveTakeOnTarget(state, scorer, isH, LIVE_TAKE_ON_SCAN_M);
+  const gapM = target ? meterDist(target.x - scorer.x, target.y - scorer.y) : Infinity;
+  if (target && gapM <= LIVE_TAKE_ON_TRIGGER_M) {
+    const defs = isH ? state.awayAgents : state.homeAgents;
+    const chosenSkillId = pickTakeOnSkill(state, scorer);
+    const spec = SKILL_MOVE_CATALOG[chosenSkillId];
+    const chainIndex = resolveChainIndexFor(state, isH, scorer);
+    const doubleTeam = countDoubleTeamDefenders(scorer, defs, target.slotIndex);
+    const beat =
+      nextSimRng(state) <
+      resolveTakeOnDuelProb({ carrier: scorer, defender: target, successBase: spec.successBase, chainIndex, doubleTeam });
+    const lateralSign: -1 | 1 = target.y >= scorer.y ? -1 : 1;
+    const dirSign = isH ? 1 : -1;
+    state.activeSkillMove = {
+      id: chosenSkillId,
+      isHome: isH,
+      actorIdx: scorer.slotIndex,
+      defenderIdx: target.slotIndex,
+      progress: 0,
+      duration: spec.duration,
+      lateralSign,
+      beatDefender: beat,
+      startX: scorer.x,
+      startY: scorer.y,
+      endX: clamp(scorer.x + dirSign * Math.max(0.06, spec.advanceX), 0.1, 0.9),
+      endY: clamp(scorer.y + lateralSign * Math.max(0.04, spec.lateralDelta), 0.12, 0.88),
+      ballStartX: state.ball.x,
+      ballStartY: state.ball.y,
+      stage: 'setup',
+      spinPhase: 0,
+      ballOffsetX: state.ball.x - scorer.x,
+      ballOffsetY: state.ball.y - scorer.y,
+      spritePose: spec.spritePose,
+      fxCue: spec.fxCue,
+      allowDuringDirector: true,
+      liveDuel: true,
+      chainIndex,
+    };
+    state.stats.skillMoveAttemptsById[chosenSkillId] += 1;
+    setAgentPose(scorer, spec.spritePose, spec.duration + 0.04, spec.fxCue);
+    triggerPitchCallout(state, spec.labelKo, scorer.x, scorer.y, isH, spec.fxCue, 1.15);
+    dirCue.soloPhase = 'skill_beat';
+    dirCue.soloSkillId = chosenSkillId;
+    dirCue.soloDuelTimer = 0;
+    return;
+  }
+  // nobody to beat: the run carries on toward the box
+  if (!target || getAttackDepth(isH, scorer.x) >= LIVE_SOLO_ENGAGE_MAX_DEPTH || dirCue.stageTimer >= 1.1) {
+    if (target && gapM <= LIVE_TAKE_ON_SCAN_M * 0.75 && dirCue.stageTimer < 1.8) return;
+    const scorerDest = { x: atkX(isH, resolveLiveAttackFinishDepth('solo_dribble')), y: dirCue.targetY };
+    dirCue.soloPhase = 'cut_in_drive';
+    dirCue.soloDuelTimer = 0;
+    dirCue.soloOrigin = { x: scorer.x, y: scorer.y };
+    dirCue.soloWaypoint = { x: lerp(scorer.x, scorerDest.x, 0.45), y: scorerDest.y };
+  }
+}
+
+/** v12.56 live attack: the defending side's cynical foul on the man breaking at them (per second, base) ... */
+export const LIVE_TACTICAL_FOUL_HAZARD_PER_SEC = 1.4;
+/** ... by a man level with or behind him and within this reach (m) ... */
+export const LIVE_TACTICAL_FOUL_REACH_M = 2.2;
+/** ... while he carries it forward at least this fast (m/s), between these attack depths. */
+export const LIVE_TACTICAL_FOUL_MIN_PACE_MS = 2.2;
+export const LIVE_TACTICAL_FOUL_MIN_DEPTH = 0.3;
+export const LIVE_TACTICAL_FOUL_MAX_DEPTH = 0.8;
+
+/**
+ * v12.56 the tactical foul that stops a counter (Law 12: a caution for stopping a promising attack):
+ * the man who has been caught level or beaten pulls the carrier back while the move is still in
+ * midfield, more often for a combative side and when few of his team-mates are back.
+ */
+function tryLiveTacticalFoul(state: PitchSimState, dirCue: DirectorCueState, dt: number): boolean {
+  const b = state.ball;
+  const isH = dirCue.isHomeAttack;
+  if (state.restart || state.freeKickCooldown > 0 || state.activeSkillMove || state.whistlePauseTimer > 0) return false;
+  if (b.ownerTeamIsHome !== isH || b.ownerIdx === null || b.ownerIdx === 0) return false;
+  const atk = isH ? state.homeAgents : state.awayAgents;
+  const defs = isH ? state.awayAgents : state.homeAgents;
+  const carrier = atk[b.ownerIdx];
+  if (!carrier) return false;
+  const depth = getAttackDepth(isH, carrier.x);
+  if (depth < LIVE_TACTICAL_FOUL_MIN_DEPTH || depth > LIVE_TACTICAL_FOUL_MAX_DEPTH) return false;
+  if (isInsideOwnPenaltyArea(!isH, carrier.x, carrier.y)) return false;
+  const forwardMs = carrier.vx * (isH ? 1 : -1) * PITCH_LENGTH_M;
+  if (forwardMs < LIVE_TACTICAL_FOUL_MIN_PACE_MS) return false;
+  let fouler: PlayerAgentState | undefined;
+  let bestM = LIVE_TACTICAL_FOUL_REACH_M;
+  for (const d of defs) {
+    if (d.slotIndex === 0 || d.sentOff || d.foulDownTimer) continue;
+    // level with him or already past: the man in front tackles, he does not pull back
+    if (getAttackDepth(isH, d.x) > depth + 0.012) continue;
+    const m = meterDist(d.x - carrier.x, d.y - carrier.y);
+    if (m < bestM) {
+      bestM = m;
+      fouler = d;
+    }
+  }
+  if (!fouler) return false;
+  // a promising attack: their men ahead of the ball against his team-mates still goal-side
+  const goalSide = countGoalSideDefenders(state, !isH, fouler.slotIndex, carrier);
+  let runnersAhead = 0;
+  for (const a of atk) {
+    if (a.slotIndex === 0 || a.slotIndex === carrier.slotIndex || a.sentOff) continue;
+    if (getAttackDepth(isH, a.x) > depth - 0.02) runnersAhead += 1;
+  }
+  const overload = runnersAhead + 1 - goalSide;
+  if (goalSide > 2 && overload < 0) return false;
+  const doctrine = isH ? state.awayDoctrine : state.homeDoctrine;
+  const aggression = resolveFoulAggression({
+    def: fouler.profile.attrs.def,
+    phy: fouler.profile.attrs.phy,
+    staminaPct: fouler.staminaPct,
+    ballWinner: fouler.profile.playstyles.includes('ball_winner'),
+    tacticFoulMult: PITCH_TACTIC_FOUL_MULT[doctrine.tactic] ?? 1,
+  });
+  // a booked man thinks twice
+  const booked = (state.discipline?.yellows[fouler.profile.playerId] ?? 0) > 0 ? 0.35 : 1;
+  const hazard = LIVE_TACTICAL_FOUL_HAZARD_PER_SEC * aggression * (1 + Math.max(0, overload) * 0.25) * booked;
+  if (nextSimRng(state) >= hazard * dt) return false;
+  const fromBehind = isChallengeFromBehind(fouler, carrier) ? 1 : 0.45;
+  const styleRoll = cosmeticRoll(state, 0x5f51 + fouler.slotIndex);
+  const style: PitchFoulStyle = fromBehind >= 1 ? (styleRoll < 0.5 ? 'trip' : 'hold') : styleRoll < 0.6 ? 'hold' : 'shove';
+  endLiveAttackCue(state, 'foul');
+  if (!beginOpenPlayFreeKick(state, isH, carrier.slotIndex, fouler.slotIndex, { foulStyle: style })) return true;
+  state.stats.tacticalFouls = (state.stats.tacticalFouls ?? 0) + 1;
+  noteWhistledFoul(state, {
+    foulerIsHome: !isH,
+    foulerIdx: fouler.slotIndex,
+    victimIdx: carrier.slotIndex,
+    style,
+    fromBehind,
+    defenderBeaten: true,
+    victimPaceMs: forwardMs,
+  });
+  return true;
+}
+
+/** v12.56 a beat counts toward the run (a new run starts with the first man). */
+function noteDribbleBeat(state: PitchSimState, isHome: boolean, carrier: PlayerAgentState, beaten: PlayerAgentState): void {
+  const c = state.dribbleChain;
+  if (
+    c &&
+    c.isHome === isHome &&
+    c.carrierIdx === carrier.slotIndex &&
+    state.simTime - c.lastBeatAt <= DRIBBLE_CHAIN_WINDOW_SEC + 0.6
+  ) {
+    c.count += 1;
+    c.beatenIdxs.push(beaten.slotIndex);
+    c.lastBeatAt = state.simTime;
+    if (c.count === 2) state.stats.dribbleChains = (state.stats.dribbleChains ?? 0) + 1;
+    state.stats.dribbleChainBeats = (state.stats.dribbleChainBeats ?? 0) + 1;
+    state.stats.dribbleChainMax = Math.max(state.stats.dribbleChainMax ?? 0, c.count);
+    state.tacticalLabel = '연속 돌파';
+    state.tacticalLabelTeamIsHome = isHome;
+    return;
+  }
+  state.dribbleChain = {
+    isHome,
+    carrierIdx: carrier.slotIndex,
+    count: 1,
+    beatenIdxs: [beaten.slotIndex],
+    startedAt: state.simTime,
+    lastBeatAt: state.simTime,
+    originX: carrier.x,
+    originY: carrier.y,
+  };
+}
+
+/** v12.56 the run is over once the ball has left him (a pass, a tackle) or it went quiet. */
+function stepDribbleChainDecay(state: PitchSimState): void {
+  const c = state.dribbleChain;
+  if (!c) return;
+  const b = state.ball;
+  const atFeet = b.ownerIdx !== null && b.ownerTeamIsHome !== null;
+  const someoneElse = atFeet && (b.ownerTeamIsHome !== c.isHome || b.ownerIdx !== c.carrierIdx);
+  if (someoneElse || state.simTime - c.lastBeatAt > DRIBBLE_CHAIN_LINGER_SEC || state.restart) state.dribbleChain = null;
+}
+
+/**
+ * v12.56 the take-on is over: a lost one ends the run (and a live attack with it); a won one goes into
+ * the run, and the man left behind may drag the dribbler down - the tactical foul on a break, which the
+ * referee judges like any other.
+ */
+function resolveTakeOnAftermath(state: PitchSimState): void {
+  const r = state.takeOnResult;
+  if (!r) return;
+  state.takeOnResult = null;
+  const atk = r.isHome ? state.homeAgents : state.awayAgents;
+  const defs = r.isHome ? state.awayAgents : state.homeAgents;
+  const carrier = atk[r.actorIdx];
+  const defender = defs[r.defenderIdx];
+  if (!carrier || !defender) return;
+  if (r.live) {
+    if (r.beat) state.stats.liveTakeOnsWon = (state.stats.liveTakeOnsWon ?? 0) + 1;
+    else state.stats.liveTakeOnsLost = (state.stats.liveTakeOnsLost ?? 0) + 1;
+  }
+  if (!r.beat) {
+    state.dribbleChain = null;
+    if (r.live && state.director?.live) endLiveAttackCue(state, 'turnover');
+    return;
+  }
+  noteDribbleBeat(state, r.isHome, carrier, defender);
+  if (state.restart || state.freeKickCooldown > 0 || carrier.slotIndex === 0) return;
+  if (isInsideOwnPenaltyArea(!r.isHome, carrier.x, carrier.y)) return;
+  if (state.director && !state.director.live) return;
+  if (state.ball.ownerTeamIsHome !== r.isHome || state.ball.ownerIdx !== carrier.slotIndex) return;
+  const depth = getAttackDepth(r.isHome, carrier.x);
+  const pace = Math.hypot(carrier.vx, carrier.vy);
+  const chance =
+    TAKE_ON_FOUL_SHARE *
+    resolveDuelFoulChance({
+      def: defender.profile.attrs.def,
+      staminaPct: defender.staminaPct,
+      defenderBeaten: true,
+      fromBehind: 0.6,
+      carrierPace: pace,
+      breakingForward: depth >= 0.45 && depth < DUEL_FOUL_NEAR_BOX_DEPTH,
+      nearOwnBox: depth >= DUEL_FOUL_NEAR_BOX_DEPTH,
+    });
+  if (nextSimRng(state) >= chance) return;
+  if (state.director?.live) endLiveAttackCue(state, 'foul');
+  state.activeSkillMove = null;
+  const style: PitchFoulStyle = cosmeticRoll(state, 0x5f41 + defender.slotIndex) < 0.55 ? 'trip' : 'hold';
+  if (!beginOpenPlayFreeKick(state, r.isHome, carrier.slotIndex, defender.slotIndex, { foulStyle: style })) return;
+  state.stats.takeOnFouls = (state.stats.takeOnFouls ?? 0) + 1;
+  state.dribbleChain = null;
+  noteWhistledFoul(state, {
+    foulerIsHome: !r.isHome,
+    foulerIdx: defender.slotIndex,
+    victimIdx: carrier.slotIndex,
+    style,
+    fromBehind: 0.6,
+    defenderBeaten: true,
+    victimPaceMs: Math.abs(carrier.vx) * PITCH_LENGTH_M,
+  });
 }
 
 function stepDirectorCue(state: PitchSimState, dt: number) {
@@ -4739,6 +5362,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       endLiveAttackCue(state, 'timeout');
       return;
     }
+    // v12.56 the man breaking at them is dragged down before the move can get going
+    if (tryLiveTacticalFoul(state, dirCue, dt)) return;
   }
   if (dirCue.stage === 'approach' || dirCue.stage === 'execute_route') {
     const b = state.ball;
@@ -5863,6 +6488,14 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       if (soloPhase === 'engage_duel') {
         const engageDepth = clamp(Math.max(0.66, getAttackDepth(isH, scorer.x) + 0.14), 0.64, 0.76);
         const engageTarget: SimVec2 = { x: atkX(isH, engageDepth), y: halfSpaceY };
+        // v12.56 a live dribbler runs straight at the man in front of him (his open shoulder), not at
+        // a spot: the defender jockeys off, so the gap only closes if he goes at it
+        const liveFoe = dirCue.live ? findLiveTakeOnTarget(state, scorer, isH, LIVE_TAKE_ON_SCAN_M) : undefined;
+        if (liveFoe) {
+          const shoulder = liveFoe.y >= scorer.y ? -1 : 1;
+          engageTarget.x = liveFoe.x;
+          engageTarget.y = clamp(liveFoe.y + shoulder * 0.012, 0.06, 0.94);
+        }
         applyAgentSteering({
           agent: scorer,
           targetX: engageTarget.x,
@@ -5874,6 +6507,12 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           skipSeparation: true,
           speedBoost: 1.26,
         });
+        if (dirCue.live) {
+          // v12.56 a live solo run takes on the real man in front of him (who defends it himself): the
+          // duel is decided by the two of them, and a free run with nobody near is just a run
+          stepLiveSoloEngage(state, dirCue, scorer, isH);
+          return;
+        }
         if (defender) {
           // Goal-side defender stands strictly AHEAD of the dribbler blocking the lane to goal
           applyAgentSteering({
@@ -6000,6 +6639,13 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       }
 
       // Stage 3: cut_in_drive — smooth single-bend quadratic Bezier burst into shooting range
+      // v12.56 a live run by a top dribbler goes on at the next man when one steps across him
+      if (dirCue.live && shouldChainNextTakeOn(state, scorer, isH)) {
+        dirCue.soloPhase = 'engage_duel';
+        dirCue.soloDuelTimer = 0;
+        dirCue.stageTimer = 0;
+        return;
+      }
       dirCue.soloDuelTimer = (dirCue.soloDuelTimer ?? 0) + dt;
       const driveT = clamp((dirCue.soloDuelTimer ?? 0) / 0.65, 0, 1);
       const origin = dirCue.soloOrigin ?? { x: scorer.x, y: scorer.y };
@@ -6037,11 +6683,20 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       const nearDest = Math.hypot(scorer.x - scorerDest.x, scorer.y - scorerDest.y) < 0.055;
       const ballNearScorer =
         Math.hypot(state.ball.x - scorer.x, state.ball.y - scorer.y) <= 0.06;
+      // v12.56 a live run that has beaten its man and sees the goal open in the box hits it there and
+      // then (short of the box the drive carries on to its spot - that is the better chance)
+      const decisiveSolo =
+        dirCue.live === true &&
+        (dirCue.soloDuelTimer ?? 0) >= resolveDecisiveStrikeSetSec(scorer.profile.attrs.sho, atkDoctrine.composure) &&
+        state.ball.ownerTeamIsHome === isH &&
+        state.ball.ownerIdx === scorer.slotIndex &&
+        isDecisiveStrikeWindow(scorer, state.ball, isH, defAgents, false);
       if (
         inRange &&
         ballNearScorer &&
-        (driveT >= 0.72 || nearDest || dirCue.stageTimer >= dirCue.stageDuration)
+        (driveT >= 0.72 || nearDest || dirCue.stageTimer >= dirCue.stageDuration || decisiveSolo)
       ) {
+        if (decisiveSolo && driveT < 0.72 && !nearDest) state.stats.decisiveStrikes = (state.stats.decisiveStrikes ?? 0) + 1;
         state.activeSkillMove = null;
         triggerDirectorShot(state, dirCue, scorer);
       } else if (dirCue.stageTimer >= dirCue.stageDuration) {
@@ -6853,14 +7508,22 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         closestGapM = Math.min(closestGapM, meterDist(d.x - scorer.x, d.y - scorer.y));
       }
       const finishDepth = resolveLiveAttackFinishDepth(dirCue.attackRoute);
+      // v12.56 the shot is on (in the box, a clear sight, a real angle): he hits it once his feet are
+      // set. At the D the run goes on to its spot - the man stepping out to him is the pressure strike.
+      const decisive =
+        owns &&
+        held >= resolveDecisiveStrikeSetSec(scorer.profile.attrs.sho, atkDoctrine.composure) &&
+        isDecisiveStrikeWindow(scorer, state.ball, isH, defAgents, false);
       if (
         owns &&
-        ballDepth >= LIVE_ATTACK_STRIKE_MIN_DEPTH &&
-        (ballDepth >= finishDepth - 0.015 ||
-          closestGapM <= LIVE_ATTACK_PRESSURE_STRIKE_M ||
-          held >= LIVE_ATTACK_STRIKE_AFTER_SEC) &&
-        !isZeroAngleShotSpot(state.ball.x, state.ball.y, isH)
+        !isZeroAngleShotSpot(state.ball.x, state.ball.y, isH) &&
+        (decisive ||
+          (ballDepth >= LIVE_ATTACK_STRIKE_MIN_DEPTH &&
+            (ballDepth >= finishDepth - 0.015 ||
+              closestGapM <= LIVE_ATTACK_PRESSURE_STRIKE_M ||
+              held >= LIVE_ATTACK_STRIKE_AFTER_SEC)))
       ) {
+        if (decisive && ballDepth < finishDepth - 0.015) state.stats.decisiveStrikes = (state.stats.decisiveStrikes ?? 0) + 1;
         triggerDirectorShot(state, dirCue, scorer);
         return;
       }
@@ -7793,6 +8456,9 @@ export const DUEL_JOSTLE_PHY_SPAN = 30;
 export const DUEL_JOSTLE_SIDE_M = 0.85;
 
 /** v12.54 the jostle: the carrier runs on at his kept pace, the defender holds his shoulder beside him. */
+/** v12.56 how much quicker than the run (m/s) a defender closes onto the carrier's shoulder in a jostle. */
+export const DUEL_JOSTLE_CATCH_UP_MS = 2.2;
+
 function stepJostleDuelBodies(
   duel: ActivePhysicalDuelState,
   carrier: PlayerAgentState,
@@ -7816,8 +8482,17 @@ function stepJostleDuelBodies(
   const sx = carrier.x + (side * nxm * DUEL_JOSTLE_SIDE_M) / PITCH_LENGTH_M;
   const sy = carrier.y + (side * nym * DUEL_JOSTLE_SIDE_M) / PITCH_WIDTH_M;
   const pull = Math.min(1, dt * 10);
-  const ndx = clamp(lerp(defender.x, sx, pull), 0.04, 0.96);
-  const ndy = clamp(lerp(defender.y, sy, pull), 0.05, 0.95);
+  let ndx = clamp(lerp(defender.x, sx, pull), 0.04, 0.96);
+  let ndy = clamp(lerp(defender.y, sy, pull), 0.05, 0.95);
+  // v12.56 he gets to the shoulder at a body's pace (the run plus a catch-up burst), never pulled
+  // across 2-3 m in a blink by the spring
+  const stepM = Math.hypot((ndx - defender.x) * PITCH_LENGTH_M, (ndy - defender.y) * PITCH_WIDTH_M);
+  const maxStepM = Math.min(LOCO_ABS_MAX_SPEED_MS, runM + DUEL_JOSTLE_CATCH_UP_MS) * dt;
+  if (stepM > maxStepM && stepM > 1e-9) {
+    const k = maxStepM / stepM;
+    ndx = defender.x + (ndx - defender.x) * k;
+    ndy = defender.y + (ndy - defender.y) * k;
+  }
   defender.vx = dt > 0 ? (ndx - defender.x) / dt : vx;
   defender.vy = dt > 0 ? (ndy - defender.y) / dt : vy;
   defender.x = ndx;
@@ -7929,6 +8604,24 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
   // behind), not by a flat dice roll after every clash
   const fromBehind = duel.fromBehind ?? 0;
   const duelDepth = getAttackDepth(duel.carrierIsHome, carrier.x);
+  // beaten -> he holds / shoves the man going past him; won it through the man from behind -> the late
+  // tackle (a slide when he went to ground); v12.50 clipped from behind (trip), a body put in his way
+  // (obstruction), a boot up (high foot)
+  const duelFoulStyle = (): PitchFoulStyle =>
+    duel.carrierWins
+      ? fromBehind >= 0.55
+        ? cosmeticRoll(state, 0x5f31 + defender.slotIndex) < 0.55
+          ? 'trip'
+          : 'shove'
+        : cosmeticRoll(state, 0x5f33 + defender.slotIndex) < 0.25
+          ? 'obstruction'
+          : 'hold'
+      : fromBehind >= 0.55 && defender.profile.attrs.def < 72
+        ? 'slide'
+        : cosmeticRoll(state, 0x5f35 + defender.slotIndex) < 0.12
+          ? 'high_foot'
+          : 'tackle';
+  let whistledStyle: PitchFoulStyle | null = null;
   if (
     state.freeKickCooldown <= 0 &&
     carrier.slotIndex !== 0 &&
@@ -7945,24 +8638,19 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
         nearOwnBox: duelDepth >= DUEL_FOUL_NEAR_BOX_DEPTH,
       }) &&
     beginOpenPlayFreeKick(state, duel.carrierIsHome, carrier.slotIndex, defender.slotIndex, {
-      // beaten -> he holds / shoves the man going past him; won it through the man from behind ->
-      // the late tackle (a slide when he went to ground)
-      // v12.50 clipped from behind (trip), a body put in his way (obstruction), a boot up (high foot)
-      foulStyle: duel.carrierWins
-        ? fromBehind >= 0.55
-          ? cosmeticRoll(state, 0x5f31 + defender.slotIndex) < 0.55
-            ? 'trip'
-            : 'shove'
-          : cosmeticRoll(state, 0x5f33 + defender.slotIndex) < 0.25
-            ? 'obstruction'
-            : 'hold'
-        : fromBehind >= 0.55 && defender.profile.attrs.def < 72
-          ? 'slide'
-          : cosmeticRoll(state, 0x5f35 + defender.slotIndex) < 0.12
-            ? 'high_foot'
-            : 'tackle',
+      foulStyle: (whistledStyle = duelFoulStyle()),
     })
   ) {
+    // v12.56 the referee counts it and (live) decides the card on what the foul was
+    noteWhistledFoul(state, {
+      foulerIsHome: !duel.carrierIsHome,
+      foulerIdx: defender.slotIndex,
+      victimIdx: carrier.slotIndex,
+      style: whistledStyle ?? 'tackle',
+      fromBehind,
+      defenderBeaten: duel.carrierWins,
+      victimPaceMs: (duel.carrierPace ?? 0) * PITCH_LENGTH_M,
+    });
     // Drawing the foul is the carrier's duel: his side keeps the ball with a free kick
     state.stats.physicalDuelAtkWins += 1;
     if (duel.carrierIsHome) state.stats.duelWinsHome += 1;
@@ -8337,6 +9025,11 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   }
   // v12.50 the referee runs his diagonal, to the foul, and signals (cosmetic, every step)
   stepReferee(state, dt);
+  // v12.56 the final whistle has gone: play is over, the players ease off, any waiting card comes out
+  if (state.addedTime?.finalWhistle) {
+    stepFinalWhistleCalm(state, dt);
+    return;
+  }
   // v12.35 referee's whistle: play (and the match clock) is held for a breath, then goes on
   stepCardFoulAftermath(state, dt);
   if (state.whistlePauseTimer > 0) {
@@ -8357,6 +9050,8 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     }
   }
   state.whistlePauseStreak = 0;
+  // v12.56 a card waiting for the ball to be dead is shown at the stoppage
+  stepPendingBookings(state, dt);
   if (stepGoalKickoffCut(state, dt)) return;
   if (state.homeSkillTeamCooldown > 0) {
     state.homeSkillTeamCooldown = Math.max(0, state.homeSkillTeamCooldown - effDt);
@@ -8397,10 +9092,17 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     : isDirectorCueOverdue(state, DIRECTOR_HELD_CLOCK_MAX_LATE_MINUTES)
       ? DIRECTOR_HELD_CLOCK_SHARE / secPerMin
       : 1 / secPerMin;
-  state.matchMinuteFloat = Math.min(
-    state.endMinute,
-    state.matchMinuteFloat + dt * clockRate,
+  const playing = state.director;
+  const holdAt =
+    playing && !playing.live && playing.stage !== 'reveal'
+      ? playing.event.minute + DIRECTOR_PLAYING_CLOCK_HOLD_MINUTES
+      : Infinity;
+  state.matchMinuteFloat = Math.max(
+    state.matchMinuteFloat,
+    Math.min(state.endMinute, holdAt, state.matchMinuteFloat + dt * clockRate),
   );
+  // v12.56 the board, then the added minutes on the clock (matchMinuteFloat itself stops at endMinute)
+  stepAddedTimeClock(state, dt * clockRate);
 
   // Periodically refresh live stamina AND late-game urgency doctrines every integer match minute
   const intMin = Math.floor(state.matchMinuteFloat);
@@ -8516,6 +9218,9 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   if (state.activeSkillMove) {
     stepActiveSkillMove(state, effDt);
   }
+  // v12.56 how the take-on went: the run goes on, the beaten man drags him down, or it is over
+  resolveTakeOnAftermath(state);
+  stepDribbleChainDecay(state);
 
   // Step active 1v1 physical shoulder duel before ball physics
   if (state.activeDuel) {
@@ -8866,6 +9571,9 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   // v12.46 each side's memory of where the opponents have been standing (who jumped out to press)
   updateOpponentShapeMemory(state, effDt);
 
+  // v12.56 a ball going past beside a man: he reacts sideways (shuffle / hop / side lunge)
+  stepLateralBallReactions(state, effDt);
+
   updateTeamAgentsTactical({
     state,
     isHome: true,
@@ -8920,10 +9628,276 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
     if (remainingHighlight) {
       activateDirectorCue(state, remainingHighlight);
     } else {
-      flushDueBookings(state);
-      updateLiveMetrics(state, 0, true);
-      state.completed = true;
+      // v12.56 added time, then the final whistle on a break in play
+      stepHalfEndFlow(state, effDt);
     }
+  }
+}
+
+// ============================================================================
+// v12.56 added time and the final whistle
+// ============================================================================
+
+/** v12.56 real-time stoppage each event costs (s): the board adds it up (Law 7). */
+export const ADDED_TIME_GOAL_SEC = 50;
+export const ADDED_TIME_CARD_SEC = 30;
+export const ADDED_TIME_FOUL_SEC = 12;
+export const ADDED_TIME_VAR_SEC = 70;
+export const ADDED_TIME_SUB_SEC = 30;
+export const ADDED_TIME_PENALTY_SEC = 60;
+/** v12.56 time lost to the ordinary restarts of a half (throw-ins, goal kicks) the board starts from (min). */
+export const ADDED_TIME_BASE_MINUTES: Readonly<Record<'first' | 'second' | 'extra', number>> = {
+  first: 0.6,
+  second: 1.6,
+  extra: 0.3,
+};
+/** v12.56 the board shows at least / at most (min). */
+export const ADDED_TIME_MIN_MINUTES: Readonly<Record<'first' | 'second' | 'extra', number>> = { first: 1, second: 2, extra: 0 };
+export const ADDED_TIME_MAX_MINUTES: Readonly<Record<'first' | 'second' | 'extra', number>> = { first: 6, second: 9, extra: 3 };
+/** v12.56 the board goes up this many match minutes before the half's regular end. */
+export const ADDED_TIME_BOARD_LEAD_MINUTES = 0.6;
+/** v12.56 the clock may run on past the board this far while the referee waits for a break (min). */
+export const ADDED_TIME_OVERRUN_MAX_MINUTES = 2;
+/** v12.56 once the time is up the referee waits at most this long for the break (sim s) ... */
+export const ADDED_TIME_WAIT_CAP_SEC = 12;
+/** ... an attack still in the final third past this attack depth keeps the half going. */
+export const ADDED_TIME_DANGER_DEPTH = 0.62;
+/** v12.56 the final whistle beat (sim s): play eases off, the referee signals, any waiting card is shown. */
+export const FINAL_WHISTLE_SEC = 1.3;
+/** v12.56 ... and never longer than this, waiting cards included. */
+export const FINAL_WHISTLE_MAX_SEC = 6;
+/** v12.56 a half joined this close to its end (min) has no added time (it ends at its last minute). */
+export const ADDED_TIME_MIN_SPAN_MINUTES = 3;
+
+export function createAddedTimeState(): PitchAddedTimeState {
+  return {
+    announced: 0,
+    stoppageSec: 0,
+    playedMinutes: 0,
+    boardShown: false,
+    waitingForBreak: false,
+    waitSec: 0,
+    finalWhistle: false,
+    finalWhistleSec: 0,
+  };
+}
+
+function addedTimeOf(state: PitchSimState): PitchAddedTimeState {
+  return (state.addedTime ??= createAddedTimeState());
+}
+
+function addedTimeHalfKind(state: Pick<PitchSimState, 'endMinute'>): 'first' | 'second' | 'extra' {
+  if (state.endMinute <= 45) return 'first';
+  if (state.endMinute <= 90) return 'second';
+  return 'extra';
+}
+
+/** v12.56 the minute of added time it is now (0 = regular time). */
+export function resolveAddedMinuteNow(state: PitchSimState): number {
+  const at = state.addedTime;
+  if (!at || at.playedMinutes <= 0) return 0;
+  return Math.max(1, Math.ceil(at.playedMinutes - 1e-6));
+}
+
+/**
+ * v12.56 the stoppage the half has had, from what happened in it: goals, bookings, fouls, VAR checks,
+ * changes and penalties (the pitch's own events in a live-resolved half, the record's otherwise).
+ */
+export function resolveHalfStoppageSec(state: PitchSimState): number {
+  let goals = 0;
+  let cards = 0;
+  let vars = 0;
+  let subs = 0;
+  const inHalf = (m: number) => m >= state.startMinute && m <= state.endMinute;
+  for (const { event } of state.scheduledEvents) {
+    if (!inHalf(event.minute)) continue;
+    if (event.type === 'sub') subs += 1;
+    if (state.liveResolve) continue;
+    if (event.type === 'goal') goals += 1;
+    else if (event.type === 'yellow' || event.type === 'red') cards += 1;
+    else if (event.type === 'var_offside') vars += 1;
+  }
+  if (state.liveResolve) {
+    for (const { event } of state.liveEvents) {
+      if (event.type === 'goal') goals += 1;
+      else if (event.type === 'yellow' || event.type === 'red') cards += 1;
+    }
+  }
+  const disc = state.discipline;
+  const fouls = disc ? disc.teamFoulsHome + disc.teamFoulsAway : 0;
+  vars += state.stats.offsideVarReviews ?? 0;
+  const pens = state.stats.livePenalties ?? 0;
+  return (
+    goals * ADDED_TIME_GOAL_SEC +
+    cards * ADDED_TIME_CARD_SEC +
+    fouls * ADDED_TIME_FOUL_SEC +
+    vars * ADDED_TIME_VAR_SEC +
+    subs * ADDED_TIME_SUB_SEC +
+    pens * ADDED_TIME_PENALTY_SEC
+  );
+}
+
+/** v12.56 whole minutes on the fourth official's board for that stoppage. */
+export function resolveAnnouncedAddedMinutes(kind: 'first' | 'second' | 'extra', stoppageSec: number): number {
+  const raw = ADDED_TIME_BASE_MINUTES[kind] + Math.max(0, stoppageSec) / 60;
+  return Math.max(ADDED_TIME_MIN_MINUTES[kind], Math.min(ADDED_TIME_MAX_MINUTES[kind], Math.round(raw)));
+}
+
+function hasAddedTime(state: PitchSimState): boolean {
+  return state.endMinute - state.startMinute >= ADDED_TIME_MIN_SPAN_MINUTES;
+}
+
+/** v12.56 the half's end as it now stands: its last minute plus what is left on the board. */
+export function resolveEffectiveHalfEndMinute(state: PitchSimState): number {
+  const at = state.addedTime;
+  if (!at || !hasAddedTime(state)) return state.endMinute;
+  const board = at.boardShown ? at.announced : 0;
+  return state.endMinute + Math.max(0, board - at.playedMinutes);
+}
+
+/** v12.56 the board goes up just before the regular end; past it the added minutes run on the clock. */
+function stepAddedTimeClock(state: PitchSimState, minutesThisTick: number): void {
+  if (!hasAddedTime(state)) return;
+  const at = addedTimeOf(state);
+  if (!at.boardShown && state.matchMinuteFloat >= state.endMinute - ADDED_TIME_BOARD_LEAD_MINUTES) {
+    at.boardShown = true;
+    at.stoppageSec = resolveHalfStoppageSec(state);
+    at.announced = resolveAnnouncedAddedMinutes(addedTimeHalfKind(state), at.stoppageSec);
+    state.stats.addedMinutesAnnounced = at.announced;
+    if (at.announced > 0 && !state.broadcastBanner && !state.director) {
+      showBroadcastBanner(state, 'added_time', state.possessionIsHome, { subtitle: `+${at.announced}분`, whistle: false });
+    }
+  }
+  if (state.matchMinuteFloat >= state.endMinute && at.boardShown && !at.finalWhistle) {
+    at.playedMinutes = Math.min(at.announced + ADDED_TIME_OVERRUN_MAX_MINUTES, at.playedMinutes + minutesThisTick);
+  }
+}
+
+/**
+ * v12.56 time is up, but the half is not ended in the middle of an attack: a shot on its way, a move
+ * in the final third, a corner / a free kick into the box / a penalty still to come all keep it going.
+ */
+export function resolveFinalWhistleBreak(state: PitchSimState): 'dead_ball' | 'attack_broken' | null {
+  if (state.director || state.liveMoment || state.varReview || state.cardFoul || state.whistlePauseTimer > 0) return null;
+  if (state.openPlayShot && !state.openPlayShot.resolved) return null;
+  const b = state.ball;
+  if (b.flightType === 'shot') return null;
+  const r = state.restart;
+  if (r) {
+    if (r.kind === 'corner_kick') return null;
+    if (r.kind === 'free_kick' && r.fkDelivery === 'box') return null;
+    return 'dead_ball';
+  }
+  if (state.kickoffPending || state.sceneCut) return 'dead_ball';
+  if (state.activeSkillMove || state.activeDuel) return null;
+  const side = b.ownerIdx !== null && b.ownerTeamIsHome !== null ? b.ownerTeamIsHome : b.lastTouchTeamIsHome;
+  if (side === null || side === undefined) return 'attack_broken';
+  return getAttackDepth(side, b.x) < ADDED_TIME_DANGER_DEPTH ? 'attack_broken' : null;
+}
+
+function blowFinalWhistle(state: PitchSimState, reason: NonNullable<PitchAddedTimeState['endReason']>): void {
+  const at = addedTimeOf(state);
+  at.finalWhistle = true;
+  at.finalWhistleSec = 0;
+  at.endReason = reason;
+  at.waitingForBreak = false;
+  state.stats.addedTimeWaitSec = at.waitSec;
+  const added = resolveAddedMinuteNow(state);
+  showBroadcastBanner(state, 'final_whistle', state.possessionIsHome, {
+    subtitle: added > 0 ? `${state.endMinute}+${added}'` : `${state.endMinute}'`,
+    whistle: false,
+  });
+  // any booking still due is shown now, with the ball dead
+  flushDueBookings(state);
+  if (state.referee) {
+    state.referee.signalTimer = Math.max(state.referee.signalTimer, FINAL_WHISTLE_SEC);
+    state.referee.signalKey = `final:${state.half}:${state.endMinute}`;
+    state.referee.spriteAction = 'call_for_ball';
+    state.referee.spriteAnimTimer = 0;
+  }
+}
+
+/** v12.56 after the final whistle: nobody plays on, everybody eases down to a walk and the cards come out. */
+function stepFinalWhistleCalm(state: PitchSimState, dt: number): void {
+  const at = addedTimeOf(state);
+  at.finalWhistleSec += dt;
+  const b = state.ball;
+  if (b.ownerIdx === null) {
+    const k = Math.exp(-2.4 * dt);
+    b.vx *= k;
+    b.vy *= k;
+    b.x = clamp(b.x + b.vx * dt, -0.02, 1.02);
+    b.y = clamp(b.y + b.vy * dt, -0.02, 1.02);
+    if (b.z > 0) {
+      b.vz -= 2.2 * dt;
+      b.z = Math.max(0, b.z + b.vz * dt);
+      if (b.z === 0) b.vz = 0;
+    }
+  }
+  for (const isHome of [true, false]) {
+    const agents = isHome ? state.homeAgents : state.awayAgents;
+    const doctrine = isHome ? state.homeDoctrine : state.awayDoctrine;
+    for (const a of agents) {
+      if (a.sentOff) continue;
+      if (a.spriteActionLockTimer > 0) a.spriteActionLockTimer = Math.max(0, a.spriteActionLockTimer - dt);
+      // a few easy steps on toward where they were going, slowing to a walk
+      applyAgentSteering({
+        agent: a,
+        targetX: clamp(a.x + a.vx * 0.5, 0.03, 0.97),
+        targetY: clamp(a.y + a.vy * 0.5, 0.04, 0.96),
+        sprintDemand: 0.12,
+        teammates: agents,
+        doctrine,
+        dt,
+      });
+    }
+  }
+  if (b.ownerIdx !== null && b.ownerTeamIsHome !== null) {
+    const owner = (b.ownerTeamIsHome ? state.homeAgents : state.awayAgents)[b.ownerIdx];
+    if (owner) {
+      b.x = owner.x + Math.cos(owner.heading) * 0.006;
+      b.y = owner.y + Math.sin(owner.heading) * 0.006;
+      b.vx = owner.vx;
+      b.vy = owner.vy;
+    }
+  }
+  stepPendingBookings(state, dt);
+  const cardsDone = (state.pendingBookings?.length ?? 0) === 0 && !(state.cardFlash && state.cardFlash.ttl > 0.4);
+  if ((at.finalWhistleSec >= FINAL_WHISTLE_SEC && cardsDone) || at.finalWhistleSec >= FINAL_WHISTLE_MAX_SEC) {
+    updateLiveMetrics(state, 0, true);
+    state.completed = true;
+  }
+}
+
+/**
+ * v12.56 the half's end once its regular time is up: the added minutes are played, then the referee
+ * waits for the ball to go dead or the attack to break (never mid-shot, never with a corner to come)
+ * and blows; a half without added time (joined at its last minutes) ends at once as before.
+ */
+function stepHalfEndFlow(state: PitchSimState, dt: number): void {
+  if (!hasAddedTime(state)) {
+    flushDueBookings(state);
+    // a booking that was due is still shown (the ribbon alone at the very end of a short half)
+    for (const b of state.pendingBookings ?? []) showPendingBooking(state, b);
+    if (state.pendingBookings) state.pendingBookings.length = 0;
+    updateLiveMetrics(state, 0, true);
+    state.completed = true;
+    return;
+  }
+  const at = addedTimeOf(state);
+  if (at.finalWhistle) return;
+  if (!at.boardShown || at.playedMinutes < at.announced) return;
+  at.waitingForBreak = true;
+  at.waitSec += dt;
+  const reason = resolveFinalWhistleBreak(state);
+  if (reason) {
+    blowFinalWhistle(state, reason);
+    return;
+  }
+  // the referee's patience: past the cap he blows as soon as no shot is on its way
+  const shotOn = (state.openPlayShot && !state.openPlayShot.resolved) || state.ball.flightType === 'shot';
+  if (at.waitSec >= ADDED_TIME_WAIT_CAP_SEC && !shotOn && !state.director) {
+    blowFinalWhistle(state, 'cap');
   }
 }
 

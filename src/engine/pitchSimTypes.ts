@@ -44,7 +44,9 @@ export type TacticalPhaseLabel =
   | '문전 혼전'
   | '1대1 경합'
   | '전진 드리블'
-  | '측면 돌파';
+  | '측면 돌파'
+  // v12.56 a run past two or three men
+  | '연속 돌파';
 
 export type FormationPhaseMode =
   | 'buildup'
@@ -326,6 +328,13 @@ export const PITCH_SPRITE_ACTIONS = [
   'gk_wave_push_up',
   'gk_hold_bounce',
   'gk_hold_jog_scan',
+  // v12.56 the get-up after a foul; agile lateral reactions (a springy side shuffle, a side lunge at a
+  // ball going past, a quick double hop to re-set the feet, an inside-foot trap across the body)
+  'foul_get_up',
+  'side_shuffle_hop',
+  'lateral_stretch_reach',
+  'quick_hop_adjust',
+  'side_trap_cushion',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -695,6 +704,10 @@ export interface ActiveSkillMoveState {
   touchBeatIdx?: number;
   /** v12.52 failed duel: extra time (s) the tackler lunges on while the ball is still out of his reach */
   duelOvertime?: number;
+  /** v12.56 a take-on inside a live attack: a real duel (it can fail) although the attack is a cue */
+  liveDuel?: boolean;
+  /** v12.56 the n-th man of a take-on run (1 = the first) */
+  chainIndex?: number;
 }
 
 export interface ActivePhysicalDuelState {
@@ -761,7 +774,10 @@ export type PitchBroadcastBannerKind =
   | 'goal'
   | 'var_offside'
   /** v12.42 open-play offside flag (assistant referee) - an indirect free kick to the defending side */
-  | 'offside';
+  | 'offside'
+  /** v12.56 the fourth official's board (added time) and the final whistle of a half */
+  | 'added_time'
+  | 'final_whistle';
 
 export interface PitchBroadcastBanner {
   kind: PitchBroadcastBannerKind;
@@ -868,6 +884,113 @@ export interface PitchRefereeState {
   signalKey: string;
 }
 
+/** v12.56 why the referee booked a foul (the record line and the ribbon follow it). */
+export type PitchBookingReason =
+  | 'reckless'
+  | 'tactical'
+  | 'dogso'
+  | 'persistent'
+  | 'careless'
+  | 'serious'
+  | 'second_yellow'
+  | 'record';
+
+/**
+ * v12.56 the match's discipline as the pitch sees it: bookings already on the record (earlier half
+ * included), fouls by man this half and the referee's running count.
+ */
+export interface PitchDisciplineState {
+  /** bookings on the record per playerId (an earlier half counts) */
+  yellows: Record<string, number>;
+  /** sent off this match (never booked again) */
+  sentOffIds: Record<string, true>;
+  /** fouls whistled this half per playerId */
+  fouls: Record<string, number>;
+  /** fouls whistled this half per side */
+  teamFoulsHome: number;
+  teamFoulsAway: number;
+  /** a booked man who fouled again got away with a word (no second yellow before the reds window) */
+  warnings: number;
+}
+
+/**
+ * v12.56 a card waiting to be shown at a stoppage: a live booking right after its whistle, or a record
+ * booking (scripted mode) that is held until the ball is dead - never shown while play runs.
+ */
+export interface PitchPendingBooking {
+  isHome: boolean;
+  /** booked slot (-1 = no longer on the pitch: the ribbon names him) */
+  idx: number;
+  playerId?: string;
+  playerName: string;
+  color: 'yellow' | 'red';
+  reason: PitchBookingReason;
+  isSecondYellow?: boolean;
+  /** the record event it shows (scripted) / the live event key to report (live) */
+  key: string;
+  /** match minute of the offence */
+  minute: number;
+  /** live booking: report a record event when shown */
+  live: boolean;
+  /** seconds it has waited */
+  waited: number;
+  /** the foul it was for (the record line names it) */
+  style?: PitchFoulStyle;
+  /** the minute of added time it came in (live record) */
+  addedMinute?: number;
+}
+
+/**
+ * v12.56 a run of take-ons by one man (a Messi-style slalom): who has been beaten, how many, when the
+ * last one went. Exposed for the renderer (chain badge / trail) and the record line.
+ */
+export interface PitchDribbleChain {
+  isHome: boolean;
+  carrierIdx: number;
+  count: number;
+  beatenIdxs: number[];
+  startedAt: number;
+  lastBeatAt: number;
+  originX: number;
+  originY: number;
+}
+
+/** v12.56 the outcome of a take-on, handed from the skill step to the engine (foul / chain decisions). */
+export interface PitchTakeOnResult {
+  isHome: boolean;
+  actorIdx: number;
+  defenderIdx: number;
+  beat: boolean;
+  /** a take-on inside a live attack */
+  live: boolean;
+  at: number;
+}
+
+/**
+ * v12.56 added time: announced from what the half had in it (goals, bookings, fouls, VAR, changes),
+ * played on the clock as 45+N and, once it is up, the half only ends when the ball is dead or the
+ * attack in play has broken down.
+ */
+export interface PitchAddedTimeState {
+  /** minutes the fourth official put up (0 until announced) */
+  announced: number;
+  /** stoppage seconds counted this half (the basis of the announcement) */
+  stoppageSec: number;
+  /** extra match minutes played past the half's regular end (0 .. announced, then beyond while play waits) */
+  playedMinutes: number;
+  /** the board went up (banner shown once) */
+  boardShown: boolean;
+  /** added time is up: waiting for the ball to go dead / the attack to break */
+  waitingForBreak: boolean;
+  /** seconds spent waiting for that break */
+  waitSec: number;
+  /** the final whistle went: the half ends after this beat */
+  finalWhistle: boolean;
+  finalWhistleSec: number;
+  /** what the whistle was blown on (telemetry) */
+  endReason?: 'dead_ball' | 'attack_broken' | 'cap' | 'calm';
+}
+
 export interface PitchCardFlash {
   isHome: boolean;
   idx: number;
@@ -880,6 +1003,21 @@ export interface PlayerAgentState {
   slotIndex: number;
   /** v12.50 seconds a fouled player stays down on the turf (he does not move meanwhile). */
   foulDownTimer?: number;
+  /** v12.56 the fouled man getting back up (plays the get-up body, then rejoins play). */
+  foulGetUpTimer?: number;
+  /** v12.56 a team-mate of a man taken down walks over to him while the free kick is set (s left). */
+  foulHelpTimer?: number;
+  /** v12.56 ... the slot of the man he goes to. */
+  foulHelpVictimIdx?: number;
+  /** v12.56 a quick sideways read of a ball rolling past him: the hop / shuffle / stretch window (s). */
+  lateralReactTimer?: number;
+  /** v12.56 the side of that ball (+1 = to his right of travel, -1 = left), for the body and the reach. */
+  lateralReactSign?: -1 | 1;
+  /** v12.56 where his sideways steps take him (the point a foot short of the ball's line). */
+  lateralReactX?: number;
+  lateralReactY?: number;
+  /** v12.56 the ball's touch this reaction was to (one reaction per ball per man). */
+  lateralReactSeq?: number;
   /** v12.51 shown a red card: he walks off and takes no further part in this half. */
   sentOff?: boolean;
   isHome: boolean;
@@ -1752,6 +1890,16 @@ export interface PitchSimState {
     /** v12.48 the opponent he goes in on (the man on the ball when the cut started) */
     victimIdx?: number;
   } | null;
+  /** v12.56 the match's discipline on the pitch (fouls by man, bookings on the record). */
+  discipline?: PitchDisciplineState;
+  /** v12.56 cards waiting for the ball to be dead (shown one at a time, never while play runs). */
+  pendingBookings?: PitchPendingBooking[];
+  /** v12.56 the take-on run in progress (null when nobody is on one). */
+  dribbleChain?: PitchDribbleChain | null;
+  /** v12.56 the last take-on's outcome, consumed by the engine on the same tick. */
+  takeOnResult?: PitchTakeOnResult | null;
+  /** v12.56 added time of the half (announced, played, the wait for the final whistle). */
+  addedTime?: PitchAddedTimeState;
   /** v12.42 offside picture of the last pass in play (cleared on the next touch / dead ball). */
   passOffsideSnapshot?: PitchOffsideSnapshot | null;
   /** v12.42 the last two open-play passes between team-mates (anti A->B->A->B ping-pong). */
@@ -1868,6 +2016,8 @@ export interface PitchSimState {
     goalKickLaneSwaps?: number;
     restartLaneSwaps?: number;
     restartCheckInWaits?: number;
+    /** v12.56 ticks a short goal kick waited for its centre-backs to get into the box */
+    goalKickCbWaits?: number;
     cornerFlickOns?: number;
     longThrowFlickOns?: number;
     fkScreens?: number;
@@ -1930,6 +2080,31 @@ export interface PitchSimState {
     liveAttackEnds?: Record<string, number>;
     /** v12.48 booking cuts called off because the challenge never reached the man (no whistle) */
     cardCutsCalledOff?: number;
+    /** v12.56 discipline: cards the pitch decided (live), cards shown at a stoppage (record), the word
+     * a booked man got instead of a second yellow, tactical fouls on a break, fouls after a take-on */
+    liveYellows?: number;
+    liveReds?: number;
+    liveBookingReasons?: Record<string, number>;
+    stoppageBookings?: number;
+    bookingWarnings?: number;
+    tacticalFouls?: number;
+    takeOnFouls?: number;
+    /** v12.56 take-on runs: runs of 2+, beats inside them, the longest, live take-ons won / lost */
+    dribbleChains?: number;
+    dribbleChainBeats?: number;
+    dribbleChainMax?: number;
+    liveTakeOnsWon?: number;
+    liveTakeOnsLost?: number;
+    /** v12.56 team-mates who went to the fouled man while he was down */
+    foulHelpers?: number;
+    /** v12.56 quick sideways reads of a ball rolling past (hops / stretches) and balls reached that way */
+    lateralReacts?: number;
+    lateralReaches?: number;
+    /** v12.56 open chances struck at once (clear sight in the box / at the D) */
+    decisiveStrikes?: number;
+    /** v12.56 added time: minutes announced, seconds of play past it before the whistle */
+    addedMinutesAnnounced?: number;
+    addedTimeWaitSec?: number;
     restartFailsafes: number;
     clearDangerClearances: number;
     zeroAngleShotVetoes: number;

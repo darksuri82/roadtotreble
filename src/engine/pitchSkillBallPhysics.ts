@@ -260,6 +260,8 @@ export const TRAP_LEAD_MIN_M = 0.5;
 export const TRAP_LEAD_MAX_M = 0.85;
 /** v12.39: below this trap quality the touch is heavy (fast ball + pressure + poor touch / tired legs). */
 export const TRAP_HEAVY_QUALITY = 0.22;
+/** v12.56 trap quality lost met at full stretch from the side (the side steps cost 40% of it). */
+export const TRAP_STRETCH_PENALTY = 0.2;
 /** v12.39: a pass arriving at or below this height is killed dead on the grass (no bounce). */
 export const TRAP_LOW_BALL_Z = 0.08;
 /** v12.39: a pass faster than this plays the 6f receive_trap body. */
@@ -342,6 +344,8 @@ export interface TrapContext {
   readonly incomingSpeed?: number;
   /** 0..1 how tight the nearest opponent is on the receiver. */
   readonly pressure01?: number;
+  /** v12.56 0..1 met off balance from the side: on the side steps (0.4) / at full stretch (1). */
+  readonly stretch01?: number;
 }
 
 /**
@@ -356,7 +360,12 @@ export function resolveTrapQuality(receiver: ExecutionAgent, ctx: TrapContext = 
   const fatigue = resolveFatigueLoad(receiver.staminaPct);
   const pace = clamp(((ctx.incomingSpeed ?? 0.3) - 0.3) / 0.35, 0, 1);
   const pressure = clamp(ctx.pressure01 ?? 0, 0, 1);
-  return clamp(TRAP_QUALITY_BASE + driN * 0.28 + compN * 0.17 - pressure * 0.22 - fatigue * 0.8 - pace * 0.22, 0, 1);
+  const stretch = clamp(ctx.stretch01 ?? 0, 0, 1);
+  return clamp(
+    TRAP_QUALITY_BASE + driN * 0.28 + compN * 0.17 - pressure * 0.22 - fatigue * 0.8 - pace * 0.22 - stretch * TRAP_STRETCH_PENALTY,
+    0,
+    1,
+  );
 }
 
 /** Share of the incoming pace the first touch keeps (0.06-0.12 clean, up to 0.24 on a heavy touch). */
@@ -874,6 +883,14 @@ export const FOUL_STAGGER_MAX_SEC = 1.1;
 /** v12.50 the fouler throws his arms up at the call this long after contact, for this long. */
 export const FOUL_PROTEST_AT_SEC = 0.6;
 export const FOUL_PROTEST_SEC = 0.95;
+/** v12.56 getting up after a foul (s): the palms, a knee, up - his body stays where he fell meanwhile. */
+export const FOUL_GET_UP_SEC = 0.62;
+/** v12.56 a man knocked onto a knee (not flat) only plays the last part of the get-up. */
+export const FOUL_GET_UP_FROM_KNEE_FRAC = 0.4;
+/** v12.56 a team-mate within this (m) of the man taken down walks over to him (a hand up). */
+export const FOUL_HELPER_MAX_M = 16;
+/** v12.56 one-shot sprites advance at this timer rate (as the renderer reads them). */
+const FOUL_ANIM_TIMER_RATE = 1.4;
 /** v12.50 styles that take the man off his feet. */
 export const FOUL_TAKEDOWN_STYLES: ReadonlySet<PitchFoulStyle> = new Set(['tackle', 'shove', 'slide', 'trip']);
 /** v12.48 the fouler's pose and the fouled player's pose for each kind of foul. */
@@ -981,6 +998,24 @@ export function applyFoulContactMotions(
   );
   setAgentPose(victim, poses.victim, Math.max(FOUL_VICTIM_DOWN_SEC, downSec), 'duel_spark');
   victim.foulDownTimer = Math.max(victim.foulDownTimer ?? 0, downSec);
+  victim.foulGetUpTimer = 0;
+  // v12.56 the nearest team-mate goes over to him while he is down (and gives him a hand up)
+  const mates = victimIsHome ? state.homeAgents : state.awayAgents;
+  let helper: PlayerAgentState | undefined;
+  let helperM = FOUL_HELPER_MAX_M;
+  for (const m of mates) {
+    if (m.slotIndex === 0 || m.slotIndex === victim.slotIndex || m.sentOff || (m.foulDownTimer ?? 0) > 0) continue;
+    const dm = meterDist(m.x - victim.x, m.y - victim.y);
+    if (dm < helperM) {
+      helperM = dm;
+      helper = m;
+    }
+  }
+  if (helper) {
+    helper.foulHelpVictimIdx = victim.slotIndex;
+    helper.foulHelpTimer = downSec + FOUL_GET_UP_SEC;
+    state.stats.foulHelpers = (state.stats.foulHelpers ?? 0) + 1;
+  }
   state.impactRing = { x: spotX, y: spotY, alpha: 1, color: FOUL_SPOT_RING_COLOR };
   state.foulSpotHighlight = {
     x: spotX,
@@ -993,6 +1028,41 @@ export function applyFoulContactMotions(
     maxTtl: FOUL_SPOT_HIGHLIGHT_SEC,
   };
   state.stats.foulMotions = (state.stats.foulMotions ?? 0) + 1;
+}
+
+/**
+ * v12.56 the body of a man who was fouled: still where he fell while he is down, then the get-up
+ * plays out (the palms, a knee, up - still on the spot), then he is on his feet again. True while
+ * his body is held (the caller moves him no further this step).
+ */
+export function stepFoulDownBody(agent: PlayerAgentState, dt: number): boolean {
+  const down = agent.foulDownTimer ?? 0;
+  const rising = agent.foulGetUpTimer ?? 0;
+  if (down <= 0 && rising <= 0) return false;
+  agent.vx = 0;
+  agent.vy = 0;
+  agent.spriteActionLockTimer = Math.max(0, agent.spriteActionLockTimer - dt);
+  agent.spriteAnimTimer += dt * computeAgentAnimTimerRate(agent.spriteAction, 0);
+  if (down > 0) {
+    agent.foulDownTimer = Math.max(0, down - dt);
+    if (agent.foulDownTimer <= 0) {
+      // flat on the turf he does it all; off a knee (a stagger) only the last of it
+      const frac = agent.spriteAction === 'foul_stumble_hold' ? FOUL_GET_UP_FROM_KNEE_FRAC : 0;
+      const sec = FOUL_GET_UP_SEC * (1 - frac);
+      agent.spriteAction = 'foul_get_up';
+      agent.spriteAnimTimer = frac * FOUL_GET_UP_SEC * FOUL_ANIM_TIMER_RATE;
+      agent.spriteActionLockTimer = sec;
+      agent.foulGetUpTimer = sec;
+    }
+    return true;
+  }
+  agent.foulGetUpTimer = Math.max(0, rising - dt);
+  if (agent.foulGetUpTimer <= 0) {
+    agent.spriteAction = 'idle';
+    agent.spriteActionLockTimer = 0;
+    agent.spriteAnimTimer = 0;
+  }
+  return true;
 }
 
 export function triggerPitchCallout(
@@ -1032,6 +1102,8 @@ export const BROADCAST_BANNER_TITLES: Record<PitchBroadcastBannerKind, string> =
   goal: '골',
   var_offside: '오프사이드',
   offside: '오프사이드',
+  added_time: '추가시간',
+  final_whistle: '종료 휘슬',
 };
 
 /** Seconds each ribbon stays on screen (1.1 .. 1.6). */
@@ -1047,6 +1119,8 @@ export const BROADCAST_BANNER_SECONDS: Record<PitchBroadcastBannerKind, number> 
   goal: 1.6,
   var_offside: 1.5,
   offside: 1.4,
+  added_time: 1.6,
+  final_whistle: 1.6,
 };
 
 /** Light restarts get a short breath, a whistle for a foul / card / set piece a longer one. */
@@ -1065,6 +1139,8 @@ export const WHISTLE_BEAT_SECONDS: Record<PitchBroadcastBannerKind, number> = {
   goal: 0,
   var_offside: WHISTLE_BEAT_MIN_SEC,
   offside: 0.4,
+  added_time: 0,
+  final_whistle: 0,
 };
 
 const BROADCAST_BANNER_ACCENTS: Record<PitchBroadcastBannerKind, string> = {
@@ -1079,6 +1155,8 @@ const BROADCAST_BANNER_ACCENTS: Record<PitchBroadcastBannerKind, string> = {
   goal: '#fde047',
   var_offside: '#f8fafc',
   offside: '#fbbf24',
+  added_time: '#34d399',
+  final_whistle: '#f8fafc',
 };
 
 /**
@@ -1884,6 +1962,72 @@ export function isEligibleForSkillMove(
   return true;
 }
 
+/** v12.56 a skill move that is a real duel: open play, or a take-on inside a live attack. */
+export function isRealDuelSkillMove(move: Pick<ActiveSkillMoveState, 'allowDuringDirector' | 'liveDuel'>): boolean {
+  return !move.allowDuringDirector || Boolean(move.liveDuel);
+}
+
+/** v12.56 take-on runs: a dribbler this good can go straight at the next man after beating one ... */
+export const DRIBBLE_CHAIN_MIN_DRI = 84;
+/** ... within this long of the last beat (s) ... */
+export const DRIBBLE_CHAIN_WINDOW_SEC = 2.2;
+/** ... up to this many men in one run ... */
+export const DRIBBLE_CHAIN_MAX = 3;
+/** ... each further man is that much harder to beat (legs, the cover arriving) ... */
+export const DRIBBLE_CHAIN_DECAY = 0.08;
+/** ... and every other defender within this reach of him (m) closes the gap (the double team). */
+export const DRIBBLE_DOUBLE_TEAM_M = 2.6;
+export const DRIBBLE_DOUBLE_TEAM_PENALTY = 0.11;
+
+/** v12.56 a man who can take on a second and a third defender in one run. */
+export function isChainDribbler(profile: PlayerAgentState['profile']): boolean {
+  return (
+    profile.attrs.dri >= DRIBBLE_CHAIN_MIN_DRI ||
+    (profile.attrs.dri >= DRIBBLE_CHAIN_MIN_DRI - 4 && profile.isFocalPoint === true && profile.focalMode === 'iso_crack')
+  );
+}
+
+/** v12.56 defenders other than `exceptIdx` close enough to the carrier to double up on him. */
+export function countDoubleTeamDefenders(
+  carrier: Pick<PlayerAgentState, 'x' | 'y'>,
+  defenders: readonly PlayerAgentState[],
+  exceptIdx: number,
+): number {
+  let n = 0;
+  for (const d of defenders) {
+    if (d.slotIndex === 0 || d.slotIndex === exceptIdx || d.sentOff) continue;
+    if (bodyGapM(d, carrier.x, carrier.y) <= DRIBBLE_DOUBLE_TEAM_M) n += 1;
+  }
+  return n;
+}
+
+/**
+ * v12.56 the chance a take-on beats its man: dribbling, pace and strength against defending, pace and
+ * strength, the carrier's legs, how many he has already beaten in this run and who else is closing in.
+ */
+export function resolveTakeOnDuelProb(params: {
+  carrier: Pick<PlayerAgentState, 'staminaPct'> & { profile: PlayerAgentState['profile'] };
+  defender: { profile: PlayerAgentState['profile'] };
+  successBase: number;
+  chainIndex: number;
+  doubleTeam: number;
+}): number {
+  const ca = params.carrier.profile.attrs;
+  const da = params.defender.profile.attrs;
+  const atkScore = ca.dri * 0.65 + resolveAttrPac(ca) * 0.2 + ca.phy * 0.15;
+  const defScore = da.def * 0.58 + resolveAttrPac(da) * 0.22 + da.phy * 0.2;
+  const run = Math.max(0, params.chainIndex - 1);
+  return clamp(
+    params.successBase +
+      (atkScore - defScore) * 0.016 -
+      (1 - getStaminaKinematicFactor(params.carrier.staminaPct)) * 0.18 -
+      run * DRIBBLE_CHAIN_DECAY -
+      Math.min(2, params.doubleTeam) * DRIBBLE_DOUBLE_TEAM_PENALTY,
+    0.2,
+    0.88,
+  );
+}
+
 export function selectAndTrySkillMove(params: {
   state: PitchSimState;
   carrier: PlayerAgentState;
@@ -1899,11 +2043,23 @@ export function selectAndTrySkillMove(params: {
   const ownDepthNow = getAttackDepth(carrier.isHome, carrier.x);
   if (ownDepthNow <= CLEAR_DANGER_OWN_DEPTH) return false;
   if (atkDoctrine.protectUrgency >= PROTECT_LEAD_URGENCY && ownDepthNow < 0.5) return false;
-  if (carrier.skillCooldown > 0) return false;
+  // v12.56 a dribbler on a run goes straight at the next man (no cooldown between the beats)
+  const chain = state.dribbleChain;
+  const chainIndex =
+    chain &&
+    chain.isHome === carrier.isHome &&
+    chain.carrierIdx === carrier.slotIndex &&
+    state.simTime - chain.lastBeatAt <= DRIBBLE_CHAIN_WINDOW_SEC &&
+    chain.count < DRIBBLE_CHAIN_MAX &&
+    isChainDribbler(carrier.profile)
+      ? chain.count + 1
+      : 1;
+  const onRun = chainIndex > 1;
+  if (!onRun && carrier.skillCooldown > 0) return false;
   const teamCooldown = carrier.isHome
     ? state.homeSkillTeamCooldown
     : state.awaySkillTeamCooldown;
-  if (teamCooldown > 0) return false;
+  if (!onRun && teamCooldown > 0) return false;
   if (carrier.staminaPct < 30) return false;
   const role = carrier.profile.assignedRole;
   if (
@@ -1923,6 +2079,9 @@ export function selectAndTrySkillMove(params: {
   let closestDef: PlayerAgentState | null = null;
   let closestDist = 999;
   for (let i = 1; i < defenders.length; i += 1) {
+    if (defenders[i].sentOff) continue;
+    // v12.56 on a run the men already beaten are behind him: the next one is the target
+    if (onRun && chain && chain.beatenIdxs.includes(i)) continue;
     const d = Math.hypot(defenders[i].x - carrier.x, defenders[i].y - carrier.y);
     if (d < closestDist) {
       closestDist = d;
@@ -1957,18 +2116,20 @@ export function selectAndTrySkillMove(params: {
   const crackPresenceBoost =
     carrier.profile.attrs.dri >= 82 && role !== 'regista' ? 0.08 : 0;
   const isoEngagedBoost = carrier.carrierPhase === 'engage_1v1' ? 0.18 : 0;
-  const triggerProb = clamp(
-    0.28 +
-      crackPresenceBoost +
-      isoEngagedBoost +
-      driFactor * 0.24 +
-      carrier.profile.dribbleBias * 0.14 +
-      doctrineFreedom +
-      (carrier.profile.isFocalPoint && carrier.profile.focalMode === 'iso_crack' ? 0.14 : 0) +
-      stallPressure * 0.06,
-    0.20,
-    0.82,
-  );
+  const triggerProb = onRun
+    ? 0.86
+    : clamp(
+        0.28 +
+          crackPresenceBoost +
+          isoEngagedBoost +
+          driFactor * 0.24 +
+          carrier.profile.dribbleBias * 0.14 +
+          doctrineFreedom +
+          (carrier.profile.isFocalPoint && carrier.profile.focalMode === 'iso_crack' ? 0.14 : 0) +
+          stallPressure * 0.06,
+        0.20,
+        0.82,
+      );
   if (nextSimRng(state) > triggerProb) return false;
 
   let pickRoll = nextSimRng(state) * weightSum;
@@ -1982,14 +2143,11 @@ export function selectAndTrySkillMove(params: {
   }
 
   // Contested duel resolution vs defender DEF, speed (PAC) & strength (PHY)
-  const ca = carrier.profile.attrs;
-  const da = closestDef.profile.attrs;
-  const atkScore = ca.dri * 0.65 + resolveAttrPac(ca) * 0.2 + ca.phy * 0.15;
-  const defScore = da.def * 0.58 + resolveAttrPac(da) * 0.22 + da.phy * 0.2;
-  const duelProb = clamp(
-    chosen.successBase + (atkScore - defScore) * 0.016 - (1 - getStaminaKinematicFactor(carrier.staminaPct)) * 0.18,
-    0.26,
-    0.88,
+  // v12.56 + the run so far and the double team (a lone first take-on is unchanged)
+  const doubleTeam = onRun ? countDoubleTeamDefenders(carrier, defenders, closestDef.slotIndex) : 0;
+  const duelProb = Math.max(
+    onRun ? 0.2 : 0.26,
+    resolveTakeOnDuelProb({ carrier, defender: closestDef, successBase: chosen.successBase, chainIndex, doubleTeam }),
   );
   const beatDefender = nextSimRng(state) < duelProb;
 
@@ -2042,6 +2200,7 @@ export function selectAndTrySkillMove(params: {
     ballOffsetY: state.ball.y - carrier.y,
     spritePose: initialPose,
     fxCue: chosen.fxCue,
+    chainIndex,
   };
   setAgentPose(carrier, initialPose, chosen.duration + 0.06, chosen.fxCue);
   triggerPitchCallout(
@@ -2559,7 +2718,7 @@ function applySkillTouchBeat(
   const aim = resolveSkillChoreography(move, spec, pNext, defender);
   let tx = aim.ballX;
   let ty = aim.ballY;
-  if (!move.beatDefender && defender && !move.allowDuringDirector) {
+  if (!move.beatDefender && defender && isRealDuelSkillMove(move)) {
     // the defender has read it: the touch runs into the tackle foot's line
     const blockNext = smoothStep01((pNext - 0.34) / 0.5);
     if (blockNext > 0) {
@@ -2620,7 +2779,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     move.progress >= 1 &&
     !move.beatDefender &&
     defender &&
-    !move.allowDuringDirector &&
+    isRealDuelSkillMove(move) &&
     bodyGapM(defender, state.ball.x, state.ball.y) > TACKLE_CUSHION_REACH_M &&
     (move.duelOvertime ?? 0) < FAILED_DUEL_OVERTIME_SEC
   ) {
@@ -2635,7 +2794,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
   let actorTargetX = frame.actorX;
   let actorTargetY = frame.actorY;
   const poseForBeat = frame.pose;
-  const failedDuel = !move.beatDefender && Boolean(defender) && !move.allowDuringDirector;
+  const failedDuel = !move.beatDefender && Boolean(defender) && isRealDuelSkillMove(move);
 
   // Failed duel: the defender reads the move and steps across the ball's path (short lunge capped at a
   // real stride speed); the touches are aimed into his foot and the ball runs into it physically
@@ -2759,7 +2918,18 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     b.dribbleControlAngle = Math.atan2(b.y - actor.y, b.x - actor.x);
     actor.carrierPhase = 'carry_space';
 
-    if (move.allowDuringDirector) {
+    // v12.56 the engine reads how the take-on went (a foul by the beaten man, the run going on)
+    if (defender && isRealDuelSkillMove(move)) {
+      state.takeOnResult = {
+        isHome: move.isHome,
+        actorIdx: move.actorIdx,
+        defenderIdx: defender.slotIndex,
+        beat: move.beatDefender,
+        live: Boolean(move.liveDuel),
+        at: state.simTime,
+      };
+    }
+    if (move.allowDuringDirector && !move.liveDuel) {
       state.activeSkillMove = null;
       return;
     }
@@ -5200,7 +5370,14 @@ function completePassReception(
     const recvAttackDir = newTeam ? 1 : -1;
     const behindOpp =
       nearOppIdx > 0 && (opps[nearOppIdx].x - receiver.x) * recvAttackDir > -0.005 ? opps[nearOppIdx] : null;
-    const trapCtx: TrapContext = { incomingSpeed, pressure01: clamp((0.11 - nearOpp) / 0.08, 0, 1) };
+    // v12.56 met on his side steps / at full stretch from the side: a harder touch to take clean
+    const lateralMeet = receiver.slotIndex !== 0 && (receiver.lateralReactTimer ?? 0) > 0;
+    const stretch01 = !lateralMeet
+      ? 0
+      : receiver.spriteAction === 'lateral_stretch_reach' || sweptBodyGapM(receiver, ball.prevX, ball.prevY, ball.x, ball.y) > STRETCH_REACH_M
+        ? 1
+        : 0.4;
+    const trapCtx: TrapContext = { incomingSpeed, pressure01: clamp((0.11 - nearOpp) / 0.08, 0, 1), stretch01 };
     trapQuality = resolveTrapQuality(receiver, trapCtx);
     heavyTouch = trapQuality < TRAP_HEAVY_QUALITY && incomingSpeed > 0.2;
     touchPlan = resolveReceptionTouchPlan({
@@ -5280,7 +5457,15 @@ function completePassReception(
     if (receiver.slotIndex === 0) {
       receiver.gkBallInHands = touchPlan?.pose === 'gk_mid_catch' || touchPlan?.pose === 'gk_low_scoop_collect';
     }
-    if (touchPlan?.pose && receiver.spriteActionLockTimer <= 0) {
+    // v12.56 met on the shuffle / at full stretch from the side: the inside foot cushions it across him
+    const lateralTake = receiver.slotIndex !== 0 && (receiver.lateralReactTimer ?? 0) > 0 && receiveZ <= THIGH_TRAP_MIN_Z;
+    if (lateralTake) {
+      if (receiver.spriteAction === 'lateral_stretch_reach' || sweptBodyGapM(receiver, ball.prevX, ball.prevY, ball.x, ball.y) > STRETCH_REACH_M) {
+        state.stats.lateralReaches = (state.stats.lateralReaches ?? 0) + 1;
+      }
+      receiver.lateralReactTimer = 0;
+      setAgentPose(receiver, 'side_trap_cushion', 0.36, 'none');
+    } else if (touchPlan?.pose && receiver.spriteActionLockTimer <= 0) {
       setAgentPose(receiver, touchPlan.pose, touchPlan.lockSec, 'none');
       if (receiveZ > CHEST_TRAP_MIN_Z) state.stats.chestTraps = (state.stats.chestTraps ?? 0) + 1;
       if (touchPlan.pose === 'turn_infront_lift') ball.vz = Math.max(ball.vz, FIRST_TOUCH_LIFT_VZ);
@@ -5988,7 +6173,7 @@ function stepBallPhysicsCore(
         ball.passTargetIdx
       ];
       // v12.52 the ball has to reach his foot (swept over this step: a fast pass cannot skip past it)
-      if (rcv && sweptBodyGapM(rcv, ball.prevX, ball.prevY, ball.x, ball.y) <= STRETCH_REACH_M) {
+      if (rcv && sweptBodyGapM(rcv, ball.prevX, ball.prevY, ball.x, ball.y) <= STRETCH_REACH_M + resolveLateralReachBonusM(rcv)) {
         earlyCatch = true;
       }
     }
@@ -6017,7 +6202,7 @@ function stepBallPhysicsCore(
           ? receiver && receiver.slotIndex === 0
             ? GK_DIVE_REACH_M
             : SHOT_BLOCK_CONTACT_M
-          : STRETCH_REACH_M;
+          : STRETCH_REACH_M + (receiver ? resolveLateralReachBonusM(receiver) : 0);
       const outOfReach =
         !receiver || sweptBodyGapM(receiver, ball.prevX, ball.prevY, ball.x, ball.y) > contactReachM;
       if (outOfReach) {
@@ -6083,7 +6268,13 @@ function stepBallPhysicsCore(
     }
   } else {
     // Unowned loose ball: the same rigid body (air drag + gravity + bounce, then grass friction)
-    if (ball.ownerIdx === null && (Math.hypot(ball.vx, ball.vy) > 0.004 || ball.z > 0.001 || Math.abs(ball.vz) > 0.01)) {
+    // v12.56 rolling until the grass has really stopped it (m/s); stopped, it lies still - no ball
+    // frozen on a line with pace still on it (read as running out, nobody went to it)
+    if (ball.ownerIdx === null && ball.z <= 0.001 && Math.abs(ball.vz) <= 0.01 && meterSpeed(ball.vx, ball.vy) <= ROLL_STOP_SPEED) {
+      ball.vx = 0;
+      ball.vy = 0;
+    }
+    if (ball.ownerIdx === null && (meterSpeed(ball.vx, ball.vy) > ROLL_STOP_SPEED || ball.z > 0.001 || Math.abs(ball.vz) > 0.01)) {
       const k: BallStepKinematics = {
         x: ball.x,
         y: ball.y,
@@ -6134,7 +6325,7 @@ function stepBallPhysicsCore(
         receiver &&
         tgtTeam !== null &&
         ball.z <= LOOSE_BALL_COLLECT_MAX_Z &&
-        sweptBodyGapM(receiver, ball.prevX, ball.prevY, ball.x, ball.y) <= STRETCH_REACH_M
+        sweptBodyGapM(receiver, ball.prevX, ball.prevY, ball.x, ball.y) <= STRETCH_REACH_M + resolveLateralReachBonusM(receiver)
       ) {
         completePassReception(
           state,
@@ -6407,6 +6598,282 @@ function showDirectorNearMissLunge(state: PitchSimState): void {
   }
 }
 
+// ---------------------------------------------------------------------------------------------------
+// v12.56 lateral agility: a ball going past BESIDE him - his own team's pass coming in off his line, a
+// loose ball rolling across him - is met with quick sideways steps (a springy shuffle, a double hop)
+// and, if it is still a stride off as it arrives, a side lunge whose toe reaches further than a
+// standing stretch. His body moves at a real shuffle pace (agility: his pace and his ball control,
+// a tired man a little slower); whether he gets it is the ordinary foot-on-ball contact.
+// ---------------------------------------------------------------------------------------------------
+/** He reads a ball coming past him this far ahead (s) ... */
+export const LATERAL_REACT_WINDOW_SEC = 0.8;
+/** ... off his line by more than a foot's reach and no more than a shuffle and a lunge away (m) ... */
+export const LATERAL_REACT_MIN_GAP_M = 1.0;
+export const LATERAL_REACT_MAX_GAP_M = 4.2;
+/** ... and going ACROSS him: |cos| of the angle between its line and the way to it below this. */
+export const LATERAL_REACT_MAX_COS = 0.6;
+/** Sideways shuffle pace (m/s) from the least to the most agile man. */
+export const LATERAL_SHUFFLE_MIN_MS = 4.0;
+export const LATERAL_SHUFFLE_MAX_MS = 6.0;
+/** How much further than a standing stretch the side lunge's toe gets (m). */
+export const LATERAL_STRETCH_EXTRA_MIN_M = 0.3;
+export const LATERAL_STRETCH_EXTRA_MAX_M = 0.6;
+/** The lunge goes in this long before the ball gets there (s). */
+export const LATERAL_STRETCH_LEAD_SEC = 0.22;
+/** Up to this gap (m) it is a quick double hop; further it is the springy shuffle. */
+export const LATERAL_HOP_MAX_GAP_M = 1.8;
+/** He steps to a foot short of the ball's line (m), not onto it. */
+const LATERAL_FOOT_SHORT_M = 0.7;
+/** A loose ball slower than this (m/s) is just run onto. */
+const LATERAL_LOOSE_MIN_MS = 3;
+/** Running faster than this many times his side-step pace, he bends his run instead of side-stepping. */
+export const LATERAL_REACT_MAX_RUN_MULT = 1.6;
+/** v12.56 a loose ball is side-stepped to within this gap (m); further off he runs to it. */
+export const LATERAL_LOOSE_MAX_GAP_M = 2.4;
+/** v12.56 read chance floor of a pass meant for him / a ball rolling loose across him (+ agility, + reading). */
+export const LATERAL_READ_BASE_INTENDED = 0.22;
+export const LATERAL_READ_BASE_LOOSE = 0.12;
+
+/** v12.56 how agile he is on his feet (0..1): first step (pace) and balance on the ball (dribbling). */
+export function resolveLateralAgility01(profile: Pick<PlayerAgentState['profile'], 'attrs'>): number {
+  const a = profile.attrs;
+  return clamp((resolveAttrPac(a) * 0.55 + a.dri * 0.45 - 55) / 40, 0, 1);
+}
+
+/**
+ * v12.56 how often he reads a ball going past beside him in time to step across to it: first step
+ * and balance (agility) and reading of the game; a pass meant for him is read more often than a
+ * ball rolling loose across him. Not read, it goes past him / he gets to it on his normal run.
+ */
+export function resolveLateralReadChance(
+  agent: Pick<PlayerAgentState, 'profile'>,
+  intended: boolean,
+): number {
+  const iq01 = clamp(((agent.profile.footballIq ?? 65) - 50) / 40, 0, 1);
+  const base = intended ? LATERAL_READ_BASE_INTENDED : LATERAL_READ_BASE_LOOSE;
+  return clamp(base + resolveLateralAgility01(agent.profile) * 0.3 + iq01 * 0.15, 0.1, 0.8);
+}
+
+export function resolveLateralShuffleSpeedMs(agent: Pick<PlayerAgentState, 'profile' | 'staminaPct'>): number {
+  const fresh = clamp(0.8 + agent.staminaPct / 500, 0.8, 1);
+  return lerp(LATERAL_SHUFFLE_MIN_MS, LATERAL_SHUFFLE_MAX_MS, resolveLateralAgility01(agent.profile)) * fresh;
+}
+
+export function resolveLateralStretchExtraM(agent: Pick<PlayerAgentState, 'profile'>): number {
+  return lerp(LATERAL_STRETCH_EXTRA_MIN_M, LATERAL_STRETCH_EXTRA_MAX_M, resolveLateralAgility01(agent.profile));
+}
+
+/** v12.56 the extra reach (m) of a man in the side lunge right now (0 otherwise). */
+export function resolveLateralReachBonusM(agent: PlayerAgentState): number {
+  return (agent.lateralReactTimer ?? 0) > 0 && agent.spriteAction === 'lateral_stretch_reach'
+    ? resolveLateralStretchExtraM(agent)
+    : 0;
+}
+
+interface BallApproach {
+  gapM: number;
+  t: number;
+  x: number;
+  y: number;
+  /** the ball's direction of travel there (normalized, metre-true) */
+  dirXm: number;
+  dirYm: number;
+}
+
+/** Where the ball (low, on the ground) comes nearest him within `horizonSec`: its pass path, or a roll. */
+function predictLowBallApproach(ball: BallState, agent: PlayerAgentState, horizonSec: number): BallApproach | null {
+  let best: BallApproach | null = null;
+  const consider = (px: number, py: number, t: number, vx: number, vy: number) => {
+    const gapM = meterDist(px - agent.x, py - agent.y);
+    if (best && gapM >= best.gapM) return;
+    const vxm = vx * PITCH_LENGTH_M;
+    const vym = vy * PITCH_WIDTH_M;
+    const vm = Math.hypot(vxm, vym);
+    if (vm < 1e-6) return;
+    best = { gapM, t, x: px, y: py, dirXm: vxm / vm, dirYm: vym / vm };
+  };
+  const path = ball.flightPath;
+  const pathN = path ? Math.floor(path.length / 3) : 0;
+  if (ball.flightProgress < 1 && pathN >= 2) {
+    const nowIdx = Math.round(ball.flightElapsed * 60);
+    const lastIdx = Math.min(pathN - 1, nowIdx + Math.round(horizonSec * 60));
+    for (let k = nowIdx + 1; k <= lastIdx; k += 1) {
+      const px = path[k * 3];
+      const py = path[k * 3 + 1];
+      // over the line by then: it is out of play, not a ball to step across to
+      if (isOutsidePitchLines(px, py)) break;
+      if (path[k * 3 + 2] > INTERCEPT_MAX_Z) continue;
+      const qx = path[Math.max(0, k - 1) * 3];
+      const qy = path[Math.max(0, k - 1) * 3 + 1];
+      consider(px, py, (k - nowIdx) / 60, (px - qx) * 60, (py - qy) * 60);
+    }
+    return best;
+  }
+  if (ball.z > INTERCEPT_MAX_Z) return null;
+  // a rolling ball: grass drag takes its pace off exponentially
+  for (let k = 1; k <= 16; k += 1) {
+    const t = (horizonSec * k) / 16;
+    const decay = Math.exp(-GRASS_DRAG * t);
+    const travel = (1 - decay) / GRASS_DRAG;
+    const px = ball.x + ball.vx * travel;
+    const py = ball.y + ball.vy * travel;
+    if (isOutsidePitchLines(px, py)) break;
+    consider(px, py, t, ball.vx * decay, ball.vy * decay);
+  }
+  return best;
+}
+
+function isOutsidePitchLines(x: number, y: number): boolean {
+  return x < 0 || x > 1 || y < 0 || y > 1;
+}
+
+function isLateralPose(action: PitchSpriteAction): boolean {
+  return action === 'side_shuffle_hop' || action === 'quick_hop_adjust' || action === 'lateral_stretch_reach';
+}
+
+function isLateralReactFree(state: PitchSimState, a: PlayerAgentState, isHome: boolean): boolean {
+  if (a.slotIndex === 0 || a.sentOff) return false;
+  if ((a.foulDownTimer ?? 0) > 0 || (a.foulGetUpTimer ?? 0) > 0) return false;
+  if ((a.reactLungeUntil ?? -1) > state.simTime || a.wrongFootedTimer > 0 || a.touchCooldown > 0.3) return false;
+  // busy in another move (his own sideways steps hold their pose: that is not a reason to stop them)
+  if (a.spriteActionLockTimer > 0.2 && !((a.lateralReactTimer ?? 0) > 0 && isLateralPose(a.spriteAction))) return false;
+  const sk = state.activeSkillMove;
+  if (sk && ((sk.isHome === isHome && sk.actorIdx === a.slotIndex) || (sk.isHome !== isHome && sk.defenderIdx === a.slotIndex))) {
+    return false;
+  }
+  const du = state.activeDuel;
+  if (du && ((du.carrierIsHome === isHome && du.carrierIdx === a.slotIndex) || (du.carrierIsHome !== isHome && du.defenderIdx === a.slotIndex))) {
+    return false;
+  }
+  const dc = state.director;
+  if (dc && dc.isHomeAttack === isHome && (dc.scorerIdx === a.slotIndex || dc.assisterIdx === a.slotIndex)) return false;
+  return true;
+}
+
+/** Starts his sideways reaction to a ball going past him, if it is one he can get a foot to. */
+function tryBeginLateralReact(state: PitchSimState, a: PlayerAgentState, isHome: boolean): boolean {
+  const ball = state.ball;
+  if ((a.lateralReactSeq ?? -1) === (ball.touchSeq ?? 0)) return false;
+  if (!isLateralReactFree(state, a, isHome)) return false;
+  const ap = predictLowBallApproach(ball, a, LATERAL_REACT_WINDOW_SEC);
+  if (!ap || ap.gapM <= LATERAL_REACT_MIN_GAP_M || ap.gapM > LATERAL_REACT_MAX_GAP_M) return false;
+  // across him, not straight at him (that is a normal reception) nor running away from him
+  const toXm = ((ap.x - a.x) * PITCH_LENGTH_M) / ap.gapM;
+  const toYm = ((ap.y - a.y) * PITCH_WIDTH_M) / ap.gapM;
+  const cos = toXm * ap.dirXm + toYm * ap.dirYm;
+  if (Math.abs(cos) > LATERAL_REACT_MAX_COS) return false;
+  const shuffleMs = resolveLateralShuffleSpeedMs(a);
+  // at full tilt he does not break into side steps: he bends his run onto it
+  if (Math.hypot(a.vx * PITCH_LENGTH_M, a.vy * PITCH_WIDTH_M) > shuffleMs * LATERAL_REACT_MAX_RUN_MULT) return false;
+  const lungeReachM = STRETCH_REACH_M + resolveLateralStretchExtraM(a);
+  if (ap.gapM - lungeReachM > shuffleMs * ap.t) return false;
+  const intended = ball.passTargetTeamIsHome === isHome && ball.passTargetIdx === a.slotIndex;
+  // a loose ball further off than a stride and a stretch is sprinted to (the loose-ball chase), not side-stepped
+  if (!intended && ap.gapM > LATERAL_LOOSE_MAX_GAP_M) return false;
+  // one read per touch of the ball: seen in time, or it is past him (no second look every tick)
+  a.lateralReactSeq = ball.touchSeq ?? 0;
+  if (nextSimRng(state) >= resolveLateralReadChance(a, intended)) return false;
+  const stepM = Math.max(0, ap.gapM - LATERAL_FOOT_SHORT_M);
+  a.lateralReactX = a.x + ((ap.x - a.x) * stepM) / ap.gapM;
+  a.lateralReactY = a.y + ((ap.y - a.y) * stepM) / ap.gapM;
+  a.lateralReactTimer = ap.t + 0.12;
+  // which side of his run it comes: + to the right of the ball's travel
+  a.lateralReactSign = toXm * ap.dirYm - toYm * ap.dirXm >= 0 ? 1 : -1;
+  setAgentPose(a, ap.gapM <= LATERAL_HOP_MAX_GAP_M ? 'quick_hop_adjust' : 'side_shuffle_hop', Math.min(0.5, ap.t), 'none');
+  state.stats.lateralReacts = (state.stats.lateralReacts ?? 0) + 1;
+  return true;
+}
+
+/**
+ * v12.56 every tick: men already reacting sideways are moved (a shuffle at their pace, facing the
+ * ball; the lunge goes in just before it arrives), and the intended receiver of a low pass / the
+ * nearest man to a loose ball rolling across him starts one. The team update leaves a reacting man
+ * to this (his body is committed to it).
+ */
+export function stepLateralBallReactions(state: PitchSimState, dt: number): void {
+  const ball = state.ball;
+  const playOn = !state.restart && !state.kickoffPending && !state.sceneCut && state.whistlePauseTimer <= 0;
+  for (const isHome of [true, false]) {
+    const agents = isHome ? state.homeAgents : state.awayAgents;
+    for (const a of agents) {
+      if ((a.lateralReactTimer ?? 0) <= 0) continue;
+      a.lateralReactTimer = Math.max(0, (a.lateralReactTimer ?? 0) - dt);
+      // the ball is someone's / a shot / play stopped: he is just a player again
+      if (!playOn || ball.ownerIdx !== null || ball.flightType === 'shot' || !isLateralReactFree(state, a, isHome)) {
+        a.lateralReactTimer = 0;
+        // the side steps are over: his legs go back to his run (no shuffle pose left on a sprint)
+        if (isLateralPose(a.spriteAction)) a.spriteActionLockTimer = 0;
+        continue;
+      }
+      const tx = a.lateralReactX ?? a.x;
+      const ty = a.lateralReactY ?? a.y;
+      const remM = meterDist(tx - a.x, ty - a.y);
+      const stepM = Math.min(remM, resolveLateralShuffleSpeedMs(a) * dt);
+      a.prevX = a.x;
+      a.prevY = a.y;
+      if (remM > 1e-6) {
+        commitAgentPosition(a, a.x + ((tx - a.x) * stepM) / remM, a.y + ((ty - a.y) * stepM) / remM, false);
+      }
+      a.vx = dt > 0 ? (a.x - a.prevX) / dt : 0;
+      a.vy = dt > 0 ? (a.y - a.prevY) / dt : 0;
+      // square to the ball as it comes (the shuffle is sideways: he does not turn his back on it)
+      const face = Math.atan2(ball.y - a.y, ball.x - a.x);
+      a.heading = face;
+      a.facingAngle = face;
+      if (Math.abs(Math.cos(face)) > 0.309) a.facingRight = Math.cos(face) > 0;
+      a.spriteAnimTimer += dt * computeAgentAnimTimerRate(a.spriteAction, 0);
+      a.spriteActionLockTimer = Math.max(0, a.spriteActionLockTimer - dt);
+      // still a stride off as it gets here: the side lunge
+      const ap = predictLowBallApproach(ball, a, LATERAL_STRETCH_LEAD_SEC + 0.05);
+      if (
+        ap &&
+        ap.t <= LATERAL_STRETCH_LEAD_SEC &&
+        ap.gapM > STRETCH_REACH_M * 0.9 &&
+        ap.gapM <= STRETCH_REACH_M + resolveLateralStretchExtraM(a) + 0.2 &&
+        a.spriteAction !== 'lateral_stretch_reach'
+      ) {
+        setAgentPose(a, 'lateral_stretch_reach', 0.4, 'none');
+        a.spriteAnimTimer = 0;
+      }
+    }
+  }
+  if (!playOn || ball.ownerIdx !== null || ball.flightType === 'shot' || state.cardFoul || state.varReview) return;
+  if (state.director && !state.director.live) return;
+  // the intended receiver of his team's pass, coming in off his line (the man trying to cut it out
+  // goes for it with the react lunge at the pass, `stepReactiveLungesAtPass`)
+  if (ball.passTargetTeamIsHome !== null && ball.passTargetIdx !== null && (ball.flightProgress < 1 || ball.receptionWindow > 0)) {
+    const rcv = (ball.passTargetTeamIsHome ? state.homeAgents : state.awayAgents)[ball.passTargetIdx];
+    if (rcv && (rcv.lateralReactTimer ?? 0) <= 0) tryBeginLateralReact(state, rcv, ball.passTargetTeamIsHome);
+    return;
+  }
+  // a loose ball rolling across them: the nearest man of each side to its line
+  if (ball.flightProgress < 1 || meterDist(ball.vx, ball.vy) < LATERAL_LOOSE_MIN_MS) return;
+  for (const isHome of [true, false]) {
+    const pick = pickLateralReader(state, isHome);
+    if (pick) tryBeginLateralReact(state, pick, isHome);
+  }
+}
+
+/** v12.56 the outfield man of this side whose path the low ball comes nearest (within reading range). */
+function pickLateralReader(state: PitchSimState, isHome: boolean): PlayerAgentState | undefined {
+  const ball = state.ball;
+  const agents = isHome ? state.homeAgents : state.awayAgents;
+  let pick: PlayerAgentState | undefined;
+  let pickM = LATERAL_REACT_MAX_GAP_M + 1;
+  for (const a of agents) {
+    if (a.slotIndex === 0 || a.sentOff || (a.lateralReactTimer ?? 0) > 0) continue;
+    const m = meterDist(a.x - ball.x, a.y - ball.y);
+    if (m < pickM + 6) {
+      const ap = predictLowBallApproach(ball, a, LATERAL_REACT_WINDOW_SEC);
+      if (ap && ap.gapM < pickM) {
+        pickM = ap.gapM;
+        pick = a;
+      }
+    }
+  }
+  return pick;
+}
+
 /** v12.55 a pass passing this close (m) is gone for with a slide; inside STRETCH_REACH_M it is a foot. */
 export const REACT_SLIDE_REACH_M = 2.4;
 /** v12.55 beyond this gap (m) he slides; nearer it is a stretched leg / a quick step across. */
@@ -6505,7 +6972,25 @@ export function stepReactiveLungesAtPass(state: PitchSimState, dt: number): void
     d.vx = 0;
     d.vy = 0;
     d.wrongFootedTimer = Math.max(d.wrongFootedTimer, slide ? REACT_SLIDE_RECOVER_SEC : REACT_STRETCH_RECOVER_SEC);
-    setAgentPose(d, slide ? 'slide_tackle' : 'pass_sliding_save', slide ? 0.5 : 0.3, slide ? 'duel_spark' : 'none');
+    // v12.56 a ball going across in front of him (not at him): the quick side lunge, the toe out to it
+    const bvM = meterDist(ball.vx, ball.vy);
+    const toM = meterDist(tx - d.x, ty - d.y);
+    const acrossHim =
+      !slide &&
+      bvM > 0.5 &&
+      toM > 0.05 &&
+      Math.abs((ball.vx * PITCH_LENGTH_M * (tx - d.x) * PITCH_LENGTH_M + ball.vy * PITCH_WIDTH_M * (ty - d.y) * PITCH_WIDTH_M) / (bvM * toM)) <=
+        LATERAL_REACT_MAX_COS;
+    if (acrossHim) {
+      const face = Math.atan2(ty - d.y, tx - d.x);
+      d.heading = face;
+      d.facingAngle = face;
+      if (Math.abs(Math.cos(face)) > 0.309) d.facingRight = Math.cos(face) > 0;
+      setAgentPose(d, 'lateral_stretch_reach', 0.3, 'none');
+      d.spriteAnimTimer = 0;
+    } else {
+      setAgentPose(d, slide ? 'slide_tackle' : 'pass_sliding_save', slide ? 0.5 : 0.3, slide ? 'duel_spark' : 'none');
+    }
     if (slide) state.stats.reactSlides = (state.stats.reactSlides ?? 0) + 1;
     else state.stats.reactStretches = (state.stats.reactStretches ?? 0) + 1;
   }
@@ -7351,19 +7836,8 @@ export function applyAgentSteering(params: {
     allowOutsideLines = false,
   } = params;
   // v12.50 a fouled man on the turf stays where he fell until he gets up (his fall plays out)
-  if ((agent.foulDownTimer ?? 0) > 0) {
-    agent.foulDownTimer = Math.max(0, (agent.foulDownTimer ?? 0) - dt);
-    agent.vx = 0;
-    agent.vy = 0;
-    agent.spriteActionLockTimer = Math.max(0, agent.spriteActionLockTimer - dt);
-    agent.spriteAnimTimer += dt * computeAgentAnimTimerRate(agent.spriteAction, 0);
-    if (agent.foulDownTimer <= 0 && agent.spriteAction !== 'idle') {
-      agent.spriteAction = 'idle';
-      agent.spriteActionLockTimer = 0;
-      agent.spriteAnimTimer = 0;
-    }
-    return;
-  }
+  // v12.56 ... and then gets up (hands, knee, up) before he walks on
+  if (stepFoulDownBody(agent, dt)) return;
   // v12.52 the man with the ball at his feet is the carrier in every steering call (a highlight's run
   // included): he plays with his ball and never sprints off leaving it behind
   const autoCarrier = agent.carryingBall === true && agent.carryBallX !== undefined && agent.carryBallY !== undefined;

@@ -159,14 +159,21 @@ import {
   VOLLEY_STRIKE_MIN_Z,
   isKickoffHoldActive,
   isLiveOpenPlay,
+  AGENT_IN_PLAY_MAX_X,
+  AGENT_IN_PLAY_MAX_Y,
+  AGENT_IN_PLAY_MIN_X,
+  AGENT_IN_PLAY_MIN_Y,
 } from './pitchSkillBallPhysics';
 import { resolveRunnerReachSec } from './pitchDirectorReach';
-import { meterDist, PITCH_LENGTH_M } from './pitchBallRoll';
+import { meterDist, meterSpeed, PENALTY_BOX_DEPTH, PITCH_LENGTH_M, PITCH_WIDTH_M, rollStopDistance } from './pitchBallRoll';
 import { beginLiveMoment, estimateLiveShotXg, LIVE_MOMENT_MIN_XG } from './pitchLiveResolve';
 import { resolveAttrPac } from './attributeEngine';
 
 /** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
 /** v12.47 safety first: risk aversion (EPV per unit of fail chance) of a raw reader pressed in his own half. */
+/** v12.56 the team-mate who goes to a man taken down stands this far off him (pitch y). */
+const FOUL_HELPER_STAND_OFF_Y = 0.016;
+
 export const SAFETY_FIRST_EPV_PENALTY = 0.03;
 export const SAFETY_FIRST_MAX_DEPTH = 0.45;
 /** Escape read skill at and above which a passer needs no such caution. */
@@ -1877,6 +1884,105 @@ export function evaluateShotSight(
   return sight;
 }
 
+/**
+ * v12.56 decisive strike: in the box, or at the D in front of it, with a clear sight of goal and a real
+ * angle on it, a finisher hits it as soon as his feet are set - he does not carry it on to a "better"
+ * spot while a defender gets back. Wide in the box (a tight angle) it stays a cut-back / a carry.
+ */
+export const DECISIVE_STRIKE_MIN_DEPTH = 0.805;
+/** Short of the box only the D itself counts (the middle, ~8 m either side), and only with a man
+ * goal-side stepping out to him (within this, m): the line is right in front of him, carrying it on
+ * runs into it. A man chasing from behind, or empty grass ahead, and he runs it on into the box ... */
+export const DECISIVE_STRIKE_D_MAX_LATERAL = 0.12;
+export const DECISIVE_STRIKE_D_CLOSING_M = 6;
+/** ... inside it up to ~15 m off the middle. */
+export const DECISIVE_STRIKE_BOX_MAX_LATERAL = 0.22;
+/** Nobody on the line of the shot (`evaluateShotSight`). */
+export const DECISIVE_STRIKE_MIN_SIGHT = 0.8;
+/** The goal mouth seen from the ball (degrees, the real 7.32 m between the posts). */
+export const DECISIVE_STRIKE_MIN_ANGLE_DEG = 14;
+/** Setting his feet (s): a cold finisher is ready in a moment, a raw one takes a beat longer. */
+export const DECISIVE_STRIKE_SET_SEC_MIN = 0.14;
+export const DECISIVE_STRIKE_SET_SEC_MAX = 0.42;
+/** The arbiter's lift to a shot in that window (scaled by his finishing). */
+export const DECISIVE_STRIKE_SCORE_BONUS = 0.24;
+const GOAL_MOUTH_HALF_WIDTH_M = 3.66;
+
+/** v12.56 the angle the goal mouth subtends from (x, y), in real degrees (metres, not pitch units). */
+export function resolveGoalMouthAngleDeg(x: number, y: number, isHome: boolean): number {
+  const dxM = Math.max(0.05, (isHome ? 1 - x : x) * PITCH_LENGTH_M);
+  const latM = (y - 0.5) * PITCH_WIDTH_M;
+  const a1 = Math.atan2(latM - GOAL_MOUTH_HALF_WIDTH_M, dxM);
+  const a2 = Math.atan2(latM + GOAL_MOUTH_HALF_WIDTH_M, dxM);
+  return (Math.abs(a2 - a1) * 180) / Math.PI;
+}
+
+/**
+ * v12.56 a run at the ball stays 4% off the lines (no chasing a ball that is running out of play),
+ * unless the ball comes to rest inside, nearer the line than that: then he goes all the way to it (a
+ * ball that died a yard inside the touchline was left there, every chaser parked 2.7 m short of it).
+ */
+export function clampBallChaseTarget(
+  v: number,
+  ballV: number,
+  inPlayMin: number,
+  inPlayMax: number,
+  restsInside: boolean,
+): number {
+  if (!restsInside) return clamp(v, 0.04, 0.96);
+  return clamp(v, Math.min(0.04, Math.max(inPlayMin, ballV)), Math.max(0.96, Math.min(inPlayMax, ballV)));
+}
+
+/** v12.56 a ball on the grass that the grass stops before it is over a line (where it lies, if stopped). */
+export function isLooseBallComingToRestInside(ball: { x: number; y: number; z: number; vx: number; vy: number }): boolean {
+  if (ball.z > 0.05) return false;
+  const s0 = meterSpeed(ball.vx, ball.vy);
+  const d = s0 > 1e-6 ? rollStopDistance(s0) : 0;
+  const restX = ball.x + (s0 > 1e-6 ? ((ball.vx * PITCH_LENGTH_M) / s0) * d : 0) / PITCH_LENGTH_M;
+  const restY = ball.y + (s0 > 1e-6 ? ((ball.vy * PITCH_WIDTH_M) / s0) * d : 0) / PITCH_WIDTH_M;
+  return restX >= 0 && restX <= 1 && restY >= 0 && restY <= 1;
+}
+
+/** v12.56 is the shot on: in the box (or the D with a man closing), a real angle, nobody in the way. */
+export function isDecisiveStrikeWindow(
+  shooter: Pick<PlayerAgentState, 'x' | 'y'>,
+  ball: { x: number; y: number },
+  isHome: boolean,
+  defenders: PlayerAgentState[],
+  // a run already going to its finish spot weighs the D against running it on (`false`: the box only)
+  allowD = true,
+): boolean {
+  const depth = Math.min(getAttackDepth(isHome, shooter.x), getAttackDepth(isHome, ball.x));
+  if (depth < DECISIVE_STRIKE_MIN_DEPTH) return false;
+  const inBox = depth >= 1 - PENALTY_BOX_DEPTH;
+  if (!inBox && !allowD) return false;
+  const lateral = Math.abs(ball.y - 0.5);
+  if (lateral > (inBox ? DECISIVE_STRIKE_BOX_MAX_LATERAL : DECISIVE_STRIKE_D_MAX_LATERAL)) return false;
+  if (isZeroAngleShotSpot(ball.x, ball.y, isHome) || isZeroAngleShotSpot(shooter.x, shooter.y, isHome)) return false;
+  if (!inBox) {
+    let closing = false;
+    for (let i = 1; i < defenders.length; i += 1) {
+      const d = defenders[i];
+      if (d.sentOff) continue;
+      // goal-side of him: between him and the goal, not behind him
+      if (getAttackDepth(isHome, d.x) < getAttackDepth(isHome, shooter.x)) continue;
+      if (meterDist(d.x - shooter.x, d.y - shooter.y) <= DECISIVE_STRIKE_D_CLOSING_M) {
+        closing = true;
+        break;
+      }
+    }
+    if (!closing) return false;
+  }
+  if (resolveGoalMouthAngleDeg(ball.x, ball.y, isHome) < DECISIVE_STRIKE_MIN_ANGLE_DEG) return false;
+  return evaluateShotSight(shooter, atkX(isHome, 0.985), defenders) >= DECISIVE_STRIKE_MIN_SIGHT;
+}
+
+/** v12.56 how long a finisher takes to set his feet for it (s): finishing and composure. */
+export function resolveDecisiveStrikeSetSec(sho: number, composureNorm = 0.5): number {
+  const skill = clamp((sho - 60) / 34, 0, 1) * 0.75 + clamp(composureNorm, 0, 1) * 0.25;
+  return lerp(DECISIVE_STRIKE_SET_SEC_MAX, DECISIVE_STRIKE_SET_SEC_MIN, skill);
+}
+
 /** How readily this player shoots when the goal opens (role / playstyle / focal point / sho). */
 export function resolveCarrierShootTendency(p: TendencyProfile): number {
   let t = 0.55 + p.shootBias * 0.9;
@@ -2828,6 +2934,7 @@ export function executeCarrierUtilityDecision(
     // ① Shoot: xG from distance, angle, bodies in the way and the finisher (vetoes and the shot budget
     // of v12.37 still apply: zero angle, range, sight)
     let shootScore = 0;
+    let decisiveWindow = false;
     const shootEval = evaluateCarrierShootScore(state, carrier, isHome);
     if (shootEval.shootScore > 0) {
       const shot = evaluateShotEpv({
@@ -2854,6 +2961,14 @@ export function executeCarrierUtilityDecision(
         (shootEval.boldRange ? clutchGamble * (0.12 + shoN * 0.2) : 0) +
         (shootEval.secondBall ? clutchGamble * 0.24 : 0);
       shootScore = (epvToSoftmaxScore(shot.epvPerceived * finisher) + clutchShot) * budget;
+      // v12.56 the shot is on (box / D, clear sight, a real angle): once his feet are set he hits it
+      if (
+        state.carrierHoldTimer >= resolveDecisiveStrikeSetSec(prof.attrs.sho, sockets.composureNorm) &&
+        isDecisiveStrikeWindow(carrier, state.ball, isHome, defenders)
+      ) {
+        decisiveWindow = true;
+        shootScore += DECISIVE_STRIKE_SCORE_BONUS * (0.5 + shoN * 0.5) * budget;
+      }
     }
 
     // ② Carry: three corridors (straight / cut inside / outside), 15-30m when the lane is really empty
@@ -3054,6 +3169,7 @@ export function executeCarrierUtilityDecision(
               defenders.slice(1).every((d) => getAttackDepth(isHome, d.x) < carrierDepth - 0.01),
           });
       if (!inBoxZone) state.stats.midRangeShotsBySide[sideIdx] += 1;
+      if (decisiveWindow) state.stats.decisiveStrikes = (state.stats.decisiveStrikes ?? 0) + 1;
       carrier.lastActionId = 'uni_shoot';
       state.carrierHoldTimer = 0;
       state.carrierDecisionDelay = 0.36;
@@ -4445,7 +4561,8 @@ export function updateTeamAgentsTactical(params: {
     }
 
     // v12.55 committed to a slide / a stretch at a passing ball: his body is moved by the lunge
-    if ((agent.reactLungeUntil ?? -1) > state.simTime) {
+    // v12.56 ... or to the sideways steps / side lunge at a ball going past beside him
+    if ((agent.reactLungeUntil ?? -1) > state.simTime || (agent.lateralReactTimer ?? 0) > 0) {
       continue;
     }
 
@@ -4469,6 +4586,41 @@ export function updateTeamAgentsTactical(params: {
       // he plays no ball on his way off
       agent.touchCooldown = Math.max(agent.touchCooldown, 1);
       continue;
+    }
+
+    // v12.56 a team-mate of the man taken down walks over to him while the set piece is staged (and
+    // stands over him until he is up); once play is on again he is just a player
+    if ((agent.foulHelpTimer ?? 0) > 0) {
+      agent.foulHelpTimer = Math.max(0, (agent.foulHelpTimer ?? 0) - effDt);
+      const victim = agents[agent.foulHelpVictimIdx ?? -1];
+      const victimDown = victim !== undefined && ((victim.foulDownTimer ?? 0) > 0 || (victim.foulGetUpTimer ?? 0) > 0);
+      if (state.restart && victimDown && !victim.sentOff) {
+        const side = agent.y >= victim.y ? 1 : -1;
+        const tx = clamp(victim.x, 0.03, 0.97);
+        const ty = clamp(victim.y + side * FOUL_HELPER_STAND_OFF_Y, 0.03, 0.97);
+        const gapM = meterDist(agent.x - tx, agent.y - ty);
+        agent.roleAction = 'support';
+        agent.offBallIntent = 'hold_shape';
+        applyAgentSteering({
+          agent,
+          targetX: tx,
+          targetY: ty,
+          sprintDemand: gapM > 6 ? 0.3 : 0.08,
+          teammates: agents,
+          opponents: oppAgents,
+          doctrine,
+          dt: effDt,
+          skipSeparation: true,
+        });
+        if (gapM < 1.4) {
+          const face = Math.atan2(victim.y - agent.y, victim.x - agent.x);
+          agent.heading = face;
+          agent.facingAngle = face;
+          if (Math.abs(Math.cos(face)) > 0.309) agent.facingRight = Math.cos(face) > 0;
+        }
+        continue;
+      }
+      if (!state.restart || !victimDown) agent.foulHelpTimer = 0;
     }
 
     // Skip Director-controlled actors so highlights play cleanly
@@ -4752,10 +4904,11 @@ export function updateTeamAgentsTactical(params: {
     ) {
       agent.roleAction = 'press';
       agent.offBallIntent = 'gegenpress_swarm';
+      const restsIn = isLooseBallComingToRestInside(state.ball);
       applyAgentSteering({
         agent,
-        targetX: clamp(state.ball.x, 0.04, 0.96),
-        targetY: clamp(state.ball.y, 0.04, 0.96),
+        targetX: clampBallChaseTarget(state.ball.x, state.ball.x, AGENT_IN_PLAY_MIN_X, AGENT_IN_PLAY_MAX_X, restsIn),
+        targetY: clampBallChaseTarget(state.ball.y, state.ball.y, AGENT_IN_PLAY_MIN_Y, AGENT_IN_PLAY_MAX_Y, restsIn),
         sprintDemand: 1.0,
         teammates: agents,
         opponents: oppAgents,
@@ -4919,10 +5072,11 @@ export function updateTeamAgentsTactical(params: {
         continue;
       }
       const meet = looseMeet[i] ?? { x: state.ball.x, y: state.ball.y };
+      const restsIn = isLooseBallComingToRestInside(state.ball);
       applyAgentSteering({
         agent,
-        targetX: clamp(meet.x, 0.04, 0.96),
-        targetY: clamp(meet.y, 0.04, 0.96),
+        targetX: clampBallChaseTarget(meet.x, state.ball.x, AGENT_IN_PLAY_MIN_X, AGENT_IN_PLAY_MAX_X, restsIn),
+        targetY: clampBallChaseTarget(meet.y, state.ball.y, AGENT_IN_PLAY_MIN_Y, AGENT_IN_PLAY_MAX_Y, restsIn),
         sprintDemand: 1.0,
         teammates: agents,
         opponents: oppAgents,

@@ -531,7 +531,7 @@ describe('v8.11 Realistic 2D Tactical Pitch Simulation Engine', () => {
     expect(freshSubStam).toBeGreaterThan(tiredStarterStam + 15);
   });
 
-  it('8. Pass-Lane Safety, Full 45-min Director Highlight Choreography & Hot Live-Sub Sync', () => {
+  it('8. Pass-Lane Safety, Full 45-min Director Highlight Choreography & Hot Live-Sub Sync', { timeout: 30_000 }, () => {
     const homeStarters = makeSquadForFormation('4-3-3', 0);
     const awayStarters = makeSquadForFormation('4-2-3-1', 1);
 

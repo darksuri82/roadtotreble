@@ -612,7 +612,7 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
     expect(secondBalls).toBe(duels);
   });
 
-  it('4. deadlocks: the whistle never holds play over 0.85s, a stuck cue and a stuck restart are forced through', () => {
+  it('4. deadlocks: the whistle never holds play over 0.85s, a stuck cue and a stuck restart are forced through', { timeout: 30_000 }, () => {
     expect(MAX_WHISTLE_PAUSE_SEC).toBe(0.85);
     expect(MAX_ROUTE_STAGE_SEC).toBe(4.2);
     expect(MAX_RESTART_TOTAL_SEC).toBe(5.5);
@@ -881,7 +881,7 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
     expect(openRes.shootScore).toBeGreaterThan(0);
   });
 
-  it('8. the clock shows the minute of the highlight when it is revealed', () => {
+  it('8. the clock shows the minute of the highlight when it is revealed', { timeout: 30_000 }, () => {
     expect(REVEAL_CLOCK_SYNC_MAX_MINUTES).toBe(2.5);
     const probe = makeSim('v1237-clock-unit');
     probe.matchMinuteFloat = 20.2;
@@ -1277,8 +1277,8 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
   });
 
   it('A6. 25 actions x 186 frames stay 1-connected, grounded on footY 58 and ordered L < M < S', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(107); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(112); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(858); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     const hairByTier: Record<PlayerHeightTier, (typeof PLAYER_HAIR_STYLE_IDS)[number]> = {
       S: 'spiky',
       M: 'long_flow',

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.51.0 ~ v12.55.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.52.0 ~ v12.56.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12550' | 'v12540' | 'v12530' | 'v12520' | 'v12510';
+type WhatsNewTabId = 'v12560' | 'v12550' | 'v12540' | 'v12530' | 'v12520';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12560', label: '실제 반칙에서만 나오는 카드·쓰러졌다 일어나는 선수·실제로 나간 공만 코너킥·과감한 슈팅과 연속 돌파·통통 튀는 옆걸음·실제 추가 시간', badge: '12.56.0' },
   { id: 'v12550', label: '결과를 미리 정하지 않는 경기·좋은 장면에 걸리는 슬로우·몸을 던지는 선수·박스 안 연계·두 손으로 잡는 골키퍼', badge: '12.55.0' },
   { id: 'v12540', label: '박스 안에서만 주는 페널티킥·쫓아가는 수비·선수 판단으로 나오는 연계·새 역할 4종·침착한 골키퍼', badge: '12.54.0' },
   { id: 'v12530', label: '속도와 피지컬 분리·실제 평가로 다시 매긴 속도와 피지컬·판단이 빠를수록 빠른 결정', badge: '12.53.0' },
   { id: 'v12520', label: '규칙대로의 라인 아웃·몸이 닿아야 하는 선방과 태클·더 빠른 선수와 패스·피지컬로 갈리는 질주', badge: '12.52.0' },
-  { id: 'v12510', label: '실제 기록에 맞춘 결과·경고와 퇴장·자책골·올라서는 수비 라인·크로스에 뛰어드는 공격수', badge: '12.51.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12550');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12560');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12560' && (
+            <UpdateSheet
+              version="v12.56.0"
+              isLatest
+              headline="실제 반칙에서만 나오는 카드 · 쓰러졌다 일어나는 선수 · 실제로 나간 공만 코너킥 · 과감한 슈팅과 연속 돌파 · 통통 튀는 옆걸음 · 실제 추가 시간"
+              sections={[
+                {
+                  title: '실제 반칙에서만 나오는 카드',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">보이는 반칙에만</strong>: 경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나오고, 경기 기록 · 타임라인 · 평점과 정확히 맞습니다. 경기와 상관없는 경고 알림은 뜨지 않습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">주심의 판단</strong>: 득점 기회를 막은 반칙은 퇴장, 무모한 태클 · 역습을 끊는 반칙 · 반복된 반칙은 경고입니다. 카드는 공이 멈췄을 때 꺼냅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '쓰러졌다 일어나는 선수',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">멈추지 않는 22명</strong>: 반칙을 당한 선수는 쓰러졌다가 일어나고, 그동안 다른 선수들은 그 자리에 굳지 않고 걸음을 늦추며 동료에게 다가가거나 프리킥 자리로 움직입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">실제로 나간 공만 코너킥</strong>: 골라인을 넘지 않은 공으로 주던 코너킥이 없어졌고, 라인 앞에서 멈추는 공은 끝까지 쫓아갑니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '과감한 슈팅과 연속 돌파',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">열리면 바로</strong>: 박스 안이나 박스 앞에서 골문이 보이고 각이 있으면 망설이지 않고 때립니다. 각도가 없는 곳에서는 무리하지 않습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-yellow-300">두세 명을 연달아</strong>: 드리블이 뛰어난 선수는 한 명을 제친 뒤 다음 수비수에게 바로 다시 도전합니다. 두 명이 붙거나 지치면 그만큼 어렵습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '통통 튀는 옆걸음과 추가 시간',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">옆으로 지나가는 공</strong>: 통통 튀는 옆걸음 · 짧은 홉 · 옆으로 뻗는 발로 반응하는 새 동작 5종이 생겼습니다. 민첩하고 판단이 빠른 선수일수록 더 자주 반응합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">실제 추가 시간</strong>: 골 · 카드 · 반칙 · VAR · 교체만큼 추가 시간이 붙고 스코어보드에 <code className="text-amber-200">+N</code>, 시계에 <code className="text-amber-200">45+2&apos;</code>가 표시됩니다. 위험한 공격 중에는 휘슬이 울리지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12550' && (
             <UpdateSheet
               version="v12.55.0"
-              isLatest
               headline="결과를 미리 정하지 않는 경기 · 좋은 장면에 걸리는 슬로우 · 지나가는 공에 몸을 던지는 선수 · 박스 안 연계 · 두 손으로 잡는 골키퍼"
               sections={[
                 {
@@ -437,56 +498,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12510' && (
-            <UpdateSheet
-              version="v12.51.0"
-              headline="실제 기록에 맞춘 결과 엔진 · 경고와 퇴장 · 자책골 · 공 뒤로 올라서는 수비 라인 · 크로스에 뛰어드는 공격수 · 더 부지런한 볼 위닝 앵커"
-              sections={[
-                {
-                  title: '실제 기록에 맞춘 결과',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">유효 슈팅 · 페널티킥 · 헤더</strong>: 유효 슈팅 비율 약 34%, 페널티킥 골 약 9%, 헤더 골 약 16%로 유럽 1부 리그 실제 기록 범위에 맞췄습니다. 경기당 득점과 무승부 비율은 그대로입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">자책골</strong>: 크로스 · 컷백 · 코너킥이 수비수 몸에 맞고 들어가는 골이 전체 득점의 약 2.5% 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경고와 퇴장',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">경고</strong>: 내 경기에서 경기당 약 3.7장의 경고가 나오고, 압박이 거센 전술일수록 조금 더 나옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">퇴장</strong>: 후반 55분 이후 드물게(약 10경기에 한 번) 나오며 대부분 경고 누적입니다. 2D 경기에서는 반칙 장면 뒤 레드카드가 나오고, 퇴장당한 선수는 터치라인 밖으로 걸어 나갑니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '전술이 보이는 2D 경기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">올라서는 라인</strong>: 공을 가지면 수비 라인이 공 뒤로 올라서고, 공이 자기 바이라인까지 오면 깊은 블록은 박스 안까지 내려갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">박스로 뛰어드는 공격</strong>: 최전방 공격수는 마지막 수비수 어깨에 서고, 크로스가 뜨면 니어포스트 · 파포스트 · 페널티 스폿으로 뛰어듭니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">전술과 역할</strong>: 점유 전술은 가장 많이 패스하고, 측면 전술은 크로스를, 역습 전술은 공을 뺏은 직후 앞을 봅니다. 볼 위닝 앵커는 중앙의 공을 먼저 압박해 빼앗습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
         </div>
 

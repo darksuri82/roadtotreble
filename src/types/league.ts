@@ -140,6 +140,8 @@ export interface MatchEvent {
   attackRoute?: AttackRouteId;
   finishType?: FinishTypeId;
   dribbleBeatCount?: number;
+  /** v12.56 minute of the half's added time it came in (shown as 45+N / 90+N; `minute` stays the half's last). */
+  addedMinute?: number;
   contestDefenderName?: string;
   shotAngle?: ShotAngleType;
   isPenalty?: boolean;

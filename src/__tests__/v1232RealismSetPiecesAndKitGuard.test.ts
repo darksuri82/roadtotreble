@@ -301,7 +301,7 @@ describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
 
   it('6. throw_in is a 6-frame grounded strip and the sheet holds 186 frames', () => {
     // v12.38.0: 146 -> 186 frames (+5 dedicated 8f skill bodies)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(824); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(858); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     const frames = PITCH_SPRITE_FRAMES.filter((f) => f.action === 'throw_in');
     expect(frames.length).toBe(6);
     const appearance = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');

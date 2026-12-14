@@ -111,6 +111,7 @@ import {
   FIXED_DT,
   MAX_FRAME_DELTA,
   refineHighlightOutcomeCaption,
+  resolveAddedMinuteNow,
   resolveSceneCutAlpha,
   resolveSetPieceDissolveAlpha,
   stepPitchSim,
@@ -278,6 +279,8 @@ export interface PitchMatch2DProps {
   liveResolve?: boolean;
   /** v12.55 a goal / save / chance the live-resolved half just produced. */
   onLiveEvent?: (eventKey: string, event: MatchEvent) => void;
+  /** v12.56 the added time on the board (0 until it goes up) and the minute of it being played (0 before). */
+  onAddedTimeChange?: (announced: number, addedMinute: number) => void;
   /** Which side the user manages (sky aura + double foot ring, carrier pointer, pass hint, 내 팀 badge). */
   userSide?: 'home' | 'away' | null;
   /** v12.38 match-level sprite + ball strips owned by the broadcast so both halves share one bake. */
@@ -552,6 +555,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   onHalfComplete,
   liveResolve = false,
   onLiveEvent,
+  onAddedTimeChange,
   userSide = null,
   renderAssets = null,
 }: PitchMatch2DProps) {
@@ -591,6 +595,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     onLiveMetricsChange,
     onHalfComplete,
     onLiveEvent,
+    onAddedTimeChange,
   });
   useEffect(() => {
     callbacksRef.current = {
@@ -600,6 +605,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       onLiveMetricsChange,
       onHalfComplete,
       onLiveEvent,
+      onAddedTimeChange,
     };
   }, [
     onMinuteChange,
@@ -608,6 +614,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     onLiveMetricsChange,
     onHalfComplete,
     onLiveEvent,
+    onAddedTimeChange,
   ]);
 
   const wakeRenderRef = useRef<(() => void) | null>(null);
@@ -1102,6 +1109,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let lastNotifiedMin = -1;
     let lastNotifiedHighlight = false;
     let lastNotifiedHighlightMin: number | null = null;
+    let lastAddedTimeSig = '';
     let lastCompletedSession: string | null = null;
     let lastBadgeLabel = '후방 빌드업';
     let lastBadgeHome = true;
@@ -2774,6 +2782,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         lastNotifiedMin = -1;
         lastNotifiedHighlight = false;
         lastNotifiedHighlightMin = null;
+        lastAddedTimeSig = '';
         lastMetricsSig = '';
         lastMetricsEmitMs = 0;
         emittedReveals.clear();
@@ -2941,8 +2950,18 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         callbacksRef.current.onMinuteChange?.(intMin);
       }
 
+      // v12.56 the board's added time and the minute of it on the clock (45+N)
+      const addedAnnounced = sim.addedTime?.boardShown ? sim.addedTime.announced : 0;
+      const addedNow = resolveAddedMinuteNow(sim);
+      const addedSig = `${addedAnnounced}|${addedNow}`;
+      if (addedSig !== lastAddedTimeSig) {
+        lastAddedTimeSig = addedSig;
+        callbacksRef.current.onAddedTimeChange?.(addedAnnounced, addedNow);
+      }
+
+      // v12.56 added time is open play, not a highlight: only a scene (or the wait for the last one) is
       const highlightActive = Boolean(
-        sim.director || (sim.matchMinuteFloat >= sim.endMinute && !sim.completed),
+        sim.director || (sim.matchMinuteFloat >= sim.endMinute && !sim.completed && addedAnnounced <= 0),
       );
       const activeEventMin = sim.director ? sim.director.event.minute : null;
       if (

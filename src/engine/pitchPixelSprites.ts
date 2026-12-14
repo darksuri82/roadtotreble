@@ -247,6 +247,12 @@ const ACTION_TIMING: Readonly<
   gk_wave_push_up: { loop: false, baseHz: 11.0, durationSec: 0.55 },
   gk_hold_bounce: { loop: true, baseHz: 11.0, durationSec: 0.73 },
   gk_hold_jog_scan: { loop: true, baseHz: 11.0, durationSec: 0.73 },
+  // v12.56 get-up (8f) and agile lateral reactions (8f loop / 6f each)
+  foul_get_up: { loop: false, baseHz: 13.0, durationSec: 0.62 },
+  side_shuffle_hop: { loop: true, baseHz: 13.0, durationSec: 0.62 },
+  lateral_stretch_reach: { loop: false, baseHz: 15.0, durationSec: 0.4 },
+  quick_hop_adjust: { loop: false, baseHz: 16.0, durationSec: 0.38 },
+  side_trap_cushion: { loop: false, baseHz: 15.0, durationSec: 0.4 },
 };
 
 const REFERENCE_HEAD = (() => {
@@ -2555,6 +2561,18 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
   gk_smother_hold_ground: [{ frame: 0, kind: 'dust_burst', count: 1 }],
   gk_getup_with_ball: [{ frame: 2, kind: 'puff_cloud', count: 1 }],
   gk_hold_bounce: [{ frame: 4, kind: 'puff_cloud', count: 1, ahead: 0.004, sizeMult: 0.4 }],
+  // ---- v12.56 get-up and agile lateral reactions ----
+  foul_get_up: [{ frame: 2, kind: 'puff_cloud', count: 1, sizeMult: 0.6 }],
+  side_shuffle_hop: [
+    { frame: 3, kind: 'dust_burst', count: 1, sizeMult: 0.5 },
+    { frame: 7, kind: 'dust_burst', count: 1, sizeMult: 0.5 },
+  ],
+  lateral_stretch_reach: [{ frame: 3, kind: 'dust_burst', count: 2 }],
+  quick_hop_adjust: [
+    { frame: 2, kind: 'puff_cloud', count: 1, sizeMult: 0.4 },
+    { frame: 4, kind: 'puff_cloud', count: 1, sizeMult: 0.4 },
+  ],
+  side_trap_cushion: [{ frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.004, sizeMult: 0.4 }],
   // ---- v12.47 set pieces ----
   near_post_flick_header: [
     { frame: 0, kind: 'dust_burst', count: 2 },
@@ -3471,6 +3489,8 @@ const BROADCAST_BANNER_ICON_BY_KIND: Record<PitchBroadcastBannerKind, PitchBroad
   red_card: 'red_card',
   var_offside: 'whistle',
   offside: 'flag',
+  added_time: 'flag',
+  final_whistle: 'whistle',
 };
 
 /**
@@ -3484,6 +3504,9 @@ const BROADCAST_BANNER_PLAYER_KINDS: readonly PitchBroadcastBannerKind[] = [
   'goal',
   'free_kick',
   'penalty_kick',
+  // v12.56 the board reads "+3분", the whistle "45+3'"
+  'added_time',
+  'final_whistle',
 ];
 
 /** Kinds the Director's own centre-screen reveal banner already announces (never drawn twice). */
