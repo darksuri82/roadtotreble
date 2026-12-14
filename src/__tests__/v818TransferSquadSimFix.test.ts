@@ -319,5 +319,5 @@ describe('v8.18 Transfer Market, Compact Squad Popup & 2D Simulation Regression 
     expect(state.liveMetrics.awayXg).toBeCloseTo(0.78, 2);
     expect(state.liveMetrics.homeSaves).toBeGreaterThanOrEqual(2);
     expect(state.liveMetrics.awaySaves).toBeGreaterThanOrEqual(3);
-  });
+  }, { timeout: 30_000 }); // v12.56: ~4 s alone (side-step reads, added time), over the 5 s default in a full parallel run
 });
