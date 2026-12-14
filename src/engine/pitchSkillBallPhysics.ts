@@ -262,6 +262,8 @@ export const TRAP_LEAD_MAX_M = 0.85;
 export const TRAP_HEAVY_QUALITY = 0.22;
 /** v12.56 trap quality lost met at full stretch from the side (the side steps cost 40% of it). */
 export const TRAP_STRETCH_PENALTY = 0.2;
+/** v12.57 a man tight on the receiver costs this much trap quality (v12.56: 0.22). */
+export const TRAP_PRESSURE_PENALTY = 0.28;
 /** v12.39: a pass arriving at or below this height is killed dead on the grass (no bounce). */
 export const TRAP_LOW_BALL_Z = 0.08;
 /** v12.39: a pass faster than this plays the 6f receive_trap body. */
@@ -288,8 +290,12 @@ export function resolveFatigueLoad(staminaPct: number): number {
  * to it, a chemistry link with the receiver trims it.
  */
 /** v12.47: ground-pass execution error base / pressure coefficients (were 0.022 / 0.024). */
-export const GROUND_PASS_ERROR_BASE = 0.015;
-export const GROUND_PASS_ERROR_PRESSURE = 0.017;
+export const GROUND_PASS_ERROR_BASE = 0.018;
+export const GROUND_PASS_ERROR_PRESSURE = 0.026;
+/** v12.57 how much of the pressure error a ground passer's technique takes away (others keep 0.014). */
+export const GROUND_PASS_PRESSURE_SKILL_RELIEF = 0.02;
+/** v12.57 a cross's execution error base (normalized; through balls and switches keep 0.022). */
+export const CROSS_ERROR_BASE = 0.027;
 /** v12.47: trap-quality floor before skill (was 0.55). */
 export const TRAP_QUALITY_BASE = 0.6;
 
@@ -313,12 +319,14 @@ export function resolvePassExecutionError(
   receiverSlot: number | null = null,
 ): number {
   const a = passer.profile.attrs;
+  // v12.57 the eye for the pass (football IQ, when known) is part of a ground pass's weight and line
+  const iq = typeof a.iq === 'number' ? a.iq : a.pas;
   const skill =
     flightType === 'cross'
       ? a.cro * 0.75 + a.pas * 0.25
       : flightType === 'long_switch'
         ? a.pas * 0.6 + a.cro * 0.4
-        : a.pas;
+        : a.pas * 0.82 + iq * 0.18;
   const norm = clamp((skill - 58) / 40, 0, 1);
   const pressure = clamp(pressure01, 0, 1);
   const link =
@@ -326,11 +334,11 @@ export function resolvePassExecutionError(
   // v12.47: a plain ground pass from a weak passer drifts less (0.022/0.024 -> 0.015/0.017);
   // long switches and crosses keep the wider gap between good and poor technique
   const ground = flightType === 'ground_pass';
-  const baseErr = ground ? GROUND_PASS_ERROR_BASE : 0.022;
+  const baseErr = ground ? GROUND_PASS_ERROR_BASE : flightType === 'cross' ? CROSS_ERROR_BASE : 0.022;
   const pressErr = ground ? GROUND_PASS_ERROR_PRESSURE : 0.024;
   const raw =
     (1 - norm) * baseErr +
-    pressure * (pressErr - norm * 0.014) +
+    pressure * (pressErr - norm * (ground ? GROUND_PASS_PRESSURE_SKILL_RELIEF : 0.014)) +
     resolveFatigueLoad(passer.staminaPct) * 0.04;
   return clamp(raw * (1 - link * 0.06), 0, PASS_ERROR_MAX);
 }
@@ -362,7 +370,7 @@ export function resolveTrapQuality(receiver: ExecutionAgent, ctx: TrapContext = 
   const pressure = clamp(ctx.pressure01 ?? 0, 0, 1);
   const stretch = clamp(ctx.stretch01 ?? 0, 0, 1);
   return clamp(
-    TRAP_QUALITY_BASE + driN * 0.28 + compN * 0.17 - pressure * 0.22 - fatigue * 0.8 - pace * 0.22 - stretch * TRAP_STRETCH_PENALTY,
+    TRAP_QUALITY_BASE + driN * 0.3 + compN * 0.17 - pressure * TRAP_PRESSURE_PENALTY - fatigue * 0.8 - pace * 0.22 - stretch * TRAP_STRETCH_PENALTY,
     0,
     1,
   );
@@ -734,6 +742,10 @@ export const SCISSORS_MIN_Z = 0.15;
 export const SCISSORS_MIN_SHO = 82;
 export const SCISSORS_MIN_PHY = 78;
 export const SCISSORS_CHANCE = 0.45;
+/** v12.57 the bicycle kick: of those acrobatic strikes, a ball higher still (around head height and up)
+ * is taken over the top with the back to goal about half the time (a cosmetic roll - no match RNG). */
+export const BICYCLE_MIN_Z = 0.24;
+export const BICYCLE_SHARE = 0.5;
 /** v12.45 a low cross met with a full-length dive (between knee and waist height). */
 export const DIVING_HEADER_MIN_Z = 0.05;
 export const DIVING_HEADER_MAX_Z = 0.17;
@@ -756,6 +768,9 @@ export function resolveSpecialStrikePose(
     a.phy >= SCISSORS_MIN_PHY &&
     cosmeticRoll(state, shooter.slotIndex * 13 + (shooter.isHome ? 3 : 5)) < SCISSORS_CHANCE
   ) {
+    if (strikeZ >= BICYCLE_MIN_Z && cosmeticRoll(state, shooter.slotIndex * 29 + (shooter.isHome ? 7 : 11)) < BICYCLE_SHARE) {
+      return 'shot_bicycle_kick';
+    }
     return 'shot_scissors_volley';
   }
   return basePose;
@@ -791,6 +806,9 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   'pass_sliding_save',
   'shot_scissors_volley',
   'shot_diving_header',
+  // v12.57 the bicycle kick and the knee slide
+  'shot_bicycle_kick',
+  'celebrate_knee_slide',
   // v12.47 fouls, keeper distribution, set pieces (the loops gk_hold_scan / set_piece_screen_block stay out)
   'foul_trip_fall',
   'foul_stumble_hold',
@@ -1542,9 +1560,15 @@ export function resolveInterceptContactChance(
   defender: PlayerAgentState,
   ballSpeed: number,
 ): number {
-  const defSkill = (defender.profile.attrs.def * 0.65 + defender.profile.attrs.phy * 0.35) / 100;
-  return clamp(0.28 + defSkill * 0.62 - Math.max(0, ballSpeed - 0.3) * 0.9, 0.12, 0.88);
+  // v12.57 reading the pass (football IQ) is part of getting a clean foot on it, not only tackling
+  // and strength: a sharp defender wins more of the balls he reaches, a raw one fewer
+  const a = defender.profile.attrs;
+  const defSkill = (a.def * 0.55 + a.phy * 0.25 + resolveAgentFootballIq(defender.profile) * 0.2) / 100;
+  return clamp(INTERCEPT_CONTACT_BASE + defSkill * INTERCEPT_CONTACT_SKILL - Math.max(0, ballSpeed - 0.3) * 0.9, 0.12, 0.88);
 }
+/** v12.57 the contact chance's floor and its skill slope (v12.56: 0.28 + 0.62 x skill, no IQ). */
+export const INTERCEPT_CONTACT_BASE = 0.18;
+export const INTERCEPT_CONTACT_SKILL = 0.76;
 
 // ============================================================================
 // Data-Driven Registry #1: 8-Move Skill Catalog (3-Beat Choreography & Gates)
@@ -1967,24 +1991,78 @@ export function isRealDuelSkillMove(move: Pick<ActiveSkillMoveState, 'allowDurin
   return !move.allowDuringDirector || Boolean(move.liveDuel);
 }
 
-/** v12.56 take-on runs: a dribbler this good can go straight at the next man after beating one ... */
+/**
+ * v12.57 take-on runs, a continuous appetite instead of a cut-off. v12.56 let only DRI 84+ go at a
+ * second man (80+ as the iso focal point) and stopped every run at three: an 83 never tried, an 88
+ * always did. Now the appetite rises smoothly with dribbling (a logistic around the mid-point below),
+ * lifted by the dribbling tendency, the iso focal role and dribbler playstyles, and taken down by tired
+ * legs: a fresh 80 sometimes goes on, a crack usually does - and every further man in the same run is
+ * less likely (`DRIBBLE_CHAIN_RUN_FADE`) than the one before, so the length of a run comes out of the
+ * man and the moment, not a fixed number.
+ */
+export const DRIBBLE_CHAIN_DRI_MID = 82.5;
+export const DRIBBLE_CHAIN_DRI_SPREAD = 2.6;
+/** The DRI the v12.56 gate sat at (kept as the reference point of the curve: appetite ~0.6 there). */
 export const DRIBBLE_CHAIN_MIN_DRI = 84;
-/** ... within this long of the last beat (s) ... */
+/** A run is the beats within this long of the last one (s) ... */
 export const DRIBBLE_CHAIN_WINDOW_SEC = 2.2;
-/** ... up to this many men in one run ... */
-export const DRIBBLE_CHAIN_MAX = 3;
-/** ... each further man is that much harder to beat (legs, the cover arriving) ... */
+/** ... never longer than this many men (a loop guard only: the fade makes a fifth man almost unseen). */
+export const DRIBBLE_CHAIN_MAX = 5;
+/** Each further man of the same run: the will to go on again is multiplied by this. */
+export const DRIBBLE_CHAIN_RUN_FADE = 0.58;
+/** ... and each further man is that much harder to beat (legs, the cover arriving) ... */
 export const DRIBBLE_CHAIN_DECAY = 0.08;
 /** ... and every other defender within this reach of him (m) closes the gap (the double team). */
 export const DRIBBLE_DOUBLE_TEAM_M = 2.6;
 export const DRIBBLE_DOUBLE_TEAM_PENALTY = 0.11;
 
-/** v12.56 a man who can take on a second and a third defender in one run. */
-export function isChainDribbler(profile: PlayerAgentState['profile']): boolean {
-  return (
-    profile.attrs.dri >= DRIBBLE_CHAIN_MIN_DRI ||
-    (profile.attrs.dri >= DRIBBLE_CHAIN_MIN_DRI - 4 && profile.isFocalPoint === true && profile.focalMode === 'iso_crack')
-  );
+const CHAIN_DRIBBLER_PLAYSTYLES: readonly PlaystyleId[] = ['inverted_winger', 'classic_winger', 'playmaker_10', 'complete_forward'];
+
+/**
+ * v12.57 0..1 how much this man wants to take on the next defender of a run (1st man: no run yet). DRI
+ * through a logistic (83: ~0.6, 80: ~0.28, 76: ~0.07, 88: ~0.9), plus his dribbling tendency, the iso
+ * focal role and dribbler playstyles; tired legs take it down.
+ */
+export function resolveChainDribbleAppetite(
+  profile: Pick<PlayerAgentState['profile'], 'attrs' | 'dribbleBias' | 'isFocalPoint' | 'focalMode' | 'playstyles'>,
+  staminaPct = 100,
+): number {
+  const dri = profile.attrs.dri;
+  const z = (dri - DRIBBLE_CHAIN_DRI_MID) / DRIBBLE_CHAIN_DRI_SPREAD;
+  let a = 1 / (1 + Math.exp(-z));
+  a += clamp(profile.dribbleBias ?? 0, 0, 1) * 0.12;
+  if (profile.isFocalPoint === true && profile.focalMode === 'iso_crack') a += 0.14;
+  if (profile.playstyles?.some((ps) => CHAIN_DRIBBLER_PLAYSTYLES.includes(ps))) a += 0.05;
+  // the lowest dribblers do not go at a second man at all; the curve fades them out instead of a gate
+  a *= clamp((dri - 66) / 10, 0, 1);
+  a *= 0.55 + 0.45 * getStaminaKinematicFactor(staminaPct);
+  return clamp(a, 0, 1);
+}
+
+/**
+ * v12.57 the will to go at man number `chainIndex` of a run (2 = the second man). The appetite fades per
+ * man; a sharper head (IQ) weighs the other way out - a team-mate free in a better spot, a shot that is
+ * on - and takes it when it is the better ball, a selfish crack less so.
+ */
+export function resolveChainContinueChance(params: {
+  appetite: number;
+  chainIndex: number;
+  iq: number;
+  /** 0..1 how good the other way out is (a free team-mate in a better spot, a clear shot). */
+  betterOption01: number;
+  dribbleBias?: number;
+}): number {
+  if (params.chainIndex >= DRIBBLE_CHAIN_MAX + 1) return 0;
+  const fade = Math.pow(DRIBBLE_CHAIN_RUN_FADE, Math.max(0, params.chainIndex - 2));
+  const iqN = clamp((params.iq - 55) / 40, 0, 1);
+  const selfish = clamp(params.dribbleBias ?? 0, 0, 1);
+  const altruism = clamp(params.betterOption01, 0, 1) * (0.35 + 0.55 * iqN) * (1 - 0.4 * selfish);
+  return clamp(params.appetite * 0.92 * fade * (1 - altruism), 0, 0.92);
+}
+
+/** v12.56 a man who can take on a second and a third defender in one run (v12.57: appetite of a half or more). */
+export function isChainDribbler(profile: PlayerAgentState['profile'], staminaPct = 100): boolean {
+  return resolveChainDribbleAppetite(profile, staminaPct) >= 0.5;
 }
 
 /** v12.56 defenders other than `exceptIdx` close enough to the carrier to double up on him. */
@@ -2050,11 +2128,21 @@ export function selectAndTrySkillMove(params: {
     chain.isHome === carrier.isHome &&
     chain.carrierIdx === carrier.slotIndex &&
     state.simTime - chain.lastBeatAt <= DRIBBLE_CHAIN_WINDOW_SEC &&
-    chain.count < DRIBBLE_CHAIN_MAX &&
-    isChainDribbler(carrier.profile)
+    chain.count < DRIBBLE_CHAIN_MAX
       ? chain.count + 1
       : 1;
   const onRun = chainIndex > 1;
+  // v12.57 on a run, whether he goes at this man too is his appetite (dribbling, tendency, legs) faded
+  // per man already beaten - the arbiter has already weighed the pass and the shot against it
+  const chainGo = onRun
+    ? resolveChainContinueChance({
+        appetite: resolveChainDribbleAppetite(carrier.profile, carrier.staminaPct),
+        chainIndex,
+        iq: resolveAgentFootballIq(carrier.profile),
+        betterOption01: 0,
+        dribbleBias: carrier.profile.dribbleBias,
+      })
+    : 0;
   if (!onRun && carrier.skillCooldown > 0) return false;
   const teamCooldown = carrier.isHome
     ? state.homeSkillTeamCooldown
@@ -2117,7 +2205,7 @@ export function selectAndTrySkillMove(params: {
     carrier.profile.attrs.dri >= 82 && role !== 'regista' ? 0.08 : 0;
   const isoEngagedBoost = carrier.carrierPhase === 'engage_1v1' ? 0.18 : 0;
   const triggerProb = onRun
-    ? 0.86
+    ? chainGo
     : clamp(
         0.28 +
           crackPresenceBoost +
@@ -4637,7 +4725,11 @@ export function launchBallisticShot(params: {
   setAgentPose(
     shooter,
     strikePose,
-    strikePose === 'shot_scissors_volley' ? 0.6 : strikePose === 'shot_diving_header' ? 0.5 : 0.38,
+    strikePose === 'shot_scissors_volley' || strikePose === 'shot_bicycle_kick'
+      ? 0.6
+      : strikePose === 'shot_diving_header'
+        ? 0.5
+        : 0.38,
     spec.fxCue,
   );
   state.shotStrikeSeq += 1;
@@ -6631,7 +6723,7 @@ export const LATERAL_REACT_MAX_RUN_MULT = 1.6;
 /** v12.56 a loose ball is side-stepped to within this gap (m); further off he runs to it. */
 export const LATERAL_LOOSE_MAX_GAP_M = 2.4;
 /** v12.56 read chance floor of a pass meant for him / a ball rolling loose across him (+ agility, + reading). */
-export const LATERAL_READ_BASE_INTENDED = 0.22;
+export const LATERAL_READ_BASE_INTENDED = 0.18;
 export const LATERAL_READ_BASE_LOOSE = 0.12;
 
 /** v12.56 how agile he is on his feet (0..1): first step (pace) and balance on the ball (dribbling). */

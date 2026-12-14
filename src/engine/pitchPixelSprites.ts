@@ -32,6 +32,7 @@ import {
   computeAgentAnimTimerRate,
   PITCH_STRIDE_MAX_CYCLES_PER_SEC,
   resolveLocomotionStrideLength,
+  PITCH_STRIDE_LENGTHS,
   PITCH_FX_CUE_IDS,
   PITCH_SPRITE_ACTIONS,
   type ActiveSkillMoveState,
@@ -207,6 +208,10 @@ const ACTION_TIMING: Readonly<
   pass_rabona: { loop: false, baseHz: 17.0, durationSec: 0.47 },
   pass_sliding_save: { loop: false, baseHz: 16.0, durationSec: 0.5 },
   shot_scissors_volley: { loop: false, baseHz: 17.0, durationSec: 0.59 },
+  // v12.57 the bicycle kick plays on the scissors' clock (same strike frame, same lock)
+  shot_bicycle_kick: { loop: false, baseHz: 17.0, durationSec: 0.59 },
+  // v12.57 the knee slide: in, down onto the knees, the long slide with the arms flung wide, the roar
+  celebrate_knee_slide: { loop: false, baseHz: 8.9, durationSec: 0.9 },
   shot_diving_header: { loop: false, baseHz: 16.0, durationSec: 0.5 },
   // v12.47 fouls: the trip / the stagger play out in full (0.57s), the late lunge a touch quicker
   foul_trip_fall: { loop: false, baseHz: 14.0, durationSec: 0.57 },
@@ -2036,6 +2041,7 @@ const SCREEN_LIFT_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly numb
   gk_high_claim: [0, 1, 3, 5, 6, 4, 2, 0],
   gk_punch_clear: [0, 1, 3, 5, 5, 3, 1, 0],
   shot_scissors_volley: [0, 1, 3, 5, 7, 8, 7, 5, 2, 0],
+  shot_bicycle_kick: [0, 1, 3, 6, 8, 9, 8, 5, 2, 0],
   shot_diving_header: [0, 1, 3, 4, 4, 2, 0, 0],
   trap_header_cushion: [0, 1, 2, 2, 1, 0, 0, 0],
   // v12.47 the trip is a short skim off the turf, the flick and the wall jump real (small) leaps
@@ -2480,6 +2486,20 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 9, kind: 'puff_cloud', count: 3 },
     { frame: 9, kind: 'turf_spray', count: 2 },
   ],
+  // v12.57 bicycle kick: plant dust, the spark on the overhead strike, the landing on his back
+  shot_bicycle_kick: [
+    { frame: 0, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 5, kind: 'volley_spark', count: 7, ahead: 0.002, z: 0.85, skipOnShot: true, hitstopSec: PITCH_STRIKE_HITSTOP_SEC },
+    { frame: 9, kind: 'puff_cloud', count: 3 },
+    { frame: 9, kind: 'turf_spray', count: 2 },
+  ],
+  // v12.57 knee slide: the drop onto the knees, the spray and skid of the slide
+  celebrate_knee_slide: [
+    { frame: 2, kind: 'puff_cloud', count: 2 },
+    { frame: 3, kind: 'skid_mark' },
+    { frame: 3, kind: 'turf_spray', count: 3, turn: BEHIND },
+    { frame: 5, kind: 'turf_spray', count: 2, turn: BEHIND },
+  ],
   shot_diving_header: [
     { frame: 0, kind: 'dust_burst', count: 3, turn: BEHIND },
     { frame: 3, kind: 'header_shock', count: 1, atHead: true, ahead: 0.005, skipOnShot: true, hitstopSec: PITCH_STRIKE_HITSTOP_SEC },
@@ -2691,6 +2711,123 @@ export function resolveSkillBodyFrame(progress: number, frameCount = 8): number 
   return Math.floor(t * frameCount);
 }
 
+/**
+ * v12.57 foot-locked gait timing. A uniform split of the stride cycle over the frames let the planted
+ * foot skate (sprint: the rig moves it 3.5 / 9.7 / 8.3 px over its contact frames while the body moved
+ * an even 6.1 px a frame). Each contact frame now gets the share of the cycle its own planted-foot travel
+ * needs (measured from the rig, M tier, 1 sprite px = 1 world px at PLAYER_SPRITE_SCALE_MULT 1), the
+ * flight frames split the rest, blended with the even split so a flight frame never flashes by.
+ */
+export const GAIT_FOOT_LOCK_BLEND = 0.6;
+/** The forward gaits that take the foot-locked timing (lateral / backward / burst strips keep the even split). */
+export const GAIT_FOOT_LOCK_ACTIONS: readonly PitchSpriteAction[] = [
+  'sprint',
+  'dribble_run',
+  'jog',
+  'knock_on_sprint',
+  'dribble_sprint',
+  'chase_sprint',
+  'jostle_sprint',
+  'walk_scan',
+  'tempo_stride',
+  'dribble_slow_stalk',
+  'decel_plant_cut',
+  'gk_sprint_rush',
+  'gk_hold_walk_cradle',
+  'gk_hold_jog_scan',
+];
+const GAIT_WORLD_PX_PER_PITCH_X = 1500;
+
+export interface GaitFootTravel {
+  /** planted-foot travel (px) from this frame to the next, or null when the planted foot changes (flight) */
+  readonly travel: readonly (number | null)[];
+  /** the stride cycle length in world px */
+  readonly strideWorldPx: number;
+}
+
+/** The rig's planted-foot travel per frame of a gait strip (M tier, side view). */
+export function measureGaitFootTravel(action: PitchSpriteAction): GaitFootTravel {
+  const poses = SD_ACTION_POSES[action];
+  const n = poses.length;
+  const m = SD_TIER_METRICS.M;
+  const an = poses.map((p) => computePoseAnchors(p, m));
+  const footY = (a: (typeof an)[number], r: boolean) => Math.max(r ? a.heelR.y : a.heelL.y, r ? a.toeR.y : a.toeL.y);
+  const footX = (a: (typeof an)[number], r: boolean) => (r ? a.heelR.x + a.toeR.x : a.heelL.x + a.toeL.x) / 2;
+  const travel: (number | null)[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const a = an[i];
+    const b = an[(i + 1) % n];
+    const ra = footY(a, true) >= footY(a, false);
+    const rb = footY(b, true) >= footY(b, false);
+    travel.push(ra === rb ? Math.max(0, footX(a, ra) - footX(b, ra)) : null);
+  }
+  const stride = (PITCH_STRIDE_LENGTHS as Readonly<Record<string, number>>)[action] ?? 0;
+  return { travel, strideWorldPx: stride * GAIT_WORLD_PX_PER_PITCH_X };
+}
+
+/** Each frame's share of the stride cycle (sums to 1): even for a strip outside the foot-locked gaits. */
+export function resolveGaitFrameShares(action: PitchSpriteAction, frameCount: number): readonly number[] {
+  const even = Array.from({ length: frameCount }, () => 1 / frameCount);
+  if (!GAIT_FOOT_LOCK_ACTIONS.includes(action)) return even;
+  const { travel, strideWorldPx } = measureGaitFootTravel(action);
+  if (travel.length !== frameCount || !(strideWorldPx > 0)) return even;
+  let contact = 0;
+  let flights = 0;
+  for (const t of travel) {
+    if (t === null) flights += 1;
+    else contact += t;
+  }
+  if (contact <= 0 || contact >= strideWorldPx || flights === 0) return even;
+  const flightShare = (1 - contact / strideWorldPx) / flights;
+  const shares = travel.map((t, i) =>
+    (1 - GAIT_FOOT_LOCK_BLEND) * even[i] + GAIT_FOOT_LOCK_BLEND * (t === null ? flightShare : t / strideWorldPx),
+  );
+  const sum = shares.reduce((a, b) => a + b, 0);
+  return shares.map((v) => v / sum);
+}
+
+const GAIT_FRAME_BOUNDS = new Map<PitchSpriteAction, Float64Array>();
+
+/** v12.57 the gait frame for a stride-cycle phase (0..1) under the foot-locked timing. */
+export function resolveGaitFrameForCycle(action: PitchSpriteAction, cycle: number, frameCount: number): number {
+  let bounds = GAIT_FRAME_BOUNDS.get(action);
+  if (!bounds || bounds.length !== frameCount) {
+    const shares = resolveGaitFrameShares(action, frameCount);
+    bounds = new Float64Array(frameCount);
+    let acc = 0;
+    for (let i = 0; i < frameCount; i += 1) {
+      acc += shares[i];
+      bounds[i] = acc;
+    }
+    GAIT_FRAME_BOUNDS.set(action, bounds);
+  }
+  const c = ((cycle % 1) + 1) % 1;
+  for (let i = 0; i < frameCount; i += 1) if (c < bounds[i]) return i;
+  return frameCount - 1;
+}
+
+/** v12.57 share of goals the scorer celebrates with a knee slide (the rest: the classic leap). */
+export const KNEE_SLIDE_CELEBRATION_SHARE = 0.4;
+
+/**
+ * v12.57 render-only celebration variant: during a goal's reveal the scorer's 'celebrate' may be drawn
+ * as the knee slide instead - picked from the goal's own key and the scorer (a stable string hash), so
+ * every replay of the same goal shows the same celebration and the match state is never touched.
+ */
+export function resolveCelebrationDisplayAction(
+  action: PitchSpriteAction,
+  goalKey: string | null,
+  isScorer: boolean,
+): PitchSpriteAction {
+  if (action !== 'celebrate' || !isScorer || !goalKey) return action;
+  let h = 2166136261;
+  for (let i = 0; i < goalKey.length; i += 1) {
+    h ^= goalKey.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return (h % 1000) / 1000 < KNEE_SLIDE_CELEBRATION_SHARE ? 'celebrate_knee_slide' : action;
+}
+
 export function isDistanceSyncedLocomotion(action: PitchSpriteAction): boolean {
   return (
     action === 'jog' ||
@@ -2860,7 +2997,8 @@ export function resolveAgentSpriteFrame(
     const rawHz = cyclesPerSec * spec.frameCount * speedMult * scale;
     // above the ceiling, snap to every 2nd / 4th key pose of the SAME cycle (feet stay on phase)
     const snap = rawHz > maxVisualHz ? (rawHz > maxVisualHz * 2 ? 4 : 2) : 1;
-    const local = Math.floor((cycle * spec.frameCount) / snap) * snap;
+    // v12.57 foot-locked timing: each frame holds for the share of the stride its planted foot needs
+    const local = Math.floor(resolveGaitFrameForCycle(action, cycle, spec.frameCount) / snap) * snap;
     return frameResult(action, local % spec.frameCount, row, Math.min(rawHz / snap, maxVisualHz));
   }
 
@@ -4238,6 +4376,8 @@ export interface PitchFxParticle {
   x: number;
   y: number;
   z: number;
+  /** v12.57 the height it was spawned at (the ball's): drawn at the ball's lift, its own hop on top */
+  z0: number;
   vx: number;
   vy: number;
   vz: number;
@@ -4356,6 +4496,7 @@ function createEmptyFxParticle(): PitchFxParticle {
     x: 0,
     y: 0,
     z: 0,
+    z0: 0,
     vx: 0,
     vy: 0,
     vz: 0,
@@ -4459,6 +4600,7 @@ export class PitchFxPool {
       slot.x = params.x;
       slot.y = params.y;
       slot.z = z0;
+      slot.z0 = z0;
       slot.vx = Math.cos(dirAngle) * spd;
       slot.vy = Math.sin(dirAngle) * spd;
       slot.vz = spec.gravityZ > 0 ? 0.16 + this.nextUnitRng() * 0.18 : 0;
@@ -4508,7 +4650,7 @@ export class PitchFxPool {
 
   public draw(
     ctx: CanvasRenderingContext2D,
-    project: (nx: number, ny: number, nz: number) => { readonly x: number; readonly y: number },
+    project: (nx: number, ny: number, nz: number, nz0: number) => { readonly x: number; readonly y: number },
     scale = 1,
   ): void {
     ctx.save();
@@ -4517,7 +4659,7 @@ export class PitchFxPool {
       if (!p.active) continue;
       const spec = PITCH_FX_VISUAL_REGISTRY[p.kind];
       const life = Math.max(0, 1 - p.age / Math.max(0.01, p.ttl));
-      const pos = project(p.x, p.y, p.z);
+      const pos = project(p.x, p.y, p.z, p.z0);
       const px = Math.round(pos.x);
       const py = Math.round(pos.y);
       const sz = Math.max(1, Math.round(p.size * scale));

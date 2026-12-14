@@ -124,7 +124,8 @@ import {
   countDoubleTeamDefenders,
   DRIBBLE_CHAIN_MAX,
   DRIBBLE_CHAIN_WINDOW_SEC,
-  isChainDribbler,
+  resolveChainContinueChance,
+  resolveChainDribbleAppetite,
   resolveTakeOnDuelProb,
   stepBallPhysics,
   showBroadcastBanner,
@@ -234,19 +235,24 @@ import {
   stepFinishSignature,
   stepTeamplayTimers,
 } from './pitchTeamplayCombo';
+import { capturePassLedgerPre, updatePassLedger } from './pitchPassLedger';
 import {
   computeCarrierDecisionDelay,
   evaluatePassLaneSafety as evaluateRestartLaneSafety,
   evaluatePassPathInterception,
   evaluateSpotClearance,
   executeCarrierUtilityDecision,
-  isDecisiveStrikeWindow,
   launchOpenPlayShotOnGoal,
   MIN_BOX_FINISH_SHOT_DEPTH,
   MIN_DIRECT_FK_SHOT_DEPTH,
   MIN_LONG_RANGE_SHOT_DEPTH,
   MIN_OPEN_PLAY_SHOT_DEPTH,
-  resolveDecisiveStrikeSetSec,
+  DECISIVE_LAYOFF_HAZARD_PER_SEC,
+  DECISIVE_STRIKE_HAZARD_PER_SEC,
+  resolveBetterPlacedMate01,
+  resolveDecisiveStrikeAppeal,
+  resolveDecisiveStrikeReadiness,
+  resolveStrikeTemperament,
   SHAPE_DRIFT_BACK_PACE,
   triggerOpenPlayBoxAction,
   updateTeamAgentsTactical,
@@ -4637,6 +4643,31 @@ export const LIVE_ATTACKS_PER_HALF_CAP = 20;
 export const LIVE_ATTACK_COMMIT_URGENCY = 0.9;
 /** v12.55 a solo run is only on for a carrier who dribbles this well. */
 export const LIVE_ATTACK_SOLO_MIN_DRI = 82;
+
+/**
+ * v12.57 the weight of a solo run among a side's live moves, by the carrier's dribbling: a logistic
+ * centred on `LIVE_ATTACK_SOLO_MIN_DRI` (the v12.56 gate, now the mid-point): 74 ~0.02, 78 ~0.07,
+ * 82 ~0.19, 86 ~0.31, 90 ~0.36.
+ */
+export function resolveLiveSoloPlanWeight(dri: number): number {
+  const w = 0.38 / (1 + Math.exp(-(dri - LIVE_ATTACK_SOLO_MIN_DRI) / 2.8));
+  return dri < 68 ? 0 : w;
+}
+
+/**
+ * v12.57 one draw picks the trick he takes a man on with: the elastico / the nutmeg grow with dribbling,
+ * the step-over burst with pace, the phantom and the Marseille turn are the rest - weights, not gates.
+ */
+export function pickWeightedTakeOnSkillId(u: number, dri: number, pac: number): PitchSkillMoveId {
+  const elite = 1 / (1 + Math.exp(-(dri - 85.5) / 1.6));
+  const quick = (1 - elite) / (1 + Math.exp(-(pac - 79.5) / 2));
+  const rest = Math.max(0, 1 - elite - quick);
+  const r = clamp(u, 0, 0.999999);
+  if (r < elite * 0.55) return 'elastico';
+  if (r < elite) return 'nutmeg_poke';
+  if (r < elite + quick) return 'stepover_burst';
+  return r < elite + quick + rest * 0.5 ? 'phantom_dribble' : 'marseille_turn';
+}
 /** v12.55 a side builds no live attack from deeper than this (its own third: it plays out first). */
 export const LIVE_ATTACK_MIN_DEPTH = 0.3;
 
@@ -4677,10 +4708,11 @@ function resolveLiveAttackPlans(doctrine: TeamTacticalDoctrine, dribbleRating: n
               { pattern: 'cut_inside_curler', route: 'cut_inside_curler', w: 0.1 },
               { pattern: 'u_buildup_switch', route: 'u_buildup_switch', w: 0.06 },
             ];
-  // v12.56 the better he dribbles, the more often he goes himself (a top dribbler about one in four)
+  // v12.56 the better he dribbles, the more often he goes himself (a top dribbler about one in four).
+  // v12.57 a smooth curve, no DRI gate: an 80 goes now and then, a 90 about one move in four
   if (dribbleRating !== null) {
-    const w = clamp(0.12 + (dribbleRating - LIVE_ATTACK_SOLO_MIN_DRI) * 0.022, 0.12, 0.38);
-    plans.push({ pattern: 'through_ball_1v1', route: 'solo_dribble', w });
+    const w = resolveLiveSoloPlanWeight(dribbleRating);
+    if (w > 0.005) plans.push({ pattern: 'through_ball_1v1', route: 'solo_dribble', w });
   }
   return plans;
 }
@@ -4793,7 +4825,7 @@ function activateLiveAttackCue(state: PitchSimState, isHome: boolean): void {
   const carrierDribbles =
     carrierNow !== undefined &&
     carrierNow.profile.position !== 'DF' &&
-    carrierNow.profile.attrs.dri >= LIVE_ATTACK_SOLO_MIN_DRI &&
+    resolveLiveSoloPlanWeight(carrierNow.profile.attrs.dri) > 0.005 &&
     getAttackDepth(isHome, carrierNow.x) >= 0.5;
   const plans = resolveLiveAttackPlans(doctrine, carrierDribbles ? carrierNow.profile.attrs.dri : null);
   let r = nextSimRng(state) * plans.reduce((a, p) => a + p.w, 0);
@@ -5057,11 +5089,22 @@ function resolveChainIndexFor(state: PitchSimState, isH: boolean, carrier: Playe
   return c.count + 1;
 }
 
-/** v12.56 a top dribbler who has just gone past one man goes at the next who steps across him. */
-function shouldChainNextTakeOn(state: PitchSimState, scorer: PlayerAgentState, isH: boolean): boolean {
-  if (state.activeSkillMove) return false;
-  if (state.ball.ownerTeamIsHome !== isH || state.ball.ownerIdx !== scorer.slotIndex) return false;
-  if (getAttackDepth(isH, scorer.x) >= 0.9) return false;
+/**
+ * v12.56 a top dribbler who has just gone past one man goes at the next who steps across him.
+ * v12.57 'go' / 'decline' / 'none': anyone has to deal with a man who steps right across him (the first
+ * man of a move); on a run the next man is weighed once - his appetite (dribbling, tendency, legs),
+ * faded per man already beaten, against a free team-mate in a better spot read by his football IQ.
+ * A run that declines hands the ball to open play once the man is on him (a pass, a shot, a carry).
+ */
+function resolveChainNextTakeOn(
+  state: PitchSimState,
+  dirCue: DirectorCueState,
+  scorer: PlayerAgentState,
+  isH: boolean,
+): 'go' | 'decline' | 'none' {
+  if (state.activeSkillMove) return 'none';
+  if (state.ball.ownerTeamIsHome !== isH || state.ball.ownerIdx !== scorer.slotIndex) return 'none';
+  if (getAttackDepth(isH, scorer.x) >= 0.9) return 'none';
   const c = state.dribbleChain;
   const onRun =
     c !== null &&
@@ -5069,23 +5112,33 @@ function shouldChainNextTakeOn(state: PitchSimState, scorer: PlayerAgentState, i
     c.isHome === isH &&
     c.carrierIdx === scorer.slotIndex &&
     state.simTime - c.lastBeatAt <= DRIBBLE_CHAIN_WINDOW_SEC;
-  if (onRun && c.count >= DRIBBLE_CHAIN_MAX) return false;
-  // a top dribbler on a run looks for the next man; anyone has to beat a man who steps right across him
-  const scanM = onRun && isChainDribbler(scorer.profile) ? LIVE_TAKE_ON_NEXT_M : LIVE_TAKE_ON_TRIGGER_M;
-  return findLiveTakeOnTarget(state, scorer, isH, scanM) !== undefined;
+  if (!onRun) return findLiveTakeOnTarget(state, scorer, isH, LIVE_TAKE_ON_TRIGGER_M) !== undefined ? 'go' : 'none';
+  if (c.count >= DRIBBLE_CHAIN_MAX) return 'none';
+  const appetite = resolveChainDribbleAppetite(scorer.profile, scorer.staminaPct);
+  // the hungrier he is, the further ahead he looks for the next man
+  const target = findLiveTakeOnTarget(state, scorer, isH, lerp(LIVE_TAKE_ON_TRIGGER_M, LIVE_TAKE_ON_NEXT_M, appetite));
+  if (!target) return 'none';
+  if (dirCue.chainRollIdx !== target.slotIndex) {
+    const atk = isH ? state.homeAgents : state.awayAgents;
+    const defs = isH ? state.awayAgents : state.homeAgents;
+    const selfXg = estimateLiveShotXg({ isHome: isH, x: scorer.x, y: scorer.y });
+    const p = resolveChainContinueChance({
+      appetite,
+      chainIndex: c.count + 1,
+      iq: resolveAgentFootballIq(scorer.profile),
+      betterOption01: resolveBetterPlacedMate01(scorer, isH, atk, defs, selfXg),
+      dribbleBias: scorer.profile.dribbleBias,
+    });
+    dirCue.chainRollIdx = target.slotIndex;
+    dirCue.chainRollGo = nextSimRng(state) < p;
+    if (!dirCue.chainRollGo) state.stats.dribbleChainDeclines = (state.stats.dribbleChainDeclines ?? 0) + 1;
+  }
+  if (dirCue.chainRollGo) return 'go';
+  return meterDist(target.x - scorer.x, target.y - scorer.y) <= LIVE_TAKE_ON_TRIGGER_M ? 'decline' : 'none';
 }
 
 function pickTakeOnSkill(state: PitchSimState, scorer: PlayerAgentState): PitchSkillMoveId {
-  const rngVal = nextSimRng(state);
-  return scorer.profile.attrs.dri >= 86
-    ? rngVal < 0.55
-      ? 'elastico'
-      : 'nutmeg_poke'
-    : resolveAttrPac(scorer.profile.attrs) >= 80
-      ? 'stepover_burst'
-      : rngVal < 0.5
-        ? 'phantom_dribble'
-        : 'marseille_turn';
+  return pickWeightedTakeOnSkillId(nextSimRng(state), scorer.profile.attrs.dri, resolveAttrPac(scorer.profile.attrs));
 }
 
 /**
@@ -5150,6 +5203,16 @@ function stepLiveSoloEngage(state: PitchSimState, dirCue: DirectorCueState, scor
     dirCue.soloOrigin = { x: scorer.x, y: scorer.y };
     dirCue.soloWaypoint = { x: lerp(scorer.x, scorerDest.x, 0.45), y: scorerDest.y };
   }
+}
+
+/**
+ * v12.57 0..1 the will of a carrier with his way forward blocked to take the man on rather than recycle:
+ * a logistic on dribbling around 80 (82 ~0.66, 86 ~0.88, 78 ~0.34, 74 ~0.12) plus the iso focal role
+ * (v12.56: DRI 82+ or the iso focal point, a gate).
+ */
+export function resolveFrontBlockedTakeOnWill(profile: PlayerAgentState['profile']): number {
+  const w = 1 / (1 + Math.exp(-(profile.attrs.dri - 80) / 3));
+  return clamp(w + (profile.focalMode === 'iso_crack' ? 0.35 : 0), 0, 1);
 }
 
 /** v12.56 live attack: the defending side's cynical foul on the man breaking at them (per second, base) ... */
@@ -5230,6 +5293,47 @@ function tryLiveTacticalFoul(state: PitchSimState, dirCue: DirectorCueState, dt:
     victimPaceMs: forwardMs,
   });
   return true;
+}
+
+/**
+ * v12.57 a live finisher with the ball in the box (or at the D with a man stepping out): strike, lay it
+ * off, or neither yet - per step, from the appeal of the shot, how set his feet are and his temperament,
+ * against the best free team-mate in a better spot read by his football IQ (no RNG at no appeal).
+ */
+function rollLiveFinishDecision(
+  state: PitchSimState,
+  dirCue: DirectorCueState,
+  scorer: PlayerAgentState,
+  isH: boolean,
+  atkAgents: PlayerAgentState[],
+  defAgents: PlayerAgentState[],
+  heldSec: number,
+  composureNorm: number,
+  dt: number,
+): 'strike' | 'layoff' | 'none' {
+  const appeal = resolveDecisiveStrikeAppeal(scorer, state.ball, isH, defAgents, false);
+  if (appeal <= 0.02) return 'none';
+  const prof = scorer.profile;
+  const ready = resolveDecisiveStrikeReadiness(heldSec, prof.attrs.sho, composureNorm);
+  if (ready <= 0.02) return 'none';
+  const temper = resolveStrikeTemperament(prof, composureNorm);
+  const iqN = clamp((resolveAgentFootballIq(prof) - 55) / 40, 0, 1);
+  let layoffRate = 0;
+  if (!dirCue.liveAltruismHandoff) {
+    const selfXg = estimateLiveShotXg({ isHome: isH, x: scorer.x, y: scorer.y });
+    const better = resolveBetterPlacedMate01(scorer, isH, atkAgents, defAgents, selfXg);
+    layoffRate = DECISIVE_LAYOFF_HAZARD_PER_SEC * better * (0.3 + 0.7 * iqN) * clamp(1.25 - temper * 0.6, 0.35, 1);
+  }
+  const strikeRate = DECISIVE_STRIKE_HAZARD_PER_SEC * appeal * ready * temper;
+  const total = strikeRate + layoffRate;
+  if (total <= 0) return 'none';
+  const pAct = 1 - Math.exp(-total * dt);
+  const u = nextSimRng(state);
+  if (u >= pAct) return 'none';
+  if (u < pAct * (strikeRate / total)) return 'strike';
+  dirCue.liveAltruismHandoff = true;
+  state.stats.liveFinishLayoffs = (state.stats.liveFinishLayoffs ?? 0) + 1;
+  return 'layoff';
 }
 
 /** v12.56 a beat counts toward the run (a new run starts with the first man). */
@@ -6555,17 +6659,11 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           getAttackDepth(isH, scorer.x) >= 0.73 ||
           dirCue.stageTimer >= 0.85
         ) {
-          const rngVal = nextSimRng(state);
-          const chosenSkillId: PitchSkillMoveId =
-            scorer.profile.attrs.dri >= 86
-              ? rngVal < 0.55
-                ? 'elastico'
-                : 'nutmeg_poke'
-              : resolveAttrPac(scorer.profile.attrs) >= 80
-                ? 'stepover_burst'
-                : rngVal < 0.5
-                  ? 'phantom_dribble'
-                  : 'marseille_turn';
+          const chosenSkillId: PitchSkillMoveId = pickWeightedTakeOnSkillId(
+            nextSimRng(state),
+            scorer.profile.attrs.dri,
+            resolveAttrPac(scorer.profile.attrs),
+          );
           const spec = SKILL_MOVE_CATALOG[chosenSkillId];
           const lateralSign: -1 | 1 = scorer.y > 0.5 ? -1 : 1;
           const dirSign = isH ? 1 : -1;
@@ -6640,11 +6738,19 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
 
       // Stage 3: cut_in_drive — smooth single-bend quadratic Bezier burst into shooting range
       // v12.56 a live run by a top dribbler goes on at the next man when one steps across him
-      if (dirCue.live && shouldChainNextTakeOn(state, scorer, isH)) {
-        dirCue.soloPhase = 'engage_duel';
-        dirCue.soloDuelTimer = 0;
-        dirCue.stageTimer = 0;
-        return;
+      // v12.57 ... when he wants to (weighed once per man); declined with the man on him, play decides
+      if (dirCue.live) {
+        const next = resolveChainNextTakeOn(state, dirCue, scorer, isH);
+        if (next === 'go') {
+          dirCue.soloPhase = 'engage_duel';
+          dirCue.soloDuelTimer = 0;
+          dirCue.stageTimer = 0;
+          return;
+        }
+        if (next === 'decline') {
+          endLiveAttackCue(state, 'handoff');
+          return;
+        }
       }
       dirCue.soloDuelTimer = (dirCue.soloDuelTimer ?? 0) + dt;
       const driveT = clamp((dirCue.soloDuelTimer ?? 0) / 0.65, 0, 1);
@@ -6685,12 +6791,17 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         Math.hypot(state.ball.x - scorer.x, state.ball.y - scorer.y) <= 0.06;
       // v12.56 a live run that has beaten its man and sees the goal open in the box hits it there and
       // then (short of the box the drive carries on to its spot - that is the better chance)
-      const decisiveSolo =
-        dirCue.live === true &&
-        (dirCue.soloDuelTimer ?? 0) >= resolveDecisiveStrikeSetSec(scorer.profile.attrs.sho, atkDoctrine.composure) &&
-        state.ball.ownerTeamIsHome === isH &&
-        state.ball.ownerIdx === scorer.slotIndex &&
-        isDecisiveStrikeWindow(scorer, state.ball, isH, defAgents, false);
+      // v12.57 ... as a chance per second: how "on" it is, his feet, his temperament (a lay-off to a
+      // free man in a better spot is weighed the same way)
+      const soloAct =
+        dirCue.live === true && state.ball.ownerTeamIsHome === isH && state.ball.ownerIdx === scorer.slotIndex
+          ? rollLiveFinishDecision(state, dirCue, scorer, isH, atkAgents, defAgents, dirCue.soloDuelTimer ?? 0, atkDoctrine.composure, dt)
+          : 'none';
+      if (soloAct === 'layoff') {
+        endLiveAttackCue(state, 'handoff');
+        return;
+      }
+      const decisiveSolo = soloAct === 'strike';
       if (
         inRange &&
         ballNearScorer &&
@@ -7510,10 +7621,16 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
       const finishDepth = resolveLiveAttackFinishDepth(dirCue.attackRoute);
       // v12.56 the shot is on (in the box, a clear sight, a real angle): he hits it once his feet are
       // set. At the D the run goes on to its spot - the man stepping out to him is the pressure strike.
-      const decisive =
-        owns &&
-        held >= resolveDecisiveStrikeSetSec(scorer.profile.attrs.sho, atkDoctrine.composure) &&
-        isDecisiveStrikeWindow(scorer, state.ball, isH, defAgents, false);
+      // v12.57 a chance per second from the appeal, his feet and his temperament, with the lay-off to a
+      // free man in a better spot weighed by his football IQ (no switch that fires the same every time)
+      const finishAct = owns
+        ? rollLiveFinishDecision(state, dirCue, scorer, isH, atkAgents, defAgents, held, atkDoctrine.composure, FIXED_DT * state.localPaceMult)
+        : 'none';
+      if (finishAct === 'layoff') {
+        endLiveAttackCue(state, 'handoff');
+        return;
+      }
+      const decisive = finishAct === 'strike';
       if (
         owns &&
         !isZeroAngleShotSpot(state.ball.x, state.ball.y, isH) &&
@@ -8977,6 +9094,13 @@ function markBallCarrier(state: PitchSimState): void {
 
 export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   if (state.completed) return;
+  // v12.57 the pass ledger reads the step from outside (no RNG, no effect on play)
+  const ledgerPre = capturePassLedgerPre(state);
+  stepPitchSimCore(state, dt);
+  updatePassLedger(state, ledgerPre);
+}
+
+function stepPitchSimCore(state: PitchSimState, dt: number) {
 
   const effDt = dt * state.localPaceMult;
   state.simTime += effDt;
@@ -9336,10 +9460,9 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
       } else if (carrier.carrierPhase === 'carry_space') {
         if (frontBlocked) {
           if (
-            (carrier.profile.attrs.dri >= 82 || carrier.profile.focalMode === 'iso_crack') &&
             closestDefDist < 0.085 &&
             getAttackDepth(carrierIsHome, carrier.x) >= 0.48 &&
-            nextSimRng(state) < 0.42
+            nextSimRng(state) < 0.42 * resolveFrontBlockedTakeOnWill(carrier.profile)
           ) {
             carrier.carrierPhase = 'engage_1v1';
             selectAndTrySkillMove({

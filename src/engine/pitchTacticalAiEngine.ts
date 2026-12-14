@@ -1943,38 +1943,140 @@ export function isLooseBallComingToRestInside(ball: { x: number; y: number; z: n
   return restX >= 0 && restX <= 1 && restY >= 0 && restY <= 1;
 }
 
-/** v12.56 is the shot on: in the box (or the D with a man closing), a real angle, nobody in the way. */
+function smoothRamp(edge0: number, edge1: number, v: number): number {
+  const t = clamp((v - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/**
+ * v12.57 0..1 how "on" the shot is - the continuous form of the v12.56 window (which was a hard gate:
+ * box depth 0.805, 22% / 12% off the middle, sight 0.8, angle 14 degrees, all or nothing). Each input now
+ * ramps in: depth into the box (the D only with a man stepping out to him), how central, the goal mouth
+ * he sees (8 -> 22 degrees) and a clear line (sight 0.55 -> 0.95). The product is the appeal; it feeds
+ * the arbiter's lift and the per-second strike chance of a live finish instead of a yes / no.
+ */
+export function resolveDecisiveStrikeAppeal(
+  shooter: Pick<PlayerAgentState, 'x' | 'y'>,
+  ball: { x: number; y: number },
+  isHome: boolean,
+  defenders: PlayerAgentState[],
+  allowD = true,
+): number {
+  if (isZeroAngleShotSpot(ball.x, ball.y, isHome) || isZeroAngleShotSpot(shooter.x, shooter.y, isHome)) return 0;
+  const depth = Math.min(getAttackDepth(isHome, shooter.x), getAttackDepth(isHome, ball.x));
+  const boxEdge = 1 - PENALTY_BOX_DEPTH;
+  const inBoxW = smoothRamp(boxEdge - 0.012, boxEdge + 0.012, depth);
+  const lateral = Math.abs(ball.y - 0.5);
+  const boxW = inBoxW * (1 - smoothRamp(DECISIVE_STRIKE_BOX_MAX_LATERAL - 0.06, DECISIVE_STRIKE_BOX_MAX_LATERAL + 0.05, lateral));
+  let dW = 0;
+  if (allowD && inBoxW < 1) {
+    // short of the box: the D, centrally, with a man goal-side stepping out to him (the line is right
+    // in front of him - carrying it on runs into it); a man chasing from behind, or empty grass ahead,
+    // and he runs it on
+    const reach = smoothRamp(DECISIVE_STRIKE_MIN_DEPTH - 0.03, DECISIVE_STRIKE_MIN_DEPTH + 0.01, depth);
+    const central = 1 - smoothRamp(DECISIVE_STRIKE_D_MAX_LATERAL - 0.04, DECISIVE_STRIKE_D_MAX_LATERAL + 0.04, lateral);
+    let closing = 0;
+    if (reach > 0 && central > 0) {
+      for (let i = 1; i < defenders.length; i += 1) {
+        const d = defenders[i];
+        if (d.sentOff) continue;
+        if (getAttackDepth(isHome, d.x) < getAttackDepth(isHome, shooter.x)) continue;
+        const gapM = meterDist(d.x - shooter.x, d.y - shooter.y);
+        closing = Math.max(closing, 1 - smoothRamp(DECISIVE_STRIKE_D_CLOSING_M - 2, DECISIVE_STRIKE_D_CLOSING_M + 2.5, gapM));
+      }
+    }
+    dW = (1 - inBoxW) * reach * central * closing;
+  }
+  const zoneW = Math.max(boxW, dW);
+  if (zoneW <= 0.001) return 0;
+  const angleW = smoothRamp(DECISIVE_STRIKE_ANGLE_RAMP_FROM_DEG, DECISIVE_STRIKE_ANGLE_RAMP_TO_DEG, resolveGoalMouthAngleDeg(ball.x, ball.y, isHome));
+  if (angleW <= 0.001) return 0;
+  const sightW = smoothRamp(0.55, 0.95, evaluateShotSight(shooter, atkX(isHome, 0.985), defenders));
+  return clamp(zoneW * angleW * sightW, 0, 1);
+}
+
+/** v12.57 the angle ramp of the appeal (degrees): no pull at all below, full above. */
+export const DECISIVE_STRIKE_ANGLE_RAMP_FROM_DEG = 8;
+export const DECISIVE_STRIKE_ANGLE_RAMP_TO_DEG = 22;
+
+/** v12.56 is the shot on (v12.57: a reading of the appeal - half or more; the decisions use the appeal). */
 export function isDecisiveStrikeWindow(
   shooter: Pick<PlayerAgentState, 'x' | 'y'>,
   ball: { x: number; y: number },
   isHome: boolean,
   defenders: PlayerAgentState[],
-  // a run already going to its finish spot weighs the D against running it on (`false`: the box only)
   allowD = true,
 ): boolean {
-  const depth = Math.min(getAttackDepth(isHome, shooter.x), getAttackDepth(isHome, ball.x));
-  if (depth < DECISIVE_STRIKE_MIN_DEPTH) return false;
-  const inBox = depth >= 1 - PENALTY_BOX_DEPTH;
-  if (!inBox && !allowD) return false;
-  const lateral = Math.abs(ball.y - 0.5);
-  if (lateral > (inBox ? DECISIVE_STRIKE_BOX_MAX_LATERAL : DECISIVE_STRIKE_D_MAX_LATERAL)) return false;
-  if (isZeroAngleShotSpot(ball.x, ball.y, isHome) || isZeroAngleShotSpot(shooter.x, shooter.y, isHome)) return false;
-  if (!inBox) {
-    let closing = false;
+  return resolveDecisiveStrikeAppeal(shooter, ball, isHome, defenders, allowD) >= 0.5;
+}
+
+/**
+ * v12.57 0..1 how far his feet are set: ramps in over his set time (a cold finisher's 0.14 s, a raw
+ * one's 0.42 s) instead of a switch at that instant.
+ */
+export function resolveDecisiveStrikeReadiness(heldSec: number, sho: number, composureNorm = 0.5): number {
+  const setSec = resolveDecisiveStrikeSetSec(sho, composureNorm);
+  return smoothRamp(setSec * 0.35, setSec * 1.15, heldSec);
+}
+
+/**
+ * v12.57 his temperament at the strike, ~0.35..1.25: a natural finisher (role, playstyle, the shoot
+ * tendency) and finishing lean to hitting it; composure keeps a raw one from snatching at it.
+ */
+export function resolveStrikeTemperament(p: TendencyProfile & { attrs: { sho: number } }, composureNorm = 0.5): number {
+  const tendency = clamp((resolveCarrierShootTendency(p) - 0.45) / 1.1, 0, 1);
+  const shoN = clamp((p.attrs.sho - 60) / 34, 0, 1);
+  return clamp(0.35 + tendency * 0.5 + shoN * 0.3 + (clamp(composureNorm, 0, 1) - 0.5) * 0.2, 0.3, 1.25);
+}
+
+/** v12.57 a live finish: strike chances per second at full appeal, readiness and temperament ... */
+export const DECISIVE_STRIKE_HAZARD_PER_SEC = 7.5;
+/** ... and the lay-off weighed against it (per second, at a clearly better-placed free team-mate). */
+export const DECISIVE_LAYOFF_HAZARD_PER_SEC = 4.5;
+
+/**
+ * v12.57 0..1 how much better a free team-mate's chance is than the shooter's own: the best estimated
+ * xG among team-mates ahead of / level with the ball, free of a marker and within a short pass, against
+ * the shooter's. 0 when nobody is better placed.
+ */
+export function resolveBetterPlacedMate01(
+  shooter: PlayerAgentState,
+  isHome: boolean,
+  teammates: readonly PlayerAgentState[],
+  defenders: readonly PlayerAgentState[],
+  selfXg: number,
+): number {
+  const myDepth = getAttackDepth(isHome, shooter.x);
+  let best = 0;
+  for (const m of teammates) {
+    if (m === shooter || m.slotIndex === 0 || m.sentOff) continue;
+    const depth = getAttackDepth(isHome, m.x);
+    if (depth < myDepth - 0.03 || depth < 0.78) continue;
+    const passM = meterDist(m.x - shooter.x, m.y - shooter.y);
+    if (passM < 3 || passM > 24) continue;
+    let markM = Infinity;
     for (let i = 1; i < defenders.length; i += 1) {
       const d = defenders[i];
       if (d.sentOff) continue;
-      // goal-side of him: between him and the goal, not behind him
-      if (getAttackDepth(isHome, d.x) < getAttackDepth(isHome, shooter.x)) continue;
-      if (meterDist(d.x - shooter.x, d.y - shooter.y) <= DECISIVE_STRIKE_D_CLOSING_M) {
-        closing = true;
-        break;
-      }
+      markM = Math.min(markM, meterDist(d.x - m.x, d.y - m.y));
     }
-    if (!closing) return false;
+    const freeW = smoothRamp(1.5, 4.5, markM);
+    if (freeW <= 0) continue;
+    // the ball has to get there: a man in the lane between them takes it away
+    let laneW = 1;
+    for (let i = 1; i < defenders.length; i += 1) {
+      const d = defenders[i];
+      if (d.sentOff) continue;
+      const along = ((d.x - shooter.x) * (m.x - shooter.x) * PITCH_LENGTH_M * PITCH_LENGTH_M + (d.y - shooter.y) * (m.y - shooter.y) * PITCH_WIDTH_M * PITCH_WIDTH_M) / Math.max(1e-6, passM * passM);
+      if (along <= 0.05 || along >= 0.95) continue;
+      const px = shooter.x + (m.x - shooter.x) * along;
+      const py = shooter.y + (m.y - shooter.y) * along;
+      laneW = Math.min(laneW, smoothRamp(0.6, 2.2, meterDist(d.x - px, d.y - py)));
+    }
+    const mateXg = estimateLiveShotXg({ isHome, x: m.x, y: m.y });
+    best = Math.max(best, (mateXg * freeW * laneW - selfXg) / 0.22);
   }
-  if (resolveGoalMouthAngleDeg(ball.x, ball.y, isHome) < DECISIVE_STRIKE_MIN_ANGLE_DEG) return false;
-  return evaluateShotSight(shooter, atkX(isHome, 0.985), defenders) >= DECISIVE_STRIKE_MIN_SIGHT;
+  return clamp(best, 0, 1);
 }
 
 /** v12.56 how long a finisher takes to set his feet for it (s): finishing and composure. */
@@ -2961,13 +3063,15 @@ export function executeCarrierUtilityDecision(
         (shootEval.boldRange ? clutchGamble * (0.12 + shoN * 0.2) : 0) +
         (shootEval.secondBall ? clutchGamble * 0.24 : 0);
       shootScore = (epvToSoftmaxScore(shot.epvPerceived * finisher) + clutchShot) * budget;
-      // v12.56 the shot is on (box / D, clear sight, a real angle): once his feet are set he hits it
-      if (
-        state.carrierHoldTimer >= resolveDecisiveStrikeSetSec(prof.attrs.sho, sockets.composureNorm) &&
-        isDecisiveStrikeWindow(carrier, state.ball, isHome, defenders)
-      ) {
-        decisiveWindow = true;
-        shootScore += DECISIVE_STRIKE_SCORE_BONUS * (0.5 + shoN * 0.5) * budget;
+      // v12.56 the shot is on (box / D, clear sight, a real angle): once his feet are set he hits it.
+      // v12.57 a continuous lift: how "on" it is x how set his feet are x his temperament - the softmax
+      // still weighs it against the pass (a sharp head and a free team-mate in a better spot win often)
+      const appeal = resolveDecisiveStrikeAppeal(carrier, state.ball, isHome, defenders);
+      if (appeal > 0) {
+        const ready = resolveDecisiveStrikeReadiness(state.carrierHoldTimer, prof.attrs.sho, sockets.composureNorm);
+        const lift = appeal * ready * resolveStrikeTemperament(prof, sockets.composureNorm);
+        decisiveWindow = lift >= 0.45;
+        shootScore += DECISIVE_STRIKE_SCORE_BONUS * lift * (0.5 + shoN * 0.5) * budget;
       }
     }
 

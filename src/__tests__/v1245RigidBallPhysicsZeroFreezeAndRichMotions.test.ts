@@ -697,14 +697,14 @@ describe('v12.45.0 zero-freeze loose balls', () => {
 
 describe('v12.45.0 64x64 motion library', () => {
   it('10. 35 new actions are registered: 1-connected frames, no repeated neighbour, wider than v12.37 idle', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(112); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(858); // v12.47 +12 actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(114); // v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(876); // v12.57 +bicycle kick (10f) / knee slide (8f); v12.47 +12 actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     expect(Object.keys(V1245_NEW_ACTIONS)).toHaveLength(35);
     // v12.47: the 12 new actions join the on-demand set too (every v12.45 body stays on demand)
     for (const action of Object.keys(V1245_NEW_ACTIONS)) expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toContain(action);
-    expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toHaveLength(73); // v12.48: + shirt pull / shove; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_ON_DEMAND_ACTIONS).toHaveLength(75); // v12.57 +bicycle kick, knee slide; v12.48: + shirt pull / shove; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame));
     const idleW = idle.maxX - idle.minX + 1;
     for (const [action, frames] of Object.entries(V1245_NEW_ACTIONS) as [PitchSpriteAction, number][]) {
@@ -780,7 +780,7 @@ describe('v12.45.0 64x64 motion library', () => {
     const hitstops = Object.entries(PITCH_ACTION_KEYFRAME_FX).flatMap(([action, cues]) =>
       (cues ?? []).filter((c) => c.hitstopSec !== undefined).map(() => action),
     );
-    expect(hitstops.sort()).toEqual(['shot_diving_header', 'shot_scissors_volley']);
+    expect(hitstops.sort()).toEqual(['shot_bicycle_kick', 'shot_diving_header', 'shot_scissors_volley']); // v12.57 + the bicycle kick
     const kinds = (a: PitchSpriteAction) => (PITCH_ACTION_KEYFRAME_FX[a] ?? []).map((c) => c.kind);
     expect(kinds('gk_punch_clear')).toContain('glove_spark');
     expect(kinds('gk_high_claim')).toContain('claim_glint');
@@ -892,16 +892,16 @@ describe('v12.45.0 attribute gates, determinism and release', () => {
     expect(sim.rngState).toBe(rng);
   }, 120_000);
 
-  it('15. v12.45.0 stays in the notes under v12.56.0 (its tab rolled off the 5-tab update window), without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.56.0');
-    expect(PATCH_NOTES[11].version).toBe('v12.45.0');
-    expect(PATCH_NOTES[11].tag).toBe('FEATURE');
+  it('15. v12.45.0 stays in the notes under v12.57.0 (its tab rolled off the 5-tab update window), without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.57.0');
+    expect(PATCH_NOTES[12].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[12].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     // v12.50.0: the v12.45.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.45.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12560')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12570')");
     const forbidden = /\bAI\b|봇|컴퓨터/;
-    expect(JSON.stringify(PATCH_NOTES[11])).not.toMatch(forbidden);
+    expect(JSON.stringify(PATCH_NOTES[12])).not.toMatch(forbidden);
     expect(patchNotesSrc.slice(0, patchNotesSrc.indexOf("'v12.44.0'"))).not.toMatch(forbidden);
   });
 });

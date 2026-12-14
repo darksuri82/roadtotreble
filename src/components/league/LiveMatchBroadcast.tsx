@@ -12,6 +12,8 @@ import {
   Target,
   UserCheck,
   UserCog,
+  Volume2,
+  VolumeX,
   Wand2,
   X,
 } from 'lucide-react';
@@ -88,6 +90,7 @@ import { TacticsGuideModal } from '../common/TacticsGuideModal';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 import { PitchMatch2D } from './PitchMatch2D';
+import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
 import type { PitchLiveHalfReport } from './PitchMatch2D';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 
@@ -294,6 +297,7 @@ export function LiveMatchBroadcast({
 
   const lockedSpeed = override?.lockSpeed;
   const [speed, setSpeed] = useState<BroadcastSpeed>(lockedSpeed ?? 1);
+  const [sfxMuted, setSfxMuted] = useState<boolean>(() => pitchMatchSfx.isMuted());
   const effectiveSpeed: BroadcastSpeed = lockedSpeed ?? speed;
   const [simLiveMetricsState, setSimLiveMetricsState] = useState<{
     sessionKey: string;
@@ -2256,6 +2260,31 @@ export function LiveMatchBroadcast({
                   ))}
                 </div>
               ))}
+
+            {(phase === 'first_half' ||
+              phase === 'second_half' ||
+              phase === 'extra_time' ||
+              phase === 'extra_time_2') &&
+              !isSecondHalfDone && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !sfxMuted;
+                    pitchMatchSfx.setMuted(next);
+                    setSfxMuted(next);
+                  }}
+                  title={sfxMuted ? '중계 사운드 켜기' : '중계 사운드 끄기'}
+                  aria-label={sfxMuted ? '중계 사운드 켜기' : '중계 사운드 끄기'}
+                  aria-pressed={!sfxMuted}
+                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-slate-700/80 bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer touch-manipulation"
+                >
+                  {sfxMuted ? (
+                    <VolumeX className="h-3.5 w-3.5 text-slate-500" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
+                  )}
+                </button>
+              )}
 
             {phase === 'second_half' && !isSecondHalfDone && !override?.disableLiveSub && (
               <button

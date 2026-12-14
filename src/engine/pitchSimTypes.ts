@@ -1,4 +1,5 @@
 import type { ChemistryResult, FormationId, ManagerTraitId } from '../types/game';
+import type { PassLedger, PassLedgerPending } from './pitchPassLedger';
 import type {
   AttackRouteId,
   HighlightOutcomeType,
@@ -335,6 +336,10 @@ export const PITCH_SPRITE_ACTIONS = [
   'lateral_stretch_reach',
   'quick_hop_adjust',
   'side_trap_cushion',
+  // v12.57 signature moves: the bicycle kick (a high ball, back to goal, struck over his own head) and
+  // the scorer's knee slide (a render variant of the celebration - the match state still says celebrate)
+  'shot_bicycle_kick',
+  'celebrate_knee_slide',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -1396,6 +1401,11 @@ export interface DirectorCueState {
   soloOrigin?: SimVec2;
   soloWaypoint?: SimVec2;
   soloDuelTimer?: number;
+  /** v12.57 the next man of a run was weighed once (his slot) and whether the dribbler goes at him. */
+  chainRollIdx?: number;
+  chainRollGo?: boolean;
+  /** v12.57 the strike-or-lay-off weighing of a live finish already let the ball go to open play. */
+  liveAltruismHandoff?: boolean;
   /** Non-teleport approach recovery & pass-to-actor progression */
   approachPhase?: 'recover' | 'pass_to_actor' | 'carry_ready';
   approachRecoverIdx?: number;
@@ -1896,6 +1906,8 @@ export interface PitchSimState {
   pendingBookings?: PitchPendingBooking[];
   /** v12.56 the take-on run in progress (null when nobody is on one). */
   dribbleChain?: PitchDribbleChain | null;
+  /** v12.57 the pass in flight the ledger is waiting on (render / stats only). */
+  passLedgerPending?: PassLedgerPending | null;
   /** v12.56 the last take-on's outcome, consumed by the engine on the same tick. */
   takeOnResult?: PitchTakeOnResult | null;
   /** v12.56 added time of the half (announced, played, the wait for the final whistle). */
@@ -2102,6 +2114,12 @@ export interface PitchSimState {
     lateralReaches?: number;
     /** v12.56 open chances struck at once (clear sight in the box / at the D) */
     decisiveStrikes?: number;
+    /** v12.57 every pass really played, by kind and side, and how it ended (`pitchPassLedger.ts`). */
+    passLedger?: PassLedger;
+    /** v12.57 live finishes laid off to a better-placed free team-mate instead of struck. */
+    liveFinishLayoffs?: number;
+    /** v12.57 runs where the dribbler weighed the next man and did not go at him. */
+    dribbleChainDeclines?: number;
     /** v12.56 added time: minutes announced, seconds of play past it before the whistle */
     addedMinutesAnnounced?: number;
     addedTimeWaitSec?: number;

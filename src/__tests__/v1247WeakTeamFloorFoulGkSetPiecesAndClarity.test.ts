@@ -318,8 +318,10 @@ describe('v12.47.0 softer unforced errors for a weaker side', () => {
     );
     // a sharp, composed head is still the calmest
     expect(resolveDecisionTemperature({ iqNorm: 1, composureNorm: 1, pressure01: 1 })).toBeCloseTo(0.06, 10);
-    expect(GROUND_PASS_ERROR_BASE).toBe(0.015);
-    expect(GROUND_PASS_ERROR_PRESSURE).toBe(0.017);
+    // v12.57.0: base 0.015 → 0.018 and pressure 0.017 → 0.026 (with a skill relief) to bring the
+    // open-play pass rate back to real football; the weak-side floor below is still asserted over real halves
+    expect(GROUND_PASS_ERROR_BASE).toBe(0.018);
+    expect(GROUND_PASS_ERROR_PRESSURE).toBe(0.026);
     expect(TRAP_QUALITY_BASE).toBe(0.6);
     expect(LOOSE_TRAP_SPEED_MIN).toBe(0.3);
     // even the rawest side now sees the obvious relay out of a press now and then
@@ -691,8 +693,8 @@ describe('v12.47.0 set-piece tactics', () => {
   });
 
   it('8. twelve new 64x64 actions: on demand, one 4-connected body, no repeated neighbour frame', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(112); // v12.48 +2 foul kinds (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(858); // v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(114); // v12.57 +bicycle kick, knee slide; v12.48 +2 foul kinds (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(876); // v12.57 +bicycle kick (10f) / knee slide (8f); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(PITCH_SPRITE_ESSENTIAL_ACTIONS).toHaveLength(5);
     const idle = computePixelGridBounds(bakeFrame(PITCH_SPRITE_ACTION_SPECS.idle.startFrame, 'M', false));
     const idleW = idle.maxX - idle.minX + 1;
@@ -797,28 +799,28 @@ describe('v12.47.0 determinism and release', () => {
     for (const src of [setPieceSrc, goalkeeperSrc, restartSrc]) expect(src).not.toMatch(/Math\.random/);
   });
 
-  it('12. v12.47.0 stays in the notes under v12.56.0 (its tab rolled off the 5-tab update window), without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.56.0');
-    expect(PATCH_NOTES[3].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[5].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[6].version).toBe('v12.50.0');
+  it('12. v12.47.0 stays in the notes under v12.57.0 (its tab rolled off the 5-tab update window), without meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.57.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[4].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[6].version).toBe('v12.51.0');
     expect(PATCH_NOTES[6].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[7].version).toBe('v12.50.0');
     expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.47.0');
-    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[8].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[8].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[10].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[11].version).toBe('v12.46.0');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.52.0 ~ v12.56.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.53.0 ~ v12.57.0');
     // v12.52.0: the v12.47.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.47.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12560')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12570')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12560'", "'v12550'", "'v12540'", "'v12530'", "'v12520'"]);
+    expect(tabIds).toEqual(["'v12570'", "'v12560'", "'v12550'", "'v12540'", "'v12530'"]);
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
-    const text = [PATCH_NOTES[9].summary, ...PATCH_NOTES[9].sections.flatMap((s) => s.items)].join('\n');
+    const text = [PATCH_NOTES[10].summary, ...PATCH_NOTES[10].sections.flatMap((s) => s.items)].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

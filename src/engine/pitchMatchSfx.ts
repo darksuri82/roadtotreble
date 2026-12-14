@@ -1,0 +1,503 @@
+/**
+ * v12.57 the match broadcast's sound: plays the synthesised takes of `pitchMatchSfxSynth` from the
+ * event feed, with a crowd bed under it that follows the excitement of the match.
+ *
+ * Ear care: every sound is short, varies a little in pitch and never repeats the last take; each kind
+ * has a cool-down, at most a few voices sound at once (the oldest gives way), a soft limiter sits on
+ * the master; at 2x the small sounds thin out and at 4x only the big moments are heard.
+ *
+ * Safe everywhere: with no Web Audio (a test, an old browser) every call is a no-op. Render-only -
+ * nothing here reads or writes the match RNG.
+ */
+import { CROWD_BED_RATE, PITCH_SFX_IDS, PITCH_SFX_RECIPES, renderCrowdBed, renderSfxTake, sfxRecipeDuration } from './pitchMatchSfxSynth';
+import type { PitchSfxId } from './pitchMatchSfxSynth';
+import type { PitchFeedEvent } from './pitchMatchEventFeed';
+
+export const PITCH_SFX_TAKES = 4;
+export const PITCH_SFX_MAX_VOICES = 6;
+export const PITCH_SFX_SAMPLE_RATE = 32000;
+const MUTE_STORAGE_KEY = 'rtt.matchSfx.muted';
+
+/** Minimum gap between two sounds of one kind (s). */
+export const PITCH_SFX_COOLDOWN: Record<PitchSfxId, number> = {
+  touch: 0.05,
+  keeper_touch: 0.08,
+  pass: 0.045,
+  pass_long: 0.08,
+  shot: 0.1,
+  shot_power: 0.1,
+  header: 0.1,
+  woodwork: 0.25,
+  save: 0.15,
+  catch: 0.15,
+  block: 0.12,
+  net: 0.4,
+  goal_roar: 2.5,
+  crowd_oh: 1.4,
+  crowd_rise: 3,
+  whistle_short: 0.5,
+  whistle_foul: 0.5,
+  whistle_long: 1.5,
+  whistle_final: 2,
+  take_on: 0.12,
+  chain_beat: 0.08,
+  tackle: 0.1,
+  bounce: 0.12,
+};
+
+/** Base level of each kind (before the master). */
+const LEVEL: Record<PitchSfxId, number> = {
+  touch: 0.4,
+  keeper_touch: 0.45,
+  pass: 0.5,
+  pass_long: 0.55,
+  shot: 0.75,
+  shot_power: 0.85,
+  header: 0.65,
+  woodwork: 0.75,
+  save: 0.7,
+  catch: 0.62,
+  block: 0.6,
+  net: 0.6,
+  goal_roar: 0.85,
+  crowd_oh: 0.55,
+  crowd_rise: 0.42,
+  whistle_short: 0.5,
+  whistle_foul: 0.52,
+  whistle_long: 0.55,
+  whistle_final: 0.58,
+  take_on: 0.42,
+  chain_beat: 0.32,
+  tackle: 0.45,
+  bounce: 0.28,
+};
+
+/** The small, frequent sounds: halved at 2x, dropped at 4x. */
+const LIGHT: ReadonlySet<PitchSfxId> = new Set<PitchSfxId>(['touch', 'keeper_touch', 'pass', 'bounce', 'tackle', 'chain_beat', 'take_on']);
+
+/** The big moments: they may take a voice from anything lighter. */
+const PRIORITY: Partial<Record<PitchSfxId, number>> = {
+  goal_roar: 5,
+  net: 4,
+  whistle_final: 4,
+  whistle_long: 4,
+  woodwork: 4,
+  shot_power: 3,
+  save: 3,
+  shot: 2,
+  whistle_foul: 2,
+  whistle_short: 2,
+  crowd_oh: 2,
+};
+
+export interface PitchSfxPlayOptions {
+  /** extra level multiplier */
+  gain?: number;
+  /** pitch shift in semitones (on top of the take's own small variation) */
+  semitones?: number;
+  /** stereo position -1..1 */
+  pan?: number;
+}
+
+/** What one feed event should sound like (pure, so it can be tested without audio). */
+export function mapPitchFeedEventToSfx(e: PitchFeedEvent): { id: PitchSfxId; opts: PitchSfxPlayOptions }[] {
+  const pan = 'x' in e ? Math.max(-0.55, Math.min(0.55, (e.x - 0.5) * 1.1)) : 0;
+  switch (e.kind) {
+    case 'pass':
+      return [{ id: e.flight === 'ground_pass' ? 'pass' : 'pass_long', opts: { pan, gain: e.zip ? 1.1 : 1, semitones: e.flight === 'ground_pass' ? Math.min(2, e.speed * 2) : 0 } }];
+    case 'touch':
+      return [{ id: e.keeper ? 'keeper_touch' : 'touch', opts: { pan } }];
+    case 'steal':
+      return [{ id: 'tackle', opts: { pan } }];
+    case 'shot':
+      return [{ id: e.header ? 'header' : e.power ? 'shot_power' : 'shot', opts: { pan } }];
+    case 'goal':
+      return [
+        { id: 'net', opts: { pan } },
+        { id: 'goal_roar', opts: {} },
+      ];
+    case 'save':
+      return [
+        { id: e.caught ? 'catch' : 'save', opts: { pan } },
+        { id: 'crowd_oh', opts: { gain: 0.8 } },
+      ];
+    case 'woodwork':
+      return [
+        { id: 'woodwork', opts: { pan } },
+        { id: 'crowd_oh', opts: {} },
+      ];
+    case 'block':
+      return [{ id: 'block', opts: { pan } }];
+    case 'whistle':
+      return [{ id: e.call === 'final' ? 'whistle_final' : e.call === 'half' ? 'whistle_long' : e.call === 'foul' ? 'whistle_foul' : 'whistle_short', opts: {} }];
+    case 'card':
+      return e.red ? [{ id: 'crowd_oh', opts: { gain: 0.9, semitones: -2 } }] : [];
+    case 'take_on': {
+      const step = Math.max(0, Math.min(4, e.chain - 1));
+      // the chain climbs a pentatonic step for each man beaten
+      const scale = [0, 3, 5, 7, 10];
+      const out: { id: PitchSfxId; opts: PitchSfxPlayOptions }[] = [{ id: 'take_on', opts: { pan } }];
+      if (e.chain >= 2) out.push({ id: 'chain_beat', opts: { pan, semitones: scale[step] } });
+      return out;
+    }
+    case 'bounce':
+      return [{ id: 'bounce', opts: { pan } }];
+    case 'big_chance':
+      return [{ id: 'crowd_rise', opts: {} }];
+    default:
+      return [];
+  }
+}
+
+interface Voice {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  id: PitchSfxId;
+  priority: number;
+  startedAt: number;
+}
+
+type AudioContextCtor = new () => AudioContext;
+
+function getAudioContextCtor(): AudioContextCtor | null {
+  if (typeof window === 'undefined') return null;
+  const w = window as unknown as { AudioContext?: AudioContextCtor; webkitAudioContext?: AudioContextCtor };
+  return w.AudioContext ?? w.webkitAudioContext ?? null;
+}
+
+function readStoredMute(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(MUTE_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export class PitchMatchSfxPlayer {
+  private ctx: AudioContext | null = null;
+  private master: GainNode | null = null;
+  private crowdGain: GainNode | null = null;
+  private crowdSrc: AudioBufferSourceNode | null = null;
+  private readonly buffers = new Map<string, AudioBuffer>();
+  private readonly lastTake = new Map<PitchSfxId, number>();
+  private readonly lastAt = new Map<PitchSfxId, number>();
+  private readonly takeCounter = new Map<PitchSfxId, number>();
+  private voices: Voice[] = [];
+  private muted = readStoredMute();
+  private speed = 1;
+  private excitement = 0;
+  private active = false;
+  private unlockBound = false;
+  private warmTimer: ReturnType<typeof setTimeout> | null = null;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+  isMuted(): boolean {
+    return this.muted;
+  }
+
+  setMuted(muted: boolean): void {
+    this.muted = muted;
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(MUTE_STORAGE_KEY, muted ? '1' : '0');
+    } catch {
+      // storage may be unavailable (private mode) - the toggle still works for this session
+    }
+    if (muted) this.stopAll();
+    this.applyCrowdLevel(0.1);
+    if (!muted && this.active) void this.ensureContext();
+  }
+
+  /** The match screen is showing (true) or has gone away (false). */
+  setActive(active: boolean): void {
+    if (this.active === active) return;
+    this.active = active;
+    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+    if (active) {
+      this.bindUnlock();
+      if (!this.muted) void this.ensureContext();
+      this.applyCrowdLevel(0.8);
+    } else {
+      // the last whistle rings out; the crowd fades and the context sleeps a little later
+      this.applyCrowdLevel(0.5);
+      if (typeof setTimeout !== 'undefined') {
+        this.idleTimer = setTimeout(() => {
+          this.idleTimer = null;
+          if (!this.active && this.ctx && this.ctx.state === 'running') void this.ctx.suspend().catch(() => undefined);
+        }, 4000);
+      }
+    }
+  }
+
+  setSpeed(mult: number): void {
+    this.speed = Number.isFinite(mult) && mult > 0 ? mult : 1;
+  }
+
+  /** 0..1 - the crowd bed follows it (smoothly). */
+  setExcitement(level: number): void {
+    const v = Math.max(0, Math.min(1, level));
+    if (Math.abs(v - this.excitement) < 0.02) return;
+    this.excitement = v;
+    this.applyCrowdLevel(0.6);
+  }
+
+  playEvents(events: readonly PitchFeedEvent[]): void {
+    if (this.muted || !this.active || events.length === 0) return;
+    for (const e of events) for (const s of mapPitchFeedEventToSfx(e)) this.play(s.id, s.opts);
+  }
+
+  play(id: PitchSfxId, opts: PitchSfxPlayOptions = {}): void {
+    if (this.muted || !this.active) return;
+    if (this.speed >= 3.5 && LIGHT.has(id)) return;
+    const ctx = this.ctx;
+    if (!ctx || !this.master) {
+      void this.ensureContext();
+      return;
+    }
+    if (ctx.state !== 'running') {
+      // a sound that cannot be heard now is dropped, not queued up for later
+      void ctx.resume().catch(() => undefined);
+      return;
+    }
+    const now = ctx.currentTime;
+    const cool = PITCH_SFX_COOLDOWN[id] * (this.speed >= 1.5 && LIGHT.has(id) ? 2 : 1);
+    const last = this.lastAt.get(id);
+    if (last !== undefined && now - last < cool) return;
+    const priority = PRIORITY[id] ?? 1;
+    this.voices = this.voices.filter((v) => v.startedAt + (v.src.buffer?.duration ?? 0) > now);
+    if (this.voices.length >= PITCH_SFX_MAX_VOICES) {
+      // the oldest of the lowest priority gives way; a light sound never steals
+      let victim = -1;
+      for (let i = 0; i < this.voices.length; i += 1) {
+        const v = this.voices[i];
+        if (v.priority > priority || (v.priority === priority && priority <= 1)) continue;
+        if (victim < 0 || v.priority < this.voices[victim].priority || (v.priority === this.voices[victim].priority && v.startedAt < this.voices[victim].startedAt)) victim = i;
+      }
+      if (victim < 0) return;
+      this.releaseVoice(this.voices[victim], now);
+      this.voices.splice(victim, 1);
+    }
+    const take = this.nextTake(id);
+    const buffer = this.getBuffer(ctx, id, take);
+    if (!buffer) return;
+    try {
+      const src = ctx.createBufferSource();
+      src.buffer = buffer;
+      const semis = (opts.semitones ?? 0) + (this.hashJitter(id, take) - 0.5) * 0.6;
+      src.playbackRate.value = Math.pow(2, semis / 12);
+      const gain = ctx.createGain();
+      const lightCut = this.speed >= 1.5 && LIGHT.has(id) ? 0.6 : 1;
+      gain.gain.value = LEVEL[id] * (opts.gain ?? 1) * lightCut;
+      src.connect(gain);
+      let tail: AudioNode = gain;
+      if (opts.pan && typeof ctx.createStereoPanner === 'function') {
+        const p = ctx.createStereoPanner();
+        p.pan.value = Math.max(-1, Math.min(1, opts.pan));
+        gain.connect(p);
+        tail = p;
+      }
+      tail.connect(this.master);
+      src.start(now);
+      this.lastAt.set(id, now);
+      const voice: Voice = { src, gain, id, priority, startedAt: now };
+      this.voices.push(voice);
+      src.onended = () => {
+        this.voices = this.voices.filter((v) => v !== voice);
+        try {
+          src.disconnect();
+          gain.disconnect();
+          if (tail !== gain) tail.disconnect();
+        } catch {
+          // already disconnected
+        }
+      };
+    } catch {
+      // an audio graph error never reaches the match
+    }
+  }
+
+  /** Releases the audio context (the match screen unmounted). */
+  dispose(): void {
+    this.stopAll();
+    try {
+      this.crowdSrc?.stop();
+    } catch {
+      // not started
+    }
+    this.crowdSrc = null;
+    this.crowdGain = null;
+    this.master = null;
+    this.buffers.clear();
+    if (this.warmTimer !== null) clearTimeout(this.warmTimer);
+    this.warmTimer = null;
+    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
+    this.idleTimer = null;
+    const ctx = this.ctx;
+    this.ctx = null;
+    if (ctx) void ctx.close().catch(() => undefined);
+  }
+
+  /** A small, even spread in 0..1 per play (golden-ratio sequence, no RNG). */
+  private hashJitter(id: PitchSfxId, take: number): number {
+    const n = (this.takeCounter.get(id) ?? 0) + take * 0.37 + id.length * 0.11;
+    return (n * 0.6180339887) % 1;
+  }
+
+  /** Cycles the takes so the same one never plays twice in a row. */
+  private nextTake(id: PitchSfxId): number {
+    const count = (this.takeCounter.get(id) ?? 0) + 1;
+    this.takeCounter.set(id, count);
+    const last = this.lastTake.get(id) ?? -1;
+    let take = (count * 3 + (count >> 2)) % PITCH_SFX_TAKES;
+    if (take === last) take = (take + 1) % PITCH_SFX_TAKES;
+    this.lastTake.set(id, take);
+    return take;
+  }
+
+  private renderBuffer(ctx: AudioContext, id: PitchSfxId, take: number): AudioBuffer | null {
+    const key = `${id}#${take}`;
+    const cached = this.buffers.get(key);
+    if (cached) return cached;
+    try {
+      const recipe = PITCH_SFX_RECIPES[id];
+      const rate = recipe.rate ?? PITCH_SFX_SAMPLE_RATE;
+      const data = renderSfxTake(recipe, id, take, rate);
+      const buf = ctx.createBuffer(1, data.length, rate);
+      buf.getChannelData(0).set(data);
+      this.buffers.set(key, buf);
+      return buf;
+    } catch {
+      return null;
+    }
+  }
+
+  /** A take not rendered yet: borrow one of the same kind that is ready (the warm-up fills the rest). */
+  private getBuffer(ctx: AudioContext, id: PitchSfxId, take: number): AudioBuffer | null {
+    const ready = this.buffers.get(`${id}#${take}`);
+    if (ready) return ready;
+    // a short sound renders in a few milliseconds: make the take asked for (never repeat the last)
+    if (sfxRecipeDuration(PITCH_SFX_RECIPES[id]) <= 0.6) return this.renderBuffer(ctx, id, take);
+    for (let k = 1; k < PITCH_SFX_TAKES; k += 1) {
+      const other = this.buffers.get(`${id}#${(take + k) % PITCH_SFX_TAKES}`);
+      if (other) return other;
+    }
+    return this.renderBuffer(ctx, id, take);
+  }
+
+  /** Renders every take a few at a time in idle moments after the context starts (no frame hitch). */
+  private scheduleWarmup(ctx: AudioContext): void {
+    if (this.warmTimer !== null || typeof setTimeout === 'undefined') return;
+    const queue: [PitchSfxId, number][] = [];
+    const first: PitchSfxId[] = ['whistle_short', 'pass', 'touch', 'shot', 'shot_power', 'goal_roar', 'net', 'save', 'woodwork', 'crowd_oh'];
+    for (const id of first) queue.push([id, 0]);
+    for (let take = 0; take < PITCH_SFX_TAKES; take += 1) for (const id of PITCH_SFX_IDS) if (take > 0 || !first.includes(id)) queue.push([id, take]);
+    const step = () => {
+      this.warmTimer = null;
+      if (this.ctx !== ctx) return;
+      const t0 = typeof performance !== 'undefined' ? performance.now() : 0;
+      while (queue.length > 0) {
+        const [id, take] = queue.shift()!;
+        this.renderBuffer(ctx, id, take);
+        if (typeof performance === 'undefined' || performance.now() - t0 > 6) break;
+      }
+      if (queue.length > 0) this.warmTimer = setTimeout(step, 30);
+    };
+    this.warmTimer = setTimeout(step, 60);
+  }
+
+  private releaseVoice(v: Voice, now: number): void {
+    try {
+      v.gain.gain.cancelScheduledValues(now);
+      v.gain.gain.setTargetAtTime(0, now, 0.015);
+      v.src.stop(now + 0.06);
+    } catch {
+      // already stopped
+    }
+  }
+
+  private stopAll(): void {
+    const ctx = this.ctx;
+    for (const v of this.voices) {
+      if (ctx) this.releaseVoice(v, ctx.currentTime);
+    }
+    this.voices = [];
+  }
+
+  private bindUnlock(): void {
+    if (this.unlockBound || typeof window === 'undefined') return;
+    this.unlockBound = true;
+    const unlock = () => {
+      if (this.muted || !this.active) return;
+      void this.ensureContext();
+    };
+    window.addEventListener('pointerdown', unlock, { passive: true });
+    window.addEventListener('keydown', unlock);
+  }
+
+  private async ensureContext(): Promise<void> {
+    if (this.ctx) {
+      if (this.ctx.state === 'suspended') await this.ctx.resume().catch(() => undefined);
+      return;
+    }
+    const Ctor = getAudioContextCtor();
+    if (!Ctor) return;
+    try {
+      const ctx = new Ctor();
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -14;
+      limiter.knee.value = 8;
+      limiter.ratio.value = 4;
+      limiter.attack.value = 0.003;
+      limiter.release.value = 0.2;
+      limiter.connect(ctx.destination);
+      const master = ctx.createGain();
+      master.gain.value = 0.6;
+      master.connect(limiter);
+      this.ctx = ctx;
+      this.master = master;
+      this.startCrowdBed(ctx, master);
+      this.scheduleWarmup(ctx);
+      if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
+    } catch {
+      this.ctx = null;
+      this.master = null;
+    }
+  }
+
+  private startCrowdBed(ctx: AudioContext, master: GainNode): void {
+    try {
+      const data = renderCrowdBed(CROWD_BED_RATE);
+      const buf = ctx.createBuffer(1, data.length, CROWD_BED_RATE);
+      buf.getChannelData(0).set(data);
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      src.loop = true;
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      src.connect(g);
+      g.connect(master);
+      src.start();
+      this.crowdSrc = src;
+      this.crowdGain = g;
+      this.applyCrowdLevel(1.2);
+    } catch {
+      this.crowdSrc = null;
+      this.crowdGain = null;
+    }
+  }
+
+  private applyCrowdLevel(timeConstant: number): void {
+    const ctx = this.ctx;
+    const g = this.crowdGain;
+    if (!ctx || !g) return;
+    const target = this.muted || !this.active ? 0 : 0.1 + this.excitement * 0.28;
+    try {
+      g.gain.setTargetAtTime(target, ctx.currentTime, timeConstant);
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/** One player for the whole app (the match screen is the only place it sounds). */
+export const pitchMatchSfx = new PitchMatchSfxPlayer();

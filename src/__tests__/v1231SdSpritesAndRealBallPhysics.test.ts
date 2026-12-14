@@ -105,6 +105,8 @@ const V1245_AIRBORNE_ACTIONS = [
   // v12.56: the springy side shuffle and the quick re-set hop leave the turf between steps
   'side_shuffle_hop',
   'quick_hop_adjust',
+  // v12.57: the bicycle kick leaves the turf like the scissors
+  'shot_bicycle_kick',
 ];
 
 // ----------------------------------------------------------------------------
@@ -370,6 +372,9 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   lateral_stretch_reach: 6,
   quick_hop_adjust: 6,
   side_trap_cushion: 6,
+  // v12.57 the bicycle kick and the knee slide
+  shot_bicycle_kick: 10,
+  celebrate_knee_slide: 8,
 };
 
 // ----------------------------------------------------------------------------
@@ -387,7 +392,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(858); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(876); // v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -459,6 +464,8 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           action === 'shot_scissors_volley' ||
           action === 'shot_diving_header' ||
           action === 'pass_sliding_save' ||
+          // v12.57: the bicycle kick flips the whole body over the top like the scissors
+          action === 'shot_bicycle_kick' ||
           // v12.47: the tripped man goes down to the grass, the late challenge lunges through the man,
           // the near-post flick and the wall's block spring off both feet like the header jump
           action === 'foul_trip_fall' ||

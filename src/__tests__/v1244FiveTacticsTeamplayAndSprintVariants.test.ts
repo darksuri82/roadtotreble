@@ -11,6 +11,7 @@ import { FORMATIONS } from '../data/formations';
 import { calculateChemistry } from '../engine/chemistryEngine';
 import { ALL_PLAYERS } from '../engine/dataLoader';
 import {
+  resolveGaitFrameForCycle,
   bakePitchPlayerFrameInfo,
   computePixelGridBounds,
   hashPixelGrid,
@@ -674,8 +675,8 @@ describe('v12.44.0 physics, Law 11 and determinism', () => {
 
 describe('v12.44.0 64x64 team-play and sprint sprites', () => {
   it('9. 39 actions / 276 frames: the 6 team-play one-shots and 3 sprint variants are 1-connected, no repeated frame', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(112); // v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(858); // v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(114); // v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(876); // v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     const idle = computePixelGridBounds(bakeRef('idle', 0));
@@ -716,7 +717,8 @@ describe('v12.44.0 64x64 team-play and sprint sprites', () => {
         const agent = { spriteAction: action, spriteAnimTimer: 0, facingRight: true, vx: 0.055, vy: 0, animPhase: 2 + k / 64 };
         const f1 = resolveAgentSpriteFrame(agent, 1).localFrame;
         expect(resolveAgentSpriteFrame(agent, 2).localFrame, `${action} slow @${k}`).toBe(f1);
-        expect(f1).toBe(Math.floor((k / 64) * frames));
+        // v12.57: the foot-locked frame of the phase (each frame holds its planted foot's share of the stride)
+        expect(f1).toBe(resolveGaitFrameForCycle(action, k / 64, frames));
         seen.add(f1);
       }
       expect(seen.size, action).toBe(frames);
@@ -726,7 +728,7 @@ describe('v12.44.0 64x64 team-play and sprint sprites', () => {
           const phase = 5 + k / 64;
           const agent = { spriteAction: action, spriteAnimTimer: 0, facingRight: true, vx: 0.22, vy: 0, animPhase: phase };
           const r = resolveAgentSpriteFrame(agent, mult);
-          const truth = Math.floor((phase % 1) * frames);
+          const truth = resolveGaitFrameForCycle(action, phase % 1, frames);
           expect(r.localFrame % 2, `${action} ${mult}x`).toBe(0);
           expect(r.localFrame).toBeLessThanOrEqual(truth);
           expect(truth - r.localFrame).toBeLessThan(4);
@@ -754,21 +756,21 @@ describe('v12.44.0 64x64 team-play and sprint sprites', () => {
 // ============================================================================
 
 describe('v12.44.0 release', () => {
-  it('12. v12.44.0 stays in the notes under v12.56.0 (its tab rolled off the 5-tab update window); no meta words / blur / zoom', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.56.0');
-    expect(PATCH_NOTES[12].version).toBe('v12.44.0');
-    expect(PATCH_NOTES[12].tag).toBe('FEATURE');
+  it('12. v12.44.0 stays in the notes under v12.57.0 (its tab rolled off the 5-tab update window); no meta words / blur / zoom', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.57.0');
+    expect(PATCH_NOTES[13].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[13].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.52.0 ~ v12.56.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.53.0 ~ v12.57.0');
     for (const src of [pitchMatch2dSrc, liveMatchBroadcastSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/zoom:/);
     }
     const banned = /\bAI\b|봇|컴퓨터/;
-    expect(banned.test(PATCH_NOTES[12].summary)).toBe(false);
-    expect(banned.test(PATCH_NOTES[12].codename)).toBe(false);
-    for (const sec of PATCH_NOTES[12].sections) {
+    expect(banned.test(PATCH_NOTES[13].summary)).toBe(false);
+    expect(banned.test(PATCH_NOTES[13].codename)).toBe(false);
+    for (const sec of PATCH_NOTES[13].sections) {
       for (const line of [sec.category, ...sec.items]) expect(banned.test(line), line).toBe(false);
     }
     const comboCallouts = comboSrc.slice(comboSrc.indexOf('const CALLOUT_LABEL'), comboSrc.indexOf('};', comboSrc.indexOf('const CALLOUT_LABEL')));

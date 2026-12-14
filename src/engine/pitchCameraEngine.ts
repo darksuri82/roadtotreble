@@ -14,6 +14,25 @@ export const PITCH_WORLD_TURF_H = PITCH_WORLD_H - PITCH_WORLD_PAD_Y * 2; // 700
 /** v12.42: world px of the new turf per world px of the v12.41 1200px turf (1.25). */
 export const PITCH_WORLD_LEGACY_SCALE = PITCH_WORLD_TURF_W / 1200;
 
+/**
+ * v12.57 how high (world px) a ball at sim height `z` is drawn. The sim is in physical units (the
+ * crossbar 0.38 = 2.44 m, a head ~0.29), the sprites ~55 px tall: near the turf the lift follows the
+ * sprites (a header meets the head, the crossbar sits above the keeper's gloves), then it eases off so
+ * a lofted switch (~0.9) still peaks inside the frame. v12.56 drew every height at a flat 28 px / unit.
+ */
+export const PITCH_BALL_LIFT_LINEAR_PX = 190;
+export const PITCH_BALL_LIFT_CEIL_PX = 112;
+/** The sim's resting height of the ball (its centre on the turf: drawn at no lift). */
+export const PITCH_BALL_REST_Z = 0.015;
+export function resolvePitchBallLiftPx(z: number): number {
+  const h = z - PITCH_BALL_REST_Z;
+  if (!(h > 0)) return 0;
+  return PITCH_BALL_LIFT_CEIL_PX * Math.tanh((PITCH_BALL_LIFT_LINEAR_PX * h) / PITCH_BALL_LIFT_CEIL_PX);
+}
+/** The crossbar's sim height (mirrors `GOAL_CROSSBAR_Z` of the ball physics) and its drawn lift. */
+export const PITCH_GOAL_CROSSBAR_Z = 0.38;
+export const PITCH_GOAL_CROSSBAR_LIFT_PX = resolvePitchBallLiftPx(PITCH_GOAL_CROSSBAR_Z);
+
 export const CAMERA_DEADZONE_RADIUS = 0.018;
 export const CAMERA_TELEPORT_SNAP_DIST = 0.28;
 export const CAMERA_LOOKAHEAD_GAIN_X = 0.22;
