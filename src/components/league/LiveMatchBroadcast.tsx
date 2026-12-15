@@ -23,6 +23,10 @@ import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import { buildAiPlayerTacticsConfig } from '../../engine/aiPlayerTacticsEngine';
+import {
+  buildAiTeamStyleTweaks,
+  resolveTeamStyleStaminaMultFor,
+} from '../../engine/teamStyleEngine';
 import { calculateChemistry } from '../../engine/chemistryEngine';
 import { buildAiClubRoster } from '../../engine/dataLoader';
 import {
@@ -69,6 +73,7 @@ import type {
 } from '../../types/game';
 import type {
   Club,
+  LiveFocusId,
   LiveHalftimeState,
   LiveSubRecord,
   LiveTempoMode,
@@ -89,6 +94,7 @@ import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { TacticsGuideModal } from '../common/TacticsGuideModal';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
+import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 import { PitchMatch2D } from './PitchMatch2D';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
 import type { PitchLiveHalfReport } from './PitchMatch2D';
@@ -1175,6 +1181,11 @@ export function LiveMatchBroadcast({
       ? (state.season.staffCoach?.hiredCoachId ?? null)
       : null;
 
+  // v12.60.0 the team style's legs ride on every bar (the live focus rides on the timeline)
+  const userStyleStaminaMult = resolveTeamStyleStaminaMultFor(
+    playedSegmentTactic,
+    !override ? gameCtx.state.teamStyle : null,
+  );
   const starterStaminaRows = state.starters.map((player, idx) => {
     const slot = formationSlots[idx];
     if (!player) {
@@ -1205,6 +1216,7 @@ export function LiveMatchBroadcast({
       touchlineTimeline: activeTouchlineTimeline,
       frozenStaminaPct: activeStaminaSnapshot?.[player.id],
       frozenAtMinute: activeStaminaSnapshotMinute,
+      teamStyleStaminaMult: userStyleStaminaMult,
     });
     return {
       index: idx,
@@ -1247,6 +1259,7 @@ export function LiveMatchBroadcast({
         touchlineTimeline: activeTouchlineTimeline,
         frozenStaminaPct: activeStaminaSnapshot?.[bp.id],
         frozenAtMinute: activeStaminaSnapshotMinute,
+        teamStyleStaminaMult: userStyleStaminaMult,
       });
     } else {
       staminaByPlayerId[bp.id] = 100;
@@ -1800,6 +1813,7 @@ export function LiveMatchBroadcast({
       directives: {
         tempo: nextTempo,
         manMark: currentTouchline.manMark ?? null,
+        focus: currentTouchline.focus ?? null,
       },
       firstHalfStarters: firstHalfStartersRef.current,
       halftimeSubIds: subbedInIds,
@@ -1844,6 +1858,7 @@ export function LiveMatchBroadcast({
           targetPlayerId: tPlayer.id,
           targetPlayerName: tPlayer.name,
         },
+        focus: currentTouchline.focus ?? null,
       },
       firstHalfStarters: firstHalfStartersRef.current,
       halftimeSubIds: subbedInIds,
@@ -1858,11 +1873,29 @@ export function LiveMatchBroadcast({
       directives: {
         tempo: currentTouchline.tempo,
         manMark: null,
+        focus: currentTouchline.focus ?? null,
       },
       firstHalfStarters: firstHalfStartersRef.current,
       halftimeSubIds: subbedInIds,
     });
     setManMarkPickerOpen(false);
+  };
+
+  // v12.60.0 one-click live focus (one at a time; the same chip again clears it)
+  const activeFocus: LiveFocusId | null = currentTouchline.focus ?? null;
+  const focusDir: 1 | -1 = halftime.isUserHome ? 1 : -1;
+  const handleSetLiveFocus = (next: LiveFocusId) => {
+    if (!canUseTouchline || !applyLiveTouchlineDirectives) return;
+    applyLiveTouchlineDirectives({
+      minute: getEffectiveDirectiveMinute(),
+      directives: {
+        tempo: currentTouchline.tempo,
+        manMark: currentTouchline.manMark ?? null,
+        focus: activeFocus === next ? null : next,
+      },
+      firstHalfStarters: firstHalfStartersRef.current,
+      halftimeSubIds: subbedInIds,
+    });
   };
 
   const touchlineBarNode = canUseTouchline ? (
@@ -1939,11 +1972,39 @@ export function LiveMatchBroadcast({
             align="right"
             guideTab="match"
             items={[
+              '지시: 점유·측면·뒷공간·전방 압박 중 하나를 누르면 바로 선수들의 움직임과 패스 방향이 바뀌고, 같은 버튼을 다시 누르면 해제됩니다. 압박은 체력 ×1.18, 점유는 ×0.90.',
               '🔒 잠그기: 라인을 낮춰 실점 억제·체력 절약(×0.78) 대신 역습·득점 기회가 감소합니다.',
               '🔥 총공세: 전방 압박과 박스 침투를 극대화하지만 체력 소모(×1.38)와 뒷공간 위험이 커집니다.',
               '🎯 에이스 마크: 담당 선수의 수비력·피지컬·체력·포지션(CDM/CB/풀백)·볼위너/스토퍼 성향에 따라 상대 에이스 찬스를 최대 -74%까지 봉쇄하고 팀 xG를 강하게 억제합니다. (담당자 체력 ×1.32)',
             ]}
           />
+        </div>
+      </div>
+
+      <div className="flex items-center gap-1.5">
+        <span className="shrink-0 text-[10px] font-semibold text-slate-500">지시</span>
+        <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 중 지시">
+          {LIVE_FOCUS_UI.map((opt) => {
+            const isActive = activeFocus === opt.id;
+            return (
+              <button
+                key={opt.id}
+                id={`live-focus-${opt.id}`}
+                type="button"
+                title={opt.title}
+                aria-pressed={isActive}
+                onClick={() => handleSetLiveFocus(opt.id)}
+                className={`flex min-h-9 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-0.5 py-1 transition-colors duration-150 cursor-pointer ${
+                  isActive
+                    ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
+                    : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
+                }`}
+              >
+                <LiveFocusGlyph focus={opt.id} dir={focusDir} />
+                <span className="max-w-full truncate text-[9.5px] font-bold leading-none">{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -2112,6 +2173,18 @@ export function LiveMatchBroadcast({
           managerTraitId: oppManager.traitId ?? null,
         }).config
       : undefined;
+
+  // v12.60.0 team style (세부 전술): the user's own colour, and the opposing club's accent (the same
+  // cached deterministic offsets the match engine reads; overrides such as MP pass none)
+  const userTeamStyle = !override ? (gameCtx.state.teamStyle ?? null) : null;
+  const oppTeamStyle = !override
+    ? buildAiTeamStyleTweaks({
+        clubId: oppClub.id,
+        tactic: halftime.isUserHome ? awayTacticLive : homeTacticLive,
+        manager: oppManager,
+        roster: oppRoster.slice(0, 11),
+      })
+    : null;
 
   const homeChemistryForPitch =
     halftime.isUserHome && !override?.homeStartersOverride
@@ -2864,6 +2937,8 @@ export function LiveMatchBroadcast({
                         ? oppSidePitchTactics
                         : undefined
                   }
+                  homeTeamStyle={halftime.isUserHome ? userTeamStyle : oppTeamStyle}
+                  awayTeamStyle={halftime.isUserHome ? oppTeamStyle : userTeamStyle}
                   homePreMatchGambit={null}
                   awayPreMatchGambit={null}
                   startMinute={phaseClockBounds.startMinute}

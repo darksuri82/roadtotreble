@@ -1269,4 +1269,9 @@ export interface GameState {
   usedYouthNames?: string[];
   /** v12.13.0: Player-centric individual role, focal point, set-piece takers & substitution policy config */
   playerTactics?: import('./tactics').PlayerTacticsConfig;
+  /**
+   * v12.60.0 team style (세부 전술): offsets from the default tactic's preset on the five style axes.
+   * Missing (old saves) = the preset, i.e. exactly the previous behaviour.
+   */
+  teamStyle?: import('./tactics').TeamStyleTweaks;
 }

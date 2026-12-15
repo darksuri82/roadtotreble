@@ -291,9 +291,20 @@ export interface LiveManMarkAssignment {
   targetPlayerName: string;
 }
 
+/**
+ * v12.60.0 one-click live focus on top of the tempo switch (one at a time, `null` = none):
+ * `hold` slow it down and keep the ball, `flank_top` / `flank_bottom` overload the flank on the top /
+ * bottom of the broadcast screen, `behind` go in behind the line, `press` push up and hunt the ball.
+ */
+export type LiveFocusId = 'hold' | 'flank_top' | 'flank_bottom' | 'behind' | 'press';
+
+export const LIVE_FOCUS_IDS: readonly LiveFocusId[] = ['hold', 'flank_top', 'flank_bottom', 'behind', 'press'];
+
 export interface LiveTouchlineDirectives {
   tempo: LiveTempoMode;
   manMark: LiveManMarkAssignment | null;
+  /** v12.60.0 live focus (missing in older saves = none) */
+  focus?: LiveFocusId | null;
 }
 
 export interface LiveTouchlineSegment {
@@ -302,6 +313,8 @@ export interface LiveTouchlineSegment {
   markerPlayerId: string | null;
   /** Team tactic active starting at `fromMinute` so past stamina drain never retroactively shifts */
   tactic?: TacticId;
+  /** v12.60.0 live focus active from `fromMinute` (a press costs legs, holding the ball saves them) */
+  focus?: LiveFocusId | null;
 }
 
 export interface LiveHalftimeState {

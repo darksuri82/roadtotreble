@@ -277,7 +277,9 @@ export function resolveTurnoverCost(params: {
     atkDoctrine.attackUrgency * 0.5 +
     (atkDoctrine.buildUpPatience - 0.5) * 0.7 +
     (atkDoctrine.tactic === 'possession' ? 0.25 : 0) -
-    (atkDoctrine.tactic === 'counter' ? 0.12 : 0);
+    (atkDoctrine.tactic === 'counter' ? 0.12 : 0) +
+    // v12.60.0 team style / live focus: free sides fear losing it less, a `hold` order fears it more
+    (atkDoctrine.styleRiskShift ?? 0);
   return (oppXt * (1 + deficit * 2.0) + zoneBase) * clamp(appetite, 0.45, 1.9);
 }
 
@@ -515,6 +517,13 @@ const EPV_STYLE_DIRECT = 0.12;
 const EPV_STYLE_LONG_DIST = 0.28;
 const EPV_STYLE_LONG_BALL = 0.012;
 const EPV_STYLE_SHORT = 0.018;
+/** v12.60.0 live flank focus weight (per unit of lateral offset toward the chosen side). */
+export const EPV_STYLE_SIDE_FOCUS = 0.03;
+/** v12.60.0 live `behind` focus weight of a ball in behind. */
+export const EPV_STYLE_BEHIND = 0.012;
+/** v12.60.0 perceived take-on / carry lean of the freedom style per unit (-1..+1). */
+export const EPV_STYLE_FREEDOM_TAKE_ON = 0.012;
+export const EPV_STYLE_FREEDOM_CARRY = 0.005;
 // v12.51 the turnover push is steeper by tactic: a counter side (urgency 0.94) looks forward at once,
 // a possession side (0.28) secures it first (v12.50 0.006 + u*0.012 kept them within 0.01 of each other)
 const EPV_MOMENTUM_BASE = 0.004;
@@ -587,7 +596,13 @@ export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
     // direct sides value territory, patient sides value the short combination that keeps it
     fwdGain * Math.max(0, d.passLengthBias) * EPV_STYLE_DIRECT +
     (dist > EPV_STYLE_LONG_DIST && fwdGain > 0.12 ? Math.max(0, d.passLengthBias) * EPV_STYLE_LONG_BALL : 0) +
-    (dist <= EPV_SHORT_SAFE_DIST ? Math.max(0, -d.passLengthBias) * EPV_STYLE_SHORT : 0);
+    (dist <= EPV_SHORT_SAFE_DIST ? Math.max(0, -d.passLengthBias) * EPV_STYLE_SHORT : 0) +
+    // v12.60.0 live flank focus: the ball goes to the flank the manager points at (pitch y side)
+    (d.attackSideBias ? d.attackSideBias * (destY - 0.5) * EPV_STYLE_SIDE_FOCUS : 0) +
+    // v12.60.0 live `behind` focus: balls in behind the back line
+    ((d.behindFocus ?? 0) > 0 && (flightType === 'through_ball' || (fwdGain > 0.14 && bypassed >= 2))
+      ? (d.behindFocus ?? 0) * EPV_STYLE_BEHIND
+      : 0);
   // Weak side: leaving an overloaded ball side for a sparse far side (they cannot shift in time)
   let defsNearBall = 0;
   let defsNearDest = 0;
@@ -758,7 +773,9 @@ export function evaluateCarryEpv(params: {
       fromX: params.fromX,
       toX: params.toX,
       corridorSpace: params.corridorSpace,
-    });
+    }) +
+    // v12.60.0 a free side runs with it more (perceived only: the keep chance is still his dribbling)
+    (params.atkDoctrine.styleFreedom ?? 0) * EPV_STYLE_FREEDOM_CARRY;
   return {
     pKeep,
     pPerceived: pPerc,
@@ -828,7 +845,10 @@ export function evaluateTakeOnEpv(params: {
   const epv = pBeat * vNext - (1 - pBeat) * cTurn;
   const pPerc = clamp(pBeat + (1 - params.iqNorm) * 0.35 * (1 - pBeat), 0.08, 0.95);
   const vPerceived =
-    vNext + resolveRoleTakeOnLean({ role: params.role, isHome: params.isHome, x: params.x, y: params.y });
+    vNext +
+    resolveRoleTakeOnLean({ role: params.role, isHome: params.isHome, x: params.x, y: params.y }) +
+    // v12.60.0 a free side takes its man on more (perceived only: beating him is still dri vs def)
+    (params.atkDoctrine.styleFreedom ?? 0) * EPV_STYLE_FREEDOM_TAKE_ON;
   return {
     pBeat,
     pPerceived: pPerc,

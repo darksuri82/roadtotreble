@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.55.0 ~ v12.59.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.56.0 ~ v12.60.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12590' | 'v12580' | 'v12570' | 'v12560' | 'v12550';
+type WhatsNewTabId = 'v12600' | 'v12590' | 'v12580' | 'v12570' | 'v12560';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12600', label: '팀 스타일 5축·스타일 지도·경기 중 한 번에 주는 지시·체력과 공간이 정하는 대가·상대 팀 컬러', badge: '12.60.0' },
   { id: 'v12590', label: '상시 볼 마스터리·압박 탈출·임팩트 충격파·킬패스 궤적·감아 차기 리본·이중 움직임·공동 수상·끊기지 않는 배당 그래프', badge: '12.59.0' },
   { id: 'v12580', label: '닿아야 부는 반칙·몸을 던지는 선수·다이빙 캐치·도움닫기 골킥·대형 갖춘 세트피스·그린 선 그대로의 오프사이드·조금 더 긴 경기', badge: '12.58.0' },
   { id: 'v12570', label: '곡선으로 고르는 선수·제대로 센 패스 성공률·경기 사운드·통통 튀는 도트·오버헤드킥과 무릎 슬라이딩·구장마다 다른 잔디·입체 골대', badge: '12.57.0' },
   { id: 'v12560', label: '실제 반칙에서만 나오는 카드·쓰러졌다 일어나는 선수·실제로 나간 공만 코너킥·과감한 슈팅과 연속 돌파·통통 튀는 옆걸음·실제 추가 시간', badge: '12.56.0' },
-  { id: 'v12550', label: '결과를 미리 정하지 않는 경기·좋은 장면에 걸리는 슬로우·몸을 던지는 선수·박스 안 연계·두 손으로 잡는 골키퍼', badge: '12.55.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12590');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12600');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,68 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12600' && (
+            <UpdateSheet
+              version="v12.60.0"
+              isLatest
+              headline="팀 스타일 5축 · 스타일 지도 · 경기 중 한 번에 주는 지시 · 체력과 공간이 정하는 대가 · 상대 팀 컬러"
+              sections={[
+                {
+                  title: '팀 스타일',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">5개 축</strong>: 기본 전술 위에 패스(짧게 ↔ 길게) · 공격 폭 · 템포 · 라인과 압박 · 자유도를 5단계로 조정합니다. 전술마다 자연스러운 기본값이 있고, 스쿼드/전술 탭과 경기 전 전술실에서 바꿉니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">스타일 지도</strong>: 고른 조합이 미니 피치 한 장으로 그려집니다(폭 · 수비 라인 · 압박선 · 패스 길 · 템포). 장점과 위험만 짧게 보여 주고, 적합도 점수는 없습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '대가는 경기장에서',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">능력치 보너스 없음</strong>: 스타일은 선수 능력치를 올리거나 내리지 않습니다. 높은 라인은 뒷공간을, 빠른 템포와 압박은 체력을, 짧은 빌드업은 패스 실수를 대가로 치릅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">스쿼드가 답을 정합니다</strong>: 느리고 체력이 약한 선수들로 극단적인 압박을 하면 후반에 지치고 뒷공간이 열립니다. 정말 무리한 조합에만 한 줄 주의가 뜹니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기 중 지시',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">한 번 누르면 끝</strong>: 2D 중계 하단의 지시 줄에서 점유 · 위 측면 · 아래 측면 · 뒷공간 · 전방 압박 중 하나를 누르면 다음 장면부터 선수 움직임이 바뀝니다. 다시 누르면 해제됩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">체력과 함께</strong>: 전방 압박은 체력을 더 쓰고, 점유는 아낍니다. 지시는 남은 경기 계산과 체력에도 그대로 이어집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '상대 팀 컬러',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-yellow-300">감독과 스쿼드에 따라</strong>: 상대 구단도 감독 성향과 선수 구성에 맞춘 자기 스타일로 뜁니다. 경기 전 전술실에서 두 팀의 스타일 지도를 나란히 볼 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12590' && (
             <UpdateSheet
               version="v12.59.0"
-              isLatest
               headline="상시 볼 마스터리 · 압박 탈출 · 임팩트 충격파 · 킬패스 궤적 · 감아 차기 리본 · 박스 안 이중 움직임 · 공동 수상 · 끊기지 않는 배당 그래프"
               sections={[
                 {
@@ -448,61 +506,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-amber-300">실제 추가 시간</strong>: 골 · 카드 · 반칙 · VAR · 교체만큼 추가 시간이 붙고 스코어보드에 <code className="text-amber-200">+N</code>, 시계에 <code className="text-amber-200">45+2&apos;</code>가 표시됩니다. 위험한 공격 중에는 휘슬이 울리지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12550' && (
-            <UpdateSheet
-              version="v12.55.0"
-              headline="결과를 미리 정하지 않는 경기 · 좋은 장면에 걸리는 슬로우 · 지나가는 공에 몸을 던지는 선수 · 박스 안 연계 · 두 손으로 잡는 골키퍼"
-              sections={[
-                {
-                  title: '결과를 미리 정하지 않는 경기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">실제로 일어난 대로</strong>: 싱글 플레이 경기의 골 · 선방 · 블록은 미리 정해 두지 않고 경기장에서 일어난 대로 정해지며, 스코어 · 득점자 · 평점도 그대로 기록됩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">전력은 기회의 양으로</strong>: 강한 팀은 공격을 더 자주 만들지만, 골이 될지는 슈팅 · 수비 · 골키퍼가 정합니다. 멀티 리그는 기존 방식 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '좋은 장면에 걸리는 슬로우',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">슬로우 하이라이트</strong>: 결정적인 슈팅 · 1대1 · 침투 패스 · 컷백이 시작되면 화면이 느려지고, 결과는 그동안 실제로 갈립니다. 4배속에서는 걸리지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '몸을 던지는 선수와 박스 안 연계',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">반사 동작</strong>: 옆으로 지나가는 패스에 가까운 선수가 다리를 뻗거나 슬라이딩으로 몸을 던지고, 닿으면 실제로 끊습니다. 빠른 동작에는 짧은 잔상이 남습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">박스 안 연계</strong>: 점유 팀의 삼각 패스 · 침투 패스 · 컷백으로 박스 안까지 들어가 마무리하는 장면이 늘었습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '두 손으로 잡는 골키퍼',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-yellow-300">장갑 사이의 공</strong>: 캐치 · 다이빙 · 공 들고 걷기 동작에서 두 장갑이 공을 감싸고, 공이 몸 앞에 떠 있지 않습니다. 코너킥은 실제로 골라인을 넘은 공에만 주어집니다.
                       </p>
                     </>
                   ),

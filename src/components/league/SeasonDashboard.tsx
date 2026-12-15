@@ -182,6 +182,8 @@ export function SeasonDashboard() {
     setSetPieceTaker,
     setSubstitutionPolicy,
     resetPlayerTactics,
+    setTeamStyleAxis,
+    resetTeamStyle,
   } = useGame();
 
   const [walkinMode, setWalkinMode] = useState<MatchdayWalkinMode>(() =>
@@ -1568,6 +1570,17 @@ export function SeasonDashboard() {
                 onResetPlayerTactics={() => {
                   resetPlayerTactics();
                   handleIntermissionTacticTouch();
+                }}
+                teamStyleControl={{
+                  tweaks: state.teamStyle,
+                  onSetAxis: (axis, level, tactic) => {
+                    setTeamStyleAxis(axis, level, tactic);
+                    handleIntermissionTacticTouch();
+                  },
+                  onReset: () => {
+                    resetTeamStyle();
+                    handleIntermissionTacticTouch();
+                  },
                 }}
                 spotlight={nextMatchSpotlight}
                 onSelectTactic={(tId) => {

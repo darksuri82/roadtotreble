@@ -15,6 +15,19 @@ import type {
 import { computePlayerStaminaPct, getPlayerStaminaStat } from './staminaEngine';
 import { evaluatePlayerRoleMatchups } from './playerRoleTacticsEngine';
 import {
+  resolveLiveFocusBehind,
+  resolveLiveFocusDoctrineDelta,
+  resolveLiveFocusSideBias,
+  resolveLiveFocusStaminaMult,
+  resolveStyleEngagementLift,
+  resolveStyleFreedom,
+  resolveStyleLineLift,
+  resolveStyleRiskShift,
+  resolveTeamStyleDoctrineDelta,
+  resolveTeamStyleShift,
+  resolveTeamStyleStaminaMult,
+} from './teamStyleEngine';
+import {
   evaluateUnifiedTacticalMatchup,
   FORMATION_PROFILES,
 } from './unifiedTacticsEngine';
@@ -652,6 +665,30 @@ export function buildTeamTacticalDoctrine(params: {
   lineDiscipline += (chemNorm - 0.5) * 0.14;
   composure += (chemNorm - 0.5) * 0.14;
 
+  // v12.60.0 team style (shift from the tactic's preset; zero on the preset) and the live focus
+  const styleShift = resolveTeamStyleShift(my.tactic, my.teamStyle);
+  const liveFocus = my.touchlineDirectives?.focus ?? null;
+  const styleDelta = resolveTeamStyleDoctrineDelta(styleShift);
+  const focusDelta = resolveLiveFocusDoctrineDelta(liveFocus);
+  let pressersAdjust = 0;
+  for (const dl of [styleDelta, focusDelta]) {
+    passLengthBias += dl.passLengthBias;
+    buildUpPatience += dl.buildUpPatience;
+    tempo += dl.tempo;
+    thirdManFreq += dl.thirdManFreq;
+    gkBuildupSupport += dl.gkBuildupSupport;
+    counterSprintUrgency += dl.counterSprintUrgency;
+    attackWidthScale += dl.attackWidthScale;
+    flankBias += dl.flankBias;
+    centralBias += dl.centralBias;
+    defensiveLineOffset += dl.defensiveLineOffset;
+    pressTriggerRadius += dl.pressTriggerRadius;
+    pressersAdjust += dl.pressers;
+    positionSwitching += dl.positionSwitching;
+    lineDiscipline += dl.lineDiscipline;
+  }
+  if (pressersAdjust !== 0) pressersCount = Math.round(pressersCount + pressersAdjust);
+
   // v10.3.0 Live Manager Touchline Directives (Tempo 3-step switch + 1v1 Man-Marking)
   const tempoMode = my.touchlineDirectives?.tempo ?? 'balanced';
   const manMark = my.touchlineDirectives?.manMark ?? null;
@@ -714,6 +751,14 @@ export function buildTeamTacticalDoctrine(params: {
     tempoMode,
     manMark,
     setPieceTakers: my.playerTactics?.setPieceTakers ?? null,
+    styleShift,
+    styleFreedom: resolveStyleFreedom(styleShift),
+    styleRiskShift: resolveStyleRiskShift(styleShift, liveFocus),
+    attackSideBias: resolveLiveFocusSideBias(liveFocus),
+    behindFocus: resolveLiveFocusBehind(liveFocus),
+    liveFocus,
+    styleStaminaMult:
+      resolveTeamStyleStaminaMult(styleShift) * resolveLiveFocusStaminaMult(liveFocus),
   };
 
   if (!applyUrgency) {
@@ -1348,6 +1393,23 @@ export function resolveAgentComposure(
   return clamp(v, 40, 99);
 }
 
+/** v12.60.0 average of a side's style / focus stamina multiplier over an agent's minutes. */
+export function resolveAverageStyleStaminaMult(
+  leg: { sum: number; minutes: number; startMult: number } | undefined,
+  enteredAtMinute: number,
+  simStartMinute: number,
+  currentMult: number,
+): number {
+  if (!leg) return currentMult;
+  if (enteredAtMinute >= simStartMinute) {
+    // came on inside this sim: read the sim's own average (the per-minute history is not kept)
+    return leg.minutes > 0 ? leg.sum / leg.minutes : currentMult;
+  }
+  const before = Math.max(0, simStartMinute - enteredAtMinute);
+  const total = before + leg.minutes;
+  return total > 0 ? (before * leg.startMult + leg.sum) / total : currentMult;
+}
+
 /**
  * Computes current stamina percentage for a single agent at a given match minute.
  */
@@ -1355,6 +1417,8 @@ export function computeAgentLiveStamina(
   profile: PlayerAgentProfile,
   doctrine: TeamTacticalDoctrine,
   minute: number,
+  /** v12.60.0 average style / focus stamina multiplier over his minutes (default: the doctrine's now) */
+  avgStyleStaminaMult?: number,
 ): number {
   const minsPlayed = Math.max(0, minute - profile.enteredAtMinute);
   const isManMarking = Boolean(
@@ -1369,6 +1433,8 @@ export function computeAgentLiveStamina(
     tempoMode: doctrine.tempoMode ?? 'balanced',
     isManMarking,
     roleStaminaMult: profile.roleStaminaMult,
+    // v12.60.0 the style's legs (tempo / block) and the live focus (press / hold), averaged per minute
+    teamStyleStaminaMult: avgStyleStaminaMult ?? doctrine.styleStaminaMult ?? 1,
   });
 }
 
@@ -1912,6 +1978,16 @@ export function computeDynamicFormationTarget(params: {
     y += (0.5 - y) * (1 - doctrine.defensiveCompactness) * 0.45;
   }
 
+  // v12.60 live flank focus: in possession the midfield and front drift into the chosen flank
+  // (overload) and its full-back / winger push on; the far winger keeps the width for the switch
+  const sideBias = doctrine.attackSideBias ?? 0;
+  if (isInPoss && sideBias !== 0) {
+    const farSide = sideSign !== 0 && sideSign !== Math.sign(sideBias);
+    const drift = isCB ? 0.012 : farSide ? 0.01 : isFB || isWinger ? 0.028 : 0.06;
+    y += sideBias * drift;
+    if (!farSide && (isFB || isWinger)) x += dir * 0.022;
+  }
+
   return {
     x: clamp(x, 0.06, 0.94),
     y: clamp(y, 0.06, 0.94),
@@ -1958,7 +2034,8 @@ export function resolveTeamBlockBand(
 
 /** Engagement (press) line: gegen 0.78, possession / balanced / wingplay 0.56-0.64, counter 0.48. */
 export function resolveEngagementDepth(
-  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId' | 'attackUrgency' | 'protectUrgency'>,
+  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId' | 'attackUrgency' | 'protectUrgency'> &
+    Partial<Pick<TeamTacticalDoctrine, 'styleShift' | 'liveFocus'>>,
 ): number {
   let e: number;
   switch (doctrine.tactic) {
@@ -1979,6 +2056,8 @@ export function resolveEngagementDepth(
   }
   if (doctrine.managerTraitId === 'catenaccio') e = Math.min(e, 0.5);
   e += doctrine.attackUrgency * 0.12 - doctrine.protectUrgency * 0.06;
+  // v12.60 line / press style and a live press focus move the engagement line (continuous)
+  e += resolveStyleEngagementLift(doctrine.styleShift, doctrine.liveFocus);
   return clamp(e, 0.42, 0.86);
 }
 
@@ -2025,7 +2104,8 @@ export function resolveTeamBlockEnvelope(params: {
   doctrine: Pick<
     TeamTacticalDoctrine,
     'tactic' | 'managerTraitId' | 'attackUrgency' | 'protectUrgency'
-  >;
+  > &
+    Partial<Pick<TeamTacticalDoctrine, 'styleShift' | 'liveFocus'>>;
   /** Opponent just played it backwards / sideways under pressure: the block steps up 3-6m. */
   stepUp?: boolean;
 }): TeamBlockEnvelope {
@@ -2076,7 +2156,12 @@ export function resolveTeamBlockEnvelope(params: {
     spanMax = 0.44;
   }
   // Late chase pushes the whole block up, a late lead drops it a little
-  const shift = urg * 0.05 - prot * 0.04 + (params.stepUp && !inPossession ? 0.04 : 0);
+  const shift =
+    urg * 0.05 -
+    prot * 0.04 +
+    (params.stepUp && !inPossession ? 0.04 : 0) +
+    // v12.60 line / press style + live press / hold focus lift the whole block (continuous)
+    resolveStyleLineLift(doctrine.styleShift, doctrine.liveFocus, inPossession);
   // a deep block may drop inside its box at the byline (v12.50 floored every line at 12.6 m)
   back = clamp(back + shift, inPossession ? 0.12 : LOW_BLOCK_BYLINE_BACK, 0.5);
   pivot += shift;

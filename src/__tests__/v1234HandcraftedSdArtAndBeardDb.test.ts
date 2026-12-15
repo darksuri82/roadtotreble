@@ -867,7 +867,7 @@ describe('v12.34.0 guardrails & release notes', () => {
   });
 
   it('18. v12.34.0 stays in the notes (v12.57.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);

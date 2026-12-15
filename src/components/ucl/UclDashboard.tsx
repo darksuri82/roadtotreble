@@ -130,6 +130,7 @@ import {
 import { TrainingGroundTab } from '../league/TrainingGroundTab';
 import { StoryChecklistTracker } from '../story/StoryChecklistTracker';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
+import { TeamStylePanel } from '../tactics/TeamStylePanel';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { UclBracketTree, type LiveTieOverlay } from './UclBracketTree';
 import { UclLeaguePhaseFastSimModal } from './UclLeaguePhaseFastSimModal';
@@ -219,6 +220,8 @@ export function UclDashboard() {
     autoOptimizeLineup,
     setDefaultTactic,
     setNextMatchTactic,
+    setTeamStyleAxis,
+    resetTeamStyle,
     swapSquadPositions,
     toggleFocusedDevelopmentPlayer,
     callUpAcademyYouth,
@@ -2540,6 +2543,11 @@ export function UclDashboard() {
                     onSetSetPieceTaker={setSetPieceTaker}
                     onSetSubstitutionPolicy={setSubstitutionPolicy}
                     onResetPlayerTactics={resetPlayerTactics}
+                    teamStyleControl={{
+                      tweaks: state.teamStyle,
+                      onSetAxis: setTeamStyleAxis,
+                      onReset: resetTeamStyle,
+                    }}
                     spotlight={currentUclSpotlight}
                     onSelectTactic={(tId) => setNextMatchTactic(tId)}
                     onChangeFormation={changeFormation}
@@ -3420,6 +3428,15 @@ export function UclDashboard() {
                       })
                     : [];
                   return (
+                    <div className="space-y-2.5">
+                    <TeamStylePanel
+                      tactic={state.defaultTactic}
+                      tweaks={state.teamStyle}
+                      starters={state.starters}
+                      locked={uclEditLocked}
+                      onSetAxis={setTeamStyleAxis}
+                      onReset={resetTeamStyle}
+                    />
                     <PlayerTacticsPanel
                       playerTactics={state.playerTactics}
                       starters={state.starters}
@@ -3446,6 +3463,7 @@ export function UclDashboard() {
                       onSetSubstitutionPolicy={setSubstitutionPolicy}
                       onResetPlayerTactics={resetPlayerTactics}
                     />
+                    </div>
                   );
                 })() : squadRightTab === 'academy' ? (
                   <AcademyPanel

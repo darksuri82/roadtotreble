@@ -44,6 +44,7 @@ import type {
   RoleFamiliarityMap,
   SetPieceTakersConfig,
   TacticalTurningPoint,
+  TeamStyleTweaks,
 } from '../types/tactics';
 import {
   computeTeamSubAttributeModifier,
@@ -104,6 +105,18 @@ import {
   type AiAceMarkPlan,
   type AiPlayerTacticsPlan,
 } from './aiPlayerTacticsEngine';
+import {
+  buildAiTeamStyleTweaks,
+  evaluateLiveFocusMatchImpact,
+  evaluateTeamStyleMatchImpact,
+  isZeroStyleShift,
+  readSquadForStyle,
+  resolveTeamStyleLevels,
+  resolveTeamStyleShift,
+  resolveTeamStyleStaminaMultFor,
+  ZERO_STYLE_IMPACT,
+  type TeamStyleMatchImpact,
+} from './teamStyleEngine';
 
 export const USER_CLUB_ID = 'user-club';
 
@@ -146,6 +159,8 @@ export interface UserMatchContext {
   preMatchGambit?: PreMatchGambitId | null;
   /** v12.15.0: Big-match spotlight context for post-match outcome commentary */
   spotlightInfo?: BigMatchSpotlightInfo | null;
+  /** v12.60.0 team style (세부 전술) offsets from the tactic's preset (none = the preset) */
+  teamStyle?: TeamStyleTweaks | null;
 }
 
 export interface SetPieceKickEvaluation {
@@ -485,6 +500,15 @@ export function evaluateLiveTouchlineImpact(params: {
     oppXgPenalty -= 0.28; // space behind for opponent counter-attacks
     possessionBonus += 2.5;
   }
+
+  // v12.60.0 live focus (one click): small, two-sided shifts layered on the tempo switch
+  const focusImpact = evaluateLiveFocusMatchImpact(directives.focus ?? null);
+  attDelta += focusImpact.attDelta;
+  midDelta += focusImpact.midDelta;
+  defDelta += focusImpact.defDelta;
+  xgBonus += focusImpact.xgBonus;
+  oppXgPenalty += focusImpact.oppXgPenalty;
+  possessionBonus += focusImpact.possessionBonus;
 
   let markedTargetId: string | null = null;
   let markedTargetMult = 1.0;
@@ -1384,6 +1408,7 @@ function resolveMatchStrengths(params: {
       staminaSnapshotMinute: ctx.staminaSnapshotMinute,
       roleStaminaMultByPlayerId: roleStaminaMults,
       extraStaminaDrainPct: extraDrainPct,
+      teamStyleStaminaMult: resolveTeamStyleStaminaMultFor(ctx.tactic, ctx.teamStyle),
     });
     const aiBaseline =
       evalMinute >= 60 ? (oppRawAvg >= 85 ? -0.75 : -0.95) : -0.15;
@@ -1561,6 +1586,70 @@ function resolveMatchStrengths(params: {
     evalMinute,
   });
 
+  // v12.60.0 team style (세부 전술): continuous trade-offs read from both squads' attributes, zero on
+  // a tactic's preset. A club side's own colour (manager / squad accent) is read only in a match with
+  // a human side, and only through how the human's style plays against it (its high line against the
+  // human's direct ball, its press against a short build-up): a club gets no style edge of its own, so
+  // with the human on a preset every result is exactly as before.
+  const styleInPlay = homeIsHuman || awayIsHuman;
+  const homeStyleTweaks: TeamStyleTweaks | null = !styleInPlay
+    ? null
+    : homeUserCtx
+      ? (homeUserCtx.teamStyle ?? null)
+      : buildAiTeamStyleTweaks({
+          clubId: homeClub.id,
+          tactic: homeTactic,
+          manager: homeManager,
+          roster: homeRoster.slice(0, 11),
+        });
+  const awayStyleTweaks: TeamStyleTweaks | null = !styleInPlay
+    ? null
+    : awayUserCtx
+      ? (awayUserCtx.teamStyle ?? null)
+      : buildAiTeamStyleTweaks({
+          clubId: awayClub.id,
+          tactic: awayTactic,
+          manager: awayManager,
+          roster: awayRoster.slice(0, 11),
+        });
+  const resolveSideStyle = (
+    tactic: TacticId,
+    tweaks: TeamStyleTweaks | null,
+    roster: Player[],
+    oppTactic: TacticId,
+    oppTweaks: TeamStyleTweaks | null,
+    oppRoster: Player[],
+    isHumanSide: boolean,
+  ): TeamStyleMatchImpact => {
+    if (!styleInPlay || !isHumanSide) return { ...ZERO_STYLE_IMPACT };
+    const shift = resolveTeamStyleShift(tactic, tweaks);
+    if (isZeroStyleShift(shift)) return { ...ZERO_STYLE_IMPACT };
+    return evaluateTeamStyleMatchImpact({
+      shift,
+      squad: readSquadForStyle(roster.slice(0, 11)),
+      oppLevels: resolveTeamStyleLevels(oppTactic, oppTweaks),
+      oppSquad: readSquadForStyle(oppRoster.slice(0, 11)),
+    });
+  };
+  const homeStyle = resolveSideStyle(
+    homeTactic,
+    homeStyleTweaks,
+    homeRoster,
+    awayTactic,
+    awayStyleTweaks,
+    awayRoster,
+    homeIsHuman,
+  );
+  const awayStyle = resolveSideStyle(
+    awayTactic,
+    awayStyleTweaks,
+    awayRoster,
+    homeTactic,
+    homeStyleTweaks,
+    homeRoster,
+    awayIsHuman,
+  );
+
   // v12.41.0: an 83+ opposing manager man-marks the human focal point (tradeoff: own shape / marker fatigue)
   const homeAiAceMark: AiAceMarkPlan | null =
     homeIsHuman !== awayIsHuman && homeUserCtx && awayManager
@@ -1604,6 +1693,7 @@ function resolveMatchStrengths(params: {
       (homeStaminaMod ? homeStaminaMod.attDelta : 0) +
       homeAdaptAttPenalty +
       homeTouchline.attDelta +
+      homeStyle.attDelta +
       homeGambitMods.userAttDelta +
       awayGambitAceSuppressAtt,
     mid:
@@ -1615,6 +1705,7 @@ function resolveMatchStrengths(params: {
       (homeStaminaMod ? homeStaminaMod.midDelta : 0) +
       homeAdaptMidPenalty +
       homeTouchline.midDelta +
+      homeStyle.midDelta +
       homeGambitMods.userMidDelta,
     def:
       homeBase.def +
@@ -1626,6 +1717,7 @@ function resolveMatchStrengths(params: {
       (homeStaminaMod ? homeStaminaMod.defDelta : 0) +
       homeAdaptDefPenalty +
       homeTouchline.defDelta +
+      homeStyle.defDelta +
       homeGambitMods.userDefDelta +
       (awayAiAceMark ? awayAiAceMark.markerDefDelta : 0),
     tacticBonus:
@@ -1648,6 +1740,7 @@ function resolveMatchStrengths(params: {
       (homePreMatchCounter ? homePreMatchCounter.aiXgBonus : 0) -
       (awayPreMatchCounter ? awayPreMatchCounter.userXgPenalty : 0) +
       homeTouchline.xgBonus +
+      homeStyle.xgBonus +
       homeGambitMods.userXgBonus +
       homeIqNudge.xgBonus -
       (homeAiAceMark ? homeAiAceMark.xgPenalty : 0),
@@ -1659,6 +1752,7 @@ function resolveMatchStrengths(params: {
       (homeIndiv ? homeIndiv.gkSaveMod * 0.28 : 0) +
       (homePreMatchCounter ? homePreMatchCounter.aiOppXgPenalty : 0) +
       homeTouchline.oppXgPenalty +
+      homeStyle.oppXgPenalty +
       homeGambitMods.userOppXgPenalty,
     possessionBonus:
       (homeHumanTraitMod ? homeHumanTraitMod.possessionBonus : 0) +
@@ -1667,6 +1761,7 @@ function resolveMatchStrengths(params: {
       (homePreMatchCounter ? homePreMatchCounter.possessionPenalty * 0.5 : 0) -
       (awayPreMatchCounter ? awayPreMatchCounter.possessionPenalty * 0.5 : 0) +
       homeTouchline.possessionBonus +
+      homeStyle.possessionBonus +
       homeGambitMods.userPossessionDelta,
   };
 
@@ -1681,6 +1776,7 @@ function resolveMatchStrengths(params: {
       (awayStaminaMod ? awayStaminaMod.attDelta : 0) +
       awayAdaptAttPenalty +
       awayTouchline.attDelta +
+      awayStyle.attDelta +
       awayGambitMods.userAttDelta +
       homeGambitAceSuppressAtt,
     mid:
@@ -1692,6 +1788,7 @@ function resolveMatchStrengths(params: {
       (awayStaminaMod ? awayStaminaMod.midDelta : 0) +
       awayAdaptMidPenalty +
       awayTouchline.midDelta +
+      awayStyle.midDelta +
       awayGambitMods.userMidDelta,
     def:
       awayBase.def +
@@ -1703,6 +1800,7 @@ function resolveMatchStrengths(params: {
       (awayStaminaMod ? awayStaminaMod.defDelta : 0) +
       awayAdaptDefPenalty +
       awayTouchline.defDelta +
+      awayStyle.defDelta +
       awayGambitMods.userDefDelta +
       (homeAiAceMark ? homeAiAceMark.markerDefDelta : 0),
     tacticBonus:
@@ -1725,6 +1823,7 @@ function resolveMatchStrengths(params: {
       (awayPreMatchCounter ? awayPreMatchCounter.aiXgBonus : 0) -
       (homePreMatchCounter ? homePreMatchCounter.userXgPenalty : 0) +
       awayTouchline.xgBonus +
+      awayStyle.xgBonus +
       awayGambitMods.userXgBonus +
       awayIqNudge.xgBonus -
       (awayAiAceMark ? awayAiAceMark.xgPenalty : 0),
@@ -1736,6 +1835,7 @@ function resolveMatchStrengths(params: {
       (awayIndiv ? awayIndiv.gkSaveMod * 0.28 : 0) +
       (awayPreMatchCounter ? awayPreMatchCounter.aiOppXgPenalty : 0) +
       awayTouchline.oppXgPenalty +
+      awayStyle.oppXgPenalty +
       awayGambitMods.userOppXgPenalty,
     possessionBonus:
       (awayHumanTraitMod ? awayHumanTraitMod.possessionBonus : 0) +
@@ -1744,6 +1844,7 @@ function resolveMatchStrengths(params: {
       (awayPreMatchCounter ? awayPreMatchCounter.possessionPenalty * 0.5 : 0) -
       (homePreMatchCounter ? homePreMatchCounter.possessionPenalty * 0.5 : 0) +
       awayTouchline.possessionBonus +
+      awayStyle.possessionBonus +
       awayGambitMods.userPossessionDelta,
   };
 
@@ -3815,6 +3916,7 @@ export function simulateSecondHalf(params: {
       roleStaminaMultByPlayerId: userContext.playerTactics
         ? buildRoleStaminaMultMap(userContext.playerTactics)
         : undefined,
+      teamStyleStaminaMult: resolveTeamStyleStaminaMultFor(userContext.tactic, userContext.teamStyle),
       scoreDiff: userScoreDiffHt,
       rng,
     });
@@ -3849,6 +3951,10 @@ export function simulateSecondHalf(params: {
       roleStaminaMultByPlayerId: opponentUserContext.playerTactics
         ? buildRoleStaminaMultMap(opponentUserContext.playerTactics)
         : undefined,
+      teamStyleStaminaMult: resolveTeamStyleStaminaMultFor(
+        opponentUserContext.tactic,
+        opponentUserContext.teamStyle,
+      ),
       scoreDiff: oppScoreDiffHt,
       rng,
     });
@@ -5023,6 +5129,7 @@ export function simulateMatch(
       roleStaminaMultByPlayerId: userContext.playerTactics
         ? buildRoleStaminaMultMap(userContext.playerTactics)
         : undefined,
+      teamStyleStaminaMult: resolveTeamStyleStaminaMultFor(userContext.tactic, userContext.teamStyle),
       rng,
     });
     autoSubs = planned.subs;

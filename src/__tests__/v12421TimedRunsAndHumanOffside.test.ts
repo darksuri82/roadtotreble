@@ -372,22 +372,22 @@ describe('v12.42.1 Law 11: the offside target challenging for the ball', () => {
 
 describe('v12.42.1 release', () => {
   it('11. v12.42.1 stays in the patch notes after v12.53.0 (its popup tab rolled off), no meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
-    expect(PATCH_NOTES[6].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
+    expect(PATCH_NOTES[7].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[9].version).toBe('v12.51.0');
     expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[10].version).toBe('v12.50.0');
     expect(PATCH_NOTES[10].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[17].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[17].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[18].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[18].tag).toBe('MAJOR');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[17]))).toBe(false);
+    expect(PATCH_NOTES[11].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[11].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[18].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[18].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[19].version).toBe('v12.42.0');
+    expect(PATCH_NOTES[19].tag).toBe('MAJOR');
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[18]))).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12590')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12600')");
     // v12.47.0: the v12.42.1 tab rolled off the five-tab popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);

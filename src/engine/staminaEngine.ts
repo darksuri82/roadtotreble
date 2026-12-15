@@ -1,18 +1,21 @@
 import { FORMATIONS } from '../data/formations';
 import type { FormationId, ManagerTraitId, StaffCoachId } from '../types/game';
 import type {
+  LiveFocusId,
   LiveSubRecord,
   LiveTempoMode,
   LiveTouchlineDirectives,
   LiveTouchlineSegment,
   TacticId,
 } from '../types/league';
+import { LIVE_FOCUS_IDS } from '../types/league';
 import type { Player, SubPosition } from '../types/player';
 import {
   PROTECTED_STAMINA_OVERRIDE_THRESHOLD,
   type SubstitutionPolicy,
 } from '../types/tactics';
 import { evaluatePositionFit, getPrimaryPosition } from './positionEngine';
+import { resolveLiveFocusStaminaMult } from './teamStyleEngine';
 import {
   STAFF_COACH_LATE_STAMINA_REDUCTION,
   STAFF_COACH_SUB_COMBINED_CAP,
@@ -39,9 +42,12 @@ export function sanitizeTouchlineDirectives(
     directives?.tempo === 'all_out'
       ? directives.tempo
       : 'balanced';
+  // v12.60.0 live focus (one at a time); an old save or an unknown id reads as none
+  const focus = sanitizeLiveFocus(directives?.focus);
+  const withFocus = focus ? { focus } : {};
   const mark = directives?.manMark ?? null;
   if (!mark) {
-    return { tempo, manMark: null };
+    return { tempo, manMark: null, ...withFocus };
   }
   const marker = myStarters.find(
     (p): p is Player => Boolean(p && p.id === mark.markerPlayerId && p.position !== 'GK'),
@@ -50,7 +56,7 @@ export function sanitizeTouchlineDirectives(
     (p): p is Player => Boolean(p && p.id === mark.targetPlayerId && p.position !== 'GK'),
   );
   if (!marker || !target) {
-    return { tempo, manMark: null };
+    return { tempo, manMark: null, ...withFocus };
   }
   return {
     tempo,
@@ -60,7 +66,15 @@ export function sanitizeTouchlineDirectives(
       targetPlayerId: target.id,
       targetPlayerName: target.name,
     },
+    ...withFocus,
   };
+}
+
+/** v12.60.0 a stored live focus id, or null for none / an unknown value. */
+export function sanitizeLiveFocus(raw: unknown): LiveFocusId | null {
+  return typeof raw === 'string' && (LIVE_FOCUS_IDS as readonly string[]).includes(raw)
+    ? (raw as LiveFocusId)
+    : null;
 }
 
 /**
@@ -101,18 +115,21 @@ export function appendTouchlineSegment(
   const lastKept = kept[kept.length - 1];
   const resolvedTactic = tactic ?? lastKept?.tactic ?? seedTactic;
 
+  const nextFocus = sanitizeLiveFocus(directives.focus);
   const nextSeg: LiveTouchlineSegment = {
     fromMinute: clampedMin,
     tempo: directives.tempo,
     markerPlayerId: directives.manMark?.markerPlayerId ?? null,
     ...(resolvedTactic ? { tactic: resolvedTactic } : {}),
+    ...(nextFocus ? { focus: nextFocus } : {}),
   };
 
   if (
     lastKept &&
     lastKept.tempo === nextSeg.tempo &&
     lastKept.markerPlayerId === nextSeg.markerPlayerId &&
-    lastKept.tactic === nextSeg.tactic
+    lastKept.tactic === nextSeg.tactic &&
+    sanitizeLiveFocus(lastKept.focus) === nextFocus
   ) {
     return kept;
   }
@@ -136,6 +153,7 @@ export function appendTacticSegment(
       ? [...prevTimeline].sort((a, b) => a.fromMinute - b.fromMinute)
       : [];
   const lastPrev = sortedPrev[sortedPrev.length - 1];
+  const lastFocus = sanitizeLiveFocus(lastPrev?.focus);
   const directives: LiveTouchlineDirectives = currentDirectives ?? {
     tempo: lastPrev?.tempo ?? 'balanced',
     manMark: lastPrev?.markerPlayerId
@@ -146,6 +164,7 @@ export function appendTacticSegment(
           targetPlayerName: '',
         }
       : null,
+    ...(lastFocus ? { focus: lastFocus } : {}),
   };
   return appendTouchlineSegment(
     prevTimeline,
@@ -256,6 +275,11 @@ export function computePlayerStaminaPct(params: {
   frozenAtMinute?: number;
   /** v12.13.0: Optional individual role / focal-point stamina drain multiplier (default 1.0) */
   roleStaminaMult?: number;
+  /**
+   * v12.60.0: team style (세부 전술) drain multiplier for the whole side (default 1.0). A live focus
+   * rides on the timeline segments instead.
+   */
+  teamStyleStaminaMult?: number;
 }): number {
   const {
     staminaStat,
@@ -274,12 +298,18 @@ export function computePlayerStaminaPct(params: {
     frozenStaminaPct,
     frozenAtMinute,
     roleStaminaMult = 1.0,
+    teamStyleStaminaMult = 1.0,
   } = params;
   const startCap = Math.max(50, Math.min(100, Math.round(initialStaminaCap)));
-  const safeRoleMult =
+  const safeStyleMult =
     subPosition === 'GK'
       ? 1.0
-      : Math.max(0.75, Math.min(1.45, Number.isFinite(roleStaminaMult) ? roleStaminaMult : 1.0));
+      : Math.max(0.7, Math.min(1.4, Number.isFinite(teamStyleStaminaMult) ? teamStyleStaminaMult : 1.0));
+  const safeRoleMult =
+    (subPosition === 'GK'
+      ? 1.0
+      : Math.max(0.75, Math.min(1.45, Number.isFinite(roleStaminaMult) ? roleStaminaMult : 1.0))) *
+    safeStyleMult;
   const endMin = currentMinute ?? (entryMinute ?? 0) + minutesPlayed;
   const rawEntryMin =
     entryMinute !== undefined
@@ -324,7 +354,8 @@ export function computePlayerStaminaPct(params: {
           subPosition !== 'GK' &&
           Boolean(playerId && seg.markerPlayerId && seg.markerPlayerId === playerId);
         const markMult = segIsMarking ? MAN_MARK_STAMINA_MULT : 1.0;
-        forwardDrain += baseUnitDrain * segTacticMult * tempoMult * markMult * effDur;
+        const focusMult = subPosition === 'GK' ? 1.0 : resolveLiveFocusStaminaMult(seg.focus ?? null);
+        forwardDrain += baseUnitDrain * segTacticMult * tempoMult * markMult * focusMult * effDur;
       }
 
       if (sorted[0].fromMinute > fwdStart) {
@@ -381,7 +412,8 @@ export function computePlayerStaminaPct(params: {
         subPosition !== 'GK' &&
         Boolean(playerId && seg.markerPlayerId && seg.markerPlayerId === playerId);
       const markMult = segIsMarking ? MAN_MARK_STAMINA_MULT : 1.0;
-      totalDrain += baseUnitDrain * segTacticMult * tempoMult * markMult * effDur;
+      const focusMult = subPosition === 'GK' ? 1.0 : resolveLiveFocusStaminaMult(seg.focus ?? null);
+      totalDrain += baseUnitDrain * segTacticMult * tempoMult * markMult * focusMult * effDur;
     }
 
     // Cover any gap before the first timeline segment with balanced defaults
@@ -436,6 +468,8 @@ export function captureLineupStaminaSnapshot(params: {
   manMarkMarkerId?: string | null;
   touchlineTimeline?: LiveTouchlineSegment[];
   roleStaminaMultByPlayerId?: Record<string, number>;
+  /** v12.60.0 team style drain multiplier (default 1.0) */
+  teamStyleStaminaMult?: number;
 }): Record<string, number> {
   const {
     starters,
@@ -451,6 +485,7 @@ export function captureLineupStaminaSnapshot(params: {
     manMarkMarkerId = null,
     touchlineTimeline,
     roleStaminaMultByPlayerId,
+    teamStyleStaminaMult,
   } = params;
   const slots = (FORMATIONS[formation] ?? FORMATIONS['4-3-3']).slots;
   const nextSnapshot: Record<string, number> = { ...prevSnapshot };
@@ -476,6 +511,7 @@ export function captureLineupStaminaSnapshot(params: {
       frozenStaminaPct: prevSnapshot[player.id],
       frozenAtMinute: prevSnapshotMinute,
       roleStaminaMult: roleStaminaMultByPlayerId?.[player.id] ?? 1.0,
+      teamStyleStaminaMult,
     });
   });
 
@@ -523,6 +559,8 @@ export function computeLineupStaminaImpact(params: {
   roleStaminaMultByPlayerId?: Record<string, number>;
   /** v12.15.0: Additional flat stamina drain % applied to 1st-half starters (e.g. +9% from high_press_h1 gambit) */
   extraStaminaDrainPct?: number;
+  /** v12.60.0 team style drain multiplier (default 1.0) */
+  teamStyleStaminaMult?: number;
 }): {
   attDelta: number;
   midDelta: number;
@@ -545,6 +583,7 @@ export function computeLineupStaminaImpact(params: {
     staminaSnapshotMinute,
     roleStaminaMultByPlayerId,
     extraStaminaDrainPct = 0,
+    teamStyleStaminaMult,
   } = params;
   const slots = (FORMATIONS[formation] ?? FORMATIONS['4-3-3']).slots;
 
@@ -580,6 +619,7 @@ export function computeLineupStaminaImpact(params: {
       frozenStaminaPct: staminaSnapshotByPlayerId?.[player.id],
       frozenAtMinute: staminaSnapshotMinute,
       roleStaminaMult: roleStaminaMultByPlayerId?.[player.id] ?? 1.0,
+      teamStyleStaminaMult,
     });
     const pct =
       extraStaminaDrainPct > 0 && entryMin === 0
@@ -665,6 +705,8 @@ export function planAutoSubstitutions(params: {
   substitutionPolicy?: SubstitutionPolicy | null;
   focusedDevelopmentPlayerIds?: readonly string[];
   roleStaminaMultByPlayerId?: Record<string, number>;
+  /** v12.60.0 team style drain multiplier (default 1.0) */
+  teamStyleStaminaMult?: number;
   /** Optional score differential (myGoals - oppGoals) used by tactical & youth_dev priorities */
   scoreDiff?: number;
   rng?: () => number;
@@ -682,6 +724,7 @@ export function planAutoSubstitutions(params: {
     substitutionPolicy = null,
     focusedDevelopmentPlayerIds = [],
     roleStaminaMultByPlayerId,
+    teamStyleStaminaMult,
     scoreDiff = 0,
     rng = Math.random,
   } = params;
@@ -768,6 +811,7 @@ export function planAutoSubstitutions(params: {
         minutesPlayed: evalStaminaMinute,
         managerTraitId,
         roleStaminaMult: roleStaminaMultByPlayerId?.[player.id] ?? 1.0,
+        teamStyleStaminaMult,
       });
       const isProtected =
         protectedSet.has(player.id) &&

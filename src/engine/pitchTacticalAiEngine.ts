@@ -3284,7 +3284,8 @@ export function executeCarrierUtilityDecision(
           }
         }
         const tendency = resolveCarrierTakeOnTendency(prof);
-        if (tendency > 0.35 || clutchAce) {
+        // v12.60.0 a free side lets a few more of its men go at their marker (a disciplined one fewer)
+        if (tendency + (atkDoctrine.styleFreedom ?? 0) * 0.1 > 0.35 || clutchAce) {
           const ev = evaluateTakeOnEpv({
             isHome,
             x: carrier.x,

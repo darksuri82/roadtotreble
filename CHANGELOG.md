@@ -5,6 +5,61 @@
 
 ---
 
+## v12.60.0 — 팀 스타일 5축 · 스타일 지도 · 경기 중 한 번에 주는 지시 · 체력과 공간이 정하는 대가 · 상대 팀 컬러
+
+> 롤백: 로컬 태그 `stable-before-v1260` · 백업 브랜치 `backup-before-v1260` (`778aa2d`, `v12.59.0`) · 작업 브랜치 `claude/ecstatic-mayer-kqdn1p` · 원칙: 적합도 점수 · 능력치 보너스 금지(대가는 공간 · 체력 · 패스 위험으로만) · 문턱 금지(연속 곡선만) · 라이브 판정 · 대본 모드(멀티 리그, `v1143Pitch2dGoalSync`) 그대로 · 시뮬레이션 RNG만 · `1x / 2x / 4x` 결정론 · 기본값 = v12.59 경기 그대로 · 옛 세이브 자동 복원.
+> 측정: 헤드리스 라이브 하프(5개 리그 실제 구단 · 실제 상대 스타일 · 4-3-3 OVR 78~88 스쿼드, 조합마다 14~20하프) + 시즌 엔진(EPL 1년, 조합마다 120시즌 = 4,560경기 · 무작위 조합 탐색 5전술 × 40조합 × 2,280경기). 기능 · 회귀는 `v1260TeamStyleAndLiveFocus.test.ts` 14건.
+
+- **1. 팀 스타일 5축 (`teamStyleEngine.ts` 신규 · `types/tactics.ts` · `types/game.ts` · `GameContext.tsx`)**
+  - `TEAM_STYLE_AXES = passing · width · tempo · block · freedom`, 레벨 `-2 ~ +2`. `TACTIC_STYLE_PRESETS`: 점유율 `{-2, 0, -1, 1, 0}` · 압박 `{1, -1, 2, 2, 0}` · 역습 `{2, -1, 1, -2, -1}` · 측면 `{0, 2, 0, 0, 0}` · 밸런스 0.
+  - 저장은 `GameState.teamStyle?: TeamStyleTweaks`(전술 기본값에서의 오프셋만, `sanitizeTeamStyleTweaks`로 정수 · `±4` · 0 제거). 기본값 그대로면 `resolveTeamStyleShift = 0` → 2D 교리 · 시즌 엔진 · 체력 모두 v12.59와 같음(시드 고정 비교 테스트).
+  - 액션 `SET_TEAM_STYLE_AXIS { axis, level, tactic? }`(절대 레벨 → 오프셋 `setTeamStyleAxisLevel`) · `RESET_TEAM_STYLE`. `SET_DEFAULT_TACTIC`이 다른 전술로 바뀌면 `teamStyle = {}`. 세이브 로드 3곳(스토리 마이그레이션 · 시즌 · 그 외)에서 정리.
+  - 사용자 경기 컨텍스트(`UserMatchContext.teamStyle`) · 라운드 시뮬레이션 · 컵 동기화에 전달.
+- **2. 2D 교리 (`pitchTacticalParams.ts` · `pitchEpvDecision.ts` · `pitchTacticalGrammar.ts` · `pitchTacticalAiEngine.ts` · `pitchSimEngine.ts` · `pitchSimTypes.ts`)**
+  - `STYLE_DOCTRINE_PER_LEVEL`(한 칸당): 패스 `passLengthBias 0.36 · buildUpPatience -0.05 · thirdManFreq -0.035 · gkBuildupSupport -0.07 · counterSprintUrgency 0.03` / 폭 `attackWidthScale 0.065 · flankBias 0.15 · centralBias -0.08` / 템포 `tempo 0.1 · buildUpPatience -0.09 · counterSprintUrgency 0.05` / 라인 `defensiveLineOffset 0.028 · pressTriggerRadius 0.028 · pressers 0.45` / 자유도 `positionSwitching 0.09 · lineDiscipline -0.05`. 모두 기존 교리 클램프 안.
+  - 블록 높이: `resolveTeamBlockEnvelope`가 밴드 · 긴급도로 라인을 정해 `defensiveLineOffset`이 닿지 않던 문제 → `resolveStyleLineLift`(라인 × 보유 `0.014` / 비보유 `0.021`, 압박 지시 `+0.025 / +0.045`, 점유 지시 `-0.012`, `±0.11`)를 `shift`에, `resolveStyleEngagementLift`(`0.038 × 라인` + 압박 `0.08` / 점유 `-0.03`, `±0.18`)를 압박 시작 깊이에.
+  - EPV: 위험 성향 `styleRiskShift`(자유도 `-0.12 × freedom × 0.7`, 점유 `+0.22`, 뒷공간 `-0.12`)를 C_turn 식욕에, 측면 지시 `EPV_STYLE_SIDE_FOCUS 0.03 × side × (destY - 0.5)`, 뒷공간 지시 `EPV_STYLE_BEHIND 0.012`(스루패스 · 2명 이상 지나는 전진), 자유도 `EPV_STYLE_FREEDOM_TAKE_ON 0.012` · `CARRY 0.005`, 돌파 관문 `tendency + styleFreedom × 0.1`. 패턴 보너스 없음(인지 가치 · 위험 · 실행으로만).
+  - 측면 과부하: `computeDynamicFormationTarget`에서 `attackSideBias`가 그쪽 풀백 · 윙어 `0.028`(+ 전진 `0.022`) · 중앙 `0.06` · 반대쪽 `0.01` · CB `0.012`만큼 기울임.
+  - 체력: `resolveTeamStyleStaminaMult = clamp(1 + 0.03 tempo + 0.04 block + 0.012 freedom, 0.8, 1.3)` × 지시(`press 1.18` · `behind 1.05` · `hold 0.90`). `computeAgentLiveStamina`는 스타일 구간(`homeStyleLeg` / `awayStyleLeg`) 적분 평균을 써서 바꾼 시점부터 이어짐.
+  - `applyStyleShiftToIdentity`(전술 문법 캐시 키에 시프트 포함).
+- **3. 대가는 경기장에서 · 시즌 엔진 (`teamStyleEngine.ts` · `matchEngine.ts` · `staminaEngine.ts`)**
+  - `evaluateTeamStyleMatchImpact({ shift, squad, oppLevels, oppSquad })`: 시프트 0이면 0, 모든 항이 연속(`normSquadRead = clamp((v - 76) / 12, -1, 1)`). 뒷공간은 `def -= 0.28 × block × (0.4 - 0.6 × n(수비진 속도))` · 상대 공격진 속도에 따른 `oppXg`, 짧은 빌드업 위험은 `n(빌드업 패스)` × 상대 라인, 폭은 크로스 · 공중볼, 자유도는 드리블 · IQ와 `def -0.08 × freedom`.
+  - 상대 구단은 `buildAiTeamStyleTweaks`(감독 2순위 전술 쪽 반 칸 · 스쿼드 읽기 · 감독 서명 축, 캐시 · 동결 객체)로 2D에서 자기 색깔로 뛰고, 시즌 엔진에서는 **자기 이득 0**(사용자 스타일이 통하는 정도에만 `oppLevels` · `oppSquad`로 들어감). 처음엔 구단 스타일이 구단 쪽에 이득을 줘 `v94` 50시즌 검증(풀 버프 우승률 `0%`)이 깨져 이렇게 바꿈 → 통과.
+  - 체력: `computePlayerStaminaPct(..., teamStyleStaminaMult)`(`0.7~1.4`, GK 1) · 타임라인 구간의 `focus` 배율 · `captureLineupStaminaSnapshot` · `planAutoSubstitutions`까지 전달.
+  - 무리한 조합 안내 `evaluateTeamStyleSquadStrain`(연속 심각도, `STYLE_STRAIN_SHOW 0.35` 이상 한 줄): 느린 수비진 × 높은 라인 · 약한 체력 × 압박 + 템포 · 서툰 패스 / IQ × 짧고 자유로운 빌드업 · 크로스 부족 × 터치라인 폭.
+- **4. 경기 중 지시 (`types/league.ts` · `LiveMatchBroadcast.tsx` · `LiveFocusGlyph.tsx` 신규 · `PitchMatch2D.tsx` · `staminaEngine.ts` · `matchEngine.ts`)**
+  - `LiveFocusId = hold · flank_top · flank_bottom · behind · press`, `LiveTouchlineDirectives.focus?` · `LiveTouchlineSegment.focus?`(`sanitizeLiveFocus` · `appendTouchlineSegment`가 저장 · 병합 비교). 템포 · 에이스 마크 핸들러가 현재 지시를 유지.
+  - 중계 하단 지시 줄: 5칸 그림 버튼(`live-focus-${id}`, `aria-pressed`, 다시 누르면 해제), 원정이면 측면 화살표 좌우 반전. 2D는 `homeTouchlineSig`에 지시를 넣어 `syncPitchSimConfig`로 즉시 반영, 남은 하프 재계산은 기존 `APPLY_LIVE_TOUCHLINE_DIRECTIVES` 흐름.
+  - 시즌 엔진 해석 `evaluateLiveFocusMatchImpact`(지시마다 작은 이득과 대가).
+- **5. 스타일 지도 UI (`TeamStylePanel.tsx` 신규 · `SquadManagerModal.tsx` · `MatchDayTacticsRoom.tsx` · `UclDashboard.tsx` · `SeasonDashboard.tsx` · `MatchdayLockerTunnelView.tsx`)**
+  - `TeamStyleMap`(160×100 SVG 미니 피치: 폭 띠 · 수비 라인 · 압박선 · 규율 레일 / 자유 고리 · 결정론 지터 선수 점 · 패스 경로 지그재그 · 템포 화살표), `AxisGlyph`(축마다 5칸 그림), `TeamStyleFingerprint`(64px 지도 + 조합 이름).
+  - 스쿼드/전술 탭 선수 전술 위 · UCL 스쿼드 탭 · 경기 전 전술실(`조정` 토글, 우리 / 상대 지도 나란히). 점수 · 등급 없음, 장점 · 위험 짧은 문구와 무리한 조합 한 줄만.
+  - 검수(Chromium, 1280px · 360px): 전술실 · 스쿼드 탭 · 2D 중계 지시 줄 · 튜토리얼 카드 모두 가로 넘침 `0`. PC 좁은 열에서 장점 / 위험 문구가 두 줄로 꺾여 PC는 한 열로 쌓음.
+- **6. 측정**
+  - | 2D (밸런스 기준, 하프 20개) | 기본 | 변경 |
+    |---|---|---|
+    | 수비 시 포백 높이 (내려앉기 · 올라서기) | `0.302` | `0.263` · `0.349` |
+    | 전반 종료 체력 (내려앉기 · 올라서기 / 느린 · 빠른 템포) | `78.2` | `79.9` · `76.5` / `79.7` · `77.1` |
+    | 연결 거리 · 패스당 전진 (짧은 연계) | `19.0m` · `5.1m` | `16.7m` · `3.5m` |
+    | 짧은 패스 비중 · 하프당 슈팅 (롱볼) | `50%` · `3.5` | `42%` · `4.4` |
+    | 측면 · 중앙 공 비중 (터치라인 폭) | `36.8%` · `45.0%` | `41.5%` · `40.9%` |
+  - | 극단 조합 (후반, 하프 16개) | 체력 | 상대 xG | 실점 |
+    |---|---|---|---|
+    | 느리고 체력 약한 스쿼드 · 기본 | `52.1` | `0.37` | `0.56` |
+    | 같은 스쿼드 · 라인 +2 · 템포 +2 | `45.6` | `0.49` | `1.00` |
+    | 빠르고 체력 좋은 스쿼드 · 라인 +2 · 템포 +2 | `52.5` | `0.31` | `0.44` |
+  - 패스 · 판단력 약한 스쿼드 + 짧은 빌드업: 잃은 패스 `4.3 → 5.0` · 상대 슈팅 `2.9 → 4.4` · 상대 xG `0.40 → 0.54`.
+  - | 경기 중 지시 (20분, 하프 14개, 지시 후) | 없음 | 지시 |
+    |---|---|---|
+    | 위 측면: 위쪽 측면 공 비중 | `12.9%` | `20.7%` |
+    | 뒷공간: 롱볼 비중 · 평균 위치 | `30.7%` · `0.46` | `34.7%` · `0.51` |
+    | 전방 압박: 라인 · 체력 · 상대 xG | `0.293` · `78.3` · `0.42` | `0.351` · `76.2` · `0.28` |
+    | 점유: 체력 · 지시 후 패스 | `78.3` · `11.5` | `79.7` · `9.7` |
+  - 시즌 엔진(4,560경기): 밸런스 기본 `1.748`점 / 축 하나 끝까지 `1.759 ~ 1.809` / 느린 스쿼드 극단 압박 득점 `1.14 → 1.21` · 실점 `1.41 → 1.51` · 승점 `1.184 → 1.177`. 무작위 조합 탐색: 기본값 대비 최고 `+0.06 · +0.10 · +0.11 · +0.07 · +0.08`(밸런스 · 점유 · 압박 · 역습 · 측면, 표본 최대치 기대 잡음 약 `+0.06`), 상위 5조합이 서로 반대 방향 → 지배 메타 없음.
+- **7. 테스트 · 문서**: `v1260TeamStyleAndLiveFocus.test.ts` 14건(기본값 = 시프트 0 · 시드 고정 시즌 결과 동일 · 옛 세이브 · 리듀서 · 연속 대가 · 체력 · 구단 색깔 결정론 · 지시 동기화 · 2D 결정론 · 실제 하프 라인 / 체력 · UI 원칙 · 릴리스). 이전 릴리스 테스트의 버전 · 패치 노트 인덱스 · 5탭 창(`v12.56.0 ~ v12.60.0`, v12.55 탭 내림) 갱신. 가이드북 `팀 스타일 5축 · 경기 중 지시` 절 · 2D 터치라인 설명, 입문 튜토리얼 v12.60 카드(실제 스타일 지도 · 지시 그림).
+
+---
+
 ## v12.59.0 — 상시 볼 마스터리 · 압박 탈출 · 임팩트 충격파 · 킬패스 궤적 · 감아 차기 리본 · 박스 안 이중 움직임 · 공동 수상 · 끊기지 않는 배당 그래프 · 연장 골은 한 번만
 
 > 롤백: 로컬 태그 `stable-before-v1259` · 백업 브랜치 `backup-before-v1259` (`37ebba7`, `v12.58.0`) · 작업 브랜치 `claude/magical-goldberg-kflg26` · 원칙: 문턱 금지(연속 곡선만) · 라이브 판정 · 대본 모드(멀티 리그, `v1143Pitch2dGoalSync`) 그대로 · 시뮬레이션 RNG만(마스터리는 `cosmeticRoll` 틱 해시 · 이펙트는 화면 전용) · `1x / 2x / 4x` 결정론 · 64×64 한 덩어리 도트 · 지연 베이킹 · 런타임 패키지 추가 없음(순수 Canvas2D).

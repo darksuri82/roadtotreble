@@ -201,39 +201,39 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
   it('1. release: v12.33.0 stays in the notes (v12.57.0 is current), What\'s New keeps the latest 5 updates (v12.53.0 ~ v12.57.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
-    expect(PATCH_NOTES[6].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
+    expect(PATCH_NOTES[7].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[9].version).toBe('v12.51.0');
     expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[10].version).toBe('v12.50.0');
     expect(PATCH_NOTES[10].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[11].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[11].version).toBe('v12.49.0');
     expect(PATCH_NOTES[11].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[12].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[12].version).toBe('v12.48.0');
     expect(PATCH_NOTES[12].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[13].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[13].version).toBe('v12.47.0');
     expect(PATCH_NOTES[13].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[14].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[14].version).toBe('v12.46.0');
     expect(PATCH_NOTES[14].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[15].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[15].version).toBe('v12.45.0');
     expect(PATCH_NOTES[15].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[16].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[16].version).toBe('v12.44.0');
     expect(PATCH_NOTES[16].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[17].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[17].version).toBe('v12.43.0');
     expect(PATCH_NOTES[17].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[18].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[18].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[19].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[18].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[18].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[19].version).toBe('v12.42.0');
     expect(PATCH_NOTES[19].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[20].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[20].version).toBe('v12.41.0');
     expect(PATCH_NOTES[20].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[21].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[21].tag).toBe('MAJOR');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.33.0')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.55.0 ~ v12.59.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.56.0 ~ v12.60.0');
     // v12.55.0: the v12.50.0 tab rolled off the popup (it lives on in the full patch notes)
     // v12.56.0: the v12.51.0 tab rolled off the popup (it lives on in the full patch notes)
     // v12.57.0: the v12.52.0 tab rolled off the popup (it lives on in the full patch notes)
@@ -297,7 +297,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(whatsNewSrc).not.toContain('version="v12.33.0"');
     expect(whatsNewSrc).not.toContain('v12330');
     expect(whatsNewSrc).not.toContain('v12281');
-    const latest = JSON.stringify(PATCH_NOTES[10]);
+    const latest = JSON.stringify(PATCH_NOTES[11]);
     expect(/\bAI\b|봇|컴퓨터/.test(latest)).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
   });

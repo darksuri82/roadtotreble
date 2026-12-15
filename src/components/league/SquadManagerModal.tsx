@@ -58,6 +58,7 @@ import {
   PlayerTacticsPanel,
   type NextOpponentMatchupContext,
 } from '../tactics/PlayerTacticsPanel';
+import { TeamStylePanel } from '../tactics/TeamStylePanel';
 import { SquadGrowthHistoryTab, useSquadGrowthOverview } from './SquadGrowthHistoryTab';
 import { TrainingGroundTab } from './TrainingGroundTab';
 
@@ -107,6 +108,8 @@ export function SquadManagerModal({
     setSetPieceTaker,
     setSubstitutionPolicy,
     resetPlayerTactics,
+    setTeamStyleAxis,
+    resetTeamStyle,
   } = useGame();
   const [selectedSlot, setSelectedSlot] = useState<SlotRef | null>(null);
   const [pitchClickMode, setPitchClickMode] = useState<'swap' | 'role'>('swap');
@@ -648,6 +651,15 @@ export function SquadManagerModal({
         </div>
 
         {rightTab === 'tactics' ? (
+          <div className="space-y-2.5">
+          <TeamStylePanel
+            tactic={state.defaultTactic}
+            tweaks={state.teamStyle}
+            starters={state.starters}
+            locked={editLocked}
+            onSetAxis={setTeamStyleAxis}
+            onReset={resetTeamStyle}
+          />
           <PlayerTacticsPanel
             playerTactics={state.playerTactics}
             starters={state.starters}
@@ -666,6 +678,7 @@ export function SquadManagerModal({
             onSetSubstitutionPolicy={setSubstitutionPolicy}
             onResetPlayerTactics={resetPlayerTactics}
           />
+          </div>
         ) : rightTab === 'academy' && showAcademyAndFa ? (
           <AcademyPanel
             clubName={state.userClub.name}

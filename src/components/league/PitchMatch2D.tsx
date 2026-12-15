@@ -155,7 +155,8 @@ import type {
   TacticId,
 } from '../../types/league';
 import type { Player } from '../../types/player';
-import type { PlayerTacticsConfig } from '../../types/tactics';
+import type { PlayerTacticsConfig, TeamStyleTweaks } from '../../types/tactics';
+import { teamStyleSignature } from '../../engine/teamStyleEngine';
 
 export type PitchViewMode = 'wide_tv' | 'action_zoom' | 'tactical';
 export const PITCH_VIEW_MODE_STORAGE_KEY = 'rtt_pitch_view_mode';
@@ -255,6 +256,9 @@ export interface PitchMatch2DProps {
   awayTouchlineDirectives?: LiveTouchlineDirectives;
   homePlayerTactics?: PlayerTacticsConfig | null;
   awayPlayerTactics?: PlayerTacticsConfig | null;
+  /** v12.60.0 team style (세부 전술) offsets from each side's tactic preset (none = the preset) */
+  homeTeamStyle?: TeamStyleTweaks | null;
+  awayTeamStyle?: TeamStyleTweaks | null;
   homePreMatchGambit?: import('../../types/game').PreMatchGambitId | null;
   awayPreMatchGambit?: import('../../types/game').PreMatchGambitId | null;
   startMinute: number;
@@ -548,6 +552,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   awayTouchlineDirectives,
   homePlayerTactics,
   awayPlayerTactics,
+  homeTeamStyle = null,
+  awayTeamStyle = null,
   homePreMatchGambit,
   awayPreMatchGambit,
   startMinute,
@@ -721,8 +727,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     awayGoalsSoFar,
   ]);
 
-  const homeTouchlineSig = `${homeTouchlineDirectives?.tempo ?? 'balanced'}|${homeTouchlineDirectives?.manMark?.markerPlayerId ?? ''}|${homeTouchlineDirectives?.manMark?.targetPlayerId ?? ''}`;
-  const awayTouchlineSig = `${awayTouchlineDirectives?.tempo ?? 'balanced'}|${awayTouchlineDirectives?.manMark?.markerPlayerId ?? ''}|${awayTouchlineDirectives?.manMark?.targetPlayerId ?? ''}`;
+  const homeTouchlineSig = `${homeTouchlineDirectives?.tempo ?? 'balanced'}|${homeTouchlineDirectives?.manMark?.markerPlayerId ?? ''}|${homeTouchlineDirectives?.manMark?.targetPlayerId ?? ''}|${homeTouchlineDirectives?.focus ?? ''}`;
+  const awayTouchlineSig = `${awayTouchlineDirectives?.tempo ?? 'balanced'}|${awayTouchlineDirectives?.manMark?.markerPlayerId ?? ''}|${awayTouchlineDirectives?.manMark?.targetPlayerId ?? ''}|${awayTouchlineDirectives?.focus ?? ''}`;
+  const homeStyleSig = teamStyleSignature(homeTactic, homeTeamStyle);
+  const awayStyleSig = teamStyleSignature(awayTactic, awayTeamStyle);
 
   // Initialize or hot-sync structural simulation state ONLY when tactical/roster/session props change
   useEffect(() => {
@@ -739,6 +747,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       touchlineDirectives: homeTouchlineDirectives,
       playerTactics: homePlayerTactics,
       preMatchGambit: homePreMatchGambit,
+      teamStyle: homeTeamStyle,
     };
     const awayTeamInput: PitchSimTeamInput = {
       formation: awayFormation,
@@ -753,6 +762,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       touchlineDirectives: awayTouchlineDirectives,
       playerTactics: awayPlayerTactics,
       preMatchGambit: awayPreMatchGambit,
+      teamStyle: awayTeamStyle,
     };
     const t = targetsRef.current;
 
@@ -843,6 +853,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     awayTouchlineDirectives,
     homePlayerTactics,
     awayPlayerTactics,
+    homeStyleSig,
+    awayStyleSig,
+    homeTeamStyle,
+    awayTeamStyle,
     homePreMatchGambit,
     awayPreMatchGambit,
     startMinute,

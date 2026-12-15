@@ -4,6 +4,7 @@ import type {
   AttackRouteId,
   HighlightOutcomeType,
   HighlightPatternId,
+  LiveFocusId,
   LiveManMarkAssignment,
   LiveTempoMode,
   LiveTouchlineDirectives,
@@ -23,6 +24,8 @@ import type {
   PlayerRoleId,
   PlayerTacticsConfig,
   SetPieceTakersConfig,
+  TeamStyleLevels,
+  TeamStyleTweaks,
 } from '../types/tactics';
 
 export interface SimVec2 {
@@ -138,6 +141,20 @@ export interface TeamTacticalDoctrine {
   manMark?: LiveManMarkAssignment | null;
   /** Designated set-piece takers (PK / Direct FK / Corner FK) */
   setPieceTakers?: SetPieceTakersConfig | null;
+  /** v12.60.0 style shift from the tactic's preset (-4..+4 per axis; absent or zero = the preset) */
+  styleShift?: TeamStyleLevels;
+  /** v12.60.0 -1 (disciplined) .. +1 (free): take-on / carry / flair appetite (perceived value only) */
+  styleFreedom?: number;
+  /** v12.60.0 shift of the EPV turnover-cost appetite (+ = fears losing it more) */
+  styleRiskShift?: number;
+  /** v12.60.0 live flank focus: -1 overload toward pitch y 0 (top of the screen) .. +1 toward y 1 */
+  attackSideBias?: number;
+  /** v12.60.0 live `behind` focus: 0..1 appetite for balls in behind the back line */
+  behindFocus?: number;
+  /** v12.60.0 the live focus the doctrine was built with */
+  liveFocus?: LiveFocusId | null;
+  /** v12.60.0 stamina drain multiplier of the style and the live focus */
+  styleStaminaMult?: number;
 }
 
 export interface PlayerAgentProfile {
@@ -1727,6 +1744,8 @@ export interface PitchSimTeamInput {
   playerTactics?: PlayerTacticsConfig | null;
   /** v12.15.0 Single-match pre-match spotlight gambit */
   preMatchGambit?: import('../types/game').PreMatchGambitId | null;
+  /** v12.60.0 team style offsets on top of the tactic's preset (absent = the preset) */
+  teamStyle?: TeamStyleTweaks | null;
 }
 
 export interface PitchSimInitConfig {
@@ -1893,6 +1912,13 @@ export interface PitchSimState {
   /** Subtle slowdown during decisive shot flight (still scaled by 1x/2x/4x accumulator) */
   localPaceMult: number;
   lastStaminaSyncMinute: number;
+  /**
+   * v12.60.0 the style / live-focus stamina multiplier integrated minute by minute inside this sim
+   * (`sum` of the multipliers over `minutes` match minutes since `startMinute`; `startMult` stands in
+   * for the minutes before this sim). Lets a live order cost legs from the minute it is given on.
+   */
+  homeStyleLeg?: { sum: number; minutes: number; startMult: number };
+  awayStyleLeg?: { sum: number; minutes: number; startMult: number };
   /** Tracks immediate previous passer in open play for realistic A -> B -> A return-pass tempo */
   lastPasserIsHome: boolean | null;
   lastPasserIdx: number | null;
