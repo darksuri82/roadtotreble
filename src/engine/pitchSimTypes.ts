@@ -23,6 +23,7 @@ import type {
   PlayerRoleId,
   PlayerTacticsConfig,
   SetPieceTakersConfig,
+  TeamStyleLevels,
 } from '../types/tactics';
 
 export interface SimVec2 {
@@ -138,6 +139,12 @@ export interface TeamTacticalDoctrine {
   manMark?: LiveManMarkAssignment | null;
   /** Designated set-piece takers (PK / Direct FK / Corner FK) */
   setPieceTakers?: SetPieceTakersConfig | null;
+  /** v12.60 team colour shift from the tactic preset (all 0 / absent = the tactic as it always played) */
+  styleShift?: TeamStyleLevels | null;
+  /** v12.60 live attack route: target lane on the attacker's lateral axis (0 = his left touchline) */
+  routeLateral?: number | null;
+  /** v12.60 live attack route strength 0..1 (0 = no route) */
+  routeFocus?: number;
 }
 
 export interface PlayerAgentProfile {
@@ -1727,6 +1734,8 @@ export interface PitchSimTeamInput {
   playerTactics?: PlayerTacticsConfig | null;
   /** v12.15.0 Single-match pre-match spotlight gambit */
   preMatchGambit?: import('../types/game').PreMatchGambitId | null;
+  /** v12.60 team colour levels for the active tactic (absent = the tactic preset, no change) */
+  teamStyle?: TeamStyleLevels | null;
 }
 
 export interface PitchSimInitConfig {

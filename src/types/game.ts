@@ -1269,4 +1269,6 @@ export interface GameState {
   usedYouthNames?: string[];
   /** v12.13.0: Player-centric individual role, focal point, set-piece takers & substitution policy config */
   playerTactics?: import('./tactics').PlayerTacticsConfig;
+  /** v12.60.0: 전술별 팀 컬러(세부 전술 5축). 없거나 빠진 전술은 그 전술의 기본값(효과 0) */
+  teamStyles?: import('./tactics').TeamStyleMap;
 }

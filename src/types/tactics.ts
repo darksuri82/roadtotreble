@@ -665,3 +665,26 @@ export function sanitizePlayerTactics(
     substitutionPolicy,
   };
 }
+
+// ── v12.60.0 팀 컬러(세부 전술) ─────────────────────────────────────────────────────────────
+/**
+ * 5대 팀 전술 위에 얹는 팀 플레이 색깔 5축. 각 축은 -2..+2 정수 단계.
+ * - passing: -2 짧게(삼각형 연계) .. +2 직선적으로(전진 롱볼)
+ * - width:   -2 좁게(중앙 밀집) .. +2 넓게(터치라인 활용)
+ * - tempo:   -2 느리게(점유·인내) .. +2 빠르게(빠른 전환·템포)
+ * - block:   -2 내려앉기(로우 블록) .. +2 올라서기(하이라인·전방 압박)
+ * - freedom: -2 규율(정해진 자리) .. +2 자유(포지션 이동·창의 돌파)
+ * 능력치 보너스가 아니라 공간·패스 위험·템포·공격 루트·체력 배분의 트레이드오프로 작동한다.
+ */
+export const TEAM_STYLE_AXES = ['passing', 'width', 'tempo', 'block', 'freedom'] as const;
+
+export type TeamStyleAxis = (typeof TEAM_STYLE_AXES)[number];
+
+export const TEAM_STYLE_LEVEL_MIN = -2;
+export const TEAM_STYLE_LEVEL_MAX = 2;
+
+/** 축별 단계(-2..+2 정수) */
+export type TeamStyleLevels = Record<TeamStyleAxis, number>;
+
+/** 전술별로 따로 저장되는 팀 컬러(없는 전술은 그 전술의 기본값) */
+export type TeamStyleMap = Partial<Record<import('./league').TacticId, TeamStyleLevels>>;

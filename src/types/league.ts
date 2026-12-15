@@ -291,14 +291,29 @@ export interface LiveManMarkAssignment {
   targetPlayerName: string;
 }
 
+/**
+ * v12.60.0 공격 방향 집중: 공격하는 선수 기준 왼쪽 · 중앙 · 오른쪽(화면 위·아래는 공격 방향으로 환산).
+ * 'auto'(또는 없음)는 기본 전술 그대로.
+ */
+export type LiveAttackRoute = 'auto' | 'left' | 'center' | 'right';
+
+/** v12.60.0 경기 템포 조절: 'calm' 늦추기(볼 소유·시간 관리) · 'quick' 빠르게(빠른 전개). 'auto'는 그대로. */
+export type LivePaceMode = 'auto' | 'calm' | 'quick';
+
 export interface LiveTouchlineDirectives {
   tempo: LiveTempoMode;
   manMark: LiveManMarkAssignment | null;
+  /** v12.60.0 공격 방향 집중 (옛 세이브는 없음 = 'auto') */
+  route?: LiveAttackRoute;
+  /** v12.60.0 경기 템포 조절 (옛 세이브는 없음 = 'auto') */
+  pace?: LivePaceMode;
 }
 
 export interface LiveTouchlineSegment {
   fromMinute: number;
   tempo: LiveTempoMode;
+  /** v12.60.0 이 구간의 템포 조절(체력 소모 적분용, 없으면 'auto') */
+  pace?: LivePaceMode;
   markerPlayerId: string | null;
   /** Team tactic active starting at `fromMinute` so past stamina drain never retroactively shifts */
   tactic?: TacticId;

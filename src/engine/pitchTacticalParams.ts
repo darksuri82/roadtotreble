@@ -15,6 +15,11 @@ import type {
 import { computePlayerStaminaPct, getPlayerStaminaStat } from './staminaEngine';
 import { evaluatePlayerRoleMatchups } from './playerRoleTacticsEngine';
 import {
+  resolveTeamStyleDoctrineDelta,
+  resolveTeamStyleShift,
+  resolveTeamStyleStaminaMult,
+} from './teamStyleEngine';
+import {
   evaluateUnifiedTacticalMatchup,
   FORMATION_PROFILES,
 } from './unifiedTacticsEngine';
@@ -72,6 +77,9 @@ export function getStaminaKinematicFactor(staminaPct: number): number {
  * keeper 8.8 + 2.1 (8.3 + 2.0); every push (acceleration) x 1.12. The faster tempo is the 2D picture
  * only - the result engine never reads these.
  */
+/** v12.60 live flank route target lane (attacker's lateral, 0 = his left touchline) */
+export const LIVE_ROUTE_FLANK_LATERAL = 0.16;
+
 export const FIELD_TOP_SPRINT_BASE_MS = 10.3;
 export const FIELD_TOP_SPRINT_PAC_MS = 4.15;
 export const GK_TOP_SPRINT_BASE_MS = 8.8;
@@ -652,6 +660,58 @@ export function buildTeamTacticalDoctrine(params: {
   lineDiscipline += (chemNorm - 0.5) * 0.14;
   composure += (chemNorm - 0.5) * 0.14;
 
+  // v12.60 Layer 6: team colour (detail tactics). Only the distance from the tactic preset moves the
+  // doctrine, so an untouched / legacy side plays exactly as before.
+  const styleShift = my.teamStyle ? resolveTeamStyleShift(my.tactic, my.teamStyle) : null;
+  if (styleShift) {
+    const sd = resolveTeamStyleDoctrineDelta(styleShift);
+    passLengthBias += sd.passLengthBias;
+    buildUpPatience += sd.buildUpPatience;
+    thirdManFreq += sd.thirdManFreq;
+    gkBuildupSupport += sd.gkBuildupSupport;
+    attackWidthScale += sd.attackWidthScale;
+    flankBias += sd.flankBias;
+    centralBias += sd.centralBias;
+    defensiveCompactness += sd.defensiveCompactness;
+    tempo += sd.tempo;
+    counterSprintUrgency += sd.counterSprintUrgency;
+    defensiveLineOffset += sd.defensiveLineOffset;
+    pressTriggerRadius += sd.pressTriggerRadius;
+    positionSwitching += sd.positionSwitching;
+    lineDiscipline += sd.lineDiscipline;
+    starFocus += sd.starFocus;
+  }
+
+  // v12.60 live touchline: attack route (left / centre / right) and pace (calm / quick)
+  const route = my.touchlineDirectives?.route ?? 'auto';
+  const pace = my.touchlineDirectives?.pace ?? 'auto';
+  let routeLateral: number | null = null;
+  let routeFocus = 0;
+  if (route === 'left' || route === 'right') {
+    routeLateral = route === 'left' ? LIVE_ROUTE_FLANK_LATERAL : 1 - LIVE_ROUTE_FLANK_LATERAL;
+    routeFocus = 1;
+    flankBias += 0.12;
+    centralBias -= 0.06;
+  } else if (route === 'center') {
+    routeLateral = 0.5;
+    routeFocus = 0.8;
+    attackWidthScale -= 0.05;
+    centralBias += 0.12;
+    flankBias -= 0.1;
+  }
+  if (pace === 'calm') {
+    tempo -= 0.16;
+    buildUpPatience += 0.22;
+    counterSprintUrgency -= 0.18;
+    passLengthBias -= 0.14;
+    thirdManFreq += 0.04;
+  } else if (pace === 'quick') {
+    tempo += 0.16;
+    buildUpPatience -= 0.2;
+    counterSprintUrgency += 0.16;
+    passLengthBias += 0.1;
+  }
+
   // v10.3.0 Live Manager Touchline Directives (Tempo 3-step switch + 1v1 Man-Marking)
   const tempoMode = my.touchlineDirectives?.tempo ?? 'balanced';
   const manMark = my.touchlineDirectives?.manMark ?? null;
@@ -714,6 +774,9 @@ export function buildTeamTacticalDoctrine(params: {
     tempoMode,
     manMark,
     setPieceTakers: my.playerTactics?.setPieceTakers ?? null,
+    styleShift,
+    routeLateral,
+    routeFocus,
   };
 
   if (!applyUrgency) {
@@ -737,6 +800,7 @@ export function buildTeamAgentProfiles(
   oppTeam?: PitchSimTeamInput,
 ): PlayerAgentProfile[] {
   const formCfg = FORMATIONS[team.formation] ?? FORMATIONS['4-3-3'];
+  const teamStyleShift = team.teamStyle ? resolveTeamStyleShift(team.tactic, team.teamStyle) : null;
   const chem =
     team.chemistry ??
     calculateChemistry(
@@ -1149,6 +1213,19 @@ export function buildTeamAgentProfiles(
       }
     }
 
+    // v12.60 team colour: freedom loosens the shape (more carries, fewer held posts), and the
+    // tempo / block / width a side plays at is paid for in legs (continuous, 1.0 at the preset)
+    let styleStaminaMult = 1;
+    if (teamStyleShift && sub !== 'GK') {
+      const f = teamStyleShift.freedom;
+      if (f !== 0) {
+        dribbleBias = clamp(dribbleBias * (1 + 0.1 * f), 0.04, 1.0);
+        holdPositionBias = clamp(holdPositionBias * (1 - 0.08 * f), 0.05, 1.0);
+        runBehindBias = clamp(runBehindBias * (1 + 0.05 * f), 0.05, 1.0);
+      }
+      styleStaminaMult = resolveTeamStyleStaminaMult(teamStyleShift, sub);
+    }
+
     const profileOut: PlayerAgentProfile = {
       slotIndex,
       playerId: p?.id ?? `slot-${slotIndex}`,
@@ -1188,7 +1265,7 @@ export function buildTeamAgentProfiles(
       returnPassBias: clamp(returnPassBias, 0, 1.0),
       crossBias: clamp(crossBias, 0, 1.0),
       roleMatchupEdge,
-      roleStaminaMult,
+      roleStaminaMult: styleStaminaMult === 1 ? roleStaminaMult : roleStaminaMult * styleStaminaMult,
       // v12.33: body height tier (curated appearance data) for aerial duels / headers
       heightTier: p ? resolvePlayerAppearance(p).height : 'M',
     };
