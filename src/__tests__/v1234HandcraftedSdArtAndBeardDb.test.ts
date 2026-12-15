@@ -872,9 +872,11 @@ describe('v12.34.0 guardrails & release notes', () => {
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.59.0', 'v12.58.0', 'v12.57.0', 'v12.56.0', 'v12.55.0']) {
+    for (const v of ['v12.60.0', 'v12.59.0', 'v12.58.0', 'v12.57.0', 'v12.56.0']) {
       expect(whatsNewSrc).toContain(v);
     }
+    // v12.60.0: the v12.55.0 tab rolled off (it lives on in the full patch notes)
+    expect(whatsNewSrc).not.toContain('v12.55.0');
     // v12.57.0: the v12.52.0 tab rolled off (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('v12.52.0');
     // v12.56.0: the v12.51.0 tab rolled off (it lives on in the full patch notes)
