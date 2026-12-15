@@ -122,7 +122,10 @@ function makeLiveHalf(m: number, tactic: TacticId): PitchSimState {
 
 type ProfileInput = Parameters<typeof resolveBallMasteryProfile>[0];
 
-function archetype(over: Partial<ProfileInput> & { attrs: Partial<ProfileInput['attrs']> }): ProfileInput {
+type ArchetypeOver = Omit<Partial<ProfileInput>, 'attrs'> & { attrs?: Partial<ProfileInput['attrs']> };
+const ARCHETYPE_ATTRS: ProfileInput['attrs'] = { pac: 86, sho: 84, pas: 84, dri: 92, def: 38, phy: 66, aer: 52, cro: 80 };
+
+function archetype(over: ArchetypeOver): ProfileInput {
   return {
     position: 'FW',
     subPosition: 'RW',
@@ -133,7 +136,7 @@ function archetype(over: Partial<ProfileInput> & { attrs: Partial<ProfileInput['
     footballIq: 86,
     composure: 86,
     ...over,
-    attrs: { pac: 86, sho: 84, pas: 84, dri: 92, def: 38, phy: 66, aer: 52, cro: 80, ...over.attrs },
+    attrs: { ...ARCHETYPE_ATTRS, ...over.attrs },
   } as ProfileInput;
 }
 
@@ -408,7 +411,7 @@ describe('v12.59.0 ball mastery in play', () => {
         rng: sim.rngState,
         stats: JSON.stringify(sim.stats),
         men: [...sim.homeAgents, ...sim.awayAgents].map((a) => `${a.x.toFixed(6)},${a.y.toFixed(6)},${a.spriteAction}`).join('|'),
-        ball: `${sim.ball.x.toFixed(6)},${sim.ball.y.toFixed(6)},${sim.ball.passLaunchSeq ?? ''}`,
+        ball: `${sim.ball.x.toFixed(6)},${sim.ball.y.toFixed(6)},${sim.passLaunchSeq ?? ''}`,
       };
     };
     expect(run()).toEqual(run());

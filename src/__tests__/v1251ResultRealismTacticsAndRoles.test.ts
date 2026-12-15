@@ -608,9 +608,11 @@ describe('v12.51 2D: tactics and roles', () => {
 
   it('11) in play: possession passes on a par with balanced, wing play out-crosses it, the line is higher on the ball, the anchor wins it', () => {
     // v12.56 twelve halves a side (six read either way: a half now runs on into its added time)
-    const poss = measure2d('possession', 6);
-    const wing = measure2d('wingplay', 6);
-    const bal = measure2d('balanced', 6);
+    // v12.59 twenty-four halves a side: twelve read possession 17.0 vs balanced 19.8 passes on the same
+    // rates that twenty-four read level (v12.58 17.6 vs 17.9, v12.59 18.1 vs 18.3)
+    const poss = measure2d('possession', 12);
+    const wing = measure2d('wingplay', 12);
+    const bal = measure2d('balanced', 12);
     // 24 halves a side, possession vs balanced passes: v12.55 16.8 vs 16.5, v12.56 16.5 vs 17.5 -
     // level within the noise of the probe, so it is held to balanced's rate, not above it
     expect(poss.passes).toBeGreaterThan(bal.passes * 0.9);
@@ -622,7 +624,7 @@ describe('v12.51 2D: tactics and roles', () => {
     for (const s of [poss, wing, bal]) expect(s.lineOwnZ2).toBeGreaterThan(31);
     const anchorActs = [poss, wing, bal].reduce((a, s) => a + s.anchorWins + s.anchorTackles, 0) / 3;
     expect(anchorActs).toBeGreaterThan(1);
-  }, 300000);
+  }, 600000);
 });
 
 describe('v12.51 release', () => {
