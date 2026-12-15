@@ -130,6 +130,11 @@ export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdF
       return localFrame >= 4 && localFrame <= 6 ? 'shout' : 'determined';
     case 'celebrate_knee_slide':
       return localFrame >= 3 && localFrame <= 6 ? 'shout' : 'joy';
+    // v12.58 the dive is a shout until the ball is in, then the satisfied grip; the block a shout on impact
+    case 'gk_dive_catch':
+      return localFrame >= 2 && localFrame <= 5 ? 'shout' : localFrame >= 8 ? 'confident' : 'determined';
+    case 'block_lunge':
+      return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
     case 'shot_diving_header':
       return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
     case 'pass_rabona':
@@ -4700,6 +4705,19 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [7, K({ y: 28, p: 6, bob: -0.8, fm: 'confident', R: [12, 32, 8], L: [-8, 30, 8], aR: [16, 40, 30], aL: [12, 40, 32] })],
   ], false);
 
+  // v12.58 diving catch (10f): set -> take-off -> full stretch with both gloves on the ball -> the
+  // gloves clasp it -> pulled into the chest in the air -> lands on his side with it -> curls over it
+  const gkDiveCatch = sdFramesFromKeys(10, [
+    [0, K({ y: 32, hy: 50, ht: 6, p: 20, bob: -1.4, R: [30, 64, 20], L: [10, 52, 20], aR: [62, 44, 36], aL: [58, 48, 36] })],
+    [2, K({ y: 26, hy: 48, ht: 2, p: 42, ha: 16, air: 3, af: 2, tw: -6, fm: 'shout', R: [26, 72], L: [-30, 14], aR: [100, 10, -16], aL: [94, 12, -16] })],
+    [3, K({ y: 20, hy: 44, ht: 6, p: 80, ha: 30, air: 10, af: 4, fm: 'shout', hl: [-1, 0], R: [-72, 6], L: [-84, 12], aR: [96, 0, -26], aL: [90, 0, -26] })],
+    [4, K({ y: 20, hy: 44, ht: 6, p: 88, ha: 32, air: 9, af: 4, fm: 'shout', hl: [-1, 0], R: [-80, 4], L: [-88, 8], aR: [90, 22, -30], aL: [86, 24, -30] })],
+    [5, K({ y: 20, hy: 44, ht: 6, p: 86, ha: 36, air: 5, af: 4, fm: 'shout', hl: [-1, -1], R: [-72, 24], L: [-82, 40], aR: [62, 72, -28], aL: [60, 74, -28] })],
+    [6, K({ y: 20, hy: 46, ht: 4, p: 88, ha: 40, af: 4, R: [-70, 44], L: [-80, 60], aR: [34, 98, -26], aL: [32, 100, -26] })],
+    [8, K({ y: 24, hy: 50, ht: 6, p: 80, ha: 44, af: 3, R: [-44, 94], L: [-58, 104], aR: [14, 104, -26], aL: [12, 106, -26] })],
+    [9, K({ y: 26, hy: 54, ht: 4, p: 74, ha: 42, af: 3, fm: 'confident', R: [-38, 100], L: [-54, 108], aR: [6, 104, -26], aL: [4, 106, -26] })],
+  ], false);
+
   // --- traps ----------------------------------------------------------------
   // directional inside touch: the inside of the boot takes it across the body onto the new line
   const trapDirectionalInside = sdFramesFromKeys(8, [
@@ -5144,6 +5162,16 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [4, K({ y: 96, hy: 100, p: 4, air: 3, R: [24, 40, 18], L: [14, 34, 18], aR: [30, 60, 56], aL: [30, 60, 56] })],
     [5, K({ y: 90, hy: 90, p: 10, bob: -1.4, R: [28, 56, 16], L: [24, 54, 16], aR: [16, 80, 38], aL: [16, 80, 38] })],
   ], false);
+  // v12.58 block lunge: braced in the line, one push and the near leg flies out across the shot, body
+  // side-on and both arms locked behind his back (no handball), held on contact, down onto the hip, up
+  const blockLunge = sdFramesFromKeys(8, [
+    [0, K({ y: 32, ht: 6, p: 10, bob: -1.0, R: [24, 46, 12], L: [10, 40, 12], aR: [-34, 40, 12], aL: [-36, 40, 12] })],
+    [2, K({ y: 30, ht: 10, p: -4, bob: -1.4, tw: 8, fm: 'shout', R: [58, 30, 10, 20], L: [-24, 50, 10], aR: [-64, 36, 10], aL: [-66, 36, 10], hl: [1, 0] })],
+    [3, K({ y: 28, hy: 20, ht: 14, p: -12, bob: -2.4, tw: 12, fm: 'shout', R: [80, 6, 10, 30], L: [-34, 74, 10], aR: [-74, 28, 10], aL: [-76, 28, 10], hl: [1, 0] })],
+    [4, K({ y: 28, hy: 18, ht: 16, p: -16, bob: -3.0, tw: 12, fm: 'shout', R: [84, 8, 12, 34], L: [-36, 84, 10], aR: [-76, 26, 10], aL: [-78, 26, 10] })],
+    [6, K({ y: 28, ht: 10, p: -22, bob: -4.4, tw: 6, R: [62, 24, 14], L: [12, 100, 10], aR: [-40, 50, 26], aL: [-20, 54, 30] })],
+    [7, K({ y: 30, ht: 6, p: -4, bob: -2.4, R: [34, 70, 12], L: [10, 90, 12], aR: [20, 50, 30], aL: [14, 52, 30] })],
+  ], false);
   // signal: the taker throws both arms up (the routine's call), holds, lowers one into the run-up
   const setPieceSignalDouble = sdFramesFromKeys(6, [
     [0, K({ y: 60, hy: 80, p: 2, R: [6, 20, 12], L: [-6, 20, 12], aR: [20, 30, 24], aL: [20, 30, 24] })],
@@ -5426,6 +5454,9 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     shot_bicycle_kick: shotBicycleKick,
     celebrate_knee_slide: celebrateKneeSlide,
     shot_diving_header: shotDivingHeader,
+    // v12.58 effort bodies
+    gk_dive_catch: gkDiveCatch,
+    block_lunge: blockLunge,
     // v12.47 fouls / keeper distribution / set pieces
     foul_trip_fall: foulTripFall,
     foul_stumble_hold: foulStumbleHold,

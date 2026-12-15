@@ -1201,18 +1201,18 @@ describe('v12.35.0 broadcast rhythm', () => {
   });
 
   it('20. the release is v12.50.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.57.0');
-    expect(PATCH_NOTES[4].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[6].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[7].version).toBe('v12.51.0');
     expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[8].version).toBe('v12.50.0');
     expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    const text = JSON.stringify(PATCH_NOTES[8]);
+    expect(PATCH_NOTES[9].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
+    const text = JSON.stringify(PATCH_NOTES[9]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.57.0', 'v12.56.0', 'v12.55.0', 'v12.54.0', 'v12.53.0']) {
+    for (const v of ['v12.58.0', 'v12.57.0', 'v12.56.0', 'v12.55.0', 'v12.54.0']) {
       expect(whatsNewSrc).toContain(v);
     }
     // v12.57.0: the v12.52.0 tab rolled off (it lives on in the full patch notes)

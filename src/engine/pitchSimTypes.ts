@@ -340,6 +340,10 @@ export const PITCH_SPRITE_ACTIONS = [
   // the scorer's knee slide (a render variant of the celebration - the match state still says celebrate)
   'shot_bicycle_kick',
   'celebrate_knee_slide',
+  // v12.58 effort bodies: the keeper's full-stretch dive that ends with the ball clutched to his chest,
+  // and the defender's body-on-the-line block (side-on lunge, arms tucked behind the back)
+  'gk_dive_catch',
+  'block_lunge',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -833,6 +837,19 @@ export type PitchFoulStyle =
   | 'obstruction'
   | 'handball';
 
+/** v12.58 a committed live foul waiting for its contact (see `pendingLiveFoul`). */
+export interface PitchPendingLiveFoul {
+  foulerIsHome: boolean;
+  foulerIdx: number;
+  victimIdx: number;
+  style: PitchFoulStyle;
+  source: 'tactical' | 'take_on';
+  timer: number;
+  fromBehind: number;
+  defenderBeaten: boolean;
+  victimPaceMs: number;
+}
+
 /** v12.47 near-post flick-on of a corner / long throw. */
 export interface PitchSetPieceFlick {
   teamIsHome: boolean;
@@ -861,11 +878,21 @@ export interface PitchKeeperDistribution {
   /** v12.54 a standing hold with time left: he bounces it once his first look is done */
   bounceWanted?: boolean;
   bounced?: boolean;
+  /** v12.58 how many times he bounces it (1-2) before he walks it out */
+  bounceCount?: number;
   /** v12.54 his back line is still deep: he waves them up once */
   waveWanted?: boolean;
   waved?: boolean;
   /** v12.54 the get-up after a ground catch was counted */
   gotUp?: boolean;
+  /** v12.58 the man his release is shaping up to go to (re-read on each scan), and where he is looking */
+  aimIdx?: number | null;
+  scanTimer?: number;
+  scans?: number;
+  /** v12.58 extra looking time he has taken because nothing was on yet (s). */
+  extraLookSec?: number;
+  lookX?: number;
+  lookY?: number;
 }
 
 /** v12.50 the referee (cosmetic: never touches the ball, never blocks a lane). */
@@ -1010,6 +1037,8 @@ export interface PlayerAgentState {
   foulDownTimer?: number;
   /** v12.56 the fouled man getting back up (plays the get-up body, then rejoins play). */
   foulGetUpTimer?: number;
+  /** v12.58 a committed slide (the keep-in): his body glides on its own momentum, no steering, this long (s). */
+  slideCommitTimer?: number;
   /** v12.56 a team-mate of a man taken down walks over to him while the free kick is set (s left). */
   foulHelpTimer?: number;
   /** v12.56 ... the slot of the man he goes to. */
@@ -1245,8 +1274,17 @@ export interface BallState {
    * the pass snapshot: the first touch after a pass decides whether an offside player got involved.
    */
   touchSeq?: number;
+  /**
+   * v12.58 Law 11: how the last touch was made. A deliberate play by an opponent resets offside; a
+   * deflection off him (a block, a leg in the way, a stretched foot that only gets a piece of it) or a
+   * deliberate save does not, so a man offside at the pass is still penalised when he plays it next.
+   */
+  lastTouchKind?: BallTouchKind;
   trail: BallTrailPoint[];
 }
+
+/** v12.58 how a touch was made (Law 11.2: deliberate play vs deflection / deliberate save). */
+export type BallTouchKind = 'play' | 'deflection' | 'save';
 
 /**
  * v12.42 FIFA Law 11: the offside picture frozen at the moment a team-mate plays the ball. The line is
@@ -1274,8 +1312,15 @@ export interface PitchOffsideSnapshot {
   attackerX: number[];
   attackerY: number[];
   simTime: number;
-  /** Struck inside a Director route: telemetry / VAR picture only, never whistled by the open-play watch. */
+  /**
+   * Struck inside a scripted Director route: telemetry / VAR picture only, never whistled by the open-play
+   * watch. v12.58 a live attack (`director.live`) is open play and is judged like it.
+   */
   director: boolean;
+  /** v12.58 what set the line: the second-last defender, the ball (nearer the goal line) or halfway. */
+  lineSource?: 'defender' | 'ball' | 'halfway';
+  /** v12.58 the picture was taken at a shot (a save / woodwork rebound to an offside man is an offence). */
+  shot?: boolean;
 }
 
 /** v12.42 VAR offside review: play is held while the frozen picture of the pass is checked. */
@@ -1482,6 +1527,19 @@ export interface PitchRestartState {
   offerIdxs: number[];
   /** Quick restart (no callout) while the showcase cooldown is still running */
   quick: boolean;
+  /**
+   * v12.58 a full set piece inside the showcase cooldown: no wipe / prep pill / callout, but the box is
+   * set exactly like a showcased one (the cooldown no longer makes a corner quick).
+   */
+  muted?: boolean;
+  /** v12.58 formation gate: seconds the run-up has been held for the box / wall to be set. */
+  formationWaitSec?: number;
+  /** v12.58 formation gate: share (0..1) of the key men on their marks the last time it was read. */
+  formationShare?: number;
+  /** v12.58 the taker has waved his men on once while waiting for the box. */
+  formationSignalled?: boolean;
+  /** v12.58 the gate has been passed (the late runs / run-up go on, never held again). */
+  formationPassed?: boolean;
   /** v12.33 free kick: defending players forming the wall 9.15m (0.09) from the ball */
   wallIdxs?: number[];
   /** v12.33 free kick: ball played into the box (attacking third) or a quick build-up pass */
@@ -1494,6 +1552,15 @@ export interface PitchRestartState {
   goalKickMarkerIdx?: number;
   /** v12.47 the target man a short / clipped goal kick falls back to when every short lane is cut */
   goalKickLongIdx?: number;
+  /** v12.58 goal kick: the side of the goal area the ball is placed on for the planned ball (-1 / +1 in y). */
+  goalKickSide?: -1 | 1;
+  /** v12.58 goal kick: the man the planned ball is aimed at while the keeper backs off (his run-up line). */
+  goalKickAimIdx?: number;
+  /**
+   * v12.58 goal kick run-up, once the ball is decided: he runs onto it from his mark and the kick strip
+   * starts so its strike frame lands on the contact (the ball leaves on the strike, never before it).
+   */
+  goalKickRunUp?: { timer: number; dur: number; targetIdx: number; posed: boolean; poseAt?: number };
   /** v12.39 corner: whipped into the four box zones (75-80%) or played short */
   cornerDelivery?: 'cross' | 'short';
   /** v12.39 corner: 1 in-swinger (bends toward goal), -1 out-swinger (bends away) */
@@ -1882,6 +1949,15 @@ export interface PitchSimState {
   lastOpenPlayShotResult: PitchOpenPlayShotResult | null;
   /** v12.48 the player a due booking belongs to: he is the eager presser until the foul happens */
   cardFoulHunter?: { isHome: boolean; idx: number } | null;
+  /**
+   * v12.58 a live foul the defender has committed to but whose contact has not happened yet: he lunges
+   * in, and the whistle goes on real contact only (never on a man a few metres away). Missed: no foul.
+   */
+  pendingLiveFoul?: PitchPendingLiveFoul | null;
+  /** v12.58 the ball touch (touchSeq) whose run toward a line was last looked at for a keep-in slide */
+  keepInTriedSeq?: number;
+  /** v12.58 a keep-in slide on its way to a ball running out (the slide reaches it, or it is too late). */
+  pendingKeepIn?: { isHome: boolean; idx: number; timer: number } | null;
   /** v12.35 a card foul cut in progress (fouler closes in on the carrier, then the whistle) */
   cardFoul: {
     key: string;
@@ -1910,6 +1986,11 @@ export interface PitchSimState {
   passLedgerPending?: PassLedgerPending | null;
   /** v12.56 the last take-on's outcome, consumed by the engine on the same tick. */
   takeOnResult?: PitchTakeOnResult | null;
+  /**
+   * v12.58 the moment a take-on beats its man (he bites on the fake, still on him): the only moment the
+   * beaten man can drag the dribbler down. Consumed by the engine on the same tick.
+   */
+  takeOnBeatMoment?: { isHome: boolean; actorIdx: number; defenderIdx: number } | null;
   /** v12.56 added time of the half (announced, played, the wait for the final whistle). */
   addedTime?: PitchAddedTimeState;
   /** v12.42 offside picture of the last pass in play (cleared on the next touch / dead ball). */
@@ -2100,6 +2181,12 @@ export interface PitchSimState {
     stoppageBookings?: number;
     bookingWarnings?: number;
     tacticalFouls?: number;
+    /** v12.58 live fouls whistled on contact / lunges started / lunges that never reached him (no foul) */
+    liveFoulContactWhistles?: number;
+    liveFoulLunges?: number;
+    liveFoulLungesMissed?: number;
+    /** v12.58 duel fouls not whistled because the bodies were not touching at the decision */
+    duelFoulsNoContact?: number;
     takeOnFouls?: number;
     /** v12.56 take-on runs: runs of 2+, beats inside them, the longest, live take-ons won / lost */
     dribbleChains?: number;
@@ -2145,6 +2232,24 @@ export interface PitchSimState {
     timedRuns?: number;
     /** v12.42.1 offside calls for challenging the defender who reached the ball first. */
     offsideChallengeCalls?: number;
+    /** v12.58 Law 11.2 pictures frozen at a shot (a rebound to a man offside when it was struck). */
+    offsideShotSnapshots?: number;
+    /** v12.58 Law 11.2 deflections / saves off an opponent that kept the picture standing. */
+    offsideDeflectionKeeps?: number;
+    /** v12.58 offside calls that stopped a live attack. */
+    offsideLiveCalls?: number;
+    /** v12.58 set-piece formation gate: gates passed, the share set when passed (sum), waits, wait s, timeouts */
+    setPieceFormationGates?: number;
+    setPieceFormationShareSum?: number;
+    setPieceFormationWaits?: number;
+    setPieceFormationWaitSec?: number;
+    setPieceFormationTimeouts?: number;
+    /** v12.58 goal kicks struck off a real run-up (the strip's strike frame on the contact). */
+    goalKickRunUps?: number;
+    /** v12.58 how the keeper got the ball out of his hands: overarm / side_volley / roll / drop_pass / punt. */
+    gkDistStyles?: Record<string, number>;
+    /** v12.58 scans (re-reads of the release) while he held it. */
+    gkHoldScans?: number;
     /** v12.42 Director assists: scorer onside / offside (var_offside) when the pass was struck */
     directorAssistOnside?: number;
     directorAssistOffside?: number;
@@ -2188,6 +2293,18 @@ export interface PitchSimState {
     gkGetups?: number;
     /** v12.45 balls kept in at the line with a sliding stretch. */
     slidingSaves?: number;
+    /** v12.58 balls running out chased down and slid back in from beyond a normal touch / tried */
+    keepInSlides?: number;
+  /** v12.58 keep-in slides launched (hooked back in or not) and the ones that got there too late. */
+  keepInSlideAttempts?: number;
+  keepInSlideMisses?: number;
+  /** v12.58 ticks a man out of possession ran back harder than his shape pace (the recovery run). */
+  recoveryRunTicks?: number;
+  /** v12.58 open-play crosses aimed mostly (pull >= 0.5) at the far post on the blind side. */
+  farPostCrosses?: number;
+    keepInSlidesDeclined?: number;
+    /** v12.58 shots caught at full stretch in a dive */
+    gkDiveCatches?: number;
     /** v12.45 ticks of the loose-ball race and of Director-time goal-side containment. */
     looseChaseTicks?: number;
     /** v12.53 ticks a defender in a highlight spent closing down a loose ball their man would have first. */

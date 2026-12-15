@@ -301,7 +301,7 @@ describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
 
   it('6. throw_in is a 6-frame grounded strip and the sheet holds 186 frames', () => {
     // v12.38.0: 146 -> 186 frames (+5 dedicated 8f skill bodies)
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(876); // v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(894); // v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     const frames = PITCH_SPRITE_FRAMES.filter((f) => f.action === 'throw_in');
     expect(frames.length).toBe(6);
     const appearance = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
@@ -526,7 +526,9 @@ describe('v12.32.0 contact realism and restarts', () => {
     expect(gk.restart?.kind).toBe('goal_kick');
     expect(gk.restart?.teamIsHome).toBe(false);
     expect(gk.restart?.takerIdx).toBe(0);
-    expect(gk.restart?.spotX).toBeCloseTo(0.945, 5);
+    // v12.58.0: the ball goes down inside the goal area (5.25m out), on the side of the intended ball
+    expect(gk.restart?.spotX).toBeCloseTo(0.95, 5);
+    expect(Math.abs((gk.restart?.spotY ?? 0.5) - 0.5)).toBeGreaterThanOrEqual(0.045 - 1e-9);
     let ticks = 0;
     while (gk.restart && ticks < 600) {
       stepPitchSim(gk, FIXED_DT);

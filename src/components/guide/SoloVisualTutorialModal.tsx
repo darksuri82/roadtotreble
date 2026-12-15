@@ -439,6 +439,56 @@ function Step4Visual() {
         </div>
       </div>
 
+      {/* v12.58.0: 몸을 던지는 선수들 · 닿아야 부는 반칙 · 골킥 준비 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">🧤 몸을 던지는 선수들</span>
+          <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+            v12.58
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-0 top-2 h-1.5 w-8 -rotate-12 rounded-full bg-amber-300/80" />
+              <span className="absolute right-0 top-0.5 h-2.5 w-2.5 rounded-full border border-slate-900 bg-white" />
+            </div>
+            <span className="text-amber-200">다이빙 캐치</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-1 top-1 h-3 w-1.5 rounded-full bg-sky-300/80" />
+              <span className="absolute left-2.5 top-2.5 h-1 w-6 rounded-full bg-sky-300/80" />
+              <span className="absolute right-0 top-1.5 h-2 w-2 rounded-full border border-slate-900 bg-white" />
+            </div>
+            <span className="text-sky-200">발 뻗어 블록</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute inset-y-0 right-2 w-px bg-slate-200" />
+              <span className="absolute left-0 top-3 h-1 w-7 rounded-full bg-emerald-300/80" />
+              <span className="absolute right-3 top-1.5 h-2 w-2 rounded-full border border-slate-900 bg-white" />
+            </div>
+            <span className="text-emerald-200">라인 앞 슬라이딩</span>
+          </div>
+        </div>
+        <div className="flex items-center justify-between gap-2 rounded bg-canvas px-2 py-1.5 text-[10px] font-bold">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="relative inline-flex h-4 w-4 items-center justify-center rounded-full border border-rose-400/70" aria-hidden="true">
+              <span className="h-1.5 w-1.5 rounded-full bg-rose-300" />
+            </span>
+            <span className="text-rose-200">닿아야 휘슬</span>
+          </span>
+          <span className="text-slate-400 whitespace-nowrap">멀리서 부는 반칙 없음</span>
+        </div>
+        <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold">
+          <span className="rounded border border-emerald-400/40 bg-emerald-950/80 px-1 text-emerald-200">전력 복귀</span>
+          <span className="rounded border border-sky-400/40 bg-sky-950/80 px-1 text-sky-200">파포스트 크로스</span>
+          <span className="rounded border border-amber-400/40 bg-amber-950/80 px-1 text-amber-200">골킥 도움닫기</span>
+          <span className="rounded border border-violet-400/40 bg-violet-950/80 px-1 text-violet-200">대형 갖추고 코너킥</span>
+        </div>
+      </div>
+
       {/* v12.57.0: 경기 사운드 토글 · 구장마다 다른 잔디 무늬 · 입체 골대 미니 도식 */}
       <div className="rounded-md bg-panel p-2.5 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">

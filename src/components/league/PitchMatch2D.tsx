@@ -177,6 +177,8 @@ const AGENT_GHOST_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteA
   'slide_tackle',
   'pass_sliding_save',
   'gk_dive',
+  'gk_dive_catch',
+  'block_lunge',
   'gk_low_collapse_save',
   'gk_sprint_rush',
   'stop_and_go_burst',
@@ -1029,6 +1031,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let prevBallFxCue: PitchFxCueId = 'none';
     // v12.33 edge trackers: shot strike bursts, 50:50 spark ticks, through-ball landing rings
     let prevShotStrikeSeq = 0;
+    /** v12.58 playback speed the effects were last stepped at (entering 4x clears the 1x / 2x leftovers once). */
+    let lastFxSpeed: 1 | 2 | 4 = 1;
     let prevDuelSparkTicks = 0;
     let prevPassArcRef: PitchSimState['passArc'] = null;
     let ballFxTrailTimer = 0;
@@ -1690,9 +1694,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       events: readonly PitchFeedEvent[],
       curSpeed: 1 | 2 | 4,
     ) => {
-      if (curSpeed === 4) return;
       const scripted =
         sim.director?.stage === 'reveal' || sim.director?.stage === 'shot_flight';
+      if (curSpeed === 4) {
+        // v12.58 4x is light: the goal flash and the save burst only (no shake, no screen flash)
+        if (scripted) return;
+        for (const e of events) {
+          if (e.kind === 'goal') fxPool.spawn({ kind: 'impact_flash', x: e.x, y: e.y, z: Math.max(0.08, sim.ball.z), speedMult: 4 });
+          else if (e.kind === 'save') fxPool.spawn({ kind: 'save_starburst', x: e.x, y: e.y, z: sim.ball.z, speedMult: 4 });
+        }
+        return;
+      }
       for (const e of events) {
         if (e.kind === 'take_on') {
           if (e.actorIdx >= 0 && e.actorIdx < 11) {
@@ -1751,7 +1763,20 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       curSpeed: 1 | 2 | 4,
     ) => {
       if (curSpeed === 4) {
-        fxPool.clear();
+        // v12.58 4x is light, not bare: what was on screen from 1x / 2x goes once, then the strike arc
+        // (or the header shock) of each shot is the one effect drawn while play runs at 4x
+        if (lastFxSpeed !== 4) fxPool.clear();
+        lastFxSpeed = 4;
+        if (sim.shotStrikeSeq !== prevShotStrikeSeq) {
+          fxPool.spawn({
+            kind: sim.ball.shotStyle === 'power_header' ? 'header_shock' : 'kick_arc',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: sim.ball.shotStyle === 'power_header' ? sim.ball.z : 0,
+            angle: Math.atan2(sim.ball.vy, sim.ball.vx),
+            speedMult: 4,
+          });
+        }
         for (let s = 0; s < afterimageSlots.length; s += 1) {
           afterimageSlots[s].active = false;
         }
@@ -1766,6 +1791,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         syncEdgeTrackersToSim(sim);
         return;
       }
+      lastFxSpeed = curSpeed;
 
       for (let i = 0; i < 11; i += 1) {
         const hAgent = sim.homeAgents[i];
@@ -1925,7 +1951,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 ag.spriteAction === 'power_kick' ||
                 ag.spriteAction === 'shield_scan' ||
                 ag.spriteAction === 'jockey_defend' ||
-                (hasKeeperRole && ag.spriteAction === 'gk_dive'));
+                (hasKeeperRole && (ag.spriteAction === 'gk_dive' || ag.spriteAction === 'gk_dive_catch')));
             if (enteredRoleIntent || enteredRoleAction) {
               // v12.47 the opponent's focal point flares crimson, never the user's gold
               const fxUserSide = livePropsRef.current.userSide ?? null;
@@ -2597,6 +2623,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     // v12.42 VAR offside review: the frozen picture of the pass - the crimson line through the
     // second-last defender (or the ball), the sky-blue line through the offender, a ring at each
     // pair of feet. 4x shows only the ribbon.
+    // v12.58 the line, the rings and the judged coordinates share one screen x (no separate rounding);
+    // the ring marks whatever set the line (defender / ball / halfway), and the kicker's spot is shown.
     const drawVarReviewOverlay = (
       vctx: CanvasRenderingContext2D,
       viewW: number,
@@ -2627,29 +2655,40 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         vctx.strokeStyle = 'rgba(2, 6, 23, 0.85)';
         vctx.lineWidth = width + 2;
         vctx.beginPath();
-        vctx.moveTo(Math.round(top.x), top.y);
-        vctx.lineTo(Math.round(bot.x), bot.y);
+        vctx.moveTo(top.x, top.y);
+        vctx.lineTo(bot.x, bot.y);
         vctx.stroke();
         vctx.strokeStyle = color;
         vctx.lineWidth = width;
         vctx.beginPath();
-        vctx.moveTo(Math.round(top.x), top.y);
-        vctx.lineTo(Math.round(bot.x), bot.y);
+        vctx.moveTo(top.x, top.y);
+        vctx.lineTo(bot.x, bot.y);
         vctx.stroke();
       };
-      const ring = (x: number, y: number, color: string) => {
+      const ring = (x: number, y: number, color: string, scale = 1) => {
         const p = proj.pitchToScreen(x, y);
-        const r = Math.max(5, 7 * proj.pixelScale);
+        const r = Math.max(5, 7 * proj.pixelScale) * scale;
         vctx.globalAlpha = 0.95 * alpha;
         vctx.strokeStyle = color;
         vctx.lineWidth = 2;
         vctx.beginPath();
         vctx.ellipse(p.x, p.y, r, r * 0.45, 0, 0, Math.PI * 2);
         vctx.stroke();
+        // the judged point itself: a 2 px pip on the line
+        vctx.fillStyle = color;
+        vctx.fillRect(p.x - 1, p.y - 1, 2, 2);
       };
       drawLine(snap.lineX, '#dc2626', 2);
       if (review.timer >= 0.35) drawLine(offX, '#38bdf8', 2);
-      ring(snap.defenderLineX, snap.defenderY, '#dc2626');
+      const source = snap.lineSource ?? 'defender';
+      if (source === 'ball') ring(snap.ballX, snap.ballY, '#f8fafc', 0.6);
+      else if (source === 'defender') ring(snap.defenderLineX, snap.defenderY, '#dc2626');
+      // where the ball was played from (the kicker's feet)
+      const passerX = snap.attackerX[snap.passerIdx];
+      const passerY = snap.attackerY[snap.passerIdx];
+      if (source !== 'ball' && passerX !== undefined && passerY !== undefined) {
+        ring(passerX, passerY, 'rgba(248, 250, 252, 0.7)', 0.6);
+      }
       if (review.timer >= 0.35) ring(offX, offY, '#38bdf8');
       vctx.restore();
     };
@@ -2711,7 +2750,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       hideForRibbon: boolean,
     ): number => {
       const r = sim.restart;
-      if (sim.director || !r || r.quick || r.phase === 'release' || hideForRibbon) return 0;
+      if (sim.director || !r || r.quick || r.muted || r.phase === 'release' || hideForRibbon) return 0;
       const label = resolveSetPiecePrepLabel({
         kind: r.kind,
         teamName: r.teamIsHome ? hClub.shortName : aClub.shortName,
@@ -3180,9 +3219,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         // ====================================================================
         ctx.imageSmoothingEnabled = false;
 
-        if (curSpeed !== 4) {
-          fxPool.step(isLiveRunning ? frameDelta : 0);
-        }
+        // v12.58 4x steps / draws its light tier too (the pool only takes the strike / goal / save kinds there)
+        fxPool.step(isLiveRunning ? frameDelta : 0);
 
         const ballWorldTarget = pitchNormToWorldNorm(bx, by);
         let framingPitchX: number | null = null;
@@ -4754,7 +4792,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.fillRect(0, 0, width, height);
         }
 
-        if (curSpeed !== 4) {
+        {
           fxPool.draw(
             ctx,
             (nx, ny, nz, nz0) => {

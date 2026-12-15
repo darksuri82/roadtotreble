@@ -9,6 +9,8 @@ import {
   PITCH_LINE_OUT_Y_MIN,
   PENALTY_BOX_DEPTH,
   PENALTY_BOX_HALF_WIDTH,
+  PITCH_LENGTH_M,
+  PITCH_WIDTH_M,
 } from './pitchBallRoll';
 import type {
   BallState,
@@ -359,6 +361,219 @@ function lerp01(a: number, b: number, t: number): number {
 
 /** v12.37 picks the goal-kick mode and stages the players it involves. */
 function planGoalKick(state: PitchSimState, r: PitchRestartState): void {
+  planGoalKickMode(state, r);
+  placeGoalKickBall(state, r);
+}
+
+// ----------------------------------------------------------------------------
+// v12.58 goal kick: the ball set on the side of the goal area it is meant for, the keeper backs off to
+// his mark, then a real run-up onto it - the kick strip's strike frame lands on the contact
+// ----------------------------------------------------------------------------
+
+/** The ball goes down this deep (attack depth from his own line): inside the goal area (5.5 m). */
+export const GOAL_KICK_SPOT_DEPTH = 0.05;
+/** How far off centre it is set: nearer the middle for a ball through the centre, out to the corner of
+ * the goal area (its edge is 0.1347 off centre) for a ball meant for a flank. */
+export const GOAL_KICK_SPOT_MIN_OFF_Y = 0.045;
+export const GOAL_KICK_SPOT_MAX_OFF_Y = 0.112;
+/** His run-up mark: this far behind the ball (m) for a short pass / a clip / a long kick ... */
+export const GOAL_KICK_BACKSTEP_M = { short_buildup: 2.4, medium_wide_clip: 3.6, long_kick: 4.6 } as const;
+/** ... and this far to the side of the line (m), so he comes onto it at an angle. */
+export const GOAL_KICK_BACKSTEP_SIDE_M = { short_buildup: 1.1, medium_wide_clip: 1.7, long_kick: 2.1 } as const;
+/** The strike frame of the kick strips (frames / Hz): pass_kick f2 @16.6, power_kick f3 @17.8. */
+export const GOAL_KICK_PASS_STRIKE_LEAD_SEC = 2 / 16.6;
+export const GOAL_KICK_POWER_STRIKE_LEAD_SEC = 3 / 17.8;
+/** The run-up lasts at least / at most this long (s). */
+export const GOAL_KICK_RUN_UP_MIN_SEC = 0.3;
+export const GOAL_KICK_RUN_UP_MAX_SEC = 0.85;
+
+/** The man the planned goal kick is meant for and where he will be (the freer split centre-back ...). */
+function resolveGoalKickAim(state: PitchSimState, r: PitchRestartState): { idx: number; x: number; y: number } | null {
+  const agents = teamOf(state, r.teamIsHome);
+  if (r.goalKickMode === 'long_kick' || r.goalKickMode === 'medium_wide_clip') {
+    const idx = r.goalKickTargetIdx ?? -1;
+    const a = agents[idx];
+    if (!a) return null;
+    const spot = goalKickStageSpot(state, r, idx);
+    return { idx, x: spot.x, y: spot.y };
+  }
+  let best: { idx: number; x: number; y: number } | null = null;
+  let bestScore = Infinity;
+  for (const idx of r.offerIdxs.slice(0, 2)) {
+    const a = agents[idx];
+    if (!a || a.sentOff || idx === r.takerIdx) continue;
+    const spot = goalKickStageSpot(state, r, idx);
+    // the less pressed of the two (a breath toward the side the ball went out, to break a tie)
+    const score = pressureAt(state, r.teamIsHome, spot.x, spot.y) - (Math.sign(spot.y - 0.5) === Math.sign(r.spotY - 0.5) ? 0.002 : 0);
+    if (score < bestScore) {
+      bestScore = score;
+      best = { idx, x: spot.x, y: spot.y };
+    }
+  }
+  return best;
+}
+
+function placeGoalKickBall(state: PitchSimState, r: PitchRestartState): void {
+  const aim = resolveGoalKickAim(state, r);
+  const outSide: -1 | 1 = r.spotY < 0.5 ? -1 : 1;
+  const aimOff = aim ? aim.y - 0.5 : 0;
+  const side: -1 | 1 = Math.abs(aimOff) < 0.02 ? outSide : aimOff < 0 ? -1 : 1;
+  const strength = clamp(Math.abs(aimOff) / 0.3, 0, 1);
+  r.spotX = atkX(r.teamIsHome, GOAL_KICK_SPOT_DEPTH);
+  r.spotY = 0.5 + side * lerp01(GOAL_KICK_SPOT_MIN_OFF_Y, GOAL_KICK_SPOT_MAX_OFF_Y, strength);
+  r.goalKickSide = side;
+  r.goalKickAimIdx = aim?.idx;
+}
+
+/**
+ * Unit direction (metre-true) from the ball to where the goal kick is aimed: the man's planned spot while
+ * the keeper backs off (a still mark, never one that creeps with the man), the man himself on the run-up.
+ */
+function goalKickAimDir(
+  state: PitchSimState,
+  r: PitchRestartState,
+  aimIdx: number | undefined,
+  planned = false,
+): { ux: number; uy: number } {
+  const agents = teamOf(state, r.teamIsHome);
+  const a = aimIdx !== undefined ? agents[aimIdx] : undefined;
+  const at = a && planned ? goalKickStageSpot(state, r, aimIdx!) : a;
+  const tx = at ? at.x : atkX(r.teamIsHome, 0.5);
+  const ty = at ? at.y : 0.5;
+  const dxM = (tx - r.spotX) * PITCH_LENGTH_M;
+  const dyM = (ty - r.spotY) * PITCH_WIDTH_M;
+  const len = Math.max(1e-4, Math.hypot(dxM, dyM));
+  return { ux: dxM / len, uy: dyM / len };
+}
+
+/** His run-up mark: behind the ball on the line of the kick, a step to the goal-centre side. */
+export function resolveGoalKickRunUpMark(
+  r: Pick<PitchRestartState, 'spotX' | 'spotY' | 'goalKickMode' | 'teamIsHome'>,
+  ux: number,
+  uy: number,
+): { x: number; y: number } {
+  const mode = r.goalKickMode ?? 'short_buildup';
+  const back = GOAL_KICK_BACKSTEP_M[mode];
+  const sideM = GOAL_KICK_BACKSTEP_SIDE_M[mode];
+  // the side step goes toward his own goal line first (a ball played square is struck from behind it),
+  // then toward the middle of the goal (a ball played up the pitch is struck from the inside)
+  const dirX = r.teamIsHome ? 1 : -1;
+  let px = -uy;
+  let py = ux;
+  const sideScore = (qx: number, qy: number) => -qx * dirX * 2 + qy * Math.sign(0.5 - r.spotY);
+  if (sideScore(-px, -py) > sideScore(px, py)) {
+    px = -px;
+    py = -py;
+  }
+  const xM = -ux * back + px * sideM;
+  const yM = -uy * back + py * sideM;
+  // never behind his own goal line
+  const minX = r.teamIsHome ? 0.012 : 0.012;
+  const x = clamp(r.spotX + xM / PITCH_LENGTH_M, r.teamIsHome ? minX : 0.5, r.teamIsHome ? 0.5 : 1 - minX);
+  return { x, y: clamp(r.spotY + yM / PITCH_WIDTH_M, 0.3, 0.7) };
+}
+
+/** The ready beat of a goal kick: he backs off to his mark facing the ball, and waits there scanning. */
+function stepGoalKickSetup(
+  state: PitchSimState,
+  r: PitchRestartState,
+  taker: PlayerAgentState,
+  agents: PlayerAgentState[],
+  doctrine: TeamTacticalDoctrine,
+  dt: number,
+): void {
+  const { ux, uy } = goalKickAimDir(state, r, r.goalKickAimIdx, true);
+  const mark = resolveGoalKickRunUpMark(r, ux, uy);
+  const dist = Math.hypot(taker.x - mark.x, taker.y - mark.y);
+  // steering resolves his gait every tick (a still man is never left on a frozen stride frame)
+  applyAgentSteering({
+    agent: taker,
+    targetX: mark.x,
+    targetY: mark.y,
+    sprintDemand: 0.4,
+    teammates: agents,
+    jockeyBallPos: { x: r.spotX, y: r.spotY },
+    doctrine,
+    dt,
+    skipSeparation: true,
+  });
+  if (dist <= 0.005) {
+    // on his mark: stands up straight over it, eyes on the ball
+    taker.vx = 0;
+    taker.vy = 0;
+    if (taker.spriteActionLockTimer <= 0) taker.spriteAction = 'idle';
+    const face = Math.atan2(r.spotY - taker.y, r.spotX - taker.x);
+    taker.heading = face;
+    taker.facingAngle = face;
+    if (Math.abs(Math.cos(face)) > 0.309) taker.facingRight = Math.cos(face) > 0;
+  }
+}
+
+/** The decision is made: he runs onto the ball for the kick to `target`. */
+function beginGoalKickRunUp(state: PitchSimState, r: PitchRestartState, taker: PlayerAgentState, target: PlayerAgentState): void {
+  const { ux, uy } = goalKickAimDir(state, r, target.slotIndex);
+  const strikeX = r.spotX - (ux * 0.55) / PITCH_LENGTH_M;
+  const strikeY = r.spotY - (uy * 0.55) / PITCH_WIDTH_M;
+  const distM = Math.hypot((taker.x - strikeX) * PITCH_LENGTH_M, (taker.y - strikeY) * PITCH_WIDTH_M);
+  const vMs = Math.max(2.5, taker.profile.baseMaxSpeed * PITCH_LENGTH_M * 0.62);
+  const lead = r.goalKickMode === 'short_buildup' ? GOAL_KICK_PASS_STRIKE_LEAD_SEC : GOAL_KICK_POWER_STRIKE_LEAD_SEC;
+  const dur = clamp(distM / vMs, Math.max(GOAL_KICK_RUN_UP_MIN_SEC, lead + 0.05), GOAL_KICK_RUN_UP_MAX_SEC);
+  r.goalKickRunUp = { timer: 0, dur, targetIdx: target.slotIndex, posed: false };
+  state.stats.goalKickRunUps = (state.stats.goalKickRunUps ?? 0) + 1;
+}
+
+/** One tick of the run-up; true once he is on the ball (the strike frame) and it is struck now. */
+function stepGoalKickRunUp(
+  state: PitchSimState,
+  r: PitchRestartState,
+  taker: PlayerAgentState,
+  agents: PlayerAgentState[],
+  doctrine: TeamTacticalDoctrine,
+  dt: number,
+): boolean {
+  const run = r.goalKickRunUp;
+  if (!run) return true;
+  run.timer += dt;
+  resetBallToSpot(state, r.spotX, r.spotY, null, null, { isHome: r.teamIsHome, idx: r.takerIdx });
+  const { ux, uy } = goalKickAimDir(state, r, run.targetIdx);
+  const strikeX = r.spotX - (ux * 0.55) / PITCH_LENGTH_M;
+  const strikeY = r.spotY - (uy * 0.55) / PITCH_WIDTH_M;
+  const left = Math.max(dt, run.dur - run.timer);
+  const dist = Math.hypot(strikeX - taker.x, strikeY - taker.y);
+  const need = dist / (Math.max(0.08, taker.profile.baseMaxSpeed) * left);
+  applyAgentSteering({
+    agent: taker,
+    targetX: strikeX,
+    targetY: strikeY,
+    sprintDemand: clamp(0.5 + need * 0.5, 0.5, 1),
+    teammates: agents,
+    jockeyBallPos: { x: r.spotX, y: r.spotY },
+    doctrine,
+    dt,
+    skipSeparation: true,
+    noArriveSlowdown: true,
+    speedBoost: need > 1 ? clamp(need, 1, 1.3) : 1,
+  });
+  const lead = r.goalKickMode === 'short_buildup' ? GOAL_KICK_PASS_STRIKE_LEAD_SEC : GOAL_KICK_POWER_STRIKE_LEAD_SEC;
+  // the strip starts when he is one strike-lead from the ball at his pace (so its strike frame lands on
+  // the contact wherever his run-up has him), or once the run-up is overdue
+  const speedMs = Math.hypot(taker.vx * PITCH_LENGTH_M, taker.vy * PITCH_WIDTH_M);
+  const distM = Math.hypot((strikeX - taker.x) * PITCH_LENGTH_M, (strikeY - taker.y) * PITCH_WIDTH_M);
+  const etaSec = distM / Math.max(0.8, speedMs);
+  if (!run.posed && (etaSec <= lead || run.timer >= run.dur + 0.45)) {
+    run.posed = true;
+    run.poseAt = run.timer;
+    const aim = Math.atan2(uy / PITCH_WIDTH_M, ux / PITCH_LENGTH_M);
+    taker.heading = aim;
+    taker.facingAngle = aim;
+    if (Math.abs(Math.cos(aim)) > 0.309) taker.facingRight = Math.cos(aim) > 0;
+    setAgentPose(taker, r.goalKickMode === 'short_buildup' ? 'pass_kick' : 'power_kick', lead + 0.3, 'none');
+    taker.spriteAnimTimer = 0;
+  }
+  return run.posed && run.timer - (run.poseAt ?? run.timer) >= lead - 1e-9;
+}
+
+function planGoalKickMode(state: PitchSimState, r: PitchRestartState): void {
   const agents = teamOf(state, r.teamIsHome);
   const doctrine = r.teamIsHome ? state.homeDoctrine : state.awayDoctrine;
   const oppDoctrine = r.teamIsHome ? state.awayDoctrine : state.homeDoctrine;
@@ -1341,7 +1556,6 @@ function stepCornerDefenders(state: PitchSimState, r: PitchRestartState, dt: num
   const opps = teamOf(state, !r.teamIsHome);
   const agents = teamOf(state, r.teamIsHome);
   const oppDoctrine = r.teamIsHome ? state.awayDoctrine : state.homeDoctrine;
-  const goalX = atkX(r.teamIsHome, 1);
   const faceBall = (a: PlayerAgentState) => {
     const face = Math.atan2(state.ball.y - a.y, state.ball.x - a.x);
     a.heading = face;
@@ -1366,27 +1580,17 @@ function stepCornerDefenders(state: PitchSimState, r: PitchRestartState, dt: num
   }
   // v12.47 scheme: man-to-man stays tight on his man, zonal markers hold the space between their man
   // and the six-yard line, hybrid as v12.39. The target a screen frees is picked up late.
-  const sixX = atkX(r.teamIsHome, 0.952);
   const freedIdx = r.cornerRoutine === 'screen_decoy_target_free' ? r.offerIdxs[1] : undefined;
   const screened = (r.cornerScreenIdxs?.length ?? 0) > 0;
   for (const m of r.cornerMarkers ?? []) {
     const d = opps[m.defIdx];
     const a = agents[m.atkIdx];
     if (!d || !a) continue;
-    const gx = goalX - a.x;
-    const gy = 0.5 - a.y;
-    const g = Math.max(1e-5, Math.hypot(gx, gy));
-    const goalSide = r.cornerDefScheme === 'man_to_man' ? CORNER_MARK_GOAL_SIDE * 0.75 : CORNER_MARK_GOAL_SIDE;
-    let tx = a.x + (gx / g) * goalSide;
-    let ty = a.y + (gy / g) * goalSide;
-    if (r.cornerDefScheme === 'zonal') {
-      tx = lerp01(tx, sixX, 0.35);
-      ty = lerp01(ty, 0.5, 0.2);
-    }
+    const mark = resolveCornerMarkerSpot(r, a);
     applyAgentSteering({
       agent: d,
-      targetX: clamp(tx, 0.02, 0.98),
-      targetY: clamp(ty, 0.03, 0.97),
+      targetX: mark.x,
+      targetY: mark.y,
       sprintDemand: screened && m.atkIdx === freedIdx ? 0.55 : 0.95,
       teammates: opps,
       doctrine: oppDoctrine,
@@ -1668,9 +1872,9 @@ export const SET_PIECE_SPRAY_COLOR = 'rgba(255,255,255,0.45)';
 
 /** Which broadcast set piece an open-play restart is (null: no wipe for it). */
 export function resolveRestartBroadcastKind(
-  r: Pick<PitchRestartState, 'kind' | 'goalKickMode' | 'quick'> | null,
+  r: (Pick<PitchRestartState, 'kind' | 'goalKickMode' | 'quick'> & { muted?: boolean }) | null,
 ): SetPieceBroadcastKind | null {
-  if (!r || r.quick) return null;
+  if (!r || r.quick || r.muted) return null;
   if (r.kind === 'corner_kick') return 'corner_kick';
   if (r.kind === 'free_kick') return 'free_kick';
   if (r.kind === 'goal_kick' && r.goalKickMode === 'long_kick') return 'goal_kick_long';
@@ -1819,11 +2023,15 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
     if (throwPlan.routine === 'long_throw' && throwPlan.throwerIdx !== null) taker = agents[throwPlan.throwerIdx] ?? taker;
   }
 
+  // v12.58 a corner is quick only before a highlight (or as the explicit surprise routine): inside the
+  // showcase cooldown it is a full corner set like any other, just without the wipe / pill / callout
   const quick =
     kind === 'goal_kick'
       ? false
-      : quickOnly ||
-        (kind === 'throw_in' ? state.throwInCooldown > 0 : state.cornerCooldown > 0);
+      : kind === 'corner_kick'
+        ? quickOnly
+        : quickOnly || state.throwInCooldown > 0;
+  const muted = kind === 'corner_kick' && !quickOnly && state.cornerCooldown > 0;
 
   const offerIdxs: number[] = [];
   if (kind === 'throw_in' && throwPlan?.routine === 'long_throw') {
@@ -1892,6 +2100,7 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
     quick,
     elapsed: 0,
   };
+  if (muted) state.restart.muted = true;
   if (kind === 'throw_in') {
     state.restart.throwRoutine = throwPlan?.routine ?? 'normal';
     if (throwPlan?.routine === 'long_throw') {
@@ -1914,7 +2123,7 @@ export function tryBeginOpenPlayRestart(state: PitchSimState, quickOnly: boolean
     if (!quickOnly) showBroadcastBanner(state, 'goal_kick', teamIsHome);
   } else {
     state.stats.openPlayCorners += 1;
-    if (!quick) state.cornerCooldown = CORNER_SHOWCASE_COOLDOWN_SEC;
+    if (!quick && !muted) state.cornerCooldown = CORNER_SHOWCASE_COOLDOWN_SEC;
     if (!quickOnly) showBroadcastBanner(state, 'corner_kick', teamIsHome);
   }
   return true;
@@ -2386,6 +2595,194 @@ function pickRestartTarget(state: PitchSimState, r: PitchRestartState): PlayerAg
   return best ?? nearestOutfield(agents, r.spotX, r.spotY, undefined, [r.takerIdx]);
 }
 
+// ----------------------------------------------------------------------------
+// v12.58 set-piece formation gate: the run-up waits for the box (and the wall) to be set
+// ----------------------------------------------------------------------------
+
+/** A man is fully on his mark within this (m) and counts for nothing beyond the outer radius. */
+export const SET_PIECE_MARK_IN_M = 1.2;
+export const SET_PIECE_MARK_OUT_M = 3.4;
+/** A marker is set goal side of his man within this (m) of him (nothing beyond the outer radius). */
+export const SET_PIECE_MARKER_IN_M = 2.2;
+export const SET_PIECE_MARKER_OUT_M = 4.6;
+/** A wall man is set within this of his spot in the wall (m). */
+export const SET_PIECE_WALL_IN_M = 0.6;
+export const SET_PIECE_WALL_OUT_M = 2.4;
+/** The kicker holds his run-up for the box at most this long (s) ... */
+export const SET_PIECE_FORMATION_MAX_WAIT_SEC = 4.5;
+/** While he waits for the box the match clock runs at this share (the referee lets it be set). */
+export const SET_PIECE_FORMATION_CLOCK_SHARE = 0.25;
+
+/** Is the restart's run-up being held for its shape right now (render / clock read)? */
+export function isSetPieceFormationHolding(r: PitchRestartState | null): boolean {
+  return r !== null && r.phase === 'ready' && !r.formationPassed && (r.formationWaitSec ?? 0) > 0;
+}
+/** ... and the longer he has waited, the less of the box he still waits for (all of it at first). */
+export const SET_PIECE_FORMATION_RELAX = 0.22;
+/** After this long waiting he waves the late men on (once). */
+export const SET_PIECE_FORMATION_WAVE_SEC = 0.9;
+
+/** Is this restart a set piece whose run-up waits for the shape (a full corner / free kick into the box)? */
+export function isFormationGatedRestart(
+  r: Pick<PitchRestartState, 'kind' | 'quick' | 'fkTier' | 'cornerRoutine'>,
+): boolean {
+  if (r.quick) return false;
+  if (r.kind === 'corner_kick') return r.cornerRoutine !== 'quick_corner_surprise';
+  return r.kind === 'free_kick' && r.fkTier !== undefined && r.fkTier !== 'buildup';
+}
+
+/** How long before the strike the late runs / run-up begin (the gate holds the beat just before it). */
+export function resolveFormationLeadSec(r: Pick<PitchRestartState, 'kind'>): number {
+  return r.kind === 'corner_kick' ? Math.max(CORNER_ZONE_RUN_SEC, CORNER_RUN_UP_SEC) : Math.max(FREE_KICK_RUN_SEC, FREE_KICK_RUN_UP_SEC);
+}
+
+/** 1 on the mark, easing to 0 at the outer radius (metres on the 105 x 68 pitch). */
+function markSetFactor(dx: number, dy: number, inM: number, outM: number): number {
+  const m = Math.hypot(dx * PITCH_LENGTH_M, dy * PITCH_WIDTH_M);
+  if (m <= inM) return 1;
+  if (m >= outM) return 0;
+  const u = (m - inM) / (outM - inM);
+  return 1 - u * u * (3 - 2 * u);
+}
+
+/** Where offer k holds before the late run (the same spot the restart steers him to). */
+export function resolveRestartHoldSpot(r: PitchRestartState, k: number): { x: number; y: number } {
+  if (r.kind === 'corner_kick' && r.cornerRoutine === 'short_corner_2v1_angle' && k === 3) {
+    return cornerPoint(r, CORNER_2V1_ANGLE_SPOT.depth, CORNER_2V1_ANGLE_SPOT.y);
+  }
+  return offerSpot(r, k);
+}
+
+/**
+ * v12.58 how much of the set piece's shape is set (0..1): the key attackers on their hold marks, the
+ * screens and the lay-off man, the zonal defenders on their spots, each marker goal side of his man and
+ * the wall at 9.15 m - a continuous share (each man eases from set to not set over a couple of metres).
+ */
+export interface SetPieceFormationPart {
+  role: 'attacker' | 'screen' | 'layoff' | 'zonal' | 'marker' | 'wall';
+  isHome: boolean;
+  idx: number;
+  /** 1 on his mark .. 0 at the outer radius */
+  set: number;
+  weight: number;
+}
+
+/** v12.58 where a corner marker holds: goal side of his man (zonal: drawn toward the six-yard line). */
+export function resolveCornerMarkerSpot(
+  r: Pick<PitchRestartState, 'teamIsHome' | 'cornerDefScheme'>,
+  man: Pick<PlayerAgentState, 'x' | 'y'>,
+): { x: number; y: number } {
+  const goalX = atkX(r.teamIsHome, 1);
+  const gx = goalX - man.x;
+  const gy = 0.5 - man.y;
+  const g = Math.max(1e-5, Math.hypot(gx, gy));
+  const goalSide = r.cornerDefScheme === 'man_to_man' ? CORNER_MARK_GOAL_SIDE * 0.75 : CORNER_MARK_GOAL_SIDE;
+  let tx = man.x + (gx / g) * goalSide;
+  let ty = man.y + (gy / g) * goalSide;
+  if (r.cornerDefScheme === 'zonal') {
+    tx = lerp01(tx, atkX(r.teamIsHome, 0.952), 0.35);
+    ty = lerp01(ty, 0.5, 0.2);
+  }
+  return { x: clamp(tx, 0.02, 0.98), y: clamp(ty, 0.03, 0.97) };
+}
+
+/** v12.58 each key man of the set piece and how set he is on his mark (the gate reads their share). */
+export function resolveSetPieceFormationParts(state: PitchSimState, r: PitchRestartState): SetPieceFormationPart[] {
+  const agents = teamOf(state, r.teamIsHome);
+  const opps = teamOf(state, !r.teamIsHome);
+  const parts: SetPieceFormationPart[] = [];
+  const push = (role: SetPieceFormationPart['role'], isHome: boolean, a: PlayerAgentState, spot: { x: number; y: number }, inM: number, outM: number, weight: number) => {
+    parts.push({ role, isHome, idx: a.slotIndex, set: markSetFactor(a.x - spot.x, a.y - spot.y, inM, outM), weight });
+  };
+  for (let k = 0; k < r.offerIdxs.length; k += 1) {
+    const a = agents[r.offerIdxs[k]];
+    if (!a || a.sentOff) continue;
+    // the headers / runners are the point of it: they weigh more than the short option
+    push('attacker', r.teamIsHome, a, resolveRestartHoldSpot(r, k), SET_PIECE_MARK_IN_M, SET_PIECE_MARK_OUT_M, k < 3 ? 1.4 : 1);
+  }
+  const screens = r.kind === 'corner_kick' ? r.cornerScreenIdxs : r.fkScreenIdxs;
+  for (let k = 0; k < (screens?.length ?? 0); k += 1) {
+    const a = agents[screens![k]];
+    if (!a || a.sentOff) continue;
+    push('screen', r.teamIsHome, a, resolveSetPieceScreenSpot(state, r, k), SET_PIECE_MARK_IN_M, SET_PIECE_MARK_OUT_M, 0.8);
+  }
+  if (r.kind === 'free_kick' && r.fkLayoffIdx !== undefined && r.fkLayoffSpot) {
+    const lay = agents[r.fkLayoffIdx];
+    if (lay && !lay.sentOff) push('layoff', r.teamIsHome, lay, r.fkLayoffSpot, SET_PIECE_MARK_IN_M, SET_PIECE_MARK_OUT_M, 1);
+  }
+  for (const z of r.cornerZonal ?? []) {
+    const d = opps[z.idx];
+    if (!d || d.sentOff) continue;
+    push('zonal', !r.teamIsHome, d, z, SET_PIECE_MARK_IN_M, SET_PIECE_MARK_OUT_M, 1);
+  }
+  for (const mk of r.cornerMarkers ?? []) {
+    const d = opps[mk.defIdx];
+    const a = agents[mk.atkIdx];
+    if (!d || !a || d.sentOff || a.sentOff) continue;
+    push('marker', !r.teamIsHome, d, resolveCornerMarkerSpot(r, a), SET_PIECE_MARKER_IN_M, SET_PIECE_MARKER_OUT_M, 1);
+  }
+  if (r.kind === 'free_kick') {
+    const wall = r.wallIdxs ?? [];
+    for (let k = 0; k < wall.length; k += 1) {
+      const w = opps[wall[k]];
+      if (!w || w.sentOff) continue;
+      push('wall', !r.teamIsHome, w, freeKickWallSpot(r.spotX, r.spotY, r.teamIsHome, k, wall.length), SET_PIECE_WALL_IN_M, SET_PIECE_WALL_OUT_M, 1.2);
+    }
+  }
+  return parts;
+}
+
+/**
+ * v12.58 how much of the set piece's shape is set (0..1): the key attackers on their hold marks, the
+ * screens and the lay-off man, the zonal defenders on their spots, each marker goal side of his man and
+ * the wall at 9.15 m - a continuous share (each man eases from set to not set over a couple of metres).
+ */
+export function resolveSetPieceFormationShare(state: PitchSimState, r: PitchRestartState): number {
+  let sum = 0;
+  let n = 0;
+  for (const p of resolveSetPieceFormationParts(state, r)) {
+    sum += p.set * p.weight;
+    n += p.weight;
+  }
+  return n > 0 ? sum / n : 1;
+}
+
+/**
+ * v12.58 the gate itself (ready phase): just before the late runs / the run-up, the beat is held while
+ * the shape is short of what the kicker waits for. He waits for all of it at first and accepts a little
+ * less the longer it takes; past the wait budget he goes anyway. The restart's total cap grows by the wait.
+ */
+function stepSetPieceFormationGate(state: PitchSimState, r: PitchRestartState, taker: PlayerAgentState, dt: number): void {
+  if (r.phase !== 'ready' || r.formationPassed || !isFormationGatedRestart(r)) return;
+  const gateAt = Math.max(0, r.readyDuration - resolveFormationLeadSec(r));
+  if (r.timer < gateAt - 1e-4 - 1e-9) return;
+  const waited = r.formationWaitSec ?? 0;
+  const share = resolveSetPieceFormationShare(state, r);
+  r.formationShare = share;
+  const need = 1 - SET_PIECE_FORMATION_RELAX * Math.min(1, waited / SET_PIECE_FORMATION_MAX_WAIT_SEC);
+  if (share >= need - 1e-9 || waited >= SET_PIECE_FORMATION_MAX_WAIT_SEC) {
+    // set: the late runs and the run-up go from here
+    r.formationPassed = true;
+    state.stats.setPieceFormationGates = (state.stats.setPieceFormationGates ?? 0) + 1;
+    state.stats.setPieceFormationShareSum = (state.stats.setPieceFormationShareSum ?? 0) + share;
+    if (waited > 0) {
+      state.stats.setPieceFormationWaits = (state.stats.setPieceFormationWaits ?? 0) + 1;
+      state.stats.setPieceFormationWaitSec = (state.stats.setPieceFormationWaitSec ?? 0) + waited;
+      if (waited >= SET_PIECE_FORMATION_MAX_WAIT_SEC) {
+        state.stats.setPieceFormationTimeouts = (state.stats.setPieceFormationTimeouts ?? 0) + 1;
+      }
+    }
+    return;
+  }
+  // not set yet: the beat is held just short of the runs (the late runs start at gateAt itself)
+  r.timer = Math.max(0, gateAt - 1e-4);
+  r.formationWaitSec = waited + dt;
+  if (!r.formationSignalled && r.formationWaitSec >= SET_PIECE_FORMATION_WAVE_SEC) {
+    r.formationSignalled = true;
+    setAgentPose(taker, 'call_for_ball', CORNER_SIGNAL_SEC, 'none');
+  }
+}
+
 /** Advances the active restart: walk to the spot -> set -> take it (the taker is at the ball). */
 export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: OpenPlayRestartHooks = {}): void {
   const r = state.restart;
@@ -2399,6 +2796,8 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
   }
   r.timer += dt;
   r.elapsed = (r.elapsed ?? 0) + dt;
+  // v12.58 the run-up waits for the box / the wall to be set
+  stepSetPieceFormationGate(state, r, taker, dt);
   const stand = restartStandPoint(r);
   const facing =
     r.kind === 'free_kick'
@@ -2505,13 +2904,22 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
   }
 
   // v12.37 hard cap: no restart outlives MAX_RESTART_TOTAL_SEC (taker put on his mark, ball released)
-  if ((r.elapsed ?? 0) >= MAX_RESTART_TOTAL_SEC && r.phase !== 'release') {
-    // v12.53 a taker already set over the ball (the ready beat) just plays it now: a long walk at real
-    // speed (a slower man coming over from deep) is not a stuck restart
-    if (r.phase !== 'ready') state.stats.restartFailsafes += 1;
-    placeAgentForSetPiece(taker, stand.x, stand.y, facing, isOutsideLinesRestart(r.kind));
-    resetBallToSpot(state, r.spotX, r.spotY, null, null, { isHome: r.teamIsHome, idx: r.takerIdx });
-    r.phase = 'release';
+  const restartCapSec =
+    MAX_RESTART_TOTAL_SEC + (r.formationWaitSec ?? 0) + (r.goalKickRunUp ? GOAL_KICK_RUN_UP_MAX_SEC + 0.7 : 0);
+  let capForced = false;
+  if ((r.elapsed ?? 0) >= restartCapSec && r.phase !== 'release') {
+    if (r.kind === 'goal_kick' && r.phase === 'ready' && !r.goalKickRunUp) {
+      // v12.58 a keeper set over his goal kick decides it now and runs onto it (never put on his mark)
+      r.timer = Math.max(r.timer, r.readyDuration);
+    } else {
+      // v12.53 a taker already set over the ball (the ready beat) just plays it now: a long walk at real
+      // speed (a slower man coming over from deep) is not a stuck restart
+      if (r.phase !== 'ready') state.stats.restartFailsafes += 1;
+      placeAgentForSetPiece(taker, stand.x, stand.y, facing, isOutsideLinesRestart(r.kind));
+      resetBallToSpot(state, r.spotX, r.spotY, null, null, { isHome: r.teamIsHome, idx: r.takerIdx });
+      r.phase = 'release';
+      capForced = true;
+    }
   }
 
   if (r.phase === 'walk') {
@@ -2569,6 +2977,14 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
       r.timer = r.walkDuration;
     }
     return;
+  }
+
+  // v12.58 goal kick: the run-up onto the decided ball, struck on its strike frame
+  let goalKickStruck = false;
+  if (r.phase === 'ready' && r.kind === 'goal_kick' && r.goalKickRunUp) {
+    if (!stepGoalKickRunUp(state, r, taker, agents, doctrine, dt)) return;
+    r.phase = 'release';
+    goalKickStruck = true;
   }
 
   if (r.phase === 'ready') {
@@ -2666,6 +3082,9 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
         skipSeparation: true,
         allowOutsideLines: true,
       });
+    } else if (r.kind === 'goal_kick') {
+      // v12.58 he backs off to his run-up mark facing the ball
+      stepGoalKickSetup(state, r, taker, agents, doctrine, dt);
     } else {
       taker.vx = 0;
       taker.vy = 0;
@@ -2722,7 +3141,9 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
 
   // v12.47 the pass is read before it is played (a cut lane is never played: switch / check-in / safe)
   let safeTarget: PlayerAgentState | null | undefined;
-  if (!(r.kind === 'free_kick' && r.fkShoot)) {
+  if (goalKickStruck && r.goalKickRunUp) {
+    safeTarget = agents[r.goalKickRunUp.targetIdx] ?? null;
+  } else if (!(r.kind === 'free_kick' && r.fkShoot)) {
     const safe = resolveSafeRestartTarget(state, r, pickRestartTarget(state, r), hooks);
     if (safe.wait) {
       beginRestartCheckInWait(state, r, taker);
@@ -2730,6 +3151,17 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
     }
     safeTarget = safe.target;
   }
+  // a goal kick forced through by the hard cap is kicked now (no run-up on top of a stuck restart)
+  if (r.kind === 'goal_kick' && !goalKickStruck && !capForced) {
+    // v12.58 the ball is decided: now the run-up onto it (the kick follows on its strike frame)
+    const decided = safeTarget !== undefined ? safeTarget : pickRestartTarget(state, r);
+    if (decided) {
+      beginGoalKickRunUp(state, r, taker, decided);
+      r.phase = 'ready';
+      return;
+    }
+  }
+  const keepStrikePose = r.kind === 'goal_kick' && r.goalKickRunUp?.posed === true;
 
   // Release: the taker plays it from his own hands / feet
   state.restart = null;
@@ -2924,6 +3356,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
       targetIdx: target.slotIndex,
       passerIsHome: r.teamIsHome,
       passerIdx: taker.slotIndex,
+      keepStrikePose,
       speedOverride: 0.36,
     });
     state.tacticalLabel = '후방 빌드업';
@@ -2952,11 +3385,12 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
       targetIdx: target.slotIndex,
       passerIsHome: r.teamIsHome,
       passerIdx: taker.slotIndex,
+      keepStrikePose,
       speedOverride: dist / GOAL_KICK_CLIP_FLIGHT_SEC,
       maxArcZ: GOAL_KICK_CLIP_MIN_ARC_Z + nextSimRng(state) * (GOAL_KICK_CLIP_MAX_ARC_Z - GOAL_KICK_CLIP_MIN_ARC_Z),
       arcColor: '#38bdf8',
     });
-    setAgentPose(taker, 'power_kick', 0.42, 'none');
+    if (!keepStrikePose) setAgentPose(taker, 'power_kick', 0.42, 'none');
     state.tacticalLabel = '측면 전환';
     state.tacticalLabelTeamIsHome = r.teamIsHome;
     return;
@@ -2984,12 +3418,13 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
       targetIdx: target.slotIndex,
       passerIsHome: r.teamIsHome,
       passerIdx: taker.slotIndex,
+      keepStrikePose,
       // Pace follows the hang time (the keeper's kic shows in how true it lands)
       speedOverride: dist / (LONG_GOAL_KICK_MIN_FLIGHT_SEC + 0.02),
       maxArcZ: LONG_GOAL_KICK_MIN_ARC_Z + nextSimRng(state) * (LONG_GOAL_KICK_MAX_ARC_Z - LONG_GOAL_KICK_MIN_ARC_Z),
       arcColor: '#38bdf8',
     });
-    setAgentPose(taker, 'power_kick', 0.42, 'none');
+    if (!keepStrikePose) setAgentPose(taker, 'power_kick', 0.42, 'none');
     if (r.goalKickMarkerIdx !== undefined && r.goalKickMarkerIdx > 0) {
       state.longKickDuel = {
         teamIsHome: r.teamIsHome,
@@ -3020,6 +3455,7 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
       targetIdx: target.slotIndex,
       passerIsHome: r.teamIsHome,
       passerIdx: taker.slotIndex,
+      keepStrikePose,
       speedOverride: gkExec.speed,
     });
     return;

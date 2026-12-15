@@ -31,6 +31,7 @@ import {
   PitchSpriteSheetCache,
   resolveAgentSpriteFrame,
   type PitchSpriteStripCanvas,
+  PITCH_FX_4X_LIGHT_KINDS,
 } from '../engine/pitchPixelSprites';
 import pitchSdSpriteRigSrc from '../engine/pitchSdSpriteRig.ts?raw';
 import {
@@ -107,6 +108,8 @@ const V1245_AIRBORNE_ACTIONS = [
   'quick_hop_adjust',
   // v12.57: the bicycle kick leaves the turf like the scissors
   'shot_bicycle_kick',
+  // v12.58: the diving catch is airborne like the dive
+  'gk_dive_catch',
 ];
 
 // ----------------------------------------------------------------------------
@@ -375,6 +378,9 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   // v12.57 the bicycle kick and the knee slide
   shot_bicycle_kick: 10,
   celebrate_knee_slide: 8,
+  // v12.58 the diving catch and the shot-block lunge
+  gk_dive_catch: 10,
+  block_lunge: 8,
 };
 
 // ----------------------------------------------------------------------------
@@ -392,7 +398,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(876); // v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(894); // v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -466,6 +472,9 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           action === 'pass_sliding_save' ||
           // v12.57: the bicycle kick flips the whole body over the top like the scissors
           action === 'shot_bicycle_kick' ||
+          // v12.58: the diving catch travels like the dive, the block lunge throws the body sideways
+          action === 'gk_dive_catch' ||
+          action === 'block_lunge' ||
           // v12.47: the tripped man goes down to the grass, the late challenge lunges through the man,
           // the near-post flick and the wall's block spring off both feet like the header jump
           action === 'foul_trip_fall' ||
@@ -501,6 +510,8 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       const f = PITCH_SPRITE_FRAMES[i];
       // v12.45: the collapse save and the diving header lie flat (height reads as length, like the dive)
       if (f.airborne || f.action === 'gk_dive' || f.action === 'gk_low_collapse_save' || f.action === 'shot_diving_header') continue;
+      // v12.58: the diving catch lies flat like the dive
+      if (f.action === 'gk_dive_catch') continue;
       // v12.47: the tripped man lies on the grass from frame 3
       if (f.action === 'foul_trip_fall' && f.localFrame >= 3) continue;
       const top = (h: PlayerAppearance['height']) =>
@@ -942,7 +953,8 @@ describe('v12.31.0 sunlit stadium, live crowd & field VFX', () => {
       expect(pitchMatch2dSrc.includes(`'${kind}'`) || viaKeyframes, kind).toBe(true);
       const pool = new PitchFxPool();
       expect(pool.spawn({ kind, x: 0.5, y: 0.5, speedMult: 1 })).toBeGreaterThanOrEqual(1);
-      expect(new PitchFxPool().spawn({ kind, x: 0.5, y: 0.5, speedMult: 4 })).toBe(0);
+      // v12.58: 4x stays light - only the strike arc keeps one particle
+      expect(new PitchFxPool().spawn({ kind, x: 0.5, y: 0.5, speedMult: 4 })).toBe(PITCH_FX_4X_LIGHT_KINDS.has(kind) ? 1 : 0);
     }
     expect(getAllSupportedPitchFxKinds()).toContain('spin_dust');
     expect(pitchMatch2dSrc).toContain('crowdExcitement');

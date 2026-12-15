@@ -11,6 +11,7 @@ import {
   type ActiveSkillMoveState,
   type BallFlightType,
   type BallState,
+  type BallTouchKind,
   type OffBallIntentId,
   type PitchFoulStyle,
   type PitchFxCueId,
@@ -32,7 +33,7 @@ import {
   resolveTransitionWindowSec,
   resolveCirculationTempo,
 } from './pitchTacticalParams';
-import { recordPassOffsideSnapshot } from './pitchOffsideEngine';
+import { recordPassOffsideSnapshot, recordShotOffsideSnapshot } from './pitchOffsideEngine';
 import { buildLiveShotEvent, LIVE_MOMENT_MIN_XG, resolveLiveMoment } from './pitchLiveResolve';
 import {
   meterDist,
@@ -417,8 +418,10 @@ export function resolveKeeperCatchChance(keeper: ExecutionAgent, shotSpeed: numb
  * Open-play finishing: sho decides how often it hits the target; tired legs and an airborne ball
  * (a volley) make it harder, a good striker's technique softens the volley penalty.
  */
-export function resolveShotOnTargetChance(shooter: ExecutionAgent, airborne: boolean): number {
-  const shoNorm = clamp((shooter.profile.attrs.sho - 40) / 60, 0, 1);
+export function resolveShotOnTargetChance(shooter: ExecutionAgent, airborne: boolean, header = false): number {
+  // v12.58 a header is aimed with the neck: his heading leads, his finishing helps
+  const a = shooter.profile.attrs;
+  const shoNorm = clamp(((header ? a.aer * 0.6 + a.sho * 0.4 : a.sho) - 40) / 60, 0, 1);
   let p = 0.5 + shoNorm * 0.28 - resolveFatigueLoad(shooter.staminaPct) * 0.4;
   if (airborne) p -= 0.1 - shoNorm * 0.06;
   return clamp(p, 0.3, 0.82);
@@ -809,6 +812,9 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   // v12.57 the bicycle kick and the knee slide
   'shot_bicycle_kick',
   'celebrate_knee_slide',
+  // v12.58 the diving catch and the body block
+  'gk_dive_catch',
+  'block_lunge',
   // v12.47 fouls, keeper distribution, set pieces (the loops gk_hold_scan / set_piece_screen_block stay out)
   'foul_trip_fall',
   'foul_stumble_hold',
@@ -924,6 +930,27 @@ export const FOUL_STYLE_POSES: Record<PitchFoulStyle, { fouler: PitchSpriteActio
   obstruction: { fouler: 'jockey_defend', victim: 'foul_stumble_hold' },
   handball: { fouler: 'wall_jump_block', victim: 'call_for_ball' },
 };
+/**
+ * v12.58 real contact for every foul: the furthest the two men's centres can be apart (m) when the
+ * fouler's body, arm or boot meets the other man (the 64px sprites at ~15 px/m show it touching). A
+ * grab is an arm's length, a trip / late tackle a boot's reach, a slide the length of the slide.
+ */
+export const FOUL_CONTACT_REACH_M: Record<PitchFoulStyle, number> = {
+  tackle: 1.25,
+  push: 1.05,
+  hold: 1.1,
+  shove: 1.05,
+  slide: SLIDE_REACH_M - 0.1,
+  trip: 1.3,
+  high_foot: 1.25,
+  obstruction: 0.85,
+  handball: 1.1,
+};
+
+export function resolveFoulContactReachM(style: PitchFoulStyle): number {
+  return FOUL_CONTACT_REACH_M[style] ?? FOUL_CONTACT_REACH_M.tackle;
+}
+
 /** v12.48 short ribbon tag of the kind of foul ("파울 · 이름 · 홀딩"). */
 export const FOUL_STYLE_LABELS: Record<PitchFoulStyle, string> = {
   tackle: '늦은 태클',
@@ -1080,6 +1107,31 @@ export function stepFoulDownBody(agent: PlayerAgentState, dt: number): boolean {
     agent.spriteActionLockTimer = 0;
     agent.spriteAnimTimer = 0;
   }
+  return true;
+}
+
+/** v12.58 turf friction on a committed slide (1/s): a slide at ~8 m/s carries ~2.4 m in half a second. */
+export const SLIDE_GLIDE_DECAY = 2.2;
+
+/** v12.58 how far (m) a slide launched at `v0Ms` glides in `t` s on the turf. */
+export function resolveSlideGlideM(v0Ms: number, t: number): number {
+  return (v0Ms * (1 - Math.exp(-SLIDE_GLIDE_DECAY * Math.max(0, t)))) / SLIDE_GLIDE_DECAY;
+}
+
+/**
+ * v12.58 a committed slide: his body goes on along the turf on its own momentum (friction bleeds it),
+ * never steered while it lasts. True while the slide holds his body (the caller moves him no further).
+ */
+export function stepCommittedSlideBody(agent: PlayerAgentState, dt: number): boolean {
+  const left = agent.slideCommitTimer ?? 0;
+  if (left <= 0) return false;
+  agent.slideCommitTimer = Math.max(0, left - dt);
+  const keep = Math.exp(-SLIDE_GLIDE_DECAY * dt);
+  agent.vx *= keep;
+  agent.vy *= keep;
+  commitAgentPosition(agent, agent.x + agent.vx * dt, agent.y + agent.vy * dt, false);
+  agent.spriteActionLockTimer = Math.max(0, agent.spriteActionLockTimer - dt);
+  agent.spriteAnimTimer += dt * computeAgentAnimTimerRate(agent.spriteAction, 0);
   return true;
 }
 
@@ -2998,6 +3050,10 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     defender.touchCooldown = Math.max(defender.touchCooldown, 0.72);
     defender.vx *= 0.35;
     defender.vy = lerp(defender.vy, -move.lateralSign * 0.07, 0.6);
+    // v12.58 he is still on him as he goes past: the one moment a trip / grab can be a real contact
+    if (isRealDuelSkillMove(move)) {
+      state.takeOnBeatMoment = { isHome: move.isHome, actorIdx: move.actorIdx, defenderIdx: defender.slotIndex };
+    }
   }
 
   if (move.progress >= 1) {
@@ -3250,6 +3306,14 @@ export function resolveShotFlightDuration(
   return isPointBlank ? 0.36 : clamp(0.32 + dist * 0.58, 0.36, 0.50);
 }
 
+/**
+ * v12.58 0..1 how readily a man goes for a signature strike that needs `attr`: a logistic curve that is
+ * ~0.73 at the catalog minimum, ~0.27 eight points under it and ~0.95 eight over (never a cut-off).
+ */
+export function resolveShotStyleWillingness(attr: number, min: number): number {
+  return 1 / (1 + Math.exp(-(attr - (min - 4)) / 4));
+}
+
 export function selectShotStyle(params: {
   state: PitchSimState;
   shooter: PlayerAgentState;
@@ -3280,11 +3344,14 @@ export function selectShotStyle(params: {
     ? Math.hypot(defGk.x - origin.x, defGk.y - origin.y)
     : 0.22;
 
+  // v12.58 no attribute cut-offs: each signature strike is chosen on a willingness curve of the attribute
+  // it needs (the catalog minimum is where he goes for it about three times in four)
+  const C = SHOT_STYLE_CATALOG;
   if (isAerialCross) {
-    if (a.aer >= SHOT_STYLE_CATALOG.power_header.minAer && nextSimRng(state) < 0.72) {
+    if (nextSimRng(state) < 0.86 * resolveShotStyleWillingness(a.aer, C.power_header.minAer)) {
       return 'power_header';
     }
-    if (a.sho >= SHOT_STYLE_CATALOG.first_time_volley.minSho) {
+    if (nextSimRng(state) < resolveShotStyleWillingness(a.sho, C.first_time_volley.minSho)) {
       return 'first_time_volley';
     }
   }
@@ -3293,8 +3360,7 @@ export function selectShotStyle(params: {
   if (
     isCutback &&
     state.ball.z >= VOLLEY_STRIKE_MIN_Z &&
-    a.sho >= SHOT_STYLE_CATALOG.first_time_volley.minSho &&
-    nextSimRng(state) < 0.45
+    nextSimRng(state) < 0.55 * resolveShotStyleWillingness(a.sho, C.first_time_volley.minSho)
   ) {
     return 'first_time_volley';
   }
@@ -3306,22 +3372,22 @@ export function selectShotStyle(params: {
     isBreakaway1v1 &&
     depth >= 0.83 &&
     distToGk <= 0.15 &&
-    a.dri >= SHOT_STYLE_CATALOG.gk_round_dribble.minDri &&
-    nextSimRng(state) < 0.42
+    nextSimRng(state) < 0.52 * resolveShotStyleWillingness(a.dri, C.gk_round_dribble.minDri)
   ) {
     return 'gk_round_dribble';
   }
 
   // Long-range specialty selection (22m+: depth 0.66..0.79)
   if ((isDirectFk || depth <= 0.79) && depth >= 0.66) {
-    if (a.sho >= SHOT_STYLE_CATALOG.knuckleball.minSho && nextSimRng(state) < 0.36) {
+    if (nextSimRng(state) < 0.46 * resolveShotStyleWillingness(a.sho, C.knuckleball.minSho)) {
       return 'knuckleball';
     }
     if (
-      a.sho >= SHOT_STYLE_CATALOG.trivela_curler.minSho &&
-      a.pas >= SHOT_STYLE_CATALOG.trivela_curler.minPas &&
       lateral > 0.10 &&
-      nextSimRng(state) < 0.34
+      nextSimRng(state) <
+        0.44 *
+          resolveShotStyleWillingness(a.sho, C.trivela_curler.minSho) *
+          resolveShotStyleWillingness(a.pas, C.trivela_curler.minPas)
     ) {
       return 'trivela_curler';
     }
@@ -3332,9 +3398,9 @@ export function selectShotStyle(params: {
   }
 
   // Advancing GK check -> chip lob
-  if (distToGk > 0.095 && distToGk < 0.20 && depth >= 0.75 && depth <= 0.90 && a.sho >= 74) {
+  if (distToGk > 0.095 && distToGk < 0.20 && depth >= 0.75 && depth <= 0.90) {
     const gkDepthFromGoal = shooter.isHome ? 1 - (defGk?.x ?? 0.96) : defGk?.x ?? 0.04;
-    if (gkDepthFromGoal > 0.065 && nextSimRng(state) < 0.42) {
+    if (gkDepthFromGoal > 0.065 && nextSimRng(state) < 0.52 * resolveShotStyleWillingness(a.sho, 74)) {
       return 'chip_lob';
     }
   }
@@ -3351,11 +3417,7 @@ export function selectShotStyle(params: {
 
   // Wide edge / half-space trivela or finesse curler
   if (lateral > 0.11 && depth >= 0.70) {
-    if (
-      a.sho >= 82 &&
-      a.pas >= 82 &&
-      nextSimRng(state) < 0.32
-    ) {
+    if (nextSimRng(state) < 0.42 * resolveShotStyleWillingness(a.sho, 82) * resolveShotStyleWillingness(a.pas, 82)) {
       return 'trivela_curler';
     }
     if (curlerSpot && nextSimRng(state) < 0.62) {
@@ -3819,11 +3881,13 @@ export type ReceiverDelayResolver = (
   passerSlot?: number,
 ) => void;
 
-export function recordBallTouch(ball: BallState, isHome: boolean, slotIndex: number): void {
+export function recordBallTouch(ball: BallState, isHome: boolean, slotIndex: number, kind: BallTouchKind = 'play'): void {
   ball.lastTouchTeamIsHome = isHome;
   ball.lastTouchIdx = slotIndex;
   // v12.42: every touch is counted - the offside watch reads the first touch after a pass
   ball.touchSeq = (ball.touchSeq ?? 0) + 1;
+  // v12.58 Law 11.2: a deflection / a deliberate save by an opponent does not reset offside
+  ball.lastTouchKind = kind;
 }
 
 /**
@@ -4372,6 +4436,11 @@ export function launchBallFlight(params: {
    * who has to get there (floated higher / rolled softer), capped at the longest real flight.
    */
   minDuration?: number;
+  /**
+   * v12.58 the kicker's strip was started on his run-up so its strike frame is now (a goal kick): the
+   * strip is kept, never restarted at the contact.
+   */
+  keepStrikePose?: boolean;
 }) {
 
   const {
@@ -4544,10 +4613,12 @@ export function launchBallFlight(params: {
       (flightType === 'through_ball' && dist > 0.30);
     const kickPose = resolvePassKickPose(state, passer, flightType, isPowerStrike, aim, runHeading);
     passer.gkBallInHands = false;
+    const keepStrip =
+      params.keepStrikePose === true && (passer.spriteAction === 'pass_kick' || passer.spriteAction === 'power_kick');
     if ((kickPose === 'pass_trivela' || kickPose === 'pass_rabona') && ball.fxCue === 'none') {
       ball.fxCue = 'curve_ribbon';
     }
-    setAgentPose(
+    if (!keepStrip) setAgentPose(
       passer,
       kickPose,
       kickPose === 'pass_trivela'
@@ -4691,6 +4762,9 @@ export function launchBallisticShot(params: {
   ball.flightElapsed = 0;
   state.openPlayShot = null;
   recordBallTouch(ball, shooter.isHome, shooter.slotIndex);
+  // v12.58 Law 11: the shot is the ball played by a team-mate - a rebound off the keeper / the frame to
+  // a man who stood offside as it was struck is an offence
+  recordShotOffsideSnapshot(state, shooter.isHome, shooter.slotIndex);
   ball.passTargetTeamIsHome = targetTeamIsHome;
   ball.passTargetIdx = targetIdx;
   ball.originX = fromX;
@@ -4886,6 +4960,11 @@ export const GK_HELD_BALL_Z = 0.14;
 export const GK_HOLD_BOUNCE_CYCLE_SEC = 8 / 11;
 const GK_HOLD_BOUNCE_TIMER_RATE = 1.4;
 
+/** v12.58 the bounced ball is back in his hands after `bounces` full cycles of the strip. */
+export function isKeeperHeldBounceCycleDone(spriteAnimTimer: number, bounces: number): boolean {
+  return spriteAnimTimer / GK_HOLD_BOUNCE_TIMER_RATE >= GK_HOLD_BOUNCE_CYCLE_SEC * Math.max(1, bounces);
+}
+
 /** v12.54 height of the bounced ball: in his hands at the start of the cycle, on the turf at its middle. */
 export function resolveKeeperHeldBounceZ(spriteAnimTimer: number): number {
   const cycle = (((spriteAnimTimer / GK_HOLD_BOUNCE_TIMER_RATE) / GK_HOLD_BOUNCE_CYCLE_SEC) % 1 + 1) % 1;
@@ -4943,6 +5022,7 @@ export const KEEPER_CATCH_CONTACT_TIMER: Readonly<Partial<Record<PitchSpriteActi
   gk_high_claim: (3 / 8) * 0.5 * KEEPER_STRIP_TIMER_RATE,
   gk_low_scoop_collect: (2 / 8) * 0.44 * KEEPER_STRIP_TIMER_RATE,
   gk_dive: (3 / 10) * 0.58 * KEEPER_STRIP_TIMER_RATE,
+  gk_dive_catch: (4 / 10) * 0.66 * KEEPER_STRIP_TIMER_RATE,
   gk_low_collapse_save: (3 / 8) * 0.5 * KEEPER_STRIP_TIMER_RATE,
 };
 
@@ -4971,7 +5051,7 @@ export function catchBallInKeeperHands(
   state.ball.vz = 0;
   gk.gkBallInHands = true;
   // v12.54 a catch that took him to ground (the dive, the collapse): he gets up with it afterwards
-  gk.gkGetupPending = pose === 'gk_dive' || pose === 'gk_low_collapse_save';
+  gk.gkGetupPending = pose === 'gk_dive' || pose === 'gk_dive_catch' || pose === 'gk_low_collapse_save';
   const poseWasRunning = gk.spriteAction === pose;
   setAgentPose(gk, pose, lockSec, 'none');
   // v12.55 the gloves close on the ball now: the catch strip is never earlier than its contact frame
@@ -5969,7 +6049,7 @@ export function resolvePassiveBodyBallCollision(state: PitchSimState): boolean {
   ball.passTargetTeamIsHome = null;
   ball.passTargetIdx = null;
   ball.passPattern = null;
-  recordBallTouch(ball, hit.isHome, hit.slotIndex);
+  recordBallTouch(ball, hit.isHome, hit.slotIndex, 'deflection');
   hit.touchCooldown = Math.max(hit.touchCooldown, PASSIVE_BODY_RECONTACT_SEC);
   state.stats.bodyDeflections = (state.stats.bodyDeflections ?? 0) + 1;
   return true;
@@ -7159,7 +7239,8 @@ function tryInterceptPassInFlight(
   ball.passPattern = null;
   ball.receptionWindow = 0;
   ball.flightPath = [];
-  recordBallTouch(ball, defIsHome, best.slotIndex);
+  // v12.58 a stretched foot that only gets a piece of a fast pass is a deflection (Law 11.2)
+  recordBallTouch(ball, defIsHome, best.slotIndex, 'deflection');
   const side = nextSimRng(state) < 0.5 ? -1 : 1;
   ball.vx = incomingVx * keepPace - incomingVy * 0.35 * side + best.vx * 0.3;
   ball.vy = incomingVy * keepPace + incomingVx * 0.35 * side + best.vy * 0.3;
@@ -7512,6 +7593,8 @@ function stepContestedBallDuel(
 /** v12.47 shot catch picture: a ball this far off his body is a diving catch, this low a scoop. */
 export const GK_CATCH_DIVE_GAP = 0.014;
 export const GK_CATCH_LOW_Z = 0.06;
+/** v12.58 a shot met by an outfield body above this height is blocked side-on (block_lunge), lower slid at. */
+export const BLOCK_LUNGE_MIN_Z = 0.035;
 
 /**
  * A shot arriving at the keeper (dive) or at a blocker's body: contact save / block at the real contact
@@ -7540,16 +7623,18 @@ function resolveShotBodyContact(
     const catchChance = resolveKeeperCatchChance(body, speed);
     if (nextSimRng(state) < catchChance) {
       // v12.47 the catch is held in the hands: low = scoop, at the body = catch, a stretch = the dive
-      // (he lands with it and scans, gk_hold_scan, before the distribution)
+      // (he lands with it and scans, gk_hold_scan, before the distribution). v12.58 the stretch is the
+      // full diving catch: he throws himself at it and lands clutching it
       const reachGap = Math.abs(ball.y - body.y) + Math.abs(ball.x - body.x) * 0.5;
       const pose: PitchSpriteAction =
-        reachGap > GK_CATCH_DIVE_GAP ? 'gk_dive' : ball.z <= GK_CATCH_LOW_Z ? 'gk_low_scoop_collect' : 'gk_mid_catch';
+        reachGap > GK_CATCH_DIVE_GAP ? 'gk_dive_catch' : ball.z <= GK_CATCH_LOW_Z ? 'gk_low_scoop_collect' : 'gk_mid_catch';
+      if (pose === 'gk_dive_catch') state.stats.gkDiveCatches = (state.stats.gkDiveCatches ?? 0) + 1;
       catchBallInKeeperHands(
         state,
         body,
         bodyIsHome,
         pose,
-        pose === 'gk_dive' ? 0.42 : pose === 'gk_low_scoop_collect' ? 0.44 : 0.33,
+        pose === 'gk_dive_catch' ? 0.5 : pose === 'gk_low_scoop_collect' ? 0.44 : 0.33,
         resolveReceiverDelay,
       );
       ball.vx = body.vx;
@@ -7558,7 +7643,9 @@ function resolveShotBodyContact(
     }
   } else {
     state.stats.shotBlocksOnContact += 1;
-    setAgentPose(body, 'slide_tackle', 0.26, 'duel_spark');
+    // v12.58 a body thrown in front of it: a low shot is met with the slide, anything off the turf with
+    // the side-on block (arms behind the back)
+    setAgentPose(body, ball.z > BLOCK_LUNGE_MIN_Z ? 'block_lunge' : 'slide_tackle', ball.z > BLOCK_LUNGE_MIN_Z ? 0.34 : 0.26, 'duel_spark');
   }
   // Parry / block: the ball squirts away from the contact point (wide of goal, back into play)
   const outSide = ball.y < 0.5 ? -1 : 1;
@@ -7573,7 +7660,9 @@ function resolveShotBodyContact(
   ball.passPattern = null;
   ball.receptionWindow = 0;
   ball.flightPath = [];
-  recordBallTouch(ball, bodyIsHome, body.slotIndex);
+  // v12.58 Law 11.2: the keeper's parry is a deliberate save, a body in the way a deflection - neither
+  // puts a man who was offside at the shot back onside
+  recordBallTouch(ball, bodyIsHome, body.slotIndex, isKeeper ? 'save' : 'deflection');
   // A sure-handed keeper palms it wider (han), a shaky one spills it back toward the box
   const hanWide = isKeeper ? clamp(((body.profile.attrs.gk?.han ?? 72) - 60) / 35, 0, 1) * 0.06 : 0;
   ball.vx = back * (0.14 + nextSimRng(state) * 0.08);
@@ -7930,6 +8019,8 @@ export function applyAgentSteering(params: {
   // v12.50 a fouled man on the turf stays where he fell until he gets up (his fall plays out)
   // v12.56 ... and then gets up (hands, knee, up) before he walks on
   if (stepFoulDownBody(agent, dt)) return;
+  // v12.58 ... and a man thrown into a slide goes where the slide takes him
+  if (stepCommittedSlideBody(agent, dt)) return;
   // v12.52 the man with the ball at his feet is the carrier in every steering call (a highlight's run
   // included): he plays with his ball and never sprints off leaving it behind
   const autoCarrier = agent.carryingBall === true && agent.carryBallX !== undefined && agent.carryBallY !== undefined;
