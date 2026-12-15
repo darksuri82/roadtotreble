@@ -420,10 +420,13 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(PITCH_SPRITE_ACTION_SPECS.foul_get_up.startFrame).toBe(
       PITCH_SPRITE_ACTION_SPECS.gk_hold_jog_scan.startFrame + PITCH_SPRITE_ACTION_SPECS.gk_hold_jog_scan.frameCount,
     );
-    // v12.58: the diving catch follows the knee slide and the block lunge is now the last baked action
+    // v12.58: the diving catch follows the knee slide, then the block lunge
     const kneeSlide = PITCH_SPRITE_ACTION_SPECS.celebrate_knee_slide;
     expect(PITCH_SPRITE_ACTION_SPECS.gk_dive_catch.startFrame).toBe(kneeSlide.startFrame + kneeSlide.frameCount);
-    const lastAction = PITCH_SPRITE_ACTION_SPECS.block_lunge;
+    // v12.59: the 12 ball-mastery actions follow the block lunge and the spin turn is now the last baked action
+    const lunge = PITCH_SPRITE_ACTION_SPECS.block_lunge;
+    expect(PITCH_SPRITE_ACTION_SPECS.mastery_magnet_touch.startFrame).toBe(lunge.startFrame + lunge.frameCount);
+    const lastAction = PITCH_SPRITE_ACTION_SPECS.escape_spin_turn;
     expect(lastAction.startFrame + lastAction.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);

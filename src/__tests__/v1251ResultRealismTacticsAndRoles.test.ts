@@ -94,7 +94,9 @@ function playSeasons(seasons: number, withLive: boolean): Played[] {
         ratings,
         managerTraitId: null,
       };
-      for (const fixture of generateDoubleRoundRobin(clubs)) {
+      // v12.59 the fixture order is seeded too (it fell back to Math.random: each run drew a different season,
+      // so the red-card walk-off below met a card with time left in some runs and not in others)
+      for (const fixture of generateDoubleRoundRobin(clubs, seeded(1251 + s * 7919 + n * 31 + 17))) {
         const home = byId[fixture.homeTeamId];
         const away = byId[fixture.awayTeamId];
         const homeRoster = rosters[home.id];
