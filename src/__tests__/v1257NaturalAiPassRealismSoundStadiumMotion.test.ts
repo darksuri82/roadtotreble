@@ -906,18 +906,18 @@ describe('v12.57.0 the camera', () => {
 // ============================================================================
 
 describe('v12.57.0 release', () => {
-  it('21. ships as v12.57.0 with the update tab on top of the 5-tab window, the guides and the tutorial in step, no meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.57.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.57.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
+  it('21. v12.57.0 stays in the notes and the 5-tab update window under v12.58.0, the guides and the tutorial in step, no meta words', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
+    expect(PATCH_NOTES[1].version).toBe('v12.57.0');
     expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.53.0 ~ v12.57.0');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12570')");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.54.0 ~ v12.58.0');
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12580')");
     expect(whatsNewSrc).toContain('version="v12.57.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const note = [PATCH_NOTES[0].codename, PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const note = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     // the audit is told as it was: the v12.56 lines were real, 95.7% was a counting error
@@ -926,7 +926,7 @@ describe('v12.57.0 release', () => {
     // guides: the curves, the sound toggle, the grounds, the goal and the sprite count
     expect(systemGuideSrc).toContain('곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음 (v12.57)');
     expect(systemGuideSrc).toContain('패스 성공률 · 사운드 · 구장 · 카메라 (v12.57)');
-    expect(systemGuideSrc).toContain('전 114종 <code className="text-emerald-300">876</code>프레임');
+    expect(systemGuideSrc).toContain('전 116종 <code className="text-emerald-300">894</code>프레임');
     const card = tutorialSrc.slice(tutorialSrc.indexOf('v12.57.0: 경기 사운드'), tutorialSrc.indexOf('v12.56.0: 실제 반칙'));
     expect(card.length).toBeGreaterThan(400);
     expect(card).toContain('Volume2');

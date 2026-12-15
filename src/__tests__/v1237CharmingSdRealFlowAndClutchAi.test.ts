@@ -515,7 +515,7 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
     expect(sim.stats.kickoffFirstPasses).toBe(2);
     expect(sim.homeGoalsLive).toBe(1);
     expect(sim.awayGoalsLive).toBe(0);
-  });
+  }, 30_000);
 
   it('3. goal kicks: short build-up or long kick by tactics; a long kick travels >= 0.50, climbs >= 0.40 and is fought for in the air', () => {
     const base = {
@@ -1277,8 +1277,8 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
   });
 
   it('A6. 25 actions x 186 frames stay 1-connected, grounded on footY 58 and ordered L < M < S', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(114); // v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(876); // v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(116); // v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(894); // v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     const hairByTier: Record<PlayerHeightTier, (typeof PLAYER_HAIR_STYLE_IDS)[number]> = {
       S: 'spiky',
       M: 'long_flow',

@@ -5,6 +5,83 @@
 
 ---
 
+## v12.58.0 — 닿아야 부는 반칙 · 몸을 던지는 선수 · 다이빙 캐치와 발 뻗는 블록 · 도움닫기 골킥과 골키퍼 배급 · 대형 갖춘 세트피스 · 그린 선 그대로의 오프사이드 · 조금 더 긴 경기
+
+> 롤백: 로컬 태그 `stable-before-v1258` · 백업 브랜치 `backup-before-v1258` (`8f3d08c`, `v12.57.0`) · 작업 브랜치 `claude/clever-hamilton-azk0u1` · 원칙: 문턱 금지 계약(연속 곡선만) · 라이브 판정 · 대본 모드(멀티 리그) 그대로 · 시뮬레이션 RNG만 · `1x / 2x / 4x` 결정론(이펙트는 화면 전용) · 64×64 한 덩어리 도트 · 런타임 의존성 추가 없음
+> 측정: 60하프 헤드리스 라이브 하프(5개 리그 실제 구단 · 전술 교대) `base3`(v12.57.0) ↔ `mt4`(최종). 표의 수치는 모두 하프당.
+
+- **1. 닿아야 부는 반칙 (`pitchSimEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchSimTypes.ts`)**
+  - 진단: 반칙으로 쓰러진 순간 가장 가까운 반칙 포즈 상대까지의 거리 — 83건 평균 `3.19m` · 최대 `12.3m` · `1.3m` 초과 70건 · `1.8m` 초과 39건. 원인 ① `tryLiveTacticalFoul`이 `LIVE_TACTICAL_FOUL_REACH_M 2.2` 안에서 굴리자마자 `beginOpenPlayFreeKick` ② `resolveTakeOnAftermath`가 돌파 동작이 끝난 뒤(제친 수비수 평균 `6.6m` 뒤) 반칙을 굴림 ③ 1대1 경합 · 카드 반칙에 몸 거리 확인 없음.
+  - `FOUL_CONTACT_REACH_M`(obstruction `0.85` · push / shove `1.05` · hold / handball `1.1` · tackle / high_foot `1.25` · trip `1.3` · slide `SLIDE_REACH_M − 0.1 = 1.7`) · `resolveFoulContactReachM`. `commitLiveFoul`: 닿는 거리 안이면 `whistleLiveFoul`, 밖이면 `state.pendingLiveFoul` → `stepPendingLiveFoul`이 `LIVE_FOUL_LUNGE_MAX_SEC 0.6`초 동안 `applyContactLunge`(`LIVE_FOUL_LUNGE_BURST 0.8`)로 달려들고 닿으면 휘슬, 시간 초과 · 공이 다른 선수에게 감 · 재개 · 대본 연출이면 취소(`stats.liveFoulLunges` / `liveFoulLungesMissed` / `liveFoulContactWhistles`).
+  - `resolveLiveFoulProximity(gap, reach, max)`(닿는 거리 안 1 → smoothstep → `max`에서 0)를 전술 반칙 해저드에 곱함. `LIVE_TACTICAL_FOUL_HAZARD_PER_SEC 1.4 → 4.2`(근접 가중으로 줄어든 몫을 되돌림).
+  - 제친 수비수 반칙: `pitchSkillBallPhysics`의 페인트 순간(`p` 0.42, wrong-footed)에 `state.takeOnBeatMoment`를 남기고 `resolveTakeOnBeatFoul`이 같은 틱에 판단(`TAKE_ON_FOUL_SHARE 1.3 → 2.8` × `resolveDuelFoulChance` × 근접 `TAKE_ON_FOUL_MAX_GAP_M 4.5`). `resolveTakeOnAftermath`는 통계 · 연속 돌파만.
+  - 1대1 경합 충돌: `DUEL_CLASH_FRONT_M 0.8` · `DUEL_CLASH_SIDE_M 0.55` 안일 때만 반칙(`stats.duelFoulsNoContact`), 카드 반칙도 같은 닿음 확인.
+  - | 항목 | 전 | 후 |
+    |---|---|---|
+    | 반칙 거리 평균 / 최대 | `3.19m` / `12.3m` | `0.91m` / `1.32m` |
+    | `1.3m` 초과 / `1.8m` 초과 | 70 / 39 (83건) | 1 / 0 (71건) |
+    | 반칙 · 경고 | `1.38` · `0.50` | `1.18` · `0.33` |
+    | 달려들었지만 못 닿음 · 경합 무접촉 | – | `0.57` · `0.22` |
+    | 전술 반칙 · 돌파 반칙 | – | `0.80` · `0.18` |
+- **2. 몸을 던지는 선수 (`pitchTacticalAiEngine.ts` · `pitchSimEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchSdSpriteRig.ts` · `pitchPixelSprites.ts` · `PitchMatch2D.tsx` · `pitchStadiumRenderer.ts`)**
+  - 전력 복귀: 상대 공일 때 `resolveRecoveryRunShare(agent, 공이 지나간 깊이, 자리까지 남은 깊이)` = smoothstep(`RECOVERY_RUN_FROM_GAP 0.02 ~ FULL_GAP 0.19`) × `resolveRecoveryRunEffort`(phy · def · IQ · pac 로지스틱 + 압박 성향, 체력 탱크, `0.2~1`) × 라인 가중(GK 0 · DF 1 · MF 0.88 · FW 0.42), `sprintDemand`를 그만큼 1로 끌어올림(`stats.recoveryRunTicks` 하프당 약 `3,300`틱).
+  - 끝까지 쫓기: `resolveKeepInChaseSpot`(만날 점이 라인 밖이면 공의 진행선이 라인 안쪽 `0.8%`에 닿는 점), `KEEP_IN_CHASE_EFFORT 1.06 → 1.1`. 슬라이딩으로 살리기 `tryKeepInSlide` → `stepPendingKeepIn` → `hookKeepIn`: 마지막 팀 선수 중 공의 직선 경로와 `resolveSlideGlideM`(지수 감쇠 `SLIDE_GLIDE_DECAY 2.2`) 미끄러짐이 `0.04초` 간격으로 만나는 시점이 있을 때만, 의지 `resolveKeepInWillingness` 곡선, 발 닿기 `KEEP_IN_TOE_REACH_M`, 몸은 `stepCommittedSlideBody`가 잡음(`applyAgentSteering`이 건너뜀). 실측상 라인 앞 공에서 가장 가까운 선수 중앙값이 약 `8m`라 하프당 `0.03~0.07` — 억지로 늘리지 않음.
+  - 새 동작 `gk_dive_catch` 10f(`15.2Hz · 0.66초`, 화면 체공 `0,1,2,4,4,3,1,0,0,0`, 먼지 · 바람 선 · 글러브 스파크 · 착지 잔디, `PITCH_KEEPER_HANDS_HOLD_ACTIONS`, `KEEPER_CATCH_CONTACT_TIMER = 0.4 × 0.66 × 1.4`) — 쭉 뻗은 몸으로 잡은 선방(`resolveShotBodyContact` 잠금 `0.5`) · Director 스트레치 캐치, `stats.gkDiveCatches` 하프당 `1.68`.
+  - 새 동작 `block_lunge` 8f(`17.4Hz · 0.46초`, 옆으로 서서 다리 뻗기, 지면 동작) — 공 `z > BLOCK_LUNGE_MIN_Z 0.035`인 슈팅 블록(그 아래는 `slide_tackle`), 블록 하프당 `1.17`.
+  - 전 `116종` · `894프레임`(87종 8f + 23종 6f + 6종 10f, 스트립 `57216px`), 둘 다 `PITCH_SPRITE_ON_DEMAND_ACTIONS`(지연 베이킹 `77`종), 4-연결 1덩어리 · 클리핑 0 · 이웃 중복 프레임 0(S/M/L × 헤어 2종). PNG 컨택트 시트 검수 후 `block_lunge`는 정면 런지에서 옆모습 다리 뻗기로 다시 그림.
+- **3. 골키퍼: 골킥과 배급 (`pitchRestartEngine.ts` · `pitchGoalkeeperEngine.ts`)**
+  - 멈칫거림 원인: 골키퍼를 공 위 자리에 바로 세우고(정지 걸음 프레임) 제자리 킥, 재개 상한(`capForced`)에 걸리면 도움닫기를 한 번 더 시작. → 공을 놓을 때 목표를 정하는 `placeGoalKickBall`(`resolveGoalKickAim`: 짧은 빌드업은 덜 압박받는 센터백, 칩 · 롱킥은 지정 대상), `GOAL_KICK_SPOT_DEPTH 0.05`, 중앙에서 `GOAL_KICK_SPOT_MIN/MAX_OFF_Y 0.045~0.112`(`3.1~7.6m`).
+  - `resolveGoalKickRunUpMark`: 킥 방향 뒤로 `GOAL_KICK_BACKSTEP_M` `2.4 / 3.6 / 4.6m`, 옆 `GOAL_KICK_BACKSTEP_SIDE_M` `1.1 / 1.7 / 2.1m`(자기 골라인 쪽 → 골 중앙 쪽). 물러나는 동안 매 틱 `applyAgentSteering`(멈춘 걸음 프레임 없음), 도움닫기 `GOAL_KICK_RUN_UP_MIN/MAX_SEC 0.3~0.85`, 임팩트 프레임 리드 `GOAL_KICK_PASS_STRIKE_LEAD_SEC 2/16.6` · `POWER 3/17.8`. 상한에 걸린 골킥은 바로 참.
+  - 잡은 뒤: `GK_ROAM_SIDE_SHARE` · `GK_ROAM_DEPTH`로 배급 쪽 박스 안을 걷고 `GK_HOLD_SCAN_SEC 0.55`마다 다시 읽음, 길이 없으면 `extendKeeperLook`(`GK_CALM_EXTRA_LOOK_SEC 1.8` · `GK_FAST_EXTRA_LOOK_SEC 0.55`). 읽기 `resolveKeeperReleaseReadSkill`(kic 0.4 · IQ 0.35 · 침착성 0.25) → 필요한 공간 `resolveKeeperReleaseNeedScale 1.3~0.7`, 사이드 발리 몫 `resolveKeeperSideVolleyShare`(kic 로지스틱), 배급 확률은 모두 로지스틱.
+  - 자리 잡기: 공 튀기기 · 라인 손짓을 원하는 홀드는 `GK_HOLD_SETTLE_MAX_SEC 1.4` 안에서 그 자리에 서서 먼저 하고 걸어 나감. 튀기기는 `bounceCount` 1~2번(`isKeeperHeldBounceCycleDone`, 공이 손에 돌아온 순간 끝) · 그만큼 홀드 연장(`GK_HOLD_CAP_SEC` 안). 30하프: 공 튀기기 `0 → 0.23` · 라인 손짓 `0.17 → 0.67`(로밍만 넣었을 때 `0.03`).
+  - | 항목 | 전 | 후 |
+    |---|---|---|
+    | 골킥 · 도움닫기 | `1.60` · 0 | `1.77` · `1.72` |
+    | 골킥 한 번 | `2.37초` | `3.33초` |
+    | 잡은 뒤 둘러보기 | 0 | `3.95` |
+    | 배급(60하프) | 펀트 약 `67%` | 펀트 `31%` · 사이드 발리 `21%` · 굴리기 `21%` · 내려놓기 `16%` · 오버암 `12%` |
+- **4. 과감한 공격 (`pitchTeamplayCombo.ts` · `pitchSkillBallPhysics.ts` · `pitchTacticalAiEngine.ts` · `pitchPixelSprites.ts` · `PitchMatch2D.tsx`)**
+  - `selectShotStyle`: 스타일 문턱을 `resolveShotStyleWillingness(attr, min)`(`min − 4`에서 0.5인 로지스틱)로, 헤더 유효 슈팅은 `resolveShotOnTargetChance(…, header)`가 aer 반영. 원터치: `first_time_header` 옵션(`resolveFirstTimeHeadShare` z `0.2~0.3` smoothstep, `resolveFirstTimeHeaderSkill`), 발리 의지 `resolveFirstTimeVolleyWillingness`(sho `64` 로지스틱, 전엔 `sho >= 64` 컷).
+  - 파포스트 크로스: `resolveFarPostCrossSpot`(깊이 `FAR_POST_CROSS_DEPTH 0.925` · 중앙에서 `FAR_POST_CROSS_Y 0.075`, pull = 반대편 위치 × 도달 거리 `4~13m` smoothstep × (`0.5 + 0.5`·aer 로지스틱) × 빈 정도(`0.25~1`) × 크로스 시야) — 그 지점이 원래 지점보다 비었으면 목적지를 pull만큼 옮기고 `resolveFarPostCrossArc`로 궤적 `0.8`까지 높임.
+  - 4배속 가벼운 이펙트: `PITCH_FX_4X_LIGHT_KINDS`(`kick_arc` · `header_shock` · `impact_flash` · `save_starburst`) 1개 · `PITCH_FX_4X_LIGHT_SIZE 0.8`, 나머지 4배속 스폰은 0. `PitchMatch2D`는 4배속에 들어갈 때만 풀을 비우고 슈팅 순간(`shotStrikeSeq`) 궤적 · 헤더 충격파, 골 · 선방 섬광만.
+  - | 항목 | 전 | 후 |
+    |---|---|---|
+    | 헤더 · 원터치 발리 · 감아 차기 슈팅(60하프) | `5` · `33` · `37` | `21` · `45` · `44` |
+    | 컷인 감아 차기 · 스루패스 · 단독 돌파 슈팅(60하프) | `14` · `28` · `77` | `24` · `50` · `92` |
+    | 크로스(오픈) · 높이 띄운 · 파포스트 · 바이라인 | `1.83` · `0.52` · `0.42` · `0.20` | `1.80` · `0.57` · `0.45` · `0.28` |
+    | 치고 달리기 · 전진 드리블 · 연속 돌파 | `1.40` · `2.97` · `0.28` | `1.68` · `3.77` · `0.48` |
+    | 골 종류(60하프) 크로스 발리 · 중거리 · 컷인 | `5` · `17` · `2` | `9` · `20` · `0` |
+- **5. 대형 갖춘 세트피스 (`pitchRestartEngine.ts`)**
+  - `isFormationGatedRestart`(코너킥 — 기습 퀵 코너 루틴 제외, 직접 · 크로스 프리킥), `resolveSetPieceFormationParts / Share`(공격수 홀드 지점 `SET_PIECE_MARK_IN/OUT_M 1.2/3.4`, 마커 `resolveCornerMarkerSpot` 골문 쪽 `2.2/4.6`, 벽 `0.6/2.4` smoothstep), 기다릴수록 필요한 비율이 `SET_PIECE_FORMATION_RELAX 0.22`만큼 줄고 `SET_PIECE_FORMATION_MAX_WAIT_SEC 4.5`면 진행, `SET_PIECE_FORMATION_WAVE_SEC 0.9`에 손짓, 재개 상한은 기다린 만큼 늘어남. 퀵 코너는 하이라이트 직전 · 그 루틴일 때만.
+  - | 항목 | 전 | 후 |
+    |---|---|---|
+    | 코너킥 공격 / 수비 자리 비율 | `57%` / `76%` | `67%` / `96%` |
+    | 크로스 프리킥 공격 · 직접 프리킥 벽 | `6%` · `100%` | `33%` · `100%` |
+    | 코너킥 · 크로스 프리킥 한 번 | `4.4초` · `3.7초` | `6.4초` · `6.5초` |
+    | 게이트 대기 · 시간 초과 진행 · 퀵 코너 | – | `0.42` · `0.02` · 0 |
+- **6. 오프사이드 감사 (`pitchOffsideEngine.ts` · `PitchMatch2D.tsx`)**
+  - 버그 ① `OFFSIDE_POSITION_TOLERANCE 0.004`(약 `0.4m`) — 화면상 선을 넘은 선수가 온사이드 → `1/1500`(잔디 1px · 약 `7cm`). ② 라이브 공격 연출(`director.live`) 중 패스를 대본처럼 면제 → `isScriptedDirectorActive`(대본만 면제). ③ 슈팅 뒤 리바운드(규칙 11.2) 미판정 → `recordShotOffsideSnapshot`(슈팅 순간 그림, 패스 때 이미 오프사이드였던 슈터의 그림은 유지, 하프당 `7.3`). ④ 수비수 굴절 · 선방이 그림을 지움 → 의도적 플레이만 지우고 굴절 · 선방은 유지(하프당 `3.2`).
+  - 화면: VAR 수비 라인 · 공격수 라인은 판정 스냅숏의 좌표 그대로, `resolveOffsideLineSource`(`defender · ball · halfway`) 링 표시. 오프사이드 `0.15 → 0.20`.
+- **7. 경기장 크기 검토(변경 없음)**
+  - 시뮬은 `105×68m` 정규화 좌표 — 월드 크기는 렌더 전용이고 카메라는 도트 크기를 유지. 도트 약 `55px` ≈ `3.85m`(14.3px/m, 실제 체격의 약 2.1배), `+15%`면 `3.35m`.
+  - 60하프 겹침 측정(6틱마다, dx < 22px · dy < 30px 쌍): 선수 쌍 `0.997 → 0.727`/프레임(−27%) · 공 근처 `0.47 → 0.35` · 3명 이상 `9.3% → 5.2%`. 비용: 360px에서 보이는 경기장 −13%(또는 도트 축소), 잔디 + 조명 오프스크린 약 `15 → 20MB`(+32%), 월드 크기 참조 55곳 · 크기 고정 테스트 다수. 겹침 대부분이 공 근처 박스 안 경합(실제로 몰리는 장면) → `1600×780` 유지. 더 줄이려면 다음 후보는 렌더 전용 분리(공을 가진 선수 제외).
+- **8. 경기 시간 (`pitchSimEngine.ts`)**
+  - `LIVE_SIM_SECONDS_PER_MATCH_MINUTE 1.3 → 1.5`(싱글 플레이 라이브만, `SIM_SECONDS_PER_MATCH_MINUTE 1.2` 대본 그대로). 체력은 경기 분 단위(`computeAgentLiveStamina`)라 영향 없음. 4배속은 슬로우 · 세트피스 감속이 없으니 시뮬 시간 / 4.
+  - | 항목 | 전 (`1.3`) | 후 (`1.5`) |
+    |---|---|---|
+    | 시뮬 시간 | `97.0초` | `110.5초` |
+    | 1배속 · 2배속 · 4배속 | `110.3` · `52.6` · `24.3초` | `123.7` · `59.7` · `27.6초` |
+    | 연장 하프(시뮬, 추가 시간 제외) | `19.5초` | `22.5초` |
+    | 골 · 슈팅 · 유효 · xG | `1.18` · `6.48` · `3.42` · `0.97` | `1.30` · `7.28` · `3.87` · `0.96` |
+    | 패스 · 성공률 | `32.5` · `77.0%` | `37.0` · `78.0%` |
+    | 반칙 · 경고 · 추가 시간 · 끝 체력 | `1.38` · `0.50` · `2.35분` · `70.3` | `1.18` · `0.33` · `2.25분` · `70.3` |
+    | 패스 종류별 성공률(짧은 · 원터치 · 전진 · 스루 · 롱 · 크로스 · 키퍼) | `90.3` · `90.6` · `72.1` · `59.8` · `61.5` · `55.0` · `72.1%` | `90.5` · `87.2` · `70.5` · `61.2` · `64.5` · `57.4` · `84.6%` |
+- **9. 테스트**
+  - 새 `v1258KeeperSetPiecesOffsideContactFoulsAndEffort.test.ts` 17개(키퍼 자리 잡기 · 튀기기 사이클, 골킥 지점 · 도움닫기 표시, 키퍼 읽기 곡선, 세트피스 게이트, 오프사이드 허용 오차 · 선 출처 · 대본 면제, 반칙 닿는 거리 · 근접 곡선 · 즉시 / 달려들기 / 못 닿음 / 상황 끝, 전력 복귀 · 슬라이딩 미끄러짐 · 라인 추격 지점 · 의지, 파포스트 지점 · 궤적, 원터치 헤더 · 발리 · 슈팅 종류 곡선, 실제 3하프 반칙 거리 · 다이빙 캐치 · 시계, 새 동작 베이크, 4배속 이펙트, 릴리스).
+  - 조정: `pitchPixelSprites` · `v1245`(동작 `116` · 프레임 `894` · 스트립 `57216` · 지연 `77` · 공중 · 런지 · 누운 프레임 목록), `v1232` 골킥 지점, `v1242` 오프사이드 허용 오차 · 스냅숏, 릴리스 테스트(v12.58.0 · 탭 `v12580 ~ v12540`, `v12.53` 탭 내려감, PATCH_NOTES 인덱스 +1, v12.57 `FEATURE`), 4배속 이펙트 기대값(가벼운 4종 1개), `v1233` 마지막 동작 `block_lunge`, `v1236` 8 · 10프레임 수 `87 · 6`, `v12381` 화면 체공 목록 · `v1255` 캐치 접촉 목록 + `gk_dive_catch`, 무거운 베이킹 · 킥오프 테스트 2개 시간 제한 `30초`(전체 실행 부하에서 5초 초과).
+
+---
+
 ## v12.57.0 — 선 대신 곡선으로 고르는 선수 · 제대로 센 패스 성공률 · 경기 사운드 · 통통 튀는 도트 모션 · 오버헤드킥과 무릎 슬라이딩 · 구장마다 다른 잔디 · 입체 골대 · 공을 앞서 보는 카메라
 
 > 롤백: 로컬 태그 `stable-before-v1257` (`69a195a`, `v12.56.0`) · 작업 브랜치 `claude/exciting-cori-8xj06z` · 원칙: 라이브 판정 · 대본 모드 · `1x / 2x / 4x` 결정론(시뮬레이션 RNG만 · 소리 · 흔들림 · 카메라 · 세리머니 변형은 화면 전용) · 64×64 한 덩어리 도트 · 런타임 의존성 추가 없음

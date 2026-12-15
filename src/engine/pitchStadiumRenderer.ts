@@ -1150,7 +1150,10 @@ export function drawStadiumWorldShadows(
     const fx = Math.round(sp.x);
     const fy = Math.round(sp.y);
     const isAirborne =
-      pl.spriteAction === 'header_jump' || pl.spriteAction === 'gk_dive' || pl.spriteAction === 'knockdown_header';
+      pl.spriteAction === 'header_jump' ||
+      pl.spriteAction === 'gk_dive' ||
+      pl.spriteAction === 'gk_dive_catch' ||
+      pl.spriteAction === 'knockdown_header';
     const isSlide = pl.spriteAction === 'slide_tackle';
 
     // Tight ground contact AO directly under boots

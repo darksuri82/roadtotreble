@@ -378,10 +378,11 @@ describe('v12.42.0 Law 11 offside, VAR and the indirect free kick', () => {
     const awayAttack = [{ x: 0.2, y: 0.5 }, { x: 0.03, y: 0.48 }, { x: 0.03, y: 0.52 }];
     expect(computeOffsideLineX(awayAttack, 0.5, false)).toBeCloseTo(0.03, 9);
 
-    // own half is always onside; level (within the 0.4 m tolerance) is onside
-    expect(OFFSIDE_POSITION_TOLERANCE).toBe(0.004);
+    // own half is always onside; level (v12.58: within one turf pixel) is onside
+    expect(OFFSIDE_POSITION_TOLERANCE).toBeCloseTo(1 / 1500, 12);
     expect(isInOffsidePosition(0.49, 0.4, true)).toBe(false);
-    expect(isInOffsidePosition(0.783, 0.78, true)).toBe(false);
+    expect(isInOffsidePosition(0.7805, 0.78, true)).toBe(false);
+    expect(isInOffsidePosition(0.783, 0.78, true)).toBe(true);
     expect(isInOffsidePosition(0.786, 0.78, true)).toBe(true);
     expect(isInOffsidePosition(0.214, 0.22, false)).toBe(true);
     expect(resolveOffsideExcess(0.8, 0.78, true)).toBeCloseTo(0.02, 9);
@@ -611,8 +612,8 @@ describe('v12.42.0 ball handling', () => {
   }, 180_000);
 
   it('9. 30 actions / 216 frames: dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear are 6 real frames', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(114); // v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(876); // v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(116); // v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(894); // v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     for (const action of ['dribble_cut', 'sole_roll_turn', 'chest_trap', 'gk_sweep_clear'] as const) {
@@ -817,20 +818,20 @@ describe('v12.42.0 larger pitch and spacing', () => {
     }
     // v12.54.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
     // the five-tab popup with v12.46.0, the v12.42.1 tab with v12.47.0)
-    expect(CURRENT_APP_VERSION).toBe('v12.57.0');
-    expect(PATCH_NOTES[4].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[6].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[7].version).toBe('v12.51.0');
     expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[8].version).toBe('v12.50.0');
     expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[15].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[16].version).toBe('v12.42.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[15]))).toBe(false);
+    expect(PATCH_NOTES[9].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[16].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[17].version).toBe('v12.42.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[16]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12570')");
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[17]))).toBe(false);
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12580')");
     expect(whatsNewSrc).not.toContain('version="v12.42.0"');
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
   });

@@ -42,6 +42,7 @@ import {
   PitchSpriteSheetCache,
   resolveAgentSpriteFrame,
   type PitchSpriteStripCanvas,
+  PITCH_FX_4X_LIGHT_KINDS,
 } from '../engine/pitchPixelSprites';
 import {
   createPitchSimState,
@@ -95,6 +96,8 @@ const V1245_AIRBORNE_ACTIONS = [
   'quick_hop_adjust',
   // v12.57: the bicycle kick leaves the turf like the scissors
   'shot_bicycle_kick',
+  // v12.58: the diving catch is airborne like the dive
+  'gk_dive_catch',
 ];
 
 /** v12.38.0 cell growth (52 -> 64px) used to scale the old pixel-distance thresholds. */
@@ -188,13 +191,13 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
   it('1. 64x64 x 186-frame specification covers all 25 actions with strictly disjoint ranges and non-snapping shield_scan', () => {
     expect('PITCH_ACTION_TO_BASE_POSE' in pitchPixelSpritesModule).toBe(false);
     // v12.38.0 spec lock: 64x64 cell (was 52x52), 25 actions (was 20), 186 frames (was 146)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(114); // v12.57: +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54: +jostle_sprint; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(116); // v12.58 +diving catch, block lunge; v12.57: +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54: +jostle_sprint; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
     expect(PITCH_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(876); // v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54: -> 700 (jostle_sprint 8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
-    expect(PITCH_SPRITE_STRIP_W).toBe(56064); // v12.57: 876 frames x 64; v12.54: 700 frames x 64; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(894); // v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54: -> 700 (jostle_sprint 8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_STRIP_W).toBe(57216); // v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.54: 700 frames x 64; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
@@ -326,6 +329,9 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       // v12.57 the bicycle kick and the knee slide
       shot_bicycle_kick: 10,
       celebrate_knee_slide: 8,
+      // v12.58 the diving catch and the body block
+      gk_dive_catch: 10,
+      block_lunge: 8,
     };
 
     const seenIndices = new Set<number>();
@@ -376,6 +382,9 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           'foul_get_up',
           // v12.57: the bicycle kick lays the body out flat in the air like the scissors
           'shot_bicycle_kick',
+          // v12.58: the diving catch lays out like the dive, the block lunge throws the body sideways
+          'gk_dive_catch',
+          'block_lunge',
         ];
         if (!lunges.includes(action)) {
           // v12.38.0: pixel bounds scaled by 64/52 (~1.23) from the 52px cell (|dx| 8, dy -6..14).
@@ -426,6 +435,8 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       ...[3, 4, 5, 6, 7].map((k) => PITCH_SPRITE_ACTION_SPECS.shot_diving_header.startFrame + k),
       // v12.47: the tripped man ends flat on the turf
       ...[3, 4, 5, 6, 7].map((k) => PITCH_SPRITE_ACTION_SPECS.foul_trip_fall.startFrame + k),
+      // v12.58: the diving catch lies flat like the dive from its full stretch to the end
+      ...[3, 4, 5, 6, 7, 8, 9].map((k) => PITCH_SPRITE_ACTION_SPECS.gk_dive_catch.startFrame + k),
     ]);
     const airborneSet = new Set<number>(
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne && !lyingFrames.has(f.frameIndex)).map(
@@ -852,9 +863,10 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
 
     for (const kind of allKinds) {
       const s4 = pool.spawn({ kind, x: 0.5, y: 0.5, speedMult: 4 });
-      expect(s4).toBe(0);
+      // v12.58: 4x stays light - only the strike arc / header shock / goal and save bursts, one each
+      expect(s4).toBe(PITCH_FX_4X_LIGHT_KINDS.has(kind) ? 1 : 0);
     }
-    expect(pool.getActiveCount()).toBe(0);
+    expect(pool.getActiveCount()).toBe([...allKinds].filter((k) => PITCH_FX_4X_LIGHT_KINDS.has(k)).length);
 
     const pool1x = new PitchFxPool();
     const pool2x = new PitchFxPool();

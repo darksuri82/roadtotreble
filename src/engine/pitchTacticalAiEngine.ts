@@ -4,6 +4,7 @@ import type {
   PitchPassPatternId,
   PitchShotStyleId,
   PitchSimState,
+  PlayerAgentProfile,
   PlayerAgentState,
   SimVec2,
   TeamRelationalPlanCache,
@@ -1232,7 +1233,7 @@ export function launchOpenPlayShotOnGoal(
   const cornerY = side < 0 ? OPEN_PLAY_SHOT_CORNER_MIN_Y + cornerInset : OPEN_PLAY_SHOT_CORNER_MAX_Y - cornerInset;
 
   // 2) Execution: finishing keeps it inside the post, a poor strike drifts onto / past the frame
-  const keptOnTarget = nextSimRng(state) < resolveShotOnTargetChance(carrier, airborne);
+  const keptOnTarget = nextSimRng(state) < resolveShotOnTargetChance(carrier, airborne, shotStyle === 'power_header');
   const postY = side < 0 ? GOAL_POST_Y_MIN : GOAL_POST_Y_MAX;
   let aimY = cornerY;
   let frameStrike = false;
@@ -2694,6 +2695,8 @@ export function executeCarrierUtilityDecision(
     laneSafety: number;
     /** v12.39 give-and-go: the value is the return ball into the space behind the wall's marker. */
     isWallPass?: boolean;
+    /** v12.58 share (0..1) of the cross aimed at the far post on the blind side instead of his feet. */
+    farPostPull?: number;
   };
   const originXT = sampleExpectedThreat(isHome, carrier.x, carrier.y);
   const wallPassPossible =
@@ -2867,7 +2870,18 @@ export function executeCarrierUtilityDecision(
       }
     }
     let destX = clamp(mate.x + rawLeadDx, 0.05, 0.95);
-    const destY = clamp(mate.y + rawLeadDy, 0.05, 0.95);
+    let destY = clamp(mate.y + rawLeadDy, 0.05, 0.95);
+    // v12.58 the far post: a cross can be hung up beyond the near men to where he can get, on the blind
+    // side of his marker (he peels off onto it as it is in the air), when the far post is the freer spot
+    let farPostPull = 0;
+    if (isBoxCross) {
+      const fp = resolveFarPostCrossSpot(isHome, carrier, mate, defenders);
+      if (fp.pull > 0 && evaluateSpotClearance(fp, defenders) >= evaluateSpotClearance({ x: destX, y: destY }, defenders) - 0.02) {
+        farPostPull = fp.pull;
+        destX = lerp(destX, fp.x, fp.pull);
+        destY = lerp(destY, fp.y, fp.pull);
+      }
+    }
     if (inBoxZone || inFinalThird) {
       const minAllowedDepth = Math.max(
         inBoxZone ? 0.50 : 0.48,
@@ -3013,6 +3027,7 @@ export function executeCarrierUtilityDecision(
       deltaXT: sampleExpectedThreat(isHome, destX, destY) - originXT,
       laneSafety,
       isWallPass,
+      farPostPull,
     });
   }
   let bestPassScore = 0;
@@ -3826,7 +3841,57 @@ export function executeCarrierUtilityDecision(
           ? '#34d399'
           : undefined,
     passPattern: chosen.passPattern,
+    // v12.58 the ball to the far post is hung up over the near men (a higher, longer arc)
+    maxArcZ:
+      chosen.isBoxCross && (chosen.farPostPull ?? 0) > 0
+        ? resolveFarPostCrossArc(Math.hypot(passDestX - carrier.x, passDestY - carrier.y), chosen.farPostPull ?? 0)
+        : undefined,
   });
+  if (chosen.isBoxCross && (chosen.farPostPull ?? 0) >= 0.35) state.stats.farPostCrosses = (state.stats.farPostCrosses ?? 0) + 1;
+}
+
+/** v12.58 the far-post spot of a cross: ~8 m out, ~1.4 m beyond the far post (Law 1: 7.32 m goal). */
+export const FAR_POST_CROSS_DEPTH = 0.925;
+export const FAR_POST_CROSS_Y = 0.075;
+
+/**
+ * v12.58 where a cross to the far post goes and how much of the ball is aimed there (0..1): the share
+ * grows as the man is central or already on the far side, can get to the spot while the ball hangs
+ * (~6 m), and is a man for the air (a curve of aer); the side the ball comes from decides the far post.
+ */
+export function resolveFarPostCrossSpot(
+  isHome: boolean,
+  carrier: PlayerAgentState,
+  mate: PlayerAgentState,
+  defenders: PlayerAgentState[],
+): { x: number; y: number; pull: number } {
+  const farSide = carrier.y >= 0.5 ? -1 : 1;
+  const x = atkX(isHome, FAR_POST_CROSS_DEPTH);
+  const y = 0.5 + farSide * FAR_POST_CROSS_Y;
+  // a man level with the middle can still peel off to it (half the pull), one on the far side all of it
+  const onFar = clamp(((mate.y - 0.5) * farSide + 0.07) / 0.14, 0, 1);
+  // he gets there while the ball hangs (~1.3 s): full within 4 m, nothing beyond 13 m
+  const reachM = meterDist(x - mate.x, y - mate.y);
+  const reachT = clamp((reachM - 4) / 9, 0, 1);
+  const reach = 1 - reachT * reachT * (3 - 2 * reachT);
+  const aer = mate.profile.attrs.aer ?? 60;
+  const air = 1 / (1 + Math.exp(-(aer - 62) / 6));
+  // a defender already standing on the spot takes most of it away (the near ball / his feet stay the picture)
+  let nearestM = 99;
+  for (let i = 1; i < defenders.length; i += 1) {
+    if (defenders[i].sentOff) continue;
+    nearestM = Math.min(nearestM, meterDist(x - defenders[i].x, y - defenders[i].y));
+  }
+  const free = 0.25 + 0.75 * clamp((nearestM - 1) / 3.5, 0, 1);
+  const cro = carrier.profile.attrs.cro ?? 60;
+  const vision = 0.6 + 0.4 / (1 + Math.exp(-(cro - 66) / 6));
+  return { x, y, pull: clamp(onFar * reach * (0.5 + 0.5 * air) * free * vision, 0, 1) };
+}
+
+/** v12.58 the arc of a ball to the far post: the cross's own (dist x 1.4) lifted toward 0.8 by the pull. */
+export function resolveFarPostCrossArc(dist: number, pull: number): number {
+  const base = clamp(dist * 1.4, 0.4, 0.95);
+  return clamp(lerp(base, Math.max(base, 0.8), clamp(pull, 0, 1)), 0.4, 0.95);
 }
 
 /** v12.46 elite 1v1 stalk: his man this far off (he has room to walk at him), IQ and a share of the time. */
@@ -5177,10 +5242,20 @@ export function updateTeamAgentsTactical(params: {
       }
       const meet = looseMeet[i] ?? { x: state.ball.x, y: state.ball.y };
       const restsIn = isLooseBallComingToRestInside(state.ball);
+      // v12.58 a ball running out off his own side's touch is chased all the way to the line (the
+      // keep-in slide); the other side's man lets it go and stops short of the line
+      const keepInChase = !restsIn && state.ball.lastTouchTeamIsHome === isHome;
+      // v12.58 a ball running out is run down to the point where it is about to cross the line (not
+      // to where it would stop beyond it, clamped back onto the line further along)
+      const keepInSpot = keepInChase ? resolveKeepInChaseSpot(state.ball, meet) : null;
       applyAgentSteering({
         agent,
-        targetX: clampBallChaseTarget(meet.x, state.ball.x, AGENT_IN_PLAY_MIN_X, AGENT_IN_PLAY_MAX_X, restsIn),
-        targetY: clampBallChaseTarget(meet.y, state.ball.y, AGENT_IN_PLAY_MIN_Y, AGENT_IN_PLAY_MAX_Y, restsIn),
+        targetX: keepInSpot
+          ? keepInSpot.x
+          : clampBallChaseTarget(meet.x, state.ball.x, AGENT_IN_PLAY_MIN_X, AGENT_IN_PLAY_MAX_X, restsIn),
+        targetY: keepInSpot
+          ? keepInSpot.y
+          : clampBallChaseTarget(meet.y, state.ball.y, AGENT_IN_PLAY_MIN_Y, AGENT_IN_PLAY_MAX_Y, restsIn),
         sprintDemand: 1.0,
         teammates: agents,
         opponents: oppAgents,
@@ -5189,7 +5264,9 @@ export function updateTeamAgentsTactical(params: {
         dt: effDt,
         skipSeparation: true,
         noArriveSlowdown: true,
-        speedBoost: i === looseChaserIdx ? LOOSE_CHASE_SPEED_BOOST : LOOSE_SECOND_CHASE_SPEED_BOOST,
+        speedBoost:
+          (i === looseChaserIdx ? LOOSE_CHASE_SPEED_BOOST : LOOSE_SECOND_CHASE_SPEED_BOOST) *
+          (keepInChase ? KEEP_IN_CHASE_EFFORT : 1),
         isDefendingTeam: !hasBall,
       });
       state.stats.looseChaseTicks = (state.stats.looseChaseTicks ?? 0) + 1;
@@ -6168,6 +6245,18 @@ export function updateTeamAgentsTactical(params: {
       paceMult = SHAPE_DRIFT_BACK_PACE;
     }
 
+    // v12.58 the recovery run: out of possession, a man the ball has gone past (it is nearer his own goal
+    // than he is) and whose place is back there runs back hard, on a curve of how far it has gone by and
+    // of his engine (legs, defending, reading, pressing appetite) and what is left in his tank
+    if (!hasBall && i !== 0 && paceMult === undefined && !state.restart && state.ball.ownerTeamIsHome === !isHome) {
+      const recover = resolveRecoveryRunShare(agent, agentDepthNow - ballDepth, agentDepthNow - getAttackDepth(isHome, targetX));
+      if (recover > 0) {
+        const lifted = lerp(sprintDemand, 1, recover);
+        if (lifted > sprintDemand + 0.02) state.stats.recoveryRunTicks = (state.stats.recoveryRunTicks ?? 0) + 1;
+        sprintDemand = Math.max(sprintDemand, lifted);
+      }
+    }
+
     applyAgentSteering({
       agent,
       targetX,
@@ -6184,6 +6273,32 @@ export function updateTeamAgentsTactical(params: {
       pursuitVel: pursuitNow,
     });
   }
+}
+
+/** v12.58 the recovery run starts once the ball is this far past him (~2 m) and is full at ~20 m. */
+export const RECOVERY_RUN_FROM_GAP = 0.02;
+export const RECOVERY_RUN_FULL_GAP = 0.19;
+/** ... only toward a place at least this far back (~1.5 m): a man already in it holds. */
+export const RECOVERY_RUN_MIN_BACK = 0.014;
+/** Line men run back flat out; midfield nearly as hard; a front man only partly (he is the outlet). */
+const RECOVERY_RUN_LINE_WEIGHT: Readonly<Record<PlayerAgentProfile['position'], number>> = { GK: 0, DF: 1, MF: 0.88, FW: 0.42 };
+
+/** v12.58 his appetite for the run back: 0.35..1 on a curve of legs / defending / reading / press, x tank. */
+export function resolveRecoveryRunEffort(agent: PlayerAgentState): number {
+  const a = agent.profile.attrs;
+  const engine = (a.phy ?? 65) * 0.4 + (a.def ?? 55) * 0.25 + resolveAgentFootballIq(agent.profile) * 0.2 + (a.pac ?? 65) * 0.15;
+  const will = 1 / (1 + Math.exp(-(engine - 62) / 7));
+  const tank = clamp(0.5 + (agent.staminaPct - 30) / 120, 0.5, 1);
+  return clamp((0.35 + 0.45 * will + 0.2 * clamp(agent.profile.pressEagerness, 0, 1)) * tank, 0.2, 1);
+}
+
+/** v12.58 share of the gap between his shape pace and a flat-out sprint the recovery run takes (0..1). */
+export function resolveRecoveryRunShare(agent: PlayerAgentState, ballPastGap: number, backToPlace: number): number {
+  if (backToPlace < RECOVERY_RUN_MIN_BACK) return 0;
+  const t = clamp((ballPastGap - RECOVERY_RUN_FROM_GAP) / (RECOVERY_RUN_FULL_GAP - RECOVERY_RUN_FROM_GAP), 0, 1);
+  if (t <= 0) return 0;
+  const ease = t * t * (3 - 2 * t);
+  return ease * resolveRecoveryRunEffort(agent) * RECOVERY_RUN_LINE_WEIGHT[agent.profile.position];
 }
 
 /** v12.49 drifting back into the shape in possession: a jog (~40 % of his top speed) ... */
@@ -6209,6 +6324,24 @@ export const BALL_ZONE_SUPPORT_CLEAR = 0.19;
 export const BALL_ZONE_BLOCK_CLEAR = 0.155;
 /** v12.45 loose-ball race: the nearest flat out (x1.2), a second man (x1.12) within 0.22 of his meet point. */
 export const LOOSE_CHASE_SPEED_BOOST = 1.2;
+/** v12.58 a lost cause chased to the line: run to 0.8% inside it, with the last burst of effort. */
+export const KEEP_IN_CHASE_LINE_INSET = 0.008;
+
+/**
+ * v12.58 where a man runs to keep a ball in: his meet point while it is still inside the lines,
+ * otherwise the point on its path where it reaches the line inset (the last place it can be got).
+ */
+export function resolveKeepInChaseSpot(ball: { x: number; y: number; vx: number; vy: number }, meet: SimVec2): SimVec2 {
+  const ix = KEEP_IN_CHASE_LINE_INSET;
+  const iy = KEEP_IN_CHASE_LINE_INSET * 1.5;
+  if (meet.x >= ix && meet.x <= 1 - ix && meet.y >= iy && meet.y <= 1 - iy) return meet;
+  const tx = ball.vx > 1e-6 ? (1 - ix - ball.x) / ball.vx : ball.vx < -1e-6 ? (ix - ball.x) / ball.vx : Infinity;
+  const ty = ball.vy > 1e-6 ? (1 - iy - ball.y) / ball.vy : ball.vy < -1e-6 ? (iy - ball.y) / ball.vy : Infinity;
+  const t = Math.max(0, Math.min(tx, ty));
+  if (!Number.isFinite(t)) return { x: clamp(meet.x, ix, 1 - ix), y: clamp(meet.y, iy, 1 - iy) };
+  return { x: clamp(ball.x + ball.vx * t, ix, 1 - ix), y: clamp(ball.y + ball.vy * t, iy, 1 - iy) };
+}
+export const KEEP_IN_CHASE_EFFORT = 1.1;
 export const LOOSE_SECOND_CHASE_SPEED_BOOST = 1.12;
 export const LOOSE_SECOND_CHASER_MAX_DIST = 0.22;
 /** v12.53 the longest clearance aimed at a team-mate: an outfielder's hoof / a keeper's punt (m). */

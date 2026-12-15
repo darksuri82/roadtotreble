@@ -19,8 +19,12 @@ import type {
 
 /** Halfway line: a player in his own half is never in an offside position. */
 export const OFFSIDE_HALFWAY_X = 0.5;
-/** Level is onside; a body part beyond the line by more than this (~0.4 m) is offside. */
-export const OFFSIDE_POSITION_TOLERANCE = 0.004;
+/**
+ * Level is onside; a body part beyond the line by more than this is offside. v12.58: one turf pixel
+ * (1/1500 of the length, ~7 cm) - what the VAR picture shows is what is judged (was 0.004, ~0.4 m: a
+ * man visibly beyond the drawn line was given onside).
+ */
+export const OFFSIDE_POSITION_TOLERANCE = 1 / 1500;
 /** Pre-pass hold: attackers wait this far onside of the line (a stride inside it). */
 export const OFFSIDE_HOLD_MARGIN = 0.008;
 /** Line-breaker strikers and high off-ball IQ ride the line tighter. */
@@ -138,8 +142,33 @@ export const VAR_CHECK_TITLE = 'VAR CHECK · 오프사이드 판독 중';
 export const VAR_VERDICT_TITLE_IFK = 'VAR 판정 · 오프사이드 (간접 프리킥)';
 export const VAR_VERDICT_TITLE_NO_GOAL = 'VAR 판정 · 오프사이드 (NO GOAL)';
 
-/** Restarts that can never produce an offside offence (Law 11.3). */
+/**
+ * Restarts whose ball, received directly, can never produce an offside offence (Law 11.3: throw-in,
+ * goal kick, corner kick). A penalty kick is not one of them in the Law: it is listed because nobody but
+ * the kicker may be ahead of the ball when it is taken, so no picture is needed for it.
+ */
 export const OFFSIDE_EXEMPT_RESTARTS = ['throw_in', 'goal_kick', 'corner_kick', 'penalty_kick'] as const;
+
+/**
+ * v12.58 only a scripted (multiplayer) Director route is exempt from the open-play judgement: a live
+ * attack (`director.live`) is open play and is judged like any other pass.
+ */
+export function isScriptedDirectorActive(state: Pick<PitchSimState, 'director'>): boolean {
+  return state.director !== null && state.director !== undefined && !state.director.live;
+}
+
+/** What set the line in a picture: the second-last opponent, the ball, or halfway. */
+export function resolveOffsideLineSource(
+  defenderX: number,
+  ballX: number,
+  attackIsHome: boolean,
+): 'defender' | 'ball' | 'halfway' {
+  const dDef = depthOf(attackIsHome, defenderX);
+  const dBall = depthOf(attackIsHome, ballX);
+  if (dDef >= dBall && dDef >= OFFSIDE_HALFWAY_X) return 'defender';
+  if (dBall >= OFFSIDE_HALFWAY_X) return 'ball';
+  return 'halfway';
+}
 
 function depthOf(attackIsHome: boolean, x: number): number {
   return attackIsHome ? x : 1 - x;
@@ -258,6 +287,31 @@ export function recordPassOffsideSnapshot(
   state.stats.offsideSnapshots = (state.stats.offsideSnapshots ?? 0) + 1;
 }
 
+/**
+ * v12.58 Law 11.2: a shot is the ball played by a team-mate too. A man who stood offside when it was
+ * struck and plays the rebound off the keeper's save, the frame or a defender's deflection commits an
+ * offence. Called by the shot launch right after the shooter's touch was recorded. If the shooter was
+ * himself offside when the pass to him was played, that pending picture stays: his shot is the offence.
+ */
+export function recordShotOffsideSnapshot(state: PitchSimState, shooterIsHome: boolean, shooterIdx: number): void {
+  if (state.kickoffPending) return;
+  const pending = state.passOffsideSnapshot;
+  if (
+    pending &&
+    pending.attackIsHome === shooterIsHome &&
+    pending.passerIdx !== shooterIdx &&
+    pending.offsideIdxs.includes(shooterIdx) &&
+    (state.ball.touchSeq ?? 0) > pending.seq
+  ) {
+    return;
+  }
+  const snap = buildOffsideSnapshot(state, shooterIsHome, shooterIdx);
+  snap.shot = true;
+  snap.targetIdx = null;
+  state.passOffsideSnapshot = snap;
+  state.stats.offsideShotSnapshots = (state.stats.offsideShotSnapshots ?? 0) + 1;
+}
+
 /** The offside picture for `attackIsHome` with the ball where it is now (kicker `passerIdx`). */
 export function buildOffsideSnapshot(
   state: PitchSimState,
@@ -293,7 +347,8 @@ export function buildOffsideSnapshot(
     attackerX,
     attackerY,
     simTime: state.simTime,
-    director: state.director !== null,
+    director: isScriptedDirectorActive(state),
+    lineSource: resolveOffsideLineSource(second.x, ball.x, attackIsHome),
   };
 }
 
@@ -319,23 +374,43 @@ export const OFFSIDE_CHALLENGE_NEAR = 0.012;
 export const OFFSIDE_CHALLENGE_CLOSING_SPEED = 0.02;
 
 /**
- * The first touch after a pass decides it: a team-mate who was in an offside position when the ball
- * was played is penalised. An opponent's touch (deliberate play / deflection) clears the picture unless
- * the offside target was challenging him for the ball; the passer's own touch, a dead ball or a Director
- * route clears it too.
+ * The first touch after a pass (or shot) decides it: a team-mate who was in an offside position when the
+ * ball was played is penalised. An opponent's deliberate play clears the picture unless the offside
+ * target was challenging him for the ball; v12.58 Law 11.2: a deflection off an opponent or a deliberate
+ * save does not - the picture stands and the next touch decides. The passer's own touch, a dead ball or a
+ * scripted Director route clears it too.
  */
 export function stepOffsideWatch(state: PitchSimState): PitchOffsideCall | null {
   const snap = state.passOffsideSnapshot;
   if (!snap) return null;
-  if (snap.director !== (state.director !== null) || state.restart || state.kickoffPending) {
+  if (snap.director !== isScriptedDirectorActive(state) || state.restart || state.kickoffPending) {
     state.passOffsideSnapshot = null;
     return null;
   }
   const ball = state.ball;
-  if ((ball.touchSeq ?? 0) <= snap.seq) return null;
+  const seq = ball.touchSeq ?? 0;
+  if (seq <= snap.seq) return null;
+  if (snap.director) {
+    state.passOffsideSnapshot = null;
+    return null;
+  }
+  if (ball.lastTouchTeamIsHome !== snap.attackIsHome) {
+    const kind = ball.lastTouchKind ?? 'play';
+    if (kind !== 'play') {
+      const challenge = resolveOffsideChallenge(state, snap);
+      if (challenge) {
+        state.passOffsideSnapshot = null;
+        return challenge;
+      }
+      // the ball came off him: the phase goes on from the same picture
+      snap.seq = seq;
+      state.stats.offsideDeflectionKeeps = (state.stats.offsideDeflectionKeeps ?? 0) + 1;
+      return null;
+    }
+    state.passOffsideSnapshot = null;
+    return resolveOffsideChallenge(state, snap);
+  }
   state.passOffsideSnapshot = null;
-  if (snap.director) return null;
-  if (ball.lastTouchTeamIsHome !== snap.attackIsHome) return resolveOffsideChallenge(state, snap);
   const idx = ball.lastTouchIdx;
   if (idx === snap.passerIdx || !snap.offsideIdxs.includes(idx)) return null;
   const offender = (snap.attackIsHome ? state.homeAgents : state.awayAgents)[idx];

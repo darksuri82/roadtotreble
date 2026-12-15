@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.53.0 ~ v12.57.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.54.0 ~ v12.58.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12570' | 'v12560' | 'v12550' | 'v12540' | 'v12530';
+type WhatsNewTabId = 'v12580' | 'v12570' | 'v12560' | 'v12550' | 'v12540';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12580', label: '닿아야 부는 반칙·몸을 던지는 선수·다이빙 캐치·도움닫기 골킥·대형 갖춘 세트피스·그린 선 그대로의 오프사이드·조금 더 긴 경기', badge: '12.58.0' },
   { id: 'v12570', label: '곡선으로 고르는 선수·제대로 센 패스 성공률·경기 사운드·통통 튀는 도트·오버헤드킥과 무릎 슬라이딩·구장마다 다른 잔디·입체 골대', badge: '12.57.0' },
   { id: 'v12560', label: '실제 반칙에서만 나오는 카드·쓰러졌다 일어나는 선수·실제로 나간 공만 코너킥·과감한 슈팅과 연속 돌파·통통 튀는 옆걸음·실제 추가 시간', badge: '12.56.0' },
   { id: 'v12550', label: '결과를 미리 정하지 않는 경기·좋은 장면에 걸리는 슬로우·몸을 던지는 선수·박스 안 연계·두 손으로 잡는 골키퍼', badge: '12.55.0' },
   { id: 'v12540', label: '박스 안에서만 주는 페널티킥·쫓아가는 수비·선수 판단으로 나오는 연계·새 역할 4종·침착한 골키퍼', badge: '12.54.0' },
-  { id: 'v12530', label: '속도와 피지컬 분리·실제 평가로 다시 매긴 속도와 피지컬·판단이 빠를수록 빠른 결정', badge: '12.53.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12570');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12580');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12580' && (
+            <UpdateSheet
+              version="v12.58.0"
+              isLatest
+              headline="닿아야 부는 반칙 · 몸을 던지는 선수 · 다이빙 캐치 · 도움닫기 골킥 · 대형 갖춘 세트피스 · 그린 선 그대로의 오프사이드 · 조금 더 긴 경기"
+              sections={[
+                {
+                  title: '닿아야 부는 반칙',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">멀리서 부는 반칙 없음</strong>: 반칙 판정 순간 두 선수 거리가 평균 <code className="text-rose-200">3.2m</code>(최대 12m)였던 것을, 몸이 실제로 닿는 거리 안에서만 불리게 바꿨습니다(평균 <code className="text-rose-200">0.9m</code> · 최대 <code className="text-rose-200">1.3m</code>).
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">달려드는 수비</strong>: 조금 멀면 수비수가 먼저 몸을 던지고, 그 사이에 닿지 못하면 반칙이 아닙니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '몸을 던지는 선수',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">다이빙 캐치 · 발 뻗는 블록</strong>: 골키퍼는 몸을 날려 슈팅을 품에 안고, 수비수는 슈팅 앞에 발을 뻗어 막습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">전력 복귀 · 끝까지 쫓기</strong>: 공이 뒤로 넘어가면 수비수가 전력으로 돌아오고, 나가려는 공은 끝까지 쫓아가 슬라이딩으로 살리기도 합니다. 파포스트의 빈 동료에게는 크로스를 더 높게 넘겨 줍니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '골키퍼와 세트피스',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">도움닫기 골킥</strong>: 노리는 쪽 골 에어리어에 공을 놓고, 차는 거리만큼 물러났다가 달려와 찹니다. 공을 잡으면 박스를 걸으며 살핀 뒤 굴려 주기 · 오버암 스로 · 사이드 발리 · 빌드업 · 펀트 중 고릅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-violet-300">대형 갖춘 세트피스</strong>: 코너킥과 박스 앞 프리킥은 핵심 선수들이 자리를 잡은 뒤에 찹니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '오프사이드와 경기 시간',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">그린 선 그대로</strong>: VAR 화면의 선과 같은 좌표로 판정하고, 슈팅이 키퍼 · 골대 · 수비수에 맞고 나온 공도 오프사이드 위치였다면 반칙입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">조금 더 긴 경기</strong>: 1배속 하프가 약 <code className="text-sky-200">1분 50초 → 2분</code>으로 늘어 빌드업과 세트피스에 여유가 생겼습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12570' && (
             <UpdateSheet
               version="v12.57.0"
-              isLatest
               headline="선 대신 곡선으로 고르는 선수 · 제대로 센 패스 성공률 · 경기 사운드 · 통통 튀는 도트 모션 · 오버헤드킥과 무릎 슬라이딩 · 구장마다 다른 잔디 · 입체 골대"
               sections={[
                 {
@@ -450,66 +511,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12530' && (
-            <UpdateSheet
-              version="v12.53.0"
-              headline="속도와 피지컬 분리 · 실제 평가로 다시 매긴 속도와 피지컬 · 판단(IQ)이 빠를수록 빠른 결정"
-              sections={[
-                {
-                  title: '속도와 피지컬 분리',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-yellow-300">속도(PAC)</strong>: 새 세부 능력치입니다. 최고 속도와 첫걸음을 정하고, 피지컬(PHY)은 힘 · 몸싸움 · 균형 · 점프만 맡습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">실제처럼 다른 몸</strong>: 크고 강하지만 느린 선수는 경합에서 이기고, 빠르지만 가벼운 선수는 돌파와 뒷공간 경주에서 앞섭니다. 둘 다 뛰어난 선수도 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '실제 평가로 다시 매긴 능력치',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">현역 선수</strong>: EA SPORTS FC 27 공개 능력치를 기준으로 속도와 피지컬을 매겼습니다. 예: 음바페 96 · 78, 케인 62 · 85, 홀란 87 · 90.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">나이로 깎지 않음</strong>: 나이가 들어도 빠르거나 강한 선수는 그대로이고, 레전드와 역대 스쿼드는 전성기 평가를 따릅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '판단이 빠른 선수',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">결정 속도</strong>: 판단(IQ)이 높을수록 공을 받고 더 빨리 결정합니다. 어떤 패스를 볼 수 있는지(시야)는 지금처럼 패스(PAS)가 맡습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">기존 세이브</strong>: 예전 세이브의 선수도 불러올 때 속도와 피지컬이 나뉘고, 그동안 오른 능력치는 그대로 이어집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '패스와 수비',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">드문 패스 실수</strong>: 패스는 대부분 노린 곳 근처로 가고, 크게 빗나가는 패스는 드뭅니다. 걷어내기는 닿는 거리의 동료에게, 없으면 측면으로 갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">수비수의 판단</strong>: 하이라이트에서 이길 수 있는 루즈볼은 다투고, 상대가 먼저 닿으면 골문 쪽에서 막아서며, 한참 늦으면 자리를 지킵니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
         </div>
 
         {/* Footer */}

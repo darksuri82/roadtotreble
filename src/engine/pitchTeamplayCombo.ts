@@ -45,6 +45,7 @@ import {
   resolvePassErrorDraw,
   resolvePassExecutionError,
   predictFlightPoint,
+  resolveSpecialStrikePose,
   setAgentPose,
   SUBSTEP_DT,
   triggerPitchCallout,
@@ -89,6 +90,8 @@ export const FIRST_TIME_KINDS = [
   'chip_dink',
   'diving_tap_in',
   'first_time_volley',
+  // v12.58 a cross met at head height and powered at goal
+  'first_time_header',
   // v12.54 emergent micro-combinations
   'chest_layoff_drop',
   'scoop_chip_through',
@@ -180,6 +183,8 @@ export interface TeamplayStats {
   chips: number;
   divingTapIns: number;
   volleys: number;
+  /** v12.58 crosses headed at goal first time */
+  headers: number;
   /** Carrier box finishes played with the signature body: dink over an advancing keeper / far-post slide */
   chipFinishes: number;
   tapInFinishes: number;
@@ -212,6 +217,7 @@ export function createTeamplayStats(): TeamplayStats {
     chips: 0,
     divingTapIns: 0,
     volleys: 0,
+    headers: 0,
     chipFinishes: 0,
     tapInFinishes: 0,
     directorSignatures: 0,
@@ -349,6 +355,7 @@ const CALLOUT_LABEL: Record<FirstTimeKind, string> = {
   chip_dink: '칩샷',
   diving_tap_in: '다이빙',
   first_time_volley: '발리',
+  first_time_header: '헤더',
   chest_layoff_drop: '가슴 떨구기',
   scoop_chip_through: '스쿱 스루',
   outside_boot_through: '아웃프런트',
@@ -390,6 +397,31 @@ function nearestOpponent(
 }
 
 /** 0..1 how well this receiver plays first time (IQ + passing, or IQ + shooting for a finish). */
+/**
+ * v12.58 0..1 a man's header at goal: his heading / leap first, then his finishing and his timing
+ * (reading of the flight). A curve, no heading cut-off.
+ */
+export function resolveFirstTimeHeaderSkill(agent: PlayerAgentState): number {
+  const a = agent.profile.attrs;
+  const iq = resolveAgentFootballIq(agent.profile);
+  return clamp((a.aer * 0.55 + a.sho * 0.25 + iq * 0.2 - 56) / 32, 0, 1);
+}
+
+/** v12.58 a ball met at this height (z) is a header: a smooth band from chest to head height. */
+export const FIRST_TIME_HEADER_FROM_Z = 0.2;
+export const FIRST_TIME_HEADER_FULL_Z = 0.3;
+
+/** 0..1 how much of a header (vs a volley) a ball met at this height is. */
+export function resolveFirstTimeHeadShare(z: number): number {
+  const t = clamp((z - FIRST_TIME_HEADER_FROM_Z) / (FIRST_TIME_HEADER_FULL_Z - FIRST_TIME_HEADER_FROM_Z), 0, 1);
+  return t * t * (3 - 2 * t);
+}
+
+/** v12.58 the volley is struck by a finisher on a curve (was a sho 64 cut-off). */
+export function resolveFirstTimeVolleyWillingness(sho: number): number {
+  return 1 / (1 + Math.exp(-(sho - 64) / 4));
+}
+
 export function resolveFirstTimeSkill(agent: PlayerAgentState, finish: boolean): number {
   const iq = resolveAgentFootballIq(agent.profile);
   const tech = finish ? agent.profile.attrs.sho : agent.profile.attrs.pas;
@@ -440,7 +472,9 @@ export function resolveFirstTimeChance(params: {
                         ? accent.outsideBoot
                         : kind === 'no_look_disguise_pass'
                           ? accent.noLook
-                          : accent.volley;
+                          : kind === 'first_time_header'
+                            ? (accent.volley + accent.knockdown) * 0.5
+                            : accent.volley;
   // the near-box accent: possession plays its one-touch football around the box, counter anywhere
   const nearBox = depth >= 0.6 ? 1.2 : depth >= 0.45 ? 0.8 : 0.45;
   const focus = lerp(1, nearBox, accent.nearBoxFocus);
@@ -796,7 +830,7 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
   if (ball.passPattern === 'rondo_triangle') return;
   // Law 11 first: a receiver who stood offside when it was played is flagged, never plays it first time
   const snap = state.passOffsideSnapshot;
-  if (snap && snap.offsideIdxs.includes(receiverIdx)) return;
+  if (snap && snap.attackIsHome === isHome && snap.offsideIdxs.includes(receiverIdx)) return;
   const stats = getTeamplayStats(state, isHome);
   stats.prescans += 1;
 
@@ -830,8 +864,31 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
   if (meet) {
     const depth = getAttackDepth(isHome, meet.x);
     const shotSpot = depth >= MIN_OPEN_PLAY_SHOT_DEPTH && !isZeroAngleShotSpot(meet.x, meet.y, isHome);
-    if (shotSpot && receiver.profile.attrs.sho >= 64 && roll('first_time_volley') < chance('first_time_volley', true, depth)) {
+    // v12.58 met in the air at goal: a volley for a ball at knee to chest height, a header from chest to
+    // head height (both on curves of his finishing / heading, never a cut-off)
+    const headShare = resolveFirstTimeHeadShare(meet.z);
+    if (
+      shotSpot &&
+      roll('first_time_volley') <
+        chance('first_time_volley', true, depth) * resolveFirstTimeVolleyWillingness(receiver.profile.attrs.sho) * (1 - 0.75 * headShare)
+    ) {
       options.push({ kind: 'first_time_volley', targetIdx: -1, gain: 0.03, meet });
+    }
+    if (shotSpot && headShare > 0 && options.length === 0) {
+      const headSkill = resolveFirstTimeHeaderSkill(receiver);
+      const headChance = resolveFirstTimeChance({
+        kind: 'first_time_header',
+        accent,
+        skill: headSkill,
+        understanding,
+        depth,
+        chainLength: chainLen,
+      });
+      // a cross is put in for a head: the box is where it is going to be met
+      const boxBoost = depth >= 0.84 ? 1.6 : 1.1;
+      if (roll('first_time_header') < clamp(headChance * headShare * boxBoost, 0, 0.92)) {
+        options.push({ kind: 'first_time_header', targetIdx: -1, gain: 0.035, meet });
+      }
     }
     if (roll('knockdown_header') < chance('knockdown_header', false, depth)) {
       let best = -1;
@@ -1298,9 +1355,22 @@ function playFirstTime(
   const stats = getTeamplayStats(state, isHome);
 
   // finishes
-  if (plan.kind === 'chip_dink' || plan.kind === 'diving_tap_in' || plan.kind === 'first_time_volley') {
+  if (
+    plan.kind === 'chip_dink' ||
+    plan.kind === 'diving_tap_in' ||
+    plan.kind === 'first_time_volley' ||
+    plan.kind === 'first_time_header'
+  ) {
     if (getAttackDepth(isHome, ball.x) < MIN_OPEN_PLAY_SHOT_DEPTH || isZeroAngleShotSpot(ball.x, ball.y, isHome)) return false;
-    const style = plan.kind === 'chip_dink' ? 'chip_lob' : plan.kind === 'diving_tap_in' ? 'low_driven' : 'first_time_volley';
+    const style =
+      plan.kind === 'chip_dink'
+        ? 'chip_lob'
+        : plan.kind === 'diving_tap_in'
+          ? 'low_driven'
+          : plan.kind === 'first_time_header'
+            ? 'power_header'
+            : 'first_time_volley';
+    const strikeZ = ball.z;
     state.carrierHoldTimer = 0;
     state.carrierDecisionDelay = 0.36;
     receiver.lastActionId = 'uni_shoot';
@@ -1311,6 +1381,11 @@ function playFirstTime(
     } else if (plan.kind === 'diving_tap_in') {
       setAgentPose(receiver, 'diving_tap_in', 0.4, 'none');
       stats.divingTapIns += 1;
+    } else if (plan.kind === 'first_time_header') {
+      // the leap and the snap of the neck (a low one is met with a full-length dive)
+      const pose = resolveSpecialStrikePose(state, receiver, 'power_header', strikeZ, 'header_jump');
+      setAgentPose(receiver, pose, pose === 'header_jump' ? 0.52 : 0.5, 'header_shock');
+      stats.headers += 1;
     } else {
       setAgentPose(receiver, 'volley_kick', 0.32, 'volley_spark');
       stats.volleys += 1;

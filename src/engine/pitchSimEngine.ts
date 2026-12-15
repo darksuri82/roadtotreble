@@ -14,6 +14,7 @@ import type {
   DirectorCueState,
   DirectorScrambleMode,
   PitchFoulStyle,
+  PitchPendingLiveFoul,
   PitchSimInitConfig,
   PitchSimLiveMetrics,
   PitchSimState,
@@ -69,6 +70,10 @@ import {
   isLiveOpenPlay,
   applyAgentSteering,
   applyContactLunge,
+  GOAL_POST_Y_MAX,
+  GOAL_POST_Y_MIN,
+  resolveFoulContactReachM,
+  resolveSlideGlideM,
   applyFoulContactMotions,
   LOCO_ABS_MAX_SPEED_MS,
   resolveLateralReachBonusM,
@@ -185,6 +190,8 @@ import {
   GOAL_KICK_CLIP_FLIGHT_SEC,
   THROW_IN_ARC_MIN_Z,
   THROW_IN_ARC_MAX_Z,
+  isSetPieceFormationHolding,
+  SET_PIECE_FORMATION_CLOCK_SHARE,
 } from './pitchRestartEngine';
 import type { OpenPlayRestartHooks } from './pitchRestartEngine';
 import {
@@ -255,6 +262,7 @@ import {
   resolveStrikeTemperament,
   SHAPE_DRIFT_BACK_PACE,
   triggerOpenPlayBoxAction,
+  isLooseBallComingToRestInside,
   updateTeamAgentsTactical,
 } from './pitchTacticalAiEngine';
 
@@ -324,8 +332,10 @@ export const SIM_SECONDS_PER_MATCH_MINUTE = 1.2;
 /**
  * v12.55 a live-resolved match runs its clock a little slower: its chances are really played out (every
  * one can come to nothing), so a half needs more open play to hold a real match's worth of them.
+ * v12.58 1.3 -> 1.5: a little more open play per minute (a half ~1m50s -> ~2m at 1x), so the build-up,
+ * the run back and the set pieces breathe.
  */
-export const LIVE_SIM_SECONDS_PER_MATCH_MINUTE = 1.3;
+export const LIVE_SIM_SECONDS_PER_MATCH_MINUTE = 1.5;
 
 /** v12.55 sim seconds a match minute takes in this match. */
 export function resolveSimSecondsPerMinute(state: Pick<PitchSimState, 'liveResolve'>): number {
@@ -1002,6 +1012,7 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     pendingBookings: [],
     dribbleChain: null,
     takeOnResult: null,
+    takeOnBeatMoment: null,
     addedTime: createAddedTimeState(),
     liveEvents: [],
     liveTouches: [],
@@ -2004,9 +2015,211 @@ export const SLIDING_SAVE_MIN_OUT_SPEED = 0.1;
  * Mandatory penalty-box / 6-yard-box anti-freeze guard (~0.42s threshold).
  * Eliminates any possibility of ball, attacker, defender, or GK freezing in front of goal.
  */
+/** v12.58 keep-in slide: the ball is this close to a line (m), running out at least this fast (m/s) ... */
+export const KEEP_IN_LINE_ZONE_M = 5;
+/** ... over it within this long (s) ... */
+export const KEEP_IN_WATCH_SEC = 2;
+export const KEEP_IN_MIN_OUT_SPEED_MS = 0.6;
+/** ... the chaser is running at least this fast (a slide needs his momentum, m/s) ... */
+export const KEEP_IN_MIN_RUN_MS = 2.4;
+/** ... and the stretching boot turns it back in with this share of its outward pace. */
+export const KEEP_IN_HOOK_KEEP = 0.38;
+
+/**
+ * v12.58 0..1 how readily a man throws himself in for a lost cause: his engine and fight (physical,
+ * defending, pace) and the legs he has left - a curve, no attribute cut-off.
+ */
+export function resolveKeepInWillingness(agent: PlayerAgentState): number {
+  const a = agent.profile.attrs;
+  const engine = a.phy * 0.5 + a.def * 0.2 + (a.pac ?? a.phy) * 0.3;
+  const fight = 1 / (1 + Math.exp(-(engine - 68) / 6));
+  return clamp(0.3 + fight * 0.5 + (agent.staminaPct / 100 - 0.6) * 0.3, 0.08, 0.92);
+}
+
+/**
+ * v12.58 Law 9 is not yet broken: a ball rolling over a line with a man of the side that last played it
+ * chasing it down at full pace, beyond his normal touch but within the length of a slide - he throws
+ * himself in and the stretching boot hooks it back infield (pass_sliding_save). Once per ball touch;
+ * whether he goes for it is his willingness on the seeded RNG.
+ */
+function tryKeepInSlide(state: PitchSimState): boolean {
+  const ball = state.ball;
+  if (state.pendingKeepIn) return false;
+  if (state.restart || state.kickoffPending || state.varReview || state.cardFoul) return false;
+  if (state.director && !state.director.live) return false;
+  if (ball.z > 0.08 || isBallOutOfPlay(ball)) return false;
+  const side = ball.lastTouchTeamIsHome;
+  if (side === null || side === undefined) return false;
+  const out = resolveKeepInLineRun(ball);
+  if (!out || out.outSpeed < KEEP_IN_MIN_OUT_SPEED_MS || out.lineGapM > KEEP_IN_LINE_ZONE_M || out.tOut > KEEP_IN_WATCH_SEC) return false;
+  // a ball running into the goal mouth is a shot / a goal-line matter, not a keep-in
+  if (out.overX && ball.y >= GOAL_POST_Y_MIN - 0.01 && ball.y <= GOAL_POST_Y_MAX + 0.01) return false;
+  if (isLooseBallComingToRestInside(ball)) return false;
+  const seq = ball.touchSeq ?? 0;
+  if (state.keepInTriedSeq === seq) return false;
+  const team = side ? state.homeAgents : state.awayAgents;
+  let slider: PlayerAgentState | undefined;
+  let bestGap = Infinity;
+  let bestRunMs = 0;
+  let bestMeet = 0;
+  for (const ag of team) {
+    if (ag.slotIndex === 0 || ag.sentOff || ag.touchCooldown > 0 || (ag.foulDownTimer ?? 0) > 0) continue;
+    if (ag.spriteActionLockTimer > 0.15) continue;
+    const gap = bodyGapM(ag, ball.x, ball.y);
+    if (gap <= LOOSE_CONTROL_REACH_M || gap >= bestGap) continue;
+    // he is chasing it (on the field side of it, running at it) ...
+    const runMs = Math.hypot(ag.vx * PITCH_LENGTH_M, ag.vy * PITCH_WIDTH_M);
+    if (runMs < KEEP_IN_MIN_RUN_MS) continue;
+    const towardBall = (ag.vx * (ball.x - ag.x) * PITCH_LENGTH_M * PITCH_LENGTH_M + ag.vy * (ball.y - ag.y) * PITCH_WIDTH_M * PITCH_WIDTH_M) / Math.max(1e-6, runMs * gap);
+    if (towardBall < 0.35) continue;
+    // ... and the slide (his momentum thrown along the turf) gets his toe to it before it is over the line
+    // (a lost cause he still throws himself at: a touch-and-go slide may arrive a beat too late)
+    const meet = resolveKeepInSlideMeetSec(ball, ag, resolveKeepInSlideLaunchMs(ag, runMs), Math.min(out.tOut + KEEP_IN_LOST_CAUSE_SEC, KEEP_IN_SLIDE_SEC));
+    if (meet === null) continue;
+    bestGap = gap;
+    bestRunMs = runMs;
+    bestMeet = meet;
+    slider = ag;
+  }
+  if (!slider) return false;
+  state.keepInTriedSeq = seq;
+  // the further he has to throw himself, the less sure the slide (and the less willing he is to try it)
+  const farthest = KEEP_IN_TOE_REACH_M + resolveSlideGlideM(resolveKeepInSlideLaunchMs(slider, bestRunMs), KEEP_IN_SLIDE_SEC);
+  const reachShare = clamp((farthest - bestGap) / Math.max(0.1, farthest - LOOSE_CONTROL_REACH_M), 0, 1);
+  const pGo = resolveKeepInWillingness(slider) * (0.45 + 0.55 * reachShare);
+  if (nextSimRng(state) >= pGo) {
+    state.stats.keepInSlidesDeclined = (state.stats.keepInSlidesDeclined ?? 0) + 1;
+    return false;
+  }
+  state.stats.keepInSlideAttempts = (state.stats.keepInSlideAttempts ?? 0) + 1;
+  setAgentPose(slider, 'pass_sliding_save', 0.55, 'none');
+  if (bestGap <= KEEP_IN_TOE_REACH_M) return hookKeepIn(state, slider, side);
+  // he throws himself at where the ball will be when his slide gets there: the whole run goes into it
+  const v0 = resolveKeepInSlideLaunchMs(slider, bestRunMs);
+  const aimX = ball.x + ball.vx * bestMeet;
+  const aimY = ball.y + ball.vy * bestMeet;
+  const aimM = Math.max(1e-3, meterDist(aimX - slider.x, aimY - slider.y));
+  slider.vx = ((aimX - slider.x) * PITCH_LENGTH_M * v0) / aimM / PITCH_LENGTH_M;
+  slider.vy = ((aimY - slider.y) * PITCH_WIDTH_M * v0) / aimM / PITCH_WIDTH_M;
+  slider.slideCommitTimer = KEEP_IN_SLIDE_SEC;
+  const face = Math.atan2(slider.vy, slider.vx);
+  slider.heading = face;
+  slider.facingAngle = face;
+  if (Math.abs(Math.cos(face)) > 0.25) slider.facingRight = Math.cos(face) > 0;
+  state.pendingKeepIn = { isHome: side, idx: slider.slotIndex, timer: 0 };
+  return false;
+}
+
+/**
+ * v12.58 the earliest moment (s, within `maxSec`) his slide - launched at `v0Ms` along the turf - gets
+ * his toe to the running ball (its roll read straight on, no friction: the honest pessimistic read),
+ * or null when the ball runs away from any slide he could throw.
+ */
+function resolveKeepInSlideMeetSec(ball: PitchSimState['ball'], ag: PlayerAgentState, v0Ms: number, maxSec: number): number | null {
+  for (let t = 0; t <= maxSec + 1e-9; t += 0.04) {
+    const gapM = meterDist(ball.x + ball.vx * t - ag.x, ball.y + ball.vy * t - ag.y);
+    if (gapM <= KEEP_IN_TOE_REACH_M + resolveSlideGlideM(v0Ms, t)) return t;
+  }
+  return null;
+}
+
+/** v12.58 the pace a keep-in slide starts at (m/s): his run, at least most of his top pace, a little thrown on. */
+function resolveKeepInSlideLaunchMs(agent: PlayerAgentState, runMs: number): number {
+  return Math.max(runMs, Math.max(0.06, agent.profile.baseMaxSpeed) * PITCH_LENGTH_M * 0.85) * (1 + KEEP_IN_SLIDE_BURST * 0.25);
+}
+
+/** v12.58 keep-in slide: at most this long on the turf (s), his body thrown on with this share of his top pace ... */
+export const KEEP_IN_SLIDE_SEC = 0.5;
+/** ... and he still goes for one that will be over the line this much before his toe can get there (s). */
+export const KEEP_IN_LOST_CAUSE_SEC = 0.15;
+export const KEEP_IN_SLIDE_BURST = 0.6;
+/** ... and his stretching toe gets a ball this far from his centre (m). */
+export const KEEP_IN_TOE_REACH_M = LOOSE_CONTROL_REACH_M + 0.55;
+
+/** v12.58 the line a loose ball is running at: which one, how far (m), how fast at it (m/s), when (s). */
+function resolveKeepInLineRun(ball: PitchSimState['ball']): { overX: boolean; lineGapM: number; outSpeed: number; tOut: number } | null {
+  const vxM = ball.vx * PITCH_LENGTH_M;
+  const vyM = ball.vy * PITCH_WIDTH_M;
+  const tX = vxM > 0.3 ? ((1 - ball.x) * PITCH_LENGTH_M) / vxM : vxM < -0.3 ? (ball.x * PITCH_LENGTH_M) / -vxM : Infinity;
+  const tY = vyM > 0.3 ? ((1 - ball.y) * PITCH_WIDTH_M) / vyM : vyM < -0.3 ? (ball.y * PITCH_WIDTH_M) / -vyM : Infinity;
+  const overX = tX <= tY;
+  const tOut = Math.min(tX, tY);
+  if (!Number.isFinite(tOut)) return null;
+  return {
+    overX,
+    tOut,
+    outSpeed: overX ? Math.abs(vxM) : Math.abs(vyM),
+    lineGapM: overX ? (vxM > 0 ? 1 - ball.x : ball.x) * PITCH_LENGTH_M : (vyM > 0 ? 1 - ball.y : ball.y) * PITCH_WIDTH_M,
+  };
+}
+
+/** v12.58 the slide on its way: he goes along the turf at it until his toe gets there or it is gone. */
+function stepPendingKeepIn(state: PitchSimState, dt: number): void {
+  const pk = state.pendingKeepIn;
+  if (!pk) return;
+  const ball = state.ball;
+  const team = pk.isHome ? state.homeAgents : state.awayAgents;
+  const slider = team[pk.idx];
+  const end = (missed: boolean) => {
+    state.pendingKeepIn = null;
+    if (missed) state.stats.keepInSlideMisses = (state.stats.keepInSlideMisses ?? 0) + 1;
+  };
+  if (!slider || slider.sentOff || state.restart || state.kickoffPending || state.cardFoul || state.varReview) return end(false);
+  if (ball.ownerIdx !== null || isBallOutOfPlay(ball) || ball.z > 0.12) return end(ball.ownerIdx === null);
+  pk.timer += dt;
+  if (bodyGapM(slider, ball.x, ball.y) <= KEEP_IN_TOE_REACH_M) {
+    state.pendingKeepIn = null;
+    hookKeepIn(state, slider, pk.isHome);
+    return;
+  }
+  if (pk.timer >= KEEP_IN_SLIDE_SEC) return end(true);
+  slider.spriteActionLockTimer = Math.max(slider.spriteActionLockTimer, 0.2);
+}
+
+/** v12.58 the hook: his stretching boot turns the ball back infield (the run along the line partly kept). */
+function hookKeepIn(state: PitchSimState, slider: PlayerAgentState, side: boolean): boolean {
+  const ball = state.ball;
+  const out = resolveKeepInLineRun(ball);
+  if (!out) return false;
+  const gap = bodyGapM(slider, ball.x, ball.y);
+  // his body ends at the ball along the turf (bounded, never a teleport)
+  const into = Math.max(0, gap - LOOSE_CONTROL_REACH_M * 0.8);
+  const ux = ((ball.x - slider.x) * PITCH_LENGTH_M) / Math.max(1e-6, gap);
+  const uy = ((ball.y - slider.y) * PITCH_WIDTH_M) / Math.max(1e-6, gap);
+  slider.prevX = slider.x;
+  slider.prevY = slider.y;
+  slider.x = clamp(slider.x + (ux * into) / PITCH_LENGTH_M, 0.007, 0.993);
+  slider.y = clamp(slider.y + (uy * into) / PITCH_WIDTH_M, 0.01, 0.99);
+  slider.vx *= 0.35;
+  slider.vy *= 0.35;
+  // the slide ends on the hook: he is down on the turf a beat (the pose), then up and on
+  slider.slideCommitTimer = Math.min(slider.slideCommitTimer ?? 0, 0.18);
+  const face = Math.atan2(ball.y - slider.y, ball.x - slider.x);
+  slider.heading = face;
+  slider.facingAngle = face;
+  if (Math.abs(Math.cos(face)) > 0.25) slider.facingRight = Math.cos(face) > 0;
+  if (out.overX) {
+    ball.vx = -Math.sign(ball.vx) * Math.abs(ball.vx) * KEEP_IN_HOOK_KEEP;
+    ball.vy *= 0.6;
+  } else {
+    ball.vy = -Math.sign(ball.vy) * Math.abs(ball.vy) * KEEP_IN_HOOK_KEEP;
+    ball.vx *= 0.6;
+  }
+  ball.vz = Math.max(ball.vz, 0.08);
+  ball.trail = [];
+  recordBallTouch(ball, side, slider.slotIndex);
+  slider.touchCooldown = Math.max(slider.touchCooldown, 0.45);
+  setAgentPose(slider, 'pass_sliding_save', 0.5, 'none');
+  state.stats.keepInSlides = (state.stats.keepInSlides ?? 0) + 1;
+  state.impactRing = { x: ball.x, y: ball.y, alpha: 0.7, color: '#a3e635' };
+  return true;
+}
+
 function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
   const ball = state.ball;
   const dirCue = state.director;
+  // v12.58 a keep-in slide on its way (it ends here too once the ball is out)
+  stepPendingKeepIn(state, dt);
 
   // Intentional dead-ball pauses (set-piece whistle spot or goal/VAR celebration) never trigger guard
   const blockFreezeGuard =
@@ -2040,6 +2253,9 @@ function enforcePenaltyBoxFreezeGuard(state: PitchSimState, dt: number) {
     (stallOwner !== undefined &&
       Math.hypot(stallOwner.vx, stallOwner.vy) < 0.04 &&
       Math.hypot(ball.x - stallOwner.x, ball.y - stallOwner.y) <= DRIBBLE_CONTACT_REACH));
+
+  // v12.58 a ball running out: the man chasing it down throws himself in and hooks it back infield
+  if (ball.ownerIdx === null && (ball.flightProgress >= 1 || ball.flightType === 'loose')) tryKeepInSlide(state);
 
   // 1) Loose ball recovery (ownerIdx === null && flightProgress >= 1): physical first touch within 0.03, zero ghost magnet pass!
   //    v12.45: the nearest ELIGIBLE foot within reach collects a rolling or bouncing ball up to chest
@@ -4076,7 +4292,9 @@ function stepCardFoulCut(state: PitchSimState, dt: number): void {
     return;
   }
   const gap = Math.hypot(victim.x - fouler.x, victim.y - fouler.y);
-  if (gap > FOUL_CONTACT_GAP) {
+  // v12.58 contact measured in metres against the reach of the challenge he is making
+  const cardReachM = resolveFoulContactReachM(fouler.spriteAction === 'slide_tackle' ? 'slide' : 'tackle');
+  if (meterDist(victim.x - fouler.x, victim.y - fouler.y) > cardReachM) {
     if (cf.timer >= CARD_FOUL_CUT_MAX_SEC || gap > CARD_FOUL_START_RANGE * 1.6) {
       // He never got to him: no whistle. The booking waits for its next real chance (or the ribbon).
       state.handledEventKeys.delete(cf.key);
@@ -5030,7 +5248,7 @@ export function resolveLiveFinalBallMomentKind(
 
 function endLiveAttackCue(
   state: PitchSimState,
-  reason: 'shot' | 'turnover' | 'out' | 'timeout' | 'goal' | 'handoff' | 'foul',
+  reason: 'shot' | 'turnover' | 'out' | 'timeout' | 'goal' | 'handoff' | 'foul' | 'offside',
 ): void {
   state.director = null;
   // the men it committed get back into the side's shape
@@ -5054,7 +5272,12 @@ export const LIVE_TAKE_ON_SCAN_M = 9;
 /** ... and a run goes on at the next one when he steps across within this (m). */
 export const LIVE_TAKE_ON_NEXT_M = 4.4;
 /** v12.56 share of the duel-foul chance a beaten man drags the dribbler down with (a tactical foul). */
-export const TAKE_ON_FOUL_SHARE = 1.3;
+export const TAKE_ON_FOUL_SHARE = 2.8;
+/**
+ * v12.58 the beaten man goes for him as he is beaten (on the fake, ~3 m off on average): in reach he trips /
+ * grabs at once, a few steps off he lunges and it is a foul only if he gets there; the urge is gone this far off (m).
+ */
+export const TAKE_ON_FOUL_MAX_GAP_M = 4.5;
 /** v12.56 a run is over this long after its last beat (s) or once the ball has left him. */
 /** v12.56 a live solo run goes at the man in front until it is this deep (into the box edge). */
 export const LIVE_SOLO_ENGAGE_MAX_DEPTH = 0.8;
@@ -5216,7 +5439,7 @@ export function resolveFrontBlockedTakeOnWill(profile: PlayerAgentState['profile
 }
 
 /** v12.56 live attack: the defending side's cynical foul on the man breaking at them (per second, base) ... */
-export const LIVE_TACTICAL_FOUL_HAZARD_PER_SEC = 1.4;
+export const LIVE_TACTICAL_FOUL_HAZARD_PER_SEC = 4.2;
 /** ... by a man level with or behind him and within this reach (m) ... */
 export const LIVE_TACTICAL_FOUL_REACH_M = 2.2;
 /** ... while he carries it forward at least this fast (m/s), between these attack depths. */
@@ -5275,24 +5498,141 @@ function tryLiveTacticalFoul(state: PitchSimState, dirCue: DirectorCueState, dt:
   });
   // a booked man thinks twice
   const booked = (state.discipline?.yellows[fouler.profile.playerId] ?? 0) > 0 ? 0.35 : 1;
-  const hazard = LIVE_TACTICAL_FOUL_HAZARD_PER_SEC * aggression * (1 + Math.max(0, overload) * 0.25) * booked;
-  if (nextSimRng(state) >= hazard * dt) return false;
   const fromBehind = isChallengeFromBehind(fouler, carrier) ? 1 : 0.45;
   const styleRoll = cosmeticRoll(state, 0x5f51 + fouler.slotIndex);
   const style: PitchFoulStyle = fromBehind >= 1 ? (styleRoll < 0.5 ? 'trip' : 'hold') : styleRoll < 0.6 ? 'hold' : 'shove';
-  endLiveAttackCue(state, 'foul');
-  if (!beginOpenPlayFreeKick(state, isH, carrier.slotIndex, fouler.slotIndex, { foulStyle: style })) return true;
-  state.stats.tacticalFouls = (state.stats.tacticalFouls ?? 0) + 1;
-  noteWhistledFoul(state, {
+  // v12.58 he goes for it when he is on the man: the urge fades with the gap past his reach (no foul
+  // decided from metres away that the whistle then has to wait for)
+  const prox = resolveLiveFoulProximity(bestM, resolveFoulContactReachM(style), LIVE_TACTICAL_FOUL_REACH_M);
+  const hazard = LIVE_TACTICAL_FOUL_HAZARD_PER_SEC * aggression * (1 + Math.max(0, overload) * 0.25) * booked * prox;
+  if (nextSimRng(state) >= hazard * dt) return false;
+  // v12.58 the whistle goes on contact: in reach he is dragged down now, else the man lunges in first
+  return commitLiveFoul(state, {
     foulerIsHome: !isH,
     foulerIdx: fouler.slotIndex,
     victimIdx: carrier.slotIndex,
     style,
+    source: 'tactical',
+    timer: 0,
     fromBehind,
     defenderBeaten: true,
     victimPaceMs: forwardMs,
   });
+}
+
+/** v12.58 a committed live foul goes in for this long at most; no contact by then and it is no foul. */
+export const LIVE_FOUL_LUNGE_MAX_SEC = 0.6;
+/** v12.58 the lunge's burst on top of his own run (share of his top pace). */
+export const LIVE_FOUL_LUNGE_BURST = 0.8;
+
+/**
+ * v12.58 how much a man wants to go in, by the gap to the one he would foul (m): all of it within his
+ * reach of that kind of foul, easing (smoothstep) to nothing at `maxM`.
+ */
+export function resolveLiveFoulProximity(gapM: number, reachM: number, maxM: number): number {
+  if (gapM <= reachM) return 1;
+  const t = clamp((gapM - reachM) / Math.max(0.05, maxM - reachM), 0, 1);
+  return 1 - t * t * (3 - 2 * t);
+}
+
+/** v12.58 centre-to-centre gap between the fouler and the man he goes in on (m). */
+function liveFoulGapM(state: PitchSimState, pf: PitchPendingLiveFoul): number {
+  const fouler = (pf.foulerIsHome ? state.homeAgents : state.awayAgents)[pf.foulerIdx];
+  const victim = (pf.foulerIsHome ? state.awayAgents : state.homeAgents)[pf.victimIdx];
+  if (!fouler || !victim) return Infinity;
+  return meterDist(victim.x - fouler.x, victim.y - fouler.y);
+}
+
+/** v12.58 the whistle for a live foul at the moment of contact (true: the free kick is on). */
+function whistleLiveFoul(state: PitchSimState, pf: PitchPendingLiveFoul): boolean {
+  if (state.director?.live) endLiveAttackCue(state, 'foul');
+  if (pf.source === 'take_on') state.activeSkillMove = null;
+  if (!beginOpenPlayFreeKick(state, !pf.foulerIsHome, pf.victimIdx, pf.foulerIdx, { foulStyle: pf.style })) return false;
+  if (pf.source === 'tactical') state.stats.tacticalFouls = (state.stats.tacticalFouls ?? 0) + 1;
+  else {
+    state.stats.takeOnFouls = (state.stats.takeOnFouls ?? 0) + 1;
+    state.dribbleChain = null;
+  }
+  state.stats.liveFoulContactWhistles = (state.stats.liveFoulContactWhistles ?? 0) + 1;
+  noteWhistledFoul(state, {
+    foulerIsHome: pf.foulerIsHome,
+    foulerIdx: pf.foulerIdx,
+    victimIdx: pf.victimIdx,
+    style: pf.style,
+    fromBehind: pf.fromBehind,
+    defenderBeaten: pf.defenderBeaten,
+    victimPaceMs: pf.victimPaceMs,
+  });
   return true;
+}
+
+/**
+ * v12.58 a defender has decided to foul: within his reach for that kind of foul (arm / boot / slide)
+ * it is whistled at once; further away he lunges in (`stepPendingLiveFoul`) and it is a foul only if
+ * he really gets to him. Returns true when the whistle went now.
+ */
+export function commitLiveFoul(state: PitchSimState, pf: PitchPendingLiveFoul): boolean {
+  if (liveFoulGapM(state, pf) <= resolveFoulContactReachM(pf.style)) return whistleLiveFoul(state, pf);
+  if (state.pendingLiveFoul) return false;
+  state.pendingLiveFoul = { ...pf, timer: 0 };
+  state.stats.liveFoulLunges = (state.stats.liveFoulLunges ?? 0) + 1;
+  const fouler = (pf.foulerIsHome ? state.homeAgents : state.awayAgents)[pf.foulerIdx];
+  if (fouler && fouler.spriteActionLockTimer <= 0) {
+    setAgentPose(fouler, pf.style === 'slide' || pf.style === 'trip' ? 'slide_tackle' : 'sprint', 0.3, 'none');
+  }
+  return false;
+}
+
+/** v12.58 the committed foul's lunge: contact = whistle, no contact in time (or the move went on) = no foul. */
+export function stepPendingLiveFoul(state: PitchSimState, dt: number): void {
+  const pf = state.pendingLiveFoul;
+  if (!pf) return;
+  const cancel = () => {
+    state.pendingLiveFoul = null;
+    state.stats.liveFoulLungesMissed = (state.stats.liveFoulLungesMissed ?? 0) + 1;
+  };
+  if (
+    state.restart ||
+    state.kickoffPending ||
+    state.cardFoul ||
+    state.varReview ||
+    (state.director && !state.director.live) ||
+    state.freeKickCooldown > 0
+  ) {
+    state.pendingLiveFoul = null;
+    return;
+  }
+  const fouler = (pf.foulerIsHome ? state.homeAgents : state.awayAgents)[pf.foulerIdx];
+  const victim = (pf.foulerIsHome ? state.awayAgents : state.homeAgents)[pf.victimIdx];
+  if (!fouler || !victim || fouler.sentOff || victim.sentOff) {
+    cancel();
+    return;
+  }
+  // somebody else has played the ball since: the moment is gone (no late call on a move that went on)
+  const b = state.ball;
+  const victimSide = !pf.foulerIsHome;
+  const stillHis =
+    (b.ownerTeamIsHome === victimSide && b.ownerIdx === pf.victimIdx) ||
+    (b.ownerIdx === null && b.lastTouchTeamIsHome === victimSide && b.lastTouchIdx === pf.victimIdx);
+  if (!stillHis) {
+    cancel();
+    return;
+  }
+  pf.timer += dt;
+  if (liveFoulGapM(state, pf) <= resolveFoulContactReachM(pf.style)) {
+    state.pendingLiveFoul = null;
+    whistleLiveFoul(state, pf);
+    return;
+  }
+  if (pf.timer >= LIVE_FOUL_LUNGE_MAX_SEC) {
+    cancel();
+    return;
+  }
+  applyContactLunge(fouler, victim.x, victim.y, Math.max(0.06, fouler.profile.baseMaxSpeed) * LIVE_FOUL_LUNGE_BURST, dt);
+  const face = Math.atan2(victim.y - fouler.y, victim.x - fouler.x);
+  fouler.heading = face;
+  fouler.facingAngle = face;
+  if (Math.abs(Math.cos(face)) > 0.25) fouler.facingRight = Math.cos(face) > 0;
 }
 
 /**
@@ -5379,8 +5719,7 @@ function stepDribbleChainDecay(state: PitchSimState): void {
 
 /**
  * v12.56 the take-on is over: a lost one ends the run (and a live attack with it); a won one goes into
- * the run, and the man left behind may drag the dribbler down - the tactical foul on a break, which the
- * referee judges like any other.
+ * the run. v12.58 the beaten man's foul is no longer rolled here (see `resolveTakeOnBeatFoul`).
  */
 function resolveTakeOnAftermath(state: PitchSimState): void {
   const r = state.takeOnResult;
@@ -5401,7 +5740,23 @@ function resolveTakeOnAftermath(state: PitchSimState): void {
     return;
   }
   noteDribbleBeat(state, r.isHome, carrier, defender);
-  if (state.restart || state.freeKickCooldown > 0 || carrier.slotIndex === 0) return;
+}
+
+/**
+ * v12.58 the beaten man's foul is decided as he is beaten - on the fake, still on the dribbler - not once
+ * the move is over (by then he is ~6-7 m behind, and the whistle came from metres away). A trip / grab in
+ * reach is whistled at once, a step short he lunges, and further off he cannot get to him at all.
+ */
+function resolveTakeOnBeatFoul(state: PitchSimState): void {
+  const r = state.takeOnBeatMoment;
+  if (!r) return;
+  state.takeOnBeatMoment = null;
+  const atk = r.isHome ? state.homeAgents : state.awayAgents;
+  const defs = r.isHome ? state.awayAgents : state.homeAgents;
+  const carrier = atk[r.actorIdx];
+  const defender = defs[r.defenderIdx];
+  if (!carrier || !defender || defender.sentOff) return;
+  if (state.restart || state.freeKickCooldown > 0 || carrier.slotIndex === 0 || state.pendingLiveFoul) return;
   if (isInsideOwnPenaltyArea(!r.isHome, carrier.x, carrier.y)) return;
   if (state.director && !state.director.live) return;
   if (state.ball.ownerTeamIsHome !== r.isHome || state.ball.ownerIdx !== carrier.slotIndex) return;
@@ -5418,18 +5773,17 @@ function resolveTakeOnAftermath(state: PitchSimState): void {
       breakingForward: depth >= 0.45 && depth < DUEL_FOUL_NEAR_BOX_DEPTH,
       nearOwnBox: depth >= DUEL_FOUL_NEAR_BOX_DEPTH,
     });
-  if (nextSimRng(state) >= chance) return;
-  if (state.director?.live) endLiveAttackCue(state, 'foul');
-  state.activeSkillMove = null;
   const style: PitchFoulStyle = cosmeticRoll(state, 0x5f41 + defender.slotIndex) < 0.55 ? 'trip' : 'hold';
-  if (!beginOpenPlayFreeKick(state, r.isHome, carrier.slotIndex, defender.slotIndex, { foulStyle: style })) return;
-  state.stats.takeOnFouls = (state.stats.takeOnFouls ?? 0) + 1;
-  state.dribbleChain = null;
-  noteWhistledFoul(state, {
+  const gapM = meterDist(carrier.x - defender.x, carrier.y - defender.y);
+  if (nextSimRng(state) >= chance * resolveLiveFoulProximity(gapM, resolveFoulContactReachM(style), TAKE_ON_FOUL_MAX_GAP_M)) return;
+  // v12.58 the beaten man has to get to him: a trip / grab on contact, never from a few metres off
+  commitLiveFoul(state, {
     foulerIsHome: !r.isHome,
     foulerIdx: defender.slotIndex,
     victimIdx: carrier.slotIndex,
     style,
+    source: 'take_on',
+    timer: 0,
     fromBehind: 0.6,
     defenderBeaten: true,
     victimPaceMs: Math.abs(carrier.vx) * PITCH_LENGTH_M,
@@ -7857,7 +8211,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           hashUnit(`${dirCue.key}:gk_catch`) <
             (frontalSave ? DIRECTOR_GK_CATCH_FRONTAL_SHARE : DIRECTOR_GK_CATCH_STRETCH_SHARE);
         if (catchSave && defGk) {
-          catchBallInKeeperHands(state, defGk, !isH, frontalSave ? 'gk_mid_catch' : 'gk_dive', frontalSave ? 0.42 : 0.5);
+          catchBallInKeeperHands(state, defGk, !isH, frontalSave ? 'gk_mid_catch' : 'gk_dive_catch', frontalSave ? 0.42 : 0.5);
+          if (!frontalSave) state.stats.gkDiveCatches = (state.stats.gkDiveCatches ?? 0) + 1;
           state.possessionIsHome = !isH;
         } else {
           const rebToX = atkX(isH, 0.80);
@@ -8616,6 +8971,10 @@ function stepJostleDuelBodies(
   defender.y = ndy;
 }
 
+/** v12.58 a face-on shoulder duel: the defender's body this far goal-side of the carrier and to his side (m). */
+export const DUEL_CLASH_FRONT_M = 0.8;
+export const DUEL_CLASH_SIDE_M = 0.55;
+
 function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
   const duel = state.activeDuel;
   if (!duel) return;
@@ -8654,15 +9013,16 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
   } else {
     // Shoulder-to-shoulder contest progression
     carrier.x = clamp(carrier.x + atkDir * dt * 0.045, 0.04, 0.96);
+    // v12.58 shoulder to shoulder means touching: ~1 m centre to centre (was ~2.1 m, a visible gap)
     defender.x = clamp(
-      lerp(defender.x, carrier.x + atkDir * 0.018, Math.min(1, dt * 10)),
+      lerp(defender.x, carrier.x + (atkDir * DUEL_CLASH_FRONT_M) / PITCH_LENGTH_M, Math.min(1, dt * 10)),
       0.04,
       0.96,
     );
     defender.y = clamp(
       lerp(
         defender.y,
-        carrier.y + (defender.y >= carrier.y ? 0.014 : -0.014),
+        carrier.y + ((defender.y >= carrier.y ? 1 : -1) * DUEL_CLASH_SIDE_M) / PITCH_WIDTH_M,
         Math.min(1, dt * 10),
       ),
       0.05,
@@ -8739,7 +9099,12 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
           ? 'high_foot'
           : 'tackle';
   let whistledStyle: PitchFoulStyle | null = null;
+  // v12.58 only a challenge that is touching him can be a foul
+  const duelStyle = duelFoulStyle();
+  const duelInContact = meterDist(carrier.x - defender.x, carrier.y - defender.y) <= resolveFoulContactReachM(duelStyle);
+  if (!duelInContact) state.stats.duelFoulsNoContact = (state.stats.duelFoulsNoContact ?? 0) + 1;
   if (
+    duelInContact &&
     state.freeKickCooldown <= 0 &&
     carrier.slotIndex !== 0 &&
     !isInsideOwnPenaltyArea(!duel.carrierIsHome, carrier.x, carrier.y) &&
@@ -8755,7 +9120,7 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
         nearOwnBox: duelDepth >= DUEL_FOUL_NEAR_BOX_DEPTH,
       }) &&
     beginOpenPlayFreeKick(state, duel.carrierIsHome, carrier.slotIndex, defender.slotIndex, {
-      foulStyle: (whistledStyle = duelFoulStyle()),
+      foulStyle: (whistledStyle = duelStyle),
     })
   ) {
     // v12.56 the referee counts it and (live) decides the card on what the foul was
@@ -8992,6 +9357,11 @@ function applyOffsideWatch(state: PitchSimState): boolean {
  */
 function handleOffsideCall(state: PitchSimState, call: PitchOffsideCall): void {
   state.stats.offsideCalls = (state.stats.offsideCalls ?? 0) + 1;
+  // v12.58 a live attack is open play: the flag stops it like any other move
+  if (state.director?.live) {
+    endLiveAttackCue(state, 'offside');
+    state.stats.offsideLiveCalls = (state.stats.offsideLiveCalls ?? 0) + 1;
+  }
   const bySide = state.stats.offsideCallsBySide ?? [0, 0];
   bySide[call.attackIsHome ? 0 : 1] += 1;
   state.stats.offsideCallsBySide = bySide;
@@ -9215,7 +9585,10 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
     ? 0.08 / secPerMin
     : isDirectorCueOverdue(state, DIRECTOR_HELD_CLOCK_MAX_LATE_MINUTES)
       ? DIRECTOR_HELD_CLOCK_SHARE / secPerMin
-      : 1 / secPerMin;
+      : // v12.58 the box being set for a corner / free kick is not open-play time
+        isSetPieceFormationHolding(state.restart)
+        ? SET_PIECE_FORMATION_CLOCK_SHARE / secPerMin
+        : 1 / secPerMin;
   const playing = state.director;
   const holdAt =
     playing && !playing.live && playing.stage !== 'reveal'
@@ -9343,6 +9716,7 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
     stepActiveSkillMove(state, effDt);
   }
   // v12.56 how the take-on went: the run goes on, the beaten man drags him down, or it is over
+  resolveTakeOnBeatFoul(state);
   resolveTakeOnAftermath(state);
   stepDribbleChainDecay(state);
 
@@ -9722,6 +10096,9 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
 
   // v12.37 global anti-stall: a dead ball or 22 statues never last
   stepLiveAntiStall(state, effDt);
+
+  // v12.58 a committed live foul goes in: whistled on contact only
+  stepPendingLiveFoul(state, effDt);
 
   // v12.35 bookings of the match record are played out on the pitch at their minute
   tryBeginCardFoul(state);

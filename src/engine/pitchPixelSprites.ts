@@ -212,6 +212,9 @@ const ACTION_TIMING: Readonly<
   shot_bicycle_kick: { loop: false, baseHz: 17.0, durationSec: 0.59 },
   // v12.57 the knee slide: in, down onto the knees, the long slide with the arms flung wide, the roar
   celebrate_knee_slide: { loop: false, baseHz: 8.9, durationSec: 0.9 },
+  // v12.58 effort bodies: the full dive that holds on to it, the body-on-the-line block
+  gk_dive_catch: { loop: false, baseHz: 15.2, durationSec: 0.66 },
+  block_lunge: { loop: false, baseHz: 17.4, durationSec: 0.46 },
   shot_diving_header: { loop: false, baseHz: 16.0, durationSec: 0.5 },
   // v12.47 fouls: the trip / the stagger play out in full (0.57s), the late lunge a touch quicker
   foul_trip_fall: { loop: false, baseHz: 14.0, durationSec: 0.57 },
@@ -2042,6 +2045,7 @@ const SCREEN_LIFT_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly numb
   gk_punch_clear: [0, 1, 3, 5, 5, 3, 1, 0],
   shot_scissors_volley: [0, 1, 3, 5, 7, 8, 7, 5, 2, 0],
   shot_bicycle_kick: [0, 1, 3, 6, 8, 9, 8, 5, 2, 0],
+  gk_dive_catch: [0, 1, 2, 4, 4, 3, 1, 0, 0, 0],
   shot_diving_header: [0, 1, 3, 4, 4, 2, 0, 0],
   trap_header_cushion: [0, 1, 2, 2, 1, 0, 0, 0],
   // v12.47 the trip is a short skim off the turf, the flick and the wall jump real (small) leaps
@@ -2492,6 +2496,20 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 5, kind: 'volley_spark', count: 7, ahead: 0.002, z: 0.85, skipOnShot: true, hitstopSec: PITCH_STRIKE_HITSTOP_SEC },
     { frame: 9, kind: 'puff_cloud', count: 3 },
     { frame: 9, kind: 'turf_spray', count: 2 },
+  ],
+  // v12.58 diving catch: take-off dust, stretch streaks, glove spark on the clasp, the landing
+  gk_dive_catch: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND },
+    { frame: 3, kind: 'speed_lines', count: 3, z: 0.8 },
+    { frame: 4, kind: 'glove_spark', count: 3, ahead: 0.006, z: 0.5 },
+    { frame: 6, kind: 'puff_cloud', count: 4 },
+    { frame: 6, kind: 'turf_spray', count: 3 },
+  ],
+  // v12.58 block lunge: the push-off scuff, the thud on contact, the turf as he goes down
+  block_lunge: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 6, kind: 'puff_cloud', count: 2 },
+    { frame: 6, kind: 'turf_spray', count: 2 },
   ],
   // v12.57 knee slide: the drop onto the knees, the spray and skid of the slide
   celebrate_knee_slide: [
@@ -4407,6 +4425,18 @@ export interface PitchFxSpawnParams {
  * v12.36 critical impact FX that stay at full rate at 2x (no half-rate gate, no count halving);
  * 4x still skips every particle.
  */
+/**
+ * v12.58 the light 4x tier: the only effects drawn at 4x - the strike arc and the header shock at the
+ * kick, the goal flash and the save starburst - one particle each at this share of their size.
+ */
+export const PITCH_FX_4X_LIGHT_KINDS: ReadonlySet<PitchFxKind> = new Set<PitchFxKind>([
+  'kick_arc',
+  'header_shock',
+  'impact_flash',
+  'save_starburst',
+]);
+export const PITCH_FX_4X_LIGHT_SIZE = 0.8;
+
 export const PITCH_FX_2X_CRITICAL_KINDS: ReadonlySet<PitchFxKind> = new Set<PitchFxKind>([
   'kick_arc',
   'header_shock',
@@ -4552,12 +4582,14 @@ export class PitchFxPool {
 
   public spawn(params: PitchFxSpawnParams): number {
     const speedMult = params.speedMult ?? 1;
-    if (speedMult === 4) {
+    // v12.58 4x is light: only the strike arc / header shock and the goal / save burst, one each
+    const light4x = speedMult === 4 && PITCH_FX_4X_LIGHT_KINDS.has(params.kind);
+    if (speedMult === 4 && !light4x) {
       return 0;
     }
 
     const spec = PITCH_FX_VISUAL_REGISTRY[params.kind];
-    const requestedCount = Math.max(1, Math.round(params.count ?? spec.burstCount));
+    const requestedCount = light4x ? 1 : Math.max(1, Math.round(params.count ?? spec.burstCount));
     const isRoleFx = params.kind.startsWith('role_');
 
     let spawnCount = requestedCount;
@@ -4607,7 +4639,7 @@ export class PitchFxPool {
       slot.angle = dirAngle;
       slot.age = 0;
       slot.ttl = (params.ttl ?? spec.defaultTtl) * (0.85 + this.nextUnitRng() * 0.3);
-      slot.size = spec.baseSize * Math.max(0.3, Math.min(3, params.sizeMult ?? 1));
+      slot.size = spec.baseSize * Math.max(0.3, Math.min(3, (params.sizeMult ?? 1) * (light4x ? PITCH_FX_4X_LIGHT_SIZE : 1)));
       slot.color = slotColor;
     }
 
@@ -5105,6 +5137,7 @@ export const PITCH_KEEPER_HANDS_HOLD_ACTIONS: ReadonlySet<PitchSpriteAction> = n
   'gk_low_scoop_collect',
   'gk_high_claim',
   'gk_dive',
+  'gk_dive_catch',
   'gk_low_collapse_save',
   'gk_smother_hold_ground',
   'gk_hold_scan',
