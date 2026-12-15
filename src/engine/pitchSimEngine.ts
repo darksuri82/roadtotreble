@@ -162,6 +162,9 @@ import {
   SLIDE_REACH_M,
   GK_DIVE_REACH_M,
   directorOutReleaseKey,
+  isCarrierPressEscaping,
+  resolveDuelWinExitPose,
+  tryCarrierPressEscape,
   isDirectorCueFramed,
   isEarnBuildPhase,
 } from './pitchSkillBallPhysics';
@@ -3800,6 +3803,17 @@ function tryRegisterLiveGoal(state: PitchSimState): boolean {
   resolveLiveMoment(state, 'goal');
   state.stats.liveGoals = (state.stats.liveGoals ?? 0) + 1;
   if (ownGoal) state.stats.liveOwnGoals = (state.stats.liveOwnGoals ?? 0) + 1;
+  else {
+    // v12.59 telemetry: what kind of goal it was (shot style / the acrobatic strike) and whether it came off a cross
+    const byStyle = (state.stats.liveGoalsByStyle ??= {});
+    const struck = shotCounted ? (state.ball.shotStyle ?? 'open') : 'tap_in';
+    byStyle[struck] = (byStyle[struck] ?? 0) + 1;
+    const strikerPose = scorerAgent?.spriteAction;
+    if (strikerPose === 'shot_scissors_volley' || strikerPose === 'shot_bicycle_kick') {
+      byStyle[strikerPose] = (byStyle[strikerPose] ?? 0) + 1;
+    }
+    if (state.lastPassFlight === 'cross') state.stats.liveCrossGoals = (state.stats.liveCrossGoals ?? 0) + 1;
+  }
   if (credit.deflected) state.stats.liveDeflectedGoals = (state.stats.liveDeflectedGoals ?? 0) + 1;
 
   // the scoreboard: the attempt was counted when it was struck (a ball walked in counts one now)
@@ -9156,7 +9170,9 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     carrier.targetX = clamp(carrier.x + atkDir * 0.075, 0.06, 0.94);
     carrier.carrierPhase = 'carry_space';
     carrier.carrierShieldTimer = 0;
-    setAgentPose(carrier, 'sprint', 0.22, 'spin_dust');
+    // v12.59 a good carrier goes away from the beaten man his own way (the burst is the same)
+    const exitPose = resolveDuelWinExitPose(state, carrier);
+    setAgentPose(carrier, exitPose, exitPose === 'sprint' ? 0.22 : 0.34, 'spin_dust');
     state.impactRing = {
       x: carrier.x,
       y: carrier.y,
@@ -9854,6 +9870,12 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
               state.carrierDecisionDelay,
               state.carrierHoldTimer + COUNTER_BREAK_RELEASE_SEC,
             );
+          } else if (
+            closestDef &&
+            state.carrierHoldTimer >= 0.08 &&
+            (isCarrierPressEscaping(state, carrier) || tryCarrierPressEscape(state, carrier, closestDef))
+          ) {
+            // v12.59 a good carrier turns out of the press (or lets the charge go by) instead of shielding
           } else if (
             !inBoxZone &&
             state.carrierHoldTimer >= 0.12 &&

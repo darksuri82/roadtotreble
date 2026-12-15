@@ -612,8 +612,8 @@ describe('v12.42.0 ball handling', () => {
   }, 180_000);
 
   it('9. 30 actions / 216 frames: dribble_cut, sole_roll_turn, chest_trap, gk_sweep_clear are 6 real frames', () => {
-    expect(PITCH_SPRITE_ACTIONS.length).toBe(116); // v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(894); // v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS.length).toBe(128); // v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(984); // v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_FOOT_Y).toBe(58);
     for (const action of ['dribble_cut', 'sole_roll_turn', 'chest_trap', 'gk_sweep_clear'] as const) {
@@ -818,20 +818,20 @@ describe('v12.42.0 larger pitch and spacing', () => {
     }
     // v12.54.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
     // the five-tab popup with v12.46.0, the v12.42.1 tab with v12.47.0)
-    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
-    expect(PATCH_NOTES[5].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[8].version).toBe('v12.51.0');
     expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[9].version).toBe('v12.50.0');
     expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[16].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[17].version).toBe('v12.42.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[16]))).toBe(false);
+    expect(PATCH_NOTES[10].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[17].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[18].version).toBe('v12.42.0');
     expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[17]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12580')");
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[18]))).toBe(false);
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12590')");
     expect(whatsNewSrc).not.toContain('version="v12.42.0"');
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
   });

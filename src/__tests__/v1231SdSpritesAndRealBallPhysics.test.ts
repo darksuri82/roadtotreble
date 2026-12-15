@@ -110,6 +110,10 @@ const V1245_AIRBORNE_ACTIONS = [
   'shot_bicycle_kick',
   // v12.58: the diving catch is airborne like the dive
   'gk_dive_catch',
+  // v12.59: the tackle hurdle, the sole-drag shuffle hop and the rhythm step-over leave the turf
+  'mastery_tackle_hurdle',
+  'mastery_sole_drag_shuffle',
+  'mastery_rhythm_stepover',
 ];
 
 // ----------------------------------------------------------------------------
@@ -398,7 +402,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(894); // v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(984); // v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {

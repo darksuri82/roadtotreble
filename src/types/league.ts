@@ -494,6 +494,11 @@ export interface SeasonAwards {
   poty: PlayerSeasonStats | null;
   bestGoalkeeper?: PlayerSeasonStats | null; // Strictly GK (cleanSheets -> avgRating)
   bestDefender?: PlayerSeasonStats | null; // Strictly DF (highest defender award score)
+  /**
+   * v12.59.0 every goalkeeper level on the most clean sheets (the Golden Glove is shared). Older saves
+   * leave it out: `getSeasonTitleWinners` rebuilds it from the lists.
+   */
+  goldenGloveWinners?: PlayerSeasonStats[];
 }
 
 export interface BallonDorCandidate {

@@ -20,6 +20,7 @@ import { round2 } from '../utils/numberFormat';
 import { mergePlayerStatsMaps } from './analyticsEngine';
 import { PLAYER_BY_ID_MAP } from './dataLoader';
 import { getPlayerAge } from './dynastyAgingEngine';
+import { getAllMatchEvents } from './matchEventList';
 import { USER_CLUB_ID } from './matchEngine';
 import { getLineForSubPosition, isCompatibleSubPosition } from './positionEngine';
 import { projectStatsMapForClub } from './standingsEngine';
@@ -480,10 +481,7 @@ function accumulateMatchClutchImpacts(params: {
 
   // Detect late decisive goals (75'+ or ET) by user players in winning/advancing matches
   const lateHeroScorerIds = new Set<string>();
-  const allEvents = [
-    ...(match.events ?? []),
-    ...(match.extraTime?.etEvents ?? []),
-  ];
+  const allEvents = getAllMatchEvents(match);
   if (userWonMatch) {
     for (const ev of allEvents) {
       if (

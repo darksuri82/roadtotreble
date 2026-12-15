@@ -1127,6 +1127,11 @@ export interface TitleOddsSnapshot {
   /** Optional stage/round display label (e.g. '개막', '16R', 'MD5', '8강', '결승') */
   label?: string;
   entries: TitleOddsEntry[];
+  /**
+   * v12.59.0: contenders kept on the odds graph from the previous snapshot (outside this round's top
+   * list) so every line runs on without holes. Graph only; lists and cards read `entries`.
+   */
+  trackedEntries?: TitleOddsEntry[];
 }
 
 export interface MvpOddsEntry {
@@ -1160,6 +1165,8 @@ export interface MvpOddsSnapshot {
   /** Optional stage/round display label (e.g. '개막', '16R', 'MD5', '8강', '결승') */
   label?: string;
   entries: MvpOddsEntry[];
+  /** v12.59.0: see `TitleOddsSnapshot.trackedEntries` (graph only). */
+  trackedEntries?: MvpOddsEntry[];
 }
 
 export interface SeededBargainHint {

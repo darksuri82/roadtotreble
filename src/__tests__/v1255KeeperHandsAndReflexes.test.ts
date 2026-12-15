@@ -320,22 +320,22 @@ describe('v12.55 reflexes, corners and the live half', () => {
 
 describe('v12.55.0 release', () => {
   it('8. v12.55.0 stays in the notes and the 5-tab update window under v12.57.0, the guides in step', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
-    expect(PATCH_NOTES[3].version).toBe('v12.55.0');
-    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].version).toBe('v12.54.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
+    expect(PATCH_NOTES[4].version).toBe('v12.55.0');
     expect(PATCH_NOTES[4].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[5].version).toBe('v12.54.0');
+    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.54.0 ~ v12.58.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.55.0 ~ v12.59.0');
     expect(whatsNewSrc).toContain('version="v12.55.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12580')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12590')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12580'", "'v12570'", "'v12560'", "'v12550'", "'v12540'"]);
+    expect(tabIds).toEqual(["'v12590'", "'v12580'", "'v12570'", "'v12560'", "'v12550'"]);
     // the v12.50.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.50.0"');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.50.0')).toBe(true);
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[3].codename, PATCH_NOTES[3].summary, ...PATCH_NOTES[3].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const text = [PATCH_NOTES[4].codename, PATCH_NOTES[4].summary, ...PATCH_NOTES[4].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

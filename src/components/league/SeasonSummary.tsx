@@ -11,6 +11,10 @@ import {
   mergePlayerStatsMaps,
 } from '../../engine/analyticsEngine';
 import {
+  getSeasonTitleWinners,
+  rankLeaderboardWithTies,
+} from '../../engine/awardsEngine';
+import {
   formatFfpScorePenaltyLabel,
   resolveFfpPenaltyTier,
 } from '../../engine/budgetEngine';
@@ -601,6 +605,12 @@ export function SeasonSummary() {
     const priorUclTitles = priorSnaps.filter((s) => s.uclWon).length;
     const ga = season.ucl?.completed ? (season.globalAwards ?? null) : null;
     const aw = season.awards;
+    // v12.59.0 shared titles: the user's co-winner leads the news line
+    const bootTitle = getSeasonTitleWinners(aw, 'golden_boot');
+    const bootTitleLead = bootTitle.winners.find((w) => w.isUserTeam) ?? bootTitle.winners[0];
+    const playmakerTitle = getSeasonTitleWinners(aw, 'playmaker');
+    const playmakerTitleLead =
+      playmakerTitle.winners.find((w) => w.isUserTeam) ?? playmakerTitle.winners[0];
     const bestDef =
       aw?.bestDefender ??
       aw?.bestXi.find((x) => x.stats.position === 'DF')?.stats ??
@@ -694,18 +704,20 @@ export function SeasonSummary() {
             avgRating: aw.poty.avgRating,
           }
         : null,
-      topScorer: aw?.topScorers[0]
+      topScorer: bootTitleLead
         ? {
-            playerName: aw.topScorers[0].playerName,
-            isUser: aw.topScorers[0].isUserTeam,
-            goals: aw.topScorers[0].goals,
+            playerName: bootTitleLead.playerName,
+            isUser: bootTitleLead.isUserTeam,
+            goals: bootTitleLead.goals,
+            shared: bootTitle.shared,
           }
         : null,
-      topAssister: aw?.topAssisters[0]
+      topAssister: playmakerTitleLead
         ? {
-            playerName: aw.topAssisters[0].playerName,
-            isUser: aw.topAssisters[0].isUserTeam,
-            assists: aw.topAssisters[0].assists,
+            playerName: playmakerTitleLead.playerName,
+            isUser: playmakerTitleLead.isUserTeam,
+            assists: playmakerTitleLead.assists,
+            shared: playmakerTitle.shared,
           }
         : null,
       bestDefender: bestDef
@@ -826,6 +838,25 @@ export function SeasonSummary() {
           ? awards.topCleanSheets
           : awards.topRatings
     : [];
+  // v12.59.0 level counts share a rank (1, 1, 3 ...); everyone level on the top count shares the title
+  const leaderboardCountOf = (st: PlayerSeasonStats): number =>
+    rankTab === 'goals'
+      ? st.goals
+      : rankTab === 'assists'
+        ? st.assists
+        : rankTab === 'cleanSheets'
+          ? st.cleanSheets
+          : Math.round(st.avgRating * 100);
+  const leaderboardRanks = rankLeaderboardWithTies(activeLeaderboard, leaderboardCountOf);
+  const leaderboardTitle =
+    rankTab === 'goals'
+      ? getSeasonTitleWinners(awards, 'golden_boot')
+      : rankTab === 'assists'
+        ? getSeasonTitleWinners(awards, 'playmaker')
+        : null;
+  const leaderboardSharedIds = new Set(
+    leaderboardTitle?.shared ? leaderboardTitle.winners.map((w) => `${w.teamId}-${w.playerId}`) : [],
+  );
 
   const filteredHistory = fullMatchEntries.filter(
     (entry) =>
@@ -1768,27 +1799,26 @@ export function SeasonSummary() {
             tone: 'gold',
           });
         }
-        if (
-          awards?.topScorers[0]?.isUserTeam &&
-          playedLeagueForUser(awards.topScorers[0])
-        ) {
+        // v12.59.0 level on goals / clean sheets: every user co-winner gets the (shared) honour
+        const bootHonor = getSeasonTitleWinners(awards, 'golden_boot');
+        for (const w of bootHonor.winners) {
+          if (!w.isUserTeam || !playedLeagueForUser(w)) continue;
           honors.push({
-            label: `리그 득점왕 · ${awards.topScorers[0].playerName}`,
+            label: `리그 ${bootHonor.shared ? '공동 ' : ''}득점왕 · ${w.playerName}`,
             tone: 'emerald',
           });
         }
-        const bestGoalkeeper =
-          awards?.bestGoalkeeper ??
-          awards?.topCleanSheets.find((p) => p.position === 'GK') ??
-          awards?.bestXi.find((x) => x.slotLabel === 'GK')?.stats ??
-          null;
-        if (
-          bestGoalkeeper?.isUserTeam &&
-          bestGoalkeeper.position === 'GK' &&
-          playedLeagueForUser(bestGoalkeeper)
-        ) {
+        const gloveHonor = getSeasonTitleWinners(awards, 'golden_glove');
+        const gloveWinners =
+          gloveHonor.winners.length > 0
+            ? gloveHonor.winners
+            : [awards?.bestXi.find((x) => x.slotLabel === 'GK')?.stats].filter(
+                (x): x is NonNullable<typeof x> => Boolean(x),
+              );
+        for (const w of gloveWinners) {
+          if (!w.isUserTeam || w.position !== 'GK' || !playedLeagueForUser(w)) continue;
           honors.push({
-            label: `최고 GK · ${bestGoalkeeper.playerName}`,
+            label: `${gloveHonor.shared ? '공동 ' : ''}최고 GK · ${w.playerName}`,
             tone: 'sky',
           });
         }
@@ -2274,8 +2304,19 @@ export function SeasonSummary() {
 
                 <div className="rounded-lg border border-line bg-panel p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
-                    <div className="hud-title hud-title--gold text-sm">
-                      {league.koreanName} 개인 기록 TOP 10
+                    <div className="flex items-center gap-1.5">
+                      <div className="hud-title hud-title--gold text-sm">
+                        {league.koreanName} 개인 기록 TOP 10
+                      </div>
+                      <InfoHelpButton
+                        title="동률 처리"
+                        size="sm"
+                        items={[
+                          '득점·도움이 같으면 순위가 같고, 1위가 여럿이면 득점왕·도움왕을 공동 수상합니다.',
+                          '골든 글러브는 무실점 경기가 가장 많은 골키퍼 모두가 공동 수상합니다.',
+                          '같은 순위 안의 표시 순서는 득점↔도움, 평균 평점 순입니다.',
+                        ]}
+                      />
                     </div>
                     <span className="text-[11px] text-slate-500">
                       선수 이름 클릭 시 세부 스탯
@@ -2325,7 +2366,7 @@ export function SeasonSummary() {
                             }`}
                           >
                             <td className="py-2 px-2.5 text-center font-display font-bold text-slate-400">
-                              {idx + 1}
+                              {leaderboardRanks[idx] ?? idx + 1}
                             </td>
                             <td className="py-2 px-2">
                               <div className="flex items-center gap-1.5 flex-wrap">
@@ -2340,6 +2381,11 @@ export function SeasonSummary() {
                                   primaryColor={st.teamPrimaryColor}
                                   isUserTeam={st.isUserTeam}
                                 />
+                                {leaderboardSharedIds.has(`${st.teamId}-${st.playerId}`) && (
+                                  <span className="rounded border border-amber-500/40 px-1 text-[9px] font-bold text-amber-300">
+                                    공동
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="py-2 px-2 text-center text-[11px] text-slate-400">

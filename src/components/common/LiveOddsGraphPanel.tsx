@@ -14,6 +14,12 @@ import {
   formatMvpEntryRecordText,
   formatTitleEntryRecordText,
 } from '../../engine/oddsEngine';
+import {
+  buildOddsGraphLinePaths,
+  buildOddsGraphLinePoints,
+  selectOddsGraphLineIds,
+} from '../../engine/oddsGraphSeries';
+import type { OddsGraphPoint } from '../../engine/oddsGraphSeries';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape, useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import type {
@@ -69,13 +75,9 @@ interface ChartSeries {
   label: string;
   isUser: boolean;
   color: string;
-  points: Array<{
-    snapIndex: number;
-    round: number;
-    odds: number;
-    probPct: number;
-    isEliminated?: boolean;
-  }>;
+  /** in the selected round's top list (or the user's): drawn at full strength */
+  isFocus: boolean;
+  points: OddsGraphPoint[];
 }
 
 interface ActiveCardItem {
@@ -159,7 +161,24 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
 
   const activeSnaps = category === 'title' ? titleHistory : mvpHistory;
 
+  const latestSnap =
+    activeSnaps.length > 0 ? activeSnaps[activeSnaps.length - 1] : null;
+  const latestRound = latestSnap?.round ?? currentRound;
+
+  const effectiveSelectedRound =
+    pinnedRound !== null && activeSnaps.some((s) => s.round === pinnedRound)
+      ? pinnedRound
+      : hoveredRound !== null && activeSnaps.some((s) => s.round === hoveredRound)
+        ? hoveredRound
+        : latestRound;
+
+  const activeSnapIndex = useMemo(() => {
+    const idx = activeSnaps.findIndex((s) => s.round === effectiveSelectedRound);
+    return idx >= 0 ? idx : Math.max(0, activeSnaps.length - 1);
+  }, [activeSnaps, effectiveSelectedRound]);
+
   // Deterministic color map across all contenders in history + chart series for line rendering
+  // v12.59.0: every contender who made a top list keeps an unbroken line (holes bridged, dashed)
   const { colorById, seriesList, maxOddsScale } = useMemo(() => {
     const colorMap = new Map<string, string>();
     if (activeSnaps.length === 0) {
@@ -171,6 +190,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
     }
 
     const latest = activeSnaps[activeSnaps.length - 1];
+    const activeSnapForLines = activeSnaps[activeSnapIndex] ?? latest;
     let rivalIdx = 0;
 
     const assignColor = (id: string, isUser: boolean): string => {
@@ -187,49 +207,47 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
       return c;
     };
 
-    // Assign colors to latest contenders first so legend colors stay stable
     if (category === 'title') {
       const snaps = titleHistory;
       const latestEntries = (latest as TitleOddsSnapshot).entries;
-      for (const e of latestEntries) {
-        assignColor(e.teamId, e.isUser);
-      }
+      // Assign colors to latest contenders first so legend colors stay stable
+      for (const e of latestEntries) assignColor(e.teamId, e.isUser);
       for (const snap of snaps) {
-        for (const e of snap.entries) {
-          assignColor(e.teamId, e.isUser);
-        }
+        for (const e of snap.entries) assignColor(e.teamId, e.isUser);
       }
-
-      // Build line series for latest top contenders (plus pinned contender if any)
-      const trackedIds = new Set<string>(latestEntries.slice(0, 6).map((e) => e.teamId));
+      const activeIds = new Set(
+        (activeSnapForLines as TitleOddsSnapshot).entries.map((e) => e.teamId),
+      );
+      const lineIds = selectOddsGraphLineIds<TitleOddsEntry>({
+        snaps,
+        activeSnapIndex,
+        idOf: (e) => e.teamId,
+        isUserOf: (e) => e.isUser,
+        probOf: (e) => e.probabilityPct,
+      });
       const built: ChartSeries[] = [];
-      for (const id of trackedIds) {
-        const latestEntry = latestEntries.find((e) => e.teamId === id);
-        if (!latestEntry) continue;
-        const pts: ChartSeries['points'] = [];
-        snaps.forEach((snap, snapIndex) => {
-          const found = snap.entries.find((e) => e.teamId === id);
-          if (found) {
-            pts.push({
-              snapIndex,
-              round: snap.round,
-              odds: found.decimalOdds,
-              probPct: found.probabilityPct,
-              isEliminated: found.isEliminated,
-            });
-          }
-        });
+      for (const id of lineIds) {
+        let ref: TitleOddsEntry | undefined;
+        for (let i = snaps.length - 1; i >= 0 && !ref; i -= 1) {
+          ref = snaps[i].entries.find((e) => e.teamId === id);
+        }
+        if (!ref) continue;
         built.push({
           id,
-          label: latestEntry.isUser ? userClubName || latestEntry.teamName : latestEntry.teamName,
-          isUser: latestEntry.isUser,
-          color: colorMap.get(id) ?? '#38bdf8',
-          points: pts,
+          label: ref.isUser ? userClubName || ref.teamName : ref.teamName,
+          isUser: ref.isUser,
+          color: colorMap.get(id) ?? assignColor(id, ref.isUser),
+          isFocus: activeIds.has(id) || ref.isUser,
+          points: buildOddsGraphLinePoints<TitleOddsEntry>(snaps, id, (e) => e.teamId, (e) => ({
+            odds: e.decimalOdds,
+            probPct: e.probabilityPct,
+            isEliminated: e.isEliminated,
+          })),
         });
       }
 
       const activeOdds = built.flatMap((s) =>
-        s.points.filter((p) => !p.isEliminated).map((p) => p.odds),
+        s.isFocus ? s.points.filter((p) => !p.isEliminated && !p.estimated).map((p) => p.odds) : [],
       );
       const rawMax = activeOdds.length > 0 ? Math.max(...activeOdds) : 15;
       const cappedMax = Math.min(80, Math.max(8, Math.ceil(rawMax / 5) * 5));
@@ -239,62 +257,47 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
     // MVP / Ballon d'Or
     const snaps = mvpHistory;
     const latestEntries = (latest as MvpOddsSnapshot).entries;
-    for (const e of latestEntries) {
-      assignColor(e.playerId, e.isUserPlayer);
-    }
+    for (const e of latestEntries) assignColor(e.playerId, e.isUserPlayer);
     for (const snap of snaps) {
-      for (const e of snap.entries) {
-        assignColor(e.playerId, e.isUserPlayer);
-      }
+      for (const e of snap.entries) assignColor(e.playerId, e.isUserPlayer);
     }
-
-    const trackedIds = new Set<string>(latestEntries.slice(0, 6).map((e) => e.playerId));
+    const activeIds = new Set(
+      (activeSnapForLines as MvpOddsSnapshot).entries.map((e) => e.playerId),
+    );
+    const lineIds = selectOddsGraphLineIds<MvpOddsEntry>({
+      snaps,
+      activeSnapIndex,
+      idOf: (e) => e.playerId,
+      isUserOf: (e) => e.isUserPlayer,
+      probOf: (e) => e.probabilityPct,
+    });
     const built: ChartSeries[] = [];
-    for (const id of trackedIds) {
-      const latestEntry = latestEntries.find((e) => e.playerId === id);
-      if (!latestEntry) continue;
-      const pts: ChartSeries['points'] = [];
-      snaps.forEach((snap, snapIndex) => {
-        const found = snap.entries.find((e) => e.playerId === id);
-        if (found) {
-          pts.push({
-            snapIndex,
-            round: snap.round,
-            odds: found.decimalOdds,
-            probPct: found.probabilityPct,
-          });
-        }
-      });
+    for (const id of lineIds) {
+      let ref: MvpOddsEntry | undefined;
+      for (let i = snaps.length - 1; i >= 0 && !ref; i -= 1) {
+        ref = snaps[i].entries.find((e) => e.playerId === id);
+      }
+      if (!ref) continue;
       built.push({
         id,
-        label: latestEntry.playerName,
-        isUser: latestEntry.isUserPlayer,
-        color: colorMap.get(id) ?? '#f59e0b',
-        points: pts,
+        label: ref.playerName,
+        isUser: ref.isUserPlayer,
+        color: colorMap.get(id) ?? assignColor(id, ref.isUserPlayer),
+        isFocus: activeIds.has(id) || ref.isUserPlayer,
+        points: buildOddsGraphLinePoints<MvpOddsEntry>(snaps, id, (e) => e.playerId, (e) => ({
+          odds: e.decimalOdds,
+          probPct: e.probabilityPct,
+        })),
       });
     }
 
-    const allOdds = built.flatMap((s) => s.points.map((p) => p.odds));
+    const allOdds = built.flatMap((s) =>
+      s.isFocus ? s.points.filter((p) => !p.estimated).map((p) => p.odds) : [],
+    );
     const rawMax = allOdds.length > 0 ? Math.max(...allOdds) : 20;
     const cappedMax = Math.min(80, Math.max(10, Math.ceil(rawMax / 5) * 5));
     return { colorById: colorMap, seriesList: built, maxOddsScale: cappedMax };
-  }, [activeSnaps, category, titleHistory, mvpHistory, userClubName, isUclMode]);
-
-  const latestSnap =
-    activeSnaps.length > 0 ? activeSnaps[activeSnaps.length - 1] : null;
-  const latestRound = latestSnap?.round ?? currentRound;
-
-  const effectiveSelectedRound =
-    pinnedRound !== null && activeSnaps.some((s) => s.round === pinnedRound)
-      ? pinnedRound
-      : hoveredRound !== null && activeSnaps.some((s) => s.round === hoveredRound)
-        ? hoveredRound
-        : latestRound;
-
-  const activeSnapIndex = useMemo(() => {
-    const idx = activeSnaps.findIndex((s) => s.round === effectiveSelectedRound);
-    return idx >= 0 ? idx : Math.max(0, activeSnaps.length - 1);
-  }, [activeSnaps, effectiveSelectedRound]);
+  }, [activeSnaps, activeSnapIndex, category, titleHistory, mvpHistory, userClubName, isUclMode]);
 
   const activeSnap = activeSnaps[activeSnapIndex] ?? latestSnap;
   const prevSnap = activeSnapIndex > 0 ? activeSnaps[activeSnapIndex - 1] : null;
@@ -740,40 +743,63 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
               strokeDasharray="3 2"
             />
 
-            {/* Contender Lines (render rivals first, then user line on top) */}
+            {/* Contender Lines (faded rivals, then focused rivals, then the user line on top) */}
             {[...seriesList]
-              .sort((a, b) => Number(a.isUser) - Number(b.isUser))
+              .sort(
+                (a, b) =>
+                  Number(a.isFocus) - Number(b.isFocus) || Number(a.isUser) - Number(b.isUser),
+              )
               .map((s) => {
                 if (s.points.length === 0) return null;
-                const d = s.points
-                  .map((pt, i) => {
-                    const x = xForSnapIndex(pt.snapIndex);
-                    const y = yForPoint(pt.odds, pt.probPct, pt.isEliminated);
-                    return `${i === 0 ? 'M' : 'L'} ${x.toFixed(1)} ${y.toFixed(1)}`;
-                  })
-                  .join(' ');
+                const paths = buildOddsGraphLinePaths(s.points, (pt) => ({
+                  x: xForSnapIndex(pt.snapIndex),
+                  y: yForPoint(pt.odds, pt.probPct, pt.isEliminated),
+                }));
                 const activePt = s.points.find((p) => p.snapIndex === activeSnapIndex);
+                const strokeW = s.isUser ? 2.8 : s.isFocus ? 1.55 : 1.1;
+                const strokeO = s.isUser ? 1 : s.isFocus ? 0.72 : 0.26;
+                const only = s.points.length === 1 ? s.points[0] : null;
 
                 return (
                   <g key={s.id}>
-                    {s.points.length > 1 && (
+                    {paths.solid && (
                       <path
-                        d={d}
+                        d={paths.solid}
                         fill="none"
                         stroke={s.color}
-                        strokeWidth={s.isUser ? 2.8 : 1.55}
-                        strokeOpacity={s.isUser ? 1 : 0.72}
+                        strokeWidth={strokeW}
+                        strokeOpacity={strokeO}
                         strokeLinejoin="round"
                         strokeLinecap="round"
                       />
                     )}
-                    {activePt && (
+                    {paths.dashed && (
+                      <path
+                        d={paths.dashed}
+                        fill="none"
+                        stroke={s.color}
+                        strokeWidth={strokeW}
+                        strokeOpacity={strokeO * 0.85}
+                        strokeDasharray="3 2.5"
+                        strokeLinecap="round"
+                      />
+                    )}
+                    {only && only.snapIndex !== activeSnapIndex && (
+                      <circle
+                        cx={xForSnapIndex(only.snapIndex)}
+                        cy={yForPoint(only.odds, only.probPct, only.isEliminated)}
+                        r={s.isUser ? 3 : 2.2}
+                        fill={s.color}
+                        fillOpacity={strokeO}
+                      />
+                    )}
+                    {activePt && (s.isFocus || s.isUser) && (
                       <circle
                         cx={xForSnapIndex(activePt.snapIndex)}
                         cy={yForPoint(activePt.odds, activePt.probPct, activePt.isEliminated)}
                         r={s.isUser ? 4.5 : 3.2}
-                        fill={s.color}
-                        stroke="#090d13"
+                        fill={activePt.estimated ? '#090d13' : s.color}
+                        stroke={activePt.estimated ? s.color : '#090d13'}
                         strokeWidth="1.5"
                       />
                     )}

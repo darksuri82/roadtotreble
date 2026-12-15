@@ -9,6 +9,7 @@ import { ClubTag } from './ClubTag';
 import { JerseySvg } from './JerseySvg';
 import { PlayerNameButton } from './PlayerNameButton';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
+import { getAllMatchEvents } from '../../engine/matchEventList';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 
 export interface MatchDetailModalProps {
@@ -94,10 +95,8 @@ export function MatchDetailModal({
   const homeShort = home?.shortName ?? 'HOM';
   const awayShort = away?.shortName ?? 'AWY';
 
-  const allEvents = [
-    ...activeMatch.events,
-    ...(activeMatch.extraTime?.etEvents ?? []),
-  ];
+  // v12.59.0 extra time is already in `events` (older saves keep it in etEvents only): each event once
+  const allEvents = getAllMatchEvents(activeMatch);
   const homeGoalsList = allEvents.filter(
     (e) => e.type === 'goal' && e.teamId === activeMatch.homeTeamId,
   );

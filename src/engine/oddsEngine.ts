@@ -292,7 +292,7 @@ export function computeTitleOddsSnapshot(
   const leaderPts = standings[0]?.points ?? 0;
   const secondPts = standings[1]?.points ?? 0;
   const prevByTeam = new Map<string, TitleOddsEntry>();
-  for (const e of prevSnapshot?.entries ?? []) {
+  for (const e of [...(prevSnapshot?.entries ?? []), ...(prevSnapshot?.trackedEntries ?? [])]) {
     prevByTeam.set(e.teamId, e);
   }
 
@@ -447,12 +447,62 @@ export function computeTitleOddsSnapshot(
     const userEntry = allEntries.find((e) => e.isUser);
     if (userEntry) picked.push(userEntry);
   }
+  const trackedEntries = selectCarriedOddsEntries({
+    ranked: allEntries,
+    picked,
+    prevIds: prevSnapshotIds(prevSnapshot, (e: TitleOddsEntry) => e.teamId),
+    idOf: (e) => e.teamId,
+  });
 
   return {
     round: safeRound,
     label: safeRound === 0 ? '개막' : `${safeRound}R`,
     entries: picked,
+    ...(trackedEntries.length > 0 ? { trackedEntries } : {}),
   };
+}
+
+/**
+ * v12.59.0 most contenders one odds snapshot keeps for the graph (its top list + user + carried).
+ * A contender in the previous snapshot is carried into this one, so a line that leaves the top list
+ * for a few rounds keeps its points instead of breaking into pieces.
+ */
+export const ODDS_GRAPH_TRACK_MAX = 10;
+
+/**
+ * v12.59.0 the previous snapshot's contenders that are not in this one's top list, best first, up to
+ * `ODDS_GRAPH_TRACK_MAX` in all (`pickedCount` is how many the top list already holds).
+ */
+export function selectCarriedOddsEntries<T>(params: {
+  ranked: readonly T[];
+  picked: readonly T[];
+  prevIds: Iterable<string>;
+  idOf: (entry: T) => string;
+  max?: number;
+}): T[] {
+  const { ranked, picked, idOf, max = ODDS_GRAPH_TRACK_MAX } = params;
+  const room = Math.max(0, max - picked.length);
+  if (room === 0) return [];
+  const prev = new Set(params.prevIds);
+  if (prev.size === 0) return [];
+  const taken = new Set(picked.map(idOf));
+  const out: T[] = [];
+  for (const e of ranked) {
+    if (out.length >= room) break;
+    const id = idOf(e);
+    if (taken.has(id) || !prev.has(id)) continue;
+    taken.add(id);
+    out.push(e);
+  }
+  return out;
+}
+
+function prevSnapshotIds<T>(
+  prev: { entries: readonly T[]; trackedEntries?: readonly T[] } | null | undefined,
+  idOf: (entry: T) => string,
+): string[] {
+  if (!prev) return [];
+  return [...(prev.entries ?? []), ...(prev.trackedEntries ?? [])].map(idOf);
 }
 
 export interface ComputeMvpOddsParams {
@@ -505,7 +555,7 @@ export function computeMvpOddsSnapshot(
   });
 
   const prevByPlayer = new Map<string, MvpOddsEntry>();
-  for (const e of prevSnapshot?.entries ?? []) {
+  for (const e of [...(prevSnapshot?.entries ?? []), ...(prevSnapshot?.trackedEntries ?? [])]) {
     prevByPlayer.set(e.playerId, e);
   }
 
@@ -730,11 +780,18 @@ export function computeMvpOddsSnapshot(
     const bestUser = entries.find((e) => e.isUserPlayer);
     if (bestUser) picked.push(bestUser);
   }
+  const trackedEntries = selectCarriedOddsEntries({
+    ranked: entries,
+    picked,
+    prevIds: prevSnapshotIds(prevSnapshot, (e: MvpOddsEntry) => e.playerId),
+    idOf: (e) => e.playerId,
+  });
 
   return {
     round: safeRound,
     label: safeRound === 0 ? '개막' : `${safeRound}R`,
     entries: picked,
+    ...(trackedEntries.length > 0 ? { trackedEntries } : {}),
   };
 }
 
@@ -1206,7 +1263,7 @@ export function computeUclTitleOddsSnapshot(
 
   const statuses = resolveUclClubStatuses(ucl, rankById, rowById, clubOvrById);
   const prevByTeam = new Map<string, TitleOddsEntry>();
-  for (const e of prevSnapshot?.entries ?? []) {
+  for (const e of [...(prevSnapshot?.entries ?? []), ...(prevSnapshot?.trackedEntries ?? [])]) {
     prevByTeam.set(e.teamId, e);
   }
 
@@ -1470,11 +1527,18 @@ export function computeUclTitleOddsSnapshot(
     const userEntry = allEntries.find((e) => e.isUser);
     if (userEntry) picked.push(userEntry);
   }
+  const trackedEntries = selectCarriedOddsEntries({
+    ranked: allEntries,
+    picked,
+    prevIds: prevSnapshotIds(prevSnapshot, (e: TitleOddsEntry) => e.teamId),
+    idOf: (e) => e.teamId,
+  });
 
   return {
     round: step,
     label,
     entries: picked,
+    ...(trackedEntries.length > 0 ? { trackedEntries } : {}),
   };
 }
 
@@ -1701,7 +1765,7 @@ export function computeBallonDorOddsSnapshot(
   }
 
   const prevByPlayer = new Map<string, MvpOddsEntry>();
-  for (const e of prevSnapshot?.entries ?? []) {
+  for (const e of [...(prevSnapshot?.entries ?? []), ...(prevSnapshot?.trackedEntries ?? [])]) {
     prevByPlayer.set(e.playerId, e);
   }
 
@@ -1867,11 +1931,18 @@ export function computeBallonDorOddsSnapshot(
     const bestUser = entries.find((e) => e.isUserPlayer);
     if (bestUser) picked.push(bestUser);
   }
+  const trackedEntries = selectCarriedOddsEntries({
+    ranked: entries,
+    picked,
+    prevIds: prevSnapshotIds(prevSnapshot, (e: MvpOddsEntry) => e.playerId),
+    idOf: (e) => e.playerId,
+  });
 
   return {
     round: step,
     label,
     entries: picked,
+    ...(trackedEntries.length > 0 ? { trackedEntries } : {}),
   };
 }
 

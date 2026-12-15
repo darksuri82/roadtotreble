@@ -344,6 +344,22 @@ export const PITCH_SPRITE_ACTIONS = [
   // and the defender's body-on-the-line block (side-on lunge, arms tucked behind the back)
   'gk_dive_catch',
   'block_lunge',
+  // v12.59 always-on ball mastery: the magnet touch, the dropped shoulder, the slalom, the skip over a
+  // tackle (Messi type); the hip into the man with the ball on the far foot, the low burst cut (Hazard
+  // type); the sole drag shuffle, the step-over in rhythm (Neymar type); and the midfielder's ways out of
+  // the press - the outside hook, the sole pivot, la pausa, the spin turn
+  'mastery_magnet_touch',
+  'mastery_shoulder_drop',
+  'mastery_slalom_shift',
+  'mastery_tackle_hurdle',
+  'mastery_hip_shield_roll',
+  'mastery_low_burst_cut',
+  'mastery_sole_drag_shuffle',
+  'mastery_rhythm_stepover',
+  'escape_outside_hook',
+  'escape_sole_pivot_turn',
+  'escape_la_pausa',
+  'escape_spin_turn',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -1039,6 +1055,12 @@ export interface PlayerAgentState {
   foulGetUpTimer?: number;
   /** v12.58 a committed slide (the keep-in): his body glides on its own momentum, no steering, this long (s). */
   slideCommitTimer?: number;
+  /** v12.59 his ball-mastery mix (resolved once from the profile, cached). */
+  ballMastery?: { readonly playerId: string; readonly value: import('./pitchBallMastery').BallMasteryProfile };
+  /** v12.59 sim time of his last mastery move (touch, escape turn or hurdle). */
+  ballMasteryAt?: number;
+  /** v12.59 his box run on a wide ball: the check toward the ball, then the dart to the blind side */
+  boxMovePhase?: 'none' | 'check' | 'dart';
   /** v12.56 a team-mate of a man taken down walks over to him while the free kick is set (s left). */
   foulHelpTimer?: number;
   /** v12.56 ... the slot of the man he goes to. */
@@ -1203,6 +1225,10 @@ export interface BallTrailPoint {
 export interface BallState {
   /** v12.54 the ball in flight was struck with an elite passer's zip (render: a faint speed trail). */
   zipPass?: boolean;
+  /** v12.59 render mark: a pass that takes men out of the game (a through ball, a line-breaker). */
+  killPass?: boolean;
+  /** v12.59 render mark: a pass played first time (the touch spark at his foot, a short trail). */
+  oneTouchPass?: boolean;
   x: number;
   y: number;
   z: number; // 0 = ground, up to ~1.25 aerial apex
@@ -1854,6 +1880,10 @@ export interface PitchSimState {
   passArc: PassArcVisual | null;
   /** v12.33 increments on every struck shot (renderer spawns the impact burst once per strike). */
   shotStrikeSeq: number;
+  /** v12.59 counts pass launches (the renderer's cue for a first-time pass's touch spark). */
+  passLaunchSeq?: number;
+  /** v12.59 telemetry: the flight of the last pass / cross played (a goal from a cross is counted). */
+  lastPassFlight?: BallFlightType;
   lastShotAirborne: boolean;
   runIndicators: RunIndicatorVisual[];
   /** impactY: normalized pitch Y where the ball struck the net (spring ripple centre) */
@@ -1926,6 +1956,8 @@ export interface PitchSimState {
     /** v12.55 the shooter's slot and the strike's xG (live-resolved match) */
     shooterIdx?: number;
     xg?: number;
+    /** v12.59 a curler's swerve the keeper reads late (s, live-resolved match only) */
+    curlReadDelaySec?: number;
   } | null;
   /** v12.37 kick-off staging in progress (null = live play) */
   kickoffPending: PitchKickoffPending | null;
@@ -2160,6 +2192,11 @@ export interface PitchSimState {
     /** v12.55 live-resolved match telemetry */
     liveGoals?: number;
     liveOwnGoals?: number;
+    /** v12.59 live goals by the shot style that went in (and the scissors / bicycle kicks), from crosses */
+    liveGoalsByStyle?: Record<string, number>;
+    liveCrossGoals?: number;
+    /** v12.59 box runs on a wide ball: the check-and-go (double movement) and the dart to the blind side */
+    doubleMovements?: number;
     liveDeflectedGoals?: number;
     liveMoments?: number;
     livePenalties?: number;
@@ -2259,6 +2296,12 @@ export interface PitchSimState {
     dribbleCuts?: number;
     soleRollTurns?: number;
     chestTraps?: number;
+    /** v12.59 always-on ball mastery: the everyday mastery touches by style, escape turns, hurdles */
+    ballMasteryTouches?: number;
+    ballMasteryByStyle?: Record<string, number>;
+    pressEscapeTurns?: number;
+    pressEscapeByTurn?: Record<string, number>;
+    tackleHurdles?: number;
     /** v12.45 loose balls that bounced off a leg (passive body collision) */
     bodyDeflections?: number;
     /** v12.45 first touches that turned the receiver toward the attack. */
@@ -2279,6 +2322,9 @@ export interface PitchSimState {
     jostleDuels?: number;
     /** v12.54 ground passes / through balls struck with an elite passer's zip (PAS 85+). */
     zipPasses?: number;
+    /** v12.59 kill passes (through balls / line-breakers) and first-time passes played */
+    killPasses?: number;
+    oneTouchPasses?: number;
     gkSpreads?: number;
     /** v12.54 keeper composure: the split step before the shot, holding his ground in the 1v1, the sole
      * bait and the fake-and-cut on the ball at his feet, the tip over the bar, the wave up, the bounce,

@@ -30,6 +30,7 @@ import { formatPlayerRecordName } from '../types/player';
 import type { Player } from '../types/player';
 import type { UclTournamentState } from '../types/ucl';
 import { USER_CLUB_ID } from './matchEngine';
+import { getAllMatchEvents } from './matchEventList';
 import { STAFF_COACHES } from './staffCoachEngine';
 import { projectStatsMapForClub, selectSeasonTeamAce } from './standingsEngine';
 import { TACTICS } from './tacticEngine';
@@ -1264,10 +1265,9 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
 // =============================================================================
 
 function formatGoalScorerList(match: MatchResult, teamId: string): string[] {
-  const events = [
-    ...match.events,
-    ...(match.extraTime?.etEvents ?? []),
-  ].filter((ev) => ev.type === 'goal' && ev.teamId === teamId && ev.scorerName);
+  const events = getAllMatchEvents(match).filter(
+    (ev) => ev.type === 'goal' && ev.teamId === teamId && ev.scorerName,
+  );
   return events.map((ev) => `${ev.scorerName} ${ev.minute}'`);
 }
 
@@ -3027,10 +3027,9 @@ export function generateSoloSeasonTeamStory(
     if (usedMatchIds.has(m.fixtureId)) continue;
     const info = getMatchOutcomeForUser(m, userClubId, clubsById, input.userClubName);
     if (info.outcome !== 'W' || info.ug - info.og !== 1) continue;
-    const userGoalsEv = [
-      ...m.events,
-      ...(m.extraTime?.etEvents ?? []),
-    ].filter((e) => e.type === 'goal' && e.teamId === userClubId && e.scorerName && !e.isOwnGoal);
+    const userGoalsEv = getAllMatchEvents(m).filter(
+      (e) => e.type === 'goal' && e.teamId === userClubId && e.scorerName && !e.isOwnGoal,
+    );
     const lastEv = userGoalsEv[userGoalsEv.length - 1];
     if (lastEv && lastEv.minute >= 85) {
       if (!lateWinner || lastEv.minute > lateWinner.minute) {
@@ -3369,10 +3368,9 @@ export function generateSoloSeasonTeamStory(
         clubsById,
         input.userClubName,
       );
-      const userGoalsEv = [
-        ...uclFinalMatch.events,
-        ...(uclFinalMatch.extraTime?.etEvents ?? []),
-      ].filter((e) => e.type === 'goal' && e.teamId === userClubId);
+      const userGoalsEv = getAllMatchEvents(uclFinalMatch).filter(
+        (e) => e.type === 'goal' && e.teamId === userClubId,
+      );
       const lastGoal = userGoalsEv[userGoalsEv.length - 1];
       const hasPenalties = Boolean(uclFinalMatch.extraTime?.penalties);
       const isLateDrama = Boolean(lastGoal && lastGoal.minute >= 80 && uclWon);
