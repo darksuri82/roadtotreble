@@ -245,15 +245,60 @@ const identityProfileCache = new Map<string, TacticIdentityProfile>();
 
 /** Read-only identity for a tactic x manager trait x gear (pure, so it is built once and shared). */
 export function resolveTacticIdentityProfile(
-  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId'>,
+  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId'> & Pick<Partial<TeamTacticalDoctrine>, 'styleShift'>,
   gear: BalancedGear = 'neutral',
 ): TacticIdentityProfile {
-  const key = `${doctrine.tactic}|${doctrine.managerTraitId ?? ''}|${doctrine.tactic === 'balanced' ? gear : 'neutral'}`;
+  const sh = doctrine.styleShift;
+  const shiftKey = sh ? `${sh.passing},${sh.width},${sh.tempo},${sh.block},${sh.freedom}` : '0,0,0,0,0';
+  const key = `${doctrine.tactic}|${doctrine.managerTraitId ?? ''}|${doctrine.tactic === 'balanced' ? gear : 'neutral'}|${shiftKey}`;
   const cached = identityProfileCache.get(key);
   if (cached) return cached;
-  const built = buildTacticIdentityProfile(doctrine, gear);
+  const built = applyStyleShiftToIdentity(buildTacticIdentityProfile(doctrine, gear), sh);
   identityProfileCache.set(key, built);
   return built;
+}
+
+/**
+ * v12.60.0 the team style speaks through the same identity: width moves the wide men and how hard they
+ * hold the line, the block height moves the out-of-possession block and the counter-press, passing and
+ * tempo change how often it goes first time and vertical, freedom licenses the flair (backheels,
+ * flicks, no-look, scoops) and the vacancy filling. Zero shift = the profile as it was.
+ */
+function applyStyleShiftToIdentity(
+  base: TacticIdentityProfile,
+  sh: TeamTacticalDoctrine['styleShift'] | undefined,
+): TacticIdentityProfile {
+  if (!sh || (sh.passing === 0 && sh.width === 0 && sh.tempo === 0 && sh.block === 0 && sh.freedom === 0)) {
+    return base;
+  }
+  const p: TacticIdentityProfile = { ...base, firstTime: { ...base.firstTime } };
+  const ft = p.firstTime;
+  const u = (v: number) => clamp(v, 0, 1);
+  // width
+  p.extremoInset = clamp(p.extremoInset - 0.01 * sh.width, 0.04, 0.14);
+  p.wideHoldWeight = u(p.wideHoldWeight + 0.1 * sh.width);
+  p.isolationWeight = u(p.isolationWeight + 0.05 * sh.width);
+  p.fiveLaneWeight = u(p.fiveLaneWeight - 0.04 * sh.width);
+  // block
+  p.highBlockWeight = u(p.highBlockWeight + 0.12 * sh.block);
+  p.compactBlockWeight = u(p.compactBlockWeight - 0.1 * sh.block);
+  p.narrowCounterPress = u(p.narrowCounterPress + 0.07 * sh.block);
+  // passing & tempo
+  ft.transitionVertical = u(ft.transitionVertical + 0.08 * sh.passing + 0.04 * sh.tempo);
+  ft.oneTouch = u(ft.oneTouch - 0.05 * sh.passing + 0.05 * sh.tempo);
+  ft.giveAndGo = u(ft.giveAndGo - 0.04 * sh.passing);
+  ft.extraPass = u(ft.extraPass - 0.04 * sh.passing - 0.02 * sh.tempo);
+  p.overloadWeight = u(p.overloadWeight - 0.04 * sh.passing);
+  // freedom
+  ft.backheel = u(ft.backheel + 0.07 * sh.freedom);
+  ft.flick = u(ft.flick + 0.06 * sh.freedom);
+  ft.noLook = u(ft.noLook + 0.07 * sh.freedom);
+  ft.scoopChip = u(ft.scoopChip + 0.06 * sh.freedom);
+  ft.outsideBoot = u(ft.outsideBoot + 0.06 * sh.freedom);
+  ft.dummy = u(ft.dummy + 0.05 * sh.freedom);
+  p.vacancyFillWeight = u(p.vacancyFillWeight + 0.04 * sh.freedom);
+  p.staggerWeight = u(p.staggerWeight - 0.03 * sh.freedom);
+  return p;
 }
 
 function buildTacticIdentityProfile(

@@ -207,7 +207,7 @@ export function MatchdayLockerTunnelView({
   onInspectPlayer,
   onClickOpponentPlayerName,
 }: MatchdayLockerTunnelViewProps) {
-  const { state } = useGame();
+  const { state, setTeamStyleAxis, resetTeamStyle } = useGame();
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const portraitCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1609,6 +1609,11 @@ export function MatchdayLockerTunnelView({
               onSetSetPieceTaker={onSetSetPieceTaker}
               onSetSubstitutionPolicy={onSetSubstitutionPolicy}
               onResetPlayerTactics={onResetPlayerTactics}
+              teamStyleControl={{
+                tweaks: state.teamStyle,
+                onSetAxis: setTeamStyleAxis,
+                onReset: resetTeamStyle,
+              }}
             >
               <div className="flex flex-wrap gap-2">
                 <button

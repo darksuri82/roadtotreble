@@ -59,6 +59,7 @@ import {
   buildTeamAgentProfiles,
   buildTeamTacticalDoctrine,
   computeAgentLiveStamina,
+  resolveAverageStyleStaminaMult,
   computeDynamicFormationTarget,
   computeGameStateUrgency,
   resolveAgentFootballIq,
@@ -1040,6 +1041,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     pitchFlashAlpha: 0,
     localPaceMult: 1.0,
     lastStaminaSyncMinute: Math.floor(config.startMinute),
+    homeStyleLeg: { sum: 0, minutes: 0, startMult: baseHomeDoctrine.styleStaminaMult ?? 1 },
+    awayStyleLeg: { sum: 0, minutes: 0, startMult: baseAwayDoctrine.styleStaminaMult ?? 1 },
     lastPasserIsHome: null,
     lastPasserIdx: null,
     homeFormationCache: {
@@ -1672,12 +1675,14 @@ export function syncPitchSimConfig(
       nextHomeProfiles[i],
       state.homeDoctrine,
       curMin,
+      readAgentStyleLegMult(state, true, nextHomeProfiles[i].enteredAtMinute),
     );
     state.awayAgents[i].profile = nextAwayProfiles[i];
     state.awayAgents[i].staminaPct = computeAgentLiveStamina(
       nextAwayProfiles[i],
       state.awayDoctrine,
       curMin,
+      readAgentStyleLegMult(state, false, nextAwayProfiles[i].enteredAtMinute),
     );
   }
 }
@@ -9495,6 +9500,17 @@ function markBallCarrier(state: PitchSimState): void {
   }
 }
 
+/** v12.60.0 an agent's average style / live-focus stamina multiplier over his minutes. */
+function readAgentStyleLegMult(state: PitchSimState, isHome: boolean, enteredAtMinute: number): number {
+  const doctrine = isHome ? state.homeDoctrine : state.awayDoctrine;
+  return resolveAverageStyleStaminaMult(
+    isHome ? state.homeStyleLeg : state.awayStyleLeg,
+    enteredAtMinute,
+    state.startMinute,
+    doctrine.styleStaminaMult ?? 1,
+  );
+}
+
 export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   if (state.completed) return;
   // v12.57 the pass ledger reads the step from outside (no RNG, no effect on play)
@@ -9639,16 +9655,27 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
   if (intMin > state.lastStaminaSyncMinute) {
     state.lastStaminaSyncMinute = intMin;
     refreshLiveUrgencyDoctrines(state);
+    // v12.60.0 the minute just played is run at the style / live focus in force now
+    if (state.homeStyleLeg) {
+      state.homeStyleLeg.sum += state.homeDoctrine.styleStaminaMult ?? 1;
+      state.homeStyleLeg.minutes += 1;
+    }
+    if (state.awayStyleLeg) {
+      state.awayStyleLeg.sum += state.awayDoctrine.styleStaminaMult ?? 1;
+      state.awayStyleLeg.minutes += 1;
+    }
     for (let i = 0; i < 11; i += 1) {
       state.homeAgents[i].staminaPct = computeAgentLiveStamina(
         state.homeAgents[i].profile,
         state.homeDoctrine,
         intMin,
+        readAgentStyleLegMult(state, true, state.homeAgents[i].profile.enteredAtMinute),
       );
       state.awayAgents[i].staminaPct = computeAgentLiveStamina(
         state.awayAgents[i].profile,
         state.awayDoctrine,
         intMin,
+        readAgentStyleLegMult(state, false, state.awayAgents[i].profile.enteredAtMinute),
       );
     }
   }

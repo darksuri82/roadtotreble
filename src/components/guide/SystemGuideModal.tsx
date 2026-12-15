@@ -159,6 +159,7 @@ const TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
   ],
   tactics: [
     { id: 'guide-tactics-5zone', label: '5대 전술·5구역 상성' },
+    { id: 'guide-tactics-team-style', label: '팀 스타일 5축·경기 중 지시' },
     { id: 'guide-tactics-formations', label: '10종 포메이션' },
     { id: 'guide-tactics-player-roles', label: '선수 중심 전술' },
     { id: 'guide-tactics-exposure', label: '8경기 노출도·경고' },
@@ -573,6 +574,70 @@ export function SystemGuideContent({
                   ))}
                 </tbody>
               </table>
+            </div>
+          </div>
+
+          {/* 2-1b. Team style axes & live orders (v12.60) */}
+          <div
+            id="guide-tactics-team-style"
+            className="scroll-mt-2 border-t border-line pt-3.5 space-y-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="hud-title hud-title--sky text-[13px]">
+                팀 스타일 5축 &amp; 경기 중 지시 (v12.60)
+              </div>
+              <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-300">
+                패스 · 폭 · 템포 · 라인 · 자유도
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-[11px]">
+                <thead className="border-b border-line-strong text-slate-500">
+                  <tr>
+                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">축</th>
+                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">경기장에서 달라지는 것</th>
+                    <th className="px-2.5 py-1.5 font-bold whitespace-nowrap">대가</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  <tr>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">패스</td>
+                    <td className="px-2.5 py-2 text-slate-300">짧게: 가까운 동료 · 발밑 연계 / 길게: 전진 거리 · 뒷공간</td>
+                    <td className="px-2.5 py-2 text-amber-300">짧게는 압박 속 실수, 길게는 점유 감소</td>
+                  </tr>
+                  <tr>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">공격 폭</td>
+                    <td className="px-2.5 py-2 text-slate-300">풀백 · 윙어가 터치라인까지 벌리고 측면 공이 늘어남</td>
+                    <td className="px-2.5 py-2 text-amber-300">넓으면 중앙이 얇고, 좁으면 측면이 빔</td>
+                  </tr>
+                  <tr>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">템포</td>
+                    <td className="px-2.5 py-2 text-slate-300">수비가 정비되기 전에 빠르게 전개</td>
+                    <td className="px-2.5 py-2 text-amber-300">체력 소모 · 열린 경기</td>
+                  </tr>
+                  <tr>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">라인 · 압박</td>
+                    <td className="px-2.5 py-2 text-slate-300">수비 블록 높이 · 압박 시작 거리 · 압박 인원</td>
+                    <td className="px-2.5 py-2 text-amber-300">높으면 뒷공간 · 체력, 낮으면 높은 곳 탈취 감소</td>
+                  </tr>
+                  <tr>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">자유도</td>
+                    <td className="px-2.5 py-2 text-slate-300">자리 바꾸기 · 1대1 돌파 · 드리블 증가</td>
+                    <td className="px-2.5 py-2 text-amber-300">대형 이탈 · 선수 기량 의존</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            <div className="text-[11px] text-slate-400">
+              각 축은 5단계이고 기본 전술마다 자연스러운 기본값이 있습니다(점유율은 짧은 연계, 압박은 높은 라인 · 빠른 템포, 역습은 롱볼 · 내려앉기, 측면은 넓게). 스타일은{' '}
+              <strong className="text-white">선수 능력치를 바꾸지 않고</strong> 움직임 · 선택 · 체력으로만 나타나며, 적합도 점수는 없습니다. 어떤 조합이 통하는지는 스쿼드가 정합니다. 느린 수비진의 높은 라인은 뒷공간을, 체력이 약한 스쿼드의 압박과 빠른 템포는 후반 방전을, 패스 · 판단력이 약한 스쿼드의 짧은 빌드업은 턴오버를 부릅니다. 정말 무리한 조합에만 패널 아래 한 줄 주의가 뜹니다. 상대 구단도 감독 성향과 스쿼드에 맞춘 자기 스타일로 뛰며, 경기 전 전술실에서 두 팀의 스타일 지도를 나란히 볼 수 있습니다.
+            </div>
+            <div className="text-[11px] text-slate-400">
+              <strong className="text-emerald-300">경기 중 지시</strong>: 2D 중계 하단 지시 줄에서 하나를 누르면 다음 장면부터 바뀌고, 다시 누르면 해제됩니다.{' '}
+              <strong className="text-slate-200">점유</strong>(템포를 늦추고 짧게 · 체력 <code className="text-sky-300">×0.90</code>) ·{' '}
+              <strong className="text-slate-200">위 / 아래 측면</strong>(그쪽으로 공과 사람을 모음) ·{' '}
+              <strong className="text-slate-200">뒷공간</strong>(수비 뒤로 넣는 공 · 빠른 전진) ·{' '}
+              <strong className="text-slate-200">전방 압박</strong>(라인을 올리고 더 많이 압박 · 체력 <code className="text-sky-300">×1.18</code>). 지시는 남은 경기 계산과 체력에 이어집니다.
             </div>
           </div>
 
@@ -1302,7 +1367,8 @@ export function SystemGuideContent({
                 <div className="mt-0.5 text-slate-400">
                   하프타임(45&apos;) 수싸움 · 최대 {MAX_MATCH_SUBS}명 교체 ·{' '}
                   <strong className="text-slate-200">🔒 잠그기 / ⚖️ 균형 / 🔥 총공세</strong> 원탭 전환 및{' '}
-                  <strong className="text-amber-300">1:1 밀착 마크</strong>(수비·속도·피지컬·체력·포지션·볼위너/스토퍼 적합도 기반 ★최적/✓추천 표시 · 타깃 최대 -74% 봉쇄 · 담당자 체력 ×1.32)
+                  <strong className="text-amber-300">1:1 밀착 마크</strong>(수비·속도·피지컬·체력·포지션·볼위너/스토퍼 적합도 기반 ★최적/✓추천 표시 · 타깃 최대 -74% 봉쇄 · 담당자 체력 ×1.32) ·{' '}
+                  <strong className="text-emerald-300">지시 줄</strong>(점유 · 위/아래 측면 · 뒷공간 · 전방 압박, v12.60)
                 </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5">

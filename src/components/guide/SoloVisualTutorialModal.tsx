@@ -25,6 +25,8 @@ import {
 } from '../../engine/budgetEngine';
 import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
 import { STAFF_COACHES } from '../../engine/staffCoachEngine';
+import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
+import { TeamStyleFingerprint } from '../tactics/TeamStylePanel';
 import {
   ADAPTATION_HISTORY_WINDOW,
   EXPOSURE_DANGER_THRESHOLD,
@@ -437,6 +439,59 @@ function Step4Visual() {
             <span className="rounded border border-amber-400/50 bg-amber-950/90 px-1 text-amber-200">배후ST</span>
           </div>
         </div>
+      </div>
+
+      {/* v12.60.0: 팀 스타일 지도 · 대가는 경기장에서 · 경기 중 지시 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">팀 스타일 5축 · 경기 중 지시</span>
+          <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+            v12.60
+          </span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-1">
+          <div className="rounded bg-canvas p-1.5">
+            <TeamStyleFingerprint tactic="possession" tweaks={null} caption="점유율 기본" />
+          </div>
+          <div className="rounded bg-canvas p-1.5">
+            <TeamStyleFingerprint tactic="counter" tweaks={null} caption="역습 기본" />
+          </div>
+          <div className="rounded bg-canvas p-1.5">
+            <TeamStyleFingerprint tactic="balanced" tweaks={{ width: 2, block: 2, tempo: 2 }} caption="밸런스 + 조정" />
+          </div>
+        </div>
+        <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-amber-200">높은 라인</span>
+            <span className="block text-[8.5px] text-slate-400">느린 수비진 → 뒷공간</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-amber-200">압박 · 빠른 템포</span>
+            <span className="block text-[8.5px] text-slate-400">약한 체력 → 후반 방전</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-amber-200">짧은 빌드업</span>
+            <span className="block text-[8.5px] text-slate-400">서툰 패스 → 턴오버</span>
+          </div>
+        </div>
+        <div className="grid grid-cols-5 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          {LIVE_FOCUS_UI.map((f) => (
+            <div
+              key={f.id}
+              className={`rounded border px-0.5 py-1 ${
+                f.id === 'press' ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-300' : 'border-line bg-canvas text-slate-400'
+              }`}
+            >
+              <span className="mx-auto block w-fit">
+                <LiveFocusGlyph focus={f.id} dir={1} />
+              </span>
+              <span className="block whitespace-nowrap">{f.label}</span>
+            </div>
+          ))}
+        </div>
+        <p className="text-[10px] leading-snug text-slate-400 break-keep">
+          스타일은 능력치를 바꾸지 않습니다. 패스 · 폭 · 템포 · 라인 · 자유도가 선수 움직임과 체력으로 나타나고, 어떤 조합이 통하는지는 스쿼드가 정합니다. 2D 중계 하단 지시 줄은 한 번 누르면 다음 장면부터 바뀌고, 다시 누르면 해제됩니다.
+        </p>
       </div>
 
       {/* v12.59.0: 볼 마스터리 4가지 방식 · 임팩트 이펙트 · 공동 수상 미니 도식 */}

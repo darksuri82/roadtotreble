@@ -36,6 +36,7 @@ import {
   type SetPieceKind,
 } from '../../engine/playerRoleTacticsEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
+import { buildAiTeamStyleTweaks } from '../../engine/teamStyleEngine';
 import {
   evaluateTacticalExposure,
   EXPOSURE_DANGER_THRESHOLD,
@@ -62,6 +63,8 @@ import {
   type PlayerTacticsConfig,
   type RoleFamiliarityMap,
   type SubstitutionPolicy,
+  type TeamStyleAxisId,
+  type TeamStyleTweaks,
 } from '../../types/tactics';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
@@ -71,6 +74,7 @@ import { StaffCoachBadge } from '../common/StaffCoachBadge';
 import { TacticsGuideModal } from '../common/TacticsGuideModal';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
+import { TeamStyleFingerprint, TeamStylePanel } from '../tactics/TeamStylePanel';
 import {
   buildMatchupFacingDetail,
   getGradeBadgeClasses,
@@ -145,6 +149,12 @@ interface MatchDayTacticsRoomProps {
   onResetPlayerTactics?: () => void;
   /** v12.15.0 / v12.22.0 Big-match spotlight banner (solo career/dynasty only) */
   spotlight?: BigMatchSpotlightInfo | null;
+  /** v12.60.0 team style (세부 전술) control (solo league/cup/UCL only; none = row hidden) */
+  teamStyleControl?: {
+    tweaks?: TeamStyleTweaks | null;
+    onSetAxis: (axis: TeamStyleAxisId, level: number, tactic?: TacticId) => void;
+    onReset: () => void;
+  } | null;
   children?: React.ReactNode; // Sticky Kickoff / Skip action buttons slot
 }
 
@@ -226,8 +236,10 @@ export function MatchDayTacticsRoom({
   onSetSubstitutionPolicy,
   onResetPlayerTactics,
   spotlight = null,
+  teamStyleControl = null,
   children,
 }: MatchDayTacticsRoomProps) {
+  const [teamStyleOpen, setTeamStyleOpen] = useState(false);
   const [pitchTab, setPitchTab] = useState<PitchTabMode>(() =>
     typeof window !== 'undefined' && window.innerWidth < 768
       ? 'our_squad'
@@ -276,6 +288,15 @@ export function MatchDayTacticsRoom({
     () => opponentManagerOverride ?? getClubManager(opponent),
     [opponentManagerOverride, opponent],
   );
+  // v12.60.0 the opposing club's style accent (the same cached offsets the match engine reads)
+  const opponentTeamStyle = teamStyleControl
+    ? buildAiTeamStyleTweaks({
+        clubId: opponent.id,
+        tactic: opponent.defaultTactic,
+        manager: getClubManager(opponent),
+        roster: opponentRoster.slice(0, 11),
+      })
+    : null;
 
   const ourRatings = useMemo(
     () =>
@@ -1242,6 +1263,46 @@ export function MatchDayTacticsRoom({
             })}
           </div>
         </div>
+
+        {/* v12.60.0 team style: our colour vs theirs, editable inline */}
+        {teamStyleControl && (
+          <div className="pt-2 border-t border-line space-y-1.5">
+            <div className="flex items-center justify-between gap-2 text-[11px]">
+              <span className="hud-title hud-title--sky">팀 스타일</span>
+              <button
+                id="matchday-team-style-toggle"
+                type="button"
+                onClick={() => setTeamStyleOpen((v) => !v)}
+                aria-expanded={teamStyleOpen}
+                className="btn-ghost whitespace-nowrap min-h-7 gap-1 rounded-md px-2 py-1 text-[10px]"
+              >
+                {teamStyleOpen ? '닫기' : '조정'}
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <TeamStyleFingerprint
+                caption="우리"
+                tactic={activeTactic}
+                tweaks={teamStyleControl.tweaks}
+              />
+              <TeamStyleFingerprint
+                caption={opponent.shortName}
+                tactic={opponent.defaultTactic}
+                tweaks={opponentTeamStyle}
+              />
+            </div>
+            {teamStyleOpen && (
+              <TeamStylePanel
+                tactic={activeTactic}
+                tweaks={teamStyleControl.tweaks}
+                starters={starters}
+                locked={locked}
+                onSetAxis={(axis, level) => teamStyleControl.onSetAxis(axis, level, activeTactic)}
+                onReset={teamStyleControl.onReset}
+              />
+            )}
+          </div>
+        )}
 
         {/* Formation 9-Button Selector + Quick Optimize */}
         <div className="pt-2 border-t border-line space-y-1.5">

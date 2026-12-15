@@ -665,3 +665,31 @@ export function sanitizePlayerTactics(
     substitutionPolicy,
   };
 }
+
+// ── v12.60.0 team style (세부 전술) ───────────────────────────────────────────────────────────
+/**
+ * Five style axes that shape how the team plays on top of its tactic. Each is a level from
+ * `TEAM_STYLE_MIN_LEVEL` (-2) to `TEAM_STYLE_MAX_LEVEL` (+2):
+ * - `passing`: -2 short combinations ... +2 direct, vertical balls
+ * - `width`: -2 narrow, through the middle ... +2 wide, on the touchline
+ * - `tempo`: -2 patient, slow circulation ... +2 quick release
+ * - `block`: -2 deep block ... +2 high line and press
+ * - `freedom`: -2 disciplined shape ... +2 free roaming, improvisation
+ * There is no rating bonus anywhere: a level changes what the side values, where it stands and how
+ * hard it runs, and the outcome comes from the players doing it.
+ */
+export const TEAM_STYLE_AXES = ['passing', 'width', 'tempo', 'block', 'freedom'] as const;
+
+export type TeamStyleAxisId = (typeof TEAM_STYLE_AXES)[number];
+
+export const TEAM_STYLE_MIN_LEVEL = -2;
+export const TEAM_STYLE_MAX_LEVEL = 2;
+
+/** Absolute levels on every axis (-2..+2). */
+export type TeamStyleLevels = Record<TeamStyleAxisId, number>;
+
+/**
+ * Adjustments on top of the tactic's natural preset (missing axis = 0). Stored as offsets, so a
+ * half-time or one-match tactic switch keeps the team's own accent while the tactic still speaks.
+ */
+export type TeamStyleTweaks = Partial<Record<TeamStyleAxisId, number>>;
