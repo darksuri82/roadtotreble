@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.54.0 ~ v12.58.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.55.0 ~ v12.59.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12580' | 'v12570' | 'v12560' | 'v12550' | 'v12540';
+type WhatsNewTabId = 'v12590' | 'v12580' | 'v12570' | 'v12560' | 'v12550';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12590', label: '상시 볼 마스터리·압박 탈출·임팩트 충격파·킬패스 궤적·감아 차기 리본·이중 움직임·공동 수상·끊기지 않는 배당 그래프', badge: '12.59.0' },
   { id: 'v12580', label: '닿아야 부는 반칙·몸을 던지는 선수·다이빙 캐치·도움닫기 골킥·대형 갖춘 세트피스·그린 선 그대로의 오프사이드·조금 더 긴 경기', badge: '12.58.0' },
   { id: 'v12570', label: '곡선으로 고르는 선수·제대로 센 패스 성공률·경기 사운드·통통 튀는 도트·오버헤드킥과 무릎 슬라이딩·구장마다 다른 잔디·입체 골대', badge: '12.57.0' },
   { id: 'v12560', label: '실제 반칙에서만 나오는 카드·쓰러졌다 일어나는 선수·실제로 나간 공만 코너킥·과감한 슈팅과 연속 돌파·통통 튀는 옆걸음·실제 추가 시간', badge: '12.56.0' },
   { id: 'v12550', label: '결과를 미리 정하지 않는 경기·좋은 장면에 걸리는 슬로우·몸을 던지는 선수·박스 안 연계·두 손으로 잡는 골키퍼', badge: '12.55.0' },
-  { id: 'v12540', label: '박스 안에서만 주는 페널티킥·쫓아가는 수비·선수 판단으로 나오는 연계·새 역할 4종·침착한 골키퍼', badge: '12.54.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12580');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12590');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,71 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12590' && (
+            <UpdateSheet
+              version="v12.59.0"
+              isLatest
+              headline="상시 볼 마스터리 · 압박 탈출 · 임팩트 충격파 · 킬패스 궤적 · 감아 차기 리본 · 박스 안 이중 움직임 · 공동 수상 · 끊기지 않는 배당 그래프"
+              sections={[
+                {
+                  title: '상시 볼 마스터리',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">평소 터치부터 다르게</strong>: 드리블이 좋은 선수는 수비수가 붙을수록 발에 붙는 터치 · 어깨 속임 · 엉덩이로 버티기 · 발바닥 끌기 · 헛다리로 공을 지킵니다. 능력치와 플레이스타일에 따라 섞여 나오고, 서툰 수비수는 그냥 찹니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">압박 탈출</strong>: 앞이 막힌 미드필더는 아웃사이드 훅 · 발바닥 피벗 · 회전 턴으로 빠져나가고, 달려드는 압박은 공을 세워 흘려보냅니다(라 파우사). 새 동작 <code className="text-sky-200">12종</code>이 생겼습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '임팩트 이펙트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">충격파 · 궤적 · 리본</strong>: 강슛 · 발리 · 오버헤드킥에 충격파가 퍼지고, 킬패스는 금빛 궤적, 원터치 패스는 은빛 궤적과 불꽃, 감아 차기는 휘는 리본을 남깁니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">배속별</strong>: 1배속은 전부, 2배속은 핵심만 선명하게, 4배속은 지금처럼 가볍게 그립니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '박스 안 공격',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">컷인 감아 차기</strong>: 안으로 파고드는 측면 선수가 감아 차기 지점을 더 자주 찾고, 휘는 공은 골키퍼가 한 박자 늦게 읽습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">이중 움직임</strong>: 크로스가 나올 때 공격수가 공 쪽으로 나오는 척하다 마커 등 뒤로 파고듭니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '기록과 시상',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">연장 골은 한 번만</strong>: 경기 기록에 연장 골이 두 번 나오던 문제와, 교체 선수처럼 평점 표에 없던 내 선수의 골 · 도움 · 평점이 빠지던 문제를 고쳤습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-yellow-300">공동 수상 · 이어지는 선</strong>: 득점 · 도움 · 무실점이 같으면 공동 수상합니다. 배당 그래프 선은 끊기지 않고, 하프타임에 바꾼 전술이 후반 교체 화면에 그대로 보입니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12580' && (
             <UpdateSheet
               version="v12.58.0"
-              isLatest
               headline="닿아야 부는 반칙 · 몸을 던지는 선수 · 다이빙 캐치 · 도움닫기 골킥 · 대형 갖춘 세트피스 · 그린 선 그대로의 오프사이드 · 조금 더 긴 경기"
               sections={[
                 {
@@ -450,66 +511,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12540' && (
-            <UpdateSheet
-              version="v12.54.0"
-              headline="박스 안에서만 주는 페널티킥 · 쫓아가는 수비 · 선수 판단으로 나오는 연계 · 새 역할 4종 · 침착한 골키퍼 · 다시 그린 전력 질주"
-              sections={[
-                {
-                  title: '페널티킥과 수비',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">박스 안에서만</strong>: 페널티킥 반칙은 공 가진 선수와 반칙 지점이 모두 페널티 박스 안일 때만 불립니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">쫓아가는 수비</strong>: 빠른 드리블러를 옆걸음으로 따라가지 않고 돌아서 쫓거나 어깨를 맞대고 나란히 달립니다. 선수와 패스도 조금 더 빨라졌습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '선수 판단으로 나오는 연계',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">새 원터치</strong>: 가슴으로 떨궈주기 · 떠올려 넘기는 스루패스 · 아웃프런트 스루패스 · 노룩 패스 · 마커를 돌아 뛰는 2대1이 상황과 능력치로 골라집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">능력치가 만드는 차이</strong>: IQ · 패스 · 호흡이 높은 팀일수록 원터치와 창의적인 연계가 훨씬 자주 나옵니다. 정해진 장면이 아닙니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '새 역할 4종',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">폴스 9 · 섀도 스트라이커</strong>: 폴스 9이 내려와 센터백을 끌어내면 윙어가 그 뒤로 뛰고, 섀도 스트라이커는 늦게 박스로 들어갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">박스 투 박스 · 턱인 풀백</strong>: 박스 투 박스는 두 박스를 오가고, 턱인 풀백은 반대편 풀백이 올라가면 좁혀 3백을 만듭니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '골키퍼와 전력 질주',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-yellow-300">침착한 골키퍼</strong>: 압박이 오면 발바닥으로 세워 기다리거나 차는 척 접고, 1대1에서는 버티며, 높은 공은 크로스바 위로 쳐냅니다. 공을 든 동안 걷고 · 튕기고 · 라인을 올리라고 손짓합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-white">다시 그린 질주</strong>: 전력 질주 4종을 새로 그렸고, 발끝 잔디 · 스피드 라인 같은 이펙트는 1배속에서만 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
         </div>
 

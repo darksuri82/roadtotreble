@@ -1,3 +1,4 @@
+import { getSeasonTitleWinners } from './awardsEngine';
 import { getLeagueById } from './dataLoader';
 import { didUserWinCup } from './cupEngine';
 import { USER_CLUB_ID } from './matchEngine';
@@ -141,42 +142,46 @@ export function collectSeasonTrophyItems(state: GameState): TrophyCabinetItem[] 
         competitionLabel: '최우수 수비수',
       });
     }
-    const topScorer = awards.topScorers[0] ?? null;
-    if (topScorer && isUserAwardWinner(topScorer)) {
+    // v12.59.0 count titles are shared by everyone level on the count (공동 수상)
+    const boot = getSeasonTitleWinners(awards, 'golden_boot');
+    for (const w of boot.winners) {
+      if (!isUserAwardWinner(w)) continue;
       items.push({
-        id: `s${seasonNumber}-boot-${topScorer.playerId}`,
+        id: `s${seasonNumber}-boot-${w.playerId}`,
         seasonNumber,
         category: 'individual',
         variant: 'golden_boot',
-        title: '득점왕 (골든 부트)',
-        recipientName: topScorer.playerName,
-        recordSummary: `${topScorer.goals}골 ${topScorer.assists}도움`,
+        title: boot.shared ? '공동 득점왕 (골든 부트)' : '득점왕 (골든 부트)',
+        recipientName: w.playerName,
+        recordSummary: `${w.goals}골 ${w.assists}도움${boot.shared ? ` · ${boot.winners.length}명 공동` : ''}`,
         competitionLabel: '득점왕',
       });
     }
-    const topAssister = awards.topAssisters[0] ?? null;
-    if (topAssister && isUserAwardWinner(topAssister)) {
+    const playmaker = getSeasonTitleWinners(awards, 'playmaker');
+    for (const w of playmaker.winners) {
+      if (!isUserAwardWinner(w)) continue;
       items.push({
-        id: `s${seasonNumber}-playmaker-${topAssister.playerId}`,
+        id: `s${seasonNumber}-playmaker-${w.playerId}`,
         seasonNumber,
         category: 'individual',
         variant: 'playmaker',
-        title: '도움왕 (플레이메이커)',
-        recipientName: topAssister.playerName,
-        recordSummary: `${topAssister.assists}도움 ${topAssister.goals}골`,
+        title: playmaker.shared ? '공동 도움왕 (플레이메이커)' : '도움왕 (플레이메이커)',
+        recipientName: w.playerName,
+        recordSummary: `${w.assists}도움 ${w.goals}골${playmaker.shared ? ` · ${playmaker.winners.length}명 공동` : ''}`,
         competitionLabel: '도움왕',
       });
     }
-    const bestGk = awards.bestGoalkeeper ?? null;
-    if (bestGk && isUserAwardWinner(bestGk)) {
+    const glove = getSeasonTitleWinners(awards, 'golden_glove');
+    for (const w of glove.winners) {
+      if (!isUserAwardWinner(w)) continue;
       items.push({
-        id: `s${seasonNumber}-glove-${bestGk.playerId}`,
+        id: `s${seasonNumber}-glove-${w.playerId}`,
         seasonNumber,
         category: 'individual',
         variant: 'golden_glove',
-        title: '골든 글러브 (최고 GK)',
-        recipientName: bestGk.playerName,
-        recordSummary: `무실점 ${bestGk.cleanSheets}회 · 평점 ${bestGk.avgRating.toFixed(2)}`,
+        title: glove.shared ? '공동 골든 글러브 (최고 GK)' : '골든 글러브 (최고 GK)',
+        recipientName: w.playerName,
+        recordSummary: `무실점 ${w.cleanSheets}회 · 평점 ${w.avgRating.toFixed(2)}${glove.shared ? ` · ${glove.winners.length}명 공동` : ''}`,
         competitionLabel: '골든 글러브',
       });
     }

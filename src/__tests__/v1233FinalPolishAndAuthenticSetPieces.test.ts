@@ -201,39 +201,39 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
   it('1. release: v12.33.0 stays in the notes (v12.57.0 is current), What\'s New keeps the latest 5 updates (v12.53.0 ~ v12.57.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
-    expect(PATCH_NOTES[5].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[8].version).toBe('v12.51.0');
     expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[9].version).toBe('v12.50.0');
     expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[10].version).toBe('v12.49.0');
     expect(PATCH_NOTES[10].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[11].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[11].version).toBe('v12.48.0');
     expect(PATCH_NOTES[11].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[12].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[12].version).toBe('v12.47.0');
     expect(PATCH_NOTES[12].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[13].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[13].version).toBe('v12.46.0');
     expect(PATCH_NOTES[13].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[14].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[14].version).toBe('v12.45.0');
     expect(PATCH_NOTES[14].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[15].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[15].version).toBe('v12.44.0');
     expect(PATCH_NOTES[15].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[16].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[16].version).toBe('v12.43.0');
     expect(PATCH_NOTES[16].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[17].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[17].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[18].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[17].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[17].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[18].version).toBe('v12.42.0');
     expect(PATCH_NOTES[18].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[19].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[19].version).toBe('v12.41.0');
     expect(PATCH_NOTES[19].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[20].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[20].tag).toBe('MAJOR');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.33.0')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.54.0 ~ v12.58.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.55.0 ~ v12.59.0');
     // v12.55.0: the v12.50.0 tab rolled off the popup (it lives on in the full patch notes)
     // v12.56.0: the v12.51.0 tab rolled off the popup (it lives on in the full patch notes)
     // v12.57.0: the v12.52.0 tab rolled off the popup (it lives on in the full patch notes)
@@ -297,7 +297,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(whatsNewSrc).not.toContain('version="v12.33.0"');
     expect(whatsNewSrc).not.toContain('v12330');
     expect(whatsNewSrc).not.toContain('v12281');
-    const latest = JSON.stringify(PATCH_NOTES[9]);
+    const latest = JSON.stringify(PATCH_NOTES[10]);
     expect(/\bAI\b|봇|컴퓨터/.test(latest)).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
   });
@@ -391,8 +391,8 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   });
 
   it('5. 25 actions / 186 frames: volley_kick is an 8-frame airborne strike and bobbing run frames stay grounded', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(116); // v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(894); // v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(128); // v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(984); // v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
     const volley = PITCH_SPRITE_ACTION_SPECS.volley_kick;
     // v12.38.0: volley_kick (frames 138-145) is followed by the 5 new dedicated skill bodies;
@@ -420,10 +420,13 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(PITCH_SPRITE_ACTION_SPECS.foul_get_up.startFrame).toBe(
       PITCH_SPRITE_ACTION_SPECS.gk_hold_jog_scan.startFrame + PITCH_SPRITE_ACTION_SPECS.gk_hold_jog_scan.frameCount,
     );
-    // v12.58: the diving catch follows the knee slide and the block lunge is now the last baked action
+    // v12.58: the diving catch follows the knee slide, then the block lunge
     const kneeSlide = PITCH_SPRITE_ACTION_SPECS.celebrate_knee_slide;
     expect(PITCH_SPRITE_ACTION_SPECS.gk_dive_catch.startFrame).toBe(kneeSlide.startFrame + kneeSlide.frameCount);
-    const lastAction = PITCH_SPRITE_ACTION_SPECS.block_lunge;
+    // v12.59: the 12 ball-mastery actions follow the block lunge and the spin turn is now the last baked action
+    const lunge = PITCH_SPRITE_ACTION_SPECS.block_lunge;
+    expect(PITCH_SPRITE_ACTION_SPECS.mastery_magnet_touch.startFrame).toBe(lunge.startFrame + lunge.frameCount);
+    const lastAction = PITCH_SPRITE_ACTION_SPECS.escape_spin_turn;
     expect(lastAction.startFrame + lastAction.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);

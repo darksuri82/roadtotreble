@@ -439,6 +439,92 @@ function Step4Visual() {
         </div>
       </div>
 
+      {/* v12.59.0: 볼 마스터리 4가지 방식 · 임팩트 이펙트 · 공동 수상 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">⚽ 공을 지키는 네 가지 방식</span>
+          <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+            v12.59
+          </span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-1 top-1.5 h-2.5 w-2.5 rounded-full bg-sky-300" />
+              <span className="absolute left-4 top-2.5 h-1.5 w-1.5 rounded-full border border-slate-900 bg-white" />
+              <span className="absolute right-0.5 top-1 h-2.5 w-2.5 rounded-full bg-rose-400/80" />
+            </div>
+            <span className="block text-sky-200">자석 터치</span>
+            <span className="block text-[8.5px] text-slate-400">메시형</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-3 top-2 h-2.5 w-3.5 rounded-full bg-amber-300" />
+              <span className="absolute left-0 top-2.5 h-2 w-2 rounded-full bg-rose-400/80" />
+              <span className="absolute right-2 top-3 h-1.5 w-1.5 rounded-full border border-slate-900 bg-white" />
+            </div>
+            <span className="block text-amber-200">낮은 무게중심</span>
+            <span className="block text-[8.5px] text-slate-400">아자르형</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-1.5 top-1 h-3 w-1 rotate-45 rounded-full bg-violet-300/80" />
+              <span className="absolute left-4 top-1 h-3 w-1 -rotate-45 rounded-full bg-violet-300/80" />
+              <span className="absolute left-6.5 top-1 h-3 w-1 rotate-45 rounded-full bg-violet-300/80" />
+              <span className="absolute right-1 top-2 h-1.5 w-1.5 rounded-full border border-slate-900 bg-white" />
+            </div>
+            <span className="block text-violet-200">리듬</span>
+            <span className="block text-[8.5px] text-slate-400">네이마르형</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-2 top-0.5 h-4 w-6 rounded-full border-2 border-emerald-300/80 border-b-transparent border-l-transparent" />
+              <span className="absolute right-0.5 top-1.5 h-2.5 w-2.5 rounded-full bg-rose-400/80" />
+              <span className="absolute left-1 top-3 h-1.5 w-1.5 rounded-full border border-slate-900 bg-white" />
+            </div>
+            <span className="block text-emerald-200">압박 탈출</span>
+            <span className="block text-[8.5px] text-slate-400">미드필더</span>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-3.5 top-0 h-5 w-5 rounded-full border border-dashed border-amber-200/80" />
+              <span className="absolute left-5.5 top-2 h-1 w-1 rounded-full bg-amber-100" />
+            </div>
+            <span className="text-amber-200">충격파</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-0 top-2 h-0.5 w-9 rounded-full bg-gradient-to-r from-transparent to-yellow-300" />
+              <span className="absolute right-1 top-1.5 h-1.5 w-1.5 rounded-full bg-yellow-100" />
+            </div>
+            <span className="text-yellow-200">킬패스 궤적</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-0.5 top-1 h-6 w-10 rounded-full border-t-2 border-sky-200/80" />
+              <span className="absolute right-0.5 top-2.5 h-1.5 w-1.5 rounded-full border border-slate-900 bg-white" />
+            </div>
+            <span className="text-sky-200">감아 차기 리본</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <div className="relative mx-auto h-5 w-12">
+              <span className="absolute left-1 top-3 h-0.5 w-3 rounded-full bg-emerald-300/80" />
+              <span className="absolute left-4 top-1 h-0.5 w-6 rotate-[-25deg] rounded-full bg-emerald-300" />
+              <span className="absolute left-5 top-2.5 h-2 w-2 rounded-full bg-rose-400/80" />
+            </div>
+            <span className="text-emerald-200">이중 움직임</span>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold">
+          <span className="rounded border border-yellow-400/40 bg-yellow-950/80 px-1 text-yellow-200">공동 득점왕 · 도움왕</span>
+          <span className="rounded border border-rose-400/40 bg-rose-950/80 px-1 text-rose-200">연장 골은 한 번만</span>
+          <span className="rounded border border-sky-400/40 bg-sky-950/80 px-1 text-sky-200">끊기지 않는 배당 선</span>
+          <span className="rounded border border-emerald-400/40 bg-emerald-950/80 px-1 text-emerald-200">후반 전술 그대로</span>
+        </div>
+      </div>
+
       {/* v12.58.0: 몸을 던지는 선수들 · 닿아야 부는 반칙 · 골킥 준비 미니 도식 */}
       <div className="rounded-md bg-panel p-2.5 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">

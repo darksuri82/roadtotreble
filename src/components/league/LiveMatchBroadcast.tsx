@@ -428,6 +428,11 @@ export function LiveMatchBroadcast({
       const source = halftime.fullMatchResult?.events ?? halftime.firstHalfEvents;
       const preRevealCutoff = startM > 46 ? startM : 45;
       setRevealedHighlightKeys(keysUpTo(preRevealCutoff, source));
+      // v12.59.0 the half is played with the tactic chosen at half-time (also after a reload mid-half)
+      const playedTactic = halftime.isUserHome
+        ? halftime.fullMatchResult?.homeTactic
+        : halftime.fullMatchResult?.awayTactic;
+      if (playedTactic) setSelectedTactic(playedTactic);
     } else if (phase === 'extra_time_break') {
       setMinute(90);
       setSwapPick(null);
@@ -1441,6 +1446,23 @@ export function LiveMatchBroadcast({
     }
   };
 
+  // v12.59.0 skipping to half-time keeps the watched part of the half as the pitch played it (its goals,
+  // scorers and assists), exactly as an instant finish does - the rest of the half is the result engine's
+  const handleSkipToHalftime = () => {
+    setHighlightActive(false);
+    if (
+      liveResolveActive &&
+      applyLiveHalfOutcome &&
+      activeSimMetrics &&
+      liveAppliedSessionRef.current !== simSessionKey
+    ) {
+      liveAppliedSessionRef.current = simSessionKey;
+      applyLiveHalfOutcome(buildLiveHalfOutcome(minute, liveHalfEvents, activeSimMetrics));
+    }
+    setMinute(45);
+    enterHalftimeLocker();
+  };
+
   const handleStartSecondHalf = () => {
     setPendingHtSubConfirm(null);
     setHtNotice(null);
@@ -1602,6 +1624,13 @@ export function LiveMatchBroadcast({
     setLiveSubOpen(false);
   };
 
+  // v12.59.0 the chemistry options the team's own chemistry is computed with (coach · FFP · adaptation)
+  const userChemOptions = {
+    userClubName: state.userClub.name,
+    staffCoachId: override ? null : (state.season?.staffCoach?.hiredCoachId ?? null),
+    ffpChemPenalty: override ? 0 : (gameCtx.state.season?.budgetState?.chemPenalty ?? 0),
+    adaptationMatches: override ? undefined : gameCtx.state.season?.playerAdaptationMatches,
+  };
   const draftChemistry = liveSubOpen
     ? calculateChemistry(
         state.formation,
@@ -1609,9 +1638,21 @@ export function LiveMatchBroadcast({
         userActiveTactic,
         state.manager.traitId,
         undefined,
-        { userClubName: state.userClub.name },
+        userChemOptions,
       )
     : chemistry;
+  // v12.59.0 the locker board rates the tactic being picked for the next half, not the one being left
+  const lockerChemistry =
+    isLockerPhase && !override && selectedTactic !== playedSegmentTactic
+      ? calculateChemistry(
+          state.formation,
+          state.starters,
+          selectedTactic,
+          state.manager.traitId,
+          undefined,
+          userChemOptions,
+        )
+      : chemistry;
 
   const allStats = state.season?.allPlayerStats ?? {};
   const competitionTitle =
@@ -2302,11 +2343,7 @@ export function LiveMatchBroadcast({
             {phase === 'first_half' && lockedSpeed === undefined && (
               <button
                 type="button"
-                onClick={() => {
-                  setHighlightActive(false);
-                  setMinute(45);
-                  enterHalftimeLocker();
-                }}
+                onClick={handleSkipToHalftime}
                 className="btn-ghost min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200"
               >
                 하프타임으로
@@ -3497,7 +3534,7 @@ export function LiveMatchBroadcast({
                   formation={state.formation}
                   starters={state.starters}
                   bench={state.bench}
-                  chemistry={chemistry}
+                  chemistry={lockerChemistry}
                   managerTraitId={state.manager.traitId}
                   tactic={override ? state.defaultTactic : selectedTactic}
                   playerTactics={soloPlayerTactics}
@@ -3740,7 +3777,7 @@ export function LiveMatchBroadcast({
                 bench={draftBench}
                 chemistry={draftChemistry}
                 managerTraitId={state.manager.traitId}
-                tactic={override ? state.defaultTactic : undefined}
+                tactic={override ? state.defaultTactic : userActiveTactic}
                 staffCoachId={override ? (state.season?.staffCoach?.hiredCoachId ?? null) : undefined}
                 conditionByPlayerId={override ? state.season?.playerConditions : undefined}
                 isolateFromGameContext={Boolean(override)}

@@ -132,6 +132,7 @@ import {
   resolvePassErrorDraw,
   PASS_ERROR_MAX,
   resolveShotOnTargetChance,
+  resolveCurlReadDelaySec,
   launchBallisticShot,
   lerp,
   nextSimRng,
@@ -143,6 +144,7 @@ import {
   selectAndTrySkillMove,
   selectShotStyle,
   setAgentPose,
+  isDribbleTouchPoseFree,
   isEliteTechnician,
   CLEAR_DANGER_MAX_ARC_Z,
   CLEAR_DANGER_MIN_ARC_Z,
@@ -637,6 +639,98 @@ export function evaluateCarrierShootScore(
     (shotsLeft > 0 ? 1 : gamble > 0 ? 0.6 : 0.35) *
     (atkDoctrine.buildUpPatience > 0.7 && !uInBox ? 0.8 : 1);
   return result;
+}
+
+/** v12.59 the box run's rhythm on a wide ball (ticks at 60 Hz): the check, then the dart. */
+export const DOUBLE_MOVE_CYCLE_TICKS = 150;
+export const DOUBLE_MOVE_CHECK_TICKS = 48;
+/** How far (m) the check goes toward the ball, and how far behind his man's back the dart ends. */
+const DOUBLE_MOVE_CHECK_M = 1.6;
+const BLIND_SIDE_M = 1.9;
+/** A man within this (m) of the runner's spot is the one he plays off. */
+const DOUBLE_MOVE_MARKER_M = 7;
+
+/**
+ * v12.59 the double movement / blind-side run on a wide ball. A box runner with a man on him steps
+ * toward the ball first (to bring the man with him), then darts in behind his back - to the side of him
+ * away from the ball, a stride nearer goal - where the defender, watching the cross, cannot see him.
+ * How far he goes is continuous in his reading of the game (IQ) and his instinct for the box (poacher /
+ * target man / centre-forward). The rhythm is the tick clock (no sim RNG draw), staggered by slot.
+ */
+export function resolveBoxDoubleMovementTarget(p: {
+  agent: PlayerAgentState;
+  slot: number;
+  baseX: number;
+  baseY: number;
+  ballX: number;
+  ballY: number;
+  oppAgents: readonly PlayerAgentState[];
+  isHome: boolean;
+  tickIdx: number;
+}): { x: number; y: number; phase: 'none' | 'check' | 'dart' } {
+  let marker: PlayerAgentState | null = null;
+  let best = DOUBLE_MOVE_MARKER_M;
+  for (let k = 1; k < p.oppAgents.length; k += 1) {
+    const o = p.oppAgents[k];
+    if (o.sentOff) continue;
+    const dM = Math.hypot((o.x - p.baseX) * PITCH_LENGTH_M, (o.y - p.baseY) * PITCH_WIDTH_M);
+    if (dM < best) {
+      best = dM;
+      marker = o;
+    }
+  }
+  if (!marker) return { x: p.baseX, y: p.baseY, phase: 'none' };
+  const prof = p.agent.profile;
+  const iq01 = clamp((resolveAgentFootballIq(prof) - 62) / 30, 0, 1);
+  const instinct =
+    prof.playstyles.includes('poacher') || prof.assignedRole === 'target_man' || prof.subPosition === 'ST' ? 1 : 0.8;
+  const smart = (0.3 + 0.7 * iq01) * instinct;
+  const dir = p.isHome ? 1 : -1;
+  // the line from the ball through his man (metres): his blind side is beyond him on it
+  const bxM = (marker.x - p.ballX) * PITCH_LENGTH_M;
+  const byM = (marker.y - p.ballY) * PITCH_WIDTH_M;
+  const bM = Math.max(1e-6, Math.hypot(bxM, byM));
+  const ux = bxM / bM;
+  const uy = byM / bM;
+  const cycle = (p.tickIdx + p.slot * 53) % DOUBLE_MOVE_CYCLE_TICKS;
+  const inBox = (x: number, y: number) => ({
+    x: clamp(x, p.isHome ? 0.84 : 0.03, p.isHome ? 0.97 : 0.16),
+    y: clamp(y, 0.3, 0.7),
+  });
+  if (cycle < DOUBLE_MOVE_CHECK_TICKS) {
+    // the check: a step toward the ball, off his spot
+    const c = inBox(
+      p.baseX + ((-ux * DOUBLE_MOVE_CHECK_M) / PITCH_LENGTH_M) * smart,
+      p.baseY + ((-uy * DOUBLE_MOVE_CHECK_M) / PITCH_WIDTH_M) * smart,
+    );
+    return { ...c, phase: 'check' };
+  }
+  // the dart: in behind his man's back, a stride nearer goal
+  const blindX = marker.x + (ux * BLIND_SIDE_M + dir * 0.7) / PITCH_LENGTH_M;
+  const blindY = marker.y + (uy * BLIND_SIDE_M) / PITCH_WIDTH_M;
+  const d = inBox(lerp(p.baseX, blindX, smart), lerp(p.baseY, blindY, smart));
+  return { ...d, phase: 'dart' };
+}
+
+/**
+ * v12.59 the cut-in curler's carry: off the flank (lateral > 0.16) inward, finishing at a curler spot in
+ * the attacking third - a continuous pull by how much he likes to come inside and how well he strikes it.
+ */
+export function resolveCutInCurlCarryBonus(
+  prof: Pick<PlayerAgentState['profile'], 'cutInsideBias' | 'attrs'>,
+  isHome: boolean,
+  carrier: Pick<PlayerAgentState, 'x' | 'y'>,
+  spot: { x: number; y: number },
+): number {
+  const fromLat = Math.abs(carrier.y - 0.5);
+  const toLat = Math.abs(spot.y - 0.5);
+  if (toLat >= fromLat || fromLat < 0.16) return 0;
+  const depth = getAttackDepth(isHome, spot.x);
+  if (depth < 0.66 || depth > 0.84 || !isFinesseCurlerSpot(spot.x, spot.y, isHome)) return 0;
+  const cutIn = clamp((prof.cutInsideBias - 0.3) / 0.6, 0, 1);
+  const strike = clamp((prof.attrs.sho - 70) / 20, 0, 1);
+  const inward = clamp((fromLat - toLat) / 0.12, 0, 1);
+  return 0.14 * cutIn * (0.4 + 0.6 * strike) * inward;
 }
 
 /** v12.37 shot style for a bold strike from range when chasing: power drive, curler or knuckleball. */
@@ -1334,7 +1428,14 @@ export function launchOpenPlayShotOnGoal(
   } else if (!lowStyle && nextSimRng(state) < OPEN_PLAY_RISING_STRIKE_SHARE) {
     liftShotToLineHeight(state.ball, lerp(OPEN_PLAY_RISING_MIN_LINE_Z, OPEN_PLAY_RISING_MAX_LINE_Z, nextSimRng(state)));
   }
-  state.openPlayShot = { isHome, onTargetAim, resolved: false, shooterIdx: carrier.slotIndex, xg: liveXg };
+  state.openPlayShot = {
+    isHome,
+    onTargetAim,
+    resolved: false,
+    shooterIdx: carrier.slotIndex,
+    xg: liveXg,
+    ...(state.liveResolve ? { curlReadDelaySec: resolveCurlReadDelaySec(carrier, shotStyle) } : {}),
+  };
 }
 
 /** Raises the launch so a shot already struck reaches the goal line at `lineZ` (never lowers it). */
@@ -3153,6 +3254,9 @@ export function executeCarrierUtilityDecision(
           let score = epvToSoftmaxScore(value);
           // v12.37 clutch ③: the ace drives 15-25m at them
           if (clutchAce) score += clutchGamble * (reachDist >= PROGRESSIVE_CARRY_MIN_DIST ? 0.22 : 0.1);
+          // v12.59 the cut-in: a man who likes to come inside onto his curling foot carries it in off the
+          // flank to the edge of the box where he can bend it (more of it the more he cuts in / can shoot)
+          score += resolveCutInCurlCarryBonus(prof, isHome, carrier, spot);
           if (score > carryScore) {
             carryScore = score;
             carrySpot = spot;
@@ -3497,6 +3601,11 @@ export function executeCarrierUtilityDecision(
     const holdDur = clamp(0.50 + nextSimRng(state) * 0.40, 0.50, 0.90);
     state.laPausaActive = true;
     state.carrierDecisionDelay = state.carrierHoldTimer + holdDur;
+    // v12.59 the pause is seen: the ball stopped under his sole, the head up for the run (the body only)
+    // (only when he is all but stood on it, so the planted sole never skates)
+    if (isDribbleTouchPoseFree(carrier) && Math.hypot(carrier.vx * 105, carrier.vy * 68) < 1.6) {
+      setAgentPose(carrier, 'escape_la_pausa', Math.min(0.52, holdDur), 'none');
+    }
     state.stats.passPatternCountsById.la_pausa += 1;
     if (state.stats.laPausaDurations.length < 120) {
       state.stats.laPausaDurations.push(holdDur);
@@ -4996,8 +5105,12 @@ export function updateTeamAgentsTactical(params: {
       if (i === 0) {
         const dive = state.liveResolve ? resolveLiveKeeperDiveProfile(agent) : resolveKeeperDiveProfile(agent);
         agent.roleAction = 'support';
-        // v12.37: he dives for a shot on his goal and only watches one going wide / onto the frame
-        if (state.openPlayShot.onTargetAim && sb.flightElapsed >= dive.reactionSec) {
+        // v12.37: he dives for a shot on his goal and only watches one going wide / onto the frame;
+        // v12.59 a curler's swerve is read a beat late (live-resolved match only)
+        if (
+          state.openPlayShot.onTargetAim &&
+          sb.flightElapsed >= dive.reactionSec + (state.openPlayShot.curlReadDelaySec ?? 0)
+        ) {
           const share = Math.abs(sdx) > 1e-4 ? clamp((agent.x - sb.x) / sdx, 0, 1) : 0;
           const lineY = sb.y + sdy * share;
           const gap = Math.abs(lineY - agent.y);
@@ -5643,6 +5756,26 @@ export function updateTeamAgentsTactical(params: {
           : sameFlankAsCarrier
             ? 0.50
             : clamp(0.5 - ballSide * 0.1, 0.36, 0.64);
+        // v12.59 the double movement: a step to draw his man, then the dart to the blind side of him
+        const move = resolveBoxDoubleMovementTarget({
+          agent,
+          slot: i,
+          baseX: targetX,
+          baseY: targetY,
+          ballX: state.ball.x,
+          ballY: state.ball.y,
+          oppAgents,
+          isHome,
+          tickIdx,
+        });
+        if (move.phase !== 'none') {
+          if (move.phase === 'dart' && agent.boxMovePhase === 'check') {
+            state.stats.doubleMovements = (state.stats.doubleMovements ?? 0) + 1;
+          }
+          targetX = move.x;
+          targetY = move.y;
+        }
+        agent.boxMovePhase = move.phase;
         sprintDemand = 0.94;
         intent = 'late_box_crash';
       } else if (

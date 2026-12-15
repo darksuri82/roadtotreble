@@ -215,6 +215,20 @@ const ACTION_TIMING: Readonly<
   // v12.58 effort bodies: the full dive that holds on to it, the body-on-the-line block
   gk_dive_catch: { loop: false, baseHz: 15.2, durationSec: 0.66 },
   block_lunge: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  // v12.59 ball mastery: the everyday touches are quick (0.32..0.50s), the turns out of the press full
+  // bodies (0.38..0.56s)
+  mastery_magnet_touch: { loop: false, baseHz: 18.8, durationSec: 0.32 },
+  mastery_shoulder_drop: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  mastery_slalom_shift: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  mastery_tackle_hurdle: { loop: false, baseHz: 16.7, durationSec: 0.36 },
+  mastery_hip_shield_roll: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  mastery_low_burst_cut: { loop: false, baseHz: 17.6, durationSec: 0.34 },
+  mastery_sole_drag_shuffle: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  mastery_rhythm_stepover: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  escape_outside_hook: { loop: false, baseHz: 15.8, durationSec: 0.38 },
+  escape_sole_pivot_turn: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  escape_la_pausa: { loop: false, baseHz: 15.4, durationSec: 0.52 },
+  escape_spin_turn: { loop: false, baseHz: 17.9, durationSec: 0.56 },
   shot_diving_header: { loop: false, baseHz: 16.0, durationSec: 0.5 },
   // v12.47 fouls: the trip / the stagger play out in full (0.57s), the late lunge a touch quicker
   foul_trip_fall: { loop: false, baseHz: 14.0, durationSec: 0.57 },
@@ -2055,6 +2069,8 @@ const SCREEN_LIFT_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly numb
   // v12.54 the keeper's split hop and the backward spring to tip it over
   gk_split_step_set: [0, 1, 2, 0, 0, 0],
   gk_tip_over_bar: [0, 1, 3, 5, 5, 4, 2, 0],
+  // v12.59 the skip over a sliding leg: a real little hop
+  mastery_tackle_hurdle: [0, 2, 4, 2, 0, 0],
 };
 
 function expandKeyedLift(action: PitchSpriteAction, keys: readonly number[]): readonly number[] {
@@ -2206,6 +2222,221 @@ export function resolveZipPassTrailStyle(
     : { coreAlpha: 0.36, glowAlpha: 0, turfFlecks: false };
 }
 
+/**
+ * v12.59 the pass's own trail, drawn along its path while it is in flight: the kill pass (a through ball
+ * or a line-breaker) a gold-white streak with a glint at its head, the elite passer's zip the sky-white
+ * one (v12.54), the first-time pass a short pale one. 1x full (glow, flecks, glint), 2x the core streak
+ * only (crisp), 4x none. `tailPoints` = how many of the newest trail points it covers (0 = all).
+ */
+export type PitchPassTrailKind = 'kill' | 'zip' | 'one_touch';
+export interface PitchPassTrailStyle {
+  readonly kind: PitchPassTrailKind;
+  readonly coreRgb: string;
+  readonly glowRgb: string;
+  readonly coreAlpha: number;
+  readonly glowAlpha: number;
+  readonly turfFlecks: boolean;
+  readonly tipGlint: boolean;
+  readonly tailPoints: number;
+}
+export const PITCH_KILL_TRAIL_CORE_RGB = '254, 249, 195';
+export const PITCH_KILL_TRAIL_GLOW_RGB = '250, 204, 21';
+export const PITCH_ONE_TOUCH_TRAIL_RGB = '226, 232, 240';
+
+export function resolvePassTrailStyle(
+  ball: Pick<BallState, 'zipPass' | 'killPass' | 'oneTouchPass' | 'ownerIdx' | 'flightType' | 'flightProgress'>,
+  speedMult: 1 | 2 | 4,
+): PitchPassTrailStyle | null {
+  if (speedMult === 4 || ball.ownerIdx !== null || ball.flightProgress >= 1) return null;
+  const lofted = ball.flightType === 'long_switch';
+  if (ball.flightType !== 'ground_pass' && ball.flightType !== 'through_ball' && !lofted) return null;
+  const full = speedMult === 1;
+  if (ball.killPass) {
+    return {
+      kind: 'kill',
+      coreRgb: PITCH_KILL_TRAIL_CORE_RGB,
+      glowRgb: PITCH_KILL_TRAIL_GLOW_RGB,
+      coreAlpha: full ? 0.62 : 0.44,
+      glowAlpha: full ? 0.26 : 0,
+      turfFlecks: full && !lofted,
+      tipGlint: full,
+      tailPoints: 0,
+    };
+  }
+  if (ball.zipPass && !lofted) {
+    const zip = resolveZipPassTrailStyle(ball, speedMult);
+    if (zip) {
+      return {
+        kind: 'zip',
+        coreRgb: PITCH_ZIP_TRAIL_CORE_RGB,
+        glowRgb: PITCH_ZIP_TRAIL_GLOW_RGB,
+        coreAlpha: zip.coreAlpha,
+        glowAlpha: zip.glowAlpha,
+        turfFlecks: zip.turfFlecks,
+        tipGlint: false,
+        tailPoints: 0,
+      };
+    }
+  }
+  if (ball.oneTouchPass && !lofted) {
+    return {
+      kind: 'one_touch',
+      coreRgb: PITCH_ONE_TOUCH_TRAIL_RGB,
+      glowRgb: PITCH_ONE_TOUCH_TRAIL_RGB,
+      coreAlpha: full ? 0.42 : 0.3,
+      glowAlpha: 0,
+      turfFlecks: false,
+      tipGlint: false,
+      tailPoints: 7,
+    };
+  }
+  return null;
+}
+
+/**
+ * v12.59 the curl ribbon: the screen path of a curled shot as a tapered band - a hair at its tail, its
+ * full width at the ball - offset to the outside of the bend, so the swerve itself is what is drawn.
+ * Returns the band's two edges (left / right of travel) and the bend sign (+1 bending left, -1 right).
+ */
+export function buildCurlRibbonEdges(
+  points: readonly { readonly x: number; readonly y: number }[],
+  maxHalfWidth: number,
+): { left: { x: number; y: number }[]; right: { x: number; y: number }[]; bend: number } {
+  const left: { x: number; y: number }[] = [];
+  const right: { x: number; y: number }[] = [];
+  const n = points.length;
+  if (n < 2) return { left, right, bend: 0 };
+  // which way it bends: the turn of the path from its first chord to its last
+  const a0 = Math.atan2(points[1].y - points[0].y, points[1].x - points[0].x);
+  const a1 = Math.atan2(points[n - 1].y - points[n - 2].y, points[n - 1].x - points[n - 2].x);
+  let turn = a1 - a0;
+  while (turn > Math.PI) turn -= Math.PI * 2;
+  while (turn < -Math.PI) turn += Math.PI * 2;
+  const bend = Math.abs(turn) < 1e-3 ? 0 : turn > 0 ? 1 : -1;
+  for (let i = 0; i < n; i += 1) {
+    const prev = points[Math.max(0, i - 1)];
+    const next = points[Math.min(n - 1, i + 1)];
+    const dx = next.x - prev.x;
+    const dy = next.y - prev.y;
+    const len = Math.max(1e-6, Math.hypot(dx, dy));
+    const nx = -dy / len;
+    const ny = dx / len;
+    const t = n === 1 ? 1 : i / (n - 1);
+    const w = maxHalfWidth * (0.12 + 0.88 * t * t);
+    // the band leans to the outside of the bend (the side the ball is swerving away from)
+    const lean = -bend * w * 0.35;
+    left.push({ x: points[i].x + nx * (w + lean), y: points[i].y + ny * (w + lean) });
+    right.push({ x: points[i].x - nx * (w - lean), y: points[i].y - ny * (w - lean) });
+  }
+  return { left, right, bend };
+}
+
+/** v12.59 a trail point on screen: where the ball was drawn (lifted) and the grass under it. */
+export interface PitchScreenTrailPoint {
+  readonly x: number;
+  readonly y: number;
+  readonly groundY: number;
+  /** the segment from the point before is broken (a jump in the path: not drawn) */
+  readonly gap?: boolean;
+}
+
+/** v12.59 draws a pass trail (kill / zip / first-time) along screen points, newest last. */
+export function drawPassTrail(
+  ctx: CanvasRenderingContext2D,
+  pts: readonly PitchScreenTrailPoint[],
+  style: PitchPassTrailStyle,
+  pixelScale: number,
+): void {
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.lineCap = 'round';
+  const first = style.tailPoints > 0 ? Math.max(1, pts.length - style.tailPoints) : 1;
+  for (let i = first; i < pts.length; i += 1) {
+    const p0 = pts[i - 1];
+    const p1 = pts[i];
+    if (p1.gap) continue;
+    const frac = (i - first + 1) / (pts.length - first + 1);
+    if (style.glowAlpha > 0) {
+      ctx.strokeStyle = `rgba(${style.glowRgb}, ${(frac * style.glowAlpha).toFixed(2)})`;
+      ctx.lineWidth = Math.max(1.4, 3.0 * frac * pixelScale);
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = `rgba(${style.coreRgb}, ${(frac * style.coreAlpha).toFixed(2)})`;
+    ctx.lineWidth = Math.max(1, 1.2 * frac * pixelScale);
+    ctx.beginPath();
+    ctx.moveTo(p0.x, p0.y);
+    ctx.lineTo(p1.x, p1.y);
+    ctx.stroke();
+    if (style.turfFlecks && i % 2 === 0) {
+      const fleck = Math.max(1, Math.round(1.2 * pixelScale));
+      ctx.fillStyle = `rgba(${PITCH_ZIP_TRAIL_TURF_RGB}, ${(frac * 0.7).toFixed(2)})`;
+      ctx.fillRect(Math.round(p0.x), Math.round(p0.groundY + fleck), fleck, fleck);
+    }
+  }
+  if (style.tipGlint) {
+    const tip = pts[pts.length - 1];
+    const arm = Math.max(2, Math.round(2.4 * pixelScale));
+    const bar = Math.max(1, Math.round(0.9 * pixelScale));
+    ctx.fillStyle = `rgba(${style.coreRgb}, 0.8)`;
+    ctx.fillRect(Math.round(tip.x - arm), Math.round(tip.y), arm * 2 + bar, bar);
+    ctx.fillRect(Math.round(tip.x), Math.round(tip.y - arm), bar, arm * 2 + bar);
+  }
+  ctx.restore();
+}
+
+/**
+ * v12.59 draws the curl ribbon of a curled shot along screen points (newest last, no gaps): the tapered
+ * band, its bright inner edge and - at 1x (`full`) - a few glints along it.
+ */
+export function drawCurlRibbon(
+  ctx: CanvasRenderingContext2D,
+  pts: readonly { readonly x: number; readonly y: number }[],
+  primaryRgb: string,
+  secondaryRgb: string,
+  pixelScale: number,
+  full: boolean,
+): void {
+  const ribbon = buildCurlRibbonEdges(pts, 2.4 * pixelScale);
+  const m = ribbon.left.length;
+  if (m < 2) return;
+  ctx.save();
+  for (let i = 1; i < m; i += 1) {
+    const frac = i / m;
+    ctx.fillStyle = `rgba(${primaryRgb}, ${(0.12 + frac * 0.5).toFixed(2)})`;
+    ctx.beginPath();
+    ctx.moveTo(ribbon.left[i - 1].x, ribbon.left[i - 1].y);
+    ctx.lineTo(ribbon.left[i].x, ribbon.left[i].y);
+    ctx.lineTo(ribbon.right[i].x, ribbon.right[i].y);
+    ctx.lineTo(ribbon.right[i - 1].x, ribbon.right[i - 1].y);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // the inner edge of the bend: the bright line the eye follows
+  const inner = ribbon.bend >= 0 ? ribbon.left : ribbon.right;
+  ctx.lineCap = 'round';
+  for (let i = 1; i < m; i += 1) {
+    const frac = i / m;
+    ctx.strokeStyle = `rgba(${secondaryRgb}, ${(frac * (full ? 0.78 : 0.6)).toFixed(2)})`;
+    ctx.lineWidth = Math.max(1, 1.1 * pixelScale);
+    ctx.beginPath();
+    ctx.moveTo(inner[i - 1].x, inner[i - 1].y);
+    ctx.lineTo(inner[i].x, inner[i].y);
+    ctx.stroke();
+  }
+  if (full) {
+    const glint = Math.max(1, Math.round(1.2 * pixelScale));
+    ctx.fillStyle = 'rgb(255, 255, 255)';
+    for (let i = m - 1; i > 0; i -= 4) {
+      ctx.globalAlpha = (i / m) * 0.85;
+      ctx.fillRect(Math.round(pts[i].x - glint / 2), Math.round(pts[i].y - glint / 2), glint, glint);
+    }
+  }
+  ctx.restore();
+}
+
 /** v12.52 push-off dust when a player bursts into a sprint from a walk or jog (metres / s before / after). */
 export const PITCH_SPRINT_START_FROM_MS = 4.5;
 export const PITCH_SPRINT_START_TO_MS = 6.5;
@@ -2346,12 +2577,18 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 1, kind: 'puff_cloud', count: 1, ahead: 0.007, sizeMult: 0.6 },
     { frame: 3, kind: 'dust_burst', count: 2, ahead: 0.004 },
   ],
-  // v12.42 the cut throws up a dust burst at the plant foot; the sole roll a scuff as the ball turns
+  // v12.42 the cut throws up a dust burst at the plant foot; the sole roll a scuff as the ball turns;
+  // v12.59 a cut at pace rips turf off the plant foot (and a wind slice at 1x), the roll a pinch of it
   dribble_cut: [
     { frame: 1, kind: 'dust_burst', count: 3, ahead: 0.002 },
     { frame: 2, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 1, kind: 'turf_spray', count: 3, turn: BEHIND, sizeMult: 0.85, minSpeed: 4.5 },
+    { frame: 2, kind: 'speed_lines', count: 1, minSpeed: 7.5, only1x: true },
   ],
-  sole_roll_turn: [{ frame: 2, kind: 'dust_burst', count: 2, ahead: 0.004 }],
+  sole_roll_turn: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.004 },
+    { frame: 3, kind: 'turf_spray', count: 2, turn: BEHIND, sizeMult: 0.6 },
+  ],
   chest_trap: [{ frame: 2, kind: 'puff_cloud', count: 1, z: 0.6, sizeMult: 0.6 }],
   gk_sweep_clear: [
     { frame: 2, kind: 'dust_burst', count: 3, ahead: 0.006 },
@@ -2496,6 +2733,52 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 5, kind: 'volley_spark', count: 7, ahead: 0.002, z: 0.85, skipOnShot: true, hitstopSec: PITCH_STRIKE_HITSTOP_SEC },
     { frame: 9, kind: 'puff_cloud', count: 3 },
     { frame: 9, kind: 'turf_spray', count: 2 },
+  ],
+  // v12.59 ball mastery: a puff where the boot meets it, the turf thrown up by a hard cut, the wind of
+  // the burst (1x only), a crescent on the spin - restrained, never a light show
+  mastery_magnet_touch: [{ frame: 2, kind: 'dust_burst', count: 1, ahead: 0.003, only1x: true }],
+  mastery_shoulder_drop: [
+    { frame: 2, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 6, kind: 'turf_spray', count: 3, turn: BEHIND, minSpeed: 4.5 },
+  ],
+  mastery_slalom_shift: [
+    { frame: 2, kind: 'dust_burst', count: 1, ahead: 0.002 },
+    { frame: 6, kind: 'dust_burst', count: 1, ahead: 0.002 },
+  ],
+  mastery_tackle_hurdle: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 4, kind: 'puff_cloud', count: 2 },
+  ],
+  mastery_hip_shield_roll: [{ frame: 4, kind: 'dust_burst', count: 2, ahead: 0.002 }],
+  mastery_low_burst_cut: [
+    { frame: 2, kind: 'skid_mark' },
+    { frame: 2, kind: 'turf_spray', count: 4, turn: BEHIND, sizeMult: 1.1 },
+    { frame: 4, kind: 'speed_lines', count: 2, only1x: true },
+  ],
+  mastery_sole_drag_shuffle: [
+    { frame: 2, kind: 'dust_burst', count: 1, ahead: 0.003 },
+    { frame: 4, kind: 'dust_burst', count: 1, only1x: true },
+  ],
+  mastery_rhythm_stepover: [
+    { frame: 3, kind: 'dust_burst', count: 1 },
+    { frame: 6, kind: 'turf_spray', count: 2, turn: BEHIND, minSpeed: 4 },
+  ],
+  escape_outside_hook: [
+    { frame: 2, kind: 'dust_burst', count: 2 },
+    { frame: 2, kind: 'turf_spray', count: 3, turn: BEHIND },
+  ],
+  escape_sole_pivot_turn: [
+    { frame: 3, kind: 'dust_burst', count: 2 },
+    { frame: 6, kind: 'turf_spray', count: 2, turn: BEHIND },
+  ],
+  escape_la_pausa: [
+    { frame: 1, kind: 'dust_burst', count: 1, ahead: 0.003 },
+    { frame: 7, kind: 'turf_spray', count: 2, turn: BEHIND },
+  ],
+  escape_spin_turn: [
+    { frame: 2, kind: 'spin_arc', count: 1, only1x: true },
+    { frame: 5, kind: 'dust_burst', count: 2 },
+    { frame: 8, kind: 'turf_spray', count: 3, turn: BEHIND },
   ],
   // v12.58 diving catch: take-off dust, stretch streaks, glove spark on the clasp, the landing
   gk_dive_catch: [
@@ -3992,6 +4275,10 @@ export const PITCH_FIELD_FX_KINDS = [
   // v12.45 keeper hands: glove sparks on a catch / punch, a small glint on the high claim
   'glove_spark',
   'claim_glint',
+  // v12.59 the strike shockwave (power drives, volleys, scissors / bicycle kicks) and the touch spark
+  // of a first-time pass
+  'strike_shockwave',
+  'touch_spark',
 ] as const;
 export type PitchFieldFxKind = (typeof PITCH_FIELD_FX_KINDS)[number];
 export type PitchFxKind = ActivePitchFxCueId | PitchFieldFxKind | PitchRoleFxKind;
@@ -4016,7 +4303,8 @@ export type PitchFxDrawShape =
   | 'ring'
   | 'starburst'
   | 'speed_line'
-  | 'confetti';
+  | 'confetti'
+  | 'shockwave';
 
 export interface PitchFxVisualSpec {
   readonly kind: PitchFxKind;
@@ -4386,6 +4674,28 @@ export const PITCH_FX_VISUAL_REGISTRY: Readonly<
     drag: 0,
     gravityZ: 0,
   },
+  strike_shockwave: {
+    kind: 'strike_shockwave',
+    shape: 'shockwave',
+    defaultColor: '#fde68a',
+    defaultTtl: 0.24,
+    baseSize: 6.4,
+    burstCount: 1,
+    baseSpeed: 0,
+    drag: 0,
+    gravityZ: 0,
+  },
+  touch_spark: {
+    kind: 'touch_spark',
+    shape: 'spark',
+    defaultColor: '#e0f2fe',
+    defaultTtl: 0.15,
+    baseSize: 2.6,
+    burstCount: 1,
+    baseSpeed: 0,
+    drag: 0,
+    gravityZ: 0,
+  },
 };
 
 export interface PitchFxParticle {
@@ -4439,6 +4749,8 @@ export const PITCH_FX_4X_LIGHT_SIZE = 0.8;
 
 export const PITCH_FX_2X_CRITICAL_KINDS: ReadonlySet<PitchFxKind> = new Set<PitchFxKind>([
   'kick_arc',
+  'strike_shockwave',
+  'touch_spark',
   'header_shock',
   'volley_spark',
   'duel_spark',
@@ -4476,10 +4788,26 @@ export interface ShotImpactFxSpec {
 export function resolveShotImpactFxBurst(
   shotStyle: PitchShotStyleId | null,
   airborneStrike: boolean,
+  strikePose?: PitchSpriteAction | null,
+  strikeSpeedMs?: number,
 ): readonly ShotImpactFxSpec[] {
   const out: ShotImpactFxSpec[] = [];
   const isHeader = shotStyle === 'power_header';
   const isVolley = !isHeader && (shotStyle === 'first_time_volley' || airborneStrike);
+  // v12.59 the crack of a struck ball: a shockwave for the heavy strikes, the biggest for the
+  // scissors / bicycle kick, scaled (continuously) by how hard it was hit
+  const acrobatic = strikePose === 'shot_scissors_volley' || strikePose === 'shot_bicycle_kick';
+  const heavy =
+    acrobatic || isVolley || shotStyle === 'power_drive' || shotStyle === 'knuckleball';
+  if (heavy) {
+    const pace = Math.max(0, Math.min(1, ((strikeSpeedMs ?? 26) - 18) / 14));
+    out.push({
+      kind: 'strike_shockwave',
+      atBallZ: true,
+      sizeMult: (acrobatic ? 1.35 : isVolley ? 1.12 : 1) * (0.78 + 0.34 * pace),
+      color: acrobatic ? '#fef3c7' : undefined,
+    });
+  }
   if (isHeader) {
     out.push({ kind: 'header_shock', atBallZ: true });
     out.push({ kind: 'duel_spark', color: '#f8fafc', atBallZ: true });
@@ -4865,6 +5193,37 @@ export class PitchFxPool {
           }
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(px, py, dot, dot);
+          break;
+        }
+        case 'shockwave': {
+          // v12.59 a pixel ring racing out from the boot, eight short rays just outside it, a white core
+          // for the first instant - read as a crack, gone in a quarter second
+          const grow = 1 - life;
+          const rad = Math.max(2, sz * (0.35 + grow * 1.25));
+          const dot = Math.max(1, Math.round(scale));
+          const dots = Math.max(10, Math.round(rad * 2.2));
+          for (let k = 0; k < dots; k += 1) {
+            if (k % 3 === 2 && life < 0.5) continue;
+            const a = (Math.PI * 2 * k) / dots;
+            ctx.fillRect(Math.round(px + Math.cos(a) * rad), Math.round(py + Math.sin(a) * rad * 0.5), dot, dot);
+          }
+          const ray0 = rad + dot * 1.5;
+          const ray1 = ray0 + Math.max(2, sz * 0.45 * life);
+          for (let k = 0; k < 8; k += 1) {
+            const a = p.angle + (Math.PI * 2 * k) / 8 + Math.PI / 8;
+            const ca = Math.cos(a);
+            const sa = Math.sin(a) * 0.5;
+            for (let r = ray0; r <= ray1; r += dot * 1.5) {
+              ctx.fillRect(Math.round(px + ca * r), Math.round(py + sa * r), dot, dot);
+            }
+          }
+          if (life > 0.7) {
+            // the crack itself: a small white cross at the boot for the first instant
+            ctx.fillStyle = '#ffffff';
+            const c = Math.max(dot * 2, Math.round(sz * 0.42));
+            ctx.fillRect(px - c, py, c * 2 + dot, dot);
+            ctx.fillRect(px, py - Math.max(dot, Math.floor(c / 2)), dot, Math.max(dot, Math.floor(c / 2)) * 2 + dot);
+          }
           break;
         }
         case 'confetti': {

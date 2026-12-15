@@ -472,6 +472,10 @@ interface RoleAgg {
   lbHighTicks: number;
   rbWide: number;
   back3Ticks: number;
+  /** v12.59 the right back in the back line (depth < 0.36) while the left back is high */
+  rbDeepTicks: number;
+  /** v12.59 three outfielders at least 25 m behind the ball while the left back is high */
+  behind3Ticks: number;
   assigned: readonly (PlayerRoleId | null)[];
 }
 
@@ -488,6 +492,8 @@ function runRoleHalves(tag: string, roles: readonly [number, PlayerRoleId][]): R
     lbHighTicks: 0,
     rbWide: 0,
     back3Ticks: 0,
+    rbDeepTicks: 0,
+    behind3Ticks: 0,
     assigned: [],
   };
   // v12.57 24 halves (was 10): ten halves left the role contrasts to a few possessions - on v12.56 code
@@ -511,6 +517,11 @@ function runRoleHalves(tag: string, roles: readonly [number, PlayerRoleId][]): R
         let deep = 0;
         for (let i = 1; i < 11; i += 1) if (!H[i].sentOff && dep(i) < 0.36) deep += 1;
         if (deep >= 3) agg.back3Ticks += 1;
+        if (dep(4) < 0.36) agg.rbDeepTicks += 1;
+        const ballDepth = getAttackDepth(true, st.ball.x);
+        let behind = 0;
+        for (let i = 1; i < 11; i += 1) if (!H[i].sentOff && ballDepth - dep(i) > 0.24) behind += 1;
+        if (behind >= 3) agg.behind3Ticks += 1;
       }
     });
     recordKeeperStats(sim);
@@ -561,10 +572,20 @@ describe('v12.54.0 four new roles', () => {
       [1, 'overlapping_wb'],
       [4, 'tuck_in_fb'],
     ]);
+    // v12.59 the control for the back three is the same wing-back bombing on without the tuck-in: with no
+    // roles the left back is rarely high (about 700 ticks, a handful of possessions), so its back-three share
+    // swung 0.03 -> 0.10 between builds while the tuck-in itself read the same (right back deep 0.24 / 0.25)
+    const wbOnly = runRoleHalves('wb-only', [[1, 'overlapping_wb']]);
     expect(asym.assigned[4]).toBe('tuck_in_fb');
+    expect(wbOnly.assigned[4]).not.toBe('tuck_in_fb');
     expect(asym.lbHighTicks).toBeGreaterThan(base.lbHighTicks);
     expect(asym.rbWide / asym.lbHighTicks).toBeLessThan(base.rbWide / base.lbHighTicks - 0.05);
-    expect(asym.back3Ticks / asym.lbHighTicks).toBeGreaterThan(base.back3Ticks / Math.max(1, base.lbHighTicks) + 0.06);
+    expect(asym.rbWide / asym.lbHighTicks).toBeLessThan(wbOnly.rbWide / wbOnly.lbHighTicks - 0.05);
+    // he drops into the back line (v12.58 0.044 -> 0.243, v12.59 0.047 -> 0.250 of the ticks)
+    expect(asym.rbDeepTicks / asym.lbHighTicks).toBeGreaterThan((wbOnly.rbDeepTicks / wbOnly.lbHighTicks) * 3);
+    // three men stay behind the ball (v12.58 0.40 -> 0.52, v12.59 0.32 -> 0.48) and deep (0.065 -> 0.123 / 0.066 -> 0.099)
+    expect(asym.behind3Ticks / asym.lbHighTicks).toBeGreaterThan(wbOnly.behind3Ticks / wbOnly.lbHighTicks + 0.08);
+    expect(asym.back3Ticks / asym.lbHighTicks).toBeGreaterThan(wbOnly.back3Ticks / wbOnly.lbHighTicks + 0.02);
   }, 240_000);
 
   it('8. synergies and counters of the new roles; an old save without them loads unchanged', () => {
@@ -1096,23 +1117,23 @@ function hipMinArm(frames: readonly { armR: { sh: number } }[]): number {
 // ============================================================================
 
 describe('v12.54.0 release', () => {
-  it('18. v12.54.0 stays in the notes and the 5-tab update window under v12.57.0, the guides in step', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
-    expect(PATCH_NOTES[4].version).toBe('v12.54.0');
-    expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[5].version).toBe('v12.53.0');
+  it('18. v12.54.0 stays in the full notes after rolling off the 5-tab update window (v12.59.0), the guides in step', () => {
+    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
+    expect(PATCH_NOTES[5].version).toBe('v12.54.0');
     expect(PATCH_NOTES[5].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[6].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.54.0 ~ v12.58.0');
-    expect(whatsNewSrc).toContain('version="v12.54.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12580')");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.55.0 ~ v12.59.0');
+    expect(whatsNewSrc).not.toContain('version="v12.54.0"'); // rolled off with v12.59.0
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12590')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12580'", "'v12570'", "'v12560'", "'v12550'", "'v12540'"]);
+    expect(tabIds).toEqual(["'v12590'", "'v12580'", "'v12570'", "'v12560'", "'v12550'"]);
     // the v12.49.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.49.0"');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.49.0')).toBe(true);
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[4].codename, PATCH_NOTES[4].summary, ...PATCH_NOTES[4].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const text = [PATCH_NOTES[5].codename, PATCH_NOTES[5].summary, ...PATCH_NOTES[5].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

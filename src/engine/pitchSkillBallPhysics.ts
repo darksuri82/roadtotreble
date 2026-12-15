@@ -28,11 +28,27 @@ import {
 } from './pitchSimTypes';
 import {
   getStaminaKinematicFactor,
+  resolveAgentComposure,
   resolveAgentFootballIq,
   resolveCounterPressWindowSec,
   resolveTransitionWindowSec,
   resolveCirculationTempo,
 } from './pitchTacticalParams';
+import {
+  BALL_MASTERY_COOLDOWN_SEC,
+  BALL_MASTERY_STYLES,
+  LA_PAUSA_HOLD_SEC,
+  planBallMasteryTouch,
+  PRESS_ESCAPE_LOCK_SEC,
+  resolveBallMasteryPressure,
+  resolveBallMasteryProfile,
+  resolveBallMasteryTouchChance,
+  resolvePressEscapeChance,
+  resolvePressEscapeTurn,
+  resolveTackleHurdleChance,
+  TACKLE_HURDLE_REACH_M,
+} from './pitchBallMastery';
+import type { BallMasteryProfile, BallMasteryStyle, BallMasteryTouchPlan, PressEscapeTurn } from './pitchBallMastery';
 import { recordPassOffsideSnapshot, recordShotOffsideSnapshot } from './pitchOffsideEngine';
 import { buildLiveShotEvent, LIVE_MOMENT_MIN_XG, resolveLiveMoment } from './pitchLiveResolve';
 import {
@@ -231,7 +247,7 @@ export function resolveDribbleKnockDistance(ownerSpeed: number, closeDefender: b
 }
 
 /** A locomotion pose a touch may replace (never a skill body, a kick or a duel in progress). */
-function isDribbleTouchPoseFree(owner: PlayerAgentState): boolean {
+export function isDribbleTouchPoseFree(owner: PlayerAgentState): boolean {
   if (owner.spriteActionLockTimer <= 0) return true;
   const a = owner.spriteAction;
   return (
@@ -812,6 +828,19 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   // v12.57 the bicycle kick and the knee slide
   'shot_bicycle_kick',
   'celebrate_knee_slide',
+  // v12.59 ball mastery (each body plays out once from its first frame)
+  'mastery_magnet_touch',
+  'mastery_shoulder_drop',
+  'mastery_slalom_shift',
+  'mastery_tackle_hurdle',
+  'mastery_hip_shield_roll',
+  'mastery_low_burst_cut',
+  'mastery_sole_drag_shuffle',
+  'mastery_rhythm_stepover',
+  'escape_outside_hook',
+  'escape_sole_pivot_turn',
+  'escape_la_pausa',
+  'escape_spin_turn',
   // v12.58 the diving catch and the body block
   'gk_dive_catch',
   'block_lunge',
@@ -1334,6 +1363,31 @@ export function isZeroAngleShotSpot(x: number, y: number, isHome: boolean): bool
 }
 
 /** v12.37 a curler is only on where there is room to bend it round the keeper. */
+/** v12.59 how much a shooter is the cut-in curler (0..1): cutting inside, coming in off the flank now. */
+export function resolveCutInCurlerLean(shooter: Pick<PlayerAgentState, 'profile' | 'y' | 'vy'>): number {
+  const cutIn = clamp((shooter.profile.cutInsideBias - 0.3) / 0.6, 0, 1);
+  // he is running in from the flank (m/s toward the middle)
+  const inwardMs = (0.5 - shooter.y >= 0 ? 1 : -1) * shooter.vy * PITCH_WIDTH_M;
+  const comingIn = clamp(inwardMs / 4, 0, 1);
+  return cutIn * (0.5 + 0.5 * comingIn);
+}
+
+/**
+ * v12.59 the bend a keeper reads late: a curler swerves off the line he first set himself for, so he
+ * pushes off for it - and his glove gets to it - a beat later; more for a man who strikes it cleanly and
+ * has come inside onto his foot (a continuous curve, no roll; only the live-resolved keeper reads it,
+ * the scripted one is as was).
+ */
+export const CURL_READ_DELAY_MAX_SEC = 0.1;
+export function resolveCurlReadDelaySec(
+  shooter: Pick<PlayerAgentState, 'profile' | 'y' | 'vy'>,
+  shotStyle: PitchShotStyleId,
+): number {
+  if (shotStyle !== 'finesse_curler' && shotStyle !== 'trivela_curler') return 0;
+  const strike = clamp((shooter.profile.attrs.sho - 60) / 35, 0, 1);
+  return CURL_READ_DELAY_MAX_SEC * strike * (0.45 + 0.55 * resolveCutInCurlerLean(shooter));
+}
+
 export function isFinesseCurlerSpot(x: number, y: number, isHome: boolean): boolean {
   const sight = computeGoalSightAngleDeg(x, y, isHome);
   return sight.dxGoal >= FINESSE_CURLER_MIN_DX && sight.lateral <= FINESSE_CURLER_MAX_LATERAL;
@@ -3420,7 +3474,8 @@ export function selectShotStyle(params: {
     if (nextSimRng(state) < 0.42 * resolveShotStyleWillingness(a.sho, 82) * resolveShotStyleWillingness(a.pas, 82)) {
       return 'trivela_curler';
     }
-    if (curlerSpot && nextSimRng(state) < 0.62) {
+    // v12.59 a man who has come inside onto his foot bends it far post more often (continuous)
+    if (curlerSpot && nextSimRng(state) < 0.62 + 0.24 * resolveCutInCurlerLean(shooter)) {
       return 'finesse_curler';
     }
   }
@@ -4485,6 +4540,15 @@ export function launchBallFlight(params: {
     state.stats.zipPasses = (state.stats.zipPasses ?? 0) + 1;
   }
   ball.zipPass = zipGain > 1;
+  markPassRenderTraits(state, {
+    flightType,
+    toX,
+    toY,
+    passerIsHome,
+    passerIdx,
+    passPattern,
+    rebound: Boolean(params.physicalBounce) || params.minDuration !== undefined,
+  });
   const chordMidX = (actualFromX + toX) * 0.5;
   const chordMidY = (actualFromY + toY) * 0.5;
   let curve = 0;
@@ -5133,6 +5197,278 @@ export function keepDribbleTouchInside(ball: BallState): void {
   ball.vy *= k;
 }
 
+/** v12.59 the carrier's ball-mastery mix (resolved once per player, cached on his agent). */
+export function getAgentBallMastery(agent: PlayerAgentState): BallMasteryProfile {
+  const cached = agent.ballMastery;
+  if (cached && cached.playerId === agent.profile.playerId) return cached.value;
+  const value = resolveBallMasteryProfile(agent.profile);
+  agent.ballMastery = { playerId: agent.profile.playerId, value };
+  return value;
+}
+
+/** v12.59 a mastery move may be played (the cooldown since his last one has run, open live play). */
+export function isBallMasteryReady(state: PitchSimState, agent: PlayerAgentState): boolean {
+  if (agent.slotIndex === 0 || state.activeSkillMove || state.activeDuel) return false;
+  // the scripted (multiplayer) director picture is never re-shaped by a mastery touch
+  if (state.director && !state.director.live) return false;
+  return state.simTime - (agent.ballMasteryAt ?? -99) >= BALL_MASTERY_COOLDOWN_SEC;
+}
+
+/** Rotate a pitch-unit vector by `rad` at its true angle on the 105 x 68 m pitch. */
+function rotatePitchVector(x: number, y: number, rad: number): { x: number; y: number } {
+  const mx = x * PITCH_LENGTH_M;
+  const my = y * PITCH_WIDTH_M;
+  const c = Math.cos(rad);
+  const s = Math.sin(rad);
+  return { x: (mx * c - my * s) / PITCH_LENGTH_M, y: (mx * s + my * c) / PITCH_WIDTH_M };
+}
+
+function masteryRollSalt(agent: PlayerAgentState, k: number): number {
+  return 0x4d41 + k * 131 + agent.slotIndex * 7 + (agent.isHome ? 0 : 97);
+}
+
+/** v12.59 the mastery touch this carrier plays now, or null for his plain touch (deterministic tick roll). */
+function planCarrierMasteryTouch(
+  state: PitchSimState,
+  owner: PlayerAgentState,
+  opp: PlayerAgentState,
+  oppM: number,
+  runM: number,
+): BallMasteryTouchPlan | null {
+  if (!isBallMasteryReady(state, owner) || !isDribbleTouchPoseFree(owner)) return null;
+  const m = getAgentBallMastery(owner);
+  const pressure01 = resolveBallMasteryPressure(oppM);
+  const chance = resolveBallMasteryTouchChance(m.mastery, pressure01);
+  if (chance <= 0 || cosmeticRoll(state, masteryRollSalt(owner, 1)) >= chance) return null;
+  const hmx = owner.vx * PITCH_LENGTH_M;
+  const hmy = owner.vy * PITCH_WIDTH_M;
+  const hm = Math.max(1e-6, Math.hypot(hmx, hmy));
+  const dmx = (opp.x - owner.x) * PITCH_LENGTH_M;
+  const dmy = (opp.y - owner.y) * PITCH_WIDTH_M;
+  const dm = Math.max(1e-6, Math.hypot(dmx, dmy));
+  const cross = hmx * dmy - hmy * dmx;
+  return planBallMasteryTouch(
+    m,
+    {
+      pressure01,
+      defenderAhead: (hmx * dmx + hmy * dmy) / (hm * dm),
+      defenderSide: cross >= 0 ? 1 : -1,
+      speed01: clamp(runM / 8.5, 0, 1),
+    },
+    cosmeticRoll(state, masteryRollSalt(owner, 2)),
+    cosmeticRoll(state, masteryRollSalt(owner, 3)),
+  );
+}
+
+const TACKLE_HURDLE_SLIDE_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'slide_tackle',
+  'foul_late_challenge',
+  'pass_sliding_save',
+]);
+
+/** v12.59 the skip over a sliding leg (a magnet / rhythm carrier who keeps it; the body only). */
+function maybeSkipOverTackle(state: PitchSimState, owner: PlayerAgentState): void {
+  if (!isBallMasteryReady(state, owner) || !isDribbleTouchPoseFree(owner)) return;
+  const oppAgents = owner.isHome ? state.awayAgents : state.homeAgents;
+  for (let i = 1; i < oppAgents.length; i += 1) {
+    const o = oppAgents[i];
+    if (o.sentOff || !TACKLE_HURDLE_SLIDE_POSES.has(o.spriteAction)) continue;
+    const dx = owner.x - o.x;
+    const dy = owner.y - o.y;
+    if (meterDist(dx, dy) > TACKLE_HURDLE_REACH_M) continue;
+    // the leg is coming at him (not a slide away from him)
+    if (o.vx * dx + o.vy * dy <= 0) continue;
+    const m = getAgentBallMastery(owner);
+    if (cosmeticRoll(state, masteryRollSalt(owner, 4)) >= resolveTackleHurdleChance(m)) {
+      owner.ballMasteryAt = state.simTime;
+      return;
+    }
+    setAgentPose(owner, 'mastery_tackle_hurdle', 0.36, 'none');
+    owner.ballMasteryAt = state.simTime;
+    state.stats.tackleHurdles = (state.stats.tackleHurdles ?? 0) + 1;
+    return;
+  }
+}
+
+/** v12.59 a pass played within this of his first touch (s) is a first-time pass. */
+export const ONE_TOUCH_PASS_OWNED_SEC = 0.32;
+/** v12.59 a ground pass that leaves this many outfield men behind it, for this gain (m), is a kill pass. */
+export const KILL_PASS_BYPASSED_MIN = 3;
+export const KILL_PASS_GAIN_M = 14;
+
+/**
+ * v12.59 the render marks of a pass at its launch (read by the renderer only - no decision reads them):
+ * the kill pass (a through ball, or a ground ball forward that leaves 3+ men behind it) and the one
+ * played first time. Pure reads of the state - no sim RNG draw.
+ */
+function markPassRenderTraits(
+  state: PitchSimState,
+  p: {
+    flightType: BallFlightType;
+    toX: number;
+    toY: number;
+    passerIsHome: boolean;
+    passerIdx: number;
+    passPattern: PitchPassPatternId | null;
+    rebound: boolean;
+  },
+): void {
+  const ball = state.ball;
+  ball.killPass = false;
+  ball.oneTouchPass = false;
+  if (p.rebound || p.passerIdx < 0) return;
+  const atHisFoot = ball.ownerIdx === p.passerIdx && ball.ownerTeamIsHome === p.passerIsHome;
+  const oneTouch = atHisFoot
+    ? ball.ownedTime < ONE_TOUCH_PASS_OWNED_SEC
+    : ball.ownerIdx === null && Math.hypot(ball.vx, ball.vy) > 0.08;
+  const fromDepth = getAttackDepth(p.passerIsHome, ball.x);
+  const toDepth = getAttackDepth(p.passerIsHome, p.toX);
+  let bypassed = 0;
+  if (toDepth > fromDepth) {
+    const defenders = p.passerIsHome ? state.awayAgents : state.homeAgents;
+    for (let i = 1; i < defenders.length; i += 1) {
+      const d = defenders[i];
+      if (d.sentOff) continue;
+      const dd = getAttackDepth(p.passerIsHome, d.x);
+      if (dd > fromDepth + 0.01 && dd < toDepth - 0.01) bypassed += 1;
+    }
+  }
+  const gainM = (toDepth - fromDepth) * PITCH_LENGTH_M;
+  const kill =
+    p.flightType === 'through_ball' ||
+    p.passPattern === 'through_ball_lead' ||
+    (p.flightType === 'ground_pass' && bypassed >= KILL_PASS_BYPASSED_MIN && gainM >= KILL_PASS_GAIN_M);
+  ball.killPass = kill;
+  ball.oneTouchPass = oneTouch;
+  state.passLaunchSeq = (state.passLaunchSeq ?? 0) + 1;
+  state.lastPassFlight = p.flightType;
+  if (kill) state.stats.killPasses = (state.stats.killPasses ?? 0) + 1;
+  if (oneTouch) state.stats.oneTouchPasses = (state.stats.oneTouchPasses ?? 0) + 1;
+}
+
+/** v12.59 the way a good carrier goes away from the man he has just beaten (his style's exit). */
+const DUEL_EXIT_POSE: Readonly<Record<BallMasteryStyle, PitchSpriteAction>> = {
+  magnet: 'mastery_slalom_shift',
+  low_centre: 'mastery_low_burst_cut',
+  rhythm: 'mastery_sole_drag_shuffle',
+  press_escape: 'escape_spin_turn',
+};
+
+/**
+ * v12.59 the body the winner of a take-on goes away with: the plain burst (`sprint`), or - for a good
+ * carrier, more often the better he is - his own exit (the slalom shift, the low diagonal burst, the
+ * sole drag, the spin away). The burst speed itself is the duel's; only the body changes. A
+ * deterministic tick roll (no sim RNG draw); the scripted director's picture keeps the plain burst.
+ */
+export function resolveDuelWinExitPose(state: PitchSimState, carrier: PlayerAgentState): PitchSpriteAction {
+  if (carrier.slotIndex === 0 || (state.director && !state.director.live)) return 'sprint';
+  if (state.simTime - (carrier.ballMasteryAt ?? -99) < BALL_MASTERY_COOLDOWN_SEC) return 'sprint';
+  const m = getAgentBallMastery(carrier);
+  if (cosmeticRoll(state, masteryRollSalt(carrier, 7)) >= m.mastery * 0.8) return 'sprint';
+  let u = cosmeticRoll(state, masteryRollSalt(carrier, 8));
+  let style: BallMasteryStyle = 'low_centre';
+  for (const k of BALL_MASTERY_STYLES) {
+    u -= m.shares[k];
+    style = k;
+    if (u < 0) break;
+  }
+  carrier.ballMasteryAt = state.simTime;
+  const byStyle = (state.stats.ballMasteryByStyle ??= {});
+  byStyle[`exit_${style}`] = (byStyle[`exit_${style}`] ?? 0) + 1;
+  return DUEL_EXIT_POSE[style];
+}
+
+/** v12.59 how far (m) a press-escape turn takes him before he looks up again; la pausa is a half step. */
+const PRESS_ESCAPE_CARRY_M = 5.2;
+const LA_PAUSA_STEP_M = 1.1;
+
+function isPressEscapePose(action: PitchSpriteAction): action is PressEscapeTurn {
+  return Object.prototype.hasOwnProperty.call(PRESS_ESCAPE_LOCK_SEC, action);
+}
+
+/** v12.59 he is still in the turn he just played to get out of a press (the shield fallback waits). */
+export function isCarrierPressEscaping(state: PitchSimState, carrier: PlayerAgentState): boolean {
+  const action = carrier.spriteAction;
+  if (!isPressEscapePose(action)) return false;
+  return state.simTime - (carrier.ballMasteryAt ?? -99) < PRESS_ESCAPE_LOCK_SEC[action];
+}
+
+/**
+ * v12.59 always-on ball mastery: a man closing in front of a good carrier is not always shielded
+ * against - he turns out of it (outside hook, sole pivot, the spin through the blind side) or lets the
+ * charge go by (la pausa), and carries on away from the man. Only the carrier's line changes: the
+ * presser can still follow and tackle him (the duel checks are untouched). A deterministic tick roll -
+ * the sim RNG is not drawn. Returns true when he played the turn.
+ */
+export function tryCarrierPressEscape(
+  state: PitchSimState,
+  carrier: PlayerAgentState,
+  presser: PlayerAgentState,
+): boolean {
+  if (!isBallMasteryReady(state, carrier) || !isDribbleTouchPoseFree(carrier)) return false;
+  const ball = state.ball;
+  if (ball.z > 0.05 || meterDist(ball.x - carrier.x, ball.y - carrier.y) > FOOT_REACH_M * 1.6) return false;
+  const m = getAgentBallMastery(carrier);
+  const presserM = meterDist(presser.x - carrier.x, presser.y - carrier.y);
+  const pressure01 = resolveBallMasteryPressure(presserM);
+  const chance = resolvePressEscapeChance(m, pressure01);
+  if (chance <= 0 || cosmeticRoll(state, masteryRollSalt(carrier, 5)) >= chance) return false;
+
+  // the way out: away from the man, leaning upfield, never into the touchline (true metres)
+  const dxM = (carrier.x - presser.x) * PITCH_LENGTH_M;
+  const dyM = (carrier.y - presser.y) * PITCH_WIDTH_M;
+  const dM = Math.max(1e-6, Math.hypot(dxM, dyM));
+  let ex = dxM / dM + (carrier.isHome ? 0.35 : -0.35);
+  let ey = dyM / dM;
+  if (carrier.y < 0.12) ey += 0.7;
+  else if (carrier.y > 0.88) ey -= 0.7;
+  const en = Math.max(1e-6, Math.hypot(ex, ey));
+  ex /= en;
+  ey /= en;
+  // his line now (his run, or the way he faces when he is stood on it)
+  const runMx = carrier.vx * PITCH_LENGTH_M;
+  const runMy = carrier.vy * PITCH_WIDTH_M;
+  const running = Math.hypot(runMx, runMy) > 0.8;
+  const hx = running ? runMx : Math.cos(carrier.facingAngle) * PITCH_LENGTH_M;
+  const hy = running ? runMy : Math.sin(carrier.facingAngle) * PITCH_WIDTH_M;
+  const turnRad = Math.atan2(hx * ey - hy * ex, hx * ex + hy * ey);
+  // how fast the man is coming at him (m/s, along the line between them)
+  const closing =
+    ((presser.vx - carrier.vx) * PITCH_LENGTH_M * dxM + (presser.vy - carrier.vy) * PITCH_WIDTH_M * dyM) / dM;
+  const turn = resolvePressEscapeTurn({
+    turnRad,
+    presserClosingMs: closing,
+    mastery: m.mastery,
+    composure: resolveAgentComposure(carrier.profile),
+    u: cosmeticRoll(state, masteryRollSalt(carrier, 6)),
+  });
+  const lock = PRESS_ESCAPE_LOCK_SEC[turn];
+  const pausa = turn === 'escape_la_pausa';
+  const reachM = pausa ? LA_PAUSA_STEP_M : PRESS_ESCAPE_CARRY_M;
+  carrier.targetX = clamp(carrier.x + (ex * reachM) / PITCH_LENGTH_M, 0.04, 0.96);
+  carrier.targetY = clamp(carrier.y + (ey * reachM) / PITCH_WIDTH_M, 0.04, 0.96);
+  if (pausa) {
+    // he stops it dead under the sole and lets the charge go by
+    carrier.vx *= 0.35;
+    carrier.vy *= 0.35;
+  } else {
+    // the body comes round with the ball (the turn touch itself is the carrier ball physics')
+    const keepMs = Math.hypot(runMx, runMy) * (turn === 'escape_outside_hook' ? 0.55 : 0.35);
+    carrier.vx = (ex * keepMs) / PITCH_LENGTH_M;
+    carrier.vy = (ey * keepMs) / PITCH_WIDTH_M;
+  }
+  setAgentPose(carrier, turn, lock, 'none');
+  carrier.ballMasteryAt = state.simTime;
+  state.carrierDecisionDelay = Math.max(
+    state.carrierDecisionDelay,
+    state.carrierHoldTimer + (pausa ? LA_PAUSA_HOLD_SEC : lock),
+  );
+  state.stats.pressEscapeTurns = (state.stats.pressEscapeTurns ?? 0) + 1;
+  const byTurn = (state.stats.pressEscapeByTurn ??= {});
+  byTurn[turn] = (byTurn[turn] ?? 0) + 1;
+  return true;
+}
+
 export function stepCarrierBallControl(
   state: PitchSimState,
   ball: BallState,
@@ -5173,6 +5509,8 @@ export function stepCarrierBallControl(
   // v12.47 a ball still in the air at his body (thigh / chest height) that has dropped behind his run
   // is cushioned down onto his line (a velocity touch inside his reach, never a snap)
   applyCarrierThighCushion(ball, owner, relX, relY, dist);
+  // v12.59 a man sliding in at a magnet / rhythm carrier who still has it: he skips over the leg
+  maybeSkipOverTackle(state, owner);
 
   if (ownerSpeed > 0.02 && (!shielding || ownerSpeed > DRIBBLE_SHIELD_MOVE_SPEED)) {
     // 2a) Running with the ball: knock-on touches while the foot can reach it
@@ -5190,12 +5528,19 @@ export function stepCarrierBallControl(
     const ballSpeed = Math.hypot(ball.vx, ball.vy);
     const turning = ballSpeed > 0.02 && (ball.vx * hx + ball.vy * hy) / ballSpeed < 0.9;
     // v12.42 is there a defender close enough to keep the touches short?
+    // v12.59 (and who is nearest: the ball-mastery touch reads where he is)
     const oppAgents = owner.isHome ? state.awayAgents : state.homeAgents;
     let closeDefender = false;
+    let nearestOpp: PlayerAgentState | null = null;
+    let nearestOppM = Number.POSITIVE_INFINITY;
     for (let i = 0; i < oppAgents.length; i += 1) {
-      if (Math.hypot(oppAgents[i].x - owner.x, oppAgents[i].y - owner.y) < DRIBBLE_CLOSE_DEFENDER_RADIUS) {
-        closeDefender = true;
-        break;
+      const o = oppAgents[i];
+      if (Math.hypot(o.x - owner.x, o.y - owner.y) < DRIBBLE_CLOSE_DEFENDER_RADIUS) closeDefender = true;
+      if (o.sentOff) continue;
+      const dM = meterDist(o.x - owner.x, o.y - owner.y);
+      if (dM < nearestOppM) {
+        nearestOppM = dM;
+        nearestOpp = o;
       }
     }
     // v12.52 about to play it (pass / shot due): the touches stay close so it is at his foot to strike
@@ -5290,15 +5635,25 @@ export function stepCarrierBallControl(
       ball.dribbleControlAngle = Math.atan2(intentY, intentX);
       recordBallTouch(ball, owner.isHome, owner.slotIndex);
     } else if (footOnBall && due) {
+      // v12.59 always-on ball mastery: with a man near him a good carrier plays his everyday touch his
+      // own way - glued to the boot, off the line away from the man, the body cutting after it
+      const masteryPlan =
+        !escaping && !turning && nearestOpp
+          ? planCarrierMasteryTouch(state, owner, nearestOpp, nearestOppM, runM)
+          : null;
       // v12.42 knock-on sized by distance: 0.020-0.032 ahead of him in space, 0.010-0.016 with a
       // defender within 0.11 (x1.32 / x1.44 stay the close-control floor of a jog / a sprint)
       const sprintT = clamp((ownerSpeed - 0.08) / 0.12, 0, 1);
-      const floorMult = closeDefender ? DRIBBLE_KNOCK_MULT_MIN : lerp(DRIBBLE_TOUCH_SPEED_MULT, SPRINT_KNOCK_ON_SPEED_MULT, sprintT) * 0.9;
+      const floorMult =
+        closeDefender || masteryPlan
+          ? DRIBBLE_KNOCK_MULT_MIN
+          : lerp(DRIBBLE_TOUCH_SPEED_MULT, SPRINT_KNOCK_ON_SPEED_MULT, sprintT) * 0.9;
+      const touchKnock = masteryPlan ? knock * masteryPlan.knockScale : knock;
       // a ball already running past his knock is only cushioned back to his pace
       const mult =
         escaping && !turning
           ? 1.02
-          : Math.max(floorMult, resolveKnockOnMult(ownerSpeed, Math.max(0, knock - along), runM));
+          : Math.max(floorMult, resolveKnockOnMult(ownerSpeed, Math.max(0, touchKnock - along), runM));
       const lead = ownerSpeed * interval + 0.012;
       let ax = owner.x + hx * lead - ball.x;
       let ay = owner.y + hy * lead - ball.y;
@@ -5309,6 +5664,15 @@ export function stepCarrierBallControl(
       } else {
         ax /= an;
         ay /= an;
+      }
+      if (masteryPlan) {
+        // the touch leaves his line by the plan's angle (true angle, in metres), the body follows part of it
+        const turned = rotatePitchVector(ax, ay, masteryPlan.turnRad);
+        ax = turned.x;
+        ay = turned.y;
+        const body = rotatePitchVector(owner.vx, owner.vy, masteryPlan.turnRad * masteryPlan.bodyFollow);
+        owner.vx = body.x;
+        owner.vy = body.y;
       }
       const v = ownerSpeed * mult;
       // laces under the ball: a little topspin so it rolls true (render roll, no flight effect)
@@ -5322,6 +5686,13 @@ export function stepCarrierBallControl(
       });
       ball.touchTimer = 0;
       owner.dribbleTouchPhase = 0;
+      if (masteryPlan) {
+        setAgentPose(owner, masteryPlan.pose, masteryPlan.lockSec, 'none');
+        owner.ballMasteryAt = state.simTime;
+        state.stats.ballMasteryTouches = (state.stats.ballMasteryTouches ?? 0) + 1;
+        const byStyle = (state.stats.ballMasteryByStyle ??= {});
+        byStyle[masteryPlan.style] = (byStyle[masteryPlan.style] ?? 0) + 1;
+      }
       // v12.42 a touch that changes his line by >= 32 degrees is a cut (with a dust burst)
       if (cutAngle >= DRIBBLE_CUT_MIN_ANGLE && isDribbleTouchPoseFree(owner)) {
         setAgentPose(owner, 'dribble_cut', 0.28, 'spin_dust');
@@ -6697,7 +7068,10 @@ function tryOpenPlayShotBodyContact(
     // the frame he lets run (it still hits him if it really runs into his body)
     const hit =
       i === 0 && shot.onTargetAim
-        ? d <= (state.liveResolve ? resolveLiveKeeperReachM(def, ball.flightElapsed) : GK_DIVE_REACH_M) &&
+        ? d <=
+            (state.liveResolve
+              ? resolveLiveKeeperReachM(def, ball.flightElapsed - (shot.curlReadDelaySec ?? 0))
+              : GK_DIVE_REACH_M) &&
           ball.z <= GK_DIVE_REACH_MAX_Z
         : ball.flightElapsed >= 0.05 && d <= SHOT_BODY_BLOCK_M && ball.z <= SHOT_BODY_BLOCK_MAX_Z;
     if (hit && d < bodyD) {

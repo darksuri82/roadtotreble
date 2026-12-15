@@ -45,6 +45,7 @@ import {
   LEAGUES,
   PLAYER_BY_ID_MAP,
 } from './dataLoader';
+import { getAllMatchEvents } from './matchEventList';
 import { USER_CLUB_ID } from './matchEngine';
 import { getUserRank } from './standingsEngine';
 import { didUserWinUcl, getUserUclResultLabel } from './uclEngine';
@@ -1182,10 +1183,7 @@ export function buildCompactMatchHistory(params: {
     } else if (m.extraTime) {
       note = '연장';
     }
-    const allEvents = [
-      ...m.events,
-      ...(m.extraTime?.etEvents ?? []),
-    ];
+    const allEvents = getAllMatchEvents(m);
     const scorers = allEvents
       .filter((e) => e.type === 'goal' && e.teamId === userClubId && e.scorerName)
       .map((e) => `${e.scorerName} ${e.minute}'`);

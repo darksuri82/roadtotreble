@@ -388,6 +388,7 @@ import {
 import type {
   Club,
   LeagueId,
+  LiveHalftimeState,
   LiveSubRecord,
   LiveTouchlineDirectives,
   MatchResult,
@@ -415,7 +416,7 @@ import {
   type SeasonAchievementTrackers,
 } from '../types/legacy';
 import { formatPlayerRecordName } from '../types/player';
-import type { Player, PlayerAwakeningRecord, Position, RoleGrowableStatKey } from '../types/player';
+import type { Player, PlayerAwakeningRecord, Position, RoleGrowableStatKey, SubPosition } from '../types/player';
 import {
   hasCelebratedGlobalTop15,
   markGlobalTop15Celebrated,
@@ -423,6 +424,8 @@ import {
   submitGlobalHofRanking,
 } from '../services/globalRankingService';
 import { extractRoomCodeFromUrl } from '../services/multiplayerService';
+import { getAllMatchEvents, reconcileMatchCreditRatings } from '../engine/matchEventList';
+import type { MatchCreditRosterEntry } from '../engine/matchEventList';
 import { applyLiveFirstHalf, applyLiveSecondHalf } from '../engine/liveResolveMerge';
 import type { LiveHalfOutcome } from '../engine/liveResolveMerge';
 import {
@@ -1330,7 +1333,8 @@ function applyPostUserMatchConditionAndEvents(params: {
 
   const eventGoalCounts: Record<string, number> = {};
   const eventAssistCounts: Record<string, number> = {};
-  for (const ev of userMatchResult.events) {
+  // v12.59.0 extra time once (it is already in `events`; older saves keep it in etEvents only)
+  for (const ev of getAllMatchEvents(userMatchResult)) {
     if (ev.type === 'goal' && ev.teamId === USER_CLUB_ID) {
       if (ev.scorerId) {
         goalScorerIds.add(ev.scorerId);
@@ -1339,20 +1343,6 @@ function applyPostUserMatchConditionAndEvents(params: {
       if (ev.assistId) {
         assisterIds.add(ev.assistId);
         eventAssistCounts[ev.assistId] = (eventAssistCounts[ev.assistId] ?? 0) + 1;
-      }
-    }
-  }
-  if (userMatchResult.extraTime) {
-    for (const ev of userMatchResult.extraTime.etEvents) {
-      if (ev.type === 'goal' && ev.teamId === USER_CLUB_ID) {
-        if (ev.scorerId) {
-          goalScorerIds.add(ev.scorerId);
-          eventGoalCounts[ev.scorerId] = (eventGoalCounts[ev.scorerId] ?? 0) + 1;
-        }
-        if (ev.assistId) {
-          assisterIds.add(ev.assistId);
-          eventAssistCounts[ev.assistId] = (eventAssistCounts[ev.assistId] ?? 0) + 1;
-        }
       }
     }
   }
@@ -3323,6 +3313,23 @@ type GameAction =
   | { type: 'COMPLETE_CLUBHOUSE_DRILL'; payload: ClubhouseDrillCompletionPayload }
   | { type: 'RESET_GAME' };
 
+/**
+ * v12.59.0 the tactic the user's side is playing right now in a live broadcast: the kick-off tactic in
+ * the first half (and in the locker until the second half starts), then the one the second half / extra
+ * time was started with. `null` outside a live broadcast (and in the auto stream, which is not shown).
+ */
+export function resolveLiveBroadcastUserTactic(
+  halftime: LiveHalftimeState | null | undefined,
+): TacticId | null {
+  if (!halftime || halftime.streamAutoMode) return null;
+  if (halftime.phase === 'first_half' || halftime.phase === 'halftime') {
+    return halftime.userTacticAtKickoff ?? null;
+  }
+  const r = halftime.fullMatchResult;
+  const played = r ? (halftime.isUserHome ? r.homeTactic : r.awayTactic) : undefined;
+  return played ?? halftime.userTacticAtKickoff ?? null;
+}
+
 function buildUserExclusionSets(
   starters: (Player | null)[],
   bench: (Player | null)[],
@@ -3436,13 +3443,56 @@ function sanitizeRosterMapForUser(params: {
   return out;
 }
 
+/**
+ * v12.59.0 who a man on a live match's record is: the user's squad (as it stood before and during the
+ * match) and the two sides' rosters - so a goal / an assist the record shows always lands on a rating row.
+ */
+function buildLiveMatchCreditRoster(
+  state: GameState,
+  season: SeasonState,
+  halftime: LiveHalftimeState,
+): (teamId: string, playerId: string) => MatchCreditRosterEntry | undefined {
+  const byTeam = new Map<string, Map<string, Player>>();
+  const add = (teamId: string, players: readonly (Player | null | undefined)[] | undefined) => {
+    if (!players) return;
+    let m = byTeam.get(teamId);
+    if (!m) {
+      m = new Map();
+      byTeam.set(teamId, m);
+    }
+    for (const p of players) if (p && !m.has(p.id)) m.set(p.id, p);
+  };
+  add(USER_CLUB_ID, halftime.preMatchStarters);
+  add(USER_CLUB_ID, halftime.preMatchBench);
+  add(USER_CLUB_ID, state.starters);
+  add(USER_CLUB_ID, state.bench);
+  for (const teamId of [halftime.homeTeamId, halftime.awayTeamId]) {
+    if (teamId === USER_CLUB_ID) continue;
+    add(teamId, season.ucl?.aiRosters?.[teamId]);
+    add(teamId, season.aiRosters?.[teamId]);
+  }
+  return (teamId, playerId) => {
+    const p = byTeam.get(teamId)?.get(playerId);
+    if (!p) return undefined;
+    const fallback: SubPosition =
+      p.position === 'GK' ? 'GK' : p.position === 'DF' ? 'CB' : p.position === 'FW' ? 'ST' : 'CM';
+    return { playerName: p.name, position: p.position, subPosition: p.mainPositions[0] ?? fallback };
+  };
+}
+
 function commitLiveMatchResult(
   state: GameState,
-  userMatchResult: MatchResult,
+  rawUserMatchResult: MatchResult,
 ): GameState {
   const season = state.season;
   const halftime = season?.liveHalftime ?? null;
   if (!season || !halftime) return state;
+
+  // v12.59.0 every goal / assist on the record is credited to its man before the season reads the ratings
+  const userMatchResult = reconcileMatchCreditRatings(
+    rawUserMatchResult,
+    buildLiveMatchCreditRoster(state, season, halftime),
+  );
 
   // Restore original pre-match starting XI, bench, and formation so in-match subs
   // only apply to that fixture and never overwrite the user's saved starting lineup!
@@ -7128,6 +7178,16 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const clubsById = buildClubsById(ratings);
       const oppIdx = activeStandings.findIndex((r) => r.teamId === commitOppId);
       const safeOppWithBench = getSafeCommitOppRoster(clubsById, true);
+      // v12.59.0 the first half was played by the kickoff XI: a man taken off at half-time keeps his
+      // first-half goals / assists / minutes, and the men sent on are rated as half-time substitutes
+      const instantFirstHalfStarters = (halftime.preMatchStarters ?? []).filter(
+        (p): p is Player => p !== null,
+      );
+      const instantFirstHalfIds = new Set(instantFirstHalfStarters.map((p) => p.id));
+      const instantHalftimeSubIds =
+        instantFirstHalfStarters.length >= 11
+          ? filledStarters.filter((p) => !instantFirstHalfIds.has(p.id)).map((p) => p.id)
+          : [];
 
       let userMatchResult = simulateSecondHalf({
         halftime,
@@ -7152,6 +7212,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             (halftime.competition === 'ucl' && /(16강|8강|4강|준결승|결승|플레이오프)/.test(halftime.competitionLabel ?? '')),
           liveSubs: halftime.liveSubs ?? [],
           allowAutoSubs: true,
+          ...(instantFirstHalfStarters.length >= 11
+            ? { firstHalfStarters: instantFirstHalfStarters, halftimeSubIds: instantHalftimeSubIds }
+            : {}),
           playerTactics: state.playerTactics,
           roleFamiliarity: season.roleFamiliarity,
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
@@ -15077,7 +15140,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  // v12.59.0 during a live broadcast the team plays the tactic of the half in play (chosen at half-time)
   const activeTactic: TacticId =
+    resolveLiveBroadcastUserTactic(state.season?.liveHalftime) ??
     state.season?.nextMatchTactic ??
     state.season?.defaultTactic ??
     state.defaultTactic;

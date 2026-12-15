@@ -65,10 +65,9 @@ import {
   isKeyframeFxCueShownAtSpeed,
   PITCH_KNOCK_ON_AFTERIMAGE_TINT,
   resolveSprintAfterimageKind,
-  resolveZipPassTrailStyle,
-  PITCH_ZIP_TRAIL_CORE_RGB,
-  PITCH_ZIP_TRAIL_GLOW_RGB,
-  PITCH_ZIP_TRAIL_TURF_RGB,
+  resolvePassTrailStyle,
+  drawPassTrail,
+  drawCurlRibbon,
   PITCH_SPRINT_START_FROM_MS,
   PITCH_SPRINT_START_TO_MS,
   PITCH_SPRITE_ACTION_SPECS,
@@ -104,7 +103,7 @@ import {
   drawUserTeamMicroPip,
   drawFoulSpotHighlight,
 } from '../../engine/pitchPixelSprites';
-import type { BakedPitchSpriteEntry, PitchRenderAssetCache } from '../../engine/pitchPixelSprites';
+import type { BakedPitchSpriteEntry, PitchRenderAssetCache, PitchScreenTrailPoint } from '../../engine/pitchPixelSprites';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from '../../engine/pitchBallRoll';
 import {
   applyStadiumLightingPass,
@@ -184,6 +183,10 @@ const AGENT_GHOST_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteA
   'stop_and_go_burst',
   'knock_on_sprint',
   'diving_tap_in',
+  // v12.59 the burst out of a low cut, the spin out of the press, the skip over a tackle
+  'mastery_low_burst_cut',
+  'escape_spin_turn',
+  'mastery_tackle_hurdle',
 ]);
 /** v12.55 a ball in the keeper's hands is drawn at this share of its turf size: held, not hovering. */
 const HELD_BALL_DRAW_SCALE = 0.64;
@@ -1031,6 +1034,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let prevBallFxCue: PitchFxCueId = 'none';
     // v12.33 edge trackers: shot strike bursts, 50:50 spark ticks, through-ball landing rings
     let prevShotStrikeSeq = 0;
+    let prevPassLaunchSeq = 0;
     /** v12.58 playback speed the effects were last stepped at (entering 4x clears the 1x / 2x leftovers once). */
     let lastFxSpeed: 1 | 2 | 4 = 1;
     let prevDuelSparkTicks = 0;
@@ -1676,6 +1680,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       prevDuelActive = Boolean(sim.activeDuel);
       prevBallFxCue = sim.ball.fxCue;
       prevShotStrikeSeq = sim.shotStrikeSeq;
+      prevPassLaunchSeq = sim.passLaunchSeq ?? 0;
       prevDuelSparkTicks = sim.stats.duelSparkTicks;
       prevPassArcRef = sim.passArc;
       prevShotTraumaSig = sim.director
@@ -1767,6 +1772,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         // (or the header shock) of each shot is the one effect drawn while play runs at 4x
         if (lastFxSpeed !== 4) fxPool.clear();
         lastFxSpeed = 4;
+        prevPassLaunchSeq = sim.passLaunchSeq ?? 0;
         if (sim.shotStrikeSeq !== prevShotStrikeSeq) {
           fxPool.spawn({
             kind: sim.ball.shotStyle === 'power_header' ? 'header_shock' : 'kick_arc',
@@ -2196,7 +2202,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         if (sim.ball.lastTouchIdx >= 0 && sim.ball.lastTouchIdx < 11) {
           agentShotStruck[(sim.ball.lastTouchTeamIsHome ? 0 : 11) + sim.ball.lastTouchIdx] = 1;
         }
-        const burst = resolveShotImpactFxBurst(sim.ball.shotStyle, sim.lastShotAirborne);
+        const strikerTeam = sim.ball.lastTouchTeamIsHome ? sim.homeAgents : sim.awayAgents;
+        const striker =
+          sim.ball.lastTouchIdx >= 0 && sim.ball.lastTouchIdx < 11 ? strikerTeam[sim.ball.lastTouchIdx] : null;
+        const burst = resolveShotImpactFxBurst(
+          sim.ball.shotStyle,
+          sim.lastShotAirborne,
+          striker?.spriteAction ?? null,
+          Math.hypot(sim.ball.vx * PITCH_LENGTH_M, sim.ball.vy * PITCH_WIDTH_M),
+        );
         for (const fx of burst) {
           fxPool.spawn({
             kind: fx.kind,
@@ -2243,6 +2257,22 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           count: 2,
           speedMult: curSpeed,
         });
+      }
+
+      // v12.59 a pass played first time: a small spark where the boot met it
+      const passLaunchSeqNow = sim.passLaunchSeq ?? 0;
+      if (passLaunchSeqNow !== prevPassLaunchSeq) {
+        prevPassLaunchSeq = passLaunchSeqNow;
+        if (sim.ball.oneTouchPass && sim.ball.ownerIdx === null) {
+          fxPool.spawn({
+            kind: 'touch_spark',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: sim.ball.z,
+            color: sim.ball.killPass ? '#fef9c3' : undefined,
+            speedMult: curSpeed,
+          });
+        }
       }
 
       // v12.33 through ball: a foot ring pops at the landing spot the moment it is played
@@ -4516,35 +4546,23 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                   ctx.stroke();
                 }
               } else if (style === 'finesse_curler' || style === 'trivela_curler') {
+                // v12.59 the curl ribbon: the bend drawn as a tapered band (a hair at its tail, full width
+                // at the ball) leaning to the outside of the swerve; 1x adds the bright inner edge and a
+                // few glints along the band, 2x the band and its edge only (crisp)
                 const primaryRgb = style === 'trivela_curler' ? '251, 191, 36' : '56, 189, 248';
                 const secondaryRgb = style === 'trivela_curler' ? '56, 189, 248' : '251, 191, 36';
-                for (let i = 1; i < pts.length; i += 1) {
-                  const prevPt = pts[i - 1];
-                  const curPt = pts[i];
-                  if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) continue;
-                  const p0 = proj.pitchToScreen(prevPt.x, prevPt.y);
-                  const p1 = proj.pitchToScreen(curPt.x, curPt.y);
-                  const y0 = p0.y - resolvePitchBallLiftPx(prevPt.z) * proj.pixelScale - ballRestPx;
-                  const y1 = p1.y - resolvePitchBallLiftPx(curPt.z) * proj.pixelScale - ballRestPx;
-                  const frac = i / pts.length;
-                  const segAng = Math.atan2(y1 - y0, p1.x - p0.x);
-                  const offX = -Math.sin(segAng) * 2.2 * proj.pixelScale;
-                  const offY = Math.cos(segAng) * 2.2 * proj.pixelScale;
-
-                  ctx.strokeStyle = `rgba(${primaryRgb}, ${(frac * 0.82).toFixed(2)})`;
-                  ctx.lineWidth = Math.max(1.2, (1.4 + frac * 1.6) * proj.pixelScale);
-                  ctx.beginPath();
-                  ctx.moveTo(p0.x, y0);
-                  ctx.lineTo(p1.x, y1);
-                  ctx.stroke();
-
-                  ctx.strokeStyle = `rgba(${secondaryRgb}, ${(frac * 0.65).toFixed(2)})`;
-                  ctx.lineWidth = Math.max(1, 1.1 * proj.pixelScale);
-                  ctx.beginPath();
-                  ctx.moveTo(p0.x + offX, y0 + offY);
-                  ctx.lineTo(p1.x + offX, y1 + offY);
-                  ctx.stroke();
+                const screenPts: { x: number; y: number }[] = [];
+                for (let i = 0; i < pts.length; i += 1) {
+                  if (i > 0 && Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) > 0.14) {
+                    screenPts.length = 0;
+                  }
+                  const sp = proj.pitchToScreen(pts[i].x, pts[i].y);
+                  screenPts.push({
+                    x: sp.x,
+                    y: sp.y - resolvePitchBallLiftPx(pts[i].z) * proj.pixelScale - ballRestPx,
+                  });
                 }
+                drawCurlRibbon(ctx, screenPts, primaryRgb, secondaryRgb, proj.pixelScale, curSpeed === 1);
               } else if (style === 'knuckleball') {
                 for (let i = 1; i < pts.length; i += 1) {
                   const prevPt = pts[i - 1];
@@ -4607,40 +4625,22 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     ctx.stroke();
                   }
                 }
-                // v12.54 an elite passer's zip: a thin sky-white streak along the ground path (1x adds a
-                // soft glow and turf flecks; 2x the streak alone; 4x never reaches here)
-                const zipTrail = style === null ? resolveZipPassTrailStyle(sim.ball, curSpeed) : null;
-                if (zipTrail) {
-                  ctx.lineCap = 'round';
-                  for (let i = 1; i < pts.length; i += 1) {
-                    const prevPt = pts[i - 1];
-                    const curPt = pts[i];
-                    if (Math.hypot(curPt.x - prevPt.x, curPt.y - prevPt.y) > 0.14) continue;
-                    const p0 = proj.pitchToScreen(prevPt.x, prevPt.y);
-                    const p1 = proj.pitchToScreen(curPt.x, curPt.y);
-                    const y0 = p0.y - resolvePitchBallLiftPx(prevPt.z) * proj.pixelScale - ballRestPx;
-                    const y1 = p1.y - resolvePitchBallLiftPx(curPt.z) * proj.pixelScale - ballRestPx;
-                    const frac = i / pts.length;
-                    if (zipTrail.glowAlpha > 0) {
-                      ctx.strokeStyle = `rgba(${PITCH_ZIP_TRAIL_GLOW_RGB}, ${(frac * zipTrail.glowAlpha).toFixed(2)})`;
-                      ctx.lineWidth = Math.max(1.4, 3.0 * frac * proj.pixelScale);
-                      ctx.beginPath();
-                      ctx.moveTo(p0.x, y0);
-                      ctx.lineTo(p1.x, y1);
-                      ctx.stroke();
-                    }
-                    ctx.strokeStyle = `rgba(${PITCH_ZIP_TRAIL_CORE_RGB}, ${(frac * zipTrail.coreAlpha).toFixed(2)})`;
-                    ctx.lineWidth = Math.max(1, 1.2 * frac * proj.pixelScale);
-                    ctx.beginPath();
-                    ctx.moveTo(p0.x, y0);
-                    ctx.lineTo(p1.x, y1);
-                    ctx.stroke();
-                    if (zipTrail.turfFlecks && i % 2 === 0) {
-                      const fleck = Math.max(1, Math.round(1.2 * proj.pixelScale));
-                      ctx.fillStyle = `rgba(${PITCH_ZIP_TRAIL_TURF_RGB}, ${(frac * 0.7).toFixed(2)})`;
-                      ctx.fillRect(Math.round(p0.x), Math.round(p0.y + fleck), fleck, fleck);
-                    }
+                // v12.54 an elite passer's zip: a thin sky-white streak along the ground path; v12.59 the
+                // kill pass a gold-white one with a glint at its head, a first-time pass a short pale one
+                // (1x adds the glow and turf flecks; 2x the streak alone; 4x never reaches here)
+                const passTrail = style === null ? resolvePassTrailStyle(sim.ball, curSpeed) : null;
+                if (passTrail) {
+                  const trailPts: PitchScreenTrailPoint[] = [];
+                  for (let i = 0; i < pts.length; i += 1) {
+                    const sp = proj.pitchToScreen(pts[i].x, pts[i].y);
+                    trailPts.push({
+                      x: sp.x,
+                      y: sp.y - resolvePitchBallLiftPx(pts[i].z) * proj.pixelScale - ballRestPx,
+                      groundY: sp.y,
+                      gap: i > 0 && Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) > 0.14,
+                    });
                   }
+                  drawPassTrail(ctx, trailPts, passTrail, proj.pixelScale);
                 }
                 const styleTrailRgb = isSpecialBurst
                   ? '253, 224, 71'

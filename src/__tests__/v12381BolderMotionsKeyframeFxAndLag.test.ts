@@ -180,6 +180,7 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     // v12.47: + the trip-and-fall skim, the near-post flick and the wall's jump
     // v12.54: + the keeper's split-step hop and the fingertip tip over the bar
     // v12.58: + the diving catch
+    // v12.59: + the little hop over a sliding leg
     expect(Object.keys(PITCH_ACTION_SCREEN_LIFT).sort()).toEqual([
       'celebrate',
       'diving_tap_in',
@@ -192,6 +193,7 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
       'gk_tip_over_bar',
       'header_jump',
       'knockdown_header',
+      'mastery_tackle_hurdle',
       'near_post_flick_header',
       'shot_bicycle_kick',
       'shot_diving_header',
@@ -367,31 +369,32 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
   });
 
   it('10. release v12.38.1 stays in the notes eighteen under v12.57.0 (its tab rolled off); the popup opens on the newest and keeps the latest five tabs', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
-    expect(PATCH_NOTES[5].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[8].version).toBe('v12.51.0');
     expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[9].version).toBe('v12.50.0');
     expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.48.0');
-    expect(PATCH_NOTES[11].version).toBe('v12.47.0');
-    expect(PATCH_NOTES[12].version).toBe('v12.46.0');
-    expect(PATCH_NOTES[13].version).toBe('v12.45.0');
-    expect(PATCH_NOTES[14].version).toBe('v12.44.0');
-    expect(PATCH_NOTES[15].version).toBe('v12.43.0');
-    expect(PATCH_NOTES[16].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[17].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[18].version).toBe('v12.41.0');
-    expect(PATCH_NOTES[19].version).toBe('v12.40.0');
-    expect(PATCH_NOTES[20].version).toBe('v12.39.0');
-    expect(PATCH_NOTES[21].version).toBe('v12.38.1');
+    expect(PATCH_NOTES[10].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[11].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[12].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[13].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[14].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[15].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[16].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[17].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[18].version).toBe('v12.42.0');
+    expect(PATCH_NOTES[19].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[20].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[21].version).toBe('v12.39.0');
+    expect(PATCH_NOTES[22].version).toBe('v12.38.1');
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.54.0 ~ v12.58.0');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12580')");
-    expect(whatsNewSrc).toContain("activeTab === 'v12540'");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.55.0 ~ v12.59.0');
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12590')");
+    expect(whatsNewSrc).toContain("activeTab === 'v12550'");
+    expect(whatsNewSrc).not.toContain("activeTab === 'v12540'"); // v12.59.0: the v12.54.0 tab rolled off
     expect(whatsNewSrc).not.toContain("activeTab === 'v12530'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12520'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12510'");
@@ -409,7 +412,7 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(whatsNewSrc).not.toContain("activeTab === 'v12390'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12381'");
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = JSON.stringify(PATCH_NOTES[9]);
+    const text = JSON.stringify(PATCH_NOTES[10]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
   });
 });

@@ -26,6 +26,7 @@ import type { Club, LeagueId } from '../types/league';
 import type { Player, Position } from '../types/player';
 import { appendFormerClubOnTransfer } from '../data/formerClubs';
 import { mergePlayerStatsMaps } from '../engine/analyticsEngine';
+import { getSeasonTitleWinners } from '../engine/awardsEngine';
 import {
   createDefaultSeasonBudgetState,
   deductTransferCash,
@@ -938,8 +939,12 @@ export function handleEnterDynastyOffseason(
   );
   const awardWinnerIds: string[] = [];
   if (season.awards?.poty?.isUserTeam) awardWinnerIds.push(season.awards.poty.playerId);
-  if (season.awards?.topScorers?.[0]?.isUserTeam) awardWinnerIds.push(season.awards.topScorers[0].playerId);
-  if (season.awards?.topAssisters?.[0]?.isUserTeam) awardWinnerIds.push(season.awards.topAssisters[0].playerId);
+  // v12.59.0 shared 득점왕 / 도움왕: every user co-winner counts
+  for (const kind of ['golden_boot', 'playmaker'] as const) {
+    for (const w of getSeasonTitleWinners(season.awards, kind).winners) {
+      if (w.isUserTeam) awardWinnerIds.push(w.playerId);
+    }
+  }
   if (season.awards?.bestDefender?.isUserTeam) awardWinnerIds.push(season.awards.bestDefender.playerId);
   if (season.globalAwards?.ballonDorWinner?.stats.isUserTeam) {
     awardWinnerIds.push(season.globalAwards.ballonDorWinner.stats.playerId);

@@ -23,6 +23,7 @@ import type {
 } from '../types/condition';
 import type { MatchResult } from '../types/league';
 import type { Player } from '../types/player';
+import { getAllMatchEvents } from '../engine/matchEventList';
 import { COMMERCIAL_MANAGER_EVENTS } from './managerEventsCommercial';
 import { LOCKER_ROOM_EVENTS } from './managerEventsLocker';
 import { PRESS_CONFERENCE_EVENTS } from './managerEventsPress';
@@ -348,10 +349,7 @@ export function buildManagerEventMatchContext(params: {
         ? `UCL ${lastMatch.round}R`
         : `리그 ${lastMatch.round}R`);
 
-  const allEvents = [
-    ...lastMatch.events,
-    ...(lastMatch.extraTime?.etEvents ?? []),
-  ];
+  const allEvents = getAllMatchEvents(lastMatch);
 
   // Focus player: explicit target player first, otherwise user MOM if user won/starred
   let focusPlayer: Player | undefined = targetPlayer;

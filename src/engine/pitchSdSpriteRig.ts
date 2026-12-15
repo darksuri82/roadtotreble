@@ -223,6 +223,24 @@ export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdF
       return localFrame >= 2 && localFrame <= 4 ? 'shout' : 'determined';
     case 'side_trap_cushion':
       return localFrame >= 4 ? 'confident' : 'determined';
+    // v12.59 ball mastery: all concentration on the ball, a grin once he is away; a shout over the leg
+    case 'mastery_magnet_touch':
+    case 'mastery_hip_shield_roll':
+    case 'escape_la_pausa':
+      return localFrame >= 7 ? 'confident' : 'determined';
+    case 'mastery_tackle_hurdle':
+      return localFrame >= 1 && localFrame <= 3 ? 'shout' : localFrame >= 5 ? 'confident' : 'determined';
+    case 'mastery_shoulder_drop':
+    case 'mastery_slalom_shift':
+    case 'mastery_sole_drag_shuffle':
+    case 'mastery_rhythm_stepover':
+    case 'escape_sole_pivot_turn':
+      return localFrame >= 7 ? 'confident' : 'determined';
+    case 'mastery_low_burst_cut':
+    case 'escape_outside_hook':
+      return localFrame >= 5 ? 'confident' : 'determined';
+    case 'escape_spin_turn':
+      return localFrame >= 9 ? 'confident' : 'determined';
     default:
       return 'confident';
   }
@@ -5373,6 +5391,109 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [5, K({ y: 54, p: 6, ht: 8, fm: 'confident', R: [6, 22, 14], L: [8, 24, 12], aR: [24, 50, 30], aL: [22, 52, 30] })],
   ], false);
 
+
+  // ==========================================================================
+  // v12.59 always-on ball mastery (64x64): squash on the plant, the spine bent over the ball, the head
+  // bouncing a beat behind (the overlapping-action pass), arms out for balance
+  // ==========================================================================
+  // magnet touch: crouched over it, short steps, the outside of the boot taps it on, the shoulder dips
+  const masteryMagnetTouch = sdFramesFromKeys(6, [
+    [0, K({ y: 26, ht: 16, p: 16, bob: -0.8, R: [26, 40, 8], L: [-14, 34, 8], aR: [-20, 56, 34], aL: [24, 56, 36] })],
+    [2, K({ y: 22, ht: 18, p: 18, r: -6, bob: -1.4, tw: -8, R: [18, 52, 26, -18], L: [-4, 40, 10], aR: [10, 50, 46], aL: [-14, 52, 40], hl: [1, 0] })],
+    [3, K({ y: 20, ht: 18, p: 18, r: -8, bob: -1.6, tw: -10, R: [30, 44, 30, -22], L: [-8, 44, 10], aR: [16, 48, 50], aL: [-18, 50, 44] })],
+    [5, K({ y: 28, ht: 14, p: 15, r: 2, bob: -0.6, R: [-14, 36, 8], L: [28, 42, 8], aR: [24, 56, 34], aL: [-20, 56, 34] })],
+  ], false);
+  // shoulder drop: the shoulder sells one way (the body sinks onto it), the ball goes the other
+  const masteryShoulderDrop = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 12, p: 12, bob: -0.6, R: [24, 40, 8], L: [-12, 34, 8], aR: [-18, 52, 32], aL: [22, 52, 34] })],
+    [2, K({ y: 14, hy: 10, ht: 14, p: 14, r: -14, dx: -1.2, tw: -14, bob: -1.6, R: [10, 50, 18], L: [6, 44, 22], aR: [30, 40, 60], aL: [-30, 50, 28], hl: [-1, 0] })],
+    [4, K({ y: 18, hy: 22, ht: 16, p: 14, r: -10, bob: -1.8, tw: -6, R: [30, 70, 34, -16], L: [2, 48, 16], aR: [24, 44, 56], aL: [-20, 50, 36] })],
+    [6, K({ y: 44, hy: 58, ht: 10, p: 16, r: 10, tw: 12, bob: 0.4, R: [-24, 40, 8], L: [38, 44, 10], aR: [40, 72, 22], aL: [-32, 72, 22], hl: [1, 0] })],
+    [7, K({ y: 48, hy: 62, ht: 8, p: 15, r: 6, fm: 'confident', R: [32, 70, 6], L: [-22, 32, 6], aR: [-26, 70, 20], aL: [32, 70, 20] })],
+  ], false);
+  // slalom shift: inside of one boot, inside of the other, the hips weaving under a still head
+  const masterySlalomShift = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 14, p: 14, bob: -0.6, R: [22, 38, 8], L: [-12, 34, 8], aR: [-18, 52, 32], aL: [22, 52, 34] })],
+    [2, K({ y: 12, hy: 20, ht: 16, p: 15, r: -10, bob: -1.4, tw: -8, R: [16, 40, 6, 20], L: [-2, 46, 24, -20], aR: [24, 46, 52], aL: [-12, 52, 34], hl: [-1, 0] })],
+    [4, K({ y: 30, ht: 16, p: 15, bob: -0.4, R: [-6, 44, 10], L: [24, 40, 10], aR: [-10, 54, 34], aL: [16, 54, 34] })],
+    [6, K({ y: 44, hy: 54, ht: 16, p: 15, r: 10, bob: -1.4, tw: 10, R: [-2, 46, 26, -20], L: [16, 40, 6, 20], aR: [-12, 52, 34], aL: [24, 46, 52], hl: [1, 0] })],
+    [7, K({ y: 34, hy: 44, ht: 12, p: 14, fm: 'confident', bob: -0.4, R: [24, 40, 8], L: [-14, 34, 8], aR: [-20, 54, 30], aL: [24, 54, 32] })],
+  ], false);
+  // the skip over a sliding leg: load, both knees tucked up over it, land on the run
+  const masteryTackleHurdle = sdFramesFromKeys(6, [
+    [0, K({ y: 26, ht: 10, p: 12, bob: -1.2, R: [28, 54, 10], L: [-10, 40, 10], aR: [-20, 50, 36], aL: [26, 50, 38] })],
+    [1, K({ y: 26, ht: 4, p: 6, air: 2.4, R: [46, 92, 12], L: [-10, 80, 12], aR: [40, 40, 64], aL: [44, 40, 66], hl: [0, 1] })],
+    [2, K({ y: 26, ht: 2, p: 4, air: 3.6, fm: 'shout', R: [56, 110, 14], L: [10, 104, 14], aR: [60, 30, 78], aL: [62, 30, 80], hl: [0, 1] })],
+    [3, K({ y: 28, ht: 6, p: 6, air: 2.2, R: [30, 70, 10], L: [36, 50, 10], aR: [50, 36, 70], aL: [52, 36, 72] })],
+    [4, K({ y: 28, ht: 12, p: 14, bob: -1.6, R: [26, 60, 10], L: [-6, 48, 10], aR: [20, 50, 46], aL: [24, 50, 48] })],
+    [5, K({ y: 28, ht: 10, p: 14, fm: 'confident', bob: -0.2, R: [-20, 36, 8], L: [34, 44, 8], aR: [36, 70, 22], aL: [-28, 70, 22] })],
+  ], false);
+  // hip shield roll: sunk low, the hip and an arm bar into the man, the far sole rolls it across
+  const masteryHipShieldRoll = sdFramesFromKeys(8, [
+    [0, K({ y: 40, ht: 12, p: 14, bob: -1.6, R: [20, 48, 14], L: [-10, 46, 18], aR: [20, 50, 40], aL: [-40, 40, 56] })],
+    [2, K({ y: 56, hy: 40, ht: 14, p: 16, r: -8, tw: 16, bob: -2.4, R: [24, 72, 20, 150], L: [-6, 56, 24], aR: [26, 48, 46], aL: [-56, 30, 70], hl: [-1, 0] })],
+    [4, K({ y: 62, hy: 44, ht: 16, p: 17, r: -10, tw: 20, bob: -2.8, R: [4, 80, 30, 154], L: [2, 60, 26], aR: [30, 46, 50], aL: [-60, 28, 74] })],
+    [6, K({ y: 52, hy: 46, ht: 14, p: 16, r: -4, tw: 12, bob: -2.0, R: [-12, 50, 16], L: [18, 54, 20], aR: [24, 50, 44], aL: [-48, 36, 64] })],
+    [7, K({ y: 44, hy: 52, ht: 10, p: 15, fm: 'confident', bob: -1.0, R: [26, 52, 10], L: [-14, 40, 12], aR: [-16, 56, 32], aL: [-30, 46, 50] })],
+  ], false);
+  // low burst cut: the deep plant (full squash), then the explosive diagonal push-off
+  const masteryLowBurstCut = sdFramesFromKeys(6, [
+    [0, K({ y: 26, ht: 10, p: 16, bob: -1.0, R: [32, 44, 8], L: [-18, 40, 8], aR: [-30, 60, 26], aL: [30, 60, 28] })],
+    [1, K({ y: 30, ht: 12, p: 20, r: 8, bob: -2.6, R: [12, 84, 26, 40], L: [8, 70, 12], aR: [30, 50, 50], aL: [-24, 56, 40] })],
+    [2, K({ y: 44, hy: 60, ht: 12, p: 22, r: 10, bob: -3.0, tw: 10, R: [-10, 72, 30, 30], L: [26, 82, 12], aR: [40, 46, 54], aL: [-30, 54, 40], hl: [1, 0] })],
+    [4, K({ y: 58, hy: 70, ht: 8, p: 20, r: 4, bob: 0.4, tw: 8, R: [-34, 40, 10], L: [52, 62, 10], aR: [50, 76, 22], aL: [-44, 76, 22], hl: [1, 0] })],
+    [5, K({ y: 60, hy: 70, ht: 6, p: 18, fm: 'confident', bob: 0.8, R: [42, 76, 8], L: [-34, 34, 8], aR: [-40, 76, 20], aL: [46, 76, 20] })],
+  ], false);
+  // sole drag shuffle: the sole drags it across the body, a quick shuffle hop, the other sole stops it
+  const masterySoleDragShuffle = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 14, p: 10, R: [30, 66, 10, 150], L: [-8, 28, 8], aR: [22, 44, 40], aL: [26, 44, 44] })],
+    [2, K({ y: 34, hy: 50, ht: 16, p: 10, r: 6, dx: 0.8, bob: -0.6, R: [6, 70, 34, 156], L: [-4, 34, 10], aR: [36, 36, 60], aL: [20, 40, 54], hl: [1, 0] })],
+    [3, K({ y: 40, hy: 56, ht: 14, p: 8, air: 1.0, R: [-4, 50, 30], L: [8, 46, 14], aR: [40, 34, 64], aL: [24, 40, 58] })],
+    [5, K({ y: 44, hy: 58, ht: 16, p: 10, r: -4, bob: -0.8, R: [8, 40, 14], L: [12, 64, 24, 150], aR: [24, 42, 52], aL: [34, 36, 60], hl: [-1, 0] })],
+    [7, K({ y: 40, hy: 54, ht: 10, p: 12, fm: 'confident', R: [26, 50, 8], L: [-16, 32, 8], aR: [-18, 58, 30], aL: [26, 58, 30] })],
+  ], false);
+  // step-over in rhythm: the boot circles outside the ball, a skip on the standing leg, away on the beat
+  const masteryRhythmStepover = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 12, p: 10, bob: -0.4, R: [20, 36, 8], L: [-10, 30, 8], aR: [-14, 50, 34], aL: [20, 50, 36] })],
+    [2, K({ y: 20, hy: 30, ht: 14, p: 12, r: -8, bob: -1.2, tw: -10, R: [34, 74, 40], L: [-6, 40, 10], aR: [30, 40, 56], aL: [-20, 50, 40], hl: [-1, 0] })],
+    [3, K({ y: 18, hy: 28, ht: 14, p: 12, r: -10, air: 0.8, tw: -12, R: [14, 64, 50, -10], L: [-2, 44, 12], aR: [34, 38, 60], aL: [-24, 50, 42] })],
+    [5, K({ y: 30, hy: 40, ht: 14, p: 13, r: 6, bob: -1.4, tw: 8, R: [4, 46, 20], L: [10, 50, 16], aR: [-10, 50, 40], aL: [28, 44, 52], hl: [1, 0] })],
+    [7, K({ y: 36, hy: 46, ht: 10, p: 14, fm: 'confident', bob: 0.4, R: [-22, 38, 8], L: [34, 44, 8], aR: [38, 72, 22], aL: [-30, 72, 22] })],
+  ], false);
+  // outside hook out of the press: the outside of the boot hooks it, the body opens a quarter turn
+  const escapeOutsideHook = sdFramesFromKeys(6, [
+    [0, K({ y: 26, ht: 12, p: 10, R: [30, 36, 8], L: [-16, 30, 8], aR: [-22, 50, 30], aL: [28, 50, 34] })],
+    [1, K({ y: 40, ht: 14, p: 12, tw: -10, bob: -0.8, R: [34, 86, 6, -30], L: [-4, 36, 10], aR: [34, 36, 58], aL: [-12, 40, 54] })],
+    [2, K({ y: 64, hy: 80, ht: 14, p: 12, r: 6, tw: -16, bob: -1.2, R: [10, 74, 2, -40], L: [4, 42, 14], aR: [40, 32, 66], aL: [-16, 38, 58], hl: [1, 0] })],
+    [4, K({ y: 96, hy: 112, ht: 8, p: 12, bob: 0.2, R: [-22, 40, 8], L: [34, 42, 8], aR: [40, 70, 24], aL: [-30, 70, 24] })],
+    [5, K({ y: 108, hy: 118, ht: 6, p: 13, fm: 'confident', R: [24, 60, 6], L: [-20, 30, 6], aR: [-22, 70, 20], aL: [30, 70, 20] })],
+  ], false);
+  // sole pivot: the sole stays on top of it and the body pivots round it, a half turn away
+  const escapeSolePivotTurn = sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 14, p: 8, R: [32, 70, 10, 150], L: [-8, 28, 8], aR: [22, 42, 42], aL: [28, 42, 46] })],
+    [2, K({ y: 70, hy: 80, ht: 16, p: 10, bob: -0.6, R: [12, 78, 16, 154], L: [2, 34, 12], aR: [36, 32, 64], aL: [32, 32, 62], hl: [-1, 0] })],
+    [4, K({ y: 116, hy: 130, ht: 14, p: 10, bob: -0.8, R: [-6, 60, 14, 150], L: [8, 38, 12], aR: [40, 30, 70], aL: [36, 30, 68], hl: [-1, 0] })],
+    [6, K({ y: 164, hy: 172, ht: 8, p: 12, bob: 0.4, R: [-22, 40, 8], L: [32, 42, 8], aR: [38, 70, 24], aL: [-28, 70, 24], hl: [1, 0] })],
+    [7, K({ y: 180, hy: 186, ht: 6, p: 12, fm: 'confident', R: [26, 60, 6], L: [-20, 30, 6], aR: [-22, 68, 20], aL: [30, 68, 20] })],
+  ], false);
+  // la pausa: the stop, the sole on top of it, stood tall - a look one way, a look the other - then away
+  const escapeLaPausa = wrapYaw(sdFramesFromKeys(8, [
+    [0, K({ y: 26, ht: 12, p: 10, bob: -0.4, R: [26, 40, 8], L: [-12, 34, 8], aR: [-18, 50, 32], aL: [22, 50, 34] })],
+    [1, K({ y: 26, ht: 14, p: 4, bob: -0.8, R: [30, 56, 10, 150], L: [-4, 30, 10], aR: [24, 44, 44], aL: [28, 44, 46] })],
+    [3, K({ y: 28, hy: 70, ht: 4, p: 0, R: [24, 46, 10, 152], L: [-2, 22, 10], aR: [16, 40, 40], aL: [20, 40, 42] })],
+    [5, K({ y: 28, hy: -8, ht: 4, p: 0, R: [24, 46, 10, 152], L: [-2, 22, 10], aR: [18, 42, 40], aL: [16, 38, 42] })],
+    [7, K({ y: 34, hy: 48, ht: 10, p: 12, fm: 'confident', bob: -0.4, R: [-14, 36, 8], L: [30, 44, 8], aR: [30, 66, 24], aL: [-24, 66, 24] })],
+  ], false));
+  // spin turn: sole back, then round through his back three-quarters of the way, arms flung for balance
+  const escapeSpinTurn = wrapYaw(sdFramesFromKeys(10, [
+    [0, K({ y: 26, ht: 12, p: 10, R: [34, 64, 10, 148], L: [-10, 28, 8], aR: [-18, 50, 34], aL: [28, 50, 38] })],
+    [2, K({ y: -30, hy: -10, ht: 14, p: 10, dx: -1, bob: -0.6, R: [-8, 84, 12, 154], L: [8, 36, 10], aR: [38, 30, 70], aL: [32, 30, 66], hl: [1, 0] })],
+    [4, K({ y: -100, hy: -80, ht: 12, p: 10, bob: -1.0, R: [16, 40, 10, 140], L: [-6, 40, 14], aR: [46, 28, 78], aL: [42, 28, 76], hl: [1, 0] })],
+    [6, K({ y: -170, hy: -160, ht: 10, p: 10, bob: -0.8, R: [-10, 44, 12], L: [20, 40, 12], aR: [44, 30, 74], aL: [40, 30, 72], hl: [-1, 0] })],
+    [8, K({ y: -226, hy: -236, ht: 8, p: 12, bob: 0.4, R: [-22, 40, 8], L: [32, 44, 8], aR: [40, 70, 24], aL: [-30, 70, 24], hl: [-1, 0] })],
+    [9, K({ y: -244, hy: -250, ht: 6, p: 12, fm: 'confident', R: [28, 64, 6], L: [-22, 30, 6], aR: [-24, 70, 20], aL: [32, 70, 20] })],
+  ], false));
+
   const base: Record<PitchSpriteAction, readonly SdPose[]> = {
     idle,
     jog,
@@ -5496,6 +5617,19 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     lateral_stretch_reach: lateralStretchReach,
     quick_hop_adjust: quickHopAdjust,
     side_trap_cushion: sideTrapCushion,
+    // v12.59 ball mastery
+    mastery_magnet_touch: masteryMagnetTouch,
+    mastery_shoulder_drop: masteryShoulderDrop,
+    mastery_slalom_shift: masterySlalomShift,
+    mastery_tackle_hurdle: masteryTackleHurdle,
+    mastery_hip_shield_roll: masteryHipShieldRoll,
+    mastery_low_burst_cut: masteryLowBurstCut,
+    mastery_sole_drag_shuffle: masterySoleDragShuffle,
+    mastery_rhythm_stepover: masteryRhythmStepover,
+    escape_outside_hook: escapeOutsideHook,
+    escape_sole_pivot_turn: escapeSolePivotTurn,
+    escape_la_pausa: escapeLaPausa,
+    escape_spin_turn: escapeSpinTurn,
   };
   // v12.45 the hand-made 6f strips of the core actions gain spline in-betweens (8-10f)
   const loops: readonly PitchSpriteAction[] = ['idle', 'shield_scan', 'gk_ready'];

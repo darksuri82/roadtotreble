@@ -5,6 +5,65 @@
 
 ---
 
+## v12.59.0 — 상시 볼 마스터리 · 압박 탈출 · 임팩트 충격파 · 킬패스 궤적 · 감아 차기 리본 · 박스 안 이중 움직임 · 공동 수상 · 끊기지 않는 배당 그래프 · 연장 골은 한 번만
+
+> 롤백: 로컬 태그 `stable-before-v1259` · 백업 브랜치 `backup-before-v1259` (`37ebba7`, `v12.58.0`) · 작업 브랜치 `claude/magical-goldberg-kflg26` · 원칙: 문턱 금지(연속 곡선만) · 라이브 판정 · 대본 모드(멀티 리그, `v1143Pitch2dGoalSync`) 그대로 · 시뮬레이션 RNG만(마스터리는 `cosmeticRoll` 틱 해시 · 이펙트는 화면 전용) · `1x / 2x / 4x` 결정론 · 64×64 한 덩어리 도트 · 지연 베이킹 · 런타임 패키지 추가 없음(순수 Canvas2D).
+> 측정: 180하프 헤드리스 라이브 하프(5개 리그 실제 구단 · 전술 5종 교대 · 시드 `mastery-0..179`) `stable-before-v1259` 워크트리 ↔ 최종. 버그는 재현 테스트(`v1259MatchRecordOddsTacticAndTitleFixes.test.ts` 20건) · 기능은 `v1259BallMasteryAndImpactFx.test.ts` 17건.
+
+- **1. 경기 기록: 연장 골 2중 표기 · 내 선수 골/도움/평점 누락 (`matchEventList.ts` 신규 · `GameContext.tsx` · `LiveMatchBroadcast.tsx` · `MatchDetailModal.tsx` · `legacyEngine.ts` · `teamStoryEngine.ts` · `dynastyHallOfFameEngine.ts` · `managerEvents.ts`)**
+  - 원인 ①: 연장 이벤트는 `result.events`(엔진이 병합)와 `result.extraTime.etEvents` 양쪽에 저장되는데, 읽는 곳 7곳이 `[...events, ...extraTime?.etEvents]`로 이어 붙여 연장 골이 두 번 나옴(UCL 토너먼트 · 컵 연장). → `getAllMatchEvents(result)`: `matchEventIdentityKey`(분 · 추가 분 · 종류 · 팀 · 선수 · 도움)로 `events`에 이미 있는 연장 이벤트는 건너뛰고, `etEvents`에만 있는 옛 세이브 이벤트는 붙임(바뀐 게 없으면 같은 배열 반환). 7곳 모두 교체(소스 가드 테스트).
+  - 원인 ②: `rebaseLiveRatings`가 이미 있는 평점 행만 고쳐 써서 표에 없던 득점자(교체 투입 등)는 골 · 도움 · 평점 누락 / "하프타임으로" 건너뛰기가 2D 전반을 넣지 않음 / 즉시 종료가 `firstHalfStarters` · `halftimeSubIds`를 넘기지 않음 / 연장 재시뮬레이션이 평점을 갱신하지 않음.
+  - → `reconcileMatchCreditRatings(result, rosterOf)`를 `commitLiveMatchResult` 맨 앞에서: 모든 비자책 골 · 도움을 `${teamId}:${playerId}`로 세어 행의 골 · 도움을 기록과 같게 하고 평점도 같은 차이만큼(`CREDIT_GOAL_RATING 1.15` · `CREDIT_ASSIST_RATING 0.72`) 옮김. 득점자 id가 빠진 팀(신뢰 불가)은 올리기만. 없던 행은 `buildLiveMatchCreditRoster`(내 선발 · 벤치 · 킥오프 명단 · 상대 `aiRosters` / `ucl.aiRosters`)가 아는 선수만 추가(`CREDIT_ROW_BASE_RATING 6.4` · 출전 분 = 경기 끝 − 투입 하프 시작 · `isSub`). 바뀌면 MOM 재계산, 아니면 같은 객체.
+  - `handleSkipToHalftime`: `applyLiveHalfOutcome(buildLiveHalfOutcome(...))` 뒤 `enterHalftimeLocker`. 즉시 종료(전반 · 하프타임에서)는 `preMatchStarters`로 `firstHalfStarters` · `halftimeSubIds`를 `simulateSecondHalf`에 넘김.
+  - 전 흐름 점검(리그 페이즈 · 결승 / 16강 연장 · 교체 · 스트림 전환 · 즉시 종료): 중복 0 · 평점 불일치 0.
+  - 경고 장면(`pitchSimEngine.ts`): 하프 마지막 데드볼에 대기 중이던 기록 경고가 나오는 같은 틱에 `blowFinalWhistle`이 `final_whistle` 배너로 덮어 카드 배너가 사라지던 잠복 문제 → `isCardBeingShown`(카드 노출 `CARD_SHOW_SEC` 동안)이면 `resolveFinalWhistleBreak` · 인내 한도(`cap`) 휘슬 모두 대기. 또 기록 경고의 태클 컷이 받는 쪽 자기 페널티 박스 안 공 소유자에게 시작되면 기록에 없는 페널티 상황이 돼 프리킥도 없이 넘어가던 문제 → 박스 안 소유자에게는 컷을 시작하지 않고, 컷 도중 박스로 들어가면 취소(`cardCutsCalledOff`) 후 다음 기회 · 리본으로.
+- **2. 배당 그래프 선 끊김 (`oddsEngine.ts` · `oddsGraphSeries.ts` 신규 · `LiveOddsGraphPanel.tsx` · `types/game.ts`)**
+  - 원인: 스냅샷마다 상위 목록(`entries`)만 저장 → 목록에서 한두 라운드 빠진 후보는 그 구간이 비어 선이 끊기고, 선택 라운드 상위 목록에 없으면 선이 사라짐.
+  - → `TitleOddsSnapshot` / `MvpOddsSnapshot.trackedEntries?`: `selectCarriedOddsEntries`가 직전 스냅샷 후보 중 이번 상위 목록에 없는 후보를 순위순으로(합계 `ODDS_GRAPH_TRACK_MAX 10`) 저장(리그 · MVP · UCL · 발롱도르, 그래프 전용 · 옛 세이브 호환).
+  - `buildOddsGraphLinePoints`: 처음 ~ 마지막 기록 사이의 빈 라운드는 양쪽 실제 값 선형 보간 추정점(`estimated`), `buildOddsGraphLinePaths`가 실선 / 점선 경로로 나눔. `selectOddsGraphLineIds`: 선택 라운드 · 최신 상위 목록 · 내 팀은 항상, 그 밖은 최고 확률순 `ODDS_GRAPH_MAX_LINES 14`.
+- **3. 하프타임 전술 → 후반 교체 탭 (`GameContext.tsx` · `LiveMatchBroadcast.tsx`)**
+  - 원인: 후반 라이브 교체 `PitchBoard`의 `tactic`과 라커룸 케미가 `liveHalftime.userTacticAtKickoff`를 읽음. → `resolveLiveBroadcastUserTactic(halftime)`(전반 · 하프타임 = 킥오프 전술, 후반 · 연장 = `fullMatchResult`의 실제 전술, 자동 스트림은 `null`), 교체 보드 `tactic={override ? state.defaultTactic : userActiveTactic}` · `chemistry={lockerChemistry}`, 후반 시작 시 전술 선택 재동기화.
+- **4. 개인 타이틀 동점 (`awardsEngine.ts` · `trophyCabinetEngine.ts` · `newsEngine.ts` · `SeasonSummary.tsx` · `dynastyReducerHelpers.ts` · `types/league.ts`)**
+  - 원인: 득점왕 · 도움왕을 숨은 2차 기준(도움 / 평점)으로 1명만, 골든 글러브도 1명만 뽑음.
+  - → `getSeasonTitleWinners(kind)`(득점 · 도움 · 무실점 최다 전원, 0이면 없음) · `SeasonAwards.goldenGloveWinners?` · `sliceKeepingTopTies`(10위 경계 동률 유지 · `SEASON_LEADERBOARD_SIZE`) · `rankLeaderboardWithTies`(1 · 1 · 3) · `seasonTitleCount`. 트로피 진열장 `공동 득점왕 (골든 부트)` 등 · 뉴스 `shared` → `공동 ` 접두 · 레거시 `awardWinnerIds` 공동 수상자 전원. 시즌 요약 순위에 공동 칩과 `InfoHelpButton title="동률 처리"`(같은 순위 안 표시 순서: 득점↔도움 · 평균 평점). 발롱도르 · MVP 점수제 · 저장 구조 그대로(옛 세이브는 단독 수상자 필드로 읽음).
+- **5. 상시 볼 마스터리 (`pitchBallMastery.ts` 신규 · `pitchSkillBallPhysics.ts` · `pitchSimEngine.ts` · `pitchTacticalAiEngine.ts` · `pitchSimTypes.ts`)**
+  - `resolveBallMasterySkill` = `0.56 dri + 0.16 침착성 + 0.14 IQ + 0.14 pac`, `mastery` = 로지스틱(`BALL_MASTERY_SKILL_MID 80` · `SPREAD 3.4`, GK 0). 스타일 점수 → softmax 몫: `magnet`(dri · pac · 가벼운 몸 · 키 S `+0.45`) · `low_centre`(dri · phy · 키 S `+0.25`) · `rhythm`(dri · pac · 윙어 / 10번 `+0.7`) · `press_escape`(IQ · 침착성 · pas · MF `+0.6` / FW `−0.6` · 오케스트레이터 `+0.4`).
+  - 터치: `stepCarrierBallControl` 치고 나가기 분기에서 `resolveBallMasteryPressure`(가장 가까운 수비 `1.2m → 1` · `7.5m → 0` smoothstep) × `resolveBallMasteryTouchChance`(`mastery × (0.04 + 0.36 p^1.2)`) → `planBallMasteryTouch`(상황 몫 `resolveBallMasteryContextShares`: 앞 수비면 자석, 옆 · 뒤면 낮은 무게중심, 느릴수록 리듬, 압박일수록 탈출) — 늘 수비 반대쪽으로 `turnRad`, `knockScale 0.45~0.85`, 몸 따라가기 `bodyFollow`. 쿨다운 `BALL_MASTERY_COOLDOWN_SEC 0.9`, 롤은 `cosmeticRoll`(시뮬 RNG 미사용), 대본 디렉터 장면 제외.
+  - 압박 탈출: `pitchSimEngine` 정면 차단(`frontBlocked`) 분기에서 방패 폴백 전에 `tryCarrierPressEscape` — 확률 `resolvePressEscapeChance`, 탈출 방향(압박자 반대 + 전진 `0.35` · 터치라인 회피), 필요한 회전과 접근 속도로 `resolvePressEscapeTurn`(¼ 턴 훅 · ½ 턴 피벗 · 사이에 회전 턴, 접근 `3~6.5m/s` × 침착성 → 라 파우사), 목표 `5.2m`(라 파우사 `1.1m` · 속도 `×0.35`), `PRESS_ESCAPE_LOCK_SEC` · `LA_PAUSA_HOLD_SEC 0.46`만큼 결정 지연. `isCarrierPressEscaping` 동안 방패 폴백 대기. 압박자 추격 · 태클 판정 그대로.
+  - 돌파 뒤: `resolveDuelWinExitPose` — `mastery × 0.8` 확률로 스타일 출구(슬라롬 · 대각선 폭발 · 발바닥 끌기 · 회전), 아니면 `sprint`. 태클 넘기 `maybeSkipOverTackle`(`TACKLE_HURDLE_REACH_M 2.4` · `resolveTackleHurdleChance`). 1대1 승패 계산 불변.
+  - 라 파우사 패스 패턴은 포즈가 비고 `1.6m/s` 미만일 때 `escape_la_pausa`.
+  - 새 동작 12종 `mastery_magnet_touch 6` · `mastery_shoulder_drop 8` · `mastery_slalom_shift 8` · `mastery_tackle_hurdle 6` · `mastery_hip_shield_roll 8` · `mastery_low_burst_cut 6` · `mastery_sole_drag_shuffle 8` · `mastery_rhythm_stepover 8` · `escape_outside_hook 6` · `escape_sole_pivot_turn 8` · `escape_la_pausa 8` · `escape_spin_turn 10`(`90`프레임, 스쿼시 & 스트레치 · `ACTION_TIMING` · `SCREEN_LIFT` · 키프레임 이펙트). 전 `128종` · `984프레임`(94종 8f + 27종 6f + 7종 10f, 스트립 `62976px`), 지연 베이킹 `89`종. 4-연결 1덩어리 · 클리핑 0 · 이웃 중복 0 · 지면 프레임은 발 라인(S/M/L × 헤어 3종) — PNG 컨택트 시트 검수. 대각선 폭발 · 회전 턴 · 태클 넘기는 `AGENT_GHOST_ACTIONS` 잔상.
+  - 실제 데이터: 메시 `magnet` · 비니시우스 `rhythm` · 크로스 / 로드리 / 페드리 / 이니에스타 `press_escape` 최대 몫, 호나우지뉴 `low_centre` 몫이 메시의 3배 이상, 매과이어 mastery `< 0.05`. 에덴 아자르는 데이터상 phy `68` · 키 S라 `magnet 0.41 / rhythm 0.31 / low_centre 0.08`(스탯 기반 혼합 — 데이터를 바꾸지 않음).
+  - | 항목 (180하프 합계) | 전 | 후 |
+    |---|---|---|
+    | 마스터리 터치 · 압박 탈출 · 태클 넘기 | 0 · 0 · 0 | `937` · `233` · `11` |
+    | 터치 스타일 (자석 · 낮은 · 리듬 · 탈출 훅) | – | `241` · `289` · `142` · `265` |
+    | 탈출 턴 (훅 · 라 파우사 · 피벗 · 회전) | – | `107` · `67` · `35` · `24` |
+    | 1대1 공격 승률 (경합 수) | `64.0%` (383) | `69.0%` (355) |
+    | 기술 성공률 · 시도 | `63.8%` · 974 | `64.4%` · 962 |
+    | 드리블 중 뺏김 · 가로채기 · 전진 드리블 | 79 · 1,646 · 526 | 73 · 1,527 · 579 |
+- **6. 1배속 · 2배속 임팩트 이펙트 (`pitchPixelSprites.ts` · `PitchMatch2D.tsx` · `pitchSkillBallPhysics.ts`)**
+  - `strike_shockwave`(신규 `shockwave` 모양: 퍼지는 점선 타원 링 + 8방향 짧은 선 + 초반 흰 십자 코어, `#fde68a` · `0.24초` · `6.4`) — `resolveShotImpactFxBurst(style, airborne, strikePose, strikeSpeedMs)`가 강슛 · 너클볼 · 발리 · 시저스 / 오버헤드에 맨 앞으로 추가, 크기 `(아크로배틱 1.35 · 발리 1.12 · 1) × (0.78 + 0.34 × clamp((속도−18)/14))`. `touch_spark`(`#e0f2fe` · `0.15초`): `passLaunchSeq`가 바뀐 원터치 패스(소유자 없음)에서, 킬패스면 `#fef9c3`.
+  - 패스 표시: `markPassRenderTraits`(`launchBallFlight`, 렌더 전용 읽기) — 킬패스 = `through_ball` · `through_ball_lead` · 수비 `KILL_PASS_BYPASSED_MIN 3`명 이상을 지나 `KILL_PASS_GAIN_M 14m` 이상 전진한 땅볼, 원터치 = 받고 `0.32초` 안 또는 흐르는 공. `resolvePassTrailStyle`: kill(금빛 코어 · 글로우 · 잔디 조각 · 끝 반짝임) > zip(v12.54 그대로) > one_touch(은빛 · 최근 7점), 2배속 코어만, 4배속 없음. `drawPassTrail`.
+  - 감아 차기 리본: `buildCurlRibbonEdges`(폭 `0.12 → 1.0`(t²) · 휘는 바깥쪽으로 `0.35` 기울임) + `drawCurlRibbon`(1배속 4점마다 반짝임).
+  - 잔디 · 바람: `dribble_cut` 잔디(`4.5m/s` 이상) · 1배속 바람 선(`7.5m/s`), `sole_roll_turn` 잔디. 2배속 필수 이펙트에 `strike_shockwave` · `touch_spark` 추가, 4배속 가벼운 4종 그대로.
+  - PNG 검수(Chromium · 실제 그리기 코드): 충격파 강슛 / 발리 / 오버헤드 크기 · 터치 불꽃 · 리본(1배속 반짝임 / 2배속 선명) · 킬패스 금빛 끝 반짝임 · 원터치 짧은 꼬리. 초기 충격파 코어가 사각 덩어리로 보여 십자로 바꿈.
+- **7. 컷인 감아 차기 · 박스 안 이중 움직임 (`pitchTacticalAiEngine.ts` · `pitchSkillBallPhysics.ts`)**
+  - `resolveCutInCurlerLean`(`cutInsideBias` 곡선 × 안으로 들어오는 속도) → 하프스페이스 감아 차기 확률 `0.62 + 0.24 × lean`. `resolveCutInCurlCarryBonus`(측면 `0.16` 밖에서 안으로, 깊이 `0.66~0.84` 감아 차기 지점, `0.14 × cutIn × (0.4 + 0.6 strike) × inward`)를 드리블 목표 점수에 더함.
+  - `resolveCurlReadDelaySec`(감아 차기 · 트리벨라만, `CURL_READ_DELAY_MAX_SEC 0.1 × strike × (0.45 + 0.55 lean)`) → `openPlayShot.curlReadDelaySec`(라이브 판정만): 골키퍼 다이빙 시작과 손 닿는 거리 모두 그만큼 늦음(골키퍼가 도착점을 알고 뛰므로 손 닿는 거리만 늦추면 효과가 없었음 — 90하프 `6 → 7`골). 대본 골키퍼 불변.
+  - `resolveBoxDoubleMovementTarget`: `late_box_crash`에서 `DOUBLE_MOVE_CYCLE_TICKS 150` 중 앞 `48`틱은 공 쪽 체크(`1.6m`), 이후 마커 등 뒤 먼 쪽(`1.9m` + 골 쪽 `0.7m`)으로 다트, 크기 `(0.3 + 0.7 IQ) × 본능(포처 · 타깃맨 · ST 1, 그 외 0.8)`, 박스 안으로 고정, 마커 `7m` 밖이면 없음. `stats.doubleMovements`(체크 → 다트 전환).
+  - | 항목 (180하프 합계) | 전 | 후 |
+    |---|---|---|
+    | 골 · 슈팅 · 결정률 | 233 · 1,310 · `17.8%` | 253 · 1,307 · `19.4%` |
+    | 감아 차기 슈팅 · 골 (감아 · 트리벨라) | 155 · 10 (4 · 6) | 177 · 22 (11 · 11) |
+    | 크로스 골 · 헤더 골 · 발리 골 | 88 · 14 · 25 | 98 · 19 · 30 |
+    | 스루패스 골 · 강슛 골 · 낮은 땅볼 골 | 107 · 112 · 72 | 125 · 93 · 89 |
+    | 킬패스 · 원터치 패스 · 이중 움직임 | 0 · 0 · 0 | 729 · 2,423 · 919 |
+  - 골 증가 `+8.6%`는 두 90하프 묶음에서 `+1.6%` · `+16%`로 갈려 표본 편차 안(포아송 ±1σ ≈ 22골). 시저스 · 오버헤드 골은 양쪽 0(드문 장면 그대로).
+- **테스트**: 신규 `v1259MatchRecordOddsTacticAndTitleFixes.test.ts`(버그 4건 재현 · 회귀) · `v1259BallMasteryAndImpactFx.test.ts`(18건: 마스터리 곡선 · 실제 선수 · 압박 탈출 결정성 · 실경기 하프 · 12동작 베이킹 · 이펙트 · 릴리스). 기존 테스트는 동작 · 프레임 · 탭 창 갱신 외에, 하프 표본이 작아 경계에서 흔들리던 셋을 두 빌드 동일 측정으로 확인 후 표본만 넓힘(v1235 #9 스루패스 10 → 30하프: 두 빌드 모두 27 · v1251 #11 24하프: 점유 18.1 vs 균형 18.3 · v1254 #7 턱인 백3 대조군 = 같은 오버래핑 윙백: 오른쪽 풀백 수비 라인 `0.047 → 0.250`). `v1251` 시즌 일정 생성에 시드를 넘겨(기본값 `Math.random` → 실행마다 다른 시즌) 레드카드 퇴장 테스트가 실행마다 갈리지 않게 함.
+
+---
+
 ## v12.58.0 — 닿아야 부는 반칙 · 몸을 던지는 선수 · 다이빙 캐치와 발 뻗는 블록 · 도움닫기 골킥과 골키퍼 배급 · 대형 갖춘 세트피스 · 그린 선 그대로의 오프사이드 · 조금 더 긴 경기
 
 > 롤백: 로컬 태그 `stable-before-v1258` · 백업 브랜치 `backup-before-v1258` (`8f3d08c`, `v12.57.0`) · 작업 브랜치 `claude/clever-hamilton-azk0u1` · 원칙: 문턱 금지 계약(연속 곡선만) · 라이브 판정 · 대본 모드(멀티 리그) 그대로 · 시뮬레이션 RNG만 · `1x / 2x / 4x` 결정론(이펙트는 화면 전용) · 64×64 한 덩어리 도트 · 런타임 의존성 추가 없음

@@ -624,7 +624,7 @@ describe('v12.35.0 shoot / carry / take-on / pass compete fairly', () => {
     expect(OFF_BALL_INTENT_IDS).toContain('underlap_run');
   });
 
-  it('9. real halves: carries, take-ons and shots all happen, runs come first, and nobody but the match record scores', { timeout: 60_000 }, () => {
+  it('9. real halves: carries, take-ons and shots all happen, runs come first, and nobody but the match record scores', { timeout: 180_000 }, () => {
     let passes = 0;
     let completed = 0;
     let dribbles = 0;
@@ -636,7 +636,9 @@ describe('v12.35.0 shoot / carry / take-on / pass compete fairly', () => {
     let runTicks = 0;
     const carriersBySlot = Array.from({ length: 11 }, () => 0);
     // v12.42.1 ten halves: open-play box shots are rare (about one a half), six was too few to count them
-    const seeds = 'abcdefghij'.split('').map((c) => `v1235-half-${c}`);
+    // v12.59 thirty halves: a through ball is under one a half, so ten halves read anything from 3 to 7 on
+    // the same rate (v12.58 and v12.59 both read 27 over these thirty)
+    const seeds = 'abcdefghijklmnopqrstuvwxyz0123'.split('').map((c) => `v1235-half-${c}`);
     for (const seed of seeds) {
       const sim = makeSim(seed);
       let maxBoost = 0;
@@ -674,19 +676,20 @@ describe('v12.35.0 shoot / carry / take-on / pass compete fairly', () => {
     }
     // passing is no longer the only idea: roughly one action in three is a carry or a take-on
     expect(dribbles).toBeGreaterThanOrEqual(passes * 0.25);
-    expect(progressive).toBeGreaterThanOrEqual(6);
+    expect(progressive).toBeGreaterThanOrEqual(18);
     // v12.51 take-ons are rare (thirty halves: v12.50 27, v12.51 18 - within noise - while carries rose 10.0 -> 12.0
     // a half); the first ten halves read 3
-    expect(takeOns).toBeGreaterThanOrEqual(3);
-    expect(openShots).toBeGreaterThanOrEqual(2);
+    // v12.59 thirty halves read 20 (v12.58: 23)
+    expect(takeOns).toBeGreaterThanOrEqual(9);
+    expect(openShots).toBeGreaterThanOrEqual(6);
     // passing still works
     expect(completed / passes).toBeGreaterThan(0.7);
     // forwards make runs in behind, and through balls go to men who are already running
-    expect(runTicks).toBeGreaterThan(60);
+    expect(runTicks).toBeGreaterThan(180);
     // v12.50 real ball pace leaves fewer passes per half (~36), so fewer through balls (10 here; v12.49 11+)
     // v12.53 thirty halves read 24 (v12.52: 22), about 8 in ten - these ten read 7
     // v12.56 thirty halves read 26 (v12.55: 20), but these ten seeds now read 4
-    expect(throughAttempted).toBeGreaterThanOrEqual(4);
+    expect(throughAttempted).toBeGreaterThanOrEqual(12);
     expect(throughLive / throughAttempted).toBeGreaterThanOrEqual(0.85);
     // long carries come from the players who should make them (not from the keeper)
     expect(carriersBySlot[0]).toBe(0);
@@ -1201,18 +1204,18 @@ describe('v12.35.0 broadcast rhythm', () => {
   });
 
   it('20. the release is v12.50.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
-    expect(PATCH_NOTES[5].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[8].version).toBe('v12.51.0');
     expect(PATCH_NOTES[8].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[9].version).toBe('v12.50.0');
     expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    const text = JSON.stringify(PATCH_NOTES[9]);
+    expect(PATCH_NOTES[10].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
+    const text = JSON.stringify(PATCH_NOTES[10]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.58.0', 'v12.57.0', 'v12.56.0', 'v12.55.0', 'v12.54.0']) {
+    for (const v of ['v12.59.0', 'v12.58.0', 'v12.57.0', 'v12.56.0', 'v12.55.0']) {
       expect(whatsNewSrc).toContain(v);
     }
     // v12.57.0: the v12.52.0 tab rolled off (it lives on in the full patch notes)

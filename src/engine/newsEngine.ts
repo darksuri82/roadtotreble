@@ -3330,8 +3330,9 @@ export interface GenerateSeasonEndNewsParams {
   recentUserTrades?: TransferHistoryEntry[];
   ballonDorWinner?: { playerName: string; isUser: boolean; goals: number; assists: number; avgRating: number } | null;
   leagueMvp?: { playerName: string; isUser: boolean; goals: number; assists: number; avgRating: number } | null;
-  topScorer?: { playerName: string; isUser: boolean; goals: number } | null;
-  topAssister?: { playerName: string; isUser: boolean; assists: number } | null;
+  /** v12.59.0 `shared`: level with others on the count (공동 수상); the user's co-winner comes first */
+  topScorer?: { playerName: string; isUser: boolean; goals: number; shared?: boolean } | null;
+  topAssister?: { playerName: string; isUser: boolean; assists: number; shared?: boolean } | null;
   bestDefender?: { playerName: string; isUser: boolean; cleanSheets: number; avgRating: number } | null;
   worldBestXiUserCount?: number;
   /** Relegation/struggling club buyout spoiler surfaced at season end for upcoming summer window */
@@ -3727,8 +3728,8 @@ export function generateSeasonEndNewsFeed(
   } else if (leagueMvp?.isUser || topScorer?.isUser || topAssister?.isUser || bestDefender?.isUser) {
     const awardLines: string[] = [];
     if (leagueMvp?.isUser) awardLines.push(`리그 MVP ${leagueMvp.playerName}(평점 ${leagueMvp.avgRating.toFixed(2)})`);
-    if (topScorer?.isUser) awardLines.push(`득점왕 ${topScorer.playerName}(${topScorer.goals}골)`);
-    if (topAssister?.isUser) awardLines.push(`도움왕 ${topAssister.playerName}(${topAssister.assists}도움)`);
+    if (topScorer?.isUser) awardLines.push(`${topScorer.shared ? '공동 ' : ''}득점왕 ${topScorer.playerName}(${topScorer.goals}골)`);
+    if (topAssister?.isUser) awardLines.push(`${topAssister.shared ? '공동 ' : ''}도움왕 ${topAssister.playerName}(${topAssister.assists}도움)`);
     if (bestDefender?.isUser) awardLines.push(`최우수 수비수 ${bestDefender.playerName}(${bestDefender.cleanSheets}CS)`);
 
     const starName =

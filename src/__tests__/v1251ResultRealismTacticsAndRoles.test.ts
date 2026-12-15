@@ -94,7 +94,9 @@ function playSeasons(seasons: number, withLive: boolean): Played[] {
         ratings,
         managerTraitId: null,
       };
-      for (const fixture of generateDoubleRoundRobin(clubs)) {
+      // v12.59 the fixture order is seeded too (it fell back to Math.random: each run drew a different season,
+      // so the red-card walk-off below met a card with time left in some runs and not in others)
+      for (const fixture of generateDoubleRoundRobin(clubs, seeded(1251 + s * 7919 + n * 31 + 17))) {
         const home = byId[fixture.homeTeamId];
         const away = byId[fixture.awayTeamId];
         const homeRoster = rosters[home.id];
@@ -608,9 +610,11 @@ describe('v12.51 2D: tactics and roles', () => {
 
   it('11) in play: possession passes on a par with balanced, wing play out-crosses it, the line is higher on the ball, the anchor wins it', () => {
     // v12.56 twelve halves a side (six read either way: a half now runs on into its added time)
-    const poss = measure2d('possession', 6);
-    const wing = measure2d('wingplay', 6);
-    const bal = measure2d('balanced', 6);
+    // v12.59 twenty-four halves a side: twelve read possession 17.0 vs balanced 19.8 passes on the same
+    // rates that twenty-four read level (v12.58 17.6 vs 17.9, v12.59 18.1 vs 18.3)
+    const poss = measure2d('possession', 12);
+    const wing = measure2d('wingplay', 12);
+    const bal = measure2d('balanced', 12);
     // 24 halves a side, possession vs balanced passes: v12.55 16.8 vs 16.5, v12.56 16.5 vs 17.5 -
     // level within the noise of the probe, so it is held to balanced's rate, not above it
     expect(poss.passes).toBeGreaterThan(bal.passes * 0.9);
@@ -622,20 +626,20 @@ describe('v12.51 2D: tactics and roles', () => {
     for (const s of [poss, wing, bal]) expect(s.lineOwnZ2).toBeGreaterThan(31);
     const anchorActs = [poss, wing, bal].reduce((a, s) => a + s.anchorWins + s.anchorTackles, 0) / 3;
     expect(anchorActs).toBeGreaterThan(1);
-  }, 300000);
+  }, 600000);
 });
 
 describe('v12.51 release', () => {
   it('13) v12.51.0 stays in the notes under v12.57.0 (its update tab rolled off the 5-tab window), the guide in step and without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.58.0');
-    expect(PATCH_NOTES[5].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[7].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[8].version).toBe('v12.50.0');
+    expect(CURRENT_APP_VERSION).toBe('v12.59.0');
+    expect(PATCH_NOTES[6].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[6].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[8].version).toBe('v12.51.0');
     expect(PATCH_NOTES[8].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[9].version).toBe('v12.50.0');
+    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.54.0 ~ v12.58.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.55.0 ~ v12.59.0');
     // v12.56.0: the v12.51.0 tab rolled off the popup (it lives on in the full patch notes)
     // v12.57.0: the v12.52.0 tab rolled off the popup (it lives on in the full patch notes)
     // v12.58.0: the v12.53.0 tab rolled off the popup (it lives on in the full patch notes)
@@ -644,14 +648,14 @@ describe('v12.51 release', () => {
     expect(whatsNewSrc).not.toContain('v12520');
     expect(whatsNewSrc).not.toContain('version="v12.51.0"');
     expect(whatsNewSrc).not.toContain('v12510');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12580')");
+    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12590')");
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12580'", "'v12570'", "'v12560'", "'v12550'", "'v12540'"]);
+    expect(tabIds).toEqual(["'v12590'", "'v12580'", "'v12570'", "'v12560'", "'v12550'"]);
     // v12.52.0: the v12.47.0 tab rolled off; v12.51.0: the v12.46.0 tab (both live on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.47.0"');
     expect(whatsNewSrc).not.toContain('version="v12.46.0"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[7].codename, PATCH_NOTES[7].summary, ...PATCH_NOTES[7].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
+    const text = [PATCH_NOTES[8].codename, PATCH_NOTES[8].summary, ...PATCH_NOTES[8].sections.flatMap((s) => [s.category, ...s.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

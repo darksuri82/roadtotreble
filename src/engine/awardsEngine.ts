@@ -96,18 +96,27 @@ export function computeSeasonAwards(
   const players = Object.values(allPlayerStats).filter((p) => p.appearances > 0);
   const minAppsForRating = Math.max(5, Math.floor(totalRounds * 0.45));
 
-  const topScorers = [...players]
-    .sort((a, b) => b.goals - a.goals || b.assists - a.assists || b.avgRating - a.avgRating)
-    .slice(0, 10);
+  // v12.59.0 a list always holds everyone level on the top count (they share the title)
+  const topScorers = sliceKeepingTopTies(
+    [...players].sort(
+      (a, b) => b.goals - a.goals || b.assists - a.assists || b.avgRating - a.avgRating,
+    ),
+    (p) => p.goals,
+  );
 
-  const topAssisters = [...players]
-    .sort((a, b) => b.assists - a.assists || b.goals - a.goals || b.avgRating - a.avgRating)
-    .slice(0, 10);
+  const topAssisters = sliceKeepingTopTies(
+    [...players].sort(
+      (a, b) => b.assists - a.assists || b.goals - a.goals || b.avgRating - a.avgRating,
+    ),
+    (p) => p.assists,
+  );
 
-  const topCleanSheets = players
-    .filter((p) => p.position === 'GK' || p.position === 'DF')
-    .sort((a, b) => b.cleanSheets - a.cleanSheets || b.avgRating - a.avgRating)
-    .slice(0, 10);
+  const topCleanSheets = sliceKeepingTopTies(
+    players
+      .filter((p) => p.position === 'GK' || p.position === 'DF')
+      .sort((a, b) => b.cleanSheets - a.cleanSheets || b.avgRating - a.avgRating),
+    (p) => p.cleanSheets,
+  );
 
   const qualifiedForRating = players.filter(
     (p) => p.appearances >= minAppsForRating,
@@ -165,6 +174,10 @@ export function computeSeasonAwards(
         b.momCount - a.momCount,
     );
   const bestGoalkeeper = gkPlayers[0] ?? null;
+  const goldenGloveWinners =
+    bestGoalkeeper && bestGoalkeeper.cleanSheets > 0
+      ? gkPlayers.filter((p) => p.cleanSheets === bestGoalkeeper.cleanSheets)
+      : [];
 
   const bestDefender =
     scoredPool.find((x) => x.st.position === 'DF')?.st ??
@@ -186,7 +199,93 @@ export function computeSeasonAwards(
     poty,
     bestGoalkeeper,
     bestDefender,
+    goldenGloveWinners,
   };
+}
+
+/** v12.59.0 how many a leaderboard shows (everyone level on the top count is kept on top of that). */
+export const SEASON_LEADERBOARD_SIZE = 10;
+
+function sliceKeepingTopTies(
+  sorted: PlayerSeasonStats[],
+  countOf: (p: PlayerSeasonStats) => number,
+): PlayerSeasonStats[] {
+  const top = sorted[0] ? countOf(sorted[0]) : 0;
+  let tied = 0;
+  while (tied < sorted.length && countOf(sorted[tied]) === top) tied += 1;
+  return sorted.slice(0, Math.max(SEASON_LEADERBOARD_SIZE, top > 0 ? tied : 0));
+}
+
+/** v12.59.0 the count-based season titles. */
+export type SeasonTitleKind = 'golden_boot' | 'playmaker' | 'golden_glove';
+
+export interface SeasonTitleWinners {
+  kind: SeasonTitleKind;
+  /** everyone level on the winning count (empty when nobody reached 1) */
+  winners: PlayerSeasonStats[];
+  /** the winning count (goals / assists / clean sheets) */
+  value: number;
+  /** two or more level: the title is shared (공동 수상) */
+  shared: boolean;
+}
+
+/** The count a title is decided on. */
+export function seasonTitleCount(kind: SeasonTitleKind, st: PlayerSeasonStats): number {
+  return kind === 'golden_boot' ? st.goals : kind === 'playmaker' ? st.assists : st.cleanSheets;
+}
+
+/**
+ * v12.59.0 who wins a count-based season title. Like the real Golden Boot, a title is shared by
+ * everyone level on the count (no hidden tie-break by assists or rating): the top scorers share
+ * the 득점왕, the top assist makers the 도움왕, the goalkeepers on the most clean sheets the
+ * 골든 글러브. Works on older saves too (rebuilt from the stored top-10 lists).
+ */
+export function getSeasonTitleWinners(
+  awards: SeasonAwards | null | undefined,
+  kind: SeasonTitleKind,
+): SeasonTitleWinners {
+  const none: SeasonTitleWinners = { kind, winners: [], value: 0, shared: false };
+  if (!awards) return none;
+  let pool: PlayerSeasonStats[];
+  if (kind === 'golden_glove') {
+    if (awards.goldenGloveWinners && awards.goldenGloveWinners.length > 0) {
+      pool = awards.goldenGloveWinners;
+    } else {
+      const gk = awards.bestGoalkeeper ?? awards.topCleanSheets?.find((p) => p.position === 'GK') ?? null;
+      pool = gk
+        ? [gk, ...(awards.topCleanSheets ?? []).filter((p) => p.position === 'GK' && p.playerId !== gk.playerId)]
+        : [];
+    }
+  } else {
+    pool = (kind === 'golden_boot' ? awards.topScorers : awards.topAssisters) ?? [];
+  }
+  const lead = pool[0];
+  if (!lead) return none;
+  const value = seasonTitleCount(kind, lead);
+  if (value <= 0) {
+    // the glove stays the best-rated keeper when nobody kept a clean sheet (as before)
+    return kind === 'golden_glove' ? { kind, winners: [lead], value: 0, shared: false } : none;
+  }
+  const seen = new Set<string>();
+  const winners = pool.filter((p) => {
+    if (seasonTitleCount(kind, p) !== value || seen.has(p.playerId)) return false;
+    seen.add(p.playerId);
+    return true;
+  });
+  return { kind, winners, value, shared: winners.length > 1 };
+}
+
+/**
+ * v12.59.0 the competition rank of every row of a leaderboard: level counts share a rank
+ * (1, 1, 3 ...), so a tie at the top reads as 공동 1위.
+ */
+export function rankLeaderboardWithTies<T>(rows: readonly T[], countOf: (row: T) => number): number[] {
+  const ranks: number[] = [];
+  rows.forEach((row, idx) => {
+    if (idx > 0 && countOf(row) === countOf(rows[idx - 1])) ranks.push(ranks[idx - 1]);
+    else ranks.push(idx + 1);
+  });
+  return ranks;
 }
 
 function mergeStatsMaps(
