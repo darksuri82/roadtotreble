@@ -4059,13 +4059,19 @@ export function isStoppageForBooking(state: PitchSimState): boolean {
   return MAX_RESTART_TOTAL_SEC - (r.elapsed ?? 0) >= CARD_SHOW_SEC + 0.6;
 }
 
+/** v12.59 a card is up and still inside its show beat (the referee holds it before anything else). */
+export function isCardBeingShown(state: PitchSimState): boolean {
+  const f = state.cardFlash;
+  return !!f && f.ttl > f.maxTtl - CARD_SHOW_SEC;
+}
+
 /** v12.56 one waiting card at a time, after the whistle beat, only while the ball is dead. */
 function stepPendingBookings(state: PitchSimState, dt: number): void {
   const q = state.pendingBookings;
   if (!q || q.length === 0) return;
   for (const b of q) b.waited += dt;
   if (state.whistlePauseTimer > 0 || state.cardFoul) return;
-  if (state.cardFlash && state.cardFlash.ttl > state.cardFlash.maxTtl - CARD_SHOW_SEC) return;
+  if (isCardBeingShown(state)) return;
   if (!isStoppageForBooking(state)) return;
   const b = q.shift();
   if (b) showPendingBooking(state, b);
@@ -4264,6 +4270,9 @@ function tryBeginCardFoul(state: PitchSimState): void {
   const carrierAgent = (isHome ? state.awayAgents : state.homeAgents)[victimIdx];
   if (!carrierAgent) return;
   if (Math.hypot(agents[idx].x - carrierAgent.x, agents[idx].y - carrierAgent.y) > CARD_FOUL_START_RANGE) return;
+  // v12.59 never a booking tackle on a man inside the booked side's own box: that foul would be a
+  // penalty the match record does not have (and there is no free kick to give for it)
+  if (isInsideOwnPenaltyArea(isHome, carrierAgent.x, carrierAgent.y)) return;
   if (hisDuel) state.activeDuel = null;
   state.handledEventKeys.add(due.key);
   state.cardFoulHunter = null;
@@ -4306,6 +4315,14 @@ function stepCardFoulCut(state: PitchSimState, dt: number): void {
     return;
   }
   const gap = Math.hypot(victim.x - fouler.x, victim.y - fouler.y);
+  // v12.59 he carries it into the box before contact: no booking tackle there (it would be a penalty
+  // the record does not have) - the booking waits for its next real chance (or the ribbon)
+  if (isInsideOwnPenaltyArea(cf.isHome, victim.x, victim.y)) {
+    state.handledEventKeys.delete(cf.key);
+    state.cardFoul = null;
+    state.stats.cardCutsCalledOff = (state.stats.cardCutsCalledOff ?? 0) + 1;
+    return;
+  }
   // v12.58 contact measured in metres against the reach of the challenge he is making
   const cardReachM = resolveFoulContactReachM(fouler.spriteAction === 'slide_tackle' ? 'slide' : 'tackle');
   if (meterDist(victim.x - fouler.x, victim.y - fouler.y) > cardReachM) {
@@ -10301,6 +10318,8 @@ function stepAddedTimeClock(state: PitchSimState, minutesThisTick: number): void
  */
 export function resolveFinalWhistleBreak(state: PitchSimState): 'dead_ball' | 'attack_broken' | null {
   if (state.director || state.liveMoment || state.varReview || state.cardFoul || state.whistlePauseTimer > 0) return null;
+  // v12.59 never over a card still being held up (a booking shown at the last dead ball keeps its ribbon)
+  if (isCardBeingShown(state)) return null;
   if (state.openPlayShot && !state.openPlayShot.resolved) return null;
   const b = state.ball;
   if (b.flightType === 'shot') return null;
@@ -10418,7 +10437,7 @@ function stepHalfEndFlow(state: PitchSimState, dt: number): void {
   }
   // the referee's patience: past the cap he blows as soon as no shot is on its way
   const shotOn = (state.openPlayShot && !state.openPlayShot.resolved) || state.ball.flightType === 'shot';
-  if (at.waitSec >= ADDED_TIME_WAIT_CAP_SEC && !shotOn && !state.director) {
+  if (at.waitSec >= ADDED_TIME_WAIT_CAP_SEC && !shotOn && !state.director && !isCardBeingShown(state)) {
     blowFinalWhistle(state, 'cap');
   }
 }

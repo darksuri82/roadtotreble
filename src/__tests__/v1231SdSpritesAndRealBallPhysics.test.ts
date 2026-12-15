@@ -385,6 +385,19 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   // v12.58 the diving catch and the shot-block lunge
   gk_dive_catch: 10,
   block_lunge: 8,
+  // v12.59 always-on ball mastery and the press escapes
+  mastery_magnet_touch: 6,
+  mastery_shoulder_drop: 8,
+  mastery_slalom_shift: 8,
+  mastery_tackle_hurdle: 6,
+  mastery_hip_shield_roll: 8,
+  mastery_low_burst_cut: 6,
+  mastery_sole_drag_shuffle: 8,
+  mastery_rhythm_stepover: 8,
+  escape_outside_hook: 6,
+  escape_sole_pivot_turn: 8,
+  escape_la_pausa: 8,
+  escape_spin_turn: 10,
 };
 
 // ----------------------------------------------------------------------------

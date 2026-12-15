@@ -130,12 +130,12 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
     // v12.44: + knock_on_sprint, dribble_sprint, chase_sprint; v12.45: the 6f one-shots gained key
     // in-betweens (8f) and the 35-action motion library is 8f apart from gk_mid_catch (6f)
     // v12.47: + the three fouls, gk_hold_scan, the overarm throw, the side volley, the long throw (8f)
-    expect(eightCount).toBe(87); // v12.58 +block_lunge; v12.57 +celebrate_knee_slide; v12.48 +2 eight-frame foul kinds; v12.54 +jostle_sprint; v12.54 PART 4 +8 eight-frame keeper actions; v12.56 +foul_get_up, side_shuffle_hop
+    expect(eightCount).toBe(94); // v12.59 +7 eight-frame ball-mastery actions; v12.58 +block_lunge; v12.57 +celebrate_knee_slide; v12.48 +2 eight-frame foul kinds; v12.54 +jostle_sprint; v12.54 PART 4 +8 eight-frame keeper actions; v12.56 +foul_get_up, side_shuffle_hop
     // v12.45: the 6f left are call_for_ball, pass_kick, duel_clash, throw_in and gk_mid_catch
     // v12.47: + gk_drop_to_feet, the screen block, the flick-on, the wall jump and the double signal
-    expect(sixCount).toBe(23); // v12.54 +6 team-play actions (chest lay-off, scoop, outside boot, no-look, faked-shot cut-back, give-and-go spin); v12.54 PART 4 +4 six-frame keeper actions (split step, sole bait, holding ground, wave); v12.56 +3 six-frame agile reactions (side stretch, quick hop, side trap)
+    expect(sixCount).toBe(27); // v12.59 +4 six-frame ball-mastery actions (magnet touch, tackle hurdle, low burst cut, outside hook); v12.54 +6 team-play actions (chest lay-off, scoop, outside boot, no-look, faked-shot cut-back, give-and-go spin); v12.54 PART 4 +4 six-frame keeper actions (split step, sole bait, holding ground, wave); v12.56 +3 six-frame agile reactions (side stretch, quick hop, side trap)
     // v12.45: gk_dive, stop_and_go_burst, skill_berbatov_turn and shot_scissors_volley run 10 frames
-    expect(tenCount).toBe(6); // v12.57 + shot_bicycle_kick; v12.58 + gk_dive_catch
+    expect(tenCount).toBe(7); // v12.59 + escape_spin_turn; v12.57 + shot_bicycle_kick; v12.58 + gk_dive_catch
 
     for (const tier of ['S', 'M', 'L'] as const) {
       const hair: PlayerHairStyleId = tier === 'L' ? 'afro' : 'short_neat';

@@ -16,6 +16,7 @@
   - → `reconcileMatchCreditRatings(result, rosterOf)`를 `commitLiveMatchResult` 맨 앞에서: 모든 비자책 골 · 도움을 `${teamId}:${playerId}`로 세어 행의 골 · 도움을 기록과 같게 하고 평점도 같은 차이만큼(`CREDIT_GOAL_RATING 1.15` · `CREDIT_ASSIST_RATING 0.72`) 옮김. 득점자 id가 빠진 팀(신뢰 불가)은 올리기만. 없던 행은 `buildLiveMatchCreditRoster`(내 선발 · 벤치 · 킥오프 명단 · 상대 `aiRosters` / `ucl.aiRosters`)가 아는 선수만 추가(`CREDIT_ROW_BASE_RATING 6.4` · 출전 분 = 경기 끝 − 투입 하프 시작 · `isSub`). 바뀌면 MOM 재계산, 아니면 같은 객체.
   - `handleSkipToHalftime`: `applyLiveHalfOutcome(buildLiveHalfOutcome(...))` 뒤 `enterHalftimeLocker`. 즉시 종료(전반 · 하프타임에서)는 `preMatchStarters`로 `firstHalfStarters` · `halftimeSubIds`를 `simulateSecondHalf`에 넘김.
   - 전 흐름 점검(리그 페이즈 · 결승 / 16강 연장 · 교체 · 스트림 전환 · 즉시 종료): 중복 0 · 평점 불일치 0.
+  - 경고 장면(`pitchSimEngine.ts`): 하프 마지막 데드볼에 대기 중이던 기록 경고가 나오는 같은 틱에 `blowFinalWhistle`이 `final_whistle` 배너로 덮어 카드 배너가 사라지던 잠복 문제 → `isCardBeingShown`(카드 노출 `CARD_SHOW_SEC` 동안)이면 `resolveFinalWhistleBreak` · 인내 한도(`cap`) 휘슬 모두 대기. 또 기록 경고의 태클 컷이 받는 쪽 자기 페널티 박스 안 공 소유자에게 시작되면 기록에 없는 페널티 상황이 돼 프리킥도 없이 넘어가던 문제 → 박스 안 소유자에게는 컷을 시작하지 않고, 컷 도중 박스로 들어가면 취소(`cardCutsCalledOff`) 후 다음 기회 · 리본으로.
 - **2. 배당 그래프 선 끊김 (`oddsEngine.ts` · `oddsGraphSeries.ts` 신규 · `LiveOddsGraphPanel.tsx` · `types/game.ts`)**
   - 원인: 스냅샷마다 상위 목록(`entries`)만 저장 → 목록에서 한두 라운드 빠진 후보는 그 구간이 비어 선이 끊기고, 선택 라운드 상위 목록에 없으면 선이 사라짐.
   - → `TitleOddsSnapshot` / `MvpOddsSnapshot.trackedEntries?`: `selectCarriedOddsEntries`가 직전 스냅샷 후보 중 이번 상위 목록에 없는 후보를 순위순으로(합계 `ODDS_GRAPH_TRACK_MAX 10`) 저장(리그 · MVP · UCL · 발롱도르, 그래프 전용 · 옛 세이브 호환).

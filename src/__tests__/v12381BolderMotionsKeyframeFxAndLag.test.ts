@@ -393,7 +393,8 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
     expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.55.0 ~ v12.59.0');
     expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12590')");
-    expect(whatsNewSrc).toContain("activeTab === 'v12540'");
+    expect(whatsNewSrc).toContain("activeTab === 'v12550'");
+    expect(whatsNewSrc).not.toContain("activeTab === 'v12540'"); // v12.59.0: the v12.54.0 tab rolled off
     expect(whatsNewSrc).not.toContain("activeTab === 'v12530'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12520'");
     expect(whatsNewSrc).not.toContain("activeTab === 'v12510'");
