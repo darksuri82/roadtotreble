@@ -92,6 +92,8 @@ import {
 interface TransferMarketModalProps {
   embedded?: boolean;
   mode?: 'season' | 'offseason';
+  /** v12.61: the X only folds the popup into the season screen's transfer tab (the market stays open). */
+  onMinimize?: () => void;
 }
 
 type CashMarketTab = 'featured' | 'explore' | 'sell' | 'squad';
@@ -150,9 +152,107 @@ interface ExplorerRow {
   quickChemDelta: number;
 }
 
+type CashBuyPayload = Parameters<ReturnType<typeof useGame>['cashBuyPlayer']>[0];
+type CashLoanPayload = Parameters<ReturnType<typeof useGame>['cashLoanPlayer']>[0];
+type PendingTransferDeal =
+  | { kind: 'buy'; payload: CashBuyPayload }
+  | { kind: 'loan'; payload: CashLoanPayload };
+
+/** v12.61: confirmation sheet for a signing or loan — fee, balance after, and squad size after. */
+function TransferDealConfirmSheet({
+  deal,
+  availableCashM,
+  squadCount,
+  squadMax,
+  onConfirm,
+  onCancel,
+}: {
+  deal: PendingTransferDeal;
+  availableCashM: number;
+  squadCount: number;
+  squadMax: number;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onCancel]);
+
+  const player = deal.payload.targetPlayer;
+  const feeM = deal.kind === 'buy' ? deal.payload.feeM : deal.payload.loanFeeM;
+  const fromClub = deal.kind === 'buy' ? deal.payload.sellingClub.name : deal.payload.originClub.name;
+  const afterCashM = availableCashM - feeM;
+  const afterCount = squadCount + 1;
+  const overBy = Math.max(0, afterCount - squadMax);
+
+  return (
+    <div
+      className="modal-backdrop fixed inset-0 z-[80] flex items-end justify-center p-3 sm:items-center"
+      onClick={onCancel}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="transfer-deal-confirm-title"
+        className="w-full max-w-sm rounded-xl border border-line bg-panel p-4 shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-[11px] font-semibold text-slate-400">
+          {deal.kind === 'buy' ? '현금 영입' : '단기 임대'} · {fromClub}
+        </p>
+        <h3 id="transfer-deal-confirm-title" className="mt-0.5 text-base font-extrabold text-white truncate">
+          {player.name} <span className="font-mono text-emerald-300">{player.ovr}</span>
+        </h3>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs">
+          <dt className="text-slate-400">{deal.kind === 'buy' ? '이적료' : '임대료'}</dt>
+          <dd className="text-right font-mono font-bold text-white tabular-nums">€{feeM}M</dd>
+          <dt className="text-slate-400">잔액</dt>
+          <dd
+            className={`text-right font-mono font-bold tabular-nums ${afterCashM < 0 ? 'text-rose-300' : 'text-slate-200'}`}
+          >
+            €{availableCashM}M → €{afterCashM}M
+          </dd>
+          <dt className="text-slate-400">스쿼드</dt>
+          <dd
+            className={`text-right font-mono font-bold tabular-nums ${overBy > 0 ? 'text-amber-300' : 'text-slate-200'}`}
+          >
+            {squadCount}/{squadMax} → {afterCount}/{squadMax}
+          </dd>
+        </dl>
+        {overBy > 0 && (
+          <p className="mt-2 rounded-md border border-amber-400/30 bg-amber-500/8 px-2.5 py-1.5 text-[11px] font-semibold text-amber-100 break-keep">
+            마감 전에 {overBy}명을 매각·방출해야 합니다
+          </p>
+        )}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onCancel} className="btn-ghost min-h-11 w-full text-sm">
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={afterCashM < 0}
+            className="btn-primary min-h-11 w-full text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {deal.kind === 'buy' ? '영입 확정' : '임대 확정'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function TransferMarketModal({
   embedded = false,
   mode = 'season',
+  onMinimize,
 }: TransferMarketModalProps) {
   const { state } = useGame();
   const season = state.season;
@@ -177,6 +277,7 @@ export function TransferMarketModal({
       key={`winter-${tm.windowIndex}-${tm.triggerRound}`}
       embedded={embedded}
       mode="season"
+      onMinimize={onMinimize}
     />
   );
 }
@@ -184,16 +285,18 @@ export function TransferMarketModal({
 function TransferMarketModalInner({
   embedded,
   mode,
+  onMinimize,
 }: {
   embedded: boolean;
   mode: 'season' | 'offseason';
+  onMinimize?: () => void;
 }) {
   const {
     state,
     activeTactic,
     transferCloseWindow,
-    cashBuyPlayer,
-    cashLoanPlayer,
+    cashBuyPlayer: commitCashBuy,
+    cashLoanPlayer: commitCashLoan,
     cashSellPlayer,
     recordFailedNegotiation,
     recordPitchedSale,
@@ -206,6 +309,17 @@ function TransferMarketModalInner({
     offseasonTriggerBuyout,
     offseasonResolveHijack,
   } = useGame();
+
+  // v12.61: every signing / loan goes through one confirmation sheet (fee, balance, squad size)
+  const [pendingDeal, setPendingDeal] = useState<PendingTransferDeal | null>(null);
+  const cashBuyPlayer = (payload: CashBuyPayload) => setPendingDeal({ kind: 'buy', payload });
+  const cashLoanPlayer = (payload: CashLoanPayload) => setPendingDeal({ kind: 'loan', payload });
+  const confirmPendingDeal = () => {
+    if (!pendingDeal) return;
+    if (pendingDeal.kind === 'buy') commitCashBuy(pendingDeal.payload);
+    else commitCashLoan(pendingDeal.payload);
+    setPendingDeal(null);
+  };
 
   const [activeTab, setActiveTab] = useState<CashMarketTab>('featured');
   const [featuredSubTab, setFeaturedSubTab] = useState<FeaturedSubTab>('all');
@@ -1129,6 +1243,10 @@ function TransferMarketModalInner({
         setMobileSellSheetOpen(false);
         return;
       }
+      if (!embedded && onMinimize && !pendingHijack) {
+        onMinimize();
+        return;
+      }
       if (!embedded && gate.canClose && !pendingHijack) {
         setCloseConfirmOpen(true);
       }
@@ -1999,7 +2117,7 @@ function TransferMarketModalInner({
             )}
           </div>
 
-          {!embedded && (
+          {(!embedded || mode === 'season') && (
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
@@ -2022,15 +2140,28 @@ function TransferMarketModalInner({
                   ? '시장 마감'
                   : `마감 불가 (${gate.totalCount}/${gate.maxAllowed})`}
               </button>
-              <button
-                type="button"
-                disabled={!gate.canClose || Boolean(pendingHijack)}
-                onClick={handleCloseMarket}
-                aria-label="이적시장 닫기"
-                className="modal-close h-7 w-7 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              {embedded ? null : onMinimize ? (
+                <button
+                  type="button"
+                  disabled={Boolean(pendingHijack)}
+                  onClick={onMinimize}
+                  aria-label="이적시장 접기 (이적 탭에서 계속)"
+                  title="이적시장 접기 — 이적 탭에서 계속"
+                  className="modal-close h-7 w-7 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!gate.canClose || Boolean(pendingHijack)}
+                  onClick={handleCloseMarket}
+                  aria-label="이적시장 닫기"
+                  className="modal-close h-7 w-7 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -4892,7 +5023,7 @@ function TransferMarketModalInner({
         </div>
       )}
 
-      {closeConfirmOpen && !embedded && (
+      {closeConfirmOpen && (!embedded || mode === 'season') && (
         <div
           className="fixed inset-0 z-[75] flex items-center justify-center bg-[rgba(4,7,12,0.82)] p-3 sm:p-4"
           onClick={(e) => {
@@ -4974,6 +5105,17 @@ function TransferMarketModalInner({
         <PlayerDetailModal
           player={inspectedPlayer}
           onClose={() => setInspectedPlayer(null)}
+        />
+      )}
+
+      {pendingDeal && (
+        <TransferDealConfirmSheet
+          deal={pendingDeal}
+          availableCashM={availableCashM}
+          squadCount={gate.totalCount}
+          squadMax={gate.maxAllowed}
+          onConfirm={confirmPendingDeal}
+          onCancel={() => setPendingDeal(null)}
         />
       )}
     </div>

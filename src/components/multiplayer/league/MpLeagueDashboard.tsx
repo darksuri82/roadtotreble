@@ -103,6 +103,7 @@ import {
 } from './MpUclSidePanel';
 import { buildUclViewForViewer, reachedUclMilestone } from './mpUclView';
 import type { MpUclMilestone } from './mpUclView';
+import { areLiveTieOverlaysEqual } from '../../../utils/liveTieOverlayEquality';
 
 const LEAGUE_LABEL: Record<LeagueId, string> = {
   epl: 'EPL',
@@ -741,7 +742,14 @@ export function MpLeagueDashboard({
   const handleCastLiveOverlays = useCallback(
     (overlays: Record<string, LiveTieOverlay>, settled: boolean) => {
       if (!activeCastKey) return;
-      setCastLive({ castKey: activeCastKey, overlays, settled });
+      setCastLive((prev) =>
+        prev &&
+        prev.castKey === activeCastKey &&
+        prev.settled === settled &&
+        areLiveTieOverlaysEqual(prev.overlays, overlays)
+          ? prev
+          : { castKey: activeCastKey, overlays, settled },
+      );
     },
     [activeCastKey],
   );

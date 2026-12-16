@@ -1789,7 +1789,7 @@ export function handleOffseasonDecideYouth(
     }
   }
 
-  const inserted = insertPlayerIntoEmptySlot(nextStarters, nextBench, cand.player);
+  const inserted = insertPlayerIntoEmptySlot(nextStarters, nextBench, cand.player, state.formation);
   if (!inserted.inserted) return state;
 
   return dedupeRosterPools({
@@ -1990,7 +1990,7 @@ export function handleOffseasonAttemptCashSigning(
     club: state.userClub.name,
     formerClubs: appendFormerClubOnTransfer(foundTarget.player, state.userClub.name),
   };
-  const inserted = insertPlayerIntoEmptySlot(state.starters, state.bench, signedPlayer);
+  const inserted = insertPlayerIntoEmptySlot(state.starters, state.bench, signedPlayer, state.formation);
   const ownedIds = new Set<string>(
     [...inserted.starters, ...inserted.bench]
       .filter((p): p is Player => p !== null)
@@ -2413,7 +2413,7 @@ export function handleOffseasonSignBosman(
   };
 
   if (totalCount < 16) {
-    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   } else if (releasePlayerId) {
@@ -2430,7 +2430,7 @@ export function handleOffseasonSignBosman(
         }),
       };
     }
-    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer);
+    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   }
@@ -2575,7 +2575,7 @@ export function handleOffseasonTriggerBuyout(
   };
 
   if (totalCount < 16) {
-    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   } else if (releasePlayerId) {
@@ -2592,7 +2592,7 @@ export function handleOffseasonTriggerBuyout(
         }),
       };
     }
-    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer);
+    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   }
@@ -2726,7 +2726,7 @@ export function handleOffseasonResolveHijack(
     };
 
     if (hijack.isOffseasonCashOnly && countSquadPlayers(nextStarters, nextBench) < 16) {
-      const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+      const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer, state.formation);
       nextStarters = ins.starters;
       nextBench = ins.bench;
     } else if (hijack.releaseUserPlayerId) {
@@ -2743,7 +2743,7 @@ export function handleOffseasonResolveHijack(
           }),
         };
       }
-      const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer);
+      const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer, state.formation);
       nextStarters = ins.starters;
       nextBench = ins.bench;
     } else if (hijack.userSentPlayerIds.length > 0) {
@@ -2945,7 +2945,7 @@ export function handleOffseasonEmergencyFill(
   let nextBench = [...state.bench];
 
   if (totalCount < 16) {
-    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, backup);
+    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, backup, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   } else if (gkCount === 0) {

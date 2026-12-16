@@ -67,6 +67,7 @@ import { makePlayerAppearance } from '../types/appearance';
 import type { FormationId } from '../types/game';
 import type { MatchEvent, TacticId } from '../types/league';
 import type { Player } from '../types/player';
+import { NOTES_SINCE_V1260, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST } from './releaseWindow';
 
 // ============================================================================
 // Helpers
@@ -893,15 +894,15 @@ describe('v12.45.0 attribute gates, determinism and release', () => {
   }, 120_000);
 
   it('15. v12.45.0 stays in the notes under v12.57.0 (its tab rolled off the 5-tab update window), without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
-    expect(PATCH_NOTES[15].version).toBe('v12.45.0');
-    expect(PATCH_NOTES[15].tag).toBe('FEATURE');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 15].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 15].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     // v12.50.0: the v12.45.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.45.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12600')");
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
     const forbidden = /\bAI\b|봇|컴퓨터/;
-    expect(JSON.stringify(PATCH_NOTES[15])).not.toMatch(forbidden);
+    expect(JSON.stringify(PATCH_NOTES[NOTES_SINCE_V1260 + 15])).not.toMatch(forbidden);
     expect(patchNotesSrc.slice(0, patchNotesSrc.indexOf("'v12.44.0'"))).not.toMatch(forbidden);
   });
 });

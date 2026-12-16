@@ -26,6 +26,7 @@ import {
 import type { CardTier, Player, SubPosition } from '../../types/player';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PixelStatusIcon } from './PixelStatusIcon';
+import { GeneratedPlayerChip } from './GeneratedPlayerChip';
 
 interface PlayerCardProps {
   player: Player;
@@ -255,6 +256,7 @@ export function PlayerCard({
                 <span className="truncate">
                   {isLegend ? classicSubtitle : player.club}
                 </span>
+                <GeneratedPlayerChip player={player} />
                 {player.secondaryPositions.length > 0 && (
                   <span className="text-[10px] text-slate-500">
                     · 부 {player.secondaryPositions.slice(0, 2).join('/')}

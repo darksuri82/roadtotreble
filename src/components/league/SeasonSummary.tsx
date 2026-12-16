@@ -291,6 +291,7 @@ export function SeasonSummary() {
     resetGame,
   } = useGame();
   const [mainTab, setMainTab] = useState<SummaryMainTab>('overview');
+  const [confirmNewCareer, setConfirmNewCareer] = useState(false);
   const [oddsDefaultUclCategory, setOddsDefaultUclCategory] = useState<'title' | 'mvp'>('title');
   const summaryRef = useRef<HTMLDivElement | null>(null);
   const summaryTabs = useMemo<readonly SummaryMainTab[]>(
@@ -1128,11 +1129,21 @@ export function SeasonSummary() {
               {!isStoryMode && (
                 <button
                   type="button"
-                  onClick={resetGame}
-                  className="btn-ghost px-4 py-2.5 text-xs"
+                  onClick={() => {
+                    if (!confirmNewCareer) {
+                      setConfirmNewCareer(true);
+                      return;
+                    }
+                    setConfirmNewCareer(false);
+                    resetGame();
+                  }}
+                  onBlur={() => setConfirmNewCareer(false)}
+                  className={`btn-ghost px-4 py-2.5 text-xs ${
+                    confirmNewCareer ? 'border-rose-400/60 text-rose-200 hover:bg-rose-500/12' : ''
+                  }`}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  새 커리어 시작
+                  {confirmNewCareer ? '한 번 더 누르면 지금 커리어 삭제' : '새 커리어 시작'}
                 </button>
               )}
             </div>

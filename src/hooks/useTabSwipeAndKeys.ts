@@ -275,15 +275,84 @@ export function useTabSwipeAndKeys<T extends string>({
 /**
  * Lightweight top-most-aware Escape key closer for modals without tab navigation.
  */
+// ---------------------------------------------------------------------------
+// v12.61: hardware / browser back closes the top modal instead of leaving the app.
+// Each open modal owns one history entry; closing it from the UI removes that entry again.
+// ---------------------------------------------------------------------------
+interface BackCloseEntry {
+  id: number;
+  handle: () => void;
+  active: boolean;
+}
+const backCloseStack: BackCloseEntry[] = [];
+let backCloseSeq = 0;
+let backCloseIgnorePops = 0;
+let backCloseListening = false;
+
+function pushBackCloseHistory(id: number): void {
+  try {
+    window.history.pushState({ ...window.history.state, rttModal: id }, '');
+  } catch {
+    /* history unavailable (sandboxed iframe) */
+  }
+}
+
+function onBackClosePopState(): void {
+  if (backCloseIgnorePops > 0) {
+    backCloseIgnorePops -= 1;
+    return;
+  }
+  const top = backCloseStack.pop();
+  if (!top) return;
+  top.handle();
+  // A handler may keep the modal open (e.g. it opened a confirm step) — give it its entry back.
+  window.setTimeout(() => {
+    if (top.active && !backCloseStack.includes(top)) {
+      backCloseStack.push(top);
+      pushBackCloseHistory(top.id);
+    }
+  }, 0);
+}
+
+function registerBackClose(handle: () => void): () => void {
+  if (typeof window === 'undefined' || !window.history) return () => {};
+  if (!backCloseListening) {
+    window.addEventListener('popstate', onBackClosePopState);
+    backCloseListening = true;
+  }
+  backCloseSeq += 1;
+  const entry: BackCloseEntry = { id: backCloseSeq, handle, active: true };
+  backCloseStack.push(entry);
+  pushBackCloseHistory(entry.id);
+  return () => {
+    entry.active = false;
+    const idx = backCloseStack.indexOf(entry);
+    if (idx < 0) return; // already consumed by a back press
+    backCloseStack.splice(idx, 1);
+    const state = window.history.state as { rttModal?: number } | null;
+    if (state?.rttModal === entry.id) {
+      backCloseIgnorePops += 1;
+      window.history.back();
+    }
+  };
+}
+
 export function useModalEscape(
   onClose: () => void,
   enabled = true,
   containerRef?: RefObject<HTMLElement | null>,
+  options: { historyBack?: boolean } = {},
 ): void {
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+
+  const historyBack = options.historyBack ?? true;
+  useEffect(() => {
+    if (!enabled || !historyBack) return;
+    return registerBackClose(() => onCloseRef.current());
+  }, [enabled, historyBack]);
 
   useEffect(() => {
     if (!enabled) return;

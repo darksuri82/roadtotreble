@@ -2,8 +2,58 @@ import { FORMATIONS } from '../data/formations';
 import type { FormationId, ManagerTraitId } from '../types/game';
 import type { TacticId } from '../types/league';
 import type { Player } from '../types/player';
+import type { PlayerIndividualRoleAssignment } from '../types/tactics';
 import { calculateChemistry } from './chemistryEngine';
+import { evaluatePlayerRoleSuitability } from './playerRoleTacticsEngine';
 import { evaluatePositionFit } from './positionEngine';
+
+/**
+ * v12.61: optional lineup constraints shared by the user-facing optimizers.
+ * - `unavailableIds`: injured / suspended players. They are never placed in the XI and stay on the bench.
+ * - `individualRoles`: the user's individual role assignments. Role holders earn a continuous
+ *   bonus for slots where their role suits them, so a one-click optimize no longer drops an S role to C.
+ */
+export interface LineupConstraintOptions {
+  unavailableIds?: ReadonlySet<string> | null;
+  individualRoles?: readonly PlayerIndividualRoleAssignment[] | null;
+}
+
+/** An injured / suspended starter only stays in the XI when no fit player is left to take the slot. */
+const UNAVAILABLE_STARTER_PENALTY = 400;
+
+/** Role suitability (0..100) weight in OVR units: a perfect role fit is worth +3 OVR, never a penalty. */
+const ROLE_SUITABILITY_OVR_WEIGHT = 0.03;
+
+function buildRoleLookup(
+  roles: readonly PlayerIndividualRoleAssignment[] | null | undefined,
+): Map<string, PlayerIndividualRoleAssignment['roleId']> | null {
+  if (!roles || roles.length === 0) return null;
+  const map = new Map<string, PlayerIndividualRoleAssignment['roleId']>();
+  for (const r of roles) {
+    if (r?.playerId && r.roleId) map.set(r.playerId, r.roleId);
+  }
+  return map.size > 0 ? map : null;
+}
+
+function roleSuitabilityOvrBonus(
+  player: Player,
+  slotIndex: number,
+  formation: FormationId,
+  roleLookup: Map<string, PlayerIndividualRoleAssignment['roleId']> | null,
+  managerTraitId: ManagerTraitId | null,
+): number {
+  if (!roleLookup) return 0;
+  const roleId = roleLookup.get(player.id);
+  if (!roleId) return 0;
+  const slot = FORMATIONS[formation].slots[slotIndex];
+  if (!slot) return 0;
+  try {
+    const suit = evaluatePlayerRoleSuitability(player, slot.subPosition, roleId, managerTraitId);
+    return Math.max(0, suit.score) * ROLE_SUITABILITY_OVR_WEIGHT;
+  } catch {
+    return 0;
+  }
+}
 
 /**
  * Hungarian Algorithm (Kuhn-Munkres) for maximum-weight bipartite assignment.
@@ -106,10 +156,12 @@ export function remapStartersForFormation(
   prevFormation: FormationId,
   nextFormation: FormationId,
   managerTraitId: ManagerTraitId | null = null,
+  options: LineupConstraintOptions = {},
 ): (Player | null)[] {
   if (prevFormation === nextFormation) {
     return [...starters];
   }
+  const roleLookup = buildRoleLookup(options.individualRoles);
 
   const prevSlots = FORMATIONS[prevFormation].slots;
   const nextSlots = FORMATIONS[nextFormation].slots;
@@ -144,7 +196,17 @@ export function remapStartersForFormation(
       const sameSubBonus = prevSlot.subPosition === nextSlot.subPosition ? 65 : 0;
       const dist = Math.hypot(prevSlot.x - nextSlot.x, prevSlot.y - nextSlot.y);
       const proximityBonus = Math.max(0, 55 - dist * 0.75);
-      return fit.effectiveOvr * 10 + fitTierBonus + sameSubBonus + proximityBonus;
+      const roleBonus =
+        roleLookup !== null
+          ? roleSuitabilityOvrBonus(
+              player,
+              nextSlots.indexOf(nextSlot),
+              nextFormation,
+              roleLookup,
+              managerTraitId,
+            ) * 10
+          : 0;
+      return fit.effectiveOvr * 10 + fitTierBonus + sameSubBonus + proximityBonus + roleBonus;
     });
   });
 
@@ -167,10 +229,14 @@ function evaluateFullLineupObjective(
   tactic: TacticId,
   managerTraitId: ManagerTraitId | null,
   userClubName: string | null = null,
+  roleLookup: Map<string, PlayerIndividualRoleAssignment['roleId']> | null = null,
+  unavailableIds: ReadonlySet<string> | null = null,
 ): number {
   const slots = FORMATIONS[formation].slots;
   let effectiveOvrSum = 0;
   let fitShapeBonus = 0;
+  let roleBonus = 0;
+  let unavailablePenalty = 0;
 
   for (let i = 0; i < slots.length; i += 1) {
     const player = starters[i];
@@ -185,11 +251,13 @@ function evaluateFullLineupObjective(
     if (fit.fit === 'main') fitShapeBonus += 1.2;
     else if (fit.fit === 'secondary') fitShapeBonus += 0.3;
     else if (fit.fit === 'severe') fitShapeBonus -= 18;
+    if (roleLookup) roleBonus += roleSuitabilityOvrBonus(player, i, formation, roleLookup, managerTraitId);
+    if (unavailableIds?.has(player.id)) unavailablePenalty += UNAVAILABLE_STARTER_PENALTY;
   }
 
   const chem = calculateChemistry(formation, starters, tactic, managerTraitId, undefined, { userClubName });
   // Chemistry OVR bonus applies across the whole XI (11 players) plus gentle tie-breaker on total chemistry
-  return effectiveOvrSum + chem.chemistryOvrBonus * 11 + chem.total * 0.08 + fitShapeBonus;
+  return effectiveOvrSum + chem.chemistryOvrBonus * 11 + chem.total * 0.08 + fitShapeBonus + roleBonus - unavailablePenalty;
 }
 
 const BENCH_LINE_ORDER: Record<Player['position'], number> = {
@@ -225,8 +293,13 @@ export function optimizeBestLineup(
   managerTraitId: ManagerTraitId | null = null,
   /** v12.41: the user's club name (no fake same-club lines in the chemistry tie-breaker). */
   userClubName: string | null = null,
+  /** v12.61: keep injured / suspended players out of the XI and keep individual roles at a good grade. */
+  options: LineupConstraintOptions = {},
 ): { starters: (Player | null)[]; bench: (Player | null)[] } {
   const targetBenchSize = Math.max(5, currentBench.length);
+  const roleLookup = buildRoleLookup(options.individualRoles);
+  const unavailableIds =
+    options.unavailableIds && options.unavailableIds.size > 0 ? options.unavailableIds : null;
   const pool: Player[] = [];
   const seen = new Set<string>();
 
@@ -263,7 +336,11 @@ export function optimizeBestLineup(
             : fit.fit === 'out_of_pos'
               ? -12
               : -220;
-      return fit.effectiveOvr * 10 + fitBonus;
+      const roleBonus = roleLookup
+        ? roleSuitabilityOvrBonus(player, slots.indexOf(slot), formation, roleLookup, managerTraitId) * 10
+        : 0;
+      const unavailable = unavailableIds?.has(player.id) ? UNAVAILABLE_STARTER_PENALTY * 10 : 0;
+      return fit.effectiveOvr * 10 + fitBonus + roleBonus - unavailable;
     }),
   );
 
@@ -291,6 +368,8 @@ export function optimizeBestLineup(
     tactic,
     managerTraitId,
     userClubName,
+    roleLookup,
+    unavailableIds,
   );
 
   for (let pass = 0; pass < 6; pass += 1) {
@@ -307,6 +386,8 @@ export function optimizeBestLineup(
           tactic,
           managerTraitId,
           userClubName,
+          roleLookup,
+          unavailableIds,
         );
         if (candidateScore > bestScore + 0.001) {
           bestScore = candidateScore;
@@ -329,6 +410,8 @@ export function optimizeBestLineup(
           tactic,
           managerTraitId,
           userClubName,
+          roleLookup,
+          unavailableIds,
         );
         if (candidateScore > bestScore + 0.001) {
           bestScore = candidateScore;
@@ -367,7 +450,10 @@ export function optimizeCurrentStartersForFormation(
   managerTraitId: ManagerTraitId | null = null,
   /** v12.41: the user's club name (no fake same-club lines in the chemistry tie-breaker). */
   userClubName: string | null = null,
+  /** v12.61: individual roles stay at a good grade (players on the pitch are never swapped out here). */
+  options: Pick<LineupConstraintOptions, 'individualRoles'> = {},
 ): (Player | null)[] {
+  const roleLookup = buildRoleLookup(options.individualRoles);
   const activePlayers = currentStarters.filter((p): p is Player => p !== null);
   if (activePlayers.length === 0) {
     return Array.from({ length: 11 }, () => null);
@@ -392,7 +478,10 @@ export function optimizeCurrentStartersForFormation(
             : fit.fit === 'out_of_pos'
               ? -12
               : -260;
-      return fit.effectiveOvr * 10 + fitBonus;
+      const roleBonus = roleLookup
+        ? roleSuitabilityOvrBonus(player, slots.indexOf(slot), formation, roleLookup, managerTraitId) * 10
+        : 0;
+      return fit.effectiveOvr * 10 + fitBonus + roleBonus;
     }),
   );
 
@@ -412,6 +501,7 @@ export function optimizeCurrentStartersForFormation(
     tactic,
     managerTraitId,
     userClubName,
+    roleLookup,
   );
 
   for (let pass = 0; pass < 5; pass += 1) {
@@ -426,6 +516,7 @@ export function optimizeCurrentStartersForFormation(
           tactic,
           managerTraitId,
           userClubName,
+          roleLookup,
         );
         if (candidateScore > bestScore + 0.001) {
           bestScore = candidateScore;

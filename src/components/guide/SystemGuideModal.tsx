@@ -186,6 +186,7 @@ const TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
     { id: 'guide-legacy-story', label: '스토리 모드 (7종)' },
     { id: 'guide-legacy-hof', label: '명전·주간 왕조·셀프 매치' },
     { id: 'guide-legacy-reset', label: '랭킹 격리·주간 초기화' },
+    { id: 'guide-legacy-saves', label: '세이브·이어하기·확인 단계' },
     { id: 'guide-legacy-multi', label: '멀티 리그·1대1' },
   ],
 };
@@ -1621,6 +1622,38 @@ export function SystemGuideContent({
               </div>
               <div>
                 • <strong className="text-rose-300">공정성 기준:</strong> 드래프트 설정(시즌 1)에서 <strong className="text-slate-200">5대 리그 풀을 모두 체크</strong>한 정상 커리어만 글로벌 단일·왕조 랭킹에 제출할 수 있습니다(스토리 모드·부분 풀은 개인 아카이브 보관 전용).
+              </div>
+            </div>
+          </div>
+
+          {/* 6-4b. Saves, resume & confirm steps (v12.61) */}
+          <div
+            id="guide-legacy-saves"
+            className="scroll-mt-2 border-t border-line pt-3.5 space-y-1.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="hud-title hud-title--sky text-[13px]">
+                세이브 · 이어하기 · 확인 단계 (v12.61)
+              </div>
+              <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-200">
+                자동 저장 · 백업 보관
+              </span>
+            </div>
+            <div className="text-[10.5px] text-slate-400 space-y-1">
+              <div>
+                • <strong className="text-emerald-300">이어하기:</strong> 커리어는 자동 저장되고, 타이틀 화면에서 구단 · 시즌 · 라운드를 보고 [이어하기]로 돌아갑니다. 상단 [타이틀] 버튼은 커리어를 지우지 않습니다. 새로 시작하려면 [새 시즌 시작]의 덮어쓰기 확인이나 시즌 결산의 [새 커리어 시작](두 번 누르기)을 씁니다.
+              </div>
+              <div>
+                • <strong className="text-amber-200">세이브 보호:</strong> 읽을 수 없는 세이브는 지우지 않고 따로 보관해 타이틀 화면에서 파일로 내보낼 수 있습니다. 화면이 멈추면 다시 시도 · 타이틀로 · 세이브 내보내기를 고르고, 저장 공간이 부족하면 화면 아래 알림에서 바로 내보낼 수 있습니다.
+              </div>
+              <div>
+                • <strong className="text-sky-200">새 선수 배치:</strong> 영입 · 임대 · 유스 콜업 · 트레이드 선수는 같은 포지션 → 비슷한 포지션 → 같은 라인 순서로 빈자리에 들어가고, 맞는 자리가 없으면 벤치로 갑니다. 골키퍼 자리는 항상 골키퍼가 채웁니다.
+              </div>
+              <div>
+                • <strong className="text-sky-200">자동 라인업 · 자동 드래프트:</strong> 자동 라인업은 뛸 수 없는 부상자를 빼고 개별 역할 적합도를 조금 더 봅니다. 자동 드래프트는 남은 슬롯마다 최소 금액을 남겨 예산 €{DRAFT_BUDGET_CAP_M}M을 넘기지 않습니다. 명단을 채우려고 만든 선수에는 [가상] 표시가 붙고 OVR은 79를 넘지 않습니다.
+              </div>
+              <div>
+                • <strong className="text-rose-300">확인 단계:</strong> 영입 · 임대는 이적료 · 잔액 · 스쿼드 인원을 보여 주는 확인 시트에서 확정하고, 코치 영입 · 스토리 삭제 · 재도전 · 새 커리어 시작은 두 번 눌러야 실행됩니다. 이적시장 팝업의 X와 휴대폰 뒤로가기는 시장을 [이적] 탭으로 접기만 합니다.
               </div>
             </div>
           </div>

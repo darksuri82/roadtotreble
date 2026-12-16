@@ -64,6 +64,7 @@ import { buildTeamAgentProfiles } from '../engine/pitchTacticalParams';
 import { makePlayerAppearance } from '../types/appearance';
 import type { TacticId } from '../types/league';
 import type { Player } from '../types/player';
+import { NOTES_SINCE_V1260, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED, isInReleaseWindow } from './releaseWindow';
 
 // ============================================================================
 // helpers
@@ -687,23 +688,24 @@ describe('v12.59.0 the cut-in curler and the movement in the box', () => {
 
 describe('v12.59.0 release', () => {
   it('18. ships as v12.59.0 on top of the 5-tab window, the guides and the tutorial in step, no meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
-    expect(PATCH_NOTES[1].version).toBe('v12.59.0');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[2].version).toBe('v12.58.0');
-    expect(PATCH_NOTES[2].tag).toBe('FEATURE');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 1].version).toBe('v12.59.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 2].version).toBe('v12.58.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 2].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.56.0 ~ v12.60.0');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12600')");
-    expect(whatsNewSrc).toContain('version="v12.59.0"');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe(RELEASE_RANGE);
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
+    // its tab stays while it is in the 5-update window and rolls off after (the note itself stays)
+    expect(whatsNewSrc.includes('version="v12.59.0"')).toBe(isInReleaseWindow('v12.59.0'));
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12600'", "'v12590'", "'v12580'", "'v12570'", "'v12560'"]);
+    expect(tabIds).toEqual(RELEASE_TAB_IDS_QUOTED);
     // the v12.54.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.54.0"');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.54.0')).toBe(true);
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const note = [PATCH_NOTES[1].codename, PATCH_NOTES[1].summary, ...PATCH_NOTES[1].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const note = [PATCH_NOTES[NOTES_SINCE_V1260 + 1].codename, PATCH_NOTES[NOTES_SINCE_V1260 + 1].summary, ...PATCH_NOTES[NOTES_SINCE_V1260 + 1].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const label of ['볼 마스터리', '압박 탈출', '충격파', '공동']) expect(note).toContain(label);

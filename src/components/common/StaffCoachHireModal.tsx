@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react';
+import { useState } from 'react';
 import {
   getStaffCoachById,
   STAFF_COACH_CATEGORY_LABELS,
@@ -30,6 +31,8 @@ export function StaffCoachHireModal({
   onSkip,
 }: StaffCoachHireModalProps) {
   useBodyScrollLock(true);
+  // v12.61: hiring and skipping each take a second tap (a season-long choice is never one stray tap)
+  const [armedChoice, setArmedChoice] = useState<StaffCoachId | 'skip' | null>(null);
 
   const coaches = offeredCoachIds
     .map((id) => getStaffCoachById(id))
@@ -133,13 +136,19 @@ export function StaffCoachHireModal({
 
                   <button
                     type="button"
-                    onClick={() => onHire(coach.id)}
-                    className={`mt-2 w-full px-3 py-2 text-xs ${
-                      isTacticMatched ? 'btn-primary' : 'btn-ghost'
+                    onClick={() => {
+                      if (armedChoice !== coach.id) {
+                        setArmedChoice(coach.id);
+                        return;
+                      }
+                      onHire(coach.id);
+                    }}
+                    className={`mt-2 w-full min-h-10 px-3 py-2 text-xs ${
+                      armedChoice === coach.id || isTacticMatched ? 'btn-primary' : 'btn-ghost'
                     }`}
                   >
                     <Check className="w-3.5 h-3.5" />
-                    수석 코치 영입
+                    {armedChoice === coach.id ? '한 번 더 눌러 영입 확정' : '수석 코치 영입'}
                   </button>
                 </div>
               );
@@ -157,10 +166,18 @@ export function StaffCoachHireModal({
           </span>
           <button
             type="button"
-            onClick={onSkip}
-            className="btn-ghost shrink-0 px-3 py-2 text-xs"
+            onClick={() => {
+              if (armedChoice !== 'skip') {
+                setArmedChoice('skip');
+                return;
+              }
+              onSkip();
+            }}
+            className={`btn-ghost shrink-0 min-h-10 px-3 py-2 text-xs ${
+              armedChoice === 'skip' ? 'border-rose-400/50 text-rose-200' : ''
+            }`}
           >
-            이번 시즌 건너뛰기
+            {armedChoice === 'skip' ? '한 번 더 누르면 이번 시즌 코치 없음' : '이번 시즌 건너뛰기'}
           </button>
         </div>
       </div>

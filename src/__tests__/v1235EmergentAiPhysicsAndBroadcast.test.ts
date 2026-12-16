@@ -84,6 +84,7 @@ import {
   THROUGH_BALL_MIN_RUN_SPEED,
 } from '../engine/pitchTacticalAiEngine';
 import type { MatchEvent } from '../types/league';
+import { NOTES_SINCE_V1260, RELEASE_LATEST, RELEASE_WINDOW } from './releaseWindow';
 
 // ----------------------------------------------------------------------------
 // Helpers
@@ -1204,18 +1205,18 @@ describe('v12.35.0 broadcast rhythm', () => {
   });
 
   it('20. the release is v12.50.0 and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
-    expect(PATCH_NOTES[7].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.50.0');
-    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[11].version).toBe('v12.49.0');
-    expect(PATCH_NOTES[11].tag).toBe('FEATURE');
-    const text = JSON.stringify(PATCH_NOTES[11]);
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].version).toBe('v12.50.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].tag).toBe('FEATURE');
+    const text = JSON.stringify(PATCH_NOTES[NOTES_SINCE_V1260 + 11]);
     for (const meta of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(meta);
-    for (const v of ['v12.60.0', 'v12.59.0', 'v12.58.0', 'v12.57.0', 'v12.56.0']) {
+    for (const v of RELEASE_WINDOW) {
       expect(whatsNewSrc).toContain(v);
     }
     // v12.60.0: the v12.55.0 tab rolled off (it lives on in the full patch notes)

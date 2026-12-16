@@ -53,6 +53,7 @@ import type { PitchRestartState, PitchSimState, PlayerAgentState } from '../engi
 import type { FormationId } from '../types/game';
 import type { TacticId } from '../types/league';
 import type { Player } from '../types/player';
+import { NOTES_SINCE_V1260, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST } from './releaseWindow';
 
 // ============================================================================
 // Helpers
@@ -1127,25 +1128,25 @@ describe('v12.46 build-up +1, the six press escapes, two pressing systems and th
   }, 120_000);
 
   it('16. v12.46.0 stays in the notes under v12.57.0 (its tab rolled off the 5-tab update window), without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
-    expect(PATCH_NOTES[7].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.50.0');
-    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[11].version).toBe('v12.49.0');
-    expect(PATCH_NOTES[11].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[14].version).toBe('v12.46.0');
-    expect(PATCH_NOTES[15].version).toBe('v12.45.0');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].version).toBe('v12.50.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 14].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 15].version).toBe('v12.45.0');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     // v12.51.0: the v12.46.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.46.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12600')");
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((s) => s.trim()) ?? [];
     expect(tabIds.length).toBe(5);
     expect(tabIds).not.toContain("'v12460'");
-    const text = [PATCH_NOTES[14].summary, ...PATCH_NOTES[14].sections.flatMap((s) => s.items)].join('\n');
+    const text = [PATCH_NOTES[NOTES_SINCE_V1260 + 14].summary, ...PATCH_NOTES[NOTES_SINCE_V1260 + 14].sections.flatMap((s) => s.items)].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
   });

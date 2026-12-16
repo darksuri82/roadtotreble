@@ -89,6 +89,7 @@ import { SD_SPRITE_CELL, SD_SPRITE_CENTER_X, SD_SPRITE_FOOT_Y, SD_SPRITE_OUTLINE
 import { SD_ART_OUTLINE } from '../engine/sdArtDna';
 import { makePlayerAppearance } from '../types/appearance';
 import type { Player, PlayerAttributes } from '../types/player';
+import { NOTES_SINCE_V1260, RELEASE_LATEST, RELEASE_RANGE } from './releaseWindow';
 
 // ----------------------------------------------------------------------------
 // helpers
@@ -201,39 +202,39 @@ function duelAgent(level: number, staminaPct = 100): PlayerAgentState {
 
 describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, impact FX, authentic set pieces, stat-driven execution', () => {
   it('1. release: v12.33.0 stays in the notes (v12.57.0 is current), What\'s New keeps the latest 5 updates (v12.53.0 ~ v12.57.0) without meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
-    expect(PATCH_NOTES[7].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.50.0');
-    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[11].version).toBe('v12.49.0');
-    expect(PATCH_NOTES[11].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[12].version).toBe('v12.48.0');
-    expect(PATCH_NOTES[12].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[13].version).toBe('v12.47.0');
-    expect(PATCH_NOTES[13].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[14].version).toBe('v12.46.0');
-    expect(PATCH_NOTES[14].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[15].version).toBe('v12.45.0');
-    expect(PATCH_NOTES[15].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[16].version).toBe('v12.44.0');
-    expect(PATCH_NOTES[16].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[17].version).toBe('v12.43.0');
-    expect(PATCH_NOTES[17].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[18].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[18].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[19].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[19].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[20].version).toBe('v12.41.0');
-    expect(PATCH_NOTES[20].tag).toBe('MAJOR');
-    expect(PATCH_NOTES[21].version).toBe('v12.40.0');
-    expect(PATCH_NOTES[21].tag).toBe('MAJOR');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].version).toBe('v12.50.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 12].version).toBe('v12.48.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 12].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 13].version).toBe('v12.47.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 13].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 14].version).toBe('v12.46.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 14].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 15].version).toBe('v12.45.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 15].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 16].version).toBe('v12.44.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 16].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 17].version).toBe('v12.43.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 17].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 18].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 18].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 19].version).toBe('v12.42.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 19].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 20].version).toBe('v12.41.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 20].tag).toBe('MAJOR');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 21].version).toBe('v12.40.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 21].tag).toBe('MAJOR');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.33.0')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.56.0 ~ v12.60.0');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe(RELEASE_RANGE);
     // v12.55.0: the v12.50.0 tab rolled off the popup (it lives on in the full patch notes)
     // v12.56.0: the v12.51.0 tab rolled off the popup (it lives on in the full patch notes)
     // v12.57.0: the v12.52.0 tab rolled off the popup (it lives on in the full patch notes)
@@ -297,7 +298,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     expect(whatsNewSrc).not.toContain('version="v12.33.0"');
     expect(whatsNewSrc).not.toContain('v12330');
     expect(whatsNewSrc).not.toContain('v12281');
-    const latest = JSON.stringify(PATCH_NOTES[11]);
+    const latest = JSON.stringify(PATCH_NOTES[NOTES_SINCE_V1260 + 11]);
     expect(/\bAI\b|봇|컴퓨터/.test(latest)).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
   });

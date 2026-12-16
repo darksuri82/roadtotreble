@@ -140,6 +140,7 @@ import {
   UclMulticastPopupBoard,
   type SoloUclCastProgress,
 } from './UclMulticastPopupBoard';
+import { areLiveTieOverlaysEqual } from '../../utils/liveTieOverlayEquality';
 
 type UclTab = 'match' | 'standings' | 'bracket' | 'stats' | 'squad' | 'clubhouse';
 type SoloUclAutoMode = 'lp' | 'ko_user' | 'ko_spectate';
@@ -831,7 +832,8 @@ export function UclDashboard() {
 
   const handleCastLiveOverlays = useCallback(
     (overlays: Record<string, LiveTieOverlay>) => {
-      setLiveOverlays(overlays);
+      // v12.61: identical overlays keep the same object, so the board's publish never re-renders us
+      setLiveOverlays((prev) => (areLiveTieOverlaysEqual(prev, overlays) ? prev : overlays));
     },
     [],
   );

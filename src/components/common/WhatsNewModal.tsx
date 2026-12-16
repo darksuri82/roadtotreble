@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.56.0 ~ v12.60.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.57.0 ~ v12.61.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12600' | 'v12590' | 'v12580' | 'v12570' | 'v12560';
+type WhatsNewTabId = 'v12610' | 'v12600' | 'v12590' | 'v12580' | 'v12570';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12610', label: '세이브 보호·이어하기·포지션 맞춰 들어가는 새 선수·부상자 빼는 자동 라인업·예산 지키는 자동 드래프트·확인 한 번 더', badge: '12.61.0' },
   { id: 'v12600', label: '팀 스타일 5축·스타일 지도·경기 중 한 번에 주는 지시·체력과 공간이 정하는 대가·상대 팀 컬러', badge: '12.60.0' },
   { id: 'v12590', label: '상시 볼 마스터리·압박 탈출·임팩트 충격파·킬패스 궤적·감아 차기 리본·이중 움직임·공동 수상·끊기지 않는 배당 그래프', badge: '12.59.0' },
   { id: 'v12580', label: '닿아야 부는 반칙·몸을 던지는 선수·다이빙 캐치·도움닫기 골킥·대형 갖춘 세트피스·그린 선 그대로의 오프사이드·조금 더 긴 경기', badge: '12.58.0' },
   { id: 'v12570', label: '곡선으로 고르는 선수·제대로 센 패스 성공률·경기 사운드·통통 튀는 도트·오버헤드킥과 무릎 슬라이딩·구장마다 다른 잔디·입체 골대', badge: '12.57.0' },
-  { id: 'v12560', label: '실제 반칙에서만 나오는 카드·쓰러졌다 일어나는 선수·실제로 나간 공만 코너킥·과감한 슈팅과 연속 돌파·통통 튀는 옆걸음·실제 추가 시간', badge: '12.56.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12600');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12610');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,67 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12610' && (
+            <UpdateSheet
+              version="v12.61.0"
+              isLatest
+              headline="오래 키운 팀을 잃지 않게"
+              sections={[
+                {
+                  title: '세이브 · 이어하기',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">읽을 수 없는 세이브는 백업</strong>합니다. 지우지 않고 보관해 두었다가 타이틀에서 내보낼 수 있습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">이어하기</strong>: 타이틀 화면에서 진행 중인 커리어로 바로 돌아갑니다. 상단 [타이틀] 버튼은 커리어를 지우지 않습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">오류 화면</strong>에서 다시 시도 · 타이틀로 · 세이브 내보내기를 고를 수 있고, 저장 공간이 부족하면 알려 줍니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '라인업 · 드래프트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">새 선수는 맞는 자리로</strong>: 영입 · 유스 콜업 · 트레이드 선수가 포지션에 맞는 빈자리로 들어가고, 골키퍼 자리는 골키퍼가 지킵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">자동 라인업</strong>이 부상자를 빼고 개별 역할 적합도를 함께 봅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">자동 드래프트</strong>는 예산 €800M을 넘기지 않습니다. 명단 보강용 선수에는 [가상] 표시가 붙습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '확인 한 번 더',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">영입 확인 시트</strong>: 이적료 · 잔액 · 스쿼드 인원을 보고 확정합니다. 이적시장 X는 [이적] 탭으로 접기만 합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">두 번 눌러 확정</strong>: 코치 영입 · 스토리 삭제 · 재도전 · 새 커리어 시작.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">UCL 동시 중계</strong> 멈춤을 고쳤고, 휴대폰 뒤로가기가 열린 창을 먼저 닫습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12600' && (
             <UpdateSheet
               version="v12.60.0"
-              isLatest
               headline="팀 스타일 5축 · 스타일 지도 · 경기 중 한 번에 주는 지시 · 체력과 공간이 정하는 대가 · 상대 팀 컬러"
               sections={[
                 {
@@ -445,67 +502,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-rose-300">입체 골대</strong>: 서 있는 금속 기둥과 크로스바, 옆 · 지붕 · 뒷그물이 생겼고 골이 들어가면 뒷그물이 부풉니다. 카메라는 날아가는 패스의 도착 지점을 미리 비춥니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12560' && (
-            <UpdateSheet
-              version="v12.56.0"
-              headline="실제 반칙에서만 나오는 카드 · 쓰러졌다 일어나는 선수 · 실제로 나간 공만 코너킥 · 과감한 슈팅과 연속 돌파 · 통통 튀는 옆걸음 · 실제 추가 시간"
-              sections={[
-                {
-                  title: '실제 반칙에서만 나오는 카드',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">보이는 반칙에만</strong>: 경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나오고, 경기 기록 · 타임라인 · 평점과 정확히 맞습니다. 경기와 상관없는 경고 알림은 뜨지 않습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">주심의 판단</strong>: 득점 기회를 막은 반칙은 퇴장, 무모한 태클 · 역습을 끊는 반칙 · 반복된 반칙은 경고입니다. 카드는 공이 멈췄을 때 꺼냅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '쓰러졌다 일어나는 선수',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">멈추지 않는 22명</strong>: 반칙을 당한 선수는 쓰러졌다가 일어나고, 그동안 다른 선수들은 그 자리에 굳지 않고 걸음을 늦추며 동료에게 다가가거나 프리킥 자리로 움직입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">실제로 나간 공만 코너킥</strong>: 골라인을 넘지 않은 공으로 주던 코너킥이 없어졌고, 라인 앞에서 멈추는 공은 끝까지 쫓아갑니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '과감한 슈팅과 연속 돌파',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">열리면 바로</strong>: 박스 안이나 박스 앞에서 골문이 보이고 각이 있으면 망설이지 않고 때립니다. 각도가 없는 곳에서는 무리하지 않습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-yellow-300">두세 명을 연달아</strong>: 드리블이 뛰어난 선수는 한 명을 제친 뒤 다음 수비수에게 바로 다시 도전합니다. 두 명이 붙거나 지치면 그만큼 어렵습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '통통 튀는 옆걸음과 추가 시간',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">옆으로 지나가는 공</strong>: 통통 튀는 옆걸음 · 짧은 홉 · 옆으로 뻗는 발로 반응하는 새 동작 5종이 생겼습니다. 민첩하고 판단이 빠른 선수일수록 더 자주 반응합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">실제 추가 시간</strong>: 골 · 카드 · 반칙 · VAR · 교체만큼 추가 시간이 붙고 스코어보드에 <code className="text-amber-200">+N</code>, 시계에 <code className="text-amber-200">45+2&apos;</code>가 표시됩니다. 위험한 공격 중에는 휘슬이 울리지 않습니다.
                       </p>
                     </>
                   ),

@@ -2498,6 +2498,7 @@ export function SeasonDashboard() {
       {activeBlockingModal === 'transfer_market' && (
         <TransferMarketModal
           key={`season-transfer-${season.currentRound}-${season.transferMarket.completedWindows.length}`}
+          onMinimize={() => setActiveTab('transfer')}
         />
       )}
 

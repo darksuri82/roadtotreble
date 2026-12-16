@@ -27,6 +27,7 @@ import { resolveLinePinWeight, resolveLineReadErrorX } from '../engine/pitchTact
 import type { FormationId } from '../types/game';
 import type { TacticId } from '../types/league';
 import type { Player } from '../types/player';
+import { NOTES_SINCE_V1260, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST } from './releaseWindow';
 
 // ----------------------------------------------------------------------------
 // helpers
@@ -372,22 +373,22 @@ describe('v12.42.1 Law 11: the offside target challenging for the ball', () => {
 
 describe('v12.42.1 release', () => {
   it('11. v12.42.1 stays in the patch notes after v12.53.0 (its popup tab rolled off), no meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
-    expect(PATCH_NOTES[7].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.50.0');
-    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[11].version).toBe('v12.49.0');
-    expect(PATCH_NOTES[11].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[18].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[18].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[19].version).toBe('v12.42.0');
-    expect(PATCH_NOTES[19].tag).toBe('MAJOR');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[18]))).toBe(false);
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].version).toBe('v12.50.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 18].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 18].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 19].version).toBe('v12.42.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 19].tag).toBe('MAJOR');
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[NOTES_SINCE_V1260 + 18]))).toBe(false);
     expect(/\bAI\b|봇|컴퓨터/.test(whatsNewSrc)).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12600')");
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
     // v12.47.0: the v12.42.1 tab rolled off the five-tab popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);

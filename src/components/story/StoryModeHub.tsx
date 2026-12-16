@@ -43,6 +43,7 @@ export function StoryModeHub() {
   } = useGame();
 
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [introState, setIntroState] = useState<{
     meta: StoryScenarioMeta;
@@ -170,12 +171,22 @@ export function StoryModeHub() {
                 </button>
                 <button
                   type="button"
-                  onClick={abandonStorySave}
-                  className="btn-ghost h-8 gap-1 border-rose-500/40 px-2.5 text-[11px] text-rose-300 hover:text-rose-200"
+                  onClick={() => {
+                    if (!confirmAbandon) {
+                      setConfirmAbandon(true);
+                      return;
+                    }
+                    setConfirmAbandon(false);
+                    abandonStorySave();
+                  }}
+                  onBlur={() => setConfirmAbandon(false)}
+                  className={`btn-ghost h-8 gap-1 border-rose-500/40 px-2.5 text-[11px] text-rose-300 hover:text-rose-200 ${
+                    confirmAbandon ? 'bg-rose-500/15' : ''
+                  }`}
                   title="진행 중인 스토리 세이브 삭제 (별 도감은 유지)"
                 >
                   <Trash2 className="h-3 w-3" />
-                  삭제
+                  {confirmAbandon ? '한 번 더 눌러 삭제' : '삭제'}
                 </button>
               </div>
             </div>

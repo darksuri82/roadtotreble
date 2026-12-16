@@ -1935,6 +1935,8 @@ export class PitchSpriteSheetCache {
   private releaseSurfaces(st: SpriteStripBakeState): void {
     releaseStripSurface(st.strip);
     if (st.segments) for (const seg of st.segments) releaseStripSurface(seg);
+    // v12.61: the 8-direction view canvases are released too (they were left for the GC before)
+    if (st.viewSegments) for (const seg of st.viewSegments) releaseStripSurface(seg);
   }
 
   public dispose(): void {

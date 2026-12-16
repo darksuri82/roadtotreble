@@ -26,7 +26,14 @@ import {
   GLOBAL_DAILY_TOP_LIMIT,
   GLOBAL_WEEKLY_TOP_LIMIT,
 } from '../../services/globalRankingService';
-import { useGame } from '../../store/GameContext';
+import { readCareerSaveSummary, useGame } from '../../store/GameContext';
+import type { CareerSaveSummary } from '../../store/GameContext';
+import {
+  clearSaveRecoveryNotice,
+  downloadSaveExport,
+  readSaveRecoveryNotice,
+} from '../../store/saveRecovery';
+import type { GamePhase } from '../../types/game';
 import { JerseySvg } from '../common/JerseySvg';
 import { PatchNotesModal } from '../common/PatchNotesModal';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -59,10 +66,36 @@ const ROAD_STAGES = [
 const AUX_CELL_CLS =
   'group flex items-center justify-between gap-2 bg-panel px-3 py-2.5 text-left hover:bg-hover cursor-pointer touch-manipulation';
 
+const CAREER_PHASE_LABEL: Partial<Record<GamePhase, string>> = {
+  setup: '구단 설정',
+  manager_roulette: '감독 선택',
+  draft: '드래프트',
+  league_select: '리그 선택',
+  ucl: 'UCL',
+  season_end: '시즌 결산',
+  offseason: '오프시즌',
+};
+
+function describeCareerSave(summary: CareerSaveSummary): string {
+  const parts: string[] = [];
+  if (summary.clubName) parts.push(summary.clubName);
+  parts.push(`시즌 ${summary.seasonNumber}/3`);
+  if (summary.phase === 'season' && summary.round !== null) {
+    parts.push(
+      summary.totalRounds ? `${summary.round}/${summary.totalRounds}R` : `${summary.round}R`,
+    );
+  } else {
+    const label = CAREER_PHASE_LABEL[summary.phase];
+    if (label) parts.push(label);
+  }
+  return parts.join(' · ');
+}
+
 export function TitleScreen() {
   const {
     state,
     startNewCareer,
+    resumeCareerSave,
     applyUserProfile,
     legacyState,
     legacyModalOpen,
@@ -74,6 +107,12 @@ export function TitleScreen() {
     recordTitleMinigameGoal,
   } = useGame();
   const [showGuide, setShowGuide] = useState(false);
+  const [careerSave, setCareerSave] = useState<CareerSaveSummary | null>(() =>
+    readCareerSaveSummary(),
+  );
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
+  const [recoveryNotice, setRecoveryNotice] = useState<boolean>(() => readSaveRecoveryNotice());
+  const [recoveryExported, setRecoveryExported] = useState(false);
   const [showPatchNotes, setShowPatchNotes] = useState(false);
   const [showProfileCustomizer, setShowProfileCustomizer] = useState(false);
   const [showWhatsNew, setShowWhatsNew] = useState<boolean>(
@@ -220,11 +259,28 @@ export function TitleScreen() {
   }, []);
 
   const handleStartSoloClick = () => {
+    // v12.61: a career in progress is never overwritten by one tap
+    if (careerSave && !confirmOverwrite) {
+      setConfirmOverwrite(true);
+      return;
+    }
+    setConfirmOverwrite(false);
     if (!isSoloTutorialDismissed()) {
       setTutorialMode('onboarding');
       return;
     }
     startNewCareer();
+  };
+
+  const handleResumeClick = () => {
+    if (!resumeCareerSave()) {
+      setCareerSave(null);
+    }
+  };
+
+  const dismissRecoveryNotice = () => {
+    clearSaveRecoveryNotice();
+    setRecoveryNotice(false);
   };
 
   return (
@@ -720,16 +776,94 @@ export function TitleScreen() {
 
             {/* One solid CTA, three ghost mode entries */}
             <div className="mx-auto mt-3 sm:mt-4 max-w-xl space-y-2">
-              <button
-                id="title-start-btn"
-                type="button"
-                onClick={handleStartSoloClick}
-                className="btn-primary group w-full gap-2 px-4 py-3 sm:px-6 sm:py-3.5 text-sm sm:text-base touch-manipulation"
-              >
-                <Play className="h-4 w-4 fill-current shrink-0" />
-                <span className="whitespace-nowrap">새 시즌 시작</span>
-                <ArrowRight className="h-4 w-4 shrink-0" />
-              </button>
+              {careerSave ? (
+                <>
+                  <button
+                    id="title-resume-btn"
+                    type="button"
+                    onClick={handleResumeClick}
+                    className="btn-primary group w-full gap-2 px-4 py-3 sm:px-6 sm:py-3.5 text-sm sm:text-base touch-manipulation"
+                  >
+                    <Play className="h-4 w-4 fill-current shrink-0" />
+                    <span className="whitespace-nowrap">이어하기</span>
+                    <span className="min-w-0 truncate text-[11px] sm:text-xs font-semibold opacity-80">
+                      {describeCareerSave(careerSave)}
+                    </span>
+                    <ArrowRight className="h-4 w-4 shrink-0" />
+                  </button>
+                  {!confirmOverwrite ? (
+                    <button
+                      id="title-start-btn"
+                      type="button"
+                      onClick={handleStartSoloClick}
+                      className="btn-ghost w-full gap-2 px-4 py-2.5 text-xs sm:text-sm touch-manipulation"
+                    >
+                      새 시즌 시작
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2 rounded-lg border border-rose-400/40 bg-rose-500/8 px-3 py-2">
+                      <span className="min-w-0 flex-1 text-left text-[11px] sm:text-xs font-semibold text-rose-100 break-keep">
+                        진행 중인 커리어를 덮어씁니다
+                      </span>
+                      <button
+                        id="title-start-btn"
+                        type="button"
+                        onClick={handleStartSoloClick}
+                        className="shrink-0 rounded-md border border-rose-400/55 px-2.5 py-1.5 text-[11px] font-bold text-rose-100 hover:bg-rose-500/15 touch-manipulation"
+                      >
+                        새로 시작
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmOverwrite(false)}
+                        className="shrink-0 rounded-md border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:bg-hover touch-manipulation"
+                      >
+                        취소
+                      </button>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <button
+                  id="title-start-btn"
+                  type="button"
+                  onClick={handleStartSoloClick}
+                  className="btn-primary group w-full gap-2 px-4 py-3 sm:px-6 sm:py-3.5 text-sm sm:text-base touch-manipulation"
+                >
+                  <Play className="h-4 w-4 fill-current shrink-0" />
+                  <span className="whitespace-nowrap">새 시즌 시작</span>
+                  <ArrowRight className="h-4 w-4 shrink-0" />
+                </button>
+              )}
+
+              {recoveryNotice && (
+                <div
+                  role="status"
+                  className="flex items-center gap-2 rounded-lg border border-amber-400/35 bg-raised px-3 py-2"
+                >
+                  <span className="min-w-0 flex-1 text-left text-[11px] font-semibold text-amber-100 break-keep">
+                    {recoveryExported
+                      ? '백업 파일을 내려받았습니다'
+                      : '읽지 못한 세이브를 백업해 두었습니다'}
+                  </span>
+                  {!recoveryExported && (
+                    <button
+                      type="button"
+                      onClick={() => setRecoveryExported(downloadSaveExport())}
+                      className="shrink-0 rounded-md border border-amber-400/40 px-2.5 py-1.5 text-[11px] font-bold text-amber-100 hover:bg-amber-500/15 touch-manipulation"
+                    >
+                      내보내기
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={dismissRecoveryNotice}
+                    className="shrink-0 rounded-md border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-300 hover:bg-hover touch-manipulation"
+                  >
+                    닫기
+                  </button>
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
                 <button

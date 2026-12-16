@@ -5,6 +5,31 @@
 
 ---
 
+## v12.61.0 — 세이브 보호 · 이어하기 · 포지션 맞춰 들어가는 새 선수 · 부상자 빼는 자동 라인업 · 예산 지키는 자동 드래프트 · 확인 한 번 더
+
+> 롤백: 로컬 태그 `stable-before-v12.61.0` (`7652a28`, `v12.60.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 능력치 · 밸런스 식 변경 없음(안전망 · 배치 · 검증만). 회귀는 `v1261SafetyNetSavesAndLineups.test.ts`.
+
+- **1. 세이브 보호 (`saveRecovery.ts` 신규 · `GameContext.tsx` · `AppErrorBoundary.tsx` 신규 · `SaveStatusToast.tsx` 신규 · `App.tsx`)**
+  - `loadSavedGameState`가 형식 불일치 · 파싱 오류일 때 `backupUnreadableSave(raw)`로 `football_draft_game_state_v5_backup`에 보관하고 `rtt_save_recovery_notice_v1` 안내 플래그를 남김(이전에는 그냥 새 게임으로 덮였음).
+  - `AppErrorBoundary`: 다시 시도 · 타이틀로(`requestBootToTitle` 세션 플래그 → 다음 부팅을 타이틀로) · 세이브 내보내기(`downloadSaveExport` JSON) · 백업 후 새로 시작(두 번 탭).
+  - 저장: `persistGameStateToStorage`를 매 렌더 동기 호출 대신 `flushPersist`(같은 state 생략 · `setTimeout(0)` 합치기)로, 세이브 슬롯이 바뀔 때 · `pagehide` · `beforeunload` · `visibilitychange(hidden)` · 언마운트에는 즉시. 실패하면 `saveFailed` → `SaveStatusToast`.
+- **2. 이어하기 · 타이틀로 (`GameContext.tsx` · `TitleScreen.tsx` · `HeaderNav.tsx` · `SeasonSummary.tsx` · `SoloVisualTutorialModal.tsx`)**
+  - `readCareerSaveSummary()`(phase · 구단 · 시즌 · 라운드) · 액션 `RETURN_TO_TITLE`(세이브 유지) · `RESUME_CAREER_SAVE`(스토리 · 타이틀 페이로드 거부) · `resolvePersistSlot`.
+  - 타이틀: `#title-resume-btn` 이어하기 + 요약, `#title-start-btn`은 덮어쓰기 인라인 확인. 상단 [타이틀]은 `returnToTitle`(이전 `resetGame`). 시즌 결산 [새 커리어 시작] 두 번 탭. 튜토리얼 ESC · 바깥 클릭은 `finishAndExit(false)`.
+- **3. 포지션 인지 배치 (`offseasonEngine.ts` · `dynastyReducerHelpers.ts` · `mpLeagueEngine.ts`)**
+  - `insertPlayerIntoEmptySlot(starters, bench, player, formation?)`: 정확한 세부 포지션 → 대체 포지션 → 같은 라인 → 벤치 라인(`BENCH_SLOT_POSITIONS` GK/DF/MF/MF/FW) → 아무 벤치 → GK 일치 선발. 맞지 않는 빈 선발 자리는 그 라인의 벤치 선수를 끌어올림. 끝에 `repairGoalkeeperSlot`. 호출 9곳 + MP 트레이드 패키지.
+- **4. 자동 라인업 · 자동 드래프트 (`lineupOptimizer.ts` · `GameContext.tsx` · `dataLoader.ts`)**
+  - `LineupConstraintOptions { unavailableIds, individualRoles }`. 뛸 수 없는 부상(`isPlayerUnavailable`) 선발 페널티 `400`(헝가리안 가중 ×10), 개별 역할 적합도 `max(0, score) × 0.03` OVR 보너스. `AUTO_OPTIMIZE_LINEUP` · `CHANGE_FORMATION` · `OPTIMIZE_HALFTIME_STARTERS`가 `buildUserLineupConstraints(state)` 사용.
+  - `AUTO_COMPLETE_DRAFT`: `hardLimit = 남은 예산 - (남은 슬롯 - 1) × 4`, `softLimit = min(hardLimit, 남은 예산 / 남은 슬롯 × 1.8)`, 없으면 가장 싼 후보. 마지막에 역할 포함 `optimizeBestLineup`(선발이 다 찼을 때만 적용).
+  - 명단 보강용 생성 선수 OVR `68 ~ 79`(`GENERATED_ROTATION_MAX_OVR`), 스카우트 노트 "명단 보강용 가상 선수", `GeneratedPlayerChip` [가상] 표시(카드 · 룰렛 후보).
+- **5. 이적 검증 · 확인 단계 (`GameContext.tsx` · `TransferMarketModal.tsx` · `SeasonDashboard.tsx` · `StaffCoachHireModal.tsx` · `StoryModeHub.tsx` · `StorySummaryCard.tsx`)**
+  - `CASH_SELL_PLAYER`: 비정상 · 음수 거부, 판매가 상한 `max(30, round(시장 가치 × 1.6) + 2)`(실제 오퍼는 여름 프리미엄 +40% · 하한 €25M이 최대). `CASH_BUY_PLAYER`: 비정상 · 음수 거부, `floor(시장 가치 × 0.4)` 미만은 NFS · 결렬 확인 뒤 "제시액이 너무 낮습니다" 안내로 거부.
+  - `TransferDealConfirmSheet`(이적료 · 잔액 · 스쿼드 X/최대 → X+1 · 마감 전 정리 인원, ESC 취소). 팝업 X · ESC · 뒤로가기 = `onMinimize`([이적] 탭으로 접기). 코치 영입 · 건너뛰기 · 스토리 삭제 · 재도전 두 번 탭.
+- **6. 화면 (`liveTieOverlayEquality.ts` 신규 · `UclDashboard.tsx` · `UclMulticastPopupBoard.tsx` · `MpLeagueDashboard.tsx` · `useTabSwipeAndKeys.ts` · `pitchPixelSprites.ts`)**
+  - UCL 동시 중계 무한 렌더: 오버레이 콜백이 매 프레임 새 배열로 setState → `areLiveTieOverlaysEqual`로 같으면 `prev` 반환, 보드 effect 의존성을 배열 대신 `id:teamA:teamB` 서명으로. MP 리그 중계도 같은 비교.
+  - `useModalEscape(..., { historyBack: true })`: 열린 모달마다 history 항목을 쌓고 `popstate`에서 가장 위 창만 닫음(모듈 스택 · 무시 카운터).
+  - `releaseSurfaces`가 `viewSegments` 캔버스도 해제.
+
 ## v12.60.0 — 팀 스타일 5축 · 스타일 지도 · 경기 중 한 번에 주는 지시 · 체력과 공간이 정하는 대가 · 상대 팀 컬러
 
 > 롤백: 로컬 태그 `stable-before-v1260` · 백업 브랜치 `backup-before-v1260` (`778aa2d`, `v12.59.0`) · 작업 브랜치 `claude/ecstatic-mayer-kqdn1p` · 원칙: 적합도 점수 · 능력치 보너스 금지(대가는 공간 · 체력 · 패스 위험으로만) · 문턱 금지(연속 곡선만) · 라이브 판정 · 대본 모드(멀티 리그, `v1143Pitch2dGoalSync`) 그대로 · 시뮬레이션 RNG만 · `1x / 2x / 4x` 결정론 · 기본값 = v12.59 경기 그대로 · 옛 세이브 자동 복원.

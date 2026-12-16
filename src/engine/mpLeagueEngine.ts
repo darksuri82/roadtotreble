@@ -78,6 +78,7 @@ import {
 import type { UserMatchContext } from './matchEngine';
 import { simulateExtraTimeAndPenalties, simulateMatch } from './matchEngine';
 import { resolveMpH2HFullInstant } from './mpLeagueH2H';
+import { insertPlayerIntoEmptySlot } from './offseasonEngine';
 import { finalizeMpLeagueSeason } from './mpLeagueScore';
 import {
   advanceOtherLeaguesToProgress,
@@ -1952,11 +1953,32 @@ function executeMpTradePackage(params: {
   }
   const replace = (list: Player[]) =>
     list.map((p) => replaceBySentId.get(p.id) ?? p);
-  const nextSquad: MpSquadInput = {
-    ...squad,
-    starters: replace(squad.starters),
-    bench: replace(squad.bench),
-  };
+  // v12.61.0 an incoming player takes a slot of his own line (a striker never lands in the GK slot):
+  // the sent players' seats are emptied, then each newcomer is placed position-aware
+  let placedStarters: (Player | null)[] = squad.starters.map((p) =>
+    replaceBySentId.has(p.id) ? null : p,
+  );
+  let placedBench: (Player | null)[] = squad.bench.map((p) =>
+    replaceBySentId.has(p.id) ? null : p,
+  );
+  for (const incoming of replaceBySentId.values()) {
+    const placed = insertPlayerIntoEmptySlot(placedStarters, placedBench, incoming, squad.formation);
+    placedStarters = placed.starters;
+    placedBench = placed.bench;
+  }
+  const fullyPlaced =
+    placedStarters.every((p) => p !== null) && placedBench.every((p) => p !== null);
+  const nextSquad: MpSquadInput = fullyPlaced
+    ? {
+        ...squad,
+        starters: placedStarters as Player[],
+        bench: placedBench as Player[],
+      }
+    : {
+        ...squad,
+        starters: replace(squad.starters),
+        bench: replace(squad.bench),
+      };
 
   const moved = new Set([
     ...sentPlayers.map((p) => p.id),

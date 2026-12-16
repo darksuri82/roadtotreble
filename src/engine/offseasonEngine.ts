@@ -26,6 +26,7 @@ import type {
   YouthProspectTier,
 } from '../types/dynasty';
 import type {
+  FormationId,
   ManagerTraitId,
   OtherLeagueSeasonState,
   SeededMegaOfferHint,
@@ -195,26 +196,104 @@ export function validateSquad16Integrity(
   return { valid: true, totalCount, gkCount };
 }
 
+/** Bench slot lines (GK / DF / MF / MF / FW), matching `BENCH_SLOTS`. */
+const BENCH_SLOT_POSITIONS: readonly Position[] = ['GK', 'DF', 'MF', 'MF', 'FW'];
+
 /**
- * Inserts a player into the first empty slot (prefers starters if empty, then bench).
+ * v12.61.0 keeps a goalkeeper in the starting GK slot: if an outfielder (or nobody) stands
+ * there and a goalkeeper sits on the bench, the two swap places.
+ */
+export function repairGoalkeeperSlot(
+  starters: (Player | null)[],
+  bench: (Player | null)[],
+  formation?: FormationId,
+): { starters: (Player | null)[]; bench: (Player | null)[] } {
+  const cfg = formation ? (FORMATIONS[formation] ?? FORMATIONS['4-3-3']) : null;
+  const gkSlot = cfg ? cfg.slots.findIndex((s) => s.position === 'GK') : 0;
+  if (gkSlot < 0 || gkSlot >= starters.length) return { starters, bench };
+  const occupant = starters[gkSlot];
+  if (occupant && occupant.position === 'GK') return { starters, bench };
+  const benchGkIdx = bench.findIndex((p) => p?.position === 'GK');
+  if (benchGkIdx === -1) return { starters, bench };
+  const nextStarters = [...starters];
+  const nextBench = [...bench];
+  nextStarters[gkSlot] = bench[benchGkIdx];
+  nextBench[benchGkIdx] = occupant ?? null;
+  return { starters: nextStarters, bench: nextBench };
+}
+
+/**
+ * Inserts a player into an empty slot that suits his position.
+ * v12.61.0 position-aware order (formerly the first empty slot, so a winger could land in the GK slot):
+ * exact sub-position starter → alternate sub-position → same line starter → same line bench →
+ * any bench → a starter slot of the right GK/outfield kind → any starter, then the GK slot is repaired.
  */
 export function insertPlayerIntoEmptySlot(
   starters: (Player | null)[],
   bench: (Player | null)[],
   player: Player,
+  formation?: FormationId,
 ): { starters: (Player | null)[]; bench: (Player | null)[]; inserted: boolean } {
   const nextStarters = [...starters];
   const nextBench = [...bench];
-  const emptyStarterIdx = nextStarters.findIndex((p) => p === null);
-  if (emptyStarterIdx !== -1) {
-    nextStarters[emptyStarterIdx] = player;
+  const cfg = formation ? (FORMATIONS[formation] ?? FORMATIONS['4-3-3']) : null;
+  const slotPosition = (i: number): Position | null =>
+    cfg ? (cfg.slots[i]?.position ?? null) : i === 0 ? 'GK' : null;
+  const isGk = player.position === 'GK';
+  const mains = new Set<SubPosition>(player.mainPositions ?? []);
+  const openStarters = nextStarters
+    .map((p, i) => (p === null ? i : -1))
+    .filter((i) => i >= 0);
+  const openBench = nextBench
+    .map((p, i) => (p === null ? i : -1))
+    .filter((i) => i >= 0);
+
+  const placeStarter = (i: number) => {
+    const pos = slotPosition(i);
+    if (pos !== null && pos !== player.position) {
+      // the open starter slot is another line: a bench player of that line steps up and the
+      // newcomer takes his bench seat (a striker never plugs a centre-back or goalkeeper hole)
+      let bestBenchIdx = -1;
+      for (let b = 0; b < nextBench.length; b += 1) {
+        const cand = nextBench[b];
+        if (!cand || cand.position !== pos) continue;
+        if (bestBenchIdx === -1 || cand.ovr > (nextBench[bestBenchIdx]?.ovr ?? 0)) bestBenchIdx = b;
+      }
+      if (bestBenchIdx !== -1) {
+        nextStarters[i] = nextBench[bestBenchIdx];
+        nextBench[bestBenchIdx] = player;
+        const repairedSwap = repairGoalkeeperSlot(nextStarters, nextBench, formation);
+        return { starters: repairedSwap.starters, bench: repairedSwap.bench, inserted: true };
+      }
+    }
+    nextStarters[i] = player;
+    const repaired = repairGoalkeeperSlot(nextStarters, nextBench, formation);
+    return { starters: repaired.starters, bench: repaired.bench, inserted: true };
+  };
+  const placeBench = (i: number) => {
+    nextBench[i] = player;
     return { starters: nextStarters, bench: nextBench, inserted: true };
+  };
+
+  if (cfg) {
+    const exact = openStarters.find((i) => cfg.slots[i] && mains.has(cfg.slots[i].subPosition));
+    if (exact !== undefined) return placeStarter(exact);
+    const alt = openStarters.find((i) =>
+      (cfg.slots[i]?.alternateSubPositions ?? []).some((sp) => mains.has(sp)),
+    );
+    if (alt !== undefined) return placeStarter(alt);
   }
-  const emptyBenchIdx = nextBench.findIndex((p) => p === null);
-  if (emptyBenchIdx !== -1) {
-    nextBench[emptyBenchIdx] = player;
-    return { starters: nextStarters, bench: nextBench, inserted: true };
-  }
+  const sameLine = openStarters.find((i) => slotPosition(i) === player.position);
+  if (sameLine !== undefined) return placeStarter(sameLine);
+  const benchSameLine = openBench.find((i) => BENCH_SLOT_POSITIONS[i] === player.position);
+  if (benchSameLine !== undefined) return placeBench(benchSameLine);
+  if (openBench.length > 0) return placeBench(openBench[0]);
+  const safeStarter = openStarters.find((i) => {
+    const pos = slotPosition(i);
+    return pos === null ? !isGk : (pos === 'GK') === isGk;
+  });
+  if (safeStarter !== undefined) return placeStarter(safeStarter);
+  if (openStarters.length > 0) return placeStarter(openStarters[0]);
   return { starters: nextStarters, bench: nextBench, inserted: false };
 }
 

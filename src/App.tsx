@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { AppErrorBoundary } from './components/common/AppErrorBoundary';
 import { AwakeningCelebrationModal } from './components/common/AwakeningCelebrationModal';
 import { AwakeningPremonitionModal } from './components/common/AwakeningPremonitionModal';
 import { FfpOpeningNoticeModal } from './components/common/FfpOpeningNoticeModal';
@@ -7,6 +8,7 @@ import { InjuryAlertModal } from './components/common/InjuryAlertModal';
 import { InjuryReturnToast } from './components/common/InjuryReturnToast';
 import { ManagerEventModal } from './components/common/ManagerEventModal';
 import { RolePlaystyleUnlockToast } from './components/common/RolePlaystyleUnlockToast';
+import { SaveStatusToast } from './components/common/SaveStatusToast';
 import { StaffCoachHireModal } from './components/common/StaffCoachHireModal';
 import { TacticalAdaptationModal } from './components/common/TacticalAdaptationModal';
 import { DraftScreen } from './components/draft/DraftScreen';
@@ -55,6 +57,8 @@ function GameRouter() {
     dismissAdaptationAlert,
     dismissAwakeningAlert,
     dismissPremonitionAlert,
+    saveFailed,
+    dismissSaveFailed,
   } = useGame();
 
   // Guarantee body scroll lock is cleanly released and viewport scrolls to top on phase transitions (e.g. season_end -> offseason -> season)
@@ -149,6 +153,7 @@ function GameRouter() {
       </main>
       <LegacyHubModal />
       <AchievementToast />
+      <SaveStatusToast open={saveFailed} onDismiss={dismissSaveFailed} />
       <InjuryReturnToast
         toasts={injuryReturnToasts}
         onDismiss={dismissInjuryReturnToast}
@@ -263,8 +268,10 @@ function GameRouter() {
 
 export default function App() {
   return (
-    <GameProvider>
-      <GameRouter />
-    </GameProvider>
+    <AppErrorBoundary>
+      <GameProvider>
+        <GameRouter />
+      </GameProvider>
+    </AppErrorBoundary>
   );
 }

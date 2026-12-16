@@ -656,17 +656,28 @@ function UclMulticastPopupBoardInner({
     };
   }, [cast.key, hasExtraTime, hasPenalties, maxPkKicks, initiallySettled, paused]);
 
+  // v12.61: parents pass a freshly built ties array every render; the publish effect keys on the
+  // ties' identity (id + teams) instead, so a re-render alone never re-publishes.
+  const bracketTiesRef = useRef(bracketTies);
+  useEffect(() => {
+    bracketTiesRef.current = bracketTies;
+  }, [bracketTies]);
+  const bracketTiesSignature = (bracketTies ?? [])
+    .map((t) => `${t.id}:${t.teamAId}:${t.teamBId}`)
+    .join('|');
+
   // Publish live overlays to the shared UclBracketTree (spoiler-free until phase === 'final')
   useEffect(() => {
     if (!onLiveOverlaysRef.current) return;
+    const ties = bracketTiesRef.current ?? [];
     const tieById = new Map<string, UclKnockoutTie>();
-    for (const t of bracketTies ?? []) tieById.set(t.id, t);
+    for (const t of ties) tieById.set(t.id, t);
 
     const overlays: Record<string, LiveTieOverlay> = {};
     for (const m of cast.matches) {
       const tie =
         (m.tieId ? tieById.get(m.tieId) : undefined) ??
-        (bracketTies ?? []).find(
+        ties.find(
           (t) =>
             (t.teamAId === m.homeTeamId && t.teamBId === m.awayTeamId) ||
             (t.teamAId === m.awayTeamId && t.teamBId === m.homeTeamId),
@@ -712,7 +723,7 @@ function UclMulticastPopupBoardInner({
       };
     }
     onLiveOverlaysRef.current(overlays, clock.phase === 'final');
-  }, [cast.matches, bracketTies, clock.minute, clock.phase]);
+  }, [cast.matches, bracketTiesSignature, clock.minute, clock.phase]);
 
   const nicknameByClubId = useMemo(() => {
     const map: Record<string, string> = {};

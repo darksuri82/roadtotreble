@@ -989,6 +989,39 @@ function Step6Visual() {
         </div>
       </div>
 
+      {/* v12.61.0: 자동 저장 · 이어하기 · 확인 단계 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">자동 저장 · 이어하기</span>
+          <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+            v12.61
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 rounded bg-canvas px-2 py-1.5" aria-hidden="true">
+          <div className="min-w-0 leading-tight">
+            <span className="block text-[10px] font-black text-white">이어하기</span>
+            <span className="block truncate text-[9px] text-slate-400">내 구단 · 시즌 2 · 12R / 38R</span>
+          </div>
+          <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-500/12 px-1.5 py-0.5 text-[9.5px] font-extrabold text-emerald-200">
+            ▶ 계속
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-emerald-200">[타이틀]</span>
+            <span className="block text-[8.5px] text-slate-400">세이브 그대로</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-amber-200">백업 보관</span>
+            <span className="block text-[8.5px] text-slate-400">읽기 실패 → 내보내기</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-rose-200">두 번 눌러 확정</span>
+            <span className="block text-[8.5px] text-slate-400">삭제 · 새 커리어</span>
+          </div>
+        </div>
+      </div>
+
       {/* Header Guide & ? Button Reminder */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-panel px-3 py-2">
         <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-slate-200">
@@ -1073,6 +1106,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: '3시즌 왕조 오프시즌 & 화면 곳곳의 ? 도움말 활용',
     bullets: [
       '시즌 1·2 종료 후 [다음 시즌 왕조 이어가기]를 누르면 에이징·재정 정산·재계약 & [선수 판매]·유스 아카데미·여름 이적시장(현실적 구단 수요 매각 · OVR 77+ 1회 할인 급매 · 구단 협상/역제안 · 유동 NFS & [스쿼드 · 전술] 탭 지원) 4단계를 거쳐 3시즌 왕조에 도전하며, 시즌 3 완주 시 [왕조 명예의 전당](전 선수 3년 누적 장부 · TOP 3 · 4대 기록상 · 프랜차이즈 스타 · 금테 베스트 XI)이 헌정됩니다.',
+      '커리어는 자동 저장됩니다. 상단 [타이틀]은 커리어를 지우지 않고, 타이틀 화면의 [이어하기]로 바로 돌아옵니다. 영입은 확인 시트에서 한 번 더 확정하고, 삭제 · 새 커리어처럼 되돌릴 수 없는 버튼은 두 번 눌러야 실행됩니다.',
       '플레이 중 규칙이나 수치가 헷갈릴 땐 언제든 각 화면의 ? 버튼이나 우상단 [가이드]를 눌러 즉시 확인하세요!',
     ],
     visual: <Step6Visual />,
@@ -1119,7 +1153,8 @@ export function SoloVisualTutorialModal({
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        finishAndExit(mode === 'onboarding');
+        // v12.61: ESC only closes — starting a career always takes an explicit tap
+        finishAndExit(false);
       } else if (e.key === 'ArrowRight') {
         setStepIndex((i) => Math.min(TUTORIAL_STEPS.length - 1, i + 1));
       } else if (e.key === 'ArrowLeft') {
@@ -1157,7 +1192,7 @@ export function SoloVisualTutorialModal({
   return (
     <div
       className="modal-backdrop fixed inset-0 z-[96] flex items-center justify-center p-3 sm:p-5"
-      onClick={() => finishAndExit(mode === 'onboarding')}
+      onClick={() => finishAndExit(false)}
     >
       <div
         role="dialog"
