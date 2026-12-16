@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { isFfpEmbargoWindow } from '../../../engine/budgetEngine';
+import { createMatchRng } from '../../../engine/matchSeed';
 import {
   buildAutoPick,
   collectTakenIds,
@@ -75,7 +76,7 @@ import type {
   MpLeaguePickRow,
   MpSquadInput,
 } from '../../../types/mpLeague';
-import { normalizeMpLeagueSettings } from '../../../types/mpLeague';
+import { getMpLeagueLockRemainingMs, normalizeMpLeagueSettings } from '../../../types/mpLeague';
 import type {
   MpMatchState,
   MpRoomPlayerRow,
@@ -155,6 +156,8 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
   const nextAutoAtRef = useRef(0);
   const castUntilRef = useRef(0);
   const ignoredLocksRef = useRef<Set<string>>(new Set());
+  /** v12.65: when the host first saw each lock (host clock, so friends' clock skew can't stretch it) */
+  const lockSeenAtRef = useRef<Map<string, number>>(new Map());
   const turnSeenRef = useRef<{ pickNo: number; at: number }>({ pickNo: -1, at: 0 });
   const draftDoneAtRef = useRef(0);
   const handledActionsRef = useRef<Set<string>>(new Set());
@@ -278,7 +281,13 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
       if (p.players.length < 2) return;
       if (!p.players.every((r) => r.league_payload?.setupReady)) return;
       const settings = normalizeMpLeagueSettings(p.room.settings.league);
-      const order = shuffleDraftOrder(p.players.map((r) => r.player_id));
+      // v12.65: seeded by room and season, so a host reload re-creates the same draft order
+      const order = shuffleDraftOrder(
+        p.players.map((r) => r.player_id),
+        createMatchRng(
+          `mpl-draft|${p.room.id}|${live.seasonKey}|${p.room.settings.draftGeneration ?? 1}`,
+        ),
+      );
       const nextLive = createPreSeasonLive({
         seasonKey: live.seasonKey,
         settings,
@@ -955,7 +964,19 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
           }
           if (!effectiveLock) return false;
           const key = `${row.player_id}:${effectiveLock.reason}:${effectiveLock.since}`;
-          return !ignoredLocksRef.current.has(key);
+          if (ignoredLocksRef.current.has(key)) return false;
+          const now = Date.now();
+          const seenAt = lockSeenAtRef.current.get(key) ?? now;
+          if (!lockSeenAtRef.current.has(key)) {
+            if (lockSeenAtRef.current.size > 64) lockSeenAtRef.current.clear();
+            lockSeenAtRef.current.set(key, now);
+          }
+          // v12.65: a lock older than its limit stops holding the room
+          if (getMpLeagueLockRemainingMs(effectiveLock.reason, seenAt, now) <= 0) {
+            ignoredLocksRef.current.add(key);
+            return false;
+          }
+          return true;
         });
         if (locked) {
           nextAutoAtRef.current = Math.max(nextAutoAtRef.current, Date.now() + 300);

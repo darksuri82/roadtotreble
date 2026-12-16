@@ -5,6 +5,17 @@
 
 ---
 
+## v12.65.0 — 멈추지 않는 방 · 다시 굴릴 수 없는 방장 진행 · 중립 1대1 · 실제 전력의 맞대결 · 같은 포지션 트레이드
+
+> 롤백: 로컬 태그 `stable-before-v12.65.0` (`81a01d1`, `v12.64.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 능력치 버프 없음 · 스키마 변경 없음. 회귀는 `v1265MpFairnessAndFlow.test.ts`.
+
+- **1. 잠금 만료 (`types/mpLeague.ts` · `useMpLeagueHost.ts` · `MpLeagueDashboard.tsx`)**: `MP_LEAGUE_LOCK_MAX_MS` tactics 120s · interview 90s · injury 60s · transfer 180s, `getMpLeagueLockRemainingMs(reason, seenAt, now)`. 방장은 잠금 키를 처음 본 시각(`lockSeenAtRef`, 방장 시계)으로 재고 0이 되면 `ignoredLocksRef`에 넣음. 대시보드 일시정지 줄에 1초 시계로 남은 시간. 게스트에게 방장 오프라인 줄(`hostPlayerId` prop, presence 동기화 뒤에만).
+- **2. 방장 RNG 시드 (`mpLeagueEngine.ts` · `useMpLeagueHost.ts`)**: `createMpLeagueStepRng(state, tag)` = `createMatchRng(mpl|roomId|seasonKey|rev|tag)`. `runMpLeague`는 env.rng가 없으면 `run:<step>` 스트림 하나를 주입, 각 step · `simulateHumanVsAi(hva:fixtureId)` · `submitMpLeagueTrade(trade:club:offer)` · `resolveMpLeagueEvent(event:club:choice)` · `createMpLeagueSeason(create)`의 대체값도 시드. 드래프트 순서 `mpl-draft|room|season|generation`. 엔진 · 호스트 · 드래프트 UI · 경기 후 팝업에서 `Math.random` 0건(`utils/uiRandom.ts`: 버튼용 `pickUiRandomIndex` crypto, 표시용 `pickSeededIndex`). 테스트가 시즌 생성 + 6라운드 진행에서 `Math.random` 호출 0회와 재실행 동일성을 확인.
+- **3. 중립 1대1 (`matchEngine.ts` · `MultiplayerArena.tsx` · `MatchDayTacticsRoom.tsx`)**: `XG_BASE_HOME 1.40` · `XG_BASE_AWAY 1.11` · `XG_BASE_NEUTRAL`(평균). `UserMatchContext.neutralVenue` → 해석기가 `home.neutralVenue` → `computeExpectedGoals`가 양쪽 기본값을 중립으로. 아레나 `buildHumanMatchContext`가 항상 `neutralVenue: true`. 전술실 `neutralVenue` prop → NEUTRAL 칩.
+- **4. 맞대결 프리매치 전력 (`MpLeagueH2HView.tsx`)**: 친구 팀 att/mid/def를 GK 포함 단순 평균 대신 `calculateChemistry` + `calculateTeamRatings`(포메이션 · 전술 · 감독 · 코치 · FFP 케미 · 적응기).
+- **5. 맞대결 점수 (`mpLeagueScore.ts`)**: `MP_H2H_PRIOR_MATCHES = 2` — (승×3 + 무 + 1.5×2) / (3 × (경기 + 2)) × 1,500. 2경기 스윙 1,500 → 750. `v80MultiLeague` 기대값 갱신.
+- **6. 드래프트 · 트레이드 (`mpLeagueDraft.ts` · `MpLeagueDraftBoard.tsx` · `mpLeagueEngine.ts`)**: `resolveMpRouletteTargetDisplay`에 `pickerNextOpenSlot` · `iAmPicker` — 대기 중인 친구는 지명자의 빈 자리 기준. 트레이드 후보를 주 포지션 일치 → 같은 라인 → 나머지 순으로 정렬(생성 뒤 정렬이라 RNG 소비 순서 그대로). `buildMpLeagueLive`가 스쿼드에 없는 선수를 원하는 대기 제안을 숨김. 탭 제목 `useTurnAttention`(드래프트 · 인터뷰 · 이적시장).
+
 ## v12.64.0 — 한 시즌에 몰리지 않는 각성 · 이어지는 육성 게이지 · 계단 없는 재계약비
 
 > 롤백: 로컬 태그 `stable-before-v12.64.0` (`aac7f3f`, `v12.63.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 버프 없음(각성 속도 하향 · 시즌 경계 보존 · 재계약 곡선). 회귀는 `v1264GrowthSaturationCarryAndRenewal.test.ts`.

@@ -14,6 +14,7 @@ import type {
 import type { MpRoomPlayerRow, MpRoomRow } from '../../../types/multiplayer';
 import { PixelManagerAvatar } from '../../common/PixelManagerAvatar';
 import { MpLeagueDraftBoard } from './MpLeagueDraftBoard';
+import { pickUiRandomIndex } from '../../../utils/uiRandom';
 
 interface MpLeagueSnakeDraftProps {
   room: MpRoomRow;
@@ -124,7 +125,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
             disabled={iAmReady}
             onClick={() => {
               const picked =
-                MANAGER_TRAIT_LIST[Math.floor(Math.random() * MANAGER_TRAIT_LIST.length)];
+                MANAGER_TRAIT_LIST[pickUiRandomIndex(MANAGER_TRAIT_LIST.length)];
               if (picked) setTraitId(picked.id);
             }}
             className="btn-ghost px-3 py-1.5 text-xs"

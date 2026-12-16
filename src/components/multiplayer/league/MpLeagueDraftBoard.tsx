@@ -54,6 +54,7 @@ import type { SlotRef } from '../../common/PitchBoard';
 import { PixelManagerAvatar } from '../../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../../common/PlayerDetailModal';
 import { RouletteReelsView } from '../../draft/RouletteReelsView';
+import { useTurnAttention } from '../../../hooks/useTurnAttention';
 
 const TURN_SOUND_STORAGE_KEY = 'rtt_mp_draft_turn_sound_v1';
 
@@ -269,6 +270,7 @@ export function MpLeagueDraftBoard({
 
   // Subtle non-blocking turn cue (tab focus + brief top pill + border pulse + optional soft chime)
   const myTurnCueId = isMyTurn && !draftFinished ? `${generation}:${pickNo}` : null;
+  useTurnAttention(Boolean(myTurnCueId), '내 지명 차례');
   useEffect(() => {
     if (!myTurnCueId) {
       prevTurnCueRef.current = null;
@@ -377,6 +379,13 @@ export function MpLeagueDraftBoard({
     const spBoard = rebuildSquadFromPicks(picks, spinnerRow.player_id);
     return findNextOpenDraftSlot(spFormation, spBoard.starters, spBoard.bench);
   }, [spinnerRow, playerId, myNextOpenSlot, picks]);
+  const pickerNextOpenSlot = useMemo(() => {
+    if (!currentPickerId || currentPickerId === playerId) return myNextOpenSlot;
+    const pickerRow = players.find((p) => p.player_id === currentPickerId);
+    const pkFormation: FormationId = pickerRow?.league_payload?.formation ?? '4-3-3';
+    const pkBoard = rebuildSquadFromPicks(picks, currentPickerId);
+    return findNextOpenDraftSlot(pkFormation, pkBoard.starters, pkBoard.bench);
+  }, [currentPickerId, playerId, myNextOpenSlot, players, picks]);
   const rouletteTargetDisplay = useMemo(
     () =>
       resolveMpRouletteTargetDisplay({
@@ -385,8 +394,10 @@ export function MpLeagueDraftBoard({
         myNextOpenSlot,
         spinnerNextOpenSlot,
         iAmSpinner,
+        pickerNextOpenSlot,
+        iAmPicker: isMyTurn,
       }),
-    [previewSlot, roll, myNextOpenSlot, spinnerNextOpenSlot, iAmSpinner],
+    [previewSlot, roll, myNextOpenSlot, spinnerNextOpenSlot, iAmSpinner, pickerNextOpenSlot, isMyTurn],
   );
 
   const handleSelectPreview = useCallback(

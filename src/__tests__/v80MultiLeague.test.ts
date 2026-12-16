@@ -277,7 +277,7 @@ describe('v8.0 multi league — snake draft', () => {
 });
 
 describe('v8.0 multi league — head-to-head points', () => {
-  it('scales to the same maximum regardless of how many matches were played', () => {
+  it('stays under the same maximum and pulls short records toward 50% (v12.65)', () => {
     const rec = (played: number, won: number, drawn: number) => ({
       played,
       won,
@@ -287,10 +287,13 @@ describe('v8.0 multi league — head-to-head points', () => {
       goalsAgainst: 0,
     });
     expect(computeMpH2HPoints(rec(0, 0, 0))).toBe(0);
-    expect(computeMpH2HPoints(rec(2, 2, 0))).toBe(MP_H2H_MAX_POINTS);
-    expect(computeMpH2HPoints(rec(6, 6, 0))).toBe(MP_H2H_MAX_POINTS);
+    // v12.65: two phantom split matches — 2 wins of 2 is 75%, 6 of 6 is 87.5%, never the full cap
+    expect(computeMpH2HPoints(rec(2, 2, 0))).toBe(Math.round(MP_H2H_MAX_POINTS * 0.75));
+    expect(computeMpH2HPoints(rec(6, 6, 0))).toBe(Math.round(MP_H2H_MAX_POINTS * 0.875));
+    expect(computeMpH2HPoints(rec(6, 6, 0))).toBeLessThan(MP_H2H_MAX_POINTS);
     expect(computeMpH2HPoints(rec(6, 3, 0))).toBe(MP_H2H_MAX_POINTS / 2);
-    expect(computeMpH2HPoints(rec(3, 0, 3))).toBe(MP_H2H_MAX_POINTS / 3);
+    expect(computeMpH2HPoints(rec(3, 0, 3))).toBe(Math.round(MP_H2H_MAX_POINTS * 0.4));
+    expect(computeMpH2HPoints(rec(2, 0, 0))).toBe(Math.round(MP_H2H_MAX_POINTS * 0.25));
   });
 });
 

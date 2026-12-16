@@ -10,6 +10,7 @@ import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
 import type { MatchResult } from '../../types/league';
 import type { MpRoomPlayerRow } from '../../types/multiplayer';
 import { JerseySvg } from '../common/JerseySvg';
+import { pickSeededIndex, pickUiRandomIndex } from '../../utils/uiRandom';
 import {
   type ManagerExpressionId,
   type ManagerPoseId,
@@ -138,7 +139,7 @@ export function pickPostMatchDialogue(
 ): string {
   if (pool.length === 0) return '';
   if (!seedText) {
-    return pool[Math.floor(Math.random() * pool.length)];
+    return pool[pickUiRandomIndex(pool.length)];
   }
   let hash = 0;
   for (let i = 0; i < seedText.length; i += 1) {
@@ -537,15 +538,15 @@ export function MpPostMatchManagerPopup({
     decidedByPenalties: Boolean(pen),
   });
 
-  // Pick a random dialogue quote AND a random pixel-art scene variation once per popup mount!
+  // v12.65: the quote and the pixel scene follow the match id, so a reopened popup and both
+  // managers see the same pair for the same match.
   const [randomQuote] = useState<string>(() => {
-    void matchId;
     if (pool.length === 0) return '';
-    return pool[Math.floor(Math.random() * pool.length)];
+    return pool[pickSeededIndex(pool.length, `${matchId}|${outcome}|quote`)];
   });
 
   const [randomScene] = useState<MpPostMatchSceneMeta>(() => {
-    const idx = Math.floor(Math.random() * MP_POST_MATCH_SCENES.length);
+    const idx = pickSeededIndex(MP_POST_MATCH_SCENES.length, `${matchId}|scene`);
     return MP_POST_MATCH_SCENES[idx];
   });
 

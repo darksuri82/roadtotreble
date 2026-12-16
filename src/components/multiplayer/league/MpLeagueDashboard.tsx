@@ -53,6 +53,7 @@ import type {
   MpSquadInput,
 } from '../../../types/mpLeague';
 import {
+  getMpLeagueLockRemainingMs,
   MP_LEAGUE_AUTO_MS_OPTIONS,
   MP_LEAGUE_LOCK_LABELS,
 } from '../../../types/mpLeague';
@@ -176,6 +177,8 @@ interface MpLeagueDashboardProps {
   hiddenEventKey: string | null;
   activeEventKey: string | null;
   hostMissing: boolean;
+  /** v12.65: guests see a status line while the host's device is away (the room only moves on the host) */
+  hostPlayerId?: string;
   errorMsg: string | null;
   tacticSavedNotice?: boolean;
   onOpenEditor: () => void;
@@ -401,6 +404,7 @@ export function MpLeagueDashboard({
   hiddenEventKey,
   activeEventKey,
   hostMissing,
+  hostPlayerId,
   errorMsg,
   tacticSavedNotice = false,
   onOpenEditor,
@@ -706,6 +710,15 @@ export function MpLeagueDashboard({
     [live.ucl, live.cast, tickerPlaying, view.uclStandings],
   );
 
+  // v12.65: one-second clock while anyone holds a lock, for the countdown to the room playing on
+  const [lockClockMs, setLockClockMs] = useState(() => Date.now());
+  const anyLockHeld = players.some((p) => Boolean(p.activity?.lock));
+  useEffect(() => {
+    if (!anyLockHeld) return;
+    const id = window.setInterval(() => setLockClockMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [anyLockHeld]);
+
   const lockNotes = players
     .filter((p) => {
       const reason = p.activity?.lock?.reason;
@@ -716,10 +729,23 @@ export function MpLeagueDashboard({
       }
       return true;
     })
-    .map((p) => ({
-      text: `${p.nickname}님 ${MP_LEAGUE_LOCK_LABELS[p.activity?.lock?.reason ?? 'tactics']}`,
-      offline: !onlinePlayerIds.includes(p.player_id),
-    }));
+    .map((p) => {
+      const reason = p.activity?.lock?.reason ?? 'tactics';
+      const leftMs = getMpLeagueLockRemainingMs(
+        reason,
+        Date.parse(p.activity?.lock?.since ?? ''),
+        lockClockMs,
+      );
+      const leftSec = Math.ceil(leftMs / 1000);
+      const countdown =
+        leftSec > 0
+          ? ` · ${Math.floor(leftSec / 60)}:${String(leftSec % 60).padStart(2, '0')}`
+          : ' · 곧 진행';
+      return {
+        text: `${p.nickname}님 ${MP_LEAGUE_LOCK_LABELS[reason]}${countdown}`,
+        offline: !onlinePlayerIds.includes(p.player_id),
+      };
+    });
   const hasPlayerAck = useCallback(
     (h: MpLeagueHuman, key: string): boolean => {
       if (h.playerId === playerId && ackKeys.includes(key)) return true;
@@ -1517,6 +1543,16 @@ export function MpLeagueDashboard({
       {(errorMsg || hostMissing) && (
         <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
           {hostMissing ? '방장 기기에서 시즌 데이터를 찾을 수 없습니다' : errorMsg}
+        </div>
+      )}
+
+      {!isHost &&
+        hostPlayerId &&
+        onlinePlayerIds.length > 0 &&
+        !onlinePlayerIds.includes(hostPlayerId) && (
+        <div className="flex items-center gap-1.5 rounded-lg border border-line-strong bg-raised px-3.5 py-1.5 text-xs font-bold text-slate-300">
+          <Pause className="w-3.5 h-3.5 shrink-0 text-slate-400" />
+          방장 연결 대기 · 방장이 돌아오면 이어서 진행됩니다
         </div>
       )}
 

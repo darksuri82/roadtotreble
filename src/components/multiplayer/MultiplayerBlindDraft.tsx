@@ -47,6 +47,7 @@ import { PitchBoard } from '../common/PitchBoard';
 import type { SlotRef } from '../common/PitchBoard';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { RouletteReelsView } from '../draft/RouletteReelsView';
+import { pickUiRandomIndex } from '../../utils/uiRandom';
 
 function findNextOpenSlot(
   starters: (Player | null)[],
@@ -311,7 +312,7 @@ export function MultiplayerBlindDraft({
 
   const handleRandomTrait = () => {
     const picked =
-      MANAGER_TRAIT_LIST[Math.floor(Math.random() * MANAGER_TRAIT_LIST.length)];
+      MANAGER_TRAIT_LIST[pickUiRandomIndex(MANAGER_TRAIT_LIST.length)];
     if (picked) setManagerTraitId(picked.id);
   };
 

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.60.0 ~ v12.64.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.61.0 ~ v12.65.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12640' | 'v12630' | 'v12620' | 'v12610' | 'v12600';
+type WhatsNewTabId = 'v12650' | 'v12640' | 'v12630' | 'v12620' | 'v12610';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12650', label: '멈추지 않는 방·다시 굴릴 수 없는 방장 진행·중립 1대1·실제 전력의 맞대결·같은 포지션 트레이드', badge: '12.65.0' },
   { id: 'v12640', label: '한 시즌에 몰리지 않는 각성·이어지는 육성 게이지·계단 없는 재계약비', badge: '12.64.0' },
   { id: 'v12630', label: '계단 없는 파훼 곡선·모든 감독의 카운터 확률·빠른 진행 코치 변주·이벤트 성공 확률', badge: '12.63.0' },
   { id: 'v12620', label: '끊기지 않는 라이브 공격·결과를 따라가는 찬스 흐름·다시 굴릴 수 없는 생방송 결과·선방 기록 배지', badge: '12.62.0' },
   { id: 'v12610', label: '세이브 보호·이어하기·포지션 맞춰 들어가는 새 선수·부상자 빼는 자동 라인업·예산 지키는 자동 드래프트·확인 한 번 더', badge: '12.61.0' },
-  { id: 'v12600', label: '팀 스타일 5축·스타일 지도·경기 중 한 번에 주는 지시·체력과 공간이 정하는 대가·상대 팀 컬러', badge: '12.60.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12640');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12650');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,48 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12650' && (
+            <UpdateSheet
+              version="v12.65.0"
+              isLatest
+              headline="여럿이 해도 막히지 않게, 누구에게도 유리하지 않게"
+              sections={[
+                {
+                  title: '멈추지 않는 방',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">잠금 시간 제한</strong>: 전술 2분 · 인터뷰 1분 30초 · 부상 1분이 지나면 이어서 진행되고, 남은 시간이 보입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">방장 연결 대기</strong> 줄과 내 차례 탭 표시(●)가 생겼습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '공정한 맞대결',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">결과 고정</strong>: 방장이 새로고침해도 같은 결과가 나옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">중립 1대1</strong>: 1대1은 홈 이점 없이 치릅니다. 맞대결 전술실은 친구 팀의 실제 전력을 보여 줍니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">맞대결 점수 보정</strong>: 경기 수가 적으면 50%로 당겨 두 경기로 순위가 뒤집히지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12640' && (
             <UpdateSheet
               version="v12.64.0"
-              isLatest
               headline="공들여 키운 만큼 강해지게"
               sections={[
                 {
@@ -375,64 +413,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-sky-300">UCL 동시 중계</strong> 멈춤을 고쳤고, 휴대폰 뒤로가기가 열린 창을 먼저 닫습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12600' && (
-            <UpdateSheet
-              version="v12.60.0"
-              headline="팀 스타일 5축 · 스타일 지도 · 경기 중 한 번에 주는 지시 · 체력과 공간이 정하는 대가 · 상대 팀 컬러"
-              sections={[
-                {
-                  title: '팀 스타일',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">5개 축</strong>: 기본 전술 위에 패스(짧게 ↔ 길게) · 공격 폭 · 템포 · 라인과 압박 · 자유도를 5단계로 조정합니다. 전술마다 자연스러운 기본값이 있고, 스쿼드/전술 탭과 경기 전 전술실에서 바꿉니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">스타일 지도</strong>: 고른 조합이 미니 피치 한 장으로 그려집니다(폭 · 수비 라인 · 압박선 · 패스 길 · 템포). 장점과 위험만 짧게 보여 주고, 적합도 점수는 없습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '대가는 경기장에서',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">능력치 보너스 없음</strong>: 스타일은 선수 능력치를 올리거나 내리지 않습니다. 높은 라인은 뒷공간을, 빠른 템포와 압박은 체력을, 짧은 빌드업은 패스 실수를 대가로 치릅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">스쿼드가 답을 정합니다</strong>: 느리고 체력이 약한 선수들로 극단적인 압박을 하면 후반에 지치고 뒷공간이 열립니다. 정말 무리한 조합에만 한 줄 주의가 뜹니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경기 중 지시',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">한 번 누르면 끝</strong>: 2D 중계 하단의 지시 줄에서 점유 · 위 측면 · 아래 측면 · 뒷공간 · 전방 압박 중 하나를 누르면 다음 장면부터 선수 움직임이 바뀝니다. 다시 누르면 해제됩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">체력과 함께</strong>: 전방 압박은 체력을 더 쓰고, 점유는 아낍니다. 지시는 남은 경기 계산과 체력에도 그대로 이어집니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '상대 팀 컬러',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-yellow-300">감독과 스쿼드에 따라</strong>: 상대 구단도 감독 성향과 선수 구성에 맞춘 자기 스타일로 뜁니다. 경기 전 전술실에서 두 팀의 스타일 지도를 나란히 볼 수 있습니다.
                       </p>
                     </>
                   ),

@@ -990,6 +990,41 @@ function Step5Visual() {
           </div>
         </div>
 
+        {/* v12.65.0: 멈추지 않는 방 · 중립 1대1 · 맞대결 점수 미니 도식 */}
+        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">멀티 리그 · 1대1</span>
+            <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+              v12.65
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold tabular-nums" aria-hidden="true">
+            <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 text-amber-200">
+              전술 수정 중 · 1:24
+            </span>
+            <span className="rounded border border-line-strong bg-raised px-1.5 py-0.5 text-slate-300">NEUTRAL</span>
+            <span className="rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-sky-200">● 내 차례</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold tabular-nums" aria-hidden="true">
+            {[
+              { label: '2경기 0승', pct: 25 },
+              { label: '2경기 1승', pct: 50 },
+              { label: '2경기 2승', pct: 75 },
+            ].map((row) => (
+              <div key={row.label} className="rounded bg-canvas px-1 py-1.5 space-y-1">
+                <span className="block text-sky-200">{row.label}</span>
+                <span className="mx-1 block h-1.5 rounded-full bg-slate-500/25">
+                  <span className="block h-full rounded-full bg-sky-400/70" style={{ width: `${row.pct}%` }} />
+                </span>
+                <span className="block text-[8.5px] text-slate-400">맞대결 {row.pct}%</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            자리를 비운 친구가 있어도 잠시 뒤 이어서 진행됩니다. 1대1은 홈 이점이 없고, 맞대결 몇 경기로 친구 순위가 뒤집히지 않습니다.
+          </p>
+        </div>
+
         {/* v12.64.0: 한 시즌에 몰리지 않는 각성 · 이어지는 게이지 미니 도식 */}
         <div className="rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">

@@ -105,6 +105,8 @@ interface MatchDayTacticsRoomProps {
     traitId: ManagerTraitId;
   };
   isHome: boolean;
+  /** v12.65: neutral ground (1v1 arena) — shows NEUTRAL instead of HOME / AWAY */
+  neutralVenue?: boolean;
   headerBadge: string;
   headerAccent?: 'league' | 'cup' | 'ucl';
   activeTactic: TacticId;
@@ -208,6 +210,7 @@ export function MatchDayTacticsRoom({
   opponentSubtitle,
   opponentManagerOverride,
   isHome,
+  neutralVenue = false,
   headerBadge,
   headerAccent = 'league',
   activeTactic,
@@ -681,8 +684,8 @@ export function MatchDayTacticsRoom({
           >
             {headerBadge}
           </span>
-          <span className={`hud-chip whitespace-nowrap ${isHome ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-sky-400/30 bg-sky-500/15 text-sky-300'}`}>
-            {isHome ? 'HOME' : 'AWAY'}
+          <span className={`hud-chip whitespace-nowrap ${neutralVenue ? 'border-line-strong bg-raised text-slate-300' : isHome ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-sky-400/30 bg-sky-500/15 text-sky-300'}`}>
+            {neutralVenue ? 'NEUTRAL' : isHome ? 'HOME' : 'AWAY'}
           </span>
         </div>
 

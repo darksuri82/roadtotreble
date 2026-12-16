@@ -81,7 +81,8 @@ import {
   HOF_RULE_ERA_V9,
   LEAGUE_STRENGTH_BASELINE,
 } from '../../engine/legacyEngine';
-import { MP_H2H_MAX_POINTS } from '../../engine/mpLeagueScore';
+import { MP_H2H_MAX_POINTS, MP_H2H_PRIOR_MATCHES } from '../../engine/mpLeagueScore';
+import { MP_LEAGUE_LOCK_MAX_MS } from '../../types/mpLeague';
 import {
   STAFF_COACH_CATEGORY_LABELS,
   STAFF_COACH_CHEM_LIFT,
@@ -1766,6 +1767,20 @@ export function SystemGuideContent({
                   역대 강팀 비교(시즌 점수 단독) · 1대1 블라인드 드래프트([빠른 선발] · 2배속 동기화 · 경기 전/공개·하프타임·연장 템포 &amp; 1:1 밀착 마크) 별도 지원
                 </div>
               </div>
+            </div>
+            <div className="rounded-md border border-sky-400/25 bg-sky-500/8 p-2.5 text-[11px]">
+              <div className="font-bold text-sky-200">멈추지 않는 방 · 공정한 맞대결 (v12.65)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>
+                  전술 편집 {Math.round(MP_LEAGUE_LOCK_MAX_MS.tactics / 60000)}분 · 인터뷰 {MP_LEAGUE_LOCK_MAX_MS.interview / 1000}초 · 부상 교체 {MP_LEAGUE_LOCK_MAX_MS.injury / 1000}초가 지나면 마지막으로 저장한 스쿼드로 진행합니다. 남은 시간은 일시정지 줄에 보입니다.
+                </li>
+                <li>방장의 진행 결과는 방 · 시즌 · 진행 단계로 정해져, 방장이 새로고침해도 같은 결과가 나옵니다. 방장이 끊기면 친구 화면에 &apos;방장 연결 대기&apos;가 뜹니다.</li>
+                <li>1대1 블라인드 대전은 홈 이점 없는 중립 경기장(NEUTRAL)입니다.</li>
+                <li>
+                  맞대결 점수는 {MP_H2H_PRIOR_MATCHES}경기를 반반 나눈 것처럼 50%로 당겨 계산합니다. 경기 수가 적을수록 결과 하나의 무게가 줄어듭니다.
+                </li>
+                <li>트레이드 제안은 같은 포지션 맞교환이 먼저 오고, 이미 떠난 선수를 원하는 제안은 사라집니다.</li>
+              </ul>
             </div>
           </div>
         </div>

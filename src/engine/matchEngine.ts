@@ -121,6 +121,8 @@ import {
 export const USER_CLUB_ID = 'user-club';
 
 export interface UserMatchContext {
+  /** v12.65: neutral ground (1v1 arena) — neither side gets the home goal edge */
+  neutralVenue?: boolean;
   userClubId: string;
   starters: Player[];
   bench?: Player[];
@@ -703,7 +705,14 @@ interface EffectiveTeamStrength {
   xgBonus: number;
   oppXgPenalty: number;
   possessionBonus: number;
+  /** v12.65: set on the home side when the match is on neutral ground (no home goal edge) */
+  neutralVenue?: boolean;
 }
+
+/** Base expected goals before strengths and bonuses: home edge 1.40 vs 1.11, neutral ground the mean of the two. */
+export const XG_BASE_HOME = 1.4;
+export const XG_BASE_AWAY = 1.11;
+export const XG_BASE_NEUTRAL = (XG_BASE_HOME + XG_BASE_AWAY) / 2;
 
 function computeManagerTraitModifiers(params: {
   traitId: ManagerTraitId | null;
@@ -916,6 +925,7 @@ function resolveMatchStrengths(params: {
   const awayUserCtx = isAwayUser ? userContext : opponentUserContext;
   const homeIsHuman = Boolean(homeUserCtx);
   const awayIsHuman = Boolean(awayUserCtx);
+  const neutralVenue = Boolean(userContext?.neutralVenue || opponentUserContext?.neutralVenue);
 
   const homeManager = homeIsHuman ? null : getClubManager(homeClub);
   const awayManager = awayIsHuman ? null : getClubManager(awayClub);
@@ -2004,6 +2014,8 @@ function resolveMatchStrengths(params: {
     awayAiAceMark,
   );
 
+  if (neutralVenue) home.neutralVenue = true;
+
   return {
     home,
     away,
@@ -2102,11 +2114,13 @@ export function computeExpectedGoals(
   const awayExp =
     kAtt * (away.att - home.def) + kMid * (away.mid - home.mid);
 
+  const baseHome = home.neutralVenue ? XG_BASE_NEUTRAL : XG_BASE_HOME;
+  const baseAway = home.neutralVenue ? XG_BASE_NEUTRAL : XG_BASE_AWAY;
   const lambdaHome = softenExpectedGoals(
-    1.40 * Math.exp(homeExp) + home.xgBonus - away.oppXgPenalty,
+    baseHome * Math.exp(homeExp) + home.xgBonus - away.oppXgPenalty,
   );
   const lambdaAway = softenExpectedGoals(
-    1.11 * Math.exp(awayExp) + away.xgBonus - home.oppXgPenalty,
+    baseAway * Math.exp(awayExp) + away.xgBonus - home.oppXgPenalty,
   );
 
   return { lambdaHome, lambdaAway };

@@ -30,13 +30,23 @@ const CUP_STAGES: CupStageId[] = ['r16', 'qf', 'sf', 'final'];
 const UCL_KO_STAGES: UclKnockoutStage[] = ['playoff', 'r16', 'qf', 'sf', 'final'];
 
 /**
- * Head-to-head points: (3 per win + 1 per draw) / (3 x matches played) scaled to 1,500,
- * so the weight is identical whether 2, 3 or 4 friends play.
+ * v12.65: head-to-head share is pulled toward 50% as if this many extra matches had been split.
+ * A 2-friend room plays only about two meetings, so one result used to swing 750 points and the
+ * friend ranking was decided by head-to-heads alone; with more meetings (3~4 friends) the record
+ * itself speaks louder.
+ */
+export const MP_H2H_PRIOR_MATCHES = 2;
+
+/**
+ * Head-to-head points: (3 per win + 1 per draw + 1.5 per prior match) / (3 x (played + prior))
+ * scaled to at most 1,500.
  */
 export function computeMpH2HPoints(record: MpH2HRecord): number {
   if (record.played <= 0) return 0;
-  const earned = record.won * 3 + record.drawn;
-  return Math.round((earned / (record.played * 3)) * MP_H2H_MAX_POINTS);
+  const earned = record.won * 3 + record.drawn + 1.5 * MP_H2H_PRIOR_MATCHES;
+  return Math.round(
+    (earned / ((record.played + MP_H2H_PRIOR_MATCHES) * 3)) * MP_H2H_MAX_POINTS,
+  );
 }
 
 /** Per-friend view of the shared cup bracket (fills the single-user `userEliminatedAt` field). */
