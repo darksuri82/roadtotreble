@@ -62,6 +62,63 @@ function round2(v: number): number {
   return Math.round(v * 100) / 100;
 }
 
+function smoothstep01(t: number): number {
+  const x = clamp(t, 0, 1);
+  return x * x * (3 - 2 * x);
+}
+
+/**
+ * v12.63.0 — continuous counter curves (no 45 gate, no 72 / OVR 85 / streak 10 · 14 steps).
+ * Severity starts at exposure 36 (four straight matches) and reaches 1.0 at 74, smoothly.
+ */
+export const COUNTER_SEVERITY_START = 36;
+export const COUNTER_SEVERITY_FULL = 74;
+
+export function counterSeverityCurve(exposureScore: number): number {
+  return smoothstep01(
+    (exposureScore - COUNTER_SEVERITY_START) / (COUNTER_SEVERITY_FULL - COUNTER_SEVERITY_START),
+  );
+}
+
+/** 0 at exposure 45 → 1 at 76: how deep into "danger" the read is (replaces the tier === 'danger' gate). */
+export function counterDangerRamp(exposureScore: number): number {
+  return smoothstep01((exposureScore - EXPOSURE_WARNING_THRESHOLD) / 31);
+}
+
+/** Manager reading ability 0.30..1.00 from OVR (unchanged line: (ovr - 70) / 16). */
+export function counterIntelScale(aiManagerOvr: number): number {
+  return clamp((aiManagerOvr - 70) / 16, 0.3, 1.0);
+}
+
+/** Sharp-read multiplier 1.00..1.15: grows with both danger depth and manager OVR 78 → 86. */
+export function counterEliteReadMult(exposureScore: number, aiManagerOvr: number): number {
+  return 1 + 0.15 * counterDangerRamp(exposureScore) * clamp((aiManagerOvr - 78) / 8, 0, 1);
+}
+
+/** Rigidity escalation 1.00..1.35: grows from 8 to 14 straight identical matches, scaled by danger depth. */
+export function counterRigidityMult(exposureScore: number, consecutiveExactStreak: number): number {
+  return 1 + 0.35 * clamp((consecutiveExactStreak - 8) / 6, 0, 1) * counterDangerRamp(exposureScore);
+}
+
+/**
+ * Chance (0..0.98) that the opposing manager deploys the ideal counter tactic instead of the previewed one.
+ * Continuous in exposure, manager OVR and rigidity (replaces the OVR 88 / 85 / 80 tiers).
+ */
+export function estimateCounterSwitchChance(params: {
+  exposureScore: number;
+  aiManagerOvr: number;
+  consecutiveExactStreak?: number;
+}): number {
+  const { exposureScore, aiManagerOvr, consecutiveExactStreak = 0 } = params;
+  const readiness = smoothstep01((exposureScore - COUNTER_SEVERITY_START) / 20);
+  if (readiness <= 0) return 0;
+  const t = clamp((aiManagerOvr - 72) / 18, 0, 1);
+  const danger = counterDangerRamp(exposureScore);
+  const rigidity = clamp((consecutiveExactStreak - 8) / 6, 0, 1) * danger;
+  const base = 0.05 + 0.55 * t + danger * (0.15 + 0.35 * t) + 0.12 * rigidity;
+  return round2(clamp(readiness * base, 0, 0.98));
+}
+
 export function createInitialTacticalAdaptationState(): TacticalAdaptationState {
   return {
     history: [],
@@ -252,33 +309,28 @@ export function computePitchCounterSeverity(
   aiManagerOvr: number,
   userManagerTraitId?: ManagerTraitId | null,
 ): number {
-  if (exposureScore < EXPOSURE_WARNING_THRESHOLD) return 0;
-  const aiIntelScale = clamp((aiManagerOvr - 70) / 16, 0.30, 1.0);
-  const severity = clamp(
-    (exposureScore - 36) / (EXPOSURE_DANGER_THRESHOLD - 36),
-    0,
-    1.0,
-  );
-  const eliteDangerBoost =
-    exposureScore >= EXPOSURE_DANGER_THRESHOLD &&
-    aiManagerOvr >= ELITE_AI_COUNTER_OVR_THRESHOLD
-      ? 1.15
-      : 1.0;
+  const severity = counterSeverityCurve(exposureScore);
+  if (severity <= 0) return 0;
   const damageMult =
     userManagerTraitId === 'total_football'
       ? 1 - TOTAL_FOOTBALL_COUNTER_DAMAGE_REDUCTION
       : 1;
   return round2(
-    clamp(severity * aiIntelScale * eliteDangerBoost, 0, 1.0) * damageMult,
+    clamp(
+      severity * counterIntelScale(aiManagerOvr) * counterEliteReadMult(exposureScore, aiManagerOvr),
+      0,
+      1.0,
+    ) * damageMult,
   );
 }
 
 /**
  * Evaluates how strongly an AI manager counters the user's repeated pattern before/during the 1st half.
- * Scales directly with `aiManager.ovr` (from `aiManagers.ts`) so elite tacticians (OVR 85+)
+ * Scales directly with `aiManager.ovr` (from `aiManagers.ts`) so elite tacticians
  * punish rigid patterns decisively with unpredicted counter tactics and steep match penalties,
  * mid-table managers apply meaningful tactical counters once tape builds up,
- * and persistent 10+/14+ match rigidity escalates penalties further (+20% / +35%).
+ * and persistent rigidity escalates penalties further (smoothly up to +35% at 14 straight matches).
+ * v12.63.0: severity, sharp-read, rigidity and switch chance are continuous curves (no gates or tiers).
  */
 export function evaluateAiPreMatchCounter(params: {
   exposure: TacticalExposureEvaluation;
@@ -298,9 +350,10 @@ export function evaluateAiPreMatchCounter(params: {
     rng,
   } = params;
   const aiManagerOvr = aiManager.ovr;
-  const aiIntelScale = round2(clamp((aiManagerOvr - 70) / 16, 0.30, 1.0));
+  const aiIntelScale = round2(counterIntelScale(aiManagerOvr));
+  const baseSeverity = counterSeverityCurve(exposure.exposureScore);
 
-  if (exposure.exposureScore < EXPOSURE_WARNING_THRESHOLD) {
+  if (baseSeverity <= 0) {
     return {
       exposureScore: exposure.exposureScore,
       tier: exposure.tier,
@@ -322,67 +375,37 @@ export function evaluateAiPreMatchCounter(params: {
     };
   }
 
-  // Normalize against the real 8-match danger threshold (72) so 8 consecutive matches hits full severity
-  const baseSeverity = clamp(
-    (exposure.exposureScore - 36) / (EXPOSURE_DANGER_THRESHOLD - 36),
-    0,
-    1.0,
-  );
-  // Elite tacticians (OVR 85+) apply an extra sharp tactical-read multiplier once pattern enters 'danger'
-  const eliteDangerMult =
-    exposure.tier === 'danger' && aiManagerOvr >= ELITE_AI_COUNTER_OVR_THRESHOLD
-      ? 1.15
-      : exposure.tier === 'danger' && aiManagerOvr >= 80
-        ? 1.08
-        : 1.0;
+  // v12.63.0: every factor is a continuous curve — no exposure gate, no OVR tiers, no streak steps
   const counterStrength = round2(
-    clamp(baseSeverity * aiIntelScale * eliteDangerMult, 0, 1.0),
+    clamp(
+      baseSeverity * counterIntelScale(aiManagerOvr) * counterEliteReadMult(exposure.exposureScore, aiManagerOvr),
+      0,
+      1.0,
+    ),
   );
-  // Persistent rigidity escalation when user refuses to adjust tactics for 10+ / 14+ straight matches
-  const rigidityMult =
-    exposure.tier === 'danger' && exposure.consecutiveExactStreak >= 14
-      ? 1.35
-      : exposure.tier === 'danger' && exposure.consecutiveExactStreak >= 10
-        ? 1.2
-        : 1.0;
+  const rigidityMult = counterRigidityMult(exposure.exposureScore, exposure.consecutiveExactStreak);
   const counterDamageMult =
     userManagerTraitId === 'total_football'
       ? 1 - TOTAL_FOOTBALL_COUNTER_DAMAGE_REDUCTION
       : 1;
   const effectivePenaltyScale = counterStrength * rigidityMult * counterDamageMult;
 
-  // Determine whether the AI switches its 1st-half tactic to counter the user's predictable style
+  // Whether the opposing manager switches its 1st-half tactic to counter the user's predictable style
   const idealCounter = getBestCounterTactic(userTactic);
   let overrideAiTactic: TacticId | null = null;
   let counterTiming: 'kickoff' | 'first_half' | null = null;
   let counterMinute = 0;
 
-  if (idealCounter !== aiDefaultTactic && exposure.exposureScore >= EXPOSURE_WARNING_THRESHOLD) {
-    let switchProb = 0;
-    if (aiManagerOvr >= 88) {
-      switchProb = clamp(
-        (exposure.tier === 'danger' ? 0.88 : 0.56) + counterStrength * 0.12,
-        0.56,
-        0.98,
-      );
-    } else if (aiManagerOvr >= ELITE_AI_COUNTER_OVR_THRESHOLD) {
-      switchProb = clamp(
-        (exposure.tier === 'danger' ? 0.78 : 0.44) + counterStrength * 0.18,
-        0.44,
-        0.94,
-      );
-    } else if (aiManagerOvr >= 80) {
-      switchProb = clamp(0.36 + counterStrength * 0.46, 0.36, 0.82);
-    } else {
-      switchProb = clamp(0.16 + counterStrength * 0.32, 0.16, 0.48);
-    }
-    if (rigidityMult > 1.0) {
-      switchProb = clamp(switchProb + 0.12, 0, 0.98);
-    }
-    const roll = rng ? rng() : counterStrength >= 0.42 ? 0.2 : 0.8;
+  if (idealCounter !== aiDefaultTactic) {
+    const switchProb = estimateCounterSwitchChance({
+      exposureScore: exposure.exposureScore,
+      aiManagerOvr,
+      consecutiveExactStreak: exposure.consecutiveExactStreak,
+    });
+    const roll = rng ? rng() : 0.5;
     if (roll < switchProb) {
       overrideAiTactic = idealCounter;
-      // Elite tacticians may either ambush right from kickoff OR twist mid-1st-half (18'~28')
+      // Either ambush right from kickoff OR twist mid-1st-half (18'~28')
       const timingRoll = rng ? rng() : roll;
       if (timingRoll < 0.62) {
         counterTiming = 'kickoff';
@@ -503,4 +526,45 @@ export function recordMatchTacticalAdaptation(params: {
     highestAlertedTier: nextHighest,
     pendingAlert,
   };
+}
+
+/**
+ * v12.63.0 — assistant-coach auto-variation for skipped / instant matches.
+ * Skipping never touches the tactics room, so a skipped season used to repeat one `(formation, tactic)`
+ * into full counter danger. When the preferred tactic reaches the warning band, the assistant plays the
+ * least-read alternative for that match (preferred → balanced → the rest, ties keep that order).
+ * Direct play is untouched: an explicit next-match tactic always wins over this.
+ */
+export const SKIP_AUTO_VARIATION_TRIGGER = EXPOSURE_WARNING_THRESHOLD;
+const AUTO_VARIATION_ORDER: readonly TacticId[] = [
+  'balanced',
+  'possession',
+  'counter',
+  'wingplay',
+  'gegenpressing',
+];
+
+export function pickAutoVariedTactic(params: {
+  history: readonly TacticalHistoryEntry[];
+  formation: FormationId;
+  preferred: TacticId;
+  staffCoachId?: StaffCoachId | null;
+  managerTraitId?: ManagerTraitId | null;
+}): TacticId {
+  const { history, formation, preferred, staffCoachId = null, managerTraitId = null } = params;
+  const scoreOf = (tactic: TacticId) =>
+    evaluateTacticalExposure({ history, formation, tactic, staffCoachId, managerTraitId }).exposureScore;
+  const preferredScore = scoreOf(preferred);
+  if (preferredScore < SKIP_AUTO_VARIATION_TRIGGER) return preferred;
+  let best = preferred;
+  let bestScore = preferredScore;
+  for (const tactic of AUTO_VARIATION_ORDER) {
+    if (tactic === preferred) continue;
+    const score = scoreOf(tactic);
+    if (score < bestScore) {
+      best = tactic;
+      bestScore = score;
+    }
+  }
+  return best;
 }

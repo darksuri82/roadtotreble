@@ -441,6 +441,42 @@ function Step4Visual() {
         </div>
       </div>
 
+      {/* v12.63.0: 계단 없는 파훼 곡선 · 코치 자동 변주 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">파훼 곡선 · 코치 변주</span>
+          <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+            v12.63
+          </span>
+        </div>
+        <div className="flex h-8 items-end gap-px rounded bg-canvas px-1.5 pb-1" aria-hidden="true">
+          {[0, 0, 0, 0, 0.04, 0.14, 0.3, 0.5, 0.7, 0.86, 0.96, 1, 1].map((h, i) => (
+            <span
+              key={i}
+              className={`flex-1 rounded-t-sm ${h >= 0.7 ? 'bg-rose-400/70' : h > 0 ? 'bg-amber-400/60' : 'bg-slate-500/30'}`}
+              style={{ height: `${Math.max(8, h * 100)}%` }}
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-amber-200">노출도 36 → 74</span>
+            <span className="block text-[8.5px] text-slate-400">대응이 서서히 커짐</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-rose-200">카운터 %</span>
+            <span className="block text-[8.5px] text-slate-400">모든 감독 경고 띠</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-emerald-200">코치 변주</span>
+            <span className="block text-[8.5px] text-slate-400">넘기는 경기만</span>
+          </div>
+        </div>
+        <p className="text-[10px] leading-snug text-slate-400 break-keep">
+          빠른 진행으로 넘기는 경기는 노출도 45부터 수석코치가 그 경기만 전술을 바꿉니다. 상대별로 직접 고르면 더 높은 순위를 노릴 수 있습니다.
+        </p>
+      </div>
+
       {/* v12.62.0: 끊기지 않는 라이브 공격 · 결과 시드 고정 미니 도식 */}
       <div className="rounded-md bg-panel p-2.5 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">

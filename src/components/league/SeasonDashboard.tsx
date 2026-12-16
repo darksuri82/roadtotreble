@@ -1584,7 +1584,7 @@ export function SeasonDashboard() {
                 }}
                 spotlight={nextMatchSpotlight}
                 onSelectTactic={(tId) => {
-                  setNextMatchTactic(tId === season.defaultTactic ? null : tId);
+                  setNextMatchTactic(tId);
                   handleIntermissionTacticTouch();
                 }}
                 onChangeFormation={(f) => {
@@ -2863,7 +2863,7 @@ export function SeasonDashboard() {
           roleFamiliarity={season.roleFamiliarity}
           focusedPlayerIds={season.focusedDevelopmentPlayerIds}
           onSelectTactic={(tId) =>
-            setNextMatchTactic(tId === season.defaultTactic ? null : tId)
+            setNextMatchTactic(tId)
           }
           onChangeFormation={changeFormation}
           onSwapSquad={swapSquadPositions}

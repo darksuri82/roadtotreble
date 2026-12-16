@@ -784,6 +784,8 @@ export interface SeasonState {
   replacedClubName: string;
   defaultTactic: TacticId;
   nextMatchTactic: TacticId | null;
+  /** v12.63.0: assistant varies the tactic on skipped / instant matches once exposure hits the warning band (undefined = on) */
+  skipAutoVariation?: boolean;
   clubs: Club[];
   aiRosters: Record<string, Player[]>; // 11 starters per AI club for individual stats
   fixtures: Fixture[];

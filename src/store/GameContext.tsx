@@ -192,6 +192,7 @@ import {
 } from '../engine/standingsEngine';
 import {
   createInitialTacticalAdaptationState,
+  pickAutoVariedTactic,
   recordMatchTacticalAdaptation,
 } from '../engine/tacticalAdaptationEngine';
 import { evaluateTeamTacticalProfile } from '../engine/unifiedTacticsEngine';
@@ -2114,6 +2115,28 @@ function evaluateNextUpcomingSpotlightForState(params: {
   });
 }
 
+/**
+ * v12.63.0: the tactic a skipped / instant match is played with.
+ * An explicit next-match tactic (tactics room) always wins; otherwise the default tactic,
+ * varied by the assistant once its exposure reaches the warning band (unless switched off).
+ */
+function resolveSkipMatchTactic(
+  season: SeasonState,
+  formation: FormationId,
+  managerTraitId: ManagerTraitId | null,
+  honourNextMatchTactic = true,
+): TacticId {
+  if (honourNextMatchTactic && season.nextMatchTactic) return season.nextMatchTactic;
+  if (season.skipAutoVariation === false) return season.defaultTactic;
+  return pickAutoVariedTactic({
+    history: season.tacticalAdaptation?.history ?? [],
+    formation,
+    preferred: season.defaultTactic,
+    staffCoachId: season.staffCoach?.hiredCoachId ?? null,
+    managerTraitId,
+  });
+}
+
 function simulateFullSingleRound(
   season: SeasonState,
   formation: FormationId,
@@ -3007,6 +3030,7 @@ type GameAction =
     }
   | { type: 'SELECT_LEAGUE'; payload: { leagueId: LeagueId } }
   | { type: 'SET_NEXT_MATCH_TACTIC'; payload: { tactic: TacticId | null } }
+  | { type: 'SET_SKIP_AUTO_VARIATION'; payload: { enabled: boolean } }
   | { type: 'SET_NEXT_MATCH_GAMBIT'; payload: { gambit: PreMatchGambitId } }
   | { type: 'START_LIVE_MATCH' }
   | { type: 'ENTER_HALFTIME_LOCKER' }
@@ -5758,6 +5782,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'SET_SKIP_AUTO_VARIATION': {
+      if (!state.season) return state;
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          skipAutoVariation: action.payload.enabled,
+        },
+      };
+    }
+
     case 'SET_NEXT_MATCH_GAMBIT': {
       if (!state.season) return state;
       return {
@@ -7665,8 +7700,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
-      const activeTactic =
-        state.season.nextMatchTactic ?? state.season.defaultTactic;
+      const activeTactic = resolveSkipMatchTactic(
+        state.season,
+        state.formation,
+        state.manager.traitId,
+      );
 
       // UCL 1-match skip
       if (state.phase === 'ucl' && state.season.ucl) {
@@ -7992,13 +8030,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
+      // v12.63.0: next-match tactic first, else the assistant's auto-variation of the default
+      const skipTactic = resolveSkipMatchTactic(
+        state.season,
+        state.formation,
+        state.manager.traitId,
+      );
+
       // Resolve any pending cup stage first so cup stays strictly synchronized with league
       let workingSeason = state.season;
       if (workingSeason.cup?.pendingStage) {
         workingSeason = syncCupAfterRound({
           season: workingSeason,
           formation: state.formation,
-          tactic: workingSeason.defaultTactic,
+          tactic: skipTactic,
           managerTraitId: state.manager.traitId,
           starters: filledStarters,
           bench: filledBench,
@@ -8019,7 +8064,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       let nextSeason = simulateFullSingleRound(
         workingSeason,
         state.formation,
-        workingSeason.defaultTactic,
+        skipTactic,
         state.manager.traitId,
         filledStarters,
         filledBench,
@@ -8036,10 +8081,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         },
       );
 
+      nextSeason = { ...nextSeason, nextMatchTactic: null };
       nextSeason = syncCupAfterRound({
         season: nextSeason,
         formation: state.formation,
-        tactic: nextSeason.defaultTactic,
+        tactic: skipTactic,
         managerTraitId: state.manager.traitId,
         starters: filledStarters,
         bench: filledBench,
@@ -8150,7 +8196,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
-          tactic: currentSeason.defaultTactic,
+          tactic: resolveSkipMatchTactic(currentSeason, state.formation, state.manager.traitId),
           managerTraitId: state.manager.traitId,
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
@@ -8207,10 +8253,15 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         const loopBench = workingBenchSlots.filter(
           (p): p is Player => p !== null,
         );
+        const loopTactic = resolveSkipMatchTactic(
+          currentSeason,
+          state.formation,
+          state.manager.traitId,
+        );
         currentSeason = simulateFullSingleRound(
           currentSeason,
           state.formation,
-          currentSeason.defaultTactic,
+          loopTactic,
           state.manager.traitId,
           loopStarters,
           loopBench,
@@ -8221,6 +8272,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             teamStyle: state.teamStyle,
           },
         );
+        currentSeason = { ...currentSeason, nextMatchTactic: null };
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
           currentSeason.awakenedPlayers,
@@ -8233,7 +8285,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
-          tactic: currentSeason.defaultTactic,
+          tactic: resolveSkipMatchTactic(currentSeason, state.formation, state.manager.traitId),
           managerTraitId: state.manager.traitId,
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
@@ -8358,7 +8410,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
-          tactic: currentSeason.defaultTactic,
+          tactic: resolveSkipMatchTactic(currentSeason, state.formation, state.manager.traitId),
           managerTraitId: state.manager.traitId,
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
@@ -8404,10 +8456,15 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ) {
           break;
         }
+        const loopTactic = resolveSkipMatchTactic(
+          currentSeason,
+          state.formation,
+          state.manager.traitId,
+        );
         currentSeason = simulateFullSingleRound(
           currentSeason,
           state.formation,
-          currentSeason.defaultTactic,
+          loopTactic,
           state.manager.traitId,
           workingStartersSlots.filter((p): p is Player => p !== null),
           workingBenchSlots.filter((p): p is Player => p !== null),
@@ -8418,6 +8475,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             teamStyle: state.teamStyle,
           },
         );
+        currentSeason = { ...currentSeason, nextMatchTactic: null };
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
           currentSeason.awakenedPlayers,
@@ -8429,7 +8487,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
-          tactic: currentSeason.defaultTactic,
+          tactic: resolveSkipMatchTactic(currentSeason, state.formation, state.manager.traitId),
           managerTraitId: state.manager.traitId,
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
@@ -10718,8 +10776,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
-      const activeTactic =
-        state.season.nextMatchTactic ?? state.season.defaultTactic;
+      const activeTactic = resolveSkipMatchTactic(
+        state.season,
+        state.formation,
+        state.manager.traitId,
+      );
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
         userClubName: state.userClub.name,
         formation: state.formation,
@@ -10942,8 +11003,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
-      const activeTactic =
-        state.season.nextMatchTactic ?? state.season.defaultTactic;
+      const activeTactic = resolveSkipMatchTactic(
+        state.season,
+        state.formation,
+        state.manager.traitId,
+      );
       const workingConditions: PlayerConditionMap = {
         ...state.season.playerConditions,
       };
@@ -11375,8 +11439,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       let nextTrackers = state.season.achievementTrackers;
 
       if (finalUcl && !finalUcl.completed) {
-        const activeTactic =
-          state.season.nextMatchTactic ?? state.season.defaultTactic;
+        const activeTactic = resolveSkipMatchTactic(
+          state.season,
+          state.formation,
+          state.manager.traitId,
+        );
         const chem = calculateChemistry(
           state.formation,
           filledStarters,
@@ -15115,6 +15182,7 @@ interface GameContextValue {
   ) => void;
   selectLeague: (leagueId: LeagueId) => void;
   setNextMatchTactic: (tactic: TacticId | null) => void;
+  setSkipAutoVariation: (enabled: boolean) => void;
   setNextMatchGambit: (gambit: PreMatchGambitId) => void;
   startLiveMatch: () => void;
   enterHalftimeLocker: () => void;
@@ -16306,6 +16374,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
       setNextMatchTactic: (tactic) =>
         dispatch({ type: 'SET_NEXT_MATCH_TACTIC', payload: { tactic } }),
+      setSkipAutoVariation: (enabled) =>
+        dispatch({ type: 'SET_SKIP_AUTO_VARIATION', payload: { enabled } }),
       setNextMatchGambit: (gambit) =>
         dispatch({ type: 'SET_NEXT_MATCH_GAMBIT', payload: { gambit } }),
       startLiveMatch: () => dispatch({ type: 'START_LIVE_MATCH' }),

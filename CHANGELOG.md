@@ -5,6 +5,24 @@
 
 ---
 
+## v12.63.0 — 계단 없는 파훼 곡선 · 모든 감독의 카운터 확률 · 빠른 진행 코치 변주 · 이벤트 성공 확률
+
+> 롤백: 로컬 태그 `stable-before-v12.63.0` (`b43a8c4`, `v12.62.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 버프 식 없음(기존 파훼 식의 계단을 곡선으로 · 스킵 경로 전술 선택). 회귀는 `v1263CounterCurvesAndSkipVariation.test.ts`.
+
+- **1. 연속 곡선 (`tacticalAdaptationEngine.ts`)**
+  - `counterSeverityCurve(score)` = smoothstep((score − 36) / 38) — 45 게이트 제거(`COUNTER_SEVERITY_START 36` · `FULL 74`). `counterIntelScale(ovr)` = clamp((ovr − 70)/16, 0.3, 1).
+  - `counterEliteReadMult` = 1 + 0.15 × dangerRamp × clamp((ovr − 78)/8) (이전: danger && OVR 85 → 1.15 / 80 → 1.08). `counterDangerRamp` = smoothstep((score − 45)/31).
+  - `counterRigidityMult` = 1 + 0.35 × clamp((streak − 8)/6) × dangerRamp (이전: 10경기 1.20 · 14경기 1.35).
+  - `estimateCounterSwitchChance` = readiness × (0.05 + 0.55t + danger × (0.15 + 0.35t) + 0.12 × rigidity), t = clamp((ovr − 72)/18), readiness = smoothstep((score − 36)/20), 상한 0.98(이전: OVR 88/85/80 단계). rng 없을 때 굴림 0.5.
+  - `computePitchCounterSeverity` · `evaluateAiPreMatchCounter`가 같은 곡선 사용. 기준점: OVR 92 · 노출도 76 → 강도 1.0 유지, 노출도 36 이하 → 0.
+- **2. 스킵 경로 전술 (`tacticalAdaptationEngine.ts` · `GameContext.tsx` · `types/game.ts`)**
+  - `pickAutoVariedTactic`: 기본 전술 노출도 ≥ `SKIP_AUTO_VARIATION_TRIGGER(45)`이면 balanced → possession → counter → wingplay → gegenpressing 중 노출도가 가장 낮은 전술.
+  - `resolveSkipMatchTactic(season, formation, trait, honourNext)`: `nextMatchTactic` 우선 → `skipAutoVariation === false`면 기본 → 자동 변주. `SIMULATE_ONE_FAST_ROUND` · `SIMULATE_TO_NEXT_TRANSFER` · `SKIP_TO_SEASON_END`(라운드마다, 첫 라운드 뒤 `nextMatchTactic` 해제) · `SIMULATE_SINGLE_MATCH_INSTANT` · UCL 일괄 3곳. `START_LIVE_MATCH`는 그대로.
+  - `SeasonState.skipAutoVariation?`(undefined = 켬) · 액션 `SET_SKIP_AUTO_VARIATION` · 컨텍스트 `setSkipAutoVariation`. `FastSimModal`에 [코치 변주] 스위치 + `?`.
+  - `SeasonDashboard`가 기본 전술을 골라도 `setNextMatchTactic(tId)`(이전: null로 저장돼 '손대지 않음'과 구분 불가).
+- **3. 화면**: `MatchDayTacticsRoom` 경고 띠 OVR 85 조건 제거 + 카운터 전환 가능성 %. `ManagerEventModal` 위험 선택지에 `성공 N%`(해석 시 굴리는 `choice.successChance` 그대로). 가이드 표의 전환 범위를 `estimateCounterSwitchChance`로 계산.
+- **4. 측정 (스마트 정책 하네스, EPL 첫 시즌 10번, 같은 스쿼드)**: 방치 40.7점 · 평균 14.9위 · 강등 4 → 60.2점 · 7.5위 · 강등 0. 스마트 69.8 → 71.9점. 격차 +29.1 → +11.7.
+
 ## v12.62.0 — 끊기지 않는 라이브 공격 · 결과를 따라가는 찬스 흐름 · 다시 굴릴 수 없는 생방송 결과 · 선방 기록 배지
 
 > 롤백: 로컬 태그 `stable-before-v12.62.0` (`6441163`, `v12.61.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 능력치 · 밸런스 식 변경 없음(라이브 흐름 · 결정성 · 표시). 회귀는 `v1262LiveParity.test.ts`.

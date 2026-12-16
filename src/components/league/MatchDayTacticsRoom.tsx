@@ -38,6 +38,9 @@ import {
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
 import { buildAiTeamStyleTweaks } from '../../engine/teamStyleEngine';
 import {
+  COUNTER_SEVERITY_FULL,
+  COUNTER_SEVERITY_START,
+  estimateCounterSwitchChance,
   evaluateTacticalExposure,
   EXPOSURE_DANGER_THRESHOLD,
   EXPOSURE_WARNING_THRESHOLD,
@@ -1092,8 +1095,8 @@ export function MatchDayTacticsRoom({
                         guideTab="tactics"
                         items={[
                           '최근 8경기에서 같은 포메이션+전술을 반복하면 노출도가 완만하게 누적됩니다(약 8경기 연속 시 파훼 경계 도달).',
-                          `노출도 ${EXPOSURE_WARNING_THRESHOLD} 이상 시 주의(배지 표시), ${EXPOSURE_DANGER_THRESHOLD} 이상 시 파훼 경계(스카우팅 팝업 1회 알림) 구간에 진입합니다.`,
-                          'OVR 85+ 상대 명장은 높은 노출도에서 프리뷰와 다른 전반 카운터 전술을 킥오프 또는 전반 중반에 기습 가동할 수 있습니다.',
+                          `상대의 대응은 노출도 ${COUNTER_SEVERITY_START}부터 서서히 붙어 ${COUNTER_SEVERITY_FULL} 부근에서 최대가 됩니다. ${EXPOSURE_WARNING_THRESHOLD} 이상은 주의 배지, ${EXPOSURE_DANGER_THRESHOLD} 이상은 파훼 경계(스카우팅 알림 1회)입니다.`,
+                          '상대 감독 OVR이 높을수록 더 강하게 읽고, 프리뷰와 다른 카운터 전술을 꺼낼 가능성도 커집니다. 주의 구간에서는 그 가능성을 % 로 보여 줍니다.',
                           '포메이션이나 전술 스타일을 1경기라도 변주하면 노출도가 즉시 낮아집니다.',
                         ]}
                       />
@@ -1111,8 +1114,7 @@ export function MatchDayTacticsRoom({
             </div>
 
             {tacticalExposure &&
-              tacticalExposure.exposureScore >= EXPOSURE_WARNING_THRESHOLD &&
-              oppManager.ovr >= 85 && (
+              tacticalExposure.exposureScore >= EXPOSURE_WARNING_THRESHOLD && (
                 <div
                   className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border px-2.5 py-1.5 text-[10.5px] ${
                     tacticalExposure.exposureScore >= EXPOSURE_DANGER_THRESHOLD
@@ -1121,7 +1123,15 @@ export function MatchDayTacticsRoom({
                   }`}
                 >
                   <span className="font-bold break-keep">
-                    상대 명장 파훼 위험 ({oppManager.name} OVR {oppManager.ovr}): 프리뷰({TACTICS[opponent.defaultTactic].shortName})와 다른 전반 카운터 전술 가능
+                    {oppManager.name}(OVR {oppManager.ovr}) 카운터 전술 가능성 약{' '}
+                    {Math.round(
+                      estimateCounterSwitchChance({
+                        exposureScore: tacticalExposure.exposureScore,
+                        aiManagerOvr: oppManager.ovr,
+                        consecutiveExactStreak: tacticalExposure.consecutiveExactStreak,
+                      }) * 100,
+                    )}
+                    % · 프리뷰({TACTICS[opponent.defaultTactic].shortName})와 다른 전술
                   </span>
                   <span className="text-[10px] font-semibold opacity-85 whitespace-nowrap">
                     전술·포메이션 변주 권장

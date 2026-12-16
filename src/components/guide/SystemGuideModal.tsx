@@ -107,9 +107,13 @@ import {
   ADAPTATION_MAX_POSSESSION_PENALTY,
   ADAPTATION_MAX_USER_XG_PENALTY,
   COACH_ADAPTATION_MITIGATION,
+  COUNTER_SEVERITY_FULL,
+  COUNTER_SEVERITY_START,
   ELITE_AI_COUNTER_OVR_THRESHOLD,
+  estimateCounterSwitchChance,
   EXPOSURE_DANGER_THRESHOLD,
   EXPOSURE_WARNING_THRESHOLD,
+  SKIP_AUTO_VARIATION_TRIGGER,
 } from '../../engine/tacticalAdaptationEngine';
 import {
   BOTTLENECK_THRESHOLD,
@@ -197,6 +201,16 @@ function jumpToGuideSection(sectionId: string): void {
   if (el) {
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+}
+
+
+/** v12.63.0: guide rows read the real continuous switch-chance curve (warning 54 → danger 76). */
+function counterSwitchRange(ovr: number): string {
+  const lo = Math.round(estimateCounterSwitchChance({ exposureScore: 54, aiManagerOvr: ovr }) * 100);
+  const hi = Math.round(
+    estimateCounterSwitchChance({ exposureScore: 76, aiManagerOvr: ovr, consecutiveExactStreak: 8 }) * 100,
+  );
+  return `${lo}~${hi}%`;
 }
 
 export function SystemGuideContent({
@@ -840,7 +854,7 @@ export function SystemGuideContent({
                 상대 감독 등급별 파훼 타격 (전술 변주 필수)
               </div>
               <span className="hud-chip border-rose-400/35 bg-rose-500/15 text-rose-200">
-                명장 기준 OVR {ELITE_AI_COUNTER_OVR_THRESHOLD}+
+                노출도 {COUNTER_SEVERITY_START}부터 연속 상승 · {COUNTER_SEVERITY_FULL} 최대
               </span>
             </div>
             <div className="overflow-x-auto">
@@ -859,7 +873,7 @@ export function SystemGuideContent({
                       하위권 (OVR ≤79)
                     </td>
                     <td className="px-2.5 py-2 text-slate-400 whitespace-nowrap">제한적</td>
-                    <td className="px-2.5 py-2 text-slate-400 whitespace-nowrap">16~48%</td>
+                    <td className="px-2.5 py-2 text-slate-400 whitespace-nowrap">{counterSwitchRange(76)}</td>
                     <td className="px-2.5 py-2 text-slate-400">
                       기본 대응 (최소 30% 반영) · 10경기+ 고정 시 체감 상승
                     </td>
@@ -869,7 +883,7 @@ export function SystemGuideContent({
                       중상위권 (OVR 80~84)
                     </td>
                     <td className="px-2.5 py-2 text-amber-300 whitespace-nowrap">맞춤 대응</td>
-                    <td className="px-2.5 py-2 text-amber-200 whitespace-nowrap">36~82%</td>
+                    <td className="px-2.5 py-2 text-amber-200 whitespace-nowrap">{counterSwitchRange(82)}</td>
                     <td className="px-2.5 py-2 text-slate-300">
                       실효 라인 약 -1.8~-2.6 · 찬스/점유 점진 압박
                     </td>
@@ -882,7 +896,7 @@ export function SystemGuideContent({
                       정밀 파훼
                     </td>
                     <td className="px-2.5 py-2 font-semibold text-rose-200 whitespace-nowrap">
-                      78~98% (킥오프·전반 18&apos;~28&apos;)
+                      {counterSwitchRange(88)} (킥오프·전반 18&apos;~28&apos;)
                     </td>
                     <td className="px-2.5 py-2 text-rose-100">
                       실효 A-{ADAPTATION_MAX_ATT_PENALTY} / M-{ADAPTATION_MAX_MID_PENALTY} / D-
@@ -897,10 +911,13 @@ export function SystemGuideContent({
             <div className="space-y-1 text-[10.5px] text-slate-400">
               <div>
                 • <strong className="text-rose-200">장기 고정 가중:</strong> 동일 포메이션·전술을{' '}
-                <strong className="text-white">10경기+ 연속</strong> 고집하면 파훼 타격{' '}
-                <strong className="text-amber-300">×1.20</strong>,{' '}
-                <strong className="text-white">14경기+ 연속</strong> 고집하면{' '}
-                <strong className="text-rose-300">×1.35</strong>로 추가 증폭됩니다.
+                <strong className="text-white">8경기</strong> 넘게 고집하면 파훼 타격이 경기마다 조금씩 커져{' '}
+                <strong className="text-white">14경기 연속</strong>에서{' '}
+                <strong className="text-rose-300">×1.35</strong>에 이릅니다. 감독 등급 · 노출도 · 고정 기간은 모두 계단 없이 이어지는 곡선입니다(v12.63).
+              </div>
+              <div>
+                • <strong className="text-emerald-300">코치 자동 변주:</strong> 빠른 진행 · 즉시 결과로 넘기는 경기는 기본 전술의 노출도가{' '}
+                <strong className="text-white">{SKIP_AUTO_VARIATION_TRIGGER}</strong> 이상이면 수석코치가 그 경기만 가장 덜 읽힌 전술로 내보냅니다. 전술실에서 다음 경기 전술을 고르면 그대로 두며, 빠른 진행 창의 [코치 변주] 버튼으로 끌 수 있습니다.
               </div>
               <div>
                 • 2D 중계에서도 파훼 발동 시 상대의 압박 반경·라인 규율·역습 가속이 즉시 상승하고,

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.58.0 ~ v12.62.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.59.0 ~ v12.63.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12620' | 'v12610' | 'v12600' | 'v12590' | 'v12580';
+type WhatsNewTabId = 'v12630' | 'v12620' | 'v12610' | 'v12600' | 'v12590';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12630', label: '계단 없는 파훼 곡선·모든 감독의 카운터 확률·빠른 진행 코치 변주·이벤트 성공 확률', badge: '12.63.0' },
   { id: 'v12620', label: '끊기지 않는 라이브 공격·결과를 따라가는 찬스 흐름·다시 굴릴 수 없는 생방송 결과·선방 기록 배지', badge: '12.62.0' },
   { id: 'v12610', label: '세이브 보호·이어하기·포지션 맞춰 들어가는 새 선수·부상자 빼는 자동 라인업·예산 지키는 자동 드래프트·확인 한 번 더', badge: '12.61.0' },
   { id: 'v12600', label: '팀 스타일 5축·스타일 지도·경기 중 한 번에 주는 지시·체력과 공간이 정하는 대가·상대 팀 컬러', badge: '12.60.0' },
   { id: 'v12590', label: '상시 볼 마스터리·압박 탈출·임팩트 충격파·킬패스 궤적·감아 차기 리본·이중 움직임·공동 수상·끊기지 않는 배당 그래프', badge: '12.59.0' },
-  { id: 'v12580', label: '닿아야 부는 반칙·몸을 던지는 선수·다이빙 캐치·도움닫기 골킥·대형 갖춘 세트피스·그린 선 그대로의 오프사이드·조금 더 긴 경기', badge: '12.58.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12620');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12630');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,48 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12630' && (
+            <UpdateSheet
+              version="v12.63.0"
+              isLatest
+              headline="읽히면 서서히, 넘겨도 무너지지 않게"
+              sections={[
+                {
+                  title: '파훼',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">계단 없는 곡선</strong>: 노출도 36부터 서서히 붙어 74 부근에서 최대. 감독 OVR · 고정 기간도 끊김 없이 이어집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">모든 감독에게 경고 띠</strong>가 뜨고, 카운터 전술을 꺼낼 가능성을 %로 보여 줍니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '빠른 진행 · 이벤트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">코치 자동 변주</strong>: 넘기는 경기는 노출도 45부터 수석코치가 그 경기만 전술을 바꿉니다. 빠른 진행 창에서 끌 수 있습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">다음 경기 전술</strong>은 빠른 진행에서도 그대로 들어갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">이벤트 성공 확률</strong>이 승부수 · 고위험 답변 옆에 붙습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12620' && (
             <UpdateSheet
               version="v12.62.0"
-              isLatest
               headline="직접 보는 경기가 결과와 정직하게"
               sections={[
                 {
@@ -418,67 +456,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-yellow-300">공동 수상 · 이어지는 선</strong>: 득점 · 도움 · 무실점이 같으면 공동 수상합니다. 배당 그래프 선은 끊기지 않고, 하프타임에 바꾼 전술이 후반 교체 화면에 그대로 보입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12580' && (
-            <UpdateSheet
-              version="v12.58.0"
-              headline="닿아야 부는 반칙 · 몸을 던지는 선수 · 다이빙 캐치 · 도움닫기 골킥 · 대형 갖춘 세트피스 · 그린 선 그대로의 오프사이드 · 조금 더 긴 경기"
-              sections={[
-                {
-                  title: '닿아야 부는 반칙',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">멀리서 부는 반칙 없음</strong>: 반칙 판정 순간 두 선수 거리가 평균 <code className="text-rose-200">3.2m</code>(최대 12m)였던 것을, 몸이 실제로 닿는 거리 안에서만 불리게 바꿨습니다(평균 <code className="text-rose-200">0.9m</code> · 최대 <code className="text-rose-200">1.3m</code>).
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">달려드는 수비</strong>: 조금 멀면 수비수가 먼저 몸을 던지고, 그 사이에 닿지 못하면 반칙이 아닙니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '몸을 던지는 선수',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">다이빙 캐치 · 발 뻗는 블록</strong>: 골키퍼는 몸을 날려 슈팅을 품에 안고, 수비수는 슈팅 앞에 발을 뻗어 막습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">전력 복귀 · 끝까지 쫓기</strong>: 공이 뒤로 넘어가면 수비수가 전력으로 돌아오고, 나가려는 공은 끝까지 쫓아가 슬라이딩으로 살리기도 합니다. 파포스트의 빈 동료에게는 크로스를 더 높게 넘겨 줍니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '골키퍼와 세트피스',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">도움닫기 골킥</strong>: 노리는 쪽 골 에어리어에 공을 놓고, 차는 거리만큼 물러났다가 달려와 찹니다. 공을 잡으면 박스를 걸으며 살핀 뒤 굴려 주기 · 오버암 스로 · 사이드 발리 · 빌드업 · 펀트 중 고릅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-violet-300">대형 갖춘 세트피스</strong>: 코너킥과 박스 앞 프리킥은 핵심 선수들이 자리를 잡은 뒤에 찹니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '오프사이드와 경기 시간',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">그린 선 그대로</strong>: VAR 화면의 선과 같은 좌표로 판정하고, 슈팅이 키퍼 · 골대 · 수비수에 맞고 나온 공도 오프사이드 위치였다면 반칙입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">조금 더 긴 경기</strong>: 1배속 하프가 약 <code className="text-sky-200">1분 50초 → 2분</code>으로 늘어 빌드업과 세트피스에 여유가 생겼습니다.
                       </p>
                     </>
                   ),
