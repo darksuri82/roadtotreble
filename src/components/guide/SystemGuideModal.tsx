@@ -24,6 +24,8 @@ import {
   AWAKENING_SUPERSTAR_MAX_GAIN,
   AWAKENING_SUPERSTAR_OVR_THRESHOLD,
   AWAKENING_SUPERSTAR_RATE_MULT,
+  AWAKENING_SEASON_CARRY_CAP,
+  AWAKENING_SEASON_CARRY_RATIO,
   AWAKENING_THIRD_COUNT_MULT,
 } from '../../engine/awakeningEngine';
 import {
@@ -1087,6 +1089,13 @@ export function SystemGuideContent({
                 시즌 0~3명 · 시대별 클래식 0%
               </span>
             </div>
+            <div className="rounded-md border border-rose-400/25 bg-rose-500/8 p-2.5 text-[11px]">
+              <div className="font-bold text-rose-200">한 시즌에 몰리지 않게 · 이어지는 게이지 (v12.64)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>이번 시즌에 이미 각성한 선수가 늘수록 다음 선수의 집중 육성 속도가 조금씩 느려집니다(1명 뒤 약 56%, 2명 뒤 약 38%).</li>
+                <li>시즌이 끝날 때 못 채운 게이지의 {Math.round(AWAKENING_SEASON_CARRY_RATIO * 100)}%(최대 {AWAKENING_SEASON_CARRY_CAP})는 팀에 남은 선수에게 이어집니다. 키우던 선수를 지키면 다음 시즌이 빨라집니다.</li>
+              </ul>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
               <div className="rounded-md bg-rose-500/8 p-2.5 space-y-1">
                 <div className="font-bold text-rose-200">실제 활약 반영 요소</div>
@@ -1110,8 +1119,8 @@ export function SystemGuideContent({
                 리그 <strong className="text-white">[스쿼드/전술]</strong> · UCL <strong className="text-white">[스쿼드]</strong> · 스토리 모드 화면 우측 상단에서 <strong className="text-white">[목록/기록 ↔ 훈련장 ↔ 아카데미 ↔ 성장 기록]</strong> 탭을 전환해
                 좌측 포메이션·시너지선을 실시간으로 보며 최대 2명을 훈련장에 보내고, 성골 유스 아카데미를 상시 관리할 수 있습니다.
                 <strong className="text-sky-300">[성장 기록]</strong>은 역할 실전 스탯 상승 · 스타일 해금 · 포텐 각성 · 유스/오프시즌 성장을 선수별 최근 40건까지 시간순으로 모아 보여 주며(전체 · 능력치 성장 · 스타일 해금 · 포텐 각성), 선수 상세 창의 [성장 기록]에서도 볼 수 있습니다.
-                주포지션 선발 기준으로 <strong className="text-emerald-200">3박자 풀충족 시 일반 약 26~33경기 · 성골 유스 약 20~26경기</strong>,{' '}
-                <strong className="text-sky-200">2박자 충족 시 일반 약 56~76경기 · 성골 유스 약 40~55경기</strong>(3박자 대비 2배+ 느림) 내외에서{' '}
+                주포지션 선발 기준으로 <strong className="text-emerald-200">3박자 풀충족 시 일반 약 30~38경기 · 성골 유스 약 24~31경기</strong>,{' '}
+                <strong className="text-sky-200">2박자 충족 시 일반 약 66~89경기 · 성골 유스 약 47~65경기</strong>(3박자 대비 2배+ 느림) 내외에서{' '}
                 <strong className="text-violet-300">⚡ 잠재력 꿈틀(100%)</strong> 전조를 거쳐 각성에 도달합니다. (1박자 이하는 120~150경기+ 극미량 · 95% 대기, 85~89 고OVR은 난육성)
               </div>
               <div>
@@ -1530,7 +1539,7 @@ export function SystemGuideContent({
                   <div className="text-slate-300">
                     시즌 1 개막부터 현 감독 철학 궁합(약 70% · 1~2명+ 확정), 자연 멀티 포지션(약 75% · 2명+ 확정), <strong className="text-sky-200">우리 스쿼드 다수 국적 연동(1~2명)</strong>을 갖춘 17~19세 <strong className="text-white">OVR 74~80</strong> 성골 유스 3명이 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(일반 원석 74~77 · 1군 유망주 76~78 · <strong className="text-amber-300">희귀 초신성 77~80, 기수당 24% 최대 1명 · 극희귀 최대 95 세대급 천재 포함</strong> · 유일 GK 방출 금지).
                     실제 잠재력 수치는 비공개이며 <strong className="text-sky-200">별점(2.5~5.0)·추정 구간·신뢰도</strong> 스카우트 리포트로 표시됩니다(약 20% 과대/과소 착시 포함 · 1군 실전 <strong className="text-white">0~4G 낮음 → 5~11G 보통 → 12G+ 높음</strong>으로 수렴 · 정점 도달 시 안내 배지 전환).
-                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30%(3박자 약 20~26경기) · 유지비/재계약 면제(OVR 84↓ 무료 · 85+ 성골 50% 우대)</strong> · 구단 시너지급 <strong className="text-slate-100">성골 유대(플래티넘 백금선)</strong> · <strong className="text-emerald-200">실전 출전 확정 성장(6.5 EXP마다 OVR +1, 시즌 최대 +4, 잠재력 상한 준수)</strong>을 지원하며, <strong className="text-rose-300">영구 각성 상승분은 잠재력 한계치에서 제외(한계 돌파)</strong>되어 각성 후에도 본래 잠재력만큼 추가 성장합니다.
+                    성골 유스는 <strong className="text-emerald-300">적응기 0 · 훈련 가속 +30%(3박자 약 24~31경기) · 유지비/재계약 면제(OVR 84↓ 무료 · 85+ 성골 50% 우대)</strong> · 구단 시너지급 <strong className="text-slate-100">성골 유대(플래티넘 백금선)</strong> · <strong className="text-emerald-200">실전 출전 확정 성장(6.5 EXP마다 OVR +1, 시즌 최대 +4, 잠재력 상한 준수)</strong>을 지원하며, <strong className="text-rose-300">영구 각성 상승분은 잠재력 한계치에서 제외(한계 돌파)</strong>되어 각성 후에도 본래 잠재력만큼 추가 성장합니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">

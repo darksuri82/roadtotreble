@@ -71,6 +71,40 @@ export const MAX_FOCUSED_DEVELOPMENT_PLAYERS = 2;
 export const FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR = 84;
 export const FOCUSED_DEVELOPMENT_MAX_OVR = 89;
 export const PREMONITION_PROGRESS_THRESHOLD = 100;
+
+/**
+ * v12.64.0 — squad saturation: every awakening already earned this season slows the next one's
+ * focused-development pace (1st: ×1.00, 2nd: ×0.56, 3rd: ×0.38 …). Continuous in the count, never a block.
+ */
+export const AWAKENING_SEASON_SATURATION = 0.8;
+/** v12.64.0: overall focused-development pace (with the season carry below, awakening stays a ~1-per-season reward). */
+export const AWAKENING_PACE_MULT = 0.85;
+export function getAwakeningSeasonSaturationMult(awakenedThisSeason: number): number {
+  const n = Number.isFinite(awakenedThisSeason) ? Math.max(0, awakenedThisSeason) : 0;
+  return 1 / (1 + AWAKENING_SEASON_SATURATION * n);
+}
+
+/**
+ * v12.64.0 — season carry: 25% of an unfinished development gauge (at most 30) stays with players who are
+ * still at the club and have not awakened yet. Work on a player is not wiped by the summer.
+ */
+export const AWAKENING_SEASON_CARRY_RATIO = 0.25;
+export const AWAKENING_SEASON_CARRY_CAP = 30;
+export function carryAwakeningProgressIntoNewSeason(
+  prev: Record<string, number> | undefined,
+  squad: readonly (Pick<Player, 'id' | 'awakening'> | null | undefined)[],
+): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!prev) return out;
+  for (const p of squad) {
+    if (!p || p.awakening) continue;
+    const v = prev[p.id];
+    if (typeof v !== 'number' || !Number.isFinite(v) || v <= 0) continue;
+    const carried = Math.round(Math.min(AWAKENING_SEASON_CARRY_CAP, v * AWAKENING_SEASON_CARRY_RATIO) * 100) / 100;
+    if (carried > 0) out[p.id] = carried;
+  }
+  return out;
+}
 /**
  * v12.43.0: 집중 육성 페이스 소폭 절제(~15% 감속) — 3박자 풀 공명 `1.18 → 0.98`
  * (일반 약 26~33경기 · 성골 유스 약 20~26경기). 점화 확률·`+OVR` 보상 폭은 그대로.
@@ -1103,6 +1137,10 @@ export function evaluatePostMatchAwakening(
   const nextProgressByPlayerId: Record<string, number> = {
     ...awakeningProgressByPlayerId,
   };
+  const awakenedThisSeasonCount = Object.values(existingAwakenedPlayers).filter((record) =>
+    seasonNumber === undefined ? Boolean(record) : isAwakeningRecordFromSeason(record, seasonNumber),
+  ).length;
+  const seasonSaturationMult = getAwakeningSeasonSaturationMult(awakenedThisSeasonCount);
 
   const hasSynergyContext = Boolean(
     slotSynergies && Object.keys(slotSynergies).length > 0,
@@ -1266,6 +1304,8 @@ export function evaluatePostMatchAwakening(
         delta = perfBase * tierMult;
       }
 
+      // v12.64.0: the more of the squad already awakened this season, the slower the next one (story focus exempt)
+      if (!isStoryFocusPlayer) delta *= seasonSaturationMult * AWAKENING_PACE_MULT;
       if (cond?.injury) delta *= 0.4;
       if (staffCoachId === 'sys_potential_dev') {
         delta *= 1.15;

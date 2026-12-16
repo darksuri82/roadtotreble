@@ -13920,8 +13920,16 @@ export function compactGameStateForStorage(
       }
     : state.dynasty;
 
+  // v12.64: the season-end handoff (~370K chars: both squads, every league's stats and awards) is
+  // already written to its own key by savePhase2Handoff. Its only reader in the save, the season
+  // summary's UCL qualifier table, uses season.uclQualifiedSummary first and can rebuild the rest
+  // from the season itself, so the copy inside the career save is dropped.
+  const keepPhase2Handoff =
+    state.phase2Handoff !== null && !season.uclQualifiedSummary && !aggressive;
+
   return {
     ...state,
+    phase2Handoff: keepPhase2Handoff ? state.phase2Handoff : null,
     season: sanitizedSeason,
     ...(sanitizedDynasty ? { dynasty: sanitizedDynasty } : {}),
   };

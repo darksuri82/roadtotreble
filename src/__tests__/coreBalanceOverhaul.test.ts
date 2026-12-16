@@ -370,25 +370,25 @@ describe('Core Balance Overhaul (v12.12.0) — 3-Pillar Regression Suite', () =>
       expect(n2Awk.length).toBe(seeds.length);
       expect(y2Awk.length).toBe(seeds.length);
 
-      // 3-of-3 Normal ~26-33G, never <19G
+      // 3-of-3 Normal ~26-33G, never <19G (v12.64.0: pace ×0.85 → ~29-37G, within one season)
       expect(avg(n3Awk)).toBeGreaterThanOrEqual(25);
-      expect(avg(n3Awk)).toBeLessThanOrEqual(35);
+      expect(avg(n3Awk)).toBeLessThanOrEqual(38);
       expect(Math.min(...n3Awk)).toBeGreaterThanOrEqual(19);
 
       // 3-of-3 Youth ~20-26G (homegrown +30% kept), faster than normal, never <14G
       expect(avg(y3Awk)).toBeGreaterThanOrEqual(18.5);
-      expect(avg(y3Awk)).toBeLessThanOrEqual(28);
+      expect(avg(y3Awk)).toBeLessThanOrEqual(33); // v12.64.0: pace ×0.85 (was 28)
       expect(avg(y3Awk)).toBeLessThan(avg(n3Awk));
       expect(Math.min(...y3Awk)).toBeGreaterThanOrEqual(14);
 
       // 2-of-3 Normal ~56-76G (>1.85x slower than 3-of-3)
       expect(avg(n2Awk)).toBeGreaterThanOrEqual(54);
-      expect(avg(n2Awk)).toBeLessThanOrEqual(82);
+      expect(avg(n2Awk)).toBeLessThanOrEqual(96); // v12.64.0: pace ×0.85 (was 82)
       expect(avg(n2Awk) / avg(n3Awk)).toBeGreaterThanOrEqual(1.85);
 
       // 2-of-3 Youth ~40-55G
       expect(avg(y2Awk)).toBeGreaterThanOrEqual(38);
-      expect(avg(y2Awk)).toBeLessThanOrEqual(60);
+      expect(avg(y2Awk)).toBeLessThanOrEqual(70); // v12.64.0: pace ×0.85 (was 60)
       expect(avg(y2Awk)).toBeLessThan(avg(n2Awk));
 
       // 1-of-3 after 38 matches stays well below 50% progress and never triggers awakening

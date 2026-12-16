@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.59.0 ~ v12.63.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.60.0 ~ v12.64.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12630' | 'v12620' | 'v12610' | 'v12600' | 'v12590';
+type WhatsNewTabId = 'v12640' | 'v12630' | 'v12620' | 'v12610' | 'v12600';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12640', label: '한 시즌에 몰리지 않는 각성·이어지는 육성 게이지·계단 없는 재계약비', badge: '12.64.0' },
   { id: 'v12630', label: '계단 없는 파훼 곡선·모든 감독의 카운터 확률·빠른 진행 코치 변주·이벤트 성공 확률', badge: '12.63.0' },
   { id: 'v12620', label: '끊기지 않는 라이브 공격·결과를 따라가는 찬스 흐름·다시 굴릴 수 없는 생방송 결과·선방 기록 배지', badge: '12.62.0' },
   { id: 'v12610', label: '세이브 보호·이어하기·포지션 맞춰 들어가는 새 선수·부상자 빼는 자동 라인업·예산 지키는 자동 드래프트·확인 한 번 더', badge: '12.61.0' },
   { id: 'v12600', label: '팀 스타일 5축·스타일 지도·경기 중 한 번에 주는 지시·체력과 공간이 정하는 대가·상대 팀 컬러', badge: '12.60.0' },
-  { id: 'v12590', label: '상시 볼 마스터리·압박 탈출·임팩트 충격파·킬패스 궤적·감아 차기 리본·이중 움직임·공동 수상·끊기지 않는 배당 그래프', badge: '12.59.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12630');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12640');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,48 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12640' && (
+            <UpdateSheet
+              version="v12.64.0"
+              isLatest
+              headline="공들여 키운 만큼 강해지게"
+              sections={[
+                {
+                  title: '각성 · 육성',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">한 시즌에 몰리지 않게</strong>: 이미 각성한 선수가 늘수록 다음 선수의 육성 속도가 느려집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">이어지는 게이지</strong>: 못 채운 게이지의 25%(최대 30)가 다음 시즌으로 이어집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">저절로 강해지지 않음</strong>: 손대지 않은 팀은 시즌이 지나도 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '재계약',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">계단 없는 재계약비</strong>: OVR 1 차이로 비용이 크게 뛰지 않습니다. 시대 클래식도 OVR에 따라 이어서 오릅니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">가벼워진 저장</strong>: 시즌 마감 뒤 저장이 빠듯한 브라우저에서도 실패하지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12630' && (
             <UpdateSheet
               version="v12.63.0"
-              isLatest
               headline="읽히면 서서히, 넘겨도 무너지지 않게"
               sections={[
                 {
@@ -395,67 +433,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • <strong className="text-yellow-300">감독과 스쿼드에 따라</strong>: 상대 구단도 감독 성향과 선수 구성에 맞춘 자기 스타일로 뜁니다. 경기 전 전술실에서 두 팀의 스타일 지도를 나란히 볼 수 있습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12590' && (
-            <UpdateSheet
-              version="v12.59.0"
-              headline="상시 볼 마스터리 · 압박 탈출 · 임팩트 충격파 · 킬패스 궤적 · 감아 차기 리본 · 박스 안 이중 움직임 · 공동 수상 · 끊기지 않는 배당 그래프"
-              sections={[
-                {
-                  title: '상시 볼 마스터리',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">평소 터치부터 다르게</strong>: 드리블이 좋은 선수는 수비수가 붙을수록 발에 붙는 터치 · 어깨 속임 · 엉덩이로 버티기 · 발바닥 끌기 · 헛다리로 공을 지킵니다. 능력치와 플레이스타일에 따라 섞여 나오고, 서툰 수비수는 그냥 찹니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">압박 탈출</strong>: 앞이 막힌 미드필더는 아웃사이드 훅 · 발바닥 피벗 · 회전 턴으로 빠져나가고, 달려드는 압박은 공을 세워 흘려보냅니다(라 파우사). 새 동작 <code className="text-sky-200">12종</code>이 생겼습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '임팩트 이펙트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">충격파 · 궤적 · 리본</strong>: 강슛 · 발리 · 오버헤드킥에 충격파가 퍼지고, 킬패스는 금빛 궤적, 원터치 패스는 은빛 궤적과 불꽃, 감아 차기는 휘는 리본을 남깁니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">배속별</strong>: 1배속은 전부, 2배속은 핵심만 선명하게, 4배속은 지금처럼 가볍게 그립니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '박스 안 공격',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">컷인 감아 차기</strong>: 안으로 파고드는 측면 선수가 감아 차기 지점을 더 자주 찾고, 휘는 공은 골키퍼가 한 박자 늦게 읽습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">이중 움직임</strong>: 크로스가 나올 때 공격수가 공 쪽으로 나오는 척하다 마커 등 뒤로 파고듭니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '기록과 시상',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">연장 골은 한 번만</strong>: 경기 기록에 연장 골이 두 번 나오던 문제와, 교체 선수처럼 평점 표에 없던 내 선수의 골 · 도움 · 평점이 빠지던 문제를 고쳤습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-yellow-300">공동 수상 · 이어지는 선</strong>: 득점 · 도움 · 무실점이 같으면 공동 수상합니다. 배당 그래프 선은 끊기지 않고, 하프타임에 바꾼 전술이 후반 교체 화면에 그대로 보입니다.
                       </p>
                     </>
                   ),

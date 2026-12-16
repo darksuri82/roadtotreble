@@ -794,6 +794,35 @@ export function computeOffseasonFinanceSummary(params: {
   };
 }
 
+/** v12.64.0: renewal share of market value, piecewise-linear through the old step anchors (82 → 0.48 … 90 → 0.90). */
+const RENEWAL_RATIO_ANCHORS: readonly (readonly [number, number])[] = [
+  [82, 0.48],
+  [83.5, 0.52],
+  [85.5, 0.6],
+  [87.5, 0.72],
+  [89, 0.82],
+  [90, 0.9],
+];
+export function getActiveRenewalRatio(ovr: number): number {
+  const first = RENEWAL_RATIO_ANCHORS[0];
+  const last = RENEWAL_RATIO_ANCHORS[RENEWAL_RATIO_ANCHORS.length - 1];
+  if (!(ovr > first[0])) return first[1];
+  if (ovr >= last[0]) return last[1];
+  for (let i = 1; i < RENEWAL_RATIO_ANCHORS.length; i += 1) {
+    const [x1, y1] = RENEWAL_RATIO_ANCHORS[i];
+    if (ovr <= x1) {
+      const [x0, y0] = RENEWAL_RATIO_ANCHORS[i - 1];
+      return Math.round((y0 + ((ovr - x0) / (x1 - x0)) * (y1 - y0)) * 1000) / 1000;
+    }
+  }
+  return last[1];
+}
+
+/** v12.64.0: Era Classic 1-season fee grows with OVR (89 → €78M, 92 → ~€92M, 95 → €105M) instead of 3 steps. */
+export function getClassicRenewalCostM(ovr: number): number {
+  return Math.round(Math.max(78, Math.min(110, 78 + (ovr - 89) * 4.5)));
+}
+
 /**
  * Computes 1-season special contract renewal fees for Era Classic players on the user's squad.
  */
@@ -803,7 +832,7 @@ export function buildClassicContractsList(
   const items: OffseasonClassicContractItem[] = [];
   for (const p of squad) {
     if (!p || !p.isLegend) continue;
-    const renewalCostM = p.ovr >= 95 ? 105 : p.ovr >= 92 ? 92 : 78;
+    const renewalCostM = getClassicRenewalCostM(p.ovr);
     items.push({
       player: p,
       renewalCostM,
@@ -1752,8 +1781,7 @@ export function computeActiveRenewalCostM(params: {
   const { player, loyaltyDiscountPct = 0, surchargePct = 0 } = params;
   const mv = computePlayerMarketValueM(player);
   if (player.isLegend) {
-    const cost = player.ovr >= 95 ? 105 : player.ovr >= 92 ? 92 : 78;
-    return { baseMarketValueM: mv, renewalCostM: cost };
+    return { baseMarketValueM: mv, renewalCostM: getClassicRenewalCostM(player.ovr) };
   }
 
   const isHomegrown = Boolean(player.isHomegrownYouth || player.isYouthAcademy);
@@ -1761,12 +1789,8 @@ export function computeActiveRenewalCostM(params: {
     return { baseMarketValueM: mv, renewalCostM: 0 };
   }
 
-  let ratio = 0.48;
-  if (player.ovr >= 90) ratio = 0.9;
-  else if (player.ovr === 89) ratio = 0.82;
-  else if (player.ovr >= 87) ratio = 0.72;
-  else if (player.ovr >= 85) ratio = 0.6;
-  else if (player.ovr >= 83) ratio = 0.52;
+  // v12.64.0: continuous renewal ratio (was 82 / 83 / 85 / 87 / 89 / 90 steps) — same anchors, no cliffs
+  const ratio = getActiveRenewalRatio(player.ovr);
 
   const baseRawCost = Math.max(12, Math.round(mv * ratio));
   if (isHomegrown) {

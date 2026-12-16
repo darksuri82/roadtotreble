@@ -357,19 +357,20 @@ describe('Awakening 3-Condition Balance & Tempo Tuning', () => {
     const res3of3 = res3of3_82;
 
     // v12.43.0 (~15~22% slower): 3-of-3 normal reliably awakens inside ~26..33 matches
+    // v12.64.0: focused pace ×0.85 → ~29..37 matches, still inside one 38-match league season
     expect(res3of3.rate).toBeGreaterThanOrEqual(0.95);
     expect(res3of3.avg).toBeGreaterThanOrEqual(25.5);
-    expect(res3of3.avg).toBeLessThanOrEqual(34);
+    expect(res3of3.avg).toBeLessThanOrEqual(38);
 
     // Homegrown youth keeps clear speed advantage over normal 3-of-3 (~20..26 matches, +30% kept)
     expect(resYouth3of3.avg).toBeLessThan(res3of3.avg);
     expect(resYouth3of3.avg).toBeGreaterThanOrEqual(18.5);
-    expect(resYouth3of3.avg).toBeLessThanOrEqual(27);
+    expect(resYouth3of3.avg).toBeLessThanOrEqual(32); // v12.64.0: pace ×0.85 (was 27)
 
     // All three 2-of-3 pairs land in ~56..76 match window (>1.85x slower than 3-of-3)
     for (const r of [res2SynOvr, res2SynMgr, res2OvrMgr3, res2OvrMgr2]) {
       expect(r.avg).toBeGreaterThanOrEqual(52);
-      expect(r.avg).toBeLessThanOrEqual(80);
+      expect(r.avg).toBeLessThanOrEqual(94); // v12.64.0: pace ×0.85 (was 80)
       expect(r.avg / res3of3.avg).toBeGreaterThanOrEqual(1.85);
     }
     // 1-of-3 rarely ever pops inside a 38-match season

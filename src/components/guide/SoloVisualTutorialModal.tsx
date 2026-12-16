@@ -978,16 +978,44 @@ function Step5Visual() {
             </div>
             <div className="flex items-center justify-between gap-2 text-[9.5px] text-slate-400 tabular-nums">
               <span>
-                <strong className="text-rose-200">3박자</strong> 약 26~33G
+                <strong className="text-rose-200">3박자</strong> 약 30~38G
               </span>
               <span>
-                <strong className="text-sky-200">2박자</strong> 약 56~76G
+                <strong className="text-sky-200">2박자</strong> 약 66~89G
               </span>
               <span>
                 <strong className="text-emerald-300">성골</strong> +30%
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.64.0: 한 시즌에 몰리지 않는 각성 · 이어지는 게이지 미니 도식 */}
+        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">각성 속도 · 시즌 이월</span>
+            <span className="hud-chip border-rose-400/40 bg-rose-500/12 text-rose-200 whitespace-nowrap">
+              v12.64
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold tabular-nums" aria-hidden="true">
+            {[
+              { label: '첫 각성', pct: 100 },
+              { label: '두 번째', pct: 56 },
+              { label: '세 번째', pct: 38 },
+            ].map((row) => (
+              <div key={row.label} className="rounded bg-canvas px-1 py-1.5 space-y-1">
+                <span className="block text-rose-200">{row.label}</span>
+                <span className="mx-1 block h-1.5 rounded-full bg-slate-500/25">
+                  <span className="block h-full rounded-full bg-rose-400/70" style={{ width: `${row.pct}%` }} />
+                </span>
+                <span className="block text-[8.5px] text-slate-400">육성 속도 {row.pct}%</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            한 시즌에 각성이 몰리면 다음 선수는 느려집니다. 못 채운 게이지의 25%(최대 30)는 팀에 남은 선수에게 다음 시즌으로 이어집니다.
+          </p>
         </div>
 
         {/* v12.43.0: 📈 성장 기록 탭 미리보기 */}
@@ -1158,7 +1186,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '5. 훈련·유스·FA',
     headline: '훈련장 육성 · 성골 유스 아카데미 · 피치 프리뷰 & 실시간 배당',
     bullets: [
-      '[훈련장] 집중 육성은 ① 시너지 4선+ · ② OVR 84 이하 · ③ 감독 궁합 3박자가 계단식으로 반영되어 3박자 일반 약 26~33경기(성골 유스 약 20~26경기), 2박자 일반 약 56~76경기(유스 약 40~55경기) 내외로 영구 각성에 도달하며, 각성 상승분은 잠재력 한계치에서 제외되어 진정한 한계 돌파로 누적됩니다. 성골 유스 3명(OVR 74~80 · 극희귀 최대 95 세대 천재 · 비공개 잠재력 스카우트 리포트 · €0 콜업 · 훈련 +30% · 성골 유대 백금선)과 함께 키워 보세요.',
+      '[훈련장] 집중 육성은 ① 시너지 4선+ · ② OVR 84 이하 · ③ 감독 궁합 3박자가 계단식으로 반영되어 3박자 일반 약 30~38경기(성골 유스 약 24~31경기), 2박자 일반 약 66~89경기(유스 약 47~65경기) 내외로 영구 각성에 도달하며, 각성 상승분은 잠재력 한계치에서 제외되어 진정한 한계 돌파로 누적됩니다. 성골 유스 3명(OVR 74~80 · 극희귀 최대 95 세대 천재 · 비공개 잠재력 스카우트 리포트 · €0 콜업 · 훈련 +30% · 성골 유대 백금선)과 함께 키워 보세요.',
       '스쿼드 [📈 성장 기록] 탭에서 역할 실전 스탯 상승 · 스타일 해금 · 포텐 각성 · 유스 성장을 시간순으로 모아 보고, 대시보드 [실시간 배당] · 반환점 [전반기 중간결산] · 상시 [FA 영입]으로 시즌 중 라인업을 정비하세요.',
     ],
     visual: <Step5Visual />,

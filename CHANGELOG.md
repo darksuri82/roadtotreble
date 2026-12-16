@@ -5,6 +5,17 @@
 
 ---
 
+## v12.64.0 — 한 시즌에 몰리지 않는 각성 · 이어지는 육성 게이지 · 계단 없는 재계약비
+
+> 롤백: 로컬 태그 `stable-before-v12.64.0` (`aac7f3f`, `v12.63.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 버프 없음(각성 속도 하향 · 시즌 경계 보존 · 재계약 곡선). 회귀는 `v1264GrowthSaturationCarryAndRenewal.test.ts`.
+
+- **1. 각성 (`awakeningEngine.ts`)**
+  - `getAwakeningSeasonSaturationMult(n) = 1 / (1 + 0.8n)`(n = 이번 시즌 각성 기록 수) × `AWAKENING_PACE_MULT 0.85`를 집중 육성 `delta`에 곱함(스토리 핵심 선수 제외, 부상 감쇠 전).
+  - `carryAwakeningProgressIntoNewSeason(prev, squad)`: 팀에 남은 미각성 선수 게이지 × 0.25, 최대 30. `dynastyReducerHelpers.ts` 새 시즌 생성에서 `{}` 대신 사용.
+  - 측정(성장 프로브, 4특성 × 2회 × 3시즌, 기준 `aac7f3f`): smart 0.79 → 0.75/시즌(S1 9 → 5), youth 1.67 → 1.21, passive 0.08 · OVR +0.21/시즌.
+- **2. 재계약 (`offseasonEngine.ts`)**: `getActiveRenewalRatio(ovr)` = (82, 0.48) · (83.5, 0.52) · (85.5, 0.60) · (87.5, 0.72) · (89, 0.82) · (90, 0.90) 구간 선형. `getClassicRenewalCostM(ovr)` = clamp(78 + (ovr − 89) × 4.5, 78, 110).
+- **3. 저장 크기 (`GameContext.tsx` `compactGameStateForStorage`)**: `phase2Handoff`(약 37만 자, `savePhase2Handoff`가 별도 키에 이미 저장)를 `season.uclQualifiedSummary`가 있거나 aggressive 이상 단계면 저장본에서 null로. 유일한 저장본 독자 `SeasonSummary`는 `uclQualifiedSummary` → 시즌 데이터 재계산 순으로 대체. 38R 저장 비상 단계 61~84만 자 → 약 47만 자, `v817AntiExploitAndPersistence` 2 · 6번의 간헐 실패(기준 커밋에서도 4회 중 2회) 해소.
+
 ## v12.63.0 — 계단 없는 파훼 곡선 · 모든 감독의 카운터 확률 · 빠른 진행 코치 변주 · 이벤트 성공 확률
 
 > 롤백: 로컬 태그 `stable-before-v12.63.0` (`b43a8c4`, `v12.62.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 버프 식 없음(기존 파훼 식의 계단을 곡선으로 · 스킵 경로 전술 선택). 회귀는 `v1263CounterCurvesAndSkipVariation.test.ts`.

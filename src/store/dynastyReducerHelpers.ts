@@ -1,6 +1,7 @@
 import {
   filterAwakenedMapToSeason,
   stripAwakeningFromOtherClubRosters,
+  carryAwakeningProgressIntoNewSeason,
 } from '../engine/awakeningEngine';
 import type {
   AiOffseasonTransferLog,
@@ -3555,7 +3556,11 @@ export function handleStartNextDynastySeason(
     awakenedPlayers: {},
     pendingAwakeningAlerts: [],
     focusedDevelopmentPlayerIds: [],
-    awakeningProgressByPlayerId: {},
+    // v12.64.0: 25% of an unfinished gauge (≤ 30) carries over for players still at the club
+    awakeningProgressByPlayerId: carryAwakeningProgressIntoNewSeason(
+      prevSeason.awakeningProgressByPlayerId,
+      all16,
+    ),
     awakeningPremonitions: {},
     pendingPremonitionAlerts: [],
     playerAdaptationMatches,
