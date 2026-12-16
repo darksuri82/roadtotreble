@@ -629,6 +629,23 @@ function resolveRouteForEvent(ev: MatchEvent): AttackRouteId {
   }
 }
 
+/** v12.62 a cue the pitch itself started (a live goal's reveal 'live:' or a live attack 'liveatk:'). */
+export function isLivePlayedCueKey(key: string): boolean {
+  return key.startsWith('live:') || key.startsWith('liveatk:');
+}
+
+/** v12.62 the shape a side takes while a live attack of its own is on (men forward, the tempo up). */
+function commitDoctrineToLiveAttack(doctrine: TeamTacticalDoctrine): TeamTacticalDoctrine {
+  return {
+    ...doctrine,
+    attackUrgency: Math.max(doctrine.attackUrgency, LIVE_ATTACK_COMMIT_URGENCY),
+    buildUpPatience: Math.min(doctrine.buildUpPatience, 0.3),
+    counterSprintUrgency: Math.max(doctrine.counterSprintUrgency, LIVE_ATTACK_COMMIT_URGENCY),
+    tempo: Math.max(doctrine.tempo, 0.85),
+    thirdManFreq: Math.max(doctrine.thirdManFreq, 0.7),
+  };
+}
+
 /**
  * Re-applies real-time Game State Urgency (remaining time x effective aggregate score diff)
  * cleanly on top of unmodified base doctrines without cumulative drift.
@@ -670,6 +687,13 @@ function refreshLiveUrgencyDoctrines(state: PitchSimState) {
     ),
     readTeamGear(state, false),
   );
+  // v12.62 a live attack keeps its men forward through a gear change or a touchline resync (it used to
+  // fall back into shape mid-move); endLiveAttackCue clears the cue first, so the shape returns then
+  const liveCue = state.director;
+  if (liveCue?.live) {
+    if (liveCue.event.teamId === state.homeTeamId) state.homeDoctrine = commitDoctrineToLiveAttack(state.homeDoctrine);
+    else state.awayDoctrine = commitDoctrineToLiveAttack(state.awayDoctrine);
+  }
 }
 
 /**
@@ -1030,6 +1054,8 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     liveAttacksAway: 0,
     liveXgPaceHome: Math.max(0.2, config.liveXgPace?.home ?? config.homeXgTarget - (config.initialLiveMetrics?.homeXg ?? 0)),
     liveXgPaceAway: Math.max(0.2, config.liveXgPace?.away ?? config.awayXgTarget - (config.initialLiveMetrics?.awayXg ?? 0)),
+    liveXgBaseHome: config.initialLiveMetrics?.homeXg ?? 0,
+    liveXgBaseAway: config.initialLiveMetrics?.awayXg ?? 0,
     handledEventKeys: new Set(config.preHandledKeys ?? []),
     revealedEventKeys: new Set(config.preHandledKeys ?? []),
     passArc: null,
@@ -1539,6 +1565,12 @@ export function syncPitchSimTargetsOnly(
   }
   state.homeXgTarget = params.homeXgTarget;
   state.awayXgTarget = params.awayXgTarget;
+  if (state.liveResolve) {
+    // v12.62 a touchline order, a substitution or a new focus re-plans the rest of the half: the live
+    // chance flow plays for the new volume from here (it was fixed at kick-off)
+    state.liveXgPaceHome = Math.max(0.2, params.homeXgTarget - (state.liveXgBaseHome ?? 0));
+    state.liveXgPaceAway = Math.max(0.2, params.awayXgTarget - (state.liveXgBaseAway ?? 0));
+  }
 }
 
 /**
@@ -1584,8 +1616,9 @@ export function syncPitchSimConfig(
   // guarantees a deleted/resimulated future event can NEVER display a phantom GOAL banner
   // that fails to increment the scoreboard.
   const validKeySet = new Set(state.scheduledEvents.map((e) => e.key));
-  // v12.55 a live goal's own reveal is never a record event (it cannot be resimulated away)
-  if (state.director && !validKeySet.has(state.director.key) && !state.director.key.startsWith('live:')) {
+  // v12.55 a live goal's own reveal is never a record event (it cannot be resimulated away); v12.62 nor is
+  // a live attack ('liveatk:') - a resync mid-move used to drop it before its shot
+  if (state.director && !validKeySet.has(state.director.key) && !isLivePlayedCueKey(state.director.key)) {
     const dEv = state.director.event;
     const rebound = params.events.find(
       ({ key, event }) =>
@@ -1615,7 +1648,8 @@ export function syncPitchSimConfig(
     if (
       !validKeySet.has(key) &&
       !state.revealedEventKeys.has(key) &&
-      state.director?.key !== key
+      state.director?.key !== key &&
+      !isLivePlayedCueKey(key)
     ) {
       state.handledEventKeys.delete(key);
     }
@@ -4893,6 +4927,11 @@ function releaseDirectorCueForRestart(state: PitchSimState, dirCue: DirectorCueS
 export const LIVE_ATTACK_XG_PER_CUE = 0.07;
 /** ... and about as many as a half's open play can hold (both sides together). */
 export const LIVE_ATTACKS_PER_HALF_CAP = 20;
+/** v12.62 the closed loop's prior: an attack counts as LIVE_ATTACK_XG_PER_CUE until this many have been
+ * played, and what one is worth is read inside these bounds (xG). */
+export const LIVE_ATTACK_YIELD_PRIOR = 3;
+export const LIVE_ATTACK_YIELD_MIN = 0.03;
+export const LIVE_ATTACK_YIELD_MAX = 0.16;
 /** v12.55 how hard a side commits to a live attack (attack / counter-sprint urgency, 0..1). */
 export const LIVE_ATTACK_COMMIT_URGENCY = 0.9;
 /** v12.55 a solo run is only on for a carrier who dribbles this well. */
@@ -5050,11 +5089,25 @@ function stepLiveChanceFlow(state: PitchSimState): void {
   else state.liveEligibleSecAway += dt;
   const pace = isHome ? state.liveXgPaceHome : state.liveXgPaceAway;
   const started = isHome ? state.liveAttacksHome : state.liveAttacksAway;
-  // the attacks a half can hold are few: both sides' are scaled down alike, so the stronger side keeps
-  // its share of the chances
-  const wanted = (state.liveXgPaceHome + state.liveXgPaceAway) / LIVE_ATTACK_XG_PER_CUE;
-  const planned = (pace / LIVE_ATTACK_XG_PER_CUE) * Math.min(1, LIVE_ATTACKS_PER_HALF_CAP / Math.max(1e-6, wanted));
-  const remaining = planned - started;
+  // v12.62 closed loop: the side plays for its chance volume (xG) and counts what it has made so far -
+  // its attacks and its own open play alike. What one attack has been worth to it this half (from a prior
+  // of LIVE_ATTACK_XG_PER_CUE) sets how many more it needs; a side whose moves keep breaking down builds
+  // more of them, one that already has the chances builds fewer.
+  const xgSoFar = Math.max(
+    0,
+    (isHome ? state.liveMetrics.homeXg : state.liveMetrics.awayXg) -
+      ((isHome ? state.liveXgBaseHome : state.liveXgBaseAway) ?? 0),
+  );
+  const yieldPerAttack = clamp(
+    (xgSoFar + LIVE_ATTACK_XG_PER_CUE * LIVE_ATTACK_YIELD_PRIOR) / (started + LIVE_ATTACK_YIELD_PRIOR),
+    LIVE_ATTACK_YIELD_MIN,
+    LIVE_ATTACK_YIELD_MAX,
+  );
+  const byVolume = Math.max(0, pace - xgSoFar) / yieldPerAttack;
+  // the attacks a half can hold are few: both sides share the cap by their volume, so the stronger side
+  // keeps its share of the chances
+  const capLeft = (LIVE_ATTACKS_PER_HALF_CAP * pace) / Math.max(1e-6, state.liveXgPaceHome + state.liveXgPaceAway) - started;
+  const remaining = Math.min(byVolume, capLeft);
   if (remaining <= 0.05) return;
   // the open play left this half (s), and the share of it this side has had the ball where a move can
   // start (measured so far, from a prior): the remaining attacks spread over that time
@@ -5144,14 +5197,7 @@ function activateLiveAttackCue(state: PitchSimState, isHome: boolean): void {
   cue.minShotDepth = resolveLiveAttackFinishDepth(plan.route) - 0.015;
   // the side commits men forward for it (full-backs on, midfielders into the box, the tempo up); its
   // shape comes back the moment the move is over (endLiveAttackCue)
-  const committed: TeamTacticalDoctrine = {
-    ...doctrine,
-    attackUrgency: Math.max(doctrine.attackUrgency, LIVE_ATTACK_COMMIT_URGENCY),
-    buildUpPatience: Math.min(doctrine.buildUpPatience, 0.3),
-    counterSprintUrgency: Math.max(doctrine.counterSprintUrgency, LIVE_ATTACK_COMMIT_URGENCY),
-    tempo: Math.max(doctrine.tempo, 0.85),
-    thirdManFreq: Math.max(doctrine.thirdManFreq, 0.7),
-  };
+  const committed = commitDoctrineToLiveAttack(doctrine);
   if (isHome) state.homeDoctrine = committed;
   else state.awayDoctrine = committed;
   state.stats.liveAttacks = (state.stats.liveAttacks ?? 0) + 1;

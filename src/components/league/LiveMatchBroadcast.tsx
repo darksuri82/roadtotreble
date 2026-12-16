@@ -2987,7 +2987,12 @@ export function LiveMatchBroadcast({
                 </div>
                 <div className="max-h-28 sm:max-h-44 lg:max-h-[590px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
                   {[...visibleEvents].reverse().map((ev, idx) => {
-                    const evClub = clubsById[ev.teamId];
+                    // v12.62 a save line reads as the shooter's chance, so it wears the shooting side's badge
+                    // (the record itself keeps the saving side, which the stats count)
+                    const evClub =
+                      ev.type === 'save'
+                        ? clubsById[ev.teamId === halftime.homeTeamId ? halftime.awayTeamId : halftime.homeTeamId]
+                        : clubsById[ev.teamId];
                     return (
                       <div
                         key={`${ev.minute}-${ev.type}-${idx}`}

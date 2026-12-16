@@ -47,7 +47,13 @@ export function matchResultToCastMatch(
       )
       .map((e) => ({
         minute: e.minute,
-        teamId: e.teamId,
+        // v12.62 a save line is the shooter's chance: it sits on the shooting side
+        teamId:
+          e.type === 'save'
+            ? e.teamId === result.homeTeamId
+              ? result.awayTeamId
+              : result.homeTeamId
+            : e.teamId,
         kind:
           e.type === 'goal'
             ? ('goal' as const)

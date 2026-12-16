@@ -1892,6 +1892,9 @@ export interface PitchSimState {
   liveAttacksAway: number;
   liveXgPaceHome: number;
   liveXgPaceAway: number;
+  /** v12.62 each side's xG on the board when the half started (the chance flow counts what it has made since). */
+  liveXgBaseHome?: number;
+  liveXgBaseAway?: number;
   handledEventKeys: Set<string>;
   /** v12.48 times each highlight cue was handed back for a real restart */
   directorCueReleases?: Record<string, number>;

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.57.0 ~ v12.61.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.58.0 ~ v12.62.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12610' | 'v12600' | 'v12590' | 'v12580' | 'v12570';
+type WhatsNewTabId = 'v12620' | 'v12610' | 'v12600' | 'v12590' | 'v12580';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12620', label: '끊기지 않는 라이브 공격·결과를 따라가는 찬스 흐름·다시 굴릴 수 없는 생방송 결과·선방 기록 배지', badge: '12.62.0' },
   { id: 'v12610', label: '세이브 보호·이어하기·포지션 맞춰 들어가는 새 선수·부상자 빼는 자동 라인업·예산 지키는 자동 드래프트·확인 한 번 더', badge: '12.61.0' },
   { id: 'v12600', label: '팀 스타일 5축·스타일 지도·경기 중 한 번에 주는 지시·체력과 공간이 정하는 대가·상대 팀 컬러', badge: '12.60.0' },
   { id: 'v12590', label: '상시 볼 마스터리·압박 탈출·임팩트 충격파·킬패스 궤적·감아 차기 리본·이중 움직임·공동 수상·끊기지 않는 배당 그래프', badge: '12.59.0' },
   { id: 'v12580', label: '닿아야 부는 반칙·몸을 던지는 선수·다이빙 캐치·도움닫기 골킥·대형 갖춘 세트피스·그린 선 그대로의 오프사이드·조금 더 긴 경기', badge: '12.58.0' },
-  { id: 'v12570', label: '곡선으로 고르는 선수·제대로 센 패스 성공률·경기 사운드·통통 튀는 도트·오버헤드킥과 무릎 슬라이딩·구장마다 다른 잔디·입체 골대', badge: '12.57.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12610');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12620');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,48 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12620' && (
+            <UpdateSheet
+              version="v12.62.0"
+              isLatest
+              headline="직접 보는 경기가 결과와 정직하게"
+              sections={[
+                {
+                  title: '라이브 공격',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">공격 장면이 끊기지 않음</strong>: 경기 중 전술 · 교체 · 지시를 바꿔도 진행 중인 공격이 사라지지 않습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">찬스 흐름</strong>이 지금까지의 기대 득점을 보고 남은 찬스 수를 정합니다. 지시를 바꾸면 남은 찬스 양도 바뀝니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">끝까지 밀어붙이기</strong>: 라이브 공격이 시작되면 템포와 침투를 마무리까지 유지합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '결과 고정 · 기록',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">생방송 결과 고정</strong>: 경기 시드를 저장해, 다시 불러와도 같은 결과가 나옵니다. 결과를 바꾸는 건 하프타임 결정입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">선방 줄 배지</strong>는 슈팅한 팀으로 붙습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12610' && (
             <UpdateSheet
               version="v12.61.0"
-              isLatest
               headline="오래 키운 팀을 잃지 않게"
               sections={[
                 {
@@ -441,67 +479,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-slate-200">조금 더 긴 경기</strong>: 1배속 하프가 약 <code className="text-sky-200">1분 50초 → 2분</code>으로 늘어 빌드업과 세트피스에 여유가 생겼습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12570' && (
-            <UpdateSheet
-              version="v12.57.0"
-              headline="선 대신 곡선으로 고르는 선수 · 제대로 센 패스 성공률 · 경기 사운드 · 통통 튀는 도트 모션 · 오버헤드킥과 무릎 슬라이딩 · 구장마다 다른 잔디 · 입체 골대"
-              sections={[
-                {
-                  title: '선 대신 곡선으로 고르는 선수',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">정해진 선 없이</strong>: 각도 14° · 드리블 84 · 최대 3명 같은 고정 조건을 걷어내고, 슈팅과 연속 돌파를 능력치 · 판단(IQ) · 성향 · 체력 · 더 좋은 자리의 동료를 함께 보는 확률로 고릅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">제대로 센 패스 성공률</strong>: 95.7%는 집계 오류였고, 공을 직접 보고 세면 오픈 플레이 약 <code className="text-sky-200">77%</code>입니다. 짧은 패스 <code className="text-sky-200">89%</code> · 스루패스 <code className="text-sky-200">54%</code> · 크로스 <code className="text-sky-200">57%</code>처럼 종류마다 어려움이 다릅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경기 사운드',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">툭 · 톡 · 쾅</strong>: 터치 · 패스 · 슈팅 · 골대 · 선방 · 골망 · 휘슬 · 골 함성이 들리고, 같은 소리가 연달아 나지 않습니다. 4배속에서는 큰 장면만 들립니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">끄기</strong>: 중계 바의 스피커 버튼으로 끄고 켭니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '통통 튀는 도트 모션',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">살아 있는 몸</strong>: 머리와 척추가 한 박자 늦게 따라오고, 디딤발이 미끄러지지 않습니다(미끄러짐 <code className="text-emerald-200">1.07 → 0.43px</code>).
-                      </p>
-                      <p>
-                        • <strong className="text-yellow-300">오버헤드킥 · 무릎 슬라이딩</strong>: 머리 위로 뜬 공을 뒤로 넘어가며 차는 오버헤드킥과, 골을 넣고 무릎으로 미끄러지는 세리머니가 생겼습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '구장과 카메라',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">구장마다 다른 잔디</strong>: 줄무늬 · 격자 · 다이아몬드 · 넓은 띠 중 홈 구장의 무늬로 깎여 있고, 야간에는 조명탑 네 개의 옅은 그림자가 생깁니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">입체 골대</strong>: 서 있는 금속 기둥과 크로스바, 옆 · 지붕 · 뒷그물이 생겼고 골이 들어가면 뒷그물이 부풉니다. 카메라는 날아가는 패스의 도착 지점을 미리 비춥니다.
                       </p>
                     </>
                   ),

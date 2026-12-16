@@ -127,6 +127,7 @@ import {
   syncPitchSimConfig,
   syncPitchSimTargetsOnly,
 } from '../../engine/pitchSimEngine';
+import { pitchSyncSignature } from '../../engine/pitchSyncSignature';
 import {
   LIVE_MOMENT_KIND_LABELS,
   LIVE_MOMENT_OUTCOME_LABELS,
@@ -596,6 +597,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<PitchSimState | null>(null);
   const sessionKeyRef = useRef<string | null>(null);
+  /** v12.62 the last input the sim was synced to (a parent re-render with the same input does nothing) */
+  const syncSigRef = useRef<string | null>(null);
   const accumulatorRef = useRef<number>(0);
   const playerLookupRef = useRef<Map<string, Player>>(new Map());
 
@@ -765,9 +768,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       teamStyle: awayTeamStyle,
     };
     const t = targetsRef.current;
+    const syncSig = pitchSyncSignature(homeTeamInput, awayTeamInput, scheduledEvents);
 
     if (sessionKeyRef.current !== simSessionKey || !simRef.current) {
       sessionKeyRef.current = simSessionKey;
+      syncSigRef.current = syncSig;
       accumulatorRef.current = 0;
       playerLookupRef.current.clear();
       for (const p of homeStarters) {
@@ -803,7 +808,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         preHandledKeys,
         liveResolve,
       });
-    } else {
+    } else if (syncSigRef.current !== syncSig) {
+      syncSigRef.current = syncSig;
       for (const p of homeStarters) {
         if (p) playerLookupRef.current.set(p.id, p);
       }

@@ -37,7 +37,13 @@ import type { GameState } from '../types/game';
 import type { Club } from '../types/league';
 import type { Player } from '../types/player';
 import { areLiveTieOverlaysEqual } from '../utils/liveTieOverlayEquality';
-import { RELEASE_LATEST } from './releaseWindow';
+import {
+  isInReleaseWindow,
+  RELEASE_DEFAULT_TAB_STATE,
+  RELEASE_LATEST,
+  RELEASE_RANGE,
+  RELEASE_TAB_IDS_QUOTED,
+} from './releaseWindow';
 
 // ============================================================================
 // helpers
@@ -351,24 +357,26 @@ describe('v12.61 UCL overlay equality', () => {
 
 describe('v12.61.0 release', () => {
   it('ships as v12.61.0 on top of the 5-tab window, with the guide and the tutorial in step', () => {
-    expect(RELEASE_LATEST).toBe('v12.61.0');
-    expect(CURRENT_APP_VERSION).toBe('v12.61.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.61.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.60.0');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    // window-aware: later releases sit in front of v12.61.0 (see ./releaseWindow)
+    const idx = PATCH_NOTES.findIndex((n) => n.version === 'v12.61.0');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[0].version).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[idx].tag).toBe(idx === 0 ? 'LATEST' : 'FEATURE');
+    expect(PATCH_NOTES[idx + 1].version).toBe('v12.60.0');
+    expect(PATCH_NOTES[idx + 1].tag).toBe('FEATURE');
     expect(PATCH_NOTES.filter((n) => n.tag === 'LATEST')).toHaveLength(1);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.57.0 ~ v12.61.0');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12610')");
-    expect(whatsNewSrc).toContain('version="v12.61.0"');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe(RELEASE_RANGE);
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
+    expect(whatsNewSrc.includes('version="v12.61.0"')).toBe(isInReleaseWindow('v12.61.0'));
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12610'", "'v12600'", "'v12590'", "'v12580'", "'v12570'"]);
+    expect(tabIds).toEqual(RELEASE_TAB_IDS_QUOTED);
     expect(whatsNewSrc).not.toContain('version="v12.56.0"'); // rolled off with v12.61.0
     expect(PATCH_NOTES.some((n) => n.version === 'v12.56.0')).toBe(true);
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const note = [PATCH_NOTES[0].codename, PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const note = [PATCH_NOTES[idx].codename, PATCH_NOTES[idx].summary, ...PATCH_NOTES[idx].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/); // no source file names in player-facing notes
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);

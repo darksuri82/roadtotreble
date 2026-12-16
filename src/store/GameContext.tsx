@@ -195,6 +195,7 @@ import {
   recordMatchTacticalAdaptation,
 } from '../engine/tacticalAdaptationEngine';
 import { evaluateTeamTacticalProfile } from '../engine/unifiedTacticsEngine';
+import { createLiveMatchSeed, createMatchRng } from '../engine/matchSeed';
 import {
   analyzeClubPositionNeeds,
   buildTransferClubSquad,
@@ -3437,6 +3438,11 @@ function buildSafeOpponentLiveRoster(params: {
  * v12.61: constraints for the user's one-click lineup optimize — injured / suspended players are kept
  * out of the XI (they stay on the bench) and individual role holders keep a suitable slot.
  */
+/** v12.62 the seeded stream for one stage of the user's live match (old saves fall back to the fixture id). */
+function liveMatchRng(halftime: LiveHalftimeState, stage: string): () => number {
+  return createMatchRng(`${halftime.resultSeed ?? halftime.fixtureId}|${stage}`);
+}
+
 function buildUserLineupConstraints(state: GameState): LineupConstraintOptions {
   const conditionMap = state.season?.playerConditions;
   let unavailableIds: Set<string> | null = null;
@@ -5924,7 +5930,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         isStoryMode: Boolean(state.storyMode),
       });
 
+      // v12.62 the match's own seed, saved with its half-time state (no stage of it can be re-rolled)
+      const liveResultSeed = createLiveMatchSeed();
       const halftime = simulateFirstHalf({
+        rng: createMatchRng(`${liveResultSeed}|h1`),
         fixture: userFixture,
         homeClub,
         awayClub,
@@ -5961,6 +5970,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ...state.season,
           liveHalftime: {
             ...halftime,
+            resultSeed: liveResultSeed,
             competition,
             competitionLabel,
             isKnockoutDecider,
@@ -6144,6 +6154,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       );
 
       const userMatchResult = simulateSecondHalf({
+        rng: liveMatchRng(halftime, 'h2'),
         halftime: {
           ...halftime,
           touchlineTimeline: nextTimeline,
@@ -6362,6 +6373,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       });
 
       const updatedResult = resimulateRemainingSecondHalf({
+        rng: liveMatchRng(halftime, `r2-${minute}`),
         halftime,
         currentResult,
         fromMinute: minute,
@@ -6576,6 +6588,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       if (halftime.phase === 'first_half') {
         const updatedHalftime = resimulateRemainingFirstHalf({
+          rng: liveMatchRng(halftime, `r1-${minute}`),
           halftime,
           fromMinute: minute,
           homeClub,
@@ -6599,6 +6612,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       if (halftime.phase === 'second_half' && halftime.fullMatchResult) {
         const updatedResult = resimulateRemainingSecondHalf({
+          rng: liveMatchRng(halftime, `r2-${minute}`),
           halftime: {
             ...halftime,
             touchlineDirectives: directives,
@@ -6634,6 +6648,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       ) {
         const endMinute: 105 | 120 = halftime.phase === 'extra_time' ? 105 : 120;
         const updatedEtResult = resimulateRemainingExtraTime({
+          rng: liveMatchRng(halftime, `ret-${minute}`),
           halftime: {
             ...halftime,
             touchlineDirectives: directives,
@@ -6845,6 +6860,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         halftime.touchlineDirectives,
       );
       const et1Result = simulateExtraTimeFirstHalf({
+        rng: liveMatchRng(halftime, 'et1'),
         baseResult,
         homeClub: clubsById[halftime.homeTeamId],
         awayClub: clubsById[halftime.awayTeamId],
@@ -7044,6 +7060,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       );
 
       const et2FullResult = simulateExtraTimeSecondHalfAndPenalties({
+        rng: liveMatchRng(halftime, 'et2'),
         et1Result,
         homeClub: clubsById[halftime.homeTeamId],
         awayClub: clubsById[halftime.awayTeamId],
@@ -7206,6 +7223,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           const safeOppRoster = getSafeCommitOppRoster(clubsById);
           const allSubsSoFar = halftime.liveSubs ?? [];
           finalRes = simulateExtraTimeSecondHalfAndPenalties({
+            rng: liveMatchRng(halftime, 'et2'),
             et1Result: et1Base,
             homeClub: clubsById[halftime.homeTeamId],
             awayClub: clubsById[halftime.awayTeamId],
@@ -7261,6 +7279,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             const clubsById = buildClubsById(ratings);
             const safeOppRoster = getSafeCommitOppRoster(clubsById);
             finalRes = simulateExtraTimeAndPenalties({
+              rng: liveMatchRng(halftime, 'et'),
               baseResult: finalRes,
               homeClub: clubsById[halftime.homeTeamId],
               awayClub: clubsById[halftime.awayTeamId],
@@ -7326,6 +7345,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           : [];
 
       let userMatchResult = simulateSecondHalf({
+        rng: liveMatchRng(halftime, 'h2'),
         halftime,
         homeClub: clubsById[halftime.homeTeamId],
         awayClub: clubsById[halftime.awayTeamId],
@@ -7366,6 +7386,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         if (aggH === aggA) {
           const safeOppEt = getSafeCommitOppRoster(clubsById);
           userMatchResult = simulateExtraTimeAndPenalties({
+            rng: liveMatchRng(halftime, 'et'),
             baseResult: userMatchResult,
             homeClub: clubsById[halftime.homeTeamId],
             awayClub: clubsById[halftime.awayTeamId],

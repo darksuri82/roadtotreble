@@ -441,6 +441,33 @@ function Step4Visual() {
         </div>
       </div>
 
+      {/* v12.62.0: 끊기지 않는 라이브 공격 · 결과 시드 고정 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">라이브 공격 · 결과 고정</span>
+          <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+            v12.62
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-sky-200">지시 변경</span>
+            <span className="block text-[8.5px] text-slate-400">진행 중 공격은 끝까지</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-emerald-200">남은 찬스</span>
+            <span className="block text-[8.5px] text-slate-400">지금까지 xG로 결정</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-amber-200">결과 시드</span>
+            <span className="block text-[8.5px] text-slate-400">다시 불러와도 같은 결과</span>
+          </div>
+        </div>
+        <p className="text-[10px] leading-snug text-slate-400 break-keep">
+          생방송 결과를 바꾸는 건 재시도가 아니라 하프타임 전술 · 교체 · 지시입니다.
+        </p>
+      </div>
+
       {/* v12.60.0: 팀 스타일 지도 · 대가는 경기장에서 · 경기 중 지시 미니 도식 */}
       <div className="rounded-md bg-panel p-2.5 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">

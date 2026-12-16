@@ -319,6 +319,8 @@ export interface LiveTouchlineSegment {
 
 export interface LiveHalftimeState {
   fixtureId: string;
+  /** v12.62 the match's own random seed, drawn at kick-off and saved (every later stage draws from it) */
+  resultSeed?: string;
   round: number;
   competition?: MatchCompetitionType;
   competitionLabel?: string;

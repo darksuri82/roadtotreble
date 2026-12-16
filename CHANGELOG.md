@@ -5,6 +5,24 @@
 
 ---
 
+## v12.62.0 — 끊기지 않는 라이브 공격 · 결과를 따라가는 찬스 흐름 · 다시 굴릴 수 없는 생방송 결과 · 선방 기록 배지
+
+> 롤백: 로컬 태그 `stable-before-v12.62.0` (`6441163`, `v12.61.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 능력치 · 밸런스 식 변경 없음(라이브 흐름 · 결정성 · 표시). 회귀는 `v1262LiveParity.test.ts`.
+
+- **1. 라이브 공격 보존 (`pitchSimEngine.ts`)**
+  - `isLivePlayedCueKey(key)`: `live:` · `liveatk:` 키. `syncPitchSimConfig`의 디렉터 정리와 `handledEventKeys` 정리가 라이브 키를 건너뜀(이전: 30틱마다 재동기화하면 하프당 공격 14 ~ 17개가 사라지고 슈팅 6.4 → 1.5).
+  - `commitDoctrineToLiveAttack(doctrine)`: urgency 0.9 · patience ≤ 0.3 · tempo ≥ 0.85 · thirdMan ≥ 0.7. `activateLiveAttackCue`와, `state.director?.live`인 동안 `refreshLiveUrgencyDoctrines` 끝에서 다시 적용.
+- **2. 닫힌 고리 찬스 흐름 (`pitchSimEngine.ts` · `pitchSimTypes.ts`)**
+  - 상태에 `liveXgBaseHome/Away`(시작 시점 xG). liveResolve에서 `syncPitchSimTargetsOnly`가 `liveXgPace = max(0.2, 목표 − 기준)` 갱신.
+  - `stepLiveChanceFlow`: `yield = clamp((xgSoFar + 0.07 × 3) / (started + 3), 0.03, 0.16)`, `byVolume = max(0, pace − xgSoFar) / yield`, `capLeft = 20 × pace / (paceH + paceA) − started`, 남은 공격 = `min(byVolume, capLeft)`. 상수 `LIVE_ATTACK_YIELD_PRIOR 3` · `MIN 0.03` · `MAX 0.16`.
+  - 측정(24하프, 목표 0.62/0.45): 재동기화 30틱마다 — 이전 사라진 공격 14.5 · 슈팅 1.5 · 득점 0.29 → 0 · 6.2 · 0.96. 재동기화 없음 — xG 0.81 → 0.83.
+- **3. 재동기화 서명 (`pitchSyncSignature.ts` 신규 · `PitchMatch2D.tsx`)**
+  - `pitchTeamInputSignature(team)`(포메이션 · 전술 · 선발 id:ovr · 케미 · 감독 · 투입 분 · 하프타임 조정 · 파훼 강도 · 터치라인 지시 · 개별 전술 · 프리매치 승부수 · 팀 스타일) · `pitchSyncSignature(home, away, events)`. 구조 effect가 서명이 바뀔 때만 `syncPitchSimConfig`.
+- **4. 생방송 결과 고정 (`matchSeed.ts` 신규 · `GameContext.tsx` · `types/league.ts`)**
+  - `createMatchRng(seed)`(FNV + mulberry32) · `createLiveMatchSeed()`(crypto). `START_LIVE_MATCH`가 `LiveHalftimeState.resultSeed` 저장, 전반 `h1` · 후반 `h2` · 승부차기 라운드 `r1/r2-분` · 복귀 `ret-분` · 연장 `et1/et2/et` 단계별 `liveMatchRng(halftime, stage)`. 빠른 시뮬 `simulateMatch` 두 곳은 시드 없이 유지(밸런스 분포 테스트 · 재굴림 경로 없음). 드림 · 멀티 아레나는 v12.65에서.
+- **5. 선방 배지 (`LiveMatchBroadcast.tsx` · `SoloLiveScoreboard.tsx`)**: `save` 이벤트의 `teamId`는 수비(골키퍼) 팀, 이름은 슈팅 선수라 배지를 슈팅 팀으로 바꿔 표시.
+- **6. 테스트**: `v1257` 패스 원장 표본 6 → 12하프(강팀 · 약팀 단순 패스 비교가 하프당 ~5개 표본이라 잡음). 18하프 측정 강 0.932 · 약 0.894.
+
 ## v12.61.0 — 세이브 보호 · 이어하기 · 포지션 맞춰 들어가는 새 선수 · 부상자 빼는 자동 라인업 · 예산 지키는 자동 드래프트 · 확인 한 번 더
 
 > 롤백: 로컬 태그 `stable-before-v12.61.0` (`7652a28`, `v12.60.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 능력치 · 밸런스 식 변경 없음(안전망 · 배치 · 검증만). 회귀는 `v1261SafetyNetSavesAndLineups.test.ts`.

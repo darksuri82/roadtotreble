@@ -1362,6 +1362,14 @@ export function SystemGuideContent({
                 교체 최대 {MAX_MATCH_SUBS}명 · 1x/2x/4x
               </span>
             </div>
+            <div className="rounded-md border border-sky-400/25 bg-sky-500/10 p-2.5 text-[11px]">
+              <div className="font-bold text-sky-200">라이브 공격 · 결과 고정 (v12.62)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>경기 중 전술 · 교체 · 지시를 바꿔도 진행 중인 공격 장면은 마무리까지 갑니다.</li>
+                <li>남은 찬스 수는 지금까지 만든 기대 득점과 공격당 효율로 정해집니다. 지시를 바꾸면 남은 찬스 양도 바뀝니다.</li>
+                <li>생방송 경기는 시작할 때 결과 시드를 저장합니다. 다시 불러와도 같은 결과가 나오며, 결과를 바꾸는 건 하프타임 결정입니다.</li>
+              </ul>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
               <div className="rounded-md bg-canvas p-2.5">
                 <div className="font-bold text-white">직접 2D 지휘 · 터치라인 개입</div>
