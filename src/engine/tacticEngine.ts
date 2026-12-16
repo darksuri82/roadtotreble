@@ -4,6 +4,7 @@ import type { FormationId, ManagerTraitId } from '../types/game';
 import type { MatchEvent, TacticId } from '../types/league';
 import type { Player, PlaystyleId } from '../types/player';
 import { evaluatePositionFit } from './positionEngine';
+import { josa } from '../utils/josa';
 
 export interface TacticMeta {
   id: TacticId;
@@ -398,7 +399,7 @@ export function evaluateFormationMatchup(
     possessionDelta,
     verdict: 'neutral',
     label: `${myFormation} vs ${oppFormation} (호각)`,
-    reason: `${myFormation}과 ${oppFormation}의 구조적 균형은 대등합니다.`,
+    reason: `${josa(myFormation, '와/과')} ${oppFormation}의 구조적 균형은 대등합니다.`,
   };
 }
 
@@ -807,7 +808,7 @@ function buildCoachRecommendationReason(params: {
   ) {
     return {
       badge: '뒷공간·탈압박 상성',
-      reason: `상대 게겐프레싱 라인이 높습니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '신선한'} ${inPlayer.name}을(를) 투입해 배후 공간과 탈압박을 노리세요.`,
+      reason: `상대 게겐프레싱 라인이 높습니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '신선한'} ${josa(inPlayer.name, '을/를')} 투입해 배후 공간과 탈압박을 노리세요.`,
     };
   }
 
@@ -819,7 +820,7 @@ function buildCoachRecommendationReason(params: {
   ) {
     return {
       badge: '로우블록 해체',
-      reason: `상대가 깊게 내려앉은 선수비 후역습입니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '공격형'} ${inPlayer.name}을(를) 투입해 좁은 공간과 박스 안을 공략하세요.`,
+      reason: `상대가 깊게 내려앉은 선수비 후역습입니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '공격형'} ${josa(inPlayer.name, '을/를')} 투입해 좁은 공간과 박스 안을 공략하세요.`,
     };
   }
 
@@ -831,7 +832,7 @@ function buildCoachRecommendationReason(params: {
   ) {
     return {
       badge: '압박·역습 카운터',
-      reason: `상대 점유율 축구를 끊어야 합니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '활동량 좋은'} ${inPlayer.name}을(를) 투입해 중원 압박과 역습 속도를 끌어올리세요.`,
+      reason: `상대 점유율 축구를 끊어야 합니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '활동량 좋은'} ${josa(inPlayer.name, '을/를')} 투입해 중원 압박과 역습 속도를 끌어올리세요.`,
     };
   }
 
@@ -843,7 +844,7 @@ function buildCoachRecommendationReason(params: {
   ) {
     return {
       badge: '측면·크로스 방어',
-      reason: `상대 측면 공략과 크로스가 거셉니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '수비 안정형'} ${inPlayer.name}으로 공중볼과 대인 수비를 보강하세요.`,
+      reason: `상대 측면 공략과 크로스가 거셉니다. ${fatigueNote} 대신 ${inPrimaryStyle ?? '수비 안정형'} ${josa(inPlayer.name, '으로/로')} 공중볼과 대인 수비를 보강하세요.`,
     };
   }
 
@@ -864,7 +865,7 @@ function buildCoachRecommendationReason(params: {
   const extra = styleReasons[0] ? ` (${styleReasons[0]})` : '';
   return {
     badge: '체력·활력 보강',
-    reason: `후반 승부처를 앞두고 ${fatigueNote} 대신 체력 100%의 ${inPlayer.name}${extra}을(를) 투입하면 후반 경기력이 상승합니다.`,
+    reason: `후반 승부처를 앞두고 ${fatigueNote} 대신 체력 100%의 ${inPlayer.name}${josa(extra, '을/를')} 투입하면 후반 경기력이 상승합니다.`,
   };
 }
 

@@ -41,6 +41,7 @@ import {
   MARKET_POS_CHIP_CLASS,
   type StarterComparison,
 } from './marketUiUtils';
+import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
 
 export function CompactFourStats({
   player,
@@ -1477,7 +1478,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
               </span>
               <span className="inline-flex items-center gap-0.5 text-purple-300 whitespace-nowrap">
                 <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
-                88+
+                {ELITE_PAIR_MIN_OVR}+
               </span>
             </div>
           </div>

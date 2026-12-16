@@ -30,6 +30,7 @@ import { ERA_BEST_XI_DREAM_TEAMS } from './eraBestXiTeams';
 import { FORMATIONS } from './formations';
 import { HISTORICAL_SQUADS } from './historicalSquadsData';
 import { evaluateManagerPlayerSynergy } from './managerTraits';
+import { josa } from '../utils/josa';
 
 interface RawHistoricalTeamSpec {
   id: string;
@@ -1792,7 +1793,7 @@ export function compareScoreWithHistoricalTeams(
   if (!teamAbove && teamBelow) {
     feedbackText = `역대 최강 1위 등극! ${teamBelow.displayName}(${teamBelow.seasonScore.totalScore.toLocaleString()}점)을 넘어 축구 역사상 최고 점수를 세웠습니다!`;
   } else if (teamAbove && teamBelow) {
-    feedbackText = `역대 랭킹 ${rankAmongAll}위! ${teamBelow.displayName}을(를) 넘고 ${teamAbove.displayName} 바로 아래에 자리했습니다.`;
+    feedbackText = `역대 랭킹 ${rankAmongAll}위! ${josa(teamBelow.displayName, '을/를')} 넘고 ${teamAbove.displayName} 바로 아래에 자리했습니다.`;
   } else if (teamAbove) {
     const gap = teamAbove.seasonScore.totalScore - userScore;
     feedbackText = `역대 랭킹 ${rankAmongAll}위! 다음 목표 ${teamAbove.displayName}까지 ${gap.toLocaleString()}점 남았습니다.`;

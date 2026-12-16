@@ -10,6 +10,7 @@ import {
   FOCAL_POINT_STAMINA_MULT,
   ROLE_COUNTER_PAIRS,
 } from '../../engine/playerRoleTacticsEngine';
+import { ROLE_MASTERY_MIN_AVG_RATING, ROLE_MASTERY_MIN_MATCHES } from '../../engine/roleDevelopmentEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import {
@@ -366,7 +367,7 @@ function StepsTab() {
         <p className="leading-snug text-slate-400">
           역할을 맡아 뛰면 핵심 세부능력치가 성장합니다(유망주·전성기 도약·늦게 핀 꽃). GK 역할은{' '}
           <strong className="text-violet-200">KIC·POS·IQ / REF·DIV·HAN</strong> 골키퍼 능력치로 성장합니다.{' '}
-          <strong className="text-amber-200">10G+ · 숙련 · 평균 7.10+</strong> 게이트를 통과하면 역할 고유 플레이스타일
+          <strong className="text-amber-200">{ROLE_MASTERY_MIN_MATCHES}G+ · 숙련 · 평균 {ROLE_MASTERY_MIN_AVG_RATING.toFixed(2)}+</strong> 게이트를 통과하면 역할 고유 플레이스타일
           1개를 해금합니다.
         </p>
       </StepCard>

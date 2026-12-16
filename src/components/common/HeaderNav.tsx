@@ -22,6 +22,7 @@ import { JerseySvg } from './JerseySvg';
 import { PatchNotesModal } from './PatchNotesModal';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { TacticsGuideModal } from './TacticsGuideModal';
+import { ALL_ACHIEVEMENTS } from '../../data/achievements';
 
 const STEPS: { phase: GamePhase; label: string }[] = [
   { phase: 'setup', label: '전술' },
@@ -219,7 +220,7 @@ export function HeaderNav() {
                   type="button"
                   onClick={() => openLegacyModal('hof')}
                   className={`${NAV_LINK_CLS} hover:text-amber-200`}
-                  title="명예의 전당 및 24종 히든 도전과제 열기"
+                  title={`명예의 전당 및 ${ALL_ACHIEVEMENTS.length}종 히든 도전과제 열기`}
                 >
                   <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span className="hidden lg:inline">레거시</span>

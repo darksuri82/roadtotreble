@@ -33,6 +33,8 @@ export const STAFF_COACH_SUB_COMBINED_CAP = 4.0; // Cap when combined with super
 export const STAFF_COACH_DEV_MAX_BASE_OVR = 84;
 export const STAFF_COACH_DEV_OVR_LIFT = 1.5;
 export const STAFF_COACH_DEV_AWAKENING_MULT = 1.35; // +35% awakening probability
+/** v12.66: the same coach's pace on focused training (shown on the training slot chip) */
+export const STAFF_COACH_DEV_FOCUSED_TRAINING_MULT = 1.15;
 
 export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
   // ── Category 1: Tactic Specialists (5 — 1:1 with unifiedTacticsEngine TacticId) ──

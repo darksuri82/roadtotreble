@@ -1,26 +1,9 @@
 import type { CommunityBoardTag } from '../types/dynasty';
 
-/**
- * Natural Korean particle helper (`은/는`, `이/가`, `을/를`, `과/와`).
- */
-export function josa(
-  word: string,
-  pair: '은/는' | '이/가' | '을/를' | '과/와',
-): string {
-  const trimmed = (word ?? '').trim();
-  if (!trimmed) return pair.split('/')[1];
-  const lastChar = trimmed.charCodeAt(trimmed.length - 1);
-  let hasBatchim = false;
-  if (lastChar >= 0xac00 && lastChar <= 0xd7a3) {
-    hasBatchim = (lastChar - 0xac00) % 28 !== 0;
-  } else {
-    // Digits / Latin endings
-    const ch = trimmed[trimmed.length - 1].toLowerCase();
-    hasBatchim = /[013678lmnr]/.test(ch);
-  }
-  const [withB, withoutB] = pair.split('/');
-  return `${trimmed}${hasBatchim ? withB : withoutB}`;
-}
+// v12.66: the particle helper lives in utils/josa (shared by news, epilogues and screens)
+import { josa } from '../utils/josa';
+
+export { josa };
 
 export const COMMUNITY_HANDLES = [
   'ㅇㅇ(223.38)',
@@ -124,6 +107,10 @@ export interface CommunityTemplateContext {
   dismantledLineLabel?: string;
   turnoverCount?: number;
   departedNames?: string;
+  /** v12.66: the last user match, so a post never calls a draw a narrow win or a home game an away trip */
+  result?: 'W' | 'D' | 'L';
+  venue?: 'home' | 'away';
+  goalDiff?: number;
 }
 
 export interface CommunityPostTemplate {
@@ -133,25 +120,33 @@ export interface CommunityPostTemplate {
   body: (c: CommunityTemplateContext) => string;
   comments: (c: CommunityTemplateContext) => Array<{ text: string; isReply?: boolean }>;
   hotWeight?: number; // 1 = normal, 2 = mega hot
+  /** v12.66: only offered when the match it describes is the one that happened */
+  fits?: (c: CommunityTemplateContext) => boolean;
 }
+
+const isWin = (c: CommunityTemplateContext) => c.result === undefined || c.result === 'W';
+const isNotLoss = (c: CommunityTemplateContext) => c.result !== 'L';
+const wonBy = (margin: number) => (c: CommunityTemplateContext) => c.goalDiff === undefined || c.goalDiff >= margin;
 
 /** 1. Big Win / Dominant Victory (6 distinct angles) */
 export const BIG_WIN_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'bw-1',
+    fits: wonBy(3),
     boardTag: '개념글',
     hotWeight: 2,
-    title: (c) => `솔직히 ${c.opp} ${c.score}로 개박살낸 거 실화냐?? ${c.mom} 인간계 탈출함`,
+    title: (c) => `솔직히 ${c.opp} ${josa(c.score, '으로/로')} 개박살낸 거 실화냐?? ${c.mom} 인간계 탈출함`,
     body: (c) =>
       `새벽에 안 자고 본 보람이 있네 ㄹㅇ. ${c.mom}(평점 ${c.momRating}) 공 잡을 때마다 ${c.opp} 수비수들 단체로 얼음 됨 ㅋㅋㅋ ${c.club} 경기력 요즘 유럽 원탑 아니냐`,
     comments: (c) => [
       { text: `ㅇㅈ ㅋㅋ 저게 축구지 무슨 예술을 하고 자빠졌네` },
-      { text: `근데 ${c.opp}이 오늘 너무 못해서 거품 조금 낀 거 아님? 다음 빅매치 보고 판단함` },
+      { text: `근데 ${josa(c.opp, '이/가')} 오늘 너무 못해서 거품 조금 낀 거 아님? 다음 빅매치 보고 판단함` },
       { text: `ㄴ 억까 어그로 컷 ㅅㄱ ㅋㅋㅋ 팩트는 지금 ${c.club} ${c.rank}위라는 거임`, isReply: true },
     ],
   },
   {
     id: 'bw-2',
+    fits: wonBy(3),
     boardTag: '실시간',
     hotWeight: 2,
     title: (c) => `${c.opp} 팬들 오늘 밤 잠 못 자겠네 ㅋㅋㅋㅋ ${c.score} 학살극`,
@@ -165,8 +160,9 @@ export const BIG_WIN_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'bw-3',
+    fits: wonBy(2),
     boardTag: '개념글',
-    title: (c) => `[분석] ${c.club}이 ${c.opp}을 ${c.score}로 찢어버린 진짜 이유 (전술판 찢음)`,
+    title: (c) => `[분석] ${josa(c.club, '이/가')} ${josa(c.opp, '을/를')} ${josa(c.score, '으로/로')} 찢어버린 진짜 이유 (전술판 찢음)`,
     body: (c) =>
       `그냥 선수빨로 이긴 게 아니라 ${c.tacticName} 빌드업 라인이 완벽하게 맞물림. 중원 압박 풀고 들어가는 속도가 미쳤고 ${c.mom} 마무리까지 교과서 그 자체였다`,
     comments: (c) => [
@@ -189,6 +185,7 @@ export const BIG_WIN_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'bw-5',
+    fits: wonBy(3),
     boardTag: '속보',
     title: (c) => `[실시간] ${c.club} ${c.score} 대파 직후 라이벌 팬덤 초상집 분위기 ㅋㅋ`,
     body: (c) =>
@@ -213,6 +210,7 @@ export const BIG_WIN_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'bw-7',
+    fits: wonBy(2),
     boardTag: '경기후기',
     title: (c) => `[직관 후기] ${c.opp}전 ${c.score} 대승… 오늘 ${c.mom} 진짜 미친 폼이었음`,
     body: (c) =>
@@ -225,6 +223,7 @@ export const BIG_WIN_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'bw-8',
+    fits: wonBy(2),
     boardTag: '개념글',
     title: (c) => `${c.club} 요즘 화력 실화냐? ${c.opp} 상대로도 ${c.score} 완승 ㄷㄷ`,
     body: (c) =>
@@ -352,7 +351,7 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '속보',
     title: (c) => `오늘 ${c.club} 수비 라인 근황.txt (고속도로 개통 완료)`,
     body: (c) =>
-      `${c.opp} 역습 한 번에 센터백 두 명이 동시에 뚫리는 거 보고 내 눈을 의심함 ㅋㅋㅋ ${c.score}로 끝난 게 다행이지 골키퍼 없었으면 5골 먹혔다 진짜`,
+      `${c.opp} 역습 한 번에 센터백 두 명이 동시에 뚫리는 거 보고 내 눈을 의심함 ㅋㅋㅋ ${josa(c.score, '으로/로')} 끝난 게 다행이지 골키퍼 없었으면 5골 먹혔다 진짜`,
     comments: () => [
       { text: `뒷공간 하이패스 개통 축하드립니다 ㅋㅋㅋㅋ ㅠㅠ` },
       { text: `이적시장 열리면 제발 수비수랑 수미부터 보강하자` },
@@ -376,7 +375,7 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '실시간',
     title: (c) => `솔직히 오늘 ${c.opp}한테 진 건 중원 싸움에서 완패한 탓임`,
     body: (c) =>
-      `세컨드볼을 하나도 못 따내니까 공격 전개 자체가 끊기네. ${c.formation}이 상대 전술에 딱 물린 느낌이라 다음 경기엔 전술 변화가 필요할 듯`,
+      `세컨드볼을 하나도 못 따내니까 공격 전개 자체가 끊기네. ${josa(c.formation, '이/가')} 상대 전술에 딱 물린 느낌이라 다음 경기엔 전술 변화가 필요할 듯`,
     comments: () => [
       { text: `ㄹㅇ 중원에서 계속 밀리니까 수비 라인만 죽어나더라` },
       { text: `하프타임에 전술 한 번 틀어봤으면 어땠을까 아쉽네` },
@@ -420,7 +419,7 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '갈드컵',
     title: (c) => `[솔직 발언] ${c.club} 요즘 ${c.tacticName} 전술 상대팀한테 다 읽힌 거 아님??`,
     body: (c) =>
-      `${c.opp}가 시작부터 우리 약점만 집요하게 파고드는데 대응이 한 박자씩 늦더라. 플랜 B 포메이션 하나쯤은 진지하게 준비해야 될 타이밍임`,
+      `${josa(c.opp, '이/가')} 시작부터 우리 약점만 집요하게 파고드는데 대응이 한 박자씩 늦더라. 플랜 B 포메이션 하나쯤은 진지하게 준비해야 될 타이밍임`,
     comments: () => [
       { text: `ㅇㅈ 전술 노출도 관리 안 하면 빅매치에서 바로 카운터 맞음` },
       { text: `다음 라운드는 과감하게 포메이션 한 번 틀어보자` },
@@ -432,6 +431,7 @@ export const LOSS_TEMPLATES: readonly CommunityPostTemplate[] = [
 export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'nm-1',
+    fits: isWin,
     boardTag: '경기후기',
     title: (c) => `${c.opp}전 ${c.score} 꾸역승이냐 실력이냐? 솔직 후기 간다`,
     body: (c) =>
@@ -444,6 +444,7 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'nm-2',
+    fits: (c) => isNotLoss(c) && c.venue !== 'home',
     boardTag: '실시간',
     title: (c) => `${c.opp} 원정에서 ${c.score} 결과면 솔직히 선방한 거 아님?`,
     body: (c) =>
@@ -491,6 +492,7 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'nm-6',
+    fits: isNotLoss,
     boardTag: '경기후기',
     title: (c) => `${c.opp}전 ${c.score}… 감독님 다음 경기엔 로테이션 좀 돌리시죠`,
     body: () =>
@@ -502,6 +504,7 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'nm-7',
+    fits: isWin,
     boardTag: '경기후기',
     title: (c) => `${c.round}R ${c.opp}전 ${c.score}, 화려하진 않았지만 실속 챙긴 경기`,
     body: (c) =>
@@ -546,6 +549,7 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'nm-11',
+    fits: isNotLoss,
     boardTag: '실시간',
     title: (c) => `${c.opp} 상대로 ${c.score} — 내용보다 승점이 중요한 구간 돌입했다`,
     body: (c) =>
@@ -557,6 +561,7 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'nm-12',
+    fits: isWin,
     boardTag: '경기후기',
     title: (c) => `오늘 ${c.club} 벤치에서 투입된 조커들이 경기 살렸다 (${c.score})`,
     body: (c) =>
@@ -587,11 +592,11 @@ export const GOLDEN_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
     hotWeight: 2,
     title: (c) => `[득점왕 갈드컵] ${c.player}(${c.goals}골) vs ${c.otherPlayer}(${c.otherGoals}골) 누가 먹냐??`,
     body: (c) =>
-      `${c.round}R까지 ${c.club}의 ${c.player}가 ${c.goals}골 ${c.assists}도움 찍고 있는데 ${c.otherClub} ${c.otherPlayer}(${c.otherGoals}골) 추격도 만만치 않네 ㅋㅋ 올 시즌 골든부트 누구한테 걸래?`,
+      `${c.round}R까지 ${c.club}의 ${josa(c.player, '이/가')} ${c.goals}골 ${c.assists}도움 찍고 있는데 ${c.otherClub} ${c.otherPlayer}(${c.otherGoals}골) 추격도 만만치 않네 ㅋㅋ 올 시즌 골든부트 누구한테 걸래?`,
     comments: (c) => [
       { text: `닥전이지 ㅋㅋ ${c.player} 요즘 슈팅 감각 보면 골대가 넓어 보일 듯` },
-      { text: `솔직히 팀 지원 생각하면 ${c.otherPlayer}가 더 대단한 거 아니냐?` },
-      { text: `ㄴ 뭔 개소리야 ㅋㅋㅋ 스탯으로 증명하는 ${c.player}가 압살이지`, isReply: true },
+      { text: `솔직히 팀 지원 생각하면 ${josa(c.otherPlayer, '이/가')} 더 대단한 거 아니냐?` },
+      { text: `ㄴ 뭔 개소리야 ㅋㅋㅋ 스탯으로 증명하는 ${josa(c.player, '이/가')} 압살이지`, isReply: true },
     ],
   },
   {
@@ -648,7 +653,7 @@ export const UNSUNG_HERO_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '개념글',
     title: (c) => `맨날 공격수만 빨지 말고 ${c.player}(평점 ${c.playerRating}) 좀 찬양해라 ㄹㅇ`,
     body: (c) =>
-      `공격수들 스포트라이트 다 가져가는 동안 뒤에서 묵묵히 ${c.cleanSheets > 0 ? `클린시트 ${c.cleanSheets}회` : `평점 ${c.playerRating}`} 쌓아주는 ${c.player}가 진짜 팀의 척추임. 얘 빠지면 수비 바로 무너진다`,
+      `공격수들 스포트라이트 다 가져가는 동안 뒤에서 묵묵히 ${c.cleanSheets > 0 ? `클린시트 ${c.cleanSheets}회` : `평점 ${c.playerRating}`} 쌓아주는 ${josa(c.player, '이/가')} 진짜 팀의 척추임. 얘 빠지면 수비 바로 무너진다`,
     comments: () => [
       { text: `ㅇㅈ 축잘알 등판했네 ㅋㅋㅋ 진짜 팀 우승시키는 건 저런 언성 히어로임` },
       { text: `경기 때마다 결정적 클리어링/선방으로 승점 몇 점을 벌어다 준 거냐` },
@@ -669,7 +674,7 @@ export const UNSUNG_HERO_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'uh-3',
     boardTag: '경기후기',
-    title: (c) => `솔직히 어시스트 ${c.assists}개 뿌리는 ${c.player}가 진짜 본체 아니냐??`,
+    title: (c) => `솔직히 어시스트 ${c.assists}개 뿌리는 ${josa(c.player, '이/가')} 진짜 본체 아니냐??`,
     body: (c) =>
       `골 넣는 애들만 하이라이트 나오는데, 그 찬스를 밥 떠먹여 주듯 만들어주는 게 ${c.player}(평점 ${c.playerRating})임. 패스 궤적이 그냥 레이저 유도탄 수준`,
     comments: () => [
@@ -731,7 +736,7 @@ export const TITLE_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '속보',
     title: (c) => `[순위표 정리] ${c.round}R 기준 UCL 진출권(TOP 4) 전쟁 개꿀잼이네 ㄷㄷ`,
     body: (c) =>
-      `4위 안에 못 들면 다음 시즌 챔스도 못 나가고 오프시즌 상금도 반토막인데 지금 중상위권 팀들 눈 뒤집혀서 뛰는 중 ㅋㅋㅋ ${c.club}은 일단 ${c.rank}위 사수하자`,
+      `4위 안에 못 들면 다음 시즌 챔스도 못 나가고 오프시즌 상금도 반토막인데 지금 중상위권 팀들 눈 뒤집혀서 뛰는 중 ㅋㅋㅋ ${josa(c.club, '은/는')} 일단 ${c.rank}위 사수하자`,
     comments: () => [
       { text: `왕조 모드 할 거면 TOP 4는 진짜 목숨 걸고 지켜야 됨` },
       { text: `챔스 상금 차이가 오프시즌 이적 실탄을 갈라놓더라` },
@@ -759,7 +764,7 @@ export const RIVAL_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '이적루머',
     title: (c) => `[찌라시] ${c.otherClub}(${c.otherRank}위) 라커룸 폭파 직전… ${c.otherPlayer} 이적 요청설`,
     body: (c) =>
-      `현지 매체에서 슬슬 ${c.otherClub} NFS 잠금 풀릴 거라고 흘리기 시작함 ㅋㅋㅋ 성적 저 모양인데 ${c.otherPlayer}가 남고 싶겠냐고 ㄹㅇ`,
+      `현지 매체에서 슬슬 ${c.otherClub} NFS 잠금 풀릴 거라고 흘리기 시작함 ㅋㅋㅋ 성적 저 모양인데 ${josa(c.otherPlayer, '이/가')} 남고 싶겠냐고 ㄹㅇ`,
     comments: (c) => [
       { text: `${c.nextWinRound}R 이적시장 최대어 등판했네 ㄷㄷ` },
       { text: `솔직히 ${c.otherPlayer} 우리 팀 전술에 딱 맞는데 트레이드 각 보자` },
@@ -773,7 +778,7 @@ export const RIVAL_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
       `개막 전엔 우승 후보라며 큰소리치더니 ${c.round}R 기준 ${c.otherRank}위 쳐박혀 있는 거 실화냐 ㅋㅋㅋ 에이스 ${c.otherPlayer}만 낭비 중이네 진심`,
     comments: (c) => [
       { text: `우리 팀 팬인데 할 말이 없다… 그냥 빨리 시즌 끝나고 리빌딩이나 해라 ㅠㅠ` },
-      { text: `ㄴ ㅋㅋㅋ 보살이네 그래도 ${c.otherPlayer}는 우리가 잘 써줄게~`, isReply: true },
+      { text: `ㄴ ㅋㅋㅋ 보살이네 그래도 ${josa(c.otherPlayer, '은/는')} 우리가 잘 써줄게~`, isReply: true },
     ],
   },
   {
@@ -781,10 +786,10 @@ export const RIVAL_SLUMP_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '이적루머',
     title: (c) => `야 ${c.nextWinRound}R 이적시장 때 ${c.otherClub} 털어먹을 준비 된 사람?`,
     body: (c) =>
-      `${c.otherClub}이 ${c.otherRank}위까지 추락해서 핵심 에이스 NFS 풀릴 타이밍 딱 왔음. ${c.otherPlayer} 급매까지 같이 뜨면 진짜 역대급 줍줍 가능`,
+      `${josa(c.otherClub, '이/가')} ${c.otherRank}위까지 추락해서 핵심 에이스 NFS 풀릴 타이밍 딱 왔음. ${c.otherPlayer} 급매까지 같이 뜨면 진짜 역대급 줍줍 가능`,
     comments: (c) => [
       { text: `현금 아껴둔 보람이 여기서 터지네 ㅋㅋㅋ 바로 대기 탄다` },
-      { text: `근데 룰렛에 ${c.otherClub}이 떠줘야 협상하지… 운빨 기도 메타 간다` },
+      { text: `근데 룰렛에 ${josa(c.otherClub, '이/가')} 떠줘야 협상하지… 운빨 기도 메타 간다` },
     ],
   },
 ];
@@ -941,7 +946,7 @@ export const TACTICS_ALERT_TEMPLATES: readonly CommunityPostTemplate[] = [
     body: () =>
       `현지 분석 칼럼 보니까 경쟁 구단 감독들이 이미 우리 빌드업 루트 다 외워놨다더라 ㅋㅋㅋ 강팀 만나서 전반부터 카운터 쳐맞기 전에 한 번만 변주하자 제발`,
     comments: () => [
-      { text: `ㄹㅇ 포메이션이나 전술 딱 1경기만 바꿔도 노출도 확 떨어지던데` },
+      { text: `ㄹㅇ 포메이션이나 전술 하나만 바꿔도 노출도 확 떨어지던데 바로 원래대로 돌리면 또 올라감` },
       { text: `상대 명장 만나서 전술 파훼 터지면 진짜 답도 없더라 미리미리 돌려라` },
       { text: `ㄴ 후반 2D 중계에서 템포랑 전담 마크라도 꼭 손대라`, isReply: true },
     ],
@@ -990,7 +995,7 @@ export const RIVAL_BETRAYAL_TEMPLATES: readonly CommunityPostTemplate[] = [
     hotWeight: 2,
     title: (c) => `[충격 배신] ${c.club} 출신 ${c.player}, 하필 ${c.otherClub} 유니폼 입었다 ㄷㄷㄷ`,
     body: (c) =>
-      `아니 갈 데가 없어서 하필 라이벌 ${c.otherClub}으로 가냐?? ${c.formerSummary ?? `${c.club}에서 한솥밥 먹던 핵심`}이었는데 배신감 미쳤네 진짜. 다음 홈경기 야유 예약 완료다`,
+      `아니 갈 데가 없어서 하필 라이벌 ${josa(c.otherClub, '으로/로')} 가냐?? ${c.formerSummary ?? `${c.club}에서 한솥밥 먹던 핵심`}이었는데 배신감 미쳤네 진짜. 다음 홈경기 야유 예약 완료다`,
     comments: (c) => [
       { text: `우리 팀에서 키워놨더니 라이벌로 가네 ㅋㅋㅋ 역대급 배신자 등극` },
       { text: `야유 예약 완료. 다음 맞대결 때 전담 마크로 아예 지워버려라!!` },
@@ -1003,12 +1008,12 @@ export const RIVAL_BETRAYAL_TEMPLATES: readonly CommunityPostTemplate[] = [
     id: 'rb-2',
     boardTag: '속보',
     hotWeight: 2,
-    title: (c) => `${josa(c.player, '이/가')} ${c.otherClub}으로 갔다는 소식 듣고 멘탈 나간 ${c.club} 팬들.txt`,
+    title: (c) => `${josa(c.player, '이/가')} ${josa(c.otherClub, '으로/로')} 갔다는 소식 듣고 멘탈 나간 ${c.club} 팬들.txt`,
     body: (c) =>
-      `${c.formerSummary ?? `우리 팀 유니폼 입고 뛰던 선수`}가 결국 ${c.otherClub} 오피셜 띄웠음. 이제 우승 경쟁 직접 맞대결에서 적으로 만나야 된다는 게 제일 빡친다`,
+      `${josa(c.formerSummary ?? `우리 팀 유니폼 입고 뛰던 선수`, '이/가')} 결국 ${c.otherClub} 오피셜 띄웠음. 이제 우승 경쟁 직접 맞대결에서 적으로 만나야 된다는 게 제일 빡친다`,
     comments: (c) => [
       { text: `재계약비 아끼다 라이벌 전력만 올려준 거 아니냐 보드진 반성해라;;` },
-      { text: `ㄴ 에휴 샐러리·재계약비 감당 안 돼서 보낸 건데 하필 ${c.otherClub}이 낚아채네 ㅠㅠ`, isReply: true },
+      { text: `ㄴ 에휴 샐러리·재계약비 감당 안 돼서 보낸 건데 하필 ${josa(c.otherClub, '이/가')} 낚아채네 ㅠㅠ`, isReply: true },
       { text: `프로 세계라 이해는 하는데 친정팀 상대로 세리머니만 하지 마라 진심` },
       { text: `다음 맞대결 시청률 폭발 예약이네 ㅋㅋㅋ 복수전 간다` },
     ],
@@ -1050,7 +1055,7 @@ export const WORLD_BIG_TRANSFER_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '이적루머',
     title: (c) => `[이적 결산] ${c.otherClub}에 ${c.otherPlayer}(OVR ${c.playerOvr}) 합류… 판도 흔들리나`,
     body: (c) =>
-      `취약 포지션이던 자리를 단숨에 ${c.otherPlayer}로 채워버렸네. 단순 이름값이 아니라 팀 밸런스 자체가 한 단계 올라갈 영입이라 상위권 판도 요동칠 각`,
+      `취약 포지션이던 자리를 단숨에 ${josa(c.otherPlayer, '으로/로')} 채워버렸네. 단순 이름값이 아니라 팀 밸런스 자체가 한 단계 올라갈 영입이라 상위권 판도 요동칠 각`,
     comments: (c) => [
       { text: `저런 알짜 보강 보니까 우리도 가만히 있으면 안 되겠다` },
       { text: `스탯 보니까 ${c.otherClub} 전술에 딱 들어맞는 유형이더라 무섭네` },
@@ -1196,7 +1201,7 @@ export const DRAMATIC_COMEBACK_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'dc-4',
     boardTag: '개념글',
-    title: (c) => `${c.club} 특: 질 것 같은 경기도 끝내 ${c.score}로 이겨버림 ㅋㅋ`,
+    title: (c) => `${c.club} 특: 질 것 같은 경기도 끝내 ${josa(c.score, '으로/로')} 이겨버림 ㅋㅋ`,
     body: (c) =>
       `${c.opp} 상대로 후반 중반까지 답답했는데 막판 집중력이 미쳤다. ${c.mom}(평점 ${c.momRating}) 결정력 한 번 터지니까 경기장 분위기 단숨에 뒤집힘`,
     comments: () => [
@@ -1273,7 +1278,7 @@ export const TOUCHLINE_TACTICS_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '개념글',
     title: (c) => `[데이터 줌인] ${c.formation} + ${c.tacticName}, ${c.opp}전 압박 지도가 말해주는 것`,
     body: (c) =>
-      `중원 간격을 촘촘히 유지하면서 전환 순간마다 수적 우위를 만들어냈다. ${c.club}이 왜 강팀 상대로도 밀리지 않는지 보여준 한 판`,
+      `중원 간격을 촘촘히 유지하면서 전환 순간마다 수적 우위를 만들어냈다. ${josa(c.club, '이/가')} 왜 강팀 상대로도 밀리지 않는지 보여준 한 판`,
     comments: () => [
       { text: `공수 밸런스가 진짜 교과서 수준으로 맞물려 돌아감` },
       { text: `다음 빅매치에서도 이 전술 완성도 그대로 보여주길` },
@@ -1328,6 +1333,7 @@ export const TICKET_SELLOUT_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'tk-boom-4',
+    fits: (c) => c.venue !== 'away',
     boardTag: '경기후기',
     title: (c) => `오늘 ${c.club} 홈 구장 응원 소리 중계 뚫고 나오네 ㅋㅋㅋㅋ 원정팀 기죽은 거 보임`,
     body: (c) =>
@@ -1418,7 +1424,7 @@ export const COMMERCIAL_EVENT_TEMPLATES: readonly CommunityPostTemplate[] = [
     hotWeight: 2,
     title: (c) => `[경영 대박] ${c.commercialHeadline ?? `${c.club} 대형 스폰서 계약 체결!`} 오프시즌 실탄 든든하네 ㅋㅋ`,
     body: (c) =>
-      `이번 경영 결정으로 시즌 종료 후 오프시즌 정산에 ${c.commercialCashDeltaM ? `+€${c.commercialCashDeltaM}M` : '두둑한 수익'}이 반영된다는 소식! 여름 재계약 전쟁 앞두고 진짜 꿀같은 자금이다`,
+      `이번 경영 결정으로 시즌 종료 후 오프시즌 정산에 ${josa(c.commercialCashDeltaM ? `+€${c.commercialCashDeltaM}M` : '두둑한 수익', '이/가')} 반영된다는 소식! 여름 재계약 전쟁 앞두고 진짜 꿀같은 자금이다`,
     comments: () => [
       { text: `보드진 일 처리 폼 미쳤다 ㅋㅋㅋㅋ 여름에 에이스 무조건 지킨다` },
       { text: `시즌 중 돈 풀어서 밸런스 깨는 게 아니라 오프시즌 정산에 딱 들어오는 거 깔끔하네` },

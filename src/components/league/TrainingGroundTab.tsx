@@ -21,6 +21,7 @@ import {
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
   PREMONITION_PROGRESS_THRESHOLD,
 } from '../../engine/awakeningEngine';
+import { STAFF_COACH_DEV_FOCUSED_TRAINING_MULT } from '../../engine/staffCoachEngine';
 import type {
   AwakeningPremonitionRecord,
   ChemistryResult,
@@ -908,7 +909,7 @@ export function TrainingGroundTab({
             </span>
             {staffCoachId === 'sys_potential_dev' && (
               <span className="rounded border border-orange-400/40 bg-orange-500/15 px-1.5 py-px text-[10px] font-extrabold text-orange-200 tabular-nums whitespace-nowrap">
-                코치 가속 ×1.15
+                코치 가속 ×{STAFF_COACH_DEV_FOCUSED_TRAINING_MULT}
               </span>
             )}
             {onOpenAcademyTab && typeof academyYouthCount === 'number' && (

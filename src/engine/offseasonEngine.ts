@@ -50,6 +50,7 @@ import { USER_CLUB_ID } from './matchEngine';
 import { projectStatsMapForClub } from './standingsEngine';
 import { computePlayerMarketValueM, computeResaleValuationM } from './transferEngine';
 import { didUserWinUcl } from './uclEngine';
+import { josa } from '../utils/josa';
 
 export const OFFSEASON_CASH_CARRY_CAP_M = 320;
 export const OFFSEASON_UPKEEP_RATE = 0.16; // Base upkeep rate for OVR <= 84 (progressive curve scales up to 30% for OVR 91+)
@@ -945,7 +946,7 @@ export function generateBigClubCashBids(params: {
         buyingLeagueId: seededBuyer.leagueId,
         offerCashM,
         marketValueM: mv,
-        pitch: `시즌 막판부터 스카우트를 파견해 온 ${seededBuyer.club.name}이(가) ${seededPlayer.name} 영입을 위해 €${offerCashM}M 공식 현금 오퍼를 제출했습니다.`,
+        pitch: `시즌 막판부터 스카우트를 파견해 온 ${josa(seededBuyer.club.name, '이/가')} ${seededPlayer.name} 영입을 위해 €${offerCashM}M 공식 현금 오퍼를 제출했습니다.`,
         status: 'pending',
       });
     }
@@ -970,10 +971,10 @@ export function generateBigClubCashBids(params: {
     const st = params.combinedStats[target.id];
 
     const pitch = target.awakening
-      ? `${picked.club.name}이(가) 각성 폭발한 ${target.name}을(를) 향해 €${offerCashM}M 파격 현금 영입을 제안했습니다.`
+      ? `${josa(picked.club.name, '이/가')} 각성 폭발한 ${josa(target.name, '을/를')} 향해 €${offerCashM}M 파격 현금 영입을 제안했습니다.`
       : st && st.avgRating >= 7.25
-        ? `${picked.club.name}이(가) 직전 시즌 평점 ${st.avgRating.toFixed(2)}을 기록한 ${target.name} 영입에 €${offerCashM}M을 제시했습니다.`
-        : `${picked.club.name}이(가) 즉시 전력감 ${target.name} 확보를 위해 €${offerCashM}M 현금 오퍼를 보냈습니다.`;
+        ? `${josa(picked.club.name, '이/가')} 직전 시즌 평점 ${josa(st.avgRating.toFixed(2), '을/를')} 기록한 ${target.name} 영입에 €${offerCashM}M을 제시했습니다.`
+        : `${josa(picked.club.name, '이/가')} 즉시 전력감 ${target.name} 확보를 위해 €${offerCashM}M 현금 오퍼를 보냈습니다.`;
 
     bids.push({
       id: `bid-${picked.club.id}-${target.id}`,
@@ -1165,10 +1166,10 @@ export function generateOffseasonListingCashOffers(params: {
 
     const pitch =
       premiumPct >= 10
-        ? `${entry.club.name}이(가) 즉시 주전 기용을 조건으로 시장가 대비 +${premiumPct}% 현금 오퍼를 제시했습니다.`
+        ? `${josa(entry.club.name, '이/가')} 즉시 주전 기용을 조건으로 시장가 대비 +${premiumPct}% 현금 오퍼를 제시했습니다.`
         : entry.strength >= 82
           ? `${entry.club.name} 보드진이 스쿼드 강화를 위해 €${offerCashM}M 전액 현금 영입을 요청했습니다.`
-          : `${entry.club.name}이(가) ${player.name} 영입을 위해 €${offerCashM}M 공식 현금 제안을 보냈습니다.`;
+          : `${josa(entry.club.name, '이/가')} ${player.name} 영입을 위해 €${offerCashM}M 공식 현금 제안을 보냈습니다.`;
 
     return {
       id: `list-offer-${entry.club.id}-${player.id}-${idx}`,

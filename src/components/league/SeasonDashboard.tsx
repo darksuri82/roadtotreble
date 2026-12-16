@@ -127,6 +127,7 @@ import { StandingsTable } from './StandingsTable';
 import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
+import { josa } from '../../utils/josa';
 
 type SeasonTab = 'match' | 'cup' | 'squad' | 'clubhouse' | 'standings' | 'transfer';
 type RecordSubTab = 'goals' | 'assists' | 'cleanSheets' | 'rating';
@@ -1826,7 +1827,7 @@ export function SeasonDashboard() {
                   {league.koreanName} 2026-27 개막 준비 완료
                 </strong>
                 <span>
-                  {season.replacedClubName}을(를) 대신해 참가했습니다. 상대 전술과 포메이션을 확인하고 개막전을 지휘하세요.
+                  {josa(season.replacedClubName, '을/를')} 대신해 참가했습니다. 상대 전술과 포메이션을 확인하고 개막전을 지휘하세요.
                 </span>
               </div>
             )}

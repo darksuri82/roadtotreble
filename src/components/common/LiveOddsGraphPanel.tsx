@@ -1047,11 +1047,6 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
               ? `챔피언스리그 ${activeSnaps.length}개 시점 스냅샷 누적 · 라운드 클릭 시 당시 기록 복기`
               : `전체 ${totalRounds}R 시즌 중 ${currentRound}R 완료 기준 실시간 산출`)}
         </span>
-        {!disableKeyAndSwipe && (
-          <span className="whitespace-nowrap">
-            좌/우 스와이프 · 화살표 키로 탭 전환
-          </span>
-        )}
       </div>
     </div>
   );

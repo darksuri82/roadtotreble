@@ -3,7 +3,6 @@ import {
   Calendar,
   Coins,
   GraduationCap,
-  ShieldCheck,
   Sparkles,
   Trophy,
   Users,
@@ -761,13 +760,7 @@ export function SeasonKickoffModal({
         </div>
 
         {/* Fixed Broadcast Footer CTA */}
-        <div className="modal-footer flex items-center justify-between gap-2 shrink-0 sm:px-5">
-          <div className="inline-flex items-center gap-1.5 text-[10.5px] text-slate-400 truncate">
-            <ShieldCheck className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-            <span className="truncate">
-              좌/우 스와이프 · 화살표 키로 브리핑 탭 전환
-            </span>
-          </div>
+        <div className="modal-footer flex items-center justify-end gap-2 shrink-0 sm:px-5">
           <button
             type="button"
             onClick={onStartSeason}

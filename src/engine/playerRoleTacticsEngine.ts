@@ -19,6 +19,7 @@ import {
 } from '../types/tactics';
 import { getPlayerAttributes } from './attributeEngine';
 import { evaluatePositionFit, getPrimaryPosition } from './positionEngine';
+import { josa } from '../utils/josa';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -715,7 +716,7 @@ export function evaluateRoleCombinationSynergy(
     synergies.push({
       id: 'overlap_rear_cover',
       label: '오버래핑 뒷공간 커버 완성',
-      detail: `${PLAYER_ROLE_DEFINITIONS[cover.roleId].name}가 오버래핑 윙백 전진 시 빈 측면 뒷공간을 즉시 커버해 역습 노출 페널티 60% 상쇄`,
+      detail: `${josa(PLAYER_ROLE_DEFINITIONS[cover.roleId].name, '이/가')} 오버래핑 윙백 전진 시 빈 측면 뒷공간을 즉시 커버해 역습 노출 페널티 60% 상쇄`,
       involvedPlayerIds: [overlappingWbs[0].playerId, cover.playerId],
     });
     addZoneModifiers(zoneModifiers, { flankDefense: 2.0, highLineExposure: -2.2 });

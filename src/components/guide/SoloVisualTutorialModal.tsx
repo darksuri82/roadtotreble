@@ -24,6 +24,7 @@ import {
   SEASON1_BASE_OPENING_GRANT_M,
 } from '../../engine/budgetEngine';
 import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
+import { PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
 import { STAFF_COACHES } from '../../engine/staffCoachEngine';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 import { TeamStyleFingerprint } from '../tactics/TeamStylePanel';
@@ -157,7 +158,7 @@ function Step2Visual() {
             </div>
             <div className="rounded-md bg-sky-500/10 px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
               <span className="font-bold text-white">빌드업·전술형 (8종)</span>
-              <span className="font-mono text-[9.5px] font-bold text-sky-300 whitespace-nowrap">1~11명 강화</span>
+              <span className="font-mono text-[9.5px] font-bold text-sky-300 whitespace-nowrap">목표 {PHILOSOPHY_TARGET_MIN}~{PHILOSOPHY_TARGET_MAX}명</span>
             </div>
             <div className="rounded-md bg-amber-500/8 px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
               <span className="font-bold text-white">스페셜리스트 (6종)</span>
@@ -177,10 +178,10 @@ function Step2Visual() {
           <div className="rounded-md bg-raised p-2 space-y-1 text-[10.5px]">
             <div className="flex items-center justify-between">
               <span className="text-slate-300">개인 감독 궁합</span>
-              <span className="font-mono font-bold text-amber-300">전원 ★ +1 OVR</span>
+              <span className="font-mono font-bold text-amber-300">궁합 선수 ★ +1 OVR</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-300">철학 게이지 (★ N/11)</span>
+              <span className="text-slate-300">철학 게이지 (★ N/목표 인원)</span>
               <span className="font-mono font-bold text-emerald-300">팀 A/M/D 상승</span>
             </div>
             <div className="flex items-center justify-between">
@@ -324,7 +325,7 @@ function Step4Visual() {
               전술 노출도 76/100 · 파훼 경계
             </span>
             <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
-              펩 과르디올라(93) 명장 파훼 높음
+              명장 상대일수록 파훼 확률 ↑
             </span>
           </div>
           <span className="hud-chip font-mono border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
@@ -990,6 +991,50 @@ function Step5Visual() {
           </div>
         </div>
 
+        {/* v12.66.0: 읽기 쉬운 기록 · 결과를 따르는 뉴스 · 칼럼 간격 미니 도식 */}
+        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">뉴스 · 게시판 · 도움말</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.66
+            </span>
+          </div>
+          <div className="rounded bg-canvas px-2 py-1.5 text-[10px] font-bold text-slate-200" aria-hidden="true">
+            맨시티<span className="text-emerald-300">를</span> 2-0<span className="text-emerald-300">으로</span> 꺾고 리버풀
+            <span className="text-emerald-300">과</span> 승점 동률
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+            {[
+              { result: '1-1 무', tag: '꾸역승', ok: false },
+              { result: '2-0 · 88\'', tag: '극장골', ok: false },
+              { result: '2-1 · 90\'', tag: '극장골', ok: true },
+            ].map((row) => (
+              <div key={row.result} className="rounded bg-canvas px-1 py-1.5 space-y-0.5">
+                <span className="block tabular-nums text-slate-300">{row.result}</span>
+                <span className={row.ok ? 'block text-emerald-300' : 'block text-slate-500 line-through'}>{row.tag}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 text-[9px] font-bold tabular-nums" aria-hidden="true">
+            <span className="text-slate-400">전술 칼럼</span>
+            {['R5', 'R6', 'R7', 'R8', 'R9'].map((r, i) => (
+              <span
+                key={r}
+                className={
+                  i === 0 || i === 4
+                    ? 'rounded border border-amber-400/35 bg-amber-500/10 px-1 py-0.5 text-amber-200'
+                    : 'rounded border border-line bg-raised px-1 py-0.5 text-slate-500'
+                }
+              >
+                {r}
+              </span>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            기사와 팬 글은 실제 스코어 · 홈/원정을 따르고, 같은 전술 경고는 몇 라운드 간격으로만 나옵니다. 도움말 숫자는 게임 설정값 그대로입니다.
+          </p>
+        </div>
+
         {/* v12.65.0: 멈추지 않는 방 · 중립 1대1 · 맞대결 점수 미니 도식 */}
         <div className="rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
@@ -1204,7 +1249,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '4. 전술·뉴스',
     headline: `5구역 수싸움 · 2D 터치라인 개입 · 상단 📰 뉴스 활용`,
     bullets: [
-      `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 10종 포메이션·5대 전술을 한 번만 변주해도 즉시 완화됩니다.`,
+      `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 포메이션이나 전술 하나만 바꿔도 크게 내려갑니다. 원래 조합으로 바로 돌아가면 다시 올라갑니다.`,
       '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·속도·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다. 패스가 날아오는 동안 다음 동작을 미리 읽어 원터치·힐패스·플릭으로 바로 이어 주기도 합니다.',
       '5대 전술은 2D 경기에서 모양부터 다릅니다. 점유는 좁은 패스 길과 원터치, 게겐프레싱은 가장 높은 라인과 2~3명 동시 압박, 역습은 촘촘한 블록과 하프라인에 남는 공격수, 측면 공격은 넓은 폭과 이른 크로스, 밸런스는 경기 흐름에 맞춰 기어를 바꿉니다.',

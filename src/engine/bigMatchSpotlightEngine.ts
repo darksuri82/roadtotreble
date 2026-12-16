@@ -17,6 +17,7 @@ import type { CupStageId } from '../types/cup';
 import type { UclPhaseStage } from '../types/ucl';
 import { computeAwardScore } from './awardsEngine';
 import { USER_CLUB_ID } from './matchEngine';
+import { josa, josaOf } from '../utils/josa';
 
 /** v12.20.0 Elite Spotlight Rarity & Cap Constants (targets ~6~8 matches/season) */
 export const SPOTLIGHT_LEAGUE_SEASON_CAP = 5;
@@ -498,7 +499,7 @@ export function evaluateBigMatchSpotlight(params: {
         icon: '⚔️',
         badgeLabel: '월드클래스 복수전',
         headline: `${primary.playerName} (${primary.position} · OVR ${primary.ovr}) 친정팀 격돌`,
-        subtext: `${reasonLabel} 월드클래스 ${primary.playerName}이(가) ${opponentClub.name} 유니폼을 입고 맞섭니다.`,
+        subtext: `${reasonLabel} 월드클래스 ${josa(primary.playerName, '이/가')} ${opponentClub.name} 유니폼을 입고 맞섭니다.`,
         opponentClubId: opponentClub.id,
         opponentClubName: opponentClub.name,
         competition,
@@ -661,7 +662,7 @@ export function evaluateBigMatchSpotlight(params: {
           headline: streakSummary,
           subtext: oppHot
             ? `파죽지세 강호 ${opponentClub.name}의 연승·무패 행진을 정면으로 끊어낼 승부입니다.`
-            : `거침없는 상승세가 진짜 강호 ${opponentClub.name}을(를) 상대로 시험대에 오릅니다.`,
+            : `거침없는 상승세가 진짜 강호 ${josa(opponentClub.name, '을/를')} 상대로 시험대에 오릅니다.`,
           opponentClubId: opponentClub.id,
           opponentClubName: opponentClub.name,
           competition,
@@ -789,11 +790,11 @@ export function buildSpotlightPostMatchSummary(params: {
       );
     } else if (revAssists > 0) {
       parts.push(
-        `⚔️ 복수전 변수: 전 소속 선수 ${rev.playerName}이(가) ${revAssists}도움으로 존재감을 드러냈습니다.`,
+        `⚔️ 복수전 변수: 전 소속 선수 ${josa(rev.playerName, '이/가')} ${revAssists}도움으로 존재감을 드러냈습니다.`,
       );
     } else {
       parts.push(
-        `⚔️ 복수전 완벽 봉쇄: 전 소속 선수 ${rev.playerName}을(를) 무득점으로 침묵시켰습니다.`,
+        `⚔️ 복수전 완벽 봉쇄: 전 소속 선수 ${josa(rev.playerName, '을/를')} 무득점으로 침묵시켰습니다.`,
       );
     }
   }
@@ -818,20 +819,20 @@ export function buildSpotlightPostMatchSummary(params: {
       const oScore = oRating.rating + (oRating.goals + oRating.assists) * 0.4;
       if (uScore > oScore + 0.15) {
         parts.push(
-          `🌟 MVP 맞대결 판정승: ${userPlayer.playerName}(${fmt(uRating)})이(가) ${opponentPlayer.playerName}(${fmt(oRating)})을(를) 제압했습니다.`,
+          `🌟 MVP 맞대결 판정승: ${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '이/가')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '을/를')} 제압했습니다.`,
         );
       } else if (oScore > uScore + 0.15) {
         parts.push(
-          `🌟 MVP 맞대결 열세: ${opponentPlayer.playerName}(${fmt(oRating)})이(가) ${userPlayer.playerName}(${fmt(uRating)})보다 돋보였습니다.`,
+          `🌟 MVP 맞대결 열세: ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} ${userPlayer.playerName}(${fmt(uRating)})보다 돋보였습니다.`,
         );
       } else {
         parts.push(
-          `🌟 MVP 맞대결 백중세: ${userPlayer.playerName}(${fmt(uRating)})과 ${opponentPlayer.playerName}(${fmt(oRating)})이(가) 팽팽히 맞섰습니다.`,
+          `🌟 MVP 맞대결 백중세: ${userPlayer.playerName}(${fmt(uRating)})${josaOf(userPlayer.playerName, '과/와')} ${opponentPlayer.playerName}(${fmt(oRating)})${josaOf(opponentPlayer.playerName, '이/가')} 팽팽히 맞섰습니다.`,
         );
       }
     } else if (uRating) {
       parts.push(
-        `🌟 MVP 맞대결: ${userPlayer.playerName}이(가) ${fmt(uRating)} 활약을 펼쳤습니다.`,
+        `🌟 MVP 맞대결: ${josa(userPlayer.playerName, '이/가')} ${fmt(uRating)} 활약을 펼쳤습니다.`,
       );
     } else {
       parts.push(

@@ -184,7 +184,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
     ],
     [
       (c) => `"자이언트 킬링" ${c.club}, 강호 ${c.opp} 격파… ${c.cup} ${c.stage} 최대 이변`,
-      (c) => `전력 열세라는 평가를 정면으로 뒤집었습니다. ${josa(c.club, '은/는')} 리그 ${c.oppRank}위 ${josa(c.opp, '을/를')} 상대로 ${c.score} 승리를 거두며 ${c.cup} ${c.nextStep}을 확정했습니다.`,
+      (c) => `전력 열세라는 평가를 정면으로 뒤집었습니다. ${josa(c.club, '은/는')} 리그 ${c.oppRank}위 ${josa(c.opp, '을/를')} 상대로 ${c.score} 승리를 거두며 ${c.cup} ${josa(c.nextStep, '을/를')} 확정했습니다.`,
     ],
     [
       (c) => `${c.cup} 대이변! ${c.club}, ${c.opp} 상대로 ${c.score} 반란 성공`,
@@ -386,7 +386,7 @@ export const CUP_ARTICLE_TEMPLATES: Record<CupStoryKind, readonly StoryArticleTe
   extra_time_win: articles<CupStoryContext>('cup-a-etw', [
     [
       (c) => `[${c.cup} ${c.stage}] 연장 혈투 끝 ${c.score}! ${c.club}, ${c.opp} 꺾고 ${c.nextStep}`,
-      (c) => `90분 안에 승부를 내지 못했지만 연장전에서 웃었습니다. ${c.hero}(평점 ${c.heroRating})의 활약 속에 ${josa(c.club, '이/가')} ${c.nextStep}을 확정했습니다.`,
+      (c) => `90분 안에 승부를 내지 못했지만 연장전에서 웃었습니다. ${c.hero}(평점 ${c.heroRating})의 활약 속에 ${josa(c.club, '이/가')} ${josa(c.nextStep, '을/를')} 확정했습니다.`,
     ],
     [
       (c) => `120분 체력전의 승자는 ${c.club}… ${c.cup} ${c.nextStep} 확정`,

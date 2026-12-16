@@ -34,55 +34,14 @@ import { getAllMatchEvents } from './matchEventList';
 import { STAFF_COACHES } from './staffCoachEngine';
 import { projectStatsMapForClub, selectSeasonTeamAce } from './standingsEngine';
 import { TACTICS } from './tacticEngine';
+import { josa, josaOf } from '../utils/josa';
 
 // =============================================================================
 // Korean Josa (조사) & Deterministic Prose Helpers
 // =============================================================================
 
-function getLastMeaningfulChar(word: string): string {
-  const cleaned = word.replace(/[\s)\]}"'.,!?~·]+$/g, '');
-  return cleaned.length > 0 ? cleaned[cleaned.length - 1] : '';
-}
-
-function getBatchimKind(word: string): 'none' | 'rieul' | 'other' {
-  const ch = getLastMeaningfulChar(word);
-  if (!ch) return 'none';
-  const code = ch.charCodeAt(0);
-  if (code >= 0xac00 && code <= 0xd7a3) {
-    const jong = (code - 0xac00) % 28;
-    if (jong === 0) return 'none';
-    if (jong === 8) return 'rieul';
-    return 'other';
-  }
-  if (ch >= '0' && ch <= '9') {
-    if (ch === '1' || ch === '7' || ch === '8') return 'rieul';
-    if (ch === '0' || ch === '3' || ch === '6') return 'other';
-    return 'none';
-  }
-  if (/[lL]/.test(ch)) return 'rieul';
-  if (/[mnrkgptbMNRKGPTB]/.test(ch)) return 'other';
-  return 'none';
-}
-
-/** Attaches grammatically natural Korean particle to `word`. */
-export function josa(
-  word: string,
-  pair: '이/가' | '은/는' | '을/를' | '와/과' | '으로/로',
-): string {
-  const kind = getBatchimKind(word);
-  switch (pair) {
-    case '이/가':
-      return `${word}${kind === 'none' ? '가' : '이'}`;
-    case '은/는':
-      return `${word}${kind === 'none' ? '는' : '은'}`;
-    case '을/를':
-      return `${word}${kind === 'none' ? '를' : '을'}`;
-    case '와/과':
-      return `${word}${kind === 'none' ? '와' : '과'}`;
-    case '으로/로':
-      return `${word}${kind === 'none' || kind === 'rieul' ? '로' : '으로'}`;
-  }
-}
+// v12.66: the particle helper lives in utils/josa (shared by news, epilogues and screens)
+export { josa };
 
 function joinPair(a: string, b: string): string {
   return `${josa(a, '와/과')} ${b}`;
@@ -1179,7 +1138,7 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
         subPool.push(
           `${trio[0]}·${trio[1]}·${trio[2]} 삼각 편대가 공수의 뼈대를 세우고, ${josa(tacticInfo.flavor, '으로/로')} 매 경기 주도권을 쥔 팀이다.`,
           `${trio[0]}에서 ${trio[1]}, 그리고 ${josa(trio[2], '으로/로')} 이어지는 척추 라인이 ${input.formation} 축구의 완성도를 끌어올렸다.`,
-          `${trio[0]}·${trio[1]}·${trio[2]}로 이어진 핵심 삼각축이 공수 전환마다 날카로운 결을 만들어냈다.`,
+          `${trio[0]}·${trio[1]}·${josa(trio[2], '으로/로')} 이어진 핵심 삼각축이 공수 전환마다 날카로운 결을 만들어냈다.`,
         );
       }
       s1 = pickVariant(
@@ -3123,7 +3082,7 @@ export function generateSoloSeasonTeamStory(
                   seasonPool(
                     [
                       `결승에서 ${josa(info.oppName, '을/를')} ${josa(`${info.ug}-${info.og}`, '으로/로')} 제압하며${scorers.length > 0 ? `(${scorers.join(', ')})` : ''} 값진 ${input.cup.meta.koreanName} 정상에 올랐다.`,
-                      `단판 승부의 무게를 이겨낸 결승이었다. ${info.oppName}전 ${info.ug}-${info.og}${scorers.length > 0 ? `(${scorers.join(', ')})` : ''}로 ${input.cup.meta.koreanName} 트로피를 품었다.`,
+                      `단판 승부의 무게를 이겨낸 결승이었다. ${info.oppName}전 ${info.ug}-${info.og}${scorers.length > 0 ? `(${scorers.join(', ')})` : ''}${josaOf(info.og, '으로/로')} ${input.cup.meta.koreanName} 트로피를 품었다.`,
                       `결승 휘슬이 울리자 벤치의 모든 선수가 그라운드로 쏟아져 나왔다. ${josa(info.oppName, '을/를')} ${josa(`${info.ug}-${info.og}`, '으로/로')} 꺾은 ${input.cup.meta.koreanName} 우승의 순간이었다.`,
                     ],
                     seasonNumber,
@@ -3136,8 +3095,8 @@ export function generateSoloSeasonTeamStory(
                 )
             : pickVariant(
                 [
-                  `치열한 토너먼트를 뚫고 결승 무대까지 올랐으나, ${info.oppName}에 ${info.ug}-${info.og}${hasPk ? '(PK)' : ''}로 무릎 꿇으며 우승 문턱에서 눈물을 삼켰다.`,
-                  `트로피까지 단 한 걸음이었다. 결승에서 ${info.oppName}에 ${info.ug}-${info.og}${hasPk ? '(PK)' : ''}로 막히며 시상대 가장 높은 곳을 내줬다.`,
+                  `치열한 토너먼트를 뚫고 결승 무대까지 올랐으나, ${info.oppName}에 ${info.ug}-${info.og}${hasPk ? '(PK)' : ''}${josaOf(info.og, '으로/로')} 무릎 꿇으며 우승 문턱에서 눈물을 삼켰다.`,
+                  `트로피까지 단 한 걸음이었다. 결승에서 ${info.oppName}에 ${info.ug}-${info.og}${hasPk ? '(PK)' : ''}${josaOf(info.og, '으로/로')} 막히며 시상대 가장 높은 곳을 내줬다.`,
                   `결승전 패배의 여운은 길었다. ${info.oppName}에 ${info.ug}-${info.og}${hasPk ? '(PK)' : ''}, 손끝에 닿았던 ${input.cup.meta.koreanName} 우승컵이 멀어졌다.`,
                 ],
                 `${storySeed}:cupfin:lose`,
@@ -4226,7 +4185,7 @@ export function generateMpClubTeamStory(input: MpClubStoryInput): TeamSeasonStor
       period: '에필로그',
       tag: '시즌 회고',
       title: `${topScorer.playerName} (${topScorer.goals}골 ${topScorer.assists}도움)`,
-      detail: `평균 평점 ${topScorer.avgRating.toFixed(2)}로 매 경기 팀의 최전방을 책임지며 시즌의 여정에 마침표를 찍었다.`,
+      detail: `평균 평점 ${josa(topScorer.avgRating.toFixed(2), '으로/로')} 매 경기 팀의 최전방을 책임지며 시즌의 여정에 마침표를 찍었다.`,
       metric: `${topScorer.goals}G`,
     });
   }

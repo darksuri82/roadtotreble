@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.61.0 ~ v12.65.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.62.0 ~ v12.66.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12650' | 'v12640' | 'v12630' | 'v12620' | 'v12610';
+type WhatsNewTabId = 'v12660' | 'v12650' | 'v12640' | 'v12630' | 'v12620';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12660', label: '이름에 맞는 조사·결과를 따르는 기사·쉬어 가는 전술 칼럼·게임 값 그대로의 도움말·읽기 쉬운 패치노트', badge: '12.66.0' },
   { id: 'v12650', label: '멈추지 않는 방·다시 굴릴 수 없는 방장 진행·중립 1대1·실제 전력의 맞대결·같은 포지션 트레이드', badge: '12.65.0' },
   { id: 'v12640', label: '한 시즌에 몰리지 않는 각성·이어지는 육성 게이지·계단 없는 재계약비', badge: '12.64.0' },
   { id: 'v12630', label: '계단 없는 파훼 곡선·모든 감독의 카운터 확률·빠른 진행 코치 변주·이벤트 성공 확률', badge: '12.63.0' },
   { id: 'v12620', label: '끊기지 않는 라이브 공격·결과를 따라가는 찬스 흐름·다시 굴릴 수 없는 생방송 결과·선방 기록 배지', badge: '12.62.0' },
-  { id: 'v12610', label: '세이브 보호·이어하기·포지션 맞춰 들어가는 새 선수·부상자 빼는 자동 라인업·예산 지키는 자동 드래프트·확인 한 번 더', badge: '12.61.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12650');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12660');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,51 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12660' && (
+            <UpdateSheet
+              version="v12.66.0"
+              isLatest
+              headline="기사와 도움말이 실제 경기 · 실제 숫자를 그대로 말합니다"
+              sections={[
+                {
+                  title: '뉴스 · 게시판',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">조사 자동 선택</strong>: '맨시티를 2-0으로'처럼 이름 · 스코어에 맞게 붙습니다. 구단명을 바꿔도 따라갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">결과를 따르는 글</strong>: 무승부에 '꾸역승', 홈 경기에 '원정 선방', 2-0 추가골에 '극장골'이 붙지 않습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">쉬어 가는 전술 칼럼</strong>: 같은 경고는 3라운드 간격으로, 단계가 오르면 바로 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '도움말 · 기록',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-slate-200">게임 값 그대로</strong>: 엘리트 86+ · 갈락티코 88+ · 철학 목표 인원 · 멀티 각성 4선+ · 개막 지원금 €14M.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">읽기 쉬운 패치노트</strong>: 최근 12개만 먼저, 파일 이름 대신 하는 일로 보여 줍니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">자동 드래프트</strong> 예산 초과를 막았습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12650' && (
             <UpdateSheet
               version="v12.65.0"
-              isLatest
               headline="여럿이 해도 막히지 않게, 누구에게도 유리하지 않게"
               sections={[
                 {
@@ -356,63 +397,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-sky-300">선방 줄 배지</strong>는 슈팅한 팀으로 붙습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12610' && (
-            <UpdateSheet
-              version="v12.61.0"
-              headline="오래 키운 팀을 잃지 않게"
-              sections={[
-                {
-                  title: '세이브 · 이어하기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">읽을 수 없는 세이브는 백업</strong>합니다. 지우지 않고 보관해 두었다가 타이틀에서 내보낼 수 있습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">이어하기</strong>: 타이틀 화면에서 진행 중인 커리어로 바로 돌아갑니다. 상단 [타이틀] 버튼은 커리어를 지우지 않습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">오류 화면</strong>에서 다시 시도 · 타이틀로 · 세이브 내보내기를 고를 수 있고, 저장 공간이 부족하면 알려 줍니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '라인업 · 드래프트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">새 선수는 맞는 자리로</strong>: 영입 · 유스 콜업 · 트레이드 선수가 포지션에 맞는 빈자리로 들어가고, 골키퍼 자리는 골키퍼가 지킵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">자동 라인업</strong>이 부상자를 빼고 개별 역할 적합도를 함께 봅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">자동 드래프트</strong>는 예산 €800M을 넘기지 않습니다. 명단 보강용 선수에는 [가상] 표시가 붙습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '확인 한 번 더',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">영입 확인 시트</strong>: 이적료 · 잔액 · 스쿼드 인원을 보고 확정합니다. 이적시장 X는 [이적] 탭으로 접기만 합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">두 번 눌러 확정</strong>: 코치 영입 · 스토리 삭제 · 재도전 · 새 커리어 시작.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">UCL 동시 중계</strong> 멈춤을 고쳤고, 휴대폰 뒤로가기가 열린 창을 먼저 닫습니다.
                       </p>
                     </>
                   ),

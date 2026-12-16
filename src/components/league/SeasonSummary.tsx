@@ -129,6 +129,7 @@ import {
 import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { StandingsTable } from './StandingsTable';
 import { TeamAnalyticsTab } from './TeamAnalyticsTab';
+import { ALL_ACHIEVEMENTS } from '../../data/achievements';
 
 type SummaryMainTab =
   | 'overview'
@@ -1369,7 +1370,7 @@ export function SeasonSummary() {
               onClick={() => setLegacyModalOpen(true)}
               className="btn-ghost px-3.5 py-2 text-xs hover:border-amber-400/50 hover:text-amber-300"
             >
-              명예의 전당 · 24종 레거시 도감 →
+              명예의 전당 · {ALL_ACHIEVEMENTS.length}종 레거시 도감 →
             </button>
           </div>
 

@@ -117,6 +117,7 @@ import {
   ZERO_STYLE_IMPACT,
   type TeamStyleMatchImpact,
 } from './teamStyleEngine';
+import { josa } from '../utils/josa';
 
 export const USER_CLUB_ID = 'user-club';
 
@@ -2521,7 +2522,7 @@ function generateHalfGoalEvents(params: {
         finishType: 'one_touch',
         contestDefenderName: ownGoalBy.name,
         shotAngle,
-        description: `${deliverer}의 ${delivery}이 ${ogName}의 몸에 맞고 그대로 골문 안으로! 자책골입니다.`,
+        description: `${deliverer}의 ${josa(delivery, '이/가')} ${ogName}의 몸에 맞고 그대로 골문 안으로! 자책골입니다.`,
       });
       continue;
     }

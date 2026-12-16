@@ -2,6 +2,7 @@ import { GraduationCap, X } from 'lucide-react';
 import type { RefObject } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
+import { ALL_ACHIEVEMENTS } from '../../data/achievements';
 import {
   ERA_BEST_XI_DREAM_TEAMS,
   HISTORICAL_BENCHMARK_TEAMS,
@@ -842,8 +843,20 @@ export function SystemGuideContent({
               </div>
             </div>
             <div className="rounded-md bg-canvas px-3 py-2 text-[11px] text-slate-300">
-              포메이션 또는 팀 전술 중 <strong className="text-emerald-300">1가지만 변주</strong>해도
-              노출도가 즉시 완화되어 파훼 타격을 피할 수 있습니다.
+              포메이션 또는 팀 전술 중 <strong className="text-emerald-300">1가지만 바꿔도</strong> 노출도가
+              크게 내려갑니다. 다만 최근 경기 기록은 남아 있어 원래 조합으로 바로 돌아가면 다시 올라갑니다.
+            </div>
+            <div className="rounded-md border border-sky-400/25 bg-sky-500/8 p-2.5 text-[11px]">
+              <div className="font-bold text-sky-200">읽기 쉬운 기록 (v12.66)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>전술 분석 칼럼은 경고 단계마다 한 번 나오고, 단계가 오르지 않으면 3라운드 동안 쉬어 갑니다.</li>
+                <li>
+                  팬 게시판 글은 실제 결과를 따릅니다. 무승부에 &apos;꾸역승&apos;, 홈 경기에 &apos;원정 선방&apos;, 한 골 차 승리에 &apos;대승&apos;이
+                  붙지 않고, 극장골 기사는 85분 이후 골이 결과를 바꿨을 때만 나옵니다.
+                </li>
+                <li>구단명 · 선수명 · 스코어 뒤 조사(을/를 · 이/가 · 으로/로)는 이름에 맞춰 붙습니다.</li>
+                <li>가이드 · 도움말 수치(엘리트 선 · 갈락티코 · 철학 목표 인원 · 각성 · 구역 xG · FFP)는 게임 설정값을 그대로 읽습니다.</li>
+              </ul>
             </div>
           </div>
 
@@ -1714,7 +1727,7 @@ export function SystemGuideContent({
                 • <strong className="text-white">그 시절 겨울 이적시장 (반환점 1회 · 19R / 분데스리가 17R) · 유스 아카데미 · 상시 FA:</strong> 싱글플레이와 동일하게 반환점 겨울 1회 현금 영입·매각 시장을 진행하며(영입 풀은 <strong className="text-amber-200">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터), 개막 시 <strong className="text-emerald-300">성골 유스 아카데미 3명(€0 상시 콜업)</strong>과 <strong className="text-sky-300">상시 FA 시장([FA 영입])</strong>도 리그·UCL 전 구간에서 동일하게 이용할 수 있습니다(UCL 특별 시장 없이 리그 종료 후 곧바로 16강 토너먼트 직행).
               </div>
               <div>
-                • <strong className="text-white">UCL 16강 직행 · 스토리 공명 훈련장 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 개막 시 핵심 육성 선수가 훈련장에 자동 배치되어 <strong className="text-sky-200">주포지션·시너지 2선+</strong>만으로(OVR 85~89 포함) 정상 속도로 ⚡꿈틀·각성이 발동하고 미션 트래커 상단에서 육성·전조·각성 현황을 한눈에 확인할 수 있습니다. 세이브·별 도감·시대 로스터는 일반 드래프트 세이브 · <strong className="text-amber-200">레거시 도전과제 24종 · 일일 글로벌 랭킹 · 2026 뉴스·여론과 완전히 분리</strong>됩니다.
+                • <strong className="text-white">UCL 16강 직행 · 스토리 공명 훈련장 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 개막 시 핵심 육성 선수가 훈련장에 자동 배치되어 <strong className="text-sky-200">주포지션·시너지 2선+</strong>만으로(OVR 85~89 포함) 정상 속도로 ⚡꿈틀·각성이 발동하고 미션 트래커 상단에서 육성·전조·각성 현황을 한눈에 확인할 수 있습니다. 세이브·별 도감·시대 로스터는 일반 드래프트 세이브 · <strong className="text-amber-200">레거시 도전과제 {ALL_ACHIEVEMENTS.length}종 · 일일 글로벌 랭킹 · 2026 뉴스·여론과 완전히 분리</strong>됩니다.
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 text-[10.5px] tabular-nums">

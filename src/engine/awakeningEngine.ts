@@ -26,7 +26,7 @@ import {
   GK_ATTR_META,
 } from './attributeEngine';
 import { evaluatePositionFit } from './positionEngine';
-import { STAFF_COACH_DEV_AWAKENING_MULT } from './staffCoachEngine';
+import { STAFF_COACH_DEV_AWAKENING_MULT, STAFF_COACH_DEV_FOCUSED_TRAINING_MULT } from './staffCoachEngine';
 
 /**
  * Permanent Potential Breakthrough (Awakening) Engine
@@ -1308,7 +1308,7 @@ export function evaluatePostMatchAwakening(
       if (!isStoryFocusPlayer) delta *= seasonSaturationMult * AWAKENING_PACE_MULT;
       if (cond?.injury) delta *= 0.4;
       if (staffCoachId === 'sys_potential_dev') {
-        delta *= 1.15;
+        delta *= STAFF_COACH_DEV_FOCUSED_TRAINING_MULT;
       }
       // Phase 2 Homegrown Youth Perk #2: +30% training & potential cultivation acceleration
       // (v12.43.0: base pace slows for everyone, the homegrown +30% ratio stays)

@@ -271,6 +271,28 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
   },
 };
 
+/**
+ * v12.66: the philosophy gauge targets as players read them, built from the table above so guide,
+ * roulette help and tutorial never drift from it: "9명(3종) · 6명(6종) · 5명(갈락티코 매니저)".
+ */
+export function getPhilosophyTargetSummary(): string {
+  const byTarget = new Map<number, string[]>();
+  for (const cfg of Object.values(MANAGER_TRAITS)) {
+    if (cfg.philosophyTarget <= 0) continue;
+    byTarget.set(cfg.philosophyTarget, [...(byTarget.get(cfg.philosophyTarget) ?? []), cfg.name]);
+  }
+  return [...byTarget.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([target, names]) => `${target}명(${names.length === 1 ? names[0] : `${names.length}종`})`)
+    .join(' · ');
+}
+
+const PHILOSOPHY_TARGETS = Object.values(MANAGER_TRAITS)
+  .map((cfg) => cfg.philosophyTarget)
+  .filter((n) => n > 0);
+export const PHILOSOPHY_TARGET_MIN = Math.min(...PHILOSOPHY_TARGETS);
+export const PHILOSOPHY_TARGET_MAX = Math.max(...PHILOSOPHY_TARGETS);
+
 /** v12.12.0: Total Football max A·M·D lift at 6 multi-position starters (+0.35 / player, nerfed from 3.25) */
 export const TOTAL_FOOTBALL_MAX_LINE_LIFT = 2.1;
 /** v12.12.0: Galactico Manager max A·M·D lift at 5 OVR 88+ / Classic starters (+0.42 / player, nerfed from 3.20) */

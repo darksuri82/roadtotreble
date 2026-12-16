@@ -5,6 +5,17 @@
 
 ---
 
+## v12.66.0 — 이름에 맞는 조사 · 결과를 따르는 기사 · 쉬어 가는 전술 칼럼 · 게임 값 그대로의 도움말 · 읽기 쉬운 패치노트
+
+> 롤백: 로컬 태그 `stable-before-v12.66.0` (`440f2f7`, `v12.65.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 능력치 버프 없음 · 스키마 변경 없음. 회귀는 `v1266TextNewsDocs.test.ts`.
+
+- **1. 공용 조사 (`utils/josa.ts`)**: `josa(word, pair)` · `josaOf(word, pair)` · `getBatchimKind`. 한글 받침, 숫자 읽기(1·7·8 = ㄹ, 0·3·6 = 받침), `%`, 대문자 약어(알파벳 이름: L·R = ㄹ, M·N = 받침), 소문자 영단어, 끝 괄호 건너뛰기. `teamStoryEngine` · `newsTemplates`는 같은 함수를 다시 내보낸다. 19개 파일 148곳의 `${expr}을` 류 하드코딩 조사를 `${josa(expr, '을/를')}`로 바꿨고, `scorerParen` 등 괄호 뒤 조사는 앞 글자 기준으로 고정했다. 이어서 `X이(가)` 류 이중 표기 80곳(`attackChainEngine` · `offseasonEngine` · `tacticEngine` · `transferEngine` · `bigMatchSpotlightEngine` · `DreamMatchArena` · `SeasonDashboard` 등)을 `josa`/`josaOf`로 바꿨고, `interpolateEventText`는 `{playerName}이(가)` · `{opponentName}를` 같은 자리표시자 뒤 조사를 채운 이름 기준으로 고른다(이벤트 데이터 121곳은 원문 유지).
+- **2. 기사 정합성 (`newsEngine.ts` · `newsTemplates.ts`)**: `hasLateWinner`는 85분 이후 우리 골(`lateUserGoalCount`)이 있고, 그 골을 빼면 이기지 못했을 때만. `CommunityTemplateContext`에 `result` · `venue` · `goalDiff`, `CommunityPostTemplate.fits`; `pickUnusedTemplate(pool, used, seed, ctx)`는 맞는 템플릿만 고른다(없으면 전체). nm-1/7/12 승리 전용, nm-2 원정 무패 전용, nm-6/11 무패, bw-1/2/5 3골 차+, bw-3/7/8 2골 차+, tk-boom-4 홈 전용. 전술 노출 칼럼 topicKey에 단계를 넣고 최근 3라운드 중복이면 건너뛴다(단계 상승은 새 키라 바로 노출), 제목 3 × 2단계 · 본문 3종.
+- **3. 도움말 수치 파생**: `PitchBoard` 3곳 · `MarketSharedWidgets`가 `ELITE_PAIR_MIN_OVR`, Draft · MP Draft 갈락티코 칩이 `GALACTICO_MIN_OVR`, MP 각성 도움말이 `AWAKENING_MIN/MAX_GAIN` · `AWAKENING_FULL_SYNERGY_MIN_LINES`, 룰렛 · 도감이 `getPhilosophyTargetSummary()`(새, `managerTraits.ts`), 튜토리얼이 `PHILOSOPHY_TARGET_MIN/MAX`, 도감 구역 xG가 `ZONE_XG_BONUS_MAX` · `ZONE_OPP_XG_PENALTY_MAX`(새, `unifiedTacticsEngine.ts`), 역할 가이드가 `ROLE_MASTERY_MIN_MATCHES` · `ROLE_MASTERY_MIN_AVG_RATING`, FFP 안내가 `SEASON1_BASE_OPENING_GRANT_M`, 사기 가이드가 `FFP_TIER1/2_LOSS_MORALE_EXTRA`, 훈련장 칩이 `STAFF_COACH_DEV_FOCUSED_TRAINING_MULT`(새), 도전과제 수가 `ALL_ACHIEVEMENTS.length`. 노출도 완화 문구 정정, 하단 스와이프 안내 3곳 삭제, 튜토리얼의 실존 감독 예시를 일반 문구로.
+- **4. 패치노트 표시 (`utils/patchNoteDisplay.ts` · `PatchNotesModal.tsx`)**: `cleanPatchNoteText`가 파일 참조만 담은 괄호 삭제 → 파일명을 화면/엔진/데이터/회귀 테스트로 → 반복 축약 → 용어 치환 → 바뀐 낱말 뒤 조사 재계산. 저장된 `PATCH_NOTES`는 그대로. `PATCH_NOTES_INITIAL_COUNT = 12` + '이전 기록 N개 더 보기'.
+- **5. 자동 드래프트 (`GameContext.tsx` `AUTO_COMPLETE_DRAFT`)**: 남은 자리당 예비금을 OVR 73 몸값(€9M)으로, 맞는 후보가 없으면 `AUTO_DRAFT_RESPINS = 6`회까지 그 자리 룰렛을 다시 돌린 뒤에만 최저가를 고른다. 300회 실측 초과 0 · 평균 선발 OVR 84.0.
+- **검증**: `npm run build` 통과 · `npm run lint` 0 errors · 전체 172개 파일 · 1292개 테스트 통과.
+
 ## v12.65.0 — 멈추지 않는 방 · 다시 굴릴 수 없는 방장 진행 · 중립 1대1 · 실제 전력의 맞대결 · 같은 포지션 트레이드
 
 > 롤백: 로컬 태그 `stable-before-v12.65.0` (`81a01d1`, `v12.64.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 능력치 버프 없음 · 스키마 변경 없음. 회귀는 `v1265MpFairnessAndFlow.test.ts`.

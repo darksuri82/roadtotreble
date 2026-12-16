@@ -732,6 +732,10 @@ export interface RouteWeightModifiers {
   aerialMult: number; // corner / header finish multiplier
 }
 
+/** v12.66: zone duel xG ceilings (the tactics guide reads these) */
+export const ZONE_XG_BONUS_MAX = 0.38;
+export const ZONE_OPP_XG_PENALTY_MAX = 0.28;
+
 export interface UnifiedTacticalMatchup {
   myProfile: TeamTacticalProfile;
   oppProfile: TeamTacticalProfile;
@@ -914,7 +918,7 @@ export function evaluateUnifiedTacticalMatchup(
       clamp(
         Math.max(0, attSignal - 6) * 0.022 + Math.max(0, myRoleXg) + Math.max(0, -oppRoleDef),
         0,
-        0.38,
+        ZONE_XG_BONUS_MAX,
       ) * 100,
     ) / 100;
   const oppXgPenalty =
@@ -922,7 +926,7 @@ export function evaluateUnifiedTacticalMatchup(
       clamp(
         Math.max(0, defSignal - 6) * 0.015 + Math.max(0, myRoleDef) + Math.max(0, -oppRoleXg),
         0,
-        0.28,
+        ZONE_OPP_XG_PENALTY_MAX,
       ) * 100,
     ) / 100;
   const awayXgBonus =
@@ -930,7 +934,7 @@ export function evaluateUnifiedTacticalMatchup(
       clamp(
         Math.max(0, -attSignal - 6) * 0.022 + Math.max(0, oppRoleXg) + Math.max(0, -myRoleDef),
         0,
-        0.38,
+        ZONE_XG_BONUS_MAX,
       ) * 100,
     ) / 100;
   const awayOppXgPenalty =
@@ -938,7 +942,7 @@ export function evaluateUnifiedTacticalMatchup(
       clamp(
         Math.max(0, -defSignal - 6) * 0.015 + Math.max(0, oppRoleDef) + Math.max(0, -myRoleXg),
         0,
-        0.28,
+        ZONE_OPP_XG_PENALTY_MAX,
       ) * 100,
     ) / 100;
 

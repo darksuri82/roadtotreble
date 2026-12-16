@@ -27,6 +27,8 @@ import { getAllMatchEvents } from '../engine/matchEventList';
 import { COMMERCIAL_MANAGER_EVENTS } from './managerEventsCommercial';
 import { LOCKER_ROOM_EVENTS } from './managerEventsLocker';
 import { PRESS_CONFERENCE_EVENTS } from './managerEventsPress';
+import { josa } from '../utils/josa';
+import type { JosaPair } from '../utils/josa';
 
 export const ALL_MANAGER_EVENTS: ManagerEventTemplate[] = [
   ...PRESS_CONFERENCE_EVENTS,
@@ -47,18 +49,49 @@ export interface ManagerEventContextVars {
   positionGroup?: string;
 }
 
+const EVENT_PARTICLE_PAIRS: Record<string, JosaPair> = {
+  '을(를)': '을/를',
+  '를(을)': '을/를',
+  '이(가)': '이/가',
+  '가(이)': '이/가',
+  '은(는)': '은/는',
+  '는(은)': '은/는',
+  '와(과)': '와/과',
+  '과(와)': '와/과',
+  '(으)로': '으로/로',
+  을: '을/를',
+  를: '을/를',
+  이: '이/가',
+  가: '이/가',
+  은: '은/는',
+  는: '은/는',
+  과: '와/과',
+  와: '와/과',
+  으로: '으로/로',
+  로: '으로/로',
+};
+// "{playerName}이(가)" and a fixed "{opponentName}를" both follow the name that is filled in
+const EVENT_PLACEHOLDER_PARTICLE =
+  /\{(\w+)\}(을\(를\)|를\(을\)|이\(가\)|가\(이\)|은\(는\)|는\(은\)|와\(과\)|과\(와\)|\(으\)로|으로(?=[\s,.!?…'"]|$)|[을를이가은는과와로](?=[\s,.!?…'"]|$))/g;
+
 export function interpolateEventText(
   text: string,
   vars: ManagerEventContextVars,
 ): string {
-  return text
-    .replaceAll('{teamName}', vars.teamName)
-    .replaceAll('{opponentName}', vars.opponentName)
-    .replaceAll('{managerName}', vars.managerName)
-    .replaceAll('{rank}', String(vars.rank))
-    .replaceAll('{streak}', String(Math.max(2, vars.streak)))
-    .replaceAll('{playerName}', vars.playerName ?? '핵심 선수')
-    .replaceAll('{positionGroup}', vars.positionGroup ?? '선수단');
+  const values: Record<string, string> = {
+    teamName: vars.teamName,
+    opponentName: vars.opponentName,
+    managerName: vars.managerName,
+    rank: String(vars.rank),
+    streak: String(Math.max(2, vars.streak)),
+    playerName: vars.playerName ?? '핵심 선수',
+    positionGroup: vars.positionGroup ?? '선수단',
+  };
+  // v12.66: the particle after a filled-in name is picked for that name
+  const withParticles = text.replace(EVENT_PLACEHOLDER_PARTICLE, (match, key: string, particle: string) =>
+    key in values ? josa(values[key], EVENT_PARTICLE_PAIRS[particle]) : match,
+  );
+  return withParticles.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? values[key] : match));
 }
 
 export interface ManagerEventSelectionInput {

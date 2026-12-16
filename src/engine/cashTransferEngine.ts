@@ -26,6 +26,7 @@ import {
   type ResaleValuationResult,
   type SaleProceedsBreakdown,
 } from './transferEngine';
+import { josa } from '../utils/josa';
 
 export {
   computeResaleValuationM,
@@ -597,7 +598,7 @@ export function generateWinterMegaOffer(params: {
     premiumPct,
     offerCashM,
     headline: `${chosenBuyer.club.name}, ${chosenPlayer.name}에 +${premiumPct}% 깜짝 거액 오퍼!`,
-    pitch: `${formSnippet} 활약에 반한 ${chosenBuyer.club.name}이(가) 시장가 대비 +${premiumPct}% 프리미엄 현금 €${offerCashM}M을 즉각 제시했습니다.`,
+    pitch: `${formSnippet} 활약에 반한 ${josa(chosenBuyer.club.name, '이/가')} 시장가 대비 +${premiumPct}% 프리미엄 현금 €${offerCashM}M을 즉각 제시했습니다.`,
     status: 'pending',
   };
 }
@@ -955,7 +956,7 @@ export function evaluateRealisticCashSellOffers(params: {
       Math.round(marketValueM * (1 + deltaPct / 100)),
     );
     const rankSnippet = `${entry.leagueLabel} ${entry.clubRank}위 · ${context.label}`;
-    const pitch = `${rankSnippet} — ${needReason}을 위해 현금 €${offerCashM}M을 공식 제안했습니다.`;
+    const pitch = `${rankSnippet} — ${josa(needReason, '을/를')} 위해 현금 €${offerCashM}M을 공식 제안했습니다.`;
 
     offers.push({
       id: `sell-offer-${entry.club.id}-${player.id}`,
@@ -1337,7 +1338,7 @@ export function evaluateTransferNegotiation(params: {
         offeredPriceM: safeOffer,
         askingPriceM: safeAsking,
         stance: stanceInfo,
-        message: `${club.name}이(가) 상한선 수준의 파격 제안(€${safeOffer}M)을 즉시 수락했습니다!`,
+        message: `${josa(club.name, '이/가')} 상한선 수준의 파격 제안(€${safeOffer}M)을 즉시 수락했습니다!`,
       };
     }
 
@@ -1356,7 +1357,7 @@ export function evaluateTransferNegotiation(params: {
       counterPriceM: rawCounterM,
       counterMarkupPct: actualMarkupPct,
       stance: stanceInfo,
-      message: `${club.name}이(가) 기준가 대비 +${actualMarkupPct}%인 €${rawCounterM}M 역제안을 보냈습니다. 수락 시 하이재킹 없이 즉시 이적이 확정됩니다.`,
+      message: `${josa(club.name, '이/가')} 기준가 대비 +${actualMarkupPct}%인 €${rawCounterM}M 역제안을 보냈습니다. 수락 시 하이재킹 없이 즉시 이적이 확정됩니다.`,
     };
   }
 
@@ -1364,7 +1365,7 @@ export function evaluateTransferNegotiation(params: {
   const rejectMsg =
     ratio < 0.95
       ? `${club.name} 보드진이 낮은 제시액(€${safeOffer}M)에 협상 테이블을 접었습니다. 이번 시장에서는 재협상이 불가합니다.`
-      : `${club.name}이(가) ${player.name} 잔류 의지를 굽히지 않으며 협상을 종료했습니다. 이번 시장에서는 재협상이 불가합니다.`;
+      : `${josa(club.name, '이/가')} ${player.name} 잔류 의지를 굽히지 않으며 협상을 종료했습니다. 이번 시장에서는 재협상이 불가합니다.`;
 
   return {
     outcome: 'rejected',
@@ -1542,7 +1543,7 @@ export function rollRealisticHijackBid(params: {
   const needPhrase = chosen.posNeed
     ? `${POSITION_KO[targetPlayer.position]} 즉시 보강이 절실한`
     : `${chosen.context.label} 전력 강화를 노리는`;
-  const hijackReason = `${hijacker.leagueLabel} ${hijacker.clubRank}위 · ${needPhrase} ${hijacker.club.name}이(가) +${markupPct}% 상향 오퍼를 긴급 투하했습니다.`;
+  const hijackReason = `${hijacker.leagueLabel} ${hijacker.clubRank}위 · ${needPhrase} ${josa(hijacker.club.name, '이/가')} +${markupPct}% 상향 오퍼를 긴급 투하했습니다.`;
 
   return {
     id: `${isWinter ? 'winter' : 'summer'}-hijack-${season.currentRound}-${targetPlayer.id}`,

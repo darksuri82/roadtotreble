@@ -11,13 +11,18 @@ import {
 } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATIONS } from '../../../data/formations';
-import { MANAGER_TRAITS } from '../../../data/managerTraits';
+import { GALACTICO_MIN_OVR, MANAGER_TRAITS } from '../../../data/managerTraits';
 import { PLAYSTYLES } from '../../../data/playstyles';
 import {
   calculateChemistry,
   calculateTeamRatings,
   evaluatePairLink,
 } from '../../../engine/chemistryEngine';
+import {
+  AWAKENING_FULL_SYNERGY_MIN_LINES,
+  AWAKENING_MAX_GAIN,
+  AWAKENING_MIN_GAIN,
+} from '../../../engine/awakeningEngine';
 import { DEFAULT_ROULETTE_LEGEND_RATE } from '../../../engine/draftEngine';
 import {
   buildAutoPick,
@@ -774,7 +779,7 @@ export function MpLeagueDraftBoard({
                   ))}
                   {managerTraitId === 'galactico_manager' && (
                     <span className="hud-chip border-cyan-400/40 bg-cyan-500/12 text-cyan-200">
-                      OVR 87+ · 클래식
+                      OVR {GALACTICO_MIN_OVR}+ · 클래식
                     </span>
                   )}
                   {managerTraitId === 'total_football' && (
@@ -792,8 +797,8 @@ export function MpLeagueDraftBoard({
               align="left"
               guideTab="squad"
               items={[
-                '대상: 현역 선수만 가능 (시대별 클래식 0%). OVR ≤84 원석·중위권이 핵심 대상(+3~+8 영구 상승)',
-                '기용 핵심: 주포지션 배치 · 인접 시너지 2선+ · ★ 감독 궁합 · 높은 사기·체력 관리',
+                `대상: 현역 선수만 가능 (시대별 클래식 0%). OVR ≤84 원석·중위권이 핵심 대상(+${AWAKENING_MIN_GAIN}~+${AWAKENING_MAX_GAIN} 영구 상승)`,
+                `기용 핵심: 주포지션 배치 · 인접 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선+ · ★ 감독 궁합 · 높은 사기·체력 관리`,
                 '후보를 클릭해 프리뷰하면 배치 슬롯 기준으로 포텐↑ · 육성 배지와 [🔗 N선] 연결선이 표시됩니다',
               ]}
             />

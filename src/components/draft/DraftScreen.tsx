@@ -1,7 +1,7 @@
 import { ArrowLeftRight, FastForward, Wand2 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { BENCH_SLOTS, FORMATIONS } from '../../data/formations';
-import { MANAGER_TRAITS } from '../../data/managerTraits';
+import { GALACTICO_MIN_OVR, MANAGER_TRAITS } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import {
   calculateChemistry,
@@ -326,7 +326,7 @@ export function DraftScreen() {
                 ))}
                 {activeTrait.id === 'galactico_manager' && (
                   <span className="hud-chip border-cyan-400/40 bg-cyan-500/15 text-cyan-200">
-                    OVR 87+ · 클래식
+                    OVR {GALACTICO_MIN_OVR}+ · 클래식
                   </span>
                 )}
                 {activeTrait.id === 'total_football' && (

@@ -2,6 +2,7 @@ import { Compass, HeartPulse, Radar, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
 import { HISTORICAL_BENCHMARK_TEAMS } from '../../data/historicalTeams';
+import { getPhilosophyTargetSummary } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import {
   FOCAL_STREAK_READ_MIN_OVR,
@@ -17,6 +18,7 @@ import {
   PLAYSTYLE_AFFINITY_BONUS,
   PLAYSTYLE_CONFLICT_PENALTY,
 } from '../../engine/playerRoleTacticsEngine';
+import { ZONE_OPP_XG_PENALTY_MAX, ZONE_XG_BONUS_MAX } from '../../engine/unifiedTacticsEngine';
 import { UCL_EXTERNAL_TEAMS } from '../../engine/uclEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
@@ -192,8 +194,8 @@ function TacticsGuideModalInner({
                       <strong className="text-slate-200">
                         중원 주도권 · 측면 공간 · 뒷공간·전환 · 박스·공중볼 · 압박·탈압박
                       </strong>{' '}
-                      5개 구역에서 부딪혀 A/M/D(각 ±2.9), 임계치 xG(최대 +0.32),
-                      상대 xG 억제(최대 -0.22), 점유율(±8.5%)에 직접 반영됩니다.
+                      5개 구역에서 부딪혀 A/M/D(각 ±2.9), 임계치 xG(최대 +{ZONE_XG_BONUS_MAX}),
+                      상대 xG 억제(최대 -{ZONE_OPP_XG_PENALTY_MAX}), 점유율(구역 우세만큼)에 직접 반영됩니다.
                     </p>
                   </div>
                 </div>
@@ -278,7 +280,7 @@ function TacticsGuideModalInner({
                     선수 시너지(2/4/8선 → 최대 +3)와 별개로 감독 궁합 일치 선수
                     모두 <strong className="text-emerald-300">+1</strong>(개인
                     최대 총 +4 · 노란 별 ★ 표시)을 받습니다. 전술형 감독은 그룹별
-                    목표 인원(전라인 11명 · 라인/측면/세트피스 6명 · 토탈 5명 · 갈락티코 4명)과 ★추천 전술에 따라 팀 A/M/D가 실시간 상승하며,
+                    목표 인원({getPhilosophyTargetSummary()})과 ★추천 전술에 따라 팀 A/M/D가 실시간 상승하며,
                     스페셜리스트 감독은 포지션·하프타임·교체·빅매치·언더독·세트피스에서
                     고유 특색을 발휘합니다.
                   </div>

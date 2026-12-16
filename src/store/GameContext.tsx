@@ -397,6 +397,7 @@ import {
   type TransferTargetPlayer,
   type UserClubProfile,
 } from '../types/game';
+import { josa } from '../utils/josa';
 import type {
   Club,
   LeagueId,
@@ -5341,7 +5342,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       // v12.61: auto-complete stays inside the draft budget. Each pick gets an even share of what is
       // left (with headroom for one standout), and never eats the floor cost of the slots after it.
-      const AUTO_DRAFT_FLOOR_COST_M = 4;
+      // v12.66: a reel of three clubs rarely holds anyone under OVR 73, so the reserve per open slot is
+      // what one of those costs; when nothing in a reel fits, the slot spins again before overspending
+      const AUTO_DRAFT_FLOOR_COST_M = computePlayerDraftCostM({ ovr: 73, isLegend: false });
+      const AUTO_DRAFT_RESPINS = 6;
       let spentM = [...nextStarters, ...nextBench].reduce(
         (sum, p) => sum + (p ? computePlayerDraftCostM(p) : 0),
         0,
@@ -5352,17 +5356,25 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const pickWithinBudget = (
         candidates: Player[],
         score: (p: Player) => number,
+        respin?: () => Player[],
       ): Player | undefined => {
-        if (candidates.length === 0) return undefined;
         const remaining = DRAFT_BUDGET_CAP_M - spentM;
         const hardLimit = remaining - Math.max(0, slotsLeft - 1) * AUTO_DRAFT_FLOOR_COST_M;
         const softLimit = Math.min(hardLimit, (remaining / Math.max(1, slotsLeft)) * 1.8);
-        const ranked = [...candidates].sort((x, y) => score(y) - score(x));
-        const pick =
-          ranked.find((p) => computePlayerDraftCostM(p) <= softLimit) ??
-          ranked.find((p) => computePlayerDraftCostM(p) <= hardLimit) ??
-          [...candidates].sort((x, y) => computePlayerDraftCostM(x) - computePlayerDraftCostM(y))[0];
-        return pick;
+        const seen: Player[] = [];
+        let pool = candidates;
+        for (let attempt = 0; attempt <= AUTO_DRAFT_RESPINS; attempt += 1) {
+          seen.push(...pool);
+          const ranked = [...pool].sort((x, y) => score(y) - score(x));
+          const pick =
+            ranked.find((p) => computePlayerDraftCostM(p) <= softLimit) ??
+            ranked.find((p) => computePlayerDraftCostM(p) <= hardLimit);
+          if (pick) return pick;
+          if (!respin) break;
+          pool = respin();
+        }
+        if (seen.length === 0) return undefined;
+        return [...seen].sort((x, y) => computePlayerDraftCostM(x) - computePlayerDraftCostM(y))[0];
       };
       const commitPick = (p: Player) => {
         spentM += computePlayerDraftCostM(p);
@@ -5387,6 +5399,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         const best = pickWithinBudget(
           allCandidates,
           (p) => evaluatePositionFit(p, slot.subPosition, state.manager.traitId).effectiveOvr,
+          () =>
+            spinClubRoulette(slot.subPosition, slot.position, excludeIds, {
+              legendRate: DEFAULT_ROULETTE_LEGEND_RATE,
+              allowedLeagueIds: state.draftLeaguePool,
+            }).flatMap((r) => r.candidates),
         );
         if (best) {
           nextStarters[i] = best;
@@ -5408,7 +5425,12 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 allowedLeagueIds: state.draftLeaguePool,
               });
         const allCandidates = reels.flatMap((r) => r.candidates);
-        const best = pickWithinBudget(allCandidates, (p) => p.ovr);
+        const best = pickWithinBudget(allCandidates, (p) => p.ovr, () =>
+          spinClubRoulette(slot.subPosition, slot.position, excludeIds, {
+            legendRate: DEFAULT_ROULETTE_LEGEND_RATE,
+            allowedLeagueIds: state.draftLeaguePool,
+          }).flatMap((r) => r.candidates),
+        );
         if (best) {
           nextBench[i] = best;
           commitPick(best);
@@ -8637,7 +8659,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 marketValueM: target.marketValueM,
                 message:
                   target.nfsReason ??
-                  `${target.clubName}의 핵심 에이스 ${target.player.name}는 현재 판매 불가(NFS) 상태입니다.`,
+                  `${target.clubName}의 핵심 에이스 ${josa(target.player.name, '은/는')} 현재 판매 불가(NFS) 상태입니다.`,
               },
             },
           },
@@ -10242,7 +10264,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             failedNegotiationIds: nextFailedNeg,
             winterBargainPool: nextBargains,
             winterLoanPool: nextLoansPool,
-            lastActionMessage: `영입 포기: ${hijack.targetPlayer.name} 선수가 ${hijack.hijackingClub.name}(으)로 최종 하이재킹 이적했습니다.`,
+            lastActionMessage: `영입 포기: ${hijack.targetPlayer.name} 선수가 ${josa(hijack.hijackingClub.name, '으로/로')} 최종 하이재킹 이적했습니다.`,
           },
         },
       });
@@ -11971,7 +11993,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   lastOfferResult: traded.season.transferMarket.lastOfferResult
                     ? {
                         ...traded.season.transferMarket.lastOfferResult,
-                        message: `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
+                        message: `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
                       }
                     : null,
                 },
@@ -12059,7 +12081,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 receivedPlayers: [signedPlayer],
                 probability: 100,
                 marketValueM: totalCostM,
-                message: `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${signedPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
+                message: `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${signedPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
               },
             },
           },
@@ -12183,7 +12205,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               outPlayer: hijack.targetPlayer,
               probability: 0,
               marketValueM: hijack.matchCashRequiredM,
-              message: `💸 영입 철회: ${hijack.hijackingClub.name}이(가) ${hijack.targetPlayer.name}을(를) 최종 하이재킹했습니다!`,
+              message: `💸 영입 철회: ${josa(hijack.hijackingClub.name, '이/가')} ${josa(hijack.targetPlayer.name, '을/를')} 최종 하이재킹했습니다!`,
             },
           },
         },
