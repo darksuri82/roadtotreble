@@ -5,6 +5,34 @@
 
 ---
 
+## [v12.71.0] - 2026-12-17 — 편을 아는 관중 · 휘슬 없는 골킥 · 막판 드라마
+
+### 이벤트 피드 (`pitchMatchEventFeed.ts`)
+- `PitchFeedWhistle`에 `offside` · `penalty` · `restart` 추가. `resolvePitchWhistleCall(broadcastBanner.kind)`: goal_kick · throw_in · corner_kick → restart(무음), offside · var_offside → offside, penalty_kick → penalty, 나머지 foul(이전: 휘슬 정지마다 `foul`이라 골킥 · 스로인에도 반칙 휘슬).
+- save · woodwork · block에 `shooterIsHome`(홈은 늘 오른쪽 공격: `b.x > 0.5`), card에 `isHome`(카드 받은 쪽). 새 이벤트 `corner` · `offside`(broadcastBanners 카운터의 새 리본) · `chance_end {isHome, xg, outcome: wide|blocked|cleared}`(openPlayShotWides 카운터 또는 liveMoment 결과, 블록 중복 제외).
+- `isPitchHeaderShot(style, originZ)`: 'header' 포함 스타일 또는 z > 0.35. `POWER_SHOT_STYLES`에서 power_header 제외, `power: !header && …`.
+
+### 관중 감독 (`pitchCrowdDirector.ts` 신규, 순수 · 경기 시간 · 난수 없음)
+- `CrowdMatchContext {userSide, bigMatch, derby, neutral, knockoutDecider}` · `stepCrowdDirector(state, input, events) → {reactions, bed}`.
+- 홈 골: goal_roar + 3.4초 applause + 6.2초 cheer_small. 원정 골: away_roar(pan 0.72, 내 팀 원정 0.62 · 아니면 0.4) + stun 1(웅성거림 −0.55, 12초 회복), 더비 · 빅매치면 3초 뒤 boo. 중립 결승은 양쪽 goal_roar.
+- save/woodwork/block/chance_end(oh `0.42 + 1.6·xg`)/card/corner/offside/big_chance/half/final을 편에 따라. 80분 이후 1배속 막판 콜(1~2골 리드 derision, 동점 · 1골 열세 applause, 약 22초 간격, final 휘슬 뒤 정지 `ended`).
+- 배속: 4배속 goal_roar · away_roar · crowd_oh(≥ 0.6) · relief · boo만, maxDur 2.2, 후속 없음. 2배속 maxDur 4.
+- `PITCH_DERBY_PAIRS` 16쌍(모두 leagues.json id 확인) · `isPitchDerby`. `resolveCrowdContextBoost` 상한 0.22.
+
+### 합성 · 플레이어 (`pitchMatchSfxSynth.ts` · `pitchMatchSfx.ts`)
+- 새 소리 away_roar · relief · boo · cheer_small · applause · derision(16 kHz) · awakening(32 kHz 스웰 + 화음 + 반짝임), 모두 3.5초 미만. 웅성거림 B(5.7초 루프)를 900ms 뒤 A(4초) 아래 0.75로 겹침.
+- `mapPitchFeedEventToSfx`는 경기장 소리만(골 → net, card · big_chance 매핑 제거). 휘슬 레벨 0.26 / 0.30 / 0.36 / 0.44. 4배속 `FAST_SKIP` pass_long · block · whistle_foul.
+- `prepare()`(경기 화면 진입 전 첫 탭 대기), `playCrowd`, `setCrowdBed`, `playStinger`(경기 밖 · 컨텍스트가 이미 있을 때만 · 재개 400ms 초과면 버림), `maxDur` 페이드 + stop. 잠금 해제: pointerup · touchend · click · keydown(capture, passive) + 1샘플 무음 버퍼. `visibilitychange` · `pagehide` · `pageshow` → `setHidden`(숨김 suspend, 경기 중일 때만 resume). 경기 밖 6초 뒤 suspend.
+- `PitchMatch2D.tsx`: 하프마다 감독 생성(userSide · finalTheme 중립 · isBigMatch · isPitchDerby · isKnockoutDecider), 고정 스텝마다 `stepCrowdDirector` → `playCrowd` · `setCrowdBed`.
+- `AwakeningCelebrationModal.tsx`: 160ms 뒤 `playStinger('awakening')`(잭팟 1.15배), 정리 시 clearTimeout.
+
+### 튜토리얼 레이아웃
+- `SoloVisualTutorialModal.tsx` 5단계: `sm:grid-cols-12` 그리드 안 v12.64 ~ v12.71 업데이트 카드 8장에 열 너비가 없어 640px 이상에서 한 칸(약 34~40px)으로 찌그러지던 것을 `sm:col-span-6`(두 장씩)으로. Playwright 640 · 1280px에서 120px 미만 카드 0장 확인.
+
+### 테스트
+- `v1271CrowdDirectorAndSound.test.ts` 신규(18): 휘슬 매핑 · 무음 재개, 헤더 판정, 홈/원정/중립 골, 아쉬움 · 안도 크기, 카드 · 코너 · 오프사이드 · 종료 반응과 종료 뒤 막판 콜 정지, 웅성거림 요인, 막판 드라마, 4배속 · 2배속, 결정성(스텝 4배 거칠게도 같은 순서), 더비 id, 실제 하프 2개(재개 휘슬 무음 · chance_end · 읽기 전용 rngState), 가짜 오디오 플레이어(잠금 해제 이벤트 · 4배속 생략 · maxDur stop · 숨김 suspend · 스팅어), 새 소리 · 웅성거림 B 이음새, 연결, 튜토리얼 5단계 카드 열 너비, 릴리스.
+- `v1257` #8: goal → ['net'], woodwork `shooterIsHome`. `releaseWindow.ts` 이동(v12.71 ~ v12.67).
+
 ## [v12.70.0] - 2026-12-17 — 잘리지 않는 머리카락 · 구단마다 다른 골키퍼 · 각성 순간의 주인공
 
 ### 머리카락 연결 (PHASE 3 스프라이트)

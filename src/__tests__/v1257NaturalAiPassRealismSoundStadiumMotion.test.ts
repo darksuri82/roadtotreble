@@ -418,8 +418,9 @@ describe('v12.57.0 the match sounds', () => {
     expect(ids({ kind: 'pass', flight: 'ground_pass', x: 0.5, y: 0.5, speed: 0.3, zip: false })).toEqual(['pass']);
     expect(ids({ kind: 'pass', flight: 'long_switch', x: 0.5, y: 0.5, speed: 0.5, zip: false })).toEqual(['pass_long']);
     expect(ids({ kind: 'shot', x: 0.8, y: 0.5, power: true, header: false, isHome: true })).toEqual(['shot_power']);
-    expect(ids({ kind: 'goal', x: 1, y: 0.5, isHome: true })).toEqual(['net', 'goal_roar']);
-    expect(ids({ kind: 'woodwork', x: 1, y: 0.46 })).toEqual(['woodwork', 'crowd_oh']);
+    // v12.71 the pitch sounds only: the crowd's roar / "oh" comes from the side-aware crowd director
+    expect(ids({ kind: 'goal', x: 1, y: 0.5, isHome: true })).toEqual(['net']);
+    expect(ids({ kind: 'woodwork', x: 1, y: 0.46, shooterIsHome: true })).toEqual(['woodwork']);
     expect(ids({ kind: 'whistle', call: 'final' })).toEqual(['whistle_final']);
     const chain = (n: number) => mapPitchFeedEventToSfx({ kind: 'take_on', x: 0.6, y: 0.5, isHome: true, chain: n, actorIdx: 9 });
     expect(chain(1).map((s) => s.id)).toEqual(['take_on']);

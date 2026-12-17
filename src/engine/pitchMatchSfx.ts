@@ -9,9 +9,10 @@
  * Safe everywhere: with no Web Audio (a test, an old browser) every call is a no-op. Render-only -
  * nothing here reads or writes the match RNG.
  */
-import { CROWD_BED_RATE, PITCH_SFX_IDS, PITCH_SFX_RECIPES, renderCrowdBed, renderSfxTake, sfxRecipeDuration } from './pitchMatchSfxSynth';
+import { CROWD_BED_B_SECONDS, CROWD_BED_RATE, PITCH_SFX_IDS, PITCH_SFX_RECIPES, renderCrowdBed, renderSfxTake, sfxRecipeDuration } from './pitchMatchSfxSynth';
 import type { PitchSfxId } from './pitchMatchSfxSynth';
 import type { PitchFeedEvent } from './pitchMatchEventFeed';
+import type { CrowdReaction } from './pitchCrowdDirector';
 
 export const PITCH_SFX_TAKES = 4;
 export const PITCH_SFX_MAX_VOICES = 6;
@@ -43,6 +44,13 @@ export const PITCH_SFX_COOLDOWN: Record<PitchSfxId, number> = {
   chain_beat: 0.08,
   tackle: 0.1,
   bounce: 0.12,
+  away_roar: 2.5,
+  relief: 1.2,
+  boo: 1.5,
+  cheer_small: 0.8,
+  applause: 1.2,
+  derision: 4,
+  awakening: 2,
 };
 
 /** Base level of each kind (before the master). */
@@ -62,18 +70,28 @@ const LEVEL: Record<PitchSfxId, number> = {
   goal_roar: 0.85,
   crowd_oh: 0.55,
   crowd_rise: 0.42,
-  whistle_short: 0.5,
-  whistle_foul: 0.52,
-  whistle_long: 0.55,
-  whistle_final: 0.58,
+  // v12.71 the whistle sits under the goal roar (it was the loudest sound of the match)
+  whistle_short: 0.26,
+  whistle_foul: 0.3,
+  whistle_long: 0.36,
+  whistle_final: 0.44,
   take_on: 0.42,
   chain_beat: 0.32,
   tackle: 0.45,
   bounce: 0.28,
+  away_roar: 0.55,
+  relief: 0.5,
+  boo: 0.5,
+  cheer_small: 0.5,
+  applause: 0.42,
+  derision: 0.22,
+  awakening: 0.7,
 };
 
 /** The small, frequent sounds: halved at 2x, dropped at 4x. */
 const LIGHT: ReadonlySet<PitchSfxId> = new Set<PitchSfxId>(['touch', 'keeper_touch', 'pass', 'bounce', 'tackle', 'chain_beat', 'take_on']);
+/** v12.71 also gone at 4x: the long balls, the blocks and the foul whistle (kick-off / half / full time / PK stay). */
+const FAST_SKIP: ReadonlySet<PitchSfxId> = new Set<PitchSfxId>(['pass_long', 'block', 'whistle_foul']);
 
 /** The big moments: they may take a voice from anything lighter. */
 const PRIORITY: Partial<Record<PitchSfxId, number>> = {
@@ -88,6 +106,11 @@ const PRIORITY: Partial<Record<PitchSfxId, number>> = {
   whistle_foul: 2,
   whistle_short: 2,
   crowd_oh: 2,
+  away_roar: 4,
+  awakening: 5,
+  boo: 2,
+  relief: 2,
+  cheer_small: 2,
 };
 
 export interface PitchSfxPlayOptions {
@@ -97,9 +120,14 @@ export interface PitchSfxPlayOptions {
   semitones?: number;
   /** stereo position -1..1 */
   pan?: number;
+  /** v12.71 fade out and stop after this many seconds (fast-forward keeps the crowd short) */
+  maxDur?: number;
 }
 
-/** What one feed event should sound like (pure, so it can be tested without audio). */
+/**
+ * What one feed event sounds like on the pitch (pure, so it can be tested without audio): the ball, the
+ * boots, the gloves, the net and the referee. The crowd's answer comes from `pitchCrowdDirector`.
+ */
 export function mapPitchFeedEventToSfx(e: PitchFeedEvent): { id: PitchSfxId; opts: PitchSfxPlayOptions }[] {
   const pan = 'x' in e ? Math.max(-0.55, Math.min(0.55, (e.x - 0.5) * 1.1)) : 0;
   switch (e.kind) {
@@ -112,26 +140,29 @@ export function mapPitchFeedEventToSfx(e: PitchFeedEvent): { id: PitchSfxId; opt
     case 'shot':
       return [{ id: e.header ? 'header' : e.power ? 'shot_power' : 'shot', opts: { pan } }];
     case 'goal':
-      return [
-        { id: 'net', opts: { pan } },
-        { id: 'goal_roar', opts: {} },
-      ];
+      return [{ id: 'net', opts: { pan } }];
     case 'save':
-      return [
-        { id: e.caught ? 'catch' : 'save', opts: { pan } },
-        { id: 'crowd_oh', opts: { gain: 0.8 } },
-      ];
+      return [{ id: e.caught ? 'catch' : 'save', opts: { pan } }];
     case 'woodwork':
-      return [
-        { id: 'woodwork', opts: { pan } },
-        { id: 'crowd_oh', opts: {} },
-      ];
+      return [{ id: 'woodwork', opts: { pan } }];
     case 'block':
       return [{ id: 'block', opts: { pan } }];
     case 'whistle':
-      return [{ id: e.call === 'final' ? 'whistle_final' : e.call === 'half' ? 'whistle_long' : e.call === 'foul' ? 'whistle_foul' : 'whistle_short', opts: {} }];
-    case 'card':
-      return e.red ? [{ id: 'crowd_oh', opts: { gain: 0.9, semitones: -2 } }] : [];
+      // v12.71 a goal kick, a throw-in or a corner is not whistled
+      if (e.call === 'restart') return [];
+      return [
+        {
+          id:
+            e.call === 'final'
+              ? 'whistle_final'
+              : e.call === 'half' || e.call === 'penalty'
+                ? 'whistle_long'
+                : e.call === 'foul' || e.call === 'offside'
+                  ? 'whistle_foul'
+                  : 'whistle_short',
+          opts: {},
+        },
+      ];
     case 'take_on': {
       const step = Math.max(0, Math.min(4, e.chain - 1));
       // the chain climbs a pentatonic step for each man beaten
@@ -142,8 +173,6 @@ export function mapPitchFeedEventToSfx(e: PitchFeedEvent): { id: PitchSfxId; opt
     }
     case 'bounce':
       return [{ id: 'bounce', opts: { pan } }];
-    case 'big_chance':
-      return [{ id: 'crowd_rise', opts: {} }];
     default:
       return [];
   }
@@ -178,6 +207,10 @@ export class PitchMatchSfxPlayer {
   private master: GainNode | null = null;
   private crowdGain: GainNode | null = null;
   private crowdSrc: AudioBufferSourceNode | null = null;
+  private crowdSrcB: AudioBufferSourceNode | null = null;
+  private bedTimer: ReturnType<typeof setTimeout> | null = null;
+  private hidden = false;
+  private lifecycleBound = false;
   private readonly buffers = new Map<string, AudioBuffer>();
   private readonly lastTake = new Map<PitchSfxId, number>();
   private readonly lastAt = new Map<PitchSfxId, number>();
@@ -215,6 +248,7 @@ export class PitchMatchSfxPlayer {
     this.idleTimer = null;
     if (active) {
       this.bindUnlock();
+      this.bindLifecycle();
       if (!this.muted) void this.ensureContext();
       this.applyCrowdLevel(0.8);
     } else {
@@ -233,7 +267,16 @@ export class PitchMatchSfxPlayer {
     this.speed = Number.isFinite(mult) && mult > 0 ? mult : 1;
   }
 
-  /** 0..1 - the crowd bed follows it (smoothly). */
+  /**
+   * The match screen is on its way (before kick-off): listen for the first tap so the audio can start
+   * inside that gesture (iOS only lets sound start from a tap / click / key), and for the tab hiding.
+   */
+  prepare(): void {
+    this.bindUnlock();
+    this.bindLifecycle();
+  }
+
+  /** 0..1 - the crowd bed follows it (smoothly). v12.71: the crowd director's bed level. */
   setExcitement(level: number): void {
     const v = Math.max(0, Math.min(1, level));
     if (Math.abs(v - this.excitement) < 0.02) return;
@@ -241,14 +284,51 @@ export class PitchMatchSfxPlayer {
     this.applyCrowdLevel(0.6);
   }
 
+  /** v12.71 the crowd director's bed level 0..1. */
+  setCrowdBed(level: number): void {
+    this.setExcitement(level);
+  }
+
   playEvents(events: readonly PitchFeedEvent[]): void {
     if (this.muted || !this.active || events.length === 0) return;
     for (const e of events) for (const s of mapPitchFeedEventToSfx(e)) this.play(s.id, s.opts);
   }
 
+  /** v12.71 the crowd director's reactions (already fitted to the playback speed). */
+  playCrowd(reactions: readonly CrowdReaction[]): void {
+    if (this.muted || !this.active || reactions.length === 0) return;
+    for (const r of reactions) this.play(r.id, { gain: r.gain, pan: r.pan, semitones: r.semitones, maxDur: r.maxDur });
+  }
+
+  /**
+   * v12.71 a sound for a moment off the pitch (the awakening): played even when no match is on, if the
+   * sound is on and the audio has been started by an earlier tap. Never throws, never queues for later.
+   */
+  playStinger(id: PitchSfxId, opts: PitchSfxPlayOptions = {}): void {
+    if (this.muted || this.hidden) return;
+    const ctx = this.ctx;
+    if (!ctx || !this.master) return;
+    if (ctx.state === 'running') {
+      this.playNow(ctx, id, opts);
+      this.scheduleIdleSuspend();
+      return;
+    }
+    const asked = typeof performance !== 'undefined' ? performance.now() : 0;
+    void ctx
+      .resume()
+      .then(() => {
+        const late = typeof performance !== 'undefined' ? performance.now() - asked : 0;
+        if (late < 400 && this.ctx === ctx && ctx.state === 'running' && !this.muted) {
+          this.playNow(ctx, id, opts);
+          this.scheduleIdleSuspend();
+        }
+      })
+      .catch(() => undefined);
+  }
+
   play(id: PitchSfxId, opts: PitchSfxPlayOptions = {}): void {
     if (this.muted || !this.active) return;
-    if (this.speed >= 3.5 && LIGHT.has(id)) return;
+    if (this.speed >= 3.5 && (LIGHT.has(id) || FAST_SKIP.has(id))) return;
     const ctx = this.ctx;
     if (!ctx || !this.master) {
       void this.ensureContext();
@@ -256,9 +336,14 @@ export class PitchMatchSfxPlayer {
     }
     if (ctx.state !== 'running') {
       // a sound that cannot be heard now is dropped, not queued up for later
-      void ctx.resume().catch(() => undefined);
+      if (!this.hidden) void ctx.resume().catch(() => undefined);
       return;
     }
+    this.playNow(ctx, id, opts);
+  }
+
+  private playNow(ctx: AudioContext, id: PitchSfxId, opts: PitchSfxPlayOptions): void {
+    if (!this.master) return;
     const now = ctx.currentTime;
     const cool = PITCH_SFX_COOLDOWN[id] * (this.speed >= 1.5 && LIGHT.has(id) ? 2 : 1);
     const last = this.lastAt.get(id);
@@ -298,6 +383,12 @@ export class PitchMatchSfxPlayer {
       }
       tail.connect(this.master);
       src.start(now);
+      if (opts.maxDur !== undefined && opts.maxDur > 0 && opts.maxDur < buffer.duration) {
+        // fast-forward: the crowd's tail is cut short with a soft fade
+        const end = now + opts.maxDur;
+        gain.gain.setTargetAtTime(0, Math.max(now, end - 0.25), 0.08);
+        src.stop(end + 0.1);
+      }
       this.lastAt.set(id, now);
       const voice: Voice = { src, gain, id, priority, startedAt: now };
       this.voices.push(voice);
@@ -324,9 +415,17 @@ export class PitchMatchSfxPlayer {
     } catch {
       // not started
     }
+    try {
+      this.crowdSrcB?.stop();
+    } catch {
+      // not started
+    }
     this.crowdSrc = null;
+    this.crowdSrcB = null;
     this.crowdGain = null;
     this.master = null;
+    if (this.bedTimer !== null) clearTimeout(this.bedTimer);
+    this.bedTimer = null;
     this.buffers.clear();
     if (this.warmTimer !== null) clearTimeout(this.warmTimer);
     this.warmTimer = null;
@@ -423,15 +522,67 @@ export class PitchMatchSfxPlayer {
     this.voices = [];
   }
 
+  /**
+   * v12.71 the first tap / click / key starts the audio inside the gesture (iOS: a touch's pointerdown is
+   * not a user activation - touchend / click are), plays one silent sample to wake the output, and stops
+   * listening once the audio runs.
+   */
   private bindUnlock(): void {
     if (this.unlockBound || typeof window === 'undefined') return;
     this.unlockBound = true;
+    const events = ['pointerup', 'touchend', 'click', 'keydown'] as const;
     const unlock = () => {
-      if (this.muted || !this.active) return;
+      if (this.muted) return;
       void this.ensureContext();
+      const ctx = this.ctx;
+      if (!ctx) return;
+      try {
+        const buf = ctx.createBuffer(1, 1, ctx.sampleRate || 22050);
+        const src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(ctx.destination);
+        src.start(0);
+      } catch {
+        // a fake / closed context
+      }
+      if (!this.active) this.scheduleIdleSuspend();
+      if (ctx.state === 'running') {
+        for (const ev of events) window.removeEventListener(ev, unlock, true);
+        this.unlockBound = false;
+      }
     };
-    window.addEventListener('pointerdown', unlock, { passive: true });
-    window.addEventListener('keydown', unlock);
+    for (const ev of events) window.addEventListener(ev, unlock, { capture: true, passive: true });
+  }
+
+  /** v12.71 a hidden tab / a page being left sleeps the audio; it wakes only for a match that is still on. */
+  private bindLifecycle(): void {
+    if (this.lifecycleBound || typeof document === 'undefined' || typeof window === 'undefined') return;
+    this.lifecycleBound = true;
+    const onVisibility = () => this.setHidden(document.visibilityState === 'hidden');
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', () => this.setHidden(true));
+    window.addEventListener('pageshow', () => this.setHidden(document.visibilityState === 'hidden'));
+  }
+
+  /** v12.71 the tab hid (true) or came back (false). */
+  setHidden(hidden: boolean): void {
+    this.hidden = hidden;
+    const ctx = this.ctx;
+    if (!ctx) return;
+    if (hidden) {
+      if (ctx.state === 'running') void ctx.suspend().catch(() => undefined);
+    } else if (this.active && !this.muted && ctx.state === 'suspended') {
+      void ctx.resume().catch(() => undefined);
+    }
+  }
+
+  private scheduleIdleSuspend(): void {
+    if (typeof setTimeout === 'undefined' || this.active) return;
+    if (this.idleTimer !== null) clearTimeout(this.idleTimer);
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      if (!this.active && this.ctx && this.ctx.state === 'running') void this.ctx.suspend().catch(() => undefined);
+    }, 6000);
   }
 
   private async ensureContext(): Promise<void> {
@@ -455,9 +606,18 @@ export class PitchMatchSfxPlayer {
       master.connect(limiter);
       this.ctx = ctx;
       this.master = master;
-      this.startCrowdBed(ctx, master);
+      // v12.71 resume first (inside the tap that may have called this), render the crowd a moment later
+      const resumed = ctx.state === 'suspended' && !this.hidden ? ctx.resume().catch(() => undefined) : null;
+      if (typeof setTimeout !== 'undefined') {
+        this.bedTimer = setTimeout(() => {
+          this.bedTimer = null;
+          if (this.ctx === ctx && this.master === master) this.startCrowdBed(ctx, master);
+        }, 0);
+      } else {
+        this.startCrowdBed(ctx, master);
+      }
       this.scheduleWarmup(ctx);
-      if (ctx.state === 'suspended') await ctx.resume().catch(() => undefined);
+      if (resumed) await resumed;
     } catch {
       this.ctx = null;
       this.master = null;
@@ -480,6 +640,29 @@ export class PitchMatchSfxPlayer {
       this.crowdSrc = src;
       this.crowdGain = g;
       this.applyCrowdLevel(1.2);
+      // v12.71 the second loop (another length, more voices) joins a little later, off the first frame
+      if (typeof setTimeout !== 'undefined') {
+        this.bedTimer = setTimeout(() => {
+          this.bedTimer = null;
+          if (this.ctx !== ctx || this.crowdGain !== g) return;
+          try {
+            const dataB = renderCrowdBed(CROWD_BED_RATE, CROWD_BED_B_SECONDS, 'b');
+            const bufB = ctx.createBuffer(1, dataB.length, CROWD_BED_RATE);
+            bufB.getChannelData(0).set(dataB);
+            const srcB = ctx.createBufferSource();
+            srcB.buffer = bufB;
+            srcB.loop = true;
+            const gB = ctx.createGain();
+            gB.gain.value = 0.75;
+            srcB.connect(gB);
+            gB.connect(g);
+            srcB.start();
+            this.crowdSrcB = srcB;
+          } catch {
+            this.crowdSrcB = null;
+          }
+        }, 900);
+      }
     } catch {
       this.crowdSrc = null;
       this.crowdGain = null;
@@ -490,7 +673,7 @@ export class PitchMatchSfxPlayer {
     const ctx = this.ctx;
     const g = this.crowdGain;
     if (!ctx || !g) return;
-    const target = this.muted || !this.active ? 0 : 0.1 + this.excitement * 0.28;
+    const target = this.muted || !this.active ? 0 : 0.06 + this.excitement * 0.32;
     try {
       g.gain.setTargetAtTime(target, ctx.currentTime, timeConstant);
     } catch {

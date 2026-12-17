@@ -9,7 +9,14 @@
  */
 import type { BallFlightType, PitchSimState, PitchSkillMoveId } from './pitchSimTypes';
 
-export type PitchFeedWhistle = 'kickoff' | 'foul' | 'half' | 'final';
+/**
+ * v12.71 why the referee blew: a goal kick, a throw-in or a corner is a restart he does not whistle
+ * (silent), a foul / offside a sharp blast, a penalty a long one.
+ */
+export type PitchFeedWhistle = 'kickoff' | 'foul' | 'offside' | 'penalty' | 'restart' | 'half' | 'final';
+
+/** v12.71 how a big chance that did not go in ended (a save / the woodwork / a goal have their own events). */
+export type PitchFeedChanceOutcome = 'wide' | 'blocked' | 'cleared';
 
 export type PitchFeedEvent =
   | { kind: 'pass'; flight: BallFlightType; x: number; y: number; speed: number; zip: boolean }
@@ -17,11 +24,18 @@ export type PitchFeedEvent =
   | { kind: 'steal'; x: number; y: number }
   | { kind: 'shot'; x: number; y: number; power: boolean; header: boolean; isHome: boolean }
   | { kind: 'goal'; x: number; y: number; isHome: boolean }
-  | { kind: 'save'; x: number; y: number; caught: boolean }
-  | { kind: 'woodwork'; x: number; y: number }
-  | { kind: 'block'; x: number; y: number }
+  | { kind: 'save'; x: number; y: number; caught: boolean; shooterIsHome: boolean }
+  | { kind: 'woodwork'; x: number; y: number; shooterIsHome: boolean }
+  | { kind: 'block'; x: number; y: number; shooterIsHome: boolean }
   | { kind: 'whistle'; call: PitchFeedWhistle }
-  | { kind: 'card'; red: boolean }
+  /** `isHome`: the side of the booked player */
+  | { kind: 'card'; red: boolean; isHome: boolean }
+  /** v12.71 a corner to this side */
+  | { kind: 'corner'; isHome: boolean }
+  /** v12.71 the assistant's flag against this attacking side */
+  | { kind: 'offside'; isHome: boolean }
+  /** v12.71 a chance that came to nothing: who had it, how good it was, how it ended */
+  | { kind: 'chance_end'; isHome: boolean; xg: number; outcome: PitchFeedChanceOutcome }
   | { kind: 'take_on'; x: number; y: number; isHome: boolean; chain: number; actorIdx: number }
   | { kind: 'bounce'; x: number; y: number }
   | { kind: 'big_chance'; x: number; y: number; isHome: boolean };
@@ -48,10 +62,38 @@ export interface PitchMatchEventFeed {
   cardFlashSig: string;
   momentStart: number;
   revealKey: string;
+  /** v12.71 counters / keys for the crowd's side-aware reactions */
+  wides: number;
+  banners: number;
+  momentOutcomeKey: string;
+  lastShotIsHome: boolean;
 }
 
 const PASS_FLIGHTS: readonly BallFlightType[] = ['ground_pass', 'through_ball', 'long_switch', 'cross'];
-const POWER_SHOT_STYLES = new Set(['power_drive', 'knuckleball', 'first_time_volley', 'power_header']);
+/** v12.71 the struck shots only (a header is a header, whatever its power) */
+const POWER_SHOT_STYLES = new Set(['power_drive', 'knuckleball', 'first_time_volley']);
+
+/** v12.71 a strike off the head: any header style, or a ball met above the shoulders. */
+export function isPitchHeaderShot(shotStyle: string | null, originZ: number): boolean {
+  return (shotStyle !== null && shotStyle.includes('header')) || originZ > 0.35;
+}
+
+/** v12.71 why a whistle beat starts, read from the ribbon that started it. */
+export function resolvePitchWhistleCall(bannerKind: string | null | undefined): PitchFeedWhistle {
+  switch (bannerKind) {
+    case 'goal_kick':
+    case 'throw_in':
+    case 'corner_kick':
+      return 'restart';
+    case 'offside':
+    case 'var_offside':
+      return 'offside';
+    case 'penalty_kick':
+      return 'penalty';
+    default:
+      return 'foul';
+  }
+}
 
 export function createPitchMatchEventFeed(): PitchMatchEventFeed {
   return {
@@ -74,6 +116,10 @@ export function createPitchMatchEventFeed(): PitchMatchEventFeed {
     cardFlashSig: '',
     momentStart: -1,
     revealKey: '',
+    wides: 0,
+    banners: 0,
+    momentOutcomeKey: '',
+    lastShotIsHome: true,
   };
 }
 
@@ -94,7 +140,14 @@ function readCounters(sim: PitchSimState) {
     blocks: st.openPlayShotBlocks ?? 0,
     beats: st.dribbleChainBeats ?? 0,
     skillWins: sumSkillWins(sim),
+    wides: st.openPlayShotWides ?? 0,
+    banners: st.broadcastBanners ?? 0,
   };
+}
+
+function momentOutcomeKey(sim: PitchSimState): string {
+  const m = sim.liveMoment;
+  return m && m.outcome ? `${m.startedAt}:${m.outcome}` : '';
 }
 
 /** Syncs the feed to the state without reporting anything (a new half, a restored match). */
@@ -106,6 +159,9 @@ export function primePitchMatchEventFeed(feed: PitchMatchEventFeed, sim: PitchSi
   feed.blocks = c.blocks;
   feed.beats = c.beats;
   feed.skillWins = c.skillWins;
+  feed.wides = c.wides;
+  feed.banners = c.banners;
+  feed.momentOutcomeKey = momentOutcomeKey(sim);
   const b = sim.ball;
   feed.ownerSig = b.ownerIdx !== null ? `${b.ownerTeamIsHome ? 'h' : 'a'}${b.ownerIdx}` : '';
   feed.ownerTeam = b.ownerTeamIsHome;
@@ -140,22 +196,31 @@ export function pollPitchMatchEventFeed(feed: PitchMatchEventFeed, sim: PitchSim
   if (fin && !feed.finalWhistle) out.push({ kind: 'whistle', call: sim.half === 1 ? 'half' : 'final' });
   feed.finalWhistle = fin;
   const whistle = sim.whistlePauseTimer > 0;
-  if (whistle && !feed.whistle && c.goals === feed.goals) out.push({ kind: 'whistle', call: 'foul' });
+  if (whistle && !feed.whistle && c.goals === feed.goals) out.push({ kind: 'whistle', call: resolvePitchWhistleCall(sim.broadcastBanner?.kind) });
   feed.whistle = whistle;
   const cardSig = sim.cardFlash ? `${sim.cardFlash.isHome ? 'h' : 'a'}${sim.cardFlash.idx}${sim.cardFlash.color}` : '';
-  if (cardSig && cardSig !== feed.cardFlashSig) out.push({ kind: 'card', red: sim.cardFlash?.color === 'red' });
+  if (cardSig && cardSig !== feed.cardFlashSig && sim.cardFlash) out.push({ kind: 'card', red: sim.cardFlash.color === 'red', isHome: sim.cardFlash.isHome });
   feed.cardFlashSig = cardSig;
+  // a new ribbon: the corners and the flags the crowd answers
+  if (c.banners > feed.banners && sim.broadcastBanner) {
+    const bn = sim.broadcastBanner;
+    if (bn.kind === 'corner_kick') out.push({ kind: 'corner', isHome: bn.teamIsHome });
+    else if (bn.kind === 'offside' || bn.kind === 'var_offside') out.push({ kind: 'offside', isHome: bn.teamIsHome });
+  }
+  feed.banners = c.banners;
 
   // a strike / a pass leaving the foot (a new flight: the flight changed or started from a new spot)
   const newFlight = b.ownerIdx === null && (b.flightType !== feed.flight || b.originX !== feed.originX || b.originY !== feed.originY);
   if (newFlight) {
     if (b.flightType === 'shot') {
+      const header = isPitchHeaderShot(b.shotStyle, b.originZ);
+      feed.lastShotIsHome = b.lastTouchTeamIsHome;
       out.push({
         kind: 'shot',
         x: b.originX,
         y: b.originY,
-        power: b.shotStyle !== null && POWER_SHOT_STYLES.has(b.shotStyle),
-        header: b.shotStyle === 'power_header' || b.originZ > 0.35,
+        power: !header && b.shotStyle !== null && POWER_SHOT_STYLES.has(b.shotStyle),
+        header,
         isHome: b.lastTouchTeamIsHome,
       });
     } else if (PASS_FLIGHTS.includes(b.flightType)) {
@@ -180,12 +245,30 @@ export function pollPitchMatchEventFeed(feed: PitchMatchEventFeed, sim: PitchSim
     const homeScored = sim.goalRipple ? sim.goalRipple.side === 'right' : b.x > 0.5;
     out.push({ kind: 'goal', x: b.x, y: b.y, isHome: homeScored });
   }
+  // home attacks the right-hand goal: a save / the post near x = 1 was a home shot
   if (c.saves > feed.saves) {
     const keeper = (b.x > 0.5 ? sim.awayAgents : sim.homeAgents)[0];
-    out.push({ kind: 'save', x: b.x, y: b.y, caught: keeper?.gkBallInHands === true });
+    out.push({ kind: 'save', x: b.x, y: b.y, caught: keeper?.gkBallInHands === true, shooterIsHome: b.x > 0.5 });
   }
-  if (c.woodwork > feed.woodwork) out.push({ kind: 'woodwork', x: b.x, y: b.y });
-  if (c.blocks > feed.blocks) out.push({ kind: 'block', x: b.x, y: b.y });
+  if (c.woodwork > feed.woodwork) out.push({ kind: 'woodwork', x: b.x, y: b.y, shooterIsHome: b.x > 0.5 });
+  if (c.blocks > feed.blocks) out.push({ kind: 'block', x: b.x, y: b.y, shooterIsHome: feed.lastShotIsHome });
+  // a shot that went wide, or a big chance that fizzled out (blocked / cleared)
+  const moment = sim.liveMoment;
+  const mKey = momentOutcomeKey(sim);
+  let chanceEnded = false;
+  if (c.wides > feed.wides) {
+    const isHome = sim.openPlayShot?.isHome ?? feed.lastShotIsHome;
+    out.push({ kind: 'chance_end', isHome, xg: moment && moment.isHome === isHome ? moment.xg : 0.08, outcome: 'wide' });
+    chanceEnded = true;
+  }
+  if (mKey && mKey !== feed.momentOutcomeKey && moment && !chanceEnded) {
+    const o = moment.outcome;
+    if ((o === 'wide' || o === 'blocked' || o === 'cleared') && !(o === 'blocked' && c.blocks > feed.blocks)) {
+      out.push({ kind: 'chance_end', isHome: moment.isHome, xg: moment.xg, outcome: o });
+    }
+  }
+  feed.momentOutcomeKey = mKey;
+  feed.wides = c.wides;
   if (c.beats > feed.beats || c.skillWins > feed.skillWins) {
     const ch = sim.dribbleChain;
     out.push({
@@ -208,8 +291,8 @@ export function pollPitchMatchEventFeed(feed: PitchMatchEventFeed, sim: PitchSim
   const revealKey = sim.director?.stage === 'reveal' ? `${sim.director.key}:${sim.director.outcome}` : '';
   if (revealKey && revealKey !== feed.revealKey && c.goals === feed.goals) {
     const o = sim.director?.outcome;
-    if (o === 'save' && !out.some((e) => e.kind === 'save')) out.push({ kind: 'save', x: b.x, y: b.y, caught: false });
-    else if (o === 'woodwork' && !out.some((e) => e.kind === 'woodwork')) out.push({ kind: 'woodwork', x: b.x, y: b.y });
+    if (o === 'save' && !out.some((e) => e.kind === 'save')) out.push({ kind: 'save', x: b.x, y: b.y, caught: false, shooterIsHome: b.x > 0.5 });
+    else if (o === 'woodwork' && !out.some((e) => e.kind === 'woodwork')) out.push({ kind: 'woodwork', x: b.x, y: b.y, shooterIsHome: b.x > 0.5 });
   }
   feed.revealKey = revealKey;
 

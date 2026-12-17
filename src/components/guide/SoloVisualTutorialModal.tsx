@@ -1000,8 +1000,55 @@ function Step5Visual() {
           </div>
         </div>
 
+        {/* v12.71.0: 편을 아는 관중 · 휘슬 없는 골킥 · 막판 드라마 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">2D 경기 · 관중 · 휘슬</span>
+            <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+              v12.71
+            </span>
+          </div>
+          <div className="flex gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="flex-[3] rounded bg-sky-500/[0.12] px-1.5 py-0.5 text-center text-sky-200">홈 관중석</span>
+            <span className="flex-1 rounded bg-rose-500/[0.12] px-1.5 py-0.5 text-center text-rose-200">원정석</span>
+          </div>
+          <div className="space-y-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { moment: '우리 골', home: 100, away: 6, sound: '함성 → 박수' },
+              { moment: '상대 골', home: 4, away: 62, sound: '원정석만 환호' },
+              { moment: '빗나간 슈팅', home: 55, away: 0, sound: '아…!' },
+              { moment: '상대 카드', home: 40, away: 0, sound: '환호' },
+            ].map((row) => (
+              <div key={row.moment} className="flex items-center gap-1.5 rounded bg-canvas px-1.5 py-1">
+                <span className="w-14 shrink-0 text-slate-300">{row.moment}</span>
+                <span className="flex h-1.5 flex-[3] items-center rounded-full bg-raised">
+                  <span className="h-1.5 rounded-full bg-sky-400" style={{ width: `${row.home}%` }} />
+                </span>
+                <span className="flex h-1.5 flex-1 items-center rounded-full bg-raised">
+                  <span className="h-1.5 rounded-full bg-rose-400" style={{ width: `${row.away}%` }} />
+                </span>
+                <span className="w-16 shrink-0 text-right text-slate-400">{row.sound}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              골킥 · 스로인 <span className="text-emerald-300">휘슬 없음</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              더비 · 결승 <span className="text-amber-300">더 크게</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              80분 이후 <span className="text-amber-300">막판 함성</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            관중은 홈 팀 편이라 원정 골에는 원정석만 환호하고, 아쉬운 슈팅 · 카드 · 오프사이드에도 편에 따라 반응합니다. 원정 경기에서는 상대 관중의 침묵을 만들어 보세요.
+          </p>
+        </div>
+
         {/* v12.70.0: 잘리지 않는 머리카락 · 구단마다 다른 골키퍼 · 각성 순간의 주인공 미니 도식 */}
-        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
             <span className="text-slate-300">2D 경기 · 선수 도트</span>
             <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
@@ -1059,7 +1106,7 @@ function Step5Visual() {
         </div>
 
         {/* v12.69.0: 개인기 뒤에도 이어지는 질주 · 능력만큼 붙는 볼 터치 · 빠른 선수의 치달 미니 도식 */}
-        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
             <span className="text-slate-300">2D 경기 · 드리블</span>
             <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
@@ -1104,7 +1151,7 @@ function Step5Visual() {
         </div>
 
         {/* v12.68.0: 역제안까지 계산한 예산 필터 · 한 가지 금액 표기 · 작은 파훼 칩 미니 도식 */}
-        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
             <span className="text-slate-300">이적 · 중계 화면</span>
             <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
@@ -1141,7 +1188,7 @@ function Step5Visual() {
         </div>
 
         {/* v12.67.0: 실제 소속 그대로 · 이적 반영 · 표기 교정 미니 도식 */}
-        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
             <span className="text-slate-300">선수 데이터</span>
             <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
@@ -1179,7 +1226,7 @@ function Step5Visual() {
         </div>
 
         {/* v12.66.0: 읽기 쉬운 기록 · 결과를 따르는 뉴스 · 칼럼 간격 미니 도식 */}
-        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
             <span className="text-slate-300">뉴스 · 게시판 · 도움말</span>
             <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
@@ -1223,7 +1270,7 @@ function Step5Visual() {
         </div>
 
         {/* v12.65.0: 멈추지 않는 방 · 중립 1대1 · 맞대결 점수 미니 도식 */}
-        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
             <span className="text-slate-300">멀티 리그 · 1대1</span>
             <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
@@ -1258,7 +1305,7 @@ function Step5Visual() {
         </div>
 
         {/* v12.64.0: 한 시즌에 몰리지 않는 각성 · 이어지는 게이지 미니 도식 */}
-        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
             <span className="text-slate-300">각성 속도 · 시즌 이월</span>
             <span className="hud-chip border-rose-400/40 bg-rose-500/12 text-rose-200 whitespace-nowrap">

@@ -1,4 +1,6 @@
 import { ArrowRight, Check, Flame, X, Zap } from 'lucide-react';
+import { useEffect } from 'react';
+import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { AwakeningAlertItem, UserClubProfile } from '../../types/game';
 import { PixelPlayerSpriteSvg } from './PixelPlayerSpriteSvg';
@@ -38,6 +40,13 @@ export function AwakeningCelebrationModal({
 }: AwakeningCelebrationModalProps) {
   useBodyScrollLock(true);
   const isJackpot = alert.ovrGain >= 9;
+  // v12.71 the awakening is heard: a swell, then the chord as his silhouette comes up (only if the sound
+  // is on and the audio was started by an earlier tap; never on its own)
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const id = window.setTimeout(() => pitchMatchSfx.playStinger('awakening', { gain: isJackpot ? 1.15 : 1 }), 160);
+    return () => window.clearTimeout(id);
+  }, [alert.id, isJackpot]);
 
   return (
     <div className="modal-backdrop fixed inset-0 z-[74] flex items-center justify-center p-3 sm:p-4">

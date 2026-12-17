@@ -21,6 +21,7 @@ import {
   type PitchFeedEvent,
 } from '../../engine/pitchMatchEventFeed';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
+import { createCrowdDirector, isPitchDerby, stepCrowdDirector, type CrowdDirectorState } from '../../engine/pitchCrowdDirector';
 import {
   resolveRestartBroadcastKind,
   resolveSetPiecePrepLabel,
@@ -1068,7 +1069,20 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const eventFeed = createPitchMatchEventFeed();
     const feedEvents: PitchFeedEvent[] = [];
     let feedSim: PitchSimState | null = null;
+    // v12.71 the crowd director: side, score, clock and match context -> reactions and the bed level,
+    // counted in match time so 1x / 2x / 4x and the tactical view hear the same crowd
+    let crowdDirector: CrowdDirectorState | null = null;
+    let crowdBed = 0;
+    const makeCrowdDirector = (s: PitchSimState) =>
+      createCrowdDirector({
+        userSide: livePropsRef.current.userSide ?? null,
+        bigMatch: s.isBigMatch,
+        derby: isPitchDerby(s.homeTeamId, s.awayTeamId),
+        neutral: (livePropsRef.current.finalTheme ?? 'none') !== 'none',
+        knockoutDecider: s.isKnockoutDecider,
+      });
     let sfxActive = false;
+    pitchMatchSfx.prepare();
     let takeOnZoomTimer = 0;
     const takeOnTrailTimers = new Float32Array(22);
     let prevBallOwnerSig = '';
@@ -2967,6 +2981,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       if (feedSim !== sim) {
         feedSim = sim;
         primePitchMatchEventFeed(eventFeed, sim);
+        crowdDirector = makeCrowdDirector(sim);
+        crowdBed = 0;
       }
 
       if (activeLoopSession !== sessionKeyRef.current) {
@@ -3119,6 +3135,23 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             pitchMatchSfx.playEvents(feedEvents);
             if (isPixelBroadcastMode(curViewMode)) applyFeedImpactFx(sim, feedEvents, curSpeed);
           }
+          if (crowdDirector) {
+            const crowd = stepCrowdDirector(
+              crowdDirector,
+              {
+                dt: FIXED_DT,
+                minute: sim.matchMinuteFloat,
+                homeGoals: sim.homeGoalsLive,
+                awayGoals: sim.awayGoalsLive,
+                ballX: sim.ball.x,
+                homeInPossession: sim.ball.ownerIdx !== null ? sim.ball.ownerTeamIsHome : null,
+                speed: curSpeed,
+              },
+              feedEvents,
+            );
+            crowdBed = crowd.bed;
+            if (crowd.reactions.length > 0) pitchMatchSfx.playCrowd(crowd.reactions);
+          }
 
           if (isPixelBroadcastMode(curViewMode)) {
             processPixelEffectsAndTrauma(sim, FIXED_DT, curSpeed);
@@ -3151,9 +3184,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           accumulatorRef.current = 0;
         }
         takeOnZoomTimer = Math.max(0, takeOnZoomTimer - frameDelta);
-        pitchMatchSfx.setExcitement(
-          Math.max(crowdExcitement * 0.9, sim.liveMoment ? 0.45 : 0, sim.director ? 0.35 : 0),
-        );
+        // a scripted moment lifts the murmur - not while the home stands are silent after an away goal
+        const crowdStunned = crowdDirector !== null && crowdDirector.stun > 0.3;
+        pitchMatchSfx.setCrowdBed(crowdStunned ? crowdBed : Math.max(crowdBed, sim.director ? 0.32 : 0));
       }
 
       // Discrete React notifications (never 60fps!)
