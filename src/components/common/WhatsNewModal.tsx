@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.63.0 ~ v12.67.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.64.0 ~ v12.68.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12670' | 'v12660' | 'v12650' | 'v12640' | 'v12630';
+type WhatsNewTabId = 'v12680' | 'v12670' | 'v12660' | 'v12650' | 'v12640';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12680', label: '역제안까지 계산한 예산·기다리지 않는 버튼·Esc로 닫히는 창', badge: '12.68.0' },
   { id: 'v12670', label: '실제 소속 그대로·공식 스쿼드로 채운 선수층·바로잡은 선수 이름', badge: '12.67.0' },
   { id: 'v12660', label: '이름에 맞는 조사·결과를 따르는 기사·쉬어 가는 전술 칼럼·게임 값 그대로의 도움말·읽기 쉬운 패치노트', badge: '12.66.0' },
   { id: 'v12650', label: '멈추지 않는 방·다시 굴릴 수 없는 방장 진행·중립 1대1·실제 전력의 맞대결·같은 포지션 트레이드', badge: '12.65.0' },
   { id: 'v12640', label: '한 시즌에 몰리지 않는 각성·이어지는 육성 게이지·계단 없는 재계약비', badge: '12.64.0' },
-  { id: 'v12630', label: '계단 없는 파훼 곡선·모든 감독의 카운터 확률·빠른 진행 코치 변주·이벤트 성공 확률', badge: '12.63.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12670');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12680');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12680' && (
+            <UpdateSheet
+              version="v12.68.0"
+              isLatest
+              headline="걸러 낸 선수는 역제안 뒤에도 살 수 있고, 창은 Esc로 닫힙니다"
+              sections={[
+                {
+                  title: '이적 · 금액',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">역제안 포함 예산</strong>: '내 예산 내'는 최대 역제안(+20%)까지 감당할 수 있는 선수만 남깁니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">한 가지 표기</strong>: 예산을 넘으면 '−€32M'처럼 보이고, 마감창 카운터도 '사용/한도'입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '버튼 · 창 · 중계',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">기다림 없음</strong>: 매물 등록 3초 대기를 없애고 '즉시 완료'는 바로 '처리 중…'이 됩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">Esc · Tab</strong>: 모든 창이 Esc로 닫히고, 파훼 알림은 눌러서 펼치는 작은 칩입니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12670' && (
             <UpdateSheet
               version="v12.67.0"
-              isLatest
               headline="룰렛에 나오는 선수가 실제 소속 · 실제 이름 그대로입니다"
               sections={[
                 {
@@ -356,44 +391,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-slate-200">가벼워진 저장</strong>: 시즌 마감 뒤 저장이 빠듯한 브라우저에서도 실패하지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12630' && (
-            <UpdateSheet
-              version="v12.63.0"
-              headline="읽히면 서서히, 넘겨도 무너지지 않게"
-              sections={[
-                {
-                  title: '파훼',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">계단 없는 곡선</strong>: 노출도 36부터 서서히 붙어 74 부근에서 최대. 감독 OVR · 고정 기간도 끊김 없이 이어집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">모든 감독에게 경고 띠</strong>가 뜨고, 카운터 전술을 꺼낼 가능성을 %로 보여 줍니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '빠른 진행 · 이벤트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">코치 자동 변주</strong>: 넘기는 경기는 노출도 45부터 수석코치가 그 경기만 전술을 바꿉니다. 빠른 진행 창에서 끌 수 있습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">다음 경기 전술</strong>은 빠른 진행에서도 그대로 들어갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">이벤트 성공 확률</strong>이 승부수 · 고위험 답변 옆에 붙습니다.
                       </p>
                     </>
                   ),

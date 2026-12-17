@@ -35,6 +35,7 @@ import {
   evaluateTransferNegotiation,
   generateQuickSaleDiscountOffer,
   getAllExplorableWorldClubs,
+  getMaxCounterOfferPriceM,
   isPlayerMarkedNfs,
   isPopularHijackTarget,
   type SellingClubStance,
@@ -88,6 +89,7 @@ import {
   getHeroOvrColor,
   MARKET_POS_CHIP_CLASS,
 } from './marketUiUtils';
+import { formatEuroM } from '../../utils/numberFormat';
 
 interface TransferMarketModalProps {
   embedded?: boolean;
@@ -217,7 +219,7 @@ function TransferDealConfirmSheet({
           <dd
             className={`text-right font-mono font-bold tabular-nums ${afterCashM < 0 ? 'text-rose-300' : 'text-slate-200'}`}
           >
-            €{availableCashM}M → €{afterCashM}M
+            {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
           </dd>
           <dt className="text-slate-400">스쿼드</dt>
           <dd
@@ -679,7 +681,14 @@ function TransferMarketModalInner({
       if (clubFilterId !== 'ALL' && row.club.id !== clubFilterId) return false;
       if (posFilter !== 'ALL' && row.player.position !== posFilter) return false;
       if (row.player.ovr < minOvr) return false;
-      if (row.askingPriceM > maxBudget) return false;
+      // v12.68.0: "within my budget" keeps only players still affordable after the worst counter-offer.
+      if (
+        budgetFilter === 'AFFORDABLE'
+          ? getMaxCounterOfferPriceM(row.askingPriceM) > maxBudget
+          : row.askingPriceM > maxBudget
+      ) {
+        return false;
+      }
       if (onlyManagerFit && row.managerFitBonus <= 0) return false;
       if (onlyChemBoost && row.quickChemDelta <= 0) return false;
       if (excludeNfs && row.isNfs) return false;
@@ -1614,7 +1623,7 @@ function TransferMarketModalInner({
                   canAffordOffer ? 'text-emerald-300' : 'text-rose-300'
                 }`}
               >
-                €{availableCashM}M → €{afterCashM}M
+                {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
               </span>
             </div>
           </div>
@@ -2590,7 +2599,7 @@ function TransferMarketModalInner({
                                         canAfford ? 'text-slate-400' : 'text-rose-300'
                                       }`}
                                     >
-                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                      잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                     </div>
                                   )}
                                 </div>
@@ -2782,7 +2791,7 @@ function TransferMarketModalInner({
                                         canAfford ? 'text-slate-400' : 'text-rose-300'
                                       }`}
                                     >
-                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                      잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                     </div>
                                   )}
                                 </div>
@@ -2970,7 +2979,7 @@ function TransferMarketModalInner({
                                       canAfford ? 'text-slate-400' : 'text-rose-300'
                                     }`}
                                   >
-                                    잔액 €{availableCashM}M → €{afterCashM}M
+                                    잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                   </div>
                                 )}
                               </div>
@@ -3139,7 +3148,7 @@ function TransferMarketModalInner({
                                         canAfford ? 'text-slate-400' : 'text-rose-300'
                                       }`}
                                     >
-                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                      잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                     </div>
                                   )}
                                 </div>
@@ -3294,7 +3303,7 @@ function TransferMarketModalInner({
                                         canAfford ? 'text-slate-400' : 'text-rose-300'
                                       }`}
                                     >
-                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                      잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                     </div>
                                   )}
                                 </div>
@@ -3444,7 +3453,7 @@ function TransferMarketModalInner({
                                     canAfford ? 'text-slate-400' : 'text-rose-300'
                                   }`}
                                 >
-                                  잔액 €{availableCashM}M → €{afterCashM}M
+                                  잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                 </div>
                               </div>
 
@@ -3698,7 +3707,7 @@ function TransferMarketModalInner({
                       setExplorePage(1);
                     }}
                     placeholder="선수·구단 검색..."
-                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                   />
                 </div>
 
@@ -3798,6 +3807,7 @@ function TransferMarketModalInner({
                           ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
                           : 'border-white/[0.08] bg-[#090e17] text-slate-400'
                       }`}
+                      title="역제안(최대 +20%)까지 감당할 수 있는 선수만"
                     >
                       내 예산 내
                     </button>
@@ -3874,7 +3884,7 @@ function TransferMarketModalInner({
                         setClubFilterId(e.target.value);
                         setExplorePage(1);
                       }}
-                      className="col-span-2 rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                      className="col-span-2 rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                     >
                       <option value="ALL">
                         전체 구단 ({filteredClubsForDropdown.length})
@@ -3893,7 +3903,7 @@ function TransferMarketModalInner({
                         setOvrFilter(e.target.value as OvrFilter);
                         setExplorePage(1);
                       }}
-                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                     >
                       <option value="ALL">OVR 전체</option>
                       <option value="75">OVR 75+</option>
@@ -3909,10 +3919,10 @@ function TransferMarketModalInner({
                         setBudgetFilter(e.target.value as BudgetFilter);
                         setExplorePage(1);
                       }}
-                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                     >
                       <option value="ALL">가격 전체</option>
-                      <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
+                      <option value="AFFORDABLE">예산 이내 · 역제안 포함 (€{availableCashM}M)</option>
                       <option value="30">€30M 이하</option>
                       <option value="60">€60M 이하</option>
                     </select>
@@ -3986,6 +3996,7 @@ function TransferMarketModalInner({
                           ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
                           : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
                       }`}
+                      title="역제안(최대 +20%)까지 감당할 수 있는 선수만"
                     >
                       내 예산 내
                     </button>
@@ -4080,7 +4091,7 @@ function TransferMarketModalInner({
                     setClubFilterId(e.target.value);
                     setExplorePage(1);
                   }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 >
                   <option value="ALL">
                     전체 구단 ({filteredClubsForDropdown.length})
@@ -4119,7 +4130,7 @@ function TransferMarketModalInner({
                     setOvrFilter(e.target.value as OvrFilter);
                     setExplorePage(1);
                   }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 >
                   <option value="ALL">OVR 전체</option>
                   <option value="75">OVR 75+</option>
@@ -4135,10 +4146,10 @@ function TransferMarketModalInner({
                     setBudgetFilter(e.target.value as BudgetFilter);
                     setExplorePage(1);
                   }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 >
                   <option value="ALL">가격 전체</option>
-                  <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
+                  <option value="AFFORDABLE">예산 이내 · 역제안 포함 (€{availableCashM}M)</option>
                   <option value="30">€30M 이하</option>
                   <option value="60">€60M 이하</option>
                 </select>
@@ -4153,7 +4164,7 @@ function TransferMarketModalInner({
                       setExplorePage(1);
                     }}
                     placeholder="선수·구단 검색..."
-                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1 text-[11.5px] text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1 text-[11.5px] text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                   />
                 </div>
               </div>
@@ -4572,7 +4583,7 @@ function TransferMarketModalInner({
                                 <span className="font-bold text-emerald-300">
                                   실수령 €{bidProceeds.netProceedsM}M
                                 </span>{' '}
-                                (예산 €{availableCashM}M → €{availableCashM + bidProceeds.netProceedsM}M)
+                                (예산 {formatEuroM(availableCashM)} → {formatEuroM(availableCashM + bidProceeds.netProceedsM)})
                               </div>
                             </div>
                           </div>
@@ -5061,15 +5072,16 @@ function TransferMarketModalInner({
                 </div>
               </div>
               <div className="rounded-lg border border-white/[0.08] bg-[#090f18] px-2 py-2">
-                <div className="text-[10px] font-bold text-slate-400">남은 영입</div>
+                {/* v12.68.0: same used/limit format as the header counter */}
+                <div className="text-[10px] font-bold text-slate-400">영입 사용</div>
                 <div className="mt-0.5 text-sm font-black text-white">
-                  {tm.attemptsRemaining}/{tm.maxAttempts}건
+                  {winterUsedAcquisitions}/{tm.maxAttempts}건
                 </div>
               </div>
               <div className="rounded-lg border border-white/[0.08] bg-[#090f18] px-2 py-2">
-                <div className="text-[10px] font-bold text-slate-400">남은 임대</div>
+                <div className="text-[10px] font-bold text-slate-400">임대 사용</div>
                 <div className="mt-0.5 text-sm font-black text-sky-300">
-                  {Math.max(0, ffpPolicy.maxLoans - loansSignedCount)}/{ffpPolicy.maxLoans}건
+                  {loansSignedCount}/{ffpPolicy.maxLoans}건
                 </div>
               </div>
             </div>

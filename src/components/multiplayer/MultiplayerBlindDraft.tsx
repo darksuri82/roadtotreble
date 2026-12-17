@@ -732,7 +732,7 @@ export function MultiplayerBlindDraft({
                 </div>
                 <div className="mx-auto max-w-xs h-1.5 rounded-full bg-hover overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-sky-400 transition-all duration-300"
+                    className="h-full rounded-full bg-sky-400 transition-[width] duration-300"
                     style={{ width: `${Math.min(100, (oppProgress / 16) * 100)}%` }}
                   />
                 </div>

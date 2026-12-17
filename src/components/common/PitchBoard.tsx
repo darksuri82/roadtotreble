@@ -1444,7 +1444,7 @@ export const PitchBoard = memo(function PitchBoard({
                             <div className="mt-1 w-full flex items-center gap-1 tabular-nums">
                               <div className="h-1 flex-1 overflow-hidden rounded-full bg-canvas/90">
                                 <div
-                                  className={`h-full rounded-full transition-all ${getStaminaBarBg(staminaPct)}`}
+                                  className={`h-full rounded-full transition-[width] ${getStaminaBarBg(staminaPct)}`}
                                   style={{ width: `${staminaPct}%` }}
                                 />
                               </div>

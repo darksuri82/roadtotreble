@@ -491,7 +491,7 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
                 type="button"
                 onClick={() => setSelectedId(slot.record.playerId)}
                 style={{ left: `${coords.x}%`, top: `${coords.y}%` }}
-                className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center cursor-pointer focus:outline-none"
+                className="absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 aria-pressed={isSelected}
               >
                 <div

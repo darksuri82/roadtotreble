@@ -353,6 +353,15 @@ export function SystemGuideContent({
                 </div>
               </div>
             </div>
+            <div className="rounded-md border border-emerald-400/25 bg-emerald-500/8 p-2.5 text-[11px]">
+              <div className="font-bold text-emerald-200">역제안까지 계산한 예산 (v12.68)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>이적 시장의 '내 예산 내'는 기준가가 아니라 상대 구단의 최대 역제안(기준가 +20%)까지 감당할 수 있는 선수만 남깁니다.</li>
+                <li>잔액 미리보기는 모두 같은 표기를 씁니다. 예산을 넘으면 '−€32M'처럼 앞에 빼기 부호가 붙습니다.</li>
+                <li>겨울 이적 마감창의 영입 · 임대 칸은 상단 카운터와 같은 '사용/한도' 형식입니다.</li>
+                <li>창은 Esc로 닫히고, 열린 창 안에서 Tab으로 버튼 사이를 이동합니다.</li>
+              </ul>
+            </div>
             <div className="rounded-md border border-sky-400/25 bg-sky-500/8 p-2.5 text-[11px]">
               <div className="font-bold text-sky-200">실제 소속 그대로 (v12.67)</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
@@ -945,7 +954,7 @@ export function SystemGuideContent({
               </div>
               <div>
                 • 2D 중계에서도 파훼 발동 시 상대의 압박 반경·라인 규율·역습 가속이 즉시 상승하고,
-                상단 <strong className="text-rose-200">[전술 파훼 발동]</strong> 배너와 경기 리포트에 기록됩니다.
+                스코어보드 위 작은 <strong className="text-rose-200">파훼 칩</strong>(누르면 상세)과 경기 리포트에 기록됩니다.
               </div>
             </div>
           </div>

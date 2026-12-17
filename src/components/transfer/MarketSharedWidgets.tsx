@@ -27,11 +27,7 @@ import type {
 } from '../../types/game';
 import type { Club, LeagueId, PlayerSeasonStats, TacticId } from '../../types/league';
 import { formatPlayerRecordName, type Player } from '../../types/player';
-import {
-  formatDecimal1,
-  formatSignedDelta1,
-  formatSignedInt,
-} from '../../utils/numberFormat';
+import { formatDecimal1, formatEuroM, formatSignedDelta1, formatSignedInt } from '../../utils/numberFormat';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -200,7 +196,7 @@ export function StarterHeadToHeadCard({
                   e.target.value === '__AUTO__' ? null : e.target.value,
                 )
               }
-              className="flex-1 min-w-0 rounded-md border border-white/[0.09] bg-[#101723] px-2 py-1 text-[11px] font-semibold text-slate-200 focus:border-emerald-400/55 focus:outline-none"
+              className="flex-1 min-w-0 rounded-md border border-white/[0.09] bg-[#101723] px-2 py-1 text-[11px] font-semibold text-slate-200 focus:border-emerald-400/55 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
             >
               <option value="__AUTO__">
                 자동 추천 (동포지션 주전 우선)
@@ -575,7 +571,7 @@ export function MarketSellNegotiationDesk({
             <div className="mx-auto w-full max-w-xs space-y-1.5">
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-400/80 to-sky-400/85 transition-all duration-75"
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-400/80 to-sky-400/85 transition-[width] duration-75"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -814,7 +810,7 @@ export function MarketSellNegotiationDesk({
                           예산 변화{' '}
                           <span className="text-slate-300">€{availableCashM}M</span>{' '}
                           <ArrowRight className="inline w-3 h-3 text-slate-500 mx-0.5" />{' '}
-                          <strong className="text-emerald-300">€{afterCashM}M</strong>
+                          <strong className="text-emerald-300">{formatEuroM(afterCashM)}</strong>
                         </div>
                         <button
                           type="button"

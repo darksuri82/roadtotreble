@@ -434,7 +434,7 @@ export function ProfileCustomizerModal({
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     placeholder="감독 이름 입력"
-                    className="w-full rounded-md border border-line-strong bg-raised px-3 py-1.5 text-xs font-bold text-white outline-none focus:border-emerald-400"
+                    className="w-full rounded-md border border-line-strong bg-raised px-3 py-1.5 text-xs font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-emerald-400"
                   />
                 </div>
               </div>
@@ -640,7 +640,7 @@ export function ProfileCustomizerModal({
                         }))
                       }
                       placeholder="예: FC 유나이티드 드림"
-                      className="w-full rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white outline-none focus:border-sky-400"
+                      className="w-full rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-sky-400"
                     />
                   </div>
                   <div>
@@ -662,7 +662,7 @@ export function ProfileCustomizerModal({
                         }))
                       }
                       placeholder="예: FUD"
-                      className="w-24 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white uppercase outline-none focus:border-sky-400"
+                      className="w-24 rounded-md border border-line-strong bg-raised px-2.5 py-1.5 text-xs font-bold text-white uppercase outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-sky-400"
                     />
                   </div>
                 </div>

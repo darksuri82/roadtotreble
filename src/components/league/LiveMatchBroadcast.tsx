@@ -367,6 +367,9 @@ export function LiveMatchBroadcast({
 
   // Snapshot 1st-half starters once per fixture so starts vs subAppearances are exact
   const firstHalfStartersRef = useRef<Player[]>([]);
+  // v12.68.0: the locker-room scroll position must not carry into the second half
+  const broadcastScrollRef = useRef<HTMLDivElement>(null);
+  const [counterChipOpen, setCounterChipOpen] = useState(false);
   const lastFixtureIdRef = useRef<string | null>(null);
   // v12.38 one sprite/ball strip bake per match: the pitch unmounts at half-time, the strips stay here
   const [pitchRenderAssets] = useState(() => new PitchRenderAssetCache());
@@ -1484,6 +1487,8 @@ export function LiveMatchBroadcast({
       subPlayerIds: subbedInIds,
       firstHalfStarters: firstHalfStartersRef.current,
     });
+    const scrollEl = broadcastScrollRef.current;
+    if (scrollEl) scrollEl.scrollTop = 0;
   };
 
   const handleOpenLiveSub = () => {
@@ -2483,16 +2488,37 @@ export function LiveMatchBroadcast({
         </div>
 
         {/* Scrollable Content */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2 sm:p-3 space-y-2">
+        <div
+          ref={broadcastScrollRef}
+          className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2 sm:p-3 space-y-2"
+        >
           {/* Compact Live Scoreboard & Stats Strip */}
           <div className="rounded-lg border border-line bg-canvas px-2.5 sm:px-3 py-1.5 space-y-1.5">
             {/* 1-Line Opposing-Manager Pre-Match / 1st-Half Tactical Counter Notification */}
             {(phase === 'first_half' || phase === 'halftime') &&
               activePreMatchCounter &&
               preMatchCounterRevealed && (
-                <div className="flex items-center justify-center gap-1.5 rounded-md border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-200">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
-                  <span className="truncate">{activePreMatchCounter.headline}</span>
+                // v12.68.0: a small chip instead of a full-width banner; the full line is in the tooltip
+                <div className="flex flex-col items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCounterChipOpen((v) => !v)}
+                    aria-expanded={counterChipOpen}
+                    className="inline-flex max-w-full items-center gap-1 rounded-md border border-rose-500/35 bg-rose-500/[0.08] px-2 py-0.5 text-[10.5px] font-bold text-rose-200 cursor-pointer"
+                    title={activePreMatchCounter.headline}
+                  >
+                    <AlertTriangle className="w-3 h-3 shrink-0 text-rose-400" />
+                    <span className="truncate">
+                      파훼 · {TACTICS[activePreMatchCounter.originalTactic]?.shortName ?? activePreMatchCounter.originalTactic}
+                      {' → '}
+                      {TACTICS[activePreMatchCounter.appliedTactic]?.shortName ?? activePreMatchCounter.appliedTactic}
+                    </span>
+                  </button>
+                  {counterChipOpen && (
+                    <span className="text-center text-[10.5px] font-semibold text-rose-200/90 break-keep">
+                      {activePreMatchCounter.headline}
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -2649,7 +2675,7 @@ export function LiveMatchBroadcast({
             {/* Match Clock Progress Bar */}
             <div className="relative h-1 w-full rounded-full bg-hover overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-150 ${
+                className={`h-full rounded-full transition-[width] duration-150 ${
                   minute > 90 ? 'bg-purple-400' : 'bg-emerald-500'
                 }`}
                 style={{
@@ -3094,7 +3120,7 @@ export function LiveMatchBroadcast({
                         </div>
                         <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-canvas">
                           <div
-                            className={`h-full rounded-full transition-all duration-200 ${getStaminaBarColor(row.staminaPct)}`}
+                            className={`h-full rounded-full transition-[width] duration-200 ${getStaminaBarColor(row.staminaPct)}`}
                             style={{ width: `${row.staminaPct}%` }}
                           />
                         </div>

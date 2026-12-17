@@ -512,7 +512,7 @@ export function SeasonBridgeStoryModal({
             <div className="space-y-3.5">
               {/* Block 1: Trophies Added to Cabinet */}
               <div
-                className={`rounded-lg border border-amber-400/35 bg-canvas p-3.5 space-y-2.5 transition-all duration-300 ${
+                className={`rounded-lg border border-amber-400/35 bg-canvas p-3.5 space-y-2.5 transition-[opacity,translate] duration-300 ${
                   revealedCount >= 1
                     ? 'opacity-100 translate-y-0'
                     : 'opacity-0 translate-y-2'
@@ -555,7 +555,7 @@ export function SeasonBridgeStoryModal({
 
               {/* Block 2: This Season's Awakened Players & Team Ace */}
               <div
-                className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 transition-all duration-300 ${
+                className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 transition-[opacity,translate] duration-300 ${
                   revealedCount >= 2
                     ? 'opacity-100 translate-y-0'
                     : 'opacity-0 translate-y-2'
@@ -634,7 +634,7 @@ export function SeasonBridgeStoryModal({
               {/* Block 3: Season Highlight Milestones */}
               {highlightBadges.length > 0 && (
                 <div
-                  className={`rounded-lg border border-line bg-canvas p-3 space-y-2 transition-all duration-300 ${
+                  className={`rounded-lg border border-line bg-canvas p-3 space-y-2 transition-[opacity,translate] duration-300 ${
                     revealedCount >= 3
                       ? 'opacity-100 translate-y-0'
                       : 'opacity-0 translate-y-2'
@@ -668,7 +668,7 @@ export function SeasonBridgeStoryModal({
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className={`h-2 rounded-full transition-all duration-200 cursor-pointer ${
+                className={`h-2 rounded-full transition-[width,background-color,opacity] duration-200 cursor-pointer ${
                   step === 1 ? 'w-5 bg-amber-400' : 'w-2 bg-hover hover:bg-slate-500'
                 }`}
                 aria-label="1단계"
@@ -676,7 +676,7 @@ export function SeasonBridgeStoryModal({
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className={`h-2 rounded-full transition-all duration-200 cursor-pointer ${
+                className={`h-2 rounded-full transition-[width,background-color,opacity] duration-200 cursor-pointer ${
                   step === 2 ? 'w-5 bg-amber-400' : 'w-2 bg-hover hover:bg-slate-500'
                 }`}
                 aria-label="2단계"

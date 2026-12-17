@@ -5,6 +5,27 @@
 
 ---
 
+## [v12.68.0] - 2026-12-17 — 역제안까지 계산한 예산 · 기다리지 않는 버튼 · Esc로 닫히는 창
+
+### 이적 · 금액
+- `cashTransferEngine.ts`: `getMaxCounterOfferPriceM(asking)` 추가(`evaluateTransferNegotiation`의 역제안 상한과 같은 식). `TransferMarketModal` '내 예산 내'/'예산 이내' 필터가 이 값으로 거름.
+- `utils/numberFormat.ts`: `formatEuroM`(음수 `−€202M`, U+2212). 잔액 미리보기 13곳(TransferMarketModal 9 · FreeAgentMarketModal · TradeSwapPreviewCard · MarketSharedWidgets · OffseasonWizard)에 적용.
+- 겨울 마감창 카운터를 상단과 같은 사용/한도로 통일(`남은 영입` → `영입 사용`).
+
+### 모션 · 접근성
+- `index.css`: 누름 0.97 · 120ms 토큰, `transition-all` 33 → 0(속성 지정), `outline-none` 16곳에 `focus-visible` 링, `text-slate-500/600` 대비 AA(#7a8aa1 · #6d7c92, 텍스트 색만), `.modal-close` 40px 터치 영역, `.hit-40` 유틸.
+- `hooks/useGlobalModalA11y.ts` 신규(App 루트 1회 장착): 최상단 `.modal-backdrop` 추적, 열릴 때 패널로 포커스 · 닫힐 때 복원, Tab 트랩, Esc 폴백(다른 핸들러가 처리하지 않았고 그 모달에 변화가 없을 때만 닫기 버튼 클릭, 입력칸 제외).
+- 가짜 대기 제거: `OffseasonPlayerSaleModal` 3000 → 450ms, `FastSimModal` '즉시 완료'에 이중 rAF 처리 중 상태.
+
+### 라이브 · 화면
+- `LiveMatchBroadcast`: 파훼 배너 → 탭으로 펼치는 칩, 후반 시작 시 중계 스크롤 맨 위로.
+- `PitchMatch2D`: 미니맵 투명도를 공과의 거리 smoothstep 곡선으로(0.28 ~ 0.92).
+- `PlayerTacticsPanel`: 역할 진단 장문 안내 → 칩 + `?` 툴팁.
+- `App.tsx` lazy: MultiplayerArena · DreamMatchArena · StoryModeHub · StorySetupScreen, `lazyDocModals.tsx`로 SystemGuideModal · PatchNotesModal. 초기 로드 JS 8.81MB → 8.12MB.
+
+### 테스트
+- `v1268UiMotionA11y.test.ts` 신규. `releaseWindow.ts` 이동(v12.68 ~ v12.64).
+
 ## [v12.67.0] - 2026-12-17 — 실제 소속 그대로 · 공식 스쿼드로 채운 선수층 · 바로잡은 선수 이름
 
 ### 데이터

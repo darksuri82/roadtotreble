@@ -1320,7 +1320,7 @@ export function SeasonDashboard() {
         {/* Minimal Season Progress Bar */}
         <div className="relative h-1 sm:h-1.5 w-full rounded-full bg-slate-400/14">
           <div
-            className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+            className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
             style={{ width: `${progressPct}%` }}
           />
           {season.transferWindows

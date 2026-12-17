@@ -366,7 +366,7 @@ function CompareBarRow({
       </span>
       <div className="flex justify-end h-1.5 rounded-full bg-slate-400/12 overflow-hidden">
         <div
-          className={`h-full rounded-full transition-all ${
+          className={`h-full rounded-full transition-[width] ${
             leftWins ? 'bg-emerald-400' : 'bg-sky-400/75'
           }`}
           style={{ width: `${toPct(leftVal)}%` }}
@@ -377,7 +377,7 @@ function CompareBarRow({
       </span>
       <div className="flex justify-start h-1.5 rounded-full bg-slate-400/12 overflow-hidden">
         <div
-          className={`h-full rounded-full transition-all ${
+          className={`h-full rounded-full transition-[width] ${
             rightWins ? 'bg-amber-400' : 'bg-slate-500/80'
           }`}
           style={{ width: `${toPct(rightVal)}%` }}

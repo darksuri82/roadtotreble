@@ -1488,7 +1488,7 @@ export function MpLeagueDashboard({
           live.ucl.stage === 'league_phase' ? (
             <div className="relative h-1 sm:h-1.5 w-full rounded-full bg-slate-400/12 overflow-hidden">
               <div
-                className="h-full rounded-full bg-sky-400 transition-all duration-300"
+                className="h-full rounded-full bg-sky-400 transition-[width] duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -1519,7 +1519,7 @@ export function MpLeagueDashboard({
         ) : (
           <div className="relative h-1 sm:h-1.5 w-full rounded-full bg-slate-400/12">
             <div
-              className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+              className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
               style={{ width: `${progressPct}%` }}
             />
             {live.transferWindows?.map((winRound, i) => {

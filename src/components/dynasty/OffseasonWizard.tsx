@@ -31,11 +31,7 @@ import type {
   OffseasonStep,
 } from '../../types/dynasty';
 import type { Player } from '../../types/player';
-import {
-  formatDecimal1,
-  formatSignedDelta1,
-  round1,
-} from '../../utils/numberFormat';
+import { formatDecimal1, formatEuroM, formatSignedDelta1, round1 } from '../../utils/numberFormat';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -832,7 +828,7 @@ export function OffseasonWizard() {
                 <div className="flex justify-between text-xs text-slate-400">
                   <span>정산 직후 시작 자금 (이월 상한 €320M)</span>
                   <strong className="text-slate-200">
-                    €{off.finance.totalCashAfterM}M
+                    {formatEuroM(off.finance.totalCashAfterM)}
                   </strong>
                 </div>
                 {cashM !== off.finance.totalCashAfterM && (

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
+import { LazyPatchNotesModal, LazySystemGuideModal } from './lazyDocModals';
 import { getAchievementProgress } from '../../engine/legacyEngine';
 import { useGame } from '../../store/GameContext';
 import type { GamePhase } from '../../types/game';
@@ -17,9 +18,7 @@ import {
   OPEN_SYSTEM_GUIDE_EVENT,
 } from '../guide/guideNavigation';
 import { SoloVisualTutorialModal } from '../guide/SoloVisualTutorialModal';
-import { SystemGuideModal } from '../guide/SystemGuideModal';
 import { JerseySvg } from './JerseySvg';
-import { PatchNotesModal } from './PatchNotesModal';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { TacticsGuideModal } from './TacticsGuideModal';
 import { ALL_ACHIEVEMENTS } from '../../data/achievements';
@@ -292,7 +291,7 @@ export function HeaderNav() {
       </header>
 
       {guideModalTab && (
-        <SystemGuideModal
+        <LazySystemGuideModal
           initialTab={guideModalTab}
           onClose={() => setGuideModalTab(null)}
           onOpenTutorial={() => {
@@ -313,7 +312,7 @@ export function HeaderNav() {
         onClose={() => setShowTacticsGuide(false)}
       />
       {showPatchNotes && (
-        <PatchNotesModal onClose={() => setShowPatchNotes(false)} />
+        <LazyPatchNotesModal onClose={() => setShowPatchNotes(false)} />
       )}
     </>
   );

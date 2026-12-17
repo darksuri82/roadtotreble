@@ -991,6 +991,43 @@ function Step5Visual() {
           </div>
         </div>
 
+        {/* v12.68.0: 역제안까지 계산한 예산 필터 · 한 가지 금액 표기 · 작은 파훼 칩 미니 도식 */}
+        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">이적 · 중계 화면</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.68
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-1 text-[9px] font-bold tabular-nums sm:grid-cols-2" aria-hidden="true">
+            {[
+              { name: '기준가 €50M', worst: '역제안 최대 €60M', ok: true },
+              { name: '기준가 €59M', worst: '역제안 최대 €71M', ok: false },
+            ].map((row) => (
+              <div key={row.name} className="flex items-center gap-1 rounded bg-canvas px-1.5 py-1.5">
+                <span className="text-slate-200">{row.name}</span>
+                <span className="ml-auto text-slate-400">{row.worst}</span>
+                <span className={row.ok ? 'text-emerald-300' : 'text-rose-300'}>{row.ok ? '예산 €62M 안' : '제외'}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 tabular-nums">
+              <span className="text-slate-500 line-through">€-32M</span>{' '}
+              <span className="text-rose-300">{'\u2212'}€32M</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded border border-rose-500/35 bg-rose-500/[0.08] px-1.5 py-0.5 text-rose-200">
+              파훼 · 점유 → 압박
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-300">
+              Esc 닫기 · Tab 이동
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            '내 예산 내'는 상대 구단의 최대 역제안(+20%)까지 감당할 수 있는 선수만 남깁니다. 금액은 한 가지 표기로 보이고, 라이브의 파훼 알림은 눌러서 펼치는 작은 칩입니다.
+          </p>
+        </div>
+
         {/* v12.67.0: 실제 소속 그대로 · 이적 반영 · 표기 교정 미니 도식 */}
         <div className="rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">

@@ -166,13 +166,13 @@ export function DraftBudgetBar({
         <div className="relative h-2.5 w-full rounded-full bg-canvas border border-line overflow-hidden">
           {/* Confirmed Spent Bar */}
           <div
-            className={`absolute inset-y-0 left-0 transition-all duration-300 ${baseBarClass}`}
+            className={`absolute inset-y-0 left-0 transition-[width,left] duration-300 ${baseBarClass}`}
             style={{ width: `${baseFillPct}%` }}
           />
           {/* Live Preview Candidate Extension Bar */}
           {previewSegPct > 0 && (
             <div
-              className={`absolute inset-y-0 transition-all duration-200 ${previewSegClass}`}
+              className={`absolute inset-y-0 transition-[width,left] duration-200 ${previewSegClass}`}
               style={{
                 left: `${baseFillPct}%`,
                 width: `${previewSegPct}%`,

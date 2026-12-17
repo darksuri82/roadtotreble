@@ -127,7 +127,7 @@ export function InfoHelpButton({
         aria-expanded={open}
         aria-label={`${title} 도움말`}
         title={title}
-        className={`inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer touch-manipulation ${btnClass} ${
+        className={`hit-40 inline-flex items-center justify-center rounded-md border transition-colors cursor-pointer touch-manipulation ${btnClass} ${
           open
             ? 'border-emerald-500/60 bg-emerald-500/15 text-emerald-300'
             : 'border-line-strong bg-panel text-slate-400 hover:border-slate-500 hover:text-slate-200'

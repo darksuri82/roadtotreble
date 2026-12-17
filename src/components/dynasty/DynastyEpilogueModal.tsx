@@ -123,7 +123,7 @@ export function DynastyEpilogueModal({
                   key={c.id}
                   type="button"
                   onClick={() => setIndex(i)}
-                  className={`h-1.5 rounded-full transition-all duration-200 cursor-pointer ${
+                  className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-200 cursor-pointer ${
                     i === safeIndex
                       ? 'w-5 bg-amber-400'
                       : i < safeIndex

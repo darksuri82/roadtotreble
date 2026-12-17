@@ -103,6 +103,8 @@ function FastSimModalInner({
   const autoVariationOn = season?.skipAutoVariation !== false;
 
   const [paused, setPaused] = useState(false);
+  // v12.68.0: the whole-season loop runs in one go, so paint a "processing" label first.
+  const [instantBusy, setInstantBusy] = useState(false);
   const [speed, setSpeed] = useState<FastSimSpeed>('fast');
 
   const stopAtTransfer = mode !== 'to_season_end';
@@ -365,7 +367,7 @@ function FastSimModalInner({
       ]
     : null;
 
-  const handleInstantComplete = () => {
+  const runInstantComplete = () => {
     if (blockedByPopup || isNextMatchMandatory2D) return;
     const remainingTransfer = stopAtTransfer
       ? getNextTransferWindowRound(
@@ -380,6 +382,17 @@ function FastSimModalInner({
       return;
     }
     skipToSeasonEnd();
+  };
+
+  const handleInstantComplete = () => {
+    if (instantBusy || blockedByPopup || isNextMatchMandatory2D) return;
+    setInstantBusy(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        runInstantComplete();
+        setInstantBusy(false);
+      });
+    });
   };
 
   const handlePlayCupLive = () => {
@@ -514,11 +527,12 @@ function FastSimModalInner({
                 <button
                   type="button"
                   onClick={handleInstantComplete}
-                  disabled={blockedByPopup}
+                  disabled={blockedByPopup || instantBusy}
+                  aria-busy={instantBusy}
                   className="btn-ghost min-h-8 border-emerald-500/40 px-3 text-xs text-emerald-300 hover:bg-emerald-500/10"
                 >
                   <SkipForward className="w-3.5 h-3.5" />
-                  즉시 완료
+                  {instantBusy ? '처리 중…' : '즉시 완료'}
                 </button>
               </>
             )}
@@ -594,7 +608,7 @@ function FastSimModalInner({
 
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-hover">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-200"
+                className="h-full rounded-full bg-emerald-500 transition-[width] duration-200"
                 style={{ width: `${progressPct}%` }}
               />
             </div>

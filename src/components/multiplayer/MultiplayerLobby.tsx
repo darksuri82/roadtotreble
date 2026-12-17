@@ -317,7 +317,7 @@ export function MultiplayerLobby({
                 value={nickname}
                 onChange={(e) => onChangeNickname(e.target.value)}
                 placeholder="감독 이름 입력"
-                className="h-9 w-full rounded-md border border-line-strong bg-canvas px-3 text-xs font-bold text-white outline-none focus:border-emerald-500/60"
+                className="h-9 w-full rounded-md border border-line-strong bg-canvas px-3 text-xs font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 focus:border-emerald-500/60"
               />
             </div>
 
@@ -507,7 +507,7 @@ export function MultiplayerLobby({
                     }
                   }}
                   placeholder="예: A7K9M2"
-                  className="w-full rounded-lg border border-line-strong bg-canvas px-4 py-3 text-center font-mono text-xl font-black tracking-[0.28em] text-white uppercase tabular-nums outline-none placeholder:text-slate-600 focus:border-sky-400/60"
+                  className="w-full rounded-lg border border-line-strong bg-canvas px-4 py-3 text-center font-mono text-xl font-black tracking-[0.28em] text-white uppercase tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 placeholder:text-slate-600 focus:border-sky-400/60"
                 />
               </div>
             </div>

@@ -2419,7 +2419,7 @@ export function DreamMatchArena() {
                       name: e.target.value || '드림 챌린저스',
                     }))
                   }
-                  className="w-full rounded-lg border border-line-strong bg-canvas px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-line-strong bg-canvas px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 />
               </div>
 

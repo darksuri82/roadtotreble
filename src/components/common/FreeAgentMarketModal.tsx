@@ -50,6 +50,7 @@ import {
 } from '../transfer/marketUiUtils';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PlayerDetailModal } from './PlayerDetailModal';
+import { formatEuroM } from '../../utils/numberFormat';
 
 interface FreeAgentMarketModalProps {
   onClose: () => void;
@@ -1018,7 +1019,7 @@ export function FreeAgentMarketModal({
                   canAfford ? 'text-emerald-300' : 'text-rose-300'
                 }`}
               >
-                €{cashM}M → €{afterCashM}M
+                {formatEuroM(cashM)} → {formatEuroM(afterCashM)}
               </span>
             </div>
           </div>

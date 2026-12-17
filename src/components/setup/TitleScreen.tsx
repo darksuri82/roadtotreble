@@ -11,6 +11,7 @@ import {
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { MINIGAME_100_GOALS_TARGET } from '../../data/achievements';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
+import { LazyPatchNotesModal, LazySystemGuideModal } from '../common/lazyDocModals';
 import { STORY_SCENARIOS } from '../../data/story/storyRegistry';
 import { getAchievementProgress } from '../../engine/legacyEngine';
 import { getTotalStoryStars } from '../../engine/storyModeEngine';
@@ -35,7 +36,6 @@ import {
 } from '../../store/saveRecovery';
 import type { GamePhase } from '../../types/game';
 import { JerseySvg } from '../common/JerseySvg';
-import { PatchNotesModal } from '../common/PatchNotesModal';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { ProfileCustomizerModal } from '../common/ProfileCustomizerModal';
 import {
@@ -46,7 +46,6 @@ import {
   isSoloTutorialDismissed,
   SoloVisualTutorialModal,
 } from '../guide/SoloVisualTutorialModal';
-import { SystemGuideModal } from '../guide/SystemGuideModal';
 import { RoadToTrebleHeroSvg } from './RoadToTrebleHeroSvg';
 import {
   type MinigameTouchInputState,
@@ -458,7 +457,7 @@ export function TitleScreen() {
                       e.currentTarget.blur();
                       handleToggleBannerPage(1);
                     }}
-                    className={`h-1 rounded-full transition-all duration-150 cursor-pointer ${
+                    className={`h-1 rounded-full transition-[width,background-color,opacity] duration-150 cursor-pointer ${
                       bannerPage === 1
                         ? 'w-2.5 bg-emerald-400/75'
                         : 'w-1 bg-white/25 hover:bg-white/60'
@@ -473,7 +472,7 @@ export function TitleScreen() {
                       e.currentTarget.blur();
                       handleToggleBannerPage(2);
                     }}
-                    className={`h-1 rounded-full transition-all duration-150 cursor-pointer ${
+                    className={`h-1 rounded-full transition-[width,background-color,opacity] duration-150 cursor-pointer ${
                       bannerPage === 2
                         ? 'w-2.5 bg-emerald-400/75'
                         : 'w-1 bg-white/25 hover:bg-white/60'
@@ -998,7 +997,7 @@ export function TitleScreen() {
         />
       )}
       {showGuide && (
-        <SystemGuideModal
+        <LazySystemGuideModal
           onClose={() => setShowGuide(false)}
           onOpenTutorial={() => {
             setShowGuide(false);
@@ -1016,7 +1015,7 @@ export function TitleScreen() {
         />
       )}
       {showPatchNotes && (
-        <PatchNotesModal onClose={() => setShowPatchNotes(false)} />
+        <LazyPatchNotesModal onClose={() => setShowPatchNotes(false)} />
       )}
       {showWhatsNew && (
         <WhatsNewModal

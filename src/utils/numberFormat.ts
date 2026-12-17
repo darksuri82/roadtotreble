@@ -68,3 +68,14 @@ export function formatOddsPct(pct: number): string {
   const safe = Number.isFinite(pct) ? Math.min(99.9, Math.max(0.1, pct)) : 0.1;
   return `${formatDecimal1(safe)}%`;
 }
+
+/**
+ * v12.68.0: one money label for €M amounts. Negative values use the real minus sign
+ * in front of the euro sign ("−€202M"), never "€-202M". Fractions are rounded to 1 decimal.
+ */
+export function formatEuroM(valueM: number): string {
+  const r = round1(valueM);
+  const abs = Math.abs(r);
+  const body = Number.isInteger(abs) ? String(abs) : abs.toFixed(1);
+  return r < 0 ? `\u2212€${body}M` : `€${body}M`;
+}

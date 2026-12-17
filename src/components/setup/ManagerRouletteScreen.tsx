@@ -333,7 +333,7 @@ export function ManagerRouletteScreen() {
                     onClick={() => setMobilePage(i)}
                     aria-label={`${i + 1}페이지`}
                     aria-current={i === safeMobilePage ? 'page' : undefined}
-                    className={`h-1.5 rounded-full transition-all duration-150 cursor-pointer ${
+                    className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-150 cursor-pointer ${
                       i === safeMobilePage
                         ? 'w-5 bg-emerald-400'
                         : 'w-2 bg-hover hover:bg-slate-500'

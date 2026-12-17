@@ -616,6 +616,23 @@ export const QUICK_SALE_DISCOUNT_PCT = 30;
 export const COUNTER_OFFER_MIN_MARKUP_PCT = 8;
 export const COUNTER_OFFER_MAX_MARKUP_PCT = 20;
 
+/**
+ * v12.68.0: the highest price the selling club can come back with (+20% counter cap).
+ * Mirrors the bounds used by `evaluateTransferNegotiation`, so a player who passes the
+ * "within my budget" filter can still be signed after the worst counter-offer.
+ */
+export function getMaxCounterOfferPriceM(askingPriceM: number): number {
+  const safeAsking = Math.max(3, Math.round(askingPriceM));
+  const minCounterM = Math.max(
+    safeAsking + 1,
+    Math.round(safeAsking * (1 + COUNTER_OFFER_MIN_MARKUP_PCT / 100)),
+  );
+  return Math.max(
+    minCounterM,
+    Math.round(safeAsking * (1 + COUNTER_OFFER_MAX_MARKUP_PCT / 100)),
+  );
+}
+
 export type SellingClubStance = 'negotiable' | 'tough' | 'firm';
 
 export interface SellingClubStanceInfo {

@@ -299,7 +299,7 @@ export function TacticalAdaptationModal({
               </div>
               <div className="h-2 w-full rounded-full bg-hover overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all ${barStyle}`}
+                  className={`h-full rounded-full transition-[width] ${barStyle}`}
                   style={{ width: `${Math.min(100, alert.exposureScore)}%` }}
                 />
               </div>

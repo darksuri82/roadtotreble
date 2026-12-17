@@ -44,11 +44,11 @@ function MetricBar({
       </div>
       <div className="flex h-1.5 overflow-hidden rounded-full bg-hover">
         <div
-          className="bg-emerald-400 transition-all"
+          className="bg-emerald-400 transition-[width]"
           style={{ width: `${homePct}%` }}
         />
         <div
-          className="bg-sky-400 transition-all"
+          className="bg-sky-400 transition-[width]"
           style={{ width: `${100 - homePct}%` }}
         />
       </div>

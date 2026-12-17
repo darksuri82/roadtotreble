@@ -1583,13 +1583,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       const bx = lerp(sim.ball.prevX, sim.ball.x, alpha);
       const by = lerp(sim.ball.prevY, sim.ball.y, alpha);
       const ballScreen = proj.pitchToScreen(bx, by);
-      const ballNearRadar =
-        ballScreen.x >= rx - 24 &&
-        ballScreen.x <= rx + radarW + 24 &&
-        ballScreen.y >= ry - 20;
+      // v12.68.0: fade smoothly as the ball approaches the radar (no on/off pop), so bottom-line
+      // crosses and throw-ins stay readable behind it.
+      const radarGapX = Math.max(rx - ballScreen.x, 0, ballScreen.x - (rx + radarW));
+      const radarGapY = Math.max(ry - ballScreen.y, 0, ballScreen.y - (ry + radarH));
+      const radarGap = Math.hypot(radarGapX, radarGapY);
+      const radarFadeT = Math.min(1, radarGap / (isCompact ? 70 : 96));
+      const radarFade = radarFadeT * radarFadeT * (3 - 2 * radarFadeT);
 
       rctx.save();
-      rctx.globalAlpha = ballNearRadar ? 0.32 : 0.92;
+      rctx.globalAlpha = 0.28 + 0.64 * radarFade;
       rctx.fillStyle = 'rgba(9, 13, 22, 0.58)';
       rctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
       rctx.lineWidth = 1;
