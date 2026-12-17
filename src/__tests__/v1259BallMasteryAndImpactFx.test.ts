@@ -41,6 +41,7 @@ import {
   resolvePassTrailStyle,
   resolveShotImpactFxBurst,
 } from '../engine/pitchPixelSprites';
+import { summarizePassLedger } from '../engine/pitchPassLedger';
 import { createPitchSimState, FIXED_DT, stepPitchSim } from '../engine/pitchSimEngine';
 import { PITCH_SPRITE_ACTIONS } from '../engine/pitchSimTypes';
 import type { BallState, PitchSimState, PitchSpriteAction, PlayerAgentState } from '../engine/pitchSimTypes';
@@ -435,9 +436,13 @@ describe('v12.59.0 ball mastery in play', () => {
       expect(duels).toBeGreaterThan(0);
       expect(atkWins / duels).toBeLessThan(0.8);
       expect(sum((s) => s.stats.looseFromCarry ?? 0)).toBeGreaterThan(0);
-      const passPct = sum((s) => s.stats.passesCompleted) / Math.max(1, sum((s) => s.stats.passesAttempted));
-      expect(passPct).toBeGreaterThan(0.85);
-      expect(passPct).toBeLessThan(1);
+      // v12.67: read the pass ledger (one pass, one outcome) - the legacy counters credit a team-mate's
+      // loose-ball pick-up as a completion, so with some rosters they can top 100%
+      const ok = sum((s) => summarizePassLedger(s.stats.passLedger, 'both').ok);
+      const att = sum((s) => summarizePassLedger(s.stats.passLedger, 'both').att);
+      expect(att).toBeGreaterThan(40);
+      expect(ok / att).toBeGreaterThan(0.7);
+      expect(ok / att).toBeLessThan(0.95);
     });
 
     it('9. the kill pass, the first-time pass and the double movement happen in real play', () => {

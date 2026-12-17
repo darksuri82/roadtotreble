@@ -1587,7 +1587,7 @@
         },
         {
           "id": "s2324_sge_2324_larsson",
-          "name": "우고 라르손",
+          "name": "후고 라르손",
           "pos": "MF",
           "main": [
             "CM"
@@ -3674,7 +3674,7 @@
       "roster": [
         {
           "id": "s2324_fcu_2324_ronnow",
-          "name": "프레데리크 뢰노브",
+          "name": "프레데리크 뢰노우",
           "pos": "GK",
           "main": [
             "GK"
@@ -4537,7 +4537,7 @@
         },
         {
           "id": "s2324_d98_2324_skarke",
-          "name": "팀 슈카르케",
+          "name": "팀 스카르케",
           "pos": "MF",
           "main": [
             "CAM",
@@ -8190,7 +8190,7 @@
       "roster": [
         {
           "id": "s2324_bre_2324_bizot",
-          "name": "마르코 비조트",
+          "name": "마르코 비조",
           "pos": "GK",
           "main": [
             "GK"

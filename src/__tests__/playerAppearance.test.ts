@@ -115,7 +115,7 @@ describe('Player Unique Appearance System (v12.25.0)', () => {
     const totalCount = Object.keys(PLAYER_APPEARANCE_MAP).length;
 
     expect(eplCount).toBeGreaterThanOrEqual(350);
-    expect(laCount).toBeGreaterThanOrEqual(260);
+    expect(laCount).toBeGreaterThanOrEqual(250);
     expect(buliCount).toBeGreaterThanOrEqual(220);
     expect(serieACount).toBeGreaterThanOrEqual(260);
     expect(ligue1Count).toBeGreaterThanOrEqual(200);

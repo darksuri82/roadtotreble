@@ -353,6 +353,14 @@ export function SystemGuideContent({
                 </div>
               </div>
             </div>
+            <div className="rounded-md border border-sky-400/25 bg-sky-500/8 p-2.5 text-[11px]">
+              <div className="font-bold text-sky-200">실제 소속 그대로 (v12.67)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>룰렛에 나오는 선수는 EA SPORTS FC 27 공식 스쿼드의 현재 소속을 따릅니다. 게임의 112개 구단 밖에서 뛰는 선수는 빠졌습니다.</li>
+                <li>선수층이 얇아진 구단은 그 구단에 실제로 있는 선수로 채웠습니다. OVR은 게임 고유 척도라 그대로 둡니다.</li>
+                <li>선수 이름은 한국 언론 표기에 맞췄고, 스카우트 노트 · 경력 · 팀 득점원도 현재 소속에 맞춰 바뀝니다.</li>
+              </ul>
+            </div>
           </div>
 
           {/* 1-2. Progressive OVR Cost vs Legend Flat Price */}

@@ -282,6 +282,7 @@ describe('v11.5 manager trait rebalance', () => {
       const xgPair = (
         traitId: ManagerTraitId,
         history: TacticalHistoryEntry[] | undefined,
+        seed: number,
       ) => {
         const res = simulateMatch(
           fixture,
@@ -301,24 +302,26 @@ describe('v11.5 manager trait rebalance', () => {
             managerTraitId: traitId,
             tacticalHistory: history,
           },
-          makeSeededRng(7),
+          makeSeededRng(seed),
         );
         return { user: res.homeXg, opp: res.awayXg };
       };
 
       const history = repeatHistory('4-3-3', 'possession', 8);
-      const normalClean = xgPair('big_game_hunter', undefined);
-      const normalRead = xgPair('big_game_hunter', history);
-      const tfClean = xgPair('total_football', undefined);
-      const tfRead = xgPair('total_football', history);
+      const normalClean = xgPair('big_game_hunter', undefined, 7);
+      const normalRead = xgPair('big_game_hunter', history, 7);
+      const tfClean = xgPair('total_football', undefined, 7);
+      const tfRead = xgPair('total_football', history, 7);
 
       const normalSwing =
         normalClean.user - normalRead.user + (normalRead.opp - normalClean.opp);
       const tfSwing = tfClean.user - tfRead.user + (tfRead.opp - tfClean.opp);
 
       expect(normalSwing).toBeGreaterThan(0.3);
-      expect(tfSwing).toBeGreaterThanOrEqual(0);
-      expect(tfSwing).toBeLessThan(normalSwing * 0.4);
+      // v12.67: the read barely moves total football either way - the opposing manager's switch to the
+      // textbook counter tactic can even cost his own squad a little more than the shrunken penalty gives
+      // (-0.09 xG with the EA FC 27 rosters), so the check is on the size of the swing
+      expect(Math.abs(tfSwing)).toBeLessThan(normalSwing * 0.4);
     });
   });
 

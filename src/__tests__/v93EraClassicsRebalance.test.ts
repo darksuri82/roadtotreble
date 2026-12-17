@@ -196,9 +196,9 @@ describe('v9.3 Era Classics, Active OVR Rebalance & 50-Season Simulation Verific
     const mgw = byName.get('모건 깁스화이트')!;
     const brobbey = byName.get('브라이언 브로베이')!;
     const malen = byName.get('도니얼 말런')!;
-    const tzolakis = byName.get('콘스탄티노스 초라키스')!;
+    const tzolakis = byName.get('콘스탄티노스 촐라키스')!;
     const damsgaard = byName.get('미켈 담스고르')!;
-    const dcl = byName.get('도미니크 칼벨트 레윈')!;
+    const dcl = byName.get('도미닉 칼버트르윈')!;
     const douvikas = byName.get('아나스타시오스 두비카스')!;
     const deroon = byName.get('마르턴 더 론')!;
 

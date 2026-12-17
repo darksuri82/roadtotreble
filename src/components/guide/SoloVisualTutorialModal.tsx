@@ -991,6 +991,44 @@ function Step5Visual() {
           </div>
         </div>
 
+        {/* v12.67.0: 실제 소속 그대로 · 이적 반영 · 표기 교정 미니 도식 */}
+        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">선수 데이터</span>
+            <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+              v12.67
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-1 text-[9px] font-bold sm:grid-cols-2" aria-hidden="true">
+            {[
+              { name: '엔소 페르난데스', from: '맨체스터 시티', to: '첼시' },
+              { name: '브래들리 바르콜라', from: '리버풀', to: '파리 생제르맹' },
+            ].map((row) => (
+              <div key={row.name} className="flex items-center gap-1 rounded bg-canvas px-1.5 py-1.5">
+                <span className="text-slate-200">{row.name}</span>
+                <span className="ml-auto text-slate-500 line-through">{row.from}</span>
+                <span className="text-slate-500">→</span>
+                <span className="text-emerald-300">{row.to}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { before: '펠난데스', after: '페르난데스' },
+              { before: '갈시아', after: '가르시아' },
+              { before: '자메스', after: '제임스' },
+            ].map((row) => (
+              <span key={row.after} className="rounded border border-line bg-raised px-1.5 py-0.5">
+                <span className="text-slate-500 line-through">{row.before}</span>{' '}
+                <span className="text-sky-200">{row.after}</span>
+              </span>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            룰렛 선수는 EA SPORTS FC 27 공식 스쿼드의 현재 소속을 따릅니다. 112개 구단 밖에서 뛰는 선수는 빠지고, 얇아진 구단은 그 구단의 실제 선수로 채웠습니다.
+          </p>
+        </div>
+
         {/* v12.66.0: 읽기 쉬운 기록 · 결과를 따르는 뉴스 · 칼럼 간격 미니 도식 */}
         <div className="rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">

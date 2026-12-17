@@ -114,7 +114,7 @@ describe('v11.1.0 Dynasty Polish — Core Invariants', () => {
       ACTIVE_PLAYERS.find((p) => p.name === ko);
 
     expect(findByName('메이슨 마운트')?.age).toBe(27);
-    expect(findByName('니코라스 카팔도')?.age).toBe(28);
+    expect(findByName('니콜라스 카팔도')?.age).toBe(28);
     expect(findByName('이재성')?.age).toBe(34);
     expect(findByName('이강인')?.age).toBe(25);
     expect(findByName('제레미 도쿠')?.age).toBe(24);

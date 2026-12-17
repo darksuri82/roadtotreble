@@ -27,7 +27,7 @@ function createSeededRng(seed: number): () => number {
 
 describe('v4.0 Sub-Attributes, Staged Attack Chain & Tactical 2D Movement', () => {
   it('verifies all 2,239 players have valid 40-99 sub-attributes within ±2 OVR consistency', () => {
-    expect(ACTIVE_PLAYERS.length).toBeGreaterThanOrEqual(2200);
+    expect(ACTIVE_PLAYERS.length).toBeGreaterThanOrEqual(2100);
     expect(LEGEND_PLAYERS.length).toBe(101);
 
     for (const p of ALL_PLAYERS) {

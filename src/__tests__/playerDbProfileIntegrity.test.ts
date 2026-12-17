@@ -77,7 +77,7 @@ const FORBIDDEN_CB_PRIMARY = new Set<PlaystyleId>([
 
 describe('v12.23.0 Full Player DB Profile Integrity (2026-12 Audit)', () => {
   it('1) every active and UCL player has explicit verified age (16..43, zero fallback) and coherent potentialCap', () => {
-    expect(ACTIVE_LIST.length).toBeGreaterThanOrEqual(2200);
+    expect(ACTIVE_LIST.length).toBeGreaterThanOrEqual(2100);
     expect(UCL_LIST.length).toBe(176);
 
     for (const p of ALL_PLAYERS) {

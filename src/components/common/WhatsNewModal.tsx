@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.62.0 ~ v12.66.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.63.0 ~ v12.67.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12660' | 'v12650' | 'v12640' | 'v12630' | 'v12620';
+type WhatsNewTabId = 'v12670' | 'v12660' | 'v12650' | 'v12640' | 'v12630';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12670', label: '실제 소속 그대로·공식 스쿼드로 채운 선수층·바로잡은 선수 이름', badge: '12.67.0' },
   { id: 'v12660', label: '이름에 맞는 조사·결과를 따르는 기사·쉬어 가는 전술 칼럼·게임 값 그대로의 도움말·읽기 쉬운 패치노트', badge: '12.66.0' },
   { id: 'v12650', label: '멈추지 않는 방·다시 굴릴 수 없는 방장 진행·중립 1대1·실제 전력의 맞대결·같은 포지션 트레이드', badge: '12.65.0' },
   { id: 'v12640', label: '한 시즌에 몰리지 않는 각성·이어지는 육성 게이지·계단 없는 재계약비', badge: '12.64.0' },
   { id: 'v12630', label: '계단 없는 파훼 곡선·모든 감독의 카운터 확률·빠른 진행 코치 변주·이벤트 성공 확률', badge: '12.63.0' },
-  { id: 'v12620', label: '끊기지 않는 라이브 공격·결과를 따라가는 찬스 흐름·다시 굴릴 수 없는 생방송 결과·선방 기록 배지', badge: '12.62.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12660');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12670');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12670' && (
+            <UpdateSheet
+              version="v12.67.0"
+              isLatest
+              headline="룰렛에 나오는 선수가 실제 소속 · 실제 이름 그대로입니다"
+              sections={[
+                {
+                  title: '소속 · 선수층',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">실제 소속</strong>: EA SPORTS FC 27 공식 스쿼드 기준으로 151명을 옮기고, 112개 구단 밖 선수 53명을 정리했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">실제 선수로 보강</strong>: 얇아진 24개 구단에 그 구단의 실제 선수 37명을 더했습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '이름 · 설명',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">한국 언론 표기</strong>: '펠난데스'는 '페르난데스', '자메스'는 '제임스'로 870명을 고쳤습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">현재 소속 설명</strong>: 스카우트 노트 · 경력 · 팀 득점원이 지금 구단을 말합니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12660' && (
             <UpdateSheet
               version="v12.66.0"
-              isLatest
               headline="기사와 도움말이 실제 경기 · 실제 숫자를 그대로 말합니다"
               sections={[
                 {
@@ -359,44 +394,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-amber-300">이벤트 성공 확률</strong>이 승부수 · 고위험 답변 옆에 붙습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12620' && (
-            <UpdateSheet
-              version="v12.62.0"
-              headline="직접 보는 경기가 결과와 정직하게"
-              sections={[
-                {
-                  title: '라이브 공격',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">공격 장면이 끊기지 않음</strong>: 경기 중 전술 · 교체 · 지시를 바꿔도 진행 중인 공격이 사라지지 않습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">찬스 흐름</strong>이 지금까지의 기대 득점을 보고 남은 찬스 수를 정합니다. 지시를 바꾸면 남은 찬스 양도 바뀝니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">끝까지 밀어붙이기</strong>: 라이브 공격이 시작되면 템포와 침투를 마무리까지 유지합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '결과 고정 · 기록',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">생방송 결과 고정</strong>: 경기 시드를 저장해, 다시 불러와도 같은 결과가 나옵니다. 결과를 바꾸는 건 하프타임 결정입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">선방 줄 배지</strong>는 슈팅한 팀으로 붙습니다.
                       </p>
                     </>
                   ),

@@ -9,8 +9,8 @@ import {
 import { getCardTier } from '../types/player';
 
 describe('V4 2026-27 Data Integrity & Multi MainPositions', () => {
-  it('has 2200+ active players, compressed Superstars (90..92), 2026-27 clubs/transfers, and non-empty mainPositions[]', () => {
-    expect(ACTIVE_PLAYERS.length).toBeGreaterThanOrEqual(2200);
+  it('has 2100+ active players, compressed Superstars (90..92), 2026-27 clubs/transfers, and non-empty mainPositions[]', () => {
+    expect(ACTIVE_PLAYERS.length).toBeGreaterThanOrEqual(2100);
 
     const validClubNames = new Set(
       LEAGUES.flatMap((l) => l.clubs.map((c) => c.name)),
