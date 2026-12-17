@@ -222,6 +222,7 @@ function GameRouter() {
           key={`awakening-${pendingAwakeningAlert.playerId}-${pendingAwakeningAlert.round}`}
           alert={pendingAwakeningAlert}
           onDismiss={dismissAwakeningAlert}
+          club={state.userClub}
         />
       )}
       {pendingPremonitionAlert && (

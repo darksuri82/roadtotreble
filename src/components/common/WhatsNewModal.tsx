@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.65.0 ~ v12.69.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.66.0 ~ v12.70.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12690' | 'v12680' | 'v12670' | 'v12660' | 'v12650';
+type WhatsNewTabId = 'v12700' | 'v12690' | 'v12680' | 'v12670' | 'v12660';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12700', label: '잘리지 않는 머리카락·구단마다 다른 골키퍼·각성 순간의 주인공', badge: '12.70.0' },
   { id: 'v12690', label: '개인기 뒤 질주·능력만큼 붙는 볼 터치·빠른 선수의 치달', badge: '12.69.0' },
   { id: 'v12680', label: '역제안까지 계산한 예산·기다리지 않는 버튼·Esc로 닫히는 창', badge: '12.68.0' },
   { id: 'v12670', label: '실제 소속 그대로·공식 스쿼드로 채운 선수층·바로잡은 선수 이름', badge: '12.67.0' },
   { id: 'v12660', label: '이름에 맞는 조사·결과를 따르는 기사·쉬어 가는 전술 칼럼·게임 값 그대로의 도움말·읽기 쉬운 패치노트', badge: '12.66.0' },
-  { id: 'v12650', label: '멈추지 않는 방·다시 굴릴 수 없는 방장 진행·중립 1대1·실제 전력의 맞대결·같은 포지션 트레이드', badge: '12.65.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12690');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12700');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12700' && (
+            <UpdateSheet
+              version="v12.70.0"
+              isLatest
+              headline="땋은 머리도, 묶은 머리도 달리는 동안 잘리지 않습니다"
+              sections={[
+                {
+                  title: '선수 도트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">머리카락 보존</strong>: 몸에서 살짝 떨어진 머리끝을 지우지 않고 그 색으로 이어 붙입니다(잘림 0px).
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">골키퍼 · 축구화</strong>: 골키퍼는 구단 색에 따라 6가지, 축구화는 양말과 다른 색으로 선수마다 다릅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '각성 · 경기',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">각성의 주인공</strong>: 각성 팝업에 그 선수 본인이 조명 아래 역광 실루엣으로 등장합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">걸음 속도</strong>: 휘슬 뒤 화면 위아래로 걷는 걸음이 실제 속도에 맞춰졌습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12690' && (
             <UpdateSheet
               version="v12.69.0"
-              isLatest
               headline="수비를 제친 선수는 멈칫하지 않고 그대로 달려 나갑니다"
               sections={[
                 {
@@ -350,44 +385,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-emerald-300">자동 드래프트</strong> 예산 초과를 막았습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12650' && (
-            <UpdateSheet
-              version="v12.65.0"
-              headline="여럿이 해도 막히지 않게, 누구에게도 유리하지 않게"
-              sections={[
-                {
-                  title: '멈추지 않는 방',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">잠금 시간 제한</strong>: 전술 2분 · 인터뷰 1분 30초 · 부상 1분이 지나면 이어서 진행되고, 남은 시간이 보입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">방장 연결 대기</strong> 줄과 내 차례 탭 표시(●)가 생겼습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '공정한 맞대결',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">결과 고정</strong>: 방장이 새로고침해도 같은 결과가 나옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">중립 1대1</strong>: 1대1은 홈 이점 없이 치릅니다. 맞대결 전술실은 친구 팀의 실제 전력을 보여 줍니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">맞대결 점수 보정</strong>: 경기 수가 적으면 50%로 당겨 두 경기로 순위가 뒤집히지 않습니다.
                       </p>
                     </>
                   ),

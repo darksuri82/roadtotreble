@@ -5,6 +5,28 @@
 
 ---
 
+## [v12.70.0] - 2026-12-17 — 잘리지 않는 머리카락 · 구단마다 다른 골키퍼 · 각성 순간의 주인공
+
+### 머리카락 연결 (PHASE 3 스프라이트)
+- 원인: `renderSdCharacterFrame`의 `keepLargestComponent`가 4-연결 최대 덩어리만 남기고 나머지를 지움 → `hairLag`로 머리끝이 1~3px 떨어지는 프레임에서 땋은 머리 · 레게 · 긴 머리 · 묶은 머리 · 삐죽 머리 조각이 통째로 사라짐(M 체형 4920프레임 기준 braids ~20k · dreads ~25k · long_flow ~21k · ponytail ~10.8k · spiky ~5k px).
+- `pitchSdSpriteRig.ts`: `labelComponents` + `bridgeHairComponent`(1px 이음새 줄째 채움 → 없으면 빈칸 최대 `SD_HAIR_BRIDGE_MAX_PX 3`의 다중 출발 BFS 최단 경로를 그 머리카락 색으로 칠함, 바깥 테두리 제외) + `keepLargestComponent(cells, hair, joinHair)` 4패스. `SdFrameRenderInfo.cleanup {dropped, droppedHair, bridged}` 추가. 결과 droppedHair 0, bridged braids ~6.2k · dreads ~4.4k · long_flow ~3.7k · ponytail ~2.8k · spiky ~4.9k px, 프레임당 최대 28px(정수리 이음새).
+- `setSdKeepHairStrands(on)`: 이전 정리와 비교하는 테스트용 스위치(게임에서는 항상 켜짐).
+
+### 키트 정체성
+- `pitchPixelSprites.ts`: `GK_SHIRT_CANDIDATES` 6색 + `hashString32('gk:' + shirt) % 6` 시작 → 필드 유니폼과 85 이상 떨어진 첫 색(이전: `['#eab308','#22c55e','#38bdf8','#f97316']` 첫 통과 → 거의 전부 노랑, 노란 구단은 잔디색 초록). 장갑 손목 `gloveTrim`은 GK면 유니폼 색.
+- `resolveBootColor(sockMain, hash)`: `BOOT_CANDIDATES` 5색 중 양말과 ≥ 90 · `USER_MARK_SKY #38bdf8`와 ≥ 60인 색만(이전 팔레트에 하늘색 포함). 없으면 밝기로 흑/백.
+- 등번호: `SdNumberGlyph = 'name'` 이름 줄 하나(선수 DB에 등번호 없음, 이전 해시 8 · 11 · 0). `resolveSdCrestColor`: 노랑(`#facc15`와 < 110) · 밝은(휘도 > 0.72) 유니폼이면 남색 엠블럼.
+
+### 각성 팝업 · 걸음
+- `PixelPlayerSpriteSvg.tsx` 신규: `renderSdCharacterFrame(spec, poseForFrameView(f, view))` 프레임을 가로 색 구간 rect로, 전체 프레임 경계로 잘라 `crispEdges` SVG. `look="backlit"`: 바깥 공기에서 닿지 않는 칸은 모두 몸(땋은 머리 사이 · 팔 밑 구멍 채움) → 위가 비면 `#fecdd3` 윗테, 옆이 비면 `#e11d48` 옆테, 나머지 `#050208`. `revealDelayMs` 뒤 0.7초 페이드, `prefers-reduced-motion`이면 정지 한 장면. `appearance` 덮어쓰기(가이드 예시).
+- 각성 팝업: 처음 안(컬러 정면 `celebrate` 점프, 2배)이 유치해 보인다는 피드백으로 `idle` 뒷모습(view 4) 역광 실루엣 1배를 헤더 오른쪽 무대 위(지평선 위 38px)에 세우고, 그 자리에만 좁은 빛기둥(clip-path 사다리꼴 그라데이션)과 발밑 빛 웅덩이. 왼쪽 글 영역 `pr-16`으로 칩과 겹침 방지(360px · 초대박 칩 확인).
+- `AwakeningCelebrationModal` `club?` prop: `App.tsx` `club={state.userClub}`, `MpLeagueDashboard` `club={myHuman?.profile}`.
+- `pitchSimEngine.ts` `stepWhistleBeat`: 걸음 위상을 `hypot(vx, vy × LOCO_SCREEN_DEPTH_RATIO)`로(세로 걸음 약 2.14배 빠르던 것).
+
+### 테스트
+- `v1270SpriteIdentityAndHair.test.ts` 신규(10): 5개 머리 × M · L × 전 동작 × 2방향 droppedHair 0 · 한 덩어리 · 프레임당 연결 ≤ 32, 이전 정리 비교(> 200px → 0), 짧은 머리 연결 0, GK 색 안정 · 다양 · 잔디/하늘 회피, 축구화 ≥ 90, 이름 줄, 엠블럼 대비, 휘슬 걸음, 각성 팝업 연결, 릴리스.
+- `releaseWindow.ts` 이동(v12.70 ~ v12.66). 스킬 문서(`pixel-2d-football-sim/SKILL.md`)의 `footY = 47` 표기를 58로, `pitchPixelSprites.ts` 머리 주석 수치를 64 셀 기준으로.
+
 ## [v12.69.0] - 2026-12-17 — 개인기 뒤에도 이어지는 질주 · 능력만큼 붙는 볼 터치 · 빠른 선수의 치달
 
 ### 개인기 이탈 버스트 (PHASE 1 P0-1)

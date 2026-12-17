@@ -1,10 +1,13 @@
 import { ArrowRight, Check, Flame, X, Zap } from 'lucide-react';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
-import type { AwakeningAlertItem } from '../../types/game';
+import type { AwakeningAlertItem, UserClubProfile } from '../../types/game';
+import { PixelPlayerSpriteSvg } from './PixelPlayerSpriteSvg';
 
 interface AwakeningCelebrationModalProps {
   alert: AwakeningAlertItem;
   onDismiss: () => void;
+  /** v12.70 his club's kit (only its shape shows in the backlit figure; falls back to a neutral kit) */
+  club?: Pick<UserClubProfile, 'primaryColor' | 'secondaryColor'> | null;
 }
 
 const COMP_LABELS = {
@@ -31,6 +34,7 @@ const RISING_EMBERS: ReadonlyArray<{
 export function AwakeningCelebrationModal({
   alert,
   onDismiss,
+  club = null,
 }: AwakeningCelebrationModalProps) {
   useBodyScrollLock(true);
   const isJackpot = alert.ovrGain >= 9;
@@ -107,8 +111,38 @@ export function AwakeningCelebrationModal({
             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#120911] via-[#120911]/30 to-transparent"
           />
 
+          {/* v12.70 the awakened player himself, his back to us under the stage light: lit from above, no colour */}
+          <div aria-hidden="true" className="pointer-events-none absolute bottom-[38px] right-11 flex w-16 flex-col items-center">
+            {/* his own spotlight: a narrow beam from the roof and the pool it makes at his feet */}
+            <span
+              className="absolute bottom-0.5 left-1/2 h-[96px] w-16 -translate-x-1/2"
+              style={{
+                clipPath: 'polygon(40% 0, 60% 0, 100% 100%, 0 100%)',
+                background: 'linear-gradient(to bottom, rgba(253, 164, 175, 0), rgba(253, 164, 175, 0.2))',
+              }}
+            />
+            <span
+              className="absolute -bottom-0.5 left-1/2 h-1.5 w-14 -translate-x-1/2 rounded-[50%]"
+              style={{ background: 'radial-gradient(closest-side, rgba(253, 164, 175, 0.42), rgba(253, 164, 175, 0))' }}
+            />
+            <PixelPlayerSpriteSvg
+              playerId={alert.playerId}
+              nationalityCode={alert.nationalityCode}
+              position={alert.position}
+              kitPrimary={club?.primaryColor ?? '#9f1239'}
+              kitSecondary={club?.secondaryColor ?? '#f8fafc'}
+              action="idle"
+              view={4}
+              look="backlit"
+              scale={1}
+              frameMs={240}
+              revealDelayMs={260}
+              className="pixel-crisp relative block"
+            />
+          </div>
+
           <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-4 pb-3">
-            <div className="min-w-0">
+            <div className="min-w-0 pr-16">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="inline-flex items-center gap-1 rounded border border-rose-400/55 bg-[#2a0a14]/90 px-1.5 py-0.5 text-[10px] font-black text-rose-100 whitespace-nowrap">
                   <Flame className="h-3 w-3 text-rose-400 shrink-0" />

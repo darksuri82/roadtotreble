@@ -2568,6 +2568,7 @@ export function MpLeagueDashboard({
           key={visibleAwakeningEntry.seenKey}
           alert={visibleAwakeningEntry.alert}
           onDismiss={handleDismissAwakening}
+          club={myHuman?.profile}
         />
       )}
 

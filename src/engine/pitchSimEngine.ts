@@ -77,6 +77,7 @@ import {
   resolveSlideGlideM,
   applyFoulContactMotions,
   LOCO_ABS_MAX_SPEED_MS,
+  LOCO_SCREEN_DEPTH_RATIO,
   resolveLateralReachBonusM,
   stepLateralBallReactions,
   stepFoulDownBody,
@@ -4495,7 +4496,14 @@ function stepWhistleBeat(state: PitchSimState, dt: number): void {
       }
       // v12.38: soft bounds - a taker still on the apron is never snapped back onto the pitch
       commitAgentPosition(a, a.x + a.vx * dt, a.y + a.vy * dt, false);
-      a.animPhase = advanceLocomotionAnimPhase(a.animPhase, a.spriteAction, step, dt);
+      // v12.70 the gait follows the stride the screen shows (depth foreshortened like open play and the
+      // referee), so a walk-off toward / away from the camera no longer steps about twice as fast
+      a.animPhase = advanceLocomotionAnimPhase(
+        a.animPhase,
+        a.spriteAction,
+        Math.hypot(a.vx, a.vy * LOCO_SCREEN_DEPTH_RATIO) * dt,
+        dt,
+      );
     }
   }
   const b = state.ball;

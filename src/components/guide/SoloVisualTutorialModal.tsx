@@ -33,10 +33,19 @@ import {
   EXPOSURE_DANGER_THRESHOLD,
 } from '../../engine/tacticalAdaptationEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { resolveGkPrimaryColor } from '../../engine/pitchPixelSprites';
+import { makePlayerAppearance } from '../../types/appearance';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
+import { PixelPlayerSpriteSvg } from '../common/PixelPlayerSpriteSvg';
 import { openSystemGuide } from './guideNavigation';
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
+
+/** v12.70 card: two looks whose strands used to be cut off (module constants, so the sprites bake once). */
+const V1270_HAIR_LOOKS = [
+  { hair: 'braids', label: '땋은 머리', look: makePlayerAppearance('M', 5, 'braids', 'black', 'sharp') },
+  { hair: 'ponytail', label: '묶은 머리', look: makePlayerAppearance('M', 2, 'ponytail', 'dark_brown', 'sharp') },
+] as const;
 
 export function isSoloTutorialDismissed(): boolean {
   if (typeof window === 'undefined') return false;
@@ -989,6 +998,64 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.70.0: 잘리지 않는 머리카락 · 구단마다 다른 골키퍼 · 각성 순간의 주인공 미니 도식 */}
+        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">2D 경기 · 선수 도트</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.70
+            </span>
+          </div>
+          <div className="flex items-end gap-2" aria-hidden="true">
+            {V1270_HAIR_LOOKS.map(({ hair, label, look }) => (
+              <div key={hair} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1.5 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-${hair}`}
+                  nationalityCode="FR"
+                  position="FW"
+                  kitPrimary="#9f1239"
+                  kitSecondary="#f8fafc"
+                  action="jog"
+                  scale={1}
+                  frameMs={110}
+                  appearance={look}
+                  className="pixel-crisp h-auto max-h-[44px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400">{label}</span>
+              </div>
+            ))}
+            <div className="min-w-0 flex-1 space-y-1 text-[9px] font-bold">
+              {[
+                { club: '빨강 홈', shirt: '#c8102e' },
+                { club: '하늘 홈', shirt: '#6cabdd' },
+                { club: '하양 홈', shirt: '#ffffff' },
+                { club: '노랑 홈', shirt: '#fde100' },
+              ].map((row) => (
+                <div key={row.club} className="flex items-center gap-1 rounded bg-canvas px-1.5 py-0.5">
+                  <span className="h-2 w-2 shrink-0 rounded-sm border border-line" style={{ background: row.shirt }} />
+                  <span className="text-slate-300">{row.club}</span>
+                  <span className="ml-auto text-slate-500">골키퍼</span>
+                  <span className="h-2 w-2 shrink-0 rounded-sm border border-line" style={{ background: resolveGkPrimaryColor(row.shirt) }} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              머리끝 잘림 <span className="text-emerald-300">0px</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              축구화 · 양말과 <span className="text-amber-300">다른 색</span>
+            </span>
+            <span className="rounded border border-sky-500/35 bg-sky-500/[0.08] px-1.5 py-0.5 text-sky-200">
+              각성 팝업 · 조명 아래 실루엣
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            땋은 머리 · 묶은 머리 · 레게 머리가 달리거나 몸을 돌려도 더 이상 잘리지 않습니다. 골키퍼 유니폼은 구단 색에 따라 달라지고, 각성 팝업에는 각성한 선수 본인이 조명 아래 역광 실루엣으로 나타납니다.
+          </p>
         </div>
 
         {/* v12.69.0: 개인기 뒤에도 이어지는 질주 · 능력만큼 붙는 볼 터치 · 빠른 선수의 치달 미니 도식 */}
