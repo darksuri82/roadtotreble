@@ -22,10 +22,10 @@ import type { PitchSpriteAction } from './pitchSimTypes';
 
 export const SD_SPRITE_CELL = 64;
 export const SD_SPRITE_CENTER_X = 32;
-export const SD_SPRITE_FOOT_Y = 58;
+export const SD_SPRITE_FOOT_Y = 62;
 export const SD_SPRITE_OUTLINE = SD_ART_OUTLINE;
 export const SD_HEAD_W = 20;
-export const SD_HEAD_H = 19;
+export const SD_HEAD_H = 20;
 
 const DEG = Math.PI / 180;
 const BUF_BASE_Y = 72; // pelvis row inside the working buffer before grounding
@@ -295,6 +295,12 @@ export interface SdPose {
    * trails the body's rise and fall by a frame (set by `applySdOverlappingAction`, not authored).
    */
   readonly headBob?: number;
+  /**
+   * v12.73 thigh swing multiplier the rig applies to both legs' hip angles (gaits only): the longer
+   * v12.73 legs sweep further per degree, so the authored gait angles are drawn this much narrower
+   * and the planted foot still travels what the ground covers in one sim stride.
+   */
+  readonly hipSwing?: number;
   /** v12.57 spine stretch in px (+ = longer on a fast rise / take-off; the landing squash stays on `bob`). */
   readonly stretch?: number;
 }
@@ -331,14 +337,14 @@ export interface SdTierMetrics {
 export const SD_TIER_METRICS: Readonly<Record<PlayerHeightTier, SdTierMetrics>> = {
   S: {
     tier: 'S',
-    thigh: 7.2,
-    shin: 6.8,
+    thigh: 7.8,
+    shin: 7.3,
     spine: 12.0,
-    headOffset: 7.6,
-    shoulderHalf: 8.0,
+    headOffset: 8.1,
+    shoulderHalf: 8.4,
     hipHalf: 4.3,
-    upperArm: 4.8,
-    foreArm: 4.5,
+    upperArm: 5.6,
+    foreArm: 5.1,
     waistW: 11,
     hipW: 12,
     chestA: 7.8,
@@ -353,14 +359,14 @@ export const SD_TIER_METRICS: Readonly<Record<PlayerHeightTier, SdTierMetrics>> 
   },
   M: {
     tier: 'M',
-    thigh: 8.0,
-    shin: 7.5,
-    spine: 13.6,
-    headOffset: 7.6,
-    shoulderHalf: 8.4,
-    hipHalf: 4.4,
-    upperArm: 5.1,
-    foreArm: 4.8,
+    thigh: 8.7,
+    shin: 8.1,
+    spine: 13.5,
+    headOffset: 8.1,
+    shoulderHalf: 8.9,
+    hipHalf: 4.6,
+    upperArm: 6.0,
+    foreArm: 5.5,
     waistW: 11.8,
     hipW: 12.8,
     chestA: 8.1,
@@ -375,14 +381,14 @@ export const SD_TIER_METRICS: Readonly<Record<PlayerHeightTier, SdTierMetrics>> 
   },
   L: {
     tier: 'L',
-    thigh: 8.9,
-    shin: 8.4,
-    spine: 14.8,
-    headOffset: 7.6,
-    shoulderHalf: 8.8,
-    hipHalf: 4.6,
-    upperArm: 5.5,
-    foreArm: 5.1,
+    thigh: 9.4,
+    shin: 8.8,
+    spine: 14.9,
+    headOffset: 8.3,
+    shoulderHalf: 9.4,
+    hipHalf: 4.8,
+    upperArm: 6.4,
+    foreArm: 5.8,
     waistW: 12.6,
     hipW: 13.6,
     chestA: 8.5,
@@ -613,10 +619,12 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
 
   const hipR = add3(pelvis, v3(0, 0, 1), m.hipHalf);
   const hipL = add3(pelvis, v3(0, 0, -1), m.hipHalf);
+  const hipSwing = pose.hipSwing ?? 1;
   const leg = (h: V3, l: SdLegPose, side: 1 | -1) => {
     const ab = l.ab ?? 3;
-    const knee = add3(h, limbDir(l.hip, ab, side), m.thigh);
-    const shinAngle = l.hip - l.knee;
+    const hip = l.hip * hipSwing;
+    const knee = add3(h, limbDir(hip, ab, side), m.thigh);
+    const shinAngle = hip - l.knee;
     const ankle = add3(knee, limbDir(shinAngle, ab, side), m.shin);
     const footAngle = l.toe ?? clamp(shinAngle + 90, 35, 150);
     const footVec = limbDir(footAngle, ab * 0.4, side);
@@ -916,35 +924,47 @@ const K_BEARD = 4;
 
 type RowSpan = readonly [number, number];
 
-/** Shared cranium rows 0..10 (round top, full cheeks); the jaw below is chosen per face shape. */
+/**
+ * v12.73 shared cranium rows 0..12: a round crown, then straight 18px temples / cheekbones (the old
+ * 20px cheeks made the face a wide bun). The jaw below is chosen per face shape.
+ */
 const CRANIUM_ROWS: Readonly<Record<'wide' | 'side', readonly RowSpan[]>> = {
-  wide: [[6, 13], [4, 15], [2, 17], [1, 18], [1, 18], [0, 19], [0, 19], [0, 19], [0, 19], [0, 19], [0, 19]],
-  side: [[5, 12], [3, 14], [1, 16], [0, 17], [0, 17], [0, 18], [0, 18], [0, 18], [0, 18], [0, 18], [0, 18]],
+  wide: [[6, 13], [4, 15], [2, 17], [1, 18], [1, 18], [1, 18], [1, 18], [1, 18], [1, 18], [1, 18], [1, 18], [1, 18], [1, 18]],
+  side: [[5, 12], [3, 14], [1, 16], [0, 17], [0, 17], [0, 18], [0, 18], [0, 18], [0, 18], [0, 18], [0, 18], [0, 18], [0, 18]],
 };
 
-type JawView = 'front' | 'q' | 'side';
+type JawView = 'front' | 'q' | 'side' | 'back';
 
 /**
- * v12.38 three distinct jaw lines (skull rows 11..18) so a squad never shares one face:
- * `athletic` = slim chiselled V-line (6px chin), `oval_soft` = soft egg (tapers 1px a row to an
- * 8px chin), `strong_jaw` = broad rounded jaw that holds its width and closes on a soft 8px chin.
- * q / bq / side face right; side keeps its 1px nose tip on row 13.
+ * v12.73 three jaw lines on skull rows 13..19 (one row longer than v12.38, so the lower face reads
+ * grown-up): `athletic` = a clean V with a defined jaw corner on row 15 and a 6px chin, `oval_soft` =
+ * a softer taper to a 4px chin, `strong_jaw` = straight jaw sides that turn late into a square 8px chin.
+ * q / side face right; side keeps the nose and chin profile.
  */
+/**
+ * v12.73 seen from behind there is no chin: the back of the head runs into the nape and the neck
+ * (the v12.38 back view reused the front V-jaw, a bare skin "mask" under the hair).
+ */
+const BACK_NAPE_ROWS: readonly RowSpan[] = [[2, 17], [3, 16], [4, 15], [5, 14], [5, 14], [6, 13], [6, 13]];
+
 const JAW_ROWS: Readonly<Record<SdFaceShape, Readonly<Record<JawView, readonly RowSpan[]>>>> = {
   athletic: {
-    front: [[1, 18], [1, 18], [2, 17], [3, 16], [4, 15], [5, 14], [6, 13], [7, 12]],
-    q: [[0, 19], [1, 19], [2, 19], [3, 18], [4, 18], [6, 17], [8, 16], [10, 15]],
-    side: [[0, 18], [0, 19], [0, 20], [1, 19], [2, 18], [3, 18], [5, 17], [8, 15]],
+    front: [[2, 17], [2, 17], [3, 16], [3, 16], [4, 15], [5, 14], [7, 12]],
+    q: [[1, 18], [2, 18], [3, 17], [4, 17], [5, 16], [7, 16], [9, 14]],
+    side: [[0, 19], [1, 19], [1, 18], [2, 18], [3, 18], [5, 17], [8, 16]],
+    back: BACK_NAPE_ROWS,
   },
   oval_soft: {
-    front: [[0, 19], [1, 18], [1, 18], [2, 17], [3, 16], [4, 15], [5, 14], [6, 13]],
-    q: [[0, 19], [0, 19], [1, 19], [2, 19], [3, 18], [4, 18], [6, 17], [9, 15]],
-    side: [[0, 18], [0, 19], [0, 20], [0, 19], [1, 18], [2, 18], [3, 17], [6, 15]],
+    front: [[2, 17], [2, 17], [3, 16], [4, 15], [5, 14], [6, 13], [8, 11]],
+    q: [[1, 18], [2, 18], [3, 17], [4, 16], [6, 16], [8, 15], [10, 14]],
+    side: [[0, 19], [1, 19], [1, 18], [2, 18], [3, 17], [5, 17], [9, 15]],
+    back: BACK_NAPE_ROWS,
   },
   strong_jaw: {
-    front: [[0, 19], [1, 18], [1, 18], [2, 17], [2, 17], [3, 16], [4, 15], [6, 13]],
-    q: [[0, 19], [0, 19], [1, 19], [1, 19], [2, 18], [3, 18], [5, 17], [8, 15]],
-    side: [[0, 18], [0, 19], [0, 20], [0, 19], [1, 18], [1, 18], [2, 17], [5, 15]],
+    front: [[2, 17], [2, 17], [2, 17], [2, 17], [3, 16], [4, 15], [6, 13]],
+    q: [[1, 18], [1, 18], [2, 18], [3, 18], [4, 17], [6, 16], [8, 15]],
+    side: [[0, 19], [0, 19], [1, 18], [1, 18], [2, 18], [4, 17], [7, 16]],
+    back: BACK_NAPE_ROWS,
   },
 };
 
@@ -955,7 +975,10 @@ export interface EyeBitmap {
   readonly rows: readonly string[];
   /** Front-view right eye when its lid shape is not symmetric (the catchlight stays top-left on both eyes). */
   readonly rowsRight?: readonly string[];
-  /** Brow rows (row offsets relative to `top`), B = brow pixel, outer side first. Drawn on every mood. */
+  /**
+   * Brow rows (row offsets relative to `top`), B = brow pixel, outer side first. Drawn on every mood.
+   * v12.73: a row one pixel longer than the eye reaches past its outer corner (a longer, heavier brow).
+   */
   readonly brow: readonly (readonly [number, string])[];
   /** `sharp` keeps its angled brow even when the fringe would frame the eye. */
   readonly browAlways?: boolean;
@@ -974,28 +997,28 @@ export const SD_EYE_BITMAPS: Readonly<Record<PlayerEyeStyleId, EyeBitmap>> = {
     top: 11,
     rows: ['LLL', 'wPI'],
     rowsRight: ['LLL', 'IPw'],
-    brow: [[-2, 'BBB']],
+    brow: [[-2, 'BBBB']],
     joy: ['.L.', 'L.L'],
   },
   wide: {
     top: 10,
     rows: ['LLL', 'wPI', '.II'],
     rowsRight: ['LLL', 'IPw', 'II.'],
-    brow: [[-2, 'BBB']],
+    brow: [[-2, 'BBBB']],
     joy: ['LLL', 'L.L'],
   },
   gentle: {
     top: 11,
     rows: ['.LL', 'wPI'],
     rowsRight: ['LL.', 'IPw'],
-    brow: [[-2, '.BB'], [-1, 'B..']],
+    brow: [[-2, '.BBB'], [-1, 'B...']],
     joy: ['L.L', '.L.'],
   },
   sharp: {
     top: 11,
     rows: ['LLL', '.PI'],
     rowsRight: ['LLL', 'IP.'],
-    brow: [[-2, 'BB.'], [-1, '..B']],
+    brow: [[-2, 'BBB.'], [-1, '...B']],
     browAlways: true,
     joy: ['LLL', '...'],
   },
@@ -1003,7 +1026,7 @@ export const SD_EYE_BITMAPS: Readonly<Record<PlayerEyeStyleId, EyeBitmap>> = {
     top: 11,
     rows: ['LLL', '.PP'],
     rowsRight: ['LLL', 'PP.'],
-    brow: [[-2, 'BBB']],
+    brow: [[-2, 'BBBB']],
     joy: ['...', 'LLL'],
   },
 };
@@ -1234,6 +1257,54 @@ const HAIR_ART: Readonly<Record<PlayerHairStyleId, HairArtDef | null>> = {
       [8, 0, 'uuuu..u'], [9, 0, 'kkk'], [10, 0, 'kk'], [11, 0, 'k'],
     ],
   },
+  // v12.73 curly high-top on a skin fade: a flat-topped box of coils over sides cropped from the temple
+  curly_top: {
+    nape: 12, sb: 7, fadeRow: 1,
+    front: [
+      [-5, 4, 'cc.cccccc.cc'], [-4, 3, 'cccccccccccccc'], [-3, 3, 'cccccccccccccc'], [-2, 3, 'cccccccccccccc'],
+      [-1, 3, 'cccccccccccccc'], [0, 3, 'cccccccccccccc'], [1, 3, 'cccccccccccccc'], [2, 2, 'kccccccccccccccv'],
+      [3, 1, 'kuccccccccccccccuv'], [4, 1, 'ku'], [4, 17, 'uv'], [5, 0, 'ku'], [5, 18, 'uv'], [6, 0, 'k'],
+      [6, 19, 'v'], [7, 0, 'u'], [7, 19, 'v'],
+    ],
+    q: [
+      [-5, 5, 'cc.cccccc.cc'], [-4, 4, 'cccccccccccccc'], [-3, 4, 'cccccccccccccc'], [-2, 4, 'cccccccccccccc'],
+      [-1, 4, 'cccccccccccccc'], [0, 4, 'cccccccccccccc'], [1, 3, 'ucccccccccccccc'], [2, 2, 'uuccccccccccccccc'],
+      [3, 1, 'uuuccccccccccccs'], [4, 0, 'vuuuuuk'], [5, 0, 'vuuuuk'], [6, 0, 'vuuuk'], [7, 0, 'vvuuk'],
+      [8, 0, 'vvuk'], [9, 0, 'vuk'], [10, 1, 'vk'],
+    ],
+  },
+  // v12.73 man bun: the top slicked back into a knot on the crown (painted as a drape) over an undercut
+  man_bun: {
+    nape: 12, sb: 7, fadeRow: 3,
+    front: [
+      [-2, 5, 'bbhbbbbhbb'], [-1, 3, 'bbbhbbbbbhbbbs'], [0, 2, 'bbbbhbbbbbhbbbbs'], [1, 1, 'bbbbbhbbbbbbhbbbbs'],
+      [2, 0, 'kbbbbbhbbbbbbhbbbbsv'], [3, 0, 'kubbbbbbbbbbbbbbbbuv'], [4, 0, 'ku'], [4, 18, 'uv'], [5, 0, 'ku'],
+      [5, 18, 'uv'], [6, 0, 'k'], [6, 19, 'v'], [7, 0, 'u'], [7, 19, 'v'],
+    ],
+    q: [
+      [-2, 4, 'bbbhbbbbhbb'], [-1, 2, 'bbbbbhbbbbbhbbs'], [0, 1, 'bbbbbbhbbbbbbhbbbs'], [1, 0, 'bbbbbbbhbbbbbbhbbbbs'],
+      [2, 0, 'vbbbbbbbhbbbbbbbbbs'], [3, 0, 'vuuuubbbbbbbbbbbs'], [4, 0, 'vuuuuuk'], [5, 0, 'vuuuuk'], [6, 0, 'vuuuk'],
+      [7, 0, 'vvuuk'], [8, 0, 'vvuk'], [9, 0, 'vuk'], [10, 1, 'vk'],
+    ],
+  },
+  // v12.73 mid-length hair held back by a sports headband (rows 4-5), side locks over the ears
+  headband: {
+    nape: 13, sb: 11, coverEar: true,
+    front: [
+      [-3, 5, 'bbhhbbbbbb'], [-2, 3, 'bbhhhbbdbbbbbs'], [-1, 1, 'bbbhhbbbdbbbbbbbbs'], [0, 0, 'bbbbhbbbbdbbbbbbbbbs'],
+      [1, -1, 'bbbbbbbbbbdbbbbbbbbbbs'], [2, -1, 'bbbbbbbbbbbdbbbbbbbbbs'], [3, -1, 'bbbbbbbbbbbbbbbbbbbbbs'],
+      [4, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [5, -1, 'bbbbbbbbbbbbbbbbbbbbbb'], [6, -1, 'bbbs'], [6, 17, 'sbbb'],
+      [7, -1, 'bbbs'], [7, 17, 'sbbb'], [8, -1, 'bbs'], [8, 18, 'sbb'], [9, -1, 'bbs'], [9, 18, 'sbb'],
+      [10, -1, 'bs'], [10, 19, 'sb'], [11, -1, 'b'], [11, 20, 'b'],
+    ],
+    q: [
+      [-3, 6, 'bbhhbbbbbb'], [-2, 4, 'bbhhhbbbdbbbs'], [-1, 2, 'bbbhhbbbbdbbbbbs'], [0, 0, 'bbbbbhbbbbbdbbbbbbs'],
+      [1, -1, 'bbbbbbbbbbbbdbbbbbbbs'], [2, -2, 'sbbbbbbbbbbbbdbbbbbbbs'], [3, -2, 'sbbbbbbbbbbbbbbbbbbbbs'],
+      [4, -2, 'sbbbbbbbbbbbbbbbbbbbbb'], [5, -2, 'sbbbbbbbbbbbbbbbbbbbbb'], [6, -2, 'sbbbbbbbs'], [6, 18, 'bs'],
+      [7, -2, 'sbbbbbbs'], [7, 18, 'bs'], [8, -2, 'sbbbbbs'], [8, 19, 's'], [9, -2, 'sbbbbb'], [10, -1, 'sbbbb'],
+      [11, -1, 'sbbb'], [12, 0, 'sb'],
+    ],
+  },
 };
 
 /** One baked head view: skull-local cells (skin, hair, beard, details) plus loose hair parts. */
@@ -1286,7 +1357,7 @@ class SdHeadArt {
 }
 
 function skullSpans(view: HeadBaseView, shape: SdFaceShape): RowSpan[] {
-  const jawView: JawView = view === 'side' ? 'side' : view === 'front' || view === 'back' ? 'front' : 'q';
+  const jawView: JawView = view === 'side' ? 'side' : view === 'front' ? 'front' : view === 'back' ? 'back' : 'q';
   const cranium = CRANIUM_ROWS[view === 'side' ? 'side' : 'wide'];
   return [...cranium, ...JAW_ROWS[shape][jawView]].map((r) => [r[0], r[1]] as [number, number]);
 }
@@ -1343,6 +1414,41 @@ const BQ_FACE_SIDE_MIN_X = 15;
  * is kept, the skull is filled down to the nape and strand gaps are cut into the lower edge.
  */
 function deriveHairCells(
+  def: HairArtDef,
+  view: HeadBaseView,
+  skull: readonly RowSpan[],
+): HairCells {
+  return tuckHairToSkull(deriveHairCellsRaw(def, view, skull), skull, def);
+}
+
+/**
+ * v12.73 the skull is 2px narrower than the v12.38 maps were drawn on: sideburns, fades and the short
+ * side hair that sat on the old 20px cheek line are pulled one pixel in so they hug the new face
+ * instead of hanging beside it (curls, afros and long hair keep their volume).
+ */
+function tuckHairToSkull(cells: HairCells, skull: readonly RowSpan[], def: HairArtDef): HairCells {
+  const shortStyle = def.nape <= 12 && def.coverEar !== true;
+  for (let y = 5; y < HEAD_H; y += 1) {
+    const [x0, x1] = skull[y];
+    for (const [from, to] of [
+      [x0 - 1, x0],
+      [x1 + 1, x1],
+    ] as const) {
+      const i = hgIndex(from, y);
+      if (i < 0) continue;
+      const c = cells[i];
+      if (c === 0) continue;
+      const stubble = c === C_K || c === C_U || c === C_V;
+      if (!stubble && !(shortStyle && y >= 7 && isFlowHairLetter(c))) continue;
+      const j = hgIndex(to, y);
+      if (j >= 0 && cells[j] === 0) cells[j] = c;
+      cells[i] = 0;
+    }
+  }
+  return cells;
+}
+
+function deriveHairCellsRaw(
   def: HairArtDef,
   view: HeadBaseView,
   skull: readonly RowSpan[],
@@ -1406,11 +1512,19 @@ function deriveHairCells(
       }
       if (c === 0) continue;
       // cropped back and sides under a fade / undercut
-      if (def.fadeRow !== undefined && inside && y >= def.fadeRow + 1 && (c === C_B || c === C_H || c === C_S || c === C_D)) {
-        // dark crop under the hair, dithered steps, the lightest skin-tinted rows at the nape
+      // v12.73 the weight line follows the round skull: seen from behind (and from above) it dips at the
+      // centre of the back of the head, so the fade reads as a curved taper instead of flat stripes
+      const fadeCx = view === 'back' ? 9.5 : view === 'bq' ? 7 : 3;
+      const fadeT = (x - fadeCx) / 9.5;
+      const dip = view === 'side' ? 0 : Math.round(1.8 * Math.max(0, 1 - fadeT * fadeT));
+      const fy = y - dip;
+      // behind the head the hair covers the occiput: the taper starts two rows lower than on the sides
+      const fadeRow = def.fadeRow === undefined ? undefined : view === 'back' ? def.fadeRow + 2 : def.fadeRow;
+      if (fadeRow !== undefined && inside && fy >= fadeRow + 1 && (c === C_B || c === C_H || c === C_S || c === C_D)) {
+        // dark crop under the hair, a dithered step, the skin-tinted crop only speckled on the nape row
         const checker = (x + y) % 2 === 0;
-        if (y <= def.fadeRow + 2 || (y === def.fadeRow + 3 && checker)) c = C_V;
-        else if (y >= def.nape - 1 || (y === def.nape - 2 && checker)) c = C_K;
+        if (fy <= fadeRow + 1 || (fy === fadeRow + 2 && checker)) c = C_V;
+        else if (y >= def.nape && checker) c = C_K;
         else c = C_U;
       }
       out[i] = c;
@@ -1666,18 +1780,22 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
         art.setTone(21, y, TONE_DEEP);
       }
     } else if (view === 'back') {
-      block(-3, 22, 5, 14);
-      block(-2, 21, 15, 15, TONE_SH);
-      art.span(16, 0, 4, H, TONE_SH, K_HAIR, 1);
-      art.span(16, 8, 12, H, TONE_SH, K_HAIR, 1);
-      art.span(16, 15, 19, H, TONE_SH, K_HAIR, 1);
-      for (let y = 6; y <= 14; y += 1) {
-        art.setTone(3, y, TONE_HI);
-        art.setTone(4, y, TONE_HI);
-        art.setTone(7, y, TONE_DEEP);
-        art.setTone(13, y, TONE_DEEP);
-        art.setTone(21, y, TONE_SH);
-        art.setTone(22, y, TONE_SH);
+      // v12.73 the flow seen from behind: 2~3px locks with staggered tips over the nape, a broken sheen
+      // band on the lit side and deep seams (the v12.38 back view was one solid 26px block)
+      const tips = [11, 13, 14, 13, 15, 16, 15, 16, 15, 14, 16, 15, 16, 15, 14, 16, 15, 16, 15, 14, 15, 13, 14, 11];
+      for (let x = -2; x <= 21; x += 1) {
+        const k = x + 2;
+        const tip = tips[k];
+        const seam = k % 3 === 2;
+        const edge = x === -2 || x === 21;
+        for (let y = edge ? 7 : 4; y <= tip; y += 1) {
+          let tone = TONE_BASE;
+          if (seam) tone = y >= 8 ? TONE_DEEP : TONE_SH;
+          else if (edge || x >= 16) tone = TONE_SH;
+          else if (y >= 7 && y <= 8 && x <= 10) tone = TONE_HI;
+          if (y === tip) tone = seam ? TONE_DEEP : TONE_SH;
+          art.put(x, y, H, tone, K_HAIR, 1);
+        }
       }
     } else {
       // a tapered curtain falling behind the ear: strands end at staggered tips, a lit sheen band
@@ -1741,6 +1859,38 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
       braid(1 + shift, 9, 20);
       if (view === 'bq') braid(-2, 8, 19);
     }
+  } else if (style === 'man_bun') {
+    // v12.73 the knot sits on the crown: a rounded 4~6px bun lit from the top-left, a dark tie at its base
+    const bun = (x0: number, x1: number, y0: number, y1: number) => {
+      for (let y = y0; y <= y1; y += 1) {
+        const inset = y === y0 ? 1 : 0;
+        art.span(y, x0 + inset, x1 - inset, H, TONE_BASE, K_HAIR, 1);
+        art.setTone(x1 - inset, y, TONE_SH);
+      }
+      art.setTone(x0 + 1, y0, TONE_HI);
+      art.setTone(x0 + 2, y0, TONE_HI);
+      art.setTone(x0, y0 + 1, TONE_HI);
+      art.span(y1, x0 + 1, x1, H, TONE_SH, K_HAIR, 1);
+    };
+    const tie = (y: number, x0: number, x1: number) => {
+      for (let x = x0; x <= x1; x += 1) art.detail(x, y, pal.hairTie);
+    };
+    if (view === 'front') {
+      bun(7, 12, -5, -3);
+      tie(-2, 8, 11);
+    } else if (view === 'back') {
+      bun(7, 12, -5, -2);
+      tie(-1, 8, 11);
+    } else if (view === 'bq') {
+      bun(9, 14, -5, -2);
+      tie(-1, 10, 13);
+    } else if (view === 'q') {
+      bun(3, 8, -4, -2);
+      tie(-1, 4, 7);
+    } else {
+      bun(1, 5, -4, -2);
+      tie(-1, 3, 5);
+    }
   } else if (style === 'ponytail') {
     // v12.38 tied-back hair is a compact low bun at the nape (no hanging tail); hidden from the front
     if (view === 'front') return;
@@ -1766,6 +1916,26 @@ function paintHairDrapes(art: SdHeadArt, view: HeadBaseView, style: PlayerHairSt
   }
 }
 
+/** v12.73 the sports headband: a light 2-row band wrapped over the hair (lit top row, shaded edge) that reads on any hair colour. */
+const SD_HEADBAND_LIT = '#e9e7ee';
+const SD_HEADBAND_SHADE = '#bab6c7';
+
+function paintHeadband(art: SdHeadArt): void {
+  for (const y of [4, 5]) {
+    let minX = 99;
+    let maxX = -99;
+    for (let x = -HG_OX; x < HG_W - HG_OX; x += 1) {
+      if (art.kindAt(x, y) !== K_HAIR) continue;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+    }
+    for (let x = minX; x <= maxX; x += 1) {
+      if (art.kindAt(x, y) !== K_HAIR) continue;
+      art.detail(x, y, y === 4 && x < maxX - 1 ? SD_HEADBAND_LIT : SD_HEADBAND_SHADE);
+    }
+  }
+}
+
 function paintEye(
   art: SdHeadArt,
   bitmap: EyeBitmap,
@@ -1775,6 +1945,7 @@ function paintEye(
   mood: SdEyeMood,
   nod: number,
   pal: SdPaintPalette,
+  browExt = true,
 ): void {
   const top = bitmap.top + nod;
   const w = bitmap.rows[0].length;
@@ -1830,12 +2001,22 @@ function paintEye(
   // shouting mood knits it one row lower
   const knit = mood === 'focus' ? 1 : 0;
   for (const [dy, row] of bitmap.brow) {
-    for (let k = dropOuter; k < w; k += 1) {
-      if (row[k] !== 'B') continue;
+    const ext = row.length - w;
+    for (let j = 0; j < row.length; j += 1) {
+      if (row[j] !== 'B') continue;
+      const k = j - ext;
+      // the outer extension follows the outer eye corner: a foreshortened far eye drops it too
+      if (k < dropOuter - (browExt ? 1 : 0)) continue;
       const bx = place(k);
       const by = top + dy + knit;
       if (art.kindAt(bx, by) === K_SKIN) art.detail(bx, by, pal.brow);
     }
+  }
+  // v12.73 brow-ridge shadow: the inner eye corner sits in a shaded socket under the brow
+  if (mood !== 'joy') {
+    const sx = place(w - 1);
+    const sy = top - 1 + knit;
+    if (art.kindAt(sx, sy) === K_SKIN) art.setTone(sx, sy, TONE_SH);
   }
 }
 
@@ -1854,7 +2035,7 @@ interface FeatureArt {
  * B skin base. The side view nose is part of the profile silhouette.
  */
 const SD_NOSE_ART: Readonly<Record<FeatureView, FeatureArt>> = {
-  front: { x: 9, y: 12, rows: ['H.', 'HS', 'SD'] },
+  front: { x: 9, y: 11, rows: ['H.', 'H.', 'HS', 'SD'] },
   q: { x: 13, y: 13, rows: ['HS', '.D'] },
   side: { x: 18, y: 12, rows: ['HB.', 'BBB', '.SD'] },
 };
@@ -1865,24 +2046,24 @@ const SD_NOSE_ART: Readonly<Record<FeatureView, FeatureArt>> = {
  */
 const SD_MOUTH_ART: Readonly<Record<SdFaceMood, Readonly<Record<FeatureView, FeatureArt>>>> = {
   confident: {
-    front: { x: 8, y: 15, rows: ['l..l', '.LL.'] },
-    q: { x: 12, y: 16, rows: ['lLLl'] },
-    side: { x: 16, y: 15, rows: ['.l', 'LL'] },
+    front: { x: 8, y: 16, rows: ['...l', 'lLL.', '.SS.'] },
+    q: { x: 12, y: 17, rows: ['lLLl', '.SS.'] },
+    side: { x: 16, y: 16, rows: ['.l', 'LL'] },
   },
   determined: {
-    front: { x: 8, y: 16, rows: ['LLLL', '.SS.'] },
-    q: { x: 12, y: 16, rows: ['LLLl', '.SS.'] },
-    side: { x: 16, y: 16, rows: ['LLL', '.S.'] },
+    front: { x: 8, y: 17, rows: ['LLLL', '.SS.'] },
+    q: { x: 12, y: 17, rows: ['LLLl', '.SS.'] },
+    side: { x: 16, y: 17, rows: ['LLL', '.S.'] },
   },
   shout: {
-    front: { x: 8, y: 15, rows: ['LTTL', 'LMML', '.LL.'] },
-    q: { x: 12, y: 15, rows: ['LTTL', 'LMML', '.LL.'] },
-    side: { x: 17, y: 15, rows: ['LT', 'MM', 'L.'] },
+    front: { x: 8, y: 16, rows: ['LTTL', 'LMML', '.LL.'] },
+    q: { x: 12, y: 16, rows: ['LTTL', 'LMML', '.LL.'] },
+    side: { x: 17, y: 16, rows: ['LT', 'MM', 'L.'] },
   },
   joy: {
-    front: { x: 7, y: 15, rows: ['LTTTL', '.MMM.', '..L..'] },
-    q: { x: 12, y: 15, rows: ['LTTL', '.MML', '..L.'] },
-    side: { x: 16, y: 15, rows: ['LTT', '.ML'] },
+    front: { x: 7, y: 16, rows: ['LTTTL', '.MMM.', '..L..'] },
+    q: { x: 12, y: 16, rows: ['LTTL', '.MML', '..L.'] },
+    side: { x: 16, y: 16, rows: ['LTT', '.ML'] },
   },
 };
 
@@ -1976,7 +2157,7 @@ function paintFace(
   } else if (view === 'q') {
     // three-quarter: near eye ends on column 11, a 3px bridge, the foreshortened far eye on 15..16
     paintEye(art, bitmap, 12 - w, false, w, eyeMood, nod, pal);
-    paintEye(art, bitmap, 15, false, w - 1, eyeMood, nod, pal);
+    paintEye(art, bitmap, 15, false, w - 1, eyeMood, nod, pal, false);
   } else {
     paintEye(art, bitmap, 16 - (w - 1), false, w - 1, eyeMood, nod, pal);
   }
@@ -2015,26 +2196,26 @@ function beardMaskCells(view: HeadBaseView, beard: Exclude<SdBeardStyle, 'none'>
   if (view === 'front') {
     span(15, 7, 12); // mustache
     if (goatee) {
-      add(7, 16);
-      add(12, 16);
+      add(7, 17);
+      add(12, 17);
     } else {
-      // jaw bands on both sides: 1px sideburns that thicken to the mouth corners
+      // jaw bands on both sides: 1px sideburns that thicken to the mouth corners (v12.73 one row longer)
       const thick: Readonly<Record<number, number>> = full
-        ? { 9: 1, 10: 1, 11: 1, 12: 2, 13: 3, 14: 4, 15: 5, 16: 6 }
-        : { 12: 1, 13: 2, 14: 3, 15: 4, 16: 5 };
-      for (let y = 9; y <= 16; y += 1) {
+        ? { 9: 1, 10: 1, 11: 1, 12: 2, 13: 2, 14: 3, 15: 4, 16: 5, 17: 6 }
+        : { 13: 1, 14: 2, 15: 3, 16: 4, 17: 5 };
+      for (let y = 9; y <= 17; y += 1) {
         const t = thick[y] ?? 0;
         if (t <= 0) continue;
         span(y, skull[y][0], skull[y][0] + t - 1);
         span(y, skull[y][1] - t + 1, skull[y][1]);
       }
     }
-    chinRows(17, 18, 8, 11);
+    chinRows(18, 19, 8, 11);
   } else if (view === 'q') {
     span(15, 11, 16); // mustache (the nose sits on rows 13..14 above it)
     if (goatee) {
-      add(11, 16);
-      add(16, 16);
+      add(11, 17);
+      add(16, 17);
     } else {
       if (full) {
         span(9, 6, 7);
@@ -2042,30 +2223,30 @@ function beardMaskCells(view: HeadBaseView, beard: Exclude<SdBeardStyle, 'none'>
       }
       span(11, 6, full ? 7 : 6);
       // near jaw: from the jaw contour to a cheek line that runs down to the mouth corner
-      const cheek: Readonly<Record<number, number>> = { 12: 8, 13: 9, 14: 10, 15: 11, 16: 11 };
-      for (let y = 12; y <= 16; y += 1) span(y, full ? skull[y][0] : Math.max(skull[y][0], 3), cheek[y]);
+      const cheek: Readonly<Record<number, number>> = { 12: 8, 13: 9, 14: 10, 15: 11, 16: 11, 17: 12 };
+      for (let y = 12; y <= 17; y += 1) span(y, full ? skull[y][0] : Math.max(skull[y][0], 3), cheek[y]);
       // far jaw edge wraps around the face
-      for (let y = 13; y <= 16; y += 1) span(y, skull[y][1] - (y >= 15 ? 1 : 0), skull[y][1]);
-      span(16, 16, skull[16][1]);
+      for (let y = 13; y <= 17; y += 1) span(y, skull[y][1] - (y >= 15 ? 1 : 0), skull[y][1]);
+      span(17, 16, skull[17][1]);
     }
-    chinRows(17, 18, 12, 15);
+    chinRows(18, 19, 12, 15);
   } else if (view === 'side') {
     span(15, 15, 19); // mustache to the lip
     if (goatee) {
-      add(15, 16);
+      add(15, 17);
     } else {
       if (full) {
         span(9, 10, 11);
         span(10, 10, 11);
       }
       span(11, 10, full ? 11 : 10);
-      const back: Readonly<Record<number, number>> = { 12: 9, 13: 8, 14: 7, 15: 6, 16: 5 };
-      const cheek: Readonly<Record<number, number>> = { 12: 12, 13: 13, 14: 15, 15: 15, 16: 15 };
-      for (let y = 12; y <= 16; y += 1) span(y, Math.max(skull[y][0], back[y]), cheek[y]);
+      const back: Readonly<Record<number, number>> = { 12: 9, 13: 8, 14: 7, 15: 6, 16: 5, 17: 5 };
+      const cheek: Readonly<Record<number, number>> = { 12: 12, 13: 13, 14: 15, 15: 15, 16: 15, 17: 15 };
+      for (let y = 12; y <= 17; y += 1) span(y, Math.max(skull[y][0], back[y]), cheek[y]);
     }
-    chinRows(17, 18, 13, 17);
+    chinRows(18, 19, 13, 17);
   } else if (view === 'bq' && !goatee) {
-    for (let y = full ? 12 : 14; y <= 16; y += 1) span(y, skull[y][1] - (y >= 14 ? 3 : 2), skull[y][1]);
+    for (let y = full ? 12 : 14; y <= 17; y += 1) span(y, skull[y][1] - (y >= 14 ? 3 : 2), skull[y][1]);
   }
   return cells;
 }
@@ -2090,8 +2271,10 @@ function paintBeard(
   const ramp = stubble ? pal.stubble : pal.hair;
   for (const [x, y] of cells) {
     if (stubble) {
-      // soft shadow beard: solid stubble tone that only dithers out at its upper cheek edge
-      if (y <= 13 && !has(x, y - 1) && (x + y) % 2 !== 0) continue;
+      // v12.73 a five-o'clock shadow: dithered over the cheeks, solid only on the lip line and the chin
+      // (the solid v12.38 patch read as a dirty mask on the narrower face)
+      const solid = y >= HEAD_H - 3 || y === 15;
+      if (!solid && (x + y) % 2 !== 0) continue;
       const shaded = !has(x + 1, y) || y === HEAD_H - 1 || x >= skull[y][1] - 1;
       art.put(x, y, ramp, shaded ? TONE_SH : TONE_BASE, K_BEARD);
       continue;
@@ -2128,23 +2311,28 @@ function buildHeadArt(
   const def = HAIR_ART[spec.hairStyle];
   const faceView = view === 'front' || view === 'q' || view === 'side';
   // 1) skull + warm skin form tones (light from the top-left): right cheek, jaw and chin in shade
+  // v12.73 sculpted planes: a 2px form shadow down the far cheek and jaw, a shadow under the jaw line,
+  // the jaw corner in the deepest tone and a lit cheekbone under the near eye - a face with bone
+  // structure instead of one flat bun
+  const jawTop = HEAD_H - 7;
   for (let y = 0; y < HEAD_H; y += 1) {
     const [x0, x1] = skull[y];
     for (let x = x0; x <= x1; x += 1) {
       let tone = TONE_BASE;
       const rightEdge = x === x1 && y >= 3;
-      const rightCheek = x >= x1 - 1 && y >= 13;
-      const jaw = y === HEAD_H - 1 || (y >= HEAD_H - 3 && x >= x1 - 1);
-      if (rightEdge || rightCheek || jaw) tone = TONE_SH;
-      if (y === HEAD_H - 1 && x === x1) tone = TONE_DEEP;
+      const rightCheek = x >= x1 - 1 && y >= 11;
+      const underJaw = y === HEAD_H - 1 || (y >= HEAD_H - 3 && (x >= x1 - 1 || x === x0));
+      const lowerCheek = faceView && view !== 'side' && x === x0 && y >= jawTop + 1;
+      if (rightEdge || rightCheek || underJaw || lowerCheek) tone = TONE_SH;
+      if ((y === HEAD_H - 1 && x === x1) || (y >= jawTop + 2 && x === x1 && view !== 'side')) tone = TONE_DEEP;
       art.put(x, y, pal.skin, tone, K_SKIN);
     }
   }
-  // lit cheek cluster on the near (light) side of the face
+  // lit cheekbone cluster under the near (light) eye
   const cheekX = view === 'front' ? 2 : view === 'q' ? 6 : view === 'side' ? 12 : -1;
   if (cheekX >= 0) {
-    art.setTone(cheekX, 11, TONE_HI);
-    art.setTone(cheekX + 1, 11, TONE_HI);
+    art.setTone(cheekX, 13, TONE_HI);
+    art.setTone(cheekX + 1, 13, TONE_HI);
     art.setTone(cheekX, 12, TONE_HI);
   }
   if (spec.hairStyle === 'bald') {
@@ -2157,21 +2345,23 @@ function buildHeadArt(
   if (def) {
     paintHairCap(art, view, def, skull, pal, spec.hairStyle);
     paintHairDrapes(art, view, spec.hairStyle, pal);
+    if (spec.hairStyle === 'headband') paintHeadband(art);
   }
   // 3) ears (skin) on top of short side hair
   if (!def?.coverEar) {
     const ear = (x: number) => {
-      art.put(x, 9, pal.skin, TONE_BASE, K_SKIN);
       art.put(x, 10, pal.skin, TONE_BASE, K_SKIN);
-      art.put(x, 11, pal.skin, TONE_SH, K_SKIN);
-      art.put(x + 1, 9, pal.skin, TONE_SH, K_SKIN);
-      art.put(x + 1, 10, pal.skin, TONE_DEEP, K_SKIN);
-      art.put(x + 1, 11, pal.skin, TONE_SH, K_SKIN);
+      art.put(x, 11, pal.skin, TONE_BASE, K_SKIN);
+      art.put(x, 12, pal.skin, TONE_SH, K_SKIN);
+      art.put(x + 1, 10, pal.skin, TONE_SH, K_SKIN);
+      art.put(x + 1, 11, pal.skin, TONE_DEEP, K_SKIN);
+      art.put(x + 1, 12, pal.skin, TONE_SH, K_SKIN);
     };
     if (view === 'front' || view === 'back') {
-      for (let y = 9; y <= 11; y += 1) {
-        art.put(-1, y, pal.skin, y === 11 ? TONE_SH : TONE_BASE, K_SKIN);
-        art.put(HEAD_W, y, pal.skin, TONE_SH, K_SKIN);
+      // v12.73 ears sit on the narrower skull edge (x 0 / 19), level with the eyes and the nose bridge
+      for (let y = 10; y <= 12; y += 1) {
+        art.put(0, y, pal.skin, y === 12 ? TONE_SH : TONE_BASE, K_SKIN);
+        art.put(HEAD_W - 1, y, pal.skin, y === 10 ? TONE_SH : TONE_DEEP, K_SKIN);
       }
     } else if (view === 'q') {
       ear(4);
@@ -2179,6 +2369,14 @@ function buildHeadArt(
       ear(8);
     } else {
       ear(14);
+    }
+  }
+  // v12.73 the hair casts a 1px shadow on the nape seen from behind
+  if (view === 'back' || view === 'bq') {
+    for (let y = 8; y < HEAD_H; y += 1) {
+      for (let x = skull[y][0]; x <= skull[y][1]; x += 1) {
+        if (art.kindAt(x, y) === K_SKIN && art.kindAt(x, y - 1) === K_HAIR) art.setTone(x, y, TONE_SH);
+      }
     }
   }
   // 4) the fringe drops a warm 1px shadow on the forehead
@@ -2852,6 +3050,12 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
   // Grounding: lowest pixel sits on the foot line (airborne frames lifted, never clipped at the top).
   // A positive bob lifts flight-phase gait frames off the line; contact frames stay on it.
   const groundShift = SD_SPRITE_FOOT_Y - maxY;
+  // v12.73 the stance depth of an elevated 3/4 view lifts the head a row or two: a tall L-tier hairdo
+  // that would push its crown (or its outline) onto the cell edge flattens the camera tilt just enough
+  const viewElev = pose.elev ?? 0;
+  if (viewElev > 0.05 && minY + groundShift - ((pose.air ?? 0) > 0 ? 1 : 0) < 2) {
+    return renderSdCharacterFrame(spec, { ...pose, elev: Math.max(0, viewElev - 0.08) });
+  }
   // v12.57 the secondary motion (a stretched spine, the head trailing upward) only ever spends spare head
   // room: a figure it would push into its tier's head-room row with the authored lift is painted without it
   if ((pose.stretch ?? 0) > 0 || (pose.headBob ?? 0) < 0) {
@@ -3035,6 +3239,13 @@ const CHASE_SPRINT_KEYS: readonly GaitKey[] = [
   [1.0, 58, 30],
 ];
 
+/**
+ * v12.73 the longer v12.73 legs sweep further per degree of thigh swing: the gaits draw the thighs
+ * this much narrower (pose.hipSwing) so the planted foot still travels what the ground covers in one
+ * sim stride. The sim's stride lengths and gait phase stay untouched (1 phase unit = 1 drawn cycle).
+ */
+export const SD_GAIT_HIP_SCALE = 0.92;
+
 function gaitFrames(
   keys: readonly GaitKey[],
   count: number,
@@ -3055,9 +3266,12 @@ function gaitFrames(
     readonly bob?: readonly number[];
     /** v12.33 shoulder counter-rotation gain against the right hip angle (clamped to +-16deg). */
     readonly torsoGain?: number;
+    /** v12.73 the drawn thigh swing (pose.hipSwing, default SD_GAIT_HIP_SCALE); arms keep the full swing. */
+    readonly hipScale?: number;
   },
 ): SdPose[] {
   const frames: SdPose[] = [];
+  const hipScale = opts.hipScale ?? SD_GAIT_HIP_SCALE;
   for (let k = 0; k < count; k += 1) {
     const p = k / count;
     const r = sampleGait(keys, p);
@@ -3075,6 +3289,7 @@ function gaitFrames(
       pitch: opts.pitch,
       bob,
       torsoYaw,
+      hipSwing: hipScale !== 1 ? hipScale : undefined,
       faceMood: opts.faceMood,
       hairLag: bob !== undefined && bob >= 1.5 ? { x: -1, y: 1 } : undefined,
       legR: {
@@ -3525,10 +3740,12 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // (armGain 1.42), the highest flight bounce of the gaits (4.4) and the hair streaming back
   const sprint = streamSprintHair(
     gaitFrames(SPRINT_KEYS, 8, {
-      yaw: 24,
-      headYaw: 52,
+      hipScale: 0.85,
+      // v12.73 a truer profile (yaw 18) and a bigger pump: the scissor and the elbows read apart
+      yaw: 18,
+      headYaw: 50,
       pitch: 19,
-      armGain: 1.42,
+      armGain: 1.52,
       armOffset: 4,
       elbow: 90,
       armAb: 14,
@@ -4492,7 +4709,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // balancing arms and a long flight off every push
   const knockOnSprint = streamSprintHair(
     gaitFrames(KNOCK_ON_SPRINT_KEYS, 8, {
-      yaw: 22,
+      hipScale: 0.88,
+      yaw: 18,
       headYaw: 50,
       pitch: 23,
       armGain: 1.12,
@@ -4511,6 +4729,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // the man in front (+3)
   const dribbleSprint = streamSprintHair(
     gaitFrames(DRIBBLE_SPRINT_KEYS, 8, {
+      hipScale: 0.96,
       yaw: 26,
       headYaw: 52,
       pitch: 16,
@@ -4531,10 +4750,11 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // the elbow opens and closes and the arms flare out on alternate frames
   const chaseSprint = streamSprintHair(
     gaitFrames(CHASE_SPRINT_KEYS, 8, {
-      yaw: 28,
-      headYaw: 38,
+      // v12.73 more profile and a harder thrash so the chase never reads as the plain sprint
+      yaw: 22,
+      headYaw: 36,
       pitch: 19,
-      armGain: 1.2,
+      armGain: 1.4,
       armOffset: 12,
       elbow: 76,
       armAb: 30,
@@ -4968,6 +5188,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     torsoGain: 0.32,
   });
   const dribbleSlowStalk = gaitFrames(STALK_KEYS, 8, {
+    hipScale: 1.04,
     yaw: 30,
     headYaw: 52,
     pitch: 16,

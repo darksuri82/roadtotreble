@@ -5,6 +5,32 @@
 
 ---
 
+## [v12.73.0] - 2026-12-17 — 선수 · 감독 도트 리디자인 · 동작 타이밍
+
+### 선수 리그 (`pitchSdSpriteRig.ts`)
+- `SD_SPRITE_FOOT_Y` 58 → 62, `SD_HEAD_H` 19 → 20(턱 한 줄). `SD_TIER_METRICS` 허벅지 · 정강이 · 상완 · 전완 · 어깨 확대(S thigh 7.2 → 7.8 · shoulderHalf 8.0 → 8.4, M 8.0 → 8.7 · 8.4 → 8.9, L 8.9 → 9.4 · 8.8 → 9.4). S < M < L 키 순서 · 머리 위 여백(L2 / M3 / S4) 유지.
+- 얼굴: `CRANIUM_ROWS` / `JAW_ROWS`로 광대 → 턱 좁힘, 귀 · 목 · 피부 음영, 눈썹 `browExt`, 콧대, 입, 새 턱선을 따르는 수염 마스크.
+- 새 헤어 `curly_top` · `man_bun` · `headband`(`HAIR_ART` + `paintHairDrapes` 번 · 묶음 끈 · `paintHeadband` 밝은 밴드 `#e9e7ee` / `#bab6c7`). `PLAYER_HAIR_STYLE_IDS` 17종. 생성 선수만 `resolveHairStyleByProfile`에서 약 10%(35세 미만, curly_top은 피부 4 이상). 실존 선수 헤어 데이터는 그대로.
+- 위에서 본 각도(`elev` > 0.05)에서 머리 위가 1행 아래로 올라가면 `elev`를 0.08 낮춰 다시 그림 → 17종 × S/M/L × 전 프레임 · 방향 잘림 0.
+- 걸음: `SdPose.hipSwing`(`SD_GAIT_HIP_SCALE = 0.92`, sprint 0.85 · knock_on 0.88 · dribble_sprint 0.96 · dribble_slow_stalk 1.04)을 `computePoseAnchors`의 무릎 · 정강이 계산에만 곱함. 작성 각도는 그대로라 기존 각도 테스트 유지, 다리가 길어져도 디딤발 접지 비율 · 프레임 몫이 v12.72와 같음. 전력 질주 상체 숙임 · 팔 흔들기 확대(sprint yaw 18 · armGain 1.52, chase_sprint yaw 22).
+
+### 재생 타이밍 (`pitchPixelSprites.ts`, 화면 전용)
+- `PITCH_ACTION_STRIKE_FRAME`(29개 동작): 키프레임 효과(kick_arc · volley_spark · header_shock · glove_spark · save_starburst · claim_glint · impact_flash) 첫 프레임, 골키퍼 6종은 `KEEPER_CATCH_CONTACT_TIMER`와 같은 프레임 고정. `resolveStrikeFrameShares`가 준비 구간을 압축하고 임팩트 프레임을 `PITCH_STRIKE_HOLD_FRAMES = 1.7`프레임 유지, 임팩트 프레임 시작은 정확히 k/n이라 공 접촉 · 캐치 시점 불변.
+- 제외: 루프 동작, 개인기 몸동작(`isSkillBodyAction`, 공 동기화), `STRIKE_TIMING_EVEN`(throw_in · long_throw_in · foul_get_up · gk_getup_with_ball).
+- 물리 · `animPhase` · `PITCH_STRIDE_LENGTHS` · liveResolve · 대본 모드 변경 없음.
+
+### 감독 리그 (`clubhouseManagerRig.ts`)
+- 눈동자 `irisBase` 짙은 갈색(`#3a2422` 또는 머리 그림자 섞음) + 따뜻한 반짝임 1px(여자 `#e8a274` 0.46). 여자 정면 기본 눈 · 속눈썹 · 측면 속눈썹, 4px 턱(V라인), 남자 기본 눈꺼풀 길게.
+- `femaleTorsoMask` 정면 모래시계(가슴 25~38 · 허리 28~35 · 골반 25~38), 측면 S라인, `paintFemaleFigureShade`(K_CLOTH만 다시 칠함, 패딩 제외), 걷는 팔 1px 떨어짐, 스커트 발목 1px 가늘게. 뒤에서 본 긴 머리 `lockTips`.
+- 커스텀 항목 · 4방향 · `MANAGER_RIG_FOOT_Y = 58` 그대로.
+
+### 클럽하우스 (`clubhouseCharacterSprites.ts`)
+- 시트별 바닥 행: 선수 `PLAYER_HI_RES_SOLE_EDGE_ROW = SD_SPRITE_FOOT_Y + 2`(64), 감독 `HI_RES_SOLE_EDGE_ROW`(60). `resolveHiResCharacterDrawRect(..., soleEdgeRow)` · `bakeHiResFrame` footRow. `mapPlayerHairToManagerStyle` 새 헤어 3종 매핑.
+
+### 테스트
+- `v1273SpriteFaceMotionAndManagers.test.ts` 신규(8): 발 위치 · 머리 20행 · 다리 길이 순서, 키 큰 헤어 잘림 0, 17종 구분 · 새 헤어 모양 · 감독 매핑, 생성 선수 비율 · 결정론, 임팩트 타이밍(k/n · 유지 · 단조 · 골키퍼 접촉), `hipSwing` 접지 비율, 선수 · 감독 같은 바닥선, 여자 감독 눈 색 · 허리.
+- 발 위치 58 → 62, `SD_HEAD_H` 20, 헤어 17종, L 어깨 상한 9.5 고정값 갱신(pitchPixelSprites · v1230 · v1231 · v1232 · v1233 · v1234 · v1236 · v1237 · v1238 · v1242 · v1244 · v1245). 누운 프레임 foul_get_up #1 · shot_bicycle_kick #4는 키 순서 검사에서 제외. `releaseWindow.ts` 이동(v12.73 ~ v12.69).
+
 ## [v12.72.0] - 2026-12-17 — 원정 다득점 · 별 조건 재조정 · 스토리 완성도
 
 ### 원정 다득점 (`twoLegTieRules.ts` 신규)

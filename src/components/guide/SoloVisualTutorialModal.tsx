@@ -41,6 +41,17 @@ import { openSystemGuide } from './guideNavigation';
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
+/** v12.73 card: the three new cuts and a coach pair (module constants, so the sprites bake once). */
+const V1273_HAIR_LOOKS = [
+  { hair: 'curly_top', label: '컬리 하이톱', look: makePlayerAppearance('L', 5, 'curly_top', 'black', 'sharp') },
+  { hair: 'man_bun', label: '맨번', look: makePlayerAppearance('M', 2, 'man_bun', 'dark_brown', 'normal') },
+  { hair: 'headband', label: '헤어밴드', look: makePlayerAppearance('S', 3, 'headband', 'black', 'normal') },
+] as const;
+const V1273_COACHES = [
+  { id: 'female', avatar: { gender: 'female', skinTone: 'peach', hairStyle: 'long_wave', hairColor: 'brown', outfit: 'female_blazer' } },
+  { id: 'male', avatar: { gender: 'male', skinTone: 'warm', hairStyle: 'parted', hairColor: 'black', outfit: 'classic_suit' } },
+] as const;
+
 /** v12.70 card: two looks whose strands used to be cut off (module constants, so the sprites bake once). */
 const V1270_HAIR_LOOKS = [
   { hair: 'braids', label: '땋은 머리', look: makePlayerAppearance('M', 5, 'braids', 'black', 'sharp') },
@@ -998,6 +1009,66 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.73.0: 선수 · 감독 도트 리디자인 · 동작 타이밍 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">선수 · 감독 도트</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.73
+            </span>
+          </div>
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            {V1273_HAIR_LOOKS.map(({ hair, label, look }) => (
+              <div key={hair} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-${hair}`}
+                  nationalityCode="BR"
+                  position="MF"
+                  kitPrimary="#1e3a8a"
+                  kitSecondary="#f8fafc"
+                  action="idle"
+                  scale={1}
+                  frameMs={140}
+                  appearance={look}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+            {V1273_COACHES.map(({ id, avatar }) => (
+              <div key={id} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelManagerAvatar avatar={avatar} clubPrimaryColor="#1e3a8a" clubSecondaryColor="#f8fafc" size={44} />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{id === 'female' ? '여자 감독' : '남자 감독'}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { step: '준비', tone: 'text-slate-300', grow: 'flex-[2]' },
+              { step: '임팩트 멈춤', tone: 'text-amber-200', grow: 'flex-[3]' },
+              { step: '회복', tone: 'text-slate-300', grow: 'flex-[2]' },
+            ].map((row) => (
+              <span key={row.step} className={`${row.grow} rounded border border-line bg-raised px-1.5 py-0.5 text-center ${row.tone}`}>
+                {row.step}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              헤어 <span className="text-emerald-300">17종</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              발 미끄러짐 <span className="text-emerald-300">0</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              경기 결과 <span className="text-sky-300">영향 없음</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            선수는 다리가 길어진 체형과 턱선이 보이는 얼굴로, 감독은 더 또렷한 눈매와 체형으로 다시 그렸습니다. 패스 · 슈팅 · 선방은 공에 닿는 순간을 잠깐 멈춰 보여 줍니다.
+          </p>
         </div>
 
         {/* v12.72.0: 원정 다득점 · 별 조건 재조정 · 스토리 난이도 미니 도식 */}

@@ -247,6 +247,13 @@ function resolveHairStyleByProfile(
   if (age >= 35 && h % 7 === 1) {
     return 'bald';
   }
+  // v12.73 the newer cuts go to a small share of generated players on their own hash bits,
+  // so every other player keeps the hairstyle the earlier pools gave them
+  if ((h >>> 11) % 10 === 0 && age < 35) {
+    return skin >= 4
+      ? pickFrom<PlayerHairStyleId>(['curly_top', 'curly_top', 'man_bun', 'headband'], h >>> 15)
+      : pickFrom<PlayerHairStyleId>(['man_bun', 'headband', 'man_bun'], h >>> 15);
+  }
   if (skin >= 5) {
     return pickFrom<PlayerHairStyleId>(
       ['fade_top', 'buzz', 'braids', 'dreads', 'curly', 'afro', 'bald'],

@@ -57,7 +57,7 @@ import {
 export const PITCH_SPRITE_CELL_W = SD_SPRITE_CELL; // 64
 export const PITCH_SPRITE_CELL_H = SD_SPRITE_CELL; // 64
 export const PITCH_SPRITE_CENTER_X = SD_SPRITE_CENTER_X; // 32
-export const PITCH_SPRITE_FOOT_Y = SD_SPRITE_FOOT_Y; // 58
+export const PITCH_SPRITE_FOOT_Y = SD_SPRITE_FOOT_Y; // 62 (v12.73)
 export const PITCH_SPRITE_FRAME_COUNT = PITCH_SPRITE_ACTIONS.reduce(
   (sum, action) => sum + SD_ACTION_POSES[action].length,
   0,
@@ -3216,6 +3216,109 @@ const GAIT_DEFAULT_SPEED: Readonly<Partial<Record<PitchSpriteAction, number>>> =
   walk_scan: 0.025,
 };
 
+/**
+ * v12.73 render-only strike timing for one-shot actions (anticipation -> snap -> signature hold ->
+ * recovery). The wind-up frames ease in so the loaded pose holds longest, the strike frame starts on
+ * exactly the same moment as the even split (so the sim's ball / glove contact stays in sync), the
+ * impact frame then holds ~1.7 frames and the follow-through recovers in the time left. Strips
+ * without a strike frame, and the throw-ins / get-ups whose timers the sim sets itself, keep the
+ * even split.
+ */
+export const PITCH_STRIKE_HOLD_FRAMES = 1.7;
+const STRIKE_FX_KINDS: ReadonlySet<PitchActionKeyframeFx['kind']> = new Set<PitchActionKeyframeFx['kind']>([
+  'kick_arc',
+  'volley_spark',
+  'header_shock',
+  'glove_spark',
+  'save_starburst',
+  'claim_glint',
+  'impact_flash',
+]);
+const STRIKE_TIMING_EVEN: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'throw_in',
+  'long_throw_in',
+  'foul_get_up',
+  'gk_getup_with_ball',
+]);
+/** The keeper's catch contact frames the sim snaps its timer to (KEEPER_CATCH_CONTACT_TIMER). */
+const STRIKE_FRAME_OVERRIDES: Readonly<Partial<Record<PitchSpriteAction, number>>> = {
+  gk_mid_catch: 2,
+  gk_high_claim: 3,
+  gk_low_scoop_collect: 2,
+  gk_dive: 3,
+  gk_dive_catch: 4,
+  gk_low_collapse_save: 3,
+};
+
+/** Local strike / contact frame of a one-shot strip (absent: no strike, even timing). */
+export const PITCH_ACTION_STRIKE_FRAME: Readonly<Partial<Record<PitchSpriteAction, number>>> = (() => {
+  const out: Partial<Record<PitchSpriteAction, number>> = {};
+  for (const action of Object.keys(PITCH_SPRITE_ACTION_SPECS) as PitchSpriteAction[]) {
+    const spec = PITCH_SPRITE_ACTION_SPECS[action];
+    if (spec.loop || STRIKE_TIMING_EVEN.has(action) || isSkillBodyAction(action)) continue;
+    let frame = STRIKE_FRAME_OVERRIDES[action];
+    if (frame === undefined) {
+      for (const cue of PITCH_ACTION_KEYFRAME_FX[action] ?? []) {
+        if (STRIKE_FX_KINDS.has(cue.kind) && (frame === undefined || cue.frame < frame)) frame = cue.frame;
+      }
+    }
+    if (frame !== undefined && frame >= 1 && frame < spec.frameCount) out[action] = frame;
+  }
+  return out;
+})();
+
+/** Each frame's share of a one-shot strip under the strike timing (sums to 1). */
+export function resolveStrikeFrameShares(action: PitchSpriteAction): readonly number[] {
+  const n = PITCH_SPRITE_ACTION_SPECS[action].frameCount;
+  const k = PITCH_ACTION_STRIKE_FRAME[action];
+  if (k === undefined) return Array.from({ length: n }, () => 1 / n);
+  const m = n - k - 1;
+  const hold = m > 0 ? Math.min(PITCH_STRIKE_HOLD_FRAMES, 1 + 0.45 * m) : 1;
+  const w: number[] = [];
+  // wind-up: 0.7 -> 1.3, rescaled so the strike frame starts exactly at k / n
+  let pre = 0;
+  for (let i = 0; i < k; i += 1) {
+    const v = 0.7 + 0.6 * (k === 1 ? 1 : i / (k - 1));
+    w.push(v);
+    pre += v;
+  }
+  for (let i = 0; i < k; i += 1) w[i] = (w[i] * k) / pre;
+  w.push(hold);
+  // recovery: the follow-through holds a touch longer than the settle, in the time left
+  let post = 0;
+  const postW: number[] = [];
+  for (let j = 0; j < m; j += 1) {
+    const v = 1.2 - 0.4 * (m === 1 ? 0 : j / (m - 1));
+    postW.push(v);
+    post += v;
+  }
+  for (const v of postW) w.push((v * (n - k - hold)) / post);
+  return w.map((v) => v / n);
+}
+
+const STRIKE_FRAME_BOUNDS = new Map<PitchSpriteAction, Float64Array>();
+
+/** v12.73 local frame of a one-shot strip at a linear progress (0..1) under the strike timing. */
+export function resolveStrikeTimedFrame(action: PitchSpriteAction, progress: number): number {
+  const n = PITCH_SPRITE_ACTION_SPECS[action].frameCount;
+  const p = Math.max(0, Math.min(0.9999, progress));
+  if (PITCH_ACTION_STRIKE_FRAME[action] === undefined) return Math.floor(p * n);
+  let bounds = STRIKE_FRAME_BOUNDS.get(action);
+  if (!bounds) {
+    const shares = resolveStrikeFrameShares(action);
+    bounds = new Float64Array(n);
+    let acc = 0;
+    for (let i = 0; i < n; i += 1) {
+      acc += shares[i];
+      bounds[i] = acc;
+    }
+    bounds[n - 1] = 1;
+    STRIKE_FRAME_BOUNDS.set(action, bounds);
+  }
+  for (let i = 0; i < n; i += 1) if (p < bounds[i]) return i;
+  return n - 1;
+}
+
 function frameResult(
   action: PitchSpriteAction,
   localFrame: number,
@@ -3292,7 +3395,7 @@ export function resolveAgentSpriteFrame(
   // One-shot actions: progress through the strip by elapsed timer and hold the last frame
   if (!spec.loop) {
     const progress = timer / Math.max(0.001, spec.durationSec * PITCH_DEFAULT_TIMER_RATE);
-    return frameResult(action, Math.min(0.9999, progress) * spec.frameCount, row, cappedHz);
+    return frameResult(action, resolveStrikeTimedFrame(action, progress), row, cappedHz);
   }
 
   const defaultSpeed = GAIT_DEFAULT_SPEED[action] ?? 0;

@@ -342,8 +342,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
     // v12.38.0: 64px cell (52 -> 64, centre 26 -> 32, foot line 47 -> 58), shared SD art DNA outline
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_CENTER_X).toBe(32);
-    expect(SD_SPRITE_FOOT_Y).toBe(58);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(58);
+    expect(SD_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62 (longer legs)
+    expect(PITCH_SPRITE_FOOT_Y).toBe(62);
     expect(SD_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     // v12.38 five flat grown-up eye bitmaps: a dark lid and a pupil in every style, no sparkle catchlight
     for (const eye of PLAYER_EYE_STYLE_IDS) {
@@ -398,6 +398,8 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
         if (lying.has(f.action)) continue;
         // v12.47: the tripped man lies on the grass from frame 3
         if (f.action === 'foul_trip_fall' && f.localFrame >= 3) continue;
+        // v12.73: the longer-limbed rig lies flat as the fouled man starts to rise and at the bicycle strike
+        if ((f.action === 'foul_get_up' && f.localFrame === 1) || (f.action === 'shot_bicycle_kick' && f.localFrame === 4)) continue;
         const top = (tier: 'S' | 'M' | 'L') =>
           computePixelGridBounds(
             bake(f.frameIndex, makePlayerAppearance(tier, 2, hairStyle, 'blonde', 'normal')),
@@ -437,7 +439,7 @@ describe('v12.34.0 hand-crafted 2D pixel SD sprites', () => {
       (k) => makePlayerAppearance('M', 3, 'curly', PLAYER_HAIR_COLOR_IDS[k], 'normal'),
       PLAYER_HAIR_COLOR_IDS.length,
     );
-    expect(PLAYER_HAIR_STYLE_IDS).toHaveLength(14);
+    expect(PLAYER_HAIR_STYLE_IDS).toHaveLength(17); // v12.73 +curly_top, man_bun, headband
     expect(PLAYER_HAIR_COLOR_IDS).toHaveLength(8);
     // every pair of hairstyles differs by a readable cluster, not a stray pixel
     const front = PLAYER_HAIR_STYLE_IDS.map((h) => bake(FRONT_FRAME, makePlayerAppearance('M', 3, h, 'dark_brown', 'normal')));
