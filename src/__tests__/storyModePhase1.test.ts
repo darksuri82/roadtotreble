@@ -232,6 +232,8 @@ describe('Story Mode Phase 1 — Framework, Data Integrity, UCL R16, Checklists 
     const bundle = await loadStoryScenarioBundle('1516_leicester');
     const hydrated = hydrateStoryScenarioBundle(bundle);
     const vardyId = bundle.missionTargets.vardyId!;
+    // v12.72.0: ★2 needs two of the trio awakened
+    const secondTrioId = bundle.missionTargets.leicesterTrioIds!.find((id) => id !== vardyId)!;
 
     const baseSeason = {
       currentRound: 38,
@@ -250,6 +252,13 @@ describe('Story Mode Phase 1 — Framework, Data Integrity, UCL R16, Checklists 
           originalOvr: 83,
           ovrGain: 4,
           round: 22,
+          competition: 'league' as const,
+          statDeltas: [],
+        },
+        [secondTrioId]: {
+          originalOvr: 84,
+          ovrGain: 4,
+          round: 27,
           competition: 'league' as const,
           statDeltas: [],
         },
@@ -292,9 +301,9 @@ describe('Story Mode Phase 1 — Framework, Data Integrity, UCL R16, Checklists 
           makeStanding(USER_CLUB_ID, 89, 3, 22, true),
           makeStanding('che_0708', 85, 3, 26, false),
         ],
-        allPlayerStats: { [parkId]: makeStats(parkId, 7, 5) },
+        allPlayerStats: { [parkId]: makeStats(parkId, 9, 8) },
         cupPlayerStats: { [parkId]: makeStats(parkId, 1, 1) },
-        uclPlayerStats: { [parkId]: makeStats(parkId, 0, 1) }, // total 15 G+A!
+        uclPlayerStats: { [parkId]: makeStats(parkId, 0, 1) }, // total 20 G+A (v12.72.0 target)
         cup: null,
         ucl: {
           stage: 'completed',

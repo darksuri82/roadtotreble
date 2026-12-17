@@ -165,7 +165,7 @@ describe('Story Mode Phase 2 — All 7 Scenarios Playable, Data Integrity, UCL R
         [kane]: makeStats(kane, 22, 5),
         [son]: makeStats(son, 14, 7),
         [eriksen]: makeStats(eriksen, 5, 6),
-        [alli]: makeStats(alli, 0, 0), // total = 59
+        [alli]: makeStats(alli, 28, 12), // total = 99 (v12.72.0: target 100)
       },
       cupPlayerStats: {},
       uclPlayerStats: {},
@@ -173,32 +173,32 @@ describe('Story Mode Phase 2 — All 7 Scenarios Playable, Data Integrity, UCL R
       ucl: { completed: true, championTeamId: USER_CLUB_ID },
     } as unknown as SeasonState;
 
-    const at59 = evaluateStoryChecklist({
+    const at99 = evaluateStoryChecklist({
       storyMode: hydrated.runtimeState,
       season: baseSeason,
       starters: hydrated.userStarters,
       bench: hydrated.userBench,
     });
-    expect(at59.items[0].status).toBe('achieved'); // EPL title
-    expect(at59.items[1].status).toBe('failed'); // DESK 59 < 60
-    expect(at59.items[2].status).toBe('achieved'); // UCL + EPL double
-    expect(at59.starsEarned).toBe(2);
+    expect(at99.items[0].status).toBe('achieved'); // EPL title
+    expect(at99.items[1].status).toBe('failed'); // DESK 99 < 100
+    expect(at99.items[2].status).toBe('achieved'); // UCL + EPL double
+    expect(at99.starsEarned).toBe(2);
 
-    const at60 = evaluateStoryChecklist({
+    const at100 = evaluateStoryChecklist({
       storyMode: hydrated.runtimeState,
       season: {
         ...baseSeason,
         allPlayerStats: {
           ...baseSeason.allPlayerStats,
-          [alli]: makeStats(alli, 1, 0), // total = 60
+          [alli]: makeStats(alli, 29, 12), // total = 100
         },
       },
       starters: hydrated.userStarters,
       bench: hydrated.userBench,
     });
-    expect(at60.items[1].status).toBe('achieved');
-    expect(at60.starsEarned).toBe(3);
-    expect(at60.isAllClear).toBe(true);
+    expect(at100.items[1].status).toBe('achieved');
+    expect(at100.starsEarned).toBe(3);
+    expect(at100.isAllClear).toBe(true);
   });
 
   it('hydrates 03-04 Arsenal with winter-only transfer windows [99,19,99], €30M budget & exact 03-04 UCL R16', async () => {
@@ -276,32 +276,40 @@ describe('Story Mode Phase 2 — All 7 Scenarios Playable, Data Integrity, UCL R
     expect(unbeatenDouble.starsEarned).toBe(3);
     expect(unbeatenDouble.isAllClear).toBe(true);
 
-    // 1 loss even with league title + UCL fails Stars 2 & 3
-    const oneLoss = evaluateStoryChecklist({
-      storyMode: hydrated.runtimeState,
-      season: {
-        leagueId: 'epl',
-        clubs: hydrated.domesticClubs,
-        schedule: [],
-        currentRound: 38,
-        totalRounds: 38,
-        standings: [
-          makeStanding(USER_CLUB_ID, 91, 1, 25, true),
-          makeStanding('che_0304', 79, 7, 30, false),
-        ],
-        playerStats: {},
-        allPlayerStats: {},
-        cupPlayerStats: {},
-        uclPlayerStats: {},
-        ucl: { completed: true, championTeamId: USER_CLUB_ID },
-      } as unknown as SeasonState,
-      starters: hydrated.userStarters,
-      bench: hydrated.userBench,
-    });
-    expect(oneLoss.items[0].status).toBe('achieved');
-    expect(oneLoss.items[1].status).toBe('failed');
-    expect(oneLoss.items[2].status).toBe('failed');
-    expect(oneLoss.starsEarned).toBe(1);
+    // v12.72.0: ★2 = title with 3 losses at most, ★3 = unbeaten title OR league + UCL double
+    const withLosses = (lost: number, uclChampion: string) =>
+      evaluateStoryChecklist({
+        storyMode: hydrated.runtimeState,
+        season: {
+          leagueId: 'epl',
+          clubs: hydrated.domesticClubs,
+          schedule: [],
+          currentRound: 38,
+          totalRounds: 38,
+          standings: [
+            makeStanding(USER_CLUB_ID, 91, lost, 25, true),
+            makeStanding('che_0304', 79, 7, 30, false),
+          ],
+          playerStats: {},
+          allPlayerStats: {},
+          cupPlayerStats: {},
+          uclPlayerStats: {},
+          ucl: { completed: true, championTeamId: uclChampion },
+        } as unknown as SeasonState,
+        starters: hydrated.userStarters,
+        bench: hydrated.userBench,
+      });
+    const threeLossDouble = withLosses(3, USER_CLUB_ID);
+    expect(threeLossDouble.items[0].status).toBe('achieved');
+    expect(threeLossDouble.items[1].status).toBe('achieved');
+    expect(threeLossDouble.items[2].status).toBe('achieved');
+    expect(threeLossDouble.starsEarned).toBe(3);
+
+    const fourLossNoUcl = withLosses(4, 'por_0304');
+    expect(fourLossNoUcl.items[0].status).toBe('achieved');
+    expect(fourLossNoUcl.items[1].status).toBe('failed');
+    expect(fourLossNoUcl.items[2].status).toBe('failed');
+    expect(fourLossNoUcl.starsEarned).toBe(1);
   });
 
   it('hydrates 13-14 Atletico with 20 La Liga clubs, 35-club 5-league pool & exact 13-14 UCL R16', async () => {

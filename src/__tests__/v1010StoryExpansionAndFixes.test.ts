@@ -131,10 +131,11 @@ describe('v10.1.0 — 23-24 Leverkusen & 09-10 Inter Scenarios, 2-Tier Transfer 
     expect(started.season!.budgetState?.transferCashM).toBe(50);
   });
 
-  it('evaluates 23-24 Leverkusen 3-star checklist accurately (Title, Trio Awakening + Wirtz 18+ G+A, Unbeaten or DFB-Pokal Double)', async () => {
+  it('evaluates 23-24 Leverkusen 3-star checklist accurately (Title, 2 of Trio Awakened + Wirtz 18+ G+A, Unbeaten or DFB-Pokal Double)', async () => {
     const bundle = await loadStoryScenarioBundle('2324_leverkusen');
     const hydrated = hydrateStoryScenarioBundle(bundle);
     const wirtzId = bundle.missionTargets.wirtzId!;
+    const secondTrioId = bundle.missionTargets.leverkusenTrioIds!.find((id) => id !== wirtzId)!;
 
     const baseSeason = {
       leagueId: 'bundesliga',
@@ -157,10 +158,18 @@ describe('v10.1.0 — 23-24 Leverkusen & 09-10 Inter Scenarios, 2-Tier Transfer 
           competition: 'league' as const,
           statDeltas: [],
         },
+        // v12.72.0: ★2 needs two of the trio awakened
+        [secondTrioId]: {
+          originalOvr: 84,
+          ovrGain: 3,
+          round: 26,
+          competition: 'league' as const,
+          statDeltas: [],
+        },
       },
     } as unknown as SeasonState;
 
-    // Unbeaten title + Wirtz awakened + 18 G+A -> 3 stars!
+    // Unbeaten title + Wirtz & one more of the trio awakened + 18 G+A -> 3 stars!
     const unbeaten3 = evaluateStoryChecklist({
       storyMode: hydrated.runtimeState,
       season: baseSeason,
@@ -258,7 +267,7 @@ describe('v10.1.0 — 23-24 Leverkusen & 09-10 Inter Scenarios, 2-Tier Transfer 
     ).toBe(true);
   });
 
-  it('evaluates 09-10 Inter Treble 3-star checklist accurately (Serie A, Trio 45+ & Milito 18+, Italian Treble)', async () => {
+  it('evaluates 09-10 Inter Treble 3-star checklist accurately (Serie A, Trio 90+ & Milito 28+, Italian Treble)', async () => {
     const bundle = await loadStoryScenarioBundle('0910_inter');
     const hydrated = hydrateStoryScenarioBundle(bundle);
     const [militoId, sneijderId, etooId] =
@@ -273,9 +282,10 @@ describe('v10.1.0 — 23-24 Leverkusen & 09-10 Inter Scenarios, 2-Tier Transfer 
         makeStanding('rom_0910', 80, 6, 41, 38, false),
       ],
       allPlayerStats: {
-        [militoId]: makeStats(militoId, 20, 4),
-        [sneijderId]: makeStats(sneijderId, 6, 9),
-        [etooId]: makeStats(etooId, 12, 4), // total = 55, Milito 20 goals
+        // v12.72.0: ★2 = trio 90 league G+A and Milito 28 league goals
+        [militoId]: makeStats(militoId, 29, 6),
+        [sneijderId]: makeStats(sneijderId, 8, 16),
+        [etooId]: makeStats(etooId, 16, 15), // total = 90, Milito 29 goals
       },
       cupPlayerStats: {},
       uclPlayerStats: {},

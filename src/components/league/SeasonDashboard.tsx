@@ -1824,10 +1824,12 @@ export function SeasonDashboard() {
             ) : (
               <div className="empty-state">
                 <strong className="block text-sm text-white">
-                  {league.koreanName} 2026-27 개막 준비 완료
+                  {league.koreanName} {state.storyMode ? state.storyMode.seasonLabel : '2026-27'} 개막 준비 완료
                 </strong>
                 <span>
-                  {josa(season.replacedClubName, '을/를')} 대신해 참가했습니다. 상대 전술과 포메이션을 확인하고 개막전을 지휘하세요.
+                  {state.storyMode
+                    ? `${state.userClub.name}의 ${state.storyMode.seasonLabel} 시즌 첫 경기입니다. 상대 전술과 포메이션을 확인하고 개막전을 지휘하세요.`
+                    : `${josa(season.replacedClubName, '을/를')} 대신해 참가했습니다. 상대 전술과 포메이션을 확인하고 개막전을 지휘하세요.`}
                 </span>
               </div>
             )}
@@ -2000,7 +2002,6 @@ export function SeasonDashboard() {
                 }}
               />
               {isViewingUserLeague &&
-                !state.storyMode &&
                 (season.monthlyAwards?.history?.length ?? 0) > 0 && (
                   <MonthlyAwardsHistoryCard
                     history={season.monthlyAwards!.history}
@@ -2197,7 +2198,9 @@ export function SeasonDashboard() {
                   : '이번 시즌 이적시장이 모두 마감되었습니다'}
               </h3>
               <p className="mx-auto max-w-xl text-xs leading-relaxed text-slate-400 break-keep">
-                이적시장 개장 시 3구단 룰렛으로 추첨된 구단의 2026-27 스쿼드를 탐색하고 최대 3회 영입 협상을 시도할 수 있습니다. (리그 순위가 높을수록 타 구단 영입 제안 수신 확률·건수 증가)
+                {state.storyMode
+                  ? `이적시장이 열리면 ${state.storyMode.seasonLabel} 시즌 자국 리그 구단과 타 리그 상위 구단의 당시 스쿼드에서 현금으로 영입·매각할 수 있습니다. (리그 순위가 높을수록 타 구단 영입 제안 수신 확률·건수 증가)`
+                  : '이적시장이 열리면 5대 리그 95개 구단 선수를 현금으로 영입·매각할 수 있습니다. (리그 순위가 높을수록 타 구단 영입 제안 수신 확률·건수 증가)'}
               </p>
             </div>
           )}

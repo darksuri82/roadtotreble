@@ -16,7 +16,15 @@ import { evaluatePositionFit } from './positionEngine';
 export interface LineupConstraintOptions {
   unavailableIds?: ReadonlySet<string> | null;
   individualRoles?: readonly PlayerIndividualRoleAssignment[] | null;
+  /**
+   * v12.72.0: 스토리 집중 육성 대상처럼 "선발로 남겨야 하는" 선수. 주 포지션 칸이 있을 때만 우대한다
+   * (포지션을 벗어난 기용·부상 선수는 우대하지 않는다).
+   */
+  preferStartIds?: ReadonlySet<string> | null;
 }
+
+/** 주 포지션에 선 우대 선수 1명당 OVR 환산 가산 (선택용 가중치일 뿐 능력치에는 영향 없음). */
+const PREFER_START_OVR_BONUS = 8;
 
 /** An injured / suspended starter only stays in the XI when no fit player is left to take the slot. */
 const UNAVAILABLE_STARTER_PENALTY = 400;
@@ -231,12 +239,14 @@ function evaluateFullLineupObjective(
   userClubName: string | null = null,
   roleLookup: Map<string, PlayerIndividualRoleAssignment['roleId']> | null = null,
   unavailableIds: ReadonlySet<string> | null = null,
+  preferStartIds: ReadonlySet<string> | null = null,
 ): number {
   const slots = FORMATIONS[formation].slots;
   let effectiveOvrSum = 0;
   let fitShapeBonus = 0;
   let roleBonus = 0;
   let unavailablePenalty = 0;
+  let preferBonus = 0;
 
   for (let i = 0; i < slots.length; i += 1) {
     const player = starters[i];
@@ -253,11 +263,12 @@ function evaluateFullLineupObjective(
     else if (fit.fit === 'severe') fitShapeBonus -= 18;
     if (roleLookup) roleBonus += roleSuitabilityOvrBonus(player, i, formation, roleLookup, managerTraitId);
     if (unavailableIds?.has(player.id)) unavailablePenalty += UNAVAILABLE_STARTER_PENALTY;
+    else if (fit.fit === 'main' && preferStartIds?.has(player.id)) preferBonus += PREFER_START_OVR_BONUS;
   }
 
   const chem = calculateChemistry(formation, starters, tactic, managerTraitId, undefined, { userClubName });
   // Chemistry OVR bonus applies across the whole XI (11 players) plus gentle tie-breaker on total chemistry
-  return effectiveOvrSum + chem.chemistryOvrBonus * 11 + chem.total * 0.08 + fitShapeBonus + roleBonus - unavailablePenalty;
+  return effectiveOvrSum + chem.chemistryOvrBonus * 11 + chem.total * 0.08 + fitShapeBonus + roleBonus - unavailablePenalty + preferBonus;
 }
 
 const BENCH_LINE_ORDER: Record<Player['position'], number> = {
@@ -300,6 +311,8 @@ export function optimizeBestLineup(
   const roleLookup = buildRoleLookup(options.individualRoles);
   const unavailableIds =
     options.unavailableIds && options.unavailableIds.size > 0 ? options.unavailableIds : null;
+  const preferStartIds =
+    options.preferStartIds && options.preferStartIds.size > 0 ? options.preferStartIds : null;
   const pool: Player[] = [];
   const seen = new Set<string>();
 
@@ -340,7 +353,11 @@ export function optimizeBestLineup(
         ? roleSuitabilityOvrBonus(player, slots.indexOf(slot), formation, roleLookup, managerTraitId) * 10
         : 0;
       const unavailable = unavailableIds?.has(player.id) ? UNAVAILABLE_STARTER_PENALTY * 10 : 0;
-      return fit.effectiveOvr * 10 + fitBonus + roleBonus - unavailable;
+      const prefer =
+        !unavailable && fit.fit === 'main' && preferStartIds?.has(player.id)
+          ? PREFER_START_OVR_BONUS * 10
+          : 0;
+      return fit.effectiveOvr * 10 + fitBonus + roleBonus - unavailable + prefer;
     }),
   );
 
@@ -370,6 +387,7 @@ export function optimizeBestLineup(
     userClubName,
     roleLookup,
     unavailableIds,
+    preferStartIds,
   );
 
   for (let pass = 0; pass < 6; pass += 1) {
@@ -388,6 +406,7 @@ export function optimizeBestLineup(
           userClubName,
           roleLookup,
           unavailableIds,
+          preferStartIds,
         );
         if (candidateScore > bestScore + 0.001) {
           bestScore = candidateScore;
@@ -412,6 +431,7 @@ export function optimizeBestLineup(
           userClubName,
           roleLookup,
           unavailableIds,
+          preferStartIds,
         );
         if (candidateScore > bestScore + 0.001) {
           bestScore = candidateScore;

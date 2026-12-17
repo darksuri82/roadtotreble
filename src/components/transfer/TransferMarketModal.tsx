@@ -42,7 +42,7 @@ import {
   type SellingClubStanceInfo,
   type TransferNegotiationResult,
 } from '../../engine/cashTransferEngine';
-import { getPlayerAge, isPlayerRetiringLocked } from '../../engine/dynastyAgingEngine';
+import { formatKnownPlayerAge, isPlayerRetiringLocked } from '../../engine/dynastyAgingEngine';
 import {
   createQuickChemEvaluator,
   type MarketPreviewSlotRef,
@@ -1488,7 +1488,7 @@ function TransferMarketModalInner({
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400 tabular-nums">
                 <span className="truncate">
-                  {row.club.name} · {row.leagueLabel} {row.clubRank}위 · {getPlayerAge(row.player)}세
+                  {row.club.name} · {row.leagueLabel} {row.clubRank}위{formatKnownPlayerAge(row.player) ? ` · ${formatKnownPlayerAge(row.player)}` : ''}
                 </span>
                 {row.isNfs ? (
                   <span className="rounded border border-rose-400/50 bg-rose-500/[0.16] px-1.5 py-px text-[9px] font-black text-rose-200 whitespace-nowrap shrink-0">
@@ -2542,9 +2542,11 @@ function TransferMarketModalInner({
                                           code={b.player.nationalityCode}
                                           size="xs"
                                         />
-                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                          {getPlayerAge(b.player)}세
-                                        </span>
+                                        {formatKnownPlayerAge(b.player) && (
+                                          <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                            {formatKnownPlayerAge(b.player)}
+                                          </span>
+                                        )}
                                         {renderManagerFitTag(b.player)}
                                       </div>
                                       <button
@@ -2742,9 +2744,11 @@ function TransferMarketModalInner({
                                           code={loan.player.nationalityCode}
                                           size="xs"
                                         />
-                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                          {getPlayerAge(loan.player)}세
-                                        </span>
+                                        {formatKnownPlayerAge(loan.player) && (
+                                          <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                            {formatKnownPlayerAge(loan.player)}
+                                          </span>
+                                        )}
                                         {renderManagerFitTag(loan.player)}
                                       </div>
                                       <button
@@ -2934,9 +2938,11 @@ function TransferMarketModalInner({
                                         code={t.player.nationalityCode}
                                         size="xs"
                                       />
-                                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                        {getPlayerAge(t.player)}세
-                                      </span>
+                                      {formatKnownPlayerAge(t.player) && (
+                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                          {formatKnownPlayerAge(t.player)}
+                                        </span>
+                                      )}
                                       {renderManagerFitTag(t.player)}
                                     </div>
                                     <button
@@ -3097,9 +3103,11 @@ function TransferMarketModalInner({
                                         code={fa.player.nationalityCode}
                                         size="xs"
                                       />
-                                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                        {getPlayerAge(fa.player)}세
-                                      </span>
+                                      {formatKnownPlayerAge(fa.player) && (
+                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                          {formatKnownPlayerAge(fa.player)}
+                                        </span>
+                                      )}
                                       {renderManagerFitTag(fa.player)}
                                     </div>
                                     <button
@@ -3253,9 +3261,11 @@ function TransferMarketModalInner({
                                           code={b.player.nationalityCode}
                                           size="xs"
                                         />
-                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                          {getPlayerAge(b.player)}세
-                                        </span>
+                                        {formatKnownPlayerAge(b.player) && (
+                                          <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                            {formatKnownPlayerAge(b.player)}
+                                          </span>
+                                        )}
                                         {renderManagerFitTag(b.player)}
                                       </div>
                                       <button
@@ -3412,9 +3422,11 @@ function TransferMarketModalInner({
                                         code={row.player.nationalityCode}
                                         size="xs"
                                       />
-                                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                        {getPlayerAge(row.player)}세
-                                      </span>
+                                      {formatKnownPlayerAge(row.player) && (
+                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                          {formatKnownPlayerAge(row.player)}
+                                        </span>
+                                      )}
                                       {renderManagerFitTag(row.player)}
                                     </div>
                                     <button
@@ -3582,8 +3594,12 @@ function TransferMarketModalInner({
                             </div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums">
                               <strong className="text-slate-200">OVR {fa.ovr}</strong>
-                              <span>·</span>
-                              <span>{getPlayerAge(fa)}세</span>
+                              {formatKnownPlayerAge(fa) && (
+                                <>
+                                  <span>·</span>
+                                  <span>{formatKnownPlayerAge(fa)}</span>
+                                </>
+                              )}
                               <span>·</span>
                               <span
                                 className={
@@ -4273,8 +4289,12 @@ function TransferMarketModalInner({
                             <span className="truncate">
                               {row.club.name} · {row.leagueLabel} {row.clubRank}위
                             </span>
-                            <span>·</span>
-                            <span className="shrink-0">{getPlayerAge(row.player)}세</span>
+                            {formatKnownPlayerAge(row.player) && (
+                              <>
+                                <span>·</span>
+                                <span className="shrink-0">{formatKnownPlayerAge(row.player)}</span>
+                              </>
+                            )}
                             {!row.isNfs && !row.isNegotiationFailed && !row.isSoleGk && !row.isRetiring && (
                               <span
                                 title={row.stance.reason}
@@ -4703,8 +4723,12 @@ function TransferMarketModalInner({
                             </span>
                             <span>·</span>
                             <span>추정 €{marketValueM}M</span>
-                            <span>·</span>
-                            <span>{getPlayerAge(player)}세</span>
+                            {formatKnownPlayerAge(player) && (
+                              <>
+                                <span>·</span>
+                                <span>{formatKnownPlayerAge(player)}</span>
+                              </>
+                            )}
                             {st && st.appearances > 0 && (
                               <>
                                 <span>·</span>

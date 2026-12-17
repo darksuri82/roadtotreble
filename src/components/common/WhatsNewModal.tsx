@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.67.0 ~ v12.71.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.68.0 ~ v12.72.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12710' | 'v12700' | 'v12690' | 'v12680' | 'v12670';
+type WhatsNewTabId = 'v12720' | 'v12710' | 'v12700' | 'v12690' | 'v12680';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12720', label: '원정 다득점·별 조건 재조정', badge: '12.72.0' },
   { id: 'v12710', label: '편을 아는 관중·휘슬 없는 골킥·막판 드라마', badge: '12.71.0' },
   { id: 'v12700', label: '잘리지 않는 머리카락·구단마다 다른 골키퍼·각성 순간의 주인공', badge: '12.70.0' },
   { id: 'v12690', label: '개인기 뒤 질주·능력만큼 붙는 볼 터치·빠른 선수의 치달', badge: '12.69.0' },
   { id: 'v12680', label: '역제안까지 계산한 예산·기다리지 않는 버튼·Esc로 닫히는 창', badge: '12.68.0' },
-  { id: 'v12670', label: '실제 소속 그대로·공식 스쿼드로 채운 선수층·바로잡은 선수 이름', badge: '12.67.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12710');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12720');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,48 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12720' && (
+            <UpdateSheet
+              version="v12.72.0"
+              isLatest
+              headline="그 시절 UCL은 원정 골이 승부를 가릅니다"
+              sections={[
+                {
+                  title: '스토리 UCL',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">원정 다득점</strong>: 2021-22 이전 스토리 UCL은 합산이 같으면 원정 골이 많은 팀이 올라가고, 원정 골까지 같을 때만 연장전으로 갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">화면 표시</strong>: 2차전 합산 배너 · 대진표 · 경기 상세에 원정 골 우위와 배지가 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '별 · 난이도',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">별 조건 재조정</strong>: 넘기기만 해도 따이던 ★2는 집중 육성과 지휘가 필요하게, 거의 불가능하던 아스널 별은 운이 따르면 닿게 맞췄습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-rose-300">난이도 표기</strong>: 인테르 도전, 아스널 · 맨유 · 아틀레티코 · 레버쿠젠 어려움, 레스터 · 토트넘 극한.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">도감 · 결산</strong>: 딴 별 자리에 불이 들어오고, 결산에 실제 역사 비교와 UCL 없는 시나리오의 시즌 시상이 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12710' && (
             <UpdateSheet
               version="v12.71.0"
-              isLatest
               headline="원정 골에는 원정석만 환호합니다"
               sections={[
                 {
@@ -344,41 +382,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-slate-200">Esc · Tab</strong>: 모든 창이 Esc로 닫히고, 파훼 알림은 눌러서 펼치는 작은 칩입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12670' && (
-            <UpdateSheet
-              version="v12.67.0"
-              headline="룰렛에 나오는 선수가 실제 소속 · 실제 이름 그대로입니다"
-              sections={[
-                {
-                  title: '소속 · 선수층',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">실제 소속</strong>: EA SPORTS FC 27 공식 스쿼드 기준으로 151명을 옮기고, 112개 구단 밖 선수 53명을 정리했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">실제 선수로 보강</strong>: 얇아진 24개 구단에 그 구단의 실제 선수 37명을 더했습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '이름 · 설명',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">한국 언론 표기</strong>: '펠난데스'는 '페르난데스', '자메스'는 '제임스'로 870명을 고쳤습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">현재 소속 설명</strong>: 스카우트 노트 · 경력 · 팀 득점원이 지금 구단을 말합니다.
                       </p>
                     </>
                   ),

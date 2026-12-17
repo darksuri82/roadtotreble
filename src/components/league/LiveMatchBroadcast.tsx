@@ -99,6 +99,7 @@ import { PitchMatch2D } from './PitchMatch2D';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
 import type { PitchLiveHalfReport } from './PitchMatch2D';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
+import { isTwoLegTieLevel } from '../../engine/twoLegTieRules';
 
 export interface LiveMatchBroadcastOverride {
   state: {
@@ -688,8 +689,13 @@ export function LiveMatchBroadcast({
       const isTiedKo = Boolean(
         halftime.isKnockoutDecider &&
           fr &&
-          (halftime.aggHomeBeforeMatch ?? 0) + (fr.homeGoals90 ?? fr.homeGoals) ===
-            (halftime.aggAwayBeforeMatch ?? 0) + (fr.awayGoals90 ?? fr.awayGoals),
+          isTwoLegTieLevel({
+            aggHomeBefore: halftime.aggHomeBeforeMatch,
+            aggAwayBefore: halftime.aggAwayBeforeMatch,
+            homeGoals: fr.homeGoals90 ?? fr.homeGoals,
+            awayGoals: fr.awayGoals90 ?? fr.awayGoals,
+            awayGoalsRule: halftime.awayGoalsRule,
+          }),
       );
       if (isTiedKo) {
         halfCompleteTimerRef.current = window.setTimeout(() => {
@@ -816,10 +822,13 @@ export function LiveMatchBroadcast({
   const needsExtraTimeAt90 = Boolean(
     halftime.isKnockoutDecider &&
       fullResult &&
-      (halftime.aggHomeBeforeMatch ?? 0) +
-        (fullResult.homeGoals90 ?? fullResult.homeGoals) ===
-        (halftime.aggAwayBeforeMatch ?? 0) +
-          (fullResult.awayGoals90 ?? fullResult.awayGoals),
+      isTwoLegTieLevel({
+        aggHomeBefore: halftime.aggHomeBeforeMatch,
+        aggAwayBefore: halftime.aggAwayBeforeMatch,
+        homeGoals: fullResult.homeGoals90 ?? fullResult.homeGoals,
+        awayGoals: fullResult.awayGoals90 ?? fullResult.awayGoals,
+        awayGoalsRule: halftime.awayGoalsRule,
+      }),
   );
   const penaltiesData = fullResult?.extraTime?.penalties ?? null;
   const isPenaltiesDone =
@@ -2640,16 +2649,29 @@ export function LiveMatchBroadcast({
               const userAgg = home.isUser ? liveAggHome : liveAggAway;
               const oppAgg = home.isUser ? liveAggAway : liveAggHome;
               const diff = userAgg - oppAgg;
+              // v12.72.0: 원정 다득점 시대(스토리 2021-22 이전 UCL)는 합산 동률에서 원정골을 본다.
+              const homeAwayGoals = halftime.aggHomeBeforeMatch ?? 0;
+              const awayAwayGoals = liveAwayGoals;
+              const awayGoalEdge = halftime.awayGoalsRule
+                ? (home.isUser ? homeAwayGoals - awayAwayGoals : awayAwayGoals - homeAwayGoals)
+                : 0;
+              const edge = diff !== 0 ? diff : awayGoalEdge;
               const statusText =
                 diff > 0
                   ? `합산 +${diff} 우위`
                   : diff < 0
                     ? `합산 ${diff} · ${Math.abs(diff)}골 필요`
-                    : '합산 동률';
+                    : halftime.awayGoalsRule
+                      ? awayGoalEdge > 0
+                        ? '합산 동률 · 원정골 우위'
+                        : awayGoalEdge < 0
+                          ? '합산 동률 · 원정골 열세'
+                          : '합산·원정골 동률'
+                      : '합산 동률';
               const statusCls =
-                diff > 0
+                edge > 0
                   ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
-                  : diff < 0
+                  : edge < 0
                     ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
                     : 'border-amber-400/45 bg-amber-500/15 text-amber-200';
               return (
@@ -2658,6 +2680,9 @@ export function LiveMatchBroadcast({
                     <span className="hud-chip">
                       1차전 {halftime.aggHomeBeforeMatch}:{halftime.aggAwayBeforeMatch}
                     </span>
+                    {halftime.awayGoalsRule && (
+                      <span className="hud-chip font-semibold text-slate-300">원정 다득점</span>
+                    )}
                     <span className="font-extrabold text-sky-200">
                       AGG{' '}
                       <span className="text-amber-300 font-black">

@@ -70,16 +70,18 @@ export function StorySummaryCard() {
 
         {/* Big 3-Star Display */}
         <div className="flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-canvas px-3.5 py-2 sm:px-4 sm:py-2.5 shrink-0">
-          {[1, 2, 3].map((idx) => {
-            const achieved = storyChecklist.items[idx - 1]?.status === 'achieved';
+          {([1, 2, 3] as const).map((idx) => {
+            const achieved =
+              storyChecklist.items.find((it) => it.starIndex === idx)?.status === 'achieved';
             return (
               <Star
                 key={idx}
                 className={`h-7 w-7 ${
                   achieved
-                    ? 'fill-amber-400 text-amber-300'
+                    ? 'star-reveal fill-amber-400 text-amber-300'
                     : 'text-slate-700'
                 }`}
+                style={achieved ? { animationDelay: `${(idx - 1) * 140}ms` } : undefined}
               />
             );
           })}

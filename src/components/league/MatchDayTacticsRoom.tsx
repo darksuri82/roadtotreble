@@ -134,6 +134,8 @@ interface MatchDayTacticsRoomProps {
     homeLeg1Goals: number;
     awayLeg1Goals: number;
     isUserHomeLeg2: boolean;
+    /** v12.72.0: 원정 다득점 규정 (스토리 2021-22 이전 UCL) */
+    awayGoalsRule?: boolean;
   } | null;
   tacticalHistory?: readonly TacticalHistoryEntry[];
   staffCoachId?: StaffCoachId | null;
@@ -822,8 +824,16 @@ export function MatchDayTacticsRoom({
             : diff < 0
               ? 'border-rose-500/45 bg-rose-950/30'
               : 'border-amber-400/45 bg-amber-950/25';
-        const neededText =
-          diff > 0
+        // v12.72.0: 2차전 홈팀의 1차전 골은 전부 원정골이다.
+        const userAwayGoals = firstLegBanner.isUserHomeLeg2 ? userLeg1 : 0;
+        const oppAwayGoals = firstLegBanner.isUserHomeLeg2 ? 0 : oppLeg1;
+        const neededText = firstLegBanner.awayGoalsRule
+          ? diff > 0
+            ? `현재 합산 +${diff}골 리드 · 원정 다득점 적용, 합산이 같아지면 원정골이 많은 팀이 진출`
+            : diff < 0
+              ? `현재 합산 ${Math.abs(diff)}골 차 열세 · ${Math.abs(diff) + 1}골 차 이상 승리 시 진출, ${Math.abs(diff)}골 차 승리는 원정골로 판가름`
+              : `현재 합산 동점 · 2차전 승리 시 진출, 무승부는 원정골로 판가름 (원정골 우리 ${userAwayGoals} · 상대 ${oppAwayGoals})`
+          : diff > 0
             ? `현재 합산 +${diff}골 리드 · 2차전 무승부 또는 ${diff - 1}골 차 이내 패배까지 진출`
             : diff < 0
               ? `현재 합산 ${Math.abs(diff)}골 차 열세 · ${Math.abs(diff)}골 차 승리 시 연장전, ${Math.abs(diff) + 1}골 차 이상 승리 시 직행!`

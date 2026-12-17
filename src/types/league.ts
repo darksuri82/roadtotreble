@@ -327,6 +327,8 @@ export interface LiveHalftimeState {
   isKnockoutDecider?: boolean; // Single-leg cup/final OR 2nd-leg UCL tie
   aggHomeBeforeMatch?: number; // For 2nd-leg UCL tie: home team's 1st-leg goals
   aggAwayBeforeMatch?: number; // For 2nd-leg UCL tie: away team's 1st-leg goals
+  /** v12.72.0: 원정 다득점 규정(2021-22 이전 시즌의 스토리 UCL 2차전) */
+  awayGoalsRule?: boolean;
   homeTeamId: string;
   awayTeamId: string;
   isUserHome: boolean;

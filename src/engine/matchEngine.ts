@@ -118,6 +118,7 @@ import {
   type TeamStyleMatchImpact,
 } from './teamStyleEngine';
 import { josa } from '../utils/josa';
+import { isTwoLegTieLevel, resolveTwoLegLeader } from './twoLegTieRules';
 
 export const USER_CLUB_ID = 'user-club';
 
@@ -5051,12 +5052,17 @@ export function resimulateRemainingExtraTime(params: {
   let penalties = currentResult.extraTime?.penalties;
   let winnerTeamId = currentResult.extraTime?.winnerTeamId ?? homeClub.id;
   if (endMinute === 120) {
-    const aggHome = (halftime.aggHomeBeforeMatch ?? 0) + totalHomeGoals;
-    const aggAway = (halftime.aggAwayBeforeMatch ?? 0) + totalAwayGoals;
-    if (aggHome > aggAway) {
+    const etLeader = resolveTwoLegLeader({
+      aggHomeBefore: halftime.aggHomeBeforeMatch,
+      aggAwayBefore: halftime.aggAwayBeforeMatch,
+      homeGoals: totalHomeGoals,
+      awayGoals: totalAwayGoals,
+      awayGoalsRule: halftime.awayGoalsRule,
+    });
+    if (etLeader === 'home') {
       winnerTeamId = homeClub.id;
       penalties = undefined;
-    } else if (aggAway > aggHome) {
+    } else if (etLeader === 'away') {
       winnerTeamId = awayClub.id;
       penalties = undefined;
     } else {
@@ -5789,6 +5795,8 @@ export function simulateExtraTimeAndPenalties(params: {
   userContext?: UserMatchContext;
   aggHomeBeforeMatch?: number;
   aggAwayBeforeMatch?: number;
+  /** v12.72.0: 원정 다득점 규정 (스토리 2021-22 이전 UCL 2차전) */
+  awayGoalsRule?: boolean;
   extraTimeSubIds?: string[];
   rng?: () => number;
 }): MatchResult {
@@ -5801,6 +5809,7 @@ export function simulateExtraTimeAndPenalties(params: {
     userContext,
     aggHomeBeforeMatch,
     aggAwayBeforeMatch,
+    awayGoalsRule = false,
     extraTimeSubIds = [],
     rng = Math.random,
   } = params;
@@ -5815,8 +5824,16 @@ export function simulateExtraTimeAndPenalties(params: {
   const aggBeforeH = aggHomeBeforeMatch ?? 0;
   const aggBeforeA = aggAwayBeforeMatch ?? 0;
 
-  // Already decided in 90 minutes -> return as-is
-  if (aggBeforeH + home90 !== aggBeforeA + away90) {
+  // Already decided in 90 minutes (aggregate, or away goals when that rule applies) -> return as-is
+  if (
+    !isTwoLegTieLevel({
+      aggHomeBefore: aggBeforeH,
+      aggAwayBefore: aggBeforeA,
+      homeGoals: home90,
+      awayGoals: away90,
+      awayGoalsRule,
+    })
+  ) {
     return baseResult;
   }
 
@@ -5938,15 +5955,20 @@ export function simulateExtraTimeAndPenalties(params: {
 
   const totalHomeGoals = home90 + homeEtGoals;
   const totalAwayGoals = away90 + awayEtGoals;
-  const finalAggHome = aggBeforeH + totalHomeGoals;
-  const finalAggAway = aggBeforeA + totalAwayGoals;
+  const etLeader = resolveTwoLegLeader({
+    aggHomeBefore: aggBeforeH,
+    aggAwayBefore: aggBeforeA,
+    homeGoals: totalHomeGoals,
+    awayGoals: totalAwayGoals,
+    awayGoalsRule,
+  });
 
   let penalties: ExtraTimeInfo['penalties'] | undefined;
   let winnerTeamId: string;
 
-  if (finalAggHome > finalAggAway) {
+  if (etLeader === 'home') {
     winnerTeamId = homeClub.id;
-  } else if (finalAggAway > finalAggHome) {
+  } else if (etLeader === 'away') {
     winnerTeamId = awayClub.id;
   } else {
     penalties = simulatePenaltyShootoutOnly({
@@ -6294,6 +6316,8 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
   opponentUserContext?: UserMatchContext;
   aggHomeBeforeMatch?: number;
   aggAwayBeforeMatch?: number;
+  /** v12.72.0: 원정 다득점 규정 */
+  awayGoalsRule?: boolean;
   extraTimeSubIds?: string[];
   opponentExtraTimeSubIds?: string[];
   rng?: () => number;
@@ -6308,6 +6332,7 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
     opponentUserContext,
     aggHomeBeforeMatch,
     aggAwayBeforeMatch,
+    awayGoalsRule = false,
     extraTimeSubIds = [],
     opponentExtraTimeSubIds = [],
     rng = Math.random,
@@ -6463,15 +6488,20 @@ export function simulateExtraTimeSecondHalfAndPenalties(params: {
   const totalAwayEtGoals = awayEt1Goals + awayEt2Goals;
   const totalHomeGoals = home90 + totalHomeEtGoals;
   const totalAwayGoals = away90 + totalAwayEtGoals;
-  const finalAggHome = aggBeforeH + totalHomeGoals;
-  const finalAggAway = aggBeforeA + totalAwayGoals;
+  const etLeader = resolveTwoLegLeader({
+    aggHomeBefore: aggBeforeH,
+    aggAwayBefore: aggBeforeA,
+    homeGoals: totalHomeGoals,
+    awayGoals: totalAwayGoals,
+    awayGoalsRule,
+  });
 
   let penalties: ExtraTimeInfo['penalties'] | undefined;
   let winnerTeamId: string;
 
-  if (finalAggHome > finalAggAway) {
+  if (etLeader === 'home') {
     winnerTeamId = homeClub.id;
-  } else if (finalAggAway > finalAggHome) {
+  } else if (etLeader === 'away') {
     winnerTeamId = awayClub.id;
   } else {
     penalties = simulatePenaltyShootoutOnly({

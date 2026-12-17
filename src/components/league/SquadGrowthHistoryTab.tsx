@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { getPlayerAge } from '../../engine/dynastyAgingEngine';
+import { formatKnownPlayerAge } from '../../engine/dynastyAgingEngine';
 import {
   buildSquadGrowthOverview,
   countGrowthEntriesAfter,
@@ -421,7 +421,7 @@ export function SquadGrowthHistoryTab({
                 <div className="flex min-w-0 items-center gap-1.5 text-xs">
                   <PlayerNameLink player={player} onInspect={onInspectPlayer} />
                   <span className="shrink-0 text-[10px] font-bold text-slate-500">
-                    {player.position} · {getPlayerAge(player)}세
+                    {player.position}{formatKnownPlayerAge(player) ? ` · ${formatKnownPlayerAge(player)}` : ''}
                   </span>
                   <span className="ml-auto shrink-0">
                     <OvrDelta from={summary.initialOvr} to={summary.currentOvr} />

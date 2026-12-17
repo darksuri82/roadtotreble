@@ -1000,6 +1000,58 @@ function Step5Visual() {
           </div>
         </div>
 
+        {/* v12.72.0: 원정 다득점 · 별 조건 재조정 · 스토리 난이도 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">스토리 · 원정 다득점 · 별</span>
+            <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+              v12.72
+            </span>
+          </div>
+          <div className="rounded bg-canvas px-2 py-1.5 text-[9px] font-bold space-y-1" aria-hidden="true">
+            <div className="flex items-center justify-between text-slate-400">
+              <span>18-19 UCL 8강</span>
+              <span className="rounded border border-amber-400/40 bg-amber-500/12 px-1 text-amber-200">원정 다득점</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-200">
+              <span className="w-10 shrink-0 text-slate-400">1차전</span>
+              <span className="flex-1">토트넘 <span className="tabular-nums text-white">1 - 0</span> 맨시티</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-200">
+              <span className="w-10 shrink-0 text-slate-400">2차전</span>
+              <span className="flex-1">맨시티 <span className="tabular-nums text-white">4 - 3</span> 토트넘</span>
+            </div>
+            <div className="flex items-center gap-1.5 border-t border-line pt-1 text-slate-200">
+              <span className="w-10 shrink-0 text-slate-400">합산</span>
+              <span className="flex-1 tabular-nums">4 - 4 · 원정골 <span className="text-emerald-300">3</span> : 0</span>
+              <span className="text-emerald-300">토트넘 진출</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { level: '도전', clubs: '인테르', tone: 'border-emerald-400/40 text-emerald-200' },
+              { level: '어려움', clubs: '아스널 · 맨유 · AT · 레버쿠젠', tone: 'border-amber-400/40 text-amber-200' },
+              { level: '극한', clubs: '레스터 · 토트넘', tone: 'border-rose-400/40 text-rose-200' },
+            ].map((row) => (
+              <div key={row.level} className={`rounded border bg-raised px-1.5 py-1 ${row.tone}`}>
+                <div>{row.level}</div>
+                <div className="mt-0.5 font-semibold text-slate-400 break-keep">{row.clubs}</div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              레스터 ★2 <span className="text-amber-300">3인방 중 2명 각성</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              아스널 ★2 <span className="text-emerald-300">3패 이하 우승</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            2021-22 이전 시즌의 스토리 UCL은 합산이 같으면 원정 골이 많은 팀이 올라갑니다. 별은 누구를 집중 육성하고 어떻게 지휘하느냐에 따라 갈립니다.
+          </p>
+        </div>
+
         {/* v12.71.0: 편을 아는 관중 · 휘슬 없는 골킥 · 막판 드라마 미니 도식 */}
         <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">

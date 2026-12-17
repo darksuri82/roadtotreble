@@ -5,6 +5,34 @@
 
 ---
 
+## [v12.72.0] - 2026-12-17 — 원정 다득점 · 별 조건 재조정 · 스토리 완성도
+
+### 원정 다득점 (`twoLegTieRules.ts` 신규)
+- `resolveTwoLegLeader({aggHomeBefore, aggAwayBefore, homeGoals, awayGoals, awayGoalsRule})` → 'home' | 'away' | null. 규정이 켜지면 합산 동점은 2차전 홈팀의 1차전 득점(= 원정골) 대 2차전 원정팀 득점(연장 포함)으로 가른다. `isTwoLegTieLevel` · `isDecidedByAwayGoals` · `isAwayGoalsEraSeasonLabel`(시즌 라벨 앞 두 자리 < 21).
+- `UclTournamentState.awayGoalsRule?` · `decidedBy: 'away_goals'` · `LiveHalftimeState.awayGoalsRule?`. `createStoryUclR16State`가 시즌 라벨로 켬(스토리 UCL 5개 모두 해당). 싱글 시즌 · 멀티 리그 · 기존 진행 중 저장은 플래그 없음 = 예전과 같음.
+- `advanceUclKnockoutLeg` 2차전 · `simulateExtraTimeAndPenalties` · `simulateExtraTimeSecondHalfAndPenalties` · `resimulateRemainingExtraTime`(halftime 플래그) · GameContext의 연장 진입 3곳 · LiveMatchBroadcast `isTiedKo`/`needsExtraTimeAt90` · UclDashboard 솔로 캐스트가 같은 규칙을 씀. 에필로그 결승 `away_goals` → regular.
+- 표시: 합산 배너 '원정 다득점' 칩 · '합산 동률 · 원정골 우위/열세' · '합산·원정골 동률', 작전실 배너 문구, 대진표 '원정골' 배지, 경기 상세 칩.
+
+### 별 조건 · 난이도 (`storyModeEngine.ts` · `storyRegistry.ts`)
+- `STORY_STAR_RULES` 상수: 레스터 3인방 각성 2 · 바디 20골, 토트넘 DESK 100, 맨유 박지성 공격P 20, 레버쿠젠 3인방 각성 2 · 비르츠 18, 인테르 트리오 90 · 밀리토 28골, 아스널 ★2 3패 이하 우승. 아스널 ★3 = 무패 우승 || (리그 && UCL). 체크리스트 id 유지.
+- 측정(시나리오별 6~16시드, 넘기기 / 기본 지휘 / 집중 육성 · 전술): ★2 넘기기 달성률이 레스터 0/6 · 레버쿠젠 0/6 · 인테르 0/6 · 토트넘 1/6(100 기준) · 맨유 약 43%(20 기준), 집중 육성 · 전술은 각각 5/6 · 4/6 · 4/6 · 6/6 · 약 64%. 아스널 ★1 4/6 · ★2 1/6 · ★3 0/6(희귀).
+- 난이도: 인테르 도전, 아스널 · 맨유 · 아틀레티코 · 레버쿠젠 어려움, 레스터 · 토트넘 극한. 토트넘 인트로 문구 100+.
+
+### 스토리 화면 · 결산
+- `getStoryCollectedStarIndexes(rec, checklist)`: 달성 id의 starIndex 집합(옛 기록은 bestStars만큼 앞에서). `getTotalStoryStars`는 max(bestStars, 집합 크기). StoryModeHub 별 아이콘 · 시대순 `STORY_SCENARIOS_CHRONOLOGICAL`.
+- 체크리스트: 0라운드 `개막 전`, 리그 종료 `최종`. 토트넘 ★3 국내 '무관' 즉시 표시. 맨유 ★3 '시즌 베스트 XI'.
+- GameContext: UCL 없는 스토리 시나리오도 리그 종료 시 `globalAwards`(리그 + 컵, ucl null) 계산. SeasonSummary: 스토리 라벨('시즌 최우수 선수' · '시즌 베스트 XI'), `historicalLeagueRecord` 비교 블록, 스토리에서 레거시 버튼 숨김. 월간 어워드 카드 스토리 표시(SeasonDashboard · SeasonSummary).
+- StorySummaryCard 별 starIndex 매칭 · `star-reveal`(300ms, 140ms 간격, 움직임 줄이기 목록 포함). StorySetupScreen 감독 성향 A·M·D 칩(calculateChemistry/calculateTeamRatings 미리보기) · 모바일 하단 고정 시작 버튼(`lg:hidden`, safe-area). StoryIntroModal 'N막' · '각색 대사'. SeasonDashboard 스토리 개막 · 이적시장 문구.
+
+### 선수 · 데이터
+- `lineupOptimizer`: `LineupConstraintOptions.preferStartIds`(주 포지션 칸에서만 OVR 환산 +8, 부상 · 징계 제외). GameContext `buildUserLineupConstraints`가 스토리에서 집중 육성 id를 넣음.
+- `formatKnownPlayerAge(player)`: 나이 없으면 null. 이적시장 · 공용 위젯 · FA · 성장 기록 표시를 교체.
+- 데이터: '데마라이 그레이', 토트넘(15-16 · 18-19) #FFFFFF / #132257, 09-10 bdx → ligue1 · vfb → bundesliga, 맨유 2막 시제, 아스널 신구장 메모, `historicalLeagueRecord`(레스터 1/81 · 맨유 1/87 · 토트넘 4/71 · 아스널 1/90 · 아틀레티코 1/90 · 레버쿠젠 1/90 · 인테르 1/82).
+
+### 테스트
+- `v1272StoryCompletion.test.ts` 신규(18): 18-19 토트넘 원정골 사례 · 규정 꺼짐 · 완전 동률, 시즌 라벨, 스토리 R16 플래그, 연장 생략/진행, 시나리오별 새 별 경계, 라벨 · id 유지 · 난이도, 도감 별 집합 · 합계, 허브 시대순, 개막 전 · 최종, 실제 기록, 빠른 선발 집중 육성 유지 · 가중치 한계, 나이 표시, 설정 화면, 유니폼 · 이름 · 리그, 릴리스.
+- 기존 체크리스트 테스트(storyModePhase1 · storyModePhase2 · v1010)를 새 기준으로 갱신. `releaseWindow.ts` 이동(v12.72 ~ v12.68).
+
 ## [v12.71.0] - 2026-12-17 — 편을 아는 관중 · 휘슬 없는 골킥 · 막판 드라마
 
 ### 이벤트 피드 (`pitchMatchEventFeed.ts`)

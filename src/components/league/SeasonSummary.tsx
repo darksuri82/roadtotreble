@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { FORMATIONS } from '../../data/formations';
 import { compareScoreWithHistoricalTeams } from '../../data/historicalTeams';
-import { getStoryNoUclReason } from '../../data/story/storyRegistry';
+import { getStoryNoUclReason, getStoryScenarioMeta } from '../../data/story/storyRegistry';
 import {
   computeMatchesOnlyAnalytics,
   computeSquadPlayerAnalytics,
@@ -410,7 +410,10 @@ export function SeasonSummary() {
 
   // Ballon d'Or & World Best XI are ONLY awarded ONCE after League + Cup + UCL are ALL complete.
   const uclCompleted = Boolean(season?.ucl?.completed);
-  const globalAwards = uclCompleted ? (season?.globalAwards ?? null) : null;
+  // v12.72.0: UCL이 없는 스토리 시나리오(레스터·레버쿠젠)는 리그 종료 시점에 시즌 시상을 연다.
+  const storyNoUclAwards = Boolean(state.storyMode && !state.storyMode.hasUcl);
+  const globalAwards =
+    uclCompleted || storyNoUclAwards ? (season?.globalAwards ?? null) : null;
 
   const leagueRankForAnalytics = season
     ? getUserRank(season.standings, USER_CLUB_ID)
@@ -1365,13 +1368,15 @@ export function SeasonSummary() {
                 </div>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => setLegacyModalOpen(true)}
-              className="btn-ghost px-3.5 py-2 text-xs hover:border-amber-400/50 hover:text-amber-300"
-            >
-              명예의 전당 · {ALL_ACHIEVEMENTS.length}종 레거시 도감 →
-            </button>
+            {!isStoryMode && (
+              <button
+                type="button"
+                onClick={() => setLegacyModalOpen(true)}
+                className="btn-ghost px-3.5 py-2 text-xs hover:border-amber-400/50 hover:text-amber-300"
+              >
+                명예의 전당 · {ALL_ACHIEVEMENTS.length}종 레거시 도감 →
+              </button>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line sm:grid-cols-4 lg:grid-cols-8 text-center">
@@ -1484,6 +1489,26 @@ export function SeasonSummary() {
           )}
 
           {(() => {
+            // v12.72.0: 스토리는 '역대 강팀 랭킹'(자기 시나리오 팀이 다음 목표로 뜨던 문제) 대신 그 시즌 실제 기록과 비교한다.
+            const storyMeta = state.storyMode
+              ? getStoryScenarioMeta(state.storyMode.scenarioId)
+              : null;
+            if (storyMeta) {
+              const real = storyMeta.historicalLeagueRecord;
+              const ptsDiff = pureLeaguePoints - real.points;
+              return (
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/8 px-3.5 py-2.5 text-xs text-emerald-100">
+                  <span className="hud-chip border-amber-400/30 bg-amber-400/15 text-amber-300">
+                    📜 실제 역사 비교
+                  </span>
+                  <span className="break-keep font-semibold tabular-nums">
+                    실제 {storyMeta.seasonLabel} {storyMeta.clubName} {real.rank}위 · {real.points}점 → 이번 시즌{' '}
+                    {leagueRankForAnalytics}위 · {pureLeaguePoints}점 (
+                    {ptsDiff > 0 ? `+${ptsDiff}` : ptsDiff}점)
+                  </span>
+                </div>
+              );
+            }
             const histComp = compareScoreWithHistoricalTeams(score.totalScore);
             return (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-500/25 bg-emerald-500/8 px-3.5 py-2.5 text-xs">
@@ -1801,7 +1826,7 @@ export function SeasonSummary() {
         }
         if (globalAwards?.ballonDorWinner?.stats.isUserTeam) {
           honors.push({
-            label: `발롱도르 · ${globalAwards.ballonDorWinner.stats.playerName}`,
+            label: `${isStoryMode ? '시즌 최우수 선수' : '발롱도르'} · ${globalAwards.ballonDorWinner.stats.playerName}`,
             tone: 'gold',
           });
         }
@@ -2027,7 +2052,9 @@ export function SeasonSummary() {
                       최종 어워즈 대기
                     </div>
                     <h2 className="break-keep text-base sm:text-lg font-extrabold text-white">
-                      발롱도르 &amp; FIFA 월드베스트 XI는 챔피언스리그 종료 후 단 1회 종합 시상됩니다
+                      {isStoryMode
+                        ? '시즌 최우수 선수 & 베스트 XI는 챔피언스리그 종료 후 단 1회 종합 시상됩니다'
+                        : '발롱도르 & FIFA 월드베스트 XI는 챔피언스리그 종료 후 단 1회 종합 시상됩니다'}
                     </h2>
                     <p className="break-keep text-xs leading-relaxed text-slate-400">
                       {isStoryMode
@@ -2088,7 +2115,7 @@ export function SeasonSummary() {
                     <div className="flex items-start justify-between gap-4">
                       <div className="space-y-1.5 min-w-0">
                         <div className="text-[11px] font-black text-amber-300">
-                          시즌 발롱도르 수상자
+                          {isStoryMode ? '시즌 최우수 선수' : '시즌 발롱도르 수상자'}
                         </div>
                         <div>
                           <PlayerNameButton
@@ -2167,7 +2194,7 @@ export function SeasonSummary() {
                 <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-sm">
                     <span className="hud-title hud-title--gold">
-                      🏆 발롱도르 최종 후보 TOP 5
+                      {isStoryMode ? '🏆 시즌 최우수 선수 후보 TOP 5' : '🏆 발롱도르 최종 후보 TOP 5'}
                     </span>
                     <div className="flex items-center gap-2">
                       {uclOddsHistories.ballonDorOddsHistory.length > 0 && (
@@ -2247,7 +2274,11 @@ export function SeasonSummary() {
               {/* World Best XI Pitch */}
               <div className="lg:col-span-6">
                 <BestXiPitchCard
-                  title="FIFA 월드베스트 XI (4-3-3)"
+                  title={
+                    isStoryMode
+                      ? `시즌 베스트 XI (4-3-3) · ${state.storyMode?.hasUcl ? '리그·컵·UCL' : '리그·컵'} 기준`
+                      : 'FIFA 월드베스트 XI (4-3-3)'
+                  }
                   entries={globalAwards.worldBestXi}
                   accentLabel={`우리 팀 선정: ${globalAwards.worldBestXi.filter((x) => x.stats.isUserTeam).length}명`}
                   onSelectPlayer={(st) => openPlayerById(st.playerId, st)}
@@ -2525,7 +2556,6 @@ export function SeasonSummary() {
             />
 
             {isViewingUserLeague &&
-              !state.storyMode &&
               (season.monthlyAwards?.history?.length ?? 0) > 0 && (
                 <MonthlyAwardsHistoryCard
                   history={season.monthlyAwards!.history}
@@ -3236,7 +3266,7 @@ export function SeasonSummary() {
             badges.push('✨ 무패 우승');
           }
           if (globalAwards?.ballonDorWinner?.stats.isUserTeam) {
-            badges.push(`🏅 발롱도르 (${globalAwards.ballonDorWinner.stats.playerName})`);
+            badges.push(`🏅 ${isStoryMode ? '시즌 최우수 선수' : '발롱도르'} (${globalAwards.ballonDorWinner.stats.playerName})`);
           }
           if (awakenedHighlights.length > 0) {
             badges.push(`🔥 포텐 각성 ${awakenedHighlights.length}명`);

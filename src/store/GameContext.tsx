@@ -351,6 +351,7 @@ import {
   simulateUclToCompletion,
   UCL_EXTERNAL_TEAMS,
 } from '../engine/uclEngine';
+import { isTwoLegTieLevel } from '../engine/twoLegTieRules';
 import {
   buildInitialStoryFocusedPlayerIds,
   clearActiveStorySave,
@@ -2933,6 +2934,20 @@ function finalizeSeasonIfEnded(state: GameState): GameState {
     });
   }
   // If finalRank <= 4: globalAwards stays null until UCL completes (awarded ONCE after UCL!)
+  if (isStoryMode && !state.storyMode?.hasUcl) {
+    // v12.72.0: UCL이 없는 스토리 시나리오도 리그·컵 결과로 시즌 시상을 한 번 연다.
+    globalAwards = computeGlobalSeasonAwards({
+      allLeaguePlayerStats: finalSeason.allPlayerStats,
+      cupPlayerStats: finalSeason.cupPlayerStats,
+      uclPlayerStats: {},
+      leagueStandings: finalSeason.standings,
+      cup: finalSeason.cup,
+      ucl: null,
+      otherLeagues: finalOtherLeagues,
+      userLeagueId: finalSeason.leagueId,
+      excludeIds,
+    });
+  }
 
   const handoff = isStoryMode
     ? null
@@ -3479,9 +3494,14 @@ function buildUserLineupConstraints(state: GameState): LineupConstraintOptions {
       }
     }
   }
+  // v12.72.0: 스토리에서는 '빠른 선발'이 집중 육성(각성 미션) 대상을 벤치로 빼지 않는다 (주 포지션 칸이 있을 때).
+  const storyFocusIds = state.storyMode
+    ? (state.season?.focusedDevelopmentPlayerIds ?? state.storyMode.awakeningFocusPlayerIds ?? [])
+    : [];
   return {
     unavailableIds,
     individualRoles: state.playerTactics?.individualRoles ?? null,
+    ...(storyFocusIds.length > 0 ? { preferStartIds: new Set(storyFocusIds) } : {}),
   };
 }
 
@@ -5861,6 +5881,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       let isKnockoutDecider = false;
       let aggHomeBeforeMatch: number | undefined;
       let aggAwayBeforeMatch: number | undefined;
+      let awayGoalsRule: boolean | undefined;
       let activeClubs: Club[] = state.season.clubs;
       let activeAiRosters: Record<string, Player[]> = state.season.aiRosters;
       let activeStandings = state.season.standings;
@@ -5887,6 +5908,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           isKnockoutDecider = ko.isDecider;
           aggHomeBeforeMatch = ko.aggHomeBeforeMatch;
           aggAwayBeforeMatch = ko.aggAwayBeforeMatch;
+          awayGoalsRule = ko.awayGoalsRule;
         }
       } else if (state.season.cup?.pendingStage) {
         const stage = state.season.cup.pendingStage;
@@ -6033,6 +6055,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             isKnockoutDecider,
             aggHomeBeforeMatch,
             aggAwayBeforeMatch,
+            ...(awayGoalsRule ? { awayGoalsRule: true } : {}),
             preMatchStarters: [...state.starters],
             preMatchBench: [...state.bench],
             preMatchFormation: state.formation,
@@ -7149,6 +7172,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         },
         aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
         aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
+        awayGoalsRule: halftime.awayGoalsRule,
         extraTimeSubIds,
       });
 
@@ -7305,15 +7329,22 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             },
             aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
             aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
+            awayGoalsRule: halftime.awayGoalsRule,
             extraTimeSubIds: allSubsSoFar
               .filter((r) => r.minute >= 90)
               .map((r) => r.inPlayerId),
           });
         } else if (halftime.isKnockoutDecider && !finalRes.extraTime) {
           // If user clicked instant finish while a knockout decider was drawn at 90', resolve ET/PK cleanly!
-          const aggH = (halftime.aggHomeBeforeMatch ?? 0) + finalRes.homeGoals;
-          const aggA = (halftime.aggAwayBeforeMatch ?? 0) + finalRes.awayGoals;
-          if (aggH === aggA) {
+          if (
+            isTwoLegTieLevel({
+              aggHomeBefore: halftime.aggHomeBeforeMatch,
+              aggAwayBefore: halftime.aggAwayBeforeMatch,
+              homeGoals: finalRes.homeGoals,
+              awayGoals: finalRes.awayGoals,
+              awayGoalsRule: halftime.awayGoalsRule,
+            })
+          ) {
             const userTactic =
               action.payload?.secondHalfTactic ??
               (halftime.isUserHome ? finalRes.homeTactic : finalRes.awayTactic);
@@ -7361,6 +7392,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               },
               aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
               aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
+              awayGoalsRule: halftime.awayGoalsRule,
             });
           }
         }
@@ -7436,11 +7468,15 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       });
 
       if (halftime.isKnockoutDecider) {
-        const aggH =
-          (halftime.aggHomeBeforeMatch ?? 0) + userMatchResult.homeGoals;
-        const aggA =
-          (halftime.aggAwayBeforeMatch ?? 0) + userMatchResult.awayGoals;
-        if (aggH === aggA) {
+        if (
+          isTwoLegTieLevel({
+            aggHomeBefore: halftime.aggHomeBeforeMatch,
+            aggAwayBefore: halftime.aggAwayBeforeMatch,
+            homeGoals: userMatchResult.homeGoals,
+            awayGoals: userMatchResult.awayGoals,
+            awayGoalsRule: halftime.awayGoalsRule,
+          })
+        ) {
           const safeOppEt = getSafeCommitOppRoster(clubsById);
           userMatchResult = simulateExtraTimeAndPenalties({
             rng: liveMatchRng(halftime, 'et'),
@@ -7466,6 +7502,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             },
             aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
             aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
+            awayGoalsRule: halftime.awayGoalsRule,
           });
         }
       }
@@ -7527,9 +7564,16 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       // Preserve the 90-minute result before precomputing ET so mid-2nd-half takeover can play fresh ET/subs
       const streamResult90 = res90;
-      const aggH = (ht2.aggHomeBeforeMatch ?? 0) + res90.homeGoals;
-      const aggA = (ht2.aggAwayBeforeMatch ?? 0) + res90.awayGoals;
-      if (ht2.isKnockoutDecider && aggH === aggA) {
+      if (
+        ht2.isKnockoutDecider &&
+        isTwoLegTieLevel({
+          aggHomeBefore: ht2.aggHomeBeforeMatch,
+          aggAwayBefore: ht2.aggAwayBeforeMatch,
+          homeGoals: res90.homeGoals,
+          awayGoals: res90.awayGoals,
+          awayGoalsRule: ht2.awayGoalsRule,
+        })
+      ) {
         next = gameReducer(next, {
           type: 'START_EXTRA_TIME_BROADCAST',
           payload: {

@@ -16,7 +16,7 @@ import {
   loadStoryScenarioBundle,
   STORY_SCENARIOS,
 } from '../../data/story/storyRegistry';
-import { getTotalStoryStars } from '../../engine/storyModeEngine';
+import { getStoryCollectedStarIndexes, getTotalStoryStars } from '../../engine/storyModeEngine';
 import {
   computeStoryCompletionRates,
   fetchStoryGlobalStats,
@@ -31,6 +31,11 @@ import type {
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { StoryIntroModal } from './StoryIntroModal';
+
+// v12.72.0: 허브 카드는 연대순(03-04 → 23-24)으로 놓는다.
+const STORY_SCENARIOS_CHRONOLOGICAL: readonly StoryScenarioMeta[] = [...STORY_SCENARIOS].sort(
+  (a, b) => Number.parseInt(a.seasonLabel, 10) - Number.parseInt(b.seasonLabel, 10),
+);
 
 export function StoryModeHub() {
   const {
@@ -199,11 +204,11 @@ export function StoryModeHub() {
           )}
         </section>
 
-        {/* 7 Scenario Cards */}
+        {/* 7 Scenario Cards (chronological) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-          {STORY_SCENARIOS.map((meta) => {
+          {STORY_SCENARIOS_CHRONOLOGICAL.map((meta) => {
             const rec = storyCodex.records[meta.id];
-            const bestStars = rec?.bestStars ?? 0;
+            const collectedStars = getStoryCollectedStarIndexes(rec, meta.checklist);
             const achievedIds = new Set(rec?.achievedChecklistIds ?? []);
             const isLoading = loadingId === meta.id;
 
@@ -250,11 +255,11 @@ export function StoryModeHub() {
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <div className="flex items-center gap-0.5">
-                        {[1, 2, 3].map((idx) => (
+                        {([1, 2, 3] as const).map((idx) => (
                           <Star
                             key={idx}
                             className={`h-4 w-4 ${
-                              idx <= bestStars
+                              collectedStars.has(idx)
                                 ? 'fill-amber-400 text-amber-300'
                                 : 'text-slate-700'
                             }`}

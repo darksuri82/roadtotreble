@@ -95,6 +95,22 @@ body {
   }
 }
 
+/* v12.72.0: 스토리 결산 별이 순서대로 켜진다 (transform/opacity만, 0.6초 이내) */
+@keyframes rttStarReveal {
+  0% {
+    opacity: 0.2;
+    transform: scale(0.6);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.14);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 @keyframes rttSkeletonPulse {
   0%, 100% {
     opacity: 0.55;
@@ -412,6 +428,10 @@ body {
   .stagger-in > *:nth-child(4) { animation-delay: 150ms; }
   .stagger-in > *:nth-child(5) { animation-delay: 200ms; }
   .stagger-in > *:nth-child(n + 6) { animation-delay: 250ms; }
+
+  .star-reveal {
+    animation: rttStarReveal 300ms var(--ease-out-quint) both;
+  }
 
   .sheen-sweep {
     position: relative;
@@ -973,6 +993,7 @@ textarea {
   .modal-awakening-prism,
   .fade-up,
   .stagger-in > *,
+  .star-reveal,
   .scoreboard-score-pop,
   .scoreboard-feed-in,
   .scoreboard-goal-flash,

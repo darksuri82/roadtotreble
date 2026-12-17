@@ -34,6 +34,16 @@ function round1(val: number): number {
   return Math.round(val * 10) / 10;
 }
 
+/**
+ * v12.72 the age to show on screen: the player's recorded age, or null when the data has none (the
+ * story-era squads carry no birth dates). Never show the 25 / 27 stand-in that `getPlayerAge` uses for
+ * its curves.
+ */
+export function formatKnownPlayerAge(player: Pick<Player, 'age'>): string | null {
+  if (typeof player.age !== 'number' || !Number.isFinite(player.age)) return null;
+  return `${clamp(Math.round(player.age), 16, 45)}세`;
+}
+
 export function getPlayerAge(player: Pick<Player, 'age' | 'ovr' | 'position'>): number {
   if (typeof player.age === 'number' && Number.isFinite(player.age)) {
     return clamp(Math.round(player.age), 16, 45);

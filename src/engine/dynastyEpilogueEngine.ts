@@ -203,7 +203,9 @@ export function collectSeasonEpilogueFacts(
     facts.uclFinalScore = userIsA
       ? scoreLine(uclFinal.aggTeamA, uclFinal.aggTeamB)
       : scoreLine(uclFinal.aggTeamB, uclFinal.aggTeamA);
-    facts.uclFinalDecidedBy = uclFinal.decidedBy ?? 'regular';
+    // 결승은 단판이라 원정 다득점이 없다
+    facts.uclFinalDecidedBy =
+      uclFinal.decidedBy && uclFinal.decidedBy !== 'away_goals' ? uclFinal.decidedBy : 'regular';
     if (
       uclFinal.decidedBy === 'penalties' &&
       typeof uclFinal.penaltyScoreA === 'number' &&

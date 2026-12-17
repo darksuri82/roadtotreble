@@ -16,7 +16,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     leagueLabel: '15-16 EPL',
     cupLabel: 'FA컵',
     hasUcl: false,
-    difficulty: '어려움',
+    difficulty: '극한',
     accentColor: '#3b82f6',
     clubProfile: {
       name: '레스터 시티',
@@ -69,8 +69,8 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
       {
         id: 'lei_trio_vardy',
         starIndex: 2,
-        shortLabel: '3인방 각성 & 바디 20골+',
-        detail: '바디·마레즈·캉테 중 1명 이상 포텐 각성 + 제이미 바디 리그 20골 이상',
+        shortLabel: '3인방 중 2명 각성 & 바디 20골+',
+        detail: '바디·마레즈·캉테 중 2명 이상 포텐 각성 + 제이미 바디 리그 20골 이상',
       },
       {
         id: 'lei_double_or_85',
@@ -79,6 +79,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         detail: 'EPL·FA컵 동시 우승 또는 리그 승점 85점 이상 기록',
       },
     ],
+    historicalLeagueRecord: { rank: 1, points: 81 },
     introSlides: [
       {
         id: 'lei-1',
@@ -213,7 +214,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     cupLabel: 'FA컵',
     hasUcl: true,
     uclLabel: '07-08 UCL 16강',
-    difficulty: '도전',
+    difficulty: '어려움',
     accentColor: '#ef4444',
     clubProfile: {
       name: '맨체스터 유나이티드',
@@ -266,16 +267,18 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
       {
         id: 'mun_park_awaken_ga',
         starIndex: 2,
-        shortLabel: '박지성 각성 & 공격P 15+',
-        detail: '박지성 포텐 각성 달성 + 시즌(전 대회) 공격포인트(골+도움) 15 이상',
+        shortLabel: '박지성 각성 & 공격P 20+',
+        detail: '박지성 포텐 각성 달성 + 시즌(전 대회) 공격포인트(골+도움) 20 이상',
       },
       {
         id: 'mun_park_ucl_final',
         starIndex: 3,
-        shortLabel: '박지성 월드 베스트 XI 선정',
-        detail: '시즌 결산 월드 베스트 XI(월베)에 박지성 선정',
+        // id는 도감 호환을 위해 유지 (v12.72.0: 라벨을 실제 판정 기준에 맞춤)
+        shortLabel: '박지성 시즌 베스트 XI 선정',
+        detail: '시즌 결산 베스트 XI(리그·컵·UCL 기준)에 박지성 선정',
       },
     ],
+    historicalLeagueRecord: { rank: 1, points: 87 },
     introSlides: [
       {
         id: 'mun-1',
@@ -307,7 +310,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         eraTag: '등번호 13번 · 보이지 않는 영웅',
         title: '별들의 틈바구니에서 뛰는 세 개의 폐',
         narrative:
-          '수퍼스타들이 즐비한 드레싱룸 한켠, 무릎 재활을 이겨내고 돌아온 등번호 13번 박지성이 축구화 끈을 조여 맵니다. 8강 로마, 4강 바르셀로나를 지워냈던 그의 쉼 없는 발걸음에 이제는 빛나는 결승 무대의 주연 자리를 건넵니다.',
+          '수퍼스타들이 즐비한 드레싱룸 한켠, 무릎 재활을 이겨내고 돌아온 등번호 13번 박지성이 축구화 끈을 조여 맵니다. 8강 로마, 4강 바르셀로나를 지워낼 그의 쉼 없는 발걸음에, 이번에는 빛나는 결승 무대의 주연 자리를 건넵니다.',
         quote: '“내가 한 발 더 뛰면, 팀은 한 걸음 더 우승에 가까워진다.”',
         backdrop: 'three_lungs_engine',
         characters: [
@@ -408,13 +411,14 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     cupLabel: 'FA컵',
     hasUcl: true,
     uclLabel: '18-19 UCL 16강',
-    difficulty: '어려움',
+    difficulty: '극한',
     accentColor: '#e2e8f0',
     clubProfile: {
       name: '토트넘 홋스퍼',
       shortName: 'TOT',
-      primaryColor: '#132257',
-      secondaryColor: '#FFFFFF',
+      // v12.72.0: 18-19 홈 유니폼은 흰 상의 · 네이비 하의
+      primaryColor: '#FFFFFF',
+      secondaryColor: '#132257',
       pattern: 'solid',
     },
     managerName: '마우리시오 포체티노',
@@ -461,8 +465,8 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
       {
         id: 'tot_desk_60',
         starIndex: 2,
-        shortLabel: 'DESK 합산 리그 공격P 60+',
-        detail: '케인·손흥민·에릭센·델레 알리 4인 합산 리그 공격포인트 60 이상',
+        shortLabel: 'DESK 합산 리그 공격P 100+',
+        detail: '케인·손흥민·에릭센·델레 알리 4인 합산 리그 공격포인트 100 이상',
       },
       {
         id: 'tot_ucl_double',
@@ -471,6 +475,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         detail: '18-19 UCL 우승과 함께 EPL 또는 FA컵 동시 제패',
       },
     ],
+    historicalLeagueRecord: { rank: 4, points: 71 },
     introSlides: [
       {
         id: 'tot-1',
@@ -561,7 +566,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         eraTag: '2019년 6월 · 마드리드의 밤을 다시 쓰다',
         title: '준우승의 눈물을 트로피의 함성으로',
         narrative:
-          '에티하드의 기적과 암스테르담의 버저비터를 넘어 도달했던 마드리드의 밤, 현실의 토트넘은 마지막 문턱에서 고개를 떨구었습니다. 언더독 예산 €65M과 당신의 전술판으로 DESK의 공격포인트 60+를 폭발시키고, 그날의 눈물을 우승의 환희로 바꾸십시오.',
+          '에티하드의 기적과 암스테르담의 버저비터를 넘어 도달했던 마드리드의 밤, 현실의 토트넘은 마지막 문턱에서 고개를 떨구었습니다. 언더독 예산 €65M과 당신의 전술판으로 DESK의 공격포인트 100+를 폭발시키고, 그날의 눈물을 우승의 환희로 바꾸십시오.',
         quote: '“감히 도전하는 것이 곧 행동하는 것이다 — To Dare Is To Do.”',
         backdrop: 'underdog_crown',
         characters: [
@@ -616,7 +621,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     cupLabel: 'FA컵',
     hasUcl: true,
     uclLabel: '03-04 UCL 16강',
-    difficulty: '극한',
+    difficulty: '어려움',
     accentColor: '#f59e0b',
     clubProfile: {
       name: '아스널',
@@ -653,7 +658,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
       },
     ],
     cashBudgetM: 25,
-    cashBudgetNote: '에미레이츠 신구장 건설 긴축 재정 (€25M)',
+    cashBudgetNote: '애슈버턴 그로브 신구장 건설 긴축 재정 (€25M)',
     transferRule: 'winter_1_only',
     allowUclTransferWindow: false,
     transferRuleLabel: '겨울 1회 현금 이적시장(19R) · 아카데미 · 상시 FA · UCL 직행 · €25M',
@@ -669,16 +674,17 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
       {
         id: 'ars_invincible',
         starIndex: 2,
-        shortLabel: '리그 38경기 무패 우승',
-        detail: '단 한 번의 패배(0패) 없이 38라운드 EPL 우승 완주',
+        shortLabel: '3패 이하 리그 우승',
+        detail: '38라운드 EPL을 3패 이하로 마치며 우승',
       },
       {
         id: 'ars_invincible_ucl',
         starIndex: 3,
-        shortLabel: '무패 리그 + 03-04 UCL 동시 우승',
-        detail: '38경기 무패 EPL 우승과 03-04 UEFA 챔피언스리그 동시 제패',
+        shortLabel: '무패 우승 또는 리그·UCL 더블',
+        detail: '38경기 무패 EPL 우승(역사 재현) 또는 EPL·03-04 UEFA 챔피언스리그 동시 제패',
       },
     ],
+    historicalLeagueRecord: { rank: 1, points: 90 },
     introSlides: [
       {
         id: 'ars-1',
@@ -813,7 +819,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     cupLabel: '코파 델 레이',
     hasUcl: true,
     uclLabel: '13-14 UCL 16강',
-    difficulty: '극한',
+    difficulty: '어려움',
     accentColor: '#f43f5e',
     clubProfile: {
       name: '아틀레티코 마드리드',
@@ -876,6 +882,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         detail: '라리가 우승과 13-14 UEFA 챔피언스리그(리스본 설욕) 동시 제패',
       },
     ],
+    historicalLeagueRecord: { rank: 1, points: 90 },
     introSlides: [
       {
         id: 'atm-1',
@@ -1062,8 +1069,8 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
       {
         id: 'lev_trio_wirtz',
         starIndex: 2,
-        shortLabel: '핵심 3인방 각성 & 비르츠 공격P 18+',
-        detail: '비르츠·그리말도·보니페이스 중 1명 이상 각성 + 비르츠 리그 공격P 18 이상',
+        shortLabel: '핵심 3인방 중 2명 각성 & 비르츠 공격P 18+',
+        detail: '비르츠·그리말도·보니페이스 중 2명 이상 각성 + 비르츠 리그 공격P 18 이상',
       },
       {
         id: 'lev_unbeaten_or_double',
@@ -1072,6 +1079,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         detail: '34경기 0패 무패 우승 또는 분데스리가·DFB-포칼 국내 더블 달성',
       },
     ],
+    historicalLeagueRecord: { rank: 1, points: 90 },
     introSlides: [
       {
         id: 'lev-1',
@@ -1206,7 +1214,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     cupLabel: '코파 이탈리아',
     hasUcl: true,
     uclLabel: '09-10 UCL 16강',
-    difficulty: '극한',
+    difficulty: '도전',
     accentColor: '#2563eb',
     clubProfile: {
       name: '인테르 밀란',
@@ -1259,8 +1267,8 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
       {
         id: 'int_trio_milito',
         starIndex: 2,
-        shortLabel: '트리오 공격P 45+ & 밀리토 18골+',
-        detail: '밀리토·스네이더르·에투 리그 공격포인트 합산 45 이상 + 밀리토 리그 18골 이상',
+        shortLabel: '트리오 공격P 90+ & 밀리토 28골+',
+        detail: '밀리토·스네이더르·에투 리그 공격포인트 합산 90 이상 + 밀리토 리그 28골 이상',
       },
       {
         id: 'int_historic_treble',
@@ -1269,6 +1277,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         detail: '세리에 A + 코파 이탈리아 + 09-10 UEFA 챔피언스리그 3관왕 달성',
       },
     ],
+    historicalLeagueRecord: { rank: 1, points: 82 },
     introSlides: [
       {
         id: 'int-1',

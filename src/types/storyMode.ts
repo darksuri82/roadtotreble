@@ -139,6 +139,8 @@ export interface StoryScenarioMeta {
   /** Whether a pre-UCL transfer window opens before UCL R16 (defaults to hasUcl; false for 03-04 Arsenal strict mode) */
   allowUclTransferWindow?: boolean;
   checklist: [StoryChecklistDef, StoryChecklistDef, StoryChecklistDef];
+  /** v12.72.0: 그 시즌 실제 최종 리그 성적 (결산의 '실제 역사 비교'에 쓴다. 공식 기록) */
+  historicalLeagueRecord: { rank: number; points: number };
   introSlides: StoryIntroSlide[];
   /** True when the dynamic scenario JSON bundle is shipped and playable */
   isPlayable: boolean;

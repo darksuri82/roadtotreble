@@ -1,6 +1,12 @@
 import { getClubManager } from '../data/aiManagers';
 import { getPlayerFormerClubs } from '../data/formerClubs';
 import uclTeamsRaw from '../data/uclTeams.json';
+import {
+  isAwayGoalsEraSeasonLabel,
+  isDecidedByAwayGoals,
+  isTwoLegTieLevel,
+  resolveTwoLegLeader,
+} from './twoLegTieRules';
 import type { PlayerConditionMap } from '../types/condition';
 import type { OtherLeagueSeasonState } from '../types/game';
 import type {
@@ -607,6 +613,8 @@ export function createStoryUclR16State(params: {
     userParticipated: true,
     isDirectR16: true,
     seasonLabel,
+    // v12.72.0: 2021-22 이전 시즌을 재현하는 스토리 UCL은 원정 다득점 규정을 따른다.
+    awayGoalsRule: isAwayGoalsEraSeasonLabel(seasonLabel),
   };
 
   return { ucl, uclPlayerStats };
@@ -1034,6 +1042,8 @@ export function getUserKnockoutFixtureInfo(
   isDecider: boolean;
   aggHomeBeforeMatch?: number;
   aggAwayBeforeMatch?: number;
+  /** v12.72.0: 2차전에 원정 다득점 규정 적용 */
+  awayGoalsRule?: boolean;
   competitionLabel: string;
 } | null {
   const tie = findUserActiveKnockoutTie(ucl, userClubId);
@@ -1084,6 +1094,7 @@ export function getUserKnockoutFixtureInfo(
     isDecider: true,
     aggHomeBeforeMatch: tie.aggTeamA,
     aggAwayBeforeMatch: tie.aggTeamB,
+    ...(ucl.awayGoalsRule ? { awayGoalsRule: true } : {}),
     competitionLabel: `UCL ${stageLabel} 2차전`,
   };
 }
@@ -1142,6 +1153,7 @@ export function advanceUclKnockoutLeg(params: {
 
   const stage = ucl.stage;
   const isFinal = stage === 'final';
+  const awayGoalsRule = Boolean(ucl.awayGoalsRule);
   const currentLeg = isFinal ? 1 : ucl.knockoutLeg;
   const clubsById: Record<string, Club> = Object.fromEntries(
     ucl.clubs.map((c) => [c.id, c]),
@@ -1442,7 +1454,13 @@ export function advanceUclKnockoutLeg(params: {
         competitionLabel,
       };
       if (
-        prevAggA + res.homeGoals === prevAggB + res.awayGoals &&
+        isTwoLegTieLevel({
+          aggHomeBefore: prevAggA,
+          aggAwayBefore: prevAggB,
+          homeGoals: res.homeGoals,
+          awayGoals: res.awayGoals,
+          awayGoalsRule,
+        }) &&
         !res.extraTime
       ) {
         res = simulateExtraTimeAndPenalties({
@@ -1454,6 +1472,7 @@ export function advanceUclKnockoutLeg(params: {
           userContext,
           aggHomeBeforeMatch: prevAggA,
           aggAwayBeforeMatch: prevAggB,
+          awayGoalsRule,
           rng,
         });
       }
@@ -1478,36 +1497,51 @@ export function advanceUclKnockoutLeg(params: {
         competition: 'ucl',
         competitionLabel,
       };
-      res =
-        prevAggA + tagged.homeGoals === prevAggB + tagged.awayGoals
-          ? simulateExtraTimeAndPenalties({
-              baseResult: tagged,
-              homeClub,
-              awayClub,
-              homeRoster,
-              awayRoster,
-              userContext: involvesUser ? effectiveUserContext : undefined,
-              aggHomeBeforeMatch: prevAggA,
-              aggAwayBeforeMatch: prevAggB,
-              rng,
-            })
-          : tagged;
+      res = isTwoLegTieLevel({
+        aggHomeBefore: prevAggA,
+        aggAwayBefore: prevAggB,
+        homeGoals: tagged.homeGoals,
+        awayGoals: tagged.awayGoals,
+        awayGoalsRule,
+      })
+        ? simulateExtraTimeAndPenalties({
+            baseResult: tagged,
+            homeClub,
+            awayClub,
+            homeRoster,
+            awayRoster,
+            userContext: involvesUser ? effectiveUserContext : undefined,
+            aggHomeBeforeMatch: prevAggA,
+            aggAwayBeforeMatch: prevAggB,
+            awayGoalsRule,
+            rng,
+          })
+        : tagged;
     }
 
     commitSides(homeClub, awayClub, homeSide.aiPrep, awaySide.aiPrep, res, roundNum);
 
     const finalAggA = prevAggA + res.homeGoals;
     const finalAggB = prevAggB + res.awayGoals;
+    const leg2Tie = {
+      aggHomeBefore: prevAggA,
+      aggAwayBefore: prevAggB,
+      homeGoals: res.homeGoals,
+      awayGoals: res.awayGoals,
+      awayGoalsRule,
+    };
     const winnerId = res.extraTime
       ? res.extraTime.winnerTeamId
-      : finalAggA > finalAggB
+      : resolveTwoLegLeader(leg2Tie) === 'home'
         ? tie.teamAId
         : tie.teamBId;
-    const decidedBy = res.extraTime?.penalties
+    const decidedBy: UclKnockoutTie['decidedBy'] = res.extraTime?.penalties
       ? 'penalties'
-      : res.extraTime
-        ? 'et'
-        : 'regular';
+      : isDecidedByAwayGoals(leg2Tie)
+        ? 'away_goals'
+        : res.extraTime
+          ? 'et'
+          : 'regular';
 
     if (involvesUser) {
       userResult = res;

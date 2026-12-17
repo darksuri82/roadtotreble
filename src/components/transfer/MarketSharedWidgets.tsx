@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
-import { getPlayerAge } from '../../engine/dynastyAgingEngine';
+import { formatKnownPlayerAge } from '../../engine/dynastyAgingEngine';
 import { computeSaleNetProceeds } from '../../engine/transferEngine';
 import type {
   MarketPreviewSlotRef,
@@ -491,8 +491,12 @@ export function MarketSellNegotiationDesk({
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 tabular-nums">
-            <span>{getPlayerAge(player)}세</span>
-            <span>·</span>
+            {formatKnownPlayerAge(player) && (
+              <>
+                <span>{formatKnownPlayerAge(player)}</span>
+                <span>·</span>
+              </>
+            )}
             <span>
               추정 시장가 <strong className="text-slate-200">€{marketValueM}M</strong>
             </span>

@@ -107,6 +107,7 @@ export interface MatchdayLockerTunnelViewProps {
     homeLeg1Goals: number;
     awayLeg1Goals: number;
     isUserHomeLeg2: boolean;
+    awayGoalsRule?: boolean;
   } | null;
   spotlight?: BigMatchSpotlightInfo | null;
   walkinMode: MatchdayWalkinMode;

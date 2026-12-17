@@ -49,6 +49,7 @@ import {
   getUserUclResultLabel,
   UCL_STAGE_LABELS,
 } from '../../engine/uclEngine';
+import { resolveTwoLegLeader } from '../../engine/twoLegTieRules';
 import { useGame } from '../../store/GameContext';
 import type { BigMatchSpotlightInfo } from '../../types/game';
 import type {
@@ -181,18 +182,24 @@ function buildSoloCastMatch(
     tieId?: string;
     winnerId?: string | null;
     isKnockoutDecider?: boolean;
+    awayGoalsRule?: boolean;
   },
 ): MpCastMatch {
   const base = matchResultToCastMatch(result, label, USER_CLUB_ID);
-  const aggH = (options?.aggHomeBefore ?? 0) + result.homeGoals;
-  const aggA = (options?.aggAwayBefore ?? 0) + result.awayGoals;
   let winnerId: string | null = options?.winnerId ?? base.winnerId ?? null;
   if (!winnerId && options?.isKnockoutDecider) {
+    const leader = resolveTwoLegLeader({
+      aggHomeBefore: options.aggHomeBefore,
+      aggAwayBefore: options.aggAwayBefore,
+      homeGoals: result.homeGoals,
+      awayGoals: result.awayGoals,
+      awayGoalsRule: options.awayGoalsRule,
+    });
     if (result.extraTime?.winnerTeamId) {
       winnerId = result.extraTime.winnerTeamId;
-    } else if (aggH > aggA) {
+    } else if (leader === 'home') {
       winnerId = result.homeTeamId;
-    } else if (aggA > aggH) {
+    } else if (leader === 'away') {
       winnerId = result.awayTeamId;
     }
   }
@@ -460,6 +467,7 @@ export function UclDashboard() {
       aggAwayBefore: streamHalftime.aggAwayBeforeMatch,
       tieId: activeKoInfo?.tie.id,
       isKnockoutDecider: streamHalftime.isKnockoutDecider,
+      awayGoalsRule: streamHalftime.awayGoalsRule,
     });
     return {
       key: `solo-ucl-cast:${streamHalftime.fixtureId}`,
@@ -949,6 +957,7 @@ export function UclDashboard() {
           homeLeg1Goals: nextKnockoutInfo.aggHomeBeforeMatch,
           awayLeg1Goals: nextKnockoutInfo.aggAwayBeforeMatch,
           isUserHomeLeg2: isUserHomeUclNext,
+          ...(nextKnockoutInfo.awayGoalsRule ? { awayGoalsRule: true } : {}),
         }
       : null;
 
@@ -2456,6 +2465,7 @@ export function UclDashboard() {
                         homeLeg1Goals: nextKnockoutInfo.aggHomeBeforeMatch,
                         awayLeg1Goals: nextKnockoutInfo.aggAwayBeforeMatch,
                         isUserHomeLeg2: isUserHomeUcl,
+                        ...(nextKnockoutInfo.awayGoalsRule ? { awayGoalsRule: true } : {}),
                       }
                     : null;
                 const isUclAutoSimLocked =
