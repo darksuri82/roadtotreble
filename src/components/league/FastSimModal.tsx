@@ -20,6 +20,7 @@ import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { getNextTransferWindowRound } from '../../engine/transferEngine';
 import { useGame } from '../../store/GameContext';
+import { InfoHelpButton } from '../common/InfoHelpButton';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { BigMatchSpotlightInfo } from '../../types/game';
 import type { Club } from '../../types/league';
@@ -93,13 +94,17 @@ function FastSimModalInner({
     simulateOneFastRound,
     simulateToNextTransfer,
     skipToSeasonEnd,
+    setSkipAutoVariation,
   } = useGame();
   const suppressedByModal = activeBlockingModal !== null;
   useBodyScrollLock(!suppressedByModal);
 
   const season = state.season;
+  const autoVariationOn = season?.skipAutoVariation !== false;
 
   const [paused, setPaused] = useState(false);
+  // v12.68.0: the whole-season loop runs in one go, so paint a "processing" label first.
+  const [instantBusy, setInstantBusy] = useState(false);
   const [speed, setSpeed] = useState<FastSimSpeed>('fast');
 
   const stopAtTransfer = mode !== 'to_season_end';
@@ -362,7 +367,7 @@ function FastSimModalInner({
       ]
     : null;
 
-  const handleInstantComplete = () => {
+  const runInstantComplete = () => {
     if (blockedByPopup || isNextMatchMandatory2D) return;
     const remainingTransfer = stopAtTransfer
       ? getNextTransferWindowRound(
@@ -377,6 +382,17 @@ function FastSimModalInner({
       return;
     }
     skipToSeasonEnd();
+  };
+
+  const handleInstantComplete = () => {
+    if (instantBusy || blockedByPopup || isNextMatchMandatory2D) return;
+    setInstantBusy(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        runInstantComplete();
+        setInstantBusy(false);
+      });
+    });
   };
 
   const handlePlayCupLive = () => {
@@ -464,6 +480,32 @@ function FastSimModalInner({
                   </button>
                 </div>
 
+                <div className="flex items-center gap-0.5">
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={autoVariationOn}
+                    onClick={() => setSkipAutoVariation(!autoVariationOn)}
+                    className={`min-h-8 whitespace-nowrap rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 ${
+                      autoVariationOn
+                        ? 'border-emerald-500/45 bg-emerald-500/10 text-emerald-300'
+                        : 'border-line bg-canvas text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    코치 변주 {autoVariationOn ? '켬' : '끔'}
+                  </button>
+                  <InfoHelpButton
+                    title="코치 자동 변주"
+                    size="xs"
+                    guideTab="tactics"
+                    items={[
+                      '빠른 진행 · 즉시 결과로 넘기는 경기에서 기본 전술의 노출도가 주의 구간에 들어가면, 수석코치가 그 경기만 가장 덜 읽힌 전술로 바꿔 내보냅니다.',
+                      '전술실에서 다음 경기 전술을 직접 고른 경기는 그대로 둡니다. 직접 보는 경기에는 적용되지 않습니다.',
+                      '끄면 기본 전술을 그대로 반복하므로 상대 감독의 파훼가 쌓입니다.',
+                    ]}
+                  />
+                </div>
+
                 <button
                   type="button"
                   onClick={() => setPaused((p) => !p)}
@@ -485,11 +527,12 @@ function FastSimModalInner({
                 <button
                   type="button"
                   onClick={handleInstantComplete}
-                  disabled={blockedByPopup}
+                  disabled={blockedByPopup || instantBusy}
+                  aria-busy={instantBusy}
                   className="btn-ghost min-h-8 border-emerald-500/40 px-3 text-xs text-emerald-300 hover:bg-emerald-500/10"
                 >
                   <SkipForward className="w-3.5 h-3.5" />
-                  즉시 완료
+                  {instantBusy ? '처리 중…' : '즉시 완료'}
                 </button>
               </>
             )}
@@ -565,7 +608,7 @@ function FastSimModalInner({
 
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-hover">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-200"
+                className="h-full rounded-full bg-emerald-500 transition-[width] duration-200"
                 style={{ width: `${progressPct}%` }}
               />
             </div>

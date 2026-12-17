@@ -23,7 +23,7 @@ import {
   MAX_ALWAYS_FA_SIGNINGS_PER_SEASON,
   type AlwaysFaListing,
 } from '../../engine/alwaysFaMarketEngine';
-import { getPlayerAge } from '../../engine/dynastyAgingEngine';
+import { formatKnownPlayerAge } from '../../engine/dynastyAgingEngine';
 import {
   createQuickChemEvaluator,
   type MarketPreviewSlotRef,
@@ -50,6 +50,7 @@ import {
 } from '../transfer/marketUiUtils';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { PlayerDetailModal } from './PlayerDetailModal';
+import { formatEuroM } from '../../utils/numberFormat';
 
 interface FreeAgentMarketModalProps {
   onClose: () => void;
@@ -605,9 +606,11 @@ export function FreeAgentMarketModal({
                   ★
                 </span>
               )}
-              <span className="text-[10.5px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
-                {getPlayerAge(player)}세
-              </span>
+              {formatKnownPlayerAge(player) && (
+                <span className="text-[10.5px] font-semibold text-slate-400 tabular-nums whitespace-nowrap">
+                  {formatKnownPlayerAge(player)}
+                </span>
+              )}
               {isDramaShock && remainingDramaRounds !== null && (
                 <span className="rounded border border-amber-400/35 bg-amber-500/[0.10] px-1 py-px text-[9px] font-extrabold text-amber-200 whitespace-nowrap">
                   잔여 {remainingDramaRounds}R
@@ -868,9 +871,9 @@ export function FreeAgentMarketModal({
                 </span>
               ) : null}
               <span className="truncate">
-                {getPlayerAge(player)}세
+                {formatKnownPlayerAge(player) ?? ''}
                 {isDramaShock && dramaOriginClubName
-                  ? ` · 전 ${dramaOriginClubName}`
+                  ? `${formatKnownPlayerAge(player) ? ' · ' : ''}전 ${dramaOriginClubName}`
                   : player.formerClubs && player.formerClubs.length > 0
                     ? ` · 전 ${player.formerClubs[player.formerClubs.length - 1]}`
                     : ' · 자유계약'}
@@ -1018,7 +1021,7 @@ export function FreeAgentMarketModal({
                   canAfford ? 'text-emerald-300' : 'text-rose-300'
                 }`}
               >
-                €{cashM}M → €{afterCashM}M
+                {formatEuroM(cashM)} → {formatEuroM(afterCashM)}
               </span>
             </div>
           </div>

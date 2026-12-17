@@ -80,6 +80,7 @@ import {
   type PlayerAppearance,
   type PlayerBeardStyleId,
 } from '../types/appearance';
+import { RELEASE_LATEST, RELEASE_WINDOW } from './releaseWindow';
 
 // ----------------------------------------------------------------------------
 // Helpers
@@ -867,12 +868,12 @@ describe('v12.34.0 guardrails & release notes', () => {
   });
 
   it('18. v12.34.0 stays in the notes (v12.57.0 is current) and the update popup keeps the latest five versions', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
     const note = PATCH_NOTES.find((e) => e.version === 'v12.34.0');
     expect(note).toBeDefined();
     const text = JSON.stringify(note);
     for (const banned of ['AI', '봇', '컴퓨터']) expect(text).not.toContain(banned);
-    for (const v of ['v12.60.0', 'v12.59.0', 'v12.58.0', 'v12.57.0', 'v12.56.0']) {
+    for (const v of RELEASE_WINDOW) {
       expect(whatsNewSrc).toContain(v);
     }
     // v12.60.0: the v12.55.0 tab rolled off (it lives on in the full patch notes)

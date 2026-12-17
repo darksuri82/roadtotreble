@@ -44,11 +44,11 @@ function MetricBar({
       </div>
       <div className="flex h-1.5 overflow-hidden rounded-full bg-hover">
         <div
-          className="bg-emerald-400 transition-all"
+          className="bg-emerald-400 transition-[width]"
           style={{ width: `${homePct}%` }}
         />
         <div
-          className="bg-sky-400 transition-all"
+          className="bg-sky-400 transition-[width]"
           style={{ width: `${100 - homePct}%` }}
         />
       </div>
@@ -147,6 +147,11 @@ export function MatchDetailModal({
                 {tieTeamA?.shortName ?? 'A'} {tie.aggTeamA} - {tie.aggTeamB}{' '}
                 {tieTeamB?.shortName ?? 'B'}
               </span>
+              {tie.decidedBy === 'away_goals' && (
+                <span className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] font-bold text-sky-200 whitespace-nowrap">
+                  원정 다득점
+                </span>
+              )}
               {tie.decidedBy === 'penalties' &&
                 tie.penaltyScoreA !== undefined &&
                 tie.penaltyScoreB !== undefined && (

@@ -88,6 +88,7 @@ import {
 import type { Club, Fixture, TacticId } from '../types/league';
 import { makePlayerAppearance } from '../types/appearance';
 import type { Player } from '../types/player';
+import { NOTES_SINCE_V1260, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, isInReleaseWindow } from './releaseWindow';
 
 function seeded(seed: number): () => number {
   let s = seed >>> 0;
@@ -313,9 +314,10 @@ function runLedgerHalves(): LedgerAgg {
     agg.weak[k] = { att: 0, ok: 0 };
   }
   const tactics: TacticId[] = ['possession', 'balanced', 'counter', 'gegenpressing', 'wingplay', 'possession'];
-  for (let m = 0; m < 6; m += 1) {
+  // v12.62.0: 12 halves (was 6) — ~30 simple passes a side was too small a sample for the strong-vs-weak read
+  for (let m = 0; m < 12; m += 1) {
     const strong = m % 2 === 0;
-    const sim = makeHalf(m, tactics[m], strong);
+    const sim = makeHalf(m, tactics[m % tactics.length], strong);
     playHalf(sim);
     const ledger = sim.stats.passLedger as PassLedger;
     expect(ledger).toBeTruthy();
@@ -416,8 +418,9 @@ describe('v12.57.0 the match sounds', () => {
     expect(ids({ kind: 'pass', flight: 'ground_pass', x: 0.5, y: 0.5, speed: 0.3, zip: false })).toEqual(['pass']);
     expect(ids({ kind: 'pass', flight: 'long_switch', x: 0.5, y: 0.5, speed: 0.5, zip: false })).toEqual(['pass_long']);
     expect(ids({ kind: 'shot', x: 0.8, y: 0.5, power: true, header: false, isHome: true })).toEqual(['shot_power']);
-    expect(ids({ kind: 'goal', x: 1, y: 0.5, isHome: true })).toEqual(['net', 'goal_roar']);
-    expect(ids({ kind: 'woodwork', x: 1, y: 0.46 })).toEqual(['woodwork', 'crowd_oh']);
+    // v12.71 the pitch sounds only: the crowd's roar / "oh" comes from the side-aware crowd director
+    expect(ids({ kind: 'goal', x: 1, y: 0.5, isHome: true })).toEqual(['net']);
+    expect(ids({ kind: 'woodwork', x: 1, y: 0.46, shooterIsHome: true })).toEqual(['woodwork']);
     expect(ids({ kind: 'whistle', call: 'final' })).toEqual(['whistle_final']);
     const chain = (n: number) => mapPitchFeedEventToSfx({ kind: 'take_on', x: 0.6, y: 0.5, isHome: true, chain: n, actorIdx: 9 });
     expect(chain(1).map((s) => s.id)).toEqual(['take_on']);
@@ -907,17 +910,18 @@ describe('v12.57.0 the camera', () => {
 
 describe('v12.57.0 release', () => {
   it('21. v12.57.0 stays in the notes and the 5-tab update window under v12.58.0, the guides and the tutorial in step, no meta words', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
-    expect(PATCH_NOTES[3].version).toBe('v12.57.0');
-    expect(PATCH_NOTES[3].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[4].tag).toBe('FEATURE');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 3].version).toBe('v12.57.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 3].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 4].tag).toBe('FEATURE');
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.56.0 ~ v12.60.0');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12600')");
-    expect(whatsNewSrc).toContain('version="v12.57.0"');
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe(RELEASE_RANGE);
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
+    // its tab stays while it is in the 5-update window and rolls off after (the note itself stays)
+    expect(whatsNewSrc.includes('version="v12.57.0"')).toBe(isInReleaseWindow('v12.57.0'));
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const note = [PATCH_NOTES[3].codename, PATCH_NOTES[3].summary, ...PATCH_NOTES[3].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const note = [PATCH_NOTES[NOTES_SINCE_V1260 + 3].codename, PATCH_NOTES[NOTES_SINCE_V1260 + 3].summary, ...PATCH_NOTES[NOTES_SINCE_V1260 + 3].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     // the audit is told as it was: the v12.56 lines were real, 95.7% was a counting error

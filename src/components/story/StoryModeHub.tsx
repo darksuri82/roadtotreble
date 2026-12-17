@@ -16,7 +16,7 @@ import {
   loadStoryScenarioBundle,
   STORY_SCENARIOS,
 } from '../../data/story/storyRegistry';
-import { getTotalStoryStars } from '../../engine/storyModeEngine';
+import { getStoryCollectedStarIndexes, getTotalStoryStars } from '../../engine/storyModeEngine';
 import {
   computeStoryCompletionRates,
   fetchStoryGlobalStats,
@@ -32,6 +32,11 @@ import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { StoryIntroModal } from './StoryIntroModal';
 
+// v12.72.0: 허브 카드는 연대순(03-04 → 23-24)으로 놓는다.
+const STORY_SCENARIOS_CHRONOLOGICAL: readonly StoryScenarioMeta[] = [...STORY_SCENARIOS].sort(
+  (a, b) => Number.parseInt(a.seasonLabel, 10) - Number.parseInt(b.seasonLabel, 10),
+);
+
 export function StoryModeHub() {
   const {
     storyCodex,
@@ -43,6 +48,7 @@ export function StoryModeHub() {
   } = useGame();
 
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [confirmAbandon, setConfirmAbandon] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [introState, setIntroState] = useState<{
     meta: StoryScenarioMeta;
@@ -170,12 +176,22 @@ export function StoryModeHub() {
                 </button>
                 <button
                   type="button"
-                  onClick={abandonStorySave}
-                  className="btn-ghost h-8 gap-1 border-rose-500/40 px-2.5 text-[11px] text-rose-300 hover:text-rose-200"
+                  onClick={() => {
+                    if (!confirmAbandon) {
+                      setConfirmAbandon(true);
+                      return;
+                    }
+                    setConfirmAbandon(false);
+                    abandonStorySave();
+                  }}
+                  onBlur={() => setConfirmAbandon(false)}
+                  className={`btn-ghost h-8 gap-1 border-rose-500/40 px-2.5 text-[11px] text-rose-300 hover:text-rose-200 ${
+                    confirmAbandon ? 'bg-rose-500/15' : ''
+                  }`}
                   title="진행 중인 스토리 세이브 삭제 (별 도감은 유지)"
                 >
                   <Trash2 className="h-3 w-3" />
-                  삭제
+                  {confirmAbandon ? '한 번 더 눌러 삭제' : '삭제'}
                 </button>
               </div>
             </div>
@@ -188,11 +204,11 @@ export function StoryModeHub() {
           )}
         </section>
 
-        {/* 7 Scenario Cards */}
+        {/* 7 Scenario Cards (chronological) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
-          {STORY_SCENARIOS.map((meta) => {
+          {STORY_SCENARIOS_CHRONOLOGICAL.map((meta) => {
             const rec = storyCodex.records[meta.id];
-            const bestStars = rec?.bestStars ?? 0;
+            const collectedStars = getStoryCollectedStarIndexes(rec, meta.checklist);
             const achievedIds = new Set(rec?.achievedChecklistIds ?? []);
             const isLoading = loadingId === meta.id;
 
@@ -239,11 +255,11 @@ export function StoryModeHub() {
 
                     <div className="flex flex-col items-end gap-1 shrink-0">
                       <div className="flex items-center gap-0.5">
-                        {[1, 2, 3].map((idx) => (
+                        {([1, 2, 3] as const).map((idx) => (
                           <Star
                             key={idx}
                             className={`h-4 w-4 ${
-                              idx <= bestStars
+                              collectedStars.has(idx)
                                 ? 'fill-amber-400 text-amber-300'
                                 : 'text-slate-700'
                             }`}

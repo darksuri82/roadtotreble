@@ -25,6 +25,7 @@ import type { Player, SubPosition } from '../../types/player';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import { PlayerCard } from '../common/PlayerCard';
+import { GeneratedPlayerChip } from '../common/GeneratedPlayerChip';
 
 interface RouletteReelsViewProps {
   hasSpun: boolean;
@@ -499,6 +500,7 @@ export function RouletteReelsView({
                     ? getClassicClubSubtitle(selectedCandidate)
                     : selectedCandidate.club}
                 </span>
+                <GeneratedPlayerChip player={selectedCandidate} />
                 {selectedCandidate.playstyles.map((ps) => (
                   <span
                     key={ps}

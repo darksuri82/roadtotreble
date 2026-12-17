@@ -117,7 +117,7 @@ describe('v8.10 Guidebook 100% Engine Sync, Visual Tutorial & Contextual UX', ()
     expect(TACTIC_STAMINA_MULT.counter).toBe(0.9);
     expect(SEVERITY_LABELS.severe).toBe('치명적 중상');
     expect(ALL_MANAGER_EVENTS.length).toBe(100);
-    expect(ACTIVE_PLAYERS.length + LEGEND_PLAYERS.length).toBe(2305);
+    expect(ACTIVE_PLAYERS.length + LEGEND_PLAYERS.length).toBe(2278); // v12.67: 2,177 active (EA FC 27 squads) + 101 classics
 
     // Total Football exact penalties (v11.5): 0 / -1 / -4 (GK remains -15)
     const testMid = {

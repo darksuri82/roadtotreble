@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
-import { getPlayerAge } from '../../engine/dynastyAgingEngine';
+import { formatKnownPlayerAge } from '../../engine/dynastyAgingEngine';
 import { computeSaleNetProceeds } from '../../engine/transferEngine';
 import type {
   MarketPreviewSlotRef,
@@ -27,11 +27,7 @@ import type {
 } from '../../types/game';
 import type { Club, LeagueId, PlayerSeasonStats, TacticId } from '../../types/league';
 import { formatPlayerRecordName, type Player } from '../../types/player';
-import {
-  formatDecimal1,
-  formatSignedDelta1,
-  formatSignedInt,
-} from '../../utils/numberFormat';
+import { formatDecimal1, formatEuroM, formatSignedDelta1, formatSignedInt } from '../../utils/numberFormat';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import { PitchBoard } from '../common/PitchBoard';
@@ -41,6 +37,7 @@ import {
   MARKET_POS_CHIP_CLASS,
   type StarterComparison,
 } from './marketUiUtils';
+import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
 
 export function CompactFourStats({
   player,
@@ -199,7 +196,7 @@ export function StarterHeadToHeadCard({
                   e.target.value === '__AUTO__' ? null : e.target.value,
                 )
               }
-              className="flex-1 min-w-0 rounded-md border border-white/[0.09] bg-[#101723] px-2 py-1 text-[11px] font-semibold text-slate-200 focus:border-emerald-400/55 focus:outline-none"
+              className="flex-1 min-w-0 rounded-md border border-white/[0.09] bg-[#101723] px-2 py-1 text-[11px] font-semibold text-slate-200 focus:border-emerald-400/55 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
             >
               <option value="__AUTO__">
                 자동 추천 (동포지션 주전 우선)
@@ -494,8 +491,12 @@ export function MarketSellNegotiationDesk({
             </button>
           </div>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-400 tabular-nums">
-            <span>{getPlayerAge(player)}세</span>
-            <span>·</span>
+            {formatKnownPlayerAge(player) && (
+              <>
+                <span>{formatKnownPlayerAge(player)}</span>
+                <span>·</span>
+              </>
+            )}
             <span>
               추정 시장가 <strong className="text-slate-200">€{marketValueM}M</strong>
             </span>
@@ -574,7 +575,7 @@ export function MarketSellNegotiationDesk({
             <div className="mx-auto w-full max-w-xs space-y-1.5">
               <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-emerald-400/80 to-sky-400/85 transition-all duration-75"
+                  className="h-full rounded-full bg-gradient-to-r from-emerald-400/80 to-sky-400/85 transition-[width] duration-75"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
@@ -813,7 +814,7 @@ export function MarketSellNegotiationDesk({
                           예산 변화{' '}
                           <span className="text-slate-300">€{availableCashM}M</span>{' '}
                           <ArrowRight className="inline w-3 h-3 text-slate-500 mx-0.5" />{' '}
-                          <strong className="text-emerald-300">€{afterCashM}M</strong>
+                          <strong className="text-emerald-300">{formatEuroM(afterCashM)}</strong>
                         </div>
                         <button
                           type="button"
@@ -1477,7 +1478,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
               </span>
               <span className="inline-flex items-center gap-0.5 text-purple-300 whitespace-nowrap">
                 <span className="h-1.5 w-1.5 rounded-full bg-purple-400" />
-                88+
+                {ELITE_PAIR_MIN_OVR}+
               </span>
             </div>
           </div>

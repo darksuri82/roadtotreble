@@ -1,3 +1,4 @@
+import { InfoHelpButton } from '../common/InfoHelpButton';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -681,7 +682,7 @@ export function PlayerTacticsPanel({
                     {!statProg.cappedReason && (
                       <div className="h-1 w-full overflow-hidden rounded-full bg-canvas">
                         <div
-                          className="h-full rounded-full bg-sky-400 transition-all"
+                          className="h-full rounded-full bg-sky-400 transition-[width]"
                           style={{ width: `${Math.max(4, statProg.progressPct)}%` }}
                         />
                       </div>
@@ -868,14 +869,24 @@ export function PlayerTacticsPanel({
           {/* Real-Time Combination Synergy & Space Vacancy Diagnostic Banner */}
           {config.individualRoles.length > 0 && (
             <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
-              <div className="text-[10.5px] font-extrabold text-slate-300">
-                역할 조합 시너지 · 공간 공백 실시간 진단
+              <div className="flex items-center gap-1.5 text-[10.5px] font-extrabold text-slate-300">
+                <span>역할 조합 · 공간 진단</span>
+                <InfoHelpButton
+                  title="역할 조합 · 공간 진단"
+                  size="xs"
+                  guideTab="tactics"
+                  items={[
+                    '배정된 역할끼리 같은 공간을 겹쳐 쓰거나 비워 두면 경고가 뜹니다.',
+                    '상호 보완 역할(예: 오버래핑 WB + 홀딩 앵커, 레지스타 + 배후 ST)을 조합하면 전술 시너지가 발동합니다.',
+                  ]}
+                />
               </div>
               {synergyReport.synergies.length === 0 &&
               synergyReport.warnings.length === 0 ? (
-                <div className="text-[10.5px] text-slate-400">
-                  현재 배정된 역할 간 공간 충돌이 없습니다. 상호 보완 역할(예: 오버래핑 WB + 홀딩 앵커, 레지스타 + 배후 ST)을 조합하면 추가 전술 시너지가 발동합니다.
-                </div>
+                <span className="inline-flex items-center gap-1 rounded-md border border-line bg-panel px-2 py-0.5 text-[10.5px] font-bold text-slate-400">
+                  <CheckCircle2 className="w-3 h-3 shrink-0 text-slate-500" />
+                  공간 충돌 없음
+                </span>
               ) : (
                 <div className="space-y-1.5">
                   {synergyReport.synergies.map((syn) => (
@@ -1024,7 +1035,7 @@ export function PlayerTacticsPanel({
                   {!focalStatProg.cappedReason && (
                     <div className="h-1 w-full overflow-hidden rounded-full bg-canvas">
                       <div
-                        className="h-full rounded-full bg-amber-400 transition-all"
+                        className="h-full rounded-full bg-amber-400 transition-[width]"
                         style={{ width: `${Math.max(4, focalStatProg.progressPct)}%` }}
                       />
                     </div>

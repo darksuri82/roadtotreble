@@ -189,13 +189,17 @@ export function resolveMpRouletteTargetDisplay(params: {
   myNextOpenSlot: { subPosition: SubPosition; label: string } | null;
   spinnerNextOpenSlot: { subPosition: SubPosition; label: string } | null;
   iAmSpinner: boolean;
+  /** v12.65: the manager on the clock — friends waiting their turn see the reels judged for that pick */
+  pickerNextOpenSlot?: { subPosition: SubPosition; label: string } | null;
+  iAmPicker?: boolean;
 }): { subPosition: SubPosition; label: string | null } {
   const { previewSlot, roll, myNextOpenSlot, spinnerNextOpenSlot, iAmSpinner } = params;
   if (previewSlot) {
     return { subPosition: previewSlot.subPosition, label: previewSlot.label };
   }
   if (roll) {
-    const active = myNextOpenSlot ?? null;
+    const pickerSlot = params.iAmPicker === false ? (params.pickerNextOpenSlot ?? null) : null;
+    const active = pickerSlot ?? myNextOpenSlot ?? null;
     return {
       subPosition: active?.subPosition ?? roll.subPosition,
       label: roll.label || active?.label || null,

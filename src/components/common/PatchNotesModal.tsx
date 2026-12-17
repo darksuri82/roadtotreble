@@ -1,9 +1,14 @@
-import { X } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../../data/patchNotes';
 import type { PatchNoteEntry } from '../../data/patchNotes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
+import { cleanPatchNoteText } from '../../utils/patchNoteDisplay';
+
+/** v12.66: the newest entries open; older ones come in on request (the full log is 1,000+ lines). */
+export const PATCH_NOTES_INITIAL_COUNT = 12;
 
 interface PatchNotesModalProps {
   onClose: () => void;
@@ -24,7 +29,8 @@ function getTagStyle(tag: PatchNoteEntry['tag']): string {
 }
 
 /** Renders the `**bold**` / `code` markers used in patch note copy instead of showing raw symbols. */
-function renderInline(text: string): ReactNode[] {
+function renderInline(raw: string): ReactNode[] {
+  const text = cleanPatchNoteText(raw);
   return text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, i) => {
     if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
       return (
@@ -47,6 +53,9 @@ function renderInline(text: string): ReactNode[] {
 export function PatchNotesModal({ onClose }: PatchNotesModalProps) {
   useBodyScrollLock(true);
   useModalEscape(onClose);
+  const [showAll, setShowAll] = useState(false);
+  const visibleNotes = showAll ? PATCH_NOTES : PATCH_NOTES.slice(0, PATCH_NOTES_INITIAL_COUNT);
+  const hiddenCount = PATCH_NOTES.length - visibleNotes.length;
   return (
     <div
       className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5"
@@ -77,7 +86,7 @@ export function PatchNotesModal({ onClose }: PatchNotesModalProps) {
 
         {/* Changelog timeline: hairline-divided entries, no card-in-card */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y px-4 sm:px-5 break-keep">
-          {PATCH_NOTES.map((entry, idx) => {
+          {visibleNotes.map((entry, idx) => {
             const isLatest = idx === 0;
             return (
               <article
@@ -108,11 +117,11 @@ export function PatchNotesModal({ onClose }: PatchNotesModalProps) {
                     isLatest ? 'hud-title' : 'text-slate-200'
                   }`}
                 >
-                  {entry.codename}
+                  {cleanPatchNoteText(entry.codename)}
                 </h3>
 
                 <p className="mt-2 text-xs leading-relaxed text-slate-400">
-                  {entry.summary}
+                  {cleanPatchNoteText(entry.summary)}
                 </p>
 
                 <div className="mt-3 space-y-3">
@@ -135,6 +144,18 @@ export function PatchNotesModal({ onClose }: PatchNotesModalProps) {
               </article>
             );
           })}
+          {hiddenCount > 0 && (
+            <div className="py-4 text-center">
+              <button
+                type="button"
+                onClick={() => setShowAll(true)}
+                className="btn-ghost inline-flex items-center gap-1.5 px-3.5 py-2 text-xs"
+              >
+                <ChevronDown className="h-3.5 w-3.5" />
+                이전 기록 {hiddenCount}개 더 보기
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </div>

@@ -1,6 +1,7 @@
 import {
   filterAwakenedMapToSeason,
   stripAwakeningFromOtherClubRosters,
+  carryAwakeningProgressIntoNewSeason,
 } from '../engine/awakeningEngine';
 import type {
   AiOffseasonTransferLog,
@@ -175,6 +176,7 @@ import {
   serializePlayerForSnapshot,
 } from '../services/globalRankingService';
 import { createInitialTrackers } from '../types/legacy';
+import { josa } from '../utils/josa';
 
 export function generateDynastyRunId(): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -1789,7 +1791,7 @@ export function handleOffseasonDecideYouth(
     }
   }
 
-  const inserted = insertPlayerIntoEmptySlot(nextStarters, nextBench, cand.player);
+  const inserted = insertPlayerIntoEmptySlot(nextStarters, nextBench, cand.player, state.formation);
   if (!inserted.inserted) return state;
 
   return dedupeRosterPools({
@@ -1990,7 +1992,7 @@ export function handleOffseasonAttemptCashSigning(
     club: state.userClub.name,
     formerClubs: appendFormerClubOnTransfer(foundTarget.player, state.userClub.name),
   };
-  const inserted = insertPlayerIntoEmptySlot(state.starters, state.bench, signedPlayer);
+  const inserted = insertPlayerIntoEmptySlot(state.starters, state.bench, signedPlayer, state.formation);
   const ownedIds = new Set<string>(
     [...inserted.starters, ...inserted.bench]
       .filter((p): p is Player => p !== null)
@@ -2152,7 +2154,7 @@ export function handleOffseasonAttemptSummerTrade(
         offseason: {
           ...off,
           summerAttemptsRemaining: nextAttempts,
-          summerLastMessage: `${clubOffer.club.name}이(가) 트레이드를 거절했습니다. (성사 확률 ${evaluation.acceptanceChance}%)`,
+          summerLastMessage: `${josa(clubOffer.club.name, '이/가')} 트레이드를 거절했습니다. (성사 확률 ${evaluation.acceptanceChance}%)`,
         },
       },
     };
@@ -2297,7 +2299,7 @@ export function handleOffseasonAttemptSummerTrade(
           ...off.summerSignedPlayerIds,
           ...allIncoming.map((t) => t.id),
         ],
-        summerLastMessage: `✅ ${clubOffer.club.name}과(와) 트레이드 성사! (${aiTargets.map((t) => t.name).join(', ')} 영입)`,
+        summerLastMessage: `✅ ${josa(clubOffer.club.name, '와/과')} 트레이드 성사! (${aiTargets.map((t) => t.name).join(', ')} 영입)`,
       },
     },
   };
@@ -2413,7 +2415,7 @@ export function handleOffseasonSignBosman(
   };
 
   if (totalCount < 16) {
-    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   } else if (releasePlayerId) {
@@ -2430,7 +2432,7 @@ export function handleOffseasonSignBosman(
         }),
       };
     }
-    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer);
+    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   }
@@ -2575,7 +2577,7 @@ export function handleOffseasonTriggerBuyout(
   };
 
   if (totalCount < 16) {
-    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   } else if (releasePlayerId) {
@@ -2592,7 +2594,7 @@ export function handleOffseasonTriggerBuyout(
         }),
       };
     }
-    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer);
+    const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   }
@@ -2703,7 +2705,7 @@ export function handleOffseasonResolveHijack(
               ...off.summerSignedPlayerIds,
               res.acquiredPlayer.id,
             ],
-            summerLastMessage: `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${res.acquiredPlayer.name} 영입 확정! (총 €${totalCost}M)`,
+            summerLastMessage: `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${res.acquiredPlayer.name} 영입 확정! (총 €${totalCost}M)`,
           },
         },
       };
@@ -2726,7 +2728,7 @@ export function handleOffseasonResolveHijack(
     };
 
     if (hijack.isOffseasonCashOnly && countSquadPlayers(nextStarters, nextBench) < 16) {
-      const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer);
+      const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, signedPlayer, state.formation);
       nextStarters = ins.starters;
       nextBench = ins.bench;
     } else if (hijack.releaseUserPlayerId) {
@@ -2743,7 +2745,7 @@ export function handleOffseasonResolveHijack(
           }),
         };
       }
-      const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer);
+      const ins = insertPlayerIntoEmptySlot(removed.starters, removed.bench, signedPlayer, state.formation);
       nextStarters = ins.starters;
       nextBench = ins.bench;
     } else if (hijack.userSentPlayerIds.length > 0) {
@@ -2808,7 +2810,7 @@ export function handleOffseasonResolveHijack(
           summerSignedPlayerIds: [...off.summerSignedPlayerIds, hijack.targetPlayer.id],
           summerLastMessage: hijack.isBosmanAuction
             ? `🔥 보스만 대어 입찰 전쟁 승리! ${hijack.hijackingClub.name} 등을 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 계약금 €${totalCost}M)`
-            : `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCost}M)`,
+            : `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCost}M)`,
         },
       },
     };
@@ -2909,8 +2911,8 @@ export function handleOffseasonResolveHijack(
         failedNegotiationIds: nextFailedNeg,
         summerAttemptedPlayerIds: [...off.summerAttemptedPlayerIds, hijack.targetPlayer.id],
         summerLastMessage: hijack.isBosmanAuction
-          ? `💸 입찰 철회: ${hijack.hijackingClub.name}이(가) 보스만 대어 ${hijack.targetPlayer.name}을(를) 품었습니다!`
-          : `💸 영입 철회: ${hijack.hijackingClub.name}이(가) ${hijack.targetPlayer.name}을(를) 최종 하이재킹했습니다!`,
+          ? `💸 입찰 철회: ${josa(hijack.hijackingClub.name, '이/가')} 보스만 대어 ${josa(hijack.targetPlayer.name, '을/를')} 품었습니다!`
+          : `💸 영입 철회: ${josa(hijack.hijackingClub.name, '이/가')} ${josa(hijack.targetPlayer.name, '을/를')} 최종 하이재킹했습니다!`,
       },
     },
   });
@@ -2945,7 +2947,7 @@ export function handleOffseasonEmergencyFill(
   let nextBench = [...state.bench];
 
   if (totalCount < 16) {
-    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, backup);
+    const ins = insertPlayerIntoEmptySlot(nextStarters, nextBench, backup, state.formation);
     nextStarters = ins.starters;
     nextBench = ins.bench;
   } else if (gkCount === 0) {
@@ -3555,7 +3557,11 @@ export function handleStartNextDynastySeason(
     awakenedPlayers: {},
     pendingAwakeningAlerts: [],
     focusedDevelopmentPlayerIds: [],
-    awakeningProgressByPlayerId: {},
+    // v12.64.0: 25% of an unfinished gauge (≤ 30) carries over for players still at the club
+    awakeningProgressByPlayerId: carryAwakeningProgressIntoNewSeason(
+      prevSeason.awakeningProgressByPlayerId,
+      all16,
+    ),
     awakeningPremonitions: {},
     pendingPremonitionAlerts: [],
     playerAdaptationMatches,

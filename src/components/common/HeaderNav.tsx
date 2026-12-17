@@ -3,11 +3,12 @@ import {
   Crown,
   Globe,
   HelpCircle,
-  RotateCcw,
+  Home,
   ScrollText,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
+import { LazyPatchNotesModal, LazySystemGuideModal } from './lazyDocModals';
 import { getAchievementProgress } from '../../engine/legacyEngine';
 import { useGame } from '../../store/GameContext';
 import type { GamePhase } from '../../types/game';
@@ -17,11 +18,10 @@ import {
   OPEN_SYSTEM_GUIDE_EVENT,
 } from '../guide/guideNavigation';
 import { SoloVisualTutorialModal } from '../guide/SoloVisualTutorialModal';
-import { SystemGuideModal } from '../guide/SystemGuideModal';
 import { JerseySvg } from './JerseySvg';
-import { PatchNotesModal } from './PatchNotesModal';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { TacticsGuideModal } from './TacticsGuideModal';
+import { ALL_ACHIEVEMENTS } from '../../data/achievements';
 
 const STEPS: { phase: GamePhase; label: string }[] = [
   { phase: 'setup', label: '전술' },
@@ -45,7 +45,7 @@ export function HeaderNav() {
     legacyState,
     multiplayerOpen,
     openLegacyModal,
-    resetGame,
+    returnToTitle,
   } = useGame();
   const [confirmReset, setConfirmReset] = useState(false);
   const [guideModalTab, setGuideModalTab] = useState<GuideTabId | null>(null);
@@ -219,7 +219,7 @@ export function HeaderNav() {
                   type="button"
                   onClick={() => openLegacyModal('hof')}
                   className={`${NAV_LINK_CLS} hover:text-amber-200`}
-                  title="명예의 전당 및 24종 히든 도전과제 열기"
+                  title={`명예의 전당 및 ${ALL_ACHIEVEMENTS.length}종 히든 도전과제 열기`}
                 >
                   <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
                   <span className="hidden lg:inline">레거시</span>
@@ -256,10 +256,11 @@ export function HeaderNav() {
                       type="button"
                       onClick={() => setConfirmReset(true)}
                       className="inline-flex items-center gap-1 px-2 sm:px-2.5 text-[11px] font-semibold text-slate-500 hover:bg-hover hover:text-slate-200 cursor-pointer whitespace-nowrap shrink-0"
-                      title="처음으로 돌아가기"
+                      title="타이틀로 (진행 상황은 저장됩니다)"
+                      aria-label="타이틀로"
                     >
-                      <RotateCcw className="w-3.5 h-3.5 shrink-0" />
-                      <span className="hidden lg:inline xl:hidden">초기화</span>
+                      <Home className="w-3.5 h-3.5 shrink-0" />
+                      <span className="hidden lg:inline xl:hidden">타이틀</span>
                     </button>
                   ) : (
                     <div className="flex items-center gap-1 px-1.5 text-[11px] whitespace-nowrap">
@@ -267,11 +268,11 @@ export function HeaderNav() {
                         type="button"
                         onClick={() => {
                           setConfirmReset(false);
-                          resetGame();
+                          returnToTitle();
                         }}
-                        className="rounded border border-rose-500/50 px-2 py-1 font-bold text-rose-300 hover:bg-rose-500/15 cursor-pointer whitespace-nowrap"
+                        className="rounded border border-emerald-500/50 px-2 py-1 font-bold text-emerald-300 hover:bg-emerald-500/15 cursor-pointer whitespace-nowrap"
                       >
-                        확인
+                        타이틀로
                       </button>
                       <button
                         type="button"
@@ -290,7 +291,7 @@ export function HeaderNav() {
       </header>
 
       {guideModalTab && (
-        <SystemGuideModal
+        <LazySystemGuideModal
           initialTab={guideModalTab}
           onClose={() => setGuideModalTab(null)}
           onOpenTutorial={() => {
@@ -311,7 +312,7 @@ export function HeaderNav() {
         onClose={() => setShowTacticsGuide(false)}
       />
       {showPatchNotes && (
-        <PatchNotesModal onClose={() => setShowPatchNotes(false)} />
+        <LazyPatchNotesModal onClose={() => setShowPatchNotes(false)} />
       )}
     </>
   );

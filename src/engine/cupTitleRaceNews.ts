@@ -450,7 +450,7 @@ function describeGap(club: string, clubPts: number, rivalPts: number): { gap: nu
   const diff = clubPts - rivalPts;
   const gap = Math.abs(diff);
   if (diff === 0) {
-    return { gap: 0, gapTag: '승점 동률', gapLine: `두 팀은 ${pointsPhrase(clubPts)}으로 동률입니다.` };
+    return { gap: 0, gapTag: '승점 동률', gapLine: `두 팀은 ${josa(pointsPhrase(clubPts), '으로/로')} 동률입니다.` };
   }
   return {
     gap,
@@ -965,7 +965,7 @@ function cupScoreLine(res: MatchResult, perspectiveId: string): { score: string;
 }
 
 function deciderSentence(res: MatchResult, score: string, pens: string): string {
-  if (pens) return ` 120분 동안 ${score}로 맞선 끝에 승부차기 ${pens}로 승부가 갈렸습니다.`;
+  if (pens) return ` 120분 동안 ${josa(score, '으로/로')} 맞선 끝에 승부차기 ${josa(pens, '으로/로')} 승부가 갈렸습니다.`;
   if (res.extraTime) return ' 연장 혈투 끝에 승부가 갈렸습니다.';
   return '';
 }

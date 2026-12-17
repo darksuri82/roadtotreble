@@ -1,4 +1,5 @@
 import type { Player, Position } from '../../types/player';
+import { josa } from '../../utils/josa';
 
 export const MARKET_POS_CHIP_CLASS: Record<Position, string> = {
   FW: 'border-rose-400/35 bg-rose-500/[0.11] text-rose-200',
@@ -101,7 +102,7 @@ export function compareWithUserStarter(
     deltaBadge = `▲+${delta}`;
   } else if (delta === 0) {
     verdict = 'even';
-    lineLabel = `${rolePrefix} ${comparePosLabel} ${comparePlayer.ovr}와 동급 · 로테이션 경쟁`;
+    lineLabel = `${rolePrefix} ${comparePosLabel} ${josa(comparePlayer.ovr, '와/과')} 동급 · 로테이션 경쟁`;
     deltaBadge = '동급';
   } else {
     verdict = 'depth';

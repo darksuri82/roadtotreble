@@ -35,13 +35,14 @@ import {
   evaluateTransferNegotiation,
   generateQuickSaleDiscountOffer,
   getAllExplorableWorldClubs,
+  getMaxCounterOfferPriceM,
   isPlayerMarkedNfs,
   isPopularHijackTarget,
   type SellingClubStance,
   type SellingClubStanceInfo,
   type TransferNegotiationResult,
 } from '../../engine/cashTransferEngine';
-import { getPlayerAge, isPlayerRetiringLocked } from '../../engine/dynastyAgingEngine';
+import { formatKnownPlayerAge, isPlayerRetiringLocked } from '../../engine/dynastyAgingEngine';
 import {
   createQuickChemEvaluator,
   type MarketPreviewSlotRef,
@@ -88,10 +89,13 @@ import {
   getHeroOvrColor,
   MARKET_POS_CHIP_CLASS,
 } from './marketUiUtils';
+import { formatEuroM } from '../../utils/numberFormat';
 
 interface TransferMarketModalProps {
   embedded?: boolean;
   mode?: 'season' | 'offseason';
+  /** v12.61: the X only folds the popup into the season screen's transfer tab (the market stays open). */
+  onMinimize?: () => void;
 }
 
 type CashMarketTab = 'featured' | 'explore' | 'sell' | 'squad';
@@ -150,9 +154,107 @@ interface ExplorerRow {
   quickChemDelta: number;
 }
 
+type CashBuyPayload = Parameters<ReturnType<typeof useGame>['cashBuyPlayer']>[0];
+type CashLoanPayload = Parameters<ReturnType<typeof useGame>['cashLoanPlayer']>[0];
+type PendingTransferDeal =
+  | { kind: 'buy'; payload: CashBuyPayload }
+  | { kind: 'loan'; payload: CashLoanPayload };
+
+/** v12.61: confirmation sheet for a signing or loan — fee, balance after, and squad size after. */
+function TransferDealConfirmSheet({
+  deal,
+  availableCashM,
+  squadCount,
+  squadMax,
+  onConfirm,
+  onCancel,
+}: {
+  deal: PendingTransferDeal;
+  availableCashM: number;
+  squadCount: number;
+  squadMax: number;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation();
+        onCancel();
+      }
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [onCancel]);
+
+  const player = deal.payload.targetPlayer;
+  const feeM = deal.kind === 'buy' ? deal.payload.feeM : deal.payload.loanFeeM;
+  const fromClub = deal.kind === 'buy' ? deal.payload.sellingClub.name : deal.payload.originClub.name;
+  const afterCashM = availableCashM - feeM;
+  const afterCount = squadCount + 1;
+  const overBy = Math.max(0, afterCount - squadMax);
+
+  return (
+    <div
+      className="modal-backdrop fixed inset-0 z-[80] flex items-end justify-center p-3 sm:items-center"
+      onClick={onCancel}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="transfer-deal-confirm-title"
+        className="w-full max-w-sm rounded-xl border border-line bg-panel p-4 shadow-[0_18px_40px_rgba(0,0,0,0.55)]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <p className="text-[11px] font-semibold text-slate-400">
+          {deal.kind === 'buy' ? '현금 영입' : '단기 임대'} · {fromClub}
+        </p>
+        <h3 id="transfer-deal-confirm-title" className="mt-0.5 text-base font-extrabold text-white truncate">
+          {player.name} <span className="font-mono text-emerald-300">{player.ovr}</span>
+        </h3>
+        <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-xs">
+          <dt className="text-slate-400">{deal.kind === 'buy' ? '이적료' : '임대료'}</dt>
+          <dd className="text-right font-mono font-bold text-white tabular-nums">€{feeM}M</dd>
+          <dt className="text-slate-400">잔액</dt>
+          <dd
+            className={`text-right font-mono font-bold tabular-nums ${afterCashM < 0 ? 'text-rose-300' : 'text-slate-200'}`}
+          >
+            {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
+          </dd>
+          <dt className="text-slate-400">스쿼드</dt>
+          <dd
+            className={`text-right font-mono font-bold tabular-nums ${overBy > 0 ? 'text-amber-300' : 'text-slate-200'}`}
+          >
+            {squadCount}/{squadMax} → {afterCount}/{squadMax}
+          </dd>
+        </dl>
+        {overBy > 0 && (
+          <p className="mt-2 rounded-md border border-amber-400/30 bg-amber-500/8 px-2.5 py-1.5 text-[11px] font-semibold text-amber-100 break-keep">
+            마감 전에 {overBy}명을 매각·방출해야 합니다
+          </p>
+        )}
+        <div className="mt-4 grid grid-cols-2 gap-2">
+          <button type="button" onClick={onCancel} className="btn-ghost min-h-11 w-full text-sm">
+            취소
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={afterCashM < 0}
+            className="btn-primary min-h-11 w-full text-sm disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {deal.kind === 'buy' ? '영입 확정' : '임대 확정'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function TransferMarketModal({
   embedded = false,
   mode = 'season',
+  onMinimize,
 }: TransferMarketModalProps) {
   const { state } = useGame();
   const season = state.season;
@@ -177,6 +279,7 @@ export function TransferMarketModal({
       key={`winter-${tm.windowIndex}-${tm.triggerRound}`}
       embedded={embedded}
       mode="season"
+      onMinimize={onMinimize}
     />
   );
 }
@@ -184,16 +287,18 @@ export function TransferMarketModal({
 function TransferMarketModalInner({
   embedded,
   mode,
+  onMinimize,
 }: {
   embedded: boolean;
   mode: 'season' | 'offseason';
+  onMinimize?: () => void;
 }) {
   const {
     state,
     activeTactic,
     transferCloseWindow,
-    cashBuyPlayer,
-    cashLoanPlayer,
+    cashBuyPlayer: commitCashBuy,
+    cashLoanPlayer: commitCashLoan,
     cashSellPlayer,
     recordFailedNegotiation,
     recordPitchedSale,
@@ -206,6 +311,17 @@ function TransferMarketModalInner({
     offseasonTriggerBuyout,
     offseasonResolveHijack,
   } = useGame();
+
+  // v12.61: every signing / loan goes through one confirmation sheet (fee, balance, squad size)
+  const [pendingDeal, setPendingDeal] = useState<PendingTransferDeal | null>(null);
+  const cashBuyPlayer = (payload: CashBuyPayload) => setPendingDeal({ kind: 'buy', payload });
+  const cashLoanPlayer = (payload: CashLoanPayload) => setPendingDeal({ kind: 'loan', payload });
+  const confirmPendingDeal = () => {
+    if (!pendingDeal) return;
+    if (pendingDeal.kind === 'buy') commitCashBuy(pendingDeal.payload);
+    else commitCashLoan(pendingDeal.payload);
+    setPendingDeal(null);
+  };
 
   const [activeTab, setActiveTab] = useState<CashMarketTab>('featured');
   const [featuredSubTab, setFeaturedSubTab] = useState<FeaturedSubTab>('all');
@@ -565,7 +681,14 @@ function TransferMarketModalInner({
       if (clubFilterId !== 'ALL' && row.club.id !== clubFilterId) return false;
       if (posFilter !== 'ALL' && row.player.position !== posFilter) return false;
       if (row.player.ovr < minOvr) return false;
-      if (row.askingPriceM > maxBudget) return false;
+      // v12.68.0: "within my budget" keeps only players still affordable after the worst counter-offer.
+      if (
+        budgetFilter === 'AFFORDABLE'
+          ? getMaxCounterOfferPriceM(row.askingPriceM) > maxBudget
+          : row.askingPriceM > maxBudget
+      ) {
+        return false;
+      }
       if (onlyManagerFit && row.managerFitBonus <= 0) return false;
       if (onlyChemBoost && row.quickChemDelta <= 0) return false;
       if (excludeNfs && row.isNfs) return false;
@@ -1129,6 +1252,10 @@ function TransferMarketModalInner({
         setMobileSellSheetOpen(false);
         return;
       }
+      if (!embedded && onMinimize && !pendingHijack) {
+        onMinimize();
+        return;
+      }
       if (!embedded && gate.canClose && !pendingHijack) {
         setCloseConfirmOpen(true);
       }
@@ -1361,7 +1488,7 @@ function TransferMarketModalInner({
               </div>
               <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400 tabular-nums">
                 <span className="truncate">
-                  {row.club.name} · {row.leagueLabel} {row.clubRank}위 · {getPlayerAge(row.player)}세
+                  {row.club.name} · {row.leagueLabel} {row.clubRank}위{formatKnownPlayerAge(row.player) ? ` · ${formatKnownPlayerAge(row.player)}` : ''}
                 </span>
                 {row.isNfs ? (
                   <span className="rounded border border-rose-400/50 bg-rose-500/[0.16] px-1.5 py-px text-[9px] font-black text-rose-200 whitespace-nowrap shrink-0">
@@ -1496,7 +1623,7 @@ function TransferMarketModalInner({
                   canAffordOffer ? 'text-emerald-300' : 'text-rose-300'
                 }`}
               >
-                €{availableCashM}M → €{afterCashM}M
+                {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
               </span>
             </div>
           </div>
@@ -1999,7 +2126,7 @@ function TransferMarketModalInner({
             )}
           </div>
 
-          {!embedded && (
+          {(!embedded || mode === 'season') && (
             <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
@@ -2022,15 +2149,28 @@ function TransferMarketModalInner({
                   ? '시장 마감'
                   : `마감 불가 (${gate.totalCount}/${gate.maxAllowed})`}
               </button>
-              <button
-                type="button"
-                disabled={!gate.canClose || Boolean(pendingHijack)}
-                onClick={handleCloseMarket}
-                aria-label="이적시장 닫기"
-                className="modal-close h-7 w-7 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              {embedded ? null : onMinimize ? (
+                <button
+                  type="button"
+                  disabled={Boolean(pendingHijack)}
+                  onClick={onMinimize}
+                  aria-label="이적시장 접기 (이적 탭에서 계속)"
+                  title="이적시장 접기 — 이적 탭에서 계속"
+                  className="modal-close h-7 w-7 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={!gate.canClose || Boolean(pendingHijack)}
+                  onClick={handleCloseMarket}
+                  aria-label="이적시장 닫기"
+                  className="modal-close h-7 w-7 disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -2402,9 +2542,11 @@ function TransferMarketModalInner({
                                           code={b.player.nationalityCode}
                                           size="xs"
                                         />
-                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                          {getPlayerAge(b.player)}세
-                                        </span>
+                                        {formatKnownPlayerAge(b.player) && (
+                                          <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                            {formatKnownPlayerAge(b.player)}
+                                          </span>
+                                        )}
                                         {renderManagerFitTag(b.player)}
                                       </div>
                                       <button
@@ -2459,7 +2601,7 @@ function TransferMarketModalInner({
                                         canAfford ? 'text-slate-400' : 'text-rose-300'
                                       }`}
                                     >
-                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                      잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                     </div>
                                   )}
                                 </div>
@@ -2602,9 +2744,11 @@ function TransferMarketModalInner({
                                           code={loan.player.nationalityCode}
                                           size="xs"
                                         />
-                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                          {getPlayerAge(loan.player)}세
-                                        </span>
+                                        {formatKnownPlayerAge(loan.player) && (
+                                          <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                            {formatKnownPlayerAge(loan.player)}
+                                          </span>
+                                        )}
                                         {renderManagerFitTag(loan.player)}
                                       </div>
                                       <button
@@ -2651,7 +2795,7 @@ function TransferMarketModalInner({
                                         canAfford ? 'text-slate-400' : 'text-rose-300'
                                       }`}
                                     >
-                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                      잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                     </div>
                                   )}
                                 </div>
@@ -2794,9 +2938,11 @@ function TransferMarketModalInner({
                                         code={t.player.nationalityCode}
                                         size="xs"
                                       />
-                                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                        {getPlayerAge(t.player)}세
-                                      </span>
+                                      {formatKnownPlayerAge(t.player) && (
+                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                          {formatKnownPlayerAge(t.player)}
+                                        </span>
+                                      )}
                                       {renderManagerFitTag(t.player)}
                                     </div>
                                     <button
@@ -2839,7 +2985,7 @@ function TransferMarketModalInner({
                                       canAfford ? 'text-slate-400' : 'text-rose-300'
                                     }`}
                                   >
-                                    잔액 €{availableCashM}M → €{afterCashM}M
+                                    잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                   </div>
                                 )}
                               </div>
@@ -2957,9 +3103,11 @@ function TransferMarketModalInner({
                                         code={fa.player.nationalityCode}
                                         size="xs"
                                       />
-                                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                        {getPlayerAge(fa.player)}세
-                                      </span>
+                                      {formatKnownPlayerAge(fa.player) && (
+                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                          {formatKnownPlayerAge(fa.player)}
+                                        </span>
+                                      )}
                                       {renderManagerFitTag(fa.player)}
                                     </div>
                                     <button
@@ -3008,7 +3156,7 @@ function TransferMarketModalInner({
                                         canAfford ? 'text-slate-400' : 'text-rose-300'
                                       }`}
                                     >
-                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                      잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                     </div>
                                   )}
                                 </div>
@@ -3113,9 +3261,11 @@ function TransferMarketModalInner({
                                           code={b.player.nationalityCode}
                                           size="xs"
                                         />
-                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                          {getPlayerAge(b.player)}세
-                                        </span>
+                                        {formatKnownPlayerAge(b.player) && (
+                                          <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                            {formatKnownPlayerAge(b.player)}
+                                          </span>
+                                        )}
                                         {renderManagerFitTag(b.player)}
                                       </div>
                                       <button
@@ -3163,7 +3313,7 @@ function TransferMarketModalInner({
                                         canAfford ? 'text-slate-400' : 'text-rose-300'
                                       }`}
                                     >
-                                      잔액 €{availableCashM}M → €{afterCashM}M
+                                      잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                     </div>
                                   )}
                                 </div>
@@ -3272,9 +3422,11 @@ function TransferMarketModalInner({
                                         code={row.player.nationalityCode}
                                         size="xs"
                                       />
-                                      <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
-                                        {getPlayerAge(row.player)}세
-                                      </span>
+                                      {formatKnownPlayerAge(row.player) && (
+                                        <span className="text-[10.5px] text-slate-400 tabular-nums whitespace-nowrap">
+                                          {formatKnownPlayerAge(row.player)}
+                                        </span>
+                                      )}
                                       {renderManagerFitTag(row.player)}
                                     </div>
                                     <button
@@ -3313,7 +3465,7 @@ function TransferMarketModalInner({
                                     canAfford ? 'text-slate-400' : 'text-rose-300'
                                   }`}
                                 >
-                                  잔액 €{availableCashM}M → €{afterCashM}M
+                                  잔액 {formatEuroM(availableCashM)} → {formatEuroM(afterCashM)}
                                 </div>
                               </div>
 
@@ -3442,8 +3594,12 @@ function TransferMarketModalInner({
                             </div>
                             <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[10.5px] text-slate-400 tabular-nums">
                               <strong className="text-slate-200">OVR {fa.ovr}</strong>
-                              <span>·</span>
-                              <span>{getPlayerAge(fa)}세</span>
+                              {formatKnownPlayerAge(fa) && (
+                                <>
+                                  <span>·</span>
+                                  <span>{formatKnownPlayerAge(fa)}</span>
+                                </>
+                              )}
                               <span>·</span>
                               <span
                                 className={
@@ -3567,7 +3723,7 @@ function TransferMarketModalInner({
                       setExplorePage(1);
                     }}
                     placeholder="선수·구단 검색..."
-                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1.5 text-xs text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                   />
                 </div>
 
@@ -3667,6 +3823,7 @@ function TransferMarketModalInner({
                           ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
                           : 'border-white/[0.08] bg-[#090e17] text-slate-400'
                       }`}
+                      title="역제안(최대 +20%)까지 감당할 수 있는 선수만"
                     >
                       내 예산 내
                     </button>
@@ -3743,7 +3900,7 @@ function TransferMarketModalInner({
                         setClubFilterId(e.target.value);
                         setExplorePage(1);
                       }}
-                      className="col-span-2 rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                      className="col-span-2 rounded-lg border border-white/[0.08] bg-[#090e17] px-2.5 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                     >
                       <option value="ALL">
                         전체 구단 ({filteredClubsForDropdown.length})
@@ -3762,7 +3919,7 @@ function TransferMarketModalInner({
                         setOvrFilter(e.target.value as OvrFilter);
                         setExplorePage(1);
                       }}
-                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                     >
                       <option value="ALL">OVR 전체</option>
                       <option value="75">OVR 75+</option>
@@ -3778,10 +3935,10 @@ function TransferMarketModalInner({
                         setBudgetFilter(e.target.value as BudgetFilter);
                         setExplorePage(1);
                       }}
-                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                      className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1.5 text-xs text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                     >
                       <option value="ALL">가격 전체</option>
-                      <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
+                      <option value="AFFORDABLE">예산 이내 · 역제안 포함 (€{availableCashM}M)</option>
                       <option value="30">€30M 이하</option>
                       <option value="60">€60M 이하</option>
                     </select>
@@ -3855,6 +4012,7 @@ function TransferMarketModalInner({
                           ? 'border-sky-400/50 bg-sky-500/[0.16] text-sky-100'
                           : 'border-white/[0.08] bg-[#090e17] text-slate-400 hover:border-white/[0.18] hover:text-slate-200'
                       }`}
+                      title="역제안(최대 +20%)까지 감당할 수 있는 선수만"
                     >
                       내 예산 내
                     </button>
@@ -3949,7 +4107,7 @@ function TransferMarketModalInner({
                     setClubFilterId(e.target.value);
                     setExplorePage(1);
                   }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 >
                   <option value="ALL">
                     전체 구단 ({filteredClubsForDropdown.length})
@@ -3988,7 +4146,7 @@ function TransferMarketModalInner({
                     setOvrFilter(e.target.value as OvrFilter);
                     setExplorePage(1);
                   }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 >
                   <option value="ALL">OVR 전체</option>
                   <option value="75">OVR 75+</option>
@@ -4004,10 +4162,10 @@ function TransferMarketModalInner({
                     setBudgetFilter(e.target.value as BudgetFilter);
                     setExplorePage(1);
                   }}
-                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none"
+                  className="rounded-lg border border-white/[0.08] bg-[#090e17] px-2 py-1 text-[11.5px] text-slate-100 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 >
                   <option value="ALL">가격 전체</option>
-                  <option value="AFFORDABLE">예산 이내 (€{availableCashM}M)</option>
+                  <option value="AFFORDABLE">예산 이내 · 역제안 포함 (€{availableCashM}M)</option>
                   <option value="30">€30M 이하</option>
                   <option value="60">€60M 이하</option>
                 </select>
@@ -4022,7 +4180,7 @@ function TransferMarketModalInner({
                       setExplorePage(1);
                     }}
                     placeholder="선수·구단 검색..."
-                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1 text-[11.5px] text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none"
+                    className="w-full rounded-lg border border-white/[0.08] bg-[#090e17] pl-8 pr-2 py-1 text-[11.5px] text-slate-100 placeholder:text-slate-500 focus:border-emerald-400/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                   />
                 </div>
               </div>
@@ -4131,8 +4289,12 @@ function TransferMarketModalInner({
                             <span className="truncate">
                               {row.club.name} · {row.leagueLabel} {row.clubRank}위
                             </span>
-                            <span>·</span>
-                            <span className="shrink-0">{getPlayerAge(row.player)}세</span>
+                            {formatKnownPlayerAge(row.player) && (
+                              <>
+                                <span>·</span>
+                                <span className="shrink-0">{formatKnownPlayerAge(row.player)}</span>
+                              </>
+                            )}
                             {!row.isNfs && !row.isNegotiationFailed && !row.isSoleGk && !row.isRetiring && (
                               <span
                                 title={row.stance.reason}
@@ -4441,7 +4603,7 @@ function TransferMarketModalInner({
                                 <span className="font-bold text-emerald-300">
                                   실수령 €{bidProceeds.netProceedsM}M
                                 </span>{' '}
-                                (예산 €{availableCashM}M → €{availableCashM + bidProceeds.netProceedsM}M)
+                                (예산 {formatEuroM(availableCashM)} → {formatEuroM(availableCashM + bidProceeds.netProceedsM)})
                               </div>
                             </div>
                           </div>
@@ -4561,8 +4723,12 @@ function TransferMarketModalInner({
                             </span>
                             <span>·</span>
                             <span>추정 €{marketValueM}M</span>
-                            <span>·</span>
-                            <span>{getPlayerAge(player)}세</span>
+                            {formatKnownPlayerAge(player) && (
+                              <>
+                                <span>·</span>
+                                <span>{formatKnownPlayerAge(player)}</span>
+                              </>
+                            )}
                             {st && st.appearances > 0 && (
                               <>
                                 <span>·</span>
@@ -4892,7 +5058,7 @@ function TransferMarketModalInner({
         </div>
       )}
 
-      {closeConfirmOpen && !embedded && (
+      {closeConfirmOpen && (!embedded || mode === 'season') && (
         <div
           className="fixed inset-0 z-[75] flex items-center justify-center bg-[rgba(4,7,12,0.82)] p-3 sm:p-4"
           onClick={(e) => {
@@ -4930,15 +5096,16 @@ function TransferMarketModalInner({
                 </div>
               </div>
               <div className="rounded-lg border border-white/[0.08] bg-[#090f18] px-2 py-2">
-                <div className="text-[10px] font-bold text-slate-400">남은 영입</div>
+                {/* v12.68.0: same used/limit format as the header counter */}
+                <div className="text-[10px] font-bold text-slate-400">영입 사용</div>
                 <div className="mt-0.5 text-sm font-black text-white">
-                  {tm.attemptsRemaining}/{tm.maxAttempts}건
+                  {winterUsedAcquisitions}/{tm.maxAttempts}건
                 </div>
               </div>
               <div className="rounded-lg border border-white/[0.08] bg-[#090f18] px-2 py-2">
-                <div className="text-[10px] font-bold text-slate-400">남은 임대</div>
+                <div className="text-[10px] font-bold text-slate-400">임대 사용</div>
                 <div className="mt-0.5 text-sm font-black text-sky-300">
-                  {Math.max(0, ffpPolicy.maxLoans - loansSignedCount)}/{ffpPolicy.maxLoans}건
+                  {loansSignedCount}/{ffpPolicy.maxLoans}건
                 </div>
               </div>
             </div>
@@ -4974,6 +5141,17 @@ function TransferMarketModalInner({
         <PlayerDetailModal
           player={inspectedPlayer}
           onClose={() => setInspectedPlayer(null)}
+        />
+      )}
+
+      {pendingDeal && (
+        <TransferDealConfirmSheet
+          deal={pendingDeal}
+          availableCashM={availableCashM}
+          squadCount={gate.totalCount}
+          squadMax={gate.maxAllowed}
+          onConfirm={confirmPendingDeal}
+          onCancel={() => setPendingDeal(null)}
         />
       )}
     </div>

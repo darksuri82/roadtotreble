@@ -99,6 +99,28 @@ export const MP_LEAGUE_LOCK_LABELS: Record<MpLeagueLockReason, string> = {
   transfer: '이적시장 진행 중',
 };
 
+/**
+ * v12.65: the longest one manager can hold the whole room on a lock. After this the host plays on
+ * with the squad that manager last saved, so a friend who walked away never freezes the room.
+ */
+export const MP_LEAGUE_LOCK_MAX_MS: Record<MpLeagueLockReason, number> = {
+  tactics: 120_000,
+  interview: 90_000,
+  injury: 60_000,
+  transfer: 180_000,
+};
+
+/** Time left on a lock first seen at `seenAtMs` (0 once it has expired). */
+export function getMpLeagueLockRemainingMs(
+  reason: MpLeagueLockReason,
+  seenAtMs: number,
+  nowMs: number,
+): number {
+  const max = MP_LEAGUE_LOCK_MAX_MS[reason] ?? MP_LEAGUE_LOCK_MAX_MS.tactics;
+  if (!Number.isFinite(seenAtMs)) return 0;
+  return Math.max(0, Math.min(max, max - (nowMs - seenAtMs)));
+}
+
 /** Player-owned ephemeral status (mp_room_players.activity). */
 export interface MpLeagueActivity {
   lock?: { reason: MpLeagueLockReason; since: string } | null;

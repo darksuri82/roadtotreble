@@ -1125,7 +1125,9 @@ export function PlayerDetailModal({
                       player.club,
                       player.age ?? 18,
                     )
-                  : player.scoutNote}
+                  : player.isGenerated && !player.isYouthAcademy && player.id.startsWith('gen-')
+                    ? `${player.club} 명단 보강용 가상 선수`
+                    : player.scoutNote}
               </span>
             </div>
           )}

@@ -408,7 +408,8 @@ export interface SdRamp {
   readonly deep: string;
 }
 
-export type SdNumberGlyph = '8' | '11' | '0';
+/** v12.70 'name' = the name strip across the shoulders (the player DB has no squad numbers). */
+export type SdNumberGlyph = 'name';
 
 export interface SdPaintPalette {
   readonly skin: SdRamp;
@@ -2290,10 +2291,28 @@ function stampHead(
 // Body painters (shirt, shorts, limbs, boots, gloves)
 // ----------------------------------------------------------------------------
 
+function hexRgb(hex: string): [number, number, number] {
+  const h = hex.replace('#', '');
+  const f = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  const n = Number.parseInt(f.slice(0, 6), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/**
+ * v12.70 the 1px crest on the chest: gold, unless the shirt itself is gold / yellow / white (where gold
+ * vanished, e.g. a yellow or white kit) - then a deep navy crest.
+ */
+export function resolveSdCrestColor(shirtBase: string): string {
+  const [r, g, b] = hexRgb(shirtBase);
+  const [gr, gg, gb] = hexRgb('#facc15');
+  const dist = Math.hypot(r - gr, g - gg, b - gb);
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return dist < 110 || lum > 0.72 ? '#1e293b' : '#facc15';
+}
+
 const GLYPHS: Readonly<Record<SdNumberGlyph, readonly string[]>> = {
-  '8': ['111', '101', '111', '101', '111'],
-  '0': ['111', '101', '101', '101', '111'],
-  '11': ['101', '101', '101', '101', '101'],
+  // a name strip high on the back (three letters' worth of ink, a gap, then the shirt)
+  name: ['000', '111', '000', '000', '000'],
 };
 
 interface IPoint {
@@ -2374,7 +2393,7 @@ function paintTorso(B: SdLayerBuffer, an: SdPoseAnchors, spec: SdCharacterSpec):
   }
   if (facing > 0.35) {
     const badge = at(0.7, shadowPositive ? 2 : -2);
-    if (B.filled(badge.x, badge.y)) B.detail(badge.x, badge.y, '#facc15', L_TORSO);
+    if (B.filled(badge.x, badge.y)) B.detail(badge.x, badge.y, resolveSdCrestColor(pal.shirt.base), L_TORSO);
   } else if (facing < -0.5) {
     const glyph = GLYPHS[pal.numberGlyph];
     const c = at(0.72, 0);
@@ -2549,12 +2568,32 @@ const CELL_N = SD_SPRITE_CELL * SD_SPRITE_CELL;
 
 /** Drop pixels that are not 4-connected to the main body (one solid silhouette). */
 const COMPONENT_LABEL_SCRATCH = new Int32Array(CELL_N);
+/** v12.70 bridge search scratch: the BFS parent of an empty cell and the colour it carries. */
+const BRIDGE_PARENT_SCRATCH = new Int32Array(CELL_N);
+/**
+ * v12.70 a strand of hair (a braid, a ponytail, a dread, the crown seen from behind) that the head's lag
+ * left up to this many empty pixels away from the body is joined to it, never deleted.
+ */
+export const SD_HAIR_BRIDGE_MAX_PX = 3;
+/** v12.70 comparison switch for tests (on in the game: hair strands are joined, not dropped). */
+let sdKeepHairStrands = true;
+export function setSdKeepHairStrands(on: boolean): void {
+  sdKeepHairStrands = on;
+}
 
-function keepLargestComponent(cells: (string | null)[]): void {
+export interface SdComponentCleanup {
+  /** pixels removed because they were not joined to the body */
+  dropped: number;
+  /** of them, hair pixels (v12.70: 0 - hair is bridged instead) */
+  droppedHair: number;
+  /** empty pixels filled to join a hair strand to the body */
+  bridged: number;
+}
+
+function labelComponents(cells: readonly (string | null)[], label: Int32Array): { count: number; sizes: number[] } {
   const w = SD_SPRITE_CELL;
-  const label = COMPONENT_LABEL_SCRATCH.fill(-1);
-  let best = -1;
-  let bestSize = 0;
+  label.fill(-1);
+  const sizes: number[] = [];
   let next = 0;
   for (let i = 0; i < CELL_N; i += 1) {
     if (label[i] !== -1 || !cells[i]) continue;
@@ -2585,15 +2624,124 @@ function keepLargestComponent(cells: (string | null)[]): void {
         stack.push(k + w);
       }
     }
-    if (size > bestSize) {
-      bestSize = size;
-      best = id;
+    sizes.push(size);
+  }
+  return { count: next, sizes };
+}
+
+/**
+ * v12.70 join one detached hair component to the body: first every one-pixel seam between them (the
+ * crown's row seen from behind closes whole, not through a single pixel), then the shortest 4-connected
+ * path of at most `SD_HAIR_BRIDGE_MAX_PX` empty pixels, painted in the strand's own colour.
+ */
+function bridgeHairComponent(cells: (string | null)[], label: Int32Array, comp: number, main: number): number {
+  const w = SD_SPRITE_CELL;
+  let filled = 0;
+  const seam: number[] = [];
+  for (let i = 0; i < CELL_N; i += 1) {
+    if (cells[i]) continue;
+    const x = i % w;
+    const y = (i - x) / w;
+    if (x === 0 || y === 0 || x === w - 1 || y === w - 1) continue;
+    const up = label[i - w];
+    const dn = label[i + w];
+    const lf = label[i - 1];
+    const rt = label[i + 1];
+    if ((up === comp && dn === main) || (dn === comp && up === main)) seam.push(i, up === comp ? i - w : i + w);
+    else if ((lf === comp && rt === main) || (rt === comp && lf === main)) seam.push(i, lf === comp ? i - 1 : i + 1);
+  }
+  for (let s = 0; s < seam.length; s += 2) {
+    const i = seam[s];
+    if (cells[i]) continue;
+    cells[i] = cells[seam[s + 1]];
+    label[i] = main;
+    filled += 1;
+  }
+  if (filled > 0) {
+    for (let i = 0; i < CELL_N; i += 1) if (label[i] === comp) label[i] = main;
+    return filled;
+  }
+  // shortest path through empty cells (multi-source BFS from the strand)
+  const parent = BRIDGE_PARENT_SCRATCH.fill(-2);
+  let frontier: number[] = [];
+  for (let i = 0; i < CELL_N; i += 1) if (label[i] === comp) frontier.push(i);
+  for (const i of frontier) parent[i] = -1;
+  let reached = -1;
+  for (let depth = 0; depth <= SD_HAIR_BRIDGE_MAX_PX && reached < 0; depth += 1) {
+    const nextFrontier: number[] = [];
+    for (const k of frontier) {
+      const kx = k % w;
+      const ky = (k - kx) / w;
+      const nbrs = [kx > 1 ? k - 1 : -1, kx < w - 2 ? k + 1 : -1, ky > 1 ? k - w : -1, ky < w - 2 ? k + w : -1];
+      for (const n of nbrs) {
+        if (n < 0 || parent[n] !== -2) continue;
+        if (label[n] === main) {
+          // only an empty cell can be the last step of a bridge (depth 0 would mean already joined)
+          if (depth > 0) {
+            reached = k;
+            break;
+          }
+          continue;
+        }
+        if (cells[n]) continue;
+        parent[n] = k;
+        nextFrontier.push(n);
+      }
+      if (reached >= 0) break;
+    }
+    frontier = nextFrontier;
+  }
+  if (reached < 0) return 0;
+  // walk back to the strand, painting each step in the colour of the strand pixel it grew from
+  const path: number[] = [];
+  let k = reached;
+  while (parent[k] >= 0) {
+    path.push(k);
+    k = parent[k];
+  }
+  const colour = cells[k];
+  for (const i of path) {
+    cells[i] = colour;
+    label[i] = main;
+  }
+  for (let i = 0; i < CELL_N; i += 1) if (label[i] === comp) label[i] = main;
+  return path.length;
+}
+
+function keepLargestComponent(cells: (string | null)[], hair?: Uint8Array, joinHair = true): SdComponentCleanup {
+  const label = COMPONENT_LABEL_SCRATCH;
+  const { count, sizes } = labelComponents(cells, label);
+  const out: SdComponentCleanup = { dropped: 0, droppedHair: 0, bridged: 0 };
+  if (count <= 1) return out;
+  let best = 0;
+  for (let c = 1; c < count; c += 1) if (sizes[c] > sizes[best]) best = c;
+  if (hair && joinHair) {
+    // v12.70 hair is never cut off the figure: detached strands are joined (nearest first, so a strand
+    // that is only near another strand joins once that one has)
+    const hasHair = new Uint8Array(count);
+    for (let i = 0; i < CELL_N; i += 1) if (label[i] >= 0 && hair[i] === 1) hasHair[label[i]] = 1;
+    for (let pass = 0; pass < 4; pass += 1) {
+      let joined = false;
+      for (let c = 0; c < count; c += 1) {
+        if (c === best || hasHair[c] !== 1) continue;
+        const n = bridgeHairComponent(cells, label, c, best);
+        if (n > 0) {
+          out.bridged += n;
+          hasHair[c] = 0;
+          joined = true;
+        }
+      }
+      if (!joined) break;
     }
   }
-  if (next <= 1) return;
   for (let i = 0; i < CELL_N; i += 1) {
-    if (label[i] !== -1 && label[i] !== best) cells[i] = null;
+    if (label[i] !== -1 && label[i] !== best && cells[i]) {
+      out.dropped += 1;
+      if (hair && hair[i] === 1) out.droppedHair += 1;
+      cells[i] = null;
+    }
   }
+  return out;
 }
 
 export interface SdFrameRenderInfo {
@@ -2603,6 +2751,8 @@ export interface SdFrameRenderInfo {
   readonly anchors: SdPoseAnchors;
   /** v12.38 painted pixels that fell outside the 64x64 cell (0 = the whole figure fits). */
   readonly clippedPixels: number;
+  /** v12.70 what joining the figure into one silhouette cost: dropped (hair) pixels and bridged gaps. */
+  readonly cleanup: SdComponentCleanup;
 }
 
 /** v12.33: whole-pixel lift of a gait frame from its bob (0 for contact / squash frames). */
@@ -2729,6 +2879,7 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
   if (minX + shiftX < 1) shiftX = 1 - minX;
 
   const cells: (string | null)[] = createNullCells<string>(CELL_N);
+  const hairCells = new Uint8Array(CELL_N);
   let clippedPixels = 0;
   for (let y = 0; y < BUF_H; y += 1) {
     const ty = y + shiftY;
@@ -2741,9 +2892,10 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
         continue;
       }
       cells[ty * SD_SPRITE_CELL + tx] = c;
+      hairCells[ty * SD_SPRITE_CELL + tx] = B.layer[y * BUF_W + bx] === L_HAIR ? 1 : 0;
     }
   }
-  keepLargestComponent(cells);
+  const cleanup = keepLargestComponent(cells, hairCells, sdKeepHairStrands);
   const g = new PixelGrid(SD_SPRITE_CELL, SD_SPRITE_CELL);
   for (let i = 0; i < CELL_N; i += 1) {
     const c = cells[i];
@@ -2757,6 +2909,7 @@ export function renderSdCharacterFrame(spec: SdCharacterSpec, pose: SdPose): SdF
     shiftY: shiftY + preShift,
     anchors: shiftAnchors(an, shiftX, shiftY),
     clippedPixels,
+    cleanup,
   };
 }
 

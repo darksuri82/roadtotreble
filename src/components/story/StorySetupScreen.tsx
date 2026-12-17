@@ -7,12 +7,14 @@ import {
   Star,
   Wand2,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { getStoryScenarioMeta } from '../../data/story/storyRegistry';
+import { calculateChemistry, calculateTeamRatings } from '../../engine/chemistryEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
+import type { ManagerTraitId } from '../../types/game';
 import type { Player, SubPosition } from '../../types/player';
 import { formatDecimal1 } from '../../utils/numberFormat';
 import { JerseySvg } from '../common/JerseySvg';
@@ -41,6 +43,35 @@ export function StorySetupScreen() {
     slotSubPosition?: SubPosition;
   } | null>(null);
   const [showIntroReplay, setShowIntroReplay] = useState(false);
+
+  // v12.72.0: 철학 카드마다 지금 라인업 기준 A·M·D를 미리 보여 준다 (3번 눌러 비교할 필요 없음).
+  const traitOptionIds = state.storyMode
+    ? getStoryScenarioMeta(state.storyMode.scenarioId).managerTraitOptions.map((o) => o.traitId)
+    : [];
+  const traitOptionKey = traitOptionIds.join('|');
+  const traitPreview = useMemo(() => {
+    const out: Partial<Record<ManagerTraitId, { att: number; mid: number; def: number }>> = {};
+    for (const traitId of traitOptionKey ? (traitOptionKey.split('|') as ManagerTraitId[]) : []) {
+      const chem = calculateChemistry(
+        state.formation,
+        state.starters,
+        state.defaultTactic,
+        traitId,
+        undefined,
+        { userClubName: state.userClub.name },
+      );
+      const r = calculateTeamRatings(
+        state.formation,
+        state.starters,
+        chem.total,
+        traitId,
+        chem.slotSynergies,
+        state.defaultTactic,
+      );
+      out[traitId] = { att: r.effectiveAtt, mid: r.effectiveMid, def: r.effectiveDef };
+    }
+    return out;
+  }, [traitOptionKey, state.formation, state.starters, state.defaultTactic, state.userClub.name]);
 
   if (!state.storyMode) return null;
   const meta = getStoryScenarioMeta(state.storyMode.scenarioId);
@@ -109,7 +140,7 @@ export function StorySetupScreen() {
                 id="story-start-season-btn"
                 type="button"
                 onClick={startStorySeason}
-                className="btn-primary gap-2 px-5 py-2.5 text-sm"
+                className="btn-primary hidden gap-2 px-5 py-2.5 text-sm lg:inline-flex"
               >
                 <Play className="h-4 w-4 fill-current" />
                 시즌 개막
@@ -234,6 +265,19 @@ export function StorySetupScreen() {
                       >
                         {opt.pitch}
                       </p>
+                      {(() => {
+                        const pv = active
+                          ? { att: ratings.effectiveAtt, mid: ratings.effectiveMid, def: ratings.effectiveDef }
+                          : traitPreview[opt.traitId];
+                        if (!pv) return null;
+                        return (
+                          <span className="mt-1.5 inline-flex flex-wrap items-center gap-1 font-mono text-[10px] font-bold tabular-nums text-slate-400">
+                            <span className="rounded bg-canvas px-1 py-px">A{formatDecimal1(pv.att)}</span>
+                            <span className="rounded bg-canvas px-1 py-px">M{formatDecimal1(pv.mid)}</span>
+                            <span className="rounded bg-canvas px-1 py-px">D{formatDecimal1(pv.def)}</span>
+                          </span>
+                        );
+                      })()}
                     </button>
                   );
                 })}
@@ -318,6 +362,19 @@ export function StorySetupScreen() {
               </ul>
             </section>
           </div>
+        </div>
+
+        {/* v12.72.0: 모바일·태블릿은 설정을 끝낸 자리에서 바로 개막할 수 있게 하단 고정 (페이지 스크롤 하나만 사용) */}
+        <div className="sticky bottom-0 z-20 -mx-3 border-t border-line bg-canvas px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))] sm:-mx-5 sm:px-5 lg:hidden">
+          <button
+            id="story-start-season-btn-mobile"
+            type="button"
+            onClick={startStorySeason}
+            className="btn-primary w-full justify-center gap-2 py-3 text-sm"
+          >
+            <Play className="h-4 w-4 fill-current" />
+            시즌 개막
+          </button>
         </div>
       </div>
 

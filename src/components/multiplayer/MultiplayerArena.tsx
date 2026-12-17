@@ -175,6 +175,8 @@ function buildHumanMatchContext(params: {
     params.tactic,
   );
   return {
+    // v12.65: the host's club is always listed first, so the 1v1 is played on neutral ground
+    neutralVenue: true,
     userClubId: params.clubId,
     formation: params.formation,
     tactic: params.tactic,
@@ -2081,6 +2083,7 @@ export function MultiplayerArena() {
               traitId: oppRow.lineup_payload.managerTraitId,
             }}
             isHome={isHost}
+            neutralVenue
             headerBadge={`1대1 블라인드 대전 · 매치 #${matchNumber}`}
             headerAccent="ucl"
             activeTactic={myTactic}

@@ -16,6 +16,7 @@ import {
   FFP_TIER2_LOSS_MORALE_EXTRA,
   FFP_TIER2_SCORE_PENALTY_PCT,
   FFP_TIER2_WINTER_MAX_LOANS,
+  SEASON1_BASE_OPENING_GRANT_M,
 } from '../../engine/budgetEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type {
@@ -288,7 +289,7 @@ export function FfpOpeningNoticeModal({
     ? [
         {
           label: '드래프트 이월 자금 €0M',
-          detail: '드래프트 잔여 예산 없음 (개막 기본 지원금 €20M만 지급)',
+          detail: `드래프트 잔여 예산 없음 (개막 기본 지원금 €${SEASON1_BASE_OPENING_GRANT_M}M만 지급)`,
         },
         {
           label: `팀 케미 상시 -${FFP_TIER2_CHEM_PENALTY}`,
@@ -314,7 +315,7 @@ export function FfpOpeningNoticeModal({
     : [
         {
           label: '드래프트 이월 자금 €0M',
-          detail: '드래프트 잔여 예산 없음 (개막 기본 지원금 €20M만 지급)',
+          detail: `드래프트 잔여 예산 없음 (개막 기본 지원금 €${SEASON1_BASE_OPENING_GRANT_M}M만 지급)`,
         },
         {
           label: `팀 케미 상시 -${FFP_TIER1_CHEM_PENALTY}`,

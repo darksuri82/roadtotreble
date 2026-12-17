@@ -123,8 +123,10 @@ export function StoryIntroModal({
                     : 'border-line text-slate-400 hover:bg-hover hover:text-slate-200'
                 }`}
               >
-                <span className="font-mono text-[10px] tabular-nums text-slate-500">0{idx + 1}</span>
-                <span>{slide.chapterLabel.replace('CHAPTER ', '')}막</span>
+                {/* v12.72.0: "01 01막" 중복 표기 → "1막" */}
+                <span className="tabular-nums">
+                  {Number.parseInt(slide.chapterLabel.replace('CHAPTER ', ''), 10) || idx + 1}막
+                </span>
               </button>
             );
           })}
@@ -175,6 +177,12 @@ export function StoryIntroModal({
                 style={{ wordBreak: 'keep-all' }}
               >
                 {current.quote}
+                {/* v12.72.0: 화자·출처가 없는 대사는 실제 발언이 아니라 각색임을 밝힌다 */}
+                {!/\s—\s/.test(current.quote) && (
+                  <span className="mt-0.5 block text-[10px] not-italic font-semibold text-slate-500">
+                    각색 대사
+                  </span>
+                )}
               </blockquote>
             )}
           </div>

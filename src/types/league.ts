@@ -319,12 +319,16 @@ export interface LiveTouchlineSegment {
 
 export interface LiveHalftimeState {
   fixtureId: string;
+  /** v12.62 the match's own random seed, drawn at kick-off and saved (every later stage draws from it) */
+  resultSeed?: string;
   round: number;
   competition?: MatchCompetitionType;
   competitionLabel?: string;
   isKnockoutDecider?: boolean; // Single-leg cup/final OR 2nd-leg UCL tie
   aggHomeBeforeMatch?: number; // For 2nd-leg UCL tie: home team's 1st-leg goals
   aggAwayBeforeMatch?: number; // For 2nd-leg UCL tie: away team's 1st-leg goals
+  /** v12.72.0: 원정 다득점 규정(2021-22 이전 시즌의 스토리 UCL 2차전) */
+  awayGoalsRule?: boolean;
   homeTeamId: string;
   awayTeamId: string;
   isUserHome: boolean;

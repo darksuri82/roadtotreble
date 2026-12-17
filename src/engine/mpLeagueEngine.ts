@@ -1,4 +1,5 @@
 import { FORMATIONS } from '../data/formations';
+import { createMatchRng } from './matchSeed';
 import { pickNextManagerEvent, resolveManagerEventChoice } from '../data/managerEvents';
 import type { InjuryAlertItem, PlayerConditionMap } from '../types/condition';
 import type { CupStageId, DomesticCupState } from '../types/cup';
@@ -78,6 +79,7 @@ import {
 import type { UserMatchContext } from './matchEngine';
 import { simulateExtraTimeAndPenalties, simulateMatch } from './matchEngine';
 import { resolveMpH2HFullInstant } from './mpLeagueH2H';
+import { insertPlayerIntoEmptySlot } from './offseasonEngine';
 import { finalizeMpLeagueSeason } from './mpLeagueScore';
 import {
   advanceOtherLeaguesToProgress,
@@ -127,6 +129,21 @@ const CUP_STAGE_ORDER: CupStageId[] = ['r16', 'qf', 'sf', 'final'];
 export interface MpLeagueEnv {
   squads: Record<string, MpSquadInput>;
   rng?: () => number;
+}
+
+/**
+ * v12.65: the host's randomness comes from the room, the season, the state revision and the step.
+ * A host reload, a second host tab or a retried commit replays the same draw instead of re-rolling it.
+ */
+export function createMpLeagueStepRng(
+  state: Pick<MpLeagueHostState, 'roomId' | 'seasonKey' | 'rev'>,
+  tag: string,
+): () => number {
+  return createMatchRng(`mpl|${state.roomId}|${state.seasonKey}|${state.rev}|${tag}`);
+}
+
+function withMpLeagueRng(state: MpLeagueHostState, env: MpLeagueEnv, tag: string): MpLeagueEnv {
+  return env.rng ? env : { ...env, rng: createMpLeagueStepRng(state, tag) };
 }
 
 export function mpHumanClubId(index: number): string {
@@ -403,7 +420,7 @@ export function createMpLeagueSeason(params: {
   rng?: () => number;
 }): MpLeagueHostState {
   const { roomId, seasonKey, settings, draftLeaguePool, humans, squads } = params;
-  const rng = params.rng ?? Math.random;
+  const rng = params.rng ?? createMatchRng(`mpl|${roomId}|${seasonKey}|create`);
   const league = getLeagueById(settings.leagueId);
   const conditions: PlayerConditionMap = {};
 
@@ -863,7 +880,7 @@ function simulateHumanVsAi(params: {
   decider?: { aggHomeBefore?: number; aggAwayBefore?: number } | null;
 }): HumanVsAiOutcome {
   const { state, env, conditions, fixture, aiClub, human, competition } = params;
-  const rng = env.rng ?? Math.random;
+  const rng = env.rng ?? createMpLeagueStepRng(state, `hva:${fixture.id}`);
   const squad = env.squads[human.clubId];
   const setup = buildHumanMatchSetup({
     human,
@@ -1006,7 +1023,7 @@ export function shouldPlayLeagueH2HLive(
 }
 
 function stepLeagueRound(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostState {
-  const rng = env.rng ?? Math.random;
+  const rng = env.rng ?? createMpLeagueStepRng(state, 'league_round');
   const nextRound = state.round + 1;
   if (nextRound > state.totalRounds) {
     return { ...state, todo: [{ t: 'finish_league' }] };
@@ -1362,7 +1379,7 @@ const CUP_STAGE_LABEL: Record<CupStageId, string> = {
 };
 
 function stepCupStage(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostState {
-  const rng = env.rng ?? Math.random;
+  const rng = env.rng ?? createMpLeagueStepRng(state, 'cup_stage');
   const cup = state.cup;
   const stage = cup ? checkCupStageTrigger(cup, state.round) : null;
   if (!cup || !stage) return { ...state, todo: state.todo.slice(1) };
@@ -1528,7 +1545,7 @@ function stepCupStage(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostS
 // ── Step: synchronised press conference / locker room round ──────────────────
 
 function stepEvents(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostState {
-  const rng = env.rng ?? Math.random;
+  const rng = env.rng ?? createMpLeagueStepRng(state, 'events');
   const perHuman = { ...state.perHuman };
   let anyActive = false;
 
@@ -1621,7 +1638,7 @@ export function resolveMpLeagueEvent(
     bench: squad.bench,
     conditionMap: state.conditions,
     currentTeamMorale: hs.events.teamMorale,
-    rng: env.rng,
+    rng: env.rng ?? createMpLeagueStepRng(state, `event:${clubId}:${choiceId}`),
   });
   const perHuman = {
     ...state.perHuman,
@@ -1664,7 +1681,7 @@ export function acknowledgeMpLeagueInjuries(
 // ── Step: transfer window (incoming offers + counter offers only) ────────────
 
 function stepTransfer(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostState {
-  const rng = env.rng ?? Math.random;
+  const rng = env.rng ?? createMpLeagueStepRng(state, 'transfer');
   const trigger = checkTransferWindowTrigger(
     state.round,
     state.transferWindows,
@@ -1718,7 +1735,20 @@ function stepTransfer(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostS
         rng,
       });
 
-      for (const offer of raw) {
+      // v12.65: like-for-like swaps (same position, then same line) are offered first
+      const fitRank = (o: IncomingTradeOffer) => {
+        const a = o.aiOffersPlayers[0];
+        const u = o.userRequestedPlayers[0];
+        if (!a || !u) return 3;
+        if (a.mainPositions[0] && a.mainPositions[0] === u.mainPositions[0]) return 0;
+        return a.position === u.position ? 1 : 2;
+      };
+      const ordered = raw
+        .map((o, i) => ({ o, i, r: fitRank(o) }))
+        .sort((x, y) => x.r - y.r || x.i - y.i)
+        .map((x) => x.o);
+
+      for (const offer of ordered) {
         if (offers.length >= MAX_OFFERS_PER_HUMAN) break;
         // One AI club never negotiates with two friends at once (no duplicate players possible)
         if (usedClubIds.has(offer.club.id)) continue;
@@ -1952,11 +1982,32 @@ function executeMpTradePackage(params: {
   }
   const replace = (list: Player[]) =>
     list.map((p) => replaceBySentId.get(p.id) ?? p);
-  const nextSquad: MpSquadInput = {
-    ...squad,
-    starters: replace(squad.starters),
-    bench: replace(squad.bench),
-  };
+  // v12.61.0 an incoming player takes a slot of his own line (a striker never lands in the GK slot):
+  // the sent players' seats are emptied, then each newcomer is placed position-aware
+  let placedStarters: (Player | null)[] = squad.starters.map((p) =>
+    replaceBySentId.has(p.id) ? null : p,
+  );
+  let placedBench: (Player | null)[] = squad.bench.map((p) =>
+    replaceBySentId.has(p.id) ? null : p,
+  );
+  for (const incoming of replaceBySentId.values()) {
+    const placed = insertPlayerIntoEmptySlot(placedStarters, placedBench, incoming, squad.formation);
+    placedStarters = placed.starters;
+    placedBench = placed.bench;
+  }
+  const fullyPlaced =
+    placedStarters.every((p) => p !== null) && placedBench.every((p) => p !== null);
+  const nextSquad: MpSquadInput = fullyPlaced
+    ? {
+        ...squad,
+        starters: placedStarters as Player[],
+        bench: placedBench as Player[],
+      }
+    : {
+        ...squad,
+        starters: replace(squad.starters),
+        bench: replace(squad.bench),
+      };
 
   const moved = new Set([
     ...sentPlayers.map((p) => p.id),
@@ -2174,7 +2225,7 @@ export function submitMpLeagueTrade(params: {
     aiFillerPlayerIds,
     cashOfferM = 0,
   } = params;
-  const rng = env.rng ?? Math.random;
+  const rng = env.rng ?? createMpLeagueStepRng(state, `trade:${clubId}:${offerId}`);
   const human = humanById(state, clubId);
   const squad = env.squads[clubId];
   const hs = state.perHuman[clubId];
@@ -2658,7 +2709,7 @@ export function dismissMpLeagueFfpOpeningNotice(
 // ── Step: league finished → Champions League or final summary ────────────────
 
 function stepFinishLeague(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostState {
-  const rng = env.rng ?? Math.random;
+  const rng = env.rng ?? createMpLeagueStepRng(state, 'finish_league');
   const excludeIds = buildExcludeIds(state, env.squads);
   const otherLeagues = advanceOtherLeaguesToProgress(
     state.otherLeagues,
@@ -2800,7 +2851,7 @@ function stripUclResults(
 // ── Step: UCL league phase round ─────────────────────────────────────────────
 
 function stepUclLeaguePhase(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostState {
-  const rng = env.rng ?? Math.random;
+  const rng = env.rng ?? createMpLeagueStepRng(state, 'ucl_lp_round');
   const ucl = state.ucl;
   if (!ucl) return { ...state, todo: [{ t: 'finalize' }] };
   const target = ucl.leaguePhaseRound + 1;
@@ -3191,7 +3242,7 @@ function buildTickerMatches(
 }
 
 function stepUclKnockoutLeg(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostState {
-  const rng = env.rng ?? Math.random;
+  const rng = env.rng ?? createMpLeagueStepRng(state, 'ucl_ko_leg');
   const ucl = state.ucl;
   if (!ucl || ucl.completed || ucl.stage === 'completed') {
     return { ...state, todo: [{ t: 'finalize' }] };
@@ -3515,6 +3566,7 @@ export function runMpLeague(
   env: MpLeagueEnv,
   options: { allowPaced?: boolean } = {},
 ): MpLeagueHostState {
+  env = withMpLeagueRng(state, env, `run:${state.todo[0]?.t ?? 'idle'}`);
   let current = state;
   let pacedBudget = options.allowPaced === false ? 0 : 1;
 
@@ -3713,7 +3765,14 @@ export function buildMpLeagueLive(
       alerts: hs.alerts as InjuryAlertItem[],
       event: hs.events.activeEvent,
       resolution: hs.events.lastResolution,
-      offers: hs.offers,
+      // v12.65: a pending offer for a player who has already left the squad is no longer shown
+      offers: hs.offers.filter(
+        (o) =>
+          o.status !== 'pending' ||
+          o.userRequestedPlayers.every((p) =>
+            squadPlayers(squads[human.clubId]).some((sp) => sp.id === p.id),
+          ),
+      ),
       offerClubs: prunedOfferClubs,
       attemptsLeft: hs.attemptsLeft,
       tradeNote: hs.tradeNote,

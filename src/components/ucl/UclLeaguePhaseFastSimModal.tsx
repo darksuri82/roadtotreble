@@ -320,7 +320,7 @@ function UclLeaguePhaseFastSimModalInner({
 
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-hover">
               <div
-                className="h-full rounded-full bg-sky-400 transition-all duration-200"
+                className="h-full rounded-full bg-sky-400 transition-[width] duration-200"
                 style={{ width: `${progressPct}%` }}
               />
             </div>

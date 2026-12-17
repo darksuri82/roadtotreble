@@ -23,7 +23,8 @@ import type { Club, LeagueId, PlayerSeasonStats } from '../../types/league';
 import type { Player } from '../../types/player';
 import { JerseySvg } from '../common/JerseySvg';
 
-const LISTING_WAIT_MS = 3000;
+// v12.68.0: market check is shown briefly; the offers do not depend on the wait.
+const LISTING_WAIT_MS = 450;
 
 interface OffseasonPlayerSaleModalProps {
   open: boolean;
@@ -384,7 +385,7 @@ export function OffseasonPlayerSaleModal({
               <div className="w-full max-w-sm space-y-1.5">
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-hover">
                   <div
-                    className="h-full rounded-full bg-emerald-500 transition-all duration-75"
+                    className="h-full rounded-full bg-emerald-500 transition-[width] duration-75"
                     style={{ width: `${waitProgressPct}%` }}
                   />
                 </div>

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  getPhilosophyTargetSummary,
   MANAGER_TRAIT_LIST,
   MANAGER_TRAITS,
   type ManagerTraitCategory,
@@ -204,7 +205,7 @@ export function ManagerRouletteScreen() {
               align="left"
               guideTab="squad"
               items={[
-                '빌드업·전술형(8종): 전라인(11명)·라인/측면(6명)·갈락티코(4명) 목표에 따라 팀 A/M/D 점진 강화 + ★추천 전술 시 추가 보너스',
+                `빌드업·전술형(8종): 목표 인원 [${getPhilosophyTargetSummary()}]에 가까울수록 팀 A/M/D 점진 강화 + ★추천 전술 시 추가 보너스`,
                 '스페셜리스트(6종): 포지션 유연성·하프타임 전환·후반 조커·빅매치·언더독·세트피스 특화',
                 '★ 감독 궁합: 스타일·조건 일치 선수 전원에게 인접 시너지(+3)와 별개로 개인 +1 OVR (최대 +4)',
               ]}
@@ -332,7 +333,7 @@ export function ManagerRouletteScreen() {
                     onClick={() => setMobilePage(i)}
                     aria-label={`${i + 1}페이지`}
                     aria-current={i === safeMobilePage ? 'page' : undefined}
-                    className={`h-1.5 rounded-full transition-all duration-150 cursor-pointer ${
+                    className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-150 cursor-pointer ${
                       i === safeMobilePage
                         ? 'w-5 bg-emerald-400'
                         : 'w-2 bg-hover hover:bg-slate-500'

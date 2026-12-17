@@ -21,6 +21,7 @@ import {
   MAX_FOCUSED_DEVELOPMENT_PLAYERS,
   PREMONITION_PROGRESS_THRESHOLD,
 } from '../../engine/awakeningEngine';
+import { STAFF_COACH_DEV_FOCUSED_TRAINING_MULT } from '../../engine/staffCoachEngine';
 import type {
   AwakeningPremonitionRecord,
   ChemistryResult,
@@ -908,7 +909,7 @@ export function TrainingGroundTab({
             </span>
             {staffCoachId === 'sys_potential_dev' && (
               <span className="rounded border border-orange-400/40 bg-orange-500/15 px-1.5 py-px text-[10px] font-extrabold text-orange-200 tabular-nums whitespace-nowrap">
-                코치 가속 ×1.15
+                코치 가속 ×{STAFF_COACH_DEV_FOCUSED_TRAINING_MULT}
               </span>
             )}
             {onOpenAcademyTab && typeof academyYouthCount === 'number' && (
@@ -995,8 +996,8 @@ export function TrainingGroundTab({
           {/* Balanced 3-Condition Awakening Callout */}
           <div className="rounded-md border border-sky-500/25 bg-sky-500/8 px-3 py-2 text-[10.5px] text-slate-200 leading-relaxed">
             <span className="font-extrabold text-sky-300">각성 3박자 계단식 속도 기준 (시너지 4선+ · OVR 84↓ · 감독 궁합):</span>{' '}
-            주포지션 선발 기준으로 <strong className="text-white">3박자 풀충족 시 일반 약 26~33경기 · 성골 유스 약 20~26경기</strong>,{' '}
-            <strong className="text-sky-200">2박자 충족 시 일반 약 56~76경기 · 성골 유스 약 40~55경기</strong>(3박자 대비 2배+ 느림) 소요됩니다.{' '}
+            주포지션 선발 기준으로 <strong className="text-white">3박자 풀충족 시 일반 약 30~38경기 · 성골 유스 약 24~31경기</strong>,{' '}
+            <strong className="text-sky-200">2박자 충족 시 일반 약 66~89경기 · 성골 유스 약 47~65경기</strong>(3박자 대비 2배+ 느림) 소요됩니다.{' '}
             <span className="text-slate-400">1박자 이하는 120~150경기+ 극미량 축적(95% 대기)으로 사실상 각성이 불가합니다.</span>
           </div>
 
@@ -1202,7 +1203,7 @@ export function TrainingGroundTab({
                 </div>
                 <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-400/14">
                   <div
-                    className={`h-full rounded-full transition-all duration-300 ${
+                    className={`h-full rounded-full transition-[width] duration-300 ${
                       isPrem
                         ? 'bg-gradient-to-r from-violet-500 via-fuchsia-400 to-cyan-400'
                         : waitingSupport || cond.isHighOvrHardMode

@@ -3,6 +3,7 @@ import type { TradeSwapPreviewResult } from '../../engine/chemistryEngine';
 import { formatPlayerRecordName } from '../../types/player';
 import {
   formatDecimal1,
+  formatEuroM,
   formatSignedDelta1,
   formatSignedInt,
 } from '../../utils/numberFormat';
@@ -222,8 +223,8 @@ export function TradeSwapPreviewCard({
 
         {hasCashChange && (
           <span className="inline-flex items-center gap-1 rounded-md border border-emerald-500/35 bg-emerald-950/35 px-2 py-1 font-mono text-[10px] font-bold text-emerald-200 whitespace-nowrap">
-            잔액 €{preview.cashBeforeM}M → €{preview.cashAfterM}M (
-            <span className="text-rose-300">€{preview.cashDeltaM}M</span>)
+            잔액 {formatEuroM(preview.cashBeforeM ?? 0)} → {formatEuroM(preview.cashAfterM ?? 0)} (
+            <span className="text-rose-300">{formatEuroM(preview.cashDeltaM ?? 0)}</span>)
           </span>
         )}
       </div>

@@ -32,6 +32,7 @@ import {
 } from './clubhouseMapEngine';
 import { CLUBHOUSE_TILE_SIZE } from './clubhousePixelAtlas';
 import { getMoraleTier } from './conditionEngine';
+import { josa } from '../utils/josa';
 
 export const MATCHDAY_WALKIN_STORAGE_KEY = 'rtt_matchday_walkin_mode_v1';
 
@@ -585,7 +586,7 @@ function buildOpponentStarterQuote(params: {
     spotlight,
   } = params;
   if (isSpotlightRival && spotlight?.tag === 'revenge') {
-    return `친정팀 ${userClubName}을(를) 상대로 오늘 내 가치를 증명해 보이겠어.`;
+    return `친정팀 ${josa(userClubName, '을/를')} 상대로 오늘 내 가치를 증명해 보이겠어.`;
   }
   if (isSpotlightRival && spotlight?.tag === 'mvp_duel') {
     return '이번 라운드 최고 선수 타이틀은 오늘 피치 위에서 결정될 겁니다.';

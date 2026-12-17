@@ -73,6 +73,7 @@ import {
   type PlayerRoleId,
   type PlayerTacticsConfig,
 } from '../types/tactics';
+import { RELEASE_LATEST } from './releaseWindow';
 
 const UI_SCAN: Record<string, string> = {
   PitchBoard: pitchBoardSrc,
@@ -398,6 +399,6 @@ describe('v12.41.0 manager side profile · fake club synergy · GK roles · diff
       expect(src).toContain('FOCAL_STREAK_READ_THRESHOLD');
     }
     // v12.54.0 is current; v12.41.0 stays in the full patch notes
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
   });
 });

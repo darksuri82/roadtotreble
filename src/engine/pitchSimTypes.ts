@@ -1184,6 +1184,12 @@ export interface PlayerAgentState {
   reactLungeY?: number;
   /** v12.48 seconds left of the kick-off start-up (reaction beat + pace ramp, no 0-to-sprint burst) */
   startupPaceTimer?: number;
+  /**
+   * v12.69 seconds left of the run away after a skill move that beat his man, and the pace (m/s) he
+   * came out of it with: the stride keeps that pace and fades it on a curve (no brake at the exit).
+   */
+  skillExitTimer?: number;
+  skillExitSpeedMs?: number;
   dribbleTouchPhase: number;
   /** v12.34 distance-driven gait phase in cycles (see advanceLocomotionAnimPhase). */
   animPhase: number;
@@ -1892,6 +1898,9 @@ export interface PitchSimState {
   liveAttacksAway: number;
   liveXgPaceHome: number;
   liveXgPaceAway: number;
+  /** v12.62 each side's xG on the board when the half started (the chance flow counts what it has made since). */
+  liveXgBaseHome?: number;
+  liveXgBaseAway?: number;
   handledEventKeys: Set<string>;
   /** v12.48 times each highlight cue was handed back for a real restart */
   directorCueReleases?: Record<string, number>;

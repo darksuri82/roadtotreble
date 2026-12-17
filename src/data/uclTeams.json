@@ -322,7 +322,7 @@
       },
       {
         "id": "ucl-benfica-p9",
-        "name": "조르지 수다코우",
+        "name": "헤오르히 수다코우",
         "position": "MF",
         "mainPositions": [
           "CAM",
@@ -880,9 +880,9 @@
       "mid": 82,
       "def": 81,
       "topScorers": [
-        "프란시스쿠 트린캉",
         "포티스 이오아니디스",
-        "제니 카타무"
+        "제니 카타무",
+        "네스토리 이란쿤다"
       ]
     },
     "country": "포르투갈",
@@ -931,7 +931,7 @@
       },
       {
         "id": "ucl-sporting-p2",
-        "name": "에두아르두 쿠아레스마",
+        "name": "에두아르두 콰레스마",
         "position": "DF",
         "mainPositions": [
           "CB"
@@ -1077,7 +1077,7 @@
       },
       {
         "id": "ucl-sporting-p6",
-        "name": "세르지 알티미라",
+        "name": "세르히오 알티미라",
         "position": "MF",
         "mainPositions": [
           "CDM",
@@ -1113,7 +1113,7 @@
       },
       {
         "id": "ucl-sporting-p7",
-        "name": "호드리구 살라사르",
+        "name": "로드리고 살라사르",
         "position": "MF",
         "mainPositions": [
           "CM",
@@ -1186,42 +1186,45 @@
         }
       },
       {
-        "id": "ucl-sporting-p9",
-        "name": "프란시스쿠 트린캉",
+        "id": "p-fcb-irankunda",
+        "name": "네스토리 이란쿤다",
         "position": "FW",
         "mainPositions": [
           "RW",
-          "CAM"
+          "LW",
+          "LM",
+          "RM"
         ],
         "secondaryPositions": [
-          "LW"
+          "ST"
         ],
-        "ovr": 82,
-        "nationality": "포르투갈",
-        "nationalityCode": "PT",
+        "ovr": 74,
+        "nationality": "호주",
+        "nationalityCode": "AU",
         "leagueId": "epl",
         "club": "스포르팅 CP",
-        "att": 83,
-        "mid": 72,
+        "att": 75,
+        "mid": 69,
         "def": 43,
-        "stamina": 85,
+        "stamina": 82,
         "playstyles": [
-          "inverted_winger"
+          "classic_winger",
+          "line_breaker"
         ],
         "scoutNote": "스포르팅 CP UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 26,
-        "potentialCap": 83,
         "attrs": {
-          "sho": 81,
-          "pas": 81,
-          "cro": 80,
-          "dri": 85,
-          "aer": 62,
+          "sho": 66,
+          "pas": 69,
+          "cro": 73,
+          "dri": 80,
+          "aer": 52,
           "def": 45,
-          "pac": 80,
-          "phy": 70
-        }
+          "pac": 94,
+          "phy": 82
+        },
+        "age": 20,
+        "potentialCap": 79
       },
       {
         "id": "ucl-sporting-p10",
@@ -1319,7 +1322,7 @@
     "roster": [
       {
         "id": "ucl-ajax-p1",
-        "name": "마르크-안드레 테어 슈테겐",
+        "name": "마르크안드레 테어 슈테겐",
         "position": "GK",
         "mainPositions": [
           "GK"
@@ -1507,41 +1510,42 @@
         }
       },
       {
-        "id": "ucl-ajax-p6",
-        "name": "소피앙 암라바트",
+        "id": "act-0921",
+        "name": "유리 레헤이르",
         "position": "MF",
         "mainPositions": [
+          "CM",
           "CDM"
         ],
         "secondaryPositions": [
-          "CM"
+          "RB"
         ],
-        "ovr": 81,
-        "nationality": "모로코",
-        "nationalityCode": "MA",
+        "ovr": 74,
+        "nationality": "네덜란드",
+        "nationalityCode": "NL",
         "leagueId": "epl",
         "club": "AFC 아약스",
         "att": 69,
-        "mid": 81,
-        "def": 79,
+        "mid": 75,
+        "def": 65,
         "stamina": 87,
         "playstyles": [
-          "ball_winner"
+          "deep_playmaker"
         ],
         "scoutNote": "AFC 아약스 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 30,
-        "potentialCap": 81,
         "attrs": {
-          "sho": 64,
-          "pas": 78,
-          "cro": 73,
-          "dri": 75,
-          "aer": 77,
-          "def": 85,
-          "pac": 74,
-          "phy": 85
-        }
+          "sho": 63,
+          "pas": 83,
+          "cro": 67,
+          "dri": 72,
+          "aer": 62,
+          "def": 68,
+          "pac": 70,
+          "phy": 69
+        },
+        "age": 23,
+        "potentialCap": 78
       },
       {
         "id": "ucl-ajax-p7",
@@ -1581,7 +1585,7 @@
       },
       {
         "id": "ucl-ajax-p8",
-        "name": "오스카르 글로흐",
+        "name": "오스카르 글루흐",
         "position": "MF",
         "mainPositions": [
           "CAM",
@@ -1977,7 +1981,7 @@
       },
       {
         "id": "ucl-psv-p7",
-        "name": "코다이 사노",
+        "name": "사노 코다이",
         "position": "MF",
         "mainPositions": [
           "CM",
@@ -2173,15 +2177,15 @@
       "def": 79,
       "topScorers": [
         "아니스 하지 무사",
-        "리스 넬슨",
-        "나초 페리"
+        "나초 페리",
+        "우에다 아야세"
       ]
     },
     "country": "네덜란드",
     "roster": [
       {
         "id": "ucl-feyenoord-p1",
-        "name": "팀 벨렌로이터",
+        "name": "티몬 벨렌로이터",
         "position": "GK",
         "mainPositions": [
           "GK"
@@ -2510,40 +2514,39 @@
         }
       },
       {
-        "id": "ucl-feyenoord-p10",
-        "name": "리스 넬슨",
+        "id": "act-493",
+        "name": "우에다 아야세",
         "position": "FW",
         "mainPositions": [
-          "LW",
-          "RW"
+          "ST"
         ],
         "secondaryPositions": [],
-        "ovr": 79,
-        "nationality": "잉글랜드",
-        "nationalityCode": "GB",
+        "ovr": 78,
+        "nationality": "일본",
+        "nationalityCode": "JP",
         "leagueId": "epl",
         "club": "페예노르트",
-        "att": 80,
-        "mid": 73,
-        "def": 45,
-        "stamina": 83,
+        "att": 79,
+        "mid": 69,
+        "def": 42,
+        "stamina": 81,
         "playstyles": [
-          "classic_winger"
+          "poacher"
         ],
         "scoutNote": "페예노르트 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 26,
-        "potentialCap": 80,
         "attrs": {
-          "sho": 73,
-          "pas": 76,
-          "cro": 83,
-          "dri": 84,
-          "aer": 58,
+          "sho": 85,
+          "pas": 66,
+          "cro": 58,
+          "dri": 74,
+          "aer": 80,
           "def": 43,
-          "pac": 78,
-          "phy": 55
-        }
+          "pac": 74,
+          "phy": 78
+        },
+        "age": 28,
+        "potentialCap": 78
       },
       {
         "id": "ucl-feyenoord-p11",
@@ -2596,7 +2599,7 @@
       "mid": 79,
       "def": 78,
       "topScorers": [
-        "주앙 필리프 조타",
+        "조타",
         "아담 아이다",
         "양현준"
       ]
@@ -2684,7 +2687,7 @@
       },
       {
         "id": "ucl-celtic-p3",
-        "name": "캐머런 카터-비커스",
+        "name": "캐머런 카터비커스",
         "position": "DF",
         "mainPositions": [
           "CB"
@@ -2936,7 +2939,7 @@
       },
       {
         "id": "ucl-celtic-p10",
-        "name": "주앙 필리프 조타",
+        "name": "조타",
         "position": "FW",
         "mainPositions": [
           "LW",
@@ -3109,7 +3112,7 @@
       },
       {
         "id": "ucl-rangers-p3",
-        "name": "존 수타르",
+        "name": "존 수터",
         "position": "DF",
         "mainPositions": [
           "CB"
@@ -3251,40 +3254,41 @@
         }
       },
       {
-        "id": "ucl-rangers-p7",
-        "name": "모하메드 디오망데",
+        "id": "p-sun-dneil",
+        "name": "대니얼 닐",
         "position": "MF",
         "mainPositions": [
           "CM",
           "CDM"
         ],
         "secondaryPositions": [],
-        "ovr": 78,
-        "nationality": "코트디부아르",
-        "nationalityCode": "CI",
+        "ovr": 76,
+        "nationality": "잉글랜드",
+        "nationalityCode": "GB-ENG",
         "leagueId": "epl",
         "club": "레인저스 FC",
-        "att": 73,
-        "mid": 79,
-        "def": 66,
-        "stamina": 88,
+        "att": 68,
+        "mid": 77,
+        "def": 71,
+        "stamina": 85,
         "playstyles": [
+          "deep_playmaker",
           "box_to_box"
         ],
         "scoutNote": "레인저스 FC UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 25,
-        "potentialCap": 80,
         "attrs": {
-          "sho": 71,
-          "pas": 81,
-          "cro": 76,
-          "dri": 78,
+          "sho": 67,
+          "pas": 83,
+          "cro": 72,
+          "dri": 74,
           "aer": 64,
-          "def": 75,
-          "pac": 78,
-          "phy": 75
-        }
+          "def": 74,
+          "pac": 74,
+          "phy": 74
+        },
+        "age": 24,
+        "potentialCap": 78
       },
       {
         "id": "ucl-rangers-p8",
@@ -3884,7 +3888,7 @@
       "mid": 81,
       "def": 80,
       "topScorers": [
-        "유세프 엔-네시리",
+        "유세프 엔네시리",
         "두산 타디치",
         "이르판 잔 카흐베지"
       ]
@@ -3892,83 +3896,81 @@
     "country": "튀르키예",
     "roster": [
       {
-        "id": "ucl-fenerbahce-p1",
-        "name": "이르판 잔 에그리바야트",
+        "id": "act-503",
+        "name": "도미니크 리바코비치",
         "position": "GK",
         "mainPositions": [
           "GK"
         ],
         "secondaryPositions": [],
-        "ovr": 77,
-        "nationality": "튀르키예",
-        "nationalityCode": "TR",
+        "ovr": 74,
+        "nationality": "크로아티아",
+        "nationalityCode": "HR",
         "leagueId": "epl",
         "club": "페네르바체",
-        "att": 30,
-        "mid": 57,
-        "def": 78,
-        "stamina": 75,
+        "att": 28,
+        "mid": 55,
+        "def": 75,
+        "stamina": 72,
         "playstyles": [
           "shot_stopper"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 28,
-        "potentialCap": 77,
         "attrs": {
           "sho": 40,
-          "pas": 64,
-          "cro": 55,
-          "dri": 53,
-          "aer": 76,
-          "def": 77,
-          "pac": 61,
-          "phy": 63,
+          "pas": 61,
+          "cro": 52,
+          "dri": 50,
+          "aer": 72,
+          "def": 74,
+          "pac": 67,
+          "phy": 72,
           "gk": {
-            "div": 79,
-            "han": 76,
-            "ref": 80,
-            "kic": 69,
-            "pos": 78
+            "div": 77,
+            "han": 75,
+            "ref": 76,
+            "kic": 67,
+            "pos": 75
           }
-        }
+        },
+        "age": 31,
+        "potentialCap": 74
       },
       {
-        "id": "ucl-fenerbahce-p2",
-        "name": "브라이트 오사이-사무엘",
+        "id": "act-756",
+        "name": "디에고 카를로스",
         "position": "DF",
         "mainPositions": [
-          "RB"
+          "CB"
         ],
-        "secondaryPositions": [
-          "RWB"
-        ],
-        "ovr": 79,
-        "nationality": "나이지리아",
-        "nationalityCode": "NG",
+        "secondaryPositions": [],
+        "ovr": 73,
+        "nationality": "브라질",
+        "nationalityCode": "BR",
         "leagueId": "epl",
         "club": "페네르바체",
-        "att": 58,
-        "mid": 70,
-        "def": 80,
-        "stamina": 89,
+        "att": 51,
+        "mid": 63,
+        "def": 74,
+        "stamina": 74,
         "playstyles": [
-          "attacking_wingback"
+          "stopper_cb"
         ],
         "scoutNote": "페네르바체 UEFA 챔피언스리그 주전 멤버",
         "isLegend": false,
-        "age": 28,
-        "potentialCap": 79,
         "attrs": {
-          "sho": 61,
-          "pas": 77,
-          "cro": 82,
-          "dri": 77,
-          "aer": 67,
+          "sho": 45,
+          "pas": 64,
+          "cro": 48,
+          "dri": 57,
+          "aer": 74,
           "def": 76,
-          "pac": 87,
-          "phy": 81
-        }
+          "pac": 66,
+          "phy": 73
+        },
+        "age": 33,
+        "potentialCap": 73
       },
       {
         "id": "ucl-fenerbahce-p3",
@@ -4261,7 +4263,7 @@
       },
       {
         "id": "ucl-fenerbahce-p11",
-        "name": "유세프 엔-네시리",
+        "name": "유세프 엔네시리",
         "position": "FW",
         "mainPositions": [
           "ST"
@@ -4311,7 +4313,7 @@
       "def": 77,
       "topScorers": [
         "카림 코나테",
-        "네네 도르젤레스",
+        "도르젤레스 네네",
         "무사 쿤폴로 예오"
       ]
     },
@@ -4319,7 +4321,7 @@
     "roster": [
       {
         "id": "ucl-salzburg-p1",
-        "name": "크리스티안 자비에츠키",
+        "name": "크리스티안 차비시츠키",
         "position": "GK",
         "mainPositions": [
           "GK"
@@ -4538,7 +4540,7 @@
       },
       {
         "id": "ucl-salzburg-p7",
-        "name": "소우마일라 디아바테",
+        "name": "수마일라 디아바테",
         "position": "MF",
         "mainPositions": [
           "CDM"
@@ -4611,7 +4613,7 @@
       },
       {
         "id": "ucl-salzburg-p9",
-        "name": "네네 도르젤레스",
+        "name": "도르젤레스 네네",
         "position": "FW",
         "mainPositions": [
           "RW",
@@ -5282,7 +5284,7 @@
       },
       {
         "id": "ucl-brugge-p4",
-        "name": "브란돈 메헬러",
+        "name": "브랜던 메헬레",
         "position": "DF",
         "mainPositions": [
           "CB"
@@ -5388,7 +5390,7 @@
       },
       {
         "id": "ucl-brugge-p7",
-        "name": "우고 베틀레센",
+        "name": "후고 베틀레센",
         "position": "MF",
         "mainPositions": [
           "CM",
@@ -6526,7 +6528,7 @@
       },
       {
         "id": "ucl-dinamo-p3",
-        "name": "케빈 테오필-카테린",
+        "name": "케빈 테오필카테린",
         "position": "DF",
         "mainPositions": [
           "CB"
@@ -6596,7 +6598,7 @@
       },
       {
         "id": "ucl-dinamo-p5",
-        "name": "로나엘 피에르-가브리엘",
+        "name": "로나엘 피에르가브리엘",
         "position": "DF",
         "mainPositions": [
           "LB",

@@ -51,6 +51,7 @@ import { RPG_DEFAULT_CAMERA_MODE, RPG_DESKTOP_FOLLOW_VIEW_H, RPG_DESKTOP_FOLLOW_
 import { isYouthIqProdigyRoll, YOUTH_IQ_PRODIGY_HIGH_POT_RATE, YOUTH_IQ_PRODIGY_RATE } from '../engine/youthAcademyEngine';
 import type { ManagerAvatarConfig } from '../types/game';
 import type { Player, RoleGrowableStatKey } from '../types/player';
+import { RELEASE_LATEST } from './releaseWindow';
 
 // ----------------------------------------------------------------------------
 // Helpers
@@ -207,7 +208,7 @@ describe('v12.40 Part A: cozy art harmony', () => {
       expect(src).not.toMatch(/zoom\s*:/);
     }
     // v12.54.0 is current; v12.40.0 stays in the full patch notes
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
   });
 });
 

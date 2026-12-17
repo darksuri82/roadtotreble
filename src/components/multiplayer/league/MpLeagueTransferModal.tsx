@@ -1925,7 +1925,7 @@ export function MpLeagueTransferModal({
 
                             <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-400/12">
                               <div
-                                className={`h-full rounded-full transition-all ${
+                                className={`h-full rounded-full transition-[width] ${
                                   tradeEval.acceptanceChance >= 70
                                     ? 'bg-emerald-400'
                                     : tradeEval.acceptanceChance >= 40

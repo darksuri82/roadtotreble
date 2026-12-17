@@ -77,6 +77,7 @@ import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { TeamIntroBanner, TeamStoryTab } from '../common/TeamStoryTab';
 import { DynastyRankingPanel } from './DynastyRankingPanel';
 import { ManagerCareerBanner } from './ManagerCareerBanner';
+import { josa } from '../../utils/josa';
 
 type HofFilterTab = 'all' | 'user' | 'historical' | 'era_xi';
 type HofSortBy = 'score' | 'date';
@@ -2526,9 +2527,9 @@ function LegacyHubModalContent({
                   className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
                 >
                   {selectedGlobal.boardSource === 'all_time'
-                    ? `← 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}으로 돌아가기`
+                    ? `← 역대 TOP ${josa(GLOBAL_ALL_TIME_TOP_LIMIT, '으로/로')} 돌아가기`
                     : selectedGlobal.boardSource === 'weekly'
-                      ? `← 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}으로 돌아가기`
+                      ? `← 주간 TOP ${josa(GLOBAL_WEEKLY_TOP_LIMIT, '으로/로')} 돌아가기`
                       : '← 일일 랭킹으로 돌아가기'}
                 </button>
                 <button

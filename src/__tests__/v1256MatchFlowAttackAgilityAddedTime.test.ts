@@ -63,6 +63,7 @@ import { makePlayerAppearance } from '../types/appearance';
 import type { Club, Fixture, MatchEvent, MatchPlayerRating, TacticId } from '../types/league';
 import type { Player } from '../types/player';
 import { formatMatchEventMinute } from '../utils/matchMinute';
+import { NOTES_SINCE_V1260, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED, isInReleaseWindow } from './releaseWindow';
 
 // ----------------------------------------------------------------------------
 // helpers
@@ -673,24 +674,25 @@ describe('v12.56.0 a ball that dies by the line, and the short goal kick', () =>
 
 describe('v12.56.0 release', () => {
   it('19. v12.56.0 stays in the notes and the 5-tab update window under v12.57.0, the guides in step', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
-    expect(PATCH_NOTES[4].version).toBe('v12.56.0');
-    expect(PATCH_NOTES[4].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[5].version).toBe('v12.55.0');
-    expect(PATCH_NOTES[5].tag).toBe('FEATURE');
-    expect(PATCH_NOTES.slice(3, 8).every((n) => n.tag === 'FEATURE')).toBe(true);
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 4].version).toBe('v12.56.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 4].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 5].version).toBe('v12.55.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 5].tag).toBe('FEATURE');
+    expect(PATCH_NOTES.slice(NOTES_SINCE_V1260 + 3, NOTES_SINCE_V1260 + 8).every((n) => n.tag === 'FEATURE')).toBe(true);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
-    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe('v12.56.0 ~ v12.60.0');
-    expect(whatsNewSrc).toContain('version="v12.56.0"');
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12600')");
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe(RELEASE_RANGE);
+    // its tab stays while it is in the 5-update window and rolls off after (the note itself stays)
+    expect(whatsNewSrc.includes('version="v12.56.0"')).toBe(isInReleaseWindow('v12.56.0'));
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
-    expect(tabIds).toEqual(["'v12600'", "'v12590'", "'v12580'", "'v12570'", "'v12560'"]);
+    expect(tabIds).toEqual(RELEASE_TAB_IDS_QUOTED);
     // the v12.51.0 tab rolled off the popup (it lives on in the full patch notes)
     expect(whatsNewSrc).not.toContain('version="v12.51.0"');
     expect(PATCH_NOTES.some((n) => n.version === 'v12.51.0')).toBe(true);
     expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
-    const text = [PATCH_NOTES[4].codename, PATCH_NOTES[4].summary, ...PATCH_NOTES[4].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const text = [PATCH_NOTES[NOTES_SINCE_V1260 + 4].codename, PATCH_NOTES[NOTES_SINCE_V1260 + 4].summary, ...PATCH_NOTES[NOTES_SINCE_V1260 + 4].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);

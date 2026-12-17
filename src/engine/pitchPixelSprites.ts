@@ -51,19 +51,19 @@ import {
 } from './playerAppearanceEngine';
 
 // ============================================================================
-// 1. v12.31.0 52x52 Golden-Balance 2.2-Head SD Strip — 18 Actions x 102 Frames
+// 1. 64x64 Athletic SD Strip (v12.38 cell) — lazily baked per action (see SD_ACTION_POSES)
 // ============================================================================
 
-export const PITCH_SPRITE_CELL_W = SD_SPRITE_CELL; // 52
-export const PITCH_SPRITE_CELL_H = SD_SPRITE_CELL; // 52
-export const PITCH_SPRITE_CENTER_X = SD_SPRITE_CENTER_X; // 26
-export const PITCH_SPRITE_FOOT_Y = SD_SPRITE_FOOT_Y; // 47
+export const PITCH_SPRITE_CELL_W = SD_SPRITE_CELL; // 64
+export const PITCH_SPRITE_CELL_H = SD_SPRITE_CELL; // 64
+export const PITCH_SPRITE_CENTER_X = SD_SPRITE_CENTER_X; // 32
+export const PITCH_SPRITE_FOOT_Y = SD_SPRITE_FOOT_Y; // 58
 export const PITCH_SPRITE_FRAME_COUNT = PITCH_SPRITE_ACTIONS.reduce(
   (sum, action) => sum + SD_ACTION_POSES[action].length,
   0,
-); // 102
-export const PITCH_SPRITE_STRIP_W = PITCH_SPRITE_CELL_W * PITCH_SPRITE_FRAME_COUNT; // 5564
-export const PITCH_SPRITE_STRIP_H = PITCH_SPRITE_CELL_H * 2; // 104 (Row 0: right, Row 1: left)
+);
+export const PITCH_SPRITE_STRIP_W = PITCH_SPRITE_CELL_W * PITCH_SPRITE_FRAME_COUNT;
+export const PITCH_SPRITE_STRIP_H = PITCH_SPRITE_CELL_H * 2; // 128 (Row 0: right, Row 1: left)
 export const PITCH_SPRITE_OUTLINE = SD_SPRITE_OUTLINE; // '#1e1a26'
 export const MAX_PITCH_FX_SLOTS = 48;
 /** Sprite timer units advanced per second for non-locomotion actions (see computeAgentAnimTimerRate). */
@@ -768,15 +768,39 @@ export function resolveMatchKitColors(
   };
 }
 
+/**
+ * v12.70 keeper shirts: each club's keeper wears one of these, picked from its own shirt colour (the same
+ * club always the same, different clubs different) - never the pitch green or the user's sky marking.
+ */
+export const GK_SHIRT_CANDIDATES = ['#eab308', '#f97316', '#ec4899', '#a855f7', '#111827', '#cbd5e1'] as const;
+
 /** The keeper's shirt worn against this outfield shirt (v12.50 exported: the referee avoids it too). */
 export function resolveGkPrimaryColor(outfieldPrimary: string): string {
-  const candidates = ['#eab308', '#22c55e', '#38bdf8', '#f97316'] as const;
-  for (const c of candidates) {
+  const n = GK_SHIRT_CANDIDATES.length;
+  const start = hashString32(`gk:${outfieldPrimary.toLowerCase()}`) % n;
+  for (let k = 0; k < n; k += 1) {
+    const c = GK_SHIRT_CANDIDATES[(start + k) % n];
     if (colorDistanceHex(outfieldPrimary, c) >= 85) {
       return c;
     }
   }
   return '#eab308';
+}
+
+/**
+ * v12.70 boots: a real range (white, black, rose, gold, orange), but never one that melts into his socks
+ * (at least 90 apart) and never the sky blue that marks the user's team.
+ */
+export const BOOT_CANDIDATES = ['#f8fafc', '#1e293b', '#f43f5e', '#facc15', '#f97316'] as const;
+export const BOOT_MIN_SOCK_DISTANCE = 90;
+export const USER_MARK_SKY = '#38bdf8';
+
+export function resolveBootColor(sockMain: string, playerHash: number): string {
+  const ok = BOOT_CANDIDATES.filter(
+    (c) => colorDistanceHex(c, sockMain) >= BOOT_MIN_SOCK_DISTANCE && colorDistanceHex(c, USER_MARK_SKY) >= 60,
+  );
+  if (ok.length > 0) return ok[playerHash % ok.length];
+  return computeHexLuminance(sockMain) >= 0.5 ? '#1e293b' : '#f8fafc';
 }
 
 export function resolvePitchKitPalette(
@@ -826,8 +850,7 @@ export function resolvePitchKitPalette(
   const sockDeep = topDeep;
   const sockBand = colorDistanceHex(topAccent, sockMain) >= 45 ? topAccent : isBrightKit ? '#1e293b' : '#f8fafc';
 
-  const bootPalette = ['#f8fafc', '#38bdf8', '#f43f5e', '#1e293b'] as const;
-  const shoeMain = bootPalette[h % bootPalette.length];
+  const shoeMain = resolveBootColor(sockMain, h);
   const shoeRim = hueShiftHighlight(shoeMain, 0.30);
   const shoeShade = hueShiftMidShade(shoeMain, 0.34);
 
@@ -858,7 +881,8 @@ export function resolvePitchKitPalette(
     gloveRim: '#ffffff',
     gloveMain: '#f1f5f9',
     gloveShade: '#94a3b8',
-    gloveTrim: '#0ea5e9',
+    // v12.70 the glove cuff in the keeper's own shirt colour (was a sky dot, the user's team marking)
+    gloveTrim: isGk ? topMain : '#0ea5e9',
     jerseyNumberSeed: (h % 4) + 1,
     jerseyNumberColor: isBrightKit ? '#1e293b' : '#f8fafc',
   };
@@ -872,7 +896,11 @@ function makeRamp(hi: string, base: string, sh: string, deep: string): SdRamp {
   return { hi, base, sh, deep };
 }
 
-const SD_NUMBER_GLYPHS: readonly SdNumberGlyph[] = ['8', '11', '0', '8'];
+/**
+ * v12.70 the player DB has no squad numbers, so no number is made up: the back of every shirt carries a
+ * name strip (was '8' / '11' / '0' by a hash - '0' is not a football number and '11' read as 'II').
+ */
+const SD_NUMBER_GLYPHS: readonly SdNumberGlyph[] = ['name'];
 
 /**
  * v12.32 pitch-only hair colour contrast. The shared appearance palette (also used by the
@@ -1935,6 +1963,8 @@ export class PitchSpriteSheetCache {
   private releaseSurfaces(st: SpriteStripBakeState): void {
     releaseStripSurface(st.strip);
     if (st.segments) for (const seg of st.segments) releaseStripSurface(seg);
+    // v12.61: the 8-direction view canvases are released too (they were left for the GC before)
+    if (st.viewSegments) for (const seg of st.viewSegments) releaseStripSurface(seg);
   }
 
   public dispose(): void {

@@ -83,6 +83,7 @@ import { makePlayerAppearance } from '../types/appearance';
 import type { FormationId } from '../types/game';
 import type { MatchEvent, TacticId } from '../types/league';
 import type { Player } from '../types/player';
+import { NOTES_SINCE_V1260, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST } from './releaseWindow';
 
 // ----------------------------------------------------------------------------
 // helpers
@@ -818,20 +819,20 @@ describe('v12.42.0 larger pitch and spacing', () => {
     }
     // v12.54.0 is current; v12.42.0 / v12.42.1 stay in the patch notes (the v12.42.0 tab rolled off
     // the five-tab popup with v12.46.0, the v12.42.1 tab with v12.47.0)
-    expect(CURRENT_APP_VERSION).toBe('v12.60.0');
-    expect(PATCH_NOTES[7].version).toBe('v12.53.0');
-    expect(PATCH_NOTES[7].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[9].version).toBe('v12.51.0');
-    expect(PATCH_NOTES[9].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[10].version).toBe('v12.50.0');
-    expect(PATCH_NOTES[10].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[11].version).toBe('v12.49.0');
-    expect(PATCH_NOTES[11].tag).toBe('FEATURE');
-    expect(PATCH_NOTES[18].version).toBe('v12.42.1');
-    expect(PATCH_NOTES[19].version).toBe('v12.42.0');
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[18]))).toBe(false);
-    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[19]))).toBe(false);
-    expect(whatsNewSrc).toContain("useState<WhatsNewTabId>('v12600')");
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].version).toBe('v12.53.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 7].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].version).toBe('v12.51.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 9].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].version).toBe('v12.50.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 10].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].version).toBe('v12.49.0');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 11].tag).toBe('FEATURE');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 18].version).toBe('v12.42.1');
+    expect(PATCH_NOTES[NOTES_SINCE_V1260 + 19].version).toBe('v12.42.0');
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[NOTES_SINCE_V1260 + 18]))).toBe(false);
+    expect(/\bAI\b|봇|컴퓨터/.test(JSON.stringify(PATCH_NOTES[NOTES_SINCE_V1260 + 19]))).toBe(false);
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
     expect(whatsNewSrc).not.toContain('version="v12.42.0"');
     expect(whatsNewSrc).not.toContain('version="v12.42.1"');
   });

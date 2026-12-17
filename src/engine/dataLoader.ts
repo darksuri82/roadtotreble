@@ -219,6 +219,9 @@ function hashString(input: string): number {
   return Math.abs(h);
 }
 
+/** v12.61: ceiling for fictional depth players (rotation level, below real starters). */
+export const GENERATED_ROTATION_MAX_OVR = 79;
+
 /**
  * Generates a realistic club-affiliated rotation player scaled to the club's ATT/MID/DEF (+/- 3).
  * Used both as a fallback in the multi-candidate 3-club roulette (ensuring 2-3 candidates per club)
@@ -252,9 +255,10 @@ export function generateClubRotationPlayer(params: {
         ? club.mid
         : club.def;
 
-  // Spread +/- 3 around club line rating
+  // Spread +/- 3 around club line rating. v12.61: a fictional depth player sits below the club's line
+  // (−2) and never above rotation level (79), so it can never outrank the real squad it completes.
   const jitter = Math.floor(rng() * 7) - 3;
-  const ovr = Math.max(70, Math.min(85, baseRating + jitter));
+  const ovr = Math.max(68, Math.min(GENERATED_ROTATION_MAX_OVR, baseRating - 2 + jitter));
 
   let seed = seedKey ? hashString(seedKey) : Math.floor(rng() * 100000);
   let name = customName;
@@ -326,7 +330,7 @@ export function generateClubRotationPlayer(params: {
     def,
     stamina,
     playstyles: generatedPlaystyles,
-    scoutNote: `${club.name} 1군 로테이션 스쿼드 자원`,
+    scoutNote: `${club.name} 명단 보강용 가상 선수`,
     isLegend: false,
     isGenerated: true,
   };

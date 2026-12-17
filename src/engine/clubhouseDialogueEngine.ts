@@ -14,6 +14,7 @@ import {
   ROLE_FAMILIARITY_INITIAL,
   getRoleFamiliarityKey,
 } from '../types/tactics';
+import { josa } from '../utils/josa';
 
 interface DialogueContextInput {
   npc: ClubhouseNpcEntity;
@@ -510,7 +511,7 @@ export function buildClubhouseConversationPool(
       openingLines:
         avgRating >= 7.15
           ? [
-              `올 시즌 지금까지 ${statLine}을 찍고 있네요. 동료들이 워낙 잘 도와줘서 편하게 뛰고 있습니다.`,
+              `올 시즌 지금까지 ${josa(statLine, '을/를')} 찍고 있네요. 동료들이 워낙 잘 도와줘서 편하게 뛰고 있습니다.`,
               '이 페이스를 시즌 막판까지 유지하려면 체력 안배가 중요할 것 같아요.',
             ]
           : [
@@ -790,7 +791,7 @@ export function buildClubhouseConversationPool(
       id: 'life_locker_music',
       topicTag: '라커룸 일상 · 플레이리스트',
       openingLines: [
-        `요즘 라커룸 스피커를 ${casualBuddy.name}가 독점하고 있는데, 은근히 선곡이 좋아서 다들 리듬 타고 있어요.`,
+        `요즘 라커룸 스피커를 ${josa(casualBuddy.name, '이/가')} 독점하고 있는데, 은근히 선곡이 좋아서 다들 리듬 타고 있어요.`,
         '감독님은 경기 전에 어떤 스타일의 음악 들으시는 편이에요?',
       ],
       choices: [

@@ -5,6 +5,230 @@
 
 ---
 
+## [v12.72.0] - 2026-12-17 — 원정 다득점 · 별 조건 재조정 · 스토리 완성도
+
+### 원정 다득점 (`twoLegTieRules.ts` 신규)
+- `resolveTwoLegLeader({aggHomeBefore, aggAwayBefore, homeGoals, awayGoals, awayGoalsRule})` → 'home' | 'away' | null. 규정이 켜지면 합산 동점은 2차전 홈팀의 1차전 득점(= 원정골) 대 2차전 원정팀 득점(연장 포함)으로 가른다. `isTwoLegTieLevel` · `isDecidedByAwayGoals` · `isAwayGoalsEraSeasonLabel`(시즌 라벨 앞 두 자리 < 21).
+- `UclTournamentState.awayGoalsRule?` · `decidedBy: 'away_goals'` · `LiveHalftimeState.awayGoalsRule?`. `createStoryUclR16State`가 시즌 라벨로 켬(스토리 UCL 5개 모두 해당). 싱글 시즌 · 멀티 리그 · 기존 진행 중 저장은 플래그 없음 = 예전과 같음.
+- `advanceUclKnockoutLeg` 2차전 · `simulateExtraTimeAndPenalties` · `simulateExtraTimeSecondHalfAndPenalties` · `resimulateRemainingExtraTime`(halftime 플래그) · GameContext의 연장 진입 3곳 · LiveMatchBroadcast `isTiedKo`/`needsExtraTimeAt90` · UclDashboard 솔로 캐스트가 같은 규칙을 씀. 에필로그 결승 `away_goals` → regular.
+- 표시: 합산 배너 '원정 다득점' 칩 · '합산 동률 · 원정골 우위/열세' · '합산·원정골 동률', 작전실 배너 문구, 대진표 '원정골' 배지, 경기 상세 칩.
+
+### 별 조건 · 난이도 (`storyModeEngine.ts` · `storyRegistry.ts`)
+- `STORY_STAR_RULES` 상수: 레스터 3인방 각성 2 · 바디 20골, 토트넘 DESK 100, 맨유 박지성 공격P 20, 레버쿠젠 3인방 각성 2 · 비르츠 18, 인테르 트리오 90 · 밀리토 28골, 아스널 ★2 3패 이하 우승. 아스널 ★3 = 무패 우승 || (리그 && UCL). 체크리스트 id 유지.
+- 측정(시나리오별 6~16시드, 넘기기 / 기본 지휘 / 집중 육성 · 전술): ★2 넘기기 달성률이 레스터 0/6 · 레버쿠젠 0/6 · 인테르 0/6 · 토트넘 1/6(100 기준) · 맨유 약 43%(20 기준), 집중 육성 · 전술은 각각 5/6 · 4/6 · 4/6 · 6/6 · 약 64%. 아스널 ★1 4/6 · ★2 1/6 · ★3 0/6(희귀).
+- 난이도: 인테르 도전, 아스널 · 맨유 · 아틀레티코 · 레버쿠젠 어려움, 레스터 · 토트넘 극한. 토트넘 인트로 문구 100+.
+
+### 스토리 화면 · 결산
+- `getStoryCollectedStarIndexes(rec, checklist)`: 달성 id의 starIndex 집합(옛 기록은 bestStars만큼 앞에서). `getTotalStoryStars`는 max(bestStars, 집합 크기). StoryModeHub 별 아이콘 · 시대순 `STORY_SCENARIOS_CHRONOLOGICAL`.
+- 체크리스트: 0라운드 `개막 전`, 리그 종료 `최종`. 토트넘 ★3 국내 '무관' 즉시 표시. 맨유 ★3 '시즌 베스트 XI'.
+- GameContext: UCL 없는 스토리 시나리오도 리그 종료 시 `globalAwards`(리그 + 컵, ucl null) 계산. SeasonSummary: 스토리 라벨('시즌 최우수 선수' · '시즌 베스트 XI'), `historicalLeagueRecord` 비교 블록, 스토리에서 레거시 버튼 숨김. 월간 어워드 카드 스토리 표시(SeasonDashboard · SeasonSummary).
+- StorySummaryCard 별 starIndex 매칭 · `star-reveal`(300ms, 140ms 간격, 움직임 줄이기 목록 포함). StorySetupScreen 감독 성향 A·M·D 칩(calculateChemistry/calculateTeamRatings 미리보기) · 모바일 하단 고정 시작 버튼(`lg:hidden`, safe-area). StoryIntroModal 'N막' · '각색 대사'. SeasonDashboard 스토리 개막 · 이적시장 문구.
+
+### 선수 · 데이터
+- `lineupOptimizer`: `LineupConstraintOptions.preferStartIds`(주 포지션 칸에서만 OVR 환산 +8, 부상 · 징계 제외). GameContext `buildUserLineupConstraints`가 스토리에서 집중 육성 id를 넣음.
+- `formatKnownPlayerAge(player)`: 나이 없으면 null. 이적시장 · 공용 위젯 · FA · 성장 기록 표시를 교체.
+- 데이터: '데마라이 그레이', 토트넘(15-16 · 18-19) #FFFFFF / #132257, 09-10 bdx → ligue1 · vfb → bundesliga, 맨유 2막 시제, 아스널 신구장 메모, `historicalLeagueRecord`(레스터 1/81 · 맨유 1/87 · 토트넘 4/71 · 아스널 1/90 · 아틀레티코 1/90 · 레버쿠젠 1/90 · 인테르 1/82).
+
+### 테스트
+- `v1272StoryCompletion.test.ts` 신규(18): 18-19 토트넘 원정골 사례 · 규정 꺼짐 · 완전 동률, 시즌 라벨, 스토리 R16 플래그, 연장 생략/진행, 시나리오별 새 별 경계, 라벨 · id 유지 · 난이도, 도감 별 집합 · 합계, 허브 시대순, 개막 전 · 최종, 실제 기록, 빠른 선발 집중 육성 유지 · 가중치 한계, 나이 표시, 설정 화면, 유니폼 · 이름 · 리그, 릴리스.
+- 기존 체크리스트 테스트(storyModePhase1 · storyModePhase2 · v1010)를 새 기준으로 갱신. `releaseWindow.ts` 이동(v12.72 ~ v12.68).
+
+## [v12.71.0] - 2026-12-17 — 편을 아는 관중 · 휘슬 없는 골킥 · 막판 드라마
+
+### 이벤트 피드 (`pitchMatchEventFeed.ts`)
+- `PitchFeedWhistle`에 `offside` · `penalty` · `restart` 추가. `resolvePitchWhistleCall(broadcastBanner.kind)`: goal_kick · throw_in · corner_kick → restart(무음), offside · var_offside → offside, penalty_kick → penalty, 나머지 foul(이전: 휘슬 정지마다 `foul`이라 골킥 · 스로인에도 반칙 휘슬).
+- save · woodwork · block에 `shooterIsHome`(홈은 늘 오른쪽 공격: `b.x > 0.5`), card에 `isHome`(카드 받은 쪽). 새 이벤트 `corner` · `offside`(broadcastBanners 카운터의 새 리본) · `chance_end {isHome, xg, outcome: wide|blocked|cleared}`(openPlayShotWides 카운터 또는 liveMoment 결과, 블록 중복 제외).
+- `isPitchHeaderShot(style, originZ)`: 'header' 포함 스타일 또는 z > 0.35. `POWER_SHOT_STYLES`에서 power_header 제외, `power: !header && …`.
+
+### 관중 감독 (`pitchCrowdDirector.ts` 신규, 순수 · 경기 시간 · 난수 없음)
+- `CrowdMatchContext {userSide, bigMatch, derby, neutral, knockoutDecider}` · `stepCrowdDirector(state, input, events) → {reactions, bed}`.
+- 홈 골: goal_roar + 3.4초 applause + 6.2초 cheer_small. 원정 골: away_roar(pan 0.72, 내 팀 원정 0.62 · 아니면 0.4) + stun 1(웅성거림 −0.55, 12초 회복), 더비 · 빅매치면 3초 뒤 boo. 중립 결승은 양쪽 goal_roar.
+- save/woodwork/block/chance_end(oh `0.42 + 1.6·xg`)/card/corner/offside/big_chance/half/final을 편에 따라. 80분 이후 1배속 막판 콜(1~2골 리드 derision, 동점 · 1골 열세 applause, 약 22초 간격, final 휘슬 뒤 정지 `ended`).
+- 배속: 4배속 goal_roar · away_roar · crowd_oh(≥ 0.6) · relief · boo만, maxDur 2.2, 후속 없음. 2배속 maxDur 4.
+- `PITCH_DERBY_PAIRS` 16쌍(모두 leagues.json id 확인) · `isPitchDerby`. `resolveCrowdContextBoost` 상한 0.22.
+
+### 합성 · 플레이어 (`pitchMatchSfxSynth.ts` · `pitchMatchSfx.ts`)
+- 새 소리 away_roar · relief · boo · cheer_small · applause · derision(16 kHz) · awakening(32 kHz 스웰 + 화음 + 반짝임), 모두 3.5초 미만. 웅성거림 B(5.7초 루프)를 900ms 뒤 A(4초) 아래 0.75로 겹침.
+- `mapPitchFeedEventToSfx`는 경기장 소리만(골 → net, card · big_chance 매핑 제거). 휘슬 레벨 0.26 / 0.30 / 0.36 / 0.44. 4배속 `FAST_SKIP` pass_long · block · whistle_foul.
+- `prepare()`(경기 화면 진입 전 첫 탭 대기), `playCrowd`, `setCrowdBed`, `playStinger`(경기 밖 · 컨텍스트가 이미 있을 때만 · 재개 400ms 초과면 버림), `maxDur` 페이드 + stop. 잠금 해제: pointerup · touchend · click · keydown(capture, passive) + 1샘플 무음 버퍼. `visibilitychange` · `pagehide` · `pageshow` → `setHidden`(숨김 suspend, 경기 중일 때만 resume). 경기 밖 6초 뒤 suspend.
+- `PitchMatch2D.tsx`: 하프마다 감독 생성(userSide · finalTheme 중립 · isBigMatch · isPitchDerby · isKnockoutDecider), 고정 스텝마다 `stepCrowdDirector` → `playCrowd` · `setCrowdBed`.
+- `AwakeningCelebrationModal.tsx`: 160ms 뒤 `playStinger('awakening')`(잭팟 1.15배), 정리 시 clearTimeout.
+
+### 튜토리얼 레이아웃
+- `SoloVisualTutorialModal.tsx` 5단계: `sm:grid-cols-12` 그리드 안 v12.64 ~ v12.71 업데이트 카드 8장에 열 너비가 없어 640px 이상에서 한 칸(약 34~40px)으로 찌그러지던 것을 `sm:col-span-6`(두 장씩)으로. Playwright 640 · 1280px에서 120px 미만 카드 0장 확인.
+
+### 테스트
+- `v1271CrowdDirectorAndSound.test.ts` 신규(18): 휘슬 매핑 · 무음 재개, 헤더 판정, 홈/원정/중립 골, 아쉬움 · 안도 크기, 카드 · 코너 · 오프사이드 · 종료 반응과 종료 뒤 막판 콜 정지, 웅성거림 요인, 막판 드라마, 4배속 · 2배속, 결정성(스텝 4배 거칠게도 같은 순서), 더비 id, 실제 하프 2개(재개 휘슬 무음 · chance_end · 읽기 전용 rngState), 가짜 오디오 플레이어(잠금 해제 이벤트 · 4배속 생략 · maxDur stop · 숨김 suspend · 스팅어), 새 소리 · 웅성거림 B 이음새, 연결, 튜토리얼 5단계 카드 열 너비, 릴리스.
+- `v1257` #8: goal → ['net'], woodwork `shooterIsHome`. `releaseWindow.ts` 이동(v12.71 ~ v12.67).
+
+## [v12.70.0] - 2026-12-17 — 잘리지 않는 머리카락 · 구단마다 다른 골키퍼 · 각성 순간의 주인공
+
+### 머리카락 연결 (PHASE 3 스프라이트)
+- 원인: `renderSdCharacterFrame`의 `keepLargestComponent`가 4-연결 최대 덩어리만 남기고 나머지를 지움 → `hairLag`로 머리끝이 1~3px 떨어지는 프레임에서 땋은 머리 · 레게 · 긴 머리 · 묶은 머리 · 삐죽 머리 조각이 통째로 사라짐(M 체형 4920프레임 기준 braids ~20k · dreads ~25k · long_flow ~21k · ponytail ~10.8k · spiky ~5k px).
+- `pitchSdSpriteRig.ts`: `labelComponents` + `bridgeHairComponent`(1px 이음새 줄째 채움 → 없으면 빈칸 최대 `SD_HAIR_BRIDGE_MAX_PX 3`의 다중 출발 BFS 최단 경로를 그 머리카락 색으로 칠함, 바깥 테두리 제외) + `keepLargestComponent(cells, hair, joinHair)` 4패스. `SdFrameRenderInfo.cleanup {dropped, droppedHair, bridged}` 추가. 결과 droppedHair 0, bridged braids ~6.2k · dreads ~4.4k · long_flow ~3.7k · ponytail ~2.8k · spiky ~4.9k px, 프레임당 최대 28px(정수리 이음새).
+- `setSdKeepHairStrands(on)`: 이전 정리와 비교하는 테스트용 스위치(게임에서는 항상 켜짐).
+
+### 키트 정체성
+- `pitchPixelSprites.ts`: `GK_SHIRT_CANDIDATES` 6색 + `hashString32('gk:' + shirt) % 6` 시작 → 필드 유니폼과 85 이상 떨어진 첫 색(이전: `['#eab308','#22c55e','#38bdf8','#f97316']` 첫 통과 → 거의 전부 노랑, 노란 구단은 잔디색 초록). 장갑 손목 `gloveTrim`은 GK면 유니폼 색.
+- `resolveBootColor(sockMain, hash)`: `BOOT_CANDIDATES` 5색 중 양말과 ≥ 90 · `USER_MARK_SKY #38bdf8`와 ≥ 60인 색만(이전 팔레트에 하늘색 포함). 없으면 밝기로 흑/백.
+- 등번호: `SdNumberGlyph = 'name'` 이름 줄 하나(선수 DB에 등번호 없음, 이전 해시 8 · 11 · 0). `resolveSdCrestColor`: 노랑(`#facc15`와 < 110) · 밝은(휘도 > 0.72) 유니폼이면 남색 엠블럼.
+
+### 각성 팝업 · 걸음
+- `PixelPlayerSpriteSvg.tsx` 신규: `renderSdCharacterFrame(spec, poseForFrameView(f, view))` 프레임을 가로 색 구간 rect로, 전체 프레임 경계로 잘라 `crispEdges` SVG. `look="backlit"`: 바깥 공기에서 닿지 않는 칸은 모두 몸(땋은 머리 사이 · 팔 밑 구멍 채움) → 위가 비면 `#fecdd3` 윗테, 옆이 비면 `#e11d48` 옆테, 나머지 `#050208`. `revealDelayMs` 뒤 0.7초 페이드, `prefers-reduced-motion`이면 정지 한 장면. `appearance` 덮어쓰기(가이드 예시).
+- 각성 팝업: 처음 안(컬러 정면 `celebrate` 점프, 2배)이 유치해 보인다는 피드백으로 `idle` 뒷모습(view 4) 역광 실루엣 1배를 헤더 오른쪽 무대 위(지평선 위 38px)에 세우고, 그 자리에만 좁은 빛기둥(clip-path 사다리꼴 그라데이션)과 발밑 빛 웅덩이. 왼쪽 글 영역 `pr-16`으로 칩과 겹침 방지(360px · 초대박 칩 확인).
+- `AwakeningCelebrationModal` `club?` prop: `App.tsx` `club={state.userClub}`, `MpLeagueDashboard` `club={myHuman?.profile}`.
+- `pitchSimEngine.ts` `stepWhistleBeat`: 걸음 위상을 `hypot(vx, vy × LOCO_SCREEN_DEPTH_RATIO)`로(세로 걸음 약 2.14배 빠르던 것).
+
+### 테스트
+- `v1270SpriteIdentityAndHair.test.ts` 신규(10): 5개 머리 × M · L × 전 동작 × 2방향 droppedHair 0 · 한 덩어리 · 프레임당 연결 ≤ 32, 이전 정리 비교(> 200px → 0), 짧은 머리 연결 0, GK 색 안정 · 다양 · 잔디/하늘 회피, 축구화 ≥ 90, 이름 줄, 엠블럼 대비, 휘슬 걸음, 각성 팝업 연결, 릴리스.
+- `releaseWindow.ts` 이동(v12.70 ~ v12.66). 스킬 문서(`pixel-2d-football-sim/SKILL.md`)의 `footY = 47` 표기를 58로, `pitchPixelSprites.ts` 머리 주석 수치를 64 셀 기준으로.
+
+## [v12.69.0] - 2026-12-17 — 개인기 뒤에도 이어지는 질주 · 능력만큼 붙는 볼 터치 · 빠른 선수의 치달
+
+### 개인기 이탈 버스트 (PHASE 1 P0-1)
+- 원인: 성공 시 `actor.targetX = actor.x + dir * 0.055`(5.8m) → 다음 틱 도착 감속 + 개인기 몸 속도 16.2m/s 고정 상한(느린 선수도 튀었다 꺾임). 제친 뒤 0.75초 속도 11.25 → 5.61m/s, 공 유지 0.57.
+- `pitchSkillBallPhysics.ts`: `resolveAgentOwnTopSpeedMs`(baseMaxSpeed × 1.1 × 105 × 체력 계수), 개인기 몸 스텝 상한 `min(16.2, ownTop × SKILL_ACTOR_OWN_TOP_MARGIN 1.0)`, 비공중 성공 동작의 마지막 터치 `clamp(ownTop × 0.2, 1.2, 2.6)`m 추가 전진, 성공 시 목표 `clamp(ownTop × 1.3, 6, 15)`m 앞(`resolveSkillExitDirM`, 전진 성분 ≥ 0.35) + `skillExitTimer 1.4s` · `skillExitSpeedMs = min(ownTop, max(exit, ownTop × 0.72))`.
+- `applyAgentSteering`: 공 가진 선수의 `skillExitFloorM = min(top, exit) × (0.9 + 0.1 × smoothStep(timer / 1.4))`, 버스트 중 도착 감속 생략(fetch · settle 제외). 소유가 바뀌면 타이머 0.
+- 프로브(28하프, 성공 101건): 0.75초 속도 9.72m/s, 공 유지 0.93, 1.5초 팀 점유 0.76.
+
+### 볼 마스터리 수준 · 치달
+- `pitchBallMastery.ts`: `resolveBallMasteryDegree(q)` → knock `1.14 − 0.28q` · lock `1.12 − 0.22q` · turn `0.84 + 0.3q` · follow `0.9 + 0.2q`. `planBallMasteryTouch`가 `plan()` 헬퍼로 적용(knockScale ≤ 0.95). 슬라롬 `uMove < 0.38 + 0.3·ahead`, 대각선 폭발 `speed01 > 0.35` 문턱 → `smooth01((pace − 0.2)/0.3) × (0.35 + 0.4·ahead)`.
+- `resolveKnockAndRunExtra({ownTopMs, oppTopMs, nearestOppM, sprint01})` = `4.5m × edge × room × pace`(edge `smoothStep((own − opp + 0.6)/3.2)`, room `smoothStep((d − 4)/7)`, pace `smoothStep(sprint01)`). `stepCarrierBallControl`에서 가까운 터치(수비 · 결정 임박 · 목표 근접)가 아닐 때만 더함.
+- `pitchSimTypes.ts`: `PlayerAgentState.skillExitTimer?` · `skillExitSpeedMs?`(선택 필드, 세이브 영향 없음).
+
+### 테스트
+- `v1269BallMasteryExitBurst.test.ts` 신규(12): 상수 · 자기 최고 속도 · 0.055 제거, 치달 단조 · 연속 · 상한, 마스터리 수준 단조 · 같은 동작 비교 · 대각선 폭발 램프, 라이브 4하프 성공 뒤 0.5초 속도(평균 11.4m/s > 7.5) · 타이머, 1 · 2 · 4틱/프레임 해시 동일, `Math.random` 0.
+- 조정: `v1231` 드리블 터치 비율을 공 속도 크기 기준 `> 0.95`로(마스터리 터치가 능력만큼 더 꺾임), `v1254` 턱인 풀백 대조를 48하프로(24하프에서 대조군 0.45 / 0.28로 흔들림). `releaseWindow.ts` 이동(v12.69 ~ v12.65).
+
+## [v12.68.0] - 2026-12-17 — 역제안까지 계산한 예산 · 기다리지 않는 버튼 · Esc로 닫히는 창
+
+### 이적 · 금액
+- `cashTransferEngine.ts`: `getMaxCounterOfferPriceM(asking)` 추가(`evaluateTransferNegotiation`의 역제안 상한과 같은 식). `TransferMarketModal` '내 예산 내'/'예산 이내' 필터가 이 값으로 거름.
+- `utils/numberFormat.ts`: `formatEuroM`(음수 `−€202M`, U+2212). 잔액 미리보기 13곳(TransferMarketModal 9 · FreeAgentMarketModal · TradeSwapPreviewCard · MarketSharedWidgets · OffseasonWizard)에 적용.
+- 겨울 마감창 카운터를 상단과 같은 사용/한도로 통일(`남은 영입` → `영입 사용`).
+
+### 모션 · 접근성
+- `index.css`: 누름 0.97 · 120ms 토큰, `transition-all` 33 → 0(속성 지정), `outline-none` 16곳에 `focus-visible` 링, `text-slate-500/600` 대비 AA(#7a8aa1 · #6d7c92, 텍스트 색만), `.modal-close` 40px 터치 영역, `.hit-40` 유틸.
+- `hooks/useGlobalModalA11y.ts` 신규(App 루트 1회 장착): 최상단 `.modal-backdrop` 추적, 열릴 때 패널로 포커스 · 닫힐 때 복원, Tab 트랩, Esc 폴백(다른 핸들러가 처리하지 않았고 그 모달에 변화가 없을 때만 닫기 버튼 클릭, 입력칸 제외).
+- 가짜 대기 제거: `OffseasonPlayerSaleModal` 3000 → 450ms, `FastSimModal` '즉시 완료'에 이중 rAF 처리 중 상태.
+
+### 라이브 · 화면
+- `LiveMatchBroadcast`: 파훼 배너 → 탭으로 펼치는 칩, 후반 시작 시 중계 스크롤 맨 위로.
+- `PitchMatch2D`: 미니맵 투명도를 공과의 거리 smoothstep 곡선으로(0.28 ~ 0.92).
+- `PlayerTacticsPanel`: 역할 진단 장문 안내 → 칩 + `?` 툴팁.
+- `App.tsx` lazy: MultiplayerArena · DreamMatchArena · StoryModeHub · StorySetupScreen, `lazyDocModals.tsx`로 SystemGuideModal · PatchNotesModal. 초기 로드 JS 8.81MB → 8.12MB.
+
+### 테스트
+- `v1268UiMotionA11y.test.ts` 신규. `releaseWindow.ts` 이동(v12.68 ~ v12.64).
+
+## [v12.67.0] - 2026-12-17 — 실제 소속 그대로 · 공식 스쿼드로 채운 선수층 · 바로잡은 선수 이름
+
+### 데이터
+- `activePlayers.json` / `uclTeams.json` / `leagues.json`: EA SPORTS FC 27 공식 스쿼드(2026-12-16 수집) 대조 결과 반영. 리그 간 이동 133명 · UCL 교체 6명 · UCL→리그 1명(리스 넬슨 → 아스널) · 112개 구단 밖 53명 제거(소피앙 암라바트 포함). 현역 2,204 → 2,177명(공식 스쿼드 보강 37명 `act-v1267-*`, 미확인 중복 `act-0583` 발데 제거).
+- 보강 선수 OVR = 0.752 × EA OVR + 19.24(매칭 1,974명 회귀), 세부 능력치는 같은 회귀 후 `computePositionWeightedAttributeOvr` 기준 ±1로 보정, 나이는 2026-12-16 기준.
+- 이름 870명 한국 언론 표기로 교정(`names/map.tsv`), topScorers · 외형 주석 · 테스트 참조 동기화. 이름 중복 0.
+- 스카우트 노트 132명 현재 소속으로, `formerClubs.ts` 9명 잘못된 마지막 구단 제거, topScorers 34곳 재선정, 오펜다 노트(유벤투스 → 리옹).
+- 라인 교정: EA 주 포지션과 라인이 다른 10명 재분류(라스파도리 · 모타 · 디옵 · 술레마나 · 겔하트 · 베르나르도 → FW, 브리치흐기 · 오브라도르 · 무하임 → DF, 세라노 → MF). 5명은 EA 세부 능력치로 시트를 다시 만들고 가중 OVR ±1로 보정. 측면 포지션 주 포지션 승격 19명(EA 근거). 모든 구단 GK 2 · DF 6 · MF 5 · FW 4 이상.
+- 외형: 리그 이동 64건 파일 이동, 제거 46건, UCL 신규 2건(대니얼 닐 · 디에고 카를로스) 큐레이션.
+
+### 테스트
+- `v1267DataIntegrity.test.ts` 신규. 현역 하한 2,200 → 2,100, 라리가 외형 하한 260 → 250(정당한 감소).
+- 로스터가 바뀌어 표본이 달라진 기존 테스트 조정(이유는 각 테스트 주석): v1259 #8 패스 성공률은 레거시 카운터 대신 패스 원장(`pitchPassLedger`, 0.82)으로 판정(팀 동료가 주운 루즈볼을 성공으로 세는 레거시 값이 100%를 넘음), v1238 #5 Director 페일세이프는 4시드 합계 1회 이하(수비가 루즈 피드를 지켜 v12.37 회수 경로가 정상 작동), v1254 #6 박스투박스 깊이 분산 1.08 → 1.05(측정 1.072), v96 #4 각성 하한 1.2 → 1.0명/시즌(측정 1.175), v115 토털 풋볼 파훼 저항은 스윙 크기(|−0.09| < 일반 0.87 × 0.4)로 판정.
+
+## v12.66.0 — 이름에 맞는 조사 · 결과를 따르는 기사 · 쉬어 가는 전술 칼럼 · 게임 값 그대로의 도움말 · 읽기 쉬운 패치노트
+
+> 롤백: 로컬 태그 `stable-before-v12.66.0` (`440f2f7`, `v12.65.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 능력치 버프 없음 · 스키마 변경 없음. 회귀는 `v1266TextNewsDocs.test.ts`.
+
+- **1. 공용 조사 (`utils/josa.ts`)**: `josa(word, pair)` · `josaOf(word, pair)` · `getBatchimKind`. 한글 받침, 숫자 읽기(1·7·8 = ㄹ, 0·3·6 = 받침), `%`, 대문자 약어(알파벳 이름: L·R = ㄹ, M·N = 받침), 소문자 영단어, 끝 괄호 건너뛰기. `teamStoryEngine` · `newsTemplates`는 같은 함수를 다시 내보낸다. 19개 파일 148곳의 `${expr}을` 류 하드코딩 조사를 `${josa(expr, '을/를')}`로 바꿨고, `scorerParen` 등 괄호 뒤 조사는 앞 글자 기준으로 고정했다. 이어서 `X이(가)` 류 이중 표기 80곳(`attackChainEngine` · `offseasonEngine` · `tacticEngine` · `transferEngine` · `bigMatchSpotlightEngine` · `DreamMatchArena` · `SeasonDashboard` 등)을 `josa`/`josaOf`로 바꿨고, `interpolateEventText`는 `{playerName}이(가)` · `{opponentName}를` 같은 자리표시자 뒤 조사를 채운 이름 기준으로 고른다(이벤트 데이터 121곳은 원문 유지).
+- **2. 기사 정합성 (`newsEngine.ts` · `newsTemplates.ts`)**: `hasLateWinner`는 85분 이후 우리 골(`lateUserGoalCount`)이 있고, 그 골을 빼면 이기지 못했을 때만. `CommunityTemplateContext`에 `result` · `venue` · `goalDiff`, `CommunityPostTemplate.fits`; `pickUnusedTemplate(pool, used, seed, ctx)`는 맞는 템플릿만 고른다(없으면 전체). nm-1/7/12 승리 전용, nm-2 원정 무패 전용, nm-6/11 무패, bw-1/2/5 3골 차+, bw-3/7/8 2골 차+, tk-boom-4 홈 전용. 전술 노출 칼럼 topicKey에 단계를 넣고 최근 3라운드 중복이면 건너뛴다(단계 상승은 새 키라 바로 노출), 제목 3 × 2단계 · 본문 3종.
+- **3. 도움말 수치 파생**: `PitchBoard` 3곳 · `MarketSharedWidgets`가 `ELITE_PAIR_MIN_OVR`, Draft · MP Draft 갈락티코 칩이 `GALACTICO_MIN_OVR`, MP 각성 도움말이 `AWAKENING_MIN/MAX_GAIN` · `AWAKENING_FULL_SYNERGY_MIN_LINES`, 룰렛 · 도감이 `getPhilosophyTargetSummary()`(새, `managerTraits.ts`), 튜토리얼이 `PHILOSOPHY_TARGET_MIN/MAX`, 도감 구역 xG가 `ZONE_XG_BONUS_MAX` · `ZONE_OPP_XG_PENALTY_MAX`(새, `unifiedTacticsEngine.ts`), 역할 가이드가 `ROLE_MASTERY_MIN_MATCHES` · `ROLE_MASTERY_MIN_AVG_RATING`, FFP 안내가 `SEASON1_BASE_OPENING_GRANT_M`, 사기 가이드가 `FFP_TIER1/2_LOSS_MORALE_EXTRA`, 훈련장 칩이 `STAFF_COACH_DEV_FOCUSED_TRAINING_MULT`(새), 도전과제 수가 `ALL_ACHIEVEMENTS.length`. 노출도 완화 문구 정정, 하단 스와이프 안내 3곳 삭제, 튜토리얼의 실존 감독 예시를 일반 문구로.
+- **4. 패치노트 표시 (`utils/patchNoteDisplay.ts` · `PatchNotesModal.tsx`)**: `cleanPatchNoteText`가 파일 참조만 담은 괄호 삭제 → 파일명을 화면/엔진/데이터/회귀 테스트로 → 반복 축약 → 용어 치환 → 바뀐 낱말 뒤 조사 재계산. 저장된 `PATCH_NOTES`는 그대로. `PATCH_NOTES_INITIAL_COUNT = 12` + '이전 기록 N개 더 보기'.
+- **5. 자동 드래프트 (`GameContext.tsx` `AUTO_COMPLETE_DRAFT`)**: 남은 자리당 예비금을 OVR 73 몸값(€9M)으로, 맞는 후보가 없으면 `AUTO_DRAFT_RESPINS = 6`회까지 그 자리 룰렛을 다시 돌린 뒤에만 최저가를 고른다. 300회 실측 초과 0 · 평균 선발 OVR 84.0.
+- **검증**: `npm run build` 통과 · `npm run lint` 0 errors · 전체 172개 파일 · 1292개 테스트 통과.
+
+## v12.65.0 — 멈추지 않는 방 · 다시 굴릴 수 없는 방장 진행 · 중립 1대1 · 실제 전력의 맞대결 · 같은 포지션 트레이드
+
+> 롤백: 로컬 태그 `stable-before-v12.65.0` (`81a01d1`, `v12.64.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 능력치 버프 없음 · 스키마 변경 없음. 회귀는 `v1265MpFairnessAndFlow.test.ts`.
+
+- **1. 잠금 만료 (`types/mpLeague.ts` · `useMpLeagueHost.ts` · `MpLeagueDashboard.tsx`)**: `MP_LEAGUE_LOCK_MAX_MS` tactics 120s · interview 90s · injury 60s · transfer 180s, `getMpLeagueLockRemainingMs(reason, seenAt, now)`. 방장은 잠금 키를 처음 본 시각(`lockSeenAtRef`, 방장 시계)으로 재고 0이 되면 `ignoredLocksRef`에 넣음. 대시보드 일시정지 줄에 1초 시계로 남은 시간. 게스트에게 방장 오프라인 줄(`hostPlayerId` prop, presence 동기화 뒤에만).
+- **2. 방장 RNG 시드 (`mpLeagueEngine.ts` · `useMpLeagueHost.ts`)**: `createMpLeagueStepRng(state, tag)` = `createMatchRng(mpl|roomId|seasonKey|rev|tag)`. `runMpLeague`는 env.rng가 없으면 `run:<step>` 스트림 하나를 주입, 각 step · `simulateHumanVsAi(hva:fixtureId)` · `submitMpLeagueTrade(trade:club:offer)` · `resolveMpLeagueEvent(event:club:choice)` · `createMpLeagueSeason(create)`의 대체값도 시드. 드래프트 순서 `mpl-draft|room|season|generation`. 엔진 · 호스트 · 드래프트 UI · 경기 후 팝업에서 `Math.random` 0건(`utils/uiRandom.ts`: 버튼용 `pickUiRandomIndex` crypto, 표시용 `pickSeededIndex`). 테스트가 시즌 생성 + 6라운드 진행에서 `Math.random` 호출 0회와 재실행 동일성을 확인.
+- **3. 중립 1대1 (`matchEngine.ts` · `MultiplayerArena.tsx` · `MatchDayTacticsRoom.tsx`)**: `XG_BASE_HOME 1.40` · `XG_BASE_AWAY 1.11` · `XG_BASE_NEUTRAL`(평균). `UserMatchContext.neutralVenue` → 해석기가 `home.neutralVenue` → `computeExpectedGoals`가 양쪽 기본값을 중립으로. 아레나 `buildHumanMatchContext`가 항상 `neutralVenue: true`. 전술실 `neutralVenue` prop → NEUTRAL 칩.
+- **4. 맞대결 프리매치 전력 (`MpLeagueH2HView.tsx`)**: 친구 팀 att/mid/def를 GK 포함 단순 평균 대신 `calculateChemistry` + `calculateTeamRatings`(포메이션 · 전술 · 감독 · 코치 · FFP 케미 · 적응기).
+- **5. 맞대결 점수 (`mpLeagueScore.ts`)**: `MP_H2H_PRIOR_MATCHES = 2` — (승×3 + 무 + 1.5×2) / (3 × (경기 + 2)) × 1,500. 2경기 스윙 1,500 → 750. `v80MultiLeague` 기대값 갱신.
+- **6. 드래프트 · 트레이드 (`mpLeagueDraft.ts` · `MpLeagueDraftBoard.tsx` · `mpLeagueEngine.ts`)**: `resolveMpRouletteTargetDisplay`에 `pickerNextOpenSlot` · `iAmPicker` — 대기 중인 친구는 지명자의 빈 자리 기준. 트레이드 후보를 주 포지션 일치 → 같은 라인 → 나머지 순으로 정렬(생성 뒤 정렬이라 RNG 소비 순서 그대로). `buildMpLeagueLive`가 스쿼드에 없는 선수를 원하는 대기 제안을 숨김. 탭 제목 `useTurnAttention`(드래프트 · 인터뷰 · 이적시장).
+
+## v12.64.0 — 한 시즌에 몰리지 않는 각성 · 이어지는 육성 게이지 · 계단 없는 재계약비
+
+> 롤백: 로컬 태그 `stable-before-v12.64.0` (`aac7f3f`, `v12.63.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 버프 없음(각성 속도 하향 · 시즌 경계 보존 · 재계약 곡선). 회귀는 `v1264GrowthSaturationCarryAndRenewal.test.ts`.
+
+- **1. 각성 (`awakeningEngine.ts`)**
+  - `getAwakeningSeasonSaturationMult(n) = 1 / (1 + 0.8n)`(n = 이번 시즌 각성 기록 수) × `AWAKENING_PACE_MULT 0.85`를 집중 육성 `delta`에 곱함(스토리 핵심 선수 제외, 부상 감쇠 전).
+  - `carryAwakeningProgressIntoNewSeason(prev, squad)`: 팀에 남은 미각성 선수 게이지 × 0.25, 최대 30. `dynastyReducerHelpers.ts` 새 시즌 생성에서 `{}` 대신 사용.
+  - 측정(성장 프로브, 4특성 × 2회 × 3시즌, 기준 `aac7f3f`): smart 0.79 → 0.75/시즌(S1 9 → 5), youth 1.67 → 1.21, passive 0.08 · OVR +0.21/시즌.
+- **2. 재계약 (`offseasonEngine.ts`)**: `getActiveRenewalRatio(ovr)` = (82, 0.48) · (83.5, 0.52) · (85.5, 0.60) · (87.5, 0.72) · (89, 0.82) · (90, 0.90) 구간 선형. `getClassicRenewalCostM(ovr)` = clamp(78 + (ovr − 89) × 4.5, 78, 110).
+- **3. 저장 크기 (`GameContext.tsx` `compactGameStateForStorage`)**: `phase2Handoff`(약 37만 자, `savePhase2Handoff`가 별도 키에 이미 저장)를 `season.uclQualifiedSummary`가 있거나 aggressive 이상 단계면 저장본에서 null로. 유일한 저장본 독자 `SeasonSummary`는 `uclQualifiedSummary` → 시즌 데이터 재계산 순으로 대체. 38R 저장 비상 단계 61~84만 자 → 약 47만 자, `v817AntiExploitAndPersistence` 2 · 6번의 간헐 실패(기준 커밋에서도 4회 중 2회) 해소.
+
+## v12.63.0 — 계단 없는 파훼 곡선 · 모든 감독의 카운터 확률 · 빠른 진행 코치 변주 · 이벤트 성공 확률
+
+> 롤백: 로컬 태그 `stable-before-v12.63.0` (`b43a8c4`, `v12.62.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 새 버프 식 없음(기존 파훼 식의 계단을 곡선으로 · 스킵 경로 전술 선택). 회귀는 `v1263CounterCurvesAndSkipVariation.test.ts`.
+
+- **1. 연속 곡선 (`tacticalAdaptationEngine.ts`)**
+  - `counterSeverityCurve(score)` = smoothstep((score − 36) / 38) — 45 게이트 제거(`COUNTER_SEVERITY_START 36` · `FULL 74`). `counterIntelScale(ovr)` = clamp((ovr − 70)/16, 0.3, 1).
+  - `counterEliteReadMult` = 1 + 0.15 × dangerRamp × clamp((ovr − 78)/8) (이전: danger && OVR 85 → 1.15 / 80 → 1.08). `counterDangerRamp` = smoothstep((score − 45)/31).
+  - `counterRigidityMult` = 1 + 0.35 × clamp((streak − 8)/6) × dangerRamp (이전: 10경기 1.20 · 14경기 1.35).
+  - `estimateCounterSwitchChance` = readiness × (0.05 + 0.55t + danger × (0.15 + 0.35t) + 0.12 × rigidity), t = clamp((ovr − 72)/18), readiness = smoothstep((score − 36)/20), 상한 0.98(이전: OVR 88/85/80 단계). rng 없을 때 굴림 0.5.
+  - `computePitchCounterSeverity` · `evaluateAiPreMatchCounter`가 같은 곡선 사용. 기준점: OVR 92 · 노출도 76 → 강도 1.0 유지, 노출도 36 이하 → 0.
+- **2. 스킵 경로 전술 (`tacticalAdaptationEngine.ts` · `GameContext.tsx` · `types/game.ts`)**
+  - `pickAutoVariedTactic`: 기본 전술 노출도 ≥ `SKIP_AUTO_VARIATION_TRIGGER(45)`이면 balanced → possession → counter → wingplay → gegenpressing 중 노출도가 가장 낮은 전술.
+  - `resolveSkipMatchTactic(season, formation, trait, honourNext)`: `nextMatchTactic` 우선 → `skipAutoVariation === false`면 기본 → 자동 변주. `SIMULATE_ONE_FAST_ROUND` · `SIMULATE_TO_NEXT_TRANSFER` · `SKIP_TO_SEASON_END`(라운드마다, 첫 라운드 뒤 `nextMatchTactic` 해제) · `SIMULATE_SINGLE_MATCH_INSTANT` · UCL 일괄 3곳. `START_LIVE_MATCH`는 그대로.
+  - `SeasonState.skipAutoVariation?`(undefined = 켬) · 액션 `SET_SKIP_AUTO_VARIATION` · 컨텍스트 `setSkipAutoVariation`. `FastSimModal`에 [코치 변주] 스위치 + `?`.
+  - `SeasonDashboard`가 기본 전술을 골라도 `setNextMatchTactic(tId)`(이전: null로 저장돼 '손대지 않음'과 구분 불가).
+- **3. 화면**: `MatchDayTacticsRoom` 경고 띠 OVR 85 조건 제거 + 카운터 전환 가능성 %. `ManagerEventModal` 위험 선택지에 `성공 N%`(해석 시 굴리는 `choice.successChance` 그대로). 가이드 표의 전환 범위를 `estimateCounterSwitchChance`로 계산.
+- **4. 측정 (스마트 정책 하네스, EPL 첫 시즌 10번, 같은 스쿼드)**: 방치 40.7점 · 평균 14.9위 · 강등 4 → 60.2점 · 7.5위 · 강등 0. 스마트 69.8 → 71.9점. 격차 +29.1 → +11.7.
+
+## v12.62.0 — 끊기지 않는 라이브 공격 · 결과를 따라가는 찬스 흐름 · 다시 굴릴 수 없는 생방송 결과 · 선방 기록 배지
+
+> 롤백: 로컬 태그 `stable-before-v12.62.0` (`6441163`, `v12.61.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 능력치 · 밸런스 식 변경 없음(라이브 흐름 · 결정성 · 표시). 회귀는 `v1262LiveParity.test.ts`.
+
+- **1. 라이브 공격 보존 (`pitchSimEngine.ts`)**
+  - `isLivePlayedCueKey(key)`: `live:` · `liveatk:` 키. `syncPitchSimConfig`의 디렉터 정리와 `handledEventKeys` 정리가 라이브 키를 건너뜀(이전: 30틱마다 재동기화하면 하프당 공격 14 ~ 17개가 사라지고 슈팅 6.4 → 1.5).
+  - `commitDoctrineToLiveAttack(doctrine)`: urgency 0.9 · patience ≤ 0.3 · tempo ≥ 0.85 · thirdMan ≥ 0.7. `activateLiveAttackCue`와, `state.director?.live`인 동안 `refreshLiveUrgencyDoctrines` 끝에서 다시 적용.
+- **2. 닫힌 고리 찬스 흐름 (`pitchSimEngine.ts` · `pitchSimTypes.ts`)**
+  - 상태에 `liveXgBaseHome/Away`(시작 시점 xG). liveResolve에서 `syncPitchSimTargetsOnly`가 `liveXgPace = max(0.2, 목표 − 기준)` 갱신.
+  - `stepLiveChanceFlow`: `yield = clamp((xgSoFar + 0.07 × 3) / (started + 3), 0.03, 0.16)`, `byVolume = max(0, pace − xgSoFar) / yield`, `capLeft = 20 × pace / (paceH + paceA) − started`, 남은 공격 = `min(byVolume, capLeft)`. 상수 `LIVE_ATTACK_YIELD_PRIOR 3` · `MIN 0.03` · `MAX 0.16`.
+  - 측정(24하프, 목표 0.62/0.45): 재동기화 30틱마다 — 이전 사라진 공격 14.5 · 슈팅 1.5 · 득점 0.29 → 0 · 6.2 · 0.96. 재동기화 없음 — xG 0.81 → 0.83.
+- **3. 재동기화 서명 (`pitchSyncSignature.ts` 신규 · `PitchMatch2D.tsx`)**
+  - `pitchTeamInputSignature(team)`(포메이션 · 전술 · 선발 id:ovr · 케미 · 감독 · 투입 분 · 하프타임 조정 · 파훼 강도 · 터치라인 지시 · 개별 전술 · 프리매치 승부수 · 팀 스타일) · `pitchSyncSignature(home, away, events)`. 구조 effect가 서명이 바뀔 때만 `syncPitchSimConfig`.
+- **4. 생방송 결과 고정 (`matchSeed.ts` 신규 · `GameContext.tsx` · `types/league.ts`)**
+  - `createMatchRng(seed)`(FNV + mulberry32) · `createLiveMatchSeed()`(crypto). `START_LIVE_MATCH`가 `LiveHalftimeState.resultSeed` 저장, 전반 `h1` · 후반 `h2` · 승부차기 라운드 `r1/r2-분` · 복귀 `ret-분` · 연장 `et1/et2/et` 단계별 `liveMatchRng(halftime, stage)`. 빠른 시뮬 `simulateMatch` 두 곳은 시드 없이 유지(밸런스 분포 테스트 · 재굴림 경로 없음). 드림 · 멀티 아레나는 v12.65에서.
+- **5. 선방 배지 (`LiveMatchBroadcast.tsx` · `SoloLiveScoreboard.tsx`)**: `save` 이벤트의 `teamId`는 수비(골키퍼) 팀, 이름은 슈팅 선수라 배지를 슈팅 팀으로 바꿔 표시.
+- **6. 테스트**: `v1257` 패스 원장 표본 6 → 12하프(강팀 · 약팀 단순 패스 비교가 하프당 ~5개 표본이라 잡음). 18하프 측정 강 0.932 · 약 0.894.
+
+## v12.61.0 — 세이브 보호 · 이어하기 · 포지션 맞춰 들어가는 새 선수 · 부상자 빼는 자동 라인업 · 예산 지키는 자동 드래프트 · 확인 한 번 더
+
+> 롤백: 로컬 태그 `stable-before-v12.61.0` (`7652a28`, `v12.60.0`) · 작업 브랜치 `claude/optimistic-euler-0iebw9` · 원칙: 능력치 · 밸런스 식 변경 없음(안전망 · 배치 · 검증만). 회귀는 `v1261SafetyNetSavesAndLineups.test.ts`.
+
+- **1. 세이브 보호 (`saveRecovery.ts` 신규 · `GameContext.tsx` · `AppErrorBoundary.tsx` 신규 · `SaveStatusToast.tsx` 신규 · `App.tsx`)**
+  - `loadSavedGameState`가 형식 불일치 · 파싱 오류일 때 `backupUnreadableSave(raw)`로 `football_draft_game_state_v5_backup`에 보관하고 `rtt_save_recovery_notice_v1` 안내 플래그를 남김(이전에는 그냥 새 게임으로 덮였음).
+  - `AppErrorBoundary`: 다시 시도 · 타이틀로(`requestBootToTitle` 세션 플래그 → 다음 부팅을 타이틀로) · 세이브 내보내기(`downloadSaveExport` JSON) · 백업 후 새로 시작(두 번 탭).
+  - 저장: `persistGameStateToStorage`를 매 렌더 동기 호출 대신 `flushPersist`(같은 state 생략 · `setTimeout(0)` 합치기)로, 세이브 슬롯이 바뀔 때 · `pagehide` · `beforeunload` · `visibilitychange(hidden)` · 언마운트에는 즉시. 실패하면 `saveFailed` → `SaveStatusToast`.
+- **2. 이어하기 · 타이틀로 (`GameContext.tsx` · `TitleScreen.tsx` · `HeaderNav.tsx` · `SeasonSummary.tsx` · `SoloVisualTutorialModal.tsx`)**
+  - `readCareerSaveSummary()`(phase · 구단 · 시즌 · 라운드) · 액션 `RETURN_TO_TITLE`(세이브 유지) · `RESUME_CAREER_SAVE`(스토리 · 타이틀 페이로드 거부) · `resolvePersistSlot`.
+  - 타이틀: `#title-resume-btn` 이어하기 + 요약, `#title-start-btn`은 덮어쓰기 인라인 확인. 상단 [타이틀]은 `returnToTitle`(이전 `resetGame`). 시즌 결산 [새 커리어 시작] 두 번 탭. 튜토리얼 ESC · 바깥 클릭은 `finishAndExit(false)`.
+- **3. 포지션 인지 배치 (`offseasonEngine.ts` · `dynastyReducerHelpers.ts` · `mpLeagueEngine.ts`)**
+  - `insertPlayerIntoEmptySlot(starters, bench, player, formation?)`: 정확한 세부 포지션 → 대체 포지션 → 같은 라인 → 벤치 라인(`BENCH_SLOT_POSITIONS` GK/DF/MF/MF/FW) → 아무 벤치 → GK 일치 선발. 맞지 않는 빈 선발 자리는 그 라인의 벤치 선수를 끌어올림. 끝에 `repairGoalkeeperSlot`. 호출 9곳 + MP 트레이드 패키지.
+- **4. 자동 라인업 · 자동 드래프트 (`lineupOptimizer.ts` · `GameContext.tsx` · `dataLoader.ts`)**
+  - `LineupConstraintOptions { unavailableIds, individualRoles }`. 뛸 수 없는 부상(`isPlayerUnavailable`) 선발 페널티 `400`(헝가리안 가중 ×10), 개별 역할 적합도 `max(0, score) × 0.03` OVR 보너스. `AUTO_OPTIMIZE_LINEUP` · `CHANGE_FORMATION` · `OPTIMIZE_HALFTIME_STARTERS`가 `buildUserLineupConstraints(state)` 사용.
+  - `AUTO_COMPLETE_DRAFT`: `hardLimit = 남은 예산 - (남은 슬롯 - 1) × 4`, `softLimit = min(hardLimit, 남은 예산 / 남은 슬롯 × 1.8)`, 없으면 가장 싼 후보. 마지막에 역할 포함 `optimizeBestLineup`(선발이 다 찼을 때만 적용).
+  - 명단 보강용 생성 선수 OVR `68 ~ 79`(`GENERATED_ROTATION_MAX_OVR`), 스카우트 노트 "명단 보강용 가상 선수", `GeneratedPlayerChip` [가상] 표시(카드 · 룰렛 후보).
+- **5. 이적 검증 · 확인 단계 (`GameContext.tsx` · `TransferMarketModal.tsx` · `SeasonDashboard.tsx` · `StaffCoachHireModal.tsx` · `StoryModeHub.tsx` · `StorySummaryCard.tsx`)**
+  - `CASH_SELL_PLAYER`: 비정상 · 음수 거부, 판매가 상한 `max(30, round(시장 가치 × 1.6) + 2)`(실제 오퍼는 여름 프리미엄 +40% · 하한 €25M이 최대). `CASH_BUY_PLAYER`: 비정상 · 음수 거부, `floor(시장 가치 × 0.4)` 미만은 NFS · 결렬 확인 뒤 "제시액이 너무 낮습니다" 안내로 거부.
+  - `TransferDealConfirmSheet`(이적료 · 잔액 · 스쿼드 X/최대 → X+1 · 마감 전 정리 인원, ESC 취소). 팝업 X · ESC · 뒤로가기 = `onMinimize`([이적] 탭으로 접기). 코치 영입 · 건너뛰기 · 스토리 삭제 · 재도전 두 번 탭.
+- **6. 화면 (`liveTieOverlayEquality.ts` 신규 · `UclDashboard.tsx` · `UclMulticastPopupBoard.tsx` · `MpLeagueDashboard.tsx` · `useTabSwipeAndKeys.ts` · `pitchPixelSprites.ts`)**
+  - UCL 동시 중계 무한 렌더: 오버레이 콜백이 매 프레임 새 배열로 setState → `areLiveTieOverlaysEqual`로 같으면 `prev` 반환, 보드 effect 의존성을 배열 대신 `id:teamA:teamB` 서명으로. MP 리그 중계도 같은 비교.
+  - `useModalEscape(..., { historyBack: true })`: 열린 모달마다 history 항목을 쌓고 `popstate`에서 가장 위 창만 닫음(모듈 스택 · 무시 카운터).
+  - `releaseSurfaces`가 `viewSegments` 캔버스도 해제.
+
 ## v12.60.0 — 팀 스타일 5축 · 스타일 지도 · 경기 중 한 번에 주는 지시 · 체력과 공간이 정하는 대가 · 상대 팀 컬러
 
 > 롤백: 로컬 태그 `stable-before-v1260` · 백업 브랜치 `backup-before-v1260` (`778aa2d`, `v12.59.0`) · 작업 브랜치 `claude/ecstatic-mayer-kqdn1p` · 원칙: 적합도 점수 · 능력치 보너스 금지(대가는 공간 · 체력 · 패스 위험으로만) · 문턱 금지(연속 곡선만) · 라이브 판정 · 대본 모드(멀티 리그, `v1143Pitch2dGoalSync`) 그대로 · 시뮬레이션 RNG만 · `1x / 2x / 4x` 결정론 · 기본값 = v12.59 경기 그대로 · 옛 세이브 자동 복원.

@@ -314,7 +314,7 @@ export function AcademyPanel({
                   <div className="rounded-md border border-line bg-canvas p-2">
                     <div className="font-black text-sky-300">② 훈련장 +30% · 빠른 각성</div>
                     <p className="mt-0.5 text-slate-400">
-                      집중 육성 진행 <strong className="text-sky-200">+30%</strong> 가속(3박자 약 20~26경기 · 2박자 약 40~55경기, 육성 코치 +15% 중첩).
+                      집중 육성 진행 <strong className="text-sky-200">+30%</strong> 가속(3박자 약 24~31경기 · 2박자 약 47~65경기, 육성 코치 +15% 중첩).
                     </p>
                   </div>
                   <div className="rounded-md border border-line bg-canvas p-2">
@@ -431,7 +431,7 @@ export function AcademyPanel({
                     </div>
                     <p className="mt-0.5 text-slate-300">
                       훈련장 배치 시 <strong className="text-sky-200">일반 대비 +30% 가속</strong>(육성 코치 +15% 중첩).{' '}
-                      <strong className="text-white">주 포지션 + 인접 4선+(백금선 활용) + ★감독 궁합 + 65분+ 출전</strong> 3박자 충족 시 약 <strong className="text-orange-300">20~26경기</strong> 만에{' '}
+                      <strong className="text-white">주 포지션 + 인접 4선+(백금선 활용) + ★감독 궁합 + 65분+ 출전</strong> 3박자 충족 시 약 <strong className="text-orange-300">24~31경기</strong> 만에{' '}
                       <strong className="text-orange-300">⚡꿈틀 → 영구 각성(+2~+10)</strong> 도달!
                     </p>
                   </div>

@@ -24,6 +24,7 @@ import { getAllMatchEvents } from './matchEventList';
 import { USER_CLUB_ID } from './matchEngine';
 import { getLineForSubPosition, isCompatibleSubPosition } from './positionEngine';
 import { projectStatsMapForClub } from './standingsEngine';
+import { josa } from '../utils/josa';
 
 export const DYNASTY_TOP3_MIN_APPS = 40;
 export const DYNASTY_RATING_KING_MIN_APPS = 50;
@@ -2646,7 +2647,7 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'ballon_single',
       text: pickVariant(seed, [
-        `왕조의 정점에서 발롱도르를 들어 올리며 ${record.goals}골 ${record.assists}도움·평점 ${ratingStr}으로 유럽 전역을 평정한 황금빛 아이콘.`,
+        `왕조의 정점에서 발롱도르를 들어 올리며 ${record.goals}골 ${record.assists}도움·평점 ${josa(ratingStr, '으로/로')} 유럽 전역을 평정한 황금빛 아이콘.`,
         `매 시즌 결정적인 무대마다 클래스를 증명하며 마침내 발롱도르까지 거머쥔, 이 왕조를 상징하는 대체 불가의 슈퍼스타.`,
       ]),
     });
@@ -2660,8 +2661,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'clutch_hero',
       text: pickVariant(seed, [
-        `가장 큰 무대일수록 더 차갑게 빛났다 — ${profile.topClutchHighlight}으로 왕조의 운명을 뒤집어놓은 빅매치의 절대 해결사.`,
-        `벼랑 끝 승부처에서 ${profile.topClutchHighlight}을 터뜨리며 팬들의 심장을 멎게 만든 강심장, 평생 회자될 큰 경기의 사나이.`,
+        `가장 큰 무대일수록 더 차갑게 빛났다 — ${josa(profile.topClutchHighlight, '으로/로')} 왕조의 운명을 뒤집어놓은 빅매치의 절대 해결사.`,
+        `벼랑 끝 승부처에서 ${josa(profile.topClutchHighlight, '을/를')} 터뜨리며 팬들의 심장을 멎게 만든 강심장, 평생 회자될 큰 경기의 사나이.`,
       ]),
     });
   }
@@ -2683,7 +2684,7 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'goal_monster',
       text: pickVariant(seed, [
-        `${bootPhrase}으로 상대 골문을 폭격하며 ${record.apps}경기 동안 쉼 없이 골망을 찢어놓은, 상대에겐 재앙이었던 왕조의 득점 기계.`,
+        `${josa(bootPhrase, '으로/로')} 상대 골문을 폭격하며 ${record.apps}경기 동안 쉼 없이 골망을 찢어놓은, 상대에겐 재앙이었던 왕조의 득점 기계.`,
         `${record.goals}골 ${record.assists}도움·평점 ${ratingStr}의 압도적 결정력으로 매 시즌 승점을 쓸어 담은, 왕조 최전방의 무자비한 사냥꾼.`,
       ]),
     });
@@ -2719,7 +2720,7 @@ function buildTop3HeadlineReason(
   ) {
     const pmTitle =
       playmakerCount >= 2
-        ? `${formatRepeatAwardLabel('도움왕', profile.playmakerSeasons)}과 `
+        ? `${josa(formatRepeatAwardLabel('도움왕', profile.playmakerSeasons), '와/과')} `
         : playmakerCount === 1
           ? '도움왕 타이틀과 '
           : '';
@@ -2727,7 +2728,7 @@ function buildTop3HeadlineReason(
       archetype: 'playmaker_maestro',
       text: pickVariant(seed, [
         `${pmTitle}통산 ${record.assists}개의 킬패스로 그라운드를 설계한 천재 마에스트로, 동료의 발끝에 우승 트로피를 배달한 왕조의 두뇌.`,
-        `${record.goals}골 ${record.assists}도움·평점 ${ratingStr}으로 공격의 모든 길을 열어젖히며 팀의 축구를 예술로 승화시킨 지휘자.`,
+        `${record.goals}골 ${record.assists}도움·평점 ${josa(ratingStr, '으로/로')} 공격의 모든 길을 열어젖히며 팀의 축구를 예술로 승화시킨 지휘자.`,
       ]),
     });
   }
@@ -2738,8 +2739,8 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'league_mvp_ruler',
       text: pickVariant(seed, [
-        `${mvpTitle}에 빛나는 압도적 클래스를 ${record.apps}경기 평점 ${ratingStr}으로 증명하며 매 라운드 경기의 차원을 바꾼 지배자.`,
-        `리그 최고의 선수에게 주어지는 ${mvpTitle}을 품고 ${record.goals}골 ${record.assists}도움으로 왕조의 격을 한 단계 끌어올린 핵심 에이스.`,
+        `${mvpTitle}에 빛나는 압도적 클래스를 ${record.apps}경기 평점 ${josa(ratingStr, '으로/로')} 증명하며 매 라운드 경기의 차원을 바꾼 지배자.`,
+        `리그 최고의 선수에게 주어지는 ${josa(mvpTitle, '을/를')} 품고 ${record.goals}골 ${record.assists}도움으로 왕조의 격을 한 단계 끌어올린 핵심 에이스.`,
       ]),
     });
   }
@@ -2757,7 +2758,7 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'df_fortress',
       text: pickVariant(seed, [
-        `${record.cleanSheets}번의 무실점과 평점 ${ratingStr}으로 상대 에이스를 통째로 지워버린 수비의 사령관, 왕조 우승을 떠받친 철의 방패.`,
+        `${record.cleanSheets}번의 무실점과 평점 ${josa(ratingStr, '으로/로')} 상대 에이스를 통째로 지워버린 수비의 사령관, 왕조 우승을 떠받친 철의 방패.`,
         `${record.apps}경기 ${record.cleanSheets}클린시트에 ${record.goals}골 ${record.assists}도움까지 더해 공수 양면에서 상대를 압도한 완벽한 수비 지휘관.`,
       ]),
     });
@@ -2780,7 +2781,7 @@ function buildTop3HeadlineReason(
       archetype: 'rating_perfectionist',
       text: pickVariant(seed, [
         `3시즌 통산 평점 ${ratingStr}이라는 경이로운 기복 제로의 완성도 — 매 경기 팀의 기준점을 끌어올린 왕조 최고의 퍼포머.`,
-        `${record.apps}경기 평균 평점 ${ratingStr}으로 흔들림 없는 지배력을 과시하며 왕조의 전성기를 견인한 완벽주의 에이스.`,
+        `${record.apps}경기 평균 평점 ${josa(ratingStr, '으로/로')} 흔들림 없는 지배력을 과시하며 왕조의 전성기를 견인한 완벽주의 에이스.`,
       ]),
     });
   }
@@ -2790,7 +2791,7 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'franchise_soul',
       text: pickVariant(seed, [
-        `왕조의 첫 휘슬부터 마지막 트로피 세리머니까지 ${record.apps}경기를 묵묵히 지킨 원클럽맨, 평점 ${ratingStr}으로 시대를 관통한 구단의 영혼.`,
+        `왕조의 첫 휘슬부터 마지막 트로피 세리머니까지 ${record.apps}경기를 묵묵히 지킨 원클럽맨, 평점 ${josa(ratingStr, '으로/로')} 시대를 관통한 구단의 영혼.`,
         `3시즌 단 한 번의 흔들림도 없이 ${record.apps}경기 ${record.goals}골 ${record.assists}도움을 바치며 황금기를 온몸으로 써 내려간 프랜차이즈 레전드.`,
       ]),
     });

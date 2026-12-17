@@ -1,6 +1,6 @@
 import { Check, Eye, FastForward, Loader2, Play, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { calculateChemistry } from '../../../engine/chemistryEngine';
+import { calculateChemistry, calculateTeamRatings } from '../../../engine/chemistryEngine';
 import {
   optimizeBestLineup,
   optimizeCurrentStartersForFormation,
@@ -347,6 +347,32 @@ function MpLeagueH2HInner({
 
     const oppPayload = oppRow?.league_payload;
     const oppStarters = hydrateList(oppPayload?.starters ?? [], oppLive?.awakenedPlayers);
+    // v12.65: the friend's team reads the same as on the public screen and in the match engine
+    // (position fit, chemistry and manager bonuses), not a raw average that counts the goalkeeper.
+    const oppFormation = oppPayload?.formation ?? '4-3-3';
+    const oppTactic = oppPayload?.tactic ?? 'balanced';
+    const oppStaffCoachId = oppLive?.staffCoach?.hiredCoachId ?? null;
+    const oppChem = calculateChemistry(
+      oppFormation,
+      oppStarters,
+      oppTactic,
+      oppHuman.managerTraitId,
+      undefined,
+      {
+        staffCoachId: oppStaffCoachId,
+        ffpChemPenalty: oppLive?.budget?.chemPenalty ?? 0,
+        adaptationMatches: oppLive?.playerAdaptationMatches,
+      },
+    );
+    const oppRatings = calculateTeamRatings(
+      oppFormation,
+      oppStarters,
+      oppChem.total,
+      oppHuman.managerTraitId,
+      oppChem.slotSynergies,
+      oppTactic,
+      oppStaffCoachId,
+    );
     const oppClub: Club = {
       id: oppHuman.clubId,
       name: oppHuman.profile.name,
@@ -354,17 +380,11 @@ function MpLeagueH2HInner({
       primaryColor: oppHuman.profile.primaryColor,
       secondaryColor: oppHuman.profile.secondaryColor,
       pattern: oppHuman.profile.pattern,
-      formation: oppPayload?.formation ?? '4-3-3',
-      defaultTactic: oppPayload?.tactic ?? 'balanced',
-      att: Math.round(
-        oppStarters.reduce((s, p) => s + p.att, 0) / Math.max(1, oppStarters.length),
-      ),
-      mid: Math.round(
-        oppStarters.reduce((s, p) => s + p.mid, 0) / Math.max(1, oppStarters.length),
-      ),
-      def: Math.round(
-        oppStarters.reduce((s, p) => s + p.def, 0) / Math.max(1, oppStarters.length),
-      ),
+      formation: oppFormation,
+      defaultTactic: oppTactic,
+      att: oppRatings.att,
+      mid: oppRatings.mid,
+      def: oppRatings.def,
       topScorers: [
         oppStarters[10]?.name ?? '에이스',
         oppStarters[9]?.name ?? '공격수',

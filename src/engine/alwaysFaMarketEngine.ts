@@ -184,7 +184,7 @@ export function isValidGeneralUnallocatedFa(player: Pick<Player, 'ovr' | 'age' |
 }
 
 /**
- * Picks globally unallocated REAL players from `ACTIVE_PLAYERS` (2,204 players)
+ * Picks globally unallocated REAL players from `ACTIVE_PLAYERS` (2,177 players)
  * strictly enforcing:
  * - General rotation/backup: OVR 72..79 ONLY
  * - Veteran 32+: OVR 80..81 ONLY (capped at `maxVeterans` <= 2)

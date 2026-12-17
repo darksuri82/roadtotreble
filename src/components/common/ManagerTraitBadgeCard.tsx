@@ -149,7 +149,7 @@ export function ManagerTraitBadgeCard({
             </span>
             <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-panel border border-line">
               <div
-                className="h-full rounded-full transition-all"
+                className="h-full rounded-full transition-[width]"
                 style={{
                   width: `${gaugePct}%`,
                   backgroundColor: isMax ? '#10b981' : trait.badgeColor,

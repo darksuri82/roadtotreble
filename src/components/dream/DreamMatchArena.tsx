@@ -92,6 +92,7 @@ import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { MatchReportPanel } from '../league/MatchReportPanel';
+import { josa } from '../../utils/josa';
 
 type DreamStage =
   | 'select_opponent'
@@ -2418,7 +2419,7 @@ export function DreamMatchArena() {
                       name: e.target.value || '드림 챌린저스',
                     }))
                   }
-                  className="w-full rounded-lg border border-line-strong bg-canvas px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none"
+                  className="w-full rounded-lg border border-line-strong bg-canvas px-3 py-2 text-sm font-bold text-white focus:border-emerald-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
                 />
               </div>
 
@@ -2834,9 +2835,9 @@ export function DreamMatchArena() {
               >
                 <h2 className="text-xl sm:text-2xl font-black text-white break-keep">
                   {won
-                    ? `🏆 격파 성공! ${activeOpponent.displayName}을(를) 꺾었습니다!`
+                    ? `🏆 격파 성공! ${josa(activeOpponent.displayName, '을/를')} 꺾었습니다!`
                     : draw
-                      ? `🤝 ${activeOpponent.displayName}과(와) 대등한 무승부!`
+                      ? `🤝 ${josa(activeOpponent.displayName, '와/과')} 대등한 무승부!`
                       : `⚔️ ${activeOpponent.displayName}의 벽은 높았습니다`}
                 </h2>
                 <p className="text-sm font-semibold text-slate-300 tabular-nums break-keep">

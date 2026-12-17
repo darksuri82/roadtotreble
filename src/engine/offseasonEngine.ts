@@ -26,6 +26,7 @@ import type {
   YouthProspectTier,
 } from '../types/dynasty';
 import type {
+  FormationId,
   ManagerTraitId,
   OtherLeagueSeasonState,
   SeededMegaOfferHint,
@@ -49,6 +50,7 @@ import { USER_CLUB_ID } from './matchEngine';
 import { projectStatsMapForClub } from './standingsEngine';
 import { computePlayerMarketValueM, computeResaleValuationM } from './transferEngine';
 import { didUserWinUcl } from './uclEngine';
+import { josa } from '../utils/josa';
 
 export const OFFSEASON_CASH_CARRY_CAP_M = 320;
 export const OFFSEASON_UPKEEP_RATE = 0.16; // Base upkeep rate for OVR <= 84 (progressive curve scales up to 30% for OVR 91+)
@@ -195,26 +197,104 @@ export function validateSquad16Integrity(
   return { valid: true, totalCount, gkCount };
 }
 
+/** Bench slot lines (GK / DF / MF / MF / FW), matching `BENCH_SLOTS`. */
+const BENCH_SLOT_POSITIONS: readonly Position[] = ['GK', 'DF', 'MF', 'MF', 'FW'];
+
 /**
- * Inserts a player into the first empty slot (prefers starters if empty, then bench).
+ * v12.61.0 keeps a goalkeeper in the starting GK slot: if an outfielder (or nobody) stands
+ * there and a goalkeeper sits on the bench, the two swap places.
+ */
+export function repairGoalkeeperSlot(
+  starters: (Player | null)[],
+  bench: (Player | null)[],
+  formation?: FormationId,
+): { starters: (Player | null)[]; bench: (Player | null)[] } {
+  const cfg = formation ? (FORMATIONS[formation] ?? FORMATIONS['4-3-3']) : null;
+  const gkSlot = cfg ? cfg.slots.findIndex((s) => s.position === 'GK') : 0;
+  if (gkSlot < 0 || gkSlot >= starters.length) return { starters, bench };
+  const occupant = starters[gkSlot];
+  if (occupant && occupant.position === 'GK') return { starters, bench };
+  const benchGkIdx = bench.findIndex((p) => p?.position === 'GK');
+  if (benchGkIdx === -1) return { starters, bench };
+  const nextStarters = [...starters];
+  const nextBench = [...bench];
+  nextStarters[gkSlot] = bench[benchGkIdx];
+  nextBench[benchGkIdx] = occupant ?? null;
+  return { starters: nextStarters, bench: nextBench };
+}
+
+/**
+ * Inserts a player into an empty slot that suits his position.
+ * v12.61.0 position-aware order (formerly the first empty slot, so a winger could land in the GK slot):
+ * exact sub-position starter → alternate sub-position → same line starter → same line bench →
+ * any bench → a starter slot of the right GK/outfield kind → any starter, then the GK slot is repaired.
  */
 export function insertPlayerIntoEmptySlot(
   starters: (Player | null)[],
   bench: (Player | null)[],
   player: Player,
+  formation?: FormationId,
 ): { starters: (Player | null)[]; bench: (Player | null)[]; inserted: boolean } {
   const nextStarters = [...starters];
   const nextBench = [...bench];
-  const emptyStarterIdx = nextStarters.findIndex((p) => p === null);
-  if (emptyStarterIdx !== -1) {
-    nextStarters[emptyStarterIdx] = player;
+  const cfg = formation ? (FORMATIONS[formation] ?? FORMATIONS['4-3-3']) : null;
+  const slotPosition = (i: number): Position | null =>
+    cfg ? (cfg.slots[i]?.position ?? null) : i === 0 ? 'GK' : null;
+  const isGk = player.position === 'GK';
+  const mains = new Set<SubPosition>(player.mainPositions ?? []);
+  const openStarters = nextStarters
+    .map((p, i) => (p === null ? i : -1))
+    .filter((i) => i >= 0);
+  const openBench = nextBench
+    .map((p, i) => (p === null ? i : -1))
+    .filter((i) => i >= 0);
+
+  const placeStarter = (i: number) => {
+    const pos = slotPosition(i);
+    if (pos !== null && pos !== player.position) {
+      // the open starter slot is another line: a bench player of that line steps up and the
+      // newcomer takes his bench seat (a striker never plugs a centre-back or goalkeeper hole)
+      let bestBenchIdx = -1;
+      for (let b = 0; b < nextBench.length; b += 1) {
+        const cand = nextBench[b];
+        if (!cand || cand.position !== pos) continue;
+        if (bestBenchIdx === -1 || cand.ovr > (nextBench[bestBenchIdx]?.ovr ?? 0)) bestBenchIdx = b;
+      }
+      if (bestBenchIdx !== -1) {
+        nextStarters[i] = nextBench[bestBenchIdx];
+        nextBench[bestBenchIdx] = player;
+        const repairedSwap = repairGoalkeeperSlot(nextStarters, nextBench, formation);
+        return { starters: repairedSwap.starters, bench: repairedSwap.bench, inserted: true };
+      }
+    }
+    nextStarters[i] = player;
+    const repaired = repairGoalkeeperSlot(nextStarters, nextBench, formation);
+    return { starters: repaired.starters, bench: repaired.bench, inserted: true };
+  };
+  const placeBench = (i: number) => {
+    nextBench[i] = player;
     return { starters: nextStarters, bench: nextBench, inserted: true };
+  };
+
+  if (cfg) {
+    const exact = openStarters.find((i) => cfg.slots[i] && mains.has(cfg.slots[i].subPosition));
+    if (exact !== undefined) return placeStarter(exact);
+    const alt = openStarters.find((i) =>
+      (cfg.slots[i]?.alternateSubPositions ?? []).some((sp) => mains.has(sp)),
+    );
+    if (alt !== undefined) return placeStarter(alt);
   }
-  const emptyBenchIdx = nextBench.findIndex((p) => p === null);
-  if (emptyBenchIdx !== -1) {
-    nextBench[emptyBenchIdx] = player;
-    return { starters: nextStarters, bench: nextBench, inserted: true };
-  }
+  const sameLine = openStarters.find((i) => slotPosition(i) === player.position);
+  if (sameLine !== undefined) return placeStarter(sameLine);
+  const benchSameLine = openBench.find((i) => BENCH_SLOT_POSITIONS[i] === player.position);
+  if (benchSameLine !== undefined) return placeBench(benchSameLine);
+  if (openBench.length > 0) return placeBench(openBench[0]);
+  const safeStarter = openStarters.find((i) => {
+    const pos = slotPosition(i);
+    return pos === null ? !isGk : (pos === 'GK') === isGk;
+  });
+  if (safeStarter !== undefined) return placeStarter(safeStarter);
+  if (openStarters.length > 0) return placeStarter(openStarters[0]);
   return { starters: nextStarters, bench: nextBench, inserted: false };
 }
 
@@ -715,6 +795,35 @@ export function computeOffseasonFinanceSummary(params: {
   };
 }
 
+/** v12.64.0: renewal share of market value, piecewise-linear through the old step anchors (82 → 0.48 … 90 → 0.90). */
+const RENEWAL_RATIO_ANCHORS: readonly (readonly [number, number])[] = [
+  [82, 0.48],
+  [83.5, 0.52],
+  [85.5, 0.6],
+  [87.5, 0.72],
+  [89, 0.82],
+  [90, 0.9],
+];
+export function getActiveRenewalRatio(ovr: number): number {
+  const first = RENEWAL_RATIO_ANCHORS[0];
+  const last = RENEWAL_RATIO_ANCHORS[RENEWAL_RATIO_ANCHORS.length - 1];
+  if (!(ovr > first[0])) return first[1];
+  if (ovr >= last[0]) return last[1];
+  for (let i = 1; i < RENEWAL_RATIO_ANCHORS.length; i += 1) {
+    const [x1, y1] = RENEWAL_RATIO_ANCHORS[i];
+    if (ovr <= x1) {
+      const [x0, y0] = RENEWAL_RATIO_ANCHORS[i - 1];
+      return Math.round((y0 + ((ovr - x0) / (x1 - x0)) * (y1 - y0)) * 1000) / 1000;
+    }
+  }
+  return last[1];
+}
+
+/** v12.64.0: Era Classic 1-season fee grows with OVR (89 → €78M, 92 → ~€92M, 95 → €105M) instead of 3 steps. */
+export function getClassicRenewalCostM(ovr: number): number {
+  return Math.round(Math.max(78, Math.min(110, 78 + (ovr - 89) * 4.5)));
+}
+
 /**
  * Computes 1-season special contract renewal fees for Era Classic players on the user's squad.
  */
@@ -724,7 +833,7 @@ export function buildClassicContractsList(
   const items: OffseasonClassicContractItem[] = [];
   for (const p of squad) {
     if (!p || !p.isLegend) continue;
-    const renewalCostM = p.ovr >= 95 ? 105 : p.ovr >= 92 ? 92 : 78;
+    const renewalCostM = getClassicRenewalCostM(p.ovr);
     items.push({
       player: p,
       renewalCostM,
@@ -837,7 +946,7 @@ export function generateBigClubCashBids(params: {
         buyingLeagueId: seededBuyer.leagueId,
         offerCashM,
         marketValueM: mv,
-        pitch: `시즌 막판부터 스카우트를 파견해 온 ${seededBuyer.club.name}이(가) ${seededPlayer.name} 영입을 위해 €${offerCashM}M 공식 현금 오퍼를 제출했습니다.`,
+        pitch: `시즌 막판부터 스카우트를 파견해 온 ${josa(seededBuyer.club.name, '이/가')} ${seededPlayer.name} 영입을 위해 €${offerCashM}M 공식 현금 오퍼를 제출했습니다.`,
         status: 'pending',
       });
     }
@@ -862,10 +971,10 @@ export function generateBigClubCashBids(params: {
     const st = params.combinedStats[target.id];
 
     const pitch = target.awakening
-      ? `${picked.club.name}이(가) 각성 폭발한 ${target.name}을(를) 향해 €${offerCashM}M 파격 현금 영입을 제안했습니다.`
+      ? `${josa(picked.club.name, '이/가')} 각성 폭발한 ${josa(target.name, '을/를')} 향해 €${offerCashM}M 파격 현금 영입을 제안했습니다.`
       : st && st.avgRating >= 7.25
-        ? `${picked.club.name}이(가) 직전 시즌 평점 ${st.avgRating.toFixed(2)}을 기록한 ${target.name} 영입에 €${offerCashM}M을 제시했습니다.`
-        : `${picked.club.name}이(가) 즉시 전력감 ${target.name} 확보를 위해 €${offerCashM}M 현금 오퍼를 보냈습니다.`;
+        ? `${josa(picked.club.name, '이/가')} 직전 시즌 평점 ${josa(st.avgRating.toFixed(2), '을/를')} 기록한 ${target.name} 영입에 €${offerCashM}M을 제시했습니다.`
+        : `${josa(picked.club.name, '이/가')} 즉시 전력감 ${target.name} 확보를 위해 €${offerCashM}M 현금 오퍼를 보냈습니다.`;
 
     bids.push({
       id: `bid-${picked.club.id}-${target.id}`,
@@ -1057,10 +1166,10 @@ export function generateOffseasonListingCashOffers(params: {
 
     const pitch =
       premiumPct >= 10
-        ? `${entry.club.name}이(가) 즉시 주전 기용을 조건으로 시장가 대비 +${premiumPct}% 현금 오퍼를 제시했습니다.`
+        ? `${josa(entry.club.name, '이/가')} 즉시 주전 기용을 조건으로 시장가 대비 +${premiumPct}% 현금 오퍼를 제시했습니다.`
         : entry.strength >= 82
           ? `${entry.club.name} 보드진이 스쿼드 강화를 위해 €${offerCashM}M 전액 현금 영입을 요청했습니다.`
-          : `${entry.club.name}이(가) ${player.name} 영입을 위해 €${offerCashM}M 공식 현금 제안을 보냈습니다.`;
+          : `${josa(entry.club.name, '이/가')} ${player.name} 영입을 위해 €${offerCashM}M 공식 현금 제안을 보냈습니다.`;
 
     return {
       id: `list-offer-${entry.club.id}-${player.id}-${idx}`,
@@ -1673,8 +1782,7 @@ export function computeActiveRenewalCostM(params: {
   const { player, loyaltyDiscountPct = 0, surchargePct = 0 } = params;
   const mv = computePlayerMarketValueM(player);
   if (player.isLegend) {
-    const cost = player.ovr >= 95 ? 105 : player.ovr >= 92 ? 92 : 78;
-    return { baseMarketValueM: mv, renewalCostM: cost };
+    return { baseMarketValueM: mv, renewalCostM: getClassicRenewalCostM(player.ovr) };
   }
 
   const isHomegrown = Boolean(player.isHomegrownYouth || player.isYouthAcademy);
@@ -1682,12 +1790,8 @@ export function computeActiveRenewalCostM(params: {
     return { baseMarketValueM: mv, renewalCostM: 0 };
   }
 
-  let ratio = 0.48;
-  if (player.ovr >= 90) ratio = 0.9;
-  else if (player.ovr === 89) ratio = 0.82;
-  else if (player.ovr >= 87) ratio = 0.72;
-  else if (player.ovr >= 85) ratio = 0.6;
-  else if (player.ovr >= 83) ratio = 0.52;
+  // v12.64.0: continuous renewal ratio (was 82 / 83 / 85 / 87 / 89 / 90 steps) — same anchors, no cliffs
+  const ratio = getActiveRenewalRatio(player.ovr);
 
   const baseRawCost = Math.max(12, Math.round(mv * ratio));
   if (isHomegrown) {

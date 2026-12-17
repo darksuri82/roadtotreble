@@ -24,6 +24,7 @@ import {
   SEASON1_BASE_OPENING_GRANT_M,
 } from '../../engine/budgetEngine';
 import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
+import { PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
 import { STAFF_COACHES } from '../../engine/staffCoachEngine';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 import { TeamStyleFingerprint } from '../tactics/TeamStylePanel';
@@ -32,10 +33,19 @@ import {
   EXPOSURE_DANGER_THRESHOLD,
 } from '../../engine/tacticalAdaptationEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { resolveGkPrimaryColor } from '../../engine/pitchPixelSprites';
+import { makePlayerAppearance } from '../../types/appearance';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
+import { PixelPlayerSpriteSvg } from '../common/PixelPlayerSpriteSvg';
 import { openSystemGuide } from './guideNavigation';
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
+
+/** v12.70 card: two looks whose strands used to be cut off (module constants, so the sprites bake once). */
+const V1270_HAIR_LOOKS = [
+  { hair: 'braids', label: '땋은 머리', look: makePlayerAppearance('M', 5, 'braids', 'black', 'sharp') },
+  { hair: 'ponytail', label: '묶은 머리', look: makePlayerAppearance('M', 2, 'ponytail', 'dark_brown', 'sharp') },
+] as const;
 
 export function isSoloTutorialDismissed(): boolean {
   if (typeof window === 'undefined') return false;
@@ -157,7 +167,7 @@ function Step2Visual() {
             </div>
             <div className="rounded-md bg-sky-500/10 px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
               <span className="font-bold text-white">빌드업·전술형 (8종)</span>
-              <span className="font-mono text-[9.5px] font-bold text-sky-300 whitespace-nowrap">1~11명 강화</span>
+              <span className="font-mono text-[9.5px] font-bold text-sky-300 whitespace-nowrap">목표 {PHILOSOPHY_TARGET_MIN}~{PHILOSOPHY_TARGET_MAX}명</span>
             </div>
             <div className="rounded-md bg-amber-500/8 px-2 py-1 text-[10.5px] flex items-center justify-between gap-2">
               <span className="font-bold text-white">스페셜리스트 (6종)</span>
@@ -177,10 +187,10 @@ function Step2Visual() {
           <div className="rounded-md bg-raised p-2 space-y-1 text-[10.5px]">
             <div className="flex items-center justify-between">
               <span className="text-slate-300">개인 감독 궁합</span>
-              <span className="font-mono font-bold text-amber-300">전원 ★ +1 OVR</span>
+              <span className="font-mono font-bold text-amber-300">궁합 선수 ★ +1 OVR</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-slate-300">철학 게이지 (★ N/11)</span>
+              <span className="text-slate-300">철학 게이지 (★ N/목표 인원)</span>
               <span className="font-mono font-bold text-emerald-300">팀 A/M/D 상승</span>
             </div>
             <div className="flex items-center justify-between">
@@ -324,7 +334,7 @@ function Step4Visual() {
               전술 노출도 76/100 · 파훼 경계
             </span>
             <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
-              펩 과르디올라(93) 명장 파훼 높음
+              명장 상대일수록 파훼 확률 ↑
             </span>
           </div>
           <span className="hud-chip font-mono border-emerald-500/35 bg-emerald-500/15 text-emerald-300">
@@ -439,6 +449,69 @@ function Step4Visual() {
             <span className="rounded border border-amber-400/50 bg-amber-950/90 px-1 text-amber-200">배후ST</span>
           </div>
         </div>
+      </div>
+
+      {/* v12.63.0: 계단 없는 파훼 곡선 · 코치 자동 변주 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">파훼 곡선 · 코치 변주</span>
+          <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+            v12.63
+          </span>
+        </div>
+        <div className="flex h-8 items-end gap-px rounded bg-canvas px-1.5 pb-1" aria-hidden="true">
+          {[0, 0, 0, 0, 0.04, 0.14, 0.3, 0.5, 0.7, 0.86, 0.96, 1, 1].map((h, i) => (
+            <span
+              key={i}
+              className={`flex-1 rounded-t-sm ${h >= 0.7 ? 'bg-rose-400/70' : h > 0 ? 'bg-amber-400/60' : 'bg-slate-500/30'}`}
+              style={{ height: `${Math.max(8, h * 100)}%` }}
+            />
+          ))}
+        </div>
+        <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-amber-200">노출도 36 → 74</span>
+            <span className="block text-[8.5px] text-slate-400">대응이 서서히 커짐</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-rose-200">카운터 %</span>
+            <span className="block text-[8.5px] text-slate-400">모든 감독 경고 띠</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-emerald-200">코치 변주</span>
+            <span className="block text-[8.5px] text-slate-400">넘기는 경기만</span>
+          </div>
+        </div>
+        <p className="text-[10px] leading-snug text-slate-400 break-keep">
+          빠른 진행으로 넘기는 경기는 노출도 45부터 수석코치가 그 경기만 전술을 바꿉니다. 상대별로 직접 고르면 더 높은 순위를 노릴 수 있습니다.
+        </p>
+      </div>
+
+      {/* v12.62.0: 끊기지 않는 라이브 공격 · 결과 시드 고정 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">라이브 공격 · 결과 고정</span>
+          <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+            v12.62
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-sky-200">지시 변경</span>
+            <span className="block text-[8.5px] text-slate-400">진행 중 공격은 끝까지</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-emerald-200">남은 찬스</span>
+            <span className="block text-[8.5px] text-slate-400">지금까지 xG로 결정</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-amber-200">결과 시드</span>
+            <span className="block text-[8.5px] text-slate-400">다시 불러와도 같은 결과</span>
+          </div>
+        </div>
+        <p className="text-[10px] leading-snug text-slate-400 break-keep">
+          생방송 결과를 바꾸는 건 재시도가 아니라 하프타임 전술 · 교체 · 지시입니다.
+        </p>
       </div>
 
       {/* v12.60.0: 팀 스타일 지도 · 대가는 경기장에서 · 경기 중 지시 미니 도식 */}
@@ -915,16 +988,400 @@ function Step5Visual() {
             </div>
             <div className="flex items-center justify-between gap-2 text-[9.5px] text-slate-400 tabular-nums">
               <span>
-                <strong className="text-rose-200">3박자</strong> 약 26~33G
+                <strong className="text-rose-200">3박자</strong> 약 30~38G
               </span>
               <span>
-                <strong className="text-sky-200">2박자</strong> 약 56~76G
+                <strong className="text-sky-200">2박자</strong> 약 66~89G
               </span>
               <span>
                 <strong className="text-emerald-300">성골</strong> +30%
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.72.0: 원정 다득점 · 별 조건 재조정 · 스토리 난이도 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">스토리 · 원정 다득점 · 별</span>
+            <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+              v12.72
+            </span>
+          </div>
+          <div className="rounded bg-canvas px-2 py-1.5 text-[9px] font-bold space-y-1" aria-hidden="true">
+            <div className="flex items-center justify-between text-slate-400">
+              <span>18-19 UCL 8강</span>
+              <span className="rounded border border-amber-400/40 bg-amber-500/12 px-1 text-amber-200">원정 다득점</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-200">
+              <span className="w-10 shrink-0 text-slate-400">1차전</span>
+              <span className="flex-1">토트넘 <span className="tabular-nums text-white">1 - 0</span> 맨시티</span>
+            </div>
+            <div className="flex items-center gap-1.5 text-slate-200">
+              <span className="w-10 shrink-0 text-slate-400">2차전</span>
+              <span className="flex-1">맨시티 <span className="tabular-nums text-white">4 - 3</span> 토트넘</span>
+            </div>
+            <div className="flex items-center gap-1.5 border-t border-line pt-1 text-slate-200">
+              <span className="w-10 shrink-0 text-slate-400">합산</span>
+              <span className="flex-1 tabular-nums">4 - 4 · 원정골 <span className="text-emerald-300">3</span> : 0</span>
+              <span className="text-emerald-300">토트넘 진출</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { level: '도전', clubs: '인테르', tone: 'border-emerald-400/40 text-emerald-200' },
+              { level: '어려움', clubs: '아스널 · 맨유 · AT · 레버쿠젠', tone: 'border-amber-400/40 text-amber-200' },
+              { level: '극한', clubs: '레스터 · 토트넘', tone: 'border-rose-400/40 text-rose-200' },
+            ].map((row) => (
+              <div key={row.level} className={`rounded border bg-raised px-1.5 py-1 ${row.tone}`}>
+                <div>{row.level}</div>
+                <div className="mt-0.5 font-semibold text-slate-400 break-keep">{row.clubs}</div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              레스터 ★2 <span className="text-amber-300">3인방 중 2명 각성</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              아스널 ★2 <span className="text-emerald-300">3패 이하 우승</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            2021-22 이전 시즌의 스토리 UCL은 합산이 같으면 원정 골이 많은 팀이 올라갑니다. 별은 누구를 집중 육성하고 어떻게 지휘하느냐에 따라 갈립니다.
+          </p>
+        </div>
+
+        {/* v12.71.0: 편을 아는 관중 · 휘슬 없는 골킥 · 막판 드라마 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">2D 경기 · 관중 · 휘슬</span>
+            <span className="hud-chip border-amber-400/40 bg-amber-500/12 text-amber-200 whitespace-nowrap">
+              v12.71
+            </span>
+          </div>
+          <div className="flex gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="flex-[3] rounded bg-sky-500/[0.12] px-1.5 py-0.5 text-center text-sky-200">홈 관중석</span>
+            <span className="flex-1 rounded bg-rose-500/[0.12] px-1.5 py-0.5 text-center text-rose-200">원정석</span>
+          </div>
+          <div className="space-y-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { moment: '우리 골', home: 100, away: 6, sound: '함성 → 박수' },
+              { moment: '상대 골', home: 4, away: 62, sound: '원정석만 환호' },
+              { moment: '빗나간 슈팅', home: 55, away: 0, sound: '아…!' },
+              { moment: '상대 카드', home: 40, away: 0, sound: '환호' },
+            ].map((row) => (
+              <div key={row.moment} className="flex items-center gap-1.5 rounded bg-canvas px-1.5 py-1">
+                <span className="w-14 shrink-0 text-slate-300">{row.moment}</span>
+                <span className="flex h-1.5 flex-[3] items-center rounded-full bg-raised">
+                  <span className="h-1.5 rounded-full bg-sky-400" style={{ width: `${row.home}%` }} />
+                </span>
+                <span className="flex h-1.5 flex-1 items-center rounded-full bg-raised">
+                  <span className="h-1.5 rounded-full bg-rose-400" style={{ width: `${row.away}%` }} />
+                </span>
+                <span className="w-16 shrink-0 text-right text-slate-400">{row.sound}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              골킥 · 스로인 <span className="text-emerald-300">휘슬 없음</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              더비 · 결승 <span className="text-amber-300">더 크게</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              80분 이후 <span className="text-amber-300">막판 함성</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            관중은 홈 팀 편이라 원정 골에는 원정석만 환호하고, 아쉬운 슈팅 · 카드 · 오프사이드에도 편에 따라 반응합니다. 원정 경기에서는 상대 관중의 침묵을 만들어 보세요.
+          </p>
+        </div>
+
+        {/* v12.70.0: 잘리지 않는 머리카락 · 구단마다 다른 골키퍼 · 각성 순간의 주인공 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">2D 경기 · 선수 도트</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.70
+            </span>
+          </div>
+          <div className="flex items-end gap-2" aria-hidden="true">
+            {V1270_HAIR_LOOKS.map(({ hair, label, look }) => (
+              <div key={hair} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1.5 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-${hair}`}
+                  nationalityCode="FR"
+                  position="FW"
+                  kitPrimary="#9f1239"
+                  kitSecondary="#f8fafc"
+                  action="jog"
+                  scale={1}
+                  frameMs={110}
+                  appearance={look}
+                  className="pixel-crisp h-auto max-h-[44px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400">{label}</span>
+              </div>
+            ))}
+            <div className="min-w-0 flex-1 space-y-1 text-[9px] font-bold">
+              {[
+                { club: '빨강 홈', shirt: '#c8102e' },
+                { club: '하늘 홈', shirt: '#6cabdd' },
+                { club: '하양 홈', shirt: '#ffffff' },
+                { club: '노랑 홈', shirt: '#fde100' },
+              ].map((row) => (
+                <div key={row.club} className="flex items-center gap-1 rounded bg-canvas px-1.5 py-0.5">
+                  <span className="h-2 w-2 shrink-0 rounded-sm border border-line" style={{ background: row.shirt }} />
+                  <span className="text-slate-300">{row.club}</span>
+                  <span className="ml-auto text-slate-500">골키퍼</span>
+                  <span className="h-2 w-2 shrink-0 rounded-sm border border-line" style={{ background: resolveGkPrimaryColor(row.shirt) }} />
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              머리끝 잘림 <span className="text-emerald-300">0px</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              축구화 · 양말과 <span className="text-amber-300">다른 색</span>
+            </span>
+            <span className="rounded border border-sky-500/35 bg-sky-500/[0.08] px-1.5 py-0.5 text-sky-200">
+              각성 팝업 · 조명 아래 실루엣
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            땋은 머리 · 묶은 머리 · 레게 머리가 달리거나 몸을 돌려도 더 이상 잘리지 않습니다. 골키퍼 유니폼은 구단 색에 따라 달라지고, 각성 팝업에는 각성한 선수 본인이 조명 아래 역광 실루엣으로 나타납니다.
+          </p>
+        </div>
+
+        {/* v12.69.0: 개인기 뒤에도 이어지는 질주 · 능력만큼 붙는 볼 터치 · 빠른 선수의 치달 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">2D 경기 · 드리블</span>
+            <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+              v12.69
+            </span>
+          </div>
+          <div className="space-y-1 text-[9px] font-bold tabular-nums" aria-hidden="true">
+            {[
+              { label: '이전', bars: [100, 78, 50], tone: 'bg-slate-500' },
+              { label: '지금', bars: [100, 96, 88], tone: 'bg-sky-400' },
+            ].map((row) => (
+              <div key={row.label} className="flex items-center gap-1.5 rounded bg-canvas px-1.5 py-1">
+                <span className="w-7 shrink-0 text-slate-300">{row.label}</span>
+                {row.bars.map((w, i) => (
+                  <span key={i} className="flex h-1.5 flex-1 items-center rounded-full bg-raised">
+                    <span className={`h-1.5 rounded-full ${row.tone}`} style={{ width: `${w}%` }} />
+                  </span>
+                ))}
+              </div>
+            ))}
+            <div className="flex justify-between px-1.5 text-slate-500">
+              <span className="w-7 shrink-0" />
+              <span className="flex-1 text-center">제친 순간</span>
+              <span className="flex-1 text-center">0.75초 뒤</span>
+              <span className="flex-1 text-center">1.5초 뒤</span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              드리블 92 · 공이 발에 <span className="text-emerald-300">딱 붙음</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              드리블 70 · 터치가 <span className="text-amber-300">조금 큼</span>
+            </span>
+            <span className="rounded border border-sky-500/35 bg-sky-500/[0.08] px-1.5 py-0.5 text-sky-200">
+              치달 · 빈 공간 + 속도 우위
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            개인기로 수비를 제치면 멈칫하지 않고 자기 속도로 계속 달립니다. 같은 터치라도 잘하는 선수일수록 공이 가깝게 붙고 더 날카롭게 꺾이며, 앞이 비어 있고 상대보다 빠르면 공을 길게 치고 달려 나갑니다.
+          </p>
+        </div>
+
+        {/* v12.68.0: 역제안까지 계산한 예산 필터 · 한 가지 금액 표기 · 작은 파훼 칩 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">이적 · 중계 화면</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.68
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-1 text-[9px] font-bold tabular-nums sm:grid-cols-2" aria-hidden="true">
+            {[
+              { name: '기준가 €50M', worst: '역제안 최대 €60M', ok: true },
+              { name: '기준가 €59M', worst: '역제안 최대 €71M', ok: false },
+            ].map((row) => (
+              <div key={row.name} className="flex items-center gap-1 rounded bg-canvas px-1.5 py-1.5">
+                <span className="text-slate-200">{row.name}</span>
+                <span className="ml-auto text-slate-400">{row.worst}</span>
+                <span className={row.ok ? 'text-emerald-300' : 'text-rose-300'}>{row.ok ? '예산 €62M 안' : '제외'}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 tabular-nums">
+              <span className="text-slate-500 line-through">€-32M</span>{' '}
+              <span className="text-rose-300">{'\u2212'}€32M</span>
+            </span>
+            <span className="inline-flex items-center gap-1 rounded border border-rose-500/35 bg-rose-500/[0.08] px-1.5 py-0.5 text-rose-200">
+              파훼 · 점유 → 압박
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-300">
+              Esc 닫기 · Tab 이동
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            '내 예산 내'는 상대 구단의 최대 역제안(+20%)까지 감당할 수 있는 선수만 남깁니다. 금액은 한 가지 표기로 보이고, 라이브의 파훼 알림은 눌러서 펼치는 작은 칩입니다.
+          </p>
+        </div>
+
+        {/* v12.67.0: 실제 소속 그대로 · 이적 반영 · 표기 교정 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">선수 데이터</span>
+            <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+              v12.67
+            </span>
+          </div>
+          <div className="grid grid-cols-1 gap-1 text-[9px] font-bold sm:grid-cols-2" aria-hidden="true">
+            {[
+              { name: '엔소 페르난데스', from: '맨체스터 시티', to: '첼시' },
+              { name: '브래들리 바르콜라', from: '리버풀', to: '파리 생제르맹' },
+            ].map((row) => (
+              <div key={row.name} className="flex items-center gap-1 rounded bg-canvas px-1.5 py-1.5">
+                <span className="text-slate-200">{row.name}</span>
+                <span className="ml-auto text-slate-500 line-through">{row.from}</span>
+                <span className="text-slate-500">→</span>
+                <span className="text-emerald-300">{row.to}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { before: '펠난데스', after: '페르난데스' },
+              { before: '갈시아', after: '가르시아' },
+              { before: '자메스', after: '제임스' },
+            ].map((row) => (
+              <span key={row.after} className="rounded border border-line bg-raised px-1.5 py-0.5">
+                <span className="text-slate-500 line-through">{row.before}</span>{' '}
+                <span className="text-sky-200">{row.after}</span>
+              </span>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            룰렛 선수는 EA SPORTS FC 27 공식 스쿼드의 현재 소속을 따릅니다. 112개 구단 밖에서 뛰는 선수는 빠지고, 얇아진 구단은 그 구단의 실제 선수로 채웠습니다.
+          </p>
+        </div>
+
+        {/* v12.66.0: 읽기 쉬운 기록 · 결과를 따르는 뉴스 · 칼럼 간격 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">뉴스 · 게시판 · 도움말</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.66
+            </span>
+          </div>
+          <div className="rounded bg-canvas px-2 py-1.5 text-[10px] font-bold text-slate-200" aria-hidden="true">
+            맨시티<span className="text-emerald-300">를</span> 2-0<span className="text-emerald-300">으로</span> 꺾고 리버풀
+            <span className="text-emerald-300">과</span> 승점 동률
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+            {[
+              { result: '1-1 무', tag: '꾸역승', ok: false },
+              { result: '2-0 · 88\'', tag: '극장골', ok: false },
+              { result: '2-1 · 90\'', tag: '극장골', ok: true },
+            ].map((row) => (
+              <div key={row.result} className="rounded bg-canvas px-1 py-1.5 space-y-0.5">
+                <span className="block tabular-nums text-slate-300">{row.result}</span>
+                <span className={row.ok ? 'block text-emerald-300' : 'block text-slate-500 line-through'}>{row.tag}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 text-[9px] font-bold tabular-nums" aria-hidden="true">
+            <span className="text-slate-400">전술 칼럼</span>
+            {['R5', 'R6', 'R7', 'R8', 'R9'].map((r, i) => (
+              <span
+                key={r}
+                className={
+                  i === 0 || i === 4
+                    ? 'rounded border border-amber-400/35 bg-amber-500/10 px-1 py-0.5 text-amber-200'
+                    : 'rounded border border-line bg-raised px-1 py-0.5 text-slate-500'
+                }
+              >
+                {r}
+              </span>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            기사와 팬 글은 실제 스코어 · 홈/원정을 따르고, 같은 전술 경고는 몇 라운드 간격으로만 나옵니다. 도움말 숫자는 게임 설정값 그대로입니다.
+          </p>
+        </div>
+
+        {/* v12.65.0: 멈추지 않는 방 · 중립 1대1 · 맞대결 점수 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">멀티 리그 · 1대1</span>
+            <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+              v12.65
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold tabular-nums" aria-hidden="true">
+            <span className="rounded border border-amber-400/35 bg-amber-500/10 px-1.5 py-0.5 text-amber-200">
+              전술 수정 중 · 1:24
+            </span>
+            <span className="rounded border border-line-strong bg-raised px-1.5 py-0.5 text-slate-300">NEUTRAL</span>
+            <span className="rounded border border-sky-400/30 bg-sky-500/10 px-1.5 py-0.5 text-sky-200">● 내 차례</span>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold tabular-nums" aria-hidden="true">
+            {[
+              { label: '2경기 0승', pct: 25 },
+              { label: '2경기 1승', pct: 50 },
+              { label: '2경기 2승', pct: 75 },
+            ].map((row) => (
+              <div key={row.label} className="rounded bg-canvas px-1 py-1.5 space-y-1">
+                <span className="block text-sky-200">{row.label}</span>
+                <span className="mx-1 block h-1.5 rounded-full bg-slate-500/25">
+                  <span className="block h-full rounded-full bg-sky-400/70" style={{ width: `${row.pct}%` }} />
+                </span>
+                <span className="block text-[8.5px] text-slate-400">맞대결 {row.pct}%</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            자리를 비운 친구가 있어도 잠시 뒤 이어서 진행됩니다. 1대1은 홈 이점이 없고, 맞대결 몇 경기로 친구 순위가 뒤집히지 않습니다.
+          </p>
+        </div>
+
+        {/* v12.64.0: 한 시즌에 몰리지 않는 각성 · 이어지는 게이지 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">각성 속도 · 시즌 이월</span>
+            <span className="hud-chip border-rose-400/40 bg-rose-500/12 text-rose-200 whitespace-nowrap">
+              v12.64
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold tabular-nums" aria-hidden="true">
+            {[
+              { label: '첫 각성', pct: 100 },
+              { label: '두 번째', pct: 56 },
+              { label: '세 번째', pct: 38 },
+            ].map((row) => (
+              <div key={row.label} className="rounded bg-canvas px-1 py-1.5 space-y-1">
+                <span className="block text-rose-200">{row.label}</span>
+                <span className="mx-1 block h-1.5 rounded-full bg-slate-500/25">
+                  <span className="block h-full rounded-full bg-rose-400/70" style={{ width: `${row.pct}%` }} />
+                </span>
+                <span className="block text-[8.5px] text-slate-400">육성 속도 {row.pct}%</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            한 시즌에 각성이 몰리면 다음 선수는 느려집니다. 못 채운 게이지의 25%(최대 30)는 팀에 남은 선수에게 다음 시즌으로 이어집니다.
+          </p>
         </div>
 
         {/* v12.43.0: 📈 성장 기록 탭 미리보기 */}
@@ -989,6 +1446,39 @@ function Step6Visual() {
         </div>
       </div>
 
+      {/* v12.61.0: 자동 저장 · 이어하기 · 확인 단계 미니 도식 */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">자동 저장 · 이어하기</span>
+          <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+            v12.61
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2 rounded bg-canvas px-2 py-1.5" aria-hidden="true">
+          <div className="min-w-0 leading-tight">
+            <span className="block text-[10px] font-black text-white">이어하기</span>
+            <span className="block truncate text-[9px] text-slate-400">내 구단 · 시즌 2 · 12R / 38R</span>
+          </div>
+          <span className="shrink-0 rounded border border-emerald-400/50 bg-emerald-500/12 px-1.5 py-0.5 text-[9.5px] font-extrabold text-emerald-200">
+            ▶ 계속
+          </span>
+        </div>
+        <div className="grid grid-cols-3 gap-1 text-center text-[9px] font-bold" aria-hidden="true">
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-emerald-200">[타이틀]</span>
+            <span className="block text-[8.5px] text-slate-400">세이브 그대로</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-amber-200">백업 보관</span>
+            <span className="block text-[8.5px] text-slate-400">읽기 실패 → 내보내기</span>
+          </div>
+          <div className="rounded bg-canvas px-1 py-1.5">
+            <span className="block text-rose-200">두 번 눌러 확정</span>
+            <span className="block text-[8.5px] text-slate-400">삭제 · 새 커리어</span>
+          </div>
+        </div>
+      </div>
+
       {/* Header Guide & ? Button Reminder */}
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-panel px-3 py-2">
         <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-slate-200">
@@ -1045,7 +1535,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '4. 전술·뉴스',
     headline: `5구역 수싸움 · 2D 터치라인 개입 · 상단 📰 뉴스 활용`,
     bullets: [
-      `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 10종 포메이션·5대 전술을 한 번만 변주해도 즉시 완화됩니다.`,
+      `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 포메이션이나 전술 하나만 바꿔도 크게 내려갑니다. 원래 조합으로 바로 돌아가면 다시 올라갑니다.`,
       '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·속도·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다. 패스가 날아오는 동안 다음 동작을 미리 읽어 원터치·힐패스·플릭으로 바로 이어 주기도 합니다.',
       '5대 전술은 2D 경기에서 모양부터 다릅니다. 점유는 좁은 패스 길과 원터치, 게겐프레싱은 가장 높은 라인과 2~3명 동시 압박, 역습은 촘촘한 블록과 하프라인에 남는 공격수, 측면 공격은 넓은 폭과 이른 크로스, 밸런스는 경기 흐름에 맞춰 기어를 바꿉니다.',
@@ -1062,7 +1552,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     shortLabel: '5. 훈련·유스·FA',
     headline: '훈련장 육성 · 성골 유스 아카데미 · 피치 프리뷰 & 실시간 배당',
     bullets: [
-      '[훈련장] 집중 육성은 ① 시너지 4선+ · ② OVR 84 이하 · ③ 감독 궁합 3박자가 계단식으로 반영되어 3박자 일반 약 26~33경기(성골 유스 약 20~26경기), 2박자 일반 약 56~76경기(유스 약 40~55경기) 내외로 영구 각성에 도달하며, 각성 상승분은 잠재력 한계치에서 제외되어 진정한 한계 돌파로 누적됩니다. 성골 유스 3명(OVR 74~80 · 극희귀 최대 95 세대 천재 · 비공개 잠재력 스카우트 리포트 · €0 콜업 · 훈련 +30% · 성골 유대 백금선)과 함께 키워 보세요.',
+      '[훈련장] 집중 육성은 ① 시너지 4선+ · ② OVR 84 이하 · ③ 감독 궁합 3박자가 계단식으로 반영되어 3박자 일반 약 30~38경기(성골 유스 약 24~31경기), 2박자 일반 약 66~89경기(유스 약 47~65경기) 내외로 영구 각성에 도달하며, 각성 상승분은 잠재력 한계치에서 제외되어 진정한 한계 돌파로 누적됩니다. 성골 유스 3명(OVR 74~80 · 극희귀 최대 95 세대 천재 · 비공개 잠재력 스카우트 리포트 · €0 콜업 · 훈련 +30% · 성골 유대 백금선)과 함께 키워 보세요.',
       '스쿼드 [📈 성장 기록] 탭에서 역할 실전 스탯 상승 · 스타일 해금 · 포텐 각성 · 유스 성장을 시간순으로 모아 보고, 대시보드 [실시간 배당] · 반환점 [전반기 중간결산] · 상시 [FA 영입]으로 시즌 중 라인업을 정비하세요.',
     ],
     visual: <Step5Visual />,
@@ -1073,6 +1563,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: '3시즌 왕조 오프시즌 & 화면 곳곳의 ? 도움말 활용',
     bullets: [
       '시즌 1·2 종료 후 [다음 시즌 왕조 이어가기]를 누르면 에이징·재정 정산·재계약 & [선수 판매]·유스 아카데미·여름 이적시장(현실적 구단 수요 매각 · OVR 77+ 1회 할인 급매 · 구단 협상/역제안 · 유동 NFS & [스쿼드 · 전술] 탭 지원) 4단계를 거쳐 3시즌 왕조에 도전하며, 시즌 3 완주 시 [왕조 명예의 전당](전 선수 3년 누적 장부 · TOP 3 · 4대 기록상 · 프랜차이즈 스타 · 금테 베스트 XI)이 헌정됩니다.',
+      '커리어는 자동 저장됩니다. 상단 [타이틀]은 커리어를 지우지 않고, 타이틀 화면의 [이어하기]로 바로 돌아옵니다. 영입은 확인 시트에서 한 번 더 확정하고, 삭제 · 새 커리어처럼 되돌릴 수 없는 버튼은 두 번 눌러야 실행됩니다.',
       '플레이 중 규칙이나 수치가 헷갈릴 땐 언제든 각 화면의 ? 버튼이나 우상단 [가이드]를 눌러 즉시 확인하세요!',
     ],
     visual: <Step6Visual />,
@@ -1119,7 +1610,8 @@ export function SoloVisualTutorialModal({
     if (!open) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        finishAndExit(mode === 'onboarding');
+        // v12.61: ESC only closes — starting a career always takes an explicit tap
+        finishAndExit(false);
       } else if (e.key === 'ArrowRight') {
         setStepIndex((i) => Math.min(TUTORIAL_STEPS.length - 1, i + 1));
       } else if (e.key === 'ArrowLeft') {
@@ -1157,7 +1649,7 @@ export function SoloVisualTutorialModal({
   return (
     <div
       className="modal-backdrop fixed inset-0 z-[96] flex items-center justify-center p-3 sm:p-5"
-      onClick={() => finishAndExit(mode === 'onboarding')}
+      onClick={() => finishAndExit(false)}
     >
       <div
         role="dialog"

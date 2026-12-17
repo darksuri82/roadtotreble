@@ -166,11 +166,13 @@ function TieCard({
           tie.penaltyScoreA !== undefined &&
           tie.penaltyScoreB !== undefined
         ? `PK ${tie.penaltyScoreA}-${tie.penaltyScoreB}`
-        : tie.decidedBy === 'et'
-          ? 'AET'
-          : tie.leg1 && !tie.leg2 && tie.stage !== 'final'
-            ? '1차전'
-            : null;
+        : tie.decidedBy === 'away_goals'
+          ? '원정골'
+          : tie.decidedBy === 'et'
+            ? 'AET'
+            : tie.leg1 && !tie.leg2 && tie.stage !== 'final'
+              ? '1차전'
+              : null;
 
   const renderRow = (
     club: Club | undefined,

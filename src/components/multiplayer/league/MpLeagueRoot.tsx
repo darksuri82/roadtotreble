@@ -38,6 +38,7 @@ import { MpLeaguePodiumPopup } from './MpLeaguePodiumPopup';
 import { MpLeagueSnakeDraft } from './MpLeagueSnakeDraft';
 import { hasPlayableTickerMatches, isMpTickerPlayed } from './MpLiveTicker';
 import { useMpLeagueHost } from './useMpLeagueHost';
+import { useTurnAttention } from '../../../hooks/useTurnAttention';
 
 const LEAGUE_LABEL: Record<LeagueId, string> = {
   epl: 'EPL',
@@ -465,6 +466,16 @@ export function MpLeagueRoot({
       mine &&
       mine.alerts.length > 0,
   );
+  // v12.65: the tab title shows when the room is waiting on my interview answer or transfer window
+  const myTransferPending = Boolean(
+    transferActiveNow &&
+      live?.flow.kind === 'transfer' &&
+      !(activity.ackKeys ?? []).includes(live.flow.key),
+  );
+  useTurnAttention(
+    Boolean(!tickerPlaying && mine?.event) || myTransferPending,
+    '내 차례',
+  );
 
   const isUclKnockoutConsent = Boolean(
     live?.stage === 'ucl' &&
@@ -805,6 +816,7 @@ export function MpLeagueRoot({
       tickerDoneKey={tickerDoneKey}
       onTickerDoneKey={setTickerDoneKey}
       hostMissing={host.hostMissing}
+      hostPlayerId={room.host_player_id}
       errorMsg={errorMsg ?? host.hostError}
       tacticSavedNotice={Boolean(
         tacticSavedScope && tacticSavedScope === currentRoundScope,

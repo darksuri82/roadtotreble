@@ -2,7 +2,7 @@ import { Diamond, Flame, Info } from 'lucide-react';
 import { memo, useState } from 'react';
 import { BENCH_SLOTS, FORMATIONS } from '../../data/formations';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
-import { getChemistryLinkDisplayLines } from '../../engine/chemistryEngine';
+import { ELITE_PAIR_MIN_OVR, getChemistryLinkDisplayLines } from '../../engine/chemistryEngine';
 import {
   computeFullPlayerOvrBreakdown,
   getInjuryTooltip,
@@ -469,7 +469,7 @@ export const PitchBoard = memo(function PitchBoard({
                   <div className="font-bold text-white">{chemistry.breakdown.tacticStyle}선</div>
                 </div>
                 <div className="rounded bg-panel/90 py-1 px-1">
-                  <div className="text-purple-400">88+</div>
+                  <div className="text-purple-400">{ELITE_PAIR_MIN_OVR}+</div>
                   <div className="font-bold text-white">{chemistry.breakdown.roleBalance}선</div>
                 </div>
               </div>
@@ -1444,7 +1444,7 @@ export const PitchBoard = memo(function PitchBoard({
                             <div className="mt-1 w-full flex items-center gap-1 tabular-nums">
                               <div className="h-1 flex-1 overflow-hidden rounded-full bg-canvas/90">
                                 <div
-                                  className={`h-full rounded-full transition-all ${getStaminaBarBg(staminaPct)}`}
+                                  className={`h-full rounded-full transition-[width] ${getStaminaBarBg(staminaPct)}`}
                                   style={{ width: `${staminaPct}%` }}
                                 />
                               </div>
@@ -1570,7 +1570,7 @@ export const PitchBoard = memo(function PitchBoard({
                 className="h-0.5 w-2.5 rounded-full"
                 style={{ backgroundColor: LINE_COLORS.elite }}
               />
-              88+
+              {ELITE_PAIR_MIN_OVR}+
             </span>
             <span className="inline-flex items-center gap-0.5 text-amber-300/90 whitespace-nowrap">
               <span className="text-[10px] font-bold leading-none">★</span>
@@ -1712,7 +1712,7 @@ export const PitchBoard = memo(function PitchBoard({
             </div>
           </div>
           <div className="rounded-lg bg-canvas/60 py-1 px-1">
-            <div className="text-purple-400/90">88+</div>
+            <div className="text-purple-400/90">{ELITE_PAIR_MIN_OVR}+</div>
             <div className="font-display text-[11px] font-bold text-white tabular-nums">
               {chemistry.breakdown.roleBalance}선
             </div>

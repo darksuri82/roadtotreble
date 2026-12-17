@@ -47,9 +47,11 @@ import { computeGlobalSeasonAwards, computeSeasonAwards } from '../engine/awards
 import {
   computeCashLegendChanceBonus,
   computeInSeasonMatchCashBonusM,
+  computePlayerDraftCostM,
   createDefaultSeasonBudgetState,
   createOpeningSeasonBudgetState,
   deductTransferCash,
+  DRAFT_BUDGET_CAP_M,
   getWinterFfpPolicy,
 } from '../engine/budgetEngine';
 import {
@@ -133,6 +135,12 @@ import {
   remapStartersForFormation,
   reoptimizeAiClubRoster,
 } from '../engine/lineupOptimizer';
+import type { LineupConstraintOptions } from '../engine/lineupOptimizer';
+import {
+  backupUnreadableSave,
+  consumeBootToTitleFlag,
+  GAME_STORAGE_KEY,
+} from './saveRecovery';
 import {
   resimulateRemainingExtraTime,
   resimulateRemainingFirstHalf,
@@ -184,12 +192,15 @@ import {
 } from '../engine/standingsEngine';
 import {
   createInitialTacticalAdaptationState,
+  pickAutoVariedTactic,
   recordMatchTacticalAdaptation,
 } from '../engine/tacticalAdaptationEngine';
 import { evaluateTeamTacticalProfile } from '../engine/unifiedTacticsEngine';
+import { createLiveMatchSeed, createMatchRng } from '../engine/matchSeed';
 import {
   analyzeClubPositionNeeds,
   buildTransferClubSquad,
+  computePlayerMarketValueM,
   checkTransferWindowTrigger,
   createClosedTransferState,
   createOpenTransferState,
@@ -340,6 +351,7 @@ import {
   simulateUclToCompletion,
   UCL_EXTERNAL_TEAMS,
 } from '../engine/uclEngine';
+import { isTwoLegTieLevel } from '../engine/twoLegTieRules';
 import {
   buildInitialStoryFocusedPlayerIds,
   clearActiveStorySave,
@@ -374,6 +386,7 @@ import {
   type AwakeningPremonitionRecord,
   type ChemistryResult,
   type FormationId,
+  type GamePhase,
   type GameState,
   type ManagerAvatarConfig,
   type ManagerTraitId,
@@ -385,6 +398,7 @@ import {
   type TransferTargetPlayer,
   type UserClubProfile,
 } from '../types/game';
+import { josa } from '../utils/josa';
 import type {
   Club,
   LeagueId,
@@ -445,7 +459,6 @@ import {
   saveClubPreset,
 } from '../utils/clubPresets';
 
-const GAME_STORAGE_KEY = 'football_draft_game_state_v5';
 
 const DEFAULT_USER_CLUB: UserClubProfile = DEFAULT_USER_CLUB_PROFILE;
 
@@ -2104,6 +2117,28 @@ function evaluateNextUpcomingSpotlightForState(params: {
   });
 }
 
+/**
+ * v12.63.0: the tactic a skipped / instant match is played with.
+ * An explicit next-match tactic (tactics room) always wins; otherwise the default tactic,
+ * varied by the assistant once its exposure reaches the warning band (unless switched off).
+ */
+function resolveSkipMatchTactic(
+  season: SeasonState,
+  formation: FormationId,
+  managerTraitId: ManagerTraitId | null,
+  honourNextMatchTactic = true,
+): TacticId {
+  if (honourNextMatchTactic && season.nextMatchTactic) return season.nextMatchTactic;
+  if (season.skipAutoVariation === false) return season.defaultTactic;
+  return pickAutoVariedTactic({
+    history: season.tacticalAdaptation?.history ?? [],
+    formation,
+    preferred: season.defaultTactic,
+    staffCoachId: season.staffCoach?.hiredCoachId ?? null,
+    managerTraitId,
+  });
+}
+
 function simulateFullSingleRound(
   season: SeasonState,
   formation: FormationId,
@@ -2899,6 +2934,20 @@ function finalizeSeasonIfEnded(state: GameState): GameState {
     });
   }
   // If finalRank <= 4: globalAwards stays null until UCL completes (awarded ONCE after UCL!)
+  if (isStoryMode && !state.storyMode?.hasUcl) {
+    // v12.72.0: UCL이 없는 스토리 시나리오도 리그·컵 결과로 시즌 시상을 한 번 연다.
+    globalAwards = computeGlobalSeasonAwards({
+      allLeaguePlayerStats: finalSeason.allPlayerStats,
+      cupPlayerStats: finalSeason.cupPlayerStats,
+      uclPlayerStats: {},
+      leagueStandings: finalSeason.standings,
+      cup: finalSeason.cup,
+      ucl: null,
+      otherLeagues: finalOtherLeagues,
+      userLeagueId: finalSeason.leagueId,
+      excludeIds,
+    });
+  }
 
   const handoff = isStoryMode
     ? null
@@ -2997,6 +3046,7 @@ type GameAction =
     }
   | { type: 'SELECT_LEAGUE'; payload: { leagueId: LeagueId } }
   | { type: 'SET_NEXT_MATCH_TACTIC'; payload: { tactic: TacticId | null } }
+  | { type: 'SET_SKIP_AUTO_VARIATION'; payload: { enabled: boolean } }
   | { type: 'SET_NEXT_MATCH_GAMBIT'; payload: { gambit: PreMatchGambitId } }
   | { type: 'START_LIVE_MATCH' }
   | { type: 'ENTER_HALFTIME_LOCKER' }
@@ -3329,7 +3379,11 @@ type GameAction =
   | { type: 'RESET_PLAYER_TACTICS' }
   | { type: 'CLUBHOUSE_ENCOURAGE_PLAYER'; payload: { playerId: string } }
   | { type: 'COMPLETE_CLUBHOUSE_DRILL'; payload: ClubhouseDrillCompletionPayload }
-  | { type: 'RESET_GAME' };
+  | { type: 'RESET_GAME' }
+  /** v12.61: header "타이틀로" — leaves the run without deleting any save (story keeps its own slot). */
+  | { type: 'RETURN_TO_TITLE' }
+  /** v12.61: title "이어하기" — the career save loaded by the provider. */
+  | { type: 'RESUME_CAREER_SAVE'; payload: { savedState: GameState } };
 
 /**
  * v12.59.0 the tactic the user's side is playing right now in a live broadcast: the kick-off tactic in
@@ -3418,6 +3472,37 @@ function buildSafeOpponentLiveRoster(params: {
           .slice(0, needed)
       : [];
   return [...starters, ...extraBenchFromBase, ...depthBench];
+}
+
+/**
+ * v12.61: constraints for the user's one-click lineup optimize — injured / suspended players are kept
+ * out of the XI (they stay on the bench) and individual role holders keep a suitable slot.
+ */
+/** v12.62 the seeded stream for one stage of the user's live match (old saves fall back to the fixture id). */
+function liveMatchRng(halftime: LiveHalftimeState, stage: string): () => number {
+  return createMatchRng(`${halftime.resultSeed ?? halftime.fixtureId}|${stage}`);
+}
+
+function buildUserLineupConstraints(state: GameState): LineupConstraintOptions {
+  const conditionMap = state.season?.playerConditions;
+  let unavailableIds: Set<string> | null = null;
+  if (conditionMap) {
+    for (const p of [...state.starters, ...state.bench]) {
+      if (p && isPlayerUnavailable(conditionMap[p.id])) {
+        if (!unavailableIds) unavailableIds = new Set<string>();
+        unavailableIds.add(p.id);
+      }
+    }
+  }
+  // v12.72.0: 스토리에서는 '빠른 선발'이 집중 육성(각성 미션) 대상을 벤치로 빼지 않는다 (주 포지션 칸이 있을 때).
+  const storyFocusIds = state.storyMode
+    ? (state.season?.focusedDevelopmentPlayerIds ?? state.storyMode.awakeningFocusPlayerIds ?? [])
+    : [];
+  return {
+    unavailableIds,
+    individualRoles: state.playerTactics?.individualRoles ?? null,
+    ...(storyFocusIds.length > 0 ? { preferStartIds: new Set(storyFocusIds) } : {}),
+  };
 }
 
 function sanitizeRosterMapForUser(params: {
@@ -5036,6 +5121,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         state.formation,
         nextFormation,
         state.manager.traitId,
+        { individualRoles: state.playerTactics?.individualRoles ?? null },
       );
 
       // Re-sync draft active slot if switching formation mid-draft (only before spinning)
@@ -5083,6 +5169,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentTactic,
         state.manager.traitId,
         state.userClub.name,
+        buildUserLineupConstraints(state),
       );
 
       let nextDraft = state.draft;
@@ -5117,6 +5204,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentTactic,
         state.manager.traitId,
         state.userClub.name,
+        { individualRoles: state.playerTactics?.individualRoles ?? null },
       );
       return {
         ...state,
@@ -5272,6 +5360,48 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const excludeIds = getAllSquadIds(nextStarters, nextBench);
       const formationSlots = FORMATIONS[state.formation].slots;
 
+      // v12.61: auto-complete stays inside the draft budget. Each pick gets an even share of what is
+      // left (with headroom for one standout), and never eats the floor cost of the slots after it.
+      // v12.66: a reel of three clubs rarely holds anyone under OVR 73, so the reserve per open slot is
+      // what one of those costs; when nothing in a reel fits, the slot spins again before overspending
+      const AUTO_DRAFT_FLOOR_COST_M = computePlayerDraftCostM({ ovr: 73, isLegend: false });
+      const AUTO_DRAFT_RESPINS = 6;
+      let spentM = [...nextStarters, ...nextBench].reduce(
+        (sum, p) => sum + (p ? computePlayerDraftCostM(p) : 0),
+        0,
+      );
+      let slotsLeft =
+        nextStarters.slice(0, 11).filter((p) => !p).length +
+        Array.from({ length: 5 }, (_, i) => nextBench[i] ?? null).filter((p) => !p).length;
+      const pickWithinBudget = (
+        candidates: Player[],
+        score: (p: Player) => number,
+        respin?: () => Player[],
+      ): Player | undefined => {
+        const remaining = DRAFT_BUDGET_CAP_M - spentM;
+        const hardLimit = remaining - Math.max(0, slotsLeft - 1) * AUTO_DRAFT_FLOOR_COST_M;
+        const softLimit = Math.min(hardLimit, (remaining / Math.max(1, slotsLeft)) * 1.8);
+        const seen: Player[] = [];
+        let pool = candidates;
+        for (let attempt = 0; attempt <= AUTO_DRAFT_RESPINS; attempt += 1) {
+          seen.push(...pool);
+          const ranked = [...pool].sort((x, y) => score(y) - score(x));
+          const pick =
+            ranked.find((p) => computePlayerDraftCostM(p) <= softLimit) ??
+            ranked.find((p) => computePlayerDraftCostM(p) <= hardLimit);
+          if (pick) return pick;
+          if (!respin) break;
+          pool = respin();
+        }
+        if (seen.length === 0) return undefined;
+        return [...seen].sort((x, y) => computePlayerDraftCostM(x) - computePlayerDraftCostM(y))[0];
+      };
+      const commitPick = (p: Player) => {
+        spentM += computePlayerDraftCostM(p);
+        slotsLeft = Math.max(0, slotsLeft - 1);
+        excludeIds.add(p.id);
+      };
+
       for (let i = 0; i < 11; i += 1) {
         if (nextStarters[i]) continue;
         const slot = formationSlots[i];
@@ -5286,16 +5416,18 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 allowedLeagueIds: state.draftLeaguePool,
               });
         const allCandidates = reels.flatMap((r) => r.candidates);
-        const best = [...allCandidates].sort(
-          (a, b) =>
-            evaluatePositionFit(b, slot.subPosition, state.manager.traitId)
-              .effectiveOvr -
-            evaluatePositionFit(a, slot.subPosition, state.manager.traitId)
-              .effectiveOvr,
-        )[0];
+        const best = pickWithinBudget(
+          allCandidates,
+          (p) => evaluatePositionFit(p, slot.subPosition, state.manager.traitId).effectiveOvr,
+          () =>
+            spinClubRoulette(slot.subPosition, slot.position, excludeIds, {
+              legendRate: DEFAULT_ROULETTE_LEGEND_RATE,
+              allowedLeagueIds: state.draftLeaguePool,
+            }).flatMap((r) => r.candidates),
+        );
         if (best) {
           nextStarters[i] = best;
-          excludeIds.add(best.id);
+          commitPick(best);
         }
       }
 
@@ -5313,18 +5445,41 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 allowedLeagueIds: state.draftLeaguePool,
               });
         const allCandidates = reels.flatMap((r) => r.candidates);
-        const best = [...allCandidates].sort((a, b) => b.ovr - a.ovr)[0];
+        const best = pickWithinBudget(allCandidates, (p) => p.ovr, () =>
+          spinClubRoulette(slot.subPosition, slot.position, excludeIds, {
+            legendRate: DEFAULT_ROULETTE_LEGEND_RATE,
+            allowedLeagueIds: state.draftLeaguePool,
+          }).flatMap((r) => r.candidates),
+        );
         if (best) {
           nextBench[i] = best;
-          excludeIds.add(best.id);
+          commitPick(best);
         }
       }
+
+      // v12.61: one final best-XI pass, so the strongest players never open the season on the bench
+      const draftTactic = state.season?.defaultTactic ?? state.defaultTactic;
+      const optimized = optimizeBestLineup(
+        nextStarters,
+        nextBench,
+        state.formation,
+        draftTactic,
+        state.manager.traitId,
+        state.userClub.name,
+        { individualRoles: state.playerTactics?.individualRoles ?? null },
+      );
+      const finalStarters = optimized.starters.every((p) => p !== null)
+        ? optimized.starters
+        : nextStarters;
+      const finalBench = optimized.starters.every((p) => p !== null)
+        ? Array.from({ length: Math.max(5, nextBench.length) }, (_, i) => optimized.bench[i] ?? null)
+        : nextBench;
 
       return {
         ...state,
         phase: 'league_select',
-        starters: nextStarters,
-        bench: nextBench,
+        starters: finalStarters,
+        bench: finalBench,
         draft: {
           currentSlotType: 'bench',
           currentSlotIndex: 4,
@@ -5669,6 +5824,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       };
     }
 
+    case 'SET_SKIP_AUTO_VARIATION': {
+      if (!state.season) return state;
+      return {
+        ...state,
+        season: {
+          ...state.season,
+          skipAutoVariation: action.payload.enabled,
+        },
+      };
+    }
+
     case 'SET_NEXT_MATCH_GAMBIT': {
       if (!state.season) return state;
       return {
@@ -5715,6 +5881,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       let isKnockoutDecider = false;
       let aggHomeBeforeMatch: number | undefined;
       let aggAwayBeforeMatch: number | undefined;
+      let awayGoalsRule: boolean | undefined;
       let activeClubs: Club[] = state.season.clubs;
       let activeAiRosters: Record<string, Player[]> = state.season.aiRosters;
       let activeStandings = state.season.standings;
@@ -5741,6 +5908,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           isKnockoutDecider = ko.isDecider;
           aggHomeBeforeMatch = ko.aggHomeBeforeMatch;
           aggAwayBeforeMatch = ko.aggAwayBeforeMatch;
+          awayGoalsRule = ko.awayGoalsRule;
         }
       } else if (state.season.cup?.pendingStage) {
         const stage = state.season.cup.pendingStage;
@@ -5841,7 +6009,10 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         isStoryMode: Boolean(state.storyMode),
       });
 
+      // v12.62 the match's own seed, saved with its half-time state (no stage of it can be re-rolled)
+      const liveResultSeed = createLiveMatchSeed();
       const halftime = simulateFirstHalf({
+        rng: createMatchRng(`${liveResultSeed}|h1`),
         fixture: userFixture,
         homeClub,
         awayClub,
@@ -5878,11 +6049,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           ...state.season,
           liveHalftime: {
             ...halftime,
+            resultSeed: liveResultSeed,
             competition,
             competitionLabel,
             isKnockoutDecider,
             aggHomeBeforeMatch,
             aggAwayBeforeMatch,
+            ...(awayGoalsRule ? { awayGoalsRule: true } : {}),
             preMatchStarters: [...state.starters],
             preMatchBench: [...state.bench],
             preMatchFormation: state.formation,
@@ -6061,6 +6234,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       );
 
       const userMatchResult = simulateSecondHalf({
+        rng: liveMatchRng(halftime, 'h2'),
         halftime: {
           ...halftime,
           touchlineTimeline: nextTimeline,
@@ -6279,6 +6453,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       });
 
       const updatedResult = resimulateRemainingSecondHalf({
+        rng: liveMatchRng(halftime, `r2-${minute}`),
         halftime,
         currentResult,
         fromMinute: minute,
@@ -6493,6 +6668,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       if (halftime.phase === 'first_half') {
         const updatedHalftime = resimulateRemainingFirstHalf({
+          rng: liveMatchRng(halftime, `r1-${minute}`),
           halftime,
           fromMinute: minute,
           homeClub,
@@ -6516,6 +6692,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       if (halftime.phase === 'second_half' && halftime.fullMatchResult) {
         const updatedResult = resimulateRemainingSecondHalf({
+          rng: liveMatchRng(halftime, `r2-${minute}`),
           halftime: {
             ...halftime,
             touchlineDirectives: directives,
@@ -6551,6 +6728,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       ) {
         const endMinute: 105 | 120 = halftime.phase === 'extra_time' ? 105 : 120;
         const updatedEtResult = resimulateRemainingExtraTime({
+          rng: liveMatchRng(halftime, `ret-${minute}`),
           halftime: {
             ...halftime,
             touchlineDirectives: directives,
@@ -6762,6 +6940,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         halftime.touchlineDirectives,
       );
       const et1Result = simulateExtraTimeFirstHalf({
+        rng: liveMatchRng(halftime, 'et1'),
         baseResult,
         homeClub: clubsById[halftime.homeTeamId],
         awayClub: clubsById[halftime.awayTeamId],
@@ -6961,6 +7140,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       );
 
       const et2FullResult = simulateExtraTimeSecondHalfAndPenalties({
+        rng: liveMatchRng(halftime, 'et2'),
         et1Result,
         homeClub: clubsById[halftime.homeTeamId],
         awayClub: clubsById[halftime.awayTeamId],
@@ -6992,6 +7172,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         },
         aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
         aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
+        awayGoalsRule: halftime.awayGoalsRule,
         extraTimeSubIds,
       });
 
@@ -7123,6 +7304,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           const safeOppRoster = getSafeCommitOppRoster(clubsById);
           const allSubsSoFar = halftime.liveSubs ?? [];
           finalRes = simulateExtraTimeSecondHalfAndPenalties({
+            rng: liveMatchRng(halftime, 'et2'),
             et1Result: et1Base,
             homeClub: clubsById[halftime.homeTeamId],
             awayClub: clubsById[halftime.awayTeamId],
@@ -7147,15 +7329,22 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             },
             aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
             aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
+            awayGoalsRule: halftime.awayGoalsRule,
             extraTimeSubIds: allSubsSoFar
               .filter((r) => r.minute >= 90)
               .map((r) => r.inPlayerId),
           });
         } else if (halftime.isKnockoutDecider && !finalRes.extraTime) {
           // If user clicked instant finish while a knockout decider was drawn at 90', resolve ET/PK cleanly!
-          const aggH = (halftime.aggHomeBeforeMatch ?? 0) + finalRes.homeGoals;
-          const aggA = (halftime.aggAwayBeforeMatch ?? 0) + finalRes.awayGoals;
-          if (aggH === aggA) {
+          if (
+            isTwoLegTieLevel({
+              aggHomeBefore: halftime.aggHomeBeforeMatch,
+              aggAwayBefore: halftime.aggAwayBeforeMatch,
+              homeGoals: finalRes.homeGoals,
+              awayGoals: finalRes.awayGoals,
+              awayGoalsRule: halftime.awayGoalsRule,
+            })
+          ) {
             const userTactic =
               action.payload?.secondHalfTactic ??
               (halftime.isUserHome ? finalRes.homeTactic : finalRes.awayTactic);
@@ -7178,6 +7367,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             const clubsById = buildClubsById(ratings);
             const safeOppRoster = getSafeCommitOppRoster(clubsById);
             finalRes = simulateExtraTimeAndPenalties({
+              rng: liveMatchRng(halftime, 'et'),
               baseResult: finalRes,
               homeClub: clubsById[halftime.homeTeamId],
               awayClub: clubsById[halftime.awayTeamId],
@@ -7202,6 +7392,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               },
               aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
               aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
+              awayGoalsRule: halftime.awayGoalsRule,
             });
           }
         }
@@ -7243,6 +7434,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           : [];
 
       let userMatchResult = simulateSecondHalf({
+        rng: liveMatchRng(halftime, 'h2'),
         halftime,
         homeClub: clubsById[halftime.homeTeamId],
         awayClub: clubsById[halftime.awayTeamId],
@@ -7276,13 +7468,18 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       });
 
       if (halftime.isKnockoutDecider) {
-        const aggH =
-          (halftime.aggHomeBeforeMatch ?? 0) + userMatchResult.homeGoals;
-        const aggA =
-          (halftime.aggAwayBeforeMatch ?? 0) + userMatchResult.awayGoals;
-        if (aggH === aggA) {
+        if (
+          isTwoLegTieLevel({
+            aggHomeBefore: halftime.aggHomeBeforeMatch,
+            aggAwayBefore: halftime.aggAwayBeforeMatch,
+            homeGoals: userMatchResult.homeGoals,
+            awayGoals: userMatchResult.awayGoals,
+            awayGoalsRule: halftime.awayGoalsRule,
+          })
+        ) {
           const safeOppEt = getSafeCommitOppRoster(clubsById);
           userMatchResult = simulateExtraTimeAndPenalties({
+            rng: liveMatchRng(halftime, 'et'),
             baseResult: userMatchResult,
             homeClub: clubsById[halftime.homeTeamId],
             awayClub: clubsById[halftime.awayTeamId],
@@ -7305,6 +7502,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             },
             aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
             aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
+            awayGoalsRule: halftime.awayGoalsRule,
           });
         }
       }
@@ -7366,9 +7564,16 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       // Preserve the 90-minute result before precomputing ET so mid-2nd-half takeover can play fresh ET/subs
       const streamResult90 = res90;
-      const aggH = (ht2.aggHomeBeforeMatch ?? 0) + res90.homeGoals;
-      const aggA = (ht2.aggAwayBeforeMatch ?? 0) + res90.awayGoals;
-      if (ht2.isKnockoutDecider && aggH === aggA) {
+      if (
+        ht2.isKnockoutDecider &&
+        isTwoLegTieLevel({
+          aggHomeBefore: ht2.aggHomeBeforeMatch,
+          aggAwayBefore: ht2.aggAwayBeforeMatch,
+          homeGoals: res90.homeGoals,
+          awayGoals: res90.awayGoals,
+          awayGoalsRule: ht2.awayGoalsRule,
+        })
+      ) {
         next = gameReducer(next, {
           type: 'START_EXTRA_TIME_BROADCAST',
           payload: {
@@ -7561,8 +7766,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
-      const activeTactic =
-        state.season.nextMatchTactic ?? state.season.defaultTactic;
+      const activeTactic = resolveSkipMatchTactic(
+        state.season,
+        state.formation,
+        state.manager.traitId,
+      );
 
       // UCL 1-match skip
       if (state.phase === 'ucl' && state.season.ucl) {
@@ -7888,13 +8096,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
+      // v12.63.0: next-match tactic first, else the assistant's auto-variation of the default
+      const skipTactic = resolveSkipMatchTactic(
+        state.season,
+        state.formation,
+        state.manager.traitId,
+      );
+
       // Resolve any pending cup stage first so cup stays strictly synchronized with league
       let workingSeason = state.season;
       if (workingSeason.cup?.pendingStage) {
         workingSeason = syncCupAfterRound({
           season: workingSeason,
           formation: state.formation,
-          tactic: workingSeason.defaultTactic,
+          tactic: skipTactic,
           managerTraitId: state.manager.traitId,
           starters: filledStarters,
           bench: filledBench,
@@ -7915,7 +8130,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       let nextSeason = simulateFullSingleRound(
         workingSeason,
         state.formation,
-        workingSeason.defaultTactic,
+        skipTactic,
         state.manager.traitId,
         filledStarters,
         filledBench,
@@ -7932,10 +8147,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         },
       );
 
+      nextSeason = { ...nextSeason, nextMatchTactic: null };
       nextSeason = syncCupAfterRound({
         season: nextSeason,
         formation: state.formation,
-        tactic: nextSeason.defaultTactic,
+        tactic: skipTactic,
         managerTraitId: state.manager.traitId,
         starters: filledStarters,
         bench: filledBench,
@@ -8046,7 +8262,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
-          tactic: currentSeason.defaultTactic,
+          tactic: resolveSkipMatchTactic(currentSeason, state.formation, state.manager.traitId),
           managerTraitId: state.manager.traitId,
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
@@ -8103,10 +8319,15 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         const loopBench = workingBenchSlots.filter(
           (p): p is Player => p !== null,
         );
+        const loopTactic = resolveSkipMatchTactic(
+          currentSeason,
+          state.formation,
+          state.manager.traitId,
+        );
         currentSeason = simulateFullSingleRound(
           currentSeason,
           state.formation,
-          currentSeason.defaultTactic,
+          loopTactic,
           state.manager.traitId,
           loopStarters,
           loopBench,
@@ -8117,6 +8338,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             teamStyle: state.teamStyle,
           },
         );
+        currentSeason = { ...currentSeason, nextMatchTactic: null };
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
           currentSeason.awakenedPlayers,
@@ -8129,7 +8351,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
-          tactic: currentSeason.defaultTactic,
+          tactic: resolveSkipMatchTactic(currentSeason, state.formation, state.manager.traitId),
           managerTraitId: state.manager.traitId,
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
@@ -8254,7 +8476,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
-          tactic: currentSeason.defaultTactic,
+          tactic: resolveSkipMatchTactic(currentSeason, state.formation, state.manager.traitId),
           managerTraitId: state.manager.traitId,
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
@@ -8300,10 +8522,15 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ) {
           break;
         }
+        const loopTactic = resolveSkipMatchTactic(
+          currentSeason,
+          state.formation,
+          state.manager.traitId,
+        );
         currentSeason = simulateFullSingleRound(
           currentSeason,
           state.formation,
-          currentSeason.defaultTactic,
+          loopTactic,
           state.manager.traitId,
           workingStartersSlots.filter((p): p is Player => p !== null),
           workingBenchSlots.filter((p): p is Player => p !== null),
@@ -8314,6 +8541,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             teamStyle: state.teamStyle,
           },
         );
+        currentSeason = { ...currentSeason, nextMatchTactic: null };
         workingStartersSlots = applyAwakenedPlayersToSlots(
           workingStartersSlots,
           currentSeason.awakenedPlayers,
@@ -8325,7 +8553,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentSeason = syncCupAfterRound({
           season: currentSeason,
           formation: state.formation,
-          tactic: currentSeason.defaultTactic,
+          tactic: resolveSkipMatchTactic(currentSeason, state.formation, state.manager.traitId),
           managerTraitId: state.manager.traitId,
           starters: workingStartersSlots.filter((p): p is Player => p !== null),
           bench: workingBenchSlots.filter((p): p is Player => p !== null),
@@ -8475,7 +8703,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 marketValueM: target.marketValueM,
                 message:
                   target.nfsReason ??
-                  `${target.clubName}의 핵심 에이스 ${target.player.name}는 현재 판매 불가(NFS) 상태입니다.`,
+                  `${target.clubName}의 핵심 에이스 ${josa(target.player.name, '은/는')} 현재 판매 불가(NFS) 상태입니다.`,
               },
             },
           },
@@ -9203,7 +9431,35 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
     case 'CASH_BUY_PLAYER': {
       if (!state.season) return state;
+      // v12.61: the fee is re-checked here — no real deal (shock bargain −35%, winter special −30%,
+      // depreciation −20%) ever goes below 40% of market value, so an edited payload cannot buy for free.
+      const requestedBuyFeeM = Number(action.payload.feeM);
+      if (!Number.isFinite(requestedBuyFeeM) || requestedBuyFeeM < 0) return state;
+      const buyFeeBelowFloor =
+        requestedBuyFeeM <
+        Math.floor(computePlayerMarketValueM(action.payload.targetPlayer) * CASH_BUY_MIN_FEE_RATIO);
+      const buyFeeFloorMessage = `${action.payload.targetPlayer.name} 영입 제시액이 너무 낮습니다. 시장 가치의 40% 이상을 제시하세요.`;
       if (state.phase === 'offseason' && state.dynasty?.offseason) {
+        const off = state.dynasty.offseason;
+        // NFS and other locks keep their own message; the fee floor only speaks for open targets.
+        if (buyFeeBelowFloor && !isPlayerMarkedNfs(action.payload.targetPlayer.id, off.nfsPlayerIds)) {
+          return {
+            ...state,
+            dynasty: {
+              ...state.dynasty,
+              offseason: { ...off, summerLastMessage: buyFeeFloorMessage },
+            },
+          };
+        }
+        if (buyFeeBelowFloor) {
+          const blocked = handleOffseasonDirectCashBuy(state, action.payload);
+          // Only accept the helper's answer when it refused the deal (NFS lock message).
+          return blocked.season?.budgetState?.transferCashM === state.season.budgetState?.transferCashM &&
+            blocked.starters === state.starters &&
+            blocked.bench === state.bench
+            ? blocked
+            : state;
+        }
         return handleOffseasonDirectCashBuy(state, action.payload);
       }
       if (!state.season.transferMarket.isOpen) return state;
@@ -9278,6 +9534,16 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               ...tm,
               lastActionMessage: `${targetPlayer.name} 선수는 이번 이적시장 협상이 이미 결렬되어 재협상할 수 없습니다.`,
             },
+          },
+        };
+      }
+
+      if (buyFeeBelowFloor) {
+        return {
+          ...state,
+          season: {
+            ...state.season,
+            transferMarket: { ...tm, lastActionMessage: buyFeeFloorMessage },
           },
         };
       }
@@ -9507,15 +9773,29 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
     case 'CASH_SELL_PLAYER': {
       if (!state.season) return state;
+      // v12.61: the agreed fee comes from the screen; the reducer re-checks it against the player's
+      // market value so an edited payload can never mint cash. Real offers top out near +40%
+      // (summer premium bids) with a €25M floor, so the ceiling sits above every genuine offer.
+      const sellTarget = [...state.starters, ...state.bench].find(
+        (p): p is Player => Boolean(p) && p!.id === action.payload.playerId,
+      );
+      if (!sellTarget) return state;
+      const sellCeilingM = Math.max(
+        CASH_SELL_MIN_CEILING_M,
+        Math.round(computePlayerMarketValueM(sellTarget) * CASH_SELL_MAX_OFFER_RATIO) + 2,
+      );
+      const requestedCashM = Number(action.payload.cashM);
+      if (!Number.isFinite(requestedCashM) || requestedCashM < 0) return state;
+      const sellPayload =
+        requestedCashM > sellCeilingM ? { ...action.payload, cashM: sellCeilingM } : action.payload;
       if (state.phase === 'offseason' && state.dynasty?.offseason) {
-        return handleOffseasonDirectCashSell(state, action.payload);
+        return handleOffseasonDirectCashSell(state, sellPayload);
       }
       if (!state.season.transferMarket.isOpen) return state;
       const tm = state.season.transferMarket;
       if (tm.pendingHijack) return state;
 
-      const { playerId, buyingClub, buyingLeagueId, cashM, isQuickSale } =
-        action.payload;
+      const { playerId, buyingClub, buyingLeagueId, cashM, isQuickSale } = sellPayload;
       if (isQuickSale && (tm.quickSaleUsedPlayerIds ?? []).includes(playerId)) {
         return {
           ...state,
@@ -10028,7 +10308,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             failedNegotiationIds: nextFailedNeg,
             winterBargainPool: nextBargains,
             winterLoanPool: nextLoansPool,
-            lastActionMessage: `영입 포기: ${hijack.targetPlayer.name} 선수가 ${hijack.hijackingClub.name}(으)로 최종 하이재킹 이적했습니다.`,
+            lastActionMessage: `영입 포기: ${hijack.targetPlayer.name} 선수가 ${josa(hijack.hijackingClub.name, '으로/로')} 최종 하이재킹 이적했습니다.`,
           },
         },
       });
@@ -10562,8 +10842,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
-      const activeTactic =
-        state.season.nextMatchTactic ?? state.season.defaultTactic;
+      const activeTactic = resolveSkipMatchTactic(
+        state.season,
+        state.formation,
+        state.manager.traitId,
+      );
       const { chem, ratings, staffCoachId } = computeUserChemAndRatings({
         userClubName: state.userClub.name,
         formation: state.formation,
@@ -10786,8 +11069,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       const filledStarters = state.starters.filter((p): p is Player => p !== null);
       const filledBench = state.bench.filter((p): p is Player => p !== null);
-      const activeTactic =
-        state.season.nextMatchTactic ?? state.season.defaultTactic;
+      const activeTactic = resolveSkipMatchTactic(
+        state.season,
+        state.formation,
+        state.manager.traitId,
+      );
       const workingConditions: PlayerConditionMap = {
         ...state.season.playerConditions,
       };
@@ -11219,8 +11505,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       let nextTrackers = state.season.achievementTrackers;
 
       if (finalUcl && !finalUcl.completed) {
-        const activeTactic =
-          state.season.nextMatchTactic ?? state.season.defaultTactic;
+        const activeTactic = resolveSkipMatchTactic(
+          state.season,
+          state.formation,
+          state.manager.traitId,
+        );
         const chem = calculateChemistry(
           state.formation,
           filledStarters,
@@ -11748,7 +12037,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                   lastOfferResult: traded.season.transferMarket.lastOfferResult
                     ? {
                         ...traded.season.transferMarket.lastOfferResult,
-                        message: `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
+                        message: `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${hijack.targetPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
                       }
                     : null,
                 },
@@ -11836,7 +12125,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
                 receivedPlayers: [signedPlayer],
                 probability: 100,
                 marketValueM: totalCostM,
-                message: `🔥 하이재킹 맞불 성공! ${hijack.hijackingClub.name}을(를) 제치고 ${signedPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
+                message: `🔥 하이재킹 맞불 성공! ${josa(hijack.hijackingClub.name, '을/를')} 제치고 ${signedPlayer.name} 영입 확정! (총 €${totalCostM}M)`,
               },
             },
           },
@@ -11960,7 +12249,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               outPlayer: hijack.targetPlayer,
               probability: 0,
               marketValueM: hijack.matchCashRequiredM,
-              message: `💸 영입 철회: ${hijack.hijackingClub.name}이(가) ${hijack.targetPlayer.name}을(를) 최종 하이재킹했습니다!`,
+              message: `💸 영입 철회: ${josa(hijack.hijackingClub.name, '이/가')} ${josa(hijack.targetPlayer.name, '을/를')} 최종 하이재킹했습니다!`,
             },
           },
         },
@@ -12486,6 +12775,17 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
     case 'COMPLETE_CLUBHOUSE_DRILL': {
       return applyClubhouseDrillResult(state, action.payload).nextState;
+    }
+
+    case 'RETURN_TO_TITLE': {
+      clearPhase2Handoff();
+      return hydrateWithPersistedProfile(createInitialState());
+    }
+
+    case 'RESUME_CAREER_SAVE': {
+      const saved = action.payload.savedState;
+      if (!saved || saved.storyMode || saved.phase === 'title') return state;
+      return saved;
     }
 
     case 'RESET_GAME': {
@@ -13686,25 +13986,47 @@ export function compactGameStateForStorage(
       }
     : state.dynasty;
 
+  // v12.64: the season-end handoff (~370K chars: both squads, every league's stats and awards) is
+  // already written to its own key by savePhase2Handoff. Its only reader in the save, the season
+  // summary's UCL qualifier table, uses season.uclQualifiedSummary first and can rebuild the rest
+  // from the season itself, so the copy inside the career save is dropped.
+  const keepPhase2Handoff =
+    state.phase2Handoff !== null && !season.uclQualifiedSummary && !aggressive;
+
   return {
     ...state,
+    phase2Handoff: keepPhase2Handoff ? state.phase2Handoff : null,
     season: sanitizedSeason,
     ...(sanitizedDynasty ? { dynasty: sanitizedDynasty } : {}),
   };
+}
+
+/** v12.61: ceiling for a sale fee relative to market value (real offers reach about +40%). */
+const CASH_SELL_MAX_OFFER_RATIO = 1.6;
+/** v12.61: summer bids have a €25M floor, so the ceiling never drops below this. */
+const CASH_SELL_MIN_CEILING_M = 30;
+/** v12.61: lowest fee any real purchase reaches relative to market value. */
+const CASH_BUY_MIN_FEE_RATIO = 0.4;
+
+/** Which save slot a state is written to (`null` = not written: hub / setup / career title). */
+function resolvePersistSlot(state: GameState): 'story' | 'career' | null {
+  if (
+    state.phase === 'story_hub' ||
+    state.phase === 'story_setup' ||
+    (!state.storyMode && state.phase === 'title')
+  ) {
+    return null;
+  }
+  return state.storyMode ? 'story' : 'career';
 }
 
 export function persistGameStateToStorage(state: GameState): boolean {
   if (typeof window === 'undefined') return false;
   // Never clobber normal career save when browsing Story Hub, Story Setup, or Title screen
   // (explicit RESET_GAME already removes GAME_STORAGE_KEY directly).
-  if (
-    state.phase === 'story_hub' ||
-    state.phase === 'story_setup' ||
-    (!state.storyMode && state.phase === 'title')
-  ) {
-    return true;
-  }
-  const targetKey = state.storyMode ? STORY_ACTIVE_SAVE_KEY : GAME_STORAGE_KEY;
+  const slot = resolvePersistSlot(state);
+  if (slot === null) return true;
+  const targetKey = slot === 'story' ? STORY_ACTIVE_SAVE_KEY : GAME_STORAGE_KEY;
   const storage = window.localStorage;
   if (!storage) return false;
   try {
@@ -14165,11 +14487,12 @@ function migrateYouthAndFaOnSaveLoad(parsed: GameState): GameState {
 }
 
 export function loadSavedGameState(): GameState {
+  let raw: string | null = null;
   try {
     if (typeof window === 'undefined' || !window.localStorage) {
       return createInitialState();
     }
-    const raw = window.localStorage.getItem(GAME_STORAGE_KEY);
+    raw = window.localStorage.getItem(GAME_STORAGE_KEY);
     if (!raw) return hydrateWithPersistedProfile(createInitialState());
     const parsed = JSON.parse(raw) as GameState;
     if (
@@ -14784,10 +15107,59 @@ export function loadSavedGameState(): GameState {
       }
       return parsed;
     }
+    // v12.61: an unreadable save is copied to the backup slot before a new career can overwrite it
+    backupUnreadableSave(raw);
     return hydrateWithPersistedProfile(createInitialState());
   } catch {
+    backupUnreadableSave(raw);
     return hydrateWithPersistedProfile(createInitialState());
   }
+}
+
+/**
+ * v12.61: provider boot. After the error screen's "타이틀로", one boot opens the title screen without
+ * reading (or touching) the career save; otherwise the save loads as before.
+ */
+export interface CareerSaveSummary {
+  phase: GamePhase;
+  clubName: string;
+  seasonNumber: number;
+  round: number | null;
+  totalRounds: number | null;
+}
+
+/** v12.61: what the title "이어하기" button shows. `null` = no career in progress. */
+export function readCareerSaveSummary(): CareerSaveSummary | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(GAME_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<GameState> | null;
+    if (!parsed || typeof parsed.phase !== 'string' || parsed.storyMode) return null;
+    if (parsed.phase === 'title' || parsed.phase === 'story_hub' || parsed.phase === 'story_setup') {
+      return null;
+    }
+    const season = parsed.season ?? null;
+    const seasonNumber = Number(
+      parsed.dynasty?.currentSeasonNumber ?? season?.seasonNumber ?? 1,
+    );
+    return {
+      phase: parsed.phase,
+      clubName: String(parsed.userClub?.name ?? ''),
+      seasonNumber: Number.isFinite(seasonNumber) ? seasonNumber : 1,
+      round: typeof season?.currentRound === 'number' ? season.currentRound : null,
+      totalRounds: typeof season?.totalRounds === 'number' ? season.totalRounds : null,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function bootGameState(): GameState {
+  if (consumeBootToTitleFlag()) {
+    return hydrateWithPersistedProfile(createInitialState());
+  }
+  return loadSavedGameState();
 }
 
 export type LegacyModalTab =
@@ -14798,6 +15170,9 @@ export type LegacyModalTab =
 
 interface GameContextValue {
   state: GameState;
+  /** v12.61: the last save write failed (storage full / blocked); a small notice offers an export. */
+  saveFailed: boolean;
+  dismissSaveFailed: () => void;
   activeTactic: TacticId;
   chemistry: ChemistryResult;
   ratings: TeamRatings;
@@ -14881,6 +15256,7 @@ interface GameContextValue {
   ) => void;
   selectLeague: (leagueId: LeagueId) => void;
   setNextMatchTactic: (tactic: TacticId | null) => void;
+  setSkipAutoVariation: (enabled: boolean) => void;
   setNextMatchGambit: (gambit: PreMatchGambitId) => void;
   startLiveMatch: () => void;
   enterHalftimeLocker: () => void;
@@ -14986,6 +15362,10 @@ interface GameContextValue {
   dismissInjuryReturnToast: (id?: string) => void;
   dismissRolePlaystyleToast: (id?: string) => void;
   resetGame: () => void;
+  /** v12.61: back to the title screen; every save is kept. */
+  returnToTitle: () => void;
+  /** v12.61: loads the career save from the title. Returns false when there is none. */
+  resumeCareerSave: () => boolean;
   // Story Mode state & actions (fully isolated from normal career & global ranking)
   storyCodex: StoryCodexStorage;
   storyChecklist: StoryChecklistSummary | null;
@@ -15099,7 +15479,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(
     gameReducer,
     undefined,
-    loadSavedGameState,
+    bootGameState,
   );
   const [legacyState, setLegacyState] = useState<LegacyStorageState>(() =>
     loadLegacyState(),
@@ -15195,30 +15575,69 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [recentUnlocks, setRecentUnlocks] = useState<string[]>([]);
 
   const latestStateRef = useRef<GameState>(state);
+  const persistTimerRef = useRef<number | null>(null);
+  const persistedStateRef = useRef<GameState | null>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
 
-  // Persist synchronously right after React commits (before browser paint) so a quick refresh
-  // after spinning roulette, transferring, or finishing a match can NEVER roll back to the past.
+  /** Writes the latest state now (coalesced: unchanged state is never written twice). */
+  const flushPersist = useCallback(() => {
+    if (persistTimerRef.current !== null) {
+      window.clearTimeout(persistTimerRef.current);
+      persistTimerRef.current = null;
+    }
+    const latest = latestStateRef.current;
+    if (persistedStateRef.current === latest) return;
+    persistedStateRef.current = latest;
+    const ok = persistGameStateToStorage(latest);
+    setSaveFailed((prev) => (prev === !ok ? prev : !ok));
+  }, []);
+
+  // v12.61: the save is written right after paint (one timer per burst of dispatches) instead of
+  // blocking every commit; tab close / refresh / backgrounding still flush it synchronously below,
+  // so a quick refresh after a roulette spin, transfer or match still never rolls back.
   useLayoutEffect(() => {
+    // A switch between save slots (career ↔ story ↔ title) writes the pending state first, so the
+    // last move of the slot being left is never lost to the deferred write.
+    const prev = latestStateRef.current;
+    if (
+      persistTimerRef.current !== null &&
+      prev !== state &&
+      resolvePersistSlot(prev) !== resolvePersistSlot(state)
+    ) {
+      flushPersist();
+    }
     latestStateRef.current = state;
-    persistGameStateToStorage(state);
     if (state.storyMode && state.season) {
       setActiveStorySaveAvailable(true);
     }
-  }, [state]);
+    if (typeof window === 'undefined') return;
+    if (persistTimerRef.current === null) {
+      persistTimerRef.current = window.setTimeout(() => {
+        persistTimerRef.current = null;
+        flushPersist();
+      }, 0);
+    }
+  }, [state, flushPersist]);
 
   // Safety flush on tab close / mobile browser refresh / backgrounding
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const flushNow = () => {
-      persistGameStateToStorage(latestStateRef.current);
+      flushPersist();
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flushPersist();
     };
     window.addEventListener('pagehide', flushNow);
     window.addEventListener('beforeunload', flushNow);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       window.removeEventListener('pagehide', flushNow);
       window.removeEventListener('beforeunload', flushNow);
+      document.removeEventListener('visibilitychange', onVisibility);
+      flushPersist();
     };
-  }, []);
+  }, [flushPersist]);
 
   // v12.59.0 during a live broadcast the team plays the tactic of the half in play (chosen at half-time)
   const activeTactic: TacticId =
@@ -15844,6 +16263,21 @@ export function GameProvider({ children }: { children: ReactNode }) {
     dispatch({ type: 'EXIT_STORY_TO_TITLE' });
   }, []);
 
+  const returnToTitle = useCallback(() => {
+    resetBlockingModalFlags();
+    setGlobalTop15Celebration(null);
+    setStoryLastNewBest(false);
+    dispatch({ type: 'RETURN_TO_TITLE' });
+  }, [resetBlockingModalFlags]);
+
+  const resumeCareerSave = useCallback((): boolean => {
+    const saved = loadSavedGameState();
+    if (saved.storyMode || saved.phase === 'title') return false;
+    resetBlockingModalFlags();
+    dispatch({ type: 'RESUME_CAREER_SAVE', payload: { savedState: saved } });
+    return true;
+  }, [resetBlockingModalFlags]);
+
   const abandonStorySave = useCallback(() => {
     clearActiveStorySave();
     setActiveStorySaveAvailable(false);
@@ -15930,9 +16364,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
+  const dismissSaveFailed = useCallback(() => setSaveFailed(false), []);
+
   const value = useMemo<GameContextValue>(
     () => ({
       state,
+      saveFailed,
+      dismissSaveFailed,
       activeTactic,
       chemistry,
       ratings,
@@ -16010,6 +16448,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       },
       setNextMatchTactic: (tactic) =>
         dispatch({ type: 'SET_NEXT_MATCH_TACTIC', payload: { tactic } }),
+      setSkipAutoVariation: (enabled) =>
+        dispatch({ type: 'SET_SKIP_AUTO_VARIATION', payload: { enabled } }),
       setNextMatchGambit: (gambit) =>
         dispatch({ type: 'SET_NEXT_MATCH_GAMBIT', payload: { gambit } }),
       startLiveMatch: () => dispatch({ type: 'START_LIVE_MATCH' }),
@@ -16172,6 +16612,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
         setLastGlobalSubmitResult(null);
         dispatch({ type: 'RESET_GAME' });
       },
+      returnToTitle,
+      resumeCareerSave,
       storyCodex,
       storyChecklist,
       storyLastNewBest,
@@ -16315,6 +16757,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }),
     [
       state,
+      saveFailed,
+      dismissSaveFailed,
       activeTactic,
       chemistry,
       ratings,
@@ -16359,6 +16803,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
       enterStorySetup,
       setStoryManagerTrait,
       startStorySeason,
+      returnToTitle,
+      resumeCareerSave,
       resumeStorySave,
       exitStoryToTitle,
       abandonStorySave,

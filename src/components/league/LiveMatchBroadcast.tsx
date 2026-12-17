@@ -99,6 +99,7 @@ import { PitchMatch2D } from './PitchMatch2D';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
 import type { PitchLiveHalfReport } from './PitchMatch2D';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
+import { isTwoLegTieLevel } from '../../engine/twoLegTieRules';
 
 export interface LiveMatchBroadcastOverride {
   state: {
@@ -367,6 +368,9 @@ export function LiveMatchBroadcast({
 
   // Snapshot 1st-half starters once per fixture so starts vs subAppearances are exact
   const firstHalfStartersRef = useRef<Player[]>([]);
+  // v12.68.0: the locker-room scroll position must not carry into the second half
+  const broadcastScrollRef = useRef<HTMLDivElement>(null);
+  const [counterChipOpen, setCounterChipOpen] = useState(false);
   const lastFixtureIdRef = useRef<string | null>(null);
   // v12.38 one sprite/ball strip bake per match: the pitch unmounts at half-time, the strips stay here
   const [pitchRenderAssets] = useState(() => new PitchRenderAssetCache());
@@ -685,8 +689,13 @@ export function LiveMatchBroadcast({
       const isTiedKo = Boolean(
         halftime.isKnockoutDecider &&
           fr &&
-          (halftime.aggHomeBeforeMatch ?? 0) + (fr.homeGoals90 ?? fr.homeGoals) ===
-            (halftime.aggAwayBeforeMatch ?? 0) + (fr.awayGoals90 ?? fr.awayGoals),
+          isTwoLegTieLevel({
+            aggHomeBefore: halftime.aggHomeBeforeMatch,
+            aggAwayBefore: halftime.aggAwayBeforeMatch,
+            homeGoals: fr.homeGoals90 ?? fr.homeGoals,
+            awayGoals: fr.awayGoals90 ?? fr.awayGoals,
+            awayGoalsRule: halftime.awayGoalsRule,
+          }),
       );
       if (isTiedKo) {
         halfCompleteTimerRef.current = window.setTimeout(() => {
@@ -813,10 +822,13 @@ export function LiveMatchBroadcast({
   const needsExtraTimeAt90 = Boolean(
     halftime.isKnockoutDecider &&
       fullResult &&
-      (halftime.aggHomeBeforeMatch ?? 0) +
-        (fullResult.homeGoals90 ?? fullResult.homeGoals) ===
-        (halftime.aggAwayBeforeMatch ?? 0) +
-          (fullResult.awayGoals90 ?? fullResult.awayGoals),
+      isTwoLegTieLevel({
+        aggHomeBefore: halftime.aggHomeBeforeMatch,
+        aggAwayBefore: halftime.aggAwayBeforeMatch,
+        homeGoals: fullResult.homeGoals90 ?? fullResult.homeGoals,
+        awayGoals: fullResult.awayGoals90 ?? fullResult.awayGoals,
+        awayGoalsRule: halftime.awayGoalsRule,
+      }),
   );
   const penaltiesData = fullResult?.extraTime?.penalties ?? null;
   const isPenaltiesDone =
@@ -1484,6 +1496,8 @@ export function LiveMatchBroadcast({
       subPlayerIds: subbedInIds,
       firstHalfStarters: firstHalfStartersRef.current,
     });
+    const scrollEl = broadcastScrollRef.current;
+    if (scrollEl) scrollEl.scrollTop = 0;
   };
 
   const handleOpenLiveSub = () => {
@@ -2483,16 +2497,37 @@ export function LiveMatchBroadcast({
         </div>
 
         {/* Scrollable Content */}
-        <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2 sm:p-3 space-y-2">
+        <div
+          ref={broadcastScrollRef}
+          className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-2 sm:p-3 space-y-2"
+        >
           {/* Compact Live Scoreboard & Stats Strip */}
           <div className="rounded-lg border border-line bg-canvas px-2.5 sm:px-3 py-1.5 space-y-1.5">
             {/* 1-Line Opposing-Manager Pre-Match / 1st-Half Tactical Counter Notification */}
             {(phase === 'first_half' || phase === 'halftime') &&
               activePreMatchCounter &&
               preMatchCounterRevealed && (
-                <div className="flex items-center justify-center gap-1.5 rounded-md border border-rose-500/40 bg-rose-500/10 px-2.5 py-1 text-[11px] font-bold text-rose-200">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-rose-400" />
-                  <span className="truncate">{activePreMatchCounter.headline}</span>
+                // v12.68.0: a small chip instead of a full-width banner; the full line is in the tooltip
+                <div className="flex flex-col items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setCounterChipOpen((v) => !v)}
+                    aria-expanded={counterChipOpen}
+                    className="inline-flex max-w-full items-center gap-1 rounded-md border border-rose-500/35 bg-rose-500/[0.08] px-2 py-0.5 text-[10.5px] font-bold text-rose-200 cursor-pointer"
+                    title={activePreMatchCounter.headline}
+                  >
+                    <AlertTriangle className="w-3 h-3 shrink-0 text-rose-400" />
+                    <span className="truncate">
+                      파훼 · {TACTICS[activePreMatchCounter.originalTactic]?.shortName ?? activePreMatchCounter.originalTactic}
+                      {' → '}
+                      {TACTICS[activePreMatchCounter.appliedTactic]?.shortName ?? activePreMatchCounter.appliedTactic}
+                    </span>
+                  </button>
+                  {counterChipOpen && (
+                    <span className="text-center text-[10.5px] font-semibold text-rose-200/90 break-keep">
+                      {activePreMatchCounter.headline}
+                    </span>
+                  )}
                 </div>
               )}
 
@@ -2614,16 +2649,29 @@ export function LiveMatchBroadcast({
               const userAgg = home.isUser ? liveAggHome : liveAggAway;
               const oppAgg = home.isUser ? liveAggAway : liveAggHome;
               const diff = userAgg - oppAgg;
+              // v12.72.0: 원정 다득점 시대(스토리 2021-22 이전 UCL)는 합산 동률에서 원정골을 본다.
+              const homeAwayGoals = halftime.aggHomeBeforeMatch ?? 0;
+              const awayAwayGoals = liveAwayGoals;
+              const awayGoalEdge = halftime.awayGoalsRule
+                ? (home.isUser ? homeAwayGoals - awayAwayGoals : awayAwayGoals - homeAwayGoals)
+                : 0;
+              const edge = diff !== 0 ? diff : awayGoalEdge;
               const statusText =
                 diff > 0
                   ? `합산 +${diff} 우위`
                   : diff < 0
                     ? `합산 ${diff} · ${Math.abs(diff)}골 필요`
-                    : '합산 동률';
+                    : halftime.awayGoalsRule
+                      ? awayGoalEdge > 0
+                        ? '합산 동률 · 원정골 우위'
+                        : awayGoalEdge < 0
+                          ? '합산 동률 · 원정골 열세'
+                          : '합산·원정골 동률'
+                      : '합산 동률';
               const statusCls =
-                diff > 0
+                edge > 0
                   ? 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200'
-                  : diff < 0
+                  : edge < 0
                     ? 'border-rose-400/45 bg-rose-500/15 text-rose-200'
                     : 'border-amber-400/45 bg-amber-500/15 text-amber-200';
               return (
@@ -2632,6 +2680,9 @@ export function LiveMatchBroadcast({
                     <span className="hud-chip">
                       1차전 {halftime.aggHomeBeforeMatch}:{halftime.aggAwayBeforeMatch}
                     </span>
+                    {halftime.awayGoalsRule && (
+                      <span className="hud-chip font-semibold text-slate-300">원정 다득점</span>
+                    )}
                     <span className="font-extrabold text-sky-200">
                       AGG{' '}
                       <span className="text-amber-300 font-black">
@@ -2649,7 +2700,7 @@ export function LiveMatchBroadcast({
             {/* Match Clock Progress Bar */}
             <div className="relative h-1 w-full rounded-full bg-hover overflow-hidden">
               <div
-                className={`h-full rounded-full transition-all duration-150 ${
+                className={`h-full rounded-full transition-[width] duration-150 ${
                   minute > 90 ? 'bg-purple-400' : 'bg-emerald-500'
                 }`}
                 style={{
@@ -2987,7 +3038,12 @@ export function LiveMatchBroadcast({
                 </div>
                 <div className="max-h-28 sm:max-h-44 lg:max-h-[590px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
                   {[...visibleEvents].reverse().map((ev, idx) => {
-                    const evClub = clubsById[ev.teamId];
+                    // v12.62 a save line reads as the shooter's chance, so it wears the shooting side's badge
+                    // (the record itself keeps the saving side, which the stats count)
+                    const evClub =
+                      ev.type === 'save'
+                        ? clubsById[ev.teamId === halftime.homeTeamId ? halftime.awayTeamId : halftime.homeTeamId]
+                        : clubsById[ev.teamId];
                     return (
                       <div
                         key={`${ev.minute}-${ev.type}-${idx}`}
@@ -3089,7 +3145,7 @@ export function LiveMatchBroadcast({
                         </div>
                         <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-canvas">
                           <div
-                            className={`h-full rounded-full transition-all duration-200 ${getStaminaBarColor(row.staminaPct)}`}
+                            className={`h-full rounded-full transition-[width] duration-200 ${getStaminaBarColor(row.staminaPct)}`}
                             style={{ width: `${row.staminaPct}%` }}
                           />
                         </div>

@@ -42,6 +42,7 @@ import {
 import { JerseySvg } from '../common/JerseySvg';
 import { LiveOddsGraphPanel } from '../common/LiveOddsGraphPanel';
 import { PixelYouthPortraitSvg } from '../common/PixelYouthPortraitSvg';
+import { josaOf } from '../../utils/josa';
 
 type MidSeasonTabId = 'report' | 'odds' | 'league' | 'winter';
 
@@ -1137,7 +1138,7 @@ export function MidSeasonReviewModal({
                         <strong className="text-emerald-200">
                           {winterHints.seededMegaOffer.buyingClubName}
                         </strong>
-                        이(가) 우리 팀 핵심{' '}
+                        {josaOf(winterHints.seededMegaOffer.buyingClubName, '이/가')} 우리 팀 핵심{' '}
                         <strong className="text-white">
                           {winterHints.seededMegaOffer.targetPlayerName}
                         </strong>
@@ -1189,10 +1190,7 @@ export function MidSeasonReviewModal({
         </div>
 
         {/* Fixed Broadcast Footer CTA */}
-        <div className="modal-footer flex flex-wrap items-center justify-between gap-2 sm:px-5 shrink-0">
-          <span className="text-[10.5px] text-slate-500 whitespace-nowrap">
-            좌/우 스와이프 · 화살표 키로 4개 리포트 탭 전환
-          </span>
+        <div className="modal-footer flex flex-wrap items-center justify-end gap-2 sm:px-5 shrink-0">
           <button
             type="button"
             onClick={onProceed}

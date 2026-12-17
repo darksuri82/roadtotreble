@@ -38,6 +38,9 @@ import {
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
 import { buildAiTeamStyleTweaks } from '../../engine/teamStyleEngine';
 import {
+  COUNTER_SEVERITY_FULL,
+  COUNTER_SEVERITY_START,
+  estimateCounterSwitchChance,
   evaluateTacticalExposure,
   EXPOSURE_DANGER_THRESHOLD,
   EXPOSURE_WARNING_THRESHOLD,
@@ -102,6 +105,8 @@ interface MatchDayTacticsRoomProps {
     traitId: ManagerTraitId;
   };
   isHome: boolean;
+  /** v12.65: neutral ground (1v1 arena) — shows NEUTRAL instead of HOME / AWAY */
+  neutralVenue?: boolean;
   headerBadge: string;
   headerAccent?: 'league' | 'cup' | 'ucl';
   activeTactic: TacticId;
@@ -129,6 +134,8 @@ interface MatchDayTacticsRoomProps {
     homeLeg1Goals: number;
     awayLeg1Goals: number;
     isUserHomeLeg2: boolean;
+    /** v12.72.0: 원정 다득점 규정 (스토리 2021-22 이전 UCL) */
+    awayGoalsRule?: boolean;
   } | null;
   tacticalHistory?: readonly TacticalHistoryEntry[];
   staffCoachId?: StaffCoachId | null;
@@ -205,6 +212,7 @@ export function MatchDayTacticsRoom({
   opponentSubtitle,
   opponentManagerOverride,
   isHome,
+  neutralVenue = false,
   headerBadge,
   headerAccent = 'league',
   activeTactic,
@@ -678,8 +686,8 @@ export function MatchDayTacticsRoom({
           >
             {headerBadge}
           </span>
-          <span className={`hud-chip whitespace-nowrap ${isHome ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-sky-400/30 bg-sky-500/15 text-sky-300'}`}>
-            {isHome ? 'HOME' : 'AWAY'}
+          <span className={`hud-chip whitespace-nowrap ${neutralVenue ? 'border-line-strong bg-raised text-slate-300' : isHome ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-sky-400/30 bg-sky-500/15 text-sky-300'}`}>
+            {neutralVenue ? 'NEUTRAL' : isHome ? 'HOME' : 'AWAY'}
           </span>
         </div>
 
@@ -816,8 +824,16 @@ export function MatchDayTacticsRoom({
             : diff < 0
               ? 'border-rose-500/45 bg-rose-950/30'
               : 'border-amber-400/45 bg-amber-950/25';
-        const neededText =
-          diff > 0
+        // v12.72.0: 2차전 홈팀의 1차전 골은 전부 원정골이다.
+        const userAwayGoals = firstLegBanner.isUserHomeLeg2 ? userLeg1 : 0;
+        const oppAwayGoals = firstLegBanner.isUserHomeLeg2 ? 0 : oppLeg1;
+        const neededText = firstLegBanner.awayGoalsRule
+          ? diff > 0
+            ? `현재 합산 +${diff}골 리드 · 원정 다득점 적용, 합산이 같아지면 원정골이 많은 팀이 진출`
+            : diff < 0
+              ? `현재 합산 ${Math.abs(diff)}골 차 열세 · ${Math.abs(diff) + 1}골 차 이상 승리 시 진출, ${Math.abs(diff)}골 차 승리는 원정골로 판가름`
+              : `현재 합산 동점 · 2차전 승리 시 진출, 무승부는 원정골로 판가름 (원정골 우리 ${userAwayGoals} · 상대 ${oppAwayGoals})`
+          : diff > 0
             ? `현재 합산 +${diff}골 리드 · 2차전 무승부 또는 ${diff - 1}골 차 이내 패배까지 진출`
             : diff < 0
               ? `현재 합산 ${Math.abs(diff)}골 차 열세 · ${Math.abs(diff)}골 차 승리 시 연장전, ${Math.abs(diff) + 1}골 차 이상 승리 시 직행!`
@@ -1092,8 +1108,8 @@ export function MatchDayTacticsRoom({
                         guideTab="tactics"
                         items={[
                           '최근 8경기에서 같은 포메이션+전술을 반복하면 노출도가 완만하게 누적됩니다(약 8경기 연속 시 파훼 경계 도달).',
-                          `노출도 ${EXPOSURE_WARNING_THRESHOLD} 이상 시 주의(배지 표시), ${EXPOSURE_DANGER_THRESHOLD} 이상 시 파훼 경계(스카우팅 팝업 1회 알림) 구간에 진입합니다.`,
-                          'OVR 85+ 상대 명장은 높은 노출도에서 프리뷰와 다른 전반 카운터 전술을 킥오프 또는 전반 중반에 기습 가동할 수 있습니다.',
+                          `상대의 대응은 노출도 ${COUNTER_SEVERITY_START}부터 서서히 붙어 ${COUNTER_SEVERITY_FULL} 부근에서 최대가 됩니다. ${EXPOSURE_WARNING_THRESHOLD} 이상은 주의 배지, ${EXPOSURE_DANGER_THRESHOLD} 이상은 파훼 경계(스카우팅 알림 1회)입니다.`,
+                          '상대 감독 OVR이 높을수록 더 강하게 읽고, 프리뷰와 다른 카운터 전술을 꺼낼 가능성도 커집니다. 주의 구간에서는 그 가능성을 % 로 보여 줍니다.',
                           '포메이션이나 전술 스타일을 1경기라도 변주하면 노출도가 즉시 낮아집니다.',
                         ]}
                       />
@@ -1111,8 +1127,7 @@ export function MatchDayTacticsRoom({
             </div>
 
             {tacticalExposure &&
-              tacticalExposure.exposureScore >= EXPOSURE_WARNING_THRESHOLD &&
-              oppManager.ovr >= 85 && (
+              tacticalExposure.exposureScore >= EXPOSURE_WARNING_THRESHOLD && (
                 <div
                   className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border px-2.5 py-1.5 text-[10.5px] ${
                     tacticalExposure.exposureScore >= EXPOSURE_DANGER_THRESHOLD
@@ -1121,7 +1136,15 @@ export function MatchDayTacticsRoom({
                   }`}
                 >
                   <span className="font-bold break-keep">
-                    상대 명장 파훼 위험 ({oppManager.name} OVR {oppManager.ovr}): 프리뷰({TACTICS[opponent.defaultTactic].shortName})와 다른 전반 카운터 전술 가능
+                    {oppManager.name}(OVR {oppManager.ovr}) 카운터 전술 가능성 약{' '}
+                    {Math.round(
+                      estimateCounterSwitchChance({
+                        exposureScore: tacticalExposure.exposureScore,
+                        aiManagerOvr: oppManager.ovr,
+                        consecutiveExactStreak: tacticalExposure.consecutiveExactStreak,
+                      }) * 100,
+                    )}
+                    % · 프리뷰({TACTICS[opponent.defaultTactic].shortName})와 다른 전술
                   </span>
                   <span className="text-[10px] font-semibold opacity-85 whitespace-nowrap">
                     전술·포메이션 변주 권장

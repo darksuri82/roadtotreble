@@ -5,6 +5,7 @@ import {
   Star,
   XCircle,
 } from 'lucide-react';
+import { useState } from 'react';
 import {
   getStoryScenarioMeta,
   loadStoryScenarioBundle,
@@ -20,6 +21,8 @@ export function StorySummaryCard() {
     enterStorySetup,
     openStoryHub,
   } = useGame();
+  // v12.61: leaving the season summary for a replay takes a second tap
+  const [confirmReplay, setConfirmReplay] = useState(false);
 
   if (!state.storyMode || !state.season || !storyChecklist) return null;
 
@@ -67,16 +70,18 @@ export function StorySummaryCard() {
 
         {/* Big 3-Star Display */}
         <div className="flex items-center gap-1.5 rounded-lg border border-amber-400/35 bg-canvas px-3.5 py-2 sm:px-4 sm:py-2.5 shrink-0">
-          {[1, 2, 3].map((idx) => {
-            const achieved = storyChecklist.items[idx - 1]?.status === 'achieved';
+          {([1, 2, 3] as const).map((idx) => {
+            const achieved =
+              storyChecklist.items.find((it) => it.starIndex === idx)?.status === 'achieved';
             return (
               <Star
                 key={idx}
                 className={`h-7 w-7 ${
                   achieved
-                    ? 'fill-amber-400 text-amber-300'
+                    ? 'star-reveal fill-amber-400 text-amber-300'
                     : 'text-slate-700'
                 }`}
+                style={achieved ? { animationDelay: `${(idx - 1) * 140}ms` } : undefined}
               />
             );
           })}
@@ -124,11 +129,19 @@ export function StorySummaryCard() {
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <button
           type="button"
-          onClick={() => void handleReplay()}
+          onClick={() => {
+            if (!confirmReplay) {
+              setConfirmReplay(true);
+              return;
+            }
+            setConfirmReplay(false);
+            void handleReplay();
+          }}
+          onBlur={() => setConfirmReplay(false)}
           className="btn-ghost border-amber-400/50 bg-raised hover:bg-hover px-4 py-2 text-xs text-amber-200"
         >
           <RotateCcw className="h-3.5 w-3.5" />
-          이 시나리오 재도전
+          {confirmReplay ? '한 번 더 눌러 재도전' : '이 시나리오 재도전'}
         </button>
         <button
           type="button"

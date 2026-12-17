@@ -1,6 +1,7 @@
 import { Flame, MessageSquare, Snowflake } from 'lucide-react';
 import { ALL_MANAGER_EVENTS } from '../../data/managerEvents';
 import { SEVERITY_LABELS } from '../../engine/conditionEngine';
+import { FFP_TIER1_LOSS_MORALE_EXTRA, FFP_TIER2_LOSS_MORALE_EXTRA } from '../../engine/budgetEngine';
 import {
   MAX_MATCH_SUBS,
   TACTIC_STAMINA_MULT,
@@ -438,7 +439,7 @@ export function InjuryMoraleGuideContent() {
             </li>
             <li>
               • <strong className="text-sky-300">FFP 2단계 &amp; 수석 코치 연동:</strong>{' '}
-              드래프트 예산 15% 초과(FFP 2단계) 시 패배 사기 하락폭이 1단계 증가하며,{' '}
+              FFP 1단계는 패배 사기 하락폭이 {FFP_TIER1_LOSS_MORALE_EXTRA}단계, 2단계(드래프트 예산 15% 초과)는 {FFP_TIER2_LOSS_MORALE_EXTRA}단계 커지며,{' '}
               <strong className="text-amber-300">라커룸·케미 코치</strong>는 패배 사기 하락 1단계 방어,{' '}
               <strong className="text-pink-300">슈퍼서브·피지컬 코치</strong>는 65&apos; 이후 체력 소모 -25% 및 교체 투입 선수 OVR +3.0을 제공합니다.
             </li>

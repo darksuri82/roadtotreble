@@ -21,6 +21,7 @@ import {
   type PitchFeedEvent,
 } from '../../engine/pitchMatchEventFeed';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
+import { createCrowdDirector, isPitchDerby, stepCrowdDirector, type CrowdDirectorState } from '../../engine/pitchCrowdDirector';
 import {
   resolveRestartBroadcastKind,
   resolveSetPiecePrepLabel,
@@ -127,6 +128,7 @@ import {
   syncPitchSimConfig,
   syncPitchSimTargetsOnly,
 } from '../../engine/pitchSimEngine';
+import { pitchSyncSignature } from '../../engine/pitchSyncSignature';
 import {
   LIVE_MOMENT_KIND_LABELS,
   LIVE_MOMENT_OUTCOME_LABELS,
@@ -596,6 +598,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<PitchSimState | null>(null);
   const sessionKeyRef = useRef<string | null>(null);
+  /** v12.62 the last input the sim was synced to (a parent re-render with the same input does nothing) */
+  const syncSigRef = useRef<string | null>(null);
   const accumulatorRef = useRef<number>(0);
   const playerLookupRef = useRef<Map<string, Player>>(new Map());
 
@@ -765,9 +769,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       teamStyle: awayTeamStyle,
     };
     const t = targetsRef.current;
+    const syncSig = pitchSyncSignature(homeTeamInput, awayTeamInput, scheduledEvents);
 
     if (sessionKeyRef.current !== simSessionKey || !simRef.current) {
       sessionKeyRef.current = simSessionKey;
+      syncSigRef.current = syncSig;
       accumulatorRef.current = 0;
       playerLookupRef.current.clear();
       for (const p of homeStarters) {
@@ -803,7 +809,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         preHandledKeys,
         liveResolve,
       });
-    } else {
+    } else if (syncSigRef.current !== syncSig) {
+      syncSigRef.current = syncSig;
       for (const p of homeStarters) {
         if (p) playerLookupRef.current.set(p.id, p);
       }
@@ -1062,7 +1069,20 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const eventFeed = createPitchMatchEventFeed();
     const feedEvents: PitchFeedEvent[] = [];
     let feedSim: PitchSimState | null = null;
+    // v12.71 the crowd director: side, score, clock and match context -> reactions and the bed level,
+    // counted in match time so 1x / 2x / 4x and the tactical view hear the same crowd
+    let crowdDirector: CrowdDirectorState | null = null;
+    let crowdBed = 0;
+    const makeCrowdDirector = (s: PitchSimState) =>
+      createCrowdDirector({
+        userSide: livePropsRef.current.userSide ?? null,
+        bigMatch: s.isBigMatch,
+        derby: isPitchDerby(s.homeTeamId, s.awayTeamId),
+        neutral: (livePropsRef.current.finalTheme ?? 'none') !== 'none',
+        knockoutDecider: s.isKnockoutDecider,
+      });
     let sfxActive = false;
+    pitchMatchSfx.prepare();
     let takeOnZoomTimer = 0;
     const takeOnTrailTimers = new Float32Array(22);
     let prevBallOwnerSig = '';
@@ -1577,13 +1597,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       const bx = lerp(sim.ball.prevX, sim.ball.x, alpha);
       const by = lerp(sim.ball.prevY, sim.ball.y, alpha);
       const ballScreen = proj.pitchToScreen(bx, by);
-      const ballNearRadar =
-        ballScreen.x >= rx - 24 &&
-        ballScreen.x <= rx + radarW + 24 &&
-        ballScreen.y >= ry - 20;
+      // v12.68.0: fade smoothly as the ball approaches the radar (no on/off pop), so bottom-line
+      // crosses and throw-ins stay readable behind it.
+      const radarGapX = Math.max(rx - ballScreen.x, 0, ballScreen.x - (rx + radarW));
+      const radarGapY = Math.max(ry - ballScreen.y, 0, ballScreen.y - (ry + radarH));
+      const radarGap = Math.hypot(radarGapX, radarGapY);
+      const radarFadeT = Math.min(1, radarGap / (isCompact ? 70 : 96));
+      const radarFade = radarFadeT * radarFadeT * (3 - 2 * radarFadeT);
 
       rctx.save();
-      rctx.globalAlpha = ballNearRadar ? 0.32 : 0.92;
+      rctx.globalAlpha = 0.28 + 0.64 * radarFade;
       rctx.fillStyle = 'rgba(9, 13, 22, 0.58)';
       rctx.strokeStyle = 'rgba(148, 163, 184, 0.24)';
       rctx.lineWidth = 1;
@@ -2958,6 +2981,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       if (feedSim !== sim) {
         feedSim = sim;
         primePitchMatchEventFeed(eventFeed, sim);
+        crowdDirector = makeCrowdDirector(sim);
+        crowdBed = 0;
       }
 
       if (activeLoopSession !== sessionKeyRef.current) {
@@ -3110,6 +3135,23 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             pitchMatchSfx.playEvents(feedEvents);
             if (isPixelBroadcastMode(curViewMode)) applyFeedImpactFx(sim, feedEvents, curSpeed);
           }
+          if (crowdDirector) {
+            const crowd = stepCrowdDirector(
+              crowdDirector,
+              {
+                dt: FIXED_DT,
+                minute: sim.matchMinuteFloat,
+                homeGoals: sim.homeGoalsLive,
+                awayGoals: sim.awayGoalsLive,
+                ballX: sim.ball.x,
+                homeInPossession: sim.ball.ownerIdx !== null ? sim.ball.ownerTeamIsHome : null,
+                speed: curSpeed,
+              },
+              feedEvents,
+            );
+            crowdBed = crowd.bed;
+            if (crowd.reactions.length > 0) pitchMatchSfx.playCrowd(crowd.reactions);
+          }
 
           if (isPixelBroadcastMode(curViewMode)) {
             processPixelEffectsAndTrauma(sim, FIXED_DT, curSpeed);
@@ -3142,9 +3184,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           accumulatorRef.current = 0;
         }
         takeOnZoomTimer = Math.max(0, takeOnZoomTimer - frameDelta);
-        pitchMatchSfx.setExcitement(
-          Math.max(crowdExcitement * 0.9, sim.liveMoment ? 0.45 : 0, sim.director ? 0.35 : 0),
-        );
+        // a scripted moment lifts the murmur - not while the home stands are silent after an away goal
+        const crowdStunned = crowdDirector !== null && crowdDirector.stun > 0.3;
+        pitchMatchSfx.setCrowdBed(crowdStunned ? crowdBed : Math.max(crowdBed, sim.director ? 0.32 : 0));
       }
 
       // Discrete React notifications (never 60fps!)

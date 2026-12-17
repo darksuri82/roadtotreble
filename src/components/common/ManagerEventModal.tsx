@@ -495,6 +495,11 @@ export function ManagerEventModal({
                       <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
                         {choice.toneTag}
                       </span>
+                      {typeof choice.successChance === 'number' && choice.failEffect && (
+                        <span className="text-[10px] font-bold tabular-nums text-slate-300 whitespace-nowrap">
+                          성공 {Math.round(choice.successChance * 100)}%
+                        </span>
+                      )}
                       {isHigh ? (
                         <span
                           title={

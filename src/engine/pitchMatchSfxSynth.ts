@@ -263,10 +263,12 @@ export function renderSfxTake(recipe: SfxRecipe, id: string, take: number, sampl
 }
 
 /** A loopable crowd murmur: rendered long, then cross-faded into itself so the loop has no seam. */
-export function renderCrowdBed(sampleRate: number, seconds = 4): Float32Array {
+export function renderCrowdBed(sampleRate: number, seconds = 4, variant: 'a' | 'b' = 'a'): Float32Array {
   const fade = Math.floor(sampleRate * 0.5);
   const len = Math.floor(sampleRate * seconds);
-  const raw = renderSfxTake(CROWD_BED_RECIPE, 'crowd_bed', 0, sampleRate);
+  const raw = variant === 'b'
+    ? renderSfxTake(CROWD_BED_B_RECIPE, 'crowd_bed_b', 0, sampleRate)
+    : renderSfxTake(CROWD_BED_RECIPE, 'crowd_bed', 0, sampleRate);
   const out = new Float32Array(len);
   for (let i = 0; i < len; i += 1) {
     let v = raw[i + fade] ?? 0;
@@ -306,7 +308,14 @@ export type PitchSfxId =
   | 'take_on'
   | 'chain_beat'
   | 'tackle'
-  | 'bounce';
+  | 'bounce'
+  | 'away_roar'
+  | 'relief'
+  | 'boo'
+  | 'cheer_small'
+  | 'applause'
+  | 'derision'
+  | 'awakening';
 
 export const PITCH_SFX_IDS: readonly PitchSfxId[] = [
   'touch',
@@ -332,6 +341,13 @@ export const PITCH_SFX_IDS: readonly PitchSfxId[] = [
   'chain_beat',
   'tackle',
   'bounce',
+  'away_roar',
+  'relief',
+  'boo',
+  'cheer_small',
+  'applause',
+  'derision',
+  'awakening',
 ];
 
 /** A pea whistle: a ~3 kHz tone trilled by the pea (fast pitch and level wobble) plus breath. */
@@ -567,6 +583,117 @@ export const PITCH_SFX_RECIPES: Record<PitchSfxId, SfxRecipe> = {
     varyG: 0.2,
     peak: 0.28,
   },
+  // v12.71 the away end celebrating in its corner: the same vowels, thinner and further off
+  away_roar: {
+    layers: [
+      { wave: 'pink', a: 0.26, h: 0.9, d: 1.3, shape: 1.5, gain: 0.6, bp: 680, bpTo: 760, q: 1.8, tremRate: 2.7, tremDepth: 0.2 },
+      { wave: 'pink', a: 0.22, h: 0.8, d: 1.2, shape: 1.5, gain: 0.4, bp: 1250, q: 2, tremRate: 3.6, tremDepth: 0.22 },
+      { wave: 'noise', a: 0.4, h: 0.5, d: 1, shape: 1.6, gain: 0.12, bp: 2400, q: 1, tremRate: 12, tremDepth: 0.6, at: 0.5 },
+    ],
+    varyF: 0.05,
+    varyG: 0.1,
+    varyT: 0.08,
+    peak: 0.42,
+    rate: 16000,
+  },
+  // v12.71 "후우~": the home end breathing out after the visitors missed
+  relief: {
+    layers: [
+      { wave: 'noise', a: 0.08, h: 0.12, d: 0.95, shape: 1.7, gain: 0.55, bp: 950, bpTo: 380, q: 0.9 },
+      { wave: 'pink', a: 0.1, h: 0.15, d: 0.85, shape: 1.6, gain: 0.45, bp: 520, bpTo: 320, q: 1.5 },
+      { wave: 'brown', a: 0.1, h: 0.1, d: 0.7, shape: 1.5, gain: 0.25, lp: 300 },
+    ],
+    varyF: 0.06,
+    varyG: 0.1,
+    varyT: 0.1,
+    peak: 0.4,
+    rate: 16000,
+  },
+  // v12.71 "우우우~": the home end booing (a card against its side, a goal in a derby, defeat)
+  boo: {
+    layers: [
+      { wave: 'pink', a: 0.24, h: 0.85, d: 0.8, shape: 1.5, gain: 0.7, bp: 330, bpTo: 300, q: 2.2, tremRate: 4.6, tremDepth: 0.26 },
+      { wave: 'pink', a: 0.26, h: 0.8, d: 0.75, shape: 1.5, gain: 0.4, bp: 660, bpTo: 600, q: 2, tremRate: 5.3, tremDepth: 0.24 },
+      { wave: 'brown', a: 0.2, h: 0.9, d: 0.8, shape: 1.4, gain: 0.4, lp: 320 },
+    ],
+    varyF: 0.05,
+    varyG: 0.1,
+    varyT: 0.08,
+    peak: 0.42,
+    rate: 16000,
+  },
+  // v12.71 "와!": a short bright cheer (the keeper's save, a card for the other side)
+  cheer_small: {
+    layers: [
+      { wave: 'pink', a: 0.07, h: 0.3, d: 0.65, shape: 1.6, gain: 0.65, bp: 720, bpTo: 860, q: 1.6, tremRate: 3.2, tremDepth: 0.15 },
+      { wave: 'pink', a: 0.06, h: 0.25, d: 0.6, shape: 1.7, gain: 0.38, bp: 1350, q: 1.9 },
+      { wave: 'noise', a: 0.12, h: 0.3, d: 0.5, shape: 1.6, gain: 0.14, bp: 2500, q: 1, tremRate: 14, tremDepth: 0.65, at: 0.1 },
+    ],
+    varyF: 0.06,
+    varyG: 0.12,
+    varyT: 0.08,
+    peak: 0.4,
+    rate: 16000,
+  },
+  // v12.71 hand claps across the stands: bright noise broken up by two uneven clapping rates
+  applause: {
+    layers: [
+      { wave: 'noise', a: 0.15, h: 1.1, d: 0.9, shape: 1.5, gain: 0.5, bp: 2100, q: 0.9, tremRate: 13.3, tremDepth: 0.7 },
+      { wave: 'noise', a: 0.18, h: 1.0, d: 0.9, shape: 1.5, gain: 0.4, bp: 1500, q: 1, tremRate: 9.1, tremDepth: 0.6 },
+      { wave: 'noise', a: 0.2, h: 0.9, d: 0.8, shape: 1.5, gain: 0.25, bp: 3200, q: 1.2, tremRate: 17.7, tremDepth: 0.7 },
+    ],
+    varyF: 0.05,
+    varyG: 0.1,
+    varyT: 0.1,
+    peak: 0.36,
+    rate: 16000,
+  },
+  // v12.71 finger whistles from the stands: the home end asking the referee to end it
+  derision: {
+    layers: [
+      { wave: 'sine', freq: 2550, to: 3100, a: 0.04, h: 0.22, d: 0.12, shape: 1.6, gain: 0.45, vibRate: 7, vibDepth: 0.01 },
+      { wave: 'sine', freq: 3050, to: 2600, a: 0.05, h: 0.3, d: 0.15, shape: 1.6, gain: 0.35, at: 0.28 },
+      { wave: 'sine', freq: 2800, a: 0.06, h: 0.55, d: 0.2, shape: 1.6, gain: 0.3, at: 0.55, vibRate: 6, vibDepth: 0.02 },
+      { wave: 'pink', a: 0.2, h: 0.9, d: 0.5, shape: 1.5, gain: 0.3, bp: 520, q: 1.4, tremRate: 2.1, tremDepth: 0.2 },
+    ],
+    varyF: 0.04,
+    varyG: 0.12,
+    varyT: 0.1,
+    peak: 0.34,
+    rate: 16000,
+  },
+  // v12.71 an awakening: a low swell, a struck chord and a high shimmer as the light comes on
+  awakening: {
+    layers: [
+      { wave: 'saw', freq: 110, to: 220, curve: 0.6, a: 0.55, h: 0.1, d: 0.35, shape: 2, gain: 0.32, lp: 400, lpTo: 2400 },
+      { wave: 'noise', a: 0.5, d: 0.25, shape: 2, gain: 0.18, bp: 600, bpTo: 3200, q: 1.2 },
+      { wave: 'sine', freq: 220, a: 0.004, h: 0.1, d: 1.6, shape: -3, gain: 0.55, at: 0.62 },
+      { wave: 'triangle', freq: 330, a: 0.004, h: 0.1, d: 1.5, shape: -3, gain: 0.35, at: 0.62 },
+      { wave: 'triangle', freq: 440, a: 0.004, h: 0.08, d: 1.4, shape: -3, gain: 0.3, at: 0.62 },
+      { wave: 'sine', freq: 55, to: 41, a: 0.004, d: 0.6, shape: -4, gain: 0.6, at: 0.6, drive: 1 },
+      { wave: 'sine', freq: 1760, a: 0.01, h: 0.2, d: 0.9, shape: 2.4, gain: 0.08, at: 0.7, tremRate: 11, tremDepth: 0.5 },
+      { wave: 'sine', freq: 2637, a: 0.01, h: 0.15, d: 0.8, shape: 2.6, gain: 0.05, at: 0.82, tremRate: 13, tremDepth: 0.5 },
+    ],
+    varyF: 0.01,
+    varyG: 0.06,
+    peak: 0.6,
+    rate: 32000,
+  },
+};
+
+/**
+ * v12.71 a second murmur loop of another length (the two never line up for minutes), with more voice
+ * in it - chatter around 1.4 kHz over the low rumble - so the stands sound like people, not wind.
+ */
+const CROWD_BED_B_RECIPE: SfxRecipe = {
+  layers: [
+    { wave: 'pink', a: 0.01, h: 6.9, d: 0.01, gain: 0.45, bp: 620, q: 1.1, tremRate: 0.29, tremDepth: 0.25 },
+    { wave: 'pink', a: 0.01, h: 6.9, d: 0.01, gain: 0.32, bp: 1400, q: 1.5, tremRate: 0.71, tremDepth: 0.35 },
+    { wave: 'noise', a: 0.01, h: 6.9, d: 0.01, gain: 0.1, bp: 2600, q: 1.3, tremRate: 1.13, tremDepth: 0.4 },
+    { wave: 'brown', a: 0.01, h: 6.9, d: 0.01, gain: 0.22, lp: 260 },
+  ],
+  peak: 0.4,
+  rate: 16000,
 };
 
 const CROWD_BED_RECIPE: SfxRecipe = {
@@ -580,3 +707,5 @@ const CROWD_BED_RECIPE: SfxRecipe = {
 };
 
 export const CROWD_BED_RATE = 16000;
+/** v12.71 the second loop's length: 4 s and 5.7 s line up only every 228 s */
+export const CROWD_BED_B_SECONDS = 5.7;

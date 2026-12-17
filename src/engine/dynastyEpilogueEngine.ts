@@ -203,7 +203,9 @@ export function collectSeasonEpilogueFacts(
     facts.uclFinalScore = userIsA
       ? scoreLine(uclFinal.aggTeamA, uclFinal.aggTeamB)
       : scoreLine(uclFinal.aggTeamB, uclFinal.aggTeamA);
-    facts.uclFinalDecidedBy = uclFinal.decidedBy ?? 'regular';
+    // 결승은 단판이라 원정 다득점이 없다
+    facts.uclFinalDecidedBy =
+      uclFinal.decidedBy && uclFinal.decidedBy !== 'away_goals' ? uclFinal.decidedBy : 'regular';
     if (
       uclFinal.decidedBy === 'penalties' &&
       typeof uclFinal.penaltyScoreA === 'number' &&
@@ -397,7 +399,7 @@ export function buildDynastyEpilogueChapters(
       : pick(
           [
             `텅 빈 그라운드의 전술판 앞에서 ${josa(mgr, '은/는')} ${club}의 3년을 시작했다.`,
-            `아직 관중이 들어차지 않은 아침, ${club}과 ${mgr}의 긴 여정이 막을 올렸다.`,
+            `아직 관중이 들어차지 않은 아침, ${josa(club, '와/과')} ${mgr}의 긴 여정이 막을 올렸다.`,
             `한 장의 전술 노트와 함께 ${club}의 새로운 3년이 조용히 시작됐다.`,
           ],
           `${seed}-gen-c0`,
@@ -611,12 +613,12 @@ export function buildDynastyEpilogueChapters(
             ),
             caption: pick(
               [
-                `시즌 ${s.seasonNumber}, 빗속 조명 아래 ${josa(f.titleRivalName, '와/과')} 벌인 맞대결${h2hStr}은 우승 경쟁의 분수령이었다. ${
+                `시즌 ${s.seasonNumber}, 빗속 조명 아래 ${josa(f.titleRivalName, '와/과')} 벌인 맞대결${josa(h2hStr, '은/는')} 우승 경쟁의 분수령이었다. ${
                   won
                     ? `최종 ${gapText}, 터치라인의 ${josa(mgr, '이/가')} 끝내 웃었다.`
                     : `최종 ${gapText} 2위, 정상은 한 걸음 앞에서 멈췄다.`
                 }`,
-                `한 치도 물러설 수 없던 시즌 ${s.seasonNumber} 선두 싸움. ${josa(f.titleRivalName, '와/과')}의 격돌${h2hStr}이 리그의 공기를 바꿨고, ${
+                `한 치도 물러설 수 없던 시즌 ${s.seasonNumber} 선두 싸움. ${josa(f.titleRivalName, '와/과')}의 격돌${josa(h2hStr, '이/가')} 리그의 공기를 바꿨고, ${
                   won
                     ? `결국 ${gapText}로 ${josa(club, '이/가')} 왕좌를 거머쥐었다.`
                     : `${gapText}의 간격을 끝내 넘지 못한 채 2위로 막을 내렸다.`
@@ -698,7 +700,7 @@ export function buildDynastyEpilogueChapters(
           caption: pick(
             [
               `시즌 ${b.seasonNumber}, ${historyLead}${josa(b.playerName, '이/가')} ${b.toClubName} 유니폼을 입었다. 운명의 재회 앞에서 관중석은 둘로 갈라졌다.`,
-              `한때 같은 엠블럼을 달았던 ${josa(b.playerName, '이/가')} 시즌 ${b.seasonNumber} ${b.toClubName}으로 향했다. 어제의 박수는 팽팽한 긴장으로 바뀌었다.`,
+              `한때 같은 엠블럼을 달았던 ${josa(b.playerName, '이/가')} 시즌 ${b.seasonNumber} ${josa(b.toClubName, '으로/로')} 향했다. 어제의 박수는 팽팽한 긴장으로 바뀌었다.`,
               `시즌 ${b.seasonNumber}, ${historyLead}${josa(b.playerName, '은/는')} 경쟁 구단 ${b.toClubName}의 핵심으로 돌아왔다. 그라운드 위의 공기는 어느 때보다 날카로웠다.`,
             ],
             `${seed}-rbc`,
@@ -870,7 +872,7 @@ export function buildDynastyEpilogueChapters(
               [
                 `시즌 ${s.seasonNumber} 챔피언스리그 결승, 별이 쏟아지는 밤 ${josa(opp, '을/를')} ${scorePhrase} 꺾었다. ${club}의 ${ordinalKo(running)} 빅이어였다.`,
                 `유럽의 시선이 쏠린 시즌 ${s.seasonNumber} 결승 무대. ${josa(opp, '을/를')} ${scorePhrase} 넘어선 ${josa(club, '이/가')} ${ordinalKo(running)} 빅이어에 입을 맞췄다.`,
-                `시즌 ${s.seasonNumber}, 별들의 전쟁 마지막 밤. ${josa(opp, '와/과')}의 결승을 ${scorePhrase} 매듭지으며 ${club}은 유럽의 지붕에 섰다.`,
+                `시즌 ${s.seasonNumber}, 별들의 전쟁 마지막 밤. ${josa(opp, '와/과')}의 결승을 ${scorePhrase} 매듭지으며 ${josa(club, '은/는')} 유럽의 지붕에 섰다.`,
               ],
               `${seed}-usc-${s.seasonNumber}`,
             )
@@ -930,7 +932,7 @@ export function buildDynastyEpilogueChapters(
             ? pick(['단 한 번도 무너지지 않은 성벽', '무패의 철벽, 역사를 쓰다'], `${seed}-if-u-${s.seasonNumber}`)
             : pick(['난공불락의 수비 성채', '최소 실점으로 쌓은 요새'], `${seed}-if-${s.seasonNumber}`),
           caption: unbeaten
-            ? `시즌 ${s.seasonNumber}, ${josa(club, '은/는')} ${s.leagueRecord}의 무패 행진으로 ${leagueName}를 가로질렀다. 어떤 공세도 골문 앞 철벽을 뚫지 못했다.`
+            ? `시즌 ${s.seasonNumber}, ${josa(club, '은/는')} ${s.leagueRecord}의 무패 행진으로 ${josa(leagueName, '을/를')} 가로질렀다. 어떤 공세도 골문 앞 철벽을 뚫지 못했다.`
             : `시즌 ${s.seasonNumber}, 단 ${losses}패(${s.leagueRecord})만 허용한 ${club}의 수비 조직력은 ${leagueName} 전체를 압도했다.`,
           chips: [
             { label: '시즌 전적', value: s.leagueRecord, tone: 'emerald' },
@@ -1028,8 +1030,8 @@ export function buildDynastyEpilogueChapters(
           kicker: `SEASON ${heartbreakSnap.seasonNumber} · 결승의 여운`,
           title: pick(['빗속 결승, 은메달의 품격', '트로피 문턱에서 멈춘 밤', '고개 숙이지 않은 준우승'], `${seed}-rf-${heartbreakSnap.seasonNumber}`),
           caption: opp && sc
-            ? `시즌 ${heartbreakSnap.seasonNumber} ${isUcl ? '챔피언스리그' : heartbreakSnap.cupName} 결승, ${josa(opp, '와/과')} 맞붙어 ${sc}로 석패했다. 빗속에서도 끝까지 싸운 밤의 기억은 다음 도약의 불씨가 됐다.`
-            : `시즌 ${heartbreakSnap.seasonNumber} ${isUcl ? '챔피언스리그' : heartbreakSnap.cupName} 결승 준우승. 빗방울 속에서도 ${club}은 마지막 순간까지 품격을 잃지 않았다.`,
+            ? `시즌 ${heartbreakSnap.seasonNumber} ${isUcl ? '챔피언스리그' : heartbreakSnap.cupName} 결승, ${josa(opp, '와/과')} 맞붙어 ${josa(sc, '으로/로')} 석패했다. 빗속에서도 끝까지 싸운 밤의 기억은 다음 도약의 불씨가 됐다.`
+            : `시즌 ${heartbreakSnap.seasonNumber} ${isUcl ? '챔피언스리그' : heartbreakSnap.cupName} 결승 준우승. 빗방울 속에서도 ${josa(club, '은/는')} 마지막 순간까지 품격을 잃지 않았다.`,
           chips: [
             { label: '대회', value: isUcl ? 'UCL 결승' : heartbreakSnap.cupName, tone: 'sky' },
             { label: '결과', value: sc ? `${sc} 준우승` : '준우승', tone: 'ember' },
@@ -1052,7 +1054,7 @@ export function buildDynastyEpilogueChapters(
         seasonNumber: topAward.seasonNumber,
         kicker: `SEASON ${topAward.seasonNumber} · 골든 갈라`,
         title: pick(['붉은 카펫 위 황금빛 수상', '개인 트로피가 빛난 시상식의 밤', '시대를 수놓은 최고의 별들'], `${seed}-gg`),
-        caption: `${topAward.recipientName ? `${josa(topAward.recipientName, '이/가')} ` : ''}${josa(topAward.title, '을/를')} 품에 안은 밤, ${club}은 3시즌 동안 모두 ${individualItems.length}개의 개인상을 휩쓸며 유럽을 매료시켰다.`,
+        caption: `${topAward.recipientName ? `${josa(topAward.recipientName, '이/가')} ` : ''}${josa(topAward.title, '을/를')} 품에 안은 밤, ${josa(club, '은/는')} 3시즌 동안 모두 ${individualItems.length}개의 개인상을 휩쓸며 유럽을 매료시켰다.`,
         chips: [
           { label: '대표 수상', value: topAward.title, tone: 'gold' },
           ...(topAward.recipientName ? [{ label: '수상자', value: topAward.recipientName, tone: 'emerald' as const }] : []),
@@ -1091,8 +1093,8 @@ export function buildDynastyEpilogueChapters(
       caption: pick(
         [
           `구단 박물관의 황금빛 진열장에 3년의 기록이 놓였다. 리그 ${leagueTitles}회, ${cupName} ${cupTitles}회, 챔피언스리그 ${uclTitles}회 — 모두 ${totalTrophies}개의 우승 트로피${indText}였다.`,
-          `조명이 켜진 구단 트로피 룸에 ${club}의 황금기가 고스란히 쌓였다. 리그 ${leagueTitles}·컵 ${cupTitles}·UCL ${uclTitles}, 합계 ${totalTrophies}개의 우승컵${indText}이 시대를 증언한다.`,
-          `말보다 무거운 은빛과 황금빛 기록. ${mgr} 체제의 3년은 ${totalTrophies}개의 트로피${indText}로 구단 역사에 영구 전시됐다.`,
+          `조명이 켜진 구단 트로피 룸에 ${club}의 황금기가 고스란히 쌓였다. 리그 ${leagueTitles}·컵 ${cupTitles}·UCL ${uclTitles}, 합계 ${totalTrophies}개의 우승컵${josa(indText, '이/가')} 시대를 증언한다.`,
+          `말보다 무거운 은빛과 황금빛 기록. ${mgr} 체제의 3년은 ${totalTrophies}개의 트로피${josa(indText, '으로/로')} 구단 역사에 영구 전시됐다.`,
         ],
         `${seed}-thc`,
       ),
@@ -1150,7 +1152,7 @@ export function buildDynastyEpilogueChapters(
         [
           `3년의 마지막 밤, 오픈톱 버스가 불꽃놀이 아래 도시를 가로질렀다. ${featText}, ${josa(club, '은/는')} 모두 ${totalTrophies}개의 트로피를 싣고 팬들 앞에 섰다.`,
           `도시 전체가 ${club}의 색으로 뒤덮였다. ${featText}의 대업을 이룬 ${josa(mgr, '와/과')} 선수단이 ${totalTrophies}개의 트로피와 함께 끝없는 환호 속을 지나갔다.`,
-          `폭죽이 밤하늘을 수놓던 마지막 행진. ${featText}로 완성된 ${totalTrophies}개의 트로피가 오픈톱 버스 위에서 팬들과 눈을 맞췄다.`,
+          `폭죽이 밤하늘을 수놓던 마지막 행진. ${josa(featText, '으로/로')} 완성된 ${totalTrophies}개의 트로피가 오픈톱 버스 위에서 팬들과 눈을 맞췄다.`,
         ],
         `${seed}-ppc`,
       ),
@@ -1230,7 +1232,7 @@ export function buildDynastyEpilogueChapters(
             ? pick(
                 [
                   `해 질 녘, 텅 빈 관중석 앞에 ${josa(mgr, '이/가')} 홀로 섰다. 3시즌 동안 우승 트로피는 없었지만, ${zeroTail}`,
-                  `붉은 노을이 잔디를 덮은 마지막 저녁. 우승컵은 닿지 않았으나 ${club}과 함께한 3년, ${zeroTail}`,
+                  `붉은 노을이 잔디를 덮은 마지막 저녁. 우승컵은 닿지 않았으나 ${josa(club, '와/과')} 함께한 3년, ${zeroTail}`,
                   `빈 스탠드를 바라보며 3년을 되짚은 ${mgr}. 트로피 진열장은 비었어도, ${zeroTail}`,
                 ],
                 `${seed}-bsc0`,

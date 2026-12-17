@@ -121,7 +121,7 @@ export const SUPPORTED_FLAG_KEYS = new Set<string>([
   'GM', 'IL', 'VE', 'JM', 'GA', 'MR', 'FI', 'CF', 'EG', 'HT', 'MK', 'BG',
   'MQ', 'NE', 'KM', 'ZM', 'CG', 'BJ', 'UZ', 'CV', 'SA', 'CR', 'JO', 'LU',
   'GQ', 'SL', 'PE', 'GP', 'AM', 'LT', 'EE', 'NZ', 'MZ', 'BI', 'SR', 'MY',
-  'PH', 'TH', 'TZ', 'MG',
+  'PH', 'TH', 'TZ', 'MG', 'DO',
 ]);
 
 function renderFlagArtwork(key: string): ReactNode {
@@ -449,6 +449,18 @@ function renderFlagArtwork(key: string): ReactNode {
       return vTri('#006847', '#ffffff', '#ce1126', <circle cx="12" cy="8" r="1.7" fill="#8b5a2b" />);
     case 'PY':
       return hTri('#d52b1e', '#ffffff', '#0038a8', <circle cx="12" cy="8" r="1.4" fill="#f7c948" />);
+    case 'DO':
+      // Dominican Republic: white cross, blue (hoist top / fly bottom), red (fly top / hoist bottom)
+      return (
+        <>
+          <rect width="24" height="16" fill="#ffffff" />
+          <rect x="0" y="0" width="10.5" height="6.6" fill="#002d62" />
+          <rect x="13.5" y="0" width="10.5" height="6.6" fill="#ce1126" />
+          <rect x="0" y="9.4" width="10.5" height="6.6" fill="#ce1126" />
+          <rect x="13.5" y="9.4" width="10.5" height="6.6" fill="#002d62" />
+          <circle cx="12" cy="8" r="1.1" fill="#2f6f3a" />
+        </>
+      );
     case 'CL':
       return (
         <>

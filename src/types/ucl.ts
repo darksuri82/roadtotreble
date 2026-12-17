@@ -43,7 +43,7 @@ export interface UclKnockoutTie {
   aggTeamA: number;
   aggTeamB: number;
   winnerId: string | null;
-  decidedBy?: 'regular' | 'et' | 'penalties';
+  decidedBy?: 'regular' | 'et' | 'penalties' | 'away_goals';
   penaltyScoreA?: number;
   penaltyScoreB?: number;
 }
@@ -69,6 +69,8 @@ export interface UclTournamentState {
   isDirectR16?: boolean;
   /** Optional historical UCL season label (e.g. '07-08 UCL') */
   seasonLabel?: string;
+  /** v12.72.0: 원정 다득점 규정 (2021-22 이전 시즌을 재현하는 스토리 UCL만 true) */
+  awayGoalsRule?: boolean;
   /** v11.8.2: Synchronously flagged when 8R League Phase finishes (prevents 1-frame modal overlap) */
   lpStandingsNoticePending?: boolean;
   /** v11.8.2: Synchronously flagged when user advances to R16/QF/SF/Final or wins UCL */
