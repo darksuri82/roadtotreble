@@ -181,8 +181,30 @@ function pickStyle(w: Record<BallMasteryStyle, number>, u: number): BallMasteryS
 }
 
 /**
+ * v12.69 how good he is shows in how he plays the same touch: the better he is, the closer the ball
+ * stays (smaller knock), the quicker the touch is over and the sharper the cut away from the man.
+ * One continuous curve over his mastery (0..1), no tiers.
+ */
+export function resolveBallMasteryDegree(mastery: number): { knock: number; lock: number; turn: number; follow: number } {
+  const q = clamp01(mastery);
+  return {
+    knock: 1.14 - 0.28 * q,
+    lock: 1.12 - 0.22 * q,
+    turn: 0.84 + 0.3 * q,
+    follow: 0.9 + 0.2 * q,
+  };
+}
+
+function smooth01(t: number): number {
+  const c = clamp01(t);
+  return c * c * (3 - 2 * c);
+}
+
+/**
  * The touch a mastery carrier plays: which body, how far the ball turns off his line (always away
  * from the man), how close it stays. `uStyle` / `uMove` are deterministic tick rolls in [0, 1).
+ * v12.69 the choice between a style's touches is weighted on smooth curves of pressure, where the man
+ * is and his pace (no speed cut-off), and the touch's size follows his mastery (`resolveBallMasteryDegree`).
  */
 export function planBallMasteryTouch(
   m: BallMasteryProfile,
@@ -194,29 +216,41 @@ export function planBallMasteryTouch(
   const away = ctx.defenderSide >= 0 ? -1 : 1;
   const p = clamp01(ctx.pressure01);
   const ahead = clamp01(ctx.defenderAhead);
+  const pace = clamp01(ctx.speed01);
+  const deg = resolveBallMasteryDegree(m.mastery);
+  const plan = (pose: BallMasteryPose, lockSec: number, turnRad: number, knockScale: number, bodyFollow: number): BallMasteryTouchPlan => ({
+    style,
+    pose,
+    lockSec: lockSec * deg.lock,
+    turnRad: away * turnRad * deg.turn,
+    knockScale: Math.min(0.95, knockScale * deg.knock),
+    bodyFollow: clamp01(bodyFollow * deg.follow),
+  });
   if (style === 'magnet') {
     if (uMove < 0.2 + 0.3 * p * ahead) {
       // the shoulder goes one way, the ball the other
-      return { style, pose: 'mastery_shoulder_drop', lockSec: 0.4, turnRad: away * (0.2 + 0.14 * p), knockScale: 0.55, bodyFollow: 0.5 };
+      return plan('mastery_shoulder_drop', 0.4, 0.2 + 0.14 * p, 0.55, 0.5);
     }
-    if (uMove < 0.62) {
-      return { style, pose: 'mastery_slalom_shift', lockSec: 0.46, turnRad: away * (0.24 + 0.16 * p), knockScale: 0.6, bodyFollow: 0.55 };
+    // the slalom wants the man in front of him; the glued touch is the default
+    if (uMove < 0.38 + 0.3 * ahead) {
+      return plan('mastery_slalom_shift', 0.46, 0.24 + 0.16 * p, 0.6, 0.55);
     }
-    return { style, pose: 'mastery_magnet_touch', lockSec: 0.32, turnRad: away * (0.06 + 0.1 * p), knockScale: 0.5, bodyFollow: 0.4 };
+    return plan('mastery_magnet_touch', 0.32, 0.06 + 0.1 * p, 0.5, 0.4);
   }
   if (style === 'low_centre') {
-    if (ctx.speed01 > 0.35 && uMove < 0.35 + 0.4 * ahead) {
-      return { style, pose: 'mastery_low_burst_cut', lockSec: 0.34, turnRad: away * (0.5 + 0.18 * p), knockScale: 0.85, bodyFollow: 0.7 };
+    // the burst cut needs pace under him (a smooth ramp over 20-50% of a sprint), the hip roll does not
+    if (uMove < smooth01((pace - 0.2) / 0.3) * (0.35 + 0.4 * ahead)) {
+      return plan('mastery_low_burst_cut', 0.34, 0.5 + 0.18 * p, 0.85, 0.7);
     }
-    return { style, pose: 'mastery_hip_shield_roll', lockSec: 0.5, turnRad: away * (0.3 + 0.14 * p), knockScale: 0.45, bodyFollow: 0.3 };
+    return plan('mastery_hip_shield_roll', 0.5, 0.3 + 0.14 * p, 0.45, 0.3);
   }
   if (style === 'rhythm') {
-    if (uMove < 0.55 - 0.25 * ctx.speed01) {
-      return { style, pose: 'mastery_sole_drag_shuffle', lockSec: 0.5, turnRad: away * (0.72 + 0.2 * p), knockScale: 0.5, bodyFollow: 0.45 };
+    if (uMove < 0.55 - 0.25 * pace) {
+      return plan('mastery_sole_drag_shuffle', 0.5, 0.72 + 0.2 * p, 0.5, 0.45);
     }
-    return { style, pose: 'mastery_rhythm_stepover', lockSec: 0.44, turnRad: away * (0.16 + 0.1 * p), knockScale: 0.7, bodyFollow: 0.35 };
+    return plan('mastery_rhythm_stepover', 0.44, 0.16 + 0.1 * p, 0.7, 0.35);
   }
-  return { style, pose: 'escape_outside_hook', lockSec: 0.36, turnRad: away * (0.62 + 0.2 * p), knockScale: 0.6, bodyFollow: 0.6 };
+  return plan('escape_outside_hook', 0.36, 0.62 + 0.2 * p, 0.6, 0.6);
 }
 
 // ── press escape (the midfielder's turn out of the press) ─────────────────────────────────────────

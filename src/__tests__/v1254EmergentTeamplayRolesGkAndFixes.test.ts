@@ -481,8 +481,9 @@ interface RoleAgg {
 }
 
 const roleCache = new Map<string, RoleAgg>();
-function runRoleHalves(tag: string, roles: readonly [number, PlayerRoleId][]): RoleAgg {
-  const cached = roleCache.get(tag);
+function runRoleHalves(tag: string, roles: readonly [number, PlayerRoleId][], halves = 24): RoleAgg {
+  const key = `${tag}:${halves}`;
+  const cached = roleCache.get(key);
   if (cached) return cached;
   const agg: RoleAgg = {
     possTicks: 0,
@@ -499,7 +500,7 @@ function runRoleHalves(tag: string, roles: readonly [number, PlayerRoleId][]): R
   };
   // v12.57 24 halves (was 10): ten halves left the role contrasts to a few possessions - on v12.56 code
   // the tuck-in back three read +0.08 over 24 halves but failed its +0.1 line; v12.57 reads +0.09
-  for (let s = 0; s < 24; s += 1) {
+  for (let s = 0; s < halves; s += 1) {
     const sim = makeSim(`v1254-roles-${s}`, { tactic: TACTICS[s % TACTICS.length], roles });
     agg.assigned = sim.homeAgents.map((a) => a.profile.assignedRole ?? null);
     runHalf(sim, (st) => {
@@ -527,7 +528,7 @@ function runRoleHalves(tag: string, roles: readonly [number, PlayerRoleId][]): R
     });
     recordKeeperStats(sim);
   }
-  roleCache.set(tag, agg);
+  roleCache.set(key, agg);
   return agg;
 }
 
@@ -569,15 +570,22 @@ describe('v12.54.0 four new roles', () => {
   }, 240_000);
 
   it('7. tuck-in full-back: with the far wing-back bombing on he narrows into a back three', () => {
-    const base = runRoleHalves('base', []);
-    const asym = runRoleHalves('wb-tuck', [
-      [1, 'overlapping_wb'],
-      [4, 'tuck_in_fb'],
-    ]);
+    // v12.69 48 halves: with the exit-burst build the wing-back-only control's behind-three share read
+    // 0.45 on halves 0-23 and 0.28 on halves 24-47 (the tuck-in 0.47 / 0.53), so 24 left it to a few possessions
+    const H = 48;
+    const base = runRoleHalves('base', [], H);
+    const asym = runRoleHalves(
+      'wb-tuck',
+      [
+        [1, 'overlapping_wb'],
+        [4, 'tuck_in_fb'],
+      ],
+      H,
+    );
     // v12.59 the control for the back three is the same wing-back bombing on without the tuck-in: with no
     // roles the left back is rarely high (about 700 ticks, a handful of possessions), so its back-three share
     // swung 0.03 -> 0.10 between builds while the tuck-in itself read the same (right back deep 0.24 / 0.25)
-    const wbOnly = runRoleHalves('wb-only', [[1, 'overlapping_wb']]);
+    const wbOnly = runRoleHalves('wb-only', [[1, 'overlapping_wb']], H);
     expect(asym.assigned[4]).toBe('tuck_in_fb');
     expect(wbOnly.assigned[4]).not.toBe('tuck_in_fb');
     expect(asym.lbHighTicks).toBeGreaterThan(base.lbHighTicks);
@@ -588,7 +596,7 @@ describe('v12.54.0 four new roles', () => {
     // three men stay behind the ball (v12.58 0.40 -> 0.52, v12.59 0.32 -> 0.48) and deep (0.065 -> 0.123 / 0.066 -> 0.099)
     expect(asym.behind3Ticks / asym.lbHighTicks).toBeGreaterThan(wbOnly.behind3Ticks / wbOnly.lbHighTicks + 0.08);
     expect(asym.back3Ticks / asym.lbHighTicks).toBeGreaterThan(wbOnly.back3Ticks / wbOnly.lbHighTicks + 0.02);
-  }, 240_000);
+  }, 480_000);
 
   it('8. synergies and counters of the new roles; an old save without them loads unchanged', () => {
     const synergyIds = (roles: [number, PlayerRoleId][]) =>

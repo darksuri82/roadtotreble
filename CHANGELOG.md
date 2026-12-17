@@ -5,6 +5,23 @@
 
 ---
 
+## [v12.69.0] - 2026-12-17 — 개인기 뒤에도 이어지는 질주 · 능력만큼 붙는 볼 터치 · 빠른 선수의 치달
+
+### 개인기 이탈 버스트 (PHASE 1 P0-1)
+- 원인: 성공 시 `actor.targetX = actor.x + dir * 0.055`(5.8m) → 다음 틱 도착 감속 + 개인기 몸 속도 16.2m/s 고정 상한(느린 선수도 튀었다 꺾임). 제친 뒤 0.75초 속도 11.25 → 5.61m/s, 공 유지 0.57.
+- `pitchSkillBallPhysics.ts`: `resolveAgentOwnTopSpeedMs`(baseMaxSpeed × 1.1 × 105 × 체력 계수), 개인기 몸 스텝 상한 `min(16.2, ownTop × SKILL_ACTOR_OWN_TOP_MARGIN 1.0)`, 비공중 성공 동작의 마지막 터치 `clamp(ownTop × 0.2, 1.2, 2.6)`m 추가 전진, 성공 시 목표 `clamp(ownTop × 1.3, 6, 15)`m 앞(`resolveSkillExitDirM`, 전진 성분 ≥ 0.35) + `skillExitTimer 1.4s` · `skillExitSpeedMs = min(ownTop, max(exit, ownTop × 0.72))`.
+- `applyAgentSteering`: 공 가진 선수의 `skillExitFloorM = min(top, exit) × (0.9 + 0.1 × smoothStep(timer / 1.4))`, 버스트 중 도착 감속 생략(fetch · settle 제외). 소유가 바뀌면 타이머 0.
+- 프로브(28하프, 성공 101건): 0.75초 속도 9.72m/s, 공 유지 0.93, 1.5초 팀 점유 0.76.
+
+### 볼 마스터리 수준 · 치달
+- `pitchBallMastery.ts`: `resolveBallMasteryDegree(q)` → knock `1.14 − 0.28q` · lock `1.12 − 0.22q` · turn `0.84 + 0.3q` · follow `0.9 + 0.2q`. `planBallMasteryTouch`가 `plan()` 헬퍼로 적용(knockScale ≤ 0.95). 슬라롬 `uMove < 0.38 + 0.3·ahead`, 대각선 폭발 `speed01 > 0.35` 문턱 → `smooth01((pace − 0.2)/0.3) × (0.35 + 0.4·ahead)`.
+- `resolveKnockAndRunExtra({ownTopMs, oppTopMs, nearestOppM, sprint01})` = `4.5m × edge × room × pace`(edge `smoothStep((own − opp + 0.6)/3.2)`, room `smoothStep((d − 4)/7)`, pace `smoothStep(sprint01)`). `stepCarrierBallControl`에서 가까운 터치(수비 · 결정 임박 · 목표 근접)가 아닐 때만 더함.
+- `pitchSimTypes.ts`: `PlayerAgentState.skillExitTimer?` · `skillExitSpeedMs?`(선택 필드, 세이브 영향 없음).
+
+### 테스트
+- `v1269BallMasteryExitBurst.test.ts` 신규(12): 상수 · 자기 최고 속도 · 0.055 제거, 치달 단조 · 연속 · 상한, 마스터리 수준 단조 · 같은 동작 비교 · 대각선 폭발 램프, 라이브 4하프 성공 뒤 0.5초 속도(평균 11.4m/s > 7.5) · 타이머, 1 · 2 · 4틱/프레임 해시 동일, `Math.random` 0.
+- 조정: `v1231` 드리블 터치 비율을 공 속도 크기 기준 `> 0.95`로(마스터리 터치가 능력만큼 더 꺾임), `v1254` 턱인 풀백 대조를 48하프로(24하프에서 대조군 0.45 / 0.28로 흔들림). `releaseWindow.ts` 이동(v12.69 ~ v12.65).
+
 ## [v12.68.0] - 2026-12-17 — 역제안까지 계산한 예산 · 기다리지 않는 버튼 · Esc로 닫히는 창
 
 ### 이적 · 금액

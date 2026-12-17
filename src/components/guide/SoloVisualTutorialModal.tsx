@@ -991,6 +991,51 @@ function Step5Visual() {
           </div>
         </div>
 
+        {/* v12.69.0: 개인기 뒤에도 이어지는 질주 · 능력만큼 붙는 볼 터치 · 빠른 선수의 치달 미니 도식 */}
+        <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">2D 경기 · 드리블</span>
+            <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+              v12.69
+            </span>
+          </div>
+          <div className="space-y-1 text-[9px] font-bold tabular-nums" aria-hidden="true">
+            {[
+              { label: '이전', bars: [100, 78, 50], tone: 'bg-slate-500' },
+              { label: '지금', bars: [100, 96, 88], tone: 'bg-sky-400' },
+            ].map((row) => (
+              <div key={row.label} className="flex items-center gap-1.5 rounded bg-canvas px-1.5 py-1">
+                <span className="w-7 shrink-0 text-slate-300">{row.label}</span>
+                {row.bars.map((w, i) => (
+                  <span key={i} className="flex h-1.5 flex-1 items-center rounded-full bg-raised">
+                    <span className={`h-1.5 rounded-full ${row.tone}`} style={{ width: `${w}%` }} />
+                  </span>
+                ))}
+              </div>
+            ))}
+            <div className="flex justify-between px-1.5 text-slate-500">
+              <span className="w-7 shrink-0" />
+              <span className="flex-1 text-center">제친 순간</span>
+              <span className="flex-1 text-center">0.75초 뒤</span>
+              <span className="flex-1 text-center">1.5초 뒤</span>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              드리블 92 · 공이 발에 <span className="text-emerald-300">딱 붙음</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              드리블 70 · 터치가 <span className="text-amber-300">조금 큼</span>
+            </span>
+            <span className="rounded border border-sky-500/35 bg-sky-500/[0.08] px-1.5 py-0.5 text-sky-200">
+              치달 · 빈 공간 + 속도 우위
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            개인기로 수비를 제치면 멈칫하지 않고 자기 속도로 계속 달립니다. 같은 터치라도 잘하는 선수일수록 공이 가깝게 붙고 더 날카롭게 꺾이며, 앞이 비어 있고 상대보다 빠르면 공을 길게 치고 달려 나갑니다.
+          </p>
+        </div>
+
         {/* v12.68.0: 역제안까지 계산한 예산 필터 · 한 가지 금액 표기 · 작은 파훼 칩 미니 도식 */}
         <div className="rounded-md bg-panel p-2.5 space-y-1.5">
           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">

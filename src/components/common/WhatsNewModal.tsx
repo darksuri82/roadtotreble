@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.64.0 ~ v12.68.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.65.0 ~ v12.69.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12680' | 'v12670' | 'v12660' | 'v12650' | 'v12640';
+type WhatsNewTabId = 'v12690' | 'v12680' | 'v12670' | 'v12660' | 'v12650';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12690', label: '개인기 뒤 질주·능력만큼 붙는 볼 터치·빠른 선수의 치달', badge: '12.69.0' },
   { id: 'v12680', label: '역제안까지 계산한 예산·기다리지 않는 버튼·Esc로 닫히는 창', badge: '12.68.0' },
   { id: 'v12670', label: '실제 소속 그대로·공식 스쿼드로 채운 선수층·바로잡은 선수 이름', badge: '12.67.0' },
   { id: 'v12660', label: '이름에 맞는 조사·결과를 따르는 기사·쉬어 가는 전술 칼럼·게임 값 그대로의 도움말·읽기 쉬운 패치노트', badge: '12.66.0' },
   { id: 'v12650', label: '멈추지 않는 방·다시 굴릴 수 없는 방장 진행·중립 1대1·실제 전력의 맞대결·같은 포지션 트레이드', badge: '12.65.0' },
-  { id: 'v12640', label: '한 시즌에 몰리지 않는 각성·이어지는 육성 게이지·계단 없는 재계약비', badge: '12.64.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12680');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12690');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12690' && (
+            <UpdateSheet
+              version="v12.69.0"
+              isLatest
+              headline="수비를 제친 선수는 멈칫하지 않고 그대로 달려 나갑니다"
+              sections={[
+                {
+                  title: '개인기 · 드리블',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">멈칫 없음</strong>: 제친 뒤 1.4초 동안 속도를 지키다 부드럽게 90%까지만 내려옵니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">자기 다리만큼</strong>: 개인기 속도는 선수의 최고 속도를 따르고, 마지막 터치는 앞으로 길게 밀어 둡니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '볼 터치 · 치달',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">능력만큼</strong>: 잘하는 선수일수록 공이 더 가깝게 붙고 더 날카롭게 꺾입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">치달</strong>: 앞이 비고 상대보다 빠르면 공을 최대 4.5m 더 길게 치고 달립니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12680' && (
             <UpdateSheet
               version="v12.68.0"
-              isLatest
               headline="걸러 낸 선수는 역제안 뒤에도 살 수 있고, 창은 Esc로 닫힙니다"
               sections={[
                 {
@@ -353,44 +388,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-rose-300">맞대결 점수 보정</strong>: 경기 수가 적으면 50%로 당겨 두 경기로 순위가 뒤집히지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12640' && (
-            <UpdateSheet
-              version="v12.64.0"
-              headline="공들여 키운 만큼 강해지게"
-              sections={[
-                {
-                  title: '각성 · 육성',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">한 시즌에 몰리지 않게</strong>: 이미 각성한 선수가 늘수록 다음 선수의 육성 속도가 느려집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">이어지는 게이지</strong>: 못 채운 게이지의 25%(최대 30)가 다음 시즌으로 이어집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">저절로 강해지지 않음</strong>: 손대지 않은 팀은 시즌이 지나도 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '재계약',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">계단 없는 재계약비</strong>: OVR 1 차이로 비용이 크게 뛰지 않습니다. 시대 클래식도 OVR에 따라 이어서 오릅니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">가벼워진 저장</strong>: 시즌 마감 뒤 저장이 빠듯한 브라우저에서도 실패하지 않습니다.
                       </p>
                     </>
                   ),

@@ -246,6 +246,26 @@ export function resolveDribbleKnockDistance(ownerSpeed: number, closeDefender: b
     : lerp(DRIBBLE_KNOCK_LONG_MIN, DRIBBLE_KNOCK_LONG_MAX, sprintT);
 }
 
+/** v12.69 knock-and-run: the extra metres a quicker man pushes it into open grass (up to about 8 m in all). */
+export const KNOCK_AND_RUN_MAX_EXTRA_M = 4.5;
+
+/**
+ * v12.69 knock-and-run (치달): in space, a carrier quicker than the nearest man knocks it further on and
+ * runs onto it. Continuous in his pace edge over that man (m/s), the room he has (m) and how fast he is
+ * already going (0..1 of a sprint); returns the extra knock in normalized pitch units.
+ */
+export function resolveKnockAndRunExtra(params: {
+  ownTopMs: number;
+  oppTopMs: number;
+  nearestOppM: number;
+  sprint01: number;
+}): number {
+  const edge = smoothStep01((params.ownTopMs - params.oppTopMs + 0.6) / 3.2);
+  const room = smoothStep01((params.nearestOppM - 4) / 7);
+  const pace = smoothStep01(params.sprint01);
+  return (KNOCK_AND_RUN_MAX_EXTRA_M * edge * room * pace) / PITCH_LENGTH_M;
+}
+
 /** A locomotion pose a touch may replace (never a skill body, a kick or a duel in progress). */
 export function isDribbleTouchPoseFree(owner: PlayerAgentState): boolean {
   if (owner.spriteActionLockTimer <= 0) return true;
@@ -2920,6 +2940,14 @@ function applySkillTouchBeat(
       ty = lerp(ty, defender.y, blockNext);
     }
   }
+  // v12.69 the last touch of a move that beat his man is knocked on into his run (not left to die at
+  // the end point, which made him check his stride onto it)
+  if (!lofted && move.beatDefender && beatIdx + 1 >= beats.length) {
+    const { ux, uy } = resolveSkillExitDirM(move);
+    const knockM = clamp(resolveAgentOwnTopSpeedMs(actor) * SKILL_EXIT_KNOCK_SEC, 1.2, 2.6);
+    tx += (ux * knockM) / PITCH_LENGTH_M;
+    ty += (uy * knockM) / PITCH_WIDTH_M;
+  }
   // v12.52 the dribbler aims his touches to stay on the pitch (just inside the lines, not 2.6 m in)
   tx = clamp(tx, SKILL_TOUCH_LINE_MIN, 1 - SKILL_TOUCH_LINE_MIN);
   ty = clamp(ty, SKILL_TOUCH_LINE_MIN, 1 - SKILL_TOUCH_LINE_MIN);
@@ -3035,7 +3063,8 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
     const tx = clamp(actorTargetX, 0.04, 0.96);
     const ty = clamp(actorTargetY, 0.05, 0.95);
     const stepM = Math.hypot((tx - actor.x) * PITCH_LENGTH_M, (ty - actor.y) * PITCH_WIDTH_M);
-    const maxStepM = SKILL_ACTOR_MAX_SPEED_MS * dt;
+    const maxStepM =
+      Math.min(SKILL_ACTOR_MAX_SPEED_MS, resolveAgentOwnTopSpeedMs(actor) * SKILL_ACTOR_OWN_TOP_MARGIN) * dt;
     const k = stepM > maxStepM ? maxStepM / stepM : 1;
     actor.x += (tx - actor.x) * k;
     actor.y += (ty - actor.y) * k;
@@ -3137,8 +3166,16 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       state.stats.dribbles += 1;
       state.stallPassCount = 0;
       state.possessionStallTime = 0;
-      actor.targetX = clamp(actor.x + dir * 0.055, 0.06, 0.94);
-      actor.targetY = clamp(actor.y, 0.08, 0.92);
+      // v12.69 he runs on out of the move: the target is a run ahead (not 5.8 m, where the arrive
+      // brake bit at once) and his exit pace is held, then eased off, by the steering
+      const ownTopMs = resolveAgentOwnTopSpeedMs(actor);
+      const exitSpeedMs = Math.hypot(actor.vx * PITCH_LENGTH_M, actor.vy * PITCH_WIDTH_M);
+      const { ux, uy } = resolveSkillExitDirM(move);
+      const aheadM = clamp(ownTopMs * SKILL_EXIT_AHEAD_SEC, 6, 15);
+      actor.targetX = clamp(actor.x + (ux * aheadM) / PITCH_LENGTH_M, 0.06, 0.94);
+      actor.targetY = clamp(actor.y + (uy * aheadM) / PITCH_WIDTH_M, 0.08, 0.92);
+      actor.skillExitTimer = SKILL_EXIT_BURST_SEC;
+      actor.skillExitSpeedMs = Math.min(ownTopMs, Math.max(exitSpeedMs, ownTopMs * SKILL_EXIT_MIN_TOP_SHARE));
       if (defender) {
         defender.touchCooldown = 0.78;
         defender.wrongFootedTimer = Math.max(defender.wrongFootedTimer, WRONG_FOOTED_BRAKE_AT);
@@ -5551,7 +5588,16 @@ export function stepCarrierBallControl(
     const tgtDy = owner.targetY - owner.y;
     const nearTarget =
       meterDist(tgtDx, tgtDy) < DRIBBLE_NEAR_TARGET_M || tgtDx * hx + tgtDy * hy < 0;
-    const knock = resolveDribbleKnockDistance(ownerSpeed, closeDefender || decisionSoon || nearTarget);
+    const closeTouches = closeDefender || decisionSoon || nearTarget;
+    let knock = resolveDribbleKnockDistance(ownerSpeed, closeTouches);
+    if (!closeTouches && nearestOpp) {
+      knock += resolveKnockAndRunExtra({
+        ownTopMs: resolveAgentOwnTopSpeedMs(owner),
+        oppTopMs: resolveAgentOwnTopSpeedMs(nearestOpp),
+        nearestOppM,
+        sprint01: clamp((ownerSpeed - 0.08) / 0.1, 0, 1),
+      });
+    }
     // Getting away: the ball outruns the foot past the knock he meant, toward the edge of his reach
     const escaping =
       dist > DRIBBLE_CONTACT_REACH * 0.8 &&
@@ -8118,6 +8164,46 @@ export const LOCO_BOOST_OVER_TOP_MAX = 1.15;
  * behind simply runs onto its own knock-on.
  */
 export const SKILL_ACTOR_MAX_SPEED_MS = 16.2;
+/**
+ * v12.69 the body follows the authored path no faster than HIS OWN top speed times this (a quick
+ * winger's move is quicker than a centre-back's; no surge past his legs followed by a brake).
+ */
+export const SKILL_ACTOR_OWN_TOP_MARGIN = 1.0;
+/** v12.69 after beating his man he runs on with his exit pace for this long (s) ... */
+export const SKILL_EXIT_BURST_SEC = 1.4;
+/** ... fading it on a smooth curve to this share of it as the burst ends (never a step). */
+export const SKILL_EXIT_BURST_END_KEEP = 0.9;
+/** v12.69 a move that ends slow (a stop, a drag-back) still bursts away at least at this share of his top speed. */
+export const SKILL_EXIT_MIN_TOP_SHARE = 0.72;
+/** v12.69 the exit run is aimed this many seconds of his top pace ahead (clamped 6-15 m). */
+export const SKILL_EXIT_AHEAD_SEC = 1.3;
+/** v12.69 the last touch of a move that beat his man is knocked on this many seconds of his top pace further (1.2-2.6 m). */
+export const SKILL_EXIT_KNOCK_SEC = 0.2;
+
+/** v12.69 his own top speed in m/s (pace and legs; the same scale the steering uses). */
+export function resolveAgentOwnTopSpeedMs(agent: PlayerAgentState): number {
+  return agent.profile.baseMaxSpeed * 1.1 * PITCH_LENGTH_M * getStaminaKinematicFactor(agent.staminaPct);
+}
+
+/** v12.69 unit direction of a skill move's exit in metres (end minus start), leaning forward when it ends sideways. */
+function resolveSkillExitDirM(move: ActiveSkillMoveState): { ux: number; uy: number } {
+  const dir = move.isHome ? 1 : -1;
+  let ux = (move.endX - move.startX) * PITCH_LENGTH_M;
+  let uy = (move.endY - move.startY) * PITCH_WIDTH_M;
+  const len = Math.hypot(ux, uy);
+  if (len < 1e-6) return { ux: dir, uy: 0 };
+  ux /= len;
+  uy /= len;
+  // a move that ends across or back still goes on toward goal: the forward share rises smoothly to 0.35
+  const fwd = ux * dir;
+  if (fwd < 0.35) {
+    ux += (0.35 - fwd) * dir;
+    const l2 = Math.hypot(ux, uy);
+    ux /= l2;
+    uy /= l2;
+  }
+  return { ux, uy };
+}
 /** v12.52 shoulder-duel / 50:50 exits in metres / s: the winner's drive away and the loser's stagger. */
 export const DUEL_WINNER_BURST_MS = 7.5;
 export const DUEL_LOSER_KNOCK_MS = 2.5;
@@ -8564,6 +8650,20 @@ export function applyAgentSteering(params: {
   );
   // intent pace: a jog with no urgency, the full sprint only when it is really wanted
   const demandPaceM = Math.min(topSpeedM, LOCO_JOG_MS + Math.max(0, topSpeedM - LOCO_JOG_MS) * Math.pow(demand, 1.25));
+  // v12.69 running on out of a skill move that beat his man: his exit pace is held and eased off on
+  // a smooth curve (1 -> SKILL_EXIT_BURST_END_KEEP), never braked at the exit
+  let skillExitFloorM = 0;
+  if ((agent.skillExitTimer ?? 0) > 0) {
+    if (isCarrier && agent.carryingBall === true) {
+      agent.skillExitTimer = Math.max(0, (agent.skillExitTimer ?? 0) - dt);
+      const w = smoothStep01((agent.skillExitTimer ?? 0) / SKILL_EXIT_BURST_SEC);
+      skillExitFloorM =
+        Math.min(topSpeedM, agent.skillExitSpeedMs ?? 0) *
+        (SKILL_EXIT_BURST_END_KEEP + (1 - SKILL_EXIT_BURST_END_KEEP) * w);
+    } else {
+      agent.skillExitTimer = 0;
+    }
+  }
   // v12.42 going back for a ball behind him: he checks his run hard (plant and turn) instead of gliding on
   const fetchBehindMult =
     fetchOwnBall &&
@@ -8603,7 +8703,8 @@ export function applyAgentSteering(params: {
     // (a deliberately slowed stride - jog back, drift into shape - is never hurried up to a run)
     const needM = Math.min(effectiveSpeedBoost < 0.9 ? demandPaceM : LOCO_RUN_MS, distM / LOCO_ARRIVE_COMFORT_SEC);
     let speedMag = Math.min(topSpeedM, Math.max(demandPaceM, needM));
-    if (!noArriveSlowdown) {
+    const exitBurstRun = skillExitFloorM > 0 && !fetchToTurn && !settleStep;
+    if (!noArriveSlowdown && !exitBurstRun) {
       if (distM < LOCO_SLOW_RADIUS_M) speedMag *= distM / LOCO_SLOW_RADIUS_M;
       // v12.50 a sprint is checked in time: never faster than he can still stop from on this distance
       const stopDecel = accelM * (1 + LOCO_BRAKE_EXTRA) * LOCO_ARRIVE_BRAKE_SHARE;
@@ -8611,6 +8712,7 @@ export function applyAgentSteering(params: {
     }
     // v12.52 running his ball down: always a touch quicker than it rolls (the spot moves with it)
     if (runDown) speedMag = Math.max(speedMag, Math.min(topSpeedM, runDownMinM));
+    if (exitBurstRun) speedMag = Math.max(speedMag, skillExitFloorM);
     desVx = (toXm / distM) * speedMag;
     desVy = (toYm / distM) * speedMag;
   }
