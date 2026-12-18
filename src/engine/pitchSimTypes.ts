@@ -471,19 +471,27 @@ export function computeAgentAnimTimerRate(
  * feet stay locked to the turf - sprint 48.3 -> 50.1 px (0.0312 -> 0.0324), knock-on 47.8 -> 51.1 px
  * (0.0324 -> 0.0346), ball-glued sprint 37.4 -> 39.4 px (0.029 -> 0.0306); the chase legs are unchanged.
  */
+/**
+ * v12.75 the open-field runs were drawn with a wider thigh swing (SD_GAIT_OPEN_HIP_SCALE) and each
+ * stride re-measured by the same new / old ratio of M-tier planted-foot travel, so the contact share of
+ * the cycle and the foot lock stay as they were: jog 30.2 -> 36.7 px (0.0256 -> 0.0311), sprint 42.7 ->
+ * 51.0 px (0.0324 -> 0.0387), knock-on 44.8 -> 51.5 px (0.0346 -> 0.0398), chase 37.5 -> 44.3 px
+ * (0.0296 -> 0.0349), jostle 35.0 -> 39.6 px (0.029 -> 0.0328). Read only by the gait phase (the
+ * screen); the dribble stride, which also sets the ball touch interval, is unchanged.
+ */
 export const PITCH_STRIDE_LENGTHS = {
-  sprint: 0.0324,
+  sprint: 0.0387,
   dribble_run: 0.0268,
-  jog: 0.0256,
+  jog: 0.0311,
   jockey_defend: 0.0288,
   // v12.44 measured on the M-tier 64px rig like the four above (planted-foot travel per gait cycle):
   // the knock-on drive reaches further than a sprint, the ball-glued run sits between dribble and sprint,
   // the chase is a quicker, lower-flight sprint
-  knock_on_sprint: 0.0346,
+  knock_on_sprint: 0.0398,
   dribble_sprint: 0.0306,
-  chase_sprint: 0.0296,
+  chase_sprint: 0.0349,
   // v12.54 the shoulder-to-shoulder run: a chase stride shortened by the lean into the other man
-  jostle_sprint: 0.029,
+  jostle_sprint: 0.0328,
   // v12.45 from the same rig (hip swing of each gait against jog 84deg -> 0.0256 / sprint 122deg -> 0.0312)
   walk_scan: 0.0185,
   tempo_stride: 0.0285,

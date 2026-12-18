@@ -303,6 +303,12 @@ export interface SdPose {
   readonly hipSwing?: number;
   /** v12.57 spine stretch in px (+ = longer on a fast rise / take-off; the landing squash stays on `bob`). */
   readonly stretch?: number;
+  /**
+   * v12.75 arm length multiplier on a full-stretch frame (the keeper's dive): the SD head sits further
+   * ahead of the shoulders than an arm reaches, so the flying gloves are drawn this much longer to get
+   * past it. Render-only, like the spine stretch.
+   */
+  readonly armReach?: number;
 }
 
 export interface SdTierMetrics {
@@ -608,10 +614,11 @@ export function computePoseAnchors(pose: SdPose, m: SdTierMetrics): SdPoseAnchor
   const shoulderR = add3(shoulderBase, shoulderLateral, m.shoulderHalf);
   const shoulderL = add3(shoulderBase, shoulderLateral, -m.shoulderHalf);
 
+  const armReach = pose.armReach ?? 1;
   const arm = (s: V3, a: SdArmPose, side: 1 | -1) => {
     const ab = a.ab ?? 14;
-    const elbow = add3(s, limbDir(a.sh, ab, side), m.upperArm);
-    const hand = add3(elbow, limbDir(a.sh + a.el, ab * 0.7, side), m.foreArm);
+    const elbow = add3(s, limbDir(a.sh, ab, side), m.upperArm * armReach);
+    const hand = add3(elbow, limbDir(a.sh + a.el, ab * 0.7, side), m.foreArm * armReach);
     return { elbow, hand };
   };
   const armR = arm(shoulderR, pose.armR, 1);
@@ -3252,6 +3259,21 @@ const CHASE_SPRINT_KEYS: readonly GaitKey[] = [
  */
 export const SD_GAIT_HIP_SCALE = 0.92;
 
+/**
+ * v12.75 the open-field runs swing wider than SD_GAIT_HIP_SCALE so their stride reads at broadcast size
+ * (jog 0.92 -> 1.16, sprint 0.85 -> 1.08, knock-on 0.88 -> 1.06, chase 0.92 -> 1.12, jostle 0.92 -> 1.06).
+ * Each sim stride in PITCH_STRIDE_LENGTHS was re-measured by the same ratio of planted-foot travel, so
+ * the contact share of every cycle (and the foot lock) is what it was. The ball-carrying gaits
+ * (dribble run / sprint) keep their swing: the dribble stride also sets the ball touch interval.
+ */
+export const SD_GAIT_OPEN_HIP_SCALE = {
+  jog: 1.16,
+  sprint: 1.08,
+  knock_on_sprint: 1.06,
+  chase_sprint: 1.12,
+  jostle_sprint: 1.06,
+} as const;
+
 function gaitFrames(
   keys: readonly GaitKey[],
   count: number,
@@ -3424,6 +3446,7 @@ export function tweenSdPose(a: SdPose, b: SdPose, c: SdPose, d: SdPose, t: numbe
     pitch: r1(crSpline(a.pitch, b.pitch, c.pitch, d.pitch, t)),
     headAngle: crBoth(a.headAngle, b.headAngle, c.headAngle, d.headAngle, t),
     armFront: b.armFront !== undefined || c.armFront !== undefined ? Math.max(b.armFront ?? 0, c.armFront ?? 0) : undefined,
+    armReach: crOpt(a.armReach, b.armReach, c.armReach, d.armReach, t, 1),
     roll: crOpt(a.roll, b.roll, c.roll, d.roll, t, 0),
     dx: crOpt(a.dx, b.dx, c.dx, d.dx, t, 0),
     air: air !== undefined ? Math.max(0, r1(air)) : undefined,
@@ -3552,6 +3575,8 @@ interface SdKeySpec {
   readonly hl?: readonly [number, number];
   readonly ha?: number;
   readonly af?: number;
+  /** v12.75 armReach */
+  readonly rch?: number;
   readonly R: readonly number[];
   readonly L: readonly number[];
   readonly aR: readonly number[];
@@ -3574,6 +3599,7 @@ function K(o: SdKeySpec): SdPose {
     hairLag: o.hl ? { x: o.hl[0], y: o.hl[1] } : undefined,
     headAngle: o.ha,
     armFront: o.af,
+    armReach: o.rch,
     smear: o.sm,
     legR: { hip: o.R[0], knee: o.R[1], ab: o.R[2], toe: o.R[3] },
     legL: { hip: o.L[0], knee: o.L[1], ab: o.L[2], toe: o.L[3] },
@@ -3855,7 +3881,8 @@ export function amplifySdPose(p: SdPose, g: SdAmplifyGains, sideOn = false): SdP
       ...a,
       sh,
       el: elbow !== 1 && Math.abs(sh) >= 35 ? Math.max(8, a.el * elbow) : a.el,
-      ab: a.ab !== undefined ? clampAngle(a.ab * armAb, -40, 100) : undefined,
+      // v12.75 the spread stops at the horizontal (88deg): past it the arm only tips down again
+      ab: a.ab !== undefined ? clampAngle(a.ab * armAb, -40, Math.max(88, a.ab)) : undefined,
     };
   };
   return {
@@ -3913,7 +3940,10 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   }));
 
   // v12.38 bob per half-cycle: [flight split, contact squash, passing, push-off rise]
+  // v12.75 the open jog: the thighs swing 1.16x (was the v12.73 0.92) so the stride reads at 1:1; the
+  // sim stride grew with the measured foot travel (PITCH_STRIDE_LENGTHS.jog) so the feet stay locked
   const jog = gaitFrames(JOG_KEYS, 8, {
+    hipScale: SD_GAIT_OPEN_HIP_SCALE.jog,
     yaw: 28,
     headYaw: 56,
     pitch: 7,
@@ -3929,7 +3959,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // (armGain 1.42), the highest flight bounce of the gaits (4.4) and the hair streaming back
   const sprint = streamSprintHair(
     gaitFrames(SPRINT_KEYS, 8, {
-      hipScale: 0.85,
+      // v12.75 0.85 -> 1.08: the flying split nearly flat at full stride (stride re-measured)
+      hipScale: SD_GAIT_OPEN_HIP_SCALE.sprint,
       // v12.73 a truer profile (yaw 18) and a bigger pump: the scissor and the elbows read apart
       yaw: 18,
       headYaw: 50,
@@ -4075,22 +4106,24 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
       yaw: 20, headYaw: 52, headTilt: 14, pitch: 10, torsoYaw: -8, faceMood: 'shout', hairLag: { x: 1, y: 0 },
       legR: { hip: 44, knee: 6, ab: 2, toe: 124 }, legL: { hip: -2, knee: 26, ab: 4 },
       smear: { leg: 'R', hip: -32, knee: 114 },
-      armR: { sh: 46, el: 30, ab: 40 }, armL: { sh: -32, el: 26, ab: 56 },
+      // v12.75 the balance arms stay flung wide through the strike (the far arm forward and up, the
+      // kicking side's arm back): side-on they now reach past the torso instead of folding over it
+      armR: { sh: -60, el: 20, ab: 40 }, armL: { sh: 98, el: 14, ab: 58 },
     },
     {
       yaw: 20, headYaw: 54, headTilt: 4, pitch: -12, torsoYaw: -16, faceMood: 'shout', hairLag: { x: 1, y: -1 },
       legR: { hip: 94, knee: 4, ab: 2 }, legL: { hip: -14, knee: 12, ab: 4 },
-      armR: { sh: 40, el: 36, ab: 52 }, armL: { sh: -62, el: 18, ab: 64 },
+      armR: { sh: -78, el: 16, ab: 46 }, armL: { sh: 104, el: 12, ab: 54 },
     },
     {
       yaw: 20, headYaw: 54, headTilt: 2, pitch: -6, torsoYaw: -12, bob: 1, faceMood: 'shout', hairLag: { x: 1, y: -1 },
       legR: { hip: 84, knee: 18, ab: 2 }, legL: { hip: -18, knee: 22, ab: 4 },
-      armR: { sh: 30, el: 42, ab: 44 }, armL: { sh: -44, el: 28, ab: 50 },
+      armR: { sh: -58, el: 26, ab: 42 }, armL: { sh: 84, el: 20, ab: 50 },
     },
     {
       yaw: 20, headYaw: 56, headTilt: 0, pitch: 6, torsoYaw: -4, bob: -1, faceMood: 'determined',
       legR: { hip: 34, knee: 44 }, legL: { hip: -18, knee: 26 },
-      armR: { sh: 12, el: 50, ab: 24 }, armL: { sh: -12, el: 44, ab: 26 },
+      armR: { sh: -22, el: 44, ab: 24 }, armL: { sh: 18, el: 40, ab: 26 },
     },
     {
       yaw: 20, headYaw: 56, headTilt: 0, pitch: 8, torsoYaw: 0, bob: 0, faceMood: 'determined',
@@ -4243,20 +4276,22 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
       legR: { hip: 26, knee: 56, ab: 24 }, legL: { hip: 24, knee: 54, ab: 24 },
       armR: { sh: 14, el: 30, ab: 56 }, armL: { sh: 12, el: 30, ab: 56 },
     },
+    // v12.75 the shift reads asymmetric: he leans over the boot that pushes it across (one arm up and
+    // out, the other low), then over the boot that takes it (the arms swap), the receiving leg reaching
     {
-      yaw: 62, headYaw: 58, headTilt: 12, pitch: 8, dx: 0.6, bob: -1.0, roll: -4, faceMood: 'determined', hairLag: { x: 1, y: 0 },
-      legR: { hip: 22, knee: 50, ab: 26 }, legL: { hip: 14, knee: 30, ab: -16 },
-      armR: { sh: 16, el: 26, ab: 64 }, armL: { sh: 8, el: 34, ab: 52 },
+      yaw: 62, headYaw: 58, headTilt: 12, pitch: 8, dx: 0.6, bob: -1.0, roll: -6, faceMood: 'determined', hairLag: { x: 1, y: 0 },
+      legR: { hip: 22, knee: 56, ab: 30 }, legL: { hip: 14, knee: 26, ab: -24 },
+      armR: { sh: 30, el: 18, ab: 82 }, armL: { sh: 4, el: 40, ab: 34 },
     },
     {
-      yaw: 64, headYaw: 60, headTilt: 12, pitch: 8, dx: 1.4, bob: -0.6, roll: 6, faceMood: 'determined', hairLag: { x: -1, y: 0 },
-      legR: { hip: 12, knee: 34, ab: 34 }, legL: { hip: 20, knee: 48, ab: 10 },
-      armR: { sh: 10, el: 30, ab: 68 }, armL: { sh: 16, el: 30, ab: 60 },
+      yaw: 64, headYaw: 60, headTilt: 12, pitch: 8, dx: 1.4, bob: -0.6, roll: 8, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 10, knee: 30, ab: 46 }, legL: { hip: 18, knee: 52, ab: 6 },
+      armR: { sh: 6, el: 36, ab: 40 }, armL: { sh: 30, el: 18, ab: 82 },
     },
     {
-      yaw: 64, headYaw: 62, headTilt: 12, pitch: 9, dx: 2.2, bob: -1.0, roll: 4, faceMood: 'determined', hairLag: { x: -1, y: 0 },
-      legR: { hip: 16, knee: 30, ab: 12 }, legL: { hip: 22, knee: 52, ab: 20 },
-      armR: { sh: 12, el: 28, ab: 64 }, armL: { sh: 14, el: 32, ab: 64 },
+      yaw: 64, headYaw: 62, headTilt: 12, pitch: 9, dx: 2.2, bob: -1.0, roll: 5, faceMood: 'determined', hairLag: { x: -1, y: 0 },
+      legR: { hip: 16, knee: 34, ab: 22 }, legL: { hip: 22, knee: 52, ab: 18 },
+      armR: { sh: 10, el: 30, ab: 56 }, armL: { sh: 20, el: 26, ab: 74 },
     },
     {
       yaw: 62, headYaw: 58, headTilt: 10, pitch: 10, dx: 2.6, bob: -1.6, faceMood: 'determined', hairLag: { x: -1, y: 1 },
@@ -4495,23 +4530,26 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
       legR: { hip: 48, knee: 72 }, legL: { hip: -12, knee: 30 },
       armR: { sh: 118, el: 36, ab: 36 }, armL: { sh: 108, el: 40, ab: 36 },
     },
+    // v12.75 higher (air 9 -> 11), the bow deeper (knees folded right back) and the arms split fore and
+    // aft - the leading arm up for the space, the other drawn back - then whipped the other way on the
+    // snap, so the leap and the strike read side-on at broadcast size
     {
-      yaw: 22, headYaw: 54, headTilt: -16, pitch: -18, air: 6, faceMood: 'shout', hairLag: { x: -1, y: 1 },
-      legR: { hip: 30, knee: 92 }, legL: { hip: -18, knee: 62 },
-      armR: { sh: -44, el: 26, ab: 60 }, armL: { sh: -52, el: 30, ab: 60 },
+      yaw: 22, headYaw: 54, headTilt: -16, pitch: -18, air: 8, faceMood: 'shout', hairLag: { x: -1, y: 1 },
+      legR: { hip: 30, knee: 100 }, legL: { hip: -18, knee: 70 },
+      armR: { sh: -66, el: 26, ab: 50 }, armL: { sh: 112, el: 30, ab: 50 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: -20, pitch: -30, air: 7, faceMood: 'shout', hairLag: { x: -1, y: 0 },
-      legR: { hip: 14, knee: 112 }, legL: { hip: -26, knee: 84 },
-      armR: { sh: -68, el: 18, ab: 70 }, armL: { sh: -76, el: 22, ab: 70 },
+      yaw: 22, headYaw: 54, headTilt: -20, pitch: -30, air: 10, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      legR: { hip: 14, knee: 128 }, legL: { hip: -26, knee: 100 },
+      armR: { sh: -84, el: 20, ab: 54 }, armL: { sh: 122, el: 26, ab: 54 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: 22, pitch: 26, air: 7, faceMood: 'shout', hairLag: { x: -1, y: -1 },
+      yaw: 22, headYaw: 54, headTilt: 22, pitch: 26, air: 10, faceMood: 'shout', hairLag: { x: -1, y: -1 },
       legR: { hip: 46, knee: 60 }, legL: { hip: -26, knee: 50 },
-      armR: { sh: 52, el: 16, ab: 66 }, armL: { sh: 40, el: 20, ab: 66 },
+      armR: { sh: 62, el: 16, ab: 56 }, armL: { sh: -60, el: 20, ab: 56 },
     },
     {
-      yaw: 22, headYaw: 54, headTilt: 10, pitch: 14, air: 4, faceMood: 'shout', hairLag: { x: 0, y: -1 },
+      yaw: 22, headYaw: 54, headTilt: 10, pitch: 14, air: 5, faceMood: 'shout', hairLag: { x: 0, y: -1 },
       legR: { hip: 20, knee: 44 }, legL: { hip: -10, knee: 36 },
       armR: { sh: 30, el: 34, ab: 44 }, armL: { sh: 20, el: 36, ab: 44 },
     },
@@ -4604,23 +4642,29 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     },
     {
       yaw: 22, headYaw: 46, headTilt: 4, pitch: 60, headAngle: 24, air: 7, armFront: 4, torsoYaw: -8, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      armReach: 1.3,
       legR: { hip: -20, knee: 46 }, legL: { hip: -44, knee: 22 },
-      armR: { sh: 96, el: 2, ab: -22 }, armL: { sh: 90, el: 2, ab: -22 },
+      armR: { sh: 84, el: 2, ab: -22 }, armL: { sh: 80, el: 2, ab: -22 },
     },
+    // v12.75 full stretch: the head lifts off the line of the body and the gloves (armReach) fly out
+    // past it, just under the chin line - the superman shape that reads at broadcast size
     {
-      yaw: 20, headYaw: 44, headTilt: 6, pitch: 80, headAngle: 30, air: 10, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      yaw: 20, headYaw: 44, headTilt: 6, pitch: 80, headAngle: 20, air: 11, armFront: 4, dx: -2, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      armReach: 1.45,
       legR: { hip: -72, knee: 6 }, legL: { hip: -84, knee: 12 },
-      armR: { sh: 96, el: 0, ab: -26 }, armL: { sh: 90, el: 0, ab: -26 },
+      armR: { sh: 74, el: 0, ab: -26 }, armL: { sh: 70, el: 0, ab: -26 },
     },
     {
-      yaw: 20, headYaw: 44, headTilt: 6, pitch: 88, headAngle: 32, air: 10, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      yaw: 20, headYaw: 44, headTilt: 6, pitch: 88, headAngle: 22, air: 11, armFront: 4, dx: -3, faceMood: 'shout', hairLag: { x: -1, y: 0 },
+      armReach: 1.5,
       legR: { hip: -80, knee: 0 }, legL: { hip: -88, knee: 6 },
-      armR: { sh: 92, el: 0, ab: -26 }, armL: { sh: 86, el: 0, ab: -26 },
+      armR: { sh: 72, el: 0, ab: -26 }, armL: { sh: 68, el: 0, ab: -26 },
     },
     {
-      yaw: 20, headYaw: 44, headTilt: 6, pitch: 86, headAngle: 36, air: 5, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: -1 },
+      yaw: 20, headYaw: 44, headTilt: 6, pitch: 86, headAngle: 28, air: 5, armFront: 4, dx: -2, faceMood: 'shout', hairLag: { x: -1, y: -1 },
+      armReach: 1.3,
       legR: { hip: -72, knee: 24 }, legL: { hip: -82, knee: 40 },
-      armR: { sh: 86, el: 6, ab: -24 }, armL: { sh: 80, el: 8, ab: -24 },
+      armR: { sh: 72, el: 6, ab: -24 }, armL: { sh: 68, el: 8, ab: -24 },
     },
     {
       yaw: 20, headYaw: 46, headTilt: 4, pitch: 88, headAngle: 40, air: 0, armFront: 4, faceMood: 'shout', hairLag: { x: -1, y: -1 },
@@ -4898,7 +4942,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // balancing arms and a long flight off every push
   const knockOnSprint = streamSprintHair(
     gaitFrames(KNOCK_ON_SPRINT_KEYS, 8, {
-      hipScale: 0.88,
+      hipScale: SD_GAIT_OPEN_HIP_SCALE.knock_on_sprint,
       yaw: 18,
       headYaw: 50,
       pitch: 23,
@@ -4939,6 +4983,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // the elbow opens and closes and the arms flare out on alternate frames
   const chaseSprint = streamSprintHair(
     gaitFrames(CHASE_SPRINT_KEYS, 8, {
+      hipScale: SD_GAIT_OPEN_HIP_SCALE.chase_sprint,
       // v12.73 more profile and a harder thrash so the chase never reads as the plain sprint
       yaw: 22,
       headYaw: 36,
@@ -4960,6 +5005,7 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // v12.54 jostle sprint: flat out beside the other man - the spine leans into him (roll), the near
   // arm is held out bent as a fend / a shoulder braced for the bump, the far arm keeps pumping
   const jostleSprint = gaitFrames(CHASE_SPRINT_KEYS, 8, {
+    hipScale: SD_GAIT_OPEN_HIP_SCALE.jostle_sprint,
     yaw: 30,
     headYaw: 40,
     pitch: 14,
@@ -5291,10 +5337,11 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // gloves clasp it -> pulled into the chest in the air -> lands on his side with it -> curls over it
   const gkDiveCatch = sdFramesFromKeys(10, [
     [0, K({ y: 32, hy: 50, ht: 6, p: 20, bob: -1.4, R: [30, 64, 20], L: [10, 52, 20], aR: [62, 44, 36], aL: [58, 48, 36] })],
-    [2, K({ y: 26, hy: 48, ht: 2, p: 42, ha: 16, air: 3, af: 2, tw: -6, fm: 'shout', R: [26, 72], L: [-30, 14], aR: [100, 10, -16], aL: [94, 12, -16] })],
-    [3, K({ y: 20, hy: 44, ht: 6, p: 80, ha: 30, air: 10, af: 4, fm: 'shout', hl: [-1, 0], R: [-72, 6], L: [-84, 12], aR: [96, 0, -26], aL: [90, 0, -26] })],
-    [4, K({ y: 20, hy: 44, ht: 6, p: 88, ha: 32, air: 9, af: 4, fm: 'shout', hl: [-1, 0], R: [-80, 4], L: [-88, 8], aR: [90, 22, -30], aL: [86, 24, -30] })],
-    [5, K({ y: 20, hy: 44, ht: 6, p: 86, ha: 36, air: 5, af: 4, fm: 'shout', hl: [-1, -1], R: [-72, 24], L: [-82, 40], aR: [62, 72, -28], aL: [60, 74, -28] })],
+    [2, K({ y: 26, hy: 48, ht: 2, p: 42, ha: 16, air: 3, af: 2, tw: -6, rch: 1.2, fm: 'shout', R: [26, 72], L: [-30, 14], aR: [92, 10, -16], aL: [88, 12, -16] })],
+    // v12.75 the stretch and the clasp: head lifted, gloves flung out past it (armReach)
+    [3, K({ y: 20, hy: 44, ht: 6, p: 80, ha: 20, air: 11, af: 4, dx: -2, rch: 1.45, fm: 'shout', hl: [-1, 0], R: [-72, 6], L: [-84, 12], aR: [74, 0, -26], aL: [70, 0, -26] })],
+    [4, K({ y: 20, hy: 44, ht: 6, p: 88, ha: 22, air: 10, af: 4, dx: -3, rch: 1.4, fm: 'shout', hl: [-1, 0], R: [-80, 4], L: [-88, 8], aR: [72, 16, -30], aL: [68, 18, -30] })],
+    [5, K({ y: 20, hy: 44, ht: 6, p: 86, ha: 32, air: 5, af: 4, dx: -1, rch: 1.15, fm: 'shout', hl: [-1, -1], R: [-72, 24], L: [-82, 40], aR: [62, 72, -28], aL: [60, 74, -28] })],
     [6, K({ y: 20, hy: 46, ht: 4, p: 88, ha: 40, af: 4, R: [-70, 44], L: [-80, 60], aR: [34, 98, -26], aL: [32, 100, -26] })],
     [8, K({ y: 24, hy: 50, ht: 6, p: 80, ha: 44, af: 3, R: [-44, 94], L: [-58, 104], aR: [14, 104, -26], aL: [12, 106, -26] })],
     [9, K({ y: 26, hy: 54, ht: 4, p: 74, ha: 42, af: 3, fm: 'confident', R: [-38, 100], L: [-54, 108], aR: [6, 104, -26], aL: [4, 106, -26] })],
@@ -5620,9 +5667,12 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   const celebrateKneeSlide = sdFramesFromKeys(8, [
     [0, K({ y: 46, hy: 70, ht: -6, p: 14, bob: 1.2, fm: 'joy', R: [40, 40, 10], L: [-30, 60, 10], aR: [60, 60, 30], aL: [-40, 70, 30] })],
     [2, K({ y: 50, hy: 74, ht: -8, p: 8, bob: -1.2, fm: 'joy', R: [36, 112, 14, -60], L: [-4, 100, 14, -60], aR: [90, 30, 60], aL: [80, 30, 60], hl: [0, -1] })],
-    [3, K({ y: 52, hy: 78, ht: -14, p: -12, fm: 'shout', R: [12, 102, 16, -92], L: [-2, 100, 16, -92], aR: [118, 10, 86], aL: [114, 12, 86], hl: [-1, 1] })],
-    [5, K({ y: 54, hy: 80, ht: -18, p: -22, fm: 'shout', R: [10, 100, 16, -94], L: [-4, 98, 16, -94], aR: [140, 8, 88], aL: [136, 10, 88], hl: [-1, 1] })],
-    [7, K({ y: 56, hy: 80, ht: -10, p: -6, fm: 'joy', R: [10, 100, 16, -94], L: [-2, 98, 16, -94], aR: [166, 30, 40], aL: [40, 110, 30] })],
+    // v12.75 he turns his chest to the stand (yaw 70 -> 76) and the arms go up and out into a V (about
+    // 140-155deg up, 50-65deg out after the spread) with the back arched further: from the side the near
+    // arm crossed his face, so the roar read as arms held out level
+    [3, K({ y: 70, hy: 76, ht: -14, p: -14, fm: 'shout', R: [12, 102, 16, -92], L: [-2, 100, 16, -92], aR: [134, 10, 48], aL: [130, 12, 48], hl: [-1, 1] })],
+    [5, K({ y: 76, hy: 80, ht: -18, p: -28, fm: 'shout', R: [10, 100, 16, -94], L: [-4, 98, 16, -94], aR: [147, 6, 37], aL: [143, 8, 37], hl: [-1, 1] })],
+    [7, K({ y: 76, hy: 80, ht: -10, p: -6, fm: 'joy', R: [10, 100, 16, -94], L: [-2, 98, 16, -94], aR: [166, 30, 40], aL: [40, 110, 30] })],
   ], false);
   // diving header: launches flat at the low cross, neck snaps through it, lands on the chest
   const shotDivingHeader = sdFramesFromKeys(8, [
@@ -6052,9 +6102,11 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // spin turn: sole back, then round through his back three-quarters of the way, arms flung for balance
   const escapeSpinTurn = wrapYaw(sdFramesFromKeys(10, [
     [0, K({ y: 26, ht: 12, p: 10, R: [34, 64, 10, 148], L: [-10, 28, 8], aR: [-18, 50, 34], aL: [28, 50, 38] })],
-    [2, K({ y: -30, hy: -10, ht: 14, p: 10, dx: -1, bob: -0.6, R: [-8, 84, 12, 154], L: [8, 36, 10], aR: [38, 30, 70], aL: [32, 30, 66], hl: [1, 0] })],
-    [4, K({ y: -100, hy: -80, ht: 12, p: 10, bob: -1.0, R: [16, 40, 10, 140], L: [-6, 40, 14], aR: [46, 28, 78], aL: [42, 28, 76], hl: [1, 0] })],
-    [6, K({ y: -170, hy: -160, ht: 10, p: 10, bob: -0.8, R: [-10, 44, 12], L: [20, 40, 12], aR: [44, 30, 74], aL: [40, 30, 72], hl: [-1, 0] })],
+    // v12.75 one arm high and one low as he goes round, the body leaning into the turn on a lower base:
+    // the silhouette itself rotates instead of a level T with only the hair turning
+    [2, K({ y: -30, hy: -10, ht: 14, p: 10, dx: -1, bob: -0.8, r: -4, R: [-8, 84, 12, 154], L: [8, 36, 10], aR: [70, 26, 64], aL: [24, 30, 66], hl: [1, 0] })],
+    [4, K({ y: -100, hy: -80, ht: 12, p: 10, bob: -1.4, r: 6, R: [16, 40, 10, 140], L: [-6, 40, 14], aR: [100, 22, 60], aL: [20, 30, 80], hl: [1, 0] })],
+    [6, K({ y: -170, hy: -160, ht: 10, p: 10, bob: -1.2, r: -6, R: [-10, 44, 12], L: [20, 40, 12], aR: [24, 30, 80], aL: [96, 24, 60], hl: [-1, 0] })],
     [8, K({ y: -226, hy: -236, ht: 8, p: 12, bob: 0.4, R: [-22, 40, 8], L: [32, 44, 8], aR: [40, 70, 24], aL: [-30, 70, 24], hl: [-1, 0] })],
     [9, K({ y: -244, hy: -250, ht: 6, p: 12, fm: 'confident', R: [28, 64, 6], L: [-22, 30, 6], aR: [-24, 70, 20], aL: [32, 70, 20] })],
   ], false));

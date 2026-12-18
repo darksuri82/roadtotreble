@@ -24,6 +24,7 @@ import {
 import {
   SD_ACTION_POSES,
   SD_GAIT_HIP_SCALE,
+  SD_GAIT_OPEN_HIP_SCALE,
   SD_HEAD_H,
   SD_SPRITE_FOOT_Y,
   SD_TIER_METRICS,
@@ -210,8 +211,11 @@ describe('v12.73 motion: strike timing and foot-locked gaits (render only)', () 
 
   it('6. the longer legs swing narrower in the gaits so the planted foot never outruns the ground', () => {
     expect(SD_GAIT_HIP_SCALE).toBeLessThan(1);
-    expect(SD_ACTION_POSES.jog.every((p) => p.hipSwing === SD_GAIT_HIP_SCALE)).toBe(true);
-    expect(SD_ACTION_POSES.sprint.every((p) => (p.hipSwing ?? 1) < 1)).toBe(true);
+    // v12.75 the open-field runs swing wider again (SD_GAIT_OPEN_HIP_SCALE) and their strides were
+    // re-measured, so the planted-foot check below (not the swing scale) is what keeps them locked
+    expect(SD_ACTION_POSES.jog.every((p) => p.hipSwing === SD_GAIT_OPEN_HIP_SCALE.jog)).toBe(true);
+    expect(SD_ACTION_POSES.sprint.every((p) => p.hipSwing === SD_GAIT_OPEN_HIP_SCALE.sprint)).toBe(true);
+    expect(SD_ACTION_POSES.dribble_run.every((p) => (p.hipSwing ?? 1) < 1)).toBe(true);
     for (const action of GAIT_FOOT_LOCK_ACTIONS) {
       const { travel, strideWorldPx } = measureGaitFootTravel(action);
       const contact = travel.reduce<number>((s, t) => s + (t ?? 0), 0);

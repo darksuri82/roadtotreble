@@ -4,7 +4,7 @@ import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT }
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
 import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
-import { RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED } from './releaseWindow';
+import { RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED, isInReleaseWindow } from './releaseWindow';
 import rigSrc from '../engine/pitchSdSpriteRig.ts?raw';
 import spritesSrc from '../engine/pitchPixelSprites.ts?raw';
 import simEngineSrc from '../engine/pitchSimEngine.ts?raw';
@@ -272,23 +272,22 @@ describe('v12.74 action silhouettes (render only)', () => {
   });
 
   it('9. patch notes, What\'s New window, guide and tutorial card', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.74.0');
-    expect(RELEASE_LATEST).toBe('v12.74.0');
-    expect(PATCH_NOTES[0].version).toBe('v12.74.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.73.0');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    const idx = PATCH_NOTES.findIndex((n) => n.version === 'v12.74.0');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    expect(PATCH_NOTES[idx].tag).toBe(idx === 0 ? 'LATEST' : 'FEATURE');
+    expect(PATCH_NOTES[idx + 1].version).toBe('v12.73.0');
+    expect(PATCH_NOTES[idx + 1].tag).toBe('FEATURE');
     expect(PATCH_NOTES.filter((n) => n.tag === 'LATEST')).toHaveLength(1);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
     expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe(RELEASE_RANGE);
-    expect(RELEASE_RANGE).toBe('v12.70.0 ~ v12.74.0');
     expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
-    expect(whatsNewSrc).toContain('version="v12.74.0"');
+    expect(whatsNewSrc.includes('version="v12.74.0"')).toBe(isInReleaseWindow('v12.74.0'));
     expect(whatsNewSrc).not.toContain('version="v12.69.0"'); // rolled off with v12.74.0
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
     expect(tabIds).toEqual(RELEASE_TAB_IDS_QUOTED);
-    const note = [PATCH_NOTES[0].codename, PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const note = [PATCH_NOTES[idx].codename, PATCH_NOTES[idx].summary, ...PATCH_NOTES[idx].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['엘라스티코', '라 크로케타', '마르세유', '트래핑', '볼 마스터리', '슬라이딩', '블록', '어깨', '3단계', '발 미끄러짐']) {

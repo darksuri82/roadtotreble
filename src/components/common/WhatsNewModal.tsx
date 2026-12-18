@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.70.0 ~ v12.74.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.71.0 ~ v12.75.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12740' | 'v12730' | 'v12720' | 'v12710' | 'v12700';
+type WhatsNewTabId = 'v12750' | 'v12740' | 'v12730' | 'v12720' | 'v12710';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12750', label: '넓어진 보폭·강슛 팔·2배속 멈춤·굵은 스미어', badge: '12.75.0' },
   { id: 'v12740', label: '전 동작 실루엣·터치 멈춤·유니폼 명암', badge: '12.74.0' },
   { id: 'v12730', label: '선수·감독 도트 리디자인·임팩트 타이밍', badge: '12.73.0' },
   { id: 'v12720', label: '원정 다득점·별 조건 재조정', badge: '12.72.0' },
   { id: 'v12710', label: '편을 아는 관중·휘슬 없는 골킥·막판 드라마', badge: '12.71.0' },
-  { id: 'v12700', label: '잘리지 않는 머리카락·구단마다 다른 골키퍼·각성 순간의 주인공', badge: '12.70.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12740');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12750');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12750' && (
+            <UpdateSheet
+              version="v12.75.0"
+              isLatest
+              headline="보폭은 넓게, 임팩트는 길게, 스미어는 굵게"
+              sections={[
+                {
+                  title: '보폭 · 실루엣',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">넓어진 보폭</strong>: 조깅 · 전력 질주 · 치달 · 수비 추격 · 어깨 경합의 다리를 넓게 벌리고 보폭을 다시 재, 발 미끄러짐은 그대로 0입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">펼쳐진 팔</strong>: 강슛 임팩트의 두 팔, 다이빙 캐치의 장갑, 무릎 슬라이딩의 V자 팔이 몸 밖으로 또렷이 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '2배속 · 이펙트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">2배속 멈춤</strong>: 2배속 · 4배속에서는 공에 닿는 자세를 더 오래 보여 줍니다. 닿는 순간은 예전과 같습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">굵은 스미어</strong>: 킥 아크가 크고 굵어졌고, 개인기 터치 · 블록 · 강슛에 이펙트가 더해졌습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12740' && (
             <UpdateSheet
               version="v12.74.0"
-              isLatest
               headline="실루엣만 봐도 무슨 동작인지 보입니다"
               sections={[
                 {
@@ -358,40 +393,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12700' && (
-            <UpdateSheet
-              version="v12.70.0"
-              headline="땋은 머리도, 묶은 머리도 달리는 동안 잘리지 않습니다"
-              sections={[
-                {
-                  title: '선수 도트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">머리카락 보존</strong>: 몸에서 살짝 떨어진 머리끝을 지우지 않고 그 색으로 이어 붙입니다(잘림 0px).
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">골키퍼 · 축구화</strong>: 골키퍼는 구단 색에 따라 6가지, 축구화는 양말과 다른 색으로 선수마다 다릅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '각성 · 경기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">각성의 주인공</strong>: 각성 팝업에 그 선수 본인이 조명 아래 역광 실루엣으로 등장합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">걸음 속도</strong>: 휘슬 뒤 화면 위아래로 걷는 걸음이 실제 속도에 맞춰졌습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
 
 

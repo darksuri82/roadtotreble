@@ -2187,6 +2187,11 @@ export function isKeyframeFxCueShownAtSpeed(cue: PitchActionKeyframeFx, speedMul
 
 /** v12.45 the one strike hitstop of the bicycle scissors and the flying header. */
 export const PITCH_STRIKE_HITSTOP_SEC = 0.036;
+/**
+ * v12.75 render-only hitstop on a struck power shot (power drive / knuckleball / first-time volley) at
+ * 1x / 2x: the frame of contact holds a beat, the fixed-step sim itself is untouched.
+ */
+export const PITCH_POWER_SHOT_HITSTOP_SEC = 0.03;
 
 /** v12.52 metres / s a sprinter must hold before the silhouette afterimage trails him (only the genuinely quick reach it). */
 export const PITCH_SPRINT_AFTERIMAGE_MIN_MS = 11.2;
@@ -2686,6 +2691,42 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 4, kind: 'spin_arc', sizeMult: 0.7, z: 0.1 },
   ],
   turn_infront_lift: [{ frame: 3, kind: 'air_ring', z: 0.08, ahead: 0.006, sizeMult: 0.6 }],
+  // ---- v12.75 the eight dedicated skill bodies get their own touch FX on their touch frames
+  // (PITCH_SKILL_BODY_TOUCH_FRAMES): a nick of turf on each foot-to-foot shift, a small boot smear on
+  // the whips and circles, the pop of the lift and the plant of the exit (calm turf / chalk tones)
+  skill_croqueta: [
+    { frame: 2, kind: 'turf_spray', count: 2, ahead: 0.003, sizeMult: 0.5 },
+    { frame: 4, kind: 'turf_spray', count: 2, ahead: 0.003, sizeMult: 0.5 },
+    { frame: 7, kind: 'dust_burst', count: 1, turn: BEHIND, sizeMult: 0.6 },
+  ],
+  skill_elastico: [
+    { frame: 2, kind: 'turf_spray', count: 2, ahead: 0.004, sizeMult: 0.5 },
+    { frame: 4, kind: 'kick_arc', sizeMult: 0.42, ahead: 0.005, z: 0.04 },
+    { frame: 7, kind: 'dust_burst', count: 2, turn: BEHIND, sizeMult: 0.7 },
+  ],
+  skill_stepover: [
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.4, ahead: 0.004, z: 0.05, turn: 0.9 },
+    { frame: 5, kind: 'kick_arc', sizeMult: 0.4, ahead: 0.004, z: 0.05, turn: -0.9 },
+    { frame: 7, kind: 'dust_burst', count: 2, turn: BEHIND, sizeMult: 0.7 },
+  ],
+  skill_feint: [
+    { frame: 3, kind: 'dust_burst', count: 2, turn: 1.2, sizeMult: 0.7 },
+    { frame: 7, kind: 'dust_burst', count: 2, turn: BEHIND, sizeMult: 0.7 },
+  ],
+  skill_cruyff: [
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.38, ahead: 0.006, z: 0.06 },
+    { frame: 4, kind: 'kick_arc', sizeMult: 0.45, ahead: -0.003, z: 0.04, turn: BEHIND },
+    { frame: 4, kind: 'dust_burst', count: 2, turn: BEHIND, sizeMult: 0.7 },
+  ],
+  skill_nutmeg: [
+    { frame: 2, kind: 'turf_spray', count: 2, ahead: 0.006, sizeMult: 0.55 },
+    { frame: 2, kind: 'speed_lines', count: 1, ahead: 0.006, only1x: true },
+  ],
+  skill_sombrero: [
+    { frame: 1, kind: 'air_ring', z: 0.1, ahead: 0.004, sizeMult: 0.6 },
+    { frame: 1, kind: 'turf_spray', count: 2, ahead: 0.003, sizeMult: 0.5 },
+    { frame: 7, kind: 'dust_burst', count: 2, sizeMult: 0.7 },
+  ],
   skill_v_drag: [{ frame: 4, kind: 'dust_burst', count: 2, turn: BEHIND }],
   skill_berbatov_turn: [
     { frame: 2, kind: 'puff_cloud', count: 1, z: 0.25, ahead: 0.006, sizeMult: 0.6 },
@@ -2818,9 +2859,12 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 6, kind: 'puff_cloud', count: 4 },
     { frame: 6, kind: 'turf_spray', count: 3 },
   ],
-  // v12.58 block lunge: the push-off scuff, the thud on contact, the turf as he goes down
+  // v12.58 block lunge: the push-off scuff, the thud on contact, the turf as he goes down; v12.75 the
+  // contact frame itself thuds (a soft ring and puff where the ball meets the body)
   block_lunge: [
     { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'air_ring', sizeMult: 0.6, ahead: 0.006, z: 0.3, color: '#f1f5f9' },
+    { frame: 3, kind: 'puff_cloud', count: 1, ahead: 0.005, z: 0.25, sizeMult: 0.5 },
     { frame: 6, kind: 'puff_cloud', count: 2 },
     { frame: 6, kind: 'turf_spray', count: 2 },
   ],
@@ -2933,6 +2977,7 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
   long_throw_in: [{ frame: 4, kind: 'air_ring', atHead: true, ahead: 0.004 }],
   wall_jump_block: [
     { frame: 1, kind: 'dust_burst', count: 2 },
+    { frame: 3, kind: 'air_ring', sizeMult: 0.6, ahead: 0.004, z: 0.8, color: '#f1f5f9' },
     { frame: 5, kind: 'puff_cloud', count: 2 },
   ],
 };
@@ -3225,6 +3270,14 @@ const GAIT_DEFAULT_SPEED: Readonly<Partial<Record<PitchSpriteAction, number>>> =
  * even split.
  */
 export const PITCH_STRIKE_HOLD_FRAMES = 1.7;
+/**
+ * v12.75 at 2x / 4x playback the same strip plays in half the wall time, so the key pose holds longer
+ * there (up to 2.6 frames) and the in-betweens after it snap through faster - but never shorter than
+ * PITCH_FAST_MIN_INBETWEEN_FRAMES each. The key frames still start on their even-split moments, so the
+ * sim's ball / glove contact is untouched (render only).
+ */
+export const PITCH_STRIKE_HOLD_FRAMES_FAST = 2.6;
+export const PITCH_FAST_MIN_INBETWEEN_FRAMES = 0.4;
 const STRIKE_FX_KINDS: ReadonlySet<PitchActionKeyframeFx['kind']> = new Set<PitchActionKeyframeFx['kind']>([
   'kick_arc',
   'volley_spark',
@@ -3353,7 +3406,7 @@ export const PITCH_ACTION_KEY_FRAMES: Readonly<Partial<Record<PitchSpriteAction,
  * PITCH_STRIKE_HOLD_FRAMES and the frames up to the next key snap through the time left; after the
  * last key the follow-through settles.
  */
-function keyFrameShares(n: number, keys: readonly number[]): number[] {
+function keyFrameShares(n: number, keys: readonly number[], fast = false): number[] {
   const w: number[] = [];
   const k0 = keys[0];
   let pre = 0;
@@ -3367,7 +3420,12 @@ function keyFrameShares(n: number, keys: readonly number[]): number[] {
     const k = keys[ki];
     const next = ki + 1 < keys.length ? keys[ki + 1] : n;
     const m = next - k - 1;
-    const hold = m > 0 ? Math.min(PITCH_STRIKE_HOLD_FRAMES, 1 + 0.45 * m) : 1;
+    const hold =
+      m <= 0
+        ? 1
+        : fast
+          ? Math.min(PITCH_STRIKE_HOLD_FRAMES_FAST, 1 + 0.75 * m, next - k - PITCH_FAST_MIN_INBETWEEN_FRAMES * m)
+          : Math.min(PITCH_STRIKE_HOLD_FRAMES, 1 + 0.45 * m);
     w.push(hold);
     if (m <= 0) continue;
     const last = ki + 1 === keys.length;
@@ -3384,24 +3442,29 @@ function keyFrameShares(n: number, keys: readonly number[]): number[] {
   return w.map((v) => v / n);
 }
 
-/** Each frame's share of a one-shot strip under the strike / contact timing (sums to 1). */
-export function resolveStrikeFrameShares(action: PitchSpriteAction): readonly number[] {
+/**
+ * Each frame's share of a one-shot strip under the strike / contact timing (sums to 1). v12.75 a 2x /
+ * 4x playback speed holds the key poses longer (PITCH_STRIKE_HOLD_FRAMES_FAST).
+ */
+export function resolveStrikeFrameShares(action: PitchSpriteAction, speedMult: 1 | 2 | 4 = 1): readonly number[] {
   const n = PITCH_SPRITE_ACTION_SPECS[action].frameCount;
   const keys = PITCH_ACTION_KEY_FRAMES[action];
   if (!keys) return Array.from({ length: n }, () => 1 / n);
-  return keyFrameShares(n, keys);
+  return keyFrameShares(n, keys, speedMult !== 1);
 }
 
 const STRIKE_FRAME_BOUNDS = new Map<PitchSpriteAction, Float64Array>();
+const STRIKE_FRAME_BOUNDS_FAST = new Map<PitchSpriteAction, Float64Array>();
 
 /** v12.73 local frame of a one-shot strip at a linear progress (0..1) under the strike / contact timing. */
-export function resolveStrikeTimedFrame(action: PitchSpriteAction, progress: number): number {
+export function resolveStrikeTimedFrame(action: PitchSpriteAction, progress: number, speedMult: 1 | 2 | 4 = 1): number {
   const n = PITCH_SPRITE_ACTION_SPECS[action].frameCount;
   const p = Math.max(0, Math.min(0.9999, progress));
   if (PITCH_ACTION_KEY_FRAMES[action] === undefined) return Math.floor(p * n);
-  let bounds = STRIKE_FRAME_BOUNDS.get(action);
+  const cache = speedMult === 1 ? STRIKE_FRAME_BOUNDS : STRIKE_FRAME_BOUNDS_FAST;
+  let bounds = cache.get(action);
   if (!bounds) {
-    const shares = resolveStrikeFrameShares(action);
+    const shares = resolveStrikeFrameShares(action, speedMult);
     bounds = new Float64Array(n);
     let acc = 0;
     for (let i = 0; i < n; i += 1) {
@@ -3409,7 +3472,7 @@ export function resolveStrikeTimedFrame(action: PitchSpriteAction, progress: num
       bounds[i] = acc;
     }
     bounds[n - 1] = 1;
-    STRIKE_FRAME_BOUNDS.set(action, bounds);
+    cache.set(action, bounds);
   }
   for (let i = 0; i < n; i += 1) if (p < bounds[i]) return i;
   return n - 1;
@@ -3419,9 +3482,9 @@ export function resolveStrikeTimedFrame(action: PitchSpriteAction, progress: num
  * v12.74 local frame of a dedicated skill body under the touch-beat timing: the same frame as
  * resolveSkillBodyFrame on every touch beat, each touch pose held, the in-betweens snapped through.
  */
-export function resolveSkillBodyTimedFrame(action: PitchSpriteAction, progress: number): number {
+export function resolveSkillBodyTimedFrame(action: PitchSpriteAction, progress: number, speedMult: 1 | 2 | 4 = 1): number {
   const t = Math.max(0, Math.min(0.9999, progress / PITCH_SKILL_BODY_END_PROGRESS));
-  return resolveStrikeTimedFrame(action, t);
+  return resolveStrikeTimedFrame(action, t, speedMult);
 }
 
 function frameResult(
@@ -3446,17 +3509,21 @@ function frameResult(
 
 /** v12.74 share of each facing pair the square-on skill-spin frame holds (0.5: the old even split). */
 export const PITCH_SKILL_SPIN_FACING_HOLD = 0.62;
+/** v12.75 the same hold at 2x / 4x playback, where the whole turn plays in half the wall time. */
+export const PITCH_SKILL_SPIN_FACING_HOLD_FAST = 0.7;
 
 /** Skill-spin frame (0..7, true 360 degrees) synced to the skill move progress. */
 export function resolveSkillSpinFrame(
   move: Pick<ActiveSkillMoveState, 'stage' | 'progress'>,
+  speedMult: 1 | 2 | 4 = 1,
 ): number {
   if (move.stage === 'setup' || move.stage === 'exit') return 0;
   const s2 = Math.max(0, Math.min(0.9999, (move.progress - 0.22) / 0.52));
   // v12.74 the four square-on facings hold, the 3/4 turns snap through (even frames start where they did)
   const pair = Math.floor(s2 * 4);
   const within = s2 * 4 - pair;
-  return (pair * 2 + (within < PITCH_SKILL_SPIN_FACING_HOLD ? 0 : 1)) % 8;
+  const hold = speedMult === 1 ? PITCH_SKILL_SPIN_FACING_HOLD : PITCH_SKILL_SPIN_FACING_HOLD_FAST;
+  return (pair * 2 + (within < hold ? 0 : 1)) % 8;
 }
 
 export function resolveAgentSpriteFrame(
@@ -3490,23 +3557,23 @@ export function resolveAgentSpriteFrame(
 
   // Skill spin: 8 yaw frames (0 right -> back -> left -> front -> right) synced to move progress
   if (action === 'skill_spin' && activeSkillMove) {
-    return frameResult(action, resolveSkillSpinFrame(activeSkillMove), row, cappedHz);
+    return frameResult(action, resolveSkillSpinFrame(activeSkillMove, speedMult), row, cappedHz);
   }
 
   // v12.38 every other dedicated skill body (feint, stepover, elastico, croqueta, cruyff, nutmeg,
   // sombrero) plays its own 8 frames 1:1 with the move progress, holding the last frame on exit
   if (isSkillBodyAction(action)) {
     if (activeSkillMove) {
-      return frameResult(action, resolveSkillBodyTimedFrame(action, activeSkillMove.progress), row, cappedHz);
+      return frameResult(action, resolveSkillBodyTimedFrame(action, activeSkillMove.progress, speedMult), row, cappedHz);
     }
     const t = timer / Math.max(0.001, spec.durationSec * PITCH_DEFAULT_TIMER_RATE);
-    return frameResult(action, resolveStrikeTimedFrame(action, t), row, cappedHz);
+    return frameResult(action, resolveStrikeTimedFrame(action, t, speedMult), row, cappedHz);
   }
 
   // One-shot actions: progress through the strip by elapsed timer and hold the last frame
   if (!spec.loop) {
     const progress = timer / Math.max(0.001, spec.durationSec * PITCH_DEFAULT_TIMER_RATE);
-    return frameResult(action, resolveStrikeTimedFrame(action, progress), row, cappedHz);
+    return frameResult(action, resolveStrikeTimedFrame(action, progress, speedMult), row, cappedHz);
   }
 
   const defaultSpeed = GAIT_DEFAULT_SPEED[action] ?? 0;
@@ -5011,6 +5078,8 @@ export const PITCH_FX_2X_CRITICAL_KINDS: ReadonlySet<PitchFxKind> = new Set<Pitc
 
 /** Shot-strike kick arc (8.4 px / 0.26s) and the larger volley arc (9.2 px / 0.28s). */
 export const SHOT_KICK_ARC_SIZE = 8.4;
+/** v12.75 the boot's smear arc (kick_arc) is drawn this much wider than the other crescents. */
+export const PITCH_KICK_SMEAR_RADIUS_MULT = 1.9;
 export const VOLLEY_KICK_ARC_SIZE = 9.2;
 export const VOLLEY_KICK_ARC_TTL = 0.28;
 
@@ -5378,8 +5447,11 @@ export class PitchFxPool {
           break;
         }
         case 'crescent': {
-          // Arc of pixels (crescent) around the anchor, opening toward p.angle
-          const rad = Math.max(3, sz * (0.75 + (1 - life) * 0.6));
+          // Arc of pixels (crescent) around the anchor, opening toward p.angle; v12.75 the boot's smear
+          // (kick_arc) sweeps a wider, taller arc so it reads at broadcast size
+          const smear = p.kind === 'kick_arc';
+          const rad = Math.max(3, sz * (0.75 + (1 - life) * 0.6) * (smear ? PITCH_KICK_SMEAR_RADIUS_MULT : 1));
+          const squash = smear ? 0.72 : 0.55;
           const span = p.kind === 'spin_arc' ? Math.PI * 1.5 : Math.PI * 0.75;
           const dots = Math.max(6, Math.round(rad * 1.6));
           const dot = Math.max(1, Math.round(scale));
@@ -5389,10 +5461,28 @@ export class PitchFxPool {
             if (edge < 0.15 && k % 2 === 1) continue;
             ctx.fillRect(
               Math.round(px + Math.cos(a) * rad),
-              Math.round(py + Math.sin(a) * rad * 0.55),
+              Math.round(py + Math.sin(a) * rad * squash),
               dot,
               dot,
             );
+          }
+          if (smear) {
+            // v12.75 the smear thickens toward its middle and tapers off at both tips (inner bands one
+            // pixel apart, fading inward), so the swing reads as one bold stroke rather than a dotted line
+            const bands = sz >= 5 ? 3 : sz >= 3 ? 1 : 0;
+            const alpha = ctx.globalAlpha;
+            for (let b = 1; b <= bands; b += 1) {
+              const r = rad - dot * b;
+              if (r < 2) break;
+              const bandSpan = span * (b === 1 ? 0.78 : b === 2 ? 0.5 : 0.26);
+              const n = Math.max(4, Math.round(r * 1.6 * (bandSpan / span)));
+              ctx.globalAlpha = alpha * (b === 1 ? 0.85 : b === 2 ? 0.6 : 0.4);
+              for (let k = 0; k <= n; k += 1) {
+                const a = p.angle - bandSpan / 2 + (bandSpan * k) / n;
+                ctx.fillRect(Math.round(px + Math.cos(a) * r), Math.round(py + Math.sin(a) * r * squash), dot, dot);
+              }
+            }
+            ctx.globalAlpha = alpha;
           }
           break;
         }

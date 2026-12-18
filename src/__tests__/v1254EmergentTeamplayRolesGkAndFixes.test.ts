@@ -1012,8 +1012,9 @@ describe('v12.54.0 new 64x64 actions and the redrawn sprints', () => {
     );
     expect(firsts.size).toBe(4);
     // strides re-measured on the redrawn legs: the feet stay locked to the turf
-    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0324, 6);
-    expect(PITCH_STRIDE_LENGTHS.knock_on_sprint).toBeCloseTo(0.0346, 6);
+    // v12.75 re-measured again on the wider open-field swing (SD_GAIT_OPEN_HIP_SCALE)
+    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0387, 6);
+    expect(PITCH_STRIDE_LENGTHS.knock_on_sprint).toBeCloseTo(0.0398, 6);
     expect(PITCH_STRIDE_LENGTHS.dribble_sprint).toBeCloseTo(0.0306, 6);
     expect(PITCH_STRIDE_LENGTHS.knock_on_sprint).toBeGreaterThan(PITCH_STRIDE_LENGTHS.sprint);
     expect(PITCH_STRIDE_LENGTHS.sprint).toBeGreaterThan(PITCH_STRIDE_LENGTHS.dribble_sprint);

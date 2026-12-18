@@ -751,9 +751,10 @@ describe('v12.42.0 larger pitch and spacing', () => {
       });
     }
     // v12.54 the redrawn sprint (+76 / -68) pushes 50.1 / 48.3 px further per cycle on the same turf
-    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0324, 6);
+    // v12.75 the open-field runs swing wider again: jog / sprint re-measured (render only)
+    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0387, 6);
     expect(PITCH_STRIDE_LENGTHS.dribble_run).toBeCloseTo(0.0335 * 0.8, 6);
-    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.032 * 0.8, 6);
+    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.0311, 6);
     expect(PITCH_STRIDE_MAX_CYCLES_PER_SEC).toBeCloseTo(5.2 * 1.25, 6);
   });
 

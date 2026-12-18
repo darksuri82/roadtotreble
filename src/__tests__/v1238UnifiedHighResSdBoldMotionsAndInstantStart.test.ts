@@ -215,8 +215,8 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
 
     // strides re-tuned to the measured 64px foot travel per gait cycle (M tier),
     // v12.42: x0.8 for the 1.25x larger 1500px turf, cadence cap 5.2 -> 6.5
-    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.0256, 4);
-    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0324, 4); // v12.54 re-measured on the redrawn sprint
+    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.0311, 4); // v12.75 re-measured on the wider jog swing
+    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0387, 4); // v12.75 re-measured on the wider sprint swing
     expect(PITCH_STRIDE_LENGTHS.dribble_run).toBeCloseTo(0.0268, 4);
     expect(PITCH_STRIDE_MAX_CYCLES_PER_SEC).toBeCloseTo(6.5, 4);
 

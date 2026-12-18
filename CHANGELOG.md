@@ -5,6 +5,34 @@
 
 ---
 
+## [v12.75.0] - 2026-12-18 — 넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어
+
+### 달리기 보폭 (`pitchSdSpriteRig.ts` · `pitchSimTypes.ts`, 화면 전용)
+- `SD_GAIT_OPEN_HIP_SCALE`: jog 1.16 · sprint 1.08(0.85) · knock_on_sprint 1.06(0.88) · chase_sprint 1.12 · jostle_sprint 1.06(기본 0.92). 드리블 계열은 `SD_GAIT_HIP_SCALE` 0.92 그대로.
+- `PITCH_STRIDE_LENGTHS` 실측 재보정(디딤발 이동 거리 비율로): jog 0.0256 → 0.0311(+21%) · sprint 0.0324 → 0.0387(+19%) · knock_on_sprint 0.0346 → 0.0398 · chase_sprint 0.0296 → 0.0349 · jostle_sprint 0.029 → 0.0328. 디딤발 접지 비율 jog 0.787 · sprint 0.878 · chase 0.845 · jostle 0.804 · knock_on 0.863(v12.74 0.788 / 0.878 / 0.844 / 0.805 / 0.864). `dribble_run` 0.0268은 공 터치 간격(`resolveDribbleTouchInterval`)이 읽으므로 그대로. 보폭은 `advanceLocomotionAnimPhase`(화면용 `animPhase`)만 읽음.
+
+### 동작 실루엣 (`pitchSdSpriteRig.ts`)
+- power_kick f3 ~ f6 팔: 앞팔 sh −60 ~ −78 · 뒤팔 84 ~ 104로 임팩트 · 마무리에서 두 손이 몸통 중심에서 8px 이상(옆모습). 소매 색 분리 대신 자세로 해결.
+- `SdPose.armReach`(키 `rch`, 기본 1): 위팔 · 아래팔 길이 배율. gk_dive f2 ~ f5 1.3 ~ 1.5 + 고개 20 ~ 28 · air 11 · dx −2 ~ −3, gk_dive_catch [2] ~ [5] 1.2 ~ 1.45 → 장갑이 머리 앞쪽까지.
+- celebrate_knee_slide [3] [5]: yaw 70 ~ 76 정면, 두 팔 sh 130 ~ 147 · ab 37 ~ 48 → V자(손이 어깨보다 4px 이상 위).
+- header_jump f2 ~ f5 팔 앞뒤 벌림 · 다리 접기, skill_croqueta f1 ~ f3 다리 · 팔 좌우 비대칭, escape_spin_turn [2] [4] [6] 회전 쪽 팔 펼침 · 숙임.
+- `amplifySdPose` 팔 ab 상한 100 → max(88, 작성값): 수평을 넘어 아래로 꺾여 보이던 팔 방지.
+
+### 2배속 타이밍 (`pitchPixelSprites.ts`, 화면 전용)
+- `keyFrameShares(n, keys, fast)`: 2배속 · 4배속은 키 프레임 유지 min(`PITCH_STRIKE_HOLD_FRAMES_FAST` 2.6, 1 + 0.75m, 남은 시간 − 0.4m), 사이 프레임 최소 `PITCH_FAST_MIN_INBETWEEN_FRAMES` 0.4. 키 시작은 모든 배속에서 k/n, 1배속 몫은 그대로. `resolveStrikeTimedFrame` / `resolveSkillBodyTimedFrame` / `resolveStrikeFrameShares`에 `speedMult`, 캐시 분리. `resolveAgentSpriteFrame`이 재생 배속을 넘김.
+- 측정(2배속 실제 시간): 강슛 48 → 73ms, 발리 53 → 81ms, 헤더 55 → 85ms, 슬라이딩 55 → 85ms, 다이빙 캐치 56 → 86ms, 전체 키 중앙값 50 → 68ms.
+- `resolveSkillSpinFrame(move, speedMult)`: 2배속 · 4배속 `PITCH_SKILL_SPIN_FACING_HOLD_FAST` 0.7.
+
+### 이펙트 (`pitchPixelSprites.ts` · `PitchMatch2D.tsx`)
+- kick_arc: 반경 ×`PITCH_KICK_SMEAR_RADIUS_MULT` 1.9, 세로 0.55 → 0.72, 안쪽 띠 3겹(폭 78% · 50% · 26%, 투명도 0.85 · 0.6 · 0.4)으로 가운데가 두껍고 끝이 가는 초승달.
+- 개인기 7종 키프레임 이펙트(터치 프레임만): croqueta 잔디 튐 2 + 마무리 먼지, elastico 잔디 + 작은 스미어, stepover 좌우 스미어 2, feint 디딤 먼지, cruyff 페이크 스미어 + 뒤로 끌기 스미어, nutmeg 잔디 + 속도선(1배속), sombrero 띄우기 링 + 잔디 + 착지 먼지.
+- block_lunge · wall_jump_block 접촉 프레임 3에 흰색 air_ring(`#f1f5f9`) + 먼지(타격 분류 아님 — `PITCH_ACTION_STRIKE_FRAME` 미포함 유지).
+- 강슛 · 무회전 · 원터치 발리 임팩트에 `PITCH_POWER_SHOT_HITSTOP_SEC` 0.03초(1 · 2배속, 고정 스텝 물리는 그대로).
+- 개인기 몸동작의 키프레임 이펙트가 `activeSkillMove` 진행도로 해석(그려지는 프레임과 같은 순간).
+
+### 테스트
+- `v1275StridesArmsFastHoldsAndSmearFx.test.ts` 신규 14건. 전체 181개 파일 / 1409개 통과(난수 기반 `v23Features.test.ts` 1건은 단독 재실행 2회 통과), lint 0 오류, build 통과. 고정값 갱신: v1238 #4 · v1242 #13 · v1254 #14 보폭, v1273 #6 hipSwing(디딤발 비율 검사는 그대로), v1274 #9 일반화. `releaseWindow.ts` 이동(v12.75 ~ v12.71).
+
 ## [v12.74.0] - 2026-12-18 — 전 동작 실루엣 · 터치 멈춤 · 유니폼 명암
 
 ### 동작 실루엣 (`pitchSdSpriteRig.ts`, 화면 전용)

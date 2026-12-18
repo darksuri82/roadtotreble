@@ -41,6 +41,15 @@ import { openSystemGuide } from './guideNavigation';
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
+/** v12.75 card: the wider jog, the power-shot arms, the dive's reach and the knee-slide V (module constants). */
+const V1275_ACTIONS = [
+  { action: 'jog', label: '조깅 보폭', position: 'MF' },
+  { action: 'power_kick', label: '강슛 팔', position: 'FW' },
+  { action: 'gk_dive_catch', label: '다이빙 캐치', position: 'GK' },
+  { action: 'celebrate_knee_slide', label: '무릎 슬라이딩', position: 'FW' },
+] as const;
+const V1275_LOOK = makePlayerAppearance('M', 4, 'short_neat', 'black', 'normal');
+
 /** v12.74 card: four actions whose silhouettes were opened up (module constants, so the sprites bake once). */
 const V1274_ACTIONS = [
   { action: 'skill_elastico', label: '엘라스티코' },
@@ -1018,6 +1027,62 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.75.0: 넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">보폭 · 펼친 팔 · 2배속 멈춤</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.75
+            </span>
+          </div>
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            {V1275_ACTIONS.map(({ action, label, position }) => (
+              <div key={action} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-v1275-${action}`}
+                  nationalityCode="ES"
+                  position={position}
+                  kitPrimary="#1d4ed8"
+                  kitSecondary="#f8fafc"
+                  action={action}
+                  scale={1}
+                  frameMs={110}
+                  appearance={V1275_LOOK}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { speed: '1배속', hold: 'flex-[2]', rest: 'flex-[3]' },
+              { speed: '2배속', hold: 'flex-[3]', rest: 'flex-[2]' },
+            ].map((row) => (
+              <div key={row.speed} className="flex items-center gap-1">
+                <span className="w-9 shrink-0 text-slate-400 whitespace-nowrap">{row.speed}</span>
+                <span className="flex-[3] rounded border border-line bg-raised px-1 py-0.5 text-center text-slate-300 whitespace-nowrap">준비</span>
+                <span className={`${row.hold} rounded border border-amber-400/40 bg-amber-500/12 px-1 py-0.5 text-center text-amber-200 whitespace-nowrap`}>임팩트</span>
+                <span className={`${row.rest} rounded border border-line bg-raised px-1 py-0.5 text-center text-slate-400 whitespace-nowrap`}>회복</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              조깅 보폭 <span className="text-emerald-300">+21%</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              2배속 임팩트 <span className="text-emerald-300">48 → 73ms</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              발 미끄러짐 <span className="text-sky-300">0</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            달리는 다리와 강슛 · 다이빙 · 세리머니의 팔이 더 크게 펼쳐집니다. 2배속에서는 공에 닿는 자세를 더 오래 보여 주고, 닿는 순간은 예전과 같습니다.
+          </p>
         </div>
 
         {/* v12.74.0: 전 동작 실루엣 · 터치 멈춤 · 유니폼 명암 미니 도식 */}
