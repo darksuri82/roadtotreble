@@ -5,6 +5,83 @@
 
 ---
 
+## [v12.75.0] - 2026-12-18 — 넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어
+
+### 달리기 보폭 (`pitchSdSpriteRig.ts` · `pitchSimTypes.ts`, 화면 전용)
+- `SD_GAIT_OPEN_HIP_SCALE`: jog 1.16 · sprint 1.08(0.85) · knock_on_sprint 1.06(0.88) · chase_sprint 1.12 · jostle_sprint 1.06(기본 0.92). 드리블 계열은 `SD_GAIT_HIP_SCALE` 0.92 그대로.
+- `PITCH_STRIDE_LENGTHS` 실측 재보정(디딤발 이동 거리 비율로): jog 0.0256 → 0.0311(+21%) · sprint 0.0324 → 0.0387(+19%) · knock_on_sprint 0.0346 → 0.0398 · chase_sprint 0.0296 → 0.0349 · jostle_sprint 0.029 → 0.0328. 디딤발 접지 비율 jog 0.787 · sprint 0.878 · chase 0.845 · jostle 0.804 · knock_on 0.863(v12.74 0.788 / 0.878 / 0.844 / 0.805 / 0.864). `dribble_run` 0.0268은 공 터치 간격(`resolveDribbleTouchInterval`)이 읽으므로 그대로. 보폭은 `advanceLocomotionAnimPhase`(화면용 `animPhase`)만 읽음.
+
+### 동작 실루엣 (`pitchSdSpriteRig.ts`)
+- power_kick f3 ~ f6 팔: 앞팔 sh −60 ~ −78 · 뒤팔 84 ~ 104로 임팩트 · 마무리에서 두 손이 몸통 중심에서 8px 이상(옆모습). 소매 색 분리 대신 자세로 해결.
+- `SdPose.armReach`(키 `rch`, 기본 1): 위팔 · 아래팔 길이 배율. gk_dive f2 ~ f5 1.3 ~ 1.5 + 고개 20 ~ 28 · air 11 · dx −2 ~ −3, gk_dive_catch [2] ~ [5] 1.2 ~ 1.45 → 장갑이 머리 앞쪽까지.
+- celebrate_knee_slide [3] [5]: yaw 70 ~ 76 정면, 두 팔 sh 130 ~ 147 · ab 37 ~ 48 → V자(손이 어깨보다 4px 이상 위).
+- header_jump f2 ~ f5 팔 앞뒤 벌림 · 다리 접기, skill_croqueta f1 ~ f3 다리 · 팔 좌우 비대칭, escape_spin_turn [2] [4] [6] 회전 쪽 팔 펼침 · 숙임.
+- `amplifySdPose` 팔 ab 상한 100 → max(88, 작성값): 수평을 넘어 아래로 꺾여 보이던 팔 방지.
+
+### 2배속 타이밍 (`pitchPixelSprites.ts`, 화면 전용)
+- `keyFrameShares(n, keys, fast)`: 2배속 · 4배속은 키 프레임 유지 min(`PITCH_STRIKE_HOLD_FRAMES_FAST` 2.6, 1 + 0.75m, 남은 시간 − 0.4m), 사이 프레임 최소 `PITCH_FAST_MIN_INBETWEEN_FRAMES` 0.4. 키 시작은 모든 배속에서 k/n, 1배속 몫은 그대로. `resolveStrikeTimedFrame` / `resolveSkillBodyTimedFrame` / `resolveStrikeFrameShares`에 `speedMult`, 캐시 분리. `resolveAgentSpriteFrame`이 재생 배속을 넘김.
+- 측정(2배속 실제 시간): 강슛 48 → 73ms, 발리 53 → 81ms, 헤더 55 → 85ms, 슬라이딩 55 → 85ms, 다이빙 캐치 56 → 86ms, 전체 키 중앙값 50 → 68ms.
+- `resolveSkillSpinFrame(move, speedMult)`: 2배속 · 4배속 `PITCH_SKILL_SPIN_FACING_HOLD_FAST` 0.7.
+
+### 이펙트 (`pitchPixelSprites.ts` · `PitchMatch2D.tsx`)
+- kick_arc: 반경 ×`PITCH_KICK_SMEAR_RADIUS_MULT` 1.9, 세로 0.55 → 0.72, 안쪽 띠 3겹(폭 78% · 50% · 26%, 투명도 0.85 · 0.6 · 0.4)으로 가운데가 두껍고 끝이 가는 초승달.
+- 개인기 7종 키프레임 이펙트(터치 프레임만): croqueta 잔디 튐 2 + 마무리 먼지, elastico 잔디 + 작은 스미어, stepover 좌우 스미어 2, feint 디딤 먼지, cruyff 페이크 스미어 + 뒤로 끌기 스미어, nutmeg 잔디 + 속도선(1배속), sombrero 띄우기 링 + 잔디 + 착지 먼지.
+- block_lunge · wall_jump_block 접촉 프레임 3에 흰색 air_ring(`#f1f5f9`) + 먼지(타격 분류 아님 — `PITCH_ACTION_STRIKE_FRAME` 미포함 유지).
+- 강슛 · 무회전 · 원터치 발리 임팩트에 `PITCH_POWER_SHOT_HITSTOP_SEC` 0.03초(1 · 2배속, 고정 스텝 물리는 그대로).
+- 개인기 몸동작의 키프레임 이펙트가 `activeSkillMove` 진행도로 해석(그려지는 프레임과 같은 순간).
+
+### 테스트
+- `v1275StridesArmsFastHoldsAndSmearFx.test.ts` 신규 14건. 전체 181개 파일 / 1409개 통과(난수 기반 `v23Features.test.ts` 1건은 단독 재실행 2회 통과), lint 0 오류, build 통과. 고정값 갱신: v1238 #4 · v1242 #13 · v1254 #14 보폭, v1273 #6 hipSwing(디딤발 비율 검사는 그대로), v1274 #9 일반화. `releaseWindow.ts` 이동(v12.75 ~ v12.71).
+
+## [v12.74.0] - 2026-12-18 — 전 동작 실루엣 · 터치 멈춤 · 유니폼 명암
+
+### 동작 실루엣 (`pitchSdSpriteRig.ts`, 화면 전용)
+- `SD_ACTION_AMPLIFY` / `amplifySdPose`: `buildActionPoses`에서 겹침 동작(v12.57) 전에 계열별 배율 적용. hip ×leg [-120, 130], knee ×knee [0, 150], pitch · roll ×lean, torsoYaw · dx ×twist, 다리 ab ×spread.
+- 팔: 두 어깨 평균(mid)은 아래쪽일 때 ×arm(최대 104°), 이미 든 팔은 (|mid| − 90)의 절반만 더함(최대 176°). 앞뒤 차이(half)는 ×split, 각 팔은 작성값과 110° 중 큰 값까지. |sh| ≥ 35°이면 팔꿈치 ×elbow(0.55~0.7). 옆모습 스트립(전 프레임 yaw 0~60)에서는 `profile`(0.72~0.82)로 yaw를 줄이고 팔 ab에 `sideArmAb` 0.5를 곱해 카메라 쪽으로 접히던 팔을 앞뒤로 펼침.
+- 계열: 개인기 · 볼 마스터리 · 탈압박 · 턴(AMP_SKILL), 트래핑 · 흘리기(AMP_TRAP), 팀플레이 패스(AMP_TEAMPLAY), 슈팅(AMP_SHOT), 슬라이딩 · 블록 · 벽 점프(AMP_DEFENCE), 골키퍼 8종(AMP_KEEPER), 세리머니 2종, 조깅 · 치달 · 몸싸움 질주(AMP_GAIT: 다리 1 고정 = 발 고정 보폭 그대로).
+- 개별 조정: header_jump lean 1 · twist 1(무게중심 점프 10.76px ≤ 11.08), volley_kick lean 1.1, trap_outside_speed 다리 1, knockdown_header 팔 1(폭 1.15 → 1.19), chest_trap · skill_stepover lean 1.24~1.26. jostle_sprint 롤 18~22 · torsoYaw 10~14 · 가까운 팔 sh 70~76 / el 64 / ab 30~36(상대를 막는 팔).
+
+### 터치 · 접촉 타이밍 (`pitchPixelSprites.ts`, 화면 전용)
+- `PITCH_ACTION_KEY_FRAMES`: 타격 29개(`PITCH_ACTION_STRIKE_FRAME`) + `CONTACT_KEY_FRAMES` 37개(트래핑 9 · 흘리기 · 칩 · 헤더 떨구기 · 2대1 스핀 · 드리블 컷 · 솔 롤 · 턴 3 · 볼 마스터리 8 · 탈압박 4 · 슬라이딩 · 블록 · 벽 점프 · 무릎 슬라이딩 · 골키퍼 3) + `PITCH_SKILL_BODY_TOUCH_FRAMES` 13개(개인기 몸동작, `SKILL_TOUCH_BEATS`를 `resolveSkillBodyFrame`으로 옮긴 터치 프레임).
+- `keyFrameShares`: 첫 키 전 준비 0.7 → 1.3 압축, 각 키 프레임 최대 1.7프레임 유지, 키 사이 중간 프레임은 고르게 빠르게, 마지막 키 뒤 1.2 → 0.8 회복. 키 프레임 시작은 정확히 k/n(타격 29개의 비율은 v12.73과 같음).
+- `resolveSkillBodyTimedFrame`: 개인기 몸동작이 위 타이밍을 진행도 / 0.831로 사용 → 모든 터치 비트에서 v12.73과 같은 프레임. 타이머 경로도 같은 함수.
+- `resolveSkillSpinFrame`: 네 방향 쌍마다 정면 · 옆 · 등 프레임 `PITCH_SKILL_SPIN_FACING_HOLD = 0.62`, 사선 0.38(짝수 프레임 시작 불변).
+- 키프레임 이펙트도 같은 해석기를 써서 접촉 프레임 진입 시점(k/n)에 그대로 발생. 물리 · `animPhase` · `PITCH_STRIDE_LENGTHS` · liveResolve · 대본 모드 변경 없음.
+
+### 유니폼 명암 (`pitchSdSpriteRig.ts`)
+- `drawTaperedPixelLimb(..., lit)`: 폭 4px 이상 구간에서 빛 쪽 가장자리 1px를 TONE_HI로(기본 톤 픽셀만). 가까운 허벅지(반바지 · 무릎) · 정강이(양말) · 위팔(소매)에 적용, 먼 쪽 팔다리는 그대로 한 단계 어둡게.
+- 몸통 반바지 구간 빛 쪽 1px TONE_HI, 상의 빛 띠 t 0.5 ~ 0.9 → 0.36 ~ 0.92.
+
+### 테스트
+- `v1274ActionSilhouettesTimingAndKitShading.test.ts` 신규 9건. 전체 180개 파일 / 1395개 통과, lint 0 오류, build 통과.
+- 고정값 갱신: v1254 #14 knock_on_sprint 상체 ≤ 27(23 × 1.14), pitchPixelSprites #1 머리 앞쪽 예외에 volley_kick · pass_sliding_save, v1231 #3 이동 동작에 diving_tap_in · celebrate_knee_slide. `releaseWindow.ts` 이동(v12.74 ~ v12.70).
+
+## [v12.73.0] - 2026-12-17 — 선수 · 감독 도트 리디자인 · 동작 타이밍
+
+### 선수 리그 (`pitchSdSpriteRig.ts`)
+- `SD_SPRITE_FOOT_Y` 58 → 62, `SD_HEAD_H` 19 → 20(턱 한 줄). `SD_TIER_METRICS` 허벅지 · 정강이 · 상완 · 전완 · 어깨 확대(S thigh 7.2 → 7.8 · shoulderHalf 8.0 → 8.4, M 8.0 → 8.7 · 8.4 → 8.9, L 8.9 → 9.4 · 8.8 → 9.4). S < M < L 키 순서 · 머리 위 여백(L2 / M3 / S4) 유지.
+- 얼굴: `CRANIUM_ROWS` / `JAW_ROWS`로 광대 → 턱 좁힘, 귀 · 목 · 피부 음영, 눈썹 `browExt`, 콧대, 입, 새 턱선을 따르는 수염 마스크.
+- 새 헤어 `curly_top` · `man_bun` · `headband`(`HAIR_ART` + `paintHairDrapes` 번 · 묶음 끈 · `paintHeadband` 밝은 밴드 `#e9e7ee` / `#bab6c7`). `PLAYER_HAIR_STYLE_IDS` 17종. 생성 선수만 `resolveHairStyleByProfile`에서 약 10%(35세 미만, curly_top은 피부 4 이상). 실존 선수 헤어 데이터는 그대로.
+- 위에서 본 각도(`elev` > 0.05)에서 머리 위가 1행 아래로 올라가면 `elev`를 0.08 낮춰 다시 그림 → 17종 × S/M/L × 전 프레임 · 방향 잘림 0.
+- 걸음: `SdPose.hipSwing`(`SD_GAIT_HIP_SCALE = 0.92`, sprint 0.85 · knock_on 0.88 · dribble_sprint 0.96 · dribble_slow_stalk 1.04)을 `computePoseAnchors`의 무릎 · 정강이 계산에만 곱함. 작성 각도는 그대로라 기존 각도 테스트 유지, 다리가 길어져도 디딤발 접지 비율 · 프레임 몫이 v12.72와 같음. 전력 질주 상체 숙임 · 팔 흔들기 확대(sprint yaw 18 · armGain 1.52, chase_sprint yaw 22).
+
+### 재생 타이밍 (`pitchPixelSprites.ts`, 화면 전용)
+- `PITCH_ACTION_STRIKE_FRAME`(29개 동작): 키프레임 효과(kick_arc · volley_spark · header_shock · glove_spark · save_starburst · claim_glint · impact_flash) 첫 프레임, 골키퍼 6종은 `KEEPER_CATCH_CONTACT_TIMER`와 같은 프레임 고정. `resolveStrikeFrameShares`가 준비 구간을 압축하고 임팩트 프레임을 `PITCH_STRIKE_HOLD_FRAMES = 1.7`프레임 유지, 임팩트 프레임 시작은 정확히 k/n이라 공 접촉 · 캐치 시점 불변.
+- 제외: 루프 동작, 개인기 몸동작(`isSkillBodyAction`, 공 동기화), `STRIKE_TIMING_EVEN`(throw_in · long_throw_in · foul_get_up · gk_getup_with_ball).
+- 물리 · `animPhase` · `PITCH_STRIDE_LENGTHS` · liveResolve · 대본 모드 변경 없음.
+
+### 감독 리그 (`clubhouseManagerRig.ts`)
+- 눈동자 `irisBase` 짙은 갈색(`#3a2422` 또는 머리 그림자 섞음) + 따뜻한 반짝임 1px(여자 `#e8a274` 0.46). 여자 정면 기본 눈 · 속눈썹 · 측면 속눈썹, 4px 턱(V라인), 남자 기본 눈꺼풀 길게.
+- `femaleTorsoMask` 정면 모래시계(가슴 25~38 · 허리 28~35 · 골반 25~38), 측면 S라인, `paintFemaleFigureShade`(K_CLOTH만 다시 칠함, 패딩 제외), 걷는 팔 1px 떨어짐, 스커트 발목 1px 가늘게. 뒤에서 본 긴 머리 `lockTips`.
+- 커스텀 항목 · 4방향 · `MANAGER_RIG_FOOT_Y = 58` 그대로.
+
+### 클럽하우스 (`clubhouseCharacterSprites.ts`)
+- 시트별 바닥 행: 선수 `PLAYER_HI_RES_SOLE_EDGE_ROW = SD_SPRITE_FOOT_Y + 2`(64), 감독 `HI_RES_SOLE_EDGE_ROW`(60). `resolveHiResCharacterDrawRect(..., soleEdgeRow)` · `bakeHiResFrame` footRow. `mapPlayerHairToManagerStyle` 새 헤어 3종 매핑.
+
+### 테스트
+- `v1273SpriteFaceMotionAndManagers.test.ts` 신규(8): 발 위치 · 머리 20행 · 다리 길이 순서, 키 큰 헤어 잘림 0, 17종 구분 · 새 헤어 모양 · 감독 매핑, 생성 선수 비율 · 결정론, 임팩트 타이밍(k/n · 유지 · 단조 · 골키퍼 접촉), `hipSwing` 접지 비율, 선수 · 감독 같은 바닥선, 여자 감독 눈 색 · 허리.
+- 발 위치 58 → 62, `SD_HEAD_H` 20, 헤어 17종, L 어깨 상한 9.5 고정값 갱신(pitchPixelSprites · v1230 · v1231 · v1232 · v1233 · v1234 · v1236 · v1237 · v1238 · v1242 · v1244 · v1245). 누운 프레임 foul_get_up #1 · shot_bicycle_kick #4는 키 순서 검사에서 제외. `releaseWindow.ts` 이동(v12.73 ~ v12.69).
+
 ## [v12.72.0] - 2026-12-17 — 원정 다득점 · 별 조건 재조정 · 스토리 완성도
 
 ### 원정 다득점 (`twoLegTieRules.ts` 신규)

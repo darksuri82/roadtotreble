@@ -1089,16 +1089,16 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
   it('A1. 20x19 head on an athletic V-taper rig: shoulders >= 8.0, hips >= 4.3, legs and boots stand apart', () => {
     // v12.38.0: 20x19 head (was 18x15) on the 64px cell (was 52px, centre 26, foot line 47)
     expect(SD_HEAD_W).toBe(20);
-    expect(SD_HEAD_H).toBe(19);
+    expect(SD_HEAD_H).toBe(20); // v12.73: one more jaw row (19 -> 20)
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_CENTER_X).toBe(32);
-    expect(SD_SPRITE_FOOT_Y).toBe(58);
+    expect(SD_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62 (longer legs)
     // v12.38.0 athletic footballer body: broad shoulders (7.0-7.6 -> 8.0-8.8) over a narrow waist, hips
     // set wide enough that both legs read apart (3.8-4.0 -> 4.3-4.6); the L waist / hips grew to 12.6 / 13.6
     for (const tier of ['S', 'M', 'L'] as const) {
       const m = SD_TIER_METRICS[tier];
       expect(m.shoulderHalf).toBeGreaterThanOrEqual(8.0);
-      expect(m.shoulderHalf).toBeLessThanOrEqual(9.0);
+      expect(m.shoulderHalf).toBeLessThanOrEqual(9.5); // v12.73: L shoulders 8.8 -> 9.4
       expect(m.hipHalf).toBeGreaterThanOrEqual(4.3);
       expect(m.hipHalf).toBeLessThanOrEqual(4.8);
       expect(m.waistW).toBeGreaterThanOrEqual(11);
@@ -1176,14 +1176,14 @@ describe('v12.37.0 Part A — sturdy A-frame SD body, low 16-bit eyes, clustered
   });
 
   it('A3. 14 hairstyles, 6 skins, 4 beards and 4 moods are all unique in front and three-quarter view', () => {
-    expect(PLAYER_HAIR_STYLE_IDS.length).toBe(14);
+    expect(PLAYER_HAIR_STYLE_IDS.length).toBe(17); // v12.73 +curly_top, man_bun, headband
     for (const pose of [FRONT_POSE, SD_ACTION_POSES.idle[0]]) {
       const hairHashes = new Set(
         PLAYER_HAIR_STYLE_IDS.map((hair) =>
           hashPixelGrid(renderSdCharacterFrame(specFor(makePlayerAppearance('M', 3, hair, 'dark_brown', 'normal')), pose).grid),
         ),
       );
-      expect(hairHashes.size).toBe(14);
+      expect(hairHashes.size).toBe(17);
       const skinHashes = new Set(
         ([1, 2, 3, 4, 5, 6] as PlayerSkinTone[]).map((skin) =>
           hashPixelGrid(renderSdCharacterFrame(specFor(makePlayerAppearance('M', skin, 'short_neat', 'black', 'normal')), pose).grid),

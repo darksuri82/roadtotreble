@@ -41,6 +41,35 @@ import { openSystemGuide } from './guideNavigation';
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
+/** v12.75 card: the wider jog, the power-shot arms, the dive's reach and the knee-slide V (module constants). */
+const V1275_ACTIONS = [
+  { action: 'jog', label: '조깅 보폭', position: 'MF' },
+  { action: 'power_kick', label: '강슛 팔', position: 'FW' },
+  { action: 'gk_dive_catch', label: '다이빙 캐치', position: 'GK' },
+  { action: 'celebrate_knee_slide', label: '무릎 슬라이딩', position: 'FW' },
+] as const;
+const V1275_LOOK = makePlayerAppearance('M', 4, 'short_neat', 'black', 'normal');
+
+/** v12.74 card: four actions whose silhouettes were opened up (module constants, so the sprites bake once). */
+const V1274_ACTIONS = [
+  { action: 'skill_elastico', label: '엘라스티코' },
+  { action: 'jostle_sprint', label: '어깨 경합' },
+  { action: 'pass_trivela', label: '아웃프런트' },
+  { action: 'slide_tackle', label: '슬라이딩' },
+] as const;
+const V1274_LOOK = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
+
+/** v12.73 card: the three new cuts and a coach pair (module constants, so the sprites bake once). */
+const V1273_HAIR_LOOKS = [
+  { hair: 'curly_top', label: '컬리 하이톱', look: makePlayerAppearance('L', 5, 'curly_top', 'black', 'sharp') },
+  { hair: 'man_bun', label: '맨번', look: makePlayerAppearance('M', 2, 'man_bun', 'dark_brown', 'normal') },
+  { hair: 'headband', label: '헤어밴드', look: makePlayerAppearance('S', 3, 'headband', 'black', 'normal') },
+] as const;
+const V1273_COACHES = [
+  { id: 'female', avatar: { gender: 'female', skinTone: 'peach', hairStyle: 'long_wave', hairColor: 'brown', outfit: 'female_blazer' } },
+  { id: 'male', avatar: { gender: 'male', skinTone: 'warm', hairStyle: 'parted', hairColor: 'black', outfit: 'classic_suit' } },
+] as const;
+
 /** v12.70 card: two looks whose strands used to be cut off (module constants, so the sprites bake once). */
 const V1270_HAIR_LOOKS = [
   { hair: 'braids', label: '땋은 머리', look: makePlayerAppearance('M', 5, 'braids', 'black', 'sharp') },
@@ -998,6 +1027,178 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.75.0: 넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">보폭 · 펼친 팔 · 2배속 멈춤</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.75
+            </span>
+          </div>
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            {V1275_ACTIONS.map(({ action, label, position }) => (
+              <div key={action} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-v1275-${action}`}
+                  nationalityCode="ES"
+                  position={position}
+                  kitPrimary="#1d4ed8"
+                  kitSecondary="#f8fafc"
+                  action={action}
+                  scale={1}
+                  frameMs={110}
+                  appearance={V1275_LOOK}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { speed: '1배속', hold: 'flex-[2]', rest: 'flex-[3]' },
+              { speed: '2배속', hold: 'flex-[3]', rest: 'flex-[2]' },
+            ].map((row) => (
+              <div key={row.speed} className="flex items-center gap-1">
+                <span className="w-9 shrink-0 text-slate-400 whitespace-nowrap">{row.speed}</span>
+                <span className="flex-[3] rounded border border-line bg-raised px-1 py-0.5 text-center text-slate-300 whitespace-nowrap">준비</span>
+                <span className={`${row.hold} rounded border border-amber-400/40 bg-amber-500/12 px-1 py-0.5 text-center text-amber-200 whitespace-nowrap`}>임팩트</span>
+                <span className={`${row.rest} rounded border border-line bg-raised px-1 py-0.5 text-center text-slate-400 whitespace-nowrap`}>회복</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              조깅 보폭 <span className="text-emerald-300">+21%</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              2배속 임팩트 <span className="text-emerald-300">48 → 73ms</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              발 미끄러짐 <span className="text-sky-300">0</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            달리는 다리와 강슛 · 다이빙 · 세리머니의 팔이 더 크게 펼쳐집니다. 2배속에서는 공에 닿는 자세를 더 오래 보여 주고, 닿는 순간은 예전과 같습니다.
+          </p>
+        </div>
+
+        {/* v12.74.0: 전 동작 실루엣 · 터치 멈춤 · 유니폼 명암 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">동작 실루엣 · 터치 멈춤</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.74
+            </span>
+          </div>
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            {V1274_ACTIONS.map(({ action, label }) => (
+              <div key={action} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-${action}`}
+                  nationalityCode="ES"
+                  position="MF"
+                  kitPrimary="#c8102e"
+                  kitSecondary="#f8fafc"
+                  action={action}
+                  scale={1}
+                  frameMs={110}
+                  appearance={V1274_LOOK}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { step: '준비', tone: 'text-slate-300', grow: 'flex-[2]' },
+              { step: '터치 멈춤', tone: 'text-amber-200', grow: 'flex-[3]' },
+              { step: '빠르게', tone: 'text-slate-400', grow: 'flex-[1]' },
+              { step: '터치 멈춤', tone: 'text-amber-200', grow: 'flex-[3]' },
+              { step: '회복', tone: 'text-slate-300', grow: 'flex-[2]' },
+            ].map((row, i) => (
+              <span key={`${row.step}-${i}`} className={`${row.grow} rounded border border-line bg-raised px-1 py-0.5 text-center whitespace-nowrap ${row.tone}`}>
+                {row.step}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              개인기 <span className="text-emerald-300">13종</span> + 접촉 <span className="text-emerald-300">37종</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              명암 <span className="text-emerald-300">3단계</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              경기 결과 <span className="text-sky-300">영향 없음</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            다리 벌림 · 몸 기울기 · 팔 흔들림을 키워 실루엣만 봐도 동작이 구분됩니다. 공에 닿는 순간은 예전과 같은 프레임에서 잠깐 멈춥니다.
+          </p>
+        </div>
+
+        {/* v12.73.0: 선수 · 감독 도트 리디자인 · 동작 타이밍 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">선수 · 감독 도트</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.73
+            </span>
+          </div>
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            {V1273_HAIR_LOOKS.map(({ hair, label, look }) => (
+              <div key={hair} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-${hair}`}
+                  nationalityCode="BR"
+                  position="MF"
+                  kitPrimary="#1e3a8a"
+                  kitSecondary="#f8fafc"
+                  action="idle"
+                  scale={1}
+                  frameMs={140}
+                  appearance={look}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+            {V1273_COACHES.map(({ id, avatar }) => (
+              <div key={id} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelManagerAvatar avatar={avatar} clubPrimaryColor="#1e3a8a" clubSecondaryColor="#f8fafc" size={44} />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{id === 'female' ? '여자 감독' : '남자 감독'}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { step: '준비', tone: 'text-slate-300', grow: 'flex-[2]' },
+              { step: '임팩트 멈춤', tone: 'text-amber-200', grow: 'flex-[3]' },
+              { step: '회복', tone: 'text-slate-300', grow: 'flex-[2]' },
+            ].map((row) => (
+              <span key={row.step} className={`${row.grow} rounded border border-line bg-raised px-1.5 py-0.5 text-center ${row.tone}`}>
+                {row.step}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              헤어 <span className="text-emerald-300">17종</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              발 미끄러짐 <span className="text-emerald-300">0</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              경기 결과 <span className="text-sky-300">영향 없음</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            선수는 다리가 길어진 체형과 턱선이 보이는 얼굴로, 감독은 더 또렷한 눈매와 체형으로 다시 그렸습니다. 패스 · 슈팅 · 선방은 공에 닿는 순간을 잠깐 멈춰 보여 줍니다.
+          </p>
         </div>
 
         {/* v12.72.0: 원정 다득점 · 별 조건 재조정 · 스토리 난이도 미니 도식 */}

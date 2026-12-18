@@ -356,7 +356,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     // v12.38.0: 64px cell (52 -> 64, centre 26 -> 32, foot line 47 -> 58), shared SD art DNA outline
     expect(SD_SPRITE_CELL).toBe(64);
     expect(SD_SPRITE_CENTER_X).toBe(32);
-    expect(SD_SPRITE_FOOT_Y).toBe(58);
+    expect(SD_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62 (longer legs)
     expect(SD_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(SD_SPRITE_OUTLINE).toBe('#141016');
 
@@ -449,7 +449,7 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
       }
     }
     expect(bobbing).toBeGreaterThan(0);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(58);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(62);
   });
 
   it('6. skills: wrong-footed defenders bite for 0.78s, the sombrero lifts to its physical apex and the 50:50 window is 0.36-0.50s', () => {

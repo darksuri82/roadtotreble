@@ -616,7 +616,7 @@ describe('v12.42.0 ball handling', () => {
     expect(PITCH_SPRITE_ACTIONS.length).toBe(128); // v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
     expect(PITCH_SPRITE_FRAME_COUNT).toBe(984); // v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(SD_SPRITE_CELL).toBe(64);
-    expect(SD_SPRITE_FOOT_Y).toBe(58);
+    expect(SD_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62
     for (const action of ['dribble_cut', 'sole_roll_turn', 'chest_trap', 'gk_sweep_clear'] as const) {
       expect(PITCH_SPRITE_ACTIONS).toContain(action);
       const frames = PITCH_SPRITE_ACTION_SPECS[action].frames;
@@ -751,9 +751,10 @@ describe('v12.42.0 larger pitch and spacing', () => {
       });
     }
     // v12.54 the redrawn sprint (+76 / -68) pushes 50.1 / 48.3 px further per cycle on the same turf
-    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0324, 6);
+    // v12.75 the open-field runs swing wider again: jog / sprint re-measured (render only)
+    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0387, 6);
     expect(PITCH_STRIDE_LENGTHS.dribble_run).toBeCloseTo(0.0335 * 0.8, 6);
-    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.032 * 0.8, 6);
+    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.0311, 6);
     expect(PITCH_STRIDE_MAX_CYCLES_PER_SEC).toBeCloseTo(5.2 * 1.25, 6);
   });
 

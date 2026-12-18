@@ -363,7 +363,9 @@ function resolveLook(src: ManagerRigSource): Look {
   const brow = darkHair
     ? mixManagerHex(src.hairShadow, COOL_DARK, 0.35)
     : mixManagerHex(src.hairShadow, '#2a1a14', 0.45);
-  const irisBase = mixManagerHex(src.hairBase, '#6a3e26', darkHair ? 0.55 : 0.4);
+  // v12.73 a clear warm iris for every hair colour: the v12.39 hair-derived iris (and its beige lower
+  // gloss) turned olive and muddy under light hair, so the eyes now sit on a deep brown / warm hazel
+  const irisBase = darkHair ? '#3a2422' : mixManagerHex(src.hairShadow, '#4e2c22', 0.62);
   const top = rampFrom(src.topHighlight, src.topMain, src.topShade);
   const kitBase = src.clubPrimary;
   const trimBase = src.topAccent;
@@ -379,7 +381,7 @@ function resolveLook(src: ManagerRigSource): Look {
     brow,
     lash: gender === 'female' ? '#1e1220' : '#221a20',
     iris: irisBase,
-    irisHi: mixManagerHex(irisBase, '#f6d9a0', gender === 'female' ? 0.5 : 0.32),
+    irisHi: mixManagerHex(irisBase, gender === 'female' ? '#e8a274' : '#c89a70', gender === 'female' ? 0.46 : 0.32),
     lip: gender === 'female' ? mixManagerHex('#c8485f', src.skinShadow, 0.22) : mixManagerHex(src.skinShadow, '#7a3a38', 0.45),
     lipHi: mixManagerHex('#f08a9a', src.skinBase, 0.3),
     mouth: '#5a1c2c',
@@ -554,14 +556,16 @@ const CRANIUM: readonly RowSpan[] = [
  */
 const SKULL: Readonly<Record<ManagerGenderId, Readonly<Record<'front' | 'side', readonly RowSpan[]>>>> = {
   male: {
-    front: [...CRANIUM, [0, 19], [0, 19], [1, 18], [1, 18], [2, 17], [3, 16], [4, 15], [6, 13]],
+    // v12.73 the jaw starts tapering a row earlier (cheekbone -> jaw -> squared 8px chin)
+    front: [...CRANIUM, [0, 19], [1, 18], [1, 18], [2, 17], [2, 17], [3, 16], [4, 15], [6, 13]],
     side: [
       [5, 12], [3, 14], [1, 15], [0, 16], [0, 16], [0, 17], [0, 17], [0, 17], [1, 17], [1, 17], [2, 17],
       [3, 17], [3, 18], [4, 17], [4, 16], [5, 16], [6, 16], [7, 15], [9, 14],
     ],
   },
   female: {
-    front: [...CRANIUM, [0, 19], [1, 18], [1, 18], [2, 17], [3, 16], [4, 15], [5, 14], [7, 12]],
+    // v12.73 a softer V-line: the cheeks ease in a row earlier to a small 4px chin
+    front: [...CRANIUM, [0, 19], [1, 18], [1, 18], [2, 17], [3, 16], [4, 15], [6, 13], [8, 11]],
     side: [
       [5, 12], [3, 14], [1, 15], [0, 16], [0, 16], [0, 17], [0, 17], [0, 17], [1, 17], [1, 17], [2, 17],
       [3, 17], [3, 18], [4, 17], [5, 16], [6, 16], [7, 15], [8, 14], [10, 13],
@@ -627,15 +631,15 @@ const FACES: Readonly<
         '....................',
         '....................',
         '....BBBB....BBBB....',
-        '....................',
-        '....LLLL....LLLL....',
+        '.......N....N.......',
+        '...LLLLL....LLLLL...',
         '....wCPw....wCPw....',
         '.....IP..hN..IP.....',
         '..........N.........',
         '.........nn.........',
         '.......M....M.......',
         '........MMMM........',
-        '....................',
+        '.........NN.........',
       ],
       celebrate: [
         '....................',
@@ -743,14 +747,16 @@ const FACES: Readonly<
   },
   female: {
     front: {
+      // v12.73 upturned lash line (outer corner lifted), a bright inner corner and a round iris
+      // with one warm gloss pixel instead of the 3px beige band that read as tired under-eyes
       default: [
         '....................',
         '.....BBB....BBB.....',
         '....B..........B....',
-        '....LLL......LLL....',
+        '...LLLL......LLLL...',
         '...LCPIL....LCPIL...',
-        '...lIPIl....lIPIl...',
-        '....GGG......GGG....',
+        '....IPIw....wIPI....',
+        '....IGI......IGI....',
         '...KK.....N....KK...',
         '........m..m........',
         '.........mm.........',
@@ -807,10 +813,10 @@ const FACES: Readonly<
         '...................',
         '............BBB....',
         '...........B.......',
-        '............LLL....',
+        '...........lLLL....',
         '...........LCPI....',
         '...........lIPI....',
-        '............GGG....',
+        '............IGI....',
         '..........KK.....N.',
         '..............m....',
         '...............mm..',
@@ -950,6 +956,18 @@ const FEM_TIGHT = [1, -1, -2, -2, -2, -2, -3, -3, -3, -3, -3, -3, -3, -3, -3, -2
  */
 const SIDE_DOME_M = [5, 2, 0, -1, -2, -2, -3, -3, -3, -3, -3, -3, -2, -2, -1, 0, 2, 4];
 const SIDE_DOME_F = [7, 3, 1, -1, -2, -3, -3, -4, -4, -4, -4, -4, -4, -3, -3, -2, -1, 1, 3];
+
+/**
+ * v12.73 uneven lock tips for a long fall seen from behind (no flat blanket hem): a repeating
+ * lock rhythm on a soft V, the centre locks the longest.
+ */
+const LOCK_TIP_RHYTHM = [0, 2, 1, 3, 0, 1, 2, 0, 3, 1, 0, 2];
+function lockTips(bottoms: readonly number[]): number[] {
+  const mid = (bottoms.length - 1) / 2;
+  return bottoms.map(
+    (btm, i) => btm - LOCK_TIP_RHYTHM[i % LOCK_TIP_RHYTHM.length] - Math.round((Math.abs(i - mid) / mid) * 2),
+  );
+}
 
 const RIGHT_TAIL: readonly ColSpan[] = [[20, 13, 24], [21, 12, 27], [22, 12, 28], [23, 13, 27], [24, 16, 25]];
 const LEFT_TAIL: readonly ColSpan[] = [[-5, 16, 25], [-4, 13, 27], [-3, 12, 28], [-2, 12, 27], [-1, 13, 24]];
@@ -1219,7 +1237,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     front: {
       behind: [
         {
-          cols: cols(-4, [6, 2, 0, -1, ...fill(20, -1), -1, 0, 2, 6], [27, 30, 31, 30, ...fill(20, 31), 30, 31, 30, 27]),
+          cols: cols(-4, [6, 2, 0, -1, ...fill(20, -1), -1, 0, 2, 6], lockTips([27, 30, 31, 30, ...fill(20, 31), 30, 31, 30, 27])),
           texture: 'wave',
           swayFrom: 14,
         },
@@ -1247,7 +1265,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     back: {
       over: [
         {
-          cols: cols(-4, [6, 2, 0, -1, -2, -2, -3, -3, -3, -3, -4, -4, -4, -4, -4, -4, -3, -3, -3, -3, -2, -2, -1, 0, 2, 6], [27, 30, 31, 30, ...fill(18, 31), 30, 31, 30, 27]),
+          cols: cols(-4, [6, 2, 0, -1, -2, -2, -3, -3, -3, -3, -4, -4, -4, -4, -4, -4, -3, -3, -3, -3, -2, -2, -1, 0, 2, 6], lockTips([27, 30, 31, 30, ...fill(18, 31), 30, 31, 30, 27])),
           texture: 'wave',
           ring: true,
           swayFrom: 12,
@@ -1353,7 +1371,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     front: {
       behind: [
         {
-          cols: cols(-3, [4, 0, -1, ...fill(20, -1), -1, 0, 4], [28, 30, 31, ...fill(20, 31), 31, 30, 28]),
+          cols: cols(-3, [4, 0, -1, ...fill(20, -1), -1, 0, 4], lockTips([28, 30, 31, ...fill(20, 31), 31, 30, 28])),
           texture: 'straight',
           swayFrom: 14,
         },
@@ -1382,7 +1400,7 @@ const HAIR_DEFS: Readonly<Record<ManagerHairStyleId, HairStyleDef>> = {
     back: {
       over: [
         {
-          cols: cols(-3, [4, 0, -1, -2, -2, -3, -3, -3, -3, -4, -4, -4, -4, -4, -4, -4, -4, -3, -3, -3, -3, -2, -2, -1, 0, 4], [28, 30, 31, ...fill(20, 31), 31, 30, 28]),
+          cols: cols(-3, [4, 0, -1, -2, -2, -3, -3, -3, -3, -4, -4, -4, -4, -4, -4, -4, -4, -3, -3, -3, -3, -2, -2, -1, 0, 4], lockTips([28, 30, 31, ...fill(20, 31), 31, 30, 28])),
           texture: 'straight',
           ring: true,
           swayFrom: 12,
@@ -1735,6 +1753,7 @@ function paintSkull(b: Buf, look: Look, view: ManagerRigView, hx: number, hy: nu
   const last = spans.length - 1;
   // a bare shaved scalp shows the skull itself, so its back gets a fuller, rounder occiput
   const back = view === 'side' && look.hairStyle === 'shaved' ? SHAVED_SIDE_BACK : null;
+  const male = look.gender === 'male';
   for (let r = 0; r < spans.length; r += 1) {
     const [a0, c] = spans[r];
     const a = back ? Math.min(a0, back[r] ?? a0) : a0;
@@ -1752,6 +1771,9 @@ function paintSkull(b: Buf, look: Look, view: ManagerRigView, hx: number, hy: nu
         if (x === c) tone = look.skin.sh;
         else if (r >= 12 && x === c - 1) tone = look.skin.sh;
         else if (x === a && r >= 3 && r <= 12) tone = look.skin.hi;
+        // v12.73 sculpted male head: the jaw line shades on the lit side too, a cheekbone catches light
+        else if (male && x === a && r >= 14) tone = look.skin.sh;
+        else if (male && view === 'front' && r === 12 && x === a + 2) tone = look.skin.hi;
         if (r === last) tone = x === c ? look.skin.deep : look.skin.sh;
       }
       b.set(hx + x, hy + r, tone, K_SKIN);
@@ -2252,7 +2274,8 @@ function paintWalkArmFront(b: Buf, look: Look, side: -1 | 1, swing: number, bob:
   const wrist = male ? 38 : 37;
   const x0 = side < 0 ? (male ? 20 : 23) - puff : male ? 40 : 38;
   const end = wrist - (swing > 0 ? 1 : 0);
-  const out = (y: number) => (swing < 0 && y >= top + 6 ? side : 0);
+  // v12.73 the female coach's forearms relax a pixel away from the body, so the cinched waist shows
+  const out = (y: number) => (swing < 0 && y >= top + 6 ? side : 0) + (!male && y >= top + 4 ? side : 0);
   const shortEnd = sleeveEnd(o);
   const sleeve = new Mask();
   const fore = new Mask();
@@ -2453,7 +2476,9 @@ function paintLegsFront(b: Buf, look: Look, f: FrontWalk, back: boolean): void {
     const bottom = sole - 3 - lift;
     for (let y = cut.skirtHem - 1 + f.bob; y <= bottom; y += 1) {
       const bend = lift >= 2 && y > bottom - 3 ? inward : 0;
-      legs.span(y, x0 + bend, x0 + 2 + bend);
+      // v12.73 the calf tapers to a slim ankle on the outer side
+      const ankle = y >= bottom - 1 ? 1 : 0;
+      legs.span(y, x0 + bend + (x0 < 32 ? ankle : 0), x0 + 2 + bend - (x0 > 32 ? ankle : 0));
     }
   }
   paintMask(b, legs, tights ?? look.skin, tights ? K_CLOTH : K_BODY_SKIN, { hiCols: 1, shCols: 1 });
@@ -2466,13 +2491,16 @@ function femaleTorsoMask(look: Look, bob: number): Mask {
   const cut = femaleCut(o);
   const puff = o === 'female_puffer' ? 1 : 0;
   const m = new Mask();
+  // v12.73 an hourglass: soft sloped shoulders, the bust, a cinched 8px waist and 14px hips
   m.span(28 + bob, 27 - puff, 36 + puff);
-  m.span(29 + bob, 24 - puff, 39 + puff);
-  for (let y = 30; y <= 33; y += 1) m.span(y + bob, 26 - puff, 37 + puff);
-  for (let y = 34; y <= 36; y += 1) m.span(y + bob, 27 - puff, 36 + puff);
+  m.span(29 + bob, 25 - puff, 38 + puff);
+  for (let y = 30; y <= 32; y += 1) m.span(y + bob, 26 - puff, 37 + puff);
+  m.span(33 + bob, 27 - puff, 36 + puff);
+  for (let y = 34; y <= 35; y += 1) m.span(y + bob, 28 - puff, 35 + puff);
+  m.span(36 + bob, 27 - puff, 36 + puff);
   for (let y = 37; y <= cut.topHem; y += 1) {
-    let x0 = 26 - puff;
-    let x1 = 37 + puff;
+    let x0 = 25 - puff;
+    let x1 = 38 + puff;
     if (o === 'female_blazer' && y >= 38) {
       x0 = 25;
       x1 = 38;
@@ -2789,6 +2817,27 @@ function paintMaleFrontDetails(b: Buf, look: Look, bob: number): void {
   }
 }
 
+/**
+ * v12.73 soft figure shading over the female torso: a lit curve on the bust with the fold under it in
+ * front, the cinched waist shaded at its sides front and back (outfit details paint over it).
+ */
+function paintFemaleFigureShade(b: Buf, look: Look, bob: number, back: boolean): void {
+  if (look.outfit === 'female_puffer') return;
+  const top = look.top;
+  const shadeCloth = (x: number, y: number, c: string) => {
+    if (b.kindAt(x, y + bob) === K_CLOTH) setC(b, x, y + bob, c);
+  };
+  if (!back) {
+    for (const x of [28, 29, 34, 35]) shadeCloth(x, 33, top.sh);
+    shadeCloth(28, 31, top.hi);
+    shadeCloth(34, 31, top.hi);
+  }
+  for (const y of [34, 35]) {
+    shadeCloth(28, y, top.sh);
+    shadeCloth(35, y, top.sh);
+  }
+}
+
 function paintFemaleFrontDetails(b: Buf, look: Look, bob: number): void {
   const o = look.outfit;
   const top = look.top;
@@ -3047,6 +3096,7 @@ function paintFrontOrBack(
     paintPoseArms(b, look, armPose, f.bob, hy);
   }
   paintNeckFront(b, look, f.bob, hy);
+  if (!male) paintFemaleFigureShade(b, look, f.bob, back);
   if (back) paintBackDetails(b, look, f.bob);
   else if (male) paintMaleFrontDetails(b, look, f.bob);
   else paintFemaleFrontDetails(b, look, f.bob);
@@ -3155,15 +3205,18 @@ function paintSide(
     for (let r = hem + 1; r <= 44; r += 1) t.span(Y(r), 27, 37);
   } else if (cut) {
     const puff = o === 'female_puffer' ? 1 : 0;
+    // v12.73 an S-curve profile: the bust forward, the small of the back in, the hips back out
     t.span(Y(28), 28, 35);
     t.span(Y(29), 27 - puff, 36 + puff);
-    for (let r = 30; r <= 32; r += 1) t.span(Y(r), 27 - puff, 37 + puff);
-    t.span(Y(33), 27 - puff, 36 + puff);
-    for (let r = 34; r <= 36; r += 1) t.span(Y(r), 28 - puff, 35 + puff);
+    for (let r = 30; r <= 31; r += 1) t.span(Y(r), 27 - puff, 38 + puff);
+    t.span(Y(32), 27 - puff, 37 + puff);
+    t.span(Y(33), 28 - puff, 36 + puff);
+    for (let r = 34; r <= 35; r += 1) t.span(Y(r), 28 - puff, 35 + puff);
+    t.span(Y(36), 27 - puff, 35 + puff);
     for (let r = 37; r <= cut.topHem; r += 1) {
       const coat = (o === 'female_trench' || o === 'female_coat_scarf') && r >= 41;
       const pep = o === 'female_blazer' && r >= 38;
-      t.span(Y(r), coat ? 25 : pep ? 26 : 27 - puff, coat ? 38 : pep ? 37 : 36 + puff);
+      t.span(Y(r), coat ? 25 : pep ? 26 : 26 - puff, coat ? 38 : pep ? 37 : 36 + puff);
     }
   }
   paintMask(b, t, o === 'sweater_vest' ? look.inner : look.top, K_CLOTH, { hiCols: 1, shCols: 2, shBottom: true });

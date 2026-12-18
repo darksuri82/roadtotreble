@@ -274,12 +274,12 @@ describe('v12.32.0 kit clash guard', () => {
 
 describe('v12.32.0 sprites: 14 hair silhouettes and the throw-in strip', () => {
   it('4. all 14 hairstyles bake a distinct, connected 64x64 head silhouette', () => {
-    expect(PLAYER_HAIR_STYLE_IDS.length).toBe(14);
+    expect(PLAYER_HAIR_STYLE_IDS.length).toBe(17); // v12.73 +curly_top, man_bun, headband
     const grids = PLAYER_HAIR_STYLE_IDS.map((style) =>
       bake(0, makePlayerAppearance('M', 3, style, 'dark_brown', 'normal')),
     );
     const hashes = new Set(grids.map((g) => hashPixelGrid(g)));
-    expect(hashes.size).toBe(14);
+    expect(hashes.size).toBe(17);
     for (let i = 0; i < grids.length; i += 1) {
       expect(grids[i].w).toBe(PITCH_SPRITE_CELL_W);
       expect(grids[i].h).toBe(PITCH_SPRITE_CELL_H);

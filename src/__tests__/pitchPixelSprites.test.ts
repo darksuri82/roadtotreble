@@ -203,7 +203,7 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(58);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62, the longer-legged rig stands lower in the cell
     expect(PITCH_SPRITE_FRAME_COUNT).toBe(984); // v12.59 +12 ball-mastery bodies (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54: -> 700 (jostle_sprint 8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(PITCH_SPRITE_STRIP_W).toBe(62976); // v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.54: 700 frames x 64; v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
@@ -406,6 +406,9 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           // v12.58: the diving catch lays out like the dive, the block lunge throws the body sideways
           'gk_dive_catch',
           'block_lunge',
+          // v12.74: the bolder volley lays the body back over the ball, the sliding save lays out like the slide
+          'volley_kick',
+          'pass_sliding_save',
         ];
         if (!lunges.includes(action)) {
           // v12.38.0: pixel bounds scaled by 64/52 (~1.23) from the 52px cell (|dx| 8, dy -6..14).
@@ -458,6 +461,10 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
       ...[3, 4, 5, 6, 7].map((k) => PITCH_SPRITE_ACTION_SPECS.foul_trip_fall.startFrame + k),
       // v12.58: the diving catch lies flat like the dive from its full stretch to the end
       ...[3, 4, 5, 6, 7, 8, 9].map((k) => PITCH_SPRITE_ACTION_SPECS.gk_dive_catch.startFrame + k),
+      // v12.73: the longer limbs read as length when the body lies flat: the fouled man flat on the
+      // turf as he starts to get up, and the bicycle kick laid out in the air at its strike
+      PITCH_SPRITE_ACTION_SPECS.foul_get_up.startFrame + 1,
+      PITCH_SPRITE_ACTION_SPECS.shot_bicycle_kick.startFrame + 4,
     ]);
     const airborneSet = new Set<number>(
       PITCH_SPRITE_FRAMES.filter((f) => f.airborne && !lyingFrames.has(f.frameIndex)).map(

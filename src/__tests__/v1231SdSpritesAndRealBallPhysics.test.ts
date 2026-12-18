@@ -411,7 +411,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(58);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62 (longer legs)
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
@@ -492,6 +492,9 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           // v12.58: the diving catch travels like the dive, the block lunge throws the body sideways
           action === 'gk_dive_catch' ||
           action === 'block_lunge' ||
+          // v12.74: the bolder diving tap-in and knee slide travel along the turf like the slide
+          action === 'diving_tap_in' ||
+          action === 'celebrate_knee_slide' ||
           // v12.47: the tripped man goes down to the grass, the late challenge lunges through the man,
           // the near-post flick and the wall's block spring off both feet like the header jump
           action === 'foul_trip_fall' ||
@@ -531,6 +534,8 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       if (f.action === 'gk_dive_catch') continue;
       // v12.47: the tripped man lies on the grass from frame 3
       if (f.action === 'foul_trip_fall' && f.localFrame >= 3) continue;
+      // v12.73: the longer-limbed rig lies flat as the fouled man starts to rise
+      if (f.action === 'foul_get_up' && f.localFrame === 1) continue;
       const top = (h: PlayerAppearance['height']) =>
         computePixelGridBounds(bake(i, makePlayerAppearance(h, 2, 'short_neat', 'black', 'normal'))).minY;
       const tS = top('S');
@@ -545,7 +550,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     expect(PLAYER_HEIGHT_TIERS).toHaveLength(3);
     expect(PLAYER_SKIN_TONES).toHaveLength(6);
     expect(PLAYER_EYE_STYLE_IDS).toHaveLength(5);
-    expect(PLAYER_HAIR_STYLE_IDS).toHaveLength(14);
+    expect(PLAYER_HAIR_STYLE_IDS).toHaveLength(17); // v12.73 +curly_top, man_bun, headband
     expect(PLAYER_HAIR_COLOR_IDS).toHaveLength(8);
 
     const idle = PITCH_SPRITE_ACTION_SPECS.idle.startFrame;
@@ -553,7 +558,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     expect(uniq(PLAYER_HEIGHT_TIERS.map((h) => makePlayerAppearance(h, 3, 'short_neat', 'black', 'normal')))).toBe(3);
     expect(uniq(PLAYER_SKIN_TONES.map((s) => makePlayerAppearance('M', s, 'short_neat', 'black', 'normal')))).toBe(6);
     expect(uniq(PLAYER_EYE_STYLE_IDS.map((e) => makePlayerAppearance('M', 3, 'short_neat', 'black', e)))).toBe(5);
-    expect(uniq(PLAYER_HAIR_STYLE_IDS.map((h) => makePlayerAppearance('M', 3, h, 'black', 'normal')))).toBe(14);
+    expect(uniq(PLAYER_HAIR_STYLE_IDS.map((h) => makePlayerAppearance('M', 3, h, 'black', 'normal')))).toBe(17); // v12.73 +3 cuts
     expect(uniq(PLAYER_HAIR_COLOR_IDS.map((c) => makePlayerAppearance('M', 3, 'curly', c, 'normal')))).toBe(8);
   });
 

@@ -110,7 +110,7 @@ describe('v12.36.0 — 16-bit JRPG SD craft, 186-frame (v12.38.0) ultra-smooth m
   it('1. locks 25 actions into 186 total frames (11904x128 strip) with 1-connected pixel integrity across S/M/L', () => {
     // v12.38.0: 20x19 head (was 18x15), 186 frames on a 64px cell (was 146 on 52px)
     expect(SD_HEAD_W).toBe(20);
-    expect(SD_HEAD_H).toBe(19);
+    expect(SD_HEAD_H).toBe(20); // v12.73: one more jaw row (19 -> 20)
     expect(PITCH_SPRITE_FRAME_COUNT).toBe(984); // v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(PITCH_SPRITE_STRIP_W).toBe(PITCH_SPRITE_FRAME_COUNT * SD_SPRITE_CELL);
     expect(PITCH_SPRITE_STRIP_W).toBe(62976); // v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)

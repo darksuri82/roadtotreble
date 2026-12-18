@@ -141,9 +141,9 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     expect(PITCH_SPRITE_CELL_W).toBe(64);
     expect(PITCH_SPRITE_CELL_H).toBe(64);
     expect(PITCH_SPRITE_CENTER_X).toBe(32);
-    expect(PITCH_SPRITE_FOOT_Y).toBe(58);
+    expect(PITCH_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62 (longer legs)
     expect(SD_HEAD_W).toBe(20);
-    expect(SD_HEAD_H).toBe(19);
+    expect(SD_HEAD_H).toBe(20); // v12.73: one more jaw row (19 -> 20)
     expect(PITCH_SPRITE_STRIP_W).toBe(64 * PITCH_SPRITE_FRAME_COUNT);
     expect(PITCH_SPRITE_STRIP_W).toBe(62976); // v12.59: 984 frames x 64; v12.58: 894 frames x 64; v12.57: 876 frames x 64; v12.48: 692 frames x 64; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (858f)
     expect(PITCH_SPRITE_STRIP_H).toBe(128);
@@ -215,8 +215,8 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
 
     // strides re-tuned to the measured 64px foot travel per gait cycle (M tier),
     // v12.42: x0.8 for the 1.25x larger 1500px turf, cadence cap 5.2 -> 6.5
-    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.0256, 4);
-    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0324, 4); // v12.54 re-measured on the redrawn sprint
+    expect(PITCH_STRIDE_LENGTHS.jog).toBeCloseTo(0.0311, 4); // v12.75 re-measured on the wider jog swing
+    expect(PITCH_STRIDE_LENGTHS.sprint).toBeCloseTo(0.0387, 4); // v12.75 re-measured on the wider sprint swing
     expect(PITCH_STRIDE_LENGTHS.dribble_run).toBeCloseTo(0.0268, 4);
     expect(PITCH_STRIDE_MAX_CYCLES_PER_SEC).toBeCloseTo(6.5, 4);
 

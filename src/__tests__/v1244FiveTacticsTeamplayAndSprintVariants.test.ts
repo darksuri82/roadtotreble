@@ -679,7 +679,7 @@ describe('v12.44.0 64x64 team-play and sprint sprites', () => {
     expect(PITCH_SPRITE_ACTIONS.length).toBe(128); // v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 foul / keeper / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
     expect(PITCH_SPRITE_FRAME_COUNT).toBe(984); // v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(SD_SPRITE_CELL).toBe(64);
-    expect(SD_SPRITE_FOOT_Y).toBe(58);
+    expect(SD_SPRITE_FOOT_Y).toBe(62); // v12.73: 58 -> 62
     const idle = computePixelGridBounds(bakeRef('idle', 0));
     const idleW = idle.maxX - idle.minX + 1;
     for (const action of [...TEAMPLAY_ACTIONS, ...SPRINT_ACTIONS]) {

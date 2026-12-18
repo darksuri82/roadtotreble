@@ -63,6 +63,7 @@ import {
   resolveGkPrimaryColor,
   collectEnteredActionFrames,
   PITCH_ACTION_KEYFRAME_FX,
+  PITCH_POWER_SHOT_HITSTOP_SEC,
   isKeyframeFxCueShownAtSpeed,
   PITCH_KNOCK_ON_AFTERIMAGE_TINT,
   resolveSprintAfterimageKind,
@@ -1890,7 +1891,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           // v12.38.1 frame-synced action FX: each cue fires as its sprite frame is entered
           const keyFx = PITCH_ACTION_KEYFRAME_FX[ag.spriteAction];
           if (keyFx) {
-            const local = resolveAgentSpriteFrame(ag, curSpeed, null).localFrame;
+            // v12.75 the skill mover's cues follow the same move-progress frame his body is drawn on
+            const fxSkillMove =
+              sim.activeSkillMove && sim.activeSkillMove.isHome === flatIdx < 11 && sim.activeSkillMove.actorIdx === i
+                ? sim.activeSkillMove
+                : null;
+            const local = resolveAgentSpriteFrame(ag, curSpeed, fxSkillMove).localFrame;
             const prevLocal = prevAgentFxFrames[flatIdx];
             if (local !== prevLocal) {
               const keySpec = PITCH_SPRITE_ACTION_SPECS[ag.spriteAction];
@@ -2270,6 +2276,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         ) {
           triggerMicroCameraShake(cameraState, 'power_shot', curSpeed);
           renderImpactFlashTimer = 0.052;
+          if (sim.ball.shotStyle !== 'power_header') {
+            renderHitstopTimer = Math.max(renderHitstopTimer, PITCH_POWER_SHOT_HITSTOP_SEC);
+          }
         }
       }
 

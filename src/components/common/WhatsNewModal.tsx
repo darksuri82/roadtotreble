@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.68.0 ~ v12.72.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.71.0 ~ v12.75.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12720' | 'v12710' | 'v12700' | 'v12690' | 'v12680';
+type WhatsNewTabId = 'v12750' | 'v12740' | 'v12730' | 'v12720' | 'v12710';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12750', label: '넓어진 보폭·강슛 팔·2배속 멈춤·굵은 스미어', badge: '12.75.0' },
+  { id: 'v12740', label: '전 동작 실루엣·터치 멈춤·유니폼 명암', badge: '12.74.0' },
+  { id: 'v12730', label: '선수·감독 도트 리디자인·임팩트 타이밍', badge: '12.73.0' },
   { id: 'v12720', label: '원정 다득점·별 조건 재조정', badge: '12.72.0' },
   { id: 'v12710', label: '편을 아는 관중·휘슬 없는 골킥·막판 드라마', badge: '12.71.0' },
-  { id: 'v12700', label: '잘리지 않는 머리카락·구단마다 다른 골키퍼·각성 순간의 주인공', badge: '12.70.0' },
-  { id: 'v12690', label: '개인기 뒤 질주·능력만큼 붙는 볼 터치·빠른 선수의 치달', badge: '12.69.0' },
-  { id: 'v12680', label: '역제안까지 계산한 예산·기다리지 않는 버튼·Esc로 닫히는 창', badge: '12.68.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12720');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12750');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,118 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12750' && (
+            <UpdateSheet
+              version="v12.75.0"
+              isLatest
+              headline="보폭은 넓게, 임팩트는 길게, 스미어는 굵게"
+              sections={[
+                {
+                  title: '보폭 · 실루엣',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">넓어진 보폭</strong>: 조깅 · 전력 질주 · 치달 · 수비 추격 · 어깨 경합의 다리를 넓게 벌리고 보폭을 다시 재, 발 미끄러짐은 그대로 0입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">펼쳐진 팔</strong>: 강슛 임팩트의 두 팔, 다이빙 캐치의 장갑, 무릎 슬라이딩의 V자 팔이 몸 밖으로 또렷이 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '2배속 · 이펙트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">2배속 멈춤</strong>: 2배속 · 4배속에서는 공에 닿는 자세를 더 오래 보여 줍니다. 닿는 순간은 예전과 같습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">굵은 스미어</strong>: 킥 아크가 크고 굵어졌고, 개인기 터치 · 블록 · 강슛에 이펙트가 더해졌습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
+          {activeTab === 'v12740' && (
+            <UpdateSheet
+              version="v12.74.0"
+              headline="실루엣만 봐도 무슨 동작인지 보입니다"
+              sections={[
+                {
+                  title: '동작 실루엣',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">더 큰 자세</strong>: 개인기 · 볼 마스터리 · 트래핑 · 팀플레이 · 슈팅 · 수비 · 골키퍼 · 세리머니의 다리 벌림 · 몸 기울기 · 팔 흔들림을 키웠습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">옆모습의 팔</strong>: 몸에 묻히던 팔을 앞뒤로 펼쳐, 어깨 경합은 가까운 팔로 상대를 막습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '터치 타이밍 · 유니폼',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">터치 멈춤</strong>: 개인기 · 트래핑 · 볼 마스터리 · 슬라이딩 · 블록은 공에 닿는 순간을 잠깐 멈춰 보여 줍니다. 닿는 순간은 예전과 같습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">3단계 명암</strong>: 상의 · 반바지 · 양말 · 팔다리에 빛 받는 쪽 밝은 선이 생겼습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
+          {activeTab === 'v12730' && (
+            <UpdateSheet
+              version="v12.73.0"
+              headline="선수는 더 크고 또렷하게, 감독은 더 예쁘고 잘생기게"
+              sections={[
+                {
+                  title: '선수 도트',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">운동선수 체형</strong>: 키가 커지고 다리 · 팔이 길어졌으며, 턱선 · 눈썹 · 코 · 입이 보이는 얼굴로 바뀌었습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">새 헤어 3종</strong>: 컬리 하이톱 · 맨번 · 헤어밴드가 새로 생성되는 일부 선수에게 나옵니다(17종).
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">임팩트 멈춤</strong>: 패스 · 슈팅 · 선방은 공에 닿는 순간을 잠깐 멈춰 보여 주고, 발 미끄러짐은 그대로 0입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '감독',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-rose-300">여자 감독</strong>: 올리브빛 눈을 따뜻한 갈색으로 바꾸고, 속눈썹 · 갸름한 턱선 · 허리선을 더했습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">남자 감독</strong>: 눈매와 턱선을 또렷하게 다듬었습니다. 꾸미기 항목은 모두 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12720' && (
             <UpdateSheet
               version="v12.72.0"
-              isLatest
               headline="그 시절 UCL은 원정 골이 승부를 가릅니다"
               sections={[
                 {
@@ -285,110 +393,8 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12700' && (
-            <UpdateSheet
-              version="v12.70.0"
-              headline="땋은 머리도, 묶은 머리도 달리는 동안 잘리지 않습니다"
-              sections={[
-                {
-                  title: '선수 도트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">머리카락 보존</strong>: 몸에서 살짝 떨어진 머리끝을 지우지 않고 그 색으로 이어 붙입니다(잘림 0px).
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">골키퍼 · 축구화</strong>: 골키퍼는 구단 색에 따라 6가지, 축구화는 양말과 다른 색으로 선수마다 다릅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '각성 · 경기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">각성의 주인공</strong>: 각성 팝업에 그 선수 본인이 조명 아래 역광 실루엣으로 등장합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">걸음 속도</strong>: 휘슬 뒤 화면 위아래로 걷는 걸음이 실제 속도에 맞춰졌습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
-          {activeTab === 'v12690' && (
-            <UpdateSheet
-              version="v12.69.0"
-              headline="수비를 제친 선수는 멈칫하지 않고 그대로 달려 나갑니다"
-              sections={[
-                {
-                  title: '개인기 · 드리블',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">멈칫 없음</strong>: 제친 뒤 1.4초 동안 속도를 지키다 부드럽게 90%까지만 내려옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">자기 다리만큼</strong>: 개인기 속도는 선수의 최고 속도를 따르고, 마지막 터치는 앞으로 길게 밀어 둡니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '볼 터치 · 치달',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">능력만큼</strong>: 잘하는 선수일수록 공이 더 가깝게 붙고 더 날카롭게 꺾입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">치달</strong>: 앞이 비고 상대보다 빠르면 공을 최대 4.5m 더 길게 치고 달립니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
-          {activeTab === 'v12680' && (
-            <UpdateSheet
-              version="v12.68.0"
-              headline="걸러 낸 선수는 역제안 뒤에도 살 수 있고, 창은 Esc로 닫힙니다"
-              sections={[
-                {
-                  title: '이적 · 금액',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">역제안 포함 예산</strong>: '내 예산 내'는 최대 역제안(+20%)까지 감당할 수 있는 선수만 남깁니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">한 가지 표기</strong>: 예산을 넘으면 '−€32M'처럼 보이고, 마감창 카운터도 '사용/한도'입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '버튼 · 창 · 중계',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">기다림 없음</strong>: 매물 등록 3초 대기를 없애고 '즉시 완료'는 바로 '처리 중…'이 됩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">Esc · Tab</strong>: 모든 창이 Esc로 닫히고, 파훼 알림은 눌러서 펼치는 작은 칩입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
 
         </div>

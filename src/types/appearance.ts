@@ -24,6 +24,10 @@ export const PLAYER_HAIR_STYLE_IDS = [
   'ponytail',
   'fade_top',
   'swept_back',
+  // v12.73 hairstyle types: curly high-top on a fade, man bun on an undercut, headband
+  'curly_top',
+  'man_bun',
+  'headband',
 ] as const;
 export type PlayerHairStyleId = (typeof PLAYER_HAIR_STYLE_IDS)[number];
 
