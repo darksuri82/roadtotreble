@@ -289,13 +289,116 @@ export function resolvePressEscapeTurn(params: {
   return half > 0.5 ? 'escape_sole_pivot_turn' : 'escape_outside_hook';
 }
 
+/** v12.76 the Iniesta ways out of the press (appended bodies, baked on demand only). */
+export const INIESTA_ESCAPE_POSES = [
+  'escape_body_feint',
+  'escape_deep_shield',
+  'escape_reverse_touch',
+  'escape_hop_pivot_trap',
+  'escape_chip_over_tackle',
+  'escape_pass_fake',
+  'escape_burst_accel',
+] as const satisfies readonly PitchSpriteAction[];
+export type IniestaEscapeRead = (typeof INIESTA_ESCAPE_POSES)[number];
+export type PressEscapeRead = PressEscapeTurn | IniestaEscapeRead;
+
+/** v12.76 what the read sees: the man (his pace in, a lunge), the carrier's own pace and head. */
+export interface PressEscapeReadParams {
+  turnRad: number;
+  presserClosingMs: number;
+  /** 0..1 the presser is already committed to the ground (a slide / a lunge at the ball). */
+  presserLunge01: number;
+  /** The carrier's own pace (m/s). */
+  carrierSpeedMs: number;
+  mastery: number;
+  composure: number;
+  /** Football IQ (attribute points; the pass a presser believes in is the one a good head shows him). */
+  iq: number;
+  u: number;
+}
+
+/**
+ * v12.76 Iniesta's reads of a press, each a continuous weight of what he sees - none switched on by a
+ * line. A man already committed to the ground is chipped over (calm, good on it); a small turn on the
+ * run is a feint and a drop of the shoulder past him; a man arriving behind the line he needs is beaten
+ * with the reverse first touch; stood on it, the hop-pivot trap or the deep shield then the release;
+ * a good head sells the pass he is not playing; from standing, the burst into the gap. The classic four
+ * (hook / pivot / pausa / spin) keep their share and their own read (`resolvePressEscapeTurn`).
+ */
+export function resolvePressEscapeRead(p: PressEscapeReadParams): PressEscapeRead {
+  const t = Math.abs(p.turnRad);
+  const calm = clamp01((p.composure - 68) / 26);
+  const charge = clamp01((p.presserClosingMs - 2.5) / 4);
+  const pace = clamp01(p.carrierSpeedMs / 7);
+  const head = clamp01((p.iq - 64) / 28);
+  const m = clamp01(p.mastery);
+  const half = clamp01((t - 1.25) / 1.1);
+  const w = {
+    escape_chip_over_tackle: clamp01(p.presserLunge01) * (0.25 + 0.75 * calm) * (0.3 + 0.7 * m) * 2.2,
+    escape_body_feint: (1 - smooth01(t / 1.1)) * (0.35 + 0.65 * pace) * 0.55,
+    escape_reverse_touch: smooth01((t - 1.3) / 1.0) * (0.45 + 0.55 * charge) * 0.5,
+    escape_hop_pivot_trap: (1 - Math.abs(half - 0.5) * 2) * (1 - pace) * 0.4,
+    escape_deep_shield: (1 - charge) * (1 - pace) * (0.4 + 0.6 * calm) * 0.4,
+    escape_pass_fake: head * (0.35 + 0.65 * calm) * (0.4 + 0.6 * charge) * 0.42,
+    escape_burst_accel: (1 - smooth01(t / 0.9)) * (1 - pace) * 0.4,
+  } satisfies Record<IniestaEscapeRead, number>;
+  const classic = 1.15;
+  let total = classic;
+  for (const k of INIESTA_ESCAPE_POSES) total += w[k];
+  let u = clamp01(p.u) * total;
+  if (u < classic) {
+    return resolvePressEscapeTurn({
+      turnRad: p.turnRad,
+      presserClosingMs: p.presserClosingMs,
+      mastery: p.mastery,
+      composure: p.composure,
+      u: u / classic,
+    });
+  }
+  u -= classic;
+  for (const k of INIESTA_ESCAPE_POSES) {
+    if (u < w[k]) return k;
+    u -= w[k];
+  }
+  return 'escape_burst_accel';
+}
+
 /** How long each escape holds his body (s) and how long la pausa keeps him still on the ball. */
-export const PRESS_ESCAPE_LOCK_SEC: Readonly<Record<PressEscapeTurn, number>> = {
+export const PRESS_ESCAPE_LOCK_SEC: Readonly<Record<PressEscapeRead, number>> = {
   escape_outside_hook: 0.38,
   escape_sole_pivot_turn: 0.46,
   escape_la_pausa: 0.52,
   escape_spin_turn: 0.56,
+  // v12.76 each read holds him for its strip
+  escape_body_feint: 0.44,
+  escape_deep_shield: 0.5,
+  escape_reverse_touch: 0.42,
+  escape_hop_pivot_trap: 0.46,
+  escape_chip_over_tackle: 0.6,
+  escape_pass_fake: 0.44,
+  escape_burst_accel: 0.34,
 };
+/** v12.76 how far each read carries him before he looks up (m), and how much of his run it keeps. */
+export const PRESS_ESCAPE_READ_CARRY: Readonly<Record<IniestaEscapeRead, { reachM: number; keep: number; along: number }>> = {
+  // along: 0 = straight away from the man, 1 = on through his own line (past the man)
+  escape_body_feint: { reachM: 4.6, keep: 0.7, along: 0.65 },
+  escape_deep_shield: { reachM: 1.6, keep: 0.2, along: 0 },
+  escape_reverse_touch: { reachM: 5.0, keep: 0.35, along: 0 },
+  escape_hop_pivot_trap: { reachM: 4.4, keep: 0.3, along: 0 },
+  escape_chip_over_tackle: { reachM: 5.4, keep: 0.45, along: 1 },
+  escape_pass_fake: { reachM: 4.2, keep: 0.4, along: 0.3 },
+  escape_burst_accel: { reachM: 7.0, keep: 1, along: 0.4 },
+};
+/** v12.76 the deep shield and the pass fake hold the ball a beat longer than their strip. */
+export const PRESS_ESCAPE_EXTRA_HOLD_SEC: Readonly<Partial<Record<IniestaEscapeRead, number>>> = {
+  escape_deep_shield: 0.24,
+  escape_pass_fake: 0.08,
+};
+/** v12.76 the burst away: the pace (m/s) he leaves the read with, at least. */
+export const PRESS_ESCAPE_BURST_MIN_MS = 4.2;
+/** v12.76 the dink over the leg: its height (pitch z) and the pace on it along his line (m/s). */
+export const PRESS_ESCAPE_CHIP_APEX_Z = 0.07;
+export const PRESS_ESCAPE_CHIP_BALL_MS = 3.4;
 export const LA_PAUSA_HOLD_SEC = 0.46;
 
 // ── the skip over a tackle ────────────────────────────────────────────────────────────────────────

@@ -39,16 +39,22 @@ import {
   BALL_MASTERY_STYLES,
   LA_PAUSA_HOLD_SEC,
   planBallMasteryTouch,
+  PRESS_ESCAPE_BURST_MIN_MS,
+  PRESS_ESCAPE_CHIP_APEX_Z,
+  PRESS_ESCAPE_CHIP_BALL_MS,
+  PRESS_ESCAPE_EXTRA_HOLD_SEC,
   PRESS_ESCAPE_LOCK_SEC,
+  PRESS_ESCAPE_READ_CARRY,
   resolveBallMasteryPressure,
   resolveBallMasteryProfile,
   resolveBallMasteryTouchChance,
   resolvePressEscapeChance,
-  resolvePressEscapeTurn,
+  resolvePressEscapeRead,
   resolveTackleHurdleChance,
   TACKLE_HURDLE_REACH_M,
 } from './pitchBallMastery';
-import type { BallMasteryProfile, BallMasteryStyle, BallMasteryTouchPlan, PressEscapeTurn } from './pitchBallMastery';
+import type { BallMasteryProfile, BallMasteryStyle, BallMasteryTouchPlan, PressEscapeRead } from './pitchBallMastery';
+import { resolveIndividualLicense, resolveTrickFlairShare } from './pitchIndividualLicense';
 import { recordPassOffsideSnapshot, recordShotOffsideSnapshot } from './pitchOffsideEngine';
 import { buildLiveShotEvent, LIVE_MOMENT_MIN_XG, resolveLiveMoment } from './pitchLiveResolve';
 import {
@@ -344,6 +350,12 @@ export const TRAP_QUALITY_BASE = 0.6;
 export const PASS_ERROR_SPREAD_SIGMA = 0.6;
 /** The largest miss any pass can take (normalized, ~5 m). */
 export const PASS_ERROR_MAX = 0.05;
+/**
+ * v12.76 time on the ball: a ground pass played with nobody on him is struck clean - the technique
+ * share of the error eases off continuously as the pressure falls away (a poor passer still drifts
+ * more than a good one; a man on him brings the full error back).
+ */
+export const GROUND_PASS_CALM_RELIEF = 0.38;
 export const PASS_ERROR_SPREAD_MAX = 2.2;
 export function resolvePassErrorDraw(u: number): number {
   return Math.min(PASS_ERROR_SPREAD_MAX, Math.sqrt(-2 * Math.log(Math.max(1e-9, 1 - clamp(u, 0, 1)))) * PASS_ERROR_SPREAD_SIGMA);
@@ -373,8 +385,9 @@ export function resolvePassExecutionError(
   const ground = flightType === 'ground_pass';
   const baseErr = ground ? GROUND_PASS_ERROR_BASE : flightType === 'cross' ? CROSS_ERROR_BASE : 0.022;
   const pressErr = ground ? GROUND_PASS_ERROR_PRESSURE : 0.024;
+  const calm = ground ? 1 - GROUND_PASS_CALM_RELIEF * (1 - pressure) : 1;
   const raw =
-    (1 - norm) * baseErr +
+    (1 - norm) * baseErr * calm +
     pressure * (pressErr - norm * (ground ? GROUND_PASS_PRESSURE_SKILL_RELIEF : 0.014)) +
     resolveFatigueLoad(passer.staminaPct) * 0.04;
   return clamp(raw * (1 - link * 0.06), 0, PASS_ERROR_MAX);
@@ -861,6 +874,19 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   'escape_sole_pivot_turn',
   'escape_la_pausa',
   'escape_spin_turn',
+  // v12.76 the wrong-footed slip / fall / scramble, the shoulder bump, the Iniesta ways out of the press
+  'stumble_skid',
+  'slip_sit_fall',
+  'slip_sprawl_fall',
+  'scramble_get_up',
+  'shoulder_bump_impact',
+  'escape_body_feint',
+  'escape_deep_shield',
+  'escape_reverse_touch',
+  'escape_hop_pivot_trap',
+  'escape_chip_over_tackle',
+  'escape_pass_fake',
+  'escape_burst_accel',
   // v12.58 the diving catch and the body block
   'gk_dive_catch',
   'block_lunge',
@@ -1155,6 +1181,74 @@ export function stepFoulDownBody(agent: PlayerAgentState, dt: number): boolean {
     agent.spriteAction = 'idle';
     agent.spriteActionLockTimer = 0;
     agent.spriteAnimTimer = 0;
+  }
+  return true;
+}
+
+/** v12.76 the stumble's phases (s): the skid that saves his feet, the skid that does not (then the fall) ... */
+export const STUMBLE_SKID_SEC = 0.34;
+export const STUMBLE_SKID_TO_FALL_SEC = 0.22;
+/** ... down on the turf (the strip's own length: he is never a statue), the scramble back up. */
+export const STUMBLE_DOWN_SEC = 0.6;
+export const STUMBLE_RISE_SEC = 0.5;
+/** v12.76 turf friction (1/s) while skidding on planted studs, and sliding along the turf once down. */
+export const STUMBLE_SKID_DECAY = 4.2;
+export const STUMBLE_DOWN_DECAY = 7.5;
+/** v12.76 the scramble moves him toward the play at this pace (m/s), rising to the second figure. */
+export const STUMBLE_RISE_START_MS = 0.8;
+export const STUMBLE_RISE_END_MS = 3.6;
+
+/**
+ * v12.76 a wrong-footed man losing his feet: the skid bleeds his momentum on planted studs (no new stride),
+ * a fall slides him on along the turf, the scramble gets him going again toward where he wants to be.
+ * True while the stumble holds his body (the caller moves him no further).
+ */
+export function stepStumbleBody(agent: PlayerAgentState, dt: number, targetX: number, targetY: number): boolean {
+  const phase = agent.stumblePhase;
+  if (!phase) return false;
+  agent.stumbleTimer = Math.max(0, (agent.stumbleTimer ?? 0) - dt);
+  agent.spriteActionLockTimer = Math.max(0, agent.spriteActionLockTimer - dt);
+  agent.spriteAnimTimer += dt * computeAgentAnimTimerRate(agent.spriteAction, 0);
+  if (agent.wrongFootedTimer > 0) agent.wrongFootedTimer = Math.max(0, agent.wrongFootedTimer - dt);
+  if (phase === 'skid' || phase === 'down') {
+    const keep = Math.exp(-(phase === 'skid' ? STUMBLE_SKID_DECAY : STUMBLE_DOWN_DECAY) * dt);
+    agent.vx *= keep;
+    agent.vy *= keep;
+    commitAgentPosition(agent, agent.x + agent.vx * dt, agent.y + agent.vy * dt, false);
+    if ((agent.stumbleTimer ?? 0) <= 0) {
+      if (phase === 'skid' && agent.stumbleFalls) {
+        agent.stumblePhase = 'down';
+        agent.stumbleTimer = STUMBLE_DOWN_SEC;
+        setAgentPose(agent, agent.stumbleFallKind === 'sprawl' ? 'slip_sprawl_fall' : 'slip_sit_fall', STUMBLE_DOWN_SEC, 'none');
+        agent.spriteAnimTimer = 0;
+      } else if (phase === 'down') {
+        agent.stumblePhase = 'rise';
+        agent.stumbleTimer = STUMBLE_RISE_SEC;
+        setAgentPose(agent, 'scramble_get_up', STUMBLE_RISE_SEC, 'none');
+        agent.spriteAnimTimer = 0;
+      } else {
+        agent.stumblePhase = null;
+        agent.spriteActionLockTimer = 0;
+      }
+    }
+    return true;
+  }
+  // the scramble: up and going again toward the play (no statue, no teleport)
+  const t = 1 - (agent.stumbleTimer ?? 0) / STUMBLE_RISE_SEC;
+  const paceMs = lerp(STUMBLE_RISE_START_MS, STUMBLE_RISE_END_MS, clamp(t, 0, 1));
+  const dxM = (targetX - agent.x) * PITCH_LENGTH_M;
+  const dyM = (targetY - agent.y) * PITCH_WIDTH_M;
+  const dM = Math.hypot(dxM, dyM);
+  const want = dM > 0.05 ? Math.min(paceMs, dM / Math.max(dt, 1e-3)) : 0;
+  const wvx = dM > 1e-4 ? ((dxM / dM) * want) / PITCH_LENGTH_M : 0;
+  const wvy = dM > 1e-4 ? ((dyM / dM) * want) / PITCH_WIDTH_M : 0;
+  const blend = Math.min(1, dt * 8);
+  agent.vx = lerp(agent.vx, wvx, blend);
+  agent.vy = lerp(agent.vy, wvy, blend);
+  commitAgentPosition(agent, agent.x + agent.vx * dt, agent.y + agent.vy * dt, false);
+  if ((agent.stumbleTimer ?? 0) <= 0) {
+    agent.stumblePhase = null;
+    agent.spriteActionLockTimer = 0;
   }
   return true;
 }
@@ -2260,9 +2354,12 @@ export function selectAndTrySkillMove(params: {
   const onRun = chainIndex > 1;
   // v12.57 on a run, whether he goes at this man too is his appetite (dribbling, tendency, legs) faded
   // per man already beaten - the arbiter has already weighed the pass and the shot against it
+  // v12.76 the run goes on as far as his individual licence lets him (the side's game, its freedom level)
   const chainGo = onRun
     ? resolveChainContinueChance({
-        appetite: resolveChainDribbleAppetite(carrier.profile, carrier.staminaPct),
+        appetite:
+          resolveChainDribbleAppetite(carrier.profile, carrier.staminaPct) *
+          Math.sqrt(resolveIndividualLicense(carrier.profile, atkDoctrine)),
         chainIndex,
         iq: resolveAgentFootballIq(carrier.profile),
         betterOption01: 0,
@@ -2330,18 +2427,21 @@ export function selectAndTrySkillMove(params: {
   const crackPresenceBoost =
     carrier.profile.attrs.dri >= 82 && role !== 'regista' ? 0.08 : 0;
   const isoEngagedBoost = carrier.carrierPhase === 'engage_1v1' ? 0.18 : 0;
+  // v12.76 the share of his take-ons dressed up as a trick is his flair (no 0.20 floor for everyone):
+  // a team player cuts past honestly, the winger with the style for it shows the trick
   const triggerProb = onRun
     ? chainGo
     : clamp(
-        0.28 +
+        (0.28 +
           crackPresenceBoost +
           isoEngagedBoost +
           driFactor * 0.24 +
           carrier.profile.dribbleBias * 0.14 +
           doctrineFreedom +
           (carrier.profile.isFocalPoint && carrier.profile.focalMode === 'iso_crack' ? 0.14 : 0) +
-          stallPressure * 0.06,
-        0.20,
+          stallPressure * 0.06) *
+          resolveTrickFlairShare(carrier.profile, atkDoctrine),
+        0.04,
         0.82,
       );
   if (nextSimRng(state) > triggerProb) return false;
@@ -5419,7 +5519,7 @@ export function resolveDuelWinExitPose(state: PitchSimState, carrier: PlayerAgen
 const PRESS_ESCAPE_CARRY_M = 5.2;
 const LA_PAUSA_STEP_M = 1.1;
 
-function isPressEscapePose(action: PitchSpriteAction): action is PressEscapeTurn {
+function isPressEscapePose(action: PitchSpriteAction): action is PressEscapeRead {
   return Object.prototype.hasOwnProperty.call(PRESS_ESCAPE_LOCK_SEC, action);
 }
 
@@ -5472,37 +5572,77 @@ export function tryCarrierPressEscape(
   // how fast the man is coming at him (m/s, along the line between them)
   const closing =
     ((presser.vx - carrier.vx) * PITCH_LENGTH_M * dxM + (presser.vy - carrier.vy) * PITCH_WIDTH_M * dyM) / dM;
-  const turn = resolvePressEscapeTurn({
+  // v12.76 the man already going to ground at the ball (a slide, a lunge), for the chip over it
+  const presserLunge01 = clamp(
+    Math.max((presser.slideCommitTimer ?? 0) > 0 ? 1 : 0, TACKLE_HURDLE_SLIDE_POSES.has(presser.spriteAction) ? 1 : 0, clamp((closing - 5.5) / 3, 0, 0.6)),
+    0,
+    1,
+  );
+  const turn = resolvePressEscapeRead({
     turnRad,
     presserClosingMs: closing,
+    presserLunge01,
+    carrierSpeedMs: Math.hypot(runMx, runMy),
     mastery: m.mastery,
     composure: resolveAgentComposure(carrier.profile),
+    iq: resolveAgentFootballIq(carrier.profile),
     u: cosmeticRoll(state, masteryRollSalt(carrier, 6)),
   });
   const lock = PRESS_ESCAPE_LOCK_SEC[turn];
   const pausa = turn === 'escape_la_pausa';
-  const reachM = pausa ? LA_PAUSA_STEP_M : PRESS_ESCAPE_CARRY_M;
-  carrier.targetX = clamp(carrier.x + (ex * reachM) / PITCH_LENGTH_M, 0.04, 0.96);
-  carrier.targetY = clamp(carrier.y + (ey * reachM) / PITCH_WIDTH_M, 0.04, 0.96);
-  if (pausa) {
-    // he stops it dead under the sole and lets the charge go by
-    carrier.vx *= 0.35;
-    carrier.vy *= 0.35;
+  const read = Object.prototype.hasOwnProperty.call(PRESS_ESCAPE_READ_CARRY, turn)
+    ? PRESS_ESCAPE_READ_CARRY[turn as keyof typeof PRESS_ESCAPE_READ_CARRY]
+    : null;
+  if (read) {
+    // v12.76 the Iniesta reads: away from the man, or on through his own line past him
+    const runN = Math.max(1e-6, Math.hypot(hx, hy));
+    let lx = ex * (1 - read.along) + (hx / runN) * read.along;
+    let ly = ey * (1 - read.along) + (hy / runN) * read.along;
+    const ln = Math.max(1e-6, Math.hypot(lx, ly));
+    lx /= ln;
+    ly /= ln;
+    carrier.targetX = clamp(carrier.x + (lx * read.reachM) / PITCH_LENGTH_M, 0.04, 0.96);
+    carrier.targetY = clamp(carrier.y + (ly * read.reachM) / PITCH_WIDTH_M, 0.04, 0.96);
+    const runMs = Math.hypot(runMx, runMy);
+    const keepMs = turn === 'escape_burst_accel' ? Math.max(runMs, PRESS_ESCAPE_BURST_MIN_MS) : runMs * read.keep;
+    carrier.vx = (lx * keepMs) / PITCH_LENGTH_M;
+    carrier.vy = (ly * keepMs) / PITCH_WIDTH_M;
+    if (turn === 'escape_chip_over_tackle' && ball.z < 0.02) {
+      // the dink over the leg: a little pop on his line, he hops after it
+      ball.vz = Math.max(ball.vz, Math.sqrt(2 * BALL_GRAVITY * PRESS_ESCAPE_CHIP_APEX_Z));
+      ball.vx = (lx * PRESS_ESCAPE_CHIP_BALL_MS) / PITCH_LENGTH_M;
+      ball.vy = (ly * PRESS_ESCAPE_CHIP_BALL_MS) / PITCH_WIDTH_M;
+    }
   } else {
-    // the body comes round with the ball (the turn touch itself is the carrier ball physics')
-    const keepMs = Math.hypot(runMx, runMy) * (turn === 'escape_outside_hook' ? 0.55 : 0.35);
-    carrier.vx = (ex * keepMs) / PITCH_LENGTH_M;
-    carrier.vy = (ey * keepMs) / PITCH_WIDTH_M;
+    const reachM = pausa ? LA_PAUSA_STEP_M : PRESS_ESCAPE_CARRY_M;
+    carrier.targetX = clamp(carrier.x + (ex * reachM) / PITCH_LENGTH_M, 0.04, 0.96);
+    carrier.targetY = clamp(carrier.y + (ey * reachM) / PITCH_WIDTH_M, 0.04, 0.96);
+    if (pausa) {
+      // he stops it dead under the sole and lets the charge go by
+      carrier.vx *= 0.35;
+      carrier.vy *= 0.35;
+    } else {
+      // the body comes round with the ball (the turn touch itself is the carrier ball physics')
+      const keepMs = Math.hypot(runMx, runMy) * (turn === 'escape_outside_hook' ? 0.55 : 0.35);
+      carrier.vx = (ex * keepMs) / PITCH_LENGTH_M;
+      carrier.vy = (ey * keepMs) / PITCH_WIDTH_M;
+    }
   }
   setAgentPose(carrier, turn, lock, 'none');
   carrier.ballMasteryAt = state.simTime;
+  const extraHold = read ? (PRESS_ESCAPE_EXTRA_HOLD_SEC[turn as keyof typeof PRESS_ESCAPE_EXTRA_HOLD_SEC] ?? 0) : 0;
   state.carrierDecisionDelay = Math.max(
     state.carrierDecisionDelay,
-    state.carrierHoldTimer + (pausa ? LA_PAUSA_HOLD_SEC : lock),
+    state.carrierHoldTimer + (pausa ? LA_PAUSA_HOLD_SEC : lock + extraHold),
   );
   state.stats.pressEscapeTurns = (state.stats.pressEscapeTurns ?? 0) + 1;
   const byTurn = (state.stats.pressEscapeByTurn ??= {});
   byTurn[turn] = (byTurn[turn] ?? 0) + 1;
+  if (read) {
+    state.stats.pressEscapeReads = (state.stats.pressEscapeReads ?? 0) + 1;
+    const byRead = (state.stats.pressEscapeReadsById ??= {});
+    byRead[turn] = (byRead[turn] ?? 0) + 1;
+  }
   return true;
 }
 
@@ -8481,6 +8621,8 @@ export function applyAgentSteering(params: {
   if (stepFoulDownBody(agent, dt)) return;
   // v12.58 ... and a man thrown into a slide goes where the slide takes him
   if (stepCommittedSlideBody(agent, dt)) return;
+  // v12.76 ... and a wrong-footed man who lost his feet skids / goes down / scrambles up first
+  if (stepStumbleBody(agent, dt, params.targetX, params.targetY)) return;
   // v12.52 the man with the ball at his feet is the carrier in every steering call (a highlight's run
   // included): he plays with his ball and never sprints off leaving it behind
   const autoCarrier = agent.carryingBall === true && agent.carryBallX !== undefined && agent.carryBallY !== undefined;

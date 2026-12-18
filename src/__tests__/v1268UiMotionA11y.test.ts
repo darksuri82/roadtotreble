@@ -86,7 +86,9 @@ describe('v12.68.0 motion and focus', () => {
 
   it('presses at 0.97 over 120ms and switches it off for reduced motion', () => {
     expect(indexCss).toContain('--rtt-motion-press: 120ms;');
-    expect(indexCss).toMatch(/button:not\(:disabled\):active,\s*\[role="button"\]:active \{\s*scale: 0\.97;/);
+    // v12.76 a button presses at 0.97; a whole card that is a tap target only dips (0.99)
+    expect(indexCss).toMatch(/button:not\(:disabled\):active \{\s*scale: 0\.97;/);
+    expect(indexCss).toMatch(/\[role="button"\]:active \{\s*scale: 0\.99;/);
     const reduced = indexCss.slice(indexCss.indexOf('@media (prefers-reduced-motion: reduce) {\n  .hero-pixel-twinkle'));
     expect(reduced).toMatch(/\[role="button"\]:active \{\s*scale: 1;/);
     expect(indexCss).not.toMatch(/\bzoom\s*:/);
@@ -104,9 +106,10 @@ describe('v12.68.0 motion and focus', () => {
     expect(contrast(slate600!, '#0e141d')).toBeLessThan(contrast(slate500!, '#0e141d'));
   });
 
-  it('gives compact controls a 40px tap area without changing layout', () => {
-    expect(indexCss).toMatch(/\.modal-close::after \{[^}]*width: 2\.5rem;[^}]*height: 2\.5rem;/);
-    expect(indexCss).toMatch(/\.hit-40::after \{[^}]*max\(100%, 40px\)/);
+  it('gives compact controls an enlarged tap area without changing layout (v12.76: touch only, no spill onto neighbours)', () => {
+    expect(indexCss).toMatch(/\.modal-close::after \{[^}]*width: 2\.25rem;[^}]*height: 2\.25rem;/);
+    expect(indexCss).toMatch(/\.hit-40::after \{[^}]*max\(100%, 32px\)/);
+    expect(indexCss).toMatch(/@media \(pointer: coarse\) \{\s*\.hit-40::after/);
     expect(COMPONENT_SOURCES['../components/common/InfoHelpButton.tsx']).toContain('hit-40 inline-flex');
   });
 

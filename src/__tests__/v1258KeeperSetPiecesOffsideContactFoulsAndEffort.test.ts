@@ -652,7 +652,7 @@ describe('v12.58.0 the diving catch and the block lunge', () => {
     // the diving catch holds the ball in his gloves and wins it at the stretch
     expect(PITCH_KEEPER_HANDS_HOLD_ACTIONS.has('gk_dive_catch')).toBe(true);
     expect(KEEPER_CATCH_CONTACT_TIMER.gk_dive_catch ?? 0).toBeGreaterThan(0);
-    expect(PITCH_SPRITE_ACTIONS.indexOf('block_lunge')).toBe(PITCH_SPRITE_ACTIONS.length - 13); // v12.59 appends the 12 ball-mastery actions after it
+    expect(PITCH_SPRITE_ACTIONS.indexOf('block_lunge')).toBe(PITCH_SPRITE_ACTIONS.length - 25); // v12.76 appends the 12 duel / escape actions after those; v12.59 appends the 12 ball-mastery actions after it
   });
 
   it('15. 4x keeps a light touch: one strike arc, header shock or goal / save burst at a smaller size, nothing else', () => {
@@ -698,7 +698,7 @@ describe('v12.58.0 release', () => {
     expect(note).toContain('몸이 닿는 거리');
     expect(note).toContain('다이빙 캐치');
     expect(systemGuideSrc).toContain('(v12.58)');
-    expect(systemGuideSrc).toContain('전 128종 <code className="text-emerald-300">984</code>프레임');
+    expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
     const card = tutorialSrc.slice(tutorialSrc.indexOf('v12.58.0: 몸을 던지는 선수들'), tutorialSrc.indexOf('v12.57.0: 경기 사운드'));
     expect(card.length).toBeGreaterThan(400);
     expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);

@@ -114,6 +114,11 @@ const V1245_AIRBORNE_ACTIONS = [
   'mastery_tackle_hurdle',
   'mastery_sole_drag_shuffle',
   'mastery_rhythm_stepover',
+  // v12.76: the wrong-footed sprawl, the feint's drop step, the hop-pivot trap and the chip's skip
+  'slip_sprawl_fall',
+  'escape_body_feint',
+  'escape_hop_pivot_trap',
+  'escape_chip_over_tackle',
 ];
 
 // ----------------------------------------------------------------------------
@@ -398,6 +403,19 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   escape_sole_pivot_turn: 8,
   escape_la_pausa: 8,
   escape_spin_turn: 10,
+  // v12.76 the wrong-footed defender, the shoulder bump and the Iniesta ways out of the press
+  stumble_skid: 6,
+  slip_sit_fall: 8,
+  slip_sprawl_fall: 8,
+  scramble_get_up: 8,
+  shoulder_bump_impact: 6,
+  escape_body_feint: 8,
+  escape_deep_shield: 8,
+  escape_reverse_touch: 8,
+  escape_hop_pivot_trap: 8,
+  escape_chip_over_tackle: 10,
+  escape_pass_fake: 8,
+  escape_burst_accel: 6,
 };
 
 // ----------------------------------------------------------------------------
@@ -415,7 +433,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(984); // v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1076); // v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -498,6 +516,9 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           // v12.47: the tripped man goes down to the grass, the late challenge lunges through the man,
           // the near-post flick and the wall's block spring off both feet like the header jump
           action === 'foul_trip_fall' ||
+          // v12.76: the wrong-footed defender slips to the turf like the tripped man (the get-up stays inside the walk cap)
+          action === 'slip_sit_fall' ||
+          action === 'slip_sprawl_fall' ||
           action === 'foul_late_challenge' ||
           action === 'near_post_flick_header' ||
           action === 'wall_jump_block';
@@ -536,6 +557,8 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
       if (f.action === 'foul_trip_fall' && f.localFrame >= 3) continue;
       // v12.73: the longer-limbed rig lies flat as the fouled man starts to rise
       if (f.action === 'foul_get_up' && f.localFrame === 1) continue;
+      // v12.76: the wrong-footed defender sits on the turf, and the sprawl lies out then kneels up
+      if ((f.action === 'slip_sit_fall' && f.localFrame === 3) || (f.action === 'slip_sprawl_fall' && [4, 6, 7].includes(f.localFrame))) continue;
       const top = (h: PlayerAppearance['height']) =>
         computePixelGridBounds(bake(i, makePlayerAppearance(h, 2, 'short_neat', 'black', 'normal'))).minY;
       const tS = top('S');

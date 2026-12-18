@@ -392,8 +392,8 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
   });
 
   it('5. 25 actions / 186 frames: volley_kick is an 8-frame airborne strike and bobbing run frames stay grounded', () => {
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(128); // v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(984); // v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(140); // v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions, v12.48 +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1076); // v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
     expect(PITCH_SPRITE_FRAMES).toHaveLength(PITCH_SPRITE_FRAME_COUNT);
     const volley = PITCH_SPRITE_ACTION_SPECS.volley_kick;
     // v12.38.0: volley_kick (frames 138-145) is followed by the 5 new dedicated skill bodies;
@@ -427,7 +427,10 @@ describe('v12.33.0 finale polish: kit/user marking, SD faces, skills, 50:50, imp
     // v12.59: the 12 ball-mastery actions follow the block lunge and the spin turn is now the last baked action
     const lunge = PITCH_SPRITE_ACTION_SPECS.block_lunge;
     expect(PITCH_SPRITE_ACTION_SPECS.mastery_magnet_touch.startFrame).toBe(lunge.startFrame + lunge.frameCount);
-    const lastAction = PITCH_SPRITE_ACTION_SPECS.escape_spin_turn;
+    // v12.76: the 12 duel / escape bodies follow the spin turn and the burst is now the last baked action
+    const spin = PITCH_SPRITE_ACTION_SPECS.escape_spin_turn;
+    expect(PITCH_SPRITE_ACTION_SPECS.stumble_skid.startFrame).toBe(spin.startFrame + spin.frameCount);
+    const lastAction = PITCH_SPRITE_ACTION_SPECS.escape_burst_accel;
     expect(lastAction.startFrame + lastAction.frameCount).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect(volley.frameCount).toBe(8);
     expect(volley.loop).toBe(false);

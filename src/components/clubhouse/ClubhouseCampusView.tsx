@@ -165,6 +165,57 @@ interface HtmlOverlayPortalTag {
   topPct: number;
 }
 
+// v12.76: overlay tags re-render only when a shown field changes (positions kept to 0.01%)
+function quantizeOverlayPct(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+function sameOverlayNpcTags(
+  a: readonly HtmlOverlayNpcTag[],
+  b: readonly HtmlOverlayNpcTag[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.id !== y.id ||
+      x.name !== y.name ||
+      x.pos !== y.pos ||
+      x.leftPct !== y.leftPct ||
+      x.topPct !== y.topPct ||
+      x.badgeTopPct !== y.badgeTopPct ||
+      x.badge !== y.badge ||
+      x.accentHex !== y.accentHex ||
+      x.showName !== y.showName ||
+      x.isMedicalRest !== y.isMedicalRest
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameOverlayPortalTags(
+  a: readonly HtmlOverlayPortalTag[],
+  b: readonly HtmlOverlayPortalTag[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.id !== y.id ||
+      x.portal !== y.portal ||
+      x.leftPct !== y.leftPct ||
+      x.topPct !== y.topPct
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 interface RainDrop {
   x: number;
   y: number;
@@ -249,6 +300,12 @@ export function ClubhouseCampusView({
   const rainRef = useRef<RainDrop[]>(buildRainDrops());
   const transitionTimerRef = useRef<number | null>(null);
   const transitioningRef = useRef<boolean>(false);
+  // v12.76: render-loop hold flags + resume hook (set by the main loop effect)
+  const loopHoldRef = useRef<{ paused: boolean; offscreen: boolean }>({
+    paused: false,
+    offscreen: false,
+  });
+  const kickLoopRef = useRef<(() => void) | null>(null);
 
   const managerSheetsRef = useRef<{
     key: string;
@@ -433,6 +490,8 @@ export function ClubhouseCampusView({
   const runSceneFadeTransition = useCallback((onMidpoint: () => void) => {
     if (transitioningRef.current) return;
     transitioningRef.current = true;
+    // v12.76: a parked loop runs through the fade so the new room gets drawn
+    kickLoopRef.current?.();
     setActiveModal(null);
     setFadeOpacity(1);
     clubhouseSfx.playWarp();
@@ -565,6 +624,11 @@ export function ClubhouseCampusView({
       openInteraction(nearest);
     }
   }, [openInteraction]);
+
+  // v12.76: stable close handler for the drill modal (its key listener depends on onClose)
+  const handleCloseDrill = useCallback(() => {
+    setActiveDrill(null);
+  }, []);
 
   // Keyboard listener (WASD / Arrows / E / Space / Enter / Escape + Full RPG Dialogue Choice Controls)
   useEffect(() => {
@@ -760,6 +824,27 @@ export function ClubhouseCampusView({
     };
   }, [paused, activeModal, activeDrill, openInteraction]);
 
+  // v12.76: the render loop parks while paused, a drill or a dialogue is open, or the canvas is
+  // off-screen (the last frame stays up); kickLoopRef resumes it or repaints one still frame
+  const loopPaused = paused || activeDrill !== null || activeModal !== null;
+  useEffect(() => {
+    loopHoldRef.current.paused = loopPaused;
+    kickLoopRef.current?.();
+  }, [loopPaused, followView, cameraMode]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      loopHoldRef.current.offscreen = !entry.isIntersecting;
+      if (entry.isIntersecting) kickLoopRef.current?.();
+    });
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, []);
+
   // Main animation & rendering loop
   useEffect(() => {
     if (!atlasRef.current) {
@@ -772,6 +857,11 @@ export function ClubhouseCampusView({
     let rafId = 0;
     let lastTs = performance.now();
     let overlayThrottle = 0;
+    // v12.76: `running` is false while the loop is parked; unchanged overlays skip setState
+    let running = false;
+    let disposed = false;
+    let lastOverlayNpcs: HtmlOverlayNpcTag[] | null = null;
+    let lastOverlayPortals: HtmlOverlayPortalTag[] | null = null;
 
     const ensureManagerSheets = () => {
       const av = managerAvatarRef.current;
@@ -905,9 +995,16 @@ export function ClubhouseCampusView({
       );
       viewportRef.current = vp;
 
+      // v12.76: park after this frame while held (room fades and floating hearts play out first)
+      const hold = loopHoldRef.current;
+      const parkAfterFrame =
+        (hold.paused || hold.offscreen) &&
+        !transitioningRef.current &&
+        world.floatingFx.length === 0;
+
       // Sync crisp native-DPI HTML overlays at ~14Hz (zero canvas font blur!)
       overlayThrottle += dt;
-      if (overlayThrottle >= 0.07) {
+      if (overlayThrottle >= 0.07 || parkAfterFrame || lastOverlayNpcs === null) {
         overlayThrottle = 0;
         const mgr = world.manager;
         const activeNpcs = world.npcs.filter(
@@ -947,16 +1044,19 @@ export function ClubhouseCampusView({
             id: npc.id,
             name: npc.player.name,
             pos: npc.player.mainPositions[0] ?? npc.player.position,
-            leftPct: feetProj.leftPct,
-            topPct: feetProj.topPct,
-            badgeTopPct: badgeProj.topPct,
+            leftPct: quantizeOverlayPct(feetProj.leftPct),
+            topPct: quantizeOverlayPct(feetProj.topPct),
+            badgeTopPct: quantizeOverlayPct(badgeProj.topPct),
             badge: npc.badgeIcon,
             accentHex,
             showName: distToMgr <= 85 || distToHover <= 28,
             isMedicalRest: isRest,
           });
         }
-        setOverlayNpcs(nextOverlayNpcs);
+        if (!lastOverlayNpcs || !sameOverlayNpcTags(lastOverlayNpcs, nextOverlayNpcs)) {
+          lastOverlayNpcs = nextOverlayNpcs;
+          setOverlayNpcs(nextOverlayNpcs);
+        }
 
         // Portal labels projected inside active camera viewport
         const nextOverlayPortals: HtmlOverlayPortalTag[] = [];
@@ -970,11 +1070,17 @@ export function ClubhouseCampusView({
           nextOverlayPortals.push({
             id: portal.id,
             portal,
-            leftPct: pProj.leftPct,
-            topPct: pProj.topPct,
+            leftPct: quantizeOverlayPct(pProj.leftPct),
+            topPct: quantizeOverlayPct(pProj.topPct),
           });
         }
-        setOverlayPortals(nextOverlayPortals);
+        if (
+          !lastOverlayPortals ||
+          !sameOverlayPortalTags(lastOverlayPortals, nextOverlayPortals)
+        ) {
+          lastOverlayPortals = nextOverlayPortals;
+          setOverlayPortals(nextOverlayPortals);
+        }
 
         // Nearest trigger crisp HTML tag + idle hint
         let nearTrig: HtmlOverlayTriggerTag | null = null;
@@ -1323,11 +1429,26 @@ export function ClubhouseCampusView({
       }
 
       ctx.restore();
+      if (parkAfterFrame) {
+        running = false;
+        return;
+      }
       rafId = window.requestAnimationFrame(renderFrame);
     };
 
+    const kickLoop = () => {
+      if (disposed || running) return;
+      running = true;
+      lastTs = performance.now();
+      rafId = window.requestAnimationFrame(renderFrame);
+    };
+    kickLoopRef.current = kickLoop;
+
+    running = true;
     rafId = window.requestAnimationFrame(renderFrame);
     return () => {
+      disposed = true;
+      if (kickLoopRef.current === kickLoop) kickLoopRef.current = null;
       window.cancelAnimationFrame(rafId);
     };
   }, [state, openInteraction, triggerPortal]);
@@ -1391,6 +1512,8 @@ export function ClubhouseCampusView({
     encourageClubhousePlayer(activeNpc.player.id);
     if (worldRef.current) {
       spawnEncouragementHearts(worldRef.current, activeNpc.id);
+      // v12.76: hearts keep the parked loop running until they fade out
+      kickLoopRef.current?.();
     }
     clubhouseSfx.playEncourageFanfare();
     setActiveModal({
@@ -2633,7 +2756,7 @@ export function ClubhouseCampusView({
           drillKind={activeDrill}
           weather={atmosphere.weather}
           timeOfDay={atmosphere.timeOfDay}
-          onClose={() => setActiveDrill(null)}
+          onClose={handleCloseDrill}
         />
       )}
     </div>

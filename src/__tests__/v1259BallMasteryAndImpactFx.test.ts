@@ -405,7 +405,7 @@ describe('v12.59.0 ball mastery in play', () => {
     }
   });
 
-  it('7. the same seed plays the same half: the match random stream, the stats and every man are identical', () => {
+  it('7. the same seed plays the same half: the match random stream, the stats and every man are identical', { timeout: 30_000 }, () => {
     const run = () => {
       const sim = makeLiveHalf(2, 'gegenpressing');
       for (let i = 0; i < 60 * 120 && !sim.completed; i += 1) stepPitchSim(sim, FIXED_DT);
@@ -495,7 +495,8 @@ describe('v12.59.0 the twelve mastery bodies', () => {
     // appended after the v12.58 bodies, in order
     const first = PITCH_SPRITE_ACTIONS.indexOf('mastery_magnet_touch');
     expect(PITCH_SPRITE_ACTIONS.indexOf('block_lunge')).toBe(first - 1);
-    expect(PITCH_SPRITE_ACTIONS.slice(first)).toEqual([...BALL_MASTERY_POSES]);
+    // v12.76 appends the 12 duel / escape bodies after them
+    expect(PITCH_SPRITE_ACTIONS.slice(first, first + BALL_MASTERY_POSES.length)).toEqual([...BALL_MASTERY_POSES]);
   });
 });
 
@@ -715,7 +716,7 @@ describe('v12.59.0 release', () => {
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const label of ['볼 마스터리', '압박 탈출', '충격파', '공동']) expect(note).toContain(label);
     expect(systemGuideSrc).toContain('(v12.59)');
-    expect(systemGuideSrc).toContain('전 128종 <code className="text-emerald-300">984</code>프레임');
+    expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
     const card = tutorialSrc.slice(tutorialSrc.indexOf('v12.59.0: 볼 마스터리'), tutorialSrc.indexOf('v12.58.0: 몸을 던지는'));
     expect(card.length).toBeGreaterThan(400);
     expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);

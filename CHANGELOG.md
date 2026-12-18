@@ -5,6 +5,64 @@
 
 ---
 
+## [v12.76.0] - 2026-12-18 — 전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면
+
+### 개인 플레이 면허 (`pitchIndividualLicense.ts` 신규 · `pitchTacticalAiEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchSimEngine.ts`)
+- `resolveIndividualLicense(profile, doctrine)`: 포지션 여지(`resolvePositionImproviseRoom`) × 스타일 적합(0.18 + 0.82·`resolveTakeOnStyleFit`) × 전술 적합(`resolveTacticImproviseFit`: possession 0.84 / 측면 0.9 · gegenpressing 0.95 · counter 1.05 · wingplay 측면 1.08 / 중앙 0.88) × 자유도 게인, `INDIVIDUAL_LICENSE_SOFT_CAP` 1.75 부드러운 상한(raw / √(1 + (raw/cap)²)).
+- `resolveFreedomImproviseGain(level)` = e^(0.22·level) + 1.35·σ((level − 1.55)/0.28) − 상수: −2 ≈ 0.64 · −1 ≈ 0.80 · 0 = 1 · +1 ≈ 1.41 · +2 ≈ 2.67(마지막 단계에서만 급상승). 절대 자유도 = 전술 프리셋 + 매니저 조정(−2 ~ +2).
+- 돌파 선택: `resolveCarrierTakeOnTendency` 게이트 제거, softmax 점수에 `decisionTemp·1.5·ln(max(INDIVIDUAL_LICENSE_CHOICE_FLOOR 0.02, L))`(클러치 에이스는 최소 0.7). 스킬 트리거 · 드리블 지속(`resolveLiveAttackPlans` · 정면 차단 롤)도 같은 면허로 스케일, 개인기 비중 `resolveTrickFlairShare`(0.20 공통 바닥 제거). 능력치 보정 없음 — 성공 판정은 기존 드리블 vs 수비 대결 그대로.
+
+### 끝까지 붙는 수비 (`pitchBreakChase.ts` · `pitchDefenderFooting.ts` 신규 · `pitchTacticalAiEngine.ts` · `pitchSkillBallPhysics.ts`)
+- `resolveBreakChaseFrame`: 위험도 = 깊이 smoothstep(0.4 → 0.8) × 골문 방향 속도 σ((v − 4.5)/1.1) × 골문 쪽 수비 수 감쇠(1.8명에서 절반). 스크립트 하이라이트(`director && !director.live`) 중에는 null. 제친 수비수 최대 `BREAK_CHASE_MAX_CHASERS` 2명이 골문 쪽 어깨(1.4m 앞 · 0.3초 리드)로 전력 질주, 마지막 수비수는 진로 위에서 6.5m → 3m로 간격을 줄이며 물러남. `resolveBreakChaseWill`(수비 · 피지컬 · 속도 · 남은 체력) 0.3 ~ 1. 속도 상한은 그대로(전력만), `applyBreakChaseSteering`이 기존 4개 수비 조향 호출을 감쌈.
+- 어깨 경합: 나란히 달릴 때 위험률 2.4/초(측면 간격 0.95 ± 0.45m · 진행 방향 0.9m · 공격수 속도 5.2m/s 절반), 재경합 0.9초. `resolveShoulderBumpEdge`(PHY 0.75 + DRI/DEF 0.25, 24 차이로 ±1) → 속도 유지 공격수 0.86 ~ 0.985 · 수비수 0.88 ~ 0.99, 약한 공격수는 골문 근처에서 판단 · 슈팅 최대 0.26초 지연. 공 소유는 바뀌지 않음.
+- 역동작 미끄러짐: `resolveStumbleScore`(물었을 때 운동량 7m/s 기준 · 돌아서야 할 각도 · 1.8m 안 커밋 · 상대와의 민첩 차 · 피로) → 미끄러짐 확률 min(0.5, 1.9·score^1.5) · 그중 넘어짐 min(0.65, 0.2 + 0.8·score). 돌아선 각 ≥ 0.78이면 주저앉기, 아니면 앞으로 넘어지기. `stepStumbleBody`: 스키드 0.34초(넘어지면 0.22초) → 바닥 0.6초 → 일어나기 0.5초, 스터드 마찰 · 잔디 미끄러짐, 일어나며 플레이 쪽으로 이동. 모두 `nextSimRng`(1/2/4배속 동일), `isLiveOpenPlay`에서만.
+
+### 패스 (`pitchSkillBallPhysics.ts` · `pitchEpvDecision.ts` · `pitchTeamplayCombo.ts`)
+- `GROUND_PASS_CALM_RELIEF` 0.38: 땅볼 패스 오차의 기술 몫이 압박이 없을수록 연속으로 줄어듦(압박 1이면 그대로).
+- `DEEP_CALM_RISK_CAUTION` 0.32 · `resolveDeepCalmRiskCaution(depth, pressure)`: 자기 진영 깊이 0.15에서 최대 → 0.52에서 0, (1 − 압박)²로 압박받으면 사라짐. 전진 · 롱 · 공중 패스의 `pPerceived`를 실패 쪽으로 기울임.
+- `FIRST_TIME_THROUGH_MAX_DIST` 0.34: 원터치 침투 패스도 실행 시점에 일반 침투 패스 상한(약 35m) 안으로 다시 자름(오차 포함, 공 출발점 기준).
+
+### 벵거볼 · 이니에스타 탈압박 (`pitchTeamplayCombo.ts` · `pitchBallMastery.ts` · `pitchSkillBallPhysics.ts` · `pitchSimEngine.ts`)
+- `resolveFirstTimeChance(..., pressure01)`: 공이 도착할 때 달려드는 상대(3.6m 절반 · 1.1m 소프트)가 땅볼 레이오프를 최대 ×(1 + `FIRST_TIME_PRESS_CUE` 0.85). 구역 계단 제거(중앙 1/3 부드러운 상승). 자기 진영 원터치 연계는 `buildupCombos` 집계. 수신자는 공 진로에 상대가 더 가까울수록 공을 마중 나감(`RECEIVER_CONTEST_SOFT` 0.012).
+- `resolvePressEscapeRead`: 7종 연속 가중치(태클 위로 띄우기 = 런지 × 침착 × 마스터리, 몸 속임 = 작은 회전 × 속도, 반대로 치는 첫 터치 = 큰 회전 × 돌진, 홉 피벗 = 중간 회전 × 정지, 깊게 버티기 = 비돌진 × 정지 × 침착, 패스 속임 = IQ × 침착 × 돌진, 폭발 가속 = 작은 회전 × 정지) + 기존 4종 1.15. 락 0.34 ~ 0.6초 · 캐리 · 추가 홀드, 폭발 가속 최소 4.2m/s, 띄우기 높이 z 0.07 · 3.4m/s.
+- 띄우기 중(`escape_chip_over_tackle` 락)에는 지상 경합을 시작하지 않음 — 경합 중 공이 3.5m 굴러간 뒤 발밑에서 슈팅이 나가던 순간이동 수정.
+
+### 도트 동작 12종 (`pitchSimTypes.ts` · `pitchPixelSprites.ts` · `pitchSdSpriteRig.ts`)
+- stumble_skid 6 · slip_sit_fall 8 · slip_sprawl_fall 8 · scramble_get_up 8 · shoulder_bump_impact 6 · escape_body_feint 8 · escape_deep_shield 8 · escape_reverse_touch 8 · escape_hop_pivot_trap 8 · escape_chip_over_tackle 10 · escape_pass_fake 8 · escape_burst_accel 6 → 140종 1076프레임(8f 102 · 6f 30 · 10f 8), 스트립 폭 68864. 모두 on-demand bake, 공중 프레임 · 누운 프레임 명시, 키프레임 FX는 접촉 키와 일치(`escape_chip_over_tackle` 3번은 타격 키).
+
+### 슬로모션 (`pitchLiveResolve.ts` · `PitchMatch2D.tsx`)
+- `resolveLiveMomentSlowMoGain(xg)`: smoothstep(0.2 → 0.46)으로 감속 · 푸시인 깊이를 곱함, 렌더에서 `LIVE_MOMENT_GAIN_EASE_SEC` 0.2초로 부드럽게. 개인기 · 날아가는 슈팅의 0.86배속 감속 제거. 렌더 전용.
+
+### 전체화면 · 터치 · 스와이프 (`PitchMatch2D.tsx` · `LiveMatchBroadcast.tsx` · `useTabSwipeAndKeys.ts` · `InfoHelpButton.tsx` · `PitchBoard.tsx` · `index.css`)
+- 전체화면: Fullscreen API(`navigationUI: 'hide'`) → 실패 · 미지원 시 `fixed inset-0 z-[95]` 대체 레이어, ESC · 버튼으로 종료, `onFullscreenHudSlot`으로 부모가 HUD(스코어 · 분 · 배속 · 소리 · 터치라인 지시 · 후반 교체·전술)를 포털. `PITCH_CANVAS_MAX_BACKING_PX` 4,400,000으로 DPR 상한, `imageSmoothingEnabled=false` 유지.
+- 스와이프: `SWIPE_AXIS_LOCK_PX` 10 · `SWIPE_AXIS_LOCK_RATIO` 1.2로 축 고정, 가로 잠금 시 `resolveSwipeDragOffset`(0.4 × dx, tanh로 최대 72px) 손가락 따라가기, 190ms 복귀, 새 탭 28px 슬라이드 인. 기존 판정(56px · 1.6) 유지, 조상 스타일 탐색은 가로 잠금 후에만.
+- 터치: 팝오버를 닫는 탭의 클릭을 700ms 동안 1회 삼킴, 카드 선택 바 자리를 터치 레이아웃에서 46px 고정, 작은 컨트롤 확장 히트 영역 · 닫기 아이콘 히트 영역은 `pointer: coarse`에서만. 눌림 0.97(카드 0.99), 스켈레톤 빛 스윕(transform만), `prefers-reduced-motion`에서 비활성.
+
+### 잔렉 (`LiveMatchBroadcast.tsx` · `MatchdayLockerTunnelView.tsx` · `MatchDayTacticsRoom.tsx` · `ClubhouseCampusView.tsx` · `ClubhouseDrillModal.tsx` · `SoloLiveScoreboard.tsx` · `SeasonDashboard.tsx` · `UclDashboard.tsx` · `GameContext.tsx`)
+- 중계: 피치 props 인터닝으로 메모 2D 피치 재렌더 제거. 라커룸: 태그 양자화 + 비교 후 setState, 전술실 열림 중 루프 정지, 시트 룩별 캐시, 전술실 `memo`. 클럽하우스: 일시정지 · 훈련 · 대화 중 · 화면 밖(IntersectionObserver)에서 렌더 루프 정지(배경 NPC · 비가 모달 뒤에서 멈춤), 조이스틱 노브 ref 이동. 경기 사이 카운트다운 10Hz → 2Hz(`SOLO_LIVE_INTERMISSION_TICK_MS` 500). 저장은 `requestIdleCallback`(최대 `PERSIST_IDLE_TIMEOUT_MS` 600ms).
+
+### 측정 (헤드리스 하프 30경기 × 자유도 −2 / 0 / +2, 4-3-3 OVR 78+ vs 리그 구단)
+| 항목 | v12.75 | v12.76 |
+| --- | --- | --- |
+| 홈 개인기/하프 (−2 / 0 / +2) | 4.13 / 4.40 / 4.37 | 1.80 / 2.17 / 4.03 |
+| 개인기 에이스 비중 (기본) | 91.2% | 100% |
+| 마지막 수비수 추격 강도 | 0.56 ~ 0.61 | 0.72 ~ 0.81 |
+| 마지막 수비수 속도 / 공격수 속도 (m/s) | 6.8 ~ 7.3 / 10.5 ~ 11.6 | 8.7 ~ 9.8 / 11.2 ~ 11.7 |
+| 어깨 경합 · 미끄러짐 · 넘어짐/하프 | 0 · 0 · 0 | 0.57 ~ 0.87 · 0.60 ~ 1.03 · 0.20 ~ 0.37 |
+| 수비진 압박 없는 땅볼 패스 실패 / 아웃 | 5.1 ~ 10.1% / 0.6 ~ 3.2% | 5.1 ~ 8.6% / 0 ~ 1.3% |
+| 기타 압박 없는 땅볼 패스 실패 | 4.8 ~ 6.4% | 3.3 ~ 4.1% |
+| 압박받는 땅볼 패스 실패 | 10.8 ~ 17.8% | 11.5 ~ 19.3% (위험 유지) |
+| 빌드업 원터치 연계/하프 | — | 1.53 ~ 1.87 |
+| 이니에스타 탈압박/하프 (+ 기존 4종) | — (1.07 ~ 1.53) | 0.33 ~ 0.53 (1.10 ~ 1.43) |
+| 슬로모션 횟수 · 시간/하프 | 5.3 ~ 6.2 · 21.0 ~ 25.2초 | 4.8 ~ 5.1 · 15.3 ~ 16.5초 |
+| 가벼운 감속/하프 | 4.9 ~ 5.2초 | 2.0 ~ 2.1초 |
+| 골/하프 | 0.83 ~ 1.30 | 1.13 ~ 1.40 |
+| 시뮬 스텝 비용 | 346 ~ 352µs | 355 ~ 358µs (+2%) |
+- 패스 실패율의 v12.75 열은 면허만 적용한 중간 빌드(패스 수정 전) 측정값.
+
+### 테스트
+- `v1276TacticalOrderDuelsAndFullscreen.test.ts` 신규 14건. 전체 182개 파일 / 1423개 통과, lint 0 오류, build 통과. 고정값 갱신: 스프라이트 수 128 → 140 · 984 → 1076 · 62976 → 68864(가이드 문구 포함), 공중 · 누운 프레임 · 머리 앵커 · 무게중심 이동 동작 목록에 새 동작 추가, 8/6/10프레임 수 102/30/8, 접촉 키 44, on-demand 101. 동작 테스트 조정(측정 근거): v811 #8 루프 상한 6000 → 6600틱(8시드 하프 84 ~ 102초, 수정 전과 동일), v1252 흐름 하프 시드 6 → 8개(30하프 라인 재시작 1.1 ~ 1.2회 유지), pitchPhaseA #4 패턴 합산 시드 9개, v1254 #7 백3 안쪽 좁히기 우위 기준 완화(+0.08 → −0.06, 48하프 세트별 −0.03 ~ +0.13로 소음이 크고 패스 안정화로 점유가 길어진 영향 — `back3 +0.02` · `rbDeep ×3` · `rbWide` 검사는 유지). 시간 상한 30초: v1236 #1 · v1237 A6 · v1259 #7. `releaseWindow.ts` 이동(v12.76 ~ v12.72).
+
 ## [v12.75.0] - 2026-12-18 — 넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어
 
 ### 달리기 보폭 (`pitchSdSpriteRig.ts` · `pitchSimTypes.ts`, 화면 전용)

@@ -92,6 +92,7 @@ import { PlayerNameButton } from '../common/PlayerNameButton';
 import {
   matchResultToCastMatch,
   SOLO_LIVE_INTERMISSION_MS,
+  SOLO_LIVE_INTERMISSION_TICK_MS,
 } from '../common/SoloLiveScoreboard';
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
 import { StaffCoachBadge } from '../common/StaffCoachBadge';
@@ -775,9 +776,9 @@ export function UclDashboard() {
     }
     const tickT = window.setTimeout(() => {
       setLpNextRoundRemainingMs((prev) =>
-        prev === null ? null : Math.max(0, prev - 100),
+        prev === null ? null : Math.max(0, prev - SOLO_LIVE_INTERMISSION_TICK_MS),
       );
-    }, 100);
+    }, SOLO_LIVE_INTERMISSION_TICK_MS);
     return () => window.clearTimeout(tickT);
   }, [
     autoPopupMode,
@@ -1480,8 +1481,8 @@ export function UclDashboard() {
           const lpCountdownLabel =
             autoPopupMode === 'lp' && lpNextRoundRemainingMs !== null
               ? liveAutoUserPaused
-                ? `다음 라운드 일시중지 (${(lpNextRoundRemainingMs / 1000).toFixed(1)}s)`
-                : `다음 라운드 ${(lpNextRoundRemainingMs / 1000).toFixed(1)}s`
+                ? `다음 라운드 일시중지 (${Math.ceil(lpNextRoundRemainingMs / 1000)}s)`
+                : `다음 라운드 ${Math.ceil(lpNextRoundRemainingMs / 1000)}s`
               : null;
 
           // Build compact footer slot inside the modal panel
@@ -1581,7 +1582,7 @@ export function UclDashboard() {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span className="hud-chip border-sky-400/40 bg-sky-500/15 font-mono text-[11px] text-sky-200">
-                          {(lpNextRoundRemainingMs / 1000).toFixed(1)}초
+                          {Math.ceil(lpNextRoundRemainingMs / 1000)}초
                         </span>
                         <button
                           id="solo-ucl-lp-start-now-btn"
@@ -1682,7 +1683,7 @@ export function UclDashboard() {
                     {/* Smooth 3-second loading bar */}
                     <div className="h-1 w-full overflow-hidden rounded-full bg-hover">
                       <div
-                        className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
+                        className={`h-full rounded-full transition-[width] duration-500 ease-linear ${
                           liveAutoUserPaused
                             ? 'bg-amber-400'
                             : 'bg-sky-400'

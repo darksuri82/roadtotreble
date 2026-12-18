@@ -229,6 +229,20 @@ const ACTION_TIMING: Readonly<
   escape_sole_pivot_turn: { loop: false, baseHz: 17.4, durationSec: 0.46 },
   escape_la_pausa: { loop: false, baseHz: 15.4, durationSec: 0.52 },
   escape_spin_turn: { loop: false, baseHz: 17.9, durationSec: 0.56 },
+  // v12.76 losing the feet: the skid (0.34s), down on the turf for the strip's whole length (0.6s - he
+  // is never a statue), the scramble (0.5s); the bump at a stride's beat; the ways out of the press
+  stumble_skid: { loop: false, baseHz: 17.6, durationSec: 0.34 },
+  slip_sit_fall: { loop: false, baseHz: 13.3, durationSec: 0.6 },
+  slip_sprawl_fall: { loop: false, baseHz: 13.3, durationSec: 0.6 },
+  scramble_get_up: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  shoulder_bump_impact: { loop: false, baseHz: 17.6, durationSec: 0.34 },
+  escape_body_feint: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  escape_deep_shield: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  escape_reverse_touch: { loop: false, baseHz: 19.0, durationSec: 0.42 },
+  escape_hop_pivot_trap: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  escape_chip_over_tackle: { loop: false, baseHz: 16.7, durationSec: 0.6 },
+  escape_pass_fake: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  escape_burst_accel: { loop: false, baseHz: 17.6, durationSec: 0.34 },
   shot_diving_header: { loop: false, baseHz: 16.0, durationSec: 0.5 },
   // v12.47 fouls: the trip / the stagger play out in full (0.57s), the late lunge a touch quicker
   foul_trip_fall: { loop: false, baseHz: 14.0, durationSec: 0.57 },
@@ -2980,6 +2994,61 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 3, kind: 'air_ring', sizeMult: 0.6, ahead: 0.004, z: 0.8, color: '#f1f5f9' },
     { frame: 5, kind: 'puff_cloud', count: 2 },
   ],
+  // v12.76 wrong-footed: the planted boots plough turf forward, the hip thuds into it and kicks up a
+  // puff, the scramble scuffs dust as he gets his feet back under him
+  stumble_skid: [
+    { frame: 1, kind: 'turf_spray', count: 3, ahead: 0.004, sizeMult: 0.9 },
+    { frame: 3, kind: 'dust_burst', count: 2, ahead: 0.002 },
+  ],
+  slip_sit_fall: [
+    { frame: 1, kind: 'turf_spray', count: 3, ahead: 0.004 },
+    { frame: 3, kind: 'puff_cloud', count: 3 },
+  ],
+  slip_sprawl_fall: [
+    { frame: 2, kind: 'turf_spray', count: 3, ahead: 0.004 },
+    { frame: 4, kind: 'puff_cloud', count: 3, ahead: 0.004 },
+    { frame: 5, kind: 'turf_spray', count: 2, ahead: 0.006, sizeMult: 0.8 },
+  ],
+  scramble_get_up: [
+    { frame: 2, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 5, kind: 'turf_spray', count: 2, turn: BEHIND, sizeMult: 0.8 },
+  ],
+  // v12.76 shoulder into shoulder: the spark where they meet and the scuff of the lean
+  shoulder_bump_impact: [
+    { frame: 2, kind: 'duel_spark', count: 2, ahead: 0.002, z: 0.9 },
+    { frame: 3, kind: 'dust_burst', count: 1, turn: BEHIND },
+  ],
+  // v12.76 the Iniesta ways out of the press
+  escape_body_feint: [
+    { frame: 4, kind: 'dust_burst', count: 1 },
+    { frame: 6, kind: 'turf_spray', count: 2, turn: BEHIND },
+  ],
+  escape_deep_shield: [
+    { frame: 3, kind: 'dust_burst', count: 2 },
+    { frame: 6, kind: 'turf_spray', count: 2, turn: BEHIND },
+  ],
+  escape_reverse_touch: [
+    { frame: 2, kind: 'dust_burst', count: 1, ahead: 0.003 },
+    { frame: 5, kind: 'turf_spray', count: 2, turn: BEHIND },
+  ],
+  escape_hop_pivot_trap: [
+    { frame: 0, kind: 'dust_burst', count: 1 },
+    { frame: 4, kind: 'dust_burst', count: 2 },
+    { frame: 6, kind: 'turf_spray', count: 2, turn: BEHIND },
+  ],
+  escape_chip_over_tackle: [
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.5, ahead: 0.007, z: 0.1, skipOnShot: true },
+    { frame: 7, kind: 'dust_burst', count: 2 },
+  ],
+  escape_pass_fake: [
+    { frame: 3, kind: 'dust_burst', count: 1, turn: BEHIND },
+    { frame: 5, kind: 'turf_spray', count: 2, turn: BEHIND },
+  ],
+  escape_burst_accel: [
+    { frame: 0, kind: 'dust_burst', count: 3, turn: BEHIND, ahead: -0.003 },
+    { frame: 1, kind: 'turf_spray', count: 3, ahead: -0.004, sizeMult: 0.9 },
+    { frame: 3, kind: 'speed_lines', count: 1, minSpeed: 8.5, only1x: true },
+  ],
 };
 
 export const PITCH_ACTION_KEYFRAME_FX: Readonly<
@@ -3357,6 +3426,14 @@ const CONTACT_KEY_FRAMES: Readonly<Partial<Record<PitchSpriteAction, readonly nu
   escape_sole_pivot_turn: [3],
   escape_la_pausa: [1],
   escape_spin_turn: [2, 5],
+  escape_body_feint: [4],
+  escape_deep_shield: [3],
+  escape_reverse_touch: [2],
+  escape_hop_pivot_trap: [0, 3],
+  escape_chip_over_tackle: [3],
+  escape_pass_fake: [3],
+  escape_burst_accel: [0],
+  shoulder_bump_impact: [2],
   slide_tackle: [2],
   block_lunge: [3],
   wall_jump_block: [3],

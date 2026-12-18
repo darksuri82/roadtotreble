@@ -377,6 +377,21 @@ export const PITCH_SPRITE_ACTIONS = [
   'escape_sole_pivot_turn',
   'escape_la_pausa',
   'escape_spin_turn',
+  // v12.76 losing his feet when wrong-footed (the skid, the sit-down and the sprawl, the scramble up),
+  // the shoulder bump in a race; the Iniesta ways out of the press - the body feint, the deep shield, the
+  // reverse first touch, the hop-pivot trap, the chip over a tackle, the pass fake, the escape burst
+  'stumble_skid',
+  'slip_sit_fall',
+  'slip_sprawl_fall',
+  'scramble_get_up',
+  'shoulder_bump_impact',
+  'escape_body_feint',
+  'escape_deep_shield',
+  'escape_reverse_touch',
+  'escape_hop_pivot_trap',
+  'escape_chip_over_tackle',
+  'escape_pass_fake',
+  'escape_burst_accel',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -1080,6 +1095,24 @@ export interface PlayerAgentState {
   foulGetUpTimer?: number;
   /** v12.58 a committed slide (the keep-in): his body glides on its own momentum, no steering, this long (s). */
   slideCommitTimer?: number;
+  /**
+   * v12.76 a wrong-footed man losing his feet: the skid (planting against his own momentum), the slip down
+   * onto the turf (sat / on his side) and the scramble back up. Absent / null = on his feet.
+   */
+  stumblePhase?: 'skid' | 'down' | 'rise' | null;
+  /** v12.76 seconds left in the current stumble phase. */
+  stumbleTimer?: number;
+  /** v12.76 the skid ends on the turf (a fall) rather than back on his feet. */
+  stumbleFalls?: boolean;
+  /** v12.76 how he goes down: sat back on the turf, or sprawled forward across it. */
+  stumbleFallKind?: 'sit' | 'sprawl';
+  /** v12.76 this wrong-footing has had its roll for the feet (one roll per episode). */
+  wrongFootRolled?: boolean;
+  /** v12.76 his velocity a beat ago (normalized / s, smoothed): the momentum a wrong-footing catches. */
+  paceMemVx?: number;
+  paceMemVy?: number;
+  /** v12.76 seconds before he can be in another shoulder bump. */
+  shoulderBumpCooldown?: number;
   /** v12.59 his ball-mastery mix (resolved once from the profile, cached). */
   ballMastery?: { readonly playerId: string; readonly value: import('./pitchBallMastery').BallMasteryProfile };
   /** v12.59 sim time of his last mastery move (touch, escape turn or hurdle). */
@@ -2363,6 +2396,18 @@ export interface PitchSimState {
     pkEarnNoBoxFallbacks?: number;
     /** v12.54 shoulder duels entered at a run (played as a side-by-side jostle sprint). */
     jostleDuels?: number;
+    /** v12.76 ticks a defending side spent in the last-ditch chase of a break. */
+    breakChaseTicks?: number;
+    /** v12.76 shoulder-to-shoulder bumps in a race (no ball won: pace and timing knocked). */
+    shoulderBumps?: number;
+    /** v12.76 wrong-footed defenders who stumbled (skid) and who went down (slip / sprawl). */
+    defenderStumbles?: number;
+    defenderFalls?: number;
+    /** v12.76 press escapes played by the reading of the moment (feint, shield, reverse touch, hop trap, chip, pass fake). */
+    pressEscapeReads?: number;
+    pressEscapeReadsById?: Partial<Record<string, number>>;
+    /** v12.76 first-time combinations started from the build-up (own half / middle third). */
+    buildupCombos?: number;
     /** v12.54 ground passes / through balls struck with an elite passer's zip (PAS 85+). */
     zipPasses?: number;
     /** v12.59 kill passes (through balls / line-breakers) and first-time passes played */

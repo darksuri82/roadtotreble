@@ -111,6 +111,12 @@ body {
   }
 }
 
+@keyframes rttSkeletonShimmer {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 @keyframes rttSkeletonPulse {
   0%, 100% {
     opacity: 0.55;
@@ -131,9 +137,24 @@ body {
     transition-timing-function: var(--rtt-ease-standard, cubic-bezier(0.4, 0, 0.2, 1));
   }
 
-  button:not(:disabled):active,
-  [role="button"]:active {
+  button:not(:disabled):active {
     scale: 0.97;
+  }
+
+  /* v12.76 a whole card that is a tap target only dips (a 3% shrink pulled its edges out from under the finger) */
+  [role="button"]:active {
+    scale: 0.99;
+  }
+
+  /* v12.76 in the base layer so a touch-* utility on a control still wins (unlayered, it beat them all) */
+  button,
+  [role="button"],
+  a,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
   }
 
   :focus-visible {
@@ -258,15 +279,18 @@ body {
     cursor: pointer;
   }
 
-  /* v12.68.0: 40px invisible tap area around the 28px close icon (layout unchanged) */
-  .modal-close::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 2.5rem;
-    height: 2.5rem;
-    transform: translate(-50%, -50%);
+  /* v12.68.0: invisible tap area around the 28px close icon (layout unchanged); v12.76 only on touch
+     screens and 36px, so it no longer reaches the row under the header */
+  @media (pointer: coarse) {
+    .modal-close::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 2.25rem;
+      height: 2.25rem;
+      transform: translate(-50%, -50%);
+    }
   }
 
   .modal-close:hover {
@@ -408,10 +432,22 @@ body {
   }
 
   .skeleton-line {
+    position: relative;
+    overflow: hidden;
     height: 0.625rem;
     border-radius: 0.25rem;
     background-color: var(--color-hover);
     animation: rttSkeletonPulse 1.4s ease-in-out infinite;
+  }
+
+  /* v12.76 a soft light sweeps across the placeholder (transform only, no layout or paint work per frame) */
+  .skeleton-line::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent 0%, rgba(148, 163, 184, 0.14) 50%, transparent 100%);
+    transform: translateX(-100%);
+    animation: rttSkeletonShimmer 1.4s ease-in-out infinite;
   }
 
   /* Restrained ceremony motion: fade-up, staggered children, single light sweep */
@@ -449,16 +485,6 @@ body {
     background: linear-gradient(90deg, transparent, rgba(226, 232, 240, 0.1), transparent);
     animation: rttSheenSweep 900ms 120ms ease-out both;
   }
-}
-
-button,
-[role="button"],
-a,
-input,
-select,
-textarea {
-  touch-action: manipulation;
-  -webkit-tap-highlight-color: transparent;
 }
 
 .font-display {
@@ -985,6 +1011,10 @@ textarea {
   .pixel-float-slow,
   .legend-shimmer-bar,
   .ucl-confetti-piece,
+  .skeleton-line::after {
+    display: none;
+  }
+
   .skeleton-line,
   .modal-backdrop,
   .modal-panel,
@@ -1150,19 +1180,22 @@ textarea {
   color: #6d7c92;
 }
 
-/* invisible 40px touch area around a compact control (no layout or look change) */
+/* invisible touch area around a compact control (no layout or look change); v12.76 touch screens only
+   and 32px: at 40px it spilled 8px onto the rows above and below and took their taps */
 @layer components {
   .hit-40 {
     position: relative;
   }
-  .hit-40::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: max(100%, 40px);
-    height: max(100%, 40px);
-    transform: translate(-50%, -50%);
+  @media (pointer: coarse) {
+    .hit-40::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: max(100%, 32px);
+      height: max(100%, 32px);
+      transform: translate(-50%, -50%);
+    }
   }
 }
 

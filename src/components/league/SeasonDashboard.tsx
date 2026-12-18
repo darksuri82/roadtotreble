@@ -79,6 +79,7 @@ import { PlayerNameButton } from '../common/PlayerNameButton';
 import {
   matchResultToCastMatch,
   SOLO_LIVE_INTERMISSION_MS,
+  SOLO_LIVE_INTERMISSION_TICK_MS,
   SoloLiveScoreboard,
 } from '../common/SoloLiveScoreboard';
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
@@ -728,9 +729,9 @@ export function SeasonDashboard() {
     }
     const tickT = window.setTimeout(() => {
       setLiveAutoIntermissionMs((prev) =>
-        prev === null ? null : Math.max(0, prev - 100),
+        prev === null ? null : Math.max(0, prev - SOLO_LIVE_INTERMISSION_TICK_MS),
       );
-    }, 100);
+    }, SOLO_LIVE_INTERMISSION_TICK_MS);
     return () => window.clearTimeout(tickT);
   }, [
     season,

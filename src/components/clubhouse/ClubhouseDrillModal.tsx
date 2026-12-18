@@ -123,6 +123,70 @@ interface OverlayFloatingTag {
   opacity: number;
 }
 
+// v12.76: the HUD and overlay tags re-render only when something they show changes
+function sameHudSnapshot(a: HudSnapshot, b: HudSnapshot): boolean {
+  return (
+    // the timer shows one decimal and turns amber / rose at 6s / 3s
+    a.timeRemaining.toFixed(1) === b.timeRemaining.toFixed(1) &&
+    (a.timeRemaining <= 3) === (b.timeRemaining <= 3) &&
+    (a.timeRemaining <= 6) === (b.timeRemaining <= 6) &&
+    a.score === b.score &&
+    a.combo === b.combo &&
+    a.grade === b.grade &&
+    a.finished === b.finished &&
+    a.startBannerActive === b.startBannerActive &&
+    a.ballInKickRange === b.ballInKickRange
+  );
+}
+
+function quantizeOverlayPct(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+function sameDrillNpcTags(
+  a: readonly OverlayNpcTag[],
+  b: readonly OverlayNpcTag[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.id !== y.id ||
+      x.name !== y.name ||
+      x.leftPct !== y.leftPct ||
+      x.topPct !== y.topPct ||
+      x.isTarget !== y.isTarget ||
+      x.isDefender !== y.isDefender
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameFloatingTags(
+  a: readonly OverlayFloatingTag[],
+  b: readonly OverlayFloatingTag[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.id !== y.id ||
+      x.text !== y.text ||
+      x.leftPct !== y.leftPct ||
+      x.topPct !== y.topPct ||
+      x.color !== y.color ||
+      x.opacity !== y.opacity
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 interface RainDrop {
   x: number;
   y: number;
@@ -658,7 +722,12 @@ export function ClubhouseDrillModal({
     x: 0,
     y: 0,
   });
-  const [padThumb, setPadThumb] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  // v12.76: the knob moves through its ref (no re-render per pointermove); only the lit arrow
+  // set (bits: 1 up, 2 down, 4 left, 8 right) is React state
+  const padKnobRef = useRef<HTMLDivElement | null>(null);
+  const padThumbPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const padDirRef = useRef<number>(0);
+  const [padDir, setPadDir] = useState<number>(0);
   const [resultSummary, setResultSummary] =
     useState<ClubhouseDrillRewardSummary | null>(null);
   const [hud, setHud] = useState<HudSnapshot>({
@@ -672,6 +741,27 @@ export function ClubhouseDrillModal({
   });
   const [npcTags, setNpcTags] = useState<OverlayNpcTag[]>([]);
   const [floatingTags, setFloatingTags] = useState<OverlayFloatingTag[]>([]);
+  // v12.76: last HUD handed to setHud (null = not known yet)
+  const hudShownRef = useRef<HudSnapshot | null>(null);
+
+  const applyPadThumb = useCallback((x: number, y: number) => {
+    padThumbPosRef.current = { x, y };
+    const knob = padKnobRef.current;
+    if (knob) knob.style.transform = `translate(${x}px, ${y}px)`;
+    const dir = (y < -6 ? 1 : 0) | (y > 6 ? 2 : 0) | (x < -6 ? 4 : 0) | (x > 6 ? 8 : 0);
+    if (dir !== padDirRef.current) {
+      padDirRef.current = dir;
+      setPadDir(dir);
+    }
+  }, []);
+  // v12.76: a re-mounted knob picks up the current thumb position
+  const attachPadKnob = useCallback((el: HTMLDivElement | null) => {
+    padKnobRef.current = el;
+    if (el) {
+      const pos = padThumbPosRef.current;
+      el.style.transform = `translate(${pos.x}px, ${pos.y}px)`;
+    }
+  }, []);
 
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -752,7 +842,7 @@ export function ClubhouseDrillModal({
     kickQueuedRef.current = false;
     keysRef.current.clear();
     setResultSummary(null);
-    setHud({
+    const freshHud: HudSnapshot = {
       timeRemaining: DRILL_DURATION_SECONDS,
       score: 0,
       combo: 0,
@@ -760,7 +850,9 @@ export function ClubhouseDrillModal({
       finished: false,
       startBannerActive: true,
       ballInKickRange: false,
-    });
+    };
+    hudShownRef.current = freshHud;
+    setHud(freshHud);
     clubhouseSfx.playWhistle();
   }, [drillKind]);
 
@@ -808,7 +900,7 @@ export function ClubhouseDrillModal({
       kickPointerIdRef.current = null;
       touchMoveRef.current = { x: 0, y: 0 };
       setPadBaseOffset({ x: 0, y: 0 });
-      setPadThumb({ x: 0, y: 0 });
+      applyPadThumb(0, 0);
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -818,13 +910,16 @@ export function ClubhouseDrillModal({
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('blur', onBlur);
     };
-  }, [onClose]);
+  }, [applyPadThumb, onClose]);
 
   // Main 60fps simulation + crisp pixel rendering loop
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
     let uiSyncAccum = 0;
+    // v12.76: last overlay arrays handed to setState (null = not known yet)
+    let lastNpcTags: OverlayNpcTag[] | null = null;
+    let lastFloatingTags: OverlayFloatingTag[] | null = null;
 
     const frame = (ts: number) => {
       const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
@@ -899,7 +994,7 @@ export function ClubhouseDrillModal({
           world.respawnTimer <= 0 &&
           (world.ball.attachedToManager ||
             (ballDist <= DRILL_KICK_REACH && world.ball.z < 26));
-        setHud({
+        const nextHud: HudSnapshot = {
           timeRemaining: world.timeRemaining,
           score: world.score,
           combo: world.combo,
@@ -907,29 +1002,37 @@ export function ClubhouseDrillModal({
           finished: world.finished,
           startBannerActive: world.elapsed < 0.72 && !world.finished,
           ballInKickRange,
-        });
-        setNpcTags(
-          world.npcs
-            .filter((n) => n.active)
-            .map((n) => ({
-              id: n.id,
-              name: n.displayName,
-              leftPct: ((n.x - vp.sx) / vp.sw) * 100,
-              topPct: ((n.y + 6 - vp.sy) / vp.sh) * 100,
-              isTarget: n.id === world.activeTargetNpcId,
-              isDefender: n.role === 'defender',
-            })),
-        );
-        setFloatingTags(
-          world.floatingTexts.map((ft) => ({
-            id: ft.id,
-            text: ft.text,
-            leftPct: ((ft.x - vp.sx) / vp.sw) * 100,
-            topPct: ((ft.y - vp.sy) / vp.sh) * 100,
-            color: ft.color,
-            opacity: Math.max(0, Math.min(1, ft.life / Math.min(0.35, ft.maxLife))),
-          })),
-        );
+        };
+        if (!hudShownRef.current || !sameHudSnapshot(hudShownRef.current, nextHud)) {
+          hudShownRef.current = nextHud;
+          setHud(nextHud);
+        }
+        const nextNpcTags: OverlayNpcTag[] = world.npcs
+          .filter((n) => n.active)
+          .map((n) => ({
+            id: n.id,
+            name: n.displayName,
+            leftPct: quantizeOverlayPct(((n.x - vp.sx) / vp.sw) * 100),
+            topPct: quantizeOverlayPct(((n.y + 6 - vp.sy) / vp.sh) * 100),
+            isTarget: n.id === world.activeTargetNpcId,
+            isDefender: n.role === 'defender',
+          }));
+        if (!lastNpcTags || !sameDrillNpcTags(lastNpcTags, nextNpcTags)) {
+          lastNpcTags = nextNpcTags;
+          setNpcTags(nextNpcTags);
+        }
+        const nextFloatingTags: OverlayFloatingTag[] = world.floatingTexts.map((ft) => ({
+          id: ft.id,
+          text: ft.text,
+          leftPct: quantizeOverlayPct(((ft.x - vp.sx) / vp.sw) * 100),
+          topPct: quantizeOverlayPct(((ft.y - vp.sy) / vp.sh) * 100),
+          color: ft.color,
+          opacity: Math.max(0, Math.min(1, ft.life / Math.min(0.35, ft.maxLife))),
+        }));
+        if (!lastFloatingTags || !sameFloatingTags(lastFloatingTags, nextFloatingTags)) {
+          lastFloatingTags = nextFloatingTags;
+          setFloatingTags(nextFloatingTags);
+        }
       }
 
       // ── Render Crisp Pixel Canvas (480x260 desktop / 384x208 mobile zoom) ──
@@ -1181,7 +1284,7 @@ export function ClubhouseDrillModal({
     const ang = Math.atan2(dy, dx);
     const tx = dist > 1 ? Math.cos(ang) * clamped : 0;
     const ty = dist > 1 ? Math.sin(ang) * clamped : 0;
-    setPadThumb({ x: Math.round(tx), y: Math.round(ty) });
+    applyPadThumb(Math.round(tx), Math.round(ty));
     if (dist > deadzone) {
       const mag = Math.min(1, (dist - deadzone) / (maxR - deadzone));
       touchMoveRef.current = {
@@ -1198,7 +1301,7 @@ export function ClubhouseDrillModal({
     padOriginRef.current = null;
     touchMoveRef.current = { x: 0, y: 0 };
     setPadBaseOffset({ x: 0, y: 0 });
-    setPadThumb({ x: 0, y: 0 });
+    applyPadThumb(0, 0);
   };
 
   const handleToggleMute = () => {
@@ -1665,7 +1768,7 @@ export function ClubhouseDrillModal({
                   <span
                     aria-hidden="true"
                     className={`pointer-events-none absolute top-1.5 text-[8px] leading-none ${
-                      padThumb.y < -6 ? 'text-emerald-300' : 'text-slate-600'
+                      padDir & 1 ? 'text-emerald-300' : 'text-slate-600'
                     }`}
                   >
                     ▲
@@ -1673,7 +1776,7 @@ export function ClubhouseDrillModal({
                   <span
                     aria-hidden="true"
                     className={`pointer-events-none absolute bottom-1.5 text-[8px] leading-none ${
-                      padThumb.y > 6 ? 'text-emerald-300' : 'text-slate-600'
+                      padDir & 2 ? 'text-emerald-300' : 'text-slate-600'
                     }`}
                   >
                     ▼
@@ -1681,7 +1784,7 @@ export function ClubhouseDrillModal({
                   <span
                     aria-hidden="true"
                     className={`pointer-events-none absolute left-1.5 text-[8px] leading-none ${
-                      padThumb.x < -6 ? 'text-emerald-300' : 'text-slate-600'
+                      padDir & 4 ? 'text-emerald-300' : 'text-slate-600'
                     }`}
                   >
                     ◀
@@ -1689,17 +1792,16 @@ export function ClubhouseDrillModal({
                   <span
                     aria-hidden="true"
                     className={`pointer-events-none absolute right-1.5 text-[8px] leading-none ${
-                      padThumb.x > 6 ? 'text-emerald-300' : 'text-slate-600'
+                      padDir & 8 ? 'text-emerald-300' : 'text-slate-600'
                     }`}
                   >
                     ▶
                   </span>
                   <div
+                    ref={attachPadKnob}
                     aria-hidden="true"
                     className="pointer-events-none flex h-12 w-12 items-center justify-center rounded-full border-2 border-emerald-400/70 bg-gradient-to-b from-[#1e314a] to-[#0e1726] shadow-md"
-                    style={{
-                      transform: `translate(${padThumb.x}px, ${padThumb.y}px)`,
-                    }}
+                    style={{ transform: 'translate(0px, 0px)' }}
                   >
                     <span className="h-3 w-3 rounded-full bg-emerald-400/90" />
                   </div>

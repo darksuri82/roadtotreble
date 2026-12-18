@@ -41,6 +41,21 @@ import { openSystemGuide } from './guideNavigation';
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
+/** v12.76 card: the wrong-foot fall, the shoulder bump and two ways out of the press (module constants). */
+const V1276_ACTIONS = [
+  { action: 'slip_sprawl_fall', label: '역동작 넘어짐', position: 'DF' },
+  { action: 'shoulder_bump_impact', label: '어깨 경합', position: 'DF' },
+  { action: 'escape_chip_over_tackle', label: '태클 위로', position: 'MF' },
+  { action: 'escape_pass_fake', label: '패스 속임', position: 'MF' },
+] as const;
+const V1276_LOOK = makePlayerAppearance('M', 2, 'short_neat', 'dark_brown', 'normal');
+/** v12.76 card: home tricks per half at each freedom level (30 halves each, measured). */
+const V1276_FREEDOM_BARS = [
+  { level: '−2', perHalf: '1.8', width: 'w-[36%]' },
+  { level: '0', perHalf: '2.2', width: 'w-[44%]' },
+  { level: '+2', perHalf: '4.0', width: 'w-[80%]' },
+] as const;
+
 /** v12.75 card: the wider jog, the power-shot arms, the dive's reach and the knee-slide V (module constants). */
 const V1275_ACTIONS = [
   { action: 'jog', label: '조깅 보폭', position: 'MF' },
@@ -1027,6 +1042,61 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.76.0: 전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">자유도 · 끝까지 붙는 수비 · 탈압박</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.76
+            </span>
+          </div>
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            {V1276_ACTIONS.map(({ action, label, position }) => (
+              <div key={action} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-v1276-${action}`}
+                  nationalityCode="ES"
+                  position={position}
+                  kitPrimary="#1d4ed8"
+                  kitSecondary="#f8fafc"
+                  action={action}
+                  scale={1}
+                  frameMs={120}
+                  appearance={V1276_LOOK}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="space-y-1 text-[9px] font-bold" aria-hidden="true">
+            <div className="text-slate-400">자유도별 개인기(하프당)</div>
+            {V1276_FREEDOM_BARS.map((row) => (
+              <div key={row.level} className="flex items-center gap-1">
+                <span className="w-6 shrink-0 text-slate-400 tabular-nums whitespace-nowrap">{row.level}</span>
+                <span className="flex-1 rounded bg-canvas">
+                  <span className={`block h-2 rounded ${row.width} ${row.level === '+2' ? 'bg-amber-400/70' : 'bg-emerald-400/60'}`} />
+                </span>
+                <span className="w-6 shrink-0 text-right text-slate-200 tabular-nums">{row.perHalf}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              마지막 수비수 추격 <span className="text-emerald-300">7.2 → 9.8m/s</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              하프당 슬로모션 <span className="text-sky-300">25 → 17초</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              전체화면 <span className="text-slate-400">ESC로 나가기</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            기본 자유도에서는 팀 전술 · 스타일 · 포지션이 먼저이고, 최대 단계에서 개인 플레이가 크게 늘어납니다. 뚫린 수비는 끝까지 쫓아 어깨를 부딪치고, 압박을 받은 선수는 상황에 맞는 동작으로 벗겨 냅니다.
+          </p>
         </div>
 
         {/* v12.75.0: 넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어 미니 도식 */}

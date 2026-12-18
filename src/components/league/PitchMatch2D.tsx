@@ -1,4 +1,4 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { resolveAttrPac } from '../../engine/attributeEngine';
 import { getPlayerById } from '../../engine/dataLoader';
 import {
@@ -134,6 +134,8 @@ import {
   LIVE_MOMENT_KIND_LABELS,
   LIVE_MOMENT_OUTCOME_LABELS,
   resolveLiveMomentIntensity,
+  resolveLiveMomentSlowMoGain,
+  LIVE_MOMENT_GAIN_EASE_SEC,
 } from '../../engine/pitchLiveResolve';
 import type {
   OffBallIntentId,
@@ -191,6 +193,9 @@ const AGENT_GHOST_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteA
   'mastery_low_burst_cut',
   'escape_spin_turn',
   'mastery_tackle_hurdle',
+  // v12.76 the burst away from the press and the sprawl over his own feet
+  'escape_burst_accel',
+  'slip_sprawl_fall',
 ]);
 /** v12.55 a ball in the keeper's hands is drawn at this share of its turf size: held, not hovering. */
 const HELD_BALL_DRAW_SCALE = 0.64;
@@ -230,6 +235,12 @@ export const DRAMATIC_TOTAL_MS = 2050;
 export interface PitchLiveHalfReport {
   events: { key: string; event: MatchEvent }[];
   metrics: PitchSimLiveMetrics;
+}
+
+/** v12.76 where the parent portals the fullscreen HUD controls, and how it leaves fullscreen. */
+export interface PitchFullscreenHudSlot {
+  el: HTMLDivElement;
+  exit: () => void;
 }
 
 export interface PitchMatch2DProps {
@@ -305,6 +316,13 @@ export interface PitchMatch2DProps {
   onAddedTimeChange?: (announced: number, addedMinute: number) => void;
   /** Which side the user manages (sky aura + double foot ring, carrier pointer, pass hint, 내 팀 badge). */
   userSide?: 'home' | 'away' | null;
+  /**
+   * v12.76 the compact HUD row under the header in fullscreen: the parent portals its controls (score,
+   * speed, sound, directives, subs / tactics) into `el` (so this memoised pitch never re-renders for
+   * them). `exit` leaves fullscreen - call it before opening anything outside the pitch (a modal would
+   * sit behind the fullscreen layer). Must be stable (a state setter).
+   */
+  onFullscreenHudSlot?: (slot: PitchFullscreenHudSlot | null) => void;
   /** v12.38 match-level sprite + ball strips owned by the broadcast so both halves share one bake. */
   renderAssets?: PitchRenderAssetCache | null;
 }
@@ -371,6 +389,9 @@ function getContrastText(hex: string): string {
   return lum > 0.62 ? '#0f172a' : '#f8fafc';
 }
 
+/** v12.76 the most backing pixels the pitch canvas allocates (a 1080p fullscreen at DPR ~1.5). */
+const PITCH_CANVAS_MAX_BACKING_PX = 4_400_000;
+
 // v12.50 whistle beat: a short slow-motion ease (1x only) and a push-in on the foul spot
 const WHISTLE_SLOWMO_SEC = 0.4;
 const WHISTLE_SLOWMO_MIN_PACE = 0.5;
@@ -394,13 +415,14 @@ const LIVE_MOMENT_PACE_2X = 0.62;
 const LIVE_MOMENT_ZOOM_BOOST = 0.14;
 const LIVE_MOMENT_LETTERBOX_SHARE = 0.06;
 
-function resolveLiveMomentRenderDepth(sim: PitchSimState, speed: number): number {
+/** `gain` = the eased share of the slow-motion the moment's chance has earned (v12.76). */
+function resolveLiveMomentRenderDepth(sim: PitchSimState, speed: number, gain: number): number {
   if (speed === 4 || !sim.liveResolve) return 0;
-  return resolveLiveMomentIntensity(sim.liveMoment, sim.simTime);
+  return resolveLiveMomentIntensity(sim.liveMoment, sim.simTime) * gain;
 }
 
-function resolveLiveMomentPace(sim: PitchSimState, speed: number): number {
-  const k = resolveLiveMomentRenderDepth(sim, speed);
+function resolveLiveMomentPace(sim: PitchSimState, speed: number, gain: number): number {
+  const k = resolveLiveMomentRenderDepth(sim, speed, gain);
   if (k <= 0) return 1;
   const floor = speed === 1 ? LIVE_MOMENT_PACE_1X : LIVE_MOMENT_PACE_2X;
   return 1 - (1 - floor) * k;
@@ -593,8 +615,60 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   onAddedTimeChange,
   userSide = null,
   renderAssets = null,
+  onFullscreenHudSlot,
 }: PitchMatch2DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  // v12.76 fullscreen: the element itself on the Fullscreen API, a fixed full-viewport layer where the
+  // browser has none (iPhone Safari); ESC / the exit button leave it either way
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [fullscreenMode, setFullscreenMode] = useState<'off' | 'native' | 'fallback'>('off');
+  useEffect(() => {
+    const onChange = () => {
+      const native = rootRef.current !== null && document.fullscreenElement === rootRef.current;
+      setFullscreenMode((m) => (native ? 'native' : m === 'native' ? 'off' : m));
+    };
+    document.addEventListener('fullscreenchange', onChange);
+    return () => document.removeEventListener('fullscreenchange', onChange);
+  }, []);
+  useEffect(() => {
+    if (fullscreenMode !== 'fallback') return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setFullscreenMode('off');
+    };
+    window.addEventListener('keydown', onKey, true);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      window.removeEventListener('keydown', onKey, true);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [fullscreenMode]);
+  const enterFullscreen = useCallback(() => {
+    const el = rootRef.current;
+    if (!el) return;
+    if (typeof el.requestFullscreen === 'function' && document.fullscreenEnabled !== false) {
+      el.requestFullscreen({ navigationUI: 'hide' }).then(
+        () => setFullscreenMode('native'),
+        () => setFullscreenMode('fallback'),
+      );
+    } else {
+      setFullscreenMode('fallback');
+    }
+  }, []);
+  const exitFullscreen = useCallback(() => {
+    if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
+    setFullscreenMode('off');
+  }, []);
+  const isFullscreen = fullscreenMode !== 'off';
+  const hudSlotRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      onFullscreenHudSlot?.(el ? { el, exit: exitFullscreen } : null);
+    },
+    [onFullscreenHudSlot, exitFullscreen],
+  );
   const renderAssetsRef = useRef<PitchRenderAssetCache | null>(renderAssets);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<PitchSimState | null>(null);
@@ -1048,6 +1122,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let prevThrowInReleaseMask = 0;
     let prevBallZ = 0;
     let oneTwoFlashTimer = 0;
+    // v12.76 the eased share of the slow-motion the live moment's chance has earned
+    let liveMomentGain = 0;
     let oneTwoFlashFrom: SimVec2 = { x: 0.5, y: 0.5 };
     let oneTwoFlashTo: SimVec2 = { x: 0.5, y: 0.5 };
     let prevOneTwoActive = false;
@@ -1158,7 +1234,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       const rect = container.getBoundingClientRect();
       width = Math.max(240, Math.round(rect.width));
       height = Math.max(140, Math.round(rect.height));
-      currentDpr = Math.min(window.devicePixelRatio || 1, 2);
+      // v12.76 a big fullscreen keeps its backing store under PITCH_CANVAS_MAX_BACKING_PX (DPR eases down)
+      currentDpr = Math.min(
+        window.devicePixelRatio || 1,
+        2,
+        Math.max(1, Math.sqrt(PITCH_CANVAS_MAX_BACKING_PX / Math.max(1, width * height))),
+      );
       canvas.width = Math.round(width * currentDpr);
       canvas.height = Math.round(height * currentDpr);
       pitchCacheKey = '';
@@ -3118,15 +3199,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       let revealedThisFrame = false;
       if (isLiveRunning && !sim.completed) {
         // v12.42: at 2x a dramatic dead ball is felt at ~1.35x (render-only, FIXED_DT untouched)
-        const momentPace = resolveLiveMomentPace(sim, curSpeed);
+        // v12.76 normal play (a trick, a shot in flight) runs at real time: only a real big chance slows
+        const gainTarget = sim.liveMoment ? resolveLiveMomentSlowMoGain(sim.liveMoment.xg) : 0;
+        liveMomentGain += (gainTarget - liveMomentGain) * (1 - Math.exp(-frameDelta / LIVE_MOMENT_GAIN_EASE_SEC));
+        const momentPace = resolveLiveMomentPace(sim, curSpeed, liveMomentGain);
         const visualPaceMult =
-          (momentPace < 1
-            ? momentPace
-            : isPixelBroadcastMode(curViewMode) &&
-                curSpeed === 1 &&
-                Boolean(sim.activeSkillMove || sim.director?.stage === 'shot_flight')
-              ? 0.86
-              : 1.0) *
+          momentPace *
           resolveSetPieceVisualPaceMult(sim, curSpeed) *
           resolveWhistleSlowMoPace(sim, curSpeed);
         const hitstopHold = Math.min(frameDelta, renderHitstopTimer);
@@ -3359,7 +3437,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           framingPitchX !== null && framingPitchY !== null
             ? pitchNormToWorldNorm(framingPitchX, framingPitchY)
             : null;
-        const momentDepth = resolveLiveMomentRenderDepth(sim, curSpeed);
+        const momentDepth = resolveLiveMomentRenderDepth(sim, curSpeed, liveMomentGain);
         const isBoxAction = Boolean(
           momentDepth > 0.2 ||
           sim.activeSkillMove ||
@@ -5509,7 +5587,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
   return (
     <div
-      className={`rounded-lg overflow-hidden border ${
+      ref={rootRef}
+      className={`overflow-hidden ${
+        isFullscreen
+          ? `flex flex-col bg-[#060b16] ${fullscreenMode === 'fallback' ? 'fixed inset-0 z-[95] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'h-full w-full'} `
+          : 'rounded-lg '
+      }border ${
         isUclFinal
           ? 'border-amber-400/55 bg-[#081122] ring-1 ring-amber-400/20 shadow-[0_0_24px_rgba(251,191,36,0.12)]'
           : isCupFinal
@@ -5611,11 +5694,37 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ⚪ 전술 바둑알
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={isFullscreen ? exitFullscreen : enterFullscreen}
+          aria-pressed={isFullscreen}
+          aria-label={isFullscreen ? '전체화면 나가기' : '전체화면으로 보기'}
+          title={isFullscreen ? '전체화면 나가기 (ESC)' : '전체화면'}
+          className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+            isFullscreen
+              ? 'border-rose-400/45 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
+              : 'border-line-strong bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'
+          }`}
+        >
+          {isFullscreen ? '✕ 나가기' : '⛶ 전체화면'}
+        </button>
       </div>
+
+      {isFullscreen && onFullscreenHudSlot && (
+        <div
+          ref={hudSlotRef}
+          className="flex flex-wrap items-center gap-1.5 border-b border-line bg-[#0a1222] px-2.5 py-1 text-[11px]"
+        />
+      )}
 
       <div
         ref={containerRef}
-        className="relative w-full h-[235px] sm:h-[315px] lg:h-[440px] xl:h-[520px] max-h-[62dvh]"
+        className={
+          isFullscreen
+            ? 'relative w-full flex-1 min-h-0'
+            : 'relative w-full h-[235px] sm:h-[315px] lg:h-[440px] xl:h-[520px] max-h-[62dvh]'
+        }
       >
         <canvas
           ref={canvasRef}

@@ -633,8 +633,10 @@ describe('v8.11 Realistic 2D Tactical Pitch Simulation Engine', () => {
 
     const revealed = new Set<string>();
     let hotSyncedOnce = false;
-    // Simulate entire 45-minute half (max ~6000 ticks ≈ 100s sim time)
-    for (let tick = 0; tick < 6000 && !sim.completed; tick += 1) {
+    // Simulate entire 45-minute half (max ~6600 ticks ≈ 110s sim time)
+    // v12.76: over eight seeds the half runs 84-102 s of sim time, before and after this release, so
+    // the cap leaves room for a slower route instead of hanging on this one seed's luck
+    for (let tick = 0; tick < 6600 && !sim.completed; tick += 1) {
       stepPitchSim(sim, FIXED_DT);
 
       if (sim.director && sim.director.revealed) {

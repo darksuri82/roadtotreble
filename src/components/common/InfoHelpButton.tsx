@@ -33,6 +33,21 @@ interface InfoHelpButtonProps {
  * Automatically clamps horizontal position within the viewport so mobile
  * popovers never clip off-screen.
  */
+/** v12.76 swallows the one click that follows a closing outside tap (gone on its own if none comes). */
+const CLOSE_TAP_SWALLOW_MS = 700;
+function swallowNextClick(): void {
+  if (typeof document === 'undefined') return;
+  let timer = 0;
+  const swallow = (ev: MouseEvent) => {
+    ev.stopPropagation();
+    ev.preventDefault();
+    document.removeEventListener('click', swallow, true);
+    window.clearTimeout(timer);
+  };
+  document.addEventListener('click', swallow, true);
+  timer = window.setTimeout(() => document.removeEventListener('click', swallow, true), CLOSE_TAP_SWALLOW_MS);
+}
+
 export function InfoHelpButton({
   title,
   items,
@@ -55,6 +70,8 @@ export function InfoHelpButton({
     if (!open) return;
     const handlePointerDown = (e: PointerEvent) => {
       if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        // v12.76 the tap that closes the popover is only that: its click does not also press what is under it
+        swallowNextClick();
         setOpen(false);
       }
     };

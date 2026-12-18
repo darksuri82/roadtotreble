@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { getClubManager } from '../../data/aiManagers';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
@@ -97,7 +98,7 @@ import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 import { PitchMatch2D } from './PitchMatch2D';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
-import type { PitchLiveHalfReport } from './PitchMatch2D';
+import type { PitchFullscreenHudSlot, PitchLiveHalfReport } from './PitchMatch2D';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 import { isTwoLegTieLevel } from '../../engine/twoLegTieRules';
 
@@ -196,6 +197,51 @@ interface LiveMatchBroadcastProps {
 }
 
 type BroadcastSpeed = 1 | 2 | 4;
+
+// v12.76 the memoised 2D pitch re-rendered on every broadcast render (a new starters array, metrics
+// object and touchline fallback each time). These hand back the previous reference while the contents
+// are the same (shallow), so its memo holds; a module slot per prop is enough (one live pitch at a time).
+const PITCH_PROP_INTERN = new Map<string, unknown>();
+function internShallowList<T>(slot: string, next: readonly T[]): T[] {
+  const prev = PITCH_PROP_INTERN.get(slot) as T[] | undefined;
+  if (prev && prev.length === next.length && prev.every((v, i) => v === next[i])) return prev;
+  const copy = next.slice();
+  PITCH_PROP_INTERN.set(slot, copy);
+  return copy;
+}
+function internShallowRecord<T extends object>(slot: string, next: T | undefined): T | undefined {
+  if (next === undefined) return undefined;
+  const prev = PITCH_PROP_INTERN.get(slot) as T | undefined;
+  if (prev) {
+    const a = prev as Record<string, unknown>;
+    const b = next as Record<string, unknown>;
+    const ka = Object.keys(a);
+    if (ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k])) return prev;
+  }
+  PITCH_PROP_INTERN.set(slot, next);
+  return next;
+}
+const DEFAULT_TOUCHLINE_DIRECTIVES: LiveTouchlineDirectives = { tempo: 'balanced', manMark: null };
+/** v12.76 the opponent side's chemistry for the pitch, recomputed only when its inputs change. */
+function internChemistry(slot: string, args: Parameters<typeof calculateChemistry>): ReturnType<typeof calculateChemistry> {
+  const prev = PITCH_PROP_INTERN.get(slot) as
+    | { args: Parameters<typeof calculateChemistry>; result: ReturnType<typeof calculateChemistry> }
+    | undefined;
+  if (
+    prev &&
+    prev.args[0] === args[0] &&
+    prev.args[1] === args[1] &&
+    prev.args[2] === args[2] &&
+    prev.args[3] === args[3] &&
+    prev.args[4] === args[4] &&
+    prev.args[5]?.userClubName === args[5]?.userClubName
+  ) {
+    return prev.result;
+  }
+  const result = calculateChemistry(...args);
+  PITCH_PROP_INTERN.set(slot, { args, result });
+  return result;
+}
 
 function getStaminaBarColor(pct: number): string {
   if (pct >= 70) return 'bg-emerald-400';
@@ -311,6 +357,8 @@ export function LiveMatchBroadcast({
     metrics: PitchSimLiveMetrics;
   } | null>(null);
   const [minute, setMinute] = useState<number>(0);
+  // v12.76 the fullscreen pitch's HUD slot (its controls are portalled in from here)
+  const [pitchHudSlot, setPitchHudSlot] = useState<PitchFullscreenHudSlot | null>(null);
   // v12.56 the added time on the board and the minute of it being played (from the pitch)
   const [addedTime, setAddedTime] = useState<{ announced: number; minute: number }>({ announced: 0, minute: 0 });
   const [selectedTactic, setSelectedTactic] = useState<TacticId>(
@@ -891,7 +939,8 @@ export function LiveMatchBroadcast({
   const targetAwayXg =
     isPostFirstHalf && fullResult ? fullResult.awayXg : halftime.awayXg;
 
-  const initialMetricsForPhase: Partial<PitchSimLiveMetrics> | undefined =
+  const initialMetricsForPhase: Partial<PitchSimLiveMetrics> | undefined = internShallowRecord(
+    'initialMetrics',
     isPostFirstHalf
       ? {
           homePossession: halftime.homePossession,
@@ -904,7 +953,8 @@ export function LiveMatchBroadcast({
           homeXg: halftime.homeXg,
           awayXg: halftime.awayXg,
         }
-      : undefined;
+      : undefined,
+  );
 
   const activeSimMetrics =
     simLiveMetricsState?.sessionKey === simSessionKey
@@ -1181,10 +1231,7 @@ export function LiveMatchBroadcast({
   }
 
   const currentTouchline: LiveTouchlineDirectives =
-    halftime.touchlineDirectives ?? {
-      tempo: 'balanced',
-      manMark: null,
-    };
+    halftime.touchlineDirectives ?? DEFAULT_TOUCHLINE_DIRECTIVES;
   const activeTouchlineTimeline = halftime.touchlineTimeline;
   const activeStaminaSnapshot = halftime.staminaSnapshotByPlayerId;
   const activeStaminaSnapshotMinute = halftime.staminaSnapshotMinute;
@@ -1762,12 +1809,14 @@ export function LiveMatchBroadcast({
       ? aiAdjForPitch.updatedStarters.slice(0, 11)
       : oppRoster.slice(0, 11);
 
-  const homeStartersForPitch: (Player | null)[] =
-    override?.homeStartersOverride ??
-    (halftime.isUserHome ? state.starters : oppActiveStarters);
-  const awayStartersForPitch: (Player | null)[] =
-    override?.awayStartersOverride ??
-    (halftime.isUserHome ? oppActiveStarters : state.starters);
+  const homeStartersForPitch: (Player | null)[] = internShallowList(
+    'homeStarters',
+    override?.homeStartersOverride ?? (halftime.isUserHome ? state.starters : oppActiveStarters),
+  );
+  const awayStartersForPitch: (Player | null)[] = internShallowList(
+    'awayStarters',
+    override?.awayStartersOverride ?? (halftime.isUserHome ? oppActiveStarters : state.starters),
+  );
 
   // v10.3.0: Live Touchline Directives (Tempo 3-step switch + 1v1 Ace Man-Marking)
   const canUseTouchline =
@@ -2203,25 +2252,25 @@ export function LiveMatchBroadcast({
   const homeChemistryForPitch =
     halftime.isUserHome && !override?.homeStartersOverride
       ? chemistry
-      : calculateChemistry(
+      : internChemistry('homeChemistry', [
           liveHomeFormation,
           homeStartersForPitch,
           homeTacticLive,
           homeManagerTraitForPitch,
           undefined,
           { userClubName: halftime.isUserHome ? state.userClub.name : null },
-        );
+        ]);
   const awayChemistryForPitch =
     !halftime.isUserHome && !override?.awayStartersOverride
       ? chemistry
-      : calculateChemistry(
+      : internChemistry('awayChemistry', [
           liveAwayFormation,
           awayStartersForPitch,
           awayTacticLive,
           awayManagerTraitForPitch,
           undefined,
           { userClubName: halftime.isUserHome ? null : state.userClub.name },
-        );
+        ]);
 
   const userEnteredAtRecord: Record<string, number> = {};
   enteredAtMap.forEach((enterMin, pid) => {
@@ -3024,7 +3073,94 @@ export function LiveMatchBroadcast({
                   liveResolve={liveResolveActive}
                   onLiveEvent={handleSimLiveEvent}
                   onAddedTimeChange={handleSimAddedTimeChange}
+                  onFullscreenHudSlot={setPitchHudSlot}
                 />
+                {pitchHudSlot &&
+                  createPortal(
+                    <>
+                      <span className="font-display whitespace-nowrap text-sm font-bold text-white tabular-nums">
+                        {home.shortName} {liveHomeGoals}
+                        <span className="text-slate-500"> : </span>
+                        {liveAwayGoals} {away.shortName}
+                      </span>
+                      <span className="font-display text-[11px] font-bold text-emerald-400 tabular-nums">{minute}'</span>
+                      {lockedSpeed === undefined && !isSecondHalfDone && (
+                        <div className="flex items-center gap-0.5 rounded-md border border-slate-700/80 bg-panel p-0.5 tabular-nums">
+                          {([1, 2, 4] as BroadcastSpeed[]).map((spd) => (
+                            <button
+                              key={spd}
+                              type="button"
+                              onClick={() => setSpeed(spd)}
+                              aria-pressed={speed === spd}
+                              className={`min-h-7 rounded border px-2 py-0.5 font-bold transition-colors duration-150 cursor-pointer ${
+                                speed === spd
+                                  ? 'border-emerald-400/70 bg-emerald-500/20 text-white'
+                                  : 'border-slate-700/80 bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'
+                              }`}
+                            >
+                              {spd}x
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const next = !sfxMuted;
+                          pitchMatchSfx.setMuted(next);
+                          setSfxMuted(next);
+                        }}
+                        aria-label={sfxMuted ? '중계 사운드 켜기' : '중계 사운드 끄기'}
+                        aria-pressed={!sfxMuted}
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-slate-700/80 bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer"
+                      >
+                        {sfxMuted ? (
+                          <VolumeX className="h-3.5 w-3.5 text-slate-500" />
+                        ) : (
+                          <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
+                        )}
+                      </button>
+                      {canUseTouchline && (
+                        <div className="inline-flex items-center rounded-md bg-panel p-0.5">
+                          {(
+                            [
+                              { id: 'park' as LiveTempoMode, label: '🔒 잠그기' },
+                              { id: 'balanced' as LiveTempoMode, label: '⚖️ 균형' },
+                              { id: 'all_out' as LiveTempoMode, label: '🔥 총공세' },
+                            ] as const
+                          ).map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => handleSetTouchlineTempo(opt.id)}
+                              aria-pressed={currentTouchline.tempo === opt.id}
+                              className={`min-h-7 rounded-md px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                                currentTouchline.tempo === opt.id
+                                  ? 'bg-hover text-white border border-line-strong'
+                                  : 'border border-transparent text-slate-400 hover:text-slate-200'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {phase === 'second_half' && !isSecondHalfDone && !override?.disableLiveSub && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            pitchHudSlot.exit();
+                            handleOpenLiveSub();
+                          }}
+                          className="btn-ghost min-h-7 border-sky-400/60 px-2 text-[11px] text-sky-200 hover:bg-sky-500/15"
+                        >
+                          <ArrowLeftRight className="w-3.5 h-3.5" />
+                          교체·전술
+                        </button>
+                      )}
+                    </>,
+                    pitchHudSlot.el,
+                  )}
                 {!override?.touchlineLockerOnly && touchlineBarNode}
               </div>
 

@@ -24,6 +24,9 @@ export const SOLO_LIVE_SPEED_OPTIONS = [5000, 7000, 9000] as const;
 export type SoloLiveDurationMs = (typeof SOLO_LIVE_SPEED_OPTIONS)[number];
 /** Between-match preparation interval (3s) so players can react & adjust tactics before important matches. */
 export const SOLO_LIVE_INTERMISSION_MS = 3000;
+/** v12.76 the between-match countdown ticks twice a second (10 Hz re-rendered the whole dashboard); the
+ *  bar eases across each tick and the clock shows whole seconds. */
+export const SOLO_LIVE_INTERMISSION_TICK_MS = 500;
 
 /** Converts a solo MatchResult into the shared live scoreboard match structure (deduping ET events + keeping PK kicks). */
 export function matchResultToCastMatch(
@@ -437,7 +440,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
                     : 'border-sky-400/40 bg-sky-500/12 text-sky-200'
                 }`}
               >
-                {(intermissionRemainingMs / 1000).toFixed(1)}초
+                {Math.ceil(intermissionRemainingMs / 1000)}초
               </span>
               {!tacticEditActive && intermission.onStartNow && (
                 <button
@@ -521,7 +524,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
           {/* Smooth 3-second loading bar */}
           <div className="h-1 w-full overflow-hidden rounded-full bg-raised">
             <div
-              className={`h-full rounded-full transition-[width] duration-100 ease-linear ${
+              className={`h-full rounded-full transition-[width] duration-500 ease-linear ${
                 tacticEditActive || paused
                   ? 'bg-amber-400'
                   : 'bg-sky-400'

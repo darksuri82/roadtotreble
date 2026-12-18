@@ -129,7 +129,9 @@ function runFlowHalves(): FlowAgg {
   if (flowCache) return flowCache;
   const agg: FlowAgg = { restarts: 0, insideBeforeOut: [], outfieldTakes: [], keeperTakes: [] };
   // v12.53: six halves (about 1.3 line restarts a half), so the sample never hangs on one seed
-  for (const seed of ['v1252-flow-a', 'v1252-flow-b', 'v1252-flow-c', 'v1252-flow-d', 'v1252-flow-e', 'v1252-flow-f']) {
+  // v12.76: eight - over 30 halves the line restarts stay at ~1.1-1.2 a half, but the cleaner calm
+  // passes moved these six seeds' few out-balls elsewhere
+  for (const seed of ['v1252-flow-a', 'v1252-flow-b', 'v1252-flow-c', 'v1252-flow-d', 'v1252-flow-e', 'v1252-flow-f', 'v1252-flow-g', 'v1252-flow-h']) {
     const sim = makeSim(seed);
     let prevOwner: string | null = null;
     let prevRestart = false;

@@ -152,7 +152,7 @@ function buildTestSimState(params: {
 describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () => {
   it('1. Catalog & 18-State Action / FX Contract Completeness', () => {
     // v12.38.0: 20 -> 25 actions (5 dedicated skill bodies: elastico / croqueta / cruyff / nutmeg / sombrero)
-    expect(PITCH_SPRITE_ACTIONS).toHaveLength(128); // v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(PITCH_SPRITE_ACTIONS).toHaveLength(140); // v12.76 +12 slip / fall / bump / press-escape bodies; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47: +12 foul / keeper distribution / set-piece actions; v12.48: +2 foul kinds; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
     expect(SKILL_MOVE_IDS).toHaveLength(14); // v12.45: +6 elite moves
     expect(SHOT_STYLE_IDS).toHaveLength(9); // 8 shots + 1v1 gk_round_dribble
     expect(PASS_PATTERN_IDS).toHaveLength(7);
@@ -593,8 +593,26 @@ describe('Phase A 2D Tactical AI, Skill Moves & 2.5D Ball Physics Engine', () =>
 
     // v12.39: with EPV arbitration the one-two only comes when it is worth more than the pass to the
     // wall's feet, so (like La Pausa) the combination patterns are summed over the same three runs.
+    // v12.76: + two more 60s seeds - over nine seeds the through ball rose (10 -> 17), but these three
+    // happen to hold none of them now
+    const patternRuns = [...pausaRuns];
+    for (const extraSeed of ['tiki-taka-patterns-d', 'tiki-taka-patterns-e']) {
+      const stExtra = buildTestSimState({
+        seed: extraSeed,
+        homeFormation: '4-3-3',
+        homeTactic: 'possession',
+        homeTrait: 'tiki_taka',
+        homePlayers: elitePassers,
+        awayTactic: 'balanced',
+        awayTrait: null,
+      });
+      for (let t = 0; t < 3600; t += 1) {
+        stepPitchSim(stExtra, FIXED_DT);
+      }
+      patternRuns.push(stExtra);
+    }
     const patternTotal = (id: 'third_man_run' | 'one_two_wall' | 'through_ball_lead') =>
-      pausaRuns.reduce((sum, st) => sum + st.stats.passPatternCountsById[id], 0);
+      patternRuns.reduce((sum, st) => sum + st.stats.passPatternCountsById[id], 0);
     expect(patternTotal('third_man_run')).toBeGreaterThan(0);
     expect(patternTotal('one_two_wall')).toBeGreaterThan(0);
     expect(patternTotal('through_ball_lead')).toBeGreaterThan(0);

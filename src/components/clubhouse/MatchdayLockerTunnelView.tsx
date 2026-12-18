@@ -162,6 +162,54 @@ interface ProjectedTriggerTag {
   anchorBelow: boolean;
 }
 
+// v12.76: projected tags re-render only when a shown field changes (positions kept to 0.01%)
+function quantizeTagPct(v: number): number {
+  return Math.round(v * 100) / 100;
+}
+
+function sameNpcTags(
+  a: readonly ProjectedNpcTag[],
+  b: readonly ProjectedNpcTag[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.id !== y.id ||
+      x.name !== y.name ||
+      x.role !== y.role ||
+      x.visible !== y.visible ||
+      x.isSpotlightRival !== y.isSpotlightRival ||
+      (x.visible && (x.leftPct !== y.leftPct || x.topPct !== y.topPct))
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function sameTriggerTags(
+  a: readonly ProjectedTriggerTag[],
+  b: readonly ProjectedTriggerTag[],
+): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    const x = a[i];
+    const y = b[i];
+    if (
+      x.id !== y.id ||
+      x.label !== y.label ||
+      x.visible !== y.visible ||
+      x.anchorBelow !== y.anchorBelow ||
+      (x.visible && (x.leftPct !== y.leftPct || x.topPct !== y.topPct))
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
 const WALKIN_MODES: ReadonlyArray<{ id: MatchdayWalkinMode; label: string }> = [
   { id: 'all', label: '모든 2D 경기' },
   { id: 'spotlight_only', label: '빅매치·토너먼트만' },
@@ -214,6 +262,8 @@ export function MatchdayLockerTunnelView({
   const portraitCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const atlasRef = useRef<ProceduralClubhouseAtlas | null>(null);
   const npcSheetsRef = useRef<Map<string, CharacterSpriteSheet>>(new Map());
+  // v12.76: baked sheets by resolved look, so a room rebuild keeps unchanged players' sheets
+  const npcSheetsByLookRef = useRef<Map<string, CharacterSpriteSheet>>(new Map());
   const keysRef = useRef<Set<string>>(new Set());
   const dpadVectorRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const worldRef = useRef<MatchdayRoomWorld | null>(null);
@@ -328,6 +378,11 @@ export function MatchdayLockerTunnelView({
   ]);
 
   // Keep world updated on squad/tactic edits without resetting manager position or camera
+  // v12.76: createMatchdayRoomWorld only reads userClub, starters and season.playerConditions from
+  // the game state, so tactic / style / role edits no longer rebuild the room
+  const worldUserClub = state.userClub;
+  const worldStarters = state.starters;
+  const worldPlayerConditions = state.season?.playerConditions;
   useEffect(() => {
     npcSheetsRef.current.clear();
     const prev = worldRef.current;
@@ -359,8 +414,12 @@ export function MatchdayLockerTunnelView({
     };
     setCurrentZone('locker_room');
     setActiveBubble(null);
+    // v12.76: the world reads `state` only through the three world* fields listed below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
-    state,
+    worldUserClub,
+    worldStarters,
+    worldPlayerConditions,
     opponent,
     opponentRoster,
     isHome,
@@ -394,6 +453,10 @@ export function MatchdayLockerTunnelView({
     clubhouseSfx.playInteract();
     setTacticsOpen(true);
   }, [clearMovementAndBlur]);
+
+  const closeTacticsOverlay = useCallback(() => {
+    setTacticsOpen(false);
+  }, []);
 
   const triggerKickoffWalkIn = useCallback(() => {
     if (enteringPitchRef.current) return;
@@ -583,6 +646,8 @@ export function MatchdayLockerTunnelView({
 
   // Main 60fps simulation + crisp pixel renderer with follow-zoom viewport
   useEffect(() => {
+    // v12.76: no frames behind the opaque tactics overlay; closing it restarts (and repaints) the loop
+    if (tacticsOpen) return undefined;
     if (!atlasRef.current) {
       atlasRef.current = new ProceduralClubhouseAtlas();
     }
@@ -607,8 +672,12 @@ export function MatchdayLockerTunnelView({
               })
             : null;
       if (!app) return null;
-      const baked = buildCharacterSpriteSheet(app);
+      // v12.76: the sheet is a pure function of the resolved look, so identical looks share one bake
+      const lookKey = JSON.stringify(app);
+      const baked =
+        npcSheetsByLookRef.current.get(lookKey) ?? buildCharacterSpriteSheet(app);
       if (baked) {
+        npcSheetsByLookRef.current.set(lookKey, baked);
         npcSheetsRef.current.set(npc.id, baked);
       }
       return baked;
@@ -616,7 +685,12 @@ export function MatchdayLockerTunnelView({
 
     let rafId = 0;
     let lastTs = performance.now();
-    let tagSyncAccum = 0;
+    // v12.76: first frame after a (re)start syncs the tags at once; unchanged tags skip setState
+    let tagSyncAccum = 0.06;
+    let lastNpcTags: ProjectedNpcTag[] | null = null;
+    let lastTriggerTags: ProjectedTriggerTag[] | null = null;
+    let lastSyncWorld: MatchdayRoomWorld | null = null;
+    let lastSyncVp: RpgCameraViewport | null = null;
 
     const frame = (ts: number) => {
       const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000));
@@ -685,40 +759,55 @@ export function MatchdayLockerTunnelView({
       );
 
       // Sync projected native-DPI tags (~16Hz)
+      // v12.76: while paused the room is frozen, so tags are skipped unless the camera still moves
       tagSyncAccum += dt;
-      if (tagSyncAccum >= 0.06) {
+      const tagsFrozen =
+        pausedRef.current &&
+        lastSyncWorld === world &&
+        lastSyncVp !== null &&
+        lastSyncVp.camX === vp.camX &&
+        lastSyncVp.camY === vp.camY &&
+        lastSyncVp.viewW === vp.viewW &&
+        lastSyncVp.viewH === vp.viewH;
+      if (tagSyncAccum >= 0.06 && !tagsFrozen) {
         tagSyncAccum = 0;
-        setNpcTags(
-          world.npcs.map((n) => {
-            const headOffset = getCharacterHeadTopOffset(
-              n.player ? resolvePlayerAppearance(n.player).height : 'M',
-            );
-            const p = worldToViewportPct(n.x, n.y - headOffset - 4, vp);
-            return {
-              id: n.id,
-              name: n.name,
-              role: n.role,
-              leftPct: p.leftPct,
-              topPct: p.topPct,
-              visible: p.visible,
-              isSpotlightRival: n.isSpotlightRival,
-            };
-          }),
-        );
-        setTriggerTags(
-          world.map.layers.triggers.map((t) => {
-            const anchor = computeMatchdayTriggerTagAnchor(world.map, t);
-            const p = worldToViewportPct(anchor.worldX, anchor.worldY, vp);
-            return {
-              id: t.id,
-              label: t.label,
-              leftPct: p.leftPct,
-              topPct: p.topPct,
-              visible: p.visible,
-              anchorBelow: anchor.anchorBelow,
-            };
-          }),
-        );
+        lastSyncWorld = world;
+        lastSyncVp = vp;
+        const nextNpcTags: ProjectedNpcTag[] = world.npcs.map((n) => {
+          const headOffset = getCharacterHeadTopOffset(
+            n.player ? resolvePlayerAppearance(n.player).height : 'M',
+          );
+          const p = worldToViewportPct(n.x, n.y - headOffset - 4, vp);
+          return {
+            id: n.id,
+            name: n.name,
+            role: n.role,
+            leftPct: quantizeTagPct(p.leftPct),
+            topPct: quantizeTagPct(p.topPct),
+            visible: p.visible,
+            isSpotlightRival: n.isSpotlightRival,
+          };
+        });
+        if (!lastNpcTags || !sameNpcTags(lastNpcTags, nextNpcTags)) {
+          lastNpcTags = nextNpcTags;
+          setNpcTags(nextNpcTags);
+        }
+        const nextTriggerTags: ProjectedTriggerTag[] = world.map.layers.triggers.map((t) => {
+          const anchor = computeMatchdayTriggerTagAnchor(world.map, t);
+          const p = worldToViewportPct(anchor.worldX, anchor.worldY, vp);
+          return {
+            id: t.id,
+            label: t.label,
+            leftPct: quantizeTagPct(p.leftPct),
+            topPct: quantizeTagPct(p.topPct),
+            visible: p.visible,
+            anchorBelow: anchor.anchorBelow,
+          };
+        });
+        if (!lastTriggerTags || !sameTriggerTags(lastTriggerTags, nextTriggerTags)) {
+          lastTriggerTags = nextTriggerTags;
+          setTriggerTags(nextTriggerTags);
+        }
         const near = findNearestMatchdayInteractable(world);
         if (!near) {
           setNearbyPrompt((prev) => (prev ? null : prev));
@@ -982,7 +1071,7 @@ export function MatchdayLockerTunnelView({
 
     rafId = window.requestAnimationFrame(frame);
     return () => window.cancelAnimationFrame(rafId);
-  }, [headerAccent, managerSheet, trophyCount]);
+  }, [headerAccent, managerSheet, tacticsOpen, trophyCount]);
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (pausedRef.current) return;
@@ -1042,6 +1131,38 @@ export function MatchdayLockerTunnelView({
       dpadVectorRef.current = { x: 0, y: 0 };
     },
   });
+
+  // v12.76: stable props so the memoised tactics room skips the tunnel's own re-renders
+  const tacticsTeamStyleControl = useMemo(
+    () => ({
+      tweaks: state.teamStyle,
+      onSetAxis: setTeamStyleAxis,
+      onReset: resetTeamStyle,
+    }),
+    [state.teamStyle, setTeamStyleAxis, resetTeamStyle],
+  );
+  const tacticsRoomActions = useMemo(
+    () => (
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={triggerKickoffWalkIn}
+          className="btn-primary flex-1 min-w-[200px] gap-2 px-4 py-3 text-sm cursor-pointer"
+        >
+          <Play className="h-4 w-4 fill-current" />
+          ⚽ 바로 2D 킥오프 입장
+        </button>
+        <button
+          type="button"
+          onClick={closeTacticsOverlay}
+          className="btn-ghost px-4 py-3 text-xs cursor-pointer whitespace-nowrap"
+        >
+          대기실·터널 복귀
+        </button>
+      </div>
+    ),
+    [triggerKickoffWalkIn, closeTacticsOverlay],
+  );
 
   const canvasWidth =
     cameraMode === 'follow_zoom' ? followView.viewW : MATCHDAY_LOGICAL_WIDTH;
@@ -1610,29 +1731,9 @@ export function MatchdayLockerTunnelView({
               onSetSetPieceTaker={onSetSetPieceTaker}
               onSetSubstitutionPolicy={onSetSubstitutionPolicy}
               onResetPlayerTactics={onResetPlayerTactics}
-              teamStyleControl={{
-                tweaks: state.teamStyle,
-                onSetAxis: setTeamStyleAxis,
-                onReset: resetTeamStyle,
-              }}
+              teamStyleControl={tacticsTeamStyleControl}
             >
-              <div className="flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  onClick={triggerKickoffWalkIn}
-                  className="btn-primary flex-1 min-w-[200px] gap-2 px-4 py-3 text-sm cursor-pointer"
-                >
-                  <Play className="h-4 w-4 fill-current" />
-                  ⚽ 바로 2D 킥오프 입장
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTacticsOpen(false)}
-                  className="btn-ghost px-4 py-3 text-xs cursor-pointer whitespace-nowrap"
-                >
-                  대기실·터널 복귀
-                </button>
-              </div>
+              {tacticsRoomActions}
             </MatchDayTacticsRoom>
           </div>
         </div>

@@ -3,6 +3,50 @@ import { useCallback, useEffect, useRef } from 'react';
 
 export const SWIPE_MIN_DX = 56;
 export const SWIPE_AXIS_RATIO = 1.6;
+/** v12.76 the gesture picks its axis once it has moved this far (px), horizontal only past this ratio. */
+export const SWIPE_AXIS_LOCK_PX = 10;
+export const SWIPE_AXIS_LOCK_RATIO = 1.2;
+/** v12.76 the panel follows the finger at this share of its travel, up to this far (px). */
+export const SWIPE_DRAG_FOLLOW = 0.4;
+export const SWIPE_DRAG_MAX_PX = 72;
+/** v12.76 the settle back / slide in after the swipe (ms) and how far the new page slides in from (px). */
+export const SWIPE_SETTLE_MS = 190;
+export const SWIPE_SLIDE_IN_PX = 28;
+
+/** 'h' / 'v' once the gesture has moved far enough to tell, null before. */
+export function resolveSwipeAxisLock(dx: number, dy: number): 'h' | 'v' | null {
+  const absX = Math.abs(dx);
+  const absY = Math.abs(dy);
+  if (Math.max(absX, absY) < SWIPE_AXIS_LOCK_PX) return null;
+  return absX > absY * SWIPE_AXIS_LOCK_RATIO ? 'h' : 'v';
+}
+
+/** The panel's offset (px) for a finger travel of `dx`: a damped follow that eases into its limit. */
+export function resolveSwipeDragOffset(dx: number): number {
+  const raw = dx * SWIPE_DRAG_FOLLOW;
+  return SWIPE_DRAG_MAX_PX * Math.tanh(raw / SWIPE_DRAG_MAX_PX);
+}
+
+function prefersReducedMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+    ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    : false;
+}
+
+/** Writes the drag offset with the independent `translate` property (an element's own transform stays). */
+function setDragStyle(el: HTMLElement, x: number, opacity: number, transitionMs: number): void {
+  el.style.transition = transitionMs > 0 ? `translate ${transitionMs}ms cubic-bezier(0.22, 1, 0.36, 1), opacity ${transitionMs}ms ease-out` : 'none';
+  el.style.translate = x === 0 ? '' : `${x}px 0`;
+  el.style.opacity = opacity >= 1 ? '' : String(opacity);
+}
+
+function clearDragStyleLater(el: HTMLElement, ms: number): number {
+  return window.setTimeout(() => {
+    el.style.transition = '';
+    el.style.translate = '';
+    el.style.opacity = '';
+  }, ms + 30);
+}
 
 export type HorizontalSwipeDirection = 'left' | 'right' | null;
 
@@ -104,6 +148,8 @@ export interface UseSwipeAndArrowKeysOptions {
 
 export interface SwipeTouchHandlers {
   onTouchStart: (e: ReactTouchEvent<HTMLElement>) => void;
+  /** v12.76 the panel follows a horizontally locked finger (passive: vertical scroll stays native). */
+  onTouchMove: (e: ReactTouchEvent<HTMLElement>) => void;
   onTouchEnd: (e: ReactTouchEvent<HTMLElement>) => void;
   onTouchCancel: () => void;
 }
@@ -118,7 +164,17 @@ export function useSwipeAndArrowKeys({
   onNext,
   onEscape,
 }: UseSwipeAndArrowKeysOptions): SwipeTouchHandlers {
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const touchStartRef = useRef<{
+    x: number;
+    y: number;
+    target: EventTarget | null;
+    el: HTMLElement;
+    boundary: HTMLElement;
+    axis: 'h' | 'v' | null;
+  } | null>(null);
+  const dragRafRef = useRef(0);
+  const dragXRef = useRef(0);
+  const settleTimerRef = useRef(0);
   const onPrevRef = useRef(onPrev);
   const onNextRef = useRef(onNext);
   const onEscapeRef = useRef(onEscape);
@@ -175,42 +231,118 @@ export function useSwipeAndArrowKeys({
         touchStartRef.current = null;
         return;
       }
-      const boundary = containerRef?.current ?? (e.currentTarget as HTMLElement);
-      if (shouldIgnoreSwipeTarget(e.target, boundary)) {
+      // v12.76 only the cheap guards here: the ancestor style walk waits for a horizontal lock (it forced a
+      // style recalc on every tap)
+      if (isEditableElement(e.target)) {
         touchStartRef.current = null;
         return;
       }
+      const el = e.currentTarget as HTMLElement;
+      const boundary = containerRef?.current ?? el;
       const touch = e.touches[0];
-      touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+      touchStartRef.current = { x: touch.clientX, y: touch.clientY, target: e.target, el, boundary, axis: null };
     },
     [enabled, swipeEnabled, containerRef],
+  );
+
+  const settleBack = useCallback((el: HTMLElement) => {
+    window.cancelAnimationFrame(dragRafRef.current);
+    if (dragXRef.current === 0) return;
+    dragXRef.current = 0;
+    setDragStyle(el, 0, 1, SWIPE_SETTLE_MS);
+    window.clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = clearDragStyleLater(el, SWIPE_SETTLE_MS);
+  }, []);
+
+  const onTouchMove = useCallback(
+    (e: ReactTouchEvent<HTMLElement>) => {
+      const start = touchStartRef.current;
+      if (!start || !enabled || !swipeEnabled || e.touches.length !== 1) return;
+      const touch = e.touches[0];
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      if (start.axis === null) {
+        const axis = resolveSwipeAxisLock(dx, dy);
+        if (axis === null) return;
+        if (axis === 'h' && shouldIgnoreSwipeTarget(start.target, start.boundary)) {
+          touchStartRef.current = null;
+          return;
+        }
+        start.axis = axis;
+      }
+      if (start.axis !== 'h' || prefersReducedMotion()) return;
+      dragXRef.current = resolveSwipeDragOffset(dx);
+      window.cancelAnimationFrame(dragRafRef.current);
+      dragRafRef.current = window.requestAnimationFrame(() => {
+        const x = dragXRef.current;
+        setDragStyle(start.el, x, 1 - Math.min(0.22, Math.abs(x) / 330), 0);
+      });
+    },
+    [enabled, swipeEnabled],
   );
 
   const onTouchEnd = useCallback(
     (e: ReactTouchEvent<HTMLElement>) => {
       const start = touchStartRef.current;
       touchStartRef.current = null;
-      if (!start || !enabled || !swipeEnabled) return;
-      if (e.touches.length > 0) return;
+      if (!start) return;
+      if (!enabled || !swipeEnabled || e.touches.length > 0) {
+        settleBack(start.el);
+        return;
+      }
       const touch = e.changedTouches[0];
-      if (!touch) return;
+      // a gesture that locked vertical was a scroll: it never turns the page
+      if (!touch || start.axis === 'v') {
+        settleBack(start.el);
+        return;
+      }
       const dx = touch.clientX - start.x;
       const dy = touch.clientY - start.y;
       const dir = evaluateHorizontalSwipe(dx, dy);
+      if (dir === null) {
+        settleBack(start.el);
+        return;
+      }
       if (dir === 'left') {
         onNextRef.current();
-      } else if (dir === 'right') {
+      } else {
         onPrevRef.current();
       }
+      // v12.76 the next page slides in from the side the finger left
+      window.cancelAnimationFrame(dragRafRef.current);
+      dragXRef.current = 0;
+      if (prefersReducedMotion()) {
+        setDragStyle(start.el, 0, 1, 0);
+        return;
+      }
+      const el = start.el;
+      setDragStyle(el, dir === 'left' ? SWIPE_SLIDE_IN_PX : -SWIPE_SLIDE_IN_PX, 0.55, 0);
+      window.clearTimeout(settleTimerRef.current);
+      dragRafRef.current = window.requestAnimationFrame(() => {
+        dragRafRef.current = window.requestAnimationFrame(() => {
+          setDragStyle(el, 0, 1, SWIPE_SETTLE_MS);
+          settleTimerRef.current = clearDragStyleLater(el, SWIPE_SETTLE_MS);
+        });
+      });
     },
-    [enabled, swipeEnabled],
+    [enabled, swipeEnabled, settleBack],
   );
 
   const onTouchCancel = useCallback(() => {
+    const start = touchStartRef.current;
     touchStartRef.current = null;
-  }, []);
+    if (start) settleBack(start.el);
+  }, [settleBack]);
 
-  return { onTouchStart, onTouchEnd, onTouchCancel };
+  useEffect(
+    () => () => {
+      window.cancelAnimationFrame(dragRafRef.current);
+      window.clearTimeout(settleTimerRef.current);
+    },
+    [],
+  );
+
+  return { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel };
 }
 
 export interface UseTabSwipeAndKeysOptions<T extends string> {

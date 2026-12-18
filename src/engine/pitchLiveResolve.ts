@@ -345,6 +345,20 @@ export function stepLiveMoment(state: PitchSimState): void {
   }
 }
 
+/**
+ * v12.76 how much of the slow-motion (and the push-in) a moment earns by how big its chance is: a
+ * half-chance plays on at (nearly) real time, a real big chance gets all of it - a smooth curve of the
+ * moment's xG, no line. Render-only.
+ */
+export const LIVE_MOMENT_SLOWMO_XG_FROM = 0.2;
+export const LIVE_MOMENT_SLOWMO_XG_FULL = 0.46;
+export function resolveLiveMomentSlowMoGain(xg: number): number {
+  const t = Math.max(0, Math.min(1, (xg - LIVE_MOMENT_SLOWMO_XG_FROM) / (LIVE_MOMENT_SLOWMO_XG_FULL - LIVE_MOMENT_SLOWMO_XG_FROM)));
+  return t * t * (3 - 2 * t);
+}
+/** v12.76 the render eases the earned share in / out over this (s), so a chance that grows never snaps. */
+export const LIVE_MOMENT_GAIN_EASE_SEC = 0.2;
+
 /** v12.55 how fast the slow-motion closes in once a moment starts (s, sim time). */
 export const LIVE_MOMENT_EASE_IN_SEC = 0.28;
 /** v12.55 the share of the outcome tail held at full slow-motion before it eases back to real time. */

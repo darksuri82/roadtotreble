@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.71.0 ~ v12.75.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.72.0 ~ v12.76.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12750' | 'v12740' | 'v12730' | 'v12720' | 'v12710';
+type WhatsNewTabId = 'v12760' | 'v12750' | 'v12740' | 'v12730' | 'v12720';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12760', label: '전술 질서·끝까지 붙는 수비·탈압박·전체화면', badge: '12.76.0' },
   { id: 'v12750', label: '넓어진 보폭·강슛 팔·2배속 멈춤·굵은 스미어', badge: '12.75.0' },
   { id: 'v12740', label: '전 동작 실루엣·터치 멈춤·유니폼 명암', badge: '12.74.0' },
   { id: 'v12730', label: '선수·감독 도트 리디자인·임팩트 타이밍', badge: '12.73.0' },
   { id: 'v12720', label: '원정 다득점·별 조건 재조정', badge: '12.72.0' },
-  { id: 'v12710', label: '편을 아는 관중·휘슬 없는 골킥·막판 드라마', badge: '12.71.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12750');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12760');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,61 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12760' && (
+            <UpdateSheet
+              version="v12.76.0"
+              isLatest
+              headline="팀이 먼저, 수비는 끝까지, 압박은 벗겨 낸다"
+              sections={[
+                {
+                  title: '전술 질서 · 수비',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">자유도가 정하는 개인 플레이</strong>: 기본 자유도에서는 팀 전술 · 스타일 · 포지션이 먼저이고, 개인 돌파 · 개인기는 자유도를 최대로 올렸을 때 크게 늘어납니다. 에이스도 자기 포지션과 스타일 안에서만 과감해집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">끝까지 붙는 수비</strong>: 단독 돌파를 허용한 마지막 수비수는 전력으로 쫓아 골문 쪽 어깨를 막고, 나란히 달리면 어깨를 부딪칩니다. 역동작에 걸리면 아주 가끔 미끄러지거나 넘어졌다가 허둥지둥 일어나 다시 쫓습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">깔끔한 패스</strong>: 압박 없는 수비수의 어이없는 패스 실수는 줄고, 압박 속 무리한 패스의 위험은 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '벵거볼 · 탈압박',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">상황형 원터치 연계</strong>: 압박이 들어오는 순간 빌드업과 파이널 서드에서 2~4명이 원터치로 이어 갑니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">이니에스타식 탈압박</strong>: 몸 속임 · 깊게 버티기 · 반대로 치는 첫 터치 · 홉 피벗 · 태클 위로 띄우기 · 패스 속임 · 폭발 가속으로 압박을 벗겨 냅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '중계 · 조작',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">전체화면</strong>: 2D 경기 화면을 버튼 한 번으로 크게 보고, 버튼이나 ESC로 나옵니다. 위쪽 한 줄에 스코어 · 배속 · 소리 · 지시 버튼이 모입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">슬로모션 · 스와이프 · 잔렉</strong>: 슬로모션은 진짜 큰 찬스에서만 걸리고, 탭 스와이프는 손가락을 따라오며, 도트 공간의 끊김과 터치 오작동을 줄였습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12750' && (
             <UpdateSheet
               version="v12.75.0"
-              isLatest
               headline="보폭은 넓게, 임팩트는 길게, 스미어는 굵게"
               sections={[
                 {
@@ -358,40 +409,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12710' && (
-            <UpdateSheet
-              version="v12.71.0"
-              headline="원정 골에는 원정석만 환호합니다"
-              sections={[
-                {
-                  title: '관중',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">편을 아는 관중</strong>: 원정 골에는 원정석만 환호하고 홈 관중석은 조용해지며, 빗나간 슈팅 · 카드 · 오프사이드에도 편에 따라 반응합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">더비 · 막판</strong>: 실제 더비 16개와 빅매치는 더 크게, 80분 이후엔 스코어에 따라 휘파람이나 응원 박수가 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '휘슬 · 효과음',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">휘슬 없는 골킥</strong>: 골킥 · 스로인 · 코너킥에는 휘슬이 울리지 않고, 휘슬은 골 함성보다 작아졌습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">각성 효과음</strong>: 각성 팝업에 짧은 효과음이 나옵니다(소리가 켜져 있을 때).
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
 
 

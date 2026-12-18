@@ -14020,6 +14020,9 @@ function resolvePersistSlot(state: GameState): 'story' | 'career' | null {
   return state.storyMode ? 'story' : 'career';
 }
 
+/** v12.76 the latest a deferred save waits for an idle moment (ms). */
+export const PERSIST_IDLE_TIMEOUT_MS = 600;
+
 export function persistGameStateToStorage(state: GameState): boolean {
   if (typeof window === 'undefined') return false;
   // Never clobber normal career save when browsing Story Hub, Story Setup, or Title screen
@@ -15576,13 +15579,19 @@ export function GameProvider({ children }: { children: ReactNode }) {
 
   const latestStateRef = useRef<GameState>(state);
   const persistTimerRef = useRef<number | null>(null);
+  // v12.76 whether the pending write waits on an idle callback (else a 0 ms timer)
+  const persistIdleRef = useRef(false);
   const persistedStateRef = useRef<GameState | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
 
   /** Writes the latest state now (coalesced: unchanged state is never written twice). */
   const flushPersist = useCallback(() => {
     if (persistTimerRef.current !== null) {
-      window.clearTimeout(persistTimerRef.current);
+      if (persistIdleRef.current && typeof window.cancelIdleCallback === 'function') {
+        window.cancelIdleCallback(persistTimerRef.current);
+      } else {
+        window.clearTimeout(persistTimerRef.current);
+      }
       persistTimerRef.current = null;
     }
     const latest = latestStateRef.current;
@@ -15612,10 +15621,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
     }
     if (typeof window === 'undefined') return;
     if (persistTimerRef.current === null) {
-      persistTimerRef.current = window.setTimeout(() => {
+      const write = () => {
         persistTimerRef.current = null;
         flushPersist();
-      }, 0);
+      };
+      // v12.76 the write waits for an idle moment (at most PERSIST_IDLE_TIMEOUT_MS), so a tap right after
+      // a dispatch is never held up by the serialise + setItem; the pagehide / hidden flush still runs
+      persistIdleRef.current = typeof window.requestIdleCallback === 'function';
+      persistTimerRef.current = persistIdleRef.current
+        ? window.requestIdleCallback(write, { timeout: PERSIST_IDLE_TIMEOUT_MS })
+        : window.setTimeout(write, 0);
     }
   }, [state, flushPersist]);
 

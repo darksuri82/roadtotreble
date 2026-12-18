@@ -170,6 +170,13 @@ import {
 import { resolveRunnerReachSec } from './pitchDirectorReach';
 import { meterDist, meterSpeed, PENALTY_BOX_DEPTH, PITCH_LENGTH_M, PITCH_WIDTH_M, rollStopDistance } from './pitchBallRoll';
 import { beginLiveMoment, estimateLiveShotXg, LIVE_MOMENT_MIN_XG } from './pitchLiveResolve';
+import { applyBreakChaseToDefender, resolveBreakChaseFrame } from './pitchBreakChase';
+import type { BreakChaseFrame } from './pitchBreakChase';
+import {
+  INDIVIDUAL_LICENSE_CHOICE_FLOOR,
+  resolveCarrierTakeOnTendency,
+  resolveIndividualLicense,
+} from './pitchIndividualLicense';
 import { resolveAttrPac } from './attributeEngine';
 
 /** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
@@ -184,6 +191,8 @@ export const SAFETY_FIRST_SKILL = 0.5;
 
 /** v12.52 a receiver this far ahead of the pass waits on its line (arrive slowdown) instead of running through it. */
 export const RECEIVER_EARLY_SETTLE_SEC = 0.15;
+/** v12.76 softness (pitch units) of the receiver's read of a man closing on the ball's line. */
+export const RECEIVER_CONTEST_SOFT = 0.012;
 /** v12.52 the long-kick marker follows the target man once he is this far off the landing spot (m). */
 export const LONG_KICK_MARK_FOLLOW_M = 1.5;
 export const MIN_OPEN_PLAY_SHOT_DEPTH = 0.72;
@@ -2228,22 +2237,8 @@ export function resolveCarrierCarryTendency(p: TendencyProfile): number {
   return clamp(t, 0.15, 2.2);
 }
 
-/** How readily this player takes his marker on 1v1. */
-export function resolveCarrierTakeOnTendency(p: TendencyProfile): number {
-  let t = Math.max(0, (p.attrs.dri - 68) / 27) * 0.75 + p.dribbleBias * 0.4;
-  if (
-    p.assignedRole === 'inside_forward' ||
-    p.assignedRole === 'touchline_winger' ||
-    p.assignedRole === 'free_roam_10'
-  ) {
-    t += 0.4;
-  }
-  if (p.playstyles.includes('inverted_winger') || p.playstyles.includes('classic_winger')) t += 0.3;
-  if (p.isFocalPoint && p.focalMode === 'iso_crack') t += 0.45;
-  if (p.assignedRole === 'regista' || p.assignedRole === 'ball_winner_anchor') t -= 0.45;
-  if (p.assignedRole === 'target_man' || p.subPosition === 'CB') t -= 0.35;
-  return clamp(t, 0, 2.2);
-}
+/** How readily this player takes his marker on 1v1 (v12.76: lives with the individual licence). */
+export { resolveCarrierTakeOnTendency };
 
 /** How strongly this player (under this doctrine) prefers to move the ball by passing. */
 export function resolveCarrierPassTendency(
@@ -3284,34 +3279,41 @@ export function executeCarrierUtilityDecision(
           }
         }
         const tendency = resolveCarrierTakeOnTendency(prof);
-        // v12.60.0 a free side lets a few more of its men go at their marker (a disciplined one fewer)
-        if (tendency + (atkDoctrine.styleFreedom ?? 0) * 0.1 > 0.35 || clutchAce) {
-          const ev = evaluateTakeOnEpv({
-            isHome,
-            x: carrier.x,
-            y: carrier.y,
-            dri: prof.attrs.dri + (tendency - 0.5) * 16,
-            markerDef: nearDef.profile.attrs.def,
-            markerPhy: nearDef.profile.attrs.phy,
-            pac: resolveAttrPac(prof.attrs),
-            markerPac: resolveAttrPac(nearDef.profile.attrs),
-            covered: cover,
-            pressure01,
-            composureNorm: sockets.composureNorm,
-            iqNorm: sockets.iqNorm,
-            teammates,
-            defenders,
-            atkDoctrine,
-            role: prof.assignedRole,
-          });
-          takeOnScore = epvToSoftmaxScore(scaleEpv(ev.pPerceived, ev.vPerceived, ev.cTurn, inBoxZone));
-          // v12.37 clutch ③: the ace takes his man on
-          if (clutchAce) takeOnScore += clutchGamble * 0.24;
-          // v12.40 relational iso: team-mates have cleared his 1v1 space, so the dribbler goes
-          const relPlan = isHome ? state.relationalPlanHome : state.relationalPlanAway;
-          if (relPlan && relPlan.phase === 'attack' && relPlan.isoActive && relPlan.ownerKey === carrierIdx) {
-            takeOnScore += ISO_CLEARED_TAKE_ON_BONUS;
-          }
+        // v12.76 no tendency gate: the individual licence (his style, position, the side's game and its
+        // freedom level) weighs the choice instead, continuously
+        const license = resolveIndividualLicense(prof, atkDoctrine);
+        const ev = evaluateTakeOnEpv({
+          isHome,
+          x: carrier.x,
+          y: carrier.y,
+          dri: prof.attrs.dri + (tendency - 0.5) * 16,
+          markerDef: nearDef.profile.attrs.def,
+          markerPhy: nearDef.profile.attrs.phy,
+          pac: resolveAttrPac(prof.attrs),
+          markerPac: resolveAttrPac(nearDef.profile.attrs),
+          covered: cover,
+          pressure01,
+          composureNorm: sockets.composureNorm,
+          iqNorm: sockets.iqNorm,
+          teammates,
+          defenders,
+          atkDoctrine,
+          role: prof.assignedRole,
+        });
+        takeOnScore = epvToSoftmaxScore(scaleEpv(ev.pPerceived, ev.vPerceived, ev.cTurn, inBoxZone));
+        // v12.76 the licence multiplies the softmax weight of going himself (L^1.5: a team player
+        // seldom, the free winger often); the clutch ace keeps at least a fair licence
+        const choiceLicense = clutchAce ? Math.max(license, 0.7) : license;
+        takeOnScore = Math.max(
+          0.001,
+          takeOnScore + decisionTemp * 1.5 * Math.log(Math.max(INDIVIDUAL_LICENSE_CHOICE_FLOOR, choiceLicense)),
+        );
+        // v12.37 clutch ③: the ace takes his man on
+        if (clutchAce) takeOnScore += clutchGamble * 0.24;
+        // v12.40 relational iso: team-mates have cleared his 1v1 space, so the dribbler goes
+        const relPlan = isHome ? state.relationalPlanHome : state.relationalPlanAway;
+        if (relPlan && relPlan.phase === 'attack' && relPlan.isoActive && relPlan.ownerKey === carrierIdx) {
+          takeOnScore += ISO_CLEARED_TAKE_ON_BONUS;
         }
       }
     }
@@ -4104,6 +4106,46 @@ export function resolvePassLaneStepIn(
   return best;
 }
 
+/**
+ * v12.76 a defending man's steering, with the last-ditch chase blended in when a break is on (the men he
+ * is past sprint at his shoulder, the last man gives ground on his line to goal).
+ */
+function applyBreakChaseSteering(
+  frame: BreakChaseFrame | null,
+  carrier: PlayerAgentState | null,
+  isHome: boolean,
+  idx: number,
+  params: Parameters<typeof applyAgentSteering>[0],
+): void {
+  if (!frame || !carrier) {
+    applyAgentSteering(params);
+    return;
+  }
+  const bc = applyBreakChaseToDefender({
+    frame,
+    isHome,
+    idx,
+    agent: params.agent,
+    carrier,
+    targetX: params.targetX,
+    targetY: params.targetY,
+    sprintDemand: params.sprintDemand,
+  });
+  if (bc.role === null) {
+    applyAgentSteering(params);
+    return;
+  }
+  applyAgentSteering({
+    ...params,
+    targetX: bc.x,
+    targetY: bc.y,
+    sprintDemand: bc.sprintDemand,
+    pursuitVel: bc.pursuitVel ?? params.pursuitVel,
+    isJockeying: bc.noJockey ? false : params.isJockeying,
+    noArriveSlowdown: bc.role === 'chase' ? true : params.noArriveSlowdown,
+  });
+}
+
 export function updateTeamAgentsTactical(params: {
   state: PitchSimState;
   isHome: boolean;
@@ -4185,6 +4227,10 @@ export function updateTeamAgentsTactical(params: {
     dirNow.pattern !== 'penalty_kick' &&
     dirNow.pattern !== 'corner_kick' &&
     dirNow.pattern !== 'direct_free_kick';
+  // v12.76 the last-ditch chase: a man breaking at goal with few left goal-side (null when no break)
+  const breakChase = hasBall ? null : resolveBreakChaseFrame(state, isHome, agents, oppAgents);
+  const breakCarrier = breakChase ? oppAgents[breakChase.carrierIdx] ?? null : null;
+  if (breakChase) state.stats.breakChaseTicks = (state.stats.breakChaseTicks ?? 0) + 1;
   const pressTriggered =
     !hasBall &&
     noCue &&
@@ -5222,10 +5268,24 @@ export function updateTeamAgentsTactical(params: {
       );
       const baseMax = Math.max(0.08, agent.profile.baseMaxSpeed);
       const neededRatio = distToDest / (baseMax * remTime);
-      const purDemand =
+      // v12.76 a man closing on the ball's line: he attacks it instead of waiting for it (continuous in
+      // how much nearer the ball's path the nearest opponent is than he is)
+      let contest = 0;
+      {
+        const recvToBall = Math.hypot(state.ball.x - agent.x, state.ball.y - agent.y);
+        let oppNear = 9;
+        for (const o of oppAgents) {
+          if (o.sentOff) continue;
+          const dl = pointToSegmentDistance(o.x, o.y, state.ball.x, state.ball.y, state.ball.destX, state.ball.destY).dist;
+          if (dl < oppNear) oppNear = dl;
+        }
+        contest = 1 / (1 + Math.exp((oppNear - Math.min(distToDest, recvToBall) * 0.5) / RECEIVER_CONTEST_SOFT));
+      }
+      const purDemandBase =
         state.ball.flightType === 'through_ball'
           ? 1.0
           : clamp(0.82 + Math.max(0, neededRatio - 0.85) * 0.45, 0.82, 1.0);
+      const purDemand = purDemandBase + (1 - purDemandBase) * contest;
       // He runs at his own top pace: a pass he cannot reach is a loose ball, not a burst of speed
       const purBoost =
         neededRatio > 1.0 ? clamp(neededRatio, 1.02, PASS_RECEIVER_MAX_PURSUIT_BOOST) : 1.0;
@@ -5535,7 +5595,7 @@ export function updateTeamAgentsTactical(params: {
         state.stats.offBallIntentTicksById.gegenpress_swarm += 1;
       }
 
-      applyAgentSteering({
+      applyBreakChaseSteering(breakChase, breakCarrier, isHome, i, {
         agent,
         targetX: pursueX,
         targetY: pursueY,
@@ -5579,7 +5639,7 @@ export function updateTeamAgentsTactical(params: {
       agent.roleAction = 'cover';
       agent.offBallIntent = 'cover_shadow';
       state.stats.offBallIntentTicksById.cover_shadow += 1;
-      applyAgentSteering({
+      applyBreakChaseSteering(breakChase, breakCarrier, isHome, i, {
         agent,
         targetX: coverX,
         targetY: coverY,
@@ -5607,7 +5667,7 @@ export function updateTeamAgentsTactical(params: {
       agent.roleAction = 'cover';
       agent.offBallIntent = 'cover_shadow';
       state.stats.offBallIntentTicksById.cover_shadow += 1;
-      applyAgentSteering({
+      applyBreakChaseSteering(breakChase, breakCarrier, isHome, i, {
         agent,
         targetX: laneX,
         targetY: laneY,
@@ -6391,7 +6451,7 @@ export function updateTeamAgentsTactical(params: {
       }
     }
 
-    applyAgentSteering({
+    applyBreakChaseSteering(breakChase, breakCarrier, isHome, i, {
       agent,
       targetX,
       targetY,

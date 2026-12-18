@@ -525,7 +525,7 @@ describe('v12.48.0 release', () => {
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
     // the guide names the new foul pictures and the sprite count (v12.57.0: 114 actions, 876 frames)
-    expect(systemGuideSrc).toContain('전 128종 <code className="text-emerald-300">984</code>프레임');
+    expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
     expect(systemGuideSrc).toContain('유니폼 잡아끌기');
     expect(systemGuideSrc).toContain('두 손 밀치기');
   });

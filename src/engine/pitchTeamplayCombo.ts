@@ -376,6 +376,12 @@ function doctrineOf(state: PitchSimState, isHome: boolean): TeamTacticalDoctrine
 
 /** v12.57 a first-time pass carries this much more of the passer's execution error than a settled one. */
 export const FIRST_TIME_PASS_ERROR_MULT = 1.3;
+/**
+ * v12.76 a first-time ball in behind is rolled, so it keeps the open-play through-ball length
+ * (MAX_THROUGH_BALL_DIST, ~35 m): the runner's lead point is read again at the touch, and the
+ * strike error lands around it, but never further than the cap from the ball he plays it off.
+ */
+export const FIRST_TIME_THROUGH_MAX_DIST = 0.34;
 
 function nearestOpponent(
   opps: readonly PlayerAgentState[],
@@ -447,6 +453,8 @@ export function resolveFirstTimeChance(params: {
   understanding: number;
   depth: number;
   chainLength: number;
+  /** v12.76 0..1 how hard a man is closing on him as it arrives (the press makes the lay-off). */
+  pressure01?: number;
 }): number {
   const { kind, accent, skill, understanding, depth, chainLength } = params;
   const base =
@@ -476,8 +484,15 @@ export function resolveFirstTimeChance(params: {
                             ? (accent.volley + accent.knockdown) * 0.5
                             : accent.volley;
   // the near-box accent: possession plays its one-touch football around the box, counter anywhere
-  const nearBox = depth >= 0.6 ? 1.2 : depth >= 0.45 ? 0.8 : 0.45;
-  const focus = lerp(1, nearBox, accent.nearBoxFocus);
+  // (v12.76 a smooth rise over the middle third, no step at a line)
+  const boxT = clamp((depth - 0.3) / 0.36, 0, 1);
+  const nearBox = 0.45 + 0.75 * boxT * boxT * (3 - 2 * boxT);
+  // v12.76 Wengerball is a read of the press, not of the zone: a man arriving on him as the ball does is
+  // the cue to lay it off first time - in the build-up as much as around the box (ground lay-offs only)
+  const layOff =
+    kind === 'one_touch' || kind === 'backheel_pass' || kind === 'first_time_flick' || kind === 'dummy_leave' || kind === 'no_look_disguise_pass';
+  const pressCue = layOff ? 1 + FIRST_TIME_PRESS_CUE * clamp(params.pressure01 ?? 0, 0, 1) * (1 - 0.5 * boxT) : 1;
+  const focus = lerp(1, nearBox, accent.nearBoxFocus) * pressCue;
   // a move already flowing first time carries on (2-4 in a row), up to the side's chain length
   const chainBoost = chainLength <= 0 ? 1 : chainLength < accent.chainMax ? 1.35 : 0.25;
   const quality = 0.12 + skill * 0.55 + understanding * 0.33;
@@ -491,6 +506,12 @@ interface Option {
   meet: AerialMeet | null;
   escape?: FirstTimeEscape | null;
 }
+
+/** v12.76 how much a man closing on the receiver lifts the ground lay-off (x at full pressure). */
+export const FIRST_TIME_PRESS_CUE = 0.85;
+/** v12.76 the receiver's press read: a man this far (m) off the ball's arrival is half a cue, over this softness. */
+export const FIRST_TIME_PRESS_MID_M = 3.6;
+export const FIRST_TIME_PRESS_SOFT_M = 1.1;
 
 /** v12.46 the escape one-touch counts as worth this much over holding it for a receiver who reads it. */
 export const ESCAPE_FIRST_TIME_EDGE = 0.006;
@@ -846,6 +867,15 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
   const inTransition = state.transitionTimer > 0 && state.transitionTeamIsHome === isHome;
   const verticalBoost = inTransition ? 1 + accent.transitionVertical * 0.6 : 1;
   const roll = (kind: FirstTimeKind) => hashUnit(`ft|${seedKey}|${receiverIdx}|${kind}`);
+  // v12.76 who is arriving on him with the ball (m from where it will be met)
+  let pressNearM = 99;
+  for (let k = 1; k < opps.length; k += 1) {
+    const o = opps[k];
+    if (o.sentOff) continue;
+    const dM = Math.hypot((o.x - ball.destX) * 105, (o.y - ball.destY) * 68);
+    if (dM < pressNearM) pressNearM = dM;
+  }
+  const pressure01 = 1 / (1 + Math.exp((pressNearM - FIRST_TIME_PRESS_MID_M) / FIRST_TIME_PRESS_SOFT_M));
   const chance = (kind: FirstTimeKind, finish: boolean, depth: number) =>
     resolveFirstTimeChance({
       kind,
@@ -854,6 +884,7 @@ export function preScanFirstTimeAction(state: PitchSimState, recordLiveShot: Rec
       understanding,
       depth,
       chainLength: chainLen,
+      pressure01,
     });
   const options: Option[] = [];
   const gk = opps[0];
@@ -1334,6 +1365,11 @@ function bumpChain(state: PitchSimState, isHome: boolean, passerIdx: number, rec
   if (length === 3) stats.chains3 += 1;
   if (length === 4) stats.chains4 += 1;
   stats.longestChain = Math.max(stats.longestChain, length);
+  // v12.76 a first-time move strung together in his own half (the build-up's Wengerball)
+  const passer = teamOf(state, isHome)[passerIdx];
+  if (length >= 2 && passer && getAttackDepth(isHome, passer.x) < 0.5) {
+    state.stats.buildupCombos = (state.stats.buildupCombos ?? 0) + 1;
+  }
 }
 
 /**
@@ -1473,6 +1509,16 @@ function playFirstTime(
     if (err > 0.0015) {
       const ang = hashUnit(`fterrA|${state.rngState}|${ball.touchSeq ?? 0}|${receiver.slotIndex}`) * Math.PI * 2;
       to = { x: clamp(to.x + Math.cos(ang) * err, 0.03, 0.97), y: clamp(to.y + Math.sin(ang) * err, 0.05, 0.95) };
+    }
+  }
+  if (flightType === 'through_ball') {
+    // measured from the ball he strikes it off (the flight's origin)
+    const tdx = to.x - ball.x;
+    const tdy = to.y - ball.y;
+    const td = Math.hypot(tdx, tdy);
+    if (td > FIRST_TIME_THROUGH_MAX_DIST) {
+      const k = FIRST_TIME_THROUGH_MAX_DIST / td;
+      to = { x: ball.x + tdx * k, y: ball.y + tdy * k };
     }
   }
   state.stats.passesAttempted += 1;

@@ -707,7 +707,7 @@ describe('v12.56.0 release', () => {
     // v12.57.0: the strike and the chained run became curves (no 14 deg / DRI 84 line), the sprite count grew
     expect(systemGuideSrc).toContain('곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음');
     expect(systemGuideSrc).not.toContain('각도가 14° 이상이면 바로 슈팅');
-    expect(systemGuideSrc).toContain('전 128종 <code className="text-emerald-300">984</code>프레임');
+    expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
     expect(tutorialSrc).toContain('반칙이 있어야 카드');
     expect(tutorialSrc).toContain('45+2&apos;');
   });

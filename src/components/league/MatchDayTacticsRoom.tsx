@@ -12,7 +12,7 @@ import {
   Users,
   Wand2,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
 import { getClubManager } from '../../data/aiManagers';
 import { FORMATIONS, FORMATION_LIST } from '../../data/formations';
@@ -206,7 +206,7 @@ function StatComparePill({
   );
 }
 
-export function MatchDayTacticsRoom({
+function MatchDayTacticsRoomView({
   opponent,
   opponentRoster,
   opponentSubtitle,
@@ -1991,3 +1991,7 @@ export function MatchDayTacticsRoom({
     </div>
   );
 }
+
+// v12.76: memoised so a parent that re-renders on its own (the matchday tunnel's tag sync) does not
+// re-render the whole tactics room when none of its props changed
+export const MatchDayTacticsRoom = memo(MatchDayTacticsRoomView);

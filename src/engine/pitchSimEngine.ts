@@ -48,6 +48,8 @@ import {
   resolveLiveMoment,
   stepLiveMoment,
 } from './pitchLiveResolve';
+import { resolveIndividualLicense } from './pitchIndividualLicense';
+import { stepDefenderFooting } from './pitchDefenderFooting';
 import {
   applyGrammarGearToDoctrine,
   readTeamGear,
@@ -4975,7 +4977,11 @@ export const LIVE_ATTACK_MIN_DEPTH = 0.3;
 type LiveAttackPlan = { pattern: HighlightPatternId; route: AttackRouteId; w: number };
 
 /** v12.55 the moves a side plays, by its identity (Barça triangles, Wenger one-touch into the box ...). */
-function resolveLiveAttackPlans(doctrine: TeamTacticalDoctrine, dribbleRating: number | null): LiveAttackPlan[] {
+function resolveLiveAttackPlans(
+  doctrine: TeamTacticalDoctrine,
+  dribbleRating: number | null,
+  soloLicense = 1,
+): LiveAttackPlan[] {
   const t = doctrine.tactic;
   const plans: LiveAttackPlan[] =
     t === 'possession'
@@ -5011,8 +5017,9 @@ function resolveLiveAttackPlans(doctrine: TeamTacticalDoctrine, dribbleRating: n
             ];
   // v12.56 the better he dribbles, the more often he goes himself (a top dribbler about one in four).
   // v12.57 a smooth curve, no DRI gate: an 80 goes now and then, a 90 about one move in four
+  // v12.76 times his individual licence: the side's game, his position and style, the freedom level
   if (dribbleRating !== null) {
-    const w = resolveLiveSoloPlanWeight(dribbleRating);
+    const w = resolveLiveSoloPlanWeight(dribbleRating) * soloLicense;
     if (w > 0.005) plans.push({ pattern: 'through_ball_1v1', route: 'solo_dribble', w });
   }
   return plans;
@@ -5142,7 +5149,11 @@ function activateLiveAttackCue(state: PitchSimState, isHome: boolean): void {
     carrierNow.profile.position !== 'DF' &&
     resolveLiveSoloPlanWeight(carrierNow.profile.attrs.dri) > 0.005 &&
     getAttackDepth(isHome, carrierNow.x) >= 0.5;
-  const plans = resolveLiveAttackPlans(doctrine, carrierDribbles ? carrierNow.profile.attrs.dri : null);
+  const plans = resolveLiveAttackPlans(
+    doctrine,
+    carrierDribbles ? carrierNow.profile.attrs.dri : null,
+    carrierDribbles ? resolveIndividualLicense(carrierNow.profile, doctrine) : 1,
+  );
   let r = nextSimRng(state) * plans.reduce((a, p) => a + p.w, 0);
   let plan = plans[0];
   for (const p of plans) {
@@ -9950,7 +9961,8 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
           if (
             closestDefDist < 0.085 &&
             getAttackDepth(carrierIsHome, carrier.x) >= 0.48 &&
-            nextSimRng(state) < 0.42 * resolveFrontBlockedTakeOnWill(carrier.profile)
+            nextSimRng(state) <
+              0.42 * resolveFrontBlockedTakeOnWill(carrier.profile) * resolveIndividualLicense(carrier.profile, atkDoc)
           ) {
             carrier.carrierPhase = 'engage_1v1';
             selectAndTrySkillMove({
@@ -10028,7 +10040,9 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
       carrier.touchCooldown <= 0 &&
       closestDef.touchCooldown <= 0 &&
       state.carrierHoldTimer > 0.24 &&
-      (!state.laPausaActive || closestDefDist < 0.032)
+      (!state.laPausaActive || closestDefDist < 0.032) &&
+      // v12.76 the dink is over the leg: no ground tackle on a ball he has just lifted past it
+      !(carrier.spriteAction === 'escape_chip_over_tackle' && carrier.spriteActionLockTimer > 0)
     ) {
       const targetPoss = carrierIsHome
         ? state.targetHomePossession / 100
@@ -10203,6 +10217,9 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
     effDt,
     territorialShiftX,
   });
+
+  // v12.76 footing in the chase: a fresh wrong-footing's roll for the feet, shoulder bumps in a race
+  stepDefenderFooting(state, effDt);
 
   // v12.44 a box finish struck just now: dink over an advancing keeper / far-post slide (pose only)
   stepFinishSignature(state);

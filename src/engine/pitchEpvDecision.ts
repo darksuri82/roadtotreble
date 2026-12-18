@@ -79,6 +79,23 @@ export function resolveCarrierPressure01(nearestDefDist: number): number {
 export const DECISION_TEMPERATURE_MAX = 0.25;
 /** v12.47: how strongly a low-IQ passer over-rates a risky ball (was 0.45). */
 export const LOW_IQ_PASS_OVERRATE = 0.28;
+/**
+ * v12.76 a passer deep in his own half with time on the ball looks twice at the risky ball (forward,
+ * long, in the air): its perceived completion is shaded toward the miss, most for the deepest man and
+ * not at all once he is pressed (then he snatches at it, the risk stays) or past halfway.
+ */
+export const DEEP_CALM_RISK_CAUTION = 0.32;
+/** Depth (own goal 0 .. their goal 1) where that caution is full / where it has gone. */
+export const DEEP_CALM_RISK_FULL_DEPTH = 0.15;
+export const DEEP_CALM_RISK_ZERO_DEPTH = 0.52;
+
+/** 0..1 how much of the deep, unhurried caution a passer at `depth` under `pressure01` has. */
+export function resolveDeepCalmRiskCaution(depth: number, pressure01: number): number {
+  const t = clamp((DEEP_CALM_RISK_ZERO_DEPTH - depth) / (DEEP_CALM_RISK_ZERO_DEPTH - DEEP_CALM_RISK_FULL_DEPTH), 0, 1);
+  const deep = t * t * (3 - 2 * t);
+  const calm = 1 - clamp(pressure01, 0, 1);
+  return deep * calm * calm;
+}
 /** v12.47: tunnel-vision shrink of the passer's reach under stress (was 0.42). */
 export const VISION_TUNNEL_FACTOR = 0.28;
 
@@ -653,7 +670,13 @@ export function evaluatePassEpv(params: PassEpvParams): PassEpvResult {
   // ── IQ self-calibration: a low-IQ passer over-rates risky balls ─────────────────────────
   const fwd = (destX - carrier.x) * dir;
   const riskiness = clamp((fwd > 0.06 ? 0.6 : 0.2) + (dist > 0.26 ? 0.4 : 0) + (aerial ? 0.2 : 0), 0, 1);
-  let pPerceived = clamp(pComp + (1 - params.iqNorm) * LOW_IQ_PASS_OVERRATE * (1 - pComp) * riskiness, 0.03, 0.99);
+  const deepCaution =
+    DEEP_CALM_RISK_CAUTION * resolveDeepCalmRiskCaution(depthOf(isHome, carrier.x), params.pressure01);
+  let pPerceived = clamp(
+    pComp + ((1 - params.iqNorm) * LOW_IQ_PASS_OVERRATE - deepCaution) * (1 - pComp) * riskiness,
+    0.03,
+    0.99,
+  );
   let pTrue = pComp;
   if (params.receiverOffside) {
     // He reads the flag by his IQ: 55% of it for the worst reader, all of it for the best; a tight one

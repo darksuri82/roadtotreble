@@ -524,9 +524,13 @@ export const PitchBoard = memo(function PitchBoard({
         </div>
       )}
 
-      {/* Tap-safe Mobile Inspect Bar: appears only when a player is selected so tapping pitch cards NEVER opens detail modal by mistake */}
+      {/* Tap-safe Mobile Inspect Bar: appears only when a player is selected so tapping pitch cards NEVER opens detail modal by mistake.
+          v12.76 its slot is kept on touch layouts whenever cards can be selected, so the pitch below never jumps under the finger */}
+      {onSlotClick && !(selectedPlayer && selectedOvrBr) && (
+        <div className="sm:hidden h-[46px] rounded-lg border border-line/40" aria-hidden="true" />
+      )}
       {selectedPlayer && selectedOvrBr && (
-        <div className="sm:hidden flex items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px]">
+        <div className="sm:hidden flex h-[46px] items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px]">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="rounded border border-emerald-500/40 bg-emerald-500/[0.07] px-1.5 py-px text-[9px] font-bold text-emerald-300 shrink-0 whitespace-nowrap">
               선택
