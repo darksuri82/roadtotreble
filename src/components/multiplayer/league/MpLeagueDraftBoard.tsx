@@ -854,7 +854,7 @@ export function MpLeagueDraftBoard({
                 type="button"
                 disabled={iAgreedAuto}
                 onClick={() => onAck(autoKey)}
-                className={`inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-bold tabular-nums transition-colors duration-150 ${
+                className={`min-h-8 inline-flex items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-bold tabular-nums transition-colors duration-150 ${
                   iAgreedAuto
                     ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-300'
                     : 'border-line-strong text-slate-200 hover:bg-hover cursor-pointer'
@@ -869,7 +869,7 @@ export function MpLeagueDraftBoard({
             <button
               type="button"
               onClick={onLeaveRoom}
-              className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
+              className="min-h-8 inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
             >
               <LogOut className="w-3 h-3" />
               나가기
@@ -940,7 +940,7 @@ export function MpLeagueDraftBoard({
           <div
             className={`rounded-lg border bg-panel p-2 sm:p-2.5 space-y-2 transition-shadow duration-300 ${
               turnPulse
-                ? 'border-emerald-400/80 ring-2 ring-emerald-400/45 shadow-[0_0_24px_rgba(16,185,129,0.2)]'
+                ? 'border-emerald-400/80 ring-2 ring-emerald-400/45'
                 : isMyTurn
                   ? 'border-emerald-500/45'
                   : 'border-line'
@@ -1034,7 +1034,7 @@ export function MpLeagueDraftBoard({
                   aria-selected={isSelected}
                   type="button"
                   onClick={() => setActiveTabPlayerId(pv.row.player_id)}
-                  className={`flex flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left transition-colors cursor-pointer min-w-0 touch-manipulation ${
+                  className={`min-h-8 flex flex-col gap-0.5 rounded-lg border px-2 py-1.5 text-left transition-colors cursor-pointer min-w-0 touch-manipulation ${
                     isSelected
                       ? pv.isMe
                         ? 'border-emerald-400/70 bg-emerald-500/10'
@@ -1102,7 +1102,7 @@ export function MpLeagueDraftBoard({
                     <button
                       type="button"
                       onClick={() => setSelectedSlot(null)}
-                      className="btn-ghost rounded-md px-2 py-1 text-[10px] border-amber-400/40 text-amber-200 hover:bg-amber-500/10"
+                      className="min-h-8 btn-ghost rounded-md px-2 py-1 text-[10px] border-amber-400/40 text-amber-200 hover:bg-amber-500/10"
                     >
                       스왑 취소
                     </button>
@@ -1118,7 +1118,7 @@ export function MpLeagueDraftBoard({
                           ? '2명 이상 영입 후 사용할 수 있습니다'
                           : '현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다'
                       }
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-bold transition-colors duration-150 whitespace-nowrap touch-manipulation ${
+                      className={`min-h-8 inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-bold transition-colors duration-150 whitespace-nowrap touch-manipulation ${
                         submitting || myPickCount < 2
                           ? 'border-line text-slate-600 cursor-not-allowed'
                           : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 cursor-pointer'

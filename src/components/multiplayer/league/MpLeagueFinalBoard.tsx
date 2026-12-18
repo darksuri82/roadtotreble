@@ -1146,7 +1146,7 @@ export function MpLeagueFinalBoard({
                   key={h.clubId}
                   type="button"
                   onClick={() => setSelectedSquadClubId(h.clubId)}
-                  className={`inline-flex min-w-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors duration-150 ${
+                  className={`min-h-8 inline-flex min-w-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-bold cursor-pointer transition-colors duration-150 ${
                     active
                       ? 'bg-raised text-white border-emerald-500/50'
                       : 'border-line text-slate-400 hover:bg-hover hover:text-white'

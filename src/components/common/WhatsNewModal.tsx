@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.72.0 ~ v12.76.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.73.0 ~ v12.77.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12760' | 'v12750' | 'v12740' | 'v12730' | 'v12720';
+type WhatsNewTabId = 'v12770' | 'v12760' | 'v12750' | 'v12740' | 'v12730';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12770', label: '멀티 개인역할·실시간 지시·조용한 자동 진행·스토리', badge: '12.77.0' },
   { id: 'v12760', label: '전술 질서·끝까지 붙는 수비·탈압박·전체화면', badge: '12.76.0' },
   { id: 'v12750', label: '넓어진 보폭·강슛 팔·2배속 멈춤·굵은 스미어', badge: '12.75.0' },
   { id: 'v12740', label: '전 동작 실루엣·터치 멈춤·유니폼 명암', badge: '12.74.0' },
   { id: 'v12730', label: '선수·감독 도트 리디자인·임팩트 타이밍', badge: '12.73.0' },
-  { id: 'v12720', label: '원정 다득점·별 조건 재조정', badge: '12.72.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12760');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12770');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,58 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12770' && (
+            <UpdateSheet
+              version="v12.77.0"
+              isLatest
+              headline="친구와의 경기에도 개인 역할과 실시간 지시를"
+              sections={[
+                {
+                  title: '멀티 전술',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">개인 역할 · 세부 전술</strong>: 1:1과 멀티리그에서도 싱글처럼 개인 역할(최대 3명) · 공격 포커스 · 세트피스 · 교체 정책 · 팀 스타일을 정하면 모든 경기 결과와 2D 경기에 반영됩니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">실시간 지시</strong>: 경기 중 에이스 마크 · 잠그기 · 총공세 · 집중 지시를 바로 내리면 두 화면이 본 시점 4분 뒤부터 똑같이 반영되고, 바뀌는 건 보낸 쪽뿐입니다. [지시] · [역할] 미니 탭은 경기 화면을 가리지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '멀티리그 자동 진행',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">팝업은 꼭 필요할 때만</strong>: 선발이 2경기 이상 빠지는 부상, 개막, 친구가 아닌 구단과의 챔스 토너먼트 1차전 · 결승만 화면을 멈춥니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">나머지는 칩</strong>: 가벼운 부상 · 간파 경고 · 각성 조짐 · 빅매치 · 3연패는 작은 칩으로 남고, 챔스 2차전은 10초 뒤 자동 준비됩니다(스쿼드 편집 중에는 멈춤).
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '스토리 · 안정성',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">스토리 이어하기</strong>: 시즌 중 새로고침해도 스토리 시즌으로 돌아오고, 여러 경기 스킵은 빅매치 앞에서 멈춥니다. 허브는 저장된 시나리오를 보여 주고 덮어쓰기 전에 한 번 더 묻습니다. 다시 불러와도 선수 능력치가 바뀌지 않습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">1:1 대기 해소</strong>: 상대가 다음 휴식에서 기다리면 바로 따라가고, 휴식 중 30초 넘게 접속이 끊긴 상대는 기존 전술로 진행됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12760' && (
             <UpdateSheet
               version="v12.76.0"
-              isLatest
               headline="팀이 먼저, 수비는 끝까지, 압박은 벗겨 낸다"
               sections={[
                 {
@@ -371,43 +419,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12720' && (
-            <UpdateSheet
-              version="v12.72.0"
-              headline="그 시절 UCL은 원정 골이 승부를 가릅니다"
-              sections={[
-                {
-                  title: '스토리 UCL',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">원정 다득점</strong>: 2021-22 이전 스토리 UCL은 합산이 같으면 원정 골이 많은 팀이 올라가고, 원정 골까지 같을 때만 연장전으로 갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">화면 표시</strong>: 2차전 합산 배너 · 대진표 · 경기 상세에 원정 골 우위와 배지가 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '별 · 난이도',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">별 조건 재조정</strong>: 넘기기만 해도 따이던 ★2는 집중 육성과 지휘가 필요하게, 거의 불가능하던 아스널 별은 운이 따르면 닿게 맞췄습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-rose-300">난이도 표기</strong>: 인테르 도전, 아스널 · 맨유 · 아틀레티코 · 레버쿠젠 어려움, 레스터 · 토트넘 극한.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">도감 · 결산</strong>: 딴 별 자리에 불이 들어오고, 결산에 실제 역사 비교와 UCL 없는 시나리오의 시즌 시상이 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
 
 

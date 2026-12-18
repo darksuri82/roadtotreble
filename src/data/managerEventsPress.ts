@@ -827,30 +827,30 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "targetScope": "team",
     "trigger": "any",
     "title": "언론의 우승 후보 저평가",
-    "speakerLabel": "공식 기자회견 · 데이터 분석 기자",
-    "prompt": "슈퍼컴퓨터 예측 모델에서 {teamName}의 우승 확률이 경쟁팀보다 낮게 나왔습니다. 데이터 분석 결과를 어떻게 보시나요?",
+    "speakerLabel": "공식 기자회견 · 축구 전문 기자",
+    "prompt": "도박사 배당률에서 {teamName}의 우승 가능성이 경쟁팀보다 낮게 매겨졌습니다. 이 평가를 어떻게 보시나요?",
     "choices": [
       {
         "id": "a",
-        "label": "슈퍼컴퓨터 저격 유머",
+        "label": "배당률 저격 유머",
         "toneTag": "유쾌한 드립",
-        "quote": "\"그 슈퍼컴퓨터가 축구화 신고 잔디 밟아본 적 있나요? 아마 태클 한 번 맞으면 블루스크린 뜰 겁니다. 우리는 데이터 찢어먹는 맛으로 축구합니다.\"",
+        "quote": "\"배당률 매기는 분들, 축구화 신고 잔디 밟아본 적 있나요? 그 계산은 태클 한 번이면 틀어집니다. 우리는 예상 뒤집는 맛으로 축구합니다.\"",
         "successEffect": {
           "teamMoraleDelta": 2,
-          "reactionText": "🔥 \"슈퍼컴퓨터 블루스크린\" 드립이 인터넷을 강타하며 선수들이 통쾌하게 사기를 끌어올립니다!"
+          "reactionText": "🔥 \"배당률 저격\" 한마디가 화제가 되며 선수들이 통쾌하게 사기를 끌어올립니다!"
         },
         "riskLabel": "도박 (60%)",
         "successChance": 0.6,
         "failEffect": {
           "teamMoraleDelta": -1,
-          "reactionText": "❄️ 슈퍼컴퓨터 저격 드립이 오히려 밈으로 역풍을 맞으며 팀 분위기가 어수선해집니다."
+          "reactionText": "❄️ 배당률 저격 발언이 오히려 조롱거리가 되며 팀 분위기가 어수선해집니다."
         }
       },
       {
         "id": "b",
         "label": "오히려 좋아 — 동기부여 활용",
         "toneTag": "언더독 투지",
-        "quote": "\"그 예측표 출력해서 라커룸 문짝에 붙여 놓겠습니다. 우리 선수들이 무시당하는 걸 제일 싫어하거든요. 동기부여 공짜로 주셔서 감사합니다.\"",
+        "quote": "\"그 배당표 오려서 라커룸 문짝에 붙여 놓겠습니다. 우리 선수들이 무시당하는 걸 제일 싫어하거든요. 동기부여 공짜로 주셔서 감사합니다.\"",
         "successEffect": {
           "teamMoraleDelta": 1,
           "reactionText": "🔥 라커룸 벽에 붙은 저평가 기사를 보며 선수들의 승부욕이 불타오릅니다."

@@ -809,7 +809,7 @@ export function MpPostMatchManagerPopup({
               >
                 {speakerRow.nickname} ({speakerRow.club_profile.name} 감독)
               </span>
-              <span className="shrink-0 whitespace-nowrap text-[10px] text-slate-400 tabular-nums">
+              <span className="max-w-[55%] shrink-0 truncate text-[10px] text-slate-400 tabular-nums">
                 {seriesSummaryText}
               </span>
             </div>

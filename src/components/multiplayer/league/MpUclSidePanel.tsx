@@ -97,7 +97,7 @@ export const SideUclStandings = memo(function SideUclStandings({
           <button
             type="button"
             onClick={() => setMode('focus')}
-            className={`rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+            className={`min-h-8 rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
               mode === 'focus'
                 ? 'bg-sky-500/20 text-sky-200'
                 : 'text-slate-400 hover:text-slate-200'
@@ -108,7 +108,7 @@ export const SideUclStandings = memo(function SideUclStandings({
           <button
             type="button"
             onClick={() => setMode('all')}
-            className={`rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
+            className={`min-h-8 rounded px-2 py-1 font-bold whitespace-nowrap cursor-pointer transition-colors duration-150 ${
               mode === 'all'
                 ? 'bg-sky-500/20 text-sky-200'
                 : 'text-slate-400 hover:text-slate-200'
@@ -274,7 +274,7 @@ export const SideUclKnockoutCard = memo(function SideUclKnockoutCard({
         <button
           type="button"
           onClick={onOpenBracket}
-          className="btn-ghost shrink-0 gap-0.5 rounded-md px-2 py-1 text-[10px] border-sky-500/30 text-sky-200 hover:bg-sky-500/10"
+          className="min-h-8 btn-ghost shrink-0 gap-0.5 rounded-md px-2 py-1 text-[10px] border-sky-500/30 text-sky-200 hover:bg-sky-500/10"
         >
           대진표
           <ChevronRight className="w-2.5 h-2.5" />

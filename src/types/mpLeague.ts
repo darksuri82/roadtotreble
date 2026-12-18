@@ -31,6 +31,7 @@ import type {
 import type { SeasonScoreBreakdown } from './legacy';
 import type { MpMatchState } from './multiplayer';
 import type { Player, SubPosition } from './player';
+import type { PlayerTacticsConfig, TeamStyleTweaks } from './tactics';
 import type {
   UclKnockoutStage,
   UclKnockoutTie,
@@ -83,6 +84,10 @@ export interface MpLeagueSquadPayload {
   tactic: TacticId;
   starters: Player[];
   bench: Player[];
+  /** v12.77 individual roles · focal point · set-piece takers · sub policy (missing = none) */
+  playerTactics?: PlayerTacticsConfig | null;
+  /** v12.77 team style (세부 전술) offsets (missing = the tactic's preset) */
+  teamStyle?: TeamStyleTweaks | null;
   /** True once manager / formation is chosen before the snake draft */
   setupReady?: boolean;
   /** Monotonic revision; whoever writes bumps it */
@@ -577,4 +582,8 @@ export interface MpSquadInput {
   tactic: TacticId;
   starters: Player[];
   bench: Player[];
+  /** v12.77 individual roles · focal point · set-piece takers · sub policy (missing = none) */
+  playerTactics?: PlayerTacticsConfig | null;
+  /** v12.77 team style (세부 전술) offsets (missing = the tactic's preset) */
+  teamStyle?: TeamStyleTweaks | null;
 }

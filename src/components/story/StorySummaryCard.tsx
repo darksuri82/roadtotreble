@@ -1,5 +1,6 @@
 import {
   ArrowLeft,
+  ArrowRight,
   CheckCircle2,
   RotateCcw,
   Star,
@@ -143,13 +144,24 @@ export function StorySummaryCard() {
           <RotateCcw className="h-3.5 w-3.5" />
           {confirmReplay ? '한 번 더 눌러 재도전' : '이 시나리오 재도전'}
         </button>
+        {/* v12.77 once the run is final this is the one way forward (the UCL button leads before that) */}
         <button
+          id="story-summary-next-btn"
           type="button"
           onClick={openStoryHub}
-          className="btn-ghost px-4 py-2 text-xs"
+          className={isFinalized ? 'btn-primary min-h-9 px-4 py-2 text-xs' : 'btn-ghost px-4 py-2 text-xs'}
         >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          스토리 허브로
+          {isFinalized ? (
+            <>
+              다음 시나리오
+              <ArrowRight className="h-3.5 w-3.5" />
+            </>
+          ) : (
+            <>
+              <ArrowLeft className="h-3.5 w-3.5" />
+              스토리 허브로
+            </>
+          )}
         </button>
       </div>
     </section>

@@ -16,7 +16,11 @@ import {
   loadStoryScenarioBundle,
   STORY_SCENARIOS,
 } from '../../data/story/storyRegistry';
-import { getStoryCollectedStarIndexes, getTotalStoryStars } from '../../engine/storyModeEngine';
+import {
+  getStoryCollectedStarIndexes,
+  getTotalStoryStars,
+  readStoryActiveSaveMeta,
+} from '../../engine/storyModeEngine';
 import {
   computeStoryCompletionRates,
   fetchStoryGlobalStats,
@@ -49,6 +53,16 @@ export function StoryModeHub() {
 
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [confirmAbandon, setConfirmAbandon] = useState(false);
+  // v12.77 which scenario the saved run is, and whether it already ended (read once, a few bytes)
+  const [activeMeta] = useState(() => readStoryActiveSaveMeta());
+  const unfinishedRun = activeStorySaveAvailable && !activeMeta?.finished;
+  // v12.77 a new scenario over an unfinished run asks once on the card itself
+  const [confirmOverwriteId, setConfirmOverwriteId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirmOverwriteId) return;
+    const t = window.setTimeout(() => setConfirmOverwriteId(null), 3200);
+    return () => window.clearTimeout(t);
+  }, [confirmOverwriteId]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [introState, setIntroState] = useState<{
     meta: StoryScenarioMeta;
@@ -80,6 +94,11 @@ export function StoryModeHub() {
 
   const handleSelectScenario = async (meta: StoryScenarioMeta) => {
     if (!meta.isPlayable || loadingId) return;
+    if (unfinishedRun && confirmOverwriteId !== meta.id) {
+      setConfirmOverwriteId(meta.id);
+      return;
+    }
+    setConfirmOverwriteId(null);
     setErrorMsg(null);
     setLoadingId(meta.id);
     try {
@@ -161,8 +180,14 @@ export function StoryModeHub() {
           {activeStorySaveAvailable && (
             <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5">
               <div className="flex min-w-0 items-center gap-2 text-xs font-bold text-emerald-200">
-                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400" />
-                <span className="break-keep">진행 중인 스토리 모드 시즌 세이브가 있습니다.</span>
+                <span
+                  className={`h-1.5 w-1.5 shrink-0 rounded-full ${activeMeta?.finished ? 'bg-amber-400' : 'bg-emerald-400'}`}
+                />
+                <span className={`break-keep ${activeMeta?.finished ? 'text-amber-200' : ''}`}>
+                  {activeMeta
+                    ? `${activeMeta.finished ? '완료한 시즌' : '진행 중'} · ${activeMeta.seasonLabel} ${activeMeta.title}`
+                    : '진행 중인 스토리 모드 시즌 세이브가 있습니다.'}
+                </span>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -172,7 +197,7 @@ export function StoryModeHub() {
                   className="btn-primary h-8 px-3.5 text-xs"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
-                  이어하기
+                  {activeMeta?.finished ? '결과 보기' : '이어하기'}
                 </button>
                 <button
                   type="button"
@@ -383,16 +408,24 @@ export function StoryModeHub() {
                       type="button"
                       disabled={Boolean(loadingId)}
                       onClick={() => handleSelectScenario(meta)}
-                      className="btn-ghost bg-raised enabled:hover:bg-hover border-emerald-500/50 px-3.5 py-2 text-xs text-emerald-200 shrink-0"
+                      className={`btn-ghost min-h-9 px-3.5 py-2 text-xs shrink-0 ${
+                        confirmOverwriteId === meta.id
+                          ? 'border-amber-400/60 bg-amber-500/10 text-amber-200'
+                          : 'bg-raised enabled:hover:bg-hover border-emerald-500/50 text-emerald-200'
+                      }`}
                     >
                       {isLoading ? (
                         <>
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                           로딩 중...
                         </>
+                      ) : confirmOverwriteId === meta.id ? (
+                        <span className="whitespace-nowrap">한 번 더 눌러 새로 시작</span>
                       ) : (
                         <>
-                          <span>스토리 시작</span>
+                          <span>
+                            {unfinishedRun && activeMeta?.scenarioId === meta.id ? '처음부터' : '스토리 시작'}
+                          </span>
                           <ArrowRight className="h-3.5 w-3.5" />
                         </>
                       )}

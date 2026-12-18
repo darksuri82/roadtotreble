@@ -44,6 +44,53 @@ export const STORY_STAR_RULES = {
   militoLeagueGoals: 28,
 } as const;
 export const STORY_ACTIVE_SAVE_KEY = 'rtt_story_mode_active_save_v1';
+/** v12.77 a few bytes about the story save (which scenario, finished or not) for the hub banner */
+export const STORY_ACTIVE_META_KEY = 'rtt_story_mode_active_meta_v1';
+
+export interface StoryActiveSaveMeta {
+  scenarioId: string;
+  title: string;
+  seasonLabel: string;
+  finished: boolean;
+}
+
+let storyActiveMetaCache: string | null = null;
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORY_ACTIVE_META_KEY || e.key === null) storyActiveMetaCache = null;
+  });
+}
+
+/** Writes the meta only when it changed (the save itself is written far more often). */
+export function writeStoryActiveSaveMeta(meta: StoryActiveSaveMeta): void {
+  const raw = JSON.stringify(meta);
+  if (raw === storyActiveMetaCache) return;
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(STORY_ACTIVE_META_KEY, raw);
+    storyActiveMetaCache = raw;
+  } catch {
+    // a full quota only loses the banner label
+  }
+}
+
+export function readStoryActiveSaveMeta(): StoryActiveSaveMeta | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(STORY_ACTIVE_META_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoryActiveSaveMeta> | null;
+    if (!parsed || typeof parsed.scenarioId !== 'string') return null;
+    return {
+      scenarioId: parsed.scenarioId,
+      title: typeof parsed.title === 'string' ? parsed.title : '',
+      seasonLabel: typeof parsed.seasonLabel === 'string' ? parsed.seasonLabel : '',
+      finished: parsed.finished === true,
+    };
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Hydrates a compact JSON `StoryPlayerSeed` into a full immutable `Player`
@@ -903,6 +950,8 @@ export function clearActiveStorySave(): void {
   try {
     if (typeof window === 'undefined' || !window.localStorage) return;
     window.localStorage.removeItem(STORY_ACTIVE_SAVE_KEY);
+    window.localStorage.removeItem(STORY_ACTIVE_META_KEY);
+    storyActiveMetaCache = null;
   } catch {
     // ignore
   }

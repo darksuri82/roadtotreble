@@ -52,9 +52,16 @@ import {
   mpH2HPreMatchKey,
   mpH2HPreSkipKey,
   mpH2HSkipKey,
+  playMpH2HLiveOrder,
   resolveMpH2HFullInstant,
   secondHalfMpH2H,
 } from '../../../engine/mpLeagueH2H';
+import {
+  markMpLiveOrderConsumed,
+  mpLiveHalfOf,
+  readPendingMpLiveOrder,
+  resolveMpLiveOrderMinute,
+} from '../../../engine/mpTacticsSync';
 import { DEFAULT_MP_LEAGUE_POOL } from '../../../services/multiplayerService';
 import {
   broadcastLeagueEvent,
@@ -114,6 +121,8 @@ export interface MpLeagueHostApi {
   /** Host browser could not find its saved season (opened on another device / cleared storage) */
   hostMissing: boolean;
   hostError: string | null;
+  /** v12.77 tries the saved season once more (a blocked or slow storage read on first load) */
+  retryHostLoad: () => void;
   forceResume: () => void;
   setAutoMs: (ms: number) => void;
   /** Wakes up the host tick loop immediately upon receiving a guest Broadcast signal. */
@@ -129,6 +138,8 @@ function payloadToSquad(row: MpRoomPlayerRow | undefined): MpSquadInput | null {
     tactic: p.tactic,
     starters: p.starters,
     bench: p.bench,
+    playerTactics: p.playerTactics ?? null,
+    teamStyle: p.teamStyle ?? null,
   };
 }
 
@@ -174,6 +185,12 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
   useEffect(() => {
     latest.current = inputs;
   });
+
+  const retryHostLoad = useCallback(() => {
+    loadTriedRef.current = null;
+    setHostMissing(false);
+    wakeTickRef.current?.();
+  }, []);
 
   const forceResume = useCallback(() => {
     const p = latest.current;
@@ -494,6 +511,9 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         ffpChemPenalty,
         tacticalHistory,
         adaptationMatches: hs?.playerAdaptationMatches,
+        // v12.77 an unlocked side still plays with its saved roles and team style
+        playerTactics: squad.playerTactics ?? null,
+        teamStyle: squad.teamStyle ?? null,
       };
     };
 
@@ -533,6 +553,21 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
           ffpChemPenalty: hs?.budget?.chemPenalty ?? 0,
           tacticalHistory: hs?.tacticalAdaptation?.history,
           adaptationMatches: hs?.playerAdaptationMatches,
+          // v12.77 the orders, roles and style that came with the lock (an older client sends none:
+          // its saved squad's before kickoff, what is in play after)
+          touchlineDirectives: sub.touchlineDirectives ?? undefined,
+          playerTactics:
+            sub.playerTactics !== undefined
+              ? sub.playerTactics
+              : match
+                ? undefined
+                : squads[clubId]?.playerTactics ?? null,
+          teamStyle:
+            sub.teamStyle !== undefined
+              ? sub.teamStyle
+              : match
+                ? undefined
+                : squads[clubId]?.teamStyle ?? null,
         };
       }
       const offline = !p.onlinePlayerIds.includes(human.playerId);
@@ -588,6 +623,7 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
             home,
             away,
             conditions: st.conditions,
+            rng: createMatchRng(`${mpH2HPreMatchKey(spec, st.seasonKey)}:instant`),
           });
           await publishMatch(finishedMatch);
           return;
@@ -604,6 +640,8 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
             home,
             away,
             conditions: st.conditions,
+            // v12.77 seeded halves (no unseeded random): a re-run of the same step plays the same match
+            rng: createMatchRng(`${mpH2HPreMatchKey(spec, st.seasonKey)}:h1`),
           }),
         );
         return;
@@ -627,8 +665,53 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
             away,
             conditions: st.conditions,
             existingMatch: match,
+            rng: createMatchRng(`${match.matchId}:skip:${match.phase}`),
           });
           await publishMatch(finishedMatch);
+          return;
+        }
+      }
+
+      // v12.77 a friend's mid-half order: the rest of the half is played again a few minutes ahead of
+      // both screens (one order per tick; a too-late one is consumed and rides on the next break)
+      const liveHalf = mpLiveHalfOf(match.phase);
+      if (liveHalf) {
+        const orderSides = [
+          ['host', spec.homeClubId],
+          ['guest', spec.awayClubId],
+        ] as const;
+        for (const [side, clubId] of orderSides) {
+          const human = st.humans.find((h) => h.clubId === clubId);
+          const row = p.players.find((r) => r.player_id === human?.playerId);
+          const pending = readPendingMpLiveOrder(row?.tactic_submission, match);
+          if (!pending || !pending.key.startsWith(`live:${match.matchId}:${side}:`)) continue;
+          const home = fallbackSide(st, squads, spec.homeClubId, match);
+          const away = fallbackSide(st, squads, spec.awayClubId, match);
+          if (!home || !away) return;
+          const atMinute = resolveMpLiveOrderMinute({
+            half: liveHalf,
+            requestedMinute: pending.requestedMinute,
+          });
+          const played =
+            atMinute === null
+              ? null
+              : playMpH2HLiveOrder({
+                  spec,
+                  match,
+                  home,
+                  away,
+                  conditions: st.conditions,
+                  side,
+                  orderKey: pending.key,
+                  atMinute,
+                  directives: pending.sub.touchlineDirectives ??
+                    (side === 'host'
+                      ? match.hostTouchlineDirectives
+                      : match.guestTouchlineDirectives) ?? { tempo: 'balanced', manMark: null },
+                  playerTactics: pending.sub.playerTactics,
+                  rng: createMatchRng(`${match.matchId}:${pending.key}`),
+                });
+          await publishMatch(played ?? markMpLiveOrderConsumed(match, pending.key));
           return;
         }
       }
@@ -673,14 +756,26 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         const s = sides(`halftime:${match.matchId}`);
         if (!s) return;
         await publishMatch(
-          secondHalfMpH2H({ spec, match, ...s, conditions: st.conditions }),
+          secondHalfMpH2H({
+            spec,
+            match,
+            ...s,
+            conditions: st.conditions,
+            rng: createMatchRng(`${match.matchId}:h2`),
+          }),
         );
       } else if (match.phase === 'second_half') {
         if (mpH2HNeedsExtraTime(spec, match)) {
           const s = sides(`extra_time_break:${match.matchId}`);
           if (!s) return;
           await publishMatch(
-            extraTimeFirstHalfMpH2H({ spec, match, ...s, conditions: st.conditions }),
+            extraTimeFirstHalfMpH2H({
+              spec,
+              match,
+              ...s,
+              conditions: st.conditions,
+              rng: createMatchRng(`${match.matchId}:et1`),
+            }),
           );
         } else {
           await finishIfAcked();
@@ -689,7 +784,13 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
         const s = sides(`extra_time_ht:${match.matchId}`);
         if (!s) return;
         await publishMatch(
-          extraTimeSecondHalfMpH2H({ spec, match, ...s, conditions: st.conditions }),
+          extraTimeSecondHalfMpH2H({
+            spec,
+            match,
+            ...s,
+            conditions: st.conditions,
+            rng: createMatchRng(`${match.matchId}:et2`),
+          }),
         );
       } else {
         await finishIfAcked();
@@ -833,6 +934,9 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
                 : undefined,
             starterIds: toIdList(action.payload.starterIds),
             benchIds: toIdList(action.payload.benchIds),
+            playerTactics:
+              'playerTactics' in action.payload ? action.payload.playerTactics : undefined,
+            teamStyle: 'teamStyle' in action.payload ? action.payload.teamStyle : undefined,
           });
           if (updatedSquad) {
             nextSquads = { ...nextSquads, [human.clubId]: updatedSquad };
@@ -1151,5 +1255,5 @@ export function useMpLeagueHost(inputs: HostInputs): MpLeagueHostApi {
     };
   }, [inputs.enabled]);
 
-  return { hostMissing, hostError, forceResume, setAutoMs, wakeNow };
+  return { hostMissing, hostError, retryHostLoad, forceResume, setAutoMs, wakeNow };
 }

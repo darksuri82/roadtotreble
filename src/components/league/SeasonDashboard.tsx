@@ -2263,6 +2263,14 @@ export function SeasonDashboard() {
             matchKey: currentMatchKey,
           });
         }}
+        onStoppedForStoryBigMatch={(name) => {
+          setSkipFlowState('idle');
+          setActiveTab('match');
+          setSpotlightStopNotice({
+            message: `⭐ 빅매치 · ${name}전 앞에서 스킵을 멈췄습니다`,
+            matchKey: currentMatchKey,
+          });
+        }}
         onClose={() => setSkipFlowState('idle')}
       />
 

@@ -45,6 +45,7 @@ import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
+import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 
 function shortFormationLabel(id: FormationId): string {
   if (id === '4-4-2-diamond') return '4-4-2◇';
@@ -232,18 +233,18 @@ function RevealFormationPitch({
                 const style = SYNERGY_LINE_COLORS[lineType];
                 return (
                   <g key={`${link.fromIndex}-${link.toIndex}-${lineType}`}>
-                    <line
-                      x1={fromSlot.x + ox}
-                      y1={fromSlot.y + oy}
-                      x2={toSlot.x + ox}
-                      y2={toSlot.y + oy}
-                      stroke={style.glow}
-                      strokeOpacity={
-                        hasAnyFocus ? (isLinkFocused ? 0.9 : 0.15) : 0.55
-                      }
-                      strokeWidth={strokeWidth * 2.1}
-                      strokeLinecap="round"
-                    />
+                    {isLinkFocused && (
+                      <line
+                        x1={fromSlot.x + ox}
+                        y1={fromSlot.y + oy}
+                        x2={toSlot.x + ox}
+                        y2={toSlot.y + oy}
+                        stroke={style.glow}
+                        strokeOpacity={0.5}
+                        strokeWidth={strokeWidth * 1.8}
+                        strokeLinecap="round"
+                      />
+                    )}
                     <line
                       x1={fromSlot.x + ox}
                       y1={fromSlot.y + oy}
@@ -312,9 +313,9 @@ function RevealFormationPitch({
             <div
               className={`relative flex flex-col items-center justify-center rounded-lg px-1.5 py-0.5 min-w-[50px] sm:min-w-[60px] max-w-[82px] text-center shadow-md transition-colors ${
                 isLegend
-                  ? 'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90 shadow-[0_0_10px_rgba(251,191,36,0.34)]'
+                  ? 'bg-gradient-to-b from-amber-950/95 via-stone-900/95 to-amber-950/95 border border-amber-400/90'
                   : isSuperstar
-                    ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85 shadow-[0_0_10px_rgba(34,211,238,0.28)]'
+                    ? 'bg-gradient-to-b from-cyan-950/95 via-panel/95 to-cyan-950/95 border border-cyan-400/85'
                     : isWorldclass
                       ? 'bg-gradient-to-b from-sky-950/90 via-raised/95 to-sky-950/90 border border-sky-400/65'
                       : 'bg-panel/95 border border-line-strong hover:border-slate-500/80'
@@ -370,7 +371,7 @@ function RevealFormationPitch({
                 {managerBonus > 0 && (
                   <span
                     title={`감독 궁합 (+${managerBonus})`}
-                    className="text-[8px] font-bold text-amber-300 leading-none drop-shadow-[0_0_2px_rgba(251,191,36,0.45)]"
+                    className="text-[8px] font-bold text-amber-300 leading-none"
                   >
                     ★
                   </span>
@@ -389,7 +390,7 @@ function RevealFormationPitch({
               </span>
             </div>
 
-            <span className="mt-0.5 rounded bg-canvas/85 px-1 py-0.2 text-[7.5px] font-bold tracking-wider text-slate-400">
+            <span className="mt-0.5 rounded bg-canvas/85 px-1 py-px text-[7.5px] font-bold tracking-wider text-slate-400">
               {slot.label}
             </span>
           </div>
@@ -457,6 +458,7 @@ export function PreKickoffRevealModal({
       tactic: hostSub.tactic,
       managerTraitId: hostTraitId,
       managerOvr: 86,
+      playerTactics: hostSub.playerTactics ?? null,
     }).tacticalFit;
     return { chem, ratings, fit };
   }, [hostSub, hostTraitId]);
@@ -482,6 +484,7 @@ export function PreKickoffRevealModal({
       tactic: guestSub.tactic,
       managerTraitId: guestTraitId,
       managerOvr: 86,
+      playerTactics: guestSub.playerTactics ?? null,
     }).tacticalFit;
     return { chem, ratings, fit };
   }, [guestSub, guestTraitId]);
@@ -498,6 +501,7 @@ export function PreKickoffRevealModal({
         tactic: mySub.tactic,
         managerTraitId: myTrait,
         managerOvr: 86,
+        playerTactics: mySub.playerTactics ?? null,
       },
       {
         starters: oppSub.starters,
@@ -505,6 +509,7 @@ export function PreKickoffRevealModal({
         tactic: oppSub.tactic,
         managerTraitId: oppTrait,
         managerOvr: 86,
+        playerTactics: oppSub.playerTactics ?? null,
       },
     );
   }, [isHost, hostSub, guestSub, hostTraitId, guestTraitId]);
@@ -610,6 +615,7 @@ export function PreKickoffRevealModal({
         targetPlayerId: selectedDraftTarget.id,
         targetPlayerName: selectedDraftTarget.name,
       },
+      focus: myTouchlineDirectives.focus ?? null,
     });
     setManMarkPickerOpen(false);
   };
@@ -619,6 +625,7 @@ export function PreKickoffRevealModal({
     onChangeMyTouchlineDirectives({
       tempo: myTouchlineDirectives.tempo,
       manMark: null,
+      focus: myTouchlineDirectives.focus ?? null,
     });
     setManMarkPickerOpen(false);
   };
@@ -658,9 +665,7 @@ export function PreKickoffRevealModal({
             </span>
             <span className="shrink-0 font-mono text-[11px] text-slate-500 tabular-nums">#{roomCode}</span>
           </div>
-          <span className="text-[11px] text-slate-400 break-keep">
-            선수 클릭 시 상세 능력치 확인 · 2x 동기화 중계
-          </span>
+          <span className="hud-chip border-sky-500/40 text-sky-200">2x 동기화 중계</span>
         </div>
 
         {/* Scrollable Comparison Body */}
@@ -670,6 +675,222 @@ export function PreKickoffRevealModal({
               {errorMsg}
             </div>
           )}
+
+          {/* v12.77 my kickoff orders first (one thumb on 360px), then both line-ups */}
+          <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="inline-flex items-center rounded-lg border border-line p-0.5">
+                {(
+                  [
+                    {
+                      id: 'park' as LiveTempoMode,
+                      label: '🔒 잠그기',
+                      title: '수비 라인 하강 · 블록 압축 (양 팀 xG 하락)',
+                      activeCls:
+                        'bg-sky-500/15 text-sky-200 border border-sky-400/50',
+                    },
+                    {
+                      id: 'balanced' as LiveTempoMode,
+                      label: '⚖️ 균형',
+                      title: '기본 전술 템포 유지',
+                      activeCls:
+                        'bg-hover text-white border border-line-strong',
+                    },
+                    {
+                      id: 'all_out' as LiveTempoMode,
+                      label: '🔥 총공세',
+                      title: '전방 압박·박스 침투 극대화 (체력 소모·역습 허용↑)',
+                      activeCls:
+                        'bg-rose-500/[0.12] text-rose-200 border border-rose-500/40',
+                    },
+                  ] as const
+                ).map((opt) => {
+                  const isActive = myTouchlineDirectives.tempo === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      disabled={touchlineLocked}
+                      title={opt.title}
+                      onClick={() =>
+                        onChangeMyTouchlineDirectives({
+                          tempo: opt.id,
+                          manMark: myTouchlineDirectives.manMark ?? null,
+                          focus: myTouchlineDirectives.focus ?? null,
+                        })
+                      }
+                      className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
+                        isActive
+                          ? opt.activeCls
+                          : 'border border-transparent text-slate-400 hover:text-slate-200'
+                      } ${touchlineLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                {activeMarkTarget && activeMarkMarker && (
+                  <span className="hud-chip inline-block max-w-full truncate border-amber-400/35 bg-amber-500/10 py-0.5 text-amber-200">
+                    {activeMarkMarker.name} → {activeMarkTarget.name}
+                  </span>
+                )}
+                <button
+                  id="mp-reveal-manmark-btn"
+                  type="button"
+                  disabled={touchlineLocked || markableOppCandidates.length === 0}
+                  onClick={handleOpenRevealMarkPicker}
+                  className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
+                    activeMarkTarget && activeMarkMarker
+                      ? 'border-amber-400/55 bg-amber-500/12 text-amber-200'
+                      : 'border-line-strong text-slate-200 hover:border-amber-400/45 hover:text-amber-200'
+                  } ${touchlineLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                >
+                  <Target className="w-3 h-3 shrink-0" />
+                  {activeMarkTarget && activeMarkMarker ? '마크 변경' : '1:1 에이스 마크'}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="shrink-0 text-[10px] font-semibold text-slate-500">지시</span>
+              <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 시작 지시">
+                {LIVE_FOCUS_UI.map((opt) => {
+                  const isActive = myTouchlineDirectives.focus === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      title={opt.title}
+                      aria-pressed={isActive}
+                      disabled={touchlineLocked}
+                      onClick={() =>
+                        onChangeMyTouchlineDirectives({
+                          tempo: myTouchlineDirectives.tempo,
+                          manMark: myTouchlineDirectives.manMark ?? null,
+                          focus: isActive ? null : opt.id,
+                        })
+                      }
+                      className={`flex min-h-9 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-0.5 py-1 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
+                        isActive
+                          ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
+                          : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
+                      } ${touchlineLocked ? '' : 'cursor-pointer'}`}
+                    >
+                      <LiveFocusGlyph focus={opt.id} dir={isHost ? 1 : -1} />
+                      <span className="max-w-full truncate text-[9.5px] font-bold leading-none">{opt.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {manMarkPickerOpen && !touchlineLocked && (
+              <div className="rounded-md bg-panel p-2.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <label className="flex items-center gap-2 flex-1 min-w-[200px]">
+                    <span className="text-[10px] font-bold text-rose-300 whitespace-nowrap">
+                      상대 타깃
+                    </span>
+                    <select
+                      value={selectedDraftTarget?.id ?? ''}
+                      onChange={(e) => setDraftMarkTargetId(e.target.value)}
+                      className="h-8 flex-1 min-w-0 rounded-md border border-line-strong bg-canvas px-2.5 text-[11px] font-semibold text-slate-100"
+                    >
+                      {markableOppCandidates.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} ({p.mainPositions[0] ?? p.position} · OVR {p.ovr})
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {selectedDraftMarkerEntry && selectedDraftTarget && (
+                    <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/8 px-2 py-1 text-[10px] tabular-nums whitespace-nowrap">
+                      <span className="text-slate-400">봉쇄</span>
+                      <strong className="text-emerald-300">
+                        -{selectedDraftMarkerEntry.suit.estimatedTargetSuppressionPct}%
+                      </strong>
+                      <span className="text-slate-600">·</span>
+                      <strong className="text-sky-300">
+                        xG -{selectedDraftMarkerEntry.suit.estimatedOppXgSuppress.toFixed(2)}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto pr-0.5">
+                  {rankedMarkerCandidates.map(({ player, suit }) => {
+                    const isSelected =
+                      player.id === (selectedDraftMarkerEntry?.player.id ?? '');
+                    const tierBadgeCls =
+                      suit.tier === 'optimal'
+                        ? 'border-emerald-400/55 bg-emerald-500/15 text-emerald-200'
+                        : suit.tier === 'good'
+                          ? 'border-sky-400/45 bg-sky-500/15 text-sky-200'
+                          : suit.tier === 'fair'
+                            ? 'border-line text-slate-400'
+                            : 'border-rose-500/35 bg-rose-500/10 text-rose-300';
+                    return (
+                      <button
+                        key={player.id}
+                        type="button"
+                        onClick={() => setDraftMarkMarkerId(player.id)}
+                        className={`flex min-h-8 min-w-0 items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-left text-[10.5px] transition-colors duration-150 cursor-pointer ${
+                          isSelected
+                            ? 'border-amber-400/70 bg-amber-500/12 text-white'
+                            : 'border-line text-slate-300 hover:bg-hover'
+                        }`}
+                      >
+                        <span className="min-w-0 truncate font-bold">
+                          {player.name}{' '}
+                          <span className="text-slate-400 font-normal">
+                            ({player.mainPositions[0] ?? player.position})
+                          </span>
+                        </span>
+                        <span
+                          className={`rounded border px-1.5 py-0.5 text-[9px] font-bold shrink-0 whitespace-nowrap ${tierBadgeCls}`}
+                        >
+                          {suit.tier === 'optimal'
+                            ? '★ 최적'
+                            : suit.tier === 'good'
+                              ? '✓ 추천'
+                              : suit.tierLabel}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-line">
+                  {activeManMark && (
+                    <button
+                      type="button"
+                      onClick={handleClearRevealMark}
+                      className="btn-ghost min-h-8 border-rose-500/40 px-2.5 text-[10.5px] text-rose-300 hover:text-rose-200"
+                    >
+                      마크 해제
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setManMarkPickerOpen(false)}
+                    className="btn-ghost min-h-8 px-2.5 text-[10.5px] text-slate-300 hover:text-white"
+                  >
+                    닫기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleConfirmRevealMark}
+                    className="btn-ghost min-h-8 bg-raised hover:bg-hover border-amber-400/50 px-3 text-[10.5px] text-amber-200"
+                  >
+                    마크 적용
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Side-by-Side Formation Pitches */}
           <div className="stagger-in grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -818,188 +1039,6 @@ export function PreKickoffRevealModal({
             )}
           </div>
 
-          {/* Pre-Kickoff Touchline Directives (Tempo + Revealed 1:1 Man-Marking) */}
-          <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="inline-flex items-center rounded-lg border border-line p-0.5">
-                {(
-                  [
-                    {
-                      id: 'park' as LiveTempoMode,
-                      label: '🔒 잠그기',
-                      title: '수비 라인 하강 · 블록 압축 (양 팀 xG 하락)',
-                      activeCls:
-                        'bg-sky-500/15 text-sky-200 border border-sky-400/50',
-                    },
-                    {
-                      id: 'balanced' as LiveTempoMode,
-                      label: '⚖️ 균형',
-                      title: '기본 전술 템포 유지',
-                      activeCls:
-                        'bg-hover text-white border border-line-strong',
-                    },
-                    {
-                      id: 'all_out' as LiveTempoMode,
-                      label: '🔥 총공세',
-                      title: '전방 압박·박스 침투 극대화 (체력 소모·역습 허용↑)',
-                      activeCls:
-                        'bg-rose-500/[0.12] text-rose-200 border border-rose-500/40',
-                    },
-                  ] as const
-                ).map((opt) => {
-                  const isActive = myTouchlineDirectives.tempo === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={touchlineLocked}
-                      title={opt.title}
-                      onClick={() =>
-                        onChangeMyTouchlineDirectives({
-                          tempo: opt.id,
-                          manMark: myTouchlineDirectives.manMark ?? null,
-                        })
-                      }
-                      className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
-                        isActive
-                          ? opt.activeCls
-                          : 'border border-transparent text-slate-400 hover:text-slate-200'
-                      } ${touchlineLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                {activeMarkTarget && activeMarkMarker && (
-                  <span className="hud-chip inline-block max-w-full truncate border-amber-400/35 bg-amber-500/10 py-0.5 text-amber-200">
-                    {activeMarkMarker.name} → {activeMarkTarget.name}
-                  </span>
-                )}
-                <button
-                  id="mp-reveal-manmark-btn"
-                  type="button"
-                  disabled={touchlineLocked || markableOppCandidates.length === 0}
-                  onClick={handleOpenRevealMarkPicker}
-                  className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
-                    activeMarkTarget && activeMarkMarker
-                      ? 'border-amber-400/55 bg-amber-500/12 text-amber-200'
-                      : 'border-line-strong text-slate-200 hover:border-amber-400/45 hover:text-amber-200'
-                  } ${touchlineLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
-                >
-                  <Target className="w-3 h-3 shrink-0" />
-                  {activeMarkTarget && activeMarkMarker ? '마크 변경' : '1:1 에이스 마크'}
-                </button>
-              </div>
-            </div>
-
-            {manMarkPickerOpen && !touchlineLocked && (
-              <div className="rounded-md bg-panel p-2.5 space-y-2">
-                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-                  <label className="flex items-center gap-2 flex-1 min-w-[200px]">
-                    <span className="text-[10px] font-bold text-rose-300 whitespace-nowrap">
-                      상대 타깃
-                    </span>
-                    <select
-                      value={selectedDraftTarget?.id ?? ''}
-                      onChange={(e) => setDraftMarkTargetId(e.target.value)}
-                      className="h-8 flex-1 min-w-0 rounded-md border border-line-strong bg-canvas px-2.5 text-[11px] font-semibold text-slate-100"
-                    >
-                      {markableOppCandidates.map((p) => (
-                        <option key={p.id} value={p.id}>
-                          {p.name} ({p.mainPositions[0] ?? p.position} · OVR {p.ovr})
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {selectedDraftMarkerEntry && selectedDraftTarget && (
-                    <div className="flex items-center gap-1.5 rounded-md bg-emerald-500/8 px-2 py-1 text-[10px] tabular-nums whitespace-nowrap">
-                      <span className="text-slate-400">봉쇄</span>
-                      <strong className="text-emerald-300">
-                        -{selectedDraftMarkerEntry.suit.estimatedTargetSuppressionPct}%
-                      </strong>
-                      <span className="text-slate-600">·</span>
-                      <strong className="text-sky-300">
-                        xG -{selectedDraftMarkerEntry.suit.estimatedOppXgSuppress.toFixed(2)}
-                      </strong>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-36 overflow-y-auto pr-0.5">
-                  {rankedMarkerCandidates.map(({ player, suit }) => {
-                    const isSelected =
-                      player.id === (selectedDraftMarkerEntry?.player.id ?? '');
-                    const tierBadgeCls =
-                      suit.tier === 'optimal'
-                        ? 'border-emerald-400/55 bg-emerald-500/15 text-emerald-200'
-                        : suit.tier === 'good'
-                          ? 'border-sky-400/45 bg-sky-500/15 text-sky-200'
-                          : suit.tier === 'fair'
-                            ? 'border-line text-slate-400'
-                            : 'border-rose-500/35 bg-rose-500/10 text-rose-300';
-                    return (
-                      <button
-                        key={player.id}
-                        type="button"
-                        onClick={() => setDraftMarkMarkerId(player.id)}
-                        className={`flex min-h-8 min-w-0 items-center justify-between gap-1.5 rounded-md border px-2 py-1 text-left text-[10.5px] transition-colors duration-150 cursor-pointer ${
-                          isSelected
-                            ? 'border-amber-400/70 bg-amber-500/12 text-white'
-                            : 'border-line text-slate-300 hover:bg-hover'
-                        }`}
-                      >
-                        <span className="min-w-0 truncate font-bold">
-                          {player.name}{' '}
-                          <span className="text-slate-400 font-normal">
-                            ({player.mainPositions[0] ?? player.position})
-                          </span>
-                        </span>
-                        <span
-                          className={`rounded border px-1.5 py-0.5 text-[9px] font-bold shrink-0 whitespace-nowrap ${tierBadgeCls}`}
-                        >
-                          {suit.tier === 'optimal'
-                            ? '★ 최적'
-                            : suit.tier === 'good'
-                              ? '✓ 추천'
-                              : suit.tierLabel}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <div className="flex flex-wrap items-center justify-end gap-1.5 pt-2 border-t border-line">
-                  {activeManMark && (
-                    <button
-                      type="button"
-                      onClick={handleClearRevealMark}
-                      className="btn-ghost min-h-8 border-rose-500/40 px-2.5 text-[10.5px] text-rose-300 hover:text-rose-200"
-                    >
-                      마크 해제
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setManMarkPickerOpen(false)}
-                    className="btn-ghost min-h-8 px-2.5 text-[10.5px] text-slate-300 hover:text-white"
-                  >
-                    닫기
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleConfirmRevealMark}
-                    className="btn-ghost min-h-8 bg-raised hover:bg-hover border-amber-400/50 px-3 text-[10.5px] text-amber-200"
-                  >
-                    마크 적용
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Real 5-Zone Tactical Matchup Strip (from MY perspective) */}
           <div className="rounded-lg border border-line bg-canvas p-3 space-y-2">
             <div className="hud-title text-xs">
@@ -1034,7 +1073,7 @@ export function PreKickoffRevealModal({
               type="button"
               disabled={busy || !bothReady}
               onClick={onHostKickoff}
-              className="btn-primary gap-2 px-5 py-2.5 text-sm"
+              className={`${bothReady ? 'btn-primary' : 'btn-ghost'} gap-2 px-5 py-2.5 text-sm`}
             >
               {busy ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

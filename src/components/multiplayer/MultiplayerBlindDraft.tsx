@@ -43,6 +43,7 @@ import type {
 } from '../../types/multiplayer';
 import type { Player, SubPosition } from '../../types/player';
 import { ManagerFitBadge } from '../common/ManagerFitBadge';
+import { TwoTapConfirmButton } from '../common/TwoTapConfirmButton';
 import { PitchBoard } from '../common/PitchBoard';
 import type { SlotRef } from '../common/PitchBoard';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
@@ -569,14 +570,20 @@ export function MultiplayerBlindDraft({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={onLeaveRoom}
-            className="btn-ghost h-8 gap-1 px-2.5 text-[11px] text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
+          <TwoTapConfirmButton
+            onConfirm={onLeaveRoom}
+            confirmLabel={
+              <>
+                <LogOut className="w-3 h-3" />
+                한 번 더 눌러 나가기
+              </>
+            }
+            className="btn-ghost h-9 gap-1 px-2.5 text-[11px]"
+            idleClassName="text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
           >
             <LogOut className="w-3 h-3" />
             나가기
-          </button>
+          </TwoTapConfirmButton>
         </div>
       </div>
 
@@ -782,14 +789,21 @@ export function MultiplayerBlindDraft({
                     />
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={handleAutoComplete}
-                    className="btn-ghost h-8 gap-1 px-2.5 text-[11px] text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200"
+                  <TwoTapConfirmButton
+                    onConfirm={handleAutoComplete}
+                    confirmLabel={
+                      <>
+                        <FastForward className="w-3 h-3" />
+                        남은 {16 - myFilledCount}픽 자동 채우기
+                      </>
+                    }
+                    armedClassName="border-emerald-400/60 bg-emerald-500/10 text-emerald-200"
+                    className="btn-ghost h-9 gap-1 px-2.5 text-[11px]"
+                    idleClassName="text-slate-300 hover:border-emerald-400/50 hover:text-emerald-200"
                   >
                     <FastForward className="w-3 h-3" />
                     자동 완성
-                  </button>
+                  </TwoTapConfirmButton>
                 </div>
 
                 <RouletteReelsView

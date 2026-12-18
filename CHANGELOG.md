@@ -5,6 +5,47 @@
 
 ---
 
+## [v12.77.0] - 2026-12-18 — 멀티 개인역할 · 실시간 지시 · 조용한 자동 진행 · 스토리 이어하기
+
+### 멀티 개인 역할 · 세부 전술 (`mpTacticsSync.ts` 신규 · `types/multiplayer.ts` · `types/mpLeague.ts` · `MultiplayerArena.tsx` · `mpLeagueEngine.ts` · `mpLeagueH2H.ts` · `useMpLeagueHost.ts`)
+- `sanitizeMpPlayerTactics(cfg, starters, bench)` · `sanitizeMpTeamStyle`: 네트워크로 오는 역할 · 포커스 · 세트피스 키커 · 교체 정책을 그 경기 선발 · 벤치 기준으로 정리(빠진 선수 역할 제거, 역할 3명 상한). `playerTacticsSignature`로 실제 변화만 비교.
+- 1:1: `MpTacticSubmission.playerTactics/teamStyle` → 킥오프 · 후반 · 연장 전반 · 연장 후반 배리어마다 `resolveBarrierPlayerTactics` · `resolveBarrierTeamStyle`(제출값 우선, 없으면 진행 중 값 — 구버전 클라이언트 호환)로 `buildHumanMatchContext`에 전달하고 `MpMatchState.host/guestPlayerTactics · TeamStyle`에 저장.
+- 멀티리그: `MpLeagueSquadPayload.playerTactics/teamStyle`, `MpLeagueSquadEditor` [선수 전술] 탭(`TeamStylePanel` · `PlayerTacticsPanel`), `applyMpLeagueTacticsUpdate` · `buildHumanMatchSetup` · 즉시 맞대결 · `MpH2HSideInput`까지 전 경로 전달. 값이 없으면 예전 계산 그대로(하위 호환).
+- 빅게임 특성: `isMpH2HBigKnockout(spec)`(챔스 토너먼트 · 컵 3라운드 이상 · 결승) → 맞대결 7개 `buildCtx` 호출에 `isBigKnockout`, `simulateHumanVsAi({ bigKnockout })`(컵 4강 · 결승, 챔스 토너먼트).
+- `matchEngine.ts`: `resimulateRemainingFirstHalf` · `resimulateRemainingSecondHalf`가 `opponentUserContext`(상대 감독의 실제 컨텍스트)를 받음. 상대 컨텍스트가 있으면(PvP) 각 쪽의 `halftimeAdjusted` · `halftimeSubsMade`를 배리어 값 그대로 두고, 상대 하프타임 교체 선수 fresh-sub 맵도 골 가중에 반영. 싱글 · 스토리 · 드림은 상대 컨텍스트가 없어 결과 불변.
+
+### 경기 중 실시간 지시 (`mpTacticsSync.ts` · `MultiplayerArena.tsx` · `MpLeagueH2HView.tsx` · `useMpLeagueHost.ts` · `LiveMatchBroadcast.tsx` · `LiveRoleQuickPanel.tsx` 신규 · `MpOpeningOrdersRow.tsx` 신규)
+- 배리어 단계 `live_order`(키 `live:{matchId}:{side}:{seq}`) + `liveOrder { half, requestedMinute }`. 방장은 `resolveMpLiveOrderMinute` = max(하프 시작, floor(max(요청, 관측))) + `MP_LIVE_ORDER_LEAD_MINUTES` 4, 전반 42 · 후반 87 초과면 거절 → `playMpLiveOrder` / `playMpH2HLiveOrder`(해당 분 이전 이벤트 보존, 시드 `createMatchRng(matchId:orderKey)`) 또는 `markMpLiveOrderConsumed`(다음 휴식 반영).
+- 후반 지시: 보낸 쪽 컨텍스트만 `halftimeAdjusted: true`(싱글의 라이브 변경과 같은 규칙), 상대는 배리어 값 유지.
+- 중복 · 재생 방지: `appliedLiveOrderKeys`(40개 창) + `liveOrderLastSeq { host, guest }` — `isMpLiveOrderHandled`가 키 또는 같은 쪽 최신 seq 이하를 처리됨으로 읽어, 한쪽이 창을 밀어내도 오래된 지시가 다시 재생되지 않음. 새 지시 seq는 `nextMpLiveOrderSeq`(시계 · 최신 처리 seq+1 중 큰 값). 감독당 `MP_LIVE_ORDER_MAX_PER_SIDE` 12회(클라이언트도 초과 시 보내지 않고 휴식 반영).
+- `useMpLiveSyncLag.ts`(신규): 하프를 처음부터 본 화면만 시점을 앎. 백그라운드에 있던 시간 ÷ `MP_SYNC_MIN_MS_PER_MINUTE` 450ms만큼 요청 분을 늦추고, 하프 중간에 들어온(새로고침) 화면은 null → 다음 휴식 반영('재접속 화면 · 후반 지시 마감').
+- 90분 판정 대기: `LiveMatchBroadcastOverride.holdFullTimeDecision` — 양쪽 행에 처리 안 된 후반 지시(또는 내 지시 pending)가 있으면 연장 · 종료 판정을 최대 `MP_FULL_TIME_HOLD_MAX_MS` 6초 미룸(`decideSecondHalfEnd` 분리, 보류 중 `halfCompleted` false).
+- 미니 전술 탭: 중계 [지시] · [역할 n/3](`LiveRoleQuickPanel`, `applyPlayerTacticsEdit`), `touchlineLockerOnly: false`, 지시 칩(`n'부터 반영` · `하프타임에 반영` · `연장 돌입 시 반영`) · 반영 로그(`liveOrderLog` 24개). 멀티리그 킥오프 전 첫 지시 `MpOpeningOrdersRow`.
+
+### 1:1 안정성 (`MultiplayerArena.tsx` · `MultiplayerBlindDraft.tsx` · `multiplayerService.ts` · `TwoTapConfirmButton.tsx` 신규)
+- 하프 · 연장 시드: `createMatchRng('{matchId}:h1|h2|et1|et2')` (무시드 난수 0건).
+- 결과 확인: `result_ack`(`ack:{matchId}`) — 실패 시 1.5s · 3s · 4.5s 재전송, 방장 재대결은 상대 ack 또는 오프라인, 최대 `MP_REMATCH_ACK_WAIT_MS` 45초 대기. 끝난 경기에 다시 들어오면 실제로 뛴 명단으로 동기화하고 지시는 '경기 종료 · 지시 마감'.
+- 대기 해소: `catchUpAvailable`(상대가 다음 배리어에 있을 때 건너뛰기), 휴식 중 30초(`MP_ABSENT_BREAK_GRACE_MS`) 넘게 오프라인인 게스트는 기존 전술로 자동 제출, 이미 결과를 닫은 게스트(`ack`)가 연장 배리어를 막으면 4초(`MP_CLOSED_GUEST_BREAK_GRACE_MS`) 뒤 자동 제출. 경기가 끝났는데 라커룸에 남은 화면은 로컬 단계를 해제.
+- 나가기 · 자동 채우기는 `TwoTapConfirmButton`(한 번 더 눌러 확인, `idleClassName` · `armedClassName`).
+
+### 멀티리그 자동 진행 팝업 (`mpLeaguePopupPolicy.ts` 신규 · `MpLeagueRoot.tsx` · `MpLeagueDashboard.tsx` · `MpAutoReadyCountdown.tsx` 신규 · `MpUclMatchPreviewModal.tsx`)
+- `isMpInjuryAlertBlocking`(선발 · 2경기 이상만 차단), `resolveMpUclKoPrepMode`(blocking: 친구 아닌 구단 1차전 · 결승 / auto_leg2 / friend_tie / spectate), `isMpLosingStreak`(3연패), `isMpBigMatch`.
+- 대시보드 `#mpl-key-moment-chips`(부상 · 간파 · 각성 조짐 · 빅매치 · 연패 칩 → 누르면 해당 창), `#mpl-ucl-ko-prep-banner`, 2차전 `MP_UCL_LEG2_AUTO_READY_SECONDS` 10초 자동 준비(스쿼드 편집 · 저장 중 `paused`, 닫으면 key 변경으로 다시 10초).
+- 1Hz 잠금 카운트다운을 `MpLockNotesText` 메모 컴포넌트로 분리(대시보드 전체 1초 리렌더 제거). 방장 데이터 없음 배너 + [다시 시도](`retryHostLoad`) · [나가기].
+- 맞대결 블라인드: 사전 잠금은 킥오프 때만 스쿼드로 저장(`pendingPreLockRef`), 새로고침 뒤에는 내 행의 `pre_match` 제출(`mpH2HPreMatchKey`)을 읽어 저장(`isSameMpLineup`로 중복 저장 방지).
+- 터치 영역: 멀티리그 컴포넌트 10개의 높이 미지정 소형 버튼 42개 `min-h-8`, 맞대결 스킵 버튼은 `topBarAction`으로 중계 상단 바에(관전자는 '관전 중' 칩). 글로우 그림자 2곳(`MpLeagueDraftBoard` · `MpLeagueTransferModal`) 제거.
+
+### 스토리 모드 (`saveRecovery.ts` · `GameContext.tsx` · `storyModeEngine.ts` · `StoryModeHub.tsx` · `StoryChecklistTracker.tsx` · `StorySummaryCard.tsx` · `FastSimModal.tsx` · `SeasonDashboard.tsx` · 시나리오 데이터)
+- 이어하기: `rtt_last_active_slot_v1`(`markLastActiveSlot` — 슬롯이 바뀔 때만 1회 기록, 다른 탭의 `storage` 이벤트로 캐시 무효화) → `bootGameState`가 마지막 슬롯이 story면 스토리 세이브로 부팅. `rtt_story_mode_active_meta_v1`(시나리오 · 시즌 · 완료 여부)로 허브 배너, 다른 시나리오 덮어쓰기는 3.2초 두 번 누르기.
+- `START_STORY_SEASON`은 `story_setup`에서만 동작(두 번 눌러도 재시작 없음). 여러 경기 스킵은 시작 라운드 이후 `bigMatchClubIds` 상대 앞에서 정지(`onStoppedForStoryBigMatch`).
+- 트래커 360px 기본 접힘 + 선택 기억(`rtt_story_tracker_expanded_v1`), 결산 [다음 시나리오 →] 주 버튼.
+- 불러오기 능력치 고정: `migrateYouthAndFaOnSaveLoad`의 v12.48 `repairUnderstatedSubAttributes`는 스토리 세이브에서 건너뜀(`repairSheet`). 손으로 정한 시나리오 능력치(`f`)가 OVR보다 3 이상 낮은 0304 콜 · 비에이라 · 베르캄프, 1819 케인이 첫 불러오기에서만 올라가던 문제(싱글 선수 DB 2177명은 해당 0명이라 커리어는 그대로 복구).
+- 데이터: `bri_0910` 약칭 BAR→BRI, `b04_1314` LEV→B04(시나리오 내 약칭 중복 0건 테스트), 사비 알론소 표기, 2018-19 토트넘 '이적시장 제도 도입 이후 프리미어리그 최초 여름 영입 0명', 퍼거슨 발언 문구, 기자회견 `pc_team_18_media_mindgames` 도박사 배당률 문구.
+
+### 검증
+- 신규 `v1277MpTacticsSyncAndLiveOrders.test.ts` 24건(정리 · 지시 분 · 결정적 킥오프 · 지시 재계산 보존 · 소비/보류 · 빅게임 · 팝업 정책 · 연결 · 스토리 · 약칭 중복 · 가드레일 · 후반 지시 공정성 · seq 창 · 연장 역할 · 90분 대기 · 동기 지연 · 2차전 멈춤 · 스토리 불러오기 능력치), `v1172MpUxAndStaminaFix` #3을 새 설계(`touchlineLockerOnly: false` + `playMpLiveOrder`)로 갱신.
+- 2차 재감사(독립 리뷰)에서 나온 9건(후반 지시가 상대 하프타임 효과를 바꿈 · 1:1 연장 역할 누락 · 2차전 카운트다운 미정지 · 늦은 지시로 90분 고착 · 새로고침 화면 지시 시점 · 재대결 ack 단발 · 끝난 경기 빈 명단 · 새로고침 잠금 저장 누락 · 40키 창 재생) 전부 수정.
+
 ## [v12.76.0] - 2026-12-18 — 전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면
 
 ### 개인 플레이 면허 (`pitchIndividualLicense.ts` 신규 · `pitchTacticalAiEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchSimEngine.ts`)

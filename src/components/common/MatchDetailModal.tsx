@@ -18,6 +18,8 @@ export interface MatchDetailModalProps {
   clubsById: Record<string, Club>;
   onSelectPlayer?: (playerId: string) => void;
   onClose: () => void;
+  /** v12.77 multiplayer: whose side is "mine" (single player keeps the user club) */
+  myTeamId?: string;
 }
 
 function MetricBar({
@@ -62,6 +64,7 @@ export function MatchDetailModal({
   clubsById,
   onSelectPlayer,
   onClose,
+  myTeamId = USER_CLUB_ID,
 }: MatchDetailModalProps) {
   const hasTwoLegs = Boolean(tie && tie.stage !== 'final' && tie.leg1 && tie.leg2);
   const [selectedLeg, setSelectedLeg] = useState<1 | 2>(
@@ -200,7 +203,7 @@ export function MatchDetailModal({
               />
               <span
                 className={`mt-1.5 text-xs sm:text-sm font-extrabold leading-tight break-keep ${
-                  activeMatch.homeTeamId === USER_CLUB_ID
+                  activeMatch.homeTeamId === myTeamId
                     ? 'text-emerald-300'
                     : 'text-white'
                 }`}
@@ -259,7 +262,7 @@ export function MatchDetailModal({
               />
               <span
                 className={`mt-1.5 text-xs sm:text-sm font-extrabold leading-tight break-keep ${
-                  activeMatch.awayTeamId === USER_CLUB_ID
+                  activeMatch.awayTeamId === myTeamId
                     ? 'text-emerald-300'
                     : 'text-white'
                 }`}
@@ -492,7 +495,7 @@ export function MatchDetailModal({
                           <ClubTag
                             shortName={evClub.shortName}
                             primaryColor={evClub.primaryColor}
-                            isUserTeam={evClub.id === USER_CLUB_ID}
+                            isUserTeam={evClub.id === myTeamId}
                           />
                         )}
                       <span className="break-keep">{ev.description}</span>
@@ -516,7 +519,7 @@ export function MatchDetailModal({
                       <ClubTag
                         shortName={side.club.shortName}
                         primaryColor={side.club.primaryColor}
-                        isUserTeam={side.club.id === USER_CLUB_ID}
+                        isUserTeam={side.club.id === myTeamId}
                       />
                     )}
                     <span className="truncate">{side.title}</span>

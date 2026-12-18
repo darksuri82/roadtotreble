@@ -1,5 +1,5 @@
 import { Check, Eye, FastForward, Loader2, Play, Star } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { calculateChemistry, calculateTeamRatings } from '../../../engine/chemistryEngine';
 import {
   optimizeBestLineup,
@@ -14,9 +14,31 @@ import {
   mpH2HPreSkipKey,
   mpH2HSkipKey,
 } from '../../../engine/mpLeagueH2H';
+import {
+  applyPlayerTacticsEdit,
+  describeTouchlineChange,
+  mpLiveHalfOf,
+  MP_LIVE_ORDER_MAX_PER_SIDE,
+  mpLiveOrderKey,
+  nextMpLiveOrderSeq,
+  playerTacticsSignature,
+  readMpLiveOrderOutcome,
+  readPendingMpLiveOrder,
+  resolveMpLiveOrderMinute,
+  sanitizeMpPlayerTactics,
+  sanitizeMpTeamStyle,
+} from '../../../engine/mpTacticsSync';
+import type { PlayerTacticsEdit } from '../../../engine/mpTacticsSync';
+import { sanitizeTouchlineDirectives } from '../../../engine/staminaEngine';
+import { setTeamStyleAxisLevel } from '../../../engine/teamStyleEngine';
 import { ModalBodyLock } from '../../../hooks/useBodyScrollLock';
 import type { FormationId, ManagerRouletteState } from '../../../types/game';
-import type { Club, LiveHalftimeState, TacticId } from '../../../types/league';
+import type {
+  Club,
+  LiveHalftimeState,
+  LiveTouchlineDirectives,
+  TacticId,
+} from '../../../types/league';
 import type { MpH2HLive, MpHumanLive, MpLeagueHuman } from '../../../types/mpLeague';
 import type {
   MpMatchPhase,
@@ -26,6 +48,8 @@ import type {
   MpTacticSubmission,
 } from '../../../types/multiplayer';
 import type { Player, SubPosition } from '../../../types/player';
+import type { PlayerTacticsConfig, TeamStyleTweaks } from '../../../types/tactics';
+import { createDefaultPlayerTacticsConfig } from '../../../types/tactics';
 import { JerseySvg } from '../../common/JerseySvg';
 import type { SlotRef } from '../../common/PitchBoard';
 import { PixelManagerAvatar } from '../../common/PixelManagerAvatar';
@@ -33,6 +57,11 @@ import { PlayerDetailModal } from '../../common/PlayerDetailModal';
 import { LiveMatchBroadcast } from '../../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../../league/MatchDayTacticsRoom';
+import { MpOpeningOrdersRow } from '../MpOpeningOrdersRow';
+import { useMpLiveSyncLag } from '../useMpLiveSyncLag';
+
+const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
+const DEFAULT_DIRECTIVES: LiveTouchlineDirectives = { tempo: 'balanced', manMark: null, focus: null };
 
 interface MpLeagueH2HViewProps {
   h2h: MpH2HLive;
@@ -53,6 +82,10 @@ interface EditState {
   tactic: TacticId;
   starters: (Player | null)[];
   bench: (Player | null)[];
+  /** v12.77 touchline orders · individual roles · team style (sent with every lock) */
+  touchline: LiveTouchlineDirectives;
+  playerTactics: PlayerTacticsConfig | null;
+  teamStyle: TeamStyleTweaks | null;
 }
 
 function sideOfMatch(match: MpMatchState, isHome: boolean) {
@@ -63,6 +96,10 @@ function sideOfMatch(match: MpMatchState, isHome: boolean) {
     bench: isHome ? match.hostBench : match.guestBench,
     traitId: isHome ? match.hostManagerTraitId : match.guestManagerTraitId,
     halftimeSubs: isHome ? match.hostHalftimeSubIds : match.guestHalftimeSubIds,
+    touchline: (isHome ? match.hostTouchlineDirectives : match.guestTouchlineDirectives) ?? DEFAULT_DIRECTIVES,
+    timeline: isHome ? match.hostTouchlineTimeline : match.guestTouchlineTimeline,
+    playerTactics: (isHome ? match.hostPlayerTactics : match.guestPlayerTactics) ?? null,
+    teamStyle: (isHome ? match.hostTeamStyle : match.guestTeamStyle) ?? null,
   };
 }
 
@@ -140,12 +177,29 @@ function MpLeagueH2HInner({
   };
 
   const [edit, setEdit] = useState<EditState | null>(null);
+  // v12.77 the newest edit, for handlers that change two things in one tap (a role, then the order)
+  const latestEditRef = useRef<EditState | null>(null);
   const [localPhase, setLocalPhase] = useState<{
     remote: string;
     phase: MpMatchPhase;
   } | null>(null);
   const [submittingKey, setSubmittingKey] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  // v12.77 my latest mid-half order (its chip: "n' 적용" until the host has played it)
+  const [myLiveOrder, setMyLiveOrder] = useState<{
+    key: string | null;
+    matchId: string;
+    label: string;
+    atMinute: number | null;
+    note?: string;
+  } | null>(null);
+  // v12.77 the friend's squad as it stood when this match opened: his pre-match edits stay blind
+  const [oppPayloadAtOpen] = useState(() => {
+    const oppClubId = myClubId === spec.homeClubId ? spec.awayClubId : spec.homeClubId;
+    const opp = humans.find((h) => h.clubId === oppClubId);
+    return players.find((p) => p.player_id === opp?.playerId)?.league_payload ?? null;
+  });
   const [inspected, setInspected] = useState<{
     player: Player;
     slotSubPosition?: SubPosition;
@@ -157,6 +211,10 @@ function MpLeagueH2HInner({
       ? localPhase.phase
       : match.phase
     : null;
+  const liveHalfForLag = mpLiveHalfOf(effectivePhase);
+  const readLiveSyncLag = useMpLiveSyncLag(
+    match && liveHalfForLag ? `${match.matchId}:${liveHalfForLag}` : null,
+  );
 
   const basePayload = viewRow?.league_payload ?? null;
   const base: Omit<EditState, 'key'> | null = match
@@ -167,6 +225,9 @@ function MpLeagueH2HInner({
           tactic: s.tactic,
           starters: hydrateList([...s.starters], viewLive?.awakenedPlayers),
           bench: hydrateList([...s.bench], viewLive?.awakenedPlayers),
+          touchline: s.touchline,
+          playerTactics: s.playerTactics,
+          teamStyle: s.teamStyle,
         };
       })()
     : basePayload
@@ -175,6 +236,9 @@ function MpLeagueH2HInner({
           tactic: basePayload.tactic,
           starters: hydrateList([...basePayload.starters], viewLive?.awakenedPlayers),
           bench: hydrateList([...basePayload.bench], viewLive?.awakenedPlayers),
+          touchline: DEFAULT_DIRECTIVES,
+          playerTactics: basePayload.playerTactics ?? null,
+          teamStyle: basePayload.teamStyle ?? null,
         }
       : null;
 
@@ -233,9 +297,25 @@ function MpLeagueH2HInner({
     );
   }
 
-  const patch = (changes: Partial<EditState>) => {
-    setEdit({ ...current, ...changes, key: remotePhaseKey });
+  const latestCurrent = (): EditState => {
+    const r = latestEditRef.current;
+    return r && r.key === remotePhaseKey ? r : current;
   };
+  const patch = (changes: Partial<EditState>) => {
+    const next: EditState = { ...latestCurrent(), ...changes, key: remotePhaseKey };
+    latestEditRef.current = next;
+    setEdit(next);
+  };
+  const editPlayerTactics = (e: PlayerTacticsEdit) => {
+    if (!isParticipant) return;
+    const cur = latestCurrent();
+    patch({
+      playerTactics: applyPlayerTacticsEdit(cur.playerTactics, e, cur.starters, cur.bench, {
+        includeBench: true,
+      }),
+    });
+  };
+  const oppStartersInPlay = match ? sideOfMatch(match, !viewIsHome).starters : [];
 
   const handleSwap = (from: SlotRef, to: SlotRef) => {
     if (from.area === to.area && from.index === to.index) return;
@@ -263,23 +343,36 @@ function MpLeagueH2HInner({
     tactic: TacticId,
     subIds: string[] = [],
   ) => {
-    const starters = current.starters.filter((p): p is Player => p !== null);
-    const bench = current.bench.filter((p): p is Player => p !== null);
+    const cur = latestCurrent();
+    const starters = cur.starters.filter((p): p is Player => p !== null);
+    const bench = cur.bench.filter((p): p is Player => p !== null);
     if (starters.length < 11) return;
     setSubmittingKey(barrierKey);
+    setSubmitError(null);
+    // v12.77 the blind lock keeps the tempo and the focus (a mark needs the reveal)
+    const touchlineDirectives: LiveTouchlineDirectives =
+      phase === 'pre_match'
+        ? { tempo: cur.touchline.tempo, manMark: null, focus: cur.touchline.focus ?? null }
+        : sanitizeTouchlineDirectives(cur.touchline, starters, oppStartersInPlay);
     try {
       await onSubmitBarrier({
         phase,
         barrierKey,
-        formation: current.formation,
+        formation: cur.formation,
         tactic,
         starters,
         bench,
         subPlayerIds: subIds,
+        touchlineDirectives,
+        playerTactics: sanitizeMpPlayerTactics(cur.playerTactics, starters, bench, {
+          includeBench: true,
+        }),
+        teamStyle: sanitizeMpTeamStyle(cur.teamStyle),
         submittedAt: new Date().toISOString(),
       });
-    } catch {
+    } catch (err) {
       setSubmittingKey(null);
+      setSubmitError(err instanceof Error ? err.message : '전술 전송 실패 · 다시 눌러 주세요');
     }
   };
 
@@ -345,7 +438,7 @@ function MpLeagueH2HInner({
       );
     }
 
-    const oppPayload = oppRow?.league_payload;
+    const oppPayload = oppPayloadAtOpen ?? oppRow?.league_payload;
     const oppStarters = hydrateList(oppPayload?.starters ?? [], oppLive?.awakenedPlayers);
     // v12.65: the friend's team reads the same as on the public screen and in the match engine
     // (position fit, chemistry and manager bonuses), not a raw average that counts the goalkeeper.
@@ -418,6 +511,31 @@ function MpLeagueH2HInner({
           conditionByPlayerId={viewLive?.conditions}
           isolateFromGameContext
           locked={myLocked}
+          playerTactics={current.playerTactics ?? EMPTY_PLAYER_TACTICS}
+          onSetPlayerIndividualRole={(pid, roleId) =>
+            editPlayerTactics({ kind: 'role', playerId: pid, roleId })
+          }
+          onSetFocalPoint={(focalPoint) => editPlayerTactics({ kind: 'focal', focalPoint })}
+          onSetSetPieceTaker={(setPiece, pid) =>
+            editPlayerTactics({ kind: 'set_piece', setPiece, playerId: pid })
+          }
+          onSetSubstitutionPolicy={(patchPolicy) =>
+            editPlayerTactics({ kind: 'sub_policy', patch: patchPolicy })
+          }
+          onResetPlayerTactics={() => editPlayerTactics({ kind: 'reset' })}
+          teamStyleControl={{
+            tweaks: current.teamStyle,
+            onSetAxis: (axis, level, tacticOverride) =>
+              patch({
+                teamStyle: setTeamStyleAxisLevel(
+                  tacticOverride ?? current.tactic,
+                  current.teamStyle,
+                  axis,
+                  level,
+                ),
+              }),
+            onReset: () => patch({ teamStyle: null }),
+          }}
           blindOpponentStatus={myLocked && oppLocked ? null : oppLocked ? 'locked' : 'editing'}
           firstLegBanner={
             spec.ctx === 'ucl_ko' && spec.aggHomeBefore !== undefined
@@ -448,6 +566,19 @@ function MpLeagueH2HInner({
             setInspected({ player, slotSubPosition })
           }
         >
+          <div className="pt-1">
+            <MpOpeningOrdersRow
+              directives={current.touchline}
+              locked={myLocked}
+              attackDir={viewIsHome ? 1 : -1}
+              onChange={(next) => patch({ touchline: next })}
+            />
+          </div>
+          {submitError && (
+            <div className="rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3 py-2 text-xs text-rose-200 break-keep">
+              {submitError}
+            </div>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
             <span
               className={`inline-flex min-w-0 items-center gap-1 rounded-md border px-2.5 py-1 text-xs font-bold ${
@@ -765,14 +896,139 @@ function MpLeagueH2HInner({
       ? `${oppHuman.nickname} 감독 전술 확정 대기 중...`
       : null;
 
+  const mySideKey: 'host' | 'guest' = viewIsHome ? 'host' : 'guest';
+  const safeTouchline = sanitizeTouchlineDirectives(
+    current.touchline,
+    current.starters,
+    oppStartersInPlay,
+  );
   const adaptedHalftime: LiveHalftimeState = {
     ...match.liveHalftime,
     isUserHome: viewIsHome,
     userTacticAtKickoff: side.tactic,
     userFormationAtKickoff: side.formation,
     halftimeSubsMade: side.halftimeSubs.length,
+    touchlineDirectives: safeTouchline,
+    touchlineTimeline: side.timeline,
     phase: effectivePhase,
   };
+  // v12.77 when a too-late order is played instead
+  const deferredNote = (phase: MpMatchPhase | null): { note: string; applies: boolean } => {
+    if (phase === 'first_half') return { note: '하프타임에 반영', applies: true };
+    if (phase === 'second_half') {
+      return spec.knockout
+        ? { note: '연장 돌입 시 반영', applies: true }
+        : { note: '경기 막바지 · 지시 마감', applies: false };
+    }
+    if (phase === 'extra_time') return { note: '연장 후반에 반영', applies: true };
+    return { note: '경기 막바지 · 지시 마감', applies: false };
+  };
+  const liveOrderChip = (() => {
+    if (!myLiveOrder || myLiveOrder.matchId !== match.matchId) return null;
+    if (myLiveOrder.key) {
+      const outcome = readMpLiveOrderOutcome(match, myLiveOrder.key);
+      if (outcome === 'played') return null;
+      if (outcome === 'deferred') {
+        return { label: myLiveOrder.label, atMinute: null, note: deferredNote(match.phase).note };
+      }
+    }
+    return { label: myLiveOrder.label, atMinute: myLiveOrder.atMinute, note: myLiveOrder.note };
+  })();
+  // v12.77 an order either friend sent this half that the host has not published yet: the 90' call waits
+  const liveOrderInFlight =
+    match.phase === 'second_half' &&
+    (Boolean(
+      myLiveOrder?.key &&
+        myLiveOrder.matchId === match.matchId &&
+        readMpLiveOrderOutcome(match, myLiveOrder.key) === 'pending',
+    ) ||
+      Boolean(
+        readPendingMpLiveOrder(viewRow?.tactic_submission, match) ||
+          readPendingMpLiveOrder(oppRow?.tactic_submission, match),
+      ));
+  const liveOrderLog = (match.liveOrderLog ?? []).map((l) => ({
+    key: l.key,
+    minute: l.minute,
+    label: l.label,
+    mine: isParticipant && l.side === mySideKey,
+  }));
+  const applyLiveOrder = (minute: number, directives: LiveTouchlineDirectives) => {
+    if (!isParticipant) return;
+    const cur = latestCurrent();
+    const safe = sanitizeTouchlineDirectives(directives, cur.starters, oppStartersInPlay);
+    // Locker rooms: kept here, sent with the break's lock
+    if (
+      effectivePhase === 'halftime' ||
+      effectivePhase === 'extra_time_break' ||
+      effectivePhase === 'extra_time_ht' ||
+      effectivePhase === 'penalties'
+    ) {
+      patch({ touchline: safe });
+      return;
+    }
+    const rolesChanged =
+      playerTacticsSignature(cur.playerTactics) !== playerTacticsSignature(side.playerTactics);
+    const label = describeTouchlineChange(side.touchline, safe, rolesChanged);
+    patch({ touchline: safe });
+    if (!label) {
+      setMyLiveOrder(null);
+      return;
+    }
+    const half = mpLiveHalfOf(effectivePhase);
+    // (timed by where the friend's screen is: a screen that was in the background plays it later, a
+    // reloaded one keeps it for the break)
+    const syncLag = readLiveSyncLag();
+    // (past the per-match cap an order rides on the next break instead)
+    const capReached =
+      (match.liveOrderLog ?? []).filter((l) => l.side === mySideKey).length >= MP_LIVE_ORDER_MAX_PER_SIDE;
+    const atMinute =
+      half && syncLag !== null && !capReached
+        ? resolveMpLiveOrderMinute({ half, requestedMinute: minute + syncLag })
+        : null;
+    if (!half || atMinute === null) {
+      const deferred = deferredNote(effectivePhase);
+      setMyLiveOrder({
+        key: null,
+        matchId: match.matchId,
+        label,
+        atMinute: null,
+        // (a reloaded screen cannot tell how far behind the friend's it is)
+        note: syncLag === null && half && !deferred.applies ? '재접속 화면 · 후반 지시 마감' : deferred.note,
+      });
+      return;
+    }
+    const key = mpLiveOrderKey(match.matchId, mySideKey, nextMpLiveOrderSeq(match, mySideKey, Date.now()));
+    setMyLiveOrder({ key, matchId: match.matchId, label, atMinute });
+    const starters = cur.starters.filter((p): p is Player => p !== null);
+    const bench = cur.bench.filter((p): p is Player => p !== null);
+    onSubmitBarrier({
+      phase: 'live_order',
+      barrierKey: key,
+      formation: cur.formation,
+      tactic: cur.tactic,
+      starters,
+      bench,
+      subPlayerIds: [],
+      touchlineDirectives: safe,
+      playerTactics: sanitizeMpPlayerTactics(cur.playerTactics, starters, bench),
+      liveOrder: { half, requestedMinute: minute + (syncLag ?? 0) },
+      submittedAt: new Date().toISOString(),
+    }).catch(() => {
+      setMyLiveOrder((prev) =>
+        prev?.key === key
+          ? { ...prev, key: null, atMinute: null, note: deferredNote(effectivePhase).note }
+          : prev,
+      );
+    });
+  };
+  // v12.77 a reconnected screen may catch up once the friend is already waiting at the next break
+  const oppBarrierKey = oppRow?.tactic_submission?.barrierKey ?? null;
+  const catchUpAvailable =
+    isParticipant &&
+    Boolean(oppBarrierKey) &&
+    ((effectivePhase === 'first_half' && oppBarrierKey === `halftime:${match.matchId}`) ||
+      (effectivePhase === 'second_half' && oppBarrierKey === `extra_time_break:${match.matchId}`) ||
+      (effectivePhase === 'extra_time' && oppBarrierKey === `extra_time_ht:${match.matchId}`));
   const managerState: ManagerRouletteState = {
     name: viewHuman.nickname,
     avatar: viewHuman.avatar,
@@ -828,6 +1084,46 @@ function MpLeagueH2HInner({
       : undefined,
     disableInstantFinish: true,
     disableLiveSub: true,
+    // v12.77 touchline orders mid-half too (the host plays them a few minutes ahead of both screens)
+    touchlineLockerOnly: false,
+    homeTouchlineDirectivesOverride: match.hostTouchlineDirectives,
+    awayTouchlineDirectivesOverride: match.guestTouchlineDirectives,
+    homePlayerTacticsOverride: match.hostPlayerTactics ?? null,
+    awayPlayerTacticsOverride: match.guestPlayerTactics ?? null,
+    homeTeamStyleOverride: match.hostTeamStyle ?? null,
+    awayTeamStyleOverride: match.guestTeamStyle ?? null,
+    myPlayerTactics: isParticipant ? current.playerTactics : null,
+    onEditPlayerTactics: isParticipant ? editPlayerTactics : undefined,
+    liveOrderStatus: { pending: liveOrderChip, log: liveOrderLog },
+    holdFullTimeDecision: liveOrderInFlight,
+    applyLiveTouchlineDirectives: isParticipant
+      ? ({ minute, directives }) => applyLiveOrder(minute, directives)
+      : undefined,
+    catchUpAvailable,
+    // v12.77 in the broadcast bar: the floating corner button sat over the mini tactics tab on 360px
+    topBarAction: isParticipant ? (
+      <button
+        id="mpl-h2h-skip-btn"
+        type="button"
+        disabled={mySkip}
+        onClick={() => onAck(skipKey)}
+        className={`inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-[11px] font-bold transition-colors duration-150 ${
+          mySkip
+            ? 'border-line bg-canvas text-slate-500'
+            : oppSkip
+              ? 'border-amber-400/60 bg-amber-500/10 text-amber-200 hover:bg-amber-500/15 cursor-pointer'
+              : 'border-line-strong bg-panel text-slate-200 hover:bg-hover cursor-pointer'
+        }`}
+      >
+        <FastForward className="w-3.5 h-3.5" />
+        {mySkip ? '스킵 동의 대기' : oppSkip ? '상대 스킵 요청 · 동의' : '스킵 요청'}
+      </button>
+    ) : (
+      <span className="hud-chip min-h-7 border-sky-400/45 px-2.5 text-[11px] text-sky-300">
+        <Eye className="w-3.5 h-3.5" />
+        관전 중
+      </span>
+    ),
     lockSpeed: 2,
     waitingForOpponentLabel: waitingLabel,
     commitButtonLabel: isParticipant ? '결과 확인 →' : '관전 종료 →',
@@ -886,25 +1182,6 @@ function MpLeagueH2HInner({
 
   return (
     <div className="relative">
-      {spectatorBadge}
-      {isParticipant && (
-        <button
-          id="mpl-h2h-skip-btn"
-          type="button"
-          disabled={mySkip}
-          onClick={() => onAck(skipKey)}
-          className={`fixed bottom-3 right-3 z-[70] inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-3.5 py-2 text-[11px] font-bold shadow-lg transition-colors duration-150 ${
-            mySkip
-              ? 'border-line bg-canvas/95 text-slate-500'
-              : oppSkip
-                ? 'border-amber-400/60 bg-canvas/95 text-amber-200 hover:bg-amber-500/15 cursor-pointer'
-                : 'border-line-strong bg-canvas/95 text-slate-200 hover:bg-hover cursor-pointer'
-          }`}
-        >
-          <FastForward className="w-3.5 h-3.5" />
-          {mySkip ? '상대 스킵 동의 대기' : oppSkip ? '상대 스킵 요청 · 동의' : '스킵 요청'}
-        </button>
-      )}
       <LiveMatchBroadcast clubsById={clubsById} override={override} />
     </div>
   );

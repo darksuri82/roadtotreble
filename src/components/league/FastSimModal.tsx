@@ -41,6 +41,8 @@ interface FastSimModalProps {
   onOpenCupPreview?: () => void;
   /** v12.20.0: Called when batch skip halts right before a mandatory 2D Big Match Spotlight. */
   onStoppedForSpotlight?: (spotlight: BigMatchSpotlightInfo) => void;
+  /** v12.77: story mode — the round-by-round skip stops on reaching a scenario big match (never forced 2D). */
+  onStoppedForStoryBigMatch?: (opponentName: string) => void;
 }
 
 type FastSimSpeed = 'fast' | 'ultra';
@@ -57,6 +59,7 @@ export function FastSimModal({
   onPausedForTransfer,
   onOpenCupPreview,
   onStoppedForSpotlight,
+  onStoppedForStoryBigMatch,
 }: FastSimModalProps) {
   if (!mode) return null;
   return (
@@ -68,6 +71,7 @@ export function FastSimModal({
       onPausedForTransfer={onPausedForTransfer}
       onOpenCupPreview={onOpenCupPreview}
       onStoppedForSpotlight={onStoppedForSpotlight}
+      onStoppedForStoryBigMatch={onStoppedForStoryBigMatch}
     />
   );
 }
@@ -79,6 +83,7 @@ function FastSimModalInner({
   onPausedForTransfer,
   onOpenCupPreview,
   onStoppedForSpotlight,
+  onStoppedForStoryBigMatch,
 }: {
   mode: FastSimMode;
   clubsById: Record<string, Club>;
@@ -86,6 +91,7 @@ function FastSimModalInner({
   onPausedForTransfer?: () => void;
   onOpenCupPreview?: () => void;
   onStoppedForSpotlight?: (spotlight: BigMatchSpotlightInfo) => void;
+  onStoppedForStoryBigMatch?: (opponentName: string) => void;
 }) {
   const {
     state,
@@ -266,6 +272,35 @@ function FastSimModalInner({
     { isStoryMode: Boolean(state.storyMode) },
   );
 
+  // v12.77 story: arriving at a scenario big match stops the step loop (a skip started right in front of
+  // one still plays through it, so the big match can always be skipped on purpose)
+  const storyBigMatchStopName = useMemo<string | null>(() => {
+    const story = state.storyMode;
+    if (!season || !story || isTargetReached || pendingCupNode) return null;
+    if (season.currentRound <= sessionSnap.startRound) return null;
+    const nextRound = season.currentRound + 1;
+    if (nextRound > season.totalRounds) return null;
+    const nextFix = season.fixtures.find(
+      (f) =>
+        f.round === nextRound &&
+        !f.played &&
+        (f.homeTeamId === USER_CLUB_ID || f.awayTeamId === USER_CLUB_ID),
+    );
+    if (!nextFix) return null;
+    const oppId = nextFix.homeTeamId === USER_CLUB_ID ? nextFix.awayTeamId : nextFix.homeTeamId;
+    if (!story.bigMatchClubIds.includes(oppId)) return null;
+    return clubsById[oppId]?.name ?? null;
+  }, [season, state.storyMode, isTargetReached, pendingCupNode, sessionSnap.startRound, clubsById]);
+
+  useEffect(() => {
+    if (!storyBigMatchStopName || blockedByPopup) return;
+    const t = window.setTimeout(() => {
+      if (onStoppedForStoryBigMatch) onStoppedForStoryBigMatch(storyBigMatchStopName);
+      else onClose();
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [storyBigMatchStopName, blockedByPopup, onStoppedForStoryBigMatch, onClose]);
+
   // Immediately halt batch skip right before any mandatory Live 2D Big Match Spotlight
   useEffect(() => {
     if (!isNextMatchMandatory2D || !nextUpcomingSpotlight || blockedByPopup) {
@@ -303,6 +338,7 @@ function FastSimModalInner({
       paused ||
       isTargetReached ||
       isNextMatchMandatory2D ||
+      Boolean(storyBigMatchStopName) ||
       Boolean(pendingCupNode) ||
       uncelebratedCupWin ||
       blockedByPopup
@@ -323,6 +359,7 @@ function FastSimModalInner({
     speed,
     isTargetReached,
     isNextMatchMandatory2D,
+    storyBigMatchStopName,
     pendingCupNode,
     uncelebratedCupWin,
     blockedByPopup,

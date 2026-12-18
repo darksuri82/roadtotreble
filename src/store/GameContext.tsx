@@ -139,6 +139,8 @@ import type { LineupConstraintOptions } from '../engine/lineupOptimizer';
 import {
   backupUnreadableSave,
   consumeBootToTitleFlag,
+  markLastActiveSlot,
+  readLastActiveSlot,
   GAME_STORAGE_KEY,
 } from './saveRecovery';
 import {
@@ -362,6 +364,7 @@ import {
   recordStoryCompletionInCodex,
   sanitizeStoryTacticId,
   STORY_ACTIVE_SAVE_KEY,
+  writeStoryActiveSaveMeta,
   type HydratedStoryScenario,
 } from '../engine/storyModeEngine';
 import { getStoryScenarioMeta } from '../data/story/storyRegistry';
@@ -12458,6 +12461,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
     }
 
     case 'START_STORY_SEASON': {
+      // v12.77 only from the setup screen: a second tap on [시즌 시작] must not restart a running season
+      if (state.phase !== 'story_setup') return state;
       const hydrated = hydrateStoryScenarioBundle(action.payload.bundle);
       const meta = hydrated.meta;
       const filledStarters = state.starters.filter(
@@ -14028,32 +14033,50 @@ export function persistGameStateToStorage(state: GameState): boolean {
   // Never clobber normal career save when browsing Story Hub, Story Setup, or Title screen
   // (explicit RESET_GAME already removes GAME_STORAGE_KEY directly).
   const slot = resolvePersistSlot(state);
-  if (slot === null) return true;
+  // v12.77 hub / setup / title clear the resume hint, so an explicit exit is never undone by a refresh
+  if (slot === null) {
+    markLastActiveSlot('none');
+    return true;
+  }
   const targetKey = slot === 'story' ? STORY_ACTIVE_SAVE_KEY : GAME_STORAGE_KEY;
   const storage = window.localStorage;
   if (!storage) return false;
-  try {
-    const compact = compactGameStateForStorage(state);
-    storage.setItem(targetKey, JSON.stringify(compact));
-    return true;
-  } catch {
+  const written = (() => {
     try {
-      const aggressive = compactGameStateForStorage(state, { aggressive: true });
-      storage.setItem(targetKey, JSON.stringify(aggressive));
+      const compact = compactGameStateForStorage(state);
+      storage.setItem(targetKey, JSON.stringify(compact));
       return true;
     } catch {
       try {
-        const emergency = compactGameStateForStorage(state, {
-          aggressive: true,
-          emergency: true,
-        });
-        storage.setItem(targetKey, JSON.stringify(emergency));
+        const aggressive = compactGameStateForStorage(state, { aggressive: true });
+        storage.setItem(targetKey, JSON.stringify(aggressive));
         return true;
       } catch {
-        return false;
+        try {
+          const emergency = compactGameStateForStorage(state, {
+            aggressive: true,
+            emergency: true,
+          });
+          storage.setItem(targetKey, JSON.stringify(emergency));
+          return true;
+        } catch {
+          return false;
+        }
       }
     }
+  })();
+  if (written) {
+    markLastActiveSlot(slot);
+    if (slot === 'story' && state.storyMode) {
+      writeStoryActiveSaveMeta({
+        scenarioId: state.storyMode.scenarioId,
+        title: state.storyMode.title,
+        seasonLabel: state.storyMode.seasonLabel,
+        finished: Boolean(state.storyMode.codexRecorded),
+      });
+    }
   }
+  return written;
 }
 
 export function loadSavedStoryGameState(): GameState | null {
@@ -14389,12 +14412,17 @@ function migrateYouthAndFaOnSaveLoad(parsed: GameState): GameState {
   const midRound =
     parsed.season.transferWindows?.[0] ?? Math.floor((parsed.season.totalRounds || 38) / 2);
   const normCtx = { userClubName, leagueId };
+  // v12.77: story squads carry hand-written scenario sheets (03-04 Cole, 18-19 Kane …) that sit a
+  // few points under their OVR by design; the legacy repair raised them on the first reload only.
+  const repairSheet = parsed.storyMode
+    ? (p: Player) => p
+    : repairUnderstatedSubAttributes;
 
   const normStarters = parsed.starters.map((p) =>
-    p ? repairUnderstatedSubAttributes(normalizeHomegrownYouthPlayer(p, normCtx)) : null,
+    p ? repairSheet(normalizeHomegrownYouthPlayer(p, normCtx)) : null,
   );
   const normBench = parsed.bench.map((p) =>
-    p ? repairUnderstatedSubAttributes(normalizeHomegrownYouthPlayer(p, normCtx)) : null,
+    p ? repairSheet(normalizeHomegrownYouthPlayer(p, normCtx)) : null,
   );
   const normAcademy = (parsed.season.academyYouth ?? []).map((p) =>
     normalizeHomegrownYouthPlayer(p, normCtx),
@@ -15161,6 +15189,11 @@ export function readCareerSaveSummary(): CareerSaveSummary | null {
 function bootGameState(): GameState {
   if (consumeBootToTitleFlag()) {
     return hydrateWithPersistedProfile(createInitialState());
+  }
+  // v12.77 a refresh in the middle of a story run reopens that run (it lives in its own slot)
+  if (readLastActiveSlot() === 'story') {
+    const story = loadSavedStoryGameState();
+    if (story) return story;
   }
   return loadSavedGameState();
 }

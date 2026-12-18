@@ -357,7 +357,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         title: '빗속의 모스크바, 그날의 아쉬움을 뒤집어라',
         narrative:
           '현실의 역사에서 박지성은 모스크바 결승 명단 밖에서 빗줄기를 바라보아야 했습니다. 이번 시즌엔 당신의 손으로 그를 선발 라인업의 중심으로 키우고, 포텐 각성과 함께 모스크바 결승의 주인공으로 세우십시오.',
-        quote: '“박지성을 결승 명단에서 뺀 것은 내 감독 인생에서 가장 힘들었던 결정이었다.” — 알렉스 퍼거슨',
+        quote: '“박지성을 결승 명단에서 빼는 것이 가장 힘든 결정이었다.” — 알렉스 퍼거슨',
         backdrop: 'moscow_rain_final',
         characters: [
           {
@@ -483,7 +483,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         eraTag: '2018년 8월 · 북런던',
         title: '영입 0명의 여름, 믿음 하나로 선 감독',
         narrative:
-          '새 경기장 완공의 그림자 아래, 프리미어리그 역사상 처음으로 여름 이적시장 영입 0명이라는 냉혹한 현실이 주어졌습니다. 그러나 마우리시오 포체티노는 흔들리지 않았습니다. 그는 이 젊은 전사들의 심장이 유럽 어디에도 밀리지 않음을 알고 있었습니다.',
+          '새 경기장 완공의 그림자 아래, 이적시장 제도 도입 이후 프리미어리그 최초로 여름 영입 0명이라는 냉혹한 현실이 주어졌습니다. 그러나 마우리시오 포체티노는 흔들리지 않았습니다. 그는 이 젊은 전사들의 심장이 유럽 어디에도 밀리지 않음을 알고 있었습니다.',
         quote: '“우리가 가진 가장 강력한 영입은, 서로를 끝까지 믿는 이 라커룸입니다.”',
         backdrop: 'white_hart_lane',
         characters: [
@@ -1011,7 +1011,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
     clubName: '바이엘 레버쿠젠',
     clubShortName: 'B04',
     title: '네버쿠젠에서 무패쿠젠으로',
-    subtitle: '120년 무관의 꼬리표를 떼어낸 샤비 알론소와 90분 이후의 마법',
+    subtitle: '120년 무관의 꼬리표를 떼어낸 사비 알론소와 90분 이후의 마법',
     leagueId: 'bundesliga',
     leagueLabel: '23-24 분데스리가',
     cupLabel: 'DFB-포칼',
@@ -1025,7 +1025,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
       secondaryColor: '#111111',
       pattern: 'solid',
     },
-    managerName: '샤비 알론소',
+    managerName: '사비 알론소',
     managerAvatar: {
       gender: 'male',
       skinTone: 'peach',
@@ -1043,7 +1043,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
       },
       {
         traitId: 'wing_bomber',
-        tag: '대안 1 · 그리말도·프림퐁 양翼 폭격',
+        tag: '대안 1 · 그리말도·프림퐁 양 날개 폭격',
         pitch: '양쪽 윙백의 오버래핑과 컷백 화력으로 3-4-2-1 측면 파괴력을 끌어올림',
       },
       {
@@ -1087,7 +1087,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         eraTag: '2023년 8월 · 바이아레나',
         title: '“네버쿠젠”이라는 조롱을 지울 젊은 지휘자',
         narrative:
-          '120년 역사 동안 단 한 번도 마이스터샬레를 들지 못해 “네버쿠젠”이라 불렸던 팀. 강등권에서 구단을 구해낸 젊은 명장 샤비 알론소는 3-4-2-1의 정교한 설계도를 펼쳐 들고, 바이에른 뮌헨의 11연패 제국에 정면으로 도전장을 던집니다.',
+          '120년 역사 동안 단 한 번도 마이스터샬레를 들지 못해 “네버쿠젠”이라 불렸던 팀. 강등권에서 구단을 구해낸 젊은 명장 사비 알론소는 3-4-2-1의 정교한 설계도를 펼쳐 들고, 바이에른 뮌헨의 11연패 제국에 정면으로 도전장을 던집니다.',
         quote: '“우리를 둘러싼 과거의 별명은 중요하지 않습니다. 오늘부터 새로운 역사를 씁니다.”',
         backdrop: 'bayarena_unbeaten',
         characters: [
@@ -1109,7 +1109,7 @@ export const STORY_SCENARIOS: readonly StoryScenarioMeta[] = [
         id: 'lev-2',
         chapterLabel: 'CHAPTER 02',
         eraTag: '3-4-2-1 · 끊임없이 움직이는 붉은 톱니바퀴',
-        title: '천재의 발끝과 양翼의 질주가 여는 신세계',
+        title: '천재의 발끝과 양 날개의 질주가 여는 신세계',
         narrative:
           '중원의 나침반 그라니트 자카가 템포를 조율하면, 그리말도와 프림퐁이 좌우 터치라인을 불태웁니다. 그리고 하프스페이스 사이를 유령처럼 파고든 20세 천재 플로리안 비르츠가 보니페이스에게 완벽한 결승 패스를 찔러 넣습니다.',
         quote: '“종료 휘슬이 울리기 전까지, 레버쿠젠의 경기는 결코 끝나지 않는다.”',

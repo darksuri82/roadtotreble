@@ -168,7 +168,7 @@ export function MpLeagueLobbyRoom({
           <button
             type="button"
             onClick={() => setCustomizerOpen(true)}
-            className="btn-ghost px-3 py-1.5 text-xs border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
+            className="min-h-8 btn-ghost px-3 py-1.5 text-xs border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10"
           >
             <Palette className="w-3.5 h-3.5" />
             감독 · 구단 커스텀
@@ -176,7 +176,7 @@ export function MpLeagueLobbyRoom({
           <button
             type="button"
             onClick={onLeaveRoom}
-            className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line-strong px-3 py-1.5 text-xs font-bold text-slate-300 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer"
+            className="min-h-8 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-line-strong px-3 py-1.5 text-xs font-bold text-slate-300 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-200 cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" />
             방 나가기
@@ -356,7 +356,7 @@ export function MpLeagueLobbyRoom({
             type="button"
             disabled={!isHost}
             onClick={() => patchLeague({ uclEnabled: !league.uclEnabled })}
-            className={`rounded-lg border px-3 py-1 text-[11px] font-bold transition-colors ${
+            className={`min-h-8 rounded-lg border px-3 py-1 text-[11px] font-bold transition-colors ${
               league.uclEnabled
                 ? 'border-sky-400/45 bg-sky-500/12 text-sky-200'
                 : 'border-line bg-raised text-slate-500'
@@ -372,7 +372,7 @@ export function MpLeagueLobbyRoom({
                 type="button"
                 disabled={!isHost}
                 onClick={() => patchLeague({ turnSec: sec })}
-                className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
+                className={`min-h-8 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
                   league.turnSec === sec
                     ? 'bg-emerald-500/20 text-emerald-300'
                     : 'text-slate-500'

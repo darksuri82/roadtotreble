@@ -84,6 +84,12 @@ import {
 } from '../../engine/legacyEngine';
 import { MP_H2H_MAX_POINTS, MP_H2H_PRIOR_MATCHES } from '../../engine/mpLeagueScore';
 import { MP_LEAGUE_LOCK_MAX_MS } from '../../types/mpLeague';
+import { MP_UCL_LEG2_AUTO_READY_SECONDS } from '../../engine/mpLeaguePopupPolicy';
+import {
+  MP_LIVE_ORDER_LAST_MINUTE,
+  MP_LIVE_ORDER_LEAD_MINUTES,
+  MP_LIVE_ORDER_MAX_PER_SIDE,
+} from '../../engine/mpTacticsSync';
 import {
   STAFF_COACH_CATEGORY_LABELS,
   STAFF_COACH_CHEM_LIFT,
@@ -1768,6 +1774,9 @@ export function SystemGuideContent({
                 • <strong className="text-white">그 시절 겨울 이적시장 (반환점 1회 · 19R / 분데스리가 17R) · 유스 아카데미 · 상시 FA:</strong> 싱글플레이와 동일하게 반환점 겨울 1회 현금 영입·매각 시장을 진행하며(영입 풀은 <strong className="text-amber-200">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터), 개막 시 <strong className="text-emerald-300">성골 유스 아카데미 3명(€0 상시 콜업)</strong>과 <strong className="text-sky-300">상시 FA 시장([FA 영입])</strong>도 리그·UCL 전 구간에서 동일하게 이용할 수 있습니다(UCL 특별 시장 없이 리그 종료 후 곧바로 16강 토너먼트 직행).
               </div>
               <div>
+                • <strong className="text-white">이어하기 · 빅매치 스킵 정지 (v12.77):</strong> 시즌 중 새로고침하면 진행 중인 스토리 시즌으로 돌아오고, 허브는 저장된 시나리오를 보여 주며 다른 시나리오로 덮어쓰기 전에 한 번 더 묻습니다. 여러 경기 스킵은 시나리오 빅매치 앞에서 멈춥니다. 다시 불러와도 시나리오 능력치는 그대로입니다.
+              </div>
+              <div>
                 • <strong className="text-white">UCL 16강 직행 · 스토리 공명 훈련장 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 개막 시 핵심 육성 선수가 훈련장에 자동 배치되어 <strong className="text-sky-200">주포지션·시너지 2선+</strong>만으로(OVR 85~89 포함) 정상 속도로 ⚡꿈틀·각성이 발동하고 미션 트래커 상단에서 육성·전조·각성 현황을 한눈에 확인할 수 있습니다. 세이브·별 도감·시대 로스터는 일반 드래프트 세이브 · <strong className="text-amber-200">레거시 도전과제 {ALL_ACHIEVEMENTS.length}종 · 일일 글로벌 랭킹 · 2026 뉴스·여론과 완전히 분리</strong>됩니다.
               </div>
             </div>
@@ -1834,6 +1843,23 @@ export function SystemGuideContent({
                   맞대결 점수는 {MP_H2H_PRIOR_MATCHES}경기를 반반 나눈 것처럼 50%로 당겨 계산합니다. 경기 수가 적을수록 결과 하나의 무게가 줄어듭니다.
                 </li>
                 <li>트레이드 제안은 같은 포지션 맞교환이 먼저 오고, 이미 떠난 선수를 원하는 제안은 사라집니다.</li>
+              </ul>
+            </div>
+            <div className="rounded-md border border-emerald-400/25 bg-emerald-500/8 p-2.5 text-[11px]">
+              <div className="font-bold text-emerald-200">개인 역할 · 실시간 지시 · 조용한 자동 진행 (v12.77)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>
+                  1대1 전술실과 멀티리그 스쿼드 편집의 [선수 전술] 탭에서 개인 역할(최대 3명) · 공격 포커스 · 세트피스 키커 · 교체 정책 · 세부 전술을 싱글과 같은 규칙으로 정하며, 자동 진행 · 맞대결 · 연장까지 모든 경기 결과와 2D 경기에 반영됩니다.
+                </li>
+                <li>
+                  경기 중 [지시] 탭의 에이스 마크 · 잠그기 · 총공세 · 집중 지시와 [역할] 탭 변경은 방장이 두 화면이 본 시점 {MP_LIVE_ORDER_LEAD_MINUTES}분 뒤부터 남은 하프를 다시 계산해 반영합니다. 바뀌는 건 보낸 감독 쪽뿐이고, 한 경기에 감독당 {MP_LIVE_ORDER_MAX_PER_SIDE}회까지입니다.
+                </li>
+                <li>
+                  전반 {MP_LIVE_ORDER_LAST_MINUTE[1] - MP_LIVE_ORDER_LEAD_MINUTES}분 · 후반 {MP_LIVE_ORDER_LAST_MINUTE[2] - MP_LIVE_ORDER_LEAD_MINUTES}분 이후에 보낸 지시와 경기 중 새로고침한 화면의 지시는 다음 휴식 때 반영됩니다. 잠시 다른 앱에 갔던 화면의 지시는 그만큼 늦게 반영되고, 계산 중인 후반 지시가 있으면 90분 판정은 잠시 기다립니다.
+                </li>
+                <li>
+                  멀티리그 자동 진행은 선발이 2경기 이상 빠지는 부상 · 개막 · 친구가 아닌 구단과의 챔스 토너먼트 1차전과 결승에서만 멈춥니다. 나머지(가벼운 부상 · 간파 경고 · 각성 조짐 · 빅매치 · 연패)는 대시보드 칩으로 남고, 챔스 2차전은 {MP_UCL_LEG2_AUTO_READY_SECONDS}초 뒤 자동 준비됩니다(스쿼드 편집 중에는 멈춤).
+                </li>
               </ul>
             </div>
           </div>
