@@ -41,6 +41,15 @@ import { openSystemGuide } from './guideNavigation';
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
+/** v12.74 card: four actions whose silhouettes were opened up (module constants, so the sprites bake once). */
+const V1274_ACTIONS = [
+  { action: 'skill_elastico', label: '엘라스티코' },
+  { action: 'jostle_sprint', label: '어깨 경합' },
+  { action: 'pass_trivela', label: '아웃프런트' },
+  { action: 'slide_tackle', label: '슬라이딩' },
+] as const;
+const V1274_LOOK = makePlayerAppearance('M', 3, 'short_neat', 'dark_brown', 'normal');
+
 /** v12.73 card: the three new cuts and a coach pair (module constants, so the sprites bake once). */
 const V1273_HAIR_LOOKS = [
   { hair: 'curly_top', label: '컬리 하이톱', look: makePlayerAppearance('L', 5, 'curly_top', 'black', 'sharp') },
@@ -1009,6 +1018,62 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.74.0: 전 동작 실루엣 · 터치 멈춤 · 유니폼 명암 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">동작 실루엣 · 터치 멈춤</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.74
+            </span>
+          </div>
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            {V1274_ACTIONS.map(({ action, label }) => (
+              <div key={action} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-${action}`}
+                  nationalityCode="ES"
+                  position="MF"
+                  kitPrimary="#c8102e"
+                  kitSecondary="#f8fafc"
+                  action={action}
+                  scale={1}
+                  frameMs={110}
+                  appearance={V1274_LOOK}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+          </div>
+          <div className="flex items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {[
+              { step: '준비', tone: 'text-slate-300', grow: 'flex-[2]' },
+              { step: '터치 멈춤', tone: 'text-amber-200', grow: 'flex-[3]' },
+              { step: '빠르게', tone: 'text-slate-400', grow: 'flex-[1]' },
+              { step: '터치 멈춤', tone: 'text-amber-200', grow: 'flex-[3]' },
+              { step: '회복', tone: 'text-slate-300', grow: 'flex-[2]' },
+            ].map((row, i) => (
+              <span key={`${row.step}-${i}`} className={`${row.grow} rounded border border-line bg-raised px-1 py-0.5 text-center whitespace-nowrap ${row.tone}`}>
+                {row.step}
+              </span>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              개인기 <span className="text-emerald-300">13종</span> + 접촉 <span className="text-emerald-300">37종</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              명암 <span className="text-emerald-300">3단계</span>
+            </span>
+            <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
+              경기 결과 <span className="text-sky-300">영향 없음</span>
+            </span>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            다리 벌림 · 몸 기울기 · 팔 흔들림을 키워 실루엣만 봐도 동작이 구분됩니다. 공에 닿는 순간은 예전과 같은 프레임에서 잠깐 멈춥니다.
+          </p>
         </div>
 
         {/* v12.73.0: 선수 · 감독 도트 리디자인 · 동작 타이밍 미니 도식 */}

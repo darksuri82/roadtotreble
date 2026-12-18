@@ -3267,42 +3267,138 @@ export const PITCH_ACTION_STRIKE_FRAME: Readonly<Partial<Record<PitchSpriteActio
   return out;
 })();
 
-/** Each frame's share of a one-shot strip under the strike timing (sums to 1). */
-export function resolveStrikeFrameShares(action: PitchSpriteAction): readonly number[] {
-  const n = PITCH_SPRITE_ACTION_SPECS[action].frameCount;
-  const k = PITCH_ACTION_STRIKE_FRAME[action];
-  if (k === undefined) return Array.from({ length: n }, () => 1 / n);
-  const m = n - k - 1;
-  const hold = m > 0 ? Math.min(PITCH_STRIKE_HOLD_FRAMES, 1 + 0.45 * m) : 1;
+/**
+ * v12.74 the touch / contact frames of the one-shots that carry no strike FX: the cushion frame of every
+ * trap, the boot-on-ball frame of the ball-mastery and press-escape touches and turns, the team-play
+ * flick / dink / dummy step, the slide's and block's contact, the knee slide. They take the same
+ * render-only timing as the strikes (each key frame starts on its even-split moment, then holds).
+ */
+const CONTACT_KEY_FRAMES: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = {
+  receive_trap: [1],
+  chest_trap: [3],
+  trap_directional_inside: [2],
+  trap_outside_speed: [2],
+  trap_sole_kill: [3],
+  trap_thigh: [3],
+  trap_aerial_dead_kill: [3],
+  trap_header_cushion: [3],
+  side_trap_cushion: [2],
+  dummy_leave: [3],
+  chip_dink: [3],
+  knockdown_header: [4],
+  give_and_go_spin: [1, 4],
+  dribble_cut: [2],
+  sole_roll_turn: [3],
+  turn_hook_inside_out: [4],
+  turn_sole_drag_spin: [2, 4],
+  turn_infront_lift: [3],
+  mastery_magnet_touch: [2],
+  mastery_shoulder_drop: [2],
+  mastery_slalom_shift: [2, 6],
+  mastery_tackle_hurdle: [1],
+  mastery_hip_shield_roll: [4],
+  mastery_low_burst_cut: [2],
+  mastery_sole_drag_shuffle: [2, 4],
+  mastery_rhythm_stepover: [3],
+  escape_outside_hook: [2],
+  escape_sole_pivot_turn: [3],
+  escape_la_pausa: [1],
+  escape_spin_turn: [2, 5],
+  slide_tackle: [2],
+  block_lunge: [3],
+  wall_jump_block: [3],
+  celebrate_knee_slide: [3],
+  gk_one_v_one_spread: [3],
+  gk_sweep_clear: [4],
+  lateral_stretch_reach: [3],
+};
+
+/**
+ * v12.74 the touch frames of each dedicated skill body: the frame its move's foot touches land in
+ * (SKILL_TOUCH_BEATS through resolveSkillBodyFrame), so the ball and the boot still meet on the beat.
+ */
+export const PITCH_SKILL_BODY_TOUCH_FRAMES: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = {
+  skill_croqueta: [0, 2, 4, 7],
+  skill_elastico: [0, 2, 4, 7],
+  skill_stepover: [0, 2, 5, 7],
+  skill_feint: [0, 3, 7],
+  skill_cruyff: [0, 2, 4, 7],
+  skill_nutmeg: [0, 2],
+  skill_sombrero: [0, 1, 7],
+  skill_v_drag: [0, 2, 4, 7],
+  skill_berbatov_turn: [0, 2, 6, 8],
+  skill_mcgeady_spin: [0, 2, 4, 7],
+  skill_ronaldo_chop: [0, 2, 4, 7],
+  skill_scoop_turn: [0, 2, 5, 7],
+  skill_fake_shot_stop: [0, 2, 5, 7],
+};
+
+/** v12.74 every one-shot strip's key (strike / contact / touch) frames under the snap-and-hold timing. */
+export const PITCH_ACTION_KEY_FRAMES: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = (() => {
+  const out: Partial<Record<PitchSpriteAction, readonly number[]>> = {};
+  for (const action of Object.keys(PITCH_SPRITE_ACTION_SPECS) as PitchSpriteAction[]) {
+    const n = PITCH_SPRITE_ACTION_SPECS[action].frameCount;
+    const strike = PITCH_ACTION_STRIKE_FRAME[action];
+    const keys = strike !== undefined ? [strike] : (PITCH_SKILL_BODY_TOUCH_FRAMES[action] ?? CONTACT_KEY_FRAMES[action]);
+    if (!keys) continue;
+    const clean = [...new Set(keys)].filter((k) => k >= 0 && k < n).sort((a, b) => a - b);
+    if (clean.length > 0) out[action] = clean;
+  }
+  return out;
+})();
+
+/**
+ * Each frame's share of a strip whose key frames start on their even-split moments (sums to 1). Before
+ * the first key the wind-up eases in (the loaded pose holds longest); each key frame holds up to
+ * PITCH_STRIKE_HOLD_FRAMES and the frames up to the next key snap through the time left; after the
+ * last key the follow-through settles.
+ */
+function keyFrameShares(n: number, keys: readonly number[]): number[] {
   const w: number[] = [];
-  // wind-up: 0.7 -> 1.3, rescaled so the strike frame starts exactly at k / n
+  const k0 = keys[0];
   let pre = 0;
-  for (let i = 0; i < k; i += 1) {
-    const v = 0.7 + 0.6 * (k === 1 ? 1 : i / (k - 1));
+  for (let i = 0; i < k0; i += 1) {
+    const v = 0.7 + 0.6 * (k0 === 1 ? 1 : i / (k0 - 1));
     w.push(v);
     pre += v;
   }
-  for (let i = 0; i < k; i += 1) w[i] = (w[i] * k) / pre;
-  w.push(hold);
-  // recovery: the follow-through holds a touch longer than the settle, in the time left
-  let post = 0;
-  const postW: number[] = [];
-  for (let j = 0; j < m; j += 1) {
-    const v = 1.2 - 0.4 * (m === 1 ? 0 : j / (m - 1));
-    postW.push(v);
-    post += v;
+  for (let i = 0; i < k0; i += 1) w[i] = (w[i] * k0) / pre;
+  for (let ki = 0; ki < keys.length; ki += 1) {
+    const k = keys[ki];
+    const next = ki + 1 < keys.length ? keys[ki + 1] : n;
+    const m = next - k - 1;
+    const hold = m > 0 ? Math.min(PITCH_STRIKE_HOLD_FRAMES, 1 + 0.45 * m) : 1;
+    w.push(hold);
+    if (m <= 0) continue;
+    const last = ki + 1 === keys.length;
+    let sum = 0;
+    const seg: number[] = [];
+    for (let j = 0; j < m; j += 1) {
+      // between two touches the in-betweens snap evenly; after the last one the follow-through settles
+      const v = last ? 1.2 - 0.4 * (m === 1 ? 0 : j / (m - 1)) : 1;
+      seg.push(v);
+      sum += v;
+    }
+    for (const v of seg) w.push((v * (next - k - hold)) / sum);
   }
-  for (const v of postW) w.push((v * (n - k - hold)) / post);
   return w.map((v) => v / n);
+}
+
+/** Each frame's share of a one-shot strip under the strike / contact timing (sums to 1). */
+export function resolveStrikeFrameShares(action: PitchSpriteAction): readonly number[] {
+  const n = PITCH_SPRITE_ACTION_SPECS[action].frameCount;
+  const keys = PITCH_ACTION_KEY_FRAMES[action];
+  if (!keys) return Array.from({ length: n }, () => 1 / n);
+  return keyFrameShares(n, keys);
 }
 
 const STRIKE_FRAME_BOUNDS = new Map<PitchSpriteAction, Float64Array>();
 
-/** v12.73 local frame of a one-shot strip at a linear progress (0..1) under the strike timing. */
+/** v12.73 local frame of a one-shot strip at a linear progress (0..1) under the strike / contact timing. */
 export function resolveStrikeTimedFrame(action: PitchSpriteAction, progress: number): number {
   const n = PITCH_SPRITE_ACTION_SPECS[action].frameCount;
   const p = Math.max(0, Math.min(0.9999, progress));
-  if (PITCH_ACTION_STRIKE_FRAME[action] === undefined) return Math.floor(p * n);
+  if (PITCH_ACTION_KEY_FRAMES[action] === undefined) return Math.floor(p * n);
   let bounds = STRIKE_FRAME_BOUNDS.get(action);
   if (!bounds) {
     const shares = resolveStrikeFrameShares(action);
@@ -3317,6 +3413,15 @@ export function resolveStrikeTimedFrame(action: PitchSpriteAction, progress: num
   }
   for (let i = 0; i < n; i += 1) if (p < bounds[i]) return i;
   return n - 1;
+}
+
+/**
+ * v12.74 local frame of a dedicated skill body under the touch-beat timing: the same frame as
+ * resolveSkillBodyFrame on every touch beat, each touch pose held, the in-betweens snapped through.
+ */
+export function resolveSkillBodyTimedFrame(action: PitchSpriteAction, progress: number): number {
+  const t = Math.max(0, Math.min(0.9999, progress / PITCH_SKILL_BODY_END_PROGRESS));
+  return resolveStrikeTimedFrame(action, t);
 }
 
 function frameResult(
@@ -3339,13 +3444,19 @@ function frameResult(
   };
 }
 
+/** v12.74 share of each facing pair the square-on skill-spin frame holds (0.5: the old even split). */
+export const PITCH_SKILL_SPIN_FACING_HOLD = 0.62;
+
 /** Skill-spin frame (0..7, true 360 degrees) synced to the skill move progress. */
 export function resolveSkillSpinFrame(
   move: Pick<ActiveSkillMoveState, 'stage' | 'progress'>,
 ): number {
   if (move.stage === 'setup' || move.stage === 'exit') return 0;
   const s2 = Math.max(0, Math.min(0.9999, (move.progress - 0.22) / 0.52));
-  return Math.floor(s2 * 8) % 8;
+  // v12.74 the four square-on facings hold, the 3/4 turns snap through (even frames start where they did)
+  const pair = Math.floor(s2 * 4);
+  const within = s2 * 4 - pair;
+  return (pair * 2 + (within < PITCH_SKILL_SPIN_FACING_HOLD ? 0 : 1)) % 8;
 }
 
 export function resolveAgentSpriteFrame(
@@ -3386,10 +3497,10 @@ export function resolveAgentSpriteFrame(
   // sombrero) plays its own 8 frames 1:1 with the move progress, holding the last frame on exit
   if (isSkillBodyAction(action)) {
     if (activeSkillMove) {
-      return frameResult(action, resolveSkillBodyFrame(activeSkillMove.progress, spec.frameCount), row, cappedHz);
+      return frameResult(action, resolveSkillBodyTimedFrame(action, activeSkillMove.progress), row, cappedHz);
     }
     const t = timer / Math.max(0.001, spec.durationSec * PITCH_DEFAULT_TIMER_RATE);
-    return frameResult(action, Math.min(0.9999, Math.max(0, t)) * spec.frameCount, row, cappedHz);
+    return frameResult(action, resolveStrikeTimedFrame(action, t), row, cappedHz);
   }
 
   // One-shot actions: progress through the strip by elapsed timer and hold the last frame

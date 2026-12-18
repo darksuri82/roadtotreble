@@ -406,6 +406,9 @@ describe('v12.38.0 64x64 hero SD 25-Action Pixel Sprites (186f), 16x16 Ball & Un
           // v12.58: the diving catch lays out like the dive, the block lunge throws the body sideways
           'gk_dive_catch',
           'block_lunge',
+          // v12.74: the bolder volley lays the body back over the ball, the sliding save lays out like the slide
+          'volley_kick',
+          'pass_sliding_save',
         ];
         if (!lunges.includes(action)) {
           // v12.38.0: pixel bounds scaled by 64/52 (~1.23) from the 52px cell (|dx| 8, dy -6..14).

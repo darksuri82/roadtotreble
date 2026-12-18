@@ -974,7 +974,7 @@ describe('v12.54.0 new 64x64 actions and the redrawn sprints', () => {
     expect(hipMin('sprint')).toBeLessThanOrEqual(-68);
     expect(Math.max(...poses('sprint').map((p) => p.bob ?? 0))).toBeCloseTo(4.4, 6);
     expect(pitchOf('knock_on_sprint')).toBeGreaterThanOrEqual(22);
-    expect(pitchOf('knock_on_sprint')).toBeLessThanOrEqual(24);
+    expect(pitchOf('knock_on_sprint')).toBeLessThanOrEqual(27); // v12.74 the gait lean x1.14 (23 -> 26.2)
     expect(hipMax('knock_on_sprint')).toBeGreaterThanOrEqual(78);
     expect(hipMin('knock_on_sprint')).toBeLessThanOrEqual(-70);
     expect(pitchOf('dribble_sprint')).toBe(16);

@@ -5,6 +5,29 @@
 
 ---
 
+## [v12.74.0] - 2026-12-18 — 전 동작 실루엣 · 터치 멈춤 · 유니폼 명암
+
+### 동작 실루엣 (`pitchSdSpriteRig.ts`, 화면 전용)
+- `SD_ACTION_AMPLIFY` / `amplifySdPose`: `buildActionPoses`에서 겹침 동작(v12.57) 전에 계열별 배율 적용. hip ×leg [-120, 130], knee ×knee [0, 150], pitch · roll ×lean, torsoYaw · dx ×twist, 다리 ab ×spread.
+- 팔: 두 어깨 평균(mid)은 아래쪽일 때 ×arm(최대 104°), 이미 든 팔은 (|mid| − 90)의 절반만 더함(최대 176°). 앞뒤 차이(half)는 ×split, 각 팔은 작성값과 110° 중 큰 값까지. |sh| ≥ 35°이면 팔꿈치 ×elbow(0.55~0.7). 옆모습 스트립(전 프레임 yaw 0~60)에서는 `profile`(0.72~0.82)로 yaw를 줄이고 팔 ab에 `sideArmAb` 0.5를 곱해 카메라 쪽으로 접히던 팔을 앞뒤로 펼침.
+- 계열: 개인기 · 볼 마스터리 · 탈압박 · 턴(AMP_SKILL), 트래핑 · 흘리기(AMP_TRAP), 팀플레이 패스(AMP_TEAMPLAY), 슈팅(AMP_SHOT), 슬라이딩 · 블록 · 벽 점프(AMP_DEFENCE), 골키퍼 8종(AMP_KEEPER), 세리머니 2종, 조깅 · 치달 · 몸싸움 질주(AMP_GAIT: 다리 1 고정 = 발 고정 보폭 그대로).
+- 개별 조정: header_jump lean 1 · twist 1(무게중심 점프 10.76px ≤ 11.08), volley_kick lean 1.1, trap_outside_speed 다리 1, knockdown_header 팔 1(폭 1.15 → 1.19), chest_trap · skill_stepover lean 1.24~1.26. jostle_sprint 롤 18~22 · torsoYaw 10~14 · 가까운 팔 sh 70~76 / el 64 / ab 30~36(상대를 막는 팔).
+
+### 터치 · 접촉 타이밍 (`pitchPixelSprites.ts`, 화면 전용)
+- `PITCH_ACTION_KEY_FRAMES`: 타격 29개(`PITCH_ACTION_STRIKE_FRAME`) + `CONTACT_KEY_FRAMES` 37개(트래핑 9 · 흘리기 · 칩 · 헤더 떨구기 · 2대1 스핀 · 드리블 컷 · 솔 롤 · 턴 3 · 볼 마스터리 8 · 탈압박 4 · 슬라이딩 · 블록 · 벽 점프 · 무릎 슬라이딩 · 골키퍼 3) + `PITCH_SKILL_BODY_TOUCH_FRAMES` 13개(개인기 몸동작, `SKILL_TOUCH_BEATS`를 `resolveSkillBodyFrame`으로 옮긴 터치 프레임).
+- `keyFrameShares`: 첫 키 전 준비 0.7 → 1.3 압축, 각 키 프레임 최대 1.7프레임 유지, 키 사이 중간 프레임은 고르게 빠르게, 마지막 키 뒤 1.2 → 0.8 회복. 키 프레임 시작은 정확히 k/n(타격 29개의 비율은 v12.73과 같음).
+- `resolveSkillBodyTimedFrame`: 개인기 몸동작이 위 타이밍을 진행도 / 0.831로 사용 → 모든 터치 비트에서 v12.73과 같은 프레임. 타이머 경로도 같은 함수.
+- `resolveSkillSpinFrame`: 네 방향 쌍마다 정면 · 옆 · 등 프레임 `PITCH_SKILL_SPIN_FACING_HOLD = 0.62`, 사선 0.38(짝수 프레임 시작 불변).
+- 키프레임 이펙트도 같은 해석기를 써서 접촉 프레임 진입 시점(k/n)에 그대로 발생. 물리 · `animPhase` · `PITCH_STRIDE_LENGTHS` · liveResolve · 대본 모드 변경 없음.
+
+### 유니폼 명암 (`pitchSdSpriteRig.ts`)
+- `drawTaperedPixelLimb(..., lit)`: 폭 4px 이상 구간에서 빛 쪽 가장자리 1px를 TONE_HI로(기본 톤 픽셀만). 가까운 허벅지(반바지 · 무릎) · 정강이(양말) · 위팔(소매)에 적용, 먼 쪽 팔다리는 그대로 한 단계 어둡게.
+- 몸통 반바지 구간 빛 쪽 1px TONE_HI, 상의 빛 띠 t 0.5 ~ 0.9 → 0.36 ~ 0.92.
+
+### 테스트
+- `v1274ActionSilhouettesTimingAndKitShading.test.ts` 신규 9건. 전체 180개 파일 / 1395개 통과, lint 0 오류, build 통과.
+- 고정값 갱신: v1254 #14 knock_on_sprint 상체 ≤ 27(23 × 1.14), pitchPixelSprites #1 머리 앞쪽 예외에 volley_kick · pass_sliding_save, v1231 #3 이동 동작에 diving_tap_in · celebrate_knee_slide. `releaseWindow.ts` 이동(v12.74 ~ v12.70).
+
 ## [v12.73.0] - 2026-12-17 — 선수 · 감독 도트 리디자인 · 동작 타이밍
 
 ### 선수 리그 (`pitchSdSpriteRig.ts`)

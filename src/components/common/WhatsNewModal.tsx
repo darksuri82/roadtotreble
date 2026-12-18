@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.69.0 ~ v12.73.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.70.0 ~ v12.74.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12730' | 'v12720' | 'v12710' | 'v12700' | 'v12690';
+type WhatsNewTabId = 'v12740' | 'v12730' | 'v12720' | 'v12710' | 'v12700';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12740', label: '전 동작 실루엣·터치 멈춤·유니폼 명암', badge: '12.74.0' },
   { id: 'v12730', label: '선수·감독 도트 리디자인·임팩트 타이밍', badge: '12.73.0' },
   { id: 'v12720', label: '원정 다득점·별 조건 재조정', badge: '12.72.0' },
   { id: 'v12710', label: '편을 아는 관중·휘슬 없는 골킥·막판 드라마', badge: '12.71.0' },
   { id: 'v12700', label: '잘리지 않는 머리카락·구단마다 다른 골키퍼·각성 순간의 주인공', badge: '12.70.0' },
-  { id: 'v12690', label: '개인기 뒤 질주·능력만큼 붙는 볼 터치·빠른 선수의 치달', badge: '12.69.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12730');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12740');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,45 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12740' && (
+            <UpdateSheet
+              version="v12.74.0"
+              isLatest
+              headline="실루엣만 봐도 무슨 동작인지 보입니다"
+              sections={[
+                {
+                  title: '동작 실루엣',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">더 큰 자세</strong>: 개인기 · 볼 마스터리 · 트래핑 · 팀플레이 · 슈팅 · 수비 · 골키퍼 · 세리머니의 다리 벌림 · 몸 기울기 · 팔 흔들림을 키웠습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">옆모습의 팔</strong>: 몸에 묻히던 팔을 앞뒤로 펼쳐, 어깨 경합은 가까운 팔로 상대를 막습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '터치 타이밍 · 유니폼',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">터치 멈춤</strong>: 개인기 · 트래핑 · 볼 마스터리 · 슬라이딩 · 블록은 공에 닿는 순간을 잠깐 멈춰 보여 줍니다. 닿는 순간은 예전과 같습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">3단계 명암</strong>: 상의 · 반바지 · 양말 · 팔다리에 빛 받는 쪽 밝은 선이 생겼습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12730' && (
             <UpdateSheet
               version="v12.73.0"
-              isLatest
               headline="선수는 더 크고 또렷하게, 감독은 더 예쁘고 잘생기게"
               sections={[
                 {
@@ -358,40 +393,6 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12690' && (
-            <UpdateSheet
-              version="v12.69.0"
-              headline="수비를 제친 선수는 멈칫하지 않고 그대로 달려 나갑니다"
-              sections={[
-                {
-                  title: '개인기 · 드리블',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">멈칫 없음</strong>: 제친 뒤 1.4초 동안 속도를 지키다 부드럽게 90%까지만 내려옵니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">자기 다리만큼</strong>: 개인기 속도는 선수의 최고 속도를 따르고, 마지막 터치는 앞으로 길게 밀어 둡니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '볼 터치 · 치달',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">능력만큼</strong>: 잘하는 선수일수록 공이 더 가깝게 붙고 더 날카롭게 꺾입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">치달</strong>: 앞이 비고 상대보다 빠르면 공을 최대 4.5m 더 길게 치고 달립니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
 
 
 

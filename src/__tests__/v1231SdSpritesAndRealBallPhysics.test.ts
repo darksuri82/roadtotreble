@@ -492,6 +492,9 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           // v12.58: the diving catch travels like the dive, the block lunge throws the body sideways
           action === 'gk_dive_catch' ||
           action === 'block_lunge' ||
+          // v12.74: the bolder diving tap-in and knee slide travel along the turf like the slide
+          action === 'diving_tap_in' ||
+          action === 'celebrate_knee_slide' ||
           // v12.47: the tripped man goes down to the grass, the late challenge lunges through the man,
           // the near-post flick and the wall's block spring off both feet like the header jump
           action === 'foul_trip_fall' ||

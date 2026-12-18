@@ -843,11 +843,12 @@ function drawTaperedPixelLimb(
   wb: number,
   zone: LimbZone,
   collect?: number[],
+  lit = false,
 ): void {
   const dx = bx - ax;
   const dy = by - ay;
   const len = Math.hypot(dx, dy);
-  const paint = (x: number, y: number, t: number, shadowEdge: boolean) => {
+  const paint = (x: number, y: number, t: number, shadowEdge: boolean, litEdge = false) => {
     const z = zone(t);
     if (collect) {
       const ci = B.index(x, y);
@@ -857,7 +858,8 @@ function drawTaperedPixelLimb(
       B.detail(x, y, z.detail, layer);
       return;
     }
-    const tone = Math.min(TONE_DEEP, (z.tone ?? TONE_BASE) + (shadowEdge ? 1 : 0));
+    // v12.74 three-step cel shading: a 1px lit edge facing the light, the base, the shadow edge
+    const tone = litEdge && z.tone === undefined ? TONE_HI : Math.min(TONE_DEEP, (z.tone ?? TONE_BASE) + (shadowEdge ? 1 : 0));
     B.put(x, y, z.ramp, tone, layer);
   };
   if (len < 0.6) {
@@ -898,7 +900,8 @@ function drawTaperedPixelLimb(
       } else {
         const w = lerp(wa, wb, tRaw);
         if (s < -w / 2 - EPS || s >= w / 2 - EPS) continue;
-        paint(x, y, tRaw, w >= 3 && (shadowPositive ? s >= w / 2 - 1 - EPS : s < -w / 2 + 1 - EPS));
+        const litEdge = lit && w >= 4 && (shadowPositive ? s < -w / 2 + 1 - EPS : s >= w / 2 - 1 - EPS);
+        paint(x, y, tRaw, w >= 3 && (shadowPositive ? s >= w / 2 - 1 - EPS : s < -w / 2 + 1 - EPS), litEdge);
       }
     }
   }
@@ -2568,11 +2571,14 @@ function paintTorso(B: SdLayerBuffer, an: SdPoseAnchors, spec: SdCharacterSpec):
       const litSide = shadowPositive ? s < -hw + 3 - EPS && s >= -hw + 1 - EPS : s >= hw - 3 - EPS && s < hw - 1 - EPS;
       if (t < tShorts) {
         const split = front > 0.55 && t < tHem + 1.6 / len && Math.abs(s + 0.5) < 0.6;
-        B.put(x, y, pal.shorts, split ? TONE_DEEP : shadowSide ? TONE_SH : TONE_BASE, L_TORSO);
+        // v12.74 the shorts take the same lit edge as the shirt (light / base / shadow)
+        const shortsLit = shadowPositive ? s < -hw + 1 - EPS : s >= hw - 1 - EPS;
+        B.put(x, y, pal.shorts, split ? TONE_DEEP : shadowSide ? TONE_SH : shortsLit ? TONE_HI : TONE_BASE, L_TORSO);
       } else {
         // v12.37 structure line 2: a crisp deep 1px shirt hem over the shorts waist
         const hem = t < tShorts + 1 / len;
-        const tone = hem ? TONE_DEEP : shadowSide ? TONE_SH : litSide && t > 0.5 && t < 0.9 ? TONE_HI : TONE_BASE;
+        // v12.74 the lit band runs from the ribs to the shoulder (was the upper chest only)
+        const tone = hem ? TONE_DEEP : shadowSide ? TONE_SH : litSide && t > 0.36 && t < 0.92 ? TONE_HI : TONE_BASE;
         B.put(x, y, pal.shirt, tone, L_TORSO);
       }
     }
@@ -2633,14 +2639,14 @@ function paintLeg(
     if (d < hemAt - 1) return { ramp: shorts };
     if (d < hemAt) return { ramp: shorts, tone: TONE_DEEP };
     return { ramp: skin };
-  });
+  }, undefined, !far);
   // shin: knee skin, coloured sock band, sock
   drawTaperedPixelLimb(B, layer, knee.x, knee.y, ankle.x, ankle.y, 5, 4.2, (t) => {
     const d = t * shinLen;
     if (d < 1) return { ramp: skin };
     if (d < 2) return far ? { ramp: sock, tone: TONE_SH } : { ramp: sock, detail: pal.sockBand };
     return { ramp: sock };
-  });
+  }, undefined, !far);
   paintBoot(B, layer, heel, toe, tone(pal.boot), far);
 }
 
@@ -2701,7 +2707,7 @@ function paintArm(
     if (d < upperLen * 0.7 - 1) return { ramp: shirt };
     if (d < upperLen * 0.7) return { ramp: shirt, detail: far ? undefined : pal.accent };
     return { ramp: skin };
-  });
+  }, undefined, !far);
   drawTaperedPixelLimb(B, layer, el.x, el.y, hand.x, hand.y, 3, 3, () => ({ ramp: pal.isGk ? shirt : skin }));
   if (pal.isGk) {
     const glove = tone(pal.glove);
@@ -3681,6 +3687,189 @@ function sdBodyHeadHeight(p: SdPose): number {
 /** v12.57 largest spine pitch (deg) that still takes the follow-through: laid-out bodies (dives, slides,
  * scissors) keep their authored neck and face exactly. */
 export const SD_OVERLAP_MAX_PITCH = 32;
+
+/**
+ * v12.74 silhouette amplification: how far each action family's authored poses are pushed away from
+ * the straight standing pose (hip / knee / shoulder angles, limb spread, spine lean and roll, torso
+ * twist, pelvis shift), so every family reads apart as a flat black shape at 1:1 broadcast size.
+ * Locomotion gaits never scale their legs here (their hip swing is foot-locked to the sim stride).
+ */
+export interface SdAmplifyGains {
+  readonly leg: number;
+  readonly knee: number;
+  readonly arm: number;
+  readonly spread: number;
+  readonly lean: number;
+  readonly twist: number;
+  /**
+   * Side-strip yaw factor (< 1 turns the three-quarter strip toward a truer profile, where forward /
+   * back swings of the limbs read at full length instead of being foreshortened toward the camera).
+   * Only applied when every frame of the strip faces right within 0..60 deg (spins keep their sweep).
+   */
+  readonly profile?: number;
+  /**
+   * Front / back arm scissor (default 1): the difference between the two shoulder swings is widened by
+   * this much. In the side strip a sideways spread (`ab`) points into the camera and reads as a stub, a
+   * forward / back split reads at full arm length.
+   */
+  readonly split?: number;
+  /**
+   * Elbow bend factor (default 1) for an arm swung clear of the body (|shoulder| >= 35 deg): < 1 opens
+   * the elbow so the counter-swing arm reaches out of the body outline instead of folding back into it.
+   */
+  readonly elbow?: number;
+  /**
+   * Arm abduction factor on a side-on strip (default 1): a sideways spread points the arm into the
+   * camera there and folds it onto the torso, so most of it is taken out and the swing reads in profile.
+   */
+  readonly sideArmAb?: number;
+}
+const AMP_SKILL: SdAmplifyGains = { leg: 1.3, knee: 1.18, arm: 1.36, spread: 1.04, lean: 1.34, twist: 1.36, profile: 0.78, split: 1.6, elbow: 0.62, sideArmAb: 0.5 };
+const AMP_TRAP: SdAmplifyGains = { leg: 1.36, knee: 1.22, arm: 1.4, spread: 0.8, lean: 1.36, twist: 1.3, profile: 0.72, split: 1.55, elbow: 0.62, sideArmAb: 0.5 };
+const AMP_TEAMPLAY: SdAmplifyGains = { leg: 1.24, knee: 1.14, arm: 1.32, spread: 1.0, lean: 1.28, twist: 1.3, profile: 0.78, split: 1.8, elbow: 0.62, sideArmAb: 0.5 };
+const AMP_SHOT: SdAmplifyGains = { leg: 1.18, knee: 1.1, arm: 1.3, spread: 1.0, lean: 1.24, twist: 1.24, profile: 0.8, split: 1.9, elbow: 0.55, sideArmAb: 0.5 };
+const AMP_DEFENCE: SdAmplifyGains = { leg: 1.24, knee: 1.12, arm: 1.32, spread: 1.0, lean: 1.26, twist: 1.24, profile: 0.8, split: 1.55, elbow: 0.7, sideArmAb: 0.5 };
+const AMP_KEEPER: SdAmplifyGains = { leg: 1.08, knee: 1.04, arm: 1.14, spread: 1.2, lean: 1.12, twist: 1.1 };
+const AMP_CELEBRATE: SdAmplifyGains = { leg: 1.14, knee: 1.08, arm: 1.36, spread: 1.36, lean: 1.24, twist: 1.24, profile: 0.82, elbow: 0.7 };
+/** Gaits: arms, lean and twist only (legs stay on the foot-locked stride). */
+const AMP_GAIT: SdAmplifyGains = { leg: 1, knee: 1, arm: 1.12, spread: 1.0, lean: 1.14, twist: 1.3, split: 1.3 };
+
+export const SD_ACTION_AMPLIFY: Readonly<Partial<Record<PitchSpriteAction, SdAmplifyGains>>> = {
+  // running, chasing, duels
+  jog: AMP_GAIT,
+  knock_on_sprint: AMP_GAIT,
+  jostle_sprint: { ...AMP_GAIT, arm: 1.3, spread: 1.4, lean: 1.3, twist: 1.5 },
+  // ball mastery and skills
+  skill_feint: AMP_SKILL,
+  skill_elastico: AMP_SKILL,
+  skill_croqueta: AMP_SKILL,
+  skill_spin: AMP_SKILL,
+  skill_cruyff: AMP_SKILL,
+  skill_stepover: { ...AMP_SKILL, lean: 1.24 },
+  skill_nutmeg: AMP_SKILL,
+  skill_sombrero: AMP_SKILL,
+  skill_v_drag: AMP_SKILL,
+  skill_berbatov_turn: AMP_SKILL,
+  skill_mcgeady_spin: AMP_SKILL,
+  skill_ronaldo_chop: AMP_SKILL,
+  skill_scoop_turn: AMP_SKILL,
+  skill_fake_shot_stop: AMP_SKILL,
+  mastery_magnet_touch: AMP_SKILL,
+  mastery_shoulder_drop: AMP_SKILL,
+  mastery_slalom_shift: AMP_SKILL,
+  mastery_tackle_hurdle: AMP_SKILL,
+  mastery_hip_shield_roll: AMP_SKILL,
+  mastery_low_burst_cut: AMP_SKILL,
+  mastery_sole_drag_shuffle: AMP_SKILL,
+  mastery_rhythm_stepover: AMP_SKILL,
+  escape_outside_hook: AMP_SKILL,
+  escape_sole_pivot_turn: AMP_SKILL,
+  escape_la_pausa: AMP_SKILL,
+  escape_spin_turn: AMP_SKILL,
+  turn_hook_inside_out: AMP_SKILL,
+  turn_sole_drag_spin: AMP_SKILL,
+  turn_infront_lift: AMP_SKILL,
+  dribble_cut: AMP_SKILL,
+  sole_roll_turn: AMP_SKILL,
+  // first touch / trapping
+  receive_trap: AMP_TRAP,
+  chest_trap: { ...AMP_TRAP, lean: 1.26 },
+  trap_directional_inside: AMP_TRAP,
+  trap_outside_speed: { ...AMP_TRAP, leg: 1, knee: 1, lean: 1.2, split: 1.2 },
+  trap_sole_kill: AMP_TRAP,
+  trap_thigh: AMP_TRAP,
+  trap_aerial_dead_kill: AMP_TRAP,
+  trap_header_cushion: AMP_TRAP,
+  side_trap_cushion: AMP_TRAP,
+  // team play
+  pass_kick: AMP_TEAMPLAY,
+  backheel_pass: AMP_TEAMPLAY,
+  first_time_flick: AMP_TEAMPLAY,
+  dummy_leave: AMP_TRAP,
+  chip_dink: AMP_TEAMPLAY,
+  // the cushioning header reads by its arms out for balance: they keep their authored reach
+  knockdown_header: { leg: 1.24, knee: 1.14, arm: 1, spread: 1, lean: 1.28, twist: 1.3 },
+  pass_trivela: AMP_TEAMPLAY,
+  pass_rabona: AMP_TEAMPLAY,
+  pass_sliding_save: AMP_TEAMPLAY,
+  near_post_flick_header: AMP_TEAMPLAY,
+  chest_layoff_drop: AMP_TEAMPLAY,
+  scoop_chip_through: AMP_TEAMPLAY,
+  outside_boot_through: AMP_TEAMPLAY,
+  no_look_disguise_pass: AMP_TEAMPLAY,
+  faked_shot_cutback: AMP_TEAMPLAY,
+  give_and_go_spin: AMP_TEAMPLAY,
+  // shooting
+  power_kick: AMP_SHOT,
+  volley_kick: { ...AMP_SHOT, lean: 1.1 },
+  // the leap already snaps the spine through the ball: its lean stays as authored so it never teleports
+  header_jump: { ...AMP_SHOT, leg: 1.1, knee: 1.06, arm: 1.2, lean: 1, twist: 1, split: 1.3, sideArmAb: 0.8 },
+  diving_tap_in: AMP_SHOT,
+  shot_scissors_volley: AMP_SHOT,
+  shot_bicycle_kick: { ...AMP_SHOT, leg: 1.06, knee: 1.04 },
+  shot_diving_header: AMP_SHOT,
+  // defending
+  slide_tackle: AMP_DEFENCE,
+  block_lunge: AMP_DEFENCE,
+  wall_jump_block: AMP_DEFENCE,
+  // keeper
+  gk_dive: AMP_KEEPER,
+  gk_dive_catch: AMP_KEEPER,
+  gk_mid_catch: AMP_KEEPER,
+  gk_high_claim: AMP_KEEPER,
+  gk_punch_clear: AMP_KEEPER,
+  gk_low_collapse_save: AMP_KEEPER,
+  gk_tip_over_bar: AMP_KEEPER,
+  gk_one_v_one_spread: AMP_KEEPER,
+  // celebrations
+  celebrate: AMP_CELEBRATE,
+  celebrate_knee_slide: AMP_CELEBRATE,
+};
+
+const clampAngle = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+
+/** One pose pushed away from the straight standing pose by the family gains (pure, deterministic). */
+export function amplifySdPose(p: SdPose, g: SdAmplifyGains, sideOn = false): SdPose {
+  const leg = (l: SdLegPose): SdLegPose => ({
+    ...l,
+    hip: clampAngle(l.hip * g.leg, -120, 130),
+    knee: clampAngle(l.knee * g.knee, 0, 150),
+    ab: l.ab !== undefined ? clampAngle(l.ab * g.spread, -60, 80) : undefined,
+  });
+  const split = g.split ?? 1;
+  const mid = (p.armR.sh + p.armL.sh) / 2;
+  const half = (p.armR.sh - p.armL.sh) / 2;
+  // below the shoulder the swing opens out towards the horizontal (its widest read); an arm already up
+  // opens only half as much towards overhead, so a raised arm never folds back behind the head
+  const midAmp =
+    Math.abs(mid) <= 90
+      ? Math.sign(mid) * Math.min(Math.abs(mid) * g.arm, Math.max(Math.abs(mid), 104))
+      : Math.sign(mid) * Math.min(Math.abs(mid) + (Math.abs(mid) - 90) * (g.arm - 1) * 0.5, Math.max(Math.abs(mid), 176));
+  const elbow = g.elbow ?? 1;
+  const armAb = (sideOn ? (g.sideArmAb ?? 1) : 1) * g.spread;
+  const arm = (a: SdArmPose, side: 1 | -1): SdArmPose => {
+    // an arm opens out to at most 110 deg off the hang (its widest read) unless it was authored higher
+    const reach = Math.max(Math.abs(a.sh), 110);
+    const sh = clampAngle(midAmp + side * half * split, -reach, reach);
+    return {
+      ...a,
+      sh,
+      el: elbow !== 1 && Math.abs(sh) >= 35 ? Math.max(8, a.el * elbow) : a.el,
+      ab: a.ab !== undefined ? clampAngle(a.ab * armAb, -40, 100) : undefined,
+    };
+  };
+  return {
+    ...p,
+    pitch: clampAngle(p.pitch * g.lean, -60, 80),
+    roll: p.roll !== undefined ? clampAngle(p.roll * g.lean, -40, 40) : undefined,
+    torsoYaw: p.torsoYaw !== undefined ? clampAngle(p.torsoYaw * g.twist, -40, 40) : undefined,
+    dx: p.dx !== undefined ? p.dx * g.twist : undefined,
+    legR: g.leg === 1 && g.knee === 1 ? p.legR : leg(p.legR),
+    legL: g.leg === 1 && g.knee === 1 ? p.legL : leg(p.legL),
+    armR: arm(p.armR, 1),
+    armL: arm(p.armL, -1),
+  };
+}
 
 /**
  * v12.57 overlapping action (the head trails, the spine stretches): from each frame's change of body
@@ -4784,8 +4973,10 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     torsoGain: 0.32,
   }).map((f, k) => ({
     ...f,
-    roll: k % 4 === 3 ? 16 : 12 + (k % 4) * 1.2,
-    armR: { sh: 34 + (k % 2) * 4, el: 58, ab: 54 + (k % 4) * 2 },
+    // v12.74 the shoulder goes into the man (roll 18-22) and the near forearm bars across him
+    roll: k % 4 === 3 ? 22 : 18 + (k % 4) * 1.2,
+    torsoYaw: 10 + (k % 2) * 4,
+    armR: { sh: 70 + (k % 2) * 6, el: 64, ab: 30 + (k % 4) * 2 },
   }));
 
   // ==========================================================================
@@ -6010,6 +6201,20 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   for (const action of Object.keys(SD_KEY_INBETWEENS) as PitchSpriteAction[]) {
     const ins = SD_KEY_INBETWEENS[action];
     if (ins) base[action] = insertKeyInbetweens(base[action], ins, loops.includes(action));
+  }
+  // v12.74 every action family pushed to a bolder, clearer silhouette
+  for (const action of Object.keys(SD_ACTION_AMPLIFY) as PitchSpriteAction[]) {
+    const gains = SD_ACTION_AMPLIFY[action];
+    if (!gains || !base[action]) continue;
+    const strip = base[action];
+    const profile =
+      gains.profile !== undefined && strip.every((pose) => pose.yaw >= 0 && pose.yaw <= 60) ? gains.profile : 1;
+    base[action] = strip.map((pose) => {
+      const amped = amplifySdPose(pose, gains, profile !== 1);
+      if (profile === 1) return amped;
+      const turn = pose.yaw * profile - pose.yaw;
+      return { ...amped, yaw: pose.yaw + turn, headYaw: pose.headYaw + turn };
+    });
   }
   // v12.57 secondary motion on every strip: the head trails the body, the spine stretches on the rise
   for (const action of Object.keys(base) as PitchSpriteAction[]) {
