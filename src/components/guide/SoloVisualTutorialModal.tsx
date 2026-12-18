@@ -42,6 +42,23 @@ import { openSystemGuide } from './guideNavigation';
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
 /** v12.76 card: the wrong-foot fall, the shoulder bump and two ways out of the press (module constants). */
+/** v12.78 card: the free-kick taker and the keeper's save steps (module constants, so the sprites bake once). */
+const V1278_ACTIONS = [
+  { action: 'power_kick', label: '프리킥', position: 'MF' },
+  { action: 'gk_sidestep_shuffle', label: '키퍼 옆걸음', position: 'GK' },
+  { action: 'gk_dive', label: '다이빙', position: 'GK' },
+  { action: 'gk_high_claim', label: '높은 공', position: 'GK' },
+] as const;
+const V1278_LOOK = makePlayerAppearance('M', 3, 'short_neat', 'black', 'normal');
+/** v12.78 card: the tactic cycle (what each one beats). */
+const V1278_CYCLE = ['점유율', '측면 공략', '역습', '게겐프레싱'] as const;
+/** v12.78 card: a mock of the live strip (rating · morale · stamina). */
+const V1278_STRIP = [
+  { pos: 'ST', rating: '7.8', morale: '각성', moraleCls: 'text-emerald-300', stamina: 71, staminaCls: 'text-emerald-300' },
+  { pos: 'CM', rating: '6.4', morale: '보통', moraleCls: 'text-slate-300', stamina: 48, staminaCls: 'text-amber-300' },
+  { pos: 'CB', rating: '6.0', morale: '위축', moraleCls: 'text-amber-300', stamina: 63, staminaCls: 'text-emerald-300' },
+] as const;
+
 const V1276_ACTIONS = [
   { action: 'slip_sprawl_fall', label: '역동작 넘어짐', position: 'DF' },
   { action: 'shoulder_bump_impact', label: '어깨 경합', position: 'DF' },
@@ -1042,6 +1059,74 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.78.0: 전술 상성 · 감독 지휘 · 격려와 사기 · 2탭 벤치 · 키퍼 다이빙 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">상성 순환 · 격려 · 2탭 벤치 · 키퍼 다이빙</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.78
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {V1278_CYCLE.map((t, i) => (
+              <span key={t} className="inline-flex items-center gap-1">
+                <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200 whitespace-nowrap">{t}</span>
+                <span className="text-emerald-300">&gt;</span>
+                {i === V1278_CYCLE.length - 1 && (
+                  <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-400 whitespace-nowrap">점유율</span>
+                )}
+              </span>
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-1" aria-hidden="true">
+            {V1278_STRIP.map((c) => (
+              <div key={c.pos} className="rounded border border-line bg-canvas px-1.5 py-1 text-[9px] font-bold tabular-nums">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-slate-400">{c.pos}</span>
+                  <span className="text-white">{c.rating}</span>
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className={c.moraleCls}>{c.morale}</span>
+                  <span className={c.staminaCls}>{c.stamina}%</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200 whitespace-nowrap">
+              격려 · 투지 요구 · 침착 유지 <span className="text-slate-400">12분 · 3회</span>
+            </span>
+            <span className="rounded border border-sky-400/35 bg-sky-500/12 px-1.5 py-0.5 text-sky-200 whitespace-nowrap">
+              코치 제안 <span className="text-slate-400">62~82&apos;</span>
+            </span>
+            <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-amber-200 whitespace-nowrap">
+              75&apos; 정지
+            </span>
+          </div>
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            {V1278_ACTIONS.map(({ action, label, position }) => (
+              <div key={action} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-v1278-${action}`}
+                  nationalityCode="KR"
+                  position={position}
+                  kitPrimary={position === 'GK' ? '#15803d' : '#b91c1c'}
+                  kitSecondary="#f8fafc"
+                  action={action}
+                  scale={1}
+                  frameMs={120}
+                  appearance={V1278_LOOK}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            전술은 얻는 만큼 내주고, 하단 카드를 누르면 평점 · 사기 · 체력과 벤치 후보가 보여 한 번 더 눌러 교체합니다. 키퍼는 옆걸음으로 따라붙어 공이 닿는 순간 몸을 가장 길게 뻗습니다.
+          </p>
         </div>
 
         {/* v12.76.0: 전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면 미니 도식 */}

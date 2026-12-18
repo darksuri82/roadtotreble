@@ -24,6 +24,7 @@ import type {
   PitchLiveMoment,
   PitchDisciplineState,
   PitchPendingBooking,
+  PitchSpriteAction,
   PlayerAgentState,
   SimVec2,
   TeamTacticalDoctrine,
@@ -56,6 +57,7 @@ import {
   updateTacticalGrammarGears,
 } from './pitchTacticalGrammar';
 import {
+  applyEncouragementOrderToDoctrine,
   applyGameStateUrgencyToDoctrine,
   buildBaseFormationCoords,
   buildTeamAgentProfiles,
@@ -171,6 +173,17 @@ import {
   tryCarrierPressEscape,
   isDirectorCueFramed,
   isEarnBuildPhase,
+  faceAgentToward,
+  resolveRunUpFacing,
+  GK_BODY_SAVE_POSES,
+  KEEPER_STRIP_TIMER_RATE,
+  GK_DIVE_CONTACT_SEC,
+  GK_DIVE_POSE_GAP,
+  predictShotZ,
+  resolveKeeperBodySavePose,
+  resolveKeeperDiveSide,
+  resolveKeeperSaveContactSec,
+  stepKeeperShotSavePose,
 } from './pitchSkillBallPhysics';
 import {
   classifyBallOutOfPlay,
@@ -436,6 +449,8 @@ export const DIRECTOR_FK_PLACE_DEPTH = 0.012;
 export const DIRECTOR_FK_BACKSTEP_DEPTH = 0.03;
 export const DIRECTOR_FK_BACKSTEP_SEC = 0.95;
 export const DIRECTOR_FK_RUN_UP_SEC = 0.38;
+/** v12.78 the last stretch (normalized y, ~2 m) a Director keeper covers in the air rather than on his feet. */
+export const DIRECTOR_GK_DIVE_TRAVEL = 0.03;
 /** v12.42 the Director wall is placed this far short of its line and shuffles into it during the setup. */
 export const DIRECTOR_WALL_FORM_OFFSET = 0.012;
 /** v12.42 the corner train splits into its three zones over the last part of the setup. */
@@ -666,7 +681,7 @@ function refreshLiveUrgencyDoctrines(state: PitchSimState) {
 
   state.homeDoctrine = applyGrammarGearToDoctrine(
     applyGameStateUrgencyToDoctrine(
-      state.baseHomeDoctrine,
+      applyEncouragementOrderToDoctrine(state.baseHomeDoctrine, curMin),
       computeGameStateUrgency({
         minute: curMin,
         scoreDiff: homeEffDiff,
@@ -679,7 +694,7 @@ function refreshLiveUrgencyDoctrines(state: PitchSimState) {
   );
   state.awayDoctrine = applyGrammarGearToDoctrine(
     applyGameStateUrgencyToDoctrine(
-      state.baseAwayDoctrine,
+      applyEncouragementOrderToDoctrine(state.baseAwayDoctrine, curMin),
       computeGameStateUrgency({
         minute: curMin,
         scoreDiff: awayEffDiff,
@@ -2713,6 +2728,7 @@ function stageSetPieceFormation(
       bestTargetAer: scorer.profile.attrs.aer,
       setPieceFocus: atkDoctrine.setPieceFocus,
       edgeShooterSho: scorer.profile.attrs.sho,
+      setPieceShift: atkDoctrine.styleShift?.setPiece ?? 0,
       roll: hashUnit(`${dirCue.key}:routine`),
       swingRoll: hashUnit(`${dirCue.key}:routine-swing`),
       quickRoll: 1,
@@ -4971,6 +4987,21 @@ export function pickWeightedTakeOnSkillId(u: number, dri: number, pac: number): 
   if (r < elite + quick) return 'stepover_burst';
   return r < elite + quick + rest * 0.5 ? 'phantom_dribble' : 'marseille_turn';
 }
+/** v12.78 live-attack route weight per finishing level: early shots / crosses up, the last pass down. */
+export const FINISHING_ORDER_ROUTE_GAIN: Readonly<Partial<Record<AttackRouteId, number>>> = {
+  cut_inside_curler: 1.4,
+  early_cross: 0.6,
+  cutback: -0.4,
+  tiki_taka_triangle: -0.4,
+};
+
+/** Multiplier on one live-attack route's weight for a finishing shift (-2..+2). */
+export function resolveFinishingOrderRouteMult(route: AttackRouteId, finishing: number): number {
+  const g = FINISHING_ORDER_ROUTE_GAIN[route] ?? 0;
+  if (g === 0 || finishing === 0) return 1;
+  return clamp(1 + g * finishing, 0.25, 2.8);
+}
+
 /** v12.55 a side builds no live attack from deeper than this (its own third: it plays out first). */
 export const LIVE_ATTACK_MIN_DEPTH = 0.3;
 
@@ -5015,6 +5046,12 @@ function resolveLiveAttackPlans(
               { pattern: 'cut_inside_curler', route: 'cut_inside_curler', w: 0.1 },
               { pattern: 'u_buildup_switch', route: 'u_buildup_switch', w: 0.06 },
             ];
+  // v12.78 the finishing order: an early side bends it from the D and crosses early, a side that works
+  // it in plays the cut-back and the last combination instead
+  const finishing = doctrine.styleShift?.finishing ?? 0;
+  if (finishing !== 0) {
+    for (const p of plans) p.w *= resolveFinishingOrderRouteMult(p.route, finishing);
+  }
   // v12.56 the better he dribbles, the more often he goes himself (a top dribbler about one in four).
   // v12.57 a smooth curve, no DRI gate: an 80 goes now and then, a 90 about one move in four
   // v12.76 times his individual licence: the side's game, his position and style, the freedom level
@@ -6185,6 +6222,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         scorer.vx = 0;
         scorer.vy = 0;
       }
+      // v12.78 backing off is a backpedal: his body stays on the goal he is about to shoot at
+      faceAgentToward(scorer, Math.atan2(0.5 - scorer.y, atkX(isH, 1) - scorer.x), dt);
       const wallX = atkX(isH, Math.min(0.88, spotDepth + 0.09));
       const wallY = lerp(spot.y, 0.5, 0.36);
       [4, 5, 6, 7].forEach((wIdx, idx) => {
@@ -6810,6 +6849,12 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         noArriveSlowdown: isFk,
         speedBoost: isFk ? 1.28 : 1.22,
       });
+      if (isFk) {
+        // v12.78 the run-up angles in, but his body never turns off the goal
+        const aim = Math.atan2(0.5 - scorer.y, atkX(isH, 1) - scorer.x);
+        const moving = Math.hypot(scorer.vx, scorer.vy) > 1e-5;
+        faceAgentToward(scorer, resolveRunUpFacing(Math.atan2(scorer.vy, scorer.vx), aim, moving), dt);
+      }
       const distToSpot = Math.hypot(scorer.x - spot.x, scorer.y - spot.y);
       // v12.42 a free kick is struck at the end of its 0.38s run-up (the foot on the ball), a penalty on arrival
       if (distToSpot < (isFk ? 0.008 : 0.022) || dirCue.stageTimer >= dirCue.stageDuration) {
@@ -8175,23 +8220,47 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
               : 0.435
           : dirCue.targetY;
     if (defGk) {
-      setAgentPose(defGk, 'gk_dive', 0.42, 'none');
       // v12.32: on a save the keeper dives onto the shot's real arrival point (contact save)
       const saveDive = dirCue.outcome === 'save';
-      applyAgentSteering({
-        agent: defGk,
-        targetX: saveDive ? dirCue.shotEnd.x : atkX(isH, 0.955),
-        targetY: saveDive ? dirCue.shotEnd.y : gkDiveY,
-        sprintDemand: 1.0,
-        teammates: defAgents,
-        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
-        doctrine: defDoctrine,
-        dt,
-        skipSeparation: true,
-        noArriveSlowdown: saveDive,
-        speedBoost: saveDive ? 1.3 : undefined,
-        isDefendingTeam: true,
-      });
+      const diveToX = saveDive ? dirCue.shotEnd.x : atkX(isH, 0.955);
+      const diveToY = saveDive ? dirCue.shotEnd.y : gkDiveY;
+      // v12.78 a step or two across, then the take-off timed so his full stretch is on the ball as it
+      // arrives (the dive carries him the last couple of metres); a ball at him: the set behind it
+      if (dirCue.gkSetY === undefined) dirCue.gkSetY = defGk.y;
+      const eta = Math.max(0, (1 - state.ball.flightProgress) * state.ball.flightDuration);
+      const side = resolveKeeperDiveSide(dirCue.gkSetY, diveToY);
+      const dives = Math.abs(diveToY - dirCue.gkSetY) > GK_DIVE_POSE_GAP;
+      const diving = defGk.spriteAction === 'gk_dive' || (dives && eta <= GK_DIVE_CONTACT_SEC + dt);
+      if (diving) {
+        const left = Math.hypot(diveToX - defGk.x, diveToY - defGk.y);
+        applyContactLunge(defGk, diveToX, diveToY, left / Math.max(dt, eta), dt);
+        defGk.vx = 0;
+        defGk.vy = 0;
+        stepKeeperShotSavePose(defGk, Math.abs(diveToY - dirCue.gkSetY), side, eta, predictShotZ(state.ball, eta), dt);
+      } else {
+        const shortY = dives ? diveToY - side * Math.min(Math.abs(diveToY - dirCue.gkSetY), DIRECTOR_GK_DIVE_TRAVEL) : diveToY;
+        applyAgentSteering({
+          agent: defGk,
+          targetX: diveToX,
+          targetY: shortY,
+          sprintDemand: dives ? 0.45 : 1.0,
+          teammates: defAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+          doctrine: defDoctrine,
+          dt,
+          skipSeparation: true,
+          noArriveSlowdown: saveDive && !dives,
+          speedBoost: saveDive && !dives ? 1.3 : undefined,
+          isDefendingTeam: true,
+        });
+        if (!dives) {
+          const set = resolveKeeperBodySavePose(predictShotZ(state.ball, eta));
+          if (defGk.spriteAction !== set && eta <= resolveKeeperSaveContactSec(set) + dt) {
+            setAgentPose(defGk, set, resolveKeeperSaveContactSec(set) + 0.3, 'none');
+            defGk.spriteAnimTimer = Math.max(0, resolveKeeperSaveContactSec(set) - eta) * KEEPER_STRIP_TIMER_RATE;
+          }
+        }
+      }
       defGk.directorSteerAt = state.simTime;
     }
 
@@ -8312,8 +8381,17 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           hashUnit(`${dirCue.key}:gk_catch`) <
             (frontalSave ? DIRECTOR_GK_CATCH_FRONTAL_SHARE : DIRECTOR_GK_CATCH_STRETCH_SHARE);
         if (catchSave && defGk) {
-          catchBallInKeeperHands(state, defGk, !isH, frontalSave ? 'gk_mid_catch' : 'gk_dive_catch', frontalSave ? 0.42 : 0.5);
-          if (!frontalSave) state.stats.gkDiveCatches = (state.stats.gkDiveCatches ?? 0) + 1;
+          // v12.78 the catch is made in the movement he is in (the dive's stretch / the set behind it)
+          const catchPose: PitchSpriteAction =
+            defGk.spriteAction === 'gk_dive'
+              ? 'gk_dive_catch'
+              : GK_BODY_SAVE_POSES.has(defGk.spriteAction)
+                ? defGk.spriteAction
+                : frontalSave
+                  ? 'gk_mid_catch'
+                  : 'gk_dive_catch';
+          catchBallInKeeperHands(state, defGk, !isH, catchPose, catchPose === 'gk_dive_catch' ? 0.5 : 0.42);
+          if (catchPose === 'gk_dive_catch') state.stats.gkDiveCatches = (state.stats.gkDiveCatches ?? 0) + 1;
           state.possessionIsHome = !isH;
         } else {
           const rebToX = atkX(isH, 0.80);

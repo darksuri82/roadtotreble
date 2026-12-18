@@ -75,6 +75,8 @@ import type {
 } from '../../types/game';
 import type {
   Club,
+  LiveEncouragementKind,
+  LiveEncouragementRecord,
   LiveFocusId,
   LiveHalftimeState,
   LiveSubRecord,
@@ -85,7 +87,7 @@ import type {
   TacticId,
 } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
-import { createDefaultPlayerTacticsConfig, MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
+import { createDefaultPlayerTacticsConfig, MAX_INDIVIDUAL_ROLES, PLAYER_ROLE_DEFINITIONS } from '../../types/tactics';
 import type { PlayerRoleId, PlayerTacticsConfig, TeamStyleTweaks } from '../../types/tactics';
 import type { PlayerTacticsEdit } from '../../engine/mpTacticsSync';
 import { LiveRoleQuickPanel } from '../tactics/LiveRoleQuickPanel';
@@ -101,6 +103,35 @@ import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 import { PitchMatch2D } from './PitchMatch2D';
+import {
+  LiveAssistantBar,
+  LiveQuickPlayerPanel,
+  LiveStarterStripCards,
+} from './LiveStarterStrip';
+import type { QuickBenchOption } from './LiveStarterStrip';
+import {
+  averageLiveMorale,
+  canEncourage,
+  computeLiveMorale,
+  describeEncouragementOrder,
+  ENCOURAGE_EFFECT_MINUTES,
+  ENCOURAGEMENT_ORDERS,
+  PLAYER_ENCOURAGE_COOLDOWN_MIN,
+  PLAYER_ENCOURAGE_MAX,
+  resolveActiveTeamOrder,
+  resolveEncouragementAvailability,
+  TEAM_ENCOURAGE_COOLDOWN_MIN,
+  TEAM_ENCOURAGE_KINDS,
+  TEAM_ENCOURAGE_MAX,
+} from '../../engine/liveMoraleEngine';
+import { bookedPlayerIds, computeLiveMatchRatings } from '../../engine/liveMatchRatingEngine';
+import { rankBenchForSlot, resolveAssistantIdea } from '../../engine/liveAssistantAdvisor';
+import {
+  MANAGER_COMMAND_AXIS_LABEL,
+  managerCommandGrade,
+  resolveAssistantStaminaFlag,
+  resolveManagerCommandProfile,
+} from '../../engine/managerCommandEngine';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
 import type { PitchFullscreenHudSlot, PitchLiveHalfReport } from './PitchMatch2D';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
@@ -207,6 +238,8 @@ export interface LiveMatchBroadcastOverride {
     directives: LiveTouchlineDirectives;
     firstHalfStarters?: Player[];
     halftimeSubIds?: string[];
+    liveMoraleAverage?: number;
+    roleChangeNote?: string;
   }) => void;
   enterExtraTimeBreak: () => void;
   startExtraTimeBroadcast: (params?: {
@@ -280,18 +313,22 @@ function internChemistry(slot: string, args: Parameters<typeof calculateChemistr
   return result;
 }
 
-function getStaminaBarColor(pct: number): string {
-  if (pct >= 70) return 'bg-emerald-400';
-  if (pct >= 55) return 'bg-yellow-400';
-  if (pct >= 40) return 'bg-orange-400';
-  return 'bg-rose-500';
+/** v12.78 the 75' stop is the manager's own setting (this device). */
+const PAUSE75_STORAGE_KEY = 'rtt_broadcast_pause75_v1';
+const PAUSE75_MINUTE = 75;
+function readPause75Pref(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.localStorage.getItem(PAUSE75_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
-
-function getStaminaTextColor(pct: number): string {
-  if (pct >= 70) return 'text-emerald-300';
-  if (pct >= 55) return 'text-yellow-300';
-  if (pct >= 40) return 'text-orange-300';
-  return 'text-rose-400';
+function writePause75Pref(on: boolean): void {
+  try {
+    window.localStorage.setItem(PAUSE75_STORAGE_KEY, on ? '1' : '0');
+  } catch {
+    /* storage unavailable: the toggle still works for this match */
+  }
 }
 
 /** The real on-pitch kit after the clash guard (shirt over shorts) next to a club name in the HUD. */
@@ -445,6 +482,17 @@ export function LiveMatchBroadcast({
       slotIndex: number;
     }[]
   >([]);
+  // v12.78 the tapped strip card (its quick panel lives for the phase it was opened in)
+  const [quickPick, setQuickPick] = useState<{ playerId: string; phase: string } | null>(null);
+  // v12.78 the assistant's memory for this fixture (when he last spoke, who the manager kept on)
+  const [advisorMemo, setAdvisorMemo] = useState<{
+    fixtureId: string;
+    lastMinute: number | null;
+    protectedIds: string[];
+  } | null>(null);
+  // v12.78 the 75' stop (setting) and the fixture it was already released for
+  const [pause75Enabled, setPause75Enabled] = useState<boolean>(readPause75Pref);
+  const [pause75ReleasedFixture, setPause75ReleasedFixture] = useState<string | null>(null);
 
   // Penalty Shootout sequential reveal
   const [revealedPenKicks, setRevealedPenKicks] = useState<number>(0);
@@ -1447,6 +1495,49 @@ export function LiveMatchBroadcast({
   );
   const subsRemaining = Math.max(0, maxSubsAllowed - subsUsed);
 
+  // v12.78 live morale · live rating · bookings of my side (read from what has been shown so far)
+  const myCommandProfile = resolveManagerCommandProfile({
+    traitId: state.manager.traitId,
+    staffCoachId: override ? null : activeStaffCoachId,
+  });
+  const myOnPitchIds = starterStaminaRows.flatMap((r) => (r.player ? [r.player.id] : []));
+  const myKeeperId = starterStaminaRows.find((r) => r.subPosition === 'GK')?.player?.id ?? null;
+  const liveMorale = computeLiveMorale({
+    events: visibleEvents,
+    userTeamId: myTeamId,
+    playerIds: myOnPitchIds,
+    keeperId: myKeeperId,
+    minute,
+    encouragements: currentTouchline.encouragements,
+    command: myCommandProfile,
+  });
+  const liveMoraleAvg = averageLiveMorale(liveMorale, myOnPitchIds);
+  const liveRatings = computeLiveMatchRatings({
+    events: visibleEvents,
+    myTeamId,
+    minute,
+    morale: liveMorale,
+    players: starterStaminaRows.flatMap((r) =>
+      r.player
+        ? [
+            {
+              id: r.player.id,
+              position: r.player.position,
+              ovr: r.player.ovr,
+              enteredAtMinute: enteredAtMap.get(r.player.id) ?? 0,
+              staminaPct: r.staminaPct,
+            },
+          ]
+        : [],
+    ),
+  });
+  const liveBookedIds = bookedPlayerIds(visibleEvents, myTeamId, minute);
+  const benchOptionsAll: QuickBenchOption[] = state.bench.flatMap((bp) =>
+    bp && !subbedOutIdSet.has(bp.id) ? [{ player: bp, staminaPct: staminaByPlayerId[bp.id] ?? 100 }] : [],
+  );
+  const myGoalsLive = halftime.isUserHome ? liveHomeGoals : liveAwayGoals;
+  const oppGoalsLive = halftime.isUserHome ? liveAwayGoals : liveHomeGoals;
+
   const liveAggHomeForBrief = (halftime.aggHomeBeforeMatch ?? 0) + liveHomeGoals;
   const liveAggAwayForBrief = (halftime.aggAwayBeforeMatch ?? 0) + liveAwayGoals;
 
@@ -1983,12 +2074,14 @@ export function LiveMatchBroadcast({
     applyLiveTouchlineDirectives({
       minute: getEffectiveDirectiveMinute(),
       directives: {
+        ...currentTouchline,
         tempo: nextTempo,
         manMark: currentTouchline.manMark ?? null,
         focus: currentTouchline.focus ?? null,
       },
       firstHalfStarters: firstHalfStartersRef.current,
       halftimeSubIds: subbedInIds,
+      liveMoraleAverage: liveMoraleAvg,
     });
   };
 
@@ -2023,6 +2116,7 @@ export function LiveMatchBroadcast({
     applyLiveTouchlineDirectives({
       minute: getEffectiveDirectiveMinute(),
       directives: {
+        ...currentTouchline,
         tempo: currentTouchline.tempo,
         manMark: {
           markerPlayerId: mPlayer.id,
@@ -2034,6 +2128,7 @@ export function LiveMatchBroadcast({
       },
       firstHalfStarters: firstHalfStartersRef.current,
       halftimeSubIds: subbedInIds,
+      liveMoraleAverage: liveMoraleAvg,
     });
     setManMarkPickerOpen(false);
   };
@@ -2043,12 +2138,14 @@ export function LiveMatchBroadcast({
     applyLiveTouchlineDirectives({
       minute: getEffectiveDirectiveMinute(),
       directives: {
+        ...currentTouchline,
         tempo: currentTouchline.tempo,
         manMark: null,
         focus: currentTouchline.focus ?? null,
       },
       firstHalfStarters: firstHalfStartersRef.current,
       halftimeSubIds: subbedInIds,
+      liveMoraleAverage: liveMoraleAvg,
     });
     setManMarkPickerOpen(false);
   };
@@ -2061,12 +2158,14 @@ export function LiveMatchBroadcast({
     applyLiveTouchlineDirectives({
       minute: getEffectiveDirectiveMinute(),
       directives: {
+        ...currentTouchline,
         tempo: currentTouchline.tempo,
         manMark: currentTouchline.manMark ?? null,
         focus: activeFocus === next ? null : next,
       },
       firstHalfStarters: firstHalfStartersRef.current,
       halftimeSubIds: subbedInIds,
+      liveMoraleAverage: liveMoraleAvg,
     });
   };
 
@@ -2090,15 +2189,218 @@ export function LiveMatchBroadcast({
       applyLiveTouchlineDirectives({
         minute: getEffectiveDirectiveMinute(),
         directives: {
+          ...currentTouchline,
           tempo: currentTouchline.tempo,
           manMark: currentTouchline.manMark ?? null,
           focus: currentTouchline.focus ?? null,
         },
         firstHalfStarters: firstHalfStartersRef.current,
         halftimeSubIds: subbedInIds,
+        liveMoraleAverage: liveMoraleAvg,
+        roleChangeNote: (() => {
+          const name = state.starters.find((p) => p?.id === playerId)?.name;
+          if (!name) return undefined;
+          return roleId ? `${name} ${PLAYER_ROLE_DEFINITIONS[roleId].shortName}` : `${name} 역할 해제`;
+        })(),
       });
     }
   };
+
+  // v12.78 encouragement (solo: the order rides the touchline directives, resim + hot sync like the others)
+  const myEncouragements = currentTouchline.encouragements ?? [];
+  const canEncourageUi = !override && canUseTouchline && isLivePlayPhase && !isSecondHalfDone;
+  const encourageAvail = resolveEncouragementAvailability(myEncouragements, minute);
+  const activeTeamOrder = resolveActiveTeamOrder(myEncouragements, minute);
+  const activeTeamOrderLeft = activeTeamOrder
+    ? Math.max(0, activeTeamOrder.minute + ENCOURAGE_EFFECT_MINUTES - minute)
+    : 0;
+  const handleEncourage = (kind: LiveEncouragementKind, playerId?: string) => {
+    if (!canEncourageUi || !applyLiveTouchlineDirectives) return;
+    const atMinute = getEffectiveDirectiveMinute();
+    if (!canEncourage(myEncouragements, atMinute, kind)) return;
+    const nextEncouragements: LiveEncouragementRecord[] = [
+      ...myEncouragements,
+      playerId ? { kind, minute: atMinute, playerId } : { kind, minute: atMinute },
+    ];
+    const nextMorale = computeLiveMorale({
+      events: visibleEvents,
+      userTeamId: myTeamId,
+      playerIds: myOnPitchIds,
+      keeperId: myKeeperId,
+      minute: atMinute,
+      encouragements: nextEncouragements,
+      command: myCommandProfile,
+    });
+    applyLiveTouchlineDirectives({
+      minute: atMinute,
+      directives: {
+        ...currentTouchline,
+        tempo: currentTouchline.tempo,
+        manMark: currentTouchline.manMark ?? null,
+        focus: currentTouchline.focus ?? null,
+        encouragements: nextEncouragements,
+      },
+      firstHalfStarters: firstHalfStartersRef.current,
+      halftimeSubIds: subbedInIds,
+      liveMoraleAverage: averageLiveMorale(nextMorale, myOnPitchIds),
+    });
+  };
+
+  // v12.78 the strip: a tap opens the player's quick panel (auto-pause), a second tap subs / encourages
+  const canQuickSub =
+    phase === 'second_half' &&
+    !isSecondHalfDone &&
+    !override?.disableLiveSub &&
+    !isSpectator &&
+    subsRemaining > 0 &&
+    !liveSubOpen;
+  const stripInteractive = (canQuickSub || canEncourageUi) && !liveSubOpen;
+  const quickRow =
+    stripInteractive && quickPick && quickPick.phase === phase
+      ? (starterStaminaRows.find((r) => r.player?.id === quickPick.playerId) ?? null)
+      : null;
+  const quickOpen = Boolean(quickRow?.player);
+  const handlePickStripCard = (playerId: string) => {
+    if (!stripInteractive || !phase) return;
+    pitchHudSlot?.exit();
+    setQuickPick((prev) => (prev?.playerId === playerId && prev.phase === phase ? null : { playerId, phase }));
+  };
+  const performQuickSub = (slotIndex: number, inPlayer: Player) => {
+    if (!canQuickSub) return;
+    const outP = state.starters[slotIndex];
+    const benchIdx = state.bench.findIndex((p) => p?.id === inPlayer.id);
+    if (!outP || benchIdx < 0 || subbedOutIdSet.has(inPlayer.id)) return;
+    const atMinute = getEffectiveDirectiveMinute();
+    const nextStarters = [...state.starters];
+    const nextBench = [...state.bench];
+    nextStarters[slotIndex] = inPlayer;
+    nextBench[benchIdx] = outP;
+    setSubbedInIds((prev) => Array.from(new Set([...prev, inPlayer.id])));
+    setConfirmedSubRecords((prev) => [
+      ...prev,
+      {
+        minute: atMinute,
+        outPlayerId: outP.id,
+        outPlayerName: outP.name,
+        inPlayerId: inPlayer.id,
+        inPlayerName: inPlayer.name,
+        slotIndex,
+      },
+    ]);
+    applySecondHalfLiveSub({
+      minute: atMinute,
+      subs: [{ outPlayerId: outP.id, inPlayerId: inPlayer.id, starterIndex: slotIndex }],
+      nextStarters,
+      nextBench,
+      firstHalfStarters: firstHalfStartersRef.current,
+      halftimeSubIds: subbedInIds,
+    });
+    setQuickPick(null);
+  };
+
+  // v12.78 the assistant: one idea at a time between 62' and 82' (never a pause)
+  const advisorMemoNow =
+    advisorMemo && advisorMemo.fixtureId === halftime.fixtureId
+      ? advisorMemo
+      : { fixtureId: halftime.fixtureId, lastMinute: null, protectedIds: [] as string[] };
+  const advisorIdea =
+    canQuickSub && !quickOpen
+      ? resolveAssistantIdea({
+          minute,
+          starters: starterStaminaRows.flatMap((r) =>
+            r.player
+              ? [
+                  {
+                    player: r.player,
+                    slotIndex: r.index,
+                    subPosition: r.subPosition,
+                    staminaPct: r.staminaPct,
+                    rating: liveRatings[r.player.id] ?? 6.3,
+                    morale: liveMorale[r.player.id] ?? 0,
+                    booked: liveBookedIds.has(r.player.id),
+                  },
+                ]
+              : [],
+          ),
+          bench: benchOptionsAll,
+          subsRemaining,
+          goalDiff: myGoalsLive - oppGoalsLive,
+          staminaFlagPct: resolveAssistantStaminaFlag(myCommandProfile),
+          lastIdeaMinute: advisorMemoNow.lastMinute,
+          protectedIds: new Set(advisorMemoNow.protectedIds),
+          managerTraitId: state.manager.traitId,
+        })
+      : null;
+  const handleApplyAdvisorIdea = () => {
+    if (!advisorIdea) return;
+    setAdvisorMemo({ ...advisorMemoNow, lastMinute: minute });
+    performQuickSub(advisorIdea.slotIndex, advisorIdea.inPlayer);
+  };
+  const handleDismissAdvisorIdea = () => {
+    if (!advisorIdea) return;
+    setAdvisorMemo({
+      ...advisorMemoNow,
+      lastMinute: minute,
+      protectedIds: Array.from(new Set([...advisorMemoNow.protectedIds, advisorIdea.outPlayer.id])),
+    });
+  };
+
+  // v12.78 the 75' stop: the broadcast holds at 75' once per match (the manager's own setting)
+  const canUsePause75 = lockedSpeed === undefined && !isSpectator && !override?.disableLiveSub;
+  const pause75Holding =
+    canUsePause75 &&
+    pause75Enabled &&
+    phase === 'second_half' &&
+    !isSecondHalfDone &&
+    minute >= PAUSE75_MINUTE &&
+    pause75ReleasedFixture !== halftime.fixtureId &&
+    !liveSubOpen;
+  const togglePause75 = () => {
+    const next = !pause75Enabled;
+    writePause75Pref(next);
+    setPause75Enabled(next);
+    // turning it on after 75' does not stop this match
+    if (next && phase === 'second_half' && minute >= PAUSE75_MINUTE) setPause75ReleasedFixture(halftime.fixtureId);
+  };
+  const releasePause75 = () => setPause75ReleasedFixture(halftime.fixtureId);
+
+  // v12.78 manager moments in the commentary (my orders as they landed; display only)
+  const managerMoments: { minute: number; text: string }[] = [];
+  if (!override) {
+    const nameOf = (id: string | null | undefined) =>
+      id ? ([...state.starters, ...state.bench].find((p) => p?.id === id)?.name ?? null) : null;
+    const motivationTag = `${MANAGER_COMMAND_AXIS_LABEL.motivation} ${managerCommandGrade(myCommandProfile.motivation)}`;
+    const crisisTag = `${MANAGER_COMMAND_AXIS_LABEL.crisis} ${managerCommandGrade(myCommandProfile.crisis)}`;
+    for (const r of myEncouragements) {
+      if (r.minute > minute) continue;
+      const who = r.kind === 'player' ? nameOf(r.playerId) : null;
+      managerMoments.push({
+        minute: r.minute,
+        text: who ? `${who} 개인 격려 · ${motivationTag}` : `${ENCOURAGEMENT_ORDERS[r.kind].label} · ${motivationTag}`,
+      });
+    }
+    let prevTempo: LiveTempoMode = 'balanced';
+    for (const seg of activeTouchlineTimeline ?? []) {
+      if (seg.fromMinute <= minute && seg.tempo !== prevTempo && seg.tempo !== 'balanced') {
+        managerMoments.push({
+          minute: seg.fromMinute,
+          text: `${seg.tempo === 'park' ? '잠그기' : '총공세'} · ${crisisTag}`,
+        });
+      }
+      prevTempo = seg.tempo;
+    }
+  }
+  type CommentaryItem = { kind: 'event'; ev: MatchEvent } | { kind: 'moment'; minute: number; text: string };
+  const commentaryItems: CommentaryItem[] = [
+    ...visibleEvents.map((ev, i) => ({ item: { kind: 'event' as const, ev }, minute: ev.minute, order: i })),
+    ...managerMoments.map((m, i) => ({
+      item: { kind: 'moment' as const, minute: m.minute, text: m.text },
+      minute: m.minute,
+      order: visibleEvents.length + i,
+    })),
+  ]
+    .sort((a, b) => a.minute - b.minute || a.order - b.order)
+    .map((x) => x.item);
 
   const touchlineBarNode = canUseTouchline ? (
     <div className="mt-1.5 rounded-lg border border-line bg-canvas px-2 py-1.5 sm:px-2.5 space-y-1.5">
@@ -2245,6 +2547,12 @@ export function LiveMatchBroadcast({
               '🔒 잠그기: 라인을 낮춰 실점 억제·체력 절약(×0.78) 대신 역습·득점 기회가 감소합니다.',
               '🔥 총공세: 전방 압박과 박스 침투를 극대화하지만 체력 소모(×1.38)와 뒷공간 위험이 커집니다.',
               '🎯 에이스 마크: 담당 선수의 수비력·피지컬·체력·포지션(CDM/CB/풀백)·볼위너/스토퍼 성향에 따라 상대 에이스 찬스를 최대 -74%까지 봉쇄하고 팀 xG를 강하게 억제합니다. (담당자 체력 ×1.32)',
+              ...(canEncourageUi
+                ? [
+                    `격려: ${TEAM_ENCOURAGE_KINDS.map((k) => `${ENCOURAGEMENT_ORDERS[k].label}(${describeEncouragementOrder(k)})`).join(' / ')}. 경기당 ${TEAM_ENCOURAGE_MAX}회 · ${TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격 · 효과 ${ENCOURAGE_EFFECT_MINUTES}분.`,
+                    `선수 카드를 누르면 그 선수만 격려(${PLAYER_ENCOURAGE_MAX}회 · ${PLAYER_ENCOURAGE_COOLDOWN_MIN}분 간격)하고, 후반에는 바로 교체할 수 있습니다.`,
+                  ]
+                : []),
             ]}
           />
         </div>
@@ -2276,6 +2584,51 @@ export function LiveMatchBroadcast({
           })}
         </div>
       </div>
+
+      {canEncourageUi && (
+        <div className="flex items-center gap-1.5">
+          <span className="shrink-0 text-[10px] font-semibold text-slate-500">격려</span>
+          <div className="grid min-w-0 flex-1 grid-cols-3 gap-1" role="group" aria-label="팀 격려">
+            {TEAM_ENCOURAGE_KINDS.map((kind) => {
+              const meta = ENCOURAGEMENT_ORDERS[kind];
+              const isActive = activeTeamOrder?.kind === kind;
+              const ready = encourageAvail.teamLeft > 0 && encourageAvail.teamCooldown === 0;
+              return (
+                <button
+                  key={kind}
+                  id={`live-encourage-${kind}`}
+                  type="button"
+                  disabled={!ready}
+                  aria-pressed={isActive}
+                  title={`${describeEncouragementOrder(kind)} · ${ENCOURAGE_EFFECT_MINUTES}분`}
+                  onClick={() => handleEncourage(kind)}
+                  className={`min-h-8 min-w-0 truncate rounded-md border px-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
+                    isActive
+                      ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
+                      : ready
+                        ? 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-slate-100'
+                        : 'border-line bg-panel text-slate-600'
+                  }`}
+                >
+                  {meta.label}
+                </button>
+              );
+            })}
+          </div>
+          <span
+            className="w-9 shrink-0 text-right text-[10px] font-bold tabular-nums text-slate-500"
+            title={`팀 격려 ${TEAM_ENCOURAGE_MAX}회 · ${TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격`}
+          >
+            {activeTeamOrder ? (
+              <span className="text-emerald-300">{activeTeamOrderLeft}'</span>
+            ) : encourageAvail.teamLeft > 0 && encourageAvail.teamCooldown > 0 ? (
+              `${encourageAvail.teamCooldown}'`
+            ) : (
+              `${encourageAvail.teamLeft}/${TEAM_ENCOURAGE_MAX}`
+            )}
+          </span>
+        </div>
+      )}
 
       {manMarkPickerOpen && (
         <div className="border-t border-line pt-2 space-y-2.5">
@@ -2646,6 +2999,24 @@ export function LiveMatchBroadcast({
                   ))}
                 </div>
               ))}
+
+            {canUsePause75 && (phase === 'first_half' || phase === 'second_half') && !isSecondHalfDone && (
+              <button
+                id="live-pause75-toggle"
+                type="button"
+                onClick={togglePause75}
+                aria-pressed={pause75Enabled}
+                title={`후반 ${PAUSE75_MINUTE}분에 중계를 한 번 멈춥니다`}
+                className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded border px-2 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors duration-150 cursor-pointer ${
+                  pause75Enabled
+                    ? 'border-amber-400/60 bg-amber-500/12 text-amber-100'
+                    : 'border-slate-700/80 bg-canvas text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Pause className="h-3 w-3" />
+                {PAUSE75_MINUTE}' 정지
+              </button>
+            )}
 
             {(phase === 'first_half' ||
               phase === 'second_half' ||
@@ -3219,6 +3590,8 @@ export function LiveMatchBroadcast({
                   awayManagerTraitId={awayManagerTraitForPitch}
                   homeManagerOvr={homeManagerOvrForPitch}
                   awayManagerOvr={awayManagerOvrForPitch}
+                  homeStaffCoachId={!override && halftime.isUserHome ? activeStaffCoachId : null}
+                  awayStaffCoachId={!override && !halftime.isUserHome ? activeStaffCoachId : null}
                   homeEnteredAtMinute={homeEnteredAtForPitch}
                   awayEnteredAtMinute={awayEnteredAtForPitch}
                   homeHalftimeAdjusted={homeHalftimeAdjustedForPitch}
@@ -3276,7 +3649,11 @@ export function LiveMatchBroadcast({
                   half={phaseClockBounds.half}
                   phase={pitchPhase}
                   isFullTime={isSecondHalfDone}
-                  paused={liveSubOpen || (manMarkPickerOpen && !syncedPvpClock)}
+                  paused={
+                    liveSubOpen ||
+                    pause75Holding ||
+                    ((manMarkPickerOpen || quickOpen) && !syncedPvpClock)
+                  }
                   speed={effectiveSpeed}
                   homePossession={targetHomePoss}
                   homeShots={targetHomeShots}
@@ -3314,6 +3691,16 @@ export function LiveMatchBroadcast({
                         {liveAwayGoals} {away.shortName}
                       </span>
                       <span className="font-display text-[11px] font-bold text-emerald-400 tabular-nums">{minute}'</span>
+                      {pause75Holding && (
+                        <button
+                          type="button"
+                          onClick={releasePause75}
+                          className="inline-flex min-h-8 items-center gap-1 rounded border border-amber-400/60 bg-amber-500/12 px-2 text-[11px] font-bold whitespace-nowrap text-amber-100 transition-colors duration-150 cursor-pointer"
+                        >
+                          <Play className="h-3 w-3" />
+                          {PAUSE75_MINUTE}' 재개
+                        </button>
+                      )}
                       {lockedSpeed === undefined && !isSecondHalfDone && (
                         <div className="flex items-center gap-0.5 rounded-md border border-slate-700/80 bg-panel p-0.5 tabular-nums">
                           {([1, 2, 4] as BroadcastSpeed[]).map((spd) => (
@@ -3391,6 +3778,47 @@ export function LiveMatchBroadcast({
                     </>,
                     pitchHudSlot.el,
                   )}
+                {pause75Holding && (
+                  <div
+                    id="live-pause75-bar"
+                    role="status"
+                    className="mt-1.5 flex min-w-0 items-center gap-1.5 rounded-md border border-amber-400/35 bg-panel px-2 py-1"
+                  >
+                    <Pause className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span className="min-w-0 flex-1 truncate text-[11px] font-bold text-amber-100">{PAUSE75_MINUTE}' 정지</span>
+                    {!override?.disableLiveSub && subsRemaining > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          releasePause75();
+                          handleOpenLiveSub();
+                        }}
+                        className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-sky-400/50 px-2 text-[11px] font-bold whitespace-nowrap text-sky-100 transition-colors duration-150 hover:bg-sky-500/15 cursor-pointer"
+                      >
+                        <ArrowLeftRight className="h-3.5 w-3.5" />
+                        교체·전술
+                      </button>
+                    )}
+                    <button
+                      id="live-pause75-resume-btn"
+                      type="button"
+                      onClick={releasePause75}
+                      className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-line-strong px-2 text-[11px] font-bold whitespace-nowrap text-slate-200 transition-colors duration-150 hover:border-emerald-400/50 hover:text-emerald-200 cursor-pointer"
+                    >
+                      <Play className="h-3.5 w-3.5" />
+                      재개
+                    </button>
+                  </div>
+                )}
+                {advisorIdea && !pause75Holding && (
+                  <div className="mt-1.5">
+                    <LiveAssistantBar
+                      idea={advisorIdea}
+                      onApply={handleApplyAdvisorIdea}
+                      onDismiss={handleDismissAdvisorIdea}
+                    />
+                  </div>
+                )}
                 {!override?.touchlineLockerOnly && touchlineBarNode}
               </div>
 
@@ -3403,7 +3831,22 @@ export function LiveMatchBroadcast({
                   </span>
                 </div>
                 <div className="max-h-28 sm:max-h-44 lg:max-h-[590px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
-                  {[...visibleEvents].reverse().map((ev, idx) => {
+                  {[...commentaryItems].reverse().map((item, idx) => {
+                    if (item.kind === 'moment') {
+                      return (
+                        <div
+                          key={`moment-${item.minute}-${idx}`}
+                          className="flex items-start gap-1.5 sm:gap-2 rounded-md border border-transparent bg-emerald-500/5 px-2 py-1 sm:px-2.5 sm:py-1.5 text-emerald-200/90"
+                        >
+                          <span className="min-w-6 sm:min-w-7 shrink-0 font-display text-[10px] sm:text-[11px] font-bold text-slate-400 tabular-nums">
+                            {item.minute}'
+                          </span>
+                          <span className="shrink-0 rounded bg-emerald-500/15 px-1 text-[9.5px] font-bold text-emerald-200">감독</span>
+                          <span className="min-w-0 leading-snug text-[11px]">{item.text}</span>
+                        </div>
+                      );
+                    }
+                    const ev = item.ev;
                     // v12.62 a save line reads as the shooter's chance, so it wears the shooting side's badge
                     // (the record itself keeps the saving side, which the stats count)
                     const evClub =
@@ -3468,57 +3911,44 @@ export function LiveMatchBroadcast({
                     <span className="text-rose-400">40%↓ -6.0</span>
                   </div>
                 </div>
-                <div className="grid grid-cols-4 sm:grid-cols-4 lg:grid-cols-6 gap-1 sm:gap-1.5 tabular-nums">
-                  {starterStaminaRows.map((row) => {
-                    if (!row.player) return null;
-                    const isMarker =
-                      activeManMark?.markerPlayerId === row.player.id;
-                    return (
-                      <div
-                        key={`live-stam-${row.index}`}
-                        className={`min-w-0 rounded-md border px-1.5 py-1 sm:px-2 ${
-                          row.staminaPct < 40
-                            ? 'border-rose-500/45 bg-rose-500/10'
-                            : row.staminaPct < 55
-                              ? 'border-orange-500/35 bg-orange-500/5'
-                              : isMarker
-                                ? 'border-amber-400/40 bg-raised'
-                                : 'border-transparent bg-raised'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between gap-0.5 text-[9px] sm:text-[10px]">
-                          <span className="font-bold text-slate-400">
-                            {row.slotLabel}
-                          </span>
-                          <span
-                            className={`font-extrabold ${getStaminaTextColor(row.staminaPct)}`}
-                          >
-                            {row.staminaPct}%
-                          </span>
-                        </div>
-                        <div className="truncate text-[9px] sm:text-[10px] font-bold text-slate-100">
-                          {row.player.name}
-                          {isMarker && (
-                            <span className="ml-0.5 text-[8px] font-black text-amber-300">
-                              마크
-                            </span>
-                          )}
-                          {row.isFreshSub && (
-                            <span className="ml-0.5 text-[8px] font-black text-sky-300">
-                              IN
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-0.5 h-1 w-full overflow-hidden rounded-full bg-canvas">
-                          <div
-                            className={`h-full rounded-full transition-[width] duration-200 ${getStaminaBarColor(row.staminaPct)}`}
-                            style={{ width: `${row.staminaPct}%` }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+                <LiveStarterStripCards
+                  rows={starterStaminaRows}
+                  ratings={liveRatings}
+                  morale={liveMorale}
+                  bookedIds={liveBookedIds}
+                  markerId={activeManMark?.markerPlayerId ?? null}
+                  interactive={stripInteractive}
+                  selectedId={quickOpen ? (quickRow?.player?.id ?? null) : null}
+                  onPick={handlePickStripCard}
+                />
+                {quickOpen && quickRow?.player && (
+                  <LiveQuickPlayerPanel
+                    row={{ ...quickRow, player: quickRow.player }}
+                    rating={liveRatings[quickRow.player.id]}
+                    moraleValue={liveMorale[quickRow.player.id] ?? 0}
+                    managerTraitId={state.manager.traitId}
+                    benchOptions={rankBenchForSlot(benchOptionsAll, quickRow.subPosition, state.manager.traitId)}
+                    canSub={canQuickSub}
+                    subsLeft={subsRemaining}
+                    encourage={
+                      canEncourageUi
+                        ? {
+                            ready: encourageAvail.playerLeft > 0 && encourageAvail.playerCooldown === 0,
+                            left: encourageAvail.playerLeft,
+                            cooldown: encourageAvail.playerLeft > 0 ? encourageAvail.playerCooldown : 0,
+                            title: `${describeEncouragementOrder('player')} · 경기당 ${PLAYER_ENCOURAGE_MAX}회 · ${PLAYER_ENCOURAGE_COOLDOWN_MIN}분 간격`,
+                          }
+                        : null
+                    }
+                    onEncourage={() => {
+                      const id = quickRow.player?.id;
+                      setQuickPick(null);
+                      if (id) handleEncourage('player', id);
+                    }}
+                    onSub={(inPlayer) => performQuickSub(quickRow.index, inPlayer)}
+                    onClose={() => setQuickPick(null)}
+                  />
+                )}
               </div>
             </div>
           )}

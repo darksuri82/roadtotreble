@@ -155,6 +155,10 @@ export interface TeamTacticalDoctrine {
   liveFocus?: LiveFocusId | null;
   /** v12.60.0 stamina drain multiplier of the style and the live focus */
   styleStaminaMult?: number;
+  /** v12.78 the side's touchline encouragements this match (the order in force plays for its window) */
+  encouragements?: readonly import('../types/league').LiveEncouragementRecord[];
+  /** v12.78 the manager's encouragement efficiency (1 = an ordinary manager) */
+  encourageEfficiency?: number;
 }
 
 export interface PlayerAgentProfile {
@@ -1189,6 +1193,13 @@ export interface PlayerAgentState {
   gkBallInHands?: boolean;
   /** v12.54 he went to ground for the catch: he gets up with it before anything else */
   gkGetupPending?: boolean;
+  /**
+   * v12.78 the side of his goal line a keeper's dive goes (-1 toward y 0, +1 toward y 1, 0 / absent a
+   * forward dive at the feet): the broadcast draws the laid-out body along the line, not up the pitch.
+   */
+  gkDiveSide?: number;
+  /** v12.78 the height (sim z) of the ball his dive goes for: a low dive skims the turf, a top-corner one flies */
+  gkDiveZ?: number;
   /** v12.54 simTime of his last split-step set (one per approach) */
   gkSplitStepAt?: number;
   /** v12.54 1v1: he holds his ground, set low and not coming, until this simTime */
@@ -1503,6 +1514,8 @@ export interface DirectorCueState {
   shotOrigin: SimVec2;
   shotControl: SimVec2;
   shotEnd: SimVec2;
+  /** v12.78 where the keeper stood as the shot was struck (his step across and his dive start there). */
+  gkSetY?: number;
   revealed: boolean;
   varOffsideLineX: number;
   /** v12.42 offside picture of the route's assist (the VAR replay of a var_offside reveal). */
@@ -1793,6 +1806,8 @@ export interface PitchSimTeamInput {
   preMatchGambit?: import('../types/game').PreMatchGambitId | null;
   /** v12.60.0 team style offsets on top of the tactic's preset (absent = the preset) */
   teamStyle?: TeamStyleTweaks | null;
+  /** v12.78 the hired staff coach (manager command reading; absent = none) */
+  staffCoachId?: import('../types/game').StaffCoachId | null;
 }
 
 export interface PitchSimInitConfig {

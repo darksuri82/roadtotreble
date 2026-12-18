@@ -14,11 +14,14 @@ import type {
 } from './pitchSimTypes';
 import { computePlayerStaminaPct, getPlayerStaminaStat } from './staminaEngine';
 import { evaluatePlayerRoleMatchups } from './playerRoleTacticsEngine';
+import { ENCOURAGEMENT_ORDERS, resolveActiveTeamOrder } from './liveMoraleEngine';
+import { resolveEncouragementEfficiency, resolveManagerCommandProfile } from './managerCommandEngine';
 import {
   resolveLiveFocusBehind,
   resolveLiveFocusDoctrineDelta,
   resolveLiveFocusSideBias,
   resolveLiveFocusStaminaMult,
+  resolveStyleCounterPressWindowSec,
   resolveStyleEngagementLift,
   resolveStyleFreedom,
   resolveStyleLineLift,
@@ -301,6 +304,29 @@ export function computeGameStateUrgency(params: {
  * Applies live GameStateUrgency onto an unmodified base TeamTacticalDoctrine so
  * trailing teams stop recycling and push all-out late, while leading teams manage the game.
  */
+/**
+ * v12.78 the touchline encouragement in force at `minute` (for its 12 minutes): a demand for more presses
+ * sooner and quicker at a stamina cost, a calming word keeps the ball and the nerves. Unchanged doctrine
+ * outside the window (the sim refreshes it every match minute).
+ */
+export function applyEncouragementOrderToDoctrine(
+  d: TeamTacticalDoctrine,
+  minute: number,
+): TeamTacticalDoctrine {
+  const order = resolveActiveTeamOrder(d.encouragements, minute);
+  if (!order) return d;
+  const meta = ENCOURAGEMENT_ORDERS[order.kind];
+  const e = d.encourageEfficiency ?? 1;
+  return {
+    ...d,
+    pressTriggerRadius: clamp(d.pressTriggerRadius + meta.pressTrigger * e, 0.12, 0.44),
+    tempo: clamp(d.tempo + meta.tempo * e, 0.68, 1.55),
+    composure: clamp(d.composure + meta.composure * e, 0.25, 0.98),
+    buildUpPatience: clamp(d.buildUpPatience + meta.patience * e, 0.08, 0.98),
+    styleStaminaMult: (d.styleStaminaMult ?? 1) * (1 + (meta.staminaMult - 1) * e),
+  };
+}
+
 export function applyGameStateUrgencyToDoctrine(
   base: TeamTacticalDoctrine,
   urgency: GameStateUrgency,
@@ -759,6 +785,10 @@ export function buildTeamTacticalDoctrine(params: {
     liveFocus,
     styleStaminaMult:
       resolveTeamStyleStaminaMult(styleShift) * resolveLiveFocusStaminaMult(liveFocus),
+    encouragements: (my.touchlineDirectives?.encouragements ?? []).filter((r) => r.kind !== 'player'),
+    encourageEfficiency: resolveEncouragementEfficiency(
+      resolveManagerCommandProfile({ traitId: my.managerTraitId, staffCoachId: my.staffCoachId ?? null }),
+    ),
   };
 
   if (!applyUrgency) {
@@ -2355,12 +2385,15 @@ export const COUNTER_PRESS_WINDOW_SEC = {
   counter: 0.9,
 } as const;
 export function resolveCounterPressWindowSec(
-  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId'>,
+  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId'> &
+    Partial<Pick<TeamTacticalDoctrine, 'styleShift'>>,
 ): number {
-  if (doctrine.tactic === 'gegenpressing' || doctrine.managerTraitId === 'gegenpress_guru') {
-    return COUNTER_PRESS_WINDOW_SEC.gegenpressing;
-  }
-  return COUNTER_PRESS_WINDOW_SEC[doctrine.tactic] ?? COUNTER_PRESS_WINDOW_SEC.balanced;
+  const base =
+    doctrine.tactic === 'gegenpressing' || doctrine.managerTraitId === 'gegenpress_guru'
+      ? COUNTER_PRESS_WINDOW_SEC.gegenpressing
+      : COUNTER_PRESS_WINDOW_SEC[doctrine.tactic] ?? COUNTER_PRESS_WINDOW_SEC.balanced;
+  // v12.78 the transition order moves the window (counter-press it back longer / regroup at once)
+  return resolveStyleCounterPressWindowSec(base, doctrine.styleShift);
 }
 
 /** v12.39 a counter side (or very high counter-sprint urgency) keeps the 3-wave counter open 4.5s. */

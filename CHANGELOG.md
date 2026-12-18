@@ -5,6 +5,63 @@
 
 ---
 
+## [v12.78.0] - 2026-12-18 — 전술 상성 재정비 · 감독 지휘력 · 격려와 사기 · 2탭 벤치 · 키퍼 다이빙
+
+### 전술 상성 재정비 (`unifiedTacticsEngine.ts` · `tacticEngine.ts` · `pitchTacticalAiEngine.ts`)
+- 진단: 같은 선수단 거울 대결(4개 포메이션)에서 밸런스가 모든 전술을 이기고(행 합 +1.4 ~ +2.5) 게겐프레싱이 가장 약했음(−1.0 ~ −3.8). 구역 보정치가 함수 안 숫자였고, 가중치 0.30의 중원(점유율 +11)이 가중치 0.10의 압박 구역을 압도.
+- `TACTIC_ZONE_MODS`(구역별 고유 보정 표): 전술마다 얻는 구역과 내주는 구역이 match delta 기준으로 비슷해지도록 재조정(밸런스는 모든 구역 0~+1).
+- `TACTIC_CLASH_PROFILES` + `resolveTacticClashEdges` + `TACTIC_CLASH_WEIGHTS`(pressTrap 25.5 · runInBehind 15.5 · stretchBlock 26 · starveWings 26): 압박 ↔ 짧은 빌드업, 전환 ↔ 높은 라인, 폭 ↔ 내려선 블록, 중원 장악 ↔ 측면 의존 — 네 가지 인과로 점유율 > 측면 > 역습 > 압박 > 점유율 순환. 중앙 정렬된 압박 회피(`PRESS_BYPASS_RESIST`), 압박 구역을 공격 · 수비 출력 가중에 포함(`ZONE_OUTPUT_WEIGHTS`).
+- `PERSONNEL_FIT_CENTRE_OFFSET`: 평균 선수단 적합도가 게겐 81.9 / 밸런스 90.6으로 달랐던 공식 차이를 상쇄.
+- 결과: 4개 포메이션 평균 행 합 점유 +0.08 · 게겐 −0.01 · 역습 +0.01 · 측면 +0.04 · 밸런스 −0.11. 순환 쌍 +0.42 ~ +0.63, 밸런스 대 각 전술 |≤0.08|.
+- `TACTIC_MATRIX`(선수 11명 미만 폴백)와 상성 문구 동기화: 점유율 strongAgainst '측면 공략', 밸런스 weakAgainst '없음 (뚜렷한 약점 없음)', 점유율↔밸런스 ±1.1 제거.
+- 2D 압박 인원: `doublesWide`(압박 1명 블록은 자기 진영에서만 측면 협력) · `springsTrap`(압박 3명 이상 + 트리거 + 상대 진영이면 두 번째 압박).
+- 알려진 한계: 2D 경기의 점유율은 전술별로 약 49~55%에 모여, 결과 엔진의 `possessionMod` 차이만큼 벌어지지 않음(2D 패스 선택이 전술보다 상황을 더 읽음). 다음 2D 작업 후보.
+
+### 세부 지시 3축 (`types/tactics.ts` · `teamStyleEngine.ts` · `pitchTacticalParams.ts` · `pitchTacticalAiEngine.ts` · `pitchSetPieceTactics.ts` · `pitchRestartEngine.ts` · `pitchSimEngine.ts` · `TeamStylePanel.tsx`)
+- `TEAM_STYLE_DETAIL_AXES` = transition(볼 잃은 뒤: 재정비 ↔ 역압박) · finishing(마무리: 만들어 넣기 ↔ 과감한 슈팅) · setPiece(코너킥: 숏 코너 ↔ 박스 경합), 각 −1 ~ +1(`teamStyleAxisRange`). 전술 프리셋: 게겐 transition +1, 역습 transition −1 · setPiece +1, 점유 setPiece −1 — 기존 전술 성향 그대로라 기본값은 결과 불변.
+- 볼 잃은 뒤: `resolveStyleCounterPressWindowSec`(단계당 `STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL` 0.75초, 0.4 ~ 3.6초), 체력 `STYLE_TRANSITION_STAMINA_PER_LEVEL` 0.025.
+- 마무리: `resolveStyleFinishingShotLean`(박스 밖 ±0.2 · 박스 안 ±0.04), 박스 밖 softmax `STYLE_FINISHING_RANGE_SCORE` 0.1, 엑스트라 패스 탐색 `STYLE_FINISHING_EXTRA_PASS_LOOK` 0.18 · 기준 `STYLE_FINISHING_EXTRA_PASS_EDGE` 0.25. 박스 경계 `PENALTY_BOX_EDGE_DEPTH` = 1 − 16.5/105.
+- 코너킥: `planCornerTacticalRoutine({ setPieceShift })` — 박스 경합은 인스윙 문전 +`CORNER_ORDER_BOX_WEIGHT` 0.55 · 스크린 ×1.25, 숏 코너는 2대1 +`CORNER_ORDER_SHORT_WEIGHT` 0.5 · 박스 밖 발리 +0.2. 라이브 재개 · 디렉터 코너 모두 doctrine `styleShift.setPiece` 전달.
+- 라이브 공격 루트: `FINISHING_ORDER_ROUTE_GAIN`(감아차기 +1.4 · 얼리 크로스 +0.6 · 컷백 −0.4 · 삼각 패스 −0.4 × 단계, 배율 0.25 ~ 2.8). 결과 엔진 `evaluateTeamStyleMatchImpact`도 세 축을 대가와 함께 읽음: 역압박은 중원 · 상대 xG 억제(압박 엔진 비례) 대신 수비 −(백라인 속도로 완화), 재정비는 수비 + 대신 중원 · xG −. 과감한 슈팅은 xG(전방 슈팅 비례) 대신 점유 −0.6 · 상대 xG +, 만들어 넣기는 xG(창의성 비례) · 점유 +0.8. 박스 경합 xG는 공중볼, 숏 코너 xG는 빌드업 패스 비례. 프리셋 기준 shift 0이면 결과 불변.
+
+### 감독 지휘력 (`managerCommandEngine.ts` 신규 · `matchEngine.ts` · `liveMoraleEngine.ts` · `ManagerTacticsEffectsGuide.tsx` 신규 · `SquadManagerModal.tsx`)
+- `resolveManagerCommandProfile({ traitId, staffCoachId })`: 기준 50 + `MANAGER_TRAIT_COMMAND`(14종) + `STAFF_COACH_COMMAND`, 20 ~ 90. 등급 S ≥ 72 · A ≥ 62 · B ≥ 48 · C ≥ 38 · D.
+- 배율(중앙 50 = 1): `resolveTacticalAdaptation`(집중 지시 이득, ±0.12) · `resolveEncouragementEfficiency`(±0.25) · `resolveMoraleRecoveryRate`(±0.35) · `resolveCrisisSwitchEfficiency`(잠그기 · 총공세 이득, ±0.15) · `resolveAssistantStaminaFlag`(55 ± 4). 이득에만 곱하고 대가(`TOUCHLINE_PARK_EFFECT.cost` · `TOUCHLINE_ALL_OUT_EFFECT.cost`)는 그대로.
+- `evaluateLiveTouchlineImpact({ command, moraleAverage, fromMinute, endMinute })`. `PitchMatch2D` `homeStaffCoachId` / `awayStaffCoachId`, `pitchSyncSignature`에 수석코치 포함.
+- 스쿼드 관리 [감독·효과] 탭(`#squad-effects-tab-btn`): 지휘 등급 · 전술 상성 · 터치라인 지시 · 격려 · 세부 지시를 전부 엔진 상수에서 읽음.
+- 중계 기록 '감독의 순간'(격려 · 잠그기 · 총공세 + 해당 축 등급, 표시 전용 · 싱글만).
+
+### 격려와 사기 (`liveMoraleEngine.ts` 신규 · `pitchTacticalParams.ts` · `pitchSimEngine.ts` · `types/league.ts` · `LiveMatchBroadcast.tsx`)
+- `computeLiveMorale`: 이벤트(골 1.6 · 도움 1.0 · 팀 골 0.35 · 핵심 선방 0.9 · 실점 −0.45 · 키퍼 실점 −0.35 · 큰 찬스 실축 −0.7(반복 −0.25씩) · 자책골 −1.2 · 경고 −0.3 · 상대 퇴장 +0.2) → 분당 0.035 × 회복 배율로 0에 수렴, −3 ~ +3. 단계 각성 · 좋음 · 보통 · 위축 · 흔들림.
+- `ENCOURAGEMENT_ORDERS`: 격려(lift 0.25 / 처진 선수 0.9, 중원 +0.4 · 수비 +0.3), 투지 요구(lift 0.5, 공격 +0.8 · 수비 −0.3 · 체력 ×1.08 · 압박 트리거 +0.02 · 템포 +0.05), 침착 유지(처진 선수 0.6, 수비 +0.6 · 점유 +2 · 공격 −0.4), 개인 격려 1.1. 팀 `TEAM_ENCOURAGE_MAX` 3 · 쿨 10분, 개인 3 · 쿨 5분, 효과 `ENCOURAGE_EFFECT_MINUTES` 12분.
+- 결과: `evaluateMoraleMatchImpact`(평균 사기 × 0.3 + 진행 중 지시 × 남은 시간 비율 × 격려 효율). 2D: `applyEncouragementOrderToDoctrine`(`refreshLiveUrgencyDoctrines`에서 매 분 갱신, 압박 트리거 · 템포 · 침착 · 빌드업 인내 · 체력).
+- `LiveTouchlineDirectives.encouragements` · `LiveEncouragementRecord`, 중계 `#live-encourage-{kind}`.
+
+### 중계 지휘 UX (`liveMatchRatingEngine.ts` · `liveAssistantAdvisor.ts` · `interventionImpactEngine.ts` · `LiveStarterStrip.tsx` · `PlayerComparePanel.tsx` 신규 · `LiveMatchBroadcast.tsx` · `PostMatchTacticsReportCard.tsx` · `PlayerDetailModal.tsx` · `SquadManagerModal.tsx` · `GameContext.tsx`)
+- 실시간 평점 `computeLiveMatchRatings`: 기준 6.3 + OVR 항 + 결과 · 클린시트 × 출전 비율 + 골 1.15 · 도움 0.72 · 키퍼 선방 0.18 · 큰 찬스 실축 −0.15 · 경고 −0.25 · 자책골 −0.6 · 수비 2실점부터 −0.12 · 체력 55% 미만 · 사기 × 0.1, 4.5 ~ 9.8, 소수 1자리.
+- 2탭 벤치: `LiveStarterStripCards`(`#live-strip-card-{i}`) → `LiveQuickPlayerPanel`(`#live-quick-player-panel`, `rankBenchForSlot` 상위 4명, `#live-quick-encourage-btn`). 교체는 후반 · 남은 교체 있음 · 관전자 아님 · MP `disableLiveSub` 아님일 때만(연장 교체는 기존 라커룸).
+- 코치 제안 `resolveAssistantIdea`: 62 ~ 82분, 8분 쿨, 체력(플래그 미만 + 벤치 fit ≤ 1 + 체력 +20 이상) → 경고(평점 < 6.2 또는 사기 ≤ −0.5) → 조커(68분+ · 골득실 ≤ 0 · FW · 평점 < 6.4). [무시]한 선수는 `protectedIds`(체력 ≤ 42%면 해제). GK 슬롯은 GK만, 필드 슬롯에 GK 없음. `#live-assistant-bar` · `#live-assistant-apply-btn`.
+- 75' 정지: `rtt_broadcast_pause75_v1`, 경기당 1회(`pause75ReleasedFixture`), 75분 이후 켜면 이번 경기는 멈추지 않음. `#live-pause75-toggle` · `#live-pause75-bar` · `#live-pause75-resume-btn`. 관전 · 잠긴 배속 · MP 교체 불가 화면에서는 숨김.
+- 작전 성과 `computeInterventionImpacts`: `diffTouchlineInterventions`(템포 · 마크 · 포커스 · 새 격려) + `collectMatchInterventions`(라이브 교체, 45 · 90분 라커 교체 제외) → 같은 분 묶음, 앞뒤 `INTERVENTION_WINDOW_MIN` 15분 찬스(골 가중 2) 15분 환산 스윙, 뒤 창 3분 미만 제외, |스윙| 상위 `INTERVENTION_REPORT_MAX` 3개를 분 순서로. `PostMatchTacticsGrowthReport.interventionImpacts` → `#post-match-intervention-impacts`.
+- 1:1 비교: `PlayerDetailModal` [1:1 비교] 서브탭(`#player-detail-compare-subtab-btn`), `orderComparePool`(같은 세부 포지션 → 같은 라인 → OVR), `#player-compare-select`, 스쿼드에서 열면 `#player-compare-swap-btn` 위치 맞교환.
+
+### 프리킥 시선 · 키퍼 선방 (`pitchSkillBallPhysics.ts` · `pitchRestartEngine.ts` · `pitchSimEngine.ts` · `pitchTacticalAiEngine.ts` · `pitchSimTypes.ts` · `pitchPixelSprites.ts` · `PitchMatch2D.tsx` · `pitchStadiumRenderer.ts`)
+- `faceAgentToward(agent, angle, dt, 18 rad/s)`: 시선(각 · 좌우 · 8방향 · 스프라이트 행)만 돌림. 라이브 재개 FK의 뒷걸음 · 대기 · 도움닫기, 디렉터 직접 FK 셋업 · 도움닫기에 적용. `resolveRunUpFacing`: 도움닫기 진행 방향을 골문 각 ±`SET_PIECE_RUN_UP_FACE_SPREAD` 0.61rad로 제한. 측정(지면 각도): 재개 FK 뒷걸음 68° → ≤ 11°, 대기 ≤ 1°, 도움닫기 57° → ≤ 40°, 디렉터 셋업 180° → ≤ 19°, 도움닫기 101° → ≤ 32°.
+- 원인: 오픈 플레이 슛 분기의 GK가 조향 없이 `continue`해 `spriteAnimTimer` · 잠금 타이머가 멈춤 → 다이빙 선방 26/26건이 0프레임(웅크림)에 고정.
+- `stepKeeperShotSavePose(gk, lateral, side, eta, z, dt)`: 매 틱 타이머 진행. 옆 슛은 `gk_sidestep_shuffle` → ETA ≤ `GK_DIVE_CONTACT_SEC` 0.3초에 `gk_dive`(반사 스프링: 늦으면 (0.3 − eta) × 1.4로 상승 구간부터), 정면은 `gk_split_step_set` → 높이(`resolveKeeperBodySavePose`: z ≥ 0.26 높은 공 · ≤ 0.06 낮은 공 · 그 외 가슴)를 접촉 시점에 맞춰. ETA는 `resolveShotEtaAtKeeper`(리치 `resolveKeeperReachAlongX` 차감), 높이는 `predictShotZ`.
+- `resolveShotBodyContact`: 접촉 포즈를 진행 중 동작 기준(`GK_BODY_SAVE_POSES`, `applyKeeperSaveContactPose` — 새로 들어가는 포즈는 접촉 프레임부터). rng 순서 · 판정 불변.
+- 디렉터 `shot_flight`: `dirCue.gkSetY`에서 다이빙 목표까지 스텝(`sprintDemand` 0.45 · 짧게 `DIRECTOR_GK_DIVE_TRAVEL` 0.03) 후 ETA 0.3초에 `applyContactLunge` + 같은 포즈 함수. 디렉터 캐치 포즈 · `gkDiveCatches` 통계는 포즈 기준.
+- 렌더: `PITCH_KEEPER_DIVE_ROLL_WEIGHTS` · `resolveKeeperDiveRoll`(홈 반시계 · 원정 시계 90° × 가중, 방향별 행) · `resolvePitchSpriteBodyPivot`(리그 torsoCenter) · `resolveKeeperDiveRollPivotScreen`(공 높이 `resolvePitchBallLiftPx(gkDiveZ)`, 최소 6px) · `drawBakedPitchSpriteFrameRolled` · `rollPitchSpriteCellPoint`(잡은 공). 고스트 · 그림자(`diveSide` → 세로 AO 타원)도 같은 축. `PlayerAgentState.gkDiveSide` · `gkDiveZ`, `setAgentPose`가 다이빙 계열을 벗어나면 초기화.
+- 측정(라이브 10하프): 선방 22건(변경 전과 같은 결과), 다이빙 선방 접촉 시 타이머 0.32 ~ 0.45(최대 신장 프레임), 0프레임 고정 0건.
+
+### 검증
+- 신규 `v1278TacticsLiveUxAndGk.test.ts` 20건(지휘 중립 · 한도, 격려 횟수 · 쿨 · 12분, 평점 범위 · 결정성, 코치 제안 창 · 쿨 · 보호 · GK, 작전 성과 ≤ 3 · 라커 교체 제외, 1:1 정렬, 코너 분포, FK 시선 단위 + 라이브 6건, 키퍼 단위 · 롤 · 라이브 4하프 0프레임 0건, 1/2/4틱 결정성, `Math.random` 0건, 가이드 상수 참조, 중첩 버튼 · 금지 문구, 릴리스).
+- `v1254` #7 백3: 세 48하프 시드 세트 +0.01 / +0.05 / +0.08(v12.77 코드 +0.04 / +0.07)로 평균 동일, 본인 내려앉기(0.26 ~ 0.31 vs 0.02 ~ 0.06) 유지 → 기준을 '대조군보다 많음'으로. `v1277` #17 버전 고정 → `RELEASE_LATEST`. `releaseWindow` v12.74 ~ v12.78.
+- `v1243` #11(OVR 79 · 20시즌, 밸런스): 순위 상한 16.8 → 17.4. 강팀 선수단의 EPL 전술 분포 상대 경기당 득실차가 밸런스 +1.32(점유율 1.36 다음, 나머지 1.08 ~ 1.28) → +1.20(다섯 전술 1.15 ~ 1.29의 가운데)로 우위가 사라져, 세 시드 묶음 15.4 / 16.6 / 16.6위(v12.77 코드 14.2 / 13.1 / 15.8) · 38 ~ 40점.
+- `v1251` #11(2D 점유율 패스): 12경기 → 24경기. 앞 12경기는 점유율 16.7 vs 밸런스 19.1, 뒤 12경기는 반대로 읽혀 24경기 17.6 vs 17.8(v12.77 코드 17.2 vs 16.6), 측면 공략 크로스 1.71 vs 0.81(v12.77 1.08 vs 0.79).
+- 전체 184개 파일 · 1467개 테스트 통과. `v25Features` 이적 병합 테스트는 전체 실행에서만 간헐 실패(단독 3회 통과, 시즌 생성 난수).
+- 스키마 변경 없음(SQL 실행 불필요).
+
 ## [v12.77.0] - 2026-12-18 — 멀티 개인역할 · 실시간 지시 · 조용한 자동 진행 · 스토리 이어하기
 
 ### 멀티 개인 역할 · 세부 전술 (`mpTacticsSync.ts` 신규 · `types/multiplayer.ts` · `types/mpLeague.ts` · `MultiplayerArena.tsx` · `mpLeagueEngine.ts` · `mpLeagueH2H.ts` · `useMpLeagueHost.ts`)

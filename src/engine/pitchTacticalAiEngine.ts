@@ -11,6 +11,12 @@ import type {
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
 import { isBallOutOfPlay, isRestartActor, wasSteeredByRestartThisTick } from './pitchRestartEngine';
+import {
+  resolveStyleFinishingShotLean,
+  STYLE_FINISHING_EXTRA_PASS_EDGE,
+  STYLE_FINISHING_EXTRA_PASS_LOOK,
+  STYLE_FINISHING_RANGE_SCORE,
+} from './teamStyleEngine';
 import { capPressedKeeperDecision, stepGoalkeeperIntelligence, tryKeeperFootComposure } from './pitchGoalkeeperEngine';
 import {
   applyBuildupToSupportTarget,
@@ -166,6 +172,13 @@ import {
   AGENT_IN_PLAY_MAX_Y,
   AGENT_IN_PLAY_MIN_X,
   AGENT_IN_PLAY_MIN_Y,
+  predictShotZ,
+  GK_DIVE_REACH_M,
+  LIVE_GK_TUNING,
+  resolveKeeperReachAlongX,
+  resolveKeeperDiveSide,
+  resolveShotEtaAtKeeper,
+  stepKeeperShotSavePose,
 } from './pitchSkillBallPhysics';
 import { resolveRunnerReachSec } from './pitchDirectorReach';
 import { meterDist, meterSpeed, PENALTY_BOX_DEPTH, PITCH_LENGTH_M, PITCH_WIDTH_M, rollStopDistance } from './pitchBallRoll';
@@ -233,6 +246,8 @@ export function findZone14Playmaker(
 
 /** Zone-based backpass caps (prevent absurd box -> own-half 50m backpasses) */
 export const BOX_ZONE_MIN_DEPTH = 0.78;
+/** v12.78 the edge of the penalty box (16.5m from goal) as an attacking depth. */
+export const PENALTY_BOX_EDGE_DEPTH = 1 - 16.5 / 105;
 export const FINAL_THIRD_MIN_DEPTH = 0.66;
 export const MAX_BOX_BACKPASS_DIST = 0.18;
 export const MAX_FINAL_THIRD_BACKPASS_DIST = 0.22;
@@ -646,7 +661,9 @@ export function evaluateCarrierShootScore(
       uStall * 0.2 +
       clutchBonus) *
     (shotsLeft > 0 ? 1 : gamble > 0 ? 0.6 : 0.35) *
-    (atkDoctrine.buildUpPatience > 0.7 && !uInBox ? 0.8 : 1);
+    (atkDoctrine.buildUpPatience > 0.7 && !uInBox ? 0.8 : 1) *
+    // v12.78 the finishing order (early shots from range / one more pass)
+    resolveStyleFinishingShotLean(atkDoctrine.styleShift, carrierDepth < PENALTY_BOX_EDGE_DEPTH);
   return result;
 }
 
@@ -2304,10 +2321,14 @@ function planCarrierExtraPass(
   const roll = hashUnit(
     `xp|${state.homeTeamId}|${state.awayTeamId}|${state.ball.touchSeq ?? 0}|${carrier.slotIndex}|${isHome ? 1 : 0}`,
   );
-  if (roll >= 0.25 + altruism * 0.7) return null;
+  // v12.78 the finishing order: a side that works it in looks across more and settles for a smaller
+  // edge; an early-shooting side hits it unless the man across is clearly better placed
+  const finishingOrder = atkDoctrine.styleShift?.finishing ?? 0;
+  if (roll >= 0.25 + altruism * 0.7 - finishingOrder * STYLE_FINISHING_EXTRA_PASS_LOOK) return null;
   const lineX = computeOffsideLineX(defenders, carrier.x, isHome);
   let bestIdx = -1;
-  let bestVal = ownXg * (EXTRA_PASS_XG_EDGE - altruism * 0.25) + 0.015;
+  let bestVal =
+    ownXg * (EXTRA_PASS_XG_EDGE + finishingOrder * STYLE_FINISHING_EXTRA_PASS_EDGE - altruism * 0.25) + 0.015;
   for (let j = 1; j < teammates.length; j += 1) {
     if (j === carrier.slotIndex) continue;
     const m = teammates[j];
@@ -3168,12 +3189,20 @@ export function executeCarrierUtilityDecision(
           ? Math.max(state.homeShotsTarget, state.homeGoalsLive) - m.homeShots
           : Math.max(state.awayShotsTarget, state.awayGoalsLive) - m.awayShots;
       const budget = shotsLeft > 0 ? 1 : clutchGamble > 0 ? 0.6 : 0.35;
-      const finisher = 0.7 + resolveCarrierShootTendency(prof) * 0.6;
+      // v12.78 the finishing order: an early-shooting side lets fly from range, a side that works it
+      // in passes up the long shot (the box edge is 16.5m out)
+      const finisher =
+        (0.7 + resolveCarrierShootTendency(prof) * 0.6) *
+        resolveStyleFinishingShotLean(atkDoctrine.styleShift, carrierDepth < PENALTY_BOX_EDGE_DEPTH);
       const shoN = Curves.linear(prof.attrs.sho, 55, 94);
       const clutchShot =
         (shootEval.boldRange ? clutchGamble * (0.12 + shoN * 0.2) : 0) +
         (shootEval.secondBall ? clutchGamble * 0.24 : 0);
       shootScore = (epvToSoftmaxScore(shot.epvPerceived * finisher) + clutchShot) * budget;
+      const finishingOrder = atkDoctrine.styleShift?.finishing ?? 0;
+      if (finishingOrder !== 0 && carrierDepth < PENALTY_BOX_EDGE_DEPTH) {
+        shootScore = Math.max(0.001, shootScore + STYLE_FINISHING_RANGE_SCORE * finishingOrder * budget);
+      }
       // v12.56 the shot is on (box / D, clear sight, a real angle): once his feet are set he hits it.
       // v12.57 a continuous lift: how "on" it is x how set his feet are x his temperament - the softmax
       // still weighs it against the pass (a sharp head and a free team-mate in a better spot win often)
@@ -4425,13 +4454,19 @@ export function updateTeamAgentsTactical(params: {
       pressScores.length >= 2 &&
       state.ball.ownerTeamIsHome === !isHome;
 
-    // Delay-Cover-Balance: strict 1 primary presser (max 2 ONLY on gegenpress or flank double-team);
-    // above the engagement line nobody presses, the nearest forward screens the outlet instead
+    // Delay-Cover-Balance: strict 1 primary presser (max 2 ONLY on gegenpress, a flank double-team or a
+    // trap); above the engagement line nobody presses, the nearest forward screens the outlet instead.
+    // v12.78 the doctrine's pressers count decides the rest: a one-presser block (low block, 잠그기)
+    // only doubles a winger in its own half; a three-presser side springs a second man on a trigger
+    // (back pass, stalled build-up, touchline) in the opponent's half.
+    const doublesWide = flankDoubleTeamNeeded && (doctrine.pressersCount >= 2 || ballDepth <= 0.5);
+    const springsTrap =
+      doctrine.pressersCount >= 3 && pressTriggered && ballDepth > 0.5 && pressScores.length >= 2;
     const maxLivePressers = screenOnly
       ? 0
       : Math.max(
           0,
-          (myGegenpressActive || flankDoubleTeamNeeded
+          (myGegenpressActive || doublesWide || springsTrap
             ? Math.min(2, pressScores.length)
             : Math.min(1, pressScores.length)) - (duelDefenderIdx >= 0 ? 1 : 0),
         );
@@ -5161,10 +5196,17 @@ export function updateTeamAgentsTactical(params: {
           const share = Math.abs(sdx) > 1e-4 ? clamp((agent.x - sb.x) / sdx, 0, 1) : 0;
           const lineY = sb.y + sdy * share;
           const gap = Math.abs(lineY - agent.y);
+          const fromY = agent.y;
           applyContactLunge(agent, agent.x, lineY, dive.diveSpeed, effDt);
           agent.vx = 0;
           agent.vy = 0;
-          if (gap > 0.014) setAgentPose(agent, 'gk_dive', 0.4, 'none');
+          // v12.78 the step across, then the take-off timed so his full stretch meets the ball
+          const reachM = state.liveResolve ? LIVE_GK_TUNING.reachM : GK_DIVE_REACH_M;
+          const eta = resolveShotEtaAtKeeper(sb, agent.x, resolveKeeperReachAlongX(reachM, Math.abs(lineY - agent.y) * PITCH_WIDTH_M));
+          stepKeeperShotSavePose(agent, gap, resolveKeeperDiveSide(fromY, lineY), eta, predictShotZ(sb, eta), effDt);
+        } else {
+          // v12.78 watching it come (before the read / a shot going wide): the set, never a frozen frame
+          stepKeeperShotSavePose(agent, 0, 0, 99, 0.1, effDt);
         }
         continue;
       }

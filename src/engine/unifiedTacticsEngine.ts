@@ -265,6 +265,133 @@ function countStyles(list: Player[], styles: PlaystyleId[]): number {
 }
 
 const tacticalProfileCache = new Map<string, TeamTacticalProfile>();
+
+// ============================================================================
+// v12.78: the tactic's own lean on each zone, and what the other side's plan reacts to
+// ============================================================================
+
+/** The tactic's own accent on each zone rating (added before execution scaling). */
+export interface TacticZoneMods {
+  mid: number;
+  flankAtt: number;
+  flankDef: number;
+  /** + = more space left behind the line */
+  line: number;
+  transition: number;
+  boxAtt: number;
+  boxDef: number;
+  press: number;
+  resist: number;
+}
+
+/**
+ * v12.78: every tactic pays for what it buys. Each row's gains and costs weigh about the same once the
+ * zones are turned into match deltas, so no tactic wins by itself; it wins by meeting the right
+ * opponent (`TACTIC_CLASH_PROFILES`) with the right players (personnel fit).
+ */
+export const TACTIC_ZONE_MODS: Readonly<Record<TacticId, Readonly<TacticZoneMods>>> = {
+  possession: { mid: 9, flankAtt: -7, flankDef: 2, line: 11, transition: -4, boxAtt: -5, boxDef: -3, press: 3, resist: 9 },
+  gegenpressing: { mid: 0, flankAtt: -3, flankDef: -7, line: 23, transition: 15, boxAtt: -2, boxDef: -4, press: 23, resist: -2 },
+  counter: { mid: -3, flankAtt: 8, flankDef: 1, line: -24, transition: 20, boxAtt: -2, boxDef: 10, press: -15, resist: -4 },
+  wingplay: { mid: 1, flankAtt: 20, flankDef: -3, line: 1, transition: -2, boxAtt: 11, boxDef: -1, press: 2, resist: 0 },
+  balanced: { mid: 1, flankAtt: 1, flankDef: 1, line: 0, transition: 1, boxAtt: 1, boxDef: 1, press: 0, resist: 1 },
+};
+
+/**
+ * v12.78: what a tactic does that the other plan reacts to (0..1). The four clashes are real-football
+ * cause and effect, read in the zone battles below:
+ * - press trap: a hunting press (`press`) against a short build-up (`shortBuild`) - gegen > possession
+ * - run in behind: a quick transition (`transition`) against a high line (`highLine`) - counter > gegen
+ * - stretch the block: width (`width`) against a deep block (`deepBlock`) - wing play > counter
+ * - starve the wings: control of the middle (`control`) against a side living on width - possession > wing play
+ */
+export interface TacticClashProfile {
+  shortBuild: number;
+  press: number;
+  highLine: number;
+  transition: number;
+  width: number;
+  deepBlock: number;
+  control: number;
+}
+
+export const TACTIC_CLASH_PROFILES: Readonly<Record<TacticId, Readonly<TacticClashProfile>>> = {
+  possession: { shortBuild: 1, press: 0.45, highLine: 0.6, transition: 0.15, width: 0.35, deepBlock: 0.1, control: 1 },
+  gegenpressing: { shortBuild: 0.3, press: 1, highLine: 1, transition: 0.55, width: 0.35, deepBlock: 0, control: 0.35 },
+  counter: { shortBuild: 0, press: 0.1, highLine: 0, transition: 1, width: 0.25, deepBlock: 1, control: 0.1 },
+  wingplay: { shortBuild: 0.35, press: 0.3, highLine: 0.35, transition: 0.4, width: 1, deepBlock: 0.25, control: 0.3 },
+  balanced: { shortBuild: 0.45, press: 0.45, highLine: 0.4, transition: 0.45, width: 0.45, deepBlock: 0.35, control: 0.45 },
+};
+
+/**
+ * v12.78 personnel-fit centring: the five personnel formulas read different attributes, so a typical
+ * squad (database average, 66~94 OVR) scored 81.9 for gegenpressing and 90.6 for balanced before
+ * v12.78. These offsets put a typical squad on the same fit for every tactic.
+ */
+export const PERSONNEL_FIT_CENTRE_OFFSET: Readonly<Record<TacticId, number>> = {
+  possession: -1.6,
+  gegenpressing: 5.1,
+  counter: 1,
+  wingplay: -2.5,
+  balanced: -3.6,
+};
+
+/** v12.78 how much each zone battle feeds the att / mid / def deltas (before the 0.12 / 0.115 scale). */
+export const ZONE_OUTPUT_WEIGHTS = {
+  att: { mid: 0.22, flank: 0.22, transition: 0.22, box: 0.16, press: 0.18 },
+  mid: { mid: 0.5, press: 0.3, flank: 0.2 },
+  def: { mid: 0.22, flank: 0.2, transition: 0.24, box: 0.2, press: 0.14 },
+} as const;
+
+/**
+ * v12.78 a side that does not insist on playing out (low `shortBuild`) goes long over a press: this
+ * much press resistance per unit of directness.
+ */
+export const PRESS_BYPASS_RESIST = 9;
+
+/** Zone points (same scale as the zone battles) per unit of clash. */
+export const TACTIC_CLASH_WEIGHTS = {
+  pressTrap: 25.5,
+  runInBehind: 15.5,
+  stretchBlock: 26,
+  starveWings: 26,
+} as const;
+
+export interface TacticClashEdges {
+  /** + = my press bites harder on their build-up than theirs on mine */
+  press: number;
+  transition: number;
+  flanks: number;
+}
+
+/**
+ * The four clashes between two plans, each scaled by how well the side executes the part that bites
+ * (its zone rating against the 78 midpoint, so a press without the legs to press bites less).
+ */
+export function resolveTacticClashEdges(
+  my: Pick<TeamTacticalProfile, 'tactic' | 'pressIntensity' | 'transitionThreat' | 'flankAttack' | 'midfieldControl'>,
+  opp: Pick<TeamTacticalProfile, 'tactic' | 'pressIntensity' | 'transitionThreat' | 'flankAttack' | 'midfieldControl'>,
+): TacticClashEdges {
+  const a = TACTIC_CLASH_PROFILES[my.tactic] ?? TACTIC_CLASH_PROFILES.balanced;
+  const b = TACTIC_CLASH_PROFILES[opp.tactic] ?? TACTIC_CLASH_PROFILES.balanced;
+  const ex = (v: number) => clamp(v / 78, 0.6, 1.3);
+  const w = TACTIC_CLASH_WEIGHTS;
+  const press =
+    w.pressTrap * (a.press * ex(my.pressIntensity) * b.shortBuild - b.press * ex(opp.pressIntensity) * a.shortBuild);
+  const transition =
+    w.runInBehind * (a.transition * ex(my.transitionThreat) * b.highLine - b.transition * ex(opp.transitionThreat) * a.highLine);
+  const flanks =
+    w.stretchBlock * (a.width * ex(my.flankAttack) * b.deepBlock - b.width * ex(opp.flankAttack) * a.deepBlock) +
+    w.starveWings * (a.control * ex(my.midfieldControl) * b.width - b.control * ex(opp.midfieldControl) * a.width);
+  return { press, transition, flanks };
+}
+
+/** Test / tuning hook: drop cached lineup profiles (after changing a table in a measurement run). */
+export function clearTacticalProfileCache(): void {
+  tacticalProfileCache.clear();
+}
+
+
 const MAX_TACTICAL_PROFILE_CACHE = 512;
 
 function buildPlayerTacticsCacheSig(
@@ -483,6 +610,10 @@ export function evaluateTeamTacticalProfile(
       Math.min(10, styleHits * 2.0);
   }
 
+  // v12.78 the five formulas read different attributes; centre them so a typical squad fits every
+  // tactic alike (a squad built for one still fits it better)
+  personnelRaw += PERSONNEL_FIT_CENTRE_OFFSET[tactic] ?? 0;
+
   // Out-of-position players degrade tactical execution
   const posFitPenalty = Math.min(18, outOfPosPenaltySum * 0.65);
   const personnelFit = clamp(Math.round(personnelRaw - posFitPenalty), 42, 99);
@@ -524,8 +655,8 @@ export function evaluateTeamTacticalProfile(
   // ============================================================================
   // 5-ZONE PROFILE COMPUTATION (0..100 each) — Balanced real-football tradeoffs
   // ============================================================================
-  const tacticMidMod =
-    tactic === 'possession' ? 11 : tactic === 'gegenpressing' ? 3 : tactic === 'counter' ? -7 : tactic === 'wingplay' ? -5 : 2;
+  const zoneMods = TACTIC_ZONE_MODS[tactic] ?? TACTIC_ZONE_MODS.balanced;
+  const tacticMidMod = zoneMods.mid;
   const mgrMidMod = managerTraitId === 'midfield_maestro' ? 6 : managerTraitId === 'tiki_taka' ? 4 : 0;
   const midfieldControl = clamp(
     Math.round(
@@ -536,8 +667,7 @@ export function evaluateTeamTacticalProfile(
     99,
   );
 
-  const tacticFlankAttMod =
-    tactic === 'wingplay' ? 11 : tactic === 'gegenpressing' ? 2 : tactic === 'possession' ? -1 : tactic === 'counter' ? 0 : 2;
+  const tacticFlankAttMod = zoneMods.flankAtt;
   const mgrFlankMod = managerTraitId === 'wing_bomber' ? 6 : 0;
   const wingStyleBoost = countStyles(wideAll, ['classic_winger', 'attacking_wingback', 'inverted_winger']) * 2.2;
   const flankAttack = clamp(
@@ -549,8 +679,7 @@ export function evaluateTeamTacticalProfile(
     99,
   );
 
-  const tacticFlankDefMod =
-    tactic === 'counter' ? 6 : tactic === 'possession' ? 2 : tactic === 'wingplay' ? -5 : tactic === 'gegenpressing' ? -4 : 3;
+  const tacticFlankDefMod = zoneMods.flankDef;
   const flankDefense = clamp(
     Math.round(
       (fProf.flankProtection * 0.5 + (wideDefStat * 0.55 + wideSta * 0.25 + cbDef * 0.2) * 0.5 + tacticFlankDefMod) *
@@ -561,8 +690,7 @@ export function evaluateTeamTacticalProfile(
   );
 
   // High-line exposure: high line + aggressive tactics expose space behind; sweeper keeper / fast CB mitigates slightly
-  const tacticLineMod =
-    tactic === 'gegenpressing' ? 16 : tactic === 'possession' ? 9 : tactic === 'wingplay' ? 4 : tactic === 'counter' ? -20 : 0;
+  const tacticLineMod = zoneMods.line;
   const sweeperMitigation =
     countStyles(gkPlayers, ['sweeper_keeper']) * 4 + Math.max(0, (cbPac - 78) * 0.35);
   const highLineExposure = clamp(
@@ -571,8 +699,7 @@ export function evaluateTeamTacticalProfile(
     98,
   );
 
-  const tacticTransitionMod =
-    tactic === 'counter' ? 13 : tactic === 'gegenpressing' ? 6 : tactic === 'wingplay' ? 3 : tactic === 'possession' ? -6 : 2;
+  const tacticTransitionMod = zoneMods.transition;
   const transStyleBoost = countStyles(attackLine, ['line_breaker', 'classic_winger', 'inverted_winger']) * 3.0;
   const mgrDirectMod = managerTraitId === 'direct_football' ? 6 : managerTraitId === 'underdog_killer' ? 4 : 0;
   const transitionThreat = clamp(
@@ -584,8 +711,7 @@ export function evaluateTeamTacticalProfile(
     99,
   );
 
-  const tacticBoxAttMod =
-    tactic === 'wingplay' ? 7 : tactic === 'balanced' ? 2 : tactic === 'possession' ? 0 : tactic === 'counter' ? -1 : 1;
+  const tacticBoxAttMod = zoneMods.boxAtt;
   const boxStyleBoost = countStyles(strikerPlayers, ['poacher', 'complete_forward']) * 3.5;
   const boxPresence = clamp(
     Math.round(
@@ -596,8 +722,7 @@ export function evaluateTeamTacticalProfile(
     99,
   );
 
-  const tacticBoxDefMod =
-    tactic === 'counter' ? 10 : tactic === 'balanced' ? 3 : tactic === 'possession' ? 0 : tactic === 'gegenpressing' ? -6 : -2;
+  const tacticBoxDefMod = zoneMods.boxDef;
   const mgrDefMod =
     managerTraitId === 'catenaccio' || managerTraitId === 'defensive_architect' ? 6 : 0;
   const defStyleBoost = countStyles([...cbPlayers, ...centralMidPlayers, ...gkPlayers], [
@@ -614,8 +739,7 @@ export function evaluateTeamTacticalProfile(
     99,
   );
 
-  const tacticPressMod =
-    tactic === 'gegenpressing' ? 14 : tactic === 'possession' ? 3 : tactic === 'counter' ? -13 : tactic === 'wingplay' ? 1 : 2;
+  const tacticPressMod = zoneMods.press;
   const mgrPressMod = managerTraitId === 'gegenpress_guru' ? 6 : 0;
   const pressStyleBoost = countStyles(outfield, ['box_to_box', 'ball_winner', 'line_breaker']) * 2.2;
   const pressIntensity = clamp(
@@ -635,7 +759,7 @@ export function evaluateTeamTacticalProfile(
   ]) * 2.6;
   const pressResistance = clamp(
     Math.round(
-      (midPas * 0.35 + midDri * 0.25 + cbPas * 0.25 + gkKic * 0.15 + Math.min(8, resistStyleBoost) + (tactic === 'possession' ? 6 : tactic === 'counter' ? 3 : tactic === 'balanced' ? 2 : tactic === 'gegenpressing' ? -2 : 0) - 5) *
+      (midPas * 0.35 + midDri * 0.25 + cbPas * 0.25 + gkKic * 0.15 + Math.min(8, resistStyleBoost) + zoneMods.resist + (0.5 - (TACTIC_CLASH_PROFILES[tactic] ?? TACTIC_CLASH_PROFILES.balanced).shortBuild) * PRESS_BYPASS_RESIST - 5) *
         (0.92 + (tacticalFit - 50) / 250),
     ),
     30,
@@ -806,17 +930,21 @@ export function evaluateUnifiedTacticalMatchup(
 
   // 1) Midfield Control Battle
   const midDeltaRaw = my.midfieldControl - opp.midfieldControl;
+  // v12.78 the plans' clashes (press trap · run in behind · stretch the block · starve the wings)
+  const clash = resolveTacticClashEdges(my, opp);
+  const clashTransition = clash.transition;
+  const clashFlanks = clash.flanks;
 
   // 2) Flank Space Attack vs Cover Battle
   const myFlankEdge = my.flankAttack - opp.flankDefense;
   const oppFlankEdge = opp.flankAttack - my.flankDefense;
-  const flankDeltaRaw = (myFlankEdge - oppFlankEdge) * 0.72;
+  const flankDeltaRaw = (myFlankEdge - oppFlankEdge) * 0.72 + clashFlanks;
 
   // 3) High-Line Exposure vs Transition Counter Speed Battle
   // Exploiting opponent's high line with fast transition vs getting caught behind our own high line
   const myCounterExploit = (my.transitionThreat * (0.4 + opp.highLineExposure / 110)) - 48;
   const oppCounterExploit = (opp.transitionThreat * (0.4 + my.highLineExposure / 110)) - 48;
-  const transitionDeltaRaw = (myCounterExploit - oppCounterExploit) * 0.78;
+  const transitionDeltaRaw = (myCounterExploit - oppCounterExploit) * 0.78 + clashTransition;
 
   // 4) Box Aerial/Finishing Presence vs Compact Defensive Block Battle
   const myBoxEdge = my.boxPresence - opp.boxCompactness;
@@ -826,7 +954,7 @@ export function evaluateUnifiedTacticalMatchup(
   // 5) High Press Intensity vs Press Resistance Battle
   const myPressEdge = my.pressIntensity - opp.pressResistance;
   const oppPressEdge = opp.pressIntensity - my.pressResistance;
-  const pressDeltaRaw = (myPressEdge - oppPressEdge) * 0.68;
+  const pressDeltaRaw = (myPressEdge - oppPressEdge) * 0.68 + clash.press;
 
   // Internal cohesion difference rewards coherent lineups over forced mismatches
   const fitDiff = my.tacticalFit - opp.tacticalFit;
@@ -876,24 +1004,28 @@ export function evaluateUnifiedTacticalMatchup(
 
   // Translate zone differentials into calibrated football match engine outputs (strictly anti-symmetric)
   // Midfield dominance feeds sustained final-third pressure (att) AND defending with the ball (def)!
+  // v12.78 the five zones carry comparable weight: a press that wins it high makes chances (att) and
+  // stops theirs being built (def); midfield control no longer outweighs every other battle three to one
+  const zw = ZONE_OUTPUT_WEIGHTS;
   const attRaw =
-    (midDeltaRaw * 0.30 +
-      flankDeltaRaw * 0.24 +
-      transitionDeltaRaw * 0.22 +
-      boxDeltaRaw * 0.14 +
-      pressDeltaRaw * 0.10) *
+    (midDeltaRaw * zw.att.mid +
+      flankDeltaRaw * zw.att.flank +
+      transitionDeltaRaw * zw.att.transition +
+      boxDeltaRaw * zw.att.box +
+      pressDeltaRaw * zw.att.press) *
       0.12 +
     fitDiff * 0.065;
 
   const midRaw =
-    (midDeltaRaw * 0.54 + pressDeltaRaw * 0.26 + flankDeltaRaw * 0.20) * 0.115 +
+    (midDeltaRaw * zw.mid.mid + pressDeltaRaw * zw.mid.press + flankDeltaRaw * zw.mid.flank) * 0.115 +
     fitDiff * 0.06;
 
   const defRaw =
-    (midDeltaRaw * 0.32 +
-      flankDeltaRaw * 0.22 +
-      transitionDeltaRaw * 0.22 +
-      boxDeltaRaw * 0.24) *
+    (midDeltaRaw * zw.def.mid +
+      flankDeltaRaw * zw.def.flank +
+      transitionDeltaRaw * zw.def.transition +
+      boxDeltaRaw * zw.def.box +
+      pressDeltaRaw * zw.def.press) *
       0.115 +
     fitDiff * 0.065;
 
@@ -902,9 +1034,19 @@ export function evaluateUnifiedTacticalMatchup(
   const defDelta = Math.round(clamp(defRaw, -2.9, 2.9) * 100) / 100;
 
   const attSignal =
-    midDeltaRaw * 0.30 + flankDeltaRaw * 0.24 + transitionDeltaRaw * 0.24 + boxDeltaRaw * 0.22 + fitDiff * 0.5;
+    midDeltaRaw * 0.24 +
+    flankDeltaRaw * 0.2 +
+    transitionDeltaRaw * 0.2 +
+    boxDeltaRaw * 0.18 +
+    pressDeltaRaw * 0.18 +
+    fitDiff * 0.5;
   const defSignal =
-    midDeltaRaw * 0.32 + boxDeltaRaw * 0.24 + flankDeltaRaw * 0.22 + transitionDeltaRaw * 0.22 + fitDiff * 0.5;
+    midDeltaRaw * 0.24 +
+    boxDeltaRaw * 0.2 +
+    flankDeltaRaw * 0.2 +
+    transitionDeltaRaw * 0.2 +
+    pressDeltaRaw * 0.16 +
+    fitDiff * 0.5;
 
   // Thresholded tactical xG swing + calibrated player-role matchup delta (capped cleanly within existing bounds)
   const myRoleXg = myRoleMatchup?.xgBonusDelta ?? 0;

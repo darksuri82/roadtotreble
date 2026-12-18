@@ -178,6 +178,12 @@ import {
   rollMidSeasonStaffCoachOffers,
 } from '../engine/staffCoachEngine';
 import {
+  allMatchEvents,
+  collectMatchInterventions,
+  computeInterventionImpacts,
+  diffTouchlineInterventions,
+} from '../engine/interventionImpactEngine';
+import {
   appendTacticSegment,
   appendTouchlineSegment,
   captureLineupStaminaSnapshot,
@@ -1200,6 +1206,8 @@ function applyPostUserMatchConditionAndEvents(params: {
   liveSubs?: LiveSubRecord[];
   halftimeSubIds?: string[];
   playerTactics?: PlayerTacticsConfig | null;
+  /** v12.78 a live match's touchline moments (the report's 터치라인 작전 성과) */
+  interventionImpacts?: import('../types/tactics').InterventionImpactItem[];
 }): PostUserMatchUpdateResult {
   const {
     season,
@@ -1221,6 +1229,7 @@ function applyPostUserMatchConditionAndEvents(params: {
     liveSubs = [],
     halftimeSubIds = [],
     playerTactics = null,
+    interventionImpacts = [],
   } = params;
 
   const prevEvents = season.managerEvents ?? createDefaultManagerEventsState();
@@ -1992,14 +2001,25 @@ function applyPostUserMatchConditionAndEvents(params: {
     ...(youthMatchUpdatedById ? { youthMatchUpdatedById } : {}),
     roleFamiliarity: roleGrowthRes.nextRoleFamiliarity,
     ...(roleDevUpdatedById ? { roleDevUpdatedById } : {}),
-    ...(roleGrowthRes.report
-      ? {
-          lastPostMatchTacticsReport:
-            (userMatchResult.roleTurningPoints?.length ?? 0) > 0
-              ? { ...roleGrowthRes.report, turningPoints: userMatchResult.roleTurningPoints }
-              : roleGrowthRes.report,
-        }
-      : {}),
+    ...(() => {
+      const roleReport = roleGrowthRes.report
+        ? (userMatchResult.roleTurningPoints?.length ?? 0) > 0
+          ? { ...roleGrowthRes.report, turningPoints: userMatchResult.roleTurningPoints }
+          : roleGrowthRes.report
+        : null;
+      if (interventionImpacts.length === 0) return roleReport ? { lastPostMatchTacticsReport: roleReport } : {};
+      const base: import('../types/tactics').PostMatchTacticsGrowthReport = roleReport ?? {
+        round: round ?? season.currentRound,
+        competition,
+        resonanceTone: 'neutral',
+        resonanceSummary: '',
+        resonanceXgDelta: 0,
+        statGains: [],
+        pressureEvents: [],
+        playstyleUnlocks: [],
+      };
+      return { lastPostMatchTacticsReport: { ...base, interventionImpacts } };
+    })(),
     ...(roleGrowthRes.playstyleUnlocks.length > 0
       ? { newRolePlaystyleUnlocks: roleGrowthRes.playstyleUnlocks }
       : {}),
@@ -3081,6 +3101,10 @@ type GameAction =
         directives: LiveTouchlineDirectives;
         firstHalfStarters?: Player[];
         halftimeSubIds?: string[];
+        /** v12.78 the side's average live morale as the broadcast shows it */
+        liveMoraleAverage?: number;
+        /** v12.78 a role change riding this re-apply (the post-match report lists it) */
+        roleChangeNote?: string;
       };
     }
   | { type: 'ENTER_EXTRA_TIME_BREAK' }
@@ -3599,6 +3623,16 @@ function commitLiveMatchResult(
     rawUserMatchResult,
     buildLiveMatchCreditRoster(state, season, halftime),
   );
+  // v12.78 my touchline moments and the play either side of them
+  const interventionImpacts = computeInterventionImpacts({
+    interventions: collectMatchInterventions({
+      log: halftime.interventionLog,
+      liveSubs: halftime.liveSubs,
+    }),
+    events: allMatchEvents(userMatchResult),
+    myTeamId: USER_CLUB_ID,
+    endMinute: userMatchResult.extraTime ? 120 : 90,
+  });
 
   // Restore original pre-match starting XI, bench, and formation so in-match subs
   // only apply to that fixture and never overwrite the user's saved starting lineup!
@@ -3698,6 +3732,7 @@ function commitLiveMatchResult(
       isStoryMode: Boolean(state.storyMode),
       dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
       liveSubs: halftime.liveSubs,
+      interventionImpacts,
       playerTactics: state.playerTactics,
     });
     const nextSeason: SeasonState = mergePostMatchUpdatesToSeason(
@@ -3787,6 +3822,7 @@ function commitLiveMatchResult(
       isStoryMode: Boolean(state.storyMode),
       dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
       liveSubs: halftime.liveSubs,
+      interventionImpacts,
       playerTactics: state.playerTactics,
     });
     const nextSeason: SeasonState = mergePostMatchUpdatesToSeason(
@@ -3968,6 +4004,7 @@ function commitLiveMatchResult(
     isStoryMode: Boolean(state.storyMode),
     dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
     liveSubs: halftime.liveSubs,
+    interventionImpacts,
     playerTactics: state.playerTactics,
   });
 
@@ -6524,7 +6561,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
-      const { minute, directives, firstHalfStarters, halftimeSubIds } =
+      const { minute, directives, firstHalfStarters, halftimeSubIds, liveMoraleAverage, roleChangeNote } =
         action.payload;
 
       const effectiveChangeMinute =
@@ -6548,6 +6585,20 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         currentSegmentTactic,
         halftime.userTacticAtKickoff,
       );
+      // v12.78 my interventions as they landed (the post-match report reads the play either side)
+      const nextInterventionLog = [
+        ...(halftime.interventionLog ?? []),
+        ...diffTouchlineInterventions({
+          prev: halftime.touchlineDirectives,
+          next: directives,
+          minute: effectiveChangeMinute,
+          nameOf: (id) =>
+            [...state.starters, ...state.bench].find((p) => p?.id === id)?.name ?? null,
+        }),
+        ...(roleChangeNote
+          ? [{ minute: effectiveChangeMinute, kind: 'role' as const, label: roleChangeNote }]
+          : []),
+      ];
 
       // In locker rooms (halftime / ET breaks), just persist the directive & timeline for kickoff
       if (
@@ -6564,6 +6615,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               ...halftime,
               touchlineDirectives: directives,
               touchlineTimeline: nextTimeline,
+              interventionLog: nextInterventionLog,
             },
           },
         };
@@ -6656,6 +6708,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         liveSubs: allSubsSoFar,
         touchlineDirectives: directives,
         touchlineTimeline: nextTimeline,
+        liveMoraleAverage,
+        liveFromMinute: minute,
         staminaSnapshotByPlayerId: halftime.staminaSnapshotByPlayerId,
         staminaSnapshotMinute: halftime.staminaSnapshotMinute,
         playerTactics: state.playerTactics,
@@ -6688,6 +6742,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               ...updatedHalftime,
               touchlineDirectives: directives,
               touchlineTimeline: nextTimeline,
+              interventionLog: nextInterventionLog,
             },
           },
         };
@@ -6700,6 +6755,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...halftime,
             touchlineDirectives: directives,
             touchlineTimeline: nextTimeline,
+            interventionLog: nextInterventionLog,
           },
           currentResult: halftime.fullMatchResult,
           fromMinute: minute,
@@ -6719,6 +6775,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               ...halftime,
               touchlineDirectives: directives,
               touchlineTimeline: nextTimeline,
+              interventionLog: nextInterventionLog,
               fullMatchResult: updatedResult,
             },
           },
@@ -6736,6 +6793,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...halftime,
             touchlineDirectives: directives,
             touchlineTimeline: nextTimeline,
+            interventionLog: nextInterventionLog,
           },
           currentResult: halftime.fullMatchResult,
           fromMinute: minute,
@@ -6754,6 +6812,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               ...halftime,
               touchlineDirectives: directives,
               touchlineTimeline: nextTimeline,
+              interventionLog: nextInterventionLog,
               ...(halftime.phase === 'extra_time'
                 ? { etFirstHalfResult: updatedEtResult }
                 : {}),
@@ -6771,6 +6830,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...halftime,
             touchlineDirectives: directives,
             touchlineTimeline: nextTimeline,
+            interventionLog: nextInterventionLog,
           },
         },
       };
@@ -15321,6 +15381,8 @@ interface GameContextValue {
     directives: LiveTouchlineDirectives;
     firstHalfStarters?: Player[];
     halftimeSubIds?: string[];
+    liveMoraleAverage?: number;
+    roleChangeNote?: string;
   }) => void;
   enterExtraTimeBreak: () => void;
   startExtraTimeBroadcast: (params?: {

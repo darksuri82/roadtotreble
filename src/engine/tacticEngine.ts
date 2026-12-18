@@ -22,7 +22,7 @@ export const TACTICS: Record<TacticId, TacticMeta> = {
     name: '점유율',
     shortName: '점유율',
     description: '짧은 패스와 빌드업으로 공을 소유하며 상대 수비 균열을 노립니다.',
-    strongAgainst: '측면 공략 (강우위), 밸런스 (약우위)',
+    strongAgainst: '측면 공략',
     weakAgainst: '게겐프레싱',
     possessionMod: 5.5,
   },
@@ -59,7 +59,7 @@ export const TACTICS: Record<TacticId, TacticMeta> = {
     shortName: '밸런스',
     description: '공수 간격을 안정적으로 유지하며 뚜렷한 약점을 노출하지 않는 기본형입니다.',
     strongAgainst: '없음 (안정적 무상성)',
-    weakAgainst: '점유율 (약열세)',
+    weakAgainst: '없음 (뚜렷한 약점 없음)',
     possessionMod: 0,
   },
 };
@@ -74,7 +74,9 @@ export const TACTIC_LIST: TacticMeta[] = [
 
 /**
  * Symmetric 5-tactic rock-paper-scissors matrix (in effective OVR points).
- * Strong advantage: +2.8, slight advantage: +1.1, neutral: 0.
+ * Strong advantage: +2.8, neutral: 0. Fallback only (rosters under 11); the live verdict comes from the
+ * zone clash in unifiedTacticsEngine, which produces the same cycle: possession > wingplay > counter >
+ * gegenpressing > possession, with balanced neutral.
  */
 const TACTIC_MATRIX: Record<TacticId, Record<TacticId, number>> = {
   possession: {
@@ -82,7 +84,7 @@ const TACTIC_MATRIX: Record<TacticId, Record<TacticId, number>> = {
     gegenpressing: -2.8,
     counter: 0,
     wingplay: 2.8,
-    balanced: 1.1,
+    balanced: 0,
   },
   gegenpressing: {
     possession: 2.8,
@@ -106,7 +108,7 @@ const TACTIC_MATRIX: Record<TacticId, Record<TacticId, number>> = {
     balanced: 0,
   },
   balanced: {
-    possession: -1.1,
+    possession: 0,
     gegenpressing: 0,
     counter: 0,
     wingplay: 0,
@@ -131,9 +133,6 @@ export function getTacticMatchupReason(
   if (myTactic === 'possession' && oppTactic === 'gegenpressing') {
     return '상대의 강한 전방 압박에 빌드업 실수가 유발될 위험이 큽니다.';
   }
-  if (myTactic === 'possession' && oppTactic === 'balanced') {
-    return '안정적인 패스 점유로 밸런스 전술 상대로 경기 주도권을 잡습니다.';
-  }
   if (myTactic === 'gegenpressing' && oppTactic === 'possession') {
     return '상대의 짧은 후방 빌드업을 높은 위치에서 강하게 압박해 탈취합니다.';
   }
@@ -151,9 +150,6 @@ export function getTacticMatchupReason(
   }
   if (myTactic === 'wingplay' && oppTactic === 'possession') {
     return '상대가 공을 오래 소유해 측면 돌파와 크로스 시도 횟수가 줄어듭니다.';
-  }
-  if (myTactic === 'balanced' && oppTactic === 'possession') {
-    return '큰 약점은 없으나 상대의 점유율 전개에 주도권을 소폭 내줍니다.';
   }
   return '전술 상성이 호각이므로 선수 시너지와 플레이스타일·포메이션 조합이 승부를 가릅니다.';
 }

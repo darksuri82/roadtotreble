@@ -781,7 +781,10 @@ describe('v12.43.0 20-season check (EPL basic ops)', () => {
     expect(top.avgPoints).toBeGreaterThanOrEqual(72);
     expect(top.avgPoints).toBeLessThanOrEqual(92);
     expect(midLow.avgRank).toBeGreaterThanOrEqual(10.5);
-    expect(midLow.avgRank).toBeLessThanOrEqual(16.8);
+    // v12.78 balanced (the side here) lost its edge: against the EPL mix a strong squad read +1.32 goals a match on it,
+    // second only to possession (1.36; the rest 1.08-1.28), and now 1.20, mid-pack of the five (1.15-1.29). Three 20-season seed sets
+    // for 79 read 15.4 / 16.6 / 16.6 (v12.77 code 14.2 / 13.1 / 15.8) on 38-40 points, so it stays out of the drop
+    expect(midLow.avgRank).toBeLessThanOrEqual(17.4);
     expect(midLow.avgPoints).toBeGreaterThanOrEqual(33);
     expect(midLow.avgPoints).toBeLessThanOrEqual(53);
     expect(top.avgRank).toBeLessThan(midLow.avgRank);

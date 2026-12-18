@@ -300,11 +300,31 @@ export type LiveFocusId = 'hold' | 'flank_top' | 'flank_bottom' | 'behind' | 'pr
 
 export const LIVE_FOCUS_IDS: readonly LiveFocusId[] = ['hold', 'flank_top', 'flank_bottom', 'behind', 'press'];
 
+/** v12.78 touchline encouragement: three team orders and one for a single player. */
+export type LiveEncouragementKind = 'lift' | 'demand' | 'calm' | 'player';
+
+export interface LiveEncouragementRecord {
+  kind: LiveEncouragementKind;
+  minute: number;
+  /** the player spoken to (`kind: 'player'` only) */
+  playerId?: string | null;
+}
+
 export interface LiveTouchlineDirectives {
   tempo: LiveTempoMode;
   manMark: LiveManMarkAssignment | null;
   /** v12.60.0 live focus (missing in older saves = none) */
   focus?: LiveFocusId | null;
+  /** v12.78 every encouragement given this match, in order (missing in older saves = none) */
+  encouragements?: LiveEncouragementRecord[];
+}
+
+/** v12.78 one of my in-match interventions, as it landed (the post-match report reads its before / after). */
+export type LiveInterventionKind = 'tempo' | 'mark' | 'focus' | 'role' | 'sub' | 'encourage';
+export interface LiveInterventionLogEntry {
+  minute: number;
+  kind: LiveInterventionKind;
+  label: string;
 }
 
 export interface LiveTouchlineSegment {
@@ -351,6 +371,8 @@ export interface LiveHalftimeState {
   recommendedFormation?: FormationId;
   halftimeSubsMade: number;
   liveSubs?: LiveSubRecord[];
+  /** v12.78 my touchline interventions this match (tempo · mark · focus · role · encouragement) */
+  interventionLog?: LiveInterventionLogEntry[];
   preMatchStarters?: (Player | null)[];
   preMatchBench?: (Player | null)[];
   preMatchFormation?: FormationId;

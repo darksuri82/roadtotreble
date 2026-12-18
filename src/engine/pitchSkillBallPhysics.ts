@@ -925,6 +925,11 @@ export function setAgentPose(
   fxCue: PitchFxCueId = 'none',
 ) {
   const poseChanged = agent.spriteAction !== pose;
+  // v12.78 the side a dive went is kept only through the dive, its catch and the get-up off it
+  if (poseChanged && agent.gkDiveSide && !GK_DIVE_ROLL_POSES.has(pose)) {
+    agent.gkDiveSide = 0;
+    agent.gkDiveZ = undefined;
+  }
   agent.spriteAction = pose;
   agent.spriteActionLockTimer = Math.max(agent.spriteActionLockTimer, lockSeconds);
   agent.actionHoldTimer = 0;
@@ -5213,7 +5218,7 @@ function stepKeeperHeldBall(ball: BallState, owner: PlayerAgentState, dt: number
 }
 
 /** Sprite timer rate of one-shot strips (pitchPixelSprites PITCH_DEFAULT_TIMER_RATE). */
-const KEEPER_STRIP_TIMER_RATE = 1.4;
+export const KEEPER_STRIP_TIMER_RATE = 1.4;
 /**
  * v12.55 sprite timer at the frame where each catch strip's gloves meet the ball: contact frame /
  * frame count x strip seconds (PITCH_SPRITE_ACTION_SPECS) x the one-shot timer rate.
@@ -5226,6 +5231,130 @@ export const KEEPER_CATCH_CONTACT_TIMER: Readonly<Partial<Record<PitchSpriteActi
   gk_dive_catch: (4 / 10) * 0.66 * KEEPER_STRIP_TIMER_RATE,
   gk_low_collapse_save: (3 / 8) * 0.5 * KEEPER_STRIP_TIMER_RATE,
 };
+
+// ============================================================================
+// v12.78 the save as one movement: the step across, the take-off timed onto the ball, the stretch
+// at contact and the landing - never a frozen set while the ball comes off him
+// ============================================================================
+
+/** The keeper's poses that lay his body out along the goal line (the broadcast rolls them onto it). */
+export const GK_DIVE_ROLL_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'gk_dive',
+  'gk_dive_catch',
+  'gk_getup_with_ball',
+]);
+/** A shot this far across him (normalized y, ~1 m) is a dive; nearer, he gets his body behind it. */
+export const GK_DIVE_POSE_GAP = 0.014;
+/** Sim seconds into the dive strip where he is at full stretch (frames 4-5 of 10, both gloves out). */
+export const GK_DIVE_CONTACT_SEC = 0.3;
+/** Sim seconds into the punch strip where the fists meet the ball (arms at full extension). */
+export const GK_PUNCH_CONTACT_SEC = 0.2;
+/** A ball at least this high at his body is taken overhead (the jump / the fists); this low, he gets down. */
+export const GK_SAVE_HIGH_Z = 0.26;
+
+/** Sim seconds from the start of a save strip to the frame its gloves / body meet the ball. */
+export function resolveKeeperSaveContactSec(pose: PitchSpriteAction): number {
+  if (pose === 'gk_dive') return GK_DIVE_CONTACT_SEC;
+  if (pose === 'gk_punch_clear') return GK_PUNCH_CONTACT_SEC;
+  const timer = KEEPER_CATCH_CONTACT_TIMER[pose];
+  return timer !== undefined ? timer / KEEPER_STRIP_TIMER_RATE : 0;
+}
+
+/** The set a keeper takes for a shot struck straight at him, by the height it arrives at. */
+export function resolveKeeperBodySavePose(z: number): PitchSpriteAction {
+  if (z >= GK_SAVE_HIGH_Z) return 'gk_high_claim';
+  if (z <= GK_CATCH_LOW_Z) return 'gk_low_collapse_save';
+  return 'gk_mid_catch';
+}
+
+/**
+ * Seconds until a shot reaches the keeper: it crosses his x less what his reach takes off it (`reachX`,
+ * pitch units along x - the glove meets it that far out). A ball going away / sideways: its remaining flight.
+ */
+export function resolveShotEtaAtKeeper(
+  ball: Pick<BallState, 'x' | 'vx' | 'flightProgress' | 'flightDuration'>,
+  keeperX: number,
+  reachX = 0,
+): number {
+  const dx = keeperX - ball.x;
+  if (Math.abs(ball.vx) > 1e-4 && dx * ball.vx > 0) return Math.max(0, (Math.abs(dx) - Math.max(0, reachX)) / Math.abs(ball.vx));
+  return Math.max(0, (1 - ball.flightProgress) * ball.flightDuration);
+}
+
+/** v12.78 how far along x (pitch units) a keeper's reach `reachM` meets a shot passing `lateralM` from him. */
+export function resolveKeeperReachAlongX(reachM: number, lateralM: number): number {
+  return Math.sqrt(Math.max(0, reachM * reachM - lateralM * lateralM)) / PITCH_LENGTH_M;
+}
+
+/** The shot's height after `t` seconds on its own flight (spin and drag left out: the read of a keeper). */
+export function predictShotZ(ball: Pick<BallState, 'z' | 'vz'>, t: number): number {
+  return Math.max(0, ball.z + ball.vz * t - 0.5 * BALL_GRAVITY * t * t);
+}
+
+/**
+ * v12.78 the keeper's body through a shot in flight (pose only - where he goes is the caller's). Across
+ * him: the step across until the take-off that puts his full stretch on the ball's arrival, then the
+ * dive along the line (gkDiveSide). At him: the set behind it at the height it comes, timed the same
+ * way. The strip clock and its lock run on here (the shot branch moves him outside the steering).
+ */
+export function stepKeeperShotSavePose(
+  gk: PlayerAgentState,
+  lateralGap: number,
+  side: number,
+  etaSec: number,
+  arriveZ: number,
+  dt: number,
+): void {
+  gk.spriteAnimTimer += dt * computeAgentAnimTimerRate(gk.spriteAction, 0);
+  gk.spriteActionLockTimer = Math.max(0, gk.spriteActionLockTimer - dt);
+  if (gk.spriteAction === 'gk_dive') return;
+  if (lateralGap > GK_DIVE_POSE_GAP) {
+    if (etaSec <= GK_DIVE_CONTACT_SEC + dt) {
+      setAgentPose(gk, 'gk_dive', GK_DIVE_CONTACT_SEC + 0.4, 'none');
+      // a ball on him quicker than a full wind-up: the reflex spring (the strip joins on the rise)
+      gk.spriteAnimTimer = Math.max(0, GK_DIVE_CONTACT_SEC - etaSec) * KEEPER_STRIP_TIMER_RATE;
+      gk.gkDiveSide = side;
+      gk.gkDiveZ = arriveZ;
+    } else if (gk.spriteAction !== 'gk_sidestep_shuffle' && gk.spriteActionLockTimer <= 0) {
+      setAgentPose(gk, 'gk_sidestep_shuffle', 0, 'none');
+    }
+    return;
+  }
+  const set = resolveKeeperBodySavePose(arriveZ);
+  if (gk.spriteAction === set) return;
+  if (etaSec <= resolveKeeperSaveContactSec(set) + dt) {
+    setAgentPose(gk, set, resolveKeeperSaveContactSec(set) + 0.3, 'none');
+    gk.spriteAnimTimer = Math.max(0, resolveKeeperSaveContactSec(set) - etaSec) * KEEPER_STRIP_TIMER_RATE;
+  } else if (gk.spriteAction !== 'gk_split_step_set' && gk.spriteActionLockTimer <= 0) {
+    setAgentPose(gk, 'gk_split_step_set', 0, 'none');
+  }
+}
+
+/** The side of the line (-1 / +1) a dive from `fromY` to `toY` goes; 0 when it is at him. */
+export function resolveKeeperDiveSide(fromY: number, toY: number): number {
+  const d = toY - fromY;
+  return Math.abs(d) <= GK_DIVE_POSE_GAP * 0.35 ? 0 : d > 0 ? 1 : -1;
+}
+
+/** The sets a keeper takes behind a shot struck at him (his catch / parry keeps the one he is in). */
+export const GK_BODY_SAVE_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
+  'gk_mid_catch',
+  'gk_high_claim',
+  'gk_low_collapse_save',
+  'gk_low_scoop_collect',
+  'gk_punch_clear',
+]);
+
+/**
+ * v12.78 the pose of a save on contact: a strip he is already in keeps its timeline, one he is put
+ * into now starts on its contact frame (the gloves / the body on the ball), never on its wind-up.
+ */
+export function applyKeeperSaveContactPose(gk: PlayerAgentState, pose: PitchSpriteAction, lockSec: number): void {
+  const running = gk.spriteAction === pose;
+  setAgentPose(gk, pose, lockSec, 'none');
+  const contactTimer = resolveKeeperSaveContactSec(pose) * KEEPER_STRIP_TIMER_RATE;
+  if (!running || gk.spriteAnimTimer < contactTimer) gk.spriteAnimTimer = contactTimer;
+}
 
 /**
  * v12.47 the keeper's hands close on the ball (shot / cross / loose ball / Director save): he owns
@@ -8178,16 +8307,24 @@ function resolveShotBodyContact(
   };
   if (isKeeper) {
     state.stats.gkContactSaves += 1;
-    setAgentPose(body, 'gk_dive', 0.4, 'none');
+    // v12.78 the save is the movement he is already in: a dive at its full stretch, the set behind the
+    // ball at the height it came - never a fresh dive starting from its crouch once the ball is gone
+    const reachGap = Math.abs(ball.y - body.y) + Math.abs(ball.x - body.x) * 0.5;
+    const bodySet = GK_BODY_SAVE_POSES.has(body.spriteAction) ? body.spriteAction : null;
+    const running = body.spriteAction === 'gk_dive';
+    // set behind it, a ball a stride off is still taken in that set (the gloves go out to it)
+    const stretched =
+      body.spriteAction === 'gk_dive' || reachGap > GK_CATCH_DIVE_GAP * (bodySet !== null ? 2 : 1);
+    const side = body.gkDiveSide || resolveKeeperDiveSide(body.y, ball.y);
     const speed = Math.hypot(incomingVx, incomingVy);
     const catchChance = resolveKeeperCatchChance(body, speed);
     if (nextSimRng(state) < catchChance) {
       // v12.47 the catch is held in the hands: low = scoop, at the body = catch, a stretch = the dive
       // (he lands with it and scans, gk_hold_scan, before the distribution). v12.58 the stretch is the
       // full diving catch: he throws himself at it and lands clutching it
-      const reachGap = Math.abs(ball.y - body.y) + Math.abs(ball.x - body.x) * 0.5;
-      const pose: PitchSpriteAction =
-        reachGap > GK_CATCH_DIVE_GAP ? 'gk_dive_catch' : ball.z <= GK_CATCH_LOW_Z ? 'gk_low_scoop_collect' : 'gk_mid_catch';
+      const pose: PitchSpriteAction = stretched
+        ? 'gk_dive_catch'
+        : (bodySet ?? (ball.z <= GK_CATCH_LOW_Z ? 'gk_low_scoop_collect' : ball.z >= GK_SAVE_HIGH_Z ? 'gk_high_claim' : 'gk_mid_catch'));
       if (pose === 'gk_dive_catch') state.stats.gkDiveCatches = (state.stats.gkDiveCatches ?? 0) + 1;
       catchBallInKeeperHands(
         state,
@@ -8197,9 +8334,21 @@ function resolveShotBodyContact(
         pose === 'gk_dive_catch' ? 0.5 : pose === 'gk_low_scoop_collect' ? 0.44 : 0.33,
         resolveReceiverDelay,
       );
+      if (pose === 'gk_dive_catch') {
+        body.gkDiveSide = side;
+        if (body.gkDiveZ === undefined || !running) body.gkDiveZ = ball.z;
+      }
       ball.vx = body.vx;
       ball.vy = body.vy;
       return;
+    }
+    const parryPose: PitchSpriteAction = stretched
+      ? 'gk_dive'
+      : (bodySet ?? (ball.z >= GK_SAVE_HIGH_Z ? 'gk_punch_clear' : ball.z <= GK_CATCH_LOW_Z ? 'gk_low_collapse_save' : 'gk_mid_catch'));
+    applyKeeperSaveContactPose(body, parryPose, parryPose === 'gk_dive' ? 0.4 : 0.34);
+    if (parryPose === 'gk_dive') {
+      body.gkDiveSide = side;
+      if (!running) body.gkDiveZ = ball.z;
     }
   } else {
     state.stats.shotBlocksOnContact += 1;
@@ -8571,6 +8720,46 @@ function isChaseSprinting(
   const runningBack = agent.vx * ownGoalDir > postSpeedN * 0.55;
   if (!runningBack) return false;
   return ballPos === null || (ballPos.x - agent.x) * ownGoalDir > -0.02;
+}
+
+/** v12.78 how fast a set-piece taker's body turns onto his aim (rad/s). */
+export const SET_PIECE_FACE_TURN_RATE = 18;
+/** v12.78 the widest a free-kick run-up may angle off the line to goal (rad, normalized frame). */
+export const SET_PIECE_RUN_UP_FACE_SPREAD = 0.61;
+
+/**
+ * v12.78 a set-piece taker keeps his body on a fixed aim (the goal / his target) whatever his feet do:
+ * the steps back off the ball are a backpedal, never a turn of his back to the goal. Only the facing
+ * (angle, side, octant, sprite row) moves - his heading and velocity are left to the steering.
+ */
+export function faceAgentToward(agent: PlayerAgentState, angle: number, dt: number, turnRate = SET_PIECE_FACE_TURN_RATE): void {
+  let diff = angle - agent.facingAngle;
+  while (diff > Math.PI) diff -= Math.PI * 2;
+  while (diff < -Math.PI) diff += Math.PI * 2;
+  const step = Math.max(0, turnRate) * Math.max(0, dt);
+  agent.facingAngle += clamp(diff, -step, step);
+  const cosFace = Math.cos(agent.facingAngle);
+  if (cosFace > OUTFIELD_FACING_DEADBAND_COS) agent.facingRight = true;
+  else if (cosFace < -OUTFIELD_FACING_DEADBAND_COS) agent.facingRight = false;
+  agent.facingOctant = resolveFacingOctant(agent.facingAngle, agent.facingOctant);
+  if (agent.slotIndex !== 0) {
+    const oct = agent.facingOctant;
+    if (oct === 0 || oct === 1 || oct === 7) agent.facingRight = true;
+    else if (oct === 3 || oct === 4 || oct === 5) agent.facingRight = false;
+  }
+  agent.spriteRow = resolvePitchSpriteRowForOctant(agent.facingOctant, agent.facingRight);
+}
+
+/**
+ * v12.78 the facing of a free-kick run-up: his line to the ball, held within ±SET_PIECE_RUN_UP_FACE_SPREAD
+ * of the line to goal (a curled approach angles in; a shuffle beside the ball never shows his side to goal).
+ */
+export function resolveRunUpFacing(heading: number, aim: number, moving: boolean): number {
+  if (!moving) return aim;
+  let off = heading - aim;
+  while (off > Math.PI) off -= Math.PI * 2;
+  while (off < -Math.PI) off += Math.PI * 2;
+  return aim + clamp(off, -SET_PIECE_RUN_UP_FACE_SPREAD, SET_PIECE_RUN_UP_FACE_SPREAD);
 }
 
 export function applyAgentSteering(params: {

@@ -1113,6 +1113,8 @@ export interface StadiumShadowPlayerInput {
   readonly heightTier: PlayerHeightTier;
   readonly spriteAction: PitchSpriteAction;
   readonly facingRight: boolean;
+  /** v12.78 a keeper's dive along his line (-1 / +1): his shadow lies along it too */
+  readonly diveSide?: number;
 }
 
 export interface StadiumShadowPassParams {
@@ -1155,6 +1157,8 @@ export function drawStadiumWorldShadows(
       pl.spriteAction === 'gk_dive_catch' ||
       pl.spriteAction === 'knockdown_header';
     const isSlide = pl.spriteAction === 'slide_tackle';
+    // v12.78 the keeper laid out along his goal line: the shadow runs up / down the screen with him
+    const alongLine = Boolean(pl.diveSide) && (pl.spriteAction === 'gk_dive' || pl.spriteAction === 'gk_dive_catch');
 
     // Tight ground contact AO directly under boots
     const aoRx = Math.max(
@@ -1164,7 +1168,11 @@ export function drawStadiumWorldShadows(
     const aoRy = Math.max(2, Math.round(aoRx * 0.36));
     ctx.fillStyle = isAirborne ? 'rgba(8, 16, 12, 0.24)' : 'rgba(8, 16, 12, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(fx, fy + Math.round(1 * spriteScale), aoRx, aoRy, 0, 0, Math.PI * 2);
+    if (alongLine) {
+      ctx.ellipse(fx, fy + Math.round(1 * spriteScale), Math.max(2, Math.round(aoRx * 0.55)), Math.round(aoRx * 1.6), 0, 0, Math.PI * 2);
+    } else {
+      ctx.ellipse(fx, fy + Math.round(1 * spriteScale), aoRx, aoRy, 0, 0, Math.PI * 2);
+    }
     ctx.fill();
 
     // Directional 42° cast shadow projected toward lower-right (+DX, +DY)

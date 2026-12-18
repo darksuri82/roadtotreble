@@ -104,6 +104,11 @@ import {
   drawPixelInvertedTriangle,
   drawUserTeamMicroPip,
   drawFoulSpotHighlight,
+  drawBakedPitchSpriteFrameRolled,
+  resolveKeeperDiveRoll,
+  resolveKeeperDiveRollPivotScreen,
+  resolvePitchSpriteBodyPivot,
+  rollPitchSpriteCellPoint,
 } from '../../engine/pitchPixelSprites';
 import type { BakedPitchSpriteEntry, PitchRenderAssetCache, PitchScreenTrailPoint } from '../../engine/pitchPixelSprites';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from '../../engine/pitchBallRoll';
@@ -150,7 +155,7 @@ import type {
   PlayerAgentState,
   SimVec2,
 } from '../../engine/pitchSimTypes';
-import type { ChemistryResult, FormationId, ManagerTraitId } from '../../types/game';
+import type { ChemistryResult, FormationId, ManagerTraitId, StaffCoachId } from '../../types/game';
 import type {
   AttackRouteId,
   Club,
@@ -260,6 +265,9 @@ export interface PitchMatch2DProps {
   awayManagerTraitId?: ManagerTraitId | null;
   homeManagerOvr?: number;
   awayManagerOvr?: number;
+  /** v12.78 the side's hired staff coach (its command bonus reaches the doctrine) */
+  homeStaffCoachId?: StaffCoachId | null;
+  awayStaffCoachId?: StaffCoachId | null;
   homeEnteredAtMinute?: Record<string, number>;
   awayEnteredAtMinute?: Record<string, number>;
   homeHalftimeAdjusted?: boolean;
@@ -567,6 +575,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   awayManagerTraitId = null,
   homeManagerOvr = 84,
   awayManagerOvr = 84,
+  homeStaffCoachId = null,
+  awayStaffCoachId = null,
   homeEnteredAtMinute,
   awayEnteredAtMinute,
   homeHalftimeAdjusted = false,
@@ -820,6 +830,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       chemistry: homeChemistry,
       managerTraitId: homeManagerTraitId,
       managerOvr: homeManagerOvr,
+      staffCoachId: homeStaffCoachId,
       enteredAtMinute: homeEnteredAtMinute,
       halftimeAdjusted: homeHalftimeAdjusted,
       tacticalCounterSeverity: homeTacticalCounterSeverity,
@@ -835,6 +846,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       chemistry: awayChemistry,
       managerTraitId: awayManagerTraitId,
       managerOvr: awayManagerOvr,
+      staffCoachId: awayStaffCoachId,
       enteredAtMinute: awayEnteredAtMinute,
       halftimeAdjusted: awayHalftimeAdjusted,
       tacticalCounterSeverity: awayTacticalCounterSeverity,
@@ -923,6 +935,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     awayManagerTraitId,
     homeManagerOvr,
     awayManagerOvr,
+    homeStaffCoachId,
+    awayStaffCoachId,
     homeEnteredAtMinute,
     awayEnteredAtMinute,
     homeHalftimeAdjusted,
@@ -1028,6 +1042,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const agentGhostLift = new Float32Array(22 * AGENT_GHOST_SLOTS);
     const agentGhostFrame = new Int16Array(22 * AGENT_GHOST_SLOTS);
     const agentGhostRow = new Int16Array(22 * AGENT_GHOST_SLOTS);
+    // v12.78 the turn of a keeper's dive frame onto his line (0 = upright strip)
+    const agentGhostRoll = new Float32Array(22 * AGENT_GHOST_SLOTS);
+    const agentGhostRollW = new Float32Array(22 * AGENT_GHOST_SLOTS);
     const agentGhostAge = new Float32Array(22 * AGENT_GHOST_SLOTS).fill(AGENT_GHOST_MAX_AGE_SEC);
     const agentGhostSampleT = new Float32Array(22);
     // v12.38.1 frame-synced action FX trackers (last local frame, once-cue mask, shot struck)
@@ -1100,6 +1117,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       heightTier: StadiumShadowPlayerInput['heightTier'];
       spriteAction: PitchSpriteAction;
       facingRight: boolean;
+      diveSide: number;
     }
     const shadowPlayerBuffer: MutableShadowPlayerInput[] = Array.from(
       { length: 23 },
@@ -1109,6 +1127,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         heightTier: 'M',
         spriteAction: 'idle',
         facingRight: true,
+        diveSide: 0,
       }),
     );
 
@@ -3894,6 +3913,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           hShadow.heightTier = hEntry.heightTier;
           hShadow.spriteAction = ha.spriteAction;
           hShadow.facingRight = ha.facingRight;
+          hShadow.diveSide = i === 0 ? (ha.gkDiveSide ?? 0) : 0;
 
           const aa = sim.awayAgents[i];
           const aEntry = spriteCache.getOrBake({
@@ -3910,6 +3930,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           aShadow.heightTier = aEntry.heightTier;
           aShadow.spriteAction = aa.spriteAction;
           aShadow.facingRight = aa.facingRight;
+          aShadow.diveSide = i === 0 ? (aa.gkDiveSide ?? 0) : 0;
         }
         const ref = sim.referee;
         if (ref) {
@@ -4456,6 +4477,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               curSpeed,
               skillMoveForActor,
             );
+            // v12.78 a keeper's dive is laid out along his goal line, toward the side the ball went
+            const diveRoll = isGk
+              ? resolveKeeperDiveRoll(resolvedFrame.action, resolvedFrame.localFrame, item.isHome, agent.gkDiveSide)
+              : null;
+            const drawRow = diveRoll ? diveRoll.row : resolvedFrame.row;
             const bounceT = agentBounceTimers[flatIdx];
             const bounceLiftPx =
               curSpeed !== 4 && bounceT > 0
@@ -4482,15 +4508,39 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               if (Math.abs(gs.x - footX) + Math.abs(gs.y - footY) < 2) continue;
               ctx.save();
               ctx.globalAlpha = AGENT_GHOST_PEAK_ALPHA * life * life;
-              drawBakedPitchSpriteFrame(
-                ctx,
-                entry,
-                agentGhostFrame[gi],
-                agentGhostRow[gi],
-                Math.round(gs.x),
-                Math.round(gs.y - agentGhostLift[gi] * agentSpriteScale),
-                agentSpriteScale,
-              );
+              const ghostFootX = Math.round(gs.x);
+              const ghostFootY = Math.round(gs.y - agentGhostLift[gi] * agentSpriteScale);
+              if (agentGhostRoll[gi] !== 0) {
+                const gPivot = resolvePitchSpriteBodyPivot(entry.appearance, agentGhostFrame[gi], agentGhostRow[gi]);
+                drawBakedPitchSpriteFrameRolled(
+                  ctx,
+                  entry,
+                  agentGhostFrame[gi],
+                  agentGhostRow[gi],
+                  resolveKeeperDiveRollPivotScreen(
+                    ghostFootX,
+                    ghostFootY,
+                    gPivot,
+                    agentGhostRollW[gi],
+                    agentSpriteScale,
+                    Math.round(gs.y),
+                    agent.gkDiveZ,
+                  ),
+                  gPivot,
+                  agentGhostRoll[gi],
+                  agentSpriteScale,
+                );
+              } else {
+                drawBakedPitchSpriteFrame(
+                  ctx,
+                  entry,
+                  agentGhostFrame[gi],
+                  agentGhostRow[gi],
+                  ghostFootX,
+                  ghostFootY,
+                  agentSpriteScale,
+                );
+              }
               ctx.restore();
             }
             agentGhostSampleT[flatIdx] += frameDelta;
@@ -4505,38 +4555,73 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               agentGhostY[oldest] = item.iy;
               agentGhostLift[oldest] = (bounceLiftPx + airLiftPx) / Math.max(0.001, agentSpriteScale);
               agentGhostFrame[oldest] = resolvedFrame.frameIndex;
-              agentGhostRow[oldest] = resolvedFrame.row;
+              agentGhostRow[oldest] = drawRow;
+              agentGhostRoll[oldest] = diveRoll ? diveRoll.angle : 0;
+              agentGhostRollW[oldest] = diveRoll ? diveRoll.weight : 0;
               agentGhostAge[oldest] = 0;
             }
-            drawBakedPitchSpriteFrame(
-              ctx,
-              entry,
-              resolvedFrame.frameIndex,
-              resolvedFrame.row,
-              footX,
-              footY - bounceLiftPx - airLiftPx,
-              agentSpriteScale,
-            );
+            const drawFootY = footY - bounceLiftPx - airLiftPx;
+            const rollPivot = diveRoll ? resolvePitchSpriteBodyPivot(entry.appearance, resolvedFrame.frameIndex, drawRow) : null;
+            const rollPivotScreen =
+              diveRoll && rollPivot
+                ? resolveKeeperDiveRollPivotScreen(
+                    footX,
+                    drawFootY,
+                    rollPivot,
+                    diveRoll.weight,
+                    agentSpriteScale,
+                    footY - bounceLiftPx,
+                    agent.gkDiveZ,
+                  )
+                : null;
+            if (diveRoll && rollPivot && rollPivotScreen) {
+              drawBakedPitchSpriteFrameRolled(
+                ctx,
+                entry,
+                resolvedFrame.frameIndex,
+                drawRow,
+                rollPivotScreen,
+                rollPivot,
+                diveRoll.angle,
+                agentSpriteScale,
+              );
+            } else {
+              drawBakedPitchSpriteFrame(
+                ctx,
+                entry,
+                resolvedFrame.frameIndex,
+                resolvedFrame.row,
+                footX,
+                drawFootY,
+                agentSpriteScale,
+              );
+            }
             if (heldBallKeeper === agent) {
               // v12.55 the ball sits in the gloves this very frame draws (the rig's own hand joints)
               const hand = resolvePitchSpriteHeldBallAnchor(
                 entry.appearance,
                 resolvedFrame.frameIndex,
-                resolvedFrame.row,
+                drawRow,
               );
-              heldBallScreen = {
-                x: footX + (hand.x - PITCH_SPRITE_CENTER_X) * agentSpriteScale,
-                y: footY - bounceLiftPx - airLiftPx + (hand.y - PITCH_SPRITE_FOOT_Y) * agentSpriteScale,
-              };
-              heldBallGrip = {
-                entry,
-                frameIndex: resolvedFrame.frameIndex,
-                row: resolvedFrame.row,
-                footX,
-                footY: footY - bounceLiftPx - airLiftPx,
-                scale: agentSpriteScale,
-                grips: hand.grips,
-              };
+              if (diveRoll && rollPivot && rollPivotScreen) {
+                // v12.78 on the turned dive: the gloves (and the ball in them) turn with the body
+                heldBallScreen = rollPitchSpriteCellPoint(hand, rollPivotScreen, rollPivot, diveRoll.angle, agentSpriteScale);
+                heldBallGrip = null;
+              } else {
+                heldBallScreen = {
+                  x: footX + (hand.x - PITCH_SPRITE_CENTER_X) * agentSpriteScale,
+                  y: drawFootY + (hand.y - PITCH_SPRITE_FOOT_Y) * agentSpriteScale,
+                };
+                heldBallGrip = {
+                  entry,
+                  frameIndex: resolvedFrame.frameIndex,
+                  row: resolvedFrame.row,
+                  footX,
+                  footY: drawFootY,
+                  scale: agentSpriteScale,
+                  grips: hand.grips,
+                };
+              }
             }
 
             const hasRoleBadge = Boolean(

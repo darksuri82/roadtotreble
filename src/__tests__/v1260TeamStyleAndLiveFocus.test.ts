@@ -55,7 +55,7 @@ import { NOTES_SINCE_V1260, RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_R
 // ============================================================================
 
 const TACTICS: TacticId[] = ['possession', 'gegenpressing', 'counter', 'wingplay', 'balanced'];
-const ZERO: TeamStyleLevels = { passing: 0, width: 0, tempo: 0, block: 0, freedom: 0 };
+const ZERO: TeamStyleLevels = { passing: 0, width: 0, tempo: 0, block: 0, freedom: 0, transition: 0, finishing: 0, setPiece: 0 };
 
 function squadFor(minOvr: number, offset: number): Player[] {
   const used = new Set<string>();
@@ -318,7 +318,7 @@ describe('v12.60.0 natural trade-offs instead of a fit bonus', () => {
       expect(traits.risks.length).toBeGreaterThan(0);
     }
     const slowTired = squadFor(70, 0).map((p) => ({ ...p, stamina: 60, pac: 55 }) as Player);
-    const extreme = evaluateTeamStyleSquadStrain({ passing: 0, width: 0, tempo: 2, block: 2, freedom: 0 }, slowTired);
+    const extreme = evaluateTeamStyleSquadStrain({ ...ZERO, tempo: 2, block: 2 }, slowTired);
     expect(extreme[0]?.severity ?? 0).toBeGreaterThanOrEqual(STYLE_STRAIN_SHOW);
     const calm = evaluateTeamStyleSquadStrain(TACTIC_STYLE_PRESETS.balanced, squadFor(80, 0));
     expect(calm.filter((x) => x.severity >= STYLE_STRAIN_SHOW)).toEqual([]);

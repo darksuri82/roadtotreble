@@ -14,6 +14,7 @@ export function pitchTeamInputSignature(team: PitchSimTeamInput): string {
     team.chemistry ?? null,
     team.managerTraitId,
     team.managerOvr,
+    team.staffCoachId ?? null,
     team.enteredAtMinute ?? null,
     Boolean(team.halftimeAdjusted),
     team.tacticalCounterSeverity ?? 0,

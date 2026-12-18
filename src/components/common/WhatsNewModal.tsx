@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.73.0 ~ v12.77.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.74.0 ~ v12.78.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12770' | 'v12760' | 'v12750' | 'v12740' | 'v12730';
+type WhatsNewTabId = 'v12780' | 'v12770' | 'v12760' | 'v12750' | 'v12740';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12780', label: '전술 상성·감독 지휘·격려와 사기·2탭 벤치·키퍼 다이빙', badge: '12.78.0' },
   { id: 'v12770', label: '멀티 개인역할·실시간 지시·조용한 자동 진행·스토리', badge: '12.77.0' },
   { id: 'v12760', label: '전술 질서·끝까지 붙는 수비·탈압박·전체화면', badge: '12.76.0' },
   { id: 'v12750', label: '넓어진 보폭·강슛 팔·2배속 멈춤·굵은 스미어', badge: '12.75.0' },
   { id: 'v12740', label: '전 동작 실루엣·터치 멈춤·유니폼 명암', badge: '12.74.0' },
-  { id: 'v12730', label: '선수·감독 도트 리디자인·임팩트 타이밍', badge: '12.73.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12770');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12780');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,58 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12780' && (
+            <UpdateSheet
+              version="v12.78.0"
+              isLatest
+              headline="전술은 대가를 치르고, 감독은 벤치에서 경기를 바꾼다"
+              sections={[
+                {
+                  title: '전술 · 감독',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">상성 순환</strong>: 점유율 &gt; 측면 공략 &gt; 역습 &gt; 게겐프레싱 &gt; 점유율. 전술마다 얻는 만큼 내주고, 밸런스는 어느 쪽에도 크게 밀리지 않습니다. 팀 스타일에 볼 잃은 뒤 · 마무리 · 코너킥 세부 지시가 생겼습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">감독 지휘력</strong>: 특성과 수석코치가 전술 지휘 · 동기 부여 · 위기 관리 등급을 정하고, 지시가 먹히는 정도만 바꿉니다. 스쿼드 관리의 [감독·효과] 탭에서 경기 엔진 수치 그대로 확인합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '격려 · 중계 지휘',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">격려와 사기</strong>: 격려 · 투지 요구 · 침착 유지(12분 유지, 경기당 3번)와 개인 격려(경기당 3번)로 선수 사기를 끌어올립니다. 사기는 각성부터 흔들림까지 배지로 보입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">2탭 벤치 · 코치 제안</strong>: 하단 카드를 누르면 평점 · 사기 · 체력과 벤치 후보가 나오고, 한 번 더 누르면 교체됩니다. 후반 62~82분에는 코치가 교체를 한 줄로 제안하고, [75&apos; 정지]를 켜면 75분에 한 번 멈춥니다.
+                      </p>
+                      <p>
+                        • <strong className="text-slate-200">작전 성과 · 1:1 비교</strong>: 경기 후 리포트에 흐름을 바꾼 지시 최대 3개가 앞뒤 15분 찬스와 함께 나오고, 선수 상세의 [1:1 비교]로 동료와 능력치를 겹쳐 봅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '2D 경기',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">프리킥 · 키퍼</strong>: 프리키커는 물러설 때부터 골문을 보고 찹니다. 키퍼는 옆걸음으로 따라붙고, 공이 닿는 순간 몸을 가장 길게 뻗어 골라인을 따라 몸을 날린 뒤 착지합니다. 선방 판정 규칙은 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12770' && (
             <UpdateSheet
               version="v12.77.0"
-              isLatest
               headline="친구와의 경기에도 개인 역할과 실시간 지시를"
               sections={[
                 {
@@ -380,51 +428,6 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-          {activeTab === 'v12730' && (
-            <UpdateSheet
-              version="v12.73.0"
-              headline="선수는 더 크고 또렷하게, 감독은 더 예쁘고 잘생기게"
-              sections={[
-                {
-                  title: '선수 도트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">운동선수 체형</strong>: 키가 커지고 다리 · 팔이 길어졌으며, 턱선 · 눈썹 · 코 · 입이 보이는 얼굴로 바뀌었습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">새 헤어 3종</strong>: 컬리 하이톱 · 맨번 · 헤어밴드가 새로 생성되는 일부 선수에게 나옵니다(17종).
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">임팩트 멈춤</strong>: 패스 · 슈팅 · 선방은 공에 닿는 순간을 잠깐 멈춰 보여 주고, 발 미끄러짐은 그대로 0입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '감독',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-rose-300">여자 감독</strong>: 올리브빛 눈을 따뜻한 갈색으로 바꾸고, 속눈썹 · 갸름한 턱선 · 허리선을 더했습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">남자 감독</strong>: 눈매와 턱선을 또렷하게 다듬었습니다. 꾸미기 항목은 모두 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-
-
-
-
-
-
         </div>
 
         {/* Footer */}

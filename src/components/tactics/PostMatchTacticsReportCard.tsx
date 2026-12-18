@@ -1,4 +1,5 @@
-import { AlertTriangle, CheckCircle2, Crosshair, Flame, Sparkles, TrendingUp } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Crosshair, Flame, Megaphone, Sparkles, TrendingUp } from 'lucide-react';
+import { INTERVENTION_WINDOW_MIN } from '../../engine/interventionImpactEngine';
 import type { PostMatchTacticsGrowthReport } from '../../types/tactics';
 import { ROLE_CHIP_SHORT_LABELS } from './playerTacticsUiMeta';
 
@@ -22,9 +23,11 @@ export function PostMatchTacticsReportCard({
     report.statGains.length > 0 ||
     report.pressureEvents.length > 0 ||
     report.playstyleUnlocks.length > 0 ||
-    (report.turningPoints?.length ?? 0) > 0;
+    (report.turningPoints?.length ?? 0) > 0 ||
+    (report.interventionImpacts?.length ?? 0) > 0;
   if (!hasContent) return null;
   const turningPoints = report.turningPoints ?? [];
+  const impacts = report.interventionImpacts ?? [];
 
   const toneCls =
     report.resonanceTone === 'resonance'
@@ -64,6 +67,7 @@ export function PostMatchTacticsReportCard({
       </div>
 
       {/* Line 1: Tactic × Formation × Role Resonance / Dissonance summary */}
+      {report.resonanceSummary && (
       <div
         className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[10.5px] font-bold ${toneCls}`}
       >
@@ -74,6 +78,43 @@ export function PostMatchTacticsReportCard({
         ) : null}
         <span className="min-w-0 truncate">{report.resonanceSummary}</span>
       </div>
+      )}
+
+      {/* v12.78 touchline moments: key chances either side of each decision */}
+      {impacts.length > 0 && (
+        <div id="post-match-intervention-impacts" className="space-y-1">
+          <span
+            className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-slate-300 whitespace-nowrap"
+            title={`개입 전후 ${INTERVENTION_WINDOW_MIN}분의 결정적 장면(우리:상대)`}
+          >
+            <Megaphone className="w-3 h-3 shrink-0" />
+            터치라인 작전 성과
+          </span>
+          {impacts.map((it) => {
+            const tone =
+              it.swing >= 0.5 ? 'text-emerald-300' : it.swing <= -0.5 ? 'text-rose-300' : 'text-slate-200';
+            const goalsAfter = it.goalsForAfter + it.goalsAgainstAfter;
+            return (
+              <div key={`iv-${it.minute}`} className="flex min-w-0 items-center gap-1.5 text-[10.5px]">
+                <span className="w-7 shrink-0 font-bold tabular-nums text-slate-400">{it.minute}'</span>
+                <span className="min-w-0 flex-1 truncate font-bold text-slate-200">{it.labels.join(' · ')}</span>
+                <span className="shrink-0 whitespace-nowrap tabular-nums text-slate-500">
+                  찬스 {it.chancesForBefore}:{it.chancesAgainstBefore}
+                  <span className="mx-0.5">→</span>
+                  <span className={`font-bold ${tone}`}>
+                    {it.chancesForAfter}:{it.chancesAgainstAfter}
+                  </span>
+                </span>
+                {goalsAfter > 0 && (
+                  <span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-slate-300">
+                    골 {it.goalsForAfter}:{it.goalsAgainstAfter}
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* v12.41: role counter turning points vs the opposing manager's roles */}
       {turningPoints.length > 0 && (

@@ -17,7 +17,11 @@ import type { AiManagerProfile } from '../types/game';
 import type { LiveFocusId, TacticId } from '../types/league';
 import type { Player } from '../types/player';
 import {
+  TEAM_STYLE_ALL_AXES,
   TEAM_STYLE_AXES,
+  TEAM_STYLE_DETAIL_AXES,
+  TEAM_STYLE_DETAIL_MAX_LEVEL,
+  TEAM_STYLE_DETAIL_MIN_LEVEL,
   TEAM_STYLE_MAX_LEVEL,
   TEAM_STYLE_MIN_LEVEL,
   type TeamStyleAxisId,
@@ -34,21 +38,40 @@ function clamp(v: number, min: number, max: number): number {
 // 1. Presets, tweaks and levels
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 
-/** The natural style of each tactic (what the tactic already plays like before v12.60). */
+/**
+ * The natural style of each tactic (what the tactic already plays like before v12.60). v12.78 detail
+ * orders: the counter-press window the tactic already has (gegenpressing 3.0s +1, counter 0.9s -1) and
+ * the corner routines it already leans to (possession short -1, counter into the box +1).
+ */
 export const TACTIC_STYLE_PRESETS: Readonly<Record<TacticId, Readonly<TeamStyleLevels>>> = {
-  possession: { passing: -2, width: 0, tempo: -1, block: 1, freedom: 0 },
-  gegenpressing: { passing: 1, width: -1, tempo: 2, block: 2, freedom: 0 },
-  counter: { passing: 2, width: -1, tempo: 1, block: -2, freedom: -1 },
-  wingplay: { passing: 0, width: 2, tempo: 0, block: 0, freedom: 0 },
-  balanced: { passing: 0, width: 0, tempo: 0, block: 0, freedom: 0 },
+  possession: { passing: -2, width: 0, tempo: -1, block: 1, freedom: 0, transition: 0, finishing: 0, setPiece: -1 },
+  gegenpressing: { passing: 1, width: -1, tempo: 2, block: 2, freedom: 0, transition: 1, finishing: 0, setPiece: 0 },
+  counter: { passing: 2, width: -1, tempo: 1, block: -2, freedom: -1, transition: -1, finishing: 0, setPiece: 1 },
+  wingplay: { passing: 0, width: 2, tempo: 0, block: 0, freedom: 0, transition: 0, finishing: 0, setPiece: 0 },
+  balanced: { passing: 0, width: 0, tempo: 0, block: 0, freedom: 0, transition: 0, finishing: 0, setPiece: 0 },
 };
+
+const DETAIL_AXIS_SET: ReadonlySet<TeamStyleAxisId> = new Set(TEAM_STYLE_DETAIL_AXES);
+
+/** v12.78 the level range of an axis (shape -2..+2, detail -1..+1). */
+export function teamStyleAxisRange(axis: TeamStyleAxisId): { min: number; max: number } {
+  return DETAIL_AXIS_SET.has(axis)
+    ? { min: TEAM_STYLE_DETAIL_MIN_LEVEL, max: TEAM_STYLE_DETAIL_MAX_LEVEL }
+    : { min: TEAM_STYLE_MIN_LEVEL, max: TEAM_STYLE_MAX_LEVEL };
+}
 
 /** Largest stored offset (a -2 preset can be pushed all the way to +2). */
 export const TEAM_STYLE_MAX_TWEAK = TEAM_STYLE_MAX_LEVEL - TEAM_STYLE_MIN_LEVEL;
 
-export function clampTeamStyleLevel(v: number): number {
+/** Clamps a level into the axis range (shape axes when no axis is given). */
+export function clampTeamStyleLevel(v: number, axis?: TeamStyleAxisId): number {
   if (!Number.isFinite(v)) return 0;
-  return clamp(Math.round(v), TEAM_STYLE_MIN_LEVEL, TEAM_STYLE_MAX_LEVEL);
+  const r = axis ? teamStyleAxisRange(axis) : { min: TEAM_STYLE_MIN_LEVEL, max: TEAM_STYLE_MAX_LEVEL };
+  return clamp(Math.round(v), r.min, r.max);
+}
+
+function zeroLevels(): TeamStyleLevels {
+  return { passing: 0, width: 0, tempo: 0, block: 0, freedom: 0, transition: 0, finishing: 0, setPiece: 0 };
 }
 
 /** Save-safe tweaks: integer offsets in range, zero axes dropped (missing / broken input -> `{}`). */
@@ -56,10 +79,12 @@ export function sanitizeTeamStyleTweaks(raw: unknown): TeamStyleTweaks {
   if (!raw || typeof raw !== 'object') return {};
   const src = raw as Record<string, unknown>;
   const out: TeamStyleTweaks = {};
-  for (const axis of TEAM_STYLE_AXES) {
+  for (const axis of TEAM_STYLE_ALL_AXES) {
     const v = src[axis];
     if (typeof v !== 'number' || !Number.isFinite(v)) continue;
-    const r = clamp(Math.round(v), -TEAM_STYLE_MAX_TWEAK, TEAM_STYLE_MAX_TWEAK);
+    const range = teamStyleAxisRange(axis);
+    const maxTweak = range.max - range.min;
+    const r = clamp(Math.round(v), -maxTweak, maxTweak);
     if (r !== 0) out[axis] = r;
   }
   return out;
@@ -67,7 +92,7 @@ export function sanitizeTeamStyleTweaks(raw: unknown): TeamStyleTweaks {
 
 export function isNeutralTeamStyle(tweaks: TeamStyleTweaks | null | undefined): boolean {
   if (!tweaks) return true;
-  for (const axis of TEAM_STYLE_AXES) {
+  for (const axis of TEAM_STYLE_ALL_AXES) {
     if ((tweaks[axis] ?? 0) !== 0) return false;
   }
   return true;
@@ -81,8 +106,8 @@ export function resolveTeamStyleLevels(
   const preset = TACTIC_STYLE_PRESETS[tactic] ?? TACTIC_STYLE_PRESETS.balanced;
   const out = { ...preset };
   if (!tweaks) return out;
-  for (const axis of TEAM_STYLE_AXES) {
-    out[axis] = clampTeamStyleLevel(preset[axis] + (tweaks[axis] ?? 0));
+  for (const axis of TEAM_STYLE_ALL_AXES) {
+    out[axis] = clampTeamStyleLevel(preset[axis] + (tweaks[axis] ?? 0), axis);
   }
   return out;
 }
@@ -94,14 +119,14 @@ export function resolveTeamStyleShift(
 ): TeamStyleLevels {
   const preset = TACTIC_STYLE_PRESETS[tactic] ?? TACTIC_STYLE_PRESETS.balanced;
   const levels = resolveTeamStyleLevels(tactic, tweaks);
-  const out = { passing: 0, width: 0, tempo: 0, block: 0, freedom: 0 } as TeamStyleLevels;
-  for (const axis of TEAM_STYLE_AXES) out[axis] = levels[axis] - preset[axis];
+  const out = zeroLevels();
+  for (const axis of TEAM_STYLE_ALL_AXES) out[axis] = levels[axis] - preset[axis];
   return out;
 }
 
 export function isZeroStyleShift(shift: TeamStyleLevels | null | undefined): boolean {
   if (!shift) return true;
-  for (const axis of TEAM_STYLE_AXES) if (shift[axis] !== 0) return false;
+  for (const axis of TEAM_STYLE_ALL_AXES) if ((shift[axis] ?? 0) !== 0) return false;
   return true;
 }
 
@@ -114,15 +139,18 @@ export function setTeamStyleAxisLevel(
 ): TeamStyleTweaks {
   const preset = TACTIC_STYLE_PRESETS[tactic] ?? TACTIC_STYLE_PRESETS.balanced;
   const next: TeamStyleTweaks = { ...sanitizeTeamStyleTweaks(tweaks) };
-  const offset = clampTeamStyleLevel(level) - preset[axis];
+  const offset = clampTeamStyleLevel(level, axis) - preset[axis];
   if (offset === 0) delete next[axis];
   else next[axis] = offset;
   return next;
 }
 
+/** Shift signature: the five shape axes, then `|` and the detail orders only when one of them moved. */
 export function teamStyleSignature(tactic: TacticId, tweaks?: TeamStyleTweaks | null): string {
   const s = resolveTeamStyleShift(tactic, tweaks);
-  return TEAM_STYLE_AXES.map((a) => s[a]).join(',');
+  const shape = TEAM_STYLE_AXES.map((a) => s[a]).join(',');
+  const detail = TEAM_STYLE_DETAIL_AXES.map((a) => s[a]);
+  return detail.some((v) => v !== 0) ? `${shape}|${detail.join(',')}` : shape;
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -286,7 +314,58 @@ export function resolveStyleRiskShift(shift: TeamStyleLevels, focus: LiveFocusId
 
 /** Stamina drain multiplier of a style shift (fast tempo and a high block cost legs; sitting saves them). */
 export function resolveTeamStyleStaminaMult(shift: TeamStyleLevels): number {
-  return clamp(1 + 0.03 * shift.tempo + 0.04 * shift.block + 0.012 * shift.freedom, 0.8, 1.3);
+  return clamp(
+    1 +
+      0.03 * shift.tempo +
+      0.04 * shift.block +
+      0.012 * shift.freedom +
+      STYLE_TRANSITION_STAMINA_PER_LEVEL * (shift.transition ?? 0),
+    0.8,
+    1.3,
+  );
+}
+
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+// v12.78 detail orders in the 2D match (transition / finishing / set pieces)
+// ─────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Counter-press window seconds per transition level (+ hunts it back longer, - drops at once). */
+export const STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL = 0.75;
+/** Stamina drain per transition level (the sprint back at the ball costs legs, regrouping saves them). */
+export const STYLE_TRANSITION_STAMINA_PER_LEVEL = 0.025;
+/** Perceived shot value per finishing level from outside the box (+ shoots early, - works it in). */
+export const STYLE_FINISHING_RANGE_LEAN = 0.2;
+/**
+ * Softmax score per finishing level on a shot that is on from outside the box (the decision's own
+ * scale: a decisive strike in the box is worth 0.24): without it the order only nudges an option the
+ * carrier rarely takes.
+ */
+export const STYLE_FINISHING_RANGE_SCORE = 0.1;
+/** Chance to look across for the extra pass in the box, per finishing level (- looks more). */
+export const STYLE_FINISHING_EXTRA_PASS_LOOK = 0.18;
+/** xG edge the man across needs over the shot, per finishing level (+ needs a bigger one). */
+export const STYLE_FINISHING_EXTRA_PASS_EDGE = 0.25;
+/** The same inside the box (a smaller nudge: in there everyone shoots). */
+export const STYLE_FINISHING_BOX_LEAN = 0.04;
+
+/** Counter-press window after a turnover: the tactic's own window moved by the transition order. */
+export function resolveStyleCounterPressWindowSec(baseSec: number, shift: TeamStyleLevels | null | undefined): number {
+  const t = shift?.transition ?? 0;
+  if (t === 0) return baseSec;
+  return clamp(baseSec + STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL * t, 0.4, 3.6);
+}
+
+/**
+ * Multiplier on the shot's perceived value from the finishing order: an early-shooting side lets fly
+ * from range, a side that works it in passes up the long shot for one more pass. 1 on the preset.
+ */
+export function resolveStyleFinishingShotLean(
+  shift: TeamStyleLevels | null | undefined,
+  outsideBox: boolean,
+): number {
+  const f = shift?.finishing ?? 0;
+  if (f === 0) return 1;
+  return clamp(1 + f * (outsideBox ? STYLE_FINISHING_RANGE_LEAN : STYLE_FINISHING_BOX_LEAN), 0.6, 1.4);
 }
 
 /** The style drain multiplier straight from a tactic and its stored offsets. */
@@ -334,6 +413,8 @@ export interface SquadStyleRead {
   stamina: number;
   /** pressing engine of the front six (stamina, pac, def) */
   pressEngine: number;
+  /** v12.78 shooting of the front six (an early-shot order pays with it); absent = the centre */
+  frontSho?: number;
 }
 
 /** Centre / spread of the normalised read (`n = (v - 76) / 12`, clamped to -1..1). */
@@ -392,6 +473,7 @@ export function readSquadForStyle(starters: readonly (Player | null | undefined)
       frontSix.map((a) => a.pac * 0.4 + a.def * 0.2 + frontStaAvg * 0.4),
       76,
     ),
+    frontSho: avg(frontSix.map((a) => a.sho), 74),
   };
 }
 
@@ -449,7 +531,7 @@ function computeAiTeamStyleTweaks(
   roster: readonly (Player | null | undefined)[] | undefined,
 ): TeamStyleTweaks {
   const preset = TACTIC_STYLE_PRESETS[tactic] ?? TACTIC_STYLE_PRESETS.balanced;
-  const raw: Record<TeamStyleAxisId, number> = { passing: 0, width: 0, tempo: 0, block: 0, freedom: 0 };
+  const raw: Record<TeamStyleAxisId, number> = zeroLevels();
 
   // ① the manager's second preferred tactic pulls the accent half-way on its two most different axes
   const second = manager?.preferredTactics?.find((t) => t !== tactic);
@@ -574,6 +656,40 @@ export function evaluateTeamStyleMatchImpact(params: {
   att += 0.14 * df * (n(squad.creatorDri) * 0.6 + n(squad.iq) * 0.4);
   def -= 0.08 * df;
 
+  // v12.78 transition: counter-pressing wins it back before they can break (a press engine needed),
+  // but a bypassed counter-press leaves the shape open; regrouping is safe and wins less up the pitch
+  const dtr = shift.transition ?? 0;
+  const cpress = Math.max(0, dtr);
+  const regroup = Math.max(0, -dtr);
+  mid += 0.16 * cpress * (0.5 + n(squad.pressEngine) * 0.5);
+  xg += 0.008 * cpress;
+  oppXg += 0.008 * cpress * (0.5 + n(squad.pressEngine) * 0.5);
+  def -= 0.14 * cpress * (0.5 - n(squad.backPace) * 0.4);
+  def += 0.14 * regroup;
+  xg -= 0.008 * regroup;
+  mid -= 0.1 * regroup;
+
+  // finishing: shooting early trades chance quality for volume (good shooters gain, poor ones waste it)
+  // and is caught less on the break; working it in needs creators and gives more turnovers in the last third
+  const dfi = shift.finishing ?? 0;
+  const early = Math.max(0, dfi);
+  const workIn = Math.max(0, -dfi);
+  xg += 0.012 * early * n(squad.frontSho ?? SQUAD_READ_CENTER) - 0.004 * early;
+  oppXg += 0.005 * early;
+  poss -= 0.6 * early;
+  xg += 0.012 * workIn * (n(squad.creatorDri) * 0.5 + n(squad.iq) * 0.5);
+  oppXg -= 0.006 * workIn;
+  poss += 0.8 * workIn;
+
+  // set pieces: a box contest pays with headers (centre-backs up leave less cover); short routines
+  // need passers
+  const dsp = shift.setPiece ?? 0;
+  const boxBall = Math.max(0, dsp);
+  const shortSp = Math.max(0, -dsp);
+  xg += 0.012 * boxBall * n(squad.boxAer) + 0.003 * boxBall;
+  oppXg -= 0.003 * boxBall;
+  xg += 0.008 * shortSp * n(squad.buildPas);
+
   const r2 = (v: number) => Math.round(v * 1000) / 1000;
   return {
     attDelta: r2(clamp(att, -1.2, 1.2)),
@@ -613,8 +729,8 @@ export interface TeamStyleAxisMeta {
   low: string;
   /** label of the +2 end */
   high: string;
-  /** one label per level -2..+2 */
-  levels: readonly [string, string, string, string, string];
+  /** one label per level, low to high (five shape levels -2..+2, three detail levels -1..+1) */
+  levels: readonly string[];
 }
 
 export const TEAM_STYLE_AXIS_META: Readonly<Record<TeamStyleAxisId, TeamStyleAxisMeta>> = {
@@ -653,10 +769,31 @@ export const TEAM_STYLE_AXIS_META: Readonly<Record<TeamStyleAxisId, TeamStyleAxi
     high: '자유',
     levels: ['철저한 규율', '규율', '보통', '자유', '즉흥'],
   },
+  transition: {
+    id: 'transition',
+    name: '볼 잃은 뒤',
+    low: '재정비',
+    high: '역압박',
+    levels: ['재정비', '균형', '역압박'],
+  },
+  finishing: {
+    id: 'finishing',
+    name: '마무리',
+    low: '만들어 넣기',
+    high: '과감한 슈팅',
+    levels: ['만들어 넣기', '균형', '과감한 슈팅'],
+  },
+  setPiece: {
+    id: 'setPiece',
+    name: '코너킥',
+    low: '숏 코너',
+    high: '박스 경합',
+    levels: ['숏 코너', '혼합', '박스 경합'],
+  },
 };
 
 export function teamStyleLevelLabel(axis: TeamStyleAxisId, level: number): string {
-  return TEAM_STYLE_AXIS_META[axis].levels[clampTeamStyleLevel(level) + 2];
+  return TEAM_STYLE_AXIS_META[axis].levels[clampTeamStyleLevel(level, axis) - teamStyleAxisRange(axis).min] ?? '';
 }
 
 /** Short colour name from the three most defining axes (e.g. "좁고 느린 짧은 연계"). */
@@ -727,6 +864,21 @@ export function describeTeamStyleTraits(levels: TeamStyleLevels): TeamStyleTrait
   if (strengths.length === 0) {
     strengths.push('치우침 없는 균형');
     risks.push('뚜렷한 무기 없음');
+  }
+  // v12.78 detail orders (after the shape axes: they only fill a free slot)
+  if ((levels.transition ?? 0) >= 1) {
+    strengths.push('잃은 공을 곧바로 되찾음');
+    risks.push('역압박이 뚫리면 공간 노출');
+  } else if ((levels.transition ?? 0) <= -1) {
+    strengths.push('잃자마자 수비 대형 복귀');
+    risks.push('높은 위치 탈취가 적음');
+  }
+  if ((levels.finishing ?? 0) >= 1) {
+    strengths.push('중거리 슈팅 시도 증가');
+    risks.push('낮은 확률의 슈팅도 늘어남');
+  } else if ((levels.finishing ?? 0) <= -1) {
+    strengths.push('박스 안 좋은 기회 위주');
+    risks.push('마지막 패스에서 자주 끊김');
   }
   return { strengths: strengths.slice(0, 3), risks: risks.slice(0, 3) };
 }

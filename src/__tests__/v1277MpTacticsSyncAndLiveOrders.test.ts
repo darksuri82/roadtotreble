@@ -58,6 +58,7 @@ import {
 import { createInitialState, gameReducer, loadSavedStoryGameState } from '../store/GameContext';
 import { loadStoryScenarioBundle } from '../data/story/storyRegistry';
 import { getPlayerAttributes } from '../engine/attributeEngine';
+import { RELEASE_LATEST } from './releaseWindow';
 import { STORY_ACTIVE_SAVE_KEY } from '../engine/storyModeEngine';
 import type { InjuryAlertItem } from '../types/condition';
 import { DEFAULT_MANAGER_AVATAR } from '../types/game';
@@ -545,8 +546,11 @@ describe('v12.77 wiring, story fixes and guardrails', () => {
   });
 
   it('17) version docs move to v12.77.0 with the 5-update window', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.77.0');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
     expect(PATCH_NOTES[0].version).toBe(CURRENT_APP_VERSION);
+    const idx = PATCH_NOTES.findIndex((n) => n.version === 'v12.77.0');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    expect(PATCH_NOTES[idx].tag).toBe(idx === 0 ? 'LATEST' : 'FEATURE');
   });
 });
 
