@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   ACTIVE_PLAYERS,
   buildAiClubRoster,
@@ -189,7 +189,7 @@ describe('v2.5 Core Requirements Verification', () => {
       clubRank: 1,
       leagueSize: 20,
       marketValueM: 120,
-      successChance: 100, // deterministic 100% for test
+      successChance: 100, // the offer still caps at 95%, so the roll is pinned below
       formTrend: 'up',
       formRating: 7.8,
       formGoals: 20,
@@ -235,13 +235,19 @@ describe('v2.5 Core Requirements Verification', () => {
     };
 
     const outPlayer = state.bench[0]!;
-    state = gameReducer(state, {
-      type: 'TRANSFER_SUBMIT_OFFER',
-      payload: {
-        target: transferTarget,
-        outSlot: { area: 'bench', index: 0 },
-      },
-    });
+    // v12.78 the offer rolls against a 95% cap, so one run in twenty missed here: pin the roll for this offer
+    const roll = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    try {
+      state = gameReducer(state, {
+        type: 'TRANSFER_SUBMIT_OFFER',
+        payload: {
+          target: transferTarget,
+          outSlot: { area: 'bench', index: 0 },
+        },
+      });
+    } finally {
+      roll.mockRestore();
+    }
 
     // Yamal moved into user squad, removed from Barcelona AI roster, and stat preserved under single key with transferHistory
     expect(state.bench[0]?.id).toBe(yamal.id);
