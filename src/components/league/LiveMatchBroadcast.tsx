@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { getClubManager } from '../../data/aiManagers';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
@@ -84,7 +85,10 @@ import type {
   TacticId,
 } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
-import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
+import { createDefaultPlayerTacticsConfig, MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
+import type { PlayerRoleId, PlayerTacticsConfig, TeamStyleTweaks } from '../../types/tactics';
+import type { PlayerTacticsEdit } from '../../engine/mpTacticsSync';
+import { LiveRoleQuickPanel } from '../tactics/LiveRoleQuickPanel';
 import { ClubTag } from '../common/ClubTag';
 import { JerseySvg } from '../common/JerseySvg';
 import { PenaltyShootoutVisual } from '../common/PenaltyShootoutVisual';
@@ -137,11 +141,41 @@ export interface LiveMatchBroadcastOverride {
     awayLocked: boolean;
   };
   disableInstantFinish?: boolean;
+  /**
+   * v12.77 synced PvP: the other manager is already waiting at the next break (or has opened his report),
+   * so this screen may skip ahead to it (a reconnect does not have to sit through the whole half again)
+   */
+  catchUpAvailable?: boolean;
+  /** v12.77 an extra control in the broadcast bar (the friend-match skip request) — never a floating overlay */
+  topBarAction?: ReactNode;
   disableLiveSub?: boolean;
   /** When true (synced PvP), touchline orders are editable ONLY in locker rooms (halftime/ET) and disabled during live playback */
   touchlineLockerOnly?: boolean;
   homeTouchlineDirectivesOverride?: LiveTouchlineDirectives;
   awayTouchlineDirectivesOverride?: LiveTouchlineDirectives;
+  /**
+   * v12.77 synced PvP: each side's individual roles / team style as the host played them, so both
+   * screens animate the same match (undefined keeps the old "none" behaviour).
+   */
+  homePlayerTacticsOverride?: PlayerTacticsConfig | null;
+  awayPlayerTacticsOverride?: PlayerTacticsConfig | null;
+  homeTeamStyleOverride?: TeamStyleTweaks | null;
+  awayTeamStyleOverride?: TeamStyleTweaks | null;
+  /** v12.77 my own editable roles (locker tab + in-match role strip); edits go to onEditPlayerTactics */
+  myPlayerTactics?: PlayerTacticsConfig | null;
+  onEditPlayerTactics?: (edit: PlayerTacticsEdit) => void;
+  /** v12.77 synced PvP mid-half orders: my pending one, and every played one (both managers) */
+  liveOrderStatus?: {
+    pending: { label: string; atMinute: number | null; note?: string } | null;
+    log: readonly { key: string; minute: number; label: string; mine: boolean }[];
+  };
+  /** v12.77 the minute this screen's pitch reached (the host times the other manager's orders by it) */
+  onMinuteObserved?: (minute: number) => void;
+  /**
+   * v12.77 synced PvP: a mid-half order is still being played by the host, so the 90' call (extra time
+   * or full time) waits for the revised result (at most MP_FULL_TIME_HOLD_MAX_MS)
+   */
+  holdFullTimeDecision?: boolean;
   lockSpeed?: 1 | 2 | 4;
   waitingForOpponentLabel?: string | null;
   commitButtonLabel?: string;
@@ -222,6 +256,9 @@ function internShallowRecord<T extends object>(slot: string, next: T | undefined
   return next;
 }
 const DEFAULT_TOUCHLINE_DIRECTIVES: LiveTouchlineDirectives = { tempo: 'balanced', manMark: null };
+/** v12.77 the longest the 90' call waits for a mid-half order the host is still playing */
+const MP_FULL_TIME_HOLD_MAX_MS = 6000;
+const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
 /** v12.76 the opponent side's chemistry for the pitch, recomputed only when its inputs change. */
 function internChemistry(slot: string, args: Parameters<typeof calculateChemistry>): ReturnType<typeof calculateChemistry> {
   const prev = PITCH_PROP_INTERN.get(slot) as
@@ -349,6 +386,10 @@ export function LiveMatchBroadcast({
   useBodyScrollLock(Boolean(halftime));
 
   const lockedSpeed = override?.lockSpeed;
+  // v12.77 a synced PvP clock (both screens play the same minute) never pauses for a picker
+  const syncedPvpClock = Boolean(override && lockedSpeed !== undefined);
+  // v12.77 the in-match mini tactics tab under the pitch (orders · roles)
+  const [miniTab, setMiniTab] = useState<'orders' | 'roles'>('orders');
   const [speed, setSpeed] = useState<BroadcastSpeed>(lockedSpeed ?? 1);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => pitchMatchSfx.isMuted());
   const effectiveSpeed: BroadcastSpeed = lockedSpeed ?? speed;
@@ -664,8 +705,13 @@ export function LiveMatchBroadcast({
   );
 
   // Callbacks driven by PitchMatch2D's Fixed-Timestep Accumulator (exact 1x/2x/4x parity)
+  const minuteObserverRef = useRef<((m: number) => void) | undefined>(undefined);
+  useEffect(() => {
+    minuteObserverRef.current = override?.onMinuteObserved;
+  });
   const handleSimMinuteChange = useCallback((nextMin: number) => {
     setMinute((prev) => (nextMin > prev ? nextMin : prev));
+    minuteObserverRef.current?.(nextMin);
   }, []);
 
   const handleSimAddedTimeChange = useCallback((announced: number, addedMinute: number) => {
@@ -707,6 +753,59 @@ export function LiveMatchBroadcast({
     };
   }, [phase, halftime?.fixtureId]);
 
+  // v12.77 synced PvP: the 90' call waits (briefly) for a mid-half order the host is still playing
+  const holdFullTimeRef = useRef(false);
+  useEffect(() => {
+    holdFullTimeRef.current = Boolean(override?.holdFullTimeDecision);
+  });
+  const heldFullTimeRef = useRef<{ outcome: LiveHalfOutcome | null; since: number } | null>(null);
+  const [fullTimeHeldTick, setFullTimeHeldTick] = useState(0);
+  const decideSecondHalfEnd = useCallback(
+    (liveOutcome: LiveHalfOutcome | null) => {
+      if (!halftime) return;
+      const fr =
+        liveOutcome && halftime.fullMatchResult
+          ? applyLiveSecondHalf(halftime.fullMatchResult, liveOutcome, halftime)
+          : halftime.fullMatchResult;
+      const isTiedKo = Boolean(
+        halftime.isKnockoutDecider &&
+          fr &&
+          isTwoLegTieLevel({
+            aggHomeBefore: halftime.aggHomeBeforeMatch,
+            aggAwayBefore: halftime.aggAwayBeforeMatch,
+            homeGoals: fr.homeGoals90 ?? fr.homeGoals,
+            awayGoals: fr.awayGoals90 ?? fr.awayGoals,
+            awayGoalsRule: halftime.awayGoalsRule,
+          }),
+      );
+      if (isTiedKo) {
+        halfCompleteTimerRef.current = window.setTimeout(() => {
+          enterExtraTimeBreak();
+        }, 420);
+        return;
+      }
+      setHalfCompleted(true);
+    },
+    [halftime, enterExtraTimeBreak],
+  );
+  const holdFullTimeDecision = Boolean(override?.holdFullTimeDecision);
+  useEffect(() => {
+    const held = heldFullTimeRef.current;
+    if (!held) return;
+    if (phase !== 'second_half') {
+      heldFullTimeRef.current = null;
+      return;
+    }
+    const waitedMs = Date.now() - held.since;
+    const delay = holdFullTimeDecision ? Math.max(0, MP_FULL_TIME_HOLD_MAX_MS - waitedMs) : 0;
+    const timer = window.setTimeout(() => {
+      if (heldFullTimeRef.current !== held) return;
+      heldFullTimeRef.current = null;
+      decideSecondHalfEnd(held.outcome);
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [holdFullTimeDecision, fullTimeHeldTick, phase, decideSecondHalfEnd]);
+
   const handleSimHalfComplete = useCallback((live?: PitchLiveHalfReport) => {
     if (!halftime) return;
     if (halfCompleteTimerRef.current !== null) {
@@ -730,28 +829,13 @@ export function LiveMatchBroadcast({
 
     if (phase === 'second_half') {
       setMinute(90);
-      const fr =
-        liveOutcome && halftime.fullMatchResult
-          ? applyLiveSecondHalf(halftime.fullMatchResult, liveOutcome, halftime)
-          : halftime.fullMatchResult;
-      const isTiedKo = Boolean(
-        halftime.isKnockoutDecider &&
-          fr &&
-          isTwoLegTieLevel({
-            aggHomeBefore: halftime.aggHomeBeforeMatch,
-            aggAwayBefore: halftime.aggAwayBeforeMatch,
-            homeGoals: fr.homeGoals90 ?? fr.homeGoals,
-            awayGoals: fr.awayGoals90 ?? fr.awayGoals,
-            awayGoalsRule: halftime.awayGoalsRule,
-          }),
-      );
-      if (isTiedKo) {
-        halfCompleteTimerRef.current = window.setTimeout(() => {
-          enterExtraTimeBreak();
-        }, 420);
+      if (holdFullTimeRef.current) {
+        // v12.77 decided once the host's revised result is in (see the effect below)
+        heldFullTimeRef.current = { outcome: liveOutcome, since: Date.now() };
+        setFullTimeHeldTick((t) => t + 1);
         return;
       }
-      setHalfCompleted(true);
+      decideSecondHalfEnd(liveOutcome);
       return;
     }
 
@@ -777,7 +861,7 @@ export function LiveMatchBroadcast({
     halftime,
     phase,
     enterHalftimeLocker,
-    enterExtraTimeBreak,
+    decideSecondHalfEnd,
     enterEtHalftimeLocker,
     enterPenaltyShootout,
     liveResolveActive,
@@ -847,6 +931,22 @@ export function LiveMatchBroadcast({
     liveHalfEvents,
   ]);
 
+  // v12.77 one edit path for the player tactics (the locker tab and the in-match role strip): single
+  // player goes through GameContext, multiplayer through its own handler
+  const editPlayerTactics = useCallback(
+    (edit: PlayerTacticsEdit) => {
+      if (override) {
+        override.onEditPlayerTactics?.(edit);
+        return;
+      }
+      if (edit.kind === 'role') gameCtx.setPlayerIndividualRole(edit.playerId, edit.roleId);
+      else if (edit.kind === 'focal') gameCtx.setFocalPoint(edit.focalPoint);
+      else if (edit.kind === 'set_piece') gameCtx.setSetPieceTaker(edit.setPiece, edit.playerId);
+      else if (edit.kind === 'sub_policy') gameCtx.setSubstitutionPolicy(edit.patch);
+      else gameCtx.resetPlayerTactics();
+    },
+    [override, gameCtx],
+  );
   if (!halftime) return null;
 
   const home = clubsById[halftime.homeTeamId];
@@ -1109,7 +1209,11 @@ export function LiveMatchBroadcast({
 
   const soloPlayerTactics = !override
     ? (gameCtx.state.playerTactics ?? null)
-    : null;
+    : (override.myPlayerTactics ?? null);
+  // v12.77 the locker role tab and the in-match role strip (multiplayer hands in its own edit path)
+  const canEditPlayerTactics = !override?.isSpectator && (!override || Boolean(override.onEditPlayerTactics));
+  const lockerRoleConfig: PlayerTacticsConfig | null =
+    soloPlayerTactics ?? (override?.onEditPlayerTactics ? EMPTY_PLAYER_TACTICS : null);
 
   const htUnifiedMatchup = evaluateUnifiedTacticalMatchup(
     {
@@ -1241,9 +1345,13 @@ export function LiveMatchBroadcast({
       : null;
 
   // v12.60.0 the team style's legs ride on every bar (the live focus rides on the timeline)
+  // v12.77 multiplayer: my style as the host played it
+  const myTeamStyleForMatch: TeamStyleTweaks | null = !override
+    ? (gameCtx.state.teamStyle ?? null)
+    : ((halftime.isUserHome ? override.homeTeamStyleOverride : override.awayTeamStyleOverride) ?? null);
   const userStyleStaminaMult = resolveTeamStyleStaminaMultFor(
     playedSegmentTactic,
-    !override ? gameCtx.state.teamStyle : null,
+    myTeamStyleForMatch,
   );
   const starterStaminaRows = state.starters.map((player, idx) => {
     const slot = formationSlots[idx];
@@ -1822,6 +1930,7 @@ export function LiveMatchBroadcast({
   const canUseTouchline =
     !isSpectator &&
     !isSecondHalfDone &&
+    !(isLockerPhase && isLockerLocked) &&
     Boolean(applyLiveTouchlineDirectives);
   const myOnPitchStarters = (
     halftime.isUserHome ? homeStartersForPitch : awayStartersForPitch
@@ -1961,8 +2070,105 @@ export function LiveMatchBroadcast({
     });
   };
 
+  // v12.77 mini tactics tab: orders (tempo · mark · focus) and roles, inline under the pitch
+  const isLivePlayPhase =
+    phase === 'first_half' ||
+    phase === 'second_half' ||
+    phase === 'extra_time' ||
+    phase === 'extra_time_2';
+  const showMiniRoleTab = isLivePlayPhase && canEditPlayerTactics;
+  const activeMiniTab = showMiniRoleTab ? miniTab : 'orders';
+  const liveOrderStatus = override?.liveOrderStatus ?? null;
+  const pendingLiveOrder = liveOrderStatus?.pending ?? null;
+  const latestPlayedLiveOrder =
+    liveOrderStatus?.log.filter((l) => l.minute <= minute).slice(-1)[0] ?? null;
+  const myIndividualRoles = soloPlayerTactics?.individualRoles ?? [];
+  const handleQuickAssignRole = (playerId: string, roleId: PlayerRoleId | null) => {
+    editPlayerTactics({ kind: 'role', playerId, roleId });
+    // the rest of the half is played with the new roles (solo: the record follows; PvP: a live order)
+    if (canUseTouchline && applyLiveTouchlineDirectives && isLivePlayPhase) {
+      applyLiveTouchlineDirectives({
+        minute: getEffectiveDirectiveMinute(),
+        directives: {
+          tempo: currentTouchline.tempo,
+          manMark: currentTouchline.manMark ?? null,
+          focus: currentTouchline.focus ?? null,
+        },
+        firstHalfStarters: firstHalfStartersRef.current,
+        halftimeSubIds: subbedInIds,
+      });
+    }
+  };
+
   const touchlineBarNode = canUseTouchline ? (
     <div className="mt-1.5 rounded-lg border border-line bg-canvas px-2 py-1.5 sm:px-2.5 space-y-1.5">
+      {(showMiniRoleTab || pendingLiveOrder || latestPlayedLiveOrder) && (
+        <div className="flex items-center justify-between gap-1.5">
+          {showMiniRoleTab ? (
+            <div className="inline-flex shrink-0 items-center rounded-md bg-panel p-0.5" role="tablist" aria-label="경기 중 전술">
+              {(
+                [
+                  { id: 'orders' as const, label: '지시' },
+                  { id: 'roles' as const, label: '역할' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeMiniTab === tab.id}
+                  onClick={() => setMiniTab(tab.id)}
+                  className={`inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                    activeMiniTab === tab.id
+                      ? 'bg-hover text-white border border-line-strong'
+                      : 'border border-transparent text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                  {tab.id === 'roles' && (
+                    <span className="font-mono text-[9.5px] text-sky-300 tabular-nums">
+                      {myIndividualRoles.length}/{MAX_INDIVIDUAL_ROLES}
+                    </span>
+                  )}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <span />
+          )}
+          {pendingLiveOrder ? (
+            <span className="hud-chip min-w-0 truncate border-sky-400/40 bg-sky-500/10 text-sky-200" aria-live="polite">
+              {pendingLiveOrder.atMinute !== null
+                ? `${pendingLiveOrder.atMinute}' 적용`
+                : (pendingLiveOrder.note ?? '다음 휴식 때 반영')}{' '}
+              ·{' '}
+              {pendingLiveOrder.label}
+            </span>
+          ) : latestPlayedLiveOrder ? (
+            <span
+              className={`hud-chip min-w-0 truncate ${
+                latestPlayedLiveOrder.mine
+                  ? 'border-line-strong text-slate-300'
+                  : 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+              }`}
+              aria-live="polite"
+            >
+              {latestPlayedLiveOrder.minute}' {latestPlayedLiveOrder.mine ? '내 지시' : '상대'} ·{' '}
+              {latestPlayedLiveOrder.label}
+            </span>
+          ) : null}
+        </div>
+      )}
+      {activeMiniTab === 'roles' ? (
+        <LiveRoleQuickPanel
+          starters={state.starters}
+          formation={state.formation}
+          managerTraitId={state.manager.traitId}
+          individualRoles={myIndividualRoles}
+          onAssignRole={handleQuickAssignRole}
+        />
+      ) : (
+      <>
       <div className="flex flex-wrap items-center justify-between gap-1.5">
         <div className="inline-flex items-center rounded-md bg-panel p-0.5">
           {(
@@ -1997,7 +2203,7 @@ export function LiveMatchBroadcast({
                 type="button"
                 title={opt.title}
                 onClick={() => handleSetTouchlineTempo(opt.id)}
-                className={`min-h-7 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                   isActive
                     ? opt.activeCls
                     : 'border border-transparent text-slate-400 hover:text-slate-200'
@@ -2019,7 +2225,7 @@ export function LiveMatchBroadcast({
             type="button"
             onClick={handleOpenManMarkPicker}
             title="상대 공격수/미드필더 1명 전담 마크 (수비·피지컬·체력이 높은 선수일수록 강력)"
-            className={`inline-flex min-h-7 items-center gap-1 rounded-md border px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+            className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
               activeMarkTarget && activeMarkMarker
                 ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
                 : 'border-line-strong text-slate-300 hover:border-amber-400/45 hover:text-amber-200'
@@ -2207,6 +2413,8 @@ export function LiveMatchBroadcast({
           </div>
         </div>
       )}
+      </>
+      )}
     </div>
   ) : null;
 
@@ -2239,7 +2447,7 @@ export function LiveMatchBroadcast({
 
   // v12.60.0 team style (세부 전술): the user's own colour, and the opposing club's accent (the same
   // cached deterministic offsets the match engine reads; overrides such as MP pass none)
-  const userTeamStyle = !override ? (gameCtx.state.teamStyle ?? null) : null;
+  const userTeamStyle = myTeamStyleForMatch;
   const oppTeamStyle = !override
     ? buildAiTeamStyleTweaks({
         clubId: oppClub.id,
@@ -2247,7 +2455,7 @@ export function LiveMatchBroadcast({
         manager: oppManager,
         roster: oppRoster.slice(0, 11),
       })
-    : null;
+    : ((halftime.isUserHome ? override.awayTeamStyleOverride : override.homeTeamStyleOverride) ?? null);
 
   const homeChemistryForPitch =
     halftime.isUserHome && !override?.homeStartersOverride
@@ -2410,6 +2618,7 @@ export function LiveMatchBroadcast({
 
           {/* Speed Controls + Live Sub + Instant Finish */}
           <div className="flex flex-wrap items-center gap-1.5">
+            {override?.topBarAction}
             {(phase === 'first_half' ||
               phase === 'second_half' ||
               phase === 'extra_time' ||
@@ -2453,7 +2662,7 @@ export function LiveMatchBroadcast({
                   title={sfxMuted ? '중계 사운드 켜기' : '중계 사운드 끄기'}
                   aria-label={sfxMuted ? '중계 사운드 켜기' : '중계 사운드 끄기'}
                   aria-pressed={!sfxMuted}
-                  className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-slate-700/80 bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer touch-manipulation"
+                  className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-700/80 bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer touch-manipulation"
                 >
                   {sfxMuted ? (
                     <VolumeX className="h-3.5 w-3.5 text-slate-500" />
@@ -2476,17 +2685,17 @@ export function LiveMatchBroadcast({
               </button>
             )}
 
-            {phase === 'first_half' && lockedSpeed === undefined && (
+            {phase === 'first_half' && (lockedSpeed === undefined || override?.catchUpAvailable) && (
               <button
                 type="button"
                 onClick={handleSkipToHalftime}
                 className="btn-ghost min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200"
               >
-                하프타임으로
+                {lockedSpeed !== undefined ? '상대 대기 중 · 하프타임으로' : '하프타임으로'}
               </button>
             )}
 
-            {phase === 'extra_time' && lockedSpeed === undefined && (
+            {phase === 'extra_time' && (lockedSpeed === undefined || override?.catchUpAvailable) && (
               <button
                 type="button"
                 onClick={() => {
@@ -2500,7 +2709,7 @@ export function LiveMatchBroadcast({
               </button>
             )}
 
-            {phase === 'penalties' && !isPenaltiesDone && penaltiesData && lockedSpeed === undefined && (
+            {phase === 'penalties' && !isPenaltiesDone && penaltiesData && (lockedSpeed === undefined || override?.catchUpAvailable) && (
               <button
                 type="button"
                 onClick={() => setRevealedPenKicks(penaltiesData.kicks.length)}
@@ -2509,6 +2718,23 @@ export function LiveMatchBroadcast({
                 승부차기 결과 바로 보기
               </button>
             )}
+
+            {override?.disableInstantFinish &&
+              override.catchUpAvailable &&
+              !halfCompleted &&
+              (phase === 'second_half' || phase === 'extra_time_2') && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setHighlightActive(false);
+                    handleSimHalfComplete();
+                  }}
+                  className="btn-ghost min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200"
+                >
+                  <FastForward className="w-3.5 h-3.5" />
+                  상대 대기 중 · 건너뛰기
+                </button>
+              )}
 
             {!isSecondHalfDone &&
               phase !== 'penalties' &&
@@ -3024,18 +3250,22 @@ export function LiveMatchBroadcast({
                     (!halftime.isUserHome ? currentTouchline : undefined)
                   }
                   homePlayerTactics={
-                    !override && halftime.isUserHome && 'playerTactics' in state
-                      ? state.playerTactics
-                      : !halftime.isUserHome
-                        ? oppSidePitchTactics
-                        : undefined
+                    override
+                      ? (override.homePlayerTacticsOverride ?? undefined)
+                      : halftime.isUserHome && 'playerTactics' in state
+                        ? state.playerTactics
+                        : !halftime.isUserHome
+                          ? oppSidePitchTactics
+                          : undefined
                   }
                   awayPlayerTactics={
-                    !override && !halftime.isUserHome && 'playerTactics' in state
-                      ? state.playerTactics
-                      : halftime.isUserHome
-                        ? oppSidePitchTactics
-                        : undefined
+                    override
+                      ? (override.awayPlayerTacticsOverride ?? undefined)
+                      : !halftime.isUserHome && 'playerTactics' in state
+                        ? state.playerTactics
+                        : halftime.isUserHome
+                          ? oppSidePitchTactics
+                          : undefined
                   }
                   homeTeamStyle={halftime.isUserHome ? userTeamStyle : oppTeamStyle}
                   awayTeamStyle={halftime.isUserHome ? oppTeamStyle : userTeamStyle}
@@ -3046,7 +3276,7 @@ export function LiveMatchBroadcast({
                   half={phaseClockBounds.half}
                   phase={pitchPhase}
                   isFullTime={isSecondHalfDone}
-                  paused={liveSubOpen || manMarkPickerOpen}
+                  paused={liveSubOpen || (manMarkPickerOpen && !syncedPvpClock)}
                   speed={effectiveSpeed}
                   homePossession={targetHomePoss}
                   homeShots={targetHomeShots}
@@ -3092,7 +3322,7 @@ export function LiveMatchBroadcast({
                               type="button"
                               onClick={() => setSpeed(spd)}
                               aria-pressed={speed === spd}
-                              className={`min-h-7 rounded border px-2 py-0.5 font-bold transition-colors duration-150 cursor-pointer ${
+                              className={`min-h-8 rounded border px-2 py-0.5 font-bold transition-colors duration-150 cursor-pointer ${
                                 speed === spd
                                   ? 'border-emerald-400/70 bg-emerald-500/20 text-white'
                                   : 'border-slate-700/80 bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'
@@ -3112,7 +3342,7 @@ export function LiveMatchBroadcast({
                         }}
                         aria-label={sfxMuted ? '중계 사운드 켜기' : '중계 사운드 끄기'}
                         aria-pressed={!sfxMuted}
-                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-slate-700/80 bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer"
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded border border-slate-700/80 bg-canvas text-slate-300 hover:text-white transition-colors cursor-pointer"
                       >
                         {sfxMuted ? (
                           <VolumeX className="h-3.5 w-3.5 text-slate-500" />
@@ -3134,7 +3364,7 @@ export function LiveMatchBroadcast({
                               type="button"
                               onClick={() => handleSetTouchlineTempo(opt.id)}
                               aria-pressed={currentTouchline.tempo === opt.id}
-                              className={`min-h-7 rounded-md px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                              className={`min-h-8 rounded-md px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                                 currentTouchline.tempo === opt.id
                                   ? 'bg-hover text-white border border-line-strong'
                                   : 'border border-transparent text-slate-400 hover:text-slate-200'
@@ -3390,7 +3620,7 @@ export function LiveMatchBroadcast({
                 {touchlineBarNode}
 
                 {/* Halftime Locker Room Sub-Tab Switcher (Solo mode: Team Tactics & Coach vs Player-Centric Tactics) */}
-                {!override && soloPlayerTactics && (
+                {canEditPlayerTactics && lockerRoleConfig && (
                   <div className="grid grid-cols-2 gap-1 rounded-md border border-line bg-canvas p-1 text-[11px]">
                     <button
                       type="button"
@@ -3416,15 +3646,15 @@ export function LiveMatchBroadcast({
                       <UserCog className="w-3.5 h-3.5 shrink-0 text-sky-300" />
                       <span className="truncate">선수 전술</span>
                       <span className="rounded bg-sky-500/20 px-1.5 py-px font-mono text-[9.5px] font-black text-sky-200 tabular-nums">
-                        {soloPlayerTactics.individualRoles.length}/{MAX_INDIVIDUAL_ROLES}
+                        {lockerRoleConfig.individualRoles.length}/{MAX_INDIVIDUAL_ROLES}
                       </span>
                     </button>
                   </div>
                 )}
 
-                {!override && soloPlayerTactics && lockerTab === 'player' ? (
+                {canEditPlayerTactics && lockerRoleConfig && lockerTab === 'player' ? (
                   <PlayerTacticsPanel
-                    playerTactics={soloPlayerTactics}
+                    playerTactics={lockerRoleConfig}
                     starters={state.starters}
                     bench={state.bench}
                     formation={state.formation}
@@ -3446,13 +3676,17 @@ export function LiveMatchBroadcast({
                     }
                     externalPickerPlayerId={htRolePickerPlayerId}
                     onClearExternalPicker={() => setHtRolePickerPlayerId(null)}
-                    focusedPlayerIds={gameCtx.state.season?.focusedDevelopmentPlayerIds}
-                    roleFamiliarity={gameCtx.state.season?.roleFamiliarity}
-                    onSetPlayerIndividualRole={gameCtx.setPlayerIndividualRole}
-                    onSetFocalPoint={gameCtx.setFocalPoint}
-                    onSetSetPieceTaker={gameCtx.setSetPieceTaker}
-                    onSetSubstitutionPolicy={gameCtx.setSubstitutionPolicy}
-                    onResetPlayerTactics={gameCtx.resetPlayerTactics}
+                    focusedPlayerIds={!override ? gameCtx.state.season?.focusedDevelopmentPlayerIds : undefined}
+                    roleFamiliarity={!override ? gameCtx.state.season?.roleFamiliarity : undefined}
+                    onSetPlayerIndividualRole={(playerId, roleId) =>
+                      editPlayerTactics({ kind: 'role', playerId, roleId })
+                    }
+                    onSetFocalPoint={(focalPoint) => editPlayerTactics({ kind: 'focal', focalPoint })}
+                    onSetSetPieceTaker={(setPiece, playerId) =>
+                      editPlayerTactics({ kind: 'set_piece', setPiece, playerId })
+                    }
+                    onSetSubstitutionPolicy={(patch) => editPlayerTactics({ kind: 'sub_policy', patch })}
+                    onResetPlayerTactics={() => editPlayerTactics({ kind: 'reset' })}
                   />
                 ) : (
                 <>
@@ -3581,7 +3815,9 @@ export function LiveMatchBroadcast({
                         ? `교체 카드 ${maxSubsAllowed}장을 모두 사용했습니다. 선발 포지션 스왑과 전술 조정으로 승부를 걸어보세요.`
                         : isEtBreakPhase
                           ? '우측 피치보드에서 선발 ↔ 벤치를 클릭/드래그해 연장 승부수를 직접 투입할 수 있습니다.'
-                          : '현재 선발 11명의 체력과 상성이 양호합니다. 후반 흐름을 보며 60분 이후 교체를 활용해도 좋습니다.'}
+                          : override?.disableLiveSub
+                            ? '현재 선발 11명의 체력과 상성이 양호합니다. 후반 중 교체가 없으니 지금 벤치 카드를 점검해 두세요.'
+                            : '현재 선발 11명의 체력과 상성이 양호합니다. 후반 흐름을 보며 60분 이후 교체를 활용해도 좋습니다.'}
                     </div>
                   )}
                 </div>

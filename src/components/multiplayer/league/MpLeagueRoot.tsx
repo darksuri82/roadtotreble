@@ -34,11 +34,29 @@ import { MpLeagueDashboard } from './MpLeagueDashboard';
 import { MpLeagueDuelResultPopup } from './MpLeagueDuelResultPopup';
 import { MpLeagueFinalBoard } from './MpLeagueFinalBoard';
 import { MpLeagueH2HView } from './MpLeagueH2HView';
+import { isMpInjuryAlertBlocking, resolveMpUclKoPrepMode } from '../../../engine/mpLeaguePopupPolicy';
 import { MpLeaguePodiumPopup } from './MpLeaguePodiumPopup';
 import { MpLeagueSnakeDraft } from './MpLeagueSnakeDraft';
 import { hasPlayableTickerMatches, isMpTickerPlayed } from './MpLiveTicker';
 import { useMpLeagueHost } from './useMpLeagueHost';
 import { useTurnAttention } from '../../../hooks/useTurnAttention';
+import { mpH2HPreMatchKey } from '../../../engine/mpLeagueH2H';
+import { playerTacticsSignature } from '../../../engine/mpTacticsSync';
+
+/** v12.77 whether a locked friend-match plan is already my saved squad (no second write after a reload) */
+function isSameMpLineup(squad: MpSquadInput, sub: MpTacticSubmission): boolean {
+  const ids = (list: { id: string }[]) => list.map((p) => p.id).join(',');
+  return (
+    squad.formation === sub.formation &&
+    squad.tactic === sub.tactic &&
+    ids(squad.starters) === ids(sub.starters) &&
+    ids(squad.bench) === ids(sub.bench) &&
+    (sub.playerTactics === undefined ||
+      playerTacticsSignature(squad.playerTactics ?? null) === playerTacticsSignature(sub.playerTactics ?? null)) &&
+    (sub.teamStyle === undefined ||
+      JSON.stringify(squad.teamStyle ?? null) === JSON.stringify(sub.teamStyle ?? null))
+  );
+}
 
 const LEAGUE_LABEL: Record<LeagueId, string> = {
   epl: 'EPL',
@@ -75,6 +93,8 @@ export function MpLeagueRoot({
     () => myRow?.activity ?? {},
   );
   const [editorOpen, setEditorOpen] = useState(false);
+  // v12.77 the room stays paused until a saved squad has reached the host (no race with the next match)
+  const [savingSquad, setSavingSquad] = useState(false);
   const [dismissedResolutionKey, setDismissedResolutionKey] = useState<string | null>(null);
   const [pendingActionId, setPendingActionId] = useState<string | null>(null);
   const [answeredEventKey, setAnsweredEventKey] = useState<string | null>(null);
@@ -331,6 +351,8 @@ export function MpLeagueRoot({
               tactic: remotePayload.tactic,
               starters: remotePayload.starters,
               bench: remotePayload.bench,
+              playerTactics: remotePayload.playerTactics ?? null,
+              teamStyle: remotePayload.teamStyle ?? null,
             }
           : null;
     if (!base) return null;
@@ -370,7 +392,14 @@ export function MpLeagueRoot({
   );
 
   const saveSquadAsync = useCallback(
-    async (next: MpSquadInput): Promise<void> => {
+    async (rawNext: MpSquadInput): Promise<void> => {
+      // v12.77 a save that does not carry roles / team style (a quick lineup change) keeps the current ones
+      const next: MpSquadInput = {
+        ...rawNext,
+        playerTactics:
+          rawNext.playerTactics !== undefined ? rawNext.playerTactics : mySquad?.playerTactics ?? null,
+        teamStyle: rawNext.teamStyle !== undefined ? rawNext.teamStyle : mySquad?.teamStyle ?? null,
+      };
       const nextRev = Math.max(remoteRev, optimisticSquad?.rev ?? 0) + 1;
       setOptimisticSquad({ rev: nextRev, squad: next });
       const payloadTask = savePayload({
@@ -391,6 +420,8 @@ export function MpLeagueRoot({
             tactic: next.tactic,
             starterIds: next.starters.map((p) => p.id),
             benchIds: next.bench.map((p) => p.id),
+            playerTactics: next.playerTactics ?? null,
+            teamStyle: next.teamStyle ?? null,
           },
         }).then((res) => {
           if (!res.error) {
@@ -407,7 +438,7 @@ export function MpLeagueRoot({
         await payloadTask;
       }
     },
-    [savePayload, remoteRev, optimisticSquad?.rev, room.id, playerId, wakeHostLocally],
+    [savePayload, remoteRev, optimisticSquad?.rev, room.id, playerId, wakeHostLocally, mySquad],
   );
 
   const saveSquad = useCallback(
@@ -464,7 +495,8 @@ export function MpLeagueRoot({
       !summaryActiveNow &&
       !mine?.event &&
       mine &&
-      mine.alerts.length > 0,
+      // v12.77 only a starter out for 2+ matches holds the room (the rest wait as a chip)
+      isMpInjuryAlertBlocking(mine.alerts),
   );
   // v12.65: the tab title shows when the room is waiting on my interview answer or transfer window
   const myTransferPending = Boolean(
@@ -477,13 +509,20 @@ export function MpLeagueRoot({
     '내 차례',
   );
 
+  // v12.77 only a blocking knockout prep (its own tactics room) closes the squad editor underneath
   const isUclKnockoutConsent = Boolean(
     live?.stage === 'ucl' &&
       live.flow.kind === 'consent' &&
       live.ucl &&
       live.ucl.stage !== 'league_phase' &&
       live.ucl.stage !== 'special_transfer' &&
-      live.ucl.stage !== 'completed',
+      live.ucl.stage !== 'completed' &&
+      resolveMpUclKoPrepMode({
+        flow: live.flow,
+        ucl: live.ucl,
+        humans: live.humans,
+        myClubId,
+      }) === 'blocking',
   );
 
   // Close the tactics modal automatically if a room-wide transfer, interview, summary, or UCL knockout preview opens underneath
@@ -533,7 +572,7 @@ export function MpLeagueRoot({
   const inSeason = live?.stage === 'league' || live?.stage === 'ucl';
   const desiredLock: MpLeagueLockReason | null = !inSeason
     ? null
-    : editorOpen
+    : editorOpen || savingSquad
       ? 'tactics'
       : interviewOpen
         ? 'interview'
@@ -630,6 +669,46 @@ export function MpLeagueRoot({
     }, 600);
     return () => window.clearTimeout(t);
   }, [finalKey, podiumSeenKey]);
+
+  // v12.77 a friend-match lock becomes my saved squad only at kickoff, so the friend's pre-match
+  // room keeps showing the squad as it was (the lock itself stays blind)
+  const pendingPreLockRef = useRef<{ specKey: string; submission: MpTacticSubmission } | null>(null);
+  const h2hKickedOffKey = live?.h2h?.match ? live.h2h.spec.key : null;
+  // (after a reload between the lock and kickoff the lock is read back from my row)
+  const h2hPreMatchKey = live?.h2h ? mpH2HPreMatchKey(live.h2h.spec, live.seasonKey) : null;
+  const myRowSubmission = myRow?.tactic_submission ?? null;
+  useEffect(() => {
+    if (!h2hKickedOffKey || !mySquad) return;
+    const inMemory =
+      pendingPreLockRef.current && pendingPreLockRef.current.specKey === h2hKickedOffKey
+        ? pendingPreLockRef.current
+        : null;
+    const fromRow =
+      !inMemory &&
+      myRowSubmission?.phase === 'pre_match' &&
+      myRowSubmission.barrierKey === h2hPreMatchKey &&
+      myRowSubmission.starters.length === 11 &&
+      !isSameMpLineup(mySquad, myRowSubmission)
+        ? { specKey: h2hKickedOffKey, submission: myRowSubmission }
+        : null;
+    const pending = inMemory ?? fromRow;
+    if (!pending) return;
+    const t = window.setTimeout(() => {
+      if (inMemory && pendingPreLockRef.current !== pending) return;
+      pendingPreLockRef.current = null;
+      const sub = pending.submission;
+      saveSquad({
+        ...mySquad,
+        formation: sub.formation,
+        tactic: sub.tactic,
+        starters: sub.starters,
+        bench: sub.bench,
+        ...(sub.playerTactics !== undefined ? { playerTactics: sub.playerTactics } : {}),
+        ...(sub.teamStyle !== undefined ? { teamStyle: sub.teamStyle } : {}),
+      });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [h2hKickedOffKey, h2hPreMatchKey, myRowSubmission, mySquad, saveSquad]);
 
   if (!live) {
     return (
@@ -764,26 +843,20 @@ export function MpLeagueRoot({
         ackKeys={activity.ackKeys ?? []}
         onSubmitBarrier={async (submission: MpTacticSubmission) => {
           const res = await submitTacticBarrier(room.id, playerId, submission);
-          if (res.error) setErrorMsg(res.error);
-          else {
-            broadcastLeagueEvent(room.id, {
-              type: 'player_signal',
-              playerId,
-              reason: 'activity',
-            });
-            wakeHostLocally();
-            if (submission.phase === 'pre_match' && mySquad) {
-              saveSquad({
-                ...mySquad,
-                formation: submission.formation,
-                tactic: submission.tactic,
-                starters: submission.starters,
-                bench: submission.bench,
-              });
-            }
+          // v12.77 the view shows the error next to its button (and unlocks it for a retry)
+          if (res.error) throw new Error(res.error);
+          broadcastLeagueEvent(room.id, {
+            type: 'player_signal',
+            playerId,
+            reason: 'activity',
+          });
+          wakeHostLocally();
+          if (submission.phase === 'pre_match') {
+            pendingPreLockRef.current = { specKey: live.h2h!.spec.key, submission };
           }
         }}
         onClearBarrier={async () => {
+          pendingPreLockRef.current = null;
           await clearMyTacticBarrier(room.id, playerId);
         }}
         onAck={ack}
@@ -812,10 +885,12 @@ export function MpLeagueRoot({
       optimisticAcks={optimisticAcks}
       actionBusy={actionBusy}
       editorOpen={editorOpen}
+      squadSaving={savingSquad}
       dismissedResolutionKey={dismissedResolutionKey}
       tickerDoneKey={tickerDoneKey}
       onTickerDoneKey={setTickerDoneKey}
       hostMissing={host.hostMissing}
+      onRetryHostLoad={host.retryHostLoad}
       hostPlayerId={room.host_player_id}
       errorMsg={errorMsg ?? host.hostError}
       tacticSavedNotice={Boolean(
@@ -831,9 +906,12 @@ export function MpLeagueRoot({
           mySquad.starters.map((p) => p.id).join(',') !==
             next.starters.map((p) => p.id).join(',') ||
           mySquad.bench.map((p) => p.id).join(',') !==
-            next.bench.map((p) => p.id).join(',');
-        saveSquad(next);
+            next.bench.map((p) => p.id).join(',') ||
+          JSON.stringify(mySquad.playerTactics ?? null) !== JSON.stringify(next.playerTactics ?? null) ||
+          JSON.stringify(mySquad.teamStyle ?? null) !== JSON.stringify(next.teamStyle ?? null);
+        setSavingSquad(true);
         setEditorOpen(false);
+        void saveSquadAsync(next).finally(() => setSavingSquad(false));
         if (changed) {
           setTacticSavedScope(currentRoundScope);
         }

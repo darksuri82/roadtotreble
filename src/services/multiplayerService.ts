@@ -690,6 +690,8 @@ export async function updatePlayerProfile(params: {
 export async function startBlindDraft(
   roomId: string,
   currentSettings: MpRoomSettings,
+  /** v12.77 a new-draft rematch keeps the head-to-head record (the same way a same-team rematch does) */
+  prevSeriesWins?: { host: number; guest: number; draws: number },
 ): Promise<MpServiceResult<boolean>> {
   const client = getSupabaseClient();
   if (!client) return { data: null, error: 'Supabase 미연결' };
@@ -719,7 +721,9 @@ export async function startBlindDraft(
     .update({
       status: 'drafting',
       settings: nextSettings,
-      match_state: null,
+      match_state: prevSeriesWins
+        ? ({ seriesWins: prevSeriesWins } as unknown as MpMatchState)
+        : null,
     })
     .eq('id', roomId);
 

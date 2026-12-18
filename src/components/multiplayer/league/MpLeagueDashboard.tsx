@@ -10,6 +10,7 @@ import {
   LogOut,
   Pause,
   Shield,
+  Sparkles,
   Swords,
   Wifi,
   WifiOff,
@@ -22,6 +23,13 @@ import {
 } from '../../../data/managerTraits';
 import { MAX_FOCUSED_DEVELOPMENT_PLAYERS } from '../../../engine/awakeningEngine';
 import { resolveMpActiveOverlayModal } from '../../../engine/blockingModalGate';
+import {
+  isMpBigMatch,
+  isMpInjuryAlertBlocking,
+  isMpLosingStreak,
+  MP_UCL_LEG2_AUTO_READY_SECONDS,
+  resolveMpUclKoPrepMode,
+} from '../../../engine/mpLeaguePopupPolicy';
 import {
   buildFfpPenaltyHelpItems,
   formatFfpBadgeSummary,
@@ -49,6 +57,7 @@ import type {
   MpHumanLive,
   MpLeagueHuman,
   MpLeagueLive,
+  MpLeagueLockReason,
   MpLiteMatch,
   MpSquadInput,
 } from '../../../types/mpLeague';
@@ -66,6 +75,7 @@ import { AwakeningPremonitionModal } from '../../common/AwakeningPremonitionModa
 import { ClubSquadModal } from '../../common/ClubSquadModal';
 import { FfpOpeningNoticeModal } from '../../common/FfpOpeningNoticeModal';
 import { InfoHelpButton } from '../../common/InfoHelpButton';
+import { TwoTapConfirmButton } from '../../common/TwoTapConfirmButton';
 import { InjuryAlertModal } from '../../common/InjuryAlertModal';
 import { ManagerEventModal } from '../../common/ManagerEventModal';
 import type { SlotRef } from '../../common/PitchBoard';
@@ -95,6 +105,7 @@ import {
   MpLiveTicker,
 } from './MpLiveTicker';
 import { MpUclMatchPreviewModal } from './MpUclMatchPreviewModal';
+import { MpAutoReadyCountdown } from './MpAutoReadyCountdown';
 import { MpUclMulticastBoard } from './MpUclMulticastBoard';
 import {
   MpCupChampionPopup,
@@ -171,12 +182,16 @@ interface MpLeagueDashboardProps {
   optimisticAcks?: Record<string, string[]>;
   actionBusy: boolean;
   editorOpen: boolean;
+  /** v12.77 the squad editor's save is still on its way (the leg-2 auto-ready waits for it) */
+  squadSaving?: boolean;
   dismissedResolutionKey: string | null;
   tickerDoneKey: string | null;
   onTickerDoneKey: (key: string) => void;
   hiddenEventKey: string | null;
   activeEventKey: string | null;
   hostMissing: boolean;
+  /** v12.77 retries reading the host's saved season */
+  onRetryHostLoad?: () => void;
   /** v12.65: guests see a status line while the host's device is away (the room only moves on the host) */
   hostPlayerId?: string;
   errorMsg: string | null;
@@ -274,6 +289,40 @@ const ScoreLine = memo(function ScoreLine({
 });
 
 /** Compact side league table with UCL & relegation cutlines matching original StandingsTable tone. */
+interface MpLockNote {
+  playerId: string;
+  nickname: string;
+  reason: MpLeagueLockReason;
+  sinceMs: number;
+  offline: boolean;
+}
+
+/**
+ * v12.77: the lock countdown ticks here, not in the whole dashboard (a 1 Hz state in the
+ * 2.9k-line dashboard re-rendered every table, card and chip once a second while a lock was held).
+ */
+const MpLockNotesText = memo(function MpLockNotesText({ notes }: { notes: MpLockNote[] }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <>
+      {notes
+        .map((n) => {
+          const leftSec = Math.ceil(getMpLeagueLockRemainingMs(n.reason, n.sinceMs, nowMs) / 1000);
+          const countdown =
+            leftSec > 0
+              ? ` · ${Math.floor(leftSec / 60)}:${String(leftSec % 60).padStart(2, '0')}`
+              : ' · 곧 진행';
+          return `${n.nickname}님 ${MP_LEAGUE_LOCK_LABELS[n.reason]}${countdown}`;
+        })
+        .join(' · ')}
+    </>
+  );
+});
+
 const SideStandings = memo(function SideStandings({
   standings,
   humans,
@@ -398,12 +447,14 @@ export function MpLeagueDashboard({
   optimisticAcks,
   actionBusy,
   editorOpen,
+  squadSaving = false,
   dismissedResolutionKey,
   tickerDoneKey,
   onTickerDoneKey,
   hiddenEventKey,
   activeEventKey,
   hostMissing,
+  onRetryHostLoad,
   hostPlayerId,
   errorMsg,
   tacticSavedNotice = false,
@@ -441,6 +492,10 @@ export function MpLeagueDashboard({
   const [dismissedPremonitionKeys, setDismissedPremonitionKeys] = useState<string[]>([]);
   const [dismissedFfpKeys, setDismissedFfpKeys] = useState<string[]>([]);
   const [dismissedAdaptationKeys, setDismissedAdaptationKeys] = useState<string[]>([]);
+  // v12.77 notices that wait as chips until the manager opens them
+  const [openAdaptationKey, setOpenAdaptationKey] = useState<string | null>(null);
+  const [openPremonitionKey, setOpenPremonitionKey] = useState<string | null>(null);
+  const [uclPreviewOpenKey, setUclPreviewOpenKey] = useState<string | null>(null);
   const [castLive, setCastLive] = useState<{
     castKey: string;
     overlays: Record<string, LiveTieOverlay>;
@@ -710,16 +765,8 @@ export function MpLeagueDashboard({
     [live.ucl, live.cast, tickerPlaying, view.uclStandings],
   );
 
-  // v12.65: one-second clock while anyone holds a lock, for the countdown to the room playing on
-  const [lockClockMs, setLockClockMs] = useState(() => Date.now());
-  const anyLockHeld = players.some((p) => Boolean(p.activity?.lock));
-  useEffect(() => {
-    if (!anyLockHeld) return;
-    const id = window.setInterval(() => setLockClockMs(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, [anyLockHeld]);
-
-  const lockNotes = players
+  // v12.65: countdown to the room playing on — v12.77 ticks inside <MpLockNotesText> only
+  const lockNotes: MpLockNote[] = players
     .filter((p) => {
       const reason = p.activity?.lock?.reason;
       if (!reason) return false;
@@ -729,23 +776,13 @@ export function MpLeagueDashboard({
       }
       return true;
     })
-    .map((p) => {
-      const reason = p.activity?.lock?.reason ?? 'tactics';
-      const leftMs = getMpLeagueLockRemainingMs(
-        reason,
-        Date.parse(p.activity?.lock?.since ?? ''),
-        lockClockMs,
-      );
-      const leftSec = Math.ceil(leftMs / 1000);
-      const countdown =
-        leftSec > 0
-          ? ` · ${Math.floor(leftSec / 60)}:${String(leftSec % 60).padStart(2, '0')}`
-          : ' · 곧 진행';
-      return {
-        text: `${p.nickname}님 ${MP_LEAGUE_LOCK_LABELS[reason]}${countdown}`,
-        offline: !onlinePlayerIds.includes(p.player_id),
-      };
-    });
+    .map((p) => ({
+      playerId: p.player_id,
+      nickname: p.nickname,
+      reason: p.activity?.lock?.reason ?? 'tactics',
+      sinceMs: Date.parse(p.activity?.lock?.since ?? ''),
+      offline: !onlinePlayerIds.includes(p.player_id),
+    }));
   const hasPlayerAck = useCallback(
     (h: MpLeagueHuman, key: string): boolean => {
       if (h.playerId === playerId && ackKeys.includes(key)) return true;
@@ -860,9 +897,8 @@ export function MpLeagueDashboard({
       transferWaiting.length > 0
         ? `이적시장 · ${transferWaiting.join(', ')}님 진행 중`
         : '이적시장 마감 중';
-  } else if (lockNotes.length > 0) {
-    pauseText = lockNotes.map((n) => n.text).join(' · ');
   }
+  const showLockNotes = pauseText === null && lockNotes.length > 0;
   const canForceResume =
     isHost && flow.kind === 'auto' && lockNotes.length > 0 && lockNotes.every((n) => n.offline);
 
@@ -1057,8 +1093,37 @@ export function MpLeagueDashboard({
   const isUclKnockoutConsent = Boolean(
     isUclStage && isUclKnockout && live.ucl && flow.kind === 'consent',
   );
+  // v12.77 only a starter out for 2+ matches stops the screen; lighter knocks wait as a chip
   const hasPendingMineInjury = Boolean(
-    mine && mine.alerts.length > 0 && mySquad && chemistry && ratings,
+    mine && isMpInjuryAlertBlocking(mine.alerts) && mySquad && chemistry && ratings,
+  );
+  const softInjuryCount =
+    mine && !hasPendingMineInjury && popupsAllowed ? mine.alerts.length : 0;
+  const uclKoPrepMode = isUclKnockoutConsent
+    ? resolveMpUclKoPrepMode({ flow, ucl: live.ucl, humans: live.humans, myClubId })
+    : null;
+  const uclKoFlowKey = isUclKnockoutConsent && flow.kind === 'consent' ? flow.key : null;
+  const uclKoAcked = Boolean(uclKoFlowKey && ackKeys.includes(uclKoFlowKey));
+  const softAdaptationKey =
+    visibleAdaptationEntry && openAdaptationKey !== visibleAdaptationEntry.key
+      ? visibleAdaptationEntry.key
+      : null;
+  const softPremonitionKey =
+    visiblePremonitionEntry && openPremonitionKey !== visiblePremonitionEntry.seenKey
+      ? visiblePremonitionEntry.seenKey
+      : null;
+  const myLive = myClubId ? view.byClub[myClubId] : undefined;
+  const keyMomentBigMatch = Boolean(
+    !isUclStage &&
+      myLive &&
+      isMpBigMatch({
+        nextOpponentId: myLive.nextOpponentId,
+        humanClubIds: live.humans.map((h) => h.clubId),
+        standingsTeamIds: view.standings.map((r) => r.teamId),
+      }),
+  );
+  const keyMomentLosingStreak = Boolean(
+    myLive && myClubId && isMpLosingStreak(myLive.recent, myClubId),
   );
   const hasPendingStaffCoach = Boolean(
     mine &&
@@ -1085,17 +1150,37 @@ export function MpLeagueDashboard({
     milestonePending,
     hasVisibleFfpNotice: Boolean(visibleFfpNotice),
     hasVisibleAwakening: Boolean(visibleAwakeningEntry),
-    hasVisiblePremonition: Boolean(visiblePremonitionEntry),
+    hasVisiblePremonition: Boolean(
+      visiblePremonitionEntry && openPremonitionKey === visiblePremonitionEntry.seenKey,
+    ),
     hasPendingInjury: hasPendingMineInjury,
     hasPendingEvent,
-    hasVisibleAdaptation: Boolean(visibleAdaptationEntry),
+    hasVisibleAdaptation: Boolean(
+      visibleAdaptationEntry && openAdaptationKey === visibleAdaptationEntry.key,
+    ),
     hasPendingStaffCoach,
     showTransfer: Boolean(showTransfer && mine && mySquad && flow.kind === 'transfer'),
     showSummary,
-    showEditor: Boolean(editorOpen && mySquad && !isUclKnockoutConsent),
+    showEditor: Boolean(
+      editorOpen && mySquad && !(isUclKnockoutConsent && uclKoPrepMode === 'blocking'),
+    ),
     hasPendingLeagueStartConsent,
-    showUclPreview: Boolean(isUclKnockoutConsent && live.ucl),
+    showUclPreview: Boolean(
+      isUclKnockoutConsent &&
+        live.ucl &&
+        (uclKoPrepMode === 'blocking' || (uclKoFlowKey && uclPreviewOpenKey === uclKoFlowKey)),
+    ),
   });
+
+  // v12.77 a UCL tie against a friend is prepared in the friend-match room itself: ready at once
+  useEffect(() => {
+    if (uclKoPrepMode !== 'friend_tie' || !uclKoFlowKey || uclKoAcked || !popupsAllowed) return;
+    const t = window.setTimeout(() => onAck(uclKoFlowKey), 0);
+    return () => window.clearTimeout(t);
+  }, [uclKoPrepMode, uclKoFlowKey, uclKoAcked, popupsAllowed, onAck]);
+  const handleUclLeg2AutoReady = useCallback(() => {
+    if (uclKoFlowKey) onAck(uclKoFlowKey);
+  }, [uclKoFlowKey, onAck]);
 
   // Latch domestic cup champion popup strictly once (persisted in localStorage + memory)
   useEffect(() => {
@@ -1413,7 +1498,7 @@ export function MpLeagueDashboard({
                     key={ms}
                     type="button"
                     onClick={() => onSetAutoMs(ms)}
-                    className={`rounded px-2 py-1 text-[10px] font-bold tabular-nums cursor-pointer whitespace-nowrap transition-colors duration-150 ${
+                    className={`min-h-8 rounded px-2 py-1 text-[10px] font-bold tabular-nums cursor-pointer whitespace-nowrap transition-colors duration-150 ${
                       live.autoMs === ms
                         ? isUclStage
                           ? 'bg-sky-500/20 text-sky-200'
@@ -1430,7 +1515,7 @@ export function MpLeagueDashboard({
               <button
                 type="button"
                 onClick={() => setSummaryReviewOpen(true)}
-                className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px]"
+                className="min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px]"
               >
                 <ClipboardList className="w-3 h-3 text-slate-400" />
                 시즌 정산
@@ -1443,7 +1528,7 @@ export function MpLeagueDashboard({
                   type="button"
                   disabled={!mySquad}
                   onClick={() => openSquadEditor('pitch')}
-                  className={`btn-ghost gap-1 px-2.5 py-1.5 text-[11px] ${isUclStage ? 'border-sky-400/40 text-sky-200 hover:bg-sky-500/10' : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10'}`}
+                  className={`min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] ${isUclStage ? 'border-sky-400/40 text-sky-200 hover:bg-sky-500/10' : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10'}`}
                 >
                   <Shield className="w-3 h-3" />
                   스쿼드 · 전술
@@ -1454,7 +1539,7 @@ export function MpLeagueDashboard({
                   disabled={!mySquad}
                   title={`훈련장 집중 육성 (${focusedCount}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS})`}
                   onClick={() => openSquadEditor('training')}
-                  className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-extrabold disabled:opacity-40 cursor-pointer whitespace-nowrap tabular-nums ${
+                  className={`min-h-8 inline-flex items-center gap-1 rounded-lg border px-2 py-1.5 text-[11px] font-extrabold disabled:opacity-40 cursor-pointer whitespace-nowrap tabular-nums ${
                     premonitionCount > 0
                       ? 'border-violet-400/55 bg-violet-500/18 text-cyan-200 hover:bg-violet-500/25'
                       : 'border-teal-500/40 text-teal-200 hover:bg-teal-500/12'
@@ -1472,14 +1557,20 @@ export function MpLeagueDashboard({
                 </button>
               </>
             )}
-            <button
-              type="button"
-              onClick={onLeaveRoom}
-              className="inline-flex items-center gap-1 rounded-lg border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer whitespace-nowrap"
+            <TwoTapConfirmButton
+              onConfirm={onLeaveRoom}
+              confirmLabel={
+                <>
+                  <LogOut className="w-3 h-3" />
+                  한 번 더 눌러 나가기
+                </>
+              }
+              className="min-h-8 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap"
+              idleClassName="border-line-strong text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
             >
               <LogOut className="w-3 h-3" />
               나가기
-            </button>
+            </TwoTapConfirmButton>
           </div>
         </div>
 
@@ -1540,11 +1631,35 @@ export function MpLeagueDashboard({
         )}
       </section>
 
-      {(errorMsg || hostMissing) && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
-          {hostMissing ? '방장 기기에서 시즌 데이터를 찾을 수 없습니다' : errorMsg}
+      {hostMissing ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2">
+          <span className="min-w-0 text-xs font-bold text-rose-200 break-keep">
+            이 기기에서 시즌 데이터를 찾을 수 없습니다 · 시즌을 시작한 기기에서 열어 주세요
+          </span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            {onRetryHostLoad && (
+              <button
+                type="button"
+                onClick={onRetryHostLoad}
+                className="btn-ghost min-h-8 px-2.5 text-[11px] border-rose-400/40 text-rose-200 hover:bg-rose-500/10"
+              >
+                다시 시도
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onLeaveRoom}
+              className="btn-ghost min-h-8 px-2.5 text-[11px]"
+            >
+              나가기
+            </button>
+          </div>
         </div>
-      )}
+      ) : errorMsg ? (
+        <div className="rounded-lg border border-rose-500/40 bg-rose-950/25 px-3.5 py-2 text-xs font-bold text-rose-200">
+          {errorMsg}
+        </div>
+      ) : null}
 
       {!isHost &&
         hostPlayerId &&
@@ -1556,17 +1671,17 @@ export function MpLeagueDashboard({
         </div>
       )}
 
-      {pauseText && (
+      {(pauseText || showLockNotes) && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-400/35 bg-amber-500/[0.07] px-3.5 py-1.5">
           <div className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-amber-200 break-keep">
             <Pause className="w-3.5 h-3.5 shrink-0" />
-            {pauseText}
+            {pauseText ?? <MpLockNotesText notes={lockNotes} />}
           </div>
           {canForceResume && (
             <button
               type="button"
               onClick={onForceResume}
-              className="whitespace-nowrap rounded-lg border border-amber-400/45 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
+              className="min-h-8 whitespace-nowrap rounded-lg border border-amber-400/45 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
             >
               강제 재개
             </button>
@@ -1580,6 +1695,136 @@ export function MpLeagueDashboard({
           <span>전술 수정 완료 · 변경된 전술은 다음 경기부터 적용됩니다</span>
         </div>
       )}
+
+      {/* v12.77 key moments wait here as chips (no popup over the auto loop) */}
+      {(softInjuryCount > 0 ||
+        softAdaptationKey ||
+        softPremonitionKey ||
+        ((keyMomentBigMatch || keyMomentLosingStreak) && flow.kind === 'auto' && mySquad)) &&
+        !tickerPlaying &&
+        !live.cast && (
+          <div id="mpl-key-moment-chips" className="flex flex-wrap items-center gap-1.5">
+            {keyMomentBigMatch && flow.kind === 'auto' && mySquad && (
+              <button
+                type="button"
+                onClick={() => openSquadEditor('pitch')}
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-amber-400/45 bg-amber-500/10 px-2.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
+              >
+                <Swords className="w-3.5 h-3.5" />
+                빅매치 · {clubsById[myLive?.nextOpponentId ?? '']?.shortName ?? '다음 상대'} · 전술
+              </button>
+            )}
+            {keyMomentLosingStreak && flow.kind === 'auto' && mySquad && (
+              <button
+                type="button"
+                onClick={() => openSquadEditor('pitch')}
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-2.5 text-[11px] font-bold text-rose-200 transition-colors duration-150 hover:bg-rose-500/12 cursor-pointer"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                3연패 · 전술 점검
+              </button>
+            )}
+            {softInjuryCount > 0 && mySquad && (
+              <button
+                type="button"
+                onClick={() => {
+                  onInjuryAck();
+                  openSquadEditor('pitch');
+                }}
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-2.5 text-[11px] font-bold text-rose-200 transition-colors duration-150 hover:bg-rose-500/12 cursor-pointer"
+              >
+                🩹 부상 {softInjuryCount}명 · 확인
+              </button>
+            )}
+            {softAdaptationKey && (
+              <button
+                type="button"
+                onClick={() => setOpenAdaptationKey(softAdaptationKey)}
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/[0.07] px-2.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/12 cursor-pointer"
+              >
+                <Zap className="w-3.5 h-3.5" />
+                전술 간파 경고
+              </button>
+            )}
+            {softPremonitionKey && (
+              <button
+                type="button"
+                onClick={() => setOpenPremonitionKey(softPremonitionKey)}
+                className="inline-flex min-h-8 items-center gap-1 rounded-md border border-violet-400/40 bg-violet-500/[0.07] px-2.5 text-[11px] font-bold text-violet-200 transition-colors duration-150 hover:bg-violet-500/12 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                각성 조짐
+              </button>
+            )}
+          </div>
+        )}
+
+      {/* v12.77 UCL knockout prep that does not stop the screen (2nd legs, friend ties, spectators) */}
+      {uclKoFlowKey &&
+        uclKoPrepMode &&
+        uclKoPrepMode !== 'blocking' &&
+        flow.kind === 'consent' &&
+        !tickerPlaying &&
+        !live.cast &&
+        uclPreviewOpenKey !== uclKoFlowKey && (
+          <div
+            id="mpl-ucl-ko-prep-banner"
+            className="rounded-lg border border-sky-500/30 bg-ucl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5"
+          >
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <PixelTrophySvg variant="ucl" size={20} />
+              <span className="text-xs font-extrabold text-sky-200 break-keep">{flow.label}</span>
+              {uclKoPrepMode === 'auto_leg2' && !uclKoAcked && (
+                <MpAutoReadyCountdown
+                  // (back from the squad editor the count starts again, so a manager can still look it over)
+                  key={`${uclKoFlowKey}:${editorOpen || squadSaving ? 'editing' : 'ready'}`}
+                  seconds={MP_UCL_LEG2_AUTO_READY_SECONDS}
+                  paused={editorOpen || squadSaving}
+                  onExpire={handleUclLeg2AutoReady}
+                />
+              )}
+              {uclKoPrepMode === 'friend_tie' && (
+                <span className="hud-chip border-amber-400/45 bg-amber-500/10 text-amber-200">
+                  <Swords className="w-3 h-3" />
+                  친구 맞대결 · 맞대결 전술실에서 준비
+                </span>
+              )}
+              {(uclKoPrepMode === 'spectate' || uclKoAcked) && (
+                <span className="text-[11px] font-bold text-slate-400 break-keep">
+                  {(() => {
+                    const req =
+                      flow.requiredClubIds && flow.requiredClubIds.length > 0
+                        ? flow.requiredClubIds
+                        : [];
+                    const waiting = pendingAckNames(flow.key, req);
+                    return waiting.length > 0 ? `${waiting.join(', ')} 준비 대기` : '곧 시작';
+                  })()}
+                </span>
+              )}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setUclPreviewOpenKey(uclKoFlowKey)}
+                className="btn-ghost gap-1.5 px-3 py-2 text-xs border-sky-400/40 text-sky-200 hover:bg-sky-500/10"
+              >
+                <Shield className="w-3.5 h-3.5" />
+                {uclKoPrepMode === 'spectate' ? '대진 보기' : '전술실 열기'}
+              </button>
+              {uclKoPrepMode === 'auto_leg2' && !uclKoAcked && (
+                <button
+                  id="mpl-consent-btn"
+                  type="button"
+                  onClick={() => onAck(uclKoFlowKey)}
+                  className="btn-primary gap-1.5 px-4 py-2 text-xs"
+                >
+                  <Check className="w-3.5 h-3.5" />
+                  준비 완료
+                </button>
+              )}
+            </div>
+          </div>
+        )}
 
       {isUclStage && !isUclKnockout && flow.kind === 'consent' && !tickerPlaying && !live.cast && (() => {
         const allEliminated = Boolean(flow.allEliminated);
@@ -1892,7 +2137,7 @@ export function MpLeagueDashboard({
                 <button
                   type="button"
                   onClick={() => setShowPastUclRound((prev) => !prev)}
-                  className="btn-ghost min-w-0 gap-1.5 px-2.5 py-1.5 text-[11px] border-sky-500/30 text-sky-200 hover:bg-sky-500/10"
+                  className="min-h-8 btn-ghost min-w-0 gap-1.5 px-2.5 py-1.5 text-[11px] border-sky-500/30 text-sky-200 hover:bg-sky-500/10"
                 >
                   {showPastUclRound ? (
                     <ChevronUp className="h-3.5 w-3.5" />
@@ -2430,6 +2675,7 @@ export function MpLeagueDashboard({
             onSaveSquad={onSaveSquadAsync ?? onSaveSquad}
             onAck={onAck}
             onInspectPlayer={(player) => setInspected({ player })}
+            onClose={uclKoPrepMode === 'blocking' ? undefined : () => setUclPreviewOpenKey(null)}
           />
         );
       })()}

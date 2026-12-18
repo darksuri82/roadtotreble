@@ -4420,6 +4420,11 @@ export function resimulateRemainingSecondHalf(params: {
   homeRoster: Player[];
   awayRoster: Player[];
   userContext: UserMatchContext;
+  /**
+   * v12.77 synced PvP: the other human manager's live context (1v1 · multi-league friend match). Left out
+   * (single, story, dream) the opponent side reads as the club it always did, so those results never move.
+   */
+  opponentUserContext?: UserMatchContext;
   rng?: () => number;
 }): MatchResult {
   const {
@@ -4433,6 +4438,7 @@ export function resimulateRemainingSecondHalf(params: {
     homeRoster,
     awayRoster,
     userContext,
+    opponentUserContext,
     rng = Math.random,
   } = params;
 
@@ -4489,16 +4495,31 @@ export function resimulateRemainingSecondHalf(params: {
     awayRoster,
     isHomeUser,
     isAwayUser,
-    userContext: {
-      ...userContext,
-      halftimeAdjusted: true,
-      halftimeSubsMade: allSubsSoFar.length,
-    },
+    // v12.77 synced PvP: each side keeps the half-time state its barrier gave it (a live order from one
+    // manager never hands the other a half-time bonus or takes away his subs). Single / story / dream pass no
+    // opponent context and keep the old reading: any live change counts as an adjustment.
+    userContext: opponentUserContext
+      ? {
+          ...userContext,
+          halftimeSubsMade: Math.max(userContext.halftimeSubsMade ?? 0, allSubsSoFar.length),
+        }
+      : {
+          ...userContext,
+          halftimeAdjusted: true,
+          halftimeSubsMade: allSubsSoFar.length,
+        },
+    opponentUserContext,
     isSecondHalf: true,
     scoreDiffHome: homeGoalsSoFar - awayGoalsSoFar,
     evalMinute: midRemaining,
     enteredAtMinute,
+    opponentEnteredAtMinute: opponentUserContext
+      ? Object.fromEntries((opponentUserContext.halftimeSubIds ?? []).map((id) => [id, 45]))
+      : undefined,
   });
+  const opponentFreshSubEntryMap = opponentUserContext
+    ? new Map<string, number>((opponentUserContext.halftimeSubIds ?? []).map((id) => [id, 45]))
+    : undefined;
 
   const { lambdaHome, lambdaAway } = computeExpectedGoals(
     resolved.home,
@@ -4520,11 +4541,24 @@ export function resimulateRemainingSecondHalf(params: {
   // v12.51 a man already sent off takes no part in the rest of the half
   const { sentOff: sentOffSoFar } = collectMatchDiscipline(keptEvents);
   const homeEventRosterRem = (
-    isHomeUser ? applyUserSynergyToRoster(homeRoster, userContext) : homeRoster
+    isHomeUser
+      ? applyUserSynergyToRoster(homeRoster, userContext)
+      : opponentUserContext
+        ? applyUserSynergyToRoster(homeRoster, opponentUserContext)
+        : homeRoster
   ).filter((p) => !sentOffSoFar.has(p.id));
   const awayEventRosterRem = (
-    isAwayUser ? applyUserSynergyToRoster(awayRoster, userContext) : awayRoster
+    isAwayUser
+      ? applyUserSynergyToRoster(awayRoster, userContext)
+      : opponentUserContext
+        ? applyUserSynergyToRoster(awayRoster, opponentUserContext)
+        : awayRoster
   ).filter((p) => !sentOffSoFar.has(p.id));
+  // v12.77 a human opponent's goals carry his own manager trait (an AI side keeps the old reading)
+  const homeTraitRem =
+    !isHomeUser && opponentUserContext ? opponentUserContext.managerTraitId : userContext.managerTraitId;
+  const awayTraitRem =
+    !isAwayUser && opponentUserContext ? opponentUserContext.managerTraitId : userContext.managerTraitId;
 
   const remStart = Math.min(89, safeFrom + 1);
   const remEvents: MatchEvent[] =
@@ -4537,11 +4571,11 @@ export function resimulateRemainingSecondHalf(params: {
             roster: homeEventRosterRem,
             defendingRoster: awayEventRosterRem,
             tactic: resolved.homeTactic,
-            managerTraitId: userContext.managerTraitId,
+            managerTraitId: homeTraitRem,
             isUser: isHomeUser,
             minStart: remStart,
             maxMinute: 89,
-            freshSubEntryMinute: isHomeUser ? freshSubEntryMap : undefined,
+            freshSubEntryMinute: isHomeUser ? freshSubEntryMap : opponentFreshSubEntryMap,
             markedTargetId: resolved.homeMarkedTargetId,
             markedTargetMult: resolved.homeMarkedTargetMult,
             playerShareModifiers: resolved.homeShareModifiers,
@@ -4555,11 +4589,11 @@ export function resimulateRemainingSecondHalf(params: {
             roster: awayEventRosterRem,
             defendingRoster: homeEventRosterRem,
             tactic: resolved.awayTactic,
-            managerTraitId: userContext.managerTraitId,
+            managerTraitId: awayTraitRem,
             isUser: isAwayUser,
             minStart: remStart,
             maxMinute: 89,
-            freshSubEntryMinute: isAwayUser ? freshSubEntryMap : undefined,
+            freshSubEntryMinute: isAwayUser ? freshSubEntryMap : opponentFreshSubEntryMap,
             markedTargetId: resolved.awayMarkedTargetId,
             markedTargetMult: resolved.awayMarkedTargetMult,
             playerShareModifiers: resolved.awayShareModifiers,
@@ -4715,6 +4749,8 @@ export function resimulateRemainingFirstHalf(params: {
   homeRoster: Player[];
   awayRoster: Player[];
   userContext: UserMatchContext;
+  /** v12.77 synced PvP: the other human manager's live context (see `resimulateRemainingSecondHalf`). */
+  opponentUserContext?: UserMatchContext;
   rng?: () => number;
 }): LiveHalftimeState {
   const {
@@ -4725,6 +4761,7 @@ export function resimulateRemainingFirstHalf(params: {
     homeRoster,
     awayRoster,
     userContext,
+    opponentUserContext,
     rng = Math.random,
   } = params;
 
@@ -4754,6 +4791,7 @@ export function resimulateRemainingFirstHalf(params: {
     isHomeUser,
     isAwayUser,
     userContext,
+    opponentUserContext,
     isSecondHalf: false,
     scoreDiffHome: elapsedHomeGoals - elapsedAwayGoals,
     evalMinute: midRemaining,
@@ -4777,10 +4815,18 @@ export function resimulateRemainingFirstHalf(params: {
 
   const homeEventRoster = isHomeUser
     ? applyUserSynergyToRoster(homeRoster, userContext)
-    : homeRoster;
+    : opponentUserContext
+      ? applyUserSynergyToRoster(homeRoster, opponentUserContext)
+      : homeRoster;
   const awayEventRoster = isAwayUser
     ? applyUserSynergyToRoster(awayRoster, userContext)
-    : awayRoster;
+    : opponentUserContext
+      ? applyUserSynergyToRoster(awayRoster, opponentUserContext)
+      : awayRoster;
+  const homeTraitRem1 =
+    !isHomeUser && opponentUserContext ? opponentUserContext.managerTraitId : userContext.managerTraitId;
+  const awayTraitRem1 =
+    !isAwayUser && opponentUserContext ? opponentUserContext.managerTraitId : userContext.managerTraitId;
 
   const remStart = Math.min(44, safeFrom + 1);
   const remEvents: MatchEvent[] =
@@ -4793,7 +4839,7 @@ export function resimulateRemainingFirstHalf(params: {
             roster: homeEventRoster,
             defendingRoster: awayEventRoster,
             tactic: resolved.homeTactic,
-            managerTraitId: userContext.managerTraitId,
+            managerTraitId: homeTraitRem1,
             isUser: isHomeUser,
             minStart: remStart,
             maxMinute: 44,
@@ -4810,7 +4856,7 @@ export function resimulateRemainingFirstHalf(params: {
             roster: awayEventRoster,
             defendingRoster: homeEventRoster,
             tactic: resolved.awayTactic,
-            managerTraitId: userContext.managerTraitId,
+            managerTraitId: awayTraitRem1,
             isUser: isAwayUser,
             minStart: remStart,
             maxMinute: 44,

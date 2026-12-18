@@ -76,7 +76,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
       <button
         type="button"
         onClick={onLeaveRoom}
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
+        className="min-h-8 inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-line-strong px-2.5 py-1.5 text-[11px] font-bold text-slate-400 transition-colors duration-150 hover:border-rose-500/40 hover:text-rose-300 cursor-pointer"
       >
         <LogOut className="w-3 h-3" />
         나가기
@@ -128,7 +128,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                 MANAGER_TRAIT_LIST[pickUiRandomIndex(MANAGER_TRAIT_LIST.length)];
               if (picked) setTraitId(picked.id);
             }}
-            className="btn-ghost px-3 py-1.5 text-xs"
+            className="min-h-8 btn-ghost px-3 py-1.5 text-xs"
           >
             <Dices className="w-3.5 h-3.5 text-amber-400" />
             랜덤 추천
@@ -183,7 +183,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                   type="button"
                   disabled={iAmReady}
                   onClick={() => setFormationDraft(f.id)}
-                  className={`min-w-0 rounded-lg border py-1.5 px-1 text-[10.5px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
+                  className={`min-h-8 min-w-0 rounded-lg border py-1.5 px-1 text-[10.5px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
                     formationDraft === f.id
                       ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                       : 'border-line bg-raised text-slate-400 hover:text-slate-200'
@@ -207,7 +207,7 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
                   type="button"
                   disabled={iAmReady}
                   onClick={() => setTacticDraft(t.id)}
-                  className={`min-w-0 rounded-lg border py-1.5 px-0.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
+                  className={`min-h-8 min-w-0 rounded-lg border py-1.5 px-0.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:cursor-default ${
                     tacticDraft === t.id
                       ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                       : 'border-line bg-raised text-slate-400 hover:text-slate-200'

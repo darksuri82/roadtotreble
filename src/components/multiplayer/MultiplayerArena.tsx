@@ -24,10 +24,30 @@ import {
   simulateSecondHalf,
 } from '../../engine/matchEngine';
 import type { UserMatchContext } from '../../engine/matchEngine';
+import { createMatchRng } from '../../engine/matchSeed';
+import {
+  applyPlayerTacticsEdit,
+  describeTouchlineChange,
+  markMpLiveOrderConsumed,
+  mpLiveHalfOf,
+  MP_LIVE_ORDER_MAX_PER_SIDE,
+  mpLiveOrderKey,
+  nextMpLiveOrderSeq,
+  playerTacticsSignature,
+  playMpLiveOrder,
+  readMpLiveOrderOutcome,
+  readPendingMpLiveOrder,
+  resolveMpLiveOrderMinute,
+  sanitizeMpPlayerTactics,
+  sanitizeMpTeamStyle,
+} from '../../engine/mpTacticsSync';
+import type { PlayerTacticsEdit } from '../../engine/mpTacticsSync';
 import {
   appendTouchlineSegment,
   sanitizeTouchlineDirectives,
 } from '../../engine/staminaEngine';
+import { buildHalftimeTacticalHint } from '../../engine/tacticEngine';
+import { setTeamStyleAxisLevel } from '../../engine/teamStyleEngine';
 import {
   clearLocalMpDraft,
   clearMyTacticBarrier,
@@ -90,21 +110,37 @@ import type {
   MpRoomSettings,
   MpRoomSnapshot,
   MpTacticBarrierPhase,
+  MpTacticSubmission,
 } from '../../types/multiplayer';
 import { normalizeMpLeagueSettings } from '../../types/mpLeague';
 import type { Player, SubPosition } from '../../types/player';
+import type { PlayerTacticsConfig, TeamStyleAxisId, TeamStyleTweaks } from '../../types/tactics';
+import { createDefaultPlayerTacticsConfig } from '../../types/tactics';
 import { MatchDetailModal } from '../common/MatchDetailModal';
 import type { SlotRef } from '../common/PitchBoard';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
+import { TwoTapConfirmButton } from '../common/TwoTapConfirmButton';
 import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
 import { MatchReportPanel } from '../league/MatchReportPanel';
 import { MpLeagueRoot } from './league/MpLeagueRoot';
 import { MpPostMatchManagerPopup } from './MpPostMatchManagerPopup';
+import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 import { MultiplayerBlindDraft } from './MultiplayerBlindDraft';
 import { MultiplayerLobby } from './MultiplayerLobby';
 import { PreKickoffRevealModal } from './PreKickoffRevealModal';
+import { useMpLiveSyncLag } from './useMpLiveSyncLag';
+
+const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
+/** v12.77 how long a dropped-out guest may keep a break waiting before his unchanged plan is locked */
+const MP_ABSENT_BREAK_GRACE_MS = 30_000;
+/** v12.77 a guest screen that already closed the match answers no break: the host locks its plan after this */
+const MP_CLOSED_GUEST_BREAK_GRACE_MS = 4_000;
+/** v12.77 the longest the host's rematch waits for the guest's report ack */
+const MP_REMATCH_ACK_WAIT_MS = 45_000;
+/** v12.77 a reloaded screen cannot tell how far behind it is: its 2nd-half orders of a league match close */
+const MP_RELOADED_SCREEN_ORDER_NOTE = '재접속 화면 · 후반 지시 마감';
 
 function buildClubFromLineup(params: {
   id: string;
@@ -159,6 +195,9 @@ function buildHumanMatchContext(params: {
   firstHalfStarters?: Player[];
   touchlineDirectives?: LiveTouchlineDirectives;
   touchlineTimeline?: LiveTouchlineSegment[];
+  /** v12.77 the manager's individual roles · team style (cleaned by the host; null = none) */
+  playerTactics?: PlayerTacticsConfig | null;
+  teamStyle?: TeamStyleTweaks | null;
 }): UserMatchContext {
   const chem = calculateChemistry(
     params.formation,
@@ -194,9 +233,32 @@ function buildHumanMatchContext(params: {
     allowAutoSubs: false,
     touchlineDirectives: params.touchlineDirectives,
     touchlineTimeline: params.touchlineTimeline,
+    playerTactics: params.playerTactics ?? null,
+    teamStyle: params.teamStyle ?? null,
     opponentRank: 1,
     competition: 'ucl',
   };
+}
+
+/**
+ * v12.77 a side's roles for the next half: what the barrier sent (cleaned against its XI and bench), or
+ * the ones already in play when the submission carries none (older clients).
+ */
+function resolveBarrierPlayerTactics(
+  sub: Pick<MpTacticSubmission, 'playerTactics'> | null | undefined,
+  prev: PlayerTacticsConfig | null | undefined,
+  starters: Player[],
+  bench: Player[],
+): PlayerTacticsConfig | null {
+  const raw = sub && sub.playerTactics !== undefined ? sub.playerTactics : prev;
+  return sanitizeMpPlayerTactics(raw, starters, bench);
+}
+
+function resolveBarrierTeamStyle(
+  sub: Pick<MpTacticSubmission, 'teamStyle'> | null | undefined,
+  prev: TeamStyleTweaks | null | undefined,
+): TeamStyleTweaks | null {
+  return sanitizeMpTeamStyle(sub && sub.teamStyle !== undefined ? sub.teamStyle : prev);
 }
 
 function diffSubstitutions(
@@ -314,6 +376,22 @@ export function MultiplayerArena() {
   );
   const [myTouchlineDirectives, setMyTouchlineDirectives] =
     useState<LiveTouchlineDirectives>({ tempo: 'balanced', manMark: null });
+  // v12.77 my individual roles · team style (sent with every barrier and mid-half order)
+  const [myPlayerTactics, setMyPlayerTactics] = useState<PlayerTacticsConfig | null>(null);
+  const myPlayerTacticsRef = useRef<PlayerTacticsConfig | null>(null);
+  const [myTeamStyle, setMyTeamStyle] = useState<TeamStyleTweaks | null>(null);
+  // v12.77 my last mid-half order (its chip on the broadcast until the host plays it)
+  const [myLiveOrder, setMyLiveOrder] = useState<{
+    key: string | null;
+    matchId: string;
+    label: string;
+    atMinute: number | null;
+    note?: string;
+  } | null>(null);
+  // v12.77 host only: the minute its own pitch reached (orders are timed ahead of both screens)
+  const hostMinuteRef = useRef(0);
+  const liveOrderBusyRef = useRef<string | null>(null);
+  const [liveOrderRetryTick, setLiveOrderRetryTick] = useState(0);
   const [localPhaseOverride, setLocalPhaseOverride] = useState<MpMatchPhase | null>(
     null,
   );
@@ -331,6 +409,10 @@ export function MultiplayerArena() {
   } | null>(null);
 
   const syncedSquadKeyRef = useRef<string | null>(null);
+  const commitMyPlayerTactics = useCallback((next: PlayerTacticsConfig | null) => {
+    myPlayerTacticsRef.current = next;
+    setMyPlayerTactics(next);
+  }, []);
   const lastRemoteMatchPhaseRef = useRef<string | null>(null);
   const transitionGuardRef = useRef<Set<string>>(new Set());
   const autoJoinedRef = useRef(false);
@@ -524,21 +606,47 @@ export function MultiplayerArena() {
       const key = `tactics:${room.id}:${draftGen}:${matchNum}`;
       if (syncedSquadKeyRef.current !== key) {
         syncedSquadKeyRef.current = key;
-        setMyFormation(myRow.lineup_payload.formation);
-        setMyTactic(myRow.lineup_payload.defaultTactic);
-        setMyStarters([...myRow.lineup_payload.starters]);
-        setMyBench([...myRow.lineup_payload.bench]);
-        setMyTouchlineDirectives(
+        const payload = myRow.lineup_payload;
+        // v12.77 a reload after locking shows the lineup that was actually locked (not the draft one)
+        const lockedSub =
           myRow.tactic_submission?.barrierKey === `pre_match:${draftGen}:${matchNum}` &&
-            myRow.tactic_submission.touchlineDirectives
-            ? myRow.tactic_submission.touchlineDirectives
-            : { tempo: 'balanced', manMark: null },
+          myRow.tactic_submission.starters?.length === 11
+            ? myRow.tactic_submission
+            : null;
+        const benchSize = Math.max(5, payload.bench.length);
+        const nextStarters: (Player | null)[] = lockedSub ? [...lockedSub.starters] : [...payload.starters];
+        const nextBench: (Player | null)[] = lockedSub
+          ? [
+              ...lockedSub.bench,
+              ...Array.from({ length: Math.max(0, benchSize - lockedSub.bench.length) }, () => null),
+            ]
+          : [...payload.bench];
+        setMyFormation(lockedSub?.formation ?? payload.formation);
+        setMyTactic(lockedSub?.tactic ?? payload.defaultTactic);
+        setMyStarters(nextStarters);
+        setMyBench(nextBench);
+        setMyTouchlineDirectives(
+          lockedSub?.touchlineDirectives ?? { tempo: 'balanced', manMark: null },
         );
+        commitMyPlayerTactics(
+          sanitizeMpPlayerTactics(
+            lockedSub && lockedSub.playerTactics !== undefined ? lockedSub.playerTactics : payload.playerTactics,
+            nextStarters,
+            nextBench,
+          ),
+        );
+        setMyTeamStyle(
+          sanitizeMpTeamStyle(
+            lockedSub && lockedSub.teamStyle !== undefined ? lockedSub.teamStyle : payload.teamStyle,
+          ),
+        );
+        setMyLiveOrder(null);
         setLocalPhaseOverride(null);
         setLocalCommittedMatchId(null);
         setSubmittingBarrier(null);
       }
-    } else if (isMatchLiveNow && matchState) {
+    } else if (matchState && (isMatchLiveNow || matchState.phase === 'finished')) {
+      // (a reload into a finished match replays it with the lineup that played, not an empty one)
       const key = `live:${matchState.matchId}:${matchState.phase}`;
       if (syncedSquadKeyRef.current !== key) {
         syncedSquadKeyRef.current = key;
@@ -552,9 +660,14 @@ export function MultiplayerArena() {
           ? matchState.hostTouchlineDirectives
           : matchState.guestTouchlineDirectives;
         setMyTouchlineDirectives(remoteDir ?? { tempo: 'balanced', manMark: null });
+        commitMyPlayerTactics(
+          (isHost ? matchState.hostPlayerTactics : matchState.guestPlayerTactics) ?? null,
+        );
+        setMyTeamStyle((isHost ? matchState.hostTeamStyle : matchState.guestTeamStyle) ?? null);
+        setMyLiveOrder(null);
       }
     }
-  }, [room, myRow, isHost, matchState, isMatchLiveNow, isMatchFinishedNow]);
+  }, [room, myRow, isHost, matchState, isMatchLiveNow, isMatchFinishedNow, commitMyPlayerTactics]);
 
   // When Host advances authoritative matchState.phase, clear local phase override so both clients sync!
   useEffect(() => {
@@ -565,7 +678,15 @@ export function MultiplayerArena() {
     const remoteKey = `${matchState.matchId}:${matchState.phase}`;
     if (lastRemoteMatchPhaseRef.current !== remoteKey) {
       lastRemoteMatchPhaseRef.current = remoteKey;
-      setLocalPhaseOverride(null);
+      // v12.77 the host's "report" click marks the match finished: a screen still playing (penalties,
+      // a late goal) keeps its own phase until its own report button
+      // (a screen waiting in a locker for a break that will never come — the match ended — leaves it)
+      if (matchState.phase !== 'finished') setLocalPhaseOverride(null);
+      else {
+        setLocalPhaseOverride((prev) =>
+          prev === 'halftime' || prev === 'extra_time_break' || prev === 'extra_time_ht' ? null : prev,
+        );
+      }
       setSubmittingBarrier(null);
     }
   }, [matchState]);
@@ -673,6 +794,22 @@ export function MultiplayerArena() {
         gSub.tactic,
       );
 
+      // v12.77 individual roles · team style travel with the pre-match lock (or the draft payload)
+      const hostPlayerTactics = resolveBarrierPlayerTactics(
+        hSub,
+        hostRow.lineup_payload.playerTactics,
+        hSub.starters,
+        hSub.bench,
+      );
+      const guestPlayerTactics = resolveBarrierPlayerTactics(
+        gSub,
+        guestRow.lineup_payload.playerTactics,
+        gSub.starters,
+        gSub.bench,
+      );
+      const hostTeamStyle = resolveBarrierTeamStyle(hSub, hostRow.lineup_payload.teamStyle);
+      const guestTeamStyle = resolveBarrierTeamStyle(gSub, guestRow.lineup_payload.teamStyle);
+
       const hostCtx = buildHumanMatchContext({
         clubId: MP_HOST_TEAM_ID,
         formation: hSub.formation,
@@ -682,6 +819,8 @@ export function MultiplayerArena() {
         managerTraitId: hostTrait,
         touchlineDirectives: hostTouchline,
         touchlineTimeline: hostTimeline,
+        playerTactics: hostPlayerTactics,
+        teamStyle: hostTeamStyle,
       });
       const guestCtx = buildHumanMatchContext({
         clubId: MP_GUEST_TEAM_ID,
@@ -692,6 +831,8 @@ export function MultiplayerArena() {
         managerTraitId: guestTrait,
         touchlineDirectives: guestTouchline,
         touchlineTimeline: guestTimeline,
+        playerTactics: guestPlayerTactics,
+        teamStyle: guestTeamStyle,
       });
 
       const matchId = `mp-${room.code}-m${matchNumber}-${Date.now()}`;
@@ -711,6 +852,8 @@ export function MultiplayerArena() {
         awayRoster: gSub.starters,
         userContext: hostCtx,
         opponentUserContext: guestCtx,
+        // v12.77 a seeded half (no unseeded random): the same match id always plays the same match
+        rng: createMatchRng(`${matchId}:h1`),
       });
 
       const liveHalftime: LiveHalftimeState = {
@@ -747,6 +890,13 @@ export function MultiplayerArena() {
         guestTouchlineDirectives: guestTouchline,
         hostTouchlineTimeline: hostTimeline,
         guestTouchlineTimeline: guestTimeline,
+        hostPlayerTactics,
+        guestPlayerTactics,
+        hostTeamStyle,
+        guestTeamStyle,
+        appliedLiveOrderKeys: [],
+        liveOrderLastSeq: {},
+        liveOrderLog: [],
         liveHalftime,
         finalResult: null,
         seriesWins,
@@ -777,6 +927,8 @@ export function MultiplayerArena() {
     if (!isHost || !room || !isMatchLiveNow || !matchState) return;
     if (matchState.phase !== 'first_half') return;
     if (!hostRow || !guestRow) return;
+    // v12.77 a mid-half order being published first (its match state must not be overwritten)
+    if (liveOrderBusyRef.current) return;
 
     const barrierKey = `halftime:${matchState.matchId}`;
     const hSub = hostRow.tactic_submission;
@@ -854,6 +1006,21 @@ export function MultiplayerArena() {
         gSub.formation !== matchState.guestFormation ||
         guestSubsDiff.length > 0;
 
+      const hostPlayerTactics = resolveBarrierPlayerTactics(
+        hSub,
+        matchState.hostPlayerTactics,
+        hSub.starters,
+        hSub.bench,
+      );
+      const guestPlayerTactics = resolveBarrierPlayerTactics(
+        gSub,
+        matchState.guestPlayerTactics,
+        gSub.starters,
+        gSub.bench,
+      );
+      const hostTeamStyle = resolveBarrierTeamStyle(hSub, matchState.hostTeamStyle);
+      const guestTeamStyle = resolveBarrierTeamStyle(gSub, matchState.guestTeamStyle);
+
       const hostCtx = buildHumanMatchContext({
         clubId: MP_HOST_TEAM_ID,
         formation: hSub.formation,
@@ -861,6 +1028,8 @@ export function MultiplayerArena() {
         starters: hSub.starters,
         bench: hSub.bench,
         managerTraitId: matchState.hostManagerTraitId,
+        playerTactics: hostPlayerTactics,
+        teamStyle: hostTeamStyle,
         halftimeAdjusted: hostHtAdjusted,
         halftimeSubsMade: hostSubsDiff.length,
         halftimeSubIds: hostSubsDiff.map((s) => s.inPlayerId),
@@ -875,6 +1044,8 @@ export function MultiplayerArena() {
         starters: gSub.starters,
         bench: gSub.bench,
         managerTraitId: matchState.guestManagerTraitId,
+        playerTactics: guestPlayerTactics,
+        teamStyle: guestTeamStyle,
         halftimeAdjusted: guestHtAdjusted,
         halftimeSubsMade: guestSubsDiff.length,
         halftimeSubIds: guestSubsDiff.map((s) => s.inPlayerId),
@@ -898,6 +1069,7 @@ export function MultiplayerArena() {
           outPlayerName: s.outPlayerName,
           inPlayerName: s.inPlayerName,
         })),
+        rng: createMatchRng(`${matchState.matchId}:h2`),
       });
 
       const labeledResult: MatchResult = {
@@ -919,10 +1091,16 @@ export function MultiplayerArena() {
         guestBench: gSub.bench,
         hostHalftimeSubIds: hostSubsDiff.map((s) => s.inPlayerId),
         guestHalftimeSubIds: guestSubsDiff.map((s) => s.inPlayerId),
+        hostHalftimeAdjusted: hostHtAdjusted,
+        guestHalftimeAdjusted: guestHtAdjusted,
         hostTouchlineDirectives: hostTouchline,
         guestTouchlineDirectives: guestTouchline,
         hostTouchlineTimeline: hostTimeline,
         guestTouchlineTimeline: guestTimeline,
+        hostPlayerTactics,
+        guestPlayerTactics,
+        hostTeamStyle,
+        guestTeamStyle,
         liveHalftime: {
           ...matchState.liveHalftime,
           phase: 'second_half',
@@ -957,6 +1135,8 @@ export function MultiplayerArena() {
       return;
     }
     if (!hostRow || !guestRow) return;
+    // v12.77 a mid-half order being published first (its match state must not be overwritten)
+    if (liveOrderBusyRef.current) return;
 
     const barrierKey = `extra_time_break:${matchState.matchId}`;
     const hSub = hostRow.tactic_submission;
@@ -1022,6 +1202,21 @@ export function MultiplayerArena() {
         gSub.tactic,
         matchState.guestTactic,
       );
+      // v12.77 roles / team style changed in the extra-time locker (or a late order deferred to it)
+      const hostPlayerTactics = resolveBarrierPlayerTactics(
+        hSub,
+        matchState.hostPlayerTactics,
+        hSub.starters,
+        hSub.bench,
+      );
+      const guestPlayerTactics = resolveBarrierPlayerTactics(
+        gSub,
+        matchState.guestPlayerTactics,
+        gSub.starters,
+        gSub.bench,
+      );
+      const hostTeamStyle = resolveBarrierTeamStyle(hSub, matchState.hostTeamStyle);
+      const guestTeamStyle = resolveBarrierTeamStyle(gSub, matchState.guestTeamStyle);
 
       const hostCtx = buildHumanMatchContext({
         clubId: MP_HOST_TEAM_ID,
@@ -1030,6 +1225,8 @@ export function MultiplayerArena() {
         starters: hSub.starters,
         bench: hSub.bench,
         managerTraitId: matchState.hostManagerTraitId,
+        playerTactics: hostPlayerTactics,
+        teamStyle: hostTeamStyle,
         halftimeAdjusted: true,
         halftimeSubsMade: matchState.hostHalftimeSubIds.length + hostEtSubs.length,
         halftimeSubIds: matchState.hostHalftimeSubIds,
@@ -1044,6 +1241,8 @@ export function MultiplayerArena() {
         starters: gSub.starters,
         bench: gSub.bench,
         managerTraitId: matchState.guestManagerTraitId,
+        playerTactics: guestPlayerTactics,
+        teamStyle: guestTeamStyle,
         halftimeAdjusted: true,
         halftimeSubsMade: matchState.guestHalftimeSubIds.length + guestEtSubs.length,
         halftimeSubIds: matchState.guestHalftimeSubIds,
@@ -1062,6 +1261,7 @@ export function MultiplayerArena() {
         opponentUserContext: guestCtx,
         extraTimeSubIds: hostEtSubs,
         opponentExtraTimeSubIds: guestEtSubs,
+        rng: createMatchRng(`${matchState.matchId}:et1`),
       });
 
       const nextState: MpMatchState = {
@@ -1077,6 +1277,10 @@ export function MultiplayerArena() {
         guestBench: gSub.bench,
         hostEtSubIds: [...matchState.hostEtSubIds, ...hostEtSubs],
         guestEtSubIds: [...matchState.guestEtSubIds, ...guestEtSubs],
+        hostPlayerTactics,
+        guestPlayerTactics,
+        hostTeamStyle,
+        guestTeamStyle,
         hostTouchlineDirectives: hostTouchline,
         guestTouchlineDirectives: guestTouchline,
         hostTouchlineTimeline: hostTimeline,
@@ -1114,6 +1318,8 @@ export function MultiplayerArena() {
       return;
     }
     if (!hostRow || !guestRow) return;
+    // v12.77 a mid-half order being published first (its match state must not be overwritten)
+    if (liveOrderBusyRef.current) return;
 
     const barrierKey = `extra_time_ht:${matchState.matchId}`;
     const hSub = hostRow.tactic_submission;
@@ -1181,6 +1387,21 @@ export function MultiplayerArena() {
         gSub.tactic,
         matchState.guestTactic,
       );
+      // v12.77 roles / team style changed in the extra-time locker (or a late order deferred to it)
+      const hostPlayerTactics = resolveBarrierPlayerTactics(
+        hSub,
+        matchState.hostPlayerTactics,
+        hSub.starters,
+        hSub.bench,
+      );
+      const guestPlayerTactics = resolveBarrierPlayerTactics(
+        gSub,
+        matchState.guestPlayerTactics,
+        gSub.starters,
+        gSub.bench,
+      );
+      const hostTeamStyle = resolveBarrierTeamStyle(hSub, matchState.hostTeamStyle);
+      const guestTeamStyle = resolveBarrierTeamStyle(gSub, matchState.guestTeamStyle);
 
       const hostCtx = buildHumanMatchContext({
         clubId: MP_HOST_TEAM_ID,
@@ -1189,6 +1410,8 @@ export function MultiplayerArena() {
         starters: hSub.starters,
         bench: hSub.bench,
         managerTraitId: matchState.hostManagerTraitId,
+        playerTactics: hostPlayerTactics,
+        teamStyle: hostTeamStyle,
         halftimeAdjusted: true,
         halftimeSubsMade: matchState.hostHalftimeSubIds.length + allHostEtSubs.length,
         halftimeSubIds: matchState.hostHalftimeSubIds,
@@ -1203,6 +1426,8 @@ export function MultiplayerArena() {
         starters: gSub.starters,
         bench: gSub.bench,
         managerTraitId: matchState.guestManagerTraitId,
+        playerTactics: guestPlayerTactics,
+        teamStyle: guestTeamStyle,
         halftimeAdjusted: true,
         halftimeSubsMade: matchState.guestHalftimeSubIds.length + allGuestEtSubs.length,
         halftimeSubIds: matchState.guestHalftimeSubIds,
@@ -1221,6 +1446,7 @@ export function MultiplayerArena() {
         opponentUserContext: guestCtx,
         extraTimeSubIds: allHostEtSubs,
         opponentExtraTimeSubIds: allGuestEtSubs,
+        rng: createMatchRng(`${matchState.matchId}:et2`),
       });
 
       const nextState: MpMatchState = {
@@ -1236,6 +1462,10 @@ export function MultiplayerArena() {
         guestBench: gSub.bench,
         hostEtSubIds: allHostEtSubs,
         guestEtSubIds: allGuestEtSubs,
+        hostPlayerTactics,
+        guestPlayerTactics,
+        hostTeamStyle,
+        guestTeamStyle,
         hostTouchlineDirectives: hostTouchline,
         guestTouchlineDirectives: guestTouchline,
         hostTouchlineTimeline: hostTimeline,
@@ -1265,6 +1495,105 @@ export function MultiplayerArena() {
       })();
     }
   }, [isHost, room, matchState, hostRow, guestRow, isMatchLiveNow]);
+
+  // 6) v12.77 mid-half orders (either manager): the host plays the rest of the half again from a few
+  // minutes ahead of both screens, with both managers' live contexts, and publishes it (one at a time)
+  useEffect(() => {
+    if (!isHost || !room || !isMatchLiveNow || !matchState || !hostRow || !guestRow) return;
+    if (liveOrderBusyRef.current) return;
+    const half = mpLiveHalfOf(matchState.phase);
+    if (!half) return;
+    const sides = [
+      ['host', hostRow],
+      ['guest', guestRow],
+    ] as const;
+    for (const [side, row] of sides) {
+      const pending = readPendingMpLiveOrder(row.tactic_submission, matchState);
+      if (!pending || !pending.key.startsWith(`live:${matchState.matchId}:${side}:`)) continue;
+      const isHostSide = side === 'host';
+      const atMinute = resolveMpLiveOrderMinute({
+        half,
+        requestedMinute: pending.requestedMinute,
+        observedMinute: hostMinuteRef.current,
+      });
+      const hostClub = buildClubFromLineup({
+        id: MP_HOST_TEAM_ID,
+        profile: hostRow.club_profile,
+        formation: matchState.hostFormation,
+        tactic: matchState.hostTactic,
+        starters: matchState.hostStarters,
+        managerTraitId: matchState.hostManagerTraitId,
+        isUser: true,
+      });
+      const guestClub = buildClubFromLineup({
+        id: MP_GUEST_TEAM_ID,
+        profile: guestRow.club_profile,
+        formation: matchState.guestFormation,
+        tactic: matchState.guestTactic,
+        starters: matchState.guestStarters,
+        managerTraitId: matchState.guestManagerTraitId,
+        isUser: false,
+      });
+      const played =
+        atMinute === null
+          ? null
+          : playMpLiveOrder({
+              match: matchState,
+              side,
+              orderKey: pending.key,
+              atMinute,
+              directives:
+                pending.sub.touchlineDirectives ??
+                (isHostSide ? matchState.hostTouchlineDirectives : matchState.guestTouchlineDirectives) ?? {
+                  tempo: 'balanced',
+                  manMark: null,
+                },
+              playerTactics: pending.sub.playerTactics,
+              homeClub: hostClub,
+              awayClub: guestClub,
+              buildCtx: (ctxSide, extra) => {
+                const h = ctxSide === 'host';
+                const subIds = half === 2 ? (h ? matchState.hostHalftimeSubIds : matchState.guestHalftimeSubIds) : [];
+                return buildHumanMatchContext({
+                  clubId: h ? MP_HOST_TEAM_ID : MP_GUEST_TEAM_ID,
+                  formation: h ? matchState.hostFormation : matchState.guestFormation,
+                  tactic: h ? matchState.hostTactic : matchState.guestTactic,
+                  starters: h ? matchState.hostStarters : matchState.guestStarters,
+                  bench: h ? matchState.hostBench : matchState.guestBench,
+                  managerTraitId: h ? matchState.hostManagerTraitId : matchState.guestManagerTraitId,
+                  halftimeAdjusted:
+                    half === 2
+                      ? Boolean(h ? matchState.hostHalftimeAdjusted : matchState.guestHalftimeAdjusted)
+                      : false,
+                  halftimeSubsMade: subIds.length,
+                  halftimeSubIds: subIds,
+                  firstHalfStarters:
+                    half === 2 ? (h ? matchState.hostFirstHalfStarters : matchState.guestFirstHalfStarters) : undefined,
+                  touchlineDirectives: extra.touchlineDirectives,
+                  touchlineTimeline: extra.touchlineTimeline,
+                  playerTactics: extra.playerTactics,
+                  teamStyle: sanitizeMpTeamStyle(h ? matchState.hostTeamStyle : matchState.guestTeamStyle),
+                });
+              },
+              rng: createMatchRng(`${matchState.matchId}:${pending.key}`),
+            });
+      const nextState = played ?? markMpLiveOrderConsumed(matchState, pending.key);
+      liveOrderBusyRef.current = pending.key;
+      void (async () => {
+        const res = await publishMatchState(room.id, 'live_match', nextState);
+        const snap = res.error ? null : await fetchRoomSnapshot(room.id);
+        liveOrderBusyRef.current = null;
+        if (res.error) {
+          setErrorMsg(res.error);
+          window.setTimeout(() => setLiveOrderRetryTick((t) => t + 1), 1500);
+          return;
+        }
+        if (snap?.data) setSnapshot(snap.data);
+        else setLiveOrderRetryTick((t) => t + 1);
+      })();
+      return;
+    }
+  }, [isHost, room, matchState, hostRow, guestRow, isMatchLiveNow, liveOrderRetryTick]);
 
   // =========================================================================
   // LOBBY & REMATCH ACTION HANDLERS
@@ -1425,7 +1754,8 @@ export function MultiplayerArena() {
     if (!room || !isHost) return;
     setBusy(true);
     transitionGuardRef.current.clear();
-    await resetRoomForSameTeamRematch(room.id, room.settings, seriesWins);
+    const res = await resetRoomForSameTeamRematch(room.id, room.settings, seriesWins);
+    if (res.error) setErrorMsg(res.error);
     setLocalCommittedMatchId(null);
     setLocalPhaseOverride(null);
     setMyTouchlineDirectives({ tempo: 'balanced', manMark: null });
@@ -1437,7 +1767,8 @@ export function MultiplayerArena() {
     setBusy(true);
     transitionGuardRef.current.clear();
     clearLocalMpDraft(room.code, playerId);
-    await startBlindDraft(room.id, room.settings);
+    const res = await startBlindDraft(room.id, room.settings, seriesWins);
+    if (res.error) setErrorMsg(res.error);
     setLocalCommittedMatchId(null);
     setLocalPhaseOverride(null);
     setMyTouchlineDirectives({ tempo: 'balanced', manMark: null });
@@ -1520,6 +1851,53 @@ export function MultiplayerArena() {
     [myFormation, myTactic, myManagerTraitId],
   );
 
+  // v12.77 a guest who drops out at a break does not hold the match forever: after a grace period the host
+  // locks the guest's unchanged plan for him (he can still change it if he is back before then)
+  const hostBarrierKeyNow = hostRow?.tactic_submission?.barrierKey ?? null;
+  const guestBarrierKeyNow = guestRow?.tactic_submission?.barrierKey ?? null;
+  const guestPlayerIdNow = guestRow?.player_id ?? null;
+  const absentMatchStateRef = useRef<MpMatchState | null>(null);
+  useEffect(() => {
+    absentMatchStateRef.current = matchState;
+  }, [matchState]);
+  const absentBreakPhase: MpTacticBarrierPhase | null = useMemo(() => {
+    if (!isHost || !matchState || !hostBarrierKeyNow || hostBarrierKeyNow === guestBarrierKeyNow) {
+      return null;
+    }
+    const id = matchState.matchId;
+    if (hostBarrierKeyNow === `halftime:${id}`) return 'halftime';
+    if (hostBarrierKeyNow === `extra_time_break:${id}`) return 'extra_time_break';
+    if (hostBarrierKeyNow === `extra_time_ht:${id}`) return 'extra_time_ht';
+    return null;
+  }, [isHost, matchState, hostBarrierKeyNow, guestBarrierKeyNow]);
+  // v12.77 a guest screen that already closed this match (it called full time on a result a late order then
+  // changed) cannot answer the extra-time break either: the host locks its plan after a short wait
+  const guestClosedMatch = Boolean(matchState && guestBarrierKeyNow === `ack:${matchState.matchId}`);
+  useEffect(() => {
+    if (!room || !absentBreakPhase || !guestPlayerIdNow || !hostBarrierKeyNow) return;
+    if (opponentOnline && !guestClosedMatch) return;
+    const roomId = room.id;
+    const barrierKey = hostBarrierKeyNow;
+    const t = window.setTimeout(() => {
+      const ms = absentMatchStateRef.current;
+      if (!ms || ms.guestStarters.length < 11) return;
+      void submitTacticBarrier(roomId, guestPlayerIdNow, {
+        phase: absentBreakPhase,
+        barrierKey,
+        formation: ms.guestFormation,
+        tactic: ms.guestTactic,
+        starters: ms.guestStarters,
+        bench: ms.guestBench,
+        subPlayerIds: [],
+        touchlineDirectives: ms.guestTouchlineDirectives,
+        playerTactics: ms.guestPlayerTactics ?? null,
+        teamStyle: ms.guestTeamStyle ?? null,
+        submittedAt: new Date().toISOString(),
+      });
+    }, guestClosedMatch ? MP_CLOSED_GUEST_BREAK_GRACE_MS : MP_ABSENT_BREAK_GRACE_MS);
+    return () => window.clearTimeout(t);
+  }, [room, absentBreakPhase, opponentOnline, guestClosedMatch, guestPlayerIdNow, hostBarrierKeyNow]);
+
   const submitMyBarrier = useCallback(
     async (
       phase: MpTacticBarrierPhase,
@@ -1539,9 +1917,10 @@ export function MultiplayerArena() {
           : isHost
             ? matchState?.guestStarters ?? []
             : matchState?.hostStarters ?? [];
+      // v12.77 the blind pre-match lock keeps the tempo and the focus (a mark needs the reveal)
       const safeDirectives: LiveTouchlineDirectives =
         phase === 'pre_match'
-          ? { tempo: rawDirectives.tempo, manMark: null }
+          ? { tempo: rawDirectives.tempo, manMark: null, focus: rawDirectives.focus ?? null }
           : sanitizeTouchlineDirectives(
               rawDirectives,
               cleanStarters,
@@ -1558,6 +1937,8 @@ export function MultiplayerArena() {
         bench: cleanBench,
         subPlayerIds: subIds,
         touchlineDirectives: safeDirectives,
+        playerTactics: sanitizeMpPlayerTactics(myPlayerTacticsRef.current, cleanStarters, cleanBench),
+        teamStyle: myTeamStyle,
         submittedAt: new Date().toISOString(),
       });
       if (res.error) {
@@ -1575,10 +1956,29 @@ export function MultiplayerArena() {
       myStarters,
       myBench,
       myTouchlineDirectives,
+      myTeamStyle,
       isHost,
       matchState?.guestStarters,
       matchState?.hostStarters,
     ],
+  );
+
+  // v12.77 my roles edits (the tactics room, the locker tab and the in-match role strip)
+  const handleEditMyPlayerTactics = useCallback(
+    (edit: PlayerTacticsEdit) => {
+      commitMyPlayerTactics(
+        applyPlayerTacticsEdit(myPlayerTacticsRef.current, edit, myStarters, myBench, {
+          includeBench: true,
+        }),
+      );
+    },
+    [myStarters, myBench, commitMyPlayerTactics],
+  );
+  const handleSetMyTeamStyleAxis = useCallback(
+    (axis: TeamStyleAxisId, level: number, tactic?: TacticId) => {
+      setMyTeamStyle((prev) => sanitizeMpTeamStyle(setTeamStyleAxisLevel(tactic ?? myTactic, prev, axis, level)));
+    },
+    [myTactic],
   );
 
   const handleCancelPreMatchBarrier = useCallback(async () => {
@@ -1695,9 +2095,48 @@ export function MultiplayerArena() {
   // LIVE BROADCAST OVERRIDE ADAPTER (Both Host & Guest!)
   // =========================================================================
 
+  // v12.77 the other manager opening his report first marks the match finished: this screen keeps
+  // playing its own broadcast (late goal, penalties) until its own report button (stored as an ack, so
+  // a reload after that does not replay the match)
+  const myResultAcked = Boolean(
+    matchState && myRow?.tactic_submission?.barrierKey === `ack:${matchState.matchId}`,
+  );
+  const oppResultAcked = Boolean(
+    matchState && oppRow?.tactic_submission?.barrierKey === `ack:${matchState.matchId}`,
+  );
+  // v12.77 a guest whose report ack never arrives (an older client, a lost write) holds the rematch at most
+  // this long
+  const rematchWaitMatchId =
+    isHost &&
+    matchState &&
+    !oppResultAcked &&
+    (localCommittedMatchId === matchState.matchId || myResultAcked)
+      ? matchState.matchId
+      : null;
+  const [rematchWaitExpiredId, setRematchWaitExpiredId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!rematchWaitMatchId) return;
+    const t = window.setTimeout(() => setRematchWaitExpiredId(rematchWaitMatchId), MP_REMATCH_ACK_WAIT_MS);
+    return () => window.clearTimeout(t);
+  }, [rematchWaitMatchId]);
+  const viewingFinishedMatch = Boolean(
+    matchState?.finalResult &&
+      (matchState.phase === 'finished' || isMpFinishedStatus(room?.status)) &&
+      localCommittedMatchId !== matchState.matchId &&
+      !myResultAcked &&
+      matchState.liveHalftime.phase !== 'first_half',
+  );
   const effectiveLivePhase: MpMatchPhase | null = matchState
-    ? localPhaseOverride ?? matchState.phase
+    ? localPhaseOverride ??
+      (viewingFinishedMatch && matchState.phase === 'finished'
+        ? (matchState.liveHalftime.phase as MpMatchPhase)
+        : matchState.phase)
     : null;
+
+  const liveHalfForTrust = mpLiveHalfOf(effectiveLivePhase);
+  const readLiveSyncLag = useMpLiveSyncLag(
+    matchState && liveHalfForTrust ? `${matchState.matchId}:${liveHalfForTrust}` : null,
+  );
 
   const currentBarrierKey = useMemo(() => {
     if (!matchState || !effectiveLivePhase) return null;
@@ -1717,6 +2156,22 @@ export function MultiplayerArena() {
         myRow?.tactic_submission?.barrierKey === currentBarrierKey),
   );
 
+  // v12.77 a reconnected (or slower) screen may catch up once the other manager is already past this part
+  const oppBarrierKey = oppRow?.tactic_submission?.barrierKey ?? null;
+  const catchUpAvailable = useMemo(() => {
+    if (!matchState || !effectiveLivePhase || !oppBarrierKey) return false;
+    const id = matchState.matchId;
+    if (oppBarrierKey === `ack:${id}`) {
+      return effectiveLivePhase !== 'halftime' &&
+        effectiveLivePhase !== 'extra_time_break' &&
+        effectiveLivePhase !== 'extra_time_ht';
+    }
+    if (effectiveLivePhase === 'first_half') return oppBarrierKey === `halftime:${id}`;
+    if (effectiveLivePhase === 'second_half') return oppBarrierKey === `extra_time_break:${id}`;
+    if (effectiveLivePhase === 'extra_time') return oppBarrierKey === `extra_time_ht:${id}`;
+    return false;
+  }, [matchState, effectiveLivePhase, oppBarrierKey]);
+
   const waitingForOpponentLabel = useMemo(() => {
     if (!hasSubmittedCurrentLiveBarrier || !effectiveLivePhase) return null;
     const oppName = oppRow?.nickname ?? '상대';
@@ -1735,6 +2190,26 @@ export function MultiplayerArena() {
   const handleCommitMatch = useCallback(() => {
     if (!room || !matchState?.finalResult) return;
     setLocalCommittedMatchId(matchState.matchId);
+    // v12.77 tell the other side this report is open (the host waits for it before a rematch)
+    const ackStarters = (isHost ? matchState.hostStarters : matchState.guestStarters) ?? [];
+    const ackRoomId = room.id;
+    const ackSub: MpTacticSubmission = {
+      phase: 'result_ack',
+      barrierKey: `ack:${matchState.matchId}`,
+      formation: isHost ? matchState.hostFormation : matchState.guestFormation,
+      tactic: isHost ? matchState.hostTactic : matchState.guestTactic,
+      starters: ackStarters,
+      bench: (isHost ? matchState.hostBench : matchState.guestBench) ?? [],
+      subPlayerIds: [],
+      submittedAt: new Date().toISOString(),
+    };
+    // (a lost write is tried again: the host's rematch waits for this ack)
+    const sendAck = (attempt: number) => {
+      void submitTacticBarrier(ackRoomId, playerId, ackSub).then((r) => {
+        if (r.error && attempt < 3) window.setTimeout(() => sendAck(attempt + 1), 1500 * (attempt + 1));
+      });
+    };
+    sendAck(0);
 
     // Host records final series tally and marks room status 'finished' ONCE
     if (isHost && !isMpFinishedStatus(room.status) && matchState.phase !== 'finished') {
@@ -1768,14 +2243,62 @@ export function MultiplayerArena() {
         })();
       }
     }
-  }, [room, matchState, isHost, seriesWins]);
+  }, [room, matchState, isHost, seriesWins, playerId]);
+
+  // v12.77 my mid-half order chip (until the host plays it; a too-late one waits for the next break)
+  const deferredOrderNote = useCallback(
+    (phase: MpMatchPhase | null): { note: string; applies: boolean } => {
+      if (phase === 'first_half') return { note: '하프타임에 반영', applies: true };
+      if (phase === 'second_half') {
+        return room?.settings.knockoutRules
+          ? { note: '연장 돌입 시 반영', applies: true }
+          : { note: '경기 막바지 · 지시 마감', applies: false };
+      }
+      if (phase === 'extra_time') return { note: '연장 후반에 반영', applies: true };
+      return { note: '경기 막바지 · 지시 마감', applies: false };
+    },
+    [room?.settings.knockoutRules],
+  );
+  const myLiveOrderChip = useMemo(() => {
+    if (!myLiveOrder || !matchState || myLiveOrder.matchId !== matchState.matchId) return null;
+    if (myLiveOrder.key) {
+      const outcome = readMpLiveOrderOutcome(matchState, myLiveOrder.key);
+      if (outcome === 'played') return null;
+      if (outcome === 'deferred') {
+        return { label: myLiveOrder.label, atMinute: null, note: deferredOrderNote(matchState.phase).note };
+      }
+    }
+    return { label: myLiveOrder.label, atMinute: myLiveOrder.atMinute, note: myLiveOrder.note };
+  }, [myLiveOrder, matchState, deferredOrderNote]);
+  // v12.77 an order either manager sent this half that the host has not published yet: the 90' call waits
+  const hostLiveSub = hostRow?.tactic_submission ?? null;
+  const guestLiveSub = guestRow?.tactic_submission ?? null;
+  const liveOrderInFlight = useMemo(() => {
+    if (!matchState || matchState.phase !== 'second_half') return false;
+    if (myLiveOrder?.key && myLiveOrder.matchId === matchState.matchId) {
+      if (readMpLiveOrderOutcome(matchState, myLiveOrder.key) === 'pending') return true;
+    }
+    return Boolean(
+      readPendingMpLiveOrder(hostLiveSub, matchState) || readPendingMpLiveOrder(guestLiveSub, matchState),
+    );
+  }, [matchState, myLiveOrder, hostLiveSub, guestLiveSub]);
+  const liveOrderLogForBroadcast = useMemo(
+    () =>
+      (matchState?.liveOrderLog ?? []).map((l) => ({
+        key: l.key,
+        minute: l.minute,
+        label: l.label,
+        mine: l.side === (isHost ? 'host' : 'guest'),
+      })),
+    [matchState?.liveOrderLog, isHost],
+  );
 
   const liveOverride: LiveMatchBroadcastOverride | undefined = useMemo(() => {
     if (!room || !matchState || !myRow || !oppRow || !effectiveLivePhase) {
       return undefined;
     }
     if (
-      !isMatchLiveNow ||
+      (!isMatchLiveNow && !viewingFinishedMatch) ||
       localCommittedMatchId === matchState.matchId ||
       effectiveLivePhase === 'finished'
     ) {
@@ -1791,8 +2314,31 @@ export function MultiplayerArena() {
       isHost ? matchState.guestStarters : matchState.hostStarters,
     );
 
+    // v12.77 the guest's locker advice is read from his own side (the host's record holds the host's)
+    const lh = matchState.liveHalftime;
+    const guestHint = !isHost
+      ? buildHalftimeTacticalHint({
+          userTactic: lh.awayTactic,
+          oppTactic: lh.homeTactic,
+          userFormation: lh.awayFormation,
+          oppFormation: lh.homeFormation,
+          userGoals: lh.awayGoals,
+          oppGoals: lh.homeGoals,
+          userXg: lh.awayXg,
+          oppXg: lh.homeXg,
+          oppManagerName: oppRow.nickname,
+          oppManagerOvr: 86,
+        })
+      : null;
     const adaptedLiveHalftime: LiveHalftimeState = {
       ...matchState.liveHalftime,
+      ...(guestHint
+        ? {
+            tacticalHint: guestHint.hint,
+            recommendedTactic: guestHint.recommendedTactic,
+            recommendedFormation: guestHint.recommendedFormation,
+          }
+        : {}),
       isUserHome: isHost,
       userTacticAtKickoff: isHost ? matchState.hostTactic : matchState.guestTactic,
       userFormationAtKickoff: isHost
@@ -1841,10 +2387,23 @@ export function MultiplayerArena() {
       },
       disableInstantFinish: true,
       disableLiveSub: true,
-      touchlineLockerOnly: true,
+      // v12.77 touchline orders work mid-half too (the host plays them a few minutes ahead)
+      touchlineLockerOnly: false,
       homeTouchlineDirectivesOverride: matchState.hostTouchlineDirectives,
       awayTouchlineDirectivesOverride: matchState.guestTouchlineDirectives,
+      homePlayerTacticsOverride: matchState.hostPlayerTactics ?? null,
+      awayPlayerTacticsOverride: matchState.guestPlayerTactics ?? null,
+      homeTeamStyleOverride: matchState.hostTeamStyle ?? null,
+      awayTeamStyleOverride: matchState.guestTeamStyle ?? null,
+      myPlayerTactics,
+      onEditPlayerTactics: handleEditMyPlayerTactics,
+      liveOrderStatus: { pending: myLiveOrderChip, log: liveOrderLogForBroadcast },
+      onMinuteObserved: (m: number) => {
+        hostMinuteRef.current = m;
+      },
+      holdFullTimeDecision: liveOrderInFlight,
       lockSpeed: 2,
+      catchUpAvailable,
       waitingForOpponentLabel,
       commitButtonLabel: '경기 리포트 보기 →',
       chemistry: myChemistry,
@@ -1867,20 +2426,80 @@ export function MultiplayerArena() {
       applySecondHalfLiveSub: () => {
         // Disabled during synced 1v1 PvP broadcast (subs handled at Halftime & ET Break)
       },
-      applyLiveTouchlineDirectives: ({ directives }) => {
-        // Safe locker-only update (zero mid-half desync); submitted atomically at barrier confirmation
+      applyLiveTouchlineDirectives: ({ minute, directives }) => {
+        const oppStarters = isHost ? matchState.guestStarters : matchState.hostStarters;
+        const safe = sanitizeTouchlineDirectives(directives, myStarters, oppStarters);
+        // Locker rooms: kept locally, sent with the barrier
         if (
           effectiveLivePhase === 'halftime' ||
           effectiveLivePhase === 'extra_time_break' ||
-          effectiveLivePhase === 'extra_time_ht'
+          effectiveLivePhase === 'extra_time_ht' ||
+          effectiveLivePhase === 'penalties'
         ) {
-          const oppStarters = isHost
-            ? matchState.guestStarters
-            : matchState.hostStarters;
-          setMyTouchlineDirectives(
-            sanitizeTouchlineDirectives(directives, myStarters, oppStarters),
-          );
+          setMyTouchlineDirectives(safe);
+          return;
         }
+        // v12.77 mid-half: a live order the host plays a few minutes ahead of both screens
+        const applied = isHost ? matchState.hostTouchlineDirectives : matchState.guestTouchlineDirectives;
+        const appliedTactics = isHost ? matchState.hostPlayerTactics : matchState.guestPlayerTactics;
+        const rolesChanged =
+          playerTacticsSignature(myPlayerTacticsRef.current) !== playerTacticsSignature(appliedTactics);
+        const label = describeTouchlineChange(applied, safe, rolesChanged);
+        if (!label) {
+          setMyTouchlineDirectives(safe);
+          setMyLiveOrder(null);
+          return;
+        }
+        if (matchState.phase === 'finished') {
+          // (a replay of a match that is over: nothing more to play)
+          setMyTouchlineDirectives(safe);
+          setMyLiveOrder({ key: null, matchId: matchState.matchId, label, atMinute: null, note: '경기 종료 · 지시 마감' });
+          return;
+        }
+        const half = mpLiveHalfOf(effectiveLivePhase);
+        // (timed by where the other manager's screen is: a screen that was in the background plays it
+        // later, a reloaded one keeps it for the break)
+        const syncLag = readLiveSyncLag();
+        // (past the per-match cap an order rides on the next break instead)
+        const capReached =
+          (matchState.liveOrderLog ?? []).filter((l) => l.side === (isHost ? 'host' : 'guest')).length >=
+          MP_LIVE_ORDER_MAX_PER_SIDE;
+        const atMinute =
+          half && syncLag !== null && !capReached
+            ? resolveMpLiveOrderMinute({ half, requestedMinute: minute + syncLag })
+            : null;
+        if (!half || atMinute === null) {
+          const deferred = deferredOrderNote(effectiveLivePhase);
+          if (deferred.applies) setMyTouchlineDirectives(safe);
+          const note = syncLag === null && half && !deferred.applies ? MP_RELOADED_SCREEN_ORDER_NOTE : deferred.note;
+          setMyLiveOrder({ key: null, matchId: matchState.matchId, label, atMinute: null, note });
+          return;
+        }
+        setMyTouchlineDirectives(safe);
+        const mySide = isHost ? 'host' : 'guest';
+        const key = mpLiveOrderKey(matchState.matchId, mySide, nextMpLiveOrderSeq(matchState, mySide, Date.now()));
+        setMyLiveOrder({ key, matchId: matchState.matchId, label, atMinute });
+        const cleanStarters = myStarters.filter((p): p is Player => p !== null);
+        const cleanBench = myBench.filter((p): p is Player => p !== null);
+        void submitTacticBarrier(room.id, playerId, {
+          phase: 'live_order',
+          barrierKey: key,
+          formation: myFormation,
+          tactic: myTactic,
+          starters: cleanStarters,
+          bench: cleanBench,
+          subPlayerIds: [],
+          touchlineDirectives: safe,
+          playerTactics: sanitizeMpPlayerTactics(myPlayerTacticsRef.current, cleanStarters, cleanBench),
+          liveOrder: { half, requestedMinute: minute + (syncLag ?? 0) },
+          submittedAt: new Date().toISOString(),
+        }).then((res) => {
+          if (!res.error) return;
+          setErrorMsg(res.error);
+          setMyLiveOrder((prev) =>
+            prev?.key === key ? { ...prev, key: null, atMinute: null, note: deferredOrderNote(effectiveLivePhase).note } : prev,
+          );
+        });
       },
       enterExtraTimeBreak: () => {
         setLocalPhaseOverride('extra_time_break');
@@ -1938,6 +2557,16 @@ export function MultiplayerArena() {
     handleSwapMySquad,
     submitMyBarrier,
     handleCommitMatch,
+    viewingFinishedMatch,
+    myPlayerTactics,
+    handleEditMyPlayerTactics,
+    myLiveOrderChip,
+    liveOrderLogForBroadcast,
+    liveOrderInFlight,
+    deferredOrderNote,
+    readLiveSyncLag,
+    playerId,
+    catchUpAvailable,
   ]);
 
   // =========================================================================
@@ -2002,10 +2631,8 @@ export function MultiplayerArena() {
         }}
         onSubmitCompletedLineup={async (payload: MpLineupPayload) => {
           const res = await submitBlindDraftLineup(room.id, playerId, payload);
-          if (res.error) {
-            setErrorMsg(res.error);
-            return;
-          }
+          // v12.77 the draft screen shows the error next to its retry button
+          if (res.error) throw new Error(res.error);
           const snap = await fetchRoomSnapshot(room.id);
           if (snap.data) setSnapshot(snap.data);
         }}
@@ -2056,14 +2683,15 @@ export function MultiplayerArena() {
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={handleLeaveRoom}
-            className="btn-ghost h-8 gap-1 px-2.5 text-[11px] text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
+          <TwoTapConfirmButton
+            onConfirm={() => void handleLeaveRoom()}
+            confirmLabel="한 번 더 누르면 나가기"
+            className="btn-ghost min-h-9 gap-1 px-2.5 text-[11px]"
+            idleClassName="text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
           >
             <LogOut className="w-3 h-3" />
             나가기
-          </button>
+          </TwoTapConfirmButton>
         </div>
 
         {errorMsg && (
@@ -2095,6 +2723,21 @@ export function MultiplayerArena() {
             managerTraitId={myManagerTraitId}
             isolateFromGameContext
             locked={myLocked}
+            playerTactics={myPlayerTactics ?? EMPTY_PLAYER_TACTICS}
+            onSetPlayerIndividualRole={(pid, roleId) =>
+              handleEditMyPlayerTactics({ kind: 'role', playerId: pid, roleId })
+            }
+            onSetFocalPoint={(focalPoint) => handleEditMyPlayerTactics({ kind: 'focal', focalPoint })}
+            onSetSetPieceTaker={(setPiece, pid) =>
+              handleEditMyPlayerTactics({ kind: 'set_piece', setPiece, playerId: pid })
+            }
+            onSetSubstitutionPolicy={(patch) => handleEditMyPlayerTactics({ kind: 'sub_policy', patch })}
+            onResetPlayerTactics={() => handleEditMyPlayerTactics({ kind: 'reset' })}
+            teamStyleControl={{
+              tweaks: myTeamStyle,
+              onSetAxis: handleSetMyTeamStyleAxis,
+              onReset: () => setMyTeamStyle(null),
+            }}
             blindOpponentStatus={bothLocked ? null : oppLocked ? 'locked' : 'editing'}
             onSelectTactic={setMyTactic}
             onChangeFormation={handleChangeMyFormation}
@@ -2144,10 +2787,11 @@ export function MultiplayerArena() {
                         type="button"
                         disabled={myLocked}
                         onClick={() =>
-                          setMyTouchlineDirectives({
+                          setMyTouchlineDirectives((prev) => ({
                             tempo: opt.id,
                             manMark: null,
-                          })
+                            focus: prev.focus ?? null,
+                          }))
                         }
                         className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 ${
                           active
@@ -2156,6 +2800,39 @@ export function MultiplayerArena() {
                         } ${myLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                       >
                         {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              {/* v12.77 the opening focus (one at a time; the same chip again clears it) */}
+              <div className="flex items-center gap-1.5 rounded-md bg-canvas px-2.5 py-1.5">
+                <span className="shrink-0 text-[10.5px] font-bold text-slate-400">시작 지시</span>
+                <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 시작 지시">
+                  {LIVE_FOCUS_UI.map((opt) => {
+                    const active = myTouchlineDirectives.focus === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        title={opt.title}
+                        aria-pressed={active}
+                        disabled={myLocked}
+                        onClick={() =>
+                          setMyTouchlineDirectives((prev) => ({
+                            ...prev,
+                            manMark: null,
+                            focus: prev.focus === opt.id ? null : opt.id,
+                          }))
+                        }
+                        className={`flex min-h-9 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-0.5 py-1 transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60 ${
+                          active
+                            ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
+                            : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
+                        } ${myLocked ? '' : 'cursor-pointer'}`}
+                      >
+                        <LiveFocusGlyph focus={opt.id} dir={isHost ? 1 : -1} />
+                        <span className="max-w-full truncate text-[9.5px] font-bold leading-none">{opt.label}</span>
                       </button>
                     );
                   })}
@@ -2205,6 +2882,7 @@ export function MultiplayerArena() {
                       void submitMyBarrier('pre_match', preMatchKey, myTactic, [], {
                         tempo: myTouchlineDirectives.tempo,
                         manMark: null,
+                        focus: myTouchlineDirectives.focus ?? null,
                       })
                     }
                     className="btn-primary gap-2 px-6 py-2.5 text-sm"
@@ -2265,9 +2943,20 @@ export function MultiplayerArena() {
     return (
       <div className="relative">
         {!opponentOnline && oppRow && (
-          <div className="fixed top-2 left-1/2 z-[70] -translate-x-1/2 rounded-md border border-amber-400/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-amber-300 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
+          <div className="fixed top-2 left-1/2 z-[96] -translate-x-1/2 rounded-md border border-amber-400/50 bg-canvas px-3.5 py-1 text-[11px] font-bold text-amber-300 shadow-lg flex items-center gap-1.5 whitespace-nowrap">
             <WifiOff className="w-3.5 h-3.5 shrink-0" />
-            {oppRow.nickname} 연결 끊김 · 재접속 대기 중
+            {oppRow.nickname} 연결 끊김 ·{' '}
+            {absentBreakPhase ? '30초 뒤 기존 전술로 진행' : '재접속 대기 중'}
+            {!isHost && (
+              <TwoTapConfirmButton
+                onConfirm={() => void handleLeaveRoom()}
+                confirmLabel="한 번 더 눌러 나가기"
+                className="ml-1 min-h-8 rounded border px-2 text-[10px] font-bold cursor-pointer"
+                idleClassName="border-line text-slate-300"
+              >
+                나가기
+              </TwoTapConfirmButton>
+            )}
           </div>
         )}
         <LiveMatchBroadcast clubsById={clubsById} override={liveOverride} />
@@ -2291,6 +2980,9 @@ export function MultiplayerArena() {
           : 'DRAW';
 
     const currentMatchId = matchState?.matchId ?? 'mp-match-1';
+    // v12.77 the host's rematch resets the room: it waits until the guest has opened his report too
+    // (or has dropped out), so a guest still watching his broadcast is never cut off
+    const rematchReady = oppResultAcked || !opponentOnline || rematchWaitExpiredId === currentMatchId;
     const showPostMatchPopup = dismissedPostMatchPopupId !== currentMatchId;
     const seriesSummaryText = `상대 전적 · ${hostRow.nickname} ${seriesWins.host}승 ${
       seriesWins.draws > 0 ? `${seriesWins.draws}무 ` : ''
@@ -2362,25 +3054,31 @@ export function MultiplayerArena() {
             </button>
             {isHost ? (
               <>
+                {!rematchReady && (
+                  <span className="inline-flex min-h-9 items-center gap-1.5 px-1 text-[11px] font-bold text-slate-400 whitespace-nowrap">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-slate-500" />
+                    {oppRow.nickname} 리포트 확인 중
+                  </span>
+                )}
+                <button
+                  id="mp-rematch-draft-btn"
+                  type="button"
+                  disabled={busy || !rematchReady}
+                  onClick={handleNewDraftRematch}
+                  className="btn-ghost border-amber-400/45 text-amber-200 hover:bg-amber-500/10 px-4 py-2.5 text-xs whitespace-nowrap disabled:opacity-50"
+                >
+                  <Dices className="w-3.5 h-3.5 text-amber-300" />
+                  새 드래프트로 1대1
+                </button>
                 <button
                   id="mp-rematch-same-btn"
                   type="button"
-                  disabled={busy}
+                  disabled={busy || !rematchReady}
                   onClick={handleSameTeamRematch}
                   className="btn-primary px-4 py-2.5 text-xs whitespace-nowrap"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                   같은 팀으로 재대결
-                </button>
-                <button
-                  id="mp-rematch-draft-btn"
-                  type="button"
-                  disabled={busy}
-                  onClick={handleNewDraftRematch}
-                  className="btn-ghost border-amber-400/45 text-amber-200 hover:bg-amber-500/10 px-4 py-2.5 text-xs whitespace-nowrap"
-                >
-                  <Dices className="w-3.5 h-3.5 text-amber-300" />
-                  새 드래프트로 1대1
                 </button>
               </>
             ) : (
@@ -2389,14 +3087,15 @@ export function MultiplayerArena() {
                 방장의 재대결 선택 대기 중
               </span>
             )}
-            <button
-              type="button"
-              onClick={handleLeaveRoom}
-              className="btn-ghost px-3.5 py-2.5 text-xs text-slate-300 hover:border-rose-500/40 hover:text-rose-200 whitespace-nowrap"
+            <TwoTapConfirmButton
+              onConfirm={() => void handleLeaveRoom()}
+              confirmLabel="한 번 더 누르면 나가기"
+              className="btn-ghost px-3.5 py-2.5 text-xs whitespace-nowrap"
+              idleClassName="text-slate-300 hover:border-rose-500/40 hover:text-rose-200"
             >
               <LogOut className="w-3.5 h-3.5" />
               방 나가기
-            </button>
+            </TwoTapConfirmButton>
           </div>
         </div>
 
@@ -2416,6 +3115,7 @@ export function MultiplayerArena() {
           <MatchDetailModal
             match={detailMatch}
             clubsById={clubsById}
+            myTeamId={myTeamId}
             onClose={() => setDetailMatch(null)}
             onSelectPlayer={(pid) => {
               const p = allPlayerLookup.get(pid);
@@ -2432,6 +3132,23 @@ export function MultiplayerArena() {
             onClose={() => setInspected(null)}
           />
         )}
+      </div>
+    );
+  }
+
+  // v12.77 the other manager has left the room (his seat is gone): say so instead of a spinner
+  if (room && myRow && !oppRow) {
+    return (
+      <div className="mx-auto flex max-w-md flex-col items-center justify-center gap-3 px-4 py-16 text-center">
+        <LogOut className="h-6 w-6 text-amber-300" />
+        <div className="text-sm font-bold text-slate-200">상대 감독이 방을 나갔습니다</div>
+        <button
+          type="button"
+          onClick={() => void handleLeaveRoom()}
+          className="btn-primary px-5 py-2.5 text-xs"
+        >
+          로비로 돌아가기
+        </button>
       </div>
     );
   }

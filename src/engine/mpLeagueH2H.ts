@@ -10,12 +10,15 @@ import type {
   Club,
   Fixture,
   LiveHalftimeState,
+  LiveTouchlineDirectives,
+  LiveTouchlineSegment,
   MatchResult,
   TacticId,
 } from '../types/league';
 import type { MpH2HSpec, MpLeagueHuman } from '../types/mpLeague';
 import type { MpMatchState, MpTacticSubmission } from '../types/multiplayer';
 import type { Player } from '../types/player';
+import type { PlayerTacticsConfig, TeamStyleTweaks } from '../types/tactics';
 import { calculateChemistry, calculateTeamRatings } from './chemistryEngine';
 import { applyConditionToPlayers } from './conditionEngine';
 import type { UserMatchContext } from './matchEngine';
@@ -25,6 +28,8 @@ import {
   simulateFirstHalf,
   simulateSecondHalf,
 } from './matchEngine';
+import { playMpLiveOrder, sanitizeMpPlayerTactics, sanitizeMpTeamStyle } from './mpTacticsSync';
+import { appendTouchlineSegment, sanitizeTouchlineDirectives } from './staminaEngine';
 
 /** One side's confirmed tactics for a synced friend-vs-friend match barrier. */
 export interface MpH2HSideInput {
@@ -38,6 +43,10 @@ export interface MpH2HSideInput {
   ffpChemPenalty?: number;
   adaptationMatches?: Record<string, number>;
   tacticalHistory?: readonly TacticalHistoryEntry[];
+  /** v12.77 touchline orders (tempo · focus · mark), individual roles and team style (missing = keep) */
+  touchlineDirectives?: LiveTouchlineDirectives | null;
+  playerTactics?: PlayerTacticsConfig | null;
+  teamStyle?: TeamStyleTweaks | null;
 }
 
 export function mpH2HMatchId(spec: MpH2HSpec, seasonKey: string): string {
@@ -82,6 +91,53 @@ export function sideFromSubmission(
     ffpChemPenalty: options?.ffpChemPenalty ?? 0,
     adaptationMatches: options?.adaptationMatches,
     tacticalHistory: options?.tacticalHistory,
+    touchlineDirectives: sub.touchlineDirectives ?? undefined,
+    playerTactics: sub.playerTactics,
+    teamStyle: sub.teamStyle,
+  };
+}
+
+/** v12.77 one side's orders, roles and style for the next part of the match (cleaned; missing = keep). */
+interface SideTactics {
+  directives: LiveTouchlineDirectives;
+  timeline: LiveTouchlineSegment[];
+  playerTactics: PlayerTacticsConfig | null;
+  teamStyle: TeamStyleTweaks | null;
+}
+
+function resolveSideTactics(params: {
+  side: MpH2HSideInput;
+  otherStarters: Player[];
+  atMinute: number;
+  prevDirectives?: LiveTouchlineDirectives;
+  prevTimeline?: LiveTouchlineSegment[];
+  prevTactic?: TacticId;
+  prevPlayerTactics?: PlayerTacticsConfig | null;
+  prevTeamStyle?: TeamStyleTweaks | null;
+}): SideTactics {
+  const { side } = params;
+  const directives = sanitizeTouchlineDirectives(
+    side.touchlineDirectives ?? params.prevDirectives,
+    side.starters,
+    params.otherStarters,
+  );
+  return {
+    directives,
+    timeline: appendTouchlineSegment(
+      params.prevTimeline,
+      params.atMinute,
+      directives,
+      side.tactic,
+      params.prevTactic ?? side.tactic,
+    ),
+    playerTactics: sanitizeMpPlayerTactics(
+      side.playerTactics !== undefined ? side.playerTactics : params.prevPlayerTactics,
+      side.starters,
+      side.bench,
+    ),
+    teamStyle: sanitizeMpTeamStyle(
+      side.teamStyle !== undefined ? side.teamStyle : params.prevTeamStyle,
+    ),
   };
 }
 
@@ -150,6 +206,9 @@ function buildCtx(params: {
   halftimeSubIds?: string[];
   firstHalfStarters?: Player[];
   allowAutoSubs?: boolean;
+  tactics?: SideTactics;
+  /** Cup semi-final / final or a UCL knockout tie (big-game manager trait stage) */
+  bigKnockout?: boolean;
 }): UserMatchContext {
   const chem = calculateChemistry(
     params.formation,
@@ -190,9 +249,21 @@ function buildCtx(params: {
     firstHalfStarters: params.firstHalfStarters,
     liveSubs: [],
     allowAutoSubs: params.allowAutoSubs ?? false,
+    touchlineDirectives: params.tactics?.directives,
+    touchlineTimeline: params.tactics?.timeline,
+    playerTactics: params.tactics?.playerTactics ?? null,
+    teamStyle: params.tactics?.teamStyle ?? null,
     opponentRank: 1,
     competition: params.competition,
+    ...(params.bigKnockout ? { isBigKnockout: true } : {}),
   };
+}
+
+/** v12.77: cup rounds are numbered r16=1 · qf=2 · sf=3 · final=4 (CUP_STAGE_ORDER). */
+export function isMpH2HBigKnockout(spec: MpH2HSpec): boolean {
+  if (spec.ctx === 'ucl_ko') return true;
+  if (spec.ctx === 'cup') return spec.isFinal === true || spec.round >= 3;
+  return false;
 }
 
 function competitionOf(spec: MpH2HSpec): 'league' | 'cup' | 'ucl' {
@@ -260,9 +331,12 @@ export function kickoffMpH2H(params: {
 }): MpMatchState {
   const { spec, seasonKey, home, away, conditions } = params;
   const competition = competitionOf(spec);
+  const bigKnockout = isMpH2HBigKnockout(spec);
   const matchId = mpH2HMatchId(spec, seasonKey);
   const h = prepareSide(home, conditions);
   const a = prepareSide(away, conditions);
+  const homeT = resolveSideTactics({ side: home, otherStarters: away.starters, atMinute: 0 });
+  const awayT = resolveSideTactics({ side: away, otherStarters: home.starters, atMinute: 0 });
 
   const fixture: Fixture = {
     id: matchId,
@@ -286,10 +360,12 @@ export function kickoffMpH2H(params: {
       bench: h.effBench,
       traitId: home.human.managerTraitId,
       competition,
+      bigKnockout,
       staffCoachId: home.staffCoachId,
       ffpChemPenalty: home.ffpChemPenalty,
       adaptationMatches: home.adaptationMatches,
       tacticalHistory: home.tacticalHistory,
+      tactics: homeT,
     }),
     opponentUserContext: buildCtx({
       clubId: away.human.clubId,
@@ -299,10 +375,12 @@ export function kickoffMpH2H(params: {
       bench: a.effBench,
       traitId: away.human.managerTraitId,
       competition,
+      bigKnockout,
       staffCoachId: away.staffCoachId,
       ffpChemPenalty: away.ffpChemPenalty,
       adaptationMatches: away.adaptationMatches,
       tacticalHistory: away.tacticalHistory,
+      tactics: awayT,
     }),
     rng: params.rng,
   });
@@ -339,6 +417,17 @@ export function kickoffMpH2H(params: {
     guestHalftimeSubIds: [],
     hostEtSubIds: [],
     guestEtSubIds: [],
+    hostTouchlineDirectives: homeT.directives,
+    guestTouchlineDirectives: awayT.directives,
+    hostTouchlineTimeline: homeT.timeline,
+    guestTouchlineTimeline: awayT.timeline,
+    hostPlayerTactics: homeT.playerTactics,
+    guestPlayerTactics: awayT.playerTactics,
+    hostTeamStyle: homeT.teamStyle,
+    guestTeamStyle: awayT.teamStyle,
+    appliedLiveOrderKeys: [],
+    liveOrderLastSeq: {},
+    liveOrderLog: [],
     liveHalftime,
     finalResult: null,
     updatedAt: new Date().toISOString(),
@@ -357,10 +446,35 @@ export function secondHalfMpH2H(params: {
 }): MpMatchState {
   const { spec, match, home, away, conditions } = params;
   const competition = competitionOf(spec);
+  const bigKnockout = isMpH2HBigKnockout(spec);
   const h = prepareSide(home, conditions);
   const a = prepareSide(away, conditions);
   const homeSubs = diffSubs(match.hostFirstHalfStarters, home.starters);
   const awaySubs = diffSubs(match.guestFirstHalfStarters, away.starters);
+  const homeT = resolveSideTactics({
+    side: home,
+    otherStarters: away.starters,
+    atMinute: 45,
+    prevDirectives: match.hostTouchlineDirectives,
+    prevTimeline: match.hostTouchlineTimeline,
+    prevTactic: match.hostTactic,
+    prevPlayerTactics: match.hostPlayerTactics,
+    prevTeamStyle: match.hostTeamStyle,
+  });
+  const awayT = resolveSideTactics({
+    side: away,
+    otherStarters: home.starters,
+    atMinute: 45,
+    prevDirectives: match.guestTouchlineDirectives,
+    prevTimeline: match.guestTouchlineTimeline,
+    prevTactic: match.guestTactic,
+    prevPlayerTactics: match.guestPlayerTactics,
+    prevTeamStyle: match.guestTeamStyle,
+  });
+  const homeAdjusted =
+    home.tactic !== match.hostTactic || home.formation !== match.hostFormation || homeSubs.length > 0;
+  const awayAdjusted =
+    away.tactic !== match.guestTactic || away.formation !== match.guestFormation || awaySubs.length > 0;
 
   const full = simulateSecondHalf({
     halftime: { ...match.liveHalftime, halftimeSubsMade: homeSubs.length },
@@ -376,18 +490,17 @@ export function secondHalfMpH2H(params: {
       bench: h.effBench,
       traitId: home.human.managerTraitId,
       competition,
+      bigKnockout,
       staffCoachId: home.staffCoachId,
       ffpChemPenalty: home.ffpChemPenalty,
       adaptationMatches: home.adaptationMatches,
       tacticalHistory: home.tacticalHistory,
-      halftimeAdjusted:
-        home.tactic !== match.hostTactic ||
-        home.formation !== match.hostFormation ||
-        homeSubs.length > 0,
+      halftimeAdjusted: homeAdjusted,
       halftimeSubsMade: homeSubs.length,
       halftimeSubIds: homeSubs.map((s) => s.inPlayerId),
       firstHalfStarters: match.hostFirstHalfStarters,
       allowAutoSubs: params.allowAutoSubs ?? false,
+      tactics: homeT,
     }),
     opponentUserContext: buildCtx({
       clubId: away.human.clubId,
@@ -397,18 +510,17 @@ export function secondHalfMpH2H(params: {
       bench: a.effBench,
       traitId: away.human.managerTraitId,
       competition,
+      bigKnockout,
       staffCoachId: away.staffCoachId,
       ffpChemPenalty: away.ffpChemPenalty,
       adaptationMatches: away.adaptationMatches,
       tacticalHistory: away.tacticalHistory,
-      halftimeAdjusted:
-        away.tactic !== match.guestTactic ||
-        away.formation !== match.guestFormation ||
-        awaySubs.length > 0,
+      halftimeAdjusted: awayAdjusted,
       halftimeSubsMade: awaySubs.length,
       halftimeSubIds: awaySubs.map((s) => s.inPlayerId),
       firstHalfStarters: match.guestFirstHalfStarters,
       allowAutoSubs: params.allowAutoSubs ?? false,
+      tactics: awayT,
     }),
     opponentHalftimeSubs: awaySubs.map((s) => ({
       outPlayerName: s.outPlayerName,
@@ -436,6 +548,16 @@ export function secondHalfMpH2H(params: {
     guestBench: away.bench,
     hostHalftimeSubIds: homeSubs.map((s) => s.inPlayerId),
     guestHalftimeSubIds: awaySubs.map((s) => s.inPlayerId),
+    hostTouchlineDirectives: homeT.directives,
+    guestTouchlineDirectives: awayT.directives,
+    hostTouchlineTimeline: homeT.timeline,
+    guestTouchlineTimeline: awayT.timeline,
+    hostPlayerTactics: homeT.playerTactics,
+    guestPlayerTactics: awayT.playerTactics,
+    hostTeamStyle: homeT.teamStyle,
+    guestTeamStyle: awayT.teamStyle,
+    hostHalftimeAdjusted: homeAdjusted,
+    guestHalftimeAdjusted: awayAdjusted,
     liveHalftime: {
       ...match.liveHalftime,
       phase: 'second_half',
@@ -470,10 +592,39 @@ function etContexts(params: {
   a: PreparedSide;
   homeEtSubCount: number;
   awayEtSubCount: number;
-}): { homeCtx: UserMatchContext; awayCtx: UserMatchContext } {
+  atMinute: number;
+}): {
+  homeCtx: UserMatchContext;
+  awayCtx: UserMatchContext;
+  homeT: SideTactics;
+  awayT: SideTactics;
+} {
   const { spec, match, home, away, h, a } = params;
   const competition = competitionOf(spec);
+  const bigKnockout = isMpH2HBigKnockout(spec);
+  const homeT = resolveSideTactics({
+    side: home,
+    otherStarters: away.starters,
+    atMinute: params.atMinute,
+    prevDirectives: match.hostTouchlineDirectives,
+    prevTimeline: match.hostTouchlineTimeline,
+    prevTactic: match.hostTactic,
+    prevPlayerTactics: match.hostPlayerTactics,
+    prevTeamStyle: match.hostTeamStyle,
+  });
+  const awayT = resolveSideTactics({
+    side: away,
+    otherStarters: home.starters,
+    atMinute: params.atMinute,
+    prevDirectives: match.guestTouchlineDirectives,
+    prevTimeline: match.guestTouchlineTimeline,
+    prevTactic: match.guestTactic,
+    prevPlayerTactics: match.guestPlayerTactics,
+    prevTeamStyle: match.guestTeamStyle,
+  });
   return {
+    homeT,
+    awayT,
     homeCtx: buildCtx({
       clubId: home.human.clubId,
       formation: home.formation,
@@ -482,6 +633,7 @@ function etContexts(params: {
       bench: h.effBench,
       traitId: home.human.managerTraitId,
       competition,
+      bigKnockout,
       staffCoachId: home.staffCoachId,
       ffpChemPenalty: home.ffpChemPenalty,
       adaptationMatches: home.adaptationMatches,
@@ -490,6 +642,7 @@ function etContexts(params: {
       halftimeSubsMade: match.hostHalftimeSubIds.length + params.homeEtSubCount,
       halftimeSubIds: match.hostHalftimeSubIds,
       firstHalfStarters: match.hostFirstHalfStarters,
+      tactics: homeT,
     }),
     awayCtx: buildCtx({
       clubId: away.human.clubId,
@@ -499,6 +652,7 @@ function etContexts(params: {
       bench: a.effBench,
       traitId: away.human.managerTraitId,
       competition,
+      bigKnockout,
       staffCoachId: away.staffCoachId,
       ffpChemPenalty: away.ffpChemPenalty,
       adaptationMatches: away.adaptationMatches,
@@ -507,6 +661,7 @@ function etContexts(params: {
       halftimeSubsMade: match.guestHalftimeSubIds.length + params.awayEtSubCount,
       halftimeSubIds: match.guestHalftimeSubIds,
       firstHalfStarters: match.guestFirstHalfStarters,
+      tactics: awayT,
     }),
   };
 }
@@ -527,7 +682,7 @@ export function extraTimeFirstHalfMpH2H(params: {
   const a = prepareSide(away, conditions);
   const homeEt = diffSubs(match.hostStarters, home.starters).map((s) => s.inPlayerId);
   const awayEt = diffSubs(match.guestStarters, away.starters).map((s) => s.inPlayerId);
-  const { homeCtx, awayCtx } = etContexts({
+  const { homeCtx, awayCtx, homeT, awayT } = etContexts({
     spec,
     match,
     home,
@@ -536,6 +691,7 @@ export function extraTimeFirstHalfMpH2H(params: {
     a,
     homeEtSubCount: homeEt.length,
     awayEtSubCount: awayEt.length,
+    atMinute: 90,
   });
 
   const et1 = simulateExtraTimeFirstHalf({
@@ -564,6 +720,14 @@ export function extraTimeFirstHalfMpH2H(params: {
     guestBench: away.bench,
     hostEtSubIds: [...match.hostEtSubIds, ...homeEt],
     guestEtSubIds: [...match.guestEtSubIds, ...awayEt],
+    hostTouchlineDirectives: homeT.directives,
+    guestTouchlineDirectives: awayT.directives,
+    hostTouchlineTimeline: homeT.timeline,
+    guestTouchlineTimeline: awayT.timeline,
+    hostPlayerTactics: homeT.playerTactics,
+    guestPlayerTactics: awayT.playerTactics,
+    hostTeamStyle: homeT.teamStyle,
+    guestTeamStyle: awayT.teamStyle,
     liveHalftime: {
       ...match.liveHalftime,
       phase: 'extra_time',
@@ -596,7 +760,7 @@ export function extraTimeSecondHalfMpH2H(params: {
   const awayEt2 = diffSubs(match.guestStarters, away.starters).map((s) => s.inPlayerId);
   const allHome = [...match.hostEtSubIds, ...homeEt2];
   const allAway = [...match.guestEtSubIds, ...awayEt2];
-  const { homeCtx, awayCtx } = etContexts({
+  const { homeCtx, awayCtx, homeT, awayT } = etContexts({
     spec,
     match,
     home,
@@ -605,6 +769,7 @@ export function extraTimeSecondHalfMpH2H(params: {
     a,
     homeEtSubCount: allHome.length,
     awayEtSubCount: allAway.length,
+    atMinute: 105,
   });
 
   const et2 = simulateExtraTimeSecondHalfAndPenalties({
@@ -635,6 +800,14 @@ export function extraTimeSecondHalfMpH2H(params: {
     guestBench: away.bench,
     hostEtSubIds: allHome,
     guestEtSubIds: allAway,
+    hostTouchlineDirectives: homeT.directives,
+    guestTouchlineDirectives: awayT.directives,
+    hostTouchlineTimeline: homeT.timeline,
+    guestTouchlineTimeline: awayT.timeline,
+    hostPlayerTactics: homeT.playerTactics,
+    guestPlayerTactics: awayT.playerTactics,
+    hostTeamStyle: homeT.teamStyle,
+    guestTeamStyle: awayT.teamStyle,
     liveHalftime: {
       ...match.liveHalftime,
       phase: 'extra_time_2',
@@ -647,6 +820,88 @@ export function extraTimeSecondHalfMpH2H(params: {
     finalResult: et2,
     updatedAt: new Date().toISOString(),
   };
+}
+
+/**
+ * v12.77 one friend's mid-half touchline order in a synced league match: the rest of the current half
+ * is played again from `atMinute` with both sides rebuilt exactly as that half started (conditions,
+ * half-time changes, the other side's orders untouched). Null when it cannot be played now.
+ */
+export function playMpH2HLiveOrder(params: {
+  spec: MpH2HSpec;
+  match: MpMatchState;
+  /** Both sides as they stand in the match (formation · tactic · XI · bench of the half in play) */
+  home: MpH2HSideInput;
+  away: MpH2HSideInput;
+  conditions: PlayerConditionMap;
+  side: 'host' | 'guest';
+  orderKey: string;
+  atMinute: number;
+  directives: LiveTouchlineDirectives;
+  playerTactics?: PlayerTacticsConfig | null;
+  rng: () => number;
+}): MpMatchState | null {
+  const { spec, match, home, away, conditions } = params;
+  const competition = competitionOf(spec);
+  const bigKnockout = isMpH2HBigKnockout(spec);
+  const h = prepareSide(home, conditions);
+  const a = prepareSide(away, conditions);
+  const secondHalf = match.phase === 'second_half';
+  const ctxFor = (
+    which: 'host' | 'guest',
+    extra: {
+      touchlineDirectives: LiveTouchlineDirectives;
+      touchlineTimeline: LiveTouchlineSegment[];
+      playerTactics: PlayerTacticsConfig | null;
+    },
+  ): UserMatchContext => {
+    const isHome = which === 'host';
+    const side = isHome ? home : away;
+    const prepared = isHome ? h : a;
+    const subIds = isHome ? match.hostHalftimeSubIds : match.guestHalftimeSubIds;
+    return buildCtx({
+      clubId: side.human.clubId,
+      formation: side.formation,
+      tactic: side.tactic,
+      starters: prepared.eff,
+      bench: prepared.effBench,
+      traitId: side.human.managerTraitId,
+      competition,
+      bigKnockout,
+      staffCoachId: side.staffCoachId,
+      ffpChemPenalty: side.ffpChemPenalty,
+      adaptationMatches: side.adaptationMatches,
+      tacticalHistory: side.tacticalHistory,
+      ...(secondHalf
+        ? {
+            halftimeAdjusted: Boolean(
+              isHome ? match.hostHalftimeAdjusted : match.guestHalftimeAdjusted,
+            ),
+            halftimeSubsMade: subIds.length,
+            halftimeSubIds: subIds,
+            firstHalfStarters: isHome ? match.hostFirstHalfStarters : match.guestFirstHalfStarters,
+          }
+        : {}),
+      tactics: {
+        directives: extra.touchlineDirectives,
+        timeline: extra.touchlineTimeline,
+        playerTactics: extra.playerTactics,
+        teamStyle: (isHome ? match.hostTeamStyle : match.guestTeamStyle) ?? null,
+      },
+    });
+  };
+  return playMpLiveOrder({
+    match,
+    side: params.side,
+    orderKey: params.orderKey,
+    atMinute: params.atMinute,
+    directives: params.directives,
+    playerTactics: params.playerTactics,
+    homeClub: h.club,
+    awayClub: a.club,
+    buildCtx: ctxFor,
+    rng: params.rng,
+  });
 }
 
 /** The clubs map both the broadcast and the report need for a friend-vs-friend match. */

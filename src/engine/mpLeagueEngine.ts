@@ -79,6 +79,7 @@ import {
 import type { UserMatchContext } from './matchEngine';
 import { simulateExtraTimeAndPenalties, simulateMatch } from './matchEngine';
 import { resolveMpH2HFullInstant } from './mpLeagueH2H';
+import { sanitizeMpPlayerTactics, sanitizeMpTeamStyle } from './mpTacticsSync';
 import { insertPlayerIntoEmptySlot } from './offseasonEngine';
 import { finalizeMpLeagueSeason } from './mpLeagueScore';
 import {
@@ -328,6 +329,10 @@ export function buildHumanMatchSetup(params: {
       competition,
       opponentRank,
       allowAutoSubs: params.allowAutoSubs ?? true,
+      // v12.77 the manager's individual roles and team style reach every simulated match (the lineup
+      // after injuries and suspensions decides which roles still have a player)
+      playerTactics: sanitizeMpPlayerTactics(squad.playerTactics, lineup.starters, lineup.bench),
+      teamStyle: sanitizeMpTeamStyle(squad.teamStyle),
     },
   };
 }
@@ -878,11 +883,13 @@ function simulateHumanVsAi(params: {
   opponentRank?: number;
   excludeIds: Set<string>;
   decider?: { aggHomeBefore?: number; aggAwayBefore?: number } | null;
+  /** v12.77 cup semi-final / final or a UCL knockout tie (the big-game manager trait's stage) */
+  bigKnockout?: boolean;
 }): HumanVsAiOutcome {
   const { state, env, conditions, fixture, aiClub, human, competition } = params;
   const rng = env.rng ?? createMpLeagueStepRng(state, `hva:${fixture.id}`);
   const squad = env.squads[human.clubId];
-  const setup = buildHumanMatchSetup({
+  const baseSetup = buildHumanMatchSetup({
     human,
     squad,
     conditions,
@@ -891,6 +898,9 @@ function simulateHumanVsAi(params: {
     opponentRank: params.opponentRank,
     humanSeason: state.perHuman[human.clubId],
   });
+  const setup: MpHumanMatchSetup = params.bigKnockout
+    ? { ...baseSetup, ctx: { ...baseSetup.ctx, isBigKnockout: true } }
+    : baseSetup;
   const prep = prepareAiClubLineupForMatch({
     club: aiClub,
     baseRoster: params.aiBaseRoster,
@@ -1119,6 +1129,8 @@ function stepLeagueRound(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHo
             ffpChemPenalty: homeHs?.budget?.chemPenalty ?? 0,
             adaptationMatches: homeHs?.playerAdaptationMatches,
             tacticalHistory: homeHs?.tacticalAdaptation?.history,
+            playerTactics: homeSquad.playerTactics ?? null,
+            teamStyle: homeSquad.teamStyle ?? null,
           },
           away: {
             human: awayHuman,
@@ -1131,6 +1143,8 @@ function stepLeagueRound(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHo
             ffpChemPenalty: awayHs?.budget?.chemPenalty ?? 0,
             adaptationMatches: awayHs?.playerAdaptationMatches,
             tacticalHistory: awayHs?.tacticalAdaptation?.history,
+            playerTactics: awaySquad.playerTactics ?? null,
+            teamStyle: awaySquad.teamStyle ?? null,
           },
           conditions,
           rng,
@@ -1455,6 +1469,7 @@ function stepCupStage(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostS
         opponentRank: rankOf(state.standings, aiId),
         excludeIds,
         decider: {},
+        bigKnockout: stage === 'sf' || stage === 'final',
       });
       precomputed[node.id] = sim.result;
       humanOutcomes.push({ ...sim, isH2H: false });
@@ -2637,6 +2652,9 @@ export function applyMpLeagueTacticsUpdate(params: {
   tactic?: string;
   starterIds?: string[];
   benchIds?: string[];
+  /** v12.77 the manager's roles / team style (undefined = keep what the squad has) */
+  playerTactics?: unknown;
+  teamStyle?: unknown;
 }): MpSquadInput | null {
   const { state, squads, clubId, formation, tactic, starterIds, benchIds } = params;
   const base = squads[clubId] ?? state.squads[clubId];
@@ -2678,12 +2696,23 @@ export function applyMpLeagueTacticsUpdate(params: {
     }
   }
 
+  const nextPlayerTactics = sanitizeMpPlayerTactics(
+    params.playerTactics === undefined ? hydratedBase.playerTactics : params.playerTactics,
+    nextStarters,
+    nextBench,
+    { includeBench: true },
+  );
+  const nextTeamStyle = sanitizeMpTeamStyle(
+    params.teamStyle === undefined ? hydratedBase.teamStyle : params.teamStyle,
+  );
   return {
     ...hydratedBase,
     formation: nextFormation,
     tactic: nextTactic,
     starters: nextStarters,
     bench: nextBench,
+    playerTactics: nextPlayerTactics,
+    teamStyle: nextTeamStyle,
   };
 }
 
@@ -3341,6 +3370,7 @@ function stepUclKnockoutLeg(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagu
         isFinal || leg === 2
           ? { aggHomeBefore: tf.aggHomeBefore, aggAwayBefore: tf.aggAwayBefore }
           : null,
+      bigKnockout: true,
     });
     precomputed[tf.key] = sim.result;
     humanOutcomes.push({ ...sim, isH2H: false });

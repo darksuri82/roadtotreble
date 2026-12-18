@@ -342,7 +342,7 @@ export function MatchReportPanel({
                 key={idx}
                 className={`flex items-start gap-2 rounded-md px-2 py-1 ${
                   ev.type === 'goal'
-                    ? ev.teamId === USER_CLUB_ID
+                    ? ev.teamId === myTeamId
                       ? 'bg-emerald-500/15 text-emerald-200 font-semibold'
                       : 'bg-rose-500/12 text-rose-200 font-semibold'
                     : ev.type === 'var_offside'
@@ -360,7 +360,7 @@ export function MatchReportPanel({
                     <ClubTag
                       shortName={evClub.shortName}
                       primaryColor={evClub.primaryColor}
-                      isUserTeam={evClub.id === USER_CLUB_ID}
+                      isUserTeam={evClub.id === myTeamId}
                     />
                   )}
                   <span className="leading-snug">{ev.description}</span>
@@ -387,7 +387,7 @@ export function MatchReportPanel({
                 <div
                   key={`${r.teamId}-${r.playerId}`}
                   className={`flex w-full items-center justify-between gap-1 rounded-md px-2 py-1.5 border text-left ${
-                    r.playerId === match.momPlayerId && r.teamId === USER_CLUB_ID
+                    r.playerId === match.momPlayerId && r.teamId === myTeamId
                       ? 'border-amber-400/50 bg-amber-500/10'
                       : 'border-transparent bg-canvas'
                   }`}

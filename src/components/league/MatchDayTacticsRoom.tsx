@@ -162,6 +162,11 @@ interface MatchDayTacticsRoomProps {
     onSetAxis: (axis: TeamStyleAxisId, level: number, tactic?: TacticId) => void;
     onReset: () => void;
   } | null;
+  /**
+   * v12.77 a human opponent's known team style (multiplayer). Isolated views without it show only our
+   * own style, never a guessed club accent for a friend.
+   */
+  opponentTeamStyle?: TeamStyleTweaks | null;
   children?: React.ReactNode; // Sticky Kickoff / Skip action buttons slot
 }
 
@@ -245,6 +250,7 @@ function MatchDayTacticsRoomView({
   onResetPlayerTactics,
   spotlight = null,
   teamStyleControl = null,
+  opponentTeamStyle: opponentTeamStyleProp,
   children,
 }: MatchDayTacticsRoomProps) {
   const [teamStyleOpen, setTeamStyleOpen] = useState(false);
@@ -263,16 +269,17 @@ function MatchDayTacticsRoomView({
   const [matchupTab, setMatchupTab] = useState<'mine' | 'opp'>('mine');
   const pitchSectionRef = useRef<HTMLDivElement | null>(null);
 
+  // v12.77 an isolated (multiplayer) room shows roles too when its owner hands in its own config and setters
   const hasPlayerTacticsControls = Boolean(
-    !isolateFromGameContext &&
-      playerTactics &&
+    playerTactics &&
       onSetPlayerIndividualRole &&
       onSetFocalPoint &&
       onSetSetPieceTaker &&
       onSetSubstitutionPolicy &&
       onResetPlayerTactics,
   );
-  const effectivePlayerTactics = isolateFromGameContext ? null : playerTactics;
+  const effectivePlayerTactics =
+    isolateFromGameContext && !hasPlayerTacticsControls ? null : playerTactics;
 
   const pitchTabOrder = useMemo<readonly PitchTabMode[]>(
     () => ['split', 'opponent', 'our_squad'],
@@ -297,14 +304,18 @@ function MatchDayTacticsRoomView({
     [opponentManagerOverride, opponent],
   );
   // v12.60.0 the opposing club's style accent (the same cached offsets the match engine reads)
-  const opponentTeamStyle = teamStyleControl
-    ? buildAiTeamStyleTweaks({
-        clubId: opponent.id,
-        tactic: opponent.defaultTactic,
-        manager: getClubManager(opponent),
-        roster: opponentRoster.slice(0, 11),
-      })
-    : null;
+  const opponentTeamStyle = !teamStyleControl
+    ? null
+    : isolateFromGameContext
+      ? (opponentTeamStyleProp ?? null)
+      : buildAiTeamStyleTweaks({
+          clubId: opponent.id,
+          tactic: opponent.defaultTactic,
+          manager: getClubManager(opponent),
+          roster: opponentRoster.slice(0, 11),
+        });
+  const showOpponentStyleFingerprint =
+    !isolateFromGameContext || opponentTeamStyleProp !== undefined;
 
   const ourRatings = useMemo(
     () =>
@@ -1302,17 +1313,19 @@ function MatchDayTacticsRoomView({
                 {teamStyleOpen ? '닫기' : '조정'}
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`grid gap-2 ${showOpponentStyleFingerprint ? 'grid-cols-2' : 'grid-cols-1'}`}>
               <TeamStyleFingerprint
                 caption="우리"
                 tactic={activeTactic}
                 tweaks={teamStyleControl.tweaks}
               />
-              <TeamStyleFingerprint
-                caption={opponent.shortName}
-                tactic={opponent.defaultTactic}
-                tweaks={opponentTeamStyle}
-              />
+              {showOpponentStyleFingerprint && (
+                <TeamStyleFingerprint
+                  caption={opponent.shortName}
+                  tactic={opponent.defaultTactic}
+                  tweaks={opponentTeamStyle}
+                />
+              )}
             </div>
             {teamStyleOpen && (
               <TeamStylePanel

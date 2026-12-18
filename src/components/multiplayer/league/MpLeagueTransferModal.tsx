@@ -159,7 +159,7 @@ function renderMyManagerFitBadge(
     return (
       <span
         title={tip}
-        className="text-[8.5px] sm:text-[9px] font-bold text-amber-300 leading-none shrink-0 drop-shadow-[0_0_2px_rgba(251,191,36,0.45)]"
+        className="text-[8.5px] sm:text-[9px] font-bold text-amber-300 leading-none shrink-0"
       >
         ★
       </span>
@@ -943,7 +943,7 @@ export function MpLeagueTransferModal({
                       type="button"
                       disabled={tacticsLocked}
                       onClick={handleTacticsAutoOptimize}
-                      className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-sky-500/35 text-sky-200 hover:bg-sky-500/10"
+                      className="min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-sky-500/35 text-sky-200 hover:bg-sky-500/10"
                     >
                       <Sparkles className="w-3 h-3" />
                       빠른 선발
@@ -1546,7 +1546,7 @@ export function MpLeagueTransferModal({
                       <button
                         type="button"
                         onClick={() => setPickerViewMode('formation')}
-                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-1.5 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer ${
+                        className={`min-h-8 inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-1.5 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer ${
                           pickerViewMode === 'formation'
                             ? 'bg-hover text-white'
                             : 'text-slate-400 hover:text-slate-200'
@@ -1558,7 +1558,7 @@ export function MpLeagueTransferModal({
                       <button
                         type="button"
                         onClick={() => setPickerViewMode('list')}
-                        className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-1.5 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer ${
+                        className={`min-h-8 inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-1.5 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer ${
                           pickerViewMode === 'list'
                             ? 'bg-hover text-white'
                             : 'text-slate-400 hover:text-slate-200'
@@ -1693,7 +1693,7 @@ export function MpLeagueTransferModal({
                               <button
                                 type="button"
                                 onClick={() => handleCycleFiller(fIdx)}
-                                className="btn-ghost rounded-md px-2 py-1 text-[10px] shrink-0 border-sky-400/40 text-sky-200 hover:bg-sky-500/10"
+                                className="min-h-8 btn-ghost rounded-md px-2 py-1 text-[10px] shrink-0 border-sky-400/40 text-sky-200 hover:bg-sky-500/10"
                               >
                                 변경
                               </button>

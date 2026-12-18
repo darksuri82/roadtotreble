@@ -8,6 +8,44 @@ export const GAME_SAVE_BACKUP_KEY = 'football_draft_game_state_v5_backup';
 export const SAVE_RECOVERY_NOTICE_KEY = 'rtt_save_recovery_notice_v1';
 /** v12.61: session flag the error screen sets so the next boot opens the title without touching the save. */
 export const BOOT_TO_TITLE_FLAG_KEY = 'rtt_boot_to_title_v1';
+/** v12.77: which slot the last write went to ('story' | 'career' | 'none'), so a refresh mid-story resumes the story. */
+export const LAST_ACTIVE_SLOT_KEY = 'rtt_last_active_slot_v1';
+
+export type LastActiveSlot = 'story' | 'career' | 'none';
+
+let lastActiveSlotCache: LastActiveSlot | null = null;
+// (another tab playing the other slot changes the marker: this tab writes its own again on its next save)
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === LAST_ACTIVE_SLOT_KEY || e.key === null) lastActiveSlotCache = null;
+  });
+}
+
+/** Records the slot just written (one tiny write per change of slot, not per save). */
+export function markLastActiveSlot(slot: LastActiveSlot): void {
+  if (lastActiveSlotCache === slot) return;
+  const storage = safeLocalStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(LAST_ACTIVE_SLOT_KEY, slot);
+    lastActiveSlotCache = slot;
+  } catch {
+    /* a full quota only loses the resume hint */
+  }
+}
+
+export function readLastActiveSlot(): LastActiveSlot {
+  const storage = safeLocalStorage();
+  if (!storage) return 'none';
+  try {
+    const raw = storage.getItem(LAST_ACTIVE_SLOT_KEY);
+    const slot: LastActiveSlot = raw === 'story' || raw === 'career' ? raw : 'none';
+    lastActiveSlotCache = slot;
+    return slot;
+  } catch {
+    return 'none';
+  }
+}
 
 function safeLocalStorage(): Storage | null {
   try {

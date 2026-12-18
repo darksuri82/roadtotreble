@@ -349,7 +349,10 @@ describe('v11.7.2 — MP Lobby Speed, 1v1 2x/Touchline/Quick-Lineup & Monotonic 
     expect(full.awayGoals).toBeGreaterThanOrEqual(firstHalf.awayGoals);
 
     // Structural desync guards in MultiplayerArena.tsx
-    expect(mpArenaSource).toContain('touchlineLockerOnly: true');
+    // v12.77: touchline orders are no longer locker-only — mid-half orders go to the host, which plays them
+    // a few minutes ahead of both screens (see v1277MpTacticsSyncAndLiveOrders.test.ts)
+    expect(mpArenaSource).toContain('touchlineLockerOnly: false');
+    expect(mpArenaSource).toContain('playMpLiveOrder');
     expect(mpArenaSource).toContain('updatePlayerReadyWithSubmission');
     expect(mpArenaSource).toContain('homeTouchlineDirectivesOverride');
     expect(mpArenaSource).toContain('awayTouchlineDirectivesOverride');

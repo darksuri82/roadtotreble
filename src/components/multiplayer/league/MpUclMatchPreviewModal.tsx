@@ -7,6 +7,7 @@ import {
   Loader2,
   Swords,
   Wand2,
+  X,
   Zap,
 } from 'lucide-react';
 import { useCallback, useMemo, useState } from 'react';
@@ -95,6 +96,8 @@ export interface MpUclMatchPreviewModalProps {
   onSaveSquad?: (next: MpSquadInput) => Promise<void> | void;
   onAck: (key: string) => void;
   onInspectPlayer?: (player: Player, slotSubPosition?: SubPosition) => void;
+  /** v12.77 opened on demand (no blocking prep for this leg): it can be closed again */
+  onClose?: () => void;
 }
 
 interface PreviewSideModel {
@@ -426,6 +429,7 @@ export function MpUclMatchPreviewModal({
   onSaveSquad,
   onAck,
   onInspectPlayer,
+  onClose,
 }: MpUclMatchPreviewModalProps) {
   const stage: UclKnockoutStage = isKoStage(ucl.stage) ? ucl.stage : 'r16';
   const isFinal = stage === 'final';
@@ -918,7 +922,7 @@ export function MpUclMatchPreviewModal({
             <button
               type="button"
               onClick={() => setGuideOpen(true)}
-              className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px]"
+              className="min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px]"
             >
               <BookOpen className="w-3 h-3 text-slate-400" />
               전술 도감
@@ -934,6 +938,11 @@ export function MpUclMatchPreviewModal({
               >
                 생존자 준비 {readyCount}/{survivorHumans.length}
               </span>
+            )}
+            {onClose && (
+              <button type="button" onClick={onClose} aria-label="닫기" className="modal-close shrink-0">
+                <X className="w-4 h-4" />
+              </button>
             )}
           </div>
         </div>
@@ -954,7 +963,7 @@ export function MpUclMatchPreviewModal({
                     key={t.id}
                     type="button"
                     onClick={() => setSelectedTieId(t.id)}
-                    className={`rounded-md border px-2.5 py-1.5 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap ${
+                    className={`min-h-8 rounded-md border px-2.5 py-1.5 text-[10.5px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap ${
                       active
                         ? 'border-sky-400/60 bg-sky-500/15 text-sky-100'
                         : hasFriend
@@ -1114,7 +1123,7 @@ export function MpUclMatchPreviewModal({
                         <button
                           type="button"
                           onClick={() => setSelectedSlot(null)}
-                          className="btn-ghost px-2.5 py-1.5 text-[11px] border-amber-400/40 text-amber-200 hover:bg-amber-500/10"
+                          className="min-h-8 btn-ghost px-2.5 py-1.5 text-[11px] border-amber-400/40 text-amber-200 hover:bg-amber-500/10"
                         >
                           교환 취소
                         </button>
@@ -1124,7 +1133,7 @@ export function MpUclMatchPreviewModal({
                         type="button"
                         disabled={iAcked}
                         onClick={handleAutoOptimize}
-                        className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px] touch-manipulation border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10"
+                        className="min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] touch-manipulation border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10"
                       >
                         <Wand2 className="w-3 h-3" />
                         빠른 선발
@@ -1148,7 +1157,7 @@ export function MpUclMatchPreviewModal({
                             type="button"
                             disabled={iAcked}
                             onClick={() => handleChangeFormation(f.id)}
-                            className={`rounded-lg border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:opacity-45 touch-manipulation ${
+                            className={`min-h-8 rounded-lg border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate disabled:opacity-45 touch-manipulation ${
                               draftFormation === f.id
                                 ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                                 : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
@@ -1256,7 +1265,7 @@ export function MpUclMatchPreviewModal({
                       <button
                         type="button"
                         onClick={() => setCompareSubTab('pitch')}
-                        className={`rounded px-2.5 py-1.5 font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap ${
+                        className={`min-h-8 rounded px-2.5 py-1.5 font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap ${
                           compareSubTab === 'pitch'
                             ? 'bg-sky-500/20 text-sky-100'
                             : 'text-slate-400 hover:text-slate-200'
@@ -1267,7 +1276,7 @@ export function MpUclMatchPreviewModal({
                       <button
                         type="button"
                         onClick={() => setCompareSubTab('key')}
-                        className={`rounded px-2.5 py-1.5 font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap ${
+                        className={`min-h-8 rounded px-2.5 py-1.5 font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap ${
                           compareSubTab === 'key'
                             ? 'bg-sky-500/20 text-sky-100'
                             : 'text-slate-400 hover:text-slate-200'
@@ -1329,7 +1338,7 @@ export function MpUclMatchPreviewModal({
                                 key={player.id}
                                 type="button"
                                 onClick={() => onInspectPlayer?.(player)}
-                                className={`flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors duration-150 cursor-pointer touch-manipulation ${
+                                className={`min-h-8 flex w-full items-center justify-between gap-2 rounded-md border px-2.5 py-1.5 text-left text-xs transition-colors duration-150 cursor-pointer touch-manipulation ${
                                   player.awakening
                                     ? 'border-rose-500/45 bg-rose-950/20 hover:border-rose-400/70'
                                     : 'border-line bg-panel hover:bg-hover'

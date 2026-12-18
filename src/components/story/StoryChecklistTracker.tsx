@@ -13,9 +13,32 @@ import { useState } from 'react';
 import { MAX_FOCUSED_DEVELOPMENT_PLAYERS } from '../../engine/awakeningEngine';
 import { useGame } from '../../store/GameContext';
 
+const TRACKER_EXPANDED_KEY = 'rtt_story_tracker_expanded_v1';
+
+/** v12.77 the user's last choice wins; with none, phones start folded (the three rows push the match card down). */
+function readInitialExpanded(): boolean {
+  try {
+    if (typeof window === 'undefined') return true;
+    const saved = window.localStorage?.getItem(TRACKER_EXPANDED_KEY);
+    if (saved === '1') return true;
+    if (saved === '0') return false;
+    return window.matchMedia?.('(min-width: 640px)').matches ?? true;
+  } catch {
+    return true;
+  }
+}
+
 export function StoryChecklistTracker() {
   const { state, storyChecklist } = useGame();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpandedRaw] = useState(readInitialExpanded);
+  const setExpanded = (next: boolean) => {
+    setExpandedRaw(next);
+    try {
+      window.localStorage?.setItem(TRACKER_EXPANDED_KEY, next ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  };
 
   if (!state.storyMode || !state.season || !storyChecklist) return null;
 
@@ -84,7 +107,8 @@ export function StoryChecklistTracker() {
           </span>
           <button
             type="button"
-            onClick={() => setExpanded((prev) => !prev)}
+            onClick={() => setExpanded(!expanded)}
+            aria-expanded={expanded}
             className="btn-ghost min-h-8 gap-1 px-2 text-[10.5px] text-slate-300 hover:text-white tabular-nums"
           >
             미션 {storyChecklist.starsEarned}/3

@@ -916,7 +916,7 @@ export function MpFriendSquadTab({
               <button
                 type="button"
                 onClick={onOpenFormation}
-                className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10"
+                className="min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/40 text-emerald-200 hover:bg-emerald-500/10"
               >
                 <LayoutGrid className="w-3 h-3" />
                 포메이션 보기
@@ -925,7 +925,7 @@ export function MpFriendSquadTab({
             <button
               type="button"
               onClick={() => setSortKey('lineup')}
-              className="inline-flex items-center gap-1 whitespace-nowrap py-1.5 text-[11px] text-slate-500 transition-colors duration-150 hover:text-white cursor-pointer"
+              className="min-h-8 inline-flex items-center gap-1 whitespace-nowrap py-1.5 text-[11px] text-slate-500 transition-colors duration-150 hover:text-white cursor-pointer"
             >
               <ArrowUpDown className="w-3 h-3" />
               정렬: {sortKey === 'lineup' ? '라인업' : sortKey.toUpperCase()}

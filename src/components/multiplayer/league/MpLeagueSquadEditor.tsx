@@ -1,5 +1,9 @@
 import { ArrowLeftRight, Check, Wand2, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { applyPlayerTacticsEdit, playerTacticsSignature, sanitizeMpPlayerTactics, sanitizeMpTeamStyle } from '../../../engine/mpTacticsSync';
+import type { PlayerTacticsEdit } from '../../../engine/mpTacticsSync';
+import { setTeamStyleAxisLevel } from '../../../engine/teamStyleEngine';
+import type { PlayerTacticsConfig, TeamStyleTweaks } from '../../../types/tactics';
 import { FORMATION_LIST } from '../../../data/formations';
 import { MANAGER_TRAITS } from '../../../data/managerTraits';
 import {
@@ -41,6 +45,9 @@ import type { SlotRef } from '../../common/PitchBoard';
 import { PlayerDetailModal } from '../../common/PlayerDetailModal';
 import { StaffCoachBadge } from '../../common/StaffCoachBadge';
 import { TrainingGroundTab } from '../../league/TrainingGroundTab';
+import { TwoTapConfirmButton } from '../../common/TwoTapConfirmButton';
+import { PlayerTacticsPanel } from '../../tactics/PlayerTacticsPanel';
+import { TeamStylePanel } from '../../tactics/TeamStylePanel';
 
 interface MpLeagueSquadEditorProps {
   squad: MpSquadInput;
@@ -57,7 +64,7 @@ interface MpLeagueSquadEditorProps {
   awakeningPremonitions?: Record<string, AwakeningPremonitionRecord>;
   awakenedPlayers?: Record<string, PlayerAwakeningRecord>;
   playerAdaptationMatches?: Record<string, number>;
-  initialTab?: 'pitch' | 'training';
+  initialTab?: 'pitch' | 'roles' | 'training';
   onToggleFocusedPlayer?: (playerId: string) => void;
   onSave: (next: MpSquadInput) => void;
   onClose: () => void;
@@ -84,11 +91,21 @@ export function MpLeagueSquadEditor({
   onClose,
 }: MpLeagueSquadEditorProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<'pitch' | 'training'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'pitch' | 'roles' | 'training'>(initialTab);
   const [formation, setFormation] = useState<FormationId>(squad.formation);
   const [tactic, setTactic] = useState<TacticId>(squad.tactic);
   const [starters, setStarters] = useState<(Player | null)[]>(() => [...squad.starters]);
   const [bench, setBench] = useState<(Player | null)[]>(() => [...squad.bench]);
+  // v12.77 individual roles and team style, saved with the squad (the same rules as single player)
+  const [playerTactics, setPlayerTactics] = useState<PlayerTacticsConfig | null>(
+    () => squad.playerTactics ?? null,
+  );
+  const [teamStyle, setTeamStyle] = useState<TeamStyleTweaks | null>(() => squad.teamStyle ?? null);
+  const editPlayerTactics = (edit: PlayerTacticsEdit) =>
+    setPlayerTactics((prev) =>
+      applyPlayerTacticsEdit(prev, edit, starters, bench, { includeBench: true }),
+    );
+  const roleCount = playerTactics?.individualRoles.length ?? 0;
   const [selected, setSelected] = useState<SlotRef | null>(null);
   const [inspected, setInspected] = useState<{
     player: Player;
@@ -200,8 +217,27 @@ export function MpLeagueSquadEditor({
     const cleanS = starters.filter((p): p is Player => p !== null);
     const cleanB = bench.filter((p): p is Player => p !== null);
     if (cleanS.length !== 11 || cleanB.length !== 5) return;
-    onSave({ managerTraitId, formation, tactic, starters: cleanS, bench: cleanB });
+    onSave({
+      managerTraitId,
+      formation,
+      tactic,
+      starters: cleanS,
+      bench: cleanB,
+      playerTactics: sanitizeMpPlayerTactics(playerTactics, cleanS, cleanB, { includeBench: true }),
+      teamStyle: sanitizeMpTeamStyle(teamStyle),
+    });
   };
+
+  // v12.77 closing with unsaved changes asks once in place
+  const idsOf = (list: readonly (Player | null)[]) => list.map((p) => p?.id ?? '').join('|');
+  const isDirty =
+    formation !== squad.formation ||
+    tactic !== squad.tactic ||
+    idsOf(starters) !== idsOf(squad.starters) ||
+    idsOf(bench) !== idsOf(squad.bench) ||
+    playerTacticsSignature(playerTactics) !== playerTacticsSignature(squad.playerTactics) ||
+    JSON.stringify(sanitizeMpTeamStyle(teamStyle)) !==
+      JSON.stringify(sanitizeMpTeamStyle(squad.teamStyle));
 
   const inspectPlayerById = (pid: string) => {
     const foundStarterIdx = starters.findIndex((p) => p?.id === pid);
@@ -255,19 +291,29 @@ export function MpLeagueSquadEditor({
               id="mpl-save-squad-btn"
               type="button"
               onClick={handleSave}
-              className="btn-primary gap-1 px-3 sm:px-3.5 py-1.5 text-xs"
+              className="min-h-8 btn-primary gap-1 px-3 sm:px-3.5 py-1.5 text-xs"
             >
               <Check className="w-3.5 h-3.5" />
               저장
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="닫기"
-              className="modal-close shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
+            {isDirty ? (
+              <TwoTapConfirmButton
+                onConfirm={onClose}
+                confirmLabel={<span className="px-1.5 text-[10px] font-bold whitespace-nowrap">저장 안 함</span>}
+                className="modal-close shrink-0"
+              >
+                <X className="w-4 h-4" aria-label="닫기" />
+              </TwoTapConfirmButton>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="닫기"
+                className="modal-close shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -283,6 +329,21 @@ export function MpLeagueSquadEditor({
             }`}
           >
             피치 · 전술
+          </button>
+          <button
+            id="mpl-squad-roles-tab"
+            type="button"
+            onClick={() => setActiveTab('roles')}
+            className={`inline-flex items-center gap-1.5 border-b-2 px-2.5 sm:px-3 py-2 text-xs font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              activeTab === 'roles'
+                ? 'border-sky-400 text-sky-100'
+                : 'border-transparent text-slate-400 hover:text-slate-200'
+            }`}
+          >
+            선수 전술
+            <span className="rounded bg-slate-400/10 px-1 py-px text-[10px] font-bold text-sky-300 tabular-nums">
+              {roleCount}/3
+            </span>
           </button>
           <button
             type="button"
@@ -306,7 +367,38 @@ export function MpLeagueSquadEditor({
         </div>
 
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3 sm:p-4 space-y-3">
-          {activeTab === 'training' ? (
+          {activeTab === 'roles' ? (
+            <>
+              <TeamStylePanel
+                tactic={tactic}
+                tweaks={teamStyle}
+                starters={starters}
+                defaultOpen={false}
+                onSetAxis={(axis, level) =>
+                  setTeamStyle((prev) => setTeamStyleAxisLevel(tactic, prev, axis, level))
+                }
+                onReset={() => setTeamStyle(null)}
+              />
+              <PlayerTacticsPanel
+                playerTactics={playerTactics}
+                starters={starters}
+                bench={bench}
+                formation={formation}
+                activeTactic={tactic}
+                managerTraitId={managerTraitId}
+                focusedPlayerIds={effectiveFocusedIds}
+                onSetPlayerIndividualRole={(playerId, roleId) =>
+                  editPlayerTactics({ kind: 'role', playerId, roleId })
+                }
+                onSetFocalPoint={(focalPoint) => editPlayerTactics({ kind: 'focal', focalPoint })}
+                onSetSetPieceTaker={(setPiece, playerId) =>
+                  editPlayerTactics({ kind: 'set_piece', setPiece, playerId })
+                }
+                onSetSubstitutionPolicy={(patch) => editPlayerTactics({ kind: 'sub_policy', patch })}
+                onResetPlayerTactics={() => editPlayerTactics({ kind: 'reset' })}
+              />
+            </>
+          ) : activeTab === 'training' ? (
             <TrainingGroundTab
               starters={starters}
               bench={bench}
@@ -361,7 +453,7 @@ export function MpLeagueSquadEditor({
                       setStarters(opt.starters);
                       setBench(opt.bench);
                     }}
-                    className="btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10"
+                    className="min-h-8 btn-ghost gap-1 px-2.5 py-1.5 text-[11px] border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10"
                   >
                     <Wand2 className="w-3 h-3" />
                     빠른 선발
@@ -379,7 +471,7 @@ export function MpLeagueSquadEditor({
                         );
                         setFormation(f.id);
                       }}
-                      className={`rounded-lg border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
+                      className={`min-h-8 rounded-lg border py-1.5 px-1 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
                         formation === f.id
                           ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                           : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
@@ -402,7 +494,7 @@ export function MpLeagueSquadEditor({
                           type="button"
                           title={isMgrPreferred ? `${t.name} · 감독 추천 전술` : t.name}
                           onClick={() => setTactic(t.id)}
-                          className={`min-w-0 rounded-lg border px-0.5 py-1.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
+                          className={`min-h-8 min-w-0 rounded-lg border px-0.5 py-1.5 text-[10px] sm:text-[11px] font-bold transition-colors cursor-pointer truncate ${
                             tactic === t.id
                               ? 'border-emerald-400/55 bg-emerald-500/15 text-white'
                               : isMgrPreferred
