@@ -275,6 +275,9 @@ export interface PitchMatch2DProps {
   homeTacticalCounterSeverity?: number;
   awayTacticalCounterSeverity?: number;
   homeTouchlineDirectives?: LiveTouchlineDirectives;
+  /** v12.79 each side's match morale at this half's kick-off (by player id; read once at kick-off) */
+  homeMoraleBaseline?: Readonly<Record<string, number>>;
+  awayMoraleBaseline?: Readonly<Record<string, number>>;
   awayTouchlineDirectives?: LiveTouchlineDirectives;
   homePlayerTactics?: PlayerTacticsConfig | null;
   awayPlayerTactics?: PlayerTacticsConfig | null;
@@ -585,6 +588,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   awayTacticalCounterSeverity = 0,
   homeTouchlineDirectives,
   awayTouchlineDirectives,
+  homeMoraleBaseline,
+  awayMoraleBaseline,
   homePlayerTactics,
   awayPlayerTactics,
   homeTeamStyle = null,
@@ -838,6 +843,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       playerTactics: homePlayerTactics,
       preMatchGambit: homePreMatchGambit,
       teamStyle: homeTeamStyle,
+      moraleBaseline: homeMoraleBaseline,
     };
     const awayTeamInput: PitchSimTeamInput = {
       formation: awayFormation,
@@ -854,6 +860,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       playerTactics: awayPlayerTactics,
       preMatchGambit: awayPreMatchGambit,
       teamStyle: awayTeamStyle,
+      moraleBaseline: awayMoraleBaseline,
     };
     const t = targetsRef.current;
     const syncSig = pitchSyncSignature(homeTeamInput, awayTeamInput, scheduledEvents);
@@ -947,6 +954,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     awayTouchlineSig,
     homeTouchlineDirectives,
     awayTouchlineDirectives,
+    homeMoraleBaseline,
+    awayMoraleBaseline,
     homePlayerTactics,
     awayPlayerTactics,
     homeStyleSig,

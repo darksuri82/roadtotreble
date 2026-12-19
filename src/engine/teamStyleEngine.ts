@@ -352,6 +352,8 @@ export const STYLE_FINISHING_BOX_LEAN = 0.04;
 export function resolveStyleCounterPressWindowSec(baseSec: number, shift: TeamStyleLevels | null | undefined): number {
   const t = shift?.transition ?? 0;
   if (t === 0) return baseSec;
+  // v12.79 regroup at once: no counter-press window at all (everyone drops into shape)
+  if (t < 0) return 0;
   return clamp(baseSec + STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL * t, 0.4, 3.6);
 }
 

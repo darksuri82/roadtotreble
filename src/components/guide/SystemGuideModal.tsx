@@ -123,8 +123,10 @@ import { INTERVENTION_REPORT_MAX, INTERVENTION_WINDOW_MIN } from '../../engine/i
 import {
   COMMAND_ADAPTATION_SPAN,
   COMMAND_ENCOURAGE_SPAN,
+  COMMAND_LATE_CHASE_SPAN,
   COMMAND_RECOVERY_SPAN,
   COMMAND_SWITCH_EFFICIENCY_SPAN,
+  LATE_CHASE_EVAL_MINUTE,
 } from '../../engine/managerCommandEngine';
 import { STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL } from '../../engine/teamStyleEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
@@ -1486,13 +1488,30 @@ export function SystemGuideContent({
                   <strong className="text-white">격려</strong>: 격려 · 투지 요구 · 침착 유지는 {ENCOURAGE_EFFECT_MINUTES}분 유지, 경기당 {TEAM_ENCOURAGE_MAX}번 · {TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격이고 2D 경기의 압박 · 템포 · 침착함도 바꿉니다. 개인 격려는 하단 카드에서 경기당 {PLAYER_ENCOURAGE_MAX}번 · {PLAYER_ENCOURAGE_COOLDOWN_MIN}분 간격입니다.
                 </li>
                 <li>
-                  <strong className="text-white">2탭 벤치</strong>: 하단 11인 카드에 실시간 평점({LIVE_RATING_MIN}~{LIVE_RATING_MAX}) · 사기 · 체력이 보이고, 후반에 카드를 누르면 포지션 적합도 순 벤치 후보가 나와 한 번 더 눌러 교체합니다. 연장 교체는 라커룸에서 합니다.
+                  <strong className="text-white">2탭 벤치</strong>: 하단 11인 카드에 실시간 평점({LIVE_RATING_MIN}~{LIVE_RATING_MAX}) · 사기 · 체력이 보이고, 후반 · 연장전에 카드를 누르면 포지션 적합도 순 벤치 후보가 나와 한 번 더 눌러 교체합니다. 연장전에는 교체 1장이 더 생깁니다.
                 </li>
                 <li>
                   <strong className="text-white">코치 제안</strong>: {ADVISOR_WINDOW_FROM}~{ADVISOR_WINDOW_TO}분에 체력 · 경고 · 부진한 공격수 교체를 한 줄로 제안하고 경기는 멈추지 않습니다. 제안은 {ADVISOR_COOLDOWN_MIN}분 간격이고, [무시]한 선수는 체력이 {ADVISOR_PROTECTED_UNLOCK_PCT}% 이하가 될 때까지 다시 제안하지 않습니다. [75&apos; 정지]를 켜 두면 후반 75분에 한 번 멈춥니다.
                 </li>
                 <li>
                   <strong className="text-white">작전 성과 · 1:1 비교</strong>: 경기 후 리포트의 터치라인 작전 성과는 지시 · 교체 · 격려 가운데 흐름을 가장 크게 바꾼 순간 최대 {INTERVENTION_REPORT_MAX}개를 앞뒤 {INTERVENTION_WINDOW_MIN}분 찬스(우리:상대)와 함께 보여 줍니다. 선수 상세의 [1:1 비교]는 같은 포지션 동료부터 골라 능력치를 겹쳐 봅니다.
+                </li>
+              </ul>
+            </div>
+            <div className="rounded-md border border-sky-400/25 bg-sky-500/10 p-2.5 text-[11px]">
+              <div className="font-bold text-sky-200">2D 결정력 맞춤 · 선수 자신감 · 지휘 연결 (v12.79)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>
+                  <strong className="text-white">결정력 맞춤</strong>: 경기 결과의 찬스(xG)는 이미 누가 슈팅하고 누가 골문을 지키는지를 담고 있습니다. 2D 경기는 그 찬스를 양 팀 공격진의 슈팅과 상대 키퍼의 선방으로 다시 나눠, 좋은 키퍼를 만나면 더 많이 두드리고 약한 키퍼를 만나면 덜 두드립니다. 한 하프에 담을 수 있는 공격 장면은 두 팀이 더 필요한 만큼 나눠 씁니다.
+                </li>
+                <li>
+                  <strong className="text-white">선수 자신감</strong>: 골 · 도움 · 선방으로 사기가 오른 선수는 2D에서 슈팅과 돌파를 더 자주 고르고, 실축 · 실점으로 흔들린 선수는 패스로 풀어 갑니다. 후반이나 교체 뒤에 다시 시작해도 그때까지의 사기를 이어받습니다.
+                </li>
+                <li>
+                  <strong className="text-white">지휘 연결</strong>: 경기 중 바꾼 개인 역할과 역할 공명 이득은 전술 지휘 등급만큼(최대 {Math.round(COMMAND_ADAPTATION_SPAN * 100)}%) 더 빨리 · 덜 먹힙니다. {LATE_CHASE_EVAL_MINUTE}분 이후 지고 있으면 동기 부여 등급이 추격의 절박함을 최대 {Math.round(COMMAND_LATE_CHASE_SPAN * 100)}% 바꾸며, 대가는 그대로입니다.
+                </li>
+                <li>
+                  <strong className="text-white">중계 기록 · 작전 성과</strong>: 격려 적중 · 총공세 적중 · 잠그기 성공 · 조커 적중처럼 지시가 결과로 이어진 순간을 남기고, 한 골은 한 번만 기록합니다. 경기 후 작전 성과에는 지시 앞뒤 xG와 교체 선수의 골 · 도움이 함께 나옵니다.
                 </li>
               </ul>
             </div>

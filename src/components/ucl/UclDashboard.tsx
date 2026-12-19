@@ -1139,6 +1139,9 @@ export function UclDashboard() {
             seasonStats={inspectedBreakdown?.total ?? null}
             competitionStats={inspectedBreakdown}
             condition={season.playerConditions?.[inspected.player.id] ?? null}
+            comparePool={
+              isUserPlayer ? [...state.starters, ...state.bench].filter((p): p is Player => p !== null) : undefined
+            }
             onClose={() => setInspected(null)}
           />
         );

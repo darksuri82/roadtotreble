@@ -5,6 +5,50 @@
 
 ---
 
+## [v12.79.0] - 2026-12-19 — 2D 결정력 맞춤 · 전술 색깔 · 선수 자신감 · 감독 지휘 연결
+
+### 2D ↔ 결과 승점 일치 (`pitchLiveConversion.ts` 신규 · `pitchSimEngine.ts`)
+- 진단(실제 라이브 흐름 재현 프로브: `simulateFirstHalf` 목표 → 2D 전반 → `simulateSecondHalf` 목표 → 2D 후반, 같은 선수단 38경기 × 시드): 결과 엔진 xG는 이미 슈터 · 키퍼 격차를 담고 있는데 2D가 실제 슈팅 · 선방으로 한 번 더 적용(이중 계산). 수정 전 경기당 승점 결과/2D — 선발 80: 1.30/1.14, 84: 1.34/1.71(2D 실점 0.59), 87: 1.80/2.16(2D 실점 0.37). 2D xG는 목표보다 15~27% 적었음.
+- 보정 측정(1,200 하프 포아송 적합): 슈팅 +0.015/점, 상대 키퍼 −0.05/점(기준 슈팅 72.5 · 키퍼 78.5). `resolveSideFinishing`(FW 3 · MF 1.5 · DF 0.4 가중 sho, 퇴장 제외) · `resolveKeeperShotStopping`((ref+div+han+pos)/4) · `resolveLiveConversionOutlook` = exp(0.015·Δ슈팅 − 0.05·Δ키퍼), 0.7 ~ 1.45. `refreshLiveConversion`(킥오프 · sync · 매 분).
+- 공격 큐 폐루프: 남은 xG 목표를 `pace / conv`로 읽음(기록의 pace 자체는 그대로 · 슛 판정 규칙 불변). `resolveLiveAttackNeed`로 양 팀 필요 공격 수(남은 볼륨 ÷ 공격당 가치)를 구해 하프 상한 `LIVE_ATTACKS_PER_HALF_CAP`(20 → 26)을 필요량 비례로 나눔(예전: 볼륨 비례 → 탄탄한 수비 · 키퍼를 상대하는 쪽이 상한에 먼저 막힘).
+- 결과(경기당 승점 2D/결과, 38경기 × 2시드): 선발 80 1.14/1.30 → 1.24/1.19, 84 1.71/1.34 → 1.79/1.41, 87 2.16/1.80 → 1.75/2.05. 87 2D 실점 0.37 → 0.74(결과 0.76). 84 선발은 2D 실점이 0.58 ~ 0.66으로 결과(1.14)보다 계속 낮음: 상한 34 실험에서 상대 2D xG는 1.10(목표 1.20)까지 올랐으나 득점 전환이 0.53/xG — 볼륨이 아니라 이 선수단의 키퍼 · 수비 상대 전환 문제(80 · 87 선수단은 일치)라 상한은 26 유지. 다음 2D 작업 후보.
+
+### 2D 전술 색깔 (`pitchSimEngine.ts` · `pitchTacticalAiEngine.ts` · `pitchTacticalParams.ts` · `teamStyleEngine.ts`)
+- 라이브 공격 인내: `commitDoctrineToLiveAttack`가 빌드업 인내를 `resolveLiveAttackPatience`(0.3 + (p − 0.3) × 0.45)까지만 낮추고 긴급도는 `resolveLiveAttackCommitUrgency`(0.9 − max(0, p − 0.6) × 0.8). 2D 점유율 점유 53.4 → 56.1%, 밸런스 51.0, 역습 47.8.
+- 마무리 축: `STYLE_FINISHING_ORDER_MIN_DEPTH` 0.64 — 과감한 슈팅 박스 밖 33 → 55%, 만들어 넣기 27% · 슈팅당 xG 0.145 → 0.168.
+- 볼 잃은 뒤 축: `isCounterPressHunter`(게겐 · 게겐 장인 · transition > 0) 공용화, `resolveStyleCounterPressWindowSec`는 transition < 0이면 0. 3초 내 재탈환 17.5 → 23.5%.
+- 상성 순환 잠금 테스트(점유 > 측면 > 역습 > 게겐 > 점유, `TACTIC_MATRIX`).
+
+### 선수 자신감 (`pitchLiveConfidence.ts` · `pitchLiveMorale.ts` 신규 · `pitchSimTypes.ts` · `pitchIndividualLicense.ts` · `PitchMatch2D.tsx` · `LiveMatchBroadcast.tsx`)
+- `refreshPitchLiveMorale`: 하프 시작 이후 `state.liveEvents` + 격려로 `computeLiveMorale`, 킥오프 기준 사기(`moraleBaseline`, `driftMoraleBaseline`로 분당 감쇠)를 더해 `profile.liveConfidence` = clamp(m / 3). 생성 · 매 분 · sync에서 갱신.
+- 성향: 슈팅 +0.18 × conf, 돌파 +0.2 × conf, 패스 −0.1 × conf(`LIVE_CONFIDENCE_*_LEAN`).
+- 중계 `buildKickoffMorale`: 하프 시작 전 이벤트 · 격려로 킥오프 사기를 만들어 `homeMoraleBaseline` / `awayMoraleBaseline`로 전달(sync 시그니처 제외, 킥오프에만 읽음).
+
+### 감독 지휘 연결 (`managerCommandEngine.ts` · `playerRoleTacticsEngine.ts` · `unifiedTacticsEngine.ts` · `matchEngine.ts` · `GameContext.tsx`)
+- `adaptLiveRoleFamiliarity`: 이번 경기 역할 변경 로그(`LiveInterventionLogEntry.playerId/roleId`)만 숙련도 × `resolveTacticalAdaptation`(±12%), 시즌 숙련도 불변. 터치라인 지시 액션에 `roleChange` 페이로드, 다섯 재시뮬 경로 공통.
+- 역할 공명 이득 × 전술 지휘 배율(`commandTactical`, 캐시 키 포함 · 불협화음 불변).
+- `resolveLateChaseDrive`: 재시뮬 중심 75분+ & 지고 있음 → 공격 긴급도 0.35 × (1 ± 0.3 · 동기 부여).
+- 중계 '감독의 순간'에 효과 적중(격려 적중 · 총공세 적중 · 잠그기 성공 15분 무실점 · 조커 적중) 추가, 한 골은 조커 > 총공세 > 격려 순으로 하나만.
+
+### 작전 성과 · 편의 (`interventionImpactEngine.ts` · `PostMatchTacticsReportCard.tsx` · `ManagerTacticsEffectsGuide.tsx` · `SeasonDashboard.tsx` · `UclDashboard.tsx`)
+- 작전 성과 xG 전후(`INTERVENTION_SAVE_XG_ESTIMATE` 0.195 · `INTERVENTION_PENALTY_XG` 0.76) · 조커 줄, 리포트 하단 이동.
+- 연장전 2탭 교체(`isEtLiveSub`, 상한 `MAX_MATCH_SUBS + 1`, `resimulateRemainingExtraTime({ newSubs })`).
+- 시즌 · 챔스 대시보드 선수 상세 `comparePool`.
+- 감독·효과 탭: 전술별 대가 줄 · 개인 역할 섹션.
+- 사용자 관점 점검: 한 골에 '감독' 줄이 2 ~ 4개 쌓이던 문제(골당 하나로), 벤치 후보 체력 100% 표기 숨김(`LiveQuickPlayerPanel`, 100% 미만만 표시).
+
+### 밸런스 점검 (변경 없음 · 근거)
+- 왕조 3시즌 하네스(초보 · 기본 · 똑똑한 운영 × 3시드, 결과 엔진 경로): 첫 시즌 선발 평균 82.7 ~ 83.8(헤더 85 ~ 87) · 리그 4 ~ 12위, 2시즌째 상위 구단 선발 84.3 → 88(오프시즌 `recalculateClubStrengthFromRoster`), 3시즌째 노화로 기본 운영은 17 ~ 20위. 시즌 평균 승점 초보 56 / 48 / 42 · 기본 57 / 51 / 24 · 똑똑한 운영(겨울 이적 · 집중 육성 · 상대별 전술) 57 / 54 / 47.
+- 드래프트: 똑똑한 드래프트도 €800M 중 €584 ~ 714M 사용(릴이 병목). 예산 인하는 상위 지출자만 묶고 이월 현금을 줄여 2시즌째를 더 어렵게 함 → 미적용. 레전드 일괄 €130M(88 ~ 96)은 릴당 2.5% 확률로 쌓기 어려움 → 미적용. S1 정적 구단 전력이 실제 선발보다 약 2 낮은 점은 큐레이션 데이터 · 초보 보호 이유로 유지.
+- 쉬움의 원인은 2D 이중 계산(강팀 2D 실점 0.37 ~ 0.59) → 그 부분만 보정.
+
+### 테스트
+- `v1279LiveParityMoraleAndCommand.test.ts`(16): 전환 전망 범위 · 단조성, 필요량 배분, 공격 인내, 마무리 깊이 · 역압박 사냥꾼, 상성 순환, 사기 → 자신감 · 감쇠, 성향 기울기, 킥오프 기준 사기, 배선, 역할 적응, 막판 추격, 공명 배율, 작전 성과 xG · 조커, 가이드 · 비교, 릴리스.
+- `v1278TacticsLiveUxAndGk.test.ts` 20번 인덱스 기반 전환, `releaseWindow.ts` v12.79.0 ~ v12.75.0.
+- `v1257NaturalAiPassRealism…` 6번 패스 장부 12 → 24 하프(강팀 · 약팀 짧은 패스 각 60 ~ 75개 표본에서 4개 차이로 판정이 뒤집힘 → 24하프 강 93.7% · 약 93.0%).
+
+---
+
 ## [v12.78.0] - 2026-12-18 — 전술 상성 재정비 · 감독 지휘력 · 격려와 사기 · 2탭 벤치 · 키퍼 다이빙
 
 ### 전술 상성 재정비 (`unifiedTacticsEngine.ts` · `tacticEngine.ts` · `pitchTacticalAiEngine.ts`)

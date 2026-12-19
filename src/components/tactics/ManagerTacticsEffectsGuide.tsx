@@ -26,7 +26,8 @@ import {
   type ManagerCommandProfile,
 } from '../../engine/managerCommandEngine';
 import { TOUCHLINE_ALL_OUT_EFFECT, TOUCHLINE_PARK_EFFECT } from '../../engine/matchEngine';
-import { COUNTER_PRESS_WINDOW_SEC } from '../../engine/pitchTacticalParams';
+import { COUNTER_PRESS_WINDOW_SEC, TACTIC_LINE_OFFSET } from '../../engine/pitchTacticalParams';
+import { TACTIC_STAMINA_MULT } from '../../engine/staminaEngine';
 import { getStaffCoachById } from '../../engine/staffCoachEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import {
@@ -35,12 +36,19 @@ import {
 } from '../../engine/teamStyleEngine';
 import type { ManagerTraitId, StaffCoachId } from '../../types/game';
 import type { TacticId } from '../../types/league';
+import { PLAYER_ROLE_DEFINITIONS, type PlayerRoleId } from '../../types/tactics';
 
 interface ManagerTacticsEffectsGuideProps {
   traitId: ManagerTraitId | null;
   staffCoachId: StaffCoachId | null;
   tactic: TacticId;
+  /** v12.79 the individual roles given in this squad (with the player's name) */
+  roles?: readonly { playerName: string; roleId: PlayerRoleId }[];
 }
+
+/** the back line in metres (the doctrine's offset over a 105 m pitch) */
+const lineMetres = (offset: number) => Math.round(offset * 105);
+const ROLE_LINE_ORDER = ['FW', 'MF', 'DF', 'GK'] as const;
 
 const signed = (v: number, digits = 1) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v).toFixed(digits)}`;
 const signedPct = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${Math.abs(v)}%`;
@@ -71,7 +79,7 @@ function SectionTitle({ children }: { children: string }) {
   return <h4 className="text-[11px] font-bold text-slate-300">{children}</h4>;
 }
 
-export function ManagerTacticsEffectsGuide({ traitId, staffCoachId, tactic }: ManagerTacticsEffectsGuideProps) {
+export function ManagerTacticsEffectsGuide({ traitId, staffCoachId, tactic, roles = [] }: ManagerTacticsEffectsGuideProps) {
   const profile = resolveManagerCommandProfile({ traitId, staffCoachId });
   const trait = traitId ? MANAGER_TRAITS[traitId] : null;
   const coach = staffCoachId ? getStaffCoachById(staffCoachId) : null;
@@ -140,6 +148,13 @@ export function ManagerTacticsEffectsGuide({ traitId, staffCoachId, tactic }: Ma
                 <span className="block text-[10px] text-slate-500">
                   볼 잃은 뒤 역압박 {COUNTER_PRESS_WINDOW_SEC[t.id].toFixed(1)}초 · 점유 {signed(t.possessionMod)}%p
                 </span>
+                <span className="block text-[10px] text-slate-500">
+                  대가: 체력 소모 ×{TACTIC_STAMINA_MULT[t.id].toFixed(2)} · 수비 라인{' '}
+                  {lineMetres(TACTIC_LINE_OFFSET[t.id]) === 0
+                    ? '기본'
+                    : `${lineMetres(TACTIC_LINE_OFFSET[t.id]) > 0 ? '+' : '−'}${Math.abs(lineMetres(TACTIC_LINE_OFFSET[t.id]))}m`}
+                  {TACTIC_LINE_OFFSET[t.id] > 0.03 ? ' (뒷공간 노출)' : TACTIC_LINE_OFFSET[t.id] < -0.03 ? ' (내려앉아 압박 약함)' : ''}
+                </span>
               </span>
             </li>
           ))}
@@ -188,6 +203,58 @@ export function ManagerTacticsEffectsGuide({ traitId, staffCoachId, tactic }: Ma
         <p className="text-[10px] text-slate-500 break-keep">
           사기는 골·도움·선방에 오르고 실점·결정적 기회 무산·경고에 내려가며, 시간이 지나면 제자리로 돌아옵니다.
         </p>
+      </section>
+
+      <section className="rounded-lg border border-line bg-panel p-3 space-y-1.5">
+        <SectionTitle>개인 역할</SectionTitle>
+        {roles.length > 0 ? (
+          <ul className="space-y-1.5">
+            {roles.map((r) => {
+              const def = PLAYER_ROLE_DEFINITIONS[r.roleId];
+              return (
+                <li key={`${r.playerName}-${r.roleId}`} className="text-[10.5px] leading-snug">
+                  <div className="flex min-w-0 items-baseline gap-1.5">
+                    <span className="min-w-0 truncate font-bold text-slate-200">{r.playerName}</span>
+                    <span className="shrink-0 font-bold text-sky-200">{def.name}</span>
+                    {def.staminaMult !== 1 && (
+                      <span className="shrink-0 text-[10px] text-slate-500 tabular-nums">체력 ×{def.staminaMult.toFixed(2)}</span>
+                    )}
+                  </div>
+                  <div className="text-slate-400 break-keep">{def.ipSummary}</div>
+                  <div className="text-slate-500 break-keep">대가: {def.oopTradeoff}</div>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="text-[10.5px] text-slate-500">지정된 역할 없음</p>
+        )}
+        <details className="group rounded-md border border-line bg-canvas">
+          <summary className="cursor-pointer list-none px-2 py-1.5 text-[10.5px] font-bold text-slate-300 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/70 rounded-md">
+            전체 역할 효과 · 대가
+            <span className="ml-1 inline-block text-slate-500 transition-transform duration-150 group-open:rotate-90">›</span>
+          </summary>
+          <div className="space-y-2 border-t border-line px-2 py-2">
+            {ROLE_LINE_ORDER.map((line) => {
+              const defs = Object.values(PLAYER_ROLE_DEFINITIONS).filter((d) => d.lineGroup === line);
+              if (defs.length === 0) return null;
+              return (
+                <ul key={line} className="space-y-1">
+                  {defs.map((d) => (
+                    <li key={d.id} className="text-[10px] leading-snug">
+                      <span className="font-bold text-slate-300">{d.name}</span>
+                      {d.staminaMult !== 1 && (
+                        <span className="ml-1 text-slate-500 tabular-nums">체력 ×{d.staminaMult.toFixed(2)}</span>
+                      )}
+                      <span className="block text-slate-400 break-keep">{d.ipSummary}</span>
+                      <span className="block text-slate-500 break-keep">대가: {d.oopTradeoff}</span>
+                    </li>
+                  ))}
+                </ul>
+              );
+            })}
+          </div>
+        </details>
       </section>
 
       <section className="rounded-lg border border-line bg-panel p-3 space-y-1">

@@ -121,6 +121,7 @@ import { josa } from '../utils/josa';
 import { evaluateMoraleMatchImpact } from './liveMoraleEngine';
 import {
   resolveCrisisSwitchEfficiency,
+  resolveLateChaseDrive,
   resolveManagerCommandProfile,
   resolveTacticalAdaptation,
   type ManagerCommandProfile,
@@ -1336,6 +1337,9 @@ function resolveMatchStrengths(params: {
           roleFamiliarity: homeUserCtx?.roleFamiliarity ?? homeAiPlan?.roleFamiliarity ?? null,
           focalReadCutPct: homeFocalRead?.cutPct ?? 0,
           roleImpactScale: homeAiPlan ? homeAiPlan.roleImpactScale : 1,
+          commandTactical: homeUserCtx
+            ? resolveManagerCommandProfile({ traitId: homeUserCtx.managerTraitId, staffCoachId: homeUserCtx.staffCoachId }).tactical
+            : undefined,
         },
         {
           starters: effectiveAwayRoster.slice(0, 11),
@@ -1347,6 +1351,9 @@ function resolveMatchStrengths(params: {
           roleFamiliarity: awayUserCtx?.roleFamiliarity ?? awayAiPlan?.roleFamiliarity ?? null,
           focalReadCutPct: awayFocalRead?.cutPct ?? 0,
           roleImpactScale: awayAiPlan ? awayAiPlan.roleImpactScale : 1,
+          commandTactical: awayUserCtx
+            ? resolveManagerCommandProfile({ traitId: awayUserCtx.managerTraitId, staffCoachId: awayUserCtx.staffCoachId }).tactical
+            : undefined,
         },
       )
     : null;
@@ -1559,9 +1566,20 @@ function resolveMatchStrengths(params: {
     : -fallbackTacticHome * (-fallbackTacticHome > 0 ? awayHtSwingMult : 1.0);
 
   // Second-half score-state urgency (trailing team pushes harder; leading team defends deeper)
-  const homeSecondHalfAttUrgency = isSecondHalf && scoreDiffHome < 0 ? 0.35 : 0;
+  // v12.79 the late chase (trailing, the rest centred at 75'+): the push scales by the manager's motivation
+  const homeLateChase = resolveLateChaseDrive(
+    homeUserCtx ? resolveManagerCommandProfile({ traitId: homeUserCtx.managerTraitId, staffCoachId: homeUserCtx.staffCoachId }) : null,
+    evalMinute,
+    isSecondHalf && scoreDiffHome < 0,
+  );
+  const awayLateChase = resolveLateChaseDrive(
+    awayUserCtx ? resolveManagerCommandProfile({ traitId: awayUserCtx.managerTraitId, staffCoachId: awayUserCtx.staffCoachId }) : null,
+    evalMinute,
+    isSecondHalf && scoreDiffHome > 0,
+  );
+  const homeSecondHalfAttUrgency = isSecondHalf && scoreDiffHome < 0 ? 0.35 * homeLateChase : 0;
   const homeSecondHalfDefUrgency = isSecondHalf && scoreDiffHome > 0 ? 0.3 : 0;
-  const awaySecondHalfAttUrgency = isSecondHalf && scoreDiffHome > 0 ? 0.35 : 0;
+  const awaySecondHalfAttUrgency = isSecondHalf && scoreDiffHome > 0 ? 0.35 * awayLateChase : 0;
   const awaySecondHalfDefUrgency = isSecondHalf && scoreDiffHome < 0 ? 0.3 : 0;
 
   const homeSubMod =
@@ -5039,6 +5057,8 @@ export function resimulateRemainingExtraTime(params: {
   awayRoster: Player[];
   userContext: UserMatchContext;
   rng?: () => number;
+  /** v12.79 a live substitution made in extra time (logged at the re-played minute) */
+  newSubs?: readonly LiveSubRecord[];
 }): MatchResult {
   const {
     halftime,
@@ -5063,6 +5083,21 @@ export function resimulateRemainingExtraTime(params: {
   const keptEvents = currentResult.events.filter(
     (ev) => ev.type !== 'fulltime' && ev.minute <= safeFrom,
   );
+  const etUserClub = isHomeUser ? homeClub : awayClub;
+  for (const rec of params.newSubs ?? []) {
+    keptEvents.push({
+      minute: safeFrom,
+      half: 2,
+      type: 'sub',
+      teamId: userContext.userClubId,
+      teamShortName: etUserClub.shortName,
+      teamColor: etUserClub.primaryColor,
+      isUserTeam: true,
+      subOutName: rec.outPlayerName,
+      subInName: rec.inPlayerName,
+      description: `🔄 교체 (${safeFrom}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
+    });
+  }
   const keptHomeGoals = keptEvents.filter(
     (e) => e.type === 'goal' && e.teamId === homeClub.id,
   ).length;

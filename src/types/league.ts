@@ -325,6 +325,12 @@ export interface LiveInterventionLogEntry {
   minute: number;
   kind: LiveInterventionKind;
   label: string;
+  /** v12.79 a substitution: the player who came on (his goals / assists after it are the joker line); a role
+   * change: the player whose role changed */
+  playerId?: string;
+  playerName?: string;
+  /** v12.79 a role change: the role he took (null = role cleared) */
+  roleId?: import('./tactics').PlayerRoleId | null;
 }
 
 export interface LiveTouchlineSegment {

@@ -2779,6 +2779,11 @@ export function SeasonDashboard() {
             condition={
               resolved ? (season.playerConditions?.[resolved.id] ?? null) : null
             }
+            comparePool={
+              isUserPlayer
+                ? [...state.starters, ...state.bench].filter((p): p is NonNullable<typeof p> => p !== null)
+                : undefined
+            }
             onClose={() => setInspectedPlayer(null)}
           />
         );

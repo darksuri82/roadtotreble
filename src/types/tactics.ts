@@ -173,6 +173,13 @@ export interface InterventionImpactItem {
   goalsAgainstAfter: number;
   /** after minus before, (chances + 2 × goals) for minus against, per 15 minutes */
   swing: number;
+  /** v12.79 expected goals in each window (older saves omit them) */
+  xgForBefore?: number;
+  xgAgainstBefore?: number;
+  xgForAfter?: number;
+  xgAgainstAfter?: number;
+  /** v12.79 a substitution in this moment: what the player who came on did afterwards */
+  joker?: { playerName: string; goals: number; assists: number };
 }
 
 export interface PostMatchTacticsGrowthReport {

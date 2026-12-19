@@ -267,9 +267,12 @@ export function LiveQuickPlayerPanel({
                     </span>
                     <span className="min-w-0 flex-1 truncate font-bold text-slate-100">{b.player.name}</span>
                     <span className="shrink-0 text-[10px] text-slate-400">{b.player.mainPositions[0] ?? b.player.position}</span>
-                    <span className={`shrink-0 text-[10px] font-bold tabular-nums ${getStaminaTextColor(b.staminaPct)}`}>
-                      {b.staminaPct}%
-                    </span>
+                    {/* a fresh bench is the norm: stamina shows only when it is not (a bare 100% read like a fit) */}
+                    {b.staminaPct < 100 && (
+                      <span className={`shrink-0 text-[10px] font-bold tabular-nums ${getStaminaTextColor(b.staminaPct)}`}>
+                        {b.staminaPct}%
+                      </span>
+                    )}
                     <span className="shrink-0 text-[10px] font-bold tabular-nums text-slate-300">{b.player.ovr}</span>
                   </button>
                 );

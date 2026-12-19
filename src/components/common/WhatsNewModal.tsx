@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.74.0 ~ v12.78.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.75.0 ~ v12.79.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12780' | 'v12770' | 'v12760' | 'v12750' | 'v12740';
+type WhatsNewTabId = 'v12790' | 'v12780' | 'v12770' | 'v12760' | 'v12750';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12790', label: '2D 결정력 맞춤·전술 색깔·선수 자신감·지휘 연결', badge: '12.79.0' },
   { id: 'v12780', label: '전술 상성·감독 지휘·격려와 사기·2탭 벤치·키퍼 다이빙', badge: '12.78.0' },
   { id: 'v12770', label: '멀티 개인역할·실시간 지시·조용한 자동 진행·스토리', badge: '12.77.0' },
   { id: 'v12760', label: '전술 질서·끝까지 붙는 수비·탈압박·전체화면', badge: '12.76.0' },
   { id: 'v12750', label: '넓어진 보폭·강슛 팔·2배속 멈춤·굵은 스미어', badge: '12.75.0' },
-  { id: 'v12740', label: '전 동작 실루엣·터치 멈춤·유니폼 명암', badge: '12.74.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12780');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12790');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,55 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12790' && (
+            <UpdateSheet
+              version="v12.79.0"
+              isLatest
+              headline="2D와 결과가 같은 경기를 하고, 선수는 기세를 탄다"
+              sections={[
+                {
+                  title: '2D 경기 밸런스',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">결정력 맞춤</strong>: 경기 결과의 찬스에는 이미 슈터 · 키퍼 수준이 들어 있어, 2D는 그 찬스를 양 팀 슈팅과 상대 키퍼 선방으로 다시 나눕니다. 강팀이 2D에서만 너무 쉽게 이기던 흐름이 결과와 같아졌습니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">전술 색깔</strong>: 점유율 전술은 2D에서도 더 오래 공을 돌리고(약 56%), 과감한 슈팅 · 만들어 넣기와 역압박 · 재정비가 눈에 띄게 갈립니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '선수 자신감 · 감독 지휘',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">자신감</strong>: 골 · 선방으로 사기가 오른 선수는 슈팅 · 돌파를 더 고르고, 흔들린 선수는 패스로 풉니다. 후반에도 이어집니다.
+                      </p>
+                      <p>
+                        • <strong className="text-emerald-300">지휘 연결</strong>: 경기 중 역할 변경과 역할 공명은 전술 지휘, 75분 이후 추격은 동기 부여 등급을 따릅니다. 중계에 격려 적중 · 총공세 적중 · 잠그기 성공 · 조커 적중이 남습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '편의',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-slate-200">연장 2탭 교체 · 1:1 비교</strong>: 연장전에도 하단 카드로 교체하고, 시즌 · 챔스 화면의 선수 상세에서도 1:1 비교를 엽니다. 작전 성과에는 지시 앞뒤 xG와 조커 줄이 붙습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12780' && (
             <UpdateSheet
               version="v12.78.0"
-              isLatest
               headline="전술은 대가를 치르고, 감독은 벤치에서 경기를 바꾼다"
               sections={[
                 {
@@ -386,41 +431,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-slate-200">굵은 스미어</strong>: 킥 아크가 크고 굵어졌고, 개인기 터치 · 블록 · 강슛에 이펙트가 더해졌습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12740' && (
-            <UpdateSheet
-              version="v12.74.0"
-              headline="실루엣만 봐도 무슨 동작인지 보입니다"
-              sections={[
-                {
-                  title: '동작 실루엣',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">더 큰 자세</strong>: 개인기 · 볼 마스터리 · 트래핑 · 팀플레이 · 슈팅 · 수비 · 골키퍼 · 세리머니의 다리 벌림 · 몸 기울기 · 팔 흔들림을 키웠습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">옆모습의 팔</strong>: 몸에 묻히던 팔을 앞뒤로 펼쳐, 어깨 경합은 가까운 팔로 상대를 막습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '터치 타이밍 · 유니폼',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">터치 멈춤</strong>: 개인기 · 트래핑 · 볼 마스터리 · 슬라이딩 · 블록은 공에 닿는 순간을 잠깐 멈춰 보여 줍니다. 닿는 순간은 예전과 같습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">3단계 명암</strong>: 상의 · 반바지 · 양말 · 팔다리에 빛 받는 쪽 밝은 선이 생겼습니다.
                       </p>
                     </>
                   ),

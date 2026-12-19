@@ -699,6 +699,10 @@ export function SquadManagerModal({
             traitId={state.manager.traitId}
             staffCoachId={state.season?.staffCoach?.hiredCoachId ?? null}
             tactic={state.defaultTactic}
+            roles={(state.playerTactics?.individualRoles ?? []).flatMap((r) => {
+              const p = [...state.starters, ...state.bench].find((x) => x?.id === r.playerId);
+              return p ? [{ playerName: p.name, roleId: r.roleId }] : [];
+            })}
           />
         ) : rightTab === 'academy' && showAcademyAndFa ? (
           <AcademyPanel

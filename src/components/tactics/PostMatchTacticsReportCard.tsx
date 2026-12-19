@@ -80,42 +80,6 @@ export function PostMatchTacticsReportCard({
       </div>
       )}
 
-      {/* v12.78 touchline moments: key chances either side of each decision */}
-      {impacts.length > 0 && (
-        <div id="post-match-intervention-impacts" className="space-y-1">
-          <span
-            className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-slate-300 whitespace-nowrap"
-            title={`개입 전후 ${INTERVENTION_WINDOW_MIN}분의 결정적 장면(우리:상대)`}
-          >
-            <Megaphone className="w-3 h-3 shrink-0" />
-            터치라인 작전 성과
-          </span>
-          {impacts.map((it) => {
-            const tone =
-              it.swing >= 0.5 ? 'text-emerald-300' : it.swing <= -0.5 ? 'text-rose-300' : 'text-slate-200';
-            const goalsAfter = it.goalsForAfter + it.goalsAgainstAfter;
-            return (
-              <div key={`iv-${it.minute}`} className="flex min-w-0 items-center gap-1.5 text-[10.5px]">
-                <span className="w-7 shrink-0 font-bold tabular-nums text-slate-400">{it.minute}'</span>
-                <span className="min-w-0 flex-1 truncate font-bold text-slate-200">{it.labels.join(' · ')}</span>
-                <span className="shrink-0 whitespace-nowrap tabular-nums text-slate-500">
-                  찬스 {it.chancesForBefore}:{it.chancesAgainstBefore}
-                  <span className="mx-0.5">→</span>
-                  <span className={`font-bold ${tone}`}>
-                    {it.chancesForAfter}:{it.chancesAgainstAfter}
-                  </span>
-                </span>
-                {goalsAfter > 0 && (
-                  <span className="shrink-0 whitespace-nowrap font-bold tabular-nums text-slate-300">
-                    골 {it.goalsForAfter}:{it.goalsAgainstAfter}
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
       {/* v12.41: role counter turning points vs the opposing manager's roles */}
       {turningPoints.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
@@ -195,6 +159,64 @@ export function PostMatchTacticsReportCard({
               <span className="min-w-0 truncate">{u.headline}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* v12.78 touchline moments (v12.79 at the foot of the card, with xG and the joker) */}
+      {impacts.length > 0 && (
+        <div id="post-match-intervention-impacts" className="space-y-1 border-t border-line pt-1.5">
+          <span
+            className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-slate-300 whitespace-nowrap"
+            title={`개입 전후 ${INTERVENTION_WINDOW_MIN}분 비교(우리:상대)`}
+          >
+            <Megaphone className="w-3 h-3 shrink-0" />
+            터치라인 작전 성과
+          </span>
+          {impacts.map((it) => {
+            const tone =
+              it.swing >= 0.5 ? 'text-emerald-300' : it.swing <= -0.5 ? 'text-rose-300' : 'text-slate-200';
+            const goalsAfter = it.goalsForAfter + it.goalsAgainstAfter;
+            const hasXg = it.xgForAfter !== undefined && it.xgForBefore !== undefined;
+            const joker = it.joker && it.joker.goals + it.joker.assists > 0 ? it.joker : null;
+            return (
+              <div key={`iv-${it.minute}`} className="min-w-0 rounded-md bg-panel px-2 py-1">
+                <div className="flex min-w-0 items-center gap-1.5 text-[10.5px]">
+                  <span className="w-7 shrink-0 font-bold tabular-nums text-slate-400">{it.minute}'</span>
+                  <span className="min-w-0 flex-1 truncate font-bold text-slate-200">{it.labels.join(' · ')}</span>
+                  {joker && (
+                    <span className="shrink-0 whitespace-nowrap rounded border border-amber-400/40 bg-amber-500/10 px-1 text-[9.5px] font-bold text-amber-200 tabular-nums">
+                      조커 {joker.goals > 0 ? `${joker.goals}골` : ''}
+                      {joker.goals > 0 && joker.assists > 0 ? ' ' : ''}
+                      {joker.assists > 0 ? `${joker.assists}도움` : ''}
+                    </span>
+                  )}
+                </div>
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 pl-[34px] text-[10px] tabular-nums text-slate-500">
+                  <span className="whitespace-nowrap">
+                    찬스 {it.chancesForBefore}:{it.chancesAgainstBefore}
+                    <span className="mx-0.5">→</span>
+                    <span className={`font-bold ${tone}`}>
+                      {it.chancesForAfter}:{it.chancesAgainstAfter}
+                    </span>
+                  </span>
+                  {hasXg && (
+                    <span className="whitespace-nowrap">
+                      xG {(it.xgForBefore ?? 0).toFixed(1)}:{(it.xgAgainstBefore ?? 0).toFixed(1)}
+                      <span className="mx-0.5">→</span>
+                      <span className={`font-bold ${tone}`}>
+                        {(it.xgForAfter ?? 0).toFixed(1)}:{(it.xgAgainstAfter ?? 0).toFixed(1)}
+                      </span>
+                    </span>
+                  )}
+                  {goalsAfter > 0 && (
+                    <span className="whitespace-nowrap font-bold text-slate-300">
+                      골 {it.goalsForAfter}:{it.goalsAgainstAfter}
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

@@ -41,6 +41,19 @@ import { openSystemGuide } from './guideNavigation';
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
+/** v12.79 card: how many times a side knocks for the same chances (strong vs weak keeper, illustrative). */
+const V1279_VOLUME = [
+  { label: '좋은 키퍼 상대', knocks: 7, note: '더 두드림' },
+  { label: '약한 키퍼 상대', knocks: 4, note: '덜 두드림' },
+] as const;
+/** v12.79 card: what a player's morale does to his choices on the pitch. */
+const V1279_CONFIDENCE = [
+  { morale: '각성', effect: '슈팅 · 돌파', cls: 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200' },
+  { morale: '보통', effect: '평소대로', cls: 'border-line bg-raised text-slate-300' },
+  { morale: '흔들림', effect: '안전한 패스', cls: 'border-amber-400/35 bg-amber-500/12 text-amber-200' },
+] as const;
+const V1279_MOMENTS = ['격려 적중', '총공세 적중', '잠그기 성공', '조커 적중'] as const;
+
 /** v12.76 card: the wrong-foot fall, the shoulder bump and two ways out of the press (module constants). */
 /** v12.78 card: the free-kick taker and the keeper's save steps (module constants, so the sprites bake once). */
 const V1278_ACTIONS = [
@@ -1059,6 +1072,48 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.79.0: 2D 결정력 맞춤 · 선수 자신감 · 지휘 연결 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">결정력 맞춤 · 선수 자신감 · 지휘 연결</span>
+            <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+              v12.79
+            </span>
+          </div>
+          <div className="space-y-1 text-[9px] font-bold" aria-hidden="true">
+            {V1279_VOLUME.map((row) => (
+              <div key={row.label} className="flex items-center gap-1.5">
+                <span className="w-[4.5rem] shrink-0 text-slate-400 whitespace-nowrap">{row.label}</span>
+                <span className="flex flex-1 items-center gap-0.5">
+                  {Array.from({ length: row.knocks }, (_, i) => (
+                    <span key={i} className="h-2 w-2.5 rounded-sm bg-sky-400/60" />
+                  ))}
+                </span>
+                <span className="shrink-0 text-slate-200 whitespace-nowrap">{row.note}</span>
+              </div>
+            ))}
+            <div className="text-slate-500">같은 찬스(xG) · 같은 승점</div>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-[9px] font-bold" aria-hidden="true">
+            {V1279_CONFIDENCE.map((c) => (
+              <div key={c.morale} className={`rounded border px-1.5 py-1 ${c.cls}`}>
+                <div>{c.morale}</div>
+                <div className="text-slate-400">{c.effect}</div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {V1279_MOMENTS.map((m) => (
+              <span key={m} className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200 whitespace-nowrap">
+                {m}
+              </span>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            2D와 경기 결과가 같은 수준의 승점을 냅니다. 사기가 오른 선수는 과감해지고, 지시가 통한 순간은 중계에 남습니다.
+          </p>
         </div>
 
         {/* v12.78.0: 전술 상성 · 감독 지휘 · 격려와 사기 · 2탭 벤치 · 키퍼 다이빙 미니 도식 */}

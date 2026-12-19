@@ -12,6 +12,9 @@
  *   applied again here: these multipliers act only on the v12.78 mechanics.
  */
 import type { ManagerTraitId, StaffCoachId } from '../types/game';
+import type { LiveInterventionLogEntry } from '../types/league';
+import type { RoleFamiliarityMap } from '../types/tactics';
+import { getRoleFamiliarityKey, ROLE_FAMILIARITY_INITIAL, ROLE_FAMILIARITY_MAX } from '../types/tactics';
 
 export type ManagerCommandAxisId = 'tactical' | 'motivation' | 'crisis';
 
@@ -85,6 +88,9 @@ export const COMMAND_SWITCH_EFFICIENCY_SPAN = 0.15;
 export const COMMAND_ADAPTATION_SPAN = 0.12;
 export const COMMAND_ENCOURAGE_SPAN = 0.25;
 export const COMMAND_RECOVERY_SPAN = 0.35;
+export const COMMAND_LATE_CHASE_SPAN = 0.3;
+/** The re-played rest of a match counts as the late chase when its centre minute is at or past this */
+export const LATE_CHASE_EVAL_MINUTE = 75;
 
 /** 잠그기 / 총공세: share of the intended effect (the defensive gain / the attacking push) that lands. */
 export function resolveCrisisSwitchEfficiency(profile: ManagerCommandProfile | null | undefined): number {
@@ -94,6 +100,42 @@ export function resolveCrisisSwitchEfficiency(profile: ManagerCommandProfile | n
 /** A live focus / role change: share of its intended effect the side takes on in the remaining time. */
 export function resolveTacticalAdaptation(profile: ManagerCommandProfile | null | undefined): number {
   return 1 + COMMAND_ADAPTATION_SPAN * centred(profile?.tactical ?? MANAGER_COMMAND_BASE);
+}
+
+/**
+ * v12.79 a role handed out during the match: the side plays it for the rest of the game at its familiarity
+ * scaled by the manager's tactical command (a sharp tactician's change beds in quicker, ±12% at the axis
+ * ends). Only roles changed in this match are touched; the stored season familiarity is not.
+ */
+export function adaptLiveRoleFamiliarity(
+  map: RoleFamiliarityMap | undefined,
+  log: readonly LiveInterventionLogEntry[] | null | undefined,
+  profile: ManagerCommandProfile | null | undefined,
+): RoleFamiliarityMap | undefined {
+  const mult = resolveTacticalAdaptation(profile);
+  if (mult === 1 || !log?.length) return map;
+  let out: RoleFamiliarityMap | undefined;
+  for (const e of log) {
+    if (e.kind !== 'role' || !e.playerId || !e.roleId) continue;
+    const key = getRoleFamiliarityKey(e.playerId, e.roleId);
+    const base = map?.[key] ?? ROLE_FAMILIARITY_INITIAL;
+    out ??= { ...map };
+    out[key] = Math.max(0, Math.min(ROLE_FAMILIARITY_MAX, Math.round(base * mult * 10) / 10));
+  }
+  return out ?? map;
+}
+
+/**
+ * v12.79 trailing late on (the re-played rest centred at 75'+): how hard the side throws itself forward
+ * (multiplier on the trailing side's attacking urgency; the push only, its cost is untouched).
+ */
+export function resolveLateChaseDrive(
+  profile: ManagerCommandProfile | null | undefined,
+  evalMinute: number,
+  trailing: boolean,
+): number {
+  if (!profile || !trailing || evalMinute < LATE_CHASE_EVAL_MINUTE) return 1;
+  return 1 + COMMAND_LATE_CHASE_SPAN * centred(profile.motivation);
 }
 
 /** An encouragement: share of its morale lift (and of its order's effect) that lands. */

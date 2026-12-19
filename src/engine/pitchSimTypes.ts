@@ -194,6 +194,9 @@ export interface PlayerAgentProfile {
   dribbleBias: number;
   shootBias: number;
   sweeperGkBias: number;
+  /** v12.79 his live confidence (-1..1, his match morale / 3): leans how readily he shoots, takes his
+   * man on or gives it simple - a choice, never a buff to how well he does it */
+  liveConfidence?: number;
   /** v12.13.0 Player-centric individual role & focal-point overrides */
   assignedRole?: PlayerRoleId | null;
   roleSuitability: number;
@@ -1800,6 +1803,8 @@ export interface PitchSimTeamInput {
   tacticalCounterSeverity?: number;
   /** Live manager touchline orders (tempo 3-step switch + 1v1 man-marking) */
   touchlineDirectives?: LiveTouchlineDirectives;
+  /** v12.79 each player's match morale as this half kicks off (-3..3, by player id; read once at kick-off) */
+  moraleBaseline?: Readonly<Record<string, number>>;
   /** v12.13.0 Player-centric individual roles, focal point, set-piece takers & substitution policy */
   playerTactics?: PlayerTacticsConfig | null;
   /** v12.15.0 Single-match pre-match spotlight gambit */
@@ -1954,6 +1959,10 @@ export interface PitchSimState {
   liveAttacksAway: number;
   liveXgPaceHome: number;
   liveXgPaceAway: number;
+  /** v12.79 how each side's chances convert against the keeper it faces (its live chance volume is the
+   * record's over this; refreshed once a match minute) */
+  liveConvHome?: number;
+  liveConvAway?: number;
   /** v12.62 each side's xG on the board when the half started (the chance flow counts what it has made since). */
   liveXgBaseHome?: number;
   liveXgBaseAway?: number;
@@ -1977,6 +1986,11 @@ export interface PitchSimState {
   /** Subtle slowdown during decisive shot flight (still scaled by 1x/2x/4x accumulator) */
   localPaceMult: number;
   lastStaminaSyncMinute: number;
+  /** v12.79 the half's kick-off morale per side (by player id) and the side's encouragements in force */
+  homeMoraleBaseline?: Readonly<Record<string, number>>;
+  awayMoraleBaseline?: Readonly<Record<string, number>>;
+  homeEncouragements?: readonly import('../types/league').LiveEncouragementRecord[];
+  awayEncouragements?: readonly import('../types/league').LiveEncouragementRecord[];
   /**
    * v12.60.0 the style / live-focus stamina multiplier integrated minute by minute inside this sim
    * (`sum` of the multipliers over `minutes` match minutes since `startMinute`; `startMult` stands in

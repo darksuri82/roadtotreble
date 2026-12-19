@@ -204,6 +204,7 @@ import {
   recordMatchTacticalAdaptation,
 } from '../engine/tacticalAdaptationEngine';
 import { evaluateTeamTacticalProfile } from '../engine/unifiedTacticsEngine';
+import { adaptLiveRoleFamiliarity, resolveManagerCommandProfile } from '../engine/managerCommandEngine';
 import { createLiveMatchSeed, createMatchRng } from '../engine/matchSeed';
 import {
   analyzeClubPositionNeeds,
@@ -3105,6 +3106,8 @@ type GameAction =
         liveMoraleAverage?: number;
         /** v12.78 a role change riding this re-apply (the post-match report lists it) */
         roleChangeNote?: string;
+        /** v12.79 the role change itself (the rest is played on the manager's adaptation to it) */
+        roleChange?: { playerId: string; roleId: import('../types/tactics').PlayerRoleId | null };
       };
     }
   | { type: 'ENTER_EXTRA_TIME_BREAK' }
@@ -6311,7 +6314,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           staminaSnapshotMinute: 45,
           playerTactics: state.playerTactics,
           teamStyle: state.teamStyle,
-          roleFamiliarity: season.roleFamiliarity,
+          roleFamiliarity: adaptLiveRoleFamiliarity(season.roleFamiliarity, halftime.interventionLog, resolveManagerCommandProfile({ traitId: state.manager.traitId, staffCoachId: season.staffCoach?.hiredCoachId ?? null })),
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
       });
@@ -6341,11 +6344,13 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const season = state.season;
       const halftime = season?.liveHalftime ?? null;
       const currentResult = halftime?.fullMatchResult ?? null;
+      // v12.79 extra time takes the same live sub (one more change allowed, the rest of that half re-played)
+      const isEtLiveSub = halftime?.phase === 'extra_time' || halftime?.phase === 'extra_time_2';
       if (
         (state.phase !== 'season' && state.phase !== 'ucl') ||
         !season ||
         !halftime ||
-        halftime.phase !== 'second_half' ||
+        (halftime.phase !== 'second_half' && !isEtLiveSub) ||
         !currentResult
       ) {
         return state;
@@ -6362,7 +6367,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
 
       const remainingAllowed = Math.max(
         0,
-        MAX_MATCH_SUBS - halftime.halftimeSubsMade,
+        (isEtLiveSub ? MAX_MATCH_SUBS + 1 : MAX_MATCH_SUBS) - halftime.halftimeSubsMade,
       );
       const validSubs = subs.slice(0, remainingAllowed);
 
@@ -6492,18 +6497,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         excludeIds: subExcludeIds,
       });
 
-      const updatedResult = resimulateRemainingSecondHalf({
-        rng: liveMatchRng(halftime, `r2-${minute}`),
-        halftime,
-        currentResult,
-        fromMinute: minute,
-        newSubs: newSubRecords,
-        allSubsSoFar,
-        homeClub: clubsById[halftime.homeTeamId],
-        awayClub: clubsById[halftime.awayTeamId],
-        homeRoster: halftime.isUserHome ? filledStarters : safeOppRoster,
-        awayRoster: halftime.isUserHome ? safeOppRoster : filledStarters,
-        userContext: {
+      const liveSubUserContext = {
           userClubId: USER_CLUB_ID,
           starters: filledStarters,
           bench: filledBench,
@@ -6529,10 +6523,36 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           staminaSnapshotMinute: halftime.staminaSnapshotMinute,
           playerTactics: state.playerTactics,
           teamStyle: state.teamStyle,
-          roleFamiliarity: season.roleFamiliarity,
+          roleFamiliarity: adaptLiveRoleFamiliarity(season.roleFamiliarity, halftime.interventionLog, resolveManagerCommandProfile({ traitId: state.manager.traitId, staffCoachId: season.staffCoach?.hiredCoachId ?? null })),
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
-        },
-      });
+      };
+      const updatedResult = isEtLiveSub
+        ? resimulateRemainingExtraTime({
+            rng: liveMatchRng(halftime, `ret-sub-${minute}`),
+            halftime,
+            currentResult,
+            fromMinute: minute,
+            endMinute: halftime.phase === 'extra_time' ? 105 : 120,
+            homeClub: clubsById[halftime.homeTeamId],
+            awayClub: clubsById[halftime.awayTeamId],
+            homeRoster: halftime.isUserHome ? filledStarters : safeOppRoster,
+            awayRoster: halftime.isUserHome ? safeOppRoster : filledStarters,
+            userContext: { ...liveSubUserContext, liveFromMinute: minute },
+            newSubs: newSubRecords,
+          })
+        : resimulateRemainingSecondHalf({
+            rng: liveMatchRng(halftime, `r2-${minute}`),
+            halftime,
+            currentResult,
+            fromMinute: minute,
+            newSubs: newSubRecords,
+            allSubsSoFar,
+            homeClub: clubsById[halftime.homeTeamId],
+            awayClub: clubsById[halftime.awayTeamId],
+            homeRoster: halftime.isUserHome ? filledStarters : safeOppRoster,
+            awayRoster: halftime.isUserHome ? safeOppRoster : filledStarters,
+            userContext: liveSubUserContext,
+          });
 
       return {
         ...state,
@@ -6544,6 +6564,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             ...halftime,
             halftimeSubsMade: halftime.halftimeSubsMade + newSubRecords.length,
             liveSubs: allSubsSoFar,
+            ...(halftime.phase === 'extra_time' ? { etFirstHalfResult: updatedResult } : {}),
             fullMatchResult: updatedResult,
           },
         },
@@ -6561,7 +6582,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         return state;
       }
 
-      const { minute, directives, firstHalfStarters, halftimeSubIds, liveMoraleAverage, roleChangeNote } =
+      const { minute, directives, firstHalfStarters, halftimeSubIds, liveMoraleAverage, roleChangeNote, roleChange } =
         action.payload;
 
       const effectiveChangeMinute =
@@ -6596,7 +6617,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             [...state.starters, ...state.bench].find((p) => p?.id === id)?.name ?? null,
         }),
         ...(roleChangeNote
-          ? [{ minute: effectiveChangeMinute, kind: 'role' as const, label: roleChangeNote }]
+          ? [
+              {
+                minute: effectiveChangeMinute,
+                kind: 'role' as const,
+                label: roleChangeNote,
+                ...(roleChange ? { playerId: roleChange.playerId, roleId: roleChange.roleId } : {}),
+              },
+            ]
           : []),
       ];
 
@@ -6714,7 +6742,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         staminaSnapshotMinute: halftime.staminaSnapshotMinute,
         playerTactics: state.playerTactics,
         teamStyle: state.teamStyle,
-        roleFamiliarity: season.roleFamiliarity,
+        roleFamiliarity: adaptLiveRoleFamiliarity(season.roleFamiliarity, nextInterventionLog, resolveManagerCommandProfile({ traitId: state.manager.traitId, staffCoachId: season.staffCoach?.hiredCoachId ?? null })),
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
       };
 
@@ -7030,7 +7058,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           staminaSnapshotMinute: 90,
           playerTactics: state.playerTactics,
           teamStyle: state.teamStyle,
-          roleFamiliarity: season.roleFamiliarity,
+          roleFamiliarity: adaptLiveRoleFamiliarity(season.roleFamiliarity, halftime.interventionLog, resolveManagerCommandProfile({ traitId: state.manager.traitId, staffCoachId: season.staffCoach?.hiredCoachId ?? null })),
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
         extraTimeSubIds: extraSubIds,
@@ -7230,7 +7258,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           staminaSnapshotMinute: 105,
           playerTactics: state.playerTactics,
           teamStyle: state.teamStyle,
-          roleFamiliarity: season.roleFamiliarity,
+          roleFamiliarity: adaptLiveRoleFamiliarity(season.roleFamiliarity, halftime.interventionLog, resolveManagerCommandProfile({ traitId: state.manager.traitId, staffCoachId: season.staffCoach?.hiredCoachId ?? null })),
           focusedDevelopmentPlayerIds: season.focusedDevelopmentPlayerIds,
         },
         aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
@@ -15383,6 +15411,7 @@ interface GameContextValue {
     halftimeSubIds?: string[];
     liveMoraleAverage?: number;
     roleChangeNote?: string;
+    roleChange?: { playerId: string; roleId: import('../types/tactics').PlayerRoleId | null };
   }) => void;
   enterExtraTimeBreak: () => void;
   startExtraTimeBroadcast: (params?: {

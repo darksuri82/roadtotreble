@@ -226,6 +226,8 @@ export interface TeamTacticalInput {
    * Opposing managers' role plans run below 1 so they act mostly through direct counters.
    */
   roleImpactScale?: number;
+  /** v12.79 the human manager's tactical command axis (20..90): a resonant set-up's gains scale by it */
+  commandTactical?: number;
 }
 
 export interface TeamTacticalProfile {
@@ -437,7 +439,7 @@ export function evaluateTeamTacticalProfile(
 
   const cacheKey = `${formation}|${tactic}|${managerTraitId ?? ''}|${managerOvr}|${starters
     .map((p) => (p ? `${p.id}:${p.ovr}:${p.stamina ?? 78}:${p.playstyles.join('.')}` : '_'))
-    .join(',')}${buildPlayerTacticsCacheSig(playerTactics, roleFamiliarity)}|ris${roleImpactScale}`;
+    .join(',')}${buildPlayerTacticsCacheSig(playerTactics, roleFamiliarity)}|ris${roleImpactScale}|ct${input.commandTactical ?? ''}`;
   const cached = tacticalProfileCache.get(cacheKey);
   if (cached) return cached;
 
@@ -792,6 +794,7 @@ export function evaluateTeamTacticalProfile(
       managerTraitId,
       playerTactics,
       roleFamiliarity,
+      commandTactical: input.commandTactical,
     });
     const rawZm = overlay.zoneModifiers;
     const zm = { ...rawZm };

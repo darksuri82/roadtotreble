@@ -67,6 +67,7 @@ import {
   computeDynamicFormationTarget,
   computeGameStateUrgency,
   resolveAgentFootballIq,
+  isCounterPressHunter,
   resolveCounterPressWindowSec,
   resolveTransitionWindowSec,
 } from './pitchTacticalParams';
@@ -263,6 +264,8 @@ import {
   stepTeamplayTimers,
 } from './pitchTeamplayCombo';
 import { capturePassLedgerPre, updatePassLedger } from './pitchPassLedger';
+import { refreshPitchLiveMorale } from './pitchLiveMorale';
+import { resolveLiveConversionPair } from './pitchLiveConversion';
 import {
   computeCarrierDecisionDelay,
   evaluatePassLaneSafety as evaluateRestartLaneSafety,
@@ -368,7 +371,7 @@ export const GEGENPRESS_STEAL_BONUS = 0.12;
 export function isGegenpressHunting(state: PitchSimState, isHome: boolean): boolean {
   const doc = isHome ? state.homeDoctrine : state.awayDoctrine;
   const timer = isHome ? state.homeGegenpressTimer : state.awayGegenpressTimer;
-  return timer > 0 && (doc.tactic === 'gegenpressing' || doc.managerTraitId === 'gegenpress_guru');
+  return timer > 0 && isCounterPressHunter(doc);
 }
 /** v12.42 sides at least this counter-minded break on the turnover instead of shielding. */
 export const COUNTER_BREAK_MIN_URGENCY = 0.72;
@@ -654,14 +657,27 @@ export function isLivePlayedCueKey(key: string): boolean {
 
 /** v12.62 the shape a side takes while a live attack of its own is on (men forward, the tempo up). */
 function commitDoctrineToLiveAttack(doctrine: TeamTacticalDoctrine): TeamTacticalDoctrine {
+  const patience = resolveLiveAttackPatience(doctrine.buildUpPatience);
   return {
     ...doctrine,
-    attackUrgency: Math.max(doctrine.attackUrgency, LIVE_ATTACK_COMMIT_URGENCY),
-    buildUpPatience: Math.min(doctrine.buildUpPatience, 0.3),
+    attackUrgency: Math.max(doctrine.attackUrgency, resolveLiveAttackCommitUrgency(doctrine.buildUpPatience)),
+    buildUpPatience: Math.min(doctrine.buildUpPatience, patience),
     counterSprintUrgency: Math.max(doctrine.counterSprintUrgency, LIVE_ATTACK_COMMIT_URGENCY),
     tempo: Math.max(doctrine.tempo, 0.85),
     thirdManFreq: Math.max(doctrine.thirdManFreq, 0.7),
   };
+}
+
+/** v12.79 the patience a side keeps inside its own live attack: a patient side (possession) works the
+ * opening with part of its circulation, a direct side goes (the old flat 0.3 for everyone). */
+export const LIVE_ATTACK_PATIENCE_FLOOR = 0.3;
+export const LIVE_ATTACK_PATIENCE_KEEP = 0.45;
+export function resolveLiveAttackPatience(buildUpPatience: number): number {
+  return LIVE_ATTACK_PATIENCE_FLOOR + Math.max(0, buildUpPatience - LIVE_ATTACK_PATIENCE_FLOOR) * LIVE_ATTACK_PATIENCE_KEEP;
+}
+/** ... and the urgency it attacks with: the patient side holds a little back (0.9 for the rest). */
+export function resolveLiveAttackCommitUrgency(buildUpPatience: number): number {
+  return LIVE_ATTACK_COMMIT_URGENCY - Math.max(0, buildUpPatience - 0.6) * 0.8;
 }
 
 /**
@@ -1085,6 +1101,10 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     pitchFlashAlpha: 0,
     localPaceMult: 1.0,
     lastStaminaSyncMinute: Math.floor(config.startMinute),
+    homeMoraleBaseline: config.home.moraleBaseline,
+    awayMoraleBaseline: config.away.moraleBaseline,
+    homeEncouragements: config.home.touchlineDirectives?.encouragements ?? [],
+    awayEncouragements: config.away.touchlineDirectives?.encouragements ?? [],
     homeStyleLeg: { sum: 0, minutes: 0, startMult: baseHomeDoctrine.styleStaminaMult ?? 1 },
     awayStyleLeg: { sum: 0, minutes: 0, startMult: baseAwayDoctrine.styleStaminaMult ?? 1 },
     lastPasserIsHome: null,
@@ -1253,6 +1273,9 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
   // v12.37: every period starts from a real kick-off (22 players staged, mandatory first pass).
   // A session resumed in the middle of a period carries on from open play instead.
   if (isPeriodKickoffMinute(config.startMinute)) stageKickoffFormation(state, startHomePoss);
+  // v12.79 each player starts the half on the morale he took into it
+  refreshPitchLiveMorale(state, Math.floor(config.startMinute));
+  refreshLiveConversion(state);
 
   return state;
 }
@@ -1721,6 +1744,8 @@ export function syncPitchSimConfig(
 
   const nextHomeProfiles = buildTeamAgentProfiles(params.home, curMin, params.away);
   const nextAwayProfiles = buildTeamAgentProfiles(params.away, curMin, params.home);
+  state.homeEncouragements = params.home.touchlineDirectives?.encouragements ?? [];
+  state.awayEncouragements = params.away.touchlineDirectives?.encouragements ?? [];
   for (let i = 0; i < 11; i += 1) {
     state.homeAgents[i].profile = nextHomeProfiles[i];
     state.homeAgents[i].staminaPct = computeAgentLiveStamina(
@@ -1737,6 +1762,8 @@ export function syncPitchSimConfig(
       readAgentStyleLegMult(state, false, nextAwayProfiles[i].enteredAtMinute),
     );
   }
+  refreshPitchLiveMorale(state, curMin);
+  refreshLiveConversion(state);
 }
 
 /** v12.39 xG credited to a direct free kick struck at goal from open play. */
@@ -4949,10 +4976,42 @@ function releaseDirectorCueForRestart(state: PitchSimState, dirCue: DirectorCueS
   state.stats.directorDeadBallReleases = (state.stats.directorDeadBallReleases ?? 0) + 1;
 }
 
+/** v12.79 re-reads both sides' finishing / keeper outlooks from the players on the pitch. */
+function refreshLiveConversion(state: PitchSimState): void {
+  const c = resolveLiveConversionPair(state.homeAgents, state.awayAgents);
+  state.liveConvHome = c.home;
+  state.liveConvAway = c.away;
+}
+
+/**
+ * v12.62 closed loop: the side plays for its chance volume (xG, v12.79 in this match-up's own conversion -
+ * the record's xG already holds who shoots and who keeps goal; the pitch plays both for real) and counts
+ * what it has made so far, its attacks and its own open play alike. What one attack has been worth to it
+ * this half (from a prior of LIVE_ATTACK_XG_PER_CUE) sets how many more it needs: a side whose moves keep
+ * breaking down builds more of them, one that already has the chances builds fewer.
+ */
+function resolveLiveAttackNeed(state: PitchSimState, isHome: boolean): { byVolume: number } {
+  const pace = isHome
+    ? state.liveXgPaceHome / (state.liveConvHome ?? 1)
+    : state.liveXgPaceAway / (state.liveConvAway ?? 1);
+  const started = isHome ? state.liveAttacksHome : state.liveAttacksAway;
+  const xgSoFar = Math.max(
+    0,
+    (isHome ? state.liveMetrics.homeXg : state.liveMetrics.awayXg) -
+      ((isHome ? state.liveXgBaseHome : state.liveXgBaseAway) ?? 0),
+  );
+  const yieldPerAttack = clamp(
+    (xgSoFar + LIVE_ATTACK_XG_PER_CUE * LIVE_ATTACK_YIELD_PRIOR) / (started + LIVE_ATTACK_YIELD_PRIOR),
+    LIVE_ATTACK_YIELD_MIN,
+    LIVE_ATTACK_YIELD_MAX,
+  );
+  return { byVolume: Math.max(0, pace - xgSoFar) / yieldPerAttack };
+}
+
 /** v12.55 xG a live attack is worth on average (sets how many attacks a side's chance volume is) ... */
 export const LIVE_ATTACK_XG_PER_CUE = 0.07;
 /** ... and about as many as a half's open play can hold (both sides together). */
-export const LIVE_ATTACKS_PER_HALF_CAP = 20;
+export const LIVE_ATTACKS_PER_HALF_CAP = 26;
 /** v12.62 the closed loop's prior: an attack counts as LIVE_ATTACK_XG_PER_CUE until this many have been
  * played, and what one is worth is read inside these bounds (xG). */
 export const LIVE_ATTACK_YIELD_PRIOR = 3;
@@ -5139,27 +5198,19 @@ function stepLiveChanceFlow(state: PitchSimState): void {
   if (getAttackDepth(isHome, ball.x) < LIVE_ATTACK_MIN_DEPTH) return;
   if (isHome) state.liveEligibleSecHome += dt;
   else state.liveEligibleSecAway += dt;
-  const pace = isHome ? state.liveXgPaceHome : state.liveXgPaceAway;
+  // v12.79 the record's volume in this match-up's own conversion (its xG already holds who shoots and
+  // who keeps goal; the pitch plays both for real)
   const started = isHome ? state.liveAttacksHome : state.liveAttacksAway;
-  // v12.62 closed loop: the side plays for its chance volume (xG) and counts what it has made so far -
-  // its attacks and its own open play alike. What one attack has been worth to it this half (from a prior
-  // of LIVE_ATTACK_XG_PER_CUE) sets how many more it needs; a side whose moves keep breaking down builds
-  // more of them, one that already has the chances builds fewer.
-  const xgSoFar = Math.max(
-    0,
-    (isHome ? state.liveMetrics.homeXg : state.liveMetrics.awayXg) -
-      ((isHome ? state.liveXgBaseHome : state.liveXgBaseAway) ?? 0),
-  );
-  const yieldPerAttack = clamp(
-    (xgSoFar + LIVE_ATTACK_XG_PER_CUE * LIVE_ATTACK_YIELD_PRIOR) / (started + LIVE_ATTACK_YIELD_PRIOR),
-    LIVE_ATTACK_YIELD_MIN,
-    LIVE_ATTACK_YIELD_MAX,
-  );
-  const byVolume = Math.max(0, pace - xgSoFar) / yieldPerAttack;
-  // the attacks a half can hold are few: both sides share the cap by their volume, so the stronger side
-  // keeps its share of the chances
-  const capLeft = (LIVE_ATTACKS_PER_HALF_CAP * pace) / Math.max(1e-6, state.liveXgPaceHome + state.liveXgPaceAway) - started;
-  const remaining = Math.min(byVolume, capLeft);
+  const own = resolveLiveAttackNeed(state, isHome);
+  // the attacks a half can hold are few: both sides share the cap by the attacks each has to play for its
+  // volume (v12.79: by need, so the side whose moves a strong back line and keeper keep stopping is not
+  // the one left short)
+  const other = resolveLiveAttackNeed(state, !isHome);
+  const capLeft =
+    (LIVE_ATTACKS_PER_HALF_CAP * (started + own.byVolume)) /
+      Math.max(1e-6, started + own.byVolume + (isHome ? state.liveAttacksAway : state.liveAttacksHome) + other.byVolume) -
+    started;
+  const remaining = Math.min(own.byVolume, capLeft);
   if (remaining <= 0.05) return;
   // the open play left this half (s), and the share of it this side has had the ball where a move can
   // start (measured so far, from a prior): the remaining attacks spread over that time
@@ -9798,6 +9849,9 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
   if (intMin > state.lastStaminaSyncMinute) {
     state.lastStaminaSyncMinute = intMin;
     refreshLiveUrgencyDoctrines(state);
+    // v12.79 the minute's goals, saves and misses reach the players' confidence
+    refreshPitchLiveMorale(state, intMin);
+    refreshLiveConversion(state);
     // v12.60.0 the minute just played is run at the style / live focus in force now
     if (state.homeStyleLeg) {
       state.homeStyleLeg.sum += state.homeDoctrine.styleStaminaMult ?? 1;

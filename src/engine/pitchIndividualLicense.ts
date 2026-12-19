@@ -15,6 +15,7 @@ import type { PlayerAttributes, PlaystyleId, SubPosition } from '../types/player
 import type { FocalPointMode, PlayerRoleId, TeamStyleLevels } from '../types/tactics';
 import type { TacticId } from '../types/league';
 import { TACTIC_STYLE_PRESETS } from './teamStyleEngine';
+import { LIVE_CONFIDENCE_TAKE_ON_LEAN } from './pitchLiveConfidence';
 
 function clamp(v: number, min: number, max: number): number {
   return v < min ? min : v > max ? max : v;
@@ -33,6 +34,8 @@ export interface LicenseProfile {
   focalMode?: FocalPointMode | null;
   isFocalPoint: boolean;
   dribbleBias: number;
+  /** v12.79 his live confidence (-1..1) */
+  liveConfidence?: number;
 }
 
 /** The doctrine fields the licence reads. */
@@ -55,6 +58,8 @@ export function resolveCarrierTakeOnTendency(p: LicenseProfile): number {
   if (p.isFocalPoint && p.focalMode === 'iso_crack') t += 0.45;
   if (p.assignedRole === 'regista' || p.assignedRole === 'ball_winner_anchor') t -= 0.45;
   if (p.assignedRole === 'target_man' || p.subPosition === 'CB') t -= 0.35;
+  // v12.79 confidence: a player on a high goes at his man a little more readily
+  t += (p.liveConfidence ?? 0) * LIVE_CONFIDENCE_TAKE_ON_LEAN;
   return clamp(t, 0, 2.2);
 }
 

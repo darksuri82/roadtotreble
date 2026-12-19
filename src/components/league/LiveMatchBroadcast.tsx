@@ -240,6 +240,7 @@ export interface LiveMatchBroadcastOverride {
     halftimeSubIds?: string[];
     liveMoraleAverage?: number;
     roleChangeNote?: string;
+    roleChange?: { playerId: string; roleId: PlayerRoleId | null };
   }) => void;
   enterExtraTimeBreak: () => void;
   startExtraTimeBroadcast: (params?: {
@@ -2197,6 +2198,7 @@ export function LiveMatchBroadcast({
         firstHalfStarters: firstHalfStartersRef.current,
         halftimeSubIds: subbedInIds,
         liveMoraleAverage: liveMoraleAvg,
+        roleChange: { playerId, roleId },
         roleChangeNote: (() => {
           const name = state.starters.find((p) => p?.id === playerId)?.name;
           if (!name) return undefined;
@@ -2247,8 +2249,10 @@ export function LiveMatchBroadcast({
   };
 
   // v12.78 the strip: a tap opens the player's quick panel (auto-pause), a second tap subs / encourages
+  // v12.79 extra time too (solo): the rest of that extra-time half is re-played with the change
   const canQuickSub =
-    phase === 'second_half' &&
+    (phase === 'second_half' ||
+      (!override && (phase === 'extra_time' || phase === 'extra_time_2') && !halfCompleted)) &&
     !isSecondHalfDone &&
     !override?.disableLiveSub &&
     !isSpectator &&
@@ -2388,6 +2392,57 @@ export function LiveMatchBroadcast({
         });
       }
       prevTempo = seg.tempo;
+    }
+    // v12.79 the moment an order paid off (display only, read from the visible events)
+    const myGoals = visibleEvents.filter((e) => e.type === 'goal' && e.teamId === myTeamId && !e.isOwnGoal);
+    const oppGoalIn = (from: number, to: number) =>
+      visibleEvents.some((e) => e.type === 'goal' && e.teamId !== myTeamId && e.minute > from && e.minute <= to);
+    const landedGoal = (from: number, span: number) =>
+      myGoals.find((g) => g.minute > from && g.minute <= from + span) ?? null;
+    // one goal is credited to one call (the most specific: the joker who scored or set it up, then the push,
+    // then the encouragement), so a goal never stacks several lines in the feed
+    const credited = new Set<MatchEvent>();
+    const mySubIns = visibleEvents.filter((e) => e.type === 'sub' && e.teamId === myTeamId && e.subInName);
+    for (const sub of mySubIns) {
+      const g = myGoals.find(
+        (x) =>
+          !credited.has(x) &&
+          x.minute > sub.minute &&
+          (x.scorerName === sub.subInName || x.assistName === sub.subInName),
+      );
+      if (g) {
+        credited.add(g);
+        managerMoments.push({
+          minute: g.minute,
+          text: `조커 적중 · ${sub.subInName} ${g.scorerName === sub.subInName ? '득점' : '도움'}`,
+        });
+      }
+    }
+    const segs = activeTouchlineTimeline ?? [];
+    segs.forEach((seg, i) => {
+      if (seg.fromMinute > minute || seg.tempo === 'balanced') return;
+      if (i > 0 && segs[i - 1].tempo === seg.tempo) return;
+      const until = segs.slice(i + 1).find((x) => x.tempo !== seg.tempo)?.fromMinute ?? Infinity;
+      if (seg.tempo === 'all_out') {
+        const g = landedGoal(seg.fromMinute, 15);
+        if (g && g.minute <= until && !credited.has(g)) {
+          credited.add(g);
+          managerMoments.push({ minute: g.minute, text: `총공세 적중 · ${g.minute - seg.fromMinute}분 만에 득점` });
+        }
+      } else if (seg.tempo === 'park') {
+        const held = seg.fromMinute + 15;
+        if (held <= minute && held <= until && !oppGoalIn(seg.fromMinute, held)) {
+          managerMoments.push({ minute: held, text: '잠그기 성공 · 15분 무실점' });
+        }
+      }
+    });
+    for (const r of myEncouragements) {
+      if (r.minute > minute) continue;
+      const g = landedGoal(r.minute, ENCOURAGE_EFFECT_MINUTES);
+      if (g && !credited.has(g)) {
+        credited.add(g);
+        managerMoments.push({ minute: g.minute, text: `격려 적중 · ${g.minute - r.minute}분 만에 득점` });
+      }
     }
   }
   type CommentaryItem = { kind: 'event'; ev: MatchEvent } | { kind: 'moment'; minute: number; text: string };
@@ -2550,7 +2605,7 @@ export function LiveMatchBroadcast({
               ...(canEncourageUi
                 ? [
                     `격려: ${TEAM_ENCOURAGE_KINDS.map((k) => `${ENCOURAGEMENT_ORDERS[k].label}(${describeEncouragementOrder(k)})`).join(' / ')}. 경기당 ${TEAM_ENCOURAGE_MAX}회 · ${TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격 · 효과 ${ENCOURAGE_EFFECT_MINUTES}분.`,
-                    `선수 카드를 누르면 그 선수만 격려(${PLAYER_ENCOURAGE_MAX}회 · ${PLAYER_ENCOURAGE_COOLDOWN_MIN}분 간격)하고, 후반에는 바로 교체할 수 있습니다.`,
+                    `선수 카드를 누르면 그 선수만 격려(${PLAYER_ENCOURAGE_MAX}회 · ${PLAYER_ENCOURAGE_COOLDOWN_MIN}분 간격)하고, 후반 · 연장전에는 바로 교체할 수 있습니다.`,
                   ]
                 : []),
             ]}
@@ -2832,6 +2887,37 @@ export function LiveMatchBroadcast({
           undefined,
           { userClubName: halftime.isUserHome ? null : state.userClub.name },
         ]);
+
+  // v12.79 each side's match morale as this half kicks off (the record before it); the pitch reads it
+  // once at kick-off and plays the rest of the half's morale from its own goals, saves and misses
+  const moraleKickoffStart = phaseClockBounds.startMinute;
+  const buildKickoffMorale = (
+    teamId: string,
+    starters: readonly (Player | null)[],
+    orders: readonly LiveEncouragementRecord[] | undefined,
+    isMine: boolean,
+  ): Record<string, number> | undefined => {
+    if (moraleKickoffStart <= 0) return undefined;
+    const xi = starters.filter((p): p is Player => p !== null);
+    if (xi.length === 0) return undefined;
+    return computeLiveMorale({
+      events: indexedEvents.map(({ ev }) => ev).filter((ev) => ev.minute < moraleKickoffStart),
+      userTeamId: teamId,
+      playerIds: xi.map((p) => p.id),
+      keeperId: xi.find((p) => p.position === 'GK')?.id ?? null,
+      minute: moraleKickoffStart - 1,
+      encouragements: (orders ?? []).filter((r) => r.minute < moraleKickoffStart),
+      command: isMine ? myCommandProfile : null,
+    });
+  };
+  const homeMoraleBaselineForPitch = internShallowRecord(
+    'homeMoraleBaseline',
+    buildKickoffMorale(home.id, homeStartersForPitch, halftime.isUserHome ? currentTouchline.encouragements : undefined, halftime.isUserHome),
+  );
+  const awayMoraleBaselineForPitch = internShallowRecord(
+    'awayMoraleBaseline',
+    buildKickoffMorale(away.id, awayStartersForPitch, halftime.isUserHome ? undefined : currentTouchline.encouragements, !halftime.isUserHome),
+  );
 
   const userEnteredAtRecord: Record<string, number> = {};
   enteredAtMap.forEach((enterMin, pid) => {
@@ -3640,6 +3726,8 @@ export function LiveMatchBroadcast({
                           ? oppSidePitchTactics
                           : undefined
                   }
+                  homeMoraleBaseline={homeMoraleBaselineForPitch}
+                  awayMoraleBaseline={awayMoraleBaselineForPitch}
                   homeTeamStyle={halftime.isUserHome ? userTeamStyle : oppTeamStyle}
                   awayTeamStyle={halftime.isUserHome ? oppTeamStyle : userTeamStyle}
                   homePreMatchGambit={null}

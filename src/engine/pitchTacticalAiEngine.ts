@@ -89,6 +89,7 @@ import {
 } from './pitchRelationalSpatialAi';
 import {
   applyTeamBlockEnvelope,
+  isCounterPressHunter,
   resolveAgentFootballIq,
   buildBaseFormationCoords,
   computeDynamicFormationTarget,
@@ -190,6 +191,7 @@ import {
   resolveCarrierTakeOnTendency,
   resolveIndividualLicense,
 } from './pitchIndividualLicense';
+import { LIVE_CONFIDENCE_PASS_LEAN, LIVE_CONFIDENCE_SHOOT_LEAN } from './pitchLiveConfidence';
 import { resolveAttrPac } from './attributeEngine';
 
 /** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
@@ -544,6 +546,8 @@ export function computeCarrierDecisionDelay(
 
 /** Chasing the game: bold shots are on from this far out for a real striker of the ball. */
 export const CLUTCH_LONG_SHOT_MIN_DEPTH = 0.62;
+/** v12.79 "shoot on sight" (finishing +1): a striker of the ball tries from about 32m out (0.69 is 33m). */
+export const STYLE_FINISHING_ORDER_MIN_DEPTH = 0.64;
 export const CLUTCH_LONG_SHOT_MIN_SHO = 76;
 /** Second balls / rebounds around the box and the arc are struck first time from here on. */
 export const CLUTCH_SECOND_BALL_MIN_DEPTH = 0.72;
@@ -622,9 +626,17 @@ export function evaluateCarrierShootScore(
     carrierDepth >= CLUTCH_SECOND_BALL_MIN_DEPTH &&
     state.ball.ownedTime <= 0.7 &&
     carrier.lastActionId === '';
-  const result = { shootScore: 0, zeroAngle, thetaDeg: sight.thetaDeg, boldRange, secondBall };
+  // v12.79 "shoot on sight" (finishing +1): a real striker of the ball has the bold range at any score
+  const orderRange =
+    (atkDoctrine.styleShift?.finishing ?? 0) > 0 &&
+    !boldRange &&
+    isClutchShooter(prof) &&
+    carrierDepth >= STYLE_FINISHING_ORDER_MIN_DEPTH &&
+    carrierDepth < MIN_LONG_RANGE_SHOT_DEPTH &&
+    sight.thetaDeg >= MIN_GOAL_SIGHT_ANGLE_DEG;
+  const result = { shootScore: 0, zeroAngle, thetaDeg: sight.thetaDeg, boldRange: boldRange || orderRange, secondBall };
   if (zeroAngle || deepBoxAction) return result;
-  if (carrierDepth < MIN_LONG_RANGE_SHOT_DEPTH && !boldRange) return result;
+  if (carrierDepth < MIN_LONG_RANGE_SHOT_DEPTH && !boldRange && !orderRange) return result;
   if (state.carrierHoldTimer < (secondBall ? 0.04 : 0.2)) return result;
   const shotSight = evaluateShotSight(carrier, atkX(isHome, 0.985), defenders);
   if (shotSight <= 0.3) return result;
@@ -633,7 +645,7 @@ export function evaluateCarrierShootScore(
   const shoScore = Curves.linear(prof.attrs.sho, 55, 94);
   const depthScore = Curves.smoothstep(
     carrierDepth,
-    (boldRange ? CLUTCH_LONG_SHOT_MIN_DEPTH : MIN_LONG_RANGE_SHOT_DEPTH) - 0.04,
+    (boldRange ? CLUTCH_LONG_SHOT_MIN_DEPTH : orderRange ? STYLE_FINISHING_ORDER_MIN_DEPTH : MIN_LONG_RANGE_SHOT_DEPTH) - 0.04,
     0.88,
   );
   const angleScore = clamp(1.15 - Math.abs(carrier.y - 0.5) * 2.4, 0.3, 1);
@@ -1986,6 +1998,7 @@ type TendencyProfile = Pick<
   | 'shootBias'
   | 'dribbleBias'
   | 'carrierHoldMult'
+  | 'liveConfidence'
 >;
 
 /**
@@ -2225,6 +2238,8 @@ export function resolveCarrierShootTendency(p: TendencyProfile): number {
   if (p.isFocalPoint && p.focalMode === 'finish') t += 0.28;
   if (p.assignedRole === 'regista' || p.assignedRole === 'ball_winner_anchor') t -= 0.5;
   if (p.assignedRole === 'covering_stopper' || p.subPosition === 'CB') t -= 0.3;
+  // v12.79 a player on a high pulls the trigger a touch sooner, one who has just missed thinks twice
+  t += (p.liveConfidence ?? 0) * LIVE_CONFIDENCE_SHOOT_LEAN;
   return clamp(t, 0.1, 2.2);
 }
 
@@ -2268,6 +2283,8 @@ export function resolveCarrierPassTendency(
   if (p.isFocalPoint && p.focalMode === 'playmaking') t += 0.18;
   if (doctrine.tactic === 'possession') t += 0.1;
   t -= doctrine.attackUrgency * 0.1;
+  // v12.79 a shaken player gives it simple sooner
+  t -= (p.liveConfidence ?? 0) * LIVE_CONFIDENCE_PASS_LEAN;
   return clamp(t, 0.3, 1.4);
 }
 
@@ -5643,10 +5660,7 @@ export function updateTeamAgentsTactical(params: {
         targetY: pursueY,
         sprintDemand: isTackling ? 1.0 : 0.86,
         // v12.42 the counter-press of a gegenpressing side closes the ball down a step quicker
-        speedBoost:
-          myGegenpressActive && (doctrine.tactic === 'gegenpressing' || doctrine.managerTraitId === 'gegenpress_guru')
-            ? GEGENPRESS_HUNT_SPEED_BOOST
-            : 1,
+        speedBoost: myGegenpressActive && isCounterPressHunter(doctrine) ? GEGENPRESS_HUNT_SPEED_BOOST : 1,
         teammates: agents,
         opponents: oppAgents,
         jockeyBallPos: { x: state.ball.x, y: state.ball.y },

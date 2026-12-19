@@ -700,12 +700,13 @@ describe('v12.78 screens and guardrails', () => {
 
 describe('v12.78.0 release', () => {
   it('20) patch notes, What\'s New window, guide and tutorial card', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.78.0');
+    // v12.79 index-based: this release stays in the window as a FEATURE entry under newer ones
     expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
-    expect(PATCH_NOTES[0].version).toBe('v12.78.0');
-    expect(PATCH_NOTES[0].tag).toBe('LATEST');
-    expect(PATCH_NOTES[1].version).toBe('v12.77.0');
-    expect(PATCH_NOTES[1].tag).toBe('FEATURE');
+    const idx = PATCH_NOTES.findIndex((n) => n.version === 'v12.78.0');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    expect(PATCH_NOTES[idx].tag).toBe(idx === 0 ? 'LATEST' : 'FEATURE');
+    expect(PATCH_NOTES[idx + 1].version).toBe('v12.77.0');
+    expect(PATCH_NOTES[idx + 1].tag).toBe('FEATURE');
     expect(PATCH_NOTES.filter((n) => n.tag === 'LATEST')).toHaveLength(1);
     expect(WHATS_NEW_MAX_UPDATES).toBe(5);
     expect(WHATS_NEW_TAB_COUNT).toBe(5);
@@ -715,7 +716,8 @@ describe('v12.78.0 release', () => {
     expect(tabIds).toEqual(RELEASE_TAB_IDS_QUOTED);
     expect(whatsNewSrc).toContain('version="v12.78.0"');
     expect(whatsNewSrc).not.toContain('version="v12.73.0"'); // rolled off with v12.78.0
-    const note = [PATCH_NOTES[0].codename, PATCH_NOTES[0].summary, ...PATCH_NOTES[0].sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    const n = PATCH_NOTES[idx];
+    const note = [n.codename, n.summary, ...n.sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['격려', '사기', '평점', '코치', '75', '1:1 비교', '프리킥', '다이빙', '감독·효과']) {

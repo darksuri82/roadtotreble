@@ -77,6 +77,7 @@ import { StaffCoachBadge } from '../common/StaffCoachBadge';
 import { TacticsGuideModal } from '../common/TacticsGuideModal';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
+import { resolveManagerCommandProfile } from '../../engine/managerCommandEngine';
 import { TeamStyleFingerprint, TeamStylePanel } from '../tactics/TeamStylePanel';
 import {
   buildMatchupFacingDetail,
@@ -517,6 +518,7 @@ function MatchDayTacticsRoomView({
   );
   const focalReadCutPct = focalStreakRead?.cutPct ?? 0;
 
+  const commandTactical = resolveManagerCommandProfile({ traitId: managerTraitId, staffCoachId }).tactical;
   const unifiedMatchup = useMemo(
     () =>
       evaluateUnifiedTacticalMatchup(
@@ -529,6 +531,7 @@ function MatchDayTacticsRoomView({
           playerTactics: effectivePlayerTactics,
           roleFamiliarity: effectiveRoleFamiliarity,
           focalReadCutPct,
+          commandTactical,
         },
         {
           starters: opponentRoster.slice(0, 11),
@@ -547,6 +550,7 @@ function MatchDayTacticsRoomView({
       effectivePlayerTactics,
       effectiveRoleFamiliarity,
       focalReadCutPct,
+      commandTactical,
       opponentRoster,
       opponent.formation,
       opponent.defaultTactic,
@@ -567,6 +571,7 @@ function MatchDayTacticsRoomView({
         playerTactics: effectivePlayerTactics,
         roleFamiliarity: effectiveRoleFamiliarity,
         focalReadCutPct,
+        commandTactical,
       },
       {
         starters: opponentRoster.slice(0, 11),
@@ -587,6 +592,7 @@ function MatchDayTacticsRoomView({
     formation,
     activeTactic,
     managerTraitId,
+    commandTactical,
     opponentRoster,
     opponent.formation,
     opponent.defaultTactic,
