@@ -82,7 +82,13 @@ import { resolvePitchSpriteRowForOctant } from '../engine/pitchSimTypes';
 import type { PitchSimState, PitchSpriteAction } from '../engine/pitchSimTypes';
 import type { MatchEvent } from '../types/league';
 import type { Player } from '../types/player';
-import { RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED } from './releaseWindow';
+import {
+  isInReleaseWindow,
+  RELEASE_DEFAULT_TAB_STATE,
+  RELEASE_LATEST,
+  RELEASE_RANGE,
+  RELEASE_TAB_IDS_QUOTED,
+} from './releaseWindow';
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
 // fixtures
@@ -714,7 +720,7 @@ describe('v12.78.0 release', () => {
     expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
     const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
     expect(tabIds).toEqual(RELEASE_TAB_IDS_QUOTED);
-    expect(whatsNewSrc).toContain('version="v12.78.0"');
+    expect(whatsNewSrc.includes('version="v12.78.0"')).toBe(isInReleaseWindow('v12.78.0'));
     expect(whatsNewSrc).not.toContain('version="v12.73.0"'); // rolled off with v12.78.0
     const n = PATCH_NOTES[idx];
     const note = [n.codename, n.summary, ...n.sections.flatMap((t) => [t.category, ...t.items])].join('\n');

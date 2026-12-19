@@ -5,6 +5,54 @@
 
 ---
 
+## [v12.82.0] - 2026-12-19 — 2D에 보이는 내 전술 · 내 전술 흔적
+
+능력치는 건드리지 않고 2D 경기에서 누가 어디에 서고 누가 공을 받는지만 바꿈. 실시간 경기(`pitchSim*`) 전용, 결과 공식 · 멀티 override 경계 · 물리 결정론(시드 rng) 불변.
+
+### 피니시 중심축 (`pitchDirectorReach.ts` · `pitchTacticalAiEngine.ts`)
+- 결정적 장면 마지막 패스(`pickLiveFinalBall`): 받는 자리 마진 문턱을 피니시 중심축에게만 `LIVE_FINAL_BALL_FOCAL_FINISH_MARGIN_SLACK` 0.14 낮춤(`h.margin < minMargin − slack`), 점수에 `resolveLiveFinalBallFocalPref` 1.15(`LIVE_FINAL_BALL_FOCAL_FINISH_PREF`). ST가 온사이드여도 "자유로운 선수"로 안 잡히던 게 지분 부족의 원인이었음 — 이 마진 슬랙이 핵심 레버.
+- 박스 안 동료의 한 번 더 패스: `resolveBetterPlacedMate01`의 동료 xG × 같은 pref, `planCarrierExtraPass`는 `findFocalFinisherIdx`로 중심축을 찾아 `FOCAL_FINISH_EXTRA_PASS_LOOK` 0.3 · `FOCAL_FINISH_EXTRA_PASS_VALUE` 1.15.
+- 박스 쇄도 자리: 피니시 마그넷의 목표 Y를 `pickFocalFinishPocketY`(깊이 0.85의 다섯 레인 0.38 ~ 0.62 중 `evaluateSpotClearance − |y−0.5|×0.2` 최대)로 `FOCAL_FINISH_POCKET_PULL` 0.4만큼 당김. 예전엔 항상 정면 중앙.
+
+### 측면 크랙 중심축 (`pitchTacticalAiEngine.ts` · `pitchSimEngine.ts`)
+- 오픈 플레이 돌파 점수 `+ resolveFocalIsoTakeOnBonus`(`FOCAL_ISO_TAKE_ON_BONUS` 0.22): iso 중심축 · 커버 없음 · |y−0.5| > 0.12. 관계형 iso 보너스(`ISO_CLEARED_TAKE_ON_BONUS` 0.08) 뒤에 더함.
+- 공을 가진 채 라이브 어택이 시작되면 단독 돌파 플랜 가중치 × `LIVE_CUE_FOCAL_SOLO_MULT` 2.5(`resolveLiveCueSoloFocalMult`, `activateLiveAttackCue`).
+- `stepLiveSoloEngage`의 라이브 1대1 대결도 `takeOnsBySlotHome/Away`에 셈(트레이스 전용 카운터, 평점 · 결과 영향 없음).
+
+### 팀 스타일 폭 (`pitchTacticalAiEngine.ts`)
+- `resolveStyleWidthTargetY(y, subPosition, styleWidth)`: 윙어(LW/RW/LM/RM) · 풀백(LB/RB/LWB/RWB)만, 단계당 남은 거리의 `STYLE_WIDTH_TARGET_PULL_PER_LEVEL` 0.26. 레인(중앙 기준): 넓게 윙어 0.43 / 풀백 0.40, 좁게 윙어 0.20 / 풀백 0.26. 레인을 넘겨 밀지 않음.
+- 적용 위치는 한 곳: 빌드업 · 우회 · 압박 탈출 블록 뒤, `sixYardOverflow` 앞(전술 문법 `applyGrammarToSupportTarget`가 서포트 목표를 다시 쓰므로 그 뒤여야 함). 공 소유 · 캐리어/GK 제외 · `support_spot`(또는 캐리어 없을 때 `hold_shape`)만 — 침투 · 박스 쇄도 · 앞뒤 위치 그대로.
+
+### 내 전술 흔적 (`liveTacticTrace.ts` 신규 · `PitchMatch2D.tsx` · `LiveMatchBroadcast.tsx` · `liveResolveMerge.ts` · `GameContext.tsx` · `PostMatchTacticsReportCard.tsx` · `league.ts` · `tactics.ts`)
+- `extractPitchSideTrace(state, isHome)`: 슬롯별 터치 · 패스 · 오픈 플레이 슈팅 · 돌파 + 팀 합. `mergeLivePitchTrace`로 하프 · 교체/건너뛰기 전후 구간 합산(`traceCarryRef`), 하프 완료 시 `LiveHalfOutcome.trace` → `LiveHalftimeState.liveTrace`.
+- `buildFocalTacticTrace`: 중심축이 있고 팀 터치 ≥ `TACTIC_TRACE_MIN_TEAM_TOUCHES` 12일 때만 `PostMatchTacticTrace`(이름 · 모드 · 터치 %, 슈팅 n/팀, 돌파, 패스). 2D 미시청 · 중심축 미지정이면 null.
+- 리포트 카드 `#post-match-tactic-trace` 한 줄: `중심축 {이름} · {모드} · 터치 X% · 슈팅 n/N`(피니시 · 측면 크랙) / `돌파 n`(측면 크랙) / `패스 n`(플레이메이킹). `title` 툴팁만 설명.
+
+### 문구 동기화
+- 시스템 가이드 "상대 대면 매치업 & 공격 중심축" 뒤 한 단락, 입문 튜토리얼 전술 단계 미니 카드(피니시 / 측면 크랙 칩 + 흔적 예시) · 불릿, 업데이트 안내 v12.82.0 탭(v12.78.0 탭 삭제, 범위 v12.79.0 ~ v12.82.0).
+
+### 측정 (4-3-3 · OVR 84, 상대 교체, 2D 전반)
+
+| 피니시 중심축(224하프) | 미지정 | 피니시 ST |
+|---|---|---|
+| ST 팀 슈팅 지분 | 37.6% | 45.2% (+7.6pp) |
+| ST 득점 / 하프 | 0.28 | 0.35 |
+| 팀 득점 / 실점 | 0.68 / 0.36 | 0.63 / 0.37 (오차 범위) |
+| 팀 xG | 0.60 | 0.62 |
+
+- 라이브 어택 피니셔 배수(2.4)를 넣으면 지분 48.3%까지 오르지만 윙어의 좋은 기회를 ST에게 돌려 팀 득점 0.57 — 제거.
+- 팀 스타일 폭(112하프, 중앙선에서 평균 거리): 좁게 RW 17.0 → 13.6m · 풀백 23.8 → 20.4m · 인버티드 LW 12.2 → 10.9m, 넓게 LW 12.2 → 15.6m(원래 넓은 RW · 풀백은 +0.7m).
+- 측면 크랙(인버티드 LW, 원래 1대1형): 돌파 0.33 → 0.41 / 하프(×1.24, 목표 ×2 미달), 슈팅 지분 30 → 34%. 보너스 0.1 → 0.22 차이 없음.
+- 플레이메이킹 중심축(기존) CM 터치 7.5 → 12.3%.
+- 제거한 시도(효과 없음 · 역효과): EPV 판단 중심축 기울기, 전술 문법 iso 에이스, 패서 중심축 슈팅, 어시스터 배수, 레인 클램프, 더 센 피니시 마그넷.
+
+### 테스트
+- `v1282TacticalVisibility.test.ts`(9): 상수 · 실제 상태의 마지막 패스 선택(중심축 ⊇ 비중심축, 중심축만 찾는 틈 존재) · `findFocalFinisherIdx` · 포켓 레인 · iso 보너스 · 폭 수치 · 트레이스 합산/생성 · 실제 하프 추출 일관성 · UI 소스 · 릴리스 창. `releaseWindow.ts` v12.82.0 ~ v12.79.0.
+- `v1278TacticsLiveUxAndGk` · `v1279LiveParityMoraleAndCommand` 릴리스 검사의 업데이트 탭 확인을 `isInReleaseWindow` 기준으로 변경(v12.78.0 탭 정리).
+- 전체 190개 파일 / 1514개 통과(`v23Features` 발롱도르 난수 테스트는 단독 재실행 통과).
+
+---
+
 ## [v12.81.0] - 2026-12-19 — 늦게 핀 꽃 · 은퇴 연기 · 만료 선수 협상
 
 ### ⚡꿈틀 베테랑 확률 스텝업 · 은퇴 연기 (`dynastyAgingEngine.ts`)

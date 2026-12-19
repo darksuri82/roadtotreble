@@ -731,9 +731,11 @@ export function LiveMatchBroadcast({
       upToMinute: number,
       events: { key: string; event: MatchEvent }[],
       metrics: PitchSimLiveMetrics,
+      trace?: PitchLiveHalfReport['trace'],
     ): LiveHalfOutcome => ({
       half: liveResolveHalf,
       upToMinute,
+      ...(trace ? { trace } : {}),
       events: events.map((e) => e.event),
       metrics: {
         homeShots: metrics.homeShots,
@@ -859,7 +861,7 @@ export function LiveMatchBroadcast({
     let liveOutcome: LiveHalfOutcome | null = null;
     if (live && liveResolveActive && applyLiveHalfOutcome && liveAppliedSessionRef.current !== simSessionKey) {
       liveAppliedSessionRef.current = simSessionKey;
-      liveOutcome = buildLiveHalfOutcome(phase === 'second_half' ? 90 : 45, live.events, live.metrics);
+      liveOutcome = buildLiveHalfOutcome(phase === 'second_half' ? 90 : 45, live.events, live.metrics, live.trace);
       applyLiveHalfOutcome(liveOutcome);
     }
 

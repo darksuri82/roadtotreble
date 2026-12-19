@@ -1,7 +1,7 @@
-import { AlertTriangle, CheckCircle2, Crosshair, Flame, Megaphone, Sparkles, TrendingUp } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Crosshair, Flame, Megaphone, Sparkles, Target, TrendingUp } from 'lucide-react';
 import { INTERVENTION_WINDOW_MIN } from '../../engine/interventionImpactEngine';
 import type { PostMatchTacticsGrowthReport } from '../../types/tactics';
-import { ROLE_CHIP_SHORT_LABELS } from './playerTacticsUiMeta';
+import { FOCAL_MODE_OPTIONS, ROLE_CHIP_SHORT_LABELS } from './playerTacticsUiMeta';
 
 interface PostMatchTacticsReportCardProps {
   report: PostMatchTacticsGrowthReport | null | undefined;
@@ -24,10 +24,13 @@ export function PostMatchTacticsReportCard({
     report.pressureEvents.length > 0 ||
     report.playstyleUnlocks.length > 0 ||
     (report.turningPoints?.length ?? 0) > 0 ||
-    (report.interventionImpacts?.length ?? 0) > 0;
+    (report.interventionImpacts?.length ?? 0) > 0 ||
+    Boolean(report.tacticTrace);
   if (!hasContent) return null;
   const turningPoints = report.turningPoints ?? [];
   const impacts = report.interventionImpacts ?? [];
+  const trace = report.tacticTrace ?? null;
+  const traceMode = trace ? FOCAL_MODE_OPTIONS.find((m) => m.id === trace.mode)?.shortLabel ?? '' : '';
 
   const toneCls =
     report.resonanceTone === 'resonance'
@@ -159,6 +162,45 @@ export function PostMatchTacticsReportCard({
               <span className="min-w-0 truncate">{u.headline}</span>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* v12.82.0 what the 2D pitch showed of my attacking focal point */}
+      {trace && (
+        <div
+          id="post-match-tactic-trace"
+          className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-line pt-1.5 text-[10.5px]"
+        >
+          <span
+            className="inline-flex items-center gap-1 font-extrabold text-slate-300 whitespace-nowrap"
+            title="2D로 본 구간 기준 · 필드 플레이어 1명 평균 터치 약 10%"
+          >
+            <Target className="w-3 h-3 shrink-0" />
+            내 전술 흔적
+          </span>
+          <span className="min-w-0 truncate font-bold text-slate-200">
+            중심축 {trace.playerName} · {traceMode}
+          </span>
+          <span className="flex shrink-0 items-center gap-x-2 tabular-nums text-slate-400 whitespace-nowrap">
+            <span>
+              터치 <span className="font-bold text-sky-200">{trace.touchSharePct}%</span>
+            </span>
+            {trace.mode === 'playmaking' ? (
+              <span>
+                패스 <span className="font-bold text-slate-200">{trace.passes}</span>
+              </span>
+            ) : (
+              <span>
+                슈팅 <span className="font-bold text-slate-200">{trace.shots}</span>
+                {trace.teamShots > 0 ? `/${trace.teamShots}` : ''}
+              </span>
+            )}
+            {trace.mode === 'iso_crack' && (
+              <span>
+                돌파 <span className="font-bold text-slate-200">{trace.takeOns}</span>
+              </span>
+            )}
+          </span>
         </div>
       )}
 

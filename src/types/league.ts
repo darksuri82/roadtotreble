@@ -343,6 +343,23 @@ export interface LiveTouchlineSegment {
   focus?: LiveFocusId | null;
 }
 
+/** v12.82.0 one player's counts on the 2D pitch (live-played halves). */
+export interface LivePitchPlayerTrace {
+  touches: number;
+  passes: number;
+  shots: number;
+  takeOns: number;
+}
+
+/** v12.82.0 one side's per-player counts on the 2D pitch. */
+export interface LivePitchTrace {
+  byPlayerId: Record<string, LivePitchPlayerTrace>;
+  /** All outfield touches of the side (the base of a touch share). */
+  teamTouches: number;
+  /** All open-play shots of the side. */
+  teamShots: number;
+}
+
 export interface LiveHalftimeState {
   fixtureId: string;
   /** v12.62 the match's own random seed, drawn at kick-off and saved (every later stage draws from it) */
@@ -379,6 +396,8 @@ export interface LiveHalftimeState {
   liveSubs?: LiveSubRecord[];
   /** v12.78 my touchline interventions this match (tempo · mark · focus · role · encouragement) */
   interventionLog?: LiveInterventionLogEntry[];
+  /** v12.82.0 my side's per-player counts of the halves played on the 2D pitch (the 내 전술 흔적 line) */
+  liveTrace?: LivePitchTrace | null;
   preMatchStarters?: (Player | null)[];
   preMatchBench?: (Player | null)[];
   preMatchFormation?: FormationId;

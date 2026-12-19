@@ -195,6 +195,22 @@ export interface PostMatchTacticsGrowthReport {
   turningPoints?: TacticalTurningPoint[];
   /** v12.78 the touchline moments of a live match and what followed (none = section hidden) */
   interventionImpacts?: InterventionImpactItem[];
+  /** v12.82.0 what the 2D pitch showed of the attacking focal point (live-played halves only) */
+  tacticTrace?: PostMatchTacticTrace | null;
+}
+
+/** v12.82.0 the attacking focal point on the 2D pitch: his share of the side's touches and his output. */
+export interface PostMatchTacticTrace {
+  playerId: string;
+  playerName: string;
+  mode: FocalPointMode;
+  /** % of the side's outfield touches that were his. */
+  touchSharePct: number;
+  shots: number;
+  /** The side's open-play shots (his share is shots / teamShots). */
+  teamShots: number;
+  takeOns: number;
+  passes: number;
 }
 
 export type RoleAttributeKey =

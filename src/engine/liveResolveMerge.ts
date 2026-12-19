@@ -9,7 +9,7 @@
  *
  * A half the user skipped part of keeps the result engine's record from the minute he left it on.
  */
-import type { LiveHalftimeState, MatchEvent, MatchPlayerRating, MatchResult } from '../types/league';
+import type { LiveHalftimeState, LivePitchTrace, MatchEvent, MatchPlayerRating, MatchResult } from '../types/league';
 import { isLiveResolvedEventType } from './pitchLiveResolve';
 
 /** What one live-resolved half (or the part of it that was watched) produced on the pitch. */
@@ -32,6 +32,8 @@ export interface LiveHalfOutcome {
     awayXg: number;
     homePossession: number;
   };
+  /** v12.82.0 my side's per-player counts of the half on the pitch (absent when it was skipped) */
+  trace?: LivePitchTrace | null;
 }
 
 const HALF_END_MINUTE: Record<1 | 2, number> = { 1: 45, 2: 90 };

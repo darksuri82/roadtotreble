@@ -135,6 +135,7 @@ import {
   syncPitchSimTargetsOnly,
 } from '../../engine/pitchSimEngine';
 import { pitchSyncSignature } from '../../engine/pitchSyncSignature';
+import { extractPitchSideTrace, mergeLivePitchTrace } from '../../engine/liveTacticTrace';
 import {
   LIVE_MOMENT_KIND_LABELS,
   LIVE_MOMENT_OUTCOME_LABELS,
@@ -160,6 +161,7 @@ import type {
   AttackRouteId,
   Club,
   HighlightPatternId,
+  LivePitchTrace,
   LiveTouchlineDirectives,
   MatchEvent,
   TacticId,
@@ -240,6 +242,8 @@ export const DRAMATIC_TOTAL_MS = 2050;
 export interface PitchLiveHalfReport {
   events: { key: string; event: MatchEvent }[];
   metrics: PitchSimLiveMetrics;
+  /** v12.82.0 my side's per-player counts of the half (every session of it), for the post-match trace */
+  trace?: LivePitchTrace | null;
 }
 
 /** v12.76 where the parent portals the fullscreen HUD controls, and how it leaves fullscreen. */
@@ -692,6 +696,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const syncSigRef = useRef<string | null>(null);
   const accumulatorRef = useRef<number>(0);
   const playerLookupRef = useRef<Map<string, Player>>(new Map());
+  /** v12.82.0 my side's counts of earlier sessions of this half (a sub or a skip starts a new one) */
+  const traceCarryRef = useRef<LivePitchTrace | null>(null);
 
   // Header swatches show the kit actually worn on the pitch (same clash-guard result the canvas uses)
   const headerKits = resolveMatchKitColors(
@@ -866,6 +872,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const syncSig = pitchSyncSignature(homeTeamInput, awayTeamInput, scheduledEvents);
 
     if (sessionKeyRef.current !== simSessionKey || !simRef.current) {
+      // v12.82.0 a session replaced before its end keeps what my men did in it for the half's trace
+      const prevSim = simRef.current;
+      const traceSide = livePropsRef.current.userSide;
+      if (prevSim && !prevSim.completed && prevSim.liveResolve && traceSide) {
+        traceCarryRef.current = mergeLivePitchTrace(
+          traceCarryRef.current,
+          extractPitchSideTrace(prevSim, traceSide === 'home'),
+        );
+      }
       sessionKeyRef.current = simSessionKey;
       syncSigRef.current = syncSig;
       accumulatorRef.current = 0;
@@ -3363,9 +3378,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       if (sim.completed && lastCompletedSession !== sessionKeyRef.current) {
         lastCompletedSession = sessionKeyRef.current;
         callbacksRef.current.onLiveMetricsChange?.({ ...sim.liveMetrics });
+        const traceSide = livePropsRef.current.userSide;
+        const trace =
+          sim.liveResolve && traceSide
+            ? mergeLivePitchTrace(traceCarryRef.current, extractPitchSideTrace(sim, traceSide === 'home'))
+            : null;
+        traceCarryRef.current = null;
         callbacksRef.current.onHalfComplete?.(
           sim.liveResolve
-            ? { events: sim.liveEvents.map((e) => ({ ...e })), metrics: { ...sim.liveMetrics } }
+            ? { events: sim.liveEvents.map((e) => ({ ...e })), metrics: { ...sim.liveMetrics }, trace }
             : undefined,
         );
       }

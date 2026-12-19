@@ -5061,6 +5061,14 @@ export function resolveFinishingOrderRouteMult(route: AttackRouteId, finishing: 
   return clamp(1 + g * finishing, 0.25, 2.8);
 }
 
+/** v12.82.0 the 1v1 focal point on the ball goes himself (the solo run) this much more often. */
+export const LIVE_CUE_FOCAL_SOLO_MULT = 2.5;
+
+/** v12.82.0 solo-run weight multiplier of a live move for the carrier's focal-point job. */
+export function resolveLiveCueSoloFocalMult(p: Pick<PlayerAgentState['profile'], 'isFocalPoint' | 'focalMode'>): number {
+  return p.isFocalPoint && p.focalMode === 'iso_crack' ? LIVE_CUE_FOCAL_SOLO_MULT : 1;
+}
+
 /** v12.55 a side builds no live attack from deeper than this (its own third: it plays out first). */
 export const LIVE_ATTACK_MIN_DEPTH = 0.3;
 
@@ -5240,7 +5248,9 @@ function activateLiveAttackCue(state: PitchSimState, isHome: boolean): void {
   const plans = resolveLiveAttackPlans(
     doctrine,
     carrierDribbles ? carrierNow.profile.attrs.dri : null,
-    carrierDribbles ? resolveIndividualLicense(carrierNow.profile, doctrine) : 1,
+    carrierDribbles
+      ? resolveIndividualLicense(carrierNow.profile, doctrine) * resolveLiveCueSoloFocalMult(carrierNow.profile)
+      : 1,
   );
   let r = nextSimRng(state) * plans.reduce((a, p) => a + p.w, 0);
   let plan = plans[0];
@@ -5599,6 +5609,9 @@ function stepLiveSoloEngage(state: PitchSimState, dirCue: DirectorCueState, scor
       chainIndex,
     };
     state.stats.skillMoveAttemptsById[chosenSkillId] += 1;
+    // v12.82.0 the live solo duel is a take-on in his match record like one from open play
+    if (isH) state.stats.takeOnsBySlotHome[scorer.slotIndex] += 1;
+    else state.stats.takeOnsBySlotAway[scorer.slotIndex] += 1;
     setAgentPose(scorer, spec.spritePose, spec.duration + 0.04, spec.fxCue);
     triggerPitchCallout(state, spec.labelKo, scorer.x, scorer.y, isH, spec.fxCue, 1.15);
     dirCue.soloPhase = 'skill_beat';

@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.78.0 ~ v12.81.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.79.0 ~ v12.82.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12810' | 'v12800' | 'v12791' | 'v12790' | 'v12780';
+type WhatsNewTabId = 'v12820' | 'v12810' | 'v12800' | 'v12791' | 'v12790';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12820', label: '2D에 보이는 내 전술·내 전술 흔적', badge: '12.82.0' },
   { id: 'v12810', label: '늦게 핀 꽃·은퇴 연기·만료 선수 협상', badge: '12.81.0' },
   { id: 'v12800', label: '첫 시즌 구단 전력·만료 선수 판매·꿈틀 베테랑', badge: '12.80.0' },
   { id: 'v12791', label: '감독의 순간 정리', badge: '12.79.1' },
   { id: 'v12790', label: '2D 결정력 맞춤·전술 색깔·선수 자신감·지휘 연결', badge: '12.79.0' },
-  { id: 'v12780', label: '전술 상성·감독 지휘·격려와 사기·2탭 벤치·키퍼 다이빙', badge: '12.78.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12810');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12820');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,52 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12820' && (
+            <UpdateSheet
+              version="v12.82.0"
+              isLatest
+              headline="고른 전술이 2D 경기에서 보인다"
+              sections={[
+                {
+                  title: '공격 중심축',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">피니시</strong>: 박스 안 수비 사이 빈틈 쪽으로 뛰고, 동료는 그가 조금 더 붙어 있어도 마지막 패스를 넣습니다. 공을 뺏기는 장면도 함께 늘어납니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">측면 크랙</strong>: 측면에서 수비 한 명과 마주 서면 직접 부딪칩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '팀 스타일 폭',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">넓게 · 좁게</strong>: 공을 가졌을 때 윙어와 풀백이 터치라인에 머물거나 하프스페이스로 들어옵니다. 침투 · 박스 쇄도 같은 움직임은 그대로입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '내 전술 흔적',
+                  body: (
+                    <>
+                      <p>
+                        • 경기 후 전술 리포트에 중심축 선수의 <strong className="text-amber-300">터치 비율 · 슈팅 · 돌파 · 패스</strong>가 숫자로 남습니다(2D로 본 구간 기준).
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12810' && (
             <UpdateSheet
               version="v12.81.0"
-              isLatest
               headline="30대도 피어나고, 빅클럽은 가끔 크게 지른다"
               sections={[
                 {
@@ -346,54 +388,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • <strong className="text-slate-200">연장 2탭 교체 · 1:1 비교</strong>: 연장전에도 하단 카드로 교체하고, 시즌 · 챔스 화면의 선수 상세에서도 1:1 비교를 엽니다. 작전 성과에는 지시 앞뒤 xG와 조커 줄이 붙습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12780' && (
-            <UpdateSheet
-              version="v12.78.0"
-              headline="전술은 대가를 치르고, 감독은 벤치에서 경기를 바꾼다"
-              sections={[
-                {
-                  title: '전술 · 감독',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">상성 순환</strong>: 점유율 &gt; 측면 공략 &gt; 역습 &gt; 게겐프레싱 &gt; 점유율. 전술마다 얻는 만큼 내주고, 밸런스는 어느 쪽에도 크게 밀리지 않습니다. 팀 스타일에 볼 잃은 뒤 · 마무리 · 코너킥 세부 지시가 생겼습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">감독 지휘력</strong>: 특성과 수석코치가 전술 지휘 · 동기 부여 · 위기 관리 등급을 정하고, 지시가 먹히는 정도만 바꿉니다. 스쿼드 관리의 [감독·효과] 탭에서 경기 엔진 수치 그대로 확인합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '격려 · 중계 지휘',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">격려와 사기</strong>: 격려 · 투지 요구 · 침착 유지(12분 유지, 경기당 3번)와 개인 격려(경기당 3번)로 선수 사기를 끌어올립니다. 사기는 각성부터 흔들림까지 배지로 보입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">2탭 벤치 · 코치 제안</strong>: 하단 카드를 누르면 평점 · 사기 · 체력과 벤치 후보가 나오고, 한 번 더 누르면 교체됩니다. 후반 62~82분에는 코치가 교체를 한 줄로 제안하고, [75&apos; 정지]를 켜면 75분에 한 번 멈춥니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">작전 성과 · 1:1 비교</strong>: 경기 후 리포트에 흐름을 바꾼 지시 최대 3개가 앞뒤 15분 찬스와 함께 나오고, 선수 상세의 [1:1 비교]로 동료와 능력치를 겹쳐 봅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '2D 경기',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">프리킥 · 키퍼</strong>: 프리키커는 물러설 때부터 골문을 보고 찹니다. 키퍼는 옆걸음으로 따라붙고, 공이 닿는 순간 몸을 가장 길게 뻗어 골라인을 따라 몸을 날린 뒤 착지합니다. 선방 판정 규칙은 그대로입니다.
                       </p>
                     </>
                   ),

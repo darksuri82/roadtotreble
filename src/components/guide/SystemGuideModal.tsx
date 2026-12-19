@@ -801,6 +801,9 @@ export function SystemGuideContent({
                 <div className="text-slate-400">
                   경기 전 <strong className="text-slate-200">실제 상대 선발 11명·전술</strong>과 내 개별 역할·공격 중심축(피니시/플레이메이킹/측면 크랙)을 실시간 대조합니다. 중심축은 체력 소모 +15% 및 상대 명장 집중 견제 리스크를 동반합니다.
                 </div>
+                <div className="text-slate-400">
+                  2D에서는 능력치가 아니라 선택이 바뀝니다. <strong className="text-sky-300">피니시</strong> 중심축은 박스 안 수비 사이 빈틈 쪽으로 뛰고, 동료는 그가 조금 더 붙어 있어도 마지막 패스를 그에게 넣습니다(공을 뺏기는 장면도 늘어남). <strong className="text-sky-300">측면 크랙</strong>은 측면에서 수비 한 명과 마주 서면 직접 부딪칩니다. 경기 후 전술 리포트의 <strong className="text-slate-200">내 전술 흔적</strong>에 2D로 본 구간의 터치 비율 · 슈팅 · 돌파 · 패스가 숫자로 남습니다.
+                </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5 space-y-1">
                 <div className="font-bold text-slate-100">
