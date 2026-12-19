@@ -279,6 +279,10 @@ export function applyOffseasonDeltaToPlayer(params: {
  * guaranteed premonition step-up, and retirement check.
  * Era Classics (`isLegend === true`) never age or retire (handled via contract renewal).
  */
+/** v12.80.0: the ⚡꿈틀 step-up is a young or prime player's reward — +1 at 30~31 (new age), none from 32 */
+export const PREMONITION_STEP_UP_VETERAN_NEW_AGE = 30;
+export const PREMONITION_STEP_UP_MAX_NEW_AGE = 31;
+
 export function evaluatePlayerOffseasonEvolution(params: {
   player: Player;
   clubId: string;
@@ -425,18 +429,25 @@ export function evaluatePlayerOffseasonEvolution(params: {
   }
 
   // 1) Guaranteed Premonition Step-Up (+2..+3) for focused players who reached ⚡꿈틀 but did not awaken
-  if (hadPremonitionUnawakened && !player.awakening) {
+  //    v12.80.0: a body past its peak stops stepping up — 30~31 hold with +1, 32+ age normally (retirement roll included)
+  if (
+    hadPremonitionUnawakened &&
+    !player.awakening &&
+    newAge <= PREMONITION_STEP_UP_MAX_NEW_AGE
+  ) {
     const stepUp =
-      oldOvr <= 79
-        ? rng() < 0.65
-          ? 3
-          : 2
-        : oldOvr <= 84
-          ? rng() < 0.45
+      newAge >= PREMONITION_STEP_UP_VETERAN_NEW_AGE
+        ? 1
+        : oldOvr <= 79
+          ? rng() < 0.65
             ? 3
             : 2
-          : 2;
-    const cappedDelta = Math.min(stepUp, Math.max(2, 93 - oldOvr));
+          : oldOvr <= 84
+            ? rng() < 0.45
+              ? 3
+              : 2
+            : 2;
+    const cappedDelta = Math.min(stepUp, Math.max(stepUp >= 2 ? 2 : 1, 93 - oldOvr));
     const updated = applyOffseasonDeltaToPlayer({
       player,
       newAge,
@@ -805,6 +816,22 @@ export function recalculateClubStrengthFromRoster(club: Club, roster: Player[]):
       sortedScorers[2] ?? club.topScorers[2],
     ],
   };
+}
+
+/**
+ * v12.80 the opening season rates every club the way every later season does: from its own starting
+ * roster (`recalculateClubStrengthFromRoster`, starters first). Before this the first season used the
+ * club's data-sheet ratings and only the offseason switched to the roster, so the same club stood about
+ * three points weaker in season one. The user's club (and any club without a roster) is left as it is.
+ */
+export function rateOpeningClubsFromRosters(
+  clubs: readonly Club[],
+  rosters: Readonly<Record<string, Player[]>>,
+  userClubId: string,
+): Club[] {
+  return clubs.map((c) =>
+    c.id === userClubId || c.isUser ? c : recalculateClubStrengthFromRoster(c, rosters[c.id] ?? []),
+  );
 }
 
 function getLeagueClubsAndRosters(params: {

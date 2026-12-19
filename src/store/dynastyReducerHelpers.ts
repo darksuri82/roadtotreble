@@ -77,6 +77,7 @@ import {
   computeSeasonMatchdayRevenue,
   countSquadGoalkeepers,
   countSquadPlayers,
+  estimateOffseasonListingValuation,
   generateBigClubCashBids,
   generateEmergencyBackupPlayer,
   generateRelegationBuyoutPool,
@@ -976,6 +977,7 @@ export function handleEnterDynastyOffseason(
       season.upcomingTransferHints?.windowType === 'summer'
         ? season.upcomingTransferHints.seededMegaOffer
         : null,
+    expiringPlayerIds: new Set(expiringContracts.map((c) => c.player.id)),
     rng,
   });
   const offeredStaffCoachIds = rollMidSeasonStaffCoachOffers({
@@ -1588,6 +1590,25 @@ export function handleOffseasonSellListedPlayer(
   // Guard: never sell retiring-locked players
   if (targetPlayer.isRetiringThisSeason) return state;
 
+  // v12.80.0: the fee can never top the band the listing screen offers (expiring contracts included)
+  const contractExpiring = (off.expiringContracts ?? []).some(
+    (c) => c.player.id === playerId && c.decision === 'pending',
+  );
+  const listingBand = estimateOffseasonListingValuation(
+    targetPlayer,
+    state.season.allPlayerStats?.[playerId],
+    off.targetSeasonNumber,
+    contractExpiring,
+  );
+  const listingCeilingM =
+    listingBand.expectedMaxM +
+    Math.ceil((listingBand.expectedMaxM - listingBand.expectedMinM) * 0.05) +
+    1;
+  const safeOfferCashM = Math.max(
+    0,
+    Math.min(listingCeilingM, Number.isFinite(offerCashM) ? offerCashM : 0),
+  );
+
   const removed = removePlayerFromSquadById(state.starters, state.bench, playerId);
   if (!removed.removed) return state;
 
@@ -1599,7 +1620,7 @@ export function handleOffseasonSellListedPlayer(
   });
 
   const prevCash = nextSeasonWithAi.budgetState?.transferCashM ?? 0;
-  const listedProceeds = computeSaleNetProceeds(offerCashM);
+  const listedProceeds = computeSaleNetProceeds(safeOfferCashM);
   const nextBudget: SeasonBudgetState = {
     ...(nextSeasonWithAi.budgetState ?? createDefaultSeasonBudgetState()),
     transferCashM: prevCash + listedProceeds.netProceedsM,
@@ -1642,7 +1663,7 @@ export function handleOffseasonSellListedPlayer(
       fromClubName: state.userClub.name,
       toClubName: buyingClub.name,
       leagueId: buyingLeagueId,
-      feeM: Math.max(0, Math.round(offerCashM)),
+      feeM: Math.max(0, Math.round(safeOfferCashM)),
       seasonNumber: off.targetSeasonNumber,
       occurredPhase: 'offseason' as const,
       occurredRound: 0,
@@ -1678,7 +1699,7 @@ export function handleOffseasonSellListedPlayer(
       toClubPrimaryColor: buyingClub.primaryColor,
       toLeagueId: buyingLeagueId,
       transferKind: 'direct_sale',
-      feeM: Math.max(0, Math.round(offerCashM)),
+      feeM: Math.max(0, Math.round(safeOfferCashM)),
       formerRecord: formerRec,
       round: 1,
       seasonNumber: off.targetSeasonNumber,

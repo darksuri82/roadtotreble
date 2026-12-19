@@ -329,6 +329,7 @@ import {
   applyOffseasonDeltaToPlayer,
   executeMidSeasonWorldTransfers,
   getPlayerAge,
+  rateOpeningClubsFromRosters,
 } from '../engine/dynastyAgingEngine';
 import {
   buildFormerUserPlayerRecord,
@@ -400,6 +401,7 @@ import {
   type GameState,
   type ManagerAvatarConfig,
   type ManagerTraitId,
+  type OtherLeagueSeasonState,
   type SeasonState,
   type SeasonStoryCrisisLog,
   type StaffCoachId,
@@ -2139,6 +2141,18 @@ function evaluateNextUpcomingSpotlightForState(params: {
     round: nextRound,
     isStoryMode,
   });
+}
+
+/** v12.80 the background leagues of season one, rated from their own rosters like the user's league. */
+function rateOpeningOtherLeagues(
+  otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>,
+): Partial<Record<LeagueId, OtherLeagueSeasonState>> {
+  const next: Partial<Record<LeagueId, OtherLeagueSeasonState>> = {};
+  for (const [lid, ol] of Object.entries(otherLeagues) as [LeagueId, OtherLeagueSeasonState | undefined][]) {
+    if (!ol) continue;
+    next[lid] = { ...ol, clubs: rateOpeningClubsFromRosters(ol.clubs, ol.aiRosters ?? {}, USER_CLUB_ID) };
+  }
+  return next;
 }
 
 /**
@@ -5682,7 +5696,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         ratings,
       );
 
-      const clubs = league.clubs.map((c) =>
+      const dataSheetClubs = league.clubs.map((c) =>
         c.id === weakest.id ? userClubEntry : c,
       );
 
@@ -5692,7 +5706,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       ]);
 
       const aiRosters: Record<string, Player[]> = {};
-      for (const c of clubs) {
+      for (const c of dataSheetClubs) {
         if (c.id !== USER_CLUB_ID) {
           const sq16 = buildAiClubSquad16({
             club: c,
@@ -5704,6 +5718,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           aiRosters[c.id] = full16;
         }
       }
+      // v12.80 season one rates clubs from their rosters, the same formula as every offseason
+      const clubs = rateOpeningClubsFromRosters(dataSheetClubs, aiRosters, USER_CLUB_ID);
 
       const fixtures = generateDoubleRoundRobin(clubs);
       const standings = createInitialStandings(clubs);
@@ -5756,7 +5772,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
         totalRounds: league.totalRounds,
         transferWindows: getSingleWinterTransferWindows(league.totalRounds),
         standings,
-        otherLeagues: createOtherLeaguesState(league.id, allocatedIds, Math.random, 16),
+        otherLeagues: rateOpeningOtherLeagues(createOtherLeaguesState(league.id, allocatedIds, Math.random, 16)),
         lastUserMatch: null,
         liveHalftime: null,
         userMatchHistory: [],

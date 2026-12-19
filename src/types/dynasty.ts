@@ -274,6 +274,8 @@ export interface OffseasonBigClubBid {
   marketValueM: number;
   pitch: string;
   status: 'pending' | 'accepted' | 'rejected';
+  /** v12.80.0: set when the player's contract is up this summer (the bid was cut by this %) */
+  contractExpiringDiscountPct?: number;
 }
 
 export interface OffseasonListingValuation {
@@ -286,6 +288,8 @@ export interface OffseasonListingValuation {
   /** v12.12.0: Short-term resale depreciation percentage (0, 15, or 20) */
   depreciationPct?: number;
   depreciationReason?: string | null;
+  /** v12.80.0: set when the player's contract is up this summer (value cut by this %) */
+  contractExpiringDiscountPct?: number;
 }
 
 export interface OffseasonListingOffer {

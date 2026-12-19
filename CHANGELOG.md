@@ -5,6 +5,46 @@
 
 ---
 
+## [v12.80.0] - 2026-12-19 — 첫 시즌 구단 전력 · 만료 선수 판매 · 꿈틀 베테랑
+
+### 첫 시즌 구단 전력 = 오프시즌 공식 (`dynastyAgingEngine.ts` · `GameContext.tsx`)
+- `rateOpeningClubsFromRosters(clubs, rosters, userClubId)` 신규: 유저 구단을 뺀 모든 구단에 `recalculateClubStrengthFromRoster`(선발 11명 FW att · MF mid · DF+GK def, 로스터 75% · 정체성 25%, 65 ~ 92 클램프)를 적용. S2 · S3 오프시즌과 같은 함수.
+- `SELECT_LEAGUE`: 리그 구단(`dataSheetClubs` → 로스터 생성 → 재평가)과 배경 리그(`rateOpeningOtherLeagues(createOtherLeaguesState(...))`) 모두 S1부터 로스터 기준. 멀티 리그(`mpLeague*`) · 스토리는 그대로.
+- 측정(새 커리어 8번 평균, EPL 라인 평균): 상위 4팀 84.3 · 84.0 · 83.7 · 83.0 → 87.0 · 86.5 · 85.6 · 84.9, 하위 75.3 → 77.3. 리그 전체 +2 ~ +3.
+
+### 계약 만료 선수 판매 -30% (`offseasonEngine.ts` · `dynastyReducerHelpers.ts` · `OffseasonPlayerSaleModal.tsx` · `OffseasonWizard.tsx` · `dynasty.ts`)
+- 악용 경로: Step 2에서 재계약 대기(`decision: 'pending'`) 만료 선수를 매물 등록(제안 0.72 ~ 1.24 × 시세)이나 빅클럽 제안(1.15 ~ 1.35 × 시세)으로 팔면 시세 그대로 받고 재계약 항목까지 사라짐. 운영 측정에서 한 여름에 만료 선수 셋으로 €525M.
+- `EXPIRING_CONTRACT_SALE_DISCOUNT_PCT` 30 · `applyExpiringContractSaleDiscountM`(최소 €2M). `estimateOffseasonListingValuation(..., contractExpiring)`이 시세 · 밴드를 할인하고 `contractExpiringDiscountPct`를 실음. `generateOffseasonListingCashOffers({ contractExpiring })`, `generateBigClubCashBids({ expiringPlayerIds })`(시드 제안 · 일반 제안 모두).
+- `handleOffseasonSellListedPlayer` 상한: 페이로드 `offerCashM`을 그 선수 밴드 `expectedMaxM + 5% 폭 + 1`로 자름(화면 밖 값 주입 차단).
+- UI: 판매 목록 행 · 제안 카드 · 빅클럽 제안 카드에 앰버 `계약 만료 -30%`. 재계약을 마친 선수는 원래 시세(빅클럽 제안은 재계약 후 수락 불가 — 기존 가드).
+
+### ⚡꿈틀 스텝업 베테랑 규칙 (`dynastyAgingEngine.ts` · `newsEngine.ts` · `newsTemplates.ts`)
+- 미각성 ⚡꿈틀 스텝업은 나이 · 은퇴 판정 · 포텐셜 상한을 모두 건너뛰고 +2 ~ +3이었음(나이 무관). 이제 새 시즌 나이 ≤ 29 +2 ~ +3, 30 ~ 31 +1(`PREMONITION_STEP_UP_VETERAN_NEW_AGE` · `PREMONITION_STEP_UP_MAX_NEW_AGE`), 32+는 일반 노화 · 은퇴 판정으로 내려감.
+- 꿈틀 팬 반응 문구(시즌 중 게시글 · `tv-2` 템플릿, ctx에 `playerAge` 전달)가 나이에 맞춰 오프시즌 보너스 유무를 말함. 가이드 · 드래프트 각성 설명 · 오프시즌 Step 1 도움말 · 훈련장 슬롯 안내 · 시즌 브릿지 각성 카드 동기화.
+
+### 쉬움 요인 분석 (코드 변경 없음)
+- 개인 역할 · 공격 중심축: 같은 선수단 760경기 쌍 비교 밸런스 1.23 → 역할 맞춤 1.326ppm(+0.1, 시즌 약 +3.6점), 팀 스타일 추가 이득 없음(1.316). 과하지 않음.
+- 전술 5종: 점유 1.342 · 역습 1.33 · 게겐 1.316 · 측면 1.271 · 밸런스 1.23ppm — 지배 전술 없음.
+- 고OVR 만능 여부: CB ↔ ST · CB ↔ LW 맞바꾸면 1.23 → 0.199ppm(헤더 86 → 81). 포지션 적합도(주 0 · 부 −3 · 같은 라인 −6 · 다른 라인 −15)가 제대로 작동.
+- 각성: 클럽하우스 드릴은 게이지 95 클램프(지원 조건 미달 시)로 우회 불가. 지나친 경로는 위의 베테랑 스텝업 하나.
+- 보류: AI 구단이 유저에게 판 스타 대신 약한 대체 선수를 채움(`pickReplacementForAiClub`) — 이중 스윙, 다음 후보. 드래프트 비용 < 시세 차익(수수료 15% 뒤 +5 ~ 15%)은 작아서 유지. 드래프트 예산 · 레전드 가격 그대로.
+
+### 3시즌 운영 측정 (집중 육성 · 만료 선수 정리 · 여름 보강 · 노출 관리, EPL × 10시드, 평균 순위 / 우승)
+| 시작 선수단 | v12.79.1 S1 · S2 · S3 | v12.80.0 S1 · S2 · S3 |
+|---|---|---|
+| 젊은 선발 86(헤더 88 → 92 → 93) | 1.7/4 · 2.1/4 · 1.2/8 | 2.2/3 · 2.2/4 · 1.9/4 |
+| 나이 무관 선발 86(헤더 90) | 1.6/6 · 1.4/7 · 2.5/4 | 2.3/3 · 2.6/3 · 2.3/4 |
+| 젊은 선발 84(헤더 87) | 3.5/0 · 4.0/2 · 3.8/2 | 3.8/1 · 3.6/0 · 3.3/2 |
+| 나이 무관 선발 84 | 3.6 · 5.4 · 4.3 | 5.2 · 4.2 · 4.2 |
+- 자동 드래프트 · 스킵(새 코드): 9.7 · 12.3 · 15.7위. UCL은 측정에 포함하지 않음.
+
+### 테스트
+- `v1280SeasonOneRosterStrength.test.ts`(4): 헬퍼 · 새 커리어 리그 · 배경 리그 재평가 · 멀티 격리 · 릴리스 창.
+- `v1280ExpiringSaleAndVeteranStepUp.test.ts`(6): 밸런스 30% 할인 · 매물 제안 밴드 · 빅클럽 제안 할인 · 리듀서 상한 · UI 문자열 · 나이별 스텝업.
+- `releaseWindow.ts` v12.80.0 ~ v12.77.0.
+
+---
+
 ## [v12.79.1] - 2026-12-19 — 감독의 순간 정리
 
 ### 중계 (`LiveMatchBroadcast.tsx`)

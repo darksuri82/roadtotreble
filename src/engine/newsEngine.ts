@@ -1307,7 +1307,13 @@ export function generateRoundNewsFeed(
         },
         {
           author: h3,
-          text: `설령 시즌 안에 안 터져도 오프시즌에 +2~+3 스텝업 보장이라 손해 없음 개꿀`,
+          // v12.80.0: the step-up is +1 at 30~31 (new age) and gone from 32
+          text:
+            getPlayerAge(p) + 1 >= 32
+              ? `베테랑이라 시즌 안에 터뜨려야 함 오프시즌 보너스는 없다`
+              : getPlayerAge(p) + 1 >= 30
+                ? `시즌 안에 안 터져도 오프시즌에 +1은 챙긴다`
+                : `설령 시즌 안에 안 터져도 오프시즌에 +2~+3 스텝업 보장이라 손해 없음 개꿀`,
           likes: 88 + (stableHash(`${genKey}-prl3`) % 65),
           isReply: true,
         },
@@ -2154,6 +2160,7 @@ export function generateRoundNewsFeed(
         ...baseCtx,
         player: premonitionPlayers[0].name,
         playerOvr: premonitionPlayers[0].ovr,
+        playerAge: getPlayerAge(premonitionPlayers[0]),
       },
       weight: 84,
     });

@@ -399,7 +399,7 @@ export function OffseasonWizard() {
                     guideTab="legacy"
                     items={[
                       '유망주 성장뿐 아니라 30~31세·32~34세·35세+ 베테랑까지 직전 시즌 평점·출전·공격P·클린시트·중상 이력이 OVR 유지/감소와 은퇴 확률에 직접 반영됩니다.',
-                      '직전 시즌 훈련장에서 ⚡꿈틀 전조까지 도달했으나 아쉽게 미각성으로 끝난 선수는 OVR +2~+3 스텝업이 보장됩니다.',
+                      '직전 시즌 훈련장에서 ⚡꿈틀 전조까지 도달했으나 아쉽게 미각성으로 끝난 선수는 OVR +2~+3 스텝업이 보장됩니다(새 시즌 나이 30~31세 +1, 32세 이상은 일반 노화).',
                       '유럽 5대 리그 96개 구단 역시 유망주 성장·잠재력 폭발·대형 이적으로 세대교체를 진행합니다.',
                     ]}
                   />
@@ -1022,6 +1022,9 @@ export function OffseasonWizard() {
                         <span className="text-[11px] text-slate-400 tabular-nums break-keep">
                           {bid.player.name} (OVR {bid.player.ovr}) · 시장가 €
                           {bid.marketValueM}M
+                          {bid.contractExpiringDiscountPct ? (
+                            <span className="text-amber-300/90"> · 계약 만료 -{bid.contractExpiringDiscountPct}%</span>
+                          ) : null}
                         </span>
                         {bid.status === 'pending' ? (
                           <div className="ml-auto flex items-center gap-1.5">
@@ -1704,6 +1707,9 @@ export function OffseasonWizard() {
         otherLeagues={season.otherLeagues ?? {}}
         listedAttemptedPlayerIds={off.listedAttemptedPlayerIds ?? []}
         listedSoldPlayerIds={off.listedSoldPlayerIds ?? []}
+        expiringPlayerIds={(off.expiringContracts ?? [])
+          .filter((c) => c.decision === 'pending')
+          .map((c) => c.player.id)}
         onMarkListed={offseasonMarkPlayerListed}
         onConfirmSale={offseasonSellListedPlayer}
       />

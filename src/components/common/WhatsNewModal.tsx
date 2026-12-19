@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.76.0 ~ v12.79.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.77.0 ~ v12.80.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12791' | 'v12790' | 'v12780' | 'v12770' | 'v12760';
+type WhatsNewTabId = 'v12800' | 'v12791' | 'v12790' | 'v12780' | 'v12770';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12800', label: '첫 시즌 구단 전력·만료 선수 판매·꿈틀 베테랑', badge: '12.80.0' },
   { id: 'v12791', label: '감독의 순간 정리', badge: '12.79.1' },
   { id: 'v12790', label: '2D 결정력 맞춤·전술 색깔·선수 자신감·지휘 연결', badge: '12.79.0' },
   { id: 'v12780', label: '전술 상성·감독 지휘·격려와 사기·2탭 벤치·키퍼 다이빙', badge: '12.78.0' },
   { id: 'v12770', label: '멀티 개인역할·실시간 지시·조용한 자동 진행·스토리', badge: '12.77.0' },
-  { id: 'v12760', label: '전술 질서·끝까지 붙는 수비·탈압박·전체화면', badge: '12.76.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12791');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12800');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,49 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12800' && (
+            <UpdateSheet
+              version="v12.80.0"
+              isLatest
+              headline="첫 시즌부터 같은 잣대, 성장은 운영으로"
+              sections={[
+                {
+                  title: '첫 시즌 구단 전력',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">선수단으로 매기는 전력</strong>: 첫 시즌 상대 구단도 2 · 3시즌처럼 실제 선발 11명으로 전력을 매깁니다. 프리미어리그 상위 네 팀이 83~84 → 85~87이 되고, 리그 전체가 2~3씩 올라갑니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '만료 선수 판매',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">계약 만료 -30%</strong>: 재계약을 기다리는 만료 선수를 판매 목록이나 빅클럽 제안으로 팔면 시세의 70%를 기준으로 값이 매겨집니다. 남은 계약이 없는 선수를 시세대로 받던 판매가 사라졌습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '⚡꿈틀 스텝업',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">베테랑은 줄어든다</strong>: 미각성 ⚡꿈틀의 오프시즌 스텝업은 새 시즌 나이 29세까지 +2~+3, 30~31세 +1이고, 32세 이상은 일반 노화와 은퇴 판정을 받습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12791' && (
             <UpdateSheet
               version="v12.79.1"
-              isLatest
               headline="감독의 순간은 지시만 짧게"
               sections={[
                 {
@@ -364,57 +403,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-slate-200">1:1 대기 해소</strong>: 상대가 다음 휴식에서 기다리면 바로 따라가고, 휴식 중 30초 넘게 접속이 끊긴 상대는 기존 전술로 진행됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12760' && (
-            <UpdateSheet
-              version="v12.76.0"
-              headline="팀이 먼저, 수비는 끝까지, 압박은 벗겨 낸다"
-              sections={[
-                {
-                  title: '전술 질서 · 수비',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">자유도가 정하는 개인 플레이</strong>: 기본 자유도에서는 팀 전술 · 스타일 · 포지션이 먼저이고, 개인 돌파 · 개인기는 자유도를 최대로 올렸을 때 크게 늘어납니다. 에이스도 자기 포지션과 스타일 안에서만 과감해집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">끝까지 붙는 수비</strong>: 단독 돌파를 허용한 마지막 수비수는 전력으로 쫓아 골문 쪽 어깨를 막고, 나란히 달리면 어깨를 부딪칩니다. 역동작에 걸리면 아주 가끔 미끄러지거나 넘어졌다가 허둥지둥 일어나 다시 쫓습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">깔끔한 패스</strong>: 압박 없는 수비수의 어이없는 패스 실수는 줄고, 압박 속 무리한 패스의 위험은 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '벵거볼 · 탈압박',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">상황형 원터치 연계</strong>: 압박이 들어오는 순간 빌드업과 파이널 서드에서 2~4명이 원터치로 이어 갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">이니에스타식 탈압박</strong>: 몸 속임 · 깊게 버티기 · 반대로 치는 첫 터치 · 홉 피벗 · 태클 위로 띄우기 · 패스 속임 · 폭발 가속으로 압박을 벗겨 냅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '중계 · 조작',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">전체화면</strong>: 2D 경기 화면을 버튼 한 번으로 크게 보고, 버튼이나 ESC로 나옵니다. 위쪽 한 줄에 스코어 · 배속 · 소리 · 지시 버튼이 모입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">슬로모션 · 스와이프 · 잔렉</strong>: 슬로모션은 진짜 큰 찬스에서만 걸리고, 탭 스와이프는 손가락을 따라오며, 도트 공간의 끊김과 터치 오작동을 줄였습니다.
                       </p>
                     </>
                   ),

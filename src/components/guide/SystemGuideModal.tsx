@@ -1666,7 +1666,7 @@ export function SystemGuideContent({
                   <div className="font-bold text-white">Step 1 · 에이징·성장·은퇴 &amp; 이적 브리핑</div>
                   <div className="text-slate-300">
                     전 리그 나이 +1 · <strong className="text-emerald-300">전 연령 직전 시즌 성적(평점·출전·공격P·클린시트·중상)</strong>이 성장·하락 방어·은퇴 확률에 직결됩니다.
-                    직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며, 유럽 5대 리그 구단들도 자연 성장(+1~+3)과 대형 이적으로 세대교체를 진행하며, 직전 시즌 실전에서 맹활약한 21세 이하 고포텐 유망주만 드물게 <strong className="text-white">폭풍 성장(+4~+6)</strong>합니다. 붉은 불꽃 각성은 우리 팀 선수에게만 생깁니다.
+                    직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며(새 시즌 나이 30~31세 +1, 32세 이상은 일반 노화), 유럽 5대 리그 구단들도 자연 성장(+1~+3)과 대형 이적으로 세대교체를 진행하며, 직전 시즌 실전에서 맹활약한 21세 이하 고포텐 유망주만 드물게 <strong className="text-white">폭풍 성장(+4~+6)</strong>합니다. 붉은 불꽃 각성은 우리 팀 선수에게만 생깁니다. 구단 전력은 첫 시즌부터 매 시즌 각 구단의 실제 선발 11명으로 매깁니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
@@ -1676,7 +1676,7 @@ export function SystemGuideContent({
                     <strong className="text-amber-300">② 티켓·관중 흥행 수익</strong>(€8~30M: 빅매치·컵/UCL 홈·다득점 화력·스타 파워 연동) +{' '}
                     <strong className="text-sky-300">③ 구단 경영·스폰서·투자 이연 정산</strong>을 합산해 직전 시즌 16인 <strong className="text-rose-200">OVR 누진 유지비(16~30% · OVR 85+ 누진, 각성 상승분 50% 감면)</strong>를 정산합니다(이월 상한 €320M · 적자 €0M 하한 보호).
                     클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-amber-300">3~5명 계약 만료</strong>: 재계약비는 OVR 누진 시장가치 48~90%(직접 각성 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
-                    모든 선수 매각에는 <strong className="text-amber-200">이적 수수료 15%</strong>(실수령 85%)가 정산되며, FA·할인 영입 1시즌 내 재매각 시 <strong className="text-rose-200">단기 감가(-15~20%)</strong>가 적용됩니다.
+                    모든 선수 매각에는 <strong className="text-amber-200">이적 수수료 15%</strong>(실수령 85%)가 정산되며, FA·할인 영입 1시즌 내 재매각 시 <strong className="text-rose-200">단기 감가(-15~20%)</strong>가 적용됩니다. 재계약 전인 계약 만료 선수를 매물 등록 · 빅클럽 제안으로 팔면 <strong className="text-amber-200">시세 -30%</strong> 기준입니다.
                     FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(성골 유스 OVR 84↓ 무료 · 85+ 50% 우대, U21·OVR 80↓·유일 GK 보호). 또한 <strong className="text-amber-200">[선수 판매]</strong>로 원하는 선수를 매물 등록하면 <strong className="text-white">3초 대기 후 0~3건의 현금 러브콜</strong>이 도착하며, <strong className="text-sky-300">수석 코치 3택1 재선임</strong>도 진행합니다.
                   </div>
                 </div>

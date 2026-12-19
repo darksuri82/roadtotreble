@@ -865,9 +865,17 @@ export const TRAINING_AND_VET_TEMPLATES: readonly CommunityPostTemplate[] = [
     title: (c) => `훈련장 영상 떴는데 ${c.player} 요즘 폼 미쳤더라 ㅋㅋ 각성 코인 풀매수 간다`,
     body: () =>
       `볼 터치랑 슈팅 임팩트가 몇 주 전이랑 아예 다름. 주포지션+시너지 4선 유지하면서 빅매치 한 번만 터뜨리면 진짜 대각성 각이다`,
-    comments: () => [
+    comments: (c) => [
       { text: `⚡꿈틀 뜬 거 보고 나도 바로 코인 탑승함 ㅋㅋ +8 이상 기원` },
-      { text: `설령 시즌 안에 안 터져도 오프시즌 +2~+3 스텝업 보장이라 손해 없음 개꿀` },
+      // v12.80.0: the step-up is +1 at 30~31 (new age) and gone from 32
+      {
+        text:
+          c.playerAge + 1 >= 32
+            ? `베테랑이라 시즌 안에 터뜨려야 함 오프시즌 보너스는 없다`
+            : c.playerAge + 1 >= 30
+              ? `시즌 안에 안 터져도 오프시즌에 +1은 챙긴다`
+              : `설령 시즌 안에 안 터져도 오프시즌 +2~+3 스텝업 보장이라 손해 없음 개꿀`,
+      },
     ],
   },
   {

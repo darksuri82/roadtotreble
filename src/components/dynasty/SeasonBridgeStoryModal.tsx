@@ -592,7 +592,7 @@ export function SeasonBridgeStoryModal({
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-400">
-                      이번 시즌 신규 각성 없음 · 훈련장 ⚡꿈틀 선수는 오프시즌 +2~+3 보장
+                      이번 시즌 신규 각성 없음 · 훈련장 ⚡꿈틀 선수는 오프시즌 +2~+3 보장(30~31세 +1)
                     </p>
                   )}
                 </div>
