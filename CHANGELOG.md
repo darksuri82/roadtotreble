@@ -5,6 +5,50 @@
 
 ---
 
+## [v12.83.0] - 2026-12-19 — 경기 중 전술 콘솔 · 작전 성과 헤드라인
+
+출시 전 UI/UX · 정보 구조 · 내러티브 · 화면 전환 정리. 결과 공식 · 2D 물리 · 밸런스 상수 · 세이브 구조 불변(새 필드는 모두 선택 필드, 옛 세이브는 기존 동작).
+
+### 스코어 불일치 수정 (`matchScoreLines.ts` 신규 · `liveResolveMerge.ts` · `LiveMatchBroadcast.tsx` · `MatchDetailModal.tsx` · `MatchReportPanel.tsx`)
+- 원인: 결과 엔진이 하프타임 · 종료 줄(`전반 종료 (A x - y B)` · `경기 종료! 최종 스코어 …`)을 자기 스코어로 미리 써 두고, 라이브 해석이 골 이벤트만 2D 골로 바꿔 끼움 → 스코어보드 0:1 / 기록 "6 - 0" 같은 불일치.
+- `restampScoreLines(events, homeId, awayId)`: 정규 시간 종료 줄(`isRegulationScoreLine`: halftime/fulltime · minute ≤ 90)의 `\d+ - \d+`만 그 분까지의 골 이벤트로 다시 씀(자책골은 기록된 팀 쪽). 연장 줄은 안 건드림, 바뀐 게 없으면 같은 배열 반환.
+- `sortRecordEvents`: 분 순, 같은 분이면 종료 줄을 마지막(추가 시간 골이 휘슬 앞). 병합 · 중계 `visibleEvents` · 경기 상세 · 리포트 네 곳에서 적용(저장된 옛 경기도 표시 시 맞춤).
+
+### 감독 · 효과 탭 (`ManagerTacticsEffectsGuide.tsx` · `TacticCycleDiagram.tsx` 신규 · `SquadManagerModal.tsx` · `matchEngine.ts`)
+- 지휘 3축을 원형 게이지(`CommandRing`, 등급 · 수치), 4전술 상성을 순환도(`TacticCycleDiagram`, 다음 상대 전술 `opponentTactic` 표시)로. 하위 탭 `effects-sub-*`(지휘 · 터치라인 · 상성) + `<details class="disclosure">` 접기.
+- 에이스 마크 문구용으로 `MAN_MARK_TARGET_MULT_FLOOR` 0.26 · `MAN_MARK_TARGET_MULT_CEIL` 0.56 · `MAN_MARK_OPP_XG_SUPPRESS_MAX` 0.36을 export만 함(값 · 계산 동일).
+
+### 경기 중 전술 콘솔 (`LiveMatchBroadcast.tsx` · `LiveTouchlineQuickRef.tsx` 신규 · `touchlineReference.ts` 신규 · `RefTagChips.tsx` 신규 · `SegmentedTabs.tsx` 신규 · `BottomSheet.tsx` 신규 · `useMediaQuery.ts` 신규 · `PitchMatch2D.tsx` · `LiveStarterStrip.tsx`)
+- `renderTouchlineConsole(placement)` 하나로 `below`(모바일 경기장 아래) · `side`(≥1024px 해설 열 위) · `locker`(하프타임) · `dock`(전체 화면, `PitchFullscreenHudSlot.dockEl`에 포털). `useMediaQuery('(min-width: 1024px)')`(useSyncExternalStore)로 한 번에 한 곳만 렌더 → `#live-focus-*` 등 id 중복 없음.
+- 구성: 템포 `SegmentedTabs`(semantics `toggle`, `#live-tempo-park|balanced|all_out`, lucide 아이콘) + `?`(빠른 참고) + 상태 칩 + 밑줄 탭(`#live-console-tab-orders|encourage|mark|roles`) + 방향 슬라이드 패널. 기존 `miniTab` · `touchlineBarNode` · `InfoHelpButton` 팝업 제거.
+- 전체 화면 독: 탭 토글로 `pop-in` 패널(max-h 46dvh), 모바일은 두 줄(템포 + ? / 탭 그리드), 후반 [교체] = `exit()` 후 교체 창. 상단 HUD의 이모지 템포 버튼은 독과 중복이라 삭제(교체 · 전술 버튼은 콘솔이 없을 때만).
+- 마크 패널: 담당 선수 목록 [취소] 추가, 하단 `담당자 체력 소모 +{(MAN_MARK_STAMINA_MULT−1)×100}%`.
+- 터치 영역: `SegmentedTabs` `sm` · 빠른 참고 · 마크 · 독 버튼을 모바일 `min-h-9`(36px) / sm 이상 32px.
+- 빠른 참고: `BottomSheet variant="drawer"`(≥1024px 오른쪽 전체 높이 서랍, 그 아래 아래 시트), `lockScroll={false}`, 경기 일시정지 없음. 템포 · 지시 · 격려 · 마크 · 역할 섹션(`useDirectionalTab`), 행 = 아이콘 · 이름 · 사용 중 칩 · 한 줄 · `RefTagChips`. 태그 숫자는 `TOUCHLINE_*_EFFECT` · `TEMPO_*_STAMINA_MULT` · `ENCOURAGEMENT_ORDERS` · 마크 상수에서 생성(gain 먼저, cost 뒤).
+- 선발 체력 카드: `stripCardName`(첫 단어 뒤만) 모바일 표시, sm+ 전체 이름 · `title`.
+- 해설 목록 `lg:max-h` 590 → 430(콘솔이 같은 열에 들어가 1280×800에서 스크롤 없이 보이게).
+
+### 작전 성과 헤드라인 (`touchlineNarrativeEngine.ts` 신규 · `interventionImpactEngine.ts` · `PostMatchTacticsReportCard.tsx` · `tactics.ts`)
+- `narrateInterventionMoment(item)` → `{ lead, situation, outcome, tone, headline, tags, minuteInHeadline }`. lead 10종(총공세 · 잠그기 · 균형 · 마크 · 마크 해제 · 교체 · 지시 · 지시 해제 · 격려 · 역할, 골/도움 낸 조커가 최우선), situation 5종(끌려감 · 동점 · 앞섬 · 2골 이상 · 모름), outcome 12종. 템플릿 약 80개, 변형은 FNV-1a 해시(분 · 라벨 · 이후 골)로 결정 — 같은 경기는 같은 문장. 조사는 전부 `josa()`. 선제골 문구는 0-0에서만(`firstGoal`), 스코어를 모르는 옛 세이브는 쐐기 · 점수 차 문구를 쓰지 않음, 마크 데이터가 없으면 "봉쇄엔 성공했지만"을 쓰지 않음(`markKnown`).
+- 태그: 지시 라벨, `찬스 a:b → c:d`, `xG`, `이후 골`, `조커 N골 N도움`, 마크 대상 줄(봉쇄 · 실점 · 대상 득점일 때).
+- `InterventionImpactItem`에 선택 필드 `scoreForAt` · `scoreAgainstAt`(지시 직전 스코어) · `mark { targetName, targetGoalsAfter, targetChancesAfter }`. 마크 로그 항목이 대상 `playerId` · `playerName`을 가짐(`diffTouchlineInterventions`).
+- 카드: 아이콘(`NARRATIVE_LEAD_ICON`) + 헤드라인(분이 문장에 없을 때만 분 칩) + 톤별 태그. `#post-match-intervention-impacts` · 제목 유지.
+
+### 화면 정리 (`SeasonDashboard.tsx` · `WhatsNewModal.tsx` · `SystemGuideModal.tsx`)
+- 시즌 메뉴: `SEASON_TAB_ORDER` 기준 방향 슬라이드 + `seg-underline` 밑줄 이동, `aria-current`. 빠른 버튼 줄 `grid-cols-3/2` → 뉴스 탭 있으면 `grid-cols-2 sm:grid-cols-4`(트로피함 혼자 한 줄 · "FA 영입" 잘림 해소).
+- 업데이트 안내: 매거진 레이아웃(표지 = 버전 · 큰 제목 · `dek` · 번호 목차, 첫 항목 전폭 리드, 나머지 2단) + 탭 방향 슬라이드.
+- 시스템 가이드 머리말 "엔진 상수 100% 동기화" 삭제.
+
+### 모션 시스템 (`index.css` · `useDirectionalTab.ts` 신규)
+- transform / opacity만, 150 ~ 280ms, fill-mode 없음(고정 오버레이 기준 블록 보호), `prefers-reduced-motion`에서 전부 끔.
+- 모달 딤 `rttDimIn` 140ms · 패널 `rttModalIn` 180ms, 탭 `tab-in-right|left` 220ms · `tab-in-fade` 200ms, `seg-indicator` 240ms(snap) · `seg-underline` 260ms, 접기 화살표 200ms, 아래 시트 260ms · 서랍 240ms, `pop-in` 170ms, 게이지 `bar-grow` · `ring-draw`(회전 + 페이드, `<g>`에 적용) 280ms, `stamp-in` 280ms. 반짝임(glint) 삭제.
+
+### 문구 동기화
+- 시스템 가이드 2D 중계에 "(v12.83)" 단락, 입문 튜토리얼 v12.83 카드(콘솔 탭 · 실제 총공세 태그 · 헤드라인 예시), 업데이트 안내 v12.83.0 탭(v12.79.0 탭 삭제, 범위 v12.79.1 ~ v12.83.0).
+
+### 검증
+- 신규 `v1283ReleaseUx.test.ts` 21건. PC 1280×800 · 모바일 360×800 실제 브라우저 확인(시즌 6탭 · 모달 7종 가로 넘침 없음, 콘솔 4배치 · 빠른 참고 서랍/시트 · Esc 닫힘, 4배속 풀 경기 스코어보드 = 종료 줄).
+
 ## [v12.82.0] - 2026-12-19 — 2D에 보이는 내 전술 · 내 전술 흔적
 
 능력치는 건드리지 않고 2D 경기에서 누가 어디에 서고 누가 공을 받는지만 바꿈. 실시간 경기(`pitchSim*`) 전용, 결과 공식 · 멀티 override 경계 · 물리 결정론(시드 rng) 불변.

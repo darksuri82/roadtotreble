@@ -60,6 +60,7 @@ import {
   type NextOpponentMatchupContext,
 } from '../tactics/PlayerTacticsPanel';
 import { ManagerTacticsEffectsGuide } from '../tactics/ManagerTacticsEffectsGuide';
+import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
 import { TeamStylePanel } from '../tactics/TeamStylePanel';
 import { SquadGrowthHistoryTab, useSquadGrowthOverview } from './SquadGrowthHistoryTab';
 import { TrainingGroundTab } from './TrainingGroundTab';
@@ -145,8 +146,13 @@ export function SquadManagerModal({
     season: state.season,
     storageKey: state.userClub.name,
   });
+  // v12.83 the panel slides in from the side of the tab that was picked
+  const [rightTabDir, setRightTabDir] = useState<TabSlideDir>('fade');
   const setRightTab = (tab: RightPanelTab) => {
     if (tab === 'growth') growth.markSeen();
+    const from = squadRightTabs.indexOf(rightTab);
+    const to = squadRightTabs.indexOf(tab);
+    if (tab !== rightTab) setRightTabDir(from < 0 || to < 0 ? 'fade' : to > from ? 'right' : 'left');
     setRightTabRaw(tab);
   };
 
@@ -665,6 +671,7 @@ export function SquadManagerModal({
           </div>
         </div>
 
+        <div key={rightTab} className={TAB_SLIDE_CLASS[rightTabDir]}>
         {rightTab === 'tactics' ? (
           <div className="space-y-2.5">
           <TeamStylePanel
@@ -699,6 +706,7 @@ export function SquadManagerModal({
             traitId={state.manager.traitId}
             staffCoachId={state.season?.staffCoach?.hiredCoachId ?? null}
             tactic={state.defaultTactic}
+            opponentTactic={nextOpponent?.opponent.defaultTactic ?? null}
             roles={(state.playerTactics?.individualRoles ?? []).flatMap((r) => {
               const p = [...state.starters, ...state.bench].find((x) => x?.id === r.playerId);
               return p ? [{ playerName: p.name, roleId: r.roleId }] : [];
@@ -1040,6 +1048,7 @@ export function SquadManagerModal({
           </table>
         </div>
         )}
+        </div>
       </div>
 
       <PlayerDetailModal

@@ -1518,6 +1518,23 @@ export function SystemGuideContent({
                 </li>
               </ul>
             </div>
+            <div className="rounded-md border border-emerald-400/25 bg-emerald-500/10 p-2.5 text-[11px]">
+              <div className="font-bold text-emerald-200">경기 중 전술 콘솔 · 빠른 참고 · 작전 성과 헤드라인 (v12.83)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>
+                  <strong className="text-white">전술 콘솔</strong>: 템포(잠그기 · 균형 · 총공세)는 위 토글, 지시 · 격려 · 마크 · 역할은 아래 탭에서 바꿉니다. PC에서는 해설 옆, 모바일에서는 경기장 아래, 전체 화면에서는 경기장 아래 독에 같은 콘솔이 붙고, 후반에는 독에서 바로 교체할 수 있습니다.
+                </li>
+                <li>
+                  <strong className="text-white">빠른 참고</strong>: 콘솔의 <strong className="text-white">?</strong>를 누르면 지시마다 한 줄 요약과 얻는 것(초록) · 치르는 대가(붉은색) 태그가 나옵니다. PC는 경기장 옆 오른쪽 서랍, 모바일은 아래 시트로 열리고, 여는 동안에도 경기는 계속 진행됩니다.
+                </li>
+                <li>
+                  <strong className="text-white">작전 성과 헤드라인</strong>: 지시를 내린 시간 · 그때의 스코어 · 이후 결과에 따라 한 줄 문장이 달라지고, 찬스 · xG · 이후 골은 아래 작은 태그로 정리됩니다. 같은 경기를 다시 보면 같은 문장이 나옵니다.
+                </li>
+                <li>
+                  <strong className="text-white">스코어 기록</strong>: 하프타임 · 종료 기록 줄의 스코어는 2D 경기장에서 실제로 들어간 골에 맞춥니다.
+                </li>
+              </ul>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
               <div className="rounded-md bg-canvas p-2.5">
                 <div className="font-bold text-white">직접 2D 지휘 · 터치라인 개입</div>
@@ -1997,9 +2014,6 @@ export function SystemGuideModal({
             <h2 className="modal-title truncate">
               시스템 가이드북
             </h2>
-            <span className="hidden sm:inline text-[10px] text-emerald-400/80 whitespace-nowrap">
-              엔진 상수 100% 동기화
-            </span>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
             <button

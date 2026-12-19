@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CURRENT_APP_VERSION } from '../../data/patchNotes';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useTabSwipeAndKeys } from '../../hooks/useTabSwipeAndKeys';
+import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
 
 export const WHATS_NEW_DISMISSED_STORAGE_KEY =
   'rtt_whats_new_dismissed_version_v1';
@@ -12,7 +13,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.79.0 ~ v12.82.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.79.1 ~ v12.83.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +48,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12820' | 'v12810' | 'v12800' | 'v12791' | 'v12790';
+type WhatsNewTabId = 'v12830' | 'v12820' | 'v12810' | 'v12800' | 'v12791';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12830', label: '경기 중 전술 콘솔·작전 성과 헤드라인', badge: '12.83.0' },
   { id: 'v12820', label: '2D에 보이는 내 전술·내 전술 흔적', badge: '12.82.0' },
   { id: 'v12810', label: '늦게 핀 꽃·은퇴 연기·만료 선수 협상', badge: '12.81.0' },
   { id: 'v12800', label: '첫 시즌 구단 전력·만료 선수 판매·꿈틀 베테랑', badge: '12.80.0' },
   { id: 'v12791', label: '감독의 순간 정리', badge: '12.79.1' },
-  { id: 'v12790', label: '2D 결정력 맞춤·전술 색깔·선수 자신감·지휘 연결', badge: '12.79.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -67,39 +68,62 @@ interface UpdateSheetProps {
   version: string;
   isLatest?: boolean;
   headline: string;
+  /** v12.83 one line under the headline: the update in a sentence */
+  dek?: string;
   sections: Array<{ title: string; body: ReactNode }>;
 }
 
-/** One update = headline + hairline-divided numbered notes (no card-in-card boxes). */
-function UpdateSheet({ version, isLatest, headline, sections }: UpdateSheetProps) {
+/**
+ * One update as a magazine spread: a cover (version, headline, one-line dek and the contents), then the
+ * notes as numbered columns. The first note leads across the full width.
+ */
+function UpdateSheet({ version, isLatest, headline, dek, sections }: UpdateSheetProps) {
+  const [lead, ...rest] = sections;
   return (
-    <div>
-      <div className="flex items-center gap-2 font-mono text-[10px] font-bold tabular-nums">
-        <span className="text-slate-400">{version}</span>
-        {isLatest && <span className="text-emerald-400">최신</span>}
-      </div>
-      <h3 className="hud-title mt-1.5 text-[15px] sm:text-lg leading-snug">
-        {headline}
-      </h3>
-      <div className="mt-3.5 grid grid-cols-1 sm:grid-cols-2 gap-x-6 border-t border-line">
-        {sections.map((sec, idx) => (
-          <div
-            key={sec.title}
-            className="border-b border-line py-3 text-[11.5px] sm:text-xs"
-          >
-            <div className="flex items-baseline gap-2 font-extrabold text-slate-100">
-              <span className="font-mono text-[10px] text-slate-500 tabular-nums shrink-0">
-                0{idx + 1}
-              </span>
-              <span>{sec.title}</span>
-            </div>
-            <div className="mt-1.5 space-y-1 pl-[1.375rem] text-slate-400 leading-relaxed">
-              {sec.body}
-            </div>
+    <article>
+      <header className="rounded-lg border border-line bg-raised px-4 py-4 sm:px-5 sm:py-5">
+        <div className="flex items-center gap-2 font-mono text-[10px] font-bold tabular-nums">
+          <span className="rounded border border-line-strong px-1.5 py-px text-slate-300">{version}</span>
+          {isLatest && <span className="text-emerald-400">최신</span>}
+        </div>
+        <h3 className="mt-2 text-[18px] sm:text-[22px] font-extrabold leading-tight tracking-[-0.01em] text-white">
+          {headline}
+        </h3>
+        {dek && <p className="mt-1.5 text-[12px] sm:text-[13px] leading-relaxed text-slate-400">{dek}</p>}
+        <ol className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-line pt-2.5 text-[10.5px] font-semibold text-slate-400">
+          {sections.map((sec, idx) => (
+            <li key={sec.title} className="inline-flex items-baseline gap-1">
+              <span className="font-mono text-[9.5px] text-emerald-400/80 tabular-nums">0{idx + 1}</span>
+              {sec.title}
+            </li>
+          ))}
+        </ol>
+      </header>
+      {lead && (
+        <section className="mt-4 border-b border-line pb-4 text-[12px] sm:text-[13px]">
+          <div className="flex items-baseline gap-2.5">
+            <span className="font-mono text-[22px] font-black leading-none text-emerald-400/70 tabular-nums">01</span>
+            <span className="text-[14px] sm:text-[15px] font-extrabold text-white">{lead.title}</span>
           </div>
-        ))}
-      </div>
-    </div>
+          <div className="mt-2 space-y-1.5 text-slate-300 leading-relaxed">{lead.body}</div>
+        </section>
+      )}
+      {rest.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
+          {rest.map((sec, idx) => (
+            <section key={sec.title} className="border-b border-line py-3.5 text-[11.5px] sm:text-xs">
+              <div className="flex items-baseline gap-2">
+                <span className="font-mono text-[15px] font-black leading-none text-slate-500 tabular-nums">
+                  0{idx + 2}
+                </span>
+                <span className="font-extrabold text-slate-100">{sec.title}</span>
+              </div>
+              <div className="mt-1.5 space-y-1 text-slate-400 leading-relaxed">{sec.body}</div>
+            </section>
+          ))}
+        </div>
+      )}
+    </article>
   );
 }
 
@@ -113,11 +137,21 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12820');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12830');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const tabIds = useMemo(() => TABS.map((t) => t.id), []);
+  // v12.83 the sheet slides in from the side of the tab that was picked
+  const [tabDir, setTabDir] = useState<TabSlideDir>('fade');
+  const changeTab = useCallback(
+    (next: WhatsNewTabId) => {
+      if (next === activeTab) return;
+      setTabDir(tabIds.indexOf(next) > tabIds.indexOf(activeTab) ? 'right' : 'left');
+      setActiveTab(next);
+    },
+    [activeTab, tabIds],
+  );
 
   const handleClose = useCallback(() => {
     if (dontShowAgain) {
@@ -133,7 +167,7 @@ export function WhatsNewModal({
   const swipeHandlers = useTabSwipeAndKeys({
     tabs: tabIds,
     activeTab,
-    onChangeTab: setActiveTab,
+    onChangeTab: changeTab,
     isModal: true,
     containerRef: panelRef,
     scrollContainerRef: scrollRef,
@@ -190,8 +224,8 @@ export function WhatsNewModal({
                 type="button"
                 role="tab"
                 aria-selected={active}
-                onClick={() => setActiveTab(t.id)}
-                className={`inline-flex shrink-0 items-baseline gap-1.5 border-b-2 px-2.5 py-2.5 text-xs cursor-pointer whitespace-nowrap ${
+                onClick={() => changeTab(t.id)}
+                className={`inline-flex shrink-0 items-baseline gap-1.5 border-b-2 px-2.5 py-2.5 text-xs cursor-pointer whitespace-nowrap transition-colors duration-150 ${
                   active
                     ? 'border-emerald-500 font-bold text-white'
                     : 'border-transparent font-semibold text-slate-400 hover:text-slate-200'
@@ -211,10 +245,80 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12830' && (
+            <UpdateSheet
+              version="v12.83.0"
+              isLatest
+              headline="경기 중 지휘는 한 콘솔로, 작전 성과는 한 문장으로"
+              dek="감독 · 효과 탭, 2D 중계의 터치라인, 경기 후 작전 성과를 다시 짰습니다. 효과와 계산은 그대로입니다."
+              sections={[
+                {
+                  title: '경기 중 전술 콘솔',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">한 곳에서</strong>: 템포(잠그기 · 균형 · 총공세)는 위 토글, 지시 · 격려 · 마크 · 역할은 아래 탭에서 바꿉니다. PC에서는 해설 옆에 붙어 스크롤 없이 보입니다.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">전체 화면</strong>: 경기장 아래 독에서 같은 콘솔을 쓰고, 후반에는 독에서 바로 교체합니다.
+                      </p>
+                      <p>
+                        • <strong className="text-amber-300">빠른 참고</strong>: <strong className="text-slate-200">?</strong>를 누르면 지시마다 얻는 것(초록)과 치르는 대가(붉은색)가 태그로 나옵니다. PC는 경기장 옆 오른쪽 서랍, 모바일은 아래 시트로 열리고 경기는 계속 진행됩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '작전 성과 헤드라인',
+                  body: (
+                    <>
+                      <p>
+                        • &ldquo;0-1로 끌려가던 62분, 꺼내 든 총공세가 끝내 동점을 만들었다&rdquo;처럼 그때의 스코어와 이후 결과에 따라 문장이 달라집니다. 찬스 · xG · 이후 골은 작은 태그로 붙습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '감독 · 효과 탭',
+                  body: (
+                    <>
+                      <p>
+                        • 지휘 3축은 게이지로, 전술 상성은 순환도로 봅니다. 세부 수치는 접어 두고 필요할 때 펼칩니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '바로잡은 것',
+                  body: (
+                    <>
+                      <p>
+                        • 스코어보드와 하프타임 · 종료 기록의 스코어가 다르게 보이던 경기를 바로잡았습니다.
+                      </p>
+                      <p>
+                        • 모바일에서 선발 체력 카드 이름과 시즌 메뉴 빠른 버튼이 잘리던 문제를 고쳤습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '화면 전환',
+                  body: (
+                    <>
+                      <p>
+                        • 탭 · 창 · 시트가 짧게 미끄러지며 바뀝니다. 기기에서 동작 줄이기를 켜면 모두 꺼집니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12820' && (
             <UpdateSheet
               version="v12.82.0"
-              isLatest
               headline="고른 전술이 2D 경기에서 보인다"
               sections={[
                 {
@@ -350,51 +454,7 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-          {activeTab === 'v12790' && (
-            <UpdateSheet
-              version="v12.79.0"
-              headline="2D와 결과가 같은 경기를 하고, 선수는 기세를 탄다"
-              sections={[
-                {
-                  title: '2D 경기 밸런스',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">결정력 맞춤</strong>: 경기 결과의 찬스에는 이미 슈터 · 키퍼 수준이 들어 있어, 2D는 그 찬스를 양 팀 슈팅과 상대 키퍼 선방으로 다시 나눕니다. 강팀이 2D에서만 너무 쉽게 이기던 흐름이 결과와 같아졌습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">전술 색깔</strong>: 점유율 전술은 2D에서도 더 오래 공을 돌리고(약 56%), 과감한 슈팅 · 만들어 넣기와 역압박 · 재정비가 눈에 띄게 갈립니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '선수 자신감 · 감독 지휘',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">자신감</strong>: 골 · 선방으로 사기가 오른 선수는 슈팅 · 돌파를 더 고르고, 흔들린 선수는 패스로 풉니다. 후반에도 이어집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-emerald-300">지휘 연결</strong>: 경기 중 역할 변경과 역할 공명은 전술 지휘, 75분 이후 추격은 동기 부여 등급을 따릅니다. 중계에 격려 적중 · 총공세 적중 · 잠그기 성공 · 조커 적중이 남습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '편의',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-slate-200">연장 2탭 교체 · 1:1 비교</strong>: 연장전에도 하단 카드로 교체하고, 시즌 · 챔스 화면의 선수 상세에서도 1:1 비교를 엽니다. 작전 성과에는 지시 앞뒤 xG와 조커 줄이 붙습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
+          </div>
         </div>
 
         {/* Footer */}

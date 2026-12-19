@@ -1,7 +1,45 @@
-import { AlertTriangle, CheckCircle2, Crosshair, Flame, Megaphone, Sparkles, Target, TrendingUp } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  CheckCircle2,
+  Compass,
+  Crosshair,
+  Flame,
+  Lock,
+  Megaphone,
+  Scale,
+  ShieldOff,
+  Sparkles,
+  Target,
+  TrendingUp,
+  UserCog,
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { INTERVENTION_WINDOW_MIN } from '../../engine/interventionImpactEngine';
+import { narrateInterventionMoment } from '../../engine/touchlineNarrativeEngine';
+import type { NarrativeLead, NarrativeTag } from '../../engine/touchlineNarrativeEngine';
 import type { PostMatchTacticsGrowthReport } from '../../types/tactics';
 import { FOCAL_MODE_OPTIONS, ROLE_CHIP_SHORT_LABELS } from './playerTacticsUiMeta';
+
+/** v12.83 the call that leads a touchline headline */
+const NARRATIVE_LEAD_ICON: Readonly<Record<NarrativeLead, LucideIcon>> = {
+  all_out: Flame,
+  park: Lock,
+  balanced: Scale,
+  mark: Target,
+  mark_off: ShieldOff,
+  sub: ArrowLeftRight,
+  focus: Compass,
+  focus_off: Compass,
+  encourage: Megaphone,
+  role: UserCog,
+};
+
+const NARRATIVE_TAG_CLS: Readonly<Record<NarrativeTag['tone'], string>> = {
+  gain: 'border-emerald-400/25 bg-emerald-500/10 text-emerald-200',
+  cost: 'border-rose-400/25 bg-rose-500/10 text-rose-200',
+  info: 'border-line bg-canvas text-slate-400',
+};
 
 interface PostMatchTacticsReportCardProps {
   report: PostMatchTacticsGrowthReport | null | undefined;
@@ -215,46 +253,41 @@ export function PostMatchTacticsReportCard({
             터치라인 작전 성과
           </span>
           {impacts.map((it) => {
-            const tone =
-              it.swing >= 0.5 ? 'text-emerald-300' : it.swing <= -0.5 ? 'text-rose-300' : 'text-slate-200';
-            const goalsAfter = it.goalsForAfter + it.goalsAgainstAfter;
-            const hasXg = it.xgForAfter !== undefined && it.xgForBefore !== undefined;
-            const joker = it.joker && it.joker.goals + it.joker.assists > 0 ? it.joker : null;
+            const story = narrateInterventionMoment(it);
+            const Icon = NARRATIVE_LEAD_ICON[story.lead];
+            const toneCls =
+              story.tone === 'good' ? 'text-emerald-200' : story.tone === 'bad' ? 'text-rose-200' : 'text-slate-100';
+            const iconCls =
+              story.tone === 'good'
+                ? 'border-emerald-400/35 bg-emerald-500/10 text-emerald-300'
+                : story.tone === 'bad'
+                  ? 'border-rose-400/35 bg-rose-500/10 text-rose-300'
+                  : 'border-line bg-canvas text-slate-400';
             return (
-              <div key={`iv-${it.minute}`} className="min-w-0 rounded-md bg-panel px-2 py-1">
-                <div className="flex min-w-0 items-center gap-1.5 text-[10.5px]">
-                  <span className="w-7 shrink-0 font-bold tabular-nums text-slate-400">{it.minute}'</span>
-                  <span className="min-w-0 flex-1 truncate font-bold text-slate-200">{it.labels.join(' · ')}</span>
-                  {joker && (
-                    <span className="shrink-0 whitespace-nowrap rounded border border-amber-400/40 bg-amber-500/10 px-1 text-[9.5px] font-bold text-amber-200 tabular-nums">
-                      조커 {joker.goals > 0 ? `${joker.goals}골` : ''}
-                      {joker.goals > 0 && joker.assists > 0 ? ' ' : ''}
-                      {joker.assists > 0 ? `${joker.assists}도움` : ''}
-                    </span>
-                  )}
-                </div>
-                <div className="flex min-w-0 flex-wrap items-center gap-x-2 pl-[34px] text-[10px] tabular-nums text-slate-500">
-                  <span className="whitespace-nowrap">
-                    찬스 {it.chancesForBefore}:{it.chancesAgainstBefore}
-                    <span className="mx-0.5">→</span>
-                    <span className={`font-bold ${tone}`}>
-                      {it.chancesForAfter}:{it.chancesAgainstAfter}
-                    </span>
-                  </span>
-                  {hasXg && (
-                    <span className="whitespace-nowrap">
-                      xG {(it.xgForBefore ?? 0).toFixed(1)}:{(it.xgAgainstBefore ?? 0).toFixed(1)}
-                      <span className="mx-0.5">→</span>
-                      <span className={`font-bold ${tone}`}>
-                        {(it.xgForAfter ?? 0).toFixed(1)}:{(it.xgAgainstAfter ?? 0).toFixed(1)}
+              <div key={`iv-${it.minute}`} className="flex min-w-0 gap-2 rounded-md bg-panel px-2 py-1.5">
+                <span
+                  className={`mt-px flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${iconCls}`}
+                  aria-hidden
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                </span>
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className={`text-[11.5px] font-bold leading-snug ${toneCls}`}>
+                    {!story.minuteInHeadline && (
+                      <span className="mr-1 font-mono text-[10px] font-bold tabular-nums text-slate-500">{it.minute}'</span>
+                    )}
+                    {story.headline}
+                  </p>
+                  <div className="flex min-w-0 flex-wrap gap-1">
+                    {story.tags.map((t) => (
+                      <span
+                        key={t.text}
+                        className={`inline-flex items-center rounded border px-1 py-px text-[9.5px] font-bold leading-[1.35] tabular-nums whitespace-nowrap ${NARRATIVE_TAG_CLS[t.tone]}`}
+                      >
+                        {t.text}
                       </span>
-                    </span>
-                  )}
-                  {goalsAfter > 0 && (
-                    <span className="whitespace-nowrap font-bold text-slate-300">
-                      골 {it.goalsForAfter}:{it.goalsAgainstAfter}
-                    </span>
-                  )}
+                    ))}
+                  </div>
                 </div>
               </div>
             );

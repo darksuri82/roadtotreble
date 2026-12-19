@@ -10,6 +10,7 @@
  * A half the user skipped part of keeps the result engine's record from the minute he left it on.
  */
 import type { LiveHalftimeState, LivePitchTrace, MatchEvent, MatchPlayerRating, MatchResult } from '../types/league';
+import { restampScoreLines, sortRecordEvents } from './matchScoreLines';
 import { isLiveResolvedEventType } from './pitchLiveResolve';
 
 /** What one live-resolved half (or the part of it that was watched) produced on the pitch. */
@@ -53,12 +54,9 @@ export function mergeLiveHalfEvents(engineEvents: MatchEvent[], outcome: LiveHal
     (ev) => !(isLiveResolvedEventType(ev.type) && eventHalf(ev) === outcome.half && ev.minute <= outcome.upToMinute),
   );
   const live = outcome.events.filter((ev) => ev.minute <= outcome.upToMinute);
-  const merged = [...kept, ...live];
-  // stable by minute: the half's earlier records keep their order
-  return merged
-    .map((ev, i) => ({ ev, i }))
-    .sort((a, b) => a.ev.minute - b.ev.minute || a.i - b.i)
-    .map(({ ev }) => ev);
+  // stable by minute: the half's earlier records keep their order, and a goal in added time is listed
+  // before the half's closing line (v12.83)
+  return sortRecordEvents([...kept, ...live]);
 }
 
 /** Goals on the record by side (an own goal counts for the side it was scored for, as in the engine). */
@@ -96,7 +94,12 @@ function blendHalfMetric(live: number, engineHalf: number, outcome: LiveHalfOutc
 /** v12.55 the first half as the pitch played it, written into the half-time state. */
 export function applyLiveFirstHalf(halftime: LiveHalftimeState, outcome: LiveHalfOutcome): LiveHalftimeState {
   if (outcome.half !== 1) return halftime;
-  const events = mergeLiveHalfEvents(halftime.firstHalfEvents, outcome);
+  // v12.83 the half-time line reads the pitch's score, not the one the result engine wrote
+  const events = restampScoreLines(
+    mergeLiveHalfEvents(halftime.firstHalfEvents, outcome),
+    halftime.homeTeamId,
+    halftime.awayTeamId,
+  );
   const goals = countRecordGoals(events, halftime.homeTeamId, halftime.awayTeamId);
   const m = outcome.metrics;
   const homeShots = Math.round(blendHalfMetric(m.homeShots, halftime.homeShots, outcome));
@@ -250,7 +253,8 @@ export function applyLiveSecondHalf(
 ): MatchResult {
   if (outcome.half !== 2) return result;
   const base90 = result.events.filter((ev) => ev.minute <= 90);
-  const events = mergeLiveHalfEvents(base90, outcome);
+  // v12.83 the half-time and full-time lines read the record's goals (the scoreboard's)
+  const events = restampScoreLines(mergeLiveHalfEvents(base90, outcome), result.homeTeamId, result.awayTeamId);
   const oldScore = countRecordGoals(base90, result.homeTeamId, result.awayTeamId);
   const newScore = countRecordGoals(events, result.homeTeamId, result.awayTeamId);
   const ht: LiveFirstHalfCounts = firstHalf ?? {

@@ -10,6 +10,7 @@ import { JerseySvg } from './JerseySvg';
 import { PlayerNameButton } from './PlayerNameButton';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { getAllMatchEvents } from '../../engine/matchEventList';
+import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 
 export interface MatchDetailModalProps {
@@ -99,7 +100,12 @@ export function MatchDetailModal({
   const awayShort = away?.shortName ?? 'AWY';
 
   // v12.59.0 extra time is already in `events` (older saves keep it in etEvents only): each event once
-  const allEvents = getAllMatchEvents(activeMatch);
+  // v12.83 the closing lines read the record's goals (older saves wrote them before the pitch's goals)
+  const allEvents = restampScoreLines(
+    sortRecordEvents(getAllMatchEvents(activeMatch)),
+    activeMatch.homeTeamId,
+    activeMatch.awayTeamId,
+  );
   const homeGoalsList = allEvents.filter(
     (e) => e.type === 'goal' && e.teamId === activeMatch.homeTeamId,
   );
