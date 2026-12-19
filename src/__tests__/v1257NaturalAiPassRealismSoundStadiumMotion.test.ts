@@ -315,7 +315,8 @@ function runLedgerHalves(): LedgerAgg {
   }
   const tactics: TacticId[] = ['possession', 'balanced', 'counter', 'gegenpressing', 'wingplay', 'possession'];
   // v12.62.0: 12 halves (was 6) — ~30 simple passes a side was too small a sample for the strong-vs-weak read
-  for (let m = 0; m < 12; m += 1) {
+  // v12.79.0: 24 halves — at 12, ~60-75 simple passes a side, a 4-pass swing flipped the strong-vs-weak read
+  for (let m = 0; m < 24; m += 1) {
     const strong = m % 2 === 0;
     const sim = makeHalf(m, tactics[m % tactics.length], strong);
     playHalf(sim);

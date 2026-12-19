@@ -3,6 +3,7 @@ import type { PlayerAppearance, PlayerHairColorId, PlayerHeightTier, PlayerSkinT
 import type { AttackRouteId, HighlightOutcomeType, HighlightPatternId } from '../types/league';
 import type { PlayerRoleId } from '../types/tactics';
 import { PixelGrid } from './pixelGrid';
+import { resolvePitchBallLiftPx } from './pitchCameraEngine';
 import { hexToRgba, mixHex, shadeHex } from './clubhousePixelAtlas';
 import {
   computePoseAnchors,
@@ -5995,4 +5996,141 @@ export function resolvePitchSpriteHeldBallAnchor(
   if (!mirrored) return a;
   const flip = (v: number) => PITCH_SPRITE_CELL_W - 1 - v;
   return { x: flip(a.x), y: a.y, grips: a.grips.map((g) => ({ x: flip(g.x), y: g.y })) };
+}
+
+// ============================================================================
+// v12.78 the keeper's dive laid out along his goal line (render only)
+// ============================================================================
+
+/**
+ * How far each frame of a dive / diving catch / the get-up off it is turned onto the goal line (0 the
+ * strip as drawn, 1 the body flat along the line). The wind-up stays upright; the spring turns him.
+ */
+export const PITCH_KEEPER_DIVE_ROLL_WEIGHTS: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = {
+  gk_dive: [0, 0, 0.55, 0.85, 1, 1, 1, 1, 1, 1],
+  gk_dive_catch: [0, 0, 0.55, 1, 1, 1, 1, 1, 1, 1],
+  gk_getup_with_ball: [0.6, 0.35, 0.15, 0, 0, 0, 0, 0],
+};
+
+export interface PitchKeeperDiveRoll {
+  /** canvas rotation (rad, + clockwise on screen) */
+  readonly angle: number;
+  /** the strip row drawn under the turn (his chest stays to the pitch whichever way he goes) */
+  readonly row: number;
+  readonly weight: number;
+}
+
+/**
+ * The turn of a keeper's dive frame onto the line: the side strip's forward stretch goes up (side -1)
+ * or down (side +1) the screen. A home keeper (the pitch to his right) turns counter-clockwise, an
+ * away keeper clockwise, with the strip row picked so his chest - not his back - faces the shooter.
+ */
+export function resolveKeeperDiveRoll(
+  action: PitchSpriteAction,
+  localFrame: number,
+  isHome: boolean,
+  side: number | undefined,
+): PitchKeeperDiveRoll | null {
+  const weights = PITCH_KEEPER_DIVE_ROLL_WEIGHTS[action];
+  if (!weights || !side) return null;
+  const w = weights[Math.max(0, Math.min(weights.length - 1, Math.floor(localFrame)))] ?? 0;
+  if (w <= 0) return null;
+  const angle = (isHome ? -1 : 1) * (Math.PI / 2) * w;
+  const row = isHome ? (side < 0 ? 0 : 1) : side < 0 ? 1 : 0;
+  return { angle, row, weight: w };
+}
+
+const bodyPivotCache = new Map<string, { x: number; y: number }>();
+
+/** The body's centre (the rig's torso centre, sprite-cell px of the drawn row) the dive turns about. */
+export function resolvePitchSpriteBodyPivot(
+  appearance: PlayerAppearance,
+  frameIndex: number,
+  row: number,
+): { x: number; y: number } {
+  const f = clampFrameIndex(frameIndex);
+  const key = `${appearance.height}|${f}`;
+  let p = bodyPivotCache.get(key);
+  if (!p) {
+    const spec = resolveSdCharacterSpec({
+      appearance,
+      kitPrimary: '#334155',
+      kitSecondary: '#e2e8f0',
+      isGk: true,
+      playerId: 'dive-pivot',
+    });
+    const an = renderSdCharacterFrame(spec, poseForFrame(f)).anchors;
+    p = { x: an.torsoCenter.x, y: an.torsoCenter.y };
+    bodyPivotCache.set(key, p);
+  }
+  return (row & 1) === 1 ? { x: PITCH_SPRITE_CELL_W - 1 - p.x, y: p.y } : p;
+}
+
+/** The lowest a laid-out keeper's body centre is drawn above his spot (sprite px: a dive along the turf). */
+export const PITCH_KEEPER_DIVE_MIN_LIFT_PX = 6;
+
+/**
+ * Where the turned body sits on screen: about its own centre, slid over the keeper's spot as he lays
+ * out, at the height the ball he goes for is drawn at (`diveZ`, sim z: a low dive skims the turf, a
+ * top-corner one flies) - so his gloves meet the ball where the broadcast shows it. `footY` carries
+ * the frame's own lift, `groundY` is his spot on the turf.
+ */
+export function resolveKeeperDiveRollPivotScreen(
+  footX: number,
+  footY: number,
+  pivot: { x: number; y: number },
+  weight: number,
+  scale: number,
+  groundY: number = footY,
+  diveZ?: number,
+): { x: number; y: number } {
+  const baseX = footX + (pivot.x - PITCH_SPRITE_CENTER_X) * scale;
+  const baseY = footY + (pivot.y - PITCH_SPRITE_FOOT_Y) * scale;
+  const laidY =
+    diveZ === undefined
+      ? baseY
+      : groundY - Math.max(PITCH_KEEPER_DIVE_MIN_LIFT_PX, resolvePitchBallLiftPx(diveZ)) * scale;
+  return { x: Math.round(baseX + (footX - baseX) * weight), y: Math.round(baseY + (laidY - baseY) * weight) };
+}
+
+/** Draws a frame turned about its body pivot (the keeper's dive along the line). */
+export function drawBakedPitchSpriteFrameRolled(
+  ctx: CanvasRenderingContext2D,
+  entry: BakedPitchSpriteEntry,
+  frameIndex: number,
+  row: number,
+  pivotScreen: { x: number; y: number },
+  pivot: { x: number; y: number },
+  angle: number,
+  scale = 1,
+): boolean {
+  ctx.save();
+  ctx.translate(pivotScreen.x, pivotScreen.y);
+  ctx.rotate(angle);
+  const drawn = drawBakedPitchSpriteFrame(
+    ctx,
+    entry,
+    frameIndex,
+    row,
+    (PITCH_SPRITE_CENTER_X - pivot.x) * scale,
+    (PITCH_SPRITE_FOOT_Y - pivot.y) * scale,
+    scale,
+  );
+  ctx.restore();
+  return drawn;
+}
+
+/** A sprite-cell point of a turned frame on screen (the held ball / the glove patch of a diving catch). */
+export function rollPitchSpriteCellPoint(
+  cell: { x: number; y: number },
+  pivotScreen: { x: number; y: number },
+  pivot: { x: number; y: number },
+  angle: number,
+  scale: number,
+): { x: number; y: number } {
+  const dx = (cell.x - pivot.x) * scale;
+  const dy = (cell.y - pivot.y) * scale;
+  const c = Math.cos(angle);
+  const s = Math.sin(angle);
+  return { x: pivotScreen.x + dx * c - dy * s, y: pivotScreen.y + dx * s + dy * c };
 }

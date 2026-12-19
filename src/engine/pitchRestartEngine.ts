@@ -47,6 +47,7 @@ import {
   FOUL_STYLE_LABELS,
   clamp,
   getAttackDepth,
+  faceAgentToward,
   launchBallFlight,
   markSetPieceDelivery,
   nextSimRng,
@@ -56,6 +57,7 @@ import {
   resolveFatigueLoad,
   resolveGoalKickExecution,
   resolvePassFlightTiming,
+  resolveRunUpFacing,
   setAgentPose,
   recordBallTouch,
   showBroadcastBanner,
@@ -1371,6 +1373,7 @@ function planCornerKick(state: PitchSimState, r: PitchRestartState, quickOnly: b
     bestTargetAer: headers[0]?.profile.attrs.aer ?? 70,
     setPieceFocus: doctrine.setPieceFocus,
     edgeShooterSho: edge?.profile.attrs.sho ?? 70,
+    setPieceShift: doctrine.styleShift?.setPiece ?? 0,
     roll: nextSimRng(state),
     swingRoll: nextSimRng(state),
     // v12.47 the surprise needs the kicker already at the flag (else the roll can never pick it)
@@ -3030,9 +3033,12 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
           dt,
           skipSeparation: true,
         });
+        // v12.78 the steps back are a backpedal - his eyes stay on the ball and the goal behind it
+        faceAgentToward(taker, facing, dt);
       } else if (r.timer < runUpStart) {
         taker.vx = 0;
         taker.vy = 0;
+        faceAgentToward(taker, facing, dt);
       } else {
         const strikeX = r.spotX - ux * 0.006;
         const strikeY = r.spotY - uy * 0.006;
@@ -3052,6 +3058,9 @@ export function stepOpenPlayRestart(state: PitchSimState, dt: number, hooks: Ope
           noArriveSlowdown: true,
           speedBoost: need > 1 ? clamp(need, 1, 1.28) : 1,
         });
+        // v12.78 an angled approach is fine, a sideways shuffle beside the ball never turns him off goal
+        const moving = Math.hypot(taker.vx, taker.vy) > 1e-5;
+        faceAgentToward(taker, resolveRunUpFacing(Math.atan2(taker.vy, taker.vx), facing, moving), dt);
       }
     } else if (runUp) {
       // v12.38: the diagonal run-up from behind the flag to the ball on the arc (a few strides)

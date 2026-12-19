@@ -11,6 +11,12 @@ import type {
   TeamTacticalDoctrine,
 } from './pitchSimTypes';
 import { isBallOutOfPlay, isRestartActor, wasSteeredByRestartThisTick } from './pitchRestartEngine';
+import {
+  resolveStyleFinishingShotLean,
+  STYLE_FINISHING_EXTRA_PASS_EDGE,
+  STYLE_FINISHING_EXTRA_PASS_LOOK,
+  STYLE_FINISHING_RANGE_SCORE,
+} from './teamStyleEngine';
 import { capPressedKeeperDecision, stepGoalkeeperIntelligence, tryKeeperFootComposure } from './pitchGoalkeeperEngine';
 import {
   applyBuildupToSupportTarget,
@@ -83,6 +89,7 @@ import {
 } from './pitchRelationalSpatialAi';
 import {
   applyTeamBlockEnvelope,
+  isCounterPressHunter,
   resolveAgentFootballIq,
   buildBaseFormationCoords,
   computeDynamicFormationTarget,
@@ -166,8 +173,15 @@ import {
   AGENT_IN_PLAY_MAX_Y,
   AGENT_IN_PLAY_MIN_X,
   AGENT_IN_PLAY_MIN_Y,
+  predictShotZ,
+  GK_DIVE_REACH_M,
+  LIVE_GK_TUNING,
+  resolveKeeperReachAlongX,
+  resolveKeeperDiveSide,
+  resolveShotEtaAtKeeper,
+  stepKeeperShotSavePose,
 } from './pitchSkillBallPhysics';
-import { resolveRunnerReachSec } from './pitchDirectorReach';
+import { resolveLiveFinalBallFocalPref, resolveRunnerReachSec } from './pitchDirectorReach';
 import { meterDist, meterSpeed, PENALTY_BOX_DEPTH, PITCH_LENGTH_M, PITCH_WIDTH_M, rollStopDistance } from './pitchBallRoll';
 import { beginLiveMoment, estimateLiveShotXg, LIVE_MOMENT_MIN_XG } from './pitchLiveResolve';
 import { applyBreakChaseToDefender, resolveBreakChaseFrame } from './pitchBreakChase';
@@ -177,6 +191,7 @@ import {
   resolveCarrierTakeOnTendency,
   resolveIndividualLicense,
 } from './pitchIndividualLicense';
+import { LIVE_CONFIDENCE_PASS_LEAN, LIVE_CONFIDENCE_SHOOT_LEAN } from './pitchLiveConfidence';
 import { resolveAttrPac } from './attributeEngine';
 
 /** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
@@ -233,6 +248,8 @@ export function findZone14Playmaker(
 
 /** Zone-based backpass caps (prevent absurd box -> own-half 50m backpasses) */
 export const BOX_ZONE_MIN_DEPTH = 0.78;
+/** v12.78 the edge of the penalty box (16.5m from goal) as an attacking depth. */
+export const PENALTY_BOX_EDGE_DEPTH = 1 - 16.5 / 105;
 export const FINAL_THIRD_MIN_DEPTH = 0.66;
 export const MAX_BOX_BACKPASS_DIST = 0.18;
 export const MAX_FINAL_THIRD_BACKPASS_DIST = 0.22;
@@ -529,6 +546,8 @@ export function computeCarrierDecisionDelay(
 
 /** Chasing the game: bold shots are on from this far out for a real striker of the ball. */
 export const CLUTCH_LONG_SHOT_MIN_DEPTH = 0.62;
+/** v12.79 "shoot on sight" (finishing +1): a striker of the ball tries from about 32m out (0.69 is 33m). */
+export const STYLE_FINISHING_ORDER_MIN_DEPTH = 0.64;
 export const CLUTCH_LONG_SHOT_MIN_SHO = 76;
 /** Second balls / rebounds around the box and the arc are struck first time from here on. */
 export const CLUTCH_SECOND_BALL_MIN_DEPTH = 0.72;
@@ -607,9 +626,17 @@ export function evaluateCarrierShootScore(
     carrierDepth >= CLUTCH_SECOND_BALL_MIN_DEPTH &&
     state.ball.ownedTime <= 0.7 &&
     carrier.lastActionId === '';
-  const result = { shootScore: 0, zeroAngle, thetaDeg: sight.thetaDeg, boldRange, secondBall };
+  // v12.79 "shoot on sight" (finishing +1): a real striker of the ball has the bold range at any score
+  const orderRange =
+    (atkDoctrine.styleShift?.finishing ?? 0) > 0 &&
+    !boldRange &&
+    isClutchShooter(prof) &&
+    carrierDepth >= STYLE_FINISHING_ORDER_MIN_DEPTH &&
+    carrierDepth < MIN_LONG_RANGE_SHOT_DEPTH &&
+    sight.thetaDeg >= MIN_GOAL_SIGHT_ANGLE_DEG;
+  const result = { shootScore: 0, zeroAngle, thetaDeg: sight.thetaDeg, boldRange: boldRange || orderRange, secondBall };
   if (zeroAngle || deepBoxAction) return result;
-  if (carrierDepth < MIN_LONG_RANGE_SHOT_DEPTH && !boldRange) return result;
+  if (carrierDepth < MIN_LONG_RANGE_SHOT_DEPTH && !boldRange && !orderRange) return result;
   if (state.carrierHoldTimer < (secondBall ? 0.04 : 0.2)) return result;
   const shotSight = evaluateShotSight(carrier, atkX(isHome, 0.985), defenders);
   if (shotSight <= 0.3) return result;
@@ -618,7 +645,7 @@ export function evaluateCarrierShootScore(
   const shoScore = Curves.linear(prof.attrs.sho, 55, 94);
   const depthScore = Curves.smoothstep(
     carrierDepth,
-    (boldRange ? CLUTCH_LONG_SHOT_MIN_DEPTH : MIN_LONG_RANGE_SHOT_DEPTH) - 0.04,
+    (boldRange ? CLUTCH_LONG_SHOT_MIN_DEPTH : orderRange ? STYLE_FINISHING_ORDER_MIN_DEPTH : MIN_LONG_RANGE_SHOT_DEPTH) - 0.04,
     0.88,
   );
   const angleScore = clamp(1.15 - Math.abs(carrier.y - 0.5) * 2.4, 0.3, 1);
@@ -646,7 +673,9 @@ export function evaluateCarrierShootScore(
       uStall * 0.2 +
       clutchBonus) *
     (shotsLeft > 0 ? 1 : gamble > 0 ? 0.6 : 0.35) *
-    (atkDoctrine.buildUpPatience > 0.7 && !uInBox ? 0.8 : 1);
+    (atkDoctrine.buildUpPatience > 0.7 && !uInBox ? 0.8 : 1) *
+    // v12.78 the finishing order (early shots from range / one more pass)
+    resolveStyleFinishingShotLean(atkDoctrine.styleShift, carrierDepth < PENALTY_BOX_EDGE_DEPTH);
   return result;
 }
 
@@ -1969,6 +1998,7 @@ type TendencyProfile = Pick<
   | 'shootBias'
   | 'dribbleBias'
   | 'carrierHoldMult'
+  | 'liveConfidence'
 >;
 
 /**
@@ -2184,7 +2214,8 @@ export function resolveBetterPlacedMate01(
       const py = shooter.y + (m.y - shooter.y) * along;
       laneW = Math.min(laneW, smoothRamp(0.6, 2.2, meterDist(d.x - px, d.y - py)));
     }
-    const mateXg = estimateLiveShotXg({ isHome, x: m.x, y: m.y });
+    // v12.82.0 the team's finishing focal point is looked for a little more (he is still free and on)
+    const mateXg = estimateLiveShotXg({ isHome, x: m.x, y: m.y }) * resolveLiveFinalBallFocalPref(m.profile);
     best = Math.max(best, (mateXg * freeW * laneW - selfXg) / 0.22);
   }
   return clamp(best, 0, 1);
@@ -2208,6 +2239,8 @@ export function resolveCarrierShootTendency(p: TendencyProfile): number {
   if (p.isFocalPoint && p.focalMode === 'finish') t += 0.28;
   if (p.assignedRole === 'regista' || p.assignedRole === 'ball_winner_anchor') t -= 0.5;
   if (p.assignedRole === 'covering_stopper' || p.subPosition === 'CB') t -= 0.3;
+  // v12.79 a player on a high pulls the trigger a touch sooner, one who has just missed thinks twice
+  t += (p.liveConfidence ?? 0) * LIVE_CONFIDENCE_SHOOT_LEAN;
   return clamp(t, 0.1, 2.2);
 }
 
@@ -2251,7 +2284,83 @@ export function resolveCarrierPassTendency(
   if (p.isFocalPoint && p.focalMode === 'playmaking') t += 0.18;
   if (doctrine.tactic === 'possession') t += 0.1;
   t -= doctrine.attackUrgency * 0.1;
+  // v12.79 a shaken player gives it simple sooner
+  t -= (p.liveConfidence ?? 0) * LIVE_CONFIDENCE_PASS_LEAN;
   return clamp(t, 0.3, 1.4);
+}
+
+// ----------------------------------------------------------------------------
+// v12.82.0 the tactical choices on the pitch: the width style, the 1v1 and the finishing focal point
+// ----------------------------------------------------------------------------
+
+/** v12.82.0 share of the way (per style level, -2..+2) a wide man in shape moves toward his width lane. */
+export const STYLE_WIDTH_TARGET_PULL_PER_LEVEL = 0.26;
+
+/**
+ * v12.82.0 a wide man's target in shape under the team width style: wide (+) pulls a winger toward the
+ * touchline (a full-back toward his wide lane), narrow (-) brings him in off it to the half-space edge.
+ * Lateral only, never past the lane it pulls to; anyone else (and a zero shift) keeps his target.
+ */
+export function resolveStyleWidthTargetY(y: number, subPosition: string, styleWidth: number): number {
+  const level = clamp(styleWidth, -2, 2);
+  if (level === 0) return y;
+  const fullBack = subPosition === 'LB' || subPosition === 'RB' || subPosition === 'LWB' || subPosition === 'RWB';
+  const winger = subPosition === 'LW' || subPosition === 'RW' || subPosition === 'LM' || subPosition === 'RM';
+  if (!fullBack && !winger) return y;
+  const off = Math.abs(y - 0.5);
+  const side = y < 0.5 ? -1 : 1;
+  const pull = Math.min(1, STYLE_WIDTH_TARGET_PULL_PER_LEVEL * Math.abs(level));
+  // lanes as distance from the centre line: touchline lane (wide) / inside edge (narrow)
+  const laneOff = level > 0 ? (fullBack ? 0.4 : 0.43) : fullBack ? 0.26 : 0.2;
+  if (level > 0 ? off >= laneOff : off <= laneOff) return y;
+  return 0.5 + side * lerp(off, laneOff, pull);
+}
+
+/** v12.82.0 take-on score bonus of the 1v1 focal point isolated out wide (no cover behind his man). */
+export const FOCAL_ISO_TAKE_ON_BONUS = 0.22;
+
+export function resolveFocalIsoTakeOnBonus(
+  profile: Pick<PlayerAgentState['profile'], 'isFocalPoint' | 'focalMode'>,
+  y: number,
+  covered: boolean,
+): number {
+  if (!profile.isFocalPoint || profile.focalMode !== 'iso_crack' || covered) return 0;
+  return Math.abs(y - 0.5) > 0.12 ? FOCAL_ISO_TAKE_ON_BONUS : 0;
+}
+
+/** v12.82.0 the finishing focal point's box run: the pocket lanes he picks between (y), at this depth ... */
+export const FOCAL_FINISH_POCKET_LANES: readonly number[] = [0.38, 0.44, 0.5, 0.56, 0.62];
+export const FOCAL_FINISH_POCKET_DEPTH = 0.85;
+/** ... and how far toward it his target is pulled. */
+export const FOCAL_FINISH_POCKET_PULL = 0.4;
+
+/** v12.82.0 the most open pocket lane in the box for the finishing focal point's run (centre on a tie). */
+export function pickFocalFinishPocketY(isHome: boolean, defenders: PlayerAgentState[]): number {
+  let bestY = 0.5;
+  let best = -Infinity;
+  for (const y of FOCAL_FINISH_POCKET_LANES) {
+    const v = evaluateSpotClearance({ x: atkX(isHome, FOCAL_FINISH_POCKET_DEPTH), y }, defenders) - Math.abs(y - 0.5) * 0.2;
+    if (v > best) {
+      best = v;
+      bestY = y;
+    }
+  }
+  return bestY;
+}
+
+/** v12.82.0 extra look across (added to the look chance) when the side has a finishing focal point. */
+export const FOCAL_FINISH_EXTRA_PASS_LOOK = 0.3;
+/** v12.82.0 how much more the extra pass to the finishing focal point reads as worth (choice only). */
+export const FOCAL_FINISH_EXTRA_PASS_VALUE = 1.15;
+
+/** v12.82.0 slot of the side's finishing focal point (not the carrier himself), or -1. */
+export function findFocalFinisherIdx(teammates: readonly PlayerAgentState[], carrierSlot: number): number {
+  for (let j = 1; j < teammates.length; j += 1) {
+    if (j === carrierSlot) continue;
+    const m = teammates[j];
+    if (!m.sentOff && m.profile.isFocalPoint && m.profile.focalMode === 'finish') return j;
+  }
+  return -1;
 }
 
 // ----------------------------------------------------------------------------
@@ -2300,14 +2409,21 @@ function planCarrierExtraPass(
   if (getAttackDepth(isHome, carrier.x) < EXTRA_PASS_MIN_DEPTH) return null;
   const identity = resolveTacticIdentityProfile(atkDoctrine, readTeamGear(state, isHome));
   const altruism = resolveExtraPassAltruism(carrier, atkDoctrine, identity.firstTime.extraPass);
-  if (altruism <= 0.05) return null;
+  // v12.82.0 the finishing focal point: whoever has it in there looks across for him first
+  const focalFinisherIdx = findFocalFinisherIdx(teammates, carrier.slotIndex);
+  const focalLook = focalFinisherIdx > 0 ? FOCAL_FINISH_EXTRA_PASS_LOOK : 0;
+  if (altruism <= 0.05 && focalLook === 0) return null;
   const roll = hashUnit(
     `xp|${state.homeTeamId}|${state.awayTeamId}|${state.ball.touchSeq ?? 0}|${carrier.slotIndex}|${isHome ? 1 : 0}`,
   );
-  if (roll >= 0.25 + altruism * 0.7) return null;
+  // v12.78 the finishing order: a side that works it in looks across more and settles for a smaller
+  // edge; an early-shooting side hits it unless the man across is clearly better placed
+  const finishingOrder = atkDoctrine.styleShift?.finishing ?? 0;
+  if (roll >= 0.25 + altruism * 0.7 - finishingOrder * STYLE_FINISHING_EXTRA_PASS_LOOK + focalLook) return null;
   const lineX = computeOffsideLineX(defenders, carrier.x, isHome);
   let bestIdx = -1;
-  let bestVal = ownXg * (EXTRA_PASS_XG_EDGE - altruism * 0.25) + 0.015;
+  let bestVal =
+    ownXg * (EXTRA_PASS_XG_EDGE + finishingOrder * STYLE_FINISHING_EXTRA_PASS_EDGE - altruism * 0.25) + 0.015;
   for (let j = 1; j < teammates.length; j += 1) {
     if (j === carrier.slotIndex) continue;
     const m = teammates[j];
@@ -2343,7 +2459,8 @@ function planCarrierExtraPass(
       composureNorm: 0.6,
       iqNorm: 0.6,
     }).xg;
-    const val = xg * pComp;
+    // he is the one the side plays for: a ball to him reads as worth more (who gets it, not how well he hits it)
+    const val = xg * pComp * (j === focalFinisherIdx ? FOCAL_FINISH_EXTRA_PASS_VALUE : 1);
     if (val > bestVal) {
       bestVal = val;
       bestIdx = j;
@@ -3168,12 +3285,20 @@ export function executeCarrierUtilityDecision(
           ? Math.max(state.homeShotsTarget, state.homeGoalsLive) - m.homeShots
           : Math.max(state.awayShotsTarget, state.awayGoalsLive) - m.awayShots;
       const budget = shotsLeft > 0 ? 1 : clutchGamble > 0 ? 0.6 : 0.35;
-      const finisher = 0.7 + resolveCarrierShootTendency(prof) * 0.6;
+      // v12.78 the finishing order: an early-shooting side lets fly from range, a side that works it
+      // in passes up the long shot (the box edge is 16.5m out)
+      const finisher =
+        (0.7 + resolveCarrierShootTendency(prof) * 0.6) *
+        resolveStyleFinishingShotLean(atkDoctrine.styleShift, carrierDepth < PENALTY_BOX_EDGE_DEPTH);
       const shoN = Curves.linear(prof.attrs.sho, 55, 94);
       const clutchShot =
         (shootEval.boldRange ? clutchGamble * (0.12 + shoN * 0.2) : 0) +
         (shootEval.secondBall ? clutchGamble * 0.24 : 0);
       shootScore = (epvToSoftmaxScore(shot.epvPerceived * finisher) + clutchShot) * budget;
+      const finishingOrder = atkDoctrine.styleShift?.finishing ?? 0;
+      if (finishingOrder !== 0 && carrierDepth < PENALTY_BOX_EDGE_DEPTH) {
+        shootScore = Math.max(0.001, shootScore + STYLE_FINISHING_RANGE_SCORE * finishingOrder * budget);
+      }
       // v12.56 the shot is on (box / D, clear sight, a real angle): once his feet are set he hits it.
       // v12.57 a continuous lift: how "on" it is x how set his feet are x his temperament - the softmax
       // still weighs it against the pass (a sharp head and a free team-mate in a better spot win often)
@@ -3315,6 +3440,9 @@ export function executeCarrierUtilityDecision(
         if (relPlan && relPlan.phase === 'attack' && relPlan.isoActive && relPlan.ownerKey === carrierIdx) {
           takeOnScore += ISO_CLEARED_TAKE_ON_BONUS;
         }
+        // v12.82.0 the 1v1 focal point out wide with his man alone in front of him goes at him (the
+        // duel itself is still his dribbling against that defender)
+        takeOnScore += resolveFocalIsoTakeOnBonus(prof, carrier.y, cover);
       }
     }
     // v12.37 protecting a lead: no take-ons in the own half
@@ -4425,13 +4553,19 @@ export function updateTeamAgentsTactical(params: {
       pressScores.length >= 2 &&
       state.ball.ownerTeamIsHome === !isHome;
 
-    // Delay-Cover-Balance: strict 1 primary presser (max 2 ONLY on gegenpress or flank double-team);
-    // above the engagement line nobody presses, the nearest forward screens the outlet instead
+    // Delay-Cover-Balance: strict 1 primary presser (max 2 ONLY on gegenpress, a flank double-team or a
+    // trap); above the engagement line nobody presses, the nearest forward screens the outlet instead.
+    // v12.78 the doctrine's pressers count decides the rest: a one-presser block (low block, 잠그기)
+    // only doubles a winger in its own half; a three-presser side springs a second man on a trigger
+    // (back pass, stalled build-up, touchline) in the opponent's half.
+    const doublesWide = flankDoubleTeamNeeded && (doctrine.pressersCount >= 2 || ballDepth <= 0.5);
+    const springsTrap =
+      doctrine.pressersCount >= 3 && pressTriggered && ballDepth > 0.5 && pressScores.length >= 2;
     const maxLivePressers = screenOnly
       ? 0
       : Math.max(
           0,
-          (myGegenpressActive || flankDoubleTeamNeeded
+          (myGegenpressActive || doublesWide || springsTrap
             ? Math.min(2, pressScores.length)
             : Math.min(1, pressScores.length)) - (duelDefenderIdx >= 0 ? 1 : 0),
         );
@@ -5161,10 +5295,17 @@ export function updateTeamAgentsTactical(params: {
           const share = Math.abs(sdx) > 1e-4 ? clamp((agent.x - sb.x) / sdx, 0, 1) : 0;
           const lineY = sb.y + sdy * share;
           const gap = Math.abs(lineY - agent.y);
+          const fromY = agent.y;
           applyContactLunge(agent, agent.x, lineY, dive.diveSpeed, effDt);
           agent.vx = 0;
           agent.vy = 0;
-          if (gap > 0.014) setAgentPose(agent, 'gk_dive', 0.4, 'none');
+          // v12.78 the step across, then the take-off timed so his full stretch meets the ball
+          const reachM = state.liveResolve ? LIVE_GK_TUNING.reachM : GK_DIVE_REACH_M;
+          const eta = resolveShotEtaAtKeeper(sb, agent.x, resolveKeeperReachAlongX(reachM, Math.abs(lineY - agent.y) * PITCH_WIDTH_M));
+          stepKeeperShotSavePose(agent, gap, resolveKeeperDiveSide(fromY, lineY), eta, predictShotZ(sb, eta), effDt);
+        } else {
+          // v12.78 watching it come (before the read / a shot going wide): the set, never a frozen frame
+          stepKeeperShotSavePose(agent, 0, 0, 99, 0.1, effDt);
         }
         continue;
       }
@@ -5601,10 +5742,7 @@ export function updateTeamAgentsTactical(params: {
         targetY: pursueY,
         sprintDemand: isTackling ? 1.0 : 0.86,
         // v12.42 the counter-press of a gegenpressing side closes the ball down a step quicker
-        speedBoost:
-          myGegenpressActive && (doctrine.tactic === 'gegenpressing' || doctrine.managerTraitId === 'gegenpress_guru')
-            ? GEGENPRESS_HUNT_SPEED_BOOST
-            : 1,
+        speedBoost: myGegenpressActive && isCounterPressHunter(doctrine) ? GEGENPRESS_HUNT_SPEED_BOOST : 1,
         teammates: agents,
         opponents: oppAgents,
         jockeyBallPos: { x: state.ball.x, y: state.ball.y },
@@ -6040,7 +6178,8 @@ export function updateTeamAgentsTactical(params: {
         intent === 'support_spot'
       ) {
         targetX = lerp(targetX, atkX(isHome, 0.85), 0.32);
-        targetY = lerp(targetY, 0.5, 0.25);
+        // v12.82.0 a finisher hunts the pocket between the centre-backs, not the spot they stand on
+        targetY = lerp(targetY, pickFocalFinishPocketY(isHome, oppAgents), FOCAL_FINISH_POCKET_PULL);
       }
 
       if (
@@ -6273,6 +6412,18 @@ export function updateTeamAgentsTactical(params: {
           agent.offBallIntent = intent;
         }
       }
+    }
+
+    // v12.82.0 the width instruction, on the shape the grammar and build-up jobs leave him: a wide man
+    // in shape stays out on the touchline under a wide style and comes in off it under a narrow one
+    // (his runs and box crashes as they are; lateral only, so a man held back stays as deep)
+    if (
+      hasBall &&
+      i !== 0 &&
+      (!carrier || i !== carrier.slotIndex) &&
+      (intent === 'support_spot' || (!carrier && intent === 'hold_shape'))
+    ) {
+      targetY = resolveStyleWidthTargetY(targetY, agent.profile.subPosition, doctrine.styleShift?.width ?? 0);
     }
 
     const overflowRank = sixYardOverflow.get(i);

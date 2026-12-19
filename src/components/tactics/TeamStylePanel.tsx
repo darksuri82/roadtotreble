@@ -16,6 +16,7 @@ import type { TacticId } from '../../types/league';
 import type { Player } from '../../types/player';
 import {
   TEAM_STYLE_AXES,
+  TEAM_STYLE_DETAIL_AXES,
   TEAM_STYLE_MAX_LEVEL,
   TEAM_STYLE_MIN_LEVEL,
   type TeamStyleAxisId,
@@ -35,6 +36,7 @@ const C_PRESS = '#fbbf24';
 const C_DOT = '#cbd5e1';
 
 const LEVELS: readonly number[] = [-2, -1, 0, 1, 2];
+const DETAIL_LEVELS: readonly number[] = [-1, 0, 1];
 
 /** Small deterministic jitter in [-1, 1] (the picture never flickers between renders). */
 function jitter(i: number, salt: number): number {
@@ -417,6 +419,7 @@ export function TeamStylePanel({
             '능력치 보너스는 없습니다. 패스 길이·폭·템포·라인 높이·자유도가 2D 경기의 움직임과 공간·체력에 그대로 반영됩니다.',
             '자유도는 기본값까지 팀 패턴과 간격이 먼저이고, 최대 단계에서 개인 돌파·개인기가 크게 늘어납니다. 누가 직접 가는지는 선수 스타일·포지션·전술이 정합니다.',
             '빠르지 않은 수비진의 높은 라인, 체력이 낮은 스쿼드의 쉼 없는 압박처럼 스쿼드와 맞지 않는 조합은 경기 안에서 자연스럽게 대가를 치릅니다.',
+            '세부 지시 — 볼 잃은 뒤: 역압박은 되찾으러 가는 시간이 길어지고(체력 소모), 재정비는 곧바로 대형으로 돌아갑니다. 마무리: 과감한 슈팅은 박스 밖 슈팅·얼리 크로스가, 만들어 넣기는 컷백·마지막 연계가 늘어납니다. 코너킥: 박스 경합은 문전 혼전, 숏 코너는 2대1 전개가 늘어납니다.',
           ]}
         />
       </div>
@@ -505,6 +508,53 @@ export function TeamStylePanel({
                   기본
                 </span>
                 <span>높음</span>
+              </div>
+
+              <div id="team-style-detail-orders" className="mt-1 space-y-1.5 border-t border-line pt-2">
+                <div className="text-[10px] font-semibold text-slate-500">세부 지시</div>
+                {TEAM_STYLE_DETAIL_AXES.map((axis) => {
+                  const meta = TEAM_STYLE_AXIS_META[axis];
+                  const current = levels[axis];
+                  return (
+                    <div key={axis} className="flex items-center gap-2">
+                      <div className="w-[62px] shrink-0 text-[10.5px] font-bold text-slate-300 break-keep">{meta.name}</div>
+                      <div className="grid min-w-0 flex-1 grid-cols-3 gap-1" role="radiogroup" aria-label={meta.name}>
+                        {DETAIL_LEVELS.map((lv) => {
+                          const selected = current === lv;
+                          const isPreset = preset[axis] === lv;
+                          const label = teamStyleLevelLabel(axis, lv);
+                          return (
+                            <button
+                              key={lv}
+                              id={`team-style-${axis}-${lv + 1}`}
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              disabled={locked}
+                              title={`${meta.name} · ${label}${isPreset ? ' (기본)' : ''}`}
+                              onClick={() => onSetAxis(axis, lv)}
+                              className={`relative flex h-8 min-w-0 items-center justify-center rounded-md border px-1 text-[10.5px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
+                                selected
+                                  ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-300'
+                                  : 'border-line bg-canvas text-slate-500 hover:border-line-strong hover:text-slate-300'
+                              }`}
+                            >
+                              <span className="truncate">{label}</span>
+                              {isPreset && (
+                                <span
+                                  aria-hidden="true"
+                                  className={`absolute bottom-[3px] left-1/2 h-[2px] w-3 -translate-x-1/2 rounded-sm ${
+                                    selected ? 'bg-emerald-300/70' : 'bg-sky-400/55'
+                                  }`}
+                                />
+                              )}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </div>

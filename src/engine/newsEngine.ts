@@ -1307,7 +1307,13 @@ export function generateRoundNewsFeed(
         },
         {
           author: h3,
-          text: `설령 시즌 안에 안 터져도 오프시즌에 +2~+3 스텝업 보장이라 손해 없음 개꿀`,
+          // v12.81.0: from 30 (new age) the step-up is a roll — 30~31 at least hold, 32+ a late bloom or a hold
+          text:
+            getPlayerAge(p) + 1 >= 32
+              ? `베테랑이라 보장은 없는데 꿈틀이면 오프시즌에 늦게 핀 꽃 한 번 노려볼 만함`
+              : getPlayerAge(p) + 1 >= 30
+                ? `시즌 안에 안 터져도 오프시즌에 최소 유지는 한다 잘하면 +2`
+                : `설령 시즌 안에 안 터져도 오프시즌에 +2~+3 스텝업 보장이라 손해 없음 개꿀`,
           likes: 88 + (stableHash(`${genKey}-prl3`) % 65),
           isReply: true,
         },
@@ -2154,6 +2160,7 @@ export function generateRoundNewsFeed(
         ...baseCtx,
         player: premonitionPlayers[0].name,
         playerOvr: premonitionPlayers[0].ovr,
+        playerAge: getPlayerAge(premonitionPlayers[0]),
       },
       weight: 84,
     });

@@ -19,6 +19,10 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 /** A restart pass is only played into a lane at least this safe (and never one a defender cuts). */
+/** v12.78 corner order weights per level: into the box (six-yard crowd) / short (2v1 at the flag). */
+export const CORNER_ORDER_BOX_WEIGHT = 0.55;
+export const CORNER_ORDER_SHORT_WEIGHT = 0.5;
+
 export const RESTART_MIN_LANE_SAFETY = 0.52;
 /** A normal throw-in option has to be this safe. */
 export const THROW_IN_MIN_LANE_SAFETY = 0.55;
@@ -102,6 +106,8 @@ export function planCornerTacticalRoutine(params: {
   setPieceFocus: number;
   /** a free shooter at the box edge (sho) */
   edgeShooterSho: number;
+  /** v12.78 the corner order's shift from the tactic's own lean (-2 short ... +2 into the box); 0 = none */
+  setPieceShift?: number;
   /** uniform rolls in [0, 1) */
   roll: number;
   swingRoll: number;
@@ -140,6 +146,19 @@ export function planCornerTacticalRoutine(params: {
   w.near_post_flick_far_post *= 0.6 + setPieceFocus * 0.8;
   if (params.edgeShooterSho >= 80) w.edge_box_volley += 0.45;
   if (kickerCro < 62) w.short_corner_2v1_angle += 0.35;
+  // v12.78 the corner order: into the box crowds the six-yard box and screens the target, short works
+  // the 2v1 and the edge of the box
+  const sp = clamp(params.setPieceShift ?? 0, -2, 2);
+  if (sp > 0) {
+    w.inswing_six_yard_crowd += CORNER_ORDER_BOX_WEIGHT * sp;
+    w.screen_decoy_target_free *= 1 + 0.25 * sp;
+    w.short_corner_2v1_angle *= Math.max(0.15, 1 - 0.4 * sp);
+    w.edge_box_volley *= Math.max(0.3, 1 - 0.2 * sp);
+  } else if (sp < 0) {
+    w.short_corner_2v1_angle += CORNER_ORDER_SHORT_WEIGHT * -sp;
+    w.edge_box_volley += 0.2 * -sp;
+    w.inswing_six_yard_crowd *= Math.max(0.4, 1 + 0.25 * sp);
+  }
   const entries = Object.entries(w) as [Exclude<PitchCornerRoutineId, 'quick_corner_surprise'>, number][];
   const total = entries.reduce((s, [, v]) => s + v, 0);
   let acc = 0;

@@ -105,6 +105,30 @@ import {
   STAFF_COACH_TACTIC_OVR_LIFT,
 } from '../../engine/staffCoachEngine';
 import { MAX_MATCH_SUBS } from '../../engine/staminaEngine';
+import {
+  ADVISOR_COOLDOWN_MIN,
+  ADVISOR_PROTECTED_UNLOCK_PCT,
+  ADVISOR_WINDOW_FROM,
+  ADVISOR_WINDOW_TO,
+} from '../../engine/liveAssistantAdvisor';
+import { LIVE_RATING_MAX, LIVE_RATING_MIN } from '../../engine/liveMatchRatingEngine';
+import {
+  ENCOURAGE_EFFECT_MINUTES,
+  PLAYER_ENCOURAGE_COOLDOWN_MIN,
+  PLAYER_ENCOURAGE_MAX,
+  TEAM_ENCOURAGE_COOLDOWN_MIN,
+  TEAM_ENCOURAGE_MAX,
+} from '../../engine/liveMoraleEngine';
+import { INTERVENTION_REPORT_MAX, INTERVENTION_WINDOW_MIN } from '../../engine/interventionImpactEngine';
+import {
+  COMMAND_ADAPTATION_SPAN,
+  COMMAND_ENCOURAGE_SPAN,
+  COMMAND_LATE_CHASE_SPAN,
+  COMMAND_RECOVERY_SPAN,
+  COMMAND_SWITCH_EFFICIENCY_SPAN,
+  LATE_CHASE_EVAL_MINUTE,
+} from '../../engine/managerCommandEngine';
+import { STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL } from '../../engine/teamStyleEngine';
 import { TACTIC_LIST, TACTICS } from '../../engine/tacticEngine';
 import {
   ADAPTATION_HISTORY_WINDOW,
@@ -173,7 +197,7 @@ const TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
   ],
   tactics: [
     { id: 'guide-tactics-5zone', label: '5대 전술·5구역 상성' },
-    { id: 'guide-tactics-team-style', label: '팀 스타일 5축·경기 중 지시' },
+    { id: 'guide-tactics-team-style', label: '팀 스타일·세부 지시·경기 중 지시' },
     { id: 'guide-tactics-formations', label: '10종 포메이션' },
     { id: 'guide-tactics-player-roles', label: '선수 중심 전술' },
     { id: 'guide-tactics-exposure', label: '8경기 노출도·경고' },
@@ -617,6 +641,9 @@ export function SystemGuideContent({
                 </tbody>
               </table>
             </div>
+            <div className="text-[11px] text-slate-400">
+              <strong className="text-emerald-300">상성 순환 (v12.78)</strong>: 점유율 &gt; 측면 공략 &gt; 역습 &gt; 게겐프레싱 &gt; 점유율. 압박은 짧은 빌드업을, 역습은 높은 라인 뒤를, 측면 공략은 내려선 블록의 측면을, 점유율은 중원을 쥐고 측면에 기대는 팀을 말립니다. 전술마다 얻는 구역만큼 내주는 구역이 있어 같은 선수단끼리 붙이면 어느 전술도 혼자 이기지 않고, 밸런스는 어느 쪽에도 크게 밀리거나 앞서지 않습니다. 전술 적합도는 평범한 선수단이면 다섯 전술 모두 같은 기준에서 시작하고, 차이는 선수 구성에서만 나옵니다.
+            </div>
           </div>
 
           {/* 2-1b. Team style axes & live orders (v12.60) */}
@@ -667,11 +694,26 @@ export function SystemGuideContent({
                     <td className="px-2.5 py-2 text-slate-300">자리 바꾸기 · 1대1 돌파 · 드리블 증가(기본값까지 완만, 최대 단계에서 크게)</td>
                     <td className="px-2.5 py-2 text-amber-300">대형 이탈 · 선수 기량 의존</td>
                   </tr>
+                  <tr>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">볼 잃은 뒤 (v12.78)</td>
+                    <td className="px-2.5 py-2 text-slate-300">역압박: 되찾으러 가는 시간 단계당 +{STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL}초 / 재정비: 곧바로 대형 복귀</td>
+                    <td className="px-2.5 py-2 text-amber-300">역압박은 체력 · 뒷공간, 재정비는 높은 곳 탈취 감소</td>
+                  </tr>
+                  <tr>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">마무리 (v12.78)</td>
+                    <td className="px-2.5 py-2 text-slate-300">과감한 슈팅: 박스 밖 슈팅 · 빠른 마무리 / 만들어 넣기: 옆 선수에게 한 번 더</td>
+                    <td className="px-2.5 py-2 text-amber-300">먼 거리 슈팅은 확률이 낮고, 한 번 더 내주면 막힐 수 있음</td>
+                  </tr>
+                  <tr>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">코너킥 (v12.78)</td>
+                    <td className="px-2.5 py-2 text-slate-300">박스 경합: 문전 혼전 · 스크린 / 숏 코너: 2대1 전개 · 박스 밖 발리</td>
+                    <td className="px-2.5 py-2 text-amber-300">한쪽으로 기울 뿐 다른 루틴도 계속 섞임</td>
+                  </tr>
                 </tbody>
               </table>
             </div>
             <div className="text-[11px] text-slate-400">
-              각 축은 5단계이고 기본 전술마다 자연스러운 기본값이 있습니다(점유율은 짧은 연계, 압박은 높은 라인 · 빠른 템포, 역습은 롱볼 · 내려앉기, 측면은 넓게). 스타일은{' '}
+              모양 5축은 5단계, 세부 지시 3축은 3단계이고 기본 전술마다 자연스러운 기본값이 있습니다(점유율은 짧은 연계 · 숏 코너, 압박은 높은 라인 · 빠른 템포 · 역압박, 역습은 롱볼 · 내려앉기 · 재정비 · 박스 경합, 측면은 넓게). 스타일은{' '}
               <strong className="text-white">선수 능력치를 바꾸지 않고</strong> 움직임 · 선택 · 체력으로만 나타나며, 적합도 점수는 없습니다. 어떤 조합이 통하는지는 스쿼드가 정합니다. 느린 수비진의 높은 라인은 뒷공간을, 체력이 약한 스쿼드의 압박과 빠른 템포는 후반 방전을, 패스 · 판단력이 약한 스쿼드의 짧은 빌드업은 턴오버를 부릅니다. 정말 무리한 조합에만 패널 아래 한 줄 주의가 뜹니다. 상대 구단도 감독 성향과 스쿼드에 맞춘 자기 스타일로 뛰며, 경기 전 전술실에서 두 팀의 스타일 지도를 나란히 볼 수 있습니다.
             </div>
             <div className="text-[11px] text-slate-400">
@@ -758,6 +800,9 @@ export function SystemGuideContent({
                 </div>
                 <div className="text-slate-400">
                   경기 전 <strong className="text-slate-200">실제 상대 선발 11명·전술</strong>과 내 개별 역할·공격 중심축(피니시/플레이메이킹/측면 크랙)을 실시간 대조합니다. 중심축은 체력 소모 +15% 및 상대 명장 집중 견제 리스크를 동반합니다.
+                </div>
+                <div className="text-slate-400">
+                  2D에서는 능력치가 아니라 선택이 바뀝니다. <strong className="text-sky-300">피니시</strong> 중심축은 박스 안 수비 사이 빈틈 쪽으로 뛰고, 동료는 그가 조금 더 붙어 있어도 마지막 패스를 그에게 넣습니다(공을 뺏기는 장면도 늘어남). <strong className="text-sky-300">측면 크랙</strong>은 측면에서 수비 한 명과 마주 서면 직접 부딪칩니다. 경기 후 전술 리포트의 <strong className="text-slate-200">내 전술 흔적</strong>에 2D로 본 구간의 터치 비율 · 슈팅 · 돌파 · 패스가 숫자로 남습니다.
                 </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5 space-y-1">
@@ -1433,6 +1478,46 @@ export function SystemGuideContent({
                 <li>생방송 경기는 시작할 때 결과 시드를 저장합니다. 다시 불러와도 같은 결과가 나오며, 결과를 바꾸는 건 하프타임 결정입니다.</li>
               </ul>
             </div>
+            <div className="rounded-md border border-emerald-400/25 bg-emerald-500/10 p-2.5 text-[11px]">
+              <div className="font-bold text-emerald-200">감독 지휘 · 격려와 사기 · 2탭 벤치 (v12.78)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>
+                  <strong className="text-white">지휘 3축</strong>: 감독 특성과 수석코치가 전술 지휘 · 동기 부여 · 위기 관리 등급을 정합니다. 전술 지휘는 집중 지시로 얻는 이득(최대 {Math.round(COMMAND_ADAPTATION_SPAN * 100)}%), 동기 부여는 격려 효과(최대 {Math.round(COMMAND_ENCOURAGE_SPAN * 100)}%)와 사기 회복 속도(최대 {Math.round(COMMAND_RECOVERY_SPAN * 100)}%), 위기 관리는 잠그기 · 총공세로 얻는 이득(최대 {Math.round(COMMAND_SWITCH_EFFICIENCY_SPAN * 100)}%)과 코치가 체력을 지적하는 기준을 바꿉니다. 대가는 누구에게나 같고, 영향이 없는 감독은 예전과 똑같습니다. 스쿼드 관리의 [감독·효과] 탭이 같은 수치를 보여 줍니다.
+                </li>
+                <li>
+                  <strong className="text-white">선수 사기</strong>: 골 · 도움 · 선방에 오르고 실점 · 큰 찬스 실축 · 자책골 · 경고에 떨어지며, 시간이 지나면 제자리로 돌아옵니다(각성 · 좋음 · 보통 · 위축 · 흔들림). 팀 평균 사기는 남은 시간의 경기 결과에 들어갑니다.
+                </li>
+                <li>
+                  <strong className="text-white">격려</strong>: 격려 · 투지 요구 · 침착 유지는 {ENCOURAGE_EFFECT_MINUTES}분 유지, 경기당 {TEAM_ENCOURAGE_MAX}번 · {TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격이고 2D 경기의 압박 · 템포 · 침착함도 바꿉니다. 개인 격려는 하단 카드에서 경기당 {PLAYER_ENCOURAGE_MAX}번 · {PLAYER_ENCOURAGE_COOLDOWN_MIN}분 간격입니다.
+                </li>
+                <li>
+                  <strong className="text-white">2탭 벤치</strong>: 하단 11인 카드에 실시간 평점({LIVE_RATING_MIN}~{LIVE_RATING_MAX}) · 사기 · 체력이 보이고, 후반 · 연장전에 카드를 누르면 포지션 적합도 순 벤치 후보가 나와 한 번 더 눌러 교체합니다. 연장전에는 교체 1장이 더 생깁니다.
+                </li>
+                <li>
+                  <strong className="text-white">코치 제안</strong>: {ADVISOR_WINDOW_FROM}~{ADVISOR_WINDOW_TO}분에 체력 · 경고 · 부진한 공격수 교체를 한 줄로 제안하고 경기는 멈추지 않습니다. 제안은 {ADVISOR_COOLDOWN_MIN}분 간격이고, [무시]한 선수는 체력이 {ADVISOR_PROTECTED_UNLOCK_PCT}% 이하가 될 때까지 다시 제안하지 않습니다. [75&apos; 정지]를 켜 두면 후반 75분에 한 번 멈춥니다.
+                </li>
+                <li>
+                  <strong className="text-white">작전 성과 · 1:1 비교</strong>: 경기 후 리포트의 터치라인 작전 성과는 지시 · 교체 · 격려 가운데 흐름을 가장 크게 바꾼 순간 최대 {INTERVENTION_REPORT_MAX}개를 앞뒤 {INTERVENTION_WINDOW_MIN}분 찬스(우리:상대)와 함께 보여 줍니다. 선수 상세의 [1:1 비교]는 같은 포지션 동료부터 골라 능력치를 겹쳐 봅니다.
+                </li>
+              </ul>
+            </div>
+            <div className="rounded-md border border-sky-400/25 bg-sky-500/10 p-2.5 text-[11px]">
+              <div className="font-bold text-sky-200">2D 결정력 맞춤 · 선수 자신감 · 지휘 연결 (v12.79)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>
+                  <strong className="text-white">결정력 맞춤</strong>: 경기 결과의 찬스(xG)는 이미 누가 슈팅하고 누가 골문을 지키는지를 담고 있습니다. 2D 경기는 그 찬스를 양 팀 공격진의 슈팅과 상대 키퍼의 선방으로 다시 나눠, 좋은 키퍼를 만나면 더 많이 두드리고 약한 키퍼를 만나면 덜 두드립니다. 한 하프에 담을 수 있는 공격 장면은 두 팀이 더 필요한 만큼 나눠 씁니다.
+                </li>
+                <li>
+                  <strong className="text-white">선수 자신감</strong>: 골 · 도움 · 선방으로 사기가 오른 선수는 2D에서 슈팅과 돌파를 더 자주 고르고, 실축 · 실점으로 흔들린 선수는 패스로 풀어 갑니다. 후반이나 교체 뒤에 다시 시작해도 그때까지의 사기를 이어받습니다.
+                </li>
+                <li>
+                  <strong className="text-white">지휘 연결</strong>: 경기 중 바꾼 개인 역할과 역할 공명 이득은 전술 지휘 등급만큼(최대 {Math.round(COMMAND_ADAPTATION_SPAN * 100)}%) 더 빨리 · 덜 먹힙니다. {LATE_CHASE_EVAL_MINUTE}분 이후 지고 있으면 동기 부여 등급이 추격의 절박함을 최대 {Math.round(COMMAND_LATE_CHASE_SPAN * 100)}% 바꾸며, 대가는 그대로입니다.
+                </li>
+                <li>
+                  <strong className="text-white">중계 기록 · 작전 성과</strong>: 격려 적중 · 총공세 적중 · 잠그기 성공 · 조커 적중처럼 지시가 결과로 이어진 순간을 남기고, 한 골은 한 번만 기록합니다. 경기 후 작전 성과에는 지시 앞뒤 xG와 교체 선수의 골 · 도움이 함께 나옵니다.
+                </li>
+              </ul>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
               <div className="rounded-md bg-canvas p-2.5">
                 <div className="font-bold text-white">직접 2D 지휘 · 터치라인 개입</div>
@@ -1482,6 +1567,9 @@ export function SystemGuideContent({
               </div>
               <div>
                 <strong className="text-emerald-300">전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면 (v12.76):</strong> 개인 돌파 · 개인기를 고르는 빈도는 선수 스타일 · 역할 · 포지션 · 팀 전술 · <strong className="text-white">자유도</strong>를 한 번에 읽는 하나의 연속 곡선입니다. 기본 자유도에서는 팀의 패턴과 간격이 먼저이고, 자유도 +1까지는 완만하게, 최대 단계에서만 크게 늘어납니다(개인기 하프당 약 <code className="text-sky-300">2.2회</code> → 최대 자유도 <code className="text-sky-300">4.0회</code>). 드리블 좋은 윙어 · 프리롤 10번이 가장 자주 직접 가지만 부드러운 상한이 있고, 센터백 · 레지스타 · 타깃맨은 거의 시도하지 않으며, 점유율 전술은 패스로 돌아가고 역습 · 측면 전술은 측면 1:1을 더 허용합니다. 성공 여부는 예전처럼 드리블과 수비 능력의 맞대결입니다. 골문을 향한 <strong className="text-white">단독 돌파</strong>에는 이미 제친 수비수 최대 2명이 전력으로 골문 쪽 어깨를 쫓고, 마지막 수비수는 각을 좁히며 물러나다 박스 앞에서 바짝 붙습니다. 추가 속도는 없어 빠른 공격수는 여전히 트인 공간에서 이깁니다. 나란히 달리면 <strong className="text-white">어깨 경합</strong>이 일어나 피지컬이 강한 쪽이 속도와 진로를 지키고(공은 뺏지 않음), 빠르게 달려들다 역동작에 걸린 수비수는 미끄러지며 버티거나 아주 가끔 주저앉거나 앞으로 넘어진 뒤 허둥지둥 일어나 다시 쫓습니다. 압박 없는 땅볼 패스는 더 깔끔하고, 자기 진영 깊은 곳에서 여유 있는 패서는 위험한 패스를 한 번 더 따지지만, 압박 속 무리한 패스의 위험은 그대로입니다. 공이 오는 순간 상대가 달려드는 만큼 원터치 리턴 · 흘려주기 · 2:1 패스가 늘어 빌드업에서도 <strong className="text-white">벵거볼</strong> 연계가 나오고, 압박을 받으면 몸 속임 · 깊게 버티기 · 반대로 치는 첫 터치 · 홉 피벗 트래핑 · 태클 위로 띄우기 · 패스 속임 · 폭발 가속 중 상황에 맞는 동작으로 벗겨 냅니다. 슬로모션은 찬스의 기대 득점에 따라 부드럽게 커져 진짜 큰 찬스에서만 걸립니다. 2D 경기 화면의 <strong className="text-white">전체화면</strong> 버튼으로 크게 보고 버튼이나 ESC로 나오며, 위쪽 한 줄에 스코어 · 배속 · 소리 · 터치라인 지시와 후반 교체·전술 버튼이 모입니다.
+              </div>
+              <div>
+                <strong className="text-sky-300">프리키커 시선 · 키퍼 스텝과 다이빙 (v12.78):</strong> 프리키커는 공 뒤로 물러설 때 뒷걸음질로 골문을 보고, 기다리는 동안과 도움닫기 내내 골문 쪽을 향해 찹니다. 키퍼는 옆으로 오는 슛에 옆걸음으로 따라붙고, 몸 정면 슛에는 자세를 낮춰 기다렸다가 공 높이에 따라 높은 공 잡기 · 가슴 높이 캐치 · 낮은 공 몸 던지기로 막습니다. 다이빙은 공이 닿는 순간 몸이 가장 길게 뻗도록 도약하고, 골라인을 따라 옆으로 누운 채 공 높이만큼 떠올랐다가 착지해 일어납니다. 반응 속도 · 손이 닿는 거리 같은 선방 판정 규칙은 그대로이고 동작만 판정 순간에 맞춰졌습니다.
               </div>
               <div>
                 <strong className="text-emerald-300">넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어 (v12.75):</strong> 조깅 · 전력 질주 · 치달 · 수비 추격 · 어깨 경합 질주는 허벅지를 앞뒤로 더 크게 휘두르고, 넓어진 다리에 맞춰 한 걸음 거리를 다시 재(조깅 <code className="text-sky-300">+21%</code> · 전력 질주 <code className="text-sky-300">+19%</code>) 디딤발이 바닥에 붙는 비율이 예전과 같아 발 미끄러짐은 0입니다. 공을 몰고 달리는 드리블은 공 터치 간격과 맞물려 있어 그대로입니다. 강슛은 임팩트와 마무리 동작에서 두 팔이 앞뒤로 펼쳐져 몸 밖으로 나오고, 다이빙 캐치는 고개를 들고 팔을 길게 뻗어 장갑이 머리 앞으로 나오며, 무릎 슬라이딩은 정면을 보며 두 팔을 V자로 듭니다. 헤더는 팔을 앞뒤로 벌리고, 라 크로케타는 다리와 반대쪽 팔이 엇갈리며, 탈압박 턴은 회전 쪽 팔을 펼치고 몸을 숙입니다. 크게 펼친 팔은 수평에서 멈춰 아래로 꺾이지 않습니다. <strong className="text-white">2배속 · 4배속</strong>에서는 공에 닿는 핵심 자세를 최대 <code className="text-sky-300">2.6프레임</code>까지 길게 보여 주고 사이 동작을 더 빨리 넘겨(2배속 강슛 임팩트 약 48ms → 73ms), 마르세유 턴도 네 방향 자세를 더 오래 보여 줍니다. 공에 닿는 프레임이 시작되는 순간은 모든 배속에서 예전과 같고 1배속 타이밍은 그대로입니다. 킥의 <strong className="text-white">스미어 아크</strong>는 약 2배 크고 높은 초승달로 가운데가 두껍고 끝이 가늘며, 개인기 7종(라 크로케타 · 엘라스티코 · 헛다리 · 바디 페인트 · 크루이프 턴 · 알까기 · 솜브레로 플릭)은 터치마다 잔디 튐 · 작은 스미어 · 띄우기 링이, 블록은 공에 맞는 순간 흰색 충격 링과 먼지가, 강슛 · 무회전 슛 · 원터치 발리는 임팩트 순간 <code className="text-sky-300">0.03초</code> 짧은 멈춤이 생겼습니다. 모두 화면 전용이라 경기 결과에 영향이 없습니다.
@@ -1580,8 +1668,8 @@ export function SystemGuideContent({
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
                   <div className="font-bold text-white">Step 1 · 에이징·성장·은퇴 &amp; 이적 브리핑</div>
                   <div className="text-slate-300">
-                    전 리그 나이 +1 · <strong className="text-emerald-300">전 연령 직전 시즌 성적(평점·출전·공격P·클린시트·중상)</strong>이 성장·하락 방어·은퇴 확률에 직결됩니다.
-                    직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며, 유럽 5대 리그 구단들도 자연 성장(+1~+3)과 대형 이적으로 세대교체를 진행하며, 직전 시즌 실전에서 맹활약한 21세 이하 고포텐 유망주만 드물게 <strong className="text-white">폭풍 성장(+4~+6)</strong>합니다. 붉은 불꽃 각성은 우리 팀 선수에게만 생깁니다.
+                    전 리그 나이 +1 · <strong className="text-emerald-300">전 연령 직전 시즌 성적(평점·출전·공격P·클린시트·중상)</strong>이 성장·하락 방어·은퇴 확률에 직결되며, 30대도 맹활약하면 드물게 +1 반등하고 35세 이상도 기량을 지킬 수 있습니다.
+                    직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며(새 시즌 나이 30세부터는 확률: 30~31세 +1~+2 또는 유지, 32세 이상도 <strong className="text-amber-200">늦게 핀 꽃</strong> +1 · 노화 방어 · 은퇴 확률 절반), 유럽 5대 리그 구단들도 자연 성장(+1~+3)과 대형 이적으로 세대교체를 진행하며, 직전 시즌 실전에서 맹활약한 21세 이하 고포텐 유망주만 드물게 <strong className="text-white">폭풍 성장(+4~+6)</strong>합니다. 붉은 불꽃 각성은 우리 팀 선수에게만 생깁니다. 구단 전력은 첫 시즌부터 매 시즌 각 구단의 실제 선발 11명으로 매깁니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
@@ -1591,7 +1679,7 @@ export function SystemGuideContent({
                     <strong className="text-amber-300">② 티켓·관중 흥행 수익</strong>(€8~30M: 빅매치·컵/UCL 홈·다득점 화력·스타 파워 연동) +{' '}
                     <strong className="text-sky-300">③ 구단 경영·스폰서·투자 이연 정산</strong>을 합산해 직전 시즌 16인 <strong className="text-rose-200">OVR 누진 유지비(16~30% · OVR 85+ 누진, 각성 상승분 50% 감면)</strong>를 정산합니다(이월 상한 €320M · 적자 €0M 하한 보호).
                     클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-amber-300">3~5명 계약 만료</strong>: 재계약비는 OVR 누진 시장가치 48~90%(직접 각성 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
-                    모든 선수 매각에는 <strong className="text-amber-200">이적 수수료 15%</strong>(실수령 85%)가 정산되며, FA·할인 영입 1시즌 내 재매각 시 <strong className="text-rose-200">단기 감가(-15~20%)</strong>가 적용됩니다.
+                    모든 선수 매각에는 <strong className="text-amber-200">이적 수수료 15%</strong>(실수령 85%)가 정산되며, FA·할인 영입 1시즌 내 재매각 시 <strong className="text-rose-200">단기 감가(-15~20%)</strong>가 적용됩니다. 재계약 전인 계약 만료 선수는 구단마다 값을 깎습니다(매물 제안 <strong className="text-amber-200">15~45%</strong> · 10%는 만료 무시, 빅클럽 20~40% · 25%는 만료에도 거액).
                     FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(성골 유스 OVR 84↓ 무료 · 85+ 50% 우대, U21·OVR 80↓·유일 GK 보호). 또한 <strong className="text-amber-200">[선수 판매]</strong>로 원하는 선수를 매물 등록하면 <strong className="text-white">3초 대기 후 0~3건의 현금 러브콜</strong>이 도착하며, <strong className="text-sky-300">수석 코치 3택1 재선임</strong>도 진행합니다.
                   </div>
                 </div>

@@ -154,6 +154,34 @@ export interface TacticalTurningPoint {
   delta: number;
 }
 
+/** v12.78 one touchline moment (interventions in the same minute together) and the play either side of it. */
+export interface InterventionImpactItem {
+  minute: number;
+  kinds: import('./league').LiveInterventionKind[];
+  labels: string[];
+  /** minutes counted before / after (up to 15 each) */
+  windowBefore: number;
+  windowAfter: number;
+  /** key chances (goals · saves · misses) for / against */
+  chancesForBefore: number;
+  chancesAgainstBefore: number;
+  chancesForAfter: number;
+  chancesAgainstAfter: number;
+  goalsForBefore: number;
+  goalsAgainstBefore: number;
+  goalsForAfter: number;
+  goalsAgainstAfter: number;
+  /** after minus before, (chances + 2 × goals) for minus against, per 15 minutes */
+  swing: number;
+  /** v12.79 expected goals in each window (older saves omit them) */
+  xgForBefore?: number;
+  xgAgainstBefore?: number;
+  xgForAfter?: number;
+  xgAgainstAfter?: number;
+  /** v12.79 a substitution in this moment: what the player who came on did afterwards */
+  joker?: { playerName: string; goals: number; assists: number };
+}
+
 export interface PostMatchTacticsGrowthReport {
   round: number;
   competition: 'league' | 'cup' | 'ucl';
@@ -165,6 +193,24 @@ export interface PostMatchTacticsGrowthReport {
   playstyleUnlocks: PostMatchPlaystyleUnlockItem[];
   /** v12.41.0: optional (older saves omit it) */
   turningPoints?: TacticalTurningPoint[];
+  /** v12.78 the touchline moments of a live match and what followed (none = section hidden) */
+  interventionImpacts?: InterventionImpactItem[];
+  /** v12.82.0 what the 2D pitch showed of the attacking focal point (live-played halves only) */
+  tacticTrace?: PostMatchTacticTrace | null;
+}
+
+/** v12.82.0 the attacking focal point on the 2D pitch: his share of the side's touches and his output. */
+export interface PostMatchTacticTrace {
+  playerId: string;
+  playerName: string;
+  mode: FocalPointMode;
+  /** % of the side's outfield touches that were his. */
+  touchSharePct: number;
+  shots: number;
+  /** The side's open-play shots (his share is shots / teamShots). */
+  teamShots: number;
+  takeOns: number;
+  passes: number;
 }
 
 export type RoleAttributeKey =
@@ -680,12 +726,28 @@ export function sanitizePlayerTactics(
  */
 export const TEAM_STYLE_AXES = ['passing', 'width', 'tempo', 'block', 'freedom'] as const;
 
-export type TeamStyleAxisId = (typeof TEAM_STYLE_AXES)[number];
+/**
+ * v12.78 three detail orders under the five shape axes, each -1 / 0 / +1
+ * (`TEAM_STYLE_DETAIL_MIN_LEVEL`..`TEAM_STYLE_DETAIL_MAX_LEVEL`):
+ * - `transition`: -1 regroup at once when the ball is lost ... +1 counter-press it straight back
+ * - `finishing`: -1 work it into the box ... +1 shoot early from range
+ * - `setPiece`: -1 short corner routines ... +1 deliver into a crowded box
+ * Stored and synced exactly like the shape axes (offsets from the tactic's natural level).
+ */
+export const TEAM_STYLE_DETAIL_AXES = ['transition', 'finishing', 'setPiece'] as const;
+
+export const TEAM_STYLE_ALL_AXES = [...TEAM_STYLE_AXES, ...TEAM_STYLE_DETAIL_AXES] as const;
+
+export type TeamStyleShapeAxisId = (typeof TEAM_STYLE_AXES)[number];
+export type TeamStyleDetailAxisId = (typeof TEAM_STYLE_DETAIL_AXES)[number];
+export type TeamStyleAxisId = TeamStyleShapeAxisId | TeamStyleDetailAxisId;
 
 export const TEAM_STYLE_MIN_LEVEL = -2;
 export const TEAM_STYLE_MAX_LEVEL = 2;
+export const TEAM_STYLE_DETAIL_MIN_LEVEL = -1;
+export const TEAM_STYLE_DETAIL_MAX_LEVEL = 1;
 
-/** Absolute levels on every axis (-2..+2). */
+/** Absolute levels on every axis (shape -2..+2, detail -1..+1). */
 export type TeamStyleLevels = Record<TeamStyleAxisId, number>;
 
 /**

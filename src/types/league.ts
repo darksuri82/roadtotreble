@@ -300,11 +300,37 @@ export type LiveFocusId = 'hold' | 'flank_top' | 'flank_bottom' | 'behind' | 'pr
 
 export const LIVE_FOCUS_IDS: readonly LiveFocusId[] = ['hold', 'flank_top', 'flank_bottom', 'behind', 'press'];
 
+/** v12.78 touchline encouragement: three team orders and one for a single player. */
+export type LiveEncouragementKind = 'lift' | 'demand' | 'calm' | 'player';
+
+export interface LiveEncouragementRecord {
+  kind: LiveEncouragementKind;
+  minute: number;
+  /** the player spoken to (`kind: 'player'` only) */
+  playerId?: string | null;
+}
+
 export interface LiveTouchlineDirectives {
   tempo: LiveTempoMode;
   manMark: LiveManMarkAssignment | null;
   /** v12.60.0 live focus (missing in older saves = none) */
   focus?: LiveFocusId | null;
+  /** v12.78 every encouragement given this match, in order (missing in older saves = none) */
+  encouragements?: LiveEncouragementRecord[];
+}
+
+/** v12.78 one of my in-match interventions, as it landed (the post-match report reads its before / after). */
+export type LiveInterventionKind = 'tempo' | 'mark' | 'focus' | 'role' | 'sub' | 'encourage';
+export interface LiveInterventionLogEntry {
+  minute: number;
+  kind: LiveInterventionKind;
+  label: string;
+  /** v12.79 a substitution: the player who came on (his goals / assists after it are the joker line); a role
+   * change: the player whose role changed */
+  playerId?: string;
+  playerName?: string;
+  /** v12.79 a role change: the role he took (null = role cleared) */
+  roleId?: import('./tactics').PlayerRoleId | null;
 }
 
 export interface LiveTouchlineSegment {
@@ -315,6 +341,23 @@ export interface LiveTouchlineSegment {
   tactic?: TacticId;
   /** v12.60.0 live focus active from `fromMinute` (a press costs legs, holding the ball saves them) */
   focus?: LiveFocusId | null;
+}
+
+/** v12.82.0 one player's counts on the 2D pitch (live-played halves). */
+export interface LivePitchPlayerTrace {
+  touches: number;
+  passes: number;
+  shots: number;
+  takeOns: number;
+}
+
+/** v12.82.0 one side's per-player counts on the 2D pitch. */
+export interface LivePitchTrace {
+  byPlayerId: Record<string, LivePitchPlayerTrace>;
+  /** All outfield touches of the side (the base of a touch share). */
+  teamTouches: number;
+  /** All open-play shots of the side. */
+  teamShots: number;
 }
 
 export interface LiveHalftimeState {
@@ -351,6 +394,10 @@ export interface LiveHalftimeState {
   recommendedFormation?: FormationId;
   halftimeSubsMade: number;
   liveSubs?: LiveSubRecord[];
+  /** v12.78 my touchline interventions this match (tempo · mark · focus · role · encouragement) */
+  interventionLog?: LiveInterventionLogEntry[];
+  /** v12.82.0 my side's per-player counts of the halves played on the 2D pitch (the 내 전술 흔적 line) */
+  liveTrace?: LivePitchTrace | null;
   preMatchStarters?: (Player | null)[];
   preMatchBench?: (Player | null)[];
   preMatchFormation?: FormationId;

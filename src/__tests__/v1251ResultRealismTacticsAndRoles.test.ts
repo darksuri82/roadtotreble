@@ -613,9 +613,12 @@ describe('v12.51 2D: tactics and roles', () => {
     // v12.56 twelve halves a side (six read either way: a half now runs on into its added time)
     // v12.59 twenty-four halves a side: twelve read possession 17.0 vs balanced 19.8 passes on the same
     // rates that twenty-four read level (v12.58 17.6 vs 17.9, v12.59 18.1 vs 18.3)
-    const poss = measure2d('possession', 12);
-    const wing = measure2d('wingplay', 12);
-    const bal = measure2d('balanced', 12);
+    // v12.78 the re-weighted clashes re-roll these replays: the first twelve read possession 16.7 vs balanced 19.1,
+    // the second twelve the other way; all twenty-four read 17.6 vs 17.8 (v12.77 code 17.2 vs 16.6), wing play
+    // 1.71 crosses vs 0.81 (v12.77 1.08 vs 0.79), so the check runs on the twenty-four
+    const poss = measure2d('possession', 24);
+    const wing = measure2d('wingplay', 24);
+    const bal = measure2d('balanced', 24);
     // 24 halves a side, possession vs balanced passes: v12.55 16.8 vs 16.5, v12.56 16.5 vs 17.5 -
     // level within the noise of the probe, so it is held to balanced's rate, not above it
     expect(poss.passes).toBeGreaterThan(bal.passes * 0.9);

@@ -40,6 +40,8 @@ interface OffseasonPlayerSaleModalProps {
   otherLeagues: Partial<Record<LeagueId, OtherLeagueSeasonState>>;
   listedAttemptedPlayerIds: string[];
   listedSoldPlayerIds: string[];
+  /** v12.80.0: players whose contract decision is still pending (buyers pay less for them) */
+  expiringPlayerIds?: string[];
   onMarkListed: (playerId: string) => void;
   onConfirmSale: (payload: {
     playerId: string;
@@ -65,6 +67,7 @@ export function OffseasonPlayerSaleModal({
   otherLeagues,
   listedAttemptedPlayerIds,
   listedSoldPlayerIds,
+  expiringPlayerIds,
   onMarkListed,
   onConfirmSale,
 }: OffseasonPlayerSaleModalProps) {
@@ -109,6 +112,7 @@ export function OffseasonPlayerSaleModal({
     [listedAttemptedPlayerIds],
   );
   const soldSet = useMemo(() => new Set(listedSoldPlayerIds), [listedSoldPlayerIds]);
+  const expiringSet = useMemo(() => new Set(expiringPlayerIds ?? []), [expiringPlayerIds]);
 
   const squadRows = useMemo(() => {
     const entries: Array<{
@@ -126,6 +130,7 @@ export function OffseasonPlayerSaleModal({
         player,
         combinedStats[player.id],
         currentSeasonNumber,
+        expiringSet.has(player.id),
       );
       let disabledReason: string | null = null;
       if (soldSet.has(player.id)) {
@@ -149,7 +154,7 @@ export function OffseasonPlayerSaleModal({
         b.valuation.marketValueM - a.valuation.marketValueM ||
         b.player.ovr - a.player.ovr,
     );
-  }, [starters, bench, combinedStats, currentSeasonNumber, attemptedSet, soldSet, gkCount]);
+  }, [starters, bench, combinedStats, currentSeasonNumber, attemptedSet, soldSet, expiringSet, gkCount]);
 
   if (!open) return null;
 
@@ -181,6 +186,7 @@ export function OffseasonPlayerSaleModal({
           userLeagueClubs,
           otherLeagues,
           currentSeasonNumber,
+          contractExpiring: expiringSet.has(player.id),
         });
         onMarkListed(player.id);
         setOffers(generated);
@@ -224,6 +230,7 @@ export function OffseasonPlayerSaleModal({
         activePlayer,
         combinedStats[activePlayer.id],
         currentSeasonNumber,
+        expiringSet.has(activePlayer.id),
       )
     : null;
 
@@ -329,6 +336,9 @@ export function OffseasonPlayerSaleModal({
                             <div className="mt-0.5 text-[10px] text-slate-500 whitespace-nowrap">
                               OVR <strong className="text-slate-200">{player.ovr}</strong> · {age}세
                               {player.awakening ? ' · 🔥각성' : ''}
+                              {valuation.contractExpiringDiscountPct ? (
+                                <span className="text-amber-300/90"> · 계약 만료 할인</span>
+                              ) : null}
                             </div>
                           </td>
                           <td className="py-2.5 px-2.5 text-right font-bold text-slate-300 whitespace-nowrap">
@@ -471,6 +481,15 @@ export function OffseasonPlayerSaleModal({
                                     {offer.depreciationReason}
                                   </span>
                                 )}
+                                {offer.contractExpiringDiscountPct ? (
+                                  <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-px text-[9.5px] font-bold text-amber-200 whitespace-nowrap">
+                                    계약 만료 -{offer.contractExpiringDiscountPct}%
+                                  </span>
+                                ) : offer.contractExpiryIgnored ? (
+                                  <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-px text-[9.5px] font-bold text-emerald-200 whitespace-nowrap">
+                                    만료 무시
+                                  </span>
+                                ) : null}
                               </div>
                               <p className="text-[11px] text-slate-400 mt-0.5 break-keep">
                                 {offer.pitch}

@@ -155,6 +155,10 @@ export interface TeamTacticalDoctrine {
   liveFocus?: LiveFocusId | null;
   /** v12.60.0 stamina drain multiplier of the style and the live focus */
   styleStaminaMult?: number;
+  /** v12.78 the side's touchline encouragements this match (the order in force plays for its window) */
+  encouragements?: readonly import('../types/league').LiveEncouragementRecord[];
+  /** v12.78 the manager's encouragement efficiency (1 = an ordinary manager) */
+  encourageEfficiency?: number;
 }
 
 export interface PlayerAgentProfile {
@@ -190,6 +194,9 @@ export interface PlayerAgentProfile {
   dribbleBias: number;
   shootBias: number;
   sweeperGkBias: number;
+  /** v12.79 his live confidence (-1..1, his match morale / 3): leans how readily he shoots, takes his
+   * man on or gives it simple - a choice, never a buff to how well he does it */
+  liveConfidence?: number;
   /** v12.13.0 Player-centric individual role & focal-point overrides */
   assignedRole?: PlayerRoleId | null;
   roleSuitability: number;
@@ -1189,6 +1196,13 @@ export interface PlayerAgentState {
   gkBallInHands?: boolean;
   /** v12.54 he went to ground for the catch: he gets up with it before anything else */
   gkGetupPending?: boolean;
+  /**
+   * v12.78 the side of his goal line a keeper's dive goes (-1 toward y 0, +1 toward y 1, 0 / absent a
+   * forward dive at the feet): the broadcast draws the laid-out body along the line, not up the pitch.
+   */
+  gkDiveSide?: number;
+  /** v12.78 the height (sim z) of the ball his dive goes for: a low dive skims the turf, a top-corner one flies */
+  gkDiveZ?: number;
   /** v12.54 simTime of his last split-step set (one per approach) */
   gkSplitStepAt?: number;
   /** v12.54 1v1: he holds his ground, set low and not coming, until this simTime */
@@ -1503,6 +1517,8 @@ export interface DirectorCueState {
   shotOrigin: SimVec2;
   shotControl: SimVec2;
   shotEnd: SimVec2;
+  /** v12.78 where the keeper stood as the shot was struck (his step across and his dive start there). */
+  gkSetY?: number;
   revealed: boolean;
   varOffsideLineX: number;
   /** v12.42 offside picture of the route's assist (the VAR replay of a var_offside reveal). */
@@ -1787,12 +1803,16 @@ export interface PitchSimTeamInput {
   tacticalCounterSeverity?: number;
   /** Live manager touchline orders (tempo 3-step switch + 1v1 man-marking) */
   touchlineDirectives?: LiveTouchlineDirectives;
+  /** v12.79 each player's match morale as this half kicks off (-3..3, by player id; read once at kick-off) */
+  moraleBaseline?: Readonly<Record<string, number>>;
   /** v12.13.0 Player-centric individual roles, focal point, set-piece takers & substitution policy */
   playerTactics?: PlayerTacticsConfig | null;
   /** v12.15.0 Single-match pre-match spotlight gambit */
   preMatchGambit?: import('../types/game').PreMatchGambitId | null;
   /** v12.60.0 team style offsets on top of the tactic's preset (absent = the preset) */
   teamStyle?: TeamStyleTweaks | null;
+  /** v12.78 the hired staff coach (manager command reading; absent = none) */
+  staffCoachId?: import('../types/game').StaffCoachId | null;
 }
 
 export interface PitchSimInitConfig {
@@ -1939,6 +1959,10 @@ export interface PitchSimState {
   liveAttacksAway: number;
   liveXgPaceHome: number;
   liveXgPaceAway: number;
+  /** v12.79 how each side's chances convert against the keeper it faces (its live chance volume is the
+   * record's over this; refreshed once a match minute) */
+  liveConvHome?: number;
+  liveConvAway?: number;
   /** v12.62 each side's xG on the board when the half started (the chance flow counts what it has made since). */
   liveXgBaseHome?: number;
   liveXgBaseAway?: number;
@@ -1962,6 +1986,11 @@ export interface PitchSimState {
   /** Subtle slowdown during decisive shot flight (still scaled by 1x/2x/4x accumulator) */
   localPaceMult: number;
   lastStaminaSyncMinute: number;
+  /** v12.79 the half's kick-off morale per side (by player id) and the side's encouragements in force */
+  homeMoraleBaseline?: Readonly<Record<string, number>>;
+  awayMoraleBaseline?: Readonly<Record<string, number>>;
+  homeEncouragements?: readonly import('../types/league').LiveEncouragementRecord[];
+  awayEncouragements?: readonly import('../types/league').LiveEncouragementRecord[];
   /**
    * v12.60.0 the style / live-focus stamina multiplier integrated minute by minute inside this sim
    * (`sum` of the multipliers over `minutes` match minutes since `startMinute`; `startMult` stands in

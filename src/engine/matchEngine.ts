@@ -118,9 +118,30 @@ import {
   type TeamStyleMatchImpact,
 } from './teamStyleEngine';
 import { josa } from '../utils/josa';
+import { evaluateMoraleMatchImpact } from './liveMoraleEngine';
+import {
+  resolveCrisisSwitchEfficiency,
+  resolveLateChaseDrive,
+  resolveManagerCommandProfile,
+  resolveTacticalAdaptation,
+  type ManagerCommandProfile,
+} from './managerCommandEngine';
 import { isTwoLegTieLevel, resolveTwoLegLeader } from './twoLegTieRules';
 
 export const USER_CLUB_ID = 'user-club';
+
+/** v12.78 잠그기: what the switch gives (scaled by the manager's crisis management) and what it costs. */
+export const TOUCHLINE_PARK_EFFECT = {
+  gain: { defDelta: 1.8, oppXgPenaltyEarly: 0.17, oppXgPenaltyLate: 0.26 },
+  cost: { attDelta: -1.6, midDelta: -0.6, xgBonus: -0.26, possessionBonus: -3.5 },
+  /** parked before this minute: the pressure it invites takes part of the payoff */
+  earlyBeforeMinute: 65,
+} as const;
+/** v12.78 총공세: the push (scaled by crisis management) and the space it leaves behind. */
+export const TOUCHLINE_ALL_OUT_EFFECT = {
+  gain: { attDelta: 2.2, midDelta: 0.6, xgBonus: 0.34, possessionBonus: 2.5 },
+  cost: { defDelta: -1.8, oppXgPenalty: -0.28 },
+} as const;
 
 export interface UserMatchContext {
   /** v12.65: neutral ground (1v1 arena) — neither side gets the home goal edge */
@@ -147,6 +168,10 @@ export interface UserMatchContext {
   allowAutoSubs?: boolean;
   /** v10.3.0 Live manager touchline orders (tempo 3-step switch + 1v1 man-marking) */
   touchlineDirectives?: LiveTouchlineDirectives;
+  /** v12.78 the side's average live morale when a live change re-plays the rest (absent = 0) */
+  liveMoraleAverage?: number;
+  /** v12.78 the minute the re-played rest starts from (absent = read from `evalMinute`) */
+  liveFromMinute?: number;
   /** Piecewise timeline of touchline directives & team tactics for monotonic stamina calculation */
   touchlineTimeline?: LiveTouchlineSegment[];
   /** Frozen remaining stamina % captured at the last completed checkpoint (45', 90', 105') */
@@ -467,8 +492,17 @@ export function evaluateLiveTouchlineImpact(params: {
   userRoster: Player[];
   oppRoster: Player[];
   evalMinute?: number;
+  /** v12.78 the manager's command (crisis -> 잠그기/총공세 gain, tactical -> live focus gain, motivation -> encouragement) */
+  command?: ManagerCommandProfile | null;
+  /** v12.78 the side's average live morale */
+  moraleAverage?: number;
+  /** v12.78 the re-played rest: from / to (for an encouragement's 12 minutes) */
+  fromMinute?: number;
+  endMinute?: number;
 }): LiveTouchlineImpactResult {
   const { directives, userRoster, oppRoster, evalMinute = 70 } = params;
+  const crisisEff = resolveCrisisSwitchEfficiency(params.command);
+  const adaptEff = resolveTacticalAdaptation(params.command);
   const zero: LiveTouchlineImpactResult = {
     attDelta: 0,
     midDelta: 0,
@@ -489,30 +523,55 @@ export function evaluateLiveTouchlineImpact(params: {
   let possessionBonus = 0;
 
   if (directives.tempo === 'park') {
-    attDelta -= 1.6;
-    midDelta -= 0.6;
-    defDelta += 1.8;
-    xgBonus -= 0.26;
+    // v12.78 the gain lands as well as the manager handles a crisis; the cost is the same for everyone
+    const park = TOUCHLINE_PARK_EFFECT;
+    attDelta += park.cost.attDelta;
+    midDelta += park.cost.midDelta;
+    defDelta += park.gain.defDelta * crisisEff;
+    xgBonus += park.cost.xgBonus;
     // Parking the bus too early (<65') invites sustained pressure / set-pieces, reducing defensive payoff
-    oppXgPenalty += evalMinute < 65 ? 0.17 : 0.26;
-    possessionBonus -= 3.5;
+    oppXgPenalty +=
+      (evalMinute < park.earlyBeforeMinute ? park.gain.oppXgPenaltyEarly : park.gain.oppXgPenaltyLate) * crisisEff;
+    possessionBonus += park.cost.possessionBonus;
   } else if (directives.tempo === 'all_out') {
-    attDelta += 2.2;
-    midDelta += 0.6;
-    defDelta -= 1.8;
-    xgBonus += 0.34;
-    oppXgPenalty -= 0.28; // space behind for opponent counter-attacks
-    possessionBonus += 2.5;
+    const allOut = TOUCHLINE_ALL_OUT_EFFECT;
+    attDelta += allOut.gain.attDelta * crisisEff;
+    midDelta += allOut.gain.midDelta * crisisEff;
+    defDelta += allOut.cost.defDelta;
+    xgBonus += allOut.gain.xgBonus * crisisEff;
+    oppXgPenalty += allOut.cost.oppXgPenalty; // space behind for opponent counter-attacks
+    possessionBonus += allOut.gain.possessionBonus * crisisEff;
   }
 
   // v12.60.0 live focus (one click): small, two-sided shifts layered on the tempo switch
+  // v12.78 its gains land as well as the manager's tactical command (the costs stay as they are)
   const focusImpact = evaluateLiveFocusMatchImpact(directives.focus ?? null);
-  attDelta += focusImpact.attDelta;
-  midDelta += focusImpact.midDelta;
-  defDelta += focusImpact.defDelta;
-  xgBonus += focusImpact.xgBonus;
-  oppXgPenalty += focusImpact.oppXgPenalty;
-  possessionBonus += focusImpact.possessionBonus;
+  const gainOnly = (v: number) => (v > 0 ? v * adaptEff : v);
+  attDelta += gainOnly(focusImpact.attDelta);
+  midDelta += gainOnly(focusImpact.midDelta);
+  defDelta += gainOnly(focusImpact.defDelta);
+  xgBonus += gainOnly(focusImpact.xgBonus);
+  oppXgPenalty += gainOnly(focusImpact.oppXgPenalty);
+  possessionBonus += gainOnly(focusImpact.possessionBonus);
+
+  // v12.78 live morale and the encouragement in force (zero for a side with no events and no orders)
+  if ((params.moraleAverage ?? 0) !== 0 || (directives.encouragements?.length ?? 0) > 0) {
+    const endMinute = params.endMinute ?? (evalMinute > 90 ? 120 : 90);
+    const fromMinute = params.fromMinute ?? Math.max(0, 2 * evalMinute - endMinute);
+    const mor = evaluateMoraleMatchImpact({
+      averageMorale: params.moraleAverage ?? 0,
+      encouragements: directives.encouragements,
+      fromMinute,
+      endMinute,
+      command: params.command,
+    });
+    attDelta += mor.attDelta;
+    midDelta += mor.midDelta;
+    defDelta += mor.defDelta;
+    xgBonus += mor.xgBonus;
+    oppXgPenalty += mor.oppXgPenalty;
+    possessionBonus += mor.possessionBonus;
+  }
 
   let markedTargetId: string | null = null;
   let markedTargetMult = 1.0;
@@ -1278,6 +1337,9 @@ function resolveMatchStrengths(params: {
           roleFamiliarity: homeUserCtx?.roleFamiliarity ?? homeAiPlan?.roleFamiliarity ?? null,
           focalReadCutPct: homeFocalRead?.cutPct ?? 0,
           roleImpactScale: homeAiPlan ? homeAiPlan.roleImpactScale : 1,
+          commandTactical: homeUserCtx
+            ? resolveManagerCommandProfile({ traitId: homeUserCtx.managerTraitId, staffCoachId: homeUserCtx.staffCoachId }).tactical
+            : undefined,
         },
         {
           starters: effectiveAwayRoster.slice(0, 11),
@@ -1289,6 +1351,9 @@ function resolveMatchStrengths(params: {
           roleFamiliarity: awayUserCtx?.roleFamiliarity ?? awayAiPlan?.roleFamiliarity ?? null,
           focalReadCutPct: awayFocalRead?.cutPct ?? 0,
           roleImpactScale: awayAiPlan ? awayAiPlan.roleImpactScale : 1,
+          commandTactical: awayUserCtx
+            ? resolveManagerCommandProfile({ traitId: awayUserCtx.managerTraitId, staffCoachId: awayUserCtx.staffCoachId }).tactical
+            : undefined,
         },
       )
     : null;
@@ -1501,9 +1566,20 @@ function resolveMatchStrengths(params: {
     : -fallbackTacticHome * (-fallbackTacticHome > 0 ? awayHtSwingMult : 1.0);
 
   // Second-half score-state urgency (trailing team pushes harder; leading team defends deeper)
-  const homeSecondHalfAttUrgency = isSecondHalf && scoreDiffHome < 0 ? 0.35 : 0;
+  // v12.79 the late chase (trailing, the rest centred at 75'+): the push scales by the manager's motivation
+  const homeLateChase = resolveLateChaseDrive(
+    homeUserCtx ? resolveManagerCommandProfile({ traitId: homeUserCtx.managerTraitId, staffCoachId: homeUserCtx.staffCoachId }) : null,
+    evalMinute,
+    isSecondHalf && scoreDiffHome < 0,
+  );
+  const awayLateChase = resolveLateChaseDrive(
+    awayUserCtx ? resolveManagerCommandProfile({ traitId: awayUserCtx.managerTraitId, staffCoachId: awayUserCtx.staffCoachId }) : null,
+    evalMinute,
+    isSecondHalf && scoreDiffHome > 0,
+  );
+  const homeSecondHalfAttUrgency = isSecondHalf && scoreDiffHome < 0 ? 0.35 * homeLateChase : 0;
   const homeSecondHalfDefUrgency = isSecondHalf && scoreDiffHome > 0 ? 0.3 : 0;
-  const awaySecondHalfAttUrgency = isSecondHalf && scoreDiffHome > 0 ? 0.35 : 0;
+  const awaySecondHalfAttUrgency = isSecondHalf && scoreDiffHome > 0 ? 0.35 * awayLateChase : 0;
   const awaySecondHalfDefUrgency = isSecondHalf && scoreDiffHome < 0 ? 0.3 : 0;
 
   const homeSubMod =
@@ -1590,12 +1666,22 @@ function resolveMatchStrengths(params: {
     userRoster: effectiveHomeRoster,
     oppRoster: effectiveAwayRoster,
     evalMinute,
+    command: homeUserCtx
+      ? resolveManagerCommandProfile({ traitId: homeUserCtx.managerTraitId, staffCoachId: homeUserCtx.staffCoachId })
+      : null,
+    moraleAverage: homeUserCtx?.liveMoraleAverage,
+    fromMinute: homeUserCtx?.liveFromMinute,
   });
   const awayTouchline = evaluateLiveTouchlineImpact({
     directives: awayUserCtx?.touchlineDirectives,
     userRoster: effectiveAwayRoster,
     oppRoster: effectiveHomeRoster,
     evalMinute,
+    command: awayUserCtx
+      ? resolveManagerCommandProfile({ traitId: awayUserCtx.managerTraitId, staffCoachId: awayUserCtx.staffCoachId })
+      : null,
+    moraleAverage: awayUserCtx?.liveMoraleAverage,
+    fromMinute: awayUserCtx?.liveFromMinute,
   });
 
   // v12.60.0 team style (세부 전술): continuous trade-offs read from both squads' attributes, zero on
@@ -4971,6 +5057,8 @@ export function resimulateRemainingExtraTime(params: {
   awayRoster: Player[];
   userContext: UserMatchContext;
   rng?: () => number;
+  /** v12.79 a live substitution made in extra time (logged at the re-played minute) */
+  newSubs?: readonly LiveSubRecord[];
 }): MatchResult {
   const {
     halftime,
@@ -4995,6 +5083,21 @@ export function resimulateRemainingExtraTime(params: {
   const keptEvents = currentResult.events.filter(
     (ev) => ev.type !== 'fulltime' && ev.minute <= safeFrom,
   );
+  const etUserClub = isHomeUser ? homeClub : awayClub;
+  for (const rec of params.newSubs ?? []) {
+    keptEvents.push({
+      minute: safeFrom,
+      half: 2,
+      type: 'sub',
+      teamId: userContext.userClubId,
+      teamShortName: etUserClub.shortName,
+      teamColor: etUserClub.primaryColor,
+      isUserTeam: true,
+      subOutName: rec.outPlayerName,
+      subInName: rec.inPlayerName,
+      description: `🔄 교체 (${safeFrom}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
+    });
+  }
   const keptHomeGoals = keptEvents.filter(
     (e) => e.type === 'goal' && e.teamId === homeClub.id,
   ).length;

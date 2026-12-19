@@ -19,6 +19,7 @@ import {
 } from '../types/tactics';
 import { getPlayerAttributes } from './attributeEngine';
 import { evaluatePositionFit, getPrimaryPosition } from './positionEngine';
+import { resolveTacticalAdaptation } from './managerCommandEngine';
 import { josa } from '../utils/josa';
 
 function clamp(v: number, min: number, max: number): number {
@@ -213,6 +214,8 @@ export interface RoleMatchupTeamInput {
   focalReadCutPct?: number;
   /** v12.41.0: execution weight (0..1) on this side's own positive role gains */
   roleImpactScale?: number;
+  /** v12.79 the human manager's tactical command axis (20..90); unset for a club side */
+  commandTactical?: number;
 }
 
 export interface OpponentTacticalSnapshot {
@@ -968,6 +971,8 @@ export function evaluateTacticFormationRoleFit(params: {
   tactic: TacticId;
   playerTactics?: PlayerTacticsConfig | null;
   roleFamiliarity?: RoleFamiliarityMap | null;
+  /** v12.79 the manager's tactical command axis (20..90, 50 = ordinary): a resonant set-up's gains scale by it */
+  commandTactical?: number;
 }): TacticFormationRoleFitResult {
   const { starters, formation, tactic, playerTactics, roleFamiliarity } = params;
   const zeroZones = createZeroZoneModifiers();
@@ -1818,6 +1823,22 @@ export function evaluateTacticFormationRoleFit(params: {
             ? 'resonance'
             : 'neutral';
 
+  // v12.79 a resonant set-up beds in by the manager's tactical command (gains only, ±12% at the axis ends)
+  const resMult =
+    tone === 'resonance' && params.commandTactical != null
+      ? resolveTacticalAdaptation({ tactical: params.commandTactical, motivation: 50, crisis: 50 })
+      : 1;
+  if (resMult !== 1) {
+    if (xgDelta > 0) xgDelta = round3(xgDelta * resMult);
+    if (oppXgPenaltyDelta > 0) oppXgPenaltyDelta = round3(oppXgPenaltyDelta * resMult);
+    if (tacticalFitDelta > 0) tacticalFitDelta = Math.round(tacticalFitDelta * resMult);
+    for (const k of Object.keys(zoneModifiers) as (keyof RoleZoneModifiers)[]) {
+      const v = zoneModifiers[k];
+      const isGain = k === 'highLineExposure' ? v < 0 : v > 0;
+      if (isGain) zoneModifiers[k] = round1(v * resMult);
+    }
+  }
+
   const summaryLine =
     tone === 'dissonance'
       ? `🔴 ${dissonances[0].label}`
@@ -2065,6 +2086,7 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
   managerTraitId: ManagerTraitId | null;
   playerTactics?: PlayerTacticsConfig | null;
   roleFamiliarity?: RoleFamiliarityMap | null;
+  commandTactical?: number;
 }): {
   zoneModifiers: RoleZoneModifiers;
   synergyReport: RoleCombinationSynergyResult;
@@ -2086,6 +2108,7 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
     tactic,
     playerTactics,
     roleFamiliarity,
+    commandTactical: params.commandTactical,
   });
   if (!hasActiveOnPitchTactics(playerTactics) || !playerTactics) {
     return {
@@ -2426,6 +2449,7 @@ export function evaluatePlayerRoleMatchups(
     tactic: myInput.tactic,
     playerTactics,
     roleFamiliarity: myInput.roleFamiliarity,
+    commandTactical: myInput.commandTactical,
   });
 
   if (!hasActiveOnPitchTactics(playerTactics) || !playerTactics) {

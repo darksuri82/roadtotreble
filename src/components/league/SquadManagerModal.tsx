@@ -5,6 +5,7 @@ import {
   Crown,
   Diamond,
   Dumbbell,
+  Gauge,
   GraduationCap,
   ListOrdered,
   SlidersHorizontal,
@@ -58,6 +59,7 @@ import {
   PlayerTacticsPanel,
   type NextOpponentMatchupContext,
 } from '../tactics/PlayerTacticsPanel';
+import { ManagerTacticsEffectsGuide } from '../tactics/ManagerTacticsEffectsGuide';
 import { TeamStylePanel } from '../tactics/TeamStylePanel';
 import { SquadGrowthHistoryTab, useSquadGrowthOverview } from './SquadGrowthHistoryTab';
 import { TrainingGroundTab } from './TrainingGroundTab';
@@ -69,7 +71,7 @@ export interface SquadLiveAutoEditProps {
   onConfirmEdit: () => void;
 }
 
-export type SquadRightPanelTab = 'tactics' | 'training' | 'academy' | 'growth' | 'stats';
+export type SquadRightPanelTab = 'tactics' | 'effects' | 'training' | 'academy' | 'growth' | 'stats';
 
 interface SquadManagerModalProps {
   onClose?: () => void;
@@ -134,9 +136,9 @@ export function SquadManagerModal({
   );
   const squadRightTabs: readonly RightPanelTab[] = state.season
     ? showAcademyAndFa
-      ? ['tactics', 'training', 'academy', 'growth', 'stats']
-      : ['tactics', 'training', 'growth', 'stats']
-    : ['tactics', 'stats'];
+      ? ['tactics', 'effects', 'training', 'academy', 'growth', 'stats']
+      : ['tactics', 'effects', 'training', 'growth', 'stats']
+    : ['tactics', 'effects', 'stats'];
   const growth = useSquadGrowthOverview({
     starters: state.starters,
     bench: state.bench,
@@ -526,6 +528,19 @@ export function SquadManagerModal({
                 {activeRoleCount}/{MAX_INDIVIDUAL_ROLES}
               </span>
             </button>
+            <button
+              id="squad-effects-tab-btn"
+              type="button"
+              onClick={() => setRightTab('effects')}
+              className={`flex-1 sm:flex-none inline-flex min-h-8 items-center justify-center gap-1 rounded border px-2 sm:px-2.5 py-1 text-[11px] sm:text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                rightTab === 'effects'
+                  ? 'border-transparent bg-hover text-sky-100'
+                  : 'border-transparent text-slate-400 hover:text-slate-200'
+              }`}
+            >
+              <Gauge className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+              감독·효과
+            </button>
             {state.season && (
               <button
                 type="button"
@@ -679,6 +694,16 @@ export function SquadManagerModal({
             onResetPlayerTactics={resetPlayerTactics}
           />
           </div>
+        ) : rightTab === 'effects' ? (
+          <ManagerTacticsEffectsGuide
+            traitId={state.manager.traitId}
+            staffCoachId={state.season?.staffCoach?.hiredCoachId ?? null}
+            tactic={state.defaultTactic}
+            roles={(state.playerTactics?.individualRoles ?? []).flatMap((r) => {
+              const p = [...state.starters, ...state.bench].find((x) => x?.id === r.playerId);
+              return p ? [{ playerName: p.name, roleId: r.roleId }] : [];
+            })}
+          />
         ) : rightTab === 'academy' && showAcademyAndFa ? (
           <AcademyPanel
             clubName={state.userClub.name}
@@ -1039,6 +1064,29 @@ export function SquadManagerModal({
           inspected
             ? buildPlayerCompetitionBreakdown(inspected.player.id, state.season)
             : null
+        }
+        comparePool={[...state.starters, ...state.bench].filter((p): p is Player => p !== null)}
+        onSwapWithPlayer={
+          editLocked
+            ? undefined
+            : (otherId) => {
+                const me = inspected?.player;
+                if (!me) return;
+                const locate = (id: string): SlotRef | null => {
+                  const si = state.starters.findIndex((p) => p?.id === id);
+                  if (si >= 0) return { area: 'starter', index: si };
+                  const bi = state.bench.findIndex((p) => p?.id === id);
+                  return bi >= 0 ? { area: 'bench', index: bi } : null;
+                };
+                const from = locate(me.id);
+                const to = locate(otherId);
+                if (!from || !to) return;
+                swapSquadPositions(from, to);
+                setInspected({
+                  player: me,
+                  slotSubPosition: to.area === 'starter' ? formationSlots[to.index]?.subPosition : undefined,
+                });
+              }
         }
         onClose={() => setInspected(null)}
       />

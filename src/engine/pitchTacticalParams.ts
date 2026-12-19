@@ -1,6 +1,7 @@
 import { FORMATIONS } from '../data/formations';
 import { evaluateManagerPlayerSynergy } from '../data/managerTraits';
 import type { FormationId } from '../types/game';
+import type { TacticId } from '../types/league';
 import type { Player, PlayerAttributes, PlaystyleId, SubPosition } from '../types/player';
 import { getPlayerAttributes, resolveAttrPac } from './attributeEngine';
 import { calculateChemistry } from './chemistryEngine';
@@ -14,11 +15,14 @@ import type {
 } from './pitchSimTypes';
 import { computePlayerStaminaPct, getPlayerStaminaStat } from './staminaEngine';
 import { evaluatePlayerRoleMatchups } from './playerRoleTacticsEngine';
+import { ENCOURAGEMENT_ORDERS, resolveActiveTeamOrder } from './liveMoraleEngine';
+import { resolveEncouragementEfficiency, resolveManagerCommandProfile } from './managerCommandEngine';
 import {
   resolveLiveFocusBehind,
   resolveLiveFocusDoctrineDelta,
   resolveLiveFocusSideBias,
   resolveLiveFocusStaminaMult,
+  resolveStyleCounterPressWindowSec,
   resolveStyleEngagementLift,
   resolveStyleFreedom,
   resolveStyleLineLift,
@@ -301,6 +305,29 @@ export function computeGameStateUrgency(params: {
  * Applies live GameStateUrgency onto an unmodified base TeamTacticalDoctrine so
  * trailing teams stop recycling and push all-out late, while leading teams manage the game.
  */
+/**
+ * v12.78 the touchline encouragement in force at `minute` (for its 12 minutes): a demand for more presses
+ * sooner and quicker at a stamina cost, a calming word keeps the ball and the nerves. Unchanged doctrine
+ * outside the window (the sim refreshes it every match minute).
+ */
+export function applyEncouragementOrderToDoctrine(
+  d: TeamTacticalDoctrine,
+  minute: number,
+): TeamTacticalDoctrine {
+  const order = resolveActiveTeamOrder(d.encouragements, minute);
+  if (!order) return d;
+  const meta = ENCOURAGEMENT_ORDERS[order.kind];
+  const e = d.encourageEfficiency ?? 1;
+  return {
+    ...d,
+    pressTriggerRadius: clamp(d.pressTriggerRadius + meta.pressTrigger * e, 0.12, 0.44),
+    tempo: clamp(d.tempo + meta.tempo * e, 0.68, 1.55),
+    composure: clamp(d.composure + meta.composure * e, 0.25, 0.98),
+    buildUpPatience: clamp(d.buildUpPatience + meta.patience * e, 0.08, 0.98),
+    styleStaminaMult: (d.styleStaminaMult ?? 1) * (1 + (meta.staminaMult - 1) * e),
+  };
+}
+
 export function applyGameStateUrgencyToDoctrine(
   base: TeamTacticalDoctrine,
   urgency: GameStateUrgency,
@@ -378,6 +405,19 @@ export function applyGameStateUrgencyToDoctrine(
  *  Layer 1 (Formation structure) + Layer 2 (Team Tactic & 5-Zone Matchup) +
  *  Layer 3 (Manager OVR & all 14 Manager Traits) + Layer 5 (Team Chemistry & Live Urgency).
  */
+
+/**
+ * v12.79 each tactic's own back-line height (normalised pitch length; + higher, − deeper), the one number the
+ * doctrine adds for it and the effects guide reads (× 105 m).
+ */
+export const TACTIC_LINE_OFFSET: Readonly<Record<TacticId, number>> = {
+  possession: 0.032,
+  gegenpressing: 0.068,
+  counter: -0.072,
+  wingplay: 0.008,
+  balanced: 0,
+};
+
 export function buildTeamTacticalDoctrine(params: {
   my: PitchSimTeamInput;
   opp: PitchSimTeamInput;
@@ -471,7 +511,7 @@ export function buildTeamTacticalDoctrine(params: {
       buildUpPatience = 0.86;
       tempo = 0.88;
       passLengthBias = -0.62;
-      defensiveLineOffset += 0.032;
+      defensiveLineOffset += TACTIC_LINE_OFFSET.possession;
       pressTriggerRadius += 0.025;
       pressersCount = 2;
       attackWidthScale *= 1.03;
@@ -487,7 +527,7 @@ export function buildTeamTacticalDoctrine(params: {
       buildUpPatience = 0.30;
       tempo = 1.24;
       passLengthBias = 0.26;
-      defensiveLineOffset += 0.068;
+      defensiveLineOffset += TACTIC_LINE_OFFSET.gegenpressing;
       pressTriggerRadius += 0.095;
       pressersCount = 3;
       attackWidthScale *= 0.95;
@@ -501,7 +541,7 @@ export function buildTeamTacticalDoctrine(params: {
       buildUpPatience = 0.22;
       tempo = 1.18;
       passLengthBias = 0.76;
-      defensiveLineOffset -= 0.072;
+      defensiveLineOffset += TACTIC_LINE_OFFSET.counter;
       pressTriggerRadius -= 0.055;
       pressersCount = 1;
       attackWidthScale *= 0.94;
@@ -516,7 +556,7 @@ export function buildTeamTacticalDoctrine(params: {
       buildUpPatience = 0.54;
       tempo = 1.04;
       passLengthBias = 0.28;
-      defensiveLineOffset += 0.008;
+      defensiveLineOffset += TACTIC_LINE_OFFSET.wingplay;
       pressTriggerRadius += 0.005;
       pressersCount = 2;
       attackWidthScale *= 1.14;
@@ -759,6 +799,10 @@ export function buildTeamTacticalDoctrine(params: {
     liveFocus,
     styleStaminaMult:
       resolveTeamStyleStaminaMult(styleShift) * resolveLiveFocusStaminaMult(liveFocus),
+    encouragements: (my.touchlineDirectives?.encouragements ?? []).filter((r) => r.kind !== 'player'),
+    encourageEfficiency: resolveEncouragementEfficiency(
+      resolveManagerCommandProfile({ traitId: my.managerTraitId, staffCoachId: my.staffCoachId ?? null }),
+    ),
   };
 
   if (!applyUrgency) {
@@ -2354,13 +2398,30 @@ export const COUNTER_PRESS_WINDOW_SEC = {
   wingplay: 1.6,
   counter: 0.9,
 } as const;
+/**
+ * v12.79 a side that hunts the ball in its counter-press window (steal bonus, a step quicker to it):
+ * gegenpressing (tactic or trait), or any tactic under the "win it straight back" order (transition +1).
+ */
+export function isCounterPressHunter(
+  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId'> & Partial<Pick<TeamTacticalDoctrine, 'styleShift'>>,
+): boolean {
+  return (
+    doctrine.tactic === 'gegenpressing' ||
+    doctrine.managerTraitId === 'gegenpress_guru' ||
+    (doctrine.styleShift?.transition ?? 0) > 0
+  );
+}
+
 export function resolveCounterPressWindowSec(
-  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId'>,
+  doctrine: Pick<TeamTacticalDoctrine, 'tactic' | 'managerTraitId'> &
+    Partial<Pick<TeamTacticalDoctrine, 'styleShift'>>,
 ): number {
-  if (doctrine.tactic === 'gegenpressing' || doctrine.managerTraitId === 'gegenpress_guru') {
-    return COUNTER_PRESS_WINDOW_SEC.gegenpressing;
-  }
-  return COUNTER_PRESS_WINDOW_SEC[doctrine.tactic] ?? COUNTER_PRESS_WINDOW_SEC.balanced;
+  const base =
+    doctrine.tactic === 'gegenpressing' || doctrine.managerTraitId === 'gegenpress_guru'
+      ? COUNTER_PRESS_WINDOW_SEC.gegenpressing
+      : COUNTER_PRESS_WINDOW_SEC[doctrine.tactic] ?? COUNTER_PRESS_WINDOW_SEC.balanced;
+  // v12.78 the transition order moves the window (counter-press it back longer / regroup at once)
+  return resolveStyleCounterPressWindowSec(base, doctrine.styleShift);
 }
 
 /** v12.39 a counter side (or very high counter-sprint urgency) keeps the 3-wave counter open 4.5s. */

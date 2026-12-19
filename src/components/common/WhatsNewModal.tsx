@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.73.0 ~ v12.77.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.79.0 ~ v12.82.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12770' | 'v12760' | 'v12750' | 'v12740' | 'v12730';
+type WhatsNewTabId = 'v12820' | 'v12810' | 'v12800' | 'v12791' | 'v12790';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
-  { id: 'v12770', label: '멀티 개인역할·실시간 지시·조용한 자동 진행·스토리', badge: '12.77.0' },
-  { id: 'v12760', label: '전술 질서·끝까지 붙는 수비·탈압박·전체화면', badge: '12.76.0' },
-  { id: 'v12750', label: '넓어진 보폭·강슛 팔·2배속 멈춤·굵은 스미어', badge: '12.75.0' },
-  { id: 'v12740', label: '전 동작 실루엣·터치 멈춤·유니폼 명암', badge: '12.74.0' },
-  { id: 'v12730', label: '선수·감독 도트 리디자인·임팩트 타이밍', badge: '12.73.0' },
+  { id: 'v12820', label: '2D에 보이는 내 전술·내 전술 흔적', badge: '12.82.0' },
+  { id: 'v12810', label: '늦게 핀 꽃·은퇴 연기·만료 선수 협상', badge: '12.81.0' },
+  { id: 'v12800', label: '첫 시즌 구단 전력·만료 선수 판매·꿈틀 베테랑', badge: '12.80.0' },
+  { id: 'v12791', label: '감독의 순간 정리', badge: '12.79.1' },
+  { id: 'v12790', label: '2D 결정력 맞춤·전술 색깔·선수 자신감·지휘 연결', badge: '12.79.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12770');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12820');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,47 +211,41 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
-          {activeTab === 'v12770' && (
+          {activeTab === 'v12820' && (
             <UpdateSheet
-              version="v12.77.0"
+              version="v12.82.0"
               isLatest
-              headline="친구와의 경기에도 개인 역할과 실시간 지시를"
+              headline="고른 전술이 2D 경기에서 보인다"
               sections={[
                 {
-                  title: '멀티 전술',
+                  title: '공격 중심축',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-emerald-300">개인 역할 · 세부 전술</strong>: 1:1과 멀티리그에서도 싱글처럼 개인 역할(최대 3명) · 공격 포커스 · 세트피스 · 교체 정책 · 팀 스타일을 정하면 모든 경기 결과와 2D 경기에 반영됩니다.
+                        • <strong className="text-sky-300">피니시</strong>: 박스 안 수비 사이 빈틈 쪽으로 뛰고, 동료는 그가 조금 더 붙어 있어도 마지막 패스를 넣습니다. 공을 뺏기는 장면도 함께 늘어납니다.
                       </p>
                       <p>
-                        • <strong className="text-sky-300">실시간 지시</strong>: 경기 중 에이스 마크 · 잠그기 · 총공세 · 집중 지시를 바로 내리면 두 화면이 본 시점 4분 뒤부터 똑같이 반영되고, 바뀌는 건 보낸 쪽뿐입니다. [지시] · [역할] 미니 탭은 경기 화면을 가리지 않습니다.
+                        • <strong className="text-sky-300">측면 크랙</strong>: 측면에서 수비 한 명과 마주 서면 직접 부딪칩니다.
                       </p>
                     </>
                   ),
                 },
                 {
-                  title: '멀티리그 자동 진행',
+                  title: '팀 스타일 폭',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-amber-300">팝업은 꼭 필요할 때만</strong>: 선발이 2경기 이상 빠지는 부상, 개막, 친구가 아닌 구단과의 챔스 토너먼트 1차전 · 결승만 화면을 멈춥니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">나머지는 칩</strong>: 가벼운 부상 · 간파 경고 · 각성 조짐 · 빅매치 · 3연패는 작은 칩으로 남고, 챔스 2차전은 10초 뒤 자동 준비됩니다(스쿼드 편집 중에는 멈춤).
+                        • <strong className="text-emerald-300">넓게 · 좁게</strong>: 공을 가졌을 때 윙어와 풀백이 터치라인에 머물거나 하프스페이스로 들어옵니다. 침투 · 박스 쇄도 같은 움직임은 그대로입니다.
                       </p>
                     </>
                   ),
                 },
                 {
-                  title: '스토리 · 안정성',
+                  title: '내 전술 흔적',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-emerald-300">스토리 이어하기</strong>: 시즌 중 새로고침해도 스토리 시즌으로 돌아오고, 여러 경기 스킵은 빅매치 앞에서 멈춥니다. 허브는 저장된 시나리오를 보여 주고 덮어쓰기 전에 한 번 더 묻습니다. 다시 불러와도 선수 능력치가 바뀌지 않습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">1:1 대기 해소</strong>: 상대가 다음 휴식에서 기다리면 바로 따라가고, 휴식 중 30초 넘게 접속이 끊긴 상대는 기존 전술로 진행됩니다.
+                        • 경기 후 전술 리포트에 중심축 선수의 <strong className="text-amber-300">터치 비율 · 슈팅 · 돌파 · 패스</strong>가 숫자로 남습니다(2D로 본 구간 기준).
                       </p>
                     </>
                   ),
@@ -260,49 +254,37 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12760' && (
+          {activeTab === 'v12810' && (
             <UpdateSheet
-              version="v12.76.0"
-              headline="팀이 먼저, 수비는 끝까지, 압박은 벗겨 낸다"
+              version="v12.81.0"
+              headline="30대도 피어나고, 빅클럽은 가끔 크게 지른다"
               sections={[
                 {
-                  title: '전술 질서 · 수비',
+                  title: '⚡꿈틀 베테랑',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-emerald-300">자유도가 정하는 개인 플레이</strong>: 기본 자유도에서는 팀 전술 · 스타일 · 포지션이 먼저이고, 개인 돌파 · 개인기는 자유도를 최대로 올렸을 때 크게 늘어납니다. 에이스도 자기 포지션과 스타일 안에서만 과감해집니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">끝까지 붙는 수비</strong>: 단독 돌파를 허용한 마지막 수비수는 전력으로 쫓아 골문 쪽 어깨를 막고, 나란히 달리면 어깨를 부딪칩니다. 역동작에 걸리면 아주 가끔 미끄러지거나 넘어졌다가 허둥지둥 일어나 다시 쫓습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">깔끔한 패스</strong>: 압박 없는 수비수의 어이없는 패스 실수는 줄고, 압박 속 무리한 패스의 위험은 그대로입니다.
+                        • <strong className="text-violet-300">30세부터는 확률</strong>: 새 시즌 나이 30~31세 +1~+2 또는 유지, 32~34세 +1 30% · 유지 45%, 35세 이상 +1 12% · 유지 43%. 꿈틀 베테랑은 은퇴 확률도 절반입니다.
                       </p>
                     </>
                   ),
                 },
                 {
-                  title: '벵거볼 · 탈압박',
+                  title: '늦게 핀 꽃',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-emerald-300">상황형 원터치 연계</strong>: 압박이 들어오는 순간 빌드업과 파이널 서드에서 2~4명이 원터치로 이어 갑니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">이니에스타식 탈압박</strong>: 몸 속임 · 깊게 버티기 · 반대로 치는 첫 터치 · 홉 피벗 · 태클 위로 띄우기 · 패스 속임 · 폭발 가속으로 압박을 벗겨 냅니다.
+                        • <strong className="text-amber-300">활약이 나이를 이긴다</strong>: 맹활약한 32~34세는 8% 확률로 +1, 35세 이상도 35% 확률로 기량을 지킵니다. 37~38세도 좋은 시즌을 보내면 마지막 시즌 예고 없이 한 시즌 더 뜁니다.
                       </p>
                     </>
                   ),
                 },
                 {
-                  title: '중계 · 조작',
+                  title: '만료 선수 협상',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-sky-300">전체화면</strong>: 2D 경기 화면을 버튼 한 번으로 크게 보고, 버튼이나 ESC로 나옵니다. 위쪽 한 줄에 스코어 · 배속 · 소리 · 지시 버튼이 모입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">슬로모션 · 스와이프 · 잔렉</strong>: 슬로모션은 진짜 큰 찬스에서만 걸리고, 탭 스와이프는 손가락을 따라오며, 도트 공간의 끊김과 터치 오작동을 줄였습니다.
+                        • <strong className="text-emerald-300">구단마다 다른 판단</strong>: 빅클럽은 25% 확률로 만료를 신경 쓰지 않고 거액을 던지고, 나머지는 20~40%를 깎습니다. 판매 목록 제안은 15~45% 할인, 10%는 만료 무시입니다.
                       </p>
                     </>
                   ),
@@ -311,33 +293,37 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12750' && (
+          {activeTab === 'v12800' && (
             <UpdateSheet
-              version="v12.75.0"
-              headline="보폭은 넓게, 임팩트는 길게, 스미어는 굵게"
+              version="v12.80.0"
+              headline="첫 시즌부터 같은 잣대, 성장은 운영으로"
               sections={[
                 {
-                  title: '보폭 · 실루엣',
+                  title: '첫 시즌 구단 전력',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-emerald-300">넓어진 보폭</strong>: 조깅 · 전력 질주 · 치달 · 수비 추격 · 어깨 경합의 다리를 넓게 벌리고 보폭을 다시 재, 발 미끄러짐은 그대로 0입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">펼쳐진 팔</strong>: 강슛 임팩트의 두 팔, 다이빙 캐치의 장갑, 무릎 슬라이딩의 V자 팔이 몸 밖으로 또렷이 나옵니다.
+                        • <strong className="text-emerald-300">선수단으로 매기는 전력</strong>: 첫 시즌 상대 구단도 2 · 3시즌처럼 실제 선발 11명으로 전력을 매깁니다. 프리미어리그 상위 네 팀이 83~84 → 85~87이 되고, 리그 전체가 2~3씩 올라갑니다.
                       </p>
                     </>
                   ),
                 },
                 {
-                  title: '2배속 · 이펙트',
+                  title: '만료 선수 판매',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-amber-300">2배속 멈춤</strong>: 2배속 · 4배속에서는 공에 닿는 자세를 더 오래 보여 줍니다. 닿는 순간은 예전과 같습니다.
+                        • <strong className="text-amber-300">계약 만료 -30%</strong>: 재계약을 기다리는 만료 선수를 판매 목록이나 빅클럽 제안으로 팔면 시세의 70%를 기준으로 값이 매겨집니다. 남은 계약이 없는 선수를 시세대로 받던 판매가 사라졌습니다(v12.81.0부터 구단마다 다른 확률).
                       </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '⚡꿈틀 스텝업',
+                  body: (
+                    <>
                       <p>
-                        • <strong className="text-slate-200">굵은 스미어</strong>: 킥 아크가 크고 굵어졌고, 개인기 터치 · 블록 · 강슛에 이펙트가 더해졌습니다.
+                        • <strong className="text-sky-300">베테랑은 줄어든다</strong>: 미각성 ⚡꿈틀의 오프시즌 스텝업은 새 시즌 나이 29세까지 +2~+3, 30~31세 +1이고, 32세 이상은 일반 노화와 은퇴 판정을 받습니다(v12.81.0부터 30세 이상은 확률).
                       </p>
                     </>
                   ),
@@ -346,33 +332,17 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12740' && (
+          {activeTab === 'v12791' && (
             <UpdateSheet
-              version="v12.74.0"
-              headline="실루엣만 봐도 무슨 동작인지 보입니다"
+              version="v12.79.1"
+              headline="감독의 순간은 지시만 짧게"
               sections={[
                 {
-                  title: '동작 실루엣',
+                  title: '중계',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-emerald-300">더 큰 자세</strong>: 개인기 · 볼 마스터리 · 트래핑 · 팀플레이 · 슈팅 · 수비 · 골키퍼 · 세리머니의 다리 벌림 · 몸 기울기 · 팔 흔들림을 키웠습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">옆모습의 팔</strong>: 몸에 묻히던 팔을 앞뒤로 펼쳐, 어깨 경합은 가까운 팔로 상대를 막습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '터치 타이밍 · 유니폼',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">터치 멈춤</strong>: 개인기 · 트래핑 · 볼 마스터리 · 슬라이딩 · 블록은 공에 닿는 순간을 잠깐 멈춰 보여 줍니다. 닿는 순간은 예전과 같습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">3단계 명암</strong>: 상의 · 반바지 · 양말 · 팔다리에 빛 받는 쪽 밝은 선이 생겼습니다.
+                        • <strong className="text-emerald-300">등급 표시 정리</strong>: 격려 · 개인 격려 · 총공세 · 잠그기 줄 뒤에 붙던 지휘 등급을 뺐습니다. 등급은 경기 중 바뀌지 않으니 감독·효과 탭에서 봅니다.
                       </p>
                     </>
                   ),
@@ -381,36 +351,43 @@ export function WhatsNewModal({
             />
           )}
 
-          {activeTab === 'v12730' && (
+          {activeTab === 'v12790' && (
             <UpdateSheet
-              version="v12.73.0"
-              headline="선수는 더 크고 또렷하게, 감독은 더 예쁘고 잘생기게"
+              version="v12.79.0"
+              headline="2D와 결과가 같은 경기를 하고, 선수는 기세를 탄다"
               sections={[
                 {
-                  title: '선수 도트',
+                  title: '2D 경기 밸런스',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-emerald-300">운동선수 체형</strong>: 키가 커지고 다리 · 팔이 길어졌으며, 턱선 · 눈썹 · 코 · 입이 보이는 얼굴로 바뀌었습니다.
+                        • <strong className="text-emerald-300">결정력 맞춤</strong>: 경기 결과의 찬스에는 이미 슈터 · 키퍼 수준이 들어 있어, 2D는 그 찬스를 양 팀 슈팅과 상대 키퍼 선방으로 다시 나눕니다. 강팀이 2D에서만 너무 쉽게 이기던 흐름이 결과와 같아졌습니다.
                       </p>
                       <p>
-                        • <strong className="text-sky-300">새 헤어 3종</strong>: 컬리 하이톱 · 맨번 · 헤어밴드가 새로 생성되는 일부 선수에게 나옵니다(17종).
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">임팩트 멈춤</strong>: 패스 · 슈팅 · 선방은 공에 닿는 순간을 잠깐 멈춰 보여 주고, 발 미끄러짐은 그대로 0입니다.
+                        • <strong className="text-sky-300">전술 색깔</strong>: 점유율 전술은 2D에서도 더 오래 공을 돌리고(약 56%), 과감한 슈팅 · 만들어 넣기와 역압박 · 재정비가 눈에 띄게 갈립니다.
                       </p>
                     </>
                   ),
                 },
                 {
-                  title: '감독',
+                  title: '선수 자신감 · 감독 지휘',
                   body: (
                     <>
                       <p>
-                        • <strong className="text-rose-300">여자 감독</strong>: 올리브빛 눈을 따뜻한 갈색으로 바꾸고, 속눈썹 · 갸름한 턱선 · 허리선을 더했습니다.
+                        • <strong className="text-amber-300">자신감</strong>: 골 · 선방으로 사기가 오른 선수는 슈팅 · 돌파를 더 고르고, 흔들린 선수는 패스로 풉니다. 후반에도 이어집니다.
                       </p>
                       <p>
-                        • <strong className="text-slate-200">남자 감독</strong>: 눈매와 턱선을 또렷하게 다듬었습니다. 꾸미기 항목은 모두 그대로입니다.
+                        • <strong className="text-emerald-300">지휘 연결</strong>: 경기 중 역할 변경과 역할 공명은 전술 지휘, 75분 이후 추격은 동기 부여 등급을 따릅니다. 중계에 격려 적중 · 총공세 적중 · 잠그기 성공 · 조커 적중이 남습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '편의',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-slate-200">연장 2탭 교체 · 1:1 비교</strong>: 연장전에도 하단 카드로 교체하고, 시즌 · 챔스 화면의 선수 상세에서도 1:1 비교를 엽니다. 작전 성과에는 지시 앞뒤 xG와 조커 줄이 붙습니다.
                       </p>
                     </>
                   ),
@@ -418,13 +395,6 @@ export function WhatsNewModal({
               ]}
             />
           )}
-
-
-
-
-
-
-
         </div>
 
         {/* Footer */}

@@ -456,6 +456,18 @@ function lerpNum(a: number, b: number, t: number): number {
 }
 
 /**
+ * v12.82.0 the team's finishing focal point: the passer looks for him first among the men who are on
+ * (the same reach and onside tests as anyone else; only the choice and the risk lean his way).
+ */
+export const LIVE_FINAL_BALL_FOCAL_FINISH_PREF = 1.15;
+/** ... and he is played in a beat tighter than anyone else would be (s of head start given up). */
+export const LIVE_FINAL_BALL_FOCAL_FINISH_MARGIN_SLACK = 0.14;
+
+export function resolveLiveFinalBallFocalPref(profile: Pick<PlayerAgentState['profile'], 'isFocalPoint' | 'focalMode'>): number {
+  return profile.isFocalPoint && profile.focalMode === 'finish' ? LIVE_FINAL_BALL_FOCAL_FINISH_PREF : 1;
+}
+
+/**
  * v12.55 the passer looks up and finds the man who is free: every team-mate in or around the box, into
  * his feet or a stride or two into his run, a ball he really meets before any defender can cut it out
  * or get to him (the same reach model as the Director's deliveries). The best of them by the chance it
@@ -529,7 +541,9 @@ export function pickLiveFinalBall(params: {
         delayOf: (d) =>
           d.slotIndex !== 0 && meterDist(d.x - a.x, d.y - a.y) <= LIVE_RUN_MARKER_RADIUS_M ? resolveLiveMarkerLagSec(d, a) : 0,
       });
-      if (h.margin < params.minMargin) continue;
+      const focalSlack =
+        a.profile.isFocalPoint && a.profile.focalMode === 'finish' ? LIVE_FINAL_BALL_FOCAL_FINISH_MARGIN_SLACK : 0;
+      if (h.margin < params.minMargin - focalSlack) continue;
       // what the ball is worth: the shot from that spot, or the run on goal it sets up
       const goalSide = cross ? 99 : countGoalSideDefenders(defenders, attackIsHome, c);
       const xg = Math.max(
@@ -543,7 +557,11 @@ export function pickLiveFinalBall(params: {
       // a ball square or backwards to a man as far out as the passer is no final ball
       if (xg < 0.045) continue;
       // a clean ball is worth more than a 50-50 at the same spot; the planned runner a little more
-      const score = xg * (0.7 + Math.min(0.4, h.margin) * 0.75) * (a.slotIndex === params.preferIdx ? 1.12 : 1);
+      const score =
+        xg *
+        (0.7 + Math.min(0.4, h.margin) * 0.75) *
+        (a.slotIndex === params.preferIdx ? 1.12 : 1) *
+        resolveLiveFinalBallFocalPref(a.profile);
       if (score > bestScore) {
         bestScore = score;
         best = { receiverIdx: a.slotIndex, target: c, flightType, margin: h.margin, xg };

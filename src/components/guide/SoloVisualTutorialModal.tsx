@@ -12,6 +12,7 @@ import {
   Play,
   ShieldCheck,
   SkipForward,
+  Target,
   Volume2,
   X,
 } from 'lucide-react';
@@ -41,7 +42,37 @@ import { openSystemGuide } from './guideNavigation';
 
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
+/** v12.79 card: how many times a side knocks for the same chances (strong vs weak keeper, illustrative). */
+const V1279_VOLUME = [
+  { label: '좋은 키퍼 상대', knocks: 7, note: '더 두드림' },
+  { label: '약한 키퍼 상대', knocks: 4, note: '덜 두드림' },
+] as const;
+/** v12.79 card: what a player's morale does to his choices on the pitch. */
+const V1279_CONFIDENCE = [
+  { morale: '각성', effect: '슈팅 · 돌파', cls: 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200' },
+  { morale: '보통', effect: '평소대로', cls: 'border-line bg-raised text-slate-300' },
+  { morale: '흔들림', effect: '안전한 패스', cls: 'border-amber-400/35 bg-amber-500/12 text-amber-200' },
+] as const;
+const V1279_MOMENTS = ['격려 적중', '총공세 적중', '잠그기 성공', '조커 적중'] as const;
+
 /** v12.76 card: the wrong-foot fall, the shoulder bump and two ways out of the press (module constants). */
+/** v12.78 card: the free-kick taker and the keeper's save steps (module constants, so the sprites bake once). */
+const V1278_ACTIONS = [
+  { action: 'power_kick', label: '프리킥', position: 'MF' },
+  { action: 'gk_sidestep_shuffle', label: '키퍼 옆걸음', position: 'GK' },
+  { action: 'gk_dive', label: '다이빙', position: 'GK' },
+  { action: 'gk_high_claim', label: '높은 공', position: 'GK' },
+] as const;
+const V1278_LOOK = makePlayerAppearance('M', 3, 'short_neat', 'black', 'normal');
+/** v12.78 card: the tactic cycle (what each one beats). */
+const V1278_CYCLE = ['점유율', '측면 공략', '역습', '게겐프레싱'] as const;
+/** v12.78 card: a mock of the live strip (rating · morale · stamina). */
+const V1278_STRIP = [
+  { pos: 'ST', rating: '7.8', morale: '각성', moraleCls: 'text-emerald-300', stamina: 71, staminaCls: 'text-emerald-300' },
+  { pos: 'CM', rating: '6.4', morale: '보통', moraleCls: 'text-slate-300', stamina: 48, staminaCls: 'text-amber-300' },
+  { pos: 'CB', rating: '6.0', morale: '위축', moraleCls: 'text-amber-300', stamina: 63, staminaCls: 'text-emerald-300' },
+] as const;
+
 const V1276_ACTIONS = [
   { action: 'slip_sprawl_fall', label: '역동작 넘어짐', position: 'DF' },
   { action: 'shoulder_bump_impact', label: '어깨 경합', position: 'DF' },
@@ -492,6 +523,36 @@ function Step4Visual() {
             <span className="text-emerald-300">▶</span>
             <span className="rounded border border-amber-400/50 bg-amber-950/90 px-1 text-amber-200">배후ST</span>
           </div>
+        </div>
+      </div>
+
+      {/* v12.82.0: 경기 후 전술 리포트의 '내 전술 흔적' 한 줄 (실제 카드와 같은 모양) */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">공격 중심축 · 2D에서 보이는 선택</span>
+          <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+            v12.82
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-1 text-[9.5px] font-extrabold">
+          <div className="rounded bg-raised px-1.5 py-1">
+            <span className="block text-sky-200">피니시</span>
+            <span className="block text-[8.5px] font-bold text-slate-400">박스 빈틈 · 마지막 패스</span>
+          </div>
+          <div className="rounded bg-raised px-1.5 py-1">
+            <span className="block text-amber-200">측면 크랙</span>
+            <span className="block text-[8.5px] font-bold text-slate-400">측면 1대1 돌파</span>
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded bg-canvas px-2 py-1.5 text-[10px]" aria-hidden="true">
+          <span className="inline-flex items-center gap-1 font-extrabold text-slate-300 whitespace-nowrap">
+            <Target className="w-3 h-3 shrink-0" />
+            내 전술 흔적
+          </span>
+          <span className="font-bold text-slate-200 whitespace-nowrap">중심축 ST · 피니시</span>
+          <span className="tabular-nums text-slate-400 whitespace-nowrap">
+            터치 <span className="font-bold text-sky-200">18%</span> · 슈팅 <span className="font-bold text-slate-200">5</span>/9
+          </span>
         </div>
       </div>
 
@@ -1042,6 +1103,116 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.79.0: 2D 결정력 맞춤 · 선수 자신감 · 지휘 연결 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">결정력 맞춤 · 선수 자신감 · 지휘 연결</span>
+            <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
+              v12.79
+            </span>
+          </div>
+          <div className="space-y-1 text-[9px] font-bold" aria-hidden="true">
+            {V1279_VOLUME.map((row) => (
+              <div key={row.label} className="flex items-center gap-1.5">
+                <span className="w-[4.5rem] shrink-0 text-slate-400 whitespace-nowrap">{row.label}</span>
+                <span className="flex flex-1 items-center gap-0.5">
+                  {Array.from({ length: row.knocks }, (_, i) => (
+                    <span key={i} className="h-2 w-2.5 rounded-sm bg-sky-400/60" />
+                  ))}
+                </span>
+                <span className="shrink-0 text-slate-200 whitespace-nowrap">{row.note}</span>
+              </div>
+            ))}
+            <div className="text-slate-500">같은 찬스(xG) · 같은 승점</div>
+          </div>
+          <div className="grid grid-cols-3 gap-1 text-[9px] font-bold" aria-hidden="true">
+            {V1279_CONFIDENCE.map((c) => (
+              <div key={c.morale} className={`rounded border px-1.5 py-1 ${c.cls}`}>
+                <div>{c.morale}</div>
+                <div className="text-slate-400">{c.effect}</div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {V1279_MOMENTS.map((m) => (
+              <span key={m} className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200 whitespace-nowrap">
+                {m}
+              </span>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            2D와 경기 결과가 같은 수준의 승점을 냅니다. 사기가 오른 선수는 과감해지고, 지시가 통한 순간은 중계에 남습니다.
+          </p>
+        </div>
+
+        {/* v12.78.0: 전술 상성 · 감독 지휘 · 격려와 사기 · 2탭 벤치 · 키퍼 다이빙 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">상성 순환 · 격려 · 2탭 벤치 · 키퍼 다이빙</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.78
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {V1278_CYCLE.map((t, i) => (
+              <span key={t} className="inline-flex items-center gap-1">
+                <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200 whitespace-nowrap">{t}</span>
+                <span className="text-emerald-300">&gt;</span>
+                {i === V1278_CYCLE.length - 1 && (
+                  <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-400 whitespace-nowrap">점유율</span>
+                )}
+              </span>
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-1" aria-hidden="true">
+            {V1278_STRIP.map((c) => (
+              <div key={c.pos} className="rounded border border-line bg-canvas px-1.5 py-1 text-[9px] font-bold tabular-nums">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="text-slate-400">{c.pos}</span>
+                  <span className="text-white">{c.rating}</span>
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <span className={c.moraleCls}>{c.morale}</span>
+                  <span className={c.staminaCls}>{c.stamina}%</span>
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-0.5 text-emerald-200 whitespace-nowrap">
+              격려 · 투지 요구 · 침착 유지 <span className="text-slate-400">12분 · 3회</span>
+            </span>
+            <span className="rounded border border-sky-400/35 bg-sky-500/12 px-1.5 py-0.5 text-sky-200 whitespace-nowrap">
+              코치 제안 <span className="text-slate-400">62~82&apos;</span>
+            </span>
+            <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-0.5 text-amber-200 whitespace-nowrap">
+              75&apos; 정지
+            </span>
+          </div>
+          <div className="flex items-end gap-1.5" aria-hidden="true">
+            {V1278_ACTIONS.map(({ action, label, position }) => (
+              <div key={action} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-v1278-${action}`}
+                  nationalityCode="KR"
+                  position={position}
+                  kitPrimary={position === 'GK' ? '#15803d' : '#b91c1c'}
+                  kitSecondary="#f8fafc"
+                  action={action}
+                  scale={1}
+                  frameMs={120}
+                  appearance={V1278_LOOK}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            전술은 얻는 만큼 내주고, 하단 카드를 누르면 평점 · 사기 · 체력과 벤치 후보가 보여 한 번 더 눌러 교체합니다. 키퍼는 옆걸음으로 따라붙어 공이 닿는 순간 몸을 가장 길게 뻗습니다.
+          </p>
         </div>
 
         {/* v12.76.0: 전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면 미니 도식 */}
@@ -1811,6 +1982,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다. 패스가 날아오는 동안 다음 동작을 미리 읽어 원터치·힐패스·플릭으로 바로 이어 주기도 합니다.',
       '5대 전술은 2D 경기에서 모양부터 다릅니다. 점유는 좁은 패스 길과 원터치, 게겐프레싱은 가장 높은 라인과 2~3명 동시 압박, 역습은 촘촘한 블록과 하프라인에 남는 공격수, 측면 공격은 넓은 폭과 이른 크로스, 밸런스는 경기 흐름에 맞춰 기어를 바꿉니다.',
       '새 역할 4종: 폴스 9가 내려와 센터백을 끌어내면 윙어가 그 뒤로 뛰고, 박스 투 박스는 두 박스를 오가며, 섀도 스트라이커는 늦게 박스로 들어가고, 턱인 풀백은 반대편 풀백이 올라가면 좁혀 3백을 만듭니다. 원터치 연계와 압박 탈출은 정해진 장면이 아니라 선수의 IQ·패스·호흡에서 나옵니다.',
+      '내 공격 중심축은 2D에서 선택으로 보입니다. 피니시는 박스 빈틈으로 뛰고 동료가 마지막 패스를 넣으며, 측면 크랙은 측면에서 1대1로 부딪칩니다. 경기 후 전술 리포트의 [내 전술 흔적]에서 터치 비율 · 슈팅 · 돌파를 확인하세요.',
       '상대 감독도 개별 역할·중심축을 씁니다. 매치 프리뷰 [상대 선수별 역할] 탭에서 선수마다 ✓ 대응 중 / ⚠ 주의를 확인하고 [카운터 설정]으로 바로 맞서세요. 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽습니다.',
       '경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나오고 기록 · 평점과 그대로 맞습니다. 전 · 후반 끝에는 그 하프의 골 · 카드 · 반칙 · 교체만큼 추가 시간이 붙고(스코어보드 +N, 시계 45+2\'), 위험한 공격 중에는 휘슬이 울리지 않습니다. 박스 안에서 각이 열리면 바로 슈팅하고, 드리블이 뛰어난 선수는 두세 명을 연달아 제칩니다.',
       '싱글 플레이 2D 경기의 결과는 미리 정해져 있지 않습니다. 좋은 슈팅이나 결정적인 전개가 시작되면 슬로우가 걸리고, 골 · 선방 · 블록 · 빗나감은 그 순간 경기장에서 갈려 스코어와 평점에 그대로 기록됩니다. 팀 전력은 공격을 만드는 횟수로 나타납니다.',

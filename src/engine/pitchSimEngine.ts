@@ -24,6 +24,7 @@ import type {
   PitchLiveMoment,
   PitchDisciplineState,
   PitchPendingBooking,
+  PitchSpriteAction,
   PlayerAgentState,
   SimVec2,
   TeamTacticalDoctrine,
@@ -56,6 +57,7 @@ import {
   updateTacticalGrammarGears,
 } from './pitchTacticalGrammar';
 import {
+  applyEncouragementOrderToDoctrine,
   applyGameStateUrgencyToDoctrine,
   buildBaseFormationCoords,
   buildTeamAgentProfiles,
@@ -65,6 +67,7 @@ import {
   computeDynamicFormationTarget,
   computeGameStateUrgency,
   resolveAgentFootballIq,
+  isCounterPressHunter,
   resolveCounterPressWindowSec,
   resolveTransitionWindowSec,
 } from './pitchTacticalParams';
@@ -171,6 +174,17 @@ import {
   tryCarrierPressEscape,
   isDirectorCueFramed,
   isEarnBuildPhase,
+  faceAgentToward,
+  resolveRunUpFacing,
+  GK_BODY_SAVE_POSES,
+  KEEPER_STRIP_TIMER_RATE,
+  GK_DIVE_CONTACT_SEC,
+  GK_DIVE_POSE_GAP,
+  predictShotZ,
+  resolveKeeperBodySavePose,
+  resolveKeeperDiveSide,
+  resolveKeeperSaveContactSec,
+  stepKeeperShotSavePose,
 } from './pitchSkillBallPhysics';
 import {
   classifyBallOutOfPlay,
@@ -250,6 +264,8 @@ import {
   stepTeamplayTimers,
 } from './pitchTeamplayCombo';
 import { capturePassLedgerPre, updatePassLedger } from './pitchPassLedger';
+import { refreshPitchLiveMorale } from './pitchLiveMorale';
+import { resolveLiveConversionPair } from './pitchLiveConversion';
 import {
   computeCarrierDecisionDelay,
   evaluatePassLaneSafety as evaluateRestartLaneSafety,
@@ -355,7 +371,7 @@ export const GEGENPRESS_STEAL_BONUS = 0.12;
 export function isGegenpressHunting(state: PitchSimState, isHome: boolean): boolean {
   const doc = isHome ? state.homeDoctrine : state.awayDoctrine;
   const timer = isHome ? state.homeGegenpressTimer : state.awayGegenpressTimer;
-  return timer > 0 && (doc.tactic === 'gegenpressing' || doc.managerTraitId === 'gegenpress_guru');
+  return timer > 0 && isCounterPressHunter(doc);
 }
 /** v12.42 sides at least this counter-minded break on the turnover instead of shielding. */
 export const COUNTER_BREAK_MIN_URGENCY = 0.72;
@@ -436,6 +452,8 @@ export const DIRECTOR_FK_PLACE_DEPTH = 0.012;
 export const DIRECTOR_FK_BACKSTEP_DEPTH = 0.03;
 export const DIRECTOR_FK_BACKSTEP_SEC = 0.95;
 export const DIRECTOR_FK_RUN_UP_SEC = 0.38;
+/** v12.78 the last stretch (normalized y, ~2 m) a Director keeper covers in the air rather than on his feet. */
+export const DIRECTOR_GK_DIVE_TRAVEL = 0.03;
 /** v12.42 the Director wall is placed this far short of its line and shuffles into it during the setup. */
 export const DIRECTOR_WALL_FORM_OFFSET = 0.012;
 /** v12.42 the corner train splits into its three zones over the last part of the setup. */
@@ -639,14 +657,27 @@ export function isLivePlayedCueKey(key: string): boolean {
 
 /** v12.62 the shape a side takes while a live attack of its own is on (men forward, the tempo up). */
 function commitDoctrineToLiveAttack(doctrine: TeamTacticalDoctrine): TeamTacticalDoctrine {
+  const patience = resolveLiveAttackPatience(doctrine.buildUpPatience);
   return {
     ...doctrine,
-    attackUrgency: Math.max(doctrine.attackUrgency, LIVE_ATTACK_COMMIT_URGENCY),
-    buildUpPatience: Math.min(doctrine.buildUpPatience, 0.3),
+    attackUrgency: Math.max(doctrine.attackUrgency, resolveLiveAttackCommitUrgency(doctrine.buildUpPatience)),
+    buildUpPatience: Math.min(doctrine.buildUpPatience, patience),
     counterSprintUrgency: Math.max(doctrine.counterSprintUrgency, LIVE_ATTACK_COMMIT_URGENCY),
     tempo: Math.max(doctrine.tempo, 0.85),
     thirdManFreq: Math.max(doctrine.thirdManFreq, 0.7),
   };
+}
+
+/** v12.79 the patience a side keeps inside its own live attack: a patient side (possession) works the
+ * opening with part of its circulation, a direct side goes (the old flat 0.3 for everyone). */
+export const LIVE_ATTACK_PATIENCE_FLOOR = 0.3;
+export const LIVE_ATTACK_PATIENCE_KEEP = 0.45;
+export function resolveLiveAttackPatience(buildUpPatience: number): number {
+  return LIVE_ATTACK_PATIENCE_FLOOR + Math.max(0, buildUpPatience - LIVE_ATTACK_PATIENCE_FLOOR) * LIVE_ATTACK_PATIENCE_KEEP;
+}
+/** ... and the urgency it attacks with: the patient side holds a little back (0.9 for the rest). */
+export function resolveLiveAttackCommitUrgency(buildUpPatience: number): number {
+  return LIVE_ATTACK_COMMIT_URGENCY - Math.max(0, buildUpPatience - 0.6) * 0.8;
 }
 
 /**
@@ -666,7 +697,7 @@ function refreshLiveUrgencyDoctrines(state: PitchSimState) {
 
   state.homeDoctrine = applyGrammarGearToDoctrine(
     applyGameStateUrgencyToDoctrine(
-      state.baseHomeDoctrine,
+      applyEncouragementOrderToDoctrine(state.baseHomeDoctrine, curMin),
       computeGameStateUrgency({
         minute: curMin,
         scoreDiff: homeEffDiff,
@@ -679,7 +710,7 @@ function refreshLiveUrgencyDoctrines(state: PitchSimState) {
   );
   state.awayDoctrine = applyGrammarGearToDoctrine(
     applyGameStateUrgencyToDoctrine(
-      state.baseAwayDoctrine,
+      applyEncouragementOrderToDoctrine(state.baseAwayDoctrine, curMin),
       computeGameStateUrgency({
         minute: curMin,
         scoreDiff: awayEffDiff,
@@ -1070,6 +1101,10 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     pitchFlashAlpha: 0,
     localPaceMult: 1.0,
     lastStaminaSyncMinute: Math.floor(config.startMinute),
+    homeMoraleBaseline: config.home.moraleBaseline,
+    awayMoraleBaseline: config.away.moraleBaseline,
+    homeEncouragements: config.home.touchlineDirectives?.encouragements ?? [],
+    awayEncouragements: config.away.touchlineDirectives?.encouragements ?? [],
     homeStyleLeg: { sum: 0, minutes: 0, startMult: baseHomeDoctrine.styleStaminaMult ?? 1 },
     awayStyleLeg: { sum: 0, minutes: 0, startMult: baseAwayDoctrine.styleStaminaMult ?? 1 },
     lastPasserIsHome: null,
@@ -1238,6 +1273,9 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
   // v12.37: every period starts from a real kick-off (22 players staged, mandatory first pass).
   // A session resumed in the middle of a period carries on from open play instead.
   if (isPeriodKickoffMinute(config.startMinute)) stageKickoffFormation(state, startHomePoss);
+  // v12.79 each player starts the half on the morale he took into it
+  refreshPitchLiveMorale(state, Math.floor(config.startMinute));
+  refreshLiveConversion(state);
 
   return state;
 }
@@ -1706,6 +1744,8 @@ export function syncPitchSimConfig(
 
   const nextHomeProfiles = buildTeamAgentProfiles(params.home, curMin, params.away);
   const nextAwayProfiles = buildTeamAgentProfiles(params.away, curMin, params.home);
+  state.homeEncouragements = params.home.touchlineDirectives?.encouragements ?? [];
+  state.awayEncouragements = params.away.touchlineDirectives?.encouragements ?? [];
   for (let i = 0; i < 11; i += 1) {
     state.homeAgents[i].profile = nextHomeProfiles[i];
     state.homeAgents[i].staminaPct = computeAgentLiveStamina(
@@ -1722,6 +1762,8 @@ export function syncPitchSimConfig(
       readAgentStyleLegMult(state, false, nextAwayProfiles[i].enteredAtMinute),
     );
   }
+  refreshPitchLiveMorale(state, curMin);
+  refreshLiveConversion(state);
 }
 
 /** v12.39 xG credited to a direct free kick struck at goal from open play. */
@@ -2713,6 +2755,7 @@ function stageSetPieceFormation(
       bestTargetAer: scorer.profile.attrs.aer,
       setPieceFocus: atkDoctrine.setPieceFocus,
       edgeShooterSho: scorer.profile.attrs.sho,
+      setPieceShift: atkDoctrine.styleShift?.setPiece ?? 0,
       roll: hashUnit(`${dirCue.key}:routine`),
       swingRoll: hashUnit(`${dirCue.key}:routine-swing`),
       quickRoll: 1,
@@ -4933,10 +4976,42 @@ function releaseDirectorCueForRestart(state: PitchSimState, dirCue: DirectorCueS
   state.stats.directorDeadBallReleases = (state.stats.directorDeadBallReleases ?? 0) + 1;
 }
 
+/** v12.79 re-reads both sides' finishing / keeper outlooks from the players on the pitch. */
+function refreshLiveConversion(state: PitchSimState): void {
+  const c = resolveLiveConversionPair(state.homeAgents, state.awayAgents);
+  state.liveConvHome = c.home;
+  state.liveConvAway = c.away;
+}
+
+/**
+ * v12.62 closed loop: the side plays for its chance volume (xG, v12.79 in this match-up's own conversion -
+ * the record's xG already holds who shoots and who keeps goal; the pitch plays both for real) and counts
+ * what it has made so far, its attacks and its own open play alike. What one attack has been worth to it
+ * this half (from a prior of LIVE_ATTACK_XG_PER_CUE) sets how many more it needs: a side whose moves keep
+ * breaking down builds more of them, one that already has the chances builds fewer.
+ */
+function resolveLiveAttackNeed(state: PitchSimState, isHome: boolean): { byVolume: number } {
+  const pace = isHome
+    ? state.liveXgPaceHome / (state.liveConvHome ?? 1)
+    : state.liveXgPaceAway / (state.liveConvAway ?? 1);
+  const started = isHome ? state.liveAttacksHome : state.liveAttacksAway;
+  const xgSoFar = Math.max(
+    0,
+    (isHome ? state.liveMetrics.homeXg : state.liveMetrics.awayXg) -
+      ((isHome ? state.liveXgBaseHome : state.liveXgBaseAway) ?? 0),
+  );
+  const yieldPerAttack = clamp(
+    (xgSoFar + LIVE_ATTACK_XG_PER_CUE * LIVE_ATTACK_YIELD_PRIOR) / (started + LIVE_ATTACK_YIELD_PRIOR),
+    LIVE_ATTACK_YIELD_MIN,
+    LIVE_ATTACK_YIELD_MAX,
+  );
+  return { byVolume: Math.max(0, pace - xgSoFar) / yieldPerAttack };
+}
+
 /** v12.55 xG a live attack is worth on average (sets how many attacks a side's chance volume is) ... */
 export const LIVE_ATTACK_XG_PER_CUE = 0.07;
 /** ... and about as many as a half's open play can hold (both sides together). */
-export const LIVE_ATTACKS_PER_HALF_CAP = 20;
+export const LIVE_ATTACKS_PER_HALF_CAP = 26;
 /** v12.62 the closed loop's prior: an attack counts as LIVE_ATTACK_XG_PER_CUE until this many have been
  * played, and what one is worth is read inside these bounds (xG). */
 export const LIVE_ATTACK_YIELD_PRIOR = 3;
@@ -4971,6 +5046,29 @@ export function pickWeightedTakeOnSkillId(u: number, dri: number, pac: number): 
   if (r < elite + quick) return 'stepover_burst';
   return r < elite + quick + rest * 0.5 ? 'phantom_dribble' : 'marseille_turn';
 }
+/** v12.78 live-attack route weight per finishing level: early shots / crosses up, the last pass down. */
+export const FINISHING_ORDER_ROUTE_GAIN: Readonly<Partial<Record<AttackRouteId, number>>> = {
+  cut_inside_curler: 1.4,
+  early_cross: 0.6,
+  cutback: -0.4,
+  tiki_taka_triangle: -0.4,
+};
+
+/** Multiplier on one live-attack route's weight for a finishing shift (-2..+2). */
+export function resolveFinishingOrderRouteMult(route: AttackRouteId, finishing: number): number {
+  const g = FINISHING_ORDER_ROUTE_GAIN[route] ?? 0;
+  if (g === 0 || finishing === 0) return 1;
+  return clamp(1 + g * finishing, 0.25, 2.8);
+}
+
+/** v12.82.0 the 1v1 focal point on the ball goes himself (the solo run) this much more often. */
+export const LIVE_CUE_FOCAL_SOLO_MULT = 2.5;
+
+/** v12.82.0 solo-run weight multiplier of a live move for the carrier's focal-point job. */
+export function resolveLiveCueSoloFocalMult(p: Pick<PlayerAgentState['profile'], 'isFocalPoint' | 'focalMode'>): number {
+  return p.isFocalPoint && p.focalMode === 'iso_crack' ? LIVE_CUE_FOCAL_SOLO_MULT : 1;
+}
+
 /** v12.55 a side builds no live attack from deeper than this (its own third: it plays out first). */
 export const LIVE_ATTACK_MIN_DEPTH = 0.3;
 
@@ -5015,6 +5113,12 @@ function resolveLiveAttackPlans(
               { pattern: 'cut_inside_curler', route: 'cut_inside_curler', w: 0.1 },
               { pattern: 'u_buildup_switch', route: 'u_buildup_switch', w: 0.06 },
             ];
+  // v12.78 the finishing order: an early side bends it from the D and crosses early, a side that works
+  // it in plays the cut-back and the last combination instead
+  const finishing = doctrine.styleShift?.finishing ?? 0;
+  if (finishing !== 0) {
+    for (const p of plans) p.w *= resolveFinishingOrderRouteMult(p.route, finishing);
+  }
   // v12.56 the better he dribbles, the more often he goes himself (a top dribbler about one in four).
   // v12.57 a smooth curve, no DRI gate: an 80 goes now and then, a 90 about one move in four
   // v12.76 times his individual licence: the side's game, his position and style, the freedom level
@@ -5102,27 +5206,19 @@ function stepLiveChanceFlow(state: PitchSimState): void {
   if (getAttackDepth(isHome, ball.x) < LIVE_ATTACK_MIN_DEPTH) return;
   if (isHome) state.liveEligibleSecHome += dt;
   else state.liveEligibleSecAway += dt;
-  const pace = isHome ? state.liveXgPaceHome : state.liveXgPaceAway;
+  // v12.79 the record's volume in this match-up's own conversion (its xG already holds who shoots and
+  // who keeps goal; the pitch plays both for real)
   const started = isHome ? state.liveAttacksHome : state.liveAttacksAway;
-  // v12.62 closed loop: the side plays for its chance volume (xG) and counts what it has made so far -
-  // its attacks and its own open play alike. What one attack has been worth to it this half (from a prior
-  // of LIVE_ATTACK_XG_PER_CUE) sets how many more it needs; a side whose moves keep breaking down builds
-  // more of them, one that already has the chances builds fewer.
-  const xgSoFar = Math.max(
-    0,
-    (isHome ? state.liveMetrics.homeXg : state.liveMetrics.awayXg) -
-      ((isHome ? state.liveXgBaseHome : state.liveXgBaseAway) ?? 0),
-  );
-  const yieldPerAttack = clamp(
-    (xgSoFar + LIVE_ATTACK_XG_PER_CUE * LIVE_ATTACK_YIELD_PRIOR) / (started + LIVE_ATTACK_YIELD_PRIOR),
-    LIVE_ATTACK_YIELD_MIN,
-    LIVE_ATTACK_YIELD_MAX,
-  );
-  const byVolume = Math.max(0, pace - xgSoFar) / yieldPerAttack;
-  // the attacks a half can hold are few: both sides share the cap by their volume, so the stronger side
-  // keeps its share of the chances
-  const capLeft = (LIVE_ATTACKS_PER_HALF_CAP * pace) / Math.max(1e-6, state.liveXgPaceHome + state.liveXgPaceAway) - started;
-  const remaining = Math.min(byVolume, capLeft);
+  const own = resolveLiveAttackNeed(state, isHome);
+  // the attacks a half can hold are few: both sides share the cap by the attacks each has to play for its
+  // volume (v12.79: by need, so the side whose moves a strong back line and keeper keep stopping is not
+  // the one left short)
+  const other = resolveLiveAttackNeed(state, !isHome);
+  const capLeft =
+    (LIVE_ATTACKS_PER_HALF_CAP * (started + own.byVolume)) /
+      Math.max(1e-6, started + own.byVolume + (isHome ? state.liveAttacksAway : state.liveAttacksHome) + other.byVolume) -
+    started;
+  const remaining = Math.min(own.byVolume, capLeft);
   if (remaining <= 0.05) return;
   // the open play left this half (s), and the share of it this side has had the ball where a move can
   // start (measured so far, from a prior): the remaining attacks spread over that time
@@ -5152,7 +5248,9 @@ function activateLiveAttackCue(state: PitchSimState, isHome: boolean): void {
   const plans = resolveLiveAttackPlans(
     doctrine,
     carrierDribbles ? carrierNow.profile.attrs.dri : null,
-    carrierDribbles ? resolveIndividualLicense(carrierNow.profile, doctrine) : 1,
+    carrierDribbles
+      ? resolveIndividualLicense(carrierNow.profile, doctrine) * resolveLiveCueSoloFocalMult(carrierNow.profile)
+      : 1,
   );
   let r = nextSimRng(state) * plans.reduce((a, p) => a + p.w, 0);
   let plan = plans[0];
@@ -5511,6 +5609,9 @@ function stepLiveSoloEngage(state: PitchSimState, dirCue: DirectorCueState, scor
       chainIndex,
     };
     state.stats.skillMoveAttemptsById[chosenSkillId] += 1;
+    // v12.82.0 the live solo duel is a take-on in his match record like one from open play
+    if (isH) state.stats.takeOnsBySlotHome[scorer.slotIndex] += 1;
+    else state.stats.takeOnsBySlotAway[scorer.slotIndex] += 1;
     setAgentPose(scorer, spec.spritePose, spec.duration + 0.04, spec.fxCue);
     triggerPitchCallout(state, spec.labelKo, scorer.x, scorer.y, isH, spec.fxCue, 1.15);
     dirCue.soloPhase = 'skill_beat';
@@ -6185,6 +6286,8 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         scorer.vx = 0;
         scorer.vy = 0;
       }
+      // v12.78 backing off is a backpedal: his body stays on the goal he is about to shoot at
+      faceAgentToward(scorer, Math.atan2(0.5 - scorer.y, atkX(isH, 1) - scorer.x), dt);
       const wallX = atkX(isH, Math.min(0.88, spotDepth + 0.09));
       const wallY = lerp(spot.y, 0.5, 0.36);
       [4, 5, 6, 7].forEach((wIdx, idx) => {
@@ -6810,6 +6913,12 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         noArriveSlowdown: isFk,
         speedBoost: isFk ? 1.28 : 1.22,
       });
+      if (isFk) {
+        // v12.78 the run-up angles in, but his body never turns off the goal
+        const aim = Math.atan2(0.5 - scorer.y, atkX(isH, 1) - scorer.x);
+        const moving = Math.hypot(scorer.vx, scorer.vy) > 1e-5;
+        faceAgentToward(scorer, resolveRunUpFacing(Math.atan2(scorer.vy, scorer.vx), aim, moving), dt);
+      }
       const distToSpot = Math.hypot(scorer.x - spot.x, scorer.y - spot.y);
       // v12.42 a free kick is struck at the end of its 0.38s run-up (the foot on the ball), a penalty on arrival
       if (distToSpot < (isFk ? 0.008 : 0.022) || dirCue.stageTimer >= dirCue.stageDuration) {
@@ -8175,23 +8284,47 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
               : 0.435
           : dirCue.targetY;
     if (defGk) {
-      setAgentPose(defGk, 'gk_dive', 0.42, 'none');
       // v12.32: on a save the keeper dives onto the shot's real arrival point (contact save)
       const saveDive = dirCue.outcome === 'save';
-      applyAgentSteering({
-        agent: defGk,
-        targetX: saveDive ? dirCue.shotEnd.x : atkX(isH, 0.955),
-        targetY: saveDive ? dirCue.shotEnd.y : gkDiveY,
-        sprintDemand: 1.0,
-        teammates: defAgents,
-        jockeyBallPos: { x: state.ball.x, y: state.ball.y },
-        doctrine: defDoctrine,
-        dt,
-        skipSeparation: true,
-        noArriveSlowdown: saveDive,
-        speedBoost: saveDive ? 1.3 : undefined,
-        isDefendingTeam: true,
-      });
+      const diveToX = saveDive ? dirCue.shotEnd.x : atkX(isH, 0.955);
+      const diveToY = saveDive ? dirCue.shotEnd.y : gkDiveY;
+      // v12.78 a step or two across, then the take-off timed so his full stretch is on the ball as it
+      // arrives (the dive carries him the last couple of metres); a ball at him: the set behind it
+      if (dirCue.gkSetY === undefined) dirCue.gkSetY = defGk.y;
+      const eta = Math.max(0, (1 - state.ball.flightProgress) * state.ball.flightDuration);
+      const side = resolveKeeperDiveSide(dirCue.gkSetY, diveToY);
+      const dives = Math.abs(diveToY - dirCue.gkSetY) > GK_DIVE_POSE_GAP;
+      const diving = defGk.spriteAction === 'gk_dive' || (dives && eta <= GK_DIVE_CONTACT_SEC + dt);
+      if (diving) {
+        const left = Math.hypot(diveToX - defGk.x, diveToY - defGk.y);
+        applyContactLunge(defGk, diveToX, diveToY, left / Math.max(dt, eta), dt);
+        defGk.vx = 0;
+        defGk.vy = 0;
+        stepKeeperShotSavePose(defGk, Math.abs(diveToY - dirCue.gkSetY), side, eta, predictShotZ(state.ball, eta), dt);
+      } else {
+        const shortY = dives ? diveToY - side * Math.min(Math.abs(diveToY - dirCue.gkSetY), DIRECTOR_GK_DIVE_TRAVEL) : diveToY;
+        applyAgentSteering({
+          agent: defGk,
+          targetX: diveToX,
+          targetY: shortY,
+          sprintDemand: dives ? 0.45 : 1.0,
+          teammates: defAgents,
+          jockeyBallPos: { x: state.ball.x, y: state.ball.y },
+          doctrine: defDoctrine,
+          dt,
+          skipSeparation: true,
+          noArriveSlowdown: saveDive && !dives,
+          speedBoost: saveDive && !dives ? 1.3 : undefined,
+          isDefendingTeam: true,
+        });
+        if (!dives) {
+          const set = resolveKeeperBodySavePose(predictShotZ(state.ball, eta));
+          if (defGk.spriteAction !== set && eta <= resolveKeeperSaveContactSec(set) + dt) {
+            setAgentPose(defGk, set, resolveKeeperSaveContactSec(set) + 0.3, 'none');
+            defGk.spriteAnimTimer = Math.max(0, resolveKeeperSaveContactSec(set) - eta) * KEEPER_STRIP_TIMER_RATE;
+          }
+        }
+      }
       defGk.directorSteerAt = state.simTime;
     }
 
@@ -8312,8 +8445,17 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
           hashUnit(`${dirCue.key}:gk_catch`) <
             (frontalSave ? DIRECTOR_GK_CATCH_FRONTAL_SHARE : DIRECTOR_GK_CATCH_STRETCH_SHARE);
         if (catchSave && defGk) {
-          catchBallInKeeperHands(state, defGk, !isH, frontalSave ? 'gk_mid_catch' : 'gk_dive_catch', frontalSave ? 0.42 : 0.5);
-          if (!frontalSave) state.stats.gkDiveCatches = (state.stats.gkDiveCatches ?? 0) + 1;
+          // v12.78 the catch is made in the movement he is in (the dive's stretch / the set behind it)
+          const catchPose: PitchSpriteAction =
+            defGk.spriteAction === 'gk_dive'
+              ? 'gk_dive_catch'
+              : GK_BODY_SAVE_POSES.has(defGk.spriteAction)
+                ? defGk.spriteAction
+                : frontalSave
+                  ? 'gk_mid_catch'
+                  : 'gk_dive_catch';
+          catchBallInKeeperHands(state, defGk, !isH, catchPose, catchPose === 'gk_dive_catch' ? 0.5 : 0.42);
+          if (catchPose === 'gk_dive_catch') state.stats.gkDiveCatches = (state.stats.gkDiveCatches ?? 0) + 1;
           state.possessionIsHome = !isH;
         } else {
           const rebToX = atkX(isH, 0.80);
@@ -9720,6 +9862,9 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
   if (intMin > state.lastStaminaSyncMinute) {
     state.lastStaminaSyncMinute = intMin;
     refreshLiveUrgencyDoctrines(state);
+    // v12.79 the minute's goals, saves and misses reach the players' confidence
+    refreshPitchLiveMorale(state, intMin);
+    refreshLiveConversion(state);
     // v12.60.0 the minute just played is run at the style / live focus in force now
     if (state.homeStyleLeg) {
       state.homeStyleLeg.sum += state.homeDoctrine.styleStaminaMult ?? 1;

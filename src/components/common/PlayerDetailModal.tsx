@@ -1,5 +1,6 @@
 import { ArrowRight, Crown, Diamond, Flame, Star, Trophy, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { PlayerComparePanel } from './PlayerComparePanel';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import {
@@ -75,6 +76,10 @@ interface PlayerDetailModalProps {
   awakeningPremonitionsOverride?: Record<string, AwakeningPremonitionRecord>;
   awakenedPlayersOverride?: Record<string, PlayerAwakeningRecord>;
   onToggleFocusedPlayerOverride?: (playerId: string) => void;
+  /** v12.78 teammates for the [1:1 비교] tab (none = no tab) */
+  comparePool?: Player[];
+  /** v12.78 swap this player's squad place with the compared one */
+  onSwapWithPlayer?: (otherPlayerId: string) => void;
   onClose: () => void;
 }
 
@@ -93,12 +98,15 @@ export function PlayerDetailModal({
   awakeningPremonitionsOverride,
   awakenedPlayersOverride,
   onToggleFocusedPlayerOverride,
+  comparePool,
+  onSwapWithPlayer,
   onClose,
 }: PlayerDetailModalProps) {
   const { state, toggleFocusedDevelopmentPlayer } = useGame();
   useBodyScrollLock(Boolean(player));
-  // v12.43.0: [성장 기록] subtab — keyed by player id so a newly opened player starts on [선수 정보]
-  const [growthTabPlayerId, setGrowthTabPlayerId] = useState<string | null>(null);
+  // v12.43.0: [성장 기록] subtab — keyed by player id so a newly opened player starts on [프로필]
+  // v12.78 the same for [1:1 비교]
+  const [subTab, setSubTab] = useState<{ playerId: string; tab: 'growth' | 'compare' } | null>(null);
   const condition = ignoreSeasonCondition
     ? conditionProp
     : (conditionProp ??
@@ -152,7 +160,11 @@ export function PlayerDetailModal({
   const showGrowthSubtab =
     (isInUserCurrentSquad && !hasExplicitOverride) ||
     Boolean(player.growthLog && player.growthLog.length > 0);
-  const growthTabActive = showGrowthSubtab && growthTabPlayerId === player.id;
+  const showCompareSubtab = (comparePool ?? []).some((p) => p.id !== player.id);
+  const activeSubTab = subTab && subTab.playerId === player.id ? subTab.tab : null;
+  const growthTabActive = showGrowthSubtab && activeSubTab === 'growth';
+  const compareTabActive = showCompareSubtab && activeSubTab === 'compare';
+  const subTabCount = 1 + (showGrowthSubtab ? 1 : 0) + (showCompareSubtab ? 1 : 0);
 
   const tier = getCardTier(player);
   const isLegend = tier === 'legend';
@@ -477,30 +489,62 @@ export function PlayerDetailModal({
 
         {/* Body */}
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y space-y-4 p-4 sm:p-5">
-          {showGrowthSubtab && (
-            <div className="grid grid-cols-2 gap-0.5 rounded-md border border-line bg-canvas p-0.5">
+          {subTabCount > 1 && (
+            <div
+              className={`grid gap-0.5 rounded-md border border-line bg-canvas p-0.5 ${
+                subTabCount === 3 ? 'grid-cols-3' : 'grid-cols-2'
+              }`}
+            >
               <button
                 type="button"
-                onClick={() => setGrowthTabPlayerId(null)}
-                className={`min-h-8 rounded px-2 py-1 text-xs font-bold transition-colors duration-150 cursor-pointer ${
-                  !growthTabActive ? 'bg-hover text-white' : 'text-slate-400 hover:text-slate-200'
+                onClick={() => setSubTab(null)}
+                className={`min-h-8 rounded px-2 py-1 text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                  !growthTabActive && !compareTabActive ? 'bg-hover text-white' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
-                선수 정보
+                프로필
               </button>
-              <button
-                id="player-detail-growth-subtab-btn"
-                type="button"
-                onClick={() => setGrowthTabPlayerId(player.id)}
-                className={`min-h-8 rounded px-2 py-1 text-xs font-bold transition-colors duration-150 cursor-pointer ${
-                  growthTabActive ? 'bg-hover text-sky-100' : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                성장 기록
-              </button>
+              {showGrowthSubtab && (
+                <button
+                  id="player-detail-growth-subtab-btn"
+                  type="button"
+                  onClick={() => setSubTab({ playerId: player.id, tab: 'growth' })}
+                  className={`min-h-8 rounded px-2 py-1 text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                    growthTabActive ? 'bg-hover text-sky-100' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  성장 기록
+                </button>
+              )}
+              {showCompareSubtab && (
+                <button
+                  id="player-detail-compare-subtab-btn"
+                  type="button"
+                  onClick={() => setSubTab({ playerId: player.id, tab: 'compare' })}
+                  className={`min-h-8 rounded px-2 py-1 text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                    compareTabActive ? 'bg-hover text-sky-100' : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  1:1 비교
+                </button>
+              )}
             </div>
           )}
-          {growthTabActive ? (
+          {compareTabActive ? (
+            <PlayerComparePanel
+              key={player.id}
+              player={player}
+              pool={comparePool ?? []}
+              onSwap={
+                onSwapWithPlayer
+                  ? (otherId) => {
+                      onSwapWithPlayer(otherId);
+                      setSubTab(null);
+                    }
+                  : undefined
+              }
+            />
+          ) : growthTabActive ? (
             <PlayerGrowthDetailPanel
               player={player}
               ctx={
