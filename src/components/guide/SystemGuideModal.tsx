@@ -1482,7 +1482,7 @@ export function SystemGuideContent({
               <div className="font-bold text-emerald-200">감독 지휘 · 격려와 사기 · 2탭 벤치 (v12.78)</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
-                  <strong className="text-white">지휘 3축</strong>: 감독 특성과 수석코치가 전술 지휘 · 동기 부여 · 위기 관리 등급을 정합니다. 전술 지휘는 집중 지시로 얻는 이득(최대 {Math.round(COMMAND_ADAPTATION_SPAN * 100)}%), 동기 부여는 격려 효과(최대 {Math.round(COMMAND_ENCOURAGE_SPAN * 100)}%)와 사기 회복 속도(최대 {Math.round(COMMAND_RECOVERY_SPAN * 100)}%), 위기 관리는 잠그기 · 총공세로 얻는 이득(최대 {Math.round(COMMAND_SWITCH_EFFICIENCY_SPAN * 100)}%)과 코치가 체력을 지적하는 기준을 바꿉니다. 대가는 누구에게나 같고, 영향이 없는 감독은 예전과 똑같습니다. 스쿼드 관리의 [감독·효과] 탭이 같은 수치를 보여 줍니다.
+                  <strong className="text-white">지휘 3축</strong>: 감독 특성과 수석코치가 전술 지휘 · 동기 부여 · 위기 관리 등급을 정합니다. 전술 지휘는 집중 지시로 얻는 이득(최대 {Math.round(COMMAND_ADAPTATION_SPAN * 100)}%), 동기 부여는 격려 효과(최대 {Math.round(COMMAND_ENCOURAGE_SPAN * 100)}%)와 사기 회복 속도(최대 {Math.round(COMMAND_RECOVERY_SPAN * 100)}%), 위기 관리는 잠그기 · 총공세로 얻는 이득(최대 {Math.round(COMMAND_SWITCH_EFFICIENCY_SPAN * 100)}%)과 코치가 체력을 지적하는 기준을 바꿉니다. 대가는 누구에게나 같고, 영향이 없는 감독은 예전과 똑같습니다. 리그 · 챔스 스쿼드 화면의 [감독·효과] 탭이 같은 수치를 보여 줍니다.
                 </li>
                 <li>
                   <strong className="text-white">선수 사기</strong>: 골 · 도움 · 선방에 오르고 실점 · 큰 찬스 실축 · 자책골 · 경고에 떨어지며, 시간이 지나면 제자리로 돌아옵니다(각성 · 좋음 · 보통 · 위축 · 흔들림). 팀 평균 사기는 남은 시간의 경기 결과에 들어갑니다.
@@ -1532,6 +1532,9 @@ export function SystemGuideContent({
                 </li>
                 <li>
                   <strong className="text-white">스코어 기록</strong>: 하프타임 · 종료 기록 줄의 스코어는 2D 경기장에서 실제로 들어간 골에 맞춥니다.
+                </li>
+                <li>
+                  <strong className="text-white">컵 · 챔스 리포트</strong>: 컵 대회와 챔피언스리그 경기의 전술 리포트도 그 경기 기록에 남아 직전 경기 · 대진표 · 경기 상세에서 볼 수 있습니다. 세이브에는 리그와 같이 대회마다 최근 경기의 리포트만 남습니다.
                 </li>
               </ul>
             </div>

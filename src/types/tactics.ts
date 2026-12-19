@@ -190,6 +190,8 @@ export interface InterventionImpactItem {
 export interface PostMatchTacticsGrowthReport {
   round: number;
   competition: 'league' | 'cup' | 'ucl';
+  /** v12.83.1 the match this report belongs to (older saves omit it and match by round) */
+  fixtureId?: string;
   resonanceTone: 'resonance' | 'dissonance' | 'neutral';
   resonanceSummary: string;
   resonanceXgDelta: number;

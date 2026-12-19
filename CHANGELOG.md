@@ -5,6 +5,32 @@
 
 ---
 
+## [v12.83.1] - 2026-12-19 — 컵 · 챔스 전술 리포트 · 챔스 감독 · 효과 탭
+
+버그 수정. 결과 공식 · 전술 노출(파훼) 기록 · 밸런스 · 세이브 구조 불변(새 필드는 선택 필드, 옛 세이브는 라운드로 찾음).
+
+### 컵 · 챔스 리포트가 경기에 안 붙던 문제 (`GameContext.tsx` · `tactics.ts` · `tacticsReportMatch.ts` 신규)
+- 원인: 경기 후 리포트(`lastPostMatchTacticsReport`)를 `mergePostMatchUpdatesToSeason`이 `round + competition`으로 경기 기록에 붙임. 컵 기록의 round는 컵 단계 번호(`cupNodeToFixture(node, stageIdx+1)`)인데 리포트는 리그 라운드(`season.currentRound`)라 한 번도 안 맞음. 챔스 화면은 `season.ucl.lastUserMatch`를 읽는데 그쪽엔 붙이지 않았음.
+- `PostMatchTacticsGrowthReport.fixtureId?`(선택): `applyPostUserMatchConditionAndEvents`가 `userMatchResult.fixtureId`를 찍음(역할 리포트 · 작전 성과만 있는 리포트 둘 다).
+- `isReportForMatch(report, match)`: competition이 같고, `fixtureId`가 있으면 그것으로, 없으면(옛 세이브) round로 비교. `attachReportToMatch`가 이것을 씀.
+- `competition === 'ucl'`이면 `season.ucl.lastUserMatch`에도 붙임(챔스 직전 경기 카드).
+- 리포트의 `round`(= `matchRound`)는 그대로 둠: 같은 값이 `recordMatchTacticalAdaptation` 등 전술 노출 기록에 쓰여 바꾸면 결과가 달라짐.
+
+### 대진표 · 챔스 타이에서 연 경기 상세 (`MatchDetailModal.tsx` · `SeasonDashboard.tsx` · `UclDashboard.tsx` · `SeasonSummary.tsx`)
+- 저장 규칙은 그대로: `compactUserHistory`가 대회마다 최근 3경기(aggressive 1 · emergency 0) 밖의 `tacticsGrowthReport`를 지움 → 새로고침 뒤 대진표 조회도 그 범위만. `ucl.lastUserMatch`는 압축 대상이 아니라 유지.
+- 컵 노드 `result` · 챔스 `tie.leg1/leg2`는 엔진이 가진 별도 사본이라 리포트가 없음. `MatchDetailModal`에 선택 prop `findReport`, 세 화면이 `findStoredMatchReport(m, season)`(해당 대회 히스토리를 뒤에서부터 `fixtureId`로 찾음)을 넘김. 멀티 · 드림 매치는 안 넘김(기존 동작).
+- 리그 1경기 스킵 결과 창: `m.tacticsGrowthReport ?? season.lastPostMatchTacticsReport` → 마지막 리포트가 이 경기 것일 때만(`isReportForMatch`) 대체. 리포트 없는 경기에 이전 경기 리포트가 뜨던 문제.
+- 챔스 1경기 스킵 결과 창에 `PostMatchTacticsReportCard` 추가(히스토리 마지막 경기의 리포트).
+
+### 챔스 감독 · 효과 탭 (`UclDashboard.tsx`)
+- 챔스 스쿼드 오른쪽 패널 탭에 `'effects'` 추가(`#ucl-squad-effects-tab-btn`, 선수 전술 다음, 스와이프 순서 `tactics · effects · training · academy · growth · stats`). `ManagerTacticsEffectsGuide`를 리그 `SquadManagerModal`과 같은 props로, `opponentTactic`은 다음 챔스 상대(`nextHome`/`nextAway` 중 상대)의 `defaultTactic`.
+
+### 문구 동기화
+- 시스템 가이드: 지휘 3축 문단 "리그 · 챔스 스쿼드 화면의 [감독·효과] 탭", v12.83 단락에 "컵 · 챔스 리포트" 항목. 업데이트 안내 v12.83.1 탭(v12.79.1 탭 삭제, 범위 v12.80.0 ~ v12.83.1). 입문 튜토리얼은 규칙 변화가 없어 그대로.
+
+### 검증
+- 신규 `v12831CupUclReport.test.ts` 6건: 매칭 규칙(옛 세이브 대체 포함), 히스토리 조회(다른 레그 · 다른 대회 차단), 실제 시즌 스킵 후 모든 컵 경기 · 대진표 결과에 자기 리포트, 챔스 진입 후 1경기 → 히스토리 · `ucl.lastUserMatch` 둘 다. 수정 전 코드로 돌리면 컵 단계에서 실패하는 것 확인.
+
 ## [v12.83.0] - 2026-12-19 — 경기 중 전술 콘솔 · 작전 성과 헤드라인
 
 출시 전 UI/UX · 정보 구조 · 내러티브 · 화면 전환 정리. 결과 공식 · 2D 물리 · 밸런스 상수 · 세이브 구조 불변(새 필드는 모두 선택 필드, 옛 세이브는 기존 동작).
