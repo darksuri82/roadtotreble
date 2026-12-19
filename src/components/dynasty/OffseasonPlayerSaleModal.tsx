@@ -337,7 +337,7 @@ export function OffseasonPlayerSaleModal({
                               OVR <strong className="text-slate-200">{player.ovr}</strong> · {age}세
                               {player.awakening ? ' · 🔥각성' : ''}
                               {valuation.contractExpiringDiscountPct ? (
-                                <span className="text-amber-300/90"> · 계약 만료 -{valuation.contractExpiringDiscountPct}%</span>
+                                <span className="text-amber-300/90"> · 계약 만료 할인</span>
                               ) : null}
                             </div>
                           </td>
@@ -481,9 +481,13 @@ export function OffseasonPlayerSaleModal({
                                     {offer.depreciationReason}
                                   </span>
                                 )}
-                                {activeValuation?.contractExpiringDiscountPct ? (
+                                {offer.contractExpiringDiscountPct ? (
                                   <span className="rounded border border-amber-400/35 bg-amber-500/12 px-1.5 py-px text-[9.5px] font-bold text-amber-200 whitespace-nowrap">
-                                    계약 만료 -{activeValuation.contractExpiringDiscountPct}%
+                                    계약 만료 -{offer.contractExpiringDiscountPct}%
+                                  </span>
+                                ) : offer.contractExpiryIgnored ? (
+                                  <span className="rounded border border-emerald-400/35 bg-emerald-500/12 px-1.5 py-px text-[9.5px] font-bold text-emerald-200 whitespace-nowrap">
+                                    만료 무시
                                   </span>
                                 ) : null}
                               </div>

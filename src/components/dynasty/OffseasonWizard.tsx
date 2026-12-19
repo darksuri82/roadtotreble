@@ -398,8 +398,8 @@ export function OffseasonWizard() {
                     align="left"
                     guideTab="legacy"
                     items={[
-                      '유망주 성장뿐 아니라 30~31세·32~34세·35세+ 베테랑까지 직전 시즌 평점·출전·공격P·클린시트·중상 이력이 OVR 유지/감소와 은퇴 확률에 직접 반영됩니다.',
-                      '직전 시즌 훈련장에서 ⚡꿈틀 전조까지 도달했으나 아쉽게 미각성으로 끝난 선수는 OVR +2~+3 스텝업이 보장됩니다(새 시즌 나이 30~31세 +1, 32세 이상은 일반 노화).',
+                      '유망주 성장뿐 아니라 30~31세·32~34세·35세+ 베테랑까지 직전 시즌 평점·출전·공격P·클린시트·중상 이력이 OVR 유지/감소와 은퇴 확률에 직접 반영됩니다. 맹활약한 30대는 드물게 늦게 핀 꽃(+1)이 되고, 37~38세도 좋은 시즌을 보내면 은퇴 예고 없이 한 시즌 더 뜁니다.',
+                      '직전 시즌 훈련장에서 ⚡꿈틀 전조까지 도달했으나 아쉽게 미각성으로 끝난 선수는 OVR +2~+3 스텝업이 보장됩니다. 새 시즌 나이 30세부터는 확률입니다(30~31세 +1~+2 또는 유지, 32세 이상 늦게 핀 꽃 +1 · 노화 방어 · 은퇴 확률 절반).',
                       '유럽 5대 리그 96개 구단 역시 유망주 성장·잠재력 폭발·대형 이적으로 세대교체를 진행합니다.',
                     ]}
                   />
@@ -454,6 +454,11 @@ export function OffseasonWizard() {
                           {c.fromPremonition && (
                             <span className="shrink-0 rounded border border-violet-400/50 bg-violet-500/25 px-1 text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
                               ⚡꿈틀 보상
+                            </span>
+                          )}
+                          {c.lateBloom && !c.fromPremonition && (
+                            <span className="shrink-0 rounded border border-amber-400/45 bg-amber-500/15 px-1 text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap">
+                              늦게 핀 꽃
                             </span>
                           )}
                         </div>
@@ -1024,6 +1029,8 @@ export function OffseasonWizard() {
                           {bid.marketValueM}M
                           {bid.contractExpiringDiscountPct ? (
                             <span className="text-amber-300/90"> · 계약 만료 -{bid.contractExpiringDiscountPct}%</span>
+                          ) : bid.contractExpirySplash ? (
+                            <span className="text-emerald-300/90"> · 계약 만료에도 거액</span>
                           ) : null}
                         </span>
                         {bid.status === 'pending' ? (

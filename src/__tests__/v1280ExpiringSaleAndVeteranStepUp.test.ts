@@ -3,7 +3,6 @@ import offseasonWizardSrc from '../components/dynasty/OffseasonWizard.tsx?raw';
 import saleModalSrc from '../components/dynasty/OffseasonPlayerSaleModal.tsx?raw';
 import {
   evaluatePlayerOffseasonEvolution,
-  PREMONITION_STEP_UP_MAX_NEW_AGE,
   PREMONITION_STEP_UP_VETERAN_NEW_AGE,
 } from '../engine/dynastyAgingEngine';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
@@ -45,25 +44,26 @@ function offseasonState(): GameState {
 }
 
 describe('v12.80 expiring contracts sell at a discount', () => {
-  it('1) listing value: a pending renewal knocks 30% off, everyone else is unchanged', () => {
+  it('1) listing value: a pending renewal prices the band off the typical 30% cut, everyone else is unchanged', () => {
     const p = star();
     const full = estimateOffseasonListingValuation(p, null, 2);
     const cut = estimateOffseasonListingValuation(p, null, 2, true);
     expect(EXPIRING_CONTRACT_SALE_DISCOUNT_PCT).toBe(30);
     expect(full.contractExpiringDiscountPct).toBeUndefined();
     expect(cut.contractExpiringDiscountPct).toBe(30);
-    expect(cut.marketValueM).toBe(applyExpiringContractSaleDiscountM(full.marketValueM));
-    expect(cut.marketValueM).toBe(Math.round(full.marketValueM * 0.7));
+    // v12.81.0: the player's own value stays; the expected band is the typical cut
+    expect(cut.marketValueM).toBe(full.marketValueM);
+    expect(applyExpiringContractSaleDiscountM(full.marketValueM)).toBe(Math.round(full.marketValueM * 0.7));
     expect(cut.expectedMaxM).toBeLessThan(full.expectedMaxM);
     // the demand tier (how many clubs call) does not change, only the price
     expect(cut.demandTier).toBe(full.demandTier);
   });
 
-  it('2) listing offers for an expiring player stay inside the discounted band', () => {
+  it('2) listing offers for an expiring player never top the full band', () => {
     const s = offseasonState();
     const se = s.season!;
     const p = star();
-    const band = estimateOffseasonListingValuation(p, null, 2, true);
+    const band = estimateOffseasonListingValuation(p, null, 2);
     let seen = 0;
     for (let seed = 1; seed <= 30; seed += 1) {
       const offers = generateOffseasonListingCashOffers({
@@ -79,12 +79,13 @@ describe('v12.80 expiring contracts sell at a discount', () => {
       for (const o of offers) {
         seen += 1;
         expect(o.offerCashM).toBeLessThanOrEqual(band.expectedMaxM + Math.ceil((band.expectedMaxM - band.expectedMinM) * 0.05) + 1);
+        expect(Boolean(o.contractExpiringDiscountPct) !== Boolean(o.contractExpiryIgnored)).toBe(true);
       }
     }
     expect(seen).toBeGreaterThan(0);
   });
 
-  it('3) big-club bids for a player whose contract is up use the discounted value and say so', () => {
+  it('3) big-club bids for a player whose contract is up are flagged with their cut or as a splash', () => {
     const s = offseasonState();
     const se = s.season!;
     const squad = [...s.starters, ...s.bench].filter((x): x is Player => x !== null);
@@ -101,9 +102,9 @@ describe('v12.80 expiring contracts sell at a discount', () => {
     const bid = bids.find((b) => b.player.id === target.id);
     expect(bid).toBeDefined();
     const fullMv = computeResaleValuationM(target, 2).effectiveMarketValueM;
-    expect(bid!.marketValueM).toBe(applyExpiringContractSaleDiscountM(fullMv));
-    expect(bid!.contractExpiringDiscountPct).toBe(30);
-    expect(bid!.offerCashM).toBeLessThanOrEqual(Math.round(bid!.marketValueM * 1.35));
+    expect(bid!.marketValueM).toBe(fullMv);
+    expect(Boolean(bid!.contractExpiringDiscountPct) !== Boolean(bid!.contractExpirySplash)).toBe(true);
+    expect(bid!.offerCashM).toBeLessThanOrEqual(Math.round(fullMv * 1.35));
   });
 
   it('4) the reducer caps a listed sale at the screen band, so an edited fee cannot mint cash', () => {
@@ -124,7 +125,8 @@ describe('v12.80 expiring contracts sell at a discount', () => {
       ...s0,
       dynasty: { ...s0.dynasty!, offseason: { ...s0.dynasty!.offseason!, expiringContracts: [item] } },
     };
-    const band = estimateOffseasonListingValuation(seller, s.season!.allPlayerStats?.[seller.id], s.dynasty!.offseason!.targetSeasonNumber, true);
+    // v12.81.0: the ceiling is the full band (a club may ignore the contract)
+    const band = estimateOffseasonListingValuation(seller, s.season!.allPlayerStats?.[seller.id], s.dynasty!.offseason!.targetSeasonNumber);
     const ceiling = band.expectedMaxM + Math.ceil((band.expectedMaxM - band.expectedMinM) * 0.05) + 1;
     const buyer = s.season!.otherLeagues.bundesliga!.clubs[0];
     const before = s.season!.budgetState?.transferCashM ?? 0;
@@ -141,7 +143,7 @@ describe('v12.80 expiring contracts sell at a discount', () => {
     expect(offseasonWizardSrc).toContain("expiringPlayerIds={(off.expiringContracts ?? [])");
     expect(offseasonWizardSrc).toContain('계약 만료 -{bid.contractExpiringDiscountPct}%');
     expect(saleModalSrc).toContain('contractExpiring: expiringSet.has(player.id)');
-    expect(saleModalSrc).toContain('계약 만료 -{valuation.contractExpiringDiscountPct}%');
+    expect(saleModalSrc).toContain('계약 만료 -{offer.contractExpiringDiscountPct}%');
   });
 });
 
@@ -161,20 +163,16 @@ describe('v12.80 the ⚡ step-up is for young and prime players', () => {
       rng: mulberry32(seed),
     });
 
-  it('6) up to 29 (new age) +2..+3, at 30~31 +1, from 32 normal aging', () => {
+  it('6) up to 29 (new age) the step-up stays a guaranteed +2..+3 (veterans roll — v12.81.0)', () => {
     expect(PREMONITION_STEP_UP_VETERAN_NEW_AGE).toBe(30);
-    expect(PREMONITION_STEP_UP_MAX_NEW_AGE).toBe(31);
     for (let seed = 1; seed <= 12; seed += 1) {
       const young = run(24, seed);
       expect(young.change.fromPremonition).toBe(true);
       expect(young.change.ovrDelta).toBeGreaterThanOrEqual(2);
       expect(young.change.ovrDelta).toBeLessThanOrEqual(3);
-      const vet = run(29, seed);
-      expect(vet.change.fromPremonition).toBe(true);
-      expect(vet.change.ovrDelta).toBe(1);
-      const old = run(32, seed);
-      expect(old.change.fromPremonition).toBeUndefined();
-      expect(old.change.ovrDelta).toBeLessThanOrEqual(0);
+      const lastPrime = run(28, seed);
+      expect(lastPrime.change.fromPremonition).toBe(true);
+      expect(lastPrime.change.ovrDelta).toBeGreaterThanOrEqual(2);
     }
   });
 });

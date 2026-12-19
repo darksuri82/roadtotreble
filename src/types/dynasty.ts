@@ -32,8 +32,10 @@ export interface PlayerOffseasonChange {
   oldStamina: number;
   newStamina: number;
   retired: boolean;
-  /** True when player received guaranteed +2~+3 step-up from prior season premonition */
+  /** True when the prior season's ⚡꿈틀 paid off this offseason (step-up, or for a veteran a held/raised OVR) */
   fromPremonition?: boolean;
+  /** v12.81.0: a 30+ player who rose or held against the age curve (⚡꿈틀 or a standout season) */
+  lateBloom?: boolean;
   /** True when an other-club prospect made a rare performance-driven big jump (v11.5.0: no `awakening` record) */
   isAiBreakout?: boolean;
   reason: string;
@@ -276,6 +278,8 @@ export interface OffseasonBigClubBid {
   status: 'pending' | 'accepted' | 'rejected';
   /** v12.80.0: set when the player's contract is up this summer (the bid was cut by this %) */
   contractExpiringDiscountPct?: number;
+  /** v12.81.0: the player's contract is up, but this big club bid as if it ran on */
+  contractExpirySplash?: boolean;
 }
 
 export interface OffseasonListingValuation {
@@ -288,7 +292,7 @@ export interface OffseasonListingValuation {
   /** v12.12.0: Short-term resale depreciation percentage (0, 15, or 20) */
   depreciationPct?: number;
   depreciationReason?: string | null;
-  /** v12.80.0: set when the player's contract is up this summer (value cut by this %) */
+  /** v12.80.0: set when the player's contract is up this summer (the band is priced off this typical cut %) */
   contractExpiringDiscountPct?: number;
 }
 
@@ -303,6 +307,10 @@ export interface OffseasonListingOffer {
   pitch: string;
   depreciationPct?: number;
   depreciationReason?: string | null;
+  /** v12.81.0: the player's contract is up — this club cut its offer by this % */
+  contractExpiringDiscountPct?: number;
+  /** v12.81.0: the player's contract is up, but this club paid no attention to it */
+  contractExpiryIgnored?: boolean;
 }
 
 export type YouthProspectTier = 'raw' | 'rotation' | 'prospect' | 'elite' | 'generational';

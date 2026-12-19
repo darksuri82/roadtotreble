@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.77.0 ~ v12.80.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.78.0 ~ v12.81.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12800' | 'v12791' | 'v12790' | 'v12780' | 'v12770';
+type WhatsNewTabId = 'v12810' | 'v12800' | 'v12791' | 'v12790' | 'v12780';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12810', label: '늦게 핀 꽃·은퇴 연기·만료 선수 협상', badge: '12.81.0' },
   { id: 'v12800', label: '첫 시즌 구단 전력·만료 선수 판매·꿈틀 베테랑', badge: '12.80.0' },
   { id: 'v12791', label: '감독의 순간 정리', badge: '12.79.1' },
   { id: 'v12790', label: '2D 결정력 맞춤·전술 색깔·선수 자신감·지휘 연결', badge: '12.79.0' },
   { id: 'v12780', label: '전술 상성·감독 지휘·격려와 사기·2탭 벤치·키퍼 다이빙', badge: '12.78.0' },
-  { id: 'v12770', label: '멀티 개인역할·실시간 지시·조용한 자동 진행·스토리', badge: '12.77.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12800');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12810');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,49 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12810' && (
+            <UpdateSheet
+              version="v12.81.0"
+              isLatest
+              headline="30대도 피어나고, 빅클럽은 가끔 크게 지른다"
+              sections={[
+                {
+                  title: '⚡꿈틀 베테랑',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-violet-300">30세부터는 확률</strong>: 새 시즌 나이 30~31세 +1~+2 또는 유지, 32~34세 +1 30% · 유지 45%, 35세 이상 +1 12% · 유지 43%. 꿈틀 베테랑은 은퇴 확률도 절반입니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '늦게 핀 꽃',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-amber-300">활약이 나이를 이긴다</strong>: 맹활약한 32~34세는 8% 확률로 +1, 35세 이상도 35% 확률로 기량을 지킵니다. 37~38세도 좋은 시즌을 보내면 마지막 시즌 예고 없이 한 시즌 더 뜁니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '만료 선수 협상',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">구단마다 다른 판단</strong>: 빅클럽은 25% 확률로 만료를 신경 쓰지 않고 거액을 던지고, 나머지는 20~40%를 깎습니다. 판매 목록 제안은 15~45% 할인, 10%는 만료 무시입니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12800' && (
             <UpdateSheet
               version="v12.80.0"
-              isLatest
               headline="첫 시즌부터 같은 잣대, 성장은 운영으로"
               sections={[
                 {
@@ -232,7 +271,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • <strong className="text-amber-300">계약 만료 -30%</strong>: 재계약을 기다리는 만료 선수를 판매 목록이나 빅클럽 제안으로 팔면 시세의 70%를 기준으로 값이 매겨집니다. 남은 계약이 없는 선수를 시세대로 받던 판매가 사라졌습니다.
+                        • <strong className="text-amber-300">계약 만료 -30%</strong>: 재계약을 기다리는 만료 선수를 판매 목록이나 빅클럽 제안으로 팔면 시세의 70%를 기준으로 값이 매겨집니다. 남은 계약이 없는 선수를 시세대로 받던 판매가 사라졌습니다(v12.81.0부터 구단마다 다른 확률).
                       </p>
                     </>
                   ),
@@ -242,7 +281,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • <strong className="text-sky-300">베테랑은 줄어든다</strong>: 미각성 ⚡꿈틀의 오프시즌 스텝업은 새 시즌 나이 29세까지 +2~+3, 30~31세 +1이고, 32세 이상은 일반 노화와 은퇴 판정을 받습니다.
+                        • <strong className="text-sky-300">베테랑은 줄어든다</strong>: 미각성 ⚡꿈틀의 오프시즌 스텝업은 새 시즌 나이 29세까지 +2~+3, 30~31세 +1이고, 32세 이상은 일반 노화와 은퇴 판정을 받습니다(v12.81.0부터 30세 이상은 확률).
                       </p>
                     </>
                   ),
@@ -355,54 +394,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • <strong className="text-sky-300">프리킥 · 키퍼</strong>: 프리키커는 물러설 때부터 골문을 보고 찹니다. 키퍼는 옆걸음으로 따라붙고, 공이 닿는 순간 몸을 가장 길게 뻗어 골라인을 따라 몸을 날린 뒤 착지합니다. 선방 판정 규칙은 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12770' && (
-            <UpdateSheet
-              version="v12.77.0"
-              headline="친구와의 경기에도 개인 역할과 실시간 지시를"
-              sections={[
-                {
-                  title: '멀티 전술',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">개인 역할 · 세부 전술</strong>: 1:1과 멀티리그에서도 싱글처럼 개인 역할(최대 3명) · 공격 포커스 · 세트피스 · 교체 정책 · 팀 스타일을 정하면 모든 경기 결과와 2D 경기에 반영됩니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">실시간 지시</strong>: 경기 중 에이스 마크 · 잠그기 · 총공세 · 집중 지시를 바로 내리면 두 화면이 본 시점 4분 뒤부터 똑같이 반영되고, 바뀌는 건 보낸 쪽뿐입니다. [지시] · [역할] 미니 탭은 경기 화면을 가리지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '멀티리그 자동 진행',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">팝업은 꼭 필요할 때만</strong>: 선발이 2경기 이상 빠지는 부상, 개막, 친구가 아닌 구단과의 챔스 토너먼트 1차전 · 결승만 화면을 멈춥니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">나머지는 칩</strong>: 가벼운 부상 · 간파 경고 · 각성 조짐 · 빅매치 · 3연패는 작은 칩으로 남고, 챔스 2차전은 10초 뒤 자동 준비됩니다(스쿼드 편집 중에는 멈춤).
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '스토리 · 안정성',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">스토리 이어하기</strong>: 시즌 중 새로고침해도 스토리 시즌으로 돌아오고, 여러 경기 스킵은 빅매치 앞에서 멈춥니다. 허브는 저장된 시나리오를 보여 주고 덮어쓰기 전에 한 번 더 묻습니다. 다시 불러와도 선수 능력치가 바뀌지 않습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">1:1 대기 해소</strong>: 상대가 다음 휴식에서 기다리면 바로 따라가고, 휴식 중 30초 넘게 접속이 끊긴 상대는 기존 전술로 진행됩니다.
                       </p>
                     </>
                   ),

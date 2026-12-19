@@ -274,15 +274,42 @@ export function applyOffseasonDeltaToPlayer(params: {
   };
 }
 
+/** v12.80.0: the guaranteed ⚡꿈틀 step-up (+2~+3) ends at 29 (new age); from 30 it becomes a roll */
+export const PREMONITION_STEP_UP_VETERAN_NEW_AGE = 30;
+
+/**
+ * v12.81.0 — a veteran's ⚡꿈틀 is a chance, not a guarantee: by new age the odds of +2 / +1 / holding his OVR.
+ * What is left over (30~31 none · 32~34 25% · 35+ 45%) is the normal age curve, which still reads last season's form.
+ */
+export const PREMONITION_VETERAN_STEP_UP_ODDS: ReadonlyArray<{
+  maxNewAge: number;
+  plusTwo: number;
+  plusOne: number;
+  hold: number;
+}> = [
+  { maxNewAge: 31, plusTwo: 0.15, plusOne: 0.6, hold: 0.25 },
+  { maxNewAge: 34, plusTwo: 0, plusOne: 0.3, hold: 0.45 },
+  { maxNewAge: 99, plusTwo: 0, plusOne: 0.12, hold: 0.43 },
+];
+/** v12.81.0: a veteran who reached ⚡꿈틀 retires half as often (stacks with the form modifier) */
+export const PREMONITION_RETIRE_RELIEF = 0.5;
+
+export function rollPremonitionVeteranStepUp(newAge: number, rng: () => number): 2 | 1 | 0 | null {
+  const odds =
+    PREMONITION_VETERAN_STEP_UP_ODDS.find((o) => newAge <= o.maxNewAge) ??
+    PREMONITION_VETERAN_STEP_UP_ODDS[PREMONITION_VETERAN_STEP_UP_ODDS.length - 1];
+  const r = rng();
+  if (r < odds.plusTwo) return 2;
+  if (r < odds.plusTwo + odds.plusOne) return 1;
+  if (r < odds.plusTwo + odds.plusOne + odds.hold) return 0;
+  return null;
+}
+
 /**
  * Evaluates a single active player's offseason aging, performance-driven growth/defense,
  * guaranteed premonition step-up, and retirement check.
  * Era Classics (`isLegend === true`) never age or retire (handled via contract renewal).
  */
-/** v12.80.0: the ⚡꿈틀 step-up is a young or prime player's reward — +1 at 30~31 (new age), none from 32 */
-export const PREMONITION_STEP_UP_VETERAN_NEW_AGE = 30;
-export const PREMONITION_STEP_UP_MAX_NEW_AGE = 31;
-
 export function evaluatePlayerOffseasonEvolution(params: {
   player: Player;
   clubId: string;
@@ -429,25 +456,27 @@ export function evaluatePlayerOffseasonEvolution(params: {
   }
 
   // 1) Guaranteed Premonition Step-Up (+2..+3) for focused players who reached ⚡꿈틀 but did not awaken
-  //    v12.80.0: a body past its peak stops stepping up — 30~31 hold with +1, 32+ age normally (retirement roll included)
+  //    (new age 29 or younger; a veteran's ⚡꿈틀 rolls after the retirement check, below)
+  const premonitionVeteran =
+    hadPremonitionUnawakened &&
+    !player.awakening &&
+    newAge >= PREMONITION_STEP_UP_VETERAN_NEW_AGE;
   if (
     hadPremonitionUnawakened &&
     !player.awakening &&
-    newAge <= PREMONITION_STEP_UP_MAX_NEW_AGE
+    newAge < PREMONITION_STEP_UP_VETERAN_NEW_AGE
   ) {
     const stepUp =
-      newAge >= PREMONITION_STEP_UP_VETERAN_NEW_AGE
-        ? 1
-        : oldOvr <= 79
-          ? rng() < 0.65
+      oldOvr <= 79
+        ? rng() < 0.65
+          ? 3
+          : 2
+        : oldOvr <= 84
+          ? rng() < 0.45
             ? 3
             : 2
-          : oldOvr <= 84
-            ? rng() < 0.45
-              ? 3
-              : 2
-            : 2;
-    const cappedDelta = Math.min(stepUp, Math.max(stepUp >= 2 ? 2 : 1, 93 - oldOvr));
+          : 2;
+    const cappedDelta = Math.min(stepUp, Math.max(2, 93 - oldOvr));
     const updated = applyOffseasonDeltaToPlayer({
       player,
       newAge,
@@ -491,6 +520,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
     else if (perf.tier === 'strong') retireProb *= 0.65;
     else if (perf.tier === 'poor' || perf.tier === 'benched') retireProb = Math.min(0.97, retireProb + 0.25);
     if (hadSevereInjury) retireProb = Math.min(0.98, retireProb + 0.20);
+    if (premonitionVeteran) retireProb *= PREMONITION_RETIRE_RELIEF;
     if (player.isRetiringThisSeason) retireProb = 1.0;
 
     if (rng() < retireProb) {
@@ -519,8 +549,52 @@ export function evaluatePlayerOffseasonEvolution(params: {
     }
   }
 
+  // 2b) v12.81.0 Veteran ⚡꿈틀: a roll for +2 / +1 / holding his OVR; otherwise the normal age curve below
+  if (premonitionVeteran) {
+    const stepUp = rollPremonitionVeteranStepUp(newAge, rng);
+    if (stepUp !== null) {
+      const delta = stepUp > 0 ? Math.min(stepUp, Math.max(1, 93 - oldOvr)) : 0;
+      const nextEffAgeP = player.position === 'GK' ? newAge - 2 : newAge;
+      const updated = applyOffseasonDeltaToPlayer({
+        player,
+        newAge,
+        ovrDelta: delta,
+        staminaDelta: delta > 0 ? 0 : -1,
+        phyDelta: delta > 0 ? 1 : 0,
+        markRetiringNextSeason: nextEffAgeP >= 39,
+      });
+      return {
+        updatedPlayer: updated,
+        change: {
+          playerId: player.id,
+          playerName: player.name,
+          clubId,
+          clubName,
+          position: player.position,
+          oldAge,
+          newAge,
+          oldOvr,
+          newOvr: updated.ovr,
+          ovrDelta: updated.ovr - oldOvr,
+          oldStamina,
+          newStamina: updated.stamina,
+          retired: false,
+          fromPremonition: true,
+          lateBloom: updated.ovr > oldOvr ? true : undefined,
+          reason:
+            updated.ovr > oldOvr
+              ? newAge >= 32
+                ? `${newAge}세 늦게 핀 꽃 · 직전 시즌 ⚡꿈틀 훈련 성과 (+${updated.ovr - oldOvr})`
+                : `직전 시즌 ⚡꿈틀 훈련 성과 (+${updated.ovr - oldOvr} 스텝업)`
+              : `직전 시즌 ⚡꿈틀 훈련으로 ${newAge}세 노화 방어 (OVR 유지)`,
+        },
+      };
+    }
+  }
+
   // 3) Age-Curve Growth / Performance-Driven Decline
   let ovrDelta = 0;
+  let lateBloom = false;
   let staminaDelta = 0;
   let phyDelta = 0;
   let reason = '전력 유지';
@@ -601,7 +675,8 @@ export function evaluatePlayerOffseasonEvolution(params: {
     // Veteran Defense Zone (30..31): high form defends decline completely!
     const defendProfile = isWorldclass || longLived;
     if (perf.tier === 'elite') {
-      ovrDelta = oldOvr <= 88 && rng() < 0.15 ? 1 : 0;
+      ovrDelta = oldOvr <= 88 && rng() < 0.2 ? 1 : 0;
+      lateBloom = ovrDelta > 0;
       staminaDelta = defendProfile ? 0 : -1;
       phyDelta = defendProfile ? 0 : -1;
       reason =
@@ -634,16 +709,22 @@ export function evaluatePlayerOffseasonEvolution(params: {
   } else if (newAge <= 34) {
     // Active Aging Zone (32..34): form still dramatically separates graceful aging vs sharp drop
     if (perf.tier === 'elite') {
-      const holdChance = longLived ? 0.72 : 0.45;
-      ovrDelta = rng() < holdChance ? 0 : -1;
+      // v12.81.0: a standout season can still bring a late bloom (+1), and holds more often
+      const bloomChance = oldOvr <= 88 ? 0.08 : 0;
+      const holdChance = longLived ? 0.72 : 0.5;
+      const r = rng();
+      ovrDelta = r < bloomChance ? 1 : r < bloomChance + holdChance ? 0 : -1;
+      lateBloom = ovrDelta > 0;
       staminaDelta = -2;
-      phyDelta = -1;
+      phyDelta = ovrDelta > 0 ? 0 : -1;
       reason =
-        ovrDelta === 0
-          ? `클래스 입증 (${perf.avgRating.toFixed(2)}) · 노화 방어!`
-          : `맹활약 (${perf.avgRating.toFixed(2)})으로 노화 최소화`;
+        ovrDelta > 0
+          ? `${newAge}세 늦게 핀 꽃 (${perf.avgRating.toFixed(2)}) +1`
+          : ovrDelta === 0
+            ? `클래스 입증 (${perf.avgRating.toFixed(2)}) · 노화 방어!`
+            : `맹활약 (${perf.avgRating.toFixed(2)})으로 노화 최소화`;
     } else if (perf.tier === 'strong') {
-      ovrDelta = longLived && rng() < 0.3 ? 0 : -1;
+      ovrDelta = rng() < (longLived ? 0.3 : 0.15) ? 0 : -1;
       staminaDelta = -(2 + (rng() < 0.5 ? 1 : 0));
       phyDelta = -2;
       reason = `양호한 시즌 (${perf.avgRating.toFixed(2)}) · 완만한 에이징`;
@@ -666,15 +747,20 @@ export function evaluatePlayerOffseasonEvolution(params: {
   } else {
     // Twilight Zone (35+): strong performance mitigates drop; poor form triggers steep decline
     if (perf.tier === 'elite') {
-      ovrDelta = -(1 + (rng() < 0.4 ? 1 : 0));
+      // v12.81.0: a standout season at 35+ can hold the line entirely
+      const r = rng();
+      ovrDelta = r < 0.35 ? 0 : -(1 + (rng() < 0.4 ? 1 : 0));
       staminaDelta = -3;
       phyDelta = -2;
-      reason = `${newAge}세 투혼 (${perf.avgRating.toFixed(2)}) · 노화 대폭 억제`;
+      reason =
+        ovrDelta === 0
+          ? `${newAge}세 투혼 (${perf.avgRating.toFixed(2)}) · 노화 방어!`
+          : `${newAge}세 투혼 (${perf.avgRating.toFixed(2)}) · 노화 대폭 억제`;
     } else if (perf.tier === 'strong') {
-      ovrDelta = -2;
+      ovrDelta = rng() < 0.12 ? 0 : -2;
       staminaDelta = -4;
       phyDelta = -3;
-      reason = `${newAge}세 노련한 활약 · 완만한 하락`;
+      reason = ovrDelta === 0 ? `${newAge}세 노련한 활약 · 기량 유지` : `${newAge}세 노련한 활약 · 완만한 하락`;
     } else if (perf.tier === 'average') {
       ovrDelta = -(2 + (rng() < 0.6 ? 1 : 0));
       staminaDelta = -(5 + Math.floor(rng() * 3));
@@ -699,8 +785,14 @@ export function evaluatePlayerOffseasonEvolution(params: {
   }
 
   // Flag players approaching certain retirement next season
+  //   v12.81.0: a 37~38 coming off a standout or strong season (or a ⚡꿈틀) is not told it is his last — he rolls again
   const nextEffAge = player.position === 'GK' ? newAge - 2 : newAge;
-  const markRetiringNextSeason = nextEffAge >= 37 || (nextEffAge === 36 && perf.tier === 'poor');
+  const formDefersRetirement =
+    perf.tier === 'elite' || perf.tier === 'strong' || premonitionVeteran;
+  const markRetiringNextSeason =
+    nextEffAge >= 39 ||
+    (nextEffAge >= 37 && !formDefersRetirement) ||
+    (nextEffAge === 36 && perf.tier === 'poor');
 
   const updated = applyOffseasonDeltaToPlayer({
     player,
@@ -727,6 +819,7 @@ export function evaluatePlayerOffseasonEvolution(params: {
       oldStamina,
       newStamina: updated.stamina,
       retired: false,
+      lateBloom: lateBloom && newAge >= 30 && updated.ovr > oldOvr ? true : undefined,
       reason,
     },
   };

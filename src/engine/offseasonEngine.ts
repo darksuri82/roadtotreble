@@ -849,11 +849,32 @@ export function buildClassicContractsList(
  */
 /**
  * v12.80.0 — a player whose contract is up for renewal this summer can leave for nothing,
- * so every club bidding for him (listing offers and big-club bids) knocks this much off his value.
+ * so clubs bidding for him knock part of his value off.
+ * v12.81.0 — how much is each club's own call: a listing offer cuts 15~45% (1 in 10 ignores the contract),
+ * a big club cuts 20~40% or, 1 in 4, splashes as if the contract ran on. The listing band shows the
+ * typical cut (30%).
  */
 export const EXPIRING_CONTRACT_SALE_DISCOUNT_PCT = 30;
-export function applyExpiringContractSaleDiscountM(valueM: number): number {
-  return Math.max(2, Math.round(valueM * (1 - EXPIRING_CONTRACT_SALE_DISCOUNT_PCT / 100)));
+export const EXPIRING_LISTING_DISCOUNT_RANGE_PCT: readonly [number, number] = [15, 45];
+export const EXPIRING_LISTING_IGNORE_CHANCE = 0.1;
+export const EXPIRING_BIG_CLUB_DISCOUNT_RANGE_PCT: readonly [number, number] = [20, 40];
+export const EXPIRING_BIG_CLUB_SPLASH_CHANCE = 0.25;
+
+export function applyExpiringContractSaleDiscountM(
+  valueM: number,
+  discountPct: number = EXPIRING_CONTRACT_SALE_DISCOUNT_PCT,
+): number {
+  return Math.max(2, Math.round(valueM * (1 - discountPct / 100)));
+}
+
+/** One club's cut for an expiring contract: 0 when it ignores the contract, else a whole % inside the range. */
+export function rollExpiringContractDiscountPct(
+  rng: () => number,
+  range: readonly [number, number],
+  ignoreChance: number,
+): number {
+  if (rng() < ignoreChance) return 0;
+  return Math.round(range[0] + rng() * (range[1] - range[0]));
 }
 
 export function generateBigClubCashBids(params: {
@@ -868,14 +889,22 @@ export function generateBigClubCashBids(params: {
   rng?: () => number;
 }): OffseasonBigClubBid[] {
   const rng = params.rng ?? Math.random;
-  const bidValueM = (p: Player): number => {
-    const mv = computeResaleValuationM(p, 2).effectiveMarketValueM;
-    return params.expiringPlayerIds?.has(p.id) ? applyExpiringContractSaleDiscountM(mv) : mv;
+  const marketValueOf = (p: Player): number => computeResaleValuationM(p, 2).effectiveMarketValueM;
+  // v12.81.0: each big club makes its own call on an expiring contract — a 20~40% cut, or 1 in 4 splashes anyway
+  const rollBidBase = (
+    p: Player,
+  ): { baseM: number; tag: Pick<OffseasonBigClubBid, 'contractExpiringDiscountPct' | 'contractExpirySplash'> } => {
+    const mv = marketValueOf(p);
+    if (!params.expiringPlayerIds?.has(p.id)) return { baseM: mv, tag: {} };
+    const pct = rollExpiringContractDiscountPct(
+      rng,
+      EXPIRING_BIG_CLUB_DISCOUNT_RANGE_PCT,
+      EXPIRING_BIG_CLUB_SPLASH_CHANCE,
+    );
+    return pct === 0
+      ? { baseM: mv, tag: { contractExpirySplash: true } }
+      : { baseM: applyExpiringContractSaleDiscountM(mv, pct), tag: { contractExpiringDiscountPct: pct } };
   };
-  const expiringTag = (p: Player) =>
-    params.expiringPlayerIds?.has(p.id)
-      ? { contractExpiringDiscountPct: EXPIRING_CONTRACT_SALE_DISCOUNT_PCT }
-      : {};
   const validPlayers = params.squad.filter((p): p is Player => p !== null);
   const gkCount = validPlayers.filter((p) => p.position === 'GK').length;
 
@@ -953,10 +982,10 @@ export function generateBigClubCashBids(params: {
     if (seededPlayer && seededBuyer) {
       usedBuyerIds.add(seededBuyer.club.id);
       usedPlayerIds.add(seededPlayer.id);
-      const mv = bidValueM(seededPlayer);
+      const { baseM, tag } = rollBidBase(seededPlayer);
       const offerCashM = Math.max(
         25,
-        Math.round(mv * (1 + Math.max(15, seeded.premiumPct) / 100)),
+        Math.round(baseM * (1 + Math.max(15, seeded.premiumPct) / 100)),
       );
       bids.push({
         id: `bid-${seededBuyer.club.id}-${seededPlayer.id}`,
@@ -964,10 +993,10 @@ export function generateBigClubCashBids(params: {
         buyingClub: seededBuyer.club,
         buyingLeagueId: seededBuyer.leagueId,
         offerCashM,
-        marketValueM: mv,
+        marketValueM: marketValueOf(seededPlayer),
         pitch: `시즌 막판부터 스카우트를 파견해 온 ${josa(seededBuyer.club.name, '이/가')} ${seededPlayer.name} 영입을 위해 €${offerCashM}M 공식 현금 오퍼를 제출했습니다.`,
         status: 'pending',
-        ...expiringTag(seededPlayer),
+        ...tag,
       });
     }
   }
@@ -985,12 +1014,14 @@ export function generateBigClubCashBids(params: {
     usedBuyerIds.add(picked.club.id);
     usedPlayerIds.add(target.id);
 
-    const mv = bidValueM(target);
+    const { baseM, tag } = rollBidBase(target);
     const mult = 1.15 + rng() * 0.2; // 1.15x .. 1.35x cash offer
-    const offerCashM = Math.max(25, Math.round(mv * mult));
+    const offerCashM = Math.max(25, Math.round(baseM * mult));
     const st = params.combinedStats[target.id];
 
-    const pitch = target.awakening
+    const pitch = tag.contractExpirySplash
+      ? `${josa(picked.club.name, '이/가')} 계약 만료를 앞둔 ${target.name}에게 몸값을 그대로 쳐주는 €${offerCashM}M 파격 현금 오퍼를 던졌습니다.`
+      : target.awakening
       ? `${josa(picked.club.name, '이/가')} 각성 폭발한 ${josa(target.name, '을/를')} 향해 €${offerCashM}M 파격 현금 영입을 제안했습니다.`
       : st && st.avgRating >= 7.25
         ? `${josa(picked.club.name, '이/가')} 직전 시즌 평점 ${josa(st.avgRating.toFixed(2), '을/를')} 기록한 ${target.name} 영입에 €${offerCashM}M을 제시했습니다.`
@@ -1002,10 +1033,10 @@ export function generateBigClubCashBids(params: {
       buyingClub: picked.club,
       buyingLeagueId: picked.leagueId,
       offerCashM,
-      marketValueM: mv,
+      marketValueM: marketValueOf(target),
       pitch,
       status: 'pending',
-      ...expiringTag(target),
+      ...tag,
     });
   }
 
@@ -1032,10 +1063,12 @@ export function estimateOffseasonListingValuation(
 ): OffseasonListingValuation {
   const age = getPlayerAge(player);
   const resaleVal = computeResaleValuationM(player, currentSeasonNumber);
-  // v12.80.0 buyers know a player whose contract is up can walk for free, so they pay less for him
-  const marketValueM = contractExpiring
-    ? applyExpiringContractSaleDiscountM(resaleVal.effectiveMarketValueM)
-    : resaleVal.effectiveMarketValueM;
+  const marketValueM = resaleVal.effectiveMarketValueM;
+  // v12.80.0 buyers know a player whose contract is up can walk for free, so they pay less for him:
+  //   the band is priced off the typical cut (each offer then rolls its own, v12.81.0)
+  const bandBaseM = contractExpiring
+    ? applyExpiringContractSaleDiscountM(marketValueM)
+    : marketValueM;
 
   // Demand & pricing adjustment by OVR, age, awakening, and recent form
   let demandScore = (player.ovr - 74) * 3.4;
@@ -1064,8 +1097,8 @@ export function estimateOffseasonListingValuation(
 
   const minMult = demandTier === 'high' ? 0.92 : demandTier === 'medium' ? 0.82 : 0.72;
   const maxMult = demandTier === 'high' ? 1.24 : demandTier === 'medium' ? 1.12 : 0.98;
-  const expectedMinM = Math.max(3, Math.round(marketValueM * minMult));
-  const expectedMaxM = Math.max(expectedMinM + 2, Math.round(marketValueM * maxMult));
+  const expectedMinM = Math.max(3, Math.round(bandBaseM * minMult));
+  const expectedMaxM = Math.max(expectedMinM + 2, Math.round(bandBaseM * maxMult));
 
   return {
     marketValueM,
@@ -1115,6 +1148,10 @@ export function generateOffseasonListingCashOffers(params: {
 
   const stats = combinedStats[player.id];
   const val = estimateOffseasonListingValuation(player, stats, currentSeasonNumber, contractExpiring);
+  // v12.81.0: offers start from the full band; an expiring contract then takes each club's own cut
+  const priceBand = contractExpiring
+    ? estimateOffseasonListingValuation(player, stats, currentSeasonNumber, false)
+    : val;
 
   // Genuine possibility of zero incoming offers!
   if (rng() * 100 > val.offerChancePct) {
@@ -1183,18 +1220,27 @@ export function generateOffseasonListingCashOffers(params: {
   const picked = shuffled.slice(0, Math.min(desiredCount, shuffled.length));
 
   const offers: OffseasonListingOffer[] = picked.map((entry, idx) => {
-    const spread = val.expectedMaxM - val.expectedMinM;
+    const spread = priceBand.expectedMaxM - priceBand.expectedMinM;
     const clubAmbitionBias = clamp((entry.strength - 78) / 10, -0.15, 0.22);
     const ratio = clamp(0.15 + rng() * 0.78 + clubAmbitionBias * 0.35, 0.0, 1.05);
+    const expiryCutPct = contractExpiring
+      ? rollExpiringContractDiscountPct(
+          rng,
+          EXPIRING_LISTING_DISCOUNT_RANGE_PCT,
+          EXPIRING_LISTING_IGNORE_CHANCE,
+        )
+      : 0;
     const offerCashM = Math.max(
       3,
-      Math.round(val.expectedMinM + spread * ratio),
+      Math.round((priceBand.expectedMinM + spread * ratio) * (1 - expiryCutPct / 100)),
     );
     const leagueLabel = LEAGUE_KOREAN_SHORT[entry.leagueId];
     const premiumPct = Math.round(((offerCashM - val.marketValueM) / Math.max(1, val.marketValueM)) * 100);
 
     const pitch =
-      premiumPct >= 10
+      contractExpiring && expiryCutPct === 0
+        ? `${josa(entry.club.name, '이/가')} 계약 만료는 신경 쓰지 않는다며 €${offerCashM}M 현금 제안을 보냈습니다.`
+        : premiumPct >= 10
         ? `${josa(entry.club.name, '이/가')} 즉시 주전 기용을 조건으로 시장가 대비 +${premiumPct}% 현금 오퍼를 제시했습니다.`
         : entry.strength >= 82
           ? `${entry.club.name} 보드진이 스쿼드 강화를 위해 €${offerCashM}M 전액 현금 영입을 요청했습니다.`
@@ -1209,6 +1255,11 @@ export function generateOffseasonListingCashOffers(params: {
       offerCashM,
       marketValueM: val.marketValueM,
       pitch,
+      ...(contractExpiring
+        ? expiryCutPct > 0
+          ? { contractExpiringDiscountPct: expiryCutPct }
+          : { contractExpiryIgnored: true }
+        : {}),
       ...(val.depreciationPct
         ? {
             depreciationPct: val.depreciationPct,

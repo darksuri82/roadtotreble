@@ -1590,15 +1590,12 @@ export function handleOffseasonSellListedPlayer(
   // Guard: never sell retiring-locked players
   if (targetPlayer.isRetiringThisSeason) return state;
 
-  // v12.80.0: the fee can never top the band the listing screen offers (expiring contracts included)
-  const contractExpiring = (off.expiringContracts ?? []).some(
-    (c) => c.player.id === playerId && c.decision === 'pending',
-  );
+  // v12.80.0: the fee can never top the band the listing screen offers
+  //   (v12.81.0: the full band — a club may ignore an expiring contract and pay it all)
   const listingBand = estimateOffseasonListingValuation(
     targetPlayer,
     state.season.allPlayerStats?.[playerId],
     off.targetSeasonNumber,
-    contractExpiring,
   );
   const listingCeilingM =
     listingBand.expectedMaxM +
