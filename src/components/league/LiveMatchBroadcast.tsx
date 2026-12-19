@@ -126,12 +126,7 @@ import {
 } from '../../engine/liveMoraleEngine';
 import { bookedPlayerIds, computeLiveMatchRatings } from '../../engine/liveMatchRatingEngine';
 import { rankBenchForSlot, resolveAssistantIdea } from '../../engine/liveAssistantAdvisor';
-import {
-  MANAGER_COMMAND_AXIS_LABEL,
-  managerCommandGrade,
-  resolveAssistantStaminaFlag,
-  resolveManagerCommandProfile,
-} from '../../engine/managerCommandEngine';
+import { resolveAssistantStaminaFlag, resolveManagerCommandProfile } from '../../engine/managerCommandEngine';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
 import type { PitchFullscreenHudSlot, PitchLiveHalfReport } from './PitchMatch2D';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
@@ -2368,19 +2363,18 @@ export function LiveMatchBroadcast({
   };
   const releasePause75 = () => setPause75ReleasedFixture(halftime.fixtureId);
 
-  // v12.78 manager moments in the commentary (my orders as they landed; display only)
+  // v12.78 manager moments in the commentary (my orders as they landed; display only; v12.79.1 without the
+  // grade tag - it never changes within a match and the 감독·효과 tab shows it)
   const managerMoments: { minute: number; text: string }[] = [];
   if (!override) {
     const nameOf = (id: string | null | undefined) =>
       id ? ([...state.starters, ...state.bench].find((p) => p?.id === id)?.name ?? null) : null;
-    const motivationTag = `${MANAGER_COMMAND_AXIS_LABEL.motivation} ${managerCommandGrade(myCommandProfile.motivation)}`;
-    const crisisTag = `${MANAGER_COMMAND_AXIS_LABEL.crisis} ${managerCommandGrade(myCommandProfile.crisis)}`;
     for (const r of myEncouragements) {
       if (r.minute > minute) continue;
       const who = r.kind === 'player' ? nameOf(r.playerId) : null;
       managerMoments.push({
         minute: r.minute,
-        text: who ? `${who} 개인 격려 · ${motivationTag}` : `${ENCOURAGEMENT_ORDERS[r.kind].label} · ${motivationTag}`,
+        text: who ? `${who} 개인 격려` : ENCOURAGEMENT_ORDERS[r.kind].label,
       });
     }
     let prevTempo: LiveTempoMode = 'balanced';
@@ -2388,7 +2382,7 @@ export function LiveMatchBroadcast({
       if (seg.fromMinute <= minute && seg.tempo !== prevTempo && seg.tempo !== 'balanced') {
         managerMoments.push({
           minute: seg.fromMinute,
-          text: `${seg.tempo === 'park' ? '잠그기' : '총공세'} · ${crisisTag}`,
+          text: seg.tempo === 'park' ? '잠그기' : '총공세',
         });
       }
       prevTempo = seg.tempo;

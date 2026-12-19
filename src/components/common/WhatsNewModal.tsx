@@ -12,7 +12,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.75.0 ~ v12.79.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.76.0 ~ v12.79.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -47,18 +47,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12790' | 'v12780' | 'v12770' | 'v12760' | 'v12750';
+type WhatsNewTabId = 'v12791' | 'v12790' | 'v12780' | 'v12770' | 'v12760';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12791', label: '감독의 순간 정리', badge: '12.79.1' },
   { id: 'v12790', label: '2D 결정력 맞춤·전술 색깔·선수 자신감·지휘 연결', badge: '12.79.0' },
   { id: 'v12780', label: '전술 상성·감독 지휘·격려와 사기·2탭 벤치·키퍼 다이빙', badge: '12.78.0' },
   { id: 'v12770', label: '멀티 개인역할·실시간 지시·조용한 자동 진행·스토리', badge: '12.77.0' },
   { id: 'v12760', label: '전술 질서·끝까지 붙는 수비·탈압박·전체화면', badge: '12.76.0' },
-  { id: 'v12750', label: '넓어진 보폭·강슛 팔·2배속 멈춤·굵은 스미어', badge: '12.75.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -113,7 +113,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12790');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12791');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -211,10 +211,29 @@ export function WhatsNewModal({
           ref={scrollRef}
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
+          {activeTab === 'v12791' && (
+            <UpdateSheet
+              version="v12.79.1"
+              isLatest
+              headline="감독의 순간은 지시만 짧게"
+              sections={[
+                {
+                  title: '중계',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">등급 표시 정리</strong>: 격려 · 개인 격려 · 총공세 · 잠그기 줄 뒤에 붙던 지휘 등급을 뺐습니다. 등급은 경기 중 바뀌지 않으니 감독·효과 탭에서 봅니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12790' && (
             <UpdateSheet
               version="v12.79.0"
-              isLatest
               headline="2D와 결과가 같은 경기를 하고, 선수는 기세를 탄다"
               sections={[
                 {
@@ -396,41 +415,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • <strong className="text-slate-200">슬로모션 · 스와이프 · 잔렉</strong>: 슬로모션은 진짜 큰 찬스에서만 걸리고, 탭 스와이프는 손가락을 따라오며, 도트 공간의 끊김과 터치 오작동을 줄였습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12750' && (
-            <UpdateSheet
-              version="v12.75.0"
-              headline="보폭은 넓게, 임팩트는 길게, 스미어는 굵게"
-              sections={[
-                {
-                  title: '보폭 · 실루엣',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">넓어진 보폭</strong>: 조깅 · 전력 질주 · 치달 · 수비 추격 · 어깨 경합의 다리를 넓게 벌리고 보폭을 다시 재, 발 미끄러짐은 그대로 0입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">펼쳐진 팔</strong>: 강슛 임팩트의 두 팔, 다이빙 캐치의 장갑, 무릎 슬라이딩의 V자 팔이 몸 밖으로 또렷이 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '2배속 · 이펙트',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">2배속 멈춤</strong>: 2배속 · 4배속에서는 공에 닿는 자세를 더 오래 보여 줍니다. 닿는 순간은 예전과 같습니다.
-                      </p>
-                      <p>
-                        • <strong className="text-slate-200">굵은 스미어</strong>: 킥 아크가 크고 굵어졌고, 개인기 터치 · 블록 · 강슛에 이펙트가 더해졌습니다.
                       </p>
                     </>
                   ),
