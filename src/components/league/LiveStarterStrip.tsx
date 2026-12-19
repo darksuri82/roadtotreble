@@ -67,6 +67,15 @@ function BookingCard() {
   return <span aria-label="경고" role="img" className="inline-block h-3 w-2.5 shrink-0 rounded-[2px] bg-amber-300" />;
 }
 
+/**
+ * v12.83 the name a narrow strip card can hold: everything after the given name ("요슈코 그바르디올"
+ * → "그바르디올", "프랭키 더 용" → "더 용"); one-word names stay as they are.
+ */
+export function stripCardName(name: string): string {
+  const parts = name.trim().split(/\s+/);
+  return parts.length >= 2 ? parts.slice(1).join(' ') : name;
+}
+
 export interface LiveStripRow {
   index: number;
   slotLabel: string;
@@ -111,6 +120,7 @@ export function LiveStarterStripCards({
             disabled={!interactive}
             aria-pressed={interactive ? isSelected : undefined}
             onClick={() => onPick(p.id)}
+            title={p.name}
             className={`min-w-0 rounded-md border px-1.5 py-1 text-left sm:px-2 transition-[transform,border-color,background-color] duration-150 ${
               interactive ? 'cursor-pointer active:scale-[0.97] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400/70' : 'cursor-default'
             } ${
@@ -137,7 +147,8 @@ export function LiveStarterStripCards({
               </span>
             </span>
             <span className="flex min-w-0 items-center gap-0.5 whitespace-nowrap text-[9px] sm:text-[10px] font-bold text-slate-100">
-              <span className="min-w-0 truncate">{p.name}</span>
+              <span className="min-w-0 truncate sm:hidden">{stripCardName(p.name)}</span>
+              <span className="hidden min-w-0 truncate sm:inline">{p.name}</span>
               {bookedIds.has(p.id) && <BookingCard />}
               {isMarker && <span className="shrink-0 text-[8px] font-black text-amber-300">마크</span>}
               {row.isFreshSub && <span className="shrink-0 text-[8px] font-black text-sky-300">IN</span>}

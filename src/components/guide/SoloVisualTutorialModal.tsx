@@ -28,6 +28,8 @@ import { ELITE_PAIR_MIN_OVR } from '../../engine/chemistryEngine';
 import { PHILOSOPHY_TARGET_MAX, PHILOSOPHY_TARGET_MIN } from '../../data/managerTraits';
 import { STAFF_COACHES } from '../../engine/staffCoachEngine';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
+import { RefTagChips } from '../tactics/RefTagChips';
+import { TEMPO_REFERENCE } from '../tactics/touchlineReference';
 import { TeamStyleFingerprint } from '../tactics/TeamStylePanel';
 import {
   ADAPTATION_HISTORY_WINDOW,
@@ -43,6 +45,9 @@ import { openSystemGuide } from './guideNavigation';
 export const SOLO_TUTORIAL_STORAGE_KEY = 'rtt_solo_tutorial_dismissed_v1';
 
 /** v12.79 card: how many times a side knocks for the same chances (strong vs weak keeper, illustrative). */
+/** v12.83: the same gain / cost tags the live quick reference shows for an all-out push */
+const TUTORIAL_ALL_OUT_TAGS = TEMPO_REFERENCE.find((e) => e.id === 'all_out')?.tags ?? [];
+
 const V1279_VOLUME = [
   { label: '좋은 키퍼 상대', knocks: 7, note: '더 두드림' },
   { label: '약한 키퍼 상대', knocks: 4, note: '덜 두드림' },
@@ -524,6 +529,44 @@ function Step4Visual() {
             <span className="rounded border border-amber-400/50 bg-amber-950/90 px-1 text-amber-200">배후ST</span>
           </div>
         </div>
+      </div>
+
+      {/* v12.83.0: 경기 중 전술 콘솔 · 빠른 참고 태그 · 작전 성과 헤드라인 (실제 화면과 같은 모양) */}
+      <div className="rounded-md bg-panel p-2.5 space-y-1.5">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+          <span className="text-slate-300">경기 중 전술 콘솔 · 작전 성과</span>
+          <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+            v12.83
+          </span>
+        </div>
+        <div className="rounded bg-canvas px-2 py-1.5 space-y-1.5" aria-hidden="true">
+          <div className="grid grid-cols-4 border-b border-line text-center text-[9.5px] font-extrabold">
+            <span className="border-b-2 border-emerald-400 pb-1 text-emerald-200">지시</span>
+            <span className="pb-1 text-slate-400">격려</span>
+            <span className="pb-1 text-slate-400">마크</span>
+            <span className="pb-1 text-slate-400">역할</span>
+          </div>
+          <div className="flex min-w-0 flex-wrap items-center gap-1 text-[9px] font-bold">
+            <span className="inline-flex items-center gap-1 text-slate-200 whitespace-nowrap">
+              <Flame className="w-3 h-3 shrink-0 text-rose-300" />
+              총공세
+            </span>
+          </div>
+          <RefTagChips tags={TUTORIAL_ALL_OUT_TAGS} />
+        </div>
+        <div className="rounded bg-canvas px-2 py-1.5 space-y-1" aria-hidden="true">
+          <p className="flex items-start gap-1.5 text-[10px] font-bold leading-snug text-slate-100 break-keep">
+            <Target className="mt-0.5 w-3 h-3 shrink-0 text-emerald-300" />
+            0-1로 끌려가던 62분, 꺼내 든 총공세가 끝내 동점을 만들었다
+          </p>
+          <div className="flex flex-wrap gap-1 pl-[18px] text-[8.5px] font-bold tabular-nums">
+            <span className="rounded border border-emerald-400/35 bg-emerald-500/10 px-1 text-emerald-200">찬스 2:3 → 5:3</span>
+            <span className="rounded border border-emerald-400/35 bg-emerald-500/10 px-1 text-emerald-200">이후 골 1:0</span>
+          </div>
+        </div>
+        <p className="text-[10px] leading-snug text-slate-400 break-keep">
+          경기 중 지시·격려·마크·역할은 한 콘솔에서 바꿉니다. <span className="font-bold text-slate-300">?</span>를 누르면 얻는 것과 치르는 대가가 태그로 정리됩니다.
+        </p>
       </div>
 
       {/* v12.82.0: 경기 후 전술 리포트의 '내 전술 흔적' 한 줄 (실제 카드와 같은 모양) */}
@@ -1978,7 +2021,7 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
     headline: `5구역 수싸움 · 2D 터치라인 개입 · 상단 📰 뉴스 활용`,
     bullets: [
       `같은 포메이션·전술을 약 ${ADAPTATION_HISTORY_WINDOW}경기 연속 반복하면 파훼 경계(${EXPOSURE_DANGER_THRESHOLD}+)에 도달하지만, 포메이션이나 전술 하나만 바꿔도 크게 내려갑니다. 원래 조합으로 바로 돌아가면 다시 올라갑니다.`,
-      '2D 중계 하단에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·속도·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
+      '2D 중계의 전술 콘솔에서 [잠그기·균형·총공세] 템포 전환과 상대 에이스 1:1 밀착 마크(수비·속도·피지컬·체력 기반 ★최적/✓추천 표시)를 실시간 지휘하세요. 점유율·xG·슈팅 등 경기 지표는 상한 없이 전력과 전술에 따라 실축처럼 반영됩니다.',
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다. 패스가 날아오는 동안 다음 동작을 미리 읽어 원터치·힐패스·플릭으로 바로 이어 주기도 합니다.',
       '5대 전술은 2D 경기에서 모양부터 다릅니다. 점유는 좁은 패스 길과 원터치, 게겐프레싱은 가장 높은 라인과 2~3명 동시 압박, 역습은 촘촘한 블록과 하프라인에 남는 공격수, 측면 공격은 넓은 폭과 이른 크로스, 밸런스는 경기 흐름에 맞춰 기어를 바꿉니다.',
       '새 역할 4종: 폴스 9가 내려와 센터백을 끌어내면 윙어가 그 뒤로 뛰고, 박스 투 박스는 두 박스를 오가며, 섀도 스트라이커는 늦게 박스로 들어가고, 턱인 풀백은 반대편 풀백이 올라가면 좁혀 3백을 만듭니다. 원터치 연계와 압박 탈출은 정해진 장면이 아니라 선수의 IQ·패스·호흡에서 나옵니다.',

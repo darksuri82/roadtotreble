@@ -1,6 +1,7 @@
 import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
+import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { TACTICS } from '../../engine/tacticEngine';
 import type { YouthMatchGrowthEvent } from '../../types/game';
 import type { Club, MatchResult } from '../../types/league';
@@ -49,6 +50,8 @@ export function MatchReportPanel({
         ? 'LOSS'
         : 'DRAW';
 
+  // v12.83 the closing lines read the record's goals (older saves wrote them before the pitch's goals)
+  const timelineEvents = restampScoreLines(sortRecordEvents(match.events), match.homeTeamId, match.awayTeamId);
   const homeGoalEvents = match.events.filter(
     (e) => e.type === 'goal' && e.teamId === home.id,
   );
@@ -335,7 +338,7 @@ export function MatchReportPanel({
 
       {subTab === 'timeline' ? (
         <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg bg-canvas p-2.5 text-xs">
-          {match.events.map((ev, idx) => {
+          {timelineEvents.map((ev, idx) => {
             const evClub = clubsById[ev.teamId];
             return (
               <div

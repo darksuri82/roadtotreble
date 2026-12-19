@@ -129,8 +129,10 @@ import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 import { josa } from '../../utils/josa';
+import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
 
 type SeasonTab = 'match' | 'cup' | 'squad' | 'clubhouse' | 'standings' | 'transfer';
+const SEASON_TAB_ORDER: readonly SeasonTab[] = ['match', 'cup', 'squad', 'clubhouse', 'standings', 'transfer'];
 type RecordSubTab = 'goals' | 'assists' | 'cleanSheets' | 'rating';
 type SkipFlowState = 'idle' | 'running' | 'paused_for_transfer' | 'prompt_resume';
 type LiveAutoResumeReason = 'cup' | 'live_match' | 'transfer' | 'injury';
@@ -192,12 +194,22 @@ export function SeasonDashboard() {
     loadMatchdayWalkinMode(),
   );
   const [matchdayRoomOpen, setMatchdayRoomOpen] = useState<boolean>(false);
-  const [activeTab, setActiveTabRaw] = useState<SeasonTab>('match');
+  const [tabView, setTabView] = useState<{ tab: SeasonTab; dir: TabSlideDir }>({
+    tab: 'match',
+    dir: 'fade',
+  });
+  const activeTab = tabView.tab;
+  const tabPanelClass = TAB_SLIDE_CLASS[tabView.dir];
   const [squadInitialTab, setSquadInitialTab] =
     useState<SquadRightPanelTab>('tactics');
   const setActiveTab = useCallback(
     (next: SeasonTab) => {
-      setActiveTabRaw(next);
+      setTabView((prev) => {
+        if (prev.tab === next) return prev;
+        const from = SEASON_TAB_ORDER.indexOf(prev.tab);
+        const to = SEASON_TAB_ORDER.indexOf(next);
+        return { tab: next, dir: to > from ? 'right' : 'left' };
+      });
       setBlockingModalFlags({ leagueTransferTabActive: next === 'transfer' });
     },
     [setBlockingModalFlags],
@@ -1199,21 +1211,37 @@ export function SeasonDashboard() {
           return (
             <div className="space-y-1.5">
               <nav
-                className={`grid border-b border-line ${
+                aria-label="시즌 메뉴"
+                className={`relative grid border-b border-line ${
                   navTabs.length === 6 ? 'grid-cols-6' : 'grid-cols-5'
                 }`}
               >
+                {(() => {
+                  const idx = navTabs.findIndex((t) => t.id === activeTab);
+                  if (idx < 0) return null;
+                  return (
+                    <span
+                      aria-hidden
+                      className="seg-underline -bottom-px bg-emerald-400"
+                      style={{
+                        width: `${100 / navTabs.length}%`,
+                        transform: `translateX(${idx * 100}%)`,
+                      }}
+                    />
+                  );
+                })()}
                 {navTabs.map((t) => {
                   const active = activeTab === t.id;
                   return (
                     <button
                       key={t.id}
                       type="button"
+                      aria-current={active ? 'page' : undefined}
                       onClick={() => setActiveTab(t.id)}
-                      className={`-mb-px inline-flex min-h-10 items-center justify-center gap-0.5 sm:gap-1 border-b-2 px-0.5 sm:px-2 py-2 text-[11px] sm:text-[13px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
+                      className={`inline-flex min-h-10 items-center justify-center gap-0.5 sm:gap-1 px-0.5 sm:px-2 py-2 text-[11px] sm:text-[13px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 ${
                         active
-                          ? 'border-emerald-400 text-white'
-                          : 'border-transparent text-slate-400 hover:text-slate-200'
+                          ? 'text-white'
+                          : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
                       <span className={`hidden md:inline-flex shrink-0 ${active ? 'text-emerald-300' : 'opacity-70'}`}>
@@ -1233,7 +1261,7 @@ export function SeasonDashboard() {
 
               <div
                 className={`grid gap-1.5 ${
-                  showNewsTab ? 'grid-cols-3' : 'grid-cols-2'
+                  showNewsTab ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'
                 }`}
               >
                 {showNewsTab && (
@@ -1420,7 +1448,7 @@ export function SeasonDashboard() {
 
       {/* TAB 1: 경기장/일정 */}
       {activeTab === 'match' && (
-        <div className="relative">
+        <div className={`relative ${tabPanelClass}`}>
           {activeSpotlightStopNotice && (
             <div
               id="spotlight-skip-stop-banner"
@@ -1886,6 +1914,7 @@ export function SeasonDashboard() {
 
       {/* TAB 2: 스쿼드/전술 (좌측 포메이션 · 우측 선수 전술/훈련장/아카데미/기록 전환) */}
       {activeTab === 'squad' && (
+        <div className={tabPanelClass}>
         <SquadManagerModal
           key={`squad-${squadInitialTab}`}
           embedded
@@ -1909,10 +1938,12 @@ export function SeasonDashboard() {
               : undefined
           }
         />
+        </div>
       )}
 
       {/* TAB 2.5: 클럽하우스 & 훈련장 캠퍼스 RPG (솔로 커리어/왕조 전용) */}
       {activeTab === 'clubhouse' && showClubhouseTab && (
+        <div className={tabPanelClass}>
         <ClubhouseCampusView
           paused={
             newsModalOpen ||
@@ -1945,11 +1976,12 @@ export function SeasonDashboard() {
           onOpenTrophyCabinet={handleOpenTrophyCabinet}
           onInspectPlayer={(playerId) => setInspectedPlayer({ playerId })}
         />
+        </div>
       )}
 
       {/* TAB 3: 순위/기록 (5대 리그 전환 지원) */}
       {activeTab === 'standings' && (
-        <div className="space-y-4">
+        <div className={`space-y-4 ${tabPanelClass}`}>
           {/* 5대 리그 전환 탭 */}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="hud-title text-sm">
@@ -2143,7 +2175,7 @@ export function SeasonDashboard() {
 
       {/* TAB: 자국 컵 토너먼트 */}
       {activeTab === 'cup' && season.cup && (
-        <div className="space-y-4">
+        <div className={`space-y-4 ${tabPanelClass}`}>
           {isNextCupMatch && (
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-500/50 bg-amber-950/20 p-3 sm:p-4">
               <div className="min-w-0">
@@ -2188,7 +2220,7 @@ export function SeasonDashboard() {
 
       {/* TAB 4: 이적시장 */}
       {activeTab === 'transfer' && (
-        <div className="space-y-5">
+        <div className={`space-y-5 ${tabPanelClass}`}>
           {season.transferMarket.isOpen ? (
             <TransferMarketModal embedded />
           ) : (

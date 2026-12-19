@@ -59,6 +59,10 @@ export function diffTouchlineInterventions(params: {
       minute,
       kind: 'mark',
       label: nextMark ? `${nextMark.targetPlayerName || '에이스'} 마크` : '마크 해제',
+      // v12.83 the marked player, so the report can tell what he did afterwards
+      ...(nextMark?.targetPlayerId
+        ? { playerId: nextMark.targetPlayerId, playerName: nextMark.targetPlayerName || undefined }
+        : {}),
     });
   }
   const prevFocus = prev?.focus ?? null;
@@ -173,6 +177,44 @@ function jokerLine(
   return { playerName, goals, assists };
 }
 
+/** v12.83 the score on the board just before a minute (an own goal counts for the side it was scored for) */
+function scoreAt(
+  events: readonly MatchEvent[],
+  myTeamId: string,
+  minute: number,
+): { scoreForAt: number; scoreAgainstAt: number } {
+  let scoreForAt = 0;
+  let scoreAgainstAt = 0;
+  for (const e of events) {
+    if (e.type !== 'goal' || e.minute >= minute) continue;
+    if (e.teamId === myTeamId) scoreForAt += 1;
+    else scoreAgainstAt += 1;
+  }
+  return { scoreForAt, scoreAgainstAt };
+}
+
+/** v12.83 what the marked player did from the mark to the end (his goals, and the chances he had) */
+function markLine(
+  events: readonly MatchEvent[],
+  myTeamId: string,
+  playerId: string,
+  playerName: string,
+  fromMinute: number,
+): { targetName: string; targetGoalsAfter: number; targetChancesAfter: number } {
+  let targetGoalsAfter = 0;
+  let targetChancesAfter = 0;
+  for (const e of events) {
+    if (e.minute < fromMinute || e.teamId === myTeamId || e.scorerId !== playerId) continue;
+    if (e.type === 'goal' && !e.isOwnGoal) {
+      targetGoalsAfter += 1;
+      targetChancesAfter += 1;
+    } else if (e.type === 'chance') {
+      targetChancesAfter += 1;
+    }
+  }
+  return { targetName: playerName, targetGoalsAfter, targetChancesAfter };
+}
+
 function net(t: WindowTally): number {
   return t.chancesFor - t.chancesAgainst + (INTERVENTION_GOAL_WEIGHT - 1) * (t.goalsFor - t.goalsAgainst);
 }
@@ -191,15 +233,23 @@ export function computeInterventionImpacts(params: {
   const { events, myTeamId, endMinute } = params;
   const byMinute = new Map<
     number,
-    { kinds: LiveInterventionKind[]; labels: string[]; sub: { id: string; name: string } | null }
+    {
+      kinds: LiveInterventionKind[];
+      labels: string[];
+      sub: { id: string; name: string } | null;
+      mark: { id: string; name: string } | null;
+    }
   >();
   for (const it of params.interventions) {
-    const g = byMinute.get(it.minute) ?? { kinds: [], labels: [], sub: null };
+    const g = byMinute.get(it.minute) ?? { kinds: [], labels: [], sub: null, mark: null };
     if (!g.labels.includes(it.label)) {
       g.kinds.push(it.kind);
       g.labels.push(it.label);
     }
     if (it.kind === 'sub' && it.playerId && !g.sub) g.sub = { id: it.playerId, name: it.playerName ?? '' };
+    if (it.kind === 'mark' && it.playerId && !g.mark) {
+      g.mark = { id: it.playerId, name: it.playerName ?? it.label.replace(/\s*마크$/, '') };
+    }
     byMinute.set(it.minute, g);
   }
   const items: InterventionImpactItem[] = [];
@@ -233,6 +283,8 @@ export function computeInterventionImpacts(params: {
       xgForAfter: round2(after.xgFor),
       xgAgainstAfter: round2(after.xgAgainst),
       ...(g.sub ? { joker: jokerLine(events, myTeamId, g.sub.id, g.sub.name, minute) } : {}),
+      ...scoreAt(events, myTeamId, minute),
+      ...(g.mark ? { mark: markLine(events, myTeamId, g.mark.id, g.mark.name, minute) } : {}),
     });
   }
   return items

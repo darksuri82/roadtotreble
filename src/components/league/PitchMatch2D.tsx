@@ -249,6 +249,8 @@ export interface PitchLiveHalfReport {
 /** v12.76 where the parent portals the fullscreen HUD controls, and how it leaves fullscreen. */
 export interface PitchFullscreenHudSlot {
   el: HTMLDivElement;
+  /** v12.83 the console dock under the pitch (the touchline orders); null until it has mounted */
+  dockEl: HTMLDivElement | null;
   exit: () => void;
 }
 
@@ -682,11 +684,26 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     setFullscreenMode('off');
   }, []);
   const isFullscreen = fullscreenMode !== 'off';
+  // v12.83 two slots (the HUD row on top, the console dock under the pitch) published as one
+  const hudElRef = useRef<HTMLDivElement | null>(null);
+  const dockElRef = useRef<HTMLDivElement | null>(null);
+  const publishHudSlot = useCallback(() => {
+    const el = hudElRef.current;
+    onFullscreenHudSlot?.(el ? { el, dockEl: dockElRef.current, exit: exitFullscreen } : null);
+  }, [onFullscreenHudSlot, exitFullscreen]);
   const hudSlotRef = useCallback(
     (el: HTMLDivElement | null) => {
-      onFullscreenHudSlot?.(el ? { el, exit: exitFullscreen } : null);
+      hudElRef.current = el;
+      publishHudSlot();
     },
-    [onFullscreenHudSlot, exitFullscreen],
+    [publishHudSlot],
+  );
+  const dockSlotRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      dockElRef.current = el;
+      publishHudSlot();
+    },
+    [publishHudSlot],
   );
   const renderAssetsRef = useRef<PitchRenderAssetCache | null>(renderAssets);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -5847,6 +5864,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           style={isPixelBroadcastMode(viewMode) ? { imageRendering: 'pixelated' } : undefined}
         />
       </div>
+
+      {isFullscreen && onFullscreenHudSlot && (
+        <div ref={dockSlotRef} className="relative shrink-0 border-t border-line bg-[#0a1222]" />
+      )}
     </div>
   );
 });

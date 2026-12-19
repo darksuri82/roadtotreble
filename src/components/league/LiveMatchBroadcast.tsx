@@ -3,10 +3,14 @@ import {
   ArrowLeftRight,
   BookOpen,
   Check,
+  CircleHelp,
   FastForward,
+  Flame,
+  Lock,
   Pause,
   Play,
   Radio,
+  Scale,
   SlidersHorizontal,
   Star,
   Target,
@@ -18,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { getClubManager } from '../../data/aiManagers';
 import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
@@ -42,12 +46,14 @@ import {
 import type { PitchSimLiveMetrics } from '../../engine/pitchSimTypes';
 import { applyLiveSecondHalf } from '../../engine/liveResolveMerge';
 import type { LiveHalfOutcome } from '../../engine/liveResolveMerge';
+import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { isLiveResolvedEventType } from '../../engine/pitchLiveResolve';
 import { PitchRenderAssetCache, resolveMatchKitColors } from '../../engine/pitchPixelSprites';
 import {
   computePlayerStaminaPct,
   getPlayerStaminaStat,
   getStaminaPenalty,
+  MAN_MARK_STAMINA_MULT,
   MAX_MATCH_SUBS,
 } from '../../engine/staminaEngine';
 import {
@@ -63,7 +69,6 @@ import {
 } from '../../engine/unifiedTacticsEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
-import { InfoHelpButton } from '../common/InfoHelpButton';
 import type { PlayerConditionMap } from '../../types/condition';
 import type {
   ChemistryResult,
@@ -102,6 +107,10 @@ import { TacticsGuideModal } from '../common/TacticsGuideModal';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { PlayerTacticsPanel } from '../tactics/PlayerTacticsPanel';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
+import { SegmentedTabs } from '../common/SegmentedTabs';
+import { LiveTouchlineQuickRef, type QuickRefSection } from './LiveTouchlineQuickRef';
+import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { PitchMatch2D } from './PitchMatch2D';
 import {
   LiveAssistantBar,
@@ -260,6 +269,11 @@ interface LiveMatchBroadcastProps {
 }
 
 type BroadcastSpeed = 1 | 2 | 4;
+/** v12.83 the touchline console's tabs, in screen order */
+type LiveConsoleTab = 'orders' | 'encourage' | 'mark' | 'roles';
+const LIVE_CONSOLE_TAB_ORDER: readonly LiveConsoleTab[] = ['orders', 'encourage', 'mark', 'roles'];
+/** v12.83 where the console sits: under the pitch, beside it (1024px+), in the locker room, in the fullscreen dock */
+type ConsolePlacement = 'below' | 'side' | 'locker' | 'dock';
 
 // v12.76 the memoised 2D pitch re-rendered on every broadcast render (a new starters array, metrics
 // object and touchline fallback each time). These hand back the previous reference while the contents
@@ -421,8 +435,16 @@ export function LiveMatchBroadcast({
   const lockedSpeed = override?.lockSpeed;
   // v12.77 a synced PvP clock (both screens play the same minute) never pauses for a picker
   const syncedPvpClock = Boolean(override && lockedSpeed !== undefined);
-  // v12.77 the in-match mini tactics tab under the pitch (orders · roles)
-  const [miniTab, setMiniTab] = useState<'orders' | 'roles'>('orders');
+  // v12.83 the touchline console's tab (지시 · 격려 · 마크 · 역할) and the way its panel slid in
+  const [consoleView, setConsoleView] = useState<{ tab: LiveConsoleTab; dir: TabSlideDir }>({
+    tab: 'orders',
+    dir: 'fade',
+  });
+  // v12.83 fullscreen: whether the docked console has its panel up; the quick reference sheet
+  const [dockPanelOpen, setDockPanelOpen] = useState(false);
+  const [quickRefOpen, setQuickRefOpen] = useState(false);
+  // v12.83 from 1024px the console sits beside the pitch (above the commentary) so it is in view
+  const isLgViewport = useMediaQuery('(min-width: 1024px)');
   const [speed, setSpeed] = useState<BroadcastSpeed>(lockedSpeed ?? 1);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => pitchMatchSfx.isMuted());
   const effectiveSpeed: BroadcastSpeed = lockedSpeed ?? speed;
@@ -961,12 +983,19 @@ export function LiveMatchBroadcast({
           return ev.minute <= minute;
         })
         .map(({ ev }) => ev);
-    if (liveHalfEvents.length === 0) return recorded;
-    return [...recorded, ...liveHalfEvents.map((e) => e.event)]
-      .map((ev, i) => ({ ev, i }))
-      .sort((a, b) => a.ev.minute - b.ev.minute || a.i - b.i)
-      .map(({ ev }) => ev);
+    // v12.83 the closing lines read the goals the list shows (the scoreboard's), and an added-time goal
+    // is listed before the whistle
+    const homeId = halftime?.homeTeamId ?? '';
+    const awayId = halftime?.awayTeamId ?? '';
+    if (liveHalfEvents.length === 0) return restampScoreLines(recorded, homeId, awayId);
+    return restampScoreLines(
+      sortRecordEvents([...recorded, ...liveHalfEvents.map((e) => e.event)]),
+      homeId,
+      awayId,
+    );
   }, [
+    halftime?.homeTeamId,
+    halftime?.awayTeamId,
     indexedEvents,
     phase,
     minute,
@@ -2174,7 +2203,6 @@ export function LiveMatchBroadcast({
     phase === 'extra_time' ||
     phase === 'extra_time_2';
   const showMiniRoleTab = isLivePlayPhase && canEditPlayerTactics;
-  const activeMiniTab = showMiniRoleTab ? miniTab : 'orders';
   const liveOrderStatus = override?.liveOrderStatus ?? null;
   const pendingLiveOrder = liveOrderStatus?.pending ?? null;
   const latestPlayedLiveOrder =
@@ -2453,236 +2481,229 @@ export function LiveMatchBroadcast({
     .sort((a, b) => a.minute - b.minute || a.order - b.order)
     .map((x) => x.item);
 
-  const touchlineBarNode = canUseTouchline ? (
-    <div className="mt-1.5 rounded-lg border border-line bg-canvas px-2 py-1.5 sm:px-2.5 space-y-1.5">
-      {(showMiniRoleTab || pendingLiveOrder || latestPlayedLiveOrder) && (
-        <div className="flex items-center justify-between gap-1.5">
-          {showMiniRoleTab ? (
-            <div className="inline-flex shrink-0 items-center rounded-md bg-panel p-0.5" role="tablist" aria-label="경기 중 전술">
-              {(
-                [
-                  { id: 'orders' as const, label: '지시' },
-                  { id: 'roles' as const, label: '역할' },
-                ] as const
-              ).map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={activeMiniTab === tab.id}
-                  onClick={() => setMiniTab(tab.id)}
-                  className={`inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-                    activeMiniTab === tab.id
-                      ? 'bg-hover text-white border border-line-strong'
-                      : 'border border-transparent text-slate-400 hover:text-slate-200'
-                  }`}
-                >
-                  {tab.label}
-                  {tab.id === 'roles' && (
-                    <span className="font-mono text-[9.5px] text-sky-300 tabular-nums">
-                      {myIndividualRoles.length}/{MAX_INDIVIDUAL_ROLES}
-                    </span>
-                  )}
-                </button>
-              ))}
-            </div>
-          ) : (
-            <span />
-          )}
-          {pendingLiveOrder ? (
-            <span className="hud-chip min-w-0 truncate border-sky-400/40 bg-sky-500/10 text-sky-200" aria-live="polite">
-              {pendingLiveOrder.atMinute !== null
-                ? `${pendingLiveOrder.atMinute}' 적용`
-                : (pendingLiveOrder.note ?? '다음 휴식 때 반영')}{' '}
-              ·{' '}
-              {pendingLiveOrder.label}
-            </span>
-          ) : latestPlayedLiveOrder ? (
-            <span
-              className={`hud-chip min-w-0 truncate ${
-                latestPlayedLiveOrder.mine
-                  ? 'border-line-strong text-slate-300'
-                  : 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+  // v12.83 the touchline console: tempo on top, then 지시 · 격려 · 마크 · 역할 as tabs with one panel at
+  // a time. Under the pitch on phones, beside it from 1024px, docked under the pitch in fullscreen.
+  const consoleTabs: { id: LiveConsoleTab; label: string; badge?: ReactNode; buttonId: string }[] = [
+    { id: 'orders', label: '지시', buttonId: 'live-console-tab-orders' },
+    ...(canEncourageUi
+      ? [
+          {
+            id: 'encourage' as const,
+            label: '격려',
+            buttonId: 'live-console-tab-encourage',
+            badge: (
+              <span className="font-mono text-[9.5px] tabular-nums text-slate-500">
+                {encourageAvail.teamLeft}/{TEAM_ENCOURAGE_MAX}
+              </span>
+            ),
+          },
+        ]
+      : []),
+    {
+      id: 'mark',
+      label: '마크',
+      buttonId: 'live-console-tab-mark',
+      badge:
+        activeMarkTarget && activeMarkMarker ? (
+          <span aria-label="마크 중" className="h-1.5 w-1.5 shrink-0 rounded-full bg-amber-300" />
+        ) : undefined,
+    },
+    ...(showMiniRoleTab
+      ? [
+          {
+            id: 'roles' as const,
+            label: '역할',
+            buttonId: 'live-console-tab-roles',
+            badge: (
+              <span className="font-mono text-[9.5px] tabular-nums text-sky-300">
+                {myIndividualRoles.length}/{MAX_INDIVIDUAL_ROLES}
+              </span>
+            ),
+          },
+        ]
+      : []),
+  ];
+  const activeConsoleTab: LiveConsoleTab = consoleTabs.some((t) => t.id === consoleView.tab)
+    ? consoleView.tab
+    : 'orders';
+  const selectConsoleTab = (next: LiveConsoleTab) => {
+    if (next !== 'mark' && manMarkPickerOpen) setManMarkPickerOpen(false);
+    setConsoleView((prev) => {
+      if (prev.tab === next) return prev;
+      const from = LIVE_CONSOLE_TAB_ORDER.indexOf(prev.tab);
+      const to = LIVE_CONSOLE_TAB_ORDER.indexOf(next);
+      return { tab: next, dir: to > from ? 'right' : 'left' };
+    });
+  };
+  // fullscreen dock: the active tab again folds the panel away, another tab opens it on that tab
+  const handleDockTab = (next: LiveConsoleTab) => {
+    if (dockPanelOpen && next === activeConsoleTab) {
+      setDockPanelOpen(false);
+      if (manMarkPickerOpen) setManMarkPickerOpen(false);
+      return;
+    }
+    selectConsoleTab(next);
+    setDockPanelOpen(true);
+  };
+  const quickRefSection: QuickRefSection =
+    activeConsoleTab === 'orders' ? 'focus' : activeConsoleTab === 'encourage' ? 'encourage' : 'mark';
+  const quickRefActiveIds = [
+    currentTouchline.tempo,
+    ...(activeFocus ? [activeFocus] : []),
+    ...(activeMarkTarget && activeMarkMarker ? ['mark'] : []),
+  ];
+  const tempoTone = currentTouchline.tempo === 'park' ? 'sky' : currentTouchline.tempo === 'all_out' ? 'rose' : 'neutral';
+  const tempoItems = [
+    {
+      id: 'park' as LiveTempoMode,
+      label: '잠그기',
+      icon: <Lock className="h-3 w-3 shrink-0" />,
+      title: '라인을 내려 리드를 지킵니다',
+      buttonId: 'live-tempo-park',
+    },
+    {
+      id: 'balanced' as LiveTempoMode,
+      label: '균형',
+      icon: <Scale className="h-3 w-3 shrink-0" />,
+      title: '기본 전술 템포',
+      buttonId: 'live-tempo-balanced',
+    },
+    {
+      id: 'all_out' as LiveTempoMode,
+      label: '총공세',
+      icon: <Flame className="h-3 w-3 shrink-0" />,
+      title: '수비 숫자를 줄이고 몰아칩니다',
+      buttonId: 'live-tempo-all_out',
+    },
+  ];
+
+  const renderTouchlineConsole = (placement: ConsolePlacement): ReactNode => {
+    if (!canUseTouchline) return null;
+    const isDock = placement === 'dock';
+    const narrow = placement === 'side';
+
+    const statusChip = pendingLiveOrder ? (
+      <span className="hud-chip min-w-0 truncate border-sky-400/40 bg-sky-500/10 text-sky-200" aria-live="polite">
+        {pendingLiveOrder.atMinute !== null
+          ? `${pendingLiveOrder.atMinute}' 적용`
+          : (pendingLiveOrder.note ?? '다음 휴식 때 반영')}{' '}
+        · {pendingLiveOrder.label}
+      </span>
+    ) : latestPlayedLiveOrder ? (
+      <span
+        className={`hud-chip min-w-0 truncate ${
+          latestPlayedLiveOrder.mine
+            ? 'border-line-strong text-slate-300'
+            : 'border-amber-400/40 bg-amber-500/10 text-amber-200'
+        }`}
+        aria-live="polite"
+      >
+        {latestPlayedLiveOrder.minute}' {latestPlayedLiveOrder.mine ? '내 지시' : '상대'} · {latestPlayedLiveOrder.label}
+      </span>
+    ) : null;
+
+    const tempoControl = (
+      <SegmentedTabs
+        items={tempoItems}
+        value={currentTouchline.tempo}
+        onChange={handleSetTouchlineTempo}
+        ariaLabel="템포"
+        size="sm"
+        tone={tempoTone}
+        semantics="toggle"
+        className={isDock ? 'min-w-0 flex-1 sm:w-[13.5rem] sm:flex-none' : 'min-w-0 flex-1'}
+      />
+    );
+
+    const quickRefButton = (
+      <button
+        type="button"
+        onClick={() => setQuickRefOpen(true)}
+        aria-label="터치라인 빠른 참고"
+        title="빠른 참고"
+        className="inline-flex h-9 w-9 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-md border border-line-strong bg-panel text-slate-400 transition-colors duration-150 hover:border-emerald-400/45 hover:text-emerald-200 cursor-pointer"
+      >
+        <CircleHelp className="h-3.5 w-3.5" />
+      </button>
+    );
+
+    const ordersPanel = (
+      <div
+        className="grid grid-cols-5 gap-1"
+        role="group"
+        aria-label="경기 중 지시"
+      >
+        {LIVE_FOCUS_UI.map((opt) => {
+          const isActive = activeFocus === opt.id;
+          return (
+            <button
+              key={opt.id}
+              id={`live-focus-${opt.id}`}
+              type="button"
+              title={opt.title}
+              aria-pressed={isActive}
+              onClick={() => handleSetLiveFocus(opt.id)}
+              className={`flex min-h-11 min-w-0 flex-col items-center justify-center gap-1 rounded-md border px-0.5 py-1 transition-colors duration-150 cursor-pointer ${
+                isActive
+                  ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
+                  : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
               }`}
-              aria-live="polite"
             >
-              {latestPlayedLiveOrder.minute}' {latestPlayedLiveOrder.mine ? '내 지시' : '상대'} ·{' '}
-              {latestPlayedLiveOrder.label}
-            </span>
-          ) : null}
-        </div>
-      )}
-      {activeMiniTab === 'roles' ? (
-        <LiveRoleQuickPanel
-          starters={state.starters}
-          formation={state.formation}
-          managerTraitId={state.manager.traitId}
-          individualRoles={myIndividualRoles}
-          onAssignRole={handleQuickAssignRole}
-        />
-      ) : (
-      <>
-      <div className="flex flex-wrap items-center justify-between gap-1.5">
-        <div className="inline-flex items-center rounded-md bg-panel p-0.5">
-          {(
-            [
-              {
-                id: 'park' as LiveTempoMode,
-                label: '🔒 잠그기',
-                title: '수비 라인 하강 · 블록 압축 (양 팀 xG 하락)',
-                activeCls:
-                  'bg-sky-500/15 text-sky-200 border border-sky-400/50',
-              },
-              {
-                id: 'balanced' as LiveTempoMode,
-                label: '⚖️ 균형',
-                title: '기본 전술 템포 유지',
-                activeCls:
-                  'bg-hover text-white border border-line-strong',
-              },
-              {
-                id: 'all_out' as LiveTempoMode,
-                label: '🔥 총공세',
-                title: '전방 압박·박스 침투 극대화 (체력 소모·역습 허용↑)',
-                activeCls:
-                  'bg-rose-500/15 text-rose-200 border border-rose-400/50',
-              },
-            ] as const
-          ).map((opt) => {
-            const isActive = currentTouchline.tempo === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                title={opt.title}
-                onClick={() => handleSetTouchlineTempo(opt.id)}
-                className={`min-h-8 rounded-md px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-                  isActive
-                    ? opt.activeCls
-                    : 'border border-transparent text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex items-center gap-1.5 min-w-0">
-          {activeMarkTarget && activeMarkMarker && (
-            <span className="hud-chip hidden sm:inline-flex border-amber-400/35 bg-amber-500/10 text-amber-200">
-              {activeMarkMarker.name} → {activeMarkTarget.name}
-            </span>
-          )}
-          <button
-            type="button"
-            onClick={handleOpenManMarkPicker}
-            title="상대 공격수/미드필더 1명 전담 마크 (수비·피지컬·체력이 높은 선수일수록 강력)"
-            className={`inline-flex min-h-8 items-center gap-1 rounded-md border px-2 py-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-              activeMarkTarget && activeMarkMarker
-                ? 'border-amber-400/55 bg-amber-500/15 text-amber-200'
-                : 'border-line-strong text-slate-300 hover:border-amber-400/45 hover:text-amber-200'
-            }`}
-          >
-            <Target className="w-3 h-3 shrink-0" />
-            {activeMarkTarget && activeMarkMarker
-              ? `마크 중`
-              : '에이스 마크'}
-          </button>
-          <InfoHelpButton
-            title="2D 터치라인 개입 (템포 · 전담 마크)"
-            align="right"
-            guideTab="match"
-            items={[
-              '지시: 점유·측면·뒷공간·전방 압박 중 하나를 누르면 바로 선수들의 움직임과 패스 방향이 바뀌고, 같은 버튼을 다시 누르면 해제됩니다. 압박은 체력 ×1.18, 점유는 ×0.90.',
-              '🔒 잠그기: 라인을 낮춰 실점 억제·체력 절약(×0.78) 대신 역습·득점 기회가 감소합니다.',
-              '🔥 총공세: 전방 압박과 박스 침투를 극대화하지만 체력 소모(×1.38)와 뒷공간 위험이 커집니다.',
-              '🎯 에이스 마크: 담당 선수의 수비력·피지컬·체력·포지션(CDM/CB/풀백)·볼위너/스토퍼 성향에 따라 상대 에이스 찬스를 최대 -74%까지 봉쇄하고 팀 xG를 강하게 억제합니다. (담당자 체력 ×1.32)',
-              ...(canEncourageUi
-                ? [
-                    `격려: ${TEAM_ENCOURAGE_KINDS.map((k) => `${ENCOURAGEMENT_ORDERS[k].label}(${describeEncouragementOrder(k)})`).join(' / ')}. 경기당 ${TEAM_ENCOURAGE_MAX}회 · ${TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격 · 효과 ${ENCOURAGE_EFFECT_MINUTES}분.`,
-                    `선수 카드를 누르면 그 선수만 격려(${PLAYER_ENCOURAGE_MAX}회 · ${PLAYER_ENCOURAGE_COOLDOWN_MIN}분 간격)하고, 후반 · 연장전에는 바로 교체할 수 있습니다.`,
-                  ]
-                : []),
-            ]}
-          />
-        </div>
+              <LiveFocusGlyph focus={opt.id} dir={focusDir} />
+              <span className="max-w-full truncate text-[9.5px] font-bold leading-none">{opt.label}</span>
+            </button>
+          );
+        })}
       </div>
+    );
 
+    const encouragePanel = (
       <div className="flex items-center gap-1.5">
-        <span className="shrink-0 text-[10px] font-semibold text-slate-500">지시</span>
-        <div className="grid min-w-0 flex-1 grid-cols-5 gap-1" role="group" aria-label="경기 중 지시">
-          {LIVE_FOCUS_UI.map((opt) => {
-            const isActive = activeFocus === opt.id;
+        <div className="grid min-w-0 flex-1 grid-cols-3 gap-1" role="group" aria-label="팀 격려">
+          {TEAM_ENCOURAGE_KINDS.map((kind) => {
+            const meta = ENCOURAGEMENT_ORDERS[kind];
+            const isActive = activeTeamOrder?.kind === kind;
+            const ready = encourageAvail.teamLeft > 0 && encourageAvail.teamCooldown === 0;
             return (
               <button
-                key={opt.id}
-                id={`live-focus-${opt.id}`}
+                key={kind}
+                id={`live-encourage-${kind}`}
                 type="button"
-                title={opt.title}
+                disabled={!ready}
                 aria-pressed={isActive}
-                onClick={() => handleSetLiveFocus(opt.id)}
-                className={`flex min-h-9 min-w-0 flex-col items-center justify-center gap-0.5 rounded-md border px-0.5 py-1 transition-colors duration-150 cursor-pointer ${
+                title={`${describeEncouragementOrder(kind)} · ${ENCOURAGE_EFFECT_MINUTES}분`}
+                onClick={() => handleEncourage(kind)}
+                className={`min-h-9 min-w-0 truncate rounded-md border px-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
                   isActive
                     ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
-                    : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
+                    : ready
+                      ? 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-slate-100'
+                      : 'border-line bg-panel text-slate-600'
                 }`}
               >
-                <LiveFocusGlyph focus={opt.id} dir={focusDir} />
-                <span className="max-w-full truncate text-[9.5px] font-bold leading-none">{opt.label}</span>
+                {meta.label}
               </button>
             );
           })}
         </div>
+        <span
+          className="w-10 shrink-0 text-right text-[10.5px] font-bold tabular-nums text-slate-500"
+          title={`팀 격려 ${TEAM_ENCOURAGE_MAX}회 · ${TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격`}
+        >
+          {activeTeamOrder ? (
+            <span className="text-emerald-300">{activeTeamOrderLeft}'</span>
+          ) : encourageAvail.teamLeft > 0 && encourageAvail.teamCooldown > 0 ? (
+            `${encourageAvail.teamCooldown}'`
+          ) : (
+            `${encourageAvail.teamLeft}/${TEAM_ENCOURAGE_MAX}`
+          )}
+        </span>
       </div>
+    );
 
-      {canEncourageUi && (
-        <div className="flex items-center gap-1.5">
-          <span className="shrink-0 text-[10px] font-semibold text-slate-500">격려</span>
-          <div className="grid min-w-0 flex-1 grid-cols-3 gap-1" role="group" aria-label="팀 격려">
-            {TEAM_ENCOURAGE_KINDS.map((kind) => {
-              const meta = ENCOURAGEMENT_ORDERS[kind];
-              const isActive = activeTeamOrder?.kind === kind;
-              const ready = encourageAvail.teamLeft > 0 && encourageAvail.teamCooldown === 0;
-              return (
-                <button
-                  key={kind}
-                  id={`live-encourage-${kind}`}
-                  type="button"
-                  disabled={!ready}
-                  aria-pressed={isActive}
-                  title={`${describeEncouragementOrder(kind)} · ${ENCOURAGE_EFFECT_MINUTES}분`}
-                  onClick={() => handleEncourage(kind)}
-                  className={`min-h-8 min-w-0 truncate rounded-md border px-1 text-[10px] sm:text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
-                    isActive
-                      ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
-                      : ready
-                        ? 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-slate-100'
-                        : 'border-line bg-panel text-slate-600'
-                  }`}
-                >
-                  {meta.label}
-                </button>
-              );
-            })}
-          </div>
-          <span
-            className="w-9 shrink-0 text-right text-[10px] font-bold tabular-nums text-slate-500"
-            title={`팀 격려 ${TEAM_ENCOURAGE_MAX}회 · ${TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격`}
-          >
-            {activeTeamOrder ? (
-              <span className="text-emerald-300">{activeTeamOrderLeft}'</span>
-            ) : encourageAvail.teamLeft > 0 && encourageAvail.teamCooldown > 0 ? (
-              `${encourageAvail.teamCooldown}'`
-            ) : (
-              `${encourageAvail.teamLeft}/${TEAM_ENCOURAGE_MAX}`
-            )}
-          </span>
-        </div>
-      )}
-
-      {manMarkPickerOpen && (
-        <div className="border-t border-line pt-2 space-y-2.5">
+    const markActive = Boolean(activeMarkTarget && activeMarkMarker);
+    const markPanel = manMarkPickerOpen ? (
+      <div className="space-y-2.5">
           {/* Row 1: Opponent Target Selector */}
           <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <label className="flex items-center gap-2 flex-1 min-w-[200px]">
@@ -2719,11 +2740,11 @@ export function LiveMatchBroadcast({
           <div className="space-y-1">
             <div className="flex items-center justify-between text-[10px]">
               <span className="font-extrabold text-emerald-300">
-                마크 담당 선수 선택 (수비·피지컬·체력 적합도 순)
+                담당 선수 · 적합도 순
               </span>
               <span className="text-slate-500">★ 최적 · ✓ 추천</span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-40 overflow-y-auto pr-0.5">
+            <div className={`grid grid-cols-1 gap-1.5 max-h-40 overflow-y-auto pr-0.5 ${narrow ? '' : 'sm:grid-cols-2'}`}>
               {rankedMarkerCandidates.map(({ player, suit }) => {
                 const isSelected = player.id === draftMarkMarkerId;
                 const tierBadgeCls =
@@ -2793,10 +2814,17 @@ export function LiveMatchBroadcast({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line text-[10px]">
-            <span className="text-slate-400 break-keep">
-              적합도 높은 수비수·수미 배치 시 지역방어 손실 최소화 · 담당자 체력 소모 ×1.32
+            <span className="text-slate-500 tabular-nums">
+              담당자 체력 소모 +{Math.round((MAN_MARK_STAMINA_MULT - 1) * 100)}%
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setManMarkPickerOpen(false)}
+                className="btn-ghost min-h-7 px-2.5 text-[10.5px]"
+              >
+                취소
+              </button>
               {activeManMark && (
                 <button
                   type="button"
@@ -2816,11 +2844,167 @@ export function LiveMatchBroadcast({
             </div>
           </div>
         </div>
-      )}
-      </>
-      )}
-    </div>
-  ) : null;
+    ) : (
+      <div className="flex min-w-0 items-center gap-1.5">
+        <span
+          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md border ${
+            markActive ? 'border-amber-400/50 bg-amber-500/10 text-amber-200' : 'border-line bg-panel text-slate-500'
+          }`}
+        >
+          <Target className="h-3.5 w-3.5" />
+        </span>
+        <div className="min-w-0 flex-1">
+          {markActive && activeMarkMarker && activeMarkTarget ? (
+            <>
+              <div className="truncate text-[11.5px] font-bold text-amber-100">
+                {activeMarkMarker.name} → {activeMarkTarget.name}
+              </div>
+              <div className="text-[10px] text-slate-500">전담 마크 중</div>
+            </>
+          ) : (
+            <div className="truncate text-[11px] font-semibold text-slate-400">상대 에이스 전담 마크</div>
+          )}
+        </div>
+        {markActive && (
+          <button type="button" onClick={handleClearManMark} className="btn-ghost min-h-8 shrink-0 px-2.5 text-[11px]">
+            해제
+          </button>
+        )}
+        <button
+          type="button"
+          id="live-mark-open-btn"
+          onClick={handleOpenManMarkPicker}
+          className="btn-ghost min-h-9 sm:min-h-8 shrink-0 border-amber-400/55 px-2.5 text-[11px] text-amber-200 hover:bg-amber-500/10"
+        >
+          {markActive ? '변경' : '에이스 마크'}
+        </button>
+      </div>
+    );
+
+    const rolesPanel = (
+      <LiveRoleQuickPanel
+        starters={state.starters}
+        formation={state.formation}
+        managerTraitId={state.manager.traitId}
+        individualRoles={myIndividualRoles}
+        onAssignRole={handleQuickAssignRole}
+      />
+    );
+
+    const panel =
+      activeConsoleTab === 'encourage'
+        ? encouragePanel
+        : activeConsoleTab === 'mark'
+          ? markPanel
+          : activeConsoleTab === 'roles'
+            ? rolesPanel
+            : ordersPanel;
+
+    const quickRef = (
+      <LiveTouchlineQuickRef
+        open={quickRefOpen}
+        onClose={() => setQuickRefOpen(false)}
+        initialSection={quickRefSection}
+        dir={focusDir}
+        activeIds={quickRefActiveIds}
+        zClass={isDock ? 'z-[98]' : 'z-[70]'}
+      />
+    );
+
+    if (isDock) {
+      const canDockSub = phase === 'second_half' && !isSecondHalfDone && !override?.disableLiveSub;
+      return (
+        <div id="live-console-dock">
+          {dockPanelOpen && (
+            <div
+              className="pop-in absolute inset-x-0 bottom-full border-t border-line bg-[#0a1222] px-2.5 pb-2 pt-2 sm:px-3"
+              style={{ '--pop-origin': '50% 100%' } as CSSProperties}
+            >
+              <div className="mx-auto max-h-[46dvh] max-w-3xl overflow-y-auto overscroll-contain">
+                <div key={activeConsoleTab} className={TAB_SLIDE_CLASS[consoleView.dir]}>
+                  {panel}
+                </div>
+              </div>
+            </div>
+          )}
+          <div className="flex flex-wrap items-center gap-1.5 px-2 py-1.5 sm:flex-nowrap sm:px-3">
+            <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto">
+              {tempoControl}
+              <div className="sm:hidden">{quickRefButton}</div>
+            </div>
+            <div
+              className="grid w-full auto-cols-fr grid-flow-col gap-1 sm:flex sm:w-auto sm:shrink-0 sm:items-center"
+              role="group"
+              aria-label="터치라인 메뉴"
+            >
+              {consoleTabs.map((t) => {
+                const on = dockPanelOpen && activeConsoleTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    aria-expanded={on}
+                    onClick={() => handleDockTab(t.id)}
+                    className={`inline-flex min-h-9 sm:min-h-8 min-w-0 items-center justify-center gap-1 rounded-md border px-2 sm:px-2.5 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                      on
+                        ? 'border-emerald-400/55 bg-emerald-500/10 text-emerald-100'
+                        : 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-white'
+                    }`}
+                  >
+                    {t.label}
+                    {t.badge}
+                  </button>
+                );
+              })}
+              {canDockSub && pitchHudSlot && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    pitchHudSlot.exit();
+                    handleOpenLiveSub();
+                  }}
+                  className="inline-flex min-h-9 sm:min-h-8 min-w-0 items-center justify-center gap-1 rounded-md border border-sky-400/55 px-2 sm:px-2.5 text-[11px] font-bold whitespace-nowrap text-sky-200 transition-colors duration-150 hover:bg-sky-500/15 cursor-pointer"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5 shrink-0" />
+                  교체
+                </button>
+              )}
+            </div>
+            {statusChip && <div className="hidden min-w-0 md:flex">{statusChip}</div>}
+            <div className="ml-auto hidden shrink-0 sm:block">{quickRefButton}</div>
+          </div>
+          {quickRef}
+        </div>
+      );
+    }
+
+    return (
+      <div
+        id="live-touchline-console"
+        className={`rounded-lg border border-line bg-canvas px-2 py-1.5 sm:px-2.5 space-y-1.5 ${placement === 'side' ? '' : 'mt-1.5'}`}
+      >
+        <div className="flex items-center gap-1.5">
+          {tempoControl}
+          {quickRefButton}
+        </div>
+        {statusChip && <div className="flex min-w-0">{statusChip}</div>}
+        <SegmentedTabs
+          items={consoleTabs}
+          value={activeConsoleTab}
+          onChange={selectConsoleTab}
+          ariaLabel="경기 중 전술"
+          variant="underline"
+          size="sm"
+          tone="emerald"
+        />
+        <div key={activeConsoleTab} className={`pt-0.5 ${TAB_SLIDE_CLASS[consoleView.dir]}`}>
+          {panel}
+        </div>
+        {quickRef}
+      </div>
+    );
+  };
+
 
   const homeManagerTraitForPitch = halftime.isUserHome
     ? state.manager.traitId
@@ -3821,47 +4005,29 @@ export function LiveMatchBroadcast({
                           <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
                         )}
                       </button>
-                      {canUseTouchline && (
-                        <div className="inline-flex items-center rounded-md bg-panel p-0.5">
-                          {(
-                            [
-                              { id: 'park' as LiveTempoMode, label: '🔒 잠그기' },
-                              { id: 'balanced' as LiveTempoMode, label: '⚖️ 균형' },
-                              { id: 'all_out' as LiveTempoMode, label: '🔥 총공세' },
-                            ] as const
-                          ).map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => handleSetTouchlineTempo(opt.id)}
-                              aria-pressed={currentTouchline.tempo === opt.id}
-                              className={`min-h-8 rounded-md px-2 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-                                currentTouchline.tempo === opt.id
-                                  ? 'bg-hover text-white border border-line-strong'
-                                  : 'border border-transparent text-slate-400 hover:text-slate-200'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                      {phase === 'second_half' && !isSecondHalfDone && !override?.disableLiveSub && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            pitchHudSlot.exit();
-                            handleOpenLiveSub();
-                          }}
-                          className="btn-ghost min-h-7 border-sky-400/60 px-2 text-[11px] text-sky-200 hover:bg-sky-500/15"
-                        >
-                          <ArrowLeftRight className="w-3.5 h-3.5" />
-                          교체·전술
-                        </button>
-                      )}
+                      {(!canUseTouchline || override?.touchlineLockerOnly) &&
+                        phase === 'second_half' &&
+                        !isSecondHalfDone &&
+                        !override?.disableLiveSub && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              pitchHudSlot.exit();
+                              handleOpenLiveSub();
+                            }}
+                            className="btn-ghost min-h-7 border-sky-400/60 px-2 text-[11px] text-sky-200 hover:bg-sky-500/15"
+                          >
+                            <ArrowLeftRight className="w-3.5 h-3.5" />
+                            교체·전술
+                          </button>
+                        )}
                     </>,
                     pitchHudSlot.el,
                   )}
+                {pitchHudSlot?.dockEl &&
+                  !override?.touchlineLockerOnly &&
+                  canUseTouchline &&
+                  createPortal(renderTouchlineConsole('dock'), pitchHudSlot.dockEl)}
                 {pause75Holding && (
                   <div
                     id="live-pause75-bar"
@@ -3903,18 +4069,21 @@ export function LiveMatchBroadcast({
                     />
                   </div>
                 )}
-                {!override?.touchlineLockerOnly && touchlineBarNode}
+                {!override?.touchlineLockerOnly && !pitchHudSlot && !isLgViewport && renderTouchlineConsole('below')}
               </div>
 
-              {/* 2) Live Commentary: directly below 2D pitch on mobile, slim right column on desktop */}
-              <div className="lg:col-span-3 lg:row-span-2 rounded-lg border border-line bg-canvas p-2 sm:p-2.5 flex flex-col">
+              {/* 2) Live Commentary: directly below 2D pitch on mobile, slim right column on desktop (the
+                  touchline console above it from 1024px) */}
+              <div className="lg:col-span-3 lg:row-span-2 flex min-w-0 flex-col gap-2 sm:gap-3">
+              {!override?.touchlineLockerOnly && !pitchHudSlot && isLgViewport && renderTouchlineConsole('side')}
+              <div className="rounded-lg border border-line bg-canvas p-2 sm:p-2.5 flex flex-1 min-h-0 flex-col">
                 <div className="mb-1.5 flex items-center justify-between text-[11px] sm:text-xs shrink-0">
                   <span className="hud-title">실시간 중계</span>
                   <span className="text-[10px] sm:text-[11px] text-slate-500 tabular-nums">
                     {visibleEvents.length}건
                   </span>
                 </div>
-                <div className="max-h-28 sm:max-h-44 lg:max-h-[590px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
+                <div className="max-h-28 sm:max-h-44 lg:max-h-[430px] space-y-1 sm:space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1 text-[11px] sm:text-xs">
                   {[...commentaryItems].reverse().map((item, idx) => {
                     if (item.kind === 'moment') {
                       return (
@@ -3980,6 +4149,7 @@ export function LiveMatchBroadcast({
                     );
                   })}
                 </div>
+              </div>
               </div>
 
               {/* 3) Compact Live Starter Stamina Strip */}
@@ -4131,7 +4301,7 @@ export function LiveMatchBroadcast({
                   </div>
                 </div>
 
-                {touchlineBarNode}
+                {renderTouchlineConsole('locker')}
 
                 {/* Halftime Locker Room Sub-Tab Switcher (Solo mode: Team Tactics & Coach vs Player-Centric Tactics) */}
                 {canEditPlayerTactics && lockerRoleConfig && (

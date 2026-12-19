@@ -180,6 +180,11 @@ export interface InterventionImpactItem {
   xgAgainstAfter?: number;
   /** v12.79 a substitution in this moment: what the player who came on did afterwards */
   joker?: { playerName: string; goals: number; assists: number };
+  /** v12.83 the score when the call was made (my goals / theirs before that minute; older saves omit it) */
+  scoreForAt?: number;
+  scoreAgainstAt?: number;
+  /** v12.83 an ace mark in this moment: what the marked player did from then to the end */
+  mark?: { targetName: string; targetGoalsAfter: number; targetChancesAfter: number };
 }
 
 export interface PostMatchTacticsGrowthReport {

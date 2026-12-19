@@ -131,6 +131,11 @@ import { isTwoLegTieLevel, resolveTwoLegLeader } from './twoLegTieRules';
 export const USER_CLUB_ID = 'user-club';
 
 /** v12.78 잠그기: what the switch gives (scaled by the manager's crisis management) and what it costs. */
+/** v12.83 the ace mark's reach (read by the guides): the marked man keeps 26 ~ 56% of his threat */
+export const MAN_MARK_TARGET_MULT_FLOOR = 0.26;
+export const MAN_MARK_TARGET_MULT_CEIL = 0.56;
+export const MAN_MARK_OPP_XG_SUPPRESS_MAX = 0.36;
+
 export const TOUCHLINE_PARK_EFFECT = {
   gain: { defDelta: 1.8, oppXgPenaltyEarly: 0.17, oppXgPenaltyLate: 0.26 },
   cost: { attDelta: -1.6, midDelta: -0.6, xgBonus: -0.26, possessionBonus: -3.5 },
@@ -437,13 +442,13 @@ export function evaluateManMarkSuitability(
   const roleStyleFactor = clamp((bestRoleWeight + styleBonus) / 12, -0.6, 1.0);
   const markedMult = clamp(
     0.40 - duelEdge * 0.11 - roleStyleFactor * 0.055,
-    0.26,
-    0.56,
+    MAN_MARK_TARGET_MULT_FLOOR,
+    MAN_MARK_TARGET_MULT_CEIL,
   );
   const estOppXgSuppress = clamp(
     0.22 + duelEdge * 0.085 + roleStyleFactor * 0.045,
     0.08,
-    0.36,
+    MAN_MARK_OPP_XG_SUPPRESS_MAX,
   );
 
   return {
