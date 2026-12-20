@@ -6821,7 +6821,7 @@ export function isWideBackOverlapOn(
 }
 
 /** v12.85 the longest the man on the ball waits for an overlap (s). */
-export const OVERLAP_WAIT_MAX_SEC = 1.3;
+export const OVERLAP_WAIT_MAX_SEC = 0.85;
 
 /** v12.85 the overlap run stays called for this long after the wait (s). */
 export const OVERLAP_CALL_TAIL_SEC = 1.2;

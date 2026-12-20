@@ -323,7 +323,7 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     const runnerRecs = new Set(
       Array.from({ length: PITCH_SPRITE_FRAME_COUNT }, (_, f) => small.byCanvas.get(runner.frameSource!(f, 0)!.canvas)!),
     );
-    expect(runnerRecs.size).toBe(192); // v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 actions, v12.48 +2; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
+    expect(runnerRecs.size).toBe(210); // v12.85 +18 small gestures; v12.85 +52 motion-library bodies; v12.76 +12 duel / escape actions; v12.59 +12 ball-mastery actions; v12.58 +diving catch, block lunge; v12.57 +bicycle kick, knee slide; v12.47 +12 actions, v12.48 +2; v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions
     expect([...runnerRecs].reduce((n, r) => n + r.puts, 0)).toBe(PITCH_SPRITE_FRAME_COUNT);
     expect([...runnerRecs].reduce((n, r) => n + r.fills, 0)).toBe(0);
     const jogStart = PITCH_SPRITE_ACTION_SPECS.jog.startFrame + 2;
