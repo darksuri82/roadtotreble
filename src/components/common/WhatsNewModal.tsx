@@ -13,7 +13,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.83.0 ~ v12.86.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.83.1 ~ v12.87.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -48,18 +48,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12860' | 'v12850' | 'v12840' | 'v12831' | 'v12830';
+type WhatsNewTabId = 'v12870' | 'v12860' | 'v12850' | 'v12840' | 'v12831';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12870', label: '연장전도 경기장에서', badge: '12.87.0' },
   { id: 'v12860', label: '결과는 경기장에서·중간 합류·드림 매치', badge: '12.86.0' },
   { id: 'v12850', label: '실축 동작 52종·작은 몸짓·오버래핑', badge: '12.85.0' },
   { id: 'v12840', label: '수비 중심축·떨림 없는 연출·격려 효과음', badge: '12.84.0' },
   { id: 'v12831', label: '컵·챔스 전술 리포트·챔스 감독·효과 탭', badge: '12.83.1' },
-  { id: 'v12830', label: '경기 중 전술 콘솔·작전 성과 헤드라인', badge: '12.83.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -137,7 +137,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12860');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12870');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -247,10 +247,65 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12870' && (
+            <UpdateSheet
+              version="v12.87.0"
+              isLatest
+              headline="연장전도 경기장에서 정해집니다"
+              dek="연장 전 · 후반의 골 · 선방 · 카드도 2D 경기장에서 일어난 대로 결과가 됩니다. 120분 점수가 같을 때만 승부차기로 갑니다."
+              sections={[
+                {
+                  title: '연장 전 · 후반',
+                  body: (
+                    <>
+                      <p>
+                        • 91 ~ 105분, 106 ~ 120분도 <strong className="text-emerald-300">경기장에서 일어난 대로</strong> 정해집니다. 연장 전반은 90분의 점수 · 슈팅 · xG에서, 연장 후반은 105분 기록에서 이어 갑니다.
+                      </p>
+                      <p>
+                        • 경기장의 120분 점수(두 경기 합산 포함)가 같을 때만 승부차기로 갑니다. 차는 순서와 결과는 지금처럼 키커 · 골키퍼 능력으로 정해지고, 퇴장당한 선수는 차지 않습니다.
+                      </p>
+                      <p>
+                        • 연장 중에 바로 종료하면 본 구간은 경기장 결과, 남은 시간은 기존 계산입니다. 문자 중계로 보다가 연장 중에 2D로 들어와도 들어온 뒤부터 경기장에서 정해집니다.
+                      </p>
+                      <p>
+                        • 승부차기를 한 명씩 공개하는 동안 경기 기록에 승부차기 점수가 먼저 나오던 문제를 고쳤습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '모드별',
+                  body: (
+                    <>
+                      <p>
+                        • 싱글 시즌의 리그 · 컵 · 챔피언스리그, 스토리 모드, 드림 매치가 모두 같습니다.
+                      </p>
+                      <p>
+                        • 멀티 플레이는 두 화면이 같은 경기를 보도록 <strong className="text-sky-300">방장 기록</strong>을 함께 보는 방식을 그대로 둡니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '짧은 구간의 공격',
+                  body: (
+                    <>
+                      <p>
+                        • 연장처럼 짧은 구간이나 늦게 2D로 들어온 구간에서 약팀도 평균 팀만큼 공격하던 문제를 고쳤습니다. 최소 공격량이 구간 길이에 비례합니다.
+                      </p>
+                      <p>
+                        • 300경기 측정에서 120분까지 비겨 승부차기로 가는 비율은 경기장 43% · 기존 계산 44%로 같습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12860' && (
             <UpdateSheet
               version="v12.86.0"
-              isLatest
               headline="중간에 들어와도, 드림 매치도 결과는 경기장에서"
               dek="문자 중계에서 2D로 들어오면 그 뒤부터 골 · 선방 · 카드가 경기장에서 정해집니다. 드림 매치도 싱글 경기처럼 경기장에서 결과가 납니다."
               sections={[
@@ -473,75 +528,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 리그 1경기 스킵 결과 창이 리포트가 없는 경기에 이전 경기의 리포트를 보여 주던 문제를 고쳤습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12830' && (
-            <UpdateSheet
-              version="v12.83.0"
-              headline="경기 중 지휘는 한 콘솔로, 작전 성과는 한 문장으로"
-              dek="감독 · 효과 탭, 2D 중계의 터치라인, 경기 후 작전 성과를 다시 짰습니다. 효과와 계산은 그대로입니다."
-              sections={[
-                {
-                  title: '경기 중 전술 콘솔',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">한 곳에서</strong>: 템포(잠그기 · 균형 · 총공세)는 위 토글, 지시 · 격려 · 마크 · 역할은 아래 탭에서 바꿉니다. PC에서는 해설 옆에 붙어 스크롤 없이 보입니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">전체 화면</strong>: 경기장 아래 독에서 같은 콘솔을 쓰고, 후반에는 독에서 바로 교체합니다.
-                      </p>
-                      <p>
-                        • <strong className="text-amber-300">빠른 참고</strong>: <strong className="text-slate-200">?</strong>를 누르면 지시마다 얻는 것(초록)과 치르는 대가(붉은색)가 태그로 나옵니다. PC는 경기장 옆 오른쪽 서랍, 모바일은 아래 시트로 열리고 경기는 계속 진행됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '작전 성과 헤드라인',
-                  body: (
-                    <>
-                      <p>
-                        • &ldquo;0-1로 끌려가던 62분, 꺼내 든 총공세가 끝내 동점을 만들었다&rdquo;처럼 그때의 스코어와 이후 결과에 따라 문장이 달라집니다. 찬스 · xG · 이후 골은 작은 태그로 붙습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '감독 · 효과 탭',
-                  body: (
-                    <>
-                      <p>
-                        • 지휘 3축은 게이지로, 전술 상성은 순환도로 봅니다. 세부 수치는 접어 두고 필요할 때 펼칩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '바로잡은 것',
-                  body: (
-                    <>
-                      <p>
-                        • 스코어보드와 하프타임 · 종료 기록의 스코어가 다르게 보이던 경기를 바로잡았습니다.
-                      </p>
-                      <p>
-                        • 모바일에서 선발 체력 카드 이름과 시즌 메뉴 빠른 버튼이 잘리던 문제를 고쳤습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '화면 전환',
-                  body: (
-                    <>
-                      <p>
-                        • 탭 · 창 · 시트가 짧게 미끄러지며 바뀝니다. 기기에서 동작 줄이기를 켜면 모두 꺼집니다.
                       </p>
                     </>
                   ),

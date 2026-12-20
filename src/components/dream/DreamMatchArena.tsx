@@ -40,6 +40,7 @@ import {
   resimulateRemainingSecondHalf,
   simulateExtraTimeAndPenalties,
   simulateExtraTimeFirstHalf,
+  settleExtraTimeAfterPlay,
   simulateExtraTimeSecondHalfAndPenalties,
   simulateFirstHalf,
   simulateMatch,
@@ -88,7 +89,8 @@ import type { SlotRef } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { RouletteReelsView } from '../draft/RouletteReelsView';
-import { applyLiveHalfToHalftime } from '../../engine/liveResolveMerge';
+import { applyLiveHalfToHalftime, livePeriodMetricsOf } from '../../engine/liveResolveMerge';
+import { createMatchRng } from '../../engine/matchSeed';
 import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
@@ -1023,10 +1025,21 @@ export function DreamMatchArena() {
       chemistry,
       // v12.86 the dream match is decided on the pitch, as a solo match is
       applyLiveHalfOutcome: (outcome) => {
-        const next = applyLiveHalfToHalftime(liveHalftime, outcome);
+        // v12.87 a live extra time is settled from the pitch's 120' score (a shoot-out from the men who
+        // finished the match, rolled from the fixture's own seed so both writes agree)
+        const settle = (merged: MatchResult) =>
+          settleExtraTimeAfterPlay({
+            result: merged,
+            homeClub: userMatchClub,
+            awayClub: oppMatchBundle.club,
+            homeRoster: filledStarters,
+            awayRoster: oppMatchBundle.starters,
+            rng: createMatchRng(`${liveHalftime.fixtureId}|pens-live`),
+          });
+        const next = applyLiveHalfToHalftime(liveHalftime, outcome, settle);
         if (next === liveHalftime) return;
         liveAppliedRef.current = { base: liveHalftime, next };
-        setLiveHalftime((prev) => (prev ? applyLiveHalfToHalftime(prev, outcome) : prev));
+        setLiveHalftime((prev) => (prev ? applyLiveHalfToHalftime(prev, outcome, settle) : prev));
       },
       changeFormation: handleChangeFormation,
       optimizeHalftimeStarters: handleOptimizeHalftimeStarters,
@@ -1522,6 +1535,8 @@ export function DreamMatchArena() {
                 staminaSnapshotMinute: 90,
                 etFirstHalfResult: taggedEt1,
                 fullMatchResult: taggedEt1,
+                // v12.87 the counts the extra-time first half kicks off from (its pitch starts there)
+                etBaseMetrics: { at90: livePeriodMetricsOf(liveHalftime.fullMatchResult ?? taggedEt1) },
               }
             : prev,
         );
@@ -1626,6 +1641,7 @@ export function DreamMatchArena() {
                 touchlineTimeline: nextTimeline,
                 staminaSnapshotByPlayerId: frozen105,
                 staminaSnapshotMinute: 105,
+                etBaseMetrics: { ...prev.etBaseMetrics, at105: livePeriodMetricsOf(et1Base) },
                 fullMatchResult: {
                   ...et2Res,
                   competition: 'ucl',

@@ -379,6 +379,17 @@ export interface LivePitchTrace {
   oppAce?: LivePitchAceTrace | null;
 }
 
+/** v12.87 a match's shot counts, xG and possession at one moment (the start of an extra-time half). */
+export interface LivePeriodMetrics {
+  homeShots: number;
+  awayShots: number;
+  homeShotsOnTarget: number;
+  awayShotsOnTarget: number;
+  homeXg: number;
+  awayXg: number;
+  homePossession: number;
+}
+
 /** v12.84.0 the half-time read's inputs other than the score and xG. */
 export interface LiveHalftimeHintContext {
   oppManagerName?: string;
@@ -456,6 +467,11 @@ export interface LiveHalftimeState {
     | 'penalties';
   fullMatchResult?: MatchResult;
   etFirstHalfResult?: MatchResult;
+  /**
+   * v12.87 the match's counts when each extra-time half kicked off (90' and 105'): a live-decided
+   * extra-time half starts its pitch from them. Absent in older saves: such a half is played as before.
+   */
+  etBaseMetrics?: { at90?: LivePeriodMetrics; at105?: LivePeriodMetrics };
   /** True while solo live scoreboard is streaming this match before committing (hides fullscreen 2D modal). */
   streamAutoMode?: boolean;
   /** If user jumps into 2D broadcast mid-stream, start playback from this match minute. */

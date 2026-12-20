@@ -60,14 +60,25 @@ const V1279_CONFIDENCE = [
 ] as const;
 const V1279_MOMENTS = ['격려 적중', '총공세 적중', '잠그기 성공', '조커 적중'] as const;
 
-/** v12.85 card: four of the new motions and one small gesture (module constants, so the sprites bake once). */
-/** v12.86 card: where each mode's result comes from (the pitch, or the shared / computed record). */
+/** v12.87 card: the match's four live periods and the shoot-out, and where each mode's result comes from. */
+const V1287_PERIODS = [
+  { label: "0'–90'", note: '전 · 후반', grow: 'flex-[4]' },
+  { label: "91'–105'", note: '연장 전반', grow: 'flex-[3]' },
+  { label: "106'–120'", note: '연장 후반', grow: 'flex-[3]' },
+] as const;
+const V1287_MODES = [
+  { label: '싱글 · 컵 · 챔스', live: true },
+  { label: '스토리', live: true },
+  { label: '드림 매치', live: true },
+  { label: '멀티 · 방장 기록', live: false },
+] as const;
+/** v12.86 card: where each mode's result comes from (the pitch, or the shared record). */
 const V1286_MODES = [
   { label: '싱글', note: '경기장', live: true },
   { label: '드림 매치', note: '경기장', live: true },
   { label: '멀티', note: '방장 기록', live: false },
-  { label: '연장 · 승부차기', note: '기존 계산', live: false },
 ] as const;
+/** v12.85 card: four of the new motions and one small gesture (module constants, so the sprites bake once). */
 const V1285_ACTIONS = [
   { action: 'trap_half_turn_open', label: '하프 턴', position: 'MF' },
   { action: 'shot_trivela_outside', label: '아웃프런트 슛', position: 'FW' },
@@ -1180,6 +1191,51 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.87.0: 연장전도 경기장에서 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">연장전도 경기장에서</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.87
+            </span>
+          </div>
+          <div className="space-y-0.5 text-[9px] font-bold" aria-hidden="true">
+            <div className="flex h-8 gap-0.5 overflow-hidden rounded">
+              {V1287_PERIODS.map(({ label, note, grow }) => (
+                <div
+                  key={label}
+                  className={`${grow} flex min-w-0 flex-col items-center justify-center bg-emerald-500/20 text-emerald-200 leading-tight`}
+                >
+                  <span className="tabular-nums whitespace-nowrap">{label}</span>
+                  <span className="text-emerald-300/80 whitespace-nowrap">{note}</span>
+                </div>
+              ))}
+              <div className="flex flex-[3] min-w-0 flex-col items-center justify-center border-l-2 border-purple-300/70 bg-purple-500/15 text-purple-200 leading-tight">
+                <span className="whitespace-nowrap">PK</span>
+                <span className="text-purple-300/80 whitespace-nowrap">120&apos; 동점만</span>
+              </div>
+            </div>
+            <div className="text-slate-500">초록 = 경기장에서 정해지는 구간</div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {V1287_MODES.map(({ label, live }) => (
+              <span
+                key={label}
+                className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
+                  live
+                    ? 'border-emerald-400/35 bg-emerald-500/12 text-emerald-200'
+                    : 'border-line bg-raised text-slate-400'
+                }`}
+              >
+                {label}
+              </span>
+            ))}
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            연장 전 · 후반의 골 · 선방 · 카드도 경기장에서 정해지고, 120분 점수가 같을 때만 승부차기로 갑니다.
+          </p>
         </div>
 
         {/* v12.86.0: 결과는 경기장에서 · 중간 합류 · 드림 매치 미니 도식 */}

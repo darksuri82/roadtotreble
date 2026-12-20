@@ -44,9 +44,16 @@ import {
   resolvePitchFinalTheme,
 } from '../../engine/pitchSimEngine';
 import type { PitchSimLiveMetrics } from '../../engine/pitchSimTypes';
-import { applyLiveSecondHalf, countRecordGoals } from '../../engine/liveResolveMerge';
-import type { LiveHalfOutcome } from '../../engine/liveResolveMerge';
-import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
+import {
+  applyLiveExtraTimeHalf,
+  applyLiveSecondHalf,
+  countRecordGoals,
+  isInLivePeriod,
+  LIVE_PERIOD_END_MINUTE,
+  LIVE_PERIOD_START_MINUTE,
+} from '../../engine/liveResolveMerge';
+import type { LiveHalfOutcome, LivePeriod } from '../../engine/liveResolveMerge';
+import { hideShootoutScore, restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { isLiveResolvedEventType } from '../../engine/pitchLiveResolve';
 import { PitchRenderAssetCache, resolveMatchKitColors } from '../../engine/pitchPixelSprites';
 import {
@@ -84,6 +91,7 @@ import type {
   LiveEncouragementRecord,
   LiveFocusId,
   LiveHalftimeState,
+  LivePeriodMetrics,
   LiveSubRecord,
   LiveTempoMode,
   LiveTouchlineDirectives,
@@ -319,6 +327,8 @@ function internShallowRecord<T extends object>(slot: string, next: T | undefined
 const DEFAULT_TOUCHLINE_DIRECTIVES: LiveTouchlineDirectives = { tempo: 'balanced', manMark: null };
 /** v12.77 the longest the 90' call waits for a mid-half order the host is still playing */
 const MP_FULL_TIME_HOLD_MAX_MS = 6000;
+/** v12.87 the minute each live period's clock kicks off at (a later start is a join from the stream) */
+const LIVE_PERIOD_KICKOFF_MINUTE: Readonly<Record<LivePeriod, number>> = { 1: 0, 2: 46, 3: 91, 4: 106 };
 const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
 /** v12.76 the opponent side's chemistry for the pitch, recomputed only when its inputs change. */
 function internChemistry(slot: string, args: Parameters<typeof calculateChemistry>): ReturnType<typeof calculateChemistry> {
@@ -741,13 +751,24 @@ export function LiveMatchBroadcast({
 
   // v12.55 a half watched on the pitch is played for real: its goals / saves / chances are the pitch's,
   // and they become the match record. v12.86 also a half joined midway from the match stream: the
-  // record stands up to the minute it was joined at, the pitch decides the rest.
+  // record stands up to the minute it was joined at, the pitch decides the rest. v12.87 the halves of
+  // extra time too (from the counts they kicked off with; an older save without them plays it as before).
+  const liveEtBase: LivePeriodMetrics | undefined =
+    phase === 'extra_time'
+      ? halftime?.etBaseMetrics?.at90
+      : phase === 'extra_time_2'
+        ? halftime?.etBaseMetrics?.at105
+        : undefined;
   const liveResolveActive = Boolean(
-    applyLiveHalfOutcome && (phase === 'first_half' || phase === 'second_half'),
+    applyLiveHalfOutcome &&
+      (phase === 'first_half' ||
+        phase === 'second_half' ||
+        ((phase === 'extra_time' || phase === 'extra_time_2') && liveEtBase)),
   );
-  const liveResolveHalf: 1 | 2 = phase === 'second_half' ? 2 : 1;
+  const liveResolveHalf: LivePeriod =
+    phase === 'second_half' ? 2 : phase === 'extra_time' ? 3 : phase === 'extra_time_2' ? 4 : 1;
   const liveJoinMinute =
-    liveResolveActive && phaseClockBounds.startMinute > (phase === 'second_half' ? 46 : 0)
+    liveResolveActive && phaseClockBounds.startMinute > LIVE_PERIOD_KICKOFF_MINUTE[liveResolveHalf]
       ? phaseClockBounds.startMinute
       : null;
   const [liveHalfEventsState, setLiveHalfEventsState] = useState<{
@@ -908,7 +929,7 @@ export function LiveMatchBroadcast({
     let liveOutcome: LiveHalfOutcome | null = null;
     if (live && liveResolveActive && applyLiveHalfOutcome && liveAppliedSessionRef.current !== simSessionKey) {
       liveAppliedSessionRef.current = simSessionKey;
-      liveOutcome = buildLiveHalfOutcome(phase === 'second_half' ? 90 : 45, live.events, live.metrics, live.trace);
+      liveOutcome = buildLiveHalfOutcome(LIVE_PERIOD_END_MINUTE[liveResolveHalf], live.events, live.metrics, live.trace);
       applyLiveHalfOutcome(liveOutcome);
     }
 
@@ -942,7 +963,23 @@ export function LiveMatchBroadcast({
 
     if (phase === 'extra_time_2') {
       setMinute(120);
-      if (halftime.fullMatchResult?.extraTime?.penalties) {
+      // v12.87 a live extra time goes to the spot when the pitch's 120' score leaves the tie level (the
+      // shoot-out itself is rolled when the half is written in)
+      const etBase = halftime.etBaseMetrics?.at105;
+      const liveEt =
+        liveOutcome && halftime.fullMatchResult && etBase
+          ? applyLiveExtraTimeHalf(halftime.fullMatchResult, liveOutcome, etBase)
+          : null;
+      const toPenalties = liveEt
+        ? isTwoLegTieLevel({
+            aggHomeBefore: halftime.aggHomeBeforeMatch,
+            aggAwayBefore: halftime.aggAwayBeforeMatch,
+            homeGoals: liveEt.homeGoals,
+            awayGoals: liveEt.awayGoals,
+            awayGoalsRule: halftime.awayGoalsRule,
+          })
+        : Boolean(halftime.fullMatchResult?.extraTime?.penalties);
+      if (toPenalties) {
         halfCompleteTimerRef.current = window.setTimeout(() => {
           enterPenaltyShootout();
         }, 440);
@@ -958,6 +995,7 @@ export function LiveMatchBroadcast({
     enterEtHalftimeLocker,
     enterPenaltyShootout,
     liveResolveActive,
+    liveResolveHalf,
     applyLiveHalfOutcome,
     simSessionKey,
     buildLiveHalfOutcome,
@@ -984,7 +1022,7 @@ export function LiveMatchBroadcast({
           // (v12.86 a half joined midway keeps the record's up to the minute it was joined at)
           if (
             liveResolveActive &&
-            ev.half === liveResolveHalf &&
+            isInLivePeriod(ev, liveResolveHalf) &&
             isLiveResolvedEventType(ev.type) &&
             (liveJoinMinute === null || ev.minute > liveJoinMinute)
           ) {
@@ -1018,13 +1056,15 @@ export function LiveMatchBroadcast({
     // is listed before the whistle
     const homeId = halftime?.homeTeamId ?? '';
     const awayId = halftime?.awayTeamId ?? '';
-    if (liveHalfEvents.length === 0) return restampScoreLines(recorded, homeId, awayId);
-    return restampScoreLines(
-      sortRecordEvents([...recorded, ...liveHalfEvents.map((e) => e.event)]),
-      homeId,
-      awayId,
-    );
+    const listed =
+      liveHalfEvents.length === 0
+        ? restampScoreLines(recorded, homeId, awayId)
+        : restampScoreLines(sortRecordEvents([...recorded, ...liveHalfEvents.map((e) => e.event)]), homeId, awayId);
+    // v12.87 the 120' line keeps the shoot-out's score to itself until the last kick is shown
+    return phase === 'penalties' && revealedPenKicks < totalPenKicks ? hideShootoutScore(listed) : listed;
   }, [
+    revealedPenKicks,
+    totalPenKicks,
     halftime?.homeTeamId,
     halftime?.awayTeamId,
     indexedEvents,
@@ -1158,33 +1198,71 @@ export function LiveMatchBroadcast({
     halftime.awayTeamId,
   );
   // v12.86 a half joined midway starts from the record's share of the minutes before the join (the
-  // stream's counts), so the pitch adds to them and the half's record reads one count
+  // stream's counts), so the pitch adds to them and the half's record reads one count. v12.87 each live
+  // period goes from its kick-off counts (start) to the record's counts at its end: the first half from
+  // nothing to the half-time counts, the second from those to full time, extra time from the counts it
+  // kicked off with (`etBaseMetrics`) to the record's.
+  const periodStartCounts: LivePeriodMetrics | null =
+    liveResolveHalf === 1
+      ? null
+      : liveResolveHalf === 2
+        ? {
+            homeShots: halftime.homeShots,
+            awayShots: halftime.awayShots,
+            homeShotsOnTarget: halftime.homeShotsOnTarget,
+            awayShotsOnTarget: halftime.awayShotsOnTarget,
+            homeXg: halftime.homeXg,
+            awayXg: halftime.awayXg,
+            homePossession: halftime.homePossession,
+          }
+        : (liveEtBase ?? null);
+  const periodEndCounts: LivePeriodMetrics =
+    liveResolveHalf === 1 || !fullResult
+      ? {
+          homeShots: halftime.homeShots,
+          awayShots: halftime.awayShots,
+          homeShotsOnTarget: halftime.homeShotsOnTarget,
+          awayShotsOnTarget: halftime.awayShotsOnTarget,
+          homeXg: halftime.homeXg,
+          awayXg: halftime.awayXg,
+          homePossession: halftime.homePossession,
+        }
+      : {
+          homeShots: fullResult.homeShots,
+          awayShots: fullResult.awayShots,
+          homeShotsOnTarget: fullResult.homeShotsOnTarget,
+          awayShotsOnTarget: fullResult.awayShotsOnTarget,
+          homeXg: fullResult.homeXg,
+          awayXg: fullResult.awayXg,
+          homePossession: fullResult.homePossession,
+        };
   const joinShare =
     liveJoinMinute === null
       ? 0
-      : phase === 'second_half'
-        ? Math.min(1, Math.max(0, (liveJoinMinute - 45) / 45))
-        : Math.min(1, Math.max(0, liveJoinMinute / 45));
-  const joinCount = (htVal: number, ftVal: number | undefined) =>
-    phase === 'second_half' ? htVal + Math.max(0, (ftVal ?? htVal) - htVal) * joinShare : htVal * joinShare;
+      : Math.min(
+          1,
+          Math.max(
+            0,
+            (liveJoinMinute - LIVE_PERIOD_START_MINUTE[liveResolveHalf]) /
+              (LIVE_PERIOD_END_MINUTE[liveResolveHalf] - LIVE_PERIOD_START_MINUTE[liveResolveHalf]),
+          ),
+        );
+  const joinCount = (key: Exclude<keyof LivePeriodMetrics, 'homePossession'>) => {
+    const from = periodStartCounts ? periodStartCounts[key] : 0;
+    return from + Math.max(0, periodEndCounts[key] - from) * joinShare;
+  };
   const joinedMetrics: Partial<PitchSimLiveMetrics> | undefined =
     liveJoinMinute === null
       ? undefined
       : (() => {
-          const hs = Math.max(goalsBeforePitch.home, Math.round(joinCount(halftime.homeShots, fullResult?.homeShots)));
-          const as = Math.max(goalsBeforePitch.away, Math.round(joinCount(halftime.awayShots, fullResult?.awayShots)));
-          const hsot = Math.min(
-            hs,
-            Math.max(goalsBeforePitch.home, Math.round(joinCount(halftime.homeShotsOnTarget, fullResult?.homeShotsOnTarget))),
-          );
-          const asot = Math.min(
-            as,
-            Math.max(goalsBeforePitch.away, Math.round(joinCount(halftime.awayShotsOnTarget, fullResult?.awayShotsOnTarget))),
-          );
-          const poss =
-            phase === 'second_half' && fullResult
-              ? halftime.homePossession + (fullResult.homePossession - halftime.homePossession) * joinShare
-              : halftime.homePossession;
+          const hs = Math.max(goalsBeforePitch.home, Math.round(joinCount('homeShots')));
+          const as = Math.max(goalsBeforePitch.away, Math.round(joinCount('awayShots')));
+          const hsot = Math.min(hs, Math.max(goalsBeforePitch.home, Math.round(joinCount('homeShotsOnTarget'))));
+          const asot = Math.min(as, Math.max(goalsBeforePitch.away, Math.round(joinCount('awayShotsOnTarget'))));
+          const poss = periodStartCounts
+            ? periodStartCounts.homePossession +
+              (periodEndCounts.homePossession - periodStartCounts.homePossession) * joinShare
+            : halftime.homePossession;
           return {
             homePossession: Math.round(poss),
             homeShots: hs,
@@ -1193,27 +1271,40 @@ export function LiveMatchBroadcast({
             awayShotsOnTarget: asot,
             homeSaves: Math.max(0, asot - goalsBeforePitch.away),
             awaySaves: Math.max(0, hsot - goalsBeforePitch.home),
-            homeXg: Math.round(joinCount(halftime.homeXg, fullResult?.homeXg) * 100) / 100,
-            awayXg: Math.round(joinCount(halftime.awayXg, fullResult?.awayXg) * 100) / 100,
+            homeXg: Math.round(joinCount('homeXg') * 100) / 100,
+            awayXg: Math.round(joinCount('awayXg') * 100) / 100,
           };
         })();
   const initialMetricsForPhase: Partial<PitchSimLiveMetrics> | undefined = internShallowRecord(
     'initialMetrics',
     joinedMetrics
       ? joinedMetrics
-      : isPostFirstHalf
-      ? {
-          homePossession: halftime.homePossession,
-          homeShots: halftime.homeShots,
-          awayShots: halftime.awayShots,
-          homeShotsOnTarget: halftime.homeShotsOnTarget,
-          awayShotsOnTarget: halftime.awayShotsOnTarget,
-          homeSaves: Math.max(0, halftime.awayShotsOnTarget - halftime.awayGoals),
-          awaySaves: Math.max(0, halftime.homeShotsOnTarget - halftime.homeGoals),
-          homeXg: halftime.homeXg,
-          awayXg: halftime.awayXg,
-        }
-      : undefined,
+      : liveResolveActive && liveEtBase
+        ? {
+            // v12.87 a live extra-time half kicks off from the match's counts at 90' / 105'
+            homePossession: liveEtBase.homePossession,
+            homeShots: liveEtBase.homeShots,
+            awayShots: liveEtBase.awayShots,
+            homeShotsOnTarget: liveEtBase.homeShotsOnTarget,
+            awayShotsOnTarget: liveEtBase.awayShotsOnTarget,
+            homeSaves: Math.max(0, liveEtBase.awayShotsOnTarget - goalsBeforePitch.away),
+            awaySaves: Math.max(0, liveEtBase.homeShotsOnTarget - goalsBeforePitch.home),
+            homeXg: liveEtBase.homeXg,
+            awayXg: liveEtBase.awayXg,
+          }
+        : isPostFirstHalf
+          ? {
+              homePossession: halftime.homePossession,
+              homeShots: halftime.homeShots,
+              awayShots: halftime.awayShots,
+              homeShotsOnTarget: halftime.homeShotsOnTarget,
+              awayShotsOnTarget: halftime.awayShotsOnTarget,
+              homeSaves: Math.max(0, halftime.awayShotsOnTarget - halftime.awayGoals),
+              awaySaves: Math.max(0, halftime.homeShotsOnTarget - halftime.homeGoals),
+              homeXg: halftime.homeXg,
+              awayXg: halftime.awayXg,
+            }
+          : undefined,
   );
 
   const activeSimMetrics =

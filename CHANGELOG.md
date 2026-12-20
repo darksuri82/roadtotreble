@@ -5,6 +5,31 @@
 
 ---
 
+## [v12.87.0] - 2026-12-20 — 연장전도 경기장에서
+
+경기 판정 · 밸런스(짧은 구간 공격 빈도). 세이브 구조: `LiveHalftimeState.etBaseMetrics?`(선택 필드) 추가 — 없는 예전 상태는 연장을 예전처럼 재생(부팅 시 진행 중 경기는 바로 확정되므로 실제로는 메모리 전환에서만 생김). 결정론 유지: 새 로직에 `Math.random()` 없음(승부차기는 `liveMatchRng(halftime, 'pens-live')` · 드림은 `createMatchRng(fixtureId|pens-live)`).
+
+### 연장 전 · 후반 경기장 판정 (`liveResolveMerge.ts` · `matchScoreLines.ts` · `matchEngine.ts` · `GameContext.tsx` · `LiveMatchBroadcast.tsx` · `DreamMatchArena.tsx` · `types/league.ts`)
+- `LivePeriod = 1 | 2 | 3 | 4`(3 = 91'–105', 4 = 106'–120'), `LIVE_PERIOD_START_MINUTE` · `LIVE_PERIOD_END_MINUTE`, `isInLivePeriod`(연장 이벤트는 `half: 2`라 분으로 구분). `mergeLiveHalfEvents` · `blendHalfMetric`이 기간 표를 씀.
+- `applyLiveExtraTimeHalf(result, outcome, base)`: 병합 → `restampScoreLines` → 신규 `restampExtraTimeHalftimeLine`(105' 문구 점수를 105'까지의 골로), 점수는 병합된 기록에서, 연장 골 = 전체 − 90'까지, 지표 = 경기장 + 건너뛴 몫 × (기록 − 시작값), `extraTime.etEvents` 갱신, `winnerTeamId`는 호출자가 정함.
+- `applyLiveHalfToHalftime(halftime, outcome, settle?)`가 기간 3(`extra_time`, `etBaseMetrics.at90` → `fullMatchResult` · `etFirstHalfResult` 동시 갱신) · 기간 4(`extra_time_2`, `at105` → `settle(merged)`)까지 처리.
+- 신규 `settleExtraTimeAfterPlay`: `resolveTwoLegLeader`로 승자, 동점이면 퇴장자(`collectMatchDiscipline`) 뺀 명단으로 `simulatePenaltyShootoutOnly`, 120' 종료 문구를 엔진과 같은 형식으로 새로 씀.
+- 싱글(`settleSoloLiveExtraTime`: 내 키커 `setPieceTakers.penaltyPlayerId`) · 드림 매치 연결. `START_EXTRA_TIME_BROADCAST` · `START_ET_SECOND_HALF_BROADCAST`(문자 중계의 사전 계산도 같은 경로)가 `etBaseMetrics.at90` · `at105` 기록, 전 · 후반 재진입은 비움. 멀티(`MultiplayerArena` · `MpLeagueH2HView`)는 `applyLiveHalfOutcome`이 없어 그대로.
+- 중계: `liveResolveActive`에 연장 두 하프(`liveEtBase` 있을 때), `LIVE_PERIOD_KICKOFF_MINUTE`로 합류 판정, 합류 지표는 `periodStartCounts` · `periodEndCounts` · `joinShare`. 연장 후반 종료는 경기장 120' 점수가 동점일 때만 `enterPenaltyShootout`.
+- `sortRecordEvents`가 105' · 120' 종료 문구도 그 분의 마지막에 둠(`isClosingLine`).
+- 승부차기 스포일러(기존 버그, 모든 모드): 킥 공개 중 기록 목록의 120' 문구 「운명의 승부차기(3-4)로 돌입합니다!」가 결과를 먼저 보여 줌 → `hideShootoutScore`로 `revealedPenKicks < totalPenKicks` 동안 「운명의 승부차기로 돌입합니다!」. 저장 기록 · 경기 상세는 그대로.
+
+### 짧은 구간 공격 빈도 하한 (`pitchSimEngine.ts`)
+- `Math.max(0.2, …)` → `resolveLiveXgPaceFloor(start, end) = LIVE_XG_PACE_FLOOR_PER_HALF 0.2 × min(1, 구간 분/45)`(생성 · 재계획 두 곳). 45분 전반은 그대로, 후반(46'–90') 0.1956, 연장 14분 0.062. 전에는 연장 100하프 중 85하프에서 한 팀 이상이 0.2에 걸려 약팀 공격 계획이 평균 팀 수준(약 2.9회)이었음 → 1.7회. v12.86 늦은 중간 합류 구간도 같은 문제였음.
+- 측정(실제 구단 20대진 × 15시드 = 300경기, `isKnockoutDecider`): 연장 전반 골 경기장 0.413 · 엔진 0.530, 연장 후반 0.470 · 0.463, 120' 동점 비율 43.0% · 44.3%. 같은 대진 정규 후반(46'–90') 경기장 1.56 · 엔진 1.57. 연장 전반이 조금 낮은 건 91분 체력 · 짧은 추가시간 때문(같은 14분을 46'–60'에 두면 0.487).
+
+### 테스트
+- `v1287LiveExtraTime.test.ts`(10): 기간 구분, 연장 전반 병합 · 105' 문구, 조기 종료, 승부차기 정산(퇴장자 제외 · 같은 시드 결정론), 연장 경기장 페이스, 싱글 리듀서 120'까지(동점 → 승부차기 / 리드 → 승리), 중계 · 드림 소스 핀, 문자 중계 → 연장 중 2D 합류(91'–98' 기록 유지), 공격 빈도 하한, 승부차기 점수 숨김. `v1287Release.test.ts`.
+- `v1286LiveDecidedHalves` 4번(조건식) · 6번(`settle` 인자) 갱신.
+- 전체 `npm run test` 201개 파일 · 1605개 전부 통과, `npm run lint` 0 오류, `npm run build` 통과.
+- 실브라우저(1280, 4배속, FA컵 16강): ① 90' 1-1 → 연장 전반 · 후반 2D 진행 → 105' 문구 「FUD 1 - 2 BRE」 · 120' 「FUD 2 - 4 BRE (BRE 승리!)」, 기록 점수 2-4 · 연장 골 1-3 일치. ② 90' 2-2 → 105' 「FUD 2 - 3 BRE」 → 120' 동점골 3-3 → 승부차기 3-4 → 브렌트퍼드 8강 대진 반영. 두 경기 콘솔 오류 0. 승부차기 점수 숨김은 ② 화면에서 찾은 뒤 고쳤고, 고친 뒤에는 단위 테스트로만 확인(실브라우저 승부차기 재현은 하지 않음).
+- 튜토리얼 v12.87 카드(구간 막대 0'–90' · 91'–105' · 106'–120' · PK「120' 동점만」 + 모드 칩), v12.86 카드의 「연장 · 승부차기 · 기존 계산」 칩 제거. 가이드북 v12.87 블록 · 현재 규칙 문단 · v12.86 블록「그대로인 것」 갱신.
+
 ## [v12.86.0] - 2026-12-20 — 결과는 경기장에서 · 중간 합류 · 드림 매치
 
 경기 판정 · 밸런스(공격 빈도). 세이브 구조 불변(`LiveHalfOutcome.fromMinute`는 메모리 전용 선택 필드). 결정론 유지: 새 로직에 `Math.random()` 없음(공격 시작 롤은 기존 `nextSimRng` 1회 그대로).

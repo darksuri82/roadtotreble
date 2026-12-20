@@ -6462,6 +6462,73 @@ export function simulateExtraTimeFirstHalf(params: {
 }
 
 /**
+ * v12.87 the winner of a tie whose extra time was decided on the pitch: the leader on the score (and the
+ * aggregate, with the away-goals rule where it applies), or - still level after 120' - a shoot-out rolled
+ * now, from the men who finished the match (anyone sent off in it takes no kick). The 120' line is
+ * written for the new outcome. The kicks come from `rng` (the match's own seed in the callers).
+ */
+export function settleExtraTimeAfterPlay(params: {
+  result: MatchResult;
+  homeClub: Club;
+  awayClub: Club;
+  homeRoster: Player[];
+  awayRoster: Player[];
+  homePenaltyTakerId?: string | null;
+  awayPenaltyTakerId?: string | null;
+  aggHomeBeforeMatch?: number;
+  aggAwayBeforeMatch?: number;
+  awayGoalsRule?: boolean;
+  rng: () => number;
+}): MatchResult {
+  const { result, homeClub, awayClub } = params;
+  const { sentOff } = collectMatchDiscipline(result.events);
+  const leader = resolveTwoLegLeader({
+    aggHomeBefore: params.aggHomeBeforeMatch ?? 0,
+    aggAwayBefore: params.aggAwayBeforeMatch ?? 0,
+    homeGoals: result.homeGoals,
+    awayGoals: result.awayGoals,
+    awayGoalsRule: params.awayGoalsRule ?? false,
+  });
+  let penalties: ExtraTimeInfo['penalties'] | undefined;
+  let winnerTeamId: string;
+  if (leader === 'home') winnerTeamId = homeClub.id;
+  else if (leader === 'away') winnerTeamId = awayClub.id;
+  else {
+    penalties = simulatePenaltyShootoutOnly({
+      homeClub,
+      awayClub,
+      homeRoster: params.homeRoster.filter((p) => !sentOff.has(p.id)),
+      awayRoster: params.awayRoster.filter((p) => !sentOff.has(p.id)),
+      homePenaltyTakerId: params.homePenaltyTakerId ?? null,
+      awayPenaltyTakerId: params.awayPenaltyTakerId ?? null,
+      rng: params.rng,
+    });
+    winnerTeamId = penalties.winnerTeamId;
+  }
+  const fullTime: MatchEvent = {
+    minute: 120,
+    half: 2,
+    type: 'fulltime',
+    teamId: winnerTeamId,
+    description: penalties
+      ? `연장전 종료 (${homeClub.shortName} ${result.homeGoals} - ${result.awayGoals} ${awayClub.shortName})! 운명의 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})로 돌입합니다!`
+      : `연장전 종료! ${homeClub.shortName} ${result.homeGoals} - ${result.awayGoals} ${awayClub.shortName} (${winnerTeamId === homeClub.id ? homeClub.shortName : awayClub.shortName} 승리!)`,
+  };
+  const replaceFullTime = (events: MatchEvent[]): MatchEvent[] => [
+    ...events.filter((ev) => !(ev.type === 'fulltime' && ev.minute >= 120)),
+    fullTime,
+  ];
+  const extraTime: ExtraTimeInfo = {
+    homeEtGoals: result.extraTime?.homeEtGoals ?? 0,
+    awayEtGoals: result.extraTime?.awayEtGoals ?? 0,
+    etEvents: replaceFullTime(result.extraTime?.etEvents ?? result.events.filter((ev) => ev.minute > 90)),
+    winnerTeamId,
+    ...(penalties ? { penalties } : {}),
+  };
+  return { ...result, events: replaceFullTime(result.events), extraTime };
+}
+
+/**
  * Simulates Extra Time 2nd Half (106'~120') from a completed ET 1st Half result,
  * reflecting any 105' ET halftime tactics/formation/substitution changes, and runs Penalty Shootout if still tied.
  */

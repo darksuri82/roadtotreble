@@ -151,7 +151,8 @@ describe('v12.86 a half joined midway is decided on the pitch from the join on',
   });
 
   it('4) the broadcast plays a joined half live: both halves of a solo match, the record before the join on screen', () => {
-    expect(broadcastSrc).toContain("applyLiveHalfOutcome && (phase === 'first_half' || phase === 'second_half')");
+    // (v12.87 the extra-time halves joined the condition)
+    expect(broadcastSrc).toMatch(/applyLiveHalfOutcome &&\s*\(phase === 'first_half' \|\|\s*phase === 'second_half'/);
     expect(broadcastSrc).toContain('...(liveJoinMinute !== null ? { fromMinute: liveJoinMinute } : {})');
     expect(broadcastSrc).toContain('(liveJoinMinute === null || ev.minute > liveJoinMinute)');
     // the pitch picks the half up from the record's score and its share of the counts before the join
@@ -184,7 +185,7 @@ describe('v12.86 the dream match is decided on the pitch, multiplayer keeps the 
     expect(broadcastSrc).toContain('applyLiveHalfOutcome?: (outcome: LiveHalfOutcome) => void;');
     expect(broadcastSrc).toContain('override ? (override.applyLiveHalfOutcome ?? null) : gameCtx.applyLiveHalfOutcome');
     expect(dreamSrc).toContain('applyLiveHalfOutcome: (outcome) => {');
-    expect(dreamSrc).toContain('applyLiveHalfToHalftime(liveHalftime, outcome)');
+    expect(dreamSrc).toContain('applyLiveHalfToHalftime(liveHalftime, outcome, settle)');
     // an instant finish commits the half the pitch just played in the same click
     expect(dreamSrc).toContain('applied && applied.base === liveHalftime ? applied.next : liveHalftime');
     expect(multiplayerSrc).not.toContain('applyLiveHalfOutcome');
