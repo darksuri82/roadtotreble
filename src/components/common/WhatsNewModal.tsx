@@ -13,7 +13,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.79.1 ~ v12.83.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.80.0 ~ v12.83.1';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -48,18 +48,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12830' | 'v12820' | 'v12810' | 'v12800' | 'v12791';
+type WhatsNewTabId = 'v12831' | 'v12830' | 'v12820' | 'v12810' | 'v12800';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12831', label: '컵·챔스 전술 리포트·챔스 감독·효과 탭', badge: '12.83.1' },
   { id: 'v12830', label: '경기 중 전술 콘솔·작전 성과 헤드라인', badge: '12.83.0' },
   { id: 'v12820', label: '2D에 보이는 내 전술·내 전술 흔적', badge: '12.82.0' },
   { id: 'v12810', label: '늦게 핀 꽃·은퇴 연기·만료 선수 협상', badge: '12.81.0' },
   { id: 'v12800', label: '첫 시즌 구단 전력·만료 선수 판매·꿈틀 베테랑', badge: '12.80.0' },
-  { id: 'v12791', label: '감독의 순간 정리', badge: '12.79.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -137,7 +137,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12830');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12831');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -246,10 +246,53 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12831' && (
+            <UpdateSheet
+              version="v12.83.1"
+              isLatest
+              headline="컵 · 챔스 경기에도 전술 리포트를"
+              dek="컵 대회와 챔피언스리그 경기의 전술 리포트가 그 경기 기록에 남고, 챔스 스쿼드 화면에도 감독 · 효과 탭이 생겼습니다."
+              sections={[
+                {
+                  title: '컵 · 챔스 전술 리포트',
+                  body: (
+                    <>
+                      <p>
+                        • 컵 대회와 챔피언스리그 경기가 끝나면 역할 성장 · 작전 성과 · 내 전술 흔적이 담긴 전술 리포트가 그 경기 기록에 남습니다. 직전 경기, 대진표, 경기 상세에서 볼 수 있고, 세이브에는 리그와 같이 최근 경기의 리포트가 남습니다.
+                      </p>
+                      <p>
+                        • 챔스 1경기 스킵 결과 창에도 리포트가 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '챔스 감독 · 효과 탭',
+                  body: (
+                    <>
+                      <p>
+                        • 챔스 스쿼드 화면에도 [감독·효과] 탭이 생겼습니다. 지휘 3축 게이지와 다음 챔스 상대와의 전술 상성을 리그와 똑같이 봅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '바로잡은 것',
+                  body: (
+                    <>
+                      <p>
+                        • 리그 1경기 스킵 결과 창이 리포트가 없는 경기에 이전 경기의 리포트를 보여 주던 문제를 고쳤습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12830' && (
             <UpdateSheet
               version="v12.83.0"
-              isLatest
               headline="경기 중 지휘는 한 콘솔로, 작전 성과는 한 문장으로"
               dek="감독 · 효과 탭, 2D 중계의 터치라인, 경기 후 작전 성과를 다시 짰습니다. 효과와 계산은 그대로입니다."
               sections={[
@@ -428,25 +471,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • <strong className="text-sky-300">베테랑은 줄어든다</strong>: 미각성 ⚡꿈틀의 오프시즌 스텝업은 새 시즌 나이 29세까지 +2~+3, 30~31세 +1이고, 32세 이상은 일반 노화와 은퇴 판정을 받습니다(v12.81.0부터 30세 이상은 확률).
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12791' && (
-            <UpdateSheet
-              version="v12.79.1"
-              headline="감독의 순간은 지시만 짧게"
-              sections={[
-                {
-                  title: '중계',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">등급 표시 정리</strong>: 격려 · 개인 격려 · 총공세 · 잠그기 줄 뒤에 붙던 지휘 등급을 뺐습니다. 등급은 경기 중 바뀌지 않으니 감독·효과 탭에서 봅니다.
                       </p>
                     </>
                   ),

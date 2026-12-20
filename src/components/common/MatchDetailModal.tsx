@@ -4,6 +4,7 @@ import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { TACTICS } from '../../engine/tacticEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type { Club, MatchResult } from '../../types/league';
+import type { PostMatchTacticsGrowthReport } from '../../types/tactics';
 import type { UclKnockoutTie } from '../../types/ucl';
 import { ClubTag } from './ClubTag';
 import { JerseySvg } from './JerseySvg';
@@ -21,6 +22,8 @@ export interface MatchDetailModalProps {
   onClose: () => void;
   /** v12.77 multiplayer: whose side is "mine" (single player keeps the user club) */
   myTeamId?: string;
+  /** v12.83.1 the stored tactics report of a result opened from the cup bracket or a UCL tie */
+  findReport?: (match: MatchResult) => PostMatchTacticsGrowthReport | null;
 }
 
 function MetricBar({
@@ -66,6 +69,7 @@ export function MatchDetailModal({
   onSelectPlayer,
   onClose,
   myTeamId = USER_CLUB_ID,
+  findReport,
 }: MatchDetailModalProps) {
   const hasTwoLegs = Boolean(tie && tie.stage !== 'final' && tie.leg1 && tie.leg2);
   const [selectedLeg, setSelectedLeg] = useState<1 | 2>(
@@ -122,6 +126,7 @@ export function MatchDetailModal({
 
   const tieTeamA = tie ? clubsById[tie.teamAId] : null;
   const tieTeamB = tie ? clubsById[tie.teamBId] : null;
+  const tacticsReport = activeMatch.tacticsGrowthReport ?? findReport?.(activeMatch) ?? null;
 
   return (
     <div
@@ -295,12 +300,7 @@ export function MatchDetailModal({
           )}
 
           {/* v12.14.0: Post-Match Tactical Role Resonance & Growth Report */}
-          {activeMatch.tacticsGrowthReport && (
-            <PostMatchTacticsReportCard
-              report={activeMatch.tacticsGrowthReport}
-              compact
-            />
-          )}
+          {tacticsReport && <PostMatchTacticsReportCard report={tacticsReport} compact />}
 
           {/* Scorers + Assists */}
           {(homeGoalsList.length > 0 || awayGoalsList.length > 0) && (

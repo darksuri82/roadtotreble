@@ -411,6 +411,7 @@ import {
   type UserClubProfile,
 } from '../types/game';
 import { josa } from '../utils/josa';
+import { isReportForMatch } from '../utils/tacticsReportMatch';
 import type {
   Club,
   LeagueId,
@@ -1128,15 +1129,22 @@ function mergePostMatchUpdatesToSeason(
   const tacticsReport = postCond.lastPostMatchTacticsReport ?? null;
   const attachReportToMatch = (m: MatchResult | null): MatchResult | null => {
     if (!m || !tacticsReport) return m;
-    if (
-      m.round === tacticsReport.round &&
-      (m.competition ?? 'league') === tacticsReport.competition
-    ) {
+    if (isReportForMatch(tacticsReport, m)) {
       return { ...m, tacticsGrowthReport: tacticsReport };
     }
     return m;
   };
   const nextLastUserMatch = attachReportToMatch(season.lastUserMatch);
+  // v12.83.1 the UCL screen reads its own last match: give it the report as well
+  const nextUcl =
+    season.ucl && tacticsReport?.competition === 'ucl'
+      ? (() => {
+          const attached = attachReportToMatch(season.ucl.lastUserMatch);
+          return attached === season.ucl.lastUserMatch
+            ? season.ucl
+            : { ...season.ucl, lastUserMatch: attached };
+        })()
+      : season.ucl;
   const attachToHistory = (list: MatchResult[]): MatchResult[] => {
     if (!tacticsReport || list.length === 0) return list;
     const lastIdx = list.length - 1;
@@ -1151,6 +1159,7 @@ function mergePostMatchUpdatesToSeason(
     ...season,
     ...(nextBudget ? { budgetState: nextBudget } : {}),
     lastUserMatch: nextLastUserMatch,
+    ...(nextUcl !== season.ucl ? { ucl: nextUcl } : {}),
     userMatchHistory:
       tacticsReport?.competition === 'league'
         ? attachToHistory(season.userMatchHistory)
@@ -2014,8 +2023,10 @@ function applyPostUserMatchConditionAndEvents(params: {
           ? { ...roleGrowthRes.report, turningPoints: userMatchResult.roleTurningPoints }
           : roleGrowthRes.report
         : null;
+      // v12.83.1 the match id ties the report to its own match (cup records carry the stage, not the league round)
+      const fixtureId = userMatchResult.fixtureId;
       if (interventionImpacts.length === 0 && !tacticTrace) {
-        return roleReport ? { lastPostMatchTacticsReport: roleReport } : {};
+        return roleReport ? { lastPostMatchTacticsReport: { ...roleReport, fixtureId } } : {};
       }
       const base: import('../types/tactics').PostMatchTacticsGrowthReport = roleReport ?? {
         round: round ?? season.currentRound,
@@ -2030,6 +2041,7 @@ function applyPostUserMatchConditionAndEvents(params: {
       return {
         lastPostMatchTacticsReport: {
           ...base,
+          fixtureId,
           ...(interventionImpacts.length > 0 ? { interventionImpacts } : {}),
           ...(tacticTrace ? { tacticTrace } : {}),
         },

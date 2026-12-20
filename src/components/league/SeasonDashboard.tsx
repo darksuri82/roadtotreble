@@ -129,6 +129,7 @@ import { MonthlyAwardsHistoryCard } from './MonthlyAwardsHistoryCard';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 import { josa } from '../../utils/josa';
+import { findStoredMatchReport, isReportForMatch } from '../../utils/tacticsReportMatch';
 import { TAB_SLIDE_CLASS, type TabSlideDir } from '../../hooks/useDirectionalTab';
 
 type SeasonTab = 'match' | 'cup' | 'squad' | 'clubhouse' | 'standings' | 'transfer';
@@ -2309,6 +2310,10 @@ export function SeasonDashboard() {
       {/* 1-Match Instant Skip Summary Modal */}
       {activeBlockingModal === 'quick_skip_result' && season.lastUserMatch && (() => {
         const m = season.lastUserMatch;
+        const lastReport = season.lastPostMatchTacticsReport ?? null;
+        const mReport =
+          m.tacticsGrowthReport ??
+          (lastReport && isReportForMatch(lastReport, m) ? lastReport : null);
         const home = clubsById[m.homeTeamId];
         const away = clubsById[m.awayTeamId];
         if (!home || !away) return null;
@@ -2494,12 +2499,7 @@ export function SeasonDashboard() {
                   </div>
                 )}
 
-                {(m.tacticsGrowthReport ?? season.lastPostMatchTacticsReport) && (
-                  <PostMatchTacticsReportCard
-                    report={m.tacticsGrowthReport ?? season.lastPostMatchTacticsReport}
-                    compact
-                  />
-                )}
+                {mReport && <PostMatchTacticsReportCard report={mReport} compact />}
               </div>
 
               {/* MOM + Confirm CTA */}
@@ -2760,6 +2760,7 @@ export function SeasonDashboard() {
         match={inspectedMatch}
         clubsById={clubsById}
         onSelectPlayer={(playerId) => setInspectedPlayer({ playerId })}
+        findReport={(m) => findStoredMatchReport(m, season)}
         onClose={() => setInspectedMatch(null)}
       />
 

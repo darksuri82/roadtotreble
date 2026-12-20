@@ -1,6 +1,7 @@
 import {
   Dumbbell,
   FastForward,
+  Gauge,
   GraduationCap,
   ListOrdered,
   Loader2,
@@ -143,6 +144,8 @@ import {
   type SoloUclCastProgress,
 } from './UclMulticastPopupBoard';
 import { areLiveTieOverlaysEqual } from '../../utils/liveTieOverlayEquality';
+import { findStoredMatchReport } from '../../utils/tacticsReportMatch';
+import { ManagerTacticsEffectsGuide } from '../tactics/ManagerTacticsEffectsGuide';
 
 type UclTab = 'match' | 'standings' | 'bracket' | 'stats' | 'squad' | 'clubhouse';
 type SoloUclAutoMode = 'lp' | 'ko_user' | 'ko_spectate';
@@ -272,7 +275,7 @@ export function UclDashboard() {
     setTrophyCabinetOpen(true);
   };
   const [squadRightTab, setSquadRightTabRaw] = useState<
-    'tactics' | 'training' | 'academy' | 'growth' | 'stats'
+    'tactics' | 'effects' | 'training' | 'academy' | 'growth' | 'stats'
   >('tactics');
   const [uclRolePickerPlayerId, setUclRolePickerPlayerId] = useState<string | null>(
     null,
@@ -315,8 +318,8 @@ export function UclDashboard() {
   const [inspectedClub, setInspectedClub] = useState<Club | null>(null);
 
   const squadRightTabs = useMemo<
-    readonly ('tactics' | 'training' | 'academy' | 'growth' | 'stats')[]
-  >(() => ['tactics', 'training', 'academy', 'growth', 'stats'], []);
+    readonly ('tactics' | 'effects' | 'training' | 'academy' | 'growth' | 'stats')[]
+  >(() => ['tactics', 'effects', 'training', 'academy', 'growth', 'stats'], []);
   const squadGrowth = useSquadGrowthOverview({
     starters: state.starters,
     bench: state.bench,
@@ -324,7 +327,7 @@ export function UclDashboard() {
     storageKey: state.userClub.name,
   });
   const setSquadRightTab = (
-    next: 'tactics' | 'training' | 'academy' | 'growth' | 'stats',
+    next: 'tactics' | 'effects' | 'training' | 'academy' | 'growth' | 'stats',
   ) => {
     if (next === 'growth') squadGrowth.markSeen();
     setSquadRightTabRaw(next);
@@ -1100,6 +1103,7 @@ export function UclDashboard() {
         tie={inspectedTie}
         clubsById={clubsById}
         onSelectPlayer={(playerId) => openPlayerById(playerId)}
+        findReport={(m) => findStoredMatchReport(m, season)}
         onClose={() => {
           setInspectedMatch(null);
           setInspectedTie(null);
@@ -2304,6 +2308,9 @@ export function UclDashboard() {
                     </div>
                   </div>
 
+                  {lastMatch.tacticsGrowthReport && (
+                    <PostMatchTacticsReportCard report={lastMatch.tacticsGrowthReport} compact />
+                  )}
                 </div>
 
                 {/* Modal Footer Actions */}
@@ -3288,7 +3295,7 @@ export function UclDashboard() {
                 </div>
               </div>
 
-              {/* Right: Switchable [선수 전술 | 훈련장 | 아카데미 | 목록 / 기록] Panel beside Live Formation (7 cols) */}
+              {/* Right: Switchable [선수 전술 | 감독·효과 | 훈련장 | 아카데미 | 성장 기록 | 목록 / 기록] Panel beside Live Formation (7 cols) */}
               <div
                 ref={squadRightRef}
                 {...squadRightSwipeHandlers}
@@ -3310,6 +3317,19 @@ export function UclDashboard() {
                       <span className="rounded bg-sky-500/20 px-1.5 py-px text-[9.5px] font-black text-sky-200 tabular-nums">
                         {(state.playerTactics?.individualRoles.length ?? 0)}/{MAX_INDIVIDUAL_ROLES}
                       </span>
+                    </button>
+                    <button
+                      id="ucl-squad-effects-tab-btn"
+                      type="button"
+                      onClick={() => setSquadRightTab('effects')}
+                      className={`-mb-px inline-flex min-h-8 items-center gap-1.5 border-b-2 px-2.5 py-2 text-xs font-bold transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                        squadRightTab === 'effects'
+                          ? 'border-sky-400 text-sky-100'
+                          : 'border-transparent text-slate-400 hover:text-slate-200'
+                      }`}
+                    >
+                      <Gauge className="w-3.5 h-3.5 text-sky-300" />
+                      감독·효과
                     </button>
                     <button
                       type="button"
@@ -3481,7 +3501,22 @@ export function UclDashboard() {
                     />
                     </div>
                   );
-                })() : squadRightTab === 'academy' ? (
+                })() : squadRightTab === 'effects' ? (
+                  <ManagerTacticsEffectsGuide
+                    traitId={state.manager.traitId}
+                    staffCoachId={season.staffCoach?.hiredCoachId ?? null}
+                    tactic={state.defaultTactic}
+                    opponentTactic={
+                      isUserNextMatch && nextHome && nextAway
+                        ? (nextHome.id === USER_CLUB_ID ? nextAway : nextHome).defaultTactic
+                        : null
+                    }
+                    roles={(state.playerTactics?.individualRoles ?? []).flatMap((r) => {
+                      const p = [...state.starters, ...state.bench].find((x) => x?.id === r.playerId);
+                      return p ? [{ playerName: p.name, roleId: r.roleId }] : [];
+                    })}
+                  />
+                ) : squadRightTab === 'academy' ? (
                   <AcademyPanel
                     clubName={state.userClub.name}
                     academyYouth={academyYouth}
