@@ -6,6 +6,8 @@ import type {
 import { createNullCells, PixelGrid } from './pixelGrid';
 import { SD_ART_OUTLINE, SD_EYE_COLORS, SD_MOUTH_COLORS } from './sdArtDna';
 import type { PitchSpriteAction } from './pitchSimTypes';
+import { buildV1285MotionPoses } from './pitchSdMotionLibraryPoses';
+import { buildV1285EmotePoses } from './pitchSdEmotePoses';
 
 // ============================================================================
 // v12.34.0 — 52x52 2.2-Head SD Pitch Rig, hand-crafted 2D pixel clusters
@@ -51,8 +53,10 @@ export interface SdArmPose {
   readonly ab?: number;
 }
 
-export type SdEyeMood = 'normal' | 'joy' | 'focus';
-export type SdFaceMood = 'confident' | 'determined' | 'shout' | 'joy';
+/** v12.85 squint: screwed shut in pain; low: the lids heavy, the eyes on the turf (crestfallen). */
+export type SdEyeMood = 'normal' | 'joy' | 'focus' | 'squint' | 'low';
+/** v12.85 pain: the wince, the teeth clenched; dejected: the frown of a man who has just lost something. */
+export type SdFaceMood = 'confident' | 'determined' | 'shout' | 'joy' | 'pain' | 'dejected';
 
 /** Maps each action + local frame index onto the 4 JRPG facial expressions. */
 export function resolveActionFaceMood(action: PitchSpriteAction, frame = 0): SdFaceMood {
@@ -2016,6 +2020,12 @@ function paintEye(
         if (bitmap.joy[r][k] === 'L') art.detail(place(k), baseRow + r, lash);
       }
     }
+  } else if (mood === 'squint') {
+    // v12.85 screwed shut: one hard lash line across the middle of the eye, a crease under its outer end
+    const midRow = top + (bitmap.rows.length >> 1);
+    for (let k = dropOuter; k < w; k += 1) art.detail(place(k), midRow, lash);
+    const cx = place(dropOuter);
+    if (art.kindAt(cx, midRow + 1) === K_SKIN) art.setTone(cx, midRow + 1, TONE_SH);
   } else {
     // the right eye uses its own authored rows so the white sits on its outer side while the
     // catchlight stays top-left on both eyes (one light source)
@@ -2023,14 +2033,16 @@ function paintEye(
     for (let r = 0; r < eyeRows.length; r += 1) {
       const row = eyeRows[r];
       for (let k = dropOuter; k < w; k += 1) {
-        const c = colorOf(row[k]);
+        // v12.85 heavy lids: the top row is the lid line and the eye has lost its catchlight
+        const ch = mood === 'low' ? (r === 0 ? (row[k] === '.' ? '.' : 'L') : row[k] === 'C' ? 'P' : row[k]) : row[k];
+        const c = colorOf(ch);
         if (c) art.detail(x0 + (k - dropOuter), top + r, c);
       }
     }
   }
   // a real brow on every mood frames the compact eye (grown-up footballer face); a focused /
   // shouting mood knits it one row lower
-  const knit = mood === 'focus' ? 1 : 0;
+  const knit = mood === 'focus' || mood === 'squint' ? 1 : 0;
   for (const [dy, row] of bitmap.brow) {
     const ext = row.length - w;
     for (let j = 0; j < row.length; j += 1) {
@@ -2095,6 +2107,18 @@ const SD_MOUTH_ART: Readonly<Record<SdFaceMood, Readonly<Record<FeatureView, Fea
     front: { x: 7, y: 16, rows: ['LTTTL', '.MMM.', '..L..'] },
     q: { x: 12, y: 16, rows: ['LTTL', '.MML', '..L.'] },
     side: { x: 16, y: 16, rows: ['LTT', '.ML'] },
+  },
+  // v12.85 the wince: lips drawn back off clenched teeth
+  pain: {
+    front: { x: 8, y: 16, rows: ['LTTL', '.LL.'] },
+    q: { x: 12, y: 16, rows: ['LTTL', '.LL.'] },
+    side: { x: 17, y: 16, rows: ['LT', 'L.'] },
+  },
+  // v12.85 the frown: the corners of the mouth turned down
+  dejected: {
+    front: { x: 8, y: 17, rows: ['.LL.', 'L..L'] },
+    q: { x: 12, y: 17, rows: ['.LLl', 'L..L'] },
+    side: { x: 16, y: 17, rows: ['.L', 'L.'] },
   },
 };
 
@@ -2325,6 +2349,8 @@ function paintBeard(
 
 function resolveEyeMoodFromFaceMood(faceMood: SdFaceMood): SdEyeMood {
   if (faceMood === 'joy') return 'joy';
+  if (faceMood === 'pain') return 'squint';
+  if (faceMood === 'dejected') return 'low';
   if (faceMood === 'determined' || faceMood === 'shout') return 'focus';
   return 'normal';
 }
@@ -3582,7 +3608,7 @@ function insertKeyInbetweens(keys: readonly SdPose[], after: readonly number[], 
 }
 
 /** Compact authoring for the v12.45 strips: legs [hip, knee, ab?, toe?], arms [sh, el, ab?]. */
-interface SdKeySpec {
+export interface SdKeySpec {
   readonly y?: number;
   readonly hy?: number;
   readonly ht?: number;
@@ -3723,6 +3749,8 @@ export const SD_LOOP_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpri
   'set_piece_screen_block', 'jostle_sprint', 'gk_sprint_rush', 'gk_backpedal_track', 'gk_hold_walk_cradle',
   'gk_foot_sole_bait', 'gk_smother_hold_ground', 'gk_hold_bounce', 'gk_hold_jog_scan', 'side_shuffle_hop',
   'call_for_ball', 'duel_clash', 'skill_spin', 'skill_stepover',
+  // v12.85+ the celebration runs
+  'celebrate_fist_pump', 'celebrate_airplane', 'celebrate_point_sky', 'celebrate_teammate_clap',
 ]);
 
 /** Height (screen px, + = down) the head would ride at from the body alone: the lift of a jump / flight
@@ -3779,6 +3807,8 @@ const AMP_DEFENCE: SdAmplifyGains = { leg: 1.24, knee: 1.12, arm: 1.32, spread: 
 const AMP_KEEPER: SdAmplifyGains = { leg: 1.08, knee: 1.04, arm: 1.14, spread: 1.2, lean: 1.12, twist: 1.1 };
 const AMP_CELEBRATE: SdAmplifyGains = { leg: 1.14, knee: 1.08, arm: 1.36, spread: 1.36, lean: 1.24, twist: 1.24, profile: 0.82, elbow: 0.7 };
 /** Gaits: arms, lean and twist only (legs stay on the foot-locked stride). */
+/** v12.85 the headed finishes / clearances: the header_jump gains (the neck and arms, not the legs). */
+const AMP_HEADER: SdAmplifyGains = { ...AMP_SHOT, leg: 1.1, knee: 1.06, arm: 1.2, lean: 1, twist: 1, split: 1.3, sideArmAb: 0.8 };
 const AMP_GAIT: SdAmplifyGains = { leg: 1, knee: 1, arm: 1.12, spread: 1.0, lean: 1.14, twist: 1.3, split: 1.3 };
 
 export const SD_ACTION_AMPLIFY: Readonly<Partial<Record<PitchSpriteAction, SdAmplifyGains>>> = {
@@ -3822,6 +3852,64 @@ export const SD_ACTION_AMPLIFY: Readonly<Partial<Record<PitchSpriteAction, SdAmp
   escape_chip_over_tackle: AMP_SKILL,
   escape_pass_fake: AMP_SKILL,
   escape_burst_accel: AMP_SKILL,
+  // v12.85 the motion library, by family
+  trap_back_to_goal_hold: AMP_TRAP,
+  trap_half_turn_open: AMP_TRAP,
+  trap_berbatov_cushion: AMP_TRAP,
+  trap_step_across_screen: AMP_TRAP,
+  trap_drop_shoulder_receive: AMP_TRAP,
+  trap_wedge_bounce: AMP_TRAP,
+  trap_stride_push_on: AMP_TRAP,
+  line_ride_cut_in: AMP_SKILL,
+  byline_drag_back: AMP_SKILL,
+  sole_roll_split: AMP_SKILL,
+  stutter_step_freeze: AMP_SKILL,
+  body_swerve_lean: AMP_SKILL,
+  winger_cut_inside: AMP_SKILL,
+  head_up_scan_carry: AMP_SKILL,
+  fake_cross_chop: AMP_SKILL,
+  post_up_hold: AMP_SKILL,
+  post_spin_off_shoulder: AMP_SKILL,
+  post_layoff_one_touch: AMP_SKILL,
+  shield_arm_bar_run: AMP_SKILL,
+  shield_seal_line: AMP_SKILL,
+  shot_finesse_curl: AMP_SHOT,
+  shot_trivela_outside: AMP_SHOT,
+  shot_knuckle_stab: AMP_SHOT,
+  shot_chip_scoop: AMP_SHOT,
+  shot_low_drive_laces: AMP_SHOT,
+  shot_toe_poke: AMP_SHOT,
+  shot_side_foot_place: AMP_SHOT,
+  shot_cutback_sweep: AMP_SHOT,
+  shot_half_volley: AMP_SHOT,
+  shot_side_volley: AMP_SHOT,
+  shot_header_downward: AMP_HEADER,
+  shot_glancing_header: AMP_HEADER,
+  shot_stretch_slide_finish: AMP_SHOT,
+  shot_power_laces: AMP_SHOT,
+  pass_early_cross: AMP_TEAMPLAY,
+  pass_whipped_inswing: AMP_TEAMPLAY,
+  pass_cutback_pull: AMP_TEAMPLAY,
+  pass_driven_diagonal: AMP_TEAMPLAY,
+  pass_lofted_long: AMP_TEAMPLAY,
+  pass_first_time_side: AMP_TEAMPLAY,
+  pass_low_driven_cross: AMP_TEAMPLAY,
+  clearance_hoof_volley: AMP_TEAMPLAY,
+  standing_poke_tackle: AMP_DEFENCE,
+  standing_block_tackle: AMP_DEFENCE,
+  clearance_header_power: AMP_HEADER,
+  recovery_hook_tackle: AMP_DEFENCE,
+  block_sideon_brace: AMP_DEFENCE,
+  gk_fingertip_post: AMP_KEEPER,
+  gk_strong_parry: AMP_KEEPER,
+  gk_reflex_block: AMP_KEEPER,
+  gk_starfish_jump: AMP_KEEPER,
+  gk_double_punch: AMP_KEEPER,
+  // v12.85+ the scorer's runs and the team-mates' claps (the standing gestures keep their authored size)
+  celebrate_fist_pump: AMP_CELEBRATE,
+  celebrate_airplane: AMP_CELEBRATE,
+  celebrate_point_sky: AMP_CELEBRATE,
+  celebrate_teammate_clap: AMP_CELEBRATE,
   shoulder_bump_impact: { ...AMP_GAIT, arm: 1.3, spread: 1.4, lean: 1.3, twist: 1.5 },
   turn_hook_inside_out: AMP_SKILL,
   turn_sole_drag_spin: AMP_SKILL,
@@ -5719,18 +5807,18 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // trip: the trailing foot is clipped mid-stride, he pitches forward, arms out, onto the turf
   const foulTripFall = sdFramesFromKeys(8, [
     [0, K({ y: 22, p: 14, bob: 0.6, R: [40, 30, 6], L: [-34, 40, 6], aR: [-36, 74, 20], aL: [40, 74, 20] })],
-    [2, K({ y: 22, p: 40, ht: -6, R: [-52, 74, 8], L: [30, 22, 6], aR: [64, 20, 52], aL: [54, 24, 56], hl: [-1, 1] })],
-    [4, K({ y: 20, p: 70, air: 2, ha: 30, af: 1, R: [-60, 30, 8], L: [-40, 50, 8], aR: [100, 10, 44], aL: [96, 12, 46] })],
-    [6, K({ y: 22, p: 86, ha: 40, af: 2, R: [-70, 30, 10], L: [-80, 40, 10], aR: [82, 40, 34], aL: [76, 42, 36] })],
-    [7, K({ y: 24, p: 84, ha: 38, af: 2, R: [-40, 92, 12], L: [-74, 30, 10], aR: [140, 30, 44], aL: [70, 50, 32] })],
+    [2, K({ y: 22, p: 40, ht: -6, fm: 'shout', R: [-52, 74, 8], L: [30, 22, 6], aR: [64, 20, 52], aL: [54, 24, 56], hl: [-1, 1] })],
+    [4, K({ y: 20, p: 70, air: 2, ha: 30, af: 1, fm: 'pain', R: [-60, 30, 8], L: [-40, 50, 8], aR: [100, 10, 44], aL: [96, 12, 46] })],
+    [6, K({ y: 22, p: 86, ha: 40, af: 2, fm: 'pain', R: [-70, 30, 10], L: [-80, 40, 10], aR: [82, 40, 34], aL: [76, 42, 36] })],
+    [7, K({ y: 24, p: 84, ha: 38, af: 2, fm: 'pain', R: [-40, 92, 12], L: [-74, 30, 10], aR: [140, 30, 44], aL: [70, 50, 32] })],
   ], false);
   // stumble: shoved / held, he jerks back, staggers across his own feet, drops to a knee and appeals
   const foulStumbleHold = sdFramesFromKeys(8, [
     [0, K({ y: 30, p: 8, R: [20, 30, 10], L: [-14, 28, 10], aR: [50, 60, 40], aL: [30, 60, 50] })],
-    [2, K({ y: 34, p: -16, r: -14, dx: -1.2, R: [30, 20, 18], L: [-30, 40, 16], aR: [110, 20, 72], aL: [80, 30, 82], hl: [1, 0] })],
-    [4, K({ y: 36, p: 24, r: 10, bob: -1.2, R: [-20, 60, 8], L: [40, 70, 22], aR: [70, 30, 90], aL: [100, 30, 88] })],
-    [6, K({ y: 40, p: 34, bob: -3, R: [70, 110, 22], L: [-30, 100, 16], aR: [40, 20, 44], aL: [110, 40, 62] })],
-    [7, K({ y: 44, p: 20, bob: -2.6, R: [66, 106, 22], L: [-26, 96, 16], aR: [160, 20, 44], aL: [60, 40, 42] })],
+    [2, K({ y: 34, p: -16, r: -14, dx: -1.2, fm: 'shout', R: [30, 20, 18], L: [-30, 40, 16], aR: [110, 20, 72], aL: [80, 30, 82], hl: [1, 0] })],
+    [4, K({ y: 36, p: 24, r: 10, bob: -1.2, fm: 'pain', R: [-20, 60, 8], L: [40, 70, 22], aR: [70, 30, 90], aL: [100, 30, 88] })],
+    [6, K({ y: 40, p: 34, bob: -3, fm: 'pain', R: [70, 110, 22], L: [-30, 100, 16], aR: [40, 20, 44], aL: [110, 40, 62] })],
+    [7, K({ y: 44, p: 20, bob: -2.6, fm: 'shout', R: [66, 106, 22], L: [-26, 96, 16], aR: [160, 20, 44], aL: [60, 40, 42] })],
   ], false);
   // late challenge: run in, lunge with the studs showing, through the man, then both hands up
   const foulLateChallenge = sdFramesFromKeys(8, [
@@ -5982,8 +6070,8 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
   // --- v12.56 get-up and agile lateral reactions ----------------------------
   // up off the turf after a foul: flat, the palms push him up, a knee under him, up, a shake of the legs
   const foulGetUp = sdFramesFromKeys(8, [
-    [0, K({ y: 24, p: 80, ha: 36, af: 2, bob: -1.6, R: [-40, 92, 12], L: [-70, 34, 10], aR: [110, 70, 40], aL: [80, 60, 34] })],
-    [2, K({ y: 26, p: 58, ht: 8, bob: -3.0, R: [40, 118, 14], L: [-40, 70, 12], aR: [70, 16, 30], aL: [64, 18, 30], hl: [0, 1] })],
+    [0, K({ y: 24, p: 80, ha: 36, af: 2, bob: -1.6, fm: 'pain', R: [-40, 92, 12], L: [-70, 34, 10], aR: [110, 70, 40], aL: [80, 60, 34] })],
+    [2, K({ y: 26, p: 58, ht: 8, bob: -3.0, fm: 'pain', R: [40, 118, 14], L: [-40, 70, 12], aR: [70, 16, 30], aL: [64, 18, 30], hl: [0, 1] })],
     [4, K({ y: 28, p: 30, ht: 8, bob: -2.6, R: [66, 106, 20], L: [-26, 96, 16], aR: [40, 70, 34], aL: [30, 60, 30] })],
     [6, K({ y: 28, p: 14, ht: 4, bob: -1.0, R: [34, 54, 16], L: [-10, 34, 14], aR: [10, 50, 26], aL: [16, 50, 26] })],
     [7, K({ y: 30, p: 4, R: [8, 18, 10], L: [-6, 14, 10], aR: [-8, 40, 22], aL: [14, 56, 30] })],
@@ -6159,9 +6247,9 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [0, K({ y: 26, ht: -6, p: -22, bob: -1.0, fm: 'shout', R: [54, 10, 10], L: [34, 22, 10], aR: [120, 22, 44], aL: [98, 30, 52], hl: [-1, 1] })],
     [2, K({ y: 28, ht: -2, p: -36, bob: -4.0, fm: 'shout', R: [88, 8, 12], L: [74, 16, 12], aR: [-40, 22, 34], aL: [-30, 22, 34], hl: [0, 1] })],
     [3, K({ y: 28, ht: 6, p: -32, bob: -7.0, fm: 'shout', R: [100, 12, 14], L: [92, 18, 14], aR: [-58, 14, 30], aL: [-50, 14, 30], hl: [0, -1] })],
-    [4, K({ y: 30, hy: 44, ht: 8, p: -28, bob: -7.4, R: [98, 16, 16], L: [86, 30, 14], aR: [-62, 12, 30], aL: [-54, 12, 30] })],
-    [5, K({ y: 30, hy: 20, ht: 10, p: -30, bob: -7.2, R: [96, 14, 16], L: [70, 62, 14], aR: [-60, 14, 32], aL: [-52, 14, 32], hl: [1, 0] })],
-    [6, K({ y: 28, hy: 40, ht: 8, p: -18, bob: -7.0, R: [94, 22, 16], L: [64, 84, 14], aR: [-40, 30, 30], aL: [20, 40, 30] })],
+    [4, K({ y: 30, hy: 44, ht: 8, p: -28, bob: -7.4, fm: 'pain', R: [98, 16, 16], L: [86, 30, 14], aR: [-62, 12, 30], aL: [-54, 12, 30] })],
+    [5, K({ y: 30, hy: 20, ht: 10, p: -30, bob: -7.2, fm: 'dejected', R: [96, 14, 16], L: [70, 62, 14], aR: [-60, 14, 32], aL: [-52, 14, 32], hl: [1, 0] })],
+    [6, K({ y: 28, hy: 40, ht: 8, p: -18, bob: -7.0, fm: 'dejected', R: [94, 22, 16], L: [64, 84, 14], aR: [-40, 30, 30], aL: [20, 40, 30] })],
     [7, K({ y: 28, ht: 10, p: 6, bob: -6.0, R: [86, 70, 16], L: [60, 108, 14], aR: [20, 40, 30], aL: [60, 30, 30] })],
   ], false);
   // the sprawl: caught across, his feet tangle and he pitches forward and sideways over them, a hand and
@@ -6170,9 +6258,9 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     [0, K({ y: 24, ht: -6, p: 20, r: 12, fm: 'shout', R: [-36, 60, 24], L: [30, 30, 6], aR: [80, 30, 60], aL: [110, 20, 50], hl: [-1, 1] })],
     [2, K({ y: 22, ht: -6, p: 48, r: 20, air: 1, fm: 'shout', R: [-50, 40, 30], L: [-20, 54, 8], aR: [104, 14, 60], aL: [120, 16, 52], hl: [-1, 1] })],
     [3, K({ y: 22, ht: 6, p: 74, r: 24, ha: 30, af: 1, fm: 'shout', R: [-62, 30, 34], L: [-44, 50, 10], aR: [96, 10, 56], aL: [104, 12, 46] })],
-    [4, K({ y: 24, ht: 10, p: 84, r: 20, ha: 38, af: 2, R: [-66, 40, 32], L: [-70, 30, 12], aR: [86, 30, 50], aL: [74, 40, 40] })],
-    [5, K({ y: 24, ht: 8, p: 82, r: 16, ha: 36, af: 2, R: [-40, 96, 30], L: [-76, 24, 12], aR: [100, 50, 46], aL: [70, 46, 40] })],
-    [6, K({ y: 24, ht: 8, p: 76, r: 10, ha: 34, af: 2, bob: -1.0, R: [-20, 112, 24], L: [-64, 50, 12], aR: [108, 60, 42], aL: [88, 40, 38] })],
+    [4, K({ y: 24, ht: 10, p: 84, r: 20, ha: 38, af: 2, fm: 'pain', R: [-66, 40, 32], L: [-70, 30, 12], aR: [86, 30, 50], aL: [74, 40, 40] })],
+    [5, K({ y: 24, ht: 8, p: 82, r: 16, ha: 36, af: 2, fm: 'pain', R: [-40, 96, 30], L: [-76, 24, 12], aR: [100, 50, 46], aL: [70, 46, 40] })],
+    [6, K({ y: 24, ht: 8, p: 76, r: 10, ha: 34, af: 2, bob: -1.0, fm: 'dejected', R: [-20, 112, 24], L: [-64, 50, 12], aR: [108, 60, 42], aL: [88, 40, 38] })],
     [7, K({ y: 26, ht: 10, p: 66, r: 4, ha: 30, af: 1, bob: -3.0, R: [40, 116, 18], L: [-40, 76, 12], aR: [96, 30, 36], aL: [86, 24, 34] })],
   ], false);
   // the scramble: palms and a knee in the turf, a boot planted under him, driving up off it into the run
@@ -6423,6 +6511,10 @@ function buildActionPoses(): Readonly<Record<PitchSpriteAction, readonly SdPose[
     escape_chip_over_tackle: escapeChipOverTackle,
     escape_pass_fake: escapePassFake,
     escape_burst_accel: escapeBurstAccel,
+    // v12.85 the motion library
+    ...buildV1285MotionPoses({ K, frames: sdFramesFromKeys, wrapYaw }),
+    // v12.85+ the small gestures
+    ...buildV1285EmotePoses({ K, frames: sdFramesFromKeys, wrapYaw }),
   };
   // v12.45 the hand-made 6f strips of the core actions gain spline in-betweens (8-10f)
   const loops: readonly PitchSpriteAction[] = ['idle', 'shield_scan', 'gk_ready'];

@@ -277,7 +277,8 @@ describe('v12.75 FX (render only)', () => {
       expect(PITCH_ACTION_STRIKE_FRAME[action], action).toBeUndefined();
     }
     // the skill mover's cues read the same move progress his body is drawn on
-    expect(pitchMatchSrc).toContain('resolveAgentSpriteFrame(ag, curSpeed, fxSkillMove)');
+    // v12.85 (the drawn body may be a motion-library dressing of the engine pose)
+    expect(pitchMatchSrc).toContain('resolveAgentSpriteFrame(motionView ?? ag, curSpeed, fxSkillMove)');
     expect(pitchMatchSrc).toMatch(/renderHitstopTimer = Math\.max\(renderHitstopTimer, PITCH_POWER_SHOT_HITSTOP_SEC\)/);
     expect(PITCH_POWER_SHOT_HITSTOP_SEC).toBeLessThan(PITCH_STRIKE_HITSTOP_SEC);
   });

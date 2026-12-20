@@ -445,7 +445,9 @@ describe('v12.59.0 ball mastery in play', () => {
       const atkWins = duelHalves.reduce((a, s) => a + s.stats.physicalDuelAtkWins, 0);
       expect(duels).toBeGreaterThan(10);
       expect(atkWins / duels).toBeLessThan(0.8);
-      expect(sum((s) => s.stats.looseFromCarry ?? 0)).toBeGreaterThan(0);
+      // v12.85 a carry that gets away is read over the same eight halves (~0.35 a half: three halves can
+      // hold none now that a touch toward a line is weighted to stay on the pitch)
+      expect(duelHalves.reduce((a, s) => a + (s.stats.looseFromCarry ?? 0), 0)).toBeGreaterThan(0);
       // v12.67: read the pass ledger (one pass, one outcome) - the legacy counters credit a team-mate's
       // loose-ball pick-up as a completion, so with some rosters they can top 100%
       const ok = sum((s) => summarizePassLedger(s.stats.passLedger, 'both').ok);

@@ -406,6 +406,80 @@ export const PITCH_SPRITE_ACTIONS = [
   'escape_chip_over_tackle',
   'escape_pass_fake',
   'escape_burst_accel',
+  // v12.85 the motion library (pitchMotionLibrary): first touches, line-beating carries, post play,
+  // the finishes, the deliveries, the standing tackles and the keeper's hands
+  'trap_back_to_goal_hold',
+  'trap_half_turn_open',
+  'trap_berbatov_cushion',
+  'trap_step_across_screen',
+  'trap_drop_shoulder_receive',
+  'trap_wedge_bounce',
+  'trap_stride_push_on',
+  'line_ride_cut_in',
+  'byline_drag_back',
+  'sole_roll_split',
+  'stutter_step_freeze',
+  'body_swerve_lean',
+  'winger_cut_inside',
+  'head_up_scan_carry',
+  'fake_cross_chop',
+  'post_up_hold',
+  'post_spin_off_shoulder',
+  'post_layoff_one_touch',
+  'shield_arm_bar_run',
+  'shield_seal_line',
+  'shot_finesse_curl',
+  'shot_trivela_outside',
+  'shot_knuckle_stab',
+  'shot_chip_scoop',
+  'shot_low_drive_laces',
+  'shot_toe_poke',
+  'shot_side_foot_place',
+  'shot_cutback_sweep',
+  'shot_half_volley',
+  'shot_side_volley',
+  'shot_header_downward',
+  'shot_glancing_header',
+  'shot_stretch_slide_finish',
+  'shot_power_laces',
+  'pass_early_cross',
+  'pass_whipped_inswing',
+  'pass_cutback_pull',
+  'pass_driven_diagonal',
+  'pass_lofted_long',
+  'pass_first_time_side',
+  'pass_low_driven_cross',
+  'clearance_hoof_volley',
+  'standing_poke_tackle',
+  'standing_block_tackle',
+  'clearance_header_power',
+  'recovery_hook_tackle',
+  'block_sideon_brace',
+  'gk_fingertip_post',
+  'gk_strong_parry',
+  'gk_reflex_block',
+  'gk_starfish_jump',
+  'gk_double_punch',
+  // v12.85+ the small gestures (render-only, not part of the 52): reactions, celebrations, the calls,
+  // the exchanges between team-mates
+  'react_fist_clench',
+  'react_arms_appeal',
+  'react_innocent_palms',
+  'react_hands_on_head',
+  'react_pain_wince',
+  'react_frustrated_swipe',
+  'celebrate_fist_pump',
+  'celebrate_airplane',
+  'celebrate_point_sky',
+  'celebrate_teammate_clap',
+  'gk_command_point',
+  'gk_clap_rally',
+  'cb_line_push_up',
+  'cb_point_mark',
+  'mate_point_thanks',
+  'mate_thumbs_up',
+  'mate_clap_encourage',
+  'mate_hand_raise_sorry',
 ] as const;
 export type PitchSpriteAction = (typeof PITCH_SPRITE_ACTIONS)[number];
 
@@ -1169,6 +1243,21 @@ export interface PlayerAgentState {
   spriteAction: PitchSpriteAction;
   spriteAnimTimer: number;
   spriteActionLockTimer: number;
+  /**
+   * v12.85 render-only: the motion-library body (pitchMotionLibrary) this pose is drawn as. The sim never
+   * reads it - its pose, lock and outcomes are those of `spriteAction`; the drawing only re-dresses them.
+   */
+  motionVariant?: PitchSpriteAction | null;
+  /** ... the engine pose it dresses (null: an overlay over his gait / shield). */
+  motionVariantBase?: PitchSpriteAction | null;
+  /** ... its own strip clock (one-shot timer units, so it plays out whole past a short lock). */
+  motionVariantTimer?: number;
+  /** v12.85 a body put on him at a ball touch: its key frame is drawn this long (timer units) after it. */
+  motionVariantKeyLead?: number;
+  /** v12.85 sim time a carrier body was last put on him on a touch (one every couple of seconds at most). */
+  motionDressAt?: number;
+  /** v12.85+ render-only: a gesture turned to its target (a team-mate, a runner, the stand); absent: his facing. */
+  motionVariantFaceRight?: boolean;
   actionHoldTimer: number;
   facingFlipCooldown: number;
   fxCue: PitchFxCueId;
@@ -1885,6 +1974,37 @@ export interface PitchLiveMoment {
   strikeXg?: number;
 }
 
+/** v12.85+ a gesture waiting for its man to be free to make it (on his feet, unhurried, off the ball). */
+export interface PitchMotionEmoteCue {
+  isHome: boolean;
+  idx: number;
+  emote: PitchSpriteAction;
+  notBefore: number;
+  until: number;
+  /** turn to face this pitch x (null: his own facing). */
+  faceX: number | null;
+  /** dropped if this team's live goals have changed since (a miss that was not one). */
+  goalsAt?: number;
+}
+
+/** v12.85+ the small gestures' watcher state (render-only: play never reads it). */
+export interface PitchMotionEmoteState {
+  homeGoals: number;
+  awayGoals: number;
+  foulKey: string | null;
+  foulPalms: boolean;
+  shot: { isHome: boolean; shooterIdx: number; xg: number; goalsAt: number; passerIdx: number } | null;
+  flight: { isHome: boolean; passerIdx: number; targetIdx: number; at: number } | null;
+  /** the last completed pass: who played it to whom, and when */
+  lastPass: { isHome: boolean; passerIdx: number; receiverIdx: number; at: number } | null;
+  beat: number;
+  /** sim time each man (home 0-10, away 11-21) may gesture again */
+  manAt: number[];
+  /** sim time each team's next call (keeper / centre-back) may come */
+  callAt: [number, number];
+  queue: PitchMotionEmoteCue[];
+}
+
 export interface PitchSimState {
   rngState: number;
   simTime: number;
@@ -1951,6 +2071,8 @@ export interface PitchSimState {
   liveResolve: boolean;
   /** v12.55 what happened on the pitch in a live-resolved match: goals, saves, chances (in order). */
   liveEvents: { key: string; event: MatchEvent }[];
+  /** v12.85 the man on the ball out wide is holding it for this wide back's overlap (until simTime). */
+  overlapCall?: { isHome: boolean; backIdx: number; until: number } | null;
   /** v12.55 the last touches of the ball (newest last, at most PITCH_LIVE_TOUCH_HISTORY). */
   liveTouches: PitchLiveTouch[];
   /** v12.55 the slow-motion highlight in progress (render reads it; the sim never slows for it). */
@@ -2102,6 +2224,12 @@ export interface PitchSimState {
   pendingLiveFoul?: PitchPendingLiveFoul | null;
   /** v12.58 the ball touch (touchSeq) whose run toward a line was last looked at for a keep-in slide */
   keepInTriedSeq?: number;
+  /** v12.85 the ball touch (touchSeq) the carrier's line guard last read (one look per touch) */
+  lineGuardSeq?: number;
+  /** v12.85 the last ball touch the motion dressing looked at (render-only). */
+  motionDressSeenSeq?: number;
+  /** v12.85+ the small gestures' watcher: what it has seen and who may gesture next (render-only). */
+  motionEmote?: PitchMotionEmoteState;
   /** v12.58 a keep-in slide on its way to a ball running out (the slide reaches it, or it is too late). */
   pendingKeepIn?: { isHome: boolean; idx: number; timer: number } | null;
   /** v12.35 a card foul cut in progress (fouler closes in on the carrier, then the whistle) */
@@ -2313,6 +2441,8 @@ export interface PitchSimState {
     liveCrossGoals?: number;
     /** v12.59 box runs on a wide ball: the check-and-go (double movement) and the dart to the blind side */
     doubleMovements?: number;
+    /** v12.85 the man on the ball out wide held it for his full-back's overlap to arrive */
+    overlapWaits?: number;
     liveDeflectedGoals?: number;
     liveMoments?: number;
     livePenalties?: number;
@@ -2471,6 +2601,15 @@ export interface PitchSimState {
     keepInSlides?: number;
   /** v12.58 keep-in slides launched (hooked back in or not) and the ones that got there too late. */
   keepInSlideAttempts?: number;
+  /** v12.85 carrier touches kept inside the lines (the outward part taken off), and the byline cut-insides. */
+  lineGuardTouches?: number;
+  lineGuardBylineFolds?: number;
+  /** v12.85 carrier decisions brought forward because his run was about to reach a line. */
+  lineDecisionsEarly?: number;
+  /** v12.85 motion-library bodies dressed over the engine's own pose, by body (render-only, read by the reports never). */
+  motionDressCounts?: Record<string, number>;
+  /** v12.85+ the small gestures played, by body (render-only). */
+  motionEmoteCounts?: Record<string, number>;
   keepInSlideMisses?: number;
   /** v12.58 ticks a man out of possession ran back harder than his shape pace (the recovery run). */
   recoveryRunTicks?: number;

@@ -1155,10 +1155,22 @@ export function drawStadiumWorldShadows(
       pl.spriteAction === 'header_jump' ||
       pl.spriteAction === 'gk_dive' ||
       pl.spriteAction === 'gk_dive_catch' ||
-      pl.spriteAction === 'knockdown_header';
-    const isSlide = pl.spriteAction === 'slide_tackle';
+      pl.spriteAction === 'knockdown_header' ||
+      // v12.85 the library's headers and the keeper's leaps off the ground
+      pl.spriteAction === 'shot_header_downward' ||
+      pl.spriteAction === 'shot_glancing_header' ||
+      pl.spriteAction === 'clearance_header_power' ||
+      pl.spriteAction === 'gk_starfish_jump' ||
+      pl.spriteAction === 'gk_fingertip_post' ||
+      pl.spriteAction === 'gk_double_punch';
+    const isSlide = pl.spriteAction === 'slide_tackle' || pl.spriteAction === 'shot_stretch_slide_finish';
     // v12.78 the keeper laid out along his goal line: the shadow runs up / down the screen with him
-    const alongLine = Boolean(pl.diveSide) && (pl.spriteAction === 'gk_dive' || pl.spriteAction === 'gk_dive_catch');
+    const alongLine =
+      Boolean(pl.diveSide) &&
+      (pl.spriteAction === 'gk_dive' ||
+        pl.spriteAction === 'gk_dive_catch' ||
+        pl.spriteAction === 'gk_fingertip_post' ||
+        pl.spriteAction === 'gk_strong_parry');
 
     // Tight ground contact AO directly under boots
     const aoRx = Math.max(

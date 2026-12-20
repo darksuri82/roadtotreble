@@ -2869,6 +2869,27 @@ export function executeCarrierUtilityDecision(
     return;
   }
 
+  // v12.85 the winger waits for the overlap: out wide up the pitch with a man set in front of him
+  // and his full-back coming round, he shields it for the beat the run needs (the pass or the cut
+  // inside is decided when it has arrived)
+  if (!passOnly && !transitionOn && !setPieceFollowUp && carrier.lastActionId !== 'uni_hold' && atkDoctrine.attackUrgency < 0.6) {
+    const ow = resolveOverlapWait(carrier, carrierDepth, teammates, defenders);
+    const wait = ow ? ow.sec : 0;
+    if (ow && nextSimRng(state) < resolveOverlapWaitWill(carrier.profile)) {
+      // the call: the wide back goes round now (his run is opened for the wait and a beat after it)
+      state.overlapCall = { isHome, backIdx: ow.backIdx, until: state.simTime + ow.sec + OVERLAP_CALL_TAIL_SEC };
+      carrier.carrierPhase = 'check_and_shield';
+      carrier.carrierShieldTimer = 0;
+      carrier.carrierShieldTargetDur = wait;
+      carrier.lastActionId = 'uni_hold';
+      state.carrierDecisionDelay = state.carrierHoldTimer + wait;
+      state.stats.overlapWaits = (state.stats.overlapWaits ?? 0) + 1;
+      state.tacticalLabel = '오버래핑';
+      state.tacticalLabelTeamIsHome = isHome;
+      return;
+    }
+  }
+
   // v12.46 De Zerbi bait: nobody is pressing him yet - a centre-back / pivot with the head for it stops
   // the ball under his sole and waits for their man to jump, then plays behind him
   if (!passOnly && !inBoxZone && !transitionOn && !setPieceFollowUp && clutchGamble <= 0) {
@@ -5971,6 +5992,11 @@ export function updateTeamAgentsTactical(params: {
       const sameFlankAsCarrier =
         Math.abs(carrier.y - 0.5) > 0.14 &&
         Math.sign(agent.y - 0.5) === Math.sign(carrier.y - 0.5);
+      // v12.85 the centre-forward never goes round the ball or into the channel: on a wide ball up
+      // there he attacks the box (the box crash below), short of it he holds the middle
+      const isStriker = agent.profile.subPosition === 'ST';
+      const isRestDefender = grammarFrame.live && grammarFrame.restDefenders.has(i);
+      const carrierWide = Math.abs(carrier.y - 0.5);
 
       // 1) Lavolpiana drop (CDM drops slightly between splitting CBs ONLY in deep buildup)
       if (i === lavolpianaSlot) {
@@ -5979,11 +6005,13 @@ export function updateTeamAgentsTactical(params: {
         intent = 'lavolpiana_drop';
       } else if (
         sameFlankAsCarrier &&
+        !isStriker &&
         carrierDepth >= 0.45 &&
         !overlapTakenSides.has(Math.sign(carrier.y - 0.5)) &&
         (agent.profile.assignedRole === 'overlapping_wb' ||
           agent.profile.assignedRole === 'touchline_winger' ||
-          (agent.profile.overlapBias > 0.72 && Math.abs(carrier.y - 0.5) < 0.36))
+          (agent.profile.overlapBias > 0.72 && carrierWide < 0.36) ||
+          isWideBackOverlapOn(state, agent, carrier, carrierDepth, isRestDefender, doctrine.flankBias))
       ) {
         // 2) Overlap run outside the ball carrier down the touchline
         const touchY = carrier.y < 0.5 ? 0.09 : 0.91;
@@ -6001,12 +6029,14 @@ export function updateTeamAgentsTactical(params: {
         overlapTakenSides.add(Math.sign(carrier.y - 0.5));
       } else if (
         sameFlankAsCarrier &&
+        !isStriker &&
         carrierDepth >= 0.46 &&
-        Math.abs(carrier.y - 0.5) >= 0.24 &&
+        carrierWide >= 0.24 &&
         (agent.profile.assignedRole === 'inverted_fb' ||
           agent.profile.assignedRole === 'mezzala' ||
           agent.profile.assignedRole === 'inside_forward' ||
-          agent.profile.cutInsideBias > 0.62)
+          agent.profile.cutInsideBias > 0.62 ||
+          isMidfieldUnderlapOn(state, agent, carrier, carrierDepth, isRestDefender))
       ) {
         // 3) Underlap run inside half-space channel when wide man holds width
         const halfSpaceY = carrier.y < 0.5 ? 0.28 : 0.72;
@@ -6014,6 +6044,14 @@ export function updateTeamAgentsTactical(params: {
         targetY = halfSpaceY;
         sprintDemand = 0.90;
         intent = 'underlap_run';
+      } else if (sameFlankAsCarrier && isWideBackSupportBehind(agent, carrier, carrierDepth, isRestDefender)) {
+        // v12.85 the wide back comes up behind his winger (the ball back to him, and the overlap on
+        // when the winger checks inside): about 9 m behind the ball, a touch wider than it
+        const wideSign = carrier.y < 0.5 ? -1 : 1;
+        targetX = atkX(isHome, Math.max(getAttackDepth(isHome, anchor.x), carrierDepth - WIDE_BACK_SUPPORT_GAP));
+        targetY = clamp(carrier.y + wideSign * 0.05, 0.07, 0.93);
+        sprintDemand = Math.max(sprintDemand, 0.8);
+        intent = 'support_spot';
       } else if (
         (allowedBoxAttackers.size === 0 || allowedBoxAttackers.has(i)) &&
         ballDepth >= (doctrine.attackUrgency >= CLUTCH_GAMBLE_URGENCY ? 0.56 : 0.62) &&
@@ -6741,6 +6779,141 @@ export const RECOVERY_RUN_MIN_BACK = 0.014;
 const RECOVERY_RUN_LINE_WEIGHT: Readonly<Record<PlayerAgentProfile['position'], number>> = { GK: 0, DF: 1, MF: 0.88, FW: 0.42 };
 
 /** v12.58 his appetite for the run back: 0.35..1 on a curve of legs / defending / reading / press, x tank. */
+/** v12.85 a cheap integer hash in [0, 1) for a run's window (no RNG draw: the same picture, the same call). */
+function runWindowRoll(a: number, b: number, c: number): number {
+  let h = Math.imul(a + 0x9e3779b1, 0x85ebca6b) ^ Math.imul(b + 0x27d4eb2f, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  h ^= h >>> 12;
+  return (h >>> 0) / 4294967296;
+}
+
+/** v12.85 seconds one overlap / underlap call holds before it is read again. */
+export const WIDE_RUN_WINDOW_SEC = 2.4;
+
+/**
+ * v12.85 any wide back can go round his winger, not only the overlapping wing-back: the man on the ball
+ * is off the touchline (cut inside, or held up in the channel) up the pitch, the back is behind him and
+ * not one of the men kept back. How often he goes is his own (overlap tendency) and the side's (flank
+ * play), read once a window per possession so the run is set and carried through, not flickered.
+ */
+export function isWideBackOverlapOn(
+  state: Pick<PitchSimState, 'simTime' | 'overlapCall'>,
+  agent: PlayerAgentState,
+  carrier: PlayerAgentState,
+  carrierDepth: number,
+  isRestDefender: boolean,
+  flankBias: number,
+): boolean {
+  const sub = agent.profile.subPosition;
+  if (isRestDefender) return false;
+  // the man on the ball has held it for him: he goes now
+  const call = state.overlapCall;
+  if (call && call.isHome === agent.isHome && call.backIdx === agent.slotIndex && call.until > state.simTime) return true;
+  if (sub !== 'LB' && sub !== 'RB' && sub !== 'LWB' && sub !== 'RWB') return false;
+  if (carrierDepth < 0.5) return false;
+  const wide = Math.abs(carrier.y - 0.5);
+  if (wide < 0.16 || wide > 0.37) return false;
+  // he is behind the ball (he goes round it, not from in front of it)
+  if (getAttackDepth(agent.isHome, agent.x) > carrierDepth + 0.02) return false;
+  const share = clamp(0.22 + agent.profile.overlapBias * 0.45 + flankBias * 0.22, 0.18, 0.82);
+  return runWindowRoll(agent.slotIndex + (agent.isHome ? 0 : 16), carrier.slotIndex, Math.floor(state.simTime / WIDE_RUN_WINDOW_SEC)) < share;
+}
+
+/** v12.85 the longest the man on the ball waits for an overlap (s). */
+export const OVERLAP_WAIT_MAX_SEC = 1.3;
+
+/** v12.85 the overlap run stays called for this long after the wait (s). */
+export const OVERLAP_CALL_TAIL_SEC = 1.2;
+
+/**
+ * v12.85 the wait for an overlap: the man on the ball out wide up the pitch, a man set in front of him
+ * (not yet on top of him), and his wide back (or a team-mate already going round) coming up behind on
+ * that flank. Null when there is nothing to wait for; else the seconds the run needs to come level.
+ */
+export function resolveOverlapWait(
+  carrier: PlayerAgentState,
+  carrierDepth: number,
+  teammates: readonly PlayerAgentState[],
+  defenders: readonly PlayerAgentState[],
+): { sec: number; backIdx: number } | null {
+  const isHome = carrier.isHome;
+  const dir = isHome ? 1 : -1;
+  if (carrier.slotIndex === 0 || carrierDepth < 0.46 || carrierDepth > 0.86 || Math.abs(carrier.y - 0.5) < 0.18) return null;
+  let nearestM = 99;
+  let inFront = false;
+  for (let k = 1; k < defenders.length; k += 1) {
+    const d = defenders[k];
+    if (d.sentOff) continue;
+    const m = Math.hypot((d.x - carrier.x) * PITCH_LENGTH_M, (d.y - carrier.y) * PITCH_WIDTH_M);
+    if (m < nearestM) nearestM = m;
+    const fwd = (d.x - carrier.x) * dir * PITCH_LENGTH_M;
+    if (fwd > 2 && fwd < 14 && Math.abs(d.y - carrier.y) * PITCH_WIDTH_M < 8) inFront = true;
+  }
+  if (!inFront || nearestM < 3) return null;
+  const carrierFwdMs = carrier.vx * dir * PITCH_LENGTH_M;
+  let best: { sec: number; backIdx: number } | null = null;
+  for (const m of teammates) {
+    if (m === carrier || m.slotIndex === 0 || m.sentOff) continue;
+    const sub = m.profile.subPosition;
+    const wideBack = sub === 'LB' || sub === 'RB' || sub === 'LWB' || sub === 'RWB';
+    if (!wideBack && m.offBallIntent !== 'overlap_run') continue;
+    if (Math.sign(m.y - 0.5) !== Math.sign(carrier.y - 0.5)) continue;
+    const gapM = (carrierDepth - getAttackDepth(isHome, m.x)) * PITCH_LENGTH_M;
+    const fwdMs = m.vx * dir * PITCH_LENGTH_M;
+    if (gapM < 2 || gapM > 24 || fwdMs < 2.5) continue;
+    // the time to come level at his run (he speeds up into it), never longer than a man can wait
+    const closing = Math.max(4, Math.max(fwdMs, m.profile.baseMaxSpeed * PITCH_LENGTH_M * 0.85) - Math.max(0, carrierFwdMs));
+    const sec = clamp((gapM + 3) / closing, 0.45, OVERLAP_WAIT_MAX_SEC);
+    if (!best || sec < best.sec) best = { sec, backIdx: m.slotIndex };
+  }
+  return best;
+}
+
+/** v12.85 how readily he waits for it: the better passer and reader of the game sees it coming. */
+export function resolveOverlapWaitWill(profile: PlayerAgentState['profile']): number {
+  const k = clamp((profile.attrs.pas * 0.6 + resolveAgentFootballIq(profile) * 0.4 - 68) / 22, 0, 1);
+  return 0.3 + 0.45 * k * k * (3 - 2 * k);
+}
+
+/** v12.85 how far behind the ball the wide back supports his winger (normalized, ~9 m). */
+export const WIDE_BACK_SUPPORT_GAP = 0.085;
+
+/**
+ * v12.85 the wide back, not one of the men kept back, comes up behind the winger on the ball up the
+ * pitch when he is far behind him (he used to stay 25 - 40 m back, too far for any overlap to arrive).
+ */
+export function isWideBackSupportBehind(
+  agent: PlayerAgentState,
+  carrier: PlayerAgentState,
+  carrierDepth: number,
+  isRestDefender: boolean,
+): boolean {
+  const sub = agent.profile.subPosition;
+  if (sub !== 'LB' && sub !== 'RB' && sub !== 'LWB' && sub !== 'RWB') return false;
+  if (isRestDefender || carrierDepth < 0.5 || carrierDepth > 0.88) return false;
+  if (Math.abs(carrier.y - 0.5) < 0.2) return false;
+  return getAttackDepth(agent.isHome, agent.x) < carrierDepth - WIDE_BACK_SUPPORT_GAP - 0.03;
+}
+
+/**
+ * v12.85 the central midfielder on the ball's side runs the inside channel when his wide man holds the
+ * touchline up the pitch (the underlap), if he is not one of the men kept back and he likes to get forward.
+ */
+export function isMidfieldUnderlapOn(
+  state: Pick<PitchSimState, 'simTime'>,
+  agent: PlayerAgentState,
+  carrier: PlayerAgentState,
+  carrierDepth: number,
+  isRestDefender: boolean,
+): boolean {
+  if (agent.profile.subPosition !== 'CM' || isRestDefender || carrierDepth < 0.5) return false;
+  if (Math.abs(carrier.y - 0.5) < 0.3) return false;
+  if (getAttackDepth(agent.isHome, agent.x) > carrierDepth + 0.04) return false;
+  const share = clamp(0.15 + agent.profile.boxCrashBias * 0.5, 0.15, 0.6);
+  return runWindowRoll(agent.slotIndex + (agent.isHome ? 0 : 16), carrier.slotIndex + 40, Math.floor(state.simTime / WIDE_RUN_WINDOW_SEC)) < share;
+}
+
 export function resolveRecoveryRunEffort(agent: PlayerAgentState): number {
   const a = agent.profile.attrs;
   const engine = (a.phy ?? 65) * 0.4 + (a.def ?? 55) * 0.25 + resolveAgentFootballIq(agent.profile) * 0.2 + (a.pac ?? 65) * 0.15;
@@ -6906,6 +7079,9 @@ function stepTimedRun(
   if (state.activeDuel || state.activeSkillMove || now < (agent.timedRunRestUntil ?? 0)) return false;
   // only a runner riding the line times a run off it
   if (getAttackDepth(isHome, agent.x) < getAttackDepth(isHome, offsideLineNowX) - TIMED_RUN_RIDE_DEPTH) return false;
+  // v12.85 ... and a man still beyond it (the line stepped up past him) is not riding it: he gets back
+  // onside before he times the next one (he used to set off again from 5 - 8 m offside)
+  if (getAttackDepth(isHome, agent.x) > getAttackDepth(isHome, offsideLineNowX) + TIMED_RUN_START_MAX_BEYOND) return false;
   if (releaseIn > TIMED_RUN_READ_AHEAD_SEC) return false;
   const role = agent.profile.assignedRole;
   const lead = resolveTimedRunLeadSec(
@@ -7104,6 +7280,8 @@ const LINE_READ_ERROR_PER_IQ = 0.0004;
 const TIMED_RUN_READ_AHEAD_SEC = 1.2;
 /** v12.42.1 the carrier now means to keep it this much longer than the runner read: the run is off. */
 const TIMED_RUN_HOLD_SLACK_SEC = 0.3;
+/** v12.85 a timed run is only started from at most this far beyond the live line (~0.4 m). */
+export const TIMED_RUN_START_MAX_BEYOND = 0.004;
 
 /** v12.42 attackers read a moving defensive line this far ahead. */
 const OFFSIDE_LINE_LOOKAHEAD_SEC = 0.35;

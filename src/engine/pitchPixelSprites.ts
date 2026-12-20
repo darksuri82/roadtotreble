@@ -3,6 +3,8 @@ import type { PlayerAppearance, PlayerHairColorId, PlayerHeightTier, PlayerSkinT
 import type { AttackRouteId, HighlightOutcomeType, HighlightPatternId } from '../types/league';
 import type { PlayerRoleId } from '../types/tactics';
 import { PixelGrid } from './pixelGrid';
+import { isMotionDressShown, MOTION_DRESS_TIMER_RATE } from './pitchMotionDress';
+import { isV1285Emote, V1285_SCORER_CELEBRATIONS } from './pitchMotionLibrary';
 import { resolvePitchBallLiftPx } from './pitchCameraEngine';
 import { hexToRgba, mixHex, shadeHex } from './clubhousePixelAtlas';
 import {
@@ -245,6 +247,78 @@ const ACTION_TIMING: Readonly<
   escape_chip_over_tackle: { loop: false, baseHz: 16.7, durationSec: 0.6 },
   escape_pass_fake: { loop: false, baseHz: 18.2, durationSec: 0.44 },
   escape_burst_accel: { loop: false, baseHz: 17.6, durationSec: 0.34 },
+  // v12.85 the motion library: one-shots, each strip lasting the lock its trigger holds
+  trap_back_to_goal_hold: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  trap_half_turn_open: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  trap_berbatov_cushion: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  trap_step_across_screen: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  trap_drop_shoulder_receive: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  trap_wedge_bounce: { loop: false, baseHz: 16.7, durationSec: 0.36 },
+  trap_stride_push_on: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  line_ride_cut_in: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  byline_drag_back: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  sole_roll_split: { loop: false, baseHz: 16.7, durationSec: 0.48 },
+  stutter_step_freeze: { loop: false, baseHz: 14.3, durationSec: 0.56 },
+  body_swerve_lean: { loop: false, baseHz: 17.6, durationSec: 0.34 },
+  winger_cut_inside: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  head_up_scan_carry: { loop: false, baseHz: 13.3, durationSec: 0.6 },
+  fake_cross_chop: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  post_up_hold: { loop: false, baseHz: 12.9, durationSec: 0.62 },
+  post_spin_off_shoulder: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  post_layoff_one_touch: { loop: false, baseHz: 17.6, durationSec: 0.34 },
+  shield_arm_bar_run: { loop: false, baseHz: 14.3, durationSec: 0.56 },
+  shield_seal_line: { loop: false, baseHz: 13.3, durationSec: 0.6 },
+  shot_finesse_curl: { loop: false, baseHz: 19.0, durationSec: 0.42 },
+  shot_trivela_outside: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  shot_knuckle_stab: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  shot_chip_scoop: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  shot_low_drive_laces: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  shot_toe_poke: { loop: false, baseHz: 20.0, durationSec: 0.3 },
+  shot_side_foot_place: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  shot_cutback_sweep: { loop: false, baseHz: 19.0, durationSec: 0.42 },
+  shot_half_volley: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  shot_side_volley: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  shot_header_downward: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  shot_glancing_header: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  shot_stretch_slide_finish: { loop: false, baseHz: 16.7, durationSec: 0.6 },
+  shot_power_laces: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  pass_early_cross: { loop: false, baseHz: 19.0, durationSec: 0.42 },
+  pass_whipped_inswing: { loop: false, baseHz: 19.0, durationSec: 0.42 },
+  pass_cutback_pull: { loop: false, baseHz: 17.6, durationSec: 0.34 },
+  pass_driven_diagonal: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  pass_lofted_long: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  pass_first_time_side: { loop: false, baseHz: 20.0, durationSec: 0.3 },
+  pass_low_driven_cross: { loop: false, baseHz: 20.0, durationSec: 0.4 },
+  clearance_hoof_volley: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  standing_poke_tackle: { loop: false, baseHz: 18.2, durationSec: 0.44 },
+  standing_block_tackle: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  clearance_header_power: { loop: false, baseHz: 16.7, durationSec: 0.48 },
+  recovery_hook_tackle: { loop: false, baseHz: 16.7, durationSec: 0.48 },
+  block_sideon_brace: { loop: false, baseHz: 17.4, durationSec: 0.46 },
+  gk_fingertip_post: { loop: false, baseHz: 17.2, durationSec: 0.58 },
+  gk_strong_parry: { loop: false, baseHz: 16.7, durationSec: 0.48 },
+  gk_reflex_block: { loop: false, baseHz: 16.7, durationSec: 0.36 },
+  gk_starfish_jump: { loop: false, baseHz: 16.0, durationSec: 0.5 },
+  gk_double_punch: { loop: false, baseHz: 16.7, durationSec: 0.48 },
+  // v12.85+ the small gestures: unhurried one-shots, the celebrations loop with the run
+  react_fist_clench: { loop: false, baseHz: 7.5, durationSec: 0.8 },
+  react_arms_appeal: { loop: false, baseHz: 8.4, durationSec: 0.95 },
+  react_innocent_palms: { loop: false, baseHz: 8.9, durationSec: 0.9 },
+  react_hands_on_head: { loop: false, baseHz: 7.0, durationSec: 1.15 },
+  react_pain_wince: { loop: false, baseHz: 8.4, durationSec: 0.95 },
+  react_frustrated_swipe: { loop: false, baseHz: 8.6, durationSec: 0.7 },
+  celebrate_fist_pump: { loop: true, baseHz: 8.9, durationSec: 0.9 },
+  celebrate_airplane: { loop: true, baseHz: 8.0, durationSec: 1.0 },
+  celebrate_point_sky: { loop: true, baseHz: 7.3, durationSec: 1.1 },
+  celebrate_teammate_clap: { loop: true, baseHz: 9.1, durationSec: 0.66 },
+  gk_command_point: { loop: false, baseHz: 8.0, durationSec: 1.0 },
+  gk_clap_rally: { loop: false, baseHz: 8.9, durationSec: 0.9 },
+  cb_line_push_up: { loop: false, baseHz: 8.0, durationSec: 1.0 },
+  cb_point_mark: { loop: false, baseHz: 8.9, durationSec: 0.9 },
+  mate_point_thanks: { loop: false, baseHz: 8.6, durationSec: 0.7 },
+  mate_thumbs_up: { loop: false, baseHz: 8.0, durationSec: 0.75 },
+  mate_clap_encourage: { loop: false, baseHz: 8.6, durationSec: 0.7 },
+  mate_hand_raise_sorry: { loop: false, baseHz: 8.0, durationSec: 0.75 },
   shot_diving_header: { loop: false, baseHz: 16.0, durationSec: 0.5 },
   // v12.47 fouls: the trip / the stagger play out in full (0.57s), the late lunge a touch quicker
   foul_trip_fall: { loop: false, baseHz: 14.0, durationSec: 0.57 },
@@ -2996,6 +3070,256 @@ const KEYFRAME_FX_KEYS: Readonly<Partial<Record<PitchSpriteAction, readonly Pitc
     { frame: 3, kind: 'air_ring', sizeMult: 0.6, ahead: 0.004, z: 0.8, color: '#f1f5f9' },
     { frame: 5, kind: 'puff_cloud', count: 2 },
   ],
+  // ---- v12.85 the motion library: the touch puffs on the trap's cushion frame, the plant dust and turf
+  // of the carries, the strike arcs and ribbons of the finishes and deliveries, the keeper's gloves ----
+  trap_back_to_goal_hold: [
+    { frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.006, sizeMult: 0.6 },
+    { frame: 3, kind: 'dust_burst', count: 2, turn: BEHIND },
+  ],
+  trap_half_turn_open: [
+    { frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.006, sizeMult: 0.6 },
+    { frame: 4, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.002 },
+  ],
+  trap_berbatov_cushion: [
+    { frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.006, z: 0.35, sizeMult: 0.6 },
+    { frame: 5, kind: 'dust_burst', count: 2, ahead: 0.004 },
+  ],
+  trap_step_across_screen: [
+    { frame: 3, kind: 'dust_burst', count: 2, ahead: 0.002 },
+    { frame: 3, kind: 'puff_cloud', count: 1, ahead: 0.006, sizeMult: 0.55 },
+  ],
+  trap_drop_shoulder_receive: [
+    { frame: 3, kind: 'puff_cloud', count: 1, ahead: 0.006, sizeMult: 0.6 },
+    { frame: 5, kind: 'turf_spray', count: 2, turn: BEHIND, sizeMult: 0.7, minSpeed: 4 },
+  ],
+  trap_wedge_bounce: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.004 },
+    { frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.005, sizeMult: 0.5 },
+  ],
+  trap_stride_push_on: [
+    { frame: 2, kind: 'puff_cloud', count: 1, ahead: 0.008, sizeMult: 0.55 },
+    { frame: 5, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+  ],
+  line_ride_cut_in: [
+    { frame: 3, kind: 'dust_burst', count: 3, ahead: 0.002 },
+    { frame: 3, kind: 'turf_spray', count: 2, turn: BEHIND, sizeMult: 0.8, minSpeed: 4.5 },
+  ],
+  byline_drag_back: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.004 },
+    { frame: 3, kind: 'turf_spray', count: 2, turn: BEHIND, sizeMult: 0.6 },
+  ],
+  sole_roll_split: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.004 },
+    { frame: 7, kind: 'speed_lines', count: 1, minSpeed: 6.5, only1x: true },
+  ],
+  stutter_step_freeze: [
+    { frame: 1, kind: 'dust_burst', count: 1 },
+    { frame: 3, kind: 'dust_burst', count: 1 },
+    { frame: 5, kind: 'dust_burst', count: 2, ahead: 0.004 },
+    { frame: 6, kind: 'speed_lines', count: 1, minSpeed: 6, only1x: true },
+  ],
+  body_swerve_lean: [
+    { frame: 2, kind: 'dust_burst', count: 2, turn: BEHIND, ahead: -0.002 },
+    { frame: 4, kind: 'speed_lines', count: 1, minSpeed: 6.5, only1x: true },
+  ],
+  winger_cut_inside: [
+    { frame: 3, kind: 'dust_burst', count: 3, ahead: 0.002 },
+    { frame: 3, kind: 'turf_spray', count: 3, turn: BEHIND, sizeMult: 0.85, minSpeed: 4.5 },
+    { frame: 5, kind: 'speed_lines', count: 1, minSpeed: 7, only1x: true },
+  ],
+  head_up_scan_carry: [
+    { frame: 2, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+    { frame: 6, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+  ],
+  fake_cross_chop: [
+    { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND },
+    { frame: 4, kind: 'dust_burst', count: 3, ahead: 0.002 },
+    { frame: 4, kind: 'turf_spray', count: 2, turn: BEHIND, sizeMult: 0.8 },
+  ],
+  post_up_hold: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.002 },
+    { frame: 6, kind: 'dust_burst', count: 1, turn: BEHIND },
+  ],
+  post_spin_off_shoulder: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.003 },
+    { frame: 4, kind: 'turf_spray', count: 2, turn: BEHIND, sizeMult: 0.7 },
+  ],
+  post_layoff_one_touch: [
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.5, ahead: 0.007, z: 0.1 },
+    { frame: 3, kind: 'puff_cloud', count: 1, ahead: 0.006, sizeMult: 0.5 },
+  ],
+  shield_arm_bar_run: [
+    { frame: 2, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+    { frame: 6, kind: 'dust_burst', count: 1, turn: BEHIND, ahead: -0.002 },
+  ],
+  shield_seal_line: [
+    { frame: 2, kind: 'dust_burst', count: 2, ahead: 0.003 },
+    { frame: 6, kind: 'turf_spray', count: 1, turn: BEHIND, sizeMult: 0.6 },
+  ],
+  shot_finesse_curl: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.8, ahead: 0.009, z: 0.2, skipOnShot: true },
+    { frame: 4, kind: 'curve_ribbon', sizeMult: 0.85, ahead: 0.013, z: 0.18, skipOnShot: true },
+  ],
+  shot_trivela_outside: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.75, ahead: 0.008, z: 0.16, skipOnShot: true },
+    { frame: 4, kind: 'curve_ribbon', sizeMult: 0.8, ahead: 0.012, z: 0.12, skipOnShot: true },
+  ],
+  shot_knuckle_stab: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.7, ahead: 0.009, z: 0.2, skipOnShot: true },
+    { frame: 4, kind: 'speed_lines', count: 2, ahead: 0.004 },
+  ],
+  shot_chip_scoop: [
+    { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.55, ahead: 0.007, z: 0.25, skipOnShot: true },
+  ],
+  shot_low_drive_laces: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.85, ahead: 0.009, z: 0.12, skipOnShot: true },
+    { frame: 4, kind: 'speed_lines', count: 2, ahead: 0.004 },
+    { frame: 6, kind: 'dust_burst', count: 1 },
+  ],
+  shot_toe_poke: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.45, ahead: 0.008, z: 0.08, skipOnShot: true },
+  ],
+  shot_side_foot_place: [
+    { frame: 1, kind: 'dust_burst', count: 1, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.55, ahead: 0.008, z: 0.1, skipOnShot: true },
+  ],
+  shot_cutback_sweep: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.7, ahead: 0.008, z: 0.12, skipOnShot: true },
+  ],
+  shot_half_volley: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'volley_spark', count: 5, ahead: 0.006, z: 0.2, skipOnShot: true },
+    { frame: 4, kind: 'speed_lines', count: 2, ahead: 0.004 },
+  ],
+  shot_side_volley: [
+    { frame: 1, kind: 'puff_cloud', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'volley_spark', count: 6, ahead: 0.006, z: 0.6, skipOnShot: true },
+    { frame: 6, kind: 'dust_burst', count: 2 },
+  ],
+  shot_header_downward: [
+    { frame: 0, kind: 'dust_burst', count: 3 },
+    { frame: 2, kind: 'air_ring', z: 0.04 },
+    { frame: 3, kind: 'header_shock', count: 1, atHead: true, ahead: 0.005, skipOnShot: true },
+    { frame: 7, kind: 'puff_cloud', count: 2 },
+  ],
+  shot_glancing_header: [
+    { frame: 0, kind: 'dust_burst', count: 2 },
+    { frame: 2, kind: 'air_ring', z: 0.04 },
+    { frame: 3, kind: 'header_shock', count: 1, atHead: true, ahead: 0.004, skipOnShot: true },
+    { frame: 7, kind: 'puff_cloud', count: 2 },
+  ],
+  shot_stretch_slide_finish: [
+    { frame: 2, kind: 'skid_mark' },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.55, ahead: 0.009, z: 0.08, skipOnShot: true },
+    { frame: 4, kind: 'turf_spray', count: 3 },
+    { frame: 6, kind: 'turf_spray', count: 2 },
+    { frame: 8, kind: 'dust_burst', count: 2 },
+  ],
+  shot_power_laces: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.95, ahead: 0.009, z: 0.25, skipOnShot: true },
+    { frame: 3, kind: 'puff_cloud', count: 3, ahead: 0.006 },
+    { frame: 4, kind: 'speed_lines', count: 3, ahead: 0.004 },
+    { frame: 7, kind: 'dust_burst', count: 2 },
+  ],
+  pass_early_cross: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.75, ahead: 0.009, z: 0.2 },
+    { frame: 4, kind: 'curve_ribbon', sizeMult: 0.7, ahead: 0.012, z: 0.2 },
+  ],
+  pass_whipped_inswing: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.8, ahead: 0.009, z: 0.18 },
+    { frame: 4, kind: 'curve_ribbon', sizeMult: 0.85, ahead: 0.013, z: 0.16 },
+  ],
+  pass_cutback_pull: [
+    { frame: 0, kind: 'dust_burst', count: 2, ahead: 0.003 },
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.5, ahead: 0.007, z: 0.08 },
+  ],
+  pass_driven_diagonal: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.8, ahead: 0.009, z: 0.16 },
+    { frame: 4, kind: 'speed_lines', count: 2, ahead: 0.004 },
+  ],
+  pass_lofted_long: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.85, ahead: 0.009, z: 0.28 },
+    { frame: 6, kind: 'dust_burst', count: 1 },
+  ],
+  pass_first_time_side: [
+    { frame: 0, kind: 'dust_burst', count: 1, turn: BEHIND },
+    { frame: 2, kind: 'kick_arc', sizeMult: 0.5, ahead: 0.007, z: 0.08 },
+  ],
+  pass_low_driven_cross: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.75, ahead: 0.009, z: 0.12 },
+    { frame: 4, kind: 'speed_lines', count: 2, ahead: 0.004 },
+  ],
+  clearance_hoof_volley: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND },
+    { frame: 3, kind: 'kick_arc', sizeMult: 0.95, ahead: 0.009, z: 0.3 },
+    { frame: 4, kind: 'speed_lines', count: 3, ahead: 0.004 },
+    { frame: 7, kind: 'dust_burst', count: 2 },
+  ],
+  standing_poke_tackle: [
+    { frame: 2, kind: 'dust_burst', count: 1, turn: BEHIND },
+    { frame: 3, kind: 'dust_burst', count: 2, ahead: 0.007 },
+    { frame: 3, kind: 'turf_spray', count: 2, ahead: 0.007, sizeMult: 0.7 },
+  ],
+  standing_block_tackle: [
+    { frame: 2, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'air_ring', sizeMult: 0.55, ahead: 0.006, z: 0.08, color: '#f1f5f9' },
+    { frame: 3, kind: 'dust_burst', count: 3, ahead: 0.005 },
+  ],
+  clearance_header_power: [
+    { frame: 0, kind: 'dust_burst', count: 3 },
+    { frame: 2, kind: 'air_ring', z: 0.04 },
+    { frame: 3, kind: 'header_shock', count: 1, atHead: true, ahead: 0.005 },
+    { frame: 7, kind: 'puff_cloud', count: 3 },
+  ],
+  recovery_hook_tackle: [
+    { frame: 2, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'turf_spray', count: 3, ahead: 0.006 },
+    { frame: 4, kind: 'dust_burst', count: 2, ahead: 0.004 },
+  ],
+  block_sideon_brace: [
+    { frame: 2, kind: 'dust_burst', count: 2 },
+    { frame: 3, kind: 'air_ring', sizeMult: 0.6, ahead: 0.004, z: 0.45, color: '#f1f5f9' },
+    { frame: 3, kind: 'puff_cloud', count: 1, ahead: 0.004, z: 0.4, sizeMult: 0.5 },
+  ],
+  gk_fingertip_post: [
+    { frame: 1, kind: 'dust_burst', count: 3, turn: BEHIND },
+    { frame: 3, kind: 'speed_lines', count: 2, z: 0.8 },
+    { frame: 4, kind: 'glove_spark', count: 3, atHead: true, ahead: 0.007 },
+    { frame: 8, kind: 'puff_cloud', count: 3 },
+  ],
+  gk_strong_parry: [
+    { frame: 1, kind: 'dust_burst', count: 2, turn: BEHIND },
+    { frame: 3, kind: 'glove_spark', count: 4, ahead: 0.007, z: 0.55 },
+    { frame: 3, kind: 'save_starburst', ahead: 0.007, z: 0.55 },
+  ],
+  gk_reflex_block: [
+    { frame: 0, kind: 'dust_burst', count: 2 },
+    { frame: 2, kind: 'glove_spark', count: 3, atHead: true, ahead: 0.005 },
+  ],
+  gk_starfish_jump: [
+    { frame: 1, kind: 'dust_burst', count: 3 },
+    { frame: 3, kind: 'glove_spark', count: 3, ahead: 0.006, z: 0.5 },
+    { frame: 6, kind: 'puff_cloud', count: 2 },
+  ],
+  gk_double_punch: [
+    { frame: 0, kind: 'dust_burst', count: 2 },
+    { frame: 3, kind: 'save_starburst', atHead: true, ahead: 0.006 },
+    { frame: 3, kind: 'glove_spark', count: 4, atHead: true, ahead: 0.006 },
+    { frame: 7, kind: 'puff_cloud', count: 2 },
+  ],
   // v12.76 wrong-footed: the planted boots plough turf forward, the hip thuds into it and kicks up a
   // puff, the scramble scuffs dust as he gets his feet back under him
   stumble_skid: [
@@ -3265,15 +3589,30 @@ export function resolveCelebrationDisplayAction(
   action: PitchSpriteAction,
   goalKey: string | null,
   isScorer: boolean,
+  /** v12.85+ a team-mate in the celebration (his slot): some come in clapping over their heads */
+  mateSalt?: number,
 ): PitchSpriteAction {
-  if (action !== 'celebrate' || !isScorer || !goalKey) return action;
+  if (action !== 'celebrate' || !goalKey) return action;
   let h = 2166136261;
   for (let i = 0; i < goalKey.length; i += 1) {
     h ^= goalKey.charCodeAt(i);
     h = Math.imul(h, 16777619) >>> 0;
   }
-  return (h % 1000) / 1000 < KNEE_SLIDE_CELEBRATION_SHARE ? 'celebrate_knee_slide' : action;
+  if (!isScorer) {
+    if (mateSalt === undefined) return action;
+    const m = Math.imul(h ^ Math.imul(mateSalt + 1, 0x9e3779b1), 0x85ebca6b) >>> 0;
+    return (m % 1000) / 1000 < MATE_CLAP_CELEBRATION_SHARE ? 'celebrate_teammate_clap' : action;
+  }
+  const u = (h % 1000) / 1000;
+  if (u < KNEE_SLIDE_CELEBRATION_SHARE) return 'celebrate_knee_slide';
+  // v12.85+ the rest of the goals: the fist pumped, the aeroplane, both fingers to the sky, or the run
+  const rest = (u - KNEE_SLIDE_CELEBRATION_SHARE) / (1 - KNEE_SLIDE_CELEBRATION_SHARE);
+  const k = Math.floor(rest * 5);
+  return k < V1285_SCORER_CELEBRATIONS.length ? V1285_SCORER_CELEBRATIONS[k] : action;
 }
+
+/** v12.85+ share of the arriving team-mates drawn clapping over their heads (render-only). */
+export const MATE_CLAP_CELEBRATION_SHARE = 0.35;
 
 export function isDistanceSyncedLocomotion(action: PitchSpriteAction): boolean {
   return (
@@ -3443,6 +3782,28 @@ const CONTACT_KEY_FRAMES: Readonly<Partial<Record<PitchSpriteAction, readonly nu
   gk_one_v_one_spread: [3],
   gk_sweep_clear: [4],
   lateral_stretch_reach: [3],
+  // v12.85 the motion library's touches (the strikes take their arc / spark frame)
+  trap_back_to_goal_hold: [2],
+  trap_half_turn_open: [2],
+  trap_berbatov_cushion: [2, 5],
+  trap_step_across_screen: [3],
+  trap_drop_shoulder_receive: [3],
+  trap_wedge_bounce: [2],
+  trap_stride_push_on: [2],
+  line_ride_cut_in: [3],
+  byline_drag_back: [2],
+  sole_roll_split: [2],
+  stutter_step_freeze: [5],
+  body_swerve_lean: [2],
+  winger_cut_inside: [3],
+  fake_cross_chop: [4],
+  post_up_hold: [2],
+  post_spin_off_shoulder: [2],
+  shield_seal_line: [2],
+  standing_poke_tackle: [3],
+  standing_block_tackle: [3],
+  recovery_hook_tackle: [3],
+  block_sideon_brace: [3],
 };
 
 /**
@@ -3603,6 +3964,91 @@ export function resolveSkillSpinFrame(
   const within = s2 * 4 - pair;
   const hold = speedMult === 1 ? PITCH_SKILL_SPIN_FACING_HOLD : PITCH_SKILL_SPIN_FACING_HOLD_FAST;
   return (pair * 2 + (within < hold ? 0 : 1)) % 8;
+}
+
+/**
+ * v12.85 the body a man is drawn in when the motion library dressed him (render-only): `out` is filled
+ * and returned while the body plays, null otherwise (draw his engine pose). A body dressed over an engine
+ * strike / touch / save meets the ball on the same moment as that strip would: its first key frame is
+ * lined up with the base strip's (the clock may start inside its wind-up, or hold its loaded frame).
+ */
+export interface MotionDrawView {
+  spriteAction: PitchSpriteAction;
+  spriteAnimTimer: number;
+  facingRight: boolean;
+  vx: number;
+  vy: number;
+}
+
+export function createMotionDrawView(): MotionDrawView {
+  return { spriteAction: 'idle', spriteAnimTimer: 0, facingRight: true, vx: 0, vy: 0 };
+}
+
+const MOTION_KEY_START = new Map<PitchSpriteAction, number>();
+
+/** Timer (one-shot units) at which a strip enters its first key frame (0: no key frames). */
+function resolveMotionKeyStartTimer(action: PitchSpriteAction): number {
+  const hit = MOTION_KEY_START.get(action);
+  if (hit !== undefined) return hit;
+  const keys = PITCH_ACTION_KEY_FRAMES[action];
+  const spec = PITCH_SPRITE_ACTION_SPECS[action];
+  let v = 0;
+  if (keys && spec && !spec.loop) {
+    const shares = resolveStrikeFrameShares(action, 1);
+    let acc = 0;
+    for (let i = 0; i < keys[0]; i += 1) acc += shares[i];
+    v = acc * spec.durationSec * MOTION_DRESS_TIMER_RATE;
+  }
+  MOTION_KEY_START.set(action, v);
+  return v;
+}
+
+export function resolveMotionDrawView(
+  agent: Pick<
+    PlayerAgentState,
+    | 'spriteAction'
+    | 'motionVariant'
+    | 'motionVariantBase'
+    | 'motionVariantTimer'
+    | 'motionVariantKeyLead'
+    | 'motionVariantFaceRight'
+    | 'facingRight'
+    | 'vx'
+    | 'vy'
+  >,
+  out: MotionDrawView,
+): MotionDrawView | null {
+  const v = agent.motionVariant;
+  if (!v || !isMotionDressShown(agent)) return null;
+  const spec = PITCH_SPRITE_ACTION_SPECS[v];
+  if (!spec) return null;
+  // v12.85+ a small gesture plays from its start, turned to its target; a celebration run loops on
+  if (isV1285Emote(v)) {
+    const t = agent.motionVariantTimer ?? 0;
+    if (!spec.loop && t >= spec.durationSec * MOTION_DRESS_TIMER_RATE) return null;
+    out.spriteAction = v;
+    out.spriteAnimTimer = Math.max(0, t);
+    out.facingRight = agent.motionVariantFaceRight ?? agent.facingRight;
+    out.vx = agent.vx;
+    out.vy = agent.vy;
+    return out;
+  }
+  const base = agent.motionVariantBase;
+  // over a base strip: its key frame on the base's; put on at a touch: its key frame just after it
+  const keyLead = agent.motionVariantKeyLead;
+  const offset = base
+    ? resolveMotionKeyStartTimer(v) - resolveMotionKeyStartTimer(base)
+    : keyLead !== undefined
+      ? Math.max(0, resolveMotionKeyStartTimer(v) - keyLead)
+      : 0;
+  const timer = (agent.motionVariantTimer ?? 0) + offset;
+  if (timer >= spec.durationSec * MOTION_DRESS_TIMER_RATE) return null;
+  out.spriteAction = v;
+  out.spriteAnimTimer = Math.max(0, timer);
+  out.facingRight = agent.facingRight;
+  out.vx = agent.vx;
+  out.vy = agent.vy;
+  return out;
 }
 
 export function resolveAgentSpriteFrame(
@@ -6026,6 +6472,9 @@ export function resolvePitchSpriteHeldBallAnchor(
 export const PITCH_KEEPER_DIVE_ROLL_WEIGHTS: Readonly<Partial<Record<PitchSpriteAction, readonly number[]>>> = {
   gk_dive: [0, 0, 0.55, 0.85, 1, 1, 1, 1, 1, 1],
   gk_dive_catch: [0, 0, 0.55, 1, 1, 1, 1, 1, 1, 1],
+  // v12.85 the fingertip save round the post is the same dive laid along the line
+  gk_fingertip_post: [0, 0, 0.5, 0.85, 1, 1, 1, 1, 1, 1],
+  gk_strong_parry: [0, 0, 0.45, 0.8, 1, 1, 1, 1],
   gk_getup_with_ball: [0.6, 0.35, 0.15, 0, 0, 0, 0, 0],
 };
 

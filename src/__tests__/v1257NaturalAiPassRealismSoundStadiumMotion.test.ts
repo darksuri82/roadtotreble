@@ -882,7 +882,8 @@ describe('v12.57.0 the players move like people', () => {
       const key = `h1-${i}-goal-${i % 7}`;
       const a = resolveCelebrationDisplayAction('celebrate', key, true);
       expect(resolveCelebrationDisplayAction('celebrate', key, true)).toBe(a);
-      expect(['celebrate', 'celebrate_knee_slide']).toContain(a);
+      // v12.85+ the other goals: the fist pumped, the aeroplane, the fingers to the sky, or the run
+      expect(['celebrate', 'celebrate_knee_slide', 'celebrate_fist_pump', 'celebrate_airplane', 'celebrate_point_sky']).toContain(a);
       if (a === 'celebrate_knee_slide') slides += 1;
     }
     expect(Math.abs(slides / 600 - KNEE_SLIDE_CELEBRATION_SHARE)).toBeLessThan(0.08);

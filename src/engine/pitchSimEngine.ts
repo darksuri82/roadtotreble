@@ -186,7 +186,25 @@ import {
   resolveKeeperSaveContactSec,
   stepKeeperShotSavePose,
   DUEL_RING_REARM_ALPHA,
+  isDribbleTouchPoseFree,
+  GRASS_DRAG,
 } from './pitchSkillBallPhysics';
+import {
+  guardTouchVelocityInsideLines,
+  LINE_GUARD_FOLD_POSE_MS,
+  resolveLineDecisionLeadSec,
+  resolveLineGuardMargins,
+  resolveSecondsToLineBand,
+} from './pitchLineAwareness';
+import {
+  dressCarrierDecision,
+  dressDuelSwerve,
+  dressLineFold,
+  dressShotBlock,
+  dressTackleBody,
+  stepMotionDress,
+} from './pitchMotionDress';
+import { stepMotionEmotes } from './pitchMotionEmotes';
 import {
   classifyBallOutOfPlay,
   GOAL_MOUTH_MAX_Y,
@@ -2125,6 +2143,97 @@ export function resolveKeepInWillingness(agent: PlayerAgentState): number {
   return clamp(0.3 + fight * 0.5 + (agent.staminaPct / 100 - 0.6) * 0.3, 0.08, 0.92);
 }
 
+interface LineGuardProbe {
+  vx: number;
+  vy: number;
+  z: number;
+  ownerIdx: number | null;
+  ownerHome: boolean | null;
+  seq: number;
+}
+
+/** v12.85 a carrier contact changes his owned ball's velocity by more than this beyond the grass drag (normalized / s). */
+const LINE_GUARD_CONTACT_DV = 0.004;
+
+function captureLineGuardProbe(state: PitchSimState): LineGuardProbe {
+  const b = state.ball;
+  return { vx: b.vx, vy: b.vy, z: b.z, ownerIdx: b.ownerIdx, ownerHome: b.ownerTeamIsHome, seq: b.touchSeq ?? 0 };
+}
+
+/**
+ * v12.85 the man on the ball knows where the lines are. Whenever his body or boot has changed the
+ * velocity of the ball at his feet since `probe` - a knock-on, a first touch, a skill-move beat, the
+ * shin running into it while he fetches it - the part of that contact that would roll the ball to rest
+ * beyond his safe band from the touch line / goal line is taken off (velocity only, never position);
+ * out wide on the byline he cuts it back inside instead. A tackle, a duel, a deflection, a pass or a
+ * shot is never touched here. `driftDt` is the time the owned ball rolled on the grass since the probe.
+ */
+function applyCarrierLineGuard(state: PitchSimState, probe: LineGuardProbe, driftDt: number): void {
+  const ball = state.ball;
+  if (ball.ownerIdx === null || ball.ownerTeamIsHome === null) return;
+  if (ball.z > 0.03 || probe.z > 0.03) return;
+  if (state.restart || state.kickoffPending || state.activeDuel) return;
+  if (state.director && !state.director.live) return;
+  const seq = ball.touchSeq ?? 0;
+  const sameOwner = probe.ownerIdx === ball.ownerIdx && probe.ownerHome === ball.ownerTeamIsHome;
+  let contact = seq !== probe.seq;
+  if (!contact && sameOwner) {
+    const damp = Math.exp(-GRASS_DRAG * driftDt);
+    contact = Math.hypot(ball.vx - probe.vx * damp, ball.vy - probe.vy * damp) > LINE_GUARD_CONTACT_DV;
+  }
+  if (!contact) return;
+  if (seq !== probe.seq) {
+    if (ball.lastTouchTeamIsHome !== ball.ownerTeamIsHome || ball.lastTouchIdx !== ball.ownerIdx) return;
+    if (ball.lastTouchKind && ball.lastTouchKind !== 'play') return;
+  }
+  const owner = (ball.ownerTeamIsHome ? state.homeAgents : state.awayAgents)[ball.ownerIdx];
+  if (!owner || (owner.slotIndex === 0 && owner.gkBallInHands)) return;
+  const margins = resolveLineGuardMargins(owner.profile.attrs.dri ?? 60, resolveAgentFootballIq(owner.profile));
+  const res = guardTouchVelocityInsideLines({
+    x: ball.x,
+    y: ball.y,
+    vx: ball.vx,
+    vy: ball.vy,
+    margins,
+    attackDir: owner.isHome ? 1 : -1,
+  });
+  if (!res.line) return;
+  ball.vx = res.vx;
+  ball.vy = res.vy;
+  state.lineGuardSeq = seq;
+  state.stats.lineGuardTouches = (state.stats.lineGuardTouches ?? 0) + 1;
+  if (res.bylineFold) state.stats.lineGuardBylineFolds = (state.stats.lineGuardBylineFolds ?? 0) + 1;
+  if (res.removedMs >= LINE_GUARD_FOLD_POSE_MS && isDribbleTouchPoseFree(owner) && !state.activeSkillMove) {
+    setAgentPose(owner, 'dribble_cut', 0.28, 'spin_dust');
+    dressLineFold(state, owner, res.line, res.bylineFold);
+    ball.dribbleControlAngle = Math.atan2(res.vy, res.vx);
+  }
+}
+
+/**
+ * v12.85 a run with the ball that is about to reach a line brings the decision forward: he crosses,
+ * cuts it back, turns or plays it before he gets there (a better brain reads it earlier). Returns true
+ * when the decision timer was pulled in.
+ */
+function pullCarrierDecisionBeforeLine(state: PitchSimState, carrier: PlayerAgentState): boolean {
+  if (carrier.slotIndex === 0) return false;
+  if (state.activeSkillMove || state.laPausaActive) return false;
+  const left = state.carrierDecisionDelay - state.carrierHoldTimer;
+  if (left <= 0.05) return false;
+  const iq = resolveAgentFootballIq(carrier.profile);
+  const margins = resolveLineGuardMargins(carrier.profile.attrs.dri ?? 60, iq);
+  // the ball's run (it is a stride ahead of him) and his own: the sooner of the two
+  const b = state.ball;
+  const tBall = resolveSecondsToLineBand(b.x, b.y, b.vx, b.vy, margins);
+  const tBody = resolveSecondsToLineBand(carrier.x, carrier.y, carrier.vx, carrier.vy, margins);
+  const tLine = Math.min(tBall, tBody);
+  const lead = resolveLineDecisionLeadSec(iq);
+  if (!(tLine < lead) || left <= tLine) return false;
+  state.carrierDecisionDelay = state.carrierHoldTimer + Math.max(0.04, tLine * 0.5);
+  state.stats.lineDecisionsEarly = (state.stats.lineDecisionsEarly ?? 0) + 1;
+  return true;
+}
+
 /**
  * v12.58 Law 9 is not yet broken: a ball rolling over a line with a man of the side that last played it
  * chasing it down at full pace, beyond his normal touch but within the length of a slide - he throws
@@ -3706,6 +3815,7 @@ function stepEarnSetPiece(state: PitchSimState, dirCue: DirectorCueState, dt: nu
     }
     if (bodyGapM(rec, ball.x, ball.y) <= DIRECTOR_TACKLE_REACH_M) {
       setAgentPose(rec, 'slide_tackle', 0.24, 'duel_spark');
+      dressTackleBody(state, rec, null, true);
       state.stats.directorRecoverTackles += 1;
       ball.ownerTeamIsHome = isH;
       ball.ownerIdx = recIdx;
@@ -4746,6 +4856,7 @@ function stepDirectorFailsafeFinish(
   ) {
     if (oppOwns) {
       setAgentPose(getter, 'slide_tackle', 0.24, 'duel_spark');
+      dressTackleBody(state, getter, null, true);
       state.stats.directorRecoverTackles += 1;
     }
     ball.ownerTeamIsHome = isH;
@@ -6458,6 +6569,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         state.possessionIsHome = isH;
         if (oppOwnsBall) {
           setAgentPose(recoverer, 'slide_tackle', 0.24, 'duel_spark');
+          dressTackleBody(state, recoverer, null, true);
           state.stats.directorRecoverTackles += 1;
         }
         state.ball.ownerTeamIsHome = isH;
@@ -8516,6 +8628,7 @@ function stepDirectorCue(state: PitchSimState, dt: number) {
         noteDirectorBodyContact(state, defender);
         if (defender) {
           setAgentPose(defender, 'slide_tackle', 0.26, 'duel_spark');
+          dressShotBlock(state, defender);
           state.stats.shotBlocksOnContact += 1;
         }
         const rebToX = atkX(isH, 0.76);
@@ -8681,6 +8794,7 @@ function ensureDirectorActorBallControl(
   if (oppOwns && distToBallM <= DIRECTOR_TACKLE_REACH_M) {
     // Real tackle on contact: the actor takes the ball off the opponent's foot
     setAgentPose(actor, 'slide_tackle', 0.24, 'duel_spark');
+    dressTackleBody(state, actor, null, true);
     state.stats.directorRecoverTackles += 1;
     state.ball.ownerTeamIsHome = isH;
     state.ball.ownerIdx = actor.slotIndex;
@@ -9404,7 +9518,9 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     carrier.carrierShieldTimer = 0;
     // v12.59 a good carrier goes away from the beaten man his own way (the burst is the same)
     const exitPose = resolveDuelWinExitPose(state, carrier);
+    const defenderWentIn = defender.spriteAction === 'duel_clash';
     setAgentPose(carrier, exitPose, exitPose === 'sprint' ? 0.22 : 0.34, 'spin_dust');
+    dressDuelSwerve(state, carrier, defenderWentIn, exitPose);
     state.impactRing = {
       x: carrier.x,
       y: carrier.y,
@@ -9428,6 +9544,12 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
     // Tackle foot meets the ball where it is: cushion within reach, else short loose deflection
     state.ball.originZ = 0;
     resolveTackleContact(state.ball, defender, defIsHome);
+    dressTackleBody(
+      state,
+      defender,
+      carrier,
+      state.ball.ownerTeamIsHome === defIsHome && state.ball.ownerIdx === defender.slotIndex,
+    );
     state.possessionIsHome = defIsHome;
     state.lastPasserIsHome = null;
     state.lastPasserIdx = null;
@@ -9735,6 +9857,10 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
 
   const effDt = dt * state.localPaceMult;
   state.simTime += effDt;
+  // v12.85 the motion-library bodies play on their own clocks (render-only; play never reads them)
+  stepMotionDress(state, effDt);
+  // v12.85+ ... and the small gestures of the match (render-only; play never reads them)
+  stepMotionEmotes(state);
   // v12.52 the man with the ball at his feet is the carrier in every steering call this step
   markBallCarrier(state);
 
@@ -9986,6 +10112,8 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
     stepDirectorCue(state, effDt);
   }
 
+  // v12.85 the ball before this step's touches (the line guard reads what his body / boot changed)
+  const lineProbe = captureLineGuardProbe(state);
   // Step active 1v1 skill move kinematics before ball physics
   if (state.activeSkillMove) {
     stepActiveSkillMove(state, effDt);
@@ -10002,6 +10130,9 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
 
   // Step Ball Physics (micro-substepped 2.5D Magnus + gravity + bounce + rondo cadence)
   stepBallPhysics(state, effDt, resolveReceptionWithFirstTime);
+  // v12.85 his touch (knock-on, first touch, skill beat, shin bump) stays on the pitch
+  applyCarrierLineGuard(state, lineProbe, effDt);
+  const lineProbeTeam = captureLineGuardProbe(state);
 
   // v12.42 Law 11: the first touch after a pass by a player who stood offside when it was played
   if (applyOffsideWatch(state)) {
@@ -10324,6 +10455,8 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
     // his stride is fetched first), so no forced / early release can ever be a kick from a distance
     // v12.52 at his feet means within the swing of his leg (m), not 4.7 m away
     const carrierOnBall = bodyGapM(carrier, state.ball.x, state.ball.y) <= CARRIER_STRIKE_REACH_M;
+    // v12.85 a run that is about to reach a line: he decides before it, not on it
+    if (!state.activeDuel && !keeperDistributing) pullCarrierDecisionBeforeLine(state, carrier);
     if (
       !state.activeDuel &&
       !state.activeSkillMove &&
@@ -10332,6 +10465,8 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
       (state.carrierHoldTimer >= state.carrierDecisionDelay || reactivePressRelease)
     ) {
       executeCarrierUtilityDecision(state, recordLiveShotEvent);
+      // v12.85 the body of what he just chose (render-only: the decision and his pose are unchanged)
+      dressCarrierDecision(state, carrier);
     }
   }
 
@@ -10380,6 +10515,8 @@ function stepPitchSimCore(state: PitchSimState, dt: number) {
 
   // v12.42 a touch taken in the team update (loose-ball pick-up, run onto a pass) is judged this tick
   applyOffsideWatch(state);
+  // v12.85 a touch made in the team update (a pick-up, an escape touch) is kept on the pitch too
+  applyCarrierLineGuard(state, lineProbeTeam, 0);
 
   // v12.37 global anti-stall: a dead ball or 22 statues never last
   stepLiveAntiStall(state, effDt);
