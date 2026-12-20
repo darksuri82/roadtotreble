@@ -157,6 +157,7 @@ function TacticsGuideModalInner({
 
         <div
           ref={scrollRef}
+          data-swipe-body
           className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 pb-8 sm:pb-9 space-y-5"
         >
           {activeTab === 'condition' ? (
@@ -372,10 +373,10 @@ function TacticsGuideModalInner({
                   </div>
                   <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
                     <div className="font-extrabold text-white">
-                      상대 대면 매치업 &amp; 공격 중심축 (최대 1명)
+                      상대 대면 매치업 &amp; 팀 중심축 (최대 1명)
                     </div>
                     <p className="text-slate-400 leading-relaxed">
-                      경기 전 <strong className="text-slate-200">실제 상대 선발 11명</strong>과 내 역할·중심축(피니시/플레이메이킹/측면 크랙)을 실시간 대조합니다. 중심축은 체력 소모가 +15% 늘어나며 상대 명장(OVR 85+)의 집중 마크 대상이 될 수 있습니다.
+                      경기 전 <strong className="text-slate-200">실제 상대 선발 11명</strong>과 내 역할·중심축을 실시간 대조합니다. 공격 중심축(피니시/플레이메이킹/측면 크랙)은 체력 소모가 +15% 늘어나며 상대 명장의 집중 마크 대상이 될 수 있습니다. 수비 중심축 <strong className="text-sky-300">라인 지휘</strong>(골키퍼도 가능 · +6%)와 <strong className="text-sky-300">방파제</strong>(+12%)는 덜 지치고 전담 마크를 받지 않습니다.
                     </p>
                   </div>
                   <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">

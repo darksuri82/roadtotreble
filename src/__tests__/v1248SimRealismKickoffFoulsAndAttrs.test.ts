@@ -20,7 +20,6 @@ import {
   createPitchSimState,
   DIRECTOR_DEAD_BALL_RELEASE_SEC,
   FIXED_DT,
-  FOUL_CONTACT_GAP,
   GOAL_KICKOFF_CUT_SEC,
   indexMatchEventsWithStableKeys,
   KICKOFF_CALM_SEC,
@@ -30,8 +29,10 @@ import {
   stepPitchSim,
 } from '../engine/pitchSimEngine';
 import type { PitchFoulStyle, PitchSimState } from '../engine/pitchSimTypes';
+import { meterDist } from '../engine/pitchBallRoll';
 import {
   applyFoulContactMotions,
+  FOUL_CONTACT_REACH_M,
   FOUL_STYLE_LABELS,
   FOUL_STYLE_POSES,
   KICKOFF_STARTUP_RAMP_SEC,
@@ -403,14 +404,16 @@ describe('v12.48.0 fouls', () => {
         if (cf && cf.whistled && !wasWhistled && cf.fouledIdx > 0) {
           const fouler = sim.awayAgents[cf.idx];
           const victim = sim.homeAgents[cf.fouledIdx];
-          whistledGap = Math.hypot(fouler.x - victim.x, fouler.y - victim.y);
+          // v12.84 read in metres, the unit the whistle itself uses since v12.58 (a pitch-fraction gap
+          // reads the same 1.6 m as 0.015 along the length and 0.024 across it)
+          whistledGap = meterDist(fouler.x - victim.x, fouler.y - victim.y);
         }
         const k = sim.broadcastBanner?.kind ?? null;
         if (k === 'yellow_card' && lastKind !== 'yellow_card') yellowRibbons += 1;
         lastKind = k;
       }
       expect(yellowRibbons, seed).toBe(1);
-      if (whistledGap >= 0) expect(whistledGap, seed).toBeLessThanOrEqual(FOUL_CONTACT_GAP + 0.006);
+      if (whistledGap >= 0) expect(whistledGap, seed).toBeLessThanOrEqual(FOUL_CONTACT_REACH_M.slide + 0.1);
       else expect(sim.stats.cardRibbonOnly ?? 0, seed).toBe(1);
     }
   }, 120000);

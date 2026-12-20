@@ -26,8 +26,8 @@ import {
   evaluateRoleCombinationSynergy,
   evaluateSetPieceSuitability,
   evaluateTacticFormationRoleFit,
-  FOCAL_POINT_STAMINA_MULT,
   getFocalFamiliarityPct,
+  getFocalPointStaminaMult,
   getRoleFamiliarityPct,
   type PlayerRoleMatchupReport,
   type SetPieceKind,
@@ -43,6 +43,8 @@ import type { Club, TacticId } from '../../types/league';
 import type { Player, RoleGrowthBracket, SubPosition } from '../../types/player';
 import {
   createDefaultPlayerTacticsConfig,
+  isDefensiveFocalMode,
+  isKeeperFocalMode,
   isPlayerTacticsCustomized,
   MAX_INDIVIDUAL_ROLES,
   MAX_PROTECTED_PLAYERS,
@@ -61,6 +63,7 @@ import {
   formatSetPieceStatSummary,
   getGradeBadgeClasses,
   getRankedSetPieceCandidates,
+  KEEPER_LINE_MARSHAL_KEY_STATS_TEXT,
   ROLE_CHIP_SHORT_LABELS,
   ROLE_PITCH_CHIP_CLS,
   SET_PIECE_KIND_META,
@@ -351,8 +354,9 @@ export function PlayerTacticsPanel({
     [starters, formation],
   );
 
+  // v12.84.0 the starting keeper can hold the line commander axis, so he is listed too
   const focalSlotInfo = config.focalPoint
-    ? (outfieldById.get(config.focalPoint.playerId) ?? null)
+    ? (roleEligibleById.get(config.focalPoint.playerId) ?? null)
     : null;
 
   const focalSuitability = useMemo(() => {
@@ -365,7 +369,10 @@ export function PlayerTacticsPanel({
     );
   }, [config.focalPoint, focalSlotInfo, managerTraitId]);
 
-  const focalExtraStaminaPct = Math.round((FOCAL_POINT_STAMINA_MULT - 1) * 100);
+  const focalExtraStaminaPct = Math.round(
+    (getFocalPointStaminaMult(config.focalPoint?.mode ?? 'finish') - 1) * 100,
+  );
+  const focalIsDefensive = isDefensiveFocalMode(config.focalPoint?.mode);
 
   const toggleProtectedPlayer = (playerId: string) => {
     if (locked) return;
@@ -924,17 +931,21 @@ export function PlayerTacticsPanel({
       )}
 
       {/* =================================================================== */}
-      {/* SECTION 2: 공격 중심축 (최대 1명) & 세트피스 전담 키커 (PK·FK·코너)  */}
+      {/* SECTION 2: 팀 중심축 (공격·수비, 최대 1명) & 세트피스 전담 키커 (PK·FK·코너)  */}
       {/* =================================================================== */}
       {section === 'focal_setpiece' && (
         <div className="space-y-3">
-          {/* Card A: Offensive Focal Point */}
+          {/* Card A: Team core axis (attacking or defensive) */}
           <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 min-w-0">
-                <Crosshair className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                {focalIsDefensive ? (
+                  <Shield className="w-3.5 h-3.5 shrink-0 text-sky-300" />
+                ) : (
+                  <Crosshair className="w-3.5 h-3.5 shrink-0 text-amber-300" />
+                )}
                 <span className="text-xs font-extrabold text-white whitespace-nowrap">
-                  공격 중심축 (최대 1명)
+                  팀 중심축 (최대 1명)
                 </span>
               </div>
               {config.focalPoint && !locked && (
@@ -965,10 +976,20 @@ export function PlayerTacticsPanel({
                 config.focalPoint.mode,
               );
               return (
-              <div className="rounded-md border border-amber-400/40 bg-amber-950/15 p-2.5 space-y-2">
+              <div
+                className={`rounded-md border p-2.5 space-y-2 ${
+                  focalIsDefensive ? 'border-sky-400/35 bg-sky-950/15' : 'border-amber-400/40 bg-amber-950/15'
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-                    <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-px font-mono text-[10px] font-black text-amber-200 whitespace-nowrap">
+                    <span
+                      className={`rounded border px-1.5 py-px font-mono text-[10px] font-black whitespace-nowrap ${
+                        focalIsDefensive
+                          ? 'border-sky-400/45 bg-sky-500/15 text-sky-200'
+                          : 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                      }`}
+                    >
                       {focalSlotInfo.slotLabel}
                     </span>
                     <span className="text-xs font-extrabold text-white truncate">
@@ -1042,41 +1063,72 @@ export function PlayerTacticsPanel({
                   )}
                 </div>
 
-                {/* 3-Mode Toggle */}
-                <div className="grid grid-cols-3 gap-1 pt-0.5">
-                  {FOCAL_MODE_OPTIONS.map((m) => {
-                    const active = config.focalPoint?.mode === m.id;
+                {/* v12.84.0 mode toggle: attacking (3) / defensive (2) core axis */}
+                <div className="space-y-1 pt-0.5">
+                  {(['attack', 'defense'] as const).map((group) => {
+                    const options = FOCAL_MODE_OPTIONS.filter((m) => m.group === group);
+                    const GroupIcon = group === 'attack' ? Crosshair : Shield;
                     return (
-                      <button
-                        key={m.id}
-                        type="button"
-                        disabled={locked}
-                        onClick={() =>
-                          onSetFocalPoint({
-                            playerId: focalSlotInfo.player.id,
-                            mode: m.id,
-                          })
-                        }
-                        className={`min-w-0 rounded-md border px-1 sm:px-1.5 py-1.5 text-center transition-colors cursor-pointer disabled:cursor-not-allowed ${
-                          active
-                            ? 'border-amber-400/65 bg-amber-500/15 text-amber-100'
-                            : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
-                        }`}
-                      >
-                        <div className="text-[10px] sm:text-[10.5px] font-extrabold truncate">
-                          <span className="sm:hidden">{m.shortLabel}</span>
-                          <span className="hidden sm:inline">{m.label}</span>
+                      <div key={group} className="flex items-stretch gap-1">
+                        <span
+                          className={`flex w-6 shrink-0 items-center justify-center rounded-md border border-line bg-panel ${
+                            group === 'attack' ? 'text-amber-300/80' : 'text-sky-300/80'
+                          }`}
+                          title={group === 'attack' ? '공격 중심축' : '수비 중심축'}
+                          aria-hidden
+                        >
+                          <GroupIcon className="h-3 w-3" />
+                        </span>
+                        <div
+                          className={`grid min-w-0 flex-1 gap-1 ${group === 'attack' ? 'grid-cols-3' : 'grid-cols-2'}`}
+                        >
+                          {options.map((m) => {
+                            const active = config.focalPoint?.mode === m.id;
+                            const keeperBlocked =
+                              focalSlotInfo.player.position === 'GK' && !isKeeperFocalMode(m.id);
+                            const statsText =
+                              focalSlotInfo.player.position === 'GK' && m.id === 'line_marshal'
+                                ? KEEPER_LINE_MARSHAL_KEY_STATS_TEXT
+                                : m.keyStatsText;
+                            return (
+                              <button
+                                key={m.id}
+                                type="button"
+                                disabled={locked || keeperBlocked}
+                                title={m.description}
+                                onClick={() =>
+                                  onSetFocalPoint({
+                                    playerId: focalSlotInfo.player.id,
+                                    mode: m.id,
+                                  })
+                                }
+                                className={`min-w-0 rounded-md border px-1 sm:px-1.5 py-1.5 text-center transition-[color,background-color,border-color,transform] duration-150 active:scale-[0.97] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 disabled:active:scale-100 ${
+                                  active
+                                    ? m.group === 'attack'
+                                      ? 'border-amber-400/65 bg-amber-500/15 text-amber-100'
+                                      : 'border-sky-400/60 bg-sky-500/15 text-sky-100'
+                                    : 'border-line bg-panel text-slate-400 hover:border-line-strong hover:text-slate-200'
+                                }`}
+                              >
+                                <div className="text-[10px] sm:text-[10.5px] font-extrabold truncate">
+                                  <span className="sm:hidden">{m.shortLabel}</span>
+                                  <span className="hidden sm:inline">{m.label}</span>
+                                </div>
+                                <div className="mt-0.5 text-[9px] text-slate-400 truncate">{statsText}</div>
+                              </button>
+                            );
+                          })}
                         </div>
-                        <div className="mt-0.5 text-[9px] text-slate-400 truncate">
-                          {m.keyStatsText}
-                        </div>
-                      </button>
+                      </div>
                     );
                   })}
                 </div>
 
-                <div className="text-[10px] text-amber-200/85 leading-snug">
-                  체력 소모 +{focalExtraStaminaPct}%(역할 중첩 시 최대 +32%) · 상대 명장(OVR 85+)은 집중 마크·더블팀 견제를 가동할 수 있습니다.
+                <div className={`text-[10px] leading-snug ${focalIsDefensive ? 'text-sky-200/85' : 'text-amber-200/85'}`}>
+                  체력 소모 +{focalExtraStaminaPct}%(역할 중첩 시 최대 +32%) ·{' '}
+                  {focalIsDefensive
+                    ? '상대 명장(OVR 85+)은 지휘 구역 반대편으로 공격을 돌립니다.'
+                    : '상대 명장(OVR 85+)은 집중 마크·더블팀 견제를 가동할 수 있습니다.'}
                 </div>
               </div>
               );
@@ -1101,7 +1153,7 @@ export function PlayerTacticsPanel({
             })() : (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed border-line-strong bg-panel px-3 py-2 text-[11px]">
                 <span className="text-slate-400">
-                  지정 안 함 (팀 전체 균등 공격 배분)
+                  지정 안 함 (팀 전체 균등 배분)
                 </span>
                 {!locked && (
                   <button
@@ -1120,7 +1172,7 @@ export function PlayerTacticsPanel({
             {focalPickerOpen && !locked && (
               <div className="rounded-md border border-line-strong bg-panel p-2 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
-                  <span className="font-bold">공격 중심축으로 지정할 선발 선수 선택</span>
+                  <span className="font-bold">팀 중심축으로 지정할 선발 선수 선택</span>
                   <button
                     type="button"
                     onClick={() => setFocalPickerOpen(false)}
@@ -1130,17 +1182,29 @@ export function PlayerTacticsPanel({
                   </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1">
-                  {outfieldList.map((item) => {
+                  {roleEligibleList.map((item) => {
+                    // v12.84.0 the back line and the keeper lead the line, a holder is the breakwater
                     const defaultMode: FocalPointMode =
-                      item.subPosition === 'ST'
-                        ? 'finish'
-                        : item.subPosition === 'LW' ||
-                            item.subPosition === 'RW' ||
-                            item.subPosition === 'LM' ||
-                            item.subPosition === 'RM'
-                          ? 'iso_crack'
-                          : 'playmaking';
-                    const modeToUse = config.focalPoint?.mode ?? defaultMode;
+                      item.player.position === 'GK' ||
+                      item.subPosition === 'GK' ||
+                      item.subPosition === 'CB' ||
+                      item.subPosition === 'LB' ||
+                      item.subPosition === 'RB' ||
+                      item.subPosition === 'LWB' ||
+                      item.subPosition === 'RWB'
+                        ? 'line_marshal'
+                        : item.subPosition === 'CDM'
+                          ? 'breakwater'
+                          : item.subPosition === 'ST'
+                            ? 'finish'
+                            : item.subPosition === 'LW' ||
+                                item.subPosition === 'RW' ||
+                                item.subPosition === 'LM' ||
+                                item.subPosition === 'RM'
+                              ? 'iso_crack'
+                              : 'playmaking';
+                    const modeToUse =
+                      config.focalPoint?.playerId === item.player.id ? config.focalPoint.mode : defaultMode;
                     const suit = evaluateFocalPointSuitability(
                       item.player,
                       item.subPosition,
@@ -1565,10 +1629,10 @@ export function PlayerTacticsPanel({
               {matchupReport.playerMatchups.length === 0 ? (
                 <div className="rounded-lg border border-dashed border-line-strong bg-canvas p-4 text-center space-y-2">
                   <div className="text-xs font-bold text-slate-200">
-                    배정된 개별 역할 또는 공격 중심축이 없습니다
+                    배정된 개별 역할 또는 팀 중심축이 없습니다
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    개별 역할(최대 3명)이나 공격 중심축을 지정하면 {nextOpponent.opponent.name}의 실제 선발 11명·전술과의 실시간 대면 매치업 결과가 즉시 표시됩니다.
+                    개별 역할(최대 3명)이나 팀 중심축을 지정하면 {nextOpponent.opponent.name}의 실제 선발 11명·전술과의 실시간 대면 매치업 결과가 즉시 표시됩니다.
                   </p>
                   {!locked && (
                     <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
@@ -1716,7 +1780,7 @@ export function PlayerTacticsPanel({
             </>
           ) : (
             <div className="empty-state">
-              다음 경기 상대가 확정되면 상대 선발 11명과 내 개별 역할·공격 중심축의 실시간 대면 매치업 브리핑이 표시됩니다.
+              다음 경기 상대가 확정되면 상대 선발 11명과 내 개별 역할·팀 중심축의 실시간 대면 매치업 브리핑이 표시됩니다.
             </div>
           )}
         </div>

@@ -41,9 +41,35 @@ export interface PlayerIndividualRoleAssignment {
   roleId: PlayerRoleId;
 }
 
-export const FOCAL_POINT_MODES = ['finish', 'playmaking', 'iso_crack'] as const;
+export const FOCAL_POINT_MODES = [
+  'finish',
+  'playmaking',
+  'iso_crack',
+  'line_marshal',
+  'breakwater',
+] as const;
 
 export type FocalPointMode = (typeof FOCAL_POINT_MODES)[number];
+
+/**
+ * v12.84.0 the team's core axis can also be a defensive leader: the line commander (back line,
+ * offside steps, the space behind; a starting keeper may take it) and the breakwater (shuts the
+ * opposing ace and the box entry down). Attacking modes keep their old behaviour everywhere.
+ */
+export const DEFENSIVE_FOCAL_POINT_MODES = ['line_marshal', 'breakwater'] as const;
+
+export type DefensiveFocalPointMode = (typeof DEFENSIVE_FOCAL_POINT_MODES)[number];
+
+export function isDefensiveFocalMode(
+  mode: FocalPointMode | null | undefined,
+): mode is DefensiveFocalPointMode {
+  return mode === 'line_marshal' || mode === 'breakwater';
+}
+
+/** v12.84.0 the only core axis a starting keeper can hold (organising the line in front of him). */
+export function isKeeperFocalMode(mode: FocalPointMode | null | undefined): boolean {
+  return mode === 'line_marshal';
+}
 
 export interface PlayerFocalPointConfig {
   playerId: string;
@@ -218,6 +244,24 @@ export interface PostMatchTacticTrace {
   teamShots: number;
   takeOns: number;
   passes: number;
+  /** v12.84.0 a defensive core axis: what he and his line did against them (null for attacking cores) */
+  defense?: PostMatchDefensiveCoreTrace | null;
+}
+
+/** v12.84.0 the defensive core axis on the 2D pitch: his regains, the line's steps, their ace. */
+export interface PostMatchDefensiveCoreTrace {
+  regains: number;
+  /** Regains in our own third. */
+  deepRegains: number;
+  /** Offside-trap steps of our line / offsides drawn from them. */
+  trapSteps: number;
+  oppOffsides: number;
+  /** Their open-play shots. */
+  oppShots: number;
+  aceName: string | null;
+  aceShots: number;
+  /** % of their outfield touches that were their ace's (an outfielder averages ~10 %). */
+  aceTouchSharePct: number;
 }
 
 export type RoleAttributeKey =
@@ -602,6 +646,7 @@ export function isPlayerTacticsCustomized(
  * or moved between starters and bench so stale IDs or GK assignments can never break engines.
  *
  * - `focalPoint`, `setPieceTakers`, and `protectedPlayerIds` only keep active non-GK starters
+ *   (v12.84.0: a starting GK may hold the `line_marshal` core axis)
  *   (pass `includeBench: true` during temporary mid-match live-sub swaps so pre-match tactics
  *   aren't wiped while a player is temporarily subbed off).
  * - v12.41.0: `individualRoles` also accepts the starting GK, but only with a GK role
@@ -662,8 +707,10 @@ export function sanitizePlayerTactics(
   if (
     config.focalPoint &&
     typeof config.focalPoint.playerId === 'string' &&
-    eligibleOutfieldIds.has(config.focalPoint.playerId) &&
-    isValidFocalPointMode(config.focalPoint.mode)
+    isValidFocalPointMode(config.focalPoint.mode) &&
+    (eligibleOutfieldIds.has(config.focalPoint.playerId) ||
+      (isKeeperFocalMode(config.focalPoint.mode) &&
+        eligibleKeeperIds.has(config.focalPoint.playerId)))
   ) {
     focalPoint = {
       playerId: config.focalPoint.playerId,

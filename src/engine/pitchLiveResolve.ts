@@ -11,7 +11,7 @@
  * distance + angle xG model and the play-driven highlight trigger.
  */
 import type { MatchEvent } from '../types/league';
-import type { PitchLiveMoment, PitchLiveTouch, PitchSimState, PlayerAgentState } from './pitchSimTypes';
+import type { BallFlightType, PitchLiveMoment, PitchLiveTouch, PitchSimState, PlayerAgentState } from './pitchSimTypes';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
 
 /** Result-engine records that a live-resolved match does not replay (decided on the pitch instead). */
@@ -299,6 +299,7 @@ export function beginLiveMoment(
     if (state.liveMoment.isHome === isHome) {
       state.liveMoment.kind = kind === 'shot' ? state.liveMoment.kind : kind;
       state.liveMoment.xg = Math.max(state.liveMoment.xg, xg);
+      if (kind === 'shot') state.liveMoment.strikeXg = Math.max(state.liveMoment.strikeXg ?? 0, xg);
       state.liveMoment.actorIdx = actorIdx;
       state.liveMoment.lastActAt = state.simTime;
       return true;
@@ -315,9 +316,20 @@ export function beginLiveMoment(
     outcome: null,
     outcomeAt: null,
     xg,
+    ...(kind === 'shot' ? { strikeXg: xg } : {}),
   };
   state.stats.liveMoments = (state.stats.liveMoments ?? 0) + 1;
   return true;
+}
+
+/**
+ * v12.84 notes the strike's own xG on the ongoing highlight (render-only: how much slow-motion the
+ * strike earns). A strike below the highlight bar still marks the chance it finishes.
+ */
+export function noteLiveMomentStrike(state: PitchSimState, isHome: boolean, xg: number): void {
+  const m = state.liveMoment;
+  if (!m || m.outcome !== null || m.isHome !== isHome) return;
+  m.strikeXg = Math.max(m.strikeXg ?? 0, xg);
 }
 
 /** Records how the highlight's chance ended (first outcome wins). */
@@ -358,6 +370,45 @@ export function resolveLiveMomentSlowMoGain(xg: number): number {
 }
 /** v12.76 the render eases the earned share in / out over this (s), so a chance that grows never snaps. */
 export const LIVE_MOMENT_GAIN_EASE_SEC = 0.2;
+
+/**
+ * v12.84 how much slow-motion the strike itself earns, by its own xG (distance, angle, the man closing
+ * him): a routine finish plays at real time, only a truly decisive strike slows - a smooth curve, no
+ * line. (The chance's push-in keeps `resolveLiveMomentSlowMoGain`.) Render-only.
+ */
+export const LIVE_STRIKE_SLOWMO_XG_FROM = 0.12;
+export const LIVE_STRIKE_SLOWMO_XG_FULL = 0.34;
+export function resolveLiveStrikeSlowMoGain(strikeXg: number): number {
+  const t = Math.max(
+    0,
+    Math.min(1, (strikeXg - LIVE_STRIKE_SLOWMO_XG_FROM) / (LIVE_STRIKE_SLOWMO_XG_FULL - LIVE_STRIKE_SLOWMO_XG_FROM)),
+  );
+  return t * t * (3 - 2 * t);
+}
+/** v12.84 the strike's slow-motion eases in / out over this (s, real time): quick, but never a snap. */
+export const LIVE_STRIKE_SLOWMO_EASE_SEC = 0.12;
+
+/** v12.84 how long (s, sim time) the slow-motion lingers on the outcome of the strike. */
+export const LIVE_MOMENT_STRIKE_HOLD_SEC = 0.26;
+
+/**
+ * v12.84 the slow-motion is kept for the decisive instant only: the strike in flight and a short beat
+ * on how it ended. The build-up (the final ball, a 1v1 carry) plays at real time, framed by the push-in
+ * alone. 0 or 1; the render eases it, so it never snaps. Render-only (the match runs at its fixed step).
+ */
+export function resolveLiveMomentStrikeWindow(
+  moment: Pick<PitchLiveMoment, 'outcome' | 'outcomeAt'> | null,
+  ballFlightType: BallFlightType | null,
+  simTime: number,
+): number {
+  if (!moment) return 0;
+  if (moment.outcomeAt !== null) {
+    // a chance snuffed out before the strike (the ball won back) gets no slow-motion beat
+    if (moment.outcome === 'cleared') return 0;
+    return simTime - moment.outcomeAt < LIVE_MOMENT_STRIKE_HOLD_SEC ? 1 : 0;
+  }
+  return ballFlightType === 'shot' ? 1 : 0;
+}
 
 /** v12.55 how fast the slow-motion closes in once a moment starts (s, sim time). */
 export const LIVE_MOMENT_EASE_IN_SEC = 0.28;

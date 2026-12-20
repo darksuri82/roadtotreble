@@ -139,7 +139,8 @@ const ACTION_TIMING: Readonly<
   skill_spin: { loop: true, baseHz: 13.6, durationSec: 0.59 },
   skill_feint: { loop: false, baseHz: 14.2, durationSec: 0.56 },
   skill_stepover: { loop: true, baseHz: 14.4, durationSec: 0.56 },
-  duel_clash: { loop: true, baseHz: 12.6, durationSec: 0.48 },
+  // v12.84 `12.6 → 9.4` Hz: the shoulder charge leans in with weight instead of buzzing
+  duel_clash: { loop: true, baseHz: 9.4, durationSec: 0.48 },
   slide_tackle: { loop: false, baseHz: 15.4, durationSec: 0.52 },
   header_jump: { loop: false, baseHz: 15.4, durationSec: 0.52 },
   gk_ready: { loop: true, baseHz: 7.2, durationSec: 0.83 },
@@ -3841,6 +3842,19 @@ export function resolvePitchRoleBadgeStyle(
   }
 }
 
+/** v12.84.0 the defensive core axis (line commander / breakwater): a calm sky split ring and name dot. */
+export const CORE_AXIS_ACCENT = '#7dd3fc';
+
+export function resolvePitchCoreAxisBadgeStyle(): PitchRoleBadgeStyle {
+  return {
+    category: 'anchor',
+    accentColor: CORE_AXIS_ACCENT,
+    borderColor: 'rgba(125, 211, 252, 0.72)',
+    dotColor: '#bae6fd',
+    fxKind: 'role_radar_ring',
+  };
+}
+
 export function formatPitchPlayerShortName(
   fullName: string,
   maxChars = 8,
@@ -3933,6 +3947,8 @@ export interface PitchFootIndicatorParams {
   readonly roleActivePulse?: number;
   /** true = user's team (sky aura + double ring), false = opponent (thin dark ring), undefined = neutral. */
   readonly isUserTeam?: boolean;
+  /** v12.84.0 the side's defensive core axis: his split ring is drawn even when he is the keeper. */
+  readonly coreAxisRing?: boolean;
 }
 
 /** v12.47: translucent sky-cyan aura painted under every player of the user's team (0.40 -> 0.46). */
@@ -4088,6 +4104,7 @@ export function drawPitchFootIndicator(
     roleRingColor = null,
     roleActivePulse = 0,
     isUserTeam,
+    coreAxisRing = false,
   } = params;
   const rx = Math.max(6, radiusPx);
   const ry = Math.max(3, rx * 0.46);
@@ -4143,7 +4160,7 @@ export function drawPitchFootIndicator(
     ctx.stroke();
   }
 
-  if (!isGk && !isFocalPoint && roleRingColor) {
+  if ((!isGk || coreAxisRing) && !isFocalPoint && roleRingColor) {
     const roleAlpha = Math.min(0.88, 0.44 + Math.max(0, Math.min(1, roleActivePulse)) * 0.36);
     ctx.strokeStyle = hexToRgba(roleRingColor, roleAlpha);
     ctx.lineWidth = 1.45;

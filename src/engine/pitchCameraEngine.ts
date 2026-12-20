@@ -43,6 +43,15 @@ export const CAMERA_SCALE_RATE = 4.2;
 export const CAMERA_FRAMING_BLEND = 0.35;
 export const CAMERA_SHAKE_DECAY_RATE = 4.2;
 export const CAMERA_SHAKE_MAX_OFFSET_PX = 4.0;
+/**
+ * v12.84 the shake is one weighty thump, not a buzz: a single low-frequency push and a soft counter-sway
+ * (was a 7~12 Hz sinusoid mix that made every sprite shimmer). Mostly vertical, like a heavy impact.
+ */
+export const CAMERA_SHAKE_RECOIL_HZ = 3.4;
+export const CAMERA_SHAKE_KICK_X = 0.34;
+export const CAMERA_SHAKE_KICK_Y = 0.94;
+/** v12.84 a later cue of the same strike (fx cue, director stage) only restarts the thump when clearly bigger. */
+export const CAMERA_SHAKE_RETRIGGER_MARGIN = 0.12;
 
 export type PitchCameraSpeedMult = 1 | 2 | 4;
 export type PitchCameraMode = 'wide_tv' | 'action_zoom';
@@ -57,6 +66,8 @@ export interface PitchCameraState {
   camScale: number;
   trauma: number;
   shakeClock: number;
+  /** v12.84 seconds since the current thump started (its single push and counter-sway) */
+  shakeAge: number;
   shakeOffsetX: number;
   shakeOffsetY: number;
   lastTargetX: number;
@@ -208,6 +219,7 @@ export function createPitchCameraState(
     camScale: startScale,
     trauma: 0,
     shakeClock: 0,
+    shakeAge: 0,
     shakeOffsetX: 0,
     shakeOffsetY: 0,
     lastTargetX: clamp(initialX, 0, 1),
@@ -260,6 +272,7 @@ export function addCameraTrauma(
     cam.trauma = 0;
     return;
   }
+  if (cam.trauma <= 0.05) cam.shakeAge = 0;
   cam.trauma = clamp(cam.trauma + Math.max(0, amount), 0, 1);
 }
 
@@ -272,13 +285,24 @@ const MICRO_SHAKE_TRAUMA: Readonly<Record<PitchMicroShakeKind, number>> = {
   goal: 0.98,
 };
 
-/** v12.36 render-only key-moment damped micro shake (zero shake in regular duels/tackles or at 4x). */
+/**
+ * v12.36 render-only key-moment damped micro shake (zero shake in regular duels/tackles or at 4x).
+ * v12.84 one thump per impact: a cue that arrives while a thump of about the same size is still on
+ * (the strike's fx cue, then its director stage) never stacks into a longer, buzzing shake.
+ */
 export function triggerMicroCameraShake(
   cam: PitchCameraState,
   kind: PitchMicroShakeKind,
   speedMult: PitchCameraSpeedMult,
 ): void {
-  addCameraTrauma(cam, MICRO_SHAKE_TRAUMA[kind], speedMult);
+  if (speedMult === 4) {
+    cam.trauma = 0;
+    return;
+  }
+  const amount = MICRO_SHAKE_TRAUMA[kind];
+  if (amount <= cam.trauma + CAMERA_SHAKE_RETRIGGER_MARGIN) return;
+  cam.trauma = clamp(amount, 0, 1);
+  cam.shakeAge = 0;
 }
 
 function clampCameraCenterToBounds(
@@ -403,6 +427,7 @@ export function stepPitchCamera(
 
   // 6) Post-follow trauma^2 shake (real-world dt decay, never feeds back into cam.x/y)
   cam.shakeClock += dt;
+  cam.shakeAge += dt;
   if (input.speedMult === 4) {
     cam.trauma = 0;
     cam.shakeOffsetX = 0;
@@ -419,14 +444,10 @@ export function stepPitchCamera(
         cam.trauma *
         CAMERA_SHAKE_MAX_OFFSET_PX *
         speedShakeMult;
-      cam.shakeOffsetX =
-        mag *
-        (Math.sin(cam.shakeClock * 47.0) * 0.65 +
-          Math.cos(cam.shakeClock * 73.0) * 0.35);
-      cam.shakeOffsetY =
-        mag *
-        (Math.cos(cam.shakeClock * 53.0) * 0.65 +
-          Math.sin(cam.shakeClock * 67.0) * 0.35);
+      // v12.84 a single push and a soft counter-sway (low frequency: the whole frame moves as one)
+      const wave = Math.cos(cam.shakeAge * CAMERA_SHAKE_RECOIL_HZ * Math.PI * 2);
+      cam.shakeOffsetX = mag * CAMERA_SHAKE_KICK_X * wave;
+      cam.shakeOffsetY = mag * CAMERA_SHAKE_KICK_Y * wave;
     }
   }
 
@@ -446,10 +467,11 @@ export function computeCameraProjection(
   const halfViewY = safeH / (2 * pixelScale * PITCH_WORLD_H);
   const clamped = clampCameraCenterToBounds(cam.x, cam.y, halfViewX, halfViewY);
 
+  // v12.84 the shake moves the frame by whole pixels, so every sprite shifts together (no shimmer)
   const originWorldX =
-    safeW * 0.5 - clamped.x * PITCH_WORLD_W * pixelScale + cam.shakeOffsetX;
+    safeW * 0.5 - clamped.x * PITCH_WORLD_W * pixelScale + Math.round(cam.shakeOffsetX);
   const originWorldY =
-    safeH * 0.5 - clamped.y * PITCH_WORLD_H * pixelScale + cam.shakeOffsetY;
+    safeH * 0.5 - clamped.y * PITCH_WORLD_H * pixelScale + Math.round(cam.shakeOffsetY);
 
   const minPitch = worldNormToPitchNorm(
     clamped.x - halfViewX,

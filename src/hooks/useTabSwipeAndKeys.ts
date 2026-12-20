@@ -40,11 +40,45 @@ function setDragStyle(el: HTMLElement, x: number, opacity: number, transitionMs:
   el.style.opacity = opacity >= 1 ? '' : String(opacity);
 }
 
-function clearDragStyleLater(el: HTMLElement, ms: number): number {
+/**
+ * v12.84 the part of a swipe host that actually moves: its `[data-swipe-body]` descendant (the tab body),
+ * so the header, the tab bar and any fixed shell stay put. A host without one moves as a whole.
+ */
+export const SWIPE_BODY_SELECTOR = '[data-swipe-body]';
+
+export function resolveSwipeBody(host: HTMLElement): HTMLElement {
+  return host.querySelector<HTMLElement>(SWIPE_BODY_SELECTOR) ?? host;
+}
+
+/** inline overflow-x a clipped parent had before the gesture, so letting go restores it exactly */
+const swipeClipPrev = new WeakMap<HTMLElement, string>();
+
+/**
+ * v12.84 while the body is off its place its parent clips sideways, so the slide stays inside the panel
+ * (only for the length of the gesture: a popover reaching past the edge is never cut the rest of the time).
+ */
+function setSwipeClip(body: HTMLElement, host: HTMLElement, on: boolean): void {
+  if (body === host) return;
+  const clip = body.parentElement;
+  if (!clip) return;
+  if (on) {
+    if (swipeClipPrev.has(clip)) return;
+    swipeClipPrev.set(clip, clip.style.overflowX);
+    clip.style.overflowX = 'clip';
+    return;
+  }
+  const prev = swipeClipPrev.get(clip);
+  if (prev === undefined) return;
+  swipeClipPrev.delete(clip);
+  clip.style.overflowX = prev;
+}
+
+function clearDragStyleLater(el: HTMLElement, ms: number, host: HTMLElement): number {
   return window.setTimeout(() => {
     el.style.transition = '';
     el.style.translate = '';
     el.style.opacity = '';
+    setSwipeClip(el, host, false);
   }, ms + 30);
 }
 
@@ -169,6 +203,8 @@ export function useSwipeAndArrowKeys({
     y: number;
     target: EventTarget | null;
     el: HTMLElement;
+    /** the moving tab body, picked once the gesture locks horizontal */
+    body: HTMLElement | null;
     boundary: HTMLElement;
     axis: 'h' | 'v' | null;
   } | null>(null);
@@ -240,18 +276,21 @@ export function useSwipeAndArrowKeys({
       const el = e.currentTarget as HTMLElement;
       const boundary = containerRef?.current ?? el;
       const touch = e.touches[0];
-      touchStartRef.current = { x: touch.clientX, y: touch.clientY, target: e.target, el, boundary, axis: null };
+      touchStartRef.current = { x: touch.clientX, y: touch.clientY, target: e.target, el, body: null, boundary, axis: null };
     },
     [enabled, swipeEnabled, containerRef],
   );
 
-  const settleBack = useCallback((el: HTMLElement) => {
+  const settleBack = useCallback((el: HTMLElement, host: HTMLElement) => {
     window.cancelAnimationFrame(dragRafRef.current);
-    if (dragXRef.current === 0) return;
+    if (dragXRef.current === 0) {
+      setSwipeClip(el, host, false);
+      return;
+    }
     dragXRef.current = 0;
     setDragStyle(el, 0, 1, SWIPE_SETTLE_MS);
     window.clearTimeout(settleTimerRef.current);
-    settleTimerRef.current = clearDragStyleLater(el, SWIPE_SETTLE_MS);
+    settleTimerRef.current = clearDragStyleLater(el, SWIPE_SETTLE_MS, host);
   }, []);
 
   const onTouchMove = useCallback(
@@ -271,11 +310,14 @@ export function useSwipeAndArrowKeys({
         start.axis = axis;
       }
       if (start.axis !== 'h' || prefersReducedMotion()) return;
+      const body = start.body ?? resolveSwipeBody(start.el);
+      if (!start.body) setSwipeClip(body, start.el, true);
+      start.body = body;
       dragXRef.current = resolveSwipeDragOffset(dx);
       window.cancelAnimationFrame(dragRafRef.current);
       dragRafRef.current = window.requestAnimationFrame(() => {
         const x = dragXRef.current;
-        setDragStyle(start.el, x, 1 - Math.min(0.22, Math.abs(x) / 330), 0);
+        setDragStyle(body, x, 1 - Math.min(0.22, Math.abs(x) / 330), 0);
       });
     },
     [enabled, swipeEnabled],
@@ -286,21 +328,22 @@ export function useSwipeAndArrowKeys({
       const start = touchStartRef.current;
       touchStartRef.current = null;
       if (!start) return;
+      const dragged = start.body;
       if (!enabled || !swipeEnabled || e.touches.length > 0) {
-        settleBack(start.el);
+        if (dragged) settleBack(dragged, start.el);
         return;
       }
       const touch = e.changedTouches[0];
       // a gesture that locked vertical was a scroll: it never turns the page
       if (!touch || start.axis === 'v') {
-        settleBack(start.el);
+        if (dragged) settleBack(dragged, start.el);
         return;
       }
       const dx = touch.clientX - start.x;
       const dy = touch.clientY - start.y;
       const dir = evaluateHorizontalSwipe(dx, dy);
       if (dir === null) {
-        settleBack(start.el);
+        if (dragged) settleBack(dragged, start.el);
         return;
       }
       if (dir === 'left') {
@@ -310,18 +353,24 @@ export function useSwipeAndArrowKeys({
       }
       // v12.76 the next page slides in from the side the finger left
       window.cancelAnimationFrame(dragRafRef.current);
-      dragXRef.current = 0;
-      if (prefersReducedMotion()) {
-        setDragStyle(start.el, 0, 1, 0);
-        return;
-      }
-      const el = start.el;
-      setDragStyle(el, dir === 'left' ? SWIPE_SLIDE_IN_PX : -SWIPE_SLIDE_IN_PX, 0.55, 0);
       window.clearTimeout(settleTimerRef.current);
+      dragXRef.current = 0;
+      const host = start.el;
+      if (dragged) {
+        setDragStyle(dragged, 0, 1, 0);
+        setSwipeClip(dragged, host, false);
+      }
+      if (prefersReducedMotion()) return;
+      const fromX = dir === 'left' ? SWIPE_SLIDE_IN_PX : -SWIPE_SLIDE_IN_PX;
+      // v12.84 the body is looked up again once the new tab has rendered (a keyed body is a new element)
       dragRafRef.current = window.requestAnimationFrame(() => {
+        if (!host.isConnected) return;
+        const body = resolveSwipeBody(host);
+        setSwipeClip(body, host, true);
+        setDragStyle(body, fromX, 0.55, 0);
         dragRafRef.current = window.requestAnimationFrame(() => {
-          setDragStyle(el, 0, 1, SWIPE_SETTLE_MS);
-          settleTimerRef.current = clearDragStyleLater(el, SWIPE_SETTLE_MS);
+          setDragStyle(body, 0, 1, SWIPE_SETTLE_MS);
+          settleTimerRef.current = clearDragStyleLater(body, SWIPE_SETTLE_MS, host);
         });
       });
     },
@@ -331,7 +380,7 @@ export function useSwipeAndArrowKeys({
   const onTouchCancel = useCallback(() => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (start) settleBack(start.el);
+    if (start?.body) settleBack(start.body, start.el);
   }, [settleBack]);
 
   useEffect(

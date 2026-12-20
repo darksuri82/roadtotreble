@@ -185,6 +185,7 @@ import {
   resolveKeeperDiveSide,
   resolveKeeperSaveContactSec,
   stepKeeperShotSavePose,
+  DUEL_RING_REARM_ALPHA,
 } from './pitchSkillBallPhysics';
 import {
   classifyBallOutOfPlay,
@@ -264,6 +265,7 @@ import {
   stepTeamplayTimers,
 } from './pitchTeamplayCombo';
 import { capturePassLedgerPre, updatePassLedger } from './pitchPassLedger';
+import { updateCoreAxisLedger } from './pitchCoreAxis';
 import { refreshPitchLiveMorale } from './pitchLiveMorale';
 import { resolveLiveConversionPair } from './pitchLiveConversion';
 import {
@@ -9309,7 +9311,8 @@ function stepActivePhysicalDuel(state: PitchSimState, dt: number) {
 
   if (duel.sparkCooldown <= 0) {
     duel.sparkCooldown = 0.12;
-    state.impactRing = {
+    // v12.84 the ring only re-arms once the last one has mostly faded (a restart every 0.12s strobed)
+    if (!state.impactRing || state.impactRing.alpha < DUEL_RING_REARM_ALPHA) state.impactRing = {
       x: (carrier.x + defender.x) * 0.5,
       y: (carrier.y + defender.y) * 0.5,
       alpha: 0.78,
@@ -9724,6 +9727,8 @@ export function stepPitchSim(state: PitchSimState, dt: number = FIXED_DT) {
   const ledgerPre = capturePassLedgerPre(state);
   stepPitchSimCore(state, dt);
   updatePassLedger(state, ledgerPre);
+  // v12.84.0 regains per man (the defensive core axis line of the report; read-only)
+  updateCoreAxisLedger(state);
 }
 
 function stepPitchSimCore(state: PitchSimState, dt: number) {

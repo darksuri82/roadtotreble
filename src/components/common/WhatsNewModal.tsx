@@ -13,7 +13,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.80.0 ~ v12.83.1';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.81.0 ~ v12.84.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -48,18 +48,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12831' | 'v12830' | 'v12820' | 'v12810' | 'v12800';
+type WhatsNewTabId = 'v12840' | 'v12831' | 'v12830' | 'v12820' | 'v12810';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12840', label: '수비 중심축·떨림 없는 연출·격려 효과음', badge: '12.84.0' },
   { id: 'v12831', label: '컵·챔스 전술 리포트·챔스 감독·효과 탭', badge: '12.83.1' },
   { id: 'v12830', label: '경기 중 전술 콘솔·작전 성과 헤드라인', badge: '12.83.0' },
   { id: 'v12820', label: '2D에 보이는 내 전술·내 전술 흔적', badge: '12.82.0' },
   { id: 'v12810', label: '늦게 핀 꽃·은퇴 연기·만료 선수 협상', badge: '12.81.0' },
-  { id: 'v12800', label: '첫 시즌 구단 전력·만료 선수 판매·꿈틀 베테랑', badge: '12.80.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -137,7 +137,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12831');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12840');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -243,13 +243,86 @@ export function WhatsNewModal({
         {/* Single Scrollable Content */}
         <div
           ref={scrollRef}
-          className="flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
+          data-swipe-body
+          className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12840' && (
+            <UpdateSheet
+              version="v12.84.0"
+              isLatest
+              headline="수비수도, 골키퍼도 팀의 중심축으로"
+              dek="팀 중심축에 라인 지휘 · 방파제가 생겼고, 2D 중계의 떨림과 잦은 슬로모션을 걷어 냈습니다. 격려 지시에는 색과 소리가 따로 붙습니다."
+              sections={[
+                {
+                  title: '수비 중심축',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-sky-300">라인 지휘</strong>(수비수 · 수비형 미드필더 · 골키퍼): 수비 라인이 한 줄로 서고, 상대가 패스를 고를 때 함께 올라섭니다. 하프당 패스 직전 라인 전진 +32%, 상대 슈팅 3.3 → 2.4.
+                      </p>
+                      <p>
+                        • <strong className="text-sky-300">방파제</strong>(수비수 · 미드필더): 상대 에이스를 골문 쪽에서 먼저 잡습니다. 에이스 슈팅 0.81 → 0.41(하프당).
+                      </p>
+                      <p>
+                        • 체력 소모는 +6% · +12%(공격 중심축 +15%)이고, 상대의 에이스 전담 마크를 받지 않습니다. 2D에는 하늘색 링, 경기 후에는 볼 탈취 · 라인 전진 · 상대 슈팅이 남습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '떨림 · 슬로모션',
+                  body: (
+                    <>
+                      <p>
+                        • 태클 · 슈팅 순간의 빠른 화면 떨림을 낮게 한 번 밀리는 흔들림으로 바꿔 선수가 지지직거리지 않습니다.
+                      </p>
+                      <p>
+                        • 슬로모션은 위력 있는 슈팅에만 걸립니다(하프당 16.2초 → 0.5초). 전체 화면 안내는 약 1.1초, 누르면 바로 닫힙니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '덜 흘리는 패스',
+                  body: (
+                    <>
+                      <p>
+                        • 달리는 동료에게 주는 짧은 패스가 그의 발이 닿을 자리로 갑니다. 압박 없는 짧은 패스 실패 7.4% → 2.5%.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '격려 색 · 소리',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">격려</strong> 초록 · 금색, <strong className="text-amber-300">투지 요구</strong> 호박 · 붉은색, <strong className="text-sky-300">침착 유지</strong> 하늘색 고리와 짧은 효과음. 개인 격려는 그 선수에게만 퍼집니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '유스 · 바로잡은 것',
+                  body: (
+                    <>
+                      <p>
+                        • 유스가 여러 포지션을 들고 들어오고 골키퍼 유스도 나옵니다.
+                      </p>
+                      <p>
+                        • 하프타임 코치가 경기장의 실제 스코어 · xG로 말하고, 종료 평점이 MOM과 맞습니다. 탭을 밀면 내용만 미끄러집니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12831' && (
             <UpdateSheet
               version="v12.83.1"
-              isLatest
               headline="컵 · 챔스 경기에도 전술 리포트를"
               dek="컵 대회와 챔피언스리그 경기의 전술 리포트가 그 경기 기록에 남고, 챔스 스쿼드 화면에도 감독 · 효과 탭이 생겼습니다."
               sections={[
@@ -432,45 +505,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • <strong className="text-emerald-300">구단마다 다른 판단</strong>: 빅클럽은 25% 확률로 만료를 신경 쓰지 않고 거액을 던지고, 나머지는 20~40%를 깎습니다. 판매 목록 제안은 15~45% 할인, 10%는 만료 무시입니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12800' && (
-            <UpdateSheet
-              version="v12.80.0"
-              headline="첫 시즌부터 같은 잣대, 성장은 운영으로"
-              sections={[
-                {
-                  title: '첫 시즌 구단 전력',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">선수단으로 매기는 전력</strong>: 첫 시즌 상대 구단도 2 · 3시즌처럼 실제 선발 11명으로 전력을 매깁니다. 프리미어리그 상위 네 팀이 83~84 → 85~87이 되고, 리그 전체가 2~3씩 올라갑니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '만료 선수 판매',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">계약 만료 -30%</strong>: 재계약을 기다리는 만료 선수를 판매 목록이나 빅클럽 제안으로 팔면 시세의 70%를 기준으로 값이 매겨집니다. 남은 계약이 없는 선수를 시세대로 받던 판매가 사라졌습니다(v12.81.0부터 구단마다 다른 확률).
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '⚡꿈틀 스텝업',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">베테랑은 줄어든다</strong>: 미각성 ⚡꿈틀의 오프시즌 스텝업은 새 시즌 나이 29세까지 +2~+3, 30~31세 +1이고, 32세 이상은 일반 노화와 은퇴 판정을 받습니다(v12.81.0부터 30세 이상은 확률).
                       </p>
                     </>
                   ),

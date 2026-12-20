@@ -569,22 +569,30 @@ function Step4Visual() {
         </p>
       </div>
 
-      {/* v12.82.0: 경기 후 전술 리포트의 '내 전술 흔적' 한 줄 (실제 카드와 같은 모양) */}
+      {/* v12.84.0: 팀 중심축 공격 3 + 수비 2 · 경기 후 '내 전술 흔적' 한 줄 (실제 카드와 같은 모양) */}
       <div className="rounded-md bg-panel p-2.5 space-y-1.5">
         <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
-          <span className="text-slate-300">공격 중심축 · 2D에서 보이는 선택</span>
+          <span className="text-slate-300">팀 중심축 · 공격 3 + 수비 2</span>
           <span className="hud-chip border-sky-400/40 bg-sky-500/12 text-sky-200 whitespace-nowrap">
-            v12.82
+            v12.84
           </span>
         </div>
         <div className="grid grid-cols-2 gap-1 text-[9.5px] font-extrabold">
           <div className="rounded bg-raised px-1.5 py-1">
-            <span className="block text-sky-200">피니시</span>
-            <span className="block text-[8.5px] font-bold text-slate-400">박스 빈틈 · 마지막 패스</span>
+            <span className="block text-amber-200">피니시 · 측면 크랙</span>
+            <span className="block text-[8.5px] font-bold text-slate-400">박스 빈틈 · 측면 1대1</span>
           </div>
           <div className="rounded bg-raised px-1.5 py-1">
-            <span className="block text-amber-200">측면 크랙</span>
-            <span className="block text-[8.5px] font-bold text-slate-400">측면 1대1 돌파</span>
+            <span className="block text-amber-200">플레이메이킹</span>
+            <span className="block text-[8.5px] font-bold text-slate-400">공격의 시작점</span>
+          </div>
+          <div className="rounded border border-sky-400/25 bg-raised px-1.5 py-1">
+            <span className="block text-sky-200">라인 지휘</span>
+            <span className="block text-[8.5px] font-bold text-slate-400">한 줄 수비 · GK 가능</span>
+          </div>
+          <div className="rounded border border-sky-400/25 bg-raised px-1.5 py-1">
+            <span className="block text-sky-200">방파제</span>
+            <span className="block text-[8.5px] font-bold text-slate-400">상대 에이스 먼저 차단</span>
           </div>
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 rounded bg-canvas px-2 py-1.5 text-[10px]" aria-hidden="true">
@@ -592,9 +600,9 @@ function Step4Visual() {
             <Target className="w-3 h-3 shrink-0" />
             내 전술 흔적
           </span>
-          <span className="font-bold text-slate-200 whitespace-nowrap">중심축 ST · 피니시</span>
+          <span className="font-bold text-slate-200 whitespace-nowrap">중심축 CB · 라인 지휘</span>
           <span className="tabular-nums text-slate-400 whitespace-nowrap">
-            터치 <span className="font-bold text-sky-200">18%</span> · 슈팅 <span className="font-bold text-slate-200">5</span>/9
+            볼 탈취 <span className="font-bold text-sky-200">3</span> · 라인 전진 <span className="font-bold text-slate-200">21</span>
           </span>
         </div>
       </div>
@@ -1302,7 +1310,7 @@ function Step5Visual() {
               마지막 수비수 추격 <span className="text-emerald-300">7.2 → 9.8m/s</span>
             </span>
             <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
-              하프당 슬로모션 <span className="text-sky-300">25 → 17초</span>
+              슬로모션 <span className="text-sky-300">위력 있는 슈팅만</span>
             </span>
             <span className="rounded border border-line bg-raised px-1.5 py-0.5 text-slate-200">
               전체화면 <span className="text-slate-400">ESC로 나가기</span>
@@ -2025,10 +2033,10 @@ const TUTORIAL_STEPS: TutorialStepSpec[] = [
       'IQ(판단·침착)가 높은 선수일수록 2D 경기에서 압박받는 동료 곁으로 빠르게 다가가 숨통을 틔우고, 빈 공간으로 수비를 끌어내며, 동료가 비운 자리를 먼저 메웁니다. 패스가 날아오는 동안 다음 동작을 미리 읽어 원터치·힐패스·플릭으로 바로 이어 주기도 합니다.',
       '5대 전술은 2D 경기에서 모양부터 다릅니다. 점유는 좁은 패스 길과 원터치, 게겐프레싱은 가장 높은 라인과 2~3명 동시 압박, 역습은 촘촘한 블록과 하프라인에 남는 공격수, 측면 공격은 넓은 폭과 이른 크로스, 밸런스는 경기 흐름에 맞춰 기어를 바꿉니다.',
       '새 역할 4종: 폴스 9가 내려와 센터백을 끌어내면 윙어가 그 뒤로 뛰고, 박스 투 박스는 두 박스를 오가며, 섀도 스트라이커는 늦게 박스로 들어가고, 턱인 풀백은 반대편 풀백이 올라가면 좁혀 3백을 만듭니다. 원터치 연계와 압박 탈출은 정해진 장면이 아니라 선수의 IQ·패스·호흡에서 나옵니다.',
-      '내 공격 중심축은 2D에서 선택으로 보입니다. 피니시는 박스 빈틈으로 뛰고 동료가 마지막 패스를 넣으며, 측면 크랙은 측면에서 1대1로 부딪칩니다. 경기 후 전술 리포트의 [내 전술 흔적]에서 터치 비율 · 슈팅 · 돌파를 확인하세요.',
+      '팀 중심축은 2D에서 선택으로 보입니다. 피니시는 박스 빈틈으로 뛰고 동료가 마지막 패스를 넣으며, 측면 크랙은 측면에서 1대1로 부딪칩니다. 수비 중심축 라인 지휘(골키퍼도 가능)는 수비 라인을 한 줄로 세우고, 방파제는 상대 에이스를 골문 쪽에서 먼저 잡습니다. 경기 후 전술 리포트의 [내 전술 흔적]에서 확인하세요.',
       '상대 감독도 개별 역할·중심축을 씁니다. 매치 프리뷰 [상대 선수별 역할] 탭에서 선수마다 ✓ 대응 중 / ⚠ 주의를 확인하고 [카운터 설정]으로 바로 맞서세요. 같은 중심축을 4경기 연속 쓰면 상대가 동선을 읽습니다.',
       '경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나오고 기록 · 평점과 그대로 맞습니다. 전 · 후반 끝에는 그 하프의 골 · 카드 · 반칙 · 교체만큼 추가 시간이 붙고(스코어보드 +N, 시계 45+2\'), 위험한 공격 중에는 휘슬이 울리지 않습니다. 박스 안에서 각이 열리면 바로 슈팅하고, 드리블이 뛰어난 선수는 두세 명을 연달아 제칩니다.',
-      '싱글 플레이 2D 경기의 결과는 미리 정해져 있지 않습니다. 좋은 슈팅이나 결정적인 전개가 시작되면 슬로우가 걸리고, 골 · 선방 · 블록 · 빗나감은 그 순간 경기장에서 갈려 스코어와 평점에 그대로 기록됩니다. 팀 전력은 공격을 만드는 횟수로 나타납니다.',
+      '싱글 플레이 2D 경기의 결과는 미리 정해져 있지 않습니다. 결정적인 전개는 가까이 비추고 위력 있는 슈팅에만 짧은 슬로우가 걸리며, 골 · 선방 · 블록 · 빗나감은 그 순간 경기장에서 갈려 스코어와 평점에 그대로 기록됩니다. 팀 전력은 공격을 만드는 횟수로 나타납니다.',
       '2D 경기는 FIFA 오프사이드 규칙을 따릅니다. 공격수는 패스 타이밍에 맞춰 뛰어들다 한 박자 일찍 나가면 깃발에 걸리고(역습 팀일수록 자주), 박빙 판정은 VAR이 판독해 수비 팀 간접 프리킥으로 다시 시작합니다. 골키퍼도 뒷공간 공을 먼저 걷어내러 나오고, 손 닿는 루즈볼은 바로 잡거나 걷어냅니다. 라보나·베르바토프 턴 같은 화려한 동작은 드리블 85 이상 기술자만 씁니다.',
     ],
     visual: <Step4Visual />,

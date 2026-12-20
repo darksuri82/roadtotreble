@@ -85,6 +85,21 @@ export const ACADEMY_MANAGER_FIT_PROB = 0.7;
 /** v12.5.0: High probability (~75%) that newly generated academy youth hold 1~2 natural secondary positions */
 export const ACADEMY_MULTI_POS_PROB = 0.75;
 
+/**
+ * v12.84.0: 유스 멀티 주포지션(감점 0) 확률 — 실제 선수 데이터처럼 측면 자원은 거의 항상 2개 주포지션을 가진다.
+ * (실선수 2177명 중 RM 단독 4명 · RWB 단독 5명 · RB 단독 10명 vs CB 단독 325명)
+ */
+export const ACADEMY_WIDE_DUAL_MAIN_PROB = 0.86;
+/** v12.84.0: 중앙 미드필더(CDM/CM/CAM) 멀티 주포지션 확률 */
+export const ACADEMY_CENTRAL_MF_DUAL_MAIN_PROB = 0.46;
+/** v12.84.0: 센터백 · 스트라이커 멀티 주포지션 확률 (실데이터상 단일 포지션 비중이 높은 자리) */
+export const ACADEMY_SPINE_DUAL_MAIN_PROB = 0.24;
+
+/** v12.84.0: 개막 아카데미 3인 중 수비 슬롯이 골키퍼 유망주로 나올 확률 */
+export const ACADEMY_OPENING_GK_PROB = 0.22;
+/** v12.84.0: 아카데미에 GK가 없을 때 리필 슬롯 하나가 GK 유망주일 확률 (아카데미 내 GK 최대 1명) */
+export const ACADEMY_REFILL_GK_SLOT_PROB = 0.18;
+
 /** v12.12.0: Real-time in-season match experience growth constants (paced harmoniously with slower awakening) */
 /** v12.43.0: `5.5 → 6.5` (~18% 완만화) */
 export const YOUTH_MATCH_EXP_THRESHOLD = 6.5;
@@ -1316,14 +1331,66 @@ function canPositionMatchManagerTrait(
   return getMatchingPlaystylesForPosition(position, managerTraitId).length > 0;
 }
 
+/**
+ * v12.84.0: 감점 0 '두 번째 주포지션' 후보 (중복 = 가중치).
+ * RM/LM · RWB/LWB 같은 좁은 자리만 단독으로 갖는 유스가 나오지 않도록,
+ * 포메이션에서 자주 쓰는 인접 자리(RW · CM · RB 등)를 우선 짝지운다.
+ */
+const NATURAL_MAIN_PARTNERS: Record<SubPosition, readonly SubPosition[]> = {
+  GK: [],
+  ST: ['LW', 'RW', 'CAM'],
+  LW: ['LM', 'RW', 'ST'],
+  RW: ['RM', 'LW', 'ST'],
+  CAM: ['CM', 'CM', 'ST'],
+  CM: ['CDM', 'CAM'],
+  CDM: ['CM', 'CM', 'CB'],
+  LM: ['LW', 'LW', 'CM', 'LWB'],
+  RM: ['RW', 'RW', 'CM', 'RWB'],
+  CB: ['CDM', 'RB', 'LB'],
+  LB: ['LWB', 'LWB', 'CB'],
+  RB: ['RWB', 'RWB', 'CB'],
+  LWB: ['LB', 'LB', 'LM'],
+  RWB: ['RB', 'RB', 'RM'],
+};
+
+const WIDE_SUB_POSITIONS: ReadonlySet<SubPosition> = new Set<SubPosition>([
+  'LB',
+  'RB',
+  'LWB',
+  'RWB',
+  'LM',
+  'RM',
+  'LW',
+  'RW',
+]);
+
+function resolveDualMainProb(mainSub: SubPosition): number {
+  if (mainSub === 'GK') return 0;
+  if (WIDE_SUB_POSITIONS.has(mainSub)) return ACADEMY_WIDE_DUAL_MAIN_PROB;
+  if (mainSub === 'CDM' || mainSub === 'CM' || mainSub === 'CAM') {
+    return ACADEMY_CENTRAL_MF_DUAL_MAIN_PROB;
+  }
+  return ACADEMY_SPINE_DUAL_MAIN_PROB;
+}
+
+/** v12.84.0: 주포지션 목록 (첫 칸 = 대표 포지션, 두 번째 칸 = 감점 없는 인접 주포지션) */
+function pickNaturalMainPositions(mainSub: SubPosition, rng: () => number): SubPosition[] {
+  const partners = NATURAL_MAIN_PARTNERS[mainSub] ?? [];
+  if (partners.length === 0) return [mainSub];
+  if (rng() >= resolveDualMainProb(mainSub)) return [mainSub];
+  const partner = partners[Math.floor(rng() * partners.length)];
+  return partner && partner !== mainSub ? [mainSub, partner] : [mainSub];
+}
+
 function pickNaturalSecondaryPositions(params: {
   mainSub: SubPosition;
+  mainSubs?: readonly SubPosition[];
   forceMultiPos: boolean;
   requireTwoSecondaries: boolean;
   rng: () => number;
 }): SubPosition[] {
-  const { mainSub, forceMultiPos, requireTwoSecondaries, rng } = params;
-  const pool = NATURAL_SECONDARY_POOLS[mainSub] ?? [];
+  const { mainSub, mainSubs = [mainSub], forceMultiPos, requireTwoSecondaries, rng } = params;
+  const pool = (NATURAL_SECONDARY_POOLS[mainSub] ?? []).filter((sp) => !mainSubs.includes(sp));
   if (pool.length === 0) return [];
 
   const grantMulti = requireTwoSecondaries || forceMultiPos || rng() < ACADEMY_MULTI_POS_PROB;
@@ -1341,7 +1408,7 @@ function pickNaturalSecondaryPositions(params: {
   while (chosen.length < desiredCount && candidates.length > 0) {
     const idx = Math.floor(rng() * candidates.length);
     const [picked] = candidates.splice(idx, 1);
-    if (picked && picked !== mainSub && !chosen.includes(picked)) {
+    if (picked && !mainSubs.includes(picked) && !chosen.includes(picked)) {
       chosen.push(picked);
     }
   }
@@ -1517,8 +1584,10 @@ export function generateHomegrownYouthPlayer(params: {
 
   const subChoices = SUBPOS_BY_POS[position];
   const mainSub = subChoices[Math.floor(rng() * subChoices.length)];
+  const mainSubs = pickNaturalMainPositions(mainSub, rng);
   const secondary = pickNaturalSecondaryPositions({
     mainSub,
+    mainSubs,
     forceMultiPos,
     requireTwoSecondaries:
       wantManagerFit && managerTraitId === 'total_football' && position !== 'GK',
@@ -1593,7 +1662,7 @@ export function generateHomegrownYouthPlayer(params: {
     id,
     name: pickedIdentity.name,
     position,
-    mainPositions: [mainSub],
+    mainPositions: mainSubs,
     secondaryPositions: secondary,
     ovr,
     age,
@@ -1642,7 +1711,7 @@ export function generateHomegrownYouthPlayer(params: {
 /**
  * Generates the initial 3 Homegrown Youth Academy players for Season opening.
  * Guarantees:
- * - Balanced FW / MF / DF position diversity (zero duplicate position lines)
+ * - Balanced FW / MF / DF position diversity (zero duplicate position lines; v12.84.0: the DF slot is a GK ~22%)
  * - Realistic potential distribution: 30% chance of 1 crown (88~91) prospect in the class (hard-capped at 1, NEVER 2+);
  *   all non-crown slots roll `standard` (60%, OVR 74~77, pot 80~84) or `promising` (40%, OVR 76~78, pot 85~87).
  * - At least 2 natural multi-position prospects
@@ -1675,8 +1744,9 @@ export function generateOpeningAcademyYouth(params: {
     rng = Math.random,
   } = params;
 
-  const positions: Position[] = ['FW', 'MF', 'DF'];
-  // Shuffle order while guaranteeing 1 FW, 1 MF, 1 DF
+  // v12.84.0: 수비 슬롯이 가끔 골키퍼 유망주로 나온다 (FW · MF 1명씩은 항상 보장)
+  const positions: Position[] = ['FW', 'MF', rng() < ACADEMY_OPENING_GK_PROB ? 'GK' : 'DF'];
+  // Shuffle order while guaranteeing 1 FW, 1 MF, 1 DF (or GK)
   for (let i = positions.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1));
     const tmp = positions[i];
@@ -1690,7 +1760,10 @@ export function generateOpeningAcademyYouth(params: {
 
   // Guarantee at least 2 of 3 opening youth have natural multi-positions
   const multiIndices = new Set<number>([0, 1, 2]);
-  const nonForcedMultiIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
+  const rolledNonForcedIdx = Math.floor(rng() * ACADEMY_MAX_SLOTS);
+  // GK는 멀티 포지션이 없으므로 GK 슬롯을 '비강제' 칸으로 둔다 (나머지 2명은 멀티 포지션 보장 유지)
+  const gkSlotIdx = positions.indexOf('GK');
+  const nonForcedMultiIdx = gkSlotIdx >= 0 ? gkSlotIdx : rolledNonForcedIdx;
   multiIndices.delete(nonForcedMultiIdx);
 
   // Nationality assignment: squad-linked (1~2 of 3 majority-weighted + 1 global diversity) when userSquad supplied
@@ -1913,7 +1986,10 @@ export function refillAcademyYouthToThree(params: {
   for (let i = 0; i < needed; i += 1) {
     const missing = coreLines.filter((pos) => posCounts[pos] === 0);
     let chosenPos: Position;
-    if (missing.length > 0) {
+    // v12.84.0: 아카데미에 GK가 없으면 리필 슬롯 하나가 골키퍼 유망주일 수 있다 (최대 1명)
+    if (posCounts.GK === 0 && rng() < ACADEMY_REFILL_GK_SLOT_PROB) {
+      chosenPos = 'GK';
+    } else if (missing.length > 0) {
       chosenPos = missing[Math.floor(rng() * missing.length)];
     } else {
       const sorted = [...coreLines].sort((a, b) => posCounts[a] - posCounts[b]);

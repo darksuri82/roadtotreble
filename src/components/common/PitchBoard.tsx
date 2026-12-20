@@ -32,6 +32,7 @@ import {
 } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
 import {
+  isDefensiveFocalMode,
   PLAYER_ROLE_DEFINITIONS,
   type PlayerRoleId,
   type PlayerTacticsConfig,
@@ -269,6 +270,7 @@ export const PitchBoard = memo(function PitchBoard({
     ]),
   );
   const focalPlayerId = effectivePlayerTactics?.focalPoint?.playerId ?? null;
+  const focalIsDefensive = isDefensiveFocalMode(effectivePlayerTactics?.focalPoint?.mode);
   const config = FORMATIONS[formation];
   const [draggingFrom, setDraggingFrom] = useState<SlotRef | null>(null);
   const [dragOverSlot, setDragOverSlot] = useState<SlotRef | null>(null);
@@ -1520,8 +1522,12 @@ export const PitchBoard = memo(function PitchBoard({
                     )}
                     {isFocal && (
                       <span
-                        title="공격 중심축 지정 선수"
-                        className="rounded border border-amber-400/65 bg-amber-950/95 px-1 py-px text-[7px] sm:text-[7.5px] font-black text-amber-200 whitespace-nowrap shadow-sm"
+                        title={focalIsDefensive ? '수비 중심축 지정 선수' : '공격 중심축 지정 선수'}
+                        className={`rounded border px-1 py-px text-[7px] sm:text-[7.5px] font-black whitespace-nowrap shadow-sm ${
+                          focalIsDefensive
+                            ? 'border-sky-400/65 bg-sky-950/95 text-sky-200'
+                            : 'border-amber-400/65 bg-amber-950/95 text-amber-200'
+                        }`}
                       >
                         ★축
                       </span>

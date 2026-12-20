@@ -11,6 +11,7 @@
  */
 import type { LiveHalftimeState, LivePitchTrace, MatchEvent, MatchPlayerRating, MatchResult } from '../types/league';
 import { restampScoreLines, sortRecordEvents } from './matchScoreLines';
+import { buildHalftimeTacticalHint } from './tacticEngine';
 import { isLiveResolvedEventType } from './pitchLiveResolve';
 
 /** What one live-resolved half (or the part of it that was watched) produced on the pitch. */
@@ -104,8 +105,35 @@ export function applyLiveFirstHalf(halftime: LiveHalftimeState, outcome: LiveHal
   const m = outcome.metrics;
   const homeShots = Math.round(blendHalfMetric(m.homeShots, halftime.homeShots, outcome));
   const awayShots = Math.round(blendHalfMetric(m.awayShots, halftime.awayShots, outcome));
+  const homeXg = round2(blendHalfMetric(m.homeXg, halftime.homeXg, outcome));
+  const awayXg = round2(blendHalfMetric(m.awayXg, halftime.awayXg, outcome));
+  // v12.84.0 the half-time read (and its pick) speaks of the half the pitch played, not the planned one
+  const home = halftime.isUserHome;
+  const canRead = Boolean(
+    halftime.homeTactic && halftime.awayTactic && halftime.homeFormation && halftime.awayFormation && halftime.userTacticAtKickoff,
+  );
+  const hint = canRead
+    ? buildHalftimeTacticalHint({
+        userTactic: halftime.userTacticAtKickoff,
+        oppTactic: home ? halftime.awayTactic : halftime.homeTactic,
+        userFormation: halftime.userFormationAtKickoff,
+        oppFormation: home ? halftime.awayFormation : halftime.homeFormation,
+        userGoals: home ? goals.home : goals.away,
+        oppGoals: home ? goals.away : goals.home,
+        userXg: home ? homeXg : awayXg,
+        oppXg: home ? awayXg : homeXg,
+        ...halftime.tacticalHintContext,
+      })
+    : null;
   return {
     ...halftime,
+    ...(hint
+      ? {
+          tacticalHint: hint.hint,
+          recommendedTactic: hint.recommendedTactic,
+          recommendedFormation: hint.recommendedFormation,
+        }
+      : {}),
     firstHalfEvents: events,
     homeGoals: goals.home,
     awayGoals: goals.away,
@@ -119,8 +147,8 @@ export function applyLiveFirstHalf(halftime: LiveHalftimeState, outcome: LiveHal
       goals.away,
       Math.min(awayShots, Math.round(blendHalfMetric(m.awayShotsOnTarget, halftime.awayShotsOnTarget, outcome))),
     ),
-    homeXg: round2(blendHalfMetric(m.homeXg, halftime.homeXg, outcome)),
-    awayXg: round2(blendHalfMetric(m.awayXg, halftime.awayXg, outcome)),
+    homeXg,
+    awayXg,
     homePossession: Math.round(m.homePossession),
   };
 }

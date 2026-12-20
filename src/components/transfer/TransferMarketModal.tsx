@@ -2001,7 +2001,7 @@ function TransferMarketModalInner({
     <div
       className={
         embedded
-          ? 'flex w-full flex-col h-auto max-h-none overflow-visible touch-pan-y rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[88dvh] lg:max-h-[92dvh] lg:min-h-0 lg:overflow-hidden'
+          ? 'flex w-full flex-col h-auto max-h-none overflow-x-clip touch-pan-y rounded-xl border border-white/[0.08] bg-[#0b111b] text-slate-100 lg:h-[88dvh] lg:max-h-[92dvh] lg:min-h-0 lg:overflow-hidden'
           : 'modal-panel relative flex h-[92dvh] max-h-[94dvh] lg:h-[92dvh] lg:max-h-[94dvh] min-h-0 w-[96vw] max-w-[1440px] flex-col overflow-hidden touch-pan-y border-white/[0.1] bg-[#0b111b] text-slate-100'
       }
       {...swipeHandlers}
@@ -2405,6 +2405,7 @@ function TransferMarketModalInner({
         </div>
       </div>
 
+      <div data-swipe-body className={embedded ? 'flex flex-col lg:flex-1 lg:min-h-0' : 'flex min-h-0 flex-1 flex-col'}>
       {/* ═══════════ TAB 1: FEATURED & RECOMMENDATIONS (Slim Sub-Bar + Rebalanced 60/40 Split) ═══════════ */}
       {activeTab === 'featured' && (
         <>
@@ -4894,6 +4895,7 @@ function TransferMarketModalInner({
           onInspectPlayer={(p) => setInspectedPlayer(p)}
         />
       )}
+      </div>
 
       {/* ═══════════ MOBILE BOTTOM-SHEET: EXPLORER LIVE SCOUT DOSSIER ═══════════ */}
       {mobileExploreSheetOpen && activeTab === 'explore' && activeExploreRow && (

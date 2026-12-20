@@ -135,6 +135,7 @@ export function StoryIntroModal({
         {/* Scrollable Content */}
         <div
           ref={scrollRef}
+          data-swipe-body
           className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-4"
         >
           {/* Pixel Art Scene Frame */}

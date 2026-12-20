@@ -6,7 +6,9 @@ import {
   getFocalFamiliarityKey,
   getRoleFamiliarityKey,
   hasActiveOnPitchTactics,
+  isDefensiveFocalMode,
   isGoalkeeperRoleId,
+  isKeeperFocalMode,
   PLAYER_ROLE_DEFINITIONS,
   ROLE_FAMILIARITY_INITIAL,
   ROLE_FAMILIARITY_MAX,
@@ -43,6 +45,19 @@ export const BOTTLENECK_PENALTY_SLOPE = 0.9;
 export const PLAYSTYLE_AFFINITY_BONUS = 5;
 export const PLAYSTYLE_CONFLICT_PENALTY = -3;
 export const FOCAL_POINT_STAMINA_MULT = 1.15;
+/**
+ * v12.84.0 the defensive core axes run less than an attacking one: the line commander mostly
+ * organises (+6 %), the breakwater chases the opposing ace down (+12 %).
+ */
+export const DEFENSIVE_FOCAL_STAMINA_MULT: Record<'line_marshal' | 'breakwater', number> = {
+  line_marshal: 1.06,
+  breakwater: 1.12,
+};
+
+/** v12.84.0 the extra running of the core axis by its kind (attacking modes keep +15 %). */
+export function getFocalPointStaminaMult(mode: FocalPointMode): number {
+  return isDefensiveFocalMode(mode) ? DEFENSIVE_FOCAL_STAMINA_MULT[mode] : FOCAL_POINT_STAMINA_MULT;
+}
 /**
  * v12.41.0: scale on the positive (above-68) suitability gain inside the internal overlay.
  * Trimmed ~35% so a well-suited role nudges zones instead of overwhelming squad quality.
@@ -537,7 +552,37 @@ const FOCAL_POINT_SPECS: Record<
     affinityPlaystyles: ['inverted_winger', 'classic_winger', 'line_breaker', 'playmaker_10'],
     conflictPlaystyles: ['stopper_cb', 'ball_winner'],
   },
+  // v12.84.0 defensive core axes (team level: the whole line / block follows him)
+  line_marshal: {
+    label: '라인 지휘 중심축',
+    allowedSubPositions: ['CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'GK'],
+    keyStats: ['def', 'iq'],
+    prefStats: ['pac', 'pas', 'phy'],
+    affinityPlaystyles: ['stopper_cb', 'ball_playing_cb', 'sweeper_keeper'],
+    conflictPlaystyles: ['poacher', 'inverted_winger'],
+  },
+  breakwater: {
+    label: '방파제 중심축',
+    allowedSubPositions: ['CB', 'CDM', 'CM', 'LB', 'RB'],
+    keyStats: ['def', 'phy'],
+    prefStats: ['pac', 'aer', 'stamina'],
+    affinityPlaystyles: ['ball_winner', 'stopper_cb'],
+    conflictPlaystyles: ['playmaker_10', 'poacher'],
+  },
 };
+
+/** v12.84.0 a starting keeper as the line commander: organising (positioning) and reading the game. */
+const KEEPER_LINE_MARSHAL_SPEC = {
+  keyStats: ['gk_pos', 'iq'] as readonly RoleAttributeKey[],
+  prefStats: ['gk_kic', 'gk_han'] as readonly RoleAttributeKey[],
+  affinityPlaystyles: ['sweeper_keeper'] as readonly PlaystyleId[],
+  conflictPlaystyles: [] as readonly PlaystyleId[],
+};
+
+/** v12.84.0 the label of a core axis mode (attacking and defensive). */
+export function getFocalPointLabel(mode: FocalPointMode): string {
+  return FOCAL_POINT_SPECS[mode].label;
+}
 
 export function evaluateFocalPointSuitability(
   player: Player,
@@ -546,6 +591,22 @@ export function evaluateFocalPointSuitability(
   managerTraitId?: ManagerTraitId | null,
 ): RoleSuitabilityResult {
   const spec = FOCAL_POINT_SPECS[mode];
+  // v12.84.0 the keeper may only hold the line commander axis (judged on his keeper attributes)
+  const keeper = player.position === 'GK' || deployedSubPos === 'GK';
+  if (keeper && isKeeperFocalMode(mode)) {
+    return evaluateWeightedSuitability({
+      player,
+      deployedSubPos,
+      allowedSubPositions: ['GK'],
+      keyKeys: KEEPER_LINE_MARSHAL_SPEC.keyStats,
+      prefKeys: KEEPER_LINE_MARSHAL_SPEC.prefStats,
+      affinityPlaystyles: KEEPER_LINE_MARSHAL_SPEC.affinityPlaystyles,
+      conflictPlaystyles: KEEPER_LINE_MARSHAL_SPEC.conflictPlaystyles,
+      roleLabel: spec.label,
+      managerTraitId,
+      goalkeeperRole: true,
+    });
+  }
   return evaluateWeightedSuitability({
     player,
     deployedSubPos,
@@ -1333,13 +1394,16 @@ export function evaluateTacticFormationRoleFit(params: {
       ...shadowStrikers,
       ...tuckInFbs,
     ];
-    const counterFocalHit = focalMode === 'iso_crack' || focalMode === 'finish';
+    // v12.84.0 the breakwater core axis is the low block's anchor (the ace shut down, then go)
+    const counterFocalHit = focalMode === 'iso_crack' || focalMode === 'finish' || focalMode === 'breakwater';
     const counterHitCount = counterResRoles.length + (counterFocalHit ? 1 : 0);
+    const counterFocalName =
+      focalMode === 'iso_crack' ? '측면 크랙 축' : focalMode === 'breakwater' ? '방파제 축' : '마무리 축';
 
     if (counterHitCount >= 2) {
       const names = [
         ...counterResRoles.slice(0, 2).map((r) => PLAYER_ROLE_DEFINITIONS[r.roleId].shortName),
-        ...(counterFocalHit ? [focalMode === 'iso_crack' ? '측면 크랙 축' : '마무리 축'] : []),
+        ...(counterFocalHit ? [counterFocalName] : []),
       ].slice(0, 3);
       pushResonance(
         {
@@ -1361,7 +1425,9 @@ export function evaluateTacticFormationRoleFit(params: {
       const tag =
         counterResRoles.length > 0
           ? PLAYER_ROLE_DEFINITIONS[counterResRoles[0].roleId].shortName
-          : '역습 중심축';
+          : focalMode === 'breakwater'
+            ? '방파제 축'
+            : '역습 중심축';
       pushResonance(
         {
           id: 'tactic_counter_mild_res',
@@ -1413,10 +1479,14 @@ export function evaluateTacticFormationRoleFit(params: {
       ...falseNines,
       ...(anchors.length > 0 ? overlappingWbs : []),
     ];
-    if (pressResRoles.length >= 2) {
-      const names = pressResRoles
-        .slice(0, 3)
-        .map((r) => PLAYER_ROLE_DEFINITIONS[r.roleId].shortName);
+    // v12.84.0 the line commander core axis holds the high line behind the press together
+    const gegenFocalHit = focalMode === 'line_marshal';
+    const gegenHitCount = pressResRoles.length + (gegenFocalHit ? 1 : 0);
+    if (gegenHitCount >= 2) {
+      const names = [
+        ...pressResRoles.slice(0, gegenFocalHit ? 2 : 3).map((r) => PLAYER_ROLE_DEFINITIONS[r.roleId].shortName),
+        ...(gegenFocalHit ? ['라인 지휘 축'] : []),
+      ];
       pushResonance(
         {
           id: 'tactic_gegen_strong_res',
@@ -1433,8 +1503,9 @@ export function evaluateTacticFormationRoleFit(params: {
           routes: { pressStealMult: 0.13 },
         },
       );
-    } else if (pressResRoles.length === 1) {
-      const tag = PLAYER_ROLE_DEFINITIONS[pressResRoles[0].roleId].shortName;
+    } else if (gegenHitCount === 1) {
+      const tag =
+        pressResRoles.length > 0 ? PLAYER_ROLE_DEFINITIONS[pressResRoles[0].roleId].shortName : '라인 지휘 축';
       pushResonance(
         {
           id: 'tactic_gegen_mild_res',
@@ -1947,7 +2018,7 @@ export function buildRoleStaminaMultMap(
     const pid = playerTactics.focalPoint.playerId;
     const prev = map[pid] ?? 1.0;
     // Cap stacked multiplier so focal + overlapping_wb stays realistic (max 1.32x)
-    map[pid] = round2(clamp(prev * FOCAL_POINT_STAMINA_MULT, 0.85, 1.32));
+    map[pid] = round2(clamp(prev * getFocalPointStaminaMult(playerTactics.focalPoint.mode), 0.85, 1.32));
   }
   return map;
 }
@@ -2320,11 +2391,25 @@ export function evaluateInternalPlayerTacticsOverlay(params: {
           pressResistance: f * 1.4,
           pressIntensity: -1.0,
         });
-      } else {
+      } else if (fp.mode === 'iso_crack') {
         addZoneModifiers(zero, {
           flankAttack: f * 2.6,
           transitionThreat: f * 1.4,
           flankDefense: -1.2,
+        });
+      } else if (fp.mode === 'line_marshal') {
+        // v12.84.0 the line commander: one line, less space behind it - the line holds, fewer go forward
+        addZoneModifiers(zero, {
+          highLineExposure: -(f * 2.6),
+          flankDefense: f * 1.4,
+          transitionThreat: -1.0,
+        });
+      } else {
+        // v12.84.0 the breakwater: the box entry shut - a destroyer adds little on the ball
+        addZoneModifiers(zero, {
+          boxCompactness: f * 2.6,
+          midfieldControl: f * 1.4,
+          pressResistance: -1.0,
         });
       }
     }
@@ -2625,6 +2710,19 @@ export function evaluatePlayerRoleMatchups(
     },
     80,
   );
+
+  // v12.84.0 the opposing ace (the most dangerous man on the ball: finishing, dribbling, pace, the
+  // final pass) - the one the breakwater core axis is there to shut down
+  let oppAce: Player | null = null;
+  let oppAceThreatScore = 80;
+  for (const p of oppAllOutfield) {
+    const a = getPlayerAttributes(p);
+    const threat = a.sho * 0.4 + a.dri * 0.3 + a.pac * 0.15 + a.pas * 0.15;
+    if (!oppAce || threat > oppAceThreatScore) {
+      oppAce = p;
+      oppAceThreatScore = threat;
+    }
+  }
 
   const playerMatchups: PlayerRoleMatchupItem[] = [];
   const shareModifiers: Record<string, PlayerShareModifier> = {};
@@ -3358,8 +3456,96 @@ export function evaluatePlayerRoleMatchups(
     }
   }
 
+  // ── v12.84.0 Evaluate the Defensive Core Axis (line commander / breakwater, max 1) ──
+  if (playerTactics.focalPoint && isDefensiveFocalMode(playerTactics.focalPoint.mode)) {
+    const fp = playerTactics.focalPoint;
+    const defMode = fp.mode;
+    const slotIdx = myInput.starters.findIndex((p) => p?.id === fp.playerId);
+    if (slotIdx >= 0 && myInput.starters[slotIdx]) {
+      const player = myInput.starters[slotIdx]!;
+      const sub = myFormCfg.slots[slotIdx]?.subPosition ?? getPrimaryPosition(player);
+      const attrs = getPlayerAttributes(player);
+      const suit = evaluateFocalPointSuitability(player, sub, defMode, myInput.managerTraitId);
+      const suitBias = clamp((suit.score - 72) / 20, -1.35, 1.0);
+      // An elite opposing manager (OVR 85+) steers play away from an obvious defensive leader
+      const eliteMgrAttention = oppManagerOvr >= 85 ? (oppManagerOvr - 84) * 0.55 : 0;
+      const keeper = player.position === 'GK' || sub === 'GK';
+      const mySkill =
+        defMode === 'line_marshal'
+          ? keeper
+            ? readRoleAttr(player, 'gk_pos') * 0.45 + attrs.iq * 0.35 + readRoleAttr(player, 'gk_kic') * 0.2
+            : attrs.def * 0.45 + attrs.iq * 0.35 + attrs.pac * 0.2
+          : attrs.def * 0.45 + attrs.phy * 0.35 + attrs.pac * 0.2;
+      // the line commander faces their runners in behind; the breakwater faces their ace
+      const oppThreat =
+        defMode === 'line_marshal'
+          ? oppRunnerPaceScore * 0.55 + oppProfile.transitionThreat * 0.45
+          : oppAceThreatScore;
+      const rawDelta = mySkill - (oppThreat + eliteMgrAttention) + suitBias * 4.8;
+      const edge = clamp(rawDelta / 14, -1, 1);
+      const verdict = verdictFromEdge(edge, suit.score);
+      // the 4-match read cuts his positive effect the same way as an attacking core's
+      const focalKeep = 1 - clamp(myInput.focalReadCutPct ?? 0, 0, 0.65);
+      const focalEdge = edge > 0 ? edge * focalKeep : edge;
+      const share = getOrCreateShare(shareModifiers, player.id);
+      if (defMode === 'line_marshal') {
+        addZoneModifiers(zoneModifiers, {
+          highLineExposure: -focalEdge * 3.0,
+          flankDefense: focalEdge * 1.2,
+        });
+      } else {
+        addZoneModifiers(zoneModifiers, {
+          boxCompactness: focalEdge * 3.0,
+          midfieldControl: focalEdge * 1.0,
+        });
+      }
+      oppXgPenaltyDelta += focalEdge * 0.045;
+      share.ratingMod += edge * 0.22;
+
+      const prevEdge = roleEdgeByPlayerId[player.id];
+      roleEdgeByPlayerId[player.id] = {
+        edge: round2(prevEdge ? (prevEdge.edge + edge) * 0.5 : edge),
+        suitability: prevEdge
+          ? round2((prevEdge.suitability + suit.score / 100) * 0.5)
+          : round2(suit.score / 100),
+      };
+
+      const modeLabel = FOCAL_POINT_SPECS[defMode].label;
+      const aceName = oppAce?.name ?? '상대 에이스';
+      const comment =
+        defMode === 'line_marshal'
+          ? verdict === 'advantage'
+            ? `라인 전진·간격 지휘가 상대 침투(속도 ${Math.round(oppRunnerPaceScore)})보다 한발 빠름 — 배후 공간 차단`
+            : verdict === 'risk'
+              ? eliteMgrAttention >= 2.2
+                ? `상대 명장(OVR ${oppManagerOvr})이 지휘 라인 반대편 배후를 노림 — 라인 붕괴 위험`
+                : `상대 빠른 침투(속도 ${Math.round(oppRunnerPaceScore)})에 라인 지휘가 늦어 뒷공간 노출 위험`
+              : '라인 간격·오프사이드 전진과 상대 배후 침투의 균형 대치'
+          : verdict === 'advantage'
+            ? `${aceName} 집중 봉쇄 — 박스 진입 전 차단으로 상대 공격 축 무력화`
+            : verdict === 'risk'
+              ? eliteMgrAttention >= 2.2
+                ? `상대 명장(OVR ${oppManagerOvr})이 ${josa(aceName, '을/를')} 방파제 반대편으로 이동시킴 — 봉쇄 효과 저하`
+                : `${aceName}의 개인 기량이 봉쇄 범위를 넘어섬 — 박스 진입 허용 위험`
+              : `${josa(aceName, '과/와')} 박스 앞 정면 승부`;
+
+      playerMatchups.push({
+        playerId: player.id,
+        playerName: player.name,
+        kind: 'focal',
+        focalMode: defMode,
+        label: modeLabel,
+        verdict,
+        edge: round2(edge),
+        rawDelta: round1(rawDelta),
+        suitability: suit,
+        comment,
+      });
+    }
+  }
+
   // ── Evaluate Offensive Focal Point (max 1) ──
-  if (playerTactics.focalPoint) {
+  if (playerTactics.focalPoint && !isDefensiveFocalMode(playerTactics.focalPoint.mode)) {
     const fp = playerTactics.focalPoint;
     const slotIdx = myInput.starters.findIndex((p) => p?.id === fp.playerId);
     if (slotIdx >= 0 && myInput.starters[slotIdx]) {

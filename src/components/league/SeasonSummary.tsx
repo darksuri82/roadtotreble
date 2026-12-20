@@ -1681,6 +1681,7 @@ export function SeasonSummary() {
         ))}
       </div>
 
+      <div data-swipe-body className="space-y-5">
       {/* TAB: FULL SEASON ODDS TIMELINE (0R -> 38R/34R League + UCL & Ballon d'Or) */}
       {mainTab === 'odds' && (() => {
         const leagueTitleHist = leagueOddsHistories.titleOddsHistory;
@@ -3086,6 +3087,7 @@ export function SeasonSummary() {
           )}
         </div>
       )}
+      </div>
 
       {/* Club Squad Modal (Formation default ↔ List toggle) */}
       <ClubSquadModal

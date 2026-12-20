@@ -103,6 +103,8 @@ export interface FocalModeMeta {
   shortLabel: string;
   description: string;
   keyStatsText: string;
+  /** v12.84.0 attacking or defensive core axis */
+  group: 'attack' | 'defense';
 }
 
 export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
@@ -112,6 +114,7 @@ export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
     shortLabel: '피니시',
     description: '박스 마무리·슈팅 지분 극대화',
     keyStatsText: 'SHO · PHY',
+    group: 'attack',
   },
   {
     id: 'playmaking',
@@ -119,6 +122,7 @@ export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
     shortLabel: '플레이메이킹',
     description: '최종 패스·전개·도움 지분 집중',
     keyStatsText: 'PAS · DRI',
+    group: 'attack',
   },
   {
     id: 'iso_crack',
@@ -126,8 +130,28 @@ export const FOCAL_MODE_OPTIONS: readonly FocalModeMeta[] = [
     shortLabel: '측면 크랙',
     description: '1v1 아이솔레이션 돌파·찬스 창출',
     keyStatsText: 'DRI · PAC',
+    group: 'attack',
+  },
+  {
+    id: 'line_marshal',
+    label: '라인 지휘 중심',
+    shortLabel: '라인 지휘',
+    description: '라인 간격·오프사이드 전진·배후 커버',
+    keyStatsText: 'DEF · IQ',
+    group: 'defense',
+  },
+  {
+    id: 'breakwater',
+    label: '방파제 중심',
+    shortLabel: '방파제',
+    description: '상대 에이스 봉쇄·박스 진입 차단',
+    keyStatsText: 'DEF · PHY',
+    group: 'defense',
   },
 ];
+
+/** v12.84.0 the keeper's line commander axis reads his keeper skills. */
+export const KEEPER_LINE_MARSHAL_KEY_STATS_TEXT = 'POS · IQ';
 
 export interface SetPieceKindMeta {
   kind: SetPieceKind;

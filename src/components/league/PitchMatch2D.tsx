@@ -82,7 +82,9 @@ import {
   resolveCardFlashScale,
   resolveHighlightOutcomeCaption,
   resolveMatchKitColors,
+  resolvePitchCoreAxisBadgeStyle,
   resolvePitchRoleBadgeStyle,
+  CORE_AXIS_ACCENT,
   OPPONENT_FOCAL_BAR,
   OPPONENT_FOCAL_BORDER,
   OPPONENT_FOCAL_DOT,
@@ -109,6 +111,7 @@ import {
   resolveKeeperDiveRollPivotScreen,
   resolvePitchSpriteBodyPivot,
   rollPitchSpriteCellPoint,
+  PITCH_SPRITE_VIEW_ACTIONS,
 } from '../../engine/pitchPixelSprites';
 import type { BakedPitchSpriteEntry, PitchRenderAssetCache, PitchScreenTrailPoint } from '../../engine/pitchPixelSprites';
 import { PITCH_LENGTH_M, PITCH_WIDTH_M } from '../../engine/pitchBallRoll';
@@ -141,7 +144,10 @@ import {
   LIVE_MOMENT_OUTCOME_LABELS,
   resolveLiveMomentIntensity,
   resolveLiveMomentSlowMoGain,
+  resolveLiveMomentStrikeWindow,
+  resolveLiveStrikeSlowMoGain,
   LIVE_MOMENT_GAIN_EASE_SEC,
+  LIVE_STRIKE_SLOWMO_EASE_SEC,
 } from '../../engine/pitchLiveResolve';
 import type {
   OffBallIntentId,
@@ -169,6 +175,17 @@ import type {
 import type { Player } from '../../types/player';
 import type { PlayerTacticsConfig, TeamStyleTweaks } from '../../types/tactics';
 import { teamStyleSignature } from '../../engine/teamStyleEngine';
+import {
+  ENCOURAGE_FX_PALETTE,
+  ENCOURAGE_LINE_STAGGER_SEC,
+  isEncourageCueFresh,
+  resolveEncourageChevron,
+  resolveEncourageChipAlpha,
+  resolveEncourageDepth,
+  resolveEncourageFxDuration,
+  resolveEncourageRings,
+} from '../../engine/pitchEncourageFx';
+import type { PitchEncourageCue, PitchEncourageKind } from '../../engine/pitchEncourageFx';
 
 export type PitchViewMode = 'wide_tv' | 'action_zoom' | 'tactical';
 export const PITCH_VIEW_MODE_STORAGE_KEY = 'rtt_pitch_view_mode';
@@ -183,7 +200,15 @@ const PLAYER_SPRITE_SCALE_MULT = 1.0;
 const AGENT_GHOST_SLOTS = 3;
 const AGENT_GHOST_SAMPLE_SEC = 0.045;
 const AGENT_GHOST_MAX_AGE_SEC = 0.16;
-const AGENT_GHOST_PEAK_ALPHA = 0.36;
+// v12.84 `0.36 → 0.22`, and only where the body has clearly moved on: a ghost a few pixels off the
+// body read as the sprite itself shivering
+const AGENT_GHOST_PEAK_ALPHA = 0.22;
+/** v12.84 the least gap (sprite px) between an afterimage and the body for it to be drawn at all. */
+const AGENT_GHOST_MIN_SEP_SPRITE_PX = 9;
+/** v12.84 a locomotion facing row shows once it has held this long (s, sim): no A → B → A flicker. */
+const AGENT_ROW_SETTLE_SEC = 0.09;
+/** v12.84 the least time (s, sim) between two duel sparks on screen (the duel ticks every 0.1s). */
+const DUEL_SPARK_FX_MIN_GAP_SEC = 0.32;
 /** Bodies that leave an afterimage: the reflex lunge, the slide, the dive, the burst, the trick. */
 const AGENT_GHOST_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteAction>([
   'slide_tackle',
@@ -340,6 +365,11 @@ export interface PitchMatch2DProps {
    * sit behind the fullscreen layer). Must be stable (a state setter).
    */
   onFullscreenHudSlot?: (slot: PitchFullscreenHudSlot | null) => void;
+  /**
+   * v12.84 the last touchline order (격려 / 투지 요구 / 침착 유지 or a personal word): a short coloured
+   * pulse under the men it reached and a label chip. Render-only, real time (plays while paused too).
+   */
+  encourageCue?: PitchEncourageCue | null;
   /** v12.38 match-level sprite + ball strips owned by the broadcast so both halves share one bake. */
   renderAssets?: PitchRenderAssetCache | null;
 }
@@ -406,12 +436,17 @@ function getContrastText(hex: string): string {
   return lum > 0.62 ? '#0f172a' : '#f8fafc';
 }
 
+/** v12.84 the in-page fullscreen's 'ESC' notice holds this long (ms), then fades over the second (~1.3 s). */
+const FULLSCREEN_NOTICE_HOLD_MS = 1120;
+const FULLSCREEN_NOTICE_FADE_MS = 180;
+
 /** v12.76 the most backing pixels the pitch canvas allocates (a 1080p fullscreen at DPR ~1.5). */
 const PITCH_CANVAS_MAX_BACKING_PX = 4_400_000;
 
 // v12.50 whistle beat: a short slow-motion ease (1x only) and a push-in on the foul spot
 const WHISTLE_SLOWMO_SEC = 0.4;
-const WHISTLE_SLOWMO_MIN_PACE = 0.5;
+// v12.84 `0.5 → 0.74`: a whistle is a beat, not a slow-motion
+const WHISTLE_SLOWMO_MIN_PACE = 0.74;
 const WHISTLE_ZOOM_BOOST = 1.1;
 
 // v12.57 a man beaten: a brief push-in (1x only, render-only) and a soft, cool trail behind him
@@ -427,8 +462,9 @@ function resolveTakeOnZoomEnvelope(timer: number): number {
 
 // v12.55 a live moment (a big chance as it happens): slow-motion, a push-in and letterbox bars.
 // The play decides the outcome; this only changes how fast it is shown (4x skips it).
-const LIVE_MOMENT_PACE_1X = 0.42;
-const LIVE_MOMENT_PACE_2X = 0.62;
+// v12.84 `0.42 → 0.5` / `0.62 → 0.7`, and only on the strike itself (resolveLiveMomentStrikeWindow)
+const LIVE_MOMENT_PACE_1X = 0.5;
+const LIVE_MOMENT_PACE_2X = 0.7;
 const LIVE_MOMENT_ZOOM_BOOST = 0.14;
 const LIVE_MOMENT_LETTERBOX_SHARE = 0.06;
 
@@ -637,12 +673,24 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   userSide = null,
   renderAssets = null,
   onFullscreenHudSlot,
+  encourageCue = null,
 }: PitchMatch2DProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   // v12.76 fullscreen: the element itself on the Fullscreen API, a fixed full-viewport layer where the
   // browser has none (iPhone Safari); ESC / the exit button leave it either way
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [fullscreenMode, setFullscreenMode] = useState<'off' | 'native' | 'fallback'>('off');
+  // v12.84 the short 'ESC' notice of the in-page fullscreen: shown, then fading, then gone (the first
+  // tap or key clears it at once)
+  const [fullscreenNotice, setFullscreenNotice] = useState<'off' | 'in' | 'out'>('off');
+  useEffect(() => {
+    if (fullscreenNotice === 'off') return;
+    const t = window.setTimeout(
+      () => setFullscreenNotice(fullscreenNotice === 'in' ? 'out' : 'off'),
+      fullscreenNotice === 'in' ? FULLSCREEN_NOTICE_HOLD_MS : FULLSCREEN_NOTICE_FADE_MS,
+    );
+    return () => window.clearTimeout(t);
+  }, [fullscreenNotice]);
   useEffect(() => {
     const onChange = () => {
       const native = rootRef.current !== null && document.fullscreenElement === rootRef.current;
@@ -654,6 +702,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   useEffect(() => {
     if (fullscreenMode !== 'fallback') return;
     const onKey = (e: KeyboardEvent) => {
+      setFullscreenNotice('off');
       if (e.key !== 'Escape') return;
       e.preventDefault();
       e.stopPropagation();
@@ -670,6 +719,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const enterFullscreen = useCallback(() => {
     const el = rootRef.current;
     if (!el) return;
+    // v12.84 a mouse / trackpad screen fills the window in place: the browser's own 'press Esc' bubble
+    // (3~4 s, which a page cannot shorten) never shows; our notice goes in 1.3 s or at the first tap
+    const finePointer =
+      typeof window.matchMedia === 'function' && window.matchMedia('(pointer: fine)').matches;
+    if (finePointer) {
+      setFullscreenMode('fallback');
+      setFullscreenNotice('in');
+      return;
+    }
     if (typeof el.requestFullscreen === 'function' && document.fullscreenEnabled !== false) {
       el.requestFullscreen({ navigationUI: 'hide' }).then(
         () => setFullscreenMode('native'),
@@ -682,6 +740,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   const exitFullscreen = useCallback(() => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
     setFullscreenMode('off');
+    setFullscreenNotice('off');
   }, []);
   const isFullscreen = fullscreenMode !== 'off';
   // v12.83 two slots (the HUD row on top, the console dock under the pitch) published as one
@@ -767,6 +826,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   ]);
 
   const wakeRenderRef = useRef<(() => void) | null>(null);
+
+  // v12.84 the touchline order cue reaches the loop through a ref (the loop is never rebuilt for it)
+  const encourageCueRef = useRef<PitchEncourageCue | null>(encourageCue);
+  useEffect(() => {
+    encourageCueRef.current = encourageCue;
+    if (encourageCue) wakeRenderRef.current?.();
+  }, [encourageCue]);
 
   const livePropsRef = useRef({
     homeClub,
@@ -1076,7 +1142,6 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     // v12.52 seconds left in which a walk / jog bursting into a sprint kicks up push-off dust
     const sprintStartWindows = new Float32Array(22);
     const roleFxCooldowns = new Float32Array(22);
-    const agentBounceTimers = new Float32Array(22);
     // v12.55 render-only afterimages: the last few spots of a lunge / dive / burst, fading out
     const agentGhostX = new Float32Array(22 * AGENT_GHOST_SLOTS);
     const agentGhostY = new Float32Array(22 * AGENT_GHOST_SLOTS);
@@ -1088,6 +1153,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     const agentGhostRollW = new Float32Array(22 * AGENT_GHOST_SLOTS);
     const agentGhostAge = new Float32Array(22 * AGENT_GHOST_SLOTS).fill(AGENT_GHOST_MAX_AGE_SEC);
     const agentGhostSampleT = new Float32Array(22);
+    // v12.84 the facing row on screen, a new one waiting to settle, and how long it has held (render-only)
+    const agentShownRow = new Int16Array(22).fill(-1);
+    const agentPendingRow = new Int16Array(22).fill(-1);
+    const agentPendingRowT = new Float32Array(22);
     // v12.38.1 frame-synced action FX trackers (last local frame, once-cue mask, shot struck)
     const prevAgentFxFrames = new Int16Array(22).fill(-1);
     const agentFxOnceMask = new Uint32Array(22);
@@ -1184,6 +1253,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let oneTwoFlashTimer = 0;
     // v12.76 the eased share of the slow-motion the live moment's chance has earned
     let liveMomentGain = 0;
+    // v12.84 the same share, kept for the strike in flight and its outcome beat only (the pace)
+    let liveMomentPaceGain = 0;
     let oneTwoFlashFrom: SimVec2 = { x: 0.5, y: 0.5 };
     let oneTwoFlashTo: SimVec2 = { x: 0.5, y: 0.5 };
     let prevOneTwoActive = false;
@@ -1196,6 +1267,87 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     /** v12.58 playback speed the effects were last stepped at (entering 4x clears the 1x / 2x leftovers once). */
     let lastFxSpeed: 1 | 2 | 4 = 1;
     let prevDuelSparkTicks = 0;
+    let lastDuelSparkFxAt = -1;
+    // v12.84 the touchline order pulse now showing (real-time age, independent of the match clock)
+    let encFx: { kind: PitchEncourageKind; isHome: boolean; playerId?: string; label: string; age: number } | null = null;
+    let lastEncSeq = -1;
+    /** Draws the order's rings under one man (if the pulse reached him); `u` is one screen pixel unit. */
+    const drawEncourageRings = (
+      cx: number,
+      cy: number,
+      baseR: number,
+      u: number,
+      isHome: boolean,
+      playerId: string,
+      pitchX: number,
+    ) => {
+      const fx = encFx;
+      if (!fx || fx.isHome !== isHome) return;
+      if (fx.kind === 'player' && fx.playerId !== playerId) return;
+      const delay = fx.kind === 'player' ? 0 : resolveEncourageDepth(pitchX, isHome) * ENCOURAGE_LINE_STAGGER_SEC * 4;
+      const rings = resolveEncourageRings(fx.age, delay, fx.kind);
+      if (rings.length === 0) return;
+      const pal = ENCOURAGE_FX_PALETTE[fx.kind];
+      ctx.save();
+      for (let r = 0; r < rings.length; r += 1) {
+        const ring = rings[r];
+        const rx = baseR * ring.radiusMul;
+        const ry = Math.max(2, rx * 0.46);
+        // a thin dark underline so the colour reads on the turf (no glow)
+        ctx.globalAlpha = ring.alpha * 0.5;
+        ctx.strokeStyle = 'rgba(6, 14, 28, 1)';
+        ctx.lineWidth = Math.max(1, ring.width * u) + Math.max(1, u) * 1.5;
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = ring.alpha;
+        ctx.strokeStyle = pal.ring;
+        ctx.lineWidth = Math.max(1, ring.width * u);
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        if (r === 0) {
+          ctx.globalAlpha = ring.alpha * 0.75;
+          ctx.strokeStyle = pal.core;
+          ctx.lineWidth = Math.max(1, u) * 1.25;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx * 0.8, ry * 0.8, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    };
+    /** The order's label chip, top-left of the pitch (screen space): in quickly, held, out. */
+    const drawEncourageChip = (topY: number) => {
+      const fx = encFx;
+      if (!fx) return;
+      const a = resolveEncourageChipAlpha(fx.age, fx.kind);
+      if (a <= 0.01) return;
+      const pal = ENCOURAGE_FX_PALETTE[fx.kind];
+      ctx.save();
+      ctx.font = '700 11px system-ui, sans-serif';
+      const textW = Math.ceil(ctx.measureText(fx.label).width);
+      const h = 20;
+      const w = textW + 26;
+      const x = Math.round(10 - (1 - a) * 6);
+      const y = Math.round(topY);
+      ctx.globalAlpha = a;
+      ctx.fillStyle = 'rgba(10, 18, 34, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, h / 2);
+      ctx.fill();
+      ctx.globalAlpha = a * 0.6;
+      ctx.strokeStyle = pal.chip;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.globalAlpha = a;
+      ctx.fillStyle = pal.chip;
+      ctx.fillRect(x + 8, y + 7, 6, 6);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fx.label, x + 19, y + h / 2 + 0.5);
+      ctx.restore();
+    };
     let prevPassArcRef: PitchSimState['passArc'] = null;
     let ballFxTrailTimer = 0;
     let prevShotTraumaSig = '';
@@ -1843,8 +1995,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       sprintDustTimers.fill(0);
       sprintStartWindows.fill(0);
       roleFxCooldowns.fill(0);
-      agentBounceTimers.fill(0);
       agentGhostAge.fill(AGENT_GHOST_MAX_AGE_SEC);
+      agentShownRow.fill(-1);
+      agentPendingRow.fill(-1);
       prevAgentFxFrames.fill(-1);
       agentFxOnceMask.fill(0);
       agentShotStruck.fill(0);
@@ -1861,6 +2014,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       prevShotStrikeSeq = sim.shotStrikeSeq;
       prevPassLaunchSeq = sim.passLaunchSeq ?? 0;
       prevDuelSparkTicks = sim.stats.duelSparkTicks;
+      lastDuelSparkFxAt = -1;
       prevPassArcRef = sim.passArc;
       prevShotTraumaSig = sim.director
         ? `${sim.director.key}:${sim.director.stage}:${sim.director.shotStyle ?? ''}`
@@ -1969,8 +2123,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         skillGuideState.points.length = 0;
         cameraState.trauma = 0;
         renderImpactFlashTimer = 0;
-        agentBounceTimers.fill(0);
-      agentGhostAge.fill(AGENT_GHOST_MAX_AGE_SEC);
+        agentGhostAge.fill(AGENT_GHOST_MAX_AGE_SEC);
         prevThrowInReleaseMask = 0;
         oneTwoFlashTimer = 0;
         syncEdgeTrackersToSim(sim);
@@ -1988,9 +2141,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const actionChanged = ag.spriteAction !== prevAgentActions[flatIdx];
           if (actionChanged) {
             // v12.38.1: dust / arcs / rings now fire on their key frames (PITCH_ACTION_KEYFRAME_FX)
-            if (ag.spriteAction === 'power_kick') {
-              agentBounceTimers[flatIdx] = 0.12;
-            } else if (ag.spriteAction === 'skill_spin') {
+            // v12.84 the power strike reads through its own pose: no 1~2px hop (it read as a jolt)
+            if (ag.spriteAction === 'skill_spin') {
               fxPool.spawn({
                 kind: 'spin_arc',
                 x: ag.x,
@@ -2423,27 +2575,31 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         }
       }
 
-      // v12.33 50:50 battle: a spark + turf (or air) puff and the impact ring every 0.10s
+      // v12.33 50:50 battle: a spark + turf (or air) puff on each beat of it
+      // v12.84 one per beat (DUEL_SPARK_FX_MIN_GAP_SEC apart), not one every 0.1s tick (that strobed)
       if (sim.stats.duelSparkTicks !== prevDuelSparkTicks) {
         prevDuelSparkTicks = sim.stats.duelSparkTicks;
-        const aerialDuel = sim.activeDuel?.aerial === true;
-        fxPool.spawn({
-          kind: 'duel_spark',
-          x: sim.ball.x,
-          y: sim.ball.y,
-          z: sim.ball.z,
-          angle: ballSpeedAngle,
-          color: aerialDuel ? '#f8fafc' : undefined,
-          speedMult: curSpeed,
-        });
-        fxPool.spawn({
-          kind: aerialDuel ? 'puff_cloud' : 'dust_burst',
-          x: sim.ball.x,
-          y: sim.ball.y,
-          angle: ballSpeedAngle,
-          count: 2,
-          speedMult: curSpeed,
-        });
+        if (sim.simTime - lastDuelSparkFxAt >= DUEL_SPARK_FX_MIN_GAP_SEC || sim.simTime < lastDuelSparkFxAt) {
+          lastDuelSparkFxAt = sim.simTime;
+          const aerialDuel = sim.activeDuel?.aerial === true;
+          fxPool.spawn({
+            kind: 'duel_spark',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            z: sim.ball.z,
+            angle: ballSpeedAngle,
+            color: aerialDuel ? '#f8fafc' : undefined,
+            speedMult: curSpeed,
+          });
+          fxPool.spawn({
+            kind: aerialDuel ? 'puff_cloud' : 'dust_burst',
+            x: sim.ball.x,
+            y: sim.ball.y,
+            angle: ballSpeedAngle,
+            count: 2,
+            speedMult: curSpeed,
+          });
+        }
       }
 
       // v12.59 a pass played first time: a small spark where the boot met it
@@ -3168,6 +3324,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       const rawDelta = Math.max(0, (now - lastTs) / 1000);
       lastTs = now;
       const frameDelta = Math.min(MAX_FRAME_DELTA, rawDelta);
+      if (encFx) {
+        encFx.age += frameDelta;
+        if (encFx.age >= resolveEncourageFxDuration(encFx.kind)) encFx = null;
+      }
 
       const {
         homeClub: hClub,
@@ -3207,8 +3367,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
       if (curSpeed === 4 || !isPixelBroadcastMode(curViewMode)) {
         renderImpactFlashTimer = 0;
-        agentBounceTimers.fill(0);
-      agentGhostAge.fill(AGENT_GHOST_MAX_AGE_SEC);
+        agentGhostAge.fill(AGENT_GHOST_MAX_AGE_SEC);
       }
 
       const isLiveRunning =
@@ -3223,18 +3382,22 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       }
       pitchMatchSfx.setSpeed(curSpeed);
 
-      if ((!isLiveRunning || sim.completed) && !dirty) {
+      // v12.84 a fresh touchline order starts its pulse (a stale one - from before a rebuild - never plays)
+      const encCue = encourageCueRef.current;
+      if (encCue && encCue.seq !== lastEncSeq) {
+        lastEncSeq = encCue.seq;
+        if (isEncourageCueFresh(encCue.at, performance.now())) {
+          encFx = { kind: encCue.kind, isHome: encCue.isHome, playerId: encCue.playerId, label: encCue.label, age: 0 };
+        }
+      }
+
+      if ((!isLiveRunning || sim.completed) && !dirty && !encFx) {
         return;
       }
       dirty = false;
 
       if (isLiveRunning) {
         renderImpactFlashTimer = Math.max(0, renderImpactFlashTimer - frameDelta);
-        for (let bi = 0; bi < agentBounceTimers.length; bi += 1) {
-          if (agentBounceTimers[bi] > 0) {
-            agentBounceTimers[bi] = Math.max(0, agentBounceTimers[bi] - frameDelta);
-          }
-        }
         oneTwoFlashTimer = Math.max(0, oneTwoFlashTimer - frameDelta);
         if (skillGuideState.active && !sim.activeSkillMove) {
           skillGuideState.fadeTtl = Math.max(0, skillGuideState.fadeTtl - frameDelta);
@@ -3261,8 +3424,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         // v12.42: at 2x a dramatic dead ball is felt at ~1.35x (render-only, FIXED_DT untouched)
         // v12.76 normal play (a trick, a shot in flight) runs at real time: only a real big chance slows
         const gainTarget = sim.liveMoment ? resolveLiveMomentSlowMoGain(sim.liveMoment.xg) : 0;
-        liveMomentGain += (gainTarget - liveMomentGain) * (1 - Math.exp(-frameDelta / LIVE_MOMENT_GAIN_EASE_SEC));
-        const momentPace = resolveLiveMomentPace(sim, curSpeed, liveMomentGain);
+        const gainEase = 1 - Math.exp(-frameDelta / LIVE_MOMENT_GAIN_EASE_SEC);
+        liveMomentGain += (gainTarget - liveMomentGain) * gainEase;
+        // v12.84 the build-up plays at real time; only the decisive strike slows (eased, never snaps)
+        const paceGainTarget = sim.liveMoment
+          ? resolveLiveStrikeSlowMoGain(sim.liveMoment.strikeXg ?? 0) *
+            resolveLiveMomentStrikeWindow(sim.liveMoment, sim.ball.flightType, sim.simTime)
+          : 0;
+        liveMomentPaceGain +=
+          (paceGainTarget - liveMomentPaceGain) * (1 - Math.exp(-frameDelta / LIVE_STRIKE_SLOWMO_EASE_SEC));
+        const momentPace = resolveLiveMomentPace(sim, curSpeed, liveMomentPaceGain);
         const visualPaceMult =
           momentPace *
           resolveSetPieceVisualPaceMult(sim, curSpeed) *
@@ -3504,6 +3675,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             ? pitchNormToWorldNorm(framingPitchX, framingPitchY)
             : null;
         const momentDepth = resolveLiveMomentRenderDepth(sim, curSpeed, liveMomentGain);
+        // v12.84 the cinema bars follow the strike's slow-motion only (the build-up is framed by the push-in)
+        const strikeDepth = resolveLiveMomentRenderDepth(sim, curSpeed, liveMomentPaceGain);
         const isBoxAction = Boolean(
           momentDepth > 0.2 ||
           sim.activeSkillMove ||
@@ -4435,6 +4608,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           headDy: number;
           hasPointer: boolean;
         } | null = null;
+        // v12.84 the man a personal word was for: a small gold chevron rises over him
+        let encourageAnchor: {
+          fx: number;
+          fy: number;
+          headDx: number;
+          headDy: number;
+          hasPointer: boolean;
+        } | null = null;
         const passInFlight =
           curSpeed !== 4 &&
           sim.ball.ownerIdx === null &&
@@ -4463,6 +4644,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               isGk &&
               (agent.profile.assignedRole === 'sweeper_keeper' ||
                 agent.profile.assignedRole === 'line_shot_stopper');
+            // v12.84.0 the defensive core axis (keeper included) keeps a sky ring and name pill
+            const coreAxisOn = Boolean(agent.profile.coreAxisMode);
             const roleStyle =
               (!isGk && (agent.profile.isFocalPoint || agent.profile.assignedRole)) || keeperRoleRing
                 ? resolvePitchRoleBadgeStyle(
@@ -4470,7 +4653,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     agent.profile.isFocalPoint,
                     isUserTeamAgent !== false,
                   )
-                : null;
+                : coreAxisOn
+                  ? resolvePitchCoreAxisBadgeStyle()
+                  : null;
             const roleActivePulse =
               roleFxCooldowns[flatIdx] > 1.2
                 ? (roleFxCooldowns[flatIdx] - 1.2) / 0.6
@@ -4490,10 +4675,24 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               roleRingColor:
                 (!isGk || keeperRoleRing) && agent.profile.assignedRole
                   ? roleStyle?.accentColor ?? null
-                  : null,
+                  : coreAxisOn
+                    ? CORE_AXIS_ACCENT
+                    : null,
+              coreAxisRing: coreAxisOn && !agent.profile.assignedRole,
               roleActivePulse,
               isUserTeam: isUserTeamAgent,
             });
+            if (encFx && !agent.sentOff) {
+              drawEncourageRings(
+                footX,
+                footY,
+                footRingRadiusPx,
+                Math.max(1, Math.round(proj.pixelScale)),
+                item.isHome,
+                agent.profile.playerId,
+                item.ix,
+              );
+            }
 
             const entry = spriteCache.getOrBake({
               playerId: agent.profile.playerId,
@@ -4528,12 +4727,27 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             const diveRoll = isGk
               ? resolveKeeperDiveRoll(resolvedFrame.action, resolvedFrame.localFrame, item.isHome, agent.gkDiveSide)
               : null;
-            const drawRow = diveRoll ? diveRoll.row : resolvedFrame.row;
-            const bounceT = agentBounceTimers[flatIdx];
-            const bounceLiftPx =
-              curSpeed !== 4 && bounceT > 0
-                ? Math.round(Math.sin((bounceT / 0.12) * Math.PI) * 1.4 * proj.pixelScale)
-                : 0;
+            // v12.84 a locomotion facing row that flips and flips back inside a few frames is held:
+            // the new row shows once it has settled (a strip of its own - a tackle, a dive - shows at once)
+            let viewRow = resolvedFrame.row;
+            if (PITCH_SPRITE_VIEW_ACTIONS.has(resolvedFrame.action) && curSpeed !== 4) {
+              const shown = agentShownRow[flatIdx];
+              if (shown >= 0 && viewRow !== shown) {
+                if (agentPendingRow[flatIdx] !== viewRow) {
+                  agentPendingRow[flatIdx] = viewRow;
+                  agentPendingRowT[flatIdx] = 0;
+                }
+                agentPendingRowT[flatIdx] += isLiveRunning ? frameDelta * curSpeed : 0;
+                if (agentPendingRowT[flatIdx] < AGENT_ROW_SETTLE_SEC) viewRow = shown;
+              } else {
+                agentPendingRow[flatIdx] = -1;
+              }
+              agentShownRow[flatIdx] = viewRow;
+            } else {
+              agentShownRow[flatIdx] = -1;
+              agentPendingRow[flatIdx] = -1;
+            }
+            const drawRow = diveRoll ? diveRoll.row : viewRow;
             // v12.38.1: jump flight frames also rise on screen above the (grounded) foot ring
             const airLiftPx = Math.round(
               resolvePitchSpriteScreenLift(resolvedFrame.frameIndex) * agentSpriteScale,
@@ -4552,7 +4766,12 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               const life = 1 - agentGhostAge[gi] / AGENT_GHOST_MAX_AGE_SEC;
               if (life <= 0) continue;
               const gs = proj.pitchToScreen(agentGhostX[gi], agentGhostY[gi]);
-              if (Math.abs(gs.x - footX) + Math.abs(gs.y - footY) < 2) continue;
+              if (
+                Math.abs(gs.x - footX) + Math.abs(gs.y - footY) <
+                Math.max(4, AGENT_GHOST_MIN_SEP_SPRITE_PX * agentSpriteScale)
+              ) {
+                continue;
+              }
               ctx.save();
               ctx.globalAlpha = AGENT_GHOST_PEAK_ALPHA * life * life;
               const ghostFootX = Math.round(gs.x);
@@ -4600,14 +4819,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               }
               agentGhostX[oldest] = item.ix;
               agentGhostY[oldest] = item.iy;
-              agentGhostLift[oldest] = (bounceLiftPx + airLiftPx) / Math.max(0.001, agentSpriteScale);
+              agentGhostLift[oldest] = airLiftPx / Math.max(0.001, agentSpriteScale);
               agentGhostFrame[oldest] = resolvedFrame.frameIndex;
               agentGhostRow[oldest] = drawRow;
               agentGhostRoll[oldest] = diveRoll ? diveRoll.angle : 0;
               agentGhostRollW[oldest] = diveRoll ? diveRoll.weight : 0;
               agentGhostAge[oldest] = 0;
             }
-            const drawFootY = footY - bounceLiftPx - airLiftPx;
+            const drawFootY = footY - airLiftPx;
             const rollPivot = diveRoll ? resolvePitchSpriteBodyPivot(entry.appearance, resolvedFrame.frameIndex, drawRow) : null;
             const rollPivotScreen =
               diveRoll && rollPivot
@@ -4617,7 +4836,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     rollPivot,
                     diveRoll.weight,
                     agentSpriteScale,
-                    footY - bounceLiftPx,
+                    footY,
                     agent.gkDiveZ,
                   )
                 : null;
@@ -4672,7 +4891,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             }
 
             const hasRoleBadge = Boolean(
-              !isGk && (agent.profile.isFocalPoint || agent.profile.assignedRole),
+              (!isGk && (agent.profile.isFocalPoint || agent.profile.assignedRole)) || coreAxisOn,
             );
             // v12.47 a role / focal player's name pill stays on at every speed (1x / 2x / 4x)
             if (isCarrier || hasRoleBadge) {
@@ -4688,7 +4907,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               });
             }
             const headDxPx =
-              (resolvedFrame.row & 1) === 1 ? -resolvedFrame.headAnchor.dx : resolvedFrame.headAnchor.dx;
+              (drawRow & 1) === 1 ? -resolvedFrame.headAnchor.dx : resolvedFrame.headAnchor.dx;
             if (isCarrier && isUserTeamAgent === true) {
               userCarrierPointer = {
                 fx: footX,
@@ -4719,9 +4938,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
               userMicroPips.push({
                 x: footX + headDxPx * agentSpriteScale,
                 headTopY:
-                  resolveHeadTopScreenY(footY, resolvedFrame.headAnchor.dy) -
-                  bounceLiftPx -
-                  airLiftPx,
+                  resolveHeadTopScreenY(footY, resolvedFrame.headAnchor.dy) - airLiftPx,
               });
             }
             if (cardFlash && cardFlash.isHome === item.isHome && cardFlash.idx === item.idx) {
@@ -4731,6 +4948,20 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 headDx: headDxPx,
                 headDy: resolvedFrame.headAnchor.dy,
                 hasPointer: isCarrier,
+              };
+            }
+            if (
+              encFx &&
+              encFx.kind === 'player' &&
+              encFx.isHome === item.isHome &&
+              encFx.playerId === agent.profile.playerId
+            ) {
+              encourageAnchor = {
+                fx: footX,
+                fy: footY - airLiftPx,
+                headDx: headDxPx,
+                headDy: resolvedFrame.headAnchor.dy,
+                hasPointer: isCarrier || userPassTargetHint !== null,
               };
             }
           } else if (item.kind === 'referee') {
@@ -5030,6 +5261,39 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             opponentCarrierPointer.headDy,
           );
         }
+        if (encFx && encourageAnchor) {
+          const chev = resolveEncourageChevron(encFx.age);
+          if (chev) {
+            const cu = Math.max(1, Math.round(proj.pixelScale));
+            const topY =
+              resolveHeadTopScreenY(encourageAnchor.fy, encourageAnchor.headDy) -
+              (encourageAnchor.hasPointer ? USER_CARRIER_POINTER_H + 6 : 4) * cu -
+              Math.round(chev.rise * 5 * cu);
+            const cx = Math.round(encourageAnchor.fx + encourageAnchor.headDx * agentSpriteScale);
+            const pal = ENCOURAGE_FX_PALETTE.player;
+            ctx.save();
+            ctx.globalAlpha = chev.alpha;
+            // a 7 x 4 pixel up-chevron with a dark outline, the same build as the other pointers
+            const cells: [number, number, number][] = [];
+            const rows = [1, 3, 5, 7];
+            for (let r = 0; r < rows.length; r += 1) {
+              const w = rows[r];
+              const left = cx - Math.floor((w * cu) / 2);
+              const y = topY - (rows.length - r) * cu;
+              if (w <= 3) cells.push([left, y, w]);
+              else {
+                cells.push([left, y, 2]);
+                cells.push([left + (w - 2) * cu, y, 2]);
+              }
+            }
+            for (let pass = 0; pass < 2; pass += 1) {
+              ctx.fillStyle = pass === 0 ? USER_CARRIER_POINTER_OUTLINE : pal.ring;
+              const o = pass === 0 ? cu : 0;
+              for (const [x, y, w] of cells) ctx.fillRect(x - o, y - o, w * cu + o * 2, cu + o * 2);
+            }
+            ctx.restore();
+          }
+        }
         // v12.35: yellow / red pixel card popping above the booked player's head (world space)
         if (cardFlash && cardFlashAnchor) {
           const cu = Math.max(1, Math.round(proj.pixelScale));
@@ -5080,7 +5344,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           );
           if (renderImpactFlashTimer > 0) {
             ctx.save();
-            const flashAlpha = Math.min(0.14, (renderImpactFlashTimer / 0.06) * 0.14);
+            // v12.84 `0.14 → 0.07`: a soft lift of the light, not a white strobe over the players
+            const flashAlpha = Math.min(0.07, (renderImpactFlashTimer / 0.06) * 0.07);
             ctx.fillStyle = `rgba(255, 251, 235, ${flashAlpha.toFixed(3)})`;
             ctx.fillRect(0, 0, width, height);
             ctx.restore();
@@ -5128,9 +5393,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           ctx.fillRect(0, 0, width, height);
         }
 
-        if (momentDepth > 0.01) {
+        if (strikeDepth > 0.01) {
           // v12.55 slow-motion letterbox (cinema bars slide in with the slow-down)
-          const barH = Math.round(height * LIVE_MOMENT_LETTERBOX_SHARE * momentDepth);
+          const barH = Math.round(height * LIVE_MOMENT_LETTERBOX_SHARE * strikeDepth);
           if (barH > 0) {
             ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
             ctx.fillRect(0, 0, width, barH);
@@ -5166,6 +5431,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           varBotPxY,
           ribbonActive,
         );
+        if (encFx) drawEncourageChip(topBannerPad);
         const ballHudPos = proj.pitchToScreen(bx, by);
         const ballHudY = ballHudPos.y - resolvePitchBallLiftPx(bz) * proj.pixelScale;
         drawBroadcastRibbonHud(
@@ -5425,6 +5691,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const isGk = agentIdx === 0;
           const isCarrier =
             sim.ball.ownerTeamIsHome === isHome && sim.ball.ownerIdx === agentIdx;
+          if (encFx && !agent.sentOff) {
+            drawEncourageRings(px.x, px.y + markerR * 0.85, markerR * 1.15, 1, isHome, agent.profile.playerId, ix);
+          }
 
           // Ground shadow
           ctx.fillStyle = 'rgba(0,0,0,0.34)';
@@ -5439,6 +5708,17 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             Math.PI * 2,
           );
           ctx.fill();
+
+          // v12.84.0 a calm sky ground ring under the defensive core axis (keeper included)
+          if (agent.profile.coreAxisMode) {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(125, 211, 252, 0.6)';
+            ctx.lineWidth = 1.3;
+            ctx.beginPath();
+            ctx.ellipse(px.x, px.y + markerR * 0.72, markerR * 1.18, markerR * 0.56, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+          }
 
           // Subtle gold ground ring under the offensive focal point's feet
           if (!isGk && agent.profile.isFocalPoint) {
@@ -5629,6 +5909,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           awayFill,
           isRibbonVisible(sim),
         );
+        if (encFx) drawEncourageChip(padY + 6);
         const discPillBottom = drawDirectorBanners(
           ctx,
           width,
@@ -5660,7 +5941,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         );
       }
 
-      if (isLiveRunning && !sim.completed && !document.hidden) {
+      // v12.84 a touchline pulse keeps the frames coming while the match is paused (the quick panel)
+      if (((isLiveRunning && !sim.completed) || encFx) && !document.hidden) {
         animId = window.requestAnimationFrame(renderFrame);
       }
     };
@@ -5720,6 +6002,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
   return (
     <div
       ref={rootRef}
+      onPointerDown={fullscreenNotice !== 'off' ? () => setFullscreenNotice('off') : undefined}
       className={`overflow-hidden ${
         isFullscreen
           ? `flex flex-col bg-[#060b16] ${fullscreenMode === 'fallback' ? 'fixed inset-0 z-[95] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]' : 'h-full w-full'} `
@@ -5832,7 +6115,6 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           onClick={isFullscreen ? exitFullscreen : enterFullscreen}
           aria-pressed={isFullscreen}
           aria-label={isFullscreen ? '전체화면 나가기' : '전체화면으로 보기'}
-          title={isFullscreen ? '전체화면 나가기 (ESC)' : '전체화면'}
           className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
             isFullscreen
               ? 'border-rose-400/45 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
@@ -5863,6 +6145,15 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           className="block w-full h-full"
           style={isPixelBroadcastMode(viewMode) ? { imageRendering: 'pixelated' } : undefined}
         />
+        {isFullscreen && fullscreenNotice !== 'off' && (
+          <div
+            role="status"
+            className={`fs-notice ${fullscreenNotice === 'out' ? 'fs-notice--out ' : ''}pointer-events-none absolute left-1/2 top-2.5 z-10 flex items-center gap-1.5 rounded-full border border-line-strong bg-[#0a1222]/90 px-2.5 py-1 text-[11px] font-bold text-slate-200`}
+          >
+            <kbd className="rounded border border-slate-600 bg-canvas px-1 font-mono text-[10px] text-slate-100">ESC</kbd>
+            나가기
+          </div>
+        )}
       </div>
 
       {isFullscreen && onFullscreenHudSlot && (

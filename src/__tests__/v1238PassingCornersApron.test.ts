@@ -314,16 +314,22 @@ describe('v12.38.0 realistic passing: through-ball length, path interception, st
     for (const seed of ['v1238-pass-a', 'v1238-pass-b', 'v1238-pass-c', 'v1238-pass-d']) {
       const sim = makeSim(seed, events);
       let lastKey = '';
+      let lastOrigin = '';
       let ticks = 0;
       while (!sim.completed && ticks < 60 * 400) {
         stepPitchSim(sim, FIXED_DT);
         ticks += 1;
         const b = sim.ball;
         if (b.ownerIdx === null && b.flightProgress < 1 && b.flightType === 'through_ball') {
-          const key = `${b.originX.toFixed(5)}|${b.originY.toFixed(5)}|${b.destX.toFixed(5)}|${b.destY.toFixed(5)}`;
+          const origin = `${b.originX.toFixed(5)}|${b.originY.toFixed(5)}`;
+          const key = `${origin}|${b.destX.toFixed(5)}|${b.destY.toFixed(5)}`;
           if (key !== lastKey) {
+            // v12.84 the cap is on the kick: the same ball running on past a dummy (the decoy steps over
+            // it for the man behind, origin unchanged, a new receiver) is not a longer through ball
+            const runOn = origin === lastOrigin;
             lastKey = key;
-            (sim.director ? dir : open).push(Math.hypot(b.destX - b.originX, b.destY - b.originY));
+            lastOrigin = origin;
+            if (!runOn) (sim.director ? dir : open).push(Math.hypot(b.destX - b.originX, b.destY - b.originY));
           }
         }
         const dc = sim.director;

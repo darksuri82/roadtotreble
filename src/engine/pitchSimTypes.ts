@@ -19,7 +19,9 @@ import type { TeamplayState, TeamplayStats } from './pitchTeamplayCombo';
 import type { BuildupIntelStats, BuildupSideState } from './pitchBuildupIntelligence';
 import type { PressEscapeSideState, PressEscapeStats } from './pitchPressEscapeEngine';
 import type { PressingSideState, PressingSystemStats } from './pitchPressingSystems';
+import type { CoreAxisLedger } from './pitchCoreAxis';
 import type {
+  DefensiveFocalPointMode,
   FocalPointMode,
   PlayerRoleId,
   PlayerTacticsConfig,
@@ -202,6 +204,11 @@ export interface PlayerAgentProfile {
   roleSuitability: number;
   isFocalPoint: boolean;
   focalMode?: FocalPointMode | null;
+  /**
+   * v12.84.0 the side's defensive core axis (line commander / breakwater). `isFocalPoint` and
+   * `focalMode` stay the attacking core only, so nothing that reads them changes for a defender.
+   */
+  coreAxisMode?: DefensiveFocalPointMode | null;
   ballMagnetBias: number;
   carrierHoldMult: number;
   returnPassBias: number;
@@ -1874,6 +1881,8 @@ export interface PitchLiveMoment {
   outcome: 'goal' | 'save' | 'woodwork' | 'wide' | 'blocked' | 'cleared' | null;
   outcomeAt: number | null;
   xg: number;
+  /** v12.84 the strike's own xG once the chance is struck (render-only: how much slow-motion it earns) */
+  strikeXg?: number;
 }
 
 export interface PitchSimState {
@@ -2202,6 +2211,8 @@ export interface PitchSimState {
     laPausaDurations: number[];
     oneTwoWallCompleted: number;
     offsideTrapSteps: number;
+    /** v12.84.0 regains per slot, line steps and breakwater step-ins of each side (`pitchCoreAxis.ts`). */
+    coreAxis?: CoreAxisLedger;
     maxDirectorShotArrivalError: number;
     physicalDuels: number;
     physicalDuelAtkWins: number;

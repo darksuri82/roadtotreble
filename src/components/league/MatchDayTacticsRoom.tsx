@@ -60,6 +60,7 @@ import type {
 import type { Club, TacticId } from '../../types/league';
 import type { Player, SubPosition } from '../../types/player';
 import {
+  isDefensiveFocalMode,
   MAX_INDIVIDUAL_ROLES,
   type FocalPointMode,
   type PlayerRoleId,
@@ -1415,8 +1416,14 @@ function MatchDayTacticsRoomView({
                 역할 {effectivePlayerTactics.individualRoles.length}/{MAX_INDIVIDUAL_ROLES}
               </span>
               {effectivePlayerTactics.focalPoint && (
-                <span className="hud-chip border-amber-400/35 bg-amber-500/12 text-amber-200 whitespace-nowrap">
-                  중심축
+                <span
+                  className={`hud-chip whitespace-nowrap ${
+                    isDefensiveFocalMode(effectivePlayerTactics.focalPoint.mode)
+                      ? 'border-sky-400/35 bg-sky-500/12 text-sky-200'
+                      : 'border-amber-400/35 bg-amber-500/12 text-amber-200'
+                  }`}
+                >
+                  {isDefensiveFocalMode(effectivePlayerTactics.focalPoint.mode) ? '수비 중심축' : '중심축'}
                 </span>
               )}
               {directRoleMatchup && directRoleMatchup.playerMatchups.length > 0 && (() => {
@@ -1594,7 +1601,8 @@ function MatchDayTacticsRoomView({
                       '상대 감독도 전술·포메이션에 맞춰 선수 역할과 중심축을 고정 배치합니다. 감독 OVR이 높을수록 역할 숙련도(82~98%)와 배치 수가 늘어납니다.',
                       `역할끼리 상성이 맞물리면 킥오프 전에 '상성 주의'로 표시되고, 경기 후 리포트에 '카운터 적중' / '상성 고전'으로 남습니다.`,
                       '같은 선수를 4경기 연속 중심축으로 쓰면 OVR 82+ 감독이 동선을 읽어 중심축 효과가 35~65% 줄어듭니다.',
-                      'OVR 83+ 감독은 우리 중심축을 전담 마크합니다. 대신 마커 쪽 수비 밸런스가 흔들리고(후반 더 크게), 2옵션 공격수에게 득점 기회가 몰립니다.',
+                      'OVR 83+ 감독은 우리 공격 중심축을 전담 마크합니다. 대신 마커 쪽 수비 밸런스가 흔들리고(후반 더 크게), 2옵션 공격수에게 득점 기회가 몰립니다.',
+                      '수비 중심축(라인 지휘·방파제)은 마크 대상이 아니지만, 명장은 그 반대편으로 공격을 돌립니다.',
                     ]}
                   />
                 </div>
@@ -1772,7 +1780,7 @@ function MatchDayTacticsRoomView({
               <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
                   <Swords className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                  개별 역할(최대 3명)·공격 중심축을 지정하면 {opponent.name} 선발 11명과의 실시간 대면 매치업이 표시됩니다.
+                  개별 역할(최대 3명)·팀 중심축을 지정하면 {opponent.name} 선발 11명과의 실시간 대면 매치업이 표시됩니다.
                 </span>
               </div>
             )}
@@ -1869,6 +1877,7 @@ function MatchDayTacticsRoomView({
           </div>
         </div>
 
+        <div data-swipe-body className="space-y-2.5">
         {/* Pitch Content Area */}
         {pitchTab === 'opponent' && (
           <div className="mx-auto max-w-[460px]">
@@ -2004,6 +2013,7 @@ function MatchDayTacticsRoomView({
             </div>
           </div>
         )}
+        </div>
       </div>
 
       <TacticsGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />

@@ -438,7 +438,8 @@ describe('v12.3.0: Market Squad/Chem Live Preview & UCL/Story Full Sync', () => 
       const posSet = new Set(academy.map((p) => p.position));
       expect(posSet.has('FW')).toBe(true);
       expect(posSet.has('MF')).toBe(true);
-      expect(posSet.has('DF')).toBe(true);
+      // v12.84.0: the back-line slot is sometimes a goalkeeper prospect
+      expect(posSet.has('DF') || posSet.has('GK')).toBe(true);
       for (const y of academy) {
         expect(y.isHomegrownYouth).toBe(true);
         expect(y.ovr).toBeGreaterThanOrEqual(ACADEMY_MIN_OPENING_OVR);
