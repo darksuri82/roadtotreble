@@ -960,7 +960,7 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
     expect(computeGoalSightAngleDeg(0.1, 0.5, false).dxGoal).toBeCloseTo(0.1, 9);
   });
 
-  it('10. late-game clutch AI: one goal down at 84 the side gambles; level at 25 it does not (control group)', { timeout: 60000 }, () => {
+  it('10. late-game clutch AI: one goal down at 84 the side gambles; level at 25 it does not (control group)', { timeout: 180000 }, () => {
     expect(CLUTCH_GAMBLE_URGENCY).toBe(0.45);
     expect(PROTECT_LEAD_URGENCY).toBe(0.5);
     // urgency bands of the chasing side
@@ -1000,9 +1000,12 @@ describe('v12.37.0 Part B — real match flow, deadlock failsafes and late-game 
     expect(resolveProtectUrgency({ minute: 85, scoreDiff: -1 })).toBe(0);
 
     // control group: the same sides and seeds, only the game state differs (home side counted)
+    // v12.84 180 seeds: a ball to feet now meets a running man in stride, so a chasing side carries more
+    // of its range chances on into the box (its shots hold: 52 -> 46 over 360 chases, range 17 -> 7, box
+    // 35 -> 39). A range shot is then rare enough (~0.02 a chase) that one draw of 90 can hold none.
     const run = (opts: SimOpts) => {
       const t = { decisions: 0, passes: 0, midRange: 0, gambles: 0, backPasses: 0, runsAtMen: 0, urgency: 0 };
-      for (let s = 1; s <= 90; s += 1) {
+      for (let s = 1; s <= 180; s += 1) {
         const sim = makeSim(`v1237-clutch-${s}`, opts);
         runUntilDone(sim, undefined, 60);
         const st = sim.stats;

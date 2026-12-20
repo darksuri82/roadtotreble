@@ -327,7 +327,7 @@ export function FormationSelect() {
 
             {/* Mobile: 2x2 Compact Paginated Grid (4 / 4 / 2) */}
             <div className="sm:hidden space-y-2.5">
-              <div className="grid grid-cols-2 gap-2">
+              <div data-swipe-body className="grid grid-cols-2 gap-2">
                 {visibleMobileFormations.map((fmt) => {
                   const isSelected = state.formation === fmt.id;
                   return (

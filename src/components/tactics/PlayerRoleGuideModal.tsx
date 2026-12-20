@@ -7,6 +7,7 @@ import {
   FOCAL_STREAK_READ_THRESHOLD,
 } from '../../engine/aiPlayerTacticsEngine';
 import {
+  DEFENSIVE_FOCAL_STAMINA_MULT,
   FOCAL_POINT_STAMINA_MULT,
   ROLE_COUNTER_PAIRS,
 } from '../../engine/playerRoleTacticsEngine';
@@ -310,28 +311,49 @@ function StepCard({
 
 function StepsTab() {
   const focalStaminaPct = Math.round((FOCAL_POINT_STAMINA_MULT - 1) * 100);
+  const lineStaminaPct = Math.round((DEFENSIVE_FOCAL_STAMINA_MULT.line_marshal - 1) * 100);
+  const breakStaminaPct = Math.round((DEFENSIVE_FOCAL_STAMINA_MULT.breakwater - 1) * 100);
   return (
     <div className="space-y-2">
       <StepCard
         step={1}
         icon={<Sparkles className="w-3.5 h-3.5 text-amber-300" />}
-        title="공격 중심축 3모드 (최대 1명)"
+        title="팀 중심축 공격 3 · 수비 2 (최대 1명)"
       >
         <div className="grid grid-cols-1 gap-1 sm:grid-cols-3">
-          {FOCAL_MODE_OPTIONS.map((m) => (
-            <div key={m.id} className="rounded border border-amber-400/25 bg-amber-500/5 px-2 py-1.5">
-              <div className="flex items-center justify-between gap-1">
-                <span className="font-bold text-amber-100">{m.shortLabel}</span>
-                <span className="font-mono text-[10px] text-amber-300/80">{m.keyStatsText}</span>
+          {FOCAL_MODE_OPTIONS.map((m) => {
+            const def = m.group === 'defense';
+            return (
+              <div
+                key={m.id}
+                className={`rounded border px-2 py-1.5 ${
+                  def ? 'border-sky-400/25 bg-sky-500/5' : 'border-amber-400/25 bg-amber-500/5'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className={`inline-flex items-center gap-1 font-bold ${def ? 'text-sky-100' : 'text-amber-100'}`}>
+                    {def ? (
+                      <Shield className="h-3 w-3 shrink-0 text-sky-300/80" aria-hidden />
+                    ) : (
+                      <Swords className="h-3 w-3 shrink-0 text-amber-300/80" aria-hidden />
+                    )}
+                    {m.shortLabel}
+                  </span>
+                  <span className={`font-mono text-[10px] ${def ? 'text-sky-300/80' : 'text-amber-300/80'}`}>
+                    {m.keyStatsText}
+                  </span>
+                </div>
+                <p className="text-[10px] leading-snug text-slate-400">{m.description}</p>
               </div>
-              <p className="text-[10px] leading-snug text-slate-400">{m.description}</p>
-            </div>
-          ))}
+            );
+          })}
         </div>
         <p className="leading-snug text-slate-400">
-          중심축은 체력 소모 <strong className="text-rose-300">+{focalStaminaPct}%</strong>. 상대 감독
-          OVR {AI_ACE_MARK_MIN_OVR}+는 중심축을 <strong className="text-rose-300">전담 마크</strong>
-          (중심축 득점 지분 ↓ · 2옵션 득점 기회 ↑)합니다.
+          체력 소모 공격 <strong className="text-rose-300">+{focalStaminaPct}%</strong> · 라인 지휘{' '}
+          <strong className="text-rose-300">+{lineStaminaPct}%</strong> · 방파제{' '}
+          <strong className="text-rose-300">+{breakStaminaPct}%</strong>. 라인 지휘는 선발 GK도 맡을 수
+          있습니다. 상대 감독 OVR {AI_ACE_MARK_MIN_OVR}+는 공격 중심축을{' '}
+          <strong className="text-rose-300">전담 마크</strong>(중심축 득점 지분 ↓ · 2옵션 득점 기회 ↑)합니다.
         </p>
       </StepCard>
 

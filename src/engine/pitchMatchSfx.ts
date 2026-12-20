@@ -51,6 +51,10 @@ export const PITCH_SFX_COOLDOWN: Record<PitchSfxId, number> = {
   applause: 1.2,
   derision: 4,
   awakening: 2,
+  enc_lift: 0.3,
+  enc_demand: 0.3,
+  enc_calm: 0.3,
+  enc_player: 0.25,
 };
 
 /** Base level of each kind (before the master). */
@@ -86,6 +90,11 @@ const LEVEL: Record<PitchSfxId, number> = {
   applause: 0.42,
   derision: 0.22,
   awakening: 0.7,
+  // v12.84 the touchline orders sit just under the crowd's cheer (an answer to the tap, not a moment)
+  enc_lift: 0.46,
+  enc_demand: 0.5,
+  enc_calm: 0.44,
+  enc_player: 0.42,
 };
 
 /** The small, frequent sounds: halved at 2x, dropped at 4x. */
@@ -111,6 +120,11 @@ const PRIORITY: Partial<Record<PitchSfxId, number>> = {
   boo: 2,
   relief: 2,
   cheer_small: 2,
+  // v12.84 the manager's own tap is always heard (it takes a voice from the boots and the ball)
+  enc_lift: 3,
+  enc_demand: 3,
+  enc_calm: 3,
+  enc_player: 3,
 };
 
 export interface PitchSfxPlayOptions {

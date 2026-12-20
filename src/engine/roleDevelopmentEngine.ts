@@ -118,6 +118,9 @@ export const FOCAL_KEY_GROWTH_STATS: Record<FocalPointMode, readonly RoleGrowabl
   finish: ['sho'],
   playmaking: ['pas', 'dri'],
   iso_crack: ['dri', 'cro'],
+  // v12.84.0 defensive core axes grow what they lead with (a keeper commander: positioning, reading)
+  line_marshal: ['def', 'iq', 'gk_pos'],
+  breakwater: ['def', 'phy'],
 };
 
 /** v12.43.0: moved to `data/roleUnlockPlaystyles.ts` (shared with the growth log) — re-exported here */
@@ -183,6 +186,8 @@ const FOCAL_KOREAN_LABELS: Record<FocalPointMode, string> = {
   finish: '피니시 중심축',
   playmaking: '전개 중심축',
   iso_crack: '측면 크랙 중심축',
+  line_marshal: '라인 지휘 중심축',
+  breakwater: '방파제 중심축',
 };
 
 const ATTACK_IMPACT_ROLES = new Set<PlayerRoleId>([
@@ -427,6 +432,18 @@ export function getAssignedRoleGrowthStats(
 }
 
 /**
+ * v12.84.0 the growth keys a player can really take: a keeper grows keeper skills (never outfield
+ * DEF through the line commander axis), an outfielder never grows keeper skills.
+ */
+export function filterGrowthKeysForPlayer(
+  player: Pick<Player, 'position'>,
+  keys: readonly RoleGrowableStatKey[],
+): RoleGrowableStatKey[] {
+  const keeper = player.position === 'GK';
+  return keys.filter((k) => (keeper ? k !== 'def' : !isGoalkeeperGrowableKey(k)));
+}
+
+/**
  * Returns the key sub-stats for a player from a PlayerTacticsConfig (used by youthMatchExp integration).
  */
 export function getPlayerAssignedRoleKeyStats(
@@ -609,7 +626,7 @@ export function getRoleStatProgressSummary(
 } {
   const bracket = classifyRoleGrowthBracket(player);
   const dev = normalizePlayerRoleDev(player.roleDev);
-  const keys = getAssignedRoleGrowthStats(roleId, focalMode);
+  const keys = filterGrowthKeysForPlayer(player, getAssignedRoleGrowthStats(roleId, focalMode));
   const targetStatsLabel =
     keys.length > 0
       ? keys.slice(0, 2).map((k) => STAT_SHORT_LABELS[k]).join('/')
@@ -665,6 +682,8 @@ function pickNextGrowableKeyStat(
     const seasonSingle = dev.seasonStatGainsByKey[key] ?? 0;
     if (seasonSingle >= ROLE_DEV_SEASON_SINGLE_STAT_CAP) continue;
     if (isGoalkeeperGrowableKey(key) && !attrs.gk) continue;
+    // v12.84.0 a keeper commanding the line grows his keeper skills, not outfield DEF
+    if (key === 'def' && player.position === 'GK') continue;
     const currentVal = readRoleGrowableAttr(attrs, key);
     if (currentVal >= statCeiling) continue;
     const pickVal = key === 'iq' ? currentVal + ROLE_IQ_PICK_HANDICAP : currentVal;

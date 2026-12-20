@@ -88,7 +88,8 @@ describe('Phase 2: Homegrown Youth Academy & Always-On FA Market', () => {
     expect(posSet.size).toBe(3);
     expect(posSet.has('FW')).toBe(true);
     expect(posSet.has('MF')).toBe(true);
-    expect(posSet.has('DF')).toBe(true);
+    // v12.84.0: 수비 슬롯은 가끔 골키퍼 유망주로 나온다
+    expect(posSet.has('DF') || posSet.has('GK')).toBe(true);
 
     for (const y of academy) {
       expect(y.isHomegrownYouth).toBe(true);

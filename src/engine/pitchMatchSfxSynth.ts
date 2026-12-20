@@ -315,7 +315,11 @@ export type PitchSfxId =
   | 'cheer_small'
   | 'applause'
   | 'derision'
-  | 'awakening';
+  | 'awakening'
+  | 'enc_lift'
+  | 'enc_demand'
+  | 'enc_calm'
+  | 'enc_player';
 
 export const PITCH_SFX_IDS: readonly PitchSfxId[] = [
   'touch',
@@ -348,6 +352,10 @@ export const PITCH_SFX_IDS: readonly PitchSfxId[] = [
   'applause',
   'derision',
   'awakening',
+  'enc_lift',
+  'enc_demand',
+  'enc_calm',
+  'enc_player',
 ];
 
 /** A pea whistle: a ~3 kHz tone trilled by the pea (fast pitch and level wobble) plus breath. */
@@ -678,6 +686,57 @@ export const PITCH_SFX_RECIPES: Record<PitchSfxId, SfxRecipe> = {
     varyG: 0.06,
     peak: 0.6,
     rate: 32000,
+  },
+  // v12.84 the touchline orders: each a short, soft cue that answers the tap (never a whistle - the
+  // referee owns that). 격려: a warm rising third with a ripple of claps from the bench.
+  enc_lift: {
+    layers: [
+      { wave: 'triangle', freq: 523, a: 0.004, h: 0.05, d: 0.42, shape: -3.5, gain: 0.5, lp: 3200 },
+      { wave: 'triangle', freq: 659, a: 0.004, h: 0.06, d: 0.5, shape: -3.5, gain: 0.46, at: 0.075, lp: 3200 },
+      { wave: 'sine', freq: 1318, a: 0.004, h: 0.03, d: 0.32, shape: 2.6, gain: 0.07, at: 0.08 },
+      { wave: 'noise', a: 0.02, h: 0.16, d: 0.22, shape: 1.6, gain: 0.2, bp: 2000, q: 1, tremRate: 12.5, tremDepth: 0.7, at: 0.05 },
+    ],
+    varyF: 0.012,
+    varyG: 0.08,
+    varyT: 0.06,
+    peak: 0.5,
+  },
+  // v12.84 투지 요구: a low punch and two firm brass stabs (a "come on!" from the touchline)
+  enc_demand: {
+    layers: [
+      { wave: 'sine', freq: 96, to: 52, curve: 2, a: 0.003, d: 0.24, shape: -5, gain: 0.62, drive: 0.6 },
+      { wave: 'saw', freq: 196, a: 0.006, h: 0.05, d: 0.16, shape: 2.4, gain: 0.3, lp: 900, lpTo: 1700 },
+      { wave: 'saw', freq: 262, a: 0.006, h: 0.07, d: 0.2, shape: 2.4, gain: 0.32, at: 0.1, lp: 1000, lpTo: 2000 },
+      { wave: 'noise', a: 0.002, d: 0.06, shape: -6, gain: 0.18, bp: 1500, q: 1.3, at: 0.1 },
+    ],
+    varyF: 0.015,
+    varyG: 0.08,
+    varyT: 0.05,
+    peak: 0.52,
+  },
+  // v12.84 침착 유지: a quiet falling chime over a soft low pad (settle, breathe)
+  enc_calm: {
+    layers: [
+      { wave: 'sine', freq: 880, a: 0.006, h: 0.04, d: 0.55, shape: -3, gain: 0.42 },
+      { wave: 'sine', freq: 659, a: 0.006, h: 0.05, d: 0.7, shape: -3, gain: 0.4, at: 0.13 },
+      { wave: 'triangle', freq: 330, a: 0.12, h: 0.15, d: 0.5, shape: 2, gain: 0.2, lp: 900 },
+      { wave: 'pink', a: 0.1, h: 0.1, d: 0.4, shape: 2, gain: 0.06, lp: 1200 },
+    ],
+    varyF: 0.01,
+    varyG: 0.06,
+    varyT: 0.05,
+    peak: 0.44,
+  },
+  // v12.84 one man picked out: a single crisp ping and one clap, small and close
+  enc_player: {
+    layers: [
+      { wave: 'sine', freq: 1046, a: 0.003, h: 0.02, d: 0.34, shape: -3.5, gain: 0.48 },
+      { wave: 'triangle', freq: 1568, a: 0.003, h: 0.02, d: 0.24, shape: -3.5, gain: 0.16, at: 0.045 },
+      { wave: 'noise', a: 0.002, d: 0.07, shape: -6, gain: 0.26, bp: 1800, q: 1.2 },
+    ],
+    varyF: 0.012,
+    varyG: 0.08,
+    peak: 0.44,
   },
 };
 

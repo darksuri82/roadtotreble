@@ -671,7 +671,7 @@ export function SquadManagerModal({
           </div>
         </div>
 
-        <div key={rightTab} className={TAB_SLIDE_CLASS[rightTabDir]}>
+        <div key={rightTab} data-swipe-body className={TAB_SLIDE_CLASS[rightTabDir]}>
         {rightTab === 'tactics' ? (
           <div className="space-y-2.5">
           <TeamStylePanel

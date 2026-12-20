@@ -191,8 +191,10 @@ describe('v12.50.0 metre-unit ball', () => {
     expect(speeds[speeds.length - 1]).toBeLessThanOrEqual(LOCO_ABS_MAX_SPEED_MS * 1.12 + 0.05);
     // v12.51 the near-top-speed share is read over three halves (one half is one sample: this seed reads
     // 0.105 on v12.51 and 0.087 on v12.50, six halves 0.070 on both)
+    // v12.84 twelve halves (passes now lead a running man into his stride, so a receiver keeps his pace:
+    // 0.080 -> 0.088 over twelve halves, while three halves of this seed swing 0.085 ~ 0.101)
     const pooled = [...speeds];
-    for (const tag of ['v1250-real-half-1', 'v1250-real-half-2']) {
+    for (const tag of Array.from({ length: 11 }, (_, i) => `v1250-real-half-${i + 1}`)) {
       runHalf(makeSim(tag), (s) => {
         if (s.director || s.restart || s.whistlePauseTimer > 0) return;
         for (const a of [...s.homeAgents, ...s.awayAgents]) pooled.push(meterSpeed(a.vx, a.vy));

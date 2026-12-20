@@ -137,6 +137,8 @@ import { bookedPlayerIds, computeLiveMatchRatings } from '../../engine/liveMatch
 import { rankBenchForSlot, resolveAssistantIdea } from '../../engine/liveAssistantAdvisor';
 import { resolveAssistantStaminaFlag, resolveManagerCommandProfile } from '../../engine/managerCommandEngine';
 import { pitchMatchSfx } from '../../engine/pitchMatchSfx';
+import { ENCOURAGE_SFX } from '../../engine/pitchEncourageFx';
+import type { PitchEncourageCue } from '../../engine/pitchEncourageFx';
 import type { PitchFullscreenHudSlot, PitchLiveHalfReport } from './PitchMatch2D';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 import { isTwoLegTieLevel } from '../../engine/twoLegTieRules';
@@ -271,6 +273,17 @@ interface LiveMatchBroadcastProps {
 type BroadcastSpeed = 1 | 2 | 4;
 /** v12.83 the touchline console's tabs, in screen order */
 type LiveConsoleTab = 'orders' | 'encourage' | 'mark' | 'roles';
+/** v12.84 each touchline order keeps its own tone: 격려 emerald, 투지 요구 amber, 침착 유지 sky */
+const ENCOURAGE_ACTIVE_CLASS: Readonly<Record<'lift' | 'demand' | 'calm', string>> = {
+  lift: 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200',
+  demand: 'border-amber-400/60 bg-amber-500/10 text-amber-200',
+  calm: 'border-sky-400/60 bg-sky-500/10 text-sky-200',
+};
+const ENCOURAGE_ACK_CLASS: Readonly<Record<'lift' | 'demand' | 'calm', string>> = {
+  lift: 'bg-emerald-400/25',
+  demand: 'bg-amber-400/25',
+  calm: 'bg-sky-400/25',
+};
 const LIVE_CONSOLE_TAB_ORDER: readonly LiveConsoleTab[] = ['orders', 'encourage', 'mark', 'roles'];
 /** v12.83 where the console sits: under the pitch, beside it (1024px+), in the locker room, in the fullscreen dock */
 type ConsolePlacement = 'below' | 'side' | 'locker' | 'dock';
@@ -447,6 +460,8 @@ export function LiveMatchBroadcast({
   const isLgViewport = useMediaQuery('(min-width: 1024px)');
   const [speed, setSpeed] = useState<BroadcastSpeed>(lockedSpeed ?? 1);
   const [sfxMuted, setSfxMuted] = useState<boolean>(() => pitchMatchSfx.isMuted());
+  // v12.84 the last touchline order, handed to the pitch as a render-only pulse (and the button's flash)
+  const [encourageCue, setEncourageCue] = useState<PitchEncourageCue | null>(null);
   const effectiveSpeed: BroadcastSpeed = lockedSpeed ?? speed;
   const [simLiveMetricsState, setSimLiveMetricsState] = useState<{
     sessionKey: string;
@@ -1558,6 +1573,13 @@ export function LiveMatchBroadcast({
         : [],
     ),
   });
+  // v12.84.0 at the final whistle the strip shows the record's ratings (the MOM line's own numbers)
+  const stripRatings: Record<string, number> = { ...liveRatings };
+  if (isSecondHalfDone && fullResult) {
+    for (const r of fullResult.playerRatings) {
+      if (r.teamId === myTeamId) stripRatings[r.playerId] = r.rating;
+    }
+  }
   const liveBookedIds = bookedPlayerIds(visibleEvents, myTeamId, minute);
   const benchOptionsAll: QuickBenchOption[] = state.bench.flatMap((bp) =>
     bp && !subbedOutIdSet.has(bp.id) ? [{ player: bp, staminaPct: staminaByPlayerId[bp.id] ?? 100 }] : [],
@@ -2271,6 +2293,14 @@ export function LiveMatchBroadcast({
       halftimeSubIds: subbedInIds,
       liveMoraleAverage: averageLiveMorale(nextMorale, myOnPitchIds),
     });
+    // v12.84 the tap is answered at once: a pulse on the pitch, the button's flash and its own sound
+    const pickedName = playerId
+      ? ([...state.starters, ...state.bench].find((p) => p?.id === playerId)?.name ?? null)
+      : null;
+    const label = pickedName ? `${pickedName} 격려` : ENCOURAGEMENT_ORDERS[kind].label;
+    const at = performance.now();
+    setEncourageCue((prev) => ({ seq: (prev?.seq ?? 0) + 1, kind, isHome: halftime.isUserHome, playerId, label, at }));
+    pitchMatchSfx.playStinger(ENCOURAGE_SFX[kind]);
   };
 
   // v12.78 the strip: a tap opens the player's quick panel (auto-pause), a second tap subs / encourages
@@ -2673,15 +2703,22 @@ export function LiveMatchBroadcast({
                 aria-pressed={isActive}
                 title={`${describeEncouragementOrder(kind)} · ${ENCOURAGE_EFFECT_MINUTES}분`}
                 onClick={() => handleEncourage(kind)}
-                className={`min-h-9 min-w-0 truncate rounded-md border px-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
+                className={`relative min-h-9 min-w-0 overflow-hidden truncate rounded-md border px-1 text-[11px] font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
                   isActive
-                    ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-200'
+                    ? ENCOURAGE_ACTIVE_CLASS[kind]
                     : ready
                       ? 'border-line bg-panel text-slate-300 hover:border-line-strong hover:text-slate-100'
                       : 'border-line bg-panel text-slate-600'
                 }`}
               >
                 {meta.label}
+                {encourageCue && encourageCue.kind === kind && (
+                  <span
+                    key={encourageCue.seq}
+                    aria-hidden
+                    className={`enc-ack pointer-events-none absolute inset-0 ${ENCOURAGE_ACK_CLASS[kind]}`}
+                  />
+                )}
               </button>
             );
           })}
@@ -2691,7 +2728,17 @@ export function LiveMatchBroadcast({
           title={`팀 격려 ${TEAM_ENCOURAGE_MAX}회 · ${TEAM_ENCOURAGE_COOLDOWN_MIN}분 간격`}
         >
           {activeTeamOrder ? (
-            <span className="text-emerald-300">{activeTeamOrderLeft}'</span>
+            <span
+              className={
+                activeTeamOrder.kind === 'demand'
+                  ? 'text-amber-300'
+                  : activeTeamOrder.kind === 'calm'
+                    ? 'text-sky-300'
+                    : 'text-emerald-300'
+              }
+            >
+              {activeTeamOrderLeft}'
+            </span>
           ) : encourageAvail.teamLeft > 0 && encourageAvail.teamCooldown > 0 ? (
             `${encourageAvail.teamCooldown}'`
           ) : (
@@ -3949,6 +3996,7 @@ export function LiveMatchBroadcast({
                   onLiveEvent={handleSimLiveEvent}
                   onAddedTimeChange={handleSimAddedTimeChange}
                   onFullscreenHudSlot={setPitchHudSlot}
+                  encourageCue={encourageCue}
                 />
                 {pitchHudSlot &&
                   createPortal(
@@ -4167,7 +4215,7 @@ export function LiveMatchBroadcast({
                 </div>
                 <LiveStarterStripCards
                   rows={starterStaminaRows}
-                  ratings={liveRatings}
+                  ratings={stripRatings}
                   morale={liveMorale}
                   bookedIds={liveBookedIds}
                   markerId={activeManMark?.markerPlayerId ?? null}
@@ -4178,7 +4226,7 @@ export function LiveMatchBroadcast({
                 {quickOpen && quickRow?.player && (
                   <LiveQuickPlayerPanel
                     row={{ ...quickRow, player: quickRow.player }}
-                    rating={liveRatings[quickRow.player.id]}
+                    rating={stripRatings[quickRow.player.id]}
                     moraleValue={liveMorale[quickRow.player.id] ?? 0}
                     managerTraitId={state.manager.traitId}
                     benchOptions={rankBenchForSlot(benchOptionsAll, quickRow.subPosition, state.manager.traitId)}

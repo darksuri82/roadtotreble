@@ -11,7 +11,7 @@ import uclDashboardSrc from '../components/ucl/UclDashboard.tsx?raw';
 import matchDetailSrc from '../components/common/MatchDetailModal.tsx?raw';
 import seasonDashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
 import gameContextSrc from '../store/GameContext.tsx?raw';
-import { RELEASE_LATEST } from './releaseWindow';
+import { isInReleaseWindow, RELEASE_LATEST } from './releaseWindow';
 
 function buildCareerWithFocalPoint(): GameState {
   let st = createInitialState();
@@ -189,8 +189,11 @@ describe('v12.83.1 cup · UCL tactics report and the UCL 감독·효과 tab', ()
   });
 
   it('6) release window', () => {
-    expect(CURRENT_APP_VERSION).toBe('v12.83.1');
-    expect(RELEASE_LATEST).toBe('v12.83.1');
-    expect(PATCH_NOTES[0].version).toBe('v12.83.1');
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    const idx = PATCH_NOTES.findIndex((n) => n.version === 'v12.83.1');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    expect(PATCH_NOTES[idx].tag).toBe(idx === 0 ? 'LATEST' : 'FEATURE');
+    expect(PATCH_NOTES[idx + 1].version).toBe('v12.83.0');
+    expect(isInReleaseWindow('v12.83.1')).toBe(true);
   });
 });

@@ -692,6 +692,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
         </div>
       </section>
 
+      <div data-swipe-body className="space-y-4">
       {/* ═══ TAB 1: TOP 3 PODIUM · 4 MAJOR AWARDS · FRANCHISE STARS ═══ */}
       {activeTab === 'honors' && (
         <div className="space-y-4">
@@ -1084,6 +1085,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
           )}
         </section>
       )}
+      </div>
     </div>
   );
 }

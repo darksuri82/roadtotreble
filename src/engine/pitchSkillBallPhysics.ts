@@ -4609,6 +4609,74 @@ export function placeAgentForSetPiece(
  * Launches a pass / cross / switch / clearance as a rigid body: a real initial velocity (+ side spin),
  * then gravity, drag, grass friction and bounces move it (v12.35: no Bezier rail, no forced endpoint).
  */
+/** v12.84 a ground ball aimed within this of a team-mate (m) is a ball to his feet (not one into space). */
+export const FEET_PASS_AIM_RADIUS_M = 0.6;
+/** v12.84 a team-mate moving at least this fast (m/s) is led; one standing still gets it where he stands. */
+export const FEET_PASS_LEAD_MIN_SPEED_MS = 2.5;
+/** v12.84 the share of the ball's travel time a ball to feet is led by (a little short: never past him). */
+export const FEET_PASS_LEAD_FLIGHT_SHARE = 0.8;
+/** v12.84 the longest lead (normalized) and how far inside a line a led ball may go, unless he is there. */
+export const FEET_PASS_LEAD_MAX = 0.065;
+export const FEET_PASS_LEAD_LINE_MARGIN = 0.08;
+
+/**
+ * v12.84 a ground ball played to a team-mate's feet while he is on the move is led by its own travel
+ * time. Every combination ball (the wall pass, the third man, a director feed) used to go to the spot he
+ * was standing on at the kick: a man at full tilt overran it by 2~3 m, it rolled past him and an
+ * opponent picked up a giveaway that no pressure explained. A ball already aimed into space, a still
+ * team-mate, a rebound or a touch to himself is left exactly as it was.
+ */
+export function resolveFeetPassLead(params: {
+  state: PitchSimState;
+  flightType: BallFlightType;
+  fromX: number;
+  fromY: number;
+  aimX: number;
+  aimY: number;
+  targetTeamIsHome: boolean | null;
+  targetIdx: number | null;
+  passerIsHome: boolean;
+  passerIdx: number;
+  speedOverride?: number;
+  rebound: boolean;
+}): SimVec2 {
+  const { state, aimX, aimY } = params;
+  const aim = { x: aimX, y: aimY };
+  if (
+    params.flightType !== 'ground_pass' ||
+    params.rebound ||
+    params.targetIdx === null ||
+    params.targetTeamIsHome === null ||
+    params.targetTeamIsHome !== params.passerIsHome ||
+    params.targetIdx === params.passerIdx
+  ) {
+    return aim;
+  }
+  const recv = (params.targetTeamIsHome ? state.homeAgents : state.awayAgents)[params.targetIdx];
+  if (!recv || recv.sentOff) return aim;
+  if (Math.hypot(recv.vx * PITCH_LENGTH_M, recv.vy * PITCH_WIDTH_M) < FEET_PASS_LEAD_MIN_SPEED_MS) return aim;
+  if (meterDist(aimX - recv.x, aimY - recv.y) > FEET_PASS_AIM_RADIUS_M) return aim;
+  const flightSec = resolvePassFlightTiming(
+    'ground_pass',
+    Math.hypot(aimX - params.fromX, aimY - params.fromY),
+    params.speedOverride,
+    undefined,
+    meterDist(aimX - params.fromX, aimY - params.fromY),
+  ).duration;
+  let leadX = recv.vx * flightSec * FEET_PASS_LEAD_FLIGHT_SHARE;
+  let leadY = recv.vy * flightSec * FEET_PASS_LEAD_FLIGHT_SHARE;
+  const leadMag = Math.hypot(leadX, leadY);
+  if (leadMag > FEET_PASS_LEAD_MAX) {
+    leadX *= FEET_PASS_LEAD_MAX / leadMag;
+    leadY *= FEET_PASS_LEAD_MAX / leadMag;
+  }
+  const m = FEET_PASS_LEAD_LINE_MARGIN;
+  return {
+    x: clamp(aimX + leadX, Math.min(aimX, m), Math.max(aimX, 1 - m)),
+    y: clamp(aimY + leadY, Math.min(aimY, m), Math.max(aimY, 1 - m)),
+  };
+}
+
 export function launchBallFlight(params: {
   state: PitchSimState;
   flightType: BallFlightType;
@@ -4645,8 +4713,8 @@ export function launchBallFlight(params: {
     flightType,
     fromX: _fromX,
     fromY: _fromY,
-    toX,
-    toY,
+    toX: aimToX,
+    toY: aimToY,
     targetTeamIsHome,
     targetIdx,
     passerIsHome,
@@ -4660,6 +4728,21 @@ export function launchBallFlight(params: {
   const ball = state.ball;
   const actualFromX = ball.x;
   const actualFromY = ball.y;
+  // v12.84 a ground ball aimed at a moving team-mate's feet goes where his feet will be
+  const { x: toX, y: toY } = resolveFeetPassLead({
+    state,
+    flightType,
+    fromX: actualFromX,
+    fromY: actualFromY,
+    aimX: aimToX,
+    aimY: aimToY,
+    targetTeamIsHome,
+    targetIdx,
+    passerIsHome,
+    passerIdx,
+    speedOverride,
+    rebound: Boolean(params.physicalBounce) || params.minDuration !== undefined,
+  });
   const incomingZ = ball.z > 0.04 ? clamp(ball.z, 0.04, 0.95) : 0;
 
   const dist = Math.hypot(toX - actualFromX, toY - actualFromY);
@@ -7950,6 +8033,8 @@ export const CONTESTED_TOUCH_IMPULSE_MIN = 0.05;
 export const CONTESTED_TOUCH_IMPULSE_MAX = 0.1;
 /** A spark / dust burst / impact ring every 0.10s while the two bodies battle for the ball. */
 export const CONTESTED_DUEL_SPARK_SEC = 0.1;
+/** v12.84 a duel's impact ring re-arms only once the last one has faded below this (no 8~10 Hz strobe). */
+export const DUEL_RING_REARM_ALPHA = 0.3;
 /** v12.53 a ball running away from a scrum faster than this (m/s, above a full sprint) was struck through it. */
 export const CONTESTED_ESCAPE_SPEED_MS = 12;
 const HEIGHT_AERIAL_BONUS: Readonly<Record<'S' | 'M' | 'L', number>> = { S: -5, M: 0, L: 6 };
@@ -8189,7 +8274,7 @@ function stepContestedBallDuel(
   if (duel.sparkCooldown <= 0) {
     duel.sparkCooldown = CONTESTED_DUEL_SPARK_SEC;
     state.stats.duelSparkTicks += 1;
-    state.impactRing = {
+    if (!state.impactRing || state.impactRing.alpha < DUEL_RING_REARM_ALPHA) state.impactRing = {
       x: ball.x,
       y: ball.y,
       alpha: 0.82,

@@ -337,6 +337,7 @@ export function SystemGuideContent({
         ))}
       </div>
 
+      <div data-swipe-body className="space-y-3.5">
       {/* ===================================================================== */}
       {/* TAB 1: 예산·FFP (Draft, Cost Curve, FFP 1/2, Carry-Over Cash)         */}
       {/* ===================================================================== */}
@@ -635,7 +636,7 @@ export function SystemGuideContent({
                           ? `+${t.possessionMod}%`
                           : `${t.possessionMod}%`}
                       </td>
-                      <td className="px-2.5 py-2 text-slate-400">{t.description}</td>
+                      <td className="min-w-[220px] px-2.5 py-2 text-slate-400">{t.description}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -796,10 +797,10 @@ export function SystemGuideContent({
               </div>
               <div className="rounded-md bg-canvas p-2.5 space-y-1">
                 <div className="font-bold text-slate-100">
-                  상대 대면 매치업 &amp; 공격 중심축 (3모드)
+                  상대 대면 매치업 &amp; 팀 중심축 (공격 3 · 수비 2)
                 </div>
                 <div className="text-slate-400">
-                  경기 전 <strong className="text-slate-200">실제 상대 선발 11명·전술</strong>과 내 개별 역할·공격 중심축(피니시/플레이메이킹/측면 크랙)을 실시간 대조합니다. 중심축은 체력 소모 +15% 및 상대 명장 집중 견제 리스크를 동반합니다.
+                  경기 전 <strong className="text-slate-200">실제 상대 선발 11명·전술</strong>과 내 개별 역할·팀 중심축을 실시간 대조합니다. 공격 중심축(피니시/플레이메이킹/측면 크랙)은 체력 소모 +15% 및 상대 명장 집중 견제 리스크를 동반합니다. 수비 중심축은 <strong className="text-sky-300">라인 지휘</strong>(수비수 · 수비형 미드필더 · 골키퍼, 체력 +6%)와 <strong className="text-sky-300">방파제</strong>(수비수 · 미드필더, 체력 +12%)이고, 상대의 에이스 전담 마크를 받지 않습니다.
                 </div>
                 <div className="text-slate-400">
                   2D에서는 능력치가 아니라 선택이 바뀝니다. <strong className="text-sky-300">피니시</strong> 중심축은 박스 안 수비 사이 빈틈 쪽으로 뛰고, 동료는 그가 조금 더 붙어 있어도 마지막 패스를 그에게 넣습니다(공을 뺏기는 장면도 늘어남). <strong className="text-sky-300">측면 크랙</strong>은 측면에서 수비 한 명과 마주 서면 직접 부딪칩니다. 경기 후 전술 리포트의 <strong className="text-slate-200">내 전술 흔적</strong>에 2D로 본 구간의 터치 비율 · 슈팅 · 돌파 · 패스가 숫자로 남습니다.
@@ -1538,6 +1539,26 @@ export function SystemGuideContent({
                 </li>
               </ul>
             </div>
+            <div className="rounded-md border border-sky-400/25 bg-sky-500/10 p-2.5 text-[11px]">
+              <div className="font-bold text-sky-200">수비 중심축 · 떨림 없는 연출 · 격려 색과 소리 (v12.84)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>
+                  <strong className="text-white">수비 중심축</strong>: <strong className="text-sky-300">라인 지휘</strong>는 수비 라인을 한 줄로 세우고 상대가 패스를 고를 때 함께 올라서며, <strong className="text-sky-300">방파제</strong>는 우리 진영에 들어온 상대 에이스를 골문 쪽에서 먼저 잡습니다. 경기 후 내 전술 흔적에 볼 탈취 · 라인 전진 · 오프사이드 유도 · 상대 슈팅이 남습니다.
+                </li>
+                <li>
+                  <strong className="text-white">흔들림 · 슬로모션</strong>: 큰 충돌의 화면 흔들림은 낮게 한 번 밀리고, 화면 전체가 같이 움직여 선수가 떨지 않습니다. 슬로모션은 위력 있는 슈팅과 그 결과 직후에만 짧게 걸립니다.
+                </li>
+                <li>
+                  <strong className="text-white">발밑 패스</strong>: 달리는 동료의 발밑으로 주는 짧은 패스는 공이 닿을 때 그가 있을 자리로 갑니다.
+                </li>
+                <li>
+                  <strong className="text-white">격려 색 · 소리</strong>: 격려(초록 · 금색) · 투지 요구(호박 · 붉은색) · 침착 유지(하늘색)마다 선수 발밑 고리와 짧은 효과음이 다르고, 개인 격려는 그 선수에게만 퍼집니다. 효과음은 음소거를 따릅니다.
+                </li>
+                <li>
+                  <strong className="text-white">하프타임 코치</strong>: 전반을 2D로 본 경기에서는 경기장에서 실제로 나온 스코어 · xG로 분석합니다.
+                </li>
+              </ul>
+            </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
               <div className="rounded-md bg-canvas p-2.5">
                 <div className="font-bold text-white">직접 2D 지휘 · 터치라인 개입</div>
@@ -1568,7 +1589,7 @@ export function SystemGuideContent({
                 <strong className="text-slate-200">실축형 무상한 경기 지표:</strong> 점유율·기대득점(xG)·슈팅·유효슈팅·득점에는 인위적 상·하한이 없으며, 양 팀 선수 능력치·라인업·전술 상성·경기 흐름에 따라 자연스러운 곡선으로 산출되어 2D 중계와 결과표에 1:1 동기화됩니다.
               </div>
               <div>
-                <strong className="text-emerald-300">플레이가 정하는 결과 (싱글 플레이 2D):</strong> 골·선방·블록·빗나감은 미리 정해 두지 않고 경기장에서 일어난 대로 정해지며, 스코어·득점자·도움·슈팅·xG·평점이 그 하프 그대로 경기 결과에 들어갑니다(중간에 즉시 종료하면 남은 시간은 기존 계산). 팀 전력은 공격을 만드는 횟수(기회의 양)로 반영되고, 공격 모양은 팀 색깔을 따릅니다(점유는 짧은 삼각 패스로 박스 안까지 · 침투 패스 · 컷백 · 이른 크로스 · 안으로 접고 감아 차기 · 뛰어난 드리블러의 단독 돌파). 결정적인 슈팅·1대1·침투 패스·컷백·박스 안 연계·크로스가 시작되면 화면이 느려지는 <strong className="text-amber-300">슬로우 하이라이트</strong>가 걸리고(1배속 약 <code className="text-sky-300">0.42배</code> · 2배속 약 <code className="text-sky-300">0.62배</code> · 4배속 없음), 결과는 그동안 실제로 갈립니다. 옆으로 <code className="text-sky-300">1.3~2.4m</code> 지나가는 패스에는 가까운 선수가 다리를 뻗거나 슬라이딩으로 몸을 던지고(수비력·IQ가 높을수록 빨리 반응), 빠른 동작에는 짧은 잔상이 남습니다. 골키퍼는 두 장갑 사이로 공을 감싸 잡고 들고 다니며, 코너킥은 수비수에 맞은 공이 골라인을 실제로 넘었을 때만 주어집니다. 멀티 리그는 방장 기록을 모두가 함께 보는 기존 방식을 유지합니다.
+                <strong className="text-emerald-300">플레이가 정하는 결과 (싱글 플레이 2D):</strong> 골·선방·블록·빗나감은 미리 정해 두지 않고 경기장에서 일어난 대로 정해지며, 스코어·득점자·도움·슈팅·xG·평점이 그 하프 그대로 경기 결과에 들어갑니다(중간에 즉시 종료하면 남은 시간은 기존 계산). 팀 전력은 공격을 만드는 횟수(기회의 양)로 반영되고, 공격 모양은 팀 색깔을 따릅니다(점유는 짧은 삼각 패스로 박스 안까지 · 침투 패스 · 컷백 · 이른 크로스 · 안으로 접고 감아 차기 · 뛰어난 드리블러의 단독 돌파). 결정적인 슈팅·1대1·침투 패스·컷백·박스 안 연계·크로스가 시작되면 카메라가 당겨 비추고, 위력 있는 슈팅이 날아가는 순간과 그 결과 직후에만 짧은 <strong className="text-amber-300">슬로우 하이라이트</strong>가 걸리며(1배속 약 <code className="text-sky-300">0.5배</code> · 2배속 약 <code className="text-sky-300">0.7배</code> · 4배속 없음), 결과는 그동안 실제로 갈립니다. 옆으로 <code className="text-sky-300">1.3~2.4m</code> 지나가는 패스에는 가까운 선수가 다리를 뻗거나 슬라이딩으로 몸을 던지고(수비력·IQ가 높을수록 빨리 반응), 빠른 동작에는 짧은 잔상이 남습니다. 골키퍼는 두 장갑 사이로 공을 감싸 잡고 들고 다니며, 코너킥은 수비수에 맞은 공이 골라인을 실제로 넘었을 때만 주어집니다. 멀티 리그는 방장 기록을 모두가 함께 보는 기존 방식을 유지합니다.
               </div>
               <div>
                 <strong className="text-amber-300">카드 · 추가 시간 · 종료 휘슬 (v12.56):</strong> 싱글 플레이 2D 경기의 경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나오며(득점 기회 저지는 퇴장, 무모한 태클 · 역습을 끊는 반칙 · 반복된 반칙은 경고, 두 번째 경고는 퇴장, 퇴장은 후반 55분 이후), 공이 멈췄을 때 꺼내고 그대로 기록 · 타임라인 · 평점(경고 -0.25 · 퇴장 -1.1)에 들어갑니다. 반칙을 당한 선수는 쓰러졌다가 일어나고, 그동안 다른 선수들은 걸음을 늦추며 동료에게 다가가거나 프리킥 자리로 움직입니다. 추가 시간은 그 하프의 골 · 경고 · 반칙 · VAR · 교체 · 페널티킥만큼 붙고(전반 1~6분 · 후반 2~9분), 스코어보드에 <strong className="text-white">+N</strong>, 시계와 기록에 <strong className="text-white">45+2&apos;</strong>처럼 표시됩니다. 시간이 다 돼도 슈팅 · 위험한 공격 · 세트피스 중이면 공이 나가거나 공격이 끊길 때 휘슬이 울립니다.
@@ -1973,6 +1994,7 @@ export function SystemGuideContent({
           </div>
         </div>
       )}
+      </div>
     </div>
   );
 }

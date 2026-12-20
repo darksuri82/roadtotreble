@@ -220,7 +220,8 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     expect(resolvePitchSpriteScreenLift(PITCH_SPRITE_ACTION_SPECS.sprint.startFrame + 2)).toBe(0);
     expect(resolvePitchSpriteScreenLift(-3)).toBe(0);
     expect(pitchMatch2dSrc).toContain('resolvePitchSpriteScreenLift(resolvedFrame.frameIndex)');
-    expect(pitchMatch2dSrc).toContain('footY - bounceLiftPx - airLiftPx');
+    // v12.84 the power-kick hop is gone (it read as a jolt): the lift is the pose's own
+    expect(pitchMatch2dSrc).toContain('footY - airLiftPx');
     expect(pitchSimEngineSrc).not.toContain('PITCH_ACTION_SCREEN_LIFT');
     expect(pitchSimEngineSrc).not.toContain('PITCH_ACTION_KEYFRAME_FX');
   });

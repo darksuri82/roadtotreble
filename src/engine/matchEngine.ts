@@ -25,6 +25,7 @@ import type {
   Fixture,
   HighlightOutcomeType,
   HighlightPatternId,
+  LiveHalftimeHintContext,
   LiveHalftimeState,
   LiveSubRecord,
   LiveTouchlineDirectives,
@@ -3851,6 +3852,12 @@ export function simulateFirstHalf(params: {
   const weakestZone = [...userZones].sort((a, b) => a.delta - b.delta)[0];
   const strongestZone = [...userZones].sort((a, b) => b.delta - a.delta)[0];
 
+  const tacticalHintContext: LiveHalftimeHintContext = {
+    oppManagerName: oppManager1st.name,
+    oppManagerOvr: oppManager1st.ovr,
+    weakestZoneLabel: weakestZone && weakestZone.delta <= -3 ? weakestZone.label : undefined,
+    strongestZoneLabel: strongestZone && strongestZone.delta >= 3 ? strongestZone.label : undefined,
+  };
   const hintData = buildHalftimeTacticalHint({
     userTactic: userContext.tactic,
     oppTactic: isHomeUser ? resolved.awayTactic : resolved.homeTactic,
@@ -3860,10 +3867,7 @@ export function simulateFirstHalf(params: {
     oppGoals: isHomeUser ? awayGoals : homeGoals,
     userXg: isHomeUser ? h1Xg : a1Xg,
     oppXg: isHomeUser ? a1Xg : h1Xg,
-    oppManagerName: oppManager1st.name,
-    oppManagerOvr: oppManager1st.ovr,
-    weakestZoneLabel: weakestZone && weakestZone.delta <= -3 ? weakestZone.label : undefined,
-    strongestZoneLabel: strongestZone && strongestZone.delta >= 3 ? strongestZone.label : undefined,
+    ...tacticalHintContext,
   });
 
   return {
@@ -3894,6 +3898,7 @@ export function simulateFirstHalf(params: {
     tacticalHint: hintData.hint,
     recommendedTactic: hintData.recommendedTactic,
     recommendedFormation: hintData.recommendedFormation,
+    tacticalHintContext,
     halftimeSubsMade: 0,
     liveSubs: [],
     userTacticAtKickoff: userContext.tactic,

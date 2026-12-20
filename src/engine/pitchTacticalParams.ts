@@ -37,7 +37,9 @@ import {
 } from './unifiedTacticsEngine';
 import {
   hasActiveOnPitchTactics,
+  isDefensiveFocalMode,
   PLAYER_ROLE_DEFINITIONS,
+  type DefensiveFocalPointMode,
   type FocalPointMode,
   type PlayerRoleId,
 } from '../types/tactics';
@@ -1072,7 +1074,11 @@ export function buildTeamAgentProfiles(
 
     // v12.13.0 Apply player-centric individual role & focal point overrides
     const assignedRole: PlayerRoleId | null = p ? (roleByPlayerId.get(p.id) ?? null) : null;
-    const isFocalPoint = Boolean(p && focalPoint && focalPoint.playerId === p.id);
+    // v12.84.0 the attacking core keeps `isFocalPoint` / `focalMode`; a defensive core is its own field
+    const holdsCoreAxis = Boolean(p && focalPoint && focalPoint.playerId === p.id);
+    const coreAxisMode: DefensiveFocalPointMode | null =
+      holdsCoreAxis && focalPoint && isDefensiveFocalMode(focalPoint.mode) ? focalPoint.mode : null;
+    const isFocalPoint = holdsCoreAxis && coreAxisMode === null;
     const focalMode: FocalPointMode | null = isFocalPoint ? (focalPoint?.mode ?? null) : null;
     const matchupInfo = p ? matchupByPlayerId.get(p.id) : undefined;
     const roleSuitability = matchupInfo?.suitability ?? 0.78;
@@ -1272,6 +1278,7 @@ export function buildTeamAgentProfiles(
       roleSuitability,
       isFocalPoint,
       focalMode,
+      coreAxisMode,
       ballMagnetBias: clamp(ballMagnetBias, 0, 1.0),
       carrierHoldMult: clamp(carrierHoldMult, 0.85, 1.5),
       returnPassBias: clamp(returnPassBias, 0, 1.0),

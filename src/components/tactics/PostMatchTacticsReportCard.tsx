@@ -203,7 +203,7 @@ export function PostMatchTacticsReportCard({
         </div>
       )}
 
-      {/* v12.82.0 what the 2D pitch showed of my attacking focal point */}
+      {/* v12.82.0 what the 2D pitch showed of my core axis (v12.84.0 the defensive one too) */}
       {trace && (
         <div
           id="post-match-tactic-trace"
@@ -219,6 +219,34 @@ export function PostMatchTacticsReportCard({
           <span className="min-w-0 truncate font-bold text-slate-200">
             중심축 {trace.playerName} · {traceMode}
           </span>
+          {trace.defense ? (
+            <span className="flex min-w-0 flex-wrap items-center gap-x-2 tabular-nums text-slate-400">
+              <span className="whitespace-nowrap">
+                볼 탈취 <span className="font-bold text-sky-200">{trace.defense.regains}</span>
+                {trace.defense.deepRegains > 0 && (
+                  <span className="text-slate-500"> (위험지역 {trace.defense.deepRegains})</span>
+                )}
+              </span>
+              {trace.mode === 'line_marshal' ? (
+                <>
+                  <span className="whitespace-nowrap">
+                    라인 전진 <span className="font-bold text-slate-200">{trace.defense.trapSteps}</span>
+                  </span>
+                  <span className="whitespace-nowrap">
+                    오프사이드 유도 <span className="font-bold text-slate-200">{trace.defense.oppOffsides}</span>
+                  </span>
+                </>
+              ) : trace.defense.aceName ? (
+                <span className="min-w-0 truncate">
+                  {trace.defense.aceName} 슈팅 <span className="font-bold text-slate-200">{trace.defense.aceShots}</span>
+                  {' · '}터치 <span className="font-bold text-slate-200">{trace.defense.aceTouchSharePct}%</span>
+                </span>
+              ) : null}
+              <span className="whitespace-nowrap">
+                상대 슈팅 <span className="font-bold text-slate-200">{trace.defense.oppShots}</span>
+              </span>
+            </span>
+          ) : (
           <span className="flex shrink-0 items-center gap-x-2 tabular-nums text-slate-400 whitespace-nowrap">
             <span>
               터치 <span className="font-bold text-sky-200">{trace.touchSharePct}%</span>
@@ -239,6 +267,7 @@ export function PostMatchTacticsReportCard({
               </span>
             )}
           </span>
+          )}
         </div>
       )}
 

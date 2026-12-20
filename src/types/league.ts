@@ -349,6 +349,18 @@ export interface LivePitchPlayerTrace {
   passes: number;
   shots: number;
   takeOns: number;
+  /** v12.84.0 balls won back (tackle, interception, loose ball, claim); older traces omit it */
+  regains?: number;
+  /** v12.84.0 of them, won in our own third (the danger area) */
+  deepRegains?: number;
+}
+
+/** v12.84.0 the opposing ace on the 2D pitch (the man the breakwater core axis was there to stop). */
+export interface LivePitchAceTrace {
+  playerId: string;
+  name: string;
+  touches: number;
+  shots: number;
 }
 
 /** v12.82.0 one side's per-player counts on the 2D pitch. */
@@ -358,6 +370,21 @@ export interface LivePitchTrace {
   teamTouches: number;
   /** All open-play shots of the side. */
   teamShots: number;
+  /** v12.84.0 the side's offside-trap line steps / offsides it drew from them (older traces omit them) */
+  trapSteps?: number;
+  oppOffsides?: number;
+  /** v12.84.0 their outfield touches and open-play shots, and their ace's share */
+  oppTouches?: number;
+  oppShots?: number;
+  oppAce?: LivePitchAceTrace | null;
+}
+
+/** v12.84.0 the half-time read's inputs other than the score and xG. */
+export interface LiveHalftimeHintContext {
+  oppManagerName?: string;
+  oppManagerOvr?: number;
+  weakestZoneLabel?: string;
+  strongestZoneLabel?: string;
 }
 
 export interface LiveHalftimeState {
@@ -392,6 +419,11 @@ export interface LiveHalftimeState {
   tacticalHint: string;
   recommendedTactic: TacticId;
   recommendedFormation?: FormationId;
+  /**
+   * v12.84.0 what the half-time read was built on besides the score (their manager, our weakest / strongest
+   * zone), so the read is rebuilt from the half the pitch actually played (older saves omit it)
+   */
+  tacticalHintContext?: LiveHalftimeHintContext;
   halftimeSubsMade: number;
   liveSubs?: LiveSubRecord[];
   /** v12.78 my touchline interventions this match (tempo · mark · focus · role · encouragement) */

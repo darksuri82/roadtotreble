@@ -5,6 +5,46 @@
 
 ---
 
+## [v12.84.0] - 2026-12-20 — 수비 중심축 · 떨림 없는 연출 · 격려 효과음
+
+기능 추가 · 연출 · 버그 수정. 결과 공식 · 세이브 구조 불변(새 필드는 모두 선택 필드, 옛 세이브는 그대로 읽힘). 결정론 유지: 새 2D 로직에 `Math.random()` 없음, 고정 스텝 그대로라 같은 시드는 배속과 무관하게 같은 결과(수비 중심축 경기 두 번 재생 일치를 새 테스트로 확인).
+
+### 팀 중심축: 공격 3 + 수비 2 (`tactics.ts` · `pitchCoreAxis.ts` 신규 · `pitchTacticalAiEngine.ts` · `playerRoleTacticsEngine.ts` · `aiPlayerTacticsEngine.ts` · `liveTacticTrace.ts` · `PlayerTacticsPanel.tsx` 외)
+- `FOCAL_POINT_MODES`에 `line_marshal`(라인 지휘) · `breakwater`(방파제) 추가, `DEFENSIVE_FOCAL_POINT_MODES` · `isDefensiveFocalMode` · `isKeeperFocalMode`. 새니타이저는 GK를 `line_marshal`일 때만 남김. 프로필의 `isFocalPoint`는 공격 모드 전용 그대로, 수비 모드는 `coreAxisMode`로 따로 전달(기존 공격 로직 오염 없음).
+- 라인 지휘(`resolveLineMarshalLift`): 라인 규율 +0.12(`LINE_MARSHAL_DISC_LIFT`), 트랩 스텝 ×1.4, 백라인 핀 +0.2, 패스 직전 읽기 창 ×1.8(`LINE_MARSHAL_READ_GAIN`), 압박 뒤 "한 줄 유지" 보간 0.5(`LINE_MARSHAL_HOLD_GAIN`, 러너 담당 · 핸드오프 마크는 제외). 세기는 `resolveCoreAxisStrength`(선수 적합도, 최소 0.15).
+- 방파제: 상대 에이스(`findOpponentAce`, 위협 점수)가 우리 진영 깊이 0.46~0.72면 골문 쪽 마크 지점으로 최대 0.62 보간(`resolveBreakwaterShadowBlend`), 위험지역(깊이 0.66+, 0.16 이내)에서 공을 잡으면 1차 압박자로 교체(`shouldBreakwaterStepIn`, 2인 압박 규칙 · 카드 헌터 · 듀얼 수비 존중).
+- 원장(`updateCoreAxisLedger`, 읽기 전용): 선수별 탈취 · 위험지역 탈취, 트랩 스텝/방파제 스텝인은 시작 순간만 카운트(`trapActiveBySide` · `breakwaterActiveBySide`). `LivePitchTrace`에 `trapSteps` · `oppOffsides` · `oppTouches` · `oppShots` · `oppAce`, 리포트 카드는 수비 모드일 때만 수비 줄.
+- 체력 `DEFENSIVE_FOCAL_STAMINA_MULT`(1.06 / 1.12, 공격 1.15 그대로). 적합도 · 역할 성장 키 · 상성 · 클럽하우스 맵 반영. 상대 감독은 `AI_DEFENSIVE_FOCAL_PENALTY = 1.5`로 수비 모드를 드물게 고름(96팀 중 4팀), `resolveAiAceMark`는 우리 수비 중심축을 마크하지 않음.
+- 측정(4×8 하프, 같은 시드): 라인 지휘 백라인 앞뒤 간격 10.36 → 8.36m, 트랩 스텝 15.1 → 19.9, 상대 오프사이드 0 → 0.19, 상대 슈팅 3.28 → 2.44 · 방파제 에이스 터치 비중 16.1 → 13.9%, 에이스 슈팅 0.81 → 0.41, 스텝인 하프당 약 4회.
+
+### 떨림 · 슬로모션 (`pitchCameraEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchSimEngine.ts` · `pitchLiveResolve.ts` · `PitchMatch2D.tsx`)
+- 카메라 흔들림: 7~12Hz 사인 합성 → 3.4Hz 한 번의 밀림과 되돌림(`CAMERA_SHAKE_RECOIL_HZ`), 같은 크기 큐는 재시작 안 함(`CAMERA_SHAKE_RETRIGGER_MARGIN 0.12`), 원점은 정수 픽셀. 경합 충격 링은 이전 링이 0.3 아래로 바랬을 때만 다시 무장(`DUEL_RING_REARM_ALPHA`). 스프라이트 행 되돌림 325 → 69.
+- 슬로모션: 슈팅 자체 xG(`strikeXg`, `noteLiveMomentStrike`)로 `resolveLiveStrikeSlowMoGain`(0.12 → 0.34 smoothstep), 슈팅 비행 중과 결과 후 0.26초(`LIVE_MOMENT_STRIKE_HOLD_SEC`)만(`resolveLiveMomentStrikeWindow`, 걷어낸 찬스 0). 페이스 1x 0.42 → 0.5, 2x 0.62 → 0.7. 하프당 3.50회 · 16.23초 → 0.56회 · 0.54초. 렌더 전용(고정 스텝 불변).
+
+### 전체 화면 안내 (`PitchMatch2D.tsx` · `index.css`)
+- 마우스/트랙패드(`pointer: fine`)는 페이지 내 전체 화면(fallback)으로 들어가 브라우저 자체 3~4초 안내를 피함 → 자체 `fs-notice` 1120ms 유지 + 180ms 페이드, 탭 · 키 입력 즉시 닫힘. 터치 기기는 기존 네이티브 전체 화면(안내 없음). 트레이드오프: PC 전체 화면이 모니터 전체가 아니라 브라우저 창을 채움.
+
+### 덜 흘리는 패스 (`pitchSkillBallPhysics.ts` · `pitchTacticalAiEngine.ts`)
+- 발밑 패스 리드: 유틸 패스는 `max(0.16, 비행시간 × 0.8)`로 리드(`PASS_FEET_LEAD_FLIGHT_SHARE`), 라인 0.08 안쪽 클램프. 콤비 볼(월패스 · 서드맨 · 디렉터)은 `resolveFeetPassLead`(그라운드 패스, 0.6m 이내 조준, 2.5m/s 이상 이동 중, 리드 최대 0.065). 압박 없는 짧은 패스 실패 7.4 → 2.5%(16하프), 압박 없는 그라운드 패스 전체 6.9 → 4.4%.
+- 부수 효과(측정): 0-1로 끌려가는 84분 팀은 발밑에서 받아 더 끌고 들어가 중거리 슛 36 → 19(900회), 박스 안 슈팅이 늘어 전체 슈팅은 비슷(52 → 46/360회). `v1237` 10번 테스트는 같은 규칙을 180시드로 확인(90시드 한 묶음에서 0이 나올 수 있는 희소 사건).
+- `v1238` 5번: 길이 상한은 킥 기준 — 더미(디코이가 흘려 뒤 동료에게)로 같은 공이 굴러간 구간은 새 스루 패스로 세지 않음.
+
+### 격려 효과 · 효과음 (`pitchEncourageFx.ts` 신규 · `pitchMatchSfx.ts` · `pitchMatchSfxSynth.ts` · `PitchMatch2D.tsx` · `LiveMatchBroadcast.tsx` · `index.css`)
+- 팔레트: 격려 에메랄드/금, 투지 요구 호박/적, 침착 유지 하늘(네온 없음). 링 3단(개인 격려는 대상만, 링 1개 추가), 어두운 밑선으로 잔디 위 가독성. 칩 · 셰브런. 효과음 `enc_lift` · `enc_demand` · `enc_calm` · `enc_player`(Web Audio 합성, 음소거 준수). 오래된 큐(900ms+)는 늦게 재생하지 않음. 콘솔 버튼 `.enc-ack` 확인 펄스.
+
+### 탭 슬라이드 (`useTabSwipeAndKeys.ts` · 모달 다수 · `index.css`)
+- 스와이프 호스트 안의 `[data-swipe-body]`만 이동(`resolveSwipeBody`), 머리말 · 하단 탭 · 패널은 고정, 부모 `overflow-x: clip`. `.modal-scroll`에 `overflow-x: hidden`. 360px · 1280px 가로 넘침 0.
+
+### 유스 (`youthAcademyEngine.ts`)
+- 듀얼 메인 확률(측면 0.86 · 중앙 MF 0.46 · 척추 0.24), 오프닝 GK 0.22 · 리필 GK 슬롯 0.18. 단독 RM 504 → 69 · 단독 RWB 435 → 59, 멀티 메인 64%, GK 11.2%.
+
+### 바로잡은 것
+- 하프타임 코치(`liveResolveMerge.ts` · `matchEngine.ts`): `LiveHalftimeState.tacticalHintContext`(선택)를 저장하고, 2D 전반 결과로 `buildHalftimeTacticalHint`를 다시 만들어 힌트 · 추천 전술/포메이션을 덮음. 전술 정보가 없는 옛 상태는 그대로.
+- 종료 후 선발 띠 평점(`LiveMatchBroadcast.tsx`): 풀타임이면 `fullResult.playerRatings`(MOM과 같은 값).
+- 직전 경기 카드(`MatchReportPanel.tsx`): MOM 칩 성만 표시(전체 이름 title), 수치 `whitespace-nowrap`. 시스템 가이드 전술 표 특징 칸 `min-w-[220px]`. 전술 가이드의 "OVR 85+" 표기(실제 83+)를 숫자 없이 정리.
+
+---
+
 ## [v12.83.1] - 2026-12-19 — 컵 · 챔스 전술 리포트 · 챔스 감독 · 효과 탭
 
 버그 수정. 결과 공식 · 전술 노출(파훼) 기록 · 밸런스 · 세이브 구조 불변(새 필드는 선택 필드, 옛 세이브는 라운드로 찾음).

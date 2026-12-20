@@ -613,7 +613,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
       </div>
 
       {/* Broadcast SVG Line Chart Container */}
-      <div className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2.5">
+      <div data-swipe-body className="rounded-lg border border-line bg-canvas p-2.5 sm:p-3 space-y-2.5">
         {/* Chart Header + Past-Snapshot Time-Machine Badge */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400 tabular-nums">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">

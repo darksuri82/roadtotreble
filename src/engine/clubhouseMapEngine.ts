@@ -41,6 +41,7 @@ import type { Player } from '../types/player';
 import {
   getFocalFamiliarityKey,
   getRoleFamiliarityKey,
+  isDefensiveFocalMode,
   PLAYER_ROLE_DEFINITIONS,
   ROLE_FAMILIARITY_INITIAL,
   ROLE_FAMILIARITY_MAX,
@@ -551,7 +552,7 @@ export function applyClubhouseDrillResult(
             playerId: p.id,
             playerName: p.name,
             key,
-            roleLabel: '공격 중심축',
+            roleLabel: isDefensiveFocalMode(fp.mode) ? '수비 중심축' : '공격 중심축',
             isParticipant: participantSet.has(p.id),
             current,
           });

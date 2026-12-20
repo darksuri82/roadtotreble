@@ -209,6 +209,8 @@ body {
 
   .modal-scroll {
     overflow-y: auto;
+    /* v12.84 a tab sliding in never shows a horizontal scrollbar (the body only pans vertically anyway) */
+    overflow-x: hidden;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
@@ -1237,6 +1239,33 @@ body {
   }
 }
 
+/* v12.84 a touchline order's button answers the tap: one soft wash of its colour that grows out and fades */
+@keyframes rttEncAck {
+  from {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
+/* v12.84 the in-page fullscreen's short 'ESC' notice: it settles in, holds a beat, and fades */
+@keyframes rttFsNoticeIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+@keyframes rttFsNoticeOut {
+  to {
+    opacity: 0;
+    transform: translate(-50%, 0);
+  }
+}
+
 @keyframes rttSheetUp {
   from {
     opacity: 0.4;
@@ -1346,6 +1375,20 @@ body {
 
   .tab-in-fade {
     animation: rttTabInFade 200ms var(--rtt-ease-spring);
+  }
+
+  .enc-ack {
+    opacity: 0;
+    animation: rttEncAck 260ms ease-out;
+  }
+
+  .fs-notice {
+    transform: translateX(-50%);
+    animation: rttFsNoticeIn 180ms var(--rtt-ease-spring);
+  }
+
+  .fs-notice--out {
+    animation: rttFsNoticeOut 200ms ease-out;
   }
 
   /* bottom sheet on phones, centred card from 640px */
@@ -1470,6 +1513,9 @@ body {
   .tab-in-right,
   .tab-in-left,
   .tab-in-fade,
+  .fs-notice,
+  .fs-notice--out,
+  .enc-ack,
   .sheet-panel,
   .sheet-panel--drawer,
   .drawer-in,

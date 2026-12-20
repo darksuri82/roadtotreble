@@ -253,7 +253,7 @@ export function ManagerRouletteScreen() {
 
         {/* Mobile: 2x3 Compact Paginated Slide Grid (6 per page -> 3 / 2 / 1 pages) */}
         <div className="sm:hidden space-y-2.5">
-          <div className="grid grid-cols-2 gap-2">
+          <div data-swipe-body className="grid grid-cols-2 gap-2">
             {visibleMobileTraits.map((t) => {
               const selected = traitId === t.id;
               const synTactic = t.synergyTactic ? TACTICS[t.synergyTactic] : null;

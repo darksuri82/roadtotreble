@@ -432,6 +432,7 @@ export function NewsFeedPanel({
       {/* Body */}
       <div
         ref={scrollRef}
+        data-swipe-body
         className={
           embedded
             ? 'p-4 space-y-4 break-keep'

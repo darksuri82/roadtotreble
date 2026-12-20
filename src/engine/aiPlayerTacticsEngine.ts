@@ -15,6 +15,7 @@ import {
   FOCAL_POINT_MODES,
   getFocalFamiliarityKey,
   getRoleFamiliarityKey,
+  isDefensiveFocalMode,
   isGoalkeeperRoleId,
   MAX_INDIVIDUAL_ROLES,
   PLAYER_ROLE_DEFINITIONS,
@@ -77,6 +78,12 @@ export interface AiPlayerTacticsPlan {
 export const AI_ROLE_MIN_SUITABILITY = 70;
 /** Minimum suitability for a focal candidate */
 export const AI_FOCAL_MIN_SUITABILITY = 72;
+/**
+ * v12.84.0 a defensive core axis (line commander / breakwater) is weighed a little lower than an
+ * attacking one, so most benches still build around a forward and only a fitting defender leads
+ * (96 clubs: 4 defensive cores, 75 attacking, 17 without one).
+ */
+export const AI_DEFENSIVE_FOCAL_PENALTY = 1.5;
 
 const TACTIC_ROLE_PREFERENCES: Record<TacticId, readonly PlayerRoleId[]> = {
   possession: [
@@ -105,8 +112,8 @@ const TACTIC_ROLE_PREFERENCES: Record<TacticId, readonly PlayerRoleId[]> = {
 
 const TACTIC_FOCAL_BONUS: Record<TacticId, Partial<Record<FocalPointMode, number>>> = {
   possession: { playmaking: 4, finish: 1 },
-  gegenpressing: { finish: 3, iso_crack: 1 },
-  counter: { finish: 3, iso_crack: 2 },
+  gegenpressing: { finish: 3, iso_crack: 1, line_marshal: 2 },
+  counter: { finish: 3, iso_crack: 2, breakwater: 2 },
   wingplay: { iso_crack: 3, finish: 2 },
   balanced: { finish: 2, playmaking: 1 },
 };
@@ -247,7 +254,11 @@ export function buildAiPlayerTacticsConfig(params: {
       for (const mode of FOCAL_POINT_MODES) {
         const suit = evaluateFocalPointSuitability(p, sub, mode, managerTraitId);
         if (suit.score < AI_FOCAL_MIN_SUITABILITY) continue;
-        const score = suit.score + (focalBonus[mode] ?? 0) + p.ovr * 0.05;
+        const score =
+          suit.score +
+          (focalBonus[mode] ?? 0) +
+          p.ovr * 0.05 -
+          (isDefensiveFocalMode(mode) ? AI_DEFENSIVE_FOCAL_PENALTY : 0);
         if (score > bestScore) {
           bestScore = score;
           focal = { playerId: p.id, mode };
@@ -371,6 +382,8 @@ export function resolveAiAceMark(params: {
   if (ovr < AI_ACE_MARK_MIN_OVR) return null;
   const focalId = userPlayerTactics?.focalPoint?.playerId;
   if (!focalId) return null;
+  // v12.84.0 a defensive core axis is not a scorer to man-mark
+  if (isDefensiveFocalMode(userPlayerTactics?.focalPoint?.mode)) return null;
   const target = userStarters.find((p) => p.id === focalId && p.position !== 'GK');
   if (!target) return null;
 
@@ -481,6 +494,17 @@ const FOCAL_THREAT_TEXT: Record<FocalPointMode, string> = {
   finish: '박스 마무리·슈팅 지분 집중',
   playmaking: '최종 패스·전개 지분 집중',
   iso_crack: '측면 1대1 돌파·찬스 창출 집중',
+  line_marshal: '수비 라인 간격·오프사이드 전진 지휘',
+  breakwater: '우리 에이스 봉쇄·박스 진입 차단',
+};
+
+/**
+ * v12.84.0 roles that get round an opposing defensive core axis: a dropping 9 drags the commanded
+ * line out of shape; a second runner off the marked ace finds the space the breakwater leaves.
+ */
+export const DEFENSIVE_FOCAL_ANSWER_ROLE_IDS: Record<'line_marshal' | 'breakwater', readonly PlayerRoleId[]> = {
+  line_marshal: ['false_nine', 'free_roam_10'],
+  breakwater: ['shadow_striker', 'inside_forward'],
 };
 
 export type OpponentRoleScoutStatus = 'countered' | 'reverse' | 'unanswered' | 'neutral';
@@ -668,11 +692,15 @@ export function buildOpponentRoleScoutReport(params: {
       focal.mode,
       params.oppManagerTraitId,
     );
-    const cover = myRoles.find((r) => FOCAL_COVER_ROLE_IDS.includes(r.roleId));
+    // v12.84.0 an attacking core axis is covered; a defensive one is played round
+    const answerRoleIds: readonly PlayerRoleId[] = isDefensiveFocalMode(focal.mode)
+      ? DEFENSIVE_FOCAL_ANSWER_ROLE_IDS[focal.mode]
+      : FOCAL_COVER_ROLE_IDS;
+    const cover = myRoles.find((r) => answerRoleIds.includes(r.roleId));
     const rec = cover
       ? null
       : findCounterCandidate({
-          roleIds: FOCAL_COVER_ROLE_IDS,
+          roleIds: answerRoleIds,
           myStarters: params.myStarters,
           myFormation: params.myFormation,
           myPlayerTactics: params.myPlayerTactics,
@@ -694,11 +722,13 @@ export function buildOpponentRoleScoutReport(params: {
             myPlayerId: cover.playerId,
             myPlayerName: myById.get(cover.playerId)?.name ?? '',
             myRoleId: cover.roleId,
-            reason: '커버 역할이 중심축 활동 구역을 먼저 지운다',
+            reason: isDefensiveFocalMode(focal.mode)
+              ? '수비 중심축이 지키는 구역 밖에서 공격 길을 연다'
+              : '커버 역할이 중심축 활동 구역을 먼저 지운다',
           }
         : {}),
       threat: FOCAL_THREAT_TEXT[focal.mode],
-      recommendedRoleIds: [...FOCAL_COVER_ROLE_IDS],
+      recommendedRoleIds: [...answerRoleIds],
       recommendedPlayerId: rec?.playerId ?? null,
       recommendedPlayerName: rec?.playerName ?? null,
       recommendedRoleId: rec?.roleId ?? null,

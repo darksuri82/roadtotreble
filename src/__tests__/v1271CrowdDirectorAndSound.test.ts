@@ -391,7 +391,10 @@ describe('v12.71.0 the crowd over a real half', () => {
     const count: Record<string, number> = {};
     const reactions: Record<string, number> = {};
     let foulOnRestart = 0;
-    for (const m of [2, 4]) {
+    // v12.84 three halves: the restart count of two is one sample (25 vs 27 over twelve halves before and
+    // after this release, while these two alone read 3 and 1)
+    const halfIds = [2, 4, 5];
+    for (const m of halfIds) {
       const watched = makeHalf(m, 'balanced', m === 2);
       const plain = makeHalf(m, 'balanced', m === 2);
       const feed = createPitchMatchEventFeed();
@@ -435,7 +438,7 @@ describe('v12.71.0 the crowd over a real half', () => {
     expect(reactions.crowd_oh ?? 0).toBeGreaterThanOrEqual(2);
     // a broadcast half is not a wall of noise: a handful of crowd reactions a minute at most
     const total = Object.values(reactions).reduce((a, b) => a + b, 0);
-    expect(total).toBeLessThan(60);
+    expect(total).toBeLessThan(30 * halfIds.length);
   }, 240_000);
 });
 

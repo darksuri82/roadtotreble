@@ -38,6 +38,7 @@ export function MatchReportPanel({
   );
 
   const isUserHome = home.id === myTeamId;
+  const momShortName = match.momPlayerName.trim().split(/\s+/).pop() || match.momPlayerName;
   const userGoals = isUserHome ? match.homeGoals : match.awayGoals;
   const oppGoals = isUserHome ? match.awayGoals : match.homeGoals;
   const outcome = match.extraTime?.penalties
@@ -135,19 +136,24 @@ export function MatchReportPanel({
             {match.homeGoals} <span className="text-slate-600">:</span>{' '}
             {match.awayGoals}
           </div>
-          <div className="mt-1 inline-flex max-w-full items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-300">
+          <div
+            className="mt-1 inline-flex max-w-full items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-300"
+            title={`MOM ${match.momPlayerName} (${match.momRating.toFixed(1)})`}
+          >
             <Star className="w-2.5 h-2.5 fill-current shrink-0" />
+            {/* v12.84.0 the chip sits in a narrow column: the surname, never a cut-off first name */}
             {onSelectPlayer ? (
               <PlayerNameButton
                 onClick={() => onSelectPlayer(match.momPlayerId)}
                 className="font-bold text-amber-200"
+                title={`${match.momPlayerName} 세부 스탯 보기`}
               >
-                {match.momPlayerName}
+                {momShortName}
               </PlayerNameButton>
             ) : (
-              <span>{match.momPlayerName}</span>
+              <span className="truncate">{momShortName}</span>
             )}
-            <span>({match.momRating.toFixed(1)})</span>
+            <span className="shrink-0">({match.momRating.toFixed(1)})</span>
           </div>
         </div>
 
@@ -210,25 +216,25 @@ export function MatchReportPanel({
       <div className="grid grid-cols-4 divide-x divide-line rounded-lg bg-canvas text-center text-[11px] tabular-nums">
         <div className="px-1 py-2">
           <div className="whitespace-nowrap text-[10px] text-slate-500">점유율</div>
-          <div className="font-display text-sm font-bold text-white">
+          <div className="font-display whitespace-nowrap text-[13px] font-bold text-white sm:text-sm">
             {match.homePossession}% : {100 - match.homePossession}%
           </div>
         </div>
         <div className="px-1 py-2">
           <div className="whitespace-nowrap text-[10px] text-slate-500">xG</div>
-          <div className="font-display text-sm font-bold text-emerald-300">
+          <div className="font-display whitespace-nowrap text-sm font-bold text-emerald-300">
             {match.homeXg.toFixed(2)} : {match.awayXg.toFixed(2)}
           </div>
         </div>
         <div className="px-1 py-2">
           <div className="whitespace-nowrap text-[10px] text-slate-500">슈팅</div>
-          <div className="font-display text-sm font-bold text-white">
+          <div className="font-display whitespace-nowrap text-sm font-bold text-white">
             {match.homeShots} : {match.awayShots}
           </div>
         </div>
         <div className="px-1 py-2">
           <div className="whitespace-nowrap text-[10px] text-slate-500">유효슈팅</div>
-          <div className="font-display text-sm font-bold text-sky-300">
+          <div className="font-display whitespace-nowrap text-sm font-bold text-sky-300">
             {match.homeShotsOnTarget} : {match.awayShotsOnTarget}
           </div>
         </div>

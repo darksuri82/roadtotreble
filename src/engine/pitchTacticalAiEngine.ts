@@ -180,10 +180,11 @@ import {
   resolveKeeperDiveSide,
   resolveShotEtaAtKeeper,
   stepKeeperShotSavePose,
+  resolvePassFlightTiming,
 } from './pitchSkillBallPhysics';
 import { resolveLiveFinalBallFocalPref, resolveRunnerReachSec } from './pitchDirectorReach';
 import { meterDist, meterSpeed, PENALTY_BOX_DEPTH, PITCH_LENGTH_M, PITCH_WIDTH_M, rollStopDistance } from './pitchBallRoll';
-import { beginLiveMoment, estimateLiveShotXg, LIVE_MOMENT_MIN_XG } from './pitchLiveResolve';
+import { beginLiveMoment, estimateLiveShotXg, LIVE_MOMENT_MIN_XG, noteLiveMomentStrike } from './pitchLiveResolve';
 import { applyBreakChaseToDefender, resolveBreakChaseFrame } from './pitchBreakChase';
 import type { BreakChaseFrame } from './pitchBreakChase';
 import {
@@ -193,6 +194,15 @@ import {
 } from './pitchIndividualLicense';
 import { LIVE_CONFIDENCE_PASS_LEAN, LIVE_CONFIDENCE_SHOOT_LEAN } from './pitchLiveConfidence';
 import { resolveAttrPac } from './attributeEngine';
+import {
+  ensureCoreAxisLedger,
+  findCoreAxisAgent,
+  findOpponentAce,
+  resolveBreakwaterShadowBlend,
+  resolveCoreAxisStrength,
+  resolveLineMarshalLift,
+  shouldBreakwaterStepIn,
+} from './pitchCoreAxis';
 
 /** Shooting range invariants (normalized 0 = own goal line, 1 = opp goal line; pitch ~105m) */
 /** v12.47 safety first: risk aversion (EPV per unit of fail chance) of a raw reader pressed in his own half. */
@@ -252,6 +262,10 @@ export const BOX_ZONE_MIN_DEPTH = 0.78;
 export const PENALTY_BOX_EDGE_DEPTH = 1 - 16.5 / 105;
 export const FINAL_THIRD_MIN_DEPTH = 0.66;
 export const MAX_BOX_BACKPASS_DIST = 0.18;
+/** v12.84 a ground ball to feet is led by this share of its own travel time (a running man meets it in stride). */
+export const PASS_FEET_LEAD_FLIGHT_SHARE = 0.8;
+/** v12.84 how far inside a line (normalized) a led ball to feet may be aimed, unless he is already there. */
+export const PASS_FEET_LEAD_LINE_MARGIN = 0.08;
 export const MAX_FINAL_THIRD_BACKPASS_DIST = 0.22;
 
 // ============================================================================
@@ -1435,6 +1449,7 @@ export function launchOpenPlayShotOnGoal(
     });
     state.stats.liveShotXgTotal = (state.stats.liveShotXgTotal ?? 0) + liveXg;
     if (liveXg >= LIVE_MOMENT_MIN_XG) beginLiveMoment(state, 'shot', isHome, carrier.slotIndex, liveXg);
+    else noteLiveMomentStrike(state, isHome, liveXg);
   }
   // The attempt counts now; a save is credited by the physics on the keeper's real contact
   recordLiveShot(state, isHome, {
@@ -3071,7 +3086,21 @@ export function executeCarrierUtilityDecision(
     if (dist > reach + 0.04) continue;
 
     // To feet (short lead) or into stride (runner's lead)
-    const leadScale = isRunInBehind ? 0.44 : isBoxCross ? 0.28 : 0.16;
+    // v12.84 "to feet" means where his feet will be when it gets there: a ground ball to a man on the
+    // move is led by its own travel time (a little short of it, so it is never played past him). The
+    // old fixed 0.16 s lead put a running man's ball 2~3 m behind him: he braked, overran it, and it
+    // rolled on to an opponent with nobody near him - a giveaway no pressure explained.
+    const feetLeadSec =
+      !isRunInBehind && !isBoxCross && flightType === 'ground_pass'
+        ? resolvePassFlightTiming(
+            'ground_pass',
+            dist,
+            undefined,
+            undefined,
+            meterDist(mate.x - carrier.x, mate.y - carrier.y),
+          ).duration * PASS_FEET_LEAD_FLIGHT_SHARE
+        : 0;
+    const leadScale = isRunInBehind ? 0.44 : isBoxCross ? 0.28 : Math.max(0.16, feetLeadSec);
     let rawLeadDx = mate.vx * leadScale + (isRunInBehind ? dir * 0.035 : 0);
     let rawLeadDy = mate.vy * leadScale;
     if (!isRunInBehind) {
@@ -3084,6 +3113,11 @@ export function executeCarrierUtilityDecision(
     }
     let destX = clamp(mate.x + rawLeadDx, 0.05, 0.95);
     let destY = clamp(mate.y + rawLeadDy, 0.05, 0.95);
+    if (feetLeadSec > 0.16) {
+      // v12.84 a led ball to feet is never sent on toward a line the man is not already on
+      destX = clamp(destX, Math.min(mate.x, PASS_FEET_LEAD_LINE_MARGIN), Math.max(mate.x, 1 - PASS_FEET_LEAD_LINE_MARGIN));
+      destY = clamp(destY, Math.min(mate.y, PASS_FEET_LEAD_LINE_MARGIN), Math.max(mate.y, 1 - PASS_FEET_LEAD_LINE_MARGIN));
+    }
     // v12.58 the far post: a cross can be hung up beyond the near men to where he can get, on the blind
     // side of his marker (he peels off onto it as it is in the air), when the far post is the freer spot
     let farPostPull = 0;
@@ -4702,6 +4736,46 @@ export function updateTeamAgentsTactical(params: {
     cardHunterIdx = hunter.idx;
   }
 
+  // v12.84.0 the breakwater core axis goes in first on the man carrying it into the danger zone in
+  // front of our box (goal-side, the same two-men-on-the-ball rule; a due booking keeps its man)
+  const breakwater = findCoreAxisAgent(agents, 'breakwater');
+  let breakwaterOnBall = false;
+  if (
+    breakwater &&
+    cardHunterIdx < 0 &&
+    breakwater.slotIndex > 0 &&
+    breakwater.slotIndex !== duelDefenderIdx &&
+    !hasBall &&
+    !state.restart &&
+    noCue &&
+    looseChaserIdx < 0 &&
+    state.ball.ownerTeamIsHome === !isHome &&
+    state.ball.ownerIdx !== null &&
+    state.ball.ownerIdx !== 0 &&
+    shouldBreakwaterStepIn(breakwater, oppAgents[state.ball.ownerIdx])
+  ) {
+    const bwIdx = breakwater.slotIndex;
+    if (!presserIndices.has(bwIdx)) {
+      for (const p of presserIndices) if (p !== primaryPresserIdx) presserIndices.delete(p);
+      presserIndices.add(bwIdx);
+    }
+    if (primaryPresserIdx !== bwIdx) {
+      secondaryPresserIdx = primaryPresserIdx;
+      primaryPresserIdx = bwIdx;
+    }
+    if (coverDefenderIdx === bwIdx) coverDefenderIdx = -1;
+    if (shadowDefenderIdx === bwIdx) shadowDefenderIdx = -1;
+    breakwaterOnBall = true;
+  }
+  {
+    // the onset of each step-in is counted once (telemetry only)
+    const coreLedger = ensureCoreAxisLedger(state);
+    const side = isHome ? 0 : 1;
+    const active = (coreLedger.breakwaterActiveBySide ??= [false, false]);
+    if (breakwaterOnBall && !active[side]) coreLedger.breakwaterStepIns[side] += 1;
+    active[side] = breakwaterOnBall;
+  }
+
   const carrier =
     hasBall && state.ball.ownerTeamIsHome === isHome && state.ball.ownerIdx !== null
       ? agents[state.ball.ownerIdx]
@@ -4755,28 +4829,40 @@ export function updateTeamAgentsTactical(params: {
   const teamCbLineX = getTeamCbLineX(agents, isHome);
   const prevTeamLine = isHome ? state.lastTeamBacklineXHome : state.lastTeamBacklineXAway;
   const ballRetreating = state.ball.vx * dir > 0.025; // ball traveling away from my goal toward opp
+  // v12.84.0 the line commander core axis (while on): one line, readier and harder to step, tighter to it
+  const lineMarshal = resolveLineMarshalLift(agents);
+  const lineDisc = doctrine.lineDiscipline + lineMarshal.discLift;
   const offsideTrapActive =
     !hasBall &&
     noCue &&
-    doctrine.lineDiscipline >= 0.62 &&
+    lineDisc >= 0.62 &&
     (ballRetreating || state.ball.ownerTeamIsHome !== isHome) &&
     getAttackDepth(isHome, teamCbLineX) >= 0.24;
   // v12.42.1 a disciplined line also steps up together as their passer shapes to play it (the trap)
   const trapOnRelease =
     !hasBall &&
     noCue &&
-    doctrine.lineDiscipline >= 0.62 &&
+    lineDisc >= 0.62 &&
     state.ball.ownerTeamIsHome === !isHome &&
-    state.carrierDecisionDelay - state.carrierHoldTimer < TRAP_ON_RELEASE_READ_SEC;
+    state.carrierDecisionDelay - state.carrierHoldTimer < TRAP_ON_RELEASE_READ_SEC * lineMarshal.readWindowMult;
   // ... the higher the line plays, the harder it steps
-  const trapStep = trapOnRelease
-    ? OFFSIDE_TRAP_STEP + Math.max(0, doctrine.defensiveLineOffset) * TRAP_ON_RELEASE_STEP_PER_LINE
-    : OFFSIDE_TRAP_STEP;
+  const trapStep =
+    (trapOnRelease
+      ? OFFSIDE_TRAP_STEP + Math.max(0, doctrine.defensiveLineOffset) * TRAP_ON_RELEASE_STEP_PER_LINE
+      : OFFSIDE_TRAP_STEP) * lineMarshal.trapStepMult;
   const steppedBacklineX = offsideTrapActive
     ? clamp(teamCbLineX + dir * trapStep, 0.16, 0.84)
     : teamCbLineX;
   if (offsideTrapActive && Math.abs(steppedBacklineX - prevTeamLine) > 0.002) {
     state.stats.offsideTrapSteps += 1;
+  }
+  // v12.84.0 each time the line steps up together as their passer shapes to play it (the onset)
+  {
+    const coreLedger = ensureCoreAxisLedger(state);
+    const side = isHome ? 0 : 1;
+    const stepping = offsideTrapActive && trapOnRelease;
+    if (stepping && !coreLedger.trapActiveBySide[side]) coreLedger.trapStepsBySide[side] += 1;
+    coreLedger.trapActiveBySide[side] = stepping;
   }
   if (isHome) state.lastTeamBacklineXHome = steppedBacklineX;
   else state.lastTeamBacklineXAway = steppedBacklineX;
@@ -6250,13 +6336,13 @@ export function updateTeamAgentsTactical(params: {
         Math.sign(anchor.y - 0.5) !== Math.sign(state.ball.y - 0.5);
 
       if (isBacklineDef) {
-        targetX = lerp(targetX, steppedBacklineX, doctrine.lineDiscipline * 0.58);
+        targetX = lerp(targetX, steppedBacklineX, clamp(lineDisc * 0.58 + lineMarshal.pinLift, 0, 0.82));
         targetY = lerp(targetY, clamp(anchor.y + ballSideOffsetY, 0.09, 0.91), 0.45);
         if (weakSideWide) {
           const tuckY = state.ball.y < 0.5 ? 0.68 : 0.32;
           targetY = lerp(targetY, tuckY, 0.45);
         }
-        intent = isCb && doctrine.lineDiscipline > 0.62 ? 'offside_trap_step' : 'hold_shape';
+        intent = isCb && lineDisc > 0.62 ? 'offside_trap_step' : 'hold_shape';
       } else if (
         agent.profile.assignedRole === 'ball_winner_anchor' ||
         agent.profile.assignedRole === 'covering_stopper'
@@ -6324,6 +6410,32 @@ export function updateTeamAgentsTactical(params: {
         jockeyNow = pr.jockey;
         pursuitNow = pr.followVel ?? null;
         if (intent === 'hold_shape' && pr.jockey) intent = 'cover_shadow';
+      }
+      // v12.84.0 the line commander's call: the back-line men not on a runner hold one flat line
+      if (
+        isBacklineDef &&
+        lineMarshal.holdGain > 0 &&
+        !pr.active &&
+        noCue &&
+        (!relSlot || relSlot.role !== 'handoff_mark')
+      ) {
+        targetX = lerp(targetX, steppedBacklineX, lineMarshal.holdGain);
+      }
+      // v12.84.0 the breakwater core axis picks their ace up goal-side as he comes into our half
+      if (agent.profile.coreAxisMode === 'breakwater' && i !== 0 && noCue && !state.restart) {
+        const ace = findOpponentAce(oppAgents);
+        if (ace) {
+          const blend = resolveBreakwaterShadowBlend(
+            getAttackDepth(!isHome, ace.x),
+            resolveCoreAxisStrength(agent.profile),
+          );
+          if (blend > 0) {
+            const mp = goalSideMarkPoint(ace, isHome);
+            targetX = lerp(targetX, mp.x, blend);
+            targetY = lerp(targetY, mp.y, blend);
+            if (intent === 'hold_shape') intent = 'cover_shadow';
+          }
+        }
       }
       // v12.46 the Stones centre-back who stepped into midfield sprints back on the turnover
       {

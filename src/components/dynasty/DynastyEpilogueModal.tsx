@@ -149,6 +149,7 @@ export function DynastyEpilogueModal({
         {/* Body */}
         <div
           ref={scrollRef}
+          data-swipe-body
           className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y break-keep"
         >
           <div className="mx-4 mt-4 overflow-hidden rounded-md border border-line-strong bg-canvas">

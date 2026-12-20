@@ -265,6 +265,7 @@ export function SeasonKickoffModal({
         {/* Scrollable Tab Body */}
         <div
           ref={scrollRef}
+          data-swipe-body
           className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5 space-y-4"
         >
           {/* ═══════════ TAB 1: 개막 브리핑 (구단 · 예산 · 배당 + 신입 유스 하이라이트) ═══════════ */}

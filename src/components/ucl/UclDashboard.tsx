@@ -3447,6 +3447,7 @@ export function UclDashboard() {
                   </div>
                 </div>
 
+                <div data-swipe-body>
                 {squadRightTab === 'tactics' ? (() => {
                   const uclNextOpp =
                     isUserNextMatch && nextHome && nextAway
@@ -3753,6 +3754,7 @@ export function UclDashboard() {
                     </div>
                   </div>
                 )}
+                </div>
               </div>
             </div>
           </div>
