@@ -715,7 +715,9 @@ describe('v12.85.0 the motion library and the small gestures', () => {
   it('14. headless halves: no carrier walks the ball over a line with it at his feet', () => {
     let restarts = 0;
     let atFeet = 0;
-    for (const seedIdx of [6, 7, 8, 9]) {
+    // v12.86: the chance flow is open-loop now, so the halves play out differently; six seeds keep the
+    // sample of restarts comfortably above the floor (the invariant is atFeet === 0).
+    for (const seedIdx of [6, 7, 8, 9, 10, 11]) {
       const s = makeHalf(seedIdx, 'v1285-lineout');
       let ticks = 0;
       while (!s.completed && ticks < MAX_TICKS) {

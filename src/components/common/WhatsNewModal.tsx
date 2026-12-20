@@ -13,7 +13,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.82.0 ~ v12.85.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.83.0 ~ v12.86.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -48,18 +48,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12850' | 'v12840' | 'v12831' | 'v12830' | 'v12820';
+type WhatsNewTabId = 'v12860' | 'v12850' | 'v12840' | 'v12831' | 'v12830';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12860', label: '결과는 경기장에서·중간 합류·드림 매치', badge: '12.86.0' },
   { id: 'v12850', label: '실축 동작 52종·작은 몸짓·오버래핑', badge: '12.85.0' },
   { id: 'v12840', label: '수비 중심축·떨림 없는 연출·격려 효과음', badge: '12.84.0' },
   { id: 'v12831', label: '컵·챔스 전술 리포트·챔스 감독·효과 탭', badge: '12.83.1' },
   { id: 'v12830', label: '경기 중 전술 콘솔·작전 성과 헤드라인', badge: '12.83.0' },
-  { id: 'v12820', label: '2D에 보이는 내 전술·내 전술 흔적', badge: '12.82.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -137,7 +137,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12850');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12860');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -247,10 +247,59 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12860' && (
+            <UpdateSheet
+              version="v12.86.0"
+              isLatest
+              headline="중간에 들어와도, 드림 매치도 결과는 경기장에서"
+              dek="문자 중계에서 2D로 들어오면 그 뒤부터 골 · 선방 · 카드가 경기장에서 정해집니다. 드림 매치도 싱글 경기처럼 경기장에서 결과가 납니다."
+              sections={[
+                {
+                  title: '중간 합류',
+                  body: (
+                    <>
+                      <p>
+                        • 들어온 분까지는 문자 중계에서 본 기록이 남고, 그 뒤는 <strong className="text-emerald-300">경기장에서 일어난 대로</strong> 정해집니다. 2D는 그 시점의 점수 · 슈팅 · xG에서 이어 갑니다.
+                      </p>
+                      <p>
+                        • 들어온 뒤의 경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '드림 매치',
+                  body: (
+                    <>
+                      <p>
+                        • 전 · 후반의 골 · 선방 · 찬스 · 카드 · 평점이 싱글 경기처럼 경기장에서 정해집니다.
+                      </p>
+                      <p>
+                        • 멀티 플레이는 두 화면이 같은 경기를 보도록 방장 기록을 함께 보고, 연장전 · 승부차기는 지금처럼 경기 결과 계산을 따릅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '공격 빈도',
+                  body: (
+                    <>
+                      <p>
+                        • 공격을 만드는 빈도는 <strong className="text-sky-300">양 팀 전력</strong>에서만 나오고, 그 하프에 이미 만든 찬스가 많든 적든 늘거나 줄지 않습니다. 공을 앞쪽에서 오래 가진 팀일수록 자주 공격합니다.
+                      </p>
+                      <p>
+                        • 400하프 비교에서 하프당 골 1.44 → 1.42, 강팀 대 약팀 득실차 1.27 → 1.24로 같은 수준이고, 슈팅은 7.2 → 7.6으로 조금 늘었습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12850' && (
             <UpdateSheet
               version="v12.85.0"
-              isLatest
               headline="경기장에서 진짜 축구 몸짓이 보입니다"
               dek="실축 동작 52종이 상황에 맞게 나오고, 파울 · 수비 성공 · 지시 같은 작은 몸짓이 가끔 보입니다. 측면에서는 풀백이 겹쳐 뛰고, 박스 안 침투는 수비가 짝지어 막습니다."
               sections={[
@@ -493,48 +542,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 탭 · 창 · 시트가 짧게 미끄러지며 바뀝니다. 기기에서 동작 줄이기를 켜면 모두 꺼집니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12820' && (
-            <UpdateSheet
-              version="v12.82.0"
-              headline="고른 전술이 2D 경기에서 보인다"
-              sections={[
-                {
-                  title: '공격 중심축',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-sky-300">피니시</strong>: 박스 안 수비 사이 빈틈 쪽으로 뛰고, 동료는 그가 조금 더 붙어 있어도 마지막 패스를 넣습니다. 공을 뺏기는 장면도 함께 늘어납니다.
-                      </p>
-                      <p>
-                        • <strong className="text-sky-300">측면 크랙</strong>: 측면에서 수비 한 명과 마주 서면 직접 부딪칩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '팀 스타일 폭',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">넓게 · 좁게</strong>: 공을 가졌을 때 윙어와 풀백이 터치라인에 머물거나 하프스페이스로 들어옵니다. 침투 · 박스 쇄도 같은 움직임은 그대로입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '내 전술 흔적',
-                  body: (
-                    <>
-                      <p>
-                        • 경기 후 전술 리포트에 중심축 선수의 <strong className="text-amber-300">터치 비율 · 슈팅 · 돌파 · 패스</strong>가 숫자로 남습니다(2D로 본 구간 기준).
                       </p>
                     </>
                   ),

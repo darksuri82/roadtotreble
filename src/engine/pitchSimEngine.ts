@@ -1062,8 +1062,9 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     boxStallTimer: 0,
     looseBallStallTimer: 0,
     ...(() => {
+      // v12.86 also a first half joined midway (it starts from the minutes before the join)
       const seedHalf2 =
-        config.half >= 2 && typeof initMetrics?.homePossession === 'number';
+        (config.half >= 2 || config.startMinute > 0) && typeof initMetrics?.homePossession === 'number';
       if (!seedHalf2) {
         // v12.32: neutral 12s/12s prior so one early spell can't read 85:15 in the first 10 seconds
         return { homePossTicks: FIRST_HALF_POSSESSION_SEED_SEC, awayPossTicks: FIRST_HALF_POSSESSION_SEED_SEC };
@@ -1628,7 +1629,7 @@ export function syncPitchSimTargetsOnly(
   state.awayXgTarget = params.awayXgTarget;
   if (state.liveResolve) {
     // v12.62 a touchline order, a substitution or a new focus re-plans the rest of the half: the live
-    // chance flow plays for the new volume from here (it was fixed at kick-off)
+    // chance flow builds at the new plan's rate from here (it was fixed at kick-off)
     state.liveXgPaceHome = Math.max(0.2, params.homeXgTarget - (state.liveXgBaseHome ?? 0));
     state.liveXgPaceAway = Math.max(0.2, params.awayXgTarget - (state.liveXgBaseAway ?? 0));
   }
@@ -5097,39 +5098,32 @@ function refreshLiveConversion(state: PitchSimState): void {
 }
 
 /**
- * v12.62 closed loop: the side plays for its chance volume (xG, v12.79 in this match-up's own conversion -
- * the record's xG already holds who shoots and who keeps goal; the pitch plays both for real) and counts
- * what it has made so far, its attacks and its own open play alike. What one attack has been worth to it
- * this half (from a prior of LIVE_ATTACK_XG_PER_CUE) sets how many more it needs: a side whose moves keep
- * breaking down builds more of them, one that already has the chances builds fewer.
+ * v12.86 how many live attacks a side builds in the part of the half being played. It follows the side's
+ * chance volume for it - the expectation both sides' players, tactics, chemistry and managers give (no
+ * draw: nothing about the half is decided), v12.79 in this match-up's own conversion - but only in part
+ * (LIVE_ATTACK_VOLUME_STRENGTH_EXP): the pitch's own players do the rest (a better side's moves, finishers
+ * and keeper are better there), and following it in full would count that edge twice. It is read from
+ * the plan alone: what the half produces never changes it (until v12.85 a side short of its volume was
+ * given more attacks and a side ahead of it fewer).
  */
-function resolveLiveAttackNeed(state: PitchSimState, isHome: boolean): { byVolume: number } {
+export function resolveLiveAttackPlanned(state: PitchSimState, isHome: boolean): number {
   const pace = isHome
     ? state.liveXgPaceHome / (state.liveConvHome ?? 1)
     : state.liveXgPaceAway / (state.liveConvAway ?? 1);
-  const started = isHome ? state.liveAttacksHome : state.liveAttacksAway;
-  const xgSoFar = Math.max(
-    0,
-    (isHome ? state.liveMetrics.homeXg : state.liveMetrics.awayXg) -
-      ((isHome ? state.liveXgBaseHome : state.liveXgBaseAway) ?? 0),
-  );
-  const yieldPerAttack = clamp(
-    (xgSoFar + LIVE_ATTACK_XG_PER_CUE * LIVE_ATTACK_YIELD_PRIOR) / (started + LIVE_ATTACK_YIELD_PRIOR),
-    LIVE_ATTACK_YIELD_MIN,
-    LIVE_ATTACK_YIELD_MAX,
-  );
-  return { byVolume: Math.max(0, pace - xgSoFar) / yieldPerAttack };
+  const spanMin = Math.max(1, state.endMinute - state.startMinute);
+  const rel = Math.max(0, pace) / spanMin / (LIVE_ATTACK_REF_HALF_XG / 45);
+  return LIVE_ATTACKS_PER_HALF_REF * Math.pow(rel, LIVE_ATTACK_VOLUME_STRENGTH_EXP) * (spanMin / 45);
 }
 
-/** v12.55 xG a live attack is worth on average (sets how many attacks a side's chance volume is) ... */
-export const LIVE_ATTACK_XG_PER_CUE = 0.07;
-/** ... and about as many as a half's open play can hold (both sides together). */
+/** v12.86 an average side's chance volume for a half (xG) ... */
+export const LIVE_ATTACK_REF_HALF_XG = 0.6;
+/** ... and the live attacks it builds in one ... */
+export const LIVE_ATTACKS_PER_HALF_REF = 7.5;
+/** ... and how far a side's count follows its volume against that (1 = in full, 0 = not at all). */
+export const LIVE_ATTACK_VOLUME_STRENGTH_EXP = 0.6;
+
+/** v12.55 about as many live attacks as a half's open play can hold (both sides together). */
 export const LIVE_ATTACKS_PER_HALF_CAP = 26;
-/** v12.62 the closed loop's prior: an attack counts as LIVE_ATTACK_XG_PER_CUE until this many have been
- * played, and what one is worth is read inside these bounds (xG). */
-export const LIVE_ATTACK_YIELD_PRIOR = 3;
-export const LIVE_ATTACK_YIELD_MIN = 0.03;
-export const LIVE_ATTACK_YIELD_MAX = 0.16;
 /** v12.55 how hard a side commits to a live attack (attack / counter-sprint urgency, 0..1). */
 export const LIVE_ATTACK_COMMIT_URGENCY = 0.9;
 /** v12.55 a solo run is only on for a carrier who dribbles this well. */
@@ -5260,10 +5254,11 @@ function resolveLiveAttackFinishDepth(route: AttackRouteId): number {
   }
 }
 
-/** v12.55 prior share of open play a side has the ball where a live attack can start ... */
-export const LIVE_ATTACK_ELIGIBLE_SHARE = 0.15;
-/** ... weighted as this much open play (s) before it is measured. */
-export const LIVE_ATTACK_ELIGIBLE_PRIOR_SEC = 6;
+/**
+ * v12.86 the share of a half's clock time a side has the ball where a live attack can start (about what
+ * the pitch gives either side, strong or weak): its planned attacks are spread over that much time.
+ */
+export const LIVE_ATTACK_ELIGIBLE_SHARE = 0.08;
 /** v12.55 never more often than this (attack starts per second of eligible play). */
 export const LIVE_ATTACK_MAX_HAZARD_PER_SEC = 6;
 
@@ -5319,30 +5314,17 @@ function stepLiveChanceFlow(state: PitchSimState): void {
   if (getAttackDepth(isHome, ball.x) < LIVE_ATTACK_MIN_DEPTH) return;
   if (isHome) state.liveEligibleSecHome += dt;
   else state.liveEligibleSecAway += dt;
-  // v12.79 the record's volume in this match-up's own conversion (its xG already holds who shoots and
-  // who keeps goal; the pitch plays both for real)
+  // v12.86 open loop: a steady rate while the side has the ball where a move can start - its planned
+  // attacks over the time either side usually has it there. A side that keeps the ball up there builds
+  // more, one pinned back fewer; the chances it has made so far change nothing.
   const started = isHome ? state.liveAttacksHome : state.liveAttacksAway;
-  const own = resolveLiveAttackNeed(state, isHome);
-  // the attacks a half can hold are few: both sides share the cap by the attacks each has to play for its
-  // volume (v12.79: by need, so the side whose moves a strong back line and keeper keep stopping is not
-  // the one left short)
-  const other = resolveLiveAttackNeed(state, !isHome);
-  const capLeft =
-    (LIVE_ATTACKS_PER_HALF_CAP * (started + own.byVolume)) /
-      Math.max(1e-6, started + own.byVolume + (isHome ? state.liveAttacksAway : state.liveAttacksHome) + other.byVolume) -
-    started;
-  const remaining = Math.min(own.byVolume, capLeft);
-  if (remaining <= 0.05) return;
-  // the open play left this half (s), and the share of it this side has had the ball where a move can
-  // start (measured so far, from a prior): the remaining attacks spread over that time
-  const flowLeftSec = Math.max(0.6, effectiveEnd - 0.4 - minuteNow) * resolveSimSecondsPerMinute(state);
-  const eligibleSec = isHome ? state.liveEligibleSecHome : state.liveEligibleSecAway;
-  const share = clamp(
-    (eligibleSec + LIVE_ATTACK_ELIGIBLE_SHARE * LIVE_ATTACK_ELIGIBLE_PRIOR_SEC) / (state.liveFlowSec + LIVE_ATTACK_ELIGIBLE_PRIOR_SEC),
-    0.03,
-    0.6,
-  );
-  const hazardPerSec = Math.min(LIVE_ATTACK_MAX_HAZARD_PER_SEC, remaining / (flowLeftSec * share));
+  const planned = resolveLiveAttackPlanned(state, isHome);
+  // the attacks a half can hold are few: both sides share the cap by their planned volumes
+  const capShare =
+    (LIVE_ATTACKS_PER_HALF_CAP * planned) / Math.max(1e-6, planned + resolveLiveAttackPlanned(state, !isHome));
+  if (started >= capShare) return;
+  const spanSec = Math.max(1, state.endMinute - state.startMinute) * resolveSimSecondsPerMinute(state);
+  const hazardPerSec = Math.min(LIVE_ATTACK_MAX_HAZARD_PER_SEC, planned / (spanSec * LIVE_ATTACK_ELIGIBLE_SHARE));
   if (nextSimRng(state) >= hazardPerSec * dt) return;
   activateLiveAttackCue(state, isHome);
 }

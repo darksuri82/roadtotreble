@@ -5,6 +5,31 @@
 
 ---
 
+## [v12.86.0] - 2026-12-20 — 결과는 경기장에서 · 중간 합류 · 드림 매치
+
+경기 판정 · 밸런스(공격 빈도). 세이브 구조 불변(`LiveHalfOutcome.fromMinute`는 메모리 전용 선택 필드). 결정론 유지: 새 로직에 `Math.random()` 없음(공격 시작 롤은 기존 `nextSimRng` 1회 그대로).
+
+### 중간에 들어온 하프도 경기장 판정 (`LiveMatchBroadcast.tsx` · `liveResolveMerge.ts` · `pitchSimEngine.ts`)
+- `liveResolveActive`가 싱글(`gameCtx`) 전 · 후반 전체로 확장(전에는 0분 · 46분 시작만). 문자 중계 재진입(`ENTER_LIVE_BROADCAST_FROM_STREAM`, `resumeFromMinute`)은 `liveJoinMinute`로 표시.
+- `LiveHalfOutcome.fromMinute`: `mergeLiveHalfEvents`가 `fromMinute < minute ≤ upToMinute` 구간의 기록 라이브 종류(골 · 선방 · 찬스 · VAR · 카드)만 경기장 것으로 바꾸고, 합류 전 기록은 유지. 목록도 합류 전 기록을 그대로 보여 줌.
+- 경기장은 합류 시점의 기록 점수(`goalsBeforePitch`, 첫 프레임에 보이는 목록이 아니라 기록에서 직접 셈)와 슈팅 · 유효 · xG · 점유의 합류 전 몫(`joinedMetrics`, 분 비례)에서 시작 → `applyLiveFirstHalf` · `applyLiveSecondHalf`의 지표 합산이 그대로 맞음. 전반 합류의 점유 사전값도 시드(`seedHalf2` 조건에 `startMinute > 0`).
+- 라이브 모드는 `filterLiveResolveScheduledEvents`로 기록 카드를 빼므로 합류 뒤 `tryBeginCardFoul`(경고 연출)이 돌지 않음. 합류 전 경고는 `createPitchDisciplineState`가 그대로 셈(두 번째면 퇴장).
+
+### 드림 매치 경기장 판정 (`DreamMatchArena.tsx` · `LiveMatchBroadcast.tsx` · `liveResolveMerge.ts`)
+- `LiveMatchBroadcastOverride.applyLiveHalfOutcome?` 추가, `applyLiveHalfOutcome = override ? override.applyLiveHalfOutcome ?? null : gameCtx…`. 드림 매치만 연결, `MultiplayerArena` · `MpLeagueH2HView`는 없음(두 화면 동일 경기 유지).
+- 공용 `applyLiveHalfToHalftime(halftime, outcome)`(싱글 리듀서와 같은 페이즈 가드). 즉시 종료는 같은 클릭에서 커밋하므로 `liveAppliedRef`(`base === liveHalftime`일 때 `next` 사용)로 방금 적용한 하프를 읽음.
+- 연장전 · 승부차기는 싱글 · 드림 모두 기존 계산(엔진 시뮬 → 연출) 유지.
+
+### 라이브 공격 빈도: 폐루프 제거 (`pitchSimEngine.ts`)
+- 삭제: `resolveLiveAttackNeed`(남은 xG ÷ 적응 효율, `LIVE_ATTACK_YIELD_PRIOR/MIN/MAX`, `LIVE_ATTACK_XG_PER_CUE`, `LIVE_ATTACK_ELIGIBLE_PRIOR_SEC`) — 만든 xG가 기대치보다 적으면 공격을 더, 많으면 덜 만들던 되먹임.
+- 신규 `resolveLiveAttackPlanned`: `LIVE_ATTACKS_PER_HALF_REF 7.5 × (분당 기대 xG ÷ 기준 0.6/45)^0.6 × (구간 분/45)`(`LIVE_ATTACK_VOLUME_STRENGTH_EXP 0.6` — 경기장 선수 능력과의 이중 반영 방지). 기대 xG는 기존대로 엔진의 `computeExpectedGoals` 기대값(난수 없음) − 하프 시작 xG, ÷ `liveConv`.
+- `stepLiveChanceFlow`: 공격 가능 위치 보유 중 일정 위험률 `planned ÷ (구간 초 × LIVE_ATTACK_ELIGIBLE_SHARE 0.08)`(상한 6/s), 캡 26은 계획 비율로 나눔. 지금까지 만든 xG · 공격 수 · 측정 점유를 읽지 않음.
+- 측정(실제 구단 20대진 × 20시드 = 400하프, 각 리그 1위 · 최하위 · 중위 · 1·2위, 같은 시드): 하프당 골 1.44 → 1.42(±0.06), 슈팅 7.19 → 7.65, 유효 3.43 → 3.58, xG 1.01 → 1.07, 라이브 공격 14.2 → 15.7, 하프 길이 111.5 → 114.8초. 1위 대 최하위 하프 득실차 1.27 → 1.24, 강팀 하프 승/무/패 72/25/2 → 70/24/6%. 첫 시도(공격 수 = 기대 xG ÷ 0.07, 기대 점유에 비례한 시간에 분배)는 200하프에서 골 1.40 → 1.18이라 기각.
+
+### 테스트 · 범위 정리
+- 신규 `v1286LiveDecidedHalves.test.ts`(9) · `v1286Release.test.ts`. `v1279` 문자열 핀은 새 캡 식으로, `v1285` 14번(무압박 발밑 라인아웃 0)은 시드 4 → 6개(공격 빈도가 바뀌어 하프 전개가 달라졌고 재시작 표본이 하한 8에 걸림; 불변식 `atFeet === 0`은 그대로).
+- 기록 카드를 실제 태클로 보여 주는 연출(`tryBeginCardFoul`)이 도는 곳: 멀티 플레이 전 · 후반과 모든 모드의 연장전. v12.85의 27.5 → 16.7% 측정(`v1235` 17번)은 이 대본 경로 기준이며, 처음부터 본 싱글 하프는 v12.56부터 이 연출을 쓰지 않음.
+
 ## [v12.85.0] - 2026-12-20 — 실축 동작 52종 · 작은 몸짓 · 오버래핑
 
 기능 추가 · 연출 · 선수 지능 · 버그 수정. 세이브 구조 불변(새 상태 `overlapCall` · 통계 `overlapWaits`는 선택 필드, 시뮬 상태 전용). 결정론 유지: 새 로직에 `Math.random()` 없음 — 동작 · 몸짓은 해시 롤(난수 소비 0), 오버래핑 대기 의지만 `nextSimRng`. 동작 · 몸짓 레이어를 끈 경기와 켠 경기의 트레이스 · `rngState` · 통계 · `liveEvents` · 에이전트가 일치(새 패리티 테스트), 1x/2x/4x 배치 결과 일치.

@@ -2093,10 +2093,10 @@ export interface PitchSimState {
   liveXgPaceHome: number;
   liveXgPaceAway: number;
   /** v12.79 how each side's chances convert against the keeper it faces (its live chance volume is the
-   * record's over this; refreshed once a match minute) */
+   * plan's over this; refreshed once a match minute) */
   liveConvHome?: number;
   liveConvAway?: number;
-  /** v12.62 each side's xG on the board when the half started (the chance flow counts what it has made since). */
+  /** v12.62 each side's xG on the board when the half started (its planned volume is the plan's xG beyond it). */
   liveXgBaseHome?: number;
   liveXgBaseAway?: number;
   handledEventKeys: Set<string>;
