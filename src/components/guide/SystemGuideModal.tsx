@@ -1539,6 +1539,26 @@ export function SystemGuideContent({
                 </li>
               </ul>
             </div>
+            <div className="rounded-md border border-emerald-400/25 bg-emerald-500/10 p-2.5 text-[11px]">
+              <div className="font-bold text-emerald-200">실축 동작 52종 · 작은 몸짓 · 오버래핑 (v12.85)</div>
+              <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
+                <li>
+                  <strong className="text-white">실축 동작</strong>: 퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5종. 거리 · 각도 · 압박 · 몸 방향이 맞을 때만 나오고, 경기 결과에는 영향이 없습니다.
+                </li>
+                <li>
+                  <strong className="text-white">작은 몸짓</strong>: 태클 성공의 주먹, 파울 당한 선수의 찡그림과 항의, 파울한 선수의 펼친 두 손, 골키퍼 손짓 지시, 공 없는 쪽 센터백의 라인 올리기 · 마크 짚기, 동료끼리 엄지 · 박수 · 미안 손짓. 경기당 25번 안팎이고 공을 가진 선수는 하지 않습니다.
+                </li>
+                <li>
+                  <strong className="text-white">오버래핑</strong>: 상대 진영 측면에서 앞이 막힌 윙어는 뒤에서 올라오는 풀백을 보면 공을 잠깐 지켜 겹쳐 뛸 시간을 벌어 줍니다(패스 · 시야가 좋을수록 자주). 겹쳐 뛰지 않는 풀백은 바로 뒤에서 받쳐 줍니다.
+                </li>
+                <li>
+                  <strong className="text-white">박스 침투 · 박스 마크</strong>: 측면 깊숙이 공이 있으면 스트라이커가 박스로 들어가고, 수비는 박스 안 침투자를 한 명씩 짝지어 골문 쪽에서 잡습니다.
+                </li>
+                <li>
+                  <strong className="text-white">라인 앞 판단</strong>: 아무도 붙지 않았는데 드리블로 공을 끌고 라인 밖으로 나가지 않습니다. 라인이 가까우면 꺾거나 공을 세웁니다.
+                </li>
+              </ul>
+            </div>
             <div className="rounded-md border border-sky-400/25 bg-sky-500/10 p-2.5 text-[11px]">
               <div className="font-bold text-sky-200">수비 중심축 · 떨림 없는 연출 · 격려 색과 소리 (v12.84)</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">

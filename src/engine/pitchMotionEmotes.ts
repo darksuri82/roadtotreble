@@ -114,7 +114,7 @@ function initEmoteState(state: PitchSimState): PitchMotionEmoteState {
     flight: null,
     lastPass: null,
     beat: -1,
-    manAt: new Array<number>(22).fill(0),
+    manAt: Array.from({ length: 22 }, () => 0),
     callAt: [0, 0],
     queue: [],
   };

@@ -123,6 +123,7 @@ import {
   drawPixelGoalsFrontLayer,
   resolveStadiumMowPattern,
   drawStadiumLiveDetails,
+  LED_GOAL_BOARD_SEC,
   drawStadiumWorldShadows,
   PitchStadiumRenderer,
   type StadiumShadowPlayerInput,
@@ -1364,6 +1365,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let prevRevealTraumaKey = '';
     // Crowd excitement (0..1) driving the terrace cheer wave & camera-flash storm (decays ~0.32/s)
     let crowdExcitement = 0;
+    // v12.85 the LED boards show the scoring side's colour for a few seconds after a goal
+    let ledGoalIsHome = false;
+    let ledGoalAt = -1;
+    const ledGoalBoard = { color: '', age: 0 };
+    // v12.85 name pill text widths (measureText once per name and font, not twice a frame per pill)
+    const namePillWidthCache = new Map<string, number>();
+    const namePillFocalWidthCache = new Map<string, number>();
     // v12.57 the event feed: sound and the live-play impact effects (read-only on the sim, no RNG)
     const eventFeed = createPitchMatchEventFeed();
     const feedEvents: PitchFeedEvent[] = [];
@@ -2084,6 +2092,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         if (scripted) continue;
         if (e.kind === 'goal') {
           crowdExcitement = 1;
+          ledGoalIsHome = e.isHome;
+          ledGoalAt = sim.simTime;
           fxPool.spawn({ kind: 'goal_confetti', x: e.x, y: e.y, z: Math.max(0.08, sim.ball.z), speedMult: curSpeed });
           fxPool.spawn({ kind: 'impact_flash', x: e.x, y: e.y, z: Math.max(0.08, sim.ball.z), speedMult: curSpeed });
           triggerMicroCameraShake(cameraState, 'goal', curSpeed);
@@ -2722,6 +2732,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           crowdExcitement,
           sim.director?.outcome === 'goal' ? 1 : sim.director?.outcome === 'save' ? 0.8 : 0.6,
         );
+        if (sim.director?.outcome === 'goal') {
+          ledGoalIsHome = sim.director.isHomeAttack;
+          ledGoalAt = sim.simTime;
+        }
         if (sim.director?.outcome === 'save') {
           fxPool.spawn({
             kind: 'save_starburst',
@@ -3751,11 +3765,22 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           );
         }
 
+        const ledGoalAge = ledGoalAt >= 0 ? sim.simTime - ledGoalAt : -1;
+        if (ledGoalAge >= 0 && ledGoalAge < LED_GOAL_BOARD_SEC) {
+          ledGoalBoard.color = ledGoalIsHome ? homeFill : awayFill;
+          ledGoalBoard.age = ledGoalAge;
+        } else if (ledGoalAge < 0 || ledGoalAge > LED_GOAL_BOARD_SEC + 1) {
+          ledGoalAt = -1;
+        }
         drawStadiumLiveDetails(ctx, proj, {
           simTime: sim.simTime,
           theme: curFinalTheme,
           speedMult: curSpeed,
           crowdExcitement,
+          homeColor: homeFill,
+          awayColor: awayFill,
+          isBigMatch: sim.isBigMatch,
+          goalBoard: ledGoalAge >= 0 && ledGoalAge < LED_GOAL_BOARD_SEC ? ledGoalBoard : null,
         });
 
         if (curSpeed !== 4 && sim.activeSkillMove) {
@@ -4358,6 +4383,19 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         };
         const NAME_PILL_FONT = '700 8.5px system-ui, sans-serif';
         const NAME_PILL_FOCAL_FONT = '800 9px system-ui, sans-serif';
+        const measureNamePillText = (text: string, focal: boolean): number => {
+          const cache = focal ? namePillFocalWidthCache : namePillWidthCache;
+          let w = cache.get(text);
+          if (w === undefined) {
+            if (cache.size > 256) cache.clear();
+            ctx.save();
+            ctx.font = focal ? NAME_PILL_FOCAL_FONT : NAME_PILL_FONT;
+            w = ctx.measureText(text).width;
+            ctx.restore();
+            cache.set(text, w);
+          }
+          return w;
+        };
         const NAME_PILL_KIT_BAR_W = 3.5;
         // v12.47 user pill = deep navy with the team-mark bar; opponent pill = dark wine with a rose
         // bar (crimson for their focal point)
@@ -4396,10 +4434,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           if (tx < 24 || tx > width - 24 || ty < 22 || ty > height - 16 || inCenterRadar) {
             return null;
           }
-          ctx.save();
-          ctx.font = options.isFocal ? NAME_PILL_FOCAL_FONT : NAME_PILL_FONT;
-          const textW = ctx.measureText(text).width;
-          ctx.restore();
+          const textW = measureNamePillText(text, options.isFocal === true);
           const hasRoleDot = Boolean(
             !options.isFocal && options.roleStyle && options.roleStyle.category !== 'default',
           );
@@ -4417,7 +4452,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const isUserPill = options.isUserTeam === true && userMarkPalette !== null;
           const kitBarW = NAME_PILL_KIT_BAR_W;
           const extraW = (hasRoleDot ? 15 : 8) + kitBarW;
-          const pillW = Math.round(ctx.measureText(text).width + extraW);
+          const pillW = Math.round(measureNamePillText(text, options.isFocal === true) + extraW);
           const pillH = 13;
           const pillX = Math.round(tx - pillW * 0.5);
 

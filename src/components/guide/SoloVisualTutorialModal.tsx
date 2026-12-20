@@ -60,6 +60,25 @@ const V1279_CONFIDENCE = [
 ] as const;
 const V1279_MOMENTS = ['격려 적중', '총공세 적중', '잠그기 성공', '조커 적중'] as const;
 
+/** v12.85 card: four of the new motions and one small gesture (module constants, so the sprites bake once). */
+const V1285_ACTIONS = [
+  { action: 'trap_half_turn_open', label: '하프 턴', position: 'MF' },
+  { action: 'shot_trivela_outside', label: '아웃프런트 슛', position: 'FW' },
+  { action: 'gk_fingertip_post', label: '핑거팁', position: 'GK' },
+  { action: 'cb_line_push_up', label: '라인 올려', position: 'DF' },
+] as const;
+const V1285_LOOK = makePlayerAppearance('M', 2, 'short_neat', 'black', 'normal');
+/** v12.85 card: the 52 motions by family, then the small gestures counted apart. */
+const V1285_FAMILIES = [
+  { label: '퍼스트 터치', n: 7 },
+  { label: '드리블', n: 8 },
+  { label: '몸싸움', n: 5 },
+  { label: '슈팅', n: 14 },
+  { label: '패스', n: 8 },
+  { label: '수비', n: 5 },
+  { label: '골키퍼', n: 5 },
+] as const;
+
 /** v12.76 card: the wrong-foot fall, the shoulder bump and two ways out of the press (module constants). */
 /** v12.78 card: the free-kick taker and the keeper's save steps (module constants, so the sprites bake once). */
 const V1278_ACTIONS = [
@@ -1154,6 +1173,64 @@ function Step5Visual() {
               </span>
             </div>
           </div>
+        </div>
+
+        {/* v12.85.0: 실축 동작 52종 · 작은 몸짓 · 오버래핑 미니 도식 */}
+        <div className="sm:col-span-6 rounded-md bg-panel p-2.5 space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-bold">
+            <span className="text-slate-300">실축 동작 52종 · 작은 몸짓 · 오버래핑</span>
+            <span className="hud-chip border-emerald-400/40 bg-emerald-500/12 text-emerald-200 whitespace-nowrap">
+              v12.85
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-[9px] font-bold" aria-hidden="true">
+            {V1285_FAMILIES.map(({ label, n }) => (
+              <span key={label} className="rounded bg-canvas px-1.5 py-0.5 text-slate-300 whitespace-nowrap">
+                {label} <span className="tabular-nums text-emerald-300">{n}</span>
+              </span>
+            ))}
+            <span className="rounded border border-sky-400/35 bg-sky-500/12 px-1.5 py-0.5 text-sky-200 whitespace-nowrap">
+              + 작은 몸짓 <span className="tabular-nums">18</span>
+            </span>
+          </div>
+          <div className="flex flex-wrap items-end gap-1.5" aria-hidden="true">
+            {V1285_ACTIONS.map(({ action, label, position }) => (
+              <div key={action} className="flex flex-col items-center gap-0.5 rounded bg-canvas px-1 pt-1 pb-0.5">
+                <PixelPlayerSpriteSvg
+                  playerId={`tutorial-v1285-${action}`}
+                  nationalityCode="KR"
+                  position={position}
+                  kitPrimary={position === 'GK' ? '#15803d' : '#1d4ed8'}
+                  kitSecondary="#f8fafc"
+                  action={action}
+                  scale={1}
+                  frameMs={120}
+                  appearance={V1285_LOOK}
+                  className="pixel-crisp h-auto max-h-[48px] w-auto"
+                />
+                <span className="text-[9px] font-bold text-slate-400 whitespace-nowrap">{label}</span>
+              </div>
+            ))}
+            <svg
+              viewBox="0 0 96 52"
+              className="h-[52px] w-[96px] shrink-0 rounded bg-canvas"
+              aria-hidden="true"
+            >
+              <rect x="0" y="0" width="96" height="52" fill="#14532d" opacity="0.55" />
+              <line x1="0" y1="6" x2="96" y2="6" stroke="#e2e8f0" strokeOpacity="0.55" strokeWidth="1" />
+              <path d="M18 34 C 34 10, 56 8, 82 14" fill="none" stroke="#7dd3fc" strokeWidth="1.5" strokeDasharray="3 2" />
+              <path d="M79 11 L84 14 L79 17" fill="none" stroke="#7dd3fc" strokeWidth="1.5" />
+              <circle cx="52" cy="26" r="4" fill="#1d4ed8" stroke="#f8fafc" strokeWidth="1" />
+              <circle cx="57" cy="29" r="1.8" fill="#f8fafc" />
+              <circle cx="18" cy="36" r="4" fill="#1d4ed8" stroke="#7dd3fc" strokeWidth="1" />
+              <circle cx="66" cy="24" r="4" fill="#b91c1c" stroke="#f8fafc" strokeWidth="1" />
+              <text x="47" y="44" fill="#cbd5e1" fontSize="7" fontWeight="700">W</text>
+              <text x="12" y="49" fill="#7dd3fc" fontSize="7" fontWeight="700">FB</text>
+            </svg>
+          </div>
+          <p className="text-[10px] leading-snug text-slate-400 break-keep">
+            동작은 상황이 맞을 때만 나옵니다. 측면에서 앞이 막힌 윙어는 공을 지키며 풀백이 바깥으로 겹쳐 뛸 시간을 벌어 줍니다.
+          </p>
         </div>
 
         {/* v12.79.0: 2D 결정력 맞춤 · 선수 자신감 · 지휘 연결 미니 도식 */}

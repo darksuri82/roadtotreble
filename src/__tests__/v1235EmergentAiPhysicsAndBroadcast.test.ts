@@ -1054,7 +1054,12 @@ describe('v12.35.0 broadcast rhythm', () => {
     // window, so three seeds could all fall to the ribbon (v12.49 6/12 extra seeds played, v12.48 1/12)
     // v12.51 sixteen seeds: a full-back booked in a 10 s window meets their man on the ball in about one
     // half in seven (40 seeds: v12.50 7/40, v12.51 5/40), and the first eight all fell to the ribbon
-    const seeds = 'abcdefghijklmnop'.split('').map((s) => `v1235-card-${s}`);
+    // v12.85 forty seeds: with full-backs overlapping and supporting more, the booked full-back meets
+    // their man on the ball in the window less often (120 seeds: v12.84 33, v12.85 20) and the first
+    // sixteen all fell to the ribbon
+    const seeds = Array.from({ length: 40 }, (_, k) =>
+      k < 16 ? `v1235-card-${'abcdefghijklmnop'[k]}` : `v1235-card-x${k}`,
+    );
     for (const seed of seeds) {
       const sim = makeSim(seed, [yellow]);
       const kinds: string[] = [];
@@ -1116,7 +1121,7 @@ describe('v12.35.0 broadcast rhythm', () => {
     // v12.48 the cut is a real challenge on their man on the ball: a full-back whose flank the ball never
     // reaches inside the window is booked by the ribbon alone (about half of all bookings are played)
     expect(cuts).toBeGreaterThanOrEqual(1);
-  }, 60000);
+  }, 120000);
 
   it('18. a goal is celebrated: reveal >= 2.2s, the scorer wheels away and two team-mates run to him; the score is the record', () => {
     expect(GOAL_REVEAL_SEC).toBeGreaterThanOrEqual(2.2);

@@ -52,7 +52,9 @@ export type TacticalPhaseLabel =
   | '전진 드리블'
   | '측면 돌파'
   // v12.56 a run past two or three men
-  | '연속 돌파';
+  | '연속 돌파'
+  // v12.85 the winger holds the ball for the full-back's overlap
+  | '오버래핑';
 
 export type FormationPhaseMode =
   | 'buildup'

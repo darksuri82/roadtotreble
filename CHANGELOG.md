@@ -5,6 +5,40 @@
 
 ---
 
+## [v12.85.0] - 2026-12-20 — 실축 동작 52종 · 작은 몸짓 · 오버래핑
+
+기능 추가 · 연출 · 선수 지능 · 버그 수정. 세이브 구조 불변(새 상태 `overlapCall` · 통계 `overlapWaits`는 선택 필드, 시뮬 상태 전용). 결정론 유지: 새 로직에 `Math.random()` 없음 — 동작 · 몸짓은 해시 롤(난수 소비 0), 오버래핑 대기 의지만 `nextSimRng`. 동작 · 몸짓 레이어를 끈 경기와 켠 경기의 트레이스 · `rngState` · 통계 · `liveEvents` · 에이전트가 일치(새 패리티 테스트), 1x/2x/4x 배치 결과 일치.
+
+### 실축 동작 52종 (`pitchMotionLibrary.ts` · `pitchSdMotionLibraryPoses.ts` · `pitchMotionDress.ts` 신규 · `pitchSimTypes.ts` · `pitchPixelSprites.ts` · `pitchSimEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchGoalkeeperEngine.ts`)
+- `V1285_MOTION_FAMILIES` 7계열: first_touch 7 · dribble 8 · shield 5 · shooting 14 · passing 8 · defending 5 · keeper 5. `PITCH_SPRITE_ACTIONS` 140 → 210(+52 동작, +18 몸짓), 전부 on-demand 베이크(`gk_sidestep_shuffle` 이후 171종), 프레임 6/8/10, 4-연결 실루엣 · 이웃 프레임 중복 없음 · 첫 프레임 해시 고유.
+- 선택기: `resolveShotBodyVariant`(거리 · 각도 · 공 높이 · 막는 수비 · 몸 방향), `resolvePassBodyVariant`, `resolveFirstTouchBodyVariant`(압박 거리), `resolveCarrierMotionVariant`, `resolveTackleBodyVariant`, `resolveKeeperSaveBodyVariant` · `resolveKeeperPunchBody` · `resolveDefensiveHeaderBody` · `resolveLineFoldBody` · `resolveDuelSwerveBody`. 고정 스텝 뒤 `stepMotionDress(state, effDt)`가 `motionVariant`만 입힘(렌더 전용, `MOTION_DRESS_CONFIG`로 끄기 가능).
+- 킥오프 프리웜 < 40ms, 단일 동작 베이크 < 25ms(테스트).
+
+### 작은 몸짓 · 표정 +18 (`pitchMotionEmotes.ts` · `pitchSdEmotePoses.ts` 신규 · `pitchSdSpriteRig.ts`)
+- `V1285_EMOTE_FAMILIES`: reaction 6(주먹 · 항의 · 펼친 손 · 머리 감싸기 · 통증 · 휘젓기) · celebration 4 · command 4(GK 지시 · GK 박수 · CB 라인 올리기 · CB 마크 짚기) · teammate 4(고마움 · 엄지 · 박수 · 미안). 얼굴 `pain` · `dejected` 추가.
+- `stepMotionEmotes`: 이벤트 큐 → 지연 재생(`drainQueue`는 그 사이 다른 몸짓을 한 선수 큐 버림), 선수별 간격, 공 가진 선수 · 속도 게이트 제외(베이스 동작 위 몸짓은 예외). 지시 간격 `EMOTE_CALL_GAP_SEC 15`, GK 지시 0.04 · CB 라인 0.12 · CB 마크 0.1.
+- 측정(24하프): 몸짓 305회(경기당 약 25), 선수-틱의 0.354%, 15종 모두 발생. 라이브러리 동작 52종 중 45종 발생.
+
+### 라인 밖으로 끌고 나가기 (`pitchLineAwareness.ts` 신규 · `pitchSimEngine.ts` · `pitchTacticalAiEngine.ts`)
+- `predictTouchRestPoint`로 다음 터치의 정지 지점이 라인 밖이면 꺾기 · 세우기 · 골라인 앞 끌어 돌리기(`lineGuardTouches` · `lineGuardBylineFolds` · `keepInSlides`), `TIMED_RUN_START_MAX_BEYOND`. 무압박 발밑 라인아웃 30하프 0건(드리블 넉온 포함 0).
+
+### 오버래핑 · 풀백 받쳐 주기 · 스트라이커 박스 · 박스 마크 (`pitchTacticalAiEngine.ts` · `pitchRelationalSpatialAi.ts` · `pitchSimTypes.ts`)
+- 오버래핑 대기: `executeCarrierUtilityDecision`에서 `resolveOverlapWait`(깊이 0.46~0.86, |y−0.5| ≥ 0.18, 앞 2~14m 수비 · 3m 이내 없음, 같은 쪽 풀백 2~24m 뒤 2.5m/s+ 전진) × `resolveOverlapWaitWill`(0.3 + 0.45·smoothstep((PAS·0.6+IQ·0.4−68)/22)) → `check_and_shield` 0.45~0.85초(`OVERLAP_WAIT_MAX_SEC`, v1228 범위) + `state.overlapCall`(풀백 지정, +1.2초). 라벨 `오버래핑`(`TacticalPhaseLabel` 추가).
+- `isWideBackOverlapOn`(호출 · 레스트 디펜더 제외 · 2.4초 윈도 롤, 비중 0.22 + overlapBias·0.45 + flankBias·0.22), `isMidfieldUnderlapOn`(CM만), `isWideBackSupportBehind`(`WIDE_BACK_SUPPORT_GAP 0.085`). 스트라이커는 오버랩/언더랩 제외 → 박스 크래시 · 뒷공간 런.
+- 박스 마크: `computeDefensiveRelationalPlan` 2b단계, 공이 우리 진영 깊이 ≤ 0.3 · 측면 ≥ 0.16이면 박스 러너 최대 4명 × 빈 마커 최대 7명 min-cost 매칭(`BOX_MARK_*`, 비마커 +0.05), `handoff_mark` 0.42 블렌드 골문 쪽 지점.
+- 측정(같은 시드 40하프): 측면 공 박스 안 공격수 0.81 → 0.87, 풀백 오버랩 틱 0.007 → 0.022, 슈팅 블록 16 → 28%, 골 · 슈팅 49 · 278 → 45 · 277(인플레 없음). v1254 패스 성공률 0.85(상한 0.87 안).
+
+### 경기장 · 렌더 (`pitchStadiumRenderer.ts` · `PitchMatch2D.tsx`)
+- LED 캠페인 로테이션: `resolveLedRotation`(8초 슬롯 · 0.4초 와이프, 슬롯 0은 베이크 그대로라 그리지 않음), 골 뒤 6초 득점 팀 색 셰브런(`LED_GOAL_BOARD_SEC`, 처음 2초 깜빡임). 더그아웃 구간은 비움(`resolveDugoutCut`, `STADIUM_DUGOUT_XS`). 톤 캐시 · 필드 비교로 프레임당 할당 없음, 4배속 생략.
+- 이름 알약 폭: 텍스트 · 폰트별 캐시(`measureNamePillText`, 256 상한) — 프레임마다 알약당 `measureText` 2회 → 처음 한 번.
+- 아이콘만 있던 닫기 버튼 5곳 `aria-label`(`UclLeaguePhaseStandingsModal` · `MpPostMatchManagerPopup` · `SquadManagerModal` · `SeasonDashboard` 빠른 진행 · `RouletteReelsView` 임시 배치 해제).
+
+### 테스트
+- 신규 `v1285MotionLibraryAndGestures.test.ts`(16) · `v1285OffBallIntelligence.test.ts`(5) · `v1285StadiumLedAndRender.test.ts`(4) · `v1285Release.test.ts`. 스프라이트 수 핀(v1237 · v1238 · v1242 · v1244 · v1258) 갱신.
+- 부수 효과(측정): 풀백이 오버랩 · 받쳐 주기로 더 자주 올라가 있어, 경고 기록을 경기장에서 실제 태클로 연출하는 비율이 120시드 27.5% → 16.7%(나머지는 지금처럼 다음 정지 때 리본으로 표시). `v1235` 17번은 시드 16 → 40(이전 버전들과 같은 방식), `v811` 14번은 루프 상한 6000 → 7200틱(하프 평균 105.7 → 105.4초로 그대로, 이 시드는 104.4초).
+
+---
+
 ## [v12.84.0] - 2026-12-20 — 수비 중심축 · 떨림 없는 연출 · 격려 효과음
 
 기능 추가 · 연출 · 버그 수정. 결과 공식 · 세이브 구조 불변(새 필드는 모두 선택 필드, 옛 세이브는 그대로 읽힘). 결정론 유지: 새 2D 로직에 `Math.random()` 없음, 고정 스텝 그대로라 같은 시드는 배속과 무관하게 같은 결과(수비 중심축 경기 두 번 재생 일치를 새 테스트로 확인).

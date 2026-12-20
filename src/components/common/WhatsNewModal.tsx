@@ -13,7 +13,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.81.0 ~ v12.84.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.82.0 ~ v12.85.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -48,18 +48,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12840' | 'v12831' | 'v12830' | 'v12820' | 'v12810';
+type WhatsNewTabId = 'v12850' | 'v12840' | 'v12831' | 'v12830' | 'v12820';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12850', label: '실축 동작 52종·작은 몸짓·오버래핑', badge: '12.85.0' },
   { id: 'v12840', label: '수비 중심축·떨림 없는 연출·격려 효과음', badge: '12.84.0' },
   { id: 'v12831', label: '컵·챔스 전술 리포트·챔스 감독·효과 탭', badge: '12.83.1' },
   { id: 'v12830', label: '경기 중 전술 콘솔·작전 성과 헤드라인', badge: '12.83.0' },
   { id: 'v12820', label: '2D에 보이는 내 전술·내 전술 흔적', badge: '12.82.0' },
-  { id: 'v12810', label: '늦게 핀 꽃·은퇴 연기·만료 선수 협상', badge: '12.81.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -137,7 +137,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12840');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12850');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -247,10 +247,79 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12850' && (
+            <UpdateSheet
+              version="v12.85.0"
+              isLatest
+              headline="경기장에서 진짜 축구 몸짓이 보입니다"
+              dek="실축 동작 52종이 상황에 맞게 나오고, 파울 · 수비 성공 · 지시 같은 작은 몸짓이 가끔 보입니다. 측면에서는 풀백이 겹쳐 뛰고, 박스 안 침투는 수비가 짝지어 막습니다."
+              sections={[
+                {
+                  title: '실축 동작 52종',
+                  body: (
+                    <>
+                      <p>
+                        • <strong className="text-emerald-300">퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5</strong>. 등지고 받기 · 하프 턴, 감아차기 · 아웃프런트 · 칩샷 · 토킥, 얼리 크로스 · 컷백, 스탠딩 태클 · 몸 막기, 핑거팁 · 양손 펀칭 등이 거리 · 각도 · 압박 · 몸 방향에 맞을 때만 나옵니다.
+                      </p>
+                      <p>
+                        • 동작은 처음 쓰일 때 그려 두므로 킥오프가 느려지지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '작은 몸짓 · 표정',
+                  body: (
+                    <>
+                      <p>
+                        • 파울을 당하면 얼굴을 찡그리고, 파울한 선수는 두 손을 펴 보이며 억울해합니다. 태클에 성공하면 주먹을 쥐고, 큰 기회를 놓치면 머리를 감쌉니다.
+                      </p>
+                      <p>
+                        • 골키퍼가 손짓으로 지시하고, 공 없는 쪽 센터백이 라인을 올리거나 마크를 짚어 줍니다. 동료끼리 엄지 · 박수 · 미안 손짓을 주고받습니다. 경기당 25번 안팎, 공을 가진 선수는 하지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '오버래핑 · 박스 침투',
+                  body: (
+                    <>
+                      <p>
+                        • 측면에서 공을 잡은 윙어가 풀백이 겹쳐 올라올 시간을 잠깐 벌어 줍니다(패스 · 시야가 좋을수록 자주). 풀백이 겹쳐 뛰는 시간이 약 3배입니다.
+                      </p>
+                      <p>
+                        • 측면 크로스 상황에서 스트라이커가 박스로 들어가고, 수비는 박스 안 침투자를 한 명씩 짝지어 잡습니다. 슈팅 블록 16% → 28%이고, 골 · 슈팅 수는 비슷합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '라인 밖으로 끌고 나가기',
+                  body: (
+                    <>
+                      <p>
+                        • 아무도 붙지 않았는데 드리블하던 선수가 공을 끌고 터치라인 · 골라인 밖으로 나가던 장면을 없앴습니다(30하프 시험 0건). 라인 앞에서는 꺾거나 공을 세웁니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기장',
+                  body: (
+                    <>
+                      <p>
+                        • 광고판이 8초마다 다음 광고로 넘어가고, 골이 나면 6초 동안 득점 팀 색으로 물듭니다. 닫기 버튼 몇 곳에 화면 낭독용 이름을 붙였습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12840' && (
             <UpdateSheet
               version="v12.84.0"
-              isLatest
               headline="수비수도, 골키퍼도 팀의 중심축으로"
               dek="팀 중심축에 라인 지휘 · 방파제가 생겼고, 2D 중계의 떨림과 잦은 슬로모션을 걷어 냈습니다. 격려 지시에는 색과 소리가 따로 붙습니다."
               sections={[
@@ -466,45 +535,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 경기 후 전술 리포트에 중심축 선수의 <strong className="text-amber-300">터치 비율 · 슈팅 · 돌파 · 패스</strong>가 숫자로 남습니다(2D로 본 구간 기준).
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12810' && (
-            <UpdateSheet
-              version="v12.81.0"
-              headline="30대도 피어나고, 빅클럽은 가끔 크게 지른다"
-              sections={[
-                {
-                  title: '⚡꿈틀 베테랑',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-violet-300">30세부터는 확률</strong>: 새 시즌 나이 30~31세 +1~+2 또는 유지, 32~34세 +1 30% · 유지 45%, 35세 이상 +1 12% · 유지 43%. 꿈틀 베테랑은 은퇴 확률도 절반입니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '늦게 핀 꽃',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-amber-300">활약이 나이를 이긴다</strong>: 맹활약한 32~34세는 8% 확률로 +1, 35세 이상도 35% 확률로 기량을 지킵니다. 37~38세도 좋은 시즌을 보내면 마지막 시즌 예고 없이 한 시즌 더 뜁니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '만료 선수 협상',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">구단마다 다른 판단</strong>: 빅클럽은 25% 확률로 만료를 신경 쓰지 않고 거액을 던지고, 나머지는 20~40%를 깎습니다. 판매 목록 제안은 15~45% 할인, 10%는 만료 무시입니다.
                       </p>
                     </>
                   ),

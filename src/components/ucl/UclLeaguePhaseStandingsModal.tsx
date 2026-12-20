@@ -79,6 +79,7 @@ export function UclLeaguePhaseStandingsModal({
             type="button"
             onClick={onClose}
             className="modal-close"
+            aria-label="닫기"
           >
             <X className="h-4 w-4" />
           </button>

@@ -1184,7 +1184,8 @@ describe('v8.11 Realistic 2D Tactical Pitch Simulation Engine', () => {
       events,
     });
 
-    for (let tick = 0; tick < 6000 && !sim.completed; tick += 1) {
+    // v12.85 the loop guard sits above a whole half (about 105 s at v12.84 and v12.85 alike; this one ends at 104.4 s)
+    for (let tick = 0; tick < 7200 && !sim.completed; tick += 1) {
       stepPitchSim(sim, FIXED_DT);
 
       // Owned ball MUST NEVER carry stale trail dots behind carrier
