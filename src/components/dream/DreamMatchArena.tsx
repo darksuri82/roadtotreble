@@ -88,6 +88,7 @@ import type { SlotRef } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { RouletteReelsView } from '../draft/RouletteReelsView';
+import { applyLiveHalfToHalftime } from '../../engine/liveResolveMerge';
 import { LiveMatchBroadcast } from '../league/LiveMatchBroadcast';
 import type { LiveMatchBroadcastOverride } from '../league/LiveMatchBroadcast';
 import { MatchDayTacticsRoom } from '../league/MatchDayTacticsRoom';
@@ -193,6 +194,8 @@ export function DreamMatchArena() {
 
   // Live broadcast & match result state
   const [liveHalftime, setLiveHalftime] = useState<LiveHalftimeState | null>(null);
+  // v12.86 the half the pitch just played (an instant finish commits it in the same click)
+  const liveAppliedRef = useRef<{ base: LiveHalftimeState; next: LiveHalftimeState } | null>(null);
   const [matchResult, setMatchResult] = useState<MatchResult | null>(null);
   const [detailMatch, setDetailMatch] = useState<MatchResult | null>(null);
   const [inspected, setInspected] = useState<{
@@ -1018,6 +1021,13 @@ export function DreamMatchArena() {
         traitId: activeOpponent.managerTraitId,
       },
       chemistry,
+      // v12.86 the dream match is decided on the pitch, as a solo match is
+      applyLiveHalfOutcome: (outcome) => {
+        const next = applyLiveHalfToHalftime(liveHalftime, outcome);
+        if (next === liveHalftime) return;
+        liveAppliedRef.current = { base: liveHalftime, next };
+        setLiveHalftime((prev) => (prev ? applyLiveHalfToHalftime(prev, outcome) : prev));
+      },
       changeFormation: handleChangeFormation,
       optimizeHalftimeStarters: handleOptimizeHalftimeStarters,
       swapSquadPositions: handleSwapSquad,
@@ -1632,11 +1642,13 @@ export function DreamMatchArena() {
       },
       commitLiveMatch: (secondHalfTacticOverride) => {
         const tacticToUse = secondHalfTacticOverride ?? activeTactic;
-        let finalRes =
-          liveHalftime.fullMatchResult ?? liveHalftime.etFirstHalfResult;
+        // v12.86 a half the pitch decided in this same click (an instant finish) is already the record
+        const applied = liveAppliedRef.current;
+        const ht = applied && applied.base === liveHalftime ? applied.next : liveHalftime;
+        let finalRes = ht.fullMatchResult ?? ht.etFirstHalfResult;
         if (!finalRes) {
           finalRes = simulateSecondHalf({
-            halftime: liveHalftime,
+            halftime: ht,
             homeClub: userMatchClub,
             awayClub: oppMatchBundle.club,
             homeRoster: filledStarters,
@@ -1649,12 +1661,12 @@ export function DreamMatchArena() {
         }
         if (knockoutRules) {
           if (
-            (liveHalftime.phase === 'extra_time' ||
-              liveHalftime.phase === 'extra_time_ht') &&
-            liveHalftime.etFirstHalfResult
+            (ht.phase === 'extra_time' ||
+              ht.phase === 'extra_time_ht') &&
+            ht.etFirstHalfResult
           ) {
             finalRes = simulateExtraTimeSecondHalfAndPenalties({
-              et1Result: liveHalftime.etFirstHalfResult,
+              et1Result: ht.etFirstHalfResult,
               homeClub: userMatchClub,
               awayClub: oppMatchBundle.club,
               homeRoster: filledStarters,
@@ -1662,7 +1674,7 @@ export function DreamMatchArena() {
               userContext: buildUserContext({
                 tactic: tacticToUse,
                 halftimeAdjusted: true,
-                liveSubs: liveHalftime.liveSubs ?? [],
+                liveSubs: ht.liveSubs ?? [],
                 allowAutoSubs: true,
               }),
               extraTimeSubIds: etSubIds,
@@ -1684,7 +1696,7 @@ export function DreamMatchArena() {
         finalizeDreamResult({
           ...finalRes,
           competition: 'ucl',
-          competitionLabel: liveHalftime.competitionLabel,
+          competitionLabel: ht.competitionLabel,
         });
       },
     };

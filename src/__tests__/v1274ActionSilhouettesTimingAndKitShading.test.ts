@@ -204,7 +204,7 @@ describe('v12.74 action silhouettes (render only)', () => {
     const contact = (Object.keys(PITCH_ACTION_KEY_FRAMES) as PitchSpriteAction[]).filter(
       (a) => PITCH_ACTION_STRIKE_FRAME[a] === undefined && !isSkillBodyAction(a),
     );
-    expect(contact).toHaveLength(44); // v12.76 +7 (shoulder bump and six escape reads; the chip over a tackle is a strike)
+    expect(contact).toHaveLength(65); // v12.76 +7 (shoulder bump and six escape reads; the chip over a tackle is a strike); v12.85 +21 (the library's traps, carries, shields and standing tackles)
     for (const a of ['receive_trap', 'chest_trap', 'trap_thigh', 'dummy_leave', 'slide_tackle', 'block_lunge', 'mastery_shoulder_drop', 'escape_spin_turn', 'celebrate_knee_slide'] as const) {
       expect(contact).toContain(a);
     }

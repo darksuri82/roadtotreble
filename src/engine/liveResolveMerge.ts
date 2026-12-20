@@ -8,6 +8,8 @@
  * on the new score (the result engine's own rating formula, applied to the difference).
  *
  * A half the user skipped part of keeps the result engine's record from the minute he left it on.
+ * v12.86 a half joined midway (from the match stream) keeps the record up to the minute it was joined
+ * at, and the pitch decides the rest.
  */
 import type { LiveHalftimeState, LivePitchTrace, MatchEvent, MatchPlayerRating, MatchResult } from '../types/league';
 import { restampScoreLines, sortRecordEvents } from './matchScoreLines';
@@ -19,11 +21,18 @@ export interface LiveHalfOutcome {
   half: 1 | 2;
   /** Last match minute the pitch decided (the half's end, or where the user skipped from). */
   upToMinute: number;
+  /**
+   * v12.86 the minute a half joined midway was joined at: the record's goal / save / chance / VAR /
+   * booking records up to it stand (the stream showed them), the pitch decided the minutes after it.
+   * Absent for a half watched from its kick-off.
+   */
+  fromMinute?: number;
   /** The half's live goal / save / chance records. */
   events: MatchEvent[];
   /**
    * The pitch's shot counts. Half 1: the first half's; half 2: the match's so far (the second half
-   * starts from the first half's).
+   * starts from the first half's). v12.86 a half joined midway starts from the record's share of the
+   * minutes before the join, so these include it.
    */
   metrics: {
     homeShots: number;
@@ -49,12 +58,15 @@ function eventHalf(ev: MatchEvent): 1 | 2 {
 /**
  * The half's record: the result engine's events with the half's goal / save / chance / VAR records up
  * to `upToMinute` taken out and the pitch's put in (in minute order; everything else is kept as it was).
+ * v12.86 in a half joined midway the records up to `fromMinute` are kept.
  */
 export function mergeLiveHalfEvents(engineEvents: MatchEvent[], outcome: LiveHalfOutcome): MatchEvent[] {
+  const from = outcome.fromMinute ?? -Infinity;
+  const decided = (minute: number) => minute > from && minute <= outcome.upToMinute;
   const kept = engineEvents.filter(
-    (ev) => !(isLiveResolvedEventType(ev.type) && eventHalf(ev) === outcome.half && ev.minute <= outcome.upToMinute),
+    (ev) => !(isLiveResolvedEventType(ev.type) && eventHalf(ev) === outcome.half && decided(ev.minute)),
   );
-  const live = outcome.events.filter((ev) => ev.minute <= outcome.upToMinute);
+  const live = outcome.events.filter((ev) => decided(ev.minute));
   // stable by minute: the half's earlier records keep their order, and a goal in added time is listed
   // before the half's closing line (v12.83)
   return sortRecordEvents([...kept, ...live]);
@@ -334,4 +346,14 @@ export function applyLiveSecondHalf(
     homePossession: Math.round(m.homePossession),
     ...rebased,
   };
+}
+
+/**
+ * v12.86 a live-decided half written into the half-time state, as the solo match does it (the dream
+ * match uses it too). The state comes back as it was when the half does not apply to it.
+ */
+export function applyLiveHalfToHalftime(halftime: LiveHalftimeState, outcome: LiveHalfOutcome): LiveHalftimeState {
+  if (outcome.half === 1) return halftime.phase === 'first_half' ? applyLiveFirstHalf(halftime, outcome) : halftime;
+  if (halftime.phase !== 'second_half' || !halftime.fullMatchResult) return halftime;
+  return { ...halftime, fullMatchResult: applyLiveSecondHalf(halftime.fullMatchResult, outcome, halftime) };
 }

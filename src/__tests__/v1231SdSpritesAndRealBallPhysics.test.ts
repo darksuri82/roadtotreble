@@ -119,6 +119,17 @@ const V1245_AIRBORNE_ACTIONS = [
   'escape_body_feint',
   'escape_hop_pivot_trap',
   'escape_chip_over_tackle',
+  // v12.85: the stutter's hop-stop, the headed finishes and the power clearance header, the laces
+  // follow-through skip, the keeper's fingertip and parry springs, the starfish and the double punch
+  'stutter_step_freeze',
+  'shot_header_downward',
+  'shot_glancing_header',
+  'shot_power_laces',
+  'clearance_header_power',
+  'gk_fingertip_post',
+  'gk_strong_parry',
+  'gk_starfish_jump',
+  'gk_double_punch',
 ];
 
 // ----------------------------------------------------------------------------
@@ -416,6 +427,77 @@ const EXPECTED_FRAME_TABLE: Readonly<Record<string, number>> = {
   escape_chip_over_tackle: 10,
   escape_pass_fake: 8,
   escape_burst_accel: 6,
+  // v12.85 the motion library (52) and the small gestures (18)
+  trap_back_to_goal_hold: 8,
+  trap_half_turn_open: 8,
+  trap_berbatov_cushion: 8,
+  trap_step_across_screen: 8,
+  trap_drop_shoulder_receive: 8,
+  trap_wedge_bounce: 6,
+  trap_stride_push_on: 8,
+  line_ride_cut_in: 8,
+  byline_drag_back: 8,
+  sole_roll_split: 8,
+  stutter_step_freeze: 8,
+  body_swerve_lean: 6,
+  winger_cut_inside: 8,
+  head_up_scan_carry: 8,
+  fake_cross_chop: 8,
+  post_up_hold: 8,
+  post_spin_off_shoulder: 8,
+  post_layoff_one_touch: 6,
+  shield_arm_bar_run: 8,
+  shield_seal_line: 8,
+  shot_finesse_curl: 8,
+  shot_trivela_outside: 8,
+  shot_knuckle_stab: 8,
+  shot_chip_scoop: 8,
+  shot_low_drive_laces: 8,
+  shot_toe_poke: 6,
+  shot_side_foot_place: 8,
+  shot_cutback_sweep: 8,
+  shot_half_volley: 8,
+  shot_side_volley: 8,
+  shot_header_downward: 8,
+  shot_glancing_header: 8,
+  shot_stretch_slide_finish: 10,
+  shot_power_laces: 8,
+  pass_early_cross: 8,
+  pass_whipped_inswing: 8,
+  pass_cutback_pull: 6,
+  pass_driven_diagonal: 8,
+  pass_lofted_long: 8,
+  pass_first_time_side: 6,
+  pass_low_driven_cross: 8,
+  clearance_hoof_volley: 8,
+  standing_poke_tackle: 8,
+  standing_block_tackle: 8,
+  clearance_header_power: 8,
+  recovery_hook_tackle: 8,
+  block_sideon_brace: 8,
+  gk_fingertip_post: 10,
+  gk_strong_parry: 8,
+  gk_reflex_block: 6,
+  gk_starfish_jump: 8,
+  gk_double_punch: 8,
+  react_fist_clench: 6,
+  react_arms_appeal: 8,
+  react_innocent_palms: 8,
+  react_hands_on_head: 8,
+  react_pain_wince: 8,
+  react_frustrated_swipe: 6,
+  celebrate_fist_pump: 8,
+  celebrate_airplane: 8,
+  celebrate_point_sky: 8,
+  celebrate_teammate_clap: 6,
+  gk_command_point: 8,
+  gk_clap_rally: 8,
+  cb_line_push_up: 8,
+  cb_point_mark: 8,
+  mate_point_thanks: 6,
+  mate_thumbs_up: 6,
+  mate_clap_encourage: 6,
+  mate_hand_raise_sorry: 6,
 };
 
 // ----------------------------------------------------------------------------
@@ -433,7 +515,7 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
     // v12.38.0: the single outline is the shared SD art DNA outline ('#1e1a26' -> '#141016')
     expect(PITCH_SPRITE_OUTLINE).toBe(SD_ART_OUTLINE);
     expect(PITCH_SPRITE_OUTLINE).toBe('#141016');
-    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1076); // v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
+    expect(PITCH_SPRITE_FRAME_COUNT).toBe(1612); // v12.85 +18 small gestures (130f); v12.85 +52 motion-library bodies (406f); v12.76 +12 duel / escape bodies (92f); v12.59 +12 ball-mastery actions (90f); v12.58 +diving catch (10f) / block lunge (8f); v12.57 +bicycle kick (10f) / knee slide (8f); v12.47: 590 -> 676 (12 foul / keeper distribution / set-piece actions); v12.48: -> 692 (shirt pull / shove); v12.54 +jostle_sprint (8f); v12.54 +6 team-play actions (6f); v12.54 PART 4: +12 keeper actions; v12.56 +5 get-up / agile actions (34f)
 
     let total = 0;
     for (const [action, count] of Object.entries(EXPECTED_FRAME_TABLE)) {
@@ -521,7 +603,9 @@ describe('v12.31.0 golden-balance SD sprites (64x64 since v12.38.0), 3D-lite rig
           action === 'slip_sprawl_fall' ||
           action === 'foul_late_challenge' ||
           action === 'near_post_flick_header' ||
-          action === 'wall_jump_block';
+          action === 'wall_jump_block' ||
+          // v12.85: the power clearance header springs off both feet like the header jump
+          action === 'clearance_header_power';
         // v12.38.0: caps scaled by 64/52 (~1.23): 9 -> 11.1px, 4.5 -> 5.5px. The v12.38 throw-in
         // carries the ball far behind the head with the back arched like a bow (arms 76 -> 168 deg),
         // so its wind-up / release swing moves the mass centre up to ~6.8px: capped at 8px.

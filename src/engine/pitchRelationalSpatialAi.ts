@@ -59,6 +59,17 @@ export const RELATIONAL_REFRESH_TICKS = 12;
 export const RELATIONAL_MAX_LATENCY_TICKS = 26;
 
 const HANDOFF_MAX_COST = 0.36;
+/** v12.85 box marking: the ball within this depth of our goal line (about 31 m) ... */
+export const BOX_MARK_BALL_DEPTH = 0.3;
+/** ... out wide (the cross on: |y - 0.5| from this) ... */
+export const BOX_MARK_BALL_WIDE = 0.16;
+/** ... a man in our box (16.5 m deep, 40 m wide) is picked up ... */
+export const BOX_MARK_ZONE_DEPTH = 0.157;
+export const BOX_MARK_ZONE_HALF_W = 0.3;
+/** ... by a marker no further than this from him (normalized, about 15 - 20 m) */
+export const BOX_MARK_MAX_COST = 0.2;
+/** a midfielder or forward tracking back is the last choice for a box runner */
+const BOX_MARK_NON_MARKER_COST = 0.05;
 const HANDOFF_UNMATCHED_PENALTY = 0.5;
 
 // ----------------------------------------------------------------------------
@@ -793,6 +804,42 @@ export function computeDefensiveRelationalPlan(input: DefensiveRelationalInput):
         0.45,
         oppIdx,
       );
+    }
+  }
+
+  // 2b) v12.85 men in our box with the ball out wide in our third (the cross on): each is picked up goal-side by a free
+  //     marker, 1:1 at minimum cost (a runner left free in the box was the cheap goal). The back-line
+  //     men and the holding midfielder go first; a man already tight on his runner keeps him.
+  if (ownDepth(focus.x) <= BOX_MARK_BALL_DEPTH && Math.abs(focus.y - 0.5) >= BOX_MARK_BALL_WIDE) {
+    const runners: number[] = [];
+    for (let j = 1; j < opponents.length; j += 1) {
+      if (j === oppCarrierIdx || handledThreats.has(j) || opponents[j].sentOff) continue;
+      const o = opponents[j];
+      if (ownDepth(o.x) <= BOX_MARK_ZONE_DEPTH && Math.abs(o.y - 0.5) <= BOX_MARK_ZONE_HALF_W) runners.push(j);
+    }
+    runners.sort((a, b) => ownDepth(opponents[a].x) - ownDepth(opponents[b].x) || a - b);
+    const runnerList = runners.slice(0, 4);
+    const boxMarkers: number[] = [];
+    for (let j = 1; j < agents.length; j += 1) {
+      if (isFree(j) && anchors[j] && !agents[j].sentOff && ownDepth(agents[j].x) <= BOX_MARK_ZONE_DEPTH + 0.14) boxMarkers.push(j);
+    }
+    const boxMarkerList = boxMarkers.slice(0, 7);
+    if (runnerList.length > 0 && boxMarkerList.length > 0) {
+      const cost = boxMarkerList.map((mIdx) =>
+        runnerList.map((tIdx) => {
+          const c =
+            dist(agents[mIdx], opponents[tIdx]) + (MARKER_SUBS.has(agents[mIdx].profile.subPosition) ? 0 : BOX_MARK_NON_MARKER_COST);
+          return c <= BOX_MARK_MAX_COST ? c : HANDOFF_UNMATCHED_PENALTY + 1;
+        }),
+      );
+      for (const [mi, ti] of solveMinCostMatching(cost, HANDOFF_UNMATCHED_PENALTY)) {
+        if (cost[mi][ti] > BOX_MARK_MAX_COST) continue;
+        const defIdx = boxMarkerList[mi];
+        const oppIdx = runnerList[ti];
+        handoffPairs.push({ defIdx, oppIdx });
+        handledThreats.add(oppIdx);
+        assignments[defIdx] = assignment('handoff_mark', agents[defIdx], goalSideMarkPoint(opponents[oppIdx], isHome), 0.42, oppIdx);
+      }
     }
   }
 

@@ -377,6 +377,10 @@ function bakeStadiumMowPattern(
   }
 }
 
+/** Home & away dugouts sit in the top band over the boards (world px x, width) */
+export const STADIUM_DUGOUT_XS: readonly number[] = [426, 796];
+export const STADIUM_DUGOUT_W = 58;
+
 export class PitchStadiumRenderer {
   private readonly createCanvas: (w: number, h: number) => StadiumCanvasLike | null;
   private baseCanvas: StadiumCanvasLike | null = null;
@@ -585,8 +589,8 @@ export class PitchStadiumRenderer {
       profile.ledAccentB,
       params.awayColor,
     ];
-    const dugoutXs = [426, 796];
-    const dugoutW = 58;
+    const dugoutXs = STADIUM_DUGOUT_XS;
+    const dugoutW = STADIUM_DUGOUT_W;
     for (let sx = 52; sx < PITCH_WORLD_W - 52; sx += 76) {
       const col = ledColors[((sx - 52) / 76) % ledColors.length];
       const boardW = Math.min(68, PITCH_WORLD_W - 52 - sx);
@@ -1155,10 +1159,22 @@ export function drawStadiumWorldShadows(
       pl.spriteAction === 'header_jump' ||
       pl.spriteAction === 'gk_dive' ||
       pl.spriteAction === 'gk_dive_catch' ||
-      pl.spriteAction === 'knockdown_header';
-    const isSlide = pl.spriteAction === 'slide_tackle';
+      pl.spriteAction === 'knockdown_header' ||
+      // v12.85 the library's headers and the keeper's leaps off the ground
+      pl.spriteAction === 'shot_header_downward' ||
+      pl.spriteAction === 'shot_glancing_header' ||
+      pl.spriteAction === 'clearance_header_power' ||
+      pl.spriteAction === 'gk_starfish_jump' ||
+      pl.spriteAction === 'gk_fingertip_post' ||
+      pl.spriteAction === 'gk_double_punch';
+    const isSlide = pl.spriteAction === 'slide_tackle' || pl.spriteAction === 'shot_stretch_slide_finish';
     // v12.78 the keeper laid out along his goal line: the shadow runs up / down the screen with him
-    const alongLine = Boolean(pl.diveSide) && (pl.spriteAction === 'gk_dive' || pl.spriteAction === 'gk_dive_catch');
+    const alongLine =
+      Boolean(pl.diveSide) &&
+      (pl.spriteAction === 'gk_dive' ||
+        pl.spriteAction === 'gk_dive_catch' ||
+        pl.spriteAction === 'gk_fingertip_post' ||
+        pl.spriteAction === 'gk_strong_parry');
 
     // Tight ground contact AO directly under boots
     const aoRx = Math.max(
@@ -1266,6 +1282,210 @@ export interface StadiumLiveDetailsParams {
   readonly speedMult: 1 | 2 | 4;
   /** 0..1 crowd excitement (goal 1.0, super save ~0.8, big chance ~0.6), decays in the caller */
   readonly crowdExcitement?: number;
+  /** v12.85 the kit colours and match tier the base was baked with (the LED boards rotate those panels) */
+  readonly homeColor?: string;
+  readonly awayColor?: string;
+  readonly isBigMatch?: boolean;
+  /** v12.85 a goal on the boards: the scoring side's colour and seconds since the goal (null: none) */
+  readonly goalBoard?: { readonly color: string; readonly age: number } | null;
+}
+
+/** v12.85 the top & bottom LED boards move on one campaign slot every 8 s (a 0.4 s wipe from the left) */
+export const LED_ROTATE_SEC = 8;
+export const LED_WIPE_SEC = 0.4;
+/** v12.85 how long the boards show the scoring side's colour after a goal */
+export const LED_GOAL_BOARD_SEC = 6;
+const LED_BOARD_X0 = 52;
+const LED_BOARD_PITCH = 76;
+const LED_PANEL_COUNT = 4;
+
+/** Campaign slot (0..3; 0 = the baked boards) and wipe progress (0..1, 1 = settled) at simTime */
+export function resolveLedRotation(simTime: number): { step: number; prevStep: number; wipe: number } {
+  const t = Math.max(0, simTime);
+  const n = Math.floor(t / LED_ROTATE_SEC);
+  const into = t - n * LED_ROTATE_SEC;
+  const step = n % LED_PANEL_COUNT;
+  const prevStep = (step + LED_PANEL_COUNT - 1) % LED_PANEL_COUNT;
+  const wipe = n === 0 ? 1 : Math.min(1, into / LED_WIPE_SEC);
+  return { step, prevStep, wipe };
+}
+
+/** Colour of board boardIdx at campaign slot step (slot 0 matches the baked base) */
+export function resolveLedBoardColor(colors: readonly string[], boardIdx: number, step: number): string {
+  return colors[(boardIdx + step) % colors.length];
+}
+
+const ledToneCache = new Map<string, { body: string; topLine: string; mid: string; body2: string }>();
+function ledTones(col: string): { body: string; topLine: string; mid: string; body2: string } {
+  let tones = ledToneCache.get(col);
+  if (!tones) {
+    if (ledToneCache.size > 32) ledToneCache.clear();
+    tones = {
+      body: mixHex('#0e1726', col, 0.46),
+      body2: mixHex('#0e1726', col, 0.2),
+      topLine: hexToRgba(col, 0.78),
+      mid: hexToRgba(col, 0.52),
+    };
+    ledToneCache.set(col, tones);
+  }
+  return tones;
+}
+
+/**
+ * Board-local start (start=true) or end of the dugout that stands over a top board, so the live panels leave
+ * the dugout open: boardW / boardW when no dugout overlaps the board.
+ */
+export function resolveDugoutCut(sx: number, boardW: number, start: boolean): number {
+  for (let i = 0; i < STADIUM_DUGOUT_XS.length; i += 1) {
+    const a = STADIUM_DUGOUT_XS[i] - sx;
+    const b = a + STADIUM_DUGOUT_W;
+    if (b > 0 && a < boardW) return start ? Math.max(0, a) : Math.min(boardW, b);
+  }
+  return boardW;
+}
+
+/** World-px rect to screen, no allocation */
+function fillWorldRect(
+  ctx: CanvasRenderingContext2D,
+  proj: PitchCameraProjection,
+  wx: number,
+  wy: number,
+  ww: number,
+  wh: number,
+): void {
+  const s = proj.pixelScale;
+  const x0 = Math.round(proj.originWorldX + wx * s);
+  const y0 = Math.round(proj.originWorldY + wy * s);
+  const x1 = Math.round(proj.originWorldX + (wx + ww) * s);
+  const y1 = Math.round(proj.originWorldY + (wy + wh) * s);
+  if (x1 > x0 && y1 > y0) ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+}
+
+/** One campaign panel on a board, from wx over ww world px (body + top bright line + tag + strip) */
+function drawLedPanel(
+  ctx: CanvasRenderingContext2D,
+  proj: PitchCameraProjection,
+  sx: number,
+  boardW: number,
+  wy: number,
+  h: number,
+  from: number,
+  to: number,
+  col: string,
+): void {
+  const a = Math.max(0, Math.min(boardW, from));
+  const b = Math.max(a, Math.min(boardW, to));
+  if (b - a < 0.5) return;
+  const tones = ledTones(col);
+  ctx.fillStyle = tones.body;
+  fillWorldRect(ctx, proj, sx + a, wy, b - a, h);
+  const lineA = Math.max(a, 2);
+  const lineB = Math.min(b, boardW - 2);
+  if (lineB > lineA) {
+    ctx.fillStyle = tones.topLine;
+    fillWorldRect(ctx, proj, sx + lineA, wy, lineB - lineA, 1);
+  }
+  const tagA = Math.max(a, 4);
+  const tagB = Math.min(b, 10);
+  if (tagB > tagA) {
+    ctx.fillStyle = '#f8fafc';
+    fillWorldRect(ctx, proj, sx + tagA, wy + 1, tagB - tagA, 1);
+  }
+  const midA = Math.max(a, 14);
+  const midB = Math.min(b, 14 + Math.max(4, boardW - 20));
+  if (midB > midA) {
+    ctx.fillStyle = tones.mid;
+    fillWorldRect(ctx, proj, sx + midA, wy + 1, midB - midA, 1);
+  }
+}
+
+/** The 4 panel colours of the last drawn match (same order as the base bake), refreshed when the match moves */
+const ledPanelColors: string[] = ['#10b981', '#10b981', '#94a3b8', '#38bdf8'];
+const ledPanelFor: { theme: PitchFinalTheme | ''; big: boolean; home: string; away: string } = {
+  theme: '',
+  big: false,
+  home: '',
+  away: '',
+};
+
+/**
+ * v12.85 the LED boards run campaigns like a real ground: every LED_ROTATE_SEC the panels move on one slot
+ * with a short wipe, and after a goal every board shows the scoring side's colour as marching chevrons.
+ * Render-only, no allocation per frame beyond the tone cache.
+ */
+function drawLedBoardCampaigns(
+  ctx: CanvasRenderingContext2D,
+  proj: PitchCameraProjection,
+  params: StadiumLiveDetailsParams,
+  t: number,
+): void {
+  const bandY = STADIUM_PERIMETER_BAND_Y_PX;
+  const h = bandY - 3;
+  const topY = 2;
+  const botY = PITCH_WORLD_H - bandY + 1;
+  const goal = params.goalBoard && params.goalBoard.age >= 0 && params.goalBoard.age < LED_GOAL_BOARD_SEC
+    ? params.goalBoard
+    : null;
+  if (goal) {
+    const tones = ledTones(goal.color);
+    const march = Math.floor(goal.age * 18) % 6;
+    const blink = goal.age < 2 && Math.floor(goal.age * 4) % 2 === 0;
+    for (let sx = LED_BOARD_X0; sx < PITCH_WORLD_W - LED_BOARD_X0; sx += LED_BOARD_PITCH) {
+      const boardW = Math.min(68, PITCH_WORLD_W - LED_BOARD_X0 - sx);
+      if (boardW < 18) break;
+      for (let r = 0; r < 2; r += 1) {
+        const wy = r === 0 ? topY : botY;
+        const cutA = r === 0 ? resolveDugoutCut(sx, boardW, true) : boardW;
+        const cutB = r === 0 ? resolveDugoutCut(sx, boardW, false) : boardW;
+        ctx.fillStyle = blink ? tones.body : tones.body2;
+        fillWorldRect(ctx, proj, sx, wy, cutA, h);
+        if (cutB < boardW) fillWorldRect(ctx, proj, sx + cutB, wy, boardW - cutB, h);
+        ctx.fillStyle = blink ? '#f8fafc' : tones.topLine;
+        for (let cx = march; cx < boardW - 2; cx += 6) {
+          if (cx + 3 > cutA && cx < cutB) continue;
+          fillWorldRect(ctx, proj, sx + cx, wy, 2, 1);
+          fillWorldRect(ctx, proj, sx + cx + 1, wy + 1, 2, 1);
+        }
+      }
+    }
+    return;
+  }
+  const { step, prevStep, wipe } = resolveLedRotation(t);
+  if (step === 0 && wipe >= 1) return;
+  const big = Boolean(params.isBigMatch);
+  const homeColor = params.homeColor ?? '#10b981';
+  const awayColor = params.awayColor ?? '#38bdf8';
+  if (ledPanelFor.theme !== params.theme || ledPanelFor.big !== big || ledPanelFor.home !== homeColor || ledPanelFor.away !== awayColor) {
+    const profile = resolveStadiumThemeProfile(params.theme, big);
+    ledPanelColors[0] = profile.ledAccentA;
+    ledPanelColors[1] = homeColor;
+    ledPanelColors[2] = profile.ledAccentB;
+    ledPanelColors[3] = awayColor;
+    ledPanelFor.theme = params.theme;
+    ledPanelFor.big = big;
+    ledPanelFor.home = homeColor;
+    ledPanelFor.away = awayColor;
+  }
+  let boardIdx = 0;
+  for (let sx = LED_BOARD_X0; sx < PITCH_WORLD_W - LED_BOARD_X0; sx += LED_BOARD_PITCH) {
+    const boardW = Math.min(68, PITCH_WORLD_W - LED_BOARD_X0 - sx);
+    if (boardW < 18) break;
+    const edge = wipe * boardW;
+    const now = resolveLedBoardColor(ledPanelColors, boardIdx, step);
+    const before = resolveLedBoardColor(ledPanelColors, boardIdx, prevStep);
+    for (let r = 0; r < 2; r += 1) {
+      const wy = r === 0 ? topY : botY;
+      const cutA = r === 0 ? resolveDugoutCut(sx, boardW, true) : boardW;
+      const cutB = r === 0 ? resolveDugoutCut(sx, boardW, false) : boardW;
+      if (wipe < 1) {
+        drawLedPanel(ctx, proj, sx, boardW, wy, h, edge, Math.min(boardW, cutA), before);
+        drawLedPanel(ctx, proj, sx, boardW, wy, h, Math.max(edge, cutB), boardW, before);
+      }
+      drawLedPanel(ctx, proj, sx, boardW, wy, h, 0, Math.min(edge, cutA), now);
+      drawLedPanel(ctx, proj, sx, boardW, wy, h, cutB, edge, now);
+    }
+    boardIdx += 1;
+  }
 }
 
 /** Corner flags flutter through 4 cloth frames (staggered per corner) */
@@ -1356,6 +1576,9 @@ export function drawStadiumLiveDetails(
       ctx.fillRect(foldX, clothTop, u, clothH);
     }
   }
+
+  // 2a. v12.85 LED campaigns rotate (and a goal takes every board)
+  drawLedBoardCampaigns(ctx, proj, params, t);
 
   // 2. LED advertising board shimmer: a bright scan sweeps along the top & bottom boards
   const ledX0 = 52;

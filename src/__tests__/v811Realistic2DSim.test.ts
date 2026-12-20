@@ -943,9 +943,10 @@ describe('v8.11 Realistic 2D Tactical Pitch Simulation Engine', () => {
         const fkDepth = getAttackDepth(true, sim.ball.x);
         expect(fkDepth).toBeGreaterThanOrEqual(0.67 - 1e-6);
         expect(fkDepth).toBeLessThanOrEqual(0.8 + 1e-6);
-        // 4-man wall lined up cleanly 0.09 ahead of the ball
+        // 4-man wall lined up cleanly 0.09 ahead of the ball (v12.85: never deeper than 0.88, where the
+        // engine stands it for a free kick at the far end of the band - the 0.80 spot puts it at 0.88)
         for (const wIdx of [4, 5, 6, 7]) {
-          expect(sim.awayAgents[wIdx].x).toBeCloseTo(sim.ball.x + 0.09, 2);
+          expect(sim.awayAgents[wIdx].x).toBeCloseTo(Math.min(0.88, sim.ball.x + 0.09), 2);
         }
       }
 
@@ -1183,7 +1184,8 @@ describe('v8.11 Realistic 2D Tactical Pitch Simulation Engine', () => {
       events,
     });
 
-    for (let tick = 0; tick < 6000 && !sim.completed; tick += 1) {
+    // v12.85 the loop guard sits above a whole half (about 105 s at v12.84 and v12.85 alike; this one ends at 104.4 s)
+    for (let tick = 0; tick < 7200 && !sim.completed; tick += 1) {
       stepPitchSim(sim, FIXED_DT);
 
       // Owned ball MUST NEVER carry stale trail dots behind carrier

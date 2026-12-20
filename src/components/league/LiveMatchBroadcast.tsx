@@ -44,7 +44,7 @@ import {
   resolvePitchFinalTheme,
 } from '../../engine/pitchSimEngine';
 import type { PitchSimLiveMetrics } from '../../engine/pitchSimTypes';
-import { applyLiveSecondHalf } from '../../engine/liveResolveMerge';
+import { applyLiveSecondHalf, countRecordGoals } from '../../engine/liveResolveMerge';
 import type { LiveHalfOutcome } from '../../engine/liveResolveMerge';
 import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { isLiveResolvedEventType } from '../../engine/pitchLiveResolve';
@@ -213,6 +213,11 @@ export interface LiveMatchBroadcastOverride {
    * or full time) waits for the revised result (at most MP_FULL_TIME_HOLD_MAX_MS)
    */
   holdFullTimeDecision?: boolean;
+  /**
+   * v12.86 the half the pitch played becomes the record (the dream match). Absent: the record's half is
+   * played out as it was decided (multiplayer, spectating).
+   */
+  applyLiveHalfOutcome?: (outcome: LiveHalfOutcome) => void;
   lockSpeed?: 1 | 2 | 4;
   waitingForOpponentLabel?: string | null;
   commitButtonLabel?: string;
@@ -436,8 +441,9 @@ export function LiveMatchBroadcast({
   const commitLiveMatch = override
     ? override.commitLiveMatch
     : gameCtx.commitLiveMatch;
-  // v12.55 the solo match is decided on the pitch (multiplayer / dream / spectator keep the record's)
-  const applyLiveHalfOutcome = override ? null : gameCtx.applyLiveHalfOutcome;
+  // v12.55 the solo match is decided on the pitch; v12.86 the dream match too (multiplayer / spectator
+  // keep the record's: both screens there must play the same match)
+  const applyLiveHalfOutcome = override ? (override.applyLiveHalfOutcome ?? null) : gameCtx.applyLiveHalfOutcome;
 
   const rawHalftime = state.season?.liveHalftime ?? null;
   const halftime = shouldRenderLiveMatchBroadcast(rawHalftime)
@@ -733,14 +739,17 @@ export function LiveMatchBroadcast({
 
   const simSessionKey = `${halftime?.fixtureId ?? 'none'}:${phase ?? 'none'}:${phaseClockBounds.startMinute}`;
 
-  // v12.55 a half watched from its kick-off is played for real: its goals / saves / chances are the
-  // pitch's, and they become the match record (a half joined midway keeps the record's)
+  // v12.55 a half watched on the pitch is played for real: its goals / saves / chances are the pitch's,
+  // and they become the match record. v12.86 also a half joined midway from the match stream: the
+  // record stands up to the minute it was joined at, the pitch decides the rest.
   const liveResolveActive = Boolean(
-    applyLiveHalfOutcome &&
-      ((phase === 'first_half' && phaseClockBounds.startMinute === 0) ||
-        (phase === 'second_half' && phaseClockBounds.startMinute === 46)),
+    applyLiveHalfOutcome && (phase === 'first_half' || phase === 'second_half'),
   );
   const liveResolveHalf: 1 | 2 = phase === 'second_half' ? 2 : 1;
+  const liveJoinMinute =
+    liveResolveActive && phaseClockBounds.startMinute > (phase === 'second_half' ? 46 : 0)
+      ? phaseClockBounds.startMinute
+      : null;
   const [liveHalfEventsState, setLiveHalfEventsState] = useState<{
     sessionKey: string;
     events: { key: string; event: MatchEvent }[];
@@ -772,6 +781,7 @@ export function LiveMatchBroadcast({
     ): LiveHalfOutcome => ({
       half: liveResolveHalf,
       upToMinute,
+      ...(liveJoinMinute !== null ? { fromMinute: liveJoinMinute } : {}),
       ...(trace ? { trace } : {}),
       events: events.map((e) => e.event),
       metrics: {
@@ -784,7 +794,7 @@ export function LiveMatchBroadcast({
         homePossession: metrics.homePossession,
       },
     }),
-    [liveResolveHalf],
+    [liveResolveHalf, liveJoinMinute],
   );
 
   // Callbacks driven by PitchMatch2D's Fixed-Timestep Accumulator (exact 1x/2x/4x parity)
@@ -971,7 +981,13 @@ export function LiveMatchBroadcast({
         .filter(({ ev, key }) => {
           if (phase === 'first_half' && ev.half === 2) return false;
           // v12.55 a live-resolved half shows the pitch's goals / saves / chances, not the record's
-          if (liveResolveActive && ev.half === liveResolveHalf && isLiveResolvedEventType(ev.type)) {
+          // (v12.86 a half joined midway keeps the record's up to the minute it was joined at)
+          if (
+            liveResolveActive &&
+            ev.half === liveResolveHalf &&
+            isLiveResolvedEventType(ev.type) &&
+            (liveJoinMinute === null || ev.minute > liveJoinMinute)
+          ) {
             return false;
           }
           // v12.56 a booking is listed when the pitch shows it (the foul's card / the next stoppage)
@@ -1018,6 +1034,7 @@ export function LiveMatchBroadcast({
     halfCompleted,
     liveResolveActive,
     liveResolveHalf,
+    liveJoinMinute,
     liveHalfEvents,
   ]);
 
@@ -1129,9 +1146,62 @@ export function LiveMatchBroadcast({
   const targetAwayXg =
     isPostFirstHalf && fullResult ? fullResult.awayXg : halftime.awayXg;
 
+  // v12.86 the score a live-decided half is picked up from: the record's goals before the half (and, in a
+  // half joined midway, before the join) - not what the list happens to show on the first frame
+  const goalsBeforePitch = countRecordGoals(
+    allMatchEvents.filter(
+      (ev) =>
+        ev.minute <= phaseClockBounds.preCutoff ||
+        (phase !== 'first_half' && (ev.half ?? (ev.minute <= 45 ? 1 : 2)) === 1),
+    ),
+    halftime.homeTeamId,
+    halftime.awayTeamId,
+  );
+  // v12.86 a half joined midway starts from the record's share of the minutes before the join (the
+  // stream's counts), so the pitch adds to them and the half's record reads one count
+  const joinShare =
+    liveJoinMinute === null
+      ? 0
+      : phase === 'second_half'
+        ? Math.min(1, Math.max(0, (liveJoinMinute - 45) / 45))
+        : Math.min(1, Math.max(0, liveJoinMinute / 45));
+  const joinCount = (htVal: number, ftVal: number | undefined) =>
+    phase === 'second_half' ? htVal + Math.max(0, (ftVal ?? htVal) - htVal) * joinShare : htVal * joinShare;
+  const joinedMetrics: Partial<PitchSimLiveMetrics> | undefined =
+    liveJoinMinute === null
+      ? undefined
+      : (() => {
+          const hs = Math.max(goalsBeforePitch.home, Math.round(joinCount(halftime.homeShots, fullResult?.homeShots)));
+          const as = Math.max(goalsBeforePitch.away, Math.round(joinCount(halftime.awayShots, fullResult?.awayShots)));
+          const hsot = Math.min(
+            hs,
+            Math.max(goalsBeforePitch.home, Math.round(joinCount(halftime.homeShotsOnTarget, fullResult?.homeShotsOnTarget))),
+          );
+          const asot = Math.min(
+            as,
+            Math.max(goalsBeforePitch.away, Math.round(joinCount(halftime.awayShotsOnTarget, fullResult?.awayShotsOnTarget))),
+          );
+          const poss =
+            phase === 'second_half' && fullResult
+              ? halftime.homePossession + (fullResult.homePossession - halftime.homePossession) * joinShare
+              : halftime.homePossession;
+          return {
+            homePossession: Math.round(poss),
+            homeShots: hs,
+            awayShots: as,
+            homeShotsOnTarget: hsot,
+            awayShotsOnTarget: asot,
+            homeSaves: Math.max(0, asot - goalsBeforePitch.away),
+            awaySaves: Math.max(0, hsot - goalsBeforePitch.home),
+            homeXg: Math.round(joinCount(halftime.homeXg, fullResult?.homeXg) * 100) / 100,
+            awayXg: Math.round(joinCount(halftime.awayXg, fullResult?.awayXg) * 100) / 100,
+          };
+        })();
   const initialMetricsForPhase: Partial<PitchSimLiveMetrics> | undefined = internShallowRecord(
     'initialMetrics',
-    isPostFirstHalf
+    joinedMetrics
+      ? joinedMetrics
+      : isPostFirstHalf
       ? {
           homePossession: halftime.homePossession,
           homeShots: halftime.homeShots,
@@ -3978,8 +4048,8 @@ export function LiveMatchBroadcast({
                   homeXg={targetHomeXg}
                   awayXg={targetAwayXg}
                   initialLiveMetrics={initialMetricsForPhase}
-                  homeGoalsSoFar={liveHomeGoals}
-                  awayGoalsSoFar={liveAwayGoals}
+                  homeGoalsSoFar={liveResolveActive ? goalsBeforePitch.home : liveHomeGoals}
+                  awayGoalsSoFar={liveResolveActive ? goalsBeforePitch.away : liveAwayGoals}
                   isBigMatch={Boolean(halftime.isKnockoutDecider || isFinalShowcase)}
                   isKnockoutDecider={Boolean(halftime.isKnockoutDecider)}
                   aggHomeBeforeMatch={halftime.aggHomeBeforeMatch ?? 0}

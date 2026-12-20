@@ -279,7 +279,9 @@ describe('v12.38.1 — bolder motions, frame-synced action FX, lag fixes and uni
     // 2x gait snap (every 2nd pose) still crosses the contact frames 1 and 5
     expect(collectEnteredActionFrames(0, 2, 8, true, out)).toContain(1);
     expect(collectEnteredActionFrames(4, 6, 8, true, out)).toContain(5);
-    expect(pitchMatch2dSrc).toContain('PITCH_ACTION_KEYFRAME_FX[ag.spriteAction]');
+    // v12.85 the cues of the body drawn (a motion-library dressing, or the engine pose itself)
+    expect(pitchMatch2dSrc).toContain('PITCH_ACTION_KEYFRAME_FX[drawnAction]');
+    expect(pitchMatch2dSrc).toMatch(/const drawnAction = motionView \? motionView\.spriteAction : ag\.spriteAction/);
     expect(pitchMatch2dSrc).toContain('collectEnteredActionFrames(');
     expect(pitchMatch2dSrc).toContain('agentShotStruck');
     // 4x still spawns nothing

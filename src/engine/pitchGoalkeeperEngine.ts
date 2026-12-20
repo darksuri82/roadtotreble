@@ -32,6 +32,7 @@ import {
 import { meterDist, PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
 import { resolveAgentComposure, resolveAgentFootballIq } from './pitchTacticalParams';
 import { hashUnit } from './pitchOffsideEngine';
+import { dressKeeperPunch } from './pitchMotionDress';
 import type {
   PitchKeeperDistribution,
   PitchKeeperDistributionMode,
@@ -246,6 +247,8 @@ function keeperPunchClear(ctx: GoalkeeperStepContext, gk: PlayerAgentState): voi
   recordBallTouch(ball, isHome, gk.slotIndex);
   gk.touchCooldown = Math.max(gk.touchCooldown, 0.3);
   setAgentPose(gk, 'gk_punch_clear', 0.47, 'none');
+  // v12.85 both fists into a crowded six-yard box (render-only)
+  dressKeeperPunch(state, gk);
   state.carrierHoldTimer = 0;
   state.stats.gkPunches = (state.stats.gkPunches ?? 0) + 1;
 }

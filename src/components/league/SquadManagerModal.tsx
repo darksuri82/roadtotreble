@@ -1130,6 +1130,7 @@ export function SquadManagerModal({
               type="button"
               onClick={onClose}
               className="modal-close"
+              aria-label="닫기"
             >
               <X className="w-4 h-4" />
             </button>

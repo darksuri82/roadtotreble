@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
+import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
+import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
+import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
+import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
+import {
+  isInReleaseWindow,
+  RELEASE_DEFAULT_TAB_STATE,
+  RELEASE_LATEST,
+  RELEASE_RANGE,
+  RELEASE_TAB_IDS_QUOTED,
+} from './releaseWindow';
+
+describe('v12.86.0 release', () => {
+  it('patch notes, the What\'s New window, the guides and the tutorial', () => {
+    expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);
+    const idx = PATCH_NOTES.findIndex((note) => note.version === 'v12.86.0');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    expect(PATCH_NOTES[idx].tag).toBe(idx === 0 ? 'LATEST' : 'FEATURE');
+    expect(PATCH_NOTES[idx + 1].version).toBe('v12.85.0');
+    expect(PATCH_NOTES[idx + 1].tag).toBe('FEATURE');
+    expect(PATCH_NOTES.filter((n) => n.tag === 'LATEST')).toHaveLength(1);
+    expect(WHATS_NEW_MAX_UPDATES).toBe(5);
+    expect(WHATS_NEW_TAB_COUNT).toBe(5);
+    expect(WHATS_NEW_HIGHLIGHT_RANGE).toBe(RELEASE_RANGE);
+    expect(whatsNewSrc).toContain(RELEASE_DEFAULT_TAB_STATE);
+    const tabIds = whatsNewSrc.match(/type WhatsNewTabId = ([^;]+);/)?.[1].split('|').map((t) => t.trim()) ?? [];
+    expect(tabIds).toEqual(RELEASE_TAB_IDS_QUOTED);
+    expect(whatsNewSrc.includes('version="v12.86.0"')).toBe(isInReleaseWindow('v12.86.0'));
+    expect(whatsNewSrc).not.toContain('version="v12.82.0"'); // rolled off with v12.86.0
+    expect(whatsNewSrc.match(/\bisLatest\b\n/g)?.length ?? 0).toBe(1);
+
+    const n = PATCH_NOTES[idx];
+    const note = [n.codename, n.summary, ...n.sections.flatMap((t) => [t.category, ...t.items])].join('\n');
+    expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(note).not.toMatch(/\.tsx?\b|\.json\b|`/);
+    for (const w of ['문자 중계', '드림 매치', '멀티 플레이', '연장전', '승부차기', '400하프', '1.44 → 1.42', '7.2 → 7.6']) {
+      expect(note).toContain(w);
+    }
+
+    const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.86.0"'), whatsNewSrc.indexOf("activeTab === 'v12850'"));
+    expect(sheet.length).toBeGreaterThan(500);
+    expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
+    expect(sheet).toContain('경기장에서 일어난 대로');
+
+    expect(systemGuideSrc).toContain('(v12.86)');
+    expect(systemGuideSrc).not.toContain('남은 찬스 수는 지금까지 만든 기대 득점과 공격당 효율로 정해집니다');
+    expect(tutorialSrc).toContain('v12.86');
+    expect(tutorialSrc).toContain('결과는 경기장에서 · 중간 합류 · 드림 매치');
+    expect(tutorialSrc).toContain('싱글 플레이 · 드림 매치 2D 경기의 결과는 미리 정해져 있지 않습니다');
+    for (const src of [whatsNewSrc, systemGuideSrc, tutorialSrc]) {
+      expect(src).not.toContain('backdrop-blur');
+      expect(src).not.toContain('transition-all');
+    }
+  });
+});

@@ -475,6 +475,7 @@ export function RouletteReelsView({
                     type="button"
                     onClick={() => updateSelectedCandidate(null)}
                     title="임시 배치 해제"
+                    aria-label="임시 배치 해제"
                     className="modal-close"
                   >
                     <X className="w-3.5 h-3.5" />

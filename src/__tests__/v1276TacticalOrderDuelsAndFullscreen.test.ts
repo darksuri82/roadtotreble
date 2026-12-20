@@ -161,7 +161,11 @@ describe('v12.76 Wengerball and Iniesta: contextual reads', () => {
   });
 
   it('the 12 new bodies are appended to the sprite library with their strip lengths', () => {
-    const added = PITCH_SPRITE_ACTIONS.slice(PITCH_SPRITE_ACTIONS.indexOf('escape_spin_turn') + 1);
+    // v12.85 the motion library follows these (from its first body)
+    const added = PITCH_SPRITE_ACTIONS.slice(
+      PITCH_SPRITE_ACTIONS.indexOf('escape_spin_turn') + 1,
+      PITCH_SPRITE_ACTIONS.indexOf('trap_back_to_goal_hold'),
+    );
     expect(added).toEqual([
       'stumble_skid',
       'slip_sit_fall',

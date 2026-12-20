@@ -652,7 +652,7 @@ describe('v12.58.0 the diving catch and the block lunge', () => {
     // the diving catch holds the ball in his gloves and wins it at the stretch
     expect(PITCH_KEEPER_HANDS_HOLD_ACTIONS.has('gk_dive_catch')).toBe(true);
     expect(KEEPER_CATCH_CONTACT_TIMER.gk_dive_catch ?? 0).toBeGreaterThan(0);
-    expect(PITCH_SPRITE_ACTIONS.indexOf('block_lunge')).toBe(PITCH_SPRITE_ACTIONS.length - 25); // v12.76 appends the 12 duel / escape actions after those; v12.59 appends the 12 ball-mastery actions after it
+    expect(PITCH_SPRITE_ACTIONS.indexOf('block_lunge')).toBe(PITCH_SPRITE_ACTIONS.length - 95); // v12.85 appends the 52 motion-library bodies and the 18 small gestures after those; v12.76 appends the 12 duel / escape actions after those; v12.59 appends the 12 ball-mastery actions after it
   });
 
   it('15. 4x keeps a light touch: one strike arc, header shock or goal / save burst at a smaller size, nothing else', () => {

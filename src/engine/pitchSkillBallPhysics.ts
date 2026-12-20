@@ -74,6 +74,17 @@ import {
   rollStopTime,
   ROLL_STOP_SPEED,
 } from './pitchBallRoll';
+import {
+  captureShotDressPre,
+  dressDefensiveHeader,
+  dressFirstTouch,
+  dressKeeperSave,
+  dressPassBody,
+  dressShotBlock,
+  dressShotBody,
+  dressTackleBody,
+  onEnginePoseSet,
+} from './pitchMotionDress';
 
 export const SUBSTEP_DT = 1 / 60;
 export const BALL_GRAVITY = 2.6;
@@ -887,6 +898,59 @@ const V1245_ONE_SHOT_POSES: ReadonlySet<PitchSpriteAction> = new Set<PitchSprite
   'escape_chip_over_tackle',
   'escape_pass_fake',
   'escape_burst_accel',
+  // v12.85 the motion library (every one is a one-shot)
+  'trap_back_to_goal_hold',
+  'trap_half_turn_open',
+  'trap_berbatov_cushion',
+  'trap_step_across_screen',
+  'trap_drop_shoulder_receive',
+  'trap_wedge_bounce',
+  'trap_stride_push_on',
+  'line_ride_cut_in',
+  'byline_drag_back',
+  'sole_roll_split',
+  'stutter_step_freeze',
+  'body_swerve_lean',
+  'winger_cut_inside',
+  'head_up_scan_carry',
+  'fake_cross_chop',
+  'post_up_hold',
+  'post_spin_off_shoulder',
+  'post_layoff_one_touch',
+  'shield_arm_bar_run',
+  'shield_seal_line',
+  'shot_finesse_curl',
+  'shot_trivela_outside',
+  'shot_knuckle_stab',
+  'shot_chip_scoop',
+  'shot_low_drive_laces',
+  'shot_toe_poke',
+  'shot_side_foot_place',
+  'shot_cutback_sweep',
+  'shot_half_volley',
+  'shot_side_volley',
+  'shot_header_downward',
+  'shot_glancing_header',
+  'shot_stretch_slide_finish',
+  'shot_power_laces',
+  'pass_early_cross',
+  'pass_whipped_inswing',
+  'pass_cutback_pull',
+  'pass_driven_diagonal',
+  'pass_lofted_long',
+  'pass_first_time_side',
+  'pass_low_driven_cross',
+  'clearance_hoof_volley',
+  'standing_poke_tackle',
+  'standing_block_tackle',
+  'clearance_header_power',
+  'recovery_hook_tackle',
+  'block_sideon_brace',
+  'gk_fingertip_post',
+  'gk_strong_parry',
+  'gk_reflex_block',
+  'gk_starfish_jump',
+  'gk_double_punch',
   // v12.58 the diving catch and the body block
   'gk_dive_catch',
   'block_lunge',
@@ -925,6 +989,8 @@ export function setAgentPose(
   fxCue: PitchFxCueId = 'none',
 ) {
   const poseChanged = agent.spriteAction !== pose;
+  // v12.85 a new body (or a kick struck again) ends a motion-library dressing (render-only)
+  onEnginePoseSet(agent, pose, poseChanged || pose === 'pass_kick' || pose === 'power_kick' || pose === 'volley_kick');
   // v12.78 the side a dive went is kept only through the dive, its catch and the get-up off it
   if (poseChanged && agent.gkDiveSide && !GK_DIVE_ROLL_POSES.has(pose)) {
     agent.gkDiveSide = 0;
@@ -3294,6 +3360,7 @@ export function stepActiveSkillMove(state: PitchSimState, dt: number) {
       // otherwise a short physical deflection in the tackle direction (no midpoint jump, no suction)
       setAgentPose(defender, 'slide_tackle', 0.32, 'none');
       resolveTackleContact(b, defender, !move.isHome);
+      dressTackleBody(state, defender, actor, b.ownerTeamIsHome === !move.isHome && b.ownerIdx === defender.slotIndex);
       state.possessionIsHome = !move.isHome;
       state.lastPasserIsHome = null;
       state.lastPasserIdx = null;
@@ -4728,6 +4795,9 @@ export function launchBallFlight(params: {
   const ball = state.ball;
   const actualFromX = ball.x;
   const actualFromY = ball.y;
+  // v12.85 struck first time: he had it for a blink, or it was still coming to him (the body only)
+  const passFirstTime =
+    ball.ownerTeamIsHome !== passerIsHome || ball.ownerIdx !== passerIdx || ball.ownedTime < 0.22;
   // v12.84 a ground ball aimed at a moving team-mate's feet goes where his feet will be
   const { x: toX, y: toY } = resolveFeetPassLead({
     state,
@@ -4923,6 +4993,9 @@ export function launchBallFlight(params: {
                 : 0.24,
       ball.fxCue,
     );
+    if (!keepStrip) {
+      dressPassBody(state, passer, kickPose, flightType, actualFromX, actualFromY, toX, toY, launch.apexZ, passFirstTime);
+    }
   }
 
   if (
@@ -5025,6 +5098,8 @@ export function launchBallisticShot(params: {
     startZ: params.startZ ?? incomingZ,
   });
 
+  // v12.85 the ball as it came to him (the strike below overwrites it) - for the body only
+  const shotDressPre = captureShotDressPre(state, shooter);
   noteKickContact(state, shooter, fromX, fromY);
   const ball = state.ball;
   ball.x = fromX;
@@ -5095,6 +5170,8 @@ export function launchBallisticShot(params: {
         : 0.38,
     spec.fxCue,
   );
+  // v12.85 the body he really hits it with (render-only: the pose, lock and flight above are unchanged)
+  dressShotBody(state, shooter, strikePose, shotStyle, strikeZ, toX, toY, shotDressPre);
   state.shotStrikeSeq += 1;
   state.lastShotAirborne = airborneStrike || shotStyle === 'first_time_volley';
   const calloutLabel = SIGNATURE_SHOT_CALLOUT_LABELS[shotStyle];
@@ -6296,6 +6373,10 @@ function completePassReception(
   let trapQuality = 1;
   let heavyTouch = false;
   let touchPlan: ReceptionTouchPlan | null = null;
+  // v12.85 the first-touch body reads the man near him and the half-turn (render-only)
+  let dressNearOpp = 1;
+  let dressOppOnBack = false;
+  let dressOpenBody = false;
   if (receiver) {
     const opps = newTeam ? state.awayAgents : state.homeAgents;
     let nearOpp = 1;
@@ -6333,6 +6414,9 @@ function completePassReception(
       openBody: newTeam === prevTeam && (receiver.openBodyTimer ?? 0) > 0,
       defenderBehind: behindOpp ? { dist: nearOpp, lateral: behindOpp.y - receiver.y } : null,
     });
+    dressNearOpp = nearOpp;
+    dressOppOnBack = behindOpp !== null;
+    dressOpenBody = newTeam === prevTeam && (receiver.openBodyTimer ?? 0) > 0;
     receiver.openBodyTimer = 0;
     if (behindOpp && nearOpp < RECEIVE_DEF_BEHIND_RADIUS && touchPlan.pose && receiver.slotIndex !== 0 && ball.z <= THIGH_TRAP_MIN_Z) {
       if (touchPlan.turn) state.stats.receiveBehindTurns = (state.stats.receiveBehindTurns ?? 0) + 1;
@@ -6408,6 +6492,18 @@ function completePassReception(
       setAgentPose(receiver, 'side_trap_cushion', 0.36, 'none');
     } else if (touchPlan?.pose && receiver.spriteActionLockTimer <= 0) {
       setAgentPose(receiver, touchPlan.pose, touchPlan.lockSec, 'none');
+      dressFirstTouch(state, receiver, {
+        pose: touchPlan.pose,
+        turn: touchPlan.turn,
+        receiveZ,
+        nearOpp: dressNearOpp,
+        oppOnBack: dressOppOnBack,
+        openBody: dressOpenBody,
+        inVx: incomingVx,
+        inVy: incomingVy,
+        eliteTechnician: isEliteTechnician(receiver.profile),
+        clumsy: isClumsyTechnician(receiver.profile),
+      });
       if (receiveZ > CHEST_TRAP_MIN_Z) state.stats.chestTraps = (state.stats.chestTraps ?? 0) + 1;
       if (touchPlan.pose === 'turn_infront_lift') ball.vz = Math.max(ball.vz, FIRST_TOUCH_LIFT_VZ);
     }
@@ -7985,6 +8081,7 @@ function tryInterceptPassInFlight(
   if (roll < winChance) {
     // Clean interception on the defender's foot
     setAgentPose(best, 'slide_tackle', 0.22, 'duel_spark');
+    dressTackleBody(state, best, null, true);
     ball.passTargetTeamIsHome = defIsHome;
     ball.passTargetIdx = best.slotIndex;
     completePassReception(
@@ -8001,6 +8098,7 @@ function tryInterceptPassInFlight(
   }
   // Partial contact: the pass is deflected loose off his foot (real velocity, last touch = defender)
   setAgentPose(best, 'slide_tackle', 0.2, 'duel_spark');
+  dressTackleBody(state, best, null, false);
   const keepPace = 0.45;
   ball.ownerTeamIsHome = null;
   ball.ownerIdx = null;
@@ -8321,7 +8419,10 @@ function stepContestedBallDuel(
   if (!duel.carrierWins && !aerial) {
     // The defender who wins a ground 50:50 often goes to ground to poke it away -> quick counter
     const slideChance = clamp(0.25 + (riv.profile.attrs.def - 70) * 0.012, 0.15, 0.6);
-    if (nextSimRng(state) < slideChance) setAgentPose(riv, 'slide_tackle', 0.3, 'duel_spark');
+    if (nextSimRng(state) < slideChance) {
+      setAgentPose(riv, 'slide_tackle', 0.3, 'duel_spark');
+      dressTackleBody(state, riv, loser, false);
+    }
   }
   // v12.37 long goal kick: nobody brings a 60m ball down under a challenge. The winner of the aerial
   // duel heads it on (a real touch from his forehead) and both sides fight for the second ball.
@@ -8343,6 +8444,7 @@ function stepContestedBallDuel(
     ball.touchTimer = 0;
     recordBallTouch(ball, winner.isHome, winner.slotIndex);
     setAgentPose(winner, 'header_jump', 0.32, 'header_shock');
+    dressDefensiveHeader(state, winner);
     winner.touchCooldown = Math.max(winner.touchCooldown, 0.3);
     state.possessionIsHome = winner.isHome;
     state.stats.longKickSecondBalls += 1;
@@ -8431,6 +8533,8 @@ function resolveShotBodyContact(
       ? 'gk_dive'
       : (bodySet ?? (ball.z >= GK_SAVE_HIGH_Z ? 'gk_punch_clear' : ball.z <= GK_CATCH_LOW_Z ? 'gk_low_collapse_save' : 'gk_mid_catch'));
     applyKeeperSaveContactPose(body, parryPose, parryPose === 'gk_dive' ? 0.4 : 0.34);
+    // v12.85 the parry's own hands: the fingertips round the post, the strong hands, the reflex
+    dressKeeperSave(state, body, parryPose, incomingVx, incomingVy);
     if (parryPose === 'gk_dive') {
       body.gkDiveSide = side;
       if (!running) body.gkDiveZ = ball.z;
@@ -8440,6 +8544,7 @@ function resolveShotBodyContact(
     // v12.58 a body thrown in front of it: a low shot is met with the slide, anything off the turf with
     // the side-on block (arms behind the back)
     setAgentPose(body, ball.z > BLOCK_LUNGE_MIN_Z ? 'block_lunge' : 'slide_tackle', ball.z > BLOCK_LUNGE_MIN_Z ? 0.34 : 0.26, 'duel_spark');
+    dressShotBlock(state, body);
   }
   // Parry / block: the ball squirts away from the contact point (wide of goal, back into play)
   const outSide = ball.y < 0.5 ? -1 : 1;

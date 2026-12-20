@@ -60,6 +60,8 @@ import {
   BROADCAST_BANNER_HEIGHT,
   CARD_FLASH_H,
   resolveAgentSpriteFrame,
+  resolveMotionDrawView,
+  createMotionDrawView,
   resolveGkPrimaryColor,
   collectEnteredActionFrames,
   PITCH_ACTION_KEYFRAME_FX,
@@ -121,6 +123,7 @@ import {
   drawPixelGoalsFrontLayer,
   resolveStadiumMowPattern,
   drawStadiumLiveDetails,
+  LED_GOAL_BOARD_SEC,
   drawStadiumWorldShadows,
   PitchStadiumRenderer,
   type StadiumShadowPlayerInput,
@@ -228,6 +231,10 @@ const AGENT_GHOST_ACTIONS: ReadonlySet<PitchSpriteAction> = new Set<PitchSpriteA
   // v12.76 the burst away from the press and the sprawl over his own feet
   'escape_burst_accel',
   'slip_sprawl_fall',
+  // v12.85 the stretch in at the far post, the hook from behind, the fingertips round the post
+  'shot_stretch_slide_finish',
+  'recovery_hook_tackle',
+  'gk_fingertip_post',
 ]);
 /** v12.55 a ball in the keeper's hands is drawn at this share of its turf size: held, not hovering. */
 const HELD_BALL_DRAW_SCALE = 0.64;
@@ -1130,6 +1137,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       { length: 22 },
       () => 'idle',
     );
+    // v12.85 the motion-library body each man is drawn in (render-only views, reused every frame)
+    const fxMotionViews = Array.from({ length: 22 }, createMotionDrawView);
+    const drawMotionViews = Array.from({ length: 22 }, createMotionDrawView);
+    const trailMotionViews = Array.from({ length: 22 }, createMotionDrawView);
     const prevAgentFxCues: PitchFxCueId[] = Array.from(
       { length: 22 },
       () => 'none',
@@ -1354,6 +1365,13 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     let prevRevealTraumaKey = '';
     // Crowd excitement (0..1) driving the terrace cheer wave & camera-flash storm (decays ~0.32/s)
     let crowdExcitement = 0;
+    // v12.85 the LED boards show the scoring side's colour for a few seconds after a goal
+    let ledGoalIsHome = false;
+    let ledGoalAt = -1;
+    const ledGoalBoard = { color: '', age: 0 };
+    // v12.85 name pill text widths (measureText once per name and font, not twice a frame per pill)
+    const namePillWidthCache = new Map<string, number>();
+    const namePillFocalWidthCache = new Map<string, number>();
     // v12.57 the event feed: sound and the live-play impact effects (read-only on the sim, no RNG)
     const eventFeed = createPitchMatchEventFeed();
     const feedEvents: PitchFeedEvent[] = [];
@@ -2074,6 +2092,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         if (scripted) continue;
         if (e.kind === 'goal') {
           crowdExcitement = 1;
+          ledGoalIsHome = e.isHome;
+          ledGoalAt = sim.simTime;
           fxPool.spawn({ kind: 'goal_confetti', x: e.x, y: e.y, z: Math.max(0.08, sim.ball.z), speedMult: curSpeed });
           fxPool.spawn({ kind: 'impact_flash', x: e.x, y: e.y, z: Math.max(0.08, sim.ball.z), speedMult: curSpeed });
           triggerMicroCameraShake(cameraState, 'goal', curSpeed);
@@ -2138,11 +2158,14 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         const awayPair: [typeof aAgent, number] = [aAgent, 11 + i];
 
         for (const [ag, flatIdx] of [agentsPair, awayPair] as const) {
-          const actionChanged = ag.spriteAction !== prevAgentActions[flatIdx];
+          // v12.85 the FX follow the body he is drawn in (a motion-library body cues its own key frames)
+          const motionView = resolveMotionDrawView(ag, fxMotionViews[flatIdx]);
+          const drawnAction = motionView ? motionView.spriteAction : ag.spriteAction;
+          const actionChanged = drawnAction !== prevAgentActions[flatIdx];
           if (actionChanged) {
             // v12.38.1: dust / arcs / rings now fire on their key frames (PITCH_ACTION_KEYFRAME_FX)
             // v12.84 the power strike reads through its own pose: no 1~2px hop (it read as a jolt)
-            if (ag.spriteAction === 'skill_spin') {
+            if (drawnAction === 'skill_spin') {
               fxPool.spawn({
                 kind: 'spin_arc',
                 x: ag.x,
@@ -2166,7 +2189,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 angle: ag.facingAngle,
                 speedMult: curSpeed,
               });
-            } else if (isSkillBodyAction(ag.spriteAction)) {
+            } else if (isSkillBodyAction(drawnAction)) {
               fxPool.spawn({
                 kind: 'speed_lines',
                 x: ag.x,
@@ -2178,21 +2201,21 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             prevAgentFxFrames[flatIdx] = -1;
             agentFxOnceMask[flatIdx] = 0;
             agentShotStruck[flatIdx] = 0;
-            prevAgentActions[flatIdx] = ag.spriteAction;
+            prevAgentActions[flatIdx] = drawnAction;
           }
 
           // v12.38.1 frame-synced action FX: each cue fires as its sprite frame is entered
-          const keyFx = PITCH_ACTION_KEYFRAME_FX[ag.spriteAction];
+          const keyFx = PITCH_ACTION_KEYFRAME_FX[drawnAction];
           if (keyFx) {
             // v12.75 the skill mover's cues follow the same move-progress frame his body is drawn on
             const fxSkillMove =
-              sim.activeSkillMove && sim.activeSkillMove.isHome === flatIdx < 11 && sim.activeSkillMove.actorIdx === i
+              !motionView && sim.activeSkillMove && sim.activeSkillMove.isHome === flatIdx < 11 && sim.activeSkillMove.actorIdx === i
                 ? sim.activeSkillMove
                 : null;
-            const local = resolveAgentSpriteFrame(ag, curSpeed, fxSkillMove).localFrame;
+            const local = resolveAgentSpriteFrame(motionView ?? ag, curSpeed, fxSkillMove).localFrame;
             const prevLocal = prevAgentFxFrames[flatIdx];
             if (local !== prevLocal) {
-              const keySpec = PITCH_SPRITE_ACTION_SPECS[ag.spriteAction];
+              const keySpec = PITCH_SPRITE_ACTION_SPECS[drawnAction];
               collectEnteredActionFrames(prevLocal, local, keySpec.frameCount, keySpec.loop, enteredFxFrames);
               prevAgentFxFrames[flatIdx] = local;
               const moveSpeed = Math.hypot(ag.vx * PITCH_LENGTH_M, ag.vy * PITCH_WIDTH_M);
@@ -2463,6 +2486,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const isSkillMoveActor = Boolean(
             skillMove && skillMove.isHome === isH && skillMove.actorIdx === idx,
           );
+          const trailView = resolveMotionDrawView(ag, trailMotionViews[hi]);
           const isSkillAction = isSkillBodyAction(ag.spriteAction);
           // v12.52 metres / s: only a genuinely quick runner at full tilt trails a silhouette;
           // v12.54 the knock-on has its own sleek one (PAC 84+ at 11.5 m/s)
@@ -2489,9 +2513,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             player: resolvePlayerObj(ag.profile.playerId),
           });
           const resolved = resolveAgentSpriteFrame(
-            ag,
+            trailView ?? ag,
             curSpeed,
-            isSkillMoveActor ? skillMove : null,
+            isSkillMoveActor && !trailView ? skillMove : null,
           );
           const slot = afterimageSlots[afterimageCursor];
           afterimageCursor = (afterimageCursor + 1) % afterimageSlots.length;
@@ -2708,6 +2732,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           crowdExcitement,
           sim.director?.outcome === 'goal' ? 1 : sim.director?.outcome === 'save' ? 0.8 : 0.6,
         );
+        if (sim.director?.outcome === 'goal') {
+          ledGoalIsHome = sim.director.isHomeAttack;
+          ledGoalAt = sim.simTime;
+        }
         if (sim.director?.outcome === 'save') {
           fxPool.spawn({
             kind: 'save_starburst',
@@ -3737,11 +3765,22 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           );
         }
 
+        const ledGoalAge = ledGoalAt >= 0 ? sim.simTime - ledGoalAt : -1;
+        if (ledGoalAge >= 0 && ledGoalAge < LED_GOAL_BOARD_SEC) {
+          ledGoalBoard.color = ledGoalIsHome ? homeFill : awayFill;
+          ledGoalBoard.age = ledGoalAge;
+        } else if (ledGoalAge < 0 || ledGoalAge > LED_GOAL_BOARD_SEC + 1) {
+          ledGoalAt = -1;
+        }
         drawStadiumLiveDetails(ctx, proj, {
           simTime: sim.simTime,
           theme: curFinalTheme,
           speedMult: curSpeed,
           crowdExcitement,
+          homeColor: homeFill,
+          awayColor: awayFill,
+          isBigMatch: sim.isBigMatch,
+          goalBoard: ledGoalAge >= 0 && ledGoalAge < LED_GOAL_BOARD_SEC ? ledGoalBoard : null,
         });
 
         if (curSpeed !== 4 && sim.activeSkillMove) {
@@ -4131,7 +4170,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           hShadow.nx = lerp(ha.prevX, ha.x, alpha);
           hShadow.ny = lerp(ha.prevY, ha.y, alpha);
           hShadow.heightTier = hEntry.heightTier;
-          hShadow.spriteAction = ha.spriteAction;
+          hShadow.spriteAction = resolveMotionDrawView(ha, drawMotionViews[i])?.spriteAction ?? ha.spriteAction;
           hShadow.facingRight = ha.facingRight;
           hShadow.diveSide = i === 0 ? (ha.gkDiveSide ?? 0) : 0;
 
@@ -4148,7 +4187,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           aShadow.nx = lerp(aa.prevX, aa.x, alpha);
           aShadow.ny = lerp(aa.prevY, aa.y, alpha);
           aShadow.heightTier = aEntry.heightTier;
-          aShadow.spriteAction = aa.spriteAction;
+          aShadow.spriteAction = resolveMotionDrawView(aa, drawMotionViews[11 + i])?.spriteAction ?? aa.spriteAction;
           aShadow.facingRight = aa.facingRight;
           aShadow.diveSide = i === 0 ? (aa.gkDiveSide ?? 0) : 0;
         }
@@ -4344,6 +4383,19 @@ export const PitchMatch2D = memo(function PitchMatch2D({
         };
         const NAME_PILL_FONT = '700 8.5px system-ui, sans-serif';
         const NAME_PILL_FOCAL_FONT = '800 9px system-ui, sans-serif';
+        const measureNamePillText = (text: string, focal: boolean): number => {
+          const cache = focal ? namePillFocalWidthCache : namePillWidthCache;
+          let w = cache.get(text);
+          if (w === undefined) {
+            if (cache.size > 256) cache.clear();
+            ctx.save();
+            ctx.font = focal ? NAME_PILL_FOCAL_FONT : NAME_PILL_FONT;
+            w = ctx.measureText(text).width;
+            ctx.restore();
+            cache.set(text, w);
+          }
+          return w;
+        };
         const NAME_PILL_KIT_BAR_W = 3.5;
         // v12.47 user pill = deep navy with the team-mark bar; opponent pill = dark wine with a rose
         // bar (crimson for their focal point)
@@ -4382,10 +4434,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           if (tx < 24 || tx > width - 24 || ty < 22 || ty > height - 16 || inCenterRadar) {
             return null;
           }
-          ctx.save();
-          ctx.font = options.isFocal ? NAME_PILL_FOCAL_FONT : NAME_PILL_FONT;
-          const textW = ctx.measureText(text).width;
-          ctx.restore();
+          const textW = measureNamePillText(text, options.isFocal === true);
           const hasRoleDot = Boolean(
             !options.isFocal && options.roleStyle && options.roleStyle.category !== 'default',
           );
@@ -4403,7 +4452,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           const isUserPill = options.isUserTeam === true && userMarkPalette !== null;
           const kitBarW = NAME_PILL_KIT_BAR_W;
           const extraW = (hasRoleDot ? 15 : 8) + kitBarW;
-          const pillW = Math.round(ctx.measureText(text).width + extraW);
+          const pillW = Math.round(measureNamePillText(text, options.isFocal === true) + extraW);
           const pillH = 13;
           const pillX = Math.round(tx - pillW * 0.5);
 
@@ -4716,12 +4765,16 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                     agent.spriteAction,
                     goalDir.key,
                     goalDir.isHomeAttack === item.isHome && goalDir.scorerIdx === item.idx,
+                    item.idx,
                   )
                 : agent.spriteAction;
+            // v12.85 ... and any man may be drawn in the motion-library body he was dressed in (render-only)
+            const motionDraw =
+              celebrationAction === agent.spriteAction ? resolveMotionDrawView(agent, drawMotionViews[flatIdx]) : null;
             const resolvedFrame = resolveAgentSpriteFrame(
-              celebrationAction === agent.spriteAction ? agent : { ...agent, spriteAction: celebrationAction },
+              motionDraw ?? (celebrationAction === agent.spriteAction ? agent : { ...agent, spriteAction: celebrationAction }),
               curSpeed,
-              skillMoveForActor,
+              motionDraw ? null : skillMoveForActor,
             );
             // v12.78 a keeper's dive is laid out along his goal line, toward the side the ball went
             const diveRoll = isGk
@@ -4758,7 +4811,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             const ghostWorthy =
               curSpeed !== 4 &&
               ((agent.reactLungeUntil ?? -1) > sim.simTime ||
-                AGENT_GHOST_ACTIONS.has(agent.spriteAction) ||
+                AGENT_GHOST_ACTIONS.has(resolvedFrame.action) ||
                 isSkillBodyAction(agent.spriteAction));
             for (let g = 0; g < AGENT_GHOST_SLOTS; g += 1) {
               const gi = ghostBase + g;

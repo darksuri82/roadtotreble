@@ -160,8 +160,8 @@ describe('v12.79 live chance volume and the finishing / keeper match-up', () => 
     expect(sim.liveXgPaceHome).toBeCloseTo(1.2, 5);
     expect(pitchSimEngineSrc).toContain('state.liveXgPaceHome / (state.liveConvHome ?? 1)');
     expect(pitchSimEngineSrc).toContain('state.liveXgPaceAway / (state.liveConvAway ?? 1)');
-    // the half's cap is shared by the attacks each side needs, not by raw volume
-    expect(pitchSimEngineSrc).toContain('(LIVE_ATTACKS_PER_HALF_CAP * (started + own.byVolume))');
+    // the half's cap is shared by each side's planned attacks (v12.86: the plan alone, open loop)
+    expect(pitchSimEngineSrc).toContain('(LIVE_ATTACKS_PER_HALF_CAP * planned)');
     expect(LIVE_ATTACKS_PER_HALF_CAP).toBe(26);
     // nothing in it decides a shot, a save or a goal
     expect(pitchLiveConversionSrc).not.toMatch(/Math\.random|nextSimRng|homeGoalsLive|awayGoalsLive/);

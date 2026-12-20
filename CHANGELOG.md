@@ -5,6 +5,65 @@
 
 ---
 
+## [v12.86.0] - 2026-12-20 — 결과는 경기장에서 · 중간 합류 · 드림 매치
+
+경기 판정 · 밸런스(공격 빈도). 세이브 구조 불변(`LiveHalfOutcome.fromMinute`는 메모리 전용 선택 필드). 결정론 유지: 새 로직에 `Math.random()` 없음(공격 시작 롤은 기존 `nextSimRng` 1회 그대로).
+
+### 중간에 들어온 하프도 경기장 판정 (`LiveMatchBroadcast.tsx` · `liveResolveMerge.ts` · `pitchSimEngine.ts`)
+- `liveResolveActive`가 싱글(`gameCtx`) 전 · 후반 전체로 확장(전에는 0분 · 46분 시작만). 문자 중계 재진입(`ENTER_LIVE_BROADCAST_FROM_STREAM`, `resumeFromMinute`)은 `liveJoinMinute`로 표시.
+- `LiveHalfOutcome.fromMinute`: `mergeLiveHalfEvents`가 `fromMinute < minute ≤ upToMinute` 구간의 기록 라이브 종류(골 · 선방 · 찬스 · VAR · 카드)만 경기장 것으로 바꾸고, 합류 전 기록은 유지. 목록도 합류 전 기록을 그대로 보여 줌.
+- 경기장은 합류 시점의 기록 점수(`goalsBeforePitch`, 첫 프레임에 보이는 목록이 아니라 기록에서 직접 셈)와 슈팅 · 유효 · xG · 점유의 합류 전 몫(`joinedMetrics`, 분 비례)에서 시작 → `applyLiveFirstHalf` · `applyLiveSecondHalf`의 지표 합산이 그대로 맞음. 전반 합류의 점유 사전값도 시드(`seedHalf2` 조건에 `startMinute > 0`).
+- 라이브 모드는 `filterLiveResolveScheduledEvents`로 기록 카드를 빼므로 합류 뒤 `tryBeginCardFoul`(경고 연출)이 돌지 않음. 합류 전 경고는 `createPitchDisciplineState`가 그대로 셈(두 번째면 퇴장).
+
+### 드림 매치 경기장 판정 (`DreamMatchArena.tsx` · `LiveMatchBroadcast.tsx` · `liveResolveMerge.ts`)
+- `LiveMatchBroadcastOverride.applyLiveHalfOutcome?` 추가, `applyLiveHalfOutcome = override ? override.applyLiveHalfOutcome ?? null : gameCtx…`. 드림 매치만 연결, `MultiplayerArena` · `MpLeagueH2HView`는 없음(두 화면 동일 경기 유지).
+- 공용 `applyLiveHalfToHalftime(halftime, outcome)`(싱글 리듀서와 같은 페이즈 가드). 즉시 종료는 같은 클릭에서 커밋하므로 `liveAppliedRef`(`base === liveHalftime`일 때 `next` 사용)로 방금 적용한 하프를 읽음.
+- 연장전 · 승부차기는 싱글 · 드림 모두 기존 계산(엔진 시뮬 → 연출) 유지.
+
+### 라이브 공격 빈도: 폐루프 제거 (`pitchSimEngine.ts`)
+- 삭제: `resolveLiveAttackNeed`(남은 xG ÷ 적응 효율, `LIVE_ATTACK_YIELD_PRIOR/MIN/MAX`, `LIVE_ATTACK_XG_PER_CUE`, `LIVE_ATTACK_ELIGIBLE_PRIOR_SEC`) — 만든 xG가 기대치보다 적으면 공격을 더, 많으면 덜 만들던 되먹임.
+- 신규 `resolveLiveAttackPlanned`: `LIVE_ATTACKS_PER_HALF_REF 7.5 × (분당 기대 xG ÷ 기준 0.6/45)^0.6 × (구간 분/45)`(`LIVE_ATTACK_VOLUME_STRENGTH_EXP 0.6` — 경기장 선수 능력과의 이중 반영 방지). 기대 xG는 기존대로 엔진의 `computeExpectedGoals` 기대값(난수 없음) − 하프 시작 xG, ÷ `liveConv`.
+- `stepLiveChanceFlow`: 공격 가능 위치 보유 중 일정 위험률 `planned ÷ (구간 초 × LIVE_ATTACK_ELIGIBLE_SHARE 0.08)`(상한 6/s), 캡 26은 계획 비율로 나눔. 지금까지 만든 xG · 공격 수 · 측정 점유를 읽지 않음.
+- 측정(실제 구단 20대진 × 20시드 = 400하프, 각 리그 1위 · 최하위 · 중위 · 1·2위, 같은 시드): 하프당 골 1.44 → 1.42(±0.06), 슈팅 7.19 → 7.65, 유효 3.43 → 3.58, xG 1.01 → 1.07, 라이브 공격 14.2 → 15.7, 하프 길이 111.5 → 114.8초. 1위 대 최하위 하프 득실차 1.27 → 1.24, 강팀 하프 승/무/패 72/25/2 → 70/24/6%. 첫 시도(공격 수 = 기대 xG ÷ 0.07, 기대 점유에 비례한 시간에 분배)는 200하프에서 골 1.40 → 1.18이라 기각.
+
+### 테스트 · 범위 정리
+- 신규 `v1286LiveDecidedHalves.test.ts`(9) · `v1286Release.test.ts`. `v1279` 문자열 핀은 새 캡 식으로, `v1285` 14번(무압박 발밑 라인아웃 0)은 시드 4 → 6개(공격 빈도가 바뀌어 하프 전개가 달라졌고 재시작 표본이 하한 8에 걸림; 불변식 `atFeet === 0`은 그대로).
+- 기록 카드를 실제 태클로 보여 주는 연출(`tryBeginCardFoul`)이 도는 곳: 멀티 플레이 전 · 후반과 모든 모드의 연장전. v12.85의 27.5 → 16.7% 측정(`v1235` 17번)은 이 대본 경로 기준이며, 처음부터 본 싱글 하프는 v12.56부터 이 연출을 쓰지 않음.
+
+## [v12.85.0] - 2026-12-20 — 실축 동작 52종 · 작은 몸짓 · 오버래핑
+
+기능 추가 · 연출 · 선수 지능 · 버그 수정. 세이브 구조 불변(새 상태 `overlapCall` · 통계 `overlapWaits`는 선택 필드, 시뮬 상태 전용). 결정론 유지: 새 로직에 `Math.random()` 없음 — 동작 · 몸짓은 해시 롤(난수 소비 0), 오버래핑 대기 의지만 `nextSimRng`. 동작 · 몸짓 레이어를 끈 경기와 켠 경기의 트레이스 · `rngState` · 통계 · `liveEvents` · 에이전트가 일치(새 패리티 테스트), 1x/2x/4x 배치 결과 일치.
+
+### 실축 동작 52종 (`pitchMotionLibrary.ts` · `pitchSdMotionLibraryPoses.ts` · `pitchMotionDress.ts` 신규 · `pitchSimTypes.ts` · `pitchPixelSprites.ts` · `pitchSimEngine.ts` · `pitchSkillBallPhysics.ts` · `pitchGoalkeeperEngine.ts`)
+- `V1285_MOTION_FAMILIES` 7계열: first_touch 7 · dribble 8 · shield 5 · shooting 14 · passing 8 · defending 5 · keeper 5. `PITCH_SPRITE_ACTIONS` 140 → 210(+52 동작, +18 몸짓), 전부 on-demand 베이크(`gk_sidestep_shuffle` 이후 171종), 프레임 6/8/10, 4-연결 실루엣 · 이웃 프레임 중복 없음 · 첫 프레임 해시 고유.
+- 선택기: `resolveShotBodyVariant`(거리 · 각도 · 공 높이 · 막는 수비 · 몸 방향), `resolvePassBodyVariant`, `resolveFirstTouchBodyVariant`(압박 거리), `resolveCarrierMotionVariant`, `resolveTackleBodyVariant`, `resolveKeeperSaveBodyVariant` · `resolveKeeperPunchBody` · `resolveDefensiveHeaderBody` · `resolveLineFoldBody` · `resolveDuelSwerveBody`. 고정 스텝 뒤 `stepMotionDress(state, effDt)`가 `motionVariant`만 입힘(렌더 전용, `MOTION_DRESS_CONFIG`로 끄기 가능).
+- 킥오프 프리웜 < 40ms, 단일 동작 베이크 < 25ms(테스트).
+
+### 작은 몸짓 · 표정 +18 (`pitchMotionEmotes.ts` · `pitchSdEmotePoses.ts` 신규 · `pitchSdSpriteRig.ts`)
+- `V1285_EMOTE_FAMILIES`: reaction 6(주먹 · 항의 · 펼친 손 · 머리 감싸기 · 통증 · 휘젓기) · celebration 4 · command 4(GK 지시 · GK 박수 · CB 라인 올리기 · CB 마크 짚기) · teammate 4(고마움 · 엄지 · 박수 · 미안). 얼굴 `pain` · `dejected` 추가.
+- `stepMotionEmotes`: 이벤트 큐 → 지연 재생(`drainQueue`는 그 사이 다른 몸짓을 한 선수 큐 버림), 선수별 간격, 공 가진 선수 · 속도 게이트 제외(베이스 동작 위 몸짓은 예외). 지시 간격 `EMOTE_CALL_GAP_SEC 15`, GK 지시 0.04 · CB 라인 0.12 · CB 마크 0.1.
+- 측정(24하프): 몸짓 305회(경기당 약 25), 선수-틱의 0.354%, 15종 모두 발생. 라이브러리 동작 52종 중 45종 발생.
+
+### 라인 밖으로 끌고 나가기 (`pitchLineAwareness.ts` 신규 · `pitchSimEngine.ts` · `pitchTacticalAiEngine.ts`)
+- `predictTouchRestPoint`로 다음 터치의 정지 지점이 라인 밖이면 꺾기 · 세우기 · 골라인 앞 끌어 돌리기(`lineGuardTouches` · `lineGuardBylineFolds` · `keepInSlides`), `TIMED_RUN_START_MAX_BEYOND`. 무압박 발밑 라인아웃 30하프 0건(드리블 넉온 포함 0).
+
+### 오버래핑 · 풀백 받쳐 주기 · 스트라이커 박스 · 박스 마크 (`pitchTacticalAiEngine.ts` · `pitchRelationalSpatialAi.ts` · `pitchSimTypes.ts`)
+- 오버래핑 대기: `executeCarrierUtilityDecision`에서 `resolveOverlapWait`(깊이 0.46~0.86, |y−0.5| ≥ 0.18, 앞 2~14m 수비 · 3m 이내 없음, 같은 쪽 풀백 2~24m 뒤 2.5m/s+ 전진) × `resolveOverlapWaitWill`(0.3 + 0.45·smoothstep((PAS·0.6+IQ·0.4−68)/22)) → `check_and_shield` 0.45~0.85초(`OVERLAP_WAIT_MAX_SEC`, v1228 범위) + `state.overlapCall`(풀백 지정, +1.2초). 라벨 `오버래핑`(`TacticalPhaseLabel` 추가).
+- `isWideBackOverlapOn`(호출 · 레스트 디펜더 제외 · 2.4초 윈도 롤, 비중 0.22 + overlapBias·0.45 + flankBias·0.22), `isMidfieldUnderlapOn`(CM만), `isWideBackSupportBehind`(`WIDE_BACK_SUPPORT_GAP 0.085`). 스트라이커는 오버랩/언더랩 제외 → 박스 크래시 · 뒷공간 런.
+- 박스 마크: `computeDefensiveRelationalPlan` 2b단계, 공이 우리 진영 깊이 ≤ 0.3 · 측면 ≥ 0.16이면 박스 러너 최대 4명 × 빈 마커 최대 7명 min-cost 매칭(`BOX_MARK_*`, 비마커 +0.05), `handoff_mark` 0.42 블렌드 골문 쪽 지점.
+- 측정(같은 시드 40하프): 측면 공 박스 안 공격수 0.81 → 0.87, 풀백 오버랩 틱 0.007 → 0.022, 슈팅 블록 16 → 28%, 골 · 슈팅 49 · 278 → 45 · 277(인플레 없음). v1254 패스 성공률 0.85(상한 0.87 안).
+
+### 경기장 · 렌더 (`pitchStadiumRenderer.ts` · `PitchMatch2D.tsx`)
+- LED 캠페인 로테이션: `resolveLedRotation`(8초 슬롯 · 0.4초 와이프, 슬롯 0은 베이크 그대로라 그리지 않음), 골 뒤 6초 득점 팀 색 셰브런(`LED_GOAL_BOARD_SEC`, 처음 2초 깜빡임). 더그아웃 구간은 비움(`resolveDugoutCut`, `STADIUM_DUGOUT_XS`). 톤 캐시 · 필드 비교로 프레임당 할당 없음, 4배속 생략.
+- 이름 알약 폭: 텍스트 · 폰트별 캐시(`measureNamePillText`, 256 상한) — 프레임마다 알약당 `measureText` 2회 → 처음 한 번.
+- 아이콘만 있던 닫기 버튼 5곳 `aria-label`(`UclLeaguePhaseStandingsModal` · `MpPostMatchManagerPopup` · `SquadManagerModal` · `SeasonDashboard` 빠른 진행 · `RouletteReelsView` 임시 배치 해제).
+
+### 테스트
+- 신규 `v1285MotionLibraryAndGestures.test.ts`(16) · `v1285OffBallIntelligence.test.ts`(5) · `v1285StadiumLedAndRender.test.ts`(4) · `v1285Release.test.ts`. 스프라이트 수 핀(v1237 · v1238 · v1242 · v1244 · v1258) 갱신.
+- 부수 효과(측정): 풀백이 오버랩 · 받쳐 주기로 더 자주 올라가 있어, 경고 기록을 경기장에서 실제 태클로 연출하는 비율이 120시드 27.5% → 16.7%(나머지는 지금처럼 다음 정지 때 리본으로 표시). `v1235` 17번은 시드 16 → 40(이전 버전들과 같은 방식), `v811` 14번은 루프 상한 6000 → 7200틱(하프 평균 105.7 → 105.4초로 그대로, 이 시드는 104.4초).
+
+---
+
 ## [v12.84.0] - 2026-12-20 — 수비 중심축 · 떨림 없는 연출 · 격려 효과음
 
 기능 추가 · 연출 · 버그 수정. 결과 공식 · 세이브 구조 불변(새 필드는 모두 선택 필드, 옛 세이브는 그대로 읽힘). 결정론 유지: 새 2D 로직에 `Math.random()` 없음, 고정 스텝 그대로라 같은 시드는 배속과 무관하게 같은 결과(수비 중심축 경기 두 번 재생 일치를 새 테스트로 확인).

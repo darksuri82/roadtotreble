@@ -571,6 +571,7 @@ export function MpPostMatchManagerPopup({
           type="button"
           onClick={onClose}
           className="modal-close absolute top-3 right-3 z-10"
+          aria-label="닫기"
         >
           <X className="h-4 w-4" />
         </button>
