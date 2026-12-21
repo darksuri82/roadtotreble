@@ -288,6 +288,17 @@ function GameRouter() {
           state={state}
           ratings={ratings}
           onProceed={dismissMidSeasonReview}
+          staffCoach={
+            state.season.staffCoach?.pendingSelection &&
+            state.season.staffCoach.offeredCoachIds.length > 0
+              ? {
+                  offeredCoachIds: state.season.staffCoach.offeredCoachIds,
+                  activeTactic,
+                  onHire: hireStaffCoach,
+                  onSkip: skipStaffCoach,
+                }
+              : null
+          }
         />
       )}
       {hasPendingStaffCoach && state.season?.staffCoach && (

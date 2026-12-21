@@ -25,14 +25,9 @@ import type { MpRoomSettings, MpRoomSnapshot } from '../../../types/multiplayer'
 import { JerseySvg } from '../../common/JerseySvg';
 import { PixelManagerAvatar } from '../../common/PixelManagerAvatar';
 import { MpProfileCustomizerModal } from '../MpProfileCustomizerModal';
+import { LEAGUE_SHORT_LABELS } from '../../../data/leagueShortLabels';
 
-const LEAGUE_SHORT: Record<LeagueId, string> = {
-  epl: 'EPL',
-  laliga: '라리가',
-  seriea: '세리에A',
-  bundesliga: '분데스리가',
-  ligue1: '리그1',
-};
+const LEAGUE_SHORT = LEAGUE_SHORT_LABELS;
 
 interface MpLeagueLobbyRoomProps {
   snapshot: MpRoomSnapshot;
@@ -136,7 +131,7 @@ export function MpLeagueLobbyRoom({
   };
 
   const chipCls = (active: boolean) =>
-    `rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
+    `min-h-8 rounded-lg border px-2.5 py-1 text-[11px] font-bold transition-colors ${
       active
         ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200'
         : 'border-line bg-raised text-slate-500'

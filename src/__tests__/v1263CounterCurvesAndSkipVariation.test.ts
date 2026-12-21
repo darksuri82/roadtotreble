@@ -24,7 +24,6 @@ import {
 } from '../components/common/WhatsNewModal';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import {
   isInReleaseWindow,
@@ -256,14 +255,7 @@ describe('v12.63.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['곡선', '코치 변주', '성공 확률', '%']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('계단 없이 이어지는 곡선입니다(v12.63)');
+    expect(systemGuideSrc).toContain('계단 없이 이어지는 곡선입니다');
     expect(systemGuideSrc).toContain('counterSwitchRange(88)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.63.0: 계단 없는 파훼 곡선'),
-      tutorialSrc.indexOf('v12.62.0: 끊기지 않는 라이브 공격'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).toContain('코치 변주');
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
   });
 });

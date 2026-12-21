@@ -6,6 +6,7 @@ import {
   type ManagerPoseId,
 } from '../common/PixelManagerAvatar';
 import { getPixelTrophyRects } from '../common/PixelTrophySvg';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 export type SeasonBridgeSceneMood =
   | 'treble_ucl'
@@ -409,7 +410,7 @@ export function SeasonBridgePixelSceneSvg({
             aria-hidden="true"
           />
           <span className="truncate text-xs font-black text-white">
-            {managerName} 감독
+            {formatManagerTitle(managerName)}
           </span>
         </div>
         <span className="shrink-0 text-[10.5px] font-bold text-slate-400 whitespace-nowrap">

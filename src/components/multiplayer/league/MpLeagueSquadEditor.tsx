@@ -274,7 +274,7 @@ export function MpLeagueSquadEditor({
                       : 'border-amber-400/40 bg-amber-500/12 text-amber-200'
                   }`}
                 >
-                  노출 {tacticalExposure.exposureScore}%
+                  노출도 {tacticalExposure.exposureScore}/100
                 </span>
               )}
           </div>
@@ -426,6 +426,8 @@ export function MpLeagueSquadEditor({
                 <div className="flex-1 min-w-0">
                   <ManagerTraitBadgeCard
                     traitId={managerTraitId}
+                    managerName={managerName}
+                    managerAvatar={managerAvatar}
                     starters={starters}
                     tactic={tactic}
                     formation={formation}
@@ -518,7 +520,7 @@ export function MpLeagueSquadEditor({
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-xs">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
                     <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                    {selected ? '교체할 선수를 클릭하세요' : '클릭·드래그 교환 / 우클릭·ⓘ 상세'}
+                    {selected ? '교체할 선수 선택' : '선택·드래그 교환 · ⓘ 상세'}
                   </span>
                   <span className="text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
                     OVR {Math.round(ratings.ovr)}

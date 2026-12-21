@@ -4301,26 +4301,8 @@ export function resolvePitchCoreAxisBadgeStyle(): PitchRoleBadgeStyle {
   };
 }
 
-export function formatPitchPlayerShortName(
-  fullName: string,
-  maxChars = 8,
-): string {
-  const safeMax = Math.max(2, Math.floor(maxChars));
-  const trimmed = fullName.trim().replace(/\s+/g, ' ');
-  if (!trimmed) return '';
-  if (trimmed.length <= safeMax) return trimmed;
-  const parts = trimmed.split(' ');
-  const candidate = parts.length > 1 ? parts[parts.length - 1] : trimmed;
-  if (candidate.length <= safeMax) return candidate;
-  if (candidate.includes('-')) {
-    const segs = candidate.split('-');
-    const tail = segs[segs.length - 1];
-    if (tail && tail.length >= 2 && tail.length <= safeMax) {
-      return tail;
-    }
-  }
-  return candidate.slice(0, safeMax);
-}
+// v12.88 moved to utils so UI cards can share it without pulling in the sprite module
+export { formatPitchPlayerShortName } from '../utils/playerShortName';
 
 /** v12.47 foul spot / fouled / fouler ring colours (crimson spot, red victim, amber fouler). */
 export const FOUL_HIGHLIGHT_SPOT_COLOR = '#e11d48';

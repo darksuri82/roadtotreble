@@ -14,7 +14,7 @@ import {
   ROLE_FAMILIARITY_INITIAL,
   getRoleFamiliarityKey,
 } from '../types/tactics';
-import { josa } from '../utils/josa';
+import { josa, josaOf } from '../utils/josa';
 
 interface DialogueContextInput {
   npc: ClubhouseNpcEntity;
@@ -393,14 +393,24 @@ export function buildClubhouseConversationPool(
         '물론 팀 승리가 최우선이지만, 언제든 부르시면 바로 분위기를 바꿀 준비는 끝내뒀어요.',
       ],
       choices: [
-        {
-          id: 'joker',
-          label: '후반 승부처에 흐름을 뒤집을 조커로 널 아껴두고 있어.',
-          toneTag: '역할 설명',
-          replyLines: [
-            '감독님 구상에 제가 들어있다니 다행입니다. 10분을 뛰든 30분을 뛰든 확실히 흔들어 놓겠습니다!',
-          ],
-        },
+        // v12.88 a keeper is never a late joker: cup and rotation starts instead
+        player.position === 'GK'
+          ? {
+              id: 'joker',
+              label: '컵 대회와 로테이션 경기에서 골문을 맡길 거야. 감각 유지해 둬.',
+              toneTag: '역할 설명',
+              replyLines: [
+                '알겠습니다. 언제 장갑을 끼든 골문은 확실히 지켜 보이겠습니다!',
+              ],
+            }
+          : {
+              id: 'joker',
+              label: '후반 승부처에 흐름을 뒤집을 조커로 널 아껴두고 있어.',
+              toneTag: '역할 설명',
+              replyLines: [
+                '감독님 구상에 제가 들어있다니 다행입니다. 10분을 뛰든 30분을 뛰든 확실히 흔들어 놓겠습니다!',
+              ],
+            },
         {
           id: 'rotation',
           label: '일정이 빡빡해져서 곧 선발 로테이션 기회가 갈 거야. 준비해 둬.',
@@ -669,7 +679,7 @@ export function buildClubhouseConversationPool(
       ? `${mainPos} 포지션에서 제 무기인 ${topStat.label}(${topStat.value}) 감각은 어느 팀을 만나도 통할 자신이 있습니다.`
       : isYouthOrDeveloping
         ? `아직 다듬을 게 많지만 ${mainPos}에서 ${topStat.label}(${topStat.value})만큼은 팀에 보탬이 되도록 매일 집중하고 있어요.`
-        : `${mainPos} 자리에서 제 강점인 ${topStat.label}(${topStat.value})을 전술 안에서 가장 효율적으로 쓰는 법을 고민 중입니다.`;
+        : `${mainPos} 자리에서 제 강점인 ${topStat.label}(${topStat.value})${josaOf(topStat.label, '을/를')} 전술 안에서 가장 효율적으로 쓰는 법을 고민 중입니다.`;
 
     scripts.push({
       id: 'bg_position_craft',

@@ -430,6 +430,15 @@ export interface MpUclLive {
   topAssisters?: PlayerSeasonStats[];
   /** Starting 11 rosters for active UCL knockout preview matchups (populated only during knockout consent) */
   knockoutPreviewRosters?: Record<string, Player[]>;
+  /** v12.88 each club's draw pot and where it qualified from (the league-phase table's "Pot · origin") */
+  entries?: Record<string, MpUclEntryLite>;
+}
+
+export interface MpUclEntryLite {
+  pot: 1 | 2 | 3 | 4;
+  originLabel: string;
+  originLeagueId: LeagueId | 'other';
+  isLeagueChampion?: boolean;
 }
 
 /** Lightweight Realtime Broadcast signal for instant host <-> guest wake-up (DB remains source of truth). */

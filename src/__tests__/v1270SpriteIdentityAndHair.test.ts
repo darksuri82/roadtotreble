@@ -6,7 +6,6 @@ import { PIXEL_SPRITE_BACKLIT } from '../components/common/PixelPlayerSpriteSvg'
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import mpDashboardSrc from '../components/multiplayer/league/MpLeagueDashboard.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import {
@@ -256,12 +255,6 @@ describe('v12.70.0 sprite identity: hair kept whole, club keepers, boots, crest,
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['머리카락', '골키퍼', '축구화', '각성']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('구단마다 다른 골키퍼 · 잘리지 않는 머리카락 (v12.70)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.70.0: 잘리지 않는 머리카락'),
-      tutorialSrc.indexOf('v12.69.0: 개인기 뒤에도 이어지는 질주'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(systemGuideSrc).toContain('구단마다 다른 골키퍼 · 잘리지 않는 머리카락');
   });
 });

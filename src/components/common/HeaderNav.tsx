@@ -22,6 +22,7 @@ import { JerseySvg } from './JerseySvg';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { TacticsGuideModal } from './TacticsGuideModal';
 import { ALL_ACHIEVEMENTS } from '../../data/achievements';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 const STEPS: { phase: GamePhase; label: string }[] = [
   { phase: 'setup', label: '전술' },
@@ -29,7 +30,7 @@ const STEPS: { phase: GamePhase; label: string }[] = [
   { phase: 'draft', label: '드래프트' },
   { phase: 'league_select', label: '리그' },
   { phase: 'season', label: '리그·컵' },
-  { phase: 'ucl', label: '챔스' },
+  { phase: 'ucl', label: 'UCL' },
   { phase: 'season_end', label: '결산' },
 ];
 
@@ -49,14 +50,16 @@ export function HeaderNav() {
   } = useGame();
   const [confirmReset, setConfirmReset] = useState(false);
   const [guideModalTab, setGuideModalTab] = useState<GuideTabId | null>(null);
+  const [guideModalSection, setGuideModalSection] = useState<string | undefined>(undefined);
   const [showTacticsGuide, setShowTacticsGuide] = useState(false);
   const [showPatchNotes, setShowPatchNotes] = useState(false);
   const [showTutorialReplay, setShowTutorialReplay] = useState(false);
 
   useEffect(() => {
     const handleOpenGuide = (e: Event) => {
-      const custom = e as CustomEvent<{ tab?: GuideTabId }>;
+      const custom = e as CustomEvent<{ tab?: GuideTabId; section?: string }>;
       setGuideModalTab(custom.detail?.tab ?? 'budget');
+      setGuideModalSection(custom.detail?.section);
     };
     const handleOpenTutorial = () => {
       setGuideModalTab(null);
@@ -75,6 +78,13 @@ export function HeaderNav() {
   const isStoryMode = Boolean(state.storyMode);
   const isTitle =
     state.phase === 'title' || state.phase === 'story_hub' || multiplayerOpen;
+  // The title screen already has its own version badge and 글로벌 랭킹 / 패치노트 rows.
+  const isTitleScreen = state.phase === 'title' && !multiplayerOpen;
+  const hasSeasonChip =
+    !isTitle &&
+    (isStoryMode ||
+      Boolean(state.dynasty?.isDynastyContinuation) ||
+      (state.season?.seasonNumber ?? 1) >= 2);
 
   return (
     <>
@@ -106,11 +116,16 @@ export function HeaderNav() {
 
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                <span className="font-display text-[12px] sm:text-base font-bold tracking-wider text-white whitespace-nowrap truncate">
+                {/* v12.88 on a phone the season chip takes the brand's place (it was cut to "ROAD ...") */}
+                <span
+                  className={`font-display text-[12px] sm:text-base font-bold tracking-wider text-white whitespace-nowrap truncate ${
+                    hasSeasonChip ? 'max-sm:hidden' : ''
+                  }`}
+                >
                   ROAD TO TREBLE
                 </span>
                 {isStoryMode && !isTitle && (
-                  <span className="border-l border-line-strong pl-1.5 sm:pl-2 font-mono text-[9.5px] sm:text-[10px] font-bold text-amber-300 whitespace-nowrap shrink-0">
+                  <span className="max-sm:border-l-0 max-sm:pl-0 border-l border-line-strong pl-1.5 sm:pl-2 font-mono text-[9.5px] sm:text-[10px] font-bold text-amber-300 whitespace-nowrap shrink-0">
                     <span className="hidden sm:inline">STORY </span>
                     {state.storyMode?.seasonLabel}
                   </span>
@@ -119,10 +134,16 @@ export function HeaderNav() {
                   !isTitle &&
                   (state.dynasty?.isDynastyContinuation ||
                     (state.season?.seasonNumber ?? 1) >= 2) && (
-                    <span className="border-l border-line-strong pl-1.5 sm:pl-2 font-mono text-[9.5px] sm:text-[10px] font-bold text-amber-300 whitespace-nowrap shrink-0">
-                      왕조 S{state.season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 2}/3
+                    <span className="max-sm:border-l-0 max-sm:pl-0 border-l border-line-strong pl-1.5 sm:pl-2 font-mono text-[9.5px] sm:text-[10px] font-bold text-amber-300 whitespace-nowrap shrink-0">
+                      {/* v12.88 one format everywhere ("왕조 시즌 2/3"); the offseason already counts the season it builds */}
+                      <span className="max-sm:hidden">왕조 </span>시즌{' '}
+                      {state.phase === 'offseason' && state.dynasty?.offseason
+                        ? state.dynasty.offseason.targetSeasonNumber
+                        : (state.season?.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 2)}
+                      /3
                     </span>
                   )}
+                {!isTitleScreen && (
                 <button
                   type="button"
                   onClick={() => setShowPatchNotes(true)}
@@ -131,10 +152,11 @@ export function HeaderNav() {
                 >
                   {CURRENT_APP_VERSION}
                 </button>
+                )}
               </div>
               {!isTitle && (
                 <p className="text-[10px] sm:text-[11px] leading-tight text-slate-400 truncate max-w-[130px] sm:max-w-[220px] md:max-w-none">
-                  {state.userClub.name} · {state.manager.name} 감독 · {state.formation}
+                  {state.userClub.name} · {formatManagerTitle(state.manager.name)} · {state.formation}
                 </p>
               )}
             </div>
@@ -190,6 +212,8 @@ export function HeaderNav() {
                 </div>
               )}
 
+            {!isTitleScreen && (
+            <>
             <button
               id="open-patchnotes-btn"
               type="button"
@@ -206,11 +230,13 @@ export function HeaderNav() {
               type="button"
               onClick={() => openLegacyModal('global_top15')}
               className={NAV_LINK_CLS}
-              title="글로벌 랭킹 (역대 TOP 30 · 주간 TOP 10 · 당일 TOP 20 · 지난 날짜 TOP 3) 열기"
+              title="글로벌 랭킹 (역대 · 주간 · 일일) 열기"
             >
               <Globe className="w-3.5 h-3.5 text-sky-400 shrink-0" />
               <span className="hidden lg:inline">글로벌 랭킹</span>
             </button>
+            </>
+            )}
 
             {!isTitle && (
               <>
@@ -222,7 +248,7 @@ export function HeaderNav() {
                   title={`명예의 전당 및 ${ALL_ACHIEVEMENTS.length}종 히든 도전과제 열기`}
                 >
                   <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                  <span className="hidden lg:inline">레거시</span>
+                  <span className="hidden lg:inline">명예의 전당</span>
                   <span className="hidden lg:inline font-mono text-[10px] text-amber-300/90 tabular-nums">
                     {achProgress.unlocked}/{achProgress.total}
                   </span>
@@ -242,7 +268,10 @@ export function HeaderNav() {
                 <button
                   id="open-guide-btn"
                   type="button"
-                  onClick={() => setGuideModalTab('budget')}
+                  onClick={() => {
+                    setGuideModalSection(undefined);
+                    setGuideModalTab('budget');
+                  }}
                   className={NAV_LINK_CLS}
                   title="게임 시스템 & 부상·사기 가이드 열기"
                 >
@@ -293,6 +322,7 @@ export function HeaderNav() {
       {guideModalTab && (
         <LazySystemGuideModal
           initialTab={guideModalTab}
+          initialSection={guideModalSection}
           onClose={() => setGuideModalTab(null)}
           onOpenTutorial={() => {
             setGuideModalTab(null);

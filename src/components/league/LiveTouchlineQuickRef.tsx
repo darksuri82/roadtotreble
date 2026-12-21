@@ -20,6 +20,7 @@ import {
   ENCOURAGE_REFERENCE,
   FOCUS_REFERENCE,
   MARK_REFERENCE,
+  REF_TAG_TONE_CLASS,
   ROLE_SUB_REFERENCE,
   TEMPO_REFERENCE,
   type TouchlineRefEntry,
@@ -101,7 +102,7 @@ function RefRow({ entry, dir, active }: { entry: TouchlineRefEntry; dir: 1 | -1;
 
 /**
  * v12.83 the broadcast's quick reference: every touchline call with one line and what it buys / costs.
- * A sheet from the bottom on phones (the pitch keeps playing above it), a card from 640px and a drawer
+ * A sheet from the bottom on phones (v12.88: the solo pitch pauses while it is open), a card from 640px and a drawer
  * on the right edge from 1024px (over the commentary, clear of the pitch). Rendered
  * where it is opened, so it also shows inside the fullscreen pitch.
  */
@@ -127,7 +128,12 @@ export function LiveTouchlineQuickRef({
       open={open}
       onClose={onClose}
       title="터치라인 빠른 참고"
-      subtitle="초록은 얻는 것, 붉은색은 치르는 대가"
+      subtitle={
+        <span className="inline-flex items-center gap-1">
+          <span className={`rounded border px-1 text-[10px] font-bold ${REF_TAG_TONE_CLASS.gain}`}>이득</span>
+          <span className={`rounded border px-1 text-[10px] font-bold ${REF_TAG_TONE_CLASS.cost}`}>대가</span>
+        </span>
+      }
       id="live-touchline-quick-ref"
       zClass={zClass}
       lockScroll={false}

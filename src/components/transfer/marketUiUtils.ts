@@ -1,4 +1,7 @@
-import type { Player, Position } from '../../types/player';
+import { FORMATIONS } from '../../data/formations';
+import { getLineForSubPosition } from '../../engine/positionEngine';
+import type { FormationId } from '../../types/game';
+import type { Player, Position, SubPosition } from '../../types/player';
 import { josa } from '../../utils/josa';
 
 export const MARKET_POS_CHIP_CLASS: Record<Position, string> = {
@@ -24,22 +27,46 @@ export interface StarterComparison {
   staDelta: number;
 }
 
+const SIDE_PARTNER: Partial<Record<SubPosition, SubPosition>> = {
+  LW: 'LM',
+  LM: 'LW',
+  RW: 'RM',
+  RM: 'RW',
+  LB: 'LWB',
+  LWB: 'LB',
+  RB: 'RWB',
+  RWB: 'RB',
+};
+
+const lowestOvr = (list: readonly Player[]): Player | null =>
+  list.length > 0 ? [...list].sort((a, b) => a.ovr - b.ovr)[0] : null;
+
 /**
- * Compares a transfer / FA target against our current best-matching starter
- * (prefers exact sub-position match, falling back to same position line; picks the
- * lowest-OVR starter in that group so upgrade impact reflects the slot being improved).
+ * Compares a transfer / FA target against our current best-matching starter.
+ * Order: the starter in the same formation slot (or its wing/full-back partner slot),
+ * then exact sub-position match, then the same line of the pitch. Picks the lowest-OVR
+ * starter in that group so upgrade impact reflects the slot being improved.
  */
 export function compareWithUserStarter(
   target: Player,
   starters: readonly (Player | null)[],
   bench: readonly (Player | null)[],
   overrideComparePlayerId?: string | null,
+  formationId?: FormationId,
 ): StarterComparison {
   const activeStarters = starters.filter((p): p is Player => p !== null);
   const activeBench = bench.filter((p): p is Player => p !== null);
   const targetSub = target.mainPositions[0] ?? target.position;
+  const slots = formationId ? FORMATIONS[formationId]?.slots : undefined;
+  const startersInSlots = (sub: SubPosition | undefined): Player[] =>
+    !slots || !sub
+      ? []
+      : starters.filter(
+          (p, idx): p is Player => p !== null && slots[idx]?.subPosition === sub,
+        );
 
   let comparePlayer: Player | null = null;
+  let compareSlotLabel: string | null = null;
   if (overrideComparePlayerId) {
     comparePlayer =
       activeStarters.find((p) => p.id === overrideComparePlayerId) ??
@@ -48,20 +75,32 @@ export function compareWithUserStarter(
   }
 
   if (!comparePlayer) {
+    const targetSubPos = target.mainPositions[0];
+    const sameSlotStarters = startersInSlots(targetSubPos);
+    const partnerSlotStarters = startersInSlots(
+      targetSubPos ? SIDE_PARTNER[targetSubPos] : undefined,
+    );
     const exactSubStarters = activeStarters.filter(
       (p) =>
         p.mainPositions[0] === targetSub ||
         p.mainPositions.includes(targetSub),
     );
 
+    const targetLine = targetSubPos ? getLineForSubPosition(targetSubPos) : target.position;
     const samePosStarters = activeStarters.filter(
-      (p) => p.position === target.position,
+      (p) => (p.mainPositions[0] ? getLineForSubPosition(p.mainPositions[0]) : p.position) === targetLine,
     );
 
-    if (exactSubStarters.length > 0) {
-      comparePlayer = [...exactSubStarters].sort((a, b) => a.ovr - b.ovr)[0];
+    const sameSlotMatch = lowestOvr(sameSlotStarters);
+    const slotMatch = sameSlotMatch ?? lowestOvr(partnerSlotStarters);
+    if (slotMatch) {
+      comparePlayer = slotMatch;
+      compareSlotLabel =
+        (sameSlotMatch ? targetSubPos : targetSubPos ? SIDE_PARTNER[targetSubPos] : null) ?? null;
+    } else if (exactSubStarters.length > 0) {
+      comparePlayer = lowestOvr(exactSubStarters);
     } else if (samePosStarters.length > 0) {
-      comparePlayer = [...samePosStarters].sort((a, b) => a.ovr - b.ovr)[0];
+      comparePlayer = lowestOvr(samePosStarters);
     } else {
       const benchSamePos = activeBench
         .filter((p) => p.position === target.position)
@@ -87,7 +126,7 @@ export function compareWithUserStarter(
   }
 
   const comparePosLabel =
-    comparePlayer.mainPositions[0] ?? comparePlayer.position;
+    compareSlotLabel ?? comparePlayer.mainPositions[0] ?? comparePlayer.position;
   const delta = target.ovr - comparePlayer.ovr;
   const isStarterMatch = activeStarters.some((p) => p.id === comparePlayer!.id);
   const rolePrefix = isStarterMatch ? '내 주전' : '내 후보';
@@ -136,3 +175,12 @@ export interface BudgetPreviewState {
   deltaM: number;
   label?: string;
 }
+
+/** Compact list chip: numeric OVR gaps get an `OVR` prefix so a bare `-9` never stands alone. */
+export function formatComparisonChip(comparison: Pick<StarterComparison, 'verdict' | 'deltaBadge'>): string {
+  return comparison.verdict === 'upgrade' || comparison.verdict === 'depth'
+    ? `OVR ${comparison.deltaBadge}`
+    : comparison.deltaBadge;
+}
+
+export const FA_FREE_SIGNING_TITLE = '계약금 €0 무료 영입 · FA 풀에 최대 2명 (OVR 76 이하)';

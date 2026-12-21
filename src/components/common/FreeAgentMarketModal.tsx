@@ -45,6 +45,8 @@ import {
 } from '../transfer/MarketSharedWidgets';
 import {
   compareWithUserStarter,
+  FA_FREE_SIGNING_TITLE,
+  formatComparisonChip,
   getHeroOvrColor,
   MARKET_POS_CHIP_CLASS,
 } from '../transfer/marketUiUtils';
@@ -524,7 +526,7 @@ export function FreeAgentMarketModal({
     } = item;
     const isSelected = activeListing?.player.id === player.id;
     const canAfford = cashM >= signingBonusM;
-    const comparison = compareWithUserStarter(player, state.starters, state.bench);
+    const comparison = compareWithUserStarter(player, state.starters, state.bench, null, state.formation);
     const remainingDramaRounds =
       typeof dramaExpiresInRounds === 'number' ? dramaExpiresInRounds : null;
 
@@ -576,8 +578,11 @@ export function FreeAgentMarketModal({
                 </span>
               )}
               {isEmergencyFree && (
-                <span className="rounded border border-emerald-400/45 bg-emerald-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-emerald-200 whitespace-nowrap">
-                  비상 €0
+                <span
+                  title={FA_FREE_SIGNING_TITLE}
+                  className="rounded border border-emerald-400/45 bg-emerald-500/[0.15] px-1.5 py-px text-[9.5px] font-black text-emerald-200 whitespace-nowrap"
+                >
+                  무료 영입
                 </span>
               )}
               {isRareVeteran && (
@@ -652,7 +657,7 @@ export function FreeAgentMarketModal({
                     : 'border-white/[0.06] bg-white/[0.02] text-slate-500'
               }`}
             >
-              {comparison.deltaBadge}
+              {formatComparisonChip(comparison)}
             </span>
 
             <span
@@ -674,7 +679,7 @@ export function FreeAgentMarketModal({
                 {isEmergencyFree ? '€0' : `€${signingBonusM}M`}
               </div>
               <div className="text-[9px] text-slate-500 whitespace-nowrap">
-                {isEmergencyFree ? '비상 자원' : '계약금'}
+                계약금
               </div>
             </div>
           </div>
@@ -704,6 +709,7 @@ export function FreeAgentMarketModal({
       state.starters,
       state.bench,
       compareOverrideId,
+      state.formation,
     );
     const canExecuteSign =
       !editLocked &&
@@ -862,8 +868,11 @@ export function FreeAgentMarketModal({
                   최근 방출
                 </span>
               ) : isEmergencyFree ? (
-                <span className="rounded border border-emerald-400/40 bg-emerald-500/[0.14] px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap shrink-0">
-                  비상 €0
+                <span
+                  title={FA_FREE_SIGNING_TITLE}
+                  className="rounded border border-emerald-400/40 bg-emerald-500/[0.14] px-1 py-px text-[8.5px] font-black text-emerald-200 whitespace-nowrap shrink-0"
+                >
+                  무료 영입
                 </span>
               ) : isRareVeteran ? (
                 <span className="rounded border border-sky-400/35 bg-sky-500/[0.12] px-1 py-px text-[8.5px] font-black text-sky-200 whitespace-nowrap shrink-0">
@@ -1114,7 +1123,7 @@ export function FreeAgentMarketModal({
                   className="w-full flex items-center justify-between gap-2 rounded-lg border border-dashed border-amber-400/45 bg-[#080d16] px-2.5 py-2 text-left text-[11px] font-semibold text-slate-300 hover:border-amber-300/70 hover:bg-[#0e1624] transition-colors cursor-pointer"
                 >
                   <span className="truncate">
-                    위 피치·벤치에서 방출할 선수 클릭 또는 여기서 선택
+                    위 피치·벤치에서 방출할 선수를 누르거나 여기서 선택
                   </span>
                   <span className="inline-flex items-center gap-0.5 text-[10px] font-extrabold text-amber-200 whitespace-nowrap shrink-0">
                     선택
@@ -1466,7 +1475,7 @@ export function FreeAgentMarketModal({
                 계약 체결 완료 · {signedReceipt.playerName} (
                 {signedReceipt.positionLabel} {signedReceipt.ovr}) 스쿼드 합류 (
                 {signedReceipt.bonusM === 0
-                  ? '비상 €0'
+                  ? '계약금 €0'
                   : `계약금 €${signedReceipt.bonusM}M`}
                 )
                 {signedReceipt.releasedName
@@ -1567,7 +1576,7 @@ export function FreeAgentMarketModal({
         {/* Slim Clean Footer (shrink-0) */}
         <div className="modal-footer shrink-0 justify-between border-white/[0.08] bg-[#0e1522] py-1.5 px-3.5 sm:px-4">
           <span className="text-[10.5px] text-slate-400 truncate">
-            실존 미할당 선수 풀 · 전역 중복 0% 보장
+            무소속 실존 선수
           </span>
           <button
             type="button"
@@ -1581,7 +1590,7 @@ export function FreeAgentMarketModal({
         {/* ═══════════ MOBILE BOTTOM-SHEET CONTRACT DESK & CHEM PREVIEW ═══════════ */}
         {mobileSheetOpen && activeListing && (
           <div
-            className="fixed inset-0 z-[90] flex items-end justify-center bg-[rgba(4,7,12,0.74)] p-2.5 lg:hidden"
+            className="modal-backdrop fixed inset-0 z-[90] flex items-end justify-center p-2.5 lg:hidden"
             onClick={(e) => {
               if (e.target === e.currentTarget) {
                 setReleasePickerOpen(false);

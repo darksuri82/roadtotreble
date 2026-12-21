@@ -1107,8 +1107,14 @@ export function createPitchSimState(config: PitchSimInitConfig): PitchSimState {
     liveEligibleSecHome: 0,
     liveEligibleSecAway: 0,
     liveAttacksAway: 0,
-    liveXgPaceHome: Math.max(0.2, config.liveXgPace?.home ?? config.homeXgTarget - (config.initialLiveMetrics?.homeXg ?? 0)),
-    liveXgPaceAway: Math.max(0.2, config.liveXgPace?.away ?? config.awayXgTarget - (config.initialLiveMetrics?.awayXg ?? 0)),
+    liveXgPaceHome: Math.max(
+      resolveLiveXgPaceFloor(config.startMinute, config.endMinute),
+      config.liveXgPace?.home ?? config.homeXgTarget - (config.initialLiveMetrics?.homeXg ?? 0),
+    ),
+    liveXgPaceAway: Math.max(
+      resolveLiveXgPaceFloor(config.startMinute, config.endMinute),
+      config.liveXgPace?.away ?? config.awayXgTarget - (config.initialLiveMetrics?.awayXg ?? 0),
+    ),
     liveXgBaseHome: config.initialLiveMetrics?.homeXg ?? 0,
     liveXgBaseAway: config.initialLiveMetrics?.awayXg ?? 0,
     handledEventKeys: new Set(config.preHandledKeys ?? []),
@@ -1630,8 +1636,9 @@ export function syncPitchSimTargetsOnly(
   if (state.liveResolve) {
     // v12.62 a touchline order, a substitution or a new focus re-plans the rest of the half: the live
     // chance flow builds at the new plan's rate from here (it was fixed at kick-off)
-    state.liveXgPaceHome = Math.max(0.2, params.homeXgTarget - (state.liveXgBaseHome ?? 0));
-    state.liveXgPaceAway = Math.max(0.2, params.awayXgTarget - (state.liveXgBaseAway ?? 0));
+    const floor = resolveLiveXgPaceFloor(state.startMinute, state.endMinute);
+    state.liveXgPaceHome = Math.max(floor, params.homeXgTarget - (state.liveXgBaseHome ?? 0));
+    state.liveXgPaceAway = Math.max(floor, params.awayXgTarget - (state.liveXgBaseAway ?? 0));
   }
 }
 
@@ -5117,6 +5124,19 @@ export function resolveLiveAttackPlanned(state: PitchSimState, isHome: boolean):
 
 /** v12.86 an average side's chance volume for a half (xG) ... */
 export const LIVE_ATTACK_REF_HALF_XG = 0.6;
+
+/** The least chance volume a side plans for a 45-minute half (xG). */
+export const LIVE_XG_PACE_FLOOR_PER_HALF = 0.2;
+
+/**
+ * v12.87 that floor for the minutes a live period actually spans: a 45-minute half keeps 0.2, extra
+ * time's 14 minutes and a half joined late get their share. (A flat 0.2 lifted most sides in extra time
+ * - 85 of 100 measured halves - to an average side's rate, flattening the gap between them.)
+ */
+export function resolveLiveXgPaceFloor(startMinute: number, endMinute: number): number {
+  const spanMin = Math.max(1, endMinute - startMinute);
+  return LIVE_XG_PACE_FLOOR_PER_HALF * Math.min(1, spanMin / 45);
+}
 /** ... and the live attacks it builds in one ... */
 export const LIVE_ATTACKS_PER_HALF_REF = 7.5;
 /** ... and how far a side's count follows its volume against that (1 = in full, 0 = not at all). */

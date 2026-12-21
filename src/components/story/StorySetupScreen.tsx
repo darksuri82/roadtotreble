@@ -22,6 +22,7 @@ import { PitchBoard, type SlotRef } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { StoryIntroModal } from './StoryIntroModal';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 export function StorySetupScreen() {
   const {
@@ -222,7 +223,7 @@ export function StorySetupScreen() {
                 />
                 <div className="min-w-0">
                   <h2 className="text-xs sm:text-sm font-extrabold text-white truncate">
-                    {meta.managerName} 감독 — 전술 철학 선택 (3택)
+                    {formatManagerTitle(meta.managerName)} — 전술 철학 선택 (3택)
                   </h2>
                   <p className="text-[10.5px] text-slate-400 break-keep">
                     같은 스쿼드라도 어떤 철학을 고르느냐에 따라 시너지·미션 공략법이 달라집니다.

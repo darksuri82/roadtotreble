@@ -46,13 +46,13 @@ export const StandingsTable = memo(function StandingsTable({
             {resolvedTopLabel}
           </span>
           {midZoneSpots && midZoneLabel && (
-            <span className="hidden sm:flex items-center gap-1.5 text-sky-300">
+            <span className="flex items-center gap-1.5 text-sky-300">
               <span className="h-2.5 w-[3px] rounded-sm bg-sky-400" />
               {midZoneLabel}
             </span>
           )}
           {relegationSpots > 0 && (
-            <span className="hidden sm:flex items-center gap-1.5 text-rose-400">
+            <span className="flex items-center gap-1.5 text-rose-400">
               <span className="h-2.5 w-[3px] rounded-sm bg-rose-500" />
               {bottomZoneLabel}
             </span>
@@ -68,8 +68,8 @@ export const StandingsTable = memo(function StandingsTable({
               <th className="py-1.5 sm:py-2.5 px-1.5 sm:px-2 whitespace-nowrap">구단</th>
               <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">경기</th>
               <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">승</th>
-              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">무</th>
-              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">패</th>
+              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center hidden sm:table-cell whitespace-nowrap">무</th>
+              <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center hidden sm:table-cell whitespace-nowrap">패</th>
               <th className="py-1.5 sm:py-2.5 px-1.5 text-center hidden sm:table-cell whitespace-nowrap">득</th>
               <th className="py-1.5 sm:py-2.5 px-1.5 text-center hidden sm:table-cell whitespace-nowrap">실</th>
               <th className="py-1.5 sm:py-2.5 px-1 sm:px-1.5 text-center whitespace-nowrap">득실</th>
@@ -144,11 +144,6 @@ export const StandingsTable = memo(function StandingsTable({
                           MY
                         </span>
                       )}
-                      {isUcl && rank === 1 && row.played > 0 && (
-                        <span className="hidden sm:inline shrink-0 rounded border border-amber-400/30 px-1 py-px text-[9px] font-bold text-amber-300">
-                          1위
-                        </span>
-                      )}
                     </div>
                   </td>
 
@@ -158,10 +153,10 @@ export const StandingsTable = memo(function StandingsTable({
                   <td className="py-1 sm:py-2 px-1 sm:px-1.5 text-center text-slate-300">
                     {row.won}
                   </td>
-                  <td className="py-1 sm:py-2 px-1 sm:px-1.5 text-center text-slate-400">
+                  <td className="py-1 sm:py-2 px-1 sm:px-1.5 text-center text-slate-400 hidden sm:table-cell">
                     {row.drawn}
                   </td>
-                  <td className="py-1 sm:py-2 px-1 sm:px-1.5 text-center text-slate-400">
+                  <td className="py-1 sm:py-2 px-1 sm:px-1.5 text-center text-slate-400 hidden sm:table-cell">
                     {row.lost}
                   </td>
                   <td className="py-1 sm:py-2 px-1.5 text-center text-slate-400 hidden sm:table-cell">
@@ -194,7 +189,8 @@ export const StandingsTable = memo(function StandingsTable({
                         row.form.map((f, fIdx) => (
                           <span
                             key={fIdx}
-                            className={`flex h-4 w-4 items-center justify-center rounded text-[9px] font-extrabold ${
+                            title={f === 'W' ? '승' : f === 'D' ? '무' : '패'}
+                            className={`flex h-4 w-4 items-center justify-center rounded text-[9.5px] font-extrabold ${
                               f === 'W'
                                 ? 'bg-emerald-500/25 text-emerald-300'
                                 : f === 'D'
@@ -202,7 +198,7 @@ export const StandingsTable = memo(function StandingsTable({
                                   : 'bg-rose-500/25 text-rose-300'
                             }`}
                           >
-                            {f}
+                            {f === 'W' ? '승' : f === 'D' ? '무' : '패'}
                           </span>
                         ))
                       )}

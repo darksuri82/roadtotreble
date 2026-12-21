@@ -77,6 +77,39 @@ export const SECONDARY_COLORS = [
   '#e2e8f0',
 ];
 
+/** v12.88 screen readers hear a colour name, not a hex code */
+const COLOR_NAMES: Record<string, string> = {
+  '#10b981': '에메랄드',
+  '#047857': '딥 그린',
+  '#ef4444': '레드',
+  '#b91c1c': '크림슨',
+  '#7f1d1d': '버건디',
+  '#991b1b': '와인 레드',
+  '#2563eb': '로열 블루',
+  '#1d4ed8': '블루',
+  '#1e3a8a': '네이비',
+  '#0ea5e9': '스카이 블루',
+  '#38bdf8': '라이트 블루',
+  '#14b8a6': '틸',
+  '#f59e0b': '앰버',
+  '#fbbf24': '골드',
+  '#f97316': '오렌지',
+  '#eab308': '옐로',
+  '#84cc16': '라임',
+  '#7c3aed': '퍼플',
+  '#ec4899': '핑크',
+  '#f8fafc': '화이트',
+  '#ffffff': '화이트',
+  '#e2e8f0': '라이트 그레이',
+  '#94a3b8': '그레이',
+  '#334155': '슬레이트',
+  '#0f172a': '블랙 네이비',
+};
+
+function colorName(hex: string): string {
+  return COLOR_NAMES[hex.toLowerCase()] ?? hex.toUpperCase();
+}
+
 export const JERSEY_PATTERN_OPTIONS: { id: JerseyPattern; label: string }[] = [
   { id: 'solid', label: '솔리드' },
   { id: 'stripes', label: '세로줄' },
@@ -411,7 +444,8 @@ export function ProfileCustomizerModal({
                 </button>
               </div>
 
-              <div className="flex items-center gap-3">
+              {/* v12.88 on a phone the preview stays in view while hair / colour / outfit are picked */}
+              <div className="flex items-center gap-3 max-md:sticky max-md:top-0 max-md:z-10 max-md:-mx-4 max-md:bg-canvas max-md:px-4 max-md:py-2">
                 <div className="flex h-20 w-18 shrink-0 items-center justify-center rounded-md border border-line bg-raised">
                   <PixelManagerAvatar
                     avatar={avatar}
@@ -568,7 +602,7 @@ export function ProfileCustomizerModal({
                         onClick={() =>
                           setAvatar((prev) => ({ ...prev, outfit: opt.id }))
                         }
-                        className={`inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2 py-1.5 text-[11px] font-semibold transition-colors duration-150 cursor-pointer truncate ${
+                        className={`inline-flex min-h-8 min-w-0 items-center gap-1.5 rounded-md border px-2 py-1.5 text-left text-[11px] font-semibold transition-colors duration-150 cursor-pointer ${
                           avatar.outfit === opt.id
                             ? 'border-emerald-500/60 bg-emerald-500/10 text-white'
                             : 'border-line bg-raised text-slate-400 hover:border-line-strong hover:text-slate-200'
@@ -578,7 +612,7 @@ export function ProfileCustomizerModal({
                           className="h-2.5 w-2.5 shrink-0 rounded-sm border border-slate-400/32"
                           style={{ backgroundColor: swatch }}
                         />
-                        <span className="truncate">{opt.label}</span>
+                        <span className="min-w-0 line-clamp-2 break-keep leading-tight">{opt.label}</span>
                       </button>
                     );
                   })}
@@ -724,7 +758,8 @@ export function ProfileCustomizerModal({
                     <button
                       key={hex}
                       type="button"
-                      aria-label={`메인 컬러 ${hex}`}
+                      aria-label={`메인 컬러 ${colorName(hex)}`}
+                      title={colorName(hex)}
                       onClick={() =>
                         setClubProfile((prev) => ({ ...prev, primaryColor: hex }))
                       }
@@ -771,7 +806,8 @@ export function ProfileCustomizerModal({
                     <button
                       key={hex}
                       type="button"
-                      aria-label={`보조 컬러 ${hex}`}
+                      aria-label={`보조 컬러 ${colorName(hex)}`}
+                      title={colorName(hex)}
                       onClick={() =>
                         setClubProfile((prev) => ({
                           ...prev,

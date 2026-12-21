@@ -195,8 +195,8 @@ describe('v12.66 guide numbers come from the game', () => {
     expect(draftScreenSrc).toContain('OVR {GALACTICO_MIN_OVR}+ · 클래식');
     expect(mpDraftBoardSrc).toContain('OVR {GALACTICO_MIN_OVR}+ · 클래식');
     expect(mpDraftBoardSrc).toContain('인접 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선+');
-    expect(rouletteSrc).toContain('getPhilosophyTargetSummary()');
-    expect(tacticsGuideSrc).toContain('{getPhilosophyTargetSummary()}');
+    expect(rouletteSrc).toContain("getPhilosophyTargetSummary('builder')");
+    expect(tacticsGuideSrc).toContain("{getPhilosophyTargetSummary('builder')}");
     expect(tacticsGuideSrc).toContain('{ZONE_XG_BONUS_MAX}');
     expect(tutorialSrc).toContain('{PHILOSOPHY_TARGET_MIN}~{PHILOSOPHY_TARGET_MAX}명');
     expect(tutorialSrc).not.toContain('★ N/11');
@@ -287,12 +287,6 @@ describe('v12.66.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['조사', '극장골', '패치노트']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('읽기 쉬운 기록 (v12.66)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.66.0: 읽기 쉬운 기록'),
-      tutorialSrc.indexOf('v12.65.0: 멈추지 않는 방'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(systemGuideSrc).toContain('읽기 쉬운 기록');
   });
 });

@@ -27,6 +27,7 @@ import {
   GK_HOLD_BOUNCE_CYCLE_SEC,
   isKeeperHeldBounceCycleDone,
   isKeeperHoldPose,
+  isLiveOpenPlay,
   resolveKeeperHoldGait,
 } from './pitchSkillBallPhysics';
 import { meterDist, PITCH_LENGTH_M, PITCH_WIDTH_M } from './pitchBallRoll';
@@ -329,68 +330,10 @@ function maybeKeeperSplitStep(state: PitchSimState, gk: PlayerAgentState, carrie
   state.stats.gkSplitSteps = (state.stats.gkSplitSteps ?? 0) + 1;
 }
 
-export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean {
+/** (1) Cross claim: a cross / long ball from the opponents dropping into his zone. true = he went for it. */
+function stepKeeperCrossClaim(ctx: GoalkeeperStepContext, gk: PlayerAgentState): boolean {
   const { state, isHome, agents, oppAgents, doctrine, dt } = ctx;
-  const gk = agents[0];
   const ball = state.ball;
-  if (!gk) return false;
-  const gkIsCarrier = ball.ownerTeamIsHome === isHome && ball.ownerIdx === 0;
-  if (gkIsCarrier) {
-    setKeeperMode(state, gk, null);
-    // v12.47 ball in his hands (or just dropped for the short pass): he walks it to his release spot
-    if (!state.director && (gk.gkBallInHands || state.keeperDistribution?.teamIsHome === isHome)) {
-      steerKeeperHoldingBall(ctx, gk);
-      return true;
-    }
-    return false;
-  }
-  const ballOwnDepth = getAttackDepth(isHome, ball.x);
-
-  // Director highlight: he tracks the angle and stays out of the way (the outcome is the record's)
-  const dir = state.director;
-  if (dir) {
-    setKeeperMode(state, gk, null);
-    if (dir.isHomeAttack === isHome) return false;
-    // v12.54 the set before the shot (pose only: the record still decides the outcome)
-    if ((dir.stage === 'approach' || dir.stage === 'execute_route') && ball.ownerTeamIsHome === !isHome && ball.ownerIdx !== null) {
-      const dirCarrier = oppAgents[ball.ownerIdx];
-      if (dirCarrier) maybeKeeperSplitStep(state, gk, dirCarrier, isHome);
-    }
-    if (gk.directorSteerAt === state.simTime) return true;
-    if (dir.stage === 'shot_flight' || dir.stage === 'set_piece_setup') return true;
-    // v12.49 a loose low ball in his box he clearly gets to before every attacker: he goes for it
-    // (a confirmed goal's route turns his touch into a spill toward the attackers - he never watches)
-    if ((dir.stage === 'approach' || dir.stage === 'execute_route') && steerKeeperOntoDirectorLooseBall(ctx, gk)) {
-      return true;
-    }
-    const p = resolveKeeperBisectorPoint(isHome, ball.x, ball.y, resolveKeeperTrackingDepth(ballOwnDepth));
-    applyAgentSteering({
-      agent: gk,
-      targetX: p.x,
-      targetY: p.y,
-      sprintDemand: 0.55,
-      teammates: agents,
-      jockeyBallPos: { x: ball.x, y: ball.y },
-      doctrine,
-      dt,
-      skipSeparation: true,
-      isDefendingTeam: true,
-    });
-    gk.roleAction = 'keeper';
-    return true;
-  }
-
-  if (state.restart || state.kickoffPending || state.varReview || isBallOutOfPlay(ball)) {
-    setKeeperMode(state, gk, null);
-    return false;
-  }
-  if (ball.ownerTeamIsHome === isHome) {
-    setKeeperMode(state, gk, null);
-    return false;
-  }
-  const sweeper = isSweeperKeeper(gk);
-
-  // (1) Cross claim: a cross / long ball from the opponents dropping into his zone
   if (
     ball.ownerIdx === null &&
     (ball.flightType === 'cross' || ball.flightType === 'long_switch') &&
@@ -435,6 +378,120 @@ export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean 
     }
     return true;
   }
+  return false;
+}
+
+/** v12.88 a live attack's keeper runs at this pace (m/s, start and boost folded in) for a cross. */
+export const GK_LIVE_CLAIM_RUN_MS = 7;
+/** v12.88 ... after this reading of the delivery (s). */
+export const GK_LIVE_CLAIM_READ_SEC = 0.15;
+
+/** v12.88 ... and an attacker attacks the drop at this pace (m/s), his head a metre out in front. */
+export const GK_LIVE_CLAIM_ATTACKER_RUN_MS = 7.5;
+export const GK_LIVE_CLAIM_ATTACKER_REACH_M = 1;
+/** v12.88 ... and he is there this much sooner than any attacker (s): only a ball nobody is attacking. */
+export const GK_LIVE_CLAIM_MARGIN_SEC = 0.8;
+
+/**
+ * v12.88 a cross in a live attack that is his: he gets to it before it drops (over his zone, his run
+ * against what is left of its flight) and before any attacker does. One he cannot reach, or one an
+ * attacker meets first, he leaves: off his line for it, the goal would be empty.
+ */
+export function isLiveCrossReachableForKeeper(
+  ball: Pick<PitchSimState['ball'], 'ownerIdx' | 'flightType' | 'flightProgress' | 'flightDuration' | 'lastTouchTeamIsHome' | 'destX' | 'destY'>,
+  isHome: boolean,
+  gk: Pick<PlayerAgentState, 'x' | 'y'>,
+  attackers: readonly Pick<PlayerAgentState, 'x' | 'y' | 'sentOff'>[],
+): boolean {
+  if (ball.ownerIdx !== null || (ball.flightType !== 'cross' && ball.flightType !== 'long_switch')) return false;
+  if (ball.flightProgress >= 1 || ball.lastTouchTeamIsHome !== !isHome) return false;
+  if (getAttackDepth(isHome, ball.destX) > GK_CLAIM_MAX_DEPTH || Math.abs(ball.destY - 0.5) > GK_CLAIM_MAX_Y_OFFSET) return false;
+  const remainSec = (1 - ball.flightProgress) * ball.flightDuration;
+  const gapM = Math.max(0, meterDist(ball.destX - gk.x, ball.destY - gk.y) - GK_CLAIM_REACH_M);
+  if (gapM > GK_LIVE_CLAIM_RUN_MS * Math.max(0, remainSec - GK_LIVE_CLAIM_READ_SEC)) return false;
+  const keeperSec = GK_LIVE_CLAIM_READ_SEC + gapM / GK_LIVE_CLAIM_RUN_MS;
+  // the attacker who meets the drop first (index 0 is their keeper)
+  for (let i = 1; i < attackers.length; i += 1) {
+    const a = attackers[i];
+    if (a.sentOff) continue;
+    const runM = Math.max(0, meterDist(ball.destX - a.x, ball.destY - a.y) - GK_LIVE_CLAIM_ATTACKER_REACH_M);
+    if (runM / GK_LIVE_CLAIM_ATTACKER_RUN_MS <= keeperSec + GK_LIVE_CLAIM_MARGIN_SEC) return false;
+  }
+  return true;
+}
+
+export function stepGoalkeeperIntelligence(ctx: GoalkeeperStepContext): boolean {
+  const { state, isHome, agents, oppAgents, doctrine, dt } = ctx;
+  const gk = agents[0];
+  const ball = state.ball;
+  if (!gk) return false;
+  const gkIsCarrier = ball.ownerTeamIsHome === isHome && ball.ownerIdx === 0;
+  if (gkIsCarrier) {
+    setKeeperMode(state, gk, null);
+    // v12.47 ball in his hands (or just dropped for the short pass): he walks it to his release spot
+    if (!state.director && (gk.gkBallInHands || state.keeperDistribution?.teamIsHome === isHome)) {
+      steerKeeperHoldingBall(ctx, gk);
+      return true;
+    }
+    return false;
+  }
+  const ballOwnDepth = getAttackDepth(isHome, ball.x);
+
+  // Director highlight: he tracks the angle and stays out of the way (the outcome is the record's)
+  const dir = state.director;
+  if (dir) {
+    // v12.88 a live attack is open play: the cross he gets to before it drops and before any attacker
+    // is his to claim or punch (once off his line he goes through with it); the rest he holds the angle
+    if (
+      dir.isHomeAttack !== isHome &&
+      isLiveOpenPlay(state) &&
+      (gk.gkMode === 'claim' || isLiveCrossReachableForKeeper(ball, isHome, gk, oppAgents)) &&
+      stepKeeperCrossClaim(ctx, gk)
+    ) {
+      return true;
+    }
+    setKeeperMode(state, gk, null);
+    if (dir.isHomeAttack === isHome) return false;
+    // v12.54 the set before the shot (pose only: the record still decides the outcome)
+    if ((dir.stage === 'approach' || dir.stage === 'execute_route') && ball.ownerTeamIsHome === !isHome && ball.ownerIdx !== null) {
+      const dirCarrier = oppAgents[ball.ownerIdx];
+      if (dirCarrier) maybeKeeperSplitStep(state, gk, dirCarrier, isHome);
+    }
+    if (gk.directorSteerAt === state.simTime) return true;
+    if (dir.stage === 'shot_flight' || dir.stage === 'set_piece_setup') return true;
+    // v12.49 a loose low ball in his box he clearly gets to before every attacker: he goes for it
+    // (a confirmed goal's route turns his touch into a spill toward the attackers - he never watches)
+    if ((dir.stage === 'approach' || dir.stage === 'execute_route') && steerKeeperOntoDirectorLooseBall(ctx, gk)) {
+      return true;
+    }
+    const p = resolveKeeperBisectorPoint(isHome, ball.x, ball.y, resolveKeeperTrackingDepth(ballOwnDepth));
+    applyAgentSteering({
+      agent: gk,
+      targetX: p.x,
+      targetY: p.y,
+      sprintDemand: 0.55,
+      teammates: agents,
+      jockeyBallPos: { x: ball.x, y: ball.y },
+      doctrine,
+      dt,
+      skipSeparation: true,
+      isDefendingTeam: true,
+    });
+    gk.roleAction = 'keeper';
+    return true;
+  }
+
+  if (state.restart || state.kickoffPending || state.varReview || isBallOutOfPlay(ball)) {
+    setKeeperMode(state, gk, null);
+    return false;
+  }
+  if (ball.ownerTeamIsHome === isHome) {
+    setKeeperMode(state, gk, null);
+    return false;
+  }
+  const sweeper = isSweeperKeeper(gk);
+
+  if (stepKeeperCrossClaim(ctx, gk)) return true;
 
   // (2) 1v1: an opponent through on goal - off his line along the bisector, at the ball on a long touch
   const carrier =

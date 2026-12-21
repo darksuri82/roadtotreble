@@ -45,7 +45,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'tactic',
     categoryLabel: '전술 특화',
     shortBadge: '점유율 A·M·D +1.5',
-    effectSummary: '점유율 전술 선택 중 팀 전체 A·M·D +1.5 상시 상승',
+    effectSummary: '점유율 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
     accentColor: '#38bdf8',
     tacticId: 'possession',
     avatar: {
@@ -65,7 +65,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'tactic',
     categoryLabel: '전술 특화',
     shortBadge: '압박 A·M·D +1.5',
-    effectSummary: '게겐프레싱 전술 선택 중 팀 전체 A·M·D +1.5 상시 상승',
+    effectSummary: '게겐프레싱 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
     accentColor: '#f97316',
     tacticId: 'gegenpressing',
     avatar: {
@@ -85,7 +85,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'tactic',
     categoryLabel: '전술 특화',
     shortBadge: '역습 A·M·D +1.5',
-    effectSummary: '선수비 후역습 전술 선택 중 팀 전체 A·M·D +1.5 상시 상승',
+    effectSummary: '선수비 후역습 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
     accentColor: '#94a3b8',
     tacticId: 'counter',
     avatar: {
@@ -105,7 +105,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'tactic',
     categoryLabel: '전술 특화',
     shortBadge: '측면 A·M·D +1.5',
-    effectSummary: '측면 공략 전술 선택 중 팀 전체 A·M·D +1.5 상시 상승',
+    effectSummary: '측면 공략 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
     accentColor: '#22c55e',
     tacticId: 'wingplay',
     avatar: {
@@ -125,7 +125,7 @@ export const STAFF_COACHES: Record<StaffCoachId, StaffCoachProfile> = {
     category: 'tactic',
     categoryLabel: '전술 특화',
     shortBadge: '밸런스 A·M·D +1.5',
-    effectSummary: '밸런스 전술 선택 중 팀 전체 A·M·D +1.5 상시 상승',
+    effectSummary: '밸런스 전술을 쓰는 경기에서 팀 전체 A·M·D +1.5',
     accentColor: '#a78bfa',
     tacticId: 'balanced',
     avatar: {

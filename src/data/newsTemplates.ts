@@ -1,7 +1,7 @@
 import type { CommunityBoardTag } from '../types/dynasty';
 
 // v12.66: the particle helper lives in utils/josa (shared by news, epilogues and screens)
-import { josa } from '../utils/josa';
+import { josa, josaOf } from '../utils/josa';
 
 export { josa };
 
@@ -435,7 +435,7 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '경기후기',
     title: (c) => `${c.opp}전 ${c.score} 꾸역승이냐 실력이냐? 솔직 후기 간다`,
     body: (c) =>
-      `경기 중간에 살짝 답답하긴 했는데 결국 ${c.mom}(평점 ${c.momRating})가 해결해 주네 ㅋㅋ 원래 우승하는 팀은 안 풀리는 날에도 승점 꾸역꾸역 챙기는 법임`,
+      `경기 중간에 살짝 답답하긴 했는데 결국 ${c.mom}(평점 ${c.momRating})${josaOf(c.mom, '이/가')} 해결해 주네 ㅋㅋ 원래 우승하는 팀은 안 풀리는 날에도 승점 꾸역꾸역 챙기는 법임`,
     comments: (c) => [
       { text: `ㅇㅈ 이기면 장땡이지 ㅋㅋ 경기력 좋고 지는 것보다 백 배 낫다` },
       { text: `${c.mom} 요즘 폼 진짜 국밥이네 믿고 쓴다` },

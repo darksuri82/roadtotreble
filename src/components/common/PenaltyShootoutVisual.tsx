@@ -16,6 +16,8 @@ export interface PenaltyShootoutVisualProps {
   inProgress: boolean;
   /** 'compact' for live auto-progress scoreboards/modals; 'broadcast' for full 2D UCL match screen */
   variant?: 'compact' | 'broadcast';
+  /** v12.88 the strip's title (the domestic cup and the dream match use the same scene) */
+  title?: string;
 }
 
 const PK_ANIM_CSS = `
@@ -210,7 +212,7 @@ function PkDitherBand({ y, upper, lower }: { y: number; upper: string; lower: st
 /**
  * Refined UEFA Champions League broadcast-style Penalty Shootout visual.
  * Renders a crisp 1px native-grid dark-stadium pixel goalpost / diving keeper scene
- * paired with a clean kick-by-kick scoreboard. Scoped strictly to UCL competitions.
+ * paired with a clean kick-by-kick scoreboard (every competition's live shoot-out since v12.88).
  */
 export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
   homeClub,
@@ -225,6 +227,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
   myClubId = null,
   inProgress,
   variant = 'compact',
+  title = '승부차기',
 }: PenaltyShootoutVisualProps) {
   const isBroadcast = variant === 'broadcast';
   const clampedRevealed = Math.min(kicks.length, Math.max(0, revealedCount));
@@ -292,7 +295,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
               isBroadcast ? 'text-xs' : 'text-[10px]'
             }`}
           >
-            UCL 승부차기
+            {title}
           </span>
           {isSuddenDeath && (
             <span className="rounded border border-rose-400/45 bg-rose-500/15 px-1.5 py-px text-[9px] font-black text-rose-200 whitespace-nowrap">
@@ -305,21 +308,21 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             <span
               key={`pill-${animKey}`}
               style={{ animation: 'uclPkBannerFade 0.25s ease-out forwards' }}
-              className={`rounded border px-1.5 py-px text-[9.5px] font-black tracking-wider whitespace-nowrap ${
+              className={`rounded border px-1.5 py-px text-[9.5px] font-black whitespace-nowrap ${
                 latestKick.scored
                   ? 'border-emerald-400/50 bg-emerald-950/80 text-emerald-200'
                   : 'border-rose-400/50 bg-rose-950/80 text-rose-200'
               }`}
             >
               {latestKick.scored
-                ? 'GOAL'
+                ? '성공'
                 : choreo.missType === 'post'
-                  ? 'POST'
-                  : 'SAVED'}
+                  ? '골대'
+                  : '선방'}
             </span>
           ) : nextKick ? (
             <span className="rounded border border-sky-400/40 bg-canvas px-1.5 py-px text-[9.5px] font-bold text-sky-200 whitespace-nowrap">
-              READY · {nextKick.teamShortName}
+              다음 · {nextKick.teamShortName}
             </span>
           ) : null}
           <div
@@ -348,7 +351,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             isBroadcast ? 'max-h-[210px]' : 'max-h-[124px]'
           }`}
           role="img"
-          aria-label="UCL 승부차기 픽셀 연출"
+          aria-label={`${title} 픽셀 연출`}
         >
           {/* Bayer-dithered UCL Midnight Sky */}
           <rect x={0} y={0} width={360} height={14} fill="#050914" />
@@ -639,6 +642,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             label: isBroadcast
               ? (homeClub?.name ?? 'HOME')
               : (homeClub?.shortName ?? 'HOME'),
+            shortLabel: homeClub?.shortName ?? 'HOME',
             color: homeClub?.primaryColor ?? '#38bdf8',
             kicks: homeKicks,
           },
@@ -647,6 +651,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             label: isBroadcast
               ? (awayClub?.name ?? 'AWAY')
               : (awayClub?.shortName ?? 'AWAY'),
+            shortLabel: awayClub?.shortName ?? 'AWAY',
             color: awayClub?.primaryColor ?? '#94a3b8',
             kicks: awayKicks,
           },
@@ -657,7 +662,7 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
               isBroadcast ? 'rounded-lg border border-line bg-[#0b1322] px-3 py-2' : 'text-[10px]'
             }`}
           >
-            <div className={`flex items-center gap-1.5 min-w-0 ${isBroadcast ? 'w-32 sm:w-40' : 'w-12'} shrink-0`}>
+            <div className={`flex items-center gap-1.5 min-w-0 ${isBroadcast ? 'w-14 sm:w-40' : 'w-12'} shrink-0`}>
               <span
                 className="h-2.5 w-1 shrink-0 rounded-full"
                 style={{ backgroundColor: row.color }}
@@ -666,8 +671,17 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
                 className={`truncate font-extrabold ${
                   isBroadcast ? 'text-xs' : 'text-[10px]'
                 } ${row.teamId === myClubId ? 'text-emerald-300' : 'text-slate-200'}`}
+                title={row.label}
               >
-                {row.label}
+                {isBroadcast ? (
+                  <>
+                    {/* v12.88 phones get the short club code instead of a cut-off full name */}
+                    <span className="sm:hidden">{row.shortLabel}</span>
+                    <span className="max-sm:hidden">{row.label}</span>
+                  </>
+                ) : (
+                  row.label
+                )}
               </span>
             </div>
             <div className="flex flex-1 flex-wrap items-center justify-end gap-1.5">
@@ -746,7 +760,8 @@ export const PenaltyShootoutVisual = memo(function PenaltyShootoutVisual({
             isBroadcast ? 'text-xs' : 'text-[10px]'
           }`}
         >
-          {winnerClub.name} 승부차기 승리 ({homeScore} : {awayScore})
+          <span className="break-keep">{winnerClub.name} 승부차기 승리</span>{' '}
+          <span className="whitespace-nowrap tabular-nums">({homeScore} : {awayScore})</span>
         </div>
       )}
     </div>

@@ -27,7 +27,7 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
     effectSummary:
       '궁합 1~9명 MID +3.2 · 점유율 +6.5% | 점유율 전술 시 ATT +1.0 · MID +1.0 추가 | 궁합 선수 OVR +1',
     draftGuideTip:
-      '딥라잉·플레이메이커·빌드업 CB·인버티드 윙어를 9명까지 모으면 중원과 점유율이 극대화됩니다.',
+      '딥라잉·플레이메이커·빌드업 CB·인버티드 크랙을 9명까지 모으면 중원과 점유율이 극대화됩니다.',
     badgeColor: '#38bdf8',
     category: 'builder',
     philosophyTarget: 9,
@@ -274,11 +274,13 @@ export const MANAGER_TRAITS: Record<ManagerTraitId, ManagerTraitConfig> = {
 /**
  * v12.66: the philosophy gauge targets as players read them, built from the table above so guide,
  * roulette help and tutorial never drift from it: "9명(3종) · 6명(6종) · 5명(갈락티코 매니저)".
+ * v12.88: pass a category to count only that group (the builder line reads "9명(3종) · 6명(4종) · 5명(…)").
  */
-export function getPhilosophyTargetSummary(): string {
+export function getPhilosophyTargetSummary(category?: ManagerTraitCategory): string {
   const byTarget = new Map<number, string[]>();
   for (const cfg of Object.values(MANAGER_TRAITS)) {
     if (cfg.philosophyTarget <= 0) continue;
+    if (category && cfg.category !== category) continue;
     byTarget.set(cfg.philosophyTarget, [...(byTarget.get(cfg.philosophyTarget) ?? []), cfg.name]);
   }
   return [...byTarget.entries()]

@@ -6004,7 +6004,10 @@ export function updateTeamAgentsTactical(params: {
         targetY = 0.5;
         intent = 'lavolpiana_drop';
       } else if (
-        sameFlankAsCarrier &&
+        (sameFlankAsCarrier ||
+          (agent.offBallIntent === 'overlap_run' &&
+            carrierWide >= OVERLAP_RUN_CUT_INSIDE_MIN_WIDE &&
+            Math.sign(agent.y - 0.5) === Math.sign(carrier.y - 0.5))) &&
         !isStriker &&
         carrierDepth >= 0.45 &&
         !overlapTakenSides.has(Math.sign(carrier.y - 0.5)) &&
@@ -6791,6 +6794,12 @@ function runWindowRoll(a: number, b: number, c: number): number {
 /** v12.85 seconds one overlap / underlap call holds before it is read again. */
 export const WIDE_RUN_WINDOW_SEC = 2.4;
 
+/** v12.88 how far past the man on the ball an overlap already under way carries on (pitch depth, ~14 m) */
+export const OVERLAP_RUN_PAST_BALL_MAX = 0.13;
+
+/** v12.88 how far inside the man on the ball may cut while the overlap outside him carries on (~5 m off centre) */
+export const OVERLAP_RUN_CUT_INSIDE_MIN_WIDE = 0.075;
+
 /**
  * v12.85 any wide back can go round his winger, not only the overlapping wing-back: the man on the ball
  * is off the touchline (cut inside, or held up in the channel) up the pitch, the back is behind him and
@@ -6813,9 +6822,14 @@ export function isWideBackOverlapOn(
   if (sub !== 'LB' && sub !== 'RB' && sub !== 'LWB' && sub !== 'RWB') return false;
   if (carrierDepth < 0.5) return false;
   const wide = Math.abs(carrier.y - 0.5);
-  if (wide < 0.16 || wide > 0.37) return false;
+  // v12.88 a run already going keeps going when the man on the ball cuts inside (that is the room it
+  // was made for) and past the ball (it used to switch off the moment he drew level with him)
+  const running = agent.offBallIntent === 'overlap_run';
+  if (wide < (running ? OVERLAP_RUN_CUT_INSIDE_MIN_WIDE : 0.16) || wide > 0.37) return false;
   // he is behind the ball (he goes round it, not from in front of it)
-  if (getAttackDepth(agent.isHome, agent.x) > carrierDepth + 0.02) return false;
+  const pastBallMax = running ? OVERLAP_RUN_PAST_BALL_MAX : 0.02;
+  if (getAttackDepth(agent.isHome, agent.x) > carrierDepth + pastBallMax) return false;
+  if (running) return true;
   const share = clamp(0.22 + agent.profile.overlapBias * 0.45 + flankBias * 0.22, 0.18, 0.82);
   return runWindowRoll(agent.slotIndex + (agent.isHome ? 0 : 16), carrier.slotIndex, Math.floor(state.simTime / WIDE_RUN_WINDOW_SEC)) < share;
 }

@@ -3,7 +3,6 @@ import {
   Calendar,
   Coins,
   GraduationCap,
-  Sparkles,
   Trophy,
   Users,
 } from 'lucide-react';
@@ -40,12 +39,14 @@ import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PixelYouthPortraitSvg } from '../common/PixelYouthPortraitSvg';
+import { formatManagerTitle } from '../../utils/managerTitle';
+import { InfoHelpButton } from '../common/InfoHelpButton';
 
 type KickoffTabId = 'overview' | 'youth' | 'squad';
 const KICKOFF_TABS: readonly { id: KickoffTabId; label: string }[] = [
-  { id: 'overview', label: '1. 개막 브리핑' },
-  { id: 'youth', label: '2. 신입 성골 유스' },
-  { id: 'squad', label: '3. 스쿼드 · 로드맵' },
+  { id: 'overview', label: '브리핑' },
+  { id: 'youth', label: '신입 유스' },
+  { id: 'squad', label: '스쿼드 · 로드맵' },
 ];
 const TAB_IDS: readonly KickoffTabId[] = ['overview', 'youth', 'squad'];
 
@@ -73,6 +74,7 @@ export function SeasonKickoffModal({
   const [activeTab, setActiveTab] = useState<KickoffTabId>('overview');
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const startCtaRef = useRef<HTMLButtonElement | null>(null);
 
   const swipeHandlers = useTabSwipeAndKeys({
     tabs: TAB_IDS,
@@ -84,7 +86,8 @@ export function SeasonKickoffModal({
     isModal: true,
     containerRef: panelRef,
     scrollContainerRef: scrollRef,
-    onEscape: onStartSeason,
+    // Escape never starts the season by itself: it only moves focus to the CTA
+    onEscape: () => startCtaRef.current?.focus(),
   });
 
   const season = state.season;
@@ -212,12 +215,12 @@ export function SeasonKickoffModal({
             <div className="min-w-0">
               <h2
                 id="season-kickoff-modal-title"
-                className="modal-title modal-title--gold text-sm sm:text-base truncate"
+                className="modal-title modal-title--gold text-sm sm:text-base leading-snug"
               >
                 {league?.koreanName ?? '유럽 리그'} · 시즌 {seasonNumber} 개막 브리핑
               </h2>
-              <p className="mt-0.5 pl-2.5 text-[11px] text-slate-400 truncate tabular-nums">
-                {state.userClub.name} · {state.manager.name} 감독 · 개막 전 최종 점검
+              <p className="mt-0.5 pl-2.5 text-[11px] text-slate-400 leading-snug tabular-nums">
+                {state.userClub.name} · {formatManagerTitle(state.manager.name)} · 개막 전 최종 점검
               </p>
             </div>
           </div>
@@ -245,7 +248,7 @@ export function SeasonKickoffModal({
                   setActiveTab(t.id);
                   if (scrollRef.current) scrollRef.current.scrollTop = 0;
                 }}
-                className={`relative border-b-2 px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap truncate cursor-pointer ${
+                className={`relative border-b-2 px-2 py-2.5 text-[11px] sm:text-xs font-extrabold transition-colors whitespace-nowrap cursor-pointer ${
                   active
                     ? 'border-emerald-400 text-white'
                     : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -491,52 +494,40 @@ export function SeasonKickoffModal({
               {/* 4 Core Homegrown Perks Banner */}
               <div className="rounded-lg border border-emerald-500/35 bg-canvas p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="hud-title text-xs sm:text-[13px]">
-                    성골 유스 아카데미 4대 핵심 특전
-                  </h3>
+                  <div className="flex items-center gap-1.5">
+                    <h3 className="hud-title text-xs sm:text-[13px]">성골 유스 특전</h3>
+                    <InfoHelpButton
+                      title="성골 유스 특전"
+                      align="left"
+                      items={[
+                        '즉시 적응: 외부 영입 3경기 적응기 페널티가 면제되고, 1군 실전 6.5 EXP마다 각성과 별개로 OVR +1이 확정 상승합니다(시즌 최대 +4).',
+                        '훈련 +30%: 훈련장 집중 육성 속도가 일반 대비 +30% 빨라 3박자 충족 시 약 24~31경기(2박자 약 47~65경기) 만에 ⚡꿈틀 → 영구 각성에 도달합니다.',
+                        '유지비 · 재계약: OVR 84 이하 시절에는 유지비·재계약이 €0, OVR 85+ 도약 후에도 성골 50% 우대 할인이 적용됩니다.',
+                        '성골 유대(백금선): 아카데미 동기 · 감독 궁합(★) 동조 · 베테랑 멘토(29세+ & OVR 86+) 중 1개 충족 시 연결됩니다(국적·스타일 중첩).',
+                        `진짜 잠재력은 비공개이며 1군 출전(0→5→12경기)이 쌓일수록 추정 범위가 좁아집니다. 잔류시켜도 반환점(${winterRound}R)·오프시즌 자체 성장과 초신성 급부상(+3~+6 OVR)이 발동합니다.`,
+                      ]}
+                    />
+                  </div>
                   <span className="text-[10.5px] font-bold text-emerald-300 whitespace-nowrap">
                     초기 OVR 74~80 · 언제든 €0 무료 콜업
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
-                  <div className="rounded-md border border-line bg-panel p-2.5">
-                    <div className="font-black text-emerald-300">① 즉시 적응 (0경기)</div>
-                    <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
-                      외부 영입 3경기 적응기 페널티가 완전 면제되며, 1군 실전 6.5 EXP마다 각성과 별개로 OVR +1이 확정 상승합니다(시즌 최대 +4).
-                    </p>
-                  </div>
-                  <div className="rounded-md border border-line bg-panel p-2.5">
-                    <div className="font-black text-sky-300">② 훈련 +30% · 빠른 포텐 각성</div>
-                    <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
-                      훈련장 집중 육성 속도가 일반 대비 +30% 가속되어 3박자 충족 시 약 24~31경기(2박자 약 47~65경기) 만에 ⚡꿈틀 → 영구 각성에 도달합니다.
-                    </p>
-                  </div>
-                  <div className="rounded-md border border-line bg-panel p-2.5">
-                    <div className="font-black text-amber-300">③ 유지비 · 재계약 면제 (OVR 84↓ 무료 · 85+ 성골 50% 우대)</div>
-                    <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
-                      OVR 84 이하 유망주 시절에는 유지비·재계약 완전 면제(€0), OVR 85+ 월드클래스 도약 후에도 성골 50% 우대 할인이 적용됩니다.
-                    </p>
-                  </div>
-                  <div className="rounded-md border border-slate-200/30 bg-panel p-2.5">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="font-black text-slate-100">④ 성골 유대 (백금선)</span>
-                      <span className="inline-flex items-center gap-1 rounded border border-slate-200/35 bg-canvas px-1.5 py-px text-[9px] font-black text-slate-100 whitespace-nowrap">
-                        <span className="h-[2px] w-3 rounded-full bg-[#F1F5F9]" />
-                        구단급
-                      </span>
+                <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                  {[
+                    { k: 'adapt', label: '즉시 적응', sub: '적응기 0경기', tone: 'text-emerald-300' },
+                    { k: 'train', label: '훈련 +30%', sub: '각성 가속', tone: 'text-sky-300' },
+                    { k: 'wage', label: '유지비 €0', sub: 'OVR 84 이하', tone: 'text-amber-300' },
+                    { k: 'bond', label: '성골 유대', sub: '백금선 연결', tone: 'text-slate-100' },
+                  ].map((perk) => (
+                    <div
+                      key={perk.k}
+                      className="flex min-w-0 items-baseline justify-between gap-1.5 rounded-md border border-line bg-panel px-2.5 py-1.5"
+                    >
+                      <span className={`font-black ${perk.tone}`}>{perk.label}</span>
+                      <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">{perk.sub}</span>
                     </div>
-                    <p className="mt-0.5 text-[10.5px] text-slate-400 leading-snug">
-                      아카데미 동기 · 감독 궁합(★) 동조 · 베테랑 멘토(29세+ &amp; OVR 86+) 중 1개 충족 시 백금선 연결(국적·스타일 중첩).
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-start gap-2 rounded-md border border-amber-400/25 bg-amber-500/[0.06] px-2.5 py-2 text-[11px] text-amber-100/95 leading-snug">
-                  <Sparkles className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
-                  <span>
-                    <strong>운용 팁:</strong> 진짜 잠재력은 비공개이며 1군 실전 출전(0→5→12경기)이 쌓일수록 스카우트 추정 범위가 정밀해집니다. 잔류시켜도 반환점({winterRound}R)·오프시즌 자체 성장 및 <strong>초신성 급부상(+3~+6 OVR)</strong>이 발동합니다.
-                  </span>
+                  ))}
                 </div>
               </div>
 
@@ -763,6 +754,7 @@ export function SeasonKickoffModal({
         {/* Fixed Broadcast Footer CTA */}
         <div className="modal-footer flex items-center justify-end gap-2 shrink-0 sm:px-5">
           <button
+            ref={startCtaRef}
             type="button"
             onClick={onStartSeason}
             className="btn-primary min-h-10 px-5 text-xs sm:text-sm font-black whitespace-nowrap shrink-0"

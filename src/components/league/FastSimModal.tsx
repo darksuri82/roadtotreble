@@ -5,6 +5,7 @@ import {
   Pause,
   Play,
   SkipForward,
+  Square,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import {
@@ -445,6 +446,11 @@ function FastSimModalInner({
     simulateSingleMatchInstant();
   };
 
+  const handleStopHere = () => {
+    if (instantBusy) return;
+    onClose();
+  };
+
   const handleFinishAction = () => {
     if (reachedTransferOpen && onPausedForTransfer) {
       onPausedForTransfer();
@@ -452,6 +458,18 @@ function FastSimModalInner({
     }
     onClose();
   };
+
+  // v12.88 Escape stops the skip (same as 중단); once finished it acts like the finish button
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || instantBusy) return;
+      e.preventDefault();
+      if (isTargetReached && reachedTransferOpen && onPausedForTransfer) onPausedForTransfer();
+      else onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [instantBusy, isTargetReached, reachedTransferOpen, onPausedForTransfer, onClose]);
 
   return (
     <div className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5">
@@ -461,8 +479,8 @@ function FastSimModalInner({
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
             <h2 className="modal-title tabular-nums">
               {hasUpcomingTransfer
-                ? `경기 스킵 (이적시장 ${targetRound}R 자동 정지)`
-                : `경기 스킵 (${season.totalRounds}R까지)`}
+                ? `연속 스킵 (이적시장 ${targetRound}R 자동 정지)`
+                : `연속 스킵 (${season.totalRounds}R까지)`}
             </h2>
             <span
               className={`hud-chip ${
@@ -485,7 +503,7 @@ function FastSimModalInner({
                         ? '컵대회 일시정지'
                         : paused
                           ? '일시정지'
-                          : '경기 스킵 중'}
+                          : '연속 스킵 중'}
             </span>
           </div>
 
@@ -570,6 +588,17 @@ function FastSimModalInner({
                 >
                   <SkipForward className="w-3.5 h-3.5" />
                   {instantBusy ? '처리 중…' : '즉시 완료'}
+                </button>
+
+                {/* v12.88 stop here and go back to the hub (rounds already played stay played) */}
+                <button
+                  type="button"
+                  onClick={handleStopHere}
+                  disabled={instantBusy}
+                  className="btn-ghost min-h-8 border-rose-500/35 px-3 text-xs text-rose-200 hover:bg-rose-500/10"
+                >
+                  <Square className="w-3 h-3" />
+                  중단
                 </button>
               </>
             )}

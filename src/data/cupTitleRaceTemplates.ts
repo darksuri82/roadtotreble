@@ -83,7 +83,7 @@ export interface TitleRaceContext {
   rivalStarStat: string;
   ourStar: string;
   ourStarStat: string;
-  /** Last-5 form rendered as `승승무패승` */
+  /** Last-5 form rendered as counts, e.g. `3승 1무 1패` */
   form: string;
   rivalForm: string;
   score: string;
@@ -1323,6 +1323,21 @@ export const TITLE_COMMENT_POOLS: Record<
   crown: buildVoicePools('trc-c-crown', TITLE_CROWN_LINES),
   heartbreak: buildVoicePools('trc-c-hb', TITLE_HEARTBREAK_LINES),
 };
+
+/** Lines that call the club's form a slump: used only with 2+ losses in the last five. */
+export const TITLE_SLUMP_ONLY_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'trc-a-chs-2',
+  'trc-c-down-rival-7',
+  'trc-c-down-analyst-1',
+  'trc-p-slip-2',
+]);
+
+/** Lines that praise the club's form: used only with 3+ wins and at most one loss in the last five. */
+export const TITLE_HOT_FORM_TEMPLATE_IDS: ReadonlySet<string> = new Set([
+  'trc-c-prev-diehard-3',
+  'trc-c-up-analyst-12',
+  'trc-p-lead-3',
+]);
 
 export const TITLE_KIND_TONE: Record<TitleStoryKind, TitleToneGroup> = {
   six_preview: 'preview',

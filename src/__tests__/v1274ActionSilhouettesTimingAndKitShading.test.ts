@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import { RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED, isInReleaseWindow } from './releaseWindow';
 import rigSrc from '../engine/pitchSdSpriteRig.ts?raw';
@@ -293,12 +292,7 @@ describe('v12.74 action silhouettes (render only)', () => {
     for (const label of ['엘라스티코', '라 크로케타', '마르세유', '트래핑', '볼 마스터리', '슬라이딩', '블록', '어깨', '3단계', '발 미끄러짐']) {
       expect(note).toContain(label);
     }
-    expect(systemGuideSrc).toContain('전 동작 실루엣 · 터치 멈춤 · 유니폼 명암 (v12.74)');
-    const card = tutorialSrc.slice(tutorialSrc.indexOf('v12.74.0: 전 동작 실루엣'), tutorialSrc.indexOf('v12.73.0: 선수 · 감독 도트'));
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).toMatch(/sm:col-span-6/);
-    expect(card).toContain('V1274_ACTIONS');
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
-    for (const src of [whatsNewSrc, card]) expect(src).not.toMatch(/backdrop-blur|zoom:/);
+    expect(systemGuideSrc).toContain('전 동작 실루엣 · 터치 멈춤 · 유니폼 명암');
+    for (const src of [whatsNewSrc]) expect(src).not.toMatch(/backdrop-blur|zoom:/);
   });
 });

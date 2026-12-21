@@ -1,3 +1,4 @@
+import { Settings2, Shield, Target, Users } from 'lucide-react';
 import type {
   ManagerEventSceneId,
   PositionGroupId,
@@ -8,6 +9,7 @@ import type { Position, SubPosition } from '../../types/player';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { guardClubKitContrast, PixelManagerAvatar } from './PixelManagerAvatar';
 import { PixelStatusIcon } from './PixelStatusIcon';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 export const SCENE_META: Record<
   ManagerEventSceneId,
@@ -2234,14 +2236,30 @@ export function PixelEventSceneBanner({
           )}
         </div>
         {!hasTargetPlayer && (
-          <span className="shrink-0 rounded border border-line-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
-            {targetScope === 'position_group'
-              ? positionGroup === 'FW'
-                ? '🎯 공격진 미팅'
-                : positionGroup === 'MF'
-                  ? '⚙️ 미드필더진 미팅'
-                  : '🛡️ 수비진·GK 미팅'
-              : '👥 팀 전체'}
+          <span className="inline-flex shrink-0 items-center gap-1 rounded border border-line-strong bg-canvas px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
+            {targetScope === 'position_group' ? (
+              positionGroup === 'FW' ? (
+                <>
+                  <Target className="h-3 w-3 shrink-0" aria-hidden />
+                  공격진 미팅
+                </>
+              ) : positionGroup === 'MF' ? (
+                <>
+                  <Settings2 className="h-3 w-3 shrink-0" aria-hidden />
+                  미드필더진 미팅
+                </>
+              ) : (
+                <>
+                  <Shield className="h-3 w-3 shrink-0" aria-hidden />
+                  수비진·GK 미팅
+                </>
+              )
+            ) : (
+              <>
+                <Users className="h-3 w-3 shrink-0" aria-hidden />
+                팀 전체
+              </>
+            )}
           </span>
         )}
       </div>
@@ -2297,7 +2315,7 @@ export function PixelEventSceneBanner({
                 aria-hidden="true"
               />
               <span className="truncate text-[11px] font-bold text-slate-200">
-                {managerName} 감독
+                {formatManagerTitle(managerName)}
               </span>
             </div>
           ) : (

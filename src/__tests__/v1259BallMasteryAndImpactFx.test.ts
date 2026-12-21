@@ -727,11 +727,8 @@ describe('v12.59.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const label of ['볼 마스터리', '압박 탈출', '충격파', '공동']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('(v12.59)');
+    expect(systemGuideSrc).toContain('상시 볼 마스터리 · 압박 탈출');
     expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
-    const card = tutorialSrc.slice(tutorialSrc.indexOf('v12.59.0: 볼 마스터리'), tutorialSrc.indexOf('v12.58.0: 몸을 던지는'));
-    expect(card.length).toBeGreaterThan(400);
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const src of [whatsNewSrc, tutorialSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/\bzoom:/);

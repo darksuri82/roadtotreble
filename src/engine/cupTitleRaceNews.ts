@@ -7,9 +7,11 @@ import {
   STORY_COMMENT_VOICES,
   TITLE_ARTICLE_TEMPLATES,
   TITLE_COMMENT_POOLS,
+  TITLE_HOT_FORM_TEMPLATE_IDS,
   TITLE_KIND_POST_FAMILY,
   TITLE_KIND_TONE,
   TITLE_POST_TEMPLATES,
+  TITLE_SLUMP_ONLY_TEMPLATE_IDS,
   type CupStoryContext,
   type CupStoryKind,
   type StoryArticleTemplate,
@@ -226,12 +228,48 @@ function instantiatePost<C>(params: {
   };
 }
 
-function renderForm(form: readonly ('W' | 'D' | 'L')[] | undefined): string {
+type FormResult = 'W' | 'D' | 'L';
+
+function countForm(form: readonly FormResult[] | undefined): { w: number; d: number; l: number } {
+  const recent = (form ?? []).slice(-5);
+  return {
+    w: recent.filter((f) => f === 'W').length,
+    d: recent.filter((f) => f === 'D').length,
+    l: recent.filter((f) => f === 'L').length,
+  };
+}
+
+/** Last-5 form as counts, e.g. `3승 2무` (zero buckets omitted). */
+export function renderForm(form: readonly FormResult[] | undefined): string {
   if (!form || form.length === 0) return '기록 없음';
-  return form
-    .slice(-5)
-    .map((f) => (f === 'W' ? '승' : f === 'D' ? '무' : '패'))
-    .join('');
+  const { w, d, l } = countForm(form);
+  return [w > 0 ? `${w}승` : '', d > 0 ? `${d}무` : '', l > 0 ? `${l}패` : '']
+    .filter(Boolean)
+    .join(' ');
+}
+
+/** Drops slump-only / hot-form-only lines that would contradict the club's actual last-5 form. */
+export function filterPoolByForm<T extends { id: string }>(
+  pool: readonly T[],
+  form: readonly FormResult[] | undefined,
+): readonly T[] {
+  const { w, l } = countForm(form);
+  const fits = (id: string) => {
+    if (TITLE_SLUMP_ONLY_TEMPLATE_IDS.has(id)) return l >= 2;
+    if (TITLE_HOT_FORM_TEMPLATE_IDS.has(id)) return w >= 3 && l <= 1;
+    return true;
+  };
+  const kept = pool.filter((t) => fits(t.id));
+  return kept.length > 0 ? kept : pool;
+}
+
+function filterVoicePoolsByForm<C>(
+  pools: Record<StoryCommentVoice, readonly StoryCommentTemplate<C>[]>,
+  form: readonly FormResult[] | undefined,
+): Record<StoryCommentVoice, readonly StoryCommentTemplate<C>[]> {
+  const out = {} as Record<StoryCommentVoice, readonly StoryCommentTemplate<C>[]>;
+  for (const voice of STORY_COMMENT_VOICES) out[voice] = filterPoolByForm(pools[voice], form);
+  return out;
 }
 
 /** Keeps the game's own table order (incl. its tie-breakers) and only sorts an unsorted input. */
@@ -582,7 +620,15 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
       candidates.push({ kind: 'title_clinched', priority: 102, rivalId: second.teamId });
     } else if (!isFinalRound && preUserRank > 1) {
       candidates.push({ kind: 'retake_first', priority: 94, rivalId: second.teamId });
-    } else if (preUserRank === 1 && lead <= 3 && preLead - lead >= 2 && !recentTopic('trc-chaser', 3)) {
+    } else if (
+      // v12.88 a race already won (or the last round played) has no chaser closing in and no lead to stretch
+      remaining > 0 &&
+      magic > 0 &&
+      preUserRank === 1 &&
+      lead <= 3 &&
+      preLead - lead >= 2 &&
+      !recentTopic('trc-chaser', 3)
+    ) {
       candidates.push({ kind: 'chaser_closing', priority: 90, rivalId: second.teamId });
     } else if (
       round >= getMagicNumberStartRound(totalRounds) &&
@@ -591,7 +637,14 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
       !recentTopic('trc-magic', 3)
     ) {
       candidates.push({ kind: 'magic_number', priority: 90, rivalId: second.teamId });
-    } else if (preUserRank === 1 && lead >= 5 && lead - preLead >= 2 && !recentTopic('trc-stretch', 5)) {
+    } else if (
+      remaining > 0 &&
+      magic > 0 &&
+      preUserRank === 1 &&
+      lead >= 5 &&
+      lead - preLead >= 2 &&
+      !recentTopic('trc-stretch', 5)
+    ) {
       candidates.push({ kind: 'stretch_away', priority: 86, rivalId: second.teamId });
     }
   } else if (round >= totalRounds && userRank === 2 && preUserRank === 1) {
@@ -686,9 +739,13 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
     }
 
     const seed = `${genKey}-trc-${cand.kind}`;
-    const template = pickFreshTemplate(TITLE_ARTICLE_TEMPLATES[cand.kind], tracker, seed);
+    const template = pickFreshTemplate(
+      filterPoolByForm(TITLE_ARTICLE_TEMPLATES[cand.kind], userRow.form),
+      tracker,
+      seed,
+    );
     const comments = buildVoiceComments(
-      TITLE_COMMENT_POOLS[TITLE_KIND_TONE[cand.kind]],
+      filterVoicePoolsByForm(TITLE_COMMENT_POOLS[TITLE_KIND_TONE[cand.kind]], userRow.form),
       ctx,
       tracker,
       seed,
@@ -736,7 +793,7 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
   if (postFamilyKind && postCtx) {
     const family = TITLE_KIND_POST_FAMILY[postFamilyKind]!;
     const seed = `${genKey}-trc-post-${family}`;
-    const tpl = pickFreshTemplate(TITLE_POST_TEMPLATES[family], tracker, seed);
+    const tpl = pickFreshTemplate(filterPoolByForm(TITLE_POST_TEMPLATES[family], userRow.form), tracker, seed);
     posts.push(
       instantiatePost({
         template: tpl,
@@ -817,7 +874,7 @@ function buildTitleVisual(
     case 'final_day_title':
       return { ...base, kind: 'title_parade', rightLabel: 'CHAMPIONS', badgeText: 'LEAGUE CHAMPIONS · 리그 우승', isWin: true };
     case 'final_day_heartbreak':
-      return { ...base, kind: 'crisis_press', scoreText: '2nd', badgeText: 'FINAL DAY HEARTBREAK', isLoss: true };
+      return { ...base, kind: 'crisis_press', scoreText: '2nd', badgeText: 'FINAL DAY HEARTBREAK · 최종전 준우승', isLoss: true };
     default:
       return base;
   }

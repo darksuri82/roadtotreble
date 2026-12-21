@@ -17,6 +17,7 @@ import {
   PixelManagerAvatar,
   resolveManagerPalette,
 } from '../common/PixelManagerAvatar';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 export type MpMatchOutcome = 'WIN' | 'LOSS' | 'DRAW';
 
@@ -38,32 +39,32 @@ export interface MpPostMatchSceneMeta {
 export const MP_POST_MATCH_SCENES: MpPostMatchSceneMeta[] = [
   {
     id: 'trophy_vs_turf_pound',
-    winnerCaption: '🏆 트로피 번쩍 환호',
-    loserCaption: '😭 엎드려 땅 치며 오열',
+    winnerCaption: '트로피 번쩍 환호',
+    loserCaption: '엎드려 땅 치며 오열',
     winnerExpression: 'cheer_grin',
     winnerPose: 'arms_up_cheer',
     loserMotion: 'turf_pound',
   },
   {
     id: 'shades_vs_kneel_wail',
-    winnerCaption: '😎 선글라스 팔짱 여유',
-    loserCaption: '😱 무릎 꿇고 전술판 파손',
+    winnerCaption: '선글라스 팔짱 여유',
+    loserCaption: '무릎 꿇고 전술판 파손',
     winnerExpression: 'cool_shades',
     winnerPose: 'arms_crossed_smug',
     loserMotion: 'kneel_wail',
   },
   {
     id: 'fireworks_vs_flat_soul',
-    winnerCaption: '✨ 어퍼컷 세리머니 & 축포',
-    loserCaption: '👻 대자로 뻗어 영혼 가출',
+    winnerCaption: '어퍼컷 세리머니 & 축포',
+    loserCaption: '대자로 뻗어 영혼 가출',
     winnerExpression: 'smug_wink',
     winnerPose: 'fist_pump',
     loserMotion: 'flat_soul_out',
   },
   {
     id: 'crown_vs_otl_faceplant',
-    winnerCaption: '👑 왕관 대관식 & 샴페인',
-    loserCaption: '💦 땅에 얼굴 파묻고 좌절 (OTL)',
+    winnerCaption: '왕관 대관식 & 샴페인',
+    loserCaption: '땅에 얼굴 파묻고 좌절',
     winnerExpression: 'cheer_grin',
     winnerPose: 'arms_up_cheer',
     loserMotion: 'otl_faceplant',
@@ -95,38 +96,46 @@ export function buildPostMatchDialoguePool(params: {
     const margin = Math.max(0, myGoals - oppGoals);
     return [
       `전술판 위에서 이미 끝난 승부였습니다. 오늘 밤 주인공은 우리 ${myClubName}입니다!`,
-      `${oppNickname} 감독님, 땅 치고 후회하셔도 늦었습니다! 오늘 수업료는 ${myGoals}골로 받겠습니다!`,
+      `${formatManagerTitle(oppNickname)}님, 땅 치고 후회하셔도 늦었습니다! 오늘 수업료는 ${myGoals}골로 받겠습니다!`,
       decidedByPenalties
         ? `승부차기 마지막 키커까지 심장 쫄깃했네요! 결국 강심장은 우리 ${myClubName} 쪽이었습니다!`
         : margin >= 3
           ? `${myGoals}:${oppGoals} 대승! ${oppClubName} 수비진이 우리 공격수들 그림자만 밟다 끝났군요!`
           : `드래프트부터 전술 수싸움까지 단 한 순간도 밀리지 않은 완벽한 승리입니다!`,
       `완벽한 빌드업, 완벽한 마무리! 이것이 바로 명장 ${myNickname}의 클래스입니다.`,
-      `${oppNickname} 감독님, 다음 판엔 포메이션 다시 짜오셔야겠습니다. 트로피는 제가 챙겨갑니다! 🏆`,
+      `${formatManagerTitle(oppNickname)}님, 다음 판엔 포메이션 다시 짜오셔야겠습니다. 트로피는 제가 챙겨갑니다! 🏆`,
       `선수들이 전술 지시를 200% 수행해 줬습니다. ${myClubName} 팬들에게 바치는 승리입니다!`,
-      `저기 잔디 치고 계신 ${oppNickname} 감독님께 위로의 박수 한 번 부탁드립니다!`,
+      `저기 잔디 치고 계신 ${formatManagerTitle(oppNickname)}님께 위로의 박수 한 번 부탁드립니다!`,
+    ];
+  }
+
+  if (outcome === 'LOSS' && decidedByPenalties) {
+    // a shootout loss: no line about an easy game or a pure tactical gap
+    return [
+      `승부차기에서 떨리는 거 여기까지 다 보였습니다! 멘탈 관리 좀 더 하고 오세요~ 🤭`,
+      `끝까지 버틴 건 인정합니다. 하지만 마지막 키커는 우리 ${oppClubName} 쪽이 더 강심장이었네요!`,
+      `땅 친다고 실축이 골로 바뀌진 않습니다! 억울하면 리매치로 설욕해 보시죠!`,
+      `${formatManagerTitle(myNickname)}님, 잔디 구멍 나겠습니다! 혹시 전술판 거꾸로 들고 계신 건 아니죠? 😎`,
     ];
   }
 
   if (outcome === 'LOSS') {
     const margin = Math.max(0, oppGoals - myGoals);
     return [
-      `${myNickname} 감독님, 잔디 구멍 나겠습니다! 혹시 전술판 거꾸로 들고 계신 건 아니죠? 😎`,
+      `${formatManagerTitle(myNickname)}님, 잔디 구멍 나겠습니다! 혹시 전술판 거꾸로 들고 계신 건 아니죠? 😎`,
       `연습 경기인 줄 알았습니다! ${myClubName} 수비 맛집이네요, 골 넣기 참 편했습니다~`,
       `드래프트 운 탓하기 없기입니다? 순수 전술 차이로 깔끔하게 한 수 가르쳐 드렸습니다!`,
-      decidedByPenalties
-        ? `승부차기에서 떨리는 거 여기까지 다 보였습니다! 멘탈 관리 좀 더 하고 오세요~ 🤭`
-        : margin >= 3
-          ? `${oppGoals}:${myGoals} 실화입니까? 오늘 경기 하이라이트 저장해 두셨다가 수비 교과서로 쓰세요!`
-          : `이 스쿼드로 지는 것도 능력인데... 바로 재대결 버튼 누를 용기는 있으신가요? 🤭`,
-      `아~ 숨도 안 차네요! ${myNickname} 감독님, 냉수 한 잔 마시고 전술 다시 짜오세요!`,
+      margin >= 3
+        ? `${oppGoals}:${myGoals} 실화입니까? 오늘 경기 하이라이트 저장해 두셨다가 수비 교과서로 쓰세요!`
+        : `이 스쿼드로 지는 것도 능력인데... 바로 재대결 버튼 누를 용기는 있으신가요? 🤭`,
+      `아~ 숨도 안 차네요! ${formatManagerTitle(myNickname)}님, 냉수 한 잔 마시고 전술 다시 짜오세요!`,
       `우리 ${oppClubName} 공격수들이 아직 몸도 덜 풀렸는데 경기가 끝나버렸네요. 한 판 더 하시죠?`,
       `땅 친다고 들어간 골이 취소되진 않습니다! 억울하면 리매치로 설욕해 보시죠!`,
     ];
   }
 
   return [
-    `90분 동안 치열한 수싸움이었습니다! ${oppNickname} 감독님, 다음 판에서 진짜 승부를 가립시다!`,
+    `90분 동안 치열한 수싸움이었습니다! ${formatManagerTitle(oppNickname)}님, 다음 판에서 진짜 승부를 가립시다!`,
     `한 치의 양보도 없는 명승부였네요. 바로 재대결로 끝장을 봅시다!`,
     `${myClubName} vs ${oppClubName}, 무승부로 끝내기엔 너무 아쉬운 매치업입니다!`,
   ];
@@ -582,10 +591,10 @@ export function MpPostMatchManagerPopup({
             <span
               className={`inline-flex items-center gap-1.5 px-8 text-sm font-extrabold break-keep ${
                 outcome === 'WIN'
-                  ? 'text-amber-300'
+                  ? 'text-emerald-300'
                   : outcome === 'LOSS'
                     ? 'text-rose-300'
-                    : 'text-sky-300'
+                    : 'text-amber-300'
               }`}
             >
               {outcome === 'WIN' ? (
@@ -670,7 +679,7 @@ export function MpPostMatchManagerPopup({
                   size={74}
                 />
                 <div className="max-w-full truncate text-xs font-extrabold text-white">
-                  {myRow.nickname} 감독
+                  {formatManagerTitle(myRow.nickname)}
                 </div>
                 <div className="max-w-full truncate text-[10px] text-slate-400">
                   {myRow.club_profile.name}
@@ -686,7 +695,7 @@ export function MpPostMatchManagerPopup({
                   size={74}
                 />
                 <div className="max-w-full truncate text-xs font-extrabold text-white">
-                  {oppRow.nickname} 감독
+                  {formatManagerTitle(oppRow.nickname)}
                 </div>
                 <div className="max-w-full truncate text-[10px] text-slate-400">
                   {oppRow.club_profile.name}
@@ -736,7 +745,7 @@ export function MpPostMatchManagerPopup({
                   />
                   <div className="text-left min-w-0">
                     <div className="truncate text-xs font-black text-white">
-                      {winnerRow.nickname} 감독
+                      {formatManagerTitle(winnerRow.nickname)}
                     </div>
                     <div className="truncate text-[10px] font-semibold text-amber-300/85">
                       {winnerRow.club_profile.name}
@@ -777,7 +786,7 @@ export function MpPostMatchManagerPopup({
                   />
                   <div className="text-left min-w-0">
                     <div className="truncate text-xs font-black text-slate-200">
-                      {loserRow.nickname} 감독
+                      {formatManagerTitle(loserRow.nickname)}
                     </div>
                     <div className="truncate text-[10px] font-semibold text-slate-400">
                       {loserRow.club_profile.name}
@@ -792,20 +801,20 @@ export function MpPostMatchManagerPopup({
           <div
             className={`relative border-l-2 py-1 pl-3.5 ${
               outcome === 'WIN'
-                ? 'border-amber-400/70'
+                ? 'border-emerald-400/70'
                 : outcome === 'LOSS'
                   ? 'border-rose-500/70'
-                  : 'border-sky-400/70'
+                  : 'border-amber-400/70'
             }`}
           >
             <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] font-bold">
               <span
                 className={`min-w-0 truncate ${
                   outcome === 'WIN'
-                    ? 'text-amber-300'
+                    ? 'text-emerald-300'
                     : outcome === 'LOSS'
                       ? 'text-rose-300'
-                      : 'text-sky-300'
+                      : 'text-amber-300'
                 }`}
               >
                 {speakerRow.nickname} ({speakerRow.club_profile.name} 감독)
@@ -829,11 +838,7 @@ export function MpPostMatchManagerPopup({
             onClick={onClose}
             className="btn-primary w-full whitespace-normal break-keep px-3 py-3 text-sm"
           >
-            {outcome === 'WIN'
-              ? '경기 리포트 & 재대결로 이동'
-              : outcome === 'LOSS'
-                ? '설욕전 준비하러 가기 (경기 리포트)'
-                : '경기 리포트 확인'}
+            경기 리포트 보기
           </button>
         </div>
       </div>

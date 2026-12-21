@@ -512,12 +512,18 @@ describe('v12.44.0 first-time team play', () => {
       runTrackedHalf('possession', 'natural', 'a'),
       runTrackedHalf('counter', 'natural', 'a'),
       runTrackedHalf('wingplay', 'natural', 'a'),
+      // v12.88 thirteen halves (was five): the overlap-run change moved the five seeded halves to exactly 5
+      // first-time balls (v12.87: 6); over thirteen halves v12.88 19 vs v12.87 21, all onside
+      ...(['b', 'c', 'd', 'e'] as const).flatMap((t) => [
+        runTrackedHalf('possession', 'natural', t),
+        runTrackedHalf('counter', 'natural', t),
+      ]),
     ];
     const checks = halves.reduce((s, h) => s + h.ledgerChecks, 0);
     const ok = halves.reduce((s, h) => s + h.ledgerOk, 0);
     expect(checks).toBeGreaterThan(5);
     expect(ok).toBe(checks);
-  }, 90_000);
+  }, 240_000);
 
   it('6. dummy: the decoy lets it run (no touch), his marker is wrong-footed, the man behind receives it', () => {
     const sim = makeSim('v1244-dummy', { homeTactic: 'possession', startMinute: 20 });

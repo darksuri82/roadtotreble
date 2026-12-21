@@ -51,6 +51,7 @@ import {
   type MinigameTouchInputState,
   TitleMinigameCanvas,
 } from './TitleMinigameCanvas';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 let whatsNewClosedThisSession = false;
 
@@ -76,9 +77,9 @@ const CAREER_PHASE_LABEL: Partial<Record<GamePhase, string>> = {
 };
 
 function describeCareerSave(summary: CareerSaveSummary): string {
+  // progress first so a narrow screen truncates the club name, not the round
   const parts: string[] = [];
-  if (summary.clubName) parts.push(summary.clubName);
-  parts.push(`시즌 ${summary.seasonNumber}/3`);
+  parts.push(`S${summary.seasonNumber}/3`);
   if (summary.phase === 'season' && summary.round !== null) {
     parts.push(
       summary.totalRounds ? `${summary.round}/${summary.totalRounds}R` : `${summary.round}R`,
@@ -87,6 +88,7 @@ function describeCareerSave(summary: CareerSaveSummary): string {
     const label = CAREER_PHASE_LABEL[summary.phase];
     if (label) parts.push(label);
   }
+  if (summary.clubName) parts.push(summary.clubName);
   return parts.join(' · ');
 }
 
@@ -297,7 +299,7 @@ export function TitleScreen() {
                   id="hero-version-badge"
                   type="button"
                   onClick={() => setShowWhatsNew(true)}
-                  className="font-mono font-bold text-emerald-300 underline-offset-4 hover:text-emerald-200 hover:underline cursor-pointer whitespace-nowrap"
+                  className="hit-40 font-mono font-bold text-emerald-300 underline-offset-4 hover:text-emerald-200 hover:underline cursor-pointer whitespace-nowrap"
                   title="주요 업데이트 안내 보기"
                 >
                   {CURRENT_APP_VERSION}
@@ -308,7 +310,7 @@ export function TitleScreen() {
                 id="hero-tutorial-btn"
                 type="button"
                 onClick={() => setTutorialMode('replay')}
-                className="inline-flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-bold text-slate-300 underline-offset-4 hover:text-white hover:underline cursor-pointer whitespace-nowrap shrink-0"
+                className="hit-40 inline-flex items-center gap-1.5 text-[10.5px] sm:text-[11px] font-bold text-slate-300 underline-offset-4 hover:text-white hover:underline cursor-pointer whitespace-nowrap shrink-0"
               >
                 <GraduationCap className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
                 입문 튜토리얼
@@ -408,7 +410,7 @@ export function TitleScreen() {
                   }}
                   aria-label="이전 배너 페이지"
                   title={bannerPage === 1 ? '1v1 미니 축구장 보기' : '메인 도트 배너 보기'}
-                  className="absolute left-0.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-5 items-center justify-center rounded-md text-white/25 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
+                  className="hit-40 absolute left-0.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-6 items-center justify-center rounded-md text-white/25 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
                 >
                   <ChevronLeft className="h-3.5 w-3.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
                 </button>
@@ -421,7 +423,7 @@ export function TitleScreen() {
                   }}
                   aria-label="다음 배너 페이지"
                   title={bannerPage === 1 ? '1v1 미니 축구장 보기' : '메인 도트 배너 보기'}
-                  className="absolute right-0.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-5 items-center justify-center rounded-md text-white/25 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
+                  className="hit-40 absolute right-0.5 top-1/2 -translate-y-1/2 z-10 flex h-8 w-6 items-center justify-center rounded-md text-white/25 transition-colors duration-150 group-hover:text-white/70 hover:!bg-[#060b14]/35 hover:!text-white cursor-pointer touch-manipulation"
                 >
                   <ChevronRight className="h-3.5 w-3.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]" />
                 </button>
@@ -435,10 +437,10 @@ export function TitleScreen() {
                       e.currentTarget.blur();
                       handleToggleBannerPage(2);
                     }}
-                    className="absolute bottom-1 right-2 z-10 inline-flex items-center gap-1 px-1 py-0.5 text-[9.5px] sm:text-[10px] font-semibold text-emerald-200/40 transition-colors duration-150 group-hover:text-emerald-200/80 hover:!text-emerald-200 cursor-pointer whitespace-nowrap touch-manipulation [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]"
+                    className="hit-40 absolute bottom-1 right-2 z-10 inline-flex items-center gap-1 px-1 py-0.5 text-[10.5px] sm:text-[11px] font-semibold text-emerald-200/70 transition-colors duration-150 group-hover:text-emerald-200/80 hover:!text-emerald-200 cursor-pointer whitespace-nowrap touch-manipulation [text-shadow:0_1px_2px_rgba(0,0,0,0.9)]"
                     title="야간 도트 스타디움 1v1 미니 축구장 플레이"
                   >
-                    <span>⚽ 미니게임 ›</span>
+                    <span>미니게임 ›</span>
                   </button>
                 )}
 
@@ -457,10 +459,10 @@ export function TitleScreen() {
                       e.currentTarget.blur();
                       handleToggleBannerPage(1);
                     }}
-                    className={`h-1 rounded-full transition-[width,background-color,opacity] duration-150 cursor-pointer ${
+                    className={`hit-40 h-1 w-2.5 rounded-full transition-[transform,background-color] duration-150 cursor-pointer ${
                       bannerPage === 1
-                        ? 'w-2.5 bg-emerald-400/75'
-                        : 'w-1 bg-white/25 hover:bg-white/60'
+                        ? 'scale-x-100 bg-emerald-400/75'
+                        : 'scale-x-40 bg-white/25 hover:bg-white/60'
                     }`}
                   />
                   <button
@@ -472,10 +474,10 @@ export function TitleScreen() {
                       e.currentTarget.blur();
                       handleToggleBannerPage(2);
                     }}
-                    className={`h-1 rounded-full transition-[width,background-color,opacity] duration-150 cursor-pointer ${
+                    className={`hit-40 h-1 w-2.5 rounded-full transition-[transform,background-color] duration-150 cursor-pointer ${
                       bannerPage === 2
-                        ? 'w-2.5 bg-emerald-400/75'
-                        : 'w-1 bg-white/25 hover:bg-white/60'
+                        ? 'scale-x-100 bg-emerald-400/75'
+                        : 'scale-x-40 bg-white/25 hover:bg-white/60'
                     }`}
                   />
                 </div>
@@ -679,13 +681,13 @@ export function TitleScreen() {
                     </div>
                     <div className="h-1.5 w-20 overflow-hidden rounded-full border border-line bg-canvas">
                       <div
-                        className={`h-full rounded-full transition-[width] duration-300 ${
+                        className={`h-full w-full origin-left rounded-full transition-transform duration-300 ${
                           totalMinigameGoals >= MINIGAME_100_GOALS_TARGET
                             ? 'bg-amber-400'
                             : 'bg-emerald-400'
                         }`}
                         style={{
-                          width: `${Math.min(100, Math.round((totalMinigameGoals / MINIGAME_100_GOALS_TARGET) * 100))}%`,
+                          transform: `scaleX(${Math.min(1, totalMinigameGoals / MINIGAME_100_GOALS_TARGET)})`,
                         }}
                       />
                     </div>
@@ -761,7 +763,7 @@ export function TitleScreen() {
                       </span>
                     </div>
                     <div className="truncate text-[10px] sm:text-[11px] text-slate-400">
-                      {state.manager.name} 감독
+                      {formatManagerTitle(state.manager.name)}
                     </div>
                   </div>
                 </div>
@@ -939,7 +941,7 @@ export function TitleScreen() {
                 글로벌 랭킹
               </div>
               <div className="mt-0.5 text-[10px] text-slate-500 truncate tabular-nums sm:text-[11px]">
-                역대 TOP {GLOBAL_ALL_TIME_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT} · 일일 {GLOBAL_DAILY_TOP_LIMIT}
+                역대 {GLOBAL_ALL_TIME_TOP_LIMIT} · 주간 {GLOBAL_WEEKLY_TOP_LIMIT} · 일일 {GLOBAL_DAILY_TOP_LIMIT}
               </div>
             </div>
             <ArrowRight className="hidden h-3.5 w-3.5 shrink-0 text-slate-600 group-hover:text-sky-300 sm:block" />

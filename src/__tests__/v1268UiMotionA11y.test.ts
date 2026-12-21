@@ -7,7 +7,6 @@ import {
 } from '../components/common/WhatsNewModal';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import appSrc from '../App.tsx?raw';
 import headerNavSrc from '../components/common/HeaderNav.tsx?raw';
 import titleScreenSrc from '../components/setup/TitleScreen.tsx?raw';
@@ -281,12 +280,6 @@ describe('v12.68.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['역제안', 'Esc', '파훼']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('역제안까지 계산한 예산 (v12.68)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.68.0: 역제안까지 계산한 예산 필터'),
-      tutorialSrc.indexOf('v12.67.0: 실제 소속 그대로'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(systemGuideSrc).toContain('역제안까지 계산한 예산');
   });
 });

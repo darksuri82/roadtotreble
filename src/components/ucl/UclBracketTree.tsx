@@ -385,7 +385,10 @@ export function UclBracketTree({
           ? 'qf'
           : ucl.ties.r16.length > 0
             ? 'r16'
-            : 'playoff';
+            : // v12.88 the playoff tab is hidden until it has ties: the league phase opens on the 16강 tab
+              (ucl.ties.playoff?.length ?? 0) > 0
+              ? 'playoff'
+              : 'r16';
 
   const [mobileStageChoice, setMobileStageChoice] =
     useState<UclKnockoutStage | null>(null);
@@ -536,7 +539,7 @@ export function UclBracketTree({
                 )}
               </div>
               <span className="shrink-0 whitespace-nowrap text-[10px] text-slate-500">
-                (1차·2차) · 합산
+                {activeMobileStage === 'final' ? '중립 구장 단판' : '2경기 합산'}
               </span>
             </div>
 
@@ -564,7 +567,7 @@ export function UclBracketTree({
                 <PixelTrophySvg variant="ucl" size={34} animate />
                 <div className="min-w-0">
                   <div className="hud-eyebrow text-amber-300/90">
-                    UEFA WINNER
+                    UCL 우승
                   </div>
                   <div
                     className={`mt-0.5 truncate text-sm font-black ${
@@ -604,7 +607,7 @@ export function UclBracketTree({
                 )}
               </div>
               <span className="whitespace-nowrap text-[10px] text-slate-500">
-                (1차전·2차전) 합산 AGG
+                2경기 합산
               </span>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -643,7 +646,7 @@ export function UclBracketTree({
               )}
             </div>
             <span className="text-[10px] text-slate-500">
-              {onSelectTie ? '종료 경기 클릭 시 상세 리포트' : '(1차전·2차전) 합산 AGG'}
+              2경기 합산 · 결승 단판
             </span>
           </div>
 
@@ -659,7 +662,7 @@ export function UclBracketTree({
                 <div className="w-[30px]" />
                 <div className="w-[206px]">{stageHeader('final', '결승전')}</div>
                 <div className="w-[24px]" />
-                <div className="w-[144px] text-amber-300/80">CHAMPION</div>
+                <div className="w-[144px] text-amber-300/80">우승</div>
               </div>
 
               {/* Tree Grid */}
@@ -794,7 +797,7 @@ export function UclBracketTree({
                       animate={Boolean(championClub)}
                     />
                     <div className="hud-eyebrow mt-2 text-amber-300/90">
-                      UEFA WINNER
+                      UCL 우승
                     </div>
                     <div
                       className={`mt-1 break-keep text-xs font-bold ${

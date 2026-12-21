@@ -8,7 +8,8 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useState } from 'react';
-import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
+import { FORMATION_LIST, FORMATIONS, formatFormationShort } from '../../data/formations';
+import { evaluatePositionFit } from '../../engine/positionEngine';
 import { TACTIC_LIST } from '../../engine/tacticEngine';
 import { useGame } from '../../store/GameContext';
 import type { Player, SubPosition } from '../../types/player';
@@ -110,11 +111,11 @@ export function MarketSquadTacticsTab({
             <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             {selectedPlayer ? (
               <span className="font-bold text-emerald-200 truncate">
-                <strong className="text-white">{selectedPlayer.name}</strong> 선택됨 — 교체할 슬롯을 클릭하세요
+                <strong className="text-white">{selectedPlayer.name}</strong> 선택 · 바꿀 자리를 고르세요
               </span>
             ) : (
               <span className="text-slate-300 truncate">
-                선수 2명을 차례로 클릭하거나 드래그해 선발·벤치 위치를 즉시 교체할 수 있습니다
+                두 선수를 차례로 선택하거나 드래그해 자리 교체
               </span>
             )}
           </div>
@@ -183,7 +184,7 @@ export function MarketSquadTacticsTab({
               className="inline-flex items-center gap-1.5 rounded-md border border-emerald-400/40 bg-emerald-500/[0.14] px-2.5 py-1 text-[11px] font-extrabold text-emerald-100 hover:bg-emerald-500/[0.24] whitespace-nowrap cursor-pointer"
             >
               <Wand2 className="w-3 h-3" />
-              자동 최적 선발
+              빠른 최적 선발
             </button>
           </div>
 
@@ -228,7 +229,7 @@ export function MarketSquadTacticsTab({
               포메이션 변경
             </span>
             <span className="text-[10.5px] font-bold text-emerald-300 whitespace-nowrap">
-              현재 {state.formation}
+              현재 {formatFormationShort(state.formation)}
             </span>
           </div>
           <div className="grid grid-cols-3 sm:grid-cols-4 gap-1.5">
@@ -249,7 +250,7 @@ export function MarketSquadTacticsTab({
                   }`}
                 >
                   {active && <Check className="w-3 h-3 text-emerald-300 shrink-0" />}
-                  <span>{f.id}</span>
+                  <span>{formatFormationShort(f.id)}</span>
                 </button>
               );
             })}
@@ -282,7 +283,7 @@ export function MarketSquadTacticsTab({
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-[11px] font-extrabold truncate">
-                      {t.name}
+                      {t.shortName}
                     </span>
                     {active && <Check className="w-3 h-3 text-sky-300 shrink-0" />}
                   </div>
@@ -356,6 +357,9 @@ export function MarketSquadTacticsTab({
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-1 text-[10.5px]">
             {formationSlots.map((slot, idx) => {
               const p = state.starters[idx];
+              const fit = p
+                ? evaluatePositionFit(p, slot.subPosition, state.manager.traitId, slot.alternateSubPositions)
+                : null;
               const isSelected =
                 selectedSlot?.area === 'starter' && selectedSlot.index === idx;
               return (
@@ -375,8 +379,17 @@ export function MarketSquadTacticsTab({
                   <span className="truncate font-semibold flex-1">
                     {p ? p.name : '빈 슬롯'}
                   </span>
-                  <span className="font-black text-white tabular-nums shrink-0">
-                    {p ? p.ovr : '—'}
+                  <span
+                    title={fit && fit.penalty < 0 ? `기본 ${p?.ovr} · ${fit.label} ${fit.penalty}` : undefined}
+                    className={`font-black tabular-nums shrink-0 ${
+                      fit && fit.penalty < 0
+                        ? fit.fit === 'secondary'
+                          ? 'text-amber-300/90'
+                          : 'text-rose-300'
+                        : 'text-white'
+                    }`}
+                  >
+                    {fit ? fit.effectiveOvr : '—'}
                   </span>
                 </button>
               );

@@ -65,6 +65,18 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
     setSavingSetup(false);
   };
 
+  const handleCancelSetup = async () => {
+    if (!myPayload) return;
+    setSavingSetup(true);
+    await onSavePayload({
+      ...myPayload,
+      setupReady: false,
+      rev: (myPayload.rev ?? 0) + 1,
+      by: 'player',
+    });
+    setSavingSetup(false);
+  };
+
   const header = (
     <div className="rounded-lg border border-line bg-panel px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
       <div className="flex flex-wrap items-center gap-2">
@@ -222,9 +234,19 @@ export function MpLeagueSnakeDraft(props: MpLeagueSnakeDraftProps) {
 
         <div className="flex justify-end pt-1">
           {iAmReady ? (
-            <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-sky-400/45 bg-sky-500/10 px-5 py-2.5 text-sm font-bold text-sky-200">
-              <Loader2 className="w-4 h-4 animate-spin" />
-              다른 감독 대기 중
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={savingSetup}
+                onClick={() => void handleCancelSetup()}
+                className="btn-ghost px-3.5 py-2.5 text-xs"
+              >
+                준비 취소
+              </button>
+              <div className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg border border-sky-400/45 bg-sky-500/10 px-5 py-2.5 text-sm font-bold text-sky-200">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                다른 감독 대기 중
+              </div>
             </div>
           ) : (
             <button

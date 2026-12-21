@@ -1,9 +1,13 @@
 import {
   AlertCircle,
+  ArrowDownLeft,
   ArrowLeft,
   ArrowLeftRight,
+  ArrowUpRight,
   Check,
   CheckCircle2,
+  Eye,
+  Flame,
   Info,
   LayoutGrid,
   List,
@@ -22,6 +26,9 @@ import {
   MANAGER_TRAITS,
 } from '../../../data/managerTraits';
 import { useBodyScrollLock } from '../../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../../hooks/useTabSwipeAndKeys';
+import { leagueShortLabel } from '../../../data/leagueShortLabels';
+import { useLongPress } from '../../../hooks/useLongPress';
 import {
   formatFfpBadgeSummary,
   isFfpTierEmbargoWindow,
@@ -53,6 +60,7 @@ import type {
   AwakeningPremonitionRecord,
   FormationId,
   IncomingTradeOffer,
+  ManagerAvatarConfig,
   ManagerTraitId,
   StaffCoachId,
   TransferClubOffer,
@@ -62,7 +70,6 @@ import type { TacticId } from '../../../types/league';
 import type { MpSquadInput, MpTradeResultNote } from '../../../types/mpLeague';
 import {
   getCardTier,
-  LEAGUE_LABELS,
   type Player,
   type Position,
 } from '../../../types/player';
@@ -104,9 +111,14 @@ export interface MpLeagueTransferModalProps {
   onCounter: (payload: MpCounterTradePayload) => void;
   onSaveSquad?: (next: MpSquadInput) => void;
   onFinish: () => void;
+  /** Steps back to the dashboard; the window stays open and can be reopened there. */
+  onMinimize?: () => void;
   myFormation?: FormationId;
   myTactic?: TacticId;
   managerTraitId?: ManagerTraitId | null;
+  /** v12.88 the room nickname and avatar (the badge card otherwise falls back to the solo save) */
+  managerName?: string;
+  managerAvatar?: ManagerAvatarConfig;
   availableCashM?: number;
   ffpTier?: 0 | 1 | 2;
   ffpChemPenalty?: number;
@@ -154,7 +166,7 @@ function renderMyManagerFitBadge(
   const traitName = managerTraitId
     ? (MANAGER_TRAITS[managerTraitId]?.name ?? '내 감독 특성')
     : '내 감독 특성';
-  const tip = `내 감독 궁합 일치 (${traitName}) · ${syn.reason ?? '+1 OVR'}`;
+  const tip = `감독 궁합 일치 (${traitName}) · ${syn.reason ?? '+1 OVR'}`;
   if (variant === 'star') {
     return (
       <span
@@ -170,7 +182,7 @@ function renderMyManagerFitBadge(
       title={tip}
       className="inline-flex items-center gap-0.5 whitespace-nowrap shrink-0 rounded border border-amber-400/45 bg-amber-950/60 px-1 py-px text-[9px] font-bold text-amber-200 leading-none"
     >
-      ★ {variant === 'pill' ? '내 감독 궁합' : '감독 궁합'}
+      ★ 감독 궁합
     </span>
   );
 }
@@ -252,9 +264,12 @@ export function MpLeagueTransferModal({
   onCounter,
   onSaveSquad,
   onFinish,
+  onMinimize,
   myFormation = '4-3-3',
   myTactic = 'balanced',
   managerTraitId = null,
+  managerName,
+  managerAvatar,
   availableCashM = 0,
   ffpTier = 0,
   ffpChemPenalty = 0,
@@ -283,7 +298,12 @@ export function MpLeagueTransferModal({
   const [cashOfferM, setCashOfferM] = useState<number>(0);
   const [showSwapPreviewOnPitch, setShowSwapPreviewOnPitch] = useState(true);
   const [inspectedPlayer, setInspectedPlayer] = useState<Player | null>(null);
+  const holdToInspect = useLongPress<Player>((player) => setInspectedPlayer(player));
   const [confirmCloseOpen, setConfirmCloseOpen] = useState(false);
+  useModalEscape(
+    () => onMinimize?.(),
+    Boolean(onMinimize) && !confirmCloseOpen && !inspectedPlayer,
+  );
 
   const clampedCashOfferM = Math.max(0, Math.min(cashOfferM, availableCashM));
   const ffpEmbargoActive = isFfpTierEmbargoWindow(ffpTier, windowIndex);
@@ -853,6 +873,17 @@ export function MpLeagueTransferModal({
                 이적시장 끝내기
               </button>
             )}
+            {onMinimize && (
+              <button
+                type="button"
+                onClick={onMinimize}
+                aria-label="닫기"
+                title="대시보드로 (이적시장은 계속 열림)"
+                className="modal-close"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -890,9 +921,6 @@ export function MpLeagueTransferModal({
               스쿼드 · 전술
             </button>
           )}
-          <span className="ml-auto hidden shrink-0 self-center pl-3 sm:inline text-[11px] text-slate-500 whitespace-nowrap">
-            트레이드·전술 정비 완료 후 <strong className="text-slate-200">이적시장 끝내기</strong> (전원 완료 시 진행)
-          </span>
         </div>
 
         {/* Scrollable Body */}
@@ -927,6 +955,8 @@ export function MpLeagueTransferModal({
                 {managerTraitId && (
                   <ManagerTraitBadgeCard
                     traitId={managerTraitId}
+                    managerName={managerName}
+                    managerAvatar={managerAvatar}
                     starters={myStarters}
                     tactic={myTactic}
                     formation={myFormation}
@@ -1058,10 +1088,10 @@ export function MpLeagueTransferModal({
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-300">
                     <ArrowLeftRight className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
                     {tacticsSelectedSlot
-                      ? '교체할 선수를 클릭하세요'
+                      ? '교체할 선수 선택'
                       : done
                         ? '대기 중 · 포메이션·선발·전술 수정 가능'
-                        : '클릭·드래그 교환 / 우클릭·ⓘ 상세'}
+                        : '선택·드래그 교환 · ⓘ 상세'}
                   </span>
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-400 tabular-nums whitespace-nowrap">
                     OVR {Math.round(myRatings.ovr)}
@@ -1145,12 +1175,12 @@ export function MpLeagueTransferModal({
                                 </span>
                                 {offer.isBlockbusterBargain && (
                                   <span className="shrink-0 whitespace-nowrap rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
-                                    🚨 급매
+                                    급매
                                   </span>
                                 )}
                               </div>
                               <div className="truncate text-[11px] text-slate-400 tabular-nums">
-                                {LEAGUE_LABELS[offer.leagueId]} {offer.clubRank}위 ·{' '}
+                                {leagueShortLabel(offer.leagueId)} {offer.clubRank}위 ·{' '}
                                 {offer.club.formation}
                               </div>
                             </div>
@@ -1203,16 +1233,16 @@ export function MpLeagueTransferModal({
                             const verdict =
                               tpDiff >= 4
                                 ? {
-                                    label: `유리 +${tpDiff} TP`,
+                                    label: `가치 유리 +${tpDiff}`,
                                     cls: 'border-emerald-400/45 bg-emerald-500/15 text-emerald-200',
                                   }
                                 : tpDiff <= -4
                                   ? {
-                                      label: `불리 ${tpDiff} TP`,
+                                      label: `가치 불리 ${tpDiff}`,
                                       cls: 'border-rose-400/45 bg-rose-500/15 text-rose-200',
                                     }
                                   : {
-                                      label: `균형 ${tpDiff >= 0 ? `+${tpDiff}` : tpDiff} TP`,
+                                      label: `가치 균형 ${tpDiff >= 0 ? `+${tpDiff}` : tpDiff}`,
                                       cls: 'border-sky-400/40 bg-sky-500/15 text-sky-200',
                                     };
                             return (
@@ -1226,14 +1256,14 @@ export function MpLeagueTransferModal({
                                           nIdx === 0 ? 'border-amber-400/40 bg-amber-500/15 text-amber-200' : 'border-sky-400/35 bg-sky-500/12 text-sky-200'
                                         }`}
                                       >
-                                        {nIdx === 0 ? '🔥 최우선' : '✨ 필요'}{' '}
+                                        {nIdx === 0 ? '최우선' : '필요'}{' '}
                                         {POS_BADGE_KO[pos]}
                                       </span>
                                     ),
                                   )}
                                   {offer.isBlockbusterBargain && (
                                     <span className="whitespace-nowrap rounded border border-emerald-500/40 bg-emerald-500/12 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
-                                      🚨 급매 -35%
+                                      급매 -35%
                                     </span>
                                   )}
                                 </div>
@@ -1255,7 +1285,8 @@ export function MpLeagueTransferModal({
                             {/* AI Offers */}
                             <div className="space-y-1">
                               <div className="text-[10px] font-bold text-emerald-300">
-                                📥 받는 선수
+                                <ArrowDownLeft className="inline h-3 w-3 align-[-2px] mr-0.5" aria-hidden />
+                                받는 선수
                               </div>
                               {offer.aiOffersPlayers.map((p) => {
                                 const val = computePlayerTradePoints({
@@ -1300,7 +1331,7 @@ export function MpLeagueTransferModal({
                                         {p.stamina}
                                       </span>
                                       <span className="whitespace-nowrap font-black text-emerald-300">
-                                        OVR {p.ovr} · €{mv}M · TP{' '}
+                                        OVR {p.ovr} · €{mv}M · 가치{' '}
                                         {val.effectiveTp}
                                       </span>
                                     </div>
@@ -1312,7 +1343,8 @@ export function MpLeagueTransferModal({
                             {/* AI Requests */}
                             <div className="space-y-1">
                               <div className="text-[10px] font-bold text-rose-300">
-                                📤 보내는 선수
+                                <ArrowUpRight className="inline h-3 w-3 align-[-2px] mr-0.5" aria-hidden />
+                                보내는 선수
                               </div>
                               {offer.userRequestedPlayers.map((p) => {
                                 const val = computePlayerTradePoints({
@@ -1345,13 +1377,13 @@ export function MpLeagueTransferModal({
                                       )}
                                       {val.needModPct >= 30 && (
                                         <span className="whitespace-nowrap rounded bg-amber-500/20 px-1 py-px text-[9px] font-black text-amber-200">
-                                          🔥+{val.needModPct}%
+                                          <Flame className="inline h-2.5 w-2.5 align-[-1px]" aria-hidden />+{val.needModPct}%
                                         </span>
                                       )}
                                       {val.needModPct > 0 &&
                                         val.needModPct < 30 && (
                                           <span className="whitespace-nowrap rounded bg-sky-500/15 px-1 py-px text-[9px] font-black text-sky-200">
-                                            ✨+{val.needModPct}%
+                                            <Sparkles className="inline h-2.5 w-2.5 align-[-1px]" aria-hidden />+{val.needModPct}%
                                           </span>
                                         )}
                                     </div>
@@ -1361,7 +1393,7 @@ export function MpLeagueTransferModal({
                                         {p.stamina}
                                       </span>
                                       <span className="whitespace-nowrap font-black text-rose-300">
-                                        OVR {p.ovr} · €{mv}M · TP{' '}
+                                        OVR {p.ovr} · €{mv}M · 가치{' '}
                                         {val.effectiveTp}
                                       </span>
                                     </div>
@@ -1440,7 +1472,8 @@ export function MpLeagueTransferModal({
                               onClick={() => onAccept(offer.id)}
                               className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 flex-1 min-w-[100px] px-3 py-2 text-xs whitespace-nowrap"
                             >
-                              ✅ 제안 수락
+                              <Check className="inline h-3 w-3 align-[-2px] mr-0.5" aria-hidden />
+                              제안 수락
                             </button>
                             <button
                               type="button"
@@ -1448,7 +1481,8 @@ export function MpLeagueTransferModal({
                               onClick={() => handleStartCounterOffer(offer)}
                               className="btn-ghost border-sky-400/45 text-sky-200 hover:bg-sky-500/10 flex-1 min-w-[125px] px-3 py-2 text-xs whitespace-nowrap"
                             >
-                              👁️ 피치 프리뷰 · 수정
+                              <Eye className="inline h-3 w-3 align-[-2px] mr-0.5" aria-hidden />
+                              피치 프리뷰 · 수정
                             </button>
                             <button
                               type="button"
@@ -1500,9 +1534,7 @@ export function MpLeagueTransferModal({
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[10px] text-slate-400">
                         <span>
-                          {activeClubOffer.leagueId !== 'LEGEND'
-                            ? LEAGUE_LABELS[activeClubOffer.leagueId]
-                            : ''}{' '}
+                          {leagueShortLabel(activeClubOffer.leagueId)}{' '}
                           {activeClubOffer.clubRank}위 · {partnerFormationId}
                         </span>
                         {activeClubOffer.clubNeeds?.neededPositions.map((p, nIdx) => (
@@ -1514,7 +1546,7 @@ export function MpLeagueTransferModal({
                                 : 'border border-sky-400/35 bg-sky-500/15 text-sky-200'
                             }`}
                           >
-                            {nIdx === 0 ? '🔥 최우선' : '✨ 필요'} {POS_BADGE_KO[p]}
+                            {nIdx === 0 ? '최우선' : '필요'} {POS_BADGE_KO[p]}
                           </span>
                         ))}
                         {activeClubOffer.clubNeeds?.saturatedPositions.map((p) => (
@@ -1590,7 +1622,8 @@ export function MpLeagueTransferModal({
                   <div className="md:col-span-5 min-w-0 rounded-md border border-emerald-500/30 bg-emerald-950/15 p-2.5 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-extrabold text-emerald-300">
-                        📥 받는 선수 ({selectedAiPlayers.length}/3
+                        <ArrowDownLeft className="inline h-3 w-3 align-[-2px] mr-0.5" aria-hidden />
+                        받는 선수 ({selectedAiPlayers.length}/3
                         {autoFillerPlayers.length > 0
                           ? ` + 백업 ${autoFillerPlayers.length}`
                           : ''}
@@ -1598,7 +1631,7 @@ export function MpLeagueTransferModal({
                       </span>
                       {tradeEval && (
                         <span className="whitespace-nowrap font-mono font-bold text-emerald-200 tabular-nums">
-                          요구 {tradeEval.aiEffectiveTp} TP
+                          요구 가치 {tradeEval.aiEffectiveTp}
                         </span>
                       )}
                     </div>
@@ -1642,14 +1675,14 @@ export function MpLeagueTransferModal({
                                 )}
                                 {val?.isShockBargain && (
                                   <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/50 px-1 py-px text-[9px] font-black text-rose-200 shrink-0">
-                                    🚨 급매 -35%
+                                    급매 -35%
                                   </span>
                                 )}
                               </div>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 {val && (
                                   <span className="whitespace-nowrap font-mono text-[10px] font-bold text-emerald-300 tabular-nums">
-                                    €{mv}M · TP {val.effectiveTp}
+                                    €{mv}M · 가치 {val.effectiveTp}
                                   </span>
                                 )}
                                 <button
@@ -1712,11 +1745,12 @@ export function MpLeagueTransferModal({
                   <div className="md:col-span-5 min-w-0 rounded-md border border-rose-500/30 bg-rose-950/15 p-2.5 space-y-1.5">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-extrabold text-rose-300">
-                        📤 보내는 선수 ({selectedUserPlayers.length}/3)
+                        <ArrowUpRight className="inline h-3 w-3 align-[-2px] mr-0.5" aria-hidden />
+                        보내는 선수 ({selectedUserPlayers.length}/3)
                       </span>
                       {tradeEval && (
                         <span className="whitespace-nowrap font-mono font-bold text-rose-200 tabular-nums">
-                          제시 {tradeEval.userEffectiveTp} TP
+                          제시 가치 {tradeEval.userEffectiveTp}
                         </span>
                       )}
                     </div>
@@ -1771,7 +1805,7 @@ export function MpLeagueTransferModal({
                               <div className="flex items-center gap-1.5 shrink-0">
                                 {val && (
                                   <span className="whitespace-nowrap font-mono text-[10px] font-bold text-rose-300 tabular-nums">
-                                    €{mv}M · TP {val.effectiveTp}
+                                    €{mv}M · 가치 {val.effectiveTp}
                                   </span>
                                 )}
                                 {ref && (
@@ -1856,22 +1890,23 @@ export function MpLeagueTransferModal({
                                   성사 확률 {tradeEval.acceptanceChance}%
                                 </span>
                                 <InfoHelpButton
-                                  title="성사 확률 · TP 가치 내역"
+                                  title="성사 확률 · 가치 내역"
                                   align="right"
                                   size="xs"
                                   guideTab="transfer"
+                                  guideSection="guide-transfer-rules"
                                 >
                                   <div className="space-y-1 text-[10.5px] text-slate-300 tabular-nums">
                                     <div className="flex justify-between">
-                                      <span className="text-slate-400">우리 제안 유효 TP</span>
+                                      <span className="text-slate-400">우리 제안 가치</span>
                                       <span className="font-bold text-white">
-                                        {tradeEval.userEffectiveTp} TP
+                                        {tradeEval.userEffectiveTp}
                                       </span>
                                     </div>
                                     <div className="flex justify-between">
-                                      <span className="text-slate-400">상대 요구 TP</span>
+                                      <span className="text-slate-400">상대 요구 가치</span>
                                       <span className="font-bold text-emerald-300">
-                                        {tradeEval.aiEffectiveTp} TP
+                                        {tradeEval.aiEffectiveTp}
                                       </span>
                                     </div>
                                     <div className="flex justify-between">
@@ -1881,7 +1916,7 @@ export function MpLeagueTransferModal({
                                       </span>
                                     </div>
                                     <div className="pt-1 border-t border-line text-[10px] text-slate-400">
-                                      • 상대 니즈(🔥+32% / ✨+18%) · 다인 통합세(100/78/60%) · 급매(-35%) 반영
+                                      • 상대 니즈(최우선 +32% / 필요 +18%) · 다인 통합세(100/78/60%) · 급매(-35%) 반영
                                     </div>
                                   </div>
                                 </InfoHelpButton>
@@ -1892,7 +1927,7 @@ export function MpLeagueTransferModal({
                               <span className="whitespace-nowrap">
                                 제시{' '}
                                 <strong className="text-white">
-                                  {tradeEval.userEffectiveTp} TP
+                                  {tradeEval.userEffectiveTp}
                                 </strong>
                                 {tradeEval.userRawTp > tradeEval.userEffectiveTp && (
                                   <span className="text-amber-300">
@@ -1902,7 +1937,7 @@ export function MpLeagueTransferModal({
                                 )}{' '}
                                 vs 요구{' '}
                                 <strong className="text-emerald-300">
-                                  {tradeEval.aiEffectiveTp} TP
+                                  {tradeEval.aiEffectiveTp}
                                 </strong>
                               </span>
                               <span className="whitespace-nowrap">
@@ -1914,7 +1949,7 @@ export function MpLeagueTransferModal({
                                       : 'text-rose-300'
                                   }
                                 >
-                                  {tpDiff >= 0 ? `+${tpDiff}` : tpDiff} TP
+                                  {tpDiff >= 0 ? `+${tpDiff}` : tpDiff}
                                 </strong>{' '}
                                 · 비율{' '}
                                 <strong className="text-sky-300">
@@ -1976,7 +2011,7 @@ export function MpLeagueTransferModal({
                           </span>
                         )}
                         <span className="text-[10px] text-slate-400 whitespace-nowrap">
-                          클릭 선택 · 우클릭 상세
+                          탭 선택 · 길게 눌러 상세
                         </span>
                       </div>
                     </div>
@@ -2053,8 +2088,9 @@ export function MpLeagueTransferModal({
                           <button
                             key={`p-st-${slot.index}`}
                             type="button"
+                            {...holdToInspect.bind(p)}
                             onClick={() => {
-                              if (isNfs) return;
+                              if (holdToInspect.consumeClick() || isNfs) return;
                               if (mirroredPair?.isFiller) {
                                 handleToggleUserSlot({
                                   area: mirroredPair.area,
@@ -2070,13 +2106,13 @@ export function MpLeagueTransferModal({
                             }}
                             title={
                               isNfs
-                                ? t.nfsReason ?? `${origP.name} — 핵심 에이스(판매 불가 · 우클릭 상세)`
+                                ? t.nfsReason ?? `${origP.name} — 핵심 에이스(판매 불가 · 길게 눌러 상세)`
                                 : mirroredPair
-                                  ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제`
-                                  : `${origP.name} (${slot.label} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)})${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
+                                  ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 다시 누르면 선택 해제`
+                                  : `${origP.name} (${slot.label} · OVR ${origP.ovr} · €${mv}M · 가치 ${Math.round(tpVal.effectiveTp)})${myFit.bonus > 0 ? ' · ★ 감독 궁합' : ''}`
                             }
                             style={{ left: `${slot.x}%`, top: `${slot.y}%` }}
-                            className={`absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center rounded-lg px-1 sm:px-1.5 py-0.5 min-w-[50px] sm:min-w-[66px] max-w-[68px] sm:max-w-[78px] text-center transition-colors touch-manipulation ${
+                            className={`absolute -translate-x-1/2 -translate-y-1/2 z-20 flex flex-col items-center rounded-lg px-1 sm:px-1.5 py-0.5 min-w-[50px] sm:min-w-[66px] max-w-[68px] sm:max-w-[78px] text-center transition-colors touch-manipulation select-none [-webkit-touch-callout:none] ${
                               isNfs
                                 ? 'bg-canvas/92 border border-rose-500/45 opacity-75 cursor-not-allowed'
                                 : mirroredPair
@@ -2126,7 +2162,7 @@ export function MpLeagueTransferModal({
                               {shortPitchName(p.name)}
                             </span>
                             <span className={`font-mono text-[7px] sm:text-[7.5px] tabular-nums leading-none ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
-                              {isNfs ? 'NFS' : `TP ${Math.round(tpVal.effectiveTp)}`}
+                              {isNfs ? 'NFS' : `가치 ${Math.round(tpVal.effectiveTp)}`}
                             </span>
                           </button>
                         );
@@ -2170,8 +2206,9 @@ export function MpLeagueTransferModal({
                           <button
                             key={`p-bn-${origP.id}`}
                             type="button"
+                            {...holdToInspect.bind(p)}
                             onClick={() => {
-                              if (isNfs) return;
+                              if (holdToInspect.consumeClick() || isNfs) return;
                               if (mirroredPair?.isFiller) {
                                 handleToggleUserSlot({
                                   area: mirroredPair.area,
@@ -2187,12 +2224,12 @@ export function MpLeagueTransferModal({
                             }}
                             title={
                               isNfs
-                                ? t.nfsReason ?? `${origP.name} — 핵심 에이스(판매 불가 · 우클릭 상세)`
+                                ? t.nfsReason ?? `${origP.name} — 핵심 에이스(판매 불가 · 길게 눌러 상세)`
                                 : mirroredPair
-                                  ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 클릭 시 선택 해제`
-                                  : `${origP.name} · OVR ${origP.ovr} · €${mv}M · TP ${Math.round(tpVal.effectiveTp)}${myFit.bonus > 0 ? ' · ★ 내 감독 궁합 일치' : ''}`
+                                  ? `[가상 교체] ${p.name} (OVR ${p.ovr}) ←→ ${origP.name} (OVR ${origP.ovr}) · 다시 누르면 선택 해제`
+                                  : `${origP.name} · OVR ${origP.ovr} · €${mv}M · 가치 ${Math.round(tpVal.effectiveTp)}${myFit.bonus > 0 ? ' · ★ 감독 궁합' : ''}`
                             }
-                            className={`min-w-0 rounded-lg border p-1 sm:p-1.5 text-center transition-colors touch-manipulation ${
+                            className={`min-w-0 rounded-lg border p-1 sm:p-1.5 text-center transition-colors touch-manipulation select-none [-webkit-touch-callout:none] ${
                               isNfs
                                 ? 'border-rose-500/40 bg-canvas/75 opacity-70 cursor-not-allowed'
                                 : mirroredPair
@@ -2208,7 +2245,7 @@ export function MpLeagueTransferModal({
                           >
                             <div className={`truncate text-[8px] font-bold ${isNfs ? 'text-rose-300' : mirroredPair ? 'text-rose-200' : 'text-slate-400'}`}>
                               {isNfs
-                                ? '🔒불가'
+                                ? '불가'
                                 : mirroredPair
                                   ? `↔${shortPitchName(origP.name)}`
                                   : origP.position}
@@ -2226,7 +2263,7 @@ export function MpLeagueTransferModal({
                               {shortPitchName(p.name)}
                             </div>
                             <div className={`font-mono text-[7.5px] sm:text-[8px] tabular-nums ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-200' : 'text-sky-300/90'}`}>
-                              {isNfs ? 'NFS' : `TP ${Math.round(tpVal.effectiveTp)}`}
+                              {isNfs ? 'NFS' : `가치 ${Math.round(tpVal.effectiveTp)}`}
                             </div>
                           </button>
                         );
@@ -2238,10 +2275,11 @@ export function MpLeagueTransferModal({
                   <div className="min-w-0 rounded-lg border border-rose-500/25 bg-panel p-3 space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-1 text-xs">
                       <span className="hud-title hud-title--crimson text-rose-300">
-                        📤 우리 팀 ({myFormation} · 보내는 선수 {selectedUserSlots.length}/3)
+                        <ArrowUpRight className="inline h-3 w-3 align-[-2px] mr-0.5" aria-hidden />
+                        우리 팀 ({myFormation} · 보내는 선수 {selectedUserSlots.length}/3)
                       </span>
                       <span className="text-[10px] text-slate-400 whitespace-nowrap">
-                        클릭 선택 · 우클릭 상세
+                        탭 선택 · ⓘ 상세
                       </span>
                     </div>
 
@@ -2327,15 +2365,11 @@ export function MpLeagueTransferModal({
                                   {Math.round(tpVal.effectiveTp)}
                                 </span>
                                 {tpVal.needModPct >= 30 && (
-                                  <span className="text-[8px] font-black text-amber-300">
-                                    🔥
-                                  </span>
+                                  <Flame className="h-2.5 w-2.5 shrink-0 text-amber-300" aria-label="최우선 니즈" />
                                 )}
                                 {tpVal.needModPct > 0 &&
                                   tpVal.needModPct < 30 && (
-                                    <span className="text-[8px] font-black text-sky-300">
-                                      ✨
-                                    </span>
+                                    <Sparkles className="h-2.5 w-2.5 shrink-0 text-sky-300" aria-label="필요 포지션" />
                                   )}
                               </div>
                             );
@@ -2488,7 +2522,7 @@ export function MpLeagueTransferModal({
                                   )}
                                 {!mirroredPair && !isNfs && isBargain && (
                                   <span className="whitespace-nowrap rounded bg-rose-500/25 border border-rose-400/50 px-1 py-px text-[9px] font-black text-rose-200 shrink-0">
-                                    🚨-35%
+                                    급매 -35%
                                   </span>
                                 )}
                               </div>
@@ -2497,7 +2531,7 @@ export function MpLeagueTransferModal({
                                   {p.ovr}
                                 </span>
                                 <span className={`whitespace-nowrap font-mono text-[10px] ${isNfs ? 'text-rose-300/90' : mirroredPair ? 'text-rose-300' : 'text-sky-300'}`}>
-                                  {isNfs ? 'NFS' : `€${mv}M · TP ${tpVal.effectiveTp}`}
+                                  {isNfs ? 'NFS' : `€${mv}M · 가치 ${tpVal.effectiveTp}`}
                                 </span>
                               </div>
                             </button>
@@ -2588,24 +2622,24 @@ export function MpLeagueTransferModal({
                               )}
                               {!mirroredUserPair && tpVal.needModPct >= 30 && (
                                 <span className="whitespace-nowrap rounded bg-amber-500/20 px-1 py-px text-[9px] font-black text-amber-200">
-                                  🔥+{tpVal.needModPct}%
+                                  <Flame className="inline h-2.5 w-2.5 align-[-1px]" aria-hidden />+{tpVal.needModPct}%
                                 </span>
                               )}
                               {!mirroredUserPair && tpVal.needModPct > 0 && tpVal.needModPct < 30 && (
                                 <span className="whitespace-nowrap rounded bg-sky-500/15 px-1 py-px text-[9px] font-black text-sky-200">
-                                  ✨+{tpVal.needModPct}%
+                                  <Sparkles className="inline h-2.5 w-2.5 align-[-1px]" aria-hidden />+{tpVal.needModPct}%
                                 </span>
                               )}
                               {!mirroredUserPair && tpVal.needModPct < 0 && (
                                 <span className="whitespace-nowrap rounded border border-line px-1 py-px text-[9px] font-bold text-slate-500">
-                                  ⚠️{tpVal.needModPct}%
+                                  <AlertCircle className="inline h-2.5 w-2.5 align-[-1px]" aria-hidden />{tpVal.needModPct}%
                                 </span>
                               )}
                               <span className="ml-auto whitespace-nowrap font-mono text-xs font-bold text-amber-300 tabular-nums shrink-0">
                                 {p.ovr}
                               </span>
                               <span className={`whitespace-nowrap font-mono text-[10px] tabular-nums shrink-0 ${mirroredUserPair ? 'text-emerald-300' : 'text-rose-300'}`}>
-                                €{mv}M · TP {tpVal.effectiveTp}
+                                €{mv}M · 가치 {tpVal.effectiveTp}
                               </span>
                             </button>
                             <button

@@ -407,7 +407,7 @@ describe('v8.16 — Unified UCL Auto-Sim Popup, Solo Pause/Takeover, KO Boundari
 
     expect(mpPreviewSrc).toContain('ModalBodyLock');
     expect(mpPreviewSrc).toContain('UnifiedTacticsStrip');
-    expect(mpPreviewSrc).toContain('생존자 준비');
+    expect(mpPreviewSrc).toContain('UCL 준비');
     expect(mpPreviewSrc).toContain('다음 경기 진행');
     expect(mpPreviewSrc).not.toContain('MpLeagueSquadEditor');
     expect(mpPreviewSrc).not.toContain('전술 수정');

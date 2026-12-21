@@ -67,10 +67,12 @@ import {
   ROLE_CHIP_SHORT_LABELS,
   ROLE_PITCH_CHIP_CLS,
   SET_PIECE_KIND_META,
+  SET_PIECE_SCORE_BASIS,
   SUB_FREQUENCY_OPTIONS,
   SUB_PRIORITY_OPTIONS,
 } from './playerTacticsUiMeta';
 import { PlayerRoleGuideModal } from './PlayerRoleGuideModal';
+import { formatPitchPlayerShortName } from '../../utils/playerShortName';
 import { RolePickerModal } from './RolePickerModal';
 
 export type PlayerTacticsSectionId = 'roles' | 'focal_setpiece' | 'subs' | 'matchup';
@@ -82,6 +84,7 @@ export interface NextOpponentMatchupContext {
     name: string;
     ovr: number;
     traitId: ManagerTraitId;
+    isHuman?: boolean;
   };
   isHome?: boolean;
   label?: string;
@@ -765,7 +768,7 @@ export function PlayerTacticsPanel({
             <div className="rounded-lg border border-line bg-canvas p-2.5 space-y-1.5">
               <div className="flex items-center justify-between gap-2 text-[10px]">
                 <span className="font-bold text-slate-400">
-                  선발 {roleEligibleList.length}인 빠른 역할 선택 (피치 역할 칩 클릭도 가능)
+                  빠른 역할 선택 · 선발 {roleEligibleList.length}인
                 </span>
               </div>
               <div className="flex flex-wrap gap-1">
@@ -790,8 +793,8 @@ export function PlayerTacticsPanel({
                       <span className="font-mono text-[9px] opacity-75">
                         {item.slotLabel}
                       </span>
-                      <span className="max-w-[68px] truncate">
-                        {item.player.name}
+                      <span className="max-w-[68px] truncate" title={item.player.name}>
+                        {formatPitchPlayerShortName(item.player.name, 6)}
                       </span>
                       {roleDef && (
                         <span className="text-[9px] font-black opacity-95">
@@ -882,6 +885,7 @@ export function PlayerTacticsPanel({
                   title="역할 조합 · 공간 진단"
                   size="xs"
                   guideTab="tactics"
+                  guideSection="guide-tactics-player-roles"
                   items={[
                     '배정된 역할끼리 같은 공간을 겹쳐 쓰거나 비워 두면 경고가 뜹니다.',
                     '상호 보완 역할(예: 오버래핑 WB + 홀딩 앵커, 레지스타 + 배후 ST)을 조합하면 전술 시너지가 발동합니다.',
@@ -1260,7 +1264,7 @@ export function PlayerTacticsPanel({
                 세트피스 전담 키커 (PK · FK · 코너킥)
               </span>
               <span className="text-[10px] text-slate-400 whitespace-nowrap">
-                TOP 3 추천 1클릭 지정 · 재클릭 시 자동
+                TOP 3 추천 한 번에 지정 · 다시 누르면 자동
               </span>
             </div>
 
@@ -1377,9 +1381,10 @@ export function PlayerTacticsPanel({
                                 {cand.statSummary}
                               </span>
                               <span
+                                title={SET_PIECE_SCORE_BASIS[meta.kind]}
                                 className={`rounded border px-1 py-px text-[8.5px] font-black ${getGradeBadgeClasses(cand.suitability.grade)}`}
                               >
-                                {cand.suitability.grade}
+                                {cand.suitability.grade} {cand.suitability.score}
                               </span>
                             </div>
                           </button>
@@ -1412,8 +1417,11 @@ export function PlayerTacticsPanel({
                               <span className="truncate font-semibold">
                                 {cand.player.name}
                               </span>
-                              <span className="shrink-0 font-mono text-[9px] tabular-nums">
-                                {cand.statSummary}
+                              <span
+                                title={SET_PIECE_SCORE_BASIS[meta.kind]}
+                                className="shrink-0 font-mono text-[9px] tabular-nums"
+                              >
+                                {cand.statSummary} · {cand.suitability.score}
                               </span>
                             </button>
                           );
@@ -1632,7 +1640,7 @@ export function PlayerTacticsPanel({
                     배정된 개별 역할 또는 팀 중심축이 없습니다
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    개별 역할(최대 3명)이나 팀 중심축을 지정하면 {nextOpponent.opponent.name}의 실제 선발 11명·전술과의 실시간 대면 매치업 결과가 즉시 표시됩니다.
+                    역할(최대 3명)·중심축 지정 시 {nextOpponent.opponent.name} 선발과 1:1 매치업 표시
                   </p>
                   {!locked && (
                     <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
@@ -1780,7 +1788,7 @@ export function PlayerTacticsPanel({
             </>
           ) : (
             <div className="empty-state">
-              다음 경기 상대가 확정되면 상대 선발 11명과 내 개별 역할·팀 중심축의 실시간 대면 매치업 브리핑이 표시됩니다.
+              다음 상대 확정 후 매치업 표시
             </div>
           )}
         </div>

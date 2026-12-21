@@ -516,8 +516,8 @@ export function RouletteReelsView({
             <div className="min-h-[34px] flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px] text-slate-400 break-keep">
               {canPick ? (
                 <span>
-                  <strong className="text-emerald-300">1클릭</strong> 프리뷰 ·{' '}
-                  <strong className="text-white">확정</strong>(재클릭) 지명
+                  <strong className="text-emerald-300">한 번</strong> 프리뷰 ·{' '}
+                  <strong className="text-white">한 번 더</strong> 지명
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 font-bold text-amber-200">

@@ -51,6 +51,7 @@ import type { Player, SubPosition } from '../../../types/player';
 import type { PlayerTacticsConfig, TeamStyleTweaks } from '../../../types/tactics';
 import { createDefaultPlayerTacticsConfig } from '../../../types/tactics';
 import { JerseySvg } from '../../common/JerseySvg';
+import { MomNameRating } from '../../common/MomNameRating';
 import type { SlotRef } from '../../common/PitchBoard';
 import { PixelManagerAvatar } from '../../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../../common/PlayerDetailModal';
@@ -59,6 +60,7 @@ import type { LiveMatchBroadcastOverride } from '../../league/LiveMatchBroadcast
 import { MatchDayTacticsRoom } from '../../league/MatchDayTacticsRoom';
 import { MpOpeningOrdersRow } from '../MpOpeningOrdersRow';
 import { useMpLiveSyncLag } from '../useMpLiveSyncLag';
+import { formatManagerTitle } from '../../../utils/managerTitle';
 
 const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
 const DEFAULT_DIRECTIVES: LiveTouchlineDirectives = { tempo: 'balanced', manMark: null, focus: null };
@@ -490,11 +492,12 @@ function MpLeagueH2HInner({
         <MatchDayTacticsRoom
           opponent={oppClub}
           opponentRoster={oppStarters}
-          opponentSubtitle={`${oppHuman.nickname} 감독`}
+          opponentSubtitle={`${formatManagerTitle(oppHuman.nickname)}`}
           opponentManagerOverride={{
             name: oppHuman.nickname,
             ovr: 86,
             traitId: oppHuman.managerTraitId,
+            isHuman: true,
           }}
           isHome={viewIsHome}
           headerBadge={spec.label}
@@ -840,7 +843,7 @@ function MpLeagueH2HInner({
                 {res.momPlayerName && (
                   <div className="flex items-center justify-center gap-1.5 rounded-md border border-amber-400/30 bg-amber-950/20 px-3 py-2 text-xs font-bold text-amber-200 tabular-nums break-keep">
                     <Star className="w-3.5 h-3.5 shrink-0 text-amber-300 fill-current" />
-                    MOM: {res.momPlayerName} ({res.momRating.toFixed(1)})
+                    MOM <MomNameRating name={res.momPlayerName} rating={res.momRating} />
                   </div>
                 )}
               </>
@@ -893,7 +896,7 @@ function MpLeagueH2HInner({
       ? '관전 중 · 양 팀 전술 확정 대기'
       : null
     : submittedCurrent
-      ? `${oppHuman.nickname} 감독 전술 확정 대기 중...`
+      ? `${formatManagerTitle(oppHuman.nickname)} 전술 확정 대기 중...`
       : null;
 
   const mySideKey: 'host' | 'guest' = viewIsHome ? 'host' : 'guest';
@@ -1072,6 +1075,7 @@ function MpLeagueH2HInner({
       name: oppHuman.nickname,
       ovr: 86,
       traitId: viewIsHome ? match.guestManagerTraitId : match.hostManagerTraitId,
+      isHuman: true,
     },
     isSpectator: !isParticipant,
     spectatorStatus: !isParticipant

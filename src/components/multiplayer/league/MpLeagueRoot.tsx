@@ -18,7 +18,6 @@ import {
   updateLeagueActivity,
   updateLeaguePayload,
 } from '../../../services/mpLeagueService';
-import type { LeagueId } from '../../../types/league';
 import type {
   MpLeagueActionKind,
   MpLeagueActivity,
@@ -30,7 +29,7 @@ import type {
   MpSquadInput,
 } from '../../../types/mpLeague';
 import type { MpRoomSnapshot, MpTacticSubmission } from '../../../types/multiplayer';
-import { MpLeagueDashboard } from './MpLeagueDashboard';
+import { MpLeagueDashboard, hasMpPopupBeenSeen, markMpPopupSeen } from './MpLeagueDashboard';
 import { MpLeagueDuelResultPopup } from './MpLeagueDuelResultPopup';
 import { MpLeagueFinalBoard } from './MpLeagueFinalBoard';
 import { MpLeagueH2HView } from './MpLeagueH2HView';
@@ -42,6 +41,7 @@ import { useMpLeagueHost } from './useMpLeagueHost';
 import { useTurnAttention } from '../../../hooks/useTurnAttention';
 import { mpH2HPreMatchKey } from '../../../engine/mpLeagueH2H';
 import { playerTacticsSignature } from '../../../engine/mpTacticsSync';
+import { LEAGUE_SHORT_LABELS } from '../../../data/leagueShortLabels';
 
 /** v12.77 whether a locked friend-match plan is already my saved squad (no second write after a reload) */
 function isSameMpLineup(squad: MpSquadInput, sub: MpTacticSubmission): boolean {
@@ -58,13 +58,7 @@ function isSameMpLineup(squad: MpSquadInput, sub: MpTacticSubmission): boolean {
   );
 }
 
-const LEAGUE_LABEL: Record<LeagueId, string> = {
-  epl: 'EPL',
-  laliga: '라리가',
-  seriea: '세리에A',
-  bundesliga: '분데스리가',
-  ligue1: '리그1',
-};
+const LEAGUE_LABEL = LEAGUE_SHORT_LABELS;
 
 interface MpLeagueRootProps {
   snapshot: MpRoomSnapshot;
@@ -483,11 +477,21 @@ export function MpLeagueRoot({
   const resolutionKey = mine?.resolution
     ? `${mine.resolution.eventTitle}:${mine.resolution.chosenLabel}`
     : null;
+  // v12.88 the host keeps the last interview result until the next one, so a closed result is
+  // remembered on this device (a reload must not reopen it and lock the room again).
+  const resolutionSeenKey =
+    resolutionKey && mine?.resolution
+      ? `res:${room.id}:${draftGeneration}:${playerId}:${resolutionKey}:${mine.resolution.reactionText.slice(0, 48)}`
+      : null;
+  const effectiveDismissedResolutionKey =
+    resolutionKey && resolutionSeenKey && hasMpPopupBeenSeen(resolutionSeenKey)
+      ? resolutionKey
+      : dismissedResolutionKey;
   const interviewOpen = Boolean(
     !tickerPlaying &&
       !transferActiveNow &&
       !summaryActiveNow &&
-      (mine?.event || (resolutionKey && resolutionKey !== dismissedResolutionKey)),
+      (mine?.event || (resolutionKey && resolutionKey !== effectiveDismissedResolutionKey)),
   );
   const injuryOpen = Boolean(
     !tickerPlaying &&
@@ -886,7 +890,7 @@ export function MpLeagueRoot({
       actionBusy={actionBusy}
       editorOpen={editorOpen}
       squadSaving={savingSquad}
-      dismissedResolutionKey={dismissedResolutionKey}
+      dismissedResolutionKey={effectiveDismissedResolutionKey}
       tickerDoneKey={tickerDoneKey}
       onTickerDoneKey={setTickerDoneKey}
       hostMissing={host.hostMissing}
@@ -925,7 +929,10 @@ export function MpLeagueRoot({
         setAnsweredEventKey(activeEventScopeKey);
         void sendAction('event_choice', { choiceId });
       }}
-      onDismissResolution={setDismissedResolutionKey}
+      onDismissResolution={(key) => {
+        if (resolutionSeenKey && key === resolutionKey) markMpPopupSeen(resolutionSeenKey);
+        setDismissedResolutionKey(key);
+      }}
       onInjuryAck={() => void sendAction('injury_ack', {})}
       onTradeAccept={(offerId) => void sendAction('trade_accept', { offerId })}
       onTradeReject={(offerId) => void sendAction('trade_reject', { offerId })}

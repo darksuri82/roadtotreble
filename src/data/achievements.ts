@@ -116,7 +116,7 @@ export const HIDDEN_ACHIEVEMENTS: HiddenAchievementDef[] = [
     index: 12,
     category: 'europe',
     categoryLabel: '유럽',
-    hint: '여덟 번의 유럽 원정을 모두 제패',
+    hint: '여덟 번의 유럽 무대를 모두 제패',
     title: '스위스 리그 완벽 지배',
     motif: '36팀 스위스 리그 페이즈 8전 전승 1위 완벽 돌파',
     conditionText: '챔피언스리그 스위스 리그 페이즈 8승 0무 0패 1위',

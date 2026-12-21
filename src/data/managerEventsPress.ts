@@ -2332,6 +2332,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "category": "press_conference",
     "targetScope": "player",
     "trigger": "player_mom_or_hattrick",
+    "targetMaxAge": 23,
     "title": "깜짝 맹활약 직후 언론 극찬 세례",
     "speakerLabel": "믹스트존 인터뷰 · 스포츠 매거진",
     "prompt": "오늘 {playerName}의 활약이 폭발적이었습니다! 기자들이 \"이제 팀의 확고한 에이스로 봐도 되겠냐\"며 스포트라이트를 집중시킵니다.",

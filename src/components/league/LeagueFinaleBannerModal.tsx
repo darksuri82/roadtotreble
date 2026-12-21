@@ -273,7 +273,7 @@ export function LeagueFinaleBannerModal({
                   : 'btn-primary'
               }`}
             >
-              챔피언스리그(UCL) 바로 진입 →
+              챔피언스리그 도전하기 →
             </button>
           )}
           <button

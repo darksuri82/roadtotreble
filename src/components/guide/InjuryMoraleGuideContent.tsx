@@ -20,7 +20,7 @@ export function InjuryMoraleGuideContent() {
             1. 실효 OVR 통합 계산 공식 (피치 · 스쿼드 · 상세 카드 실시간 반영)
           </div>
           <span className="hud-chip border-emerald-500/40 bg-emerald-500/15 text-emerald-300">
-            엔진 공식 100% 동기화
+            경기와 같은 공식
           </span>
         </div>
 
@@ -129,7 +129,8 @@ export function InjuryMoraleGuideContent() {
             <tbody className="divide-y divide-line">
               <tr>
                 <td className="py-2.5 px-3 font-extrabold text-amber-300 align-top whitespace-nowrap">
-                  🩹 {SEVERITY_LABELS.minor} (Minor)
+                  <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-amber-400 align-middle" aria-hidden="true" />
+                  {SEVERITY_LABELS.minor}
                   <div className="text-[10px] font-normal text-slate-400 whitespace-normal">
                     발목 염좌 · 햄스트링 뻐근함 · 타박상
                   </div>
@@ -159,7 +160,8 @@ export function InjuryMoraleGuideContent() {
               </tr>
               <tr>
                 <td className="py-2.5 px-3 font-extrabold text-orange-300 align-top whitespace-nowrap">
-                  🩼 {SEVERITY_LABELS.moderate} (Moderate)
+                  <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-orange-400 align-middle" aria-hidden="true" />
+                  {SEVERITY_LABELS.moderate}
                   <div className="text-[10px] font-normal text-slate-400 whitespace-normal">
                     햄스트링 2도 파열 · MCL 손상 · 인대 부분 파열
                   </div>
@@ -193,7 +195,8 @@ export function InjuryMoraleGuideContent() {
               </tr>
               <tr>
                 <td className="py-2.5 px-3 font-extrabold text-rose-400 align-top whitespace-nowrap">
-                  🚑 {SEVERITY_LABELS.severe} (Severe)
+                  <span className="mr-1.5 inline-block h-2 w-2 rounded-full bg-rose-500 align-middle" aria-hidden="true" />
+                  {SEVERITY_LABELS.severe}
                   <div className="text-[10px] font-normal text-slate-400 whitespace-normal">
                     ACL 파열 · 아킬레스건 · 햄스트링 3도 · 중족골 골절
                   </div>

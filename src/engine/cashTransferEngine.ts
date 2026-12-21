@@ -235,7 +235,7 @@ export function detectWeakSquadPositions(
   const top2 = scored.slice(0, 2);
   const weakPositions = top2.map((x) => x.pos);
   const summary = top2
-    .map((x) => `${POSITION_KO[x.pos]}(평균 ${x.avg})`)
+    .map((x) => `${POSITION_KO[x.pos]}(평균 ${Math.round(x.avg)})`)
     .join(' · ');
   return {
     weakPositions,
@@ -1117,7 +1117,7 @@ export function evaluateSellingClubStance(params: {
 
   if (clubRank <= 3 || clubAvg >= 83.5) {
     score += 22;
-    reasons.push(clubRank <= 3 ? `리그 ${clubRank}위 상위권` : '빅클럽 주축');
+    reasons.push(clubRank <= 3 ? `리그 ${clubRank}위 상위권` : '빅클럽(전력 상위)');
   } else if (clubRank <= 6) {
     score += 10;
     reasons.push('유럽 대항전 경쟁 구단');

@@ -879,6 +879,7 @@ describe('v9.2 Balance Calibration, Mobile Scroll & Pre-v9.0 Reset', () => {
 
     expect(systemGuideSrc).toContain('TAB_SECTIONS');
     expect(systemGuideSrc).toContain('jumpToGuideSection');
-    expect(systemGuideSrc).toContain('HOF_RESET_NOTICE_TEXT');
+    // v12.88 the v9.0 reset is history (patch notes); the guide no longer shows the notice
+    expect(systemGuideSrc).not.toContain('HOF_RESET_NOTICE_TEXT');
   });
 });

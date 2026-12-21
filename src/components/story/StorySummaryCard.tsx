@@ -65,7 +65,7 @@ export function StorySummaryCard() {
               ? storyChecklist.isAllClear
                 ? '모든 역사적 미션을 완벽히 정복했습니다! (★★★ ALL CLEAR)'
                 : `이번 시즌 ${storyChecklist.starsEarned}개의 별을 획득했습니다. (최고 기록: ★ ${Math.max(prevBest, storyChecklist.starsEarned)}/3)`
-              : `${meta.uclLabel ?? 'UCL 16강'} 토너먼트가 남아 있습니다. 아래 버튼으로 챔스 16강에 도전해 남은 별을 노려보세요!`}
+              : `${meta.uclLabel ?? 'UCL 16강'} 토너먼트가 남아 있습니다. 아래 버튼으로 챔피언스리그 16강에 도전해 남은 별을 노려보세요!`}
           </p>
         </div>
 

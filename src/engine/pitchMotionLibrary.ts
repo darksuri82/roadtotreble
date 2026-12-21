@@ -224,7 +224,8 @@ export function resolveShotBodyVariant(c: ShotBodyContext): PitchSpriteAction {
   // a man on him or the keeper coming: no time to set, the toe
   const crowd = Math.min(c.nearestDefM / 1.8, c.keeperGapM / 3.6);
   if (c.distM < 10 && crowd < 1 && c.u < 0.4 + 0.5 * (1 - crowd)) return 'shot_toe_poke';
-  if (c.fromCutback && c.firstTime) return 'shot_cutback_sweep';
+  // the pull-back met first time, or touched once and swept in (the dress reads both as fromCutback)
+  if (c.fromCutback) return 'shot_cutback_sweep';
   switch (c.shotStyle) {
     case 'finesse_curler':
       return c.distM < 17 && c.nearestDefM > 2.5 && c.u < 0.55 ? 'shot_side_foot_place' : 'shot_finesse_curl';
@@ -309,14 +310,23 @@ export interface FirstTouchBodyContext {
   readonly dri: number;
   readonly eliteTechnician: boolean;
   readonly clumsy: boolean;
+  /** v12.88 the ball came down out of a lofted pass / switch / cross. */
+  readonly aerialDrop?: boolean;
   readonly u: number;
 }
 
 export function resolveFirstTouchBodyVariant(c: FirstTouchBodyContext): PitchSpriteAction | null {
   const base = c.basePose;
   if (base === null || c.clumsy) return base;
-  // a dropping ball killed on the raised instep (the cushion): the fine technician's touch
-  if ((base === 'trap_thigh' || base === 'chest_trap') && c.receiveZ <= 0.2 && c.eliteTechnician && c.dri >= 84 && c.u < 0.55) {
+  // a dropping ball killed on the raised instep (the cushion): the fine technician's touch. v12.88 the
+  // sim takes a lofted ball as it comes down off the bounce (rarely on the thigh), so a dropping ball out
+  // of a lofted pass taken on the instep is the cushion too
+  const dropping =
+    ((base === 'trap_thigh' || base === 'chest_trap') && c.receiveZ <= 0.2) ||
+    (c.aerialDrop === true &&
+      c.receiveZ > 0.02 &&
+      (base === 'receive_trap' || base === 'trap_sole_kill' || base === 'trap_directional_inside'));
+  if (dropping && (c.eliteTechnician || c.dri >= 86) && c.dri >= 80 && c.u < 0.55) {
     return 'trap_berbatov_cushion';
   }
   // a bouncing ball wedged down as it lands
@@ -447,10 +457,15 @@ export interface KeeperSaveBodyContext {
   readonly u: number;
 }
 
+/** v12.88 a shot struck this close to the keeper (m) is met with the body, not a full dive. */
+export const GK_POINT_BLANK_M = 8;
+
 export function resolveKeeperSaveBodyVariant(c: KeeperSaveBodyContext): PitchSpriteAction {
   // the dive that only gets a glove to it beside the post: the fingertips, the body at full stretch
   if (c.basePose === 'gk_dive') {
     if (c.postGapM < 1.6 && c.u < 0.85) return 'gk_fingertip_post';
+    // v12.88 point-blank: no time to go full length - he spreads himself at a high one, blocks a low one
+    if (c.rangeM < GK_POINT_BLANK_M) return c.z > 0.18 ? 'gk_starfish_jump' : 'gk_reflex_block';
     // a hard one met at full stretch: both palms behind it, beaten away
     return c.shotSpeedMs > 20 && c.u < 0.65 ? 'gk_strong_parry' : c.basePose;
   }

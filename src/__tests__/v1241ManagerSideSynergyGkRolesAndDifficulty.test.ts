@@ -381,7 +381,7 @@ describe('v12.41.0 manager side profile · fake club synergy · GK roles · diff
     expect(playerTacticsPanelSrc).toContain('<PlayerRoleGuideModal');
     expect(rolePickerSrc).toContain('<PlayerRoleGuideModal');
     expect(guideModalSrc).toContain('useBodyScrollLock');
-    expect(guideModalSrc).toContain('max-h-[90dvh]');
+    expect(guideModalSrc).toContain('90dvh');
     for (const label of ['역할 도감', '상성 카운터', '중심축·성장']) expect(guideModalSrc).toContain(label);
     for (const chip of ['전체', 'GK', 'DF', 'MF', 'FW']) expect(guideDataSrc).toContain(`label: '${chip}'`);
 

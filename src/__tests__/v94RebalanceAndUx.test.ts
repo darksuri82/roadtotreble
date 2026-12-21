@@ -179,7 +179,8 @@ describe('v9.4 Rebalance, 3-2-4-1 Formation, Preview-Only Awakening & Immediate 
     }
 
     expect(formationSelectSrc).toContain('10종 포메이션 선택');
-    expect(systemGuideSrc).toContain('10종 포메이션');
+    // v12.88 the guide derives the count (FORMATION_LIST.length, 10 today) instead of hard-coding it
+    expect(systemGuideSrc).toContain('{FORMATION_LIST.length}종 포메이션');
   });
 
   it('3) fires AwakeningCelebrationModal immediately after the awakening match (highest post-match priority, guarded auto-stream & transfer skip)', () => {

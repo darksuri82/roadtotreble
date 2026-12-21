@@ -15,7 +15,6 @@ import {
 } from '../components/common/WhatsNewModal';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import {
   RELEASE_DEFAULT_TAB_STATE,
   RELEASE_LATEST,
@@ -177,12 +176,6 @@ describe('v12.67.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['EA SPORTS FC 27', '표기', '스카우트 노트']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('실제 소속 그대로 (v12.67)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.67.0: 실제 소속 그대로'),
-      tutorialSrc.indexOf('v12.66.0: 읽기 쉬운 기록'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(systemGuideSrc).toContain('실제 소속 그대로');
   });
 });

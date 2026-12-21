@@ -94,17 +94,22 @@ export function buildUclViewForViewer(
   }
 
   const clubsById: Record<string, Club> = Object.fromEntries(clubs.map((c) => [c.id, c]));
+  // v12.88 the host now sends each club's pot and origin; an older room without them shows none
   const teamEntryById: Record<string, UclTeamEntry> = Object.fromEntries(
-    clubs.map((c) => [
-      c.id,
-      {
-        club: c,
-        pot: 1 as const,
-        originLabel: '',
-        originLeagueId: 'other' as const,
-        isLeagueChampion: false,
-      },
-    ]),
+    ucl.clubs.map((raw) => {
+      const c = clubs.find((x) => x.id === map(raw.id)) ?? raw;
+      const e = ucl.entries?.[raw.id];
+      return [
+        c.id,
+        {
+          club: c,
+          pot: e?.pot ?? (1 as const),
+          originLabel: e?.originLabel ?? '',
+          originLeagueId: e?.originLeagueId ?? ('other' as const),
+          isLeagueChampion: e?.isLeagueChampion === true,
+        },
+      ];
+    }),
   );
 
   const uclPlayerStats: Record<string, PlayerSeasonStats> = {};

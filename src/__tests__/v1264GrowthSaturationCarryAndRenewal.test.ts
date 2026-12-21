@@ -141,17 +141,10 @@ describe('v12.64.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['각성', '게이지', '재계약', '25%']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('이어지는 게이지 (v12.64)');
+    expect(systemGuideSrc).toContain('이어지는 게이지');
     for (const src of [systemGuideSrc, trainingSrc, tutorialSrc]) {
       expect(src).not.toContain('약 26~33경기');
       expect(src).not.toContain('약 56~76경기');
     }
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.64.0: 한 시즌에 몰리지 않는 각성'),
-      tutorialSrc.indexOf('v12.43.0: 📈 성장 기록 탭 미리보기'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).toContain('25%');
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
   });
 });

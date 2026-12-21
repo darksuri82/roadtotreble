@@ -1,3 +1,4 @@
+import { CircleDot, Maximize2, Tv, Video, X } from 'lucide-react';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { resolveAttrPac } from '../../engine/attributeEngine';
 import { getPlayerById } from '../../engine/dataLoader';
@@ -141,6 +142,7 @@ import {
   syncPitchSimTargetsOnly,
 } from '../../engine/pitchSimEngine';
 import { pitchSyncSignature } from '../../engine/pitchSyncSignature';
+import { mixHex } from '../../engine/clubhousePixelAtlas';
 import { extractPitchSideTrace, mergeLivePitchTrace } from '../../engine/liveTacticTrace';
 import {
   LIVE_MOMENT_KIND_LABELS,
@@ -608,6 +610,26 @@ function resolveDisplayPhaseLabel(sim: PitchSimState): {
   }
 
   return { label: sim.tacticalLabel, isRoleHighlight: false };
+}
+
+/** v12.88 a sprint after-image takes the runner's own kit colour (lifted a little so dark kits still read),
+ * not the user-team cyan on both sides */
+const trailTintCache = new Map<string, string>();
+function teamTrailTint(primary: string): string {
+  let tint = trailTintCache.get(primary);
+  if (!tint) {
+    tint = mixHex(primary, '#e2e8f0', 0.35);
+    trailTintCache.set(primary, tint);
+  }
+  return tint;
+}
+
+/** v12.88 the TV view's tactical radar: bottom-left corner, ~80% of its old size */
+function tacticalRadarRect(viewW: number, viewH: number): { radarW: number; radarH: number; rx: number; ry: number } {
+  const isCompact = viewW < 480;
+  const radarW = isCompact ? 84 : 120;
+  const radarH = isCompact ? 34 : 46;
+  return { radarW, radarH, rx: 6, ry: Math.round(viewH - radarH - 6) };
 }
 
 export const PitchMatch2D = memo(function PitchMatch2D({
@@ -1461,9 +1483,11 @@ export const PitchMatch2D = memo(function PitchMatch2D({
     wakeRenderRef.current = wakeRender;
 
     const resize = () => {
+      // v12.88 layout size, not the painted box: during a modal's scale-in entrance a bounding rect
+      // is 98.5% of it, and the canvas stayed resampled (soft pixels) for the whole half
       const rect = container.getBoundingClientRect();
-      width = Math.max(240, Math.round(rect.width));
-      height = Math.max(140, Math.round(rect.height));
+      width = Math.max(240, Math.round(container.clientWidth || rect.width));
+      height = Math.max(140, Math.round(container.clientHeight || rect.height));
       // v12.76 a big fullscreen keeps its backing store under PITCH_CANVAS_MAX_BACKING_PX (DPR eases down)
       currentDpr = Math.min(
         window.devicePixelRatio || 1,
@@ -1896,10 +1920,9 @@ export const PitchMatch2D = memo(function PitchMatch2D({
       awayFill: string,
     ) => {
       const isCompact = viewW < 480;
-      const radarW = isCompact ? 104 : 148;
-      const radarH = isCompact ? 42 : 56;
-      const rx = Math.round((viewW - radarW) * 0.5);
-      const ry = Math.round(viewH - radarH - 6);
+      // v12.88 docked in the bottom-left corner at a smaller size: the old bottom-centre slot sat on the
+      // halfway line and hid the players there
+      const { radarW, radarH, rx, ry } = tacticalRadarRect(viewW, viewH);
       const pad = isCompact ? 3 : 4;
       const px0 = rx + pad;
       const py0 = ry + pad;
@@ -2546,7 +2569,7 @@ export const PitchMatch2D = memo(function PitchMatch2D({
                 ? PITCH_KNOCK_ON_AFTERIMAGE_TINT
                 : isTakeOnTrail && !isSkillMoveActor && !isSkillAction
                   ? PITCH_TAKE_ON_AFTERIMAGE_TINT
-                  : '#38bdf8';
+                  : teamTrailTint(teamPrimary);
           sampledAny = true;
         }
         afterimageSampleTimer = sampledAny ? sampleInterval : 0.02;
@@ -4329,9 +4352,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
 
         ySortBuffer.sort((a, b) => a.sortY - b.sortY);
 
-        const isCompactView = width < 480;
-        const radarW = isCompactView ? 104 : 148;
-        const radarH = isCompactView ? 42 : 56;
+        const radarBox = tacticalRadarRect(width, height);
+        const radarH = radarBox.radarH;
         const radarReserveH = radarH + 10;
         // v12.32 name pill collision: carrier/focal placed first, others get one Y-offset try then hide
         const placedNamePills: { x: number; y: number; w: number; h: number }[] = [];
@@ -4428,10 +4450,10 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             }
           }
 
-          const inCenterRadar =
-            Math.abs(tx - width * 0.5) < radarW * 0.5 + 16 &&
-            ty > height - radarH - 18;
-          if (tx < 24 || tx > width - 24 || ty < 22 || ty > height - 16 || inCenterRadar) {
+          const inCornerRadar =
+            tx < radarBox.rx + radarBox.radarW + 16 &&
+            ty > radarBox.ry - 12;
+          if (tx < 24 || tx > width - 24 || ty < 22 || ty > height - 16 || inCornerRadar) {
             return null;
           }
           const textW = measureNamePillText(text, options.isFocal === true);
@@ -6085,8 +6107,8 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           {userSide === 'home' && <HeaderUserTeamBadge />}
           <span className="text-slate-600">→</span>
           {isFinal && (
-            <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-px text-[9.5px] font-black tracking-wider text-amber-200">
-              {isUclFinal ? 'UCL FINAL' : 'CUP FINAL'}
+            <span className="rounded border border-amber-400/45 bg-amber-500/15 px-1.5 py-px text-[9.5px] font-black text-amber-200">
+              {isUclFinal ? 'UCL 결승' : '컵 결승'}
             </span>
           )}
         </div>
@@ -6129,37 +6151,40 @@ export const PitchMatch2D = memo(function PitchMatch2D({
             type="button"
             onClick={() => handleChangeViewMode('wide_tv')}
             aria-pressed={viewMode === 'wide_tv'}
-            className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'wide_tv'
                 ? 'bg-emerald-500/20 text-emerald-200 border border-emerald-400/45'
                 : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
             }`}
           >
-            📺 광각 TV
+            <Tv className="h-3 w-3 shrink-0" aria-hidden />
+            광각 TV
           </button>
           <button
             type="button"
             onClick={() => handleChangeViewMode('action_zoom')}
             aria-pressed={viewMode === 'action_zoom'}
-            className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'action_zoom'
                 ? 'bg-amber-500/20 text-amber-200 border border-amber-400/45'
                 : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
             }`}
           >
-            🎥 액션 줌
+            <Video className="h-3 w-3 shrink-0" aria-hidden />
+            액션 줌
           </button>
           <button
             type="button"
             onClick={() => handleChangeViewMode('tactical')}
             aria-pressed={viewMode === 'tactical'}
-            className={`rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
+            className={`hit-40 inline-flex items-center gap-1 rounded px-1.5 py-0.5 transition-colors whitespace-nowrap cursor-pointer ${
               viewMode === 'tactical'
                 ? 'bg-sky-500/20 text-sky-200 border border-sky-400/45'
                 : 'bg-canvas text-slate-200 border border-slate-700/80 hover:border-slate-500 hover:text-white'
             }`}
           >
-            ⚪ 전술 바둑알
+            <CircleDot className="h-3 w-3 shrink-0" aria-hidden />
+            전술 바둑알
           </button>
         </div>
 
@@ -6168,13 +6193,23 @@ export const PitchMatch2D = memo(function PitchMatch2D({
           onClick={isFullscreen ? exitFullscreen : enterFullscreen}
           aria-pressed={isFullscreen}
           aria-label={isFullscreen ? '전체화면 나가기' : '전체화면으로 보기'}
-          className={`shrink-0 rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
+          className={`hit-40 inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap transition-colors cursor-pointer ${
             isFullscreen
               ? 'border-rose-400/45 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20'
               : 'border-line-strong bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'
           }`}
         >
-          {isFullscreen ? '✕ 나가기' : '⛶ 전체화면'}
+          {isFullscreen ? (
+            <>
+              <X className="h-3 w-3 shrink-0" aria-hidden />
+              나가기
+            </>
+          ) : (
+            <>
+              <Maximize2 className="h-3 w-3 shrink-0" aria-hidden />
+              전체화면
+            </>
+          )}
         </button>
       </div>
 

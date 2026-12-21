@@ -1794,12 +1794,35 @@ function drawNetMesh(
 }
 
 /** A metal tube: a dark pixel outline, a white face and a cool shaded edge. */
+/** v12.88 a tube as one straight band (a quad along the segment), so a leaning post is a clean slanted edge
+ * instead of the staircase that stacked pixel squares make */
+function tubeBand(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, w: number, color: string): void {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const hw = w / 2;
+  const nx = (-dy / len) * hw;
+  const ny = (dx / len) * hw;
+  // the band also runs half a width past both ends so joints (post to bar) stay closed
+  const ex = (dx / len) * hw;
+  const ey = (dy / len) * hw;
+  fillQuad(
+    ctx,
+    { x: a.x - ex + nx, y: a.y - ey + ny },
+    { x: b.x + ex + nx, y: b.y + ey + ny },
+    { x: b.x + ex - nx, y: b.y + ey - ny },
+    { x: a.x - ex - nx, y: a.y - ey - ny },
+    color,
+  );
+}
+
 function drawFrameTube(ctx: CanvasRenderingContext2D, a: Pt, b: Pt, w: number, flash: number): void {
-  pixelLine(ctx, a, b, '#141016', w + 2);
-  pixelLine(ctx, a, b, flash > 0 ? mixHex('#e2e8f0', '#fffbeb', flash) : '#e2e8f0', w);
-  const hx = a.x === b.x ? -Math.floor(w / 2) : 0;
-  const hy = a.x === b.x ? 0 : -Math.floor(w / 2);
-  pixelLine(ctx, { x: a.x + hx, y: a.y + hy }, { x: b.x + hx, y: b.y + hy }, '#ffffff', 1);
+  tubeBand(ctx, a, b, w + 2, '#141016');
+  tubeBand(ctx, a, b, w, flash > 0 ? mixHex('#e2e8f0', '#fffbeb', flash) : '#e2e8f0');
+  const vertical = Math.abs(b.x - a.x) < Math.abs(b.y - a.y);
+  const hx = vertical ? -Math.floor(w / 2) + 0.5 : 0;
+  const hy = vertical ? 0 : -Math.floor(w / 2) + 0.5;
+  tubeBand(ctx, { x: a.x + hx, y: a.y + hy }, { x: b.x + hx, y: b.y + hy }, 1, '#ffffff');
 }
 
 function resolveGoalRipple(goalRipple: PitchGoalRippleLike | null, side: 'left' | 'right') {

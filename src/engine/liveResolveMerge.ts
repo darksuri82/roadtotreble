@@ -10,15 +10,30 @@
  * A half the user skipped part of keeps the result engine's record from the minute he left it on.
  * v12.86 a half joined midway (from the match stream) keeps the record up to the minute it was joined
  * at, and the pitch decides the rest.
+ * v12.87 the two halves of extra time are decided on the pitch the same way (periods 3 and 4); the
+ * winner of a tie still level after 120' (the shoot-out) is settled from the pitch's score.
  */
-import type { LiveHalftimeState, LivePitchTrace, MatchEvent, MatchPlayerRating, MatchResult } from '../types/league';
-import { restampScoreLines, sortRecordEvents } from './matchScoreLines';
+import type {
+  LiveHalftimeState,
+  LivePeriodMetrics,
+  LivePitchTrace,
+  MatchEvent,
+  MatchPlayerRating,
+  MatchResult,
+} from '../types/league';
+import { restampExtraTimeHalftimeLine, restampScoreLines, sortRecordEvents } from './matchScoreLines';
 import { buildHalftimeTacticalHint } from './tacticEngine';
 import { isLiveResolvedEventType } from './pitchLiveResolve';
 
+/**
+ * The stretch of play a live-resolved half covers: 1 = 0'-45', 2 = 46'-90', and v12.87 the halves of
+ * extra time, 3 = 91'-105', 4 = 106'-120' (their records carry half 2, so they are told apart by minute).
+ */
+export type LivePeriod = 1 | 2 | 3 | 4;
+
 /** What one live-resolved half (or the part of it that was watched) produced on the pitch. */
 export interface LiveHalfOutcome {
-  half: 1 | 2;
+  half: LivePeriod;
   /** Last match minute the pitch decided (the half's end, or where the user skipped from). */
   upToMinute: number;
   /**
@@ -32,7 +47,8 @@ export interface LiveHalfOutcome {
   /**
    * The pitch's shot counts. Half 1: the first half's; half 2: the match's so far (the second half
    * starts from the first half's). v12.86 a half joined midway starts from the record's share of the
-   * minutes before the join, so these include it.
+   * minutes before the join, so these include it. v12.87 an extra-time half: the match's so far (it
+   * starts from the counts at its kick-off, `etBaseMetrics`).
    */
   metrics: {
     homeShots: number;
@@ -47,12 +63,16 @@ export interface LiveHalfOutcome {
   trace?: LivePitchTrace | null;
 }
 
-const HALF_END_MINUTE: Record<1 | 2, number> = { 1: 45, 2: 90 };
-const HALF_START_MINUTE: Record<1 | 2, number> = { 1: 0, 2: 45 };
+/** The minute each period's clock starts from and the minute it ends at (added time keeps the minute). */
+export const LIVE_PERIOD_START_MINUTE: Readonly<Record<LivePeriod, number>> = { 1: 0, 2: 45, 3: 90, 4: 105 };
+export const LIVE_PERIOD_END_MINUTE: Readonly<Record<LivePeriod, number>> = { 1: 45, 2: 90, 3: 105, 4: 120 };
 
-function eventHalf(ev: MatchEvent): 1 | 2 {
-  if (ev.half === 1 || ev.half === 2) return ev.half;
-  return ev.minute <= 45 ? 1 : 2;
+/** Whether a record belongs to the period (normal-time halves by their half, extra time by minute). */
+export function isInLivePeriod(ev: Pick<MatchEvent, 'half' | 'minute'>, period: LivePeriod): boolean {
+  if (period === 3) return ev.minute > 90 && ev.minute <= 105;
+  if (period === 4) return ev.minute > 105;
+  const half = ev.half === 1 || ev.half === 2 ? ev.half : ev.minute <= 45 ? 1 : 2;
+  return half === period && ev.minute <= 90;
 }
 
 /**
@@ -64,7 +84,7 @@ export function mergeLiveHalfEvents(engineEvents: MatchEvent[], outcome: LiveHal
   const from = outcome.fromMinute ?? -Infinity;
   const decided = (minute: number) => minute > from && minute <= outcome.upToMinute;
   const kept = engineEvents.filter(
-    (ev) => !(isLiveResolvedEventType(ev.type) && eventHalf(ev) === outcome.half && decided(ev.minute)),
+    (ev) => !(isLiveResolvedEventType(ev.type) && isInLivePeriod(ev, outcome.half) && decided(ev.minute)),
   );
   const live = outcome.events.filter((ev) => decided(ev.minute));
   // stable by minute: the half's earlier records keep their order, and a goal in added time is listed
@@ -98,8 +118,8 @@ function round2(v: number): number {
  * skipped (its share of the half by minutes).
  */
 function blendHalfMetric(live: number, engineHalf: number, outcome: LiveHalfOutcome): number {
-  const start = HALF_START_MINUTE[outcome.half];
-  const end = HALF_END_MINUTE[outcome.half];
+  const start = LIVE_PERIOD_START_MINUTE[outcome.half];
+  const end = LIVE_PERIOD_END_MINUTE[outcome.half];
   const skippedShare = Math.max(0, Math.min(1, (end - outcome.upToMinute) / Math.max(1, end - start)));
   return live + engineHalf * skippedShare;
 }
@@ -349,11 +369,112 @@ export function applyLiveSecondHalf(
 }
 
 /**
+ * v12.87 an extra-time half as the pitch played it, written into the result it was played against
+ * (period 3 into the extra-time first-half result, period 4 into the full extra-time result). The goals
+ * of the period up to `upToMinute` are the pitch's, the score and the extra-time goals follow, the 105'
+ * line reads the new score and the ratings are re-based. `base` is the match's counts at the period's
+ * kick-off (the pitch started from them). Period 4 leaves the winner as it was: the caller settles it
+ * from the new score (`settleExtraTimeAfterPlay`), because a shoot-out needs the men on the pitch.
+ */
+export function applyLiveExtraTimeHalf(
+  result: MatchResult,
+  outcome: LiveHalfOutcome,
+  base: LivePeriodMetrics,
+): MatchResult {
+  if (outcome.half !== 3 && outcome.half !== 4) return result;
+  const oldEvents = result.events;
+  const events = restampExtraTimeHalftimeLine(
+    restampScoreLines(mergeLiveHalfEvents(oldEvents, outcome), result.homeTeamId, result.awayTeamId),
+    result.homeTeamId,
+    result.awayTeamId,
+  );
+  const oldScore = countRecordGoals(oldEvents, result.homeTeamId, result.awayTeamId);
+  const newScore = countRecordGoals(events, result.homeTeamId, result.awayTeamId);
+  const goals90 = countRecordGoals(events, result.homeTeamId, result.awayTeamId, 90);
+  const m = outcome.metrics;
+  const start = LIVE_PERIOD_START_MINUTE[outcome.half];
+  const end = LIVE_PERIOD_END_MINUTE[outcome.half];
+  // the pitch's counts are the match's so far; a skipped share of the period is the engine's
+  const skippedShare = Math.max(0, Math.min(1, (end - outcome.upToMinute) / Math.max(1, end - start)));
+  const skipped = (vEnd: number, vStart: number) => Math.max(0, vEnd - vStart) * skippedShare;
+  const homeShots = Math.round(m.homeShots + skipped(result.homeShots, base.homeShots));
+  const awayShots = Math.round(m.awayShots + skipped(result.awayShots, base.awayShots));
+  const homeSot = Math.round(m.homeShotsOnTarget + skipped(result.homeShotsOnTarget, base.homeShotsOnTarget));
+  const awaySot = Math.round(m.awayShotsOnTarget + skipped(result.awayShotsOnTarget, base.awayShotsOnTarget));
+  const homeXg = round2(m.homeXg + skipped(result.homeXg, base.homeXg));
+  const awayXg = round2(m.awayXg + skipped(result.awayXg, base.awayXg));
+  const rebased = rebaseLiveRatings({
+    ratings: result.playerRatings,
+    oldEvents,
+    newEvents: events,
+    homeTeamId: result.homeTeamId,
+    awayTeamId: result.awayTeamId,
+    oldScore,
+    newScore,
+    oldXg: { home: result.homeXg, away: result.awayXg },
+    newXg: { home: homeXg, away: awayXg },
+  });
+  return {
+    ...result,
+    events,
+    homeGoals: newScore.home,
+    awayGoals: newScore.away,
+    homeShots: Math.max(homeShots, newScore.home),
+    awayShots: Math.max(awayShots, newScore.away),
+    homeShotsOnTarget: Math.max(newScore.home, Math.min(homeShots, homeSot)),
+    awayShotsOnTarget: Math.max(newScore.away, Math.min(awayShots, awaySot)),
+    homeXg,
+    awayXg,
+    homePossession: Math.round(m.homePossession),
+    extraTime: {
+      ...(result.extraTime ?? { winnerTeamId: result.homeTeamId }),
+      homeEtGoals: Math.max(0, newScore.home - goals90.home),
+      awayEtGoals: Math.max(0, newScore.away - goals90.away),
+      etEvents: events.filter((ev) => ev.minute > 90),
+      winnerTeamId: result.extraTime?.winnerTeamId ?? result.homeTeamId,
+    },
+    ...rebased,
+  };
+}
+
+/** v12.87 the counts a result holds, as an extra-time half's starting point. */
+export function livePeriodMetricsOf(result: MatchResult): LivePeriodMetrics {
+  return {
+    homeShots: result.homeShots,
+    awayShots: result.awayShots,
+    homeShotsOnTarget: result.homeShotsOnTarget,
+    awayShotsOnTarget: result.awayShotsOnTarget,
+    homeXg: result.homeXg,
+    awayXg: result.awayXg,
+    homePossession: result.homePossession,
+  };
+}
+
+/**
  * v12.86 a live-decided half written into the half-time state, as the solo match does it (the dream
  * match uses it too). The state comes back as it was when the half does not apply to it.
+ * v12.87 the extra-time halves too: period 3 also becomes the extra-time first-half result the second
+ * half is played from, and period 4 is settled by `settle` (the winner / the shoot-out from the new score).
  */
-export function applyLiveHalfToHalftime(halftime: LiveHalftimeState, outcome: LiveHalfOutcome): LiveHalftimeState {
+export function applyLiveHalfToHalftime(
+  halftime: LiveHalftimeState,
+  outcome: LiveHalfOutcome,
+  settle?: (result: MatchResult) => MatchResult,
+): LiveHalftimeState {
   if (outcome.half === 1) return halftime.phase === 'first_half' ? applyLiveFirstHalf(halftime, outcome) : halftime;
-  if (halftime.phase !== 'second_half' || !halftime.fullMatchResult) return halftime;
-  return { ...halftime, fullMatchResult: applyLiveSecondHalf(halftime.fullMatchResult, outcome, halftime) };
+  if (!halftime.fullMatchResult) return halftime;
+  if (outcome.half === 2) {
+    if (halftime.phase !== 'second_half') return halftime;
+    return { ...halftime, fullMatchResult: applyLiveSecondHalf(halftime.fullMatchResult, outcome, halftime) };
+  }
+  if (outcome.half === 3) {
+    const base = halftime.etBaseMetrics?.at90;
+    if (halftime.phase !== 'extra_time' || !base) return halftime;
+    const et1 = applyLiveExtraTimeHalf(halftime.fullMatchResult, outcome, base);
+    return { ...halftime, fullMatchResult: et1, etFirstHalfResult: et1 };
+  }
+  const base = halftime.etBaseMetrics?.at105;
+  if (halftime.phase !== 'extra_time_2' || !base) return halftime;
+  const merged = applyLiveExtraTimeHalf(halftime.fullMatchResult, outcome, base);
+  return { ...halftime, fullMatchResult: settle ? settle(merged) : merged };
 }

@@ -1410,3 +1410,30 @@ export function processFaDramaShockRoundEvents(state: GameState): GameState {
 
   return dramaMetaChanged ? syncOrRotateAlwaysFaMarket(updatedState) : updatedState;
 }
+
+/**
+ * v12.88 An expiring player the user lets go in the offseason now really joins a Big-5 club, as the
+ * offseason copy promises. Before this he stayed in the free-agent pool, so releasing and re-signing
+ * him (Step 4 "최근 방출") cost less than renewing. Deterministic: the club comes from a seeded pick.
+ */
+export function signUserReleasedPlayerToAiClub(
+  state: GameState,
+  player: Player,
+  seedKey: string,
+): GameState {
+  if (!state.season || player.isLegend) return state;
+  const inPool = (state.season.freeAgentPool ?? []).find((p) => p.id === player.id);
+  if (!inPool) return state;
+  const all = collectDramaEligibleClubs(state.season).filter((c) => !c.club.isUser);
+  const strong = all.filter((c) => c.clubAvg >= 78).sort((a, b) => b.clubAvg - a.clubAvg);
+  const pool = strong.length > 0 ? strong : all;
+  if (pool.length === 0) return state;
+  const rng = createDramaRng(`user-expiry-release-${seedKey}-${player.id}`);
+  const buyer = pool[Math.floor(rng() * Math.min(pool.length, 10))];
+  if (!buyer) return state;
+  return signFreeAgentToAiClub(state, {
+    targetClub: buyer.club,
+    targetLeagueId: buyer.leagueId,
+    player: inPool,
+  });
+}

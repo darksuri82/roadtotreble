@@ -86,6 +86,17 @@ interface SquadManagerModalProps {
 }
 
 type SortKey = 'ovr' | 'apps' | 'goals' | 'assists' | 'xg' | 'cs' | 'mom' | 'rating';
+
+const SORT_KEY_LABEL: Record<SortKey, string> = {
+  ovr: 'OVR',
+  apps: '출전',
+  goals: '득점',
+  assists: '도움',
+  xg: 'xG',
+  cs: '클린시트',
+  mom: '경기 MVP',
+  rating: '평점',
+};
 type RightPanelTab = SquadRightPanelTab;
 
 export function SquadManagerModal({
@@ -284,7 +295,7 @@ export function SquadManagerModal({
                 </span>
               ) : (
                 <span className="text-sky-200">
-                  자동진행 중 · 버튼 클릭 시 일시정지 후 수정
+                  자동진행 중 · 버튼을 누르면 일시정지 후 수정
                 </span>
               )}
             </div>
@@ -518,7 +529,8 @@ export function SquadManagerModal({
         className="lg:col-span-7 space-y-2.5"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-0.5 overflow-x-auto rounded-md border border-line bg-canvas p-0.5 w-full sm:w-auto">
+          {/* v12.88 phone: 3x2 grid so 아카데미 · 성장 · 목록 are never hidden off-screen; desktop: one row that never clips */}
+          <div className="grid grid-cols-3 gap-0.5 rounded-md border border-line bg-canvas p-0.5 w-full lg:flex lg:w-auto lg:shrink-0 lg:items-center">
             <button
               type="button"
               onClick={() => setRightTab('tactics')}
@@ -639,7 +651,8 @@ export function SquadManagerModal({
               }`}
             >
               <ListOrdered className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
-              목록 / 기록
+              <span className="lg:hidden">목록</span>
+              <span className="hidden lg:inline">목록 / 기록</span>
               <span className="text-[10px] font-semibold text-slate-400 tabular-nums">
                 ({rows.length})
               </span>
@@ -665,7 +678,7 @@ export function SquadManagerModal({
             {rightTab === 'stats' && (
               <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 whitespace-nowrap">
                 <ArrowUpDown className="w-3 h-3" />
-                정렬: {sortBy.toUpperCase()}
+                정렬: {SORT_KEY_LABEL[sortBy]}
               </span>
             )}
           </div>
@@ -731,6 +744,8 @@ export function SquadManagerModal({
             focusedPlayerIds={focusedIds}
             awakeningPremonitions={premonitions}
             awakeningProgressByPlayerId={state.season.awakeningProgressByPlayerId ?? {}}
+            academyGrowthEvents={academyGrowthEvents}
+            onOpenTraining={() => setRightTab('training')}
             onInspectPlayer={(playerId) => {
               const found = rows.find((item) => item.player.id === playerId);
               if (found) {

@@ -19,6 +19,7 @@ import {
   type SeasonBridgeSceneMood,
 } from './SeasonBridgePixelSceneSvg';
 import { josa } from '../../utils/josa';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 export interface SeasonBridgeAwakenedHighlight {
   playerId: string;
@@ -132,8 +133,8 @@ export function resolveSeasonBridgeNarrative(params: {
       ),
       narration: pickBridge(
         [
-          `${josa(clubName, '은/는')} 두 시즌 연속 왕좌를 지켜내며 유럽 전역에 왕조의 위엄을 각인했습니다. 이제 ${managerName} 감독 앞에는 단 한 번의 시즌, 누구도 쉽게 범접할 수 없는 쓰리핏(3연패)의 문이 열렸습니다.`,
-          `두 번의 우승은 우연이 아니었습니다. ${managerName} 감독의 ${josa(clubName, '은/는')} 이제 역사의 문턱에 서 있습니다 — 마지막 시즌까지 왕좌를 지켜낸다면 이 시대는 영원히 당신의 이름으로 기억될 것입니다.`,
+          `${josa(clubName, '은/는')} 두 시즌 연속 왕좌를 지켜내며 유럽 전역에 왕조의 위엄을 각인했습니다. 이제 ${formatManagerTitle(managerName)} 앞에는 단 한 번의 시즌, 누구도 쉽게 범접할 수 없는 쓰리핏(3연패)의 문이 열렸습니다.`,
+          `두 번의 우승은 우연이 아니었습니다. ${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 이제 역사의 문턱에 서 있습니다 — 마지막 시즌까지 왕좌를 지켜낸다면 이 시대는 영원히 당신의 이름으로 기억될 것입니다.`,
           `라커룸의 분위기는 그 어느 때보다 단단합니다. 두 시즌 연속 정상에 선 ${clubName} 앞에 남은 과제는 오직 하나, 전설적인 3연패의 완성입니다.`,
         ],
         'tp-n',
@@ -172,9 +173,9 @@ export function resolveSeasonBridgeNarrative(params: {
           ),
       narration: pickBridge(
         [
-          `${managerName} 감독이 이끈 ${josa(clubName, '은/는')} 축포가 터지는 밤 유럽 최정상에 우뚝 섰습니다. 하지만 정상을 지키는 일은 오르는 것보다 더 가혹합니다 — 이제 모든 강호가 당신의 전술을 연구하며 도전해 올 것입니다.`,
+          `${josa(formatManagerTitle(managerName), '이/가')} 이끈 ${josa(clubName, '은/는')} 축포가 터지는 밤 유럽 최정상에 우뚝 섰습니다. 하지만 정상을 지키는 일은 오르는 것보다 더 가혹합니다 — 이제 모든 강호가 당신의 전술을 연구하며 도전해 올 것입니다.`,
           `화려한 퍼레이드와 박수갈채가 지나간 자리, ${clubName}의 다음 과제는 분명합니다. 유럽 챔피언이라는 이름값에 걸맞은 새 시즌 스쿼드를 다시 빚어낼 시간입니다.`,
-          `가장 높은 곳에서 내려다본 밤은 눈부셨지만, 경쟁 구단들은 이미 반격을 준비하고 있습니다. ${managerName} 감독은 우승의 여운을 접고 곧바로 다음 시즌 설계에 착수합니다.`,
+          `가장 높은 곳에서 내려다본 밤은 눈부셨지만, 경쟁 구단들은 이미 반격을 준비하고 있습니다. ${josa(formatManagerTitle(managerName), '은/는')} 우승의 여운을 접고 곧바로 다음 시즌 설계에 착수합니다.`,
         ],
         'tr-n',
       ),
@@ -209,9 +210,9 @@ export function resolveSeasonBridgeNarrative(params: {
       ),
       narration: pickBridge(
         [
-          `홈 구장을 가득 메운 환호 속에서 ${josa(clubName, '이/가')} ${leagueKoreanName} 정상에 섰습니다. ${managerName} 감독의 축구가 옳았음을 증명한 지금, 시선은 자연스럽게 연패와 유럽 정복으로 향합니다.`,
+          `홈 구장을 가득 메운 환호 속에서 ${josa(clubName, '이/가')} ${leagueKoreanName} 정상에 섰습니다. ${formatManagerTitle(managerName)}의 축구가 옳았음을 증명한 지금, 시선은 자연스럽게 연패와 유럽 정복으로 향합니다.`,
           `긴 레이스 끝에 ${leagueKoreanName} 우승컵이 ${clubName}의 품에 안겼습니다. 하지만 경쟁 팀들의 추격은 더 거세질 것이고, 진짜 시험은 시즌 ${seasonNumber + 1}부터 시작됩니다.`,
-          `시즌 내내 흔들리지 않았던 ${managerName} 감독의 지휘 아래 ${josa(clubName, '이/가')} 리그를 제패했습니다. 이제 우승 스쿼드의 핵심을 지키고 약점을 메우는 여름이 다가옵니다.`,
+          `시즌 내내 흔들리지 않았던 ${formatManagerTitle(managerName)}의 지휘 아래 ${josa(clubName, '이/가')} 리그를 제패했습니다. 이제 우승 스쿼드의 핵심을 지키고 약점을 메우는 여름이 다가옵니다.`,
         ],
         'lg-n',
       ),
@@ -250,9 +251,9 @@ export function resolveSeasonBridgeNarrative(params: {
             ),
       narration: pickBridge(
         [
-          `석양이 내려앉은 훈련장에서 ${managerName} 감독과 선수들은 지난 시즌의 아쉬움을 조용히 되새깁니다. 우승에 필요한 마지막 퍼즐은 이미 선명합니다.`,
+          `석양이 내려앉은 훈련장에서 ${josa(formatManagerTitle(managerName), '과/와')} 선수들은 지난 시즌의 아쉬움을 조용히 되새깁니다. 우승에 필요한 마지막 퍼즐은 이미 선명합니다.`,
           `충분히 경쟁력을 보여줬지만, 가장 높은 자리에 오르기엔 결정적인 한 방이 모자랐습니다. ${clubName}의 여름은 그 간격을 지우는 시간으로 채워질 것입니다.`,
-          `상위권의 치열한 공기를 몸으로 익힌 시즌이었습니다. ${managerName} 감독은 냉정한 전력 점검 끝에 다음 시즌 정상 도전을 선언합니다.`,
+          `상위권의 치열한 공기를 몸으로 익힌 시즌이었습니다. ${josa(formatManagerTitle(managerName), '은/는')} 냉정한 전력 점검 끝에 다음 시즌 정상 도전을 선언합니다.`,
         ],
         'nm-n',
       ),
@@ -280,9 +281,9 @@ export function resolveSeasonBridgeNarrative(params: {
     ),
     narration: pickBridge(
       [
-        `빗방울이 떨어지는 터치라인을 뒤로하고, ${clubName}의 새벽 전술실에 불이 켜집니다. 흔들렸던 시즌은 끝났습니다 — ${managerName} 감독은 젊은 피와 과감한 개편으로 완전히 다른 팀을 예고합니다.`,
+        `빗방울이 떨어지는 터치라인을 뒤로하고, ${clubName}의 새벽 전술실에 불이 켜집니다. 흔들렸던 시즌은 끝났습니다 — ${josa(formatManagerTitle(managerName), '은/는')} 젊은 피와 과감한 개편으로 완전히 다른 팀을 예고합니다.`,
         `기대에 미치지 못했던 성적표는 쓰라리지만, 변화의 명분만큼은 분명해졌습니다. ${josa(clubName, '은/는')} 과감한 세대교체와 전술 재정비로 다음 시즌 반등을 노립니다.`,
-        `비판의 목소리가 커질수록 전술실의 불은 더 늦게까지 꺼지지 않습니다. ${managerName} 감독은 냉정하게 스쿼드를 해체하고 다시 조립할 준비를 마쳤습니다.`,
+        `비판의 목소리가 커질수록 전술실의 불은 더 늦게까지 꺼지지 않습니다. ${josa(formatManagerTitle(managerName), '은/는')} 냉정하게 스쿼드를 해체하고 다시 조립할 준비를 마쳤습니다.`,
       ],
       'rb-n',
     ),
@@ -682,13 +683,16 @@ export function SeasonBridgeStoryModal({
                 aria-label="2단계"
               />
             </div>
-            <button
-              type="button"
-              onClick={onProceedToOffseason}
-              className="inline-flex min-h-8 items-center text-[11px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
-            >
-              바로 오프시즌으로 건너뛰기
-            </button>
+            {/* v12.88 step 2 already ends on the offseason CTA: the skip link is for step 1 only */}
+            {step === 1 && (
+              <button
+                type="button"
+                onClick={onProceedToOffseason}
+                className="inline-flex min-h-8 items-center text-[11px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
+              >
+                바로 오프시즌으로
+              </button>
+            )}
           </div>
 
           {step === 1 ? (

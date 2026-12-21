@@ -3,6 +3,7 @@ import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import { GLOBAL_DAILY_TOP_LIMIT } from '../../services/globalRankingService';
 import type { GlobalTop15CelebrationPayload } from '../../types/legacy';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 interface GlobalTop15CelebrationModalProps {
   payload: GlobalTop15CelebrationPayload;
@@ -20,7 +21,7 @@ function getRankStyle(rank: number): {
       badgeClass:
         'bg-amber-400 text-slate-950',
       ringClass: 'border-amber-400/50',
-      label: '오늘의 일일 랭킹 1위',
+      label: '일일 랭킹 1위',
     };
   }
   if (rank === 2) {
@@ -28,7 +29,7 @@ function getRankStyle(rank: number): {
       badgeClass:
         'bg-slate-300 text-slate-950',
       ringClass: 'border-slate-300/45',
-      label: '오늘의 일일 랭킹 2위',
+      label: '일일 랭킹 2위',
     };
   }
   if (rank === 3) {
@@ -36,14 +37,14 @@ function getRankStyle(rank: number): {
       badgeClass:
         'bg-amber-600 text-slate-950',
       ringClass: 'border-amber-500/45',
-      label: '오늘의 일일 랭킹 3위',
+      label: '일일 랭킹 3위',
     };
   }
   return {
     badgeClass:
       'border border-emerald-400/45 bg-emerald-500/12 text-emerald-200',
     ringClass: 'border-emerald-400/45',
-    label: `오늘의 일일 랭킹 TOP ${GLOBAL_DAILY_TOP_LIMIT} 진입`,
+    label: `일일 랭킹 TOP ${GLOBAL_DAILY_TOP_LIMIT} 진입`,
   };
 }
 
@@ -101,7 +102,7 @@ export function GlobalTop15CelebrationModal({
               오늘의 랭킹 #{payload.rank}위 등재!
             </h2>
             <p className="text-xs font-semibold text-slate-300 break-keep">
-              {payload.clubName} · {payload.managerName} 감독
+              {payload.clubName} · {formatManagerTitle(payload.managerName)}
             </p>
           </div>
 

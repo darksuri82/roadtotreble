@@ -29,6 +29,18 @@ type SquadSortKey =
   | 'mom'
   | 'rating';
 
+const SORT_KEY_LABEL: Record<SquadSortKey, string> = {
+  apps: '출전',
+  mins: '출전 시간',
+  goals: '골',
+  assists: '도움',
+  ga: '공격포인트',
+  xg: 'xG',
+  cs: '클린시트',
+  mom: 'MOM',
+  rating: '평점',
+};
+
 export function TeamAnalyticsTab({
   teamAnalytics: t,
   squadRows,
@@ -290,13 +302,10 @@ export function TeamAnalyticsTab({
             <h3 className="hud-title text-sm">
               {clubName} 선수단 16명 시즌 세부 기록
             </h3>
-            <p className="mt-1 text-[11px] text-slate-400 break-keep">
-              헤더를 클릭해 출전, 골, 도움, 공격포인트(G+A), 누적 xG, 클린시트, MOM, 평균 평점순으로 정렬할 수 있습니다.
-            </p>
           </div>
           <span className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-500 whitespace-nowrap">
             <ArrowUpDown className="w-3 h-3" />
-            정렬: {sortKey.toUpperCase()}
+            정렬: {SORT_KEY_LABEL[sortKey]}
           </span>
         </div>
 

@@ -105,6 +105,8 @@ interface MatchDayTacticsRoomProps {
     name: string;
     ovr: number;
     traitId: ManagerTraitId;
+    /** v12.88 a human opponent: no manager OVR badge and no counter-switch odds (the engine only counters for club-run sides) */
+    isHuman?: boolean;
   };
   isHome: boolean;
   /** v12.65: neutral ground (1v1 arena) — shows NEUTRAL instead of HOME / AWAY */
@@ -305,6 +307,7 @@ function MatchDayTacticsRoomView({
     () => opponentManagerOverride ?? getClubManager(opponent),
     [opponentManagerOverride, opponent],
   );
+  const oppIsHuman = Boolean(opponentManagerOverride?.isHuman);
   // v12.60.0 the opposing club's style accent (the same cached offsets the match engine reads)
   const opponentTeamStyle = !teamStyleControl
     ? null
@@ -705,7 +708,7 @@ function MatchDayTacticsRoomView({
             {headerBadge}
           </span>
           <span className={`hud-chip whitespace-nowrap ${neutralVenue ? 'border-line-strong bg-raised text-slate-300' : isHome ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : 'border-sky-400/30 bg-sky-500/15 text-sky-300'}`}>
-            {neutralVenue ? 'NEUTRAL' : isHome ? 'HOME' : 'AWAY'}
+            {neutralVenue ? '중립' : isHome ? '홈' : '원정'}
           </span>
         </div>
 
@@ -903,7 +906,7 @@ function MatchDayTacticsRoomView({
           {/* Our Team Summary */}
           <div className="flex items-center gap-2 min-w-0">
             <span className="hud-chip border-emerald-500/30 bg-emerald-500/15 text-emerald-300 whitespace-nowrap">
-              MY TEAM
+              우리 팀
             </span>
             <span className="font-display text-xs font-bold text-white whitespace-nowrap">
               {shortFormationLabel(formation)}
@@ -965,9 +968,14 @@ function MatchDayTacticsRoomView({
                 <span className="text-slate-600">·</span>
                 <span
                   className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-400 whitespace-nowrap"
-                  title={`${oppManager.name} (OVR ${oppManager.ovr} · ${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''})`}
+                  title={
+                    oppIsHuman
+                      ? `${oppManager.name} (${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''})`
+                      : `${oppManager.name} (OVR ${oppManager.ovr} · ${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''})`
+                  }
                 >
                   {oppManager.name}
+                  {!oppIsHuman && (
                   <span
                     className={`rounded border px-1 py-px text-[9px] font-black tabular-nums ${
                       oppManager.ovr >= 90
@@ -979,6 +987,7 @@ function MatchDayTacticsRoomView({
                   >
                     {oppManager.ovr}
                   </span>
+                  )}
                 </span>
               </div>
             </div>
@@ -1026,8 +1035,8 @@ function MatchDayTacticsRoomView({
                 <span className="text-[9.5px] font-bold text-emerald-400/90 whitespace-nowrap">
                   내 감독
                 </span>
-                <span className="font-bold text-slate-100 truncate">
-                  {managerTraitId ? MANAGER_TRAITS[managerTraitId]?.name : '-'}
+                <span className={`font-bold truncate ${managerTraitId ? 'text-slate-100' : 'text-slate-500'}`}>
+                  {managerTraitId ? MANAGER_TRAITS[managerTraitId]?.name : '특성 없음'}
                 </span>
                 {liveManagerEffect && liveManagerEffect.targetCount > 0 && (
                   <span className="text-[10px] font-semibold text-amber-300 tabular-nums">
@@ -1035,14 +1044,16 @@ function MatchDayTacticsRoomView({
                   </span>
                 )}
               </div>
-              <span className="truncate font-semibold text-emerald-300/90 tabular-nums">
-                {liveManagerEffect?.compactSummary ?? '-'}
-              </span>
+              {liveManagerEffect?.compactSummary && (
+                <span className="truncate font-semibold text-emerald-300/90 tabular-nums">
+                  {liveManagerEffect.compactSummary}
+                </span>
+              )}
             </div>
 
             <div
               className="flex items-center justify-between gap-2 rounded-md border border-line px-2.5 py-1.5 min-w-0"
-              title={`${oppManager.name} (OVR ${oppManager.ovr} · ${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''}): ${MANAGER_TRAITS[oppManager.traitId]?.effectSummary ?? ''}`}
+              title={`${oppManager.name} (${oppIsHuman ? '' : `OVR ${oppManager.ovr} · `}${MANAGER_TRAITS[oppManager.traitId]?.name ?? ''}): ${MANAGER_TRAITS[oppManager.traitId]?.effectSummary ?? ''}`}
             >
               <div className="flex items-center gap-1.5 min-w-0 shrink-0">
                 <span className="text-[9.5px] font-bold text-slate-500 whitespace-nowrap">
@@ -1098,7 +1109,7 @@ function MatchDayTacticsRoomView({
                   const statusLabel = isDanger
                     ? '파훼 경계'
                     : isWarn
-                      ? '분석 주의'
+                      ? '주의'
                       : '안전';
                   const aiLevelLabel =
                     oppManager.ovr >= 88
@@ -1116,14 +1127,17 @@ function MatchDayTacticsRoomView({
                         <Eye className="w-3 h-3" />
                         전술 노출도 {score}/100 · {statusLabel}
                       </span>
-                      <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-                        {oppManager.name}({oppManager.ovr}) {aiLevelLabel}
-                      </span>
+                      {!oppIsHuman && (
+                        <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
+                          {oppManager.name}({oppManager.ovr}) {aiLevelLabel}
+                        </span>
+                      )}
                       <InfoHelpButton
                         title="상대 사전 전술 파훼(노출도)"
                         align="left"
                         size="xs"
                         guideTab="tactics"
+                        guideSection="guide-tactics-exposure"
                         items={[
                           '최근 8경기에서 같은 포메이션+전술을 반복하면 노출도가 완만하게 누적됩니다(약 8경기 연속 시 파훼 경계 도달).',
                           `상대의 대응은 노출도 ${COUNTER_SEVERITY_START}부터 서서히 붙어 ${COUNTER_SEVERITY_FULL} 부근에서 최대가 됩니다. ${EXPOSURE_WARNING_THRESHOLD} 이상은 주의 배지, ${EXPOSURE_DANGER_THRESHOLD} 이상은 파훼 경계(스카우팅 알림 1회)입니다.`,
@@ -1145,6 +1159,7 @@ function MatchDayTacticsRoomView({
             </div>
 
             {tacticalExposure &&
+              !oppIsHuman &&
               tacticalExposure.exposureScore >= EXPOSURE_WARNING_THRESHOLD && (
                 <div
                   className={`flex flex-wrap items-center justify-between gap-x-2 gap-y-1 rounded-md border px-2.5 py-1.5 text-[10.5px] ${
@@ -1187,6 +1202,7 @@ function MatchDayTacticsRoomView({
                   align="left"
                   size="xs"
                   guideTab="tactics"
+                  guideSection="guide-tactics-5zone"
                   popoverWidthClass="w-[min(22rem,calc(100vw-1.5rem))]"
                 >
                   <div className="space-y-1 text-[10.5px] tabular-nums">
@@ -1597,6 +1613,7 @@ function MatchDayTacticsRoomView({
                     align="left"
                     size="xs"
                     guideTab="tactics"
+                    guideSection="guide-tactics-player-roles"
                     items={[
                       '상대 감독도 전술·포메이션에 맞춰 선수 역할과 중심축을 고정 배치합니다. 감독 OVR이 높을수록 역할 숙련도(82~98%)와 배치 수가 늘어납니다.',
                       `역할끼리 상성이 맞물리면 킥오프 전에 '상성 주의'로 표시되고, 경기 후 리포트에 '카운터 적중' / '상성 고전'으로 남습니다.`,
@@ -1780,7 +1797,7 @@ function MatchDayTacticsRoomView({
               <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] text-slate-400">
                 <span className="inline-flex items-center gap-1.5">
                   <Swords className="w-3.5 h-3.5 shrink-0 text-slate-500" />
-                  개별 역할(최대 3명)·팀 중심축을 지정하면 {opponent.name} 선발 11명과의 실시간 대면 매치업이 표시됩니다.
+                  대면 매치업 · 개별 역할 · 중심축 미지정
                 </span>
               </div>
             )}
@@ -1898,8 +1915,8 @@ function MatchDayTacticsRoomView({
                 {locked
                   ? '전술 확정됨 · 수정하려면 아래 [전술 수정]을 누르세요'
                   : selectedSlot
-                    ? '교체할 대상 슬롯을 클릭하세요'
-                    : '선발 ↔ 벤치 클릭·드래그로 즉시 교체'}
+                    ? '교체할 대상 슬롯을 누르세요'
+                    : '선발 ↔ 벤치 누르기·끌기로 즉시 교체'}
               </span>
               {selectedSlot && !locked && (
                 <button

@@ -2,8 +2,11 @@ import {
   Award,
   Crown,
   Flame,
+  Medal,
   ShieldAlert,
   ShieldCheck,
+  Sparkles,
+  Trophy,
   UserCheck,
 } from 'lucide-react';
 import { isAwakeningRecordFromSeason } from '../../engine/awakeningEngine';
@@ -53,7 +56,10 @@ import { TeamIntroBanner, TeamStoryTab } from './TeamStoryTab';
 export interface TeamArchiveHonorBadge {
   label: string;
   tone?: 'gold' | 'emerald' | 'sky' | 'rose' | 'slate';
+  icon?: 'trophy' | 'crown' | 'medal' | 'spark';
 }
+
+const HONOR_ICON = { trophy: Trophy, crown: Crown, medal: Medal, spark: Sparkles } as const;
 
 export interface TeamSeasonArchiveTabProps {
   /** Milestone subtitle (e.g. "정규리그 종료 시점 스쿼드" vs "UCL 포함 통합 최종 스쿼드") */
@@ -689,14 +695,18 @@ export function TeamSeasonArchiveTab({
                   획득 트로피 · 주요 명예
                 </div>
                 <div className="flex flex-wrap gap-1.5">
-                  {honors.map((h) => (
-                    <span
-                      key={h.label}
-                      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${honorToneClass(h.tone)}`}
-                    >
-                      {h.label}
-                    </span>
-                  ))}
+                  {honors.map((h) => {
+                    const Icon = h.icon ? HONOR_ICON[h.icon] : null;
+                    return (
+                      <span
+                        key={h.label}
+                        className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${honorToneClass(h.tone)}`}
+                      >
+                        {Icon && <Icon className="h-3 w-3 shrink-0" aria-hidden />}
+                        {h.label}
+                      </span>
+                    );
+                  })}
                 </div>
               </div>
             )}

@@ -13,6 +13,7 @@ import {
   getLeagueTrophyVariant,
   PixelTrophySvg,
 } from '../common/PixelTrophySvg';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 export type UclMilestoneStage = 'r16' | 'qf' | 'sf' | 'final' | 'champion';
 
@@ -285,7 +286,7 @@ export function UclMilestoneModal({
                     />
                   </div>
                   <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-slate-300">
-                    {managerName} 감독
+                    {formatManagerTitle(managerName)}
                   </span>
                 </div>
 

@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Award,
   Coins,
@@ -13,6 +14,7 @@ import {
   TrendingDown,
   TrendingUp,
   Trophy,
+  X,
   Zap,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
@@ -31,7 +33,8 @@ import {
   useModalEscape,
   useTabSwipeAndKeys,
 } from '../../hooks/useTabSwipeAndKeys';
-import type { GameState, TeamRatings } from '../../types/game';
+import type { GameState, StaffCoachId, TeamRatings } from '../../types/game';
+import type { TacticId } from '../../types/league';
 import type { Player } from '../../types/player';
 import {
   formatDecimal1,
@@ -42,6 +45,12 @@ import {
 import { JerseySvg } from '../common/JerseySvg';
 import { LiveOddsGraphPanel } from '../common/LiveOddsGraphPanel';
 import { PixelYouthPortraitSvg } from '../common/PixelYouthPortraitSvg';
+import {
+  StaffCoachCardGrid,
+  StaffCoachRulesHelp,
+  StaffCoachSkipButton,
+  useStaffCoachChoice,
+} from '../common/StaffCoachHireModal';
 import { josaOf } from '../../utils/josa';
 
 type MidSeasonTabId = 'report' | 'odds' | 'league' | 'winter';
@@ -91,19 +100,43 @@ const GRADE_STYLE: Record<
   },
 };
 
+export interface MidSeasonStaffCoachStep {
+  offeredCoachIds: StaffCoachId[];
+  activeTactic: TacticId;
+  onHire: (coachId: StaffCoachId) => void;
+  onSkip: () => void;
+}
+
 export interface MidSeasonReviewModalProps {
   state: GameState;
   ratings: TeamRatings;
   onProceed: () => void;
+  /** v12.88: the halfway coach pick is the last step of this modal (one popup fewer at 19R/17R) */
+  staffCoach?: MidSeasonStaffCoachStep | null;
 }
 
 export function MidSeasonReviewModal({
   state,
   ratings,
   onProceed,
+  staffCoach = null,
 }: MidSeasonReviewModalProps) {
   useBodyScrollLock(true);
-  useModalEscape(onProceed, true);
+  const [step, setStep] = useState<'review' | 'coach'>('review');
+  const isCoachStep = step === 'coach' && staffCoach !== null;
+  const coachChoice = useStaffCoachChoice(
+    (coachId) => {
+      staffCoach?.onHire(coachId);
+      onProceed();
+    },
+    () => {
+      staffCoach?.onSkip();
+      onProceed();
+    },
+  );
+  // Close/Escape/back on the review moves on to the coach pick (a required choice, as in the standalone modal)
+  const closeReview = staffCoach ? () => setStep('coach') : onProceed;
+  useModalEscape(closeReview, !isCoachStep);
 
   const [activeTab, setActiveTab] = useState<MidSeasonTabId>('report');
   const bodyRef = useRef<HTMLDivElement | null>(null);
@@ -112,6 +145,7 @@ export function MidSeasonReviewModal({
     tabs: MID_SEASON_TABS,
     activeTab,
     onChangeTab: setActiveTab,
+    enabled: !isCoachStep,
     isModal: true,
     containerRef: bodyRef,
   });
@@ -204,7 +238,10 @@ export function MidSeasonReviewModal({
                 id="midseason-review-modal-title"
                 className="modal-title modal-title--gold text-sm sm:text-base truncate"
               >
-                전반기 중간결산 스페셜 · {season.currentRound}R 반환점
+                {isCoachStep ? '후반기 수석 코치 선임' : '전반기 중간결산'}
+                <span className="max-sm:hidden">
+                  {isCoachStep ? '' : ' 스페셜'} · {season.currentRound}R 반환점
+                </span>
               </h2>
               <p className="mt-0.5 pl-2.5 text-[11px] text-slate-400 truncate tabular-nums">
                 {league?.koreanName ?? '유럽 리그'} 시즌 {season.seasonNumber ?? 1} ·{' '}
@@ -218,10 +255,24 @@ export function MidSeasonReviewModal({
           >
             등급 {analytics.grade}
           </span>
+          {!isCoachStep && (
+            <button
+              type="button"
+              onClick={closeReview}
+              aria-label="닫기"
+              className="modal-close shrink-0"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* 4-Tab Broadcast Navigation Bar */}
-        <div className="shrink-0 border-b border-line bg-canvas/70 px-3 sm:px-5 py-2">
+        <div
+          className={`shrink-0 border-b border-line bg-canvas/70 px-3 sm:px-5 py-2 ${
+            isCoachStep ? 'hidden' : ''
+          }`}
+        >
           <div
             role="tablist"
             aria-label="전반기 중간결산 탭"
@@ -256,10 +307,26 @@ export function MidSeasonReviewModal({
           {...swipeHandlers}
           className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-3.5 sm:p-5 space-y-4"
         >
+          {isCoachStep && staffCoach && (
+            <div className="pop-rise space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="hud-title hud-title--gold text-xs sm:text-sm">
+                  후반기를 함께할 수석 코치 1명
+                </h3>
+                <StaffCoachRulesHelp />
+              </div>
+              <StaffCoachCardGrid
+                offeredCoachIds={staffCoach.offeredCoachIds}
+                activeTactic={staffCoach.activeTactic}
+                armedChoice={coachChoice.armedChoice}
+                onPress={coachChoice.pressCoach}
+              />
+            </div>
+          )}
           {/* ========================================================= */}
           {/* TAB 1: 전반기 총평 & 팀 리포트                              */}
           {/* ========================================================= */}
-          {activeTab === 'report' && (
+          {!isCoachStep && activeTab === 'report' && (
             <div className="space-y-4">
               {/* 1A. Standings Summary & Manager Review */}
               <div className={`rounded-lg border ${gradeMeta.border} bg-canvas p-3.5 sm:p-4 space-y-3`}>
@@ -272,7 +339,7 @@ export function MidSeasonReviewModal({
                   </div>
                   <div className="flex items-center gap-2 text-[11px] font-bold tabular-nums">
                     <span className="text-slate-400 whitespace-nowrap">
-                      PPG {formatDecimal2(analytics.ppg)}
+                      경기당 승점 {formatDecimal2(analytics.ppg)}
                     </span>
                     <span
                       className={`rounded border px-2 py-0.5 text-[10px] font-black whitespace-nowrap ${
@@ -412,13 +479,13 @@ export function MidSeasonReviewModal({
 
                   {/* Streaks & Clean Sheets */}
                   <div className="rounded-md border border-line bg-panel p-2.5 space-y-1">
-                    <div className="text-[10px] font-bold text-slate-400">연승 · 무패 · 무실점</div>
+                    <div className="text-[10px] font-bold text-slate-400">전반기 최장 기록</div>
                     <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-bold text-slate-200">
                       <span>
-                        연승 <strong className="text-amber-300">{analytics.longestWinStreak}</strong>
+                        최장 연승 <strong className="text-amber-300">{analytics.longestWinStreak}</strong>
                       </span>
                       <span>
-                        무패 <strong className="text-emerald-300">{analytics.longestUnbeaten}</strong>
+                        최장 무패 <strong className="text-emerald-300">{analytics.longestUnbeaten}</strong>
                       </span>
                       <span>
                         클린시트 <strong className="text-sky-300">{analytics.cleanSheets}회</strong>
@@ -434,7 +501,7 @@ export function MidSeasonReviewModal({
                   <div className="flex items-center gap-1.5">
                     <Award className="w-4 h-4 text-amber-300 shrink-0" />
                     <h3 className="text-xs sm:text-[13px] font-black text-white">
-                      전반기 팀 내 미니 어워드 (4관왕)
+                      전반기 팀 내 미니 어워드 · 4개 부문
                     </h3>
                   </div>
                   <span className="text-[10px] text-slate-500 whitespace-nowrap">
@@ -652,7 +719,7 @@ export function MidSeasonReviewModal({
           {/* ========================================================= */}
           {/* TAB 2: 실시간 배당 타임라인 (LiveOddsGraphPanel 풀사이즈)     */}
           {/* ========================================================= */}
-          {activeTab === 'odds' && (
+          {!isCoachStep && activeTab === 'odds' && (
             <div className="space-y-3.5">
               {/* Opening -> Halfway Odds Highlight Banner */}
               {analytics.oddsShift && (
@@ -693,7 +760,7 @@ export function MidSeasonReviewModal({
                     전반기 실시간 배당 타임라인 (0R 개막 → {season.currentRound}R 반환점)
                   </h3>
                   <span className="text-[10.5px] text-slate-400 whitespace-nowrap">
-                    라운드 포인트 클릭 · 슬라이더로 당시 순위·기록 복기
+                    라운드 포인트를 누르거나 슬라이더로 당시 순위·기록 복기
                   </span>
                 </div>
                 <LiveOddsGraphPanel
@@ -713,7 +780,7 @@ export function MidSeasonReviewModal({
           {/* ========================================================= */}
           {/* TAB 3: 리그 전체 판도 & 흥미 토픽                            */}
           {/* ========================================================= */}
-          {activeTab === 'league' && (
+          {!isCoachStep && activeTab === 'league' && (
             <div className="space-y-4">
               {/* 3A. Title Race / Top 4 Cutline / Relegation Battle */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-2.5 tabular-nums">
@@ -751,7 +818,7 @@ export function MidSeasonReviewModal({
                 {/* UCL Top 4 Cutline */}
                 <div className="rounded-lg border border-sky-400/35 bg-canvas p-3.5 space-y-2">
                   <div className="flex items-center justify-between gap-1">
-                    <span className="text-xs font-black text-sky-300">챔스(TOP 4) 컷라인</span>
+                    <span className="text-xs font-black text-sky-300">UCL(TOP 4) 컷라인</span>
                     <span className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
                       4·5위 차 {analytics.leagueLandscape.uclCutlineGap}점
                     </span>
@@ -976,7 +1043,7 @@ export function MidSeasonReviewModal({
           {/* ========================================================= */}
           {/* TAB 4: 겨울 이적시장 전략 프리뷰                              */}
           {/* ========================================================= */}
-          {activeTab === 'winter' && (
+          {!isCoachStep && activeTab === 'winter' && (
             <div className="space-y-4">
               {/* 4A. Winter Budget & First-Half Revenue Summary */}
               <div className="rounded-lg border border-emerald-500/35 bg-canvas p-3.5 sm:p-4 space-y-3 tabular-nums">
@@ -1190,15 +1257,45 @@ export function MidSeasonReviewModal({
         </div>
 
         {/* Fixed Broadcast Footer CTA */}
-        <div className="modal-footer flex flex-wrap items-center justify-end gap-2 sm:px-5 shrink-0">
-          <button
-            type="button"
-            onClick={onProceed}
-            className="btn-primary inline-flex min-h-10 items-center gap-1.5 px-5 text-xs sm:text-sm font-black whitespace-nowrap"
-          >
-            <span>겨울 이적시장 · 반환점 일정 진행</span>
-            <ArrowRight className="w-4 h-4 shrink-0" />
-          </button>
+        <div
+          className={`modal-footer flex flex-wrap items-center gap-2 sm:px-5 shrink-0 ${
+            isCoachStep ? 'justify-between' : 'justify-end'
+          }`}
+        >
+          {isCoachStep ? (
+            <>
+              <button
+                type="button"
+                onClick={() => setStep('review')}
+                className="btn-ghost inline-flex min-h-10 items-center gap-1.5 px-3 text-xs font-bold whitespace-nowrap"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span>결산 다시 보기</span>
+              </button>
+              <StaffCoachSkipButton
+                armed={coachChoice.armedChoice === 'skip'}
+                onPress={coachChoice.pressSkip}
+              />
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                if (!staffCoach) {
+                  onProceed();
+                  return;
+                }
+                setStep('coach');
+                if (bodyRef.current) bodyRef.current.scrollTop = 0;
+              }}
+              className="btn-primary inline-flex min-h-10 items-center gap-1.5 px-5 text-xs sm:text-sm font-black whitespace-nowrap"
+            >
+              <span>
+                {staffCoach ? '다음 · 후반기 수석 코치 선택' : '겨울 이적시장 · 반환점 일정 진행'}
+              </span>
+              <ArrowRight className="w-4 h-4 shrink-0" />
+            </button>
+          )}
         </div>
       </div>
     </div>

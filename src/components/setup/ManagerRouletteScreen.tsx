@@ -66,6 +66,7 @@ export function ManagerRouletteScreen() {
 
   // Sync mobile slide page when random spin picks a trait outside the current page
   const prevTraitIdRef = useRef(traitId);
+  const spinPendingRef = useRef(false);
   useEffect(() => {
     if (prevTraitIdRef.current !== traitId) {
       prevTraitIdRef.current = traitId;
@@ -76,6 +77,21 @@ export function ManagerRouletteScreen() {
         }
       }
     }
+    if (!spinPendingRef.current || !traitId) return;
+    spinPendingRef.current = false;
+    // v12.88 a random pick scrolls its card to the middle (clear of the sticky footer) and flashes it once
+    const raf = window.requestAnimationFrame(() => {
+      const card = Array.from(
+        document.querySelectorAll<HTMLElement>(`[data-trait-card="${traitId}"]`),
+      ).find((el) => el.offsetParent !== null);
+      if (!card) return;
+      card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      card.classList.remove('pick-pulse');
+      void card.offsetWidth;
+      card.classList.add('pick-pulse');
+      card.addEventListener('animationend', () => card.classList.remove('pick-pulse'), { once: true });
+    });
+    return () => window.cancelAnimationFrame(raf);
   }, [traitId, filteredTraits]);
 
   const handleFilterChange = (next: 'all' | ManagerTraitCategory) => {
@@ -179,6 +195,7 @@ export function ManagerRouletteScreen() {
             type="button"
             onClick={() => {
               setTraitFilter('all');
+              spinPendingRef.current = true;
               spinManagerTrait();
             }}
             className="btn-ghost text-amber-300 hover:border-amber-400/60 hover:bg-amber-500/10 min-h-[32px] px-3 py-1 text-[11px] transition-colors duration-150"
@@ -198,14 +215,15 @@ export function ManagerRouletteScreen() {
         <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
           <div className="flex items-center gap-1.5 min-w-0">
             <h2 className="hud-title text-sm truncate">
-              감독 능력(강점) 직접 선택 ({filteredTraits.length}종)
+              감독 특성 선택 ({filteredTraits.length}종)
             </h2>
             <InfoHelpButton
               title="감독 특성 · 궁합 규칙"
               align="left"
               guideTab="squad"
+              guideSection="guide-squad-managers"
               items={[
-                `빌드업·전술형(8종): 목표 인원 [${getPhilosophyTargetSummary()}]에 가까울수록 팀 A/M/D 점진 강화 + ★추천 전술 시 추가 보너스`,
+                `빌드업·전술형(8종): 목표 인원 [${getPhilosophyTargetSummary('builder')}]에 가까울수록 팀 A/M/D 점진 강화 + ★추천 전술 시 추가 보너스`,
                 '스페셜리스트(6종): 포지션 유연성·하프타임 전환·후반 조커·빅매치·언더독·세트피스 특화',
                 '★ 감독 궁합: 스타일·조건 일치 선수 전원에게 인접 시너지(+3)와 별개로 개인 +1 OVR (최대 +4)',
               ]}
@@ -261,6 +279,7 @@ export function ManagerRouletteScreen() {
                 <button
                   key={t.id}
                   type="button"
+                  data-trait-card={t.id}
                   onClick={() => selectManagerTrait(t.id)}
                   className={`flex flex-col justify-between rounded-lg border p-2.5 text-left transition-colors duration-150 cursor-pointer min-w-0 break-keep ${
                     selected
@@ -276,7 +295,7 @@ export function ManagerRouletteScreen() {
                           style={{ backgroundColor: t.badgeColor }}
                           aria-hidden="true"
                         />
-                        <span className="text-[11.5px] font-extrabold text-white leading-tight truncate">
+                        <span className="text-[11.5px] font-extrabold text-white leading-tight line-clamp-2 break-keep">
                           {t.name}
                         </span>
                       </div>
@@ -293,7 +312,7 @@ export function ManagerRouletteScreen() {
                   <div className="mt-2">
                     {synTactic ? (
                       <span className="hud-chip max-w-full truncate text-[9.5px] text-sky-300">
-                        ★ {synTactic.shortName} · 1~{t.philosophyTarget}명
+                        ★ {synTactic.shortName} · 1~{t.philosophyTarget}명 · 비례
                       </span>
                     ) : (
                       <span
@@ -304,7 +323,7 @@ export function ManagerRouletteScreen() {
                         }`}
                       >
                         {t.philosophyTarget > 0
-                          ? `1~${t.philosophyTarget}명 비례`
+                          ? `1~${t.philosophyTarget}명 · 비례`
                           : '인원 무관'}
                       </span>
                     )}
@@ -333,10 +352,10 @@ export function ManagerRouletteScreen() {
                     onClick={() => setMobilePage(i)}
                     aria-label={`${i + 1}페이지`}
                     aria-current={i === safeMobilePage ? 'page' : undefined}
-                    className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-150 cursor-pointer ${
+                    className={`hit-40 h-1.5 w-5 origin-left rounded-full transition-[transform,background-color] duration-150 cursor-pointer ${
                       i === safeMobilePage
-                        ? 'w-5 bg-emerald-400'
-                        : 'w-2 bg-hover hover:bg-slate-500'
+                        ? 'scale-x-100 bg-emerald-400'
+                        : 'scale-x-40 bg-hover hover:bg-slate-500'
                     }`}
                   />
                 ))}
@@ -368,6 +387,7 @@ export function ManagerRouletteScreen() {
               <button
                 key={t.id}
                 type="button"
+                data-trait-card={t.id}
                 onClick={() => selectManagerTrait(t.id)}
                 className={`group relative flex flex-col justify-between rounded-lg border p-3.5 text-left transition-colors duration-150 cursor-pointer break-keep ${
                   selected
@@ -402,15 +422,15 @@ export function ManagerRouletteScreen() {
                     </div>
                     {synTactic ? (
                       <span className="hud-chip shrink-0 text-sky-300">
-                        ★ {synTactic.shortName} · 1~{t.philosophyTarget}명
+                        ★ {synTactic.shortName} · 1~{t.philosophyTarget}명 · 비례
                       </span>
                     ) : (
                       <span
                         className={`hud-chip shrink-0 ${t.philosophyTarget > 0 ? 'border-amber-400/30 bg-amber-500/10 text-amber-200' : 'border-sky-400/30 bg-sky-500/10 text-sky-200'}`}
                       >
                         {t.philosophyTarget > 0
-                          ? `1~${t.philosophyTarget}명 비례`
-                          : '팀 효과 인원 무관'}
+                          ? `1~${t.philosophyTarget}명 · 비례`
+                          : '인원 무관'}
                       </span>
                     )}
                   </div>
@@ -424,7 +444,7 @@ export function ManagerRouletteScreen() {
         </div>
 
         {/* Selected Trait Footer + Compatible Playstyles + CTA (sticky bottom on mobile) */}
-        <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-panel px-4 py-3 space-y-2.5 sm:static sm:mx-0 sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4 sm:space-y-3">
+        <div className="sticky bottom-0 z-10 -mx-4 border-t border-line bg-panel px-4 py-3 space-y-2.5 sm:-mx-5 sm:px-5 sm:space-y-3">
           {activeTrait ? (
             <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
               <div className="space-y-1.5 min-w-0">

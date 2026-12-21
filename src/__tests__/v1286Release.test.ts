@@ -44,11 +44,8 @@ describe('v12.86.0 release', () => {
     expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
     expect(sheet).toContain('경기장에서 일어난 대로');
 
-    expect(systemGuideSrc).toContain('(v12.86)');
+    expect(systemGuideSrc).toContain('결과는 경기장에서 · 중간 합류 · 드림 매치');
     expect(systemGuideSrc).not.toContain('남은 찬스 수는 지금까지 만든 기대 득점과 공격당 효율로 정해집니다');
-    expect(tutorialSrc).toContain('v12.86');
-    expect(tutorialSrc).toContain('결과는 경기장에서 · 중간 합류 · 드림 매치');
-    expect(tutorialSrc).toContain('싱글 플레이 · 드림 매치 2D 경기의 결과는 미리 정해져 있지 않습니다');
     for (const src of [whatsNewSrc, systemGuideSrc, tutorialSrc]) {
       expect(src).not.toContain('backdrop-blur');
       expect(src).not.toContain('transition-all');

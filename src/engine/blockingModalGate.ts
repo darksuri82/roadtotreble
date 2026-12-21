@@ -213,6 +213,7 @@ export function resolveActiveBlockingModal(
     }
 
     // ── 6.5) Mid-season halfway review (19R/17R right before winter staff coach & transfer market) ──
+    // v12.88: the review hosts the coach pick as its last step, so 7) only shows on its own as a fallback
     if (
       isSeasonPhase &&
       season.pendingMidSeasonReview &&

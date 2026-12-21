@@ -11,6 +11,7 @@ import {
   getDomesticCupTrophyVariant,
   PixelTrophySvg,
 } from '../../common/PixelTrophySvg';
+import { formatManagerTitle } from '../../../utils/managerTitle';
 
 const UCL_KO_STAGES: UclKnockoutStage[] = ['playoff', 'r16', 'qf', 'sf', 'final'];
 
@@ -90,7 +91,7 @@ export const SideUclStandings = memo(function SideUclStandings({
       <div className="flex items-center justify-between gap-2 border-b border-sky-500/20 px-2.5 py-2 text-[11px]">
         <div className="flex items-center gap-1.5 min-w-0">
           <span className="hud-title hud-title--sky truncate tabular-nums">
-            UCL 리그페이즈 순위 ({round}/8R)
+            UCL 리그 페이즈 순위 ({round}/8R)
           </span>
         </div>
         <div className="inline-flex rounded-md border border-sky-500/25 bg-canvas p-0.5 text-[10px] shrink-0">
@@ -373,6 +374,12 @@ export function MpCupChampionPopup({
   const homeClub = finalNode ? clubsById[finalNode.homeTeamId] : null;
   const awayClub = finalNode ? clubsById[finalNode.awayTeamId] : null;
   const pk = finalRes?.extraTime?.penalties;
+  const runnerUpId = finalNode
+    ? finalNode.homeTeamId === champId
+      ? finalNode.awayTeamId
+      : finalNode.homeTeamId
+    : null;
+  const runnerUpHuman = runnerUpId ? (humans.find((h) => h.clubId === runnerUpId) ?? null) : null;
 
   return (
     <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4">
@@ -411,7 +418,7 @@ export function MpCupChampionPopup({
             </div>
             {champHuman && (
               <div className="text-xs font-bold text-amber-300">
-                {champHuman.nickname} 감독 {isMe ? '· 우승 축하합니다!' : '우승'}
+                {formatManagerTitle(champHuman.nickname)} {isMe ? '· 우승 축하합니다!' : '우승'}
               </div>
             )}
           </div>
@@ -429,6 +436,11 @@ export function MpCupChampionPopup({
               {pk && (
                 <div className="mt-1 text-[11px] text-amber-300">
                   승부차기 {pk.homePenGoals} : {pk.awayPenGoals}
+                </div>
+              )}
+              {runnerUpHuman && (
+                <div className="mt-1.5 border-t border-line pt-1.5 text-[11px] text-slate-300 break-keep">
+                  {runnerUpHuman.profile.name} 준우승 · {formatManagerTitle(runnerUpHuman.nickname)}
                 </div>
               )}
             </div>

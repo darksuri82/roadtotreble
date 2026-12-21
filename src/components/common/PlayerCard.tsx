@@ -386,7 +386,10 @@ export function PlayerCard({
               nationality={player.nationality}
               size="xs"
             />
-            <h3 className="truncate text-xs font-bold text-slate-100 group-hover:text-white leading-tight">
+            <h3
+              className="min-w-0 line-clamp-2 break-keep text-xs font-bold text-slate-100 group-hover:text-white leading-tight"
+              title={player.name}
+            >
               {player.name}
             </h3>
             {isLegend && player.classicSeasonTag && (
@@ -746,7 +749,7 @@ export function PlayerCard({
           )
         ) : (
           <div className="relative z-10 mt-2.5 w-full rounded-lg border border-line-strong bg-panel/75 py-2 text-center text-xs font-semibold text-slate-400 group-hover:border-emerald-500/50 group-hover:text-emerald-200">
-            클릭하여 피치 임시 배치 · 프리뷰
+            눌러서 피치에 임시 배치 · 프리뷰
           </div>
         )
       ) : (

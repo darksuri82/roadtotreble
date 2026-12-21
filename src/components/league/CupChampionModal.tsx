@@ -11,6 +11,7 @@ import {
   getDomesticCupTrophyVariant,
   PixelTrophySvg,
 } from '../common/PixelTrophySvg';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 interface CupChampionModalProps {
   cup: DomesticCupState;
@@ -96,7 +97,7 @@ export function CupChampionModal({
                 />
               </div>
               <span className="mt-1.5 max-w-[92px] truncate text-[11px] font-bold text-slate-300">
-                {managerName} 감독
+                {formatManagerTitle(managerName)}
               </span>
             </div>
 

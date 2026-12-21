@@ -41,11 +41,11 @@ function recommendationText(item: OpponentRoleScoutItem): string {
     .map((r) => PLAYER_ROLE_DEFINITIONS[r].shortName)
     .join(' / ');
   if (!roles) return '';
-  const who =
-    item.recommendedPlayerName && item.recommendedRoleId
-      ? ` (${item.recommendedPlayerName} ${roleShort(item.recommendedRoleId)})`
-      : '';
-  return `추천 카운터: ${roles}${who}`;
+  // v12.88 one mention per role: "추천: 고든 · 라인 브레이커" (the player's role was repeated after the list)
+  if (item.recommendedPlayerName && item.recommendedRoleId) {
+    return `추천: ${item.recommendedPlayerName} · ${roleShort(item.recommendedRoleId)}`;
+  }
+  return `추천: ${roles}`;
 }
 
 export function OpponentRoleScoutPanel({
@@ -119,7 +119,7 @@ export function OpponentRoleScoutPanel({
                   </span>
                 )}
                 <span
-                  className={`rounded border px-1 py-px text-[8.5px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(item.grade)}`}
+                  className={`rounded border px-1 py-px text-[10px] font-black tabular-nums whitespace-nowrap ${getGradeBadgeClasses(item.grade)}`}
                 >
                   {item.grade}
                 </span>

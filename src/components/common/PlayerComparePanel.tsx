@@ -102,6 +102,7 @@ export function PlayerComparePanel({
       </label>
 
       <div className="rounded-lg border border-line bg-canvas p-2.5">
+        <div className="mb-1 text-[10px] font-semibold text-slate-500">기본 OVR · 기본 능력치</div>
         <div className="flex min-w-0 items-center justify-between gap-2 text-[11px] font-bold">
           <span className="inline-flex min-w-0 items-center gap-1 text-sky-200">
             <span className="h-2 w-2 shrink-0 rounded-sm bg-sky-400" />

@@ -7,6 +7,7 @@ import {
   getLeagueTrophyVariant,
   PixelTrophySvg,
 } from '../../common/PixelTrophySvg';
+import { formatManagerTitle } from '../../../utils/managerTitle';
 
 interface MpLeagueDuelResultPopupProps {
   /** Sorted: rank 1 then rank 2 */
@@ -43,12 +44,12 @@ const WINNER_LINES: DuelLine[] = [
 ];
 
 const TEASE_LINES: DuelLine[] = [
-  ({ loser }) => `${loser} 감독님, 전술판 거꾸로 드셨죠?`,
-  ({ loser }) => `${loser} 감독님, 다음 시즌엔 분발하세요~`,
+  ({ loser }) => `${formatManagerTitle(loser)}님, 전술판 거꾸로 드셨죠?`,
+  ({ loser }) => `${formatManagerTitle(loser)}님, 다음 시즌엔 분발하세요~`,
   () => '둘 중에 2등이면 꼴찌 맞죠?',
-  ({ loser }) => `${loser} 감독님, 수업료는 안 받을게요`,
+  ({ loser }) => `${formatManagerTitle(loser)}님, 수업료는 안 받을게요`,
   () => '울지 마요, 준우승도 상은 상이죠',
-  ({ loser }) => `${loser} 감독님, 따라오다 지치셨나요?`,
+  ({ loser }) => `${formatManagerTitle(loser)}님, 따라오다 지치셨나요?`,
 ];
 
 function findHuman(

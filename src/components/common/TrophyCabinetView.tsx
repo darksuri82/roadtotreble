@@ -177,7 +177,7 @@ export function TrophyCabinetView({
               </span>
             </div>
             <div className="mt-0.5 text-[10.5px] text-slate-400 truncate">
-              {clubName} 명예의 전당 · 트로피를 클릭해 수상 기록을 확인하세요
+              {clubName} 명예의 전당 · 트로피를 누르면 수상 기록
             </div>
           </div>
         </div>
@@ -569,7 +569,7 @@ export function TrophyCabinetView({
           {/* Gilded Brass Bottom Plaque */}
           <div className="flex justify-center pt-0.5">
             <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-400/55 bg-gradient-to-r from-[#3a2712] via-[#5c3e18] to-[#3a2712] px-3.5 py-1 text-[10px] font-black tracking-widest text-amber-100 uppercase shadow-md shadow-amber-950/50">
-              <span>{clubName} · TROPHY ROOM</span>
+              <span>{clubName} · 트로피 룸</span>
             </div>
           </div>
         </div>

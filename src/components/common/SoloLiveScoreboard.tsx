@@ -315,15 +315,18 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
 
         <div className="flex flex-wrap items-center gap-1.5">
           {/* 5초 / 7초 / 9초 3-stage speed selector */}
-          <div className="inline-flex min-h-[32px] items-stretch rounded-lg border border-line bg-canvas p-0.5 text-[10px]">
+          <div className="inline-flex min-h-[32px] items-stretch rounded-lg border border-line bg-canvas p-0.5 text-[11px]">
+            <span className="self-center px-1.5 font-semibold text-slate-500 whitespace-nowrap">경기당</span>
             {SOLO_LIVE_SPEED_OPTIONS.map((ms) => {
               const active = durationMs === ms;
               return (
                 <button
                   key={ms}
                   type="button"
+                  aria-pressed={active}
+                  title={`한 경기를 ${ms / 1000}초에 보여 줍니다`}
                   onClick={() => onChangeDurationMs(ms)}
-                  className={`rounded-md px-2 py-0.5 font-bold tabular-nums whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                  className={`hit-40 min-w-9 rounded-md px-2 py-0.5 font-bold tabular-nums whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                     active
                       ? 'bg-emerald-500/15 text-emerald-200'
                       : 'text-slate-400 hover:text-slate-200'
@@ -373,9 +376,7 @@ export const SoloLiveScoreboard = memo(function SoloLiveScoreboard(
 
       {tacticEditActive && (
         <div className="rounded-md border border-amber-400/30 bg-amber-500/[0.07] px-2.5 py-1.5 text-[11px] font-semibold text-amber-200 break-keep">
-          {match
-            ? '전술 수정 중 · 수정 확정 시 자동진행이 재개되며 변경된 전술은 다음 경기부터 적용됩니다'
-            : '전술 수정 중 · 하단 전술실 또는 스쿼드 탭에서 수정 후 [수정 확정 · 바로 시작]을 누르면 다음 경기에 즉시 적용됩니다'}
+          {match ? '전술 수정 중 · 확정하면 다음 경기부터 적용' : '전술 수정 중 · [수정 확정 · 바로 시작]으로 적용'}
         </div>
       )}
 

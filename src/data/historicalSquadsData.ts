@@ -140,7 +140,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
         f: [58, 83, 76, 72, 87, 86, 84, 72],
       },
       {
-        slug: 'kimmich', name: '요주아 키미히', pos: 'DF', main: ['RB', 'CDM'], sec: ['CM', 'RWB'], ovr: 89,
+        slug: 'kimmich', name: '요슈아 키미히', pos: 'DF', main: ['RB', 'CDM'], sec: ['CM', 'RWB'], ovr: 89,
         nat: '독일', code: 'DE', sta: 94, styles: ['attacking_wingback', 'deep_playmaker'],
         note: '결승 결승골 어시스트, 면도날 얼리 크로스와 미친 활동량',
         f: [76, 94, 95, 87, 74, 90, 74, 72],
@@ -2244,7 +2244,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'virdis', name: '피에트로 파올로 비르디스', pos: 'FW', main: ['ST'], ovr: 83,
         nat: '이탈리아', code: 'IT', sta: 84, styles: ['poacher'],
-        note: '세리에A 10골로 오렌지 듀오와 공격을 분담한 노련한 골잡이',
+        note: '세리에 A 10골로 오렌지 듀오와 공격을 분담한 노련한 골잡이',
         f: [88, 76, 72, 82, 87, 48, 76, 76],
       },
       {
@@ -2551,7 +2551,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'gilardino', name: '알베르토 질라르디노', pos: 'FW', main: ['ST'], ovr: 83,
         nat: '이탈리아', code: 'IT', sta: 86, styles: ['poacher', 'complete_forward'],
-        note: '세리에A 팀 최다 12골 & 맨유 4강 쐐기골의 정통 9번 스트라이커',
+        note: '세리에 A 팀 최다 12골 & 맨유 4강 쐐기골의 정통 9번 스트라이커',
         f: [88, 77, 72, 81, 88, 48, 80, 76],
       },
     ]),
@@ -2589,7 +2589,7 @@ export const HISTORICAL_SQUADS: Record<string, HistoricalTeamSquadBundle> = {
       {
         slug: 'brocchi', name: '크리스티안 브로키', pos: 'MF', main: ['CM', 'CDM'], ovr: 80,
         nat: '이탈리아', code: 'IT', sta: 90, styles: ['box_to_box', 'ball_winner'],
-        note: '왕성한 활동량으로 세리에A 중원 로테이션을 책임진 살림꾼',
+        note: '왕성한 활동량으로 세리에 A 중원 로테이션을 책임진 살림꾼',
         f: [71, 81, 77, 79, 72, 83, 80, 72],
       },
     ]),

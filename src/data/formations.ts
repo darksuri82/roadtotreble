@@ -296,3 +296,10 @@ export const FORMATION_LIST: FormationConfig[] = [
   FORMATIONS['3-3-3-1'],
   FORMATIONS['3-2-4-1'],
 ];
+
+/** v12.88 player-facing short formation label (the ids '4-4-2-diamond' / '3-5-2-dm' leaked into chips) */
+export function formatFormationShort(id: FormationId | string): string {
+  if (id === '4-4-2-diamond') return '4-4-2◇';
+  if (id === '3-5-2-dm') return '3-5-2 DM';
+  return id;
+}

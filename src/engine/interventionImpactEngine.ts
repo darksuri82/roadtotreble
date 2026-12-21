@@ -19,6 +19,8 @@ export const INTERVENTION_WINDOW_MIN = 15;
 export const INTERVENTION_REPORT_MAX = 3;
 /** a goal counts as this many key chances in the swing */
 export const INTERVENTION_GOAL_WEIGHT = 2;
+/** v12.88 interventions closer than this (minutes) are one touchline moment */
+export const INTERVENTION_MERGE_MIN = 3;
 /**
  * v12.79 a save the result engine recorded carries no xG of its own: it is counted at the middle of the
  * engine's open-play chance range (0.11 ~ 0.28), a penalty at the engine's penalty value. Live saves keep theirs.
@@ -240,8 +242,14 @@ export function computeInterventionImpacts(params: {
       mark: { id: string; name: string } | null;
     }
   >();
-  for (const it of params.interventions) {
-    const g = byMinute.get(it.minute) ?? { kinds: [], labels: [], sub: null, mark: null };
+  // v12.88 a call made before the clock ticks reads 1' (as the live log shows it), and calls under
+  // three minutes apart are one moment, keyed by the first of them
+  let clusterMinute: number | null = null;
+  for (const it of [...params.interventions].sort((a, b) => a.minute - b.minute)) {
+    const m = Math.max(1, it.minute);
+    if (clusterMinute === null || m - clusterMinute >= INTERVENTION_MERGE_MIN) clusterMinute = m;
+    const key = clusterMinute;
+    const g = byMinute.get(key) ?? { kinds: [], labels: [], sub: null, mark: null };
     if (!g.labels.includes(it.label)) {
       g.kinds.push(it.kind);
       g.labels.push(it.label);
@@ -250,7 +258,7 @@ export function computeInterventionImpacts(params: {
     if (it.kind === 'mark' && it.playerId && !g.mark) {
       g.mark = { id: it.playerId, name: it.playerName ?? it.label.replace(/\s*마크$/, '') };
     }
-    byMinute.set(it.minute, g);
+    byMinute.set(key, g);
   }
   const items: InterventionImpactItem[] = [];
   for (const [minute, g] of [...byMinute.entries()].sort((a, b) => a[0] - b[0])) {

@@ -51,7 +51,7 @@ import { UCL_STAGE_LABELS } from '../../../engine/uclEngine';
 import { ModalBodyLock } from '../../../hooks/useBodyScrollLock';
 import type { DomesticCupState } from '../../../types/cup';
 import type { StaffCoachId } from '../../../types/game';
-import type { Club, LeagueId, PlayerSeasonStats, StandingRow } from '../../../types/league';
+import type { Club, PlayerSeasonStats, StandingRow } from '../../../types/league';
 import type {
   MpH2HRecord,
   MpHumanLive,
@@ -116,14 +116,15 @@ import {
 import { buildUclViewForViewer, reachedUclMilestone } from './mpUclView';
 import type { MpUclMilestone } from './mpUclView';
 import { areLiveTieOverlaysEqual } from '../../../utils/liveTieOverlayEquality';
+import { formatManagerTitle } from '../../../utils/managerTitle';
+import { LEAGUE_SHORT_LABELS } from '../../../data/leagueShortLabels';
 
-const LEAGUE_LABEL: Record<LeagueId, string> = {
-  epl: 'EPL',
-  laliga: '라리가',
-  seriea: '세리에A',
-  bundesliga: '분데스리가',
-  ligue1: '리그1',
-};
+const LEAGUE_LABEL = LEAGUE_SHORT_LABELS;
+
+/** "서연·도윤 감독" — one title for the whole list, never doubled on a nickname that already has it. */
+function formatManagerList(names: string[]): string {
+  return `${names.map((n) => n.trim().replace(/\s*감독$/, '')).join('·')} 감독`;
+}
 
 const UCL_KO_STEPS: { id: UclKnockoutStage; label: string }[] = [
   { id: 'playoff', label: 'PO' },
@@ -487,6 +488,7 @@ export function MpLeagueDashboard({
   const [openLpPopupKey, setOpenLpPopupKey] = useState<string | null>(null);
   const [openMilestoneKey, setOpenMilestoneKey] = useState<string | null>(null);
   const [summaryReviewOpen, setSummaryReviewOpen] = useState(false);
+  const [minimizedTransferKey, setMinimizedTransferKey] = useState<string | null>(null);
   const [showPastUclRound, setShowPastUclRound] = useState(false);
   const [dismissedAwakeningKeys, setDismissedAwakeningKeys] = useState<string[]>([]);
   const [dismissedPremonitionKeys, setDismissedPremonitionKeys] = useState<string[]>([]);
@@ -723,47 +725,6 @@ export function MpLeagueDashboard({
   const myUclRank = myUclRankIdx === -1 ? null : myUclRankIdx + 1;
   const myUclRow = myUclRankIdx === -1 ? null : view.uclStandings[myUclRankIdx];
 
-  const getClubUclKnockoutStatus = useCallback(
-    (clubId: string): { label: string; tone: string } => {
-      const ucl = live.ucl;
-      if (!ucl || !ucl.humanClubIds.includes(clubId)) {
-        return { label: '미진출', tone: 'bg-raised text-slate-400 border-line-strong' };
-      }
-      if (!tickerPlaying && !live.cast && ucl.championTeamId === clubId) {
-        return {
-          label: '🏆 UCL 우승',
-          tone: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
-        };
-      }
-      const stages: UclKnockoutStage[] = ['final', 'sf', 'qf', 'r16', 'playoff'];
-      for (const st of stages) {
-        const tie = ucl.ties[st]?.find((t) => t.teamAId === clubId || t.teamBId === clubId);
-        if (!tie) continue;
-        if (tie.winnerId && tie.winnerId !== clubId) {
-          return {
-            label: `${UCL_STAGE_LABELS[st]} 탈락`,
-            tone: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
-          };
-        }
-        return {
-          label: `${UCL_STAGE_LABELS[st]} 진출`,
-          tone: 'bg-sky-500/18 text-sky-200 border-sky-400/40',
-        };
-      }
-      const lpIdx = view.uclStandings.findIndex((r) => r.teamId === clubId);
-      if (lpIdx >= 24) {
-        return {
-          label: `리그 ${lpIdx + 1}위 탈락`,
-          tone: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
-        };
-      }
-      return {
-        label: '토너먼트 대기',
-        tone: 'bg-sky-500/15 text-sky-200 border-sky-400/35',
-      };
-    },
-    [live.ucl, live.cast, tickerPlaying, view.uclStandings],
-  );
 
   // v12.65: countdown to the room playing on — v12.77 ticks inside <MpLockNotesText> only
   const lockNotes: MpLockNote[] = players
@@ -852,6 +813,49 @@ export function MpLeagueDashboard({
     return live.ucl;
   }, [live.ucl, live.cast, castSettled]);
 
+  const getClubUclKnockoutStatus = useCallback(
+    (clubId: string): { label: string; tone: string } => {
+      // v12.88 reads the same spoiler-safe snapshot as the bracket: no 진출/탈락 before the cast settles
+      const ucl = bracketUcl;
+      if (!ucl || !ucl.humanClubIds.includes(clubId)) {
+        return { label: '미진출', tone: 'bg-raised text-slate-400 border-line-strong' };
+      }
+      if (!tickerPlaying && !live.cast && ucl.championTeamId === clubId) {
+        return {
+          label: '🏆 UCL 우승',
+          tone: 'bg-amber-500/20 text-amber-200 border-amber-400/45',
+        };
+      }
+      const stages: UclKnockoutStage[] = ['final', 'sf', 'qf', 'r16', 'playoff'];
+      for (const st of stages) {
+        const tie = ucl.ties[st]?.find((t) => t.teamAId === clubId || t.teamBId === clubId);
+        if (!tie) continue;
+        if (tie.winnerId && tie.winnerId !== clubId) {
+          return {
+            label: `${UCL_STAGE_LABELS[st]} 탈락`,
+            tone: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+          };
+        }
+        return {
+          label: `${UCL_STAGE_LABELS[st]} 진출`,
+          tone: 'bg-sky-500/18 text-sky-200 border-sky-400/40',
+        };
+      }
+      const lpIdx = view.uclStandings.findIndex((r) => r.teamId === clubId);
+      if (lpIdx >= 24) {
+        return {
+          label: `리그 ${lpIdx + 1}위 탈락`,
+          tone: 'bg-rose-500/15 text-rose-300 border-rose-500/35',
+        };
+      }
+      return {
+        label: '토너먼트 대기',
+        tone: 'bg-sky-500/15 text-sky-200 border-sky-400/35',
+      };
+    },
+    [bracketUcl, live.cast, tickerPlaying, view.uclStandings],
+  );
+
   const bracketParticipants = useMemo<UclBracketParticipant[]>(
     () =>
       live.humans.map((h) => ({
@@ -863,9 +867,9 @@ export function MpLeagueDashboard({
   );
 
   const flow = live.flow;
-  const eventNames =
+  const eventHumans =
     !tickerPlaying && flow.kind === 'event'
-      ? live.humans.filter((h) => live.byClub[h.clubId]?.event).map((h) => h.nickname)
+      ? live.humans.filter((h) => live.byClub[h.clubId]?.event)
       : [];
   const pendingAckNames = (key: string, clubIds?: string[]) =>
     live.humans
@@ -875,28 +879,36 @@ export function MpLeagueDashboard({
       })
       .map((h) => h.nickname);
   const transferWindowIndex = live.transferWindowIndex ?? 1;
-  const transferWaiting =
+  const transferWaitingHumans =
     !tickerPlaying && flow.kind === 'transfer'
-      ? live.humans
-          .filter((h) => {
-            const hl = live.byClub[h.clubId];
-            if (!hl) return false;
-            const hasEmbargo = isFfpEmbargoWindow(hl.budget, transferWindowIndex);
-            const hasPendingCoach = Boolean(hl.staffCoach?.pendingSelection);
-            if (hl.offers.length === 0 && !hasEmbargo && !hasPendingCoach) return false;
-            return !hasPlayerAck(h, flow.key) || hasPendingCoach;
-          })
-          .map((h) => h.nickname)
+      ? live.humans.filter((h) => {
+          const hl = live.byClub[h.clubId];
+          if (!hl) return false;
+          const hasEmbargo = isFfpEmbargoWindow(hl.budget, transferWindowIndex);
+          const hasPendingCoach = Boolean(hl.staffCoach?.pendingSelection);
+          if (hl.offers.length === 0 && !hasEmbargo && !hasPendingCoach) return false;
+          return !hasPlayerAck(h, flow.key) || hasPendingCoach;
+        })
       : [];
+  // the others still deciding (the viewer is never listed as someone to wait for)
+  const transferWaiting = transferWaitingHumans
+    .filter((h) => h.clubId !== myClubId)
+    .map((h) => h.nickname);
+  const othersInEvent = eventHumans.filter((h) => h.clubId !== myClubId).map((h) => h.nickname);
 
   let pauseText: string | null = null;
-  if (!tickerPlaying && flow.kind === 'event' && eventNames.length > 0) {
-    pauseText = `${eventNames.join(', ')}님 인터뷰 답변 중`;
+  if (!tickerPlaying && flow.kind === 'event' && eventHumans.length > 0) {
+    pauseText =
+      othersInEvent.length > 0
+        ? `${formatManagerList(othersInEvent)} 인터뷰 답변 중`
+        : '내 인터뷰 답변 차례';
   } else if (!tickerPlaying && flow.kind === 'transfer') {
     pauseText =
       transferWaiting.length > 0
-        ? `이적시장 · ${transferWaiting.join(', ')}님 진행 중`
-        : '이적시장 마감 중';
+        ? `이적시장 · ${formatManagerList(transferWaiting)} 진행 중`
+        : transferWaitingHumans.length > 0
+          ? '이적시장 · 내 차례'
+          : '이적시장 마감 중';
   }
   const showLockNotes = pauseText === null && lockNotes.length > 0;
   const canForceResume =
@@ -912,12 +924,14 @@ export function MpLeagueDashboard({
       : null;
   const transferDone = flow.kind === 'transfer' && ackKeys.includes(flow.key);
   const mineFfpEmbargoed = isFfpEmbargoWindow(mine?.budget, transferWindowIndex);
-  const showTransfer =
+  const transferAvailable =
     flow.kind === 'transfer' &&
     mine !== null &&
     (mine.offers.length > 0 || mineFfpEmbargoed) &&
     mySquad !== null &&
     !tickerPlaying;
+  const transferMinimized = flow.kind === 'transfer' && minimizedTransferKey === flow.key;
+  const showTransfer = transferAvailable && !transferMinimized;
 
   // Single-player UCL popups, re-pointed at MY club
   const uclView = useMemo(
@@ -928,8 +942,14 @@ export function MpLeagueDashboard({
     ? reachedUclMilestone(live.ucl, myClubId)
     : null;
   const milestoneKey = milestone ? `${roomCode}:${live.seasonKey}:${playerId}:ms:${milestone}` : null;
+  // v12.88 the final league-phase table is news only until the knockouts kick off (a device that
+  // missed it does not get it in front of a later round's match prep)
   const lpKey =
-    live.ucl && live.ucl.leaguePhaseRound >= 8
+    live.ucl &&
+    live.ucl.leaguePhaseRound >= 8 &&
+    !(['playoff', 'r16', 'qf', 'sf', 'final'] as const).some((st) =>
+      live.ucl?.ties[st].some((t) => Boolean(t.leg1)),
+    )
       ? `${roomCode}:${live.seasonKey}:${playerId}:lp-table`
       : null;
   const popupsAllowed = !live.cast && !tickerPlaying && flow.kind !== 'cast';
@@ -1308,6 +1328,11 @@ export function MpLeagueDashboard({
                 </span>
                 {myClubId && myUclQualified ? (
                   live.ucl.stage === 'league_phase' && myUclRank !== null && myUclRow ? (
+                    myUclRow.played === 0 ? (
+                      <span className="rounded border border-line bg-raised px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-slate-300 whitespace-nowrap">
+                        리그 페이즈 개막 전
+                      </span>
+                    ) : (
                     <span
                       className={`rounded border px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold tabular-nums whitespace-nowrap ${
                         uclZoneOf(myUclRank).badgeCls
@@ -1315,6 +1340,7 @@ export function MpLeagueDashboard({
                     >
                       {myUclRank}위 · {myUclRow.points}점 · {uclZoneOf(myUclRank).label}
                     </span>
+                    )
                   ) : (
                     (() => {
                       const st = getClubUclKnockoutStatus(myClubId);
@@ -1332,7 +1358,7 @@ export function MpLeagueDashboard({
                     관전 중
                   </span>
                 )}
-                <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap">#{roomCode}</span>
+                <span className="hidden sm:inline font-mono text-[10px] text-slate-500 whitespace-nowrap">#{roomCode}</span>
                 <span
                   className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                     connectionStatus === 'connected'
@@ -1347,10 +1373,11 @@ export function MpLeagueDashboard({
                   )}
                 </span>
                 <InfoHelpButton
-                  title="멀티 챔스 · 생존자 규칙"
+                  title="멀티 UCL · 생존자 규칙"
                   align="left"
                   size="xs"
                   guideTab="legacy"
+                  guideSection="guide-legacy-multi"
                   items={[
                     '리그 페이즈 8경기(1~8위 직행 · 9~24위 PO · 25~36위 탈락) 후 토너먼트 진입',
                     '토너먼트 단계 및 1↔2차전 전환 시 현재 생존자 전원 [준비 완료] 후 즉시 진행 (탈락자는 관전)',
@@ -1369,7 +1396,12 @@ export function MpLeagueDashboard({
                 <span className="font-display text-[11px] sm:text-xs font-bold text-slate-200 tabular-nums whitespace-nowrap">
                   {displayRound}/{live.totalRounds}R
                 </span>
-                {myStandingRow && (
+                {myStandingRow && myStandingRow.played === 0 && (
+                  <span className="rounded bg-slate-400/10 px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold text-slate-300 whitespace-nowrap">
+                    개막 전
+                  </span>
+                )}
+                {myStandingRow && myStandingRow.played > 0 && (
                   <span
                     className={`rounded px-1.5 sm:px-2 py-0.5 text-[10px] sm:text-[11px] font-bold tabular-nums whitespace-nowrap ${
                       myRank <= (leagueMeta.uclSpots ?? 4)
@@ -1381,7 +1413,7 @@ export function MpLeagueDashboard({
                     {myStandingRow.drawn}무 {myStandingRow.lost}패)
                   </span>
                 )}
-                <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap">#{roomCode}</span>
+                <span className="hidden sm:inline font-mono text-[10px] text-slate-500 whitespace-nowrap">#{roomCode}</span>
                 <span
                   className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold ${
                     connectionStatus === 'connected'
@@ -1400,6 +1432,7 @@ export function MpLeagueDashboard({
                   align="left"
                   size="xs"
                   guideTab="legacy"
+                  guideSection="guide-legacy-multi"
                   items={[
                     '누군가 스쿼드·전술 수정, 인터뷰, 부상 대응 중이면 방 전체가 안전하게 일시정지됩니다',
                     '친구 맞대결은 2D 중계(4인 리그 맞대결은 2차전 2D · 1차전 라이브 중계), 비당사자는 읽기 전용 관전',
@@ -1424,7 +1457,7 @@ export function MpLeagueDashboard({
                   {chemistry.chemistryOvrBonus.toFixed(1)})
                 </span>
               )}
-              {mine && (
+              {mine && !tickerPlaying && !(live.cast && !castSettled) && (
                 <span className="font-semibold text-slate-300 whitespace-nowrap">
                   사기 {getMoraleLabel(mine.morale)}
                 </span>
@@ -1460,6 +1493,7 @@ export function MpLeagueDashboard({
                       align="right"
                       size="xs"
                       guideTab="budget"
+                      guideSection="guide-budget-ffp"
                       items={buildFfpPenaltyHelpItems(mine.budget)}
                     />
                   )}
@@ -1481,9 +1515,8 @@ export function MpLeagueDashboard({
                         : 'border-amber-400/45 bg-amber-500/15 text-amber-200'
                     }`}
                   >
-                    {myTacticalExposure.tier === 'danger'
-                      ? `전술 파훼 ${myTacticalExposure.exposureScore}%`
-                      : `전술 노출 ${myTacticalExposure.exposureScore}%`}
+                    전술 노출도 {myTacticalExposure.exposureScore}/100
+                    {myTacticalExposure.tier === 'danger' ? ' · 파훼 경계' : ''}
                   </span>
                 )}
             </div>
@@ -1491,14 +1524,14 @@ export function MpLeagueDashboard({
 
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             {isHost && (
-              <div className="flex items-center gap-1 rounded-lg border border-line bg-canvas px-1.5 py-1">
+              <div className="flex items-center gap-0.5 sm:gap-1 rounded-lg border border-line bg-canvas px-1 sm:px-1.5 py-0.5 sm:py-1">
                 <FastForward className="w-3 h-3 text-slate-500" />
                 {MP_LEAGUE_AUTO_MS_OPTIONS.map((ms) => (
                   <button
                     key={ms}
                     type="button"
                     onClick={() => onSetAutoMs(ms)}
-                    className={`min-h-8 rounded px-2 py-1 text-[10px] font-bold tabular-nums cursor-pointer whitespace-nowrap transition-colors duration-150 ${
+                    className={`min-h-8 rounded px-1.5 sm:px-2 py-1 text-[10px] font-bold tabular-nums cursor-pointer whitespace-nowrap transition-colors duration-150 ${
                       live.autoMs === ms
                         ? isUclStage
                           ? 'bg-sky-500/20 text-sky-200'
@@ -1568,8 +1601,8 @@ export function MpLeagueDashboard({
               className="min-h-8 inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap"
               idleClassName="border-line-strong text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
             >
-              <LogOut className="w-3 h-3" />
-              나가기
+              <LogOut className="w-3 h-3" aria-hidden />
+              <span className="sr-only sm:not-sr-only">나가기</span>
             </TwoTapConfirmButton>
           </div>
         </div>
@@ -1677,6 +1710,15 @@ export function MpLeagueDashboard({
             <Pause className="w-3.5 h-3.5 shrink-0" />
             {pauseText ?? <MpLockNotesText notes={lockNotes} />}
           </div>
+          {transferAvailable && transferMinimized && (
+            <button
+              type="button"
+              onClick={() => setMinimizedTransferKey(null)}
+              className="min-h-8 whitespace-nowrap rounded-lg border border-amber-400/45 px-2.5 py-1.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/15 cursor-pointer"
+            >
+              이적시장 열기
+            </button>
+          )}
           {canForceResume && (
             <button
               type="button"
@@ -1743,7 +1785,7 @@ export function MpLeagueDashboard({
                 className="inline-flex min-h-8 items-center gap-1 rounded-md border border-amber-400/40 bg-amber-500/[0.07] px-2.5 text-[11px] font-bold text-amber-200 transition-colors duration-150 hover:bg-amber-500/12 cursor-pointer"
               >
                 <Zap className="w-3.5 h-3.5" />
-                전술 간파 경고
+                전술 노출도
               </button>
             )}
             {softPremonitionKey && (
@@ -1851,12 +1893,12 @@ export function MpLeagueDashboard({
               </span>
               {allEliminated ? (
                 <span className="rounded-md border border-rose-500/35 bg-rose-500/15 px-1.5 py-0.5 text-[10px] font-bold text-rose-200">
-                  생존자 0명
+                  모두 탈락
                 </span>
               ) : (
                 <>
                   <span className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-200">
-                    생존자 준비 {readyCount}/{survivorHumans.length}
+                    UCL 준비 {readyCount}/{survivorHumans.length}
                   </span>
                   {survivorHumans.map((h) => {
                     const ok = hasPlayerAck(h, flow.key);
@@ -1969,10 +2011,6 @@ export function MpLeagueDashboard({
               </div>
 
               <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 space-y-3.5">
-                <div className="text-xs font-semibold text-slate-300 break-keep">
-                  첫 경기 개막 전 전술·라인업을 정비하세요. 전원 준비 완료 시 1R이 시작됩니다.
-                </div>
-
                 <div className="space-y-1.5">
                   {participants.map((h) => {
                     const ok = hasPlayerAck(h, flow.key);
@@ -2180,14 +2218,14 @@ export function MpLeagueDashboard({
           [
             {
               id: 'main' as const,
-              label: isUclKnockout ? '토너먼트 대진표' : isUclStage ? '챔스 진행' : '진행 · 결과',
+              label: isUclKnockout ? '토너먼트 대진표' : isUclStage ? 'UCL 진행' : '진행 · 결과',
             },
             {
               id: 'table' as const,
               label: isUclStage
                 ? isUclKnockout
                   ? '라운드 요약'
-                  : '리그페이즈 순위'
+                  : '순위 요약'
                 : '리그 순위표',
             },
             {
@@ -2319,18 +2357,18 @@ export function MpLeagueDashboard({
                             <>
                               <div
                                 className={`font-mono text-xs font-black tabular-nums ${
-                                  uclZoneOf(uclRankIdx + 1).rankCls
+                                  (uclRow?.played ?? 0) === 0 ? 'text-slate-400' : uclZoneOf(uclRankIdx + 1).rankCls
                                 }`}
                               >
-                                {uclRankIdx + 1}위
+                                {(uclRow?.played ?? 0) === 0 ? '-' : `${uclRankIdx + 1}위`}
                               </div>
                               <div className="text-[10px] font-bold text-slate-400 tabular-nums">
                                 {uclRow?.points ?? 0}점
                               </div>
                             </>
                           ) : (
-                            <div className="text-[10px] font-extrabold text-sky-300">
-                              {getClubUclKnockoutStatus(h.clubId).label}
+                            <div className="max-w-[4.75rem] text-[10px] font-extrabold leading-tight text-sky-300 break-keep">
+                              {getClubUclKnockoutStatus(h.clubId).label.replace(' 토너먼트', '')}
                             </div>
                           )
                         ) : (
@@ -2339,7 +2377,7 @@ export function MpLeagueDashboard({
                       ) : (
                         <>
                           <div className="font-mono text-xs font-black text-white tabular-nums">
-                            {leagueRankIdx === -1 ? '-' : `${leagueRankIdx + 1}위`}
+                            {leagueRankIdx === -1 || (leagueRow?.played ?? 0) === 0 ? '-' : `${leagueRankIdx + 1}위`}
                           </div>
                           <div className="text-[10px] font-bold text-slate-400 tabular-nums">
                             {leagueRow?.points ?? 0}점
@@ -2373,19 +2411,25 @@ export function MpLeagueDashboard({
                     </div>
                   )}
                   <div className="flex flex-wrap items-center gap-1 text-[10px] font-bold">
-                    <span className="inline-flex items-center gap-0.5 whitespace-nowrap rounded border border-line bg-canvas px-1.5 py-0.5 text-amber-200 tabular-nums">
+                    <span
+                      title="친구 감독과의 맞대결 전적"
+                      className="inline-flex items-center gap-0.5 whitespace-nowrap rounded border border-line bg-canvas px-1.5 py-0.5 text-amber-200 tabular-nums"
+                    >
                       <Swords className="w-2.5 h-2.5 text-amber-300" />
-                      {hl?.h2h.won ?? 0}승 {hl?.h2h.drawn ?? 0}무 {hl?.h2h.lost ?? 0}패
+                      맞대결 {hl?.h2h.won ?? 0}승 {hl?.h2h.drawn ?? 0}무 {hl?.h2h.lost ?? 0}패
                     </span>
-                    {safeRecent.slice(-3).map((m, idx) => (
-                      <span
-                        key={`${m.label}-${idx}`}
-                        title={m.label}
-                        className={`rounded border px-1 py-0.5 tabular-nums ${resultTone(m, h.clubId)}`}
-                      >
-                        {m.homeGoals}:{m.awayGoals}
-                      </span>
-                    ))}
+                    {safeRecent.slice(-3).map((m, idx) => {
+                      const isHome = m.homeTeamId === h.clubId;
+                      return (
+                        <span
+                          key={`${m.label}-${idx}`}
+                          title={m.label}
+                          className={`rounded border px-1 py-0.5 tabular-nums ${resultTone(m, h.clubId)}`}
+                        >
+                          {isHome ? m.homeGoals : m.awayGoals}-{isHome ? m.awayGoals : m.homeGoals}
+                        </span>
+                      );
+                    })}
                   </div>
                   {!isUclStage && nextOpp && live.stage === 'league' && (
                     <div
@@ -2396,7 +2440,7 @@ export function MpLeagueDashboard({
                       다음 {nextOpp.name}
                     </div>
                   )}
-                  {isUclStage && inUcl && live.ucl?.stage === 'league_phase' && uclRankIdx >= 0 && (
+                  {isUclStage && inUcl && live.ucl?.stage === 'league_phase' && uclRankIdx >= 0 && (uclRow?.played ?? 0) > 0 && (
                     <div className="flex items-center justify-between text-[10px]">
                       <span
                         className={`rounded border px-1.5 py-px text-[9px] font-bold ${
@@ -2425,12 +2469,12 @@ export function MpLeagueDashboard({
                     id: 'ucl',
                     label: isUclKnockout
                       ? 'UCL 토너먼트 대진표'
-                      : 'UCL 리그페이즈 순위',
+                      : 'UCL 36팀 순위표',
                   },
                   ...(isUclKnockout
-                    ? [{ id: 'lp_table' as const, label: '리그페이즈 순위' }]
+                    ? [{ id: 'lp_table' as const, label: '리그 페이즈 순위' }]
                     : []),
-                  { id: 'results', label: '최근 경기 결과' },
+                  { id: 'results', label: '친구 경기 결과' },
                   { id: 'domestic', label: '국내 리그 · 컵' },
                 ] as { id: DashTab; label: string }[])
               : ([
@@ -2529,7 +2573,7 @@ export function MpLeagueDashboard({
               uclSpots={8}
               midZoneSpots={24}
               relegationSpots={12}
-              title="UCL 리그페이즈 최종 순위 (8/8R)"
+              title="UCL 리그 페이즈 최종 순위 (8/8R)"
               topZoneLabel="1~8위 16강 직행"
               midZoneLabel="9~24위 플레이오프"
               bottomZoneLabel="25~36위 탈락"
@@ -2546,7 +2590,7 @@ export function MpLeagueDashboard({
                   uclSpots={8}
                   midZoneSpots={24}
                   relegationSpots={12}
-                  title={`UCL 리그페이즈 순위 (${displayUclLpRound}/8R)`}
+                  title={`UCL 리그 페이즈 순위 (${displayUclLpRound}/8R)`}
                   topZoneLabel="1~8위 16강 직행"
                   midZoneLabel="9~24위 플레이오프"
                   bottomZoneLabel="25~36위 탈락"
@@ -2777,6 +2821,8 @@ export function MpLeagueDashboard({
             myFormation={mySquad.formation}
             myTactic={mySquad.tactic}
             managerTraitId={mySquad.managerTraitId}
+            managerName={myHuman?.nickname}
+            managerAvatar={myHuman?.avatar}
             staffCoachId={hiredStaffCoachId}
             ffpChemPenalty={ffpChemPenalty}
             focusedPlayerIds={mine.focusedDevelopmentPlayerIds}
@@ -2795,6 +2841,7 @@ export function MpLeagueDashboard({
             onCounter={onTradeCounter}
             onSaveSquad={onSaveSquad}
             onFinish={() => onAck(flow.key)}
+            onMinimize={() => setMinimizedTransferKey(flow.key)}
           />
         )}
 
@@ -2906,7 +2953,7 @@ export function MpLeagueDashboard({
             managerOverride={
               targetHuman
                 ? {
-                    name: `${targetHuman.nickname} 감독`,
+                    name: `${formatManagerTitle(targetHuman.nickname)}`,
                     traitId:
                       targetSquad?.managerTraitId ?? targetHuman.managerTraitId,
                     avatar: targetHuman.avatar,

@@ -439,15 +439,21 @@ function buildTags(item: InterventionImpactItem, leadLabel: string, outcome: Nar
   const others = item.labels.filter((l) => l !== leadLabel);
   tags.push({ text: [leadLabel, ...others].filter(Boolean).join(' · '), tone: 'info' });
   const up = item.chancesForAfter - item.chancesAgainstAfter > item.chancesForBefore - item.chancesAgainstBefore;
+  // v12.88 a call in the first minutes has no 'before' window to compare: only what came after is shown
+  const hasBefore = item.windowBefore >= 3;
   tags.push({
-    text: `찬스 ${item.chancesForBefore}:${item.chancesAgainstBefore} → ${item.chancesForAfter}:${item.chancesAgainstAfter}`,
+    text: hasBefore
+      ? `찬스 ${item.chancesForBefore}:${item.chancesAgainstBefore} → ${item.chancesForAfter}:${item.chancesAgainstAfter}`
+      : `이후 찬스 ${item.chancesForAfter}:${item.chancesAgainstAfter}`,
     tone: up ? 'gain' : item.swing <= -0.5 ? 'cost' : 'info',
   });
   if (item.xgForAfter !== undefined && item.xgForBefore !== undefined) {
     const before = (item.xgForBefore ?? 0) - (item.xgAgainstBefore ?? 0);
     const after = (item.xgForAfter ?? 0) - (item.xgAgainstAfter ?? 0);
     tags.push({
-      text: `xG ${fmt1(item.xgForBefore)}:${fmt1(item.xgAgainstBefore)} → ${fmt1(item.xgForAfter)}:${fmt1(item.xgAgainstAfter)}`,
+      text: hasBefore
+        ? `xG ${fmt1(item.xgForBefore)}:${fmt1(item.xgAgainstBefore)} → ${fmt1(item.xgForAfter)}:${fmt1(item.xgAgainstAfter)}`
+        : `이후 xG ${fmt1(item.xgForAfter)}:${fmt1(item.xgAgainstAfter)}`,
       tone: after - before >= 0.15 ? 'gain' : after - before <= -0.15 ? 'cost' : 'info',
     });
   }

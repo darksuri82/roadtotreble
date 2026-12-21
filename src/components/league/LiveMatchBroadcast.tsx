@@ -7,6 +7,7 @@ import {
   FastForward,
   Flame,
   Lock,
+  MoreHorizontal,
   Pause,
   Play,
   Radio,
@@ -25,7 +26,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { getClubManager } from '../../data/aiManagers';
-import { FORMATION_LIST, FORMATIONS } from '../../data/formations';
+import { FORMATION_LIST, FORMATIONS, formatFormationShort } from '../../data/formations';
 import { MANAGER_TRAITS } from '../../data/managerTraits';
 import { PLAYSTYLES } from '../../data/playstyles';
 import { buildAiPlayerTacticsConfig } from '../../engine/aiPlayerTacticsEngine';
@@ -44,9 +45,16 @@ import {
   resolvePitchFinalTheme,
 } from '../../engine/pitchSimEngine';
 import type { PitchSimLiveMetrics } from '../../engine/pitchSimTypes';
-import { applyLiveSecondHalf, countRecordGoals } from '../../engine/liveResolveMerge';
-import type { LiveHalfOutcome } from '../../engine/liveResolveMerge';
-import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
+import {
+  applyLiveExtraTimeHalf,
+  applyLiveSecondHalf,
+  countRecordGoals,
+  isInLivePeriod,
+  LIVE_PERIOD_END_MINUTE,
+  LIVE_PERIOD_START_MINUTE,
+} from '../../engine/liveResolveMerge';
+import type { LiveHalfOutcome, LivePeriod } from '../../engine/liveResolveMerge';
+import { hideShootoutScore, restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { isLiveResolvedEventType } from '../../engine/pitchLiveResolve';
 import { PitchRenderAssetCache, resolveMatchKitColors } from '../../engine/pitchPixelSprites';
 import {
@@ -68,6 +76,8 @@ import {
   evaluateUnifiedTacticalMatchup,
 } from '../../engine/unifiedTacticsEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
+import { evaluatePositionFit } from '../../engine/positionEngine';
 import { useGame } from '../../store/GameContext';
 import type { PlayerConditionMap } from '../../types/condition';
 import type {
@@ -84,6 +94,7 @@ import type {
   LiveEncouragementRecord,
   LiveFocusId,
   LiveHalftimeState,
+  LivePeriodMetrics,
   LiveSubRecord,
   LiveTempoMode,
   LiveTouchlineDirectives,
@@ -97,6 +108,8 @@ import type { PlayerRoleId, PlayerTacticsConfig, TeamStyleTweaks } from '../../t
 import type { PlayerTacticsEdit } from '../../engine/mpTacticsSync';
 import { LiveRoleQuickPanel } from '../tactics/LiveRoleQuickPanel';
 import { ClubTag } from '../common/ClubTag';
+import { MomNameRating } from '../common/MomNameRating';
+import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PenaltyShootoutVisual } from '../common/PenaltyShootoutVisual';
 import { PitchBoard } from '../common/PitchBoard';
@@ -142,6 +155,8 @@ import type { PitchEncourageCue } from '../../engine/pitchEncourageFx';
 import type { PitchFullscreenHudSlot, PitchLiveHalfReport } from './PitchMatch2D';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
 import { isTwoLegTieLevel } from '../../engine/twoLegTieRules';
+import { formatManagerTitle } from '../../utils/managerTitle';
+import { displayTeamIdForEvent } from '../../utils/matchEventTeam';
 
 export interface LiveMatchBroadcastOverride {
   state: {
@@ -169,6 +184,7 @@ export interface LiveMatchBroadcastOverride {
     name: string;
     ovr: number;
     traitId: ManagerTraitId;
+    isHuman?: boolean;
   };
   isSpectator?: boolean;
   spectatorStatus?: {
@@ -319,6 +335,8 @@ function internShallowRecord<T extends object>(slot: string, next: T | undefined
 const DEFAULT_TOUCHLINE_DIRECTIVES: LiveTouchlineDirectives = { tempo: 'balanced', manMark: null };
 /** v12.77 the longest the 90' call waits for a mid-half order the host is still playing */
 const MP_FULL_TIME_HOLD_MAX_MS = 6000;
+/** v12.87 the minute each live period's clock kicks off at (a later start is a join from the stream) */
+const LIVE_PERIOD_KICKOFF_MINUTE: Readonly<Record<LivePeriod, number>> = { 1: 0, 2: 46, 3: 91, 4: 106 };
 const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
 /** v12.76 the opponent side's chemistry for the pitch, recomputed only when its inputs change. */
 function internChemistry(slot: string, args: Parameters<typeof calculateChemistry>): ReturnType<typeof calculateChemistry> {
@@ -394,6 +412,18 @@ export function shouldRenderLiveMatchBroadcast(
 ): liveHalftime is LiveHalftimeState {
   return Boolean(liveHalftime && !liveHalftime.streamAutoMode);
 }
+
+const LOCKER_SUB_HELP = [
+  '선발 ↔ 선발: 누르기·끌기로 즉시 위치 변경 (교체 차감 없음)',
+  '선발 ↔ 벤치: 확인창을 거쳐 교체',
+  '경기가 끝나면 원래 선발로 자동 복원',
+];
+const LIVE_SUB_HELP = [
+  '선발끼리 누르기·끌기: 위치만 변경, 교체 차감 없음',
+  '선발 ↔ 벤치: 교체 1장 사용',
+  '확정하면 일시정지가 풀리고 경기 재개',
+  '경기가 끝나면 원래 선발로 자동 복원',
+];
 
 export function LiveMatchBroadcast({
   clubsById,
@@ -492,6 +522,7 @@ export function LiveMatchBroadcast({
     outPlayer: Player;
     inPlayer: Player;
     slotLabel: string;
+    slotSubPosition: SubPosition | null;
   } | null>(null);
   const [htNotice, setHtNotice] = useState<string | null>(null);
   const [lockerTab, setLockerTab] = useState<'team' | 'player'>('team');
@@ -521,6 +552,30 @@ export function LiveMatchBroadcast({
       slotIndex: number;
     }[]
   >([]);
+  const closeHtSubConfirm = useCallback(() => setPendingHtSubConfirm(null), []);
+  // v12.88 the phone header's 진행 menu: open for the phase it was opened in only
+  const [headerMorePhase, setHeaderMorePhase] = useState<string | null>(null);
+  const headerMoreRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (headerMorePhase === null) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (headerMoreRef.current && !headerMoreRef.current.contains(e.target as Node)) setHeaderMorePhase(null);
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setHeaderMorePhase(null);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [headerMorePhase]);
+  const closeLiveSubPanel = useCallback(() => {
+    setPendingLiveSubs([]);
+    setLiveSubPick(null);
+    setLiveSubOpen(false);
+  }, []);
   // v12.78 the tapped strip card (its quick panel lives for the phase it was opened in)
   const [quickPick, setQuickPick] = useState<{ playerId: string; phase: string } | null>(null);
   // v12.78 the assistant's memory for this fixture (when he last spoke, who the manager kept on)
@@ -741,13 +796,24 @@ export function LiveMatchBroadcast({
 
   // v12.55 a half watched on the pitch is played for real: its goals / saves / chances are the pitch's,
   // and they become the match record. v12.86 also a half joined midway from the match stream: the
-  // record stands up to the minute it was joined at, the pitch decides the rest.
+  // record stands up to the minute it was joined at, the pitch decides the rest. v12.87 the halves of
+  // extra time too (from the counts they kicked off with; an older save without them plays it as before).
+  const liveEtBase: LivePeriodMetrics | undefined =
+    phase === 'extra_time'
+      ? halftime?.etBaseMetrics?.at90
+      : phase === 'extra_time_2'
+        ? halftime?.etBaseMetrics?.at105
+        : undefined;
   const liveResolveActive = Boolean(
-    applyLiveHalfOutcome && (phase === 'first_half' || phase === 'second_half'),
+    applyLiveHalfOutcome &&
+      (phase === 'first_half' ||
+        phase === 'second_half' ||
+        ((phase === 'extra_time' || phase === 'extra_time_2') && liveEtBase)),
   );
-  const liveResolveHalf: 1 | 2 = phase === 'second_half' ? 2 : 1;
+  const liveResolveHalf: LivePeriod =
+    phase === 'second_half' ? 2 : phase === 'extra_time' ? 3 : phase === 'extra_time_2' ? 4 : 1;
   const liveJoinMinute =
-    liveResolveActive && phaseClockBounds.startMinute > (phase === 'second_half' ? 46 : 0)
+    liveResolveActive && phaseClockBounds.startMinute > LIVE_PERIOD_KICKOFF_MINUTE[liveResolveHalf]
       ? phaseClockBounds.startMinute
       : null;
   const [liveHalfEventsState, setLiveHalfEventsState] = useState<{
@@ -908,7 +974,7 @@ export function LiveMatchBroadcast({
     let liveOutcome: LiveHalfOutcome | null = null;
     if (live && liveResolveActive && applyLiveHalfOutcome && liveAppliedSessionRef.current !== simSessionKey) {
       liveAppliedSessionRef.current = simSessionKey;
-      liveOutcome = buildLiveHalfOutcome(phase === 'second_half' ? 90 : 45, live.events, live.metrics, live.trace);
+      liveOutcome = buildLiveHalfOutcome(LIVE_PERIOD_END_MINUTE[liveResolveHalf], live.events, live.metrics, live.trace);
       applyLiveHalfOutcome(liveOutcome);
     }
 
@@ -942,7 +1008,23 @@ export function LiveMatchBroadcast({
 
     if (phase === 'extra_time_2') {
       setMinute(120);
-      if (halftime.fullMatchResult?.extraTime?.penalties) {
+      // v12.87 a live extra time goes to the spot when the pitch's 120' score leaves the tie level (the
+      // shoot-out itself is rolled when the half is written in)
+      const etBase = halftime.etBaseMetrics?.at105;
+      const liveEt =
+        liveOutcome && halftime.fullMatchResult && etBase
+          ? applyLiveExtraTimeHalf(halftime.fullMatchResult, liveOutcome, etBase)
+          : null;
+      const toPenalties = liveEt
+        ? isTwoLegTieLevel({
+            aggHomeBefore: halftime.aggHomeBeforeMatch,
+            aggAwayBefore: halftime.aggAwayBeforeMatch,
+            homeGoals: liveEt.homeGoals,
+            awayGoals: liveEt.awayGoals,
+            awayGoalsRule: halftime.awayGoalsRule,
+          })
+        : Boolean(halftime.fullMatchResult?.extraTime?.penalties);
+      if (toPenalties) {
         halfCompleteTimerRef.current = window.setTimeout(() => {
           enterPenaltyShootout();
         }, 440);
@@ -958,6 +1040,7 @@ export function LiveMatchBroadcast({
     enterEtHalftimeLocker,
     enterPenaltyShootout,
     liveResolveActive,
+    liveResolveHalf,
     applyLiveHalfOutcome,
     simSessionKey,
     buildLiveHalfOutcome,
@@ -984,7 +1067,7 @@ export function LiveMatchBroadcast({
           // (v12.86 a half joined midway keeps the record's up to the minute it was joined at)
           if (
             liveResolveActive &&
-            ev.half === liveResolveHalf &&
+            isInLivePeriod(ev, liveResolveHalf) &&
             isLiveResolvedEventType(ev.type) &&
             (liveJoinMinute === null || ev.minute > liveJoinMinute)
           ) {
@@ -1011,6 +1094,19 @@ export function LiveMatchBroadcast({
             }
             return false;
           }
+          // v12.88 the 45'/90'/105'/120' whistle line waits for the whistle (not the minute: added time
+          // is still being played at 45')
+          if (ev.type === 'halftime' || ev.type === 'fulltime') {
+            if (ev.minute < minute) return true;
+            return (
+              ev.minute <= minute &&
+              (halfCompleted ||
+                phase === 'halftime' ||
+                phase === 'extra_time_break' ||
+                phase === 'extra_time_ht' ||
+                phase === 'penalties')
+            );
+          }
           return ev.minute <= minute;
         })
         .map(({ ev }) => ev);
@@ -1018,13 +1114,15 @@ export function LiveMatchBroadcast({
     // is listed before the whistle
     const homeId = halftime?.homeTeamId ?? '';
     const awayId = halftime?.awayTeamId ?? '';
-    if (liveHalfEvents.length === 0) return restampScoreLines(recorded, homeId, awayId);
-    return restampScoreLines(
-      sortRecordEvents([...recorded, ...liveHalfEvents.map((e) => e.event)]),
-      homeId,
-      awayId,
-    );
+    const listed =
+      liveHalfEvents.length === 0
+        ? restampScoreLines(recorded, homeId, awayId)
+        : restampScoreLines(sortRecordEvents([...recorded, ...liveHalfEvents.map((e) => e.event)]), homeId, awayId);
+    // v12.87 the 120' line keeps the shoot-out's score to itself until the last kick is shown
+    return phase === 'penalties' && revealedPenKicks < totalPenKicks ? hideShootoutScore(listed) : listed;
   }, [
+    revealedPenKicks,
+    totalPenKicks,
     halftime?.homeTeamId,
     halftime?.awayTeamId,
     indexedEvents,
@@ -1054,6 +1152,9 @@ export function LiveMatchBroadcast({
     },
     [override, gameCtx],
   );
+  // v12.88 Esc closes the bench-sub confirm and the live-sub pause, like every other modal
+  useModalEscape(closeHtSubConfirm, pendingHtSubConfirm !== null, undefined, { historyBack: false });
+  useModalEscape(closeLiveSubPanel, liveSubOpen && pendingHtSubConfirm === null, undefined, { historyBack: false });
   if (!halftime) return null;
 
   const home = clubsById[halftime.homeTeamId];
@@ -1158,33 +1259,71 @@ export function LiveMatchBroadcast({
     halftime.awayTeamId,
   );
   // v12.86 a half joined midway starts from the record's share of the minutes before the join (the
-  // stream's counts), so the pitch adds to them and the half's record reads one count
+  // stream's counts), so the pitch adds to them and the half's record reads one count. v12.87 each live
+  // period goes from its kick-off counts (start) to the record's counts at its end: the first half from
+  // nothing to the half-time counts, the second from those to full time, extra time from the counts it
+  // kicked off with (`etBaseMetrics`) to the record's.
+  const periodStartCounts: LivePeriodMetrics | null =
+    liveResolveHalf === 1
+      ? null
+      : liveResolveHalf === 2
+        ? {
+            homeShots: halftime.homeShots,
+            awayShots: halftime.awayShots,
+            homeShotsOnTarget: halftime.homeShotsOnTarget,
+            awayShotsOnTarget: halftime.awayShotsOnTarget,
+            homeXg: halftime.homeXg,
+            awayXg: halftime.awayXg,
+            homePossession: halftime.homePossession,
+          }
+        : (liveEtBase ?? null);
+  const periodEndCounts: LivePeriodMetrics =
+    liveResolveHalf === 1 || !fullResult
+      ? {
+          homeShots: halftime.homeShots,
+          awayShots: halftime.awayShots,
+          homeShotsOnTarget: halftime.homeShotsOnTarget,
+          awayShotsOnTarget: halftime.awayShotsOnTarget,
+          homeXg: halftime.homeXg,
+          awayXg: halftime.awayXg,
+          homePossession: halftime.homePossession,
+        }
+      : {
+          homeShots: fullResult.homeShots,
+          awayShots: fullResult.awayShots,
+          homeShotsOnTarget: fullResult.homeShotsOnTarget,
+          awayShotsOnTarget: fullResult.awayShotsOnTarget,
+          homeXg: fullResult.homeXg,
+          awayXg: fullResult.awayXg,
+          homePossession: fullResult.homePossession,
+        };
   const joinShare =
     liveJoinMinute === null
       ? 0
-      : phase === 'second_half'
-        ? Math.min(1, Math.max(0, (liveJoinMinute - 45) / 45))
-        : Math.min(1, Math.max(0, liveJoinMinute / 45));
-  const joinCount = (htVal: number, ftVal: number | undefined) =>
-    phase === 'second_half' ? htVal + Math.max(0, (ftVal ?? htVal) - htVal) * joinShare : htVal * joinShare;
+      : Math.min(
+          1,
+          Math.max(
+            0,
+            (liveJoinMinute - LIVE_PERIOD_START_MINUTE[liveResolveHalf]) /
+              (LIVE_PERIOD_END_MINUTE[liveResolveHalf] - LIVE_PERIOD_START_MINUTE[liveResolveHalf]),
+          ),
+        );
+  const joinCount = (key: Exclude<keyof LivePeriodMetrics, 'homePossession'>) => {
+    const from = periodStartCounts ? periodStartCounts[key] : 0;
+    return from + Math.max(0, periodEndCounts[key] - from) * joinShare;
+  };
   const joinedMetrics: Partial<PitchSimLiveMetrics> | undefined =
     liveJoinMinute === null
       ? undefined
       : (() => {
-          const hs = Math.max(goalsBeforePitch.home, Math.round(joinCount(halftime.homeShots, fullResult?.homeShots)));
-          const as = Math.max(goalsBeforePitch.away, Math.round(joinCount(halftime.awayShots, fullResult?.awayShots)));
-          const hsot = Math.min(
-            hs,
-            Math.max(goalsBeforePitch.home, Math.round(joinCount(halftime.homeShotsOnTarget, fullResult?.homeShotsOnTarget))),
-          );
-          const asot = Math.min(
-            as,
-            Math.max(goalsBeforePitch.away, Math.round(joinCount(halftime.awayShotsOnTarget, fullResult?.awayShotsOnTarget))),
-          );
-          const poss =
-            phase === 'second_half' && fullResult
-              ? halftime.homePossession + (fullResult.homePossession - halftime.homePossession) * joinShare
-              : halftime.homePossession;
+          const hs = Math.max(goalsBeforePitch.home, Math.round(joinCount('homeShots')));
+          const as = Math.max(goalsBeforePitch.away, Math.round(joinCount('awayShots')));
+          const hsot = Math.min(hs, Math.max(goalsBeforePitch.home, Math.round(joinCount('homeShotsOnTarget'))));
+          const asot = Math.min(as, Math.max(goalsBeforePitch.away, Math.round(joinCount('awayShotsOnTarget'))));
+          const poss = periodStartCounts
+            ? periodStartCounts.homePossession +
+              (periodEndCounts.homePossession - periodStartCounts.homePossession) * joinShare
+            : halftime.homePossession;
           return {
             homePossession: Math.round(poss),
             homeShots: hs,
@@ -1193,27 +1332,40 @@ export function LiveMatchBroadcast({
             awayShotsOnTarget: asot,
             homeSaves: Math.max(0, asot - goalsBeforePitch.away),
             awaySaves: Math.max(0, hsot - goalsBeforePitch.home),
-            homeXg: Math.round(joinCount(halftime.homeXg, fullResult?.homeXg) * 100) / 100,
-            awayXg: Math.round(joinCount(halftime.awayXg, fullResult?.awayXg) * 100) / 100,
+            homeXg: Math.round(joinCount('homeXg') * 100) / 100,
+            awayXg: Math.round(joinCount('awayXg') * 100) / 100,
           };
         })();
   const initialMetricsForPhase: Partial<PitchSimLiveMetrics> | undefined = internShallowRecord(
     'initialMetrics',
     joinedMetrics
       ? joinedMetrics
-      : isPostFirstHalf
-      ? {
-          homePossession: halftime.homePossession,
-          homeShots: halftime.homeShots,
-          awayShots: halftime.awayShots,
-          homeShotsOnTarget: halftime.homeShotsOnTarget,
-          awayShotsOnTarget: halftime.awayShotsOnTarget,
-          homeSaves: Math.max(0, halftime.awayShotsOnTarget - halftime.awayGoals),
-          awaySaves: Math.max(0, halftime.homeShotsOnTarget - halftime.homeGoals),
-          homeXg: halftime.homeXg,
-          awayXg: halftime.awayXg,
-        }
-      : undefined,
+      : liveResolveActive && liveEtBase
+        ? {
+            // v12.87 a live extra-time half kicks off from the match's counts at 90' / 105'
+            homePossession: liveEtBase.homePossession,
+            homeShots: liveEtBase.homeShots,
+            awayShots: liveEtBase.awayShots,
+            homeShotsOnTarget: liveEtBase.homeShotsOnTarget,
+            awayShotsOnTarget: liveEtBase.awayShotsOnTarget,
+            homeSaves: Math.max(0, liveEtBase.awayShotsOnTarget - goalsBeforePitch.away),
+            awaySaves: Math.max(0, liveEtBase.homeShotsOnTarget - goalsBeforePitch.home),
+            homeXg: liveEtBase.homeXg,
+            awayXg: liveEtBase.awayXg,
+          }
+        : isPostFirstHalf
+          ? {
+              homePossession: halftime.homePossession,
+              homeShots: halftime.homeShots,
+              awayShots: halftime.awayShots,
+              homeShotsOnTarget: halftime.homeShotsOnTarget,
+              awayShotsOnTarget: halftime.awayShotsOnTarget,
+              homeSaves: Math.max(0, halftime.awayShotsOnTarget - halftime.awayGoals),
+              awaySaves: Math.max(0, halftime.homeShotsOnTarget - halftime.homeGoals),
+              homeXg: halftime.homeXg,
+              awayXg: halftime.awayXg,
+            }
+          : undefined,
   );
 
   const activeSimMetrics =
@@ -1729,6 +1881,7 @@ export function LiveMatchBroadcast({
       outPlayer,
       inPlayer,
       slotLabel,
+      slotSubPosition: formationSlots[starterIdx]?.subPosition ?? null,
     });
   };
 
@@ -1761,7 +1914,7 @@ export function LiveMatchBroadcast({
       setSubbedInIds((prev) => [...prev, inPlayer.id]);
     }
     swapSquadPositions(from, to);
-    setHtNotice(`교체 완료: OUT ${outPlayer.name} → IN ${inPlayer.name}`);
+    setHtNotice(`교체 완료 ${outPlayer.name} → ${inPlayer.name}`);
     setPendingHtSubConfirm(null);
   };
 
@@ -1783,6 +1936,7 @@ export function LiveMatchBroadcast({
       outPlayer,
       inPlayer,
       slotLabel,
+      slotSubPosition: formationSlots[starterIndex]?.subPosition ?? null,
     });
   };
 
@@ -1972,6 +2126,13 @@ export function LiveMatchBroadcast({
     setDraftBench(nextB);
     setPendingLiveSubs((prev) => prev.filter((_, i) => i !== idxToRemove));
     setLiveSubPick(null);
+  };
+
+  /** v12.88 the OVR the player has in that slot (with the off-position penalty), base OVR in brackets when it differs */
+  const formatSlotOvr = (player: Player, slotSubPosition: SubPosition | null): string => {
+    if (!slotSubPosition) return String(player.ovr);
+    const fit = evaluatePositionFit(player, slotSubPosition, state.manager.traitId);
+    return fit.effectiveOvr === player.ovr ? String(player.ovr) : `${fit.effectiveOvr} (${player.ovr})`;
   };
 
   const handleConfirmLiveSubs = () => {
@@ -3255,13 +3416,10 @@ export function LiveMatchBroadcast({
   const revealedKicks = penaltiesData
     ? penaltiesData.kicks.slice(0, revealedPenKicks)
     : [];
-  const homePenKicks = revealedKicks.filter((k) => k.teamId === home.id);
-  const awayPenKicks = revealedKicks.filter((k) => k.teamId === away.id);
   const livePenHomeScore =
     revealedKicks[revealedKicks.length - 1]?.homeScoreAfter ?? 0;
   const livePenAwayScore =
     revealedKicks[revealedKicks.length - 1]?.awayScoreAfter ?? 0;
-  const latestPenKick = revealedKicks[revealedKicks.length - 1] ?? null;
 
   const modalFrameClass =
     finalTheme === 'ucl_final'
@@ -3269,6 +3427,44 @@ export function LiveMatchBroadcast({
       : finalTheme === 'cup_final'
         ? 'modal-panel--gold'
         : '';
+  const showSkipToHalftime =
+    phase === 'first_half' && (lockedSpeed === undefined || Boolean(override?.catchUpAvailable));
+  const showSkipToEtHalftime =
+    phase === 'extra_time' && (lockedSpeed === undefined || Boolean(override?.catchUpAvailable));
+  const handleSkipToEtHalftime = () => {
+    setHighlightActive(false);
+    setMinute(105);
+    enterEtHalftimeLocker();
+  };
+  const showInstantFinish =
+    !isSecondHalfDone && phase !== 'penalties' && !override?.disableInstantFinish && !isSpotlightMandatoryLive2D;
+  const showPause75Toggle = canUsePause75 && phase === 'second_half' && !isSecondHalfDone && minute < PAUSE75_MINUTE;
+  const headerOverflowActions: { id: string; label: string; icon: ReactNode; run: () => void; pressed?: boolean }[] = [
+    ...(showPause75Toggle
+      ? [{
+          id: 'p75',
+          label: `${PAUSE75_MINUTE}분 자동 정지`,
+          icon: <Pause className="h-3.5 w-3.5" />,
+          run: togglePause75,
+          pressed: pause75Enabled,
+        }]
+      : []),
+    ...(showSkipToHalftime
+      ? [{ id: 'ht', label: lockedSpeed !== undefined ? '하프타임으로 (상대 대기)' : '하프타임으로', icon: <Pause className="h-3.5 w-3.5" />, run: handleSkipToHalftime }]
+      : []),
+    ...(showSkipToEtHalftime
+      ? [{ id: 'etht', label: '연장 하프타임으로', icon: <Pause className="h-3.5 w-3.5" />, run: handleSkipToEtHalftime }]
+      : []),
+    ...(showInstantFinish
+      ? [{ id: 'instant', label: '즉시 결과 보기', icon: <FastForward className="h-3.5 w-3.5" />, run: handleInstantFinish }]
+      : []),
+  ];
+  // while the ball is live the phone header folds every skip action into the menu (speed, sound and the
+  // sub button need the row); in a locker room a single skip action stays a plain button
+  const foldHeaderActions = headerOverflowActions.length >= (isLivePlayPhase && !isSecondHalfDone ? 1 : 2);
+  const foldCls = foldHeaderActions ? ' max-sm:hidden' : '';
+  const headerMoreOpen = headerMorePhase === phase && foldHeaderActions;
+
   const topBarClass =
     finalTheme === 'ucl_final'
       ? 'border-amber-400/30 bg-canvas'
@@ -3290,9 +3486,11 @@ export function LiveMatchBroadcast({
               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-black tracking-wide ${
                 isLockerPhase
                   ? 'border-amber-400/50 bg-amber-500/15 text-amber-200'
-                  : phase === 'penalties'
+                  : phase === 'penalties' && !isPenaltiesDone
                     ? 'border-purple-400/50 bg-purple-500/15 text-purple-200'
-                    : liveSubOpen
+                    : phase === 'penalties'
+                      ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
+                      : liveSubOpen
                       ? 'border-sky-400/50 bg-sky-500/15 text-sky-200'
                       : isSecondHalfDone
                         ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-300'
@@ -3300,20 +3498,20 @@ export function LiveMatchBroadcast({
               }`}
             >
               {phase === 'halftime' ? (
-                'HALF TIME'
+                '하프타임'
               ) : phase === 'extra_time_break' ? (
-                'ET BREAK'
+                '연장 준비'
               ) : phase === 'extra_time_ht' ? (
-                'ET HALF TIME'
+                '연장 하프타임'
               ) : phase === 'penalties' ? (
-                'PENALTIES'
+                isPenaltiesDone ? `경기 종료 · PK ${livePenHomeScore}:${livePenAwayScore}` : '승부차기'
               ) : liveSubOpen ? (
                 <>
                   <Pause className="w-3 h-3" />
-                  PAUSED
+                  일시중지
                 </>
               ) : isSecondHalfDone ? (
-                'FULL TIME'
+                '경기 종료'
               ) : (
                 <>
                   <Radio className="w-3 h-3 animate-pulse" />
@@ -3323,7 +3521,7 @@ export function LiveMatchBroadcast({
             </span>
             {isFinalShowcase && (
               <span className="whitespace-nowrap rounded border border-amber-400/50 bg-amber-400/15 px-1.5 py-0.5 text-[10px] font-black tracking-wide text-amber-200">
-                {finalTheme === 'ucl_final' ? 'UCL FINAL' : 'CUP FINAL'}
+                {finalTheme === 'ucl_final' ? 'UCL 결승' : '컵 결승'}
               </span>
             )}
             {activeSpotlight && (
@@ -3334,7 +3532,8 @@ export function LiveMatchBroadcast({
             <span className="font-display whitespace-nowrap text-sm font-bold text-white tabular-nums">
               {competitionTitle} · {clockLabel}
             </span>
-            <span className="inline-flex items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-[11px] font-black text-slate-100 tabular-nums whitespace-nowrap">
+            {/* v12.88 phones read the score from the scoreboard right below: no second copy up here */}
+            <span className="inline-flex items-center gap-1 rounded border border-line bg-canvas px-1.5 py-0.5 text-[11px] font-black text-slate-100 tabular-nums whitespace-nowrap max-sm:hidden">
               <span className={home.isUser ? 'text-emerald-300' : 'text-slate-200'}>
                 {home.shortName}
               </span>
@@ -3345,11 +3544,15 @@ export function LiveMatchBroadcast({
                 {away.shortName}
               </span>
             </span>
-            {highlightActive && (
-              <span className="hud-chip border-amber-400/45 bg-amber-400/15 text-amber-200">
-                결정적 찬스
-              </span>
-            )}
+            {/* v12.88 the slot is always kept, so the pitch under the header never jumps when it lights */}
+            <span
+              aria-hidden={!highlightActive}
+              className={`hud-chip border-amber-400/45 bg-amber-400/15 text-amber-200 transition-opacity duration-200 ${
+                highlightActive ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              결정적 찬스
+            </span>
           </div>
 
           {/* Speed Controls + Live Sub + Instant Finish */}
@@ -3371,7 +3574,7 @@ export function LiveMatchBroadcast({
                       key={spd}
                       type="button"
                       onClick={() => setSpeed(spd)}
-                      className={`min-h-7 rounded border px-2.5 py-1 font-bold transition-colors duration-150 cursor-pointer ${
+                      className={`min-h-8 rounded border px-2 sm:px-2.5 py-1 font-bold transition-colors duration-150 cursor-pointer ${
                         speed === spd
                           ? 'border-emerald-400/70 bg-emerald-500/20 text-white'
                           : 'border-slate-700/80 bg-canvas text-slate-200 hover:border-slate-500 hover:text-white'
@@ -3383,21 +3586,21 @@ export function LiveMatchBroadcast({
                 </div>
               ))}
 
-            {canUsePause75 && (phase === 'first_half' || phase === 'second_half') && !isSecondHalfDone && (
+            {showPause75Toggle && (
               <button
                 id="live-pause75-toggle"
                 type="button"
                 onClick={togglePause75}
                 aria-pressed={pause75Enabled}
                 title={`후반 ${PAUSE75_MINUTE}분에 중계를 한 번 멈춥니다`}
-                className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded border px-2 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors duration-150 cursor-pointer ${
+                className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded border px-2 text-[11px] font-bold whitespace-nowrap tabular-nums transition-colors duration-150 cursor-pointer${foldCls} ${
                   pause75Enabled
                     ? 'border-amber-400/60 bg-amber-500/12 text-amber-100'
                     : 'border-slate-700/80 bg-canvas text-slate-400 hover:text-slate-200'
                 }`}
               >
                 <Pause className="h-3 w-3" />
-                {PAUSE75_MINUTE}' 정지
+                {PAUSE75_MINUTE}분 자동 정지
               </button>
             )}
 
@@ -3433,31 +3636,32 @@ export function LiveMatchBroadcast({
                 className="btn-ghost min-h-8 border-sky-400/60 px-2.5 text-xs text-sky-200 hover:bg-sky-500/15 tabular-nums"
               >
                 <ArrowLeftRight className="w-3.5 h-3.5" />
-                {subsRemaining > 0
-                  ? `선수 교체 · 위치 (${subsUsed}/${MAX_MATCH_SUBS})`
-                  : `포지션 변경 (${subsUsed}/${MAX_MATCH_SUBS})`}
+                <span className="max-sm:hidden">
+                  {subsRemaining > 0
+                    ? `선수 교체 · 위치 (${subsUsed}/${maxSubsAllowed})`
+                    : `포지션 변경 (${subsUsed}/${maxSubsAllowed})`}
+                </span>
+                <span className="sm:hidden">
+                  {subsRemaining > 0 ? '교체' : '위치'} {subsUsed}/{maxSubsAllowed}
+                </span>
               </button>
             )}
 
-            {phase === 'first_half' && (lockedSpeed === undefined || override?.catchUpAvailable) && (
+            {showSkipToHalftime && (
               <button
                 type="button"
                 onClick={handleSkipToHalftime}
-                className="btn-ghost min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200"
+                className={`btn-ghost min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200${foldCls}`}
               >
                 {lockedSpeed !== undefined ? '상대 대기 중 · 하프타임으로' : '하프타임으로'}
               </button>
             )}
 
-            {phase === 'extra_time' && (lockedSpeed === undefined || override?.catchUpAvailable) && (
+            {showSkipToEtHalftime && (
               <button
                 type="button"
-                onClick={() => {
-                  setHighlightActive(false);
-                  setMinute(105);
-                  enterEtHalftimeLocker();
-                }}
-                className="btn-ghost min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200"
+                onClick={handleSkipToEtHalftime}
+                className={`btn-ghost min-h-8 px-2.5 text-xs hover:border-amber-400/50 hover:text-amber-200${foldCls}`}
               >
                 연장 하프타임으로
               </button>
@@ -3496,21 +3700,70 @@ export function LiveMatchBroadcast({
               (isSpotlightMandatoryLive2D ? (
                 <span
                   id="spotlight-broadcast-2d-lock-chip"
-                  className="hud-chip border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 whitespace-nowrap"
+                  title="빅매치는 결과 건너뛰기 없이 직접 지휘합니다"
+                  className="hud-chip inline-flex items-center gap-1 border-amber-400/45 bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-200 whitespace-nowrap"
                 >
-                  🔒 빅매치 2D 직접 지휘
+                  <Lock className="h-3 w-3" />
+                  빅매치 직접 지휘
                 </span>
               ) : (
                 <button
                   id="instant-match-result-btn"
                   type="button"
                   onClick={handleInstantFinish}
-                  className="btn-ghost min-h-8 px-2.5 text-xs hover:border-emerald-400/60 hover:text-emerald-300"
+                  className={`btn-ghost min-h-8 px-2.5 text-xs hover:border-emerald-400/60 hover:text-emerald-300${foldCls}`}
                 >
                   <FastForward className="w-3.5 h-3.5" />
                   즉시 결과 보기
                 </button>
               ))}
+
+            {/* v12.88 phones fold the skip actions into one menu so the header keeps to two rows */}
+            {foldHeaderActions && (
+              <div ref={headerMoreRef} className="relative sm:hidden">
+                <button
+                  id="live-header-more-btn"
+                  type="button"
+                  aria-label="진행 메뉴"
+                  aria-expanded={headerMoreOpen}
+                  onClick={() => setHeaderMorePhase((p) => (p === phase ? null : phase))}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded border border-slate-700/80 bg-canvas text-slate-300 transition-colors duration-150 hover:text-white cursor-pointer touch-manipulation"
+                >
+                  <MoreHorizontal className="h-4 w-4" />
+                </button>
+                {headerMoreOpen && (
+                  <div className="pop-in absolute right-0 top-full z-[70] mt-1 w-44 space-y-0.5 rounded-lg border border-line-strong bg-panel p-1 shadow-2xl">
+                    {headerOverflowActions.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        aria-pressed={a.pressed}
+                        onClick={() => {
+                          // a toggle keeps the menu open so its new state is seen
+                          if (a.pressed === undefined) setHeaderMorePhase(null);
+                          a.run();
+                        }}
+                        className={`flex min-h-9 w-full items-center gap-1.5 rounded px-2.5 text-left text-xs font-bold transition-colors duration-150 hover:bg-raised cursor-pointer ${
+                          a.pressed ? 'text-amber-100' : 'text-slate-200 hover:text-white'
+                        }`}
+                      >
+                        {a.icon}
+                        <span className="min-w-0 flex-1">{a.label}</span>
+                        {a.pressed !== undefined && (
+                          <span
+                            className={`rounded border px-1 text-[10px] ${
+                              a.pressed ? 'border-amber-400/60 bg-amber-500/15 text-amber-100' : 'border-line text-slate-500'
+                            }`}
+                          >
+                            {a.pressed ? '켜짐' : '꺼짐'}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {isSecondHalfDone && (
               <button
@@ -3519,7 +3772,7 @@ export function LiveMatchBroadcast({
                 onClick={() => commitLiveMatch()}
                 className="btn-primary min-h-8 px-4 text-xs"
               >
-                {override?.commitButtonLabel ?? '경기 종료 · 결과 확정 →'}
+                {override?.commitButtonLabel ?? '결과 확정 →'}
               </button>
             )}
           </div>
@@ -3584,8 +3837,10 @@ export function LiveMatchBroadcast({
                       className={`truncate text-[11px] sm:text-sm font-bold ${
                         home.isUser ? 'text-sky-200' : 'text-slate-200'
                       }`}
+                      title={home.name}
                     >
-                      {home.name}
+                      <span className="sm:hidden">{home.shortName}</span>
+                      <span className="max-sm:hidden">{home.name}</span>
                     </span>
                   </div>
                   <div className="truncate text-[9px] sm:text-[10px] text-slate-400">
@@ -3656,8 +3911,10 @@ export function LiveMatchBroadcast({
                       className={`truncate text-[11px] sm:text-sm font-bold ${
                         away.isUser ? 'text-sky-200' : 'text-slate-200'
                       }`}
+                      title={away.name}
                     >
-                      {away.name}
+                      <span className="sm:hidden">{away.shortName}</span>
+                      <span className="max-sm:hidden">{away.name}</span>
                     </span>
                     <PitchKitDualSwatch
                       shirt={pitchKits.away.primary}
@@ -3775,157 +4032,30 @@ export function LiveMatchBroadcast({
           </div>
 
           {/* PENALTY SHOOTOUT INTERACTIVE PANEL */}
-          {phase === 'penalties' && penaltiesData && (() => {
-            const isUclBroadcast =
-              halftime.competition === 'ucl' ||
-              (halftime.competitionLabel ?? '').toUpperCase().includes('UCL') ||
-              (halftime.competitionLabel ?? '').includes('챔피언스');
-
-            if (isUclBroadcast) {
-              return (
-                <PenaltyShootoutVisual
-                  homeClub={home}
-                  awayClub={away}
-                  homeTeamId={home.id}
-                  awayTeamId={away.id}
-                  homeScore={penaltiesData.homePenGoals}
-                  awayScore={penaltiesData.awayPenGoals}
-                  kicks={penaltiesData.kicks}
-                  revealedCount={revealedPenKicks}
-                  winnerId={penaltiesData.winnerTeamId}
-                  myClubId={home.isUser ? home.id : away.isUser ? away.id : null}
-                  inProgress={!isPenaltiesDone}
-                  variant="broadcast"
-                />
-              );
-            }
-
-            return (
-              <div className="rounded-lg border border-purple-500/40 bg-canvas p-4 sm:p-5 space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h3 className="break-keep text-base font-black text-purple-200">
-                      🎯 운명의 승부차기 (Penalty Shootout)
-                    </h3>
-                    <p className="break-keep text-xs text-slate-400">
-                      키커의 결정력과 골키퍼 선방 능력에 따라 매 킥의 승부가 갈립니다.
-                    </p>
-                  </div>
-                  {isPenaltiesDone && (
-                    <div className="break-keep rounded-md border border-emerald-400/50 bg-emerald-500/15 px-3 py-1.5 text-sm font-black tabular-nums text-emerald-300">
-                      🏆{' '}
-                      {penaltiesData.winnerTeamId === home.id
-                        ? home.name
-                        : away.name}{' '}
-                      승부차기 승리 ({penaltiesData.homePenGoals} -{' '}
-                      {penaltiesData.awayPenGoals})!
-                    </div>
-                  )}
-                </div>
-
-                {/* Team-by-team Kick Circles */}
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {[
-                    { club: home, kicks: homePenKicks, score: livePenHomeScore },
-                    { club: away, kicks: awayPenKicks, score: livePenAwayScore },
-                  ].map(({ club, kicks, score }) => (
-                    <div
-                      key={club.id}
-                      className={`rounded-lg border p-3.5 ${
-                        club.isUser
-                          ? 'border-emerald-500/50 bg-emerald-950/20'
-                          : 'border-line bg-panel'
-                      }`}
-                    >
-                      <div className="mb-2.5 flex items-center justify-between gap-2">
-                        <span className="min-w-0 truncate text-sm font-extrabold text-white">
-                          {club.name}
-                        </span>
-                        <span className="font-display text-2xl font-black text-white tabular-nums">
-                          {score}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {Array.from(
-                          { length: Math.max(5, kicks.length) },
-                          (_, idx) => {
-                            const k = kicks[idx];
-                            if (!k) {
-                              return (
-                                <div
-                                  key={`${club.id}-slot-${idx}`}
-                                  className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-canvas text-xs font-bold tabular-nums text-slate-600"
-                                >
-                                  {idx + 1}
-                                </div>
-                              );
-                            }
-                            return (
-                              <div
-                                key={`${club.id}-kick-${idx}`}
-                                title={`${k.round}번 키커 ${k.kickerName}: ${k.scored ? '성공' : '실축'}`}
-                                className={`flex h-9 w-9 items-center justify-center rounded-full border text-sm font-black ${
-                                  k.scored
-                                    ? 'border-emerald-400/70 bg-emerald-500/15 text-emerald-300'
-                                    : 'border-rose-400/70 bg-rose-500/15 text-rose-300'
-                                }`}
-                              >
-                                {k.scored ? '⚽' : '❌'}
-                              </div>
-                            );
-                          },
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Latest Kicker Broadcast Ticker */}
-                {latestPenKick && (
-                  <div
-                    className={`break-keep rounded-md border px-4 py-2.5 text-center text-sm font-bold ${
-                      latestPenKick.scored
-                        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
-                        : 'border-rose-500/40 bg-rose-500/10 text-rose-200'
-                    }`}
-                  >
-                    [{latestPenKick.round}라운드 · {latestPenKick.teamShortName}]{' '}
-                    <span className="text-white">{latestPenKick.kickerName}</span> —{' '}
-                    {latestPenKick.scored
-                      ? '⚽ 침착하게 골망을 흔듭니다!'
-                      : '❌ 실축! 골키퍼가 막아냅니다!'}
-                  </div>
-                )}
-
-                {/* Scrollable Kick Log */}
-                <div className="max-h-36 overflow-y-auto overscroll-contain touch-pan-y rounded-md bg-panel p-2.5 text-xs tabular-nums space-y-1">
-                  {[...revealedKicks].reverse().map((k, idx) => (
-                    <div
-                      key={`pk-log-${k.round}-${k.teamId}-${idx}`}
-                      className="flex items-center justify-between gap-2 border-b border-line pb-1 last:border-0"
-                    >
-                      <span className="text-slate-300">
-                        <span className="text-slate-500 mr-1.5">
-                          #{k.round}
-                        </span>
-                        <span className="font-bold text-slate-200">
-                          [{k.teamShortName}] {k.kickerName}
-                        </span>
-                      </span>
-                      <span
-                        className={`shrink-0 whitespace-nowrap font-bold ${
-                          k.scored ? 'text-emerald-400' : 'text-rose-400'
-                        }`}
-                      >
-                        {k.scored ? '⚽ 성공' : '❌ 실축'} ({k.homeScoreAfter}-
-                        {k.awayScoreAfter})
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })()}
+          {/* v12.88 every competition's shoot-out is the pixel one (the cup had a plain emoji list) */}
+          {phase === 'penalties' && penaltiesData && (
+            <PenaltyShootoutVisual
+              homeClub={home}
+              awayClub={away}
+              homeTeamId={home.id}
+              awayTeamId={away.id}
+              homeScore={penaltiesData.homePenGoals}
+              awayScore={penaltiesData.awayPenGoals}
+              kicks={penaltiesData.kicks}
+              revealedCount={revealedPenKicks}
+              winnerId={penaltiesData.winnerTeamId}
+              myClubId={home.isUser ? home.id : away.isUser ? away.id : null}
+              inProgress={!isPenaltiesDone}
+              variant="broadcast"
+              title={
+                halftime.competition === 'ucl' ||
+                (halftime.competitionLabel ?? '').toUpperCase().includes('UCL') ||
+                (halftime.competitionLabel ?? '').includes('챔피언스')
+                  ? 'UCL 승부차기'
+                  : '승부차기'
+              }
+            />
+          )}
 
           {/* FULL-TIME MOM BANNER */}
           {isSecondHalfDone && fullResult && (
@@ -3933,7 +4063,8 @@ export function LiveMatchBroadcast({
               <div className="flex min-w-0 items-center gap-2 text-xs">
                 <Star className="w-4 h-4 shrink-0 text-amber-300 fill-current" />
                 <span className="break-keep font-bold tabular-nums text-amber-200">
-                  경기 최우수 선수 (MOM): {fullResult.momPlayerName} ({fullResult.momRating.toFixed(1)})
+                  경기 최우수 선수{' '}
+                  <MomNameRating name={fullResult.momPlayerName} rating={fullResult.momRating} />
                 </span>
               </div>
               <button
@@ -3941,7 +4072,7 @@ export function LiveMatchBroadcast({
                 onClick={() => commitLiveMatch()}
                 className="btn-ghost min-h-8 border-emerald-500/50 px-4 text-xs text-emerald-300 hover:bg-emerald-500/10"
               >
-                {override?.commitButtonLabel ?? '라운드 결과 확정 →'}
+                {override?.commitButtonLabel ?? '결과 확정 →'}
               </button>
             </div>
           )}
@@ -4037,7 +4168,7 @@ export function LiveMatchBroadcast({
                   paused={
                     liveSubOpen ||
                     pause75Holding ||
-                    ((manMarkPickerOpen || quickOpen) && !syncedPvpClock)
+                    ((manMarkPickerOpen || quickOpen || quickRefOpen) && !syncedPvpClock)
                   }
                   speed={effectiveSpeed}
                   homePossession={targetHomePoss}
@@ -4220,10 +4351,7 @@ export function LiveMatchBroadcast({
                     const ev = item.ev;
                     // v12.62 a save line reads as the shooter's chance, so it wears the shooting side's badge
                     // (the record itself keeps the saving side, which the stats count)
-                    const evClub =
-                      ev.type === 'save'
-                        ? clubsById[ev.teamId === halftime.homeTeamId ? halftime.awayTeamId : halftime.homeTeamId]
-                        : clubsById[ev.teamId];
+                    const evClub = clubsById[displayTeamIdForEvent(ev, halftime.homeTeamId, halftime.awayTeamId)];
                     return (
                       <div
                         key={`${ev.minute}-${ev.type}-${idx}`}
@@ -4273,14 +4401,12 @@ export function LiveMatchBroadcast({
               {/* 3) Compact Live Starter Stamina Strip */}
               <div className="lg:col-span-9 rounded-lg border border-line bg-canvas p-1.5 sm:p-2 space-y-1">
                 <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] sm:text-[11px]">
-                  <span className="hud-title">
-                    선발 체력 ({TACTICS[userActiveTactic].shortName})
-                  </span>
+                  <span className="hud-title">선발 체력</span>
                   <div className="hidden sm:flex items-center gap-2 text-[10px] tabular-nums text-slate-400">
                     <span>70%↑ 정상</span>
                     <span className="text-yellow-300">55~69% -1.5</span>
                     <span className="text-orange-300">40~54% -3.5</span>
-                    <span className="text-rose-400">40%↓ -6.0</span>
+                    <span className="text-rose-400">39%↓ -6.0</span>
                   </div>
                 </div>
                 <LiveStarterStripCards
@@ -4388,7 +4514,7 @@ export function LiveMatchBroadcast({
                     </div>
                     <div className="min-w-0">
                       <h3 className="break-keep text-sm font-extrabold tabular-nums text-white">
-                        {state.manager.name} 감독 ·{' '}
+                        {formatManagerTitle(state.manager.name)} ·{' '}
                         {phase === 'halftime'
                           ? '하프타임 라커룸'
                           : phase === 'extra_time_break'
@@ -4495,10 +4621,13 @@ export function LiveMatchBroadcast({
                 {/* Assistant Coach Tactical Analysis + Recommended Subs (HT or ET Briefing) */}
                 <div className="rounded-lg border border-amber-500/30 bg-amber-950/15 p-3 space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="hud-title hud-title--gold text-xs">
-                      {isEtBreakPhase && extraTimeBriefing
-                        ? extraTimeBriefing.headline
-                        : '수석코치 전반 분석 & 추천 교체'}
+                    <div className="flex min-w-0 items-center gap-1">
+                      <span className="hud-title hud-title--gold text-xs">
+                        {isEtBreakPhase && extraTimeBriefing
+                          ? extraTimeBriefing.headline
+                          : '수석코치 전반 분석 & 추천 교체'}
+                      </span>
+                      <InfoHelpButton title="라커룸 교체 방법" items={LOCKER_SUB_HELP} />
                     </div>
                     <span className="hud-chip border-amber-400/30 bg-amber-500/15 text-amber-200">
                       상대: {TACTICS[oppTactic].shortName} · {oppFormation}
@@ -4507,14 +4636,10 @@ export function LiveMatchBroadcast({
 
                   {isEtBreakPhase && extraTimeBriefing ? (
                     <div className="space-y-2">
-                      <ul className="space-y-1 text-xs leading-relaxed text-slate-200">
-                        {extraTimeBriefing.adviceLines.map((line, i) => (
-                          <li key={`et-adv-${i}`} className="flex items-start gap-1.5">
-                            <span className="text-amber-300 shrink-0">•</span>
-                            <span>{line}</span>
-                          </li>
-                        ))}
-                      </ul>
+                      <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-slate-200">
+                        <span className="min-w-0 break-keep">{extraTimeBriefing.summaryLine}</span>
+                        <InfoHelpButton title="수석코치 연장 브리핑" items={extraTimeBriefing.adviceLines} />
+                      </div>
 
                       {extraTimeBriefing.exhaustedPlayers.length > 0 && (
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
@@ -4534,8 +4659,11 @@ export function LiveMatchBroadcast({
 
                       {extraTimeBriefing.recommendedPkKickers.length > 0 && (
                         <div className="rounded-md border border-purple-500/30 bg-purple-950/20 px-2.5 py-1.5">
-                          <div className="text-[10px] font-bold text-purple-200 mb-1">
-                            🎯 승부차기 예상 최우선 키커 TOP 5 (결정력·OVR 기준)
+                          <div
+                            title="결정력(ATT) 65% + OVR 35% 기준"
+                            className="text-[10px] font-bold text-purple-200 mb-1"
+                          >
+                            승부차기 키커 TOP 5
                           </div>
                           <div className="flex flex-wrap gap-1">
                             {extraTimeBriefing.recommendedPkKickers.map((k, idx) => (
@@ -4614,12 +4742,10 @@ export function LiveMatchBroadcast({
                   ) : (
                     <div className="break-keep pt-2 border-t border-amber-500/20 text-[11px] text-slate-400">
                       {subsRemaining <= 0
-                        ? `교체 카드 ${maxSubsAllowed}장을 모두 사용했습니다. 선발 포지션 스왑과 전술 조정으로 승부를 걸어보세요.`
-                        : isEtBreakPhase
-                          ? '우측 피치보드에서 선발 ↔ 벤치를 클릭/드래그해 연장 승부수를 직접 투입할 수 있습니다.'
-                          : override?.disableLiveSub
-                            ? '현재 선발 11명의 체력과 상성이 양호합니다. 후반 중 교체가 없으니 지금 벤치 카드를 점검해 두세요.'
-                            : '현재 선발 11명의 체력과 상성이 양호합니다. 후반 흐름을 보며 60분 이후 교체를 활용해도 좋습니다.'}
+                        ? `교체 ${maxSubsAllowed}장 모두 사용 · 위치 변경만 가능`
+                        : override?.disableLiveSub && !isEtBreakPhase
+                          ? `추천 교체 없음 · 잔여 ${subsRemaining}장 · 후반 중 교체 불가`
+                          : `추천 교체 없음 · 잔여 ${subsRemaining}장`}
                     </div>
                   )}
                 </div>
@@ -4634,10 +4760,15 @@ export function LiveMatchBroadcast({
                           ? '연장 전반 전술'
                           : '연장 후반 전술'}
                       <span className="ml-1.5 text-[11px] font-medium text-slate-400">
-                        (전반 상대: {TACTICS[oppTactic].shortName} · {oppManager.name}{' '}
-                        <span className="font-bold text-amber-300 tabular-nums">
-                          {oppManager.ovr}
-                        </span>
+                        (상대: {TACTICS[oppTactic].shortName} · {oppManager.name}
+                        {!override?.opponentManagerOverride?.isHuman && (
+                          <>
+                            {' '}
+                            <span className="font-bold text-amber-300 tabular-nums">
+                              {oppManager.ovr}
+                            </span>
+                          </>
+                        )}
                         )
                       </span>
                     </span>
@@ -4713,13 +4844,7 @@ export function LiveMatchBroadcast({
                       <span className="font-bold text-white">
                         {isEtBreakPhase ? '연장 포메이션' : '후반 포메이션'}{' '}
                         <span className="text-[11px] font-medium text-slate-400">
-                          (전반 상대:{' '}
-                          {oppFormation === '4-4-2-diamond'
-                            ? '4-4-2◇'
-                            : oppFormation === '3-5-2-dm'
-                              ? '3-5-2 DM'
-                              : oppFormation}
-                          )
+                          (상대: {formatFormationShort(oppFormation)})
                         </span>
                       </span>
                       <button
@@ -4780,11 +4905,7 @@ export function LiveMatchBroadcast({
                   </div>
                 )}
 
-                <div className="break-keep px-0.5 text-[11px] leading-relaxed text-slate-500">
-                  💡 <strong className="text-sky-300">선발 ↔ 선발</strong> 클릭/드래그는 교체 차감 없이 즉시 위치 변경되며,{' '}
-                  <strong className="text-emerald-300">선발 ↔ 벤치</strong> 교체는 실수 방지를 위해 확인창을 거칩니다. 경기 종료 후 원래 선발로 자동 복원됩니다.
-                </div>
-
+                <div className="hidden lg:block">
                 {override?.waitingForOpponentLabel ? (
                   <div className="flex w-full items-center justify-center gap-2 break-keep rounded-lg border border-sky-500/40 bg-sky-950/35 px-3 py-3 text-sm font-extrabold text-sky-200">
                     <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 animate-pulse" />
@@ -4817,6 +4938,7 @@ export function LiveMatchBroadcast({
                         : "연장 후반 106' → 120' 중계 시작"}
                   </button>
                 )}
+                </div>
               </div>
 
               <div className="lg:col-span-6 space-y-2">
@@ -4877,6 +4999,36 @@ export function LiveMatchBroadcast({
                   compact
                 />
               </div>
+            </div>
+          )}
+          {/* v12.88 on a phone the start button stays at the bottom, in thumb reach, under the sub board */}
+          {isLockerPhase && !isSpectator && (
+            <div className="lg:hidden sticky bottom-0 z-10 -mx-1 border-t border-line bg-panel px-1 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+                    {override?.waitingForOpponentLabel ? (
+                      <div className="flex w-full items-center justify-center gap-2 break-keep rounded-lg border border-sky-500/40 bg-sky-950/35 px-3 py-3 text-sm font-extrabold text-sky-200">
+                        <span className="h-2 w-2 shrink-0 rounded-full bg-sky-400 animate-pulse" />
+                        {override.waitingForOpponentLabel}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={
+                          phase === 'halftime'
+                            ? handleStartSecondHalf
+                            : phase === 'extra_time_break'
+                              ? handleStartExtraTime
+                              : handleStartEtSecondHalf
+                        }
+                        className="btn-primary w-full gap-2 py-3 text-sm tabular-nums"
+                      >
+                        <Play className="w-4 h-4 fill-current" />
+                        {phase === 'halftime'
+                          ? "후반전 46' → 90' 중계 시작"
+                          : phase === 'extra_time_break'
+                            ? "연장 전반 91' → 105' 중계 시작"
+                            : "연장 후반 106' → 120' 중계 시작"}
+                      </button>
+                    )}
             </div>
           )}
 
@@ -4951,7 +5103,7 @@ export function LiveMatchBroadcast({
                   {pendingHtSubConfirm.outPlayer.name}
                 </div>
                 <div className="mt-1 text-[11px] text-slate-400 tabular-nums">
-                  OVR {pendingHtSubConfirm.outPlayer.ovr} · 체력{' '}
+                  OVR {formatSlotOvr(pendingHtSubConfirm.outPlayer, pendingHtSubConfirm.slotSubPosition)} · 체력{' '}
                   {staminaByPlayerId[pendingHtSubConfirm.outPlayer.id] ?? 75}%
                 </div>
               </div>
@@ -4963,7 +5115,7 @@ export function LiveMatchBroadcast({
                   {pendingHtSubConfirm.inPlayer.name}
                 </div>
                 <div className="mt-1 text-[11px] text-emerald-200/90 tabular-nums">
-                  OVR {pendingHtSubConfirm.inPlayer.ovr} · 체력 100%
+                  OVR {formatSlotOvr(pendingHtSubConfirm.inPlayer, pendingHtSubConfirm.slotSubPosition)} · 체력 100%
                 </div>
               </div>
             </div>
@@ -4996,25 +5148,22 @@ export function LiveMatchBroadcast({
           <div className="modal-panel flex max-h-[90dvh] w-full max-w-2xl flex-col overflow-hidden">
             <div className="modal-header shrink-0">
               <div className="min-w-0">
-                <h3 className="modal-title modal-title--sky">
-                  선발끼리 클릭·드래그로 위치 변경 (교체 차감 없음) · 벤치와 교체
-                </h3>
+                <div className="flex min-w-0 items-center gap-1">
+                  <h3 className="modal-title modal-title--sky">교체 · 위치 변경</h3>
+                  <InfoHelpButton title="교체 · 위치 변경" items={LIVE_SUB_HELP} align="left" />
+                </div>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2">
                   <span className="hud-chip border-sky-400/40 bg-sky-500/15 text-sky-200">
                     {minute}&apos; 일시정지
                   </span>
                   <span className="text-[11px] font-semibold tabular-nums text-slate-400">
-                    남은 교체 기회 {subsRemaining - pendingLiveSubs.length} / {MAX_MATCH_SUBS}명
+                    남은 교체 {subsRemaining - pendingLiveSubs.length} / {maxSubsAllowed}
                   </span>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  setPendingLiveSubs([]);
-                  setLiveSubPick(null);
-                  setLiveSubOpen(false);
-                }}
+                onClick={closeLiveSubPanel}
                 className="modal-close self-start"
                 aria-label="닫기"
               >
@@ -5029,9 +5178,8 @@ export function LiveMatchBroadcast({
                   <span className="text-emerald-300 font-bold">70%↑ 정상</span>
                   <span className="text-yellow-300">55~69% -1.5</span>
                   <span className="text-orange-300">40~54% -3.5</span>
-                  <span className="text-rose-400 font-bold">40%↓ -6.0</span>
+                  <span className="text-rose-400 font-bold">39%↓ -6.0</span>
                 </div>
-                <span className="break-keep">선발끼리 자유 스왑 가능 · 경기 종료 후 원래 라인업 복원</span>
               </div>
 
               {(pendingLiveSubs.length > 0 || hasDraftLineupChanges) && (

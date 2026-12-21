@@ -13,6 +13,8 @@ import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCar
 import { getAllMatchEvents } from '../../engine/matchEventList';
 import { restampScoreLines, sortRecordEvents } from '../../engine/matchScoreLines';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
+import { ResponsivePlayerName } from './ResponsivePlayerName';
+import { displayTeamIdForEvent } from '../../utils/matchEventTeam';
 
 export interface MatchDetailModalProps {
   match?: MatchResult | null;
@@ -32,35 +34,44 @@ function MetricBar({
   awayVal,
   homeText,
   awayText,
+  awayIsMine = false,
 }: {
   label: string;
   homeVal: number;
   awayVal: number;
   homeText: string;
   awayText: string;
+  /** v12.88 our side is always emerald (the away colours swap when we play away) */
+  awayIsMine?: boolean;
 }) {
   const total = Math.max(0.01, homeVal + awayVal);
   const homePct = Math.round((homeVal / total) * 100);
+  const homeTone = awayIsMine ? 'text-sky-300' : 'text-emerald-300';
+  const awayTone = awayIsMine ? 'text-emerald-300' : 'text-sky-300';
+  const homeBar = awayIsMine ? 'bg-sky-400' : 'bg-emerald-400';
+  const awayBar = awayIsMine ? 'bg-emerald-400' : 'bg-sky-400';
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-between text-[11px] tabular-nums">
-        <span className="font-bold text-emerald-300">{homeText}</span>
+        <span className={`font-bold ${homeTone}`}>{homeText}</span>
         <span className="text-slate-400 font-semibold whitespace-nowrap">{label}</span>
-        <span className="font-bold text-sky-300">{awayText}</span>
+        <span className={`font-bold ${awayTone}`}>{awayText}</span>
       </div>
       <div className="flex h-1.5 overflow-hidden rounded-full bg-hover">
         <div
-          className="bg-emerald-400 transition-[width]"
+          className={`${homeBar} transition-[width]`}
           style={{ width: `${homePct}%` }}
         />
         <div
-          className="bg-sky-400 transition-[width]"
+          className={`${awayBar} transition-[width]`}
           style={{ width: `${100 - homePct}%` }}
         />
       </div>
     </div>
   );
 }
+
+const LOG_PREVIEW_COUNT = 8;
 
 export function MatchDetailModal({
   match = null,
@@ -76,6 +87,8 @@ export function MatchDetailModal({
     tie?.leg2 ? 2 : 1,
   );
   const [subTab, setSubTab] = useState<'overview' | 'ratings'>('overview');
+  // v12.88 the event list grows inside the modal's own scroller (no second scroller): 8 lines, then 더 보기
+  const [logOpenFor, setLogOpenFor] = useState<string | null>(null);
 
   const activeMatch: MatchResult | null = tie
     ? selectedLeg === 2 && tie.leg2
@@ -254,7 +267,7 @@ export function MatchDetailModal({
                     onClick={() => onSelectPlayer(activeMatch.momPlayerId)}
                     className="font-bold text-amber-200"
                   >
-                    {activeMatch.momPlayerName}
+                    <ResponsivePlayerName name={activeMatch.momPlayerName} maxChars={6} />
                   </PlayerNameButton>
                 ) : (
                   <span>{activeMatch.momPlayerName}</span>
@@ -386,6 +399,7 @@ export function MatchDetailModal({
           {/* Comparison Metrics */}
           <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-2.5">
             <MetricBar
+              awayIsMine={activeMatch.awayTeamId === myTeamId && activeMatch.homeTeamId !== myTeamId}
               label="점유율"
               homeVal={activeMatch.homePossession}
               awayVal={100 - activeMatch.homePossession}
@@ -393,6 +407,7 @@ export function MatchDetailModal({
               awayText={`${100 - activeMatch.homePossession}%`}
             />
             <MetricBar
+              awayIsMine={activeMatch.awayTeamId === myTeamId && activeMatch.homeTeamId !== myTeamId}
               label="기대 득점 (xG)"
               homeVal={activeMatch.homeXg}
               awayVal={activeMatch.awayXg}
@@ -400,6 +415,7 @@ export function MatchDetailModal({
               awayText={activeMatch.awayXg.toFixed(2)}
             />
             <MetricBar
+              awayIsMine={activeMatch.awayTeamId === myTeamId && activeMatch.homeTeamId !== myTeamId}
               label="슈팅 (유효슈팅)"
               homeVal={activeMatch.homeShots}
               awayVal={activeMatch.awayShots}
@@ -474,9 +490,9 @@ export function MatchDetailModal({
           </div>
 
           {subTab === 'overview' ? (
-            <div className="max-h-56 overflow-y-auto overscroll-contain touch-pan-y space-y-1 rounded-lg border border-line bg-canvas p-3 text-xs">
-              {allEvents.map((ev, idx) => {
-                const evClub = clubsById[ev.teamId];
+            <div className="space-y-1 rounded-lg border border-line bg-canvas p-3 text-xs">
+              {(logOpenFor === activeMatch.fixtureId ? allEvents : allEvents.slice(0, LOG_PREVIEW_COUNT)).map((ev, idx) => {
+                const evClub = clubsById[displayTeamIdForEvent(ev, activeMatch.homeTeamId, activeMatch.awayTeamId)];
                 return (
                   <div
                     key={idx}
@@ -509,6 +525,17 @@ export function MatchDetailModal({
                   </div>
                 );
               })}
+              {allEvents.length > LOG_PREVIEW_COUNT && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setLogOpenFor(logOpenFor === activeMatch.fixtureId ? null : activeMatch.fixtureId)
+                  }
+                  className="mt-1 inline-flex min-h-8 w-full items-center justify-center rounded-md border border-line text-[11px] font-bold text-slate-300 transition-colors duration-150 hover:border-line-strong hover:text-white cursor-pointer"
+                >
+                  {logOpenFor === activeMatch.fixtureId ? '접기' : `더 보기 (+${allEvents.length - LOG_PREVIEW_COUNT})`}
+                </button>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -9,10 +9,11 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import {
   formatMvpEntryRecordText,
   formatTitleEntryRecordText,
+  normalizeLegacyDomesticSummary,
 } from '../../engine/oddsEngine';
 import {
   buildOddsGraphLinePaths,
@@ -90,6 +91,8 @@ interface ActiveCardItem {
   odds: number;
   probPct: number;
   isEliminated: boolean;
+  /** v12.88 a won title reads "우승 확정" (no 1.01 price) */
+  isClinched?: boolean;
   deltaProb: number;
   deltaOdds: number;
 }
@@ -304,8 +307,24 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
   const isViewingPastSnapshot =
     activeSnap !== null && latestSnap !== null && activeSnap.round !== latestSnap.round;
 
+  // v12.88 on a phone the 620-wide viewBox was scaled to ~0.44x (axis text ~4px): draw the chart
+  // at its real width there so labels stay readable
+  const [chartBoxEl, setChartBoxEl] = useState<HTMLDivElement | null>(null);
+  const [chartBoxW, setChartBoxW] = useState<number | null>(null);
+  useEffect(() => {
+    if (!chartBoxEl || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(([entry]) => {
+      const w = Math.round(entry.contentRect.width);
+      setChartBoxW((prev) => (prev === w ? prev : w));
+    });
+    ro.observe(chartBoxEl);
+    return () => ro.disconnect();
+  }, [chartBoxEl]);
+  const narrowChart = chartBoxW !== null && chartBoxW > 0 && chartBoxW < 480;
+  const axisFontSize = narrowChart ? 10.5 : 9.5;
+
   // SVG layout coordinates
-  const SVG_W = 620;
+  const SVG_W = narrowChart ? Math.max(280, chartBoxW) : 620;
   const SVG_H = compact ? 188 : 226;
   const PAD_L = 46;
   const PAD_R = 18;
@@ -370,7 +389,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
       for (let i = 0; i < count; i += 1) ticks.push(i);
     } else if (!isUclMode) {
       const lastIdx = count - 1;
-      const interval = maxRound <= 22 ? 5 : 10;
+      const interval = maxRound <= 22 && !narrowChart ? 5 : 10;
       ticks.push(0);
       for (let r = interval; r < maxRound; r += interval) {
         const idx = activeSnaps.findIndex((s) => s.round === r);
@@ -386,7 +405,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
         }
       }
     } else {
-      const targetTickCount = 6;
+      const targetTickCount = narrowChart ? 4 : 6;
       const step = Math.max(1, Math.round((count - 1) / (targetTickCount - 1)));
       for (let i = 0; i < count; i += step) {
         ticks.push(i);
@@ -407,7 +426,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
       yTicks: yTickValues,
       xTickIndices: ticks,
     };
-  }, [activeSnaps, viewMode, maxOddsScale, plotW, plotH, isUclMode]);
+  }, [activeSnaps, viewMode, maxOddsScale, plotW, plotH, isUclMode, narrowChart]);
 
   // Quick milestone chips for 1-click timeline jumps (predictable 5R/10R/halfway milestones)
   const quickMilestoneIndices = useMemo(() => {
@@ -465,10 +484,11 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
           isUser: entry.isUser,
           color: colorById.get(entry.teamId) ?? (entry.isUser ? '#10b981' : '#38bdf8'),
           recordText: formatTitleEntryRecordText(entry, snap.round),
-          domesticSummary: entry.domesticSummary,
+          domesticSummary: normalizeLegacyDomesticSummary(entry.domesticSummary),
           odds: entry.decimalOdds,
           probPct: entry.probabilityPct,
           isEliminated: Boolean(entry.isEliminated),
+          isClinched: Boolean(entry.isClinched),
           deltaProb,
           deltaOdds,
         };
@@ -646,13 +666,14 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
           </div>
           <span className="text-[10px] text-slate-500 whitespace-nowrap">
             {viewMode === 'odds'
-              ? '상단일수록 유력 · 포인트 클릭으로 과거 시점 고정'
-              : '상단일수록 높은 확률 · 포인트 클릭으로 과거 시점 고정'}
+              ? '상단일수록 유력 · 포인트를 눌러 과거 시점 고정'
+              : '상단일수록 높은 확률 · 포인트를 눌러 과거 시점 고정'}
           </span>
         </div>
 
         {/* SVG Chart */}
         <div
+          ref={setChartBoxEl}
           data-no-swipe="true"
           className="w-full overflow-hidden"
           onMouseLeave={() => setHoveredRound(null)}
@@ -680,7 +701,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                   y={tick.y + 3}
                   textAnchor="end"
                   fill="#64748b"
-                  fontSize="9.5"
+                  fontSize={axisFontSize}
                   fontWeight="700"
                 >
                   {tick.label}
@@ -718,7 +739,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                   y={SVG_H - 8}
                   textAnchor="middle"
                   fill={isAct ? '#f8fafc' : '#64748b'}
-                  fontSize="9.5"
+                  fontSize={axisFontSize}
                   fontWeight={isAct ? '800' : '600'}
                 >
                   {getSnapshotLabel(snap, mode)}
@@ -994,11 +1015,22 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                   </div>
 
                   <div className="text-right shrink-0">
-                    {item.isEliminated ? (
+                    {item.isClinched ? (
+                      <>
+                        <div className="inline-flex items-center justify-end">
+                          <span className="rounded border border-emerald-500/45 bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 whitespace-nowrap">
+                            우승 확정
+                          </span>
+                        </div>
+                        <div className="mt-0.5 text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
+                          100%
+                        </div>
+                      </>
+                    ) : item.isEliminated ? (
                       <>
                         <div className="inline-flex items-center justify-end">
                           <span className="rounded border border-rose-500/40 bg-rose-500/12 px-1.5 py-0.5 text-[10px] font-black text-rose-300 whitespace-nowrap">
-                            탈락
+                            {isUclMode ? '탈락' : '우승 불가'}
                           </span>
                         </div>
                         <div className="mt-0.5 text-[9.5px] font-semibold text-slate-500 whitespace-nowrap">
@@ -1044,7 +1076,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
         <span>
           {footerContextText ??
             (isUclMode
-              ? `챔피언스리그 ${activeSnaps.length}개 시점 스냅샷 누적 · 라운드 클릭 시 당시 기록 복기`
+              ? `챔피언스리그 ${activeSnaps.length}개 시점 스냅샷 누적 · 라운드를 누르면 당시 기록 복기`
               : `전체 ${totalRounds}R 시즌 중 ${currentRound}R 완료 기준 실시간 산출`)}
         </span>
       </div>
@@ -1120,7 +1152,7 @@ export function LiveOddsModal({
           </div>
           <button
             type="button"
-            aria-label="배당 트래커 닫기"
+            aria-label="닫기"
             onClick={onClose}
             className="modal-close shrink-0"
           >

@@ -47,6 +47,7 @@ import {
   DynastyHallOfFameModal,
   DynastyHallOfFameView,
 } from '../dynasty/DynastyHallOfFameView';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 export interface DynastyArchiveViewData {
   id: string;
@@ -537,7 +538,7 @@ export function DynastyArchiveDetailView({
                 )}
               </div>
               <div className="mt-0.5 text-xs text-slate-400">
-                {data.managerName} 감독 · {data.leagueKoreanName} · 3시즌{' '}
+                {formatManagerTitle(data.managerName)} · {data.leagueKoreanName} · 3시즌{' '}
                 <strong className="text-amber-300">{data.totalTrophies}관왕</strong> · 각성{' '}
                 {data.awakenedCount}명
               </div>

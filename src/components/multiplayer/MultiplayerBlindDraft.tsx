@@ -827,57 +827,46 @@ export function MultiplayerBlindDraft({
 
           {/* Pitch (5 cols) */}
           <div className="lg:col-span-5 space-y-1.5 order-2 lg:order-1">
-            <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-xs">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="font-mono font-bold text-white tabular-nums whitespace-nowrap">
-                  {formation}
-                </span>
-                <span className="text-slate-600">·</span>
-                <span className="font-bold text-emerald-300 tabular-nums whitespace-nowrap">
-                  케미 {displayChemistry.total}
-                </span>
-                <span className="text-slate-600">·</span>
-                <span className="font-bold text-slate-200 tabular-nums whitespace-nowrap">
-                  OVR {Math.round(ratings.ovr || 0)}
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                {!isCompleted && selectedSlot && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSlot(null)}
-                    className="min-h-8 px-1 text-[11px] font-bold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer whitespace-nowrap"
-                  >
-                    스왑 취소
-                  </button>
-                )}
-                {!isCompleted && (
-                  <button
-                    id="mp-blind-quick-lineup-btn"
-                    type="button"
-                    disabled={draft.hasSpun || myFilledCount < 2}
-                    onClick={handleQuickLineup}
-                    title={
-                      draft.hasSpun
-                        ? '현재 룰렛 영입 확정 후 사용할 수 있습니다'
-                        : myFilledCount < 2
-                          ? '2명 이상 영입 후 사용할 수 있습니다'
-                          : '현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다'
-                    }
-                    className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-bold transition-colors duration-150 whitespace-nowrap touch-manipulation ${
-                      draft.hasSpun || myFilledCount < 2
-                        ? 'border-line text-slate-600 cursor-not-allowed'
-                        : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 cursor-pointer'
-                    }`}
-                  >
-                    <Wand2 className="w-3 h-3" />
-                    빠른 선발
-                  </button>
-                )}
-              </div>
-            </div>
-
             <PitchBoard
+              headerRight={
+                <div className="flex items-center gap-1.5">
+                  <span className="hud-chip shrink-0 tabular-nums">
+                    OVR {Math.round(ratings.ovr || 0)}
+                  </span>
+                  {!isCompleted && selectedSlot && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSlot(null)}
+                      className="min-h-8 px-1 text-[11px] font-bold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline cursor-pointer whitespace-nowrap"
+                    >
+                      스왑 취소
+                    </button>
+                  )}
+                  {!isCompleted && (
+                    <button
+                      id="mp-blind-quick-lineup-btn"
+                      type="button"
+                      disabled={draft.hasSpun || myFilledCount < 2}
+                      onClick={handleQuickLineup}
+                      title={
+                        draft.hasSpun
+                          ? '현재 룰렛 영입 확정 후 사용할 수 있습니다'
+                          : myFilledCount < 2
+                            ? '2명 이상 영입 후 사용할 수 있습니다'
+                            : '현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다'
+                      }
+                      className={`inline-flex min-h-8 items-center gap-1 rounded-lg border px-2.5 text-[10.5px] font-bold transition-colors duration-150 whitespace-nowrap touch-manipulation ${
+                        draft.hasSpun || myFilledCount < 2
+                          ? 'border-line text-slate-600 cursor-not-allowed'
+                          : 'border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 cursor-pointer'
+                      }`}
+                    >
+                      <Wand2 className="w-3 h-3" />
+                      빠른 선발
+                    </button>
+                  )}
+                </div>
+              }
               formation={formation}
               starters={previewStarters}
               bench={previewBench}

@@ -39,6 +39,7 @@ import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { TransferMarketModal } from '../transfer/TransferMarketModal';
 import { OffseasonPlayerSaleModal } from './OffseasonPlayerSaleModal';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 const STEP_LABELS: { step: OffseasonStep; title: string; short: string }[] = [
   { step: 1, title: '에이징·성장·이적 브리핑', short: '1. 에이징' },
@@ -296,20 +297,21 @@ export function OffseasonWizard() {
             <div className="min-w-0 space-y-1">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="hud-chip border-amber-400/45 bg-amber-500/15 text-[10.5px] text-amber-200">
-                  왕조 오프시즌 · 시즌 {off.targetSeasonNumber}/3 준비
+                  왕조 시즌 {off.targetSeasonNumber}/3 · 오프시즌
                 </span>
                 <span className="min-w-0 text-[11px] font-bold text-slate-400 truncate">
-                  {state.userClub.name} · {state.manager.name} 감독
+                  {state.userClub.name} · {formatManagerTitle(state.manager.name)}
                 </span>
                 <InfoHelpButton
                   title="오프시즌 4단계 가이드"
                   label="도움말"
                   align="left"
                   guideTab="legacy"
+                  guideSection="guide-legacy-dynasty"
                   items={[
                     '오프시즌은 노화·은퇴·유지비·이적 협상을 관리하며 다음 시즌 왕조 전력을 재편하는 구간입니다.',
-                    'Step 1(에이징·이적 브리핑) → Step 2(재정·클래식·빅클럽 오퍼·수석 코치 교체) → Step 3(유스 아카데미) → Step 4(여름 이적·개막) 순으로 진행합니다.',
-                    '개막 전 16명 & GK 최소 1명 규격을 채워야 하며, 자금이 부족하면 Step 4 상단 [무료 백업 긴급 충원]으로 언제든 충원할 수 있습니다.',
+                    '1단계(에이징·이적 브리핑) → 2단계(재정·클래식·빅클럽 오퍼·수석 코치 교체) → 3단계(유스 아카데미) → 4단계(여름 이적·개막) 순으로 진행합니다.',
+                    '개막 전 16명 & GK 최소 1명 규격을 채워야 하며, 자금이 부족하면 4단계 상단 [무료 백업 긴급 충원]으로 언제든 충원할 수 있습니다.',
                     '새 시즌 개막 시 부상·사기·FFP·훈련장 감쇠는 초기화되고, 각성 완료 선수의 평생 1회 기록은 유지됩니다.',
                   ]}
                 />
@@ -394,9 +396,10 @@ export function OffseasonWizard() {
                     우리 팀 선수단 에이징 · 성장 · 은퇴 리포트
                   </h2>
                   <InfoHelpButton
-                    title="Step 1 · 성적 연동 에이징 & 꿈틀 스텝업"
+                    title="1. 에이징 · 성장"
                     align="left"
                     guideTab="legacy"
+                    guideSection="guide-legacy-dynasty"
                     items={[
                       '유망주 성장뿐 아니라 30~31세·32~34세·35세+ 베테랑까지 직전 시즌 평점·출전·공격P·클린시트·중상 이력이 OVR 유지/감소와 은퇴 확률에 직접 반영됩니다. 맹활약한 30대는 드물게 늦게 핀 꽃(+1)이 되고, 37~38세도 좋은 시즌을 보내면 은퇴 예고 없이 한 시즌 더 뜁니다.',
                       '직전 시즌 훈련장에서 ⚡꿈틀 전조까지 도달했으나 아쉽게 미각성으로 끝난 선수는 OVR +2~+3 스텝업이 보장됩니다. 새 시즌 나이 30세부터는 확률입니다(30~31세 +1~+2 또는 유지, 32세 이상 늦게 핀 꽃 +1 · 노화 방어 · 은퇴 확률 절반).',
@@ -592,7 +595,7 @@ export function OffseasonWizard() {
               onClick={() => offseasonSetStep(2)}
               className="btn-primary max-w-full gap-2 px-4 sm:px-5 py-2.5 text-[13px] sm:text-sm whitespace-nowrap"
             >
-              Step 2 · 재정 정산 · 재계약 & 수석 코치로
+              2단계 · 재정·재계약으로
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -610,9 +613,10 @@ export function OffseasonWizard() {
                   직전 시즌 재정 정산 · 상금 · 티켓 · 경영
                 </h2>
                 <InfoHelpButton
-                  title="Step 2 · 3대 구단 수익 · 재계약/FA 이탈 · 수석 코치"
+                  title="2. 재정 · 재계약 · 코치"
                   align="left"
                   guideTab="legacy"
+                  guideSection="guide-legacy-dynasty"
                   items={[
                     '대회 상금(리그·컵·UCL 리그 페이즈+토너먼트) + 홈 구장 티켓·관중 흥행 수익 + 시즌 중 경영·스폰서 이연 손익이 한 번에 정산됩니다.',
                     '경영 이벤트 적자는 정산 자금(부족 시 이월 잔금)에서 실제 차감되지만 최종 자금은 €0M 하한으로 보호됩니다.',
@@ -1169,7 +1173,7 @@ export function OffseasonWizard() {
               onClick={() => offseasonSetStep(1)}
               className="btn-ghost px-4 py-2 text-xs whitespace-nowrap"
             >
-              ← Step 1
+              ← 1단계
             </button>
             <button
               type="button"
@@ -1181,7 +1185,7 @@ export function OffseasonWizard() {
                 ? pendingExpiringCount > 0
                   ? `계약 만료 ${pendingExpiringCount}명 결정을 먼저 완료하세요`
                   : '수석 코치를 먼저 선택하세요'
-                : 'Step 3 · 유스 아카데미 콜업으로'}
+                : '3단계 · 유스 아카데미로'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -1199,9 +1203,10 @@ export function OffseasonWizard() {
                     유스 아카데미 정산 · 신규 유스 입단 (무료 €0 · 시즌 중 상시 콜업 가능)
                   </h2>
                   <InfoHelpButton
-                    title="Step 3 · 성골 유스 아카데미 정산 & 콜업"
+                    title="3. 유스 아카데미"
                     align="left"
                     guideTab="legacy"
+                    guideSection="guide-legacy-dynasty"
                     items={[
                       '아카데미 잔류 유망주는 오프시즌마다 자체 성장(+1~+2 OVR, 희박하게 +4~+6 역대급 폭발)하며 빈 슬롯은 신규 17~19세 유망주로 자동 보충되어 항상 3명이 유지됩니다.',
                       '지금 바로 무료(€0)로 1명을 승격하거나, 건너뛰고 새 시즌 중 스쿼드/아카데미 탭에서 언제든 콜업할 수 있습니다.',
@@ -1212,7 +1217,7 @@ export function OffseasonWizard() {
                 <p className="text-[11px] text-slate-400 mt-1 break-keep">
                   유스 후보를 눌러 내 포메이션과 시너지·나이를 비교해 보세요.
                   {totalCount >= 16 && !off.youthDecisionDone
-                    ? ' (16명 만석: 피치/벤치 선수를 직접 클릭해 방출 대상 선택)'
+                    ? ' (16명 만석: 피치/벤치 선수를 눌러 방출 대상 선택)'
                     : ''}
                 </p>
               </div>
@@ -1555,7 +1560,7 @@ export function OffseasonWizard() {
                           }`}
                         >
                           {isSelected
-                            ? '✓ 선택됨 · 좌측 피치/목록에서 방출 선수 클릭'
+                            ? '✓ 선택됨 · 좌측 피치/목록에서 방출 선수 선택'
                             : '승격 선택 (1명 방출 필요)'}
                         </button>
                       )}
@@ -1633,7 +1638,7 @@ export function OffseasonWizard() {
               onClick={() => offseasonSetStep(2)}
               className="btn-ghost px-4 py-2 text-xs"
             >
-              ← Step 2
+              ← 2단계
             </button>
             <button
               type="button"
@@ -1643,7 +1648,7 @@ export function OffseasonWizard() {
             >
               {!off.youthDecisionDone
                 ? '유스 승격 또는 건너뛰기를 선택하세요'
-                : 'Step 4 · 여름 프리시즌 이적시장으로'}
+                : '4단계 · 여름 이적시장으로'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -1677,7 +1682,7 @@ export function OffseasonWizard() {
                 onClick={() => offseasonSetStep(3)}
                 className="btn-ghost px-3.5 py-2 text-xs"
               >
-                ← Step 3
+                ← 3단계
               </button>
               <button
                 id="start-next-dynasty-season-btn"

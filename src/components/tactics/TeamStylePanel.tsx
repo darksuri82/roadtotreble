@@ -414,6 +414,7 @@ export function TeamStylePanel({
         <InfoHelpButton
           title="팀 스타일"
           guideTab="tactics"
+          guideSection="guide-tactics-team-style"
           items={[
             '기본 전술을 고르면 다섯 축이 그 전술의 기본값으로 맞춰지고, 여기서 한 칸씩 팀 색깔을 조정합니다.',
             '능력치 보너스는 없습니다. 패스 길이·폭·템포·라인 높이·자유도가 2D 경기의 움직임과 공간·체력에 그대로 반영됩니다.',

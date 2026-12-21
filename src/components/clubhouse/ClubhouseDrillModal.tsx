@@ -70,8 +70,12 @@ export interface ClubhouseDrillModalProps {
   onClose: () => void;
 }
 
-const DRILL_MOBILE_VIEW_W = 384;
-const DRILL_MOBILE_VIEW_H = 208;
+// v12.88 4:3 phone view (was 384×208): the pitch uses the height that sat empty under it
+const DRILL_MOBILE_VIEW_W = 336;
+const DRILL_MOBILE_VIEW_H = 252;
+// v12.88 3·2·1 before the 20 s clock starts (the timer no longer runs while the player reads the brief)
+const DRILL_COUNTDOWN_SEC = 2.4;
+const DRILL_COUNTDOWN_STEP_SEC = 0.8;
 
 function computeDrillViewport(
   world: ClubhouseDrillWorld,
@@ -103,6 +107,8 @@ interface HudSnapshot {
   finished: boolean;
   startBannerActive: boolean;
   ballInKickRange: boolean;
+  /** 3, 2, 1 before play; 0 once the clock runs */
+  countdown: number;
 }
 
 interface OverlayNpcTag {
@@ -135,7 +141,8 @@ function sameHudSnapshot(a: HudSnapshot, b: HudSnapshot): boolean {
     a.grade === b.grade &&
     a.finished === b.finished &&
     a.startBannerActive === b.startBannerActive &&
-    a.ballInKickRange === b.ballInKickRange
+    a.ballInKickRange === b.ballInKickRange &&
+    a.countdown === b.countdown
   );
 }
 
@@ -738,7 +745,9 @@ export function ClubhouseDrillModal({
     finished: false,
     startBannerActive: true,
     ballInKickRange: false,
+    countdown: 3,
   });
+  const countdownRef = useRef<number>(DRILL_COUNTDOWN_SEC);
   const [npcTags, setNpcTags] = useState<OverlayNpcTag[]>([]);
   const [floatingTags, setFloatingTags] = useState<OverlayFloatingTag[]>([]);
   // v12.76: last HUD handed to setHud (null = not known yet)
@@ -850,10 +859,11 @@ export function ClubhouseDrillModal({
       finished: false,
       startBannerActive: true,
       ballInKickRange: false,
+      countdown: 3,
     };
+    countdownRef.current = DRILL_COUNTDOWN_SEC;
     hudShownRef.current = freshHud;
     setHud(freshHud);
-    clubhouseSfx.playWhistle();
   }, [drillKind]);
 
   useEffect(() => {
@@ -932,7 +942,11 @@ export function ClubhouseDrillModal({
         return;
       }
 
-      if (!world.finished) {
+      if (countdownRef.current > 0) {
+        countdownRef.current = Math.max(0, countdownRef.current - dt);
+        kickQueuedRef.current = false;
+        if (countdownRef.current === 0) clubhouseSfx.playWhistle();
+      } else if (!world.finished) {
         let moveX = touchMoveRef.current.x;
         let moveY = touchMoveRef.current.y;
         if (keysRef.current.has('arrowleft') || keysRef.current.has('a')) moveX -= 1;
@@ -1002,6 +1016,7 @@ export function ClubhouseDrillModal({
           finished: world.finished,
           startBannerActive: world.elapsed < 0.72 && !world.finished,
           ballInKickRange,
+          countdown: Math.ceil(countdownRef.current / DRILL_COUNTDOWN_STEP_SEC - 1e-6),
         };
         if (!hudShownRef.current || !sameHudSnapshot(hudShownRef.current, nextHud)) {
           hudShownRef.current = nextHud;
@@ -1327,7 +1342,7 @@ export function ClubhouseDrillModal({
 
   return (
     <div
-      className="fixed inset-0 z-[65] flex items-center justify-center p-0 sm:p-4 bg-[#04070c]/86"
+      className="modal-backdrop fixed inset-0 z-[65] flex items-center justify-center p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={
@@ -1381,7 +1396,7 @@ export function ClubhouseDrillModal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="드릴 종료"
+              aria-label="닫기"
               className="modal-close"
             >
               <X className="h-4 w-4" />
@@ -1569,8 +1584,13 @@ export function ClubhouseDrillModal({
                   {hud.startBannerActive && (
                     <div className="absolute inset-0 flex items-center justify-center">
                       <div className="rounded-md border border-emerald-400/80 bg-[#07131e]/92 px-4 py-1.5 text-center">
-                        <div className="font-display text-base sm:text-lg font-black tracking-wider text-emerald-300">
-                          START!
+                        <div
+                          key={hud.countdown}
+                          className={`font-display font-black tracking-wider text-emerald-300 tabular-nums ${
+                            hud.countdown > 0 ? 'pop-in text-2xl sm:text-3xl' : 'text-base sm:text-lg'
+                          }`}
+                        >
+                          {hud.countdown > 0 ? hud.countdown : 'START!'}
                         </div>
                         <div className="text-[10px] sm:text-[11px] font-bold text-slate-200">
                           {drillKind === 'rondo'

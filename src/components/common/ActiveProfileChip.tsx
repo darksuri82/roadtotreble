@@ -4,6 +4,7 @@ import { useGame } from '../../store/GameContext';
 import { JerseySvg } from './JerseySvg';
 import { PixelManagerAvatar } from './PixelManagerAvatar';
 import { ProfileCustomizerModal } from './ProfileCustomizerModal';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 interface ActiveProfileChipProps {
   className?: string;
@@ -54,7 +55,7 @@ export function ActiveProfileChip({ className = '' }: ActiveProfileChipProps) {
             </span>
           </div>
           <div className="truncate text-[10px] text-slate-400">
-            {state.manager.name} 감독
+            {formatManagerTitle(state.manager.name)}
           </div>
         </div>
 

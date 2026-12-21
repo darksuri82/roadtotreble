@@ -1,11 +1,25 @@
+import { Flame, Lock, Scale } from 'lucide-react';
 import type { LiveTempoMode, LiveTouchlineDirectives } from '../../types/league';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
 
 const TEMPO_OPTIONS: readonly { id: LiveTempoMode; label: string; activeCls: string }[] = [
-  { id: 'park', label: '🔒 잠그기', activeCls: 'bg-sky-500/15 text-sky-200 border border-sky-400/50' },
-  { id: 'balanced', label: '⚖️ 균형', activeCls: 'bg-hover text-white border border-line-strong' },
-  { id: 'all_out', label: '🔥 총공세', activeCls: 'bg-rose-500/[0.12] text-rose-200 border border-rose-500/40' },
+  { id: 'park', label: '잠그기', activeCls: 'bg-sky-500/15 text-sky-200 border border-sky-400/50' },
+  { id: 'balanced', label: '균형', activeCls: 'bg-hover text-white border border-line-strong' },
+  { id: 'all_out', label: '총공세', activeCls: 'bg-rose-500/[0.12] text-rose-200 border border-rose-500/40' },
 ];
+
+const TEMPO_ICON = { park: Lock, balanced: Scale, all_out: Flame } as const;
+
+/** The opening tempo label with the same line icon as the in-match console. */
+export function MpTempoLabel({ id, label }: { id: LiveTempoMode; label: string }) {
+  const Icon = TEMPO_ICON[id];
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Icon className="h-3 w-3 shrink-0" aria-hidden />
+      {label}
+    </span>
+  );
+}
 
 /**
  * v12.77 the blind pre-match orders of a synced friend match: the opening tempo and one focus (a mark
@@ -40,7 +54,7 @@ export function MpOpeningOrdersRow({
                   active ? opt.activeCls : 'border border-transparent text-slate-400 hover:text-slate-200'
                 } ${locked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
               >
-                {opt.label}
+                <MpTempoLabel id={opt.id} label={opt.label} />
               </button>
             );
           })}

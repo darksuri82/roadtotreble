@@ -2839,11 +2839,11 @@ export function generateHalfDisciplineEvents(params: {
     return lo <= maxMinute ? [lo, maxMinute] : null;
   };
   const YELLOW_LINES = [
-    '거친 태클로 옐로카드를 받습니다.',
+    '거친 태클로 경고를 받습니다.',
     '역습을 끊는 반칙으로 경고를 받습니다.',
-    '뒤에서 걸어 넘어뜨려 옐로카드를 받습니다.',
+    '뒤에서 걸어 넘어뜨려 경고를 받습니다.',
     '유니폼을 잡아당겨 경고를 받습니다.',
-    '판정에 항의하다 옐로카드를 받습니다.',
+    '판정에 항의하다 경고를 받습니다.',
   ];
 
   for (let i = 0; i < count; i += 1) {
@@ -3339,6 +3339,17 @@ function buildPlayerRatings(params: {
   userBench?: Player[];
   homeShareModifiers?: Record<string, PlayerShareModifier>;
   awayShareModifiers?: Record<string, PlayerShareModifier>;
+  /**
+   * v12.88 the other side's kick-off XI and timed subs. Its roster is rated as an XI (a club's matchday list
+   * also carries its bench, and those men were handed 90 minutes, an xG share and a shot at MOM without
+   * playing); a starter it took off at the break or later is still rated for the minutes he played.
+   */
+  otherSide?: {
+    teamId: string;
+    firstHalfStarters: Player[];
+    liveSubs?: LiveSubRecord[];
+    pool?: Player[];
+  };
   rng: () => number;
 }): {
   playerRatings: MatchPlayerRating[];
@@ -3367,6 +3378,7 @@ function buildPlayerRatings(params: {
     userBench = [],
     homeShareModifiers,
     awayShareModifiers,
+    otherSide,
     rng,
   } = params;
 
@@ -3435,14 +3447,31 @@ function buildPlayerRatings(params: {
       isSub: boolean;
       minutesPlayed: number;
     }[] = [];
-    roster.forEach((p, idx) => {
+    const isUserTeam = teamId === userClubId;
+    const side = !isUserTeam && otherSide?.teamId === teamId ? otherSide : null;
+    const sideFirstIds = new Set((side?.firstHalfStarters ?? []).map((p) => p.id));
+    const sideInMinute = new Map<string, number>();
+    const sideOutMinute = new Map<string, number>();
+    for (const rec of side?.liveSubs ?? []) {
+      sideInMinute.set(rec.inPlayerId, rec.minute);
+      sideOutMinute.set(rec.outPlayerId, rec.minute);
+    }
+    const sideEnterMin = (id: string): number =>
+      sideInMinute.get(id) ?? (sideFirstIds.size > 0 && !sideFirstIds.has(id) ? 45 : 0);
+    (isUserTeam ? roster : roster.slice(0, 11)).forEach((p, idx) => {
       if (!p || presentIds.has(p.id)) return;
       presentIds.add(p.id);
-      const isUser = teamId === userClubId;
-      const isSub = isUser && subIdSet.has(p.id);
-      const enterMin = isSub ? (subInMinute.get(p.id) ?? 45) : 0;
-      const leaveMin =
-        isUser && subOutMinute.has(p.id) ? subOutMinute.get(p.id)! : 90;
+      const isSub = isUserTeam ? subIdSet.has(p.id) : sideEnterMin(p.id) > 0;
+      const enterMin = isUserTeam
+        ? isSub
+          ? (subInMinute.get(p.id) ?? 45)
+          : 0
+        : sideEnterMin(p.id);
+      const leaveMin = isUserTeam
+        ? subOutMinute.has(p.id)
+          ? subOutMinute.get(p.id)!
+          : 90
+        : (sideOutMinute.get(p.id) ?? 90);
       allParticipants.push({
         player: p,
         subPosition: formationSlots[idx]?.subPosition ?? getPrimaryPosition(p),
@@ -3450,6 +3479,34 @@ function buildPlayerRatings(params: {
         minutesPlayed: Math.max(1, leaveMin - enterMin),
       });
     });
+
+    if (side) {
+      // a kick-off starter taken off at the break (or later) played his minutes
+      side.firstHalfStarters.forEach((p, idx) => {
+        if (!p || presentIds.has(p.id)) return;
+        presentIds.add(p.id);
+        allParticipants.push({
+          player: p,
+          subPosition: formationSlots[idx]?.subPosition ?? getPrimaryPosition(p),
+          isSub: false,
+          minutesPlayed: Math.max(1, sideOutMinute.get(p.id) ?? 45),
+        });
+      });
+      // a 2nd-half arrival who was taken off again later (minutes from his own entry)
+      const sidePool = new Map((side.pool ?? []).map((p) => [p.id, p]));
+      for (const rec of side.liveSubs ?? []) {
+        if (presentIds.has(rec.outPlayerId)) continue;
+        const outP = sidePool.get(rec.outPlayerId);
+        if (!outP) continue;
+        presentIds.add(outP.id);
+        allParticipants.push({
+          player: outP,
+          subPosition: formationSlots[rec.slotIndex]?.subPosition ?? getPrimaryPosition(outP),
+          isSub: true,
+          minutesPlayed: Math.max(1, rec.minute - (sideInMinute.get(rec.outPlayerId) ?? 45)),
+        });
+      }
+    }
 
     if (teamId === userClubId) {
       const allKnownPool = new Map<string, Player>();
@@ -3980,10 +4037,16 @@ export function simulateSecondHalf(params: {
         ? aiHalftimeAdjustment.updatedStarters
         : oppFullRoster;
 
-  const existingLiveSubs = [
-    ...(halftime.liveSubs ?? []),
-    ...(userContext.liveSubs ?? []),
-  ];
+  // v12.88 callers hand the half-time subs in both places (the record and the user context): one
+  // change is one sub (it was listed twice in the timeline and counted twice toward the limit)
+  const existingLiveSubs: LiveSubRecord[] = [];
+  const seenLiveSubKeys = new Set<string>();
+  for (const rec of [...(halftime.liveSubs ?? []), ...(userContext.liveSubs ?? [])]) {
+    const key = `${rec.minute}|${rec.outPlayerId}|${rec.inPlayerId}`;
+    if (seenLiveSubKeys.has(key)) continue;
+    seenLiveSubKeys.add(key);
+    existingLiveSubs.push(rec);
+  }
   const htSubIds = userContext.halftimeSubIds ?? [];
   const enteredAtMinute: Record<string, number> = {};
   const freshSubEntryMap = new Map<string, number>();
@@ -4216,7 +4279,7 @@ export function simulateSecondHalf(params: {
         isUserTeam: false,
         subOutName: s.outPlayerName,
         subInName: s.inPlayerName,
-        description: `🔄 ${oppClub.shortName} 교체 (46'): OUT ${s.outPlayerName} → IN ${s.inPlayerName}`,
+        description: `${oppClub.shortName} 교체 ${s.outPlayerName} → ${s.inPlayerName}`,
       });
     }
   } else if (aiHalftimeAdjustment) {
@@ -4241,7 +4304,7 @@ export function simulateSecondHalf(params: {
         isUserTeam: false,
         subOutName: s.outPlayerName,
         subInName: s.inPlayerName,
-        description: `🔄 ${oppClub.shortName} 교체 (46'): OUT ${s.outPlayerName} → IN ${s.inPlayerName}`,
+        description: `${oppClub.shortName} 교체 ${s.outPlayerName} → ${s.inPlayerName}`,
       });
     }
   }
@@ -4257,7 +4320,7 @@ export function simulateSecondHalf(params: {
       isUserTeam: true,
       subOutName: rec.outPlayerName,
       subInName: rec.inPlayerName,
-      description: `🔄 교체 (${rec.minute}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
+      description: `교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
     });
   }
 
@@ -4272,7 +4335,7 @@ export function simulateSecondHalf(params: {
       isUserTeam: false,
       subOutName: rec.outPlayerName,
       subInName: rec.inPlayerName,
-      description: `🔄 ${oppClub.shortName} 교체 (${rec.minute}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
+      description: `${oppClub.shortName} 교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
     });
   }
 
@@ -4437,6 +4500,15 @@ export function simulateSecondHalf(params: {
     userBench: userContext.bench,
     homeShareModifiers: resolved.homeShareModifiers,
     awayShareModifiers: resolved.awayShareModifiers,
+    otherSide: {
+      teamId: oppClub.id,
+      firstHalfStarters:
+        opponentUserContext?.firstHalfStarters && opponentUserContext.firstHalfStarters.length >= 11
+          ? opponentUserContext.firstHalfStarters
+          : aiStarters1st,
+      liveSubs: oppAutoSubs,
+      pool: opponentUserContext?.starters ?? [],
+    },
     rng,
   });
 
@@ -4559,7 +4631,7 @@ export function resimulateRemainingSecondHalf(params: {
     isUserTeam: true,
     subOutName: rec.outPlayerName,
     subInName: rec.inPlayerName,
-    description: `🔄 교체 (${safeFrom}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
+    description: `교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
   }));
 
   const enteredAtMinute: Record<string, number> = {};
@@ -4770,11 +4842,55 @@ export function resimulateRemainingSecondHalf(params: {
     return 0;
   });
 
+  // v12.88 the other side is rated as the XI it ended with (a club's half-time changes kept from the 2nd half)
+  const resimOppRoster = isHomeUser ? awayRoster : homeRoster;
+  // v12.88 the human opponent's 2nd-half subs already played (kept events) are rated from their real minutes
+  const resimOppTeamId = isHomeUser ? awayClub.id : homeClub.id;
+  const resimOppLiveSubs: LiveSubRecord[] = [];
+  let resimOppRatedRoster = resimOppRoster;
+  const resimOppPool: Player[] = [];
+  if (opponentUserContext) {
+    const byName = new Map<string, Player>();
+    for (const p of [
+      ...(opponentUserContext.firstHalfStarters ?? []),
+      ...opponentUserContext.starters,
+      ...(opponentUserContext.bench ?? []),
+      ...resimOppRoster,
+    ]) {
+      if (p && !byName.has(p.name)) byName.set(p.name, p);
+    }
+    resimOppPool.push(...byName.values());
+    const xi = resimOppRoster.slice(0, 11);
+    for (const ev of keptEvents) {
+      if (ev.type !== 'sub' || ev.teamId !== resimOppTeamId || ev.minute <= 45) continue;
+      const outP = ev.subOutName ? byName.get(ev.subOutName) : undefined;
+      const inP = ev.subInName ? byName.get(ev.subInName) : undefined;
+      if (!outP || !inP) continue;
+      const outIdx = xi.findIndex((p) => p?.id === outP.id);
+      const inIdx = xi.findIndex((p) => p?.id === inP.id);
+      const slotIndex = inIdx >= 0 ? inIdx : outIdx;
+      if (slotIndex < 0) continue;
+      if (inIdx < 0) xi[slotIndex] = inP;
+      resimOppLiveSubs.push({
+        minute: ev.minute,
+        outPlayerId: outP.id,
+        outPlayerName: outP.name,
+        inPlayerId: inP.id,
+        inPlayerName: inP.name,
+        slotIndex,
+      });
+    }
+    if (resimOppLiveSubs.length > 0) resimOppRatedRoster = [...xi, ...resimOppRoster.slice(11)];
+  }
+  const resimAiHtXi =
+    !opponentUserContext && (currentResult.aiHalftimeAdjustment?.updatedStarters?.length ?? 0) >= 11
+      ? currentResult.aiHalftimeAdjustment!.updatedStarters!
+      : null;
   const ratingsInfo = buildPlayerRatings({
     homeClub,
     awayClub,
-    homeRoster,
-    awayRoster,
+    homeRoster: !isHomeUser ? (resimAiHtXi ?? resimOppRatedRoster) : homeRoster,
+    awayRoster: !isAwayUser ? (resimAiHtXi ?? resimOppRatedRoster) : awayRoster,
     homeFormation: resolved.homeFormation,
     awayFormation: resolved.awayFormation,
     homeGoals: totalHomeGoals,
@@ -4792,6 +4908,15 @@ export function resimulateRemainingSecondHalf(params: {
     userBench: userContext.bench,
     homeShareModifiers: resolved.homeShareModifiers,
     awayShareModifiers: resolved.awayShareModifiers,
+    otherSide: {
+      teamId: resimOppTeamId,
+      firstHalfStarters:
+        opponentUserContext?.firstHalfStarters && opponentUserContext.firstHalfStarters.length >= 11
+          ? opponentUserContext.firstHalfStarters
+          : resimOppRoster.slice(0, 11),
+      liveSubs: resimOppLiveSubs,
+      pool: resimOppPool,
+    },
     rng,
   });
 
@@ -5105,7 +5230,7 @@ export function resimulateRemainingExtraTime(params: {
       isUserTeam: true,
       subOutName: rec.outPlayerName,
       subInName: rec.inPlayerName,
-      description: `🔄 교체 (${safeFrom}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
+      description: `교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
     });
   }
   const keptHomeGoals = keptEvents.filter(
@@ -5517,7 +5642,7 @@ export function simulateMatch(
         isUserTeam: true,
         subOutName: rec.outPlayerName,
         subInName: rec.inPlayerName,
-        description: `🔄 자동 교체 (${rec.minute}'): OUT ${rec.outPlayerName} → IN ${rec.inPlayerName}`,
+        description: `자동 교체 ${rec.outPlayerName} → ${rec.inPlayerName}`,
       });
     }
     // v12.51 bookings at a real rate (the mark-ace gambit raises the user side's share)
@@ -6459,6 +6584,73 @@ export function simulateExtraTimeFirstHalf(params: {
       ...et1Events,
     ],
   };
+}
+
+/**
+ * v12.87 the winner of a tie whose extra time was decided on the pitch: the leader on the score (and the
+ * aggregate, with the away-goals rule where it applies), or - still level after 120' - a shoot-out rolled
+ * now, from the men who finished the match (anyone sent off in it takes no kick). The 120' line is
+ * written for the new outcome. The kicks come from `rng` (the match's own seed in the callers).
+ */
+export function settleExtraTimeAfterPlay(params: {
+  result: MatchResult;
+  homeClub: Club;
+  awayClub: Club;
+  homeRoster: Player[];
+  awayRoster: Player[];
+  homePenaltyTakerId?: string | null;
+  awayPenaltyTakerId?: string | null;
+  aggHomeBeforeMatch?: number;
+  aggAwayBeforeMatch?: number;
+  awayGoalsRule?: boolean;
+  rng: () => number;
+}): MatchResult {
+  const { result, homeClub, awayClub } = params;
+  const { sentOff } = collectMatchDiscipline(result.events);
+  const leader = resolveTwoLegLeader({
+    aggHomeBefore: params.aggHomeBeforeMatch ?? 0,
+    aggAwayBefore: params.aggAwayBeforeMatch ?? 0,
+    homeGoals: result.homeGoals,
+    awayGoals: result.awayGoals,
+    awayGoalsRule: params.awayGoalsRule ?? false,
+  });
+  let penalties: ExtraTimeInfo['penalties'] | undefined;
+  let winnerTeamId: string;
+  if (leader === 'home') winnerTeamId = homeClub.id;
+  else if (leader === 'away') winnerTeamId = awayClub.id;
+  else {
+    penalties = simulatePenaltyShootoutOnly({
+      homeClub,
+      awayClub,
+      homeRoster: params.homeRoster.filter((p) => !sentOff.has(p.id)),
+      awayRoster: params.awayRoster.filter((p) => !sentOff.has(p.id)),
+      homePenaltyTakerId: params.homePenaltyTakerId ?? null,
+      awayPenaltyTakerId: params.awayPenaltyTakerId ?? null,
+      rng: params.rng,
+    });
+    winnerTeamId = penalties.winnerTeamId;
+  }
+  const fullTime: MatchEvent = {
+    minute: 120,
+    half: 2,
+    type: 'fulltime',
+    teamId: winnerTeamId,
+    description: penalties
+      ? `연장전 종료 (${homeClub.shortName} ${result.homeGoals} - ${result.awayGoals} ${awayClub.shortName})! 운명의 승부차기(${penalties.homePenGoals}-${penalties.awayPenGoals})로 돌입합니다!`
+      : `연장전 종료! ${homeClub.shortName} ${result.homeGoals} - ${result.awayGoals} ${awayClub.shortName} (${winnerTeamId === homeClub.id ? homeClub.shortName : awayClub.shortName} 승리!)`,
+  };
+  const replaceFullTime = (events: MatchEvent[]): MatchEvent[] => [
+    ...events.filter((ev) => !(ev.type === 'fulltime' && ev.minute >= 120)),
+    fullTime,
+  ];
+  const extraTime: ExtraTimeInfo = {
+    homeEtGoals: result.extraTime?.homeEtGoals ?? 0,
+    awayEtGoals: result.extraTime?.awayEtGoals ?? 0,
+    etEvents: replaceFullTime(result.extraTime?.etEvents ?? result.events.filter((ev) => ev.minute > 90)),
+    winnerTeamId,
+    ...(penalties ? { penalties } : {}),
+  };
+  return { ...result, events: replaceFullTime(result.events), extraTime };
 }
 
 /**

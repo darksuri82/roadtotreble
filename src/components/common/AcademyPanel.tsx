@@ -484,7 +484,7 @@ export function AcademyPanel({
                     ? `★ ${latestReportEvent.breakthroughTag ?? '초신성 급부상'}`
                     : '아카데미 성장 리포트'}
                 </span>
-                <span className="font-semibold truncate">
+                <span className="min-w-0 font-semibold line-clamp-2 break-keep">
                   {latestReportEvent.headline}
                 </span>
               </div>

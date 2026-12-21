@@ -66,7 +66,7 @@ export function LeagueSelect() {
             도전할 유럽 5대 리그를 선택하세요
           </h1>
           <p className="mt-1 text-sm text-slate-400 break-keep">
-            선택한 리그의 전력 최하위 구단을 대체해 편입됩니다. 시작 전 포메이션(10종)·기본 전술(5종) 변경 및 선발↔벤치 자유 교체가 가능합니다.
+            전력 최하위 구단을 대체해 편입 · 리그 TOP 4는 챔피언스리그 진출 · 시작 전 포메이션(10종)·기본 전술(5종)·선발 교체 가능
           </p>
         </div>
 
@@ -160,9 +160,6 @@ export function LeagueSelect() {
                     </div>
                   </div>
 
-                  <span className="hud-chip border-emerald-500/30 bg-emerald-500/10 text-emerald-300 whitespace-nowrap">
-                    TOP 4 UCL 진출
-                  </span>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs">
@@ -257,7 +254,7 @@ export function LeagueSelect() {
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="inline-flex items-center gap-1.5 font-semibold text-slate-200">
               <ArrowLeftRight className="w-3.5 h-3.5 text-emerald-400" />
-              클릭하여 선발·벤치 자유 교체
+              눌러서 선발·벤치 자유 교체
             </span>
             {swapSelection && (
               <button

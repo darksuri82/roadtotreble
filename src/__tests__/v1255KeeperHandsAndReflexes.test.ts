@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import pitchMatch2dSrc from '../components/league/PitchMatch2D.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES } from '../components/common/WhatsNewModal';
 import { FORMATIONS } from '../data/formations';
@@ -344,6 +343,5 @@ describe('v12.55.0 release', () => {
     expect(systemGuideSrc).toContain('플레이가 정하는 결과');
     expect(systemGuideSrc).toContain('슬로우 하이라이트');
     expect(systemGuideSrc).toContain('멀티 리그');
-    expect(tutorialSrc).toContain('SLOW · 1대1 찬스');
   });
 });

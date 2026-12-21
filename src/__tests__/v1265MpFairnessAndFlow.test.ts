@@ -50,7 +50,6 @@ import {
 } from '../components/common/WhatsNewModal';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import {
   isInReleaseWindow,
@@ -330,13 +329,6 @@ describe('v12.65.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['잠금', '중립', '맞대결', '트레이드', '방장']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('멈추지 않는 방 · 공정한 맞대결 (v12.65)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.65.0: 멈추지 않는 방'),
-      tutorialSrc.indexOf('v12.64.0: 한 시즌에 몰리지 않는 각성'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).toContain('NEUTRAL');
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(systemGuideSrc).toContain('멈추지 않는 방 · 공정한 맞대결');
   });
 });

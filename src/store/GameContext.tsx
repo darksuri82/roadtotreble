@@ -149,6 +149,7 @@ import {
   resimulateRemainingSecondHalf,
   simulateExtraTimeAndPenalties,
   simulateExtraTimeFirstHalf,
+  settleExtraTimeAfterPlay,
   simulateExtraTimeSecondHalfAndPenalties,
   simulateFirstHalf,
   simulateMatch,
@@ -460,7 +461,7 @@ import {
 import { extractRoomCodeFromUrl } from '../services/multiplayerService';
 import { getAllMatchEvents, reconcileMatchCreditRatings } from '../engine/matchEventList';
 import type { MatchCreditRosterEntry } from '../engine/matchEventList';
-import { applyLiveFirstHalf, applyLiveSecondHalf } from '../engine/liveResolveMerge';
+import { applyLiveHalfToHalftime, livePeriodMetricsOf } from '../engine/liveResolveMerge';
 import { buildFocalTacticTrace, mergeLivePitchTrace } from '../engine/liveTacticTrace';
 import type { LiveHalfOutcome } from '../engine/liveResolveMerge';
 import {
@@ -3184,7 +3185,7 @@ type GameAction =
     }
   | {
       type: 'SIMULATE_SINGLE_MATCH_INSTANT';
-      payload?: { stopAtSpotlight?: boolean };
+      payload?: { stopAtSpotlight?: boolean; deferManagerEvents?: boolean };
     }
   | {
       type: 'SIMULATE_ONE_FAST_ROUND';
@@ -3549,6 +3550,45 @@ function buildSafeOpponentLiveRoster(params: {
 /** v12.62 the seeded stream for one stage of the user's live match (old saves fall back to the fixture id). */
 function liveMatchRng(halftime: LiveHalftimeState, stage: string): () => number {
   return createMatchRng(`${halftime.resultSeed ?? halftime.fixtureId}|${stage}`);
+}
+
+/**
+ * v12.87 the solo tie settled once the pitch has decided extra time: the leader, or a shoot-out from the
+ * men who finished the match (my XI as it stands, the opponent's match-day XI, my designated taker).
+ */
+function settleSoloLiveExtraTime(state: GameState, halftime: LiveHalftimeState, result: MatchResult): MatchResult {
+  const season = state.season;
+  if (!season) return result;
+  const activeClubs = halftime.competition === 'ucl' && season.ucl ? season.ucl.clubs : season.clubs;
+  const activeAiRosters = halftime.competition === 'ucl' && season.ucl ? season.ucl.aiRosters : season.aiRosters;
+  const homeClub = activeClubs.find((c) => c.id === halftime.homeTeamId);
+  const awayClub = activeClubs.find((c) => c.id === halftime.awayTeamId);
+  if (!homeClub || !awayClub) return result;
+  const filledStarters = state.starters.filter((p): p is Player => p !== null);
+  const filledBench = state.bench.filter((p): p is Player => p !== null);
+  const oppId = halftime.isUserHome ? halftime.awayTeamId : halftime.homeTeamId;
+  const { ownedIds, excludeIds } = buildUserExclusionSets(filledStarters, filledBench, season.departedPlayerIds);
+  const oppRoster = buildSafeOpponentLiveRoster({
+    club: halftime.isUserHome ? awayClub : homeClub,
+    baseRoster: activeAiRosters[oppId] ?? [],
+    conditionMap: season.playerConditions,
+    ownedIds,
+    excludeIds,
+  });
+  const myTaker = state.playerTactics?.setPieceTakers?.penaltyPlayerId ?? null;
+  return settleExtraTimeAfterPlay({
+    result,
+    homeClub,
+    awayClub,
+    homeRoster: halftime.isUserHome ? filledStarters : oppRoster,
+    awayRoster: halftime.isUserHome ? oppRoster : filledStarters,
+    homePenaltyTakerId: halftime.isUserHome ? myTaker : null,
+    awayPenaltyTakerId: halftime.isUserHome ? null : myTaker,
+    aggHomeBeforeMatch: halftime.aggHomeBeforeMatch,
+    aggAwayBeforeMatch: halftime.aggAwayBeforeMatch,
+    awayGoalsRule: halftime.awayGoalsRule,
+    rng: liveMatchRng(halftime, 'pens-live'),
+  });
 }
 
 function buildUserLineupConstraints(state: GameState): LineupConstraintOptions {
@@ -6210,24 +6250,14 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
       const { outcome } = action.payload;
       // v12.82.0 what my men did on the pitch this half, for the post-match 내 전술 흔적 line
       const liveTrace = mergeLivePitchTrace(halftime.liveTrace, outcome.trace);
-      if (outcome.half === 1) {
-        if (halftime.phase !== 'first_half') return state;
-        return {
-          ...state,
-          season: { ...season, liveHalftime: { ...applyLiveFirstHalf(halftime, outcome), liveTrace } },
-        };
-      }
-      if (halftime.phase !== 'second_half' || !halftime.fullMatchResult) return state;
+      // v12.87 the extra-time halves too; the second one is settled from the pitch's 120' score
+      const next = applyLiveHalfToHalftime(halftime, outcome, (merged) =>
+        settleSoloLiveExtraTime(state, halftime, merged),
+      );
+      if (next === halftime) return state;
       return {
         ...state,
-        season: {
-          ...season,
-          liveHalftime: {
-            ...halftime,
-            fullMatchResult: applyLiveSecondHalf(halftime.fullMatchResult, outcome, halftime),
-            liveTrace,
-          },
-        },
+        season: { ...season, liveHalftime: { ...next, liveTrace } },
       };
     }
 
@@ -7135,6 +7165,8 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             staminaSnapshotMinute: 90,
             etFirstHalfResult: et1Result,
             fullMatchResult: et1Result,
+            // v12.87 the counts the extra-time first half kicks off from (its pitch starts there)
+            etBaseMetrics: { at90: livePeriodMetricsOf(baseResult) },
           },
         },
       };
@@ -7333,6 +7365,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
             staminaSnapshotByPlayerId: frozen105,
             staminaSnapshotMinute: 105,
             fullMatchResult: et2FullResult,
+            etBaseMetrics: { ...halftime.etBaseMetrics, at105: livePeriodMetricsOf(et1Result) },
           },
         },
       };
@@ -7790,6 +7823,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               resumeFromMinute: rawMinute,
               fullMatchResult: undefined,
               etFirstHalfResult: undefined,
+              etBaseMetrics: undefined,
               streamResult90: undefined,
             },
           },
@@ -7809,6 +7843,7 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               resumeFromMinute: clampedMin,
               fullMatchResult: ht.streamResult90 ?? ht.fullMatchResult,
               etFirstHalfResult: undefined,
+              etBaseMetrics: undefined,
             },
           },
         };
@@ -8074,7 +8109,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               isShortRest: true,
               teamName: state.userClub.name,
               managerName: state.manager.name,
-              allowEventTrigger: true,
+              // 리그 페이즈 연속 스킵 중에는 감독 이벤트를 마지막 라운드로 미룬다.
+              allowEventTrigger:
+                !action.payload?.deferManagerEvents ||
+                res.ucl.stage !== 'league_phase' ||
+                res.ucl.leaguePhaseRound >= 8,
               isStoryMode: Boolean(state.storyMode),
               dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
               playerTactics: state.playerTactics,
@@ -15490,7 +15529,7 @@ interface GameContextValue {
     minute?: number;
     inPenalties?: boolean;
   }) => void;
-  simulateSingleMatchInstant: () => void;
+  simulateSingleMatchInstant: (opts?: { deferManagerEvents?: boolean }) => void;
   simulateOneFastRound: (stopAtTransfer: boolean, stopAtCup?: boolean) => void;
   simulateToNextTransfer: () => void;
   skipToSeasonEnd: () => void;
@@ -16678,10 +16717,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
       cancelSoloStreamMatch: () => dispatch({ type: 'CANCEL_SOLO_STREAM_MATCH' }),
       abortStreamAndStartLive2D: (opts) =>
         dispatch({ type: 'ABORT_STREAM_AND_START_LIVE_2D', payload: opts }),
-      simulateSingleMatchInstant: () =>
+      simulateSingleMatchInstant: (opts) =>
         dispatch({
           type: 'SIMULATE_SINGLE_MATCH_INSTANT',
-          payload: { stopAtSpotlight: true },
+          payload: {
+            stopAtSpotlight: true,
+            deferManagerEvents: Boolean(opts?.deferManagerEvents),
+          },
         }),
       simulateOneFastRound: (stopAtTransfer, stopAtCup = false) =>
         dispatch({

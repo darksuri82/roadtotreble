@@ -25,6 +25,7 @@ import type {
   UserClubProfile,
 } from '../../types/game';
 import { getManagerAvatarRects } from './PixelManagerAvatar';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 interface FfpOpeningNoticeModalProps {
   budgetState: SeasonBudgetState;
@@ -251,7 +252,7 @@ function PixelFfpAuditBanner({
           </span>
           {managerName && (
             <span className="hidden sm:inline text-slate-400 max-w-[7rem] truncate">
-              {managerName} 감독
+              {formatManagerTitle(managerName)}
             </span>
           )}
         </div>
@@ -452,10 +453,7 @@ export function FfpOpeningNoticeModal({
         </div>
 
         {/* Footer */}
-        <div className="modal-footer shrink-0 justify-between">
-          <span className="min-w-0 text-[10.5px] text-slate-500 break-keep">
-            상세 내용은 대시보드 상단 FFP 배지에서 언제든 확인할 수 있습니다.
-          </span>
+        <div className="modal-footer shrink-0 justify-end">
           <button
             type="button"
             onClick={onDismiss}

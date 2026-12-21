@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import broadcastSrc from '../components/league/LiveMatchBroadcast.tsx?raw';
 import pitch2dSrc from '../components/league/PitchMatch2D.tsx?raw';
 import scoreboardSrc from '../components/common/SoloLiveScoreboard.tsx?raw';
+import { displayTeamIdForEvent } from '../utils/matchEventTeam';
 import { FORMATIONS } from '../data/formations';
 import { calculateChemistry } from '../engine/chemistryEngine';
 import { ALL_PLAYERS, buildAiClubRoster, LEAGUES } from '../engine/dataLoader';
@@ -27,7 +28,6 @@ import {
 } from '../components/common/WhatsNewModal';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import {
   isInReleaseWindow,
@@ -203,7 +203,10 @@ describe('v12.62 a match cannot be re-rolled', () => {
 
 describe('v12.62 save lines sit on the shooting side', () => {
   it('broadcast log and scoreboard feed swap the save badge to the shooter', () => {
-    expect(broadcastSrc).toContain("ev.type === 'save'\n                        ? clubsById[ev.teamId === halftime.homeTeamId ? halftime.awayTeamId : halftime.homeTeamId]");
+    // v12.88 the broadcast log uses the shared helper (save lines wear the shooter's badge)
+    expect(broadcastSrc).toContain('displayTeamIdForEvent(ev, halftime.homeTeamId, halftime.awayTeamId)');
+    expect(displayTeamIdForEvent({ type: 'save', teamId: 'h' }, 'h', 'a')).toBe('a');
+    expect(displayTeamIdForEvent({ type: 'goal', teamId: 'h' }, 'h', 'a')).toBe('h');
     expect(scoreboardSrc).toContain("e.type === 'save'\n            ? e.teamId === result.homeTeamId");
   });
 });
@@ -229,13 +232,6 @@ describe('v12.62.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['공격', '찬스', '시드', '선방']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('라이브 공격 · 결과 고정 (v12.62)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.62.0: 끊기지 않는 라이브 공격'),
-      tutorialSrc.indexOf('v12.60.0: 팀 스타일 지도'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).toContain('결과 시드');
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(systemGuideSrc).toContain('라이브 공격 · 결과 고정');
   });
 });

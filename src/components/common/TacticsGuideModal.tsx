@@ -259,8 +259,10 @@ function TacticsGuideModalInner({
                         ③ 스타일 궁합 (1선)
                       </div>
                       <p className="text-slate-400">
-                        크로스 윙어↔포처, 플레이메이커↔라인브레이커 등 상호 보완
-                        스타일 조합 시 연결됩니다.
+                        {COMPLEMENTARY_STYLE_PAIRS.slice(0, 2)
+                          .map(([s1, s2]) => `${PLAYSTYLES[s1]?.shortName ?? s1}↔${PLAYSTYLES[s2]?.shortName ?? s2}`)
+                          .join(', ')}{' '}
+                        등 서로 보완하는 스타일이 붙으면 연결됩니다.
                       </p>
                     </div>
                     <div className="rounded-md bg-panel p-2.5 space-y-1">
@@ -281,7 +283,7 @@ function TacticsGuideModalInner({
                     선수 시너지(2/4/8선 → 최대 +3)와 별개로 감독 궁합 일치 선수
                     모두 <strong className="text-emerald-300">+1</strong>(개인
                     최대 총 +4 · 노란 별 ★ 표시)을 받습니다. 전술형 감독은 그룹별
-                    목표 인원({getPhilosophyTargetSummary()})과 ★추천 전술에 따라 팀 A/M/D가 실시간 상승하며,
+                    목표 인원({getPhilosophyTargetSummary('builder')})과 ★추천 전술에 따라 팀 A/M/D가 실시간 상승하며,
                     스페셜리스트 감독은 포지션·하프타임·교체·빅매치·언더독·세트피스에서
                     고유 특색을 발휘합니다.
                   </div>
@@ -384,7 +386,7 @@ function TacticsGuideModalInner({
                       세트피스 전담 키커 &amp; 교체 운용 정책
                     </div>
                     <p className="text-slate-400 leading-relaxed">
-                      <strong className="text-slate-200">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커를 1클릭 지정할 수 있습니다. 교체 정책은 빈도(보수적/밸런스/적극)·우선순위(체력/승부수/유스) 및{' '}
+                      <strong className="text-slate-200">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커를 한 번에 지정할 수 있습니다. 교체 정책은 빈도(보수적/밸런스/적극)·우선순위(체력/승부수/유스) 및{' '}
                       <strong className="text-emerald-300">보호 잠금(최대 {MAX_PROTECTED_PLAYERS}명 · 체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}%↓ 시 자동 해제)</strong>을 지원합니다.
                     </p>
                   </div>

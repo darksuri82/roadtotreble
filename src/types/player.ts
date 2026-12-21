@@ -481,6 +481,12 @@ export function formatNameWithClassicEra(
   return `${name} ${suffix}`;
 }
 
+/** v12.88 splits a stored record name like '라울 (00s)' into the name and its era/legend tag */
+export function splitRecordNameTag(name: string): { base: string; tag: string | null } {
+  const m = /^(.*\S)\s+\(((?:60|70|80|90|00|10)s|CL)\)$/.exec(name);
+  return m ? { base: m[1], tag: m[2] } : { base: name, tag: null };
+}
+
 export function formatPlayerRecordName(
   player: Pick<Player, 'name' | 'isLegend' | 'classicEra'>,
 ): string {
@@ -507,7 +513,7 @@ export const TIER_LABELS: Record<CardTier, string> = {
 };
 
 export const LEAGUE_LABELS: Record<PlayerLeagueId, string> = {
-  epl: 'EPL',
+  epl: '프리미어리그',
   laliga: '라리가',
   seriea: '세리에 A',
   bundesliga: '분데스리가',

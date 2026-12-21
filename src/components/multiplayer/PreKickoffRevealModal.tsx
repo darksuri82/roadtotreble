@@ -3,6 +3,7 @@ import {
   Crown,
   Diamond,
   Loader2,
+  LogOut,
   Play,
   Target,
 } from 'lucide-react';
@@ -42,10 +43,12 @@ import type {
 import { getCardTier } from '../../types/player';
 import type { Player, SubPosition } from '../../types/player';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
+import { TwoTapConfirmButton } from '../common/TwoTapConfirmButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { UnifiedTacticsStrip } from '../common/UnifiedTacticsStrip';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
+import { MpTempoLabel } from './MpOpeningOrdersRow';
 
 function shortFormationLabel(id: FormationId): string {
   if (id === '4-4-2-diamond') return '4-4-2◇';
@@ -417,6 +420,7 @@ interface PreKickoffRevealModalProps {
   onToggleReady: (nextReady: boolean) => void;
   onHostKickoff: () => void;
   onInspectPlayer?: (player: Player, slotSubPosition?: SubPosition) => void;
+  onLeave?: () => void;
 }
 
 export function PreKickoffRevealModal({
@@ -436,6 +440,7 @@ export function PreKickoffRevealModal({
   onToggleReady,
   onHostKickoff,
   onInspectPlayer,
+  onLeave,
 }: PreKickoffRevealModalProps) {
   const hostStats = useMemo(() => {
     const chem = calculateChemistry(
@@ -665,7 +670,20 @@ export function PreKickoffRevealModal({
             </span>
             <span className="shrink-0 font-mono text-[11px] text-slate-500 tabular-nums">#{roomCode}</span>
           </div>
-          <span className="hud-chip border-sky-500/40 text-sky-200">2x 동기화 중계</span>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="hud-chip border-sky-500/40 text-sky-200">2x 동기화 중계</span>
+            {onLeave && (
+              <TwoTapConfirmButton
+                onConfirm={onLeave}
+                confirmLabel="한 번 더 눌러 나가기"
+                className="btn-ghost min-h-8 gap-1 px-2 text-[11px]"
+                idleClassName="text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
+              >
+                <LogOut className="h-3 w-3" />
+                나가기
+              </TwoTapConfirmButton>
+            )}
+          </div>
         </div>
 
         {/* Scrollable Comparison Body */}
@@ -684,21 +702,21 @@ export function PreKickoffRevealModal({
                   [
                     {
                       id: 'park' as LiveTempoMode,
-                      label: '🔒 잠그기',
+                      label: '잠그기',
                       title: '수비 라인 하강 · 블록 압축 (양 팀 xG 하락)',
                       activeCls:
                         'bg-sky-500/15 text-sky-200 border border-sky-400/50',
                     },
                     {
                       id: 'balanced' as LiveTempoMode,
-                      label: '⚖️ 균형',
+                      label: '균형',
                       title: '기본 전술 템포 유지',
                       activeCls:
                         'bg-hover text-white border border-line-strong',
                     },
                     {
                       id: 'all_out' as LiveTempoMode,
-                      label: '🔥 총공세',
+                      label: '총공세',
                       title: '전방 압박·박스 침투 극대화 (체력 소모·역습 허용↑)',
                       activeCls:
                         'bg-rose-500/[0.12] text-rose-200 border border-rose-500/40',
@@ -725,7 +743,7 @@ export function PreKickoffRevealModal({
                           : 'border border-transparent text-slate-400 hover:text-slate-200'
                       } ${touchlineLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                     >
-                      {opt.label}
+                      <MpTempoLabel id={opt.id} label={opt.label} />
                     </button>
                   );
                 })}
@@ -1063,7 +1081,7 @@ export function PreKickoffRevealModal({
               }`}
             >
               <Check className="w-4 h-4" />
-              {myRow.is_ready ? '준비 취소' : '경기 준비 완료'}
+              {myRow.is_ready ? '준비 취소' : '준비 완료'}
             </button>
           </div>
 
@@ -1080,7 +1098,7 @@ export function PreKickoffRevealModal({
               ) : (
                 <Play className="w-4 h-4 fill-current" />
               )}
-              {bothReady ? '경기 시작 · 킥오프' : '양측 준비 완료 대기 중...'}
+              {bothReady ? '킥오프' : '양측 준비 완료 대기 중...'}
             </button>
           ) : (
             <div className="inline-flex items-center gap-2 py-2.5 text-xs font-bold text-slate-400 break-keep">

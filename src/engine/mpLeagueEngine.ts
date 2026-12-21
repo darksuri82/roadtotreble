@@ -3083,7 +3083,7 @@ export function buildUclConsentFlow(
       return {
         kind: 'consent',
         key: 'ucl-consent-league_phase',
-        label: 'UCL 리그페이즈',
+        label: 'UCL 리그 페이즈',
         requiredClubIds: [...state.uclHumanClubIds],
         allEliminated: state.uclHumanClubIds.length === 0,
       };
@@ -3761,6 +3761,17 @@ function buildUclLive(state: MpLeagueHostState): MpUclLive | null {
     topScorers: topBy(state.uclPlayerStats, 'goals'),
     topAssisters: topBy(state.uclPlayerStats, 'assists'),
     knockoutPreviewRosters,
+    entries: Object.fromEntries(
+      ucl.teams.map((t) => [
+        t.club.id,
+        {
+          pot: t.pot,
+          originLabel: t.originLabel,
+          originLeagueId: t.originLeagueId,
+          ...(t.isLeagueChampion ? { isLeagueChampion: true } : {}),
+        },
+      ]),
+    ),
   };
 }
 

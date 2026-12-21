@@ -3,6 +3,7 @@ import {
   Award,
   Building2,
   Check,
+  ChevronRight,
   FastForward,
   Lock,
   Newspaper,
@@ -62,6 +63,7 @@ import {
 import { useSoloTacticEditSession } from '../../hooks/useSoloTacticEditPause';
 import { ClubSquadModal } from '../common/ClubSquadModal';
 import { ClubTag } from '../common/ClubTag';
+import { MomNameRating } from '../common/MomNameRating';
 import { CompactLiveStandings } from '../common/CompactLiveStandings';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
@@ -80,6 +82,7 @@ import {
   matchResultToCastMatch,
   SOLO_LIVE_INTERMISSION_MS,
   SOLO_LIVE_INTERMISSION_TICK_MS,
+  SOLO_LIVE_SPEED_OPTIONS,
   SoloLiveScoreboard,
 } from '../common/SoloLiveScoreboard';
 import type { SoloLiveDurationMs } from '../common/SoloLiveScoreboard';
@@ -296,6 +299,12 @@ export function SeasonDashboard() {
   const [liveAutoIntermissionMs, setLiveAutoIntermissionMs] = useState<
     number | null
   >(null);
+  // v12.88 one tap on 연속 스킵 used to start simulating at once: confirm first
+  const [skipConfirmOpen, setSkipConfirmOpen] = useState(false);
+  // v12.88 phone: the kickoff buttons sit ~1.5 screens down; a floating bar shows them while
+  // they are still below the viewport (hidden once they scroll into view or above it)
+  const [primaryCtaEl, setPrimaryCtaEl] = useState<HTMLDivElement | null>(null);
+  const [primaryCtaBelowView, setPrimaryCtaBelowView] = useState(false);
   const [spotlightStopNotice, setSpotlightStopNotice] = useState<{
     message: string;
     matchKey: string;
@@ -824,6 +833,15 @@ export function SeasonDashboard() {
     })
     .slice(0, 10);
 
+  useEffect(() => {
+    if (!primaryCtaEl || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => {
+      setPrimaryCtaBelowView(!entry.isIntersecting && entry.boundingClientRect.top > 0);
+    });
+    io.observe(primaryCtaEl);
+    return () => io.disconnect();
+  }, [primaryCtaEl]);
+
   const handleStartUnifiedSkip = () => {
     if (isNextMatchMandatoryLive2D && nextMatchSpotlight) {
       setSpotlightStopNotice({
@@ -832,6 +850,11 @@ export function SeasonDashboard() {
       });
       return;
     }
+    setSkipConfirmOpen(true);
+  };
+
+  const confirmUnifiedSkip = () => {
+    setSkipConfirmOpen(false);
     stopLiveAuto();
     setSkipFlowState('running');
   };
@@ -849,10 +872,27 @@ export function SeasonDashboard() {
     setLiveAutoActive(true);
     setLiveAutoUserPaused(false);
     setActiveTab('match');
+    // v12.88 on a phone the live scoreboard strip is at the top of the page: bring it into view
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     if (pendingCupNode && !liveAutoBlockedByEvent) {
       setLiveAutoCupPromptOpen(true);
     } else if (!liveAutoBlockedByEvent) {
       launchNextLiveAutoMatch(false);
+    }
+  };
+
+  const handlePlayNextRound = () => {
+    setSpotlightStopNotice(null);
+    if (liveAutoActive && isNextCupMatch && liveAutoUserPaused) {
+      liveAutoNeedsPromptRef.current = 'cup';
+      setLiveAutoIntermissionMs(null);
+      setLiveAutoUserPaused(false);
+      handleEnterSeason2DMatch();
+    } else {
+      stopLiveAuto();
+      handleEnterSeason2DMatch();
     }
   };
 
@@ -981,14 +1021,14 @@ export function SeasonDashboard() {
       label: '경기장/일정',
       mobileLabel: '경기',
       icon: <Play className="w-3.5 h-3.5" />,
-      badge: isNextCupMatch ? 'CUP' : undefined,
+      badge: isNextCupMatch ? '컵 경기' : undefined,
     },
     {
       id: 'cup',
       label: season.cup?.meta.koreanName ?? '자국 컵',
       mobileLabel: '컵',
       icon: <Award className="w-3.5 h-3.5" />,
-      badge: isNextCupMatch ? 'NOW' : undefined,
+      badge: isNextCupMatch ? '다음 경기' : undefined,
     },
     {
       id: 'squad',
@@ -1002,7 +1042,7 @@ export function SeasonDashboard() {
           {
             id: 'clubhouse' as const,
             label: '클럽하우스',
-            mobileLabel: '캠퍼스',
+            mobileLabel: '클럽',
             icon: <Building2 className="w-3.5 h-3.5" />,
             badge: clubhouseEncourageReady ? '!' : undefined,
           },
@@ -1042,25 +1082,55 @@ export function SeasonDashboard() {
             </span>
             <span
               className={`hud-chip whitespace-nowrap sm:text-[11px] ${
-                inUclZone ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : ''
+                inUclZone && (userRow?.played ?? 0) > 0 ? 'border-emerald-500/30 bg-emerald-500/15 text-emerald-300' : ''
               }`}
             >
-              {userRank}위 · {userRow?.points ?? 0}점 ({userRow?.won ?? 0}승{' '}
-              {userRow?.drawn ?? 0}무 {userRow?.lost ?? 0}패)
+              {(userRow?.played ?? 0) === 0 ? (
+                // v12.88 before matchday 1 the order is alphabetical, so a rank means nothing yet
+                <>개막 전 · {season.totalRounds}경기</>
+              ) : (
+                <>
+                  {userRank}위 · {userRow?.points ?? 0}점 ({userRow?.won ?? 0}승{' '}
+                  {userRow?.drawn ?? 0}무 {userRow?.lost ?? 0}패)
+                </>
+              )}
             </span>
-            {season.cup && (
-              <span className="rounded border border-amber-400/30 bg-amber-500/15 px-1.5 py-px text-[10px] sm:text-[11px] font-bold text-amber-300 whitespace-nowrap">
-                🏆 {getUserCupResultLabel(season.cup, USER_CLUB_ID)}
-              </span>
-            )}
+            {season.cup && (() => {
+              // v12.88 gold + 🏆 only for a won cup; an exit is grey, a live run emerald
+              const cupName = season.cup.meta.koreanName;
+              const cupWon = season.cup.championTeamId === USER_CLUB_ID;
+              const exitAt = season.cup.userEliminatedAt;
+              const label = cupWon
+                ? `🏆 ${cupName} 우승`
+                : exitAt === 'final'
+                  ? `${cupName} 준우승`
+                  : exitAt
+                    ? `${cupName} ${getUserCupResultLabel(season.cup, USER_CLUB_ID)} 탈락`
+                    : season.cup.completed
+                      ? `${cupName} 탈락`
+                      : `${cupName} 진행 중`;
+              const tone = cupWon
+                ? 'border-amber-400/30 bg-amber-500/15 text-amber-300'
+                : exitAt === 'final'
+                  ? 'border-line-strong bg-raised text-slate-200'
+                  : exitAt || season.cup.completed
+                    ? 'border-line bg-canvas text-slate-400'
+                    : 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+              return (
+                <span className={`rounded border px-1.5 py-px text-[10px] sm:text-[11px] font-bold whitespace-nowrap ${tone}`}>
+                  {label}
+                </span>
+              );
+            })()}
             <InfoHelpButton
               title="시즌 진행 · 자동진행 · 스킵 안내"
               align="left"
               size="xs"
-              guideTab="legacy"
+              guideTab="match"
+              guideSection="guide-match-broadcast"
               items={[
                 '2D 중계: 직접 경기를 관전하며 하프타임(45\') 전술 수싸움 및 최대 5명 교체 지휘',
-                '라이브 자동진행(5/7/9초): 경기 사이 3초 대기 중 전술 수정 시 다음 경기에 즉시 반영 · 일시정지 후 [2D 경기 중계 입장] 가능',
+                `라이브 자동진행: 경기당 ${SOLO_LIVE_SPEED_OPTIONS.map((ms) => ms / 1000).join('/')}초 · 다음 경기까지 ${SOLO_LIVE_INTERMISSION_MS / 1000}초 대기 중 전술 수정 시 다음 경기에 즉시 반영 · 일시정지 후 [2D 경기 중계 입장] 가능`,
                 '자동진행 중 [전술 수정] → [수정 확정]으로 다음 경기 전술 즉시 반영 · 컵/이적/부상 시 자동 멈춤',
                 state.storyMode && !state.storyMode.hasUcl
                   ? (getStoryNoUclReason(state.storyMode.scenarioId) ??
@@ -1121,8 +1191,14 @@ export function SeasonDashboard() {
               );
             })()}
             {nextTransferRound !== null && (
-              <span className="text-amber-300/90 whitespace-nowrap">
-                이적 {nextTransferRound}R
+              <span
+                className="text-amber-300/90 whitespace-nowrap"
+                title={`${nextTransferRound}R 종료 후 이적시장`}
+              >
+                {season.transferWindows.filter((r) => r > 0 && r <= season.totalRounds).length > 1
+                  ? '이적 창'
+                  : '겨울 창'}{' '}
+                {nextTransferRound}R
               </span>
             )}
             {season.budgetState && (
@@ -1157,6 +1233,7 @@ export function SeasonDashboard() {
                     align="right"
                     size="xs"
                     guideTab="budget"
+                    guideSection="guide-budget-ffp"
                     items={buildFfpPenaltyHelpItems(season.budgetState)}
                   />
                 )}
@@ -1185,8 +1262,9 @@ export function SeasonDashboard() {
                       align="right"
                       size="xs"
                       guideTab="legacy"
+                      guideSection="guide-legacy-dynasty"
                       items={[
-                        '경영 이벤트 손익은 시즌 중 이적 현금에 반영되지 않고, 시즌 종료 후 오프시즌 Step 2 정산에 합산됩니다.',
+                        '경영 이벤트 손익은 시즌 중 이적 현금에 반영되지 않고, 시즌 종료 후 오프시즌 2단계 정산에 합산됩니다.',
                         ...logs.map(
                           (l) => `${l.round}R · ${l.eventTitle}: ${l.summary}`,
                         ),
@@ -1251,9 +1329,13 @@ export function SeasonDashboard() {
                       <span className="sm:hidden truncate">{t.mobileLabel}</span>
                       <span className="hidden sm:inline truncate">{t.label}</span>
                       {t.badge && (
-                        <span className="rounded border border-amber-400/40 bg-amber-500/20 px-1 py-px text-[8.5px] font-extrabold leading-tight text-amber-200 shrink-0">
-                          {t.badge}
-                        </span>
+                        <>
+                          {/* v12.88 phone: a dot, so the badge never squeezes the tab label to "경…" */}
+                          <span aria-hidden="true" className="sm:hidden h-1.5 w-1.5 rounded-full bg-amber-400 shrink-0" />
+                          <span className="hidden sm:inline-block rounded border border-amber-400/40 bg-amber-500/20 px-1 py-px text-[10px] font-extrabold leading-tight text-amber-200 shrink-0">
+                            {t.badge}
+                          </span>
+                        </>
                       )}
                     </button>
                   );
@@ -1348,7 +1430,15 @@ export function SeasonDashboard() {
         })()}
 
         {/* Minimal Season Progress Bar */}
-        <div className="relative h-1 sm:h-1.5 w-full rounded-full bg-slate-400/14">
+        <div
+          className="relative h-1 sm:h-1.5 w-full rounded-full bg-slate-400/14"
+          role="progressbar"
+          aria-label="시즌 진행"
+          aria-valuemin={0}
+          aria-valuemax={season.totalRounds}
+          aria-valuenow={season.currentRound}
+          title={`시즌 진행 ${season.currentRound}/${season.totalRounds}R`}
+        >
           <div
             className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
             style={{ width: `${progressPct}%` }}
@@ -1488,10 +1578,10 @@ export function SeasonDashboard() {
             <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-line bg-panel px-3 py-2 text-[11px] font-bold text-slate-300">
               <span className="inline-flex min-w-0 items-center gap-1.5 break-keep sm:whitespace-nowrap">
                 <span className="inline-block h-2 w-2 shrink-0 rounded-full bg-amber-400 animate-pulse" />
-                자동진행 중 · 하단 매치 프리뷰 및 스쿼드 조작이 잠금되었습니다
+                자동진행 중 · 매치 프리뷰·스쿼드 잠금
               </span>
               <span className="text-[10px] font-semibold text-slate-400 whitespace-nowrap">
-                상단 스코어보드에서 제어
+                스코어보드에서 제어
               </span>
             </div>
           )}
@@ -1649,29 +1739,16 @@ export function SeasonDashboard() {
                     >
                       <span className="inline-flex items-center gap-1.5 font-extrabold text-amber-200 whitespace-nowrap">
                         <Lock className="w-3.5 h-3.5 shrink-0 text-amber-300" />
-                        🔒 빅매치 2D 직접 지휘 필수
+                        빅매치 2D 직접 지휘 필수
                       </span>
-                      <span className="text-[10.5px] text-slate-300 break-keep">
-                        스킵·자동진행이 잠금되었습니다. 2D 생중계로 직접 지휘해 주세요.
-                      </span>
+                      <span className="text-[11px] text-slate-300 break-keep">스킵·자동진행 잠금</span>
                     </div>
                   )}
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                  <div ref={setPrimaryCtaEl} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
                     <button
                       id="play-next-round-btn"
                       type="button"
-                      onClick={() => {
-                        setSpotlightStopNotice(null);
-                        if (liveAutoActive && isNextCupMatch && liveAutoUserPaused) {
-                          liveAutoNeedsPromptRef.current = 'cup';
-                          setLiveAutoIntermissionMs(null);
-                          setLiveAutoUserPaused(false);
-                          handleEnterSeason2DMatch();
-                        } else {
-                          stopLiveAuto();
-                          handleEnterSeason2DMatch();
-                        }
-                      }}
+                      onClick={handlePlayNextRound}
                       disabled={controlsBlocked && !isLiveAutoIntermission}
                       className="btn-primary whitespace-nowrap sm:col-span-8 w-full gap-2 px-4 py-3 text-sm"
                     >
@@ -1751,7 +1828,7 @@ export function SeasonDashboard() {
                       ) : (
                         <SkipForward className="w-3.5 h-3.5" />
                       )}
-                      {isNextMatchMandatoryLive2D ? '연속 스킵 잠금' : '경기 스킵'}
+                      {isNextMatchMandatoryLive2D ? '연속 스킵 잠금' : '연속 스킵'}
                     </button>
                   </div>
 
@@ -1763,9 +1840,9 @@ export function SeasonDashboard() {
                       <div className="flex flex-wrap items-center gap-1">
                         {(
                           [
-                            { id: 'all', label: '모든 2D 경기' },
-                            { id: 'spotlight_only', label: '빅매치·토너먼트만' },
-                            { id: 'off', label: '끄기' },
+                            { id: 'all', label: '항상' },
+                            { id: 'spotlight_only', label: '빅매치만' },
+                            { id: 'off', label: '건너뛰기' },
                           ] as const
                         ).map((opt) => (
                           <button
@@ -1775,7 +1852,8 @@ export function SeasonDashboard() {
                               saveMatchdayWalkinMode(opt.id);
                               setWalkinMode(opt.id);
                             }}
-                            className={`rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                            aria-pressed={walkinMode === opt.id}
+                            className={`inline-flex min-h-7 items-center rounded border px-2 text-[11px] font-bold whitespace-nowrap cursor-pointer transition-colors pointer-coarse:min-h-8 ${
                               walkinMode === opt.id
                                 ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
                                 : 'border-line bg-panel text-slate-400 hover:text-slate-200'
@@ -1796,9 +1874,6 @@ export function SeasonDashboard() {
               <div className="rounded-lg border border-line bg-panel p-3 sm:p-4 space-y-2.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
                   <span className="hud-title hud-title--mono">최근 경기 결과</span>
-                  <span className="text-[10px] font-medium text-slate-500 whitespace-nowrap">
-                    클릭하여 경기 상세 확인
-                  </span>
                 </div>
                 <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
                   {[...season.userMatchHistory]
@@ -1830,8 +1905,11 @@ export function SeasonDashboard() {
                               {isHome ? 'vs' : '@'} {opp?.name ?? '상대'}
                             </span>
                           </div>
-                          <span className={`shrink-0 whitespace-nowrap rounded px-2 py-0.5 font-display font-bold ${badge}`}>
-                            {ug} - {og}
+                          <span className="flex shrink-0 items-center gap-1">
+                            <span className={`whitespace-nowrap rounded px-2 py-0.5 font-display font-bold ${badge}`}>
+                              {ug} - {og}
+                            </span>
+                            <ChevronRight className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                           </span>
                         </button>
                       );
@@ -1966,7 +2044,7 @@ export function SeasonDashboard() {
                     : league.koreanName,
                   roundLabel: isNextCupMatch
                     ? (pendingCupStage ? CUP_STAGE_LABELS[pendingCupStage] : '컵')
-                    : `${displayRound}R`,
+                    : `${season.currentRound + 1}R`,
                 }
               : null
           }
@@ -1988,7 +2066,10 @@ export function SeasonDashboard() {
             <div className="hud-title text-sm">
               유럽 5대 리그 실시간 순위표
             </div>
-            <div className="flex flex-wrap items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5">
+            <div
+              data-no-swipe="true"
+              className="flex items-center gap-0.5 rounded-md border border-line bg-canvas p-0.5 sm:flex-wrap max-sm:w-full max-sm:overflow-x-auto max-sm:[scrollbar-width:none] max-sm:[mask-image:linear-gradient(to_right,#000_88%,transparent)]"
+            >
               {LEAGUES.map((lg) => {
                 const active = viewedLeagueId === lg.id;
                 const isMine = lg.id === season.leagueId;
@@ -1997,7 +2078,8 @@ export function SeasonDashboard() {
                     key={lg.id}
                     type="button"
                     onClick={() => setStandingsLeagueId(lg.id)}
-                    className={`inline-flex min-h-8 items-center gap-1 rounded px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                    aria-pressed={active}
+                    className={`inline-flex min-h-8 shrink-0 items-center gap-1 rounded px-2.5 py-1.5 text-xs font-bold whitespace-nowrap transition-colors duration-150 cursor-pointer ${
                       active
                         ? 'bg-hover text-white'
                         : 'text-slate-400 hover:text-slate-200'
@@ -2006,7 +2088,7 @@ export function SeasonDashboard() {
                     <span>{lg.koreanName}</span>
                     {isMine && (
                       <span
-                        className={`rounded border px-1 text-[8px] font-black ${
+                        className={`rounded border px-1 text-[9px] font-black ${
                           active
                             ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
                             : 'border-line text-emerald-300/80'
@@ -2086,7 +2168,7 @@ export function SeasonDashboard() {
                     {viewedLeagueMeta.koreanName} 개인 기록 TOP 10
                   </div>
                   <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                    선수 이름 클릭 시 세부 스탯
+                    선수 이름을 누르면 세부 스탯
                   </span>
                 </div>
 
@@ -2225,17 +2307,30 @@ export function SeasonDashboard() {
           {season.transferMarket.isOpen ? (
             <TransferMarketModal embedded />
           ) : (
-            <div className="rounded-lg border border-line bg-panel px-4 py-6 text-center space-y-2">
+            <div className="rounded-lg border border-line bg-panel px-4 py-5 text-center space-y-3">
               <h3 className="text-sm sm:text-base font-bold text-white break-keep">
                 {nextTransferRound !== null
                   ? `다음 이적시장: ${nextTransferRound}라운드 종료 후 개장`
                   : '이번 시즌 이적시장이 모두 마감되었습니다'}
               </h3>
-              <p className="mx-auto max-w-xl text-xs leading-relaxed text-slate-400 break-keep">
-                {state.storyMode
-                  ? `이적시장이 열리면 ${state.storyMode.seasonLabel} 시즌 자국 리그 구단과 타 리그 상위 구단의 당시 스쿼드에서 현금으로 영입·매각할 수 있습니다. (리그 순위가 높을수록 타 구단 영입 제안 수신 확률·건수 증가)`
-                  : '이적시장이 열리면 5대 리그 95개 구단 선수를 현금으로 영입·매각할 수 있습니다. (리그 순위가 높을수록 타 구단 영입 제안 수신 확률·건수 증가)'}
-              </p>
+              <div className="flex flex-wrap items-center justify-center gap-2">
+                {nextTransferRound === null &&
+                  !state.storyMode &&
+                  (season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1) < 3 && (
+                    <span className="inline-flex min-h-7 items-center rounded-md border border-white/[0.08] bg-canvas px-2.5 text-[11px] font-bold text-slate-300 whitespace-nowrap">
+                      다음 창 · 시즌 종료 후
+                    </span>
+                  )}
+                <button
+                  type="button"
+                  disabled={controlsBlocked}
+                  onClick={() => setAlwaysFaOpen(true)}
+                  className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-emerald-500/40 bg-emerald-500/[0.08] px-3 text-xs font-bold text-emerald-200 transition-colors duration-150 hover:bg-emerald-500/18 disabled:cursor-not-allowed disabled:opacity-45 whitespace-nowrap"
+                >
+                  <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                  FA 영입 열기
+                </button>
+              </div>
             </div>
           )}
 
@@ -2279,6 +2374,44 @@ export function SeasonDashboard() {
         <LiveMatchBroadcast clubsById={clubsById} />
       )}
 
+      {/* v12.88 phone: floating kickoff bar while the real buttons are still below the fold */}
+      {activeTab === 'match' &&
+        nextOpponent &&
+        primaryCtaEl &&
+        primaryCtaBelowView &&
+        skipFlowState === 'idle' &&
+        !liveAutoActive &&
+        !skipConfirmOpen &&
+        activeBlockingModal === null &&
+        !shouldRenderLiveMatchBroadcast(season.liveHalftime) && (
+          <div className="sm:hidden fixed inset-x-0 bottom-0 z-30 border-t border-line bg-panel px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+            <div className="grid grid-cols-12 gap-2">
+              <button
+                type="button"
+                onClick={handlePlayNextRound}
+                disabled={controlsBlocked && !isLiveAutoIntermission}
+                className="btn-primary col-span-8 min-h-11 gap-1.5 px-3 text-sm whitespace-nowrap"
+              >
+                <Play className="w-4 h-4 fill-current" />
+                {isNextMatchMandatoryLive2D ? '2D 직접 지휘' : '경기 진행'}
+              </button>
+              <button
+                type="button"
+                onClick={handleSingleMatchSkip}
+                disabled={controlsBlocked || isNextMatchMandatoryLive2D}
+                className="btn-ghost col-span-4 min-h-11 border-emerald-500/45 px-2 text-xs text-emerald-200 whitespace-nowrap"
+              >
+                {isNextMatchMandatoryLive2D ? (
+                  <Lock className="w-3.5 h-3.5 text-amber-300" />
+                ) : (
+                  <FastForward className="w-4 h-4" />
+                )}
+                {isNextMatchMandatoryLive2D ? '잠금' : '1경기 스킵'}
+              </button>
+            </div>
+          </div>
+        )}
+
       {/* Fast-Forward Unified Simulation Modal */}
       <FastSimModal
         mode={skipFlowState === 'running' ? 'unified' : null}
@@ -2306,6 +2439,74 @@ export function SeasonDashboard() {
         }}
         onClose={() => setSkipFlowState('idle')}
       />
+
+      {skipConfirmOpen && (() => {
+        // same target as FastSimModal (stops when the next transfer window opens)
+        const stopRound = nextTransferRound !== null ? nextTransferRound : season.totalRounds;
+        const matchCount = Math.max(0, stopRound - season.currentRound);
+        return (
+          <div
+            className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3"
+            onClick={() => setSkipConfirmOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setSkipConfirmOpen(false);
+            }}
+          >
+            <ModalBodyLock />
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="연속 스킵 확인"
+              className="modal-panel w-full max-w-sm"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="modal-header">
+                <h2 className="modal-title">연속 스킵</h2>
+                <button
+                  type="button"
+                  aria-label="닫기"
+                  onClick={() => setSkipConfirmOpen(false)}
+                  className="btn-ghost min-h-8 min-w-8 px-2"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="space-y-3 p-4">
+                <div className="flex items-baseline justify-between gap-3 rounded-lg border border-line bg-canvas px-3 py-2.5">
+                  <span className="text-xs text-slate-400 tabular-nums">
+                    {season.currentRound + 1}R → {stopRound}R
+                  </span>
+                  <span className="text-sm font-black text-white tabular-nums">{matchCount}경기</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  <span className="hud-chip border-line text-slate-300">이적시장 앞 정지</span>
+                  <span className="hud-chip border-line text-slate-300">컵 경기 앞 정지</span>
+                  <span className="hud-chip border-line text-slate-300">빅매치 앞 정지</span>
+                  <span className="hud-chip border-line text-slate-300">진행 중 중단 가능</span>
+                </div>
+                <div className="flex justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    autoFocus
+                    onClick={() => setSkipConfirmOpen(false)}
+                    className="btn-ghost min-h-10 px-4 text-sm"
+                  >
+                    취소
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmUnifiedSkip}
+                    className="btn-primary min-h-10 px-4 text-sm"
+                  >
+                    <SkipForward className="w-4 h-4" />
+                    시작
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* 1-Match Instant Skip Summary Modal */}
       {activeBlockingModal === 'quick_skip_result' && season.lastUserMatch && (() => {
@@ -2342,6 +2543,8 @@ export function SeasonDashboard() {
               ? 'border-rose-500/50 bg-rose-500/15 text-rose-300'
               : 'border-line-strong text-slate-200';
         const goalEvents = m.events.filter((e) => e.type === 'goal');
+        const momTeamId = m.playerRatings.find((r) => r.playerId === m.momPlayerId)?.teamId;
+        const momClub = momTeamId ? clubsById[momTeamId] : undefined;
 
         return (
           <div
@@ -2507,8 +2710,15 @@ export function SeasonDashboard() {
               <div className="modal-footer shrink-0 flex-wrap justify-between text-xs">
                 <span className="inline-flex min-w-0 items-center gap-1.5 font-bold text-amber-200 tabular-nums">
                   <Star className="w-3.5 h-3.5 shrink-0 text-amber-300 fill-current" />
+                  {momClub && (
+                    <ClubTag
+                      shortName={momClub.shortName}
+                      primaryColor={momClub.primaryColor}
+                      isUserTeam={momClub.id === USER_CLUB_ID}
+                    />
+                  )}
                   <span className="truncate">
-                    MOM: {m.momPlayerName} ({m.momRating.toFixed(1)})
+                    경기 MVP <MomNameRating name={m.momPlayerName} rating={m.momRating} />
                   </span>
                 </span>
                 <button
@@ -2518,7 +2728,7 @@ export function SeasonDashboard() {
                 >
                   {season.transferMarket.isOpen
                     ? '이적시장 입장 →'
-                    : '다음 라운드로 →'}
+                    : '확인'}
                 </button>
               </div>
             </div>

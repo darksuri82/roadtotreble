@@ -12,7 +12,6 @@ import pitchLiveMoraleSrc from '../engine/pitchLiveMorale.ts?raw';
 import pitchLiveConversionSrc from '../engine/pitchLiveConversion.ts?raw';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import { FORMATIONS } from '../data/formations';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
@@ -377,7 +376,6 @@ describe('v12.79.0 release', () => {
     const note = [n.codename, n.summary, ...n.sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
-    expect(systemGuideSrc).toContain('v12.79');
-    expect(tutorialSrc).toContain('v12.79');
+    expect(systemGuideSrc).toContain('2D 결정력 맞춤 · 선수 자신감 · 지휘 연결');
   });
 });

@@ -5,6 +5,64 @@
 
 ---
 
+## [v12.88.0] - 2026-12-21 — 모든 화면 정리 · 경기 기록 · 오버래핑
+
+UI/UX 전면 점검 · 경기 기록 정합성 · 2D 오버래핑. 세이브 구조 변경 없음(예전 도메스틱 요약의 `PPG` 문자열은 표시 때 `normalizeLegacyDomesticSummary`로 바꿈).
+
+### 전 모드 화면 점검 (싱글 · UCL · 스토리 · 드림 · 멀티 리그 · 멀티 1:1)
+- 360 / 1280 폭 크롤러로 모든 모드 · 탭 · 모달을 돌려 가로 넘침 0, 금지 CSS(`backdrop-blur` · `zoom` · `transition-all` · 링 없는 `outline-none`) 0, 이름 없는 버튼 0 확인.
+- 이름 잘림 → `break-keep` 줄바꿈(스토리 카드 · 드림 매치 팀/리더보드), 신규 `ResponsivePlayerName` · `MomNameRating` · `playerShortName` · `leagueShortLabels`.
+- 직함 중복(「감독 감독」) → 신규 `utils/managerTitle.ts`의 `formatManagerTitle`(싱글 53곳 + 멀티 28곳 + 이벤트 템플릿), 조사 `josa()` 적용 확대.
+- UCL: 개막 전 순위 · 진출권 숨김(「개막 전」 칩), 휴대폰 탭 「클럽」, 배율 · NEW 칩 `max-sm` 정리. 머리말: 시즌 칩이 있으면 휴대폰에서 브랜드 숨김(`hasSeasonChip`).
+- 입문 튜토리얼 4 ~ 6단계 도식화, 가이드북 업데이트 기록을 접히는 카드로, 개발 식별자 · 버전 태그 제거. 화면 안내 「클릭」 → 「누르기」(호버 툴팁은 유지).
+- 멀티: 사람 상대 OVR · 맞춤 전술 배너 숨김(`isHuman`), UCL 토너먼트 상태 · 사기 변화 중계 전 비공개, 인터뷰 결과 재노출 · 지난 리그 페이즈 팝업 수정, 오프라인 문구에서 환경 변수 이름 제거.
+
+### 경기 기록 · 평점 (`matchEngine.ts` · `utils/matchEventTeam.ts` · `tacticEngine.ts`)
+- `buildPlayerRatings`: 상대 팀은 선발 11 + 시간 붙은 교체만(전에는 경기 명단 전체가 90분 · xG 몫 · MOM 후보). `otherSide { firstHalfStarters, liveSubs, pool }`로 들어온 · 나간 분을 계산, 다시 교체된 후반 투입 선수는 자기 투입 분부터.
+- `resimulateRemainingSecondHalf`(1:1 실시간 교체): 남겨 둔 기록의 상대 후반 교체를 이름으로 복원해 `otherSide.liveSubs` · `pool`로 전달(출전 합 990분). AI 상대는 저장된 하프타임 XI로 평가.
+- 하프타임 교체 이중 기록, 선방 이벤트 팀 표기(`displayTeamIdForEvent`), 45' · 90' · 105' · 120' 종료 문구가 추가 시간 전에 먼저 보이던 문제(`ev.minute < minute` 게이트) 수정.
+- 하프타임 조언: 현재 설정이 최선이면 「유지」. 연장 전 브리핑: `summaryLine` + 키커 상위 5명 기준, 벤치 키커는 경기장 5번째 키커보다 나을 때만 권함.
+
+### 2D 경기장 (`pitchTacticalAiEngine.ts`)
+- 오버래핑 계속: 이미 달리는 측면 수비는 공보다 앞서도(`OVERLAP_RUN_PAST_BALL_MAX`) · 윙어가 안으로 좁혀도(`OVERLAP_RUN_CUT_INSIDE_MIN_WIDE`) 런을 유지(`isWideBackOverlapOn`). 측정 8하프: 런 평균 0.9초에 끊기던 문제.
+
+### 시즌
+- 방출 선수 → AI 구단 계약(`signUserReleasedPlayerToAiClub`). 득점자 묶음(`groupScorerEntries`), 베스트 11 측면 수비 슬롯, 우승 확정 · 탈락 팀 확률, `formatUclDomesticRecordSummary` 문구.
+- UCL 리그 페이즈 빠른 진행(`deferManagerEvents`): 1 ~ 7라운드는 감독 이벤트를 띄우지 않음.
+
+### 스킬 · 출처
+- `.agent/skills/ui-craft`(MIT) · `apple-design-review` 참고용 추가, 각 폴더 `SOURCE.md` · `LICENSE` 기록. 런타임 패키지 추가 없음.
+
+### 테스트
+- 신규 `v1288AuditFixes.test.ts`(18): 상대 평점 990분 · 1:1 재계산 교체 분, 득점자 묶음, 베스트 11, 우승 확률, 도메스틱 요약, 짧은 이름 · 직함, 이벤트 팀, 하프타임 조언, 연장 브리핑, 오버래핑 계속 등.
+- 릴리스 창 `releaseWindow.ts` → v12.84.0 ~ v12.88.0. 문구가 바뀐 예전 원문 검사 4개 갱신, `v1244` 5번은 표본 5 → 13하프(오버래핑 변경으로 5하프 표본이 정확히 5개가 됨 — 13하프 기준 v12.87 21 · v12.88 19, 전부 온사이드).
+- 전체 `npm run test` 203개 파일 · 1624개 전부 통과, `npm run lint` 0 오류, `npm run build` 통과. 프로덕션 2D 중계 1280 · 360 1배속 · 4배속 59.6 ~ 60fps, 롱 태스크 0.
+
+## [v12.87.0] - 2026-12-20 — 연장전도 경기장에서
+
+경기 판정 · 밸런스(짧은 구간 공격 빈도). 세이브 구조: `LiveHalftimeState.etBaseMetrics?`(선택 필드) 추가 — 없는 예전 상태는 연장을 예전처럼 재생(부팅 시 진행 중 경기는 바로 확정되므로 실제로는 메모리 전환에서만 생김). 결정론 유지: 새 로직에 `Math.random()` 없음(승부차기는 `liveMatchRng(halftime, 'pens-live')` · 드림은 `createMatchRng(fixtureId|pens-live)`).
+
+### 연장 전 · 후반 경기장 판정 (`liveResolveMerge.ts` · `matchScoreLines.ts` · `matchEngine.ts` · `GameContext.tsx` · `LiveMatchBroadcast.tsx` · `DreamMatchArena.tsx` · `types/league.ts`)
+- `LivePeriod = 1 | 2 | 3 | 4`(3 = 91'–105', 4 = 106'–120'), `LIVE_PERIOD_START_MINUTE` · `LIVE_PERIOD_END_MINUTE`, `isInLivePeriod`(연장 이벤트는 `half: 2`라 분으로 구분). `mergeLiveHalfEvents` · `blendHalfMetric`이 기간 표를 씀.
+- `applyLiveExtraTimeHalf(result, outcome, base)`: 병합 → `restampScoreLines` → 신규 `restampExtraTimeHalftimeLine`(105' 문구 점수를 105'까지의 골로), 점수는 병합된 기록에서, 연장 골 = 전체 − 90'까지, 지표 = 경기장 + 건너뛴 몫 × (기록 − 시작값), `extraTime.etEvents` 갱신, `winnerTeamId`는 호출자가 정함.
+- `applyLiveHalfToHalftime(halftime, outcome, settle?)`가 기간 3(`extra_time`, `etBaseMetrics.at90` → `fullMatchResult` · `etFirstHalfResult` 동시 갱신) · 기간 4(`extra_time_2`, `at105` → `settle(merged)`)까지 처리.
+- 신규 `settleExtraTimeAfterPlay`: `resolveTwoLegLeader`로 승자, 동점이면 퇴장자(`collectMatchDiscipline`) 뺀 명단으로 `simulatePenaltyShootoutOnly`, 120' 종료 문구를 엔진과 같은 형식으로 새로 씀.
+- 싱글(`settleSoloLiveExtraTime`: 내 키커 `setPieceTakers.penaltyPlayerId`) · 드림 매치 연결. `START_EXTRA_TIME_BROADCAST` · `START_ET_SECOND_HALF_BROADCAST`(문자 중계의 사전 계산도 같은 경로)가 `etBaseMetrics.at90` · `at105` 기록, 전 · 후반 재진입은 비움. 멀티(`MultiplayerArena` · `MpLeagueH2HView`)는 `applyLiveHalfOutcome`이 없어 그대로.
+- 중계: `liveResolveActive`에 연장 두 하프(`liveEtBase` 있을 때), `LIVE_PERIOD_KICKOFF_MINUTE`로 합류 판정, 합류 지표는 `periodStartCounts` · `periodEndCounts` · `joinShare`. 연장 후반 종료는 경기장 120' 점수가 동점일 때만 `enterPenaltyShootout`.
+- `sortRecordEvents`가 105' · 120' 종료 문구도 그 분의 마지막에 둠(`isClosingLine`).
+- 승부차기 스포일러(기존 버그, 모든 모드): 킥 공개 중 기록 목록의 120' 문구 「운명의 승부차기(3-4)로 돌입합니다!」가 결과를 먼저 보여 줌 → `hideShootoutScore`로 `revealedPenKicks < totalPenKicks` 동안 「운명의 승부차기로 돌입합니다!」. 저장 기록 · 경기 상세는 그대로.
+
+### 짧은 구간 공격 빈도 하한 (`pitchSimEngine.ts`)
+- `Math.max(0.2, …)` → `resolveLiveXgPaceFloor(start, end) = LIVE_XG_PACE_FLOOR_PER_HALF 0.2 × min(1, 구간 분/45)`(생성 · 재계획 두 곳). 45분 전반은 그대로, 후반(46'–90') 0.1956, 연장 14분 0.062. 전에는 연장 100하프 중 85하프에서 한 팀 이상이 0.2에 걸려 약팀 공격 계획이 평균 팀 수준(약 2.9회)이었음 → 1.7회. v12.86 늦은 중간 합류 구간도 같은 문제였음.
+- 측정(실제 구단 20대진 × 15시드 = 300경기, `isKnockoutDecider`): 연장 전반 골 경기장 0.413 · 엔진 0.530, 연장 후반 0.470 · 0.463, 120' 동점 비율 43.0% · 44.3%. 같은 대진 정규 후반(46'–90') 경기장 1.56 · 엔진 1.57. 연장 전반이 조금 낮은 건 91분 체력 · 짧은 추가시간 때문(같은 14분을 46'–60'에 두면 0.487).
+
+### 테스트
+- `v1287LiveExtraTime.test.ts`(10): 기간 구분, 연장 전반 병합 · 105' 문구, 조기 종료, 승부차기 정산(퇴장자 제외 · 같은 시드 결정론), 연장 경기장 페이스, 싱글 리듀서 120'까지(동점 → 승부차기 / 리드 → 승리), 중계 · 드림 소스 핀, 문자 중계 → 연장 중 2D 합류(91'–98' 기록 유지), 공격 빈도 하한, 승부차기 점수 숨김. `v1287Release.test.ts`.
+- `v1286LiveDecidedHalves` 4번(조건식) · 6번(`settle` 인자) 갱신.
+- 전체 `npm run test` 201개 파일 · 1605개 전부 통과, `npm run lint` 0 오류, `npm run build` 통과.
+- 실브라우저(1280, 4배속, FA컵 16강): ① 90' 1-1 → 연장 전반 · 후반 2D 진행 → 105' 문구 「FUD 1 - 2 BRE」 · 120' 「FUD 2 - 4 BRE (BRE 승리!)」, 기록 점수 2-4 · 연장 골 1-3 일치. ② 90' 2-2 → 105' 「FUD 2 - 3 BRE」 → 120' 동점골 3-3 → 승부차기 3-4 → 브렌트퍼드 8강 대진 반영. 두 경기 콘솔 오류 0. 승부차기 점수 숨김은 ② 화면에서 찾은 뒤 고쳤고, 고친 뒤에는 단위 테스트로만 확인(실브라우저 승부차기 재현은 하지 않음).
+- 튜토리얼 v12.87 카드(구간 막대 0'–90' · 91'–105' · 106'–120' · PK「120' 동점만」 + 모드 칩), v12.86 카드의 「연장 · 승부차기 · 기존 계산」 칩 제거. 가이드북 v12.87 블록 · 현재 규칙 문단 · v12.86 블록「그대로인 것」 갱신.
+
 ## [v12.86.0] - 2026-12-20 — 결과는 경기장에서 · 중간 합류 · 드림 매치
 
 경기 판정 · 밸런스(공격 빈도). 세이브 구조 불변(`LiveHalfOutcome.fromMinute`는 메모리 전용 선택 필드). 결정론 유지: 새 로직에 `Math.random()` 없음(공격 시작 롤은 기존 `nextSimRng` 1회 그대로).

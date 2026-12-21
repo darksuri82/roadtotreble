@@ -76,6 +76,7 @@ import {
 } from './pitchBallRoll';
 import {
   captureShotDressPre,
+  noteCutbackReception,
   dressDefensiveHeader,
   dressFirstTouch,
   dressKeeperSave,
@@ -6353,6 +6354,9 @@ function completePassReception(
   ball.passTargetIdx = null;
   // Passer of the ball being received (synergy / chemistry read it before the ledger moves on)
   const passerSlot = ball.lastTouchIdx;
+  // v12.88 render-only: what it came out of, before the ball is reset to his feet (the dress reads it)
+  const arrivedAerial = ball.flightType === 'cross' || ball.flightType === 'long_switch' || ball.maxArcZ > 0.3;
+  if (receiver) noteCutbackReception(state, receiver, ball.lastTouchTeamIsHome, ball.lastTouchIdx, ball.originX, ball.originY);
   ball.ownerTeamIsHome = newTeam;
   ball.ownerIdx = receiverIdx;
   ball.ownedTime = 0;
@@ -6503,6 +6507,7 @@ function completePassReception(
         inVy: incomingVy,
         eliteTechnician: isEliteTechnician(receiver.profile),
         clumsy: isClumsyTechnician(receiver.profile),
+        aerialDrop: arrivedAerial,
       });
       if (receiveZ > CHEST_TRAP_MIN_Z) state.stats.chestTraps = (state.stats.chestTraps ?? 0) + 1;
       if (touchPlan.pose === 'turn_infront_lift') ball.vz = Math.max(ball.vz, FIRST_TOUCH_LIFT_VZ);

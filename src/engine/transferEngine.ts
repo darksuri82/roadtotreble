@@ -2257,11 +2257,11 @@ export function generateIncomingTradeOffers(
       : reqPosMatchesNeed
         ? [
             `"우리 구단은 지금 ${POS_LABEL_KO[requestedPlayer.position]} 보강이 절실합니다. 여유 자원인 ${chosenAiPlayer.name} (${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr}) 카드를 드릴 테니 ${requestedPlayer.name} 트레이드를 논의해 보시죠."`,
-            `"${POS_LABEL_KO[requestedPlayer.position]} 라인 강화를 위해 ${requestedPlayer.name} 선수를 오래 지켜봤습니다. ${chosenAiPlayer.name} (${chosenAiPlayer.position})과의 맞트레이드라면 양 팀 모두 빈자리를 채울 수 있습니다!"`,
+            `"${POS_LABEL_KO[requestedPlayer.position]} 라인 강화를 위해 ${requestedPlayer.name} 선수를 오래 지켜봤습니다. ${josa(chosenAiPlayer.name, '과/와')}의 맞트레이드(${chosenAiPlayer.position})라면 양 팀 모두 빈자리를 채울 수 있습니다!"`,
             `"스카우트 팀에서 ${POS_LABEL_KO[requestedPlayer.position]} 최우선 타깃으로 ${requestedPlayer.name} 영입을 추천했습니다. ${josa(chosenAiPlayer.name, '을/를')} 내어드리는 진지한 제안입니다."`,
           ]
         : [
-            `"${requestedPlayer.name} 선수의 전술적 활용도를 높게 평가하고 있습니다. ${chosenAiPlayer.name} (${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr})과의 맞트레이드를 제안드립니다."`,
+            `"${requestedPlayer.name} 선수의 전술적 활용도를 높게 평가하고 있습니다. ${josa(chosenAiPlayer.name, '과/와')}의 맞트레이드(${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr})를 제안드립니다."`,
             `"우리 구단 스타일에 ${requestedPlayer.name} 선수가 꼭 맞습니다. ${chosenAiPlayer.name} 카드를 제시하는 진지한 오퍼입니다."`,
           ];
 
