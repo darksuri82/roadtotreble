@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
 import attributeGuideSrc from '../components/guide/AttributeRoutesGuideContent.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES } from '../components/common/WhatsNewModal';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import legendPlayersRaw from '../data/legendPlayers.json';
@@ -574,6 +573,5 @@ describe('v12.53.0 release', () => {
     expect(systemGuideSrc).toContain('속도(PAC)가 높을수록');
     expect(attributeGuideSrc).toContain('PAC · 속도');
     expect(attributeGuideSrc).toContain('(시야)는 PAS가 맡습니다');
-    expect(tutorialSrc).toContain('필드 9대');
   });
 });

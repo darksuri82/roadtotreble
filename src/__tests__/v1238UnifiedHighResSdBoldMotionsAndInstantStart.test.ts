@@ -489,7 +489,9 @@ describe('v12.38.0 — unified 64px SD sprites, bold motions, no foot sliding, i
     // every clubhouse canvas renders at 2x and draws characters through the foot-anchored helper
     for (const src of [clubhouseCampusSrc, matchdayLockerSrc, clubhouseDrillSrc]) {
       expect(src).toContain('drawCharacterSpriteFrame(');
-      expect(src).toContain('ctx.setTransform(CHAR_RENDER_RES, 0, 0, CHAR_RENDER_RES, 0, 0);');
+      // v12.88 the locker tunnel reads its render scale from a ref (CHAR_RENDER_RES by default)
+      expect(src).toMatch(/ctx\.setTransform\((CHAR_RENDER_RES|renderRes), 0, 0, \1, 0, 0\);/);
+      expect(src).toContain('CHAR_RENDER_RES');
       expect(src).not.toMatch(/\.frames\[[^\]]+\]\[[^\]]+\]/);
       expect(src).not.toContain('CHAR_SPRITE_W / 2');
     }

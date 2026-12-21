@@ -682,10 +682,10 @@ function PixelTrainingGroundBanner({
           <span className="hidden sm:inline text-slate-600">·</span>
           <span className="hidden sm:inline truncate text-[10px] font-semibold text-slate-400">
             {trainees.length === 0
-              ? '고요한 훈련장 · 좌측 시너지를 보며 원석을 투입하세요'
+              ? '선수를 투입하면 훈련 시작'
               : hasPremonition
-                ? '⚡ 잠재력 꿈틀 발동 중 · 실전 활약으로 최종 각성 점화'
-                : '포지션·시너지를 맞추면 훈련 효율이 실시간 반영됩니다'}
+                ? '잠재력 꿈틀 · 실전 활약 시 각성'
+                : '포지션·시너지가 효율에 반영'}
           </span>
         </div>
         {trainees.length > 0 && (
@@ -949,7 +949,7 @@ export function TrainingGroundTab({
           </span>
           <ArrowRight className="w-2.5 h-2.5 text-slate-600 shrink-0" />
           <span className="font-bold text-violet-300 whitespace-nowrap">
-            ② ⚡꿈틀(100%)
+            ② ⚡잠재력 꿈틀
           </span>
           <ArrowRight className="w-2.5 h-2.5 text-slate-600 shrink-0" />
           <span className="font-bold text-rose-300 whitespace-nowrap">
@@ -957,7 +957,7 @@ export function TrainingGroundTab({
           </span>
           <span className="text-slate-600 hidden sm:inline">·</span>
           <span className="text-slate-300">
-            핵심: <strong className="text-white">주포지션 · 감독궁합 · 시너지 {AWAKENING_FULL_SYNERGY_MIN_LINES}선+</strong>
+            핵심: <strong className="text-white">주포지션 · 감독궁합 · 시너지 연결 {AWAKENING_FULL_SYNERGY_MIN_LINES}+</strong>
           </span>
         </div>
       </div>
@@ -1134,8 +1134,11 @@ export function TrainingGroundTab({
                       </span>
                     )}
                     {cond.isHighOvrHardMode && !isPrem && (
-                      <span className="rounded border border-amber-400/40 bg-amber-500/15 px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap">
-                        난육성
+                      <span
+                        title={`OVR 85~${FOCUSED_DEVELOPMENT_MAX_OVR}: 성장 속도가 매우 느립니다`}
+                        className="rounded border border-amber-400/40 bg-amber-500/15 px-1 py-px text-[8.5px] font-black text-amber-200 whitespace-nowrap"
+                      >
+                        느린 성장
                       </span>
                     )}
                     {isPrem && (
@@ -1226,15 +1229,17 @@ export function TrainingGroundTab({
                 >
                   {cond.isNaturalPos ? '✓주포지션' : cond.isStarter ? '✕비주포' : '·벤치'}
                 </span>
-                <span
-                  className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
-                    cond.hasManagerFit
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                      : 'border-line text-slate-500'
-                  }`}
-                >
-                  {cond.hasManagerFit ? '✓감독궁합' : '·궁합X'}
-                </span>
+                {managerTraitId && (
+                  <span
+                    className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
+                      cond.hasManagerFit
+                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
+                        : 'border-line text-slate-500'
+                    }`}
+                  >
+                    {cond.hasManagerFit ? '✓감독궁합' : '·궁합 없음'}
+                  </span>
+                )}
                 <span
                   className={`rounded border px-1.5 py-0.5 whitespace-nowrap ${
                     synergyMet
@@ -1254,10 +1259,10 @@ export function TrainingGroundTab({
                   }
                 >
                   {synergyMet
-                    ? `✓시너지 ${cond.lineCount}선(+${cond.neighborBonus})`
+                    ? `✓시너지 연결 ${cond.lineCount}(+${cond.neighborBonus})`
                     : isStoryFocus
-                      ? `시너지 ${cond.lineCount}선(2선 미만)`
-                      : `시너지 ${cond.lineCount}선(4선 미만)`}
+                      ? `시너지 연결 ${cond.lineCount}/2`
+                      : `시너지 연결 ${cond.lineCount}/${AWAKENING_FULL_SYNERGY_MIN_LINES}`}
                 </span>
                 <span
                   className={`ml-auto rounded border px-1.5 py-0.5 whitespace-nowrap ${PACE_STYLE[cond.paceTone]}`}
@@ -1284,7 +1289,7 @@ export function TrainingGroundTab({
               훈련장 투입 가능 선수 ({eligibleCandidates.length}명)
             </span>
             <span className="text-[10px] text-slate-500 tabular-nums">
-              ≤{FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 권장 · 85~{FOCUSED_DEVELOPMENT_MAX_OVR} 난육성
+              ≤{FOCUSED_DEVELOPMENT_STANDARD_MAX_OVR} 권장 · 85~{FOCUSED_DEVELOPMENT_MAX_OVR} 느린 성장
               {isStoryMode ? ' (📖 공명 예외)' : ''}
             </span>
           </div>
@@ -1367,8 +1372,11 @@ export function TrainingGroundTab({
                         </span>
                       )}
                       {cond.isHighOvrHardMode && (
-                        <span className="rounded border border-amber-500/35 bg-amber-500/10 px-1 py-px text-[8.5px] font-bold text-amber-300 whitespace-nowrap">
-                          난육성
+                        <span
+                          title={`OVR 85~${FOCUSED_DEVELOPMENT_MAX_OVR}: 성장 속도가 매우 느립니다`}
+                          className="rounded border border-amber-500/35 bg-amber-500/10 px-1 py-px text-[8.5px] font-bold text-amber-300 whitespace-nowrap"
+                        >
+                          느린 성장
                         </span>
                       )}
                     </div>
@@ -1381,14 +1389,18 @@ export function TrainingGroundTab({
                       >
                         {cond.isNaturalPos ? '✓주포' : '·비주포'}
                       </span>
-                      <span className="text-slate-700">|</span>
-                      <span
-                        className={
-                          cond.hasManagerFit ? 'text-emerald-300' : 'text-slate-500'
-                        }
-                      >
-                        {cond.hasManagerFit ? '✓궁합' : '·궁합X'}
-                      </span>
+                      {managerTraitId && (
+                        <>
+                          <span className="text-slate-700">|</span>
+                          <span
+                            className={
+                              cond.hasManagerFit ? 'text-emerald-300' : 'text-slate-500'
+                            }
+                          >
+                            {cond.hasManagerFit ? '✓궁합' : '·궁합 없음'}
+                          </span>
+                        </>
+                      )}
                       <span className="text-slate-700">|</span>
                       <span
                         className={
@@ -1400,10 +1412,10 @@ export function TrainingGroundTab({
                         }
                       >
                         {candSynergyMet
-                          ? `✓${cond.lineCount}선`
+                          ? `✓연결 ${cond.lineCount}`
                           : isStoryFocus
-                            ? `${cond.lineCount}선(2선미만)`
-                            : `${cond.lineCount}선(4선미만)`}
+                            ? `연결 ${cond.lineCount}/2`
+                            : `연결 ${cond.lineCount}/${AWAKENING_FULL_SYNERGY_MIN_LINES}`}
                       </span>
                       {progress > 0 && (
                         <>

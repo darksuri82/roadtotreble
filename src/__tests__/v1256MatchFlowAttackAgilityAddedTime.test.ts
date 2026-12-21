@@ -696,19 +696,13 @@ describe('v12.56.0 release', () => {
     expect(text).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/backdrop-blur|zoom:/);
-    // the tutorial's new card and line (its code comments aside) say no meta words either
-    const tutorialNew = tutorialSrc.slice(tutorialSrc.indexOf('v12.56.0: 실제 반칙'), tutorialSrc.indexOf('v12.55.0: 플레이가 정하는 결과'));
-    const tutorialLine = tutorialSrc.split('\n').find((l) => l.includes('경고 · 퇴장은 경기장에서 실제로 불린 반칙')) ?? '';
-    expect(tutorialNew.length).toBeGreaterThan(200);
-    expect(tutorialLine.length).toBeGreaterThan(40);
-    expect(`${tutorialNew}\n${tutorialLine}`).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    // v12.88 the tutorial keeps one line on it: results (cards included) are decided on the pitch
+    expect(tutorialSrc).toContain('골 · 선방 · 카드는 미리 정해져 있지 않고');
     // guides: the cards from real fouls, the added time on the board, the chained run and the side steps
     expect(systemGuideSrc).toContain('카드 · 추가 시간 · 종료 휘슬');
     // v12.57.0: the strike and the chained run became curves (no 14 deg / DRI 84 line), the sprite count grew
     expect(systemGuideSrc).toContain('곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음');
     expect(systemGuideSrc).not.toContain('각도가 14° 이상이면 바로 슈팅');
     expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
-    expect(tutorialSrc).toContain('반칙이 있어야 카드');
-    expect(tutorialSrc).toContain('45+2&apos;');
   });
 });

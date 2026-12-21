@@ -2055,7 +2055,7 @@ export function buildExpiringContractsList(params: {
     .sort((a, b) => b.ovr - a.ovr)[0];
 
   if (unhappyBackup && activeAdded < MAX_ACTIVE_EXPIRING) {
-    pushItem(unhappyBackup, 'unhappy_backup', '출전 불만 +20%', 0, 20);
+    pushItem(unhappyBackup, 'unhappy_backup', '출전 시간 부족', 0, 20);
     activeAdded += 1;
   } else {
     const vetStarter = eligibleActive

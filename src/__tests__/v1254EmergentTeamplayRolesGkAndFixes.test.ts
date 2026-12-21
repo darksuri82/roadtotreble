@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import roleGuideSrc from '../components/tactics/playerRoleGuideData.ts?raw';
 import { ROLE_COUNTER_CHEAT_SHEET } from '../components/tactics/playerRoleGuideData';
 import pitchMatch2dSrc from '../components/league/PitchMatch2D.tsx?raw';
@@ -1158,6 +1157,5 @@ describe('v12.54.0 release', () => {
     // guides: the four roles, the keeper's composure and the penalty-box rule
     for (const label of ['폴스 9', '박스 투 박스', '섀도 스트라이커', '턱인 풀백']) expect(systemGuideSrc).toContain(label);
     expect(systemGuideSrc).toContain('페널티 박스 안');
-    expect(tutorialSrc).toContain('폴스 9');
   });
 });

@@ -524,7 +524,7 @@ describe('v12.43.0 match preview: opposing player roles', () => {
     expect(html).toContain('상대 감독 숙련도');
     expect(html).toContain('미대응 주의');
     expect(html).toContain('상대 10번');
-    expect(html).toContain('추천 카운터');
+    expect(html).toContain('추천: '); // v12.88 "추천: <player> · <role>" (was 추천 카운터: …)
     expect(html).toContain('카운터 설정');
     const locked = renderToStaticMarkup(
       createElement(OpponentRoleScoutPanel, { report, locked: true, onCounterSetup: () => undefined }),
@@ -807,8 +807,6 @@ describe('v12.43.0 release and UI guardrails', () => {
     expect(playerDetailSrc).toContain('player-detail-growth-subtab-btn');
     expect(systemGuideSrc).toContain('성장 기록');
     expect(systemGuideSrc).toContain('상대 선수별 역할');
-    expect(tutorialSrc).toContain('성장 기록');
-    expect(tutorialSrc).toContain('상대 선수별 역할');
 
     // v12.54.0 is current; v12.43.0 stays in the patch notes (its tab rolled off the five-tab popup)
     expect(CURRENT_APP_VERSION).toBe(RELEASE_LATEST);

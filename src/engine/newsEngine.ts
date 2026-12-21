@@ -76,17 +76,20 @@ import {
   isTransferNewsTimely,
   mergePublishedTransferNewsKeys,
 } from './transferNewsTiming';
+import { formatManagerTitle } from '../utils/managerTitle';
+import { josaOf } from '../utils/josa';
 
 const NEWS_ENGINE_SCHEMA_VERSION = 'v3';
 const MAX_STORED_NEWS_ITEMS = 16;
 const MAX_STORED_COMMUNITY_POSTS = 16;
 
+/** Fictional outlets: in-game stories are never credited to real media. */
 const MEDIA_OUTLETS: Record<LeagueId, readonly string[]> = {
-  epl: ['BBC Sport', 'Sky Sports', 'The Athletic UK'],
-  laliga: ['MARCA', 'AS', 'Relevo'],
-  seriea: ['La Gazzetta', 'Sky Sport Italia', 'Corriere dello Sport'],
-  bundesliga: ['Kicker', 'Sky Sport DE', 'BILD Sport'],
-  ligue1: ["L'Équipe", 'RMC Sport', 'Foot Mercato'],
+  epl: ['프리미어 데일리', '잉글리시 풋볼 위클리', '킥오프 리포트'],
+  laliga: ['라리가 인사이드', '마드리드 스포츠 일보', '이베리아 풋볼'],
+  seriea: ['칼초 데일리', '세리에 위클리', '밀라노 스포츠 저널'],
+  bundesliga: ['분데스 리포트', '라인 풋볼 차이퉁', '독일 축구 위클리'],
+  ligue1: ['리그1 인사이드', '파리 스포츠 데일리', '프로방스 풋볼 위클리'],
 };
 
 function stableHash(seed: string): number {
@@ -844,7 +847,7 @@ export function generateRoundNewsFeed(
         priority: unseenBigMove.ovr >= 85 ? 95 : 88,
         topicKey,
         headline: `[Here We Go] ${unseenBigMove.fromClubName} ➔ ${unseenBigMove.toClubName}, ${unseenBigMove.playerName}(OVR ${unseenBigMove.ovr}) 대형 오피셜!`,
-        body: `${josa(unseenBigMove.toClubName, '이/가')} ${feeText} 조건으로 ${unseenBigMove.fromClubName}의 핵심 자원 ${unseenBigMove.playerName}(${unseenBigMove.age}세 · OVR ${unseenBigMove.ovr})을 전격 영입하며 전력을 대폭 끌어올렸습니다.`,
+        body: `${josa(unseenBigMove.toClubName, '이/가')} ${feeText} 조건으로 ${unseenBigMove.fromClubName}의 핵심 자원 ${unseenBigMove.playerName}(${unseenBigMove.age}세 · OVR ${unseenBigMove.ovr})${josaOf(unseenBigMove.playerName, '을/를')} 전격 영입하며 전력을 대폭 끌어올렸습니다.`,
         spoilerTag: `${unseenBigMove.fromClubName} ➔ ${unseenBigMove.toClubName} · ${unseenBigMove.feeM > 0 ? `€${unseenBigMove.feeM}M` : 'FA'} 빅딜`,
         visualMeta: {
           kind: 'transfer_here_we_go',
@@ -1099,7 +1102,7 @@ export function generateRoundNewsFeed(
         priority: 79,
         topicKey: `gold-${ourTopScorer.p.id}`,
         headline: `[득점 레이스] ${userClubName} ${ourTopScorer.p.name}, 시즌 ${ourTopScorer.st!.goals}골 돌파… 리그 최정상 폭격기 등극`,
-        body: `매 라운드 날카로운 결정력을 뽐내는 ${ourTopScorer.p.name}(${ourTopScorer.st!.goals}골 ${ourTopScorer.st!.assists}도움 · 평점 ${ourTopScorer.st!.avgRating.toFixed(2)})이 올 시즌 골든부트와 최우수 선수 유력 후보로 떠올랐습니다.`,
+        body: `매 라운드 날카로운 결정력을 뽐내는 ${ourTopScorer.p.name}(${ourTopScorer.st!.goals}골 ${ourTopScorer.st!.assists}도움 · 평점 ${ourTopScorer.st!.avgRating.toFixed(2)})${josaOf(ourTopScorer.p.name, '이/가')} 올 시즌 골든부트와 최우수 선수 유력 후보로 떠올랐습니다.`,
         spoilerTag: `${ourTopScorer.st!.goals}골 ${ourTopScorer.st!.assists}도움 · 평점 ${ourTopScorer.st!.avgRating.toFixed(2)}`,
         visualMeta: {
           kind: 'awards_gala',
@@ -1180,7 +1183,7 @@ export function generateRoundNewsFeed(
           priority: 60,
           topicKey,
           headline: `유럽이 주목하는 ${getPlayerAge(star.player)}세 초신성 ${star.player.name}(${star.clubName}), 차세대 슈퍼스타 예약`,
-          body: `${star.clubName}의 어린 재능 ${star.player.name}(OVR ${star.player.ovr})이 연일 압도적 경기력을 선보이며 빅클럽 스카우트들의 레이더망을 뜨겁게 달구고 있습니다.`,
+          body: `${star.clubName}의 어린 재능 ${star.player.name}(OVR ${star.player.ovr})${josaOf(star.player.name, '이/가')} 연일 압도적 경기력을 선보이며 빅클럽 스카우트들의 레이더망을 뜨겁게 달구고 있습니다.`,
           spoilerTag: `차기 시즌 폭풍 성장 후보`,
           visualMeta: {
             kind: getPlayerAge(star.player) <= 20 ? 'youth_debut_tunnel' : 'wonderkid_rising',
@@ -1283,7 +1286,7 @@ export function generateRoundNewsFeed(
       priority: 86,
       topicKey: `prem-${p.id}`,
       headline: `⚡ ${p.name}, 훈련장 완벽 장악… "큰 경기 한 방이면 각성 대폭발 직전"`,
-      body: `코칭스태프에 따르면 잠재력이 꿈틀대고 있는 ${p.name}(OVR ${p.ovr})이 강팀전이나 결정적 무대에서 한 방을 터뜨리면 초대형 도약이 임박한 상태입니다.`,
+      body: `코칭스태프에 따르면 잠재력이 꿈틀대고 있는 ${p.name}(OVR ${p.ovr})${josaOf(p.name, '이/가')} 강팀전이나 결정적 무대에서 한 방을 터뜨리면 초대형 도약이 임박한 상태입니다.`,
       spoilerTag: `⚡꿈틀 활성 · 선발 기용 & 시너지 4선+ 유지`,
       visualMeta: {
         kind: 'training_awakening',
@@ -1462,7 +1465,7 @@ export function generateRoundNewsFeed(
           ? `👑 [유럽 최정상!!] ${userClubName}, ${finOppName} ${finScore} 제압하고 빅이어 들어 올렸다!`
           : `💔 [빅이어 문턱의 눈물] ${userClubName}, ${finOppName}에 ${finScore} 석패… 유럽 정상 코앞에서 멈추다`,
         body: wonFinal
-          ? `전 유럽이 숨죽여 지켜본 UEFA 챔피언스리그 결승에서 ${josa(userClubName, '이/가')} ${josa(finOppName, '을/를')} ${josa(finScore, '으로/로')} 꺾고 마침내 빅이어의 주인이 됐습니다. 결승 MOM ${res.momPlayerName}(평점 ${res.momRating.toFixed(1)})을 비롯한 선수단의 투혼이 역사를 새로 썼습니다.`
+          ? `전 유럽이 숨죽여 지켜본 UEFA 챔피언스리그 결승에서 ${josa(userClubName, '이/가')} ${josa(finOppName, '을/를')} ${josa(finScore, '으로/로')} 꺾고 마침내 빅이어의 주인이 됐습니다. 결승 MOM ${res.momPlayerName}(평점 ${res.momRating.toFixed(1)})${josaOf(res.momPlayerName, '을/를')} 비롯한 선수단의 투혼이 역사를 새로 썼습니다.`
           : `치열했던 UEFA 챔피언스리그 결승 무대에서 ${josa(userClubName, '이/가')} ${finOppName}에게 ${josa(finScore, '으로/로')} 아쉽게 패하며 준우승에 머물렀습니다. 뼈아픈 밤이지만 유럽 최정상 무대까지 올라온 저력은 전 유럽에 강렬한 인상을 남겼습니다.`,
         spoilerTag: wonFinal
           ? `🏆 UCL 우승 · 결승 ${finScore}`
@@ -1921,7 +1924,9 @@ export function generateRoundNewsFeed(
           ? `ㄴ 야 아직 ${userRank}위고 남은 경기 한참 많음 ㅋㅋ 한 경기 졌다고 벌써 경질 타령이냐`
           : remainingRounds > 6
             ? `ㄴ 지금 ${userRank}위라 정신만 차리면 충분히 뒤집는다. 다음 경기 무조건 반등하자`
-            : `ㄴ 시즌 막판이라 승점 1점이 피 같은데… 남은 ${remainingRounds}경기 전승 말고 답이 없다 ㅠㅠ`;
+            : remainingRounds > 0
+              ? `ㄴ 시즌 막판이라 승점 1점이 피 같은데… 남은 ${remainingRounds}경기 전승 말고 답이 없다 ㅠㅠ`
+              : `ㄴ 마지막 경기까지 이렇게 끝나네… 최종 ${userRank}위, 다음 시즌엔 무조건 반등하자 ㅠㅠ`;
       const hadUserInjury = Boolean(
         lastUserMatch.events?.some(
           (ev) =>
@@ -2007,7 +2012,7 @@ export function generateRoundNewsFeed(
           uGoals > oGoals
             ? `${userClubName}, ${oppName} ${scoreText} 꺾고 승점 3점 수확… ${rankContextLabel} 순항`
             : `${userClubName}, ${josa(oppName, '과/와')} 치열한 접전 끝 ${scoreText} 무승부`,
-        body: `MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})을 앞세운 ${josa(userClubName, '이/가')} ${josa(isUclComp ? `UCL 리그 페이즈 ${round}라운드` : `${round}라운드`, '을/를')} 마무리했습니다.`,
+        body: `MOM ${lastUserMatch.momPlayerName}(평점 ${lastUserMatch.momRating.toFixed(1)})${josaOf(lastUserMatch.momPlayerName, '을/를')} 앞세운 ${josa(userClubName, '이/가')} ${josa(isUclComp ? `UCL 리그 페이즈 ${round}라운드` : `${round}라운드`, '을/를')} 마무리했습니다.`,
         spoilerTag: `${rankContextLabel} · ${scoreText}`,
         visualMeta: {
           kind: regularMatchVisualKind,
@@ -2667,7 +2672,7 @@ export function generateRoundNewsFeed(
           ? `⚡ ${nextBargain.clubName} 라커룸 불화설… ${nextBargain.playerName}, 출전 시간 불만으로 ${winKo} 이적 요청 유력`
           : `📉 ${nextBargain.playerName} 극심한 부진, 구단 내부 '헐값 매각(바겐세일)' 검토`;
         const body = isUnhappy
-          ? `${nextBargain.clubName} 내부 소식통에 따르면 ${nextBargain.playerName}(OVR ${nextBargain.ovr})이 최근 출전 시간 문제로 코칭스태프와 갈등을 빚고 있습니다. 다가오는 ${targetWindowRound}R ${winKo} 이적시장에서 시장가 대비 대폭 할인된 바겐세일 매물로 풀릴 가능성이 매우 높습니다.`
+          ? `${nextBargain.clubName} 내부 소식통에 따르면 ${nextBargain.playerName}(OVR ${nextBargain.ovr})${josaOf(nextBargain.playerName, '이/가')} 최근 출전 시간 문제로 코칭스태프와 갈등을 빚고 있습니다. 다가오는 ${targetWindowRound}R ${winKo} 이적시장에서 시장가 대비 대폭 할인된 바겐세일 매물로 풀릴 가능성이 매우 높습니다.`
           : `최근 경기력 난조를 겪고 있는 ${nextBargain.clubName}의 ${nextBargain.playerName}(OVR ${nextBargain.ovr})에 대해 구단 수뇌부가 ${targetWindowRound}R ${winKo} 시장에서 약 ${nextBargain.discountPct}% 할인된 조건으로 헐값 매각(바겐세일)을 검토 중이라는 보도가 나왔습니다.`;
         const [ch1, ch2, ch3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);
         newItems.push({
@@ -2675,7 +2680,7 @@ export function generateRoundNewsFeed(
           round,
           competition,
           category: 'transfer_spoiler',
-          sourceLabel: leagueMedia[0] ?? 'Sky Sports',
+          sourceLabel: leagueMedia[0] ?? '프리미어 데일리',
           headline,
           body,
           priority: 94,
@@ -2747,9 +2752,9 @@ export function generateRoundNewsFeed(
           round,
           competition,
           category: 'transfer_spoiler',
-          sourceLabel: leagueMedia[1] ?? 'The Athletic',
+          sourceLabel: leagueMedia[1] ?? '잉글리시 풋볼 위클리',
           headline: `👀 ${seededMegaOffer.buyingClubName} 스카우터, ${userClubName} 경기장 직접 참관… ${seededMegaOffer.targetPlayerName}에 거액 현금 오퍼 준비설`,
-          body: `${seededMegaOffer.buyingClubName} 수석 스카우터진이 최근 ${userClubName}의 경기를 현장에서 면밀히 관찰했습니다. 다가오는 ${targetWindowRound}R ${winKo} 이적시장에서 ${seededMegaOffer.targetPlayerName}(OVR ${seededMegaOffer.targetOvr})을 향해 시장가 대비 +${seededMegaOffer.premiumPct}% 수준의 거액 현금 오퍼를 공식 제시할 준비를 마쳤다는 전언입니다.`,
+          body: `${seededMegaOffer.buyingClubName} 수석 스카우터진이 최근 ${userClubName}의 경기를 현장에서 면밀히 관찰했습니다. 다가오는 ${targetWindowRound}R ${winKo} 이적시장에서 ${seededMegaOffer.targetPlayerName}(OVR ${seededMegaOffer.targetOvr})${josaOf(seededMegaOffer.targetPlayerName, '을/를')} 향해 시장가 대비 +${seededMegaOffer.premiumPct}% 수준의 거액 현금 오퍼를 공식 제시할 준비를 마쳤다는 전언입니다.`,
           priority: 95,
           topicKey,
           spoilerTag: `${targetWindowRound}R 빅클럽 거액 오퍼 예고`,
@@ -2826,9 +2831,9 @@ export function generateRoundNewsFeed(
       round,
       competition,
       category: 'training',
-      sourceLabel: leagueMedia[0] ?? 'BBC Sport',
+      sourceLabel: leagueMedia[0] ?? '프리미어 데일리',
       headline: `🌟 아카데미 초신성 급부상! 미콜업 유스 ${freshBreakthrough.playerName}, 유스 리그 폭격하며 OVR 대폭 상승`,
-      body: `${userClubName} 유스 아카데미에 잔류 중이던 ${freshBreakthrough.playerName}(${freshBreakthrough.position})이 유스 리그를 완전히 평정하며 OVR ${freshBreakthrough.oldOvr} → ${freshBreakthrough.newOvr}(+${freshBreakthrough.ovrDelta})로 폭풍 성장했습니다. 지금 당장 €0 무료로 1군 콜업해 즉시 적응시킬 수 있습니다.`,
+      body: `${userClubName} 유스 아카데미에 잔류 중이던 ${freshBreakthrough.playerName}(${freshBreakthrough.position})${josaOf(freshBreakthrough.playerName, '이/가')} 유스 리그를 완전히 평정하며 OVR ${freshBreakthrough.oldOvr} → ${freshBreakthrough.newOvr}(+${freshBreakthrough.ovrDelta})로 폭풍 성장했습니다. 지금 당장 €0 무료로 1군 콜업해 즉시 적응시킬 수 있습니다.`,
       priority: 96,
       topicKey,
       spoilerTag: `아카데미 급부상 +${freshBreakthrough.ovrDelta} OVR`,
@@ -2879,7 +2884,15 @@ export function generateRoundNewsFeed(
   }
 
   // Recent Market & Academy Action Cues (Youth Call-Up Debut / 6-Month Loan / Big Cash Sale)
-  for (const cue of recentMarketNewsCues.slice(0, 3)) {
+  // v12.88 a released-FA cue becomes stale once someone signs him or his window expires; the
+  // feed is rebuilt on load, so it kept coming back as a fresh 19R headline ("빠른 결단 필요")
+  const isStaleMarketCue = (cue: RecentMarketNewsCue): boolean => {
+    if (cue.kind !== 'fa_drama_released') return false;
+    const ev = faDramaShockHints.find((e) => `fa-drama-rel-${e.id}` === cue.id || e.playerId === cue.playerId);
+    if (!ev) return false;
+    return ev.status !== 'released' || round > ev.expiresRound;
+  };
+  for (const cue of recentMarketNewsCues.filter((c) => !isStaleMarketCue(c)).slice(0, 3)) {
     const topicKey = `market-cue-${cue.id}`;
     if (existingTopicKeys.has(topicKey)) continue;
     const [ch1, ch2, ch3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);
@@ -2887,12 +2900,12 @@ export function generateRoundNewsFeed(
     if (cue.kind === 'youth_callup') {
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'training',
-        sourceLabel: leagueMedia[2] ?? 'Local Sports',
+        sourceLabel: leagueMedia[2] ?? '킥오프 리포트',
         headline: `🌱 성골 유스 ${cue.playerName} 1군 콜업 데뷔… ${userClubName} 아카데미의 새 희망`,
-        body: `${josa(userClubName, '이/가')} 구단 아카데미 출신 ${cue.playerName}(${cue.position} · OVR ${cue.ovr})을 1군 스쿼드로 전격 콜업했습니다. 성골 유스 특전으로 적응기 없이 즉시 경기에 투입될 수 있으며, 훈련장 집중 육성 효율도 +30% 높아집니다.`,
+        body: `${josa(userClubName, '이/가')} 구단 아카데미 출신 ${cue.playerName}(${cue.position} · OVR ${cue.ovr})${josaOf(cue.playerName, '을/를')} 1군 스쿼드로 전격 콜업했습니다. 성골 유스 특전으로 적응기 없이 즉시 경기에 투입될 수 있으며, 훈련장 집중 육성 효율도 +30% 높아집니다.`,
         priority: 88,
         topicKey,
         visualMeta: {
@@ -2930,10 +2943,10 @@ export function generateRoundNewsFeed(
     } else if (cue.kind === 'loan_in') {
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'transfer_spoiler',
-        sourceLabel: leagueMedia[0] ?? 'Sky Sports',
+        sourceLabel: leagueMedia[0] ?? '프리미어 데일리',
         headline: `🤝 6개월 단기 임대 영입! ${userClubName}, ${cue.playerName}(OVR ${cue.ovr}) 합류 확정`,
         body: `${josa(userClubName, '이/가')} ${cue.clubName ?? '유럽 명문'}으로부터 ${josa(cue.playerName, '을/를')} 임대료 €${cue.feeM ?? 8}M에 6개월 단기 임대 영입했습니다. 적은 비용으로 후반기 승부처와 토너먼트에 즉각적인 전력 보강을 이뤘습니다.`,
         priority: 89,
@@ -2958,12 +2971,12 @@ export function generateRoundNewsFeed(
     } else if (cue.kind === 'big_cash_sale') {
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'transfer_spoiler',
-        sourceLabel: leagueMedia[1] ?? 'MARCA',
+        sourceLabel: leagueMedia[1] ?? '잉글리시 풋볼 위클리',
         headline: `💸 거액 현금 매각! ${userClubName}, ${cue.playerName} ${josa(cue.clubName ?? '유럽 빅클럽', '으로/로')} €${cue.feeM ?? 45}M 이적 합의`,
-        body: `${josa(userClubName, '이/가')} ${cue.playerName}(OVR ${cue.ovr})을 ${cue.clubName ?? '타 구단'}에 현금 €${cue.feeM ?? 45}M으로 매각하며 막대한 이적 자금을 확보했습니다. 확보된 실탄이 어떤 대형 보강으로 이어질지 팬들의 이목이 집중되고 있습니다.`,
+        body: `${josa(userClubName, '이/가')} ${cue.playerName}(OVR ${cue.ovr})${josaOf(cue.playerName, '을/를')} ${cue.clubName ?? '타 구단'}에 현금 €${cue.feeM ?? 45}M으로 매각하며 막대한 이적 자금을 확보했습니다. 확보된 실탄이 어떤 대형 보강으로 이어질지 팬들의 이목이 집중되고 있습니다.`,
         priority: 91,
         topicKey,
         visualMeta: {
@@ -2987,12 +3000,12 @@ export function generateRoundNewsFeed(
       const prevOvr = cue.oldOvr ?? Math.max(70, cue.ovr - 1);
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'training',
-        sourceLabel: leagueMedia[2] ?? 'Local Sports',
+        sourceLabel: leagueMedia[2] ?? '킥오프 리포트',
         headline: `🌱 성골 유스 ${cue.playerName}, 실전 경험을 쌓으며 기량 급성장 (OVR ${prevOvr} → ${cue.ovr})`,
-        body: `${userClubName} 1군 무대에서 꾸준히 출전 기회를 받은 성골 유스 ${cue.playerName}(${cue.position})가 실전 감각을 끌어올리며 OVR ${prevOvr}에서 ${josa(cue.ovr, '으로/로')} 즉시 성장했습니다. 각성과 별개로 실전 출전 경험이 쌓일수록 추가 도약이 기대됩니다.`,
+        body: `${userClubName} 1군 무대에서 꾸준히 출전 기회를 받은 성골 유스 ${cue.playerName}(${cue.position})${josaOf(cue.playerName, '이/가')} 실전 감각을 끌어올리며 OVR ${prevOvr}에서 ${josa(cue.ovr, '으로/로')} 즉시 성장했습니다. 각성과 별개로 실전 출전 경험이 쌓일수록 추가 도약이 기대됩니다.`,
         priority: 90,
         topicKey,
         visualMeta: {
@@ -3016,12 +3029,12 @@ export function generateRoundNewsFeed(
       const styleLabel = cue.reason ?? '신규 플레이스타일';
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'training',
         sourceLabel: leagueMedia[0] ?? 'Tactics Weekly',
         headline: `✨ ${cue.playerName}, 실전 전술 역할 완벽 소화로 「${styleLabel}」 스타일 영구 해금!`,
-        body: `${userClubName}의 ${cue.playerName}(${cue.position} · OVR ${cue.ovr})가 감독이 부여한 전술 역할을 꾸준히 고평점으로 수행한 끝에 「${styleLabel}」 플레이스타일을 영구 습득했습니다. 향후 역할 적합도와 팀 전술 완성도가 한 단계 도약할 전망입니다.`,
+        body: `${userClubName}의 ${cue.playerName}(${cue.position} · OVR ${cue.ovr})${josaOf(cue.playerName, '이/가')} 감독이 부여한 전술 역할을 꾸준히 고평점으로 수행한 끝에 「${styleLabel}」 플레이스타일을 영구 습득했습니다. 향후 역할 적합도와 팀 전술 완성도가 한 단계 도약할 전망입니다.`,
         priority: 94,
         topicKey,
         visualMeta: {
@@ -3044,7 +3057,7 @@ export function generateRoundNewsFeed(
       const isUserWinner = cue.clubName === userClubName;
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'media',
         sourceLabel: leagueMedia[0] ?? 'League Official',
@@ -3077,7 +3090,7 @@ export function generateRoundNewsFeed(
     } else if (cue.kind === 'monthly_motm') {
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'media',
         sourceLabel: leagueMedia[1] ?? leagueMedia[0] ?? 'League Official',
@@ -3101,7 +3114,7 @@ export function generateRoundNewsFeed(
     } else if (cue.kind === 'big_match_spotlight') {
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'tactics',
         sourceLabel: leagueMedia[0] ?? 'Matchday Focus',
@@ -3126,12 +3139,12 @@ export function generateRoundNewsFeed(
     } else if (cue.kind === 'fa_drama_released') {
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'transfer_spoiler',
-        sourceLabel: leagueMedia[0] ?? 'Sky Sports',
+        sourceLabel: leagueMedia[0] ?? '프리미어 데일리',
         headline: `🔥 [오피셜] ${cue.clubName ?? '유럽 빅클럽'}, ${cue.playerName}(OVR ${cue.ovr}) 상호 계약 해지… 상시 FA 시장 긴급 합류!`,
-        body: `${josa(cue.clubName ?? '유럽 빅클럽', '와/과')} ${cue.playerName}(${cue.position} · OVR ${cue.ovr})이 결국 상호 합의 하에 계약을 해지했습니다. 이적료 €0(계약금 €${cue.feeM ?? 18}M · 초기 사기 -2) 조건으로 상시 FA 시장 최상단에 등록됐으며, 몇 라운드 내 타 빅클럽이 채갈 수 있어 빠른 결단이 필요합니다.`,
+        body: `${josa(cue.clubName ?? '유럽 빅클럽', '와/과')} ${cue.playerName}(${cue.position} · OVR ${cue.ovr})${josaOf(cue.playerName, '이/가')} 결국 상호 합의 하에 계약을 해지했습니다. 이적료 €0(계약금 €${cue.feeM ?? 18}M · 초기 사기 -2) 조건으로 상시 FA 시장 최상단에 등록됐으며, 몇 라운드 내 타 빅클럽이 채갈 수 있어 빠른 결단이 필요합니다.`,
         priority: 96,
         topicKey,
         spoilerTag: `FA 시장 긴급 매물 · €0 이적료`,
@@ -3179,10 +3192,10 @@ export function generateRoundNewsFeed(
       const feeLabel = cue.feeM ? `€${cue.feeM}M` : '상향 금액';
       newItems.push({
         id: `${genKey}-${topicKey}`,
-        round,
+        round: cue.round,
         competition,
         category: 'transfer_spoiler',
-        sourceLabel: leagueMedia[0] ?? 'Sky Sports',
+        sourceLabel: leagueMedia[0] ?? '프리미어 데일리',
         headline: `⚡ [속보] 막판 하이재킹! ${rivalName}, ${userClubName} 타깃 ${cue.playerName}(OVR ${cue.ovr}) 가로채기 성공`,
         body: `${josa(userClubName, '이/가')} 영입 합의를 눈앞에 뒀던 ${cue.playerName}(${cue.position} · OVR ${cue.ovr}) 영입전에 ${josa(rivalName, '이/가')} 막판 ${feeLabel} 상향 오퍼로 뛰어들어 끝내 선수를 품었습니다. ${cue.reason ?? '치열한 경쟁 끝에 이적시장 최대 반전이 연출됐습니다.'}`,
         priority: 94,
@@ -3252,9 +3265,9 @@ export function generateRoundNewsFeed(
         round,
         competition,
         category: 'transfer_spoiler',
-        sourceLabel: leagueMedia[0] ?? 'The Athletic',
+        sourceLabel: leagueMedia[0] ?? '프리미어 데일리',
         headline: `🔥 [속보] ${ev.originClubName} 라커룸 대형 충돌! ${ev.playerName}(OVR ${ev.ovr}), 감독과 갈등 끝 상호 계약 해지 수순… 조만간 FA 시장 매물로 풀릴 전망`,
-        body: `${ev.originClubName} 라커룸에서 대형 불화가 터졌습니다. 핵심 전력 ${ev.playerName}(${ev.position} · OVR ${ev.ovr})이 감독과의 심각한 갈등 끝에 상호 계약 해지 절차에 돌입했으며, 약 ${roundsLeft}라운드 뒤(${ev.releaseRound}R 무렵) 상시 FA 시장에 이적료 €0(예상 계약금 €${ev.signingBonusM}M) 매물로 깜짝 등장할 전망입니다. FA 영입 한도와 예산을 미리 아껴둘 절호의 타이밍입니다.`,
+        body: `${ev.originClubName} 라커룸에서 대형 불화가 터졌습니다. 핵심 전력 ${ev.playerName}(${ev.position} · OVR ${ev.ovr})${josaOf(ev.playerName, '이/가')} 감독과의 심각한 갈등 끝에 상호 계약 해지 절차에 돌입했으며, 약 ${roundsLeft}라운드 뒤(${ev.releaseRound}R 무렵) 상시 FA 시장에 이적료 €0(예상 계약금 €${ev.signingBonusM}M) 매물로 깜짝 등장할 전망입니다. FA 영입 한도와 예산을 미리 아껴둘 절호의 타이밍입니다.`,
         priority: 97,
         topicKey,
         spoilerTag: `${ev.releaseRound}R 대형 FA 예고`,
@@ -3470,7 +3483,7 @@ export function generateSeasonEndNewsFeed(
   if (stage === 'season_final' && isTreble) {
     const headline = pick(
       [
-        `🏆 [역사 창조] ${userClubName}, 전설의 트레블 완성! ${managerName} 감독 유럽을 정복하다`,
+        `🏆 [역사 창조] ${userClubName}, 전설의 트레블 완성! ${formatManagerTitle(managerName)} 유럽을 정복하다`,
         `👑 [유럽 최정상] ${leagueKoreanName}·${cupName}·UCL 싹쓸이! ${userClubName} 불멸의 트레블`,
       ],
       `${genKey}-trb`,
@@ -3483,7 +3496,7 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `${outlet} · 시즌 결산 특집`,
       priority: 100,
       headline,
-      body: `${josa(userClubName, '이/가')} ${leagueKoreanName}(${leaguePoints}점)·${cupName}·UEFA 챔피언스리그 빅이어를 한 시즌에 모두 들어 올렸습니다. ${managerName} 감독의 전술적 완성도와 선수단의 집중력이 유럽 축구사에 길이 남을 대기록을 써 내려갔습니다.`,
+      body: `${josa(userClubName, '이/가')} ${leagueKoreanName}(${leaguePoints}점)·${cupName}·UEFA 챔피언스리그 빅이어를 한 시즌에 모두 들어 올렸습니다. ${formatManagerTitle(managerName)}의 전술적 완성도와 선수단의 집중력이 유럽 축구사에 길이 남을 대기록을 써 내려갔습니다.`,
       spoilerTag: `시즌 ${seasonNumber} 트레블 달성`,
       visualMeta: {
         kind: 'title_parade',
@@ -3497,7 +3510,7 @@ export function generateSeasonEndNewsFeed(
         isWin: true,
       },
       comments: mkComments(`${genKey}-trb-c`, [
-        { text: `와 이걸 진짜 트레블로 끝내네 ㄷㄷ ${managerName} 감독 종신 계약서 당장 가져와라` },
+        { text: `와 이걸 진짜 트레블로 끝내네 ㄷㄷ ${formatManagerTitle(managerName)} 종신 계약서 당장 가져와라` },
         { text: `동상 세울 자리부터 알아봐라 ㅋㅋ 구단 역사상 최고 시즌 확정` },
         { text: `다음 시즌 방어전까지 성공하면 진짜 전설의 왕조 각이다`, isReply: true },
         { text: `우승 상금 두둑하긴 한데 오프시즌 재계약 러시 버틸 수 있으려나 ㄷㄷ` },
@@ -3532,7 +3545,7 @@ export function generateSeasonEndNewsFeed(
       headline: isDouble
         ? `🏆 [더블 위업] ${userClubName}, 유럽 챔피언스리그 빅이어까지 품에 안았다!`
         : `⭐ [유럽의 왕] ${userClubName}, 극적인 토너먼트 제패로 빅이어 번쩍!`,
-      body: `${managerName} 감독이 이끈 ${josa(userClubName, '이/가')} 36팀 대장정 끝에 챔피언스리그 우승 트로피를 거머쥐었습니다. 큰 무대에서 빛난 집중력과 교체 카드가 결정적인 차이를 만들었습니다.`,
+      body: `${josa(formatManagerTitle(managerName), '이/가')} 이끈 ${josa(userClubName, '이/가')} 36팀 대장정 끝에 챔피언스리그 우승 트로피를 거머쥐었습니다. 큰 무대에서 빛난 집중력과 교체 카드가 결정적인 차이를 만들었습니다.`,
       spoilerTag: isDouble ? '시즌 더블 · 유럽 정상' : 'UEFA 챔피언스리그 우승',
       visualMeta: {
         kind: 'title_parade',
@@ -3558,7 +3571,7 @@ export function generateSeasonEndNewsFeed(
       boardTag: '속보',
       title: `챔스 우승했다!! ${userClubName} 빅이어 들어올리는 장면 미쳤네 ㄷㄷ`,
       author: pickDistinctHandles(`${genKey}-pu`, 1)[0],
-      body: `토너먼트 내내 심장 쫄깃했는데 끝내 유럽 최정상에 섰다. ${managerName} 감독 큰 경기 전술 진짜 수준이 다르네.`,
+      body: `토너먼트 내내 심장 쫄깃했는데 끝내 유럽 최정상에 섰다. ${formatManagerTitle(managerName)} 큰 경기 전술 진짜 수준이 다르네.`,
       views: 11200 + (stableHash(`${genKey}-v2`) % 4500),
       upvotes: 710 + (stableHash(`${genKey}-u2`) % 310),
       downvotes: 19,
@@ -3583,7 +3596,7 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `${outlet} · 리그 최종 결산`,
       priority: 98,
       headline: titleTone,
-      body: `${managerName} 감독의 ${josa(userClubName, '이/가')} ${leagueKoreanName} 1위(승점 ${leaguePoints}점)로 시즌을 마감했습니다.${cupWon ? ` 자국 컵(${cupName})까지 거머쥐며 국내 더블을 완성했습니다.` : ''}${uclRunnerUp ? ' 다만 UCL 결승에서의 석패는 다음 시즌 설욕 과제로 남았습니다.' : ''}`,
+      body: `${formatManagerTitle(managerName)}의 ${josa(userClubName, '이/가')} ${leagueKoreanName} 1위(승점 ${leaguePoints}점)로 시즌을 마감했습니다.${cupWon ? ` 자국 컵(${cupName})까지 거머쥐며 국내 더블을 완성했습니다.` : ''}${uclRunnerUp ? ' 다만 UCL 결승에서의 석패는 다음 시즌 설욕 과제로 남았습니다.' : ''}`,
       spoilerTag: isUnbeaten ? '역사적 무패 우승' : isDouble ? '국내 더블 달성' : `${leagueKoreanName} 챔피언`,
       visualMeta: {
         kind: 'title_parade',
@@ -3592,7 +3605,7 @@ export function generateSeasonEndNewsFeed(
         leftColor: userClubPrimaryColor,
         playerName: topUserPlayer?.p.name ?? managerName,
         playerSeed: topUserPlayer?.p.id ?? genKey,
-        badgeText: isUnbeaten ? 'INVINCIBLES' : 'LEAGUE CHAMPIONS',
+        badgeText: isUnbeaten ? 'INVINCIBLES · 무패 우승' : 'LEAGUE CHAMPIONS · 리그 우승',
         isWin: true,
       },
       comments: mkComments(`${genKey}-lg-c`, [
@@ -3716,7 +3729,7 @@ export function generateSeasonEndNewsFeed(
               ? `컵 우승 트로피 하나 건졌으면 실패한 시즌은 절대 아니다!`
               : `아쉬운 시즌이지만 약점이 명확히 보였으니 다음 시즌 반등 기대함`,
         },
-        { text: `그래도 ${managerName} 감독한테 1시즌 더 맡겨보고 리빌딩 지켜봐야지`, isReply: true },
+        { text: `그래도 ${formatManagerTitle(managerName)}한테 1시즌 더 맡겨보고 리빌딩 지켜봐야지`, isReply: true },
       ]),
     });
 
@@ -3748,7 +3761,7 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `France Football · 발롱도르 특보`,
       priority: 97,
       headline: `✨ [발롱도르 수상] ${ballonDorWinner.playerName}, 세계 최고의 별이 되다!`,
-      body: `${userClubName}의 ${ballonDorWinner.playerName}(${ballonDorWinner.goals}골 ${ballonDorWinner.assists}도움 · 평점 ${ballonDorWinner.avgRating.toFixed(2)})이 전 세계 축구 기자단 투표 끝에 황금 공 발롱도르를 수상했습니다.${worldBestXiUserCount >= 3 ? ` 월드베스트 XI에도 ${userClubName} 선수가 ${worldBestXiUserCount}명이나 이름을 올렸습니다.` : ''}`,
+      body: `${userClubName}의 ${ballonDorWinner.playerName}(${ballonDorWinner.goals}골 ${ballonDorWinner.assists}도움 · 평점 ${ballonDorWinner.avgRating.toFixed(2)})${josaOf(ballonDorWinner.playerName, '이/가')} 전 세계 축구 기자단 투표 끝에 황금 공 발롱도르를 수상했습니다.${worldBestXiUserCount >= 3 ? ` 월드베스트 XI에도 ${userClubName} 선수가 ${worldBestXiUserCount}명이나 이름을 올렸습니다.` : ''}`,
       spoilerTag: `발롱도르 수상 · 월드베스트 ${worldBestXiUserCount}명`,
       visualMeta: {
         kind: 'awards_gala',
@@ -3817,7 +3830,7 @@ export function generateSeasonEndNewsFeed(
       priority: 93,
       headline: `🔥 [여름 바이아웃 예고] 추락한 ${sp.clubName} 에이스 ${sp.playerName}, 바이아웃 €${sp.buyoutFeeM}M 발동 예정!`,
       body: `하위권으로 추락한 ${sp.clubName}의 핵심 자원 ${sp.playerName}(OVR ${sp.playerOvr})에게 걸려 있던 강등·부진 방출 조항(€${sp.buyoutFeeM}M)이 이번 여름 프리시즌 시장에서 풀릴 전망입니다. 원소속 구단 동의 없이 영입 가능하지만 유럽 빅클럽들의 하이재킹 쟁탈전이 치열할 것으로 보입니다.`,
-      spoilerTag: `여름 바이아웃 €${sp.buyoutFeeM}M · NFS 잠금 해제`,
+      spoilerTag: `여름 바이아웃 €${sp.buyoutFeeM}M · 이적 불가 해제`,
       visualMeta: {
         kind: 'summer_bosman',
         leftLabel: sp.clubName,
@@ -3832,7 +3845,7 @@ export function generateSeasonEndNewsFeed(
         badgeText: `🔥 BUYOUT CLAUSE €${sp.buyoutFeeM}M`,
       },
       comments: mkComments(`${genKey}-buy-c`, [
-        { text: `와 ${sp.playerName}(OVR ${sp.playerOvr})가 €${sp.buyoutFeeM}M 바이아웃이라고?? 여름 열리자마자 바로 질러야지!!` },
+        { text: `와 ${sp.playerName}(OVR ${sp.playerOvr})${josaOf(sp.playerName, '이/가')} €${sp.buyoutFeeM}M 바이아웃이라고?? 여름 열리자마자 바로 질러야지!!` },
         { text: `강등권 팀 에이스라 NFS도 풀린다던데 이거 못 먹으면 배 아플 듯` },
         { text: `근데 꿀매물이라 빅클럽들 하이재킹 확률 빡셀 거임. 재계약비 아껴서 실탄 챙겨둬라`, isReply: true },
         { text: `보스만 FA 대어랑 같이 노리면 이번 여름 역대급 꿀시장 각이네 ㅋㅋ` },
@@ -3897,7 +3910,7 @@ export function generateSeasonEndNewsFeed(
       boardTag: '개념글',
       title: `올 시즌 최고의 수확: ${hero.name} 포텐 각성 (${awk.originalOvr}→${afterOvr}, +${awk.ovrGain}) 결산`,
       author: pickDistinctHandles(`${genKey}-pawk`, 1)[0],
-      body: `시즌 초엔 그냥 평범한 자원이었는데 ${managerName} 감독이 훈련장 돌리고 시너지 맞춰주더니 단숨에 OVR ${afterOvr} 월드클래스로 진화함 ㅋㅋㅋ 직접 키운 선수라 오프시즌 재계약 충성도 -30% 할인까지 받는다니 효자 그 자체.`,
+      body: `시즌 초엔 그냥 평범한 자원이었는데 ${josa(formatManagerTitle(managerName), '이/가')} 훈련장 돌리고 시너지 맞춰주더니 단숨에 OVR ${afterOvr} 월드클래스로 진화함 ㅋㅋㅋ 직접 키운 선수라 오프시즌 재계약 충성도 -30% 할인까지 받는다니 효자 그 자체.`,
       views: 7400 + (stableHash(`${genKey}-va`) % 2800),
       upvotes: 480 + (stableHash(`${genKey}-ua`) % 210),
       downvotes: 9,
@@ -3968,7 +3981,7 @@ export function generateSeasonEndNewsFeed(
         ? `🔥 [쓰리핏 카운트다운] 2연패 ${userClubName}, 시즌 3 전설의 3연패 '라스트 댄스' 예고!`
         : totalL >= 1 || totalU >= 1
           ? `👑 [왕조 방어전 개막 임박] 시즌 ${nextNum} 앞둔 ${userClubName}, 유럽 강호들의 집중 견제 속 연패 도전`
-          : `🔄 [시즌 ${nextNum} 반격 선언] ${managerName} 감독, 오프시즌 유스·이적 리빌딩으로 정상 탈환 정조준`;
+          : `🔄 [시즌 ${nextNum} 반격 선언] ${formatManagerTitle(managerName)}, 오프시즌 유스·이적 리빌딩으로 정상 탈환 정조준`;
     endItems.push({
       id: `${genKey}-dynasty-preview`,
       round: roundNum,

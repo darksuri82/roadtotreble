@@ -86,6 +86,8 @@ import { MarketSquadTacticsTab } from './MarketSquadTacticsTab';
 import {
   type BudgetPreviewState,
   compareWithUserStarter,
+  FA_FREE_SIGNING_TITLE,
+  formatComparisonChip,
   getHeroOvrColor,
   MARKET_POS_CHIP_CLASS,
 } from './marketUiUtils';
@@ -689,6 +691,8 @@ function TransferMarketModalInner({
       ) {
         return false;
       }
+      // v12.88 "내 예산 내" means buyable: a retiring or not-for-sale player topped this list
+      if (budgetFilter === 'AFFORDABLE' && (row.isRetiring || row.isNfs)) return false;
       if (onlyManagerFit && row.managerFitBonus <= 0) return false;
       if (onlyChemBoost && row.quickChemDelta <= 0) return false;
       if (excludeNfs && row.isNfs) return false;
@@ -731,7 +735,11 @@ function TransferMarketModalInner({
       );
       if (found) return found;
     }
-    return pagedExplorerRows[0];
+    // v12.88 open on the first buyable row instead of an NFS star
+    return (
+      pagedExplorerRows.find((r) => !r.isNfs && !r.isRetiring && !r.isSoleGk) ??
+      pagedExplorerRows[0]
+    );
   }, [pagedExplorerRows, selectedExploreKey]);
 
   const activeExploreKey = activeExploreRow
@@ -1134,7 +1142,7 @@ function TransferMarketModalInner({
         : item.isRecentlyReleased
           ? '최근 방출'
           : item.isEmergencyFree
-            ? '비상 €0'
+            ? '무료 영입'
             : item.isRareVeteran
               ? '베테랑 FA'
               : 'FA 풀';
@@ -1144,7 +1152,7 @@ function TransferMarketModalInner({
           ? `계약 해지 (${item.dramaOriginClubName ?? '자유계약'}) · 초기 사기 -2`
           : '무소속 자유계약(FA)',
         priceLabel: item.isEmergencyFree
-          ? '€0 비상 영입'
+          ? '€0 무료 영입'
           : `계약금 €${item.signingBonusM}M`,
         badgeLabel,
       });
@@ -1297,7 +1305,14 @@ function TransferMarketModalInner({
   // Active HUD budget preview (hovering/focusing an action, or active explorer target when on explore tab)
   const effectiveBudgetPreview = useMemo<BudgetPreviewState | null>(() => {
     if (budgetPreview) return budgetPreview;
-    if (activeTab === 'explore' && activeExploreRow) {
+    // v12.88 no spend preview for a player who cannot be bought (NFS · retiring · sole GK)
+    if (
+      activeTab === 'explore' &&
+      activeExploreRow &&
+      !activeExploreRow.isNfs &&
+      !activeExploreRow.isRetiring &&
+      !activeExploreRow.isSoleGk
+    ) {
       return {
         deltaM: -activeExploreRow.askingPriceM,
         label: activeExploreRow.player.name,
@@ -1380,6 +1395,7 @@ function TransferMarketModalInner({
       state.starters,
       state.bench,
       compareOverrideId,
+      state.formation,
     );
 
     const openInlineNegotiation = () => {
@@ -1857,7 +1873,7 @@ function TransferMarketModalInner({
     if (!activeFeaturedCandidate || !activeFeaturedPreview) {
       return (
         <div className="empty-state rounded-xl border border-white/[0.08] bg-[#101723] py-12 px-4 text-xs">
-          좌측 특집 카드를 선택하면 내 포메이션 피치와 실시간 시너지 연결선을 확인할 수 있습니다.
+          특집 카드를 고르면 내 피치와 시너지 연결선이 표시됩니다.
         </div>
       );
     }
@@ -1868,6 +1884,7 @@ function TransferMarketModalInner({
       state.starters,
       state.bench,
       compareOverrideId,
+      state.formation,
     );
 
     return (
@@ -2021,6 +2038,7 @@ function TransferMarketModalInner({
                 : `여름 이적시장 · 시즌 ${off?.targetSeasonNumber ?? 2}`}
             </h2>
             <InfoHelpButton
+              align="left"
               title={
                 isStoryMode
                   ? '스토리 모드 이적시장 규칙 · NFS · 적응기'
@@ -2165,7 +2183,7 @@ function TransferMarketModalInner({
                   type="button"
                   disabled={!gate.canClose || Boolean(pendingHijack)}
                   onClick={handleCloseMarket}
-                  aria-label="이적시장 닫기"
+                  aria-label="닫기"
                   className="modal-close h-7 w-7 disabled:opacity-40 disabled:cursor-not-allowed"
                 >
                   <X className="w-4 h-4" />
@@ -2176,8 +2194,8 @@ function TransferMarketModalInner({
         </div>
 
         {/* Mobile/Tablet (< lg) 2nd-row Instrument HUD (360px safe) */}
-        <div className="lg:hidden flex flex-wrap items-center divide-x divide-white/[0.08] border-t border-white/[0.06] bg-[#090e17] px-2 sm:px-3.5 py-1 text-[11px] sm:text-xs tabular-nums">
-          <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
+        <div className="lg:hidden flex flex-wrap items-center divide-x divide-white/[0.08] border-t border-white/[0.06] bg-[#090e17] px-1.5 sm:px-3.5 py-1 text-[11px] sm:text-xs tabular-nums">
+          <div className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
             <span className="text-slate-500 font-semibold">예산</span>
             <span className="font-extrabold text-white">€{availableCashM}M</span>
             {effectiveBudgetPreview ? (
@@ -2200,7 +2218,7 @@ function TransferMarketModalInner({
             ) : null}
           </div>
 
-          <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
+          <div className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
             <span className="text-slate-500 font-semibold">스쿼드</span>
             <span
               className={`font-extrabold ${
@@ -2211,14 +2229,14 @@ function TransferMarketModalInner({
             </span>
             <span
               className={`text-[10.5px] font-bold ${
-                gate.gkCount >= 1 ? 'text-slate-400' : 'text-rose-300'
+                gate.gkCount >= 1 ? 'text-slate-400 max-sm:hidden' : 'text-rose-300'
               }`}
             >
               (GK {gate.gkCount})
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 px-2 py-0.5 whitespace-nowrap">
+          <div className="flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2 py-0.5 whitespace-nowrap">
             {isWinter ? (
               <>
                 <span className="text-slate-500 font-semibold">영입</span>
@@ -2475,7 +2493,7 @@ function TransferMarketModalInner({
                         바겐세일 급매 (20~30% 할인)
                       </h3>
                       <span className="text-[11px] text-slate-400 break-keep">
-                        초기 사기 -1~-2 적용 · 클릭 시 우측 피치 프리뷰
+                        영입 시 사기 -1~-2
                       </span>
                     </div>
 
@@ -2497,6 +2515,8 @@ function TransferMarketModalInner({
                             b.player,
                             state.starters,
                             state.bench,
+                            null,
+                            state.formation,
                           );
                           const afterCashM = availableCashM - b.askingPriceM;
                           const isPreviewSelected =
@@ -2557,8 +2577,9 @@ function TransferMarketModalInner({
                                       >
                                         {formatPlayerRecordName(b.player)}
                                       </button>
-                                      <div className="text-[10.5px] text-slate-400 truncate">
-                                        {b.sellingClub.name} · {LEAGUE_LABELS[b.sellingLeagueId]}
+                                      <div className="flex min-w-0 gap-1 text-[10.5px] text-slate-400">
+                                        <span className="min-w-0 truncate">{b.sellingClub.name}</span>
+                                        <span className="shrink-0">· {LEAGUE_LABELS[b.sellingLeagueId]}</span>
                                       </div>
                                     </div>
                                   </div>
@@ -2699,6 +2720,8 @@ function TransferMarketModalInner({
                             loan.player,
                             state.starters,
                             state.bench,
+                            null,
+                            state.formation,
                           );
                           const afterCashM = availableCashM - loan.loanFeeM;
                           const isPreviewSelected =
@@ -2759,8 +2782,9 @@ function TransferMarketModalInner({
                                       >
                                         {formatPlayerRecordName(loan.player)}
                                       </button>
-                                      <div className="text-[10.5px] text-slate-400 truncate">
-                                        {loan.originClub.name} · {LEAGUE_LABELS[loan.originLeagueId]}
+                                      <div className="flex min-w-0 gap-1 text-[10.5px] text-slate-400">
+                                        <span className="min-w-0 truncate">{loan.originClub.name}</span>
+                                        <span className="shrink-0">· {LEAGUE_LABELS[loan.originLeagueId]}</span>
                                       </div>
                                     </div>
                                   </div>
@@ -2891,6 +2915,8 @@ function TransferMarketModalInner({
                           t.player,
                           state.starters,
                           state.bench,
+                          null,
+                          state.formation,
                         );
                         const afterCashM = availableCashM - t.marketValueM;
                         const isPreviewSelected =
@@ -3066,6 +3092,8 @@ function TransferMarketModalInner({
                             fa.player,
                             state.starters,
                             state.bench,
+                            null,
+                            state.formation,
                           );
                           const afterCashM = availableCashM - fa.signingBonusM;
                           const isPreviewSelected =
@@ -3216,6 +3244,8 @@ function TransferMarketModalInner({
                             b.player,
                             state.starters,
                             state.bench,
+                            null,
+                            state.formation,
                           );
                           const afterCashM = availableCashM - b.buyoutFeeM;
                           const isPreviewSelected =
@@ -3378,6 +3408,8 @@ function TransferMarketModalInner({
                           row.player,
                           state.starters,
                           state.bench,
+                          null,
+                          state.formation,
                         );
                         const afterCashM = availableCashM - row.askingPriceM;
                         const isPreviewSelected =
@@ -3510,7 +3542,7 @@ function TransferMarketModalInner({
                       자유계약(FA) 풀 ({faListings.length}명)
                     </h3>
                     <div className="flex items-center gap-2 text-[11px] text-slate-400">
-                      <span>상시 FA 풀 동일 규격 · 비상 슬롯(OVR ≤76)만 €0</span>
+                      <span>상시 FA 풀 동일 규격 · 무료 영입(OVR ≤76)만 €0</span>
                       {featuredSubTab === 'all' && faListings.length > 6 && (
                         <button
                           type="button"
@@ -3535,6 +3567,8 @@ function TransferMarketModalInner({
                         fa,
                         state.starters,
                         state.bench,
+                        null,
+                        state.formation,
                       );
                       const isPreviewSelected = activeFeaturedPlayerId === fa.id;
                       return (
@@ -3570,8 +3604,11 @@ function TransferMarketModalInner({
                                 </span>
                               )}
                               {item.isEmergencyFree && (
-                                <span className="rounded border border-emerald-400/45 bg-emerald-500/[0.15] px-1.5 py-px text-[9px] font-black text-emerald-200 whitespace-nowrap shrink-0">
-                                  비상 €0
+                                <span
+                                  title={FA_FREE_SIGNING_TITLE}
+                                  className="rounded border border-emerald-400/45 bg-emerald-500/[0.15] px-1.5 py-px text-[9px] font-black text-emerald-200 whitespace-nowrap shrink-0"
+                                >
+                                  무료 영입
                                 </span>
                               )}
                               {item.isRareVeteran && (
@@ -3609,7 +3646,7 @@ function TransferMarketModalInner({
                                     : 'text-slate-400'
                                 }
                               >
-                                {comparison.deltaBadge}
+                                {formatComparisonChip(comparison)}
                               </span>
                               {item.isDramaShock && (
                                 <span className="text-[9.5px] font-bold text-rose-300">
@@ -3668,7 +3705,7 @@ function TransferMarketModalInner({
           {/* Mobile Featured PitchBoard Bottom Sheet */}
           {mobileFeaturedSheetOpen && activeFeaturedCandidate && (
             <div
-              className="lg:hidden fixed inset-0 z-[92] flex items-end justify-center bg-black/75 p-2"
+              className="modal-backdrop lg:hidden fixed inset-0 z-[92] flex items-end justify-center p-2"
               onClick={(e) => {
                 if (e.target === e.currentTarget) {
                   setMobileFeaturedSheetOpen(false);
@@ -4228,6 +4265,8 @@ function TransferMarketModalInner({
                     row.player,
                     state.starters,
                     state.bench,
+                    null,
+                    state.formation,
                   );
 
                   return (
@@ -4900,7 +4939,7 @@ function TransferMarketModalInner({
       {/* ═══════════ MOBILE BOTTOM-SHEET: EXPLORER LIVE SCOUT DOSSIER ═══════════ */}
       {mobileExploreSheetOpen && activeTab === 'explore' && activeExploreRow && (
         <div
-          className="fixed inset-0 z-[65] flex items-end justify-center bg-[rgba(4,7,12,0.74)] p-2.5 lg:hidden"
+          className="modal-backdrop fixed inset-0 z-[65] flex items-end justify-center p-2.5 lg:hidden"
           onClick={(e) => {
             if (e.target === e.currentTarget) setMobileExploreSheetOpen(false);
           }}
@@ -4914,7 +4953,7 @@ function TransferMarketModalInner({
       {/* ═══════════ MOBILE BOTTOM-SHEET: INCOMING LOVE CALLS DESK ═══════════ */}
       {mobileSellSheetOpen && activeTab === 'sell' && selectedSellEntry && (
         <div
-          className="fixed inset-0 z-[65] flex items-end justify-center bg-[rgba(4,7,12,0.74)] p-2.5 lg:hidden"
+          className="modal-backdrop fixed inset-0 z-[65] flex items-end justify-center p-2.5 lg:hidden"
           onClick={(e) => {
             if (e.target === e.currentTarget) setMobileSellSheetOpen(false);
           }}
@@ -4963,7 +5002,7 @@ function TransferMarketModalInner({
 
       {/* ═══════════ RIVAL HIJACKING SHOWDOWN OVERLAY ═══════════ */}
       {pendingHijack && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[rgba(4,7,12,0.82)] p-4">
+        <div className="modal-backdrop fixed inset-0 z-[70] flex items-center justify-center p-4">
           <div className="modal-panel relative w-full max-w-md overflow-hidden border-amber-400/45 bg-[#101723]">
             <div className="h-[2.5px] w-full bg-gradient-to-r from-amber-400 via-rose-400/80 to-amber-300" />
             <div className="p-5 space-y-4">
@@ -5062,7 +5101,7 @@ function TransferMarketModalInner({
 
       {closeConfirmOpen && (!embedded || mode === 'season') && (
         <div
-          className="fixed inset-0 z-[75] flex items-center justify-center bg-[rgba(4,7,12,0.82)] p-3 sm:p-4"
+          className="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) setCloseConfirmOpen(false);
           }}

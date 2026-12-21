@@ -261,6 +261,20 @@ export function MpLeagueDraftBoard({
   );
   const isMyTurn = currentPickerId === playerId;
   const iAmSpinner = spinnerId === playerId;
+
+  // The round's shared roulette lives on the spinner's row (optimistic copy for the spinner)
+  const spinnerRow = players.find((p) => p.player_id === spinnerId) ?? null;
+  const remoteRoll = spinnerRow?.activity?.roll ?? null;
+  const roll: MpDraftRoll | null =
+    [remoteRoll, localRoll].find(
+      (r): r is MpDraftRoll =>
+        Boolean(r && r.generation === generation && r.round === round),
+    ) ?? null;
+  // read by the turn cue without re-arming it (a reload mid-pick already has the reels)
+  const rollRef = useRef(roll);
+  useEffect(() => {
+    rollRef.current = roll;
+  });
   const rouletteClubCount = order.length >= 3 ? 4 : 3;
 
   const toggleTurnSound = useCallback(() => {
@@ -284,7 +298,7 @@ export function MpLeagueDraftBoard({
     if (prevTurnCueRef.current === myTurnCueId) return;
 
     const msg =
-      iAmSpinner && pickNo % Math.max(1, order.length) === 0
+      iAmSpinner && !rollRef.current && pickNo % Math.max(1, order.length) === 0
         ? '내 차례 · 룰렛을 돌려주세요'
         : '내 차례 · 선수를 지명하세요';
 
@@ -347,14 +361,6 @@ export function MpLeagueDraftBoard({
     return map;
   }, [picks, nicknameByPlayerId]);
 
-  // The round's shared roulette lives on the spinner's row (optimistic copy for the spinner)
-  const spinnerRow = players.find((p) => p.player_id === spinnerId) ?? null;
-  const remoteRoll = spinnerRow?.activity?.roll ?? null;
-  const roll: MpDraftRoll | null =
-    [remoteRoll, localRoll].find(
-      (r): r is MpDraftRoll =>
-        Boolean(r && r.generation === generation && r.round === round),
-    ) ?? null;
 
   const autoKey = `draft-auto:${generation}`;
   const iAgreedAuto = ackKeys.includes(autoKey);
@@ -764,6 +770,7 @@ export function MpLeagueDraftBoard({
                 size="xs"
                 align="left"
                 guideTab="squad"
+                guideSection="guide-squad-managers"
               >
                 <p className="text-[11px] leading-relaxed text-slate-300 mb-2 break-keep">
                   {MANAGER_TRAITS[managerTraitId].draftGuideTip}
@@ -796,10 +803,11 @@ export function MpLeagueDraftBoard({
               size="xs"
               align="left"
               guideTab="squad"
+              guideSection="guide-squad-awakening"
               items={[
                 `대상: 현역 선수만 가능 (시대별 클래식 0%). OVR ≤84 원석·중위권이 핵심 대상(+${AWAKENING_MIN_GAIN}~+${AWAKENING_MAX_GAIN} 영구 상승)`,
                 `기용 핵심: 주포지션 배치 · 인접 시너지 ${AWAKENING_FULL_SYNERGY_MIN_LINES}선+ · ★ 감독 궁합 · 높은 사기·체력 관리`,
-                '후보를 클릭해 프리뷰하면 배치 슬롯 기준으로 포텐↑ · 육성 배지와 [🔗 N선] 연결선이 표시됩니다',
+                '후보를 눌러 프리뷰하면 배치 슬롯 기준으로 포텐↑ · 육성 배지와 [🔗 N선] 연결선이 표시됩니다',
               ]}
             />
           </div>
@@ -957,7 +965,7 @@ export function MpLeagueDraftBoard({
                 >
                   {Math.min(round + 1, 16)}라운드
                 </span>
-                {(roll?.label || rouletteTargetDisplay.label) && (
+                {!draftFinished && (roll?.label || rouletteTargetDisplay.label) && (
                   <span className="text-[11px] font-bold text-slate-300">
                     {roll?.label ?? rouletteTargetDisplay.label} 룰렛
                   </span>
@@ -982,6 +990,7 @@ export function MpLeagueDraftBoard({
               )}
             </div>
 
+            {!draftFinished && (
             <RouletteReelsView
               key={`${generation}:${round}`}
               hasSpun={Boolean(roll)}
@@ -1008,6 +1017,7 @@ export function MpLeagueDraftBoard({
               onPickPlayer={(player) => void submitPick(player, false)}
               pickActionLabel={previewSlot?.label ?? '영입'}
             />
+            )}
           </div>
         </div>
 
@@ -1052,17 +1062,12 @@ export function MpLeagueDraftBoard({
                       size={16}
                     />
                     <span
-                      className={`truncate text-[11px] font-extrabold leading-tight ${
-                        isSelected ? 'text-white' : 'text-slate-300'
-                      }`}
+                      className={`text-[11px] font-extrabold leading-tight ${
+                        pv.isMe ? 'shrink-0 whitespace-nowrap text-emerald-300' : 'truncate'
+                      } ${!pv.isMe ? (isSelected ? 'text-white' : 'text-slate-300') : ''}`}
                     >
                       {pv.isMe ? '내 팀' : pv.row.nickname}
                     </span>
-                    {pv.isMe && (
-                      <span className="shrink-0 rounded border border-emerald-400/50 px-1 py-px text-[7.5px] font-black leading-none text-emerald-300">
-                        MY
-                      </span>
-                    )}
                     {onClock && (
                       <span
                         className={`ml-auto h-1.5 w-1.5 shrink-0 rounded-full animate-pulse ${

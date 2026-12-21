@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import { RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED, isInReleaseWindow } from './releaseWindow';
 import clubhouseSpritesSrc from '../engine/clubhouseCharacterSprites.ts?raw';
@@ -288,16 +287,8 @@ describe('v12.73.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['컬리 하이톱', '맨번', '헤어밴드', '여자 감독', '남자 감독', '발 미끄러짐']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('선수 · 감독 도트 리디자인 · 동작 타이밍 (v12.73)');
+    expect(systemGuideSrc).toContain('선수 · 감독 도트 리디자인 · 동작 타이밍');
     expect(systemGuideSrc).not.toMatch(/헤어 14종|14종 헤어/);
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.73.0: 선수 · 감독 도트'),
-      tutorialSrc.indexOf('v12.72.0: 원정 다득점'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).toMatch(/sm:col-span-6/);
-    expect(card).toContain('V1273_HAIR_LOOKS');
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
-    for (const src of [whatsNewSrc, card]) expect(src).not.toMatch(/backdrop-blur|zoom:/);
+    for (const src of [whatsNewSrc]) expect(src).not.toMatch(/backdrop-blur|zoom:/);
   });
 });

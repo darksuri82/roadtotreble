@@ -29,6 +29,7 @@ import { LOCKER_ROOM_EVENTS } from './managerEventsLocker';
 import { PRESS_CONFERENCE_EVENTS } from './managerEventsPress';
 import { josa } from '../utils/josa';
 import type { JosaPair } from '../utils/josa';
+import { formatManagerTitle } from '../utils/managerTitle';
 
 export const ALL_MANAGER_EVENTS: ManagerEventTemplate[] = [
   ...PRESS_CONFERENCE_EVENTS,
@@ -87,8 +88,10 @@ export function interpolateEventText(
     playerName: vars.playerName ?? '핵심 선수',
     positionGroup: vars.positionGroup ?? '선수단',
   };
+  // v12.88 "{managerName} 감독" with the default name "신임 감독" is not doubled
+  const titled = text.replace(/\{managerName\} 감독/g, formatManagerTitle(vars.managerName));
   // v12.66: the particle after a filled-in name is picked for that name
-  const withParticles = text.replace(EVENT_PLACEHOLDER_PARTICLE, (match, key: string, particle: string) =>
+  const withParticles = titled.replace(EVENT_PLACEHOLDER_PARTICLE, (match, key: string, particle: string) =>
     key in values ? josa(values[key], EVENT_PARTICLE_PAIRS[particle]) : match,
   );
   return withParticles.replace(/\{(\w+)\}/g, (match, key: string) => (key in values ? values[key] : match));
@@ -475,6 +478,12 @@ export function buildManagerEventMatchContext(params: {
  * Picks a context-aware, non-repeating manager event when cooldown allows.
  * Guarantees no event template repeats within the same season.
  */
+/** A template about a young player only fits a target whose known age is under its cap. */
+function fitsTemplateTargetAge(template: ManagerEventTemplate, player: Player | undefined): boolean {
+  if (template.targetMaxAge === undefined) return true;
+  return typeof player?.age === 'number' && player.age <= template.targetMaxAge;
+}
+
 export function pickNextManagerEvent(
   input: ManagerEventSelectionInput,
 ): ActiveManagerEvent | null {
@@ -756,7 +765,9 @@ export function pickNextManagerEvent(
   if (!chosenTemplate) {
     const sortedTriggers = [...triggerCandidates].sort((a, b) => b.priority - a.priority);
     for (const tc of sortedTriggers) {
-      const matching = available.filter((e) => e.trigger === tc.trigger);
+      const matching = available.filter(
+        (e) => e.trigger === tc.trigger && fitsTemplateTargetAge(e, tc.player),
+      );
       if (matching.length > 0) {
         chosenTemplate = matching[Math.floor(rng() * matching.length)];
         targetPlayer = tc.player;
@@ -770,7 +781,8 @@ export function pickNextManagerEvent(
     const generalPool = available.filter(
       (e) => e.trigger === 'any' || e.trigger === 'transfer_rumor',
     );
-    const pool = generalPool.length > 0 ? generalPool : available;
+    const ageFree = available.filter((e) => e.targetMaxAge === undefined);
+    const pool = generalPool.length > 0 ? generalPool : ageFree.length > 0 ? ageFree : available;
     chosenTemplate = pool[Math.floor(rng() * pool.length)];
   }
 
@@ -1151,6 +1163,22 @@ export function resolveManagerEventChoice(params: {
         ? { commercialNewsHeadline: effect.newsHeadlineTemplate }
         : {}),
       ...(effect.newsTone ? { commercialNewsTone: effect.newsTone } : {}),
+      target: {
+        targetScope: event.targetScope,
+        ...(event.positionGroup ? { positionGroup: event.positionGroup } : {}),
+        ...(event.targetScope === 'player' && event.targetPlayerName
+          ? {
+              targetPlayerName: event.targetPlayerName,
+              ...(event.targetPlayerNationality ? { targetPlayerNationality: event.targetPlayerNationality } : {}),
+              ...(event.targetPlayerNationalityCode
+                ? { targetPlayerNationalityCode: event.targetPlayerNationalityCode }
+                : {}),
+              ...(typeof event.targetPlayerOvr === 'number' ? { targetPlayerOvr: event.targetPlayerOvr } : {}),
+              ...(event.targetPlayerPosition ? { targetPlayerPosition: event.targetPlayerPosition } : {}),
+              ...(event.targetPlayerMainPosition ? { targetPlayerMainPosition: event.targetPlayerMainPosition } : {}),
+            }
+          : {}),
+      },
     },
   };
 }

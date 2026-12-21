@@ -1114,6 +1114,8 @@ export interface TitleOddsEntry {
   clubOvr?: number;
   /** v12.6.0: UCL elimination indicator (probabilityPct = 0 when eliminated) */
   isEliminated?: boolean;
+  /** v12.88: the title is mathematically won (the odds read "확정" in place of a price) */
+  isClinched?: boolean;
   /** v12.6.0: Contextual stage/record summary (e.g. 'MD5 · 4승 1무 0패 · 2위', '8강 진출') */
   stageLabel?: string;
   /** v12.6.1: Domestic league qualification basis summary for UCL odds cards (e.g. 'EPL 1위 · PPG 2.34 · +52') */

@@ -219,6 +219,12 @@ export function PlayerDetailModal({
       seasonStats?.teamName ??
       player.club);
 
+  // v12.88 once drafted, the real club the player came from (player.club) was missing from 전 소속
+  const movedFromOriginalClub = !isLegend && Boolean(player.club) && displayClub !== player.club;
+  const formerClubList = Array.from(
+    new Set([...(movedFromOriginalClub ? [player.club] : []), ...(player.formerClubs ?? [])]),
+  ).filter((c) => c && c !== displayClub);
+
   const hasBreakdown = Boolean(
     competitionStats &&
       (competitionStats.league ||
@@ -304,7 +310,7 @@ export function PlayerDetailModal({
               )}
               <span className="hud-chip">{POSITION_LABELS[player.position]}</span>
               <span className="text-[11px] text-slate-400 whitespace-nowrap">
-                {LEAGUE_LABELS[player.leagueId]}
+                {movedFromOriginalClub ? `원소속 ${LEAGUE_LABELS[player.leagueId]}` : LEAGUE_LABELS[player.leagueId]}
               </span>
               {mgrSynergy.isMatch && (
                 <span
@@ -340,14 +346,16 @@ export function PlayerDetailModal({
                 />
                 {player.nationality}
               </span>
-              <span className="text-slate-600">·</span>
-              <span className="min-w-0 font-semibold text-slate-200 break-keep">{displayClub}</span>
+              <span className="min-w-0 font-semibold text-slate-200 break-keep">
+                <span className="font-normal text-slate-600">·{'\u00a0'}</span>
+                {displayClub}
+              </span>
             </div>
 
-            {player.formerClubs && player.formerClubs.length > 0 && (
+            {formerClubList.length > 0 && (
               <div className="flex flex-wrap items-center gap-1 pt-0.5">
                 <span className="text-[10px] font-bold text-slate-500 whitespace-nowrap">전 소속</span>
-                {player.formerClubs.map((fc) => (
+                {formerClubList.map((fc) => (
                   <span
                     key={fc}
                     className="hud-chip"
@@ -640,7 +648,10 @@ export function PlayerDetailModal({
                   <span className="hud-title hud-title--crimson text-xs tabular-nums whitespace-nowrap">
                     포텐 각성 {awakeningReadiness.expectedGainText}
                   </span>
-                  <span className="text-[10px] text-slate-400 whitespace-nowrap">
+                  <span
+                    title={`각성 확률 배율 ×${awakeningReadiness.tierRateMultiplier.toFixed(2)}`}
+                    className="text-[10px] text-slate-400 whitespace-nowrap"
+                  >
                     · {awakeningReadiness.tierLabel}
                   </span>
                 </div>
@@ -662,7 +673,7 @@ export function PlayerDetailModal({
                       }`}
                       title={
                         isFocusedDev
-                          ? '클릭하여 집중 육성 지정 해제'
+                          ? '눌러서 집중 육성 지정 해제'
                           : canToggleFocusedDev
                             ? `집중 육성 선수로 지정 (${focusedIds.length}/${MAX_FOCUSED_DEVELOPMENT_PLAYERS})`
                             : `집중 육성은 최대 ${MAX_FOCUSED_DEVELOPMENT_PLAYERS}명까지 지정 가능합니다`

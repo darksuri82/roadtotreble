@@ -88,6 +88,7 @@ export function StoryChecklistTracker() {
             className="hud-chip border-teal-500/35 bg-teal-500/10 font-mono text-teal-200"
           >
             <Dumbbell className="h-3 w-3 shrink-0 text-teal-300" />
+            <span className="font-sans">육성</span>
             {focusedCount}/{MAX_FOCUSED_DEVELOPMENT_PLAYERS}
           </span>
           {premonitionCount > 0 && (

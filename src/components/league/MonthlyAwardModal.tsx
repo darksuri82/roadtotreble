@@ -134,7 +134,7 @@ export function MonthlyAwardModal({
                 </div>
               </div>
               <div className="rounded border border-line bg-panel px-1.5 py-1.5">
-                <div className="text-[9.5px] text-slate-500 whitespace-nowrap">MOM</div>
+                <div className="text-[9.5px] text-slate-500 whitespace-nowrap">경기 MVP</div>
                 <div className="text-xs font-black text-amber-300">
                   {potm.intervalMom}회
                 </div>
@@ -176,11 +176,15 @@ export function MonthlyAwardModal({
                           ({cand.teamShortName})
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-[10.5px] text-slate-300 whitespace-nowrap">
-                        {cand.intervalGoals}G {cand.intervalAssists}A ·{' '}
+                      <span className="shrink-0 text-[10.5px] text-slate-300 whitespace-nowrap">
+                        {cand.intervalGoals}골 {cand.intervalAssists}도움 ·{' '}
                         <strong className="text-amber-200">
                           {cand.intervalAvgRating.toFixed(2)}
                         </strong>
+                        {/* v12.88 the order is by score (MVP awards + team points count), show it */}
+                        <span className="ml-1 rounded border border-line bg-panel px-1 text-[10px] text-slate-400">
+                          MVP {cand.intervalMom} · {Math.round(cand.score)}점
+                        </span>
                       </span>
                     </div>
                   ))}
@@ -193,7 +197,7 @@ export function MonthlyAwardModal({
           <section className="rounded-lg border border-line-strong bg-canvas p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <span className="text-[11px] font-black text-sky-300 whitespace-nowrap">
-                이달의 감독 (MOTM)
+                이달의 감독
               </span>
               {motm.isUserTeam && (
                 <span className="rounded border border-emerald-400/45 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-black text-emerald-200 whitespace-nowrap">

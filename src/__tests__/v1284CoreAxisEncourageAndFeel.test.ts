@@ -538,12 +538,10 @@ describe('v12.84.0 release', () => {
     for (const w of ['라인 지휘', '방파제', '슬로모션', '투지 요구', '침착 유지', '유스']) expect(note).toContain(w);
     const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.84.0"'), whatsNewSrc.indexOf("activeTab === 'v12831'"));
     expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
-    expect(systemGuideSrc).toContain('(v12.84)');
+    expect(systemGuideSrc).toContain('수비 중심축 · 떨림 없는 연출 · 격려 색과 소리');
     expect(systemGuideSrc).toContain('팀 중심축 (공격 3 · 수비 2)');
     expect(systemGuideSrc).not.toContain('0.42배');
     expect(tacticsGuideSrc).toContain('팀 중심축 (최대 1명)');
-    expect(tutorialSrc).toContain('v12.84');
-    expect(tutorialSrc).toContain('팀 중심축 · 공격 3 + 수비 2');
     for (const src of [whatsNewSrc, systemGuideSrc, tutorialSrc]) {
       expect(src).not.toContain('backdrop-blur');
       expect(src).not.toContain('transition-all');

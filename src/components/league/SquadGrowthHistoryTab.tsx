@@ -15,7 +15,7 @@ import {
   ROLE_DEV_CAREER_STAT_CAP,
   ROLE_DEV_SEASON_STAT_CAP,
 } from '../../engine/roleDevelopmentEngine';
-import type { AwakeningPremonitionRecord, SeasonState } from '../../types/game';
+import type { AcademyGrowthEvent, AwakeningPremonitionRecord, SeasonState } from '../../types/game';
 import type { Player, PlayerGrowthLogEntry } from '../../types/player';
 import {
   PLAYER_ROLE_DEFINITIONS,
@@ -289,6 +289,10 @@ interface SquadGrowthHistoryTabProps {
   awakeningPremonitions: Record<string, AwakeningPremonitionRecord>;
   awakeningProgressByPlayerId: Record<string, number>;
   onInspectPlayer?: (playerId: string) => void;
+  /** youth-academy OVR changes (academy players are not in the squad feed) */
+  academyGrowthEvents?: readonly AcademyGrowthEvent[];
+  /** empty-state action: jump to the training ground tab */
+  onOpenTraining?: () => void;
 }
 
 export function SquadGrowthHistoryTab({
@@ -299,6 +303,8 @@ export function SquadGrowthHistoryTab({
   awakeningPremonitions,
   awakeningProgressByPlayerId,
   onInspectPlayer,
+  academyGrowthEvents = [],
+  onOpenTraining,
 }: SquadGrowthHistoryTabProps) {
   const [filter, setFilter] = useState<GrowthFilter>('all');
 
@@ -382,8 +388,17 @@ export function SquadGrowthHistoryTab({
       {filter === 'all' && (
         <div className="rounded-md border border-line bg-canvas">
           {overview.feed.length === 0 ? (
-            <div className="px-3 py-5 text-center text-[11px] text-slate-500">
-              아직 기록된 성장이 없습니다
+            <div className="flex flex-col items-center gap-2 px-3 py-5 text-center text-[11px] text-slate-500">
+              <span>아직 기록된 성장이 없습니다</span>
+              {onOpenTraining && (
+                <button
+                  type="button"
+                  onClick={onOpenTraining}
+                  className="inline-flex min-h-8 items-center rounded-md border border-teal-400/40 px-3 text-[11px] font-bold text-teal-200 transition-colors duration-150 hover:bg-teal-500/10 cursor-pointer"
+                >
+                  훈련장에 선수 투입
+                </button>
+              )}
             </div>
           ) : (
             <ul className="divide-y divide-line">
@@ -406,6 +421,38 @@ export function SquadGrowthHistoryTab({
               ))}
             </ul>
           )}
+        </div>
+      )}
+
+      {filter === 'all' && academyGrowthEvents.length > 0 && (
+        <div className="rounded-md border border-line bg-canvas">
+          <div className="border-b border-line px-2.5 py-1.5 text-[10.5px] font-bold text-emerald-200">
+            유스 아카데미 성장
+          </div>
+          <ul className="divide-y divide-line">
+            {[...academyGrowthEvents]
+              .sort((a, b) => b.season - a.season || b.round - a.round)
+              .slice(0, FEED_RENDER_LIMIT)
+              .map((ev) => (
+                <li key={ev.id} className="flex min-w-0 items-center gap-2 px-2.5 py-1.5 text-[11px]">
+                  <span className="hud-chip shrink-0">
+                    S{ev.season} {ev.checkpoint === 'offseason' ? '오프시즌' : '전반기 점검'}
+                  </span>
+                  <span className={`shrink-0 rounded border px-1 py-px text-[9.5px] font-black ${KIND_CHIP_CLASS.youth_or_season}`}>
+                    유스
+                  </span>
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <span className="min-w-0 truncate font-bold text-slate-100">{ev.playerName}</span>
+                    <span className="shrink-0 tabular-nums text-slate-300">
+                      OVR {ev.oldOvr}→{ev.newOvr}
+                      <span className={ev.ovrDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                        {' '}({ev.ovrDelta >= 0 ? `+${ev.ovrDelta}` : ev.ovrDelta})
+                      </span>
+                    </span>
+                  </span>
+                </li>
+              ))}
+          </ul>
         </div>
       )}
 

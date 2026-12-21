@@ -142,6 +142,7 @@ export function FormationSelect() {
                   title="드래프트 풀 & 글로벌 랭킹 공정성"
                   align="left"
                   guideTab="legacy"
+                  guideSection="guide-legacy-reset"
                   items={[
                     '드래프트 룰렛에 등장할 유럽 리그 범위를 고릅니다 (참가할 리그는 드래프트 후 별도 선택).',
                     '5대 리그 전체(96구단)를 모두 체크해야 단일 시즌(일일 TOP 20·주간 TOP 10)과 3시즌 왕조(주간 TOP 30) 글로벌 랭킹에 등록할 수 있습니다.',
@@ -342,7 +343,7 @@ export function FormationSelect() {
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-display text-sm font-bold text-white truncate">
+                        <span className="min-w-0 font-display text-sm font-bold leading-tight text-white break-keep">
                           {formatFormationTitle(fmt.id, true)}
                         </span>
                         {isSelected && (
@@ -351,7 +352,7 @@ export function FormationSelect() {
                           </span>
                         )}
                       </div>
-                      <span className="text-[9.5px] font-semibold text-emerald-300/90 truncate">
+                      <span className="text-[10px] font-semibold text-emerald-300/90 truncate">
                         {fmt.shortTag}
                       </span>
 
@@ -432,10 +433,10 @@ export function FormationSelect() {
                       onClick={() => setMobilePage(i)}
                       aria-label={`${i + 1}페이지`}
                       aria-current={i === mobilePage ? 'page' : undefined}
-                      className={`h-1.5 rounded-full transition-[width,background-color,opacity] duration-150 cursor-pointer ${
+                      className={`hit-40 h-1.5 w-5 origin-left rounded-full transition-[transform,background-color] duration-150 cursor-pointer ${
                         i === mobilePage
-                          ? 'w-5 bg-emerald-400'
-                          : 'w-2 bg-hover hover:bg-slate-500'
+                          ? 'scale-x-100 bg-emerald-400'
+                          : 'scale-x-40 bg-hover hover:bg-slate-500'
                       }`}
                     />
                   ))}
@@ -583,7 +584,7 @@ export function FormationSelect() {
             </div>
           </div>
 
-          <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-col gap-2 border-t border-line bg-panel px-4 py-3 sm:static sm:mx-0 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:bg-transparent sm:px-0 sm:pb-0 sm:pt-4">
+          <div className="sticky bottom-0 z-10 -mx-4 mt-4 flex flex-col gap-2 border-t border-line bg-panel px-4 py-3 sm:-mx-5 sm:mt-6 sm:flex-row sm:items-center sm:justify-between sm:px-5">
             <span className="text-xs text-slate-400 break-keep">
               {canStart
                 ? `드래프트 풀: ${selectedLeagues.length}개 리그 (${totalSelectedClubs}구단) + 클래식`

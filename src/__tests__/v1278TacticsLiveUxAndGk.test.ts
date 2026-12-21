@@ -9,7 +9,6 @@ import postMatchReportSrc from '../components/tactics/PostMatchTacticsReportCard
 import pitchMatch2dSrc from '../components/league/PitchMatch2D.tsx?raw';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import managerCommandEngineSrc from '../engine/managerCommandEngine.ts?raw';
 import liveMoraleEngineSrc from '../engine/liveMoraleEngine.ts?raw';
 import liveMatchRatingEngineSrc from '../engine/liveMatchRatingEngine.ts?raw';
@@ -729,7 +728,6 @@ describe('v12.78.0 release', () => {
     for (const label of ['격려', '사기', '평점', '코치', '75', '1:1 비교', '프리킥', '다이빙', '감독·효과']) {
       expect(note).toContain(label);
     }
-    expect(systemGuideSrc).toContain('(v12.78)');
-    expect(tutorialSrc).toContain('v12.78');
+    expect(systemGuideSrc).toContain('감독 지휘 · 격려와 사기 · 2탭 벤치');
   });
 });

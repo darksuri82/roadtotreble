@@ -9,6 +9,7 @@ import {
 import {
   GUIDE_TAB_LABELS,
   type GuideTabId,
+  guideSectionLabel,
   openSystemGuide,
 } from '../guide/guideNavigation';
 
@@ -22,6 +23,8 @@ interface InfoHelpButtonProps {
   className?: string;
   /** Optional deep-link tab in SystemGuideModal */
   guideTab?: GuideTabId;
+  /** Optional `guide-*` anchor inside guideTab: the guide opens scrolled to that section */
+  guideSection?: string;
   guideLinkLabel?: string;
   /** Optional custom width class (defaults to w-[min(21rem,calc(100vw-1.5rem))]) */
   popoverWidthClass?: string;
@@ -57,6 +60,7 @@ export function InfoHelpButton({
   size = 'xs',
   className = '',
   guideTab,
+  guideSection,
   guideLinkLabel,
   popoverWidthClass = 'w-[min(21rem,calc(100vw-1.5rem))]',
 }: InfoHelpButtonProps) {
@@ -75,14 +79,18 @@ export function InfoHelpButton({
         setOpen(false);
       }
     };
+    // v12.88 Escape closes only the popover: caught first (capture) so the modal under it stays open
     const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(false);
     };
     document.addEventListener('pointerdown', handlePointerDown);
-    document.addEventListener('keydown', handleKey);
+    document.addEventListener('keydown', handleKey, true);
     return () => {
       document.removeEventListener('pointerdown', handlePointerDown);
-      document.removeEventListener('keydown', handleKey);
+      document.removeEventListener('keydown', handleKey, true);
     };
   }, [open]);
 
@@ -171,7 +179,7 @@ export function InfoHelpButton({
               ? { transform: `translateX(${shiftX}px)` }
               : undefined
           }
-          className={`absolute ${openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-[65] max-h-[min(65dvh,24rem)] overflow-y-auto overscroll-contain touch-pan-y rounded-lg border border-line-strong bg-panel p-3 text-left shadow-2xl break-keep ${popoverWidthClass} ${alignClass}`}
+          className={`pop-rise absolute ${openUp ? 'bottom-full mb-1.5' : 'top-full mt-1.5'} z-[65] max-h-[min(65dvh,24rem)] overflow-y-auto overscroll-contain touch-pan-y rounded-lg border border-line-strong bg-panel p-3 text-left shadow-2xl break-keep ${popoverWidthClass} ${alignClass}`}
         >
           <div className="flex items-center justify-between gap-2 border-b border-line pb-1.5 mb-2">
             <span className="text-[11px] font-bold text-slate-100">
@@ -203,12 +211,13 @@ export function InfoHelpButton({
                 type="button"
                 onClick={() => {
                   setOpen(false);
-                  openSystemGuide(guideTab);
+                  openSystemGuide(guideTab, guideSection);
                 }}
                 className="btn-ghost min-h-[28px] border-emerald-500/35 px-2 py-1 text-[10px] text-emerald-300 hover:bg-emerald-500/10 transition-colors duration-150"
               >
                 <BookOpen className="h-3 w-3 shrink-0" />
-                {guideLinkLabel ?? `가이드북 · ${GUIDE_TAB_LABELS[guideTab]} →`}
+                {guideLinkLabel ??
+                  `가이드북 · ${guideSectionLabel(guideTab, guideSection) ?? GUIDE_TAB_LABELS[guideTab]} →`}
               </button>
             </div>
           )}

@@ -256,7 +256,7 @@ export function TacticalAdaptationModal({
             <span
               className={`inline-flex rounded border px-1.5 py-0.5 text-[10px] font-black whitespace-nowrap ${badgeStyle}`}
             >
-              전술 파훼 경계 (위험)
+              전술 노출도 · {isDanger ? '파훼 경계' : '주의'}
             </span>
             <span className="text-[11px] font-semibold text-slate-400 whitespace-nowrap">
               {roundLabel}
@@ -311,8 +311,7 @@ export function TacticalAdaptationModal({
           </p>
 
           <div className="border-t border-line pt-3 text-[11px] leading-relaxed text-slate-400 break-keep">
-            포메이션 또는 전술 스타일을 1경기라도 변주하면 노출도가 즉시 해소됩니다.
-            (위험 단계 도달 시 1회 표시되며, 전술 변주 후 다시 위험에 진입할 때만 재안내됩니다.)
+            포메이션 또는 전술 스타일을 1경기라도 바꾸면 노출도가 해소됩니다.
           </div>
         </div>
 

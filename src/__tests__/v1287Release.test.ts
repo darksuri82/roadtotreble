@@ -45,12 +45,9 @@ describe('v12.87.0 release', () => {
     expect(sheet).toContain('경기장에서 일어난 대로');
     expect(sheet).toContain('방장 기록');
 
-    expect(systemGuideSrc).toContain('연장전도 경기장에서 (v12.87)');
+    expect(systemGuideSrc).toContain('연장전도 경기장에서');
     expect(systemGuideSrc).not.toContain('연장전 · 승부차기는 경기 결과 계산을 따릅니다');
     expect(systemGuideSrc).not.toContain('연장전 · 승부차기는 지금처럼 경기 결과 계산을 따릅니다');
-    expect(tutorialSrc).toContain('v12.87');
-    expect(tutorialSrc).toContain('V1287_PERIODS');
-    expect(tutorialSrc).toContain('120&apos; 동점만');
     expect(tutorialSrc).not.toContain("note: '기존 계산'");
     for (const src of [whatsNewSrc, systemGuideSrc, tutorialSrc]) {
       expect(src).not.toContain('backdrop-blur');

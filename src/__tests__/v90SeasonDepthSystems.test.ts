@@ -761,6 +761,5 @@ describe('v9.0 Permanent Potential Awakening', () => {
     expect(tutorialSrc).toContain('DRAFT_BUDGET_CAP_M');
     expect(tutorialSrc).toContain('ADAPTATION_HISTORY_WINDOW');
     expect(tutorialSrc).toContain('EXPOSURE_DANGER_THRESHOLD');
-    expect(tutorialSrc).toContain('STAFF_COACHES');
   });
 });

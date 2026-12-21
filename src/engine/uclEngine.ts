@@ -85,7 +85,7 @@ export const UCL_STAGE_LABELS: Record<UclPhaseStage, string> = {
   playoff: '16강 플레이오프',
   r16: '16강 토너먼트',
   qf: '8강 토너먼트',
-  sf: '4강 준결승',
+  sf: '준결승',
   final: '결승전',
   completed: '대회 종료',
 };

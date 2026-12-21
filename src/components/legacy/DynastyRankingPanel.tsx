@@ -1,5 +1,6 @@
 import {
   Award,
+  Globe,
   RefreshCw,
   Swords,
   Trash2,
@@ -472,11 +473,12 @@ export function DynastyRankingPanel() {
               title="글로벌 주간 · 역대 왕조 랭킹 (TOP 30)"
               align="right"
               guideTab="legacy"
+              guideSection="guide-legacy-hof"
               items={[
                 '3시즌 왕조를 완주한 커리어 전용 랭킹이며, 기존 단일 시즌(시즌 1) 랭킹과 완전히 분리됩니다.',
                 `주간 왕조 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}: 매주 월요일 00:00(KST) 초기화 · 이번 주 최고 왕조 경쟁`,
                 `역대 왕조 TOP ${GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}: 주간 리셋 없이 영구 보존되는 역대 최고 왕조 명예 기록`,
-                '시즌 1부터 5대 리그 드래프트 풀을 모두 선택한 커리어만 등록 가능하며, 랭킹 팀을 클릭해 왕조 스토리·트로피 보관함·시즌 1~3 피치 및 1대1 드림 매치에 도전할 수 있습니다.',
+                '시즌 1부터 5대 리그 드래프트 풀을 모두 선택한 커리어만 등록 가능하며, 랭킹 팀을 눌러 왕조 스토리·트로피 보관함·시즌 1~3 피치 및 1대1 드림 매치에 도전할 수 있습니다.',
               ]}
             />
             <button
@@ -492,7 +494,13 @@ export function DynastyRankingPanel() {
       </div>
 
       {subTab !== 'local' ? (
-        loading ? (
+        !isSupabaseConfigured ? (
+          <div className="empty-state py-10">
+            <Globe className="mb-1 h-8 w-8 text-slate-600" />
+            <p className="text-sm font-bold text-slate-300">글로벌 랭킹 서버가 연결되어 있지 않습니다.</p>
+            <p className="text-xs text-slate-500">로컬 명예의 전당과 싱글플레이는 정상적으로 이용할 수 있습니다.</p>
+          </div>
+        ) : loading ? (
           <div className="empty-state">
             <span>
               {isAllTimeTab
@@ -512,8 +520,8 @@ export function DynastyRankingPanel() {
         ) : activeGlobalEntries.length === 0 ? (
           <div className="empty-state">
             {isAllTimeTab
-              ? '아직 등록된 역대 3시즌 왕조 기록이 없습니다. 첫 번째 역대 왕조의 주인공이 되어 보세요!'
-              : '이번 주 아직 등록된 3시즌 왕조 기록이 없습니다. 첫 번째 왕조의 주인공이 되어 보세요!'}
+              ? '아직 등록된 역대 3시즌 왕조 기록이 없습니다.'
+              : '이번 주 등록된 3시즌 왕조 기록이 아직 없습니다.'}
           </div>
         ) : (
           <div className="space-y-2">

@@ -26,7 +26,7 @@ export function MonthlyAwardsHistoryCard({
         {activeHotStreaks.length > 0 && (
           <span className="inline-flex items-center gap-1 rounded border border-amber-400/45 bg-amber-500/15 px-2 py-0.5 text-[10px] font-black text-amber-200 whitespace-nowrap tabular-nums">
             <Flame className="w-3 h-3 text-amber-300 shrink-0" />
-            {activeHotStreaks[0].playerName} POTM +1 ({activeHotStreaks[0].matchesRemaining}경기)
+            {activeHotStreaks[0].playerName} 이달의 선수 +1 ({activeHotStreaks[0].matchesRemaining}경기)
           </span>
         )}
       </div>
@@ -79,8 +79,8 @@ export function MonthlyAwardsHistoryCard({
                 </span>
               </div>
               <div className="sm:col-span-4 flex items-center sm:justify-end gap-1.5 min-w-0 text-[10.5px] text-slate-400">
-                <span className="text-[9.5px] font-bold text-sky-300 whitespace-nowrap shrink-0">
-                  MOTM
+                <span className="text-[10px] font-bold text-sky-300 whitespace-nowrap shrink-0">
+                  이달의 감독
                 </span>
                 <span
                   className={`truncate font-bold ${

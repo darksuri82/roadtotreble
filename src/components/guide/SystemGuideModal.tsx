@@ -1,4 +1,4 @@
-import { GraduationCap, X } from 'lucide-react';
+import { ChevronDown, GraduationCap, X } from 'lucide-react';
 import type { RefObject } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FORMATION_LIST } from '../../data/formations';
@@ -78,8 +78,6 @@ import {
 import {
   getModernLeagueRankBonusTable,
   HOF_AUTO_INDUCTION_MIN_SCORE,
-  HOF_RESET_NOTICE_TEXT,
-  HOF_RULE_ERA_V9,
   LEAGUE_STRENGTH_BASELINE,
 } from '../../engine/legacyEngine';
 import { MP_H2H_MAX_POINTS, MP_H2H_PRIOR_MATCHES } from '../../engine/mpLeagueScore';
@@ -159,6 +157,14 @@ import {
   TRANSFER_ROULETTE_LEGEND_RATE,
 } from '../../engine/transferEngine';
 import { UCL_EXTERNAL_TEAMS } from '../../engine/uclEngine';
+import {
+  GLOBAL_ALL_TIME_TOP_LIMIT,
+  GLOBAL_DAILY_TOP_LIMIT,
+  GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT,
+  GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT,
+  GLOBAL_PAST_DAY_ARCHIVE_LIMIT,
+  GLOBAL_WEEKLY_TOP_LIMIT,
+} from '../../services/globalRankingService';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import {
   useModalEscape,
@@ -174,6 +180,7 @@ import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { AttributeRoutesGuideContent } from './AttributeRoutesGuideContent';
 import {
   GUIDE_TAB_LABELS,
+  GUIDE_TAB_SECTIONS,
   type GuideTabId,
   openSoloTutorial,
 } from './guideNavigation';
@@ -188,46 +195,7 @@ const TABS: { id: GuideTabId; num: string; label: string }[] = [
   { id: 'legacy', num: '6', label: GUIDE_TAB_LABELS.legacy },
 ];
 
-const TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
-  budget: [
-    { id: 'guide-budget-draft', label: '3구단 룰렛·자유 벤치' },
-    { id: 'guide-budget-cost', label: 'OVR 몸값·클래식 균일가' },
-    { id: 'guide-budget-ffp', label: 'FFP 1·2단계 제재' },
-    { id: 'guide-budget-cash', label: '이월 현금 협상' },
-  ],
-  tactics: [
-    { id: 'guide-tactics-5zone', label: '5대 전술·5구역 상성' },
-    { id: 'guide-tactics-team-style', label: '팀 스타일·세부 지시·경기 중 지시' },
-    { id: 'guide-tactics-formations', label: '10종 포메이션' },
-    { id: 'guide-tactics-player-roles', label: '선수 중심 전술' },
-    { id: 'guide-tactics-exposure', label: '8경기 노출도·경고' },
-    { id: 'guide-tactics-impact', label: '감독 등급별 파훼 타격' },
-  ],
-  squad: [
-    { id: 'guide-squad-position', label: '포지션 적합도' },
-    { id: 'guide-squad-chemistry', label: '4색 시너지·팀 케미' },
-    { id: 'guide-squad-managers', label: '14종 감독 특성' },
-    { id: 'guide-squad-awakening', label: '영구 포텐 각성' },
-  ],
-  transfer: [
-    { id: 'guide-transfer-rules', label: '현금 이적·FA·피치 프리뷰' },
-    { id: 'guide-transfer-coaches', label: '수석 코치 12종 도감' },
-  ],
-  match: [
-    { id: 'guide-match-broadcast', label: '2D 중계·자동진행' },
-    { id: 'guide-match-condition', label: '체력·부상·사기' },
-    { id: 'guide-match-attributes', label: '세부 능력치·공격 루트' },
-  ],
-  legacy: [
-    { id: 'guide-legacy-competitions', label: '5대 리그·컵·UCL' },
-    { id: 'guide-legacy-dynasty', label: '개막·중간점검·배당·왕조' },
-    { id: 'guide-legacy-story', label: '스토리 모드 (7종)' },
-    { id: 'guide-legacy-hof', label: '명전·주간 왕조·셀프 매치' },
-    { id: 'guide-legacy-reset', label: '랭킹 격리·주간 초기화' },
-    { id: 'guide-legacy-saves', label: '세이브·이어하기·확인 단계' },
-    { id: 'guide-legacy-multi', label: '멀티 리그·1대1' },
-  ],
-};
+const TAB_SECTIONS = GUIDE_TAB_SECTIONS;
 
 function jumpToGuideSection(sectionId: string): void {
   if (typeof document === 'undefined') return;
@@ -249,9 +217,12 @@ function counterSwitchRange(ovr: number): string {
 
 export function SystemGuideContent({
   initialTab = 'budget',
+  initialSection,
   scrollContainerRef,
 }: {
   initialTab?: GuideTabId;
+  /** A `guide-*` anchor of the initial tab: the guide opens scrolled to it (a `?` link's own topic). */
+  initialSection?: string;
   scrollContainerRef?: RefObject<HTMLElement | null>;
 }) {
   const [tab, setTab] = useState<GuideTabId>(initialTab);
@@ -263,6 +234,14 @@ export function SystemGuideContent({
       scrollContainerRef.current.scrollTop = 0;
     }
   }, [tab, scrollContainerRef]);
+
+  useEffect(() => {
+    if (!initialSection) return;
+    const raf = window.requestAnimationFrame(() => {
+      document.getElementById(initialSection)?.scrollIntoView({ block: 'start' });
+    });
+    return () => window.cancelAnimationFrame(raf);
+  }, [initialSection]);
 
   const swipeHandlers = useTabSwipeAndKeys({
     tabs: tabIds,
@@ -288,6 +267,9 @@ export function SystemGuideContent({
   const eraBestXiCount = ERA_BEST_XI_DREAM_TEAMS.length;
   const leagueRankBonusRows = getModernLeagueRankBonusTable();
   const uclExtCount = UCL_EXTERNAL_TEAMS.length;
+  // one source for every club count the guide shows: league clubs, transfer targets (own club excluded), all clubs incl. UCL-only
+  const transferClubCount = clubCount - 1;
+  const totalClubCount = clubCount + uclExtCount;
   const tier1UpperM = Math.floor(
     DRAFT_BUDGET_CAP_M * (1 + FFP_TIER1_MAX_EXCESS_RATIO),
   );
@@ -353,7 +335,7 @@ export function SystemGuideContent({
                 3구단 룰렛 드래프트 (16인) &amp; 자유 벤치
               </div>
               <span className="hud-chip border-amber-400/35 bg-amber-500/15 text-amber-300">
-                {clubCount}구단 · 구단당 {CANDIDATES_PER_REEL}명
+                5대 리그 {clubCount}구단 · 구단당 {CANDIDATES_PER_REEL}명
               </span>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-[11px]">
@@ -379,13 +361,13 @@ export function SystemGuideContent({
               <div className="rounded-md bg-emerald-500/8 p-2.5">
                 <div className="font-bold text-emerald-300">드래프트 후 자유 벤치</div>
                 <div className="mt-1 text-slate-400">
-                  완료 후 벤치 5칸 포지션 제약 해제 · 클릭/드래그 스왑 &amp;{' '}
+                  완료 후 벤치 5칸 포지션 제약 해제 · 누르기/끌기 스왑 &amp;{' '}
                   <strong className="text-white">[빠른 선발]</strong> 지원
                 </div>
               </div>
             </div>
             <div className="rounded-md border border-emerald-400/25 bg-emerald-500/8 p-2.5 text-[11px]">
-              <div className="font-bold text-emerald-200">역제안까지 계산한 예산 (v12.68)</div>
+              <div className="font-bold text-emerald-200">역제안까지 계산한 예산</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>이적 시장의 '내 예산 내'는 기준가가 아니라 상대 구단의 최대 역제안(기준가 +20%)까지 감당할 수 있는 선수만 남깁니다.</li>
                 <li>잔액 미리보기는 모두 같은 표기를 씁니다. 예산을 넘으면 '−€32M'처럼 앞에 빼기 부호가 붙습니다.</li>
@@ -394,10 +376,10 @@ export function SystemGuideContent({
               </ul>
             </div>
             <div className="rounded-md border border-sky-400/25 bg-sky-500/8 p-2.5 text-[11px]">
-              <div className="font-bold text-sky-200">실제 소속 그대로 (v12.67)</div>
+              <div className="font-bold text-sky-200">실제 소속 그대로</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
-                <li>룰렛에 나오는 선수는 EA SPORTS FC 27 공식 스쿼드의 현재 소속을 따릅니다. 게임의 112개 구단 밖에서 뛰는 선수는 빠졌습니다.</li>
-                <li>선수층이 얇아진 구단은 그 구단에 실제로 있는 선수로 채웠습니다. OVR은 게임 고유 척도라 그대로 둡니다.</li>
+                <li>룰렛에 나오는 선수는 EA SPORTS FC 27 공식 스쿼드의 현재 소속을 따릅니다. 게임에 나오는 {totalClubCount}개 구단(5대 리그 {clubCount} · 챔피언스리그 전용 {uclExtCount}) 밖에서 뛰는 선수는 빠졌습니다.</li>
+                <li>선수층이 얇아진 구단은 그 구단에 실제로 있는 선수로 채웠습니다. OVR은 이 게임 자체 기준으로 매깁니다.</li>
                 <li>선수 이름은 한국 언론 표기에 맞췄고, 스카우트 노트 · 경력 · 팀 득점원도 현재 소속에 맞춰 바뀝니다.</li>
               </ul>
             </div>
@@ -570,7 +552,7 @@ export function SystemGuideContent({
               <div className="rounded-md bg-sky-500/8 p-2.5">
                 <div className="font-bold text-sky-300">현금 영입 · 매각 분리</div>
                 <div className="mt-0.5 text-slate-200">
-                  1:1 스왑 폐지 · 5대 리그 95구단 직접 영입
+                  선수 맞교환 없음 · 타 구단 {transferClubCount}곳 직접 영입
                 </div>
                 <div className="text-[10px] text-slate-400">
                   겨울 프리미엄 +15~25% · 여름 오프시즌 정가
@@ -643,7 +625,7 @@ export function SystemGuideContent({
               </table>
             </div>
             <div className="text-[11px] text-slate-400">
-              <strong className="text-emerald-300">상성 순환 (v12.78)</strong>: 점유율 &gt; 측면 공략 &gt; 역습 &gt; 게겐프레싱 &gt; 점유율. 압박은 짧은 빌드업을, 역습은 높은 라인 뒤를, 측면 공략은 내려선 블록의 측면을, 점유율은 중원을 쥐고 측면에 기대는 팀을 말립니다. 전술마다 얻는 구역만큼 내주는 구역이 있어 같은 선수단끼리 붙이면 어느 전술도 혼자 이기지 않고, 밸런스는 어느 쪽에도 크게 밀리거나 앞서지 않습니다. 전술 적합도는 평범한 선수단이면 다섯 전술 모두 같은 기준에서 시작하고, 차이는 선수 구성에서만 나옵니다.
+              <strong className="text-emerald-300">상성 순환</strong>: 점유율 &gt; 측면 공략 &gt; 선수비 후역습 &gt; 게겐프레싱 &gt; 점유율. 게겐프레싱은 짧은 빌드업을, 선수비 후역습은 높은 라인 뒤를, 측면 공략은 내려선 블록의 측면을, 점유율은 중원을 쥐고 측면에 기대는 팀을 말립니다. 전술마다 얻는 구역만큼 내주는 구역이 있어 같은 선수단끼리 붙이면 어느 전술도 혼자 이기지 않고, 밸런스는 어느 쪽에도 크게 밀리거나 앞서지 않습니다. 전술 적합도는 평범한 선수단이면 다섯 전술 모두 같은 기준에서 시작하고, 차이는 선수 구성에서만 나옵니다.
             </div>
           </div>
 
@@ -654,7 +636,7 @@ export function SystemGuideContent({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="hud-title hud-title--sky text-[13px]">
-                팀 스타일 5축 &amp; 경기 중 지시 (v12.60)
+                팀 스타일 5축 &amp; 경기 중 지시
               </div>
               <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-300">
                 패스 · 폭 · 템포 · 라인 · 자유도
@@ -696,17 +678,17 @@ export function SystemGuideContent({
                     <td className="px-2.5 py-2 text-amber-300">대형 이탈 · 선수 기량 의존</td>
                   </tr>
                   <tr>
-                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">볼 잃은 뒤 (v12.78)</td>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">볼 잃은 뒤</td>
                     <td className="px-2.5 py-2 text-slate-300">역압박: 되찾으러 가는 시간 단계당 +{STYLE_TRANSITION_WINDOW_SEC_PER_LEVEL}초 / 재정비: 곧바로 대형 복귀</td>
                     <td className="px-2.5 py-2 text-amber-300">역압박은 체력 · 뒷공간, 재정비는 높은 곳 탈취 감소</td>
                   </tr>
                   <tr>
-                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">마무리 (v12.78)</td>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">마무리</td>
                     <td className="px-2.5 py-2 text-slate-300">과감한 슈팅: 박스 밖 슈팅 · 빠른 마무리 / 만들어 넣기: 옆 선수에게 한 번 더</td>
                     <td className="px-2.5 py-2 text-amber-300">먼 거리 슈팅은 확률이 낮고, 한 번 더 내주면 막힐 수 있음</td>
                   </tr>
                   <tr>
-                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">코너킥 (v12.78)</td>
+                    <td className="px-2.5 py-2 font-black text-white whitespace-nowrap">코너킥</td>
                     <td className="px-2.5 py-2 text-slate-300">박스 경합: 문전 혼전 · 스크린 / 숏 코너: 2대1 전개 · 박스 밖 발리</td>
                     <td className="px-2.5 py-2 text-amber-300">한쪽으로 기울 뿐 다른 루틴도 계속 섞임</td>
                   </tr>
@@ -811,7 +793,7 @@ export function SystemGuideContent({
                   세트피스 전담 키커 &amp; 교체 운용 정책
                 </div>
                 <div className="text-slate-400">
-                  <strong className="text-slate-200">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커를 1클릭 지정합니다. 교체 빈도(보수적/밸런스/적극)·우선순위(체력/승부수/유스)·보호 잠금(최대 {MAX_PROTECTED_PLAYERS}명 · 체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}%↓ 시 자동 해제)으로 경기 후반 운영을 설계합니다.
+                  <strong className="text-slate-200">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커를 한 번에 지정합니다. 교체 빈도(보수적/밸런스/적극)·우선순위(체력/승부수/유스)·보호 잠금(최대 {MAX_PROTECTED_PLAYERS}명 · 체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}%↓ 시 자동 해제)으로 경기 후반 운영을 설계합니다.
                 </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5 space-y-1">
@@ -916,7 +898,7 @@ export function SystemGuideContent({
               크게 내려갑니다. 다만 최근 경기 기록은 남아 있어 원래 조합으로 바로 돌아가면 다시 올라갑니다.
             </div>
             <div className="rounded-md border border-sky-400/25 bg-sky-500/8 p-2.5 text-[11px]">
-              <div className="font-bold text-sky-200">읽기 쉬운 기록 (v12.66)</div>
+              <div className="font-bold text-sky-200">읽기 쉬운 기록</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>전술 분석 칼럼은 경고 단계마다 한 번 나오고, 단계가 오르지 않으면 3라운드 동안 쉬어 갑니다.</li>
                 <li>
@@ -998,7 +980,7 @@ export function SystemGuideContent({
                 • <strong className="text-rose-200">장기 고정 가중:</strong> 동일 포메이션·전술을{' '}
                 <strong className="text-white">8경기</strong> 넘게 고집하면 파훼 타격이 경기마다 조금씩 커져{' '}
                 <strong className="text-white">14경기 연속</strong>에서{' '}
-                <strong className="text-rose-300">×1.35</strong>에 이릅니다. 감독 등급 · 노출도 · 고정 기간은 모두 계단 없이 이어지는 곡선입니다(v12.63).
+                <strong className="text-rose-300">×1.35</strong>에 이릅니다. 감독 등급 · 노출도 · 고정 기간은 모두 계단 없이 이어지는 곡선입니다.
               </div>
               <div>
                 • <strong className="text-emerald-300">코치 자동 변주:</strong> 빠른 진행 · 즉시 결과로 넘기는 경기는 기본 전술의 노출도가{' '}
@@ -1074,20 +1056,20 @@ export function SystemGuideContent({
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] tabular-nums">
               <div className="rounded-md bg-emerald-500/8 p-2.5">
-                <div className="font-bold text-emerald-300">🟢 구단·전소속</div>
+                <div className="font-bold text-emerald-300"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-emerald-400 align-middle" aria-hidden="true" />구단·전소속</div>
                 <div className="text-[10.5px] text-slate-300 mt-0.5">
                   개인 1선 · 케미 가중 ×{TEAM_CHEMISTRY_LINE_WEIGHTS.club}
                 </div>
               </div>
               <div className="rounded-md bg-sky-500/8 p-2.5">
-                <div className="font-bold text-sky-300">🔵 같은 국적</div>
+                <div className="font-bold text-sky-300"><span className="mr-1 inline-block h-2 w-2 rounded-full bg-sky-400 align-middle" aria-hidden="true" />같은 국적</div>
                 <div className="text-[10.5px] text-slate-300 mt-0.5">
                   개인 1선 · 케미 가중 ×{TEAM_CHEMISTRY_LINE_WEIGHTS.nation.toFixed(1)}
                 </div>
               </div>
               <div className="rounded-md bg-amber-500/8 p-2.5">
                 <div className="font-bold text-amber-300">
-                  🟡 스타일 ({COMPLEMENTARY_STYLE_PAIRS.length}쌍)
+                  <span className="mr-1 inline-block h-2 w-2 rounded-full bg-amber-400 align-middle" aria-hidden="true" />스타일 ({COMPLEMENTARY_STYLE_PAIRS.length}쌍)
                 </div>
                 <div className="text-[10.5px] text-slate-300 mt-0.5">
                   개인 1선 · 케미 가중 ×{TEAM_CHEMISTRY_LINE_WEIGHTS.style.toFixed(1)}
@@ -1095,7 +1077,7 @@ export function SystemGuideContent({
               </div>
               <div className="rounded-md bg-purple-500/8 p-2.5">
                 <div className="font-bold text-purple-300">
-                  🟣 엘리트 {ELITE_PAIR_MIN_OVR}+
+                  <span className="mr-1 inline-block h-2 w-2 rounded-full bg-purple-400 align-middle" aria-hidden="true" />엘리트 {ELITE_PAIR_MIN_OVR}+
                 </div>
                 <div className="text-[10.5px] text-slate-300 mt-0.5">
                   개인 1선 · 케미 가중 ×{TEAM_CHEMISTRY_LINE_WEIGHTS.elite}
@@ -1166,14 +1148,14 @@ export function SystemGuideContent({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="hud-title hud-title--crimson text-[13px]">
-                선수 포텐 폭발 (영구 각성 · Crimson Ember)
+                선수 포텐 폭발 (영구 각성)
               </div>
               <span className="hud-chip border-rose-400/40 bg-rose-500/15 text-rose-200">
                 시즌 0~3명 · 시대별 클래식 0%
               </span>
             </div>
             <div className="rounded-md border border-rose-400/25 bg-rose-500/8 p-2.5 text-[11px]">
-              <div className="font-bold text-rose-200">한 시즌에 몰리지 않게 · 이어지는 게이지 (v12.64)</div>
+              <div className="font-bold text-rose-200">한 시즌에 몰리지 않게 · 이어지는 게이지</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>이번 시즌에 이미 각성한 선수가 늘수록 다음 선수의 집중 육성 속도가 조금씩 느려집니다(1명 뒤 약 56%, 2명 뒤 약 38%).</li>
                 <li>시즌이 끝날 때 못 채운 게이지의 {Math.round(AWAKENING_SEASON_CARRY_RATIO * 100)}%(최대 {AWAKENING_SEASON_CARRY_CAP})는 팀에 남은 선수에게 이어집니다. 키우던 선수를 지키면 다음 시즌이 빨라집니다.</li>
@@ -1212,7 +1194,7 @@ export function SystemGuideContent({
               </div>
               <div>
                 <strong className="text-amber-200">드래프트 프리뷰 표기 기준:</strong>{' '}
-                미선택 카드에는 미리 노출되지 않으며, 후보를 클릭해 <strong className="text-white">선발 슬롯에 프리뷰 배치</strong>했을 때
+                미선택 카드에는 미리 노출되지 않으며, 후보를 눌러 <strong className="text-white">선발 슬롯에 프리뷰 배치</strong>했을 때
                 OVR 84 이하 원석의 주포지션 적합(0) · 감독 궁합(★) · 인접 시너지(4선+/+2↑)를 실시간 판정해{' '}
                 <strong className="text-amber-200">포텐↑</strong> 또는{' '}
                 <strong className="text-rose-200">육성</strong>으로 표시됩니다(벤치 프리뷰 시 미표시).
@@ -1244,7 +1226,7 @@ export function SystemGuideContent({
                       +6~+{AWAKENING_MAX_GAIN} / +5~+{AWAKENING_MAX_GAIN} / +4~+9 / +3~+7 / +3~+6
                     </td>
                     <td className="px-2.5 py-1.5 text-slate-400">
-                      79 이하 드물게 +10 · 80~81 최대 +9 · 82~83 최대 +7 · 시너지 4선+·감독 궁합 함께 충족 시 쾌속
+                      79 이하 드물게 +10 · 80~81 최대 +9 · 82~83 최대 +7 · 84 최대 +6 · 시너지 4선+·감독 궁합 함께 충족 시 쾌속
                     </td>
                   </tr>
                   <tr>
@@ -1307,7 +1289,7 @@ export function SystemGuideContent({
                 </strong>
                 {' '}(육성 코치는 1~3명째 구간만 가속)
               </span>
-              <span>정적 DB 무오염 · 세이브·명전·일일 랭킹 영구 보존</span>
+              <span>세이브·명예의 전당·일일 랭킹 기록 유지</span>
             </div>
           </div>
         </div>
@@ -1325,7 +1307,7 @@ export function SystemGuideContent({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="hud-title hud-title--sky text-[13px]">
-                현금 중심 이적시장 · 겨울 1회 집중(4대 특집) · 5대 리그 95구단 탐색
+                현금 중심 이적시장 · 겨울 1회 집중(4대 특집) · 타 구단 {transferClubCount}곳 탐색
               </div>
               <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-300">
                 겨울 영입 최대 {WINTER_MAX_ACQUISITIONS}건 · 시장 중 14~18인 유동
@@ -1342,9 +1324,9 @@ export function SystemGuideContent({
                 </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                <div className="font-bold text-white">탭 2·3 · 95구단 협상·NFS &amp; 현실적 매각·급매</div>
+                <div className="font-bold text-white">탭 2·3 · 타 구단 {transferClubCount}곳 협상·NFS &amp; 현실적 매각·급매</div>
                 <div className="text-slate-300">
-                  • 5대 리그 95구단 탐색·구단 협상(<strong className="text-emerald-300">협상 가능</strong>/<strong className="text-amber-300">까다로움</strong>/<strong className="text-rose-300">매우 완강</strong> · 역제안 +8~20% 상한 · 핵심 아이콘 유동 <strong className="text-rose-300">🔒 NFS</strong> &amp; [NFS 제외] 필터)
+                  • 5대 리그 타 구단 {transferClubCount}곳(내 구단 제외) 탐색·구단 협상(<strong className="text-emerald-300">협상 가능</strong>/<strong className="text-amber-300">까다로움</strong>/<strong className="text-rose-300">매우 완강</strong> · 역제안 +8~20% 상한 · 핵심 아이콘 유동 <strong className="text-rose-300">🔒 NFS</strong> &amp; [NFS 제외] 필터)
                 </div>
                 <div className="text-slate-300">
                   • 실제 구단 수요 기반 매각 오퍼(시장당 1회 타진 · 무응찰 시 <strong className="text-amber-200">OVR 77+ 1회 할인 급매 -30%</strong> 탈출구) · 빅클럽 거액 오퍼(+25~40%) · <strong className="text-slate-200">FA 방출</strong>
@@ -1362,7 +1344,7 @@ export function SystemGuideContent({
               </div>
             </div>
             <div className="rounded-md bg-emerald-500/8 px-3 py-2 text-[10.5px] text-slate-300">
-              <strong className="text-emerald-300">14~18명 유동 스쿼드 &amp; 파산 소프트락 0% 안전장치:</strong>{' '}
+              <strong className="text-emerald-300">14~18명 유동 스쿼드 &amp; 파산 방지 안전장치:</strong>{' '}
               시장 진행 중에는 먼저 매각해 자금을 확보(15/16명)하거나 먼저 영입한 뒤 잉여 자원을 정리(17/16명)할 수 있습니다. 시장 마감은 정확히{' '}
               <strong className="text-white">16명 + GK 1명 이상</strong>일 때 가능하며, 15명 이하 상태에서 예산이 부족하면 자유계약(FA) 풀에서{' '}
               <strong className="text-emerald-200">€0 긴급 자유계약 영입</strong> 버튼이 자동 활성화됩니다.
@@ -1378,10 +1360,10 @@ export function SystemGuideContent({
                 • <strong className="text-sky-300">오프시즌 여름 이적시장 &amp; 4탭 [스쿼드 · 전술] / 당해 시장 재매각 방지:</strong> 6개월 임대 선수가 최우선으로 원소속 구단에 복귀한 뒤, 겨울·여름 모두 4탭 구조(<strong className="text-white">마켓 특집 · 5대 리그 탐색 · 매각/오퍼 · 스쿼드/전술</strong>)로 시장을 나가지 않고도 포메이션·선발/벤치·전술을 즉시 정비할 수 있습니다. 오프시즌 여름 시장에서도 최소 11명까지 현금 매각·방출이 전면 개방되며(마감 전 16명+GK 1명+ 충족 필수), 당해 시장·FA에서 방금 영입한 선수는 시장 마감 전 현금 재매각이 잠금(<strong className="text-amber-300">€0 방출은 허용</strong>)됩니다.
               </div>
               <div>
-                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]) · 빅클럽 불화 계약 해지 FA &amp; 클릭형 피치 프리뷰:</strong> 정규 리그·UCL·스토리·겨울 `FA 풀` 전 경로가 단일 규격으로 연동됩니다. 일반 FA는 <strong className="text-slate-100">OVR 72~79(계약금 €2~8M)</strong>, 32세+ 노장 베테랑(최대 1~2명)은 <strong className="text-sky-300">OVR 80~81(€6~12M)</strong>로 제한되며, <strong className="text-emerald-300">€0 비상 슬롯은 OVR 72~76 이하</strong>만 허용됩니다(시즌당 최대 2명 · FFP 2단계 허용). OVR 82+ 신규 FA는 시즌 중 2~3R 전 뉴스 예고 후 풀리는 <strong className="text-rose-300">라커룸 불화 계약 해지(동시 최대 1명 · OVR 83~86 · 계약금 €16M~€26M · 초기 사기 -2)</strong>만 예외 허용되며, <strong className="text-amber-300">[최근 방출] OVR 82+ 선수</strong>도 시장가 35~45%(최소 €14M+) 계약금이 적용됩니다. 이적시장·FA 우측 피치는 기본으로 <strong className="text-sky-300">현재 내 원본 포메이션</strong>을 보여 주며, 교체할 내 선수를 클릭하면 본편과 동일한 시너지선 프리뷰가 활성화됩니다.
+                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]) · 빅클럽 불화 계약 해지 FA &amp; 누르면 열리는 피치 프리뷰:</strong> 정규 리그·UCL·스토리·겨울 FA 풀 전 경로가 단일 규격으로 연동됩니다. 일반 FA는 <strong className="text-slate-100">OVR 72~79(계약금 €2~8M)</strong>, 32세+ 노장 베테랑(최대 1~2명)은 <strong className="text-sky-300">OVR 80~81(€6~12M)</strong>로 제한되며, <strong className="text-emerald-300">€0 무료 영입은 OVR 72~76</strong>만 허용됩니다(시즌당 최대 2명 · FFP 2단계 허용). OVR 82+ 신규 FA는 시즌 중 2~3R 전 뉴스 예고 후 풀리는 <strong className="text-rose-300">라커룸 불화 계약 해지(동시 최대 1명 · OVR 83~86 · 계약금 €16M~€26M · 초기 사기 -2)</strong>만 예외 허용되며, <strong className="text-amber-300">[최근 방출] OVR 82+ 선수</strong>도 시장가 35~45%(최소 €14M+) 계약금이 적용됩니다. 이적시장·FA 우측 피치는 기본으로 <strong className="text-sky-300">현재 내 원본 포메이션</strong>을 보여 주며, 교체할 내 선수를 누르면 본편과 동일한 시너지선 프리뷰가 활성화됩니다.
               </div>
               <div>
-                • <strong className="text-amber-300">사전 시드 이적시장 떡밥 뉴스 100% 연동:</strong> 겨울 개장 4~5R 전(14~18R / 분데스리가 12~16R)과 시즌 막판 여름 개장 전(33~37R / 29~33R)에 실제 바겐세일 후보·빅클럽 거액 오퍼 대상을 미리 시드해 두고, 📰 뉴스·커뮤에 불만·방출설 및 스카우트 파견 기사를 사전 보도합니다.
+                • <strong className="text-amber-300">이적시장 예고 뉴스:</strong> 겨울 개장 4~5R 전(14~18R / 분데스리가 12~16R)과 시즌 막판 여름 개장 전(33~37R / 29~33R)에 실제 바겐세일 후보·빅클럽 거액 오퍼 대상을 미리 정해 두고, 📰 뉴스·커뮤에 불만·방출설 및 스카우트 파견 기사를 사전 보도합니다.
               </div>
               <div>
                 • 멀티리그는 기존 3창 룰렛·패키지 트레이드(클래식 출현율 {transferLegendPct}% · 구단 니즈/가상 교체 프리뷰) 규칙을 별도 유지합니다.
@@ -1472,18 +1454,49 @@ export function SystemGuideContent({
               </span>
             </div>
             <div className="rounded-md border border-sky-400/25 bg-sky-500/10 p-2.5 text-[11px]">
-              <div className="font-bold text-sky-200">라이브 공격 · 결과 고정 (v12.62)</div>
+              <div className="font-bold text-sky-200">라이브 공격 · 결과 고정</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>경기 중 전술 · 교체 · 지시를 바꿔도 진행 중인 공격 장면은 마무리까지 갑니다.</li>
-                <li>공격을 만드는 빈도는 양 팀 전력에서 나오며, 그 하프에 이미 만든 찬스로는 바뀌지 않습니다(v12.86). 지시를 바꾸면 남은 시간의 빈도가 바뀝니다.</li>
+                <li>공격을 만드는 빈도는 양 팀 전력에서 나오며, 그 하프에 이미 만든 찬스로는 바뀌지 않습니다. 지시를 바꾸면 남은 시간의 빈도가 바뀝니다.</li>
                 <li>생방송 경기는 시작할 때 결과 시드를 저장합니다. 다시 불러와도 같은 결과가 나오며, 결과를 바꾸는 건 하프타임 결정입니다.</li>
               </ul>
             </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
+              <div className="rounded-md bg-canvas p-2.5">
+                <div className="font-bold text-white">직접 2D 지휘 · 터치라인 개입</div>
+                <div className="mt-0.5 text-slate-400">
+                  하프타임(45&apos;) 수싸움 · 최대 {MAX_MATCH_SUBS}명 교체 ·{' '}
+                  <strong className="text-slate-200">🔒 잠그기 / ⚖️ 균형 / 🔥 총공세</strong> 원탭 전환 및{' '}
+                  <strong className="text-amber-300">1:1 밀착 마크</strong>(수비·속도·피지컬·체력·포지션·볼위너/스토퍼 적합도 기반 ★최적/✓추천 표시 · 타깃 최대 -74% 봉쇄 · 담당자 체력 ×1.32) ·{' '}
+                  <strong className="text-emerald-300">지시 줄</strong>(점유 · 위/아래 측면 · 뒷공간 · 전방 압박)
+                </div>
+              </div>
+              <div className="rounded-md bg-canvas p-2.5">
+                <div className="font-bold text-sky-300">라이브 자동진행</div>
+                <div className="mt-0.5 text-slate-400">
+                  5·7·9초 템포 · 경기 사이 3초 로딩 대기로 다음 상대 확인 ·
+                  일시정지 후 [2D 경기 중계 입장] 난입 및 컵/이적/부상 자동 정지
+                </div>
+              </div>
+              <div className="rounded-md bg-canvas p-2.5">
+                <div className="font-bold text-emerald-300">자동진행 중 전술 수정</div>
+                <div className="mt-0.5 text-slate-400">
+                  경기 사이 3초 대기 중 하단 전술실(또는 [전술 수정])에서 전술·
+                  포메이션·선발을 바꾸면 바로 다음 경기에 즉시 반영
+                </div>
+              </div>
+            </div>
+            <details className="group rounded-md border border-line bg-canvas/60">
+              <summary className="flex min-h-10 cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-[11px] font-bold text-slate-200 [&::-webkit-details-marker]:hidden">
+                <span>세부 규칙 · 동작 · 연출</span>
+                <ChevronDown className="h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <div className="space-y-2 border-t border-line p-2.5">
             <div className="rounded-md border border-emerald-400/25 bg-emerald-500/10 p-2.5 text-[11px]">
-              <div className="font-bold text-emerald-200">감독 지휘 · 격려와 사기 · 2탭 벤치 (v12.78)</div>
+              <div className="font-bold text-emerald-200">감독 지휘 · 격려와 사기 · 2탭 벤치</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
-                  <strong className="text-white">지휘 3축</strong>: 감독 특성과 수석코치가 전술 지휘 · 동기 부여 · 위기 관리 등급을 정합니다. 전술 지휘는 집중 지시로 얻는 이득(최대 {Math.round(COMMAND_ADAPTATION_SPAN * 100)}%), 동기 부여는 격려 효과(최대 {Math.round(COMMAND_ENCOURAGE_SPAN * 100)}%)와 사기 회복 속도(최대 {Math.round(COMMAND_RECOVERY_SPAN * 100)}%), 위기 관리는 잠그기 · 총공세로 얻는 이득(최대 {Math.round(COMMAND_SWITCH_EFFICIENCY_SPAN * 100)}%)과 코치가 체력을 지적하는 기준을 바꿉니다. 대가는 누구에게나 같고, 영향이 없는 감독은 예전과 똑같습니다. 리그 · 챔스 스쿼드 화면의 [감독·효과] 탭이 같은 수치를 보여 줍니다.
+                  <strong className="text-white">지휘 3축</strong>: 감독 특성과 수석코치가 전술 지휘 · 동기 부여 · 위기 관리 등급을 정합니다. 전술 지휘는 집중 지시로 얻는 이득(최대 {Math.round(COMMAND_ADAPTATION_SPAN * 100)}%), 동기 부여는 격려 효과(최대 {Math.round(COMMAND_ENCOURAGE_SPAN * 100)}%)와 사기 회복 속도(최대 {Math.round(COMMAND_RECOVERY_SPAN * 100)}%), 위기 관리는 잠그기 · 총공세로 얻는 이득(최대 {Math.round(COMMAND_SWITCH_EFFICIENCY_SPAN * 100)}%)과 코치가 체력을 지적하는 기준을 바꿉니다. 대가는 누구에게나 같고, 영향이 없는 감독은 예전과 똑같습니다. 리그 · 챔피언스리그 스쿼드 화면의 [감독·효과] 탭이 같은 수치를 보여 줍니다.
                 </li>
                 <li>
                   <strong className="text-white">선수 사기</strong>: 골 · 도움 · 선방에 오르고 실점 · 큰 찬스 실축 · 자책골 · 경고에 떨어지며, 시간이 지나면 제자리로 돌아옵니다(각성 · 좋음 · 보통 · 위축 · 흔들림). 팀 평균 사기는 남은 시간의 경기 결과에 들어갑니다.
@@ -1495,6 +1508,9 @@ export function SystemGuideContent({
                   <strong className="text-white">2탭 벤치</strong>: 하단 11인 카드에 실시간 평점({LIVE_RATING_MIN}~{LIVE_RATING_MAX}) · 사기 · 체력이 보이고, 후반 · 연장전에 카드를 누르면 포지션 적합도 순 벤치 후보가 나와 한 번 더 눌러 교체합니다. 연장전에는 교체 1장이 더 생깁니다.
                 </li>
                 <li>
+                  <strong className="text-white">경기 평점</strong>: 두 팀 모두 실제로 뛴 선발과 교체 선수만 평점 · 출전 시간을 받습니다. 교체로 들어온 선수는 들어온 시간부터 셉니다.
+                </li>
+                <li>
                   <strong className="text-white">코치 제안</strong>: {ADVISOR_WINDOW_FROM}~{ADVISOR_WINDOW_TO}분에 체력 · 경고 · 부진한 공격수 교체를 한 줄로 제안하고 경기는 멈추지 않습니다. 제안은 {ADVISOR_COOLDOWN_MIN}분 간격이고, [무시]한 선수는 체력이 {ADVISOR_PROTECTED_UNLOCK_PCT}% 이하가 될 때까지 다시 제안하지 않습니다. [75&apos; 정지]를 켜 두면 후반 75분에 한 번 멈춥니다.
                 </li>
                 <li>
@@ -1503,7 +1519,7 @@ export function SystemGuideContent({
               </ul>
             </div>
             <div className="rounded-md border border-sky-400/25 bg-sky-500/10 p-2.5 text-[11px]">
-              <div className="font-bold text-sky-200">2D 결정력 맞춤 · 선수 자신감 · 지휘 연결 (v12.79)</div>
+              <div className="font-bold text-sky-200">2D 결정력 맞춤 · 선수 자신감 · 지휘 연결</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
                   <strong className="text-white">결정력 맞춤</strong>: 경기 결과의 찬스(xG)는 이미 누가 슈팅하고 누가 골문을 지키는지를 담고 있습니다. 2D 경기는 그 찬스를 양 팀 공격진의 슈팅과 상대 키퍼의 선방으로 다시 나눠, 좋은 키퍼를 만나면 더 많이 두드리고 약한 키퍼를 만나면 덜 두드립니다. 한 하프에 담을 수 있는 공격 장면은 두 팀이 더 필요한 만큼 나눠 씁니다.
@@ -1520,13 +1536,13 @@ export function SystemGuideContent({
               </ul>
             </div>
             <div className="rounded-md border border-emerald-400/25 bg-emerald-500/10 p-2.5 text-[11px]">
-              <div className="font-bold text-emerald-200">경기 중 전술 콘솔 · 빠른 참고 · 작전 성과 헤드라인 (v12.83)</div>
+              <div className="font-bold text-emerald-200">경기 중 전술 콘솔 · 빠른 참고 · 작전 성과 헤드라인</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
                   <strong className="text-white">전술 콘솔</strong>: 템포(잠그기 · 균형 · 총공세)는 위 토글, 지시 · 격려 · 마크 · 역할은 아래 탭에서 바꿉니다. PC에서는 해설 옆, 모바일에서는 경기장 아래, 전체 화면에서는 경기장 아래 독에 같은 콘솔이 붙고, 후반에는 독에서 바로 교체할 수 있습니다.
                 </li>
                 <li>
-                  <strong className="text-white">빠른 참고</strong>: 콘솔의 <strong className="text-white">?</strong>를 누르면 지시마다 한 줄 요약과 얻는 것(초록) · 치르는 대가(붉은색) 태그가 나옵니다. PC는 경기장 옆 오른쪽 서랍, 모바일은 아래 시트로 열리고, 여는 동안에도 경기는 계속 진행됩니다.
+                  <strong className="text-white">빠른 참고</strong>: 콘솔의 <strong className="text-white">?</strong>를 누르면 지시마다 한 줄 요약과 얻는 것(초록) · 치르는 대가(붉은색) 태그가 나옵니다. PC는 경기장 옆 오른쪽 서랍, 모바일은 아래 시트로 열리고, 여는 동안 싱글 경기는 잠시 멈춥니다(멀티 실시간 대전은 계속 진행).
                 </li>
                 <li>
                   <strong className="text-white">작전 성과 헤드라인</strong>: 지시를 내린 시간 · 그때의 스코어 · 이후 결과에 따라 한 줄 문장이 달라지고, 찬스 · xG · 이후 골은 아래 작은 태그로 정리됩니다. 같은 경기를 다시 보면 같은 문장이 나옵니다.
@@ -1535,12 +1551,12 @@ export function SystemGuideContent({
                   <strong className="text-white">스코어 기록</strong>: 하프타임 · 종료 기록 줄의 스코어는 2D 경기장에서 실제로 들어간 골에 맞춥니다.
                 </li>
                 <li>
-                  <strong className="text-white">컵 · 챔스 리포트</strong>: 컵 대회와 챔피언스리그 경기의 전술 리포트도 그 경기 기록에 남아 직전 경기 · 대진표 · 경기 상세에서 볼 수 있습니다. 세이브에는 리그와 같이 대회마다 최근 경기의 리포트만 남습니다.
+                  <strong className="text-white">컵 · 챔피언스리그 리포트</strong>: 컵 대회와 챔피언스리그 경기의 전술 리포트도 그 경기 기록에 남아 직전 경기 · 대진표 · 경기 상세에서 볼 수 있습니다. 세이브에는 리그와 같이 대회마다 최근 경기의 리포트만 남습니다.
                 </li>
               </ul>
             </div>
             <div className="rounded-md border border-emerald-400/25 bg-emerald-500/10 p-2.5 text-[11px]">
-              <div className="font-bold text-emerald-200">연장전도 경기장에서 (v12.87)</div>
+              <div className="font-bold text-emerald-200">연장전도 경기장에서</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
                   <strong className="text-white">연장 전 · 후반</strong>: 91 ~ 105분, 106 ~ 120분의 골 · 선방 · 찬스 · 카드 · 평점도 경기장에서 일어난 대로 정해집니다. 연장 전반은 90분의 점수 · 슈팅 · xG에서, 연장 후반은 105분 기록에서 이어 갑니다.
@@ -1552,7 +1568,7 @@ export function SystemGuideContent({
                   <strong className="text-white">바로 종료 · 문자 중계</strong>: 연장 중에 바로 종료하면 본 구간은 경기장 결과, 남은 시간은 기존 계산입니다. 문자 중계로 보다가 연장 중에 2D로 들어오면 들어온 뒤부터 경기장에서 정해집니다.
                 </li>
                 <li>
-                  <strong className="text-white">모드</strong>: 싱글 시즌의 리그 · 컵 · 챔피언스리그, 스토리 모드, 드림 매치가 모두 같고, 멀티 플레이는 방장 기록을 함께 봅니다.
+                  <strong className="text-white">모드</strong>: 싱글 시즌의 리그 · 컵 · 챔피언스리그, 스토리 모드, 드림 매치가 모두 같고, 멀티플레이는 방장 기록을 함께 봅니다.
                 </li>
                 <li>
                   <strong className="text-white">짧은 구간의 공격</strong>: 한 팀의 최소 공격량이 구간 길이에 비례합니다. 연장처럼 짧은 구간에서 약팀이 평균 팀만큼 공격하지 않습니다.
@@ -1560,7 +1576,7 @@ export function SystemGuideContent({
               </ul>
             </div>
             <div className="rounded-md border border-emerald-400/25 bg-emerald-500/10 p-2.5 text-[11px]">
-              <div className="font-bold text-emerald-200">결과는 경기장에서 · 중간 합류 · 드림 매치 (v12.86)</div>
+              <div className="font-bold text-emerald-200">결과는 경기장에서 · 중간 합류 · 드림 매치</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
                   <strong className="text-white">중간 합류</strong>: 문자 중계에서 2D로 들어오면 들어온 분까지는 본 기록(골 · 카드 · 찬스)이 남고, 그 뒤는 경기장에서 일어난 대로 정해집니다. 2D는 그 시점의 점수 · 슈팅 · xG에서 이어 가고, 경고 · 퇴장은 경기장에서 불린 반칙에서만 나옵니다.
@@ -1572,12 +1588,12 @@ export function SystemGuideContent({
                   <strong className="text-white">공격 빈도</strong>: 양 팀 선수 · 전술 · 케미 · 감독으로 계산한 전력에서만 나오고, 그 하프에 만든 찬스가 많든 적든 늘거나 줄지 않습니다. 강한 팀은 경기장에서도 패스 · 마무리 · 골키퍼가 좋으므로 빈도는 전력 차이를 일부만 따르고, 공을 앞쪽에서 오래 가진 팀일수록 자주 공격합니다.
                 </li>
                 <li>
-                  <strong className="text-white">그대로인 것</strong>: 멀티 플레이는 두 화면이 같은 경기를 보도록 방장 기록을 함께 봅니다. 연장전은 v12.87부터 경기장에서 정해집니다.
+                  <strong className="text-white">그대로인 것</strong>: 멀티플레이는 두 화면이 같은 경기를 보도록 방장 기록을 함께 봅니다. 연장전도 경기장에서 정해집니다.
                 </li>
               </ul>
             </div>
             <div className="rounded-md border border-emerald-400/25 bg-emerald-500/10 p-2.5 text-[11px]">
-              <div className="font-bold text-emerald-200">실축 동작 52종 · 작은 몸짓 · 오버래핑 (v12.85)</div>
+              <div className="font-bold text-emerald-200">실축 동작 52종 · 작은 몸짓 · 오버래핑</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
                   <strong className="text-white">실축 동작</strong>: 퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5종. 거리 · 각도 · 압박 · 몸 방향이 맞을 때만 나오고, 경기 결과에는 영향이 없습니다.
@@ -1586,7 +1602,7 @@ export function SystemGuideContent({
                   <strong className="text-white">작은 몸짓</strong>: 태클 성공의 주먹, 파울 당한 선수의 찡그림과 항의, 파울한 선수의 펼친 두 손, 골키퍼 손짓 지시, 공 없는 쪽 센터백의 라인 올리기 · 마크 짚기, 동료끼리 엄지 · 박수 · 미안 손짓. 경기당 25번 안팎이고 공을 가진 선수는 하지 않습니다.
                 </li>
                 <li>
-                  <strong className="text-white">오버래핑</strong>: 상대 진영 측면에서 앞이 막힌 윙어는 뒤에서 올라오는 풀백을 보면 공을 잠깐 지켜 겹쳐 뛸 시간을 벌어 줍니다(패스 · 시야가 좋을수록 자주). 겹쳐 뛰지 않는 풀백은 바로 뒤에서 받쳐 줍니다.
+                  <strong className="text-white">오버래핑</strong>: 상대 진영 측면에서 앞이 막힌 윙어는 뒤에서 올라오는 풀백을 보면 공을 잠깐 지켜 겹쳐 뛸 시간을 벌어 줍니다(패스 · 시야가 좋을수록 자주). 겹쳐 뛰지 않는 풀백은 바로 뒤에서 받쳐 줍니다. 한번 시작한 오버래핑은 공보다 앞서거나 윙어가 안으로 파고들어도 끝까지 달립니다.
                 </li>
                 <li>
                   <strong className="text-white">박스 침투 · 박스 마크</strong>: 측면 깊숙이 공이 있으면 스트라이커가 박스로 들어가고, 수비는 박스 안 침투자를 한 명씩 짝지어 골문 쪽에서 잡습니다.
@@ -1597,7 +1613,7 @@ export function SystemGuideContent({
               </ul>
             </div>
             <div className="rounded-md border border-sky-400/25 bg-sky-500/10 p-2.5 text-[11px]">
-              <div className="font-bold text-sky-200">수비 중심축 · 떨림 없는 연출 · 격려 색과 소리 (v12.84)</div>
+              <div className="font-bold text-sky-200">수비 중심축 · 떨림 없는 연출 · 격려 색과 소리</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
                   <strong className="text-white">수비 중심축</strong>: <strong className="text-sky-300">라인 지휘</strong>는 수비 라인을 한 줄로 세우고 상대가 패스를 고를 때 함께 올라서며, <strong className="text-sky-300">방파제</strong>는 우리 진영에 들어온 상대 에이스를 골문 쪽에서 먼저 잡습니다. 경기 후 내 전술 흔적에 볼 탈취 · 라인 전진 · 오프사이드 유도 · 상대 슈팅이 남습니다.
@@ -1616,90 +1632,67 @@ export function SystemGuideContent({
                 </li>
               </ul>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px]">
-              <div className="rounded-md bg-canvas p-2.5">
-                <div className="font-bold text-white">직접 2D 지휘 · 터치라인 개입</div>
-                <div className="mt-0.5 text-slate-400">
-                  하프타임(45&apos;) 수싸움 · 최대 {MAX_MATCH_SUBS}명 교체 ·{' '}
-                  <strong className="text-slate-200">🔒 잠그기 / ⚖️ 균형 / 🔥 총공세</strong> 원탭 전환 및{' '}
-                  <strong className="text-amber-300">1:1 밀착 마크</strong>(수비·속도·피지컬·체력·포지션·볼위너/스토퍼 적합도 기반 ★최적/✓추천 표시 · 타깃 최대 -74% 봉쇄 · 담당자 체력 ×1.32) ·{' '}
-                  <strong className="text-emerald-300">지시 줄</strong>(점유 · 위/아래 측면 · 뒷공간 · 전방 압박, v12.60)
-                </div>
-              </div>
-              <div className="rounded-md bg-canvas p-2.5">
-                <div className="font-bold text-sky-300">라이브 자동진행</div>
-                <div className="mt-0.5 text-slate-400">
-                  5·7·9초 템포 · 경기 사이 3초 로딩 대기로 다음 상대 확인 ·
-                  일시정지 후 [2D 경기 중계 입장] 난입 및 컵/이적/부상 자동 정지
-                </div>
-              </div>
-              <div className="rounded-md bg-canvas p-2.5">
-                <div className="font-bold text-emerald-300">자동진행 중 전술 수정</div>
-                <div className="mt-0.5 text-slate-400">
-                  경기 사이 3초 대기 중 하단 전술실(또는 [전술 수정])에서 전술·
-                  포메이션·선발을 바꾸면 바로 다음 경기에 즉시 반영
-                </div>
-              </div>
-            </div>
             <div className="rounded-md bg-canvas px-3 py-2 text-[11px] text-slate-400 space-y-1.5">
               <div>
                 <strong className="text-slate-200">실축형 무상한 경기 지표:</strong> 점유율·기대득점(xG)·슈팅·유효슈팅·득점에는 인위적 상·하한이 없으며, 양 팀 선수 능력치·라인업·전술 상성·경기 흐름에 따라 자연스러운 곡선으로 산출되어 2D 중계와 결과표에 1:1 동기화됩니다.
               </div>
               <div>
-                <strong className="text-emerald-300">플레이가 정하는 결과 (싱글 플레이 2D):</strong> 골·선방·블록·빗나감은 미리 정해 두지 않고 경기장에서 일어난 대로 정해지며, 스코어·득점자·도움·슈팅·xG·평점이 그 하프 그대로 경기 결과에 들어갑니다(중간에 즉시 종료하면 남은 시간은 기존 계산, 문자 중계에서 중간에 들어오면 들어온 뒤부터 경기장 결과 · 드림 매치와 연장 전 · 후반도 같음). 팀 전력은 공격을 만드는 횟수(기회의 양)로 반영되고, 공격 모양은 팀 색깔을 따릅니다(점유는 짧은 삼각 패스로 박스 안까지 · 침투 패스 · 컷백 · 이른 크로스 · 안으로 접고 감아 차기 · 뛰어난 드리블러의 단독 돌파). 결정적인 슈팅·1대1·침투 패스·컷백·박스 안 연계·크로스가 시작되면 카메라가 당겨 비추고, 위력 있는 슈팅이 날아가는 순간과 그 결과 직후에만 짧은 <strong className="text-amber-300">슬로우 하이라이트</strong>가 걸리며(1배속 약 <code className="text-sky-300">0.5배</code> · 2배속 약 <code className="text-sky-300">0.7배</code> · 4배속 없음), 결과는 그동안 실제로 갈립니다. 옆으로 <code className="text-sky-300">1.3~2.4m</code> 지나가는 패스에는 가까운 선수가 다리를 뻗거나 슬라이딩으로 몸을 던지고(수비력·IQ가 높을수록 빨리 반응), 빠른 동작에는 짧은 잔상이 남습니다. 골키퍼는 두 장갑 사이로 공을 감싸 잡고 들고 다니며, 코너킥은 수비수에 맞은 공이 골라인을 실제로 넘었을 때만 주어집니다. 멀티 플레이는 방장 기록을 모두가 함께 보는 기존 방식을 유지합니다. 승부차기는 경기장의 120분 점수가 같을 때만 열리고, 차는 결과는 키커 · 골키퍼 능력으로 정해집니다.
+                <strong className="text-emerald-300">플레이가 정하는 결과 (싱글 플레이 2D):</strong> 골·선방·블록·빗나감은 미리 정해 두지 않고 경기장에서 일어난 대로 정해지며, 스코어·득점자·도움·슈팅·xG·평점이 그 하프 그대로 경기 결과에 들어갑니다(중간에 즉시 종료하면 남은 시간은 기존 계산, 문자 중계에서 중간에 들어오면 들어온 뒤부터 경기장 결과 · 드림 매치와 연장 전 · 후반도 같음). 팀 전력은 공격을 만드는 횟수(기회의 양)로 반영되고, 공격 모양은 팀 색깔을 따릅니다(점유는 짧은 삼각 패스로 박스 안까지 · 침투 패스 · 컷백 · 이른 크로스 · 안으로 접고 감아 차기 · 뛰어난 드리블러의 단독 돌파). 결정적인 슈팅·1대1·침투 패스·컷백·박스 안 연계·크로스가 시작되면 카메라가 당겨 비추고, 위력 있는 슈팅이 날아가는 순간과 그 결과 직후에만 짧은 <strong className="text-amber-300">슬로우 하이라이트</strong>가 걸리며(1배속 약 <code className="text-sky-300">0.5배</code> · 2배속 약 <code className="text-sky-300">0.7배</code> · 4배속 없음), 결과는 그동안 실제로 갈립니다. 옆으로 <code className="text-sky-300">1.3~2.4m</code> 지나가는 패스에는 가까운 선수가 다리를 뻗거나 슬라이딩으로 몸을 던지고(수비력·IQ가 높을수록 빨리 반응), 빠른 동작에는 짧은 잔상이 남습니다. 골키퍼는 두 장갑 사이로 공을 감싸 잡고 들고 다니며, 코너킥은 수비수에 맞은 공이 골라인을 실제로 넘었을 때만 주어집니다. 멀티플레이는 방장 기록을 모두가 함께 보는 기존 방식을 유지합니다. 승부차기는 경기장의 120분 점수가 같을 때만 열리고, 차는 결과는 키커 · 골키퍼 능력으로 정해집니다.
               </div>
               <div>
-                <strong className="text-amber-300">카드 · 추가 시간 · 종료 휘슬 (v12.56):</strong> 싱글 플레이 2D 경기의 경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나오며(득점 기회 저지는 퇴장, 무모한 태클 · 역습을 끊는 반칙 · 반복된 반칙은 경고, 두 번째 경고는 퇴장, 퇴장은 후반 55분 이후), 공이 멈췄을 때 꺼내고 그대로 기록 · 타임라인 · 평점(경고 -0.25 · 퇴장 -1.1)에 들어갑니다. 반칙을 당한 선수는 쓰러졌다가 일어나고, 그동안 다른 선수들은 걸음을 늦추며 동료에게 다가가거나 프리킥 자리로 움직입니다. 추가 시간은 그 하프의 골 · 경고 · 반칙 · VAR · 교체 · 페널티킥만큼 붙고(전반 1~6분 · 후반 2~9분), 스코어보드에 <strong className="text-white">+N</strong>, 시계와 기록에 <strong className="text-white">45+2&apos;</strong>처럼 표시됩니다. 시간이 다 돼도 슈팅 · 위험한 공격 · 세트피스 중이면 공이 나가거나 공격이 끊길 때 휘슬이 울립니다.
+                <strong className="text-amber-300">카드 · 추가 시간 · 종료 휘슬:</strong> 싱글 플레이 2D 경기의 경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나오며(득점 기회 저지는 퇴장, 무모한 태클 · 역습을 끊는 반칙 · 반복된 반칙은 경고, 두 번째 경고는 퇴장, 퇴장은 후반 55분 이후), 공이 멈췄을 때 꺼내고 그대로 기록 · 타임라인 · 평점(경고 -0.25 · 퇴장 -1.1)에 들어갑니다. 반칙을 당한 선수는 쓰러졌다가 일어나고, 그동안 다른 선수들은 걸음을 늦추며 동료에게 다가가거나 프리킥 자리로 움직입니다. 추가 시간은 그 하프의 골 · 경고 · 반칙 · VAR · 교체 · 페널티킥만큼 붙고(전반 1~6분 · 후반 2~9분), 스코어보드에 <strong className="text-white">+N</strong>, 시계와 기록에 <strong className="text-white">45+2&apos;</strong>처럼 표시됩니다. 시간이 다 돼도 슈팅 · 위험한 공격 · 세트피스 중이면 공이 나가거나 공격이 끊길 때 휘슬이 울립니다.
               </div>
               <div>
-                <strong className="text-sky-300">곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음 (v12.57):</strong> 정해진 각도나 능력치 문턱은 없습니다. 박스 안이나 박스 앞에서 슈팅 각이 <code className="text-sky-300">8°~22°</code> 사이로 열릴수록 슈팅 매력이 매끄럽게 커지고, 마무리 능력 · 판단(IQ) · 성향 · 체력에 따라 매 순간 확률로 때리며, 더 좋은 자리에 빈 동료가 있으면 판단이 좋은 선수일수록 내줍니다. 한 명을 제친 뒤 다음 수비수에게 다시 도전할지는 드리블(82.5 안팎에서 가장 빠르게 늘어나는 곡선) · 성향 · 체력으로 정해지고, 제칠 때마다 의지가 줄어 최고의 드리블러도 한두 명 뒤에 패스나 슈팅을 고르기도 합니다. 옆으로 1~4.2m 지나가는 공에는 옆걸음(초속 4~6m) · 짧은 홉 · 옆으로 발 뻗기로 반응하고, 민첩성과 판단(IQ)이 좋을수록 더 자주 읽습니다. 코너킥은 수비수에 맞고 실제로 골라인을 넘은 공에만 주어집니다.
+                <strong className="text-sky-300">곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음:</strong> 정해진 각도나 능력치 문턱은 없습니다. 박스 안이나 박스 앞에서 슈팅 각이 <code className="text-sky-300">8°~22°</code> 사이로 열릴수록 슈팅 매력이 매끄럽게 커지고, 마무리 능력 · 판단(IQ) · 성향 · 체력에 따라 매 순간 확률로 때리며, 더 좋은 자리에 빈 동료가 있으면 판단이 좋은 선수일수록 내줍니다. 한 명을 제친 뒤 다음 수비수에게 다시 도전할지는 드리블(82.5 안팎에서 가장 빠르게 늘어나는 곡선) · 성향 · 체력으로 정해지고, 제칠 때마다 의지가 줄어 최고의 드리블러도 한두 명 뒤에 패스나 슈팅을 고르기도 합니다. 옆으로 1~4.2m 지나가는 공에는 옆걸음(초속 4~6m) · 짧은 홉 · 옆으로 발 뻗기로 반응하고, 민첩성과 판단(IQ)이 좋을수록 더 자주 읽습니다. 코너킥은 수비수에 맞고 실제로 골라인을 넘은 공에만 주어집니다.
               </div>
               <div>
-                <strong className="text-amber-300">패스 성공률 · 사운드 · 구장 · 카메라 (v12.57):</strong> 패스 성공률은 공이 발을 떠나 동료 · 상대 · 라인 밖 중 어디서 끝나는지로 셉니다(싱글 플레이 2D 오픈 플레이 약 <code className="text-sky-300">77%</code> · 짧은 패스 약 <code className="text-sky-300">89%</code> · 스루패스 · 크로스 50%대). 경기 소리(터치 · 패스 · 슈팅 · 골대 · 선방 · 골망 · 휘슬 · 관중)는 중계 바의 스피커 버튼으로 끄고 켜며, 4배속에서는 큰 장면만 들립니다. 홈 구장마다 잔디 깎는 무늬(줄무늬 · 격자 · 다이아몬드 · 넓은 띠, 결승은 격자)가 다르고, 야간에는 조명탑 네 개의 옅은 그림자가 생깁니다. 골대는 금속 기둥 · 크로스바 · 옆 · 지붕 · 뒷그물이 서 있는 입체로 그려지고 골이 들어가면 뒷그물이 부풉니다. 카메라는 날아가는 패스 · 슈팅의 도착 지점 쪽으로 미리 움직입니다. 소리 · 화면 흔들림 · 카메라는 화면 전용이라 경기 결과에 영향이 없습니다.
+                <strong className="text-amber-300">패스 성공률 · 사운드 · 구장 · 카메라:</strong> 패스 성공률은 공이 발을 떠나 동료 · 상대 · 라인 밖 중 어디서 끝나는지로 셉니다(싱글 플레이 2D 오픈 플레이 약 <code className="text-sky-300">77%</code> · 짧은 패스 약 <code className="text-sky-300">89%</code> · 스루패스 · 크로스 50%대). 경기 소리(터치 · 패스 · 슈팅 · 골대 · 선방 · 골망 · 휘슬 · 관중)는 중계 바의 스피커 버튼으로 끄고 켜며, 4배속에서는 큰 장면만 들립니다. 홈 구장마다 잔디 깎는 무늬(줄무늬 · 격자 · 다이아몬드 · 넓은 띠, 결승은 격자)가 다르고, 야간에는 조명탑 네 개의 옅은 그림자가 생깁니다. 골대는 금속 기둥 · 크로스바 · 옆 · 지붕 · 뒷그물이 서 있는 입체로 그려지고 골이 들어가면 뒷그물이 부풉니다. 카메라는 날아가는 패스 · 슈팅의 도착 지점 쪽으로 미리 움직입니다. 소리 · 화면 흔들림 · 카메라는 화면 전용이라 경기 결과에 영향이 없습니다.
               </div>
               <div>
-                <strong className="text-emerald-300">닿아야 부는 반칙 · 몸을 던지는 선수 (v12.58):</strong> 반칙은 몸이 실제로 닿을 때만 불립니다. 반칙 종류마다 몸이 닿는 거리(손으로 잡기 · 밀기 약 <code className="text-sky-300">1.05~1.1m</code>, 태클 · 걸기 <code className="text-sky-300">1.25~1.3m</code>, 슬라이딩 <code className="text-sky-300">1.7m</code>)가 있고, 그보다 멀면 수비수가 먼저 달려들어 그 사이에 닿아야만 휘슬이 울립니다. 제쳐진 수비수의 반칙도 제쳐지는 순간에만 시도합니다. 공이 뒤로 넘어가면 수비수는 능력치 · 성향 · 체력에 따라 전력으로 복귀하고, 라인 밖으로 나가려는 공은 끝까지 쫓아가 슬라이딩으로 살리기도 합니다. 골키퍼는 몸을 날려 슈팅을 품에 안는 다이빙 캐치를, 수비수는 낮게 뜬 슈팅 앞에 발을 뻗는 블록을 합니다. 측면 크로스는 파포스트 쪽 빈 동료가 있으면 수비 머리 위로 더 높게 넘겨 줍니다.
+                <strong className="text-emerald-300">닿아야 부는 반칙 · 몸을 던지는 선수:</strong> 반칙은 몸이 실제로 닿을 때만 불립니다. 반칙 종류마다 몸이 닿는 거리(손으로 잡기 · 밀기 약 <code className="text-sky-300">1.05~1.1m</code>, 태클 · 걸기 <code className="text-sky-300">1.25~1.3m</code>, 슬라이딩 <code className="text-sky-300">1.7m</code>)가 있고, 그보다 멀면 수비수가 먼저 달려들어 그 사이에 닿아야만 휘슬이 울립니다. 제쳐진 수비수의 반칙도 제쳐지는 순간에만 시도합니다. 공이 뒤로 넘어가면 수비수는 능력치 · 성향 · 체력에 따라 전력으로 복귀하고, 라인 밖으로 나가려는 공은 끝까지 쫓아가 슬라이딩으로 살리기도 합니다. 골키퍼는 몸을 날려 슈팅을 품에 안는 다이빙 캐치를, 수비수는 낮게 뜬 슈팅 앞에 발을 뻗는 블록을 합니다. 측면 크로스는 파포스트 쪽 빈 동료가 있으면 수비 머리 위로 더 높게 넘겨 줍니다.
               </div>
               <div>
-                <strong className="text-sky-300">골킥 · 세트피스 · 오프사이드 · 경기 시간 (v12.58):</strong> 골킥은 노리는 쪽에 맞춰 골 에어리어 안 좌우에 공을 놓고, 골키퍼가 차는 거리만큼 뒤로 물러났다가 도움닫기로 찹니다. 공을 잡은 골키퍼는 여유가 있으면 그 자리에서 공을 한두 번 튀기거나 수비 라인을 올리라고 손짓한 뒤, 박스 안을 걸으며 살피고 전술 · 스코어 · 상대 위치 · 자신의 킥과 판단에 따라 굴려 주기 · 오버암 스로 · 빠른 롱볼 · 사이드 발리 · 내려놓고 빌드업 · 높은 펀트 중 고릅니다. 코너킥과 박스 앞 프리킥은 핵심 선수들이 자리를 잡을 때까지 기다렸다가 차고(오래 기다리면 손짓으로 재촉), 기습 퀵 코너는 드뭅니다. 오프사이드는 VAR 화면에 그려진 선과 같은 좌표로 판정하고(허용 오차 잔디 1픽셀), 슈팅이 골키퍼 · 골대 · 수비수에 맞고 나온 공을 오프사이드 위치에 있던 선수가 잡아도 반칙입니다. 싱글 플레이 2D 경기는 1분이 조금 더 길어져(1배속 하프 약 <code className="text-sky-300">2분</code>) 빌드업과 세트피스에 여유가 생겼습니다.
+                <strong className="text-sky-300">골킥 · 세트피스 · 오프사이드 · 경기 시간:</strong> 골킥은 노리는 쪽에 맞춰 골 에어리어 안 좌우에 공을 놓고, 골키퍼가 차는 거리만큼 뒤로 물러났다가 도움닫기로 찹니다. 공을 잡은 골키퍼는 여유가 있으면 그 자리에서 공을 한두 번 튀기거나 수비 라인을 올리라고 손짓한 뒤, 박스 안을 걸으며 살피고 전술 · 스코어 · 상대 위치 · 자신의 킥과 판단에 따라 굴려 주기 · 오버암 스로 · 빠른 롱볼 · 사이드 발리 · 내려놓고 빌드업 · 높은 펀트 중 고릅니다. 코너킥과 박스 앞 프리킥은 핵심 선수들이 자리를 잡을 때까지 기다렸다가 차고(오래 기다리면 손짓으로 재촉), 기습 퀵 코너는 드뭅니다. 오프사이드는 VAR 화면에 그려진 선과 같은 좌표로 판정하고(허용 오차 잔디 1픽셀), 슈팅이 골키퍼 · 골대 · 수비수에 맞고 나온 공을 오프사이드 위치에 있던 선수가 잡아도 반칙입니다. 싱글 플레이 2D 경기는 1분이 조금 더 길어져(1배속 하프 약 <code className="text-sky-300">2분</code>) 빌드업과 세트피스에 여유가 생겼습니다.
               </div>
               <div>
-                <strong className="text-emerald-300">전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면 (v12.76):</strong> 개인 돌파 · 개인기를 고르는 빈도는 선수 스타일 · 역할 · 포지션 · 팀 전술 · <strong className="text-white">자유도</strong>를 한 번에 읽는 하나의 연속 곡선입니다. 기본 자유도에서는 팀의 패턴과 간격이 먼저이고, 자유도 +1까지는 완만하게, 최대 단계에서만 크게 늘어납니다(개인기 하프당 약 <code className="text-sky-300">2.2회</code> → 최대 자유도 <code className="text-sky-300">4.0회</code>). 드리블 좋은 윙어 · 프리롤 10번이 가장 자주 직접 가지만 부드러운 상한이 있고, 센터백 · 레지스타 · 타깃맨은 거의 시도하지 않으며, 점유율 전술은 패스로 돌아가고 역습 · 측면 전술은 측면 1:1을 더 허용합니다. 성공 여부는 예전처럼 드리블과 수비 능력의 맞대결입니다. 골문을 향한 <strong className="text-white">단독 돌파</strong>에는 이미 제친 수비수 최대 2명이 전력으로 골문 쪽 어깨를 쫓고, 마지막 수비수는 각을 좁히며 물러나다 박스 앞에서 바짝 붙습니다. 추가 속도는 없어 빠른 공격수는 여전히 트인 공간에서 이깁니다. 나란히 달리면 <strong className="text-white">어깨 경합</strong>이 일어나 피지컬이 강한 쪽이 속도와 진로를 지키고(공은 뺏지 않음), 빠르게 달려들다 역동작에 걸린 수비수는 미끄러지며 버티거나 아주 가끔 주저앉거나 앞으로 넘어진 뒤 허둥지둥 일어나 다시 쫓습니다. 압박 없는 땅볼 패스는 더 깔끔하고, 자기 진영 깊은 곳에서 여유 있는 패서는 위험한 패스를 한 번 더 따지지만, 압박 속 무리한 패스의 위험은 그대로입니다. 공이 오는 순간 상대가 달려드는 만큼 원터치 리턴 · 흘려주기 · 2:1 패스가 늘어 빌드업에서도 <strong className="text-white">벵거볼</strong> 연계가 나오고, 압박을 받으면 몸 속임 · 깊게 버티기 · 반대로 치는 첫 터치 · 홉 피벗 트래핑 · 태클 위로 띄우기 · 패스 속임 · 폭발 가속 중 상황에 맞는 동작으로 벗겨 냅니다. 슬로모션은 찬스의 기대 득점에 따라 부드럽게 커져 진짜 큰 찬스에서만 걸립니다. 2D 경기 화면의 <strong className="text-white">전체화면</strong> 버튼으로 크게 보고 버튼이나 ESC로 나오며, 위쪽 한 줄에 스코어 · 배속 · 소리 · 터치라인 지시와 후반 교체·전술 버튼이 모입니다.
+                <strong className="text-emerald-300">전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면:</strong> 개인 돌파 · 개인기를 고르는 빈도는 선수 스타일 · 역할 · 포지션 · 팀 전술 · <strong className="text-white">자유도</strong>를 한 번에 읽는 하나의 연속 곡선입니다. 기본 자유도에서는 팀의 패턴과 간격이 먼저이고, 자유도 +1까지는 완만하게, 최대 단계에서만 크게 늘어납니다(개인기 하프당 약 <code className="text-sky-300">2.2회</code> → 최대 자유도 <code className="text-sky-300">4.0회</code>). 드리블 좋은 윙어 · 프리롤 10번이 가장 자주 직접 가지만 부드러운 상한이 있고, 센터백 · 레지스타 · 타깃맨은 거의 시도하지 않으며, 점유율 전술은 패스로 돌아가고 역습 · 측면 전술은 측면 1:1을 더 허용합니다. 성공 여부는 예전처럼 드리블과 수비 능력의 맞대결입니다. 골문을 향한 <strong className="text-white">단독 돌파</strong>에는 이미 제친 수비수 최대 2명이 전력으로 골문 쪽 어깨를 쫓고, 마지막 수비수는 각을 좁히며 물러나다 박스 앞에서 바짝 붙습니다. 추가 속도는 없어 빠른 공격수는 여전히 트인 공간에서 이깁니다. 나란히 달리면 <strong className="text-white">어깨 경합</strong>이 일어나 피지컬이 강한 쪽이 속도와 진로를 지키고(공은 뺏지 않음), 빠르게 달려들다 역동작에 걸린 수비수는 미끄러지며 버티거나 아주 가끔 주저앉거나 앞으로 넘어진 뒤 허둥지둥 일어나 다시 쫓습니다. 압박 없는 땅볼 패스는 더 깔끔하고, 자기 진영 깊은 곳에서 여유 있는 패서는 위험한 패스를 한 번 더 따지지만, 압박 속 무리한 패스의 위험은 그대로입니다. 공이 오는 순간 상대가 달려드는 만큼 원터치 리턴 · 흘려주기 · 2:1 패스가 늘어 빌드업에서도 <strong className="text-white">벵거볼</strong> 연계가 나오고, 압박을 받으면 몸 속임 · 깊게 버티기 · 반대로 치는 첫 터치 · 홉 피벗 트래핑 · 태클 위로 띄우기 · 패스 속임 · 폭발 가속 중 상황에 맞는 동작으로 벗겨 냅니다. 슬로모션은 찬스의 기대 득점에 따라 부드럽게 커져 진짜 큰 찬스에서만 걸립니다. 2D 경기 화면의 <strong className="text-white">전체화면</strong> 버튼으로 크게 보고 버튼이나 ESC로 나오며, 위쪽 한 줄에 스코어 · 배속 · 소리 · 터치라인 지시와 후반 교체·전술 버튼이 모입니다.
               </div>
               <div>
-                <strong className="text-sky-300">프리키커 시선 · 키퍼 스텝과 다이빙 (v12.78):</strong> 프리키커는 공 뒤로 물러설 때 뒷걸음질로 골문을 보고, 기다리는 동안과 도움닫기 내내 골문 쪽을 향해 찹니다. 키퍼는 옆으로 오는 슛에 옆걸음으로 따라붙고, 몸 정면 슛에는 자세를 낮춰 기다렸다가 공 높이에 따라 높은 공 잡기 · 가슴 높이 캐치 · 낮은 공 몸 던지기로 막습니다. 다이빙은 공이 닿는 순간 몸이 가장 길게 뻗도록 도약하고, 골라인을 따라 옆으로 누운 채 공 높이만큼 떠올랐다가 착지해 일어납니다. 반응 속도 · 손이 닿는 거리 같은 선방 판정 규칙은 그대로이고 동작만 판정 순간에 맞춰졌습니다.
+                <strong className="text-sky-300">프리키커 시선 · 키퍼 스텝과 다이빙:</strong> 프리키커는 공 뒤로 물러설 때 뒷걸음질로 골문을 보고, 기다리는 동안과 도움닫기 내내 골문 쪽을 향해 찹니다. 키퍼는 옆으로 오는 슛에 옆걸음으로 따라붙고, 몸 정면 슛에는 자세를 낮춰 기다렸다가 공 높이에 따라 높은 공 잡기 · 가슴 높이 캐치 · 낮은 공 몸 던지기로 막습니다. 다이빙은 공이 닿는 순간 몸이 가장 길게 뻗도록 도약하고, 골라인을 따라 옆으로 누운 채 공 높이만큼 떠올랐다가 착지해 일어납니다. 반응 속도 · 손이 닿는 거리 같은 선방 판정 규칙은 그대로이고 동작만 판정 순간에 맞춰졌습니다.
               </div>
               <div>
-                <strong className="text-emerald-300">넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어 (v12.75):</strong> 조깅 · 전력 질주 · 치달 · 수비 추격 · 어깨 경합 질주는 허벅지를 앞뒤로 더 크게 휘두르고, 넓어진 다리에 맞춰 한 걸음 거리를 다시 재(조깅 <code className="text-sky-300">+21%</code> · 전력 질주 <code className="text-sky-300">+19%</code>) 디딤발이 바닥에 붙는 비율이 예전과 같아 발 미끄러짐은 0입니다. 공을 몰고 달리는 드리블은 공 터치 간격과 맞물려 있어 그대로입니다. 강슛은 임팩트와 마무리 동작에서 두 팔이 앞뒤로 펼쳐져 몸 밖으로 나오고, 다이빙 캐치는 고개를 들고 팔을 길게 뻗어 장갑이 머리 앞으로 나오며, 무릎 슬라이딩은 정면을 보며 두 팔을 V자로 듭니다. 헤더는 팔을 앞뒤로 벌리고, 라 크로케타는 다리와 반대쪽 팔이 엇갈리며, 탈압박 턴은 회전 쪽 팔을 펼치고 몸을 숙입니다. 크게 펼친 팔은 수평에서 멈춰 아래로 꺾이지 않습니다. <strong className="text-white">2배속 · 4배속</strong>에서는 공에 닿는 핵심 자세를 최대 <code className="text-sky-300">2.6프레임</code>까지 길게 보여 주고 사이 동작을 더 빨리 넘겨(2배속 강슛 임팩트 약 48ms → 73ms), 마르세유 턴도 네 방향 자세를 더 오래 보여 줍니다. 공에 닿는 프레임이 시작되는 순간은 모든 배속에서 예전과 같고 1배속 타이밍은 그대로입니다. 킥의 <strong className="text-white">스미어 아크</strong>는 약 2배 크고 높은 초승달로 가운데가 두껍고 끝이 가늘며, 개인기 7종(라 크로케타 · 엘라스티코 · 헛다리 · 바디 페인트 · 크루이프 턴 · 알까기 · 솜브레로 플릭)은 터치마다 잔디 튐 · 작은 스미어 · 띄우기 링이, 블록은 공에 맞는 순간 흰색 충격 링과 먼지가, 강슛 · 무회전 슛 · 원터치 발리는 임팩트 순간 <code className="text-sky-300">0.03초</code> 짧은 멈춤이 생겼습니다. 모두 화면 전용이라 경기 결과에 영향이 없습니다.
+                <strong className="text-emerald-300">넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어:</strong> 조깅 · 전력 질주 · 치달 · 수비 추격 · 어깨 경합 질주는 허벅지를 앞뒤로 더 크게 휘두르고, 한 걸음 거리도 다리 폭에 맞춰 있어 발이 미끄러지지 않습니다. 공을 몰고 달리는 드리블은 공 터치 간격과 맞물려 있어 그대로입니다. 강슛은 임팩트와 마무리 동작에서 두 팔이 앞뒤로 펼쳐져 몸 밖으로 나오고, 다이빙 캐치는 고개를 들고 팔을 길게 뻗어 장갑이 머리 앞으로 나오며, 무릎 슬라이딩은 정면을 보며 두 팔을 V자로 듭니다. 헤더는 팔을 앞뒤로 벌리고, 라 크로케타는 다리와 반대쪽 팔이 엇갈리며, 탈압박 턴은 회전 쪽 팔을 펼치고 몸을 숙입니다. 크게 펼친 팔은 수평에서 멈춰 아래로 꺾이지 않습니다. <strong className="text-white">2배속 · 4배속</strong>에서는 공에 닿는 핵심 자세를 조금 더 길게 보여 주고 사이 동작을 빨리 넘겨, 빠른 배속에서도 임팩트와 마르세유 턴의 네 방향 자세가 보입니다. 공에 닿는 순간은 모든 배속에서 같습니다. 킥의 <strong className="text-white">스미어 아크</strong>는 약 2배 크고 높은 초승달로 가운데가 두껍고 끝이 가늘며, 개인기 7종(라 크로케타 · 엘라스티코 · 헛다리 · 바디 페인트 · 크루이프 턴 · 알까기 · 솜브레로 플릭)은 터치마다 잔디 튐 · 작은 스미어 · 띄우기 링이, 블록은 공에 맞는 순간 흰색 충격 링과 먼지가, 강슛 · 무회전 슛 · 원터치 발리는 임팩트 순간 아주 짧게 멈춥니다. 모두 화면 전용이라 경기 결과에 영향이 없습니다.
               </div>
               <div>
-                <strong className="text-emerald-300">전 동작 실루엣 · 터치 멈춤 · 유니폼 명암 (v12.74):</strong> 개인기 · 볼 마스터리 · 탈압박 턴 · 트래핑 · 흘리기 · 원터치 · 힐패스 · 라보나 · 아웃프런트 · 감아차기 · 강슛 · 발리 · 시저스 · 오버헤드킥 · 슬라이딩 · 블록 · 골키퍼 선방 · 세리머니의 다리 벌림, 상체 기울기, 허리 비틀림, 팔의 앞뒤 흔들림을 동작 계열마다 <code className="text-sky-300">1.1~1.4배</code>로 키웠습니다. 옆에서 볼 때 화면 쪽으로 뻗어 몸에 묻히던 팔은 앞뒤로 펼치고 팔꿈치를 펴 몸 밖으로 나오며, 이미 든 팔은 머리 뒤로 꺾이지 않습니다. 몸싸움 질주는 어깨를 상대 쪽으로 기울이고 가까운 팔로 상대를 막습니다. 조깅 · 치달은 상체와 팔이 커졌고(다리 보폭은 v12.75에서 넓힘), 헤더 · 발리는 몸을 꺾는 순간이 튀지 않도록 상체 각도를 거의 그대로 두었습니다. 엘라스티코 · 라 크로케타 · 헛다리 · 크루이프 턴 · 바디 페인트 등 <strong className="text-white">개인기 13종</strong>은 발이 공에 닿는 프레임을 잠깐 멈춰 보여 주고 그 사이 동작은 빠르게 넘어가며, 마르세유 턴은 정면 · 옆 · 등 네 방향 자세를 더 오래 보여 줍니다. 트래핑 · 볼 마스터리 · 탈압박 턴 · 흘리기 · 칩 · 슬라이딩 · 블록 · 무릎 슬라이딩 등 <strong className="text-white">37개 동작</strong>도 준비 → 접촉 멈춤 → 회복으로 재생됩니다. 공에 닿는 순간은 모두 예전과 같은 프레임이라 공과 발은 그대로 맞물리고, 1배속 · 2배속 모두 모든 프레임이 순서대로 나옵니다. 상의 · 반바지 · 양말 · 팔다리에는 빛 받는 쪽 1픽셀 밝은 선이 생겨 밝은 면 · 기본 · 그림자 <code className="text-sky-300">3단계</code> 명암으로 보입니다. 모두 화면 전용이라 경기 결과에 영향이 없습니다.
+                <strong className="text-emerald-300">전 동작 실루엣 · 터치 멈춤 · 유니폼 명암:</strong> 개인기 · 볼 마스터리 · 탈압박 턴 · 트래핑 · 흘리기 · 원터치 · 힐패스 · 라보나 · 아웃프런트 · 감아차기 · 강슛 · 발리 · 시저스 · 오버헤드킥 · 슬라이딩 · 블록 · 골키퍼 선방 · 세리머니의 다리 벌림, 상체 기울기, 허리 비틀림, 팔의 앞뒤 흔들림을 동작 계열마다 <code className="text-sky-300">1.1~1.4배</code>로 키웠습니다. 옆에서 볼 때 화면 쪽으로 뻗어 몸에 묻히던 팔은 앞뒤로 펼치고 팔꿈치를 펴 몸 밖으로 나오며, 이미 든 팔은 머리 뒤로 꺾이지 않습니다. 몸싸움 질주는 어깨를 상대 쪽으로 기울이고 가까운 팔로 상대를 막습니다. 조깅 · 치달은 상체와 팔이 커졌고, 헤더 · 발리는 몸을 꺾는 순간이 튀지 않도록 상체 각도를 거의 그대로 두었습니다. 엘라스티코 · 라 크로케타 · 헛다리 · 크루이프 턴 · 바디 페인트 등 <strong className="text-white">개인기 13종</strong>은 발이 공에 닿는 프레임을 잠깐 멈춰 보여 주고 그 사이 동작은 빠르게 넘어가며, 마르세유 턴은 정면 · 옆 · 등 네 방향 자세를 더 오래 보여 줍니다. 트래핑 · 볼 마스터리 · 탈압박 턴 · 흘리기 · 칩 · 슬라이딩 · 블록 · 무릎 슬라이딩 등 <strong className="text-white">37개 동작</strong>도 준비 → 접촉 멈춤 → 회복으로 재생됩니다. 공에 닿는 순간은 모두 예전과 같은 프레임이라 공과 발은 그대로 맞물리고, 1배속 · 2배속 모두 모든 프레임이 순서대로 나옵니다. 상의 · 반바지 · 양말 · 팔다리에는 빛 받는 쪽 1픽셀 밝은 선이 생겨 밝은 면 · 기본 · 그림자 <code className="text-sky-300">3단계</code> 명암으로 보입니다. 모두 화면 전용이라 경기 결과에 영향이 없습니다.
               </div>
               <div>
-                <strong className="text-emerald-300">선수 · 감독 도트 리디자인 · 동작 타이밍 (v12.73):</strong> 2D 경기 선수는 같은 칸 안에서 발 위치를 4줄 내려 키가 커지고, 허벅지 · 정강이 · 팔이 길어지고 어깨가 넓어진 운동선수 체형이 되었습니다(S &lt; M &lt; L 키 순서 · 피부 · 헤어 · 수염 · 유니폼은 그대로). 머리는 <code className="text-sky-300">20행</code>으로 한 줄 길어져 광대에서 턱으로 좁아지는 턱선과 목이 보이고, 눈썹 · 콧대 · 입이 진해졌습니다. 헤어는 <strong className="text-white">컬리 하이톱 · 맨번 · 헤어밴드</strong>가 더해져 <code className="text-sky-300">17종</code>이며, 실제 선수 데이터의 헤어는 바꾸지 않고 새로 생성되는 일부 선수에게만 나옵니다. 키 큰 선수의 높은 머리도 등 보이는 각도에서 잘리지 않습니다. 패스 · 슈팅 · 발리 · 헤더 · 연계 패스와 골키퍼의 다이빙 · 캐치 · 펀칭은 준비 자세에서 빠르게 휘두른 뒤 공에 닿는 프레임을 약 <code className="text-sky-300">1.7프레임</code> 길게 보여 주고 회복하며, 공이 발에 닿는 순간과 골키퍼가 공을 잡는 순간은 예전과 같습니다. 스로인 · 일어나기는 예전처럼 고르게 재생됩니다(개인기 터치 멈춤은 v12.74). 전력 질주는 상체를 더 숙이고 팔을 크게 흔들고, 다리가 길어진 만큼 걸음마다 다리 각도를 줄여 발 미끄러짐은 그대로 0입니다. 감독은 여자 감독의 눈을 짙은 갈색 눈동자와 따뜻한 반짝임으로 바꾸고 속눈썹 · 갸름한 턱선 · 어깨 · 허리 · 골반선을 다듬었으며, 남자 감독은 눈매와 턱선을 또렷하게 했습니다. 감독 꾸미기 항목과 4방향 걸음은 모두 그대로이고, 클럽하우스에서 선수와 감독은 같은 바닥선에 섭니다. 모두 화면 전용이라 경기 결과에 영향이 없습니다.
+                <strong className="text-emerald-300">선수 · 감독 도트 리디자인 · 동작 타이밍:</strong> 2D 경기 선수는 같은 칸 안에서 발 위치를 4줄 내려 키가 커지고, 허벅지 · 정강이 · 팔이 길어지고 어깨가 넓어진 운동선수 체형이 되었습니다(S &lt; M &lt; L 키 순서 · 피부 · 헤어 · 수염 · 유니폼은 그대로). 머리는 <code className="text-sky-300">20행</code>으로 한 줄 길어져 광대에서 턱으로 좁아지는 턱선과 목이 보이고, 눈썹 · 콧대 · 입이 진해졌습니다. 헤어는 <strong className="text-white">컬리 하이톱 · 맨번 · 헤어밴드</strong>가 더해져 <code className="text-sky-300">17종</code>이며, 실제 선수 데이터의 헤어는 바꾸지 않고 새로 생성되는 일부 선수에게만 나옵니다. 키 큰 선수의 높은 머리도 등 보이는 각도에서 잘리지 않습니다. 패스 · 슈팅 · 발리 · 헤더 · 연계 패스와 골키퍼의 다이빙 · 캐치 · 펀칭은 준비 자세에서 빠르게 휘두른 뒤 공에 닿는 프레임을 약 <code className="text-sky-300">1.7프레임</code> 길게 보여 주고 회복하며, 공이 발에 닿는 순간과 골키퍼가 공을 잡는 순간은 예전과 같습니다. 스로인 · 일어나기는 예전처럼 고르게 재생됩니다. 전력 질주는 상체를 더 숙이고 팔을 크게 흔들고, 다리가 길어진 만큼 걸음마다 다리 각도를 줄여 발 미끄러짐은 그대로 0입니다. 감독은 여자 감독의 눈을 짙은 갈색 눈동자와 따뜻한 반짝임으로 바꾸고 속눈썹 · 갸름한 턱선 · 어깨 · 허리 · 골반선을 다듬었으며, 남자 감독은 눈매와 턱선을 또렷하게 했습니다. 감독 꾸미기 항목과 4방향 걸음은 모두 그대로이고, 클럽하우스에서 선수와 감독은 같은 바닥선에 섭니다. 모두 화면 전용이라 경기 결과에 영향이 없습니다.
               </div>
               <div>
-                <strong className="text-emerald-300">원정 다득점 · 별 조건 재조정 (v12.72):</strong> 스토리 모드의 <strong className="text-white">2021-22 시즌 이전 UCL</strong>(03-04 · 07-08 · 09-10 · 13-14 · 18-19)은 당시 규정대로 두 경기 합산이 같으면 <strong className="text-white">원정 골이 많은 팀</strong>이 올라갑니다. 연장전에 넣은 원정 골도 세고, 합산과 원정 골까지 같을 때만 연장전 · 승부차기로 갑니다. 2차전 중계의 합산 배너에 <code className="text-amber-300">원정 다득점</code> 표시와 원정 골 우위 · 열세가 나오고, 대진표와 경기 상세에는 원정 골로 갈린 경기에 배지가 붙습니다. 싱글 시즌 · 멀티 리그의 UCL은 지금처럼 합산이 같으면 연장전이고, 이 업데이트 전에 시작한 스토리 UCL은 시작할 때의 규정을 그대로 씁니다. 별 조건은 시나리오마다 시즌을 여러 번 시뮬레이션해 다시 맞췄습니다. 시즌을 넘기기만 해도 따이던 별은 누구를 집중 육성하고 어떻게 지휘하느냐가 필요하도록 올렸고(레스터 · 레버쿠젠 ★2 <code className="text-sky-300">3인방 중 2명 각성</code>, 토트넘 ★2 DESK 리그 공격P <code className="text-sky-300">100</code>, 맨유 ★2 박지성 공격P <code className="text-sky-300">20</code>, 인테르 ★2 트리오 <code className="text-sky-300">90</code> · 밀리토 <code className="text-sky-300">28골</code>), 거의 불가능하던 아스널은 ★2 <code className="text-sky-300">3패 이하 리그 우승</code>, ★3 <code className="text-sky-300">무패 우승 또는 리그 · UCL 더블</code>로 바꿨습니다. 난이도 표기는 측정한 우승 확률에 맞춰 인테르 <strong className="text-emerald-300">도전</strong>, 아스널 · 맨유 · 아틀레티코 · 레버쿠젠 <strong className="text-amber-300">어려움</strong>, 레스터 · 토트넘 <strong className="text-rose-300">극한</strong>입니다. 도감 별은 실제로 딴 별 자리에 불이 들어오고(예전 기록은 그대로), 스토리의 빠른 선발은 집중 육성 선수를 주 포지션 칸이 있으면 벤치로 빼지 않습니다. 결산에는 실제 그 시즌의 리그 순위 · 승점과 내 시즌을 나란히 보여 주고, UCL이 없는 시나리오도 시즌 최우수 선수 · 베스트 XI가 나옵니다.
+                <strong className="text-emerald-300">원정 다득점 · 별 조건 재조정:</strong> 스토리 모드의 <strong className="text-white">2021-22 시즌 이전 UCL</strong>(03-04 · 07-08 · 09-10 · 13-14 · 18-19)은 당시 규정대로 두 경기 합산이 같으면 <strong className="text-white">원정 골이 많은 팀</strong>이 올라갑니다. 연장전에 넣은 원정 골도 세고, 합산과 원정 골까지 같을 때만 연장전 · 승부차기로 갑니다. 2차전 중계의 합산 배너에 <code className="text-amber-300">원정 다득점</code> 표시와 원정 골 우위 · 열세가 나오고, 대진표와 경기 상세에는 원정 골로 갈린 경기에 배지가 붙습니다. 싱글 시즌 · 멀티 리그의 UCL은 지금처럼 합산이 같으면 연장전이고, 이 업데이트 전에 시작한 스토리 UCL은 시작할 때의 규정을 그대로 씁니다. 별 조건은 시나리오마다 시즌을 여러 번 시뮬레이션해 다시 맞췄습니다. 시즌을 넘기기만 해도 따이던 별은 누구를 집중 육성하고 어떻게 지휘하느냐가 필요하도록 올렸고(레스터 · 레버쿠젠 ★2 <code className="text-sky-300">3인방 중 2명 각성</code>, 토트넘 ★2 DESK 리그 공격P <code className="text-sky-300">100</code>, 맨유 ★2 박지성 공격P <code className="text-sky-300">20</code>, 인테르 ★2 트리오 <code className="text-sky-300">90</code> · 밀리토 <code className="text-sky-300">28골</code>), 거의 불가능하던 아스널은 ★2 <code className="text-sky-300">3패 이하 리그 우승</code>, ★3 <code className="text-sky-300">무패 우승 또는 리그 · UCL 더블</code>로 바꿨습니다. 난이도 표기는 측정한 우승 확률에 맞춰 인테르 <strong className="text-emerald-300">도전</strong>, 아스널 · 맨유 · 아틀레티코 · 레버쿠젠 <strong className="text-amber-300">어려움</strong>, 레스터 · 토트넘 <strong className="text-rose-300">극한</strong>입니다. 도감 별은 실제로 딴 별 자리에 불이 들어오고(예전 기록은 그대로), 스토리의 빠른 선발은 집중 육성 선수를 주 포지션 칸이 있으면 벤치로 빼지 않습니다. 결산에는 실제 그 시즌의 리그 순위 · 승점과 내 시즌을 나란히 보여 주고, UCL이 없는 시나리오도 시즌 최우수 선수 · 베스트 XI가 나옵니다.
               </div>
               <div>
-                <strong className="text-emerald-300">편을 아는 관중 · 휘슬 없는 골킥 (v12.71):</strong> 경기장 관중은 <strong className="text-white">홈 팀 편</strong>입니다. 홈 팀 골에는 함성 뒤 박수와 환호가 이어지고, 원정 팀 골에는 오른쪽 구석 원정석만 환호하며 홈 관중석은 잠시 조용해졌다가 약 <code className="text-sky-300">12초</code>에 걸쳐 돌아옵니다(내 팀이 원정이면 원정석 소리가 더 크고, 결승은 중립 구장이라 양쪽 모두 자기 골에 함성). 홈 팀 슈팅이 빗나가거나 막히면 기회가 컸던 만큼 크게 아쉬워하고, 원정 팀이 놓치면 안도의 한숨이 나옵니다. 홈 팀 선수가 카드를 받거나 오프사이드에 걸리면 야유, 원정 팀이면 환호, 홈 팀 코너킥에는 박수가 나옵니다. 실제 더비 <code className="text-sky-300">16</code>개(맨체스터 · 머지사이드 · 북런던 · 엘 클라시코 · 마드리드 · 밀라노 · 로마 · 레비어더비 · 데어 클라시커 · 르 클라시크 등)와 빅매치 · 결승은 더 크게 울리고 원정 골에는 야유가 뒤따릅니다. <code className="text-amber-300">80분</code> 이후 홈 팀이 한두 골 앞서면 경기를 끝내라는 휘파람, 비기거나 한 골 지면 응원 박수가 약 <code className="text-sky-300">22초</code>마다 나옵니다(1배속). 골킥 · 스로인 · 코너킥에는 휘슬이 울리지 않고, 반칙 · 오프사이드는 짧게, 페널티킥 · 전반 종료는 길게, 경기 종료는 가장 길게 불며 휘슬은 골 함성보다 작습니다. 헤더는 늘 헤더 소리가 납니다. 2배속은 관중 소리 끝이 짧고, 4배속은 골 · 큰 기회 · 야유 같은 큰 장면만 짧게 들립니다. 각성 팝업에도 짧은 효과음이 나옵니다(소리가 켜져 있고 이전에 경기 중계로 소리가 한 번 켜졌을 때). 소리는 화면을 처음 누를 때 켜지고, 다른 탭으로 가면 멈춥니다. 아이폰 무음 모드에서는 들리지 않을 수 있습니다. 소리는 화면 전용이라 경기 결과에 영향이 없습니다.
+                <strong className="text-emerald-300">편을 아는 관중 · 휘슬 없는 골킥:</strong> 경기장 관중은 <strong className="text-white">홈 팀 편</strong>입니다. 홈 팀 골에는 함성 뒤 박수와 환호가 이어지고, 원정 팀 골에는 오른쪽 구석 원정석만 환호하며 홈 관중석은 잠시 조용해졌다가 약 <code className="text-sky-300">12초</code>에 걸쳐 돌아옵니다(내 팀이 원정이면 원정석 소리가 더 크고, 결승은 중립 구장이라 양쪽 모두 자기 골에 함성). 홈 팀 슈팅이 빗나가거나 막히면 기회가 컸던 만큼 크게 아쉬워하고, 원정 팀이 놓치면 안도의 한숨이 나옵니다. 홈 팀 선수가 카드를 받거나 오프사이드에 걸리면 야유, 원정 팀이면 환호, 홈 팀 코너킥에는 박수가 나옵니다. 실제 더비 <code className="text-sky-300">16</code>개(맨체스터 · 머지사이드 · 북런던 · 엘 클라시코 · 마드리드 · 밀라노 · 로마 · 레비어더비 · 데어 클라시커 · 르 클라시크 등)와 빅매치 · 결승은 더 크게 울리고 원정 골에는 야유가 뒤따릅니다. <code className="text-amber-300">80분</code> 이후 홈 팀이 한두 골 앞서면 경기를 끝내라는 휘파람, 비기거나 한 골 지면 응원 박수가 약 <code className="text-sky-300">22초</code>마다 나옵니다(1배속). 골킥 · 스로인 · 코너킥에는 휘슬이 울리지 않고, 반칙 · 오프사이드는 짧게, 페널티킥 · 전반 종료는 길게, 경기 종료는 가장 길게 불며 휘슬은 골 함성보다 작습니다. 헤더는 늘 헤더 소리가 납니다. 2배속은 관중 소리 끝이 짧고, 4배속은 골 · 큰 기회 · 야유 같은 큰 장면만 짧게 들립니다. 각성 팝업에도 짧은 효과음이 나옵니다(소리가 켜져 있고 이전에 경기 중계로 소리가 한 번 켜졌을 때). 소리는 화면을 처음 누를 때 켜지고, 다른 탭으로 가면 멈춥니다. 아이폰 무음 모드에서는 들리지 않을 수 있습니다. 소리는 화면 전용이라 경기 결과에 영향이 없습니다.
               </div>
               <div>
-                <strong className="text-emerald-300">구단마다 다른 골키퍼 · 잘리지 않는 머리카락 (v12.70):</strong> 땋은 머리 · 묶은 머리 · 레게 머리 · 긴 머리 · 삐죽 머리는 달리거나 몸을 돌릴 때 머리끝이 몸에서 살짝 떨어져 보이면 통째로 지워지던 문제를 고쳐, 이제 최대 <code className="text-sky-300">3px</code>의 짧은 틈을 그 머리카락 색으로 이어 붙입니다(지워지는 머리카락 <code className="text-sky-300">0px</code>). 골키퍼 유니폼은 거의 모든 구단이 같은 노랑(노란 구단은 잔디와 같은 초록)이던 것을 바꿔 구단 색에서 고른 6가지(노랑 · 주황 · 분홍 · 보라 · 검정 · 회색) 중 하나를 입고, 장갑 손목도 그 색입니다. 같은 구단은 늘 같은 색이고 잔디색 · 내 팀 표시(하늘색)와는 겹치지 않습니다. 축구화는 내 팀 표시와 같은 하늘색을 빼고 흰색 · 검정 · 장미 · 금색 · 주황 중 양말과 충분히 다른 색으로 선수마다 다르게 신고, 선수 데이터에 없는 등번호를 지어내지 않도록 등에는 이름 줄만 남겼습니다. 노랑 · 흰 유니폼의 가슴 엠블럼은 남색으로 바뀌어 잘 보입니다. 각성 팝업에는 각성한 선수 본인이 무대 조명 아래 등을 보인 역광 실루엣으로 서서히 나타납니다(움직임 줄이기 설정이면 멈춘 한 장면). 휘슬이 분 뒤 화면 위아래로 걷는 걸음도 실제 화면 속도에 맞춰 더 이상 두 배로 빨리 걷지 않습니다.
+                <strong className="text-emerald-300">구단마다 다른 골키퍼 · 잘리지 않는 머리카락:</strong> 땋은 머리 · 묶은 머리 · 레게 머리 · 긴 머리 · 삐죽 머리는 달리거나 몸을 돌릴 때 머리끝이 몸에서 살짝 떨어져도 짧은 틈을 머리카락 색으로 이어 붙여 잘리지 않습니다. 골키퍼는 구단 색에서 고른 6가지(노랑 · 주황 · 분홍 · 보라 · 검정 · 회색) 중 하나를 입고, 장갑 손목도 그 색입니다. 같은 구단은 늘 같은 색이고 잔디색 · 내 팀 표시(하늘색)와는 겹치지 않습니다. 축구화는 내 팀 표시와 같은 하늘색을 빼고 흰색 · 검정 · 장미 · 금색 · 주황 중 양말과 충분히 다른 색으로 선수마다 다르게 신고, 등에는 이름 줄만 있습니다. 노랑 · 흰 유니폼의 가슴 엠블럼은 남색이라 잘 보입니다. 각성 팝업에는 각성한 선수 본인이 무대 조명 아래 등을 보인 역광 실루엣으로 서서히 나타납니다(움직임 줄이기 설정이면 멈춘 한 장면). 휘슬이 분 뒤 걷는 걸음도 화면 속도에 맞춥니다.
               </div>
               <div>
-                <strong className="text-emerald-300">개인기 뒤에도 이어지는 질주 (v12.69):</strong> 개인기로 수비를 제친 선수는 더 이상 도착 지점에서 브레이크를 밟지 않습니다. 몸은 자기 최고 속도(속도(PAC) · 체력) 이상으로 움직이지 않고, 마지막 터치는 나아갈 방향으로 한 걸음 더 길게 밀어 두며, 제친 뒤 <code className="text-sky-300">1.4초</code> 동안 빠져나온 속도를 지키다 부드러운 곡선으로 <code className="text-sky-300">90%</code>까지만 내려옵니다(멈췄다 나오는 동작도 최고 속도의 <code className="text-sky-300">72%</code> 이상으로 출발). 같은 볼 마스터리 터치도 <strong className="text-white">잘하는 선수일수록</strong> 공이 더 가깝게 붙고(터치 크기 약 <code className="text-sky-300">0.86~1.14배</code>) 더 빨리 끝나며 수비 반대쪽으로 더 날카롭게 꺾입니다. 어떤 터치를 고를지는 압박 · 수비수 위치 · 속도의 연속 곡선이라 정해진 속도 선이 없습니다. <strong className="text-white">치달</strong>: 앞이 비어 있고(가장 가까운 상대가 약 <code className="text-sky-300">4m</code> 밖에서부터 서서히, <code className="text-sky-300">11m</code> 밖이면 온전히) 그 상대보다 빠른 선수가 전력으로 달릴 때는 공을 최대 <code className="text-sky-300">4.5m</code> 더 길게 치고 달려 나갑니다. 속도 차이 · 빈 공간 · 달리는 속도에 따라 연속으로 길어지고, 수비수가 가까우면 늘 짧게 칩니다.
+                <strong className="text-emerald-300">개인기 뒤에도 이어지는 질주:</strong> 개인기로 수비를 제친 선수는 더 이상 도착 지점에서 브레이크를 밟지 않습니다. 몸은 자기 최고 속도(속도(PAC) · 체력) 이상으로 움직이지 않고, 마지막 터치는 나아갈 방향으로 한 걸음 더 길게 밀어 두며, 제친 뒤 <code className="text-sky-300">1.4초</code> 동안 빠져나온 속도를 지키다 부드러운 곡선으로 <code className="text-sky-300">90%</code>까지만 내려옵니다(멈췄다 나오는 동작도 최고 속도의 <code className="text-sky-300">72%</code> 이상으로 출발). 같은 볼 마스터리 터치도 <strong className="text-white">잘하는 선수일수록</strong> 공이 더 가깝게 붙고(터치 크기 약 <code className="text-sky-300">0.86~1.14배</code>) 더 빨리 끝나며 수비 반대쪽으로 더 날카롭게 꺾입니다. 어떤 터치를 고를지는 압박 · 수비수 위치 · 속도의 연속 곡선이라 정해진 속도 선이 없습니다. <strong className="text-white">치달</strong>: 앞이 비어 있고(가장 가까운 상대가 약 <code className="text-sky-300">4m</code> 밖에서부터 서서히, <code className="text-sky-300">11m</code> 밖이면 온전히) 그 상대보다 빠른 선수가 전력으로 달릴 때는 공을 최대 <code className="text-sky-300">4.5m</code> 더 길게 치고 달려 나갑니다. 속도 차이 · 빈 공간 · 달리는 속도에 따라 연속으로 길어지고, 수비수가 가까우면 늘 짧게 칩니다.
               </div>
               <div>
-                <strong className="text-emerald-300">상시 볼 마스터리 · 압박 탈출 (v12.59):</strong> 공을 가진 선수는 수비수가 가까이 붙을수록(<code className="text-sky-300">1.2m</code>에서 가장 · <code className="text-sky-300">7.5m</code> 밖은 없음) 평소 터치를 마스터리 터치로 바꿉니다. 얼마나 자주인지는 드리블 · 침착성 · 판단(IQ) · 속도를 섞은 기술 점수의 곡선이고(정해진 선 없음), 방식은 네 가지가 선수마다 섞입니다. 작은 체구 · 드리블 · 속도의 <strong className="text-white">자석 터치</strong>(발에 붙는 터치 · 어깨 속임 · 슬라롬 · 슬라이딩 넘기), 강한 몸의 <strong className="text-white">낮은 무게중심</strong>(엉덩이로 버티며 굴리기 · 대각선 폭발), 윙어 · 10번 플레이스타일의 <strong className="text-white">리듬</strong>(발바닥 끌기 · 헛다리), 판단 · 침착성 · 패스가 좋은 미드필더의 <strong className="text-white">압박 탈출</strong>(돌아야 할 각도에 따라 아웃사이드 훅 · 발바닥 피벗 · 회전 턴, 빠르게 달려드는 압박은 공을 세워 흘려보내는 라 파우사)입니다. 터치는 늘 수비수 반대쪽으로 공을 틀고, 1대1을 이긴 좋은 선수는 자기 방식으로 빠져나갑니다. 1대1의 승패 계산은 그대로라 압박하던 선수가 따라와 뺏을 수 있고, 서툰 수비수는 거의 쓰지 않습니다.
+                <strong className="text-emerald-300">상시 볼 마스터리 · 압박 탈출:</strong> 공을 가진 선수는 수비수가 가까이 붙을수록(<code className="text-sky-300">1.2m</code>에서 가장 · <code className="text-sky-300">7.5m</code> 밖은 없음) 평소 터치를 마스터리 터치로 바꿉니다. 얼마나 자주인지는 드리블 · 침착성 · 판단(IQ) · 속도를 섞은 기술 점수의 곡선이고(정해진 선 없음), 방식은 네 가지가 선수마다 섞입니다. 작은 체구 · 드리블 · 속도의 <strong className="text-white">자석 터치</strong>(발에 붙는 터치 · 어깨 속임 · 슬라롬 · 슬라이딩 넘기), 강한 몸의 <strong className="text-white">낮은 무게중심</strong>(엉덩이로 버티며 굴리기 · 대각선 폭발), 윙어 · 10번 플레이스타일의 <strong className="text-white">리듬</strong>(발바닥 끌기 · 헛다리), 판단 · 침착성 · 패스가 좋은 미드필더의 <strong className="text-white">압박 탈출</strong>(돌아야 할 각도에 따라 아웃사이드 훅 · 발바닥 피벗 · 회전 턴, 빠르게 달려드는 압박은 공을 세워 흘려보내는 라 파우사)입니다. 터치는 늘 수비수 반대쪽으로 공을 틀고, 1대1을 이긴 좋은 선수는 자기 방식으로 빠져나갑니다. 1대1의 승패 계산은 그대로라 압박하던 선수가 따라와 뺏을 수 있고, 서툰 수비수는 거의 쓰지 않습니다.
               </div>
               <div>
-                <strong className="text-amber-300">임팩트 이펙트 · 컷인 감아 차기 · 이중 움직임 (v12.59):</strong> 강슛 · 너클볼 · 발리 · 시저스 · 오버헤드킥은 맞는 순간 충격파가 퍼지고(오버헤드 · 시저스가 가장 크고 세게 찰수록 커짐), 스루패스나 수비수 3명 이상을 지나 <code className="text-sky-300">14m</code> 넘게 전진하는 킬패스는 금빛 궤적, 원터치 패스는 은빛 궤적과 발끝 불꽃, 감아 찬 슈팅은 휘는 리본을 남깁니다. 빠른 컷과 발바닥 턴에는 잔디가 튑니다. 1배속은 전부, 2배속은 핵심만 선명하게, 4배속은 가벼운 4가지만 그리며 경기 계산에는 영향이 없습니다. 안으로 파고드는 성향과 슈팅이 좋은 측면 선수는 하프스페이스의 감아 차기 지점을 더 자주 찾고, 휘는 공은 골키퍼가 한 박자(최대 <code className="text-sky-300">0.1초</code>) 늦게 읽습니다. 측면 크로스 때 박스 안 공격수는 공 쪽으로 나오는 척하다 마커 등 뒤 먼 쪽으로 파고듭니다(판단이 좋은 골잡이일수록 크게).
+                <strong className="text-amber-300">임팩트 이펙트 · 컷인 감아 차기 · 이중 움직임:</strong> 강슛 · 너클볼 · 발리 · 시저스 · 오버헤드킥은 맞는 순간 충격파가 퍼지고(오버헤드 · 시저스가 가장 크고 세게 찰수록 커짐), 스루패스나 수비수 3명 이상을 지나 <code className="text-sky-300">14m</code> 넘게 전진하는 킬패스는 금빛 궤적, 원터치 패스는 은빛 궤적과 발끝 불꽃, 감아 찬 슈팅은 휘는 리본을 남깁니다. 빠른 컷과 발바닥 턴에는 잔디가 튑니다. 1배속은 전부, 2배속은 핵심만 선명하게, 4배속은 가벼운 4가지만 그리며 경기 계산에는 영향이 없습니다. 안으로 파고드는 성향과 슈팅이 좋은 측면 선수는 하프스페이스의 감아 차기 지점을 더 자주 찾고, 휘는 공은 골키퍼가 한 박자(최대 <code className="text-sky-300">0.1초</code>) 늦게 읽습니다. 측면 크로스 때 박스 안 공격수는 공 쪽으로 나오는 척하다 마커 등 뒤 먼 쪽으로 파고듭니다(판단이 좋은 골잡이일수록 크게).
               </div>
               <div>
-                <strong className="text-emerald-300">2D 3단 중계 뷰 (📺 광각 TV ↔ 🎥 액션 줌 ↔ ⚪ 전술 바둑알):</strong> 상단 3단 토글로 <strong className="text-white">광각 TV 중계</strong>(기본 · 1600×780 2.14:1 FIFA 비례 11v11 광각 피치에서 빌드업 대형과 반대편 전환 조망 · 1,775명+ 고유 외형 <code className="text-emerald-300">64×64</code> 고해상 운동선수 체형 SD 도트(1:1 배율 · 픽셀 보간 없음 · 머리 <code className="text-emerald-300">20×20</code> · 따뜻한 4단 피부 6톤 · 턱선/상의·반바지 밑단 구조선 · 3칸 눈과 눈썹의 눈매 5종 &amp; 동작 연동 4종 표정 · 얼굴형 3종 턱선 · 스포츠컷 페이드와 바리깡 까까머리 · 컬리 하이톱 · 맨번 · 헤어밴드를 포함한 헤어 17종 · 턱선을 따라 자라는 실존 선수 수염 161명 · 거리 비례 걸음/킥 스미어) · 전 140종 <code className="text-emerald-300">1076</code>프레임(102종 8프레임 + 30종 6프레임 + 8종 10프레임 · 끝까지 붙는 마지막 수비수의 어깨 부딪힘 · 역동작에 미끄러져 주저앉거나 앞으로 넘어진 뒤 허둥지둥 일어나 다시 쫓기 · 압박을 벗기는 몸 속임·깊게 버티기·반대로 치는 첫 터치·홉 피벗 트래핑·태클 위로 띄우기·패스 속임·폭발 가속 · 상시 볼 마스터리 12동작(자석 터치/어깨 속임/슬라롬/태클 넘기/엉덩이로 버티며 굴리기/대각선 폭발/발바닥 끌기/리듬 헛다리/아웃사이드 훅/발바닥 피벗/라 파우사/회전 턴) · 몸을 날려 품에 안는 다이빙 캐치 · 슈팅 앞에 발을 뻗는 블록 · 오버헤드킥 · 무릎 슬라이딩 세리머니 · 몸이 솟으면 한 박자 늦게 따라오는 머리와 척추 · 반칙 뒤 일어나기 · 통통 튀는 옆걸음 홉 · 옆으로 뻗기 · 짧은 홉 · 옆으로 받아 세우기 · 개인기 14종 전용 몸동작 · 드리블 컷/솔 롤 턴/가슴 트래핑/GK 스위핑 클리어 · 길게 치고 달리기/공 붙인 질주/추격 질주 고속 걸음 3종 · 힐패스/원터치 플릭/흘려주기 페인트/칩 마무리/몸 날린 밀어넣기/헤더 떨궈주기 연계 동작 6종 · 골키퍼 12동작(좌우 스텝/낮은 공 걷어 올리기/가슴 캐치/공중볼 잡기/펀칭/주저앉으며 막기/1대1 몸 펼치기/굴려 던지기/펀트킥) · 침착한 골키퍼 12동작(슈팅 직전 스플릿 스텝/1대1에서 버티기/크로스바 위로 쳐내기/발바닥으로 세워 유인/차는 척 접기/공 들고 일어나기·걷기·뛰기·튕기기/라인 올리라는 손짓/뛰쳐나가기/뒷걸음 추적) · 연계 6동작(노룩 패스/가슴으로 떨궈주기/아웃프런트 스루패스/떠올려 넘기는 스루패스/주고 돌아 뛰기/슈팅 페인트 뒤 컷백) · 어깨를 맞대고 나란히 달리는 추격 · 파울 5종(걸려 넘어지기/밀려 비틀거리기/늦은 태클/유니폼 잡아끌기/두 손 밀치기) · 골키퍼 배급 4종(공 들고 살피기/오버암 스로/사이드 발리/발밑에 내려놓기) · 세트피스 5종(스크린 블록/니어포스트 헤더 떨궈주기/롱스로/벽 점프/두 손 사인) · 첫 터치 6종(안쪽 전환/바깥발 치고 나가기/발바닥 멈춤/허벅지/공중볼 죽이기/머리로 받아 내리기) · 걸음 6종(둘러보며 걷기/템포 걸음/천천히 노리는 드리블/멈췄다 치고 나가기/디딤 후 꺾기/뒷걸음 추적) · 턴 3종 · 트리벨라/라보나/슬라이딩 패스 · 시저스 발리/다이빙 헤더 · 화려한 동작은 드리블 85 이상 기술자만, 75 미만은 발바닥 멈춤·기본 패스 · 새 동작은 처음 쓰일 때만 굽기) 부드러운 보간 애니메이션 &amp; 시선 쿨다운 · 1·2배속 보폭과 걸음 1:1(디딤발이 움직이는 거리만큼 프레임을 보여 주는 걸음 타이밍 · 발 미끄러짐 없음) · 8방향으로 바라보며 걷기·조깅·달리기·전력 질주를 의도에 맞게 고르는 움직임(속도(PAC)가 높을수록 최고 속도와 첫걸음이 빨라 전력 질주에서 확실히 앞서고(힘·몸싸움·공중볼 경합은 피지컬(PHY)이 따로 맡음), 초속 10m가 넘으면 스피드 라인 · 정말 빠른 선수는 잔상 · 골키퍼 선방과 태클은 몸이 실제로 닿는 거리에서만 · 멈출 때 미리 감속 · 크게 틀 때 디딤발 딛고 재가속 · 공을 보며 물러날 땐 초속 약 4m까지 뒷걸음, 더 빠르면 돌아서 뜀 · 빠른 드리블러는 옆걸음으로 따라가지 않고 돌아서 쫓거나 어깨를 맞대고 나란히 달림 · 몸을 숙이고 머리카락이 뒤로 날리는 전력 질주와 발끝에서 튀는 잔디 · PAS 85 이상의 빠른 땅볼 패스는 옅은 꼬리 · 킬패스는 금빛 궤적, 원터치 패스는 은빛 궤적과 발끝 불꽃 · 감아 찬 슈팅은 휘는 리본 · 강슛·발리·오버헤드킥은 충격파) · 필요한 도트부터 굽는 즉시 킥오프(후반은 전반 도트 재사용) · 한 번의 킥 뒤로는 중력·공기 저항·잔디 마찰·회전·바운스만으로 움직이는 공(실제 거리·속도 기준으로 구르며 잔디에서 느려짐 · 땅볼 패스는 전력 질주의 약 두 배 속도 · 발이 닿을 때만 바뀌는 드리블 · 멀어지면 루즈볼 · 발끝 <code className="text-sky-300">0.026</code> 수신 · 8프레임 받는 동작과 <code className="text-sky-300">88~94%</code> 흡수 첫 터치 · 두 걸음마다 한 번 미는 2박자 드리블 · 드리블·패스·슈팅·튕김을 1/60초 단위 하나의 물리로 움직이고 화면 보정 없이 물리 위치 그대로 그리는 공 · 골대 반사 · 몸에 닿으면 굴절 · 튀는 공은 가슴·허벅지로 바로 받고 양 팀 가장 가까운 1~2명이 첫 프레임부터 낙하 지점으로) · <code className="text-sky-300">16×16</code> 8프레임 고대비 공(공중 최대 <code className="text-sky-300">1.38배</code> · 고속/키패스 궤적 점선) · 실루엣 잔상 &amp; <code className="text-amber-300">1x/2x</code> 주요 장면 픽셀 VFX(세이브 별폭발·돌파 속도선·공기 링·골 축포·임팩트 섬광·골대 스파크) · 디딤·임팩트·착지 프레임에 맞춘 동작 이펙트(스프린트 먼지·킥 아크·헤더 충격파·태클 잔디·다이빙 바람 선·몸싸움 스파크) · 헤더·발리·다이빙·세리머니 화면 체공 &amp; 렌더 전용 마이크로 쉐이크 · 햇살 에메랄드 잔디(홈 구장마다 다른 잔디 무늬 4종 · 결승은 야간 조명과 X자 조명 그림자) · 응원 파도/플래시 관중석 · LED 반짝임 · 4프레임 깃발 · 금속 기둥 · 옆 · 지붕 · 뒷그물의 입체 골대와 스프링 골망 · 실명 역할 알약 배지 · 3층 지연 수비 &amp; 박스 3~4인 공간 전개(크로스가 뜨면 니어포스트·파포스트·페널티 스폿으로 뛰어드는 공격수 · 최전방 공격수는 마지막 수비수 어깨에) · 공 위치에 맞춰 라인 간격을 지키는 팀 블록(공을 가지면 수비 라인이 공 뒤로 올라섬 · 바이라인까지 밀린 깊은 블록은 박스 안까지) · 전술별 압박 시작선 · 3단계 역습 · 킷 충돌(무채색·밝은 유니폼 쌍 포함) 원정팀 자동 교체 &amp; 내 팀 밝은 링(어두운 테두리 · 하늘색 유니폼은 금빛)/머리 위 <code className="text-sky-300">7×4</code> 하늘색 ▼(흰 하이라이트)/패스 수신 ▽/역할·중심축 선수는 늘 보이는 이름 알약(우리 팀 남색 바탕·하늘색 막대·금빛 ★ 중심축 / 상대 와인색 바탕·장밋빛 막대·진홍 ◆ 중심축)/<code className="text-sky-300">내 팀</code> 배지 · 양 팀 공 가진 선수 맥박 링과 방향 화살표 · 슈팅·드리블·1대1 돌파·패스를 성공 확률 × 다음 가치 − 실패 비용 한 기준으로 고르는 선수 판단(IQ·침착성 반영 · IQ가 높을수록 공을 받고 더 빨리 결정하고, 볼 수 있는 패스(시야)는 PAS가 맡음 · 리턴 패스·3자 연결도 같은 기준으로 경쟁하고 레지스타·10번·타깃맨에게 돌려주는 패스는 가산) · 동료 상황과 빈 공간을 함께 읽는 관계형 협업 움직임(압박받는 동료에게 받으러 가기 + 수비 끌고 벌리기 · 1대1 드리블러 공간 비워주기 · 압박 나간 동료 뒷공간 커버 · 프리맨 길목 차단 · 교차 침투 마크 1:1 인계 · IQ가 높을수록 빠르고 정확) &amp; 먼저 뛰고 받는 스루패스(최대 <code className="text-sky-300">0.34</code> · 길목 수비수가 실제로 끊음) · 몸이 닿아야 성립하는 선방·블록·패스 차단 · 하이라이트에서도 공에 먼저 닿은 수비수·골키퍼는 지켜보지 않고 처리하러 들어감(상대가 조금 먼저 닿는 루즈볼은 골문 쪽에서 막아서고, 한참 늦으면 자리를 지킴 · 공격수가 먼저 닿는 길로만 가는 마지막 패스 · 한 발 늦은 태클과 다이빙 · 빗맞은 걷어내기 · 손에서 빠진 공 · 키퍼에서 떨어져 공격수 쪽으로 흐르는 리바운드 · 일어나 다시 몸을 던지는 키퍼) · 스루패스 도착 링 &amp; <code className="text-sky-300">0.36~0.50초</code> 50:50 경합 · 깊은 곳의 크로스·슈팅이 굴절돼야 얻는 코너킥/페널티킥(공 가진 선수 · 공 · 반칙 지점이 모두 페널티 박스 안일 때만)/프리킥(실제 반칙 위치) · 프리킥 3단계(직접 프리킥 벽 3~4명이 함께 점프 · 키퍼 시야를 가리는 스크린 · 벽 넘기는 칩 · 짧게 내준 뒤 슈팅 · 크로스 대형 러너 4명 · 전진 빌드업) · 코너킥 루틴 6종(인스윙 골문 앞 밀집 · 니어포스트 헤더 떨궈주기 · 스크린 미끼 · 짧은 2대1 · 박스 밖 발리 · 깃발 옆 키커의 기습 퀵 코너)과 지역·대인·혼합 수비(인스윙은 키퍼가 골라인에) · 감아 차는 크로스 · 공격 진영 전진 스로인과 피지컬 80 이상 전문가의 니어포스트 롱스로 · 세트피스 첫 패스는 끊기지 않는 길로만(막히면 한 번 받으러 나오기를 기다림) · 박스·아크 밖 페널티킥 대형 · 전·후반과 득점 뒤 자기 진영 킥오프(<code className="text-sky-300">0.40~0.55초</code> 뒤 부드러운 첫 패스 · 선수마다 다른 반응과 가속 · 첫 패스 직후엔 하이라이트가 공을 가져가지 않음 · 득점 뒤엔 짧은 화면 전환 · 전·후반 진영 고정) · 스로인·골킥·코너킥 재개(공 전체가 라인을 완전히 넘어야 아웃 · 한 번 넘어간 공은 휘어 들어와도 아웃 · 실제 이탈 위치 · 마지막으로 건드린 팀 기준 · 골킥은 상대가 지시받은 압박(압박 높이 · 맨투맨 · 압박 반경)을 읽어 짧은 빌드업/측면 풀백에게 띄우는 칩/롱킥 공중볼 경합 중 선택 · 코너킥·스로인 키커는 라인 밖 런오프 잔디에서) · 반칙 장면(몸이 닿아야 부는 휘슬 · 늦은 태클/백태클/뒤에서 걸기/하이킥/홀딩/푸싱/진로 방해/몸싸움을 상황(뒤에서 들어왔는지 · 뚫렸는지 · 역습 속도 · 수비력 · 체력)으로 구분 · 얻어낸 페널티킥 일부는 핸드볼 · 1.5~2.5초 쓰러져 있는 피해자와 두 팔 들어 항의하는 반칙 선수 · 진홍 반칙 지점 링과 피해자·반칙 선수 링 · 공 뒤 대각선을 뛰다 반칙 지점으로 달려와 판정하는 주심(두 팀·골키퍼와 겹치지 않는 유니폼) · 1배속 휘슬 순간 짧은 슬로 · 휘슬 동안 카메라가 반칙 지점을 당겨 비춤) · 파울/카드/세트피스 중계 리본(파울 · 피해자 · 반칙 종류 / 얻어낸 프리킥·페널티킥 · 반칙 종류 / 옐로카드·레드카드 · 반칙 선수) &amp; 휘슬·준비 호흡(휘슬 <code className="text-sky-300">0.85~1.05초</code> · 준비 코너킥 <code className="text-sky-300">1.55초</code>/프리킥 <code className="text-sky-300">1.50초</code>/골킥 <code className="text-sky-300">1.05~1.35초</code>/스로인 <code className="text-sky-300">0.95초</code> · 2배속에서도 데드볼은 1.35배속 체감) · FIFA 규칙 11 오프사이드(골키퍼 포함 뒤에서 두 번째 수비수·공·하프라인 중 골문에 가까운 선 · 패스 순간 판정 · 스로인·골킥·코너킥·페널티킥 제외 · 수비 팀 간접 프리킥) &amp; 결승 지역 박빙 판정의 <code className="text-sky-300">1.8~2.2초</code> VAR 판독(진홍 수비 라인·하늘색 공격수 라인 · 기록의 VAR 취소 골은 NO GOAL) · 볼을 가진 동료를 읽고 패스 직전에 뛰어드는 타이밍 침투(IQ·역할·팀 스타일에 따라 한 박자 일찍 나가 라인을 넘기도 함) &amp; <code className="text-sky-300">0.25~0.55초</code> 전 그림으로 판단하는 패서 · 공격수의 라인 착각과 패스 직전 함께 올라서는 오프사이드 트랩 · 오프사이드 위치에서는 천천히 걸어 돌아오는 공격수 · 수비수가 먼저 닿아도 바로 옆에서 공을 다툰 오프사이드 위치 선수는 깃발(규칙 11 상대 방해) · 뒷공간 스위핑·크로스 캐치·1대1 각 좁히기·손 닿는 루즈볼 즉시 캐치(공격수가 붙으면 바로 걷어내기)·경합 공중볼 펀칭의 능동형 골키퍼 · 잡은 공은 손에 들고(최대 6초 · 그동안 태클 불가) 역습 전환(오버암 스로 · 사이드 발리)/차분한 빌드업(굴려 주기 · 발밑에 내려놓고 짧은 패스)/안전한 펀트 중 전술·스코어·키퍼 능력·우리 진영에 남은 상대 수에 맞춰 배급 · 볼 주변 간격(동료는 약 20m 떨어져 패스 길을 열고 압박하지 않는 수비는 약 16m에서 블록 유지) · 전술별 역압박 시간(게겐프레싱 3.0초 · 점유 2.2초 · 역습 0.9초) · 22명이 함께 쓰는 전술 문법(좌우 측면·하프스페이스·중앙 5개 레인 × 깊이 24구역 · 지그재그 대각 배치 · 빈자리는 IQ 순으로 메우기 · 공 쪽 3대2 수적 우위와 반대편 1대1 · 공격 중에도 뒤에 남기는 수비) &amp; 다섯 가지 전술 색깔(점유: 수비형 미드필더가 센터백 사이로 내려오는 빌드업과 안쪽으로 좁히는 풀백 · 게겐프레싱: 가장 높은 라인과 2~3명 동시 압박 · 역습: 촘촘한 블록 속 하프라인에 남겨 두는 공격수 1~2명 · 측면: 최대 폭 3인 측면 로테이션과 반대편 에이스 · 밸런스: 경기 흐름에 따라 기어 변속) · 빌드업 +1(상대 압박 인원보다 한 명 더 뒤에 남고 발 좋은 골키퍼는 그 한 명으로 셈 · 압박이 가운데면 센터백이 넓게, 측면이면 좁게 · 스리백/라 볼피아나/비대칭 풀백/스톤스 피벗 · 짧은 골킥은 두 센터백이 박스 안에서 벌려 받기 · 침착한 센터백이 발바닥으로 공을 세워 상대를 끌어낸 뒤 그 뒤로 · 1대1로 묶이면 짧게 유인한 뒤 내려오는 9번·측면으로 길게) &amp; 압박 탈출 6원리(곡선 압박 뒤의 빈 동료 · 뛰쳐나온 상대가 비운 자리 · 한 줄 건너 3자 연결 · 미드필더가 비운 틈 · 몸을 열고 받아 원터치 · 측면 45도 지원과 뒷공간 · IQ·패스·침착성·조직력이 높을수록 더 자주, 더 빨리) &amp; 두 가지 압박 체계(게겐프레싱은 스위퍼 1명과 9명의 맨투맨 · 뚫리면 공격수가 늦추고 2·3선은 중간 블록으로 복귀 · 지친 마커는 상대를 놓침 / 나머지 전술은 최전방 공격수가 길을 막는 지역 블록 · 갈 곳이 없어진 상대에게 가장 가까운 선수가 달려들고 다음 선수가 뒤를 메움) · 등 뒤 수비를 읽고 반대쪽으로 도는 첫 터치(드리블 80 · IQ 75 이상, 아니면 발바닥으로 세워 뒤로) · 공이 날아오는 동안 미리 읽는 원터치 연계(2~4회 원터치 · 힐패스 · 플릭 · 흘려주기 페인트 · 헤더 떨궈주기 → 발리 · 키퍼 앞 칩 · 몸 날린 밀어넣기 · 가슴으로 떨궈주기 · 아웃프런트·떠올려 넘기는 스루패스 · 노룩 패스 · 마커를 돌아 뛰는 2대1 · 슈팅 대신 더 좋은 자리의 동료에게 한 번 더 · IQ·패스·슈팅·궁합·조직력이 높을수록 자주 · 정해진 장면이 아니라 선수 판단으로 나옴) · 세트피스 중계 와이프·준비 알약·<code className="text-sky-300">9.15m</code> 스프레이 아크 · 자기 골문 앞 압박 시 걷어내기 · 각 없는 자리 슈팅 금지 · 선방/블록/빗나감/골대로 갈리는 슈팅 결과 · <code className="text-amber-300">72분</code> 이후 지고 있는 팀의 승부수와 <code className="text-amber-300">78분</code> 이후 리드 지키기 · 옐로카드·레드카드를 받는 선수가 공 가진 상대에게 직접 달려들어 몸이 닿는 순간 휘슬(그 시간 안에 기회가 없으면 리본만 · 퇴장당한 선수는 터치라인 밖으로 걸어 나가 그 하프의 공·세트피스에서 빠짐) · <code className="text-amber-300">2.35초</code> 골 세리머니 · 패스 오차·첫 터치·몸싸움·골키퍼 캐치·슈팅 정확도는 능력치와 체력이 결정(패스는 대부분 노린 곳 근처로 가고 크게 빗나가는 패스는 드묾 · 약팀도 공을 쉽게 내주지 않고, 자기 진영에서 몰리면 닿는 거리의 앞쪽 동료에게, 없으면 측면으로 길게 걷어냄) · 하단 중앙 슬림 22인 레이더), <strong className="text-white">액션 줌 뷰</strong>(근접 돌파·슈팅 클로즈업), <strong className="text-white">전체 전술 바둑알 뷰</strong>를 무중단 전환할 수 있으며, <code className="text-sky-300">2x</code>(<code className="text-emerald-300">36Hz</code> 실크 모션) 및 <code className="text-sky-300">4x</code> 초고속 배속에 맞춰 시인성과 부하를 자동 최적화합니다.
+                <strong className="text-emerald-300">2D 3단 중계 뷰 (광각 TV ↔ 액션 줌 ↔ 전술 바둑알):</strong> 상단 3단 토글로 <strong className="text-white">광각 TV 중계</strong>(기본 · 1600×780 2.14:1 FIFA 비례 11v11 광각 피치에서 빌드업 대형과 반대편 전환 조망 · 1,775명+ 고유 외형 <code className="text-emerald-300">64×64</code> 고해상 운동선수 체형 SD 도트(1:1 배율 · 픽셀 보간 없음 · 머리 <code className="text-emerald-300">20×20</code> · 따뜻한 4단 피부 6톤 · 턱선/상의·반바지 밑단 구조선 · 3칸 눈과 눈썹의 눈매 5종 &amp; 동작 연동 4종 표정 · 얼굴형 3종 턱선 · 스포츠컷 페이드와 바리깡 까까머리 · 컬리 하이톱 · 맨번 · 헤어밴드를 포함한 헤어 17종 · 턱선을 따라 자라는 실존 선수 수염 161명 · 거리 비례 걸음/킥 스미어) · 전 140종 <code className="text-emerald-300">1076</code>프레임(102종 8프레임 + 30종 6프레임 + 8종 10프레임 · 끝까지 붙는 마지막 수비수의 어깨 부딪힘 · 역동작에 미끄러져 주저앉거나 앞으로 넘어진 뒤 허둥지둥 일어나 다시 쫓기 · 압박을 벗기는 몸 속임·깊게 버티기·반대로 치는 첫 터치·홉 피벗 트래핑·태클 위로 띄우기·패스 속임·폭발 가속 · 상시 볼 마스터리 12동작(자석 터치/어깨 속임/슬라롬/태클 넘기/엉덩이로 버티며 굴리기/대각선 폭발/발바닥 끌기/리듬 헛다리/아웃사이드 훅/발바닥 피벗/라 파우사/회전 턴) · 몸을 날려 품에 안는 다이빙 캐치 · 슈팅 앞에 발을 뻗는 블록 · 오버헤드킥 · 무릎 슬라이딩 세리머니 · 몸이 솟으면 한 박자 늦게 따라오는 머리와 척추 · 반칙 뒤 일어나기 · 통통 튀는 옆걸음 홉 · 옆으로 뻗기 · 짧은 홉 · 옆으로 받아 세우기 · 개인기 14종 전용 몸동작 · 드리블 컷/솔 롤 턴/가슴 트래핑/GK 스위핑 클리어 · 길게 치고 달리기/공 붙인 질주/추격 질주 고속 걸음 3종 · 힐패스/원터치 플릭/흘려주기 페인트/칩 마무리/몸 날린 밀어넣기/헤더 떨궈주기 연계 동작 6종 · 골키퍼 12동작(좌우 스텝/낮은 공 걷어 올리기/가슴 캐치/공중볼 잡기/펀칭/주저앉으며 막기/1대1 몸 펼치기/굴려 던지기/펀트킥) · 침착한 골키퍼 12동작(슈팅 직전 스플릿 스텝/1대1에서 버티기/크로스바 위로 쳐내기/발바닥으로 세워 유인/차는 척 접기/공 들고 일어나기·걷기·뛰기·튕기기/라인 올리라는 손짓/뛰쳐나가기/뒷걸음 추적) · 연계 6동작(노룩 패스/가슴으로 떨궈주기/아웃프런트 스루패스/떠올려 넘기는 스루패스/주고 돌아 뛰기/슈팅 페인트 뒤 컷백) · 어깨를 맞대고 나란히 달리는 추격 · 파울 5종(걸려 넘어지기/밀려 비틀거리기/늦은 태클/유니폼 잡아끌기/두 손 밀치기) · 골키퍼 배급 4종(공 들고 살피기/오버암 스로/사이드 발리/발밑에 내려놓기) · 세트피스 5종(스크린 블록/니어포스트 헤더 떨궈주기/롱스로/벽 점프/두 손 사인) · 첫 터치 6종(안쪽 전환/바깥발 치고 나가기/발바닥 멈춤/허벅지/공중볼 죽이기/머리로 받아 내리기) · 걸음 6종(둘러보며 걷기/템포 걸음/천천히 노리는 드리블/멈췄다 치고 나가기/디딤 후 꺾기/뒷걸음 추적) · 턴 3종 · 트리벨라/라보나/슬라이딩 패스 · 시저스 발리/다이빙 헤더 · 화려한 동작은 드리블 85 이상 기술자만, 75 미만은 발바닥 멈춤·기본 패스 · 새 동작은 처음 쓰일 때만 굽기) 부드러운 보간 애니메이션 &amp; 시선 쿨다운 · 1·2배속 보폭과 걸음 1:1(디딤발이 움직이는 거리만큼 프레임을 보여 주는 걸음 타이밍 · 발 미끄러짐 없음) · 8방향으로 바라보며 걷기·조깅·달리기·전력 질주를 의도에 맞게 고르는 움직임(속도(PAC)가 높을수록 최고 속도와 첫걸음이 빨라 전력 질주에서 확실히 앞서고(힘·몸싸움·공중볼 경합은 피지컬(PHY)이 따로 맡음), 초속 10m가 넘으면 스피드 라인 · 정말 빠른 선수는 잔상 · 골키퍼 선방과 태클은 몸이 실제로 닿는 거리에서만 · 멈출 때 미리 감속 · 크게 틀 때 디딤발 딛고 재가속 · 공을 보며 물러날 땐 초속 약 4m까지 뒷걸음, 더 빠르면 돌아서 뜀 · 빠른 드리블러는 옆걸음으로 따라가지 않고 돌아서 쫓거나 어깨를 맞대고 나란히 달림 · 몸을 숙이고 머리카락이 뒤로 날리는 전력 질주와 발끝에서 튀는 잔디 · PAS 85 이상의 빠른 땅볼 패스는 옅은 꼬리 · 킬패스는 금빛 궤적, 원터치 패스는 은빛 궤적과 발끝 불꽃 · 감아 찬 슈팅은 휘는 리본 · 강슛·발리·오버헤드킥은 충격파) · 필요한 도트부터 굽는 즉시 킥오프(후반은 전반 도트 재사용) · 한 번의 킥 뒤로는 중력·공기 저항·잔디 마찰·회전·바운스만으로 움직이는 공(실제 거리·속도 기준으로 구르며 잔디에서 느려짐 · 땅볼 패스는 전력 질주의 약 두 배 속도 · 발이 닿을 때만 바뀌는 드리블 · 멀어지면 루즈볼 · 발끝 <code className="text-sky-300">0.026</code> 수신 · 8프레임 받는 동작과 <code className="text-sky-300">88~94%</code> 흡수 첫 터치 · 두 걸음마다 한 번 미는 2박자 드리블 · 드리블·패스·슈팅·튕김을 1/60초 단위 하나의 물리로 움직이고 화면 보정 없이 물리 위치 그대로 그리는 공 · 골대 반사 · 몸에 닿으면 굴절 · 튀는 공은 가슴·허벅지로 바로 받고 양 팀 가장 가까운 1~2명이 첫 프레임부터 낙하 지점으로) · <code className="text-sky-300">16×16</code> 8프레임 고대비 공(공중 최대 <code className="text-sky-300">1.38배</code> · 고속/키패스 궤적 점선) · 실루엣 잔상 &amp; <code className="text-amber-300">1x/2x</code> 주요 장면 픽셀 VFX(세이브 별폭발·돌파 속도선·공기 링·골 축포·임팩트 섬광·골대 스파크) · 디딤·임팩트·착지 프레임에 맞춘 동작 이펙트(스프린트 먼지·킥 아크·헤더 충격파·태클 잔디·다이빙 바람 선·몸싸움 스파크) · 헤더·발리·다이빙·세리머니 화면 체공 &amp; 렌더 전용 마이크로 쉐이크 · 햇살 에메랄드 잔디(홈 구장마다 다른 잔디 무늬 4종 · 결승은 야간 조명과 X자 조명 그림자) · 응원 파도/플래시 관중석 · LED 반짝임 · 4프레임 깃발 · 금속 기둥 · 옆 · 지붕 · 뒷그물의 입체 골대와 스프링 골망 · 실명 역할 알약 배지 · 3층 지연 수비 &amp; 박스 3~4인 공간 전개(크로스가 뜨면 니어포스트·파포스트·페널티 스폿으로 뛰어드는 공격수 · 최전방 공격수는 마지막 수비수 어깨에) · 공 위치에 맞춰 라인 간격을 지키는 팀 블록(공을 가지면 수비 라인이 공 뒤로 올라섬 · 바이라인까지 밀린 깊은 블록은 박스 안까지) · 전술별 압박 시작선 · 3단계 역습 · 킷 충돌(무채색·밝은 유니폼 쌍 포함) 원정팀 자동 교체 &amp; 내 팀 밝은 링(어두운 테두리 · 하늘색 유니폼은 금빛)/머리 위 <code className="text-sky-300">7×4</code> 하늘색 ▼(흰 하이라이트)/패스 수신 ▽/역할·중심축 선수는 늘 보이는 이름 알약(우리 팀 남색 바탕·하늘색 막대·금빛 ★ 중심축 / 상대 와인색 바탕·장밋빛 막대·진홍 ◆ 중심축)/<code className="text-sky-300">내 팀</code> 배지 · 양 팀 공 가진 선수 맥박 링과 방향 화살표 · 슈팅·드리블·1대1 돌파·패스를 성공 확률 × 다음 가치 − 실패 비용 한 기준으로 고르는 선수 판단(IQ·침착성 반영 · IQ가 높을수록 공을 받고 더 빨리 결정하고, 볼 수 있는 패스(시야)는 PAS가 맡음 · 리턴 패스·3자 연결도 같은 기준으로 경쟁하고 레지스타·10번·타깃맨에게 돌려주는 패스는 가산) · 동료 상황과 빈 공간을 함께 읽는 관계형 협업 움직임(압박받는 동료에게 받으러 가기 + 수비 끌고 벌리기 · 1대1 드리블러 공간 비워주기 · 압박 나간 동료 뒷공간 커버 · 프리맨 길목 차단 · 교차 침투 마크 1:1 인계 · IQ가 높을수록 빠르고 정확) &amp; 먼저 뛰고 받는 스루패스(최대 <code className="text-sky-300">0.34</code> · 길목 수비수가 실제로 끊음) · 몸이 닿아야 성립하는 선방·블록·패스 차단 · 하이라이트에서도 공에 먼저 닿은 수비수·골키퍼는 지켜보지 않고 처리하러 들어감(상대가 조금 먼저 닿는 루즈볼은 골문 쪽에서 막아서고, 한참 늦으면 자리를 지킴 · 공격수가 먼저 닿는 길로만 가는 마지막 패스 · 한 발 늦은 태클과 다이빙 · 빗맞은 걷어내기 · 손에서 빠진 공 · 키퍼에서 떨어져 공격수 쪽으로 흐르는 리바운드 · 일어나 다시 몸을 던지는 키퍼) · 스루패스 도착 링 &amp; <code className="text-sky-300">0.36~0.50초</code> 50:50 경합 · 깊은 곳의 크로스·슈팅이 굴절돼야 얻는 코너킥/페널티킥(공 가진 선수 · 공 · 반칙 지점이 모두 페널티 박스 안일 때만)/프리킥(실제 반칙 위치) · 프리킥 3단계(직접 프리킥 벽 3~4명이 함께 점프 · 키퍼 시야를 가리는 스크린 · 벽 넘기는 칩 · 짧게 내준 뒤 슈팅 · 크로스 대형 러너 4명 · 전진 빌드업) · 코너킥 루틴 6종(인스윙 골문 앞 밀집 · 니어포스트 헤더 떨궈주기 · 스크린 미끼 · 짧은 2대1 · 박스 밖 발리 · 깃발 옆 키커의 기습 퀵 코너)과 지역·대인·혼합 수비(인스윙은 키퍼가 골라인에) · 감아 차는 크로스 · 공격 진영 전진 스로인과 피지컬 80 이상 전문가의 니어포스트 롱스로 · 세트피스 첫 패스는 끊기지 않는 길로만(막히면 한 번 받으러 나오기를 기다림) · 박스·아크 밖 페널티킥 대형 · 전·후반과 득점 뒤 자기 진영 킥오프(<code className="text-sky-300">0.40~0.55초</code> 뒤 부드러운 첫 패스 · 선수마다 다른 반응과 가속 · 첫 패스 직후엔 하이라이트가 공을 가져가지 않음 · 득점 뒤엔 짧은 화면 전환 · 전·후반 진영 고정) · 스로인·골킥·코너킥 재개(공 전체가 라인을 완전히 넘어야 아웃 · 한 번 넘어간 공은 휘어 들어와도 아웃 · 실제 이탈 위치 · 마지막으로 건드린 팀 기준 · 골킥은 상대가 지시받은 압박(압박 높이 · 맨투맨 · 압박 반경)을 읽어 짧은 빌드업/측면 풀백에게 띄우는 칩/롱킥 공중볼 경합 중 선택 · 코너킥·스로인 키커는 라인 밖 런오프 잔디에서) · 반칙 장면(몸이 닿아야 부는 휘슬 · 늦은 태클/백태클/뒤에서 걸기/하이킥/홀딩/푸싱/진로 방해/몸싸움을 상황(뒤에서 들어왔는지 · 뚫렸는지 · 역습 속도 · 수비력 · 체력)으로 구분 · 얻어낸 페널티킥 일부는 핸드볼 · 1.5~2.5초 쓰러져 있는 피해자와 두 팔 들어 항의하는 반칙 선수 · 진홍 반칙 지점 링과 피해자·반칙 선수 링 · 공 뒤 대각선을 뛰다 반칙 지점으로 달려와 판정하는 주심(두 팀·골키퍼와 겹치지 않는 유니폼) · 1배속 휘슬 순간 짧은 슬로 · 휘슬 동안 카메라가 반칙 지점을 당겨 비춤) · 파울/카드/세트피스 중계 리본(파울 · 피해자 · 반칙 종류 / 얻어낸 프리킥·페널티킥 · 반칙 종류 / 옐로카드·레드카드 · 반칙 선수) &amp; 휘슬·준비 호흡(휘슬 <code className="text-sky-300">0.85~1.05초</code> · 준비 코너킥 <code className="text-sky-300">1.55초</code>/프리킥 <code className="text-sky-300">1.50초</code>/골킥 <code className="text-sky-300">1.05~1.35초</code>/스로인 <code className="text-sky-300">0.95초</code> · 2배속에서도 데드볼은 1.35배속 체감) · FIFA 규칙 11 오프사이드(골키퍼 포함 뒤에서 두 번째 수비수·공·하프라인 중 골문에 가까운 선 · 패스 순간 판정 · 스로인·골킥·코너킥·페널티킥 제외 · 수비 팀 간접 프리킥) &amp; 결승 지역 박빙 판정의 <code className="text-sky-300">1.8~2.2초</code> VAR 판독(진홍 수비 라인·하늘색 공격수 라인 · 기록의 VAR 취소 골은 NO GOAL) · 볼을 가진 동료를 읽고 패스 직전에 뛰어드는 타이밍 침투(IQ·역할·팀 스타일에 따라 한 박자 일찍 나가 라인을 넘기도 함) &amp; <code className="text-sky-300">0.25~0.55초</code> 전 그림으로 판단하는 패서 · 공격수의 라인 착각과 패스 직전 함께 올라서는 오프사이드 트랩 · 오프사이드 위치에서는 천천히 걸어 돌아오는 공격수 · 수비수가 먼저 닿아도 바로 옆에서 공을 다툰 오프사이드 위치 선수는 깃발(규칙 11 상대 방해) · 뒷공간 스위핑·크로스 캐치·1대1 각 좁히기·손 닿는 루즈볼 즉시 캐치(공격수가 붙으면 바로 걷어내기)·경합 공중볼 펀칭의 능동형 골키퍼 · 잡은 공은 손에 들고(최대 6초 · 그동안 태클 불가) 역습 전환(오버암 스로 · 사이드 발리)/차분한 빌드업(굴려 주기 · 발밑에 내려놓고 짧은 패스)/안전한 펀트 중 전술·스코어·키퍼 능력·우리 진영에 남은 상대 수에 맞춰 배급 · 볼 주변 간격(동료는 약 20m 떨어져 패스 길을 열고 압박하지 않는 수비는 약 16m에서 블록 유지) · 전술별 역압박 시간(게겐프레싱 3.0초 · 점유 2.2초 · 역습 0.9초) · 22명이 함께 쓰는 전술 문법(좌우 측면·하프스페이스·중앙 5개 레인 × 깊이 24구역 · 지그재그 대각 배치 · 빈자리는 IQ 순으로 메우기 · 공 쪽 3대2 수적 우위와 반대편 1대1 · 공격 중에도 뒤에 남기는 수비) &amp; 다섯 가지 전술 색깔(점유: 수비형 미드필더가 센터백 사이로 내려오는 빌드업과 안쪽으로 좁히는 풀백 · 게겐프레싱: 가장 높은 라인과 2~3명 동시 압박 · 역습: 촘촘한 블록 속 하프라인에 남겨 두는 공격수 1~2명 · 측면: 최대 폭 3인 측면 로테이션과 반대편 에이스 · 밸런스: 경기 흐름에 따라 기어 변속) · 빌드업 +1(상대 압박 인원보다 한 명 더 뒤에 남고 발 좋은 골키퍼는 그 한 명으로 셈 · 압박이 가운데면 센터백이 넓게, 측면이면 좁게 · 스리백/라 볼피아나/비대칭 풀백/스톤스 피벗 · 짧은 골킥은 두 센터백이 박스 안에서 벌려 받기 · 침착한 센터백이 발바닥으로 공을 세워 상대를 끌어낸 뒤 그 뒤로 · 1대1로 묶이면 짧게 유인한 뒤 내려오는 9번·측면으로 길게) &amp; 압박 탈출 6원리(곡선 압박 뒤의 빈 동료 · 뛰쳐나온 상대가 비운 자리 · 한 줄 건너 3자 연결 · 미드필더가 비운 틈 · 몸을 열고 받아 원터치 · 측면 45도 지원과 뒷공간 · IQ·패스·침착성·조직력이 높을수록 더 자주, 더 빨리) &amp; 두 가지 압박 체계(게겐프레싱은 스위퍼 1명과 9명의 맨투맨 · 뚫리면 공격수가 늦추고 2·3선은 중간 블록으로 복귀 · 지친 마커는 상대를 놓침 / 나머지 전술은 최전방 공격수가 길을 막는 지역 블록 · 갈 곳이 없어진 상대에게 가장 가까운 선수가 달려들고 다음 선수가 뒤를 메움) · 등 뒤 수비를 읽고 반대쪽으로 도는 첫 터치(드리블 80 · IQ 75 이상, 아니면 발바닥으로 세워 뒤로) · 공이 날아오는 동안 미리 읽는 원터치 연계(2~4회 원터치 · 힐패스 · 플릭 · 흘려주기 페인트 · 헤더 떨궈주기 → 발리 · 키퍼 앞 칩 · 몸 날린 밀어넣기 · 가슴으로 떨궈주기 · 아웃프런트·떠올려 넘기는 스루패스 · 노룩 패스 · 마커를 돌아 뛰는 2대1 · 슈팅 대신 더 좋은 자리의 동료에게 한 번 더 · IQ·패스·슈팅·궁합·조직력이 높을수록 자주 · 정해진 장면이 아니라 선수 판단으로 나옴) · 세트피스 중계 와이프·준비 알약·<code className="text-sky-300">9.15m</code> 스프레이 아크 · 자기 골문 앞 압박 시 걷어내기 · 각 없는 자리 슈팅 금지 · 선방/블록/빗나감/골대로 갈리는 슈팅 결과 · <code className="text-amber-300">72분</code> 이후 지고 있는 팀의 승부수와 <code className="text-amber-300">78분</code> 이후 리드 지키기 · 옐로카드·레드카드를 받는 선수가 공 가진 상대에게 직접 달려들어 몸이 닿는 순간 휘슬(그 시간 안에 기회가 없으면 리본만 · 퇴장당한 선수는 터치라인 밖으로 걸어 나가 그 하프의 공·세트피스에서 빠짐) · <code className="text-amber-300">2.35초</code> 골 세리머니 · 패스 오차·첫 터치·몸싸움·골키퍼 캐치·슈팅 정확도는 능력치와 체력이 결정(패스는 대부분 노린 곳 근처로 가고 크게 빗나가는 패스는 드묾 · 약팀도 공을 쉽게 내주지 않고, 자기 진영에서 몰리면 닿는 거리의 앞쪽 동료에게, 없으면 측면으로 길게 걷어냄) · 좌하단 슬림 22인 레이더), <strong className="text-white">액션 줌 뷰</strong>(근접 돌파·슈팅 클로즈업), <strong className="text-white">전체 전술 바둑알 뷰</strong>를 무중단 전환할 수 있으며, <code className="text-sky-300">2x</code>(<code className="text-emerald-300">36Hz</code> 실크 모션) 및 <code className="text-sky-300">4x</code> 초고속 배속에 맞춰 시인성과 부하를 자동 최적화합니다.
               </div>
             </div>
+              </div>
+            </details>
           </div>
 
           {/* 5-2. Injury, Stamina & Morale (Shared Engine-Synced Module) */}
@@ -1731,7 +1724,7 @@ export function SystemGuideContent({
               <div className="rounded-md bg-canvas p-2.5">
                 <div className="font-bold text-emerald-300">5대 리그 (38R / 34R)</div>
                 <div className="mt-0.5 text-slate-400">
-                  상위 4팀 UCL 진출 · 34R 리그는 환산 승점(PPG×38)으로 공정 평가
+                  상위 4팀 UCL 진출 · 34R 리그는 환산 승점(경기당 승점×38)으로 공정 평가
                 </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5">
@@ -1756,7 +1749,7 @@ export function SystemGuideContent({
           >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="hud-title hud-title--gold text-[13px]">
-                  3시즌 왕조(Dynasty) 커리어 · 4단계 오프시즌 &amp; 리그 뉴스/여론
+                  3시즌 왕조 커리어 · 4단계 오프시즌 &amp; 리그 뉴스/여론
                 </div>
                 <span className="hud-chip border-amber-400/35 bg-amber-500/15 text-amber-200">
                   딱 3시즌 완결 · 전력 약화 리스크
@@ -1764,14 +1757,14 @@ export function SystemGuideContent({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 1 · 에이징·성장·은퇴 &amp; 이적 브리핑</div>
+                  <div className="font-bold text-white">1단계 · 에이징·성장·은퇴 &amp; 이적 브리핑</div>
                   <div className="text-slate-300">
                     전 리그 나이 +1 · <strong className="text-emerald-300">전 연령 직전 시즌 성적(평점·출전·공격P·클린시트·중상)</strong>이 성장·하락 방어·은퇴 확률에 직결되며, 30대도 맹활약하면 드물게 +1 반등하고 35세 이상도 기량을 지킬 수 있습니다.
                     직전 시즌 <strong className="text-violet-300">⚡꿈틀</strong> 미각성 원석은 <strong className="text-white">OVR +2~+3 스텝업</strong>이 보장되며(새 시즌 나이 30세부터는 확률: 30~31세 +1~+2 또는 유지, 32세 이상도 <strong className="text-amber-200">늦게 핀 꽃</strong> +1 · 노화 방어 · 은퇴 확률 절반), 유럽 5대 리그 구단들도 자연 성장(+1~+3)과 대형 이적으로 세대교체를 진행하며, 직전 시즌 실전에서 맹활약한 21세 이하 고포텐 유망주만 드물게 <strong className="text-white">폭풍 성장(+4~+6)</strong>합니다. 붉은 불꽃 각성은 우리 팀 선수에게만 생깁니다. 구단 전력은 첫 시즌부터 매 시즌 각 구단의 실제 선발 11명으로 매깁니다.
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 2 · 3대 구단 재정 정산 · 계약 만료(재계약 / FA) · 코치 교체</div>
+                  <div className="font-bold text-white">2단계 · 3대 구단 재정 정산 · 계약 만료(재계약 / FA) · 코치 교체</div>
                   <div className="text-slate-300">
                     <strong className="text-emerald-300">① 현실화된 대회 상금</strong>(리그 우승 €172M · 컵 우승 €36M · UCL 리그 페이즈 보너스 + 우승 €82M) +{' '}
                     <strong className="text-amber-300">② 티켓·관중 흥행 수익</strong>(€8~30M: 빅매치·컵/UCL 홈·다득점 화력·스타 파워 연동) +{' '}
@@ -1782,7 +1775,7 @@ export function SystemGuideContent({
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 3 · 성골 유스 아카데미 &amp; 스카우트 리포트 (`? 유스 가이드` 탑재)</div>
+                  <div className="font-bold text-white">3단계 · 성골 유스 아카데미 &amp; 스카우트 리포트 (? 유스 가이드)</div>
                   <div className="text-slate-300">
                     시즌 1 개막부터 현 감독 철학 궁합(약 70% · 1~2명+ 확정), 자연 멀티 포지션(약 75% · 2명+ 확정), <strong className="text-sky-200">우리 스쿼드 다수 국적 연동(1~2명)</strong>을 갖춘 17~19세 <strong className="text-white">OVR 74~80</strong> 성골 유스 3명이 대기하며 <strong className="text-emerald-300">시즌 중 언제든 €0 콜업</strong>할 수 있습니다(일반 원석 74~77 · 1군 유망주 76~78 · <strong className="text-amber-300">희귀 초신성 77~80, 기수당 24% 최대 1명 · 극희귀 최대 95 세대급 천재 포함</strong> · 유일 GK 방출 금지).
                     실제 잠재력 수치는 비공개이며 <strong className="text-sky-200">별점(2.5~5.0)·추정 구간·신뢰도</strong> 스카우트 리포트로 표시됩니다(약 20% 과대/과소 착시 포함 · 1군 실전 <strong className="text-white">0~4G 낮음 → 5~11G 보통 → 12G+ 높음</strong>으로 수렴 · 정점 도달 시 안내 배지 전환).
@@ -1790,19 +1783,19 @@ export function SystemGuideContent({
                   </div>
                 </div>
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
-                  <div className="font-bold text-white">Step 4 · 여름 이적시장 (4탭 현금 영입/매각 · [스쿼드 · 전술] · FA)</div>
+                  <div className="font-bold text-white">4단계 · 여름 이적시장 (4탭 현금 영입/매각 · [스쿼드 · 전술] · FA)</div>
                   <div className="text-slate-300">
                     겨울 시장과 동일한 4탭 구조(여름 오프시즌 정가 · 최소 11명까지 현금 매각/방출 전면 개방 · 최대 18명 유동 · 마감 시 16명+GK 1명+)로 리빌딩하며, <strong className="text-violet-300">[스쿼드 · 전술]</strong> 탭에서 포메이션·라인업·전술까지 바로 정비하고 개막할 수 있습니다.
-                    재계약 결렬·방출 선수가 합류한 <strong className="text-emerald-300">자유계약 FA 풀</strong>(예산 부족 &amp; 15명 이하 시 €0 긴급 FA 자동 활성화)과 <strong className="text-sky-300">5대 리그 95구단 전수 탐색</strong>, 프리시즌 적응기 1경기 완화가 적용됩니다.
+                    재계약 결렬·방출 선수가 합류한 <strong className="text-emerald-300">자유계약 FA 풀</strong>(예산 부족 &amp; 15명 이하 시 €0 긴급 FA 자동 활성화)과 <strong className="text-sky-300">타 구단 {transferClubCount}곳 전수 탐색</strong>, 프리시즌 적응기 1경기 완화가 적용됩니다.
                   </div>
                 </div>
               </div>
               <div className="text-[10.5px] text-slate-400">
-                • <strong className="text-amber-300">빅매치 스포트라이트 (한 시즌 6~8경기 엄선 · 강제 2D 직접 지휘 · Phase 3 매치데이 터널 입장 · 솔로 커리어·왕조)</strong>: 리그 최대 5회 · 시즌 전체 8회 상한(자국 컵 결승·UCL 결승 예외 보장) 및 리그 최소 3라운드 쿨다운(33R+ 1위 vs 2위 승점 3점 차 이내 우승 결정전 예외)으로 평범한 경기는 방해 없이 넘어가고, ① <strong className="text-sky-300">토너먼트 빅매치</strong>(자국 컵 4강/결승 · UCL 4강 2차전/결승) ② <strong className="text-rose-300">월드클래스 복수전</strong>(이탈·하이재킹 OVR 88+ 또는 클래식 레전드, 선수당 시즌 1회) ③ <strong className="text-amber-200">우승 결정전</strong>(14R+ 1위 vs 2위 6점 차 이내 · 22R+ 양 팀 TOP 3 선두 5점 차 이내) ④ <strong className="text-violet-300">리그 MVP 후보 맞대결</strong>(14R+, 양 팀 MVP TOP 5 보유 &amp; 최소 1명 TOP 3, 구단당 시즌 1회) ⑤ <strong className="text-emerald-300">강호 무패 저지전</strong>(10R+, 상대 5위 이내 또는 선발 평균 OVR 84+ 강호 한정 · 상대 6연승/8무패 또는 우리 팀 7연승/10무패)에서만 발동합니다. 스포트라이트 경기는 <strong className="text-amber-200">스킵·자동진행이 잠금</strong>되며 연속 스킵 중 도달 시 직전에 자동 정지해 2D 생중계(1x/2x/4x 배속·하프타임·터치라인 실시간 지시)로 직접 지휘하게 됩니다. 또한 솔로 2D 경기 입장 시 <strong className="text-emerald-300">홈·원정·결승 매치데이 대기실 &amp; 스타디움 터널 RPG</strong>를 거쳐 피치로 입장하거나(모드 설정 <strong className="text-white">모든 2D | 빅매치·토너먼트만 | 끄기</strong> 및 <strong className="text-white">[바로 2D 킥오프]</strong> 1클릭 스킵 지원), UCL 클럽하우스 탭·PC/모바일 기본 확대 추적 카메라(<strong className="text-white">[🗺️ 전체 보기]</strong> 토글)·2배 밀도 배경 타일·자력 부착 야외 드릴까지 함께 즐길 수 있으며 모든 선수 도트·대화창 초상화·유스 초상화·치료실 부상 선수는 경기장과 같은 도트로 실제 선수 기반 고유 외형(신장 S/M/L · 피부톤 · 17종 헤어 · 눈매 · 수염)을 반영합니다.<br />
+                • <strong className="text-amber-300">빅매치 스포트라이트 (한 시즌 6~8경기 엄선 · 강제 2D 직접 지휘 · 매치데이 터널 입장 · 솔로 커리어·왕조)</strong>: 리그 최대 5회 · 시즌 전체 8회 상한(자국 컵 결승·UCL 결승 예외 보장) 및 리그 최소 3라운드 쿨다운(33R+ 1위 vs 2위 승점 3점 차 이내 우승 결정전 예외)으로 평범한 경기는 방해 없이 넘어가고, ① <strong className="text-sky-300">토너먼트 빅매치</strong>(자국 컵 4강/결승 · UCL 4강 2차전/결승) ② <strong className="text-rose-300">월드클래스 복수전</strong>(이탈·하이재킹 OVR 88+ 또는 클래식 레전드, 선수당 시즌 1회) ③ <strong className="text-amber-200">우승 결정전</strong>(14R+ 1위 vs 2위 6점 차 이내 · 22R+ 양 팀 TOP 3 선두 5점 차 이내) ④ <strong className="text-violet-300">리그 MVP 후보 맞대결</strong>(14R+, 양 팀 MVP TOP 5 보유 &amp; 최소 1명 TOP 3, 구단당 시즌 1회) ⑤ <strong className="text-emerald-300">강호 무패 저지전</strong>(10R+, 상대 5위 이내 또는 선발 평균 OVR 84+ 강호 한정 · 상대 6연승/8무패 또는 우리 팀 7연승/10무패)에서만 발동합니다. 스포트라이트 경기는 <strong className="text-amber-200">스킵·자동진행이 잠금</strong>되며 연속 스킵 중 도달 시 직전에 자동 정지해 2D 생중계(1x/2x/4x 배속·하프타임·터치라인 실시간 지시)로 직접 지휘하게 됩니다. 또한 솔로 2D 경기 입장 시 <strong className="text-emerald-300">홈·원정·결승 매치데이 대기실 &amp; 스타디움 터널 RPG</strong>를 거쳐 피치로 입장하거나(모드 설정 <strong className="text-white">항상 | 빅매치만 | 건너뛰기</strong> 및 <strong className="text-white">[바로 2D 킥오프]</strong> 한 번에 건너뛰기 지원), UCL 클럽하우스 탭·PC/모바일 기본 확대 추적 카메라(<strong className="text-white">[전체 보기]</strong> 토글)·2배 밀도 배경 타일·자력 부착 야외 드릴까지 함께 즐길 수 있으며 모든 선수 도트·대화창 초상화·유스 초상화·치료실 부상 선수는 경기장과 같은 도트로 실제 선수 기반 고유 외형(신장 S/M/L · 피부톤 · 17종 헤어 · 눈매 · 수염)을 반영합니다.<br />
                 • <strong className="text-amber-200">매 6라운드 이달의 선수(POTM) / 이달의 감독(MOTM) &amp; 3경기 핫스트릭</strong>: <strong className="text-white">6·12·18·24·30·36R</strong>(18팀은 30R까지) 직전 6라운드 구간 기록만으로 후보(구간 4G+)를 공정 평가해 시상합니다. 유저 선수 POTM 수상 시 3경기 한정 <strong className="text-amber-300">실효 OVR +1 핫스트릭(피치 골드 POTM 배지)</strong>, MOTM 수상 시 <strong className="text-emerald-300">팀 사기 +1</strong>이 적용되며, 수상 이력은 순위·기록 및 결산 리그 어워드에서 열람할 수 있습니다.<br />
-                • <strong className="text-emerald-300">시즌 개막 3탭 브리핑 &amp; 전반기 4탭 중간결산(19R/17R) · 실시간 리그/UCL/발롱도르 배당 타임머신</strong>: 드래프트 직후 최우선으로 열리는 <strong className="text-white">개막 3탭 브리핑</strong>에서 구단·이월 예산·0R 우승 배당·<strong className="text-emerald-200">성골 유스 3인</strong>을 확인하고, 반환점(19R/17R) <strong className="text-white">4탭 전반기 중간결산 스페셜</strong>에서 S~D 총평/팀 지표/4관왕 어워드·배당 타임라인·리그 판도/화제 스토리 3선·겨울 시장 전략 프리뷰를 살펴봅니다. 리그 배당은 전 구단 동일한 <strong className="text-emerald-200">베스트 11 대칭 OVR·진행률 블렌딩</strong>으로 산출되며, <strong className="text-sky-200">UCL 우승 배당</strong>은 34R/38R 경기당 승점(PPG)·득실·우승 여부가 정규화된 <strong className="text-sky-200">자국 리그 성적(60%) + 전력(40%)</strong>을 기준축으로 삼아 라운드 진행과 토너먼트 대진 난이도를 반영합니다. 리그 대시보드 <strong className="text-sky-200">[실시간 배당]</strong>·시즌 결산 <strong className="text-sky-200">[배당 추이]</strong>·챔스 <strong className="text-sky-200">[UCL · 발롱도르 배당]</strong>에서 과거 라운드를 클릭하면 그 시점의 정확한 순위·승무패·득실 및 통합 개인 기록을 그대로 복기할 수 있습니다.<br />
-                • <strong className="text-yellow-300">공동 수상 · 이어지는 배당 그래프 (v12.59)</strong>: 득점 · 도움이 같으면 순위가 같고(1 · 1 · 3), 1위가 여럿이면 <strong className="text-white">득점왕 · 도움왕을 공동 수상</strong>합니다. 골든 글러브도 무실점 경기가 가장 많은 골키퍼 모두가 받고, 트로피 진열장 · 뉴스 · 레거시 기록에 <code className="text-yellow-200">공동</code>으로 남습니다(0골은 득점왕 아님 · 발롱도르와 MVP는 점수제라 한 명). 배당 그래프는 상위 목록에서 잠시 빠진 팀 · 선수도 이어서 그리고, 기록이 비어 있는 옛 세이브의 구간은 점선으로 이어 줍니다.<br />
-                • <strong className="text-amber-200">시즌 중 구단 경영 · 스폰서 · 투자 팝업(15종 · 고밀도 도트 8씬)</strong>: 싱글/3시즌 왕조 전용으로 기존 기자회견·라커룸 이벤트 비율 일부(약 23%, 시즌당 2~4회)를 대체해 등장하며, 발생한 손익은 <strong className="text-emerald-300">시즌 중 이적 예산에 섞이지 않고 시즌 종료 후 오프시즌 Step 2 정산에 일괄 반영</strong>됩니다.<br />
+                • <strong className="text-emerald-300">시즌 개막 3탭 브리핑 &amp; 전반기 4탭 중간결산(19R/17R) · 실시간 리그/UCL/발롱도르 배당 타임머신</strong>: 드래프트 직후 최우선으로 열리는 <strong className="text-white">개막 3탭 브리핑</strong>에서 구단·이월 예산·0R 우승 배당·<strong className="text-emerald-200">성골 유스 3인</strong>을 확인하고, 반환점(19R/17R) <strong className="text-white">4탭 전반기 중간결산 스페셜</strong>에서 S~D 총평/팀 지표/4관왕 어워드·배당 타임라인·리그 판도/화제 스토리 3선·겨울 시장 전략 프리뷰를 살펴봅니다. 리그 배당은 전 구단 동일한 <strong className="text-emerald-200">베스트 11 대칭 OVR·진행률 블렌딩</strong>으로 산출되며, <strong className="text-sky-200">UCL 우승 배당</strong>은 34R/38R 경기당 승점(PPG)·득실·우승 여부가 정규화된 <strong className="text-sky-200">자국 리그 성적(60%) + 전력(40%)</strong>을 기준축으로 삼아 라운드 진행과 토너먼트 대진 난이도를 반영합니다. 리그 대시보드 <strong className="text-sky-200">[실시간 배당]</strong>·시즌 결산 <strong className="text-sky-200">[배당 추이]</strong>·챔피언스리그 <strong className="text-sky-200">[실시간 배당]</strong>에서 과거 라운드를 누르면 그 시점의 정확한 순위·승무패·득실 및 통합 개인 기록을 그대로 복기할 수 있습니다.<br />
+                • <strong className="text-yellow-300">공동 수상 · 이어지는 배당 그래프</strong>: 득점 · 도움이 같으면 순위가 같고(1 · 1 · 3), 1위가 여럿이면 <strong className="text-white">득점왕 · 도움왕을 공동 수상</strong>합니다. 골든 글러브도 무실점 경기가 가장 많은 골키퍼 모두가 받고, 트로피 진열장 · 뉴스 · 레거시 기록에 <code className="text-yellow-200">공동</code>으로 남습니다(0골은 득점왕 아님 · 발롱도르와 MVP는 점수제라 한 명). 배당 그래프는 상위 목록에서 잠시 빠진 팀 · 선수도 이어서 그리고, 기록이 비어 있는 옛 세이브의 구간은 점선으로 이어 줍니다.<br />
+                • <strong className="text-amber-200">시즌 중 구단 경영 · 스폰서 · 투자 팝업(15종 · 고밀도 도트 8씬)</strong>: 싱글/3시즌 왕조 전용으로 기존 기자회견·라커룸 이벤트 비율 일부(약 23%, 시즌당 2~4회)를 대체해 등장하며, 발생한 손익은 <strong className="text-emerald-300">시즌 중 이적 예산에 섞이지 않고 시즌 종료 후 오프시즌 2단계 정산에 일괄 반영</strong>됩니다.<br />
                 • <strong className="text-sky-300">홈 구장 흥행 · 팬심 여론 · 이적 떡밥 · 유스 초신성 뉴스</strong>: 연승·다득점·슈퍼스타 활약 시 매진 행렬·암표 폭등 기사가, 연패·빈공이나 과도한 선수단 갈아엎기·원년 핵심 라인 해체 시 팬 이탈 기사가 보도되며, 이적시장 4~5R 전 사전 시드 바겐세일/빅클럽 스카우트 떡밥·아카데미 초신성 급부상·유스 1군 데뷔·6개월 임대·대형 현금 매각도 뉴스·커뮤에 실시간 반영됩니다.<br />
                 • 이적창 종료마다 5대 리그 타 구단 간 대형 이적이 실제 로스터와 뉴스에 반영되고, <strong className="text-rose-300">우리 팀 출신 선수의 라이벌행</strong>은 메인 헤드라인으로 보도됩니다(도트 일러스트 13종).<br />
                 • 리그·UCL 대시보드와 결산의 황금 <strong className="text-amber-300">🏆 트로피함</strong> 버튼(획득 개수·NEW 배지)에서 개인상 5종 포함 진열장을 시즌별로 열람합니다.<br />
@@ -1820,7 +1813,7 @@ export function SystemGuideContent({
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="hud-title hud-title--gold text-[13px]">
-                  명예의 전당 ({historicalCount}팀) · 단일(일일·주간·역대 TOP 30) · 왕조(주간·역대 TOP 30) · 년도별 XI ({eraBestXiCount}팀)
+                  명예의 전당 ({historicalCount}팀) · 단일(일일 TOP {GLOBAL_DAILY_TOP_LIMIT} · 주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT} · 역대 TOP {GLOBAL_ALL_TIME_TOP_LIMIT}) · 왕조(주간·역대 TOP {GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}) · 연도별 XI ({eraBestXiCount}팀)
                 </div>
                 <span className="hud-chip border-amber-400/35 bg-amber-500/15 text-amber-200">
                   자동 등재 {HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ · S+ 7,200+
@@ -1837,7 +1830,7 @@ export function SystemGuideContent({
                 <div className="rounded-md bg-sky-500/8 p-2.5 space-y-1">
                   <div className="font-bold text-sky-300">드림 매치 (셀프 매치 포함) &amp; 영구 커리어 프로필</div>
                   <div className="text-slate-300">
-                    역대 클럽 {historicalCount}팀·단일(일일/주간/역대) 랭킹·왕조(주간/역대 TOP 30)·년도별 베스트 11 ({eraBestXiCount}팀)뿐 아니라{' '}
+                    역대 클럽 {historicalCount}팀·단일(일일/주간/역대) 랭킹·왕조(주간/역대 TOP {GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT})·연도별 베스트 11 ({eraBestXiCount}팀)뿐 아니라{' '}
                     <strong className="text-amber-300">🏆 내 명전 팀(셀프 드림 매치)</strong>으로 과거 내 명전/왕조 시즌 3 팀과 1대1 대결이 가능하며, 5대 리그 우승·UCL·트레블·왕조 기록이 영구 감독 커리어 프로필에 누적됩니다.
                   </div>
                 </div>
@@ -1890,16 +1883,15 @@ export function SystemGuideContent({
                 단일 시즌 vs 3시즌 왕조 랭킹 엄격 격리 &amp; 주간 초기화 · 역대 영구 누적
               </div>
               <span className="hud-chip border-amber-400/35 bg-amber-500/15 text-amber-200">
-                {HOF_RULE_ERA_V9}+ · 주간 월 00:00 KST · 역대 영구
+                주간 월 00:00 KST · 역대 영구
               </span>
             </div>
-            <p className="text-[11px] text-slate-300">{HOF_RESET_NOTICE_TEXT}</p>
             <div className="text-[10.5px] text-slate-400 space-y-1">
               <div>
-                • <strong className="text-sky-200">단일 시즌 랭킹 (시즌 1 전용):</strong> <strong className="text-amber-200">역대 TOP 30(영구 누적)</strong>과 일일 TOP 20 · 주간(월~일) TOP 10 · 지난 날짜 TOP 3 아카이브는 <strong className="text-white">오직 시즌 1(단판) 기록만 등록</strong>되며 시즌 2~3 기록과 절대 혼합되지 않습니다.
+                • <strong className="text-sky-200">단일 시즌 랭킹 (시즌 1 전용):</strong> <strong className="text-amber-200">역대 TOP {GLOBAL_ALL_TIME_TOP_LIMIT}(영구 누적)</strong>과 일일 TOP {GLOBAL_DAILY_TOP_LIMIT} · 주간(월~일) TOP {GLOBAL_WEEKLY_TOP_LIMIT} · 지난 날짜 TOP {GLOBAL_PAST_DAY_ARCHIVE_LIMIT} 아카이브는 <strong className="text-white">오직 시즌 1(단판) 기록만 등록</strong>되며 시즌 2~3 기록과 절대 혼합되지 않습니다.
               </div>
               <div>
-                • <strong className="text-amber-200">글로벌 왕조 랭킹 (3시즌 완주 전용):</strong> 3시즌을 완주한 커리어는 별도 왕조 테이블에서 <strong className="text-white">주간 왕조 TOP 30(매주 월 00:00 KST 초기화)</strong>과 <strong className="text-amber-200">역대 왕조 TOP 30(영구 누적)</strong>에 동시 도전합니다.
+                • <strong className="text-amber-200">글로벌 왕조 랭킹 (3시즌 완주 전용):</strong> 3시즌을 완주한 커리어는 별도 왕조 테이블에서 <strong className="text-white">주간 왕조 TOP {GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}(매주 월 00:00 KST 초기화)</strong>과 <strong className="text-amber-200">역대 왕조 TOP {GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}(영구 누적)</strong>에 동시 도전합니다.
               </div>
               <div>
                 • <strong className="text-rose-300">공정성 기준:</strong> 드래프트 설정(시즌 1)에서 <strong className="text-slate-200">5대 리그 풀을 모두 체크</strong>한 정상 커리어만 글로벌 단일·왕조 랭킹에 제출할 수 있습니다(스토리 모드·부분 풀은 개인 아카이브 보관 전용).
@@ -1914,7 +1906,7 @@ export function SystemGuideContent({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="hud-title hud-title--sky text-[13px]">
-                세이브 · 이어하기 · 확인 단계 (v12.61)
+                세이브 · 이어하기 · 확인 단계
               </div>
               <span className="hud-chip border-sky-400/35 bg-sky-500/15 text-sky-200">
                 자동 저장 · 백업 보관
@@ -1946,7 +1938,7 @@ export function SystemGuideContent({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="hud-title hud-title--gold text-[13px]">
-                스토리 모드 (History Story Mode · 7종 시나리오)
+                스토리 모드 ({STORY_SCENARIOS.length}종 시나리오)
               </div>
               <span className="hud-chip border-amber-400/35 bg-amber-500/15 text-amber-300">
                 별 도감 ★★★ × 7 (최대 21★)
@@ -1960,7 +1952,7 @@ export function SystemGuideContent({
                 • <strong className="text-white">그 시절 겨울 이적시장 (반환점 1회 · 19R / 분데스리가 17R) · 유스 아카데미 · 상시 FA:</strong> 싱글플레이와 동일하게 반환점 겨울 1회 현금 영입·매각 시장을 진행하며(영입 풀은 <strong className="text-amber-200">100% 해당 시즌 자국 리그 전체 + 타 4대 리그 상위 4팀</strong> 실제 로스터), 개막 시 <strong className="text-emerald-300">성골 유스 아카데미 3명(€0 상시 콜업)</strong>과 <strong className="text-sky-300">상시 FA 시장([FA 영입])</strong>도 리그·UCL 전 구간에서 동일하게 이용할 수 있습니다(UCL 특별 시장 없이 리그 종료 후 곧바로 16강 토너먼트 직행).
               </div>
               <div>
-                • <strong className="text-white">이어하기 · 빅매치 스킵 정지 (v12.77):</strong> 시즌 중 새로고침하면 진행 중인 스토리 시즌으로 돌아오고, 허브는 저장된 시나리오를 보여 주며 다른 시나리오로 덮어쓰기 전에 한 번 더 묻습니다. 여러 경기 스킵은 시나리오 빅매치 앞에서 멈춥니다. 다시 불러와도 시나리오 능력치는 그대로입니다.
+                • <strong className="text-white">이어하기 · 빅매치 스킵 정지:</strong> 시즌 중 새로고침하면 진행 중인 스토리 시즌으로 돌아오고, 허브는 저장된 시나리오를 보여 주며 다른 시나리오로 덮어쓰기 전에 한 번 더 묻습니다. 여러 경기 스킵은 시나리오 빅매치 앞에서 멈춥니다. 다시 불러와도 시나리오 능력치는 그대로입니다.
               </div>
               <div>
                 • <strong className="text-white">UCL 16강 직행 · 스토리 공명 훈련장 &amp; 커리어 완전 격리:</strong> UCL 진출 5종은 36팀 리그 페이즈 없이 실제 그 해 16강 토너먼트로 직행하며, 개막 시 핵심 육성 선수가 훈련장에 자동 배치되어 <strong className="text-sky-200">주포지션·시너지 2선+</strong>만으로(OVR 85~89 포함) 정상 속도로 ⚡꿈틀·각성이 발동하고 미션 트래커 상단에서 육성·전조·각성 현황을 한눈에 확인할 수 있습니다. 세이브·별 도감·시대 로스터는 일반 드래프트 세이브 · <strong className="text-amber-200">레거시 도전과제 {ALL_ACHIEVEMENTS.length}종 · 일일 글로벌 랭킹 · 2026 뉴스·여론과 완전히 분리</strong>됩니다.
@@ -2006,7 +1998,7 @@ export function SystemGuideContent({
               <div className="rounded-md bg-canvas p-2.5">
                 <div className="font-bold text-white">공유 시즌 · 방장 권위형 · 최신 코어 반영</div>
                 <div className="mt-0.5 text-slate-400">
-                  균등 순환 룰렛 드래프트 · 대시보드 훈련장 즉시 진입(`N/2` · ⚡꿈틀) · 신규 영입 적응기(리그 3G/UCL 2G) · 이적시장 🔒 NFS 잠금 &amp; 결산 이적생 구단별 스탯 분리(`clubStints`) · 전 경기 맞대결 2배속 고정 · 싱글 세이브와 완전 격리
+                  균등 순환 룰렛 드래프트 · 대시보드 훈련장 즉시 진입(훈련 2칸 · ⚡꿈틀) · 신규 영입 적응기(리그 3G/UCL 2G) · 이적시장 🔒 NFS 잠금 &amp; 이적생 스탯 구단별 분리 · 전 경기 맞대결 2배속 고정 · 싱글 세이브와 완전 격리
                 </div>
               </div>
               <div className="rounded-md bg-canvas p-2.5">
@@ -2018,13 +2010,13 @@ export function SystemGuideContent({
               </div>
             </div>
             <div className="rounded-md border border-sky-400/25 bg-sky-500/8 p-2.5 text-[11px]">
-              <div className="font-bold text-sky-200">멈추지 않는 방 · 공정한 맞대결 (v12.65)</div>
+              <div className="font-bold text-sky-200">멈추지 않는 방 · 공정한 맞대결</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
                   전술 편집 {Math.round(MP_LEAGUE_LOCK_MAX_MS.tactics / 60000)}분 · 인터뷰 {MP_LEAGUE_LOCK_MAX_MS.interview / 1000}초 · 부상 교체 {MP_LEAGUE_LOCK_MAX_MS.injury / 1000}초가 지나면 마지막으로 저장한 스쿼드로 진행합니다. 남은 시간은 일시정지 줄에 보입니다.
                 </li>
                 <li>방장의 진행 결과는 방 · 시즌 · 진행 단계로 정해져, 방장이 새로고침해도 같은 결과가 나옵니다. 방장이 끊기면 친구 화면에 &apos;방장 연결 대기&apos;가 뜹니다.</li>
-                <li>1대1 블라인드 대전은 홈 이점 없는 중립 경기장(NEUTRAL)입니다.</li>
+                <li>1대1 블라인드 대전은 홈 이점 없는 중립 경기장입니다.</li>
                 <li>
                   맞대결 점수는 {MP_H2H_PRIOR_MATCHES}경기를 반반 나눈 것처럼 50%로 당겨 계산합니다. 경기 수가 적을수록 결과 하나의 무게가 줄어듭니다.
                 </li>
@@ -2032,7 +2024,7 @@ export function SystemGuideContent({
               </ul>
             </div>
             <div className="rounded-md border border-emerald-400/25 bg-emerald-500/8 p-2.5 text-[11px]">
-              <div className="font-bold text-emerald-200">개인 역할 · 실시간 지시 · 조용한 자동 진행 (v12.77)</div>
+              <div className="font-bold text-emerald-200">개인 역할 · 실시간 지시 · 조용한 자동 진행</div>
               <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-300">
                 <li>
                   1대1 전술실과 멀티리그 스쿼드 편집의 [선수 전술] 탭에서 개인 역할(최대 3명) · 공격 포커스 · 세트피스 키커 · 교체 정책 · 세부 전술을 싱글과 같은 규칙으로 정하며, 자동 진행 · 맞대결 · 연장까지 모든 경기 결과와 2D 경기에 반영됩니다.
@@ -2044,7 +2036,7 @@ export function SystemGuideContent({
                   전반 {MP_LIVE_ORDER_LAST_MINUTE[1] - MP_LIVE_ORDER_LEAD_MINUTES}분 · 후반 {MP_LIVE_ORDER_LAST_MINUTE[2] - MP_LIVE_ORDER_LEAD_MINUTES}분 이후에 보낸 지시와 경기 중 새로고침한 화면의 지시는 다음 휴식 때 반영됩니다. 잠시 다른 앱에 갔던 화면의 지시는 그만큼 늦게 반영되고, 계산 중인 후반 지시가 있으면 90분 판정은 잠시 기다립니다.
                 </li>
                 <li>
-                  멀티리그 자동 진행은 선발이 2경기 이상 빠지는 부상 · 개막 · 친구가 아닌 구단과의 챔스 토너먼트 1차전과 결승에서만 멈춥니다. 나머지(가벼운 부상 · 간파 경고 · 각성 조짐 · 빅매치 · 연패)는 대시보드 칩으로 남고, 챔스 2차전은 {MP_UCL_LEG2_AUTO_READY_SECONDS}초 뒤 자동 준비됩니다(스쿼드 편집 중에는 멈춤).
+                  멀티리그 자동 진행은 선발이 2경기 이상 빠지는 부상 · 개막 · 친구가 아닌 구단과의 챔피언스리그 토너먼트 1차전과 결승에서만 멈춥니다. 나머지(가벼운 부상 · 간파 경고 · 각성 조짐 · 빅매치 · 연패)는 대시보드 칩으로 남고, 챔피언스리그 2차전은 {MP_UCL_LEG2_AUTO_READY_SECONDS}초 뒤 자동 준비됩니다(스쿼드 편집 중에는 멈춤).
                 </li>
               </ul>
             </div>
@@ -2060,6 +2052,7 @@ interface SystemGuideModalProps {
   open?: boolean;
   onClose: () => void;
   initialTab?: GuideTabId;
+  initialSection?: string;
   onOpenTutorial?: () => void;
 }
 
@@ -2067,6 +2060,7 @@ export function SystemGuideModal({
   open = true,
   onClose,
   initialTab = 'budget',
+  initialSection,
   onOpenTutorial,
 }: SystemGuideModalProps) {
   const modalPanelRef = useRef<HTMLDivElement | null>(null);
@@ -2116,7 +2110,7 @@ export function SystemGuideModal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="가이드 닫기"
+              aria-label="닫기"
               className="modal-close"
             >
               <X className="w-4 h-4" />
@@ -2130,8 +2124,9 @@ export function SystemGuideModal({
           className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5"
         >
           <SystemGuideContent
-            key={initialTab}
+            key={`${initialTab}:${initialSection ?? ''}`}
             initialTab={initialTab}
+            initialSection={initialSection}
             scrollContainerRef={scrollRef}
           />
         </div>

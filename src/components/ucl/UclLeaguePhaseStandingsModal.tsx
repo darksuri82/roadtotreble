@@ -32,9 +32,29 @@ export function UclLeaguePhaseStandingsModal({
   const userRow = ucl.standings.find((r) => r.teamId === USER_CLUB_ID);
   const userClub = clubsById[USER_CLUB_ID];
   const isCompleted = ucl.leaguePhaseRound >= 8;
+  // v12.88 before matchday 1 every row is 0 points and the order was alphabetical, which put the
+  // user "30th · 리그 페이즈 탈락": show pot order, no rank and no zones until a match is played
+  const notStarted = ucl.standings.every((r) => r.played === 0);
+  const clubStrength = (id: string) => {
+    const c = clubsById[id];
+    return c ? (c.att + c.mid + c.def) / 3 : 0;
+  };
+  const displayRows = notStarted
+    ? [...ucl.standings].sort(
+        (a, b) =>
+          (teamEntryById[a.teamId]?.pot ?? 5) - (teamEntryById[b.teamId]?.pot ?? 5) ||
+          clubStrength(b.teamId) - clubStrength(a.teamId),
+      )
+    : ucl.standings;
 
-  const zoneMeta =
-    userRank <= 8
+  const zoneMeta = notStarted
+    ? {
+        badge: '개막 전 · 8경기 예정',
+        desc: '',
+        borderCls: 'border-line bg-raised',
+        badgeCls: 'border-line text-slate-300',
+      }
+    : userRank <= 8
       ? {
           badge: '1~8위 · 16강 직행 확정!',
           desc: '플레이오프 면제 · 16강 토너먼트 시드 배정',
@@ -113,6 +133,10 @@ export function UclLeaguePhaseStandingsModal({
                     </span>
                   </div>
                   <div className="mt-0.5 text-xs text-slate-300 tabular-nums break-keep">
+                    {notStarted ? (
+                      <>아직 경기 전 · 리그 페이즈 8경기</>
+                    ) : (
+                      <>
                     {isCompleted ? '최종' : '현재'}{' '}
                     <strong className="text-sky-300">{userRank}위 / 36팀</strong> ·{' '}
                     {userRow.played}전 {userRow.won}승 {userRow.drawn}무{' '}
@@ -122,6 +146,8 @@ export function UclLeaguePhaseStandingsModal({
                       ? `+${userRow.goalDifference}`
                       : userRow.goalDifference}
                     )
+                      </>
+                    )}
                   </div>
                 </div>
               </div>
@@ -145,19 +171,20 @@ export function UclLeaguePhaseStandingsModal({
                   <th className="py-2 px-2">구단</th>
                   <th className="py-2 px-2 hidden sm:table-cell">포트 / 리그</th>
                   <th className="py-2 px-1.5 text-center">경기</th>
-                  <th className="py-2 px-1.5 text-center">승</th>
-                  <th className="py-2 px-1.5 text-center">무</th>
-                  <th className="py-2 px-1.5 text-center">패</th>
+                  <th className="py-2 px-1.5 text-center hidden sm:table-cell">승</th>
+                  <th className="py-2 px-1.5 text-center hidden sm:table-cell">무</th>
+                  <th className="py-2 px-1.5 text-center hidden sm:table-cell">패</th>
                   <th className="py-2 px-1.5 text-center">득실</th>
                   <th className="py-2 px-2 text-center font-bold text-slate-300">승점</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line tabular-nums">
-                {ucl.standings.map((row, idx) => {
+                {displayRows.map((row, idx) => {
                   const rank = idx + 1;
                   const entry = teamEntryById[row.teamId];
-                  const zoneBorder =
-                    rank <= 8
+                  const zoneBorder = notStarted
+                    ? 'border-l-2 border-l-transparent'
+                    : rank <= 8
                       ? 'border-l-2 border-l-emerald-400'
                       : rank <= 24
                         ? 'border-l-2 border-l-amber-400'
@@ -181,14 +208,16 @@ export function UclLeaguePhaseStandingsModal({
                         <td className="py-1.5 px-2 text-center font-mono font-bold">
                           <span
                             className={
-                              rank <= 8
-                                ? 'text-emerald-400'
-                                : rank <= 24
-                                  ? 'text-amber-300'
-                                  : 'text-rose-400'
+                              notStarted
+                                ? 'text-slate-500'
+                                : rank <= 8
+                                  ? 'text-emerald-400'
+                                  : rank <= 24
+                                    ? 'text-amber-300'
+                                    : 'text-rose-400'
                             }
                           >
-                            {rank}
+                            {notStarted ? '—' : rank}
                           </span>
                         </td>
                         <td className="py-1.5 px-2">
@@ -197,7 +226,7 @@ export function UclLeaguePhaseStandingsModal({
                               className="h-2 w-2 rounded-full shrink-0"
                               style={{ backgroundColor: row.primaryColor }}
                             />
-                            <span className="truncate max-w-[140px] sm:max-w-none">
+                            <span className="truncate max-w-[120px] sm:max-w-none">
                               {row.teamName}
                             </span>
                             {row.isUser && (
@@ -208,18 +237,18 @@ export function UclLeaguePhaseStandingsModal({
                           </div>
                         </td>
                         <td className="py-1.5 px-2 text-[11px] text-slate-400 hidden sm:table-cell">
-                          Pot {entry?.pot ?? '-'} · {entry?.originLabel ?? ''}
+                          {entry?.originLabel ? `Pot ${entry.pot} · ${entry.originLabel}` : '—'}
                         </td>
                         <td className="py-1.5 px-1.5 text-center font-mono">
                           {row.played}
                         </td>
-                        <td className="py-1.5 px-1.5 text-center font-mono">
+                        <td className="py-1.5 px-1.5 text-center font-mono hidden sm:table-cell">
                           {row.won}
                         </td>
-                        <td className="py-1.5 px-1.5 text-center font-mono">
+                        <td className="py-1.5 px-1.5 text-center font-mono hidden sm:table-cell">
                           {row.drawn}
                         </td>
-                        <td className="py-1.5 px-1.5 text-center font-mono">
+                        <td className="py-1.5 px-1.5 text-center font-mono hidden sm:table-cell">
                           {row.lost}
                         </td>
                         <td className="py-1.5 px-1.5 text-center font-mono">
@@ -232,7 +261,7 @@ export function UclLeaguePhaseStandingsModal({
                         </td>
                       </tr>
 
-                      {rank === 8 && (
+                      {!notStarted && rank === 8 && (
                         <tr className="bg-emerald-950/35">
                           <td
                             colSpan={9}
@@ -242,7 +271,7 @@ export function UclLeaguePhaseStandingsModal({
                           </td>
                         </tr>
                       )}
-                      {rank === 24 && (
+                      {!notStarted && rank === 24 && (
                         <tr className="bg-amber-950/30">
                           <td
                             colSpan={9}
@@ -262,9 +291,6 @@ export function UclLeaguePhaseStandingsModal({
 
         {/* Footer */}
         <div className="modal-footer shrink-0 flex-wrap justify-between sm:px-5">
-          <span className="text-[11px] text-slate-500 break-keep">
-            구단 클릭 시 해당 팀 로스터 및 UCL 기록 확인
-          </span>
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             {isCompleted && onGoToBracket && (
               <button

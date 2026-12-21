@@ -9,6 +9,7 @@ import type {
 import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
 import { PixelEventSceneBanner } from './PixelEventSceneBanner';
 import { PixelStatusIcon } from './PixelStatusIcon';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 interface ManagerEventModalProps {
   activeEvent: ActiveManagerEvent | null;
@@ -22,8 +23,11 @@ interface ManagerEventModalProps {
 
 function MatchContextStatCard({
   ctx,
+  mainPosition,
 }: {
   ctx: ManagerEventMatchContext;
+  /** the header's main position: the match line names the slot played only when it differs */
+  mainPosition?: string;
 }) {
   const outcomeLabel =
     ctx.outcome === 'W' ? '승' : ctx.outcome === 'L' ? '패' : '무';
@@ -88,8 +92,16 @@ function MatchContextStatCard({
       {ps ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2 text-[11px]">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="hud-chip">
+            <span
+              className="hud-chip"
+              title={
+                mainPosition && mainPosition !== ps.subPosition
+                  ? `주 포지션 ${mainPosition} · 이 경기 ${ps.subPosition} 출전`
+                  : undefined
+              }
+            >
               {ps.subPosition}
+              {mainPosition && mainPosition !== ps.subPosition ? ' 출전' : ''}
             </span>
             <span className="font-extrabold text-white">{ps.playerName}</span>
             <span
@@ -191,6 +203,20 @@ export function ManagerEventModal({
               managerAvatar={managerAvatar}
               managerName={managerName}
               userClub={userClub}
+              targetScope={lastResolution.target?.targetScope}
+              positionGroup={lastResolution.target?.positionGroup}
+              targetPlayer={
+                lastResolution.target?.targetScope === 'player' && lastResolution.target.targetPlayerName
+                  ? {
+                      name: lastResolution.target.targetPlayerName,
+                      nationality: lastResolution.target.targetPlayerNationality,
+                      nationalityCode: lastResolution.target.targetPlayerNationalityCode,
+                      ovr: lastResolution.target.targetPlayerOvr,
+                      position: lastResolution.target.targetPlayerPosition,
+                      mainPosition: lastResolution.target.targetPlayerMainPosition,
+                    }
+                  : null
+              }
               compact
             />
           </div>
@@ -437,7 +463,15 @@ export function ManagerEventModal({
         <div className="modal-scroll flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y p-4 sm:p-5 space-y-3.5">
           {/* Last Match Score & Individual Player Stat Summary Card */}
           {activeEvent.matchContext && (
-            <MatchContextStatCard ctx={activeEvent.matchContext} />
+            <MatchContextStatCard
+              ctx={activeEvent.matchContext}
+              mainPosition={
+                activeEvent.targetScope === 'player' &&
+                activeEvent.matchContext.playerStats?.playerName === activeEvent.targetPlayerName
+                  ? (activeEvent.targetPlayerMainPosition ?? undefined)
+                  : undefined
+              }
+            />
           )}
 
           {/* Prompt Box */}
@@ -449,9 +483,9 @@ export function ManagerEventModal({
           <div className="space-y-2">
             <div className="text-[11px] font-bold text-slate-400 break-keep">
               {isCommercial
-                ? `${managerName ? `${managerName} 감독님의 ` : ''}구단 경영 방침을 선택하세요 (손익은 시즌 종료 후 오프시즌 정산에 일괄 반영)`
+                ? `${managerName ? `${formatManagerTitle(managerName)}님의 ` : ''}구단 경영 방침을 선택하세요 (손익은 시즌 종료 후 오프시즌 정산에 일괄 반영)`
                 : managerName
-                  ? `${managerName} 감독님의 답변을 선택하세요`
+                  ? `${formatManagerTitle(managerName)}님의 답변을 선택하세요`
                   : '감독님의 답변을 선택하세요'}
             </div>
             {activeEvent.choices.map((choice, idx) => {

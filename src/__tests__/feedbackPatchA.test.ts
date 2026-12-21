@@ -643,7 +643,8 @@ describe('Feedback Patch A (v12.5.0) — Regression & Integrity Suite', () => {
     // Pillar 1: Original formation default + click-to-preview + 1-click return button
     expect(sharedSrc).toContain('현재 내 포메이션');
     expect(sharedSrc).toContain('원본 포메이션으로 돌아가기');
-    expect(sharedSrc).toContain('교체해 볼 내 선수를 피치에서 클릭하면');
+    // v12.88 touch-neutral copy
+    expect(sharedSrc).toContain('피치에서 내 선수를 고르면 교체 프리뷰');
 
     // Pillar 3: 4th tab [스쿼드 · 전술] & winter close confirmation modal
     expect(transferSrc).toContain('MarketSquadTacticsTab');

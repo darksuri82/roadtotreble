@@ -14,6 +14,7 @@ export function TwoTapConfirmButton({
   armedClassName = 'border-rose-500/60 bg-rose-500/10 text-rose-200',
   disabled = false,
   id,
+  title,
 }: {
   onConfirm: () => void;
   children: ReactNode;
@@ -25,6 +26,7 @@ export function TwoTapConfirmButton({
   armedClassName?: string;
   disabled?: boolean;
   id?: string;
+  title?: string;
 }) {
   const [armed, setArmed] = useState(false);
   useEffect(() => {
@@ -37,6 +39,7 @@ export function TwoTapConfirmButton({
       id={id}
       type="button"
       disabled={disabled}
+      title={title}
       aria-live="polite"
       onClick={() => {
         if (armed) {

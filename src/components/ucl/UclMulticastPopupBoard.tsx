@@ -210,6 +210,7 @@ const CastMatchCard = memo(function CastMatchCard({
   clubsById,
   nicknameByClubId,
   myClubId,
+  hideLabel = false,
 }: {
   match: MpCastMatch;
   minute: number;
@@ -218,6 +219,8 @@ const CastMatchCard = memo(function CastMatchCard({
   clubsById: Record<string, Club>;
   nicknameByClubId: Record<string, string>;
   myClubId: string | null;
+  /** The board title already names this stage (every solo cast card shares it) */
+  hideLabel?: boolean;
 }) {
   const { home: liveHome, away: liveAway } = computeLiveScore(
     match,
@@ -284,10 +287,12 @@ const CastMatchCard = memo(function CastMatchCard({
       )}
 
       <div className="relative flex items-center justify-between gap-2 border-b border-line pb-1.5">
-        <span className="truncate text-[10px] font-semibold text-slate-500">
-          {match.label}
-        </span>
-        <div className="flex shrink-0 items-center gap-1">
+        {!hideLabel && (
+          <span className="truncate text-[10px] font-semibold text-slate-500">
+            {match.label}
+          </span>
+        )}
+        <div className="ml-auto flex shrink-0 items-center gap-1">
           {phase === 'final' && match.penalties && (
             <span
               className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-200"
@@ -364,6 +369,7 @@ const CastMatchCard = memo(function CastMatchCard({
         match.penalties &&
         (phase === 'penalties' || phase === 'final') && (
           <PenaltyShootoutVisual
+            title="UCL 승부차기"
             homeClub={homeClubObj}
             awayClub={awayClubObj}
             homeTeamId={match.homeTeamId}
@@ -775,7 +781,7 @@ function UclMulticastPopupBoardInner({
         ? '연장전'
         : running
           ? `${minute}'`
-          : '종료';
+          : '전 경기 종료';
 
   const currentProgress: SoloUclCastProgress = {
     minute,
@@ -807,22 +813,17 @@ function UclMulticastPopupBoardInner({
               {soloControls.statusPill}
             </span>
           )}
+          {(running || paused) && (
           <span
             className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-1.5 py-0.5 text-[10px] font-bold tracking-wide ${
               paused
                 ? 'border-amber-400/45 bg-amber-500/12 text-amber-200'
-                : running
-                  ? 'border-rose-500/40 bg-rose-500/10 text-rose-300'
-                  : 'border-line text-slate-500'
+                : 'border-rose-500/40 bg-rose-500/10 text-rose-300'
             }`}
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
-                paused
-                  ? 'bg-amber-400'
-                  : running
-                    ? 'bg-rose-400'
-                    : 'bg-slate-600'
+                paused ? 'bg-amber-400' : 'bg-rose-400'
               }`}
               style={
                 !paused && running
@@ -830,8 +831,9 @@ function UclMulticastPopupBoardInner({
                   : undefined
               }
             />
-            {paused ? 'PAUSED' : 'LIVE'}
+            {paused ? '일시중지' : 'LIVE'}
           </span>
+          )}
           <span
             className={`min-w-[3.25rem] whitespace-nowrap rounded border px-2 py-0.5 text-center font-display text-xs sm:text-sm font-bold tabular-nums ${
               phase === 'penalties'
@@ -877,12 +879,15 @@ function UclMulticastPopupBoardInner({
             </button>
 
             <div className="inline-flex items-center rounded-md border border-line p-0.5 text-[10px]">
+              <span className="px-1.5 font-semibold text-slate-500 whitespace-nowrap">경기당</span>
               {SOLO_LIVE_SPEED_OPTIONS.map((ms) => {
                 const active = soloControls.speedMs === ms;
                 return (
                   <button
                     key={ms}
                     type="button"
+                    aria-pressed={active}
+                    title={`한 경기를 ${ms / 1000}초에 보여 줍니다`}
                     onClick={() => soloControls.onChangeSpeedMs(ms)}
                     className={`min-h-7 whitespace-nowrap rounded px-2 py-1 font-bold tabular-nums transition-colors duration-150 cursor-pointer touch-manipulation ${
                       active
@@ -959,6 +964,7 @@ function UclMulticastPopupBoardInner({
               clubsById={clubsById}
               nicknameByClubId={nicknameByClubId}
               myClubId={myClubId}
+              hideLabel={match.label === cast.title}
             />
           ))}
         </div>

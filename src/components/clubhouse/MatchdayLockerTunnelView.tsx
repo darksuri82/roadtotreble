@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -211,9 +212,9 @@ function sameTriggerTags(
 }
 
 const WALKIN_MODES: ReadonlyArray<{ id: MatchdayWalkinMode; label: string }> = [
-  { id: 'all', label: '모든 2D 경기' },
-  { id: 'spotlight_only', label: '빅매치·토너먼트만' },
-  { id: 'off', label: '끄기' },
+  { id: 'all', label: '항상' },
+  { id: 'spotlight_only', label: '빅매치만' },
+  { id: 'off', label: '건너뛰기' },
 ];
 
 export function MatchdayLockerTunnelView({
@@ -290,6 +291,17 @@ export function MatchdayLockerTunnelView({
     window.addEventListener('resize', onResize);
     return () => window.removeEventListener('resize', onResize);
   }, []);
+  // v12.88 backing store at an even multiple of the world (2x or 4x, so the 2x sprite sheets scale by a
+  // whole number) picked from the shown size; a backing larger than the screen is shown smoothed (a
+  // pixelated downscale drops rows), one that is upscaled stays pixelated
+  const [canvasRender, setCanvasRender] = useState<{ res: number; smooth: boolean }>({
+    res: CHAR_RENDER_RES,
+    smooth: false,
+  });
+  const canvasRenderResRef = useRef<number>(CHAR_RENDER_RES);
+  useEffect(() => {
+    canvasRenderResRef.current = canvasRender.res;
+  }, [canvasRender.res]);
   const cameraPosRef = useRef<{ x: number; y: number; snapped: boolean }>({
     x: 0,
     y: 0,
@@ -839,7 +851,8 @@ export function MatchdayLockerTunnelView({
         return;
       }
       // v12.38: 2x backing store (pitch-rig players stay pixel-exact)
-      ctx.setTransform(CHAR_RENDER_RES, 0, 0, CHAR_RENDER_RES, 0, 0);
+      const renderRes = canvasRenderResRef.current;
+      ctx.setTransform(renderRes, 0, 0, renderRes, 0, 0);
       ctx.imageSmoothingEnabled = false;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
@@ -1150,14 +1163,14 @@ export function MatchdayLockerTunnelView({
           className="btn-primary flex-1 min-w-[200px] gap-2 px-4 py-3 text-sm cursor-pointer"
         >
           <Play className="h-4 w-4 fill-current" />
-          ⚽ 바로 2D 킥오프 입장
+          바로 2D 킥오프
         </button>
         <button
           type="button"
           onClick={closeTacticsOverlay}
           className="btn-ghost px-4 py-3 text-xs cursor-pointer whitespace-nowrap"
         >
-          대기실·터널 복귀
+          대기실로
         </button>
       </div>
     ),
@@ -1168,6 +1181,20 @@ export function MatchdayLockerTunnelView({
     cameraMode === 'follow_zoom' ? followView.viewW : MATCHDAY_LOGICAL_WIDTH;
   const canvasHeight =
     cameraMode === 'follow_zoom' ? followView.viewH : MATCHDAY_LOGICAL_HEIGHT;
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || typeof ResizeObserver === 'undefined') return undefined;
+    const measure = () => {
+      const shownPx = canvas.clientWidth * (window.devicePixelRatio || 1);
+      if (shownPx <= 0) return;
+      const res = shownPx > canvasWidth * CHAR_RENDER_RES * 1.15 ? CHAR_RENDER_RES * 2 : CHAR_RENDER_RES;
+      const smooth = canvasWidth * res > shownPx + 0.5;
+      setCanvasRender((prev) => (prev.res === res && prev.smooth === smooth ? prev : { res, smooth }));
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(canvas);
+    return () => ro.disconnect();
+  }, [canvasWidth]);
 
   const venueBadgeLabel = isFinal
     ? '결승 중립 스타디움'
@@ -1201,7 +1228,9 @@ export function MatchdayLockerTunnelView({
 
       {/* Top Sticky Action Bar: Always offers 1-click Tactics & Instant 2D Kickoff + Walk-in Mode */}
       <div className="shrink-0 border-b border-line bg-panel px-2.5 sm:px-4 py-2 space-y-1.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* v12.88 the close button keeps its own top-right slot; chips and actions wrap beside it */}
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           <div className="flex flex-wrap items-center gap-1.5 min-w-0">
             <span className="rounded border border-sky-400/45 bg-sky-500/15 px-2 py-0.5 text-[10.5px] font-extrabold text-sky-200 whitespace-nowrap">
               {competitionLabel} · {roundLabel}
@@ -1219,17 +1248,18 @@ export function MatchdayLockerTunnelView({
                 {spotlight.icon} {spotlight.badgeLabel}
               </span>
             )}
-            <span className="hidden md:inline-flex items-center gap-1.5 text-xs font-bold text-slate-300 truncate">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs font-bold text-slate-300 truncate">
               <span
                 aria-hidden="true"
                 className="h-2 w-2 rounded-full border border-white/40 shrink-0"
                 style={{ backgroundColor: oppKit.primary }}
               />
-              vs {opponent.name}
+              <span className="md:hidden">vs {opponent.shortName}</span>
+              <span className="hidden md:inline">vs {opponent.name}</span>
             </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
             <button
               id="matchday-open-tactics-btn"
               type="button"
@@ -1246,7 +1276,7 @@ export function MatchdayLockerTunnelView({
               className="btn-primary min-h-8 gap-1 px-3 py-1 text-[11px] font-black whitespace-nowrap cursor-pointer"
             >
               <Play className="h-3.5 w-3.5 fill-current shrink-0" />
-              ⚽ 바로 2D 킥오프
+              바로 2D 킥오프
             </button>
             <button
               type="button"
@@ -1257,13 +1287,13 @@ export function MatchdayLockerTunnelView({
               {cameraMode === 'follow_zoom' ? (
                 <>
                   <MapIcon className="h-3.5 w-3.5 text-sky-300 shrink-0" />
-                  <span className="hidden sm:inline">🗺️ 전체 보기</span>
+                  <span className="hidden sm:inline">전체 보기</span>
                   <span className="sm:hidden">전체</span>
                 </>
               ) : (
                 <>
                   <ZoomIn className="h-3.5 w-3.5 text-emerald-300 shrink-0" />
-                  <span className="hidden sm:inline">🔍 확대 추적</span>
+                  <span className="hidden sm:inline">확대 추적</span>
                   <span className="sm:hidden">확대</span>
                 </>
               )}
@@ -1292,28 +1322,27 @@ export function MatchdayLockerTunnelView({
                 <Volume2 className="h-3.5 w-3.5 text-emerald-300" />
               )}
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="대기실 닫기"
-              className="modal-close"
-            >
-              <X className="h-4 w-4" />
-            </button>
           </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="닫기"
+            className="modal-close shrink-0"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
 
         {/* Second compact strip: Zone hint + persistent walk-in mode selector */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px]">
           <div className="flex flex-wrap items-center gap-1.5 text-slate-400">
             <span className="font-bold text-slate-200">
-              {currentZone === 'locker_room'
-                ? '📍 라커룸 (선수 격려 · 전술 보드)'
-                : '🏟️ 스타디움 터널 (오른쪽 피치 출구로 걸어가면 킥오프)'}
+              {currentZone === 'locker_room' ? '라커룸 · 선수 격려 · 전술 보드' : '스타디움 터널 · 오른쪽 출구 = 킥오프'}
             </span>
             <span className="hidden sm:inline text-slate-500">·</span>
             <span className="hidden sm:inline">
-              클릭/터치 A* 이동 또는 WASD / 방향키
+              눌러서 이동 또는 WASD / 방향키
             </span>
           </div>
           <div className="flex items-center gap-1 whitespace-nowrap">
@@ -1325,7 +1354,8 @@ export function MatchdayLockerTunnelView({
                 key={m.id}
                 type="button"
                 onClick={() => handleChangeWalkinMode(m.id)}
-                className={`rounded border px-1.5 py-0.5 text-[10px] font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                aria-pressed={walkinMode === m.id}
+                className={`inline-flex min-h-7 items-center rounded border px-2 text-[11px] font-bold transition-colors cursor-pointer whitespace-nowrap pointer-coarse:min-h-8 ${
                   walkinMode === m.id
                     ? 'border-emerald-400/60 bg-emerald-500/20 text-emerald-200'
                     : 'border-line bg-canvas text-slate-400 hover:text-slate-200'
@@ -1352,11 +1382,11 @@ export function MatchdayLockerTunnelView({
           >
             <canvas
               ref={canvasRef}
-              width={canvasWidth * CHAR_RENDER_RES}
-              height={canvasHeight * CHAR_RENDER_RES}
+              width={canvasWidth * canvasRender.res}
+              height={canvasHeight * canvasRender.res}
               onPointerDown={handleCanvasPointerDown}
               className="block h-full w-full select-none cursor-pointer touch-none"
-              style={{ imageRendering: 'pixelated' }}
+              style={{ imageRendering: canvasRender.smooth ? 'auto' : 'pixelated' }}
             />
 
             {/* Crisp projected trigger badges & NPC nameplates */}
@@ -1433,9 +1463,10 @@ export function MatchdayLockerTunnelView({
                     );
                   }
                 }}
-                className="rounded border border-sky-400/55 bg-[#071422]/92 px-2 py-1 text-[10px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-7 items-center gap-1 rounded border border-sky-400/55 bg-[#071422]/92 px-2 py-1 text-[11px] font-bold text-sky-200 hover:bg-sky-500/20 whitespace-nowrap cursor-pointer pointer-coarse:min-h-8"
               >
-                📋 전술 보드로
+                <ClipboardList className="h-3 w-3 shrink-0" />
+                전술 보드로
               </button>
               <button
                 type="button"
@@ -1447,9 +1478,10 @@ export function MatchdayLockerTunnelView({
                     );
                   }
                 }}
-                className="rounded border border-emerald-400/60 bg-[#052618]/92 px-2 py-1 text-[10px] font-bold text-emerald-200 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer"
+                className="inline-flex min-h-7 items-center gap-1 rounded border border-emerald-400/60 bg-[#052618]/92 px-2 py-1 text-[11px] font-bold text-emerald-200 hover:bg-emerald-500/25 whitespace-nowrap cursor-pointer pointer-coarse:min-h-8"
               >
-                🏟️ 터널 출구로 걸어가기 →
+                터널 출구로 걸어가기
+                <ArrowRight className="h-3 w-3 shrink-0" />
               </button>
             </div>
 
@@ -1534,7 +1566,7 @@ export function MatchdayLockerTunnelView({
         return (
           <div
             id="matchday-npc-bubble-modal"
-            className="fixed inset-0 z-[63] flex items-end sm:items-center justify-center bg-[#04070c]/65 p-3"
+            className="modal-backdrop fixed inset-0 z-[63] flex items-end sm:items-center justify-center p-3"
             onClick={() => setActiveBubble(null)}
           >
             <div
@@ -1609,7 +1641,7 @@ export function MatchdayLockerTunnelView({
       {/* Final Trophy Plinth Inspection Popup */}
       {trophyNoticeOpen && (
         <div
-          className="fixed inset-0 z-[63] flex items-center justify-center bg-[#04070c]/68 p-3"
+          className="modal-backdrop fixed inset-0 z-[63] flex items-center justify-center p-3"
           onClick={() => setTrophyNoticeOpen(false)}
         >
           <div
@@ -1665,7 +1697,8 @@ export function MatchdayLockerTunnelView({
                 }}
                 className="btn-primary px-3 py-1.5 text-xs cursor-pointer"
               >
-                ⚽ 피치로 입장
+                <Play className="h-3.5 w-3.5 fill-current shrink-0" />
+                피치로 입장
               </button>
             </div>
           </div>
@@ -1676,8 +1709,9 @@ export function MatchdayLockerTunnelView({
       {tacticsOpen && (
         <div className="fixed inset-0 z-[64] flex flex-col bg-[#05080f] overflow-hidden h-[100dvh]">
           <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel px-3 py-2">
-            <span className="text-xs sm:text-sm font-black text-white">
-              📋 매치데이 작전 전술실 · vs {opponent.name}
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-xs sm:text-sm font-black text-white">
+              <ClipboardList className="h-4 w-4 shrink-0 text-sky-300" />
+              <span className="min-w-0 truncate">작전 전술실 · vs {opponent.name}</span>
             </span>
             <div className="flex items-center gap-2">
               <button
@@ -1686,14 +1720,14 @@ export function MatchdayLockerTunnelView({
                 className="btn-primary min-h-8 gap-1 px-3 py-1 text-xs cursor-pointer whitespace-nowrap"
               >
                 <Play className="h-3.5 w-3.5 fill-current" />
-                ⚽ 바로 2D 킥오프
+                바로 2D 킥오프
               </button>
               <button
                 type="button"
                 onClick={() => setTacticsOpen(false)}
                 className="btn-ghost min-h-8 px-2.5 py-1 text-xs cursor-pointer whitespace-nowrap"
               >
-                대기실로 돌아가기
+                대기실로
               </button>
             </div>
           </div>
@@ -1747,7 +1781,7 @@ export function MatchdayLockerTunnelView({
         >
           <div className="text-center space-y-1.5">
             <div className="text-base sm:text-lg font-black text-emerald-300">
-              🏟️ STADIUM KICKOFF
+              STADIUM KICKOFF
             </div>
             <div className="text-xs text-slate-300 font-bold">
               선수단이 피치 위로 입장합니다...

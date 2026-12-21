@@ -697,11 +697,8 @@ describe('v12.58.0 release', () => {
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).toContain('몸이 닿는 거리');
     expect(note).toContain('다이빙 캐치');
-    expect(systemGuideSrc).toContain('(v12.58)');
+    expect(systemGuideSrc).toContain('닿아야 부는 반칙 · 몸을 던지는 선수');
     expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
-    const card = tutorialSrc.slice(tutorialSrc.indexOf('v12.58.0: 몸을 던지는 선수들'), tutorialSrc.indexOf('v12.57.0: 경기 사운드'));
-    expect(card.length).toBeGreaterThan(400);
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const src of [whatsNewSrc, tutorialSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/\bzoom:/);

@@ -379,7 +379,7 @@ export function DynastyBestXiPitch({ bestXI }: DynastyBestXiPitchProps) {
             </span>
           </div>
           <span className="text-[11px] text-amber-200/80 whitespace-nowrap">
-            선수를 클릭해 3년 기록 확인
+            선수를 누르면 3년 기록
           </span>
         </div>
 

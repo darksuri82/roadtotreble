@@ -35,6 +35,8 @@ import type {
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { StoryIntroModal } from './StoryIntroModal';
+import { InfoHelpButton } from '../common/InfoHelpButton';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 // v12.72.0: 허브 카드는 연대순(03-04 → 23-24)으로 놓는다.
 const STORY_SCENARIOS_CHRONOLOGICAL: readonly StoryScenarioMeta[] = [...STORY_SCENARIOS].sort(
@@ -269,10 +271,10 @@ export function StoryModeHub() {
                             {meta.hasUcl && meta.uclLabel ? ` · ${meta.uclLabel}` : ''}
                           </span>
                         </div>
-                        <h2 className="mt-1 text-base font-extrabold leading-tight text-white truncate">
+                        <h2 className="mt-1 text-base font-extrabold leading-tight text-white break-keep">
                           {meta.clubName}
                         </h2>
-                        <p className="mt-0.5 text-xs font-semibold text-amber-200/90 truncate">
+                        <p className="mt-0.5 text-xs font-semibold leading-snug text-amber-200/90 break-keep">
                           《{meta.title}》
                         </p>
                       </div>
@@ -299,7 +301,11 @@ export function StoryModeHub() {
                               ? 'border-amber-500/35 bg-amber-500/15 text-amber-300'
                               : 'border-emerald-500/35 bg-emerald-500/15 text-emerald-300'
                         }`}
+                        title={`난이도 ${meta.difficulty} (도전 < 어려움 < 극한)`}
                       >
+                        <span aria-hidden className="mr-1 tracking-[-0.1em]">
+                          {meta.difficulty === '극한' ? '●●●' : meta.difficulty === '어려움' ? '●●○' : '●○○'}
+                        </span>
                         난이도 {meta.difficulty}
                       </span>
                     </div>
@@ -316,7 +322,7 @@ export function StoryModeHub() {
                           size={18}
                         />
                         <span className="font-bold text-slate-200 truncate">
-                          {meta.managerName} 감독
+                          {formatManagerTitle(meta.managerName)}
                         </span>
                       </div>
                       <span className="inline-flex items-center gap-1 font-mono text-[11px] font-bold text-emerald-300 tabular-nums whitespace-nowrap shrink-0">
@@ -324,13 +330,25 @@ export function StoryModeHub() {
                         €{meta.cashBudgetM}M
                       </span>
                     </div>
-                    <div className="flex items-start gap-1.5 text-[10.5px] text-slate-400 leading-snug">
-                      <ShieldAlert className="mt-0.5 h-3 w-3 shrink-0 text-amber-400/80" />
-                      <span style={{ wordBreak: 'keep-all' }}>
-                        <strong className="text-slate-200">{meta.transferRuleLabel}</strong>
-                        {' — '}
-                        {meta.transferRuleReason}
-                      </span>
+                    {/* v12.88 one chip row instead of the same long paragraph on all 7 cards (budget is shown above) */}
+                    <div className="flex flex-wrap items-center gap-1">
+                      <ShieldAlert className="h-3 w-3 shrink-0 text-amber-400/80" />
+                      {meta.transferRuleLabel
+                        .split(' · ')
+                        .filter((part) => !part.startsWith('€'))
+                        .map((part) => (
+                          <span
+                            key={part}
+                            className="rounded border border-line bg-panel px-1.5 py-px text-[10px] font-semibold text-slate-300 whitespace-nowrap"
+                          >
+                            {part}
+                          </span>
+                        ))}
+                      <InfoHelpButton
+                        title="이적 규칙"
+                        size="xs"
+                        items={[meta.transferRuleReason]}
+                      />
                     </div>
                   </div>
 

@@ -5,11 +5,13 @@ import {
   Pause,
   Play,
   SkipForward,
+  X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { USER_CLUB_ID } from '../../engine/matchEngine';
 import { getUserRank } from '../../engine/standingsEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
+import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import { useGame } from '../../store/GameContext';
 import type { Club, MatchResult } from '../../types/league';
 
@@ -71,6 +73,7 @@ function UclLeaguePhaseFastSimModalInner({
 
   const [paused, setPaused] = useState(false);
   const [speed, setSpeed] = useState<FastSimSpeed>('fast');
+  useModalEscape(onClose, !suppressedByModal);
 
   // Snapshot initial round and rank when fast-sim modal opens
   const [sessionSnap] = useState(() => {
@@ -139,7 +142,7 @@ function UclLeaguePhaseFastSimModalInner({
     }
 
     const timer = window.setTimeout(() => {
-      simulateSingleMatchInstant();
+      simulateSingleMatchInstant({ deferManagerEvents: true });
     }, FAST_SIM_INTERVAL_MS[speed]);
 
     return () => window.clearTimeout(timer);
@@ -291,10 +294,23 @@ function UclLeaguePhaseFastSimModalInner({
                   onClick={onFinishAndOpenStandings}
                   className="btn-ghost min-h-8 border-emerald-500/40 px-3 py-1.5 text-xs text-emerald-200 hover:bg-emerald-500/10"
                 >
-                  36팀 최종 순위표 확인 →
+                  36팀 순위표 보기 →
                 </button>
               </div>
             )}
+            {/* v12.88 a way out while it runs: closing stops the run where it is (played rounds stay) */}
+            <button
+              type="button"
+              onClick={() => {
+                setPaused(true);
+                onClose();
+              }}
+              aria-label="닫기"
+              title={isTargetReached ? '닫기' : '진행 멈추고 닫기'}
+              className="modal-close"
+            >
+              <X className="w-4 h-4" />
+            </button>
           </div>
         </div>
 
@@ -305,7 +321,7 @@ function UclLeaguePhaseFastSimModalInner({
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-display text-lg font-bold text-white whitespace-nowrap">
-                  LEAGUE PHASE {Math.min(8, currentRound)} / 8R
+                  리그 페이즈 {Math.min(8, currentRound)}/8R
                 </span>
                 <span
                   className={`rounded border px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${zoneLabel.cls}`}
@@ -394,7 +410,7 @@ function UclLeaguePhaseFastSimModalInner({
                 </span>
               </div>
 
-              <div className="max-h-72 divide-y divide-line overflow-y-auto overscroll-contain touch-pan-y pr-1">
+              <div className="divide-y divide-line">
                 {sessionMatches.length === 0 ? (
                   <div className="empty-state border-0 py-8">
                     <span>시뮬레이션 준비 중...</span>
@@ -417,17 +433,18 @@ function UclLeaguePhaseFastSimModalInner({
                           : 'bg-slate-600 text-white';
 
                     return (
-                      <div
+                      <button
+                        type="button"
                         key={m.fixtureId}
                         onClick={() => {
                           if (!isTargetReached) return;
                           onSelectMatch?.(m);
                         }}
-                        aria-disabled={!isTargetReached}
-                        className={`flex items-center justify-between gap-2 px-2 py-2 text-xs tabular-nums transition-colors duration-150 ${
+                        disabled={!isTargetReached || !onSelectMatch}
+                        className={`flex w-full items-center justify-between gap-2 px-2 py-2 text-left text-xs tabular-nums transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-400 ${
                           isTargetReached && onSelectMatch
                             ? 'cursor-pointer hover:bg-hover'
-                            : 'pointer-events-none'
+                            : 'cursor-default'
                         } ${
                           idx === 0
                             ? 'bg-sky-500/10'
@@ -450,7 +467,7 @@ function UclLeaguePhaseFastSimModalInner({
                         <span className="font-display text-sm font-bold text-white shrink-0">
                           {ug} - {og}
                         </span>
-                      </div>
+                      </button>
                     );
                   })
                 )}
@@ -469,7 +486,7 @@ function UclLeaguePhaseFastSimModalInner({
                   onClick={onFinishAndOpenStandings}
                   className="shrink-0 text-[11px] font-bold text-sky-400 hover:text-sky-200 disabled:opacity-40 disabled:pointer-events-none cursor-pointer whitespace-nowrap"
                 >
-                  36팀 전체 팝업 →
+                  36팀 순위표 보기 →
                 </button>
               </div>
 
@@ -566,7 +583,7 @@ function UclLeaguePhaseFastSimModalInner({
                 onClick={onFinishAndOpenStandings}
                 className="btn-primary px-4 py-2 text-xs"
               >
-                36팀 최종 순위표 팝업 보기 →
+                36팀 순위표 보기 →
               </button>
             </div>
           </div>

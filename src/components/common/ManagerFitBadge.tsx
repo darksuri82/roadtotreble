@@ -425,7 +425,7 @@ export function ManagerFitBadge({
     countDelta !== 0 && baselineDetail
       ? `${baselineDetail.matchedCount}→${detail.matchedCount}/${detail.totalSlots}`
       : isMaxReached
-        ? `${detail.matchedCount}/${detail.totalSlots} MAX`
+        ? `${detail.matchedCount}명 · MAX`
         : `${detail.matchedCount}/${detail.totalSlots}`;
 
   const primaryChip = detail.activeBoostChips[0] ?? null;

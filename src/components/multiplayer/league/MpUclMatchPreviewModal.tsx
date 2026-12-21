@@ -835,7 +835,7 @@ export function MpUclMatchPreviewModal({
                 </span>
               ) : null}
               <span className="shrink-0 rounded border border-line px-1 py-px text-[9px] font-bold text-slate-500 whitespace-nowrap">
-                {side.isHomeThisLeg ? 'HOME' : 'AWAY'}
+                {isFinal ? '중립' : side.isHomeThisLeg ? '홈' : '원정'}
               </span>
             </div>
             <div className="mt-0.5 truncate text-sm sm:text-base font-black text-white">
@@ -929,14 +929,14 @@ export function MpUclMatchPreviewModal({
             </button>
             {allEliminated ? (
               <span className="rounded border border-rose-500/35 bg-rose-500/10 px-2 py-0.5 text-[10px] font-extrabold text-rose-200 whitespace-nowrap">
-                생존자 0명
+                모두 탈락
               </span>
             ) : (
               <span
                 id="mp-ucl-preview-ready-count"
                 className="hud-chip border-sky-400/35 bg-sky-500/12 text-sky-200"
               >
-                생존자 준비 {readyCount}/{survivorHumans.length}
+                UCL 준비 {readyCount}/{survivorHumans.length}
               </span>
             )}
             {onClose && (
@@ -1104,9 +1104,9 @@ export function MpUclMatchPreviewModal({
                                 : 'border-amber-400/40 bg-amber-500/12 text-amber-200'
                             }`}
                           >
-                            전술 노출 {tacticalExposure.exposureScore}%
+                            전술 노출도 {tacticalExposure.exposureScore}/100
                             {tacticalExposure.exposureScore >= EXPOSURE_DANGER_THRESHOLD
-                              ? ' · 파훼 주의'
+                              ? ' · 파훼 경계'
                               : ''}
                           </span>
                         )}
@@ -1220,8 +1220,8 @@ export function MpUclMatchPreviewModal({
                         {iAcked
                           ? '준비 완료됨 · 대기 중'
                           : selectedSlot
-                            ? '교체할 슬롯을 클릭하세요'
-                            : '클릭·드래그 선수 교체 / 우클릭·ⓘ 상세'}
+                            ? '교체할 슬롯 선택'
+                            : '선택·드래그 교환 · ⓘ 상세'}
                       </span>
                       <span className="inline-flex items-center gap-1 font-bold text-slate-300 tabular-nums whitespace-nowrap">
                         <Zap className="w-3 h-3 text-emerald-400" />

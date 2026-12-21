@@ -442,7 +442,7 @@ export function NewsFeedPanel({
         {activeTab === 'news' ? (
           !headlineItem ? (
             <div className="empty-state py-8">
-              첫 경기를 치르면 최상단 도트 톱 뉴스와 현지 매체 속보 · 이적/훈련장 스포일러가 업데이트됩니다.
+              경기를 치르면 이곳에 뉴스가 올라옵니다.
             </div>
           ) : (
             <>
@@ -767,23 +767,23 @@ export function NewsFeedModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="리그 뉴스 & 해축 커뮤니티"
+        aria-label="뉴스 · 해축 커뮤"
         className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Fixed Header */}
         <div className="modal-header shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <h2 className="modal-title modal-title--gold truncate">리그 뉴스 · 해축 커뮤</h2>
+            <h2 className="modal-title modal-title--gold truncate">뉴스 · 해축 커뮤</h2>
             <span className="hud-chip hidden sm:inline-flex">{clubName}</span>
             <InfoHelpButton
-              title="리그 뉴스 · 해축 커뮤 활용법"
+              title="뉴스 · 해축 커뮤"
               align="left"
               guideTab="legacy"
               items={[
-                '📰 주요 뉴스: 매 라운드 가장 큰 사건(우리 팀 출신 라이벌 이적 · 타 구단 대형 이적 · 빅매치 · 훈련장 각성 · 계약 만료 루머)이 13종 도트 일러스트와 함께 최상단 톱 뉴스로 노출됩니다.',
+                '주요 뉴스: 매 라운드 가장 큰 사건(우리 팀 출신 라이벌 이적 · 타 구단 대형 이적 · 빅매치 · 훈련장 각성 · 계약 만료 루머)이 맨 위 톱 뉴스로 나옵니다.',
                 '이적시장 1~3라운드 전과 시즌 막판에는 타 구단 핵심 에이스 NFS 해제·재계약 난항·여름 바이아웃 스포일러를 미리 확인할 수 있습니다.',
-                '💬 해축 커뮤: 에펨·해축갤 스타일의 실시간 팬 반응(친정팀 배신 갈드컵 · 극장골 환호 · 패배/적응기 부진 여론)을 탭으로 넘겨보세요.',
+                '해축 커뮤: 실시간 팬 반응(친정팀 배신 논쟁 · 극장골 환호 · 패배/적응기 부진 여론)을 탭으로 넘겨보세요.',
               ]}
             />
           </div>

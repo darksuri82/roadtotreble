@@ -267,8 +267,8 @@ const ZONE_WARP_BUTTONS: ReadonlyArray<{
   sceneId: ClubhouseSceneId;
   label: string;
 }> = [
-  { id: 'office', sceneId: 'indoor', label: '감독실·전술' },
-  { id: 'locker', sceneId: 'indoor', label: '라커룸·의무' },
+  { id: 'office', sceneId: 'indoor', label: '감독실·전술실' },
+  { id: 'locker', sceneId: 'indoor', label: '라커룸·메디컬' },
   { id: 'pitch', sceneId: 'outdoor', label: '야외 훈련장' },
   { id: 'academy', sceneId: 'outdoor', label: '유스 구장' },
 ];
@@ -1844,7 +1844,7 @@ export function ClubhouseCampusView({
 
           {/* Compact Corner Hint (Desktop) */}
           <div className="pointer-events-none hidden sm:flex items-center gap-1.5 absolute bottom-1.5 right-2 rounded border border-line bg-[#080d16]/85 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-            <span>WASD · 클릭 이동</span>
+            <span>WASD · 눌러서 이동</span>
             <span className="text-slate-500">|</span>
             <span>E 확인</span>
           </div>
@@ -1934,7 +1934,7 @@ export function ClubhouseCampusView({
             </button>
           ) : (
             <span className="text-[11px] text-slate-400 truncate">
-              선수·시설을 클릭하면 팝업으로 확인 · 남쪽/북쪽 출구로 실내↔야외 이동
+              선수·시설 선택 · 출구로 실내↔야외 이동
             </span>
           )}
         </div>
@@ -1956,7 +1956,7 @@ export function ClubhouseCampusView({
          ===================================================================== */}
       {activeModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-[#04070c]/75"
+          className="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4"
           onClick={() => setActiveModal(null)}
         >
           <ModalBodyLock active />
@@ -2254,7 +2254,7 @@ export function ClubhouseCampusView({
                           }}
                           className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                         >
-                          상세 모달
+                          상세 정보
                         </button>
                       )}
                     </div>

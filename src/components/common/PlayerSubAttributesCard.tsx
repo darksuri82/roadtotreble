@@ -207,7 +207,7 @@ export function PlayerSubAttributesCard({
                     >
                       {it.key}
                     </span>
-                    <span className="truncate text-[10px] text-slate-400">{it.label}</span>
+                    <span className="truncate text-[10px] text-slate-400" title={it.label}>{it.label.split('/')[0]}</span>
                   </span>
                   <span className={`font-display text-xs font-extrabold ${statTextColor(it.value)}`}>
                     {it.value}

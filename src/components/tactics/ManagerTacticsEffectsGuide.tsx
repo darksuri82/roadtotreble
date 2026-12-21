@@ -223,12 +223,12 @@ function TacticDetail({ id, mine }: { id: TacticId; mine: TacticId }) {
       <p className="text-[11px] text-slate-400 break-keep">{t.description}</p>
       <div className="grid grid-cols-2 gap-1.5 text-[11px]">
         <div className="rounded border border-emerald-400/25 bg-emerald-500/[0.06] px-2 py-1.5">
-          <div className="text-[10px] font-bold text-emerald-300">강한 상대</div>
+          <div className="text-[10px] font-bold text-emerald-300">▲ 유리한 상대</div>
           <div className="font-extrabold text-slate-100">{win ? TACTICS[win].shortName : '없음'}</div>
           <div className="text-[10px] text-slate-400">{win ? TACTIC_CLASH_REASON[id] : '뚜렷한 상성 없음'}</div>
         </div>
         <div className="rounded border border-amber-400/25 bg-amber-500/[0.06] px-2 py-1.5">
-          <div className="text-[10px] font-bold text-amber-300">약한 상대</div>
+          <div className="text-[10px] font-bold text-amber-300">▼ 불리한 상대</div>
           <div className="font-extrabold text-slate-100">{lose ? TACTICS[lose].shortName : '없음'}</div>
           <div className="text-[10px] text-slate-400">{lose ? TACTIC_CLASH_REASON[lose] : '뚜렷한 약점 없음'}</div>
         </div>

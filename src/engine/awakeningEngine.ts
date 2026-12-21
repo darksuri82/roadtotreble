@@ -1843,6 +1843,8 @@ export interface SquadAwakeningReadinessSummary {
   eligible: boolean;
   canDesignateFocused: boolean;
   tierLabel: string;
+  /** awakening-rate multiplier of the OVR tier (shown only in a tooltip) */
+  tierRateMultiplier: number;
   expectedGainText: string;
   checks: { label: string; ok: boolean }[];
 }
@@ -1873,25 +1875,26 @@ export function evaluateSquadAwakeningReadiness(params: {
   const mult = getAwakeningTierRateMultiplier(player.ovr);
   const tierLabel =
     player.ovr <= 76
-      ? `숨은 원석 (×${mult.toFixed(2)})`
+      ? '숨은 원석'
       : player.ovr <= 79
-        ? `최고 잠재력 (×${mult.toFixed(2)})`
+        ? '최고 잠재력'
         : player.ovr <= 81
-          ? `높은 잠재력 (×${mult.toFixed(2)})`
+          ? '높은 잠재력'
           : player.ovr <= 84
-            ? `유망 잠재력 (×${mult.toFixed(2)})`
+            ? '유망 잠재력'
             : player.ovr <= 87
-              ? `고OVR 난육성 (×${mult.toFixed(2)})`
-              : `초고난도 육성 (×${mult.toFixed(2)})`;
+              ? '고OVR 육성 어려움'
+              : '초고난도 육성';
 
   return {
     eligible: true,
     canDesignateFocused: isEligibleForFocusedDevelopment(player),
     tierLabel,
+    tierRateMultiplier: mult,
     expectedGainText,
     checks: [
       { label: '감독 궁합', ok: mgrFit.isMatch },
-      { label: '시너지 4선+(+2↑)', ok: synOk },
+      { label: `시너지 연결 ${AWAKENING_FULL_SYNERGY_MIN_LINES}개+`, ok: synOk },
       { label: '주포지션', ok: posOk },
       { label: '컨디션·사기', ok: moraleOk },
     ],

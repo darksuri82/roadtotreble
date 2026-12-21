@@ -880,7 +880,7 @@ export const COMMERCIAL_MANAGER_EVENTS: ManagerEventTemplate[] = [
     targetScope: 'team',
     trigger: 'commercial_opportunity',
     sceneIdOverride: 'commercial_finance_desk',
-    title: '지역 은행 · 구단 채권 리파이낸싱 제안',
+    title: '유럽 투자은행 · 구단 채권 리파이낸싱 제안',
     speakerLabel: '구단 재무이사(CFO)',
     prompt:
       '유럽 투자은행이 오프시즌 재계약 자금 확보를 위한 금융 패키지를 제안했습니다. 안정적인 저금리 유동성 약정과 고수익 구조화 채권 차익 거래 중 구단의 재무 노선을 선택해 주십시오.',

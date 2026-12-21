@@ -382,7 +382,7 @@ describe('v12.61.0 release', () => {
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const label of ['세이브', '이어하기', '부상', '예산', '두 번']) expect(note).toContain(label);
     expect(systemGuideSrc).toContain('guide-legacy-saves');
-    expect(systemGuideSrc).toContain('(v12.61)');
+    expect(systemGuideSrc).toContain('세이브 · 이어하기 · 확인 단계');
     const card = tutorialSrc.slice(
       tutorialSrc.indexOf('v12.61.0: 자동 저장'),
       tutorialSrc.indexOf('Header Guide & ? Button Reminder'),

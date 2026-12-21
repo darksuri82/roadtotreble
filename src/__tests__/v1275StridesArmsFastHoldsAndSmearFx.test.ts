@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import pitchMatchSrc from '../components/league/PitchMatch2D.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import { RELEASE_DEFAULT_TAB_STATE, RELEASE_LATEST, RELEASE_RANGE, RELEASE_TAB_IDS_QUOTED, isInReleaseWindow } from './releaseWindow';
@@ -352,12 +351,7 @@ describe('v12.75.0 release', () => {
     for (const label of ['조깅', '전력 질주', '보폭', '발 미끄러짐', '강슛', '다이빙 캐치', '무릎 슬라이딩', '2배속', '스미어', '블록']) {
       expect(note).toContain(label);
     }
-    expect(systemGuideSrc).toContain('넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어 (v12.75)');
-    const card = tutorialSrc.slice(tutorialSrc.indexOf('v12.75.0: 넓어진 보폭'), tutorialSrc.indexOf('v12.74.0: 전 동작 실루엣'));
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).toMatch(/sm:col-span-6/);
-    expect(card).toContain('V1275_ACTIONS');
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
-    for (const src of [whatsNewSrc, card]) expect(src).not.toMatch(/backdrop-blur|zoom:|neon/);
+    expect(systemGuideSrc).toContain('넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어');
+    for (const src of [whatsNewSrc]) expect(src).not.toMatch(/backdrop-blur|zoom:|neon/);
   });
 });

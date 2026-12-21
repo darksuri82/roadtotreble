@@ -483,11 +483,21 @@ describe('Phase 1 Cash Transfer System & Global Roster Integrity', () => {
         expCandidate.player.id,
         'released',
       );
+      // v12.88 a released expiring player really joins a Big-5 club (the offseason copy says so),
+      // so he can no longer be re-signed cheaply from the FA pool
+      const inAiRoster = Object.values(afterExpRelease.season!.otherLeagues ?? {}).some((bg) =>
+        Object.values(bg?.aiRosters ?? {}).some((roster) =>
+          roster.some((p) => p.id === expCandidate.player.id),
+        ),
+      ) || Object.values(afterExpRelease.season!.aiRosters ?? {}).some((roster) =>
+        roster.some((p) => p.id === expCandidate.player.id),
+      );
+      expect(inAiRoster).toBe(true);
       expect(
         afterExpRelease.season!.freeAgentPool?.some(
           (p) => p.id === expCandidate.player.id,
         ),
-      ).toBe(true);
+      ).toBe(false);
       expect(assertGlobalRosterIntegrity(afterExpRelease).duplicates).toEqual([]);
     }
   });

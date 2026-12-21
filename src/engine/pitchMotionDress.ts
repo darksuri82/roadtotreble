@@ -194,15 +194,42 @@ export function captureShotDressPre(state: PitchSimState, shooter: PlayerAgentSt
   const ball = state.ball;
   const own = ball.ownerTeamIsHome === shooter.isHome && ball.ownerIdx === shooter.slotIndex;
   const firstTime = !own || ball.ownedTime < 0.22;
-  const oDepth = depthOf(shooter.isHome, ball.originX);
   const fromCutback =
-    firstTime &&
-    ball.lastTouchTeamIsHome === shooter.isHome &&
-    ball.lastTouchIdx !== shooter.slotIndex &&
-    oDepth >= 0.86 &&
-    Math.abs(ball.originY - 0.5) >= 0.12 &&
-    depthOf(shooter.isHome, shooter.x) < oDepth;
+    (firstTime &&
+      ball.lastTouchTeamIsHome === shooter.isHome &&
+      ball.lastTouchIdx !== shooter.slotIndex &&
+      isCutbackOrigin(shooter, ball.originX, ball.originY)) ||
+    // v12.88 the reception resets the ball's origin to his feet: a finish straight off the pull-back he
+    // just took (touch and sweep) is read from the note left at the reception
+    (own && state.simTime - (shooter.motionCutbackAt ?? -99) <= CUTBACK_FINISH_WINDOW_SEC);
   return { firstTime, inVx: ball.vx, inVy: ball.vy, fromCutback };
+}
+
+/** v12.88 a touch-and-sweep off a pull-back still reads as the cut-back finish this long after the take (sim s). */
+export const CUTBACK_FINISH_WINDOW_SEC = 0.9;
+
+/** The pass came back from the byline zone (deep and wide) to a man behind it. */
+function isCutbackOrigin(receiver: PlayerAgentState, originX: number, originY: number): boolean {
+  const oDepth = depthOf(receiver.isHome, originX);
+  return oDepth >= 0.86 && Math.abs(originY - 0.5) >= 0.12 && depthOf(receiver.isHome, receiver.x) < oDepth;
+}
+
+/**
+ * v12.88 render-only: at a reception (before the ball is reset to his feet), remember a team-mate's
+ * pull-back from the byline zone, for the finish that may follow it.
+ */
+export function noteCutbackReception(
+  state: PitchSimState,
+  receiver: PlayerAgentState,
+  passerTeamIsHome: boolean | null,
+  passerIdx: number | null,
+  originX: number,
+  originY: number,
+): void {
+  if (receiver.slotIndex === 0) return;
+  if (passerTeamIsHome !== receiver.isHome || passerIdx === null || passerIdx === receiver.slotIndex) return;
+  if (!isCutbackOrigin(receiver, originX, originY)) return;
+  receiver.motionCutbackAt = state.simTime;
 }
 
 function nearestOpponentM(state: PitchSimState, agent: PlayerAgentState, outfieldOnly: boolean): number {
@@ -321,6 +348,8 @@ export interface FirstTouchDressInput {
   readonly inVy: number;
   readonly eliteTechnician: boolean;
   readonly clumsy: boolean;
+  /** v12.88 the ball came down out of a lofted pass / switch / cross (not a pass along the grass). */
+  readonly aerialDrop?: boolean;
 }
 
 export function dressFirstTouch(state: PitchSimState, receiver: PlayerAgentState, c: FirstTouchDressInput): void {
@@ -349,6 +378,7 @@ export function dressFirstTouch(state: PitchSimState, receiver: PlayerAgentState
     dri: receiver.profile.attrs.dri,
     eliteTechnician: c.eliteTechnician,
     clumsy: c.clumsy,
+    aerialDrop: c.aerialDrop === true,
     u: motionRoll(state, manSalt(receiver, 3)),
   });
   if (variant) dress(state, receiver, variant, c.pose);

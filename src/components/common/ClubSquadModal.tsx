@@ -510,7 +510,7 @@ export function ClubSquadModal({
                 <span className="hud-title text-xs tabular-nums">
                   등록 스쿼드 ({sortedRoster.length}명)
                 </span>
-                <span className="whitespace-nowrap">선수 클릭 시 세부 스탯 확인</span>
+                <span className="whitespace-nowrap">선수를 누르면 세부 스탯</span>
               </div>
 
               <div className="divide-y divide-line rounded-lg border border-line bg-canvas overflow-hidden">

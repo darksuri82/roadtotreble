@@ -489,7 +489,7 @@ export const PLAYER_ROLE_DEFINITIONS: Record<PlayerRoleId, PlayerRoleDefinition>
   line_breaker_st: {
     id: 'line_breaker_st',
     name: '배후 침투 스트라이커',
-    shortName: '라인 브레이커',
+    shortName: '배후 침투',
     lineGroup: 'FW',
     allowedSubPositions: ['ST', 'LW', 'RW'],
     keyStats: ['pac', 'sho'],

@@ -5,6 +5,39 @@
 
 ---
 
+## [v12.88.0] - 2026-12-21 — 모든 화면 정리 · 경기 기록 · 오버래핑
+
+UI/UX 전면 점검 · 경기 기록 정합성 · 2D 오버래핑. 세이브 구조 변경 없음(예전 도메스틱 요약의 `PPG` 문자열은 표시 때 `normalizeLegacyDomesticSummary`로 바꿈).
+
+### 전 모드 화면 점검 (싱글 · UCL · 스토리 · 드림 · 멀티 리그 · 멀티 1:1)
+- 360 / 1280 폭 크롤러로 모든 모드 · 탭 · 모달을 돌려 가로 넘침 0, 금지 CSS(`backdrop-blur` · `zoom` · `transition-all` · 링 없는 `outline-none`) 0, 이름 없는 버튼 0 확인.
+- 이름 잘림 → `break-keep` 줄바꿈(스토리 카드 · 드림 매치 팀/리더보드), 신규 `ResponsivePlayerName` · `MomNameRating` · `playerShortName` · `leagueShortLabels`.
+- 직함 중복(「감독 감독」) → 신규 `utils/managerTitle.ts`의 `formatManagerTitle`(싱글 53곳 + 멀티 28곳 + 이벤트 템플릿), 조사 `josa()` 적용 확대.
+- UCL: 개막 전 순위 · 진출권 숨김(「개막 전」 칩), 휴대폰 탭 「클럽」, 배율 · NEW 칩 `max-sm` 정리. 머리말: 시즌 칩이 있으면 휴대폰에서 브랜드 숨김(`hasSeasonChip`).
+- 입문 튜토리얼 4 ~ 6단계 도식화, 가이드북 업데이트 기록을 접히는 카드로, 개발 식별자 · 버전 태그 제거. 화면 안내 「클릭」 → 「누르기」(호버 툴팁은 유지).
+- 멀티: 사람 상대 OVR · 맞춤 전술 배너 숨김(`isHuman`), UCL 토너먼트 상태 · 사기 변화 중계 전 비공개, 인터뷰 결과 재노출 · 지난 리그 페이즈 팝업 수정, 오프라인 문구에서 환경 변수 이름 제거.
+
+### 경기 기록 · 평점 (`matchEngine.ts` · `utils/matchEventTeam.ts` · `tacticEngine.ts`)
+- `buildPlayerRatings`: 상대 팀은 선발 11 + 시간 붙은 교체만(전에는 경기 명단 전체가 90분 · xG 몫 · MOM 후보). `otherSide { firstHalfStarters, liveSubs, pool }`로 들어온 · 나간 분을 계산, 다시 교체된 후반 투입 선수는 자기 투입 분부터.
+- `resimulateRemainingSecondHalf`(1:1 실시간 교체): 남겨 둔 기록의 상대 후반 교체를 이름으로 복원해 `otherSide.liveSubs` · `pool`로 전달(출전 합 990분). AI 상대는 저장된 하프타임 XI로 평가.
+- 하프타임 교체 이중 기록, 선방 이벤트 팀 표기(`displayTeamIdForEvent`), 45' · 90' · 105' · 120' 종료 문구가 추가 시간 전에 먼저 보이던 문제(`ev.minute < minute` 게이트) 수정.
+- 하프타임 조언: 현재 설정이 최선이면 「유지」. 연장 전 브리핑: `summaryLine` + 키커 상위 5명 기준, 벤치 키커는 경기장 5번째 키커보다 나을 때만 권함.
+
+### 2D 경기장 (`pitchTacticalAiEngine.ts`)
+- 오버래핑 계속: 이미 달리는 측면 수비는 공보다 앞서도(`OVERLAP_RUN_PAST_BALL_MAX`) · 윙어가 안으로 좁혀도(`OVERLAP_RUN_CUT_INSIDE_MIN_WIDE`) 런을 유지(`isWideBackOverlapOn`). 측정 8하프: 런 평균 0.9초에 끊기던 문제.
+
+### 시즌
+- 방출 선수 → AI 구단 계약(`signUserReleasedPlayerToAiClub`). 득점자 묶음(`groupScorerEntries`), 베스트 11 측면 수비 슬롯, 우승 확정 · 탈락 팀 확률, `formatUclDomesticRecordSummary` 문구.
+- UCL 리그 페이즈 빠른 진행(`deferManagerEvents`): 1 ~ 7라운드는 감독 이벤트를 띄우지 않음.
+
+### 스킬 · 출처
+- `.agent/skills/ui-craft`(MIT) · `apple-design-review` 참고용 추가, 각 폴더 `SOURCE.md` · `LICENSE` 기록. 런타임 패키지 추가 없음.
+
+### 테스트
+- 신규 `v1288AuditFixes.test.ts`(18): 상대 평점 990분 · 1:1 재계산 교체 분, 득점자 묶음, 베스트 11, 우승 확률, 도메스틱 요약, 짧은 이름 · 직함, 이벤트 팀, 하프타임 조언, 연장 브리핑, 오버래핑 계속 등.
+- 릴리스 창 `releaseWindow.ts` → v12.84.0 ~ v12.88.0. 문구가 바뀐 예전 원문 검사 4개 갱신, `v1244` 5번은 표본 5 → 13하프(오버래핑 변경으로 5하프 표본이 정확히 5개가 됨 — 13하프 기준 v12.87 21 · v12.88 19, 전부 온사이드).
+- 전체 `npm run test` 203개 파일 · 1624개 전부 통과, `npm run lint` 0 오류, `npm run build` 통과. 프로덕션 2D 중계 1280 · 360 1배속 · 4배속 59.6 ~ 60fps, 롱 태스크 0.
+
 ## [v12.87.0] - 2026-12-20 — 연장전도 경기장에서
 
 경기 판정 · 밸런스(짧은 구간 공격 빈도). 세이브 구조: `LiveHalftimeState.etBaseMetrics?`(선택 필드) 추가 — 없는 예전 상태는 연장을 예전처럼 재생(부팅 시 진행 중 경기는 바로 확정되므로 실제로는 메모리 전환에서만 생김). 결정론 유지: 새 로직에 `Math.random()` 없음(승부차기는 `liveMatchRng(halftime, 'pens-live')` · 드림은 `createMatchRng(fixtureId|pens-live)`).

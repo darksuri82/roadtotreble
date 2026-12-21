@@ -35,6 +35,7 @@ import { STAFF_COACHES } from './staffCoachEngine';
 import { projectStatsMapForClub, selectSeasonTeamAce } from './standingsEngine';
 import { TACTICS } from './tacticEngine';
 import { josa, josaOf } from '../utils/josa';
+import { formatManagerTitle } from '../utils/managerTitle';
 
 // =============================================================================
 // Korean Josa (조사) & Deterministic Prose Helpers
@@ -810,13 +811,13 @@ export function generateCompactTeamIntro(input: CompactTeamIntroInput): string {
       : null;
   const mgrLead =
     input.managerName && traitInfo
-      ? `${input.managerName} 감독의 ${traitInfo.noun}`
+      ? `${formatManagerTitle(input.managerName)}의 ${traitInfo.noun}`
       : traitInfo
         ? traitInfo.style
         : traitName
           ? `${traitName} 철학`
           : input.managerName
-            ? `${input.managerName} 감독의 지휘`
+            ? `${formatManagerTitle(input.managerName)}의 지휘`
             : '탄탄한 전술 설계';
 
   const finale = buildFinaleSentence(input, isUnbeatenChamp, seed);
@@ -1228,6 +1229,36 @@ function formatGoalScorerList(match: MatchResult, teamId: string): string[] {
     (ev) => ev.type === 'goal' && ev.teamId === teamId && ev.scorerName,
   );
   return events.map((ev) => `${ev.scorerName} ${ev.minute}'`);
+}
+
+/**
+ * v12.88 "고든 50', 고든 55'" reads as one man twice: a scorer's goals sit together ("고든 50' 55'"), and a
+ * list cut to `maxPlayers` scorers says what it left out ("… 외 2골") instead of dropping goals silently.
+ */
+export function groupScorerEntries(entries: readonly string[], maxPlayers = Infinity): string[] {
+  const order: string[] = [];
+  const minutesByName = new Map<string, string[]>();
+  for (const entry of entries) {
+    const m = /^(.*\S)\s+(\d+(?:\+\d+)?')$/.exec(entry.trim());
+    const name = m ? m[1] : entry.trim();
+    const minute = m ? m[2] : '';
+    if (!minutesByName.has(name)) {
+      minutesByName.set(name, []);
+      order.push(name);
+    }
+    if (minute) minutesByName.get(name)!.push(minute);
+  }
+  const grouped = order.map((name) => {
+    const mins = minutesByName.get(name) ?? [];
+    return mins.length > 0 ? `${name} ${mins.join(' ')}` : name;
+  });
+  if (grouped.length <= maxPlayers) return grouped;
+  const kept = grouped.slice(0, maxPlayers);
+  const left = order
+    .slice(maxPlayers)
+    .reduce((n, name) => n + Math.max(1, minutesByName.get(name)?.length ?? 0), 0);
+  kept[kept.length - 1] = `${kept[kept.length - 1]} 외 ${left}골`;
+  return kept;
 }
 
 function getMatchOutcomeForUser(
@@ -2019,7 +2050,7 @@ export function generateSoloSeasonTeamStory(
           ? Math.max(12, input.totalRounds - 5.5)
           : worstSetback.match.round + 0.18;
     const follow =
-      worstSetback.match.competition === 'league'
+      (worstSetback.match.competition ?? 'league') === 'league'
         ? buildCrisisFollowUpClause(
             worstSetback.match.round,
             aftermathCtx,
@@ -2027,7 +2058,7 @@ export function generateSoloSeasonTeamStory(
           )
         : {
             hasRebound: false,
-            clause: '뼈아픈 실점을 되짚으며 남은 일정의 경계심을 다시 조여야 했다.',
+            clause: '실점 장면을 되짚으며 남은 일정의 경계심을 다시 조였다.',
           };
     if (follow.hasRebound) hadCrisisRebound = true;
 
@@ -2044,7 +2075,7 @@ export function generateSoloSeasonTeamStory(
         : pickVariant(
             [
               `${josa(worstSetback.oppName, '을/를')} 상대로 ${worstSetback.ug}-${worstSetback.og} 완패를 당하며 수비 간격과 전술 대응의 허점이 고스란히 드러났다.`,
-              `${compTag} ${worstSetback.oppName}전 ${worstSetback.ug}-${worstSetback.og} 대패는 시즌을 통틀어 가장 뼈아팠던 밤으로 기억된다.`,
+              `${compTag} ${worstSetback.oppName}전 ${worstSetback.ug}-${worstSetback.og} 대패는 시즌을 통틀어 가장 쓰라린 밤으로 기억된다.`,
               `변명의 여지가 없는 패배였다. ${worstSetback.oppName}전 ${worstSetback.ug}-${worstSetback.og}, 스코어보드가 모든 것을 말해줬다.`,
               `${josa(worstSetback.oppName, '와/과')}의 ${compTag} 맞대결은 ${josa(`${worstSetback.ug}-${worstSetback.og}`, '으로/로')} 끝났고, 그날의 실점 장면들은 오래도록 복기의 대상이 됐다.`,
             ],
@@ -2263,7 +2294,7 @@ export function generateSoloSeasonTeamStory(
   }
   if (bestGiantKill) {
     usedMatchIds.add(bestGiantKill.match.fixtureId);
-    const scorers = formatGoalScorerList(bestGiantKill.match, userClubId).slice(0, 3);
+    const scorers = groupScorerEntries(formatGoalScorerList(bestGiantKill.match, userClubId), 3);
     const isAway = bestGiantKill.match.awayTeamId === userClubId;
     const gkDetail = pickVariant(
       [
@@ -2823,7 +2854,7 @@ export function generateSoloSeasonTeamStory(
 
   if (bestComeback) {
     usedMatchIds.add(bestComeback.match.fixtureId);
-    const scorers = formatGoalScorerList(bestComeback.match, userClubId).slice(0, 3);
+    const scorers = groupScorerEntries(formatGoalScorerList(bestComeback.match, userClubId), 3);
     const scorerParen = scorers.length > 0 ? `(${scorers.join(', ')})` : '';
     const compTag =
       bestComeback.match.competitionLabel ??
@@ -2878,7 +2909,7 @@ export function generateSoloSeasonTeamStory(
     !usedMatchIds.has(biggestWin.match.fixtureId)
   ) {
     usedMatchIds.add(biggestWin.match.fixtureId);
-    const scorers = formatGoalScorerList(biggestWin.match, userClubId).slice(0, 3);
+    const scorers = groupScorerEntries(formatGoalScorerList(biggestWin.match, userClubId), 3);
     const scorerParen = scorers.length > 0 ? `(${scorers.join(', ')})` : '';
     const compTag =
       biggestWin.match.competitionLabel ??
@@ -3058,7 +3089,7 @@ export function generateSoloSeasonTeamStory(
         clubsById,
         input.userClubName,
       );
-      const scorers = formatGoalScorerList(cupFinalMatch, userClubId).slice(0, 3);
+      const scorers = groupScorerEntries(formatGoalScorerList(cupFinalMatch, userClubId), 3);
       const hasPk = Boolean(cupFinalMatch.extraTime?.penalties);
       beats.push({
         order: input.totalRounds - 2.2,
@@ -3151,7 +3182,7 @@ export function generateSoloSeasonTeamStory(
   });
 
   if (clinch && userRow) {
-    const scorers = formatGoalScorerList(clinch.match, userClubId).slice(0, 3);
+    const scorers = groupScorerEntries(formatGoalScorerList(clinch.match, userClubId), 3);
     const clinchScore = `${clinch.userGoals}-${clinch.oppGoals}${scorers.length > 0 ? `(${scorers.join(', ')})` : ''}`;
     const runnerUp = input.standings[1];
     const gap = runnerUp ? userRow.points - runnerUp.points : 0;
@@ -3333,7 +3364,7 @@ export function generateSoloSeasonTeamStory(
       const lastGoal = userGoalsEv[userGoalsEv.length - 1];
       const hasPenalties = Boolean(uclFinalMatch.extraTime?.penalties);
       const isLateDrama = Boolean(lastGoal && lastGoal.minute >= 80 && uclWon);
-      const scorers = formatGoalScorerList(uclFinalMatch, userClubId).slice(0, 3);
+      const scorers = groupScorerEntries(formatGoalScorerList(uclFinalMatch, userClubId), 3);
 
       beats.push({
         order: input.totalRounds + 5,
@@ -3447,7 +3478,7 @@ export function generateSoloSeasonTeamStory(
         ? pickVariant(
             [
               `${aceStat.goals}골 ${aceStat.assists}도움(평점 ${aceStat.avgRating.toFixed(2)})을 몰아친 ${josa(aceStat.playerName, '을/를')} 비롯한 스쿼드 전원의 헌신 속에 트레블의 밤이 완성됐다.`,
-              `에이스 ${aceStat.playerName}(${aceStat.goals}G ${aceStat.assists}A)과 흔들림 없던 팀 조직력이 완벽한 하모니를 이루며 3관왕의 영광을 품었다.`,
+              `에이스 ${aceStat.playerName}(${aceStat.goals}G ${aceStat.assists}A)${josaOf(aceStat.playerName, '와/과')} 흔들림 없던 팀 조직력이 완벽한 하모니를 이루며 3관왕의 영광을 품었다.`,
             ],
             `${storySeed}:epi:treble_ace`,
           )
@@ -3525,7 +3556,7 @@ export function generateSoloSeasonTeamStory(
     epilogueDetail = pickVariant(
       [
         `공식전 ${aceStat.appearances}경기 ${aceStat.goals}골 ${aceStat.assists}도움(평균 평점 ${aceStat.avgRating.toFixed(2)})을 남긴 ${josa(aceStat.playerName, '이/가')} 기쁨과 고비의 순간을 모두 함께하며 한 시즌의 막을 내렸다.`,
-        `좋은 날에도, 힘들었던 날에도 피치 중심을 지킨 ${aceStat.playerName}(${aceStat.goals}G ${aceStat.assists}A · 평점 ${aceStat.avgRating.toFixed(2)})과 함께 ${input.userClubName}의 시즌이 기록으로 남았다.`,
+        `좋은 날에도, 힘들었던 날에도 피치 중심을 지킨 ${aceStat.playerName}(${aceStat.goals}G ${aceStat.assists}A · 평점 ${aceStat.avgRating.toFixed(2)})${josaOf(aceStat.playerName, '와/과')} 함께 ${input.userClubName}의 시즌이 기록으로 남았다.`,
         `매 경기 팀의 해결사로 나선 ${aceStat.playerName}(평점 ${aceStat.avgRating.toFixed(2)})의 활약 위에 ${input.formation} 조직력이 빛나며 뜻깊은 한 해가 마무리됐다.`,
         `이 시즌을 한 이름으로 요약한다면 누구도 ${josa(aceStat.playerName, '을/를')} 빼놓을 수 없다. ${aceStat.goals}골 ${aceStat.assists}도움, 평균 평점 ${aceStat.avgRating.toFixed(2)}의 기록이 그 이유를 대신 말해준다.`,
         `시즌의 마지막 장면까지 가장 많은 이야기를 만든 ${josa(aceStat.playerName, '와/과')} 함께, 팬들은 이 한 해를 오래 기억하게 됐다.`,
@@ -3747,7 +3778,7 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
       period: bigWin.label,
       tag: '압도적 완승',
       title: `${bigWin.label} ${bigWin.opponentName}전 ${bigWin.userGoals}-${bigWin.oppGoals} 대승`,
-      detail: `${josa(bigWin.opponentName, '을/를')} 상대로 ${bigWin.userGoals}골을 터뜨리며${bigWin.scorers.length > 0 ? `(${bigWin.scorers.slice(0, 3).join(', ')})` : ''} 압도적인 경기력을 선보였다.`,
+      detail: `${josa(bigWin.opponentName, '을/를')} 상대로 ${bigWin.userGoals}골을 터뜨리며${bigWin.scorers.length > 0 ? `(${groupScorerEntries(bigWin.scorers, 3).join(', ')})` : ''} 압도적인 경기력을 선보였다.`,
       metric: `+${bigWin.userGoals - bigWin.oppGoals}골 차`,
     });
   }
@@ -3799,7 +3830,7 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
       title: `챔피언스리그 결승 vs ${uclFinal.opponentName} (${uclFinal.userGoals}-${uclFinal.oppGoals})`,
       detail:
         uclFinal.scorers.length > 0
-          ? `${uclFinal.scorers.slice(0, 3).join(', ')}의 활약 속에${uclFinal.note ? `(${uclFinal.note})` : ''} ${entry.uclWon ? '빅이어를 품에 안았다.' : '결승까지 올랐으나 마지막 문턱에서 아쉽게 멈췄다.'}`
+          ? `${groupScorerEntries(uclFinal.scorers, 3).join(', ')}의 활약 속에${uclFinal.note ? `(${uclFinal.note})` : ''} ${entry.uclWon ? '빅이어를 품에 안았다.' : '결승까지 올랐으나 마지막 문턱에서 아쉽게 멈췄다.'}`
           : entry.uclWon
             ? `${josa(uclFinal.opponentName, '을/를')} 제압하며 유럽 정상에 우뚝 섰다.`
             : `유럽 결승까지 오르는 저력을 발휘했으나 우승 문턱을 넘지 못했다.`,

@@ -414,7 +414,7 @@ function PlayerRoleGuideModalInner({
       }}
     >
       <div
-        className="modal-panel flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden break-keep"
+        className="modal-panel flex w-full max-w-2xl h-[min(90dvh,760px)] flex-col overflow-hidden break-keep"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header shrink-0">
@@ -447,7 +447,7 @@ function PlayerRoleGuideModalInner({
           </div>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3">
+        <div key={tab} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 tab-in-fade">
           {tab === 'catalog' && <CatalogTab />}
           {tab === 'counters' && <CountersTab />}
           {tab === 'steps' && <StepsTab />}

@@ -630,7 +630,8 @@ describe('v12.71.0 the tutorial on a wide screen', () => {
     const step5 = tutorialSrc.slice(tutorialSrc.indexOf('function Step5Visual'), tutorialSrc.indexOf('function Step6Visual'));
     expect(step5).toContain('sm:grid-cols-12');
     const cards = [...step5.matchAll(/^ {8}<div className="([^"]*)"/gm)].map((m) => m[1]);
-    expect(cards.length).toBeGreaterThanOrEqual(10);
+    // v12.88 step 5 keeps two cards (training and news); version cards moved to the patch notes
+    expect(cards.length).toBeGreaterThanOrEqual(2);
     for (const cls of cards) expect(cls).toMatch(/\bsm:col-span-(6|12)\b/);
   });
 });
@@ -656,12 +657,6 @@ describe('v12.71.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['관중', '휘슬', '더비', '각성']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('편을 아는 관중 · 휘슬 없는 골킥 (v12.71)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.71.0: 편을 아는 관중'),
-      tutorialSrc.indexOf('v12.70.0: 잘리지 않는 머리카락'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(systemGuideSrc).toContain('편을 아는 관중 · 휘슬 없는 골킥');
   });
 });

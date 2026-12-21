@@ -292,6 +292,13 @@ export interface SetPieceCandidateEvaluation {
   statSummary: string;
 }
 
+/** How the hidden kicker ranking score is built (tooltip only). */
+export const SET_PIECE_SCORE_BASIS: Record<SetPieceKind, string> = {
+  penalty: '적합 점수 = 핵심 SHO 65% + 보조 PAS·PHY 35% + 플레이스타일 보정',
+  directFk: '적합 점수 = 핵심 SHO·CRO 65% + 보조 PAS 35% + 플레이스타일 보정',
+  cornerFk: '적합 점수 = 핵심 CRO·PAS 65% + 보조 DRI 35% + 플레이스타일 보정',
+};
+
 export function formatSetPieceStatSummary(
   player: Player,
   kind: SetPieceKind,

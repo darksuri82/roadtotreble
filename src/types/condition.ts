@@ -133,6 +133,8 @@ export interface ManagerEventTemplate {
   targetScope: ManagerEventTargetScope;
   positionGroup?: PositionGroupId;
   trigger: ManagerEventTriggerType;
+  /** Player-scoped templates written about a young player: only a target this age or younger fits. */
+  targetMaxAge?: number;
   /** v11.4.0: Explicit pixel scene override (used by commercial/sponsor scenarios) */
   sceneIdOverride?: ManagerEventSceneId;
   title: string;
@@ -256,6 +258,18 @@ export interface ManagerEventResolution {
   /** v11.4.0: News cue metadata for [뉴스 · 여론] */
   commercialNewsHeadline?: string;
   commercialNewsTone?: CommercialNewsTone;
+  /** v12.88 who the event was about, so the result banner shows the same target as the question */
+  target?: Pick<
+    ActiveManagerEvent,
+    | 'targetScope'
+    | 'positionGroup'
+    | 'targetPlayerName'
+    | 'targetPlayerNationality'
+    | 'targetPlayerNationalityCode'
+    | 'targetPlayerOvr'
+    | 'targetPlayerPosition'
+    | 'targetPlayerMainPosition'
+  >;
 }
 
 export interface ManagerEventsState {

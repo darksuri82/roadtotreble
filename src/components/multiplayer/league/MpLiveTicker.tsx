@@ -171,7 +171,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
     const isMySide = myClubId === clubId;
     return (
       <div
-        className={`flex min-w-0 flex-1 items-center gap-1.5 ${
+        className={`flex min-w-0 flex-1 items-center gap-1 sm:gap-1.5 ${
           align === 'right' ? 'flex-row-reverse text-right' : ''
         }`}
       >
@@ -184,7 +184,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
         />
         <div className="min-w-0 leading-tight">
           <div
-            className={`truncate text-[11px] font-extrabold ${
+            className={`text-[11px] font-extrabold ${club?.shortName ? 'whitespace-nowrap' : 'truncate'} ${
               friend || isMySide ? 'text-white' : 'text-slate-300'
             }`}
           >
@@ -292,9 +292,9 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
         </div>
       </div>
 
-      <div className="mt-1 flex items-center gap-2">
+      <div className="mt-1 flex items-center gap-1.5 sm:gap-2">
         {renderSide(match.homeTeamId, home, 'left')}
-        <div className="shrink-0 font-mono text-lg font-black text-white tabular-nums">
+        <div className="shrink-0 font-mono text-base sm:text-lg font-black text-white tabular-nums">
           <span
             key={!clockEnded && minute > 0 ? `h-${homeGoals}` : 'h-static'}
             className={!clockEnded && homeGoals > 0 ? 'scoreboard-score-pop' : undefined}
@@ -316,6 +316,7 @@ export const LiveTickerMatchCard = memo(function LiveTickerMatchCard({
       {showPkBox && match.penalties && (
         useUclPkVisual ? (
           <PenaltyShootoutVisual
+            title="UCL 승부차기"
             homeClub={home}
             awayClub={away}
             homeTeamId={match.homeTeamId}

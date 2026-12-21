@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import { FORMATIONS } from '../data/formations';
 import { calculateChemistry } from '../engine/chemistryEngine';
@@ -350,12 +349,6 @@ describe('v12.69.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['개인기', '치달', '4.5m', '1.4초']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('개인기 뒤에도 이어지는 질주 (v12.69)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.69.0: 개인기 뒤에도 이어지는 질주'),
-      tutorialSrc.indexOf('v12.68.0: 역제안까지 계산한 예산 필터'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(systemGuideSrc).toContain('개인기 뒤에도 이어지는 질주');
   });
 });

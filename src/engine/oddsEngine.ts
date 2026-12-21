@@ -99,7 +99,7 @@ function expectedPpgFromOvr(ovr: number): number {
 
 /**
  * Formats a UCL club's domestic league qualification summary for odds cards
- * (e.g. 'EPL 1위 · PPG 2.34 · +52' or '분데스 3위 · PPG 1.94 · +20').
+ * (e.g. 'EPL 1위 · 경기당 2.34점 · +52' or '분데스 3위 · 경기당 1.94점 · +20').
  */
 export function formatUclDomesticRecordSummary(
   record: UclDomesticRecord | undefined | null,
@@ -112,7 +112,7 @@ export function formatUclDomesticRecordSummary(
   const ppg = record.domesticPoints / record.domesticPlayed;
   const gd = Number.isFinite(record.domesticGoalDiff) ? Math.round(record.domesticGoalDiff) : 0;
   const gdStr = gd > 0 ? `+${gd}` : `${gd}`;
-  return `${leagueTag} ${record.domesticRank}위 · PPG ${formatDecimal2(ppg)} · ${gdStr}`;
+  return `${leagueTag} ${record.domesticRank}위 · 경기당 ${formatDecimal2(ppg)}점 · ${gdStr}`;
 }
 
 /**
@@ -169,12 +169,18 @@ export function buildDomesticRecordsFromSeason(
  * Formats a TitleOddsEntry's exact historical snapshot record for UI display,
  * with safe fallback for pre-v12.6.0 legacy saves missing wins/draws/losses/goalDiff.
  */
+/** v12.88 snapshots saved before the 경기당 wording carry 'PPG 2.34'; read them in the new form. */
+export function normalizeLegacyDomesticSummary<T extends string | undefined>(text: T): T {
+  if (!text) return text;
+  return text.replace(/PPG (\d+(?:\.\d+)?)/g, '경기당 $1점') as T;
+}
+
 export function formatTitleEntryRecordText(
   entry: TitleOddsEntry,
   round: number,
 ): string {
   if (entry.stageLabel) {
-    return entry.stageLabel;
+    return normalizeLegacyDomesticSummary(entry.stageLabel);
   }
   if (round === 0) {
     return typeof entry.clubOvr === 'number'
@@ -428,6 +434,11 @@ export function computeTitleOddsSnapshot(
       losses: p.losses,
       goalDiff: p.goalDiff,
       clubOvr: p.clubOvr,
+      // v12.88 a decided race shows its result, not a 1.01 / 476 price
+      ...(clinchedClub && p.club.id === clinchedClub.club.id ? { isClinched: true } : {}),
+      ...((clinchedClub && p.club.id !== clinchedClub.club.id) || p.mathematicallyOut
+        ? { isEliminated: true }
+        : {}),
       probabilityPct: probPct,
       decimalOdds,
       deltaProbPct: prev ? round1(probPct - prev.probabilityPct) : 0,
@@ -1498,7 +1509,8 @@ export function computeUclTitleOddsSnapshot(
       losses: p.row?.lost ?? 0,
       goalDiff: p.row?.goalDifference ?? 0,
       clubOvr: p.ovr,
-      isEliminated: !isAlive,
+      isEliminated: completedChampion ? p.club.id !== completedChampion.club.id : !isAlive,
+      ...(completedChampion && p.club.id === completedChampion.club.id ? { isClinched: true } : {}),
       stageLabel: p.stageLabel,
       ...(p.domesticSummary ? { domesticSummary: p.domesticSummary } : {}),
       probabilityPct: probPct,

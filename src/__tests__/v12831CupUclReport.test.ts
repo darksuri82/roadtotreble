@@ -194,6 +194,6 @@ describe('v12.83.1 cup · UCL tactics report and the UCL 감독·효과 tab', ()
     expect(idx).toBeGreaterThanOrEqual(0);
     expect(PATCH_NOTES[idx].tag).toBe(idx === 0 ? 'LATEST' : 'FEATURE');
     expect(PATCH_NOTES[idx + 1].version).toBe('v12.83.0');
-    expect(isInReleaseWindow('v12.83.1')).toBe(true);
+    expect(isInReleaseWindow('v12.83.1')).toBe(false); // rolled off with v12.88.0
   });
 });

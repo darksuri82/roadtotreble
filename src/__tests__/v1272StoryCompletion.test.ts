@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import seasonDashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
 import seasonSummarySrc from '../components/league/SeasonSummary.tsx?raw';
 import transferMarketSrc from '../components/transfer/TransferMarketModal.tsx?raw';
@@ -432,13 +431,6 @@ describe('v12.72.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['원정 다득점', '별', '난이도', '스토리']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('원정 다득점 · 별 조건 재조정 (v12.72)');
-    const card = tutorialSrc.slice(
-      tutorialSrc.indexOf('v12.72.0: 원정 다득점'),
-      tutorialSrc.indexOf('v12.71.0: 편을 아는 관중'),
-    );
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).toMatch(/sm:col-span-6/);
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
+    expect(systemGuideSrc).toContain('원정 다득점 · 별 조건 재조정');
   });
 });

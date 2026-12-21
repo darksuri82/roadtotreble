@@ -25,6 +25,7 @@ import type {
 } from '../types/legacy';
 import type { Position } from '../types/player';
 import { josa, josaOf } from '../utils/josa';
+import { formatManagerTitle } from '../utils/managerTitle';
 
 function isUserAwardWinner(
   winner: { isUserTeam?: boolean; teamId?: string } | null | undefined,
@@ -486,7 +487,7 @@ export function generateDynastyChronicleStory(params: {
     introSentences.push(
       pickBySeed(
         [
-          `${managerName} 감독이 빚어낸 ${clubName}의 3년은 유럽 축구사에 두 번 다시 나오기 힘든 절대 왕조였다.`,
+          `${josa(formatManagerTitle(managerName), '이/가')} 빚어낸 ${clubName}의 3년은 유럽 축구사에 두 번 다시 나오기 힘든 절대 왕조였다.`,
           `리그와 챔피언스리그의 벽을 송두리째 허문 ${josa(clubName, '은/는')} ${managerName} 체제 아래 전무후무한 황금 제국을 세웠다.`,
         ],
         `${seedKey}-i1`,
@@ -494,13 +495,13 @@ export function generateDynastyChronicleStory(params: {
     );
   } else if (hasUclThreepeat) {
     introSentences.push(
-      `${managerName} 감독의 ${josa(clubName, '은/는')} 3시즌 연속 빅이어를 들어 올리며 '유럽 최강의 토너먼트 제왕'이라는 칭호를 영구히 각인했다.`,
+      `${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 3시즌 연속 빅이어를 들어 올리며 '유럽 최강의 토너먼트 제왕'이라는 칭호를 영구히 각인했다.`,
     );
   } else if (hasLeagueThreepeat) {
     introSentences.push(
       pickBySeed(
         [
-          `${leagueKoreanName} 3연패 쓰리핏을 완성한 ${josa(clubName, '은/는')} ${managerName} 감독의 치밀한 장기 운영으로 리그의 패권을 완전히 장악했다.`,
+          `${leagueKoreanName} 3연패 쓰리핏을 완성한 ${josa(clubName, '은/는')} ${formatManagerTitle(managerName)}의 치밀한 장기 운영으로 리그의 패권을 완전히 장악했다.`,
           `세 시즌 내내 단 한 번도 정상 자리를 내주지 않은 ${clubName}의 ${leagueKoreanName} 3연패는 완벽한 왕조의 증명이었다.`,
         ],
         `${seedKey}-i2`,
@@ -508,19 +509,19 @@ export function generateDynastyChronicleStory(params: {
     );
   } else if (uclTitles >= 1 && leagueTitles >= 1) {
     introSentences.push(
-      `${managerName} 감독이 이끈 ${josa(clubName, '은/는')} 3년 동안 ${leagueKoreanName}(${leagueTitles}회)과 챔피언스리그(${uclTitles}회) 정상을 모두 밟으며 총 ${totalTrophies}관왕의 찬란한 시대를 열었다.`,
+      `${josa(formatManagerTitle(managerName), '이/가')} 이끈 ${josa(clubName, '은/는')} 3년 동안 ${leagueKoreanName}(${leagueTitles}회)${josaOf(leagueKoreanName, '와/과')} 챔피언스리그(${uclTitles}회) 정상을 모두 밟으며 총 ${totalTrophies}관왕의 찬란한 시대를 열었다.`,
     );
   } else if (totalTrophies >= 3) {
     introSentences.push(
-      `${josa(clubName, '은/는')} ${managerName} 감독과 함께 3시즌간 총 ${totalTrophies}개의 트로피를 수집하며 ${leagueKoreanName}의 판도를 바꾼 강호로 우뚝 섰다.`,
+      `${josa(clubName, '은/는')} ${josa(formatManagerTitle(managerName), '과/와')} 함께 3시즌간 총 ${totalTrophies}개의 트로피를 수집하며 ${leagueKoreanName}의 판도를 바꾼 강호로 우뚝 섰다.`,
     );
   } else if (totalTrophies >= 1) {
     introSentences.push(
-      `우여곡절 속에서도 ${totalTrophies}개의 우승 트로피를 품에 안은 ${clubName}의 3년은 ${managerName} 감독의 뚝심과 반등이 빛난 여정이었다.`,
+      `우여곡절 속에서도 ${totalTrophies}개의 우승 트로피를 품에 안은 ${clubName}의 3년은 ${formatManagerTitle(managerName)}의 뚝심과 반등이 빛난 여정이었다.`,
     );
   } else {
     introSentences.push(
-      `우승 문턱에서 번번이 시련을 맞았지만, ${managerName} 감독과 ${josa(clubName, '이/가')} 3시즌간 써 내려간 도전과 세대교체의 서사는 팬들에게 깊은 울림을 남겼다.`,
+      `우승 문턱에서 번번이 시련을 맞았지만, ${josa(formatManagerTitle(managerName), '과/와')} ${josa(clubName, '이/가')} 3시즌간 써 내려간 도전과 세대교체의 서사는 팬들에게 깊은 울림을 남겼다.`,
     );
   }
 
@@ -563,7 +564,7 @@ export function generateDynastyChronicleStory(params: {
         : s1.isLeagueChampion
           ? `${leagueKoreanName} 첫 제패로 열어젖힌 왕조의 문`
           : `리그 ${s1.finalLeagueRank}위(${s1.leaguePoints}점)로 시작된 3년 대장정`,
-      detail: `${managerName} 감독의 첫 시즌, ${josa(clubName, '은/는')} 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord}) · ${s1.cupName} ${s1.cupResultLabel} · UCL ${s1.uclResultLabel}의 성적을 남겼다.${s1.topScorerSummary && s1.topScorerSummary !== '-' ? ` 첫해 공격을 이끈 주역은 ${s1.topScorerSummary}였다.` : ''}`,
+      detail: `${formatManagerTitle(managerName)}의 첫 시즌, ${josa(clubName, '은/는')} 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord}) · ${s1.cupName} ${s1.cupResultLabel} · UCL ${s1.uclResultLabel}의 성적을 남겼다.${s1.topScorerSummary && s1.topScorerSummary !== '-' ? ` 첫해 공격을 이끈 주역은 ${s1.topScorerSummary}였다.` : ''}`,
       metric: `${s1.seasonScore.totalScore.toLocaleString()} PTS`,
     });
   }
@@ -676,7 +677,7 @@ export function generateDynastyChronicleStory(params: {
             : s3.uclWon || s3.isLeagueChampion
               ? `우승 트로피로 화려하게 장식한 ${clubName} 3년의 피날레`
               : `총 ${totalTrophies}관왕(리그 ${leagueTitles} · 컵 ${cupTitles} · UCL ${uclTitles})으로 막을 내린 3시즌 왕조`,
-      detail: `마지막 시즌에서 리그 ${s3.finalLeagueRank}위(${s3.leagueRecord}), ${s3.cupName} ${s3.cupResultLabel}, UCL ${josa(s3.uclResultLabel, '을/를')} 기록했다. ${managerName} 감독의 ${josa(clubName, '은/는')} 3시즌 통산 ${totalTrophies}관왕과 포텐 각성 ${awakenedCount}명이라는 유산을 구단 역사에 아로새겼다.`,
+      detail: `마지막 시즌에서 리그 ${s3.finalLeagueRank}위(${s3.leagueRecord}), ${s3.cupName} ${s3.cupResultLabel}, UCL ${josa(s3.uclResultLabel, '을/를')} 기록했다. ${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 3시즌 통산 ${totalTrophies}관왕과 포텐 각성 ${awakenedCount}명이라는 유산을 구단 역사에 아로새겼다.`,
       metric: `통산 ${totalTrophies}관왕`,
     });
   }

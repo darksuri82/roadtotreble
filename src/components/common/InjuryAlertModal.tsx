@@ -136,7 +136,8 @@ export function InjuryAlertModal({
       conditionMap,
       managerTraitId,
       includeUnavailable: true,
-    });
+      // v12.88 a keeper is never offered for an outfield slot (or the reverse); the full bench stays listed below
+    }).filter((rec) => !rec.isGkMismatch);
   }, [targetPosition, targetSubPosition, bench, conditionMap, managerTraitId]);
 
   if (alerts.length === 0) return null;
@@ -397,7 +398,14 @@ export function InjuryAlertModal({
                               {alert.playerName}
                             </span>
                             <span className="shrink-0 rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-300 whitespace-nowrap">
-                              {alert.mainPosition}
+                              {/* v12.88 the slot the player stands in (matches the pitch), not their listed main position */}
+                              {(() => {
+                                const slotIdx = starters.findIndex((p) => p?.id === alert.playerId);
+                                const idx = slotIdx !== -1 ? slotIdx : alert.starterSlotIndex;
+                                return (idx !== null && idx !== undefined
+                                  ? formCfg.slots[idx]?.subPosition
+                                  : null) ?? alert.mainPosition;
+                              })()}
                             </span>
                             <span className="shrink-0 font-display text-xs font-bold text-amber-300 tabular-nums whitespace-nowrap">
                               OVR {alert.ovr}
@@ -652,9 +660,7 @@ export function InjuryAlertModal({
                 {subbedOutStarterAlerts.map((a) => a.playerName).join(', ')} — 완치 시 원래 선발 슬롯으로 자동 복귀 예약됨
               </span>
             ) : (
-              <span className="text-slate-400">
-                피치에서 교체하지 않고 닫으면 현재 선발 라인업이 그대로 유지됩니다.
-              </span>
+              <span className="text-slate-400">현재 선발 라인업 유지</span>
             )}
           </div>
 

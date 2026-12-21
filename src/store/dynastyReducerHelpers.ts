@@ -94,6 +94,7 @@ import {
 import {
   ensureFaDramaShockSchedule,
   syncOrRotateAlwaysFaMarket,
+  signUserReleasedPlayerToAiClub,
 } from '../engine/alwaysFaMarketEngine';
 import { resetRoleDevForNewSeason } from '../engine/roleDevelopmentEngine';
 import {
@@ -1325,7 +1326,15 @@ export function handleOffseasonDecideExpiringContract(
   const departedPlayer = removed.removed ?? targetPlayer;
 
   // Phase 1 Global Roster Integrity: Contract-expired departures go straight into freeAgentPool (never deleted or duplicated)
-  const nextSeason = addPlayerToFreeAgentPool(state.season, departedPlayer);
+  const pooledSeason = addPlayerToFreeAgentPool(state.season, departedPlayer);
+  // v12.88 ...and then really sign for a Big-5 club, as the Step 2 copy says (re-signing him from
+  // Step 4 "최근 방출" used to cost less than the renewal)
+  const signedAway = signUserReleasedPlayerToAiClub(
+    { ...state, starters: removed.starters, bench: removed.bench, season: pooledSeason },
+    departedPlayer,
+    `s${off.targetSeasonNumber}`,
+  );
+  const nextSeason = signedAway.season ?? pooledSeason;
 
   const prevSnap = state.dynasty.seasonSnapshots[state.dynasty.seasonSnapshots.length - 1];
   const wonTrophy = Boolean(prevSnap && prevSnap.trophies.length > 0);

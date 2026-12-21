@@ -6,7 +6,6 @@ import pitchBoardSrc from '../components/common/PitchBoard.tsx?raw';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { CURRENT_APP_VERSION, PATCH_NOTES } from '../data/patchNotes';
 import {
   INIESTA_ESCAPE_POSES,
@@ -199,7 +198,7 @@ describe('v12.76 broadcast pace, touch and fullscreen', () => {
 
   it('taps land where the finger is: no spill, no click-through, no jump', () => {
     expect(infoHelpSrc).toContain('swallowNextClick');
-    expect(pitchBoardSrc).toContain('sm:hidden h-[46px] rounded-lg border border-line/40');
+    expect(pitchBoardSrc).toContain('sm:hidden h-[46px]" aria-hidden');
     const base = indexCss.slice(indexCss.indexOf('@layer base {'), indexCss.indexOf('@layer components {'));
     expect(base).toContain('touch-action: manipulation;');
   });
@@ -241,12 +240,7 @@ describe('v12.76.0 release', () => {
     for (const label of ['자유도', '마지막 수비수', '어깨', '넘어', '패스', '벵거볼', '이니에스타', '슬로모션', '전체화면', 'ESC', '스와이프']) {
       expect(note).toContain(label);
     }
-    expect(systemGuideSrc).toContain('전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면 (v12.76)');
-    const card = tutorialSrc.slice(tutorialSrc.indexOf('v12.76.0: 전술 질서'), tutorialSrc.indexOf('v12.75.0: 넓어진 보폭'));
-    expect(card.length).toBeGreaterThan(300);
-    expect(card).toMatch(/sm:col-span-6/);
-    expect(card).toContain('V1276_ACTIONS');
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
-    for (const src of [whatsNewSrc, card]) expect(src).not.toMatch(/backdrop-blur|zoom:|neon/);
+    expect(systemGuideSrc).toContain('전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면');
+    for (const src of [whatsNewSrc]) expect(src).not.toMatch(/backdrop-blur|zoom:|neon/);
   });
 });

@@ -51,6 +51,7 @@ interface OpponentPitchViewProps {
     name: string;
     ovr: number;
     traitId: ManagerTraitId;
+    isHuman?: boolean;
   };
   onClickPlayerName?: (
     playerId: string,
@@ -144,6 +145,7 @@ export function OpponentPitchView({
     () => opponentManagerOverride ?? getClubManager(opponent),
     [opponentManagerOverride, opponent],
   );
+  const oppIsHuman = Boolean(opponentManagerOverride?.isHuman);
 
   const { expectedStarters, injuredPlayers } = useMemo(() => {
     // Historical HOF, Era Best XI & Global TOP 15 dream match opponents have their fixed curated 11 starters (no season injuries)
@@ -269,10 +271,11 @@ export function OpponentPitchView({
         </div>
         <span
           className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400 shrink-0 tabular-nums whitespace-nowrap"
-          title={`${oppManager.name} (OVR ${oppManager.ovr} · ${oppTraitCfg?.name ?? ''} · ${oppMgrEffect.compactSummary})`}
+          title={`${oppManager.name} (${oppIsHuman ? '' : `OVR ${oppManager.ovr} · `}${oppTraitCfg?.name ?? ''} · ${oppMgrEffect.compactSummary})`}
         >
           <span className="hidden sm:inline">{oppManager.name}</span>
-          <span className="font-bold text-amber-300">{oppManager.ovr}</span>
+          <span className="sm:hidden">감독</span>
+          {!oppIsHuman && <span className="font-bold text-amber-300">{oppManager.ovr}</span>}
           {oppTraitCfg && (
             <span
               className="rounded px-1 py-px text-[9px] font-extrabold text-slate-950"

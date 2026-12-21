@@ -930,13 +930,9 @@ describe('v12.57.0 release', () => {
     expect(note).toContain('실제 코드의 고정 조건');
     expect(note).toContain('집계');
     // guides: the curves, the sound toggle, the grounds, the goal and the sprite count
-    expect(systemGuideSrc).toContain('곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음 (v12.57)');
-    expect(systemGuideSrc).toContain('패스 성공률 · 사운드 · 구장 · 카메라 (v12.57)');
+    expect(systemGuideSrc).toContain('곡선으로 고르는 슈팅 · 연속 돌파 · 옆걸음');
+    expect(systemGuideSrc).toContain('패스 성공률 · 사운드 · 구장 · 카메라');
     expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
-    const card = tutorialSrc.slice(tutorialSrc.indexOf('v12.57.0: 경기 사운드'), tutorialSrc.indexOf('v12.56.0: 실제 반칙'));
-    expect(card.length).toBeGreaterThan(400);
-    expect(card).toContain('Volume2');
-    expect(card).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const src of [whatsNewSrc, tutorialSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/\bzoom:/);

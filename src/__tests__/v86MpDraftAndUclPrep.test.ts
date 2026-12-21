@@ -171,7 +171,7 @@ describe('v8.6 MP equalized draft order, 1-time popup latch, and UCL prep pause'
     expect(afterSummary.flow).toEqual({
       kind: 'consent',
       key: 'ucl-consent-league_phase',
-      label: 'UCL 리그페이즈',
+      label: 'UCL 리그 페이즈',
       requiredClubIds: [humans[0].clubId],
       allEliminated: false,
     });
@@ -185,7 +185,7 @@ describe('v8.6 MP equalized draft order, 1-time popup latch, and UCL prep pause'
     expect(held.flow).toEqual({
       kind: 'consent',
       key: 'ucl-consent-league_phase',
-      label: 'UCL 리그페이즈',
+      label: 'UCL 리그 페이즈',
       requiredClubIds: [humans[0].clubId],
       allEliminated: false,
     });

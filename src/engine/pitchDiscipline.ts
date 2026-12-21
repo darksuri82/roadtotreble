@@ -177,11 +177,11 @@ export const PITCH_TACTIC_FOUL_MULT: Readonly<Record<string, number>> = {
 };
 
 const BOOKING_LINES: Readonly<Record<PitchBookingReason, string>> = {
-  reckless: '거친 태클로 옐로카드를 받습니다.',
+  reckless: '거친 태클로 경고를 받습니다.',
   tactical: '역습을 끊는 반칙으로 경고를 받습니다.',
   dogso: '마지막 수비수 반칙으로 곧바로 퇴장당합니다.',
   persistent: '반복된 반칙으로 경고를 받습니다.',
-  careless: '무리한 반칙으로 옐로카드를 받습니다.',
+  careless: '무리한 반칙으로 경고를 받습니다.',
   serious: '위험한 태클로 곧바로 퇴장당합니다.',
   second_yellow: '두 번째 경고로 퇴장당합니다.',
   record: '경고를 받습니다.',
@@ -191,7 +191,7 @@ const BOOKING_LINES: Readonly<Record<PitchBookingReason, string>> = {
 export function describePitchBooking(name: string, reason: PitchBookingReason, style?: PitchFoulStyle): string {
   if ((reason === 'careless' || reason === 'reckless') && style === 'hold') return `${name}, 유니폼을 잡아당겨 경고를 받습니다.`;
   if ((reason === 'careless' || reason === 'reckless') && style === 'trip') {
-    return `${name}, 뒤에서 걸어 넘어뜨려 옐로카드를 받습니다.`;
+    return `${name}, 뒤에서 걸어 넘어뜨려 경고를 받습니다.`;
   }
   return `${name}, ${BOOKING_LINES[reason]}`;
 }

@@ -58,6 +58,7 @@ import {
 import { CupBracketView } from '../../league/CupBracketView';
 import { getLeagueTrophyDisplayName } from '../../league/LeagueFinaleBannerModal';
 import { StandingsTable } from '../../league/StandingsTable';
+import { formatManagerTitle } from '../../../utils/managerTitle';
 
 interface MpLeagueSeasonSummaryProps {
   leagueLabel: string;
@@ -392,7 +393,7 @@ function FriendHeroCard({
             {human.profile.name}
           </div>
           <div className="truncate text-[11px] text-slate-400">
-            {human.nickname} 감독
+            {formatManagerTitle(human.nickname)}
           </div>
         </div>
       </div>
@@ -797,7 +798,7 @@ export function MpFriendSquadTab({
         <TeamSeasonArchiveTab
           milestoneLabel={milestoneLabel}
           club={human.profile}
-          managerName={`${human.nickname} 감독`}
+          managerName={`${formatManagerTitle(human.nickname)}`}
           managerAvatar={human.avatar}
           managerTraitId={squad.managerTraitId ?? human.managerTraitId ?? null}
           staffCoachId={staffCoachId}
@@ -824,7 +825,7 @@ export function MpFriendSquadTab({
       {!squad && (
         <div className="hud-title flex min-w-0 text-sm">
           <span className="min-w-0 truncate">
-            {human.profile.name} ({human.nickname} 감독)
+            {human.profile.name} ({formatManagerTitle(human.nickname)})
           </span>
         </div>
       )}
@@ -1239,10 +1240,15 @@ export function MpLeagueSeasonSummary({
   const squadRank = squadHuman ? rankByClub[squadHuman.clubId] : undefined;
 
   return (
-    <div className="modal-backdrop fixed inset-0 z-[65]">
+    <div className="modal-backdrop fixed inset-0 z-[65] flex items-center justify-center p-2 sm:p-5">
       <ModalBodyLock />
-      <div className="modal-scroll h-full w-full overflow-y-auto overscroll-contain touch-pan-y">
-      <div className="mx-auto max-w-6xl px-3 py-4 sm:px-5 sm:py-6 space-y-5">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label="리그 시즌 정산"
+        className="modal-panel flex w-full max-w-6xl flex-col overflow-hidden"
+      >
+      <div className="modal-scroll min-h-0 flex-1 px-3 py-4 sm:px-5 sm:py-6 space-y-5">
         {/* Main Season Result Hero — aligned with solo SeasonSummary.tsx */}
         <section className="rounded-lg border border-line bg-panel p-4 sm:p-6 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -1466,12 +1472,12 @@ export function MpLeagueSeasonSummary({
           const h2hRec = h2hByClub?.[squadHuman.clubId] ?? hMeta?.h2h;
           const honors: TeamArchiveHonorBadge[] = [];
           if (squadRank === 1) {
-            honors.push({ label: `🏆 ${leagueName} 우승`, tone: 'gold' });
+            honors.push({ label: `${leagueName} 우승`, tone: 'gold', icon: 'trophy' });
           } else if (uclEnabled && uclQualifiedSet.has(squadHuman.clubId)) {
             honors.push({ label: `UCL 진출 (리그 ${squadRank}위)`, tone: 'sky' });
           }
           if (cupChampionId === squadHuman.clubId && cup) {
-            honors.push({ label: `🏆 ${cup.meta.koreanName} 우승`, tone: 'gold' });
+            honors.push({ label: `${cup.meta.koreanName} 우승`, tone: 'gold', icon: 'trophy' });
           }
           return (
             <MpFriendSquadTab
@@ -1532,7 +1538,7 @@ export function MpLeagueSeasonSummary({
             managerOverride={
               targetHuman
                 ? {
-                    name: `${targetHuman.nickname} 감독`,
+                    name: `${formatManagerTitle(targetHuman.nickname)}`,
                     traitId:
                       targetSquad?.managerTraitId ?? targetHuman.managerTraitId,
                     avatar: targetHuman.avatar,

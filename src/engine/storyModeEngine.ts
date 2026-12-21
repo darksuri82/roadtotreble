@@ -669,7 +669,9 @@ export function evaluateStoryChecklist(params: {
             : 'in_progress',
       progressText:
         losses === 0
-          ? `무패 행진 중 (${userRow?.won ?? 0}승 ${userRow?.drawn ?? 0}무 0패)`
+          ? (userRow?.played ?? 0) === 0
+            ? '아직 경기 전'
+            : `무패 행진 중 (${userRow?.won ?? 0}승 ${userRow?.drawn ?? 0}무 0패)`
           : `리그 ${losses}패 / ${maxLosses}패 이하`,
     });
     // 3) v12.72.0: 38경기 무패 우승(역사 재현) 또는 리그·UCL 더블(역사 새로 쓰기)

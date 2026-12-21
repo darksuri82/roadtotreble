@@ -191,7 +191,7 @@ const ERA_SPECS: EraTeamSpec[] = [
     leagueKoreanName: '시대별 올스타',
     formation: '4-4-2-diamond',
     defaultTactic: 'gegenpressing',
-    summaryNote: '마라도나·플라티니·마테우스·바레시·판 바스턴과 슈마허·베르고미·카브리니·소크라테스·굴리트·지쿠까지 1980년대 세리에A·월드컵 전성기 올스타',
+    summaryNote: '마라도나·플라티니·마테우스·바레시·판 바스턴과 슈마허·베르고미·카브리니·소크라테스·굴리트·지쿠까지 1980년대 세리에 A·월드컵 전성기 올스타',
     starters: [
       ['era80-gk-1', '디노 조프', '80s', '1982', 'GK', ['GK'], [], 91, '이탈리아', 'IT', 30, 64, 92, 82, ['shot_stopper'], '82 월드컵 40세 우승 주장'],
       ['era80-lb-1', '안드레아스 브레메', '80s', '1990', 'DF', ['LB', 'RB'], ['LWB'], 91, '독일', 'DE', 80, 87, 90, 92, ['attacking_wingback'], '양발 크로스와 결승골의 레프트백'],

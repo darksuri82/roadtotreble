@@ -128,13 +128,13 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             <button
               type="button"
               onClick={onOpenFullModal}
-              className="text-[9px] font-bold text-sky-400 hover:text-sky-300 transition-colors duration-150 cursor-pointer whitespace-nowrap"
+              className="inline-flex min-h-6 items-center px-1 text-[10px] font-bold text-sky-400 hover:text-sky-300 transition-colors duration-150 cursor-pointer whitespace-nowrap pointer-coarse:min-h-7"
             >
-              팝업↗
+              크게 보기↗
             </button>
           )}
           <div
-            className={`inline-flex rounded-md border p-0.5 text-[9px] ${
+            className={`inline-flex rounded-md border p-0.5 text-[10px] ${
               isUcl
                 ? 'border-sky-500/25 bg-[#0c162b]'
                 : 'border-line bg-canvas'
@@ -143,7 +143,8 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             <button
               type="button"
               onClick={() => setMode('focus')}
-              className={`rounded px-1.5 py-0.5 font-bold cursor-pointer transition-colors ${
+              aria-pressed={mode === 'focus'}
+              className={`inline-flex min-h-5 items-center rounded px-2 font-bold cursor-pointer transition-colors pointer-coarse:min-h-7 ${
                 mode === 'focus'
                   ? isUcl
                     ? 'bg-sky-500/25 text-sky-200'
@@ -156,7 +157,8 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
             <button
               type="button"
               onClick={() => setMode('all')}
-              className={`rounded px-1.5 py-0.5 font-bold cursor-pointer transition-colors ${
+              aria-pressed={mode === 'all'}
+              className={`inline-flex min-h-5 items-center rounded px-2 font-bold cursor-pointer transition-colors pointer-coarse:min-h-7 ${
                 mode === 'all'
                   ? isUcl
                     ? 'bg-sky-500/25 text-sky-200'
@@ -263,7 +265,7 @@ export const CompactLiveStandings = memo(function CompactLiveStandings({
                   {r.teamName}
                 </span>
                 {isMine && (
-                  <span className="shrink-0 rounded bg-emerald-400 px-1 text-[7px] font-black leading-tight text-slate-950">
+                  <span className="shrink-0 rounded bg-emerald-400 px-1 text-[8.5px] font-black leading-tight text-slate-950">
                     MY
                   </span>
                 )}

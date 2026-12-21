@@ -1,14 +1,9 @@
-import { Crown, Flame, Trophy } from 'lucide-react';
+import { Crown, Flame, Star, Trophy } from 'lucide-react';
 import type { ManagerCareerProfile } from '../../types/dynasty';
 import type { LeagueId } from '../../types/league';
+import { LEAGUE_SHORT_LABELS } from '../../data/leagueShortLabels';
 
-const LEAGUE_SHORT: Record<LeagueId, string> = {
-  epl: 'EPL',
-  laliga: '라리가',
-  seriea: '세리에A',
-  bundesliga: '분데스',
-  ligue1: '리그1',
-};
+const LEAGUE_SHORT = LEAGUE_SHORT_LABELS;
 
 const LEAGUE_ORDER: LeagueId[] = ['epl', 'laliga', 'seriea', 'bundesliga', 'ligue1'];
 
@@ -80,7 +75,8 @@ export function ManagerCareerBanner({
               : 'border-line bg-transparent text-slate-500'
           }`}
         >
-          ⭐ UCL {profile.totalUclTitles}
+          <Star className="h-3 w-3 shrink-0" aria-hidden />
+          UCL {profile.totalUclTitles}
         </span>
         <span
           className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-bold whitespace-nowrap tabular-nums ${
@@ -89,7 +85,8 @@ export function ManagerCareerBanner({
               : 'border-line bg-transparent text-slate-500'
           }`}
         >
-          🏆 컵 {profile.totalCupTitles}
+          <Trophy className="h-3 w-3 shrink-0" aria-hidden />
+          컵 {profile.totalCupTitles}
         </span>
       </div>
     </div>

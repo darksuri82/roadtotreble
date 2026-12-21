@@ -770,10 +770,10 @@ describe('v12.6.0 Patch B: Past-Round Odds Snapshots, UCL & Ballon dOr Odds, Mid
     expect(eq34Entry.decimalOdds).toBe(eq38Entry.decimalOdds);
 
     // Domestic summary & MD0 stage label formatting check
-    expect(champEntry.domesticSummary).toBe('EPL 1위 · PPG 2.39 · +53');
-    expect(champEntry.stageLabel).toBe('EPL 1위 · PPG 2.39 · +53');
+    expect(champEntry.domesticSummary).toBe('EPL 1위 · 경기당 2.39점 · +53');
+    expect(champEntry.stageLabel).toBe('EPL 1위 · 경기당 2.39점 · +53');
     expect(formatUclDomesticRecordSummary(domesticRecordsById[teamEq34.id])).toBe(
-      '분데스 2위 · PPG 2.00 · +34',
+      '분데스 2위 · 경기당 2.00점 · +34',
     );
 
     // Legacy save fallback: UclTeamEntry without domesticRecord must NEVER crash or produce NaN/0배

@@ -451,7 +451,7 @@ export function MarketSellNegotiationDesk({
           이적 협상 데스크 대기 중
         </div>
         <p className="text-xs text-slate-400 leading-relaxed break-keep max-w-xs mx-auto">
-          좌측 스쿼드에서 선수의 <strong className="text-slate-200">[오퍼 타진]</strong>을 누르면 유럽 5대 리그 구단의 실제 포지션 수요와 재정력을 평가해 공식 오퍼를 수신합니다. (시장당 선수별 1회 타진)
+          스쿼드에서 <strong className="text-slate-200">[오퍼 타진]</strong>을 누르면 구단 오퍼가 도착합니다 · 선수별 시장당 1회
         </p>
       </div>
     );
@@ -582,7 +582,7 @@ export function MarketSellNegotiationDesk({
               <div className="flex items-center justify-between text-[10px] font-semibold text-slate-500 tabular-nums">
                 <span className="inline-flex items-center gap-1 text-slate-400">
                   <FastForward className="w-3 h-3" />
-                  클릭 시 즉시 확인
+                  눌러서 바로 보기
                 </span>
                 <span className="text-emerald-300 font-bold">{progressPct}%</span>
               </div>
@@ -1453,8 +1453,8 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md border border-white/[0.07] bg-[#0a1019] px-2 py-1 text-[9.5px] text-slate-400 tabular-nums">
-            <span className="truncate text-[9.5px] text-slate-300">
-              교체해 볼 내 선수를 피치에서 클릭하면 가상 투입 프리뷰
+            <span className="truncate text-[10px] text-slate-300">
+              피치에서 내 선수를 고르면 교체 프리뷰
             </span>
             <div className="hidden sm:flex items-center gap-1.5 shrink-0 text-[9px]">
               <span className="inline-flex items-center gap-0.5 text-emerald-300 whitespace-nowrap">
@@ -1492,8 +1492,8 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             </span>
             <span className="text-[9px] text-slate-400 truncate">
               {isReleaseMode
-                ? '벤치 클릭: 방출(OUT) 지정 · 피치 클릭: 선발 시너지 프리뷰'
-                : '피치 선수 클릭: 해당 자리 선발 프리뷰 · 재클릭 해제'}
+                ? '벤치 선택: 방출(OUT) 지정 · 피치 선택: 선발 시너지 프리뷰'
+                : '피치 선수 선택: 해당 자리 선발 프리뷰 · 다시 누르면 해제'}
             </span>
           </div>
 
@@ -1535,12 +1535,12 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
                         ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 방출 불가(유일 GK/임대)`
                         : isReleaseMode
                           ? isReleaseOut
-                            ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 방출(OUT) 지정됨 · 재클릭 해제`
-                            : `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 클릭 시 방출(OUT) 지정`
-                          : `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 클릭 시 벤치 자원 비교 (재클릭 해제)`
+                            ? `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 방출(OUT) 지정됨 · 다시 누르면 해제`
+                            : `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 선택 시 방출(OUT) 지정`
+                          : `벤치 #${idx + 1} · ${bp.name} (${bp.mainPositions[0] ?? bp.position} ${bp.ovr}) — 선택 시 벤치 자원 비교 (다시 누르면 해제)`
                       : isReleaseMode
                         ? `벤치 #${idx + 1} 빈 슬롯`
-                        : `벤치 #${idx + 1} 빈 슬롯 — 클릭 시 벤치 합류 비교 (재클릭 해제)`
+                        : `벤치 #${idx + 1} 빈 슬롯 — 선택 시 벤치 합류 비교 (다시 누르면 해제)`
                   }
                   className={`relative min-w-0 rounded border px-1 py-1 text-center transition-colors ${
                     isReleaseOut

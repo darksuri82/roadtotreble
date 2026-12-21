@@ -10,6 +10,8 @@ import { JerseySvg } from '../common/JerseySvg';
 import { PlayerNameButton } from '../common/PlayerNameButton';
 import { PostMatchTacticsReportCard } from '../tactics/PostMatchTacticsReportCard';
 import { formatMatchEventMinute } from '../../utils/matchMinute';
+import { ResponsivePlayerName } from '../common/ResponsivePlayerName';
+import { displayTeamIdForEvent } from '../../utils/matchEventTeam';
 
 interface MatchReportPanelProps {
   match: MatchResult;
@@ -18,7 +20,11 @@ interface MatchReportPanelProps {
   youthGrowthEvents?: readonly YouthMatchGrowthEvent[];
   onSelectPlayer?: (playerId: string) => void;
   onOpenDetail?: (match: MatchResult) => void;
+  /** v12.88 a one-off match (dream) has no round: the caller names it */
+  headerLabel?: string;
 }
+
+const LOG_PREVIEW_COUNT = 8;
 
 export function MatchReportPanel({
   match,
@@ -27,8 +33,11 @@ export function MatchReportPanel({
   youthGrowthEvents,
   onSelectPlayer,
   onOpenDetail,
+  headerLabel,
 }: MatchReportPanelProps) {
   const [subTab, setSubTab] = useState<'timeline' | 'ratings'>('timeline');
+  // v12.88 the log grows with the page (no scroller inside the page): 8 lines, then 더 보기
+  const [logOpenFor, setLogOpenFor] = useState<string | null>(null);
   const home = clubsById[match.homeTeamId];
   const away = clubsById[match.awayTeamId];
   if (!home || !away) return null;
@@ -53,6 +62,8 @@ export function MatchReportPanel({
 
   // v12.83 the closing lines read the record's goals (older saves wrote them before the pitch's goals)
   const timelineEvents = restampScoreLines(sortRecordEvents(match.events), match.homeTeamId, match.awayTeamId);
+  const logOpen = logOpenFor === match.fixtureId;
+  const shownTimeline = logOpen ? timelineEvents : timelineEvents.slice(0, LOG_PREVIEW_COUNT);
   const homeGoalEvents = match.events.filter(
     (e) => e.type === 'goal' && e.teamId === home.id,
   );
@@ -77,7 +88,7 @@ export function MatchReportPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <span className="hud-title whitespace-nowrap text-sm tabular-nums">
-            직전 경기 · ROUND {match.round}
+            {headerLabel ?? `직전 경기 · ${match.competitionLabel ?? `ROUND ${match.round}`}`}
           </span>
           {match.halftimeAdjusted && (
             <span className="hud-chip border-amber-400/30 bg-amber-500/15 text-amber-300">
@@ -136,6 +147,12 @@ export function MatchReportPanel({
             {match.homeGoals} <span className="text-slate-600">:</span>{' '}
             {match.awayGoals}
           </div>
+          {/* v12.88 a tie settled on penalties shows its shoot-out under the score */}
+          {match.extraTime?.penalties && (
+            <div className="mt-0.5 text-[11px] font-bold tabular-nums text-slate-300">
+              PK {match.extraTime.penalties.homePenGoals} - {match.extraTime.penalties.awayPenGoals}
+            </div>
+          )}
           <div
             className="mt-1 inline-flex max-w-full items-center gap-1 rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold tabular-nums text-amber-300"
             title={`MOM ${match.momPlayerName} (${match.momRating.toFixed(1)})`}
@@ -343,9 +360,9 @@ export function MatchReportPanel({
       </div>
 
       {subTab === 'timeline' ? (
-        <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg bg-canvas p-2.5 text-xs">
-          {timelineEvents.map((ev, idx) => {
-            const evClub = clubsById[ev.teamId];
+        <div className="space-y-1 rounded-lg bg-canvas p-2.5 text-xs">
+          {shownTimeline.map((ev, idx) => {
+            const evClub = clubsById[displayTeamIdForEvent(ev, match.homeTeamId, match.awayTeamId)];
             return (
               <div
                 key={idx}
@@ -377,6 +394,15 @@ export function MatchReportPanel({
               </div>
             );
           })}
+          {timelineEvents.length > LOG_PREVIEW_COUNT && (
+            <button
+              type="button"
+              onClick={() => setLogOpenFor(logOpen ? null : match.fixtureId)}
+              className="mt-1 inline-flex min-h-8 w-full items-center justify-center rounded-md border border-line text-[11px] font-bold text-slate-300 transition-colors duration-150 hover:border-line-strong hover:text-white cursor-pointer"
+            >
+              {logOpen ? '접기' : `더 보기 (+${timelineEvents.length - LOG_PREVIEW_COUNT})`}
+            </button>
+          )}
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -407,11 +433,11 @@ export function MatchReportPanel({
                         onClick={() => onSelectPlayer(r.playerId)}
                         className="font-semibold text-slate-200"
                       >
-                        {r.playerName}
+                        <ResponsivePlayerName name={r.playerName} />
                       </PlayerNameButton>
                     ) : (
                       <span className="truncate font-semibold text-slate-200">
-                        {r.playerName}
+                        <ResponsivePlayerName name={r.playerName} />
                       </span>
                     )}
                     {r.goals > 0 && (
@@ -457,11 +483,11 @@ export function MatchReportPanel({
                         onClick={() => onSelectPlayer(r.playerId)}
                         className="text-slate-300"
                       >
-                        {r.playerName}
+                        <ResponsivePlayerName name={r.playerName} />
                       </PlayerNameButton>
                     ) : (
                       <span className="truncate text-slate-300">
-                        {r.playerName}
+                        <ResponsivePlayerName name={r.playerName} />
                       </span>
                     )}
                     {r.goals > 0 && (

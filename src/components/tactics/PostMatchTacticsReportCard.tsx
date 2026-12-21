@@ -274,13 +274,16 @@ export function PostMatchTacticsReportCard({
       {/* v12.78 touchline moments (v12.79 at the foot of the card, with xG and the joker) */}
       {impacts.length > 0 && (
         <div id="post-match-intervention-impacts" className="space-y-1 border-t border-line pt-1.5">
-          <span
-            className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-slate-300 whitespace-nowrap"
-            title={`개입 전후 ${INTERVENTION_WINDOW_MIN}분 비교(우리:상대)`}
-          >
-            <Megaphone className="w-3 h-3 shrink-0" />
-            터치라인 작전 성과
-          </span>
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-1.5">
+            <span className="inline-flex items-center gap-1 text-[10.5px] font-extrabold text-slate-300 whitespace-nowrap">
+              <Megaphone className="w-3 h-3 shrink-0" />
+              터치라인 작전 성과
+            </span>
+            {/* v12.88 the window is visible text, not a hover title touch screens never show */}
+            <span className="text-[10px] font-semibold tabular-nums text-slate-500 whitespace-nowrap">
+              전 {INTERVENTION_WINDOW_MIN}분 → 후 {INTERVENTION_WINDOW_MIN}분 · 우리:상대
+            </span>
+          </div>
           {impacts.map((it) => {
             const story = narrateInterventionMoment(it);
             const Icon = NARRATIVE_LEAD_ICON[story.lead];

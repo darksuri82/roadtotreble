@@ -1258,6 +1258,8 @@ export interface PlayerAgentState {
   motionVariantKeyLead?: number;
   /** v12.85 sim time a carrier body was last put on him on a touch (one every couple of seconds at most). */
   motionDressAt?: number;
+  /** v12.88 render-only: sim time he took a team-mate's pull-back from the byline zone (the sweep finish reads it). */
+  motionCutbackAt?: number;
   /** v12.85+ render-only: a gesture turned to its target (a team-mate, a runner, the stand); absent: his facing. */
   motionVariantFaceRight?: boolean;
   actionHoldTimer: number;

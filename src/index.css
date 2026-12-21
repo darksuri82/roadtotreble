@@ -1293,6 +1293,26 @@ body {
   }
 }
 
+/* v12.88 popovers rise in on the independent `translate` property so an inline transform (edge shift) is kept */
+@keyframes rttPopRise {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+/* v12.88 a randomly picked card flashes a short ring so the eye finds it (opacity + transform only) */
+@keyframes rttPickPulse {
+  from {
+    opacity: 1;
+    transform: scale(0.98);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+
 @keyframes rttRingDraw {
   from {
     opacity: 0;
@@ -1451,6 +1471,25 @@ body {
     transform-origin: var(--pop-origin, 50% 0%);
   }
 
+  .pop-rise {
+    animation: rttPopRise 120ms var(--rtt-ease-spring);
+  }
+
+  .pick-pulse {
+    position: relative;
+  }
+
+  .pick-pulse::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: inherit;
+    border: 2px solid rgba(52, 211, 153, 0.7);
+    pointer-events: none;
+    opacity: 0;
+    animation: rttPickPulse 280ms ease-out;
+  }
+
   /* accordion: the chevron turns, the body lifts in (height jumps: no layout animation) */
   .disclosure > summary {
     list-style: none;
@@ -1520,6 +1559,8 @@ body {
   .sheet-panel--drawer,
   .drawer-in,
   .pop-in,
+  .pop-rise,
+  .pick-pulse::after,
   .disclosure[open] > .disclosure-body,
   .bar-grow,
   .ring-draw,

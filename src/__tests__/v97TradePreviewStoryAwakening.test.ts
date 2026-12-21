@@ -251,8 +251,8 @@ describe('v9.7.0 Trade Virtual Swap Preview, Diverse Team Intros, Crisis/Rebound
       goalsFor: 68,
       goalsAgainst: 34,
       attackDuoNames: ['해리 케인', '자말 무시알라'],
-      midfieldAxisNames: ['요주아 키미히', '알렉산다르 파블로비치'],
-      trioNames: ['해리 케인', '자말 무시알라', '요주아 키미히'],
+      midfieldAxisNames: ['요슈아 키미히', '알렉산다르 파블로비치'],
+      trioNames: ['해리 케인', '자말 무시알라', '요슈아 키미히'],
     });
     expect(
       duoIntro.includes('케인') ||

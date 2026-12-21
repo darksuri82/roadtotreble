@@ -46,6 +46,7 @@ import { StandingsTable } from '../../league/StandingsTable';
 import { UclBracketTree } from '../../ucl/UclBracketTree';
 import { MpBestXiPitchCard, MpFriendSquadTab } from './MpLeagueSeasonSummary';
 import { buildUclViewForViewer } from './mpUclView';
+import { formatManagerTitle } from '../../../utils/managerTitle';
 
 interface MpLeagueFinalBoardProps {
   final: MpLeagueFinal;
@@ -109,13 +110,14 @@ function buildCompareItems(rows: MpFriendRankRow[]): CompareItem[] {
   const items: CompareItem[] = [];
   let lastHist = -1;
   let fi = 0;
+  // one combined order: a row's rank counts every team and friend placed above it
   const pushFriendsBefore = (histIdx: number) => {
     while (fi < friends.length && friends[fi].higher <= histIdx) {
       const f = friends[fi];
       items.push({
         kind: 'friend',
         key: `f-${f.row.clubId}`,
-        rank: f.higher + 1,
+        rank: f.higher + fi + 1,
         score: f.score,
         row: f.row,
       });
@@ -131,7 +133,7 @@ function buildCompareItems(rows: MpFriendRankRow[]): CompareItem[] {
     items.push({
       kind: 'historical',
       key: `h-${h.id}`,
-      rank: i + 1,
+      rank: i + 1 + fi,
       name: h.displayName,
       score: h.seasonScore.totalScore,
     });
@@ -173,7 +175,7 @@ function FriendRankCard({
   const isTreble = wonLeague && wonCup && wonUcl;
   const s = row.seasonScore;
   const parts: { label: string; value: number; highlight?: boolean }[] = [
-    { label: '리그 환산(PPG×38)', value: s.leagueConvertedScore },
+    { label: '리그 환산 승점', value: s.leagueConvertedScore },
     {
       label:
         typeof s.leagueDifficultyFactor === 'number'
@@ -247,8 +249,9 @@ function FriendRankCard({
                 {s.grade}
               </span>
               {isTreble && (
-                <span className="shrink-0 whitespace-nowrap rounded border border-amber-400/50 bg-amber-500/10 px-1.5 py-px text-[9px] font-black text-amber-300">
-                  👑 트레블
+                <span className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded border border-amber-400/50 bg-amber-500/10 px-1.5 py-px text-[9px] font-black text-amber-300">
+                  <Crown className="h-2.5 w-2.5" aria-hidden />
+                  트레블
                 </span>
               )}
               {wonLeague && (
@@ -300,7 +303,7 @@ function FriendRankCard({
           </span>
           <Chip label="리그" value={`${row.leagueRank}위 · ${row.leaguePoints}점`} />
           <Chip label="컵" value={row.cupLabel} />
-          <Chip label="챔스" value={row.uclLabel} />
+          <Chip label="UCL" value={row.uclLabel} />
         </div>
       </button>
 
@@ -536,7 +539,7 @@ export function MpLeagueFinalBoard({
 
             <h1 className="font-display text-2xl sm:text-4xl font-bold text-white break-keep">
               {winnerHuman
-                ? `${winnerHuman.nickname} 감독 · 최종 종합 1위`
+                ? `${formatManagerTitle(winnerHuman.nickname)} · 최종 종합 1위`
                 : '시즌 최종 결산'}
             </h1>
 
@@ -613,9 +616,6 @@ export function MpLeagueFinalBoard({
           <h2 className="hud-title hud-title--gold text-sm">
             참가자 최종 순위 · 맞대결 비교
           </h2>
-          <span className="text-[11px] text-slate-500">
-            클릭하여 8항목 세부 점수 펼치기
-          </span>
         </div>
         <div className="space-y-2.5">
           {final.rows.map((row) => (
@@ -750,8 +750,9 @@ export function MpLeagueFinalBoard({
 
                 {/* Ballon d'Or TOP 5 */}
                 <div className="rounded-lg border border-line bg-panel p-4 space-y-2.5">
-                  <div className="hud-title hud-title--gold text-xs">
-                    🏆 발롱도르 최종 후보 TOP 5
+                  <div className="hud-title hud-title--gold inline-flex items-center gap-1.5 text-xs">
+                    <Trophy className="h-3.5 w-3.5" aria-hidden />
+                    발롱도르 최종 후보 TOP 5
                   </div>
                   <div className="space-y-1.5">
                     {globalAwards.ballonDorTop5.map((cand) => {
@@ -840,7 +841,7 @@ export function MpLeagueFinalBoard({
           <section className="space-y-2.5 rounded-lg border border-line bg-panel p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
               <h3 className="hud-title hud-title--gold text-sm">
-                🏛️ 역대 강팀 24팀 비교
+                역대 강팀 24팀 비교
               </h3>
               <span className="hud-chip text-slate-400">
                 맞대결 점수 제외 · 동일 공식
@@ -908,9 +909,6 @@ export function MpLeagueFinalBoard({
                             MY
                           </span>
                         )}
-                      </div>
-                      <div className="text-[10px] font-bold text-emerald-300/80 tabular-nums">
-                        역대 {item.row.historicalRank}위 / {item.row.historicalTotal}팀
                       </div>
                     </div>
                     <span className="shrink-0 font-mono text-sm font-black text-emerald-200 tabular-nums">
@@ -1179,19 +1177,19 @@ export function MpLeagueFinalBoard({
             const wonCp = final.cupChampionId === selectedSquadHuman.clubId;
             const wonUc = final.uclChampionId === selectedSquadHuman.clubId;
             if (wonLg && wonCp && wonUc) {
-              honors.push({ label: '👑 역사적 트레블', tone: 'gold' });
+              honors.push({ label: '역사적 트레블', tone: 'gold', icon: 'crown' });
             }
             if (wonLg) {
-              honors.push({ label: `🏆 ${leagueName} 우승`, tone: 'gold' });
+              honors.push({ label: `${leagueName} 우승`, tone: 'gold', icon: 'trophy' });
             }
             if (wonCp && cup) {
-              honors.push({ label: `🏆 ${cup.meta.koreanName} 우승`, tone: 'gold' });
+              honors.push({ label: `${cup.meta.koreanName} 우승`, tone: 'gold', icon: 'trophy' });
             }
             if (wonUc) {
-              honors.push({ label: '🏆 UEFA 챔피언스리그 우승', tone: 'sky' });
+              honors.push({ label: 'UEFA 챔피언스리그 우승', tone: 'sky', icon: 'trophy' });
             }
             if (final.rows[0]?.clubId === selectedSquadHuman.clubId) {
-              honors.push({ label: '🥇 멀티 시즌 최종 1위', tone: 'emerald' });
+              honors.push({ label: '멀티 시즌 최종 1위', tone: 'emerald', icon: 'medal' });
             }
             return (
               <MpFriendSquadTab
@@ -1270,7 +1268,7 @@ export function MpLeagueFinalBoard({
             managerOverride={
               targetHuman
                 ? {
-                    name: `${targetHuman.nickname} 감독`,
+                    name: `${formatManagerTitle(targetHuman.nickname)}`,
                     traitId:
                       targetSquad?.managerTraitId ?? targetHuman.managerTraitId,
                     avatar: targetHuman.avatar,

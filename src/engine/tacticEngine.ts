@@ -4,7 +4,7 @@ import type { FormationId, ManagerTraitId } from '../types/game';
 import type { MatchEvent, TacticId } from '../types/league';
 import type { Player, PlaystyleId } from '../types/player';
 import { evaluatePositionFit } from './positionEngine';
-import { josa } from '../utils/josa';
+import { josa, josaOf } from '../utils/josa';
 
 export interface TacticMeta {
   id: TacticId;
@@ -485,9 +485,25 @@ export function buildHalftimeTacticalHint(params: {
         ? ` 단, ${mgrTag} 역시 후반 대응에 나설 수 있어 유동적인 판단이 필요합니다.`
         : '';
 
+  // v12.88 a recommendation he already plays is a "keep", never a "switch to"
+  const sameTactic = recommendedTactic === userTactic;
+  const sameFormation = recommendedFormation === userFormation;
+  const tacticTag = `[${TACTICS[recommendedTactic].name}]`;
+  const tacticTopic = josaOf(TACTICS[recommendedTactic].name, '은/는');
+  const switchPhrase =
+    sameTactic && sameFormation
+      ? `지금의 ${tacticTag}·${userFormation} 유지`
+      : sameTactic
+        ? `${tacticTag}${tacticTopic} 유지하고 ${recommendedFormation} 전환`
+        : sameFormation
+          ? `${tacticTag} 전환`
+          : `${tacticTag} 또는 ${recommendedFormation} 전환`;
+
   if (userGoals < oppGoals && userXg >= oppXg - 0.15) {
     return {
-      hint: `전반 내용(xG ${userXg.toFixed(2)} vs ${oppXg.toFixed(2)})은 밀리지 않았습니다. 공격 조커 투입이나 [${TACTICS[recommendedTactic].name}] 전환이 유력한 선택지입니다.${counterWarning}`,
+      hint: `전반 내용(xG ${userXg.toFixed(2)} vs ${oppXg.toFixed(2)})은 밀리지 않았습니다. ${
+        sameTactic ? `${tacticTag}${tacticTopic} 그대로 두고 공격 조커 투입이` : `공격 조커 투입이나 ${tacticTag} 전환이`
+      } 유력한 선택지입니다.${counterWarning}`,
       recommendedTactic,
       recommendedFormation,
     };
@@ -496,7 +512,7 @@ export function buildHalftimeTacticalHint(params: {
   if (userGoals < oppGoals) {
     const zoneNote = weakestZoneLabel ? `${weakestZoneLabel} 열세가 뚜렷했습니다. ` : '';
     return {
-      hint: `${zoneNote}전반 상대(${oppFormation}·${TACTICS[oppTactic].name}) 기준으로는 [${TACTICS[recommendedTactic].name}] 또는 ${recommendedFormation} 전환이 해법으로 보입니다.${counterWarning}`,
+      hint: `${zoneNote}전반 상대(${oppFormation}·${TACTICS[oppTactic].name}) 기준으로는 ${switchPhrase}${josaOf(switchPhrase, '이/가')} 해법으로 보입니다.${counterWarning}`,
       recommendedTactic,
       recommendedFormation,
     };
@@ -505,7 +521,11 @@ export function buildHalftimeTacticalHint(params: {
   if (userGoals > oppGoals) {
     const keepNote = strongestZoneLabel ? `${strongestZoneLabel} 우위를 바탕으로 ` : '';
     return {
-      hint: `${keepNote}리드를 잡았습니다. 상대가 공격적으로 나올 가능성이 높으니 [${userTactic === 'counter' ? '선수비 후역습' : TACTICS[recommendedTactic].name}] 또는 수비 안정형 전환을 검토해 보세요.${counterWarning}`,
+      hint: `${keepNote}리드를 잡았습니다. 상대가 공격적으로 나올 가능성이 높으니 ${
+        userTactic === 'counter' || sameTactic
+          ? `지금의 [${TACTICS[userTactic].name}] 유지나`
+          : `[${TACTICS[recommendedTactic].name}] 또는`
+      } 수비 안정형 전환을 검토해 보세요.${counterWarning}`,
       recommendedTactic: userGoals - oppGoals >= 2 ? 'counter' : recommendedTactic,
       recommendedFormation: oppManagerOvr >= 85 ? '3-5-2-dm' : userFormation,
     };
@@ -515,7 +535,7 @@ export function buildHalftimeTacticalHint(params: {
     ? `전반 ${weakestZoneLabel} 구간에서 부담이 있었습니다. `
     : '전반 흐름이 팽팽합니다. ';
   return {
-    hint: `${zoneNote}상대 전반 형태(${oppFormation}·${TACTICS[oppTactic].name})를 겨냥한 [${TACTICS[recommendedTactic].name}] 전환이 유력해 보입니다.${counterWarning}`,
+    hint: `${zoneNote}상대 전반 형태(${oppFormation}·${TACTICS[oppTactic].name})를 겨냥한 ${switchPhrase}${josaOf(switchPhrase, '이/가')} 유력해 보입니다.${counterWarning}`,
     recommendedTactic,
     recommendedFormation,
   };
@@ -551,7 +571,7 @@ export const STYLE_VS_OPP_TACTIC: Record<
   possession: {
     box_to_box: { mid: 0.34, def: 0.22, label: '왕성한 압박·활동량(박스투박스)' },
     ball_winner: { mid: 0.32, def: 0.30, label: '패스 길목 차단(볼위너)' },
-    inverted_winger: { att: 0.28, label: '역습 한 방 크랙(인버티드 윙어)' },
+    inverted_winger: { att: 0.28, label: '역습 한 방 컷인(인버티드 크랙)' },
     line_breaker: { att: 0.32, label: '점유율 배후 고속 역습(라인브레이커)' },
     classic_winger: { att: 0.24, label: '측면 역습 스피드스터(클래식 윙어)' },
   },
@@ -847,21 +867,21 @@ function buildCoachRecommendationReason(params: {
   if (scoreDiff < 0) {
     return {
       badge: '후반 추격 조커',
-      reason: `스코어를 뒤집어야 하는 추격 상황입니다! ${fatigueNote} 대신 신선한 ${inPrimaryStyle ?? '공격 조커'} ${inPlayer.name}(체력 100%)을 투입해 득점 찬스를 늘리세요.`,
+      reason: `스코어를 뒤집어야 하는 추격 상황입니다! ${fatigueNote} 대신 신선한 ${inPrimaryStyle ?? '공격 조커'} ${inPlayer.name}(체력 100%)${josaOf(inPlayer.name, '을/를')} 투입해 득점 찬스를 늘리세요.`,
     };
   }
 
   if (scoreDiff > 0) {
     return {
       badge: '리드 굳히기',
-      reason: `전반 리드를 끝까지 지켜야 합니다. ${fatigueNote} 대신 활동량과 안정감이 좋은 ${inPlayer.name}(체력 100%)을 투입해 후반 실점을 차단하세요.`,
+      reason: `전반 리드를 끝까지 지켜야 합니다. ${fatigueNote} 대신 활동량과 안정감이 좋은 ${inPlayer.name}(체력 100%)${josaOf(inPlayer.name, '을/를')} 투입해 후반 실점을 차단하세요.`,
     };
   }
 
   const extra = styleReasons[0] ? ` (${styleReasons[0]})` : '';
   return {
     badge: '체력·활력 보강',
-    reason: `후반 승부처를 앞두고 ${fatigueNote} 대신 체력 100%의 ${inPlayer.name}${josa(extra, '을/를')} 투입하면 후반 경기력이 상승합니다.`,
+    reason: `후반 승부처를 앞두고 ${fatigueNote} 대신 체력 100%의 ${inPlayer.name}${extra}${josaOf(inPlayer.name, '을/를')} 투입하면 후반 경기력이 상승합니다.`,
   };
 }
 
@@ -1046,6 +1066,8 @@ export function buildHalftimeCoachRecommendations(params: {
 
 export interface ExtraTimeCoachBriefing {
   headline: string;
+  /** one short status line shown on screen; `adviceLines` sit behind the `?` */
+  summaryLine: string;
   adviceLines: string[];
   exhaustedPlayers: { name: string; staminaPct: number }[];
   recommendedPkKickers: { name: string; att: number; ovr: number }[];
@@ -1099,16 +1121,21 @@ export function buildExtraTimeCoachBriefing(params: {
   const availableBench = bench.filter(
     (p): p is Player => p !== null && !disabledBenchIds.has(p.id),
   );
+  const pkScore = (p: Player) => p.att * 0.65 + p.ovr * 0.35;
   const topBenchPkKickers = availableBench
     .filter((p) => p.position !== 'GK')
-    .sort((a, b) => b.att * 0.65 + b.ovr * 0.35 - (a.att * 0.65 + a.ovr * 0.35))
+    .sort((a, b) => pkScore(b) - pkScore(a))
     .slice(0, 2);
+  // v12.88 a bench kicker is only worth naming when he beats the 5th-best kicker already on the pitch
+  const onPitchPkKickers = filledStarters
+    .filter((p) => p.position !== 'GK')
+    .sort((a, b) => pkScore(b) - pkScore(a));
+  const fifthOnPitchScore = onPitchPkKickers[4] ? pkScore(onPitchPkKickers[4]) : -Infinity;
+  const benchPkUpgrade =
+    topBenchPkKickers[0] && pkScore(topBenchPkKickers[0]) > fifthOnPitchScore ? topBenchPkKickers[0] : null;
 
-  const recommendedPkKickers = [
-    ...filledStarters.filter((p) => p.position !== 'GK'),
-    ...topBenchPkKickers,
-  ]
-    .sort((a, b) => b.att * 0.65 + b.ovr * 0.35 - (a.att * 0.65 + a.ovr * 0.35))
+  const recommendedPkKickers = [...onPitchPkKickers, ...topBenchPkKickers]
+    .sort((a, b) => pkScore(b) - pkScore(a))
     .slice(0, 5)
     .map((p) => ({ name: p.name, att: p.att, ovr: p.ovr }));
 
@@ -1146,7 +1173,7 @@ export function buildExtraTimeCoachBriefing(params: {
       .map((e) => `${e.name}(${e.staminaPct}%)`)
       .join(', ');
     adviceLines.push(
-      `⚠️ 체력 방전 위험: ${names}의 활동량이 급격히 떨어져 실점 빌미가 될 수 있습니다. 벤치의 신선한 자원으로 교체를 권장합니다.`,
+      `체력 방전 위험: ${names}의 활동량이 급격히 떨어져 실점 빌미가 될 수 있습니다. 벤치의 신선한 자원으로 교체를 권장합니다.`,
     );
   } else {
     adviceLines.push(
@@ -1157,21 +1184,29 @@ export function buildExtraTimeCoachBriefing(params: {
   const scoreDiff = userAggGoals - oppAggGoals;
   if (scoreDiff === 0) {
     const pkBenchTip =
-      topBenchPkKickers.length > 0 && subsRemaining > 0
-        ? ` 벤치의 ${topBenchPkKickers[0].name}(ATT ${topBenchPkKickers[0].att}) 투입도 승부차기 대비에 유리합니다.`
+      benchPkUpgrade && subsRemaining > 0
+        ? ` 벤치의 ${benchPkUpgrade.name}(ATT ${benchPkUpgrade.att}) 투입도 승부차기 대비에 유리합니다.`
         : '';
     adviceLines.push(
-      `🎯 승부차기 대비: 현재 동점입니다. 120분 종료 시 그라운드 위 선수들이 키커로 나서므로 결정력이 높은 자원을 유지하세요.${pkBenchTip}`,
+      `승부차기 대비: 현재 동점입니다. 120분 종료 시 그라운드 위 선수들이 키커로 나서므로 결정력이 높은 자원을 유지하세요.${pkBenchTip}`,
     );
   } else if (scoreDiff > 0) {
     adviceLines.push(
-      '🛡️ 리드 수성: 연장 후반 리드를 지키기 위해 수비·활동량 자원과 [선수비 후역습] 또는 [밸런스] 전환을 고려하세요.',
+      '리드 수성: 연장 후반 리드를 지키기 위해 수비·활동량 자원과 [선수비 후역습] 또는 [밸런스] 전환을 고려하세요.',
     );
   } else {
     adviceLines.push(
-      '🔥 총공세 필요: 한 골이 절실합니다! 체력이 신선한 공격수·윙어 조커를 투입하고 공격적 전술로 전환하세요.',
+      '총공세 필요: 한 골이 절실합니다! 체력이 신선한 공격수·윙어 조커를 투입하고 공격적 전술로 전환하세요.',
     );
   }
+
+  const summaryLine = [
+    stage === 'before_et1' ? `교체 +1장 · 잔여 ${subsRemaining}장` : `마지막 15분 · 잔여 교체 ${subsRemaining}장`,
+    scoreDiff === 0 ? '동점 · 승부차기 대비' : scoreDiff > 0 ? '리드 수성' : '한 골 추격',
+    exhaustedPlayers.length > 0 ? `체력 방전 ${exhaustedPlayers.length}명` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   const headline =
     stage === 'before_et1'
@@ -1180,6 +1215,7 @@ export function buildExtraTimeCoachBriefing(params: {
 
   return {
     headline,
+    summaryLine,
     adviceLines,
     exhaustedPlayers,
     recommendedPkKickers,

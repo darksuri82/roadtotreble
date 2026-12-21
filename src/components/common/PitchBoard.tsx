@@ -1,6 +1,6 @@
 import { Diamond, Flame, Info } from 'lucide-react';
 import { memo, useState } from 'react';
-import { BENCH_SLOTS, FORMATIONS } from '../../data/formations';
+import { BENCH_SLOTS, FORMATIONS, formatFormationShort } from '../../data/formations';
 import { evaluateManagerPlayerSynergy } from '../../data/managerTraits';
 import { ELITE_PAIR_MIN_OVR, getChemistryLinkDisplayLines } from '../../engine/chemistryEngine';
 import {
@@ -46,6 +46,7 @@ import { CountryFlagSvg } from './CountryFlagSvg';
 import { InfoHelpButton } from './InfoHelpButton';
 import { ManagerFitBadge } from './ManagerFitBadge';
 import { PixelStatusIcon } from './PixelStatusIcon';
+import { formatPitchPlayerShortName } from '../../utils/playerShortName';
 import { StaffCoachBadge } from './StaffCoachBadge';
 
 export interface SlotRef {
@@ -401,18 +402,17 @@ export const PitchBoard = memo(function PitchBoard({
       chemistry.breakdown.tacticStyle +
       chemistry.breakdown.roleBalance;
 
-  const formationShort =
-    formation === '4-4-2-diamond'
-      ? '4-4-2◇'
-      : formation === '3-5-2-dm'
-        ? '3-5-2 DM'
-        : formation;
+  const formationShort = formatFormationShort(formation);
 
   // In fitToView mode, normalize formation coordinates into a guaranteed ST~GK safe zone
   // (y: 12.5%~87.5%, x: 13.5%~86.5%) so top ST badges and bottom GK labels never clip by even 1px.
-  const resolveSlotCoords = (slot: { x: number; y: number }) => {
-    if (!fitToView) return { x: slot.x, y: slot.y };
-    const clampedY = Math.max(14, Math.min(90, slot.y));
+  // Display only: with three at the back the middle centre-back stands in the keeper's lane, so his
+  // card is drawn a little higher and the two cards never overlap on a phone (formation data unchanged).
+  const lifted = (slot: { x: number; y: number; position?: string }) =>
+    slot.position === 'DF' && Math.abs(slot.x - 50) < 10 && slot.y >= 72 ? slot.y - 5 : slot.y;
+  const resolveSlotCoords = (slot: { x: number; y: number; position?: string }) => {
+    if (!fitToView) return { x: slot.x, y: lifted(slot) };
+    const clampedY = Math.max(14, Math.min(90, lifted(slot)));
     const clampedX = Math.max(12, Math.min(88, slot.x));
     return {
       x: 13.5 + ((clampedX - 12) / 76) * 73,
@@ -449,6 +449,7 @@ export const PitchBoard = memo(function PitchBoard({
             align="left"
             size="xs"
             guideTab="squad"
+            guideSection="guide-squad-chemistry"
           >
             <div className="space-y-2 text-[11px] text-slate-300 tabular-nums">
               <div className="grid grid-cols-5 gap-1 text-center text-[10px]">
@@ -529,7 +530,7 @@ export const PitchBoard = memo(function PitchBoard({
       {/* Tap-safe Mobile Inspect Bar: appears only when a player is selected so tapping pitch cards NEVER opens detail modal by mistake.
           v12.76 its slot is kept on touch layouts whenever cards can be selected, so the pitch below never jumps under the finger */}
       {onSlotClick && !(selectedPlayer && selectedOvrBr) && (
-        <div className="sm:hidden h-[46px] rounded-lg border border-line/40" aria-hidden="true" />
+        <div className="sm:hidden h-[46px]" aria-hidden="true" />
       )}
       {selectedPlayer && selectedOvrBr && (
         <div className="sm:hidden flex h-[46px] items-center justify-between gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-[11px]">
@@ -551,6 +552,7 @@ export const PitchBoard = memo(function PitchBoard({
               size="xs"
               align="right"
               guideTab="match"
+              guideSection="guide-match-condition"
             >
               <div className="space-y-1 text-[10.5px] text-slate-300 tabular-nums">
                 <div className="flex justify-between">
@@ -1254,7 +1256,7 @@ export const PitchBoard = memo(function PitchBoard({
                     Boolean(player.awakening)) && (
                     <span
                       title={`신규 영입 적응기 (${adaptationMap[player.id]}경기 남음)`}
-                      className="absolute -bottom-2 -left-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/50 px-1 py-px text-[7px] font-bold text-sky-200 shadow"
+                      className="absolute -bottom-2 -left-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/50 px-1 py-px text-[8px] font-bold text-sky-200 shadow"
                     >
                       적응{adaptationMap[player.id]}
                     </span>
@@ -1263,7 +1265,7 @@ export const PitchBoard = memo(function PitchBoard({
                 {player && (potmHotStreakById.get(player.id) ?? 0) > 0 && (
                   <span
                     title={`이달의 선수(POTM) 핫스트릭 · 실효 OVR +1 (${potmHotStreakById.get(player.id)}경기 남음)`}
-                    className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded border border-amber-300/80 bg-amber-500 px-1 py-px text-[7px] font-black text-slate-950 shadow"
+                    className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded border border-amber-300/80 bg-amber-500 px-1 py-px text-[8px] font-black text-slate-950 shadow"
                   >
                     POTM
                   </span>
@@ -1272,7 +1274,7 @@ export const PitchBoard = memo(function PitchBoard({
                 {player?.isLoanedIn && !potmHotStreakById.has(player.id) && (
                   <span
                     title={`6개월 단기 임대${player.loanOriginClubName ? ` (${player.loanOriginClubName})` : ''} · 매각 불가 · 시즌 종료 후 복귀`}
-                    className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/60 px-1 py-px text-[7px] font-black text-sky-200 shadow"
+                    className="absolute -bottom-2 -right-1.5 z-20 whitespace-nowrap rounded bg-sky-950/95 border border-sky-400/60 px-1 py-px text-[8px] font-black text-sky-200 shadow"
                   >
                     임대
                   </span>
@@ -1437,10 +1439,10 @@ export const PitchBoard = memo(function PitchBoard({
                           <span
                             className={`truncate font-semibold text-slate-200 leading-tight ${
                               fitToView
-                                ? 'mt-px max-w-[60px] text-[8.5px]'
+                                ? 'mt-px max-w-[60px] text-[9px]'
                                 : compact
-                                  ? 'mt-0.5 max-w-[70px] sm:max-w-[84px] text-[8.5px] sm:text-[9.5px]'
-                                  : 'mt-0.5 max-w-[78px] sm:max-w-[94px] text-[9px] sm:text-[10px]'
+                                  ? 'mt-0.5 max-w-[70px] sm:max-w-[84px] text-[9.5px]'
+                                  : 'mt-0.5 max-w-[78px] sm:max-w-[94px] text-[10px]'
                             }`}
                           >
                             {formatPitchDisplayName(player.name, compact || fitToView)}
@@ -1615,6 +1617,7 @@ export const PitchBoard = memo(function PitchBoard({
                           size="xs"
                           align="right"
                           guideTab="match"
+                          guideSection="guide-match-condition"
                         >
                           <div className="space-y-1 text-[10.5px] text-slate-300 tabular-nums">
                             <div className="flex justify-between">
@@ -1748,7 +1751,8 @@ export const PitchBoard = memo(function PitchBoard({
           <div className="mb-1.5 flex items-center justify-between text-[10.5px]">
             <span className="font-bold text-slate-300">벤치 스쿼드</span>
             <span className="text-slate-500 tabular-nums">
-              {bench.filter(Boolean).length} / {Math.max(5, bench.length)}
+              {/* v12.88 players already subbed off no longer count as available */}
+              {bench.filter((p) => p && !disabledBenchIds?.has(p.id)).length} / {Math.max(5, bench.length)}
             </span>
           </div>
 
@@ -2022,7 +2026,7 @@ export const PitchBoard = memo(function PitchBoard({
                             )}
                           </div>
                           <span className="w-full truncate text-[10px] font-semibold text-slate-200">
-                            {player.name}
+                            {formatPitchPlayerShortName(player.name, 7)}
                           </span>
                           {slotExtraMeta?.('bench', benchIdx, player)}
                           {benchStaminaPct !== null && (

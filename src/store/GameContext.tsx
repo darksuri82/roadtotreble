@@ -3185,7 +3185,7 @@ type GameAction =
     }
   | {
       type: 'SIMULATE_SINGLE_MATCH_INSTANT';
-      payload?: { stopAtSpotlight?: boolean };
+      payload?: { stopAtSpotlight?: boolean; deferManagerEvents?: boolean };
     }
   | {
       type: 'SIMULATE_ONE_FAST_ROUND';
@@ -8109,7 +8109,11 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
               isShortRest: true,
               teamName: state.userClub.name,
               managerName: state.manager.name,
-              allowEventTrigger: true,
+              // 리그 페이즈 연속 스킵 중에는 감독 이벤트를 마지막 라운드로 미룬다.
+              allowEventTrigger:
+                !action.payload?.deferManagerEvents ||
+                res.ucl.stage !== 'league_phase' ||
+                res.ucl.leaguePhaseRound >= 8,
               isStoryMode: Boolean(state.storyMode),
               dynastyUsedCommercialIds: state.dynasty?.usedCommercialEventIds ?? [],
               playerTactics: state.playerTactics,
@@ -15525,7 +15529,7 @@ interface GameContextValue {
     minute?: number;
     inPenalties?: boolean;
   }) => void;
-  simulateSingleMatchInstant: () => void;
+  simulateSingleMatchInstant: (opts?: { deferManagerEvents?: boolean }) => void;
   simulateOneFastRound: (stopAtTransfer: boolean, stopAtCup?: boolean) => void;
   simulateToNextTransfer: () => void;
   skipToSeasonEnd: () => void;
@@ -16713,10 +16717,13 @@ export function GameProvider({ children }: { children: ReactNode }) {
       cancelSoloStreamMatch: () => dispatch({ type: 'CANCEL_SOLO_STREAM_MATCH' }),
       abortStreamAndStartLive2D: (opts) =>
         dispatch({ type: 'ABORT_STREAM_AND_START_LIVE_2D', payload: opts }),
-      simulateSingleMatchInstant: () =>
+      simulateSingleMatchInstant: (opts) =>
         dispatch({
           type: 'SIMULATE_SINGLE_MATCH_INSTANT',
-          payload: { stopAtSpotlight: true },
+          payload: {
+            stopAtSpotlight: true,
+            deferManagerEvents: Boolean(opts?.deferManagerEvents),
+          },
         }),
       simulateOneFastRound: (stopAtTransfer, stopAtCup = false) =>
         dispatch({

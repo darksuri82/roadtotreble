@@ -34,20 +34,12 @@ import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { MpLeagueLobbyRoom } from './league/MpLeagueLobbyRoom';
 import { MpProfileCustomizerModal } from './MpProfileCustomizerModal';
+import { LEAGUE_SHORT_LABELS } from '../../data/leagueShortLabels';
 
 const LEAGUE_OPTIONS: { id: LeagueId; shortLabel: string; count: number }[] =
   LEAGUES.map((l) => ({
     id: l.id,
-    shortLabel:
-      l.id === 'epl'
-        ? 'EPL'
-        : l.id === 'laliga'
-          ? '라리가'
-          : l.id === 'seriea'
-            ? '세리에A'
-            : l.id === 'bundesliga'
-              ? '분데스리가'
-              : '리그1',
+    shortLabel: LEAGUE_SHORT_LABELS[l.id],
     count: l.clubs.length,
   }));
 
@@ -172,11 +164,10 @@ export function MultiplayerLobby({
         <div className="rounded-lg border border-amber-500/35 bg-panel p-5 space-y-4">
           <div className="space-y-1.5">
             <h2 className="hud-title hud-title--gold text-base">
-              멀티플레이 서버가 아직 연결되지 않았습니다
+              멀티플레이 서버에 연결할 수 없습니다
             </h2>
             <p className="text-xs leading-relaxed text-slate-400 break-keep">
-              배포 환경에 <code className="font-mono text-amber-300 break-all">VITE_SUPABASE_URL</code>과{' '}
-              <code className="font-mono text-amber-300 break-all">VITE_SUPABASE_ANON_KEY</code>가 설정되면 바로 활성화됩니다.
+              지금은 멀티플레이를 이용할 수 없습니다. 싱글 플레이는 그대로 즐길 수 있습니다.
             </p>
           </div>
           <button
@@ -276,7 +267,7 @@ export function MultiplayerLobby({
                     멀티 리그
                   </div>
                   <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-                    2~4명 · 리그 · 챔스
+                    2~4명 · 리그 · UCL
                   </div>
                 </div>
               </div>

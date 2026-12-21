@@ -239,8 +239,10 @@ function collectPlayerEarnedSeasonHonors(params: {
 
   for (const teamId of candidateClubIds) {
     // User league placement
+    // v12.88 a league placement is an honour only once that league has finished (it showed
+    // "우승 (1위)" at 19/38R while the trophy cabinet still had 0)
     const uIdx = season.standings.findIndex((r) => r.teamId === teamId);
-    if (uIdx >= 0 && canClaim(teamId, 'league')) {
+    if (uIdx >= 0 && season.currentRound >= season.totalRounds && canClaim(teamId, 'league')) {
       const leagueMeta = getLeagueById(season.leagueId);
       if (uIdx === 0) pushUnique(`${leagueMeta.koreanName} 우승 (1위)`);
       else if (teamId === fallbackTeamId) pushUnique(`${leagueMeta.koreanName} ${uIdx + 1}위`);
@@ -258,7 +260,7 @@ function collectPlayerEarnedSeasonHonors(params: {
       for (const bg of Object.values(season.otherLeagues)) {
         if (!bg) continue;
         const idx = bg.standings.findIndex((r) => r.teamId === teamId);
-        if (idx >= 0 && canClaim(teamId, 'league')) {
+        if (idx >= 0 && bg.currentRound >= bg.totalRounds && canClaim(teamId, 'league')) {
           const meta = getLeagueById(bg.leagueId);
           if (idx === 0) pushUnique(`${meta.koreanName} 우승 (1위)`);
           else if (teamId === fallbackTeamId) pushUnique(`${meta.koreanName} ${idx + 1}위`);

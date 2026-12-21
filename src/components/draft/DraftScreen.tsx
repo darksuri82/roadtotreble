@@ -311,6 +311,7 @@ export function DraftScreen() {
               size="xs"
               align="right"
               guideTab="squad"
+              guideSection="guide-squad-managers"
             >
               <p className="text-[11px] leading-relaxed text-slate-300 mb-2">
                 {activeTrait.draftGuideTip}
@@ -349,8 +350,9 @@ export function DraftScreen() {
             size="xs"
             align="right"
             guideTab="squad"
+            guideSection="guide-squad-awakening"
             items={[
-              '훈련장 2슬롯 집중 육성: 현역 OVR ≤89 배치 가능 (≤79 최대 +10 · 80~81 최대 +9 · 82~83 최대 +7 · 85~89 난육성 · 클래식 0%)',
+              '훈련장 2슬롯 집중 육성: 현역 OVR ≤89 배치 가능 (≤79 최대 +10 · 80~81 최대 +9 · 82~83 최대 +7 · 84 최대 +6 · 85~89 난육성 · 클래식 0%)',
               '시너지 4선+(+2↑) 필수 공명: 주포지션 배치 + 인접 시너지 4선 이상을 맞춰야 훈련 숙련도 → ⚡꿈틀 전조 → 영구 각성이 빠르게 열립니다',
               '발동 조건: 시즌 8경기·개인 6출전 이후, ⚡꿈틀 상태에서 강팀전 고평점·MOM·연속 공격P/무실점 시 즉시 영구 각성 (미각성 ⚡꿈틀은 왕조 오프시즌 +2~+3 스텝업 보장 · 30세부터는 확률로 +1~+2 · 노화 방어)',
               '프리뷰 지표: 후보를 피치에 임시 배치했을 때 기준 포텐↑/육성 배지가 표시되며, 각성 OVR 상승분은 오프시즌 유지비 50%가 감면됩니다',
@@ -363,11 +365,12 @@ export function DraftScreen() {
             size="xs"
             align="right"
             guideTab="squad"
+            guideSection="guide-squad-chemistry"
             items={[
-              '🟢 구단·전소속 / 🔵 국적 / 🟡 스타일 / 🟣 엘리트 86+ — 모든 연결선 1선 = 1점 통일',
+              '구단·전소속 · 국적 · 스타일 · 엘리트 86+: 어느 연결선이든 1선 = 1점',
               '개인 인접 시너지: 2선(+1) · 4선(+2) · 8선(+3)',
               '★ 감독 궁합(독립): 일치 선수 모두 별도 +1 → 개인 합산 최대 +4 OVR',
-              '팀 케미(0~100): 연결선 단조 증가(-1.5~+2.5, 개별 시너지와 중복 차단 후 팀 조직력 최대 +0.8 추가)',
+              '팀 케미(0~100): 연결선이 많을수록 커짐(-1.5~+2.5) · 개인 시너지와 겹치지 않게 팀 조직력 최대 +0.8',
             ]}
           />
         </div>
@@ -389,10 +392,11 @@ export function DraftScreen() {
               title="드래프트 조작"
               align="left"
               guideTab="budget"
+              guideSection="guide-budget-draft"
               items={[
-                '후보 1회 클릭: 포메이션 임시 배치(시너지·팀 케미 실시간 프리뷰)',
+                '후보 한 번 누르기: 포메이션 임시 배치(시너지·팀 케미 실시간 프리뷰)',
                 '카드 우측 [🔗 N선] 배지: 현재 슬롯 배치 시 바로 생기는 연결선 수',
-                '[영입 확정] 또는 재클릭 시 영입 완료 · 피치/벤치 자유 교환 가능',
+                '[영입 확정] 또는 다시 누르면 영입 완료 · 피치/벤치 자유 교환 가능',
               ]}
             />
           </div>
@@ -418,8 +422,8 @@ export function DraftScreen() {
           </div>
           <div className="h-1 sm:h-1.5 w-full overflow-hidden rounded-full bg-raised">
             <div
-              className="h-full rounded-full bg-emerald-500 transition-[width] duration-300"
-              style={{ width: `${progressPct}%` }}
+              className="h-full w-full origin-left rounded-full bg-emerald-500 transition-transform duration-300"
+              style={{ transform: `scaleX(${progressPct / 100})` }}
             />
           </div>
         </div>
@@ -541,8 +545,8 @@ export function DraftScreen() {
               }`}
             >
               <div className="text-[10px] text-emerald-300 whitespace-nowrap">
-                케미 ({displayedChemistry.chemistryOvrBonus >= 0 ? '+' : ''}
-                {displayedChemistry.chemistryOvrBonus.toFixed(1)})
+                케미 <span className="text-slate-400">· OVR {displayedChemistry.chemistryOvrBonus >= 0 ? '+' : ''}
+                {displayedChemistry.chemistryOvrBonus.toFixed(1)}</span>
               </div>
               <div className="font-display text-sm sm:text-base font-bold text-emerald-300">
                 {displayedChemistry.total}
@@ -567,10 +571,10 @@ export function DraftScreen() {
             <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-slate-300 truncate">
               <ArrowLeftRight className="w-3 h-3 text-emerald-400 shrink-0" />
               {selectedSlot
-                ? '이동/교환할 슬롯 클릭'
+                ? '이동/교환할 슬롯 선택'
                 : previewCandidate
-                  ? `프리뷰(${previewCandidate.name}): 클릭으로 자리 이동`
-                  : '클릭·드래그 교환 / 우클릭·ⓘ 상세'}
+                  ? `프리뷰(${previewCandidate.name}): 선택해 자리 이동`
+                  : '선택·드래그 교환 · ⓘ 상세'}
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
               {previewCandidate && previewSwaps.length > 0 && (

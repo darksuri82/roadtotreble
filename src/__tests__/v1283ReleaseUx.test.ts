@@ -10,7 +10,6 @@ import reportCardSrc from '../components/tactics/PostMatchTacticsReportCard.tsx?
 import seasonDashboardSrc from '../components/league/SeasonDashboard.tsx?raw';
 import whatsNewSrc from '../components/common/WhatsNewModal.tsx?raw';
 import systemGuideSrc from '../components/guide/SystemGuideModal.tsx?raw';
-import tutorialSrc from '../components/guide/SoloVisualTutorialModal.tsx?raw';
 import { WHATS_NEW_HIGHLIGHT_RANGE, WHATS_NEW_MAX_UPDATES, WHATS_NEW_TAB_COUNT } from '../components/common/WhatsNewModal';
 import { stripCardName } from '../components/league/LiveStarterStrip';
 import { TEMPO_REFERENCE } from '../components/tactics/touchlineReference';
@@ -315,7 +314,13 @@ describe('v12.83 live touchline console', () => {
     // under the pitch only when it is neither the side column nor fullscreen
     expect(broadcastSrc).toMatch(/!pitchHudSlot &&\s*!isLgViewport &&\s*renderTouchlineConsole\('below'\)/);
     expect(broadcastSrc).toContain('<LiveTouchlineQuickRef');
-    expect(broadcastSrc).not.toContain('InfoHelpButton');
+    // v12.88 the console itself keeps no ? popovers (the quick reference replaces them); the locker room
+    // and the live-sub pause may carry one small ? of their own
+    const consoleStart = broadcastSrc.indexOf('const renderTouchlineConsole = (');
+    const consoleBody = broadcastSrc.slice(consoleStart, broadcastSrc.indexOf('\n  };\n', consoleStart));
+    expect(consoleStart).toBeGreaterThan(0);
+    expect(consoleBody).toContain('<LiveTouchlineQuickRef');
+    expect(consoleBody).not.toContain('InfoHelpButton');
   });
 
   it('14) the quick reference is a drawer / sheet with gain and cost tags taken from the engine numbers', () => {
@@ -364,7 +369,8 @@ describe('v12.83 screens and motion', () => {
     const keyframes = [...block.matchAll(/@keyframes [\w-]+ \{([\s\S]*?)\n\}/g)].map((m) => m[1]);
     expect(keyframes.length).toBeGreaterThan(5);
     for (const kf of keyframes) {
-      for (const prop of kf.matchAll(/^\s+([a-z-]+):/gm)) expect(['opacity', 'transform']).toContain(prop[1]);
+      // v12.88 the independent `translate` / `scale` properties are transforms too (compositor only)
+      for (const prop of kf.matchAll(/^\s+([a-z-]+):/gm)) expect(['opacity', 'transform', 'translate', 'scale']).toContain(prop[1]);
     }
     for (const t of block.matchAll(/transition: ([a-z-]+)/g)) expect(['transform', 'none']).toContain(t[1]);
     expect(block).not.toMatch(/animation-fill-mode|\bforwards\b|\bboth\b/);
@@ -416,9 +422,7 @@ describe('v12.83.0 release', () => {
     expect(note).toContain('빠른 참고');
     const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.83.0"'), whatsNewSrc.indexOf("activeTab === 'v12820'"));
     expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
-    expect(systemGuideSrc).toContain('(v12.83)');
+    expect(systemGuideSrc).toContain('경기 중 전술 콘솔 · 빠른 참고 · 작전 성과 헤드라인');
     expect(systemGuideSrc).not.toContain('엔진 상수 100% 동기화');
-    expect(tutorialSrc).toContain('v12.83');
-    expect(tutorialSrc).toContain('TUTORIAL_ALL_OUT_TAGS');
   });
 });

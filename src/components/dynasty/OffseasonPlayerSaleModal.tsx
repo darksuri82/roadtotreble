@@ -253,7 +253,7 @@ export function OffseasonPlayerSaleModal({
                 ? '우리 팀 선수 매물 등록'
                 : phase === 'waiting'
                   ? `${activePlayer?.name ?? ''} 매물 시장 반응 확인 중`
-                  : `${activePlayer?.name ?? ''} 도착한 현금 러브콜`}
+                  : `${activePlayer?.name ?? ''}에게 도착한 현금 러브콜`}
             </h2>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -286,8 +286,7 @@ export function OffseasonPlayerSaleModal({
           {phase === 'table' && (
             <>
               <p className="text-xs text-slate-400 leading-relaxed break-keep">
-                매물로 등록한 선수는 약 <strong className="text-slate-200">3초</strong>간 유럽 5대 리그 구단들의 검토를 거쳐{' '}
-                <strong className="text-emerald-300">현금 오퍼</strong>가 도착합니다. 시장 수요에 따라 관심 구단이 없을 수도 있으며, 선수당 오프시즌 1회 등록할 수 있습니다.
+                선수당 오프시즌 1회 등록 · 수요가 낮으면 <strong className="text-emerald-300">현금 오퍼</strong>가 오지 않을 수 있습니다.
               </p>
 
               <div className="overflow-x-auto rounded-lg border border-line bg-canvas">
@@ -295,9 +294,9 @@ export function OffseasonPlayerSaleModal({
                   <thead>
                     <tr className="border-b border-line-strong text-[10.5px] font-bold text-slate-500">
                       <th className="py-2.5 px-3">선수</th>
-                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap">몸값(시장가)</th>
+                      <th className="py-2.5 px-2.5 text-right whitespace-nowrap max-sm:hidden">몸값(시장가)</th>
                       <th className="py-2.5 px-2.5 text-right whitespace-nowrap">예상 판매가</th>
-                      <th className="py-2.5 px-2 text-center whitespace-nowrap">수요</th>
+                      <th className="py-2.5 px-2 text-center whitespace-nowrap max-sm:hidden">수요</th>
                       <th className="py-2.5 px-3 text-right whitespace-nowrap">매물 등록</th>
                     </tr>
                   </thead>
@@ -341,13 +340,16 @@ export function OffseasonPlayerSaleModal({
                               ) : null}
                             </div>
                           </td>
-                          <td className="py-2.5 px-2.5 text-right font-bold text-slate-300 whitespace-nowrap">
+                          <td className="py-2.5 px-2.5 text-right font-bold text-slate-300 whitespace-nowrap max-sm:hidden">
                             €{valuation.marketValueM}M
                           </td>
                           <td className="py-2.5 px-2.5 text-right font-extrabold text-amber-300 whitespace-nowrap">
                             €{valuation.expectedMinM}~{valuation.expectedMaxM}M
+                            <div className="sm:hidden mt-0.5 text-[10px] font-semibold text-slate-500">
+                              시장가 €{valuation.marketValueM}M · {valuation.demandLabel}
+                            </div>
                           </td>
-                          <td className="py-2.5 px-2 text-center whitespace-nowrap">
+                          <td className="py-2.5 px-2 text-center whitespace-nowrap max-sm:hidden">
                             <span
                               className={`inline-flex rounded border px-1.5 py-px text-[10px] font-bold ${demandCls}`}
                             >
@@ -561,7 +563,7 @@ export function OffseasonPlayerSaleModal({
           ) : (
             <>
               <span className="min-w-0 text-[11px] text-slate-400 break-keep">
-                매각으로 생긴 빈자리는 Step 3 유스 · Step 4 여름 이적에서 충원할 수 있습니다.
+                매각으로 생긴 빈자리는 3단계 유스 · 4단계 여름 이적에서 채울 수 있습니다.
               </span>
               <button
                 type="button"

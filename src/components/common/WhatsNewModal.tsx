@@ -13,7 +13,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.83.1 ~ v12.87.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.84.0 ~ v12.88.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -48,18 +48,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12870' | 'v12860' | 'v12850' | 'v12840' | 'v12831';
+type WhatsNewTabId = 'v12880' | 'v12870' | 'v12860' | 'v12850' | 'v12840';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12880', label: '모든 화면 정리·경기 기록·오버래핑', badge: '12.88.0' },
   { id: 'v12870', label: '연장전도 경기장에서', badge: '12.87.0' },
   { id: 'v12860', label: '결과는 경기장에서·중간 합류·드림 매치', badge: '12.86.0' },
   { id: 'v12850', label: '실축 동작 52종·작은 몸짓·오버래핑', badge: '12.85.0' },
   { id: 'v12840', label: '수비 중심축·떨림 없는 연출·격려 효과음', badge: '12.84.0' },
-  { id: 'v12831', label: '컵·챔스 전술 리포트·챔스 감독·효과 탭', badge: '12.83.1' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -79,6 +79,9 @@ interface UpdateSheetProps {
  */
 function UpdateSheet({ version, isLatest, headline, dek, sections }: UpdateSheetProps) {
   const [lead, ...rest] = sections;
+  const sectionId = (idx: number) => `wn-${version.replace(/\W/g, '')}-${idx}`;
+  const jumpTo = (idx: number) =>
+    document.getElementById(sectionId(idx))?.scrollIntoView({ block: 'start', behavior: 'smooth' });
   return (
     <article>
       <header className="rounded-lg border border-line bg-raised px-4 py-4 sm:px-5 sm:py-5">
@@ -92,15 +95,21 @@ function UpdateSheet({ version, isLatest, headline, dek, sections }: UpdateSheet
         {dek && <p className="mt-1.5 text-[12px] sm:text-[13px] leading-relaxed text-slate-400">{dek}</p>}
         <ol className="mt-3 flex flex-wrap gap-x-3 gap-y-1 border-t border-line pt-2.5 text-[10.5px] font-semibold text-slate-400">
           {sections.map((sec, idx) => (
-            <li key={sec.title} className="inline-flex items-baseline gap-1">
-              <span className="font-mono text-[9.5px] text-emerald-400/80 tabular-nums">0{idx + 1}</span>
-              {sec.title}
+            <li key={sec.title}>
+              <button
+                type="button"
+                onClick={() => jumpTo(idx)}
+                className="inline-flex min-h-6 items-baseline gap-1 rounded-sm text-left hover:text-slate-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+              >
+                <span className="font-mono text-[9.5px] text-emerald-400/80 tabular-nums">0{idx + 1}</span>
+                {sec.title}
+              </button>
             </li>
           ))}
         </ol>
       </header>
       {lead && (
-        <section className="mt-4 border-b border-line pb-4 text-[12px] sm:text-[13px]">
+        <section id={sectionId(0)} className="mt-4 scroll-mt-2 border-b border-line pb-4 text-[12px] sm:text-[13px]">
           <div className="flex items-baseline gap-2.5">
             <span className="font-mono text-[22px] font-black leading-none text-emerald-400/70 tabular-nums">01</span>
             <span className="text-[14px] sm:text-[15px] font-extrabold text-white">{lead.title}</span>
@@ -111,7 +120,7 @@ function UpdateSheet({ version, isLatest, headline, dek, sections }: UpdateSheet
       {rest.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
           {rest.map((sec, idx) => (
-            <section key={sec.title} className="border-b border-line py-3.5 text-[11.5px] sm:text-xs">
+            <section key={sec.title} id={sectionId(idx + 1)} className="scroll-mt-2 border-b border-line py-3.5 text-[11.5px] sm:text-xs">
               <div className="flex items-baseline gap-2">
                 <span className="font-mono text-[15px] font-black leading-none text-slate-500 tabular-nums">
                   0{idx + 2}
@@ -137,7 +146,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12870');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12880');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -162,6 +171,9 @@ export function WhatsNewModal({
 
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    panelRef.current
+      ?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+      ?.scrollIntoView({ inline: 'nearest', block: 'nearest' });
   }, [activeTab]);
 
   const swipeHandlers = useTabSwipeAndKeys({
@@ -195,15 +207,18 @@ export function WhatsNewModal({
             <h2 id="whats-new-modal-title" className="modal-title truncate">
               업데이트 주요 안내
             </h2>
-            <p className="mt-0.5 pl-2.5 font-mono text-[10px] text-slate-500 truncate tabular-nums">
-              {CURRENT_APP_VERSION} · 최근 {WHATS_NEW_MAX_UPDATES}개 업데이트 ({WHATS_NEW_HIGHLIGHT_RANGE})
+            <p
+              className="mt-0.5 pl-2.5 font-mono text-[10px] text-slate-500 truncate tabular-nums"
+              title={WHATS_NEW_HIGHLIGHT_RANGE}
+            >
+              최근 {WHATS_NEW_MAX_UPDATES}개 업데이트
             </p>
           </div>
 
           <button
             type="button"
             onClick={handleClose}
-            aria-label="업데이트 안내 닫기"
+            aria-label="닫기"
             className="modal-close shrink-0"
           >
             <X className="h-4 w-4" />
@@ -214,7 +229,7 @@ export function WhatsNewModal({
         <div
           role="tablist"
           aria-label="업데이트 카테고리"
-          className="flex shrink-0 items-stretch overflow-x-auto border-b border-line px-2 sm:px-3"
+          className="flex shrink-0 items-stretch overflow-x-auto border-b border-line px-2 sm:px-3 max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] max-sm:pr-6"
         >
           {TABS.map((t) => {
             const active = activeTab === t.id;
@@ -247,10 +262,75 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12880' && (
+            <UpdateSheet
+              version="v12.88.0"
+              isLatest
+              headline="모든 모드의 화면을 다시 정리했습니다"
+              dek="휴대폰 폭에서 잘리던 이름 · 탭 · 칩을 바로잡고, 경기 기록과 평점이 실제로 뛴 선수만큼 남습니다. 측면 수비의 오버래핑도 끝까지 달립니다."
+              sections={[
+                {
+                  title: '화면',
+                  body: (
+                    <>
+                      <p>
+                        • 싱글 · 챔피언스리그 · 스토리 · 드림 매치 · 멀티플레이의 모든 화면을 휴대폰 폭과 PC 폭에서 다시 확인했습니다. 잘리던 구단 · 선수 이름은 <strong className="text-emerald-300">줄을 바꿔 다 보이고</strong>, 좁은 화면의 탭 · 칩은 짧은 이름으로 바뀝니다.
+                      </p>
+                      <p>
+                        • 입문 튜토리얼은 긴 설명 대신 도식으로, 가이드북은 짧은 카드로 정리했습니다. 「감독 감독」처럼 겹치던 직함과 조사를 바로잡았습니다.
+                      </p>
+                      <p>
+                        • 리그 · 챔피언스리그가 시작되기 전에는 순위 대신 「개막 전」이 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '경기 기록 · 평점',
+                  body: (
+                    <>
+                      <p>
+                        • 상대 팀 평점은 <strong className="text-emerald-300">실제로 뛴 선발과 교체 선수</strong>만 받습니다. 전에는 벤치 선수까지 90분 뛴 것으로 남았습니다.
+                      </p>
+                      <p>
+                        • 하프타임 교체가 두 번 기록되던 문제, 선방이 상대 팀 기록으로 남던 문제, 추가 시간 중에 「전반 종료」가 먼저 뜨던 문제를 고쳤습니다.
+                      </p>
+                      <p>
+                        • 하프타임 조언이 지금 쓰는 전술을 다시 권하던 문제를 고쳤습니다. 연장 전 브리핑은 한 줄 요약과 승부차기 키커 후보를 보여 줍니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '2D 경기장',
+                  body: (
+                    <>
+                      <p>
+                        • 측면 수비가 오버래핑을 시작하면 공과 나란해지거나 윙어가 안쪽으로 파고들어도 <strong className="text-sky-300">끝까지 달려</strong> 패스를 받을 수 있습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '시즌 · 멀티플레이',
+                  body: (
+                    <>
+                      <p>
+                        • 내가 방출한 선수가 다른 구단과 계약합니다. 득점자 목록이 선수별로 묶이고, 베스트 11 · 우승 확률 표시를 바로잡았습니다.
+                      </p>
+                      <p>
+                        • 멀티플레이에서 상대 감독의 팀 능력치가 미리 보이지 않고, 챔피언스리그 토너먼트 결과가 중계 전에 먼저 나오지 않습니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12870' && (
             <UpdateSheet
               version="v12.87.0"
-              isLatest
               headline="연장전도 경기장에서 정해집니다"
               dek="연장 전 · 후반의 골 · 선방 · 카드도 2D 경기장에서 일어난 대로 결과가 됩니다. 120분 점수가 같을 때만 승부차기로 갑니다."
               sections={[
@@ -281,7 +361,7 @@ export function WhatsNewModal({
                         • 싱글 시즌의 리그 · 컵 · 챔피언스리그, 스토리 모드, 드림 매치가 모두 같습니다.
                       </p>
                       <p>
-                        • 멀티 플레이는 두 화면이 같은 경기를 보도록 <strong className="text-sky-300">방장 기록</strong>을 함께 보는 방식을 그대로 둡니다.
+                        • 멀티플레이는 두 화면이 같은 경기를 보도록 <strong className="text-sky-300">방장 기록</strong>을 함께 보는 방식을 그대로 둡니다.
                       </p>
                     </>
                   ),
@@ -294,7 +374,7 @@ export function WhatsNewModal({
                         • 연장처럼 짧은 구간이나 늦게 2D로 들어온 구간에서 약팀도 평균 팀만큼 공격하던 문제를 고쳤습니다. 최소 공격량이 구간 길이에 비례합니다.
                       </p>
                       <p>
-                        • 300경기 측정에서 120분까지 비겨 승부차기로 가는 비율은 경기장 43% · 기존 계산 44%로 같습니다.
+                        • 120분까지 비겨 승부차기로 가는 빈도는 예전과 같습니다.
                       </p>
                     </>
                   ),
@@ -330,7 +410,7 @@ export function WhatsNewModal({
                         • 전 · 후반의 골 · 선방 · 찬스 · 카드 · 평점이 싱글 경기처럼 경기장에서 정해집니다.
                       </p>
                       <p>
-                        • 멀티 플레이는 두 화면이 같은 경기를 보도록 방장 기록을 함께 보고, 연장전 · 승부차기는 지금처럼 경기 결과 계산을 따릅니다.
+                        • 멀티플레이는 두 화면이 같은 경기를 보도록 방장 기록을 함께 보고, 연장전 · 승부차기는 지금처럼 경기 결과 계산을 따릅니다.
                       </p>
                     </>
                   ),
@@ -343,7 +423,7 @@ export function WhatsNewModal({
                         • 공격을 만드는 빈도는 <strong className="text-sky-300">양 팀 전력</strong>에서만 나오고, 그 하프에 이미 만든 찬스가 많든 적든 늘거나 줄지 않습니다. 공을 앞쪽에서 오래 가진 팀일수록 자주 공격합니다.
                       </p>
                       <p>
-                        • 400하프 비교에서 하프당 골 1.44 → 1.42, 강팀 대 약팀 득실차 1.27 → 1.24로 같은 수준이고, 슈팅은 7.2 → 7.6으로 조금 늘었습니다.
+                        • 경기당 골과 강팀 · 약팀 격차는 예전과 같고, 슈팅은 조금 늘었습니다.
                       </p>
                     </>
                   ),
@@ -366,7 +446,7 @@ export function WhatsNewModal({
                         • <strong className="text-emerald-300">퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5</strong>. 등지고 받기 · 하프 턴, 감아차기 · 아웃프런트 · 칩샷 · 토킥, 얼리 크로스 · 컷백, 스탠딩 태클 · 몸 막기, 핑거팁 · 양손 펀칭 등이 거리 · 각도 · 압박 · 몸 방향에 맞을 때만 나옵니다.
                       </p>
                       <p>
-                        • 동작은 처음 쓰일 때 그려 두므로 킥오프가 느려지지 않습니다.
+                        • 동작이 늘어도 킥오프는 예전처럼 바로 시작됩니다.
                       </p>
                     </>
                   ),
@@ -402,7 +482,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • 아무도 붙지 않았는데 드리블하던 선수가 공을 끌고 터치라인 · 골라인 밖으로 나가던 장면을 없앴습니다(30하프 시험 0건). 라인 앞에서는 꺾거나 공을 세웁니다.
+                        • 아무도 붙지 않았는데 드리블하던 선수가 공을 끌고 터치라인 · 골라인 밖으로 나가던 장면을 없앴습니다. 라인 앞에서는 꺾거나 공을 세웁니다.
                       </p>
                     </>
                   ),
@@ -412,7 +492,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • 광고판이 8초마다 다음 광고로 넘어가고, 골이 나면 6초 동안 득점 팀 색으로 물듭니다. 닫기 버튼 몇 곳에 화면 낭독용 이름을 붙였습니다.
+                        • 광고판이 8초마다 다음 광고로 넘어가고, 골이 나면 6초 동안 득점 팀 색으로 물듭니다. 닫기 버튼을 스크린 리더로도 찾을 수 있습니다.
                       </p>
                     </>
                   ),
@@ -485,49 +565,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 하프타임 코치가 경기장의 실제 스코어 · xG로 말하고, 종료 평점이 MOM과 맞습니다. 탭을 밀면 내용만 미끄러집니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12831' && (
-            <UpdateSheet
-              version="v12.83.1"
-              headline="컵 · 챔스 경기에도 전술 리포트를"
-              dek="컵 대회와 챔피언스리그 경기의 전술 리포트가 그 경기 기록에 남고, 챔스 스쿼드 화면에도 감독 · 효과 탭이 생겼습니다."
-              sections={[
-                {
-                  title: '컵 · 챔스 전술 리포트',
-                  body: (
-                    <>
-                      <p>
-                        • 컵 대회와 챔피언스리그 경기가 끝나면 역할 성장 · 작전 성과 · 내 전술 흔적이 담긴 전술 리포트가 그 경기 기록에 남습니다. 직전 경기, 대진표, 경기 상세에서 볼 수 있고, 세이브에는 리그와 같이 최근 경기의 리포트가 남습니다.
-                      </p>
-                      <p>
-                        • 챔스 1경기 스킵 결과 창에도 리포트가 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '챔스 감독 · 효과 탭',
-                  body: (
-                    <>
-                      <p>
-                        • 챔스 스쿼드 화면에도 [감독·효과] 탭이 생겼습니다. 지휘 3축 게이지와 다음 챔스 상대와의 전술 상성을 리그와 똑같이 봅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '바로잡은 것',
-                  body: (
-                    <>
-                      <p>
-                        • 리그 1경기 스킵 결과 창이 리포트가 없는 경기에 이전 경기의 리포트를 보여 주던 문제를 고쳤습니다.
                       </p>
                     </>
                   ),

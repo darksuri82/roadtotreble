@@ -229,8 +229,7 @@ export function CupBracketView({
               </span>
             </h3>
             <p className="mt-1 break-keep text-xs tabular-nums text-slate-400">
-              16팀 단판 토너먼트 · 트리거: {cup.triggerRounds.map((r) => `${r}R`).join(' · ')}
-              {onSelectMatch ? ' · 종료된 경기 클릭 시 상세 리포트' : ''}
+              16팀 단판 토너먼트 · 리그 {cup.triggerRounds.map((r) => `${r}R`).join(' · ')} 이후 진행
             </p>
           </div>
         </div>
@@ -257,9 +256,6 @@ export function CupBracketView({
           <h4 className="hud-title hud-title--gold text-sm">
             {cup.meta.koreanName} 토너먼트 대진표 (16강 → 결승)
           </h4>
-          <span className="break-keep text-[11px] text-slate-500">
-            ← 가로 스크롤 · 종료된 경기 클릭 시 스코어·득점자·xG·MOM 확인 →
-          </span>
         </div>
 
         <div className="overflow-x-auto pb-2" data-no-swipe="true">
@@ -297,7 +293,7 @@ export function CupBracketView({
                 결승전 ({cup.triggerRounds[3]}R)
               </div>
               <div className="w-[26px]" />
-              <div className="w-[160px] text-amber-300">CHAMPION</div>
+              <div className="w-[160px] text-amber-300">우승</div>
             </div>
 
             {/* Tree Grid */}

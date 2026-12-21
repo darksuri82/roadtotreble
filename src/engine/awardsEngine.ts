@@ -83,6 +83,38 @@ const BEST_XI_SLOTS: {
 ];
 
 /**
+ * v12.88 4-3-3 slotting in three passes over every slot: a man's own (first) position first, then any
+ * position he plays, then the broad line. One slot at a time let an early slot (LB) take a star right-back
+ * through a fallback before the RB slot was ever looked at.
+ */
+function slotBestXiPicks<T extends { st: PlayerSeasonStats }>(sorted: readonly T[]): BestXiEntry[] {
+  const chosen = new Set<string>();
+  const bySlot = new Map<number, T>();
+  const passes: ((x: T, slot: (typeof BEST_XI_SLOTS)[number]) => boolean)[] = [
+    (x, slot) => slot.preferredSubs.includes(x.st.mainPositions[0]),
+    (x, slot) => x.st.mainPositions.some((mp) => slot.preferredSubs.includes(mp)),
+    (x, slot) => x.st.position === slot.broadFallback,
+    () => true,
+  ];
+  for (const test of passes) {
+    for (const slot of BEST_XI_SLOTS) {
+      if (bySlot.has(slot.slotIndex)) continue;
+      const pick = sorted.find((x) => !chosen.has(x.st.playerId) && test(x, slot));
+      if (pick) {
+        chosen.add(pick.st.playerId);
+        bySlot.set(slot.slotIndex, pick);
+      }
+    }
+  }
+  const out: BestXiEntry[] = [];
+  for (const slot of BEST_XI_SLOTS) {
+    const pick = bySlot.get(slot.slotIndex);
+    if (pick) out.push({ slotIndex: slot.slotIndex, slotLabel: slot.slotLabel, stats: pick.st });
+  }
+  return out;
+}
+
+/**
  * Generates end-of-season League Personal Rankings (TOP 10), 4-3-3 Best XI, and Player of the Season (POTY).
  */
 export function computeSeasonAwards(
@@ -134,34 +166,7 @@ export function computeSeasonAwards(
   }));
   scoredPool.sort((a, b) => b.score - a.score);
 
-  const chosenIds = new Set<string>();
-  const bestXi: BestXiEntry[] = [];
-
-  for (const slot of BEST_XI_SLOTS) {
-    let pick = scoredPool.find(
-      (x) =>
-        !chosenIds.has(x.st.playerId) &&
-        x.st.mainPositions.some((mp) => slot.preferredSubs.includes(mp)),
-    );
-    if (!pick) {
-      pick = scoredPool.find(
-        (x) =>
-          !chosenIds.has(x.st.playerId) &&
-          x.st.position === slot.broadFallback,
-      );
-    }
-    if (!pick) {
-      pick = scoredPool.find((x) => !chosenIds.has(x.st.playerId));
-    }
-    if (pick) {
-      chosenIds.add(pick.st.playerId);
-      bestXi.push({
-        slotIndex: slot.slotIndex,
-        slotLabel: slot.slotLabel,
-        stats: pick.st,
-      });
-    }
-  }
+  const bestXi: BestXiEntry[] = slotBestXiPicks(scoredPool);
 
   const poty = scoredPool[0]?.st ?? null;
 
@@ -480,7 +485,7 @@ export function computeGlobalSeasonAwards(params: {
 
   // UCL honors (identical for all 36 participating clubs)
   if (ucl?.completed && ucl.championTeamId) {
-    addHonor(ucl.championTeamId, 'ucl', 'UEFA 챔피언스리그 우승', 32);
+    addHonor(ucl.championTeamId, 'ucl', 'UCL 우승', 32);
     const finalTie = ucl.ties.final[0];
     if (finalTie) {
       const runnerUp =
@@ -720,34 +725,7 @@ export function computeGlobalSeasonAwards(params: {
   const xiSorted = [...scored].sort(
     (a, b) => b.xiScore - a.xiScore || b.st.avgRating - a.st.avgRating,
   );
-  const chosenIds = new Set<string>();
-  const worldBestXi: BestXiEntry[] = [];
-
-  for (const slot of BEST_XI_SLOTS) {
-    let pick = xiSorted.find(
-      (x) =>
-        !chosenIds.has(x.st.playerId) &&
-        x.st.mainPositions.some((mp) => slot.preferredSubs.includes(mp)),
-    );
-    if (!pick) {
-      pick = xiSorted.find(
-        (x) =>
-          !chosenIds.has(x.st.playerId) &&
-          x.st.position === slot.broadFallback,
-      );
-    }
-    if (!pick) {
-      pick = xiSorted.find((x) => !chosenIds.has(x.st.playerId));
-    }
-    if (pick) {
-      chosenIds.add(pick.st.playerId);
-      worldBestXi.push({
-        slotIndex: slot.slotIndex,
-        slotLabel: slot.slotLabel,
-        stats: pick.st,
-      });
-    }
-  }
+  const worldBestXi: BestXiEntry[] = slotBestXiPicks(xiSorted);
 
   return {
     ballonDorWinner: ballonDorTop5[0] ?? null,

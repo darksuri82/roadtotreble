@@ -42,6 +42,7 @@ import {
   PixelDynastyAwardIcon,
   type DynastyPixelIconKind,
 } from './PixelDynastyHallOfFameSvg';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 export type DynastyHallOfFameTabId = 'honors' | 'best_xi' | 'records';
 type RecordSortKey = 'apps' | 'goals' | 'assists' | 'avgRating' | 'cleanSheets' | 'ovrGrowth';
@@ -590,7 +591,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                   )}
                 </div>
                 <p className="mt-0.5 text-xs text-slate-400 truncate">
-                  {props.managerName} 감독 · {props.leagueKoreanName} · S1–S3 완주 (선수{' '}
+                  {formatManagerTitle(props.managerName)} · {props.leagueKoreanName} · S1–S3 완주 (선수{' '}
                   {report.allRecords.length}명 기록)
                 </p>
               </div>
@@ -704,7 +705,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                   왕조 최고의 선수 TOP 3
                 </h4>
                 <p className="text-[11px] text-slate-400">
-                  출전 볼륨 · 평균 평점 · 공수 기여 · 언더독 성장 서사 종합 선정 (카드 클릭 시 시즌별 기록)
+                  출전 볼륨 · 평균 평점 · 공수 기여 · 언더독 성장 서사 종합 선정 (카드를 누르면 시즌별 기록)
                 </p>
               </div>
               <span className="hud-chip border-amber-400/35 bg-amber-500/10 text-amber-200 whitespace-nowrap">
@@ -880,7 +881,7 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                 전체 누적 기록실 ({report.allRecords.length}명)
               </h4>
               <p className="text-[11px] text-slate-400">
-                현재 스쿼드 및 도중 이적·방출·임대 종료·은퇴 선수({departedCount}명) 전원 통합 기록 · 행 클릭 시 시즌별 상세
+                현재 스쿼드 및 도중 이적·방출·임대 종료·은퇴 선수({departedCount}명) 전원 통합 기록 · 행을 누르면 시즌별 상세
               </p>
             </div>
 
@@ -1125,7 +1126,7 @@ export function DynastyHallOfFameModal({
             type="button"
             onClick={onClose}
             className="modal-close"
-            aria-label="왕조 명예의 전당 닫기"
+            aria-label="닫기"
           >
             <X className="w-4 h-4" />
           </button>

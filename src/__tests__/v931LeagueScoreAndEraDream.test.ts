@@ -340,10 +340,10 @@ describe('v9.3.1 League Difficulty Score Calibration, 6-Decade Era Best XI & Gui
     }
 
     // Dedicated UI presence in DreamMatchArena and LegacyHubModal
-    // v11.0.0 Dream Match rewrite renamed the category label to '년도별 베스트 11'
-    expect(dreamMatchSrc.includes('년도별 베스트 11')).toBe(true);
+    // v11.0.0 Dream Match rewrite renamed the category label to '연도별 베스트 11'
+    expect(dreamMatchSrc.includes('연도별 베스트 11')).toBe(true);
     expect(legacyHubSrc.includes('ERA_BEST_XI_DREAM_TEAMS')).toBe(true);
-    expect(legacyHubSrc.includes('년도별 베스트 11')).toBe(true);
+    expect(legacyHubSrc.includes('연도별 베스트 11')).toBe(true);
   });
 
   it('5) keeps Guidebook & Visual Tutorial 100% synced with zero stale legacy strings', () => {
@@ -362,7 +362,7 @@ describe('v9.3.1 League Difficulty Score Calibration, 6-Decade Era Best XI & Gui
 
     expect(systemGuideSrc.includes('getModernLeagueRankBonusTable')).toBe(true);
     expect(systemGuideSrc.includes('5대 리그 난이도별 리그 우승·순위 점수 보정')).toBe(true);
-    expect(systemGuideSrc.includes('년도별 베스트 11')).toBe(true);
+    expect(systemGuideSrc.includes('연도별 베스트 11')).toBe(true);
     expect(soloTutorialSrc.includes('ELITE_PAIR_MIN_OVR')).toBe(true);
     expect(soloTutorialSrc.includes('클래식 제외')).toBe(true);
   });

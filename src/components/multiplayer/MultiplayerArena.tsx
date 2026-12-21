@@ -127,10 +127,12 @@ import { MatchReportPanel } from '../league/MatchReportPanel';
 import { MpLeagueRoot } from './league/MpLeagueRoot';
 import { MpPostMatchManagerPopup } from './MpPostMatchManagerPopup';
 import { LIVE_FOCUS_UI, LiveFocusGlyph } from '../tactics/LiveFocusGlyph';
+import { MpTempoLabel } from './MpOpeningOrdersRow';
 import { MultiplayerBlindDraft } from './MultiplayerBlindDraft';
 import { MultiplayerLobby } from './MultiplayerLobby';
 import { PreKickoffRevealModal } from './PreKickoffRevealModal';
 import { useMpLiveSyncLag } from './useMpLiveSyncLag';
+import { formatManagerTitle } from '../../utils/managerTitle';
 
 const EMPTY_PLAYER_TACTICS: PlayerTacticsConfig = createDefaultPlayerTacticsConfig();
 /** v12.77 how long a dropped-out guest may keep a break waiting before his unchanged plan is locked */
@@ -2176,13 +2178,13 @@ export function MultiplayerArena() {
     if (!hasSubmittedCurrentLiveBarrier || !effectiveLivePhase) return null;
     const oppName = oppRow?.nickname ?? '상대';
     if (effectiveLivePhase === 'halftime') {
-      return `${oppName} 감독의 후반 전술 확정 대기 중...`;
+      return `${formatManagerTitle(oppName)}의 후반 전술 확정 대기 중...`;
     }
     if (effectiveLivePhase === 'extra_time_break') {
-      return `${oppName} 감독의 연장 전반 전술 대기 중...`;
+      return `${formatManagerTitle(oppName)}의 연장 전반 전술 대기 중...`;
     }
     if (effectiveLivePhase === 'extra_time_ht') {
-      return `${oppName} 감독의 연장 후반 전술 대기 중...`;
+      return `${formatManagerTitle(oppName)}의 연장 후반 전술 대기 중...`;
     }
     return null;
   }, [hasSubmittedCurrentLiveBarrier, effectiveLivePhase, oppRow?.nickname]);
@@ -2384,6 +2386,7 @@ export function MultiplayerArena() {
         traitId: isHost
           ? matchState.guestManagerTraitId
           : matchState.hostManagerTraitId,
+        isHuman: true,
       },
       disableInstantFinish: true,
       disableLiveSub: true,
@@ -2685,7 +2688,7 @@ export function MultiplayerArena() {
 
           <TwoTapConfirmButton
             onConfirm={() => void handleLeaveRoom()}
-            confirmLabel="한 번 더 누르면 나가기"
+            confirmLabel="한 번 더 눌러 나가기"
             className="btn-ghost min-h-9 gap-1 px-2.5 text-[11px]"
             idleClassName="text-slate-400 hover:border-rose-500/40 hover:text-rose-300"
           >
@@ -2704,11 +2707,12 @@ export function MultiplayerArena() {
           <MatchDayTacticsRoom
             opponent={oppClub}
             opponentRoster={displayedOppRoster}
-            opponentSubtitle={`${oppRow.nickname} 감독`}
+            opponentSubtitle={`${formatManagerTitle(oppRow.nickname)}`}
             opponentManagerOverride={{
               name: oppRow.nickname,
               ovr: 86,
               traitId: oppRow.lineup_payload.managerTraitId,
+              isHuman: true,
             }}
             isHome={isHost}
             neutralVenue
@@ -2762,19 +2766,19 @@ export function MultiplayerArena() {
                     [
                       {
                         id: 'park' as LiveTempoMode,
-                        label: '🔒 잠그기',
+                        label: '잠그기',
                         activeCls:
                           'bg-sky-500/15 text-sky-200 border border-sky-400/50',
                       },
                       {
                         id: 'balanced' as LiveTempoMode,
-                        label: '⚖️ 균형',
+                        label: '균형',
                         activeCls:
                           'bg-hover text-white border border-line-strong',
                       },
                       {
                         id: 'all_out' as LiveTempoMode,
-                        label: '🔥 총공세',
+                        label: '총공세',
                         activeCls:
                           'bg-rose-500/[0.12] text-rose-200 border border-rose-500/40',
                       },
@@ -2799,7 +2803,7 @@ export function MultiplayerArena() {
                             : 'border border-transparent text-slate-400 hover:text-slate-200'
                         } ${myLocked ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                       >
-                        {opt.label}
+                        <MpTempoLabel id={opt.id} label={opt.label} />
                       </button>
                     );
                   })}
@@ -2922,6 +2926,7 @@ export function MultiplayerArena() {
               onInspectPlayer={(player, slotSubPosition) =>
                 setInspected({ player, slotSubPosition })
               }
+              onLeave={() => void handleLeaveRoom()}
             />
           )}
 
@@ -2984,9 +2989,9 @@ export function MultiplayerArena() {
     // (or has dropped out), so a guest still watching his broadcast is never cut off
     const rematchReady = oppResultAcked || !opponentOnline || rematchWaitExpiredId === currentMatchId;
     const showPostMatchPopup = dismissedPostMatchPopupId !== currentMatchId;
-    const seriesSummaryText = `상대 전적 · ${hostRow.nickname} ${seriesWins.host}승 ${
-      seriesWins.draws > 0 ? `${seriesWins.draws}무 ` : ''
-    }${seriesWins.guest}승 ${guestRow.nickname}`;
+    const seriesSummaryText = `전적 ${hostRow.nickname} ${seriesWins.host}승 · ${
+      seriesWins.draws > 0 ? `${seriesWins.draws}무 · ` : ''
+    }${guestRow.nickname} ${seriesWins.guest}승`;
 
     return (
       <div className="mx-auto max-w-5xl px-3 py-4 sm:px-5 sm:py-6 space-y-4">
@@ -3046,11 +3051,7 @@ export function MultiplayerArena() {
               className="btn-ghost px-3 py-2.5 text-xs"
             >
               <MessageSquareQuote className="w-3.5 h-3.5 text-amber-300" />
-              {outcome === 'WIN'
-                ? '승장 연출 보기'
-                : outcome === 'LOSS'
-                  ? '상대 도발 보기'
-                  : '감독 연출 보기'}
+              감독 연출 다시 보기
             </button>
             {isHost ? (
               <>
@@ -3089,7 +3090,7 @@ export function MultiplayerArena() {
             )}
             <TwoTapConfirmButton
               onConfirm={() => void handleLeaveRoom()}
-              confirmLabel="한 번 더 누르면 나가기"
+              confirmLabel="한 번 더 눌러 나가기"
               className="btn-ghost px-3.5 py-2.5 text-xs whitespace-nowrap"
               idleClassName="text-slate-300 hover:border-rose-500/40 hover:text-rose-200"
             >

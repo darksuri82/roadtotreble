@@ -26,7 +26,7 @@ export function PlayerNameButton({
         e.stopPropagation();
         onClick();
       }}
-      className={`inline-block max-w-full truncate text-left cursor-pointer hover:text-emerald-300 hover:underline decoration-emerald-400/75 underline-offset-2 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400 rounded-sm ${className}`}
+      className={`inline-block max-w-full truncate text-left cursor-pointer pointer-coarse:-my-1 pointer-coarse:py-1 hover:text-emerald-300 hover:underline decoration-emerald-400/75 underline-offset-2 transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-emerald-400 rounded-sm ${className}`}
     >
       {children}
     </button>
