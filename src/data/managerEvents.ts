@@ -124,6 +124,8 @@ export interface ManagerEventSelectionInput {
   matchesSinceLastCommercialEvent?: number;
   dynastyUsedCommercialIds?: string[];
   matchesPlayed?: number;
+  /** v12.91 leaves out questions the last match or the next one does not bear out (rng draws stay the same) */
+  isAllowed?: (template: ManagerEventTemplate) => boolean;
   rng?: () => number;
 }
 
@@ -143,16 +145,16 @@ function getContextBadge(tpl: ManagerEventTemplate): string {
   }
   const scopeLabel =
     tpl.targetScope === 'player'
-      ? '개인 타겟'
+      ? '선수 개인'
       : tpl.targetScope === 'position_group'
         ? POSITION_GROUP_LABELS[tpl.positionGroup ?? 'FW']
         : '팀 전체';
-  const catLabel = tpl.category === 'press_conference' ? '기자회견' : '라커룸 연설';
+  const catLabel = tpl.category === 'press_conference' ? '기자회견' : '라커룸';
   return `${catLabel} · ${scopeLabel}`;
 }
 
 /**
- * Automatically selects the most atmospheric pixel-art scene among 14 press/locker + 8 commercial environments
+ * Automatically selects the most atmospheric pixel-art scene for an event
  * based on event category, explicit override, target scope, trigger context, speaker label, and competition.
  */
 export function resolveManagerEventSceneId(params: {
@@ -169,19 +171,19 @@ export function resolveManagerEventSceneId(params: {
   const id = template.id;
 
   // Explicit atmospheric scene keywords shared across press & locker events
-  if (sp.includes('우중') || id.includes('rainy')) {
+  if (sp.includes('빗속') || id.includes('rainy')) {
     return 'press_rainy_pitch';
   }
   if (sp.includes('버스') || id.includes('bus')) {
     return 'team_bus_away';
   }
-  if (sp.includes('비디오') || id.includes('video_room')) {
+  if (sp.includes('영상 분석실') || id.includes('video_room')) {
     return 'video_analysis_room';
   }
-  if (sp.includes('메디컬') || sp.includes('회복실') || id.includes('medical')) {
+  if (sp.includes('메디컬') || sp.includes('의무실') || id.includes('medical')) {
     return 'medical_rehab_room';
   }
-  if (sp.includes('보드진') || sp.includes('라운지') || id.includes('boardroom')) {
+  if (sp.includes('이사회') || sp.includes('라운지') || id.includes('boardroom')) {
     return 'club_boardroom';
   }
 
@@ -515,6 +517,7 @@ export function pickNextManagerEvent(
     matchesSinceLastCommercialEvent = 99,
     dynastyUsedCommercialIds = [],
     matchesPlayed = 10,
+    isAllowed,
     rng = Math.random,
   } = input;
 
@@ -530,7 +533,7 @@ export function pickNextManagerEvent(
   if (since < 2) return null;
 
   const usedSet = new Set(eventsState.usedEventIds);
-  const available = ALL_MANAGER_EVENTS.filter((e) => !usedSet.has(e.id));
+  const available = ALL_MANAGER_EVENTS.filter((e) => !usedSet.has(e.id) && (isAllowed?.(e) ?? true));
   if (available.length === 0) return null;
 
   // Detect active contextual triggers + best matching player for player-scoped triggers

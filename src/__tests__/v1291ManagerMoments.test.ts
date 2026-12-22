@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_MANAGER_EVENTS, assembleManagerEvent, resolveManagerEventChoice } from '../data/managerEvents';
+import {
+  ALL_MANAGER_EVENTS,
+  assembleManagerEvent,
+  pickNextManagerEvent,
+  resolveManagerEventChoice,
+} from '../data/managerEvents';
 import {
   MANAGER_EVENT_ID_GUARDS,
   isManagerEventAllowed,
@@ -15,8 +20,9 @@ import {
 } from '../engine/managerMomentEngine';
 import { createDefaultCondition } from '../engine/conditionEngine';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
+import { createMatchRng } from '../engine/matchSeed';
 import type { ManagerMomentContext } from '../types/managerMoment';
-import type { PlayerConditionMap } from '../types/condition';
+import type { ManagerEventsState, ManagerEventTemplate, PlayerConditionMap } from '../types/condition';
 import type { Player } from '../types/player';
 
 function context(over: Partial<ManagerMomentContext> = {}): ManagerMomentContext {
@@ -146,6 +152,26 @@ describe('v12.91 morale stays inside the range of the answer', () => {
         if (own) expect(Math.abs(own.delta)).toBeLessThanOrEqual(Math.abs(after - start) + 1);
         if (own && after === start && res.resolution.outcomes.length === 1) expect(own.delta).toBe(0);
       }
+    }
+  });
+
+  it('멀티의 질문도 결과, 순위, 다음 경기와 어긋나지 않는다', () => {
+    const lost = context({ outcome: 'L', userGoals: 0, oppGoals: 2, userRank: 15, lossStreak: 1, unbeatenStreak: 0 });
+    const eventsState = {
+      usedEventIds: [], matchesSinceLastEvent: 99, activeEvent: null, lastResolution: null, teamMorale: 0,
+      recentWinStreak: 0, recentLossStreak: 1, recentCleanSheetStreak: 0, recentUnbeatenStreak: 0,
+    } as unknown as ManagerEventsState;
+    const pick = (seed: string, isAllowed?: (t: ManagerEventTemplate) => boolean) => {
+      return pickNextManagerEvent({
+        eventsState, starters, bench, conditionMap: conditions, teamName: '우리 팀', managerName: '김',
+        nextOpponentName: '리버풀', nextOpponentRank: 12, userRank: 15, isAllowed,
+        rng: createMatchRng(seed),
+      });
+    };
+    for (let i = 0; i < 120; i += 1) {
+      const event = pick(`mp-${i}`, (t) => isManagerEventAllowed(t, lost));
+      const template = ALL_MANAGER_EVENTS.find((t) => t.id === event?.templateId);
+      expect(template && isManagerEventAllowed(template, lost), event?.templateId).toBe(true);
     }
   });
 });

@@ -1,7 +1,9 @@
 import { FORMATIONS } from '../data/formations';
 import { createMatchRng } from './matchSeed';
+import { isManagerEventAllowed } from '../data/managerEventGuards';
 import { pickNextManagerEvent, resolveManagerEventChoice } from '../data/managerEvents';
-import type { InjuryAlertItem, PlayerConditionMap } from '../types/condition';
+import type { InjuryAlertItem, ManagerEventsState, PlayerConditionMap } from '../types/condition';
+import type { ManagerMomentContext } from '../types/managerMoment';
 import type { CupStageId, DomesticCupState } from '../types/cup';
 import type {
   FormationId,
@@ -78,6 +80,7 @@ import {
 } from './lineupOptimizer';
 import type { UserMatchContext } from './matchEngine';
 import { simulateExtraTimeAndPenalties, simulateMatch } from './matchEngine';
+import { getAllMatchEvents } from './matchEventList';
 import { resolveMpH2HFullInstant } from './mpLeagueH2H';
 import { sanitizeMpPlayerTactics, sanitizeMpTeamStyle } from './mpTacticsSync';
 import { insertPlayerIntoEmptySlot } from './offseasonEngine';
@@ -105,6 +108,7 @@ import {
   recordMatchTacticalAdaptation,
 } from './tacticalAdaptationEngine';
 import { TACTICS } from './tacticEngine';
+import { josa } from '../utils/josa';
 import {
   analyzeClubPositionNeeds,
   ATTEMPTS_PER_WINDOW,
@@ -1559,6 +1563,62 @@ function stepCupStage(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostS
 
 // ── Step: synchronised press conference / locker room round ──────────────────
 
+/** Texts about one particular player (the scorer of the winner, a young bench player): solo finds that player. */
+const MP_EXCLUDED_EVENT_IDS = new Set([
+  'lr_plr_10_clutch_mistake_console',
+  'lr_plr_11_captain_leadership',
+  'lr_plr_14_hidden_gem_praise',
+  'pc_plr_09_workrate_praise',
+  'pc_player_13_rainy_hero_comeback',
+]);
+
+/** v12.91 the same facts the solo season checks, so a question fits the table, the result and the next match. */
+function buildMpEventContext(
+  state: MpLeagueHostState,
+  clubId: string,
+  events: ManagerEventsState,
+  last: MatchResult,
+  next: { opponentName: string; opponentRank: number | null; isHome: boolean } | null,
+): ManagerMomentContext {
+  const table = state.standings;
+  const idx = table.findIndex((r) => r.teamId === clubId);
+  const points = table[idx]?.points ?? 0;
+  const league = getLeagueById(state.settings.leagueId);
+  const uclSpots = Math.min(4, league?.uclSpots ?? 4);
+  const dropSpots = league?.relegationSpots ?? 3;
+  const uclRival = table[idx < uclSpots ? uclSpots : uclSpots - 1];
+  const dropRival = table[idx >= table.length - dropSpots ? table.length - dropSpots - 1 : table.length - dropSpots];
+  const wasHome = last.homeTeamId === clubId;
+  const userGoals = wasHome ? last.homeGoals : last.awayGoals;
+  const oppGoals = wasHome ? last.awayGoals : last.homeGoals;
+  const firstGoal = getAllMatchEvents(last).find((e) => e.type === 'goal');
+  const outcome = events.recentWinStreak > 0 ? 'W' : events.recentLossStreak > 0 ? 'L' : 'D';
+  return {
+    competition: 'league',
+    round: state.round,
+    totalRounds: state.totalRounds,
+    leagueSize: table.length,
+    outcome,
+    userGoals,
+    oppGoals,
+    userXg: wasHome ? last.homeXg : last.awayXg,
+    decidedOnPenalties: Boolean(last.extraTime?.penalties),
+    comeback: outcome === 'W' && userGoals > oppGoals && Boolean(firstGoal && firstGoal.teamId !== clubId),
+    wasHome,
+    opponentRankGap: null,
+    userRank: Math.max(1, idx + 1),
+    pointsBehindLeader: Math.max(0, (table[0]?.points ?? points) - points),
+    pointsAboveUclLine: uclRival ? points - uclRival.points : 99,
+    pointsAboveDrop: dropRival ? points - dropRival.points : 99,
+    winStreak: events.recentWinStreak,
+    lossStreak: events.recentLossStreak,
+    cleanSheetStreak: events.recentCleanSheetStreak,
+    unbeatenStreak: events.recentUnbeatenStreak,
+    next: next ? { kind: 'league', isLateRound: false, ...next } : null,
+    isStoryMode: false,
+  };
+}
+
 function stepEvents(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostState {
   const rng = env.rng ?? createMpLeagueStepRng(state, 'events');
   const perHuman = { ...state.perHuman };
@@ -1595,6 +1655,15 @@ function stepEvents(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostSta
         if (pr.teamId === human.clubId) ratings[pr.playerId] = pr.rating;
       }
     }
+    const context = last
+      ? buildMpEventContext(state, human.clubId, hs.events, last, nextFixture && nextOppId
+          ? {
+              opponentName: nextOpp?.name ?? '다음 상대팀',
+              opponentRank: rankOf(state.standings, nextOppId) ?? null,
+              isHome: nextFixture.homeTeamId === human.clubId,
+            }
+          : null)
+      : null;
     const picked = pickNextManagerEvent({
       // Every friend answers in the SAME round: bypass the per-club random cooldown gate
       eventsState: { ...hs.events, matchesSinceLastEvent: 99 },
@@ -1611,6 +1680,7 @@ function stepEvents(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostSta
       lastMatchWasUserHome: last ? last.homeTeamId === human.clubId : true,
       lastMatchMomPlayerId: last?.momPlayerId ?? null,
       lastMatchRatings: ratings,
+      isAllowed: (t) => !MP_EXCLUDED_EVENT_IDS.has(t.id) && (context ? isManagerEventAllowed(t, context) : true),
       rng,
     });
     if (!picked) continue;
@@ -1845,7 +1915,7 @@ function stepTransfer(state: MpLeagueHostState, env: MpLeagueEnv): MpLeagueHostS
       tradeNote: ffpEmbargo
         ? {
             success: false,
-            message: `FFP 2단계 징계로 ${trigger.windowIndex}차 이적시장 선수 영입이 동결되었습니다.`,
+            message: `FFP 2단계라 ${trigger.windowIndex}차 이적시장에서는 선수를 영입할 수 없습니다.`,
           }
         : null,
       ...(nextStaffCoach ? { staffCoach: nextStaffCoach } : {}),
@@ -2252,10 +2322,10 @@ export function submitMpLeagueTrade(params: {
   });
 
   if (!human || !squad || !hs || state.flow.kind !== 'transfer') {
-    return fail('지금은 트레이드를 진행할 수 없습니다.');
+    return fail('트레이드는 이적시장이 열려 있을 때만 할 수 있습니다.');
   }
-  if (!offer) return fail('이미 처리된 제안입니다.');
-  if (hs.attemptsLeft <= 0) return fail('이번 이적시장의 협상 기회를 모두 사용했습니다.');
+  if (!offer) return fail('이미 끝난 제안입니다.');
+  if (hs.attemptsLeft <= 0) return fail('이번 이적시장의 협상 기회를 다 썼습니다.');
 
   const availableCashM = hs.budget?.transferCashM ?? 0;
   const safeCashOfferM = Math.max(
@@ -2281,7 +2351,7 @@ export function submitMpLeagueTrade(params: {
     .map((id) => mySquad.find((p) => p.id === id))
     .filter((p): p is Player => Boolean(p));
   if (sentPlayers.length === 0 || sentPlayers.length !== sentIds.length) {
-    return fail('제안 대상 선수가 스쿼드에 없습니다.');
+    return fail('보내려는 선수가 스쿼드에 없습니다. 다시 골라 주세요.');
   }
 
   const ownedIds = new Set(mySquad.map((p) => p.id));
@@ -2326,16 +2396,16 @@ export function submitMpLeagueTrade(params: {
     targetPlayers.length !== targetIds.length ||
     fillerPlayers.length !== fillerIds.length
   ) {
-    return fail('상대 구단 영입 대상 선수를 찾을 수 없습니다.');
+    return fail('데려오려는 선수가 상대 명단에 없습니다. 다시 골라 주세요.');
   }
   if (sentPlayers.length !== incomingPlayers.length) {
-    return fail('16인 로스터 유지를 위해 보내는 선수와 받는 선수 수가 같아야 합니다.');
+    return fail('스쿼드는 16명이라 보내는 선수와 받는 선수 수가 같아야 합니다.');
   }
 
   // Worldwide unique players: no incoming player may already belong to any friend
   const allFriendIds = new Set(allHumanPlayerIds(env.squads));
   if (incomingPlayers.some((p) => allFriendIds.has(p.id))) {
-    return fail('해당 선수는 이미 다른 팀 소속입니다.');
+    return fail('이미 다른 참가자가 데려간 선수입니다.');
   }
 
   const sentIdSet = new Set(sentPlayers.map((p) => p.id));
@@ -2343,7 +2413,7 @@ export function submitMpLeagueTrade(params: {
     mySquad.filter((p) => !sentIdSet.has(p.id) && p.position === 'GK').length +
     incomingPlayers.filter((p) => p.position === 'GK').length;
   if (gkAfter < 1) {
-    return fail('골키퍼를 최소 1명 남겨야 해서 이 트레이드는 진행할 수 없습니다.');
+    return fail('이 트레이드를 하면 골키퍼가 없습니다. 한 명은 남겨 주세요.');
   }
 
   let probability = 100;
@@ -2378,7 +2448,7 @@ export function submitMpLeagueTrade(params: {
       const note: MpTradeResultNote = {
         success: false,
         probability,
-        message: `${offer.club.name} 측이 역제안을 거절했습니다. (성사 확률 ${probability}%)`,
+        message: `${josa(offer.club.name, '이/가')} 역제안을 거절했습니다. (성사 확률 ${probability}%)`,
       };
       return {
         state: setTradeNote(state, clubId, note, { attemptsLeft: left }),

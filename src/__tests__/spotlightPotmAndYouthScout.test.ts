@@ -370,7 +370,7 @@ describe('v12.15.0 / v12.15.1: Youth Scout Realism (up to 95 Yamal), Awakening L
       round: 15,
     });
     expect(sixPointer?.tag).toBe('six_pointer');
-    expect(sixPointer?.badgeLabel).toBe('우승 결정전');
+    expect(sixPointer?.badgeLabel).toBe('선두 경쟁'); // 15R — 우승 결정전은 마지막 6라운드 1·2위 맞대결만
     expect(sixPointer?.mandatoryLive2D).toBe(true);
 
     // 6-win streak unbeaten clash at 10R+ against a strong opponent (rank <= 5)

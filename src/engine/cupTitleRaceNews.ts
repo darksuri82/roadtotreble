@@ -818,17 +818,17 @@ export function buildTitleRaceStories(params: BuildTitleRaceStoriesParams): Titl
 function buildTitleSpoiler(kind: TitleStoryKind, t: TitleRaceContext): string {
   switch (kind) {
     case 'six_preview':
-      return `${t.matchRound}R 우승 경쟁 맞대결 · ${t.gapTag} · 경계 ${t.rivalStar}`;
+      return `${t.matchRound}R 선두권 맞대결 · ${t.gapTag} · 경계 대상 ${t.rivalStar}`;
     case 'six_win':
     case 'six_draw':
     case 'six_loss':
-      return `우승 경쟁 맞대결 ${t.score} · 리그 ${t.rank}위 (승점 ${t.points})`;
+      return `선두권 맞대결 ${t.score} · 리그 ${t.rank}위 (승점 ${t.points})`;
     case 'retake_first':
-      return `리그 1위 탈환 · 2위 ${josa(t.chaser, '과/와')} ${t.leadTag}`;
+      return `리그 1위로 올라섬 · 2위 ${josa(t.chaser, '과/와')} ${t.leadTag}`;
     case 'stretch_away':
-      return `선두 독주 · 격차 ${t.lead}점 · 남은 ${t.remaining}경기`;
+      return `2위와 ${t.lead}점 차 · 남은 ${t.remaining}경기`;
     case 'chaser_closing':
-      return `추격 허용 · ${t.chaser} ${t.leadTag}`;
+      return `2위 ${josa(t.chaser, '과/와')} ${t.leadTag} · 남은 ${t.remaining}경기`;
     case 'magic_number':
       return `매직넘버 ${t.magic} · 남은 ${t.remaining}경기`;
     case 'title_clinched':
@@ -860,26 +860,26 @@ function buildTitleVisual(
   };
   switch (cand.kind) {
     case 'six_preview':
-      return { ...base, kind: 'derby_clash', playerName: t.ourStar, scoreText: 'VS', badgeText: `TITLE SIX-POINTER · ${t.gapTag}` };
+      return { ...base, kind: 'derby_clash', playerName: t.ourStar, scoreText: 'VS', badgeText: `선두권 맞대결 · ${t.gapTag}` };
     case 'six_win':
-      return { ...base, kind: 'derby_clash', scoreText: t.score, badgeText: 'SIX-POINTER WIN · 승점 6점 승리', isWin: true };
+      return { ...base, kind: 'derby_clash', scoreText: t.score, badgeText: '선두권 맞대결 승리', isWin: true };
     case 'six_draw':
-      return { ...base, kind: 'derby_clash', scoreText: t.score, badgeText: 'SIX-POINTER · 무승부' };
+      return { ...base, kind: 'derby_clash', scoreText: t.score, badgeText: '선두권 맞대결 무승부' };
     case 'six_loss':
-      return { ...base, kind: 'crisis_press', scoreText: t.score, badgeText: 'SIX-POINTER LOSS · 추격 허용', isLoss: true };
+      return { ...base, kind: 'crisis_press', scoreText: t.score, badgeText: '선두권 맞대결 패배', isLoss: true };
     case 'retake_first':
-      return { ...base, kind: 'title_race_magic', rightLabel: t.chaser, scoreText: 'NO.1', badgeText: 'BACK ON TOP · 선두 탈환', isWin: true };
+      return { ...base, kind: 'title_race_magic', rightLabel: t.chaser, scoreText: '1위', badgeText: '리그 1위', isWin: true };
     case 'stretch_away':
-      return { ...base, kind: 'title_race_magic', rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `CLEAR AT THE TOP · ${t.lead}점 차` };
+      return { ...base, kind: 'title_race_magic', rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `2위와 ${t.lead}점 차` };
     case 'chaser_closing':
-      return { ...base, kind: 'tactical_pressure', rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `CHASER CLOSING · ${t.leadTag}`, isLoss: true };
+      return { ...base, kind: 'tactical_pressure', rightLabel: t.chaser, scoreText: `+${t.lead}`, badgeText: `쫓기는 선두 · ${t.leadTag}`, isLoss: true };
     case 'magic_number':
-      return { ...base, kind: 'title_race_magic', rightLabel: t.chaser, scoreText: `M-${t.magic}`, badgeText: `MAGIC NUMBER ${t.magic}` };
+      return { ...base, kind: 'title_race_magic', rightLabel: t.chaser, scoreText: `M-${t.magic}`, badgeText: `매직넘버 ${t.magic}` };
     case 'title_clinched':
     case 'final_day_title':
-      return { ...base, kind: 'title_parade', rightLabel: 'CHAMPIONS', badgeText: 'LEAGUE CHAMPIONS · 리그 우승', isWin: true };
+      return { ...base, kind: 'title_parade', rightLabel: '리그 챔피언', badgeText: '리그 우승', isWin: true };
     case 'final_day_heartbreak':
-      return { ...base, kind: 'crisis_press', scoreText: '2nd', badgeText: 'FINAL DAY HEARTBREAK · 최종전 준우승', isLoss: true };
+      return { ...base, kind: 'crisis_press', scoreText: '2위', badgeText: '최종전에서 놓친 우승', isLoss: true };
     default:
       return base;
   }
@@ -947,19 +947,27 @@ export function detectCupGiantKilling(
 }
 
 interface CupAmbition {
+  /** Before the trophy is won (previews, wins on the way to the final) */
   ambition: string;
+  /** After the final is won */
+  wonAmbition: string;
+  /** Headline tag after the final is won */
   trophyTag: string;
 }
 
+/** Frames the cup run with the league table only; Champions League progress is not known here. */
 function computeCupAmbition(params: {
   table: readonly StandingRow[];
   totalRounds: number;
-  userClubName: string;
 }): CupAmbition {
-  const { table, totalRounds, userClubName } = params;
+  const { table, totalRounds } = params;
   const userIdx = table.findIndex((r) => r.teamId === USER_CLUB_ID);
   if (userIdx < 0) {
-    return { ambition: '트로피 하나가 시즌의 색깔을 바꿀 수 있는 무대입니다.', trophyTag: '시즌을 빛낸 트로피' };
+    return {
+      ambition: '올 시즌 들어 올릴 수 있는 트로피입니다.',
+      wonAmbition: '올 시즌 진열장에 트로피가 들어왔습니다.',
+      trophyTag: '트로피 들고 돌아간다',
+    };
   }
   const user = table[userIdx];
   const rank = userIdx + 1;
@@ -974,31 +982,37 @@ function computeCupAmbition(params: {
     });
     if (magic <= 0) {
       return {
-        ambition: `리그 우승까지 확정한 ${josa(userClubName, '은/는')} 이번 컵 트로피로 더블을 완성하며 챔피언스리그 트레블 도전만을 남겨두게 됩니다.`,
-        trophyTag: '더블 완성, 트레블 정조준',
+        ambition: '리그 우승은 이미 확정했습니다. 이 컵까지 들면 더블입니다.',
+        wonAmbition: '먼저 확정한 리그 우승까지 더해 더블입니다.',
+        trophyTag: '리그 이어 컵까지 더블',
       };
     }
     return {
-      ambition: `리그 선두(승점 ${user.points})까지 달리고 있어 더블, 나아가 챔피언스리그를 더한 트레블 시나리오도 살아 있습니다.`,
-      trophyTag: '트레블 향한 첫 퍼즐',
+      ambition: `리그도 승점 ${user.points}점으로 선두라 더블이 보입니다.`,
+      wonAmbition: `리그에서도 승점 ${user.points}점으로 선두라 더블이 가까워졌습니다.`,
+      trophyTag: '이제 리그까지 노린다',
     };
   }
   const leaderGap = table[0].points - user.points;
-  if (rank <= 4 && leaderGap <= remaining * 3) {
+  if (rank <= 4 && remaining > 0 && leaderGap <= remaining * 3) {
+    const gapText = leaderGap === 0 ? '리그 선두와 승점이 같습니다.' : `리그 선두와는 ${leaderGap}점 차입니다.`;
     return {
-      ambition: `리그 선두와 ${leaderGap}점 차로 추격 중이라 더블의 꿈도 살아 있습니다.`,
-      trophyTag: '더블 향한 첫 단추',
+      ambition: `${gapText} 리그와 컵을 함께 노립니다.`,
+      wonAmbition: `${gapText} 이제 남은 목표는 리그입니다.`,
+      trophyTag: '다음은 리그다',
     };
   }
   if (rank <= 4) {
     return {
-      ambition: `리그 ${rank}위로 챔피언스리그 진출권을 지키고 있어 유럽 무대까지 2관왕 도전을 이어갈 수 있습니다.`,
-      trophyTag: '시즌 첫 트로피 사냥',
+      ambition: `리그는 ${rank}위, 컵도 아직 살아 있습니다.`,
+      wonAmbition: `리그 ${rank}위에 컵 트로피까지 챙겼습니다.`,
+      trophyTag: '트로피 들고 돌아간다',
     };
   }
   return {
-    ambition: `리그 ${rank}위로 아쉬운 시즌이지만 트로피 하나가 시즌의 평가를 바꿀 수 있습니다.`,
-    trophyTag: '시즌을 구한 트로피',
+    ambition: `리그는 ${rank}위지만 컵이 남아 있습니다.`,
+    wonAmbition: `리그는 ${rank}위지만 진열장에는 트로피가 들어왔습니다.`,
+    trophyTag: '트로피로 달랜 시즌',
   };
 }
 
@@ -1028,7 +1042,7 @@ function cupScoreLine(res: MatchResult, perspectiveId: string): { score: string;
 
 function deciderSentence(res: MatchResult, score: string, pens: string): string {
   if (pens) return ` 120분 동안 ${josa(score, '으로/로')} 맞선 끝에 승부차기 ${josa(pens, '으로/로')} 승부가 갈렸습니다.`;
-  if (res.extraTime) return ' 연장 혈투 끝에 승부가 갈렸습니다.';
+  if (res.extraTime) return ' 연장까지 가서야 승부가 갈렸습니다.';
   return '';
 }
 
@@ -1060,7 +1074,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
   const colorOf = (id: string) =>
     id === USER_CLUB_ID ? userClubPrimaryColor : clubsById.get(id)?.primaryColor ?? '#64748b';
   const cupName = cup.meta.koreanName;
-  const ambition = computeCupAmbition({ table, totalRounds, userClubName });
+  const ambition = computeCupAmbition({ table, totalRounds });
   const ourStar = findClubKeyStar(squad, allPlayerStats);
   const userRank = Math.max(1, rankOf(USER_CLUB_ID));
   const giantGap = getGiantKillingRankGap(table.length || 20);
@@ -1169,10 +1183,11 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
       else if (underdogWin) kind = 'giant_kill_win';
       else if (victim) kind = rotationGamble ? 'cup_exit_rotation' : 'giant_kill_victim';
       else if (stage === 'sf') kind = won ? 'sf_win' : 'sf_loss';
-      else if (won && isStrongCupOpp) kind = 'sf_win';
+      else if (won && isStrongCupOpp) kind = 'strong_win';
       else if (!won) kind = rotationGamble ? 'cup_exit_rotation' : 'cup_exit';
       else kind = null;
       if (underdogWin || victim) ctx.rankGap = Math.abs(userRank - oppRank);
+      if (kind === 'final_win') ctx.ambition = ambition.wonAmbition;
       // A final settled on penalties shows the shootout next to the 120-minute score
       if (pens && (kind === 'final_win' || kind === 'final_loss')) ctx.score = `${score} (PK ${pens})`;
 
@@ -1188,7 +1203,8 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
           giant_kill_win: 100,
           giant_kill_victim: 97,
           cup_exit_rotation: 95,
-          sf_win: (stage === 'sf' ? 96 : 92) + strongBonus,
+          sf_win: 96 + strongBonus,
+          strong_win: 92 + strongBonus,
           sf_loss: 96 + strongBonus,
           cup_exit: 90 + strongBonus,
         };
@@ -1207,7 +1223,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
         };
         const visual: NewsHeroVisualMeta =
           kind === 'final_win'
-            ? { ...visualBase, kind: 'title_parade', badgeText: `${cup.meta.name.toUpperCase()} WINNERS · 결승 우승`, isWin: true }
+            ? { ...visualBase, kind: 'title_parade', badgeText: `${cupName} 우승`, isWin: true }
             : won
               ? {
                   ...visualBase,
@@ -1219,14 +1235,14 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
                         : 'tactical_bigmatch',
                   badgeText:
                     kind === 'giant_kill_win'
-                      ? 'GIANT KILLING · 이변'
+                      ? '이변'
                       : pens
-                        ? 'PENALTY SHOOTOUT · 승부차기 승리'
+                        ? '승부차기 승리'
                         : res.extraTime
-                          ? 'EXTRA TIME WIN · 연장 승리'
+                          ? '연장 승리'
                           : isStrongCupOpp
-                            ? `${CUP_STAGE_KO[stage]} BIG MATCH · 강호 격파`
-                            : `${CUP_STAGE_KO[stage]} WIN · ${CUP_NEXT_STEP[stage]}`,
+                            ? `${CUP_STAGE_KO[stage]} · 강호 격파`
+                            : CUP_NEXT_STEP[stage],
                   isWin: true,
                 }
               : {
@@ -1234,11 +1250,11 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
                   kind: 'crisis_press',
                   badgeText:
                     kind === 'cup_exit_rotation'
-                      ? 'ROTATION GAMBLE FAILED · 탈락'
+                      ? '주전 아끼다 탈락'
                       : kind === 'giant_kill_victim'
-                        ? 'GIANT KILLED · 충격 탈락'
+                        ? '약체에 덜미 · 탈락'
                         : stage === 'final'
-                          ? `${cup.meta.name.toUpperCase()} FINAL · 결승 준우승`
+                          ? `${cupName} 준우승`
                           : `${CUP_STAGE_KO[stage]} 탈락`,
                   isLoss: true,
                 };
@@ -1289,7 +1305,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
           scoreText: pens ? `PK ${pens}` : score,
           playerName: ctx.winner,
           playerSeed: up.winnerId,
-          badgeText: `${cup.meta.name.toUpperCase()} UPSET · 이변`,
+          badgeText: `${cupName} 이변`,
         },
         spoiler: `${cupName} ${CUP_STAGE_KO[stage]} 이변 · ${up.winnerRank}위가 ${up.loserRank}위 격파`,
       });
@@ -1324,7 +1340,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
             scoreText: pens ? `PK ${pens}` : score,
             playerName: ourStar?.name ?? userClubName,
             playerSeed: ourStar?.id ?? userClubName,
-            badgeText: `${cup.meta.name.toUpperCase()} FINAL · ${ctx.winner} 우승`,
+            badgeText: `${cupName} 결승 · ${ctx.winner} 우승`,
           },
           spoiler: `${cupName} 우승 ${ctx.winner} · 결승 ${score}${pens ? ` (PK ${pens})` : ''}`,
         });
@@ -1371,12 +1387,12 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
         playerPosition: starPlayer?.position,
         badgeText:
           stage === 'final'
-            ? `${cup.meta.name.toUpperCase()} FINAL · 결승 빅매치`
+            ? `${cupName} 결승`
             : isStrongCupOpp
-              ? `${cup.meta.name.toUpperCase()} 4강 · 강호 격돌`
-              : `${cup.meta.name.toUpperCase()} SEMI-FINAL · 4강`,
+              ? `${cupName} 4강 · 강호와 만남`
+              : `${cupName} 4강`,
       },
-      spoiler: `${stage === 'final' ? '🔥 ' : ''}${cupName} ${CUP_STAGE_KO[stage]} · 상대 ${ctx.opp}(리그 ${ctx.oppRank}위) · 경계 ${ctx.oppStar}`,
+      spoiler: `${cupName} ${CUP_STAGE_KO[stage]} · 상대 ${ctx.opp}(리그 ${ctx.oppRank}위) · 경계 대상 ${ctx.oppStar}`,
     });
   }
 

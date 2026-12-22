@@ -14,7 +14,7 @@ import { getQuarantinedUserDepartedIds } from './userDepartureEngine';
 
 const UNHAPPY_REASONS: readonly string[] = [
   '출전 시간 불만 · 구단 방출 명단 등재',
-  '감독과 갈등 · 겨울 이적 허용',
+  '감독과 갈등 · 이적 허용',
 ];
 
 const SLUMP_REASONS: readonly string[] = [
