@@ -106,12 +106,12 @@ function LiveRoleQuickPanelInner({
               </span>
               {def ? (
                 <span
-                  className={`max-w-full truncate rounded border px-1 text-[9px] font-black leading-[13px] ${ROLE_PITCH_CHIP_CLS[def.lineGroup]}`}
+                  className={`max-w-full truncate rounded border px-1 text-[10px] font-black leading-[14px] ${ROLE_PITCH_CHIP_CLS[def.lineGroup]}`}
                 >
                   {ROLE_CHIP_SHORT_LABELS[def.id]}
                 </span>
               ) : (
-                <span className="text-[9px] leading-[13px] text-slate-500">기본</span>
+                <span className="text-[10px] leading-[14px] text-slate-500">기본</span>
               )}
             </button>
           );
@@ -166,7 +166,7 @@ function LiveRoleQuickPanelInner({
                 >
                   <span className="min-w-0 truncate text-[10.5px] font-bold">{cand.definition.name}</span>
                   <span
-                    className={`shrink-0 rounded border px-1 text-[9px] font-black leading-[13px] ${getGradeBadgeClasses(cand.suitability.grade)}`}
+                    className={`shrink-0 rounded border px-1 text-[10px] font-black leading-[14px] ${getGradeBadgeClasses(cand.suitability.grade)}`}
                   >
                     {cand.suitability.grade}
                   </span>
@@ -175,7 +175,7 @@ function LiveRoleQuickPanelInner({
             })}
           </div>
           {slotsFull && !open.roleId && (
-            <p className="mt-1 text-[10px] text-amber-300/90">역할은 최대 {MAX_INDIVIDUAL_ROLES}명까지 지정할 수 있습니다.</p>
+            <p className="mt-1 text-[10px] text-amber-300/90">역할은 {MAX_INDIVIDUAL_ROLES}명까지</p>
           )}
         </div>
       )}

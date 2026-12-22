@@ -72,10 +72,10 @@ export function PostMatchTacticsReportCard({
 
   const toneCls =
     report.resonanceTone === 'resonance'
-      ? 'border-emerald-500/35 bg-emerald-950/20 text-emerald-200'
+      ? 'bg-emerald-950/30 text-emerald-200'
       : report.resonanceTone === 'dissonance'
-        ? 'border-rose-500/40 bg-rose-950/25 text-rose-200'
-        : 'border-line bg-canvas text-slate-300';
+        ? 'bg-rose-950/35 text-rose-200'
+        : 'bg-panel text-slate-300';
 
   const xgSign =
     report.resonanceXgDelta > 0
@@ -92,17 +92,17 @@ export function PostMatchTacticsReportCard({
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-extrabold text-slate-200 whitespace-nowrap">
-          전술 역할 &amp; 육성 리포트
+          전술 역할과 성장
         </span>
         {xgSign && (
           <span
-            className={`rounded border px-1.5 py-px font-mono text-[9.5px] font-bold tabular-nums whitespace-nowrap ${
+            className={`rounded border px-1.5 py-px font-mono text-[10px] font-bold tabular-nums whitespace-nowrap ${
               report.resonanceXgDelta > 0
                 ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-200'
                 : 'border-rose-500/40 bg-rose-500/12 text-rose-200'
             }`}
           >
-            전술 공명 {xgSign}
+            역할 궁합 {xgSign}
           </span>
         )}
       </div>
@@ -110,7 +110,7 @@ export function PostMatchTacticsReportCard({
       {/* Line 1: Tactic × Formation × Role Resonance / Dissonance summary */}
       {report.resonanceSummary && (
       <div
-        className={`flex items-center gap-1.5 rounded-md border px-2 py-1 text-[10.5px] font-bold ${toneCls}`}
+        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-[10.5px] font-bold ${toneCls}`}
       >
         {report.resonanceTone === 'resonance' ? (
           <CheckCircle2 className="w-3.5 h-3.5 shrink-0 text-emerald-400" />
@@ -133,14 +133,12 @@ export function PostMatchTacticsReportCard({
             return (
               <span
                 key={`${tp.playerId}-${tp.kind}-${idx}`}
-                className={`rounded border px-1.5 py-px font-bold whitespace-nowrap ${
-                  hit
-                    ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-100'
-                    : 'border-rose-500/40 bg-rose-500/12 text-rose-100'
+                className={`rounded px-1.5 py-px font-bold break-keep ${
+                  hit ? 'bg-emerald-500/12 text-emerald-100' : 'bg-rose-500/12 text-rose-100'
                 }`}
               >
                 <span className={hit ? 'text-emerald-300' : 'text-rose-300'}>
-                  {hit ? '카운터 적중' : '상성 고전'}
+                  {hit ? '상성 우세' : '상성 열세'}
                 </span>{' '}
                 {tp.playerName} {ROLE_CHIP_SHORT_LABELS[tp.roleId]}
                 {tp.oppPlayerName ? ` vs ${tp.oppPlayerName} ${ROLE_CHIP_SHORT_LABELS[tp.oppRoleId]}` : ''}
@@ -160,7 +158,7 @@ export function PostMatchTacticsReportCard({
           {report.statGains.slice(0, 3).map((g, idx) => (
             <span
               key={`${g.playerId}-${g.statKey}-${idx}`}
-              className="rounded border border-sky-400/35 bg-sky-500/10 px-1.5 py-px font-bold text-sky-100 tabular-nums whitespace-nowrap"
+              className="rounded bg-sky-500/10 px-1.5 py-px font-bold text-sky-100 tabular-nums break-keep"
             >
               {g.playerName} {g.statLabel} {g.before}→{g.after}
               {g.ovrAfter !== undefined && g.ovrBefore !== undefined
@@ -194,7 +192,7 @@ export function PostMatchTacticsReportCard({
           {report.playstyleUnlocks.map((u) => (
             <div
               key={u.id}
-              className="flex items-center gap-1.5 rounded-md border border-amber-400/45 bg-amber-500/12 px-2 py-1 text-[10.5px] font-extrabold text-amber-100"
+              className="flex items-center gap-1.5 rounded-md bg-amber-500/12 px-2 py-1 text-[10.5px] font-extrabold text-amber-100"
             >
               <Sparkles className="w-3.5 h-3.5 shrink-0 text-amber-300" />
               <span className="min-w-0 truncate">{u.headline}</span>
@@ -211,7 +209,7 @@ export function PostMatchTacticsReportCard({
         >
           <span
             className="inline-flex items-center gap-1 font-extrabold text-slate-300 whitespace-nowrap"
-            title="2D로 본 구간 기준 · 필드 플레이어 1명 평균 터치 약 10%"
+            title="2D로 본 구간만 셉니다 · 필드 선수 한 명 평균은 약 10%"
           >
             <Target className="w-3 h-3 shrink-0" />
             내 전술 흔적
@@ -314,7 +312,7 @@ export function PostMatchTacticsReportCard({
                     {story.tags.map((t) => (
                       <span
                         key={t.text}
-                        className={`inline-flex items-center rounded border px-1 py-px text-[9.5px] font-bold leading-[1.35] tabular-nums whitespace-nowrap ${NARRATIVE_TAG_CLS[t.tone]}`}
+                        className={`inline-flex items-center rounded border px-1 py-px text-[10px] font-bold leading-[1.35] tabular-nums whitespace-nowrap ${NARRATIVE_TAG_CLS[t.tone]}`}
                       >
                         {t.text}
                       </span>

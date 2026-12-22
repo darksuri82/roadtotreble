@@ -378,7 +378,7 @@ export function TeamStylePanel({
           type="button"
           onClick={() => setOpen((v) => !v)}
           aria-expanded={open}
-          className="flex min-h-8 min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+          className="flex min-h-9 min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
         >
           {!open && (
             <span className="w-[46px] shrink-0">
@@ -404,11 +404,11 @@ export function TeamStylePanel({
             type="button"
             disabled={locked}
             onClick={onReset}
-            title={`${tacticName} 기본값으로`}
-            className="btn-ghost min-h-8 shrink-0 gap-1 px-2 py-1 text-[10.5px] whitespace-nowrap"
+            title={`${tacticName} 처음 값으로`}
+            className="btn-ghost min-h-9 shrink-0 gap-1 px-2.5 py-1 text-[10.5px] whitespace-nowrap"
           >
             <RotateCcw className="h-3 w-3" />
-            기본값
+            되돌리기
           </button>
         )}
         <InfoHelpButton
@@ -416,11 +416,13 @@ export function TeamStylePanel({
           guideTab="tactics"
           guideSection="guide-tactics-team-style"
           items={[
-            '기본 전술을 고르면 다섯 축이 그 전술의 기본값으로 맞춰지고, 여기서 한 칸씩 팀 색깔을 조정합니다.',
-            '능력치 보너스는 없습니다. 패스 길이·폭·템포·라인 높이·자유도가 2D 경기의 움직임과 공간·체력에 그대로 반영됩니다.',
-            '자유도는 기본값까지 팀 패턴과 간격이 먼저이고, 최대 단계에서 개인 돌파·개인기가 크게 늘어납니다. 누가 직접 가는지는 선수 스타일·포지션·전술이 정합니다.',
-            '빠르지 않은 수비진의 높은 라인, 체력이 낮은 스쿼드의 쉼 없는 압박처럼 스쿼드와 맞지 않는 조합은 경기 안에서 자연스럽게 대가를 치릅니다.',
-            '세부 지시 — 볼 잃은 뒤: 역압박은 되찾으러 가는 시간이 길어지고(체력 소모), 재정비는 곧바로 대형으로 돌아갑니다. 마무리: 과감한 슈팅은 박스 밖 슈팅·얼리 크로스가, 만들어 넣기는 컷백·마지막 연계가 늘어납니다. 코너킥: 박스 경합은 문전 혼전, 숏 코너는 2대1 전개가 늘어납니다.',
+            '기본 전술을 고르면 다섯 항목이 그 전술에 맞춰집니다. 여기서 한 칸씩 바꿔 팀 색깔을 냅니다.',
+            '능력치는 오르지 않습니다. 패스 길이, 폭, 템포, 라인, 자유도가 2D 경기 움직임과 체력을 바꿉니다.',
+            '자유도가 보통이면 팀 대형을 먼저 지킵니다. 끝까지 올리면 개인 돌파가 크게 늡니다. 누가 치고 나갈지는 스타일, 포지션, 전술이 정합니다.',
+            '느린 수비진으로 라인을 올리거나 체력 낮은 스쿼드로 계속 압박하면 경기 중에 탈이 납니다.',
+            '볼 잃은 뒤: 역압박은 더 오래 쫓고(체력 소모), 재정비는 바로 대형으로 돌아갑니다.',
+            '마무리: 과감한 슈팅은 중거리와 얼리 크로스, 만들어 넣기는 컷백과 연계가 늘어납니다.',
+            '코너킥: 박스 경합은 문전 혼전, 숏 코너는 2대1이 늘어납니다.',
           ]}
         />
       </div>
@@ -429,7 +431,7 @@ export function TeamStylePanel({
         <div className="border-t border-line px-3 pb-3 pt-2.5">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,13.5rem)_minmax(0,1fr)]">
             <div className="space-y-2">
-              <div className="rounded-md border border-line bg-canvas p-1">
+              <div className="rounded-md bg-canvas p-1">
                 <TeamStyleMap levels={levels} />
               </div>
               <div className="grid grid-cols-2 gap-x-2 gap-y-1 text-[10.5px] leading-snug sm:grid-cols-1">
@@ -502,7 +504,7 @@ export function TeamStylePanel({
                   </div>
                 );
               })}
-              <div className="flex items-center justify-between pl-[70px] text-[9.5px] text-slate-500">
+              <div className="flex items-center justify-between pl-[70px] text-[10px] text-slate-500">
                 <span>낮음</span>
                 <span className="inline-flex items-center gap-1">
                   <span aria-hidden="true" className="inline-block h-[2px] w-3 rounded-sm bg-sky-400/55" />
@@ -534,7 +536,7 @@ export function TeamStylePanel({
                               disabled={locked}
                               title={`${meta.name} · ${label}${isPreset ? ' (기본)' : ''}`}
                               onClick={() => onSetAxis(axis, lv)}
-                              className={`relative flex h-8 min-w-0 items-center justify-center rounded-md border px-1 text-[10.5px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
+                              className={`relative flex h-9 min-w-0 items-center justify-center rounded-md border px-1 text-[10.5px] font-semibold whitespace-nowrap transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed ${
                                 selected
                                   ? 'border-emerald-400/60 bg-emerald-500/10 text-emerald-300'
                                   : 'border-line bg-canvas text-slate-500 hover:border-line-strong hover:text-slate-300'

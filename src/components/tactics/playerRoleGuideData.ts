@@ -17,20 +17,20 @@ export const ROLE_GUIDE_FILTERS: readonly { id: RoleGuideFilter; label: string }
 
 /** ③ When to use the role (one short line). */
 export const ROLE_GUIDE_USE_CASE: Record<PlayerRoleId, string> = {
-  regista: '중원 압박이 약한 상대 · 후방에서 대각 전환으로 판을 짤 때',
-  ball_winner_anchor: '상대 10번·포켓 플레이메이커 봉쇄 · 2선 침투 자원 보호',
+  regista: '중원 압박이 약한 상대 · 뒤에서 대각 패스로 방향을 바꿀 때',
+  ball_winner_anchor: '상대 10번을 묶을 때 · 앞으로 뛰는 2선 뒤를 받칠 때',
   mezzala: '하프스페이스 늦은 침투로 박스 안 숫자를 늘릴 때',
-  free_roam_10: '로우블록 상대 · 라인 사이 포켓 공략과 스루패스',
-  overlapping_wb: '측면 수적 우위 · 크로스 공급 확대 (커버 역할과 함께)',
-  inverted_fb: '점유 전술 · 중원 수적 우위가 필요할 때',
+  free_roam_10: '내려선 수비 상대 · 라인 사이에서 받아 스루패스를 넣을 때',
+  overlapping_wb: '측면 숫자를 늘려 크로스를 많이 올릴 때 (커버 역할과 함께)',
+  inverted_fb: '점유 전술 · 중원에 한 명이 더 필요할 때',
   ball_playing_cb: '1차 압박을 전진 드리블·전진 패스로 벗겨낼 때',
-  covering_stopper: '상대 배후 침투 ST · 타겟맨 대응, 하이라인 보험',
+  covering_stopper: '배후 침투 ST나 타겟맨을 만날 때 · 라인을 높이 올릴 때',
   touchline_winger: '폭을 끝까지 벌려 수비 간격을 늘릴 때 · 인버티드 FB 상대',
   inside_forward: '컷인 감아차기 · 오버래핑 WB 뒤 하프스페이스 공략',
-  target_man: '크로스·롱볼 축구 · 로우블록 상대 공중전과 연계',
+  target_man: '크로스와 롱볼로 풀 때 · 내려선 수비를 머리로 두드릴 때',
   line_breaker_st: '하이라인 상대 · 역습 · 레지스타 롱스루 마무리',
   sweeper_keeper: '하이라인 · 점유 빌드업 · 상대 배후 침투 ST',
-  line_shot_stopper: '로우블록 · 상대 타겟맨/컷인 슈터가 위협적일 때',
+  line_shot_stopper: '내려서서 지킬 때 · 상대 타겟맨이나 컷인 슛이 무서울 때',
   // v12.54.0
   false_nine: '센터백을 끌어내 인사이드 FW·섀도 ST가 침투할 중앙 통로를 열 때',
   box_to_box: '레지스타 옆에서 양 박스를 오가며 압박·늦은 쇄도를 더할 때',
@@ -61,6 +61,11 @@ export const ROLE_GUIDE_COMBOS: Record<PlayerRoleId, readonly PlayerRoleId[]> = 
   tuck_in_fb: ['overlapping_wb'],
 };
 
+/** The trade-off without its stamina suffix: the role cards already show the stamina multiplier as a chip. */
+export function roleTradeoffLine(oopTradeoff: string): string {
+  return oopTradeoff.replace(/\s*·\s*체력 소모 ×[\d.]+$/, '');
+}
+
 /** ④ Roles that beat this role (counter risks), strongest first. */
 export function getRoleCounterThreats(roleId: PlayerRoleId): readonly RoleCounterPair[] {
   return ROLE_COUNTER_PAIRS.filter((p) => p.loser === roleId).sort((a, b) => b.delta - a.delta);
@@ -90,31 +95,31 @@ export const ROLE_COUNTER_CHEAT_SHEET: readonly RoleCounterCheatEntry[] = [
     id: 'vs_aerial',
     threat: '상대 타겟맨 · 크로스',
     answer: ['line_shot_stopper', 'covering_stopper'],
-    why: '공중 경합과 골라인 반사 선방으로 헤더·세컨볼을 이중 차단',
+    why: '한 명은 공중볼을 다투고, 한 명은 골라인에서 헤더를 막는다',
   },
   {
     id: 'vs_playmaker',
     threat: '상대 프리롤 10번 · 점유율',
     answer: ['ball_winner_anchor'],
-    why: '포켓의 10번을 그림자처럼 지우고 뺏는 즉시 전환',
+    why: '10번 곁을 떠나지 않다가 뺏으면 바로 앞으로 내준다',
   },
   {
     id: 'vs_overlap',
     threat: '상대 오버래핑 WB',
     answer: ['inside_forward', 'touchline_winger'],
-    why: '윙백이 올라간 뒷공간과 하프스페이스를 그대로 찌른다',
+    why: '윙백이 올라가고 빈 자리로 뛰어든다',
   },
   {
     id: 'vs_low_block',
     threat: '상대 로우블록',
     answer: ['target_man', 'mezzala', 'free_roam_10'],
-    why: '공중전 · 늦은 침투 · 라인 사이 포켓으로 밀집 수비를 연다',
+    why: '머리로 다투고, 늦게 뛰어들고, 라인 사이에서 받아 밀집 수비를 흔든다',
   },
   {
     id: 'vs_false_nine',
     threat: '상대 폴스 9 · 섀도 ST',
     answer: ['ball_winner_anchor'],
-    why: '내려오는 9번의 하강 지점과 2선 침투 길목을 앵커가 먼저 점유한다',
+    why: '9번이 내려올 자리와 2선이 뛰어들 길목에 앵커가 먼저 선다',
   },
   {
     id: 'vs_tuck_in',

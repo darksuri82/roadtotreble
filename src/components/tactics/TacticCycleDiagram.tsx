@@ -170,7 +170,7 @@ export function TacticCycleDiagram({ mine, selected, onSelect, opponent = null, 
           >
             <span>{TACTICS[id].shortName}</span>
             {(isMine || isOpp) && (
-              <span className={`mt-0.5 text-[8.5px] font-bold ${isMine ? 'text-emerald-300' : 'text-amber-300'}`}>
+              <span className={`mt-0.5 text-[9.5px] font-bold ${isMine ? 'text-emerald-300' : 'text-amber-300'}`}>
                 {isMine ? '내 전술' : '상대'}
               </span>
             )}

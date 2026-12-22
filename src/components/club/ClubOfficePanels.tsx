@@ -86,7 +86,7 @@ function formatPace(goal: SponsorGoal, matches: number, form: ClubFormEstimate):
     case 'clean_sheets':
       return `${lead} 무실점 ${(form.cleanSheetRate * matches).toFixed(1)}회`;
     case 'rank':
-      return `현재 ${form.rank}위`;
+      return `지금 ${form.rank}위`;
   }
 }
 
@@ -116,7 +116,7 @@ function TermsGrid({ terms, base }: { terms: SponsorTerms; base?: SponsorTerms }
   return (
     <div className="grid grid-cols-3 gap-1.5 text-center tabular-nums">
       {cells.map((c) => (
-        <div key={c.label} className="rounded-md border border-line bg-canvas px-1 py-1.5">
+        <div key={c.label} className="rounded-md bg-canvas px-1 py-1.5">
           <div className="text-[10px] text-slate-400 whitespace-nowrap">{c.label}</div>
           <div className={`text-sm font-black ${c.now > 0 ? c.cls : 'text-slate-500'}`}>
             {c.now > 0 ? `${c.sign}€${c.now}M` : '없음'}
@@ -189,6 +189,7 @@ function OfferCard({
           <div className="flex gap-1.5">
             <button
               type="button"
+              data-sfx="coin"
               onClick={() => runClubBusiness({ kind: 'sponsor_counter', offerId: offer.id, accept: true })}
               className="btn-ghost min-h-9 flex-1 border-emerald-500/50 text-[11px] text-emerald-300 hover:bg-emerald-500/10"
             >
@@ -230,6 +231,7 @@ function OfferCard({
           </div>
           <button
             type="button"
+            data-sfx="coin"
             onClick={() => runClubBusiness({ kind: 'sponsor_sign', offerId: offer.id })}
             className="btn-primary min-h-10 w-full text-xs"
           >
@@ -262,7 +264,7 @@ export function ActiveDealCard({ deal, season }: { deal: SponsorDeal; season: Se
               {describeSponsorGoal(goal, deal.endRound - deal.startRound)}
             </strong>
             <span className="font-display text-base font-black text-emerald-300 tabular-nums whitespace-nowrap">
-              {goal.kind === 'rank' ? `현재 ${progress.value}위` : `${progress.value} / ${goal.target}`}
+              {goal.kind === 'rank' ? `지금 ${progress.value}위` : `${progress.value} / ${goal.target}`}
             </span>
           </div>
           {goal.kind !== 'rank' && (
@@ -279,7 +281,7 @@ export function ActiveDealCard({ deal, season }: { deal: SponsorDeal; season: Se
           </div>
         </>
       ) : (
-        <p className="text-slate-300">선급금 €{deal.terms.advanceM}M 수령 완료</p>
+        <p className="text-slate-300">선급금 €{deal.terms.advanceM}M 받음</p>
       )}
       <UpcomingStrip matches={getUpcomingMatches(season, left)} />
     </section>
@@ -351,7 +353,7 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
             guideTab="budget"
             guideSection="guide-budget-business"
             items={[
-              '시즌은 네 구간으로 나뉘고, 구간마다 행동 2회가 들어옵니다. 쓰지 않은 행동은 1회까지 이월됩니다.',
+              '시즌은 네 구간으로 나뉘고, 구간마다 행동 2회가 들어옵니다. 안 쓴 행동은 1회까지 다음 구간으로 넘어갑니다.',
               '스폰서 미팅, 친선 경기, 스카우트 출장, 유스 구매자 찾기가 행동 1회씩 듭니다.',
               '스폰서 목표는 리그 경기만 셉니다. 목표를 놓치면 모자란 만큼 위약금을 내고 평판이 떨어집니다.',
               '평판이 높을수록 스폰서와 친선 경기 금액이 커집니다.',
@@ -409,7 +411,7 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
               <p className="text-xs text-slate-300 break-keep">
                 {remaining < SPONSOR_MIN_MATCHES
                   ? '남은 경기가 적어 새 계약을 맺을 수 없습니다.'
-                  : '진행 중인 스폰서 계약이 없습니다.'}
+                  : '지금 맺은 스폰서 계약이 없습니다.'}
               </p>
               <button
                 type="button"
@@ -525,6 +527,7 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
                             <button
                               type="button"
                               disabled={!canAct}
+                              data-sfx="coin"
                               onClick={() => runClubBusiness({ kind: 'sell_youth', offerId: o.id })}
                               className="btn-ghost min-h-9 shrink-0 border-emerald-500/50 px-3 text-[11px] text-emerald-300 hover:bg-emerald-500/10 tabular-nums whitespace-nowrap"
                             >
@@ -569,6 +572,7 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
                         <button
                           type="button"
                           disabled={!canAct || academyFull || cashM < feeM}
+                          data-sfx="coin"
                           onClick={() => runClubBusiness({ kind: 'sign_prospect', playerId: p.id })}
                           className="btn-ghost min-h-9 border-emerald-500/50 px-2.5 text-[11px] text-emerald-300 hover:bg-emerald-500/10 tabular-nums whitespace-nowrap"
                         >
@@ -621,7 +625,7 @@ export function ClubOfficePanels({ tab, onTab }: { tab: ClubDeskTab; onTab: (tab
           </div>
         ))}
         <div className="flex justify-between border-t border-line pt-1 font-extrabold text-white">
-          <span>이번 시즌 발품 수지</span>
+          <span>이번 시즌 구단 업무 수지</span>
           <span className={net >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
             {formatSignedM(net)}
           </span>

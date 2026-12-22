@@ -2,7 +2,6 @@ import { FORMATIONS } from '../../data/formations';
 import { getLineForSubPosition } from '../../engine/positionEngine';
 import type { FormationId } from '../../types/game';
 import type { Player, Position, SubPosition } from '../../types/player';
-import { josa } from '../../utils/josa';
 
 export const MARKET_POS_CHIP_CLASS: Record<Position, string> = {
   FW: 'border-rose-400/35 bg-rose-500/[0.11] text-rose-200',
@@ -17,7 +16,7 @@ export interface StarterComparison {
   compareOvr: number | null;
   delta: number;
   verdict: 'upgrade' | 'even' | 'depth' | 'fill';
-  /** Full readable line, e.g. "내 주전 CB 82 대비 ▲+3 업그레이드" */
+  /** Full readable line, e.g. "내 주전 CB 82 대비" */
   lineLabel: string;
   /** Compact inline tag, e.g. "▲+3" or "=0" or "-2" */
   deltaBadge: string;
@@ -116,8 +115,8 @@ export function compareWithUserStarter(
       compareOvr: null,
       delta: 0,
       verdict: 'fill',
-      lineLabel: `내 스쿼드 ${targetSub} 포지션 신규 보강`,
-      deltaBadge: '신규',
+      lineLabel: `우리 팀에 ${targetSub} 선수가 없습니다`,
+      deltaBadge: '빈자리',
       attDelta: 0,
       midDelta: 0,
       defDelta: 0,
@@ -137,15 +136,15 @@ export function compareWithUserStarter(
 
   if (delta > 0) {
     verdict = 'upgrade';
-    lineLabel = `${rolePrefix} ${comparePosLabel} ${comparePlayer.ovr} 대비 ▲+${delta} 업그레이드`;
+    lineLabel = `${rolePrefix} ${comparePosLabel} ${comparePlayer.ovr} 대비`;
     deltaBadge = `▲+${delta}`;
   } else if (delta === 0) {
     verdict = 'even';
-    lineLabel = `${rolePrefix} ${comparePosLabel} ${josa(comparePlayer.ovr, '와/과')} 동급 · 로테이션 경쟁`;
+    lineLabel = `${rolePrefix} ${comparePosLabel} ${comparePlayer.ovr} 대비`;
     deltaBadge = '동급';
   } else {
     verdict = 'depth';
-    lineLabel = `${rolePrefix} ${comparePosLabel} ${comparePlayer.ovr} 대비 ${delta} · 뎁스 보강`;
+    lineLabel = `${rolePrefix} ${comparePosLabel} ${comparePlayer.ovr} 대비`;
     deltaBadge = `${delta}`;
   }
 
@@ -183,4 +182,4 @@ export function formatComparisonChip(comparison: Pick<StarterComparison, 'verdic
     : comparison.deltaBadge;
 }
 
-export const FA_FREE_SIGNING_TITLE = '계약금 €0 무료 영입 · FA 풀에 최대 2명 (OVR 76 이하)';
+export const FA_FREE_SIGNING_TITLE = '계약금 없이 데려옵니다. OVR 76 이하만, 한 번에 2명까지 나옵니다.';
