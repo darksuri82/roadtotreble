@@ -43,12 +43,13 @@ export const MANAGER_EVENT_TRIGGER_GUARDS: Partial<Record<ManagerEventTriggerTyp
 export const MANAGER_EVENT_ID_GUARDS: Record<string, EventGuard> = {
   // away trips
   pc_team_16_away_curse: (c) => c.next?.isHome === false,
-  pc_team_20_rainy_away_mudfight: (c) => c.next?.isHome === false,
   pc_team_24_away_bus_hostile: (c) => c.next?.isHome === false,
   lr_team_11_away_bus_rally: (c) => c.next?.isHome === false,
   lr_player_17_away_bus_ace_chat: (c) => c.next?.isHome === false,
   pc_team_06_heavy_loss_aftermath: (c) => !c.wasHome,
-  pc_team_14_home_atmosphere: (c) => c.wasHome && notBeaten(c),
+  pc_team_14_home_atmosphere: notBeaten,
+  // "is a draw enough?" is a league question
+  pc_team_09_title_race_six_pointer: (c) => c.next?.kind === 'league',
   // a clear underdog, on its own ground
   lr_team_10_underdog_trap_warning: (c) =>
     c.next?.isHome === false &&
