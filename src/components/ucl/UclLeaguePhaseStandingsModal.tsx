@@ -47,30 +47,27 @@ export function UclLeaguePhaseStandingsModal({
       )
     : ucl.standings;
 
+  // a place is only final after matchday 8: until then the badge speaks of today's table
   const zoneMeta = notStarted
     ? {
-        badge: '개막 전 · 8경기 예정',
-        desc: '',
+        badge: '개막 전',
         borderCls: 'border-line bg-raised',
         badgeCls: 'border-line text-slate-300',
       }
     : userRank <= 8
       ? {
-          badge: '1~8위 · 16강 직행 확정!',
-          desc: '플레이오프 면제 · 16강 토너먼트 시드 배정',
+          badge: isCompleted ? '16강 직행' : '지금 순위면 16강 직행',
           borderCls: 'border-emerald-500/40 border-l-2 border-l-emerald-400 bg-emerald-950/25',
           badgeCls: 'border-emerald-400/50 bg-emerald-500/15 text-emerald-300',
         }
       : userRank <= 24
         ? {
-            badge: '9~24위 · 16강 플레이오프 진출',
-            desc: '홈·원정 2차전 플레이오프 승리 시 16강 합류',
+            badge: isCompleted ? '16강 플레이오프 진출' : '지금 순위면 플레이오프',
             borderCls: 'border-amber-500/40 border-l-2 border-l-amber-400 bg-amber-950/20',
             badgeCls: 'border-amber-400/50 bg-amber-500/15 text-amber-300',
           }
         : {
-            badge: '25~36위 · 리그 페이즈 탈락',
-            desc: '아쉽게 토너먼트 진출에 실패했습니다',
+            badge: isCompleted ? '리그 페이즈 탈락' : '지금 순위면 탈락',
             borderCls: 'border-rose-500/40 border-l-2 border-l-rose-500 bg-rose-950/20',
             badgeCls: 'border-rose-400/50 bg-rose-500/15 text-rose-300',
           };
@@ -88,10 +85,10 @@ export function UclLeaguePhaseStandingsModal({
         <div className="modal-header shrink-0 border-b-sky-500/30 bg-ucl sm:px-5">
           <div className="min-w-0">
             <h2 className="modal-title modal-title--sky truncate">
-              챔피언스리그 36팀 리그 페이즈 순위표
+              챔피언스리그 리그 페이즈 순위
             </h2>
             <p className="mt-0.5 pl-2.5 text-[11px] text-sky-300/80 tabular-nums whitespace-nowrap">
-              {ucl.leaguePhaseRound} / 8R {isCompleted ? '최종 순위' : '진행 현황'}
+              {isCompleted ? '8라운드 종료 · 최종 순위' : `${ucl.leaguePhaseRound}/8라운드`}
             </p>
           </div>
 
@@ -134,7 +131,7 @@ export function UclLeaguePhaseStandingsModal({
                   </div>
                   <div className="mt-0.5 text-xs text-slate-300 tabular-nums break-keep">
                     {notStarted ? (
-                      <>아직 경기 전 · 리그 페이즈 8경기</>
+                      <>36팀이 8경기씩 치릅니다</>
                     ) : (
                       <>
                     {isCompleted ? '최종' : '현재'}{' '}
@@ -267,7 +264,7 @@ export function UclLeaguePhaseStandingsModal({
                             colSpan={9}
                             className="py-1 px-3 text-center text-[10px] font-semibold text-emerald-300 break-keep"
                           >
-                            ▲ 1~8위 16강 토너먼트 직행 커트라인 ▲
+                            ▲ 16강 직행
                           </td>
                         </tr>
                       )}
@@ -277,7 +274,7 @@ export function UclLeaguePhaseStandingsModal({
                             colSpan={9}
                             className="py-1 px-3 text-center text-[10px] font-semibold text-amber-300 break-keep"
                           >
-                            ▲ 9~24위 16강 플레이오프 진출 커트라인 · ▼ 25~36위 탈락
+                            ▲ 플레이오프 · ▼ 탈락
                           </td>
                         </tr>
                       )}
@@ -299,19 +296,19 @@ export function UclLeaguePhaseStandingsModal({
                   onClose();
                   onGoToBracket();
                 }}
-                className="btn-ghost border-sky-400/40 px-3.5 py-2 text-xs text-sky-200 hover:bg-sky-500/10"
+                className="btn-ghost min-h-9 border-sky-400/40 px-3.5 py-2 text-xs text-sky-200 hover:bg-sky-500/10"
               >
-                토너먼트 대진표 보기
+                대진표 보기
               </button>
             )}
             <button
               id="ucl-close-lp-standings-modal-btn"
               type="button"
               onClick={onClose}
-              className="btn-primary px-4 py-2 text-xs"
+              className="btn-primary min-h-9 px-4 py-2 text-xs"
             >
               <CheckCircle2 className="h-3.5 w-3.5" />
-              확인 · 계속하기
+              확인
             </button>
           </div>
         </div>

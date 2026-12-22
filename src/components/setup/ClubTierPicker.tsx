@@ -27,17 +27,17 @@ export function ClubTierPicker({
       className="rounded-lg border border-line bg-panel p-4 sm:p-5 space-y-3"
     >
       <div className="flex items-center gap-1.5">
-        <h2 className="hud-title text-sm sm:text-base">구단 체급 선택</h2>
+        <h2 className="hud-title text-sm sm:text-base">구단 체급</h2>
         <InfoHelpButton
           title="구단 체급"
           align="left"
           guideTab="budget"
           guideSection="guide-budget-tier"
           items={[
-            '체급은 내 구단의 살림만 바꿉니다. 상대 구단의 전력은 세 체급 모두 같습니다.',
+            '체급은 내 구단의 살림만 바꿉니다. 상대 구단의 전력은 어느 체급이나 같습니다.',
             '드래프트에서 남긴 예산은 절반만 이적 자금으로 넘어갑니다.',
             '이사회 목표보다 순위가 낮으면 다음 시즌 지원금과 스폰서 규모가 줄어듭니다.',
-            '체급은 커리어를 시작한 뒤에는 바꿀 수 없습니다.',
+            '커리어를 시작하면 체급은 바꾸지 못합니다.',
           ]}
         />
       </div>

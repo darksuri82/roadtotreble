@@ -147,10 +147,10 @@ export function ManagerRouletteScreen() {
           <button
             type="button"
             onClick={backToClubSetup}
-            className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs transition-colors duration-150"
+            className="btn-ghost min-h-9 px-3 py-1.5 text-xs transition-colors duration-150"
           >
             <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
-            1단계 포메이션·전술 설정
+            구단과 포메이션
           </button>
           <span className="hud-chip px-2 py-1 text-[11px]">
             {state.formation} · {TACTICS[state.defaultTactic].shortName}
@@ -165,7 +165,7 @@ export function ManagerRouletteScreen() {
         <div>
           <p className="hud-eyebrow">STEP 2</p>
           <h1 className="mt-1 font-display text-2xl sm:text-3xl font-bold text-white">
-            감독 특성 선택
+            감독 특성
           </h1>
         </div>
 
@@ -173,7 +173,7 @@ export function ManagerRouletteScreen() {
           {(
             [
               ['all', `전체 ${MANAGER_TRAIT_LIST.length}`],
-              ['builder', `빌드업·전술형 ${builderCount}`],
+              ['builder', `전술형 ${builderCount}`],
               ['specialist', `스페셜리스트 ${specialistCount}`],
             ] as const
           ).map(([key, label]) => (
@@ -181,7 +181,7 @@ export function ManagerRouletteScreen() {
               key={key}
               type="button"
               onClick={() => handleFilterChange(key)}
-              className={`min-h-[32px] rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+              className={`min-h-9 rounded-lg border px-2.5 py-1 text-[11px] font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                 traitFilter === key
                   ? 'border-emerald-500/50 bg-emerald-500/[0.07] text-white'
                   : 'border-line bg-canvas text-slate-400 hover:border-line-strong hover:text-slate-200'
@@ -198,7 +198,7 @@ export function ManagerRouletteScreen() {
               spinPendingRef.current = true;
               spinManagerTrait();
             }}
-            className="btn-ghost text-amber-300 hover:border-amber-400/60 hover:bg-amber-500/10 min-h-[32px] px-3 py-1 text-[11px] transition-colors duration-150"
+            className="btn-ghost text-amber-300 hover:border-amber-400/60 hover:bg-amber-500/10 min-h-9 px-3 py-1 text-[11px] transition-colors duration-150"
           >
             <Dices className="h-3.5 w-3.5 shrink-0" />
             랜덤 선택
@@ -215,27 +215,27 @@ export function ManagerRouletteScreen() {
         <div className="flex items-center justify-between gap-2 border-b border-line pb-3">
           <div className="flex items-center gap-1.5 min-w-0">
             <h2 className="hud-title text-sm truncate">
-              감독 특성 선택 ({filteredTraits.length}종)
+              하나를 고릅니다
             </h2>
             <InfoHelpButton
-              title="감독 특성 · 궁합 규칙"
+              title="감독 특성과 궁합"
               align="left"
               guideTab="squad"
               guideSection="guide-squad-managers"
               items={[
-                `빌드업·전술형(8종): 목표 인원 [${getPhilosophyTargetSummary('builder')}]에 가까울수록 팀 A/M/D 점진 강화 + ★추천 전술 시 추가 보너스`,
-                '스페셜리스트(6종): 포지션 유연성·하프타임 전환·후반 조커·빅매치·언더독·세트피스 특화',
-                '★ 감독 궁합: 스타일·조건 일치 선수 전원에게 인접 시너지(+3)와 별개로 개인 +1 OVR (최대 +4)',
+                `전술형 ${builderCount}종은 맞는 선발이 목표 인원에 가까울수록 팀이 강해집니다. 목표는 ${getPhilosophyTargetSummary('builder')}입니다. ★추천 전술을 쓰면 더 오릅니다.`,
+                `스페셜리스트 ${specialistCount}종은 하프타임, 교체, 빅매치, 세트피스처럼 정해진 상황에서 강해집니다.`,
+                '★ 감독 궁합이 맞는 선수는 OVR이 1 오릅니다. 인접 시너지와 합치면 최대 4입니다.',
               ]}
             />
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <span className="hidden sm:inline text-[11px] text-slate-500 whitespace-nowrap">
-              ←/→ 키 탐색
+              ←/→ 키로 넘기기
             </span>
             {activeTrait && (
               <span className="hidden sm:inline text-[11px] font-bold text-emerald-300 whitespace-nowrap">
-                선택됨: {activeTrait.name}
+                {activeTrait.name}
               </span>
             )}
             {/* Mobile Top Compact Pager */}
@@ -246,7 +246,7 @@ export function ManagerRouletteScreen() {
                   disabled={safeMobilePage === 0}
                   onClick={() => setMobilePage((p) => Math.max(0, p - 1))}
                   aria-label="이전 감독 특성 페이지"
-                  className="btn-ghost h-7 w-7 p-0"
+                  className="btn-ghost h-9 w-9 p-0"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                 </button>
@@ -260,7 +260,7 @@ export function ManagerRouletteScreen() {
                     setMobilePage((p) => Math.min(mobilePageCount - 1, p + 1))
                   }
                   aria-label="다음 감독 특성 페이지"
-                  className="btn-ghost h-7 w-7 p-0"
+                  className="btn-ghost h-9 w-9 p-0"
                 >
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
@@ -311,19 +311,19 @@ export function ManagerRouletteScreen() {
                   </div>
                   <div className="mt-2">
                     {synTactic ? (
-                      <span className="hud-chip max-w-full truncate text-[9.5px] text-sky-300">
-                        ★ {synTactic.shortName} · 1~{t.philosophyTarget}명 · 비례
+                      <span className="hud-chip max-w-full truncate text-[10px] text-sky-300">
+                        ★ {synTactic.shortName} · 목표 {t.philosophyTarget}명
                       </span>
                     ) : (
                       <span
-                        className={`hud-chip max-w-full truncate text-[9.5px] ${
+                        className={`hud-chip max-w-full truncate text-[10px] ${
                           t.philosophyTarget > 0
                             ? 'border-amber-400/30 bg-amber-500/10 text-amber-200'
                             : 'border-sky-400/30 bg-sky-500/10 text-sky-200'
                         }`}
                       >
                         {t.philosophyTarget > 0
-                          ? `1~${t.philosophyTarget}명 · 비례`
+                          ? `목표 ${t.philosophyTarget}명`
                           : '인원 무관'}
                       </span>
                     )}
@@ -339,7 +339,7 @@ export function ManagerRouletteScreen() {
                 type="button"
                 disabled={safeMobilePage === 0}
                 onClick={() => setMobilePage((p) => Math.max(0, p - 1))}
-                className="btn-ghost h-7 px-2 text-[11px]"
+                className="btn-ghost h-9 px-3 text-[11px]"
               >
                 <ChevronLeft className="h-3.5 w-3.5" />
                 이전
@@ -369,7 +369,7 @@ export function ManagerRouletteScreen() {
                 onClick={() =>
                   setMobilePage((p) => Math.min(mobilePageCount - 1, p + 1))
                 }
-                className="btn-ghost h-7 px-2 text-[11px]"
+                className="btn-ghost h-9 px-3 text-[11px]"
               >
                 다음
                 <ChevronRight className="h-3.5 w-3.5" />
@@ -411,7 +411,7 @@ export function ManagerRouletteScreen() {
                           {selected && (
                             <span className="inline-flex items-center gap-0.5 rounded border border-emerald-500/45 px-1.5 py-px text-[10px] font-extrabold text-emerald-300 whitespace-nowrap shrink-0">
                               <Check className="h-2.5 w-2.5" />
-                              선택됨
+                              선택
                             </span>
                           )}
                         </div>
@@ -422,14 +422,14 @@ export function ManagerRouletteScreen() {
                     </div>
                     {synTactic ? (
                       <span className="hud-chip shrink-0 text-sky-300">
-                        ★ {synTactic.shortName} · 1~{t.philosophyTarget}명 · 비례
+                        ★ {synTactic.shortName} · 목표 {t.philosophyTarget}명
                       </span>
                     ) : (
                       <span
                         className={`hud-chip shrink-0 ${t.philosophyTarget > 0 ? 'border-amber-400/30 bg-amber-500/10 text-amber-200' : 'border-sky-400/30 bg-sky-500/10 text-sky-200'}`}
                       >
                         {t.philosophyTarget > 0
-                          ? `1~${t.philosophyTarget}명 · 비례`
+                          ? `목표 ${t.philosophyTarget}명`
                           : '인원 무관'}
                       </span>
                     )}
@@ -450,14 +450,10 @@ export function ManagerRouletteScreen() {
               <div className="space-y-1.5 min-w-0">
                 <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                   <span
-                    className="hud-chip"
-                    style={{
-                      color: activeTrait.badgeColor,
-                      borderColor: activeTrait.badgeColor,
-                    }}
-                  >
-                    선택한 능력
-                  </span>
+                    className="h-5 w-[3px] shrink-0 rounded-sm"
+                    style={{ backgroundColor: activeTrait.badgeColor }}
+                    aria-hidden="true"
+                  />
                   <span className="text-sm font-extrabold text-white">
                     {activeTrait.name}
                   </span>
@@ -469,9 +465,9 @@ export function ManagerRouletteScreen() {
                         onClick={() =>
                           setDefaultTactic(activeTrait.synergyTactic!)
                         }
-                        className="btn-ghost border-amber-400/40 text-amber-200 hover:bg-amber-500/10 min-h-[26px] px-2 py-0.5 text-[10px] transition-colors duration-150"
+                        className="btn-ghost border-amber-400/40 text-amber-200 hover:bg-amber-500/10 min-h-9 px-2.5 py-0.5 text-[11px] transition-colors duration-150"
                       >
-                        추천 전술({synergyTacticDef.shortName}) 즉시 적용
+                        추천 전술 {synergyTacticDef.shortName} 쓰기
                       </button>
                     )}
                 </div>
@@ -480,7 +476,7 @@ export function ManagerRouletteScreen() {
                 </p>
                 <div className="flex flex-wrap items-center gap-1 pt-0.5">
                   <span className="text-[10px] font-bold text-amber-300/90 mr-0.5 whitespace-nowrap">
-                    ★ 궁합(+1):
+                    ★ 궁합 OVR +1
                   </span>
                   {activeTrait.synergyPlaystyles.map((ps) => (
                     <span
@@ -511,25 +507,25 @@ export function ManagerRouletteScreen() {
               <button
                 id="confirm-manager-btn"
                 type="button"
+                data-sfx="confirm"
                 onClick={confirmManagerTrait}
                 className="btn-primary w-full sm:w-auto shrink-0 gap-2 px-6 py-3 text-sm transition-colors duration-150"
               >
-                <span>16인 드래프트 시작</span>
+                <span>드래프트 시작</span>
                 <ArrowRight className="w-4 h-4 shrink-0" />
               </button>
             </div>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
               <span className="break-keep">
-                원하는 감독 특성 1가지를 선택하거나{' '}
-                <strong className="text-amber-300">[랜덤 선택]</strong>을 눌러주세요.
+                고르기 어려우면 위의 <strong className="text-amber-300">랜덤 선택</strong>을 누르세요.
               </span>
               <button
                 type="button"
                 disabled
-                className="btn-ghost px-5 py-2.5 text-xs"
+                className="btn-ghost min-h-9 px-5 py-2.5 text-xs"
               >
-                특성을 먼저 선택하세요
+                특성을 먼저 고르세요
               </button>
             </div>
           )}

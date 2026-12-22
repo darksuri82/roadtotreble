@@ -307,7 +307,7 @@ export function DraftScreen() {
           {activeTrait && (
             <InfoHelpButton
               title={`${state.manager.name} · ${activeTrait.name}`}
-              label="감독 팁"
+              label="감독"
               size="xs"
               align="right"
               guideTab="squad"
@@ -345,32 +345,32 @@ export function DraftScreen() {
           )}
 
           <InfoHelpButton
-            title="집중 육성 · 포텐 각성 원리 (시즌 0~3명)"
+            title="훈련장과 각성"
             label="각성"
             size="xs"
             align="right"
             guideTab="squad"
             guideSection="guide-squad-awakening"
             items={[
-              '훈련장 2슬롯 집중 육성: 현역 OVR ≤89 배치 가능 (≤79 최대 +10 · 80~81 최대 +9 · 82~83 최대 +7 · 84 최대 +6 · 85~89 난육성 · 클래식 0%)',
-              '시너지 4선+(+2↑) 필수 공명: 주포지션 배치 + 인접 시너지 4선 이상을 맞춰야 훈련 숙련도 → ⚡꿈틀 전조 → 영구 각성이 빠르게 열립니다',
-              '발동 조건: 시즌 8경기·개인 6출전 이후, ⚡꿈틀 상태에서 강팀전 고평점·MOM·연속 공격P/무실점 시 즉시 영구 각성 (미각성 ⚡꿈틀은 왕조 오프시즌 +2~+3 스텝업 보장 · 30세부터는 확률로 +1~+2 · 노화 방어)',
-              '프리뷰 지표: 후보를 피치에 임시 배치했을 때 기준 포텐↑/육성 배지가 표시되며, 각성 OVR 상승분은 오프시즌 유지비 50%가 감면됩니다',
+              '훈련장에는 현역 OVR 89 이하 선수를 두 명까지 보냅니다. OVR이 낮을수록 크게 오르고, 85부터는 느리고 조건도 까다롭습니다.',
+              '각성까지 가려면 제자리 선발이면서 인접 시너지 4선 이상이거나 감독 궁합이 맞아야 합니다. 둘 다 맞으면 가장 빠릅니다.',
+              '⚡꿈틀이 뜬 선수가 강팀전 높은 평점, MOM, 연속 공격포인트 가운데 하나를 남기면 각성 기회가 옵니다. 각성하면 OVR이 영구히 오릅니다.',
+              '후보를 자리에 놓아 보면 키우기 좋은 선수에 포텐↑ 표시가 붙습니다.',
             ]}
           />
 
           <InfoHelpButton
-            title="시너지 4원칙 · 감독 궁합 · 팀 케미"
-            label="공식"
+            title="시너지와 팀 케미"
+            label="시너지"
             size="xs"
             align="right"
             guideTab="squad"
             guideSection="guide-squad-chemistry"
             items={[
-              '구단·전소속 · 국적 · 스타일 · 엘리트 86+: 어느 연결선이든 1선 = 1점',
-              '개인 인접 시너지: 2선(+1) · 4선(+2) · 8선(+3)',
-              '★ 감독 궁합(독립): 일치 선수 모두 별도 +1 → 개인 합산 최대 +4 OVR',
-              '팀 케미(0~100): 연결선이 많을수록 커짐(-1.5~+2.5) · 개인 시너지와 겹치지 않게 팀 조직력 최대 +0.8',
+              '옆자리 선수와 같은 팀, 같은 국적, 스타일 궁합, 둘 다 OVR 86 이상이면 선이 하나씩 이어집니다.',
+              '한 선수에게 2 / 4 / 8선이 모이면 OVR이 1 / 2 / 3 오릅니다.',
+              '★ 감독 궁합이 맞는 선수는 OVR이 1 더 오릅니다.',
+              '팀 케미(0~100)는 선이 많을수록 오릅니다. 팀 전력이 최대 0.8 오르고, 모자라면 1.5까지 내려갑니다.',
             ]}
           />
         </div>
@@ -394,9 +394,9 @@ export function DraftScreen() {
               guideTab="budget"
               guideSection="guide-budget-draft"
               items={[
-                '후보 한 번 누르기: 포메이션 임시 배치(시너지·팀 케미 실시간 프리뷰)',
-                '카드 우측 [🔗 N선] 배지: 현재 슬롯 배치 시 바로 생기는 연결선 수',
-                '[영입 확정] 또는 다시 누르면 영입 완료 · 피치/벤치 자유 교환 가능',
+                '후보를 한 번 누르면 피치에 미리 놓아 봅니다. 한 번 더 누르면 영입합니다.',
+                '카드의 N선은 그 자리에서 바로 이어지는 선의 수입니다.',
+                '이미 뽑은 선수는 피치와 벤치에서 자리를 바꿔도 됩니다.',
               ]}
             />
           </div>
@@ -408,7 +408,7 @@ export function DraftScreen() {
               setPreviewCandidate(null);
               autoCompleteDraft();
             }}
-            className="btn-ghost hover:border-emerald-500/50 hover:text-emerald-300 min-h-[32px] px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs transition-colors duration-150 shrink-0 touch-manipulation"
+            className="btn-ghost hover:border-emerald-500/50 hover:text-emerald-300 min-h-9 px-2.5 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs transition-colors duration-150 shrink-0 touch-manipulation"
           >
             <FastForward className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
             자동 완성
@@ -417,7 +417,7 @@ export function DraftScreen() {
 
         <div className="mt-1.5 sm:mt-2.5">
           <div className="mb-1 flex items-center justify-between text-[10px] sm:text-[11px] tabular-nums">
-            <span className="text-slate-400">{completedCount} / 16</span>
+            <span className="text-slate-400">{completedCount}/16명</span>
             <span className="font-semibold text-emerald-400">{progressPct}%</span>
           </div>
           <div className="h-1 sm:h-1.5 w-full overflow-hidden rounded-full bg-raised">
@@ -546,7 +546,7 @@ export function DraftScreen() {
               }`}
             >
               <div className="text-[10px] text-emerald-300 whitespace-nowrap">
-                케미 <span className="text-slate-400">· OVR {displayedChemistry.chemistryOvrBonus >= 0 ? '+' : ''}
+                케미 <span className="text-slate-400"><span className="hidden sm:inline">· OVR </span>{displayedChemistry.chemistryOvrBonus >= 0 ? '+' : ''}
                 {displayedChemistry.chemistryOvrBonus.toFixed(1)}</span>
               </div>
               <div className="font-display text-sm sm:text-base font-bold text-emerald-300">
@@ -572,10 +572,10 @@ export function DraftScreen() {
             <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-slate-300 truncate">
               <ArrowLeftRight className="w-3 h-3 text-emerald-400 shrink-0" />
               {selectedSlot
-                ? '이동/교환할 슬롯 선택'
+                ? '바꿀 자리를 누르세요'
                 : previewCandidate
-                  ? `프리뷰(${previewCandidate.name}): 선택해 자리 이동`
-                  : '선택·드래그 교환 · ⓘ 상세'}
+                  ? `${previewCandidate.name} 미리보기`
+                  : '누르거나 끌어서 자리를 바꿉니다'}
             </span>
             <div className="flex items-center gap-1.5 shrink-0">
               {previewCandidate && previewSwaps.length > 0 && (
@@ -585,16 +585,16 @@ export function DraftScreen() {
                     setPreviewSwaps([]);
                     setSelectedSlot(null);
                   }}
-                  className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[28px] px-2 py-0.5 text-[10px] transition-colors duration-150"
+                  className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-9 px-2.5 py-0.5 text-[11px] transition-colors duration-150"
                 >
-                  배치 원복
+                  자리 되돌리기
                 </button>
               )}
               {selectedSlot && (
                 <button
                   type="button"
                   onClick={() => setSelectedSlot(null)}
-                  className="min-h-[28px] px-1 font-bold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                  className="min-h-9 px-2 font-bold text-amber-300 underline-offset-2 hover:text-amber-200 hover:underline transition-colors duration-150 cursor-pointer whitespace-nowrap"
                 >
                   취소
                 </button>
@@ -612,10 +612,10 @@ export function DraftScreen() {
                   }}
                   title={
                     draft.hasSpun
-                      ? '현재 룰렛 영입 확정 후 사용할 수 있습니다'
-                      : '현재 보유 선수들의 실효 OVR과 케미를 자동 최적화합니다'
+                      ? '지금 후보를 영입한 뒤에 쓸 수 있습니다'
+                      : '지금 선수로 가장 강한 선발을 짭니다'
                   }
-                  className="btn-ghost border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 min-h-[28px] px-2 py-0.5 text-[10.5px] transition-colors duration-150"
+                  className="btn-ghost border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/10 min-h-9 px-2.5 py-0.5 text-[11px] transition-colors duration-150"
                 >
                   <Wand2 className="w-3 h-3" />
                   빠른 선발
@@ -683,6 +683,7 @@ export function DraftScreen() {
             </button>
             <button
               type="button"
+              data-sfx="coin"
               onClick={() => {
                 const swapsToCommit = [...previewSwaps];
                 const picked = previewCandidate;

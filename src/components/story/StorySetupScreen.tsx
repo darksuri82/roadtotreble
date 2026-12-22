@@ -112,7 +112,7 @@ export function StorySetupScreen() {
                   <button
                     type="button"
                     onClick={openStoryHub}
-                    className="btn-ghost h-8 gap-1 px-2 text-[11px] text-slate-300 hover:text-white"
+                    className="btn-ghost h-9 gap-1 px-2.5 text-[11px] text-slate-300 hover:text-white"
                   >
                     <ArrowLeft className="h-3 w-3" />
                     시나리오 목록
@@ -123,7 +123,7 @@ export function StorySetupScreen() {
                   </span>
                 </div>
                 <h1 className="mt-1.5 text-base sm:text-xl font-extrabold text-white break-keep leading-snug">
-                  {meta.clubName} — 《{meta.title}》 개막 전술실
+                  {meta.clubName} 《{meta.title}》
                 </h1>
               </div>
             </div>
@@ -135,7 +135,7 @@ export function StorySetupScreen() {
                 className="btn-ghost border-amber-400/40 text-amber-200 hover:bg-amber-500/10 px-3 py-2.5 text-xs"
               >
                 <BookOpen className="h-3.5 w-3.5 text-amber-300" />
-                스토리 다시보기
+                스토리 다시 보기
               </button>
               <button
                 id="story-start-season-btn"
@@ -154,12 +154,15 @@ export function StorySetupScreen() {
             <div className="flex min-w-0 items-center gap-2 text-slate-300">
               <ShieldAlert className="h-3.5 w-3.5 text-amber-400 shrink-0" />
               <span style={{ wordBreak: 'keep-all' }}>
-                <strong className="text-white">{meta.transferRuleLabel}</strong> · 빠른 선발 및 수동 배치 지원
+                {meta.transferRuleLabel
+                  .split(' · ')
+                  .filter((part) => !part.startsWith('€'))
+                  .join(' · ')}
               </span>
             </div>
             <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-emerald-300 tabular-nums whitespace-nowrap">
               <Coins className="h-3.5 w-3.5 text-emerald-300" />
-              보유 현금 €{meta.cashBudgetM}M
+              이적 자금 €{meta.cashBudgetM}M
             </span>
           </div>
         </section>
@@ -187,7 +190,7 @@ export function StorySetupScreen() {
               showBench
               showManagerFitStrip
               showChemBreakdown
-              headerLabel={`${meta.clubName} 개막 스쿼드`}
+              headerLabel={`${meta.clubName} 선수단`}
               headerRight={
                 <div className="flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
                   <button
@@ -197,8 +200,8 @@ export function StorySetupScreen() {
                       setSelectedSlot(null);
                       autoOptimizeLineup();
                     }}
-                    title="전체 스쿼드 대상으로 실효 OVR과 케미스트리를 극대화하는 베스트 11을 자동 배치합니다"
-                    className="btn-ghost border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10 h-8 gap-1 px-2.5 text-[11px]"
+                    title="가장 강한 선발 11명으로 채웁니다"
+                    className="btn-ghost border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/10 h-9 gap-1 px-2.5 text-[11px]"
                   >
                     <Wand2 className="w-3 h-3" />
                     빠른 선발
@@ -223,10 +226,10 @@ export function StorySetupScreen() {
                 />
                 <div className="min-w-0">
                   <h2 className="text-xs sm:text-sm font-extrabold text-white truncate">
-                    {formatManagerTitle(meta.managerName)} — 전술 철학 선택 (3택)
+                    {formatManagerTitle(meta.managerName)}의 전술 철학
                   </h2>
-                  <p className="text-[10.5px] text-slate-400 break-keep">
-                    같은 스쿼드라도 어떤 철학을 고르느냐에 따라 시너지·미션 공략법이 달라집니다.
+                  <p className="text-[11px] text-slate-400 break-keep">
+                    셋 중 하나. A · M · D는 지금 선발로 계산한 값입니다.
                   </p>
                 </div>
               </div>
@@ -251,7 +254,7 @@ export function StorySetupScreen() {
                           {trait.name}
                         </span>
                         <span
-                          className={`rounded px-1.5 py-0.5 text-[9.5px] font-bold whitespace-nowrap shrink-0 ${
+                          className={`rounded px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap shrink-0 ${
                             active
                               ? 'bg-emerald-500/15 text-emerald-300'
                               : 'bg-slate-400/7 text-slate-400'
@@ -289,7 +292,7 @@ export function StorySetupScreen() {
             <section className="rounded-lg border border-line bg-panel p-3.5 space-y-3">
               <div>
                 <h2 className="hud-title text-xs mb-2">
-                  포메이션 선택 (10종)
+                  포메이션
                 </h2>
                 <div className="grid grid-cols-3 sm:grid-cols-5 gap-1.5 sm:gap-1">
                   {FORMATION_LIST.map((f) => {
@@ -299,7 +302,7 @@ export function StorySetupScreen() {
                         key={f.id}
                         type="button"
                         onClick={() => changeFormation(f.id)}
-                        className={`h-8 min-w-0 rounded-md border px-1.5 font-mono text-[10.5px] font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap truncate ${
+                        className={`h-9 min-w-0 rounded-md border px-1.5 font-mono text-[10.5px] font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap truncate ${
                           active
                             ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
                             : 'border-line text-slate-400 hover:bg-hover hover:text-white'
@@ -314,7 +317,7 @@ export function StorySetupScreen() {
 
               <div>
                 <h2 className="hud-title text-xs mb-2">
-                  기본 전술 선택 (5종)
+                  기본 전술
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
                   {TACTIC_LIST.map((t) => {
@@ -324,7 +327,7 @@ export function StorySetupScreen() {
                         key={t.id}
                         type="button"
                         onClick={() => setDefaultTactic(t.id)}
-                        className={`h-8 min-w-0 rounded-md border px-2 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap truncate ${
+                        className={`h-9 min-w-0 rounded-md border px-2 text-[11px] font-bold transition-colors duration-150 cursor-pointer whitespace-nowrap truncate ${
                           active
                             ? 'border-emerald-500/60 bg-emerald-500/[0.07] text-white'
                             : 'border-line text-slate-400 hover:bg-hover hover:text-white'
@@ -341,7 +344,7 @@ export function StorySetupScreen() {
             {/* 3. 3-Star Checklist Preview */}
             <section className="rounded-lg border border-amber-500/30 bg-panel p-3.5 space-y-1.5">
               <div className="hud-title hud-title--gold text-xs">
-                <span>시나리오 별 3개(★★★) 목표</span>
+                <span>별 3개 목표</span>
               </div>
               <ul className="divide-y divide-line">
                 {meta.checklist.map((item) => (
@@ -354,7 +357,7 @@ export function StorySetupScreen() {
                       <div className="font-bold text-white">
                         ★{item.starIndex} {item.shortLabel}
                       </div>
-                      <div className="text-[10.5px] text-slate-400">
+                      <div className="text-[11px] text-slate-400">
                         {item.detail}
                       </div>
                     </div>

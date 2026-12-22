@@ -884,7 +884,7 @@ export function TitleMinigameCanvas({
     const fallback = pickRivalProfile(clubPrimaryColor);
     return {
       id: 'hof-default',
-      name: '명전 감독',
+      name: '상대 감독',
       clubName: '명예의 전당',
       avatar: fallback.avatar,
       primaryColor: fallback.primaryColor,
@@ -1177,7 +1177,7 @@ export function TitleMinigameCanvas({
   const shortOpponentName =
     resolvedOpponent.name.trim().length > 8
       ? `${resolvedOpponent.name.trim().slice(0, 8)}…`
-      : resolvedOpponent.name.trim() || '명전 감독';
+      : resolvedOpponent.name.trim() || '상대 감독';
 
   const cleanClubLabel = (clubName || 'ROAD TO TREBLE')
     .trim()
@@ -1185,8 +1185,8 @@ export function TitleMinigameCanvas({
     .slice(0, 16);
 
   const ledSegment = goalScorer
-    ? '★  GOAL!   GOAL!   GOAL!   ★   GOAL!   GOAL!   GOAL!   '
-    : `★ ROAD TO TREBLE ★   ${cleanClubLabel}  VS  ${resolvedOpponent.name}   ★ HALL OF FAME MATCHDAY ★   `;
+    ? 'GOAL   ★   GOAL   ★   GOAL   ★   GOAL   ★   '
+    : `ROAD TO TREBLE   ★   ${cleanClubLabel}  VS  ${resolvedOpponent.name}   ★   `;
 
   return (
     <div className="relative w-full aspect-[280/108] overflow-hidden select-none bg-[#060b14]">
@@ -1194,7 +1194,7 @@ export function TitleMinigameCanvas({
         ref={canvasRef}
         width={MINIGAME_WIDTH}
         height={MINIGAME_HEIGHT}
-        aria-label="야간 도트 스타디움 1v1 미니 축구장"
+        aria-label="1v1 미니 축구 경기장"
         className="pixel-crisp block h-full w-full select-none bg-[#060b14]"
         style={{ imageRendering: 'pixelated' }}
       />
@@ -1298,8 +1298,8 @@ export function TitleMinigameCanvas({
             }`}
           >
             {goalScorer === 'player'
-              ? `${shortManagerName} 득점!`
-              : `${shortOpponentName} 득점!`}
+              ? `${shortManagerName} 득점`
+              : `${shortOpponentName} 득점`}
           </div>
         </div>
       )}

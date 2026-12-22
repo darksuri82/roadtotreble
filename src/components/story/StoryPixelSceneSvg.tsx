@@ -649,7 +649,7 @@ export function StoryPixelSceneSvg({
         style={{ imageRendering: 'pixelated' }}
         shapeRendering="crispEdges"
         role="img"
-        aria-label="스토리 모드 픽셀 일러스트"
+        aria-label="스토리 장면 그림"
       >
         {renderBackdrop(backdrop, accentColor)}
         {characters.map((char, idx) => (

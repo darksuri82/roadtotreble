@@ -2,7 +2,6 @@ import {
   FastForward,
   Pause,
   Play,
-  Radio,
   Square,
   Tv,
 } from 'lucide-react';
@@ -189,11 +188,11 @@ function CastSide({
         </div>
       </div>
       {isMine ? (
-        <span className="inline-flex max-w-full items-center rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-px text-[9px] font-bold text-emerald-200">
+        <span className="inline-flex max-w-full items-center rounded border border-emerald-500/45 bg-emerald-500/15 px-1.5 py-px text-[10px] font-bold text-emerald-200">
           나
         </span>
       ) : friendLabel !== null ? (
-        <span className="inline-flex max-w-full items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-px text-[9px] font-bold text-emerald-300">
+        <span className="inline-flex max-w-full items-center gap-1 rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-px text-[10px] font-bold text-emerald-300">
           <span className="shrink-0">친구</span>
           <span className="truncate">{friendLabel}</span>
         </span>
@@ -256,10 +255,10 @@ const CastMatchCard = memo(function CastMatchCard({
   let statusLabel: string | null = null;
   let statusClass = 'border-line bg-canvas text-slate-400';
   if (hasPens && phase === 'penalties') {
-    statusLabel = 'PK 진행';
-    statusClass = 'border-sky-400/50 bg-sky-500/15 text-sky-200 animate-pulse';
+    statusLabel = '승부차기';
+    statusClass = 'border-sky-400/50 bg-sky-500/15 text-sky-200';
   } else if (matchOver) {
-    statusLabel = match.extraTime ? 'AET' : 'FT';
+    statusLabel = match.extraTime ? '연장 종료' : '종료';
   } else if (match.extraTime && (phase === 'etBreak' || phase === 'extra')) {
     statusLabel = '연장전';
     statusClass = 'border-amber-500/40 bg-amber-500/10 text-amber-200';
@@ -700,9 +699,7 @@ function UclMulticastPopupBoardInner({
         (!m.extraTime && clock.minute >= 90);
       const settled = m.penalties ? clock.phase === 'final' : matchOver;
       const clockLabel = settled
-        ? m.extraTime
-          ? 'AET'
-          : 'FT'
+        ? '종료'
         : clock.phase === 'penalties'
           ? 'PK'
           : clock.phase === 'etBreak'
@@ -781,7 +778,9 @@ function UclMulticastPopupBoardInner({
         ? '연장전'
         : running
           ? `${minute}'`
-          : '전 경기 종료';
+          : cast.matches.length > 1
+            ? '전 경기 종료'
+            : '경기 종료';
 
   const currentProgress: SoloUclCastProgress = {
     minute,
@@ -831,7 +830,7 @@ function UclMulticastPopupBoardInner({
                   : undefined
               }
             />
-            {paused ? '일시중지' : 'LIVE'}
+            {paused ? '일시정지' : 'LIVE'}
           </span>
           )}
           <span
@@ -852,14 +851,14 @@ function UclMulticastPopupBoardInner({
       {soloControls && !soloControls.hidePlaybackControls && (
         <div
           id="solo-ucl-cast-controls"
-          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-[#080f1c] px-3.5 py-2 sm:px-4"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-line bg-canvas px-3.5 py-2 sm:px-4"
         >
           <div className="flex flex-wrap items-center gap-1.5">
             <button
               id="solo-ucl-cast-pause-btn"
               type="button"
               onClick={soloControls.onTogglePause}
-              className={`inline-flex min-h-8 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
+              className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors duration-150 cursor-pointer touch-manipulation ${
                 paused
                   ? 'border-emerald-400/50 bg-emerald-500/12 text-emerald-200 hover:bg-emerald-500/20'
                   : 'border-amber-400/40 text-amber-200 hover:bg-amber-500/10'
@@ -873,12 +872,12 @@ function UclMulticastPopupBoardInner({
               ) : (
                 <>
                   <Pause className="h-3 w-3" />
-                  일시중지
+                  일시정지
                 </>
               )}
             </button>
 
-            <div className="inline-flex items-center rounded-md border border-line p-0.5 text-[10px]">
+            <div className="inline-flex items-center rounded-md border border-line p-0.5 text-[11px]">
               <span className="px-1.5 font-semibold text-slate-500 whitespace-nowrap">경기당</span>
               {SOLO_LIVE_SPEED_OPTIONS.map((ms) => {
                 const active = soloControls.speedMs === ms;
@@ -889,7 +888,7 @@ function UclMulticastPopupBoardInner({
                     aria-pressed={active}
                     title={`한 경기를 ${ms / 1000}초에 보여 줍니다`}
                     onClick={() => soloControls.onChangeSpeedMs(ms)}
-                    className={`min-h-7 whitespace-nowrap rounded px-2 py-1 font-bold tabular-nums transition-colors duration-150 cursor-pointer touch-manipulation ${
+                    className={`min-h-8 whitespace-nowrap rounded px-2 py-1 font-bold tabular-nums transition-colors duration-150 cursor-pointer touch-manipulation ${
                       active
                         ? 'bg-sky-500/15 text-sky-100'
                         : 'text-slate-400 hover:text-slate-200'
@@ -908,11 +907,11 @@ function UclMulticastPopupBoardInner({
                 id="solo-ucl-cast-direct-2d-btn"
                 type="button"
                 onClick={() => soloControls.onStopAndDirectPlay?.(currentProgress)}
-                title="현재 진행 중인 경기 스코어 그대로 2D 중계로 이어서 지휘합니다"
-                className="btn-primary min-h-8 px-2.5 py-1.5 text-[11px] touch-manipulation"
+                title="지금 스코어 그대로 2D 중계에서 이어 갑니다"
+                className="btn-primary min-h-9 px-2.5 py-1.5 text-[11px] touch-manipulation"
               >
                 <Tv className="h-3 w-3" />
-                {soloControls.directPlayLabel ?? '2D 중계 이어하기'}
+                {soloControls.directPlayLabel ?? '2D로 이어서'}
               </button>
             )}
             {soloControls.onQuickSkip && (
@@ -920,22 +919,22 @@ function UclMulticastPopupBoardInner({
                 id="solo-ucl-cast-quick-skip-btn"
                 type="button"
                 onClick={soloControls.onQuickSkip}
-                title="진행 중인 경기를 확정한 뒤 남은 라운드를 빠르게 스킵합니다"
-                className="btn-ghost min-h-8 border-sky-400/40 px-2.5 py-1.5 text-[11px] text-sky-200 hover:bg-sky-500/10 touch-manipulation"
+                title="이 경기를 끝내고 남은 라운드를 건너뜁니다"
+                className="btn-ghost min-h-9 border-sky-400/40 px-2.5 py-1.5 text-[11px] text-sky-200 hover:bg-sky-500/10 touch-manipulation"
               >
                 <FastForward className="h-3 w-3" />
-                {soloControls.quickSkipLabel ?? '빠른 스킵'}
+                {soloControls.quickSkipLabel ?? '남은 라운드 스킵'}
               </button>
             )}
             <button
               id="solo-ucl-cast-stop-btn"
               type="button"
               onClick={soloControls.onStopToDashboard}
-              title="진행 중인 경기 결과를 확정하고 자동진행을 중단합니다"
-              className="btn-ghost min-h-8 px-2.5 py-1.5 text-[11px] text-slate-300 hover:border-rose-500/45 hover:text-rose-200 touch-manipulation"
+              title="이 경기 결과까지만 남기고 자동진행을 멈춥니다"
+              className="btn-ghost min-h-9 px-2.5 py-1.5 text-[11px] text-slate-300 hover:border-rose-500/45 hover:text-rose-200 touch-manipulation"
             >
               <Square className="h-2.5 w-2.5 fill-current" />
-              {soloControls.stopLabel ?? '확정 후 중단'}
+              {soloControls.stopLabel ?? '여기서 멈추기'}
             </button>
           </div>
         </div>
@@ -973,8 +972,7 @@ function UclMulticastPopupBoardInner({
       {/* Ticker */}
       <div className="flex shrink-0 items-center gap-2.5 border-t border-line bg-canvas px-3.5 py-2">
         <span className="hud-chip shrink-0 border-amber-500/35 bg-amber-500/10 text-amber-300">
-          <Radio className="h-3 w-3 text-rose-400" />
-          속보
+          최근 골
         </span>
         <div className="min-w-0 flex-1 overflow-hidden">
           {latestGoal !== null ? (
@@ -986,14 +984,14 @@ function UclMulticastPopupBoardInner({
               <span className="tabular-nums text-amber-300">
                 {latestGoal.minute}&apos;
               </span>{' '}
-              골 — {latestGoal.scorer} (
+              {latestGoal.scorer} (
               {clubsById[latestGoal.teamId]?.shortName ??
                 fallbackClub(latestGoal.teamId).shortName}
               )
             </div>
           ) : (
             <div className="truncate text-xs font-medium text-slate-500">
-              {cast.title}
+              {settledNow ? '골 없이 끝났습니다' : '아직 골이 없습니다'}
             </div>
           )}
         </div>

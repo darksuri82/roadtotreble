@@ -6,6 +6,7 @@ import {
   Loader2,
   Lock,
   Play,
+  RotateCcw,
   ShieldAlert,
   Star,
   Trash2,
@@ -26,6 +27,7 @@ import {
   fetchStoryGlobalStats,
   type StoryScenarioGlobalStats,
 } from '../../services/storyStatsService';
+import { isSupabaseConfigured } from '../../lib/supabaseClient';
 import { useGame } from '../../store/GameContext';
 import type {
   StoryScenarioDataBundle,
@@ -65,7 +67,8 @@ export function StoryModeHub() {
     const t = window.setTimeout(() => setConfirmOverwriteId(null), 3200);
     return () => window.clearTimeout(t);
   }, [confirmOverwriteId]);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  // the card whose season file did not arrive: it says so and offers the retry itself
+  const [failedId, setFailedId] = useState<string | null>(null);
   const [introState, setIntroState] = useState<{
     meta: StoryScenarioMeta;
     bundle: StoryScenarioDataBundle;
@@ -75,43 +78,52 @@ export function StoryModeHub() {
     totalStarted: number;
     totalStar3: number;
   } | null>(null);
+  // without a server there is nothing to wait for and nothing to retry
+  const [statsStatus, setStatsStatus] = useState<'off' | 'loading' | 'ready' | 'failed'>(
+    isSupabaseConfigured ? 'loading' : 'off',
+  );
+  const [statsAttempt, setStatsAttempt] = useState(0);
 
   useEffect(() => {
+    if (!isSupabaseConfigured) return;
     let cancelled = false;
     void fetchStoryGlobalStats().then((res) => {
-      if (cancelled || !res.ok) return;
+      if (cancelled) return;
+      if (!res.ok) {
+        setStatsStatus('failed');
+        return;
+      }
       setGlobalStats({
         byScenario: res.statsByScenario,
         totalStarted: res.totalStarted,
         totalStar3: res.totalStar3,
       });
+      setStatsStatus('ready');
     });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [statsAttempt]);
 
   const totalStars = getTotalStoryStars(storyCodex);
   const maxStars = STORY_SCENARIOS.length * 3;
 
   const handleSelectScenario = async (meta: StoryScenarioMeta) => {
     if (!meta.isPlayable || loadingId) return;
-    if (unfinishedRun && confirmOverwriteId !== meta.id) {
+    // a retry after a failed load was already confirmed once
+    if (unfinishedRun && confirmOverwriteId !== meta.id && failedId !== meta.id) {
       setConfirmOverwriteId(meta.id);
       return;
     }
     setConfirmOverwriteId(null);
-    setErrorMsg(null);
+    setFailedId(null);
     setLoadingId(meta.id);
     try {
       const bundle = await loadStoryScenarioBundle(meta.id);
       setIntroState({ meta, bundle });
     } catch (err) {
-      setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : '시나리오 데이터를 불러오는 중 오류가 발생했습니다.',
-      );
+      console.warn('[RoadToTreble] story season file did not load', err);
+      setFailedId(meta.id);
     } finally {
       setLoadingId(null);
     }
@@ -128,24 +140,51 @@ export function StoryModeHub() {
                 <button
                   type="button"
                   onClick={exitStoryToTitle}
-                  className="btn-ghost h-8 gap-1 px-2.5 text-xs text-slate-300 hover:text-white"
+                  className="btn-ghost h-9 gap-1 px-2.5 text-xs text-slate-300 hover:text-white"
                 >
                   <ArrowLeft className="h-3.5 w-3.5" />
                   타이틀
                 </button>
               </div>
               <h1 className="text-xl sm:text-2xl font-extrabold text-white tracking-tight break-keep">
-                스토리 모드 — 역사 속 그 시즌으로
+                스토리 모드
               </h1>
               <p
                 className="max-w-2xl text-xs sm:text-[13px] leading-relaxed text-slate-400"
                 style={{ wordBreak: 'keep-all' }}
               >
-                실제 그 시절 스쿼드와 전술로 시즌에 뛰어듭니다. 빠른 선발과 직접 라인업·전술 지휘를 모두 지원하며, 일일 글로벌 랭킹과 분리된 별 도감(★★★)으로 기록됩니다.
+                그 시절 선수단으로 한 시즌을 치릅니다. 시나리오마다 목표가 셋이고, 하나를 이루면 별이 하나 남습니다.
               </p>
             </div>
 
             <div className="flex items-stretch divide-x divide-line rounded-lg border border-line bg-canvas">
+              {(statsStatus === 'loading' || statsStatus === 'failed') && (
+                <div className="flex shrink-0 items-center px-3 py-2">
+                  <div className="leading-tight">
+                    <div className="text-[10px] font-bold text-slate-400 whitespace-nowrap">
+                      누적 도전
+                    </div>
+                    {statsStatus === 'loading' ? (
+                      <div className="skeleton-in" role="status" aria-label="누적 도전 불러오는 중">
+                        <span className="skeleton-line my-1 block h-3.5 w-20" />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setStatsStatus('loading');
+                          setStatsAttempt((n) => n + 1);
+                        }}
+                        className="-my-1 inline-flex min-h-9 items-center gap-1 text-[11px] font-bold text-slate-300 hover:text-white whitespace-nowrap cursor-pointer"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        다시 불러오기
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {globalStats && globalStats.totalStarted > 0 && (
                 <div className="flex items-center gap-2 px-3 py-2 shrink-0">
                   <div className="leading-tight">
@@ -188,7 +227,7 @@ export function StoryModeHub() {
                 <span className={`break-keep ${activeMeta?.finished ? 'text-amber-200' : ''}`}>
                   {activeMeta
                     ? `${activeMeta.finished ? '완료한 시즌' : '진행 중'} · ${activeMeta.seasonLabel} ${activeMeta.title}`
-                    : '진행 중인 스토리 모드 시즌 세이브가 있습니다.'}
+                    : '진행 중인 시즌이 있습니다'}
                 </span>
               </div>
               <div className="flex items-center gap-2">
@@ -196,7 +235,7 @@ export function StoryModeHub() {
                   id="story-resume-save-btn"
                   type="button"
                   onClick={() => resumeStorySave()}
-                  className="btn-primary h-8 px-3.5 text-xs"
+                  className="btn-primary h-9 px-3.5 text-xs"
                 >
                   <Play className="h-3.5 w-3.5 fill-current" />
                   {activeMeta?.finished ? '결과 보기' : '이어하기'}
@@ -212,10 +251,10 @@ export function StoryModeHub() {
                     abandonStorySave();
                   }}
                   onBlur={() => setConfirmAbandon(false)}
-                  className={`btn-ghost h-8 gap-1 border-rose-500/40 px-2.5 text-[11px] text-rose-300 hover:text-rose-200 ${
+                  className={`btn-ghost h-9 gap-1 border-rose-500/40 px-2.5 text-[11px] text-rose-300 hover:text-rose-200 ${
                     confirmAbandon ? 'bg-rose-500/15' : ''
                   }`}
-                  title="진행 중인 스토리 세이브 삭제 (별 도감은 유지)"
+                  title="이 시즌만 지웁니다. 모은 별은 남습니다."
                 >
                   <Trash2 className="h-3 w-3" />
                   {confirmAbandon ? '한 번 더 눌러 삭제' : '삭제'}
@@ -224,11 +263,6 @@ export function StoryModeHub() {
             </div>
           )}
 
-          {errorMsg && (
-            <div className="mt-3 rounded-md border border-rose-500/40 bg-rose-500/[0.07] px-3 py-2 text-xs font-semibold text-rose-200 break-keep">
-              {errorMsg}
-            </div>
-          )}
         </section>
 
         {/* 7 Scenario Cards (chronological) */}
@@ -330,20 +364,15 @@ export function StoryModeHub() {
                         €{meta.cashBudgetM}M
                       </span>
                     </div>
-                    {/* v12.88 one chip row instead of the same long paragraph on all 7 cards (budget is shown above) */}
-                    <div className="flex flex-wrap items-center gap-1">
+                    {/* v12.88 one row instead of the same long paragraph on all 7 cards (budget is shown above) */}
+                    <div className="flex items-center gap-1.5">
                       <ShieldAlert className="h-3 w-3 shrink-0 text-amber-400/80" />
-                      {meta.transferRuleLabel
-                        .split(' · ')
-                        .filter((part) => !part.startsWith('€'))
-                        .map((part) => (
-                          <span
-                            key={part}
-                            className="rounded border border-line bg-panel px-1.5 py-px text-[10px] font-semibold text-slate-300 whitespace-nowrap"
-                          >
-                            {part}
-                          </span>
-                        ))}
+                      <span className="min-w-0 text-[11px] font-semibold leading-snug text-slate-300 break-keep">
+                        {meta.transferRuleLabel
+                          .split(' · ')
+                          .filter((part) => !part.startsWith('€'))
+                          .join(' · ')}
+                      </span>
                       <InfoHelpButton
                         title="이적 규칙"
                         size="xs"
@@ -380,6 +409,12 @@ export function StoryModeHub() {
                   </ul>
                 </div>
 
+                {failedId === meta.id && (
+                  <p role="alert" className="mt-3 text-[11px] font-semibold leading-snug text-rose-300 break-keep">
+                    시즌 자료를 불러오지 못했습니다. 계속 안 되면 새로고침해 주세요.
+                  </p>
+                )}
+
                 {/* Card Footer CTA */}
                 <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3">
                   <div className="min-w-0 flex-1 space-y-0.5 text-[10.5px] text-slate-400">
@@ -390,7 +425,7 @@ export function StoryModeHub() {
                           최고: {rec.bestSummaryText}
                         </span>
                       ) : (
-                        <span>미도전 시나리오</span>
+                        <span>아직 기록 없음</span>
                       )}
                     </div>
                     {(() => {
@@ -435,7 +470,12 @@ export function StoryModeHub() {
                       {isLoading ? (
                         <>
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                          로딩 중...
+                          불러오는 중
+                        </>
+                      ) : failedId === meta.id ? (
+                        <>
+                          <RotateCcw className="h-3.5 w-3.5" />
+                          다시 시도
                         </>
                       ) : confirmOverwriteId === meta.id ? (
                         <span className="whitespace-nowrap">한 번 더 눌러 새로 시작</span>
@@ -451,7 +491,7 @@ export function StoryModeHub() {
                   ) : (
                     <span className="inline-flex items-center gap-1 rounded-lg border border-line px-3 py-2 text-[11px] font-bold text-slate-500 whitespace-nowrap shrink-0">
                       <Lock className="h-3 w-3" />
-                      2차 업데이트 예정
+                      준비 중
                     </span>
                   )}
                 </div>
