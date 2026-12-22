@@ -10,6 +10,7 @@ import type { StoryModeRuntimeState } from '../types/storyMode';
 import { getAllExplorableWorldClubs } from './cashTransferEngine';
 import { isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { isSoleClubGoalkeeper } from './rosterIntegrity';
+import { getQuarantinedUserDepartedIds } from './userDepartureEngine';
 
 const UNHAPPY_REASONS: readonly string[] = [
   '출전 시간 불만 · 구단 방출 명단 등재',
@@ -97,7 +98,11 @@ export function ensureUpcomingTransferHints(params: {
   const userSquad = [...starters, ...bench].filter(
     (p): p is Player => p !== null,
   );
-  const userIds = new Set(userSquad.map((p) => p.id));
+  // v12.89: matches the winter specials, which never offer a player the user just let go
+  const userIds = new Set([
+    ...userSquad.map((p) => p.id),
+    ...getQuarantinedUserDepartedIds(season),
+  ]);
 
   interface Cand {
     player: Player;

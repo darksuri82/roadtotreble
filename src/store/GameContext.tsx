@@ -229,6 +229,11 @@ import {
   rollRealisticHijackBid,
 } from '../engine/cashTransferEngine';
 import {
+  rebuildUserDeparturesFromLegacySave,
+  syncUserDepartures,
+} from '../engine/userDepartureEngine';
+import {
+  buildReleaseMessage,
   dedupeRosterPools,
   executeUserAcquireFromAiClub,
   executeUserReleaseToFa,
@@ -236,6 +241,7 @@ import {
   executeUserSignFromFreeAgentPool,
   normalizeAllBig5ClubsTo16,
   normalizeSquadTo16,
+  settleQuarantinedFreeAgents,
   validateMarketCloseGate,
 } from '../engine/rosterIntegrity';
 import {
@@ -10238,7 +10244,9 @@ function coreGameReducer(state: GameState, action: GameAction): GameState {
           transferMarket: {
             ...res.state.season.transferMarket,
             winterMegaOffer: nextMega,
-            lastActionMessage: `${rel.name} 선수를 방출했습니다. 자유계약(FA) 풀에 즉시 등록되었습니다.`,
+            lastActionMessage: state.storyMode
+              ? `${rel.name} 선수를 방출했습니다. 자유계약(FA) 풀에 즉시 등록되었습니다.`
+              : buildReleaseMessage(res.state.season, rel),
           },
         },
       };
@@ -13253,7 +13261,8 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
   }
   // Phase 1 Global Roster Integrity: cross-pool uniqueness across userSquad, 95 clubs, FA pool, academy, loans
   if (didWorldRostersChange(state, next)) {
-    next = dedupeRosterPools(next);
+    // v12.89: whoever left the squad in this action stays out of the user's free-agent market
+    next = settleQuarantinedFreeAgents(dedupeRosterPools(syncUserDepartures(state, next)));
   }
   if (next.season?.awakenedPlayers) {
     const syncedStarters = applyAwakenedPlayersToSlots(
@@ -14685,7 +14694,11 @@ function migrateYouthAndFaOnSaveLoad(parsed: GameState): GameState {
   };
 
   // Always run FA sanitization on load to auto-purge legacy abnormal OVR 82+ general FA & invalid €0 OVR 77+ slots
-  const sanitized = syncOrRotateAlwaysFaMarket(normalizedState, { sanitizeOnly: true });
+  // v12.89: ...and players the user already let go before this version
+  const sanitized = syncOrRotateAlwaysFaMarket(
+    settleQuarantinedFreeAgents(rebuildUserDeparturesFromLegacySave(normalizedState)),
+    { sanitizeOnly: true },
+  );
   return sanitized.dynasty && sanitized.season
     ? {
         ...sanitized,

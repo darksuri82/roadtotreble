@@ -1335,8 +1335,8 @@ export function SystemGuideContent({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10.5px]">
               <div className="rounded-md bg-rose-500/8 px-3 py-2 text-slate-300">
-                <strong className="text-rose-300">전역 선수 고유성 &amp; 방출→FA 파이프라인:</strong>{' '}
-                방출·재계약 결렬 선수는 삭제되지 않고 즉시 <strong className="text-white">자유계약(FA) 풀</strong>에 등록되며, 5대 리그 모든 구단이 항상 16인 규격을 유지합니다(우리 팀·상대 구단 모두 유일한 GK 보호 잠금).
+                <strong className="text-rose-300">떠나보낸 선수의 행선지:</strong>{' '}
+                방출·재계약 결렬·매각 선수는 실력에 맞는 다른 구단으로 떠나고, <strong className="text-white">그 시즌과 다음 시즌이 끝날 때까지</strong> FA·바겐세일·임대·보스만 명단에 다시 나오지 않습니다(정가 영입은 가능). 5대 리그 모든 구단이 항상 16인 규격을 유지합니다(우리 팀·상대 구단 모두 유일한 GK 보호 잠금).
               </div>
               <div className="rounded-md bg-sky-500/8 px-3 py-2 text-slate-300">
                 <strong className="text-sky-300">신규 영입 적응기 &amp; 구단별 스탯 분리:</strong>{' '}

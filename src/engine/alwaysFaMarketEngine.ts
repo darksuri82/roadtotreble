@@ -15,7 +15,6 @@ import { ACTIVE_PLAYERS } from './dataLoader';
 import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
 import {
-  addPlayerToFreeAgentPool,
   collectAllManagedPlayerIds,
   dedupeRosterPools,
   FLUID_MAX_SQUAD_SIZE,
@@ -23,11 +22,13 @@ import {
   isSoleClubGoalkeeper,
   preparePlayerForFreeAgent,
   recordAcquiredInCurrentWindow,
+  registerUserReleasedPlayer,
   releaseAiClubPlayerToFreeAgent,
   removePlayerFromFluidSquad,
   signFreeAgentToAiClub,
 } from './rosterIntegrity';
 import { computePlayerMarketValueM } from './transferEngine';
+import { isUserDepartureQuarantined } from './userDepartureEngine';
 import { isHomegrownYouthPlayer } from './youthAcademyEngine';
 
 export const MAX_ALWAYS_FA_SIGNINGS_PER_SEASON = 2;
@@ -718,6 +719,8 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
   for (const p of pool) {
     if (seen.has(p.id)) continue;
     seen.add(p.id);
+    // v12.89: whoever recently left the user's club is not on offer to the user again
+    if (isUserDepartureQuarantined(season, p.id)) continue;
     const dramaMeta = dramaById[p.id];
     const isDramaShock = Boolean(dramaMeta);
     const isRecentlyReleased = !isDramaShock && releasedSet.has(p.id);
@@ -804,7 +807,7 @@ export function getAlwaysFaMarketListings(season: SeasonState): AlwaysFaListing[
  * - Permitted even under FFP Tier 2 embargo!
  * - Transfer fee €0 + small signing bonus (€3~9M, or €0 for emergency free resource).
  * - If squad >= 16: swaps out 1 chosen non-loaned, non-sole-GK 1st-team player ->
- *   released player IMMEDIATELY enters `season.freeAgentPool` & `userReleasedFaIds` ([최근 방출]).
+ *   released player signs for another club (v12.89: never back into the user's own FA market).
  * - Guarantees 0 duplicate IDs via `dedupeRosterPools`.
  */
 export function executeAlwaysFaSigning(
@@ -952,9 +955,7 @@ export function executeAlwaysFaSigning(
     nextStarters = removed.starters;
     nextBench = removed.bench;
     releasedPlayer = removed.removed;
-    nextSeason = addPlayerToFreeAgentPool(nextSeason, removed.removed, {
-      markRecentlyReleased: true,
-    });
+    nextSeason = registerUserReleasedPlayer(state, nextSeason, removed.removed);
   }
 
   const signedPlayer: Player = {
@@ -1176,7 +1177,7 @@ export function ensureFaDramaShockSchedule(state: GameState): FaDramaShockEvent[
   for (const c of searchClubs) {
     c.roster.forEach((p, idx) => {
       if (userIds.has(p.id) || faIds.has(p.id)) return;
-      if (p.isLegend) return;
+      if (p.isLegend || isUserDepartureQuarantined(season, p.id)) return;
       if (p.ovr < FA_DRAMA_MIN_OVR || p.ovr > FA_DRAMA_MAX_OVR) return;
       if (isPlayerRetiringLocked(p)) return;
       if (isSoleClubGoalkeeper(c.roster, p.id)) return;
@@ -1409,31 +1410,4 @@ export function processFaDramaShockRoundEvents(state: GameState): GameState {
   };
 
   return dramaMetaChanged ? syncOrRotateAlwaysFaMarket(updatedState) : updatedState;
-}
-
-/**
- * v12.88 An expiring player the user lets go in the offseason now really joins a Big-5 club, as the
- * offseason copy promises. Before this he stayed in the free-agent pool, so releasing and re-signing
- * him (Step 4 "최근 방출") cost less than renewing. Deterministic: the club comes from a seeded pick.
- */
-export function signUserReleasedPlayerToAiClub(
-  state: GameState,
-  player: Player,
-  seedKey: string,
-): GameState {
-  if (!state.season || player.isLegend) return state;
-  const inPool = (state.season.freeAgentPool ?? []).find((p) => p.id === player.id);
-  if (!inPool) return state;
-  const all = collectDramaEligibleClubs(state.season).filter((c) => !c.club.isUser);
-  const strong = all.filter((c) => c.clubAvg >= 78).sort((a, b) => b.clubAvg - a.clubAvg);
-  const pool = strong.length > 0 ? strong : all;
-  if (pool.length === 0) return state;
-  const rng = createDramaRng(`user-expiry-release-${seedKey}-${player.id}`);
-  const buyer = pool[Math.floor(rng() * Math.min(pool.length, 10))];
-  if (!buyer) return state;
-  return signFreeAgentToAiClub(state, {
-    targetClub: buyer.club,
-    targetLeagueId: buyer.leagueId,
-    player: inPool,
-  });
 }

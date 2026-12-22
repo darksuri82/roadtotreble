@@ -821,6 +821,11 @@ export interface SeasonState {
   releasedToFaIds?: string[];
   /** Phase 2: IDs of players directly released by user or other clubs to highlight with [최근 방출] badge */
   userReleasedFaIds?: string[];
+  /**
+   * v12.89: season number in which each player left the user's club (release, sale, trade, expiry,
+   * loan return). Kept out of the user's free-agent and discount markets through the next season.
+   */
+  userDepartedSeasonById?: Record<string, number>;
   /** Active 6-month winter loans to be returned to origin clubs at offseason entry */
   loanedIn?: LoanedPlayerRecord[];
   /** Phase 2: Homegrown Youth Academy roster (up to 3 prospects available for anytime €0 call-up) */

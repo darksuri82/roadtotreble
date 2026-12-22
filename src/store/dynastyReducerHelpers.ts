@@ -94,7 +94,6 @@ import {
 import {
   ensureFaDramaShockSchedule,
   syncOrRotateAlwaysFaMarket,
-  signUserReleasedPlayerToAiClub,
 } from '../engine/alwaysFaMarketEngine';
 import { resetRoleDevForNewSeason } from '../engine/roleDevelopmentEngine';
 import {
@@ -125,6 +124,7 @@ import {
 import {
   addPlayerToFreeAgentPool,
   AI_CLUB_SQUAD_SIZE,
+  buildReleaseMessage,
   dedupeRosterPools,
   executeUserAcquireFromAiClub,
   executeUserReleaseToFa,
@@ -133,6 +133,7 @@ import {
   normalizeAllBig5ClubsTo16,
   OFFSEASON_MIN_SQUAD_SIZE,
   recordAcquiredInCurrentWindow,
+  registerUserReleasedPlayer,
   returnAllLoanedPlayersToOriginClubs,
   trimAiClubSurplusTo16,
 } from '../engine/rosterIntegrity';
@@ -147,6 +148,10 @@ import {
   spinTransferClubs,
 } from '../engine/transferEngine';
 import { stampTransferTiming } from '../engine/transferNewsTiming';
+import {
+  carryUserDeparturesToSeason,
+  getQuarantinedUserDepartedIds,
+} from '../engine/userDepartureEngine';
 import {
   didUserWinUcl,
   getUserUclResultLabel,
@@ -638,6 +643,7 @@ export function addPlayerToAiClubRoster(params: {
       movedPlayer.position,
       movedPlayer.id,
       AI_CLUB_SQUAD_SIZE,
+      getQuarantinedUserDepartedIds(scrubbedSeason),
     );
     evictedToFa.push(...trimmed.evicted);
     const optimized = reoptimizeAiClubRoster({
@@ -667,6 +673,7 @@ export function addPlayerToAiClubRoster(params: {
         movedPlayer.position,
         movedPlayer.id,
         AI_CLUB_SQUAD_SIZE,
+        getQuarantinedUserDepartedIds(scrubbedSeason),
       );
       evictedToFa.push(...trimmed.evicted);
       const optimized = reoptimizeAiClubRoster({
@@ -1051,6 +1058,7 @@ export function handleEnterDynastyOffseason(
     ...evolution.nextRetiredIds,
     ...(season.freeAgentPool ?? []).map((p) => p.id),
     ...(season.releasedToFaIds ?? []),
+    ...getQuarantinedUserDepartedIds(season),
     ...nextAcademyYouth.map((p) => p.id),
   ]);
   for (const r of Object.values(evolution.nextUserAiRosters)) {
@@ -1080,6 +1088,7 @@ export function handleEnterDynastyOffseason(
     excludedPlayerIds: new Set<string>([
       ...postSquad.filter((p): p is Player => p !== null).map((p) => p.id),
       ...evolution.nextRetiredIds,
+      ...getQuarantinedUserDepartedIds(season),
     ]),
     rng,
   });
@@ -1325,16 +1334,9 @@ export function handleOffseasonDecideExpiringContract(
   const removed = removePlayerFromSquadById(state.starters, state.bench, playerId);
   const departedPlayer = removed.removed ?? targetPlayer;
 
-  // Phase 1 Global Roster Integrity: Contract-expired departures go straight into freeAgentPool (never deleted or duplicated)
-  const pooledSeason = addPlayerToFreeAgentPool(state.season, departedPlayer);
-  // v12.88 ...and then really sign for a Big-5 club, as the Step 2 copy says (re-signing him from
-  // Step 4 "최근 방출" used to cost less than the renewal)
-  const signedAway = signUserReleasedPlayerToAiClub(
-    { ...state, starters: removed.starters, bench: removed.bench, season: pooledSeason },
-    departedPlayer,
-    `s${off.targetSeasonNumber}`,
-  );
-  const nextSeason = signedAway.season ?? pooledSeason;
+  // v12.88/v12.89 He really signs for another Big-5 club, as the Step 2 copy says, and never shows up
+  // in the user's own free-agent market (re-signing him there used to cost less than the renewal)
+  const nextSeason = registerUserReleasedPlayer(state, state.season, departedPlayer);
 
   const prevSnap = state.dynasty.seasonSnapshots[state.dynasty.seasonSnapshots.length - 1];
   const wonTrophy = Boolean(prevSnap && prevSnap.trophies.length > 0);
@@ -1814,7 +1816,7 @@ export function handleOffseasonDecideYouth(
     nextStarters = removed.starters;
     nextBench = removed.bench;
     if (nextSeason && removed.removed) {
-      nextSeason = addPlayerToFreeAgentPool(nextSeason, removed.removed);
+      nextSeason = registerUserReleasedPlayer(state, nextSeason, removed.removed);
     }
   }
 
@@ -1875,6 +1877,7 @@ export function handleOffseasonSpinSummerClubs(
   const excludeIds = new Set<string>([
     ...ownedIds,
     ...state.dynasty.retiredPlayerIds,
+    ...getQuarantinedUserDepartedIds(season),
   ]);
 
   const userRank = getUserRank(season.standings, USER_CLUB_ID);
@@ -3261,7 +3264,7 @@ export function handleOffseasonReleaseToFa(
       offseason: {
         ...off,
         bigClubBids: off.bigClubBids.filter((b) => b.player.id !== playerId),
-        summerLastMessage: `${res.releasedPlayer.name} 선수를 방출했습니다. 자유계약(FA) 풀에 등록되었습니다.`,
+        summerLastMessage: buildReleaseMessage(res.state.season, res.releasedPlayer),
       },
     },
   };
@@ -3552,6 +3555,10 @@ export function handleStartNextDynastySeason(
         ...(prevSeason.userReleasedFaIds ?? []),
         ...(state.dynasty.userReleasedFaIds ?? []),
       ]),
+    ),
+    userDepartedSeasonById: carryUserDeparturesToSeason(
+      prevSeason.userDepartedSeasonById,
+      off.targetSeasonNumber,
     ),
     loanedIn: [],
     academyYouth: (prevSeason.academyYouth ?? state.dynasty.academyYouth ?? []).map((p) =>
