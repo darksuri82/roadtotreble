@@ -14,7 +14,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.85.0 ~ v12.89.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.86.0 ~ v12.90.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -49,18 +49,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12890' | 'v12880' | 'v12870' | 'v12860' | 'v12850';
+type WhatsNewTabId = 'v12900' | 'v12890' | 'v12880' | 'v12870' | 'v12860';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12900', label: '명예의 전당 스몰클럽 탭', badge: '12.90.0' },
   { id: 'v12890', label: '구단 체급·구단 업무·스몰클럽 랭킹', badge: '12.89.0' },
   { id: 'v12880', label: '모든 화면 정리·경기 기록·오버래핑', badge: '12.88.0' },
   { id: 'v12870', label: '연장전도 경기장에서', badge: '12.87.0' },
   { id: 'v12860', label: '결과는 경기장에서·중간 합류·드림 매치', badge: '12.86.0' },
-  { id: 'v12850', label: '실축 동작 52종·작은 몸짓·오버래핑', badge: '12.85.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -147,7 +147,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12890');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12900');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -263,10 +263,55 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12900' && (
+            <UpdateSheet
+              version="v12.90.0"
+              isLatest
+              headline="스몰클럽 기록만 모아 봅니다"
+              dek="명예의 전당에 스몰클럽 탭이 생겼습니다. 글로벌 랭킹은 스몰클럽 기록으로 새로 시작합니다."
+              sections={[
+                {
+                  title: '스몰클럽 탭',
+                  body: (
+                    <>
+                      <div className="flex flex-wrap gap-1.5">
+                        {['전체 랭킹', '유저 기록만', '스몰클럽'].map((label) => (
+                          <span
+                            key={label}
+                            className={`rounded-md border px-2.5 py-1 text-[11px] font-bold whitespace-nowrap ${
+                              label === '스몰클럽'
+                                ? 'border-amber-400/45 bg-amber-500/15 text-amber-200'
+                                : 'border-line bg-canvas text-slate-400'
+                            }`}
+                          >
+                            {label}
+                          </span>
+                        ))}
+                      </div>
+                      <p>
+                        • 내 스몰클럽 시즌만 모아 1위부터 순위를 매깁니다. 스코어순과 최신순으로 볼 수 있습니다.
+                      </p>
+                      <p>
+                        • 3시즌 왕조는 <strong className="text-emerald-300">[내 왕조 아카이브]</strong>에서 스몰클럽만 골라 봅니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '글로벌 랭킹',
+                  body: (
+                    <p>
+                      • 체급 규정이 생기기 전에 오른 글로벌 기록을 정리했습니다. <strong className="text-amber-200">내 명예의 전당 기록은 그대로입니다.</strong>
+                    </p>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12890' && (
             <UpdateSheet
               version="v12.89.0"
-              isLatest
               headline="스몰클럽으로 시작해 직접 벌어 우승하세요"
               dek="새 커리어는 세 체급 중 하나로 시작합니다. 자금은 스폰서 협상과 발품으로 벌고, 글로벌 랭킹은 스몰클럽끼리 겨룹니다."
               sections={[
@@ -317,9 +362,6 @@ export function WhatsNewModal({
                     <>
                       <p>
                         • 단일 시즌 · 3시즌 왕조 랭킹에는 <strong className="text-amber-200">스몰클럽 기록만</strong> 오릅니다. 다른 체급의 기록은 내 명예의 전당에 체급 배지와 함께 남습니다.
-                      </p>
-                      <p>
-                        • 전에 오른 기록은 지우지 않고 「이전 규정」으로 표시합니다.
                       </p>
                     </>
                   ),
@@ -499,75 +541,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 경기당 골과 강팀 · 약팀 격차는 예전과 같고, 슈팅은 조금 늘었습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12850' && (
-            <UpdateSheet
-              version="v12.85.0"
-              headline="경기장에서 진짜 축구 몸짓이 보입니다"
-              dek="실축 동작 52종이 상황에 맞게 나오고, 파울 · 수비 성공 · 지시 같은 작은 몸짓이 가끔 보입니다. 측면에서는 풀백이 겹쳐 뛰고, 박스 안 침투는 수비가 짝지어 막습니다."
-              sections={[
-                {
-                  title: '실축 동작 52종',
-                  body: (
-                    <>
-                      <p>
-                        • <strong className="text-emerald-300">퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5</strong>. 등지고 받기 · 하프 턴, 감아차기 · 아웃프런트 · 칩샷 · 토킥, 얼리 크로스 · 컷백, 스탠딩 태클 · 몸 막기, 핑거팁 · 양손 펀칭 등이 거리 · 각도 · 압박 · 몸 방향에 맞을 때만 나옵니다.
-                      </p>
-                      <p>
-                        • 동작이 늘어도 킥오프는 예전처럼 바로 시작됩니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '작은 몸짓 · 표정',
-                  body: (
-                    <>
-                      <p>
-                        • 파울을 당하면 얼굴을 찡그리고, 파울한 선수는 두 손을 펴 보이며 억울해합니다. 태클에 성공하면 주먹을 쥐고, 큰 기회를 놓치면 머리를 감쌉니다.
-                      </p>
-                      <p>
-                        • 골키퍼가 손짓으로 지시하고, 공 없는 쪽 센터백이 라인을 올리거나 마크를 짚어 줍니다. 동료끼리 엄지 · 박수 · 미안 손짓을 주고받습니다. 경기당 25번 안팎, 공을 가진 선수는 하지 않습니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '오버래핑 · 박스 침투',
-                  body: (
-                    <>
-                      <p>
-                        • 측면에서 공을 잡은 윙어가 풀백이 겹쳐 올라올 시간을 잠깐 벌어 줍니다(패스 · 시야가 좋을수록 자주). 풀백이 겹쳐 뛰는 시간이 약 3배입니다.
-                      </p>
-                      <p>
-                        • 측면 크로스 상황에서 스트라이커가 박스로 들어가고, 수비는 박스 안 침투자를 한 명씩 짝지어 잡습니다. 슈팅 블록 16% → 28%이고, 골 · 슈팅 수는 비슷합니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '라인 밖으로 끌고 나가기',
-                  body: (
-                    <>
-                      <p>
-                        • 아무도 붙지 않았는데 드리블하던 선수가 공을 끌고 터치라인 · 골라인 밖으로 나가던 장면을 없앴습니다. 라인 앞에서는 꺾거나 공을 세웁니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '경기장',
-                  body: (
-                    <>
-                      <p>
-                        • 광고판이 8초마다 다음 광고로 넘어가고, 골이 나면 6초 동안 득점 팀 색으로 물듭니다. 닫기 버튼을 스크린 리더로도 찾을 수 있습니다.
                       </p>
                     </>
                   ),

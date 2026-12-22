@@ -48,10 +48,12 @@ describe('v12.85.0 release', () => {
     expect(note).toContain('슈팅 14종');
     expect(note).toContain('+18종');
 
-    const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.85.0"'), whatsNewSrc.indexOf("activeTab === 'v12840'"));
-    expect(sheet.length).toBeGreaterThan(500);
-    expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
-    expect(sheet).toContain('퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5');
+    if (isInReleaseWindow('v12.85.0')) {
+      const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.85.0"'), whatsNewSrc.indexOf("activeTab === 'v12840'"));
+      expect(sheet.length).toBeGreaterThan(500);
+      expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
+      expect(sheet).toContain('퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5');
+    }
 
     expect(systemGuideSrc).toContain('실축 동작 52종 · 작은 몸짓 · 오버래핑');
     expect(systemGuideSrc).toContain('퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5종');
