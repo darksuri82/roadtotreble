@@ -46,6 +46,7 @@ import type { Player, SubPosition } from '../../types/player';
 import { MAX_INDIVIDUAL_ROLES } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
 import { buildPlayerCompetitionBreakdown } from '../../utils/playerLookup';
+import { FatigueChip } from '../common/FatigueChip';
 import { AcademyPanel } from '../common/AcademyPanel';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
@@ -944,6 +945,7 @@ export function SquadManagerModal({
                             {isFocused ? '✓ 육성' : '+ 육성'}
                           </button>
                         )}
+                        <FatigueChip condition={cond} />
                         {injured && cond?.injury && (
                           <span
                             title={getInjuryTooltip(cond.injury)}

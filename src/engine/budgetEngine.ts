@@ -115,10 +115,11 @@ export function computePlayerDraftCostM(
 export function classifyFfpTier(
   spentM: number,
   capM = DRAFT_BUDGET_CAP_M,
+  stage1Ratio = FFP_TIER1_MAX_EXCESS_RATIO,
 ): FfpTier {
   if (spentM <= capM) return 0;
   const excessRatio = (spentM - capM) / Math.max(1, capM);
-  if (excessRatio <= FFP_TIER1_MAX_EXCESS_RATIO + 1e-9) return 1;
+  if (excessRatio <= stage1Ratio + 1e-9) return 1;
   return 2;
 }
 
@@ -127,9 +128,13 @@ export function evaluateSquadBudget(
   options?: {
     capM?: number;
     previewPlayer?: Player | null;
+    /** v12.89.0: FFP stage 1 width of the club tier (default 15%) */
+    ffpStage1Ratio?: number;
   },
 ): SquadBudgetEvaluation {
   const capM = options?.capM ?? DRAFT_BUDGET_CAP_M;
+  const stage1Ratio = options?.ffpStage1Ratio ?? FFP_TIER1_MAX_EXCESS_RATIO;
+  const stage1Pct = Math.round(stage1Ratio * 100);
   const previewPlayer = options?.previewPlayer ?? null;
 
   const baseSpentM = squad.reduce(
@@ -145,14 +150,14 @@ export function evaluateSquadBudget(
   const excessPct =
     excessM > 0 ? Math.round((excessM / Math.max(1, capM)) * 1000) / 10 : 0;
   const usagePct = Math.round((spentM / Math.max(1, capM)) * 1000) / 10;
-  const ffpTier = classifyFfpTier(spentM, capM);
+  const ffpTier = classifyFfpTier(spentM, capM, stage1Ratio);
 
   const tierLabel =
     ffpTier === 0
       ? '예산 준수'
       : ffpTier === 1
-        ? `1단계 주의 (+1~${FFP_TIER1_MAX_OVERRUN_PCT}%)`
-        : `2단계 FFP 초과 (+${FFP_TIER1_MAX_OVERRUN_PCT}%↑)`;
+        ? `1단계 주의 (+1~${stage1Pct}%)`
+        : `2단계 FFP 초과 (+${stage1Pct}%↑)`;
 
   const chemPenalty =
     ffpTier === 2
@@ -288,8 +293,9 @@ export function isFfpEmbargoWindow(
 export function createSeasonBudgetState(
   squad: (Player | null)[],
   capM = DRAFT_BUDGET_CAP_M,
+  ffpStage1Ratio = FFP_TIER1_MAX_EXCESS_RATIO,
 ): SeasonBudgetState {
-  const ev = evaluateSquadBudget(squad, { capM });
+  const ev = evaluateSquadBudget(squad, { capM, ffpStage1Ratio });
   return {
     capM: ev.capM,
     initialSpentM: ev.spentM,
@@ -308,22 +314,26 @@ export function createSeasonBudgetState(
 }
 
 /**
- * Phase 1 Season 1 Opening Budget for Single Career / 3-Season Dynasty:
- * `opening transferCashM = €20M base opening grant + 100% draft remaining budget carryover`.
- * Stores `draftBudgetCarryover` and `openingGrantM` separately for opening briefing breakdown.
+ * Season 1 opening budget for a solo career / 3-season dynasty: base grant + unspent draft money.
+ * Stores `draftBudgetCarryover` and `openingGrantM` separately for the opening briefing breakdown.
+ * v12.89.0: club tiers pass their own grant, carry-over share and FFP width; without them the
+ * pre-tier rule applies (€14M grant, everything left over carries).
  */
 export function createOpeningSeasonBudgetState(
   squad: (Player | null)[],
   capM = DRAFT_BUDGET_CAP_M,
+  tierRules?: { openingGrantM: number; carryRate: number; ffpStage1Ratio: number },
 ): SeasonBudgetState {
-  const base = createSeasonBudgetState(squad, capM);
-  const carryover = Math.max(0, base.draftBudgetCarryover ?? base.transferCashM);
+  const base = createSeasonBudgetState(squad, capM, tierRules?.ffpStage1Ratio);
+  const unspent = Math.max(0, base.draftBudgetCarryover ?? base.transferCashM);
+  const carryover = Math.round(unspent * (tierRules?.carryRate ?? 1));
+  const grant = tierRules?.openingGrantM ?? SEASON1_BASE_OPENING_GRANT_M;
   return {
     ...base,
-    openingGrantM: SEASON1_BASE_OPENING_GRANT_M,
+    openingGrantM: grant,
     draftBudgetCarryover: carryover,
     inSeasonMatchRevenueM: 0,
-    transferCashM: SEASON1_BASE_OPENING_GRANT_M + carryover,
+    transferCashM: grant + carryover,
   };
 }
 

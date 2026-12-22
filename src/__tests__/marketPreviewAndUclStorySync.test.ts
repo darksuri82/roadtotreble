@@ -394,7 +394,8 @@ describe('v12.3.0: Market Squad/Chem Live Preview & UCL/Story Full Sync', () => 
       (p): p is Player => p !== null,
     );
     expect(uclSquadAfterCallUp.some((p) => p.id === uclYouth.id)).toBe(true);
-    expect(regUcl.season!.userReleasedFaIds).toContain(uclRelease1.id);
+    expect(regUcl.season!.userReleasedFaIds).not.toContain(uclRelease1.id);
+    expect(regUcl.season!.userDepartedSeasonById?.[uclRelease1.id]).toBe(1);
     expect(assertGlobalRosterIntegrity(regUcl).ok).toBe(true);
 
     // Sign Always-FA player during UCL

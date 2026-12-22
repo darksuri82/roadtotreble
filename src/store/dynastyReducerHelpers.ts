@@ -3,6 +3,7 @@ import {
   stripAwakeningFromOtherClubRosters,
   carryAwakeningProgressIntoNewSeason,
 } from '../engine/awakeningEngine';
+import type { ClubBusinessState } from '../types/clubBusiness';
 import type {
   AiOffseasonTransferLog,
   DepartedCorePlayerRecord,
@@ -13,6 +14,7 @@ import type {
   OffseasonStep,
   OffseasonWizardState,
   RivalBetrayalTransferEvent,
+  OffseasonFinanceSummary,
 } from '../types/dynasty';
 import type {
   ChemistryResult,
@@ -38,6 +40,8 @@ import {
   rollRealisticHijackBid,
 } from '../engine/cashTransferEngine';
 import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEngine';
+import { appendBusinessEvent } from '../engine/clubBusinessEngine';
+import { isClubTier } from '../engine/clubTierEngine';
 import { createDefaultManagerEventsState } from '../engine/conditionEngine';
 import { enforceSeasonWorldUniqueness } from '../engine/globalPlayerUniqueness';
 import {
@@ -94,7 +98,6 @@ import {
 import {
   ensureFaDramaShockSchedule,
   syncOrRotateAlwaysFaMarket,
-  signUserReleasedPlayerToAiClub,
 } from '../engine/alwaysFaMarketEngine';
 import { resetRoleDevForNewSeason } from '../engine/roleDevelopmentEngine';
 import {
@@ -125,6 +128,7 @@ import {
 import {
   addPlayerToFreeAgentPool,
   AI_CLUB_SQUAD_SIZE,
+  buildReleaseMessage,
   dedupeRosterPools,
   executeUserAcquireFromAiClub,
   executeUserReleaseToFa,
@@ -133,6 +137,7 @@ import {
   normalizeAllBig5ClubsTo16,
   OFFSEASON_MIN_SQUAD_SIZE,
   recordAcquiredInCurrentWindow,
+  registerUserReleasedPlayer,
   returnAllLoanedPlayersToOriginClubs,
   trimAiClubSurplusTo16,
 } from '../engine/rosterIntegrity';
@@ -147,6 +152,10 @@ import {
   spinTransferClubs,
 } from '../engine/transferEngine';
 import { stampTransferTiming } from '../engine/transferNewsTiming';
+import {
+  carryUserDeparturesToSeason,
+  getQuarantinedUserDepartedIds,
+} from '../engine/userDepartureEngine';
 import {
   didUserWinUcl,
   getUserUclResultLabel,
@@ -179,6 +188,7 @@ import {
 } from '../services/globalRankingService';
 import { createInitialTrackers } from '../types/legacy';
 import { josa } from '../utils/josa';
+import { createSeasonBusinessState } from './clubBusinessReducer';
 
 export function generateDynastyRunId(): string {
   const rand = Math.random().toString(36).slice(2, 8);
@@ -638,6 +648,7 @@ export function addPlayerToAiClubRoster(params: {
       movedPlayer.position,
       movedPlayer.id,
       AI_CLUB_SQUAD_SIZE,
+      getQuarantinedUserDepartedIds(scrubbedSeason),
     );
     evictedToFa.push(...trimmed.evicted);
     const optimized = reoptimizeAiClubRoster({
@@ -667,6 +678,7 @@ export function addPlayerToAiClubRoster(params: {
         movedPlayer.position,
         movedPlayer.id,
         AI_CLUB_SQUAD_SIZE,
+        getQuarantinedUserDepartedIds(scrubbedSeason),
       );
       evictedToFa.push(...trimmed.evicted);
       const optimized = reoptimizeAiClubRoster({
@@ -931,7 +943,18 @@ export function handleEnterDynastyOffseason(
     matchdayBreakdown,
     commercialRevenueM: season.pendingCommercialRevenueM ?? 0,
     commercialDecisionLogs: season.commercialDecisionLogs ?? [],
+    ...(season.clubBusiness && isClubTier(state.clubTier)
+      ? {
+          tierContext: {
+            tier: state.clubTier,
+            leagueId: season.leagueId,
+            reputation: season.clubBusiness.reputation,
+            debtM: season.clubBusiness.debtM,
+          },
+        }
+      : {}),
   });
+  const nextClubBusiness = settleBusinessForOffseason(season, finance);
 
   const prevSeasonSignedIds = Array.from(
     new Set([
@@ -1051,6 +1074,7 @@ export function handleEnterDynastyOffseason(
     ...evolution.nextRetiredIds,
     ...(season.freeAgentPool ?? []).map((p) => p.id),
     ...(season.releasedToFaIds ?? []),
+    ...getQuarantinedUserDepartedIds(season),
     ...nextAcademyYouth.map((p) => p.id),
   ]);
   for (const r of Object.values(evolution.nextUserAiRosters)) {
@@ -1080,6 +1104,7 @@ export function handleEnterDynastyOffseason(
     excludedPlayerIds: new Set<string>([
       ...postSquad.filter((p): p is Player => p !== null).map((p) => p.id),
       ...evolution.nextRetiredIds,
+      ...getQuarantinedUserDepartedIds(season),
     ]),
     rng,
   });
@@ -1209,6 +1234,7 @@ export function handleEnterDynastyOffseason(
       budgetState: nextBudget,
       playerConditions: {},
       acquiredInCurrentWindowIds: [],
+      ...(nextClubBusiness ? { clubBusiness: nextClubBusiness } : {}),
     },
     dynasty: {
       ...baseDynasty,
@@ -1244,6 +1270,36 @@ export function handleEnterDynastyOffseason(
         }
       : {}),
   };
+}
+
+/** Board verdict and unpaid deficit, written on the desk the club keeps through the summer. */
+function settleBusinessForOffseason(
+  season: SeasonState,
+  finance: OffseasonFinanceSummary,
+): ClubBusinessState | undefined {
+  const biz = season.clubBusiness;
+  const review = finance.boardReview;
+  if (!biz || !review) return biz;
+  return appendBusinessEvent(
+    {
+      ...biz,
+      reputation: review.reputationAfter,
+      debtM: finance.debtCarriedM ?? 0,
+      offers: [],
+      offersRound: null,
+      scoutProspects: [],
+      youthOffers: [],
+    },
+    {
+      kind: 'board_review',
+      round: season.totalRounds,
+      sender: '이사회',
+      title: review.met ? '시즌 목표 달성' : '시즌 목표 미달',
+      body: `목표 ${review.targetLabel} · 최종 ${review.finalRank}위. 지원금 €${review.grantM}M을 배정합니다.`,
+      cashDeltaM: review.grantM,
+      tone: review.met ? 'positive' : 'negative',
+    },
+  );
 }
 
 export function handleOffseasonSetStep(
@@ -1325,16 +1381,9 @@ export function handleOffseasonDecideExpiringContract(
   const removed = removePlayerFromSquadById(state.starters, state.bench, playerId);
   const departedPlayer = removed.removed ?? targetPlayer;
 
-  // Phase 1 Global Roster Integrity: Contract-expired departures go straight into freeAgentPool (never deleted or duplicated)
-  const pooledSeason = addPlayerToFreeAgentPool(state.season, departedPlayer);
-  // v12.88 ...and then really sign for a Big-5 club, as the Step 2 copy says (re-signing him from
-  // Step 4 "최근 방출" used to cost less than the renewal)
-  const signedAway = signUserReleasedPlayerToAiClub(
-    { ...state, starters: removed.starters, bench: removed.bench, season: pooledSeason },
-    departedPlayer,
-    `s${off.targetSeasonNumber}`,
-  );
-  const nextSeason = signedAway.season ?? pooledSeason;
+  // v12.88/v12.89 He really signs for another Big-5 club, as the Step 2 copy says, and never shows up
+  // in the user's own free-agent market (re-signing him there used to cost less than the renewal)
+  const nextSeason = registerUserReleasedPlayer(state, state.season, departedPlayer);
 
   const prevSnap = state.dynasty.seasonSnapshots[state.dynasty.seasonSnapshots.length - 1];
   const wonTrophy = Boolean(prevSnap && prevSnap.trophies.length > 0);
@@ -1814,7 +1863,7 @@ export function handleOffseasonDecideYouth(
     nextStarters = removed.starters;
     nextBench = removed.bench;
     if (nextSeason && removed.removed) {
-      nextSeason = addPlayerToFreeAgentPool(nextSeason, removed.removed);
+      nextSeason = registerUserReleasedPlayer(state, nextSeason, removed.removed);
     }
   }
 
@@ -1875,6 +1924,7 @@ export function handleOffseasonSpinSummerClubs(
   const excludeIds = new Set<string>([
     ...ownedIds,
     ...state.dynasty.retiredPlayerIds,
+    ...getQuarantinedUserDepartedIds(season),
   ]);
 
   const userRank = getUserRank(season.standings, USER_CLUB_ID);
@@ -3261,7 +3311,7 @@ export function handleOffseasonReleaseToFa(
       offseason: {
         ...off,
         bigClubBids: off.bigClubBids.filter((b) => b.player.id !== playerId),
-        summerLastMessage: `${res.releasedPlayer.name} 선수를 방출했습니다. 자유계약(FA) 풀에 등록되었습니다.`,
+        summerLastMessage: buildReleaseMessage(res.state.season, res.releasedPlayer),
       },
     },
   };
@@ -3553,6 +3603,10 @@ export function handleStartNextDynastySeason(
         ...(state.dynasty.userReleasedFaIds ?? []),
       ]),
     ),
+    userDepartedSeasonById: carryUserDeparturesToSeason(
+      prevSeason.userDepartedSeasonById,
+      off.targetSeasonNumber,
+    ),
     loanedIn: [],
     academyYouth: (prevSeason.academyYouth ?? state.dynasty.academyYouth ?? []).map((p) =>
       resetYouthPlayerForNewSeason(normalizeHomegrownYouthPlayer(p, youthNormCtx)),
@@ -3687,6 +3741,10 @@ export function handleStartNextDynastySeason(
     faDramaShockHints: [],
     youthMatchGrowthEvents: [],
     youthMatchUpdatedById: undefined,
+    clubBusiness: createSeasonBusinessState(state, off.targetSeasonNumber, {
+      reputation: prevSeason.clubBusiness?.reputation,
+      debtM: prevSeason.clubBusiness?.debtM,
+    }),
     roleFamiliarity: prevSeason.roleFamiliarity ? { ...prevSeason.roleFamiliarity } : {},
     roleDevUpdatedById: undefined,
     lastPostMatchTacticsReport: null,
@@ -3934,6 +3992,7 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     ruleEra: GLOBAL_DYNASTY_RULE_ERA,
     completedAt: new Date().toISOString(),
     fullFiveLeaguePool: dynasty.season1FullFiveLeaguePool,
+    ...(isClubTier(state.clubTier) ? { clubTier: state.clubTier } : {}),
     userClub: { ...state.userClub },
     managerName: state.manager.name,
     managerAvatar: { ...state.manager.avatar },

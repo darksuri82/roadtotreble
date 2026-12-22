@@ -384,7 +384,7 @@ describe('Phase 1 Cash Transfer System & Global Roster Integrity', () => {
     expect([...st.starters, ...st.bench].filter(Boolean).length).toBe(17);
     expect(assertGlobalRosterIntegrity(st).ok).toBe(true);
 
-    // ── E) Release 1 non-loaned outfield player -> MUST register in freeAgentPool (17 -> 16) ──
+    // ── E) Release 1 non-loaned outfield player -> joins another club, never the user's own FA pool (17 -> 16, v12.89) ──
     const releaseCandidate = [...st.starters, ...st.bench].find(
       (p): p is Player =>
         p !== null && !p.isLoanedIn && p.position !== 'GK',
@@ -396,7 +396,8 @@ describe('Phase 1 Cash Transfer System & Global Roster Integrity', () => {
     expect([...st.starters, ...st.bench].filter(Boolean).length).toBe(16);
     expect(
       st.season!.freeAgentPool?.some((p) => p.id === releaseCandidate.id),
-    ).toBe(true);
+    ).toBe(false);
+    expect(st.season!.userDepartedSeasonById?.[releaseCandidate.id]).toBe(1);
     expect(assertGlobalRosterIntegrity(st).ok).toBe(true);
 
     // ── F) Sole GK protection on user squad ──

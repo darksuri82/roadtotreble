@@ -354,7 +354,10 @@ describe('v12.83 screens and motion', () => {
     expect(seasonDashboardSrc).toContain('SEASON_TAB_ORDER');
     expect(seasonDashboardSrc).toContain('seg-underline');
     expect(seasonDashboardSrc).toContain('TAB_SLIDE_CLASS');
-    expect(seasonDashboardSrc).toContain("showNewsTab ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'");
+    // story mode: 3 cells; solo: 4, plus the v12.89 club office in tier careers
+    expect(seasonDashboardSrc).toMatch(
+      /!showNewsTab\s+\? 'grid-cols-3'\s+: season\.clubBusiness\s+\? 'grid-cols-2 sm:grid-cols-5'\s+: 'grid-cols-2 sm:grid-cols-4'/,
+    );
   });
 
   it('18) the motion block moves transform / opacity only, within 280ms, and turns off with reduced motion', () => {

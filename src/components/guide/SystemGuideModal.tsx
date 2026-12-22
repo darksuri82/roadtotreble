@@ -60,6 +60,7 @@ import {
   WINTER_MAX_ACQUISITIONS,
   WINTER_MAX_LOANS,
 } from '../../engine/budgetEngine';
+import { CLUB_TIER_PROFILES, computeTierLeaguePrizeM } from '../../engine/clubTierEngine';
 import {
   COMPLEMENTARY_STYLE_PAIRS,
   ELITE_PAIR_MIN_OVR,
@@ -178,6 +179,7 @@ import {
 } from '../../types/tactics';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { AttributeRoutesGuideContent } from './AttributeRoutesGuideContent';
+import { GuideClubTierSection } from './GuideClubTierSection';
 import {
   GUIDE_TAB_LABELS,
   GUIDE_TAB_SECTIONS,
@@ -325,6 +327,8 @@ export function SystemGuideContent({
       {/* ===================================================================== */}
       {tab === 'budget' && (
         <div className="space-y-3.5 pb-2 text-xs leading-relaxed text-slate-300">
+          <GuideClubTierSection />
+
           {/* 1-1. Roulette Draft & Free Bench */}
           <div
             id="guide-budget-draft"
@@ -481,7 +485,7 @@ export function SystemGuideContent({
                       겨울 영입 최대 {WINTER_MAX_ACQUISITIONS}건 (임대 최대 {WINTER_MAX_LOANS}건)
                     </td>
                     <td className="px-2.5 py-2 text-slate-300 whitespace-nowrap">
-                      페널티 없음 · 기본 €{SEASON1_BASE_OPENING_GRANT_M}M + 잔액 100% 이월
+                      페널티 없음 · 개막 지원금 + 드래프트 잔액 이월
                     </td>
                     <td className="px-2.5 py-2 font-bold text-emerald-300 whitespace-nowrap">
                       ×1.00 (0%)
@@ -525,7 +529,9 @@ export function SystemGuideContent({
               </table>
             </div>
             <div className="text-[10.5px] text-slate-400">
-              • FFP 1·2단계는 드래프트 잔여 예산 이월이 <strong className="text-slate-200">€0M</strong>(기본 개막 지원금 €{SEASON1_BASE_OPENING_GRANT_M}M은 지급)이며,
+              • 위 표의 금액은 빅클럽 기준입니다. 1단계 허용 폭은 중위권 클럽 +{Math.round(CLUB_TIER_PROFILES.mid.ffpStage1Ratio * 100)}%, 스몰클럽 +{Math.round(CLUB_TIER_PROFILES.small.ffpStage1Ratio * 100)}%입니다.
+              <br />
+              • FFP 1·2단계는 드래프트 잔여 예산 이월이 <strong className="text-slate-200">€0M</strong>(개막 지원금은 지급)이며,
               반환점 <strong className="text-emerald-300">수석 코치 1명 선임</strong>은 FFP와 무관하게 정상 허용됩니다.
               (멀티리그는 기존 3창 기준: 정상 각 {ATTEMPTS_PER_WINDOW}회 · 1단계 {FFP_TIER1_WINDOW1_MAX_ATTEMPTS}/{FFP_TIER1_WINDOW2_MAX_ATTEMPTS}/{FFP_TIER1_WINDOW3_MAX_ATTEMPTS}회 · 2단계 {FFP_TIER2_WINDOW1_MAX_ATTEMPTS}/{FFP_TIER2_WINDOW2_MAX_ATTEMPTS}/{FFP_TIER2_WINDOW3_MAX_ATTEMPTS}회 · UCL {FFP_UCL_SPECIAL_MAX_ATTEMPTS}회)
             </div>
@@ -537,16 +543,16 @@ export function SystemGuideContent({
             className="scroll-mt-2 border-t border-line pt-3.5"
           >
             <div className="hud-title text-[13px] mb-2">
-              개막 지원금 €{SEASON1_BASE_OPENING_GRANT_M}M + 잔여 예산 100% 이월 &amp; 경기 수익
+              개막 지원금 + 드래프트 잔액 이월 &amp; 경기 수익
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-[11px] tabular-nums">
               <div className="rounded-md bg-emerald-500/8 p-2.5">
                 <div className="font-bold text-emerald-300">시즌 1 개막 자금</div>
                 <div className="mt-0.5 text-slate-200">
-                  기본 €{SEASON1_BASE_OPENING_GRANT_M}M + 드래프트 잔액 100%
+                  체급별 지원금 + 드래프트 잔액 {Math.round(CLUB_TIER_PROFILES.small.draftCarryRate * 100)}%
                 </div>
                 <div className="text-[10px] text-slate-400">
-                  전반기 리그·컵 승리·홈 수익으로 추가 축적
+                  멀티리그는 기본 €{SEASON1_BASE_OPENING_GRANT_M}M + 잔액 100%
                 </div>
               </div>
               <div className="rounded-md bg-sky-500/8 p-2.5">
@@ -1335,8 +1341,8 @@ export function SystemGuideContent({
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[10.5px]">
               <div className="rounded-md bg-rose-500/8 px-3 py-2 text-slate-300">
-                <strong className="text-rose-300">전역 선수 고유성 &amp; 방출→FA 파이프라인:</strong>{' '}
-                방출·재계약 결렬 선수는 삭제되지 않고 즉시 <strong className="text-white">자유계약(FA) 풀</strong>에 등록되며, 5대 리그 모든 구단이 항상 16인 규격을 유지합니다(우리 팀·상대 구단 모두 유일한 GK 보호 잠금).
+                <strong className="text-rose-300">떠나보낸 선수의 행선지:</strong>{' '}
+                방출·재계약 결렬·매각 선수는 실력에 맞는 다른 구단으로 떠나고, <strong className="text-white">그 시즌과 다음 시즌이 끝날 때까지</strong> FA·바겐세일·임대·보스만 명단에 다시 나오지 않습니다(정가 영입은 가능). 5대 리그 모든 구단이 항상 16인 규격을 유지합니다(우리 팀·상대 구단 모두 유일한 GK 보호 잠금).
               </div>
               <div className="rounded-md bg-sky-500/8 px-3 py-2 text-slate-300">
                 <strong className="text-sky-300">신규 영입 적응기 &amp; 구단별 스탯 분리:</strong>{' '}
@@ -1360,7 +1366,7 @@ export function SystemGuideContent({
                 • <strong className="text-sky-300">오프시즌 여름 이적시장 &amp; 4탭 [스쿼드 · 전술] / 당해 시장 재매각 방지:</strong> 6개월 임대 선수가 최우선으로 원소속 구단에 복귀한 뒤, 겨울·여름 모두 4탭 구조(<strong className="text-white">마켓 특집 · 5대 리그 탐색 · 매각/오퍼 · 스쿼드/전술</strong>)로 시장을 나가지 않고도 포메이션·선발/벤치·전술을 즉시 정비할 수 있습니다. 오프시즌 여름 시장에서도 최소 11명까지 현금 매각·방출이 전면 개방되며(마감 전 16명+GK 1명+ 충족 필수), 당해 시장·FA에서 방금 영입한 선수는 시장 마감 전 현금 재매각이 잠금(<strong className="text-amber-300">€0 방출은 허용</strong>)됩니다.
               </div>
               <div>
-                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]) · 빅클럽 불화 계약 해지 FA &amp; 누르면 열리는 피치 프리뷰:</strong> 정규 리그·UCL·스토리·겨울 FA 풀 전 경로가 단일 규격으로 연동됩니다. 일반 FA는 <strong className="text-slate-100">OVR 72~79(계약금 €2~8M)</strong>, 32세+ 노장 베테랑(최대 1~2명)은 <strong className="text-sky-300">OVR 80~81(€6~12M)</strong>로 제한되며, <strong className="text-emerald-300">€0 무료 영입은 OVR 72~76</strong>만 허용됩니다(시즌당 최대 2명 · FFP 2단계 허용). OVR 82+ 신규 FA는 시즌 중 2~3R 전 뉴스 예고 후 풀리는 <strong className="text-rose-300">라커룸 불화 계약 해지(동시 최대 1명 · OVR 83~86 · 계약금 €16M~€26M · 초기 사기 -2)</strong>만 예외 허용되며, <strong className="text-amber-300">[최근 방출] OVR 82+ 선수</strong>도 시장가 35~45%(최소 €14M+) 계약금이 적용됩니다. 이적시장·FA 우측 피치는 기본으로 <strong className="text-sky-300">현재 내 원본 포메이션</strong>을 보여 주며, 교체할 내 선수를 누르면 본편과 동일한 시너지선 프리뷰가 활성화됩니다.
+                • <strong className="text-emerald-300">상시 자유계약(FA) 시장 ([FA 영입]) · 빅클럽 불화 계약 해지 FA &amp; 누르면 열리는 피치 프리뷰:</strong> 정규 리그·UCL·스토리·겨울 FA 풀 전 경로가 단일 규격으로 연동됩니다. 일반 FA는 <strong className="text-slate-100">OVR 72~79(계약금 €2~8M)</strong>, 32세+ 노장 베테랑(최대 1~2명)은 <strong className="text-sky-300">OVR 80~81(€6~12M)</strong>로 제한되며, <strong className="text-emerald-300">€0 무료 영입은 OVR 72~76</strong>만 허용됩니다(시즌당 최대 2명 · FFP 2단계 허용). OVR 82+ 신규 FA는 시즌 중 2~3R 전 뉴스 예고 후 풀리는 <strong className="text-rose-300">라커룸 불화 계약 해지(동시 최대 1명 · OVR 83~86 · 계약금 €16M~€26M · 초기 사기 -2)</strong>만 예외 허용되며, 다른 구단이 내보낸 <strong className="text-amber-300">[최근 방출] OVR 82+ 선수</strong>도 시장가 35~45%(최소 €14M+) 계약금이 적용됩니다. 이적시장·FA 우측 피치는 기본으로 <strong className="text-sky-300">현재 내 원본 포메이션</strong>을 보여 주며, 교체할 내 선수를 누르면 본편과 동일한 시너지선 프리뷰가 활성화됩니다.
               </div>
               <div>
                 • <strong className="text-amber-300">이적시장 예고 뉴스:</strong> 겨울 개장 4~5R 전(14~18R / 분데스리가 12~16R)과 시즌 막판 여름 개장 전(33~37R / 29~33R)에 실제 바겐세일 후보·빅클럽 거액 오퍼 대상을 미리 정해 두고, 📰 뉴스·커뮤에 불만·방출설 및 스카우트 파견 기사를 사전 보도합니다.
@@ -1766,9 +1772,9 @@ export function SystemGuideContent({
                 <div className="rounded-md bg-canvas p-2.5 space-y-1">
                   <div className="font-bold text-white">2단계 · 3대 구단 재정 정산 · 계약 만료(재계약 / FA) · 코치 교체</div>
                   <div className="text-slate-300">
-                    <strong className="text-emerald-300">① 현실화된 대회 상금</strong>(리그 우승 €172M · 컵 우승 €36M · UCL 리그 페이즈 보너스 + 우승 €82M) +{' '}
+                    <strong className="text-emerald-300">① 현실화된 대회 상금</strong>(리그 우승 €{computeTierLeaguePrizeM(1, 20)}M · 최하위 €{computeTierLeaguePrizeM(20, 20)}M · 컵 우승 €36M · UCL 리그 페이즈 보너스 + 우승 €82M) +{' '}
                     <strong className="text-amber-300">② 티켓·관중 흥행 수익</strong>(€8~30M: 빅매치·컵/UCL 홈·다득점 화력·스타 파워 연동) +{' '}
-                    <strong className="text-sky-300">③ 구단 경영·스폰서·투자 이연 정산</strong>을 합산해 직전 시즌 16인 <strong className="text-rose-200">OVR 누진 유지비(16~30% · OVR 85+ 누진, 각성 상승분 50% 감면)</strong>를 정산합니다(이월 상한 €320M · 적자 €0M 하한 보호).
+                    <strong className="text-sky-300">③ 구단 경영·스폰서·투자 이연 정산</strong>을 합산해 직전 시즌 16인 <strong className="text-rose-200">OVR 누진 유지비(16~30% · OVR 85+ 누진, 각성 상승분 50% 감면)</strong>를 정산합니다(이월 상한 €320M). 체급이 있는 커리어는 여기에 <strong className="text-white">기본 스폰서 · 이사회 지원금 · 구단주 유지비 분담</strong>이 더해지고, 적자는 이월 잔금에서 빠진 뒤 모자라면 다음 시즌 수입에서 먼저 갚습니다.
                     클래식 전원 + 즉시전력 영입생·핵심 에이스·출전 불만 백업/베테랑 등 <strong className="text-amber-300">3~5명 계약 만료</strong>: 재계약비는 OVR 누진 시장가치 48~90%(직접 각성 <strong className="text-emerald-300">충성도 -30%</strong>, 출전 불만 <strong className="text-rose-300">+20%</strong>).
                     모든 선수 매각에는 <strong className="text-amber-200">이적 수수료 15%</strong>(실수령 85%)가 정산되며, FA·할인 영입 1시즌 내 재매각 시 <strong className="text-rose-200">단기 감가(-15~20%)</strong>가 적용됩니다. 재계약 전인 계약 만료 선수는 구단마다 값을 깎습니다(매물 제안 <strong className="text-amber-200">15~45%</strong> · 10%는 만료 무시, 빅클럽 20~40% · 25%는 만료에도 거액).
                     FA 방출 선수는 <strong className="text-rose-300">경쟁 빅클럽에 입단</strong>합니다(성골 유스 OVR 84↓ 무료 · 85+ 50% 우대, U21·OVR 80↓·유일 GK 보호). 또한 <strong className="text-amber-200">[선수 판매]</strong>로 원하는 선수를 매물 등록하면 <strong className="text-white">3초 대기 후 0~3건의 현금 러브콜</strong>이 도착하며, <strong className="text-sky-300">수석 코치 3택1 재선임</strong>도 진행합니다.
@@ -1786,7 +1792,7 @@ export function SystemGuideContent({
                   <div className="font-bold text-white">4단계 · 여름 이적시장 (4탭 현금 영입/매각 · [스쿼드 · 전술] · FA)</div>
                   <div className="text-slate-300">
                     겨울 시장과 동일한 4탭 구조(여름 오프시즌 정가 · 최소 11명까지 현금 매각/방출 전면 개방 · 최대 18명 유동 · 마감 시 16명+GK 1명+)로 리빌딩하며, <strong className="text-violet-300">[스쿼드 · 전술]</strong> 탭에서 포메이션·라인업·전술까지 바로 정비하고 개막할 수 있습니다.
-                    재계약 결렬·방출 선수가 합류한 <strong className="text-emerald-300">자유계약 FA 풀</strong>(예산 부족 &amp; 15명 이하 시 €0 긴급 FA 자동 활성화)과 <strong className="text-sky-300">타 구단 {transferClubCount}곳 전수 탐색</strong>, 프리시즌 적응기 1경기 완화가 적용됩니다.
+                    다른 구단에서 풀린 선수가 모인 <strong className="text-emerald-300">자유계약 FA 풀</strong>(예산 부족 &amp; 15명 이하 시 €0 긴급 FA 자동 활성화)과 <strong className="text-sky-300">타 구단 {transferClubCount}곳 전수 탐색</strong>, 프리시즌 적응기 1경기 완화가 적용됩니다. 내 구단을 떠난 선수는 그 오프시즌과 다음 시즌이 끝날 때까지 FA에 나오지 않으며, 새 소속 구단에서 정가로만 다시 데려올 수 있습니다.
                   </div>
                 </div>
               </div>
@@ -1894,7 +1900,7 @@ export function SystemGuideContent({
                 • <strong className="text-amber-200">글로벌 왕조 랭킹 (3시즌 완주 전용):</strong> 3시즌을 완주한 커리어는 별도 왕조 테이블에서 <strong className="text-white">주간 왕조 TOP {GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}(매주 월 00:00 KST 초기화)</strong>과 <strong className="text-amber-200">역대 왕조 TOP {GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}(영구 누적)</strong>에 동시 도전합니다.
               </div>
               <div>
-                • <strong className="text-rose-300">공정성 기준:</strong> 드래프트 설정(시즌 1)에서 <strong className="text-slate-200">5대 리그 풀을 모두 체크</strong>한 정상 커리어만 글로벌 단일·왕조 랭킹에 제출할 수 있습니다(스토리 모드·부분 풀은 개인 아카이브 보관 전용).
+                • <strong className="text-rose-300">공정성 기준:</strong> 드래프트 설정(시즌 1)에서 <strong className="text-amber-200">스몰클럽</strong>을 고르고 <strong className="text-slate-200">5대 리그 풀을 모두 체크</strong>한 커리어만 글로벌 단일·왕조 랭킹에 등재됩니다. 중위권·빅클럽·스토리 모드·부분 풀 기록은 내 명예의 전당에 보관됩니다. 랭킹의 <strong className="text-slate-300">[이전 규정]</strong> 표시는 체급 규정이 생기기 전 기록입니다.
               </div>
             </div>
           </div>
@@ -1923,7 +1929,7 @@ export function SystemGuideContent({
                 • <strong className="text-sky-200">새 선수 배치:</strong> 영입 · 임대 · 유스 콜업 · 트레이드 선수는 같은 포지션 → 비슷한 포지션 → 같은 라인 순서로 빈자리에 들어가고, 맞는 자리가 없으면 벤치로 갑니다. 골키퍼 자리는 항상 골키퍼가 채웁니다.
               </div>
               <div>
-                • <strong className="text-sky-200">자동 라인업 · 자동 드래프트:</strong> 자동 라인업은 뛸 수 없는 부상자를 빼고 개별 역할 적합도를 조금 더 봅니다. 자동 드래프트는 남은 슬롯마다 최소 금액을 남겨 예산 €{DRAFT_BUDGET_CAP_M}M을 넘기지 않습니다. 명단을 채우려고 만든 선수에는 [가상] 표시가 붙고 OVR은 79를 넘지 않습니다.
+                • <strong className="text-sky-200">자동 라인업 · 자동 드래프트:</strong> 자동 라인업은 뛸 수 없는 부상자를 빼고 개별 역할 적합도를 조금 더 봅니다. 자동 드래프트는 남은 슬롯마다 최소 금액을 남겨 드래프트 예산(체급별 €{CLUB_TIER_PROFILES.small.draftCapM}M · €{CLUB_TIER_PROFILES.mid.draftCapM}M · €{CLUB_TIER_PROFILES.big.draftCapM}M)을 넘기지 않습니다. 명단을 채우려고 만든 선수에는 [가상] 표시가 붙고 OVR은 79를 넘지 않습니다.
               </div>
               <div>
                 • <strong className="text-rose-300">확인 단계:</strong> 영입 · 임대는 이적료 · 잔액 · 스쿼드 인원을 보여 주는 확인 시트에서 확정하고, 코치 영입 · 스토리 삭제 · 재도전 · 새 커리어 시작은 두 번 눌러야 실행됩니다. 이적시장 팝업의 X와 휴대폰 뒤로가기는 시장을 [이적] 탭으로 접기만 합니다.

@@ -13,6 +13,7 @@ import {
   useModalEscape,
   useTabSwipeAndKeys,
 } from '../../hooks/useTabSwipeAndKeys';
+import type { ClubTier } from '../../types/clubBusiness';
 import type {
   DynastyBestXiSlot,
   DynastyGrade,
@@ -30,6 +31,7 @@ import {
 import type { LeagueId } from '../../types/league';
 import type { Player, Position } from '../../types/player';
 import { formatDecimal2, formatSignedInt } from '../../utils/numberFormat';
+import { ClubTierBadge, PreviousRuleBadge } from '../club/ClubTierBadge';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { JerseySvg } from '../common/JerseySvg';
 import {
@@ -57,6 +59,8 @@ const HOF_TABS: ReadonlyArray<{ id: DynastyHallOfFameTabId; label: string }> = [
 export interface DynastyHallOfFameViewProps {
   id: string;
   rank?: number;
+  clubTier?: ClubTier;
+  previousRule?: boolean;
   grade: DynastyGrade;
   dynastyScore: number;
   clubProfile: UserClubProfile;
@@ -579,6 +583,8 @@ export function DynastyHallOfFameView(props: DynastyHallOfFameViewProps) {
                   <h3 className="truncate text-sm sm:text-lg font-black text-white">
                     {props.clubProfile.name} 왕조 명예의 전당
                   </h3>
+                  {props.clubTier && <ClubTierBadge tier={props.clubTier} />}
+                  {props.previousRule && <PreviousRuleBadge />}
                   {props.hasLeagueThreepeat && (
                     <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-1.5 py-px text-[9.5px] font-extrabold text-emerald-200 whitespace-nowrap">
                       리그 쓰리핏

@@ -117,6 +117,10 @@ export interface ManagerEventSelectionInput {
   /** v11.4.0: Strictly opt-in (true ONLY in Solo Career/Dynasty; false in Story Mode & Multiplayer) */
   allowCommercialEvents?: boolean;
   commercialEventsTriggeredCount?: number;
+  /** v12.89.0: tier careers earn on their own errands, so fewer offers fall into their lap */
+  commercialMaxPerSeason?: number;
+  /** v12.89.0: tier careers stay on football business (no bonds, no start-up shares) */
+  excludedCommercialIds?: readonly string[];
   matchesSinceLastCommercialEvent?: number;
   dynastyUsedCommercialIds?: string[];
   matchesPlayed?: number;
@@ -506,6 +510,8 @@ export function pickNextManagerEvent(
     recentInjuryJustOccurred = false,
     allowCommercialEvents = false,
     commercialEventsTriggeredCount = 0,
+    commercialMaxPerSeason = COMMERCIAL_EVENT_MAX_PER_SEASON,
+    excludedCommercialIds = [],
     matchesSinceLastCommercialEvent = 99,
     dynastyUsedCommercialIds = [],
     matchesPlayed = 10,
@@ -737,17 +743,16 @@ export function pickNextManagerEvent(
   if (
     allowCommercialEvents &&
     matchesPlayed >= 3 &&
-    commercialEventsTriggeredCount < COMMERCIAL_EVENT_MAX_PER_SEASON &&
+    commercialEventsTriggeredCount < commercialMaxPerSeason &&
     matchesSinceLastCommercialEvent >= COMMERCIAL_EVENT_MIN_MATCH_GAP
   ) {
     const dynastyUsedSet = new Set([...usedSet, ...dynastyUsedCommercialIds]);
-    const freshCommercial = COMMERCIAL_MANAGER_EVENTS.filter(
-      (e) => !dynastyUsedSet.has(e.id),
-    );
+    const allowedCommercial = COMMERCIAL_MANAGER_EVENTS.filter((e) => !excludedCommercialIds.includes(e.id));
+    const freshCommercial = allowedCommercial.filter((e) => !dynastyUsedSet.has(e.id));
     const commercialPool =
       freshCommercial.length > 0
         ? freshCommercial
-        : COMMERCIAL_MANAGER_EVENTS.filter((e) => !usedSet.has(e.id));
+        : allowedCommercial.filter((e) => !usedSet.has(e.id));
 
     if (commercialPool.length > 0) {
       const replaceRate =

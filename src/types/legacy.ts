@@ -144,6 +144,8 @@ export interface HallOfFameEntry {
   draftLeaguePool?: LeagueId[];
   /** Explicit flag indicating whether all 5 European major leagues were enabled in the draft pool */
   fullFiveLeaguePool?: boolean;
+  /** v12.89.0: club tier of the career (absent on older records, which played on big-club money) */
+  clubTier?: import('./clubBusiness').ClubTier;
   /** Non-empty only if an entry originated from Story Mode (always blocked from global daily rankings) */
   storyScenarioId?: string;
   userClub: UserClubProfile;
@@ -227,6 +229,8 @@ export interface GlobalSquadSnapshotPlayer {
 export interface GlobalSquadSnapshot {
   ruleEra?: string;
   fullFiveLeaguePool?: boolean;
+  /** v12.89.0: global boards take 'small' only; rows without it were set under the previous rule */
+  clubTier?: import('./clubBusiness').ClubTier;
   staffCoachId?: import('./game').StaffCoachId | null;
   teamStory?: TeamSeasonStory;
   /** Optional 3-season Dynasty narrative & trophy cabinet persisted inside JSONB without SQL schema changes */

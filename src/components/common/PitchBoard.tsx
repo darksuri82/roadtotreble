@@ -42,6 +42,7 @@ import {
   ROLE_CHIP_SHORT_LABELS,
   ROLE_PITCH_CHIP_CLS,
 } from '../tactics/playerTacticsUiMeta';
+import { FatigueChip } from './FatigueChip';
 import { CountryFlagSvg } from './CountryFlagSvg';
 import { InfoHelpButton } from './InfoHelpButton';
 import { ManagerFitBadge } from './ManagerFitBadge';
@@ -1310,8 +1311,9 @@ export const PitchBoard = memo(function PitchBoard({
                       const mTier = cond ? getMoraleTier(cond.morale) : 'normal';
                       return (
                         <>
-                          {(injured || mTier === 'ecstatic' || mTier === 'frozen') && (
+                          {(injured || mTier === 'ecstatic' || mTier === 'frozen' || (cond?.fatigueMatches ?? 0) > 0) && (
                             <div className="absolute -bottom-2 -right-1.5 z-30 flex items-center gap-0.5 rounded bg-canvas/95 px-0.5 py-0.5 border border-line-strong shadow">
+                              <FatigueChip condition={cond} compact />
                               {injured && cond?.injury && (
                                 <PixelStatusIcon
                                   variant="injury"
@@ -2003,6 +2005,7 @@ export const PitchBoard = memo(function PitchBoard({
                               nationality={player.nationality}
                               size="xs"
                             />
+                            <FatigueChip condition={cond} compact />
                             {injured && cond?.injury && (
                               <PixelStatusIcon
                                 variant="injury"

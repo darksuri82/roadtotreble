@@ -21,6 +21,8 @@ export const GUIDE_TAB_LABELS: Record<GuideTabId, string> = {
 /** Jump anchors inside each guidebook tab (the ids live on the guide's section headings). */
 export const GUIDE_TAB_SECTIONS: Record<GuideTabId, { id: string; label: string }[]> = {
   budget: [
+    { id: 'guide-budget-tier', label: '구단 체급' },
+    { id: 'guide-budget-business', label: '구단 업무·스폰서' },
     { id: 'guide-budget-draft', label: '3구단 룰렛·자유 벤치' },
     { id: 'guide-budget-cost', label: 'OVR 몸값·클래식 균일가' },
     { id: 'guide-budget-ffp', label: 'FFP 1·2단계 제재' },

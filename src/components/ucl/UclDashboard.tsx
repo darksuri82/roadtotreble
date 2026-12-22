@@ -1479,7 +1479,7 @@ export function UclDashboard() {
                       id="ucl-always-fa-btn"
                       type="button"
                       onClick={() => setAlwaysFaOpen(true)}
-                      title="상시 자유계약(FA) 시장 열기 (시즌 남은 FA 한도 공유 · 방출 선수 즉시 노출)"
+                      title="상시 자유계약(FA) 시장 열기 (시즌 남은 FA 한도 공유)"
                       className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/[0.08] px-2.5 py-2 text-[11.5px] sm:text-xs font-bold text-emerald-200 transition-colors duration-150 cursor-pointer touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-emerald-500/18 hover:text-emerald-100"
                     >
                       <UserCheck className="w-3.5 h-3.5 text-emerald-300 shrink-0" />

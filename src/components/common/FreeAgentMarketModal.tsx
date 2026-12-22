@@ -1479,7 +1479,7 @@ export function FreeAgentMarketModal({
                   : `계약금 €${signedReceipt.bonusM}M`}
                 )
                 {signedReceipt.releasedName
-                  ? ` · ${signedReceipt.releasedName} [최근 방출] 이동`
+                  ? ` · ${signedReceipt.releasedName} 방출`
                   : ''}
               </span>
             </div>

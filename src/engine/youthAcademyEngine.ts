@@ -27,11 +27,11 @@ import {
 import { appendPlayerGrowthLog, buildPlayerGrowthDiffEntry } from './growthLogEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
 import {
-  addPlayerToFreeAgentPool,
   dedupeRosterPools,
   FLUID_MAX_SQUAD_SIZE,
   insertPlayerIntoFluidSquad,
   isSoleClubGoalkeeper,
+  registerUserReleasedPlayer,
   removePlayerFromFluidSquad,
 } from './rosterIntegrity';
 
@@ -2549,7 +2549,7 @@ export function buildYouthAcademyCandidatesFromPool(params: {
  * Atomic Anytime (€0) Homegrown Youth Call-Up:
  * - If squad <= 15 (e.g., during transfer market or offseason vacancies): promotes directly into empty slot at €0.
  * - If squad >= 16 (normal 16-man roster): swaps out 1 chosen non-loaned, non-sole-GK 1st-team player ->
- *   that released player IMMEDIATELY enters `season.freeAgentPool` & `userReleasedFaIds` (zero duplicate IDs!).
+ *   that released player signs for another club (v12.89: never back into the user's own FA market).
  * - Normalizes all synergy fields (`nationality`, `nationalityCode`, `club`, `leagueId`, `playstyles`, `attrs`).
  * - Homegrown youth receives 0 adaptation matches (Perk #1) and passes `dedupeRosterPools`.
  */
@@ -2666,9 +2666,7 @@ export function executeAcademyYouthCallUp(
     nextStarters = removed.starters;
     nextBench = removed.bench;
     releasedPlayer = removed.removed;
-    nextSeason = addPlayerToFreeAgentPool(nextSeason, removed.removed, {
-      markRecentlyReleased: true,
-    });
+    nextSeason = registerUserReleasedPlayer(state, nextSeason, removed.removed);
   }
 
   const normalizedYouth = normalizeHomegrownYouthPlayer(youth, {

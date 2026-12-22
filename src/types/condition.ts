@@ -24,6 +24,9 @@ export interface PlayerConditionState {
   consecutiveMatchesPlayed: number;
   recentGoalDrought: number;
   lastMatchRating?: number;
+  /** v12.89.0: tired legs from a friendly — `fatigueOvr` applies for this many more team matches */
+  fatigueMatches?: number;
+  fatigueOvr?: number;
 }
 
 export type PlayerConditionMap = Record<string, PlayerConditionState>;

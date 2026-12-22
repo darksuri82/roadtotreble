@@ -316,6 +316,7 @@ describe('v10.2.0 Full QA Bugfixes & Mobile Regression Suite', () => {
       id: 'run-stale',
       completedAt: '2026-11-28T14:40:00Z', // 23:40 KST (outside 10-min grace)
       ruleEra: GLOBAL_RANKING_RULE_ERA,
+      clubTier: 'small',
       draftLeaguePool: ['epl', 'laliga', 'seriea', 'bundesliga', 'ligue1'],
       starters: [],
       bench: [],
@@ -331,6 +332,7 @@ describe('v10.2.0 Full QA Bugfixes & Mobile Regression Suite', () => {
       id: 'run-midnight-grace',
       completedAt: '2026-11-28T14:55:00Z', // 23:55 KST (inside 10-min grace)
       ruleEra: GLOBAL_RANKING_RULE_ERA,
+      clubTier: 'small',
       draftLeaguePool: ['epl', 'laliga', 'seriea', 'bundesliga', 'ligue1'],
       leagueId: 'epl',
       leagueKoreanName: '프리미어리그',

@@ -26,6 +26,7 @@ import {
   type ResaleValuationResult,
   type SaleProceedsBreakdown,
 } from './transferEngine';
+import { getQuarantinedUserDepartedIds } from './userDepartureEngine';
 import { josa } from '../utils/josa';
 
 export {
@@ -278,7 +279,11 @@ export function generateWinterMarketSpecials(params: {
       .filter((p): p is Player => p !== null)
       .map((p) => p.id),
   );
-  const usedSpecialPlayerIds = new Set<string>(userIds);
+  // v12.89: a player the user just let go is only for sale at his normal price, never as a special
+  const usedSpecialPlayerIds = new Set<string>([
+    ...userIds,
+    ...getQuarantinedUserDepartedIds(season),
+  ]);
 
   // Helper to shuffle deterministically with rng
   const shuffle = <T,>(arr: T[]): T[] => {

@@ -79,7 +79,7 @@ function buildDraftedCareerState(leagueId: LeagueId = 'epl'): GameState {
 }
 
 describe('Phase 2: Homegrown Youth Academy & Always-On FA Market', () => {
-  it('1) Season 1 opens with 3 balanced homegrown youth (17~19yo, OVR 70~75) and anytime €0 call-up moves released player to freeAgentPool with 0 duplicates', () => {
+  it('1) Season 1 opens with 3 balanced homegrown youth (17~19yo, OVR 70~75) and anytime €0 call-up sends the released player to another club with 0 duplicates', () => {
     const st = buildDraftedCareerState('epl');
     const academy = st.season!.academyYouth ?? [];
 
@@ -149,13 +149,12 @@ describe('Phase 2: Homegrown Youth Academy & Always-On FA Market', () => {
     ).toBe(false);
     expect(afterCallUp.season!.academyYouth!.length).toBe(2);
 
-    // Released player MUST immediately appear in freeAgentPool & top of Always-On FA Market as [최근 방출]
+    // v12.89: the released player signs elsewhere and is never on offer to the user again right away
     expect(
       afterCallUp.season!.freeAgentPool!.some((p) => p.id === releaseCandidate.id),
-    ).toBe(true);
+    ).toBe(false);
     const listings = getAlwaysFaMarketListings(afterCallUp.season!);
-    expect(listings[0].player.id).toBe(releaseCandidate.id);
-    expect(listings[0].isRecentlyReleased).toBe(true);
+    expect(listings.some((l) => l.player.id === releaseCandidate.id)).toBe(false);
 
     // Global roster integrity: 0 duplicate IDs
     const integrity = assertGlobalRosterIntegrity(afterCallUp);
@@ -555,7 +554,7 @@ describe('Phase 2: Homegrown Youth Academy & Always-On FA Market', () => {
 
     expect(assertGlobalRosterIntegrity(st).ok).toBe(true);
 
-    // Signing #1 (under FFP Tier 2 embargo) — swaps out 1 outfield player -> immediately shown as [최근 방출]
+    // Signing #1 (under FFP Tier 2 embargo) — swaps out 1 outfield player -> he leaves for another club (v12.89)
     const firstFa = initialListings.find((l) => !l.isEmergencyFree)!;
     const outfield1 = [...st.starters, ...st.bench]
       .filter((p): p is Player => p !== null)
@@ -573,8 +572,7 @@ describe('Phase 2: Homegrown Youth Academy & Always-On FA Market', () => {
     expect(assertGlobalRosterIntegrity(st).ok).toBe(true);
 
     const listingsAfter1 = getAlwaysFaMarketListings(st.season!);
-    expect(listingsAfter1[0].player.id).toBe(outfield1.id);
-    expect(listingsAfter1[0].isRecentlyReleased).toBe(true);
+    expect(listingsAfter1.some((l) => l.player.id === outfield1.id)).toBe(false);
 
     // Signing #2 (€0 emergency resource)
     const emergencyFa = listingsAfter1.find((l) => l.isEmergencyFree)!;
@@ -604,13 +602,13 @@ describe('Phase 2: Homegrown Youth Academy & Always-On FA Market', () => {
     expect(sign3.signedPlayer).toBeNull();
     expect(sign3.error).toContain('2명');
 
-    // Rotation preserves recently-released players while keeping GK>=1, €0 emergency, and 0 duplicates
+    // Rotation never brings back the user's released players while keeping GK>=1, €0 emergency, and 0 duplicates
     const rotated = syncOrRotateAlwaysFaMarket(st, {
       forceRotate: true,
       rng: makeSeededRng(99),
     });
     const rotListings = getAlwaysFaMarketListings(rotated.season!);
-    expect(rotListings.some((l) => l.player.id === outfield1.id && l.isRecentlyReleased)).toBe(true);
+    expect(rotListings.some((l) => l.player.id === outfield1.id)).toBe(false);
     expect(rotListings.some((l) => l.player.position === 'GK')).toBe(true);
     expect(rotListings.some((l) => l.isEmergencyFree && l.signingBonusM === 0)).toBe(true);
     expect(assertGlobalRosterIntegrity(rotated).ok).toBe(true);

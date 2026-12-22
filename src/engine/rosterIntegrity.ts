@@ -23,6 +23,11 @@ import { reoptimizeAiClubRoster } from './lineupOptimizer';
 import { USER_CLUB_ID } from './matchEngine';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
 import { computePlayerMarketValueM, computeSaleNetProceeds } from './transferEngine';
+import {
+  getQuarantinedUserDepartedIds,
+  isUserDepartureQuarantined,
+  recordUserDeparture,
+} from './userDepartureEngine';
 
 export const FLUID_MIN_SQUAD_SIZE = 14;
 export const OFFSEASON_MIN_SQUAD_SIZE = 11;
@@ -334,15 +339,178 @@ export function validateMarketCloseGate(
   };
 }
 
+function hashSeed(input: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * v12.89 A player who left the user's club signs for a Big-5 club of his own level instead of
+ * waiting in the free-agent pool. Deterministic (seeded by player and season). Clubs outside the
+ * user's league come first, and only clubs he would really improve. Era Classics have no other club to join, so they
+ * leave the market (their id stays blocked in `departedPlayerIds`).
+ */
+export function placeUserDepartedPlayerAtAiClub(
+  season: SeasonState,
+  player: Player,
+  /** the club he agreed to join, when there is one */
+  preferredClubId?: string,
+): SeasonState {
+  const withoutPool: SeasonState = {
+    ...season,
+    freeAgentPool: (season.freeAgentPool ?? []).filter((p) => p.id !== player.id),
+    userReleasedFaIds: (season.userReleasedFaIds ?? []).filter((id) => id !== player.id),
+    departedPlayerIds: Array.from(new Set([...(season.departedPlayerIds ?? []), player.id])),
+  };
+  if (player.isLegend) return withoutPool;
+
+  const quarantined = getQuarantinedUserDepartedIds(season);
+  interface Destination {
+    club: Club;
+    leagueId: LeagueId;
+    roster: Player[];
+    evictId: string | null;
+    gap: number;
+  }
+  const options: Destination[] = [];
+  const scan = (club: Club, leagueId: LeagueId, roster: Player[] | undefined) => {
+    if (club.isUser || !roster || roster.length === 0) return;
+    if (roster.some((p) => p.id === player.id)) return;
+    const evict =
+      roster.length < AI_CLUB_SQUAD_SIZE
+        ? null
+        : [...roster]
+            .filter(
+              (p) =>
+                p.position === player.position &&
+                !quarantined.has(p.id) &&
+                !isSoleClubGoalkeeper(roster, p.id),
+            )
+            .sort((a, b) => a.ovr - b.ovr)[0];
+    if (evict === undefined) return;
+    const avg = (club.att + club.mid + club.def) / 3;
+    const wouldImprove = !evict || evict.ovr <= player.ovr;
+    options.push({
+      club,
+      leagueId,
+      roster,
+      evictId: evict?.id ?? null,
+      gap: Math.abs(avg - player.ovr) + (wouldImprove ? 0 : 20),
+    });
+  };
+  for (const [lid, bg] of Object.entries(season.otherLeagues ?? {}) as [
+    LeagueId,
+    OtherLeagueSeasonState | undefined,
+  ][]) {
+    for (const club of bg?.clubs ?? []) scan(club, lid, bg?.aiRosters?.[club.id]);
+  }
+  if (options.length === 0 || (preferredClubId && !options.some((o) => o.club.id === preferredClubId))) {
+    for (const club of season.clubs) scan(club, season.leagueId, season.aiRosters?.[club.id]);
+  }
+  if (options.length === 0) return withoutPool;
+
+  options.sort((a, b) => a.gap - b.gap || a.club.id.localeCompare(b.club.id));
+  const shortlist = options.slice(0, 8);
+  const dest =
+    options.find((o) => o.club.id === preferredClubId) ??
+    shortlist[hashSeed(`user-left-${season.seasonNumber ?? 1}-${player.id}`) % shortlist.length];
+  const evicted = dest.roster.find((p) => p.id === dest.evictId) ?? null;
+  const base = stripAwakeningForOtherClub(stripLoanMetadata(player));
+  const incoming: Player = {
+    ...base,
+    club: dest.club.name,
+    leagueId: dest.leagueId,
+    formerClubs: appendFormerClub(base, dest.club.name),
+  };
+  const placed = updateAiClubRosterInSeason({
+    season: withoutPool,
+    club: dest.club,
+    leagueId: dest.leagueId,
+    nextRoster: [...dest.roster.filter((p) => p.id !== dest.evictId), incoming],
+  });
+  return evicted
+    ? addPlayerToFreeAgentPool(placed, evicted, { markRecentlyReleased: false })
+    : placed;
+}
+
+/**
+ * v12.89 The single way a player leaves the user's squad without a buyer: the departure is written
+ * down first, so `addPlayerToFreeAgentPool` sends him to another club instead of the user's own
+ * free-agent market. Story mode keeps its scripted free-agent pool.
+ */
+export function registerUserReleasedPlayer(
+  state: Pick<GameState, 'storyMode'>,
+  season: SeasonState,
+  player: Player,
+): SeasonState {
+  return addPlayerToFreeAgentPool(
+    state.storyMode ? season : recordUserDeparture(season, player.id),
+    player,
+  );
+}
+
+/** Name of the Big-5 club that holds `playerId`, for the message after a release. */
+export function findAiClubNameHoldingPlayer(
+  season: SeasonState | null | undefined,
+  playerId: string,
+): string | null {
+  if (!season) return null;
+  for (const club of season.clubs) {
+    if (club.isUser) continue;
+    if (season.aiRosters?.[club.id]?.some((p) => p.id === playerId)) return club.name;
+  }
+  for (const bg of Object.values(season.otherLeagues ?? {})) {
+    for (const club of bg?.clubs ?? []) {
+      if (bg?.aiRosters?.[club.id]?.some((p) => p.id === playerId)) return club.name;
+    }
+  }
+  return null;
+}
+
+/** Tells the user where a released player went. */
+export function buildReleaseMessage(
+  season: SeasonState | null | undefined,
+  player: Player,
+): string {
+  const clubName = findAiClubNameHoldingPlayer(season, player.id);
+  return clubName
+    ? `${player.name} 선수를 방출했습니다. ${clubName}에 새 둥지를 틀었습니다.`
+    : `${player.name} 선수를 방출했습니다.`;
+}
+
+/**
+ * Removes every player still under the departure cooldown from the free-agent pool (old saves,
+ * or a departure path that ran before the record was written) and finds each a new club.
+ */
+export function settleQuarantinedFreeAgents(state: GameState): GameState {
+  const season = state.season;
+  if (!season || state.storyMode) return state;
+  const waiting = (season.freeAgentPool ?? []).filter((p) =>
+    isUserDepartureQuarantined(season, p.id),
+  );
+  if (waiting.length === 0) return state;
+  let nextSeason = season;
+  for (const p of waiting) nextSeason = placeUserDepartedPlayerAtAiClub(nextSeason, p);
+  return dedupeRosterPools({ ...state, season: nextSeason });
+}
+
 /**
  * Registers a player cleanly into `season.freeAgentPool` & `season.releasedToFaIds`
- * without ever creating duplicate IDs.
+ * without ever creating duplicate IDs. A player who recently left the user's club never enters the
+ * pool: he is placed at another club (see `placeUserDepartedPlayerAtAiClub`).
  */
 export function addPlayerToFreeAgentPool(
   season: SeasonState,
   player: Player,
   options?: { markRecentlyReleased?: boolean },
 ): SeasonState {
+  if (isUserDepartureQuarantined(season, player.id)) {
+    return placeUserDepartedPlayerAtAiClub(season, player);
+  }
   const markRecentlyReleased = options?.markRecentlyReleased ?? true;
   const faPlayer = preparePlayerForFreeAgent(player);
   const prevPool = season.freeAgentPool ?? [];
@@ -381,6 +549,7 @@ export function collectAllManagedPlayerIds(state: GameState): Set<string> {
   if (season) {
     for (const p of season.freeAgentPool ?? []) if (isValidPlayer(p)) ids.add(p.id);
     for (const id of season.releasedToFaIds ?? []) ids.add(id);
+    for (const id of getQuarantinedUserDepartedIds(season)) ids.add(id);
     for (const p of season.academyYouth ?? []) if (isValidPlayer(p)) ids.add(p.id);
     for (const rec of season.loanedIn ?? []) ids.add(rec.playerId);
   }
@@ -480,15 +649,30 @@ export function pickUnallocatedRealReplacement(params: {
   });
 }
 
+/** Usual make-up of a 16-man squad, used to find the line that is over-staffed. */
+const BALANCED_16: Record<Position, number> = { GK: 2, DF: 5, MF: 5, FW: 4 };
+
+function mostOverstaffedPosition(roster: readonly Player[]): Position {
+  const surplus = (pos: Position) =>
+    roster.filter((p) => p.position === pos).length - BALANCED_16[pos];
+  return (['DF', 'MF', 'FW', 'GK'] as const).reduce<Position>(
+    (best, pos) => (surplus(pos) > surplus(best) ? pos : best),
+    'DF',
+  );
+}
+
 /**
  * Trims an AI club's roster down to `targetSize` (16), evicting the lowest-OVR same-position
  * surplus player(s) first (never evicting `protectedPlayerId` or the club's sole GK).
+ * - `preferredPosition: null` picks the over-staffed line each time.
+ * - `avoidIds` are only evicted when nobody else can leave.
  */
 export function trimAiClubSurplusTo16(
   roster: readonly Player[],
-  preferredPosition: Position,
+  preferredPosition: Position | null,
   protectedPlayerId?: string,
   targetSize = AI_CLUB_SQUAD_SIZE,
+  avoidIds?: ReadonlySet<string>,
 ): { kept: Player[]; evicted: Player[] } {
   const working = [...roster];
   const evicted: Player[] = [];
@@ -501,15 +685,11 @@ export function trimAiClubSurplusTo16(
       return true;
     };
 
-    const samePosCandidates = working
-      .filter((p) => p.position === preferredPosition && isRemovable(p))
-      .sort((a, b) => a.ovr - b.ovr);
-
-    const anyCandidates = working
-      .filter(isRemovable)
-      .sort((a, b) => a.ovr - b.ovr);
-
-    const victim = samePosCandidates[0] ?? anyCandidates[0];
+    const cutPosition = preferredPosition ?? mostOverstaffedPosition(working);
+    const removable = working.filter(isRemovable).sort((a, b) => a.ovr - b.ovr);
+    const free = avoidIds ? removable.filter((p) => !avoidIds.has(p.id)) : removable;
+    const victim =
+      free.find((p) => p.position === cutPosition) ?? free[0] ?? removable[0];
     if (!victim) break;
     const idx = working.findIndex((p) => p.id === victim.id);
     if (idx === -1) break;
@@ -871,7 +1051,7 @@ export function executeUserReleaseToFa(
     return { state, releasedPlayer: null, error: '방출할 선수를 찾을 수 없습니다.' };
   }
 
-  const nextSeason = addPlayerToFreeAgentPool(state.season, removed.removed);
+  const nextSeason = registerUserReleasedPlayer(state, state.season, removed.removed);
   const nextState = dedupeRosterPools({
     ...state,
     starters: removed.starters,
@@ -946,7 +1126,9 @@ export function executeUserSellToAiClub(
     formerClubs: appendFormerClub(soldClean, params.buyingClub.name),
   };
 
-  let nextSeason = state.season;
+  let nextSeason = state.storyMode
+    ? state.season
+    : recordUserDeparture(state.season, movedPlayer.id);
   const evictedToFa: Player[] = [];
   const existingClubEntry = findAiClubRosterInSeason(nextSeason, params.buyingClub.id);
 
@@ -958,6 +1140,7 @@ export function executeUserSellToAiClub(
       movedPlayer.position,
       movedPlayer.id,
       AI_CLUB_SQUAD_SIZE,
+      getQuarantinedUserDepartedIds(nextSeason),
     );
     nextSeason = updateAiClubRosterInSeason({
       season: nextSeason,
@@ -1287,7 +1470,9 @@ export function executeUserSignFromFreeAgentPool(
     };
   }
 
-  const faPool = state.season.freeAgentPool ?? [];
+  const faPool = (state.season.freeAgentPool ?? []).filter(
+    (p) => !isUserDepartureQuarantined(state.season, p.id),
+  );
   const market = state.season.alwaysFaMarket;
   const dramaById = market?.dramaShockById ?? {};
   const emergencySlotIds = new Set<string>([
@@ -1533,6 +1718,7 @@ export function returnAllLoanedPlayersToOriginClubs(
 
     const cleanPlayer = stripAwakeningForOtherClub(stripLoanMetadata(loaned));
     const evictedToFa: Player[] = [];
+    if (!state.storyMode) nextSeason = recordUserDeparture(nextSeason, cleanPlayer.id);
 
     if (originClubId) {
       const originEntry = findAiClubRosterInSeason(nextSeason, originClubId);
@@ -1551,6 +1737,7 @@ export function returnAllLoanedPlayersToOriginClubs(
           restored.position,
           restored.id,
           AI_CLUB_SQUAD_SIZE,
+          getQuarantinedUserDepartedIds(nextSeason),
         );
         nextSeason = updateAiClubRosterInSeason({
           season: nextSeason,
@@ -1608,7 +1795,15 @@ export function normalizeAllBig5ClubsTo16(state: GameState): GameState {
   const fixClub = (club: Club, leagueId: LeagueId, roster: Player[]) => {
     if (roster.length === AI_CLUB_SQUAD_SIZE) return;
     if (roster.length > AI_CLUB_SQUAD_SIZE) {
-      const trimmed = trimAiClubSurplusTo16(roster, 'MF', undefined, AI_CLUB_SQUAD_SIZE);
+      // v12.89 the over-staffed line gives way (it was always a midfielder, so a midfielder sold in
+      // January was cut here every summer) and nobody who just left the user's club is cut
+      const trimmed = trimAiClubSurplusTo16(
+        roster,
+        null,
+        undefined,
+        AI_CLUB_SQUAD_SIZE,
+        getQuarantinedUserDepartedIds(nextSeason),
+      );
       nextSeason = updateAiClubRosterInSeason({
         season: nextSeason,
         club,
@@ -1797,32 +1992,13 @@ export function signFreeAgentToAiClub(
   const nextRoster = entry.roster.filter((p) => p.id !== incoming.id);
   nextRoster.push(incoming);
 
-  const evicted: Player[] = [];
-  while (nextRoster.length > AI_CLUB_SQUAD_SIZE) {
-    const samePosIdx = nextRoster
-      .map((p, idx) => ({ p, idx }))
-      .filter(
-        ({ p }) =>
-          p.id !== incoming.id &&
-          p.position === incoming.position &&
-          !isSoleClubGoalkeeper(nextRoster, p.id),
-      )
-      .sort((a, b) => a.p.ovr - b.p.ovr)[0]?.idx;
-
-    const fallbackIdx =
-      samePosIdx ??
-      nextRoster
-        .map((p, idx) => ({ p, idx }))
-        .filter(
-          ({ p }) =>
-            p.id !== incoming.id && !isSoleClubGoalkeeper(nextRoster, p.id),
-        )
-        .sort((a, b) => a.p.ovr - b.p.ovr)[0]?.idx;
-
-    if (fallbackIdx === undefined) break;
-    const [removed] = nextRoster.splice(fallbackIdx, 1);
-    if (removed) evicted.push(removed);
-  }
+  const trimmed = trimAiClubSurplusTo16(
+    nextRoster,
+    incoming.position,
+    incoming.id,
+    AI_CLUB_SQUAD_SIZE,
+    getQuarantinedUserDepartedIds(state.season),
+  );
 
   let nextSeason: SeasonState = {
     ...state.season,
@@ -1834,9 +2010,9 @@ export function signFreeAgentToAiClub(
     season: nextSeason,
     club: entry.club,
     leagueId: entry.leagueId,
-    nextRoster,
+    nextRoster: trimmed.kept,
   });
-  for (const ev of evicted) {
+  for (const ev of trimmed.evicted) {
     nextSeason = addPlayerToFreeAgentPool(nextSeason, ev, {
       markRecentlyReleased: false,
     });

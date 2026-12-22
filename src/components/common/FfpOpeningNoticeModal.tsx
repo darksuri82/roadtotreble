@@ -279,6 +279,7 @@ export function FfpOpeningNoticeModal({
   }, [onDismiss]);
 
   const isTier2 = budgetState.ffpTier === 2;
+  const openingGrantM = budgetState.openingGrantM ?? SEASON1_BASE_OPENING_GRANT_M;
   const accentBorder = isTier2
     ? 'modal-panel--crimson'
     : 'modal-panel--gold';
@@ -290,7 +291,7 @@ export function FfpOpeningNoticeModal({
     ? [
         {
           label: '드래프트 이월 자금 €0M',
-          detail: `드래프트 잔여 예산 없음 (개막 기본 지원금 €${SEASON1_BASE_OPENING_GRANT_M}M만 지급)`,
+          detail: `드래프트 잔여 예산 없음 (개막 기본 지원금 €${openingGrantM}M만 지급)`,
         },
         {
           label: `팀 케미 상시 -${FFP_TIER2_CHEM_PENALTY}`,
@@ -316,7 +317,7 @@ export function FfpOpeningNoticeModal({
     : [
         {
           label: '드래프트 이월 자금 €0M',
-          detail: `드래프트 잔여 예산 없음 (개막 기본 지원금 €${SEASON1_BASE_OPENING_GRANT_M}M만 지급)`,
+          detail: `드래프트 잔여 예산 없음 (개막 기본 지원금 €${openingGrantM}M만 지급)`,
         },
         {
           label: `팀 케미 상시 -${FFP_TIER1_CHEM_PENALTY}`,

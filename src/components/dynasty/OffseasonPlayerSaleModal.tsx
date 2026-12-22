@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { applyTalkToOffer, getSaleTalkId } from '../../engine/clubBusinessEngine';
 import { getPlayerAge } from '../../engine/dynastyAgingEngine';
 import {
   countSquadGoalkeepers,
@@ -17,10 +18,12 @@ import {
 import { computeSaleNetProceeds } from '../../engine/transferEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
+import { useGame } from '../../store/GameContext';
 import type { OffseasonListingOffer } from '../../types/dynasty';
 import type { OtherLeagueSeasonState, UserClubProfile } from '../../types/game';
 import type { Club, LeagueId, PlayerSeasonStats } from '../../types/league';
 import type { Player } from '../../types/player';
+import { PriceTalkPanel } from '../club/PriceTalkPanel';
 import { JerseySvg } from '../common/JerseySvg';
 
 // v12.68.0: market check is shown briefly; the offers do not depend on the wait.
@@ -71,6 +74,7 @@ export function OffseasonPlayerSaleModal({
   onMarkListed,
   onConfirmSale,
 }: OffseasonPlayerSaleModalProps) {
+  const { state } = useGame();
   useBodyScrollLock(open);
 
   const [phase, setPhase] = useState<ModalPhase>('table');
@@ -449,7 +453,10 @@ export function OffseasonPlayerSaleModal({
                   <div className="hud-title text-xs tabular-nums">
                     공식 현금 오퍼 {offers.length}건 도착 (1곳 선택 시 즉시 매각)
                   </div>
-                  {offers.map((offer) => {
+                  {offers.map((listed) => {
+                    const talkId = getSaleTalkId(listed.player.id, listed.buyingClub.id, 'summer');
+                    const talked = applyTalkToOffer(state.season?.clubBusiness, talkId, listed.offerCashM);
+                    const offer = { ...listed, offerCashM: talked.priceM };
                     const proceeds = computeSaleNetProceeds(offer.offerCashM);
                     const diffPct = Math.round(
                       ((offer.offerCashM - offer.marketValueM) /
@@ -514,10 +521,11 @@ export function OffseasonPlayerSaleModal({
                             </div>
                             <button
                               type="button"
+                              disabled={talked.walked}
                               onClick={() => handleAcceptOffer(offer)}
                               className="btn-ghost border-emerald-500/50 px-3.5 py-2 text-xs text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200"
                             >
-                              매각 수락
+                              {talked.walked ? '협상 결렬' : '매각 수락'}
                             </button>
                           </div>
                         </div>
@@ -526,6 +534,12 @@ export function OffseasonPlayerSaleModal({
                           <strong className="text-rose-300">-€{proceeds.commissionFeeM}M</strong> → 실수령{' '}
                           <strong className="text-emerald-300">€{proceeds.netProceedsM}M</strong>
                         </div>
+                        <PriceTalkPanel
+                          talkId={talkId}
+                          kind="sale"
+                          playerId={listed.player.id}
+                          basePriceM={listed.offerCashM}
+                        />
                       </div>
                     );
                   })}

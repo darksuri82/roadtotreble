@@ -121,6 +121,8 @@ export interface ClubhouseCampusViewProps {
   onOpenAcademyTab: () => void;
   onOpenMatchTab: () => void;
   onOpenTrophyCabinet: () => void;
+  /** tier careers only: the manager's desk and the scout desk lead to the club office */
+  onOpenClubOffice?: (tab: 'sponsor' | 'youth') => void;
   onInspectPlayer?: (playerId: string) => void;
 }
 
@@ -281,6 +283,7 @@ export function ClubhouseCampusView({
   onOpenAcademyTab,
   onOpenMatchTab,
   onOpenTrophyCabinet,
+  onOpenClubOffice,
   onInspectPlayer,
 }: ClubhouseCampusViewProps) {
   const {
@@ -2697,6 +2700,19 @@ export function ClubhouseCampusView({
                         전체 보관함 보기
                       </button>
                     )}
+                    {onOpenClubOffice &&
+                      (activeTrigger.kind === 'manager_desk' || activeTrigger.kind === 'scout_desk') && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveModal(null);
+                            onOpenClubOffice(activeTrigger.kind === 'scout_desk' ? 'youth' : 'sponsor');
+                          }}
+                          className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
+                        >
+                          {activeTrigger.kind === 'scout_desk' ? '스카우트 · 매각' : '구단 업무'}
+                        </button>
+                      )}
                     {activeTrigger.kind === 'manager_desk' && (
                       <button
                         type="button"

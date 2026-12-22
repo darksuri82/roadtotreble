@@ -82,6 +82,7 @@ import {
   StarterCompareStrip,
   StarterHeadToHeadCard,
 } from './MarketSharedWidgets';
+import { PriceTalkPanel } from '../club/PriceTalkPanel';
 import { MarketSquadTacticsTab } from './MarketSquadTacticsTab';
 import {
   type BudgetPreviewState,
@@ -2053,7 +2054,9 @@ function TransferMarketModalInner({
                       `시장 진행 중 스쿼드는 ${FLUID_MIN_SQUAD_SIZE}~${FLUID_MAX_SQUAD_SIZE}명까지 유동 가능하며, 마감 시 ${gate.minRequired}${gate.maxAllowed > gate.minRequired ? `~${gate.maxAllowed}` : ''}명 · GK 1명 이상이어야 합니다.`,
                       `겨울 영입(현금+임대)은 최대 ${tm.maxAttempts}건, 6개월 단기 임대는 최대 ${ffpPolicy.maxLoans}건까지 가능합니다.`,
                       '타 구단 직접 영입 시 겨울 시즌 중 프리미엄(+15~25%)이 붙으며, OVR 84+ 영입 시 라이벌 하이재킹이 발생할 수 있습니다.',
-                      '방출한 선수는 삭제되지 않고 즉시 자유계약(FA) 풀에 등록됩니다.',
+                      isStoryMode
+                        ? '방출한 선수는 삭제되지 않고 즉시 자유계약(FA) 풀에 등록됩니다.'
+                        : '떠나보낸 선수는 곧바로 다른 구단으로 가며, 다음 시즌이 끝날 때까지 FA·바겐세일·임대로 다시 데려올 수 없습니다.',
                     ]
                   : [
                       '여름 오프시즌에는 겨울 프리미엄 없이 정가로 5대 리그 95개 구단 선수를 현금 영입할 수 있습니다.',
@@ -4671,6 +4674,12 @@ function TransferMarketModalInner({
                               수락 (실수령 +€{bidProceeds.netProceedsM}M)
                             </button>
                           </div>
+                          <PriceTalkPanel
+                            talkId={bid.id}
+                            kind="sale"
+                            playerId={bid.player.id}
+                            basePriceM={bid.offerCashM}
+                          />
                         </div>
                       </div>
                       );
