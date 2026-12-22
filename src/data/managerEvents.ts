@@ -800,6 +800,59 @@ export function pickNextManagerEvent(
     targetPlayer = weighted[Math.floor(rng() * weighted.length)] ?? pickPool[0];
   }
 
+  return assembleManagerEvent({
+    template: chosenTemplate,
+    targetPlayer,
+    streak: streakVal,
+    starters,
+    bench,
+    conditionMap,
+    teamName,
+    managerName,
+    nextOpponentName,
+    userRank,
+    isCupOrUclNext,
+    lastMatch,
+    lastMatchOpponentName,
+    lastMatchWasUserHome,
+  });
+}
+
+/** Fills a template for one moment of the season: names, tuned risk, scene and match card. */
+export function assembleManagerEvent(input: {
+  template: ManagerEventTemplate;
+  targetPlayer?: Player;
+  streak: number;
+  starters: (Player | null)[];
+  bench: (Player | null)[];
+  conditionMap: PlayerConditionMap;
+  teamName: string;
+  managerName: string;
+  nextOpponentName?: string;
+  userRank: number;
+  isCupOrUclNext?: boolean;
+  lastMatch?: MatchResult | null;
+  lastMatchOpponentName?: string;
+  lastMatchWasUserHome?: boolean;
+}): ActiveManagerEvent {
+  const {
+    template: chosenTemplate,
+    targetPlayer,
+    streak: streakVal,
+    starters,
+    bench,
+    conditionMap,
+    teamName,
+    managerName,
+    nextOpponentName,
+    userRank,
+    isCupOrUclNext = false,
+    lastMatch = null,
+    lastMatchOpponentName,
+    lastMatchWasUserHome = true,
+  } = input;
+  const squad = getAllSquadPlayers(starters, bench);
+
   const vars: ManagerEventContextVars = {
     teamName,
     opponentName: nextOpponentName || '다음 상대팀',
@@ -912,13 +965,18 @@ export function classifyChoiceRiskTier(
   return 'safe';
 }
 
-function moraleNote(delta: number, isRiskSuccess: boolean, wasRisky: boolean): string {
-  if (delta >= 3) return wasRisky && isRiskSuccess ? '충격 각성!' : '사기 폭발!';
-  if (delta === 2) return wasRisky && isRiskSuccess ? '강력 각성!' : '사기 급상승';
-  if (delta === 1) return '사기 상승';
-  if (delta === -1) return '압박감 증가';
-  if (delta <= -2) return '역풍 · 멘탈 추락';
-  return '변동 없음';
+function moraleNote(
+  delta: number,
+  isRiskSuccess: boolean,
+  wasRisky: boolean,
+  intended: number,
+): string {
+  if (delta === 0) return intended > 0 ? '이미 높음' : intended < 0 ? '이미 바닥' : '그대로';
+  if (delta >= 3) return '크게 오름';
+  if (delta === 2) return wasRisky && isRiskSuccess ? '승부수 적중' : '많이 오름';
+  if (delta === 1) return '오름';
+  if (delta === -1) return '내려감';
+  return '크게 내려감';
 }
 
 function scaleChoiceDelta(
@@ -1009,15 +1067,33 @@ export function resolveManagerEventChoice(params: {
       if (!allowFire && prev.morale < 5 && next >= 5) {
         next = 4;
       }
+      // v12.91 a player already above the cap stays there: a second +1 of the same answer never adds on top
       const cap = options?.capAt ?? tierMaxPositiveCap;
-      if (prev.morale <= cap && next > cap) {
-        next = cap;
-      }
+      if (next > cap) next = Math.max(prev.morale, cap);
     }
     nextMap[playerId] = {
       ...prev,
       morale: next,
     };
+  };
+
+  /** Applies one effect to a group and reports what really moved (a capped player moves 0). */
+  const applyToGroup = (
+    players: readonly { id: string }[],
+    delta: number,
+    options?: { allowFireIgnition?: boolean; capAt?: number },
+  ): number => {
+    if (players.length === 0) return 0;
+    let moved = 0;
+    for (const p of players) {
+      const before = getPlayerCondition(nextMap, p.id).morale;
+      applyDeltaToPlayer(p.id, delta, options);
+      moved += getPlayerCondition(nextMap, p.id).morale - before;
+    }
+    const mean = moved / players.length;
+    if (mean === 0) return 0;
+    const rounded = Math.round(mean);
+    return rounded === 0 ? Math.sign(mean) : rounded;
   };
 
   const outcomes: ManagerEventOutcomeItem[] = [];
@@ -1036,27 +1112,25 @@ export function resolveManagerEventChoice(params: {
   );
   if (scaledTargetDelta !== 0) {
     if (event.targetScope === 'player' && event.targetPlayerId) {
-      applyDeltaToPlayer(event.targetPlayerId, scaledTargetDelta, {
+      const applied = applyToGroup([{ id: event.targetPlayerId }], scaledTargetDelta, {
         allowFireIgnition: riskTier === 'high' && riskSucceeded,
         capAt: riskTier === 'safe' ? 3 : tierMaxPositiveCap,
       });
       outcomes.push({
         label: event.targetPlayerName ?? '대상 선수',
-        delta: scaledTargetDelta,
-        note: moraleNote(scaledTargetDelta, riskSucceeded, wasRisky),
+        delta: applied,
+        note: moraleNote(applied, riskSucceeded, wasRisky, scaledTargetDelta),
       });
     } else if (event.targetScope === 'position_group' && event.positionGroup) {
-      for (const p of allPlayers) {
-        if (getPositionGroup(p.position) === event.positionGroup) {
-          applyDeltaToPlayer(p.id, scaledTargetDelta, {
-            allowFireIgnition: riskTier === 'high' && riskSucceeded,
-          });
-        }
-      }
+      const applied = applyToGroup(
+        allPlayers.filter((p) => getPositionGroup(p.position) === event.positionGroup),
+        scaledTargetDelta,
+        { allowFireIgnition: riskTier === 'high' && riskSucceeded },
+      );
       outcomes.push({
         label: POSITION_GROUP_LABELS[event.positionGroup],
-        delta: scaledTargetDelta,
-        note: moraleNote(scaledTargetDelta, riskSucceeded, wasRisky),
+        delta: applied,
+        note: moraleNote(applied, riskSucceeded, wasRisky, scaledTargetDelta),
       });
     }
   }
@@ -1064,62 +1138,58 @@ export function resolveManagerEventChoice(params: {
   // 2. Whole-team effect
   const scaledTeamDelta = rawDelta(effect.teamMoraleDelta, false);
   if (scaledTeamDelta !== 0) {
-    for (const p of allPlayers) {
-      applyDeltaToPlayer(p.id, scaledTeamDelta, {
-        allowFireIgnition: riskTier === 'high' && riskSucceeded,
-      });
-    }
-    nextTeamMorale = clampMorale(nextTeamMorale + scaledTeamDelta);
+    const applied = applyToGroup(allPlayers, scaledTeamDelta, {
+      allowFireIgnition: riskTier === 'high' && riskSucceeded,
+    });
+    const liftedTeamMorale = clampMorale(nextTeamMorale + scaledTeamDelta);
+    nextTeamMorale =
+      liftedTeamMorale > tierMaxPositiveCap
+        ? Math.min(liftedTeamMorale, Math.max(nextTeamMorale, tierMaxPositiveCap))
+        : liftedTeamMorale;
     outcomes.push({
       label: '팀 전체',
-      delta: scaledTeamDelta,
-      note: moraleNote(scaledTeamDelta, riskSucceeded, wasRisky),
+      delta: applied,
+      note: moraleNote(applied, riskSucceeded, wasRisky, scaledTeamDelta),
     });
   }
 
   // 3. Starter-only / Bench-only effects
   const scaledStarterDelta = rawDelta(effect.starterMoraleDelta, false);
   if (scaledStarterDelta !== 0) {
-    for (const p of starterPlayers) {
-      applyDeltaToPlayer(p.id, scaledStarterDelta, {
-        allowFireIgnition: riskTier === 'high' && riskSucceeded,
-      });
-    }
+    const applied = applyToGroup(starterPlayers, scaledStarterDelta, {
+      allowFireIgnition: riskTier === 'high' && riskSucceeded,
+    });
     outcomes.push({
       label: '선발 11인',
-      delta: scaledStarterDelta,
-      note: moraleNote(scaledStarterDelta, riskSucceeded, wasRisky),
+      delta: applied,
+      note: moraleNote(applied, riskSucceeded, wasRisky, scaledStarterDelta),
     });
   }
 
   const scaledBenchDelta = rawDelta(effect.benchMoraleDelta, false);
   if (scaledBenchDelta !== 0) {
-    for (const p of benchPlayers) {
-      applyDeltaToPlayer(p.id, scaledBenchDelta, {
-        allowFireIgnition: riskTier === 'high' && riskSucceeded,
-      });
-    }
+    const applied = applyToGroup(benchPlayers, scaledBenchDelta, {
+      allowFireIgnition: riskTier === 'high' && riskSucceeded,
+    });
     outcomes.push({
       label: '벤치 멤버',
-      delta: scaledBenchDelta,
-      note: moraleNote(scaledBenchDelta, riskSucceeded, wasRisky),
+      delta: applied,
+      note: moraleNote(applied, riskSucceeded, wasRisky, scaledBenchDelta),
     });
   }
 
   // 4. Secondary position-group bonus
   const scaledSecDelta = rawDelta(effect.secondaryGroupDelta, false);
   if (effect.secondaryGroup && scaledSecDelta !== 0) {
-    for (const p of allPlayers) {
-      if (getPositionGroup(p.position) === effect.secondaryGroup) {
-        applyDeltaToPlayer(p.id, scaledSecDelta, {
-          allowFireIgnition: riskTier === 'high' && riskSucceeded,
-        });
-      }
-    }
+    const applied = applyToGroup(
+      allPlayers.filter((p) => getPositionGroup(p.position) === effect.secondaryGroup),
+      scaledSecDelta,
+      { allowFireIgnition: riskTier === 'high' && riskSucceeded },
+    );
     outcomes.push({
       label: POSITION_GROUP_LABELS[effect.secondaryGroup],
-      delta: scaledSecDelta,
-      note: moraleNote(scaledSecDelta, riskSucceeded, wasRisky),
+      delta: applied,
+      note: moraleNote(applied, riskSucceeded, wasRisky, scaledSecDelta),
     });
   }
 
@@ -1140,7 +1210,7 @@ export function resolveManagerEventChoice(params: {
       outcomes.push({
         label: `침체 선수 ${relievedCount}명`,
         delta: effect.frozenReliefBonus,
-        note: '빙결 집중 회복',
+        note: '침체 회복',
       });
     }
   }

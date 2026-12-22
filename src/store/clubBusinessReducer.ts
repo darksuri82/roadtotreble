@@ -22,6 +22,7 @@ import {
   SCOUT_REGIONS,
   settleSponsorDeal,
   SPONSOR_MIN_MATCHES,
+  markBusinessEventsRead,
 } from '../engine/clubBusinessEngine';
 import { isClubTier, resolveTierProfile } from '../engine/clubTierEngine';
 import { clampMorale, createDefaultCondition } from '../engine/conditionEngine';
@@ -43,6 +44,7 @@ import type {
   ScoutRegion,
   SponsorLever,
   YouthSaleOffer,
+  ClubBusinessEvent,
 } from '../types/clubBusiness';
 import type { GameState } from '../types/game';
 import type { Club, LeagueId } from '../types/league';
@@ -72,7 +74,8 @@ export type ClubBusinessAction =
     }
   | { kind: 'talk_ask'; id: string; totalPct: number }
   | { kind: 'talk_counter'; id: string }
-  | { kind: 'mark_read' };
+  /** opened messages; without ids every message counts as read */
+  | { kind: 'mark_read'; ids?: string[] };
 
 /** Tier career with a season on the board. Story mode and careers saved before v12.89 never get here. */
 export function isClubBusinessActive(state: GameState): boolean {
@@ -663,8 +666,10 @@ export function clubBusinessReducer(state: GameState, action: ClubBusinessAction
     case 'talk_ask':
     case 'talk_counter':
       return runTalk(state, action);
-    case 'mark_read':
-      return biz.unreadCount === 0 ? state : withBusiness(state, { ...biz, unreadCount: 0 });
+    case 'mark_read': {
+      const read = markBusinessEventsRead(biz, action.ids);
+      return read === biz ? state : withBusiness(state, read);
+    }
     case 'dismiss_prospects':
       return withBusiness(state, { ...biz, scoutProspects: [] });
     case 'decline_youth_offers':
@@ -703,7 +708,7 @@ export function clubBusinessReducer(state: GameState, action: ClubBusinessAction
 export function createSeasonBusinessState(
   state: Pick<GameState, 'clubTier' | 'storyMode'>,
   seasonNumber: number,
-  carry?: { reputation?: number; debtM?: number },
+  carry?: { reputation?: number; debtM?: number; events?: readonly ClubBusinessEvent[] },
 ): ClubBusinessState | undefined {
   if (!isClubTier(state.clubTier) || state.storyMode) return undefined;
   return createClubBusinessState({ tier: state.clubTier, seasonNumber, ...carry });

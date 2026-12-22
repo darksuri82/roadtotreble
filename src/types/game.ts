@@ -847,6 +847,8 @@ export interface SeasonState {
   // v3.0 / v3.1: 3-tier injuries, morale, press/locker room events & injury auto-return
   playerConditions?: PlayerConditionMap;
   managerEvents?: ManagerEventsState;
+  /** v12.91 texts on the manager's phone (solo careers; never in story mode) */
+  managerInbox?: import('./managerPhone').ManagerInboxState;
   pendingInjuryAlerts?: InjuryAlertItem[];
   injuryAutoReturns?: InjuryAutoReturnEntry[];
   injuryReturnToasts?: InjuryReturnNotification[];

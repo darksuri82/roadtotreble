@@ -186,6 +186,7 @@ import {
   GLOBAL_DYNASTY_RULE_ERA,
   serializePlayerForSnapshot,
 } from '../services/globalRankingService';
+import { carryInboxToNewSeason } from '../engine/managerPhoneEngine';
 import { createInitialTrackers } from '../types/legacy';
 import { josa } from '../utils/josa';
 import { createSeasonBusinessState } from './clubBusinessReducer';
@@ -3744,7 +3745,9 @@ export function handleStartNextDynastySeason(
     clubBusiness: createSeasonBusinessState(state, off.targetSeasonNumber, {
       reputation: prevSeason.clubBusiness?.reputation,
       debtM: prevSeason.clubBusiness?.debtM,
+      events: prevSeason.clubBusiness?.events,
     }),
+    managerInbox: carryInboxToNewSeason(prevSeason.managerInbox),
     roleFamiliarity: prevSeason.roleFamiliarity ? { ...prevSeason.roleFamiliarity } : {},
     roleDevUpdatedById: undefined,
     lastPostMatchTacticsReport: null,

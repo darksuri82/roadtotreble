@@ -285,4 +285,6 @@ export interface ManagerEventsState {
   recentLossStreak: number;
   recentCleanSheetStreak: number;
   recentUnbeatenStreak: number;
+  /** v12.91 face-to-face scenes shown this season */
+  popupsThisSeason?: number;
 }
