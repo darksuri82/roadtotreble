@@ -776,7 +776,7 @@ function createSharedZones(): Record<ClubhouseZoneId, ClubhouseZoneRect> {
     locker: {
       id: 'locker',
       sceneId: 'indoor',
-      name: '라커룸 · 메디컬',
+      name: '라커룸 · 재활실',
       shortName: '라커룸',
       minTx: 21,
       maxTx: 38,
@@ -1285,7 +1285,7 @@ function buildOutdoorSceneMap(
       interactTx: 8,
       interactTy: 8,
       label: '훈련장 콘',
-      subtitle: '20초 미니 드릴 · 집중 육성 · 역할 훈련',
+      subtitle: '20초 훈련 · 집중 육성 · 역할 훈련',
     },
     {
       id: 'trig_scout_desk',
