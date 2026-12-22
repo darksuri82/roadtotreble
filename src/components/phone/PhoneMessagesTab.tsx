@@ -1,0 +1,219 @@
+import { ArrowLeft, ChevronRight } from 'lucide-react';
+import { useLayoutEffect, useMemo, useRef } from 'react';
+import {
+  getInboxTemplate,
+  matchesLeftToAnswer,
+  rebuildInboxEvent,
+  type PhoneMessage,
+  type PhoneThread,
+} from '../../engine/managerPhoneEngine';
+import { useGame } from '../../store/GameContext';
+import type { ClubBusinessEvent } from '../../types/clubBusiness';
+import { ManagerChoiceCards, ManagerOutcomeChips } from '../common/ManagerChoiceCards';
+import { PixelSenderPortrait } from '../common/PixelSenderPortrait';
+import type { ClubDeskTab } from '../club/ClubOfficePanels';
+
+function formatWhen(m: Pick<PhoneMessage, 'seasonNumber' | 'round' | 'competition'>, currentSeason: number): string {
+  const day = m.round <= 0 ? '개막 전' : m.competition === 'ucl' ? `UCL ${m.round}R` : `${m.round}R`;
+  return m.seasonNumber === currentSeason ? day : `시즌 ${m.seasonNumber} · ${day}`;
+}
+
+function previewText(m: PhoneMessage): string {
+  if (m.item) {
+    if (m.item.text) return m.item.text;
+    const title = getInboxTemplate(m.item)?.title ?? '';
+    const named = title.replaceAll('{playerName}', m.item.playerName ?? '선수').replace(/\{[a-zA-Z]+\}/g, '');
+    return m.item.status === 'answered' ? `답장: ${m.item.chosenLabel ?? ''}` : named;
+  }
+  return m.title ?? m.body ?? '';
+}
+
+/** Where a desk message can be acted on. */
+const DESK_LINK: Partial<Record<ClubBusinessEvent['kind'], { tab: ClubDeskTab; label: string }>> = {
+  sponsor_offer: { tab: 'sponsor', label: '제안 보기' },
+  youth_offer: { tab: 'youth', label: '제안 보기' },
+  youth_scouted: { tab: 'youth', label: '후보 보기' },
+  actions_refreshed: { tab: 'sponsor', label: '구단 업무 열기' },
+};
+
+export function PhoneThreadList({
+  threads,
+  seasonNumber,
+  onOpen,
+}: {
+  threads: readonly PhoneThread[];
+  seasonNumber: number;
+  onOpen: (thread: PhoneThread) => void;
+}) {
+  if (threads.length === 0) return <p className="empty-state py-10 text-xs">받은 메시지가 없습니다.</p>;
+  return (
+    <ul className="-mx-2 divide-y divide-line">
+      {threads.map((t) => {
+        const last = t.messages[0];
+        const waiting = t.messages.some((m) => m.item?.status === 'open');
+        return (
+          <li key={t.key}>
+            <button
+              type="button"
+              onClick={() => onOpen(t)}
+              className="flex min-h-16 w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-150 cursor-pointer hover:bg-hover"
+            >
+              <span className="shrink-0">
+                <PixelSenderPortrait channel={t.channel} seed={t.key} mood={t.mood} size={32} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className={`truncate text-[13px] ${t.unread > 0 ? 'font-black text-white' : 'font-bold text-slate-200'}`}>
+                    {t.senderName}
+                  </span>
+                  <span className="shrink-0 text-[11px] text-slate-500 tabular-nums">{formatWhen(last, seasonNumber)}</span>
+                </span>
+                <span className="mt-0.5 flex items-center gap-2">
+                  <span className={`min-w-0 flex-1 truncate text-xs ${t.unread > 0 ? 'text-slate-200' : 'text-slate-400'}`}>
+                    {previewText(last)}
+                  </span>
+                  {waiting && <span className="shrink-0 text-[11px] font-bold text-amber-300">답장 대기</span>}
+                  {t.unread > 0 && (
+                    <span className="shrink-0 rounded-full bg-rose-500 px-1.5 text-[10px] font-black leading-4 text-white tabular-nums">
+                      {t.unread}
+                    </span>
+                  )}
+                </span>
+              </span>
+              <ChevronRight className="h-4 w-4 shrink-0 text-slate-600" aria-hidden />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const BUBBLE = 'max-w-[92%] rounded-lg rounded-tl-sm bg-raised px-3 py-2 text-[13px] leading-relaxed text-slate-100 break-keep';
+
+function QuestionMessage({ message }: { message: PhoneMessage }) {
+  const { state, answerInboxMessage } = useGame();
+  const item = message.item!;
+  const season = state.season;
+  const event = useMemo(
+    () =>
+      rebuildInboxEvent(item, {
+        starters: state.starters,
+        bench: state.bench,
+        conditionMap: season?.playerConditions ?? {},
+        teamName: state.userClub.name,
+        managerName: state.manager.name,
+      }),
+    [item, state.starters, state.bench, season?.playerConditions, state.userClub.name, state.manager.name],
+  );
+  const isPress = message.channel === 'media_office';
+  const matchIndex = season?.managerInbox?.matchIndex ?? item.matchIndex;
+  const left = matchesLeftToAnswer(item, matchIndex);
+
+  return (
+    <>
+      <div className={BUBBLE}>
+        {isPress && <span className="mb-0.5 block text-[11px] font-bold text-slate-400">기자단 질문</span>}
+        {event?.prompt ?? `${item.playerName ?? '선수'} 관련 문의`}
+      </div>
+      {item.status === 'open' &&
+        (event ? (
+          <div className="space-y-1.5 pt-1">
+            <p className="text-[11px] text-slate-500 tabular-nums">
+              {left > 0 ? `앞으로 ${left}경기 안에 답장` : '다음 경기 전까지 답장'}
+            </p>
+            <ManagerChoiceCards event={event} onSelect={(choiceId) => answerInboxMessage(item.id, choiceId)} />
+          </div>
+        ) : (
+          <p className="text-[11px] text-slate-500">팀을 떠난 선수라 답할 수 없습니다.</p>
+        ))}
+      {item.status === 'expired' && <p className="text-[11px] text-slate-500">답하지 않고 넘어간 문자</p>}
+      {item.status === 'answered' && (
+        <>
+          <div className="ml-auto max-w-[92%] rounded-lg rounded-tr-sm bg-emerald-500/14 px-3 py-2 text-[13px] leading-relaxed text-emerald-50 break-keep">
+            <span className="mb-0.5 block text-[11px] font-bold text-emerald-300">{item.chosenLabel}</span>
+            {item.chosenQuote}
+          </div>
+          {item.reactionText && <p className="text-xs leading-relaxed text-slate-300 break-keep">{item.reactionText}</p>}
+          <ManagerOutcomeChips outcomes={item.outcomes ?? []} settlementM={item.cashDeltaM ?? 0} />
+        </>
+      )}
+    </>
+  );
+}
+
+function DeskMessage({ message, onOpenDesk }: { message: PhoneMessage; onOpenDesk?: (tab: ClubDeskTab) => void }) {
+  const link = message.desk ? DESK_LINK[message.desk.kind] : undefined;
+  return (
+    <>
+      <div className={BUBBLE}>
+        {message.title && <strong className="block font-extrabold text-white">{message.title}</strong>}
+        {message.body}
+        {message.cashDeltaM !== 0 && (
+          <span
+            className={`mt-1 block text-xs font-bold tabular-nums ${message.cashDeltaM > 0 ? 'text-emerald-300' : 'text-rose-300'}`}
+          >
+            {message.cashDeltaM > 0 ? '+' : '-'}€{Math.abs(message.cashDeltaM)}M
+          </span>
+        )}
+      </div>
+      {link && onOpenDesk && (
+        <button type="button" onClick={() => onOpenDesk(link.tab)} className="btn-ghost min-h-9 px-3 text-[11px]">
+          {link.label}
+        </button>
+      )}
+    </>
+  );
+}
+
+export function PhoneThreadView({
+  thread,
+  seasonNumber,
+  accentColor,
+  onBack,
+  onOpenDesk,
+}: {
+  thread: PhoneThread;
+  seasonNumber: number;
+  accentColor?: string;
+  onBack: () => void;
+  onOpenDesk?: (tab: ClubDeskTab) => void;
+}) {
+  const newestRef = useRef<HTMLLIElement>(null);
+  const newestId = thread.messages[0]?.id;
+  // open on the start of the newest text (a question is longer than the screen)
+  useLayoutEffect(() => {
+    newestRef.current?.scrollIntoView({ block: 'start' });
+  }, [newestId]);
+  const ordered = [...thread.messages].reverse();
+
+  return (
+    <div className="space-y-4">
+      <div className="sticky -top-3 z-10 -mx-4 -mt-3 flex items-center gap-3 border-b border-line bg-panel px-4 py-2">
+        <button
+          type="button"
+          data-modal-close
+          onClick={onBack}
+          aria-label="메시지 목록으로"
+          className="modal-close shrink-0"
+        >
+          <ArrowLeft className="h-4 w-4" />
+        </button>
+        <PixelSenderPortrait channel={thread.channel} seed={thread.key} mood={thread.mood} size={64} accentColor={accentColor} />
+        <h4 className="min-w-0 truncate text-sm font-black text-white">{thread.senderName}</h4>
+      </div>
+      <ol className="space-y-4">
+        {ordered.map((m, i) => {
+          const when = formatWhen(m, seasonNumber);
+          const showWhen = i === 0 || when !== formatWhen(ordered[i - 1], seasonNumber);
+          return (
+            <li key={m.id} ref={i === ordered.length - 1 ? newestRef : undefined} className="scroll-mt-24 space-y-1.5">
+              {showWhen && <p className="text-center text-[11px] text-slate-500 tabular-nums">{when}</p>}
+              {m.item?.templateId ? <QuestionMessage message={m} /> : <DeskMessage message={m} onOpenDesk={onOpenDesk} />}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}

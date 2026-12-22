@@ -84,6 +84,7 @@ import { buildLiveTrophyCabinet } from '../../engine/trophyCabinetEngine';
 import { getYouthScoutReport } from '../../engine/youthAcademyEngine';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import { useGame } from '../../store/GameContext';
+import type { PhoneTarget } from '../phone/ManagerPhoneSheet';
 import type {
   ClubhouseConversationScript,
   ClubhouseDrillKind,
@@ -122,7 +123,7 @@ export interface ClubhouseCampusViewProps {
   onOpenMatchTab: () => void;
   onOpenTrophyCabinet: () => void;
   /** tier careers only: the manager's desk and the scout desk lead to the club office */
-  onOpenClubOffice?: (tab: 'sponsor' | 'youth') => void;
+  onOpenPhone?: (target: PhoneTarget) => void;
   onInspectPlayer?: (playerId: string) => void;
 }
 
@@ -283,7 +284,7 @@ export function ClubhouseCampusView({
   onOpenAcademyTab,
   onOpenMatchTab,
   onOpenTrophyCabinet,
-  onOpenClubOffice,
+  onOpenPhone,
   onInspectPlayer,
 }: ClubhouseCampusViewProps) {
   const {
@@ -2700,17 +2701,20 @@ export function ClubhouseCampusView({
                         전체 보관함 보기
                       </button>
                     )}
-                    {onOpenClubOffice &&
-                      (activeTrigger.kind === 'manager_desk' || activeTrigger.kind === 'scout_desk') && (
+                    {onOpenPhone &&
+                      (activeTrigger.kind === 'manager_desk' ||
+                        (activeTrigger.kind === 'scout_desk' && Boolean(state.season?.clubBusiness))) && (
                         <button
                           type="button"
                           onClick={() => {
                             setActiveModal(null);
-                            onOpenClubOffice(activeTrigger.kind === 'scout_desk' ? 'youth' : 'sponsor');
+                            onOpenPhone(
+                              activeTrigger.kind === 'scout_desk' ? { tab: 'desk', desk: 'youth' } : { tab: 'messages' },
+                            );
                           }}
                           className="btn-ghost min-h-8 px-2.5 py-1 text-xs font-bold whitespace-nowrap"
                         >
-                          {activeTrigger.kind === 'scout_desk' ? '스카우트 · 매각' : '구단 업무'}
+                          {activeTrigger.kind === 'scout_desk' ? '스카우트 · 매각' : '핸드폰'}
                         </button>
                       )}
                     {activeTrigger.kind === 'manager_desk' && (

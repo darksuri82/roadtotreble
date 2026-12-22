@@ -79,6 +79,8 @@ import { ClubSquadModal } from '../common/ClubSquadModal';
 import { CompactLiveStandings } from '../common/CompactLiveStandings';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { FreeAgentMarketModal } from '../common/FreeAgentMarketModal';
+import { ManagerPhoneSheet, type PhoneTarget } from '../phone/ManagerPhoneSheet';
+import { PhoneButton } from '../phone/PhoneButton';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { MomNameRating } from '../common/MomNameRating';
 import { JerseySvg } from '../common/JerseySvg';
@@ -262,6 +264,7 @@ export function UclDashboard() {
   );
   const [matchdayRoomOpen, setMatchdayRoomOpen] = useState<boolean>(false);
   const [newsModalOpen, setNewsModalOpen] = useState(false);
+  const [phoneTarget, setPhoneTarget] = useState<PhoneTarget | null>(null);
   const [alwaysFaOpen, setAlwaysFaOpen] = useState(false);
   const [uclOddsOpen, setUclOddsOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
@@ -354,6 +357,7 @@ export function UclDashboard() {
       activeBlockingModal === null &&
       !matchdayRoomOpen &&
       !newsModalOpen &&
+      phoneTarget === null &&
       !alwaysFaOpen &&
       !uclOddsOpen &&
       !trophyCabinetOpen &&
@@ -1424,9 +1428,16 @@ export function UclDashboard() {
                 return (
                   <div
                     className={`grid gap-1.5 ${
-                      showNewsTab ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-3'
+                      showNewsTab ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-2 sm:grid-cols-3'
                     }`}
                   >
+                    {showNewsTab && (
+                      <PhoneButton
+                        className="col-span-2 sm:col-span-1"
+                        disabled={autoPopupMode !== null || activeBlockingModal !== null}
+                        onOpen={() => setPhoneTarget({ tab: 'messages' })}
+                      />
+                    )}
                     {showNewsTab && (
                       <button
                         id="ucl-news-feed-btn"
@@ -3860,6 +3871,7 @@ export function UclDashboard() {
             lpFastSimOpen ||
             matchdayRoomOpen ||
             newsModalOpen ||
+            phoneTarget !== null ||
             alwaysFaOpen ||
             uclOddsOpen ||
             trophyCabinetOpen ||
@@ -3900,6 +3912,7 @@ export function UclDashboard() {
           }}
           onOpenMatchTab={() => setTab('match')}
           onOpenTrophyCabinet={handleOpenTrophyCabinet}
+          onOpenPhone={setPhoneTarget}
           onInspectPlayer={(playerId) => openPlayerById(playerId)}
         />
       )}
@@ -3923,6 +3936,8 @@ export function UclDashboard() {
           editLocked={Boolean(autoPopupMode)}
         />
       )}
+
+      {phoneTarget && <ManagerPhoneSheet target={phoneTarget} onClose={() => setPhoneTarget(null)} />}
 
       {uclOddsOpen && (() => {
         const uclStep = getUclOddsStepInfo(ucl);

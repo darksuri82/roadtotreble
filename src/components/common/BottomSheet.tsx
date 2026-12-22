@@ -18,6 +18,10 @@ interface BottomSheetProps {
   lockScroll?: boolean;
   /** drawer: from 1024px a full-height panel on the right edge (the screen on the left stays in view) */
   variant?: 'sheet' | 'drawer';
+  /** fixed strip between the title and the scrolling body (tabs) */
+  toolbar?: ReactNode;
+  /** phones: the whole screen height, so switching tabs never changes the sheet's size */
+  phoneFull?: boolean;
 }
 
 /**
@@ -37,6 +41,8 @@ export function BottomSheet({
   id,
   lockScroll = true,
   variant = 'sheet',
+  toolbar,
+  phoneFull = false,
 }: BottomSheetProps) {
   const drawer = variant === 'drawer';
   useBodyScrollLock(open && lockScroll);
@@ -56,8 +62,8 @@ export function BottomSheet({
         aria-modal="true"
         tabIndex={-1}
         className={`modal-panel sheet-panel flex w-full flex-col overflow-hidden ${widthClass} ${
-          drawer ? 'sheet-panel--drawer lg:max-w-sm' : ''
-        }`}
+          drawer ? `sheet-panel--drawer ${phoneFull ? 'lg:max-w-md' : 'lg:max-w-sm'}` : ''
+        } ${phoneFull ? 'sheet-panel--full' : ''}`}
       >
         <span className="sheet-handle" aria-hidden />
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 pb-2.5 pt-2.5 sm:pt-3.5">
@@ -69,6 +75,7 @@ export function BottomSheet({
             <X className="h-4 w-4" />
           </button>
         </div>
+        {toolbar && <div className="shrink-0 border-b border-line px-4 py-2">{toolbar}</div>}
         <div className="modal-scroll min-h-0 flex-1 px-4 py-3">{children}</div>
         {footer && <div className="border-t border-line px-4 py-2.5">{footer}</div>}
       </div>

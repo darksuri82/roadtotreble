@@ -1,5 +1,4 @@
 import {
-  Briefcase,
   ArrowLeftRight,
   Award,
   Building2,
@@ -111,7 +110,8 @@ import {
   SquadManagerModal,
   type SquadRightPanelTab,
 } from './SquadManagerModal';
-import { ClubOfficeModal, type ClubOfficeTab } from '../club/ClubOfficeModal';
+import { ManagerPhoneSheet, type PhoneTarget } from '../phone/ManagerPhoneSheet';
+import { PhoneButton } from '../phone/PhoneButton';
 import { ClubhouseCampusView } from '../clubhouse/ClubhouseCampusView';
 import { MatchdayLockerTunnelView } from '../clubhouse/MatchdayLockerTunnelView';
 import {
@@ -230,7 +230,7 @@ export function SeasonDashboard() {
   const [newsModalOpen, setNewsModalOpen] = useState(false);
   const [trophyCabinetOpen, setTrophyCabinetOpen] = useState(false);
   const [alwaysFaOpen, setAlwaysFaOpen] = useState(false);
-  const [clubOfficeTab, setClubOfficeTab] = useState<ClubOfficeTab | null>(null);
+  const [phoneTarget, setPhoneTarget] = useState<PhoneTarget | null>(null);
   const [liveOddsOpen, setLiveOddsOpen] = useState(false);
   const liveTrophyItems = useMemo(() => buildLiveTrophyCabinet(state), [state]);
   const trophySeenKey = `${state.dynasty?.dynastyRunId ?? state.userClub.name}_${state.season?.leagueId ?? 'lg'}`;
@@ -1346,36 +1346,14 @@ export function SeasonDashboard() {
               </nav>
 
               <div
-                className={`grid gap-1.5 ${
-                  !showNewsTab
-                    ? 'grid-cols-3'
-                    : season.clubBusiness
-                      ? 'grid-cols-2 sm:grid-cols-5'
-                      : 'grid-cols-2 sm:grid-cols-4'
-                }`}
+                className={`grid gap-1.5 ${showNewsTab ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3'}`}
               >
-                {showNewsTab && season.clubBusiness && (
-                  <button
-                    id="season-club-office-btn"
-                    type="button"
+                {showNewsTab && (
+                  <PhoneButton
+                    className="col-span-2 sm:col-span-1"
                     disabled={controlsBlocked}
-                    onClick={() => setClubOfficeTab('sponsor')}
-                    title="스폰서 협상 · 친선 경기 · 유스 스카우트와 매각"
-                    className="col-span-2 sm:col-span-1 inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md border border-line-strong bg-raised px-2 sm:px-2.5 py-1.5 text-[11px] sm:text-xs font-bold text-slate-100 transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:opacity-45 touch-manipulation whitespace-nowrap min-w-0 tabular-nums hover:bg-hover"
-                  >
-                    <Briefcase className="w-3.5 h-3.5 text-slate-300 shrink-0" />
-                    <span className="truncate">구단 업무</span>
-                    {season.clubBusiness.actionsLeft > 0 && season.currentRound < season.totalRounds && (
-                      <span className="rounded border border-emerald-400/40 bg-emerald-500/18 px-1 py-px text-[10px] font-black text-emerald-200 leading-tight shrink-0">
-                        행동 {season.clubBusiness.actionsLeft}
-                      </span>
-                    )}
-                    {season.clubBusiness.unreadCount > 0 && (
-                      <span className="rounded bg-rose-500 px-1 py-px text-[9.5px] font-black text-white leading-tight shrink-0">
-                        N{season.clubBusiness.unreadCount}
-                      </span>
-                    )}
-                  </button>
+                    onOpen={() => setPhoneTarget({ tab: 'messages' })}
+                  />
                 )}
                 {showNewsTab && (
                   <button
@@ -2058,7 +2036,7 @@ export function SeasonDashboard() {
             newsModalOpen ||
             trophyCabinetOpen ||
             alwaysFaOpen ||
-            clubOfficeTab !== null ||
+            phoneTarget !== null ||
             liveOddsOpen ||
             Boolean(inspectedPlayer) ||
             Boolean(inspectedMatch) ||
@@ -2084,7 +2062,7 @@ export function SeasonDashboard() {
           onOpenAcademyTab={() => openSquadAtRightTab('academy')}
           onOpenMatchTab={() => setActiveTab('match')}
           onOpenTrophyCabinet={handleOpenTrophyCabinet}
-          onOpenClubOffice={season.clubBusiness && !controlsBlocked ? setClubOfficeTab : undefined}
+          onOpenPhone={!controlsBlocked ? setPhoneTarget : undefined}
           onInspectPlayer={(playerId) => setInspectedPlayer({ playerId })}
         />
         </div>
@@ -3085,9 +3063,7 @@ export function SeasonDashboard() {
         />
       )}
 
-      {clubOfficeTab && (
-        <ClubOfficeModal initialTab={clubOfficeTab} onClose={() => setClubOfficeTab(null)} />
-      )}
+      {phoneTarget && <ManagerPhoneSheet target={phoneTarget} onClose={() => setPhoneTarget(null)} />}
 
       {liveOddsOpen && (() => {
         const oddsData = ensureSeasonOddsHistories({
