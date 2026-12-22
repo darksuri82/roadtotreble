@@ -34,7 +34,6 @@ import { calculateChemistry } from '../../engine/chemistryEngine';
 import {
   getAchievementProgress,
   HOF_AUTO_INDUCTION_MIN_SCORE,
-  isHofEntryFullFiveLeagueEligible,
   reconstructHallOfFameSquad,
 } from '../../engine/legacyEngine';
 import { TACTICS } from '../../engine/tacticEngine';
@@ -78,6 +77,7 @@ import { PitchBoard } from '../common/PitchBoard';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
+import { RankingListSkeleton } from '../common/Skeletons';
 import { TeamIntroBanner, TeamStoryTab } from '../common/TeamStoryTab';
 import { DynastyRankingPanel } from './DynastyRankingPanel';
 import { ManagerCareerBanner } from './ManagerCareerBanner';
@@ -311,7 +311,7 @@ function LegacyHubModalContent({
     (entry: GlobalHofRankingEntry) => {
       if (!hasPlayableChallengerSquad) {
         setChallengeNotice(
-          '먼저 시즌을 시작하거나 명전 스쿼드를 등록해 주세요.',
+          '선발 11명을 채운 팀이나 명예의 전당 기록이 있어야 붙을 수 있습니다.',
         );
         return;
       }
@@ -332,13 +332,13 @@ function LegacyHubModalContent({
       if (!res.ok) {
         setManualSubmitMsgByRunId((prev) => ({
           ...prev,
-          [runId]: { ok: false, text: res.error ?? '등록 실패' },
+          [runId]: { ok: false, text: res.error ?? '등록하지 못했습니다.' },
         }));
         return;
       }
       const allTimeSuffix =
         res.allTimeEntered && res.allTimeRank
-          ? ` · 역대 #${res.allTimeRank}위`
+          ? ` · 역대 ${res.allTimeRank}위`
           : '';
       if (res.entered && res.rank !== null) {
         setManualSubmitMsgByRunId((prev) => ({
@@ -346,8 +346,8 @@ function LegacyHubModalContent({
           [runId]: {
             ok: true,
             text: res.alreadyExists
-              ? `이미 오늘 #${res.rank}위 등록됨${allTimeSuffix}`
-              : `오늘의 랭킹 #${res.rank}위${allTimeSuffix} 등재 완료!`,
+              ? `이미 등록한 시즌 · 오늘 ${res.rank}위${allTimeSuffix}`
+              : `등록했습니다 · 오늘 ${res.rank}위${allTimeSuffix}`,
           },
         }));
         void loadGlobalRankings();
@@ -356,7 +356,7 @@ function LegacyHubModalContent({
           ...prev,
           [runId]: {
             ok: true,
-            text: `역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT} #${res.allTimeRank}위 등재 완료!`,
+            text: `등록했습니다 · 역대 ${res.allTimeRank}위`,
           },
         }));
         void loadGlobalRankings();
@@ -376,8 +376,8 @@ function LegacyHubModalContent({
             ok: false,
             text:
               res.cutoffScore !== null
-                ? `오늘 ${GLOBAL_DAILY_TOP_LIMIT}위 컷(${res.cutoffScore.toLocaleString()}점) 미달`
-                : `오늘 TOP ${GLOBAL_DAILY_TOP_LIMIT} 진입 기준 미달`,
+                ? `오늘 ${GLOBAL_DAILY_TOP_LIMIT}위 점수(${res.cutoffScore.toLocaleString()}점)를 넘지 못했습니다.`
+                : `오늘 TOP ${GLOBAL_DAILY_TOP_LIMIT}에 들지 못했습니다.`,
           },
         }));
       }
@@ -598,14 +598,14 @@ function LegacyHubModalContent({
                     명예의 전당
                   </h2>
                   <InfoHelpButton
-                    title="명예의 전당 · 단일 vs 왕조 랭킹 기준"
+                    title="명예의 전당과 랭킹 기준"
                     align="left"
                     guideTab="legacy"
                     guideSection="guide-legacy-hof"
                     items={[
-                      `단일 시즌 명전(시즌 1 전용): ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}+ · S+ · UCL 우승 · 트레블 시 자동 등재 (미만도 수동 등록 가능)`,
-                      `단일 글로벌 랭킹(시즌 1 전용): 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}(영구 누적) · 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}`,
-                      `글로벌 왕조 랭킹(3시즌 완주 전용): 주간 왕조 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}(월 00:00 KST 초기화) · 역대 왕조 TOP ${GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}(영구 누적) · 단일 시즌 랭킹과 완전 격리`,
+                      `명예의 전당(시즌 1): ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점 이상, S+ 등급, UCL 우승, 트레블 중 하나면 자동으로 오릅니다. 나머지는 결산 화면에서 직접 올립니다.`,
+                      `글로벌 랭킹(시즌 1): 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT} · 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}`,
+                      `왕조 랭킹(3시즌 완주): 주간 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}(월요일 0시 초기화) · 역대 TOP ${GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT} · 시즌 1 랭킹과 따로 집계`,
                       '글로벌 랭킹은 시즌 1부터 5대 리그 드래프트 풀을 모두 체크한 스몰클럽 커리어만 등재됩니다. 중위권·빅클럽·부분 풀 기록은 내 명예의 전당에 보관됩니다.',
                       '체급 규정이 생기기 전에 오른 글로벌 기록은 정리했습니다. 내 명예의 전당 기록은 그대로입니다.',
                     ]}
@@ -639,13 +639,7 @@ function LegacyHubModalContent({
               <button
                 type="button"
                 data-hub-tab="hof"
-                onClick={() => {
-                  setTab('hof');
-                  setSelectedEntry(null);
-                  setSelectedHistorical(null);
-                  setSelectedGlobal(null);
-                  setChallengeNotice(null);
-                }}
+                onClick={() => handleLegacyTabChange('hof')}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'hof'
                     ? 'border-emerald-400 text-white'
@@ -659,13 +653,7 @@ function LegacyHubModalContent({
                 id="legacy-tab-global-top15"
                 type="button"
                 data-hub-tab="global_top15"
-                onClick={() => {
-                  setTab('global_top15');
-                  setSelectedEntry(null);
-                  setSelectedHistorical(null);
-                  setSelectedGlobal(null);
-                  setChallengeNotice(null);
-                }}
+                onClick={() => handleLegacyTabChange('global_top15')}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'global_top15'
                     ? 'border-sky-400 text-sky-200'
@@ -679,13 +667,7 @@ function LegacyHubModalContent({
                 id="legacy-tab-dynasty-ranking"
                 type="button"
                 data-hub-tab="dynasty_ranking"
-                onClick={() => {
-                  setTab('dynasty_ranking');
-                  setSelectedEntry(null);
-                  setSelectedHistorical(null);
-                  setSelectedGlobal(null);
-                  setChallengeNotice(null);
-                }}
+                onClick={() => handleLegacyTabChange('dynasty_ranking')}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'dynasty_ranking'
                     ? 'border-amber-400 text-amber-200'
@@ -698,13 +680,7 @@ function LegacyHubModalContent({
               <button
                 type="button"
                 data-hub-tab="achievements"
-                onClick={() => {
-                  setTab('achievements');
-                  setSelectedEntry(null);
-                  setSelectedHistorical(null);
-                  setSelectedGlobal(null);
-                  setChallengeNotice(null);
-                }}
+                onClick={() => handleLegacyTabChange('achievements')}
                 className={`inline-flex min-h-[38px] shrink-0 items-center border-b-2 px-0.5 text-[11px] sm:text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                   tab === 'achievements'
                     ? 'border-amber-400 text-amber-200'
@@ -745,13 +721,13 @@ function LegacyHubModalContent({
                     [
                       [
                         'all',
-                        `전체 랭킹 (${legacyState.hallOfFame.length + HISTORICAL_BENCHMARK_TEAMS.length})`,
+                        `전체 (${legacyState.hallOfFame.length + HISTORICAL_BENCHMARK_TEAMS.length})`,
                       ],
-                      ['user', `유저 기록만 (${legacyState.hallOfFame.length})`],
+                      ['user', `내 기록 (${legacyState.hallOfFame.length})`],
                       ['small', `스몰클럽 (${smallClubHof.length})`],
                       [
                         'historical',
-                        `역대 실제 강팀 (${HISTORICAL_BENCHMARK_TEAMS.length})`,
+                        `역대 강팀 (${HISTORICAL_BENCHMARK_TEAMS.length})`,
                       ],
                       [
                         'era_xi',
@@ -766,7 +742,7 @@ function LegacyHubModalContent({
                         setHofFilter(fid);
                         if (fid !== 'user' && fid !== 'small') setSortBy('score');
                       }}
-                      className={`min-h-[30px] rounded-md px-2.5 py-1 text-xs font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                      className={`min-h-9 rounded-md px-2.5 py-1 text-xs font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         hofFilter === fid
                           ? fid === 'era_xi'
                             ? 'bg-cyan-500/15 text-cyan-200'
@@ -786,24 +762,24 @@ function LegacyHubModalContent({
                     <button
                       type="button"
                       onClick={() => setSortBy('score')}
-                      className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                      className={`min-h-9 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         sortBy === 'score'
                           ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
                           : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      최고 스코어순
+                      점수순
                     </button>
                     <button
                       type="button"
                       onClick={() => setSortBy('date')}
-                      className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                      className={`min-h-9 rounded-md border px-2.5 py-1 text-xs font-semibold transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         sortBy === 'date'
                           ? 'border-emerald-400/50 bg-emerald-400/15 text-emerald-300'
                           : 'border-line text-slate-400 hover:text-slate-200'
                       }`}
                     >
-                      최신 플레이순
+                      최근순
                     </button>
                   </div>
                 )}
@@ -811,14 +787,14 @@ function LegacyHubModalContent({
 
               <p className="text-xs text-slate-400 break-keep">
                 {hofFilter === 'era_xi'
-                  ? `1960s ~ 2010s 시대를 대표하는 올스타 베스트 11 (${ERA_BEST_XI_DREAM_TEAMS.length}팀)입니다. 각 시대 스쿼드를 피치에서 확인하고 2D 드림 매치로 바로 도전할 수 있습니다.`
+                  ? `1960년대부터 2010년대까지 시대별 베스트 11 ${ERA_BEST_XI_DREAM_TEAMS.length}팀입니다. 명단을 보고 드림 매치로 바로 붙어 볼 수 있습니다.`
                   : hofFilter === 'user'
-                    ? '내가 마친 시즌만 모았습니다. 역대 강팀과 같은 공정 시즌 스코어로 매겨집니다.'
+                    ? '내가 마친 시즌만 모았습니다. 점수 기준은 역대 강팀과 같습니다.'
                     : hofFilter === 'small'
                       ? '스몰클럽으로 마친 시즌만 모아 순위를 매깁니다.'
                       : hofFilter === 'historical'
-                        ? `실제 축구 역사 속 최강 ${HISTORICAL_BENCHMARK_TEAMS.length}팀입니다. 당시 리그 난이도가 반영된 공정 시즌 스코어로 순위를 겨룹니다.`
-                        : `모든 유저 팀과 실제 축구 역사 속 최강 ${HISTORICAL_BENCHMARK_TEAMS.length}팀은 5대 리그·시대별 리그 난이도가 반영된 동일한 공정 시즌 스코어 공식으로 순위를 겨룹니다.`}
+                        ? `실제 역대 강팀 ${HISTORICAL_BENCHMARK_TEAMS.length}팀입니다. 당시 리그 수준을 감안해 점수를 매겼습니다.`
+                        : `내 팀과 역대 강팀 ${HISTORICAL_BENCHMARK_TEAMS.length}팀을 같은 점수 기준으로 줄 세웠습니다.`}
               </p>
 
               {hofFilter === 'era_xi' ? (
@@ -841,7 +817,7 @@ function LegacyHubModalContent({
                                 label={eraTeam.userClub.shortName}
                                 size={34}
                               />
-                              <span className="absolute -top-2 -left-2 flex h-5 min-w-[26px] items-center justify-center rounded border border-cyan-400/50 bg-raised px-1 text-[9px] font-black text-cyan-200 tabular-nums">
+                              <span className="absolute -top-2 -left-2 flex h-5 min-w-[26px] items-center justify-center rounded border border-cyan-400/50 bg-raised px-1 text-[10px] font-black text-cyan-200 tabular-nums">
                                 {eraTeam.seasonLabel}
                               </span>
                             </div>
@@ -851,8 +827,8 @@ function LegacyHubModalContent({
                                   {eraTeam.displayName}
                                 </span>
                                 {dreamRec && dreamRec.wins > 0 && (
-                                  <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
-                                    ⚔️ {dreamRec.wins}승 {dreamRec.losses}패
+                                  <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                                    내 전적 {dreamRec.wins}승 {dreamRec.losses}패
                                   </span>
                                 )}
                               </div>
@@ -860,7 +836,7 @@ function LegacyHubModalContent({
                                 {eraTeam.nickname}
                               </div>
                               <div className="mt-0.5 text-[10px] text-slate-400 truncate">
-                                {eraTeam.managerName} (명장 {eraTeam.managerRating} · {trait.name}) · {eraTeam.formation} · 평균 OVR{' '}
+                                {eraTeam.managerName} (감독 {eraTeam.managerRating} · {trait.name}) · {eraTeam.formation} · 평균 OVR{' '}
                                 <strong className="text-white">{eraTeam.teamAvgOvr}</strong>
                               </div>
                             </div>
@@ -873,21 +849,21 @@ function LegacyHubModalContent({
 
                         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
                           <span className="text-[10px] text-slate-400">
-                            선발 {eraTeam.starters.length}명 + 벤치 {eraTeam.bench.length}명 · 케미{' '}
+                            선발 {eraTeam.starters.length}명 · 벤치 {eraTeam.bench.length}명 · 케미{' '}
                             <strong className="text-emerald-300">{eraTeam.chemistry}</strong>
                           </span>
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => openDetailAtTop(() => setSelectedHistorical(eraTeam))}
-                              className="btn-ghost min-h-[30px] px-2.5 py-1 text-[11px]"
+                              className="btn-ghost min-h-9 px-2.5 py-1 text-[11px]"
                             >
                               스쿼드 보기
                             </button>
                             <button
                               type="button"
                               onClick={() => openDreamMatch(eraTeam.id)}
-                              className="btn-ghost min-h-[30px] border-cyan-400/50 px-2.5 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/10"
+                              className="btn-ghost min-h-9 border-cyan-400/50 px-2.5 py-1 text-[11px] text-cyan-200 hover:bg-cyan-500/10"
                             >
                               <Swords className="h-3 w-3" />
                               도전하기
@@ -904,12 +880,12 @@ function LegacyHubModalContent({
                   <p className="text-sm font-bold text-slate-300">
                     {hofFilter === 'small'
                       ? '아직 등록한 스몰클럽 시즌이 없습니다.'
-                      : '아직 명예의 전당에 등재된 유저 시즌이 없습니다.'}
+                      : '아직 명예의 전당에 오른 시즌이 없습니다.'}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
                     {hofFilter === 'small'
                       ? '결산 화면의 [명예의 전당 수동 등록]을 누르면 여기에 쌓입니다.'
-                      : `시즌을 마치면 역대 최강 ${HISTORICAL_BENCHMARK_TEAMS.length}팀과 같은 순위표에 오릅니다.`}
+                      : `시즌 점수 ${HOF_AUTO_INDUCTION_MIN_SCORE.toLocaleString()}점 이상은 자동으로 오릅니다. 모자란 시즌은 결산 화면에서 직접 올리세요.`}
                   </p>
                   <button
                     type="button"
@@ -919,7 +895,7 @@ function LegacyHubModalContent({
                         window.requestAnimationFrame(() => document.getElementById('title-start-btn')?.focus());
                       }
                     }}
-                    className="btn-ghost mt-3 min-h-[32px] px-3 py-1.5 text-xs"
+                    className="btn-ghost mt-3 min-h-9 px-3 py-1.5 text-xs"
                   >
                     {state.phase === 'title' ? '새 시즌 시작' : '시즌 이어가기'}
                   </button>
@@ -969,25 +945,27 @@ function LegacyHubModalContent({
 
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                  <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-black text-amber-300 border border-amber-500/35">
-                                    🏛️ 역대 강팀
-                                  </span>
+                                  {hofFilter === 'all' && (
+                                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/35">
+                                      역대 강팀
+                                    </span>
+                                  )}
                                   <h3 className="text-sm font-black text-white truncate">
                                     {h.displayName}
                                   </h3>
                                   {h.isTreble && (
                                     <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-                                      👑 트레블
+                                      트레블
                                     </span>
                                   )}
                                   {dreamRec && dreamRec.wins > 0 && (
-                                    <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
-                                      ⚔️ 격파 {dreamRec.wins}승 {dreamRec.losses}패
+                                    <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                                      내 전적 {dreamRec.wins}승 {dreamRec.losses}패
                                     </span>
                                   )}
                                 </div>
                                 <p className="mt-0.5 text-[11px] text-slate-300 truncate">
-                                  {h.managerName} (명장 {h.managerRating} · {MANAGER_TRAITS[h.managerTraitId].name}) · {h.nickname}
+                                  {h.managerName} (감독 {h.managerRating} · {MANAGER_TRAITS[h.managerTraitId].name}) · {h.nickname}
                                 </p>
                                 <p className="mt-0.5 text-[10px] text-slate-400 truncate">
                                   OVR {h.teamAvgOvr} · 케미 {h.chemistry} · {h.leagueKoreanName} {h.leaguePoints}점 ({h.leagueRecord}) · UCL {h.uclResultLabel}
@@ -999,7 +977,7 @@ function LegacyHubModalContent({
                               <div className="text-xs font-bold text-amber-400">
                                 {h.seasonScore.grade} 등급
                               </div>
-                              <div className="font-mono text-lg font-black text-white">
+                              <div className="font-display text-lg font-black text-white tabular-nums">
                                 {h.seasonScore.totalScore.toLocaleString()}
                               </div>
                             </div>
@@ -1012,7 +990,7 @@ function LegacyHubModalContent({
                                   key={tr}
                                   className="rounded bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-amber-200/90"
                                 >
-                                  🏆 {tr}
+                                  {tr}
                                 </span>
                               ))}
                             </div>
@@ -1020,14 +998,14 @@ function LegacyHubModalContent({
                               <button
                                 type="button"
                                 onClick={() => openDetailAtTop(() => setSelectedHistorical(h))}
-                                className="btn-ghost min-h-[30px] px-2.5 py-1 text-xs"
+                                className="btn-ghost min-h-9 px-2.5 py-1 text-xs"
                               >
                                 스쿼드 보기
                               </button>
                               <button
                                 type="button"
                                 onClick={() => openDreamMatch(h.id)}
-                                className="btn-ghost min-h-[30px] border-amber-400/40 px-2.5 py-1 text-xs text-amber-200"
+                                className="btn-ghost min-h-9 border-amber-400/40 px-2.5 py-1 text-xs text-amber-200"
                               >
                                 <Swords className="h-3 w-3" />
                                 <span>도전하기</span>
@@ -1069,7 +1047,7 @@ function LegacyHubModalContent({
                             </div>
 
                             {entry.managerAvatar && (
-                              <div className="flex h-12 w-10 shrink-0 items-center justify-center rounded-md bg-raised">
+                              <div className="hidden sm:flex h-12 w-10 shrink-0 items-center justify-center rounded-md bg-raised">
                                 <PixelManagerAvatar
                                   avatar={entry.managerAvatar}
                                   clubPrimaryColor={entry.userClub.primaryColor}
@@ -1081,51 +1059,33 @@ function LegacyHubModalContent({
 
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-1.5">
-                                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-black text-emerald-300 border border-emerald-500/40">
-                                  내 구단
-                                </span>
+                                {hofFilter === 'all' && (
+                                  <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 border border-emerald-500/40">
+                                    내 팀
+                                  </span>
+                                )}
                                 <h3 className="text-sm font-black text-white truncate">
                                   {entry.userClub.name}
                                 </h3>
                                 <ClubTierBadge tier={entry.clubTier} />
-                                <span className="rounded bg-raised px-1.5 py-0.5 text-[10px] font-bold text-slate-300">
-                                  {entry.leagueKoreanName} {entry.finalLeagueRank}위
-                                </span>
                                 {entry.isTreble && (
                                   <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
-                                    👑 트레블
-                                  </span>
-                                )}
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums border ${
-                                    isHofEntryFromTodayKst(entry)
-                                      ? 'border-sky-400/40 bg-sky-500/15 text-sky-200'
-                                      : 'border-line-strong bg-panel text-slate-300'
-                                  }`}
-                                  title="기록 완료 날짜 (KST)"
-                                >
-                                  <Calendar className="h-2.5 w-2.5 shrink-0" />
-                                  <span>{formatShortDate(entry.completedAt)}</span>
-                                  {isHofEntryFromTodayKst(entry) && (
-                                    <span className="text-[9px] font-black text-sky-300">오늘</span>
-                                  )}
-                                </span>
-                                {!isHofEntryFullFiveLeagueEligible(entry) && (
-                                  <span
-                                    className="rounded border border-rose-500/40 bg-rose-500/12 px-1.5 py-0.5 text-[9px] font-bold text-rose-300"
-                                    title="5대 리그 드래프트 풀 전체 미선택 시즌 — 개인 명전만 가능, 일일 랭킹 제출 불가"
-                                  >
-                                    일부 리그 풀
+                                    트레블
                                   </span>
                                 )}
                               </div>
-                              <p className="mt-0.5 text-[11px] text-slate-300 truncate">
+                              <p className="mt-0.5 text-[11px] text-slate-300 break-keep">
                                 {entry.managerName ? `${formatManagerTitle(entry.managerName)} · ` : ''}
-                                {entry.leagueRecord} ({entry.leaguePoints}점) · {entry.cupName}{' '}
-                                {entry.cupResultLabel} · UCL {entry.uclResultLabel}
+                                {entry.leagueKoreanName} {entry.finalLeagueRank}위 ({entry.leagueRecord} · {entry.leaguePoints}점)
                               </p>
-                              <p className="mt-0.5 text-[10px] text-slate-400 truncate">
-                                OVR {entry.teamAvgOvr} · 케미 {entry.chemistry}
+                              <p className="mt-0.5 text-[11px] text-slate-300 break-keep">
+                                {entry.cupName} {entry.cupResultLabel} · UCL {entry.uclResultLabel}
+                              </p>
+                              <p className="mt-0.5 text-[10px] text-slate-400 break-keep tabular-nums">
+                                <span className={isHofEntryFromTodayKst(entry) ? 'font-bold text-sky-300' : ''}>
+                                  {isHofEntryFromTodayKst(entry) ? '오늘' : formatShortDate(entry.completedAt)}
+                                </span>{' '}
+                                · OVR {entry.teamAvgOvr} · 케미 {entry.chemistry}
                                 {trait ? ` · ${trait.name}` : ''}
                               </p>
                             </div>
@@ -1135,7 +1095,7 @@ function LegacyHubModalContent({
                             <div className="text-xs font-bold text-emerald-400">
                               {entry.seasonScore.grade} 등급
                             </div>
-                            <div className="font-mono text-lg font-black text-white">
+                            <div className="font-display text-lg font-black text-white tabular-nums">
                               {entry.seasonScore.totalScore.toLocaleString()}
                             </div>
                           </div>
@@ -1148,12 +1108,12 @@ function LegacyHubModalContent({
                                 key={tr}
                                 className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300"
                               >
-                                🏆 {tr}
+                                {tr}
                               </span>
                             ))}
                             {entry.ballonDorIsUser && entry.ballonDorWinnerName && (
                               <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                                ⚽ 발롱도르: {entry.ballonDorWinnerName}
+                                발롱도르 {entry.ballonDorWinnerName}
                               </span>
                             )}
                           </div>
@@ -1169,7 +1129,7 @@ function LegacyHubModalContent({
                             <div className="mt-3 space-y-2 border-t border-line pt-2.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="truncate text-[11px] text-slate-400">
-                                  에이스: <strong className="text-slate-200">{entry.topScorerSummary}</strong>
+                                  에이스 <strong className="text-slate-200">{entry.topScorerSummary}</strong>
                                 </span>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   {isSupabaseConfigured && (
@@ -1183,21 +1143,21 @@ function LegacyHubModalContent({
                                           setSelectedHistorical(null);
                                           setSelectedGlobal(null);
                                         }}
-                                        className="btn-ghost border-sky-400/40 text-sky-300 hover:bg-sky-500/10 min-h-[30px] px-2 py-1 text-[11px]"
+                                        className="btn-ghost border-sky-400/40 text-sky-300 hover:bg-sky-500/10 min-h-9 px-2 py-1 text-[11px]"
                                       >
                                         <Globe className="h-3 w-3" />
-                                        <span>오늘 #{globalRank}</span>
+                                        <span>오늘 {globalRank}위</span>
                                       </button>
                                     ) : dailyEligibility.eligible ? (
                                       <button
                                         type="button"
                                         disabled={isSubmitting}
                                         onClick={() => void handleManualGlobalSubmit(entry)}
-                                        className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[30px] px-2 py-1 text-[11px]"
-                                        title={`오늘(KST) 완료한 기록을 일일 랭킹 TOP ${GLOBAL_DAILY_TOP_LIMIT}에 제출합니다`}
+                                        className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-9 px-2 py-1 text-[11px]"
+                                        title={`오늘 마친 시즌만 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT}에 올릴 수 있습니다`}
                                       >
                                         <Upload className="h-3 w-3" />
-                                        <span>{isSubmitting ? '제출 중...' : '일일 랭킹 도전'}</span>
+                                        <span>{isSubmitting ? '올리는 중' : '일일 랭킹 등록'}</span>
                                       </button>
                                     ) : (
                                       <span
@@ -1213,8 +1173,12 @@ function LegacyHubModalContent({
                                           {dailyEligibility.code === 'club_tier'
                                             ? '랭킹은 스몰클럽 전용'
                                             : dailyEligibility.code === 'partial_pool'
-                                              ? '5대리그 미포함'
-                                              : '지난 기록 · 제출 불가'}
+                                              ? '5대 리그 미포함'
+                                              : dailyEligibility.code === 'story_mode'
+                                                ? '스토리 모드 기록'
+                                                : dailyEligibility.code === 'integrity'
+                                                  ? '제출 불가'
+                                                  : '지난 기록 · 제출 불가'}
                                         </span>
                                       </span>
                                     )
@@ -1228,15 +1192,16 @@ function LegacyHubModalContent({
                                         setSelectedEntry(entry);
                                       })
                                     }
-                                    className="btn-ghost border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/10 min-h-[30px] px-2.5 py-1 text-xs"
+                                    className="btn-ghost border-emerald-400/40 text-emerald-300 hover:bg-emerald-500/10 min-h-9 px-2.5 py-1 text-xs"
                                   >
                                     상세 보기
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => removeHallOfFameEntry(entry.id)}
-                                    className="inline-flex h-[30px] w-[30px] items-center justify-center rounded-lg text-slate-500 transition-colors duration-150 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
+                                    className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors duration-150 hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
                                     title="기록 삭제"
+                                    aria-label={`${entry.userClub.name} 기록 삭제`}
                                   >
                                     <Trash2 className="h-3.5 w-3.5" />
                                   </button>
@@ -1269,14 +1234,14 @@ function LegacyHubModalContent({
                 <button
                   type="button"
                   onClick={() => backToList(() => setSelectedHistorical(null))}
-                  className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
+                  className="btn-ghost min-h-9 px-3 py-1.5 text-xs"
                 >
                   ← 목록으로
                 </button>
                 <button
                   type="button"
                   onClick={() => openDreamMatch(selectedHistorical.id)}
-                  className="btn-primary min-h-[36px] px-4 py-2 text-xs"
+                  className="btn-primary min-h-9 px-4 py-2 text-xs"
                 >
                   <Swords className="h-4 w-4" />
                   <span>도전하기</span>
@@ -1292,7 +1257,7 @@ function LegacyHubModalContent({
                     label={selectedHistorical.userClub.shortName}
                     size={56}
                   />
-                  <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-md bg-raised">
+                  <div className="hidden sm:flex h-16 w-14 shrink-0 items-center justify-center rounded-md bg-raised">
                     <PixelManagerAvatar
                       avatar={selectedHistorical.managerAvatar}
                       clubPrimaryColor={selectedHistorical.userClub.primaryColor}
@@ -1309,7 +1274,7 @@ function LegacyHubModalContent({
                         </span>
                       ) : (
                         <span className="rounded bg-amber-500/20 px-2 py-0.5 text-[10px] font-black text-amber-300 border border-amber-500/35">
-                          역대 실제 강팀
+                          역대 강팀
                         </span>
                       )}
                       <h3 className="text-xl font-black text-white">
@@ -1321,13 +1286,13 @@ function LegacyHubModalContent({
                       </span>
                     </div>
                     <p className="mt-1 text-xs font-semibold text-amber-200 break-keep">
-                      {formatManagerTitle(selectedHistorical.managerName)} (명장 지휘력 {selectedHistorical.managerRating} ·{' '}
+                      {formatManagerTitle(selectedHistorical.managerName)} (감독 {selectedHistorical.managerRating} ·{' '}
                       {MANAGER_TRAITS[selectedHistorical.managerTraitId].name}) ·{' '}
                       {selectedHistorical.nickname}
                     </p>
                     {!selectedHistorical.id.startsWith('era-') && (
                     <p className="mt-1 text-xs text-slate-300">
-                      {selectedHistorical.leagueKoreanName} {selectedHistorical.leagueTotalRounds}R{' '}
+                      {selectedHistorical.leagueKoreanName} {selectedHistorical.leagueTotalRounds}라운드{' '}
                       {selectedHistorical.isLeagueChampion
                         ? `${selectedHistorical.leaguePoints}점 우승`
                         : `${selectedHistorical.finalLeagueRank}위 (${selectedHistorical.leaguePoints}점)`}{' '}
@@ -1338,8 +1303,8 @@ function LegacyHubModalContent({
                     </p>
                     )}
                     <p className="mt-1 text-[11px] text-emerald-300 font-semibold tabular-nums">
-                      팀 평균 OVR {selectedHistorical.teamAvgOvr} · 실전 케미{' '}
-                      {selectedHistorical.chemistry} · 감독 시너지{' '}
+                      팀 평균 OVR {selectedHistorical.teamAvgOvr} · 케미{' '}
+                      {selectedHistorical.chemistry} · 감독 궁합{' '}
                       {selectedHistorical.managerSynergyCount}명 (+
                       {selectedHistorical.avgSynergyOvrBonus.toFixed(1)} OVR)
                     </p>
@@ -1357,12 +1322,12 @@ function LegacyHubModalContent({
                     key={tr}
                     className="rounded-md border border-amber-400/30 bg-amber-500/[0.07] px-2.5 py-0.5 text-xs font-bold text-amber-200"
                   >
-                    🏆 {tr}
+                    {tr}
                   </span>
                 ))}
                 {selectedHistorical.ballonDorWinnerName && (
                   <span className="rounded-md border border-amber-400/30 bg-amber-500/[0.07] px-2.5 py-0.5 text-xs font-bold text-amber-200">
-                    ⚽ 발롱도르: {selectedHistorical.ballonDorWinnerName}
+                    발롱도르 {selectedHistorical.ballonDorWinnerName}
                   </span>
                 )}
               </div>
@@ -1384,10 +1349,10 @@ function LegacyHubModalContent({
                   },
                   { label: '자국 컵', val: selectedHistorical.seasonScore.cupBonus },
                   { label: '챔피언스리그', val: selectedHistorical.seasonScore.uclBonus },
-                  { label: '대업·대기록', val: selectedHistorical.seasonScore.honorsBonus },
-                  { label: '스쿼드·감독 시너지', val: selectedHistorical.seasonScore.squadCraftBonus ?? 0 },
+                  { label: '우승·대기록', val: selectedHistorical.seasonScore.honorsBonus },
+                  { label: '스쿼드·감독 궁합', val: selectedHistorical.seasonScore.squadCraftBonus ?? 0 },
                   { label: '언더독 보너스', val: selectedHistorical.seasonScore.underdogBonus },
-                  { label: '개인 수상 보너스', val: selectedHistorical.seasonScore.awardsBonus ?? 0 },
+                  { label: '개인 수상', val: selectedHistorical.seasonScore.awardsBonus ?? 0 },
                 ].map((item) => (
                   <div
                     key={item.label}
@@ -1398,7 +1363,7 @@ function LegacyHubModalContent({
                       +{item.val.toLocaleString()}
                     </div>
                     {item.sub && (
-                      <div className="mt-0.5 text-[9px] text-slate-500 tabular-nums truncate">
+                      <div className="mt-0.5 text-[10px] text-slate-500 tabular-nums truncate">
                         {item.sub}
                       </div>
                     )}
@@ -1411,7 +1376,7 @@ function LegacyHubModalContent({
                 {selectedHistorical.seasonScore.honorsBonusDetails &&
                   selectedHistorical.seasonScore.honorsBonusDetails.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-amber-500/10 px-3.5 py-2 text-[11px] text-amber-200">
-                      <span className="font-bold text-amber-300">역사적 대업 가산점:</span>
+                      <span className="font-bold text-amber-300">우승·대기록 가산점:</span>
                       {selectedHistorical.seasonScore.honorsBonusDetails.map((d) => (
                         <span
                           key={d}
@@ -1426,7 +1391,7 @@ function LegacyHubModalContent({
                 {selectedHistorical.seasonScore.squadCraftDetails &&
                   selectedHistorical.seasonScore.squadCraftDetails.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-emerald-500/10 px-3.5 py-2 text-[11px] text-emerald-200">
-                      <span className="font-bold text-emerald-300 whitespace-nowrap">전력·케미·명장 시너지:</span>
+                      <span className="font-bold text-emerald-300 whitespace-nowrap">전력·케미·감독 궁합:</span>
                       {selectedHistorical.seasonScore.squadCraftDetails.map((d) => (
                         <span
                           key={d}
@@ -1441,7 +1406,7 @@ function LegacyHubModalContent({
                 {selectedHistorical.seasonScore.awardsBonusDetails &&
                   selectedHistorical.seasonScore.awardsBonusDetails.length > 0 && (
                     <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-sky-500/10 px-3.5 py-2 text-[11px] text-sky-200">
-                      <span className="font-bold text-sky-300">당시 개인 수상 가산점:</span>
+                      <span className="font-bold text-sky-300">개인 수상 가산점:</span>
                       {selectedHistorical.seasonScore.awardsBonusDetails.map((d) => (
                         <span
                           key={d}
@@ -1546,7 +1511,7 @@ function LegacyHubModalContent({
                     {selectedHistorical.bench.length > 0 && (
                       <div className="space-y-1.5">
                         <div className="text-[10px] font-bold text-slate-400">
-                          벤치 스쿼드 ({selectedHistorical.bench.length})
+                          벤치 ({selectedHistorical.bench.length})
                         </div>
                         <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
                           {selectedHistorical.bench.map((p) => (
@@ -1596,7 +1561,7 @@ function LegacyHubModalContent({
                     <button
                       type="button"
                       onClick={() => backToList(() => setSelectedEntry(null))}
-                      className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
+                      className="btn-ghost min-h-9 px-3 py-1.5 text-xs"
                     >
                       ← 목록으로
                     </button>
@@ -1621,23 +1586,21 @@ function LegacyHubModalContent({
                               setSelectedHistorical(null);
                               setSelectedGlobal(null);
                             }}
-                            className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[32px] px-3 py-1.5 text-xs"
+                            className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-9 px-3 py-1.5 text-xs"
                           >
                             <Globe className="h-3.5 w-3.5" />
-                            <span>오늘의 랭킹 · #{globalRank}위</span>
+                            <span>오늘의 랭킹 {globalRank}위</span>
                           </button>
                         ) : dailyEligibility.eligible ? (
                           <button
                             type="button"
                             disabled={isSubmitting}
                             onClick={() => void handleManualGlobalSubmit(selectedEntry)}
-                            className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-[32px] px-3 py-1.5 text-xs"
+                            className="btn-ghost border-sky-400/40 text-sky-200 hover:bg-sky-500/10 min-h-9 px-3 py-1.5 text-xs"
                           >
                             <Upload className="h-3.5 w-3.5" />
                             <span>
-                              {isSubmitting
-                                ? '제출 중...'
-                                : `오늘 TOP ${GLOBAL_DAILY_TOP_LIMIT} 도전/등록`}
+                              {isSubmitting ? '올리는 중' : '일일 랭킹 등록'}
                             </span>
                           </button>
                         ) : (
@@ -1654,8 +1617,12 @@ function LegacyHubModalContent({
                               {dailyEligibility.code === 'club_tier'
                                 ? '글로벌 랭킹은 스몰클럽 전용'
                                 : dailyEligibility.code === 'partial_pool'
-                                  ? '5대 리그 풀 미포함 · 일일 랭킹 제출 불가'
-                                  : '지난 날짜 기록 · 오늘 일일 랭킹 제출 불가'}
+                                  ? '5대 리그 미포함'
+                                  : dailyEligibility.code === 'story_mode'
+                                    ? '스토리 모드 기록'
+                                    : dailyEligibility.code === 'integrity'
+                                      ? '제출 불가'
+                                      : '지난 기록 · 제출 불가'}
                             </span>
                           </span>
                         )}
@@ -1674,7 +1641,7 @@ function LegacyHubModalContent({
                     size={54}
                   />
                   {selectedEntry.managerAvatar && (
-                    <div className="flex h-16 w-14 shrink-0 items-center justify-center rounded-md bg-raised">
+                    <div className="hidden sm:flex h-16 w-14 shrink-0 items-center justify-center rounded-md bg-raised">
                       <PixelManagerAvatar
                         avatar={selectedEntry.managerAvatar}
                         clubPrimaryColor={selectedEntry.userClub.primaryColor}
@@ -1724,15 +1691,15 @@ function LegacyHubModalContent({
                       <div className="font-bold text-white">
                         {selectedEntry.ballonDorWinnerName}
                         {selectedEntry.ballonDorIsUser && (
-                          <span className="ml-1 rounded bg-emerald-400 px-1 text-[9px] font-black text-slate-950">
-                            MY
+                          <span className="ml-1 rounded bg-emerald-400 px-1 text-[10px] font-black text-slate-950">
+                            내 팀
                           </span>
                         )}
                       </div>
                       <div className="text-[10px] text-slate-400">
                         {selectedEntry.ballonDorWinnerClub}
                         {selectedEntry.worldBestXiUserCount !== undefined &&
-                          ` · 월베 우리팀 ${selectedEntry.worldBestXiUserCount}명`}
+                          ` · 월드 베스트 11 ${selectedEntry.worldBestXiUserCount}명`}
                       </div>
                     </div>
                   </div>
@@ -1756,10 +1723,10 @@ function LegacyHubModalContent({
                   },
                   { label: '자국 컵', val: selectedEntry.seasonScore.cupBonus },
                   { label: '챔피언스리그', val: selectedEntry.seasonScore.uclBonus },
-                  { label: '대업·대기록', val: selectedEntry.seasonScore.honorsBonus },
-                  { label: '스쿼드·감독 시너지', val: selectedEntry.seasonScore.squadCraftBonus ?? 0 },
+                  { label: '우승·대기록', val: selectedEntry.seasonScore.honorsBonus },
+                  { label: '스쿼드·감독 궁합', val: selectedEntry.seasonScore.squadCraftBonus ?? 0 },
                   { label: '언더독 보너스', val: selectedEntry.seasonScore.underdogBonus },
-                  { label: '개인 수상 보너스', val: selectedEntry.seasonScore.awardsBonus ?? 0 },
+                  { label: '개인 수상', val: selectedEntry.seasonScore.awardsBonus ?? 0 },
                 ].map((item) => (
                   <div
                     key={item.label}
@@ -1770,7 +1737,7 @@ function LegacyHubModalContent({
                       +{item.val.toLocaleString()}
                     </div>
                     {item.sub && (
-                      <div className="mt-0.5 text-[9px] text-slate-500 tabular-nums">
+                      <div className="mt-0.5 text-[10px] text-slate-500 tabular-nums">
                         {item.sub}
                       </div>
                     )}
@@ -1778,7 +1745,7 @@ function LegacyHubModalContent({
                 ))}
               </div>
 
-              {selectedEntry.seasonScore.ffpPenaltyPoints &&
+              {selectedEntry.seasonScore.ffpPenaltyPoints !== undefined &&
                 selectedEntry.seasonScore.ffpPenaltyPoints > 0 && (() => {
                   const tier = resolveFfpPenaltyTier(
                     selectedEntry.seasonScore.ffpPenaltyPct,
@@ -1809,7 +1776,7 @@ function LegacyHubModalContent({
               {selectedEntry.seasonScore.honorsBonusDetails &&
                 selectedEntry.seasonScore.honorsBonusDetails.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-amber-500/10 px-3.5 py-2 text-[11px] text-amber-200">
-                    <span className="font-bold text-amber-300">대업·대기록 내역:</span>
+                    <span className="font-bold text-amber-300">우승·대기록 가산점:</span>
                     {selectedEntry.seasonScore.honorsBonusDetails.map((d) => (
                       <span
                         key={d}
@@ -1824,7 +1791,7 @@ function LegacyHubModalContent({
               {selectedEntry.seasonScore.squadCraftDetails &&
                 selectedEntry.seasonScore.squadCraftDetails.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-emerald-500/10 px-3.5 py-2 text-[11px] text-emerald-200">
-                    <span className="font-bold text-emerald-300 whitespace-nowrap">전력·케미·감독 시너지:</span>
+                    <span className="font-bold text-emerald-300 whitespace-nowrap">전력·케미·감독 궁합:</span>
                     {selectedEntry.seasonScore.squadCraftDetails.map((d) => (
                       <span
                         key={d}
@@ -1839,7 +1806,7 @@ function LegacyHubModalContent({
               {selectedEntry.seasonScore.awardsBonusDetails &&
                 selectedEntry.seasonScore.awardsBonusDetails.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1.5 rounded-md bg-sky-500/10 px-3.5 py-2 text-[11px] text-sky-200">
-                    <span className="font-bold text-sky-300">개인 수상 내역:</span>
+                    <span className="font-bold text-sky-300">개인 수상 가산점:</span>
                     {selectedEntry.seasonScore.awardsBonusDetails.map((d) => (
                       <span
                         key={d}
@@ -1862,18 +1829,18 @@ function LegacyHubModalContent({
                 <button
                   type="button"
                   onClick={() => setDetailSubTab('squad')}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     detailSubTab === 'squad'
                       ? 'border-emerald-400 text-white'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  최종 16인 스쿼드
+                  스쿼드
                 </button>
                 <button
                   type="button"
                   onClick={() => setDetailSubTab('story')}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     detailSubTab === 'story'
                       ? 'border-amber-400 text-amber-200'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -1884,13 +1851,13 @@ function LegacyHubModalContent({
                 <button
                   type="button"
                   onClick={() => setDetailSubTab('history')}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     detailSubTab === 'history'
                       ? 'border-emerald-400 text-white'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  전체 경기 히스토리 ({selectedEntry.matchHistory?.length ?? 0}경기)
+                  경기 기록 ({selectedEntry.matchHistory?.length ?? 0})
                 </button>
               </div>
 
@@ -1995,7 +1962,7 @@ function LegacyHubModalContent({
                         {userEntryPitchData.bench.length > 0 && (
                           <div className="space-y-1.5">
                             <div className="text-[10px] font-bold text-slate-400">
-                              벤치 스쿼드 ({userEntryPitchData.bench.length})
+                              벤치 ({userEntryPitchData.bench.length})
                             </div>
                             <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
                               {userEntryPitchData.bench.map((p) => {
@@ -2025,7 +1992,7 @@ function LegacyHubModalContent({
                                     <div className="flex items-center gap-1.5 shrink-0">
                                       {st && (st.goals > 0 || st.assists > 0) && (
                                         <span className="font-mono text-[10px] text-slate-400 tabular-nums">
-                                          {st.goals}G {st.assists}A
+                                          {st.goals}골 {st.assists}도움
                                         </span>
                                       )}
                                       <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-300 tabular-nums">
@@ -2043,15 +2010,12 @@ function LegacyHubModalContent({
                   </div>
                 ) : (
                   <div className="empty-state">
-                    구버전 명예의 전당 기록으로 스쿼드 포메이션 정보가 없습니다.
+                    예전 버전 기록이라 포메이션이 남아 있지 않습니다.
                   </div>
                 )
               ) : (
                 <div className="rounded-lg border border-line bg-canvas p-4 space-y-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="hud-title hud-title--mono text-xs">
-                      시즌 전체 경기 로그
-                    </h4>
                     <div className="flex flex-wrap gap-1">
                       {(
                         [
@@ -2065,7 +2029,7 @@ function LegacyHubModalContent({
                           key={fid}
                           type="button"
                           onClick={() => setHistoryFilter(fid)}
-                          className={`min-h-[28px] rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
+                          className={`min-h-9 rounded-md border px-2.5 py-1 text-[11px] font-bold cursor-pointer transition-colors duration-150 whitespace-nowrap ${
                             historyFilter === fid
                               ? 'border-sky-400/50 bg-hover text-white'
                               : 'border-line text-slate-400 hover:text-slate-200'
@@ -2079,7 +2043,7 @@ function LegacyHubModalContent({
 
                   {!selectedEntry.matchHistory || selectedEntry.matchHistory.length === 0 ? (
                     <p className="empty-state">
-                      이전 버전에서 저장된 시즌으로 경기별 상세 로그가 없습니다.
+                      예전 버전에서 저장한 시즌이라 경기별 기록이 없습니다.
                     </p>
                   ) : (
                     <div className="max-h-80 space-y-1.5 overflow-y-auto overscroll-contain touch-pan-y pr-1">
@@ -2115,14 +2079,14 @@ function LegacyHubModalContent({
                                       : 'bg-slate-600 text-white'
                                 }`}
                               >
-                                {m.outcome}
+                                {m.outcome === 'W' ? '승' : m.outcome === 'L' ? '패' : '무'}
                               </span>
                               <span className="truncate font-semibold text-white">
                                 {m.isHome ? 'vs' : '@'} {m.opponentName}
                               </span>
                               {m.scorers.length > 0 && (
                                 <span className="hidden sm:inline truncate text-[11px] text-slate-400">
-                                  ⚽ {groupScorerEntries(m.scorers).join(', ')}
+                                  득점 {groupScorerEntries(m.scorers).join(', ')}
                                 </span>
                               )}
                             </div>
@@ -2147,28 +2111,13 @@ function LegacyHubModalContent({
 
           {tab === 'global_top15' && !selectedGlobal && (
             <div className="space-y-4">
-              {/* All-Time + Weekly + Daily KST Ranking Policy Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-canvas px-3.5 py-2 text-[11px] text-slate-400 break-keep">
-                <span>
-                  <strong className="text-amber-300">
-                    역대 TOP {GLOBAL_ALL_TIME_TOP_LIMIT}
-                  </strong>{' '}
-                  영구 누적 ·{' '}
-                  <strong className="text-sky-300">주간 TOP {GLOBAL_WEEKLY_TOP_LIMIT}</strong>{' '}
-                  · 일일{' '}
-                  <strong className="text-slate-200">
-                    TOP {GLOBAL_DAILY_TOP_LIMIT}
-                  </strong>{' '}
-                  · 지난 날짜{' '}
-                  <strong className="text-slate-300">
-                    TOP {GLOBAL_PAST_DAY_ARCHIVE_LIMIT}
-                  </strong>{' '}
-                  (일일·주간 매주 월 00:00 초기화)
-                </span>
-                <span className="font-mono text-[10px] text-slate-500 whitespace-nowrap">
+              {/* Who gets on the board, and when it is cleared */}
+              <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] text-slate-400 break-keep">
+                <span>스몰클럽으로 5대 리그를 모두 고른 시즌 1 기록만 오릅니다.</span>
+                <span className="text-slate-500 tabular-nums">
                   {isAllTimeView
-                    ? '영구 누적 · 리셋 없음'
-                    : `${weeklyBoard.weekStartKey.slice(5).replace('-', '.')} (월) ~ ${weeklyBoard.weekEndKey.slice(5).replace('-', '.')} (일)`}
+                    ? '초기화 없음'
+                    : `${weeklyBoard.weekStartKey.slice(5).replace('-', '.')} (월) ~ ${weeklyBoard.weekEndKey.slice(5).replace('-', '.')} (일) · 월요일 0시 초기화`}
                 </span>
               </div>
 
@@ -2176,7 +2125,7 @@ function LegacyHubModalContent({
               <div
                 ref={rankingTabsRef}
                 role="tablist"
-                aria-label="역대, 주간 및 이번 주 일일 랭킹 선택"
+                aria-label="역대, 주간, 일일 랭킹 선택"
                 className="flex items-center gap-4 overflow-x-auto border-b border-line max-sm:[mask-image:linear-gradient(to_right,#000_85%,transparent)] max-sm:pr-6"
               >
                 <button
@@ -2185,7 +2134,7 @@ function LegacyHubModalContent({
                   role="tab"
                   aria-selected={isAllTimeView}
                   onClick={() => setSelectedDateKey('all_time')}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     isAllTimeView
                       ? 'border-amber-400 text-amber-200'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -2210,7 +2159,7 @@ function LegacyHubModalContent({
                   role="tab"
                   aria-selected={isWeeklyView}
                   onClick={() => setSelectedDateKey('weekly')}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     isWeeklyView
                       ? 'border-sky-400 text-sky-200'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -2248,7 +2197,7 @@ function LegacyHubModalContent({
                       role="tab"
                       aria-selected={isActive}
                       onClick={() => setSelectedDateKey(bucket.dateKey)}
-                      className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                      className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         isActive
                           ? bucket.isToday ? 'border-sky-400 text-sky-200' : 'border-emerald-400 text-emerald-200'
                           : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -2273,43 +2222,15 @@ function LegacyHubModalContent({
 
               {/* Top Bar: Active Board Status + Cutoff + Refresh */}
               <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-line bg-canvas px-3.5 py-2.5">
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <span
-                    className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[11px] font-black whitespace-nowrap ${
-                      isAllTimeView
-                        ? 'border-amber-400/45 bg-amber-500/12 text-amber-200'
-                        : isWeeklyView
-                          ? 'border-sky-400/40 bg-sky-500/12 text-sky-200'
-                          : activeDailyBucket?.isToday
-                            ? 'border-sky-400/35 bg-sky-500/15 text-sky-300'
-                            : 'border-emerald-400/35 bg-emerald-500/12 text-emerald-300'
-                    }`}
-                  >
-                    {isAllTimeView ? (
-                      <Award className="h-3.5 w-3.5 text-amber-300" />
-                    ) : isWeeklyView ? (
-                      <Trophy className="h-3.5 w-3.5 text-sky-300" />
-                    ) : (
-                      <Globe className="h-3.5 w-3.5" />
-                    )}
-                    {isAllTimeView
-                      ? `역대 단일 시즌 랭킹 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT} (영구)`
-                      : isWeeklyView
-                        ? `이번 주 주간 랭킹 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} (월~일)`
-                        : activeDailyBucket?.isToday
-                          ? `일일 랭킹 TOP ${activeDailyLimit}`
-                          : `${activeDailyBucket?.label ?? selectedDateKey} TOP ${activeDailyLimit} 아카이브`}
-                  </span>
-                  <span className="font-mono text-[11px] text-slate-300 tabular-nums">
-                    {globalEntries.length} / {activeDailyLimit}
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-300 tabular-nums">
+                  <span>
+                    {globalEntries.length} / {activeDailyLimit}팀
                   </span>
                   {(isAllTimeView || isWeeklyView || activeDailyBucket?.isToday) &&
                     globalEntries.length >= activeDailyLimit &&
                     globalCutoff !== null && (
-                      <span className="rounded bg-panel border border-line px-2 py-0.5 font-mono text-[11px] text-amber-300 tabular-nums">
-                        {isAllTimeView ? '역대 ' : isWeeklyView ? '주간 ' : ''}
-                        {activeDailyLimit}위 컷 {globalCutoff.toLocaleString()}{' '}
-                        PTS
+                      <span className="font-bold text-amber-300">
+                        {activeDailyLimit}위 {globalCutoff.toLocaleString()}점
                       </span>
                     )}
                 </div>
@@ -2318,7 +2239,7 @@ function LegacyHubModalContent({
                     type="button"
                     disabled={globalLoading}
                     onClick={() => void loadGlobalRankings()}
-                    className="btn-ghost hover:border-sky-400/50 min-h-[30px] px-2.5 py-1 text-[11px]"
+                    className="btn-ghost hover:border-sky-400/50 min-h-9 px-2.5 py-1 text-[11px]"
                   >
                     <RefreshCw
                       className={`h-3 w-3 ${globalLoading ? 'animate-spin' : ''}`}
@@ -2350,34 +2271,21 @@ function LegacyHubModalContent({
                 <div className="empty-state py-10">
                   <Globe className="mb-1 h-8 w-8 text-slate-600" />
                   <p className="text-sm font-bold text-slate-300">
-                    글로벌 랭킹 서버가 연결되어 있지 않습니다.
+                    랭킹 서버에 연결되어 있지 않습니다.
                   </p>
                   <p className="text-xs text-slate-500">
-                    로컬 명예의 전당과 싱글플레이는 정상적으로 이용할 수 있습니다.
+                    내 명예의 전당과 싱글플레이는 그대로 쓸 수 있습니다.
                   </p>
                 </div>
               ) : globalLoading && globalEntries.length === 0 ? (
-                <div className="space-y-2.5">
-                  {Array.from({ length: 5 }, (_, idx) => (
-                    <div
-                      key={idx}
-                      className="flex h-20 flex-col justify-center gap-2.5 rounded-lg border border-line bg-panel px-4"
-                    >
-                      <span className="skeleton-line w-2/5" />
-                      <span className="skeleton-line w-3/5" />
-                    </div>
-                  ))}
-                </div>
+                <RankingListSkeleton rows={5} />
               ) : globalError && globalEntries.length === 0 ? (
                 <div className="empty-state gap-2 border-rose-500/35 py-8">
-                  <p className="text-sm font-bold text-rose-200">
-                    랭킹을 불러오지 못했습니다.
-                  </p>
-                  <p className="text-xs text-slate-400">{globalError}</p>
+                  <p className="text-sm font-bold text-rose-200 break-keep">{globalError}</p>
                   <button
                     type="button"
                     onClick={() => void loadGlobalRankings()}
-                    className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
+                    className="btn-ghost min-h-9 px-3 py-1.5 text-xs"
                   >
                     <RefreshCw className="h-3.5 w-3.5" />
                     <span>다시 시도</span>
@@ -2387,33 +2295,29 @@ function LegacyHubModalContent({
                 <div className="empty-state py-10">
                   <Trophy className="mb-1 h-8 w-8 text-slate-600" />
                   <p className="text-sm font-bold text-slate-300">
-                    {isAllTimeView
-                      ? `역대 단일 시즌 랭킹 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}에 아직 기록이 없습니다.`
-                      : isWeeklyView
-                        ? `이번 주 주간 랭킹 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}에 아직 기록이 없습니다.`
-                        : activeDailyBucket?.isToday
-                          ? `일일 랭킹 TOP ${activeDailyLimit}에 아직 기록이 없습니다.`
-                          : `${activeDailyBucket?.label ?? selectedDateKey}에 보존된 TOP ${activeDailyLimit} 기록이 없습니다.`}
+                    {isAllTimeView || isWeeklyView || activeDailyBucket?.isToday
+                      ? '아직 오른 팀이 없습니다.'
+                      : `${activeDailyBucket?.label ?? selectedDateKey}에 오른 팀이 없습니다.`}
                   </p>
                   <p className="text-xs text-slate-500 break-keep">
                     {isAllTimeView
-                      ? `5대 리그 전체 풀 싱글플레이 시즌 1을 완료하면 주간 초기화와 무관하게 영구 보존되는 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}에 등재됩니다.`
+                      ? '스몰클럽으로 5대 리그를 모두 고르고 시즌 1을 마치면 도전할 수 있습니다.'
                       : isWeeklyView
-                        ? `월요일 00:00 ~ 일요일 23:59(KST) 동안 5대 리그 전체 풀 싱글플레이 시즌을 완료하면 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT}에 도전할 수 있습니다.`
+                        ? '스몰클럽으로 5대 리그를 모두 고르고 이번 주 안에 시즌 1을 마치면 도전할 수 있습니다.'
                         : activeDailyBucket?.isToday
-                          ? '싱글플레이 시즌을 완주해 명예의 전당에 등록하면 오늘의 첫 번째 랭커가 될 수 있습니다.'
-                          : `매주 월요일 00:00(KST) 주간 초기화 이후 일별 상위 ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}팀(주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} 포함)이 이 날짜에 아카이브됩니다.`}
+                          ? '스몰클럽으로 5대 리그를 모두 고르고 오늘 시즌 1을 마치면 첫 자리를 차지할 수 있습니다.'
+                          : `지난 날짜는 상위 ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}팀만 남깁니다. 이번 주 월요일부터 쌓입니다.`}
                   </p>
                 </div>
               ) : (
                 <div className="space-y-2.5">
                   {globalError && (
                     <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-rose-500/35 bg-rose-500/[0.07] px-3 py-2 text-xs text-rose-200">
-                      <span>새로고침 실패: {globalError}</span>
+                      <span>{globalError}</span>
                       <button
                         type="button"
                         onClick={() => void loadGlobalRankings()}
-                        className="btn-ghost border-rose-400/40 text-rose-100 hover:bg-rose-500/15 min-h-[28px] px-2 py-0.5 text-[11px]"
+                        className="btn-ghost border-rose-400/40 text-rose-100 hover:bg-rose-500/15 min-h-9 px-2 py-0.5 text-[11px]"
                       >
                         다시 시도
                       </button>
@@ -2463,13 +2367,7 @@ function LegacyHubModalContent({
                             <div
                               className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg font-display text-sm font-black tabular-nums ${getMedalBadgeClass(entry.rank)}`}
                             >
-                              {entry.rank <= 3
-                                ? entry.rank === 1
-                                  ? '🥇'
-                                  : entry.rank === 2
-                                    ? '🥈'
-                                    : '🥉'
-                                : `#${entry.rank}`}
+                              {entry.rank}
                             </div>
 
                             <div className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-raised">
@@ -2480,11 +2378,6 @@ function LegacyHubModalContent({
                                 label={entry.clubProfile.shortName}
                                 size={32}
                               />
-                              {entry.rank <= 3 && (
-                                <span className="absolute -top-1.5 -left-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-md bg-canvas border border-amber-400/60 px-1 font-mono text-[9px] font-black text-amber-300">
-                                  {entry.rank}
-                                </span>
-                              )}
                             </div>
 
                             <div className="hidden sm:flex h-11 w-9 shrink-0 items-center justify-center rounded-md bg-raised">
@@ -2509,48 +2402,37 @@ function LegacyHubModalContent({
                                 {!isTierRankingEligible(entry.squadSnapshot.clubTier) && (
                                   <PreviousRuleBadge />
                                 )}
-                                {isAllTimeView && formatShortDate(entry.achievedAt) && (
-                                  <span className="rounded bg-amber-500/12 border border-amber-400/30 px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-amber-200 whitespace-nowrap tabular-nums">
-                                    {formatShortDate(entry.achievedAt)}
-                                  </span>
-                                )}
-                                {isWeeklyView && entry.rankingDate && (
-                                  <span className="rounded bg-sky-500/15 border border-sky-400/30 px-1.5 py-0.5 text-[9.5px] font-bold text-sky-200 whitespace-nowrap">
-                                    {formatKstDateTabLabel(
-                                      entry.rankingDate,
-                                      weeklyBoard.todayKey,
-                                    )}
-                                  </span>
-                                )}
                                 {isMine && (
-                                  <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
-                                    MY
+                                  <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                                    내 팀
                                   </span>
                                 )}
                                 {entry.isTreble && (
-                                  <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[9px] font-black text-amber-300">
-                                    👑 트레블
+                                  <span className="rounded bg-amber-400/20 px-1.5 py-0.5 text-[10px] font-black text-amber-300">
+                                    트레블
                                   </span>
                                 )}
                                 {dreamRec && dreamRec.wins > 0 && (
-                                  <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[9px] font-black text-emerald-300">
-                                    ⚔️ {dreamRec.wins}승 {dreamRec.losses}패
+                                  <span className="rounded bg-emerald-500/20 border border-emerald-400/40 px-1.5 py-0.5 text-[10px] font-black text-emerald-300">
+                                    내 전적 {dreamRec.wins}승 {dreamRec.losses}패
                                   </span>
                                 )}
                               </div>
 
-                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] text-slate-400">
-                                <span className="rounded bg-panel border border-line px-1.5 py-0.5 font-bold text-slate-200">
-                                  {entry.formation}
-                                </span>
-                                <span>{TACTICS[entry.defaultTactic].name}</span>
-                                <span>· OVR {entry.teamAvgOvr}</span>
-                                <span>· 케미 {entry.chemistry}</span>
-                                {trait && <span>· {trait.name}</span>}
-                                <span className="hidden md:inline">
-                                  · {formatShortDate(entry.achievedAt)}
-                                </span>
-                              </div>
+                              <p className="mt-1 text-[11px] text-slate-400 break-keep tabular-nums">
+                                {[
+                                  entry.formation,
+                                  TACTICS[entry.defaultTactic].name,
+                                  `OVR ${entry.teamAvgOvr}`,
+                                  `케미 ${entry.chemistry}`,
+                                  trait?.name,
+                                  isWeeklyView && entry.rankingDate
+                                    ? formatKstDateTabLabel(entry.rankingDate, weeklyBoard.todayKey)
+                                    : formatShortDate(entry.achievedAt),
+                                ]
+                                  .filter(Boolean)
+                                  .join(' · ')}
+                              </p>
 
                               <div className="mt-1.5 flex flex-wrap items-center gap-1">
                                 {entry.trophies.slice(0, 3).map((tr) => (
@@ -2558,13 +2440,13 @@ function LegacyHubModalContent({
                                     key={tr}
                                     className="rounded border border-amber-500/25 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-200"
                                   >
-                                    🏆 {tr}
+                                    {tr}
                                   </span>
                                 ))}
                                 {entry.topScorerSummary &&
                                   entry.topScorerSummary !== '-' && (
                                     <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] text-slate-300 truncate max-w-[180px]">
-                                      ⭐ {entry.topScorerSummary}
+                                      {entry.topScorerSummary}
                                     </span>
                                   )}
                               </div>
@@ -2574,15 +2456,10 @@ function LegacyHubModalContent({
                           {/* Right: Score + Actions */}
                           <div className="flex items-center justify-between sm:justify-end gap-3 border-t border-line pt-2.5 sm:border-t-0 sm:pt-0 shrink-0">
                             <div className="text-left sm:text-right">
-                              <div className="flex items-center sm:justify-end gap-1.5">
-                                <span className="text-[10px] font-black text-amber-400">
-                                  {entry.grade}
-                                </span>
-                                <span className="sm:hidden text-[10px] text-slate-500">
-                                  {formatShortDate(entry.achievedAt)}
-                                </span>
+                              <div className="text-[11px] font-bold text-amber-400">
+                                {entry.grade} 등급
                               </div>
-                              <div className="font-mono text-lg font-black text-white tabular-nums leading-tight">
+                              <div className="font-display text-lg font-black text-white tabular-nums leading-tight">
                                 {entry.seasonScore.toLocaleString()}
                               </div>
                             </div>
@@ -2594,14 +2471,14 @@ function LegacyHubModalContent({
                                   setGlobalDetailSubTab('squad');
                                   setSelectedGlobal(entry);
                                 }}
-                                className="btn-ghost min-h-[30px] px-2.5 py-1 text-xs"
+                                className="btn-ghost min-h-9 px-2.5 py-1 text-xs"
                               >
                                 스쿼드
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleChallengeGlobalTeam(entry)}
-                                className="btn-ghost min-h-[30px] border-amber-400/40 px-2.5 py-1 text-xs text-amber-200"
+                                className="btn-ghost min-h-9 border-amber-400/40 px-2.5 py-1 text-xs text-amber-200"
                               >
                                 <Swords className="h-3.5 w-3.5" />
                                 <span>1대1 대결</span>
@@ -2628,7 +2505,7 @@ function LegacyHubModalContent({
                     setGlobalDetailSubTab('squad');
                     setChallengeNotice(null);
                   }}
-                  className="btn-ghost min-h-[32px] px-3 py-1.5 text-xs"
+                  className="btn-ghost min-h-9 px-3 py-1.5 text-xs"
                 >
                   {selectedGlobal.boardSource === 'all_time'
                     ? `← 역대 TOP ${josa(GLOBAL_ALL_TIME_TOP_LIMIT, '으로/로')} 돌아가기`
@@ -2639,7 +2516,7 @@ function LegacyHubModalContent({
                 <button
                   type="button"
                   onClick={() => handleChallengeGlobalTeam(selectedGlobal)}
-                  className="btn-primary min-h-[36px] px-4 py-2 text-xs"
+                  className="btn-primary min-h-9 px-4 py-2 text-xs"
                 >
                   <Swords className="h-4 w-4" />
                   <span>이 팀과 1대1 대결</span>
@@ -2669,7 +2546,7 @@ function LegacyHubModalContent({
                   <div
                     className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg font-display text-lg font-black tabular-nums ${getMedalBadgeClass(selectedGlobal.rank)}`}
                   >
-                    #{selectedGlobal.rank}
+                    {selectedGlobal.rank}
                   </div>
                   <JerseySvg
                     primaryColor={selectedGlobal.clubProfile.primaryColor}
@@ -2734,7 +2611,7 @@ function LegacyHubModalContent({
                 <div className="flex flex-wrap gap-2">
                   {selectedGlobal.isTreble && (
                     <span className="rounded-md border border-amber-400/60 bg-amber-500/15 px-2.5 py-0.5 text-xs font-extrabold text-amber-100 whitespace-nowrap">
-                      👑 트레블 달성
+                      트레블
                     </span>
                   )}
                   {selectedGlobal.trophies.map((tr) => (
@@ -2742,7 +2619,7 @@ function LegacyHubModalContent({
                       key={tr}
                       className="rounded-md border border-amber-400/30 bg-amber-500/[0.07] px-2.5 py-0.5 text-xs font-bold text-amber-200"
                     >
-                      🏆 {tr}
+                      {tr}
                     </span>
                   ))}
                 </div>
@@ -2775,11 +2652,11 @@ function LegacyHubModalContent({
                     val: selectedGlobal.scoreBreakdown.uclBonus,
                   },
                   {
-                    label: '대업·대기록',
+                    label: '우승·대기록',
                     val: selectedGlobal.scoreBreakdown.honorsBonus,
                   },
                   {
-                    label: '스쿼드·감독 시너지',
+                    label: '스쿼드·감독 궁합',
                     val: selectedGlobal.scoreBreakdown.squadCraftBonus ?? 0,
                   },
                   {
@@ -2787,7 +2664,7 @@ function LegacyHubModalContent({
                     val: selectedGlobal.scoreBreakdown.underdogBonus,
                   },
                   {
-                    label: '개인 수상 보너스',
+                    label: '개인 수상',
                     val: selectedGlobal.scoreBreakdown.awardsBonus ?? 0,
                   },
                 ].map((item) => (
@@ -2802,7 +2679,7 @@ function LegacyHubModalContent({
                       +{item.val.toLocaleString()}
                     </div>
                     {item.sub && (
-                      <div className="mt-0.5 text-[9px] text-slate-500 tabular-nums">
+                      <div className="mt-0.5 text-[10px] text-slate-500 tabular-nums">
                         {item.sub}
                       </div>
                     )}
@@ -2810,7 +2687,7 @@ function LegacyHubModalContent({
                 ))}
               </div>
 
-              {selectedGlobal.scoreBreakdown.ffpPenaltyPoints &&
+              {selectedGlobal.scoreBreakdown.ffpPenaltyPoints !== undefined &&
                 selectedGlobal.scoreBreakdown.ffpPenaltyPoints > 0 && (() => {
                   const tier = resolveFfpPenaltyTier(
                     selectedGlobal.scoreBreakdown.ffpPenaltyPct,
@@ -2849,18 +2726,18 @@ function LegacyHubModalContent({
                 <button
                   type="button"
                   onClick={() => setGlobalDetailSubTab('squad')}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     globalDetailSubTab === 'squad'
                       ? 'border-sky-400 text-sky-200'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  <span>스쿼드 · 포메이션</span>
+                  <span>스쿼드</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setGlobalDetailSubTab('story')}
-                  className={`inline-flex min-h-[36px] shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                  className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 border-b-2 px-0.5 text-xs font-extrabold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                     globalDetailSubTab === 'story'
                       ? 'border-amber-400 text-amber-200'
                       : 'border-transparent text-slate-400 hover:text-slate-200'
@@ -2966,7 +2843,7 @@ function LegacyHubModalContent({
                       {globalPitchData.bench.length > 0 && (
                         <div className="space-y-1.5">
                           <div className="text-[10px] font-bold text-slate-400">
-                            벤치 스쿼드 ({globalPitchData.bench.length})
+                            벤치 ({globalPitchData.bench.length})
                           </div>
                           <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-1">
                             {globalPitchData.bench.map((p) => {
@@ -2976,7 +2853,7 @@ function LegacyHubModalContent({
                                   key={p.id}
                                   type="button"
                                   onClick={() => setInspectedPlayer(p)}
-                                  className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition hover:border-sky-400/50 hover:bg-hover/75 cursor-pointer touch-manipulation"
+                                  className="flex items-center justify-between rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-xs transition-colors duration-150 hover:border-sky-400/50 hover:bg-hover cursor-pointer touch-manipulation"
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
                                     <span className="w-8 shrink-0 rounded bg-raised py-0.5 text-center font-mono text-[10px] font-bold text-slate-400">
@@ -2996,7 +2873,7 @@ function LegacyHubModalContent({
                                       ((st.goals ?? 0) > 0 ||
                                         (st.assists ?? 0) > 0) && (
                                         <span className="font-mono text-[10px] text-slate-400 tabular-nums">
-                                          {st.goals ?? 0}G {st.assists ?? 0}A
+                                          {st.goals ?? 0}골 {st.assists ?? 0}도움
                                         </span>
                                       )}
                                     <span className="rounded bg-raised px-1.5 py-0.5 font-mono text-[10px] font-black text-amber-300 tabular-nums">
@@ -3023,7 +2900,7 @@ function LegacyHubModalContent({
                 <div className="min-w-[200px] flex-1">
                   <div className="flex items-center justify-between text-xs font-bold">
                     <span className="hud-title hud-title--gold">
-                      히든 레거시 도감 진행도
+                      업적 진행도
                     </span>
                     <span className="font-mono text-white tabular-nums">
                       {progress.unlocked} / {progress.total} (
@@ -3038,8 +2915,8 @@ function LegacyHubModalContent({
                       }}
                     />
                   </div>
-                  <p className="mt-1.5 text-[10px] text-slate-500 break-keep">
-                    잠긴 업적은 조건을 달성하면 히든 레거시와 역사적 모티브가 공개됩니다.
+                  <p className="mt-1.5 text-[11px] text-slate-500 break-keep">
+                    조건을 채우면 이름과 실제 역사 속 이야기가 열립니다.
                   </p>
                 </div>
 
@@ -3047,15 +2924,15 @@ function LegacyHubModalContent({
                   {(
                     [
                       ['all', `전체 (${progress.total})`],
-                      ['unlocked', `해금됨 (${progress.unlocked})`],
-                      ['locked', `미해금 (${progress.total - progress.unlocked})`],
+                      ['unlocked', `달성 (${progress.unlocked})`],
+                      ['locked', `미달성 (${progress.total - progress.unlocked})`],
                     ] as const
                   ).map(([val, label]) => (
                     <button
                       key={val}
                       type="button"
                       onClick={() => setAchFilter(val)}
-                      className={`min-h-[30px] rounded-md border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
+                      className={`min-h-9 rounded-md border px-2.5 py-1 text-xs font-semibold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         achFilter === val
                           ? 'border-amber-400/50 bg-amber-400/15 text-amber-300'
                           : 'border-line text-slate-400 hover:text-slate-200'
@@ -3112,14 +2989,14 @@ function LegacyHubModalContent({
                               : `#${String(def.index).padStart(2, '0')} · ${def.categoryLabel}`}
                           </span>
                           {def.isEasterEgg && (
-                            <span className="rounded-md border border-amber-400/30 bg-amber-500/10 px-1.5 py-0.5 text-[9.5px] font-bold text-amber-300 whitespace-nowrap">
+                            <span className="rounded-md border border-amber-400/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
                               히든
                             </span>
                           )}
                         </div>
                         {isUnlocked ? (
                           <span className="text-[10px] font-bold text-amber-300 whitespace-nowrap">
-                            해금 완료
+                            달성
                           </span>
                         ) : (
                           <Lock className="h-3.5 w-3.5 text-slate-500" />
@@ -3155,7 +3032,7 @@ function LegacyHubModalContent({
                             </div>
                           )}
                           <div className="border-t border-line pt-1.5 text-[10px] text-slate-500">
-                            달성: {record.clubName} ({formatShortDate(record.unlockedAt)})
+                            {record.clubName} · {formatShortDate(record.unlockedAt)}
                           </div>
                         </div>
                       ) : (
@@ -3164,12 +3041,12 @@ function LegacyHubModalContent({
                             ???
                           </div>
                           <p className="text-xs font-medium text-slate-300 break-keep">
-                            힌트: &ldquo;{def.hint}&rdquo;
+                            힌트 · {def.hint}
                           </p>
                           {isMinigameEgg ? (
                             <div className="pt-1">
                               <div className="flex items-center justify-between text-[10px] font-mono text-slate-400 tabular-nums">
-                                <span className="text-emerald-300 font-semibold">진행도</span>
+                                <span className="text-emerald-300 font-semibold">누적 득점</span>
                                 <span>
                                   {clampedGoals} / {targetGoals} ({pctGoals}%)
                                 </span>

@@ -40,13 +40,14 @@ import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
 import { PlayerDetailModal } from '../common/PlayerDetailModal';
 import { TransferMarketModal } from '../transfer/TransferMarketModal';
 import { OffseasonPlayerSaleModal } from './OffseasonPlayerSaleModal';
+import { josa } from '../../utils/josa';
 import { formatManagerTitle } from '../../utils/managerTitle';
 
 const STEP_LABELS: { step: OffseasonStep; title: string; short: string }[] = [
-  { step: 1, title: '에이징·성장·이적 브리핑', short: '1. 에이징' },
-  { step: 2, title: '재정·재계약·FA·코치', short: '2. 재계약' },
-  { step: 3, title: '유스 아카데미 콜업', short: '3. 유스' },
-  { step: 4, title: '여름 프리시즌 이적·개막', short: '4. 여름/개막' },
+  { step: 1, title: '선수단 변화 · 이적 소식', short: '1. 선수단' },
+  { step: 2, title: '정산 · 재계약 · 수석 코치', short: '2. 재계약' },
+  { step: 3, title: '유스 아카데미', short: '3. 유스' },
+  { step: 4, title: '여름 이적시장 · 개막', short: '4. 이적시장' },
 ];
 
 const EXPIRING_REASON_BADGE: Record<
@@ -219,7 +220,7 @@ export function OffseasonWizard() {
       : off.classicContracts.map((cc) => ({
           player: cc.player,
           reasonType: 'classic_special' as const,
-          reasonBadge: '클래식 1시즌 특별 계약',
+          reasonBadge: '클래식 1시즌 계약',
           loyaltyDiscountPct: 0,
           surchargePct: 0,
           baseMarketValueM: Math.round(cc.renewalCostM * 1.4),
@@ -258,7 +259,7 @@ export function OffseasonWizard() {
       gkCount <= 1 &&
       selectedYouthCand.player.position !== 'GK';
     if (isSoleGkLocked) {
-      setSoleGkNotice('팀의 유일한 골키퍼(GK)는 방출할 수 없습니다.');
+      setSoleGkNotice('하나뿐인 골키퍼는 내보낼 수 없습니다.');
       return;
     }
     setSoleGkNotice(null);
@@ -304,16 +305,17 @@ export function OffseasonWizard() {
                   {state.userClub.name} · {formatManagerTitle(state.manager.name)}
                 </span>
                 <InfoHelpButton
-                  title="오프시즌 4단계 가이드"
+                  title="오프시즌 4단계"
                   label="도움말"
                   align="left"
                   guideTab="legacy"
                   guideSection="guide-legacy-dynasty"
                   items={[
-                    '오프시즌은 노화·은퇴·유지비·이적 협상을 관리하며 다음 시즌 왕조 전력을 재편하는 구간입니다.',
-                    '1단계(에이징·이적 브리핑) → 2단계(재정·클래식·빅클럽 오퍼·수석 코치 교체) → 3단계(유스 아카데미) → 4단계(여름 이적·개막) 순으로 진행합니다.',
-                    '개막 전 16명 & GK 최소 1명 규격을 채워야 하며, 자금이 부족하면 4단계 상단 [무료 백업 긴급 충원]으로 언제든 충원할 수 있습니다.',
-                    '새 시즌 개막 시 부상·사기·FFP·훈련장 감쇠는 초기화되고, 각성 완료 선수의 평생 1회 기록은 유지됩니다.',
+                    '선수단 변화, 정산과 재계약, 유스, 이적시장 순서로 여름을 보냅니다.',
+                    '개막 전에 16명과 GK 1명을 채워야 합니다.',
+                    '인원이 모자란데 돈이 없거나 골키퍼가 없으면 이적시장에 [€0으로 FA 급히 데려오기] 버튼이 나옵니다.',
+                    '새 시즌에는 부상, 사기, FFP, 훈련장 효율이 처음 상태로 돌아갑니다.',
+                    '각성은 선수당 평생 한 번뿐입니다.',
                   ]}
                 />
               </div>
@@ -394,17 +396,19 @@ export function OffseasonWizard() {
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <h2 className="hud-title text-sm truncate">
-                    우리 팀 선수단 에이징 · 성장 · 은퇴 리포트
+                    우리 팀 노화 · 성장
                   </h2>
                   <InfoHelpButton
-                    title="1. 에이징 · 성장"
+                    title="1. 노화 · 성장"
                     align="left"
                     guideTab="legacy"
                     guideSection="guide-legacy-dynasty"
                     items={[
-                      '유망주 성장뿐 아니라 30~31세·32~34세·35세+ 베테랑까지 직전 시즌 평점·출전·공격P·클린시트·중상 이력이 OVR 유지/감소와 은퇴 확률에 직접 반영됩니다. 맹활약한 30대는 드물게 늦게 핀 꽃(+1)이 되고, 37~38세도 좋은 시즌을 보내면 은퇴 예고 없이 한 시즌 더 뜁니다.',
-                      '직전 시즌 훈련장에서 ⚡꿈틀 전조까지 도달했으나 아쉽게 미각성으로 끝난 선수는 OVR +2~+3 스텝업이 보장됩니다. 새 시즌 나이 30세부터는 확률입니다(30~31세 +1~+2 또는 유지, 32세 이상 늦게 핀 꽃 +1 · 노화 방어 · 은퇴 확률 절반).',
-                      '유럽 5대 리그 96개 구단 역시 유망주 성장·잠재력 폭발·대형 이적으로 세대교체를 진행합니다.',
+                      '지난 시즌 평점, 출전, 공격포인트, 무실점 경기, 중상 여부가 OVR과 은퇴에 영향을 줍니다.',
+                      '잘 뛴 30대는 드물게 +1 오릅니다(늦게 핀 꽃). 37~38세도 시즌을 잘 보내면 한 시즌 더 뜁니다.',
+                      '⚡꿈틀까지 갔다가 각성하지 못한 선수는 여름에 OVR이 2~3 오릅니다.',
+                      '30세부터는 확률입니다. 30~31세는 +1~+2나 유지, 32세부터는 +1이나 노화 방어를 노리고 은퇴 확률이 절반입니다.',
+                      '다른 5대 리그 구단도 여름마다 어린 선수가 크고 주축이 바뀝니다.',
                     ]}
                   />
                 </div>
@@ -416,7 +420,7 @@ export function OffseasonWizard() {
               {off.agingReport.userRetirements.length > 0 && (
                 <div className="rounded-md border border-rose-500/30 bg-rose-500/[0.06] p-3 space-y-1.5">
                   <div className="text-xs font-extrabold text-rose-200 break-keep">
-                    은퇴 이탈 (빈자리 자동 발생)
+                    은퇴한 선수
                   </div>
                   {off.agingReport.userRetirements.map((r) => (
                     <div
@@ -456,12 +460,12 @@ export function OffseasonWizard() {
                             {c.position} · {c.newAge}세
                           </span>
                           {c.fromPremonition && (
-                            <span className="shrink-0 rounded border border-violet-400/50 bg-violet-500/25 px-1 text-[9.5px] font-extrabold text-violet-200 whitespace-nowrap">
+                            <span className="shrink-0 rounded border border-violet-400/50 bg-violet-500/25 px-1 text-[10px] font-extrabold text-violet-200 whitespace-nowrap">
                               ⚡꿈틀 보상
                             </span>
                           )}
                           {c.lateBloom && !c.fromPremonition && (
-                            <span className="shrink-0 rounded border border-amber-400/45 bg-amber-500/15 px-1 text-[9.5px] font-extrabold text-amber-200 whitespace-nowrap">
+                            <span className="shrink-0 rounded border border-amber-400/45 bg-amber-500/15 px-1 text-[10px] font-extrabold text-amber-200 whitespace-nowrap">
                               늦게 핀 꽃
                             </span>
                           )}
@@ -504,15 +508,15 @@ export function OffseasonWizard() {
             {/* Europe Top 5 Leagues Generation Shift & Transfers */}
             <section className="rounded-lg border border-line bg-panel p-4 space-y-3.5">
               <h2 className="hud-title hud-title--gold text-sm">
-                유럽 5대 리그 세대교체 · 이적 브리핑
+                5대 리그 소식
               </h2>
 
               <div className="space-y-1.5">
                 <div className="text-[11px] font-bold text-emerald-300 break-keep">
-                  🌟 타팀 유망주 폭풍 성장 & 잠재력 폭발
+                  다른 팀 유망주 급성장
                 </div>
                 {off.agingReport.worldYouthBreakouts.length === 0 ? (
-                  <p className="empty-state py-3">주요 급성장 기록 없음</p>
+                  <p className="empty-state py-3">급성장한 선수 없음</p>
                 ) : (
                   <div className="divide-y divide-line">
                     {off.agingReport.worldYouthBreakouts.slice(0, 6).map((b) => (
@@ -528,8 +532,8 @@ export function OffseasonWizard() {
                             ({b.clubName} · {b.newAge}세)
                           </span>
                           {b.isAiBreakout && (
-                            <span className="hud-chip ml-1 border-amber-400/40 bg-amber-500/20 text-[9px] text-amber-300">
-                              폭풍 성장
+                            <span className="hud-chip ml-1 border-amber-400/40 bg-amber-500/20 text-[10px] text-amber-300">
+                              대폭 성장
                             </span>
                           )}
                         </div>
@@ -544,7 +548,7 @@ export function OffseasonWizard() {
 
               <div className="space-y-1.5">
                 <div className="text-[11px] font-bold text-sky-300 break-keep">
-                  🔄 유럽 5대 리그 오프시즌 주요 영입
+                  주요 이적
                 </div>
                 <div className="divide-y divide-line">
                   {off.agingReport.aiTransfers.slice(0, 6).map((t) => (
@@ -571,7 +575,7 @@ export function OffseasonWizard() {
               {off.agingReport.worldNotableRetirements.length > 0 && (
                 <div className="space-y-1">
                   <div className="text-[11px] font-bold text-slate-400">
-                    👋 유럽 주요 베테랑 은퇴
+                    은퇴한 베테랑
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {off.agingReport.worldNotableRetirements
@@ -596,7 +600,7 @@ export function OffseasonWizard() {
               onClick={() => offseasonSetStep(2)}
               className="btn-primary max-w-full gap-2 px-4 sm:px-5 py-2.5 text-[13px] sm:text-sm whitespace-nowrap"
             >
-              2단계 · 재정·재계약으로
+              2단계 · 정산과 재계약
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -611,20 +615,20 @@ export function OffseasonWizard() {
             <section className="rounded-lg border border-line bg-panel p-4 space-y-3">
               <div className="flex items-center gap-1.5">
                 <h2 className="hud-title text-sm">
-                  직전 시즌 재정 정산 · 상금 · 티켓 · 경영
+                  지난 시즌 정산
                 </h2>
                 <InfoHelpButton
-                  title="2. 재정 · 재계약 · 코치"
+                  title="2. 정산 · 재계약"
                   align="left"
                   guideTab="legacy"
                   guideSection="guide-legacy-dynasty"
                   items={[
-                    '대회 상금(리그·컵·UCL 리그 페이즈+토너먼트) + 홈 구장 티켓·관중 흥행 수익 + 시즌 중 경영·스폰서 이연 손익이 한 번에 정산됩니다.',
+                    '대회 상금, 홈 관중 수입, 시즌 중 스폰서·경영으로 번 돈을 여기서 한꺼번에 받습니다.',
                     off.finance.boardReview
-                      ? '정산이 적자면 이월 잔금에서 빠지고, 그래도 모자란 금액은 다음 시즌 수입에서 먼저 갚습니다.'
-                      : '경영 이벤트 적자는 정산 자금(부족 시 이월 잔금)에서 실제 차감되지만 최종 자금은 €0M 하한으로 보호됩니다.',
-                    '매 오프시즌 핵심 에이스·이적생·베테랑·클래식 등 3~5명의 계약이 만료되며, 성골 유스(OVR 84↓ 무료 · 85+ 성골 50% 우대)·21세 이하/OVR 80 이하·유일 GK는 보호됩니다.',
-                    '직접 키워 각성시킨 선수는 유지비 50% 감면 + 재계약 충성도 -30% 할인을 받습니다.',
+                      ? '정산이 적자면 이월금에서 빠지고, 그래도 모자란 돈은 다음 시즌 수입에서 먼저 갚습니다.'
+                      : '경영에서 난 적자는 정산금에서, 모자라면 이월금에서 빠집니다. €0M 아래로는 내려가지 않습니다.',
+                    '여름마다 3~5명의 계약이 끝납니다. 성골 유스, 21세 이하, OVR 80 이하, 하나뿐인 GK는 빠집니다.',
+                    '직접 각성시킨 선수는 유지비가 절반이고 재계약금도 30% 쌉니다.',
                   ]}
                 />
               </div>
@@ -649,12 +653,12 @@ export function OffseasonWizard() {
                 </div>
                 <div className="flex justify-between gap-2 text-slate-300">
                   <span className="truncate">
-                    UEFA 챔피언스리그 상금
+                    챔피언스리그 상금
                     {off.finance.uclPrizeM > 0 &&
                     typeof off.finance.uclLeaguePhaseBonusM === 'number' &&
                     typeof off.finance.uclKnockoutPrizeM === 'number' ? (
                       <span className="ml-1 text-[10.5px] text-slate-500">
-                        (LP {off.finance.uclLeaguePhaseBonusM} + 토너먼트 {off.finance.uclKnockoutPrizeM})
+                        (리그 페이즈 {off.finance.uclLeaguePhaseBonusM} + 토너먼트 {off.finance.uclKnockoutPrizeM})
                       </span>
                     ) : null}
                   </span>
@@ -678,7 +682,7 @@ export function OffseasonWizard() {
                   off.finance.matchdayRevenueM > 0 && (
                     <div className="rounded-md bg-amber-500/8 px-2.5 py-2 space-y-1">
                       <div className="flex justify-between gap-2 text-amber-200 font-bold">
-                        <span>🎟️ 티켓 · 관중 흥행 수익</span>
+                        <span>홈 관중 수입</span>
                         <strong className="text-emerald-300">
                           +€{off.finance.matchdayRevenueM}M
                         </strong>
@@ -687,11 +691,11 @@ export function OffseasonWizard() {
                         <div className="text-[10.5px] text-slate-400 leading-relaxed break-keep">
                           평균 관중률 {off.finance.matchdayBreakdown.avgAttendancePct}% · 홈 매진{' '}
                           {off.finance.matchdayBreakdown.selloutCount}회 · 빅매치 +€
-                          {off.finance.matchdayBreakdown.bigMatchBonusM}M · 화력{' '}
+                          {off.finance.matchdayBreakdown.bigMatchBonusM}M · 공격 축구{' '}
                           {off.finance.matchdayBreakdown.attackEntertainmentBonusM >= 0
                             ? `+€${off.finance.matchdayBreakdown.attackEntertainmentBonusM}M`
                             : `-€${Math.abs(off.finance.matchdayBreakdown.attackEntertainmentBonusM)}M`}{' '}
-                          · 스타 +€{off.finance.matchdayBreakdown.starPowerBonusM}M
+                          · 스타 선수 +€{off.finance.matchdayBreakdown.starPowerBonusM}M
                           {off.finance.matchdayBreakdown.commercialTicketDeltaM !== 0 && (
                             <span
                               className={
@@ -710,7 +714,7 @@ export function OffseasonWizard() {
                           {off.finance.matchdayBreakdown.squadIdentityPenaltyM < 0 &&
                             off.finance.matchdayBreakdown.squadIdentityPenaltyReason && (
                               <span className="block text-rose-300 font-semibold mt-0.5">
-                                ⚠ {off.finance.matchdayBreakdown.squadIdentityPenaltyReason}
+                                {off.finance.matchdayBreakdown.squadIdentityPenaltyReason}
                               </span>
                             )}
                         </div>
@@ -764,7 +768,7 @@ export function OffseasonWizard() {
                   >
                     <div className="flex justify-between gap-2 font-bold">
                       <span className="min-w-0 text-slate-200 break-keep">
-                        💼 스폰서 · 구단 경영 이연 정산 (
+                        시즌 중 스폰서 · 경영 (
                         {off.finance.commercialDecisionLogs?.length ?? 0}건)
                       </span>
                       <strong
@@ -816,24 +820,24 @@ export function OffseasonWizard() {
 
                 <div className="border-t border-line my-1.5" />
                 <div className="flex justify-between gap-2 text-slate-300">
-                  <span>16인 스쿼드 유지비 (OVR 누진제 16~30%)</span>
+                  <span>16명 유지비 (OVR이 높을수록 비쌈, 16~30%)</span>
                   <strong className="text-rose-300">
                     -€{off.finance.rawSquadUpkeepM}M
                   </strong>
                 </div>
                 {off.finance.awakeningUpkeepDiscountM > 0 && (
                   <div className="flex justify-between gap-2 text-orange-200">
-                    <span>🔥 직접 각성 육성 유지비 50% 감면</span>
+                    <span>직접 각성시킨 선수 절반 할인</span>
                     <strong className="shrink-0 text-emerald-300">
-                      +€{off.finance.awakeningUpkeepDiscountM}M 절감
+                      +€{off.finance.awakeningUpkeepDiscountM}M
                     </strong>
                   </div>
                 )}
                 {(off.finance.homegrownUpkeepSavedM ?? 0) > 0 && (
                   <div className="flex justify-between gap-2 text-emerald-200">
-                    <span>성골 유스 유지비 우대 (OVR 84↓ 무료 · 85+ 50% 할인)</span>
+                    <span>성골 유스 할인 (OVR 84까지 무료, 85부터 절반)</span>
                     <strong className="shrink-0 text-emerald-300">
-                      +€{off.finance.homegrownUpkeepSavedM}M 절감
+                      +€{off.finance.homegrownUpkeepSavedM}M
                     </strong>
                   </div>
                 )}
@@ -849,7 +853,7 @@ export function OffseasonWizard() {
                 </div>
                 <div className="border-t border-line my-1.5" />
                 <div className="flex flex-wrap justify-between gap-x-2 text-sm font-extrabold">
-                  <span className="text-white">오프시즌 순유입 현금</span>
+                  <span className="text-white">이번 여름 들어온 돈</span>
                   <span
                     className={
                       off.finance.wasDeficit
@@ -859,26 +863,26 @@ export function OffseasonWizard() {
                   >
                     {off.finance.netOffseasonCashM < 0 ? '-' : '+'}€{Math.abs(off.finance.netOffseasonCashM)}M
                     {off.finance.wasDeficit && !off.finance.boardReview
-                      ? ' (적자 0M 하한 보호)'
+                      ? ' (적자는 €0M으로)'
                       : ''}
                   </span>
                 </div>
                 <div className="flex justify-between text-xs text-slate-400">
-                  <span>직전 시즌 이월 잔금</span>
+                  <span>지난 시즌 이월금</span>
                   <strong className="text-slate-200">
                     +€{off.finance.carryOverCashBeforeM}M
                   </strong>
                 </div>
                 {(off.finance.commercialDeficitDeductedFromCarryM ?? 0) > 0 && (
                   <div className="flex justify-between text-xs text-rose-300">
-                    <span>경영 투자 적자 이월금 차감</span>
+                    <span>이월금에서 뺀 경영 적자</span>
                     <strong>
                       -€{off.finance.commercialDeficitDeductedFromCarryM}M
                     </strong>
                   </div>
                 )}
                 <div className="flex justify-between text-xs text-slate-400">
-                  <span>정산 직후 시작 자금 (이월 상한 €320M)</span>
+                  <span>정산 뒤 자금 (이월은 €320M까지)</span>
                   <strong className="text-slate-200">
                     {formatEuroM(off.finance.totalCashAfterM)}
                   </strong>
@@ -891,7 +895,7 @@ export function OffseasonWizard() {
                 )}
                 {cashM !== off.finance.totalCashAfterM && (
                   <div className="flex justify-between text-xs text-slate-400">
-                    <span>재계약 · 매각 정산 변동</span>
+                    <span>재계약 · 매각으로 달라진 금액</span>
                     <strong
                       className={
                         cashM - off.finance.totalCashAfterM >= 0
@@ -905,7 +909,7 @@ export function OffseasonWizard() {
                   </div>
                 )}
                 <div className="flex justify-between gap-2 text-xs font-bold text-slate-200 pt-1.5 border-t border-line-strong">
-                  <span>현재 가용 여름 이적 자금</span>
+                  <span>지금 쓸 수 있는 이적 자금</span>
                   <strong className="text-emerald-300">€{cashM}M</strong>
                 </div>
               </div>
@@ -915,7 +919,7 @@ export function OffseasonWizard() {
             <section className="rounded-lg border border-line bg-panel p-4 space-y-3.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="hud-title hud-title--gold text-sm">
-                  계약 만료 협상 (재계약 / FA 이탈) & 빅클럽 오퍼
+                  계약 만료 · 빅클럽 제안
                 </h2>
                 <div className="flex items-center gap-1.5 text-[11px] font-bold tabular-nums">
                   {pendingExpiringCount > 0 && (
@@ -924,7 +928,7 @@ export function OffseasonWizard() {
                     </span>
                   )}
                   <span className="hud-chip border-emerald-500/40 bg-emerald-500/12 text-emerald-300">
-                    잔여 €{cashM}M
+                    자금 €{cashM}M
                   </span>
                 </div>
               </div>
@@ -932,8 +936,7 @@ export function OffseasonWizard() {
               {expiringList.length > 0 ? (
                 <div className="space-y-2">
                   <p className="text-[11px] text-slate-400 break-keep">
-                    재계약을 포기해 FA로 보낸 선수는 유럽 5대 리그 경쟁 구단에 실제 입단해 다음 시즌 적으로 돌아옵니다.
-                    (성골 유스 OVR 84↓ 무료 · 85+ 성골 50% 우대 · 21세 이하/OVR 80 이하 · 유일 GK 보호)
+                    재계약하지 않은 선수는 5대 리그 다른 구단으로 떠나 다음 시즌에 상대로 만납니다.
                   </p>
                   {expiringList.map((item) => {
                     const age = getPlayerAge(item.player);
@@ -962,9 +965,6 @@ export function OffseasonWizard() {
                               >
                                 {item.player.name}
                               </button>
-                              <span className="hud-chip font-mono">
-                                {item.player.position} · OVR {item.player.ovr} · {age}세
-                              </span>
                               <span
                                 className={`rounded border px-1.5 py-px text-[10px] font-bold whitespace-nowrap ${badgeStyle}`}
                               >
@@ -981,13 +981,13 @@ export function OffseasonWizard() {
                                 </span>
                               )}
                             </div>
-                            <div className="text-[10.5px] text-slate-500 break-keep tabular-nums">
-                              추정 시장가 €{item.baseMarketValueM}M · 재계약 요구 €{item.renewalCostM}M
+                            <div className="text-[10.5px] text-slate-400 break-keep tabular-nums">
+                              {item.player.position} · OVR {item.player.ovr} · {age}세 · 시장가 €{item.baseMarketValueM}M
                             </div>
                           </div>
 
                           <div className="text-right shrink-0 tabular-nums whitespace-nowrap">
-                            <div className="text-[10px] text-slate-500">재계약 요구액</div>
+                            <div className="text-[10px] text-slate-500">재계약금</div>
                             <div className="text-sm font-black text-amber-300">
                               €{item.renewalCostM}M
                             </div>
@@ -1009,12 +1009,13 @@ export function OffseasonWizard() {
                               }`}
                             >
                               {canAfford
-                                ? `재계약 시 잔여 자금: €${cashAfterRenew}M`
-                                : `자금 부족 (필요 €${item.renewalCostM}M / 보유 €${cashM}M)`}
+                                ? `재계약하면 €${cashAfterRenew}M 남음`
+                                : `€${item.renewalCostM - cashM}M 부족`}
                             </span>
                             <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5">
                               <button
                                 type="button"
+                                data-sfx="coin"
                                 disabled={!canAfford}
                                 onClick={() =>
                                   offseasonDecideExpiringContract(
@@ -1022,7 +1023,7 @@ export function OffseasonWizard() {
                                     'renewed',
                                   )
                                 }
-                                className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 min-h-8 px-3 py-1.5 text-[11px] tabular-nums whitespace-nowrap"
+                                className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 min-h-9 px-3 py-1.5 text-[11px] tabular-nums whitespace-nowrap"
                               >
                                 재계약 확정 (-€{item.renewalCostM}M)
                               </button>
@@ -1034,7 +1035,7 @@ export function OffseasonWizard() {
                                     'released',
                                   )
                                 }
-                                className="btn-ghost min-h-8 border-rose-500/40 px-3 py-1.5 text-[11px] text-rose-300 hover:bg-rose-500/10 hover:text-rose-200 whitespace-nowrap"
+                                className="btn-ghost min-h-9 border-rose-500/40 px-3 py-1.5 text-[11px] text-rose-300 hover:bg-rose-500/10 hover:text-rose-200 whitespace-nowrap"
                               >
                                 FA로 떠나보내기
                               </button>
@@ -1044,13 +1045,13 @@ export function OffseasonWizard() {
                           <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-line text-[11px] font-extrabold">
                             {item.decision === 'renewed' ? (
                               <span className="text-emerald-300 tabular-nums break-keep">
-                                ✓ 재계약 확정 (-€{item.renewalCostM}M) · 잔류 완료
+                                재계약 완료 (-€{item.renewalCostM}M)
                               </span>
                             ) : (
                               <span className="text-rose-300 break-keep">
                                 {item.signedByClubName
-                                  ? `⚡ FA 이탈 완료 → ${item.signedByClubName} 입단 확정!`
-                                  : '✓ FA 방출 완료 (스쿼드 빈자리 발생)'}
+                                  ? `${josa(item.signedByClubName, '와/과')} 계약하고 팀을 떠났습니다`
+                                  : 'FA로 떠났습니다. 빈자리 1명'}
                               </span>
                             )}
                           </div>
@@ -1061,14 +1062,14 @@ export function OffseasonWizard() {
                 </div>
               ) : (
                 <p className="empty-state py-4">
-                  이번 오프시즌 계약 만료 대상 선수가 없습니다.
+                  이번 여름에 계약이 끝나는 선수가 없습니다.
                 </p>
               )}
 
               {visibleBigClubBids.length > 0 ? (
                 <div className="space-y-2 pt-2 border-t border-line">
                   <div className="text-[11px] font-bold text-sky-300">
-                    빅클럽 에이스 현금 매각 오퍼 (수락 시 해당 구단으로 이적)
+                    빅클럽이 부른 이적료
                   </div>
                   {visibleBigClubBids.map((bid) => {
                     const proceeds = computeSaleNetProceeds(bid.offerCashM);
@@ -1079,7 +1080,7 @@ export function OffseasonWizard() {
                     >
                       <p className="text-slate-200 break-keep">{bid.pitch}</p>
                       <div className="rounded border border-white/[0.06] bg-canvas/70 px-2 py-1 text-[10.5px] text-slate-300 tabular-nums break-keep">
-                        합의 이적료 <strong className="text-white">€{proceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
+                        이적료 <strong className="text-white">€{proceeds.grossFeeM}M</strong> · 수수료(-15%){' '}
                         <strong className="text-rose-300">-€{proceeds.commissionFeeM}M</strong> → 실수령{' '}
                         <strong className="text-emerald-300">€{proceeds.netProceedsM}M</strong>
                       </div>
@@ -1097,19 +1098,20 @@ export function OffseasonWizard() {
                           <div className="ml-auto flex items-center gap-1.5">
                             <button
                               type="button"
+                              data-sfx="coin"
                               onClick={() =>
                                 offseasonDecideBigClubBid(bid.id, 'accepted')
                               }
-                              className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 min-h-8 px-2.5 py-1 text-[11px] tabular-nums whitespace-nowrap"
+                              className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 min-h-9 px-2.5 py-1 text-[11px] tabular-nums whitespace-nowrap"
                             >
-                              매각 수락 (실수령 +€{proceeds.netProceedsM}M)
+                              매각 (+€{proceeds.netProceedsM}M)
                             </button>
                             <button
                               type="button"
                               onClick={() =>
                                 offseasonDecideBigClubBid(bid.id, 'rejected')
                               }
-                              className="btn-ghost min-h-8 px-2.5 py-1 text-[11px] whitespace-nowrap"
+                              className="btn-ghost min-h-9 px-2.5 py-1 text-[11px] whitespace-nowrap"
                             >
                               거절
                             </button>
@@ -1121,10 +1123,10 @@ export function OffseasonWizard() {
                             }`}
                           >
                             {bid.status === 'accepted'
-                              ? `✓ 실수령 €${proceeds.netProceedsM}M 매각 완료`
+                              ? `매각 완료 (+€${proceeds.netProceedsM}M)`
                               : season?.clubBusiness?.talks[bid.id]?.closed === 'walked'
                                 ? '협상 결렬'
-                                : '오퍼 거절'}
+                                : '제안 거절'}
                           </span>
                         )}
                       </div>
@@ -1142,7 +1144,7 @@ export function OffseasonWizard() {
                 </div>
               ) : (
                 <p className="empty-state py-4">
-                  이번 오프시즌에 도착한 빅클럽 현금 오퍼가 없습니다.
+                  빅클럽이 보낸 제안이 없습니다.
                 </p>
               )}
 
@@ -1150,7 +1152,7 @@ export function OffseasonWizard() {
               <div className="flex flex-wrap items-center justify-between gap-2.5 pt-3 border-t border-line">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5 text-xs font-extrabold text-white">
-                    <span className="break-keep">우리 팀 선수 매물 등록 · 현금 매각</span>
+                    <span className="break-keep">선수 내놓기</span>
                     {(off.listedSoldPlayerIds?.length ?? 0) > 0 && (
                       <span className="hud-chip border-emerald-500/35 bg-emerald-500/12 text-emerald-300">
                         {off.listedSoldPlayerIds!.length}명 매각
@@ -1158,13 +1160,13 @@ export function OffseasonWizard() {
                     )}
                   </div>
                   <p className="text-[11px] text-slate-400 mt-0.5 break-keep">
-                    선수를 매물로 올리면 예상 몸값 기준으로 유럽 구단들의 현금 오퍼가 도착합니다.
+                    내놓으면 관심 있는 구단이 값을 부릅니다. 찾는 구단이 없을 수도 있습니다.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setSaleModalOpen(true)}
-                  className="btn-ghost border-amber-400/45 px-3.5 py-2 text-xs text-amber-200 hover:bg-amber-500/10 hover:text-amber-100 whitespace-nowrap shrink-0"
+                  className="btn-ghost border-amber-400/45 min-h-9 px-3.5 py-2 text-xs text-amber-200 hover:bg-amber-500/10 hover:text-amber-100 whitespace-nowrap shrink-0"
                 >
                   <Tag className="w-3.5 h-3.5" />
                   선수 판매
@@ -1177,14 +1179,14 @@ export function OffseasonWizard() {
           <section className="rounded-lg border border-line bg-panel p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="hud-title text-sm">
-                시즌 {off.targetSeasonNumber} 수석 코치 신규 선임 (직전 코치 계약 만료)
+                시즌 {off.targetSeasonNumber} 수석 코치
               </h2>
               <button
                 type="button"
                 onClick={() => offseasonSelectStaffCoach(null)}
-                className="inline-flex min-h-8 items-center text-[11px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-9 items-center text-[11px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
               >
-                선임 건너뛰기
+                코치 없이 가기
               </button>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
@@ -1216,7 +1218,7 @@ export function OffseasonWizard() {
                         <span className="text-xs font-extrabold text-white">
                           {coach.name}
                         </span>
-                        <span className="hud-chip text-[9.5px]">
+                        <span className="hud-chip">
                           {coach.categoryLabel}
                         </span>
                       </div>
@@ -1237,7 +1239,7 @@ export function OffseasonWizard() {
             <button
               type="button"
               onClick={() => offseasonSetStep(1)}
-              className="btn-ghost px-4 py-2 text-xs whitespace-nowrap"
+              className="btn-ghost min-h-9 px-4 py-2 text-xs whitespace-nowrap"
             >
               ← 1단계
             </button>
@@ -1249,9 +1251,9 @@ export function OffseasonWizard() {
             >
               {!canLeaveStep2
                 ? pendingExpiringCount > 0
-                  ? `계약 만료 ${pendingExpiringCount}명 결정을 먼저 완료하세요`
-                  : '수석 코치를 먼저 선택하세요'
-                : '3단계 · 유스 아카데미로'}
+                  ? `계약 만료 ${pendingExpiringCount}명부터 정하세요`
+                  : '수석 코치를 정하세요'
+                : '3단계 · 유스 아카데미'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -1266,7 +1268,7 @@ export function OffseasonWizard() {
               <div>
                 <div className="flex items-center gap-1.5">
                   <h2 className="hud-title text-sm">
-                    유스 아카데미 정산 · 신규 유스 입단 (무료 €0 · 시즌 중 상시 콜업 가능)
+                    유스 아카데미 · 새 유망주
                   </h2>
                   <InfoHelpButton
                     title="3. 유스 아카데미"
@@ -1274,17 +1276,18 @@ export function OffseasonWizard() {
                     guideTab="legacy"
                     guideSection="guide-legacy-dynasty"
                     items={[
-                      '아카데미 잔류 유망주는 오프시즌마다 자체 성장(+1~+2 OVR, 희박하게 +4~+6 역대급 폭발)하며 빈 슬롯은 신규 17~19세 유망주로 자동 보충되어 항상 3명이 유지됩니다.',
-                      '지금 바로 무료(€0)로 1명을 승격하거나, 건너뛰고 새 시즌 중 스쿼드/아카데미 탭에서 언제든 콜업할 수 있습니다.',
-                      '성골 유스는 적응기 0 · 훈련 가속 +30% · 유지비/재계약 면제(OVR 84↓ 무료 · 85+ 성골 50% 우대) 3대 특전을 받습니다. 16명 만석 상태에서는 방출 대상 1명 선택 시 FA 시장으로 즉시 이동합니다.',
+                      '아카데미에 남은 선수는 여름마다 OVR이 1~2 오르고, 드물게 4~6까지 오릅니다.',
+                      '빈자리는 17~19세 새 유망주로 채워 늘 3명을 둡니다.',
+                      '지금 1명을 무료로 올려도 되고, 시즌 중에 스쿼드의 아카데미에서 올려도 됩니다.',
+                      '성골 유스는 적응 기간이 없고 훈련이 30% 빠릅니다. 유지비와 재계약금은 OVR 84까지 무료, 85부터 절반입니다.',
+                      '16명이 다 찼으면 내보낼 선수 1명을 골라야 합니다. 내보낸 선수는 바로 FA 시장으로 갑니다.',
                     ]}
                   />
                 </div>
                 <p className="text-[11px] text-slate-400 mt-1 break-keep">
-                  유스 후보를 눌러 내 포메이션과 시너지·나이를 비교해 보세요.
                   {totalCount >= 16 && !off.youthDecisionDone
-                    ? ' (16명 만석: 피치/벤치 선수를 눌러 방출 대상 선택)'
-                    : ''}
+                    ? '후보를 고르고 내보낼 선수를 누르면, 바뀐 팀이 피치에 나옵니다.'
+                    : '후보를 누르면 그 선수를 넣은 팀이 피치에 나옵니다.'}
                 </p>
               </div>
               {!off.youthDecisionDone && (
@@ -1296,9 +1299,9 @@ export function OffseasonWizard() {
                     setSoleGkNotice(null);
                     offseasonDecideYouth(null);
                   }}
-                  className="btn-ghost min-h-8 px-3 py-1.5 text-xs whitespace-nowrap"
+                  className="btn-ghost min-h-9 px-3 py-1.5 text-xs whitespace-nowrap"
                 >
-                  아카데미 유지하고 넘어가기
+                  올리지 않고 넘어가기
                 </button>
               )}
             </div>
@@ -1323,7 +1326,7 @@ export function OffseasonWizard() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 rounded-lg border border-line bg-canvas p-3 text-xs break-keep">
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-extrabold text-emerald-300">
-                    잔류 유스 오프시즌 성장 정산 (시즌 {finishedSeasonNumber})
+                    아카데미 선수 성장 (시즌 {finishedSeasonNumber})
                   </div>
                   {offseasonAcademyEvents.length > 0 ? (
                     <div className="space-y-1">
@@ -1337,8 +1340,8 @@ export function OffseasonWizard() {
                           }`}
                         >
                           <span className="truncate font-bold">
-                            {ev.isBreakthrough ? `★ [${ev.breakthroughTag ?? '역대급 폭발'}] ` : ''}
                             {ev.playerName} ({ev.position})
+                            {ev.isBreakthrough ? <span className="text-amber-300"> · 급성장</span> : null}
                           </span>
                           <span
                             className={`shrink-0 font-mono font-black ${
@@ -1352,14 +1355,14 @@ export function OffseasonWizard() {
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-400">
-                      직전 시즌 아카데미 대기 선수가 모두 콜업되어 신규 입단으로 전원 보충되었습니다.
+                      남은 선수가 없어 새 유망주 {off.academyNewRecruits?.length ?? 0}명을 받았습니다.
                     </p>
                   )}
                 </div>
 
                 <div className="space-y-1.5">
                   <div className="text-[11px] font-extrabold text-sky-300">
-                    신규 아카데미 입단 보충 (3명 유지)
+                    새로 들어온 유망주
                   </div>
                   {(off.academyNewRecruits?.length ?? 0) > 0 ? (
                     <div className="space-y-1">
@@ -1382,7 +1385,7 @@ export function OffseasonWizard() {
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-400">
-                      기존 아카데미 3인 슬롯이 가득 차 있어 추가 입단 없이 전원 성장을 마쳤습니다.
+                      아카데미가 3명으로 차 있어 새로 들어온 선수는 없습니다.
                     </p>
                   )}
                 </div>
@@ -1432,7 +1435,7 @@ export function OffseasonWizard() {
                         showChemLegend
                         headerLabel={
                           usePreview && selectedYouthCand
-                            ? `${state.userClub.name} · 유스 프리뷰 (${selectedYouthCand.player.name})`
+                            ? `${state.userClub.name} · ${selectedYouthCand.player.name} 미리보기`
                             : `${state.userClub.name} (${totalCount}/16명)`
                         }
                         headerRight={
@@ -1465,7 +1468,7 @@ export function OffseasonWizard() {
                       {youthPreview?.isActive && selectedYouthCand && (
                         <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-500/35 bg-emerald-950/25 px-3 py-2 text-[11px] tabular-nums">
                           <span className="font-bold text-emerald-200 break-keep">
-                            🌱 {selectedYouthCand.player.name} ({selectedYouthCand.player.position} · OVR {selectedYouthCand.player.ovr}) 투입 프리뷰
+                            {selectedYouthCand.player.name} ({selectedYouthCand.player.position} · OVR {selectedYouthCand.player.ovr}) 투입 미리보기
                           </span>
                           <div className="ml-auto flex items-center gap-2 font-mono font-extrabold whitespace-nowrap">
                             <span
@@ -1496,7 +1499,7 @@ export function OffseasonWizard() {
                       )}
                       {soleGkNotice && (
                         <div className="rounded-md border border-rose-500/40 bg-rose-500/[0.06] px-3 py-1.5 text-[11px] font-bold text-rose-200 break-keep">
-                          🔒 {soleGkNotice}
+                          {soleGkNotice}
                         </div>
                       )}
                     </>
@@ -1568,7 +1571,7 @@ export function OffseasonWizard() {
                           <div className="mt-0.5 text-[10px] font-bold text-amber-300 whitespace-nowrap">
                             {getYouthScoutReport(cand.player).starsText}
                           </div>
-                          <div className="text-[9.5px] font-bold text-emerald-300 whitespace-nowrap">
+                          <div className="text-[10px] font-bold text-emerald-300 whitespace-nowrap">
                             {getYouthScoutReport(cand.player).badgeText}
                           </div>
                         </div>
@@ -1577,12 +1580,12 @@ export function OffseasonWizard() {
                       <div className="flex flex-wrap gap-1">
                         {cand.fitsManager && (
                           <span className="hud-chip border-emerald-400/40 bg-emerald-500/20 text-emerald-200">
-                            감독 궁합 ✓
+                            감독 궁합
                           </span>
                         )}
                         {cand.fillsTeamNeed && (
                           <span className="hud-chip border-sky-400/40 bg-sky-500/20 text-sky-200">
-                            취약 포지션 보강
+                            약한 자리
                           </span>
                         )}
                       </div>
@@ -1597,7 +1600,7 @@ export function OffseasonWizard() {
                             isSigned ? 'text-emerald-300' : 'text-slate-500'
                           }`}
                         >
-                          {isSigned ? '✓ 1군 승격 완료!' : '결정 완료'}
+                          {isSigned ? '1군 승격' : '아카데미 잔류'}
                         </div>
                       ) : totalCount < 16 ? (
                         <button
@@ -1606,9 +1609,9 @@ export function OffseasonWizard() {
                             e.stopPropagation();
                             offseasonDecideYouth(cand.player.id);
                           }}
-                          className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 w-full py-2 text-xs"
+                          className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 w-full min-h-9 py-2 text-xs"
                         >
-                          빈자리로 즉시 승격 (무료)
+                          빈자리에 올리기 (무료)
                         </button>
                       ) : (
                         <button
@@ -1619,15 +1622,15 @@ export function OffseasonWizard() {
                             setSelectedReleaseId(null);
                             setSoleGkNotice(null);
                           }}
-                          className={`w-full rounded-lg border px-2 py-2 text-xs font-extrabold break-keep cursor-pointer transition-colors duration-150 ${
+                          className={`w-full min-h-9 rounded-lg border px-2 py-2 text-xs font-extrabold break-keep cursor-pointer transition-colors duration-150 ${
                             isSelected
                               ? 'border-emerald-500 bg-emerald-500/10 text-emerald-200'
                               : 'border-emerald-500/45 bg-transparent text-emerald-200 hover:bg-emerald-500/10'
                           }`}
                         >
                           {isSelected
-                            ? '✓ 선택됨 · 좌측 피치/목록에서 방출 선수 선택'
-                            : '승격 선택 (1명 방출 필요)'}
+                            ? '선택됨 · 내보낼 선수를 고르세요'
+                            : '올리기 (1명 방출 필요)'}
                         </button>
                       )}
                     </div>
@@ -1641,7 +1644,7 @@ export function OffseasonWizard() {
               <div className="rounded-lg border border-amber-400/40 bg-amber-500/8 p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="min-w-0 text-xs font-extrabold text-amber-200 break-keep">
-                    16명 만석 · 위 피치/벤치 또는 아래 목록에서 방출할 선수 1명을 선택하세요 (유일 GK 방출 불가)
+                    16명이 다 찼습니다. 피치나 아래 목록에서 내보낼 선수 1명을 고르세요.
                   </span>
                   <button
                     type="button"
@@ -1654,11 +1657,11 @@ export function OffseasonWizard() {
                         setSoleGkNotice(null);
                       }
                     }}
-                    className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 ml-auto min-h-8 max-w-full px-3.5 py-1.5 text-xs whitespace-nowrap"
+                    className="btn-ghost border-emerald-500/50 text-emerald-300 hover:bg-emerald-500/10 hover:text-emerald-200 ml-auto min-h-9 max-w-full px-3.5 py-1.5 text-xs whitespace-nowrap"
                   >
                     {selectedReleaseId
-                      ? `${validSquad.find((p) => p.id === selectedReleaseId)?.name ?? ''} 방출 후 승격 확정`
-                      : '방출 후 유스 승격 확정'}
+                      ? `${validSquad.find((p) => p.id === selectedReleaseId)?.name ?? ''} 방출하고 올리기`
+                      : '내보낼 선수를 고르세요'}
                   </button>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
@@ -1688,7 +1691,7 @@ export function OffseasonWizard() {
                         <span className="min-w-0 truncate font-bold">{p.name}</span>
                         <span className="tabular-nums text-[10.5px] text-slate-400 shrink-0 whitespace-nowrap">
                           {p.position} {p.ovr} · {p.isLegend ? 'FA' : `${getPlayerAge(p)}세`}
-                          {isSoleGkLocked ? ' 🔒' : ''}
+                          {isSoleGkLocked ? ' · 하나뿐인 GK' : ''}
                         </span>
                       </button>
                     );
@@ -1702,7 +1705,7 @@ export function OffseasonWizard() {
             <button
               type="button"
               onClick={() => offseasonSetStep(2)}
-              className="btn-ghost px-4 py-2 text-xs"
+              className="btn-ghost min-h-9 px-4 py-2 text-xs"
             >
               ← 2단계
             </button>
@@ -1713,8 +1716,8 @@ export function OffseasonWizard() {
               className="btn-primary ml-auto max-w-full gap-2 px-4 sm:px-5 py-2.5 text-[13px] sm:text-sm whitespace-nowrap"
             >
               {!off.youthDecisionDone
-                ? '유스 승격 또는 건너뛰기를 선택하세요'
-                : '4단계 · 여름 이적시장으로'}
+                ? '유스를 올리거나 넘어가세요'
+                : '4단계 · 여름 이적시장'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </div>
@@ -1732,7 +1735,7 @@ export function OffseasonWizard() {
               {integrity.valid ? (
                 <span className="inline-flex items-center gap-1.5 font-extrabold text-emerald-300">
                   <Check className="w-4 h-4 shrink-0" />
-                  16인 스쿼드 & GK {gkCount}명 규격 확인 완료! (시즌 {off.targetSeasonNumber}/3 개막 준비)
+                  16명과 GK {gkCount}명 준비 끝 · 시즌 {off.targetSeasonNumber} 개막 가능
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 font-extrabold text-rose-300">
@@ -1746,18 +1749,19 @@ export function OffseasonWizard() {
               <button
                 type="button"
                 onClick={() => offseasonSetStep(3)}
-                className="btn-ghost px-3.5 py-2 text-xs"
+                className="btn-ghost min-h-9 px-3.5 py-2 text-xs"
               >
                 ← 3단계
               </button>
               <button
                 id="start-next-dynasty-season-btn"
                 type="button"
+                data-sfx="confirm"
                 disabled={!integrity.valid || Boolean(off.pendingHijack)}
                 onClick={startNextDynastySeason}
                 className="btn-primary px-5 py-2.5 text-sm whitespace-nowrap"
               >
-                시즌 {off.targetSeasonNumber}/3 왕조 개막하기!
+                시즌 {off.targetSeasonNumber} 개막
               </button>
             </div>
           </div>

@@ -2344,7 +2344,7 @@ const SCENE_POSE: Record<DynastyEpilogueSceneId, ManagerPoseId> = {
 
 const SCENE_LABEL: Record<DynastyEpilogueSceneId, string> = {
   dynasty_genesis: '개막일 아침 텅 빈 경기장과 전술판 앞의 젊은 감독',
-  dynasty_breakout: '조명 아래 훈련장에서 불꽃 오라와 함께 각성한 에이스',
+  dynasty_breakout: '밤 훈련장 조명 아래 각성한 에이스',
   dynasty_youth_star: '터널을 걸어 나오는 아카데미 출신 신예',
   dynasty_title_clash: '비 내리는 밤 플러드라이트 아래 우승 경쟁 맞대결',
   dynasty_rival_betrayal: '둘로 갈라진 경기장에서 라이벌 유니폼을 입은 옛 제자와의 재회',
@@ -2352,15 +2352,15 @@ const SCENE_LABEL: Record<DynastyEpilogueSceneId, string> = {
   dynasty_rebuild_winter: '눈 내리는 노을 속 베테랑의 작별과 새 시대',
   dynasty_ucl_summit: '별이 쏟아지는 결승의 밤 빅이어 세리머니',
   dynasty_threepeat_parade: '불꽃놀이 아래 오픈톱 버스 우승 퍼레이드',
-  dynasty_trophy_hall: '3년간 들어 올린 트로피가 진열된 황금빛 구단 박물관',
+  dynasty_trophy_hall: '3년간 들어 올린 트로피가 진열된 구단 박물관',
   dynasty_bittersweet_sunset: '노을 진 빈 관중석을 바라보는 감독의 뒷모습',
   dynasty_monument: '경기장 앞 광장의 구단 문장과 감독 동상 기념비',
-  dynasty_late_miracle: '추가시간 극장골 직후 코너 플래그로 질주하는 환호의 밤',
-  dynasty_iron_fortress: '성벽 같은 수비 라인과 골키퍼 선방이 지켜낸 무패의 요새',
-  dynasty_baton_pass: '황혼의 터치라인에서 베테랑이 유스 초신성에게 주장 완장을 건네는 세대교체',
+  dynasty_late_miracle: '추가시간 골 직후 코너 플래그 앞으로 미끄러지는 선수',
+  dynasty_iron_fortress: '성벽처럼 늘어선 수비수와 몸을 날린 골키퍼',
+  dynasty_baton_pass: '해 질 녘 터치라인에서 유스 출신 신예에게 주장 완장을 건네는 베테랑',
   dynasty_rainy_final_tears: '폭우 속 결승전 석패 후 고개 숙인 주장을 위로하는 감독',
-  dynasty_golden_gala: '황금빛 시상식 레드카펫 위 개인 수상의 영광',
-  dynasty_wall_of_fame: '구장 앞 명예의 벽에 새겨진 3시즌 왕조 연대기와 영원의 불꽃',
+  dynasty_golden_gala: '시상식 무대에서 개인상을 받는 선수와 감독',
+  dynasty_wall_of_fame: '구장 앞 명예의 벽에 새겨진 3시즌의 기록',
 };
 
 export function PixelDynastyEpilogueSvg({

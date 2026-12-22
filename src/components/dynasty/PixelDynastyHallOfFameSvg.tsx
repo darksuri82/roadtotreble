@@ -499,7 +499,7 @@ export function DynastyHallOfFameBannerSvg({
     <svg
       viewBox="0 0 320 116"
       role="img"
-      aria-label="왕조 명예의 전당 피날레 도트 배너 — 야간 스타디움, 커스텀 감독, 우승 트로피 진열대, 금빛 월계수 및 축포"
+      aria-label="밤의 경기장, 우승 트로피 진열대 옆에 선 감독"
       shapeRendering="crispEdges"
       className={`pixel-crisp block w-full h-auto select-none ${className}`}
     >

@@ -5,6 +5,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { getBoardTarget, resolveTierProfile } from '../../engine/clubTierEngine';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import { useModalEscape } from '../../hooks/useTabSwipeAndKeys';
 import type {
@@ -13,6 +14,7 @@ import type {
 } from '../../types/dynasty';
 import type { ManagerAvatarConfig, UserClubProfile } from '../../types/game';
 import type { Player } from '../../types/player';
+import { useGame } from '../../store/GameContext';
 import { PixelTrophySvg } from '../common/PixelTrophySvg';
 import {
   SeasonBridgePixelSceneSvg,
@@ -81,8 +83,15 @@ export function resolveSeasonBridgeNarrative(params: {
   isTreble: boolean;
   priorLeagueTitles: number;
   priorUclTitles: number;
+  /** v12.91 what the board asked for (getBoardTarget). Null for saves without a club tier. */
+  boardTargetRank?: number | null;
+  leaguePoints?: number;
+  leagueRecord?: string;
+  ace?: SeasonBridgeStoryModalProps['topAceSummary'];
 }): {
   mood: SeasonBridgeSceneMood;
+  /** The near-miss picture holds its head in its hands. False when the season met its goal. */
+  heartbreak: boolean;
   kicker: string;
   title: string;
   narration: string;
@@ -101,6 +110,10 @@ export function resolveSeasonBridgeNarrative(params: {
     isTreble,
     priorLeagueTitles,
     priorUclTitles,
+    boardTargetRank = null,
+    leaguePoints,
+    leagueRecord,
+    ace,
   } = params;
 
   const pickBridge = <T,>(arr: readonly T[], salt: string): T => {
@@ -113,37 +126,79 @@ export function resolveSeasonBridgeNarrative(params: {
     return arr[Math.abs(h) % arr.length];
   };
 
-  const isBackToBackIntoS3 =
-    seasonNumber === 2 &&
-    ((priorLeagueTitles >= 1 && finalLeagueRank === 1) ||
-      (priorUclTitles >= 1 && uclWon));
+  const manager = formatManagerTitle(managerName);
+  const nextSeason = seasonNumber + 1;
+  const say = (...parts: string[]) => parts.filter(Boolean).join(' ');
+
+  // Facts of this season: a line is only used when its number is really there.
+  const recordLine =
+    typeof leaguePoints === 'number' && leagueRecord
+      ? `리그 성적은 승점 ${leaguePoints}점, ${leagueRecord}입니다.`
+      : '';
+  const aceLine = (() => {
+    if (!ace) return '';
+    if (ace.position === 'GK' || ace.position === 'DF') {
+      return ace.cleanSheets > 0
+        ? `${josa(ace.name, '은/는')} 공식전 ${ace.cleanSheets}경기를 무실점으로 막았습니다.`
+        : '';
+    }
+    const output = [
+      ace.goals > 0 ? `${ace.goals}골` : '',
+      ace.assists > 0 ? `${ace.assists}도움` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return output ? `${josa(ace.name, '은/는')} 공식전에서 ${josa(output, '을/를')} 남겼습니다.` : '';
+  })();
+
+  const leagueBackToBack = priorLeagueTitles >= 1 && finalLeagueRank === 1;
+  const uclBackToBack = priorUclTitles >= 1 && uclWon;
+  const isBackToBackIntoS3 = seasonNumber === 2 && (leagueBackToBack || uclBackToBack);
 
   if (isBackToBackIntoS3) {
+    const defended =
+      leagueBackToBack && uclBackToBack
+        ? `${josa(leagueKoreanName, '와/과')} 챔피언스리그`
+        : leagueBackToBack
+          ? leagueKoreanName
+          : '챔피언스리그';
     return {
       mood: 'threepeat_tunnel',
-      kicker: 'THE FINAL CHAPTER · 쓰리핏의 문턱',
+      heartbreak: false,
+      kicker: '시즌 3 · 3년 연속 우승 도전',
       title: pickBridge(
         [
-          '두 번의 정상, 이제 역사에 남을 3연패 라스트 댄스',
-          '연패의 무게를 넘어 — 마지막 황금 장을 향해',
-          '전설까지 단 한 시즌, 쓰리핏의 터널이 열린다',
-          '두 해를 지배한 왕조, 마지막 정점을 겨냥하다',
+          '두 번 우승했다. 이제 한 번 남았다',
+          '마지막 시즌, 3년 연속 우승이 걸렸다',
+          '한 시즌만 더 이기면 3년 연속 우승',
+          '2년 연속 챔피언, 마지막 여름을 맞다',
         ],
         'tp-t',
       ),
       narration: pickBridge(
         [
-          `${josa(clubName, '은/는')} 두 시즌 연속 왕좌를 지켜내며 유럽 전역에 왕조의 위엄을 각인했습니다. 이제 ${formatManagerTitle(managerName)} 앞에는 단 한 번의 시즌, 누구도 쉽게 범접할 수 없는 쓰리핏(3연패)의 문이 열렸습니다.`,
-          `두 번의 우승은 우연이 아니었습니다. ${formatManagerTitle(managerName)}의 ${josa(clubName, '은/는')} 이제 역사의 문턱에 서 있습니다 — 마지막 시즌까지 왕좌를 지켜낸다면 이 시대는 영원히 당신의 이름으로 기억될 것입니다.`,
-          `라커룸의 분위기는 그 어느 때보다 단단합니다. 두 시즌 연속 정상에 선 ${clubName} 앞에 남은 과제는 오직 하나, 전설적인 3연패의 완성입니다.`,
+          say(
+            `지난 시즌 우승 사진 옆에 올해 사진이 나란히 걸렸습니다. ${josa(clubName, '은/는')} ${defended} 2년 연속 우승 팀입니다.`,
+            recordLine,
+            '벽에는 사진 한 장이 더 들어갈 자리가 남아 있습니다.',
+          ),
+          say(
+            `우승이 정해진 밤, ${josa(manager, '은/는')} 라커룸을 맨 나중에 나왔습니다. ${defended} 2년 연속 우승입니다.`,
+            aceLine,
+            '한 번 더 들면 이 팀은 3년 내내 챔피언이었던 팀으로 남습니다.',
+          ),
+          say(
+            `그라운드로 나가는 터널 벽에 우승 기록이 한 줄 더 새겨졌습니다. ${defended} 2년 연속 우승.`,
+            `${clubName} 선수들은 휴가를 떠나면서도 시즌 3 이야기를 했습니다.`,
+          ),
         ],
         'tp-n',
       ),
       nextChapterHook: pickBridge(
         [
-          '마지막 오프시즌에서 세대교체와 전력을 가다듬고 시즌 3 라스트 댄스에 돌입합니다.',
-          '황금 세대의 마지막 질주를 위해 여름 정산과 전력 보강에 나섭니다.',
-          '시즌 3 최종장을 완벽히 준비하기 위한 마지막 오프시즌이 시작됩니다.',
+          '마지막 오프시즌입니다. 정산과 재계약을 마치고 시즌 3을 엽니다.',
+          '한 살씩 더 먹은 주전들부터 살피고 시즌 3 명단을 짭니다.',
+          '마지막 여름 이적시장을 거쳐 시즌 3 개막을 맞습니다.',
         ],
         'tp-h',
       ),
@@ -151,39 +206,60 @@ export function resolveSeasonBridgeNarrative(params: {
   }
 
   if (isTreble || uclWon) {
+    const leagueTail = isTreble
+      ? '리그와 국내 컵, 챔피언스리그를 한 시즌에 다 들었습니다.'
+      : finalLeagueRank === 1
+        ? `${leagueKoreanName} 우승까지 함께 든 시즌입니다.`
+        : cupWon
+          ? `리그는 ${finalLeagueRank}위였지만 컵까지 두 개를 들었습니다.`
+          : `리그는 ${finalLeagueRank}위였지만 유럽에서는 아무도 이 팀을 넘지 못했습니다.`;
     return {
       mood: 'treble_ucl',
-      kicker: isTreble ? 'IMMORTAL TREBLE · 유럽 완전 제패' : 'KINGS OF EUROPE · 빅이어의 밤',
+      heartbreak: false,
+      kicker: isTreble ? '트레블 · 유럽 챔피언' : '챔피언스리그 우승',
       title: isTreble
         ? pickBridge(
             [
-              '유럽 정상에 깃발을 꽂은 밤, 이제 전 유럽의 표적이 된다',
-              '트레블의 환희가 채 가시기도 전에 — 방어전의 막이 오른다',
-              '모든 트로피를 품에 안은 왕조, 다음 시즌 시험대에 서다',
+              '트레블 팀이 됐다. 다음 시즌엔 모두가 우리를 노린다',
+              '트로피 세 개를 들고 맞는 여름',
+              '다 이긴 시즌, 그다음이 더 어렵다',
             ],
             'tr-t',
           )
         : pickBridge(
             [
-              '별빛 아래 들어 올린 빅이어, 왕좌를 지켜낼 시간',
-              '유럽 최정상의 환호 뒤, 디펜딩 챔피언의 여름이 시작된다',
-              '빅이어의 주인공이 된 밤 — 이제 수성의 싸움이 열린다',
+              '빅이어를 든 밤, 이제 지키는 쪽이 됐다',
+              '유럽 챔피언으로 맞는 여름',
+              '빅이어가 구단 진열장에 들어왔다',
             ],
             'ucl-t',
           ),
       narration: pickBridge(
         [
-          `${josa(formatManagerTitle(managerName), '이/가')} 이끈 ${josa(clubName, '은/는')} 축포가 터지는 밤 유럽 최정상에 우뚝 섰습니다. 하지만 정상을 지키는 일은 오르는 것보다 더 가혹합니다 — 이제 모든 강호가 당신의 전술을 연구하며 도전해 올 것입니다.`,
-          `화려한 퍼레이드와 박수갈채가 지나간 자리, ${clubName}의 다음 과제는 분명합니다. 유럽 챔피언이라는 이름값에 걸맞은 새 시즌 스쿼드를 다시 빚어낼 시간입니다.`,
-          `가장 높은 곳에서 내려다본 밤은 눈부셨지만, 경쟁 구단들은 이미 반격을 준비하고 있습니다. ${josa(formatManagerTitle(managerName), '은/는')} 우승의 여운을 접고 곧바로 다음 시즌 설계에 착수합니다.`,
+          say(
+            `폭죽이 다 터진 뒤에도 ${clubName} 팬들은 밤새 거리에 남았습니다.`,
+            leagueTail,
+            `다음 시즌 상대 팀들은 ${manager}의 경기를 몇 번씩 돌려 보고 나올 겁니다.`,
+          ),
+          say(
+            '퍼레이드 버스가 지나간 길에 색종이가 아직 남아 있습니다.',
+            leagueTail,
+            aceLine,
+            `그래도 새 시즌 순위표에서는 ${clubName}도 승점 0점에서 시작합니다.`,
+          ),
+          say(
+            `${josa(manager, '은/는')} 빅이어를 사무실에 하룻밤만 두었습니다.`,
+            leagueTail,
+            `다음 날 아침, 트로피가 있던 자리에는 시즌 ${nextSeason} 선수 명단이 놓였습니다.`,
+          ),
         ],
         'tr-n',
       ),
       nextChapterHook: pickBridge(
         [
-          `시즌 ${seasonNumber + 1} 디펜딩 챔피언의 무게를 견뎌낼 여름 오프시즌이 시작됩니다.`,
-          `유럽 정상의 전력을 유지하며 시즌 ${seasonNumber + 1} 연속 우승에 도전합니다.`,
-          `우승 상금과 새 영입 전략으로 시즌 ${seasonNumber + 1} 왕좌 방어전에 돌입합니다.`,
+          `유럽 챔피언 자리를 지켜야 하는 시즌 ${nextSeason}입니다. 정산부터 합니다.`,
+          `우승한 선수들을 얼마나 붙잡느냐가 시즌 ${nextSeason}의 첫 숙제입니다.`,
+          `상금으로 빈자리를 채우고 시즌 ${nextSeason}에 다시 빅이어를 노립니다.`,
         ],
         'tr-h',
       ),
@@ -192,106 +268,199 @@ export function resolveSeasonBridgeNarrative(params: {
 
   if (finalLeagueRank === 1) {
     const isUnbeaten = leagueLosses === 0;
+    const unbeatenLine = isUnbeaten ? '리그에서는 한 번도 지지 않았습니다.' : '';
+    const doubleLine = cupWon ? '국내 컵까지 가져와 트로피는 두 개입니다.' : '';
     return {
       mood: 'league_double',
+      heartbreak: false,
       kicker: isUnbeaten
-        ? 'INVINCIBLE CHAMPIONS · 무패의 제왕'
+        ? cupWon
+          ? '무패 우승 · 리그와 컵 더블'
+          : `${leagueKoreanName} 무패 우승`
         : cupWon
-          ? 'DOMESTIC DOUBLE · 국내 무대 평정'
-          : `${leagueKoreanName} CHAMPIONS`,
+          ? '리그와 컵 더블'
+          : `${leagueKoreanName} 우승`,
       title: pickBridge(
         [
-          '챔피언의 자격을 증명했다 — 더 높은 무대와 연패를 향해',
-          `${leagueKoreanName} 왕좌를 거머쥔 밤, 시선은 다음 정상으로`,
-          '국내 무대를 평정한 저력, 이제 진정한 왕조를 세울 차례',
-          '우승 트로피는 끝이 아닌 출발선 — 연패의 여름이 열린다',
+          '리그는 가져왔다. 다음은 유럽이다',
+          `${leagueKoreanName} 챔피언이 맞는 여름`,
+          '한 번 더 이겨야 왕조라고 부른다',
+          '우승 트로피 옆에 다음 시즌 일정표가 놓였다',
         ],
         'lg-t',
       ),
       narration: pickBridge(
         [
-          `홈 구장을 가득 메운 환호 속에서 ${josa(clubName, '이/가')} ${leagueKoreanName} 정상에 섰습니다. ${formatManagerTitle(managerName)}의 축구가 옳았음을 증명한 지금, 시선은 자연스럽게 연패와 유럽 정복으로 향합니다.`,
-          `긴 레이스 끝에 ${leagueKoreanName} 우승컵이 ${clubName}의 품에 안겼습니다. 하지만 경쟁 팀들의 추격은 더 거세질 것이고, 진짜 시험은 시즌 ${seasonNumber + 1}부터 시작됩니다.`,
-          `시즌 내내 흔들리지 않았던 ${formatManagerTitle(managerName)}의 지휘 아래 ${josa(clubName, '이/가')} 리그를 제패했습니다. 이제 우승 스쿼드의 핵심을 지키고 약점을 메우는 여름이 다가옵니다.`,
+          say(
+            `시상식이 끝났는데도 홈 관중은 쉽게 자리를 뜨지 않았습니다. ${josa(clubName, '이/가')} ${leagueKoreanName} 챔피언입니다.`,
+            recordLine,
+            unbeatenLine || doubleLine,
+          ),
+          say(
+            `긴 시즌이 끝나고 ${leagueKoreanName} 우승컵이 ${clubName} 진열장에 들어왔습니다.`,
+            doubleLine || unbeatenLine,
+            aceLine,
+            `시즌 ${nextSeason}에는 모두가 이 팀부터 분석하고 나옵니다.`,
+          ),
+          say(
+            `${manager}의 책상에 우승 메달과 선수 명단이 나란히 놓였습니다.`,
+            unbeatenLine || doubleLine,
+            '우승한 팀도 여름이 지나면 같은 열한 명으로 남기 어렵습니다. 누구를 지킬지부터 정해야 합니다.',
+          ),
         ],
         'lg-n',
       ),
       nextChapterHook: pickBridge(
         [
-          `우승 상금을 발판 삼아 시즌 ${seasonNumber + 1} 왕조 방어전을 준비합니다.`,
-          `재계약과 여름 보강을 거쳐 시즌 ${seasonNumber + 1} 더 큰 무대로 나아갑니다.`,
-          `챔피언의 전력을 다듬어 시즌 ${seasonNumber + 1} 연속 제패에 도전합니다.`,
+          `우승 상금을 정산하고 시즌 ${nextSeason} 타이틀 방어를 준비합니다.`,
+          `재계약과 여름 영입을 마치면 시즌 ${nextSeason}입니다.`,
+          `주전을 지키고 약한 자리를 메워 시즌 ${nextSeason}에 2년 연속 우승을 노립니다.`,
         ],
         'lg-h',
       ),
     };
   }
 
-  if (finalLeagueRank <= 4 || uclRunnerUp || cupWon) {
+  // v12.91 the board's own target decides (the old flat "top 4" only when the save has no tier)
+  const goalRank = boardTargetRank ?? 4;
+  const metGoal = finalLeagueRank <= goalRank;
+  const boardWish =
+    boardTargetRank === null
+      ? ''
+      : boardTargetRank === 1
+        ? '이사회는 우승을 바랐습니다.'
+        : `이사회가 바란 건 ${boardTargetRank}위 이내였습니다.`;
+
+  if (metGoal || finalLeagueRank === 2 || uclRunnerUp || cupWon) {
+    const isRunnerUp = !cupWon && (Boolean(uclRunnerUp) || finalLeagueRank === 2);
+    const uclFinalLine = uclRunnerUp
+      ? '챔피언스리그에서는 결승까지 갔지만 마지막 한 경기를 잡지 못했습니다.'
+      : '';
+    const seasonFact = cupWon
+      ? say(
+          `국내 컵은 ${clubName}의 것이 됐고 리그는 ${finalLeagueRank}위로 끝났습니다.`,
+          uclFinalLine,
+        )
+      : uclRunnerUp
+        ? say(uclFinalLine, `리그는 ${finalLeagueRank}위였습니다.`)
+        : finalLeagueRank === 2
+          ? recordLine
+            ? `승점 ${leaguePoints}점, ${leagueRecord}. 그래도 위에 한 팀이 더 있었습니다.`
+            : '리그는 2위로 끝났습니다.'
+          : say(`${josa(clubName, '은/는')} 리그를 ${finalLeagueRank}위로 마쳤습니다.`, boardWish);
     return {
       mood: 'near_miss',
-      kicker: uclRunnerUp || finalLeagueRank === 2 ? 'SO CLOSE · 한 끗 차의 결의' : 'CONTENDER · 정상 도약 예고',
-      title:
-        uclRunnerUp || finalLeagueRank === 2
+      heartbreak: isRunnerUp,
+      kicker: cupWon
+        ? `컵 우승 · 리그 ${finalLeagueRank}위`
+        : uclRunnerUp
+          ? '챔피언스리그 준우승'
+          : finalLeagueRank === 2
+            ? '리그 준우승'
+            : boardTargetRank !== null
+              ? `리그 ${finalLeagueRank}위 · 이사회 목표 달성`
+              : `리그 ${finalLeagueRank}위`,
+      title: isRunnerUp
+        ? pickBridge(
+            [
+              '한 걸음 모자랐다. 여름에 그 한 걸음을 채운다',
+              '눈앞에서 놓친 우승컵',
+              '준우승으로 끝난 시즌, 모자란 한 자리를 찾는 여름',
+            ],
+            'nm2-t',
+          )
+        : cupWon
           ? pickBridge(
               [
-                '한 끗 차이로 놓친 정상, 다음 시즌 반드시 되찾는다',
-                '손끝을 스친 우승컵 — 아쉬움을 연료로 다시 달린다',
-                '준우승의 밤을 기억하며, 마지막 퍼즐을 맞출 여름',
+                '컵을 들고 끝낸 시즌',
+                '트로피 하나를 들고 맞는 여름',
+                '컵은 가져왔다. 다음은 리그다',
               ],
-              'nm2-t',
+              'nm4-t',
             )
           : pickBridge(
               [
-                '유럽 무대의 발판을 마련했다 — 이제 우승을 겨냥할 때',
-                '상위권 안착을 넘어, 다음 시즌엔 트로피를 정조준한다',
-                '가능성을 증명한 시즌, 이제 한 단계 더 도약할 시간',
+                '할 일은 했다. 여름에는 욕심을 내 볼 차례다',
+                '이만하면 잘 싸웠다. 이제 더 위를 본다',
+                '잘 싸운 시즌, 한 자리만 더 채우면 된다',
               ],
               'nm4-t',
             ),
       narration: pickBridge(
         [
-          `석양이 내려앉은 훈련장에서 ${josa(formatManagerTitle(managerName), '과/와')} 선수들은 지난 시즌의 아쉬움을 조용히 되새깁니다. 우승에 필요한 마지막 퍼즐은 이미 선명합니다.`,
-          `충분히 경쟁력을 보여줬지만, 가장 높은 자리에 오르기엔 결정적인 한 방이 모자랐습니다. ${clubName}의 여름은 그 간격을 지우는 시간으로 채워질 것입니다.`,
-          `상위권의 치열한 공기를 몸으로 익힌 시즌이었습니다. ${josa(formatManagerTitle(managerName), '은/는')} 냉정한 전력 점검 끝에 다음 시즌 정상 도전을 선언합니다.`,
+          say(
+            '해 질 녘 훈련장에 공 몇 개가 그대로 놓여 있습니다.',
+            seasonFact,
+            `${josa(manager, '은/는')} 빈 잔디를 한참 바라봤습니다.`,
+          ),
+          say(
+            seasonFact,
+            aceLine,
+            '어디가 모자랐는지는 한 시즌을 뛴 선수들이 제일 잘 압니다.',
+          ),
+          say(
+            `마지막 훈련이 끝난 뒤 ${josa(manager, '은/는')} 수첩에 이름 몇 개를 적었습니다.`,
+            seasonFact,
+            '지켜야 할 선수와 새로 채워야 할 자리입니다.',
+          ),
         ],
         'nm-n',
       ),
       nextChapterHook: pickBridge(
         [
-          `여름 오프시즌 유스 콜업과 정밀 보강으로 시즌 ${seasonNumber + 1} 정상 탈환에 나섭니다.`,
-          `부족했던 포지션을 채우고 시즌 ${seasonNumber + 1} 우승 경쟁의 중심으로 뛰어듭니다.`,
-          `재정 정산과 영입 전략을 가다듬어 시즌 ${seasonNumber + 1} 반격을 시작합니다.`,
+          `유스와 이적시장에서 모자란 자리를 채우고 ${josa(`시즌 ${nextSeason}`, '으로/로')} 갑니다.`,
+          `누구를 지키고 누구를 데려올지 정하면 시즌 ${nextSeason}입니다.`,
+          `정산부터 하고, 남은 돈으로 시즌 ${nextSeason} 스쿼드를 짭니다.`,
         ],
         'nm-h',
       ),
     };
   }
 
+  const missedLine = say(
+    `${josa(clubName, '은/는')} 리그를 ${finalLeagueRank}위로 끝냈습니다.`,
+    boardWish,
+  );
   return {
     mood: 'rebuild',
-    kicker: 'REBUILDING · 새벽 전술실의 다짐',
+    heartbreak: false,
+    kicker:
+      boardTargetRank !== null
+        ? `리그 ${finalLeagueRank}위 · 이사회 목표 미달`
+        : `리그 ${finalLeagueRank}위 · 다시 짜는 여름`,
     title: pickBridge(
       [
-        '뼈아픈 시즌을 거름 삼아, 대대적 리빌딩으로 반격한다',
-        '흔들린 시즌은 끝났다 — 새 판을 짜는 여름의 결단',
-        '시련 뒤에 찾아온 전환점, 완전히 다른 팀으로 돌아온다',
+        '이대로는 안 된다. 여름에 팀을 다시 짠다',
+        '기대에 못 미친 시즌, 바꿀 것이 많다',
+        '다음 시즌엔 다른 팀이 되어 돌아온다',
       ],
       'rb-t',
     ),
     narration: pickBridge(
       [
-        `빗방울이 떨어지는 터치라인을 뒤로하고, ${clubName}의 새벽 전술실에 불이 켜집니다. 흔들렸던 시즌은 끝났습니다 — ${josa(formatManagerTitle(managerName), '은/는')} 젊은 피와 과감한 개편으로 완전히 다른 팀을 예고합니다.`,
-        `기대에 미치지 못했던 성적표는 쓰라리지만, 변화의 명분만큼은 분명해졌습니다. ${josa(clubName, '은/는')} 과감한 세대교체와 전술 재정비로 다음 시즌 반등을 노립니다.`,
-        `비판의 목소리가 커질수록 전술실의 불은 더 늦게까지 꺼지지 않습니다. ${josa(formatManagerTitle(managerName), '은/는')} 냉정하게 스쿼드를 해체하고 다시 조립할 준비를 마쳤습니다.`,
+        say(
+          '빗줄기가 전술실 창을 때립니다.',
+          missedLine,
+          `${josa(manager, '은/는')} 진 경기 영상을 처음부터 다시 틀었습니다.`,
+        ),
+        say(
+          missedLine,
+          recordLine,
+          '핑계를 대자면 많지만 순위표는 하나입니다. 여름에 바꿀 수 있는 건 사람과 전술입니다.',
+        ),
+        say(
+          '밤이 늦었는데 전술실 불이 아직 켜져 있습니다.',
+          missedLine,
+          '칠판에는 남길 선수보다 바꿀 자리가 더 많이 적혔습니다.',
+        ),
       ],
       'rb-n',
     ),
     nextChapterHook: pickBridge(
       [
-        `시즌 ${seasonNumber + 1} 대반전을 향한 여름 리빌딩을 시작합니다.`,
-        `새로운 얼굴과 전술로 시즌 ${seasonNumber + 1} 명예 회복에 나섭니다.`,
-        `과감한 스쿼드 재편과 함께 시즌 ${seasonNumber + 1} 반격의 서막을 엽니다.`,
+        `정산부터 하고 시즌 ${nextSeason} 팀을 새로 짭니다.`,
+        `새 얼굴과 새 전술로 시즌 ${nextSeason} 개막을 맞습니다.`,
+        `여름 이적시장에서 명단을 바꾸고 시즌 ${nextSeason}에 다시 도전합니다.`,
       ],
       'rb-h',
     ),
@@ -327,8 +496,16 @@ export function SeasonBridgeStoryModal({
   highlightBadges,
 }: SeasonBridgeStoryModalProps) {
   useBodyScrollLock(open);
+  const { state } = useGame();
   const [step, setStep] = useState<1 | 2>(1);
   const [revealedCount, setRevealedCount] = useState<number>(0);
+
+  // v12.91 the same target the board judged the season by (null for saves without a club tier)
+  const tierProfile = resolveTierProfile(state.clubTier);
+  const boardTargetRank =
+    tierProfile && state.season
+      ? getBoardTarget(tierProfile.id, state.season.leagueId).rank
+      : null;
 
   const narrative = useMemo(
     () =>
@@ -345,6 +522,10 @@ export function SeasonBridgeStoryModal({
         isTreble,
         priorLeagueTitles,
         priorUclTitles,
+        boardTargetRank,
+        leaguePoints,
+        leagueRecord,
+        ace: topAceSummary,
       }),
     [
       seasonNumber,
@@ -359,6 +540,10 @@ export function SeasonBridgeStoryModal({
       isTreble,
       priorLeagueTitles,
       priorUclTitles,
+      boardTargetRank,
+      leaguePoints,
+      leagueRecord,
+      topAceSummary,
     ],
   );
 
@@ -399,7 +584,7 @@ export function SeasonBridgeStoryModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`시즌 ${seasonNumber} 종료 · 왕조 브릿지`}
+        aria-label={`시즌 ${seasonNumber} 마무리`}
         className="modal-panel modal-panel--ceremony modal-panel--gold relative flex w-full max-w-2xl max-h-[90dvh] flex-col overflow-hidden border"
         onClick={(e) => e.stopPropagation()}
       >
@@ -408,7 +593,7 @@ export function SeasonBridgeStoryModal({
           <button
             type="button"
             onClick={onClose}
-            className="modal-close absolute top-2.5 right-2.5 z-10"
+            className="modal-close absolute top-1 right-2 z-10"
             aria-label="닫기"
           >
             <X className="w-4 h-4" />
@@ -417,10 +602,10 @@ export function SeasonBridgeStoryModal({
           <div className="modal-header shrink-0">
             <div className="min-w-0">
               <h2 className="modal-title modal-title--gold truncate">
-                이번 시즌의 수확 · {userClub.name}
+                시즌 {seasonNumber} 결산
               </h2>
-              <div className="hud-eyebrow mt-0.5 pl-2.5 text-amber-300/75 tabular-nums">
-                SEASON {seasonNumber} HARVEST
+              <div className="mt-0.5 truncate pl-2.5 text-[10.5px] font-semibold text-slate-400">
+                {userClub.name}
               </div>
             </div>
             <button
@@ -448,13 +633,14 @@ export function SeasonBridgeStoryModal({
               managerAvatar={managerAvatar}
               managerName={managerName}
               seasonNumber={seasonNumber}
+              heartbreak={narrative.heartbreak}
             />
           )}
           <div className="stagger-in p-4 sm:p-5 space-y-4">
           {step === 1 ? (
             <>
               <div className="space-y-2">
-                <div className="hud-eyebrow whitespace-normal break-keep text-amber-300/75">
+                <div className="text-[11px] font-bold break-keep text-amber-300/85 tabular-nums">
                   {narrative.kicker}
                 </div>
                 <h2 className="text-lg sm:text-xl font-black text-white leading-snug break-keep">
@@ -472,10 +658,11 @@ export function SeasonBridgeStoryModal({
                     {leagueKoreanName}
                   </div>
                   <div className="mt-0.5 font-display text-lg sm:text-xl font-black text-white leading-none">
-                    #{finalLeagueRank}
+                    {finalLeagueRank}위
                   </div>
-                  <div className="mt-1 text-[10px] text-slate-400 truncate">
-                    {leaguePoints}점 · {leagueRecord}
+                  <div className="mt-1 text-[10px] text-slate-400 tabular-nums break-keep">
+                    승점 {leaguePoints}
+                    {leagueRecord && <span className="block">{leagueRecord}</span>}
                   </div>
                 </div>
                 <div className="min-w-0 px-2 py-2.5">
@@ -497,14 +684,14 @@ export function SeasonBridgeStoryModal({
                     {seasonGrade}
                   </div>
                   <div className="mt-1 text-[10px] text-amber-200/80 whitespace-nowrap">
-                    {seasonScore.toLocaleString()} PTS
+                    {seasonScore.toLocaleString()}점
                   </div>
                 </div>
               </div>
 
               <div className="border-l-2 border-emerald-500/60 pl-3 py-0.5 text-xs leading-relaxed text-slate-300">
                 <span className="font-extrabold text-emerald-300 mr-1.5 whitespace-nowrap">
-                  NEXT →
+                  다음
                 </span>
                 {narrative.nextChapterHook}
               </div>
@@ -521,10 +708,10 @@ export function SeasonBridgeStoryModal({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="hud-title hud-title--gold text-xs">
-                    트로피 보관함 신규 입고
+                    올 시즌 트로피
                   </div>
-                  <span className="hud-chip border-amber-400/40 bg-amber-400/15 text-amber-200">
-                    +{seasonTrophies.length}개 진열
+                  <span className="text-[10.5px] font-bold text-amber-200 tabular-nums whitespace-nowrap">
+                    {seasonTrophies.length}개
                   </span>
                 </div>
 
@@ -540,7 +727,7 @@ export function SeasonBridgeStoryModal({
                           <div className="text-[11px] font-black text-white truncate">
                             {t.competitionLabel}
                           </div>
-                          <div className="text-[9.5px] text-amber-200/85 truncate">
+                          <div className="text-[10px] text-amber-200/85 truncate">
                             {t.recipientName}
                           </div>
                         </div>
@@ -549,7 +736,7 @@ export function SeasonBridgeStoryModal({
                   </div>
                 ) : (
                   <p className="text-xs text-slate-400">
-                    이번 시즌에는 신규 트로피가 없었지만, 다음 시즌 보관함을 채울 토대를 쌓았습니다.
+                    올 시즌은 트로피 없이 마쳤습니다.
                   </p>
                 )}
               </div>
@@ -566,7 +753,7 @@ export function SeasonBridgeStoryModal({
                   <div className="flex items-center justify-between gap-2 text-xs font-black text-white">
                     <span className="inline-flex items-center gap-1 whitespace-nowrap">
                       <Flame className="w-3.5 h-3.5 shrink-0 text-orange-400" />
-                      이번 시즌 포텐 각성
+                      올 시즌 각성
                     </span>
                     <span className="text-[10.5px] text-orange-200 tabular-nums whitespace-nowrap">
                       {thisSeasonAwakened.length}명
@@ -593,14 +780,14 @@ export function SeasonBridgeStoryModal({
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-400">
-                      이번 시즌 신규 각성 없음 · 훈련장 ⚡꿈틀 선수는 오프시즌 +2~+3 보장(30세+는 확률)
+                      각성한 선수 없음. ⚡꿈틀까지 간 선수는 여름에 OVR이 2~3 오릅니다(30세부터는 확률).
                     </p>
                   )}
                 </div>
 
                 <div className="rounded-lg border border-emerald-500/30 bg-canvas p-3 space-y-2">
                   <div className="hud-title text-xs">
-                    시즌 팀 핵심 에이스
+                    올 시즌 에이스
                   </div>
                   {topAceSummary ? (
                     <div className="rounded-md bg-raised px-3 py-2 space-y-1">
@@ -620,13 +807,13 @@ export function SeasonBridgeStoryModal({
                           ? `${topAceSummary.appearances}경기 · `
                           : ''}
                         {topAceSummary.position === 'GK' || topAceSummary.position === 'DF'
-                          ? `클린시트 ${topAceSummary.cleanSheets}회 · ${topAceSummary.goals}골 ${topAceSummary.assists}도움`
-                          : `${topAceSummary.goals}골 ${topAceSummary.assists}도움 (공격P ${topAceSummary.goals + topAceSummary.assists})`}
+                          ? `무실점 ${topAceSummary.cleanSheets}경기 · ${topAceSummary.goals}골 ${topAceSummary.assists}도움`
+                          : `${topAceSummary.goals}골 ${topAceSummary.assists}도움`}
                       </div>
                     </div>
                   ) : (
                     <p className="text-[11px] text-slate-400">
-                      팀 전체가 고른 활약으로 시즌을 완주했습니다.
+                      출전 기록 없음
                     </p>
                   )}
                 </div>
@@ -642,7 +829,7 @@ export function SeasonBridgeStoryModal({
                   }`}
                 >
                   <div className="hud-title hud-title--sky text-xs">
-                    시즌 주요 대기록 · 하이라이트
+                    시즌 기록
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {highlightBadges.map((b) => (
@@ -665,32 +852,42 @@ export function SeasonBridgeStoryModal({
         <div className="modal-footer shrink-0 flex-wrap justify-between">
           <div className="flex items-center gap-2.5">
             {/* Step dots */}
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center">
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className={`h-2 rounded-full transition-[width,background-color,opacity] duration-200 cursor-pointer ${
-                  step === 1 ? 'w-5 bg-amber-400' : 'w-2 bg-hover hover:bg-slate-500'
-                }`}
+                className="group flex h-9 min-w-6 cursor-pointer items-center justify-center"
                 aria-label="1단계"
-              />
+                aria-current={step === 1 ? 'step' : undefined}
+              >
+                <span
+                  className={`block h-2 rounded-full transition-[width,background-color] duration-200 ${
+                    step === 1 ? 'w-5 bg-amber-400' : 'w-2 bg-hover group-hover:bg-slate-500'
+                  }`}
+                />
+              </button>
               <button
                 type="button"
                 onClick={() => setStep(2)}
-                className={`h-2 rounded-full transition-[width,background-color,opacity] duration-200 cursor-pointer ${
-                  step === 2 ? 'w-5 bg-amber-400' : 'w-2 bg-hover hover:bg-slate-500'
-                }`}
+                className="group flex h-9 min-w-6 cursor-pointer items-center justify-center"
                 aria-label="2단계"
-              />
+                aria-current={step === 2 ? 'step' : undefined}
+              >
+                <span
+                  className={`block h-2 rounded-full transition-[width,background-color] duration-200 ${
+                    step === 2 ? 'w-5 bg-amber-400' : 'w-2 bg-hover group-hover:bg-slate-500'
+                  }`}
+                />
+              </button>
             </div>
             {/* v12.88 step 2 already ends on the offseason CTA: the skip link is for step 1 only */}
             {step === 1 && (
               <button
                 type="button"
                 onClick={onProceedToOffseason}
-                className="inline-flex min-h-8 items-center text-[11px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
+                className="inline-flex min-h-9 items-center text-[11px] font-bold text-slate-400 hover:text-white transition-colors duration-150 cursor-pointer whitespace-nowrap"
               >
-                바로 오프시즌으로
+                오프시즌으로 건너뛰기
               </button>
             )}
           </div>
@@ -699,19 +896,20 @@ export function SeasonBridgeStoryModal({
             <button
               type="button"
               onClick={() => setStep(2)}
-              className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-amber-400 px-4 py-2 text-xs sm:text-sm font-black text-slate-950 hover:bg-amber-300 transition-colors duration-150 cursor-pointer whitespace-nowrap"
+              className="ml-auto inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-amber-400 px-4 py-2 text-xs sm:text-sm font-black text-slate-950 hover:bg-amber-300 transition-colors duration-150 cursor-pointer whitespace-nowrap"
             >
-              <span>이번 시즌의 수확 보기</span>
+              <span>시즌 {seasonNumber} 결산 보기</span>
               <ChevronRight className="w-4 h-4" />
             </button>
           ) : (
             <button
               id="bridge-start-offseason-btn"
               type="button"
+              data-sfx="confirm"
               onClick={onProceedToOffseason}
-              className="btn-primary ml-auto px-4 py-2 text-xs sm:text-sm"
+              className="btn-primary ml-auto min-h-10 px-4 py-2 text-xs sm:text-sm"
             >
-              <span>시즌 {nextSeasonNum} 오프시즌 준비 시작</span>
+              <span>시즌 {nextSeasonNum} 준비 시작</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           )}

@@ -26,14 +26,12 @@ export function AchievementToast() {
         return (
           <div
             key={id}
-            className="fade-up pointer-events-auto flex items-start gap-3 rounded-lg border border-amber-400/40 bg-panel p-3.5 shadow-[0_10px_28px_rgba(0,0,0,0.55)]"
+            className="fade-up pointer-events-auto flex items-start gap-3 rounded-lg border border-amber-400/40 bg-panel p-3.5 shadow-lg"
           >
             <Trophy className="mt-0.5 h-5 w-5 shrink-0 text-amber-400" />
             <div className="min-w-0 flex-1">
               <div className="text-[11px] font-extrabold text-amber-300">
-                {def.isEasterEgg
-                  ? '이스터에그 도전과제 해금!'
-                  : '히든 레거시 해금!'}
+                {def.isEasterEgg ? '이스터에그 발견' : '업적 달성'}
               </div>
               <div className="mt-0.5 text-sm font-extrabold text-white break-keep">
                 {def.title}
@@ -47,9 +45,9 @@ export function AchievementToast() {
                   dismissUnlockToast(id);
                   openLegacyModal('achievements');
                 }}
-                className="mt-1 min-h-[28px] text-[11px] font-bold text-amber-300 underline-offset-2 hover:underline cursor-pointer whitespace-nowrap"
+                className="mt-1 inline-flex min-h-9 items-center text-[11px] font-bold text-amber-300 underline-offset-2 hover:underline cursor-pointer whitespace-nowrap"
               >
-                레거시 도감에서 보기 →
+                업적 보기 →
               </button>
             </div>
             <button

@@ -27,11 +27,11 @@ export function ManagerCareerBanner({
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="hud-title hud-title--gold text-xs">
-          감독 통산 커리어 이력서
+          감독 통산 기록
         </div>
         <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums text-slate-300">
           <span>
-            통산 <strong className="text-white">{profile.totalSeasonsManaged}</strong>시즌
+            <strong className="text-white">{profile.totalSeasonsManaged}</strong>시즌
           </span>
           <span>
             승률 <strong className="text-emerald-300">{winRate.toFixed(1)}%</strong>{' '}
@@ -44,7 +44,7 @@ export function ManagerCareerBanner({
             <strong className="text-white">{profile.totalAwakenedPlayers}</strong>명
           </span>
           <span>
-            <Crown className="inline w-3 h-3 text-amber-300 -mt-0.5" /> 3시즌 왕조{' '}
+            <Crown className="inline w-3 h-3 text-amber-300 -mt-0.5" /> 왕조 완주{' '}
             <strong className="text-amber-200">{profile.totalDynastiesCompleted}</strong>회
           </span>
         </div>

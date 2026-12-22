@@ -21,17 +21,19 @@ interface SeasonBridgePixelSceneSvgProps {
   managerAvatar: ManagerAvatarConfig;
   managerName: string;
   seasonNumber: 1 | 2;
+  /** The near-miss picture: head in hands only when a final or the title just slipped away. */
+  heartbreak?: boolean;
 }
 
 const W = 360;
 const H = 152;
 
 const MOOD_TAG: Record<SeasonBridgeSceneMood, string> = {
-  treble_ucl: '유럽 정상 · 밤하늘 축제',
-  league_double: '홈구장 챔피언 세리머니',
-  threepeat_tunnel: '라스트 댄스 · 황금 터널',
-  near_miss: '석양의 절치부심',
-  rebuild: '우중 야간 전술실 재건',
+  treble_ucl: '우승한 날 밤, 폭죽이 터진 하늘',
+  league_double: '홈구장 우승 시상식',
+  threepeat_tunnel: '그라운드로 나가는 터널',
+  near_miss: '해 질 녘 훈련장',
+  rebuild: '비 오는 밤 전술실',
 };
 
 function DitherBand({ y, upper, lower }: { y: number; upper: string; lower: string }) {
@@ -57,6 +59,7 @@ export function SeasonBridgePixelSceneSvg({
   managerAvatar,
   managerName,
   seasonNumber,
+  heartbreak = true,
 }: SeasonBridgePixelSceneSvgProps) {
   const rawPrimary = userClub.primaryColor || '#10b981';
   const rawSecondary = userClub.secondaryColor || '#f8fafc';
@@ -67,7 +70,7 @@ export function SeasonBridgePixelSceneSvg({
       ? 'arms_up_cheer'
       : mood === 'threepeat_tunnel'
         ? 'fist_pump'
-        : mood === 'near_miss'
+        : mood === 'near_miss' && heartbreak
           ? 'hands_on_head_despair'
           : 'arms_crossed_smug';
 
@@ -90,11 +93,11 @@ export function SeasonBridgePixelSceneSvg({
   const mgrY = mood === 'treble_ucl' || mood === 'league_double' ? 88 : 96;
 
   return (
-    <div className="sheen-sweep overflow-hidden border-b border-line-strong bg-[#090d13]">
-      {/* Non-overlapping Top Header Bar */}
-      <div className="flex items-center justify-between gap-2 border-b border-line bg-[#0d131d] px-3 py-1.5">
-        <span className="hud-eyebrow shrink-0 tracking-wide text-amber-300 tabular-nums whitespace-nowrap">
-          SEASON {seasonNumber} COMPLETE → SEASON {seasonNumber + 1}
+    <div className="sheen-sweep overflow-hidden border-b border-line-strong bg-canvas">
+      {/* Header bar; the right side is kept free for the window's close button */}
+      <div className="flex min-h-9 items-center justify-between gap-2 border-b border-line bg-panel py-1.5 pl-3 pr-11">
+        <span className="shrink-0 text-[10.5px] font-bold text-amber-300 tabular-nums whitespace-nowrap">
+          시즌 {seasonNumber} 끝 → 시즌 {seasonNumber + 1}
         </span>
         <span className="min-w-0 truncate text-[10.5px] font-bold text-slate-300">
           {userClub.name}
@@ -107,7 +110,7 @@ export function SeasonBridgePixelSceneSvg({
         shapeRendering="crispEdges"
         className="pixel-crisp block w-full h-auto select-none bg-[#070b13]"
         role="img"
-        aria-label={`시즌 ${seasonNumber} 전환 픽셀 일러스트`}
+        aria-label={`시즌 ${seasonNumber} 마무리 장면: ${MOOD_TAG[mood]}`}
       >
         {/* ═══ MOOD 1: TREBLE / UCL NIGHT PARADE & FIREWORKS ═══ */}
         {mood === 'treble_ucl' && (
@@ -402,7 +405,7 @@ export function SeasonBridgePixelSceneSvg({
       </svg>
 
       {/* Non-overlapping Footer Caption Strip */}
-      <div className="flex items-center justify-between gap-2 border-t border-line bg-[#0d131d] px-3 py-1.5">
+      <div className="flex items-center justify-between gap-2 border-t border-line bg-panel px-3 py-1.5">
         <div className="flex items-center gap-1.5 min-w-0">
           <span
             className="h-2.5 w-2.5 shrink-0 rounded-xs border border-white/25"
