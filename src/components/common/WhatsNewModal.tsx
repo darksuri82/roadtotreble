@@ -14,7 +14,7 @@ export const WHATS_NEW_DISMISSED_STORAGE_KEY =
 export const WHATS_NEW_MAX_UPDATES = 5;
 
 /** Version range highlighted in the current What's New popup. */
-export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.86.0 ~ v12.90.0';
+export const WHATS_NEW_HIGHLIGHT_RANGE = 'v12.87.0 ~ v12.91.0';
 
 export function isWhatsNewDismissed(
   version: string = CURRENT_APP_VERSION,
@@ -49,18 +49,18 @@ export function clearWhatsNewDismissal(): void {
   }
 }
 
-type WhatsNewTabId = 'v12900' | 'v12890' | 'v12880' | 'v12870' | 'v12860';
+type WhatsNewTabId = 'v12910' | 'v12900' | 'v12890' | 'v12880' | 'v12870';
 
 const TABS: Array<{
   id: WhatsNewTabId;
   label: string;
   badge: string;
 }> = [
+  { id: 'v12910', label: '감독 핸드폰·큰 경기의 감독 장면', badge: '12.91.0' },
   { id: 'v12900', label: '명예의 전당 스몰클럽 탭', badge: '12.90.0' },
   { id: 'v12890', label: '구단 체급·구단 업무·스몰클럽 랭킹', badge: '12.89.0' },
   { id: 'v12880', label: '모든 화면 정리·경기 기록·오버래핑', badge: '12.88.0' },
   { id: 'v12870', label: '연장전도 경기장에서', badge: '12.87.0' },
-  { id: 'v12860', label: '결과는 경기장에서·중간 합류·드림 매치', badge: '12.86.0' },
 ];
 
 export const WHATS_NEW_TAB_COUNT = TABS.length;
@@ -147,7 +147,7 @@ export function WhatsNewModal({
   onOpenPatchNotes,
 }: WhatsNewModalProps) {
   useBodyScrollLock(true);
-  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12900');
+  const [activeTab, setActiveTab] = useState<WhatsNewTabId>('v12910');
   const [dontShowAgain, setDontShowAgain] = useState<boolean>(false);
   const panelRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -263,10 +263,92 @@ export function WhatsNewModal({
           className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y p-4 sm:p-5 break-keep"
         >
           <div key={activeTab} className={TAB_SLIDE_CLASS[tabDir]}>
+          {activeTab === 'v12910' && (
+            <UpdateSheet
+              version="v12.91.0"
+              isLatest
+              headline="감독 핸드폰이 생겼습니다"
+              dek="큰 경기에는 감독 장면이, 평소에는 문자가 옵니다. 게임 안의 문장도 전부 다시 썼습니다."
+              sections={[
+                {
+                  title: '감독 핸드폰',
+                  body: (
+                    <>
+                      <div className="grid grid-cols-3 gap-1.5 text-center">
+                        {[
+                          ['메시지', '선수·이사회·스폰서'],
+                          ['구단 업무', '협상·친선·유스'],
+                          ['구단 현황', '자금·목표'],
+                        ].map(([label, sub]) => (
+                          <div key={label} className="rounded-md bg-raised px-1 py-2">
+                            <div className="text-[12px] font-extrabold text-white whitespace-nowrap">{label}</div>
+                            <div className="mt-0.5 text-[10px] text-slate-400 break-keep">{sub}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <p>
+                        • 예전 [구단 업무] 버튼 자리에 있습니다. 문자는 답하지 않아도 불이익이 없습니다.
+                      </p>
+                      <p>
+                        • 체급이 생기기 전에 시작한 커리어에는 메시지와 구단 현황만 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '큰 경기의 감독 장면',
+                  body: (
+                    <>
+                      <p>
+                        • 경기마다 뜨던 팝업이 연패, 대패, 토너먼트 전날, 막판 우승·강등 싸움 같은 때만 나옵니다. <strong className="text-emerald-300">한 시즌에 다섯 번쯤</strong>입니다.
+                      </p>
+                      <p>
+                        • 배경 8장을 새로 그렸습니다. 사기가 상한을 넘어 오르던 문제도 고쳤습니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '문장',
+                  body: (
+                    <p>
+                      • 기자회견, 뉴스, 중계, 코치 조언, 스토리, 선수 한 줄 평을 다시 썼습니다. 가이드북과 튜토리얼은 규칙과 수치만 남겼습니다.
+                    </p>
+                  ),
+                },
+                {
+                  title: '화면과 소리',
+                  body: (
+                    <>
+                      <p>
+                        • 버튼과 문자에 짧은 소리가 납니다. 위쪽 <strong className="text-emerald-300">스피커 버튼</strong>으로 끕니다.
+                      </p>
+                      <p>
+                        • 불러오지 못한 화면은 그 자리에서 다시 시도합니다.
+                      </p>
+                    </>
+                  ),
+                },
+                {
+                  title: '바로잡은 표시',
+                  body: (
+                    <>
+                      <p>
+                        • 저장하고 다시 켜도 무패 행진과 빅매치 표시가 이어집니다.
+                      </p>
+                      <p>
+                        • 이적 직후 적응 감점(OVR −1)이 선수 상세와 스쿼드에도 나옵니다.
+                      </p>
+                    </>
+                  ),
+                },
+              ]}
+            />
+          )}
+
           {activeTab === 'v12900' && (
             <UpdateSheet
               version="v12.90.0"
-              isLatest
               headline="스몰클럽 기록만 모아 봅니다"
               dek="명예의 전당에 스몰클럽 탭이 생겼습니다. 글로벌 랭킹은 스몰클럽 기록으로 새로 시작합니다."
               sections={[
@@ -345,7 +427,7 @@ export function WhatsNewModal({
                   body: (
                     <>
                       <p>
-                        • 시즌 화면의 <strong className="text-emerald-300">[구단 업무]</strong>에서 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 팝니다. 행동은 구간마다 두 번입니다.
+                        • 감독 핸드폰의 <strong className="text-emerald-300">[구단 업무]</strong>에서 스폰서와 조건을 맞추고, 친선 경기를 잡고, 유스를 찾아 키우거나 팝니다. 행동은 구간마다 두 번입니다.
                       </p>
                       <p>
                         • 성과형 계약은 보너스가 크지만 목표를 놓치면 <strong className="text-rose-300">위약금</strong>을 냅니다. 친선 경기에 주전을 보내면 두 경기 동안 피로가 남습니다.
@@ -492,55 +574,6 @@ export function WhatsNewModal({
                       </p>
                       <p>
                         • 120분까지 비겨 승부차기로 가는 빈도는 예전과 같습니다.
-                      </p>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )}
-
-          {activeTab === 'v12860' && (
-            <UpdateSheet
-              version="v12.86.0"
-              headline="중간에 들어와도, 드림 매치도 결과는 경기장에서"
-              dek="문자 중계에서 2D로 들어오면 그 뒤부터 골 · 선방 · 카드가 경기장에서 정해집니다. 드림 매치도 싱글 경기처럼 경기장에서 결과가 납니다."
-              sections={[
-                {
-                  title: '중간 합류',
-                  body: (
-                    <>
-                      <p>
-                        • 들어온 분까지는 문자 중계에서 본 기록이 남고, 그 뒤는 <strong className="text-emerald-300">경기장에서 일어난 대로</strong> 정해집니다. 2D는 그 시점의 점수 · 슈팅 · xG에서 이어 갑니다.
-                      </p>
-                      <p>
-                        • 들어온 뒤의 경고 · 퇴장은 경기장에서 실제로 불린 반칙에서만 나옵니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '드림 매치',
-                  body: (
-                    <>
-                      <p>
-                        • 전 · 후반의 골 · 선방 · 찬스 · 카드 · 평점이 싱글 경기처럼 경기장에서 정해집니다.
-                      </p>
-                      <p>
-                        • 멀티플레이는 두 화면이 같은 경기를 보도록 방장 기록을 함께 보고, 연장전 · 승부차기는 지금처럼 경기 결과 계산을 따릅니다.
-                      </p>
-                    </>
-                  ),
-                },
-                {
-                  title: '공격 빈도',
-                  body: (
-                    <>
-                      <p>
-                        • 공격을 만드는 빈도는 <strong className="text-sky-300">양 팀 전력</strong>에서만 나오고, 그 하프에 이미 만든 찬스가 많든 적든 늘거나 줄지 않습니다. 공을 앞쪽에서 오래 가진 팀일수록 자주 공격합니다.
-                      </p>
-                      <p>
-                        • 경기당 골과 강팀 · 약팀 격차는 예전과 같고, 슈팅은 조금 늘었습니다.
                       </p>
                     </>
                   ),
