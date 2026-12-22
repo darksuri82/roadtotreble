@@ -310,8 +310,10 @@ export function TeamAnalyticsTab({
             {t.biggestWin ? (
               <span className="min-w-0 break-keep text-right font-bold text-white">
                 {t.biggestWin.roundLabel} {matchVenueLabel(t.biggestWin.venue ?? (t.biggestWin.isHome ? 'home' : 'away'))} ·{' '}
-                {t.biggestWin.opponentName} ({t.biggestWin.userGoals}-
-                {t.biggestWin.oppGoals})
+                {t.biggestWin.opponentName}{' '}
+                <span className="whitespace-nowrap">
+                  ({t.biggestWin.userGoals}-{t.biggestWin.oppGoals})
+                </span>
               </span>
             ) : (
               <span className="text-slate-500">아직 없음</span>
@@ -427,9 +429,10 @@ export function TeamAnalyticsTab({
                       )}
                     </div>
                     <div className="text-[10px] text-slate-500">
-                      <span className="whitespace-nowrap">OVR {row.ovr} ·</span>{' '}
-                      <span className="whitespace-nowrap">STA {row.stamina} ·</span>{' '}
+                      <span className="whitespace-nowrap">OVR {row.ovr}</span>{' '}
+                      <span className="whitespace-nowrap">· STA {row.stamina}</span>{' '}
                       <span className="whitespace-nowrap">
+                        ·{' '}
                         {formatMainPositions({ mainPositions: row.mainPositions })}
                       </span>
                     </div>

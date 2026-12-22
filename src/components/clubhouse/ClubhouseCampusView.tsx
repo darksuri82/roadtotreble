@@ -106,7 +106,7 @@ import {
   getRoleFamiliarityKey,
 } from '../../types/tactics';
 import { formatDecimal1 } from '../../utils/numberFormat';
-import { NAME_TAG_HEIGHT, nameTagWidth, placeNameTags } from '../../utils/nameTagLayout';
+import { NAME_TAG_HEIGHT, SMALL_FIGURE_PX, nameTagOffsets, nameTagWidth, placeNameTags } from '../../utils/nameTagLayout';
 import { squadCardNames } from '../../utils/playerShortName';
 import { CountryFlagSvg } from '../common/CountryFlagSvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -1066,7 +1066,7 @@ export function ClubhouseCampusView({
             isMedicalRest: isRest,
           });
         }
-        // Name tags hang under the boots; one that would cover another tag or a person goes lower or over the head
+        // Name tags hang under the boots; one that would cover another tag, a door or a person goes lower or over the head
         const pxPerPctX = canvas.clientWidth / 100;
         const pxPerPctY = canvas.clientHeight / 100;
         const worldPx = canvas.clientHeight / vp.viewH;
@@ -1091,7 +1091,14 @@ export function ClubhouseCampusView({
         ];
         const faces = people.map((b) => ({ left: b.x - b.halfWidth, right: b.x + b.halfWidth, top: b.top, bottom: b.chin }));
         const bodies = people.map((b) => ({ left: b.x - b.halfWidth, right: b.x + b.halfWidth, top: b.top, bottom: b.boots }));
-        const row = NAME_TAG_HEIGHT + 1;
+        const doors = world.map.portals.flatMap((portal) => {
+          const at = worldToViewportPct(portal.centerTx * CLUBHOUSE_TILE_SIZE, getPortalLabelWorldY(portal), vp);
+          if (!at.visible) return [];
+          const cx = at.leftPct * pxPerPctX;
+          const cy = at.topPct * pxPerPctY;
+          const half = nameTagWidth(`▼ ${portal.label}`, 34) / 2;
+          return [{ left: cx - half, right: cx + half, top: cy - 11, bottom: cy + 11 }];
+        });
         const inView = (top: number) => top >= 0 && top + NAME_TAG_HEIGHT <= canvas.clientHeight;
         const tagMoves = placeNameTags(
           nextOverlayNpcs.flatMap((tag, i) =>
@@ -1102,8 +1109,8 @@ export function ClubhouseCampusView({
                     cx: tag.leftPct * pxPerPctX,
                     top: tag.topPct * pxPerPctY,
                     width: nameTagWidth(`${tag.pos} ${tag.name}`),
-                    // never across his own legs: one row lower, over the head, then lower still
-                    offsets: [0, row, people[i].top - row - tag.topPct * pxPerPctY, 2 * row, 3 * row].filter(
+                    // never across his own legs, and never so far that it hangs under the next man
+                    offsets: nameTagOffsets(tag.topPct * pxPerPctY, people[i].top).filter(
                       (move) => move === 0 || inView(tag.topPct * pxPerPctY + move),
                     ),
                     ownFace: faces[i],
@@ -1111,9 +1118,10 @@ export function ClubhouseCampusView({
                 ]
               : [],
           ),
-          [],
+          doors,
           faces,
           bodies,
+          getCharacterHeadTopOffset('M') * worldPx < SMALL_FIGURE_PX,
         );
         for (const tag of nextOverlayNpcs) {
           const move = tagMoves.get(tag.id);

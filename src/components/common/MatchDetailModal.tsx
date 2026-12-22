@@ -18,6 +18,7 @@ import { formatMatchEventMinute } from '../../utils/matchMinute';
 import { matchStageTitle } from '../../utils/matchStage';
 import { ResponsivePlayerName } from './ResponsivePlayerName';
 import { displayTeamIdForEvent, readMatchLine } from '../../utils/matchEventTeam';
+import { keepScoreTogether } from '../../utils/numberFormat';
 
 export interface MatchDetailModalProps {
   match?: MatchResult | null;
@@ -484,7 +485,7 @@ export function MatchDetailModal({
                             isUserTeam={evClub.id === myTeamId}
                           />
                         )}
-                      <span className="break-keep">{readMatchLine(ev.description)}</span>
+                      <span className="break-keep">{keepScoreTogether(readMatchLine(ev.description))}</span>
                     </div>
                   </div>
                 );

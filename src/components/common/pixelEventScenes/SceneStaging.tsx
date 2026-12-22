@@ -324,12 +324,12 @@ const STAGINGS: Partial<Record<ManagerEventSceneId, Readonly<Record<string, Stag
   },
 
   locker_prematch_tactics: {
-    // the youngest on his fourth bottle
+    // the youngest on his fourth bottle: it is in the hand he lifts, the empty ones stand by his boots
     lr_team_02_big_match_hype: {
-      cast: [{ who: 1, x: 150, footY: 121, pose: { action: 'react_fist_clench', frame: 3, view: 3, faceMood: 'dejected' } }],
+      cast: [{ who: 1, x: 150, footY: 121, pose: { action: 'react_fist_clench', frame: 1, view: 3, faceMood: 'dejected' } }],
       over: () => (
         <g>
-          <Bottle x={163} y={88} />
+          <Bottle x={135} y={81} />
           <Bottle x={176} y={111} />
           <Bottle x={184} y={111} />
           <Bottle x={192} y={116} lying />
@@ -380,14 +380,13 @@ const STAGINGS: Partial<Record<ManagerEventSceneId, Readonly<Record<string, Stag
     },
   },
 
+  // behind the desk: in front of it he hangs before the drawers on a phone, where the picture goes on below his boots
   manager_office: {
     lr_plr_05_bench_unhappy_talk: {
-      plane: 'front',
-      cast: [{ who: 'subject', x: 74, footY: 121, pose: { ...SIDE, faceMood: 'dejected' } }],
+      cast: [{ who: 'subject', x: 74, footY: 110, pose: { ...SIDE, faceMood: 'dejected' } }],
     },
     lr_plr_11_captain_leadership: {
-      plane: 'front',
-      cast: [{ who: 'subject', x: 74, footY: 121, pose: SIDE }],
+      cast: [{ who: 'subject', x: 74, footY: 110, pose: SIDE }],
     },
   },
 

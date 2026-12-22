@@ -1135,7 +1135,7 @@ function MatchDayTacticsRoomView({
                     ? '파훼 경계'
                     : isWarn
                       ? '주의'
-                      : '안전';
+                      : '낮음';
                   const aiLevelLabel =
                     oppManager.ovr >= 88
                       ? '수 읽기 매우 빠름'

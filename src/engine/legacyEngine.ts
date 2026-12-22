@@ -46,6 +46,7 @@ import {
   LEAGUES,
   PLAYER_BY_ID_MAP,
 } from './dataLoader';
+import { goalAssistText } from '../utils/goalAssistText';
 import { cupStageNameAt, currentStageLabel, uclStageNameAt } from '../utils/matchStage';
 import { getAllMatchEvents } from './matchEventList';
 import { USER_CLUB_ID } from './matchEngine';
@@ -1408,7 +1409,7 @@ export function archiveSeasonToHallOfFame(params: {
     seasonScore: { ...seasonScore, ruleEra: HOF_RULE_ERA_V9 },
     trophies,
     topScorerSummary: topScorer
-      ? `${topScorer.name} (${topScorer.goals}골 ${topScorer.assists}도움)`
+      ? `${topScorer.name}(${goalAssistText(topScorer.goals, topScorer.assists)})`
       : '-',
     ballonDorWinnerName: ballonWinner?.stats.playerName,
     ballonDorWinnerClub: ballonWinner?.stats.teamName,

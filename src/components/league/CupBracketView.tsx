@@ -409,7 +409,7 @@ export function CupBracketView({
                     animate={Boolean(champion)}
                   />
                   <div
-                    className={`mt-2 max-w-full truncate text-xs font-bold ${
+                    className={`mt-2 max-w-full break-keep text-center text-xs font-bold ${
                       userWonCup
                         ? 'text-amber-200'
                         : champion

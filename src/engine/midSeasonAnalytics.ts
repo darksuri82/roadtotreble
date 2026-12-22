@@ -451,7 +451,10 @@ function resolveSpotlightYouth(
   const myStats = season.allPlayerStats ?? {};
   const seasonNum = season.seasonNumber ?? 1;
   const midRound = season.transferWindows?.[0] ?? Math.floor((season.totalRounds || 38) / 2);
-  const midEvents = filterFirstHalfAcademyEvents(season.academyGrowthEvents, seasonNum);
+  // v12.91.0: a report that ends at the OVR it began with is not growth
+  const midEvents = filterFirstHalfAcademyEvents(season.academyGrowthEvents, seasonNum).filter(
+    (ev) => ev.newOvr > ev.oldOvr,
+  );
   const firstHalfMatchEvents = filterFirstHalfYouthMatchEvents(
     season.youthMatchGrowthEvents,
     seasonNum,

@@ -112,7 +112,7 @@ describe('2-critic-3 · 골 줄은 글자 높이대로, 도움은 도움이라�
 describe('2-critic-4 · 중계 문장이 낱말 가운데서 꺾이지 않는다', () => {
   it('every printed match line keeps its words whole', () => {
     for (const src of [reportSrc, liveSrc, matchDetailSrc]) {
-      const spans = [...src.matchAll(/<span([^>]*)>\s*\{(?:readMatchLine\(ev\.description\)|ev\.description|item\.text)\}/g)];
+      const spans = [...src.matchAll(/<span([^>]*)>\s*\{(?:keepScoreTogether\(readMatchLine\(ev\.description\)\)|ev\.description|item\.text)\}/g)];
       expect(spans.length).toBeGreaterThan(0);
       for (const m of spans) expect(m[1]).toContain('break-keep');
     }

@@ -68,7 +68,7 @@ describe('v12.91 round 2 · season-end screens keep names, scores and amounts wh
 
   it('the mid-season review names a place that exists for the training ground (2-solo-13)', () => {
     expect(midSeasonSrc).not.toContain('스쿼드 관리');
-    expect(midSeasonSrc).toContain('스쿼드/전술 탭의 [훈련장]');
+    expect(midSeasonSrc).toContain('전술 탭의 [훈련장]');
   });
 
   it('the final UCL table fits a phone without a sideways push (2-solo-19, 2-critic-9)', () => {

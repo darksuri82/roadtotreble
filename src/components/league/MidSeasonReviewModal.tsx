@@ -197,7 +197,7 @@ export function MidSeasonReviewModal({
   const midseasonAcademyEvents = filterFirstHalfAcademyEvents(
     season.academyGrowthEvents,
     currentSeasonNumber,
-  );
+  ).filter((ev) => ev.newOvr > ev.oldOvr);
   const firstHalfMatchYouthEvents = filterFirstHalfYouthMatchEvents(
     season.youthMatchGrowthEvents,
     currentSeasonNumber,
@@ -702,7 +702,7 @@ export function MidSeasonReviewModal({
                   </div>
                   {focusedPlayers.length === 0 ? (
                     <p className="text-[11px] text-slate-500">
-                      훈련장이 비어 있습니다. 스쿼드/전술 탭의 [훈련장]에서 2명까지 보내세요.
+                      훈련장이 비어 있습니다. 전술 탭의 [훈련장]에서 2명까지 보내세요.
                     </p>
                   ) : (
                     <div className="flex flex-wrap gap-1.5">

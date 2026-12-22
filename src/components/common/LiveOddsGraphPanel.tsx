@@ -38,6 +38,7 @@ import {
   formatOddsPct,
   round1,
   round2,
+  keepDotsLeading,
 } from '../../utils/numberFormat';
 
 export type OddsCategoryTab = 'title' | 'mvp';
@@ -487,7 +488,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
           rank: resolveOddsListRank(entry, idx),
           isUser: entry.isUser,
           color: colorById.get(entry.teamId) ?? (entry.isUser ? '#10b981' : '#38bdf8'),
-          recordText: formatTitleEntryRecordText(entry, snap.round),
+          recordText: keepDotsLeading(formatTitleEntryRecordText(entry, snap.round)),
           domesticSummary: normalizeLegacyDomesticSummary(entry.domesticSummary),
           odds: entry.decimalOdds,
           probPct: entry.probabilityPct,
@@ -995,7 +996,7 @@ export const LiveOddsGraphPanel = memo(function LiveOddsGraphPanel({
                     <div className="min-w-0">
                       <div className="flex items-center gap-1 min-w-0">
                         <span className="font-mono text-[10px] font-bold text-slate-500 shrink-0">
-                          {item.rank ?? '–'}.
+                          {item.rank === undefined || item.rank === null ? '–' : `${item.rank}.`}
                         </span>
                         <span className="min-w-0 break-keep text-[11px] font-extrabold leading-tight text-white">
                           {item.label}

@@ -1,14 +1,20 @@
 import { useEffect } from 'react';
 import { Trophy, X } from 'lucide-react';
 import { HIDDEN_ACHIEVEMENTS_BY_ID } from '../../data/achievements';
+import { useIsModalOpen } from '../../hooks/useBodyScrollLock';
+import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useGame } from '../../store/GameContext';
 
 /**
  * v12.91.0 phones: right under the header like the other notices (the bottom edge holds the fixed 경기 진행 ·
- * 스킵 bar), one at a time. `waiting` holds it back while another notice has that place.
+ * 스킵 bar), one at a time. `waiting` holds it back while another notice has that place, and
+ * so does an open window: its title and 닫기 sit right there.
  */
-export function AchievementToast({ waiting = false }: { waiting?: boolean }) {
+export function AchievementToast({ waiting: noticeShown = false }: { waiting?: boolean }) {
   const { recentUnlocks, dismissUnlockToast, openLegacyModal } = useGame();
+  const isPhone = useMediaQuery('(max-width: 639px)');
+  const modalOpen = useIsModalOpen();
+  const waiting = noticeShown || (isPhone && modalOpen);
 
   useEffect(() => {
     if (recentUnlocks.length === 0 || waiting) return;

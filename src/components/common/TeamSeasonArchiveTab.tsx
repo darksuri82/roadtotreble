@@ -669,8 +669,10 @@ export function TeamSeasonArchiveTab({
                 </div>
                 {standingRow && (
                   <div className="mt-0.5 text-[11px] font-semibold text-emerald-300">
-                    {standingRow.points}점 ({standingRow.won}승 {standingRow.drawn}무{' '}
-                    {standingRow.lost}패)
+                    <span className="whitespace-nowrap">{standingRow.points}점</span>{' '}
+                    <span className="whitespace-nowrap">
+                      ({standingRow.won}승 {standingRow.drawn}무 {standingRow.lost}패)
+                    </span>
                   </div>
                 )}
               </div>

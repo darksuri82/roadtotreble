@@ -18,6 +18,7 @@ import { squadCardNames } from '../../utils/playerShortName';
 import { ResponsivePlayerName } from '../common/ResponsivePlayerName';
 import { secondLegResultLabel } from '../ucl/uclTieVerdict';
 import { displayTeamIdForEvent, readMatchLine } from '../../utils/matchEventTeam';
+import { keepScoreTogether } from '../../utils/numberFormat';
 
 interface MatchReportPanelProps {
   match: MatchResult;
@@ -377,7 +378,7 @@ export function MatchReportPanel({
                       isUserTeam={evClub.id === myTeamId}
                     />
                   )}
-                  <span className="break-keep leading-snug">{readMatchLine(ev.description)}</span>
+                  <span className="break-keep leading-snug">{keepScoreTogether(readMatchLine(ev.description))}</span>
                 </div>
               </div>
             );

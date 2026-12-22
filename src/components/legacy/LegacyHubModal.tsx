@@ -83,6 +83,7 @@ import { TeamIntroBanner, TeamStoryTab } from '../common/TeamStoryTab';
 import { findCareerWithSquad } from '../dream/careerSquad';
 import { DynastyRankingPanel } from './DynastyRankingPanel';
 import { ManagerCareerBanner } from './ManagerCareerBanner';
+import { tidyScorerSummary } from '../../utils/goalAssistText';
 import { josa } from '../../utils/josa';
 import { formatManagerTitle } from '../../utils/managerTitle';
 import { currentStageLabel } from '../../utils/matchStage';
@@ -1162,7 +1163,7 @@ function LegacyHubModalContent({
                             <div className="mt-3 space-y-2 border-t border-line pt-2.5">
                               <div className="flex flex-wrap items-center justify-between gap-2">
                                 <span className="truncate text-[11px] text-slate-400">
-                                  에이스 <strong className="text-slate-200">{entry.topScorerSummary}</strong>
+                                  에이스 <strong className="text-slate-200">{tidyScorerSummary(entry.topScorerSummary)}</strong>
                                 </span>
                                 <div className="flex items-center gap-1.5 shrink-0">
                                   {isSupabaseConfigured && (
@@ -2480,7 +2481,7 @@ function LegacyHubModalContent({
                                 {entry.topScorerSummary &&
                                   entry.topScorerSummary !== '-' && (
                                     <span className="rounded bg-panel border border-line px-1.5 py-0.5 text-[10px] text-slate-300 truncate max-w-[180px]">
-                                      {entry.topScorerSummary}
+                                      {tidyScorerSummary(entry.topScorerSummary)}
                                     </span>
                                   )}
                               </div>

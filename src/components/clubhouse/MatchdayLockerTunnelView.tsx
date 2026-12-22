@@ -395,10 +395,14 @@ export function MatchdayLockerTunnelView({
   ]);
 
   // Keep world updated on squad/tactic edits without resetting manager position or camera
-  // v12.76: createMatchdayRoomWorld only reads userClub, starters and season.playerConditions from
+  // v12.76: createMatchdayRoomWorld only reads the squad, its shape and season.playerConditions from
   // the game state, so tactic / style / role edits no longer rebuild the room
   const worldUserClub = state.userClub;
   const worldStarters = state.starters;
+  // v12.91 who covers for a man who is out depends on these three
+  const worldBench = state.bench;
+  const worldFormation = state.formation;
+  const worldTraitId = state.manager.traitId;
   const worldPlayerConditions = state.season?.playerConditions;
   useEffect(() => {
     npcSheetsRef.current.clear();
@@ -431,11 +435,14 @@ export function MatchdayLockerTunnelView({
     };
     setCurrentZone('locker_room');
     setActiveBubble(null);
-    // v12.76: the world reads `state` only through the three world* fields listed below
+    // v12.76: the world reads `state` only through the world* fields listed below
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     worldUserClub,
     worldStarters,
+    worldBench,
+    worldFormation,
+    worldTraitId,
     worldPlayerConditions,
     opponent,
     opponentRoster,

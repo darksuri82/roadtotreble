@@ -37,6 +37,7 @@ import { STAFF_COACHES } from './staffCoachEngine';
 import { projectStatsMapForClub, selectSeasonTeamAce } from './standingsEngine';
 import { TACTICS } from './tacticEngine';
 import { getFixtureScore } from '../utils/fixtureScore';
+import { goalAssistText, tidyScorerSummary } from '../utils/goalAssistText';
 import { josa, josaOf } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
 import { cupLeagueRoundOf, cupStageNameAt, currentStageLabel, uclStageNameAt } from '../utils/matchStage';
@@ -1683,15 +1684,39 @@ function buildCrisisFollowUpClause(
         : afterMatches.length === 0
           ? '만회할 경기는 남아 있지 않았다.'
           : pickUnusedVariant(
-              [
-                `이후 ${afterMatches.length}경기에서는 ${wins}승 ${afterMatches.length - wins - losses}무 ${losses}패였다.`,
-                `다음 ${afterMatches.length}경기도 ${wins}승 ${afterMatches.length - wins - losses}무 ${losses}패로 들쭉날쭉했다.`,
-              ],
+              afterCrisisLines(wins, afterMatches.length - wins - losses, losses),
               `${seed}:after`,
               ctx.usedClauses,
               'after',
             ),
   };
+}
+
+/** What came after a bad run, said the way a person would: no "1경기에서는 1승 0무 0패". */
+export function afterCrisisLines(wins: number, draws: number, losses: number): string[] {
+  const played = wins + draws + losses;
+  if (played === 1) {
+    const result = wins > 0 ? '이겼다' : draws > 0 ? '비겼다' : '졌다';
+    return [`다음 경기는 ${result}.`, `이어진 경기는 ${result}.`];
+  }
+  const record = [
+    ...(wins > 0 ? [`${wins}승`] : []),
+    ...(draws > 0 ? [`${draws}무`] : []),
+    ...(losses > 0 ? [`${losses}패`] : []),
+  ].join(' ');
+  if (draws === played || losses === played) {
+    const result = losses === played ? '졌다' : '비겼다';
+    return [
+      `다음 ${played}경기는 모두 ${result}.`,
+      `이어진 ${played}경기도 모두 ${result}.`,
+    ];
+  }
+  return [
+    `이후 ${played}경기에서는 ${record}였다.`,
+    wins > 0 && losses > 0 && played > 2
+      ? `다음 ${played}경기도 ${record}로 들쭉날쭉했다.`
+      : `다음 ${played}경기 성적은 ${record}였다.`,
+  ];
 }
 
 export interface SoloSeasonStoryInput {
@@ -2664,7 +2689,7 @@ export function generateSoloSeasonTeamStory(
       return `${st.appearances}경기 클린시트 ${st.cleanSheets}회(평균 평점 ${r})`;
     }
     if (st.goals + st.assists >= 3) {
-      return `${st.appearances}경기 ${st.goals}골 ${st.assists}도움(평균 평점 ${r})`;
+      return `${st.appearances}경기 ${goalAssistText(st.goals, st.assists)}(평균 평점 ${r})`;
     }
     return `${st.appearances}경기 평균 평점 ${r}`;
   };
@@ -3087,8 +3112,8 @@ export function generateSoloSeasonTeamStory(
         : pickVariant(
             [
               `유스 아카데미 출신 ${josa(nm, '이/가')} 1군 경기에 나섰다.${firstRound ? ` 이번 시즌 첫 출전은 ${firstRound}라운드.` : ''} 시즌이 끝났을 때 출전 기록은 ${st.appearances}경기였다.`,
-              `1군 명단에 아카데미 출신 ${nm}의 이름이 올랐다. ${st.appearances}경기${hasGa ? `, ${st.goals}골 ${st.assists}도움` : ''}. 직접 키운 선수의 기록이다.`,
-              `직접 키운 ${josa(nm, '이/가')} 1군에서 ${st.appearances}경기를 뛰었다${hasGa ? `(${st.goals}골 ${st.assists}도움)` : ''}.`,
+              `1군 명단에 아카데미 출신 ${nm}의 이름이 올랐다. ${st.appearances}경기${hasGa ? `, ${goalAssistText(st.goals, st.assists)}` : ''}. 직접 키운 선수의 기록이다.`,
+              `직접 키운 ${josa(nm, '이/가')} 1군에서 ${st.appearances}경기를 뛰었다${hasGa ? `(${goalAssistText(st.goals, st.assists)})` : ''}.`,
             ],
             `${storySeed}:youth:solo:${p.id}`,
           );
@@ -3819,8 +3844,8 @@ export function generateSoloSeasonTeamStory(
       : aceStat
         ? pickVariant(
             [
-              `${aceStat.goals}골 ${aceStat.assists}도움(평점 ${aceStat.avgRating.toFixed(2)})의 ${aceStat.playerName}, 그리고 함께 뛴 선수들이 트레블을 만들었다.`,
-              `${aceStat.playerName}(${aceStat.goals}골 ${aceStat.assists}도움)${josaOf(aceStat.playerName, '와/과')} 동료들이 세 개의 트로피를 가져왔다.`,
+              `${goalAssistText(aceStat.goals, aceStat.assists)}(평점 ${aceStat.avgRating.toFixed(2)})의 ${aceStat.playerName}, 그리고 함께 뛴 선수들이 트레블을 만들었다.`,
+              `${aceStat.playerName}(${goalAssistText(aceStat.goals, aceStat.assists)})${josaOf(aceStat.playerName, '와/과')} 동료들이 세 개의 트로피를 가져왔다.`,
             ],
             `${storySeed}:epi:treble_ace`,
           )
@@ -3897,19 +3922,19 @@ export function generateSoloSeasonTeamStory(
     epilogueTitle = `시즌의 얼굴, ${aceStat.playerName}`;
     epilogueDetail = pickVariant(
       [
-        `${aceStat.playerName}의 시즌 기록은 ${aceStat.appearances}경기 ${aceStat.goals}골 ${aceStat.assists}도움, 평균 평점 ${aceStat.avgRating.toFixed(2)}.${aceWasEverPresent ? ' 좋은 날에도 나쁜 날에도 그는 뛰고 있었다.' : ' 팀에서 가장 눈에 띈 기록이었다.'}`,
+        `${aceStat.playerName}의 시즌 기록은 ${aceStat.appearances}경기 ${goalAssistText(aceStat.goals, aceStat.assists)}, 평균 평점 ${aceStat.avgRating.toFixed(2)}.${aceWasEverPresent ? ' 좋은 날에도 나쁜 날에도 그는 뛰고 있었다.' : ' 팀에서 가장 눈에 띈 기록이었다.'}`,
         ...(aceWasEverPresent
           ? [
-              `잘 풀린 날도 안 풀린 날도 ${josa(aceStat.playerName, '은/는')} 그라운드에 있었다. ${aceStat.goals}골 ${aceStat.assists}도움, 평점 ${aceStat.avgRating.toFixed(2)}.`,
+              `잘 풀린 날도 안 풀린 날도 ${josa(aceStat.playerName, '은/는')} 그라운드에 있었다. ${goalAssistText(aceStat.goals, aceStat.assists)}, 평점 ${aceStat.avgRating.toFixed(2)}.`,
             ]
           : []),
         `올해 이 팀은 ${aceStat.playerName}의 팀이었다. ${aceStat.appearances}경기 평균 평점은 ${aceStat.avgRating.toFixed(2)}.`,
-        `이 시즌을 이야기하면서 ${josa(aceStat.playerName, '을/를')} 빼놓을 수는 없다. ${aceStat.goals}골 ${aceStat.assists}도움, 평균 평점 ${aceStat.avgRating.toFixed(2)}.`,
-        `시즌 영상을 한 편 만든다면 첫 장면은 ${aceStat.playerName}의 몫이다. ${aceStat.appearances}경기에서 ${aceStat.goals}골 ${aceStat.assists}도움을 남겼다.`,
+        `이 시즌을 이야기하면서 ${josa(aceStat.playerName, '을/를')} 빼놓을 수는 없다. ${goalAssistText(aceStat.goals, aceStat.assists)}, 평균 평점 ${aceStat.avgRating.toFixed(2)}.`,
+        `시즌 영상을 한 편 만든다면 첫 장면은 ${aceStat.playerName}의 몫이다. ${aceStat.appearances}경기에서 ${josa(goalAssistText(aceStat.goals, aceStat.assists), '을/를')} 남겼다.`,
       ],
       `${storySeed}:epi:ace`,
     );
-    epilogueMetric = `${aceStat.goals}골 ${aceStat.assists}도움`;
+    epilogueMetric = `${goalAssistText(aceStat.goals, aceStat.assists)}`;
   } else {
     epilogueTitle = `${input.userClubName}의 시즌을 돌아보며`;
     epilogueDetail = pickVariant(
@@ -4176,7 +4201,7 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
       period: '시즌 중',
       tag: '각성',
       title: `${topAwakened.name} 각성, OVR ${topAwakened.awakening!.originalOvr}→${afterOvr}`,
-      detail: `시즌 도중 각성한 ${josa(topAwakened.name, '은/는')} ${topAwakened.goals + topAwakened.assists > 0 ? `${topAwakened.goals}골 ${topAwakened.assists}도움(평균 평점 ${topAwakened.avgRating.toFixed(2)})을 남겼다.` : `평균 평점 ${josa(topAwakened.avgRating.toFixed(2), '으로/로')} 시즌을 마쳤다.`}`,
+      detail: `시즌 도중 각성한 ${josa(topAwakened.name, '은/는')} ${topAwakened.goals + topAwakened.assists > 0 ? `${goalAssistText(topAwakened.goals, topAwakened.assists)}(평균 평점 ${topAwakened.avgRating.toFixed(2)})을 남겼다.` : `평균 평점 ${josa(topAwakened.avgRating.toFixed(2), '으로/로')} 시즌을 마쳤다.`}`,
       metric: `OVR +${topAwakened.awakening!.ovrGain}`,
     });
   }
@@ -4221,7 +4246,7 @@ export function resolveHofTeamStory(entry: HallOfFameEntry): TeamSeasonStory {
       kind: 'ace',
       period: '에필로그',
       tag: '시즌 회고',
-      title: entry.topScorerSummary,
+      title: tidyScorerSummary(entry.topScorerSummary),
       detail: '이 시즌 팀에서 가장 많은 골을 넣었다.',
     });
   }
@@ -4387,7 +4412,7 @@ export function resolveGlobalEntryTeamStory(
       kind: 'ace',
       period: '에필로그',
       tag: '시즌 회고',
-      title: entry.topScorerSummary,
+      title: tidyScorerSummary(entry.topScorerSummary),
       detail: `팀에서 가장 많은 골을 넣었다.${entry.managerSynergyCount > 0 ? ` 감독의 축구와 잘 맞는 선수가 ${entry.managerSynergyCount}명 있는 팀이었다.` : ''}`,
     });
   }
@@ -4544,7 +4569,7 @@ export function generateMpClubTeamStory(input: MpClubStoryInput): TeamSeasonStor
       title: `${formatPlayerRecordName(hero)} 각성, OVR ${hero.awakening!.originalOvr}→${heroAfterOvr}`,
       detail:
         st && st.appearances > 0
-          ? `시즌 도중 각성한 ${josa(formatPlayerRecordName(hero), '은/는')} ${st.goals + st.assists > 0 ? `${st.goals}골 ${st.assists}도움(평균 평점 ${st.avgRating.toFixed(2)})을 남겼다.` : `평균 평점 ${josa(st.avgRating.toFixed(2), '으로/로')} 시즌을 마쳤다.`}`
+          ? `시즌 도중 각성한 ${josa(formatPlayerRecordName(hero), '은/는')} ${st.goals + st.assists > 0 ? `${goalAssistText(st.goals, st.assists)}(평균 평점 ${st.avgRating.toFixed(2)})을 남겼다.` : `평균 평점 ${josa(st.avgRating.toFixed(2), '으로/로')} 시즌을 마쳤다.`}`
           : `${josa(formatPlayerRecordName(hero), '이/가')} 시즌 도중 각성했다. OVR이 +${hero.awakening!.ovrGain} 올랐다.`,
       metric: `OVR +${hero.awakening!.ovrGain}`,
     });
@@ -4594,7 +4619,7 @@ export function generateMpClubTeamStory(input: MpClubStoryInput): TeamSeasonStor
       kind: 'ace',
       period: '에필로그',
       tag: '시즌 회고',
-      title: `${topScorer.playerName} (${topScorer.goals}골 ${topScorer.assists}도움)`,
+      title: `${topScorer.playerName}(${goalAssistText(topScorer.goals, topScorer.assists)})`,
       detail: `팀에서 가장 많은 골을 넣었다. 시즌 평균 평점은 ${topScorer.avgRating.toFixed(2)}.`,
       metric: `${topScorer.goals}골`,
     });

@@ -25,6 +25,7 @@ import type {
   TeamStoryHighlight,
 } from '../types/legacy';
 import type { Position } from '../types/player';
+import { tidyScorerSummary } from '../utils/goalAssistText';
 import { josa } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
 
@@ -567,7 +568,7 @@ export function generateDynastyChronicleStory(params: {
         : s1.isLeagueChampion
           ? `${clubName}, 첫 시즌에 ${leagueKoreanName} 우승`
           : `리그 ${s1.finalLeagueRank}위(${s1.leaguePoints}점)로 출발한 3년`,
-      detail: `${formatManagerTitle(managerName)}의 첫 시즌 성적은 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord}), ${s1.cupName} ${s1.cupResultLabel}, UCL ${s1.uclResultLabel}.${s1.topScorerSummary && s1.topScorerSummary !== '-' ? ` 팀에서 가장 많은 골을 넣은 선수는 ${s1.topScorerSummary}.` : ''}`,
+      detail: `${formatManagerTitle(managerName)}의 첫 시즌 성적은 리그 ${s1.finalLeagueRank}위(${s1.leagueRecord}), ${s1.cupName} ${s1.cupResultLabel}, UCL ${s1.uclResultLabel}.${s1.topScorerSummary && s1.topScorerSummary !== '-' ? ` 팀에서 가장 많은 골을 넣은 선수는 ${tidyScorerSummary(s1.topScorerSummary)}.` : ''}`,
       metric: `${s1.seasonScore.totalScore.toLocaleString()}점`,
     });
   }

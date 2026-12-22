@@ -18,6 +18,11 @@ export function keepScoreTogether(text: string): string {
     .replace(/([+\-\u2212±])(?=€)/g, `$1${WORD_JOINER}`);
 }
 
+/** " · " between two facts: where the line breaks, the dot starts the next one instead of ending this one. Drawn text only. */
+export function keepDotsLeading(text: string): string {
+  return text.replaceAll(' · ', ' ·\u00A0');
+}
+
 /** Rounds a finite number cleanly to 1 decimal place and normalizes -0 to 0. */
 export function round1(n: number): number {
   if (!Number.isFinite(n)) return 0;

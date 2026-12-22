@@ -194,6 +194,7 @@ import {
 } from '../services/globalRankingService';
 import { carryInboxToNewSeason } from '../engine/managerPhoneEngine';
 import { createInitialTrackers } from '../types/legacy';
+import { goalAssistText } from '../utils/goalAssistText';
 import { josa } from '../utils/josa';
 import { starterAverageOvr } from '../utils/teamOvr';
 import { createSeasonBusinessState } from './clubBusinessReducer';
@@ -395,7 +396,7 @@ function buildSeasonSnapshotFromState(state: GameState): DynastySeasonSnapshot |
         season.seasonNumber ?? state.dynasty?.currentSeasonNumber ?? 1,
       ),
     ).length,
-    topScorerSummary: top ? `${top.playerName} (${top.goals}골 ${top.assists}도움)` : '-',
+    topScorerSummary: top ? `${top.playerName}(${goalAssistText(top.goals, top.assists)})` : '-',
     completedAt: new Date().toISOString(),
     formation: state.formation,
     defaultTactic: season.defaultTactic,
@@ -4024,9 +4025,9 @@ export function buildDynastyHallOfFameEntryFromState(params: {
     youthAwakenedCount,
     franchiseStarName: topAce?.name ?? topFranchise?.playerName,
     franchiseStarSummary: topAce
-      ? `${topAce.seasonsPresent.length}시즌 ${topAce.apps}경기 ${topAce.goals}골 ${topAce.assists}도움`
+      ? `${topAce.seasonsPresent.length}시즌 ${topAce.apps}경기 ${goalAssistText(topAce.goals, topAce.assists)}`
       : topFranchise
-        ? `${topFranchise.seasonsPlayed}시즌 ${topFranchise.appearances}경기 ${topFranchise.goals}골 ${topFranchise.assists}도움`
+        ? `${topFranchise.seasonsPlayed}시즌 ${topFranchise.appearances}경기 ${goalAssistText(topFranchise.goals, topFranchise.assists)}`
         : undefined,
     seedKey: dynasty.dynastyRunId,
   });

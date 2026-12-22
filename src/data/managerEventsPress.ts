@@ -1684,7 +1684,7 @@ export const PRESS_CONFERENCE_EVENTS: ManagerEventTemplate[] = [
     "trigger": "any",
     "targetPositions": ["MF", "DF"],
     "title": "표에서 튀어나온 이름, {playerName}",
-    "speakerLabel": "공식 기자회견 · 데이터 기자",
+    "speakerLabel": "공식 기자회견 · 기록 담당 기자",
     "prompt": "골도 도움도 아닌 칸에서 자꾸 눈에 띄는 이름이 있습니다. {playerName} 선수요. 어떤 선수입니까?",
     "choices": [
       {

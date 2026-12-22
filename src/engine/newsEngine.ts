@@ -79,9 +79,18 @@ import {
   isLongLivedNewsTemplateId,
   leagueTitleState,
   mergeUsedNewsTemplateIds,
+  reconstructPreRoundStandings,
 } from './cupTitleRaceNews';
 import { getPlayerAge, isPlayerRetiringLocked } from './dynastyAgingEngine';
 import { USER_CLUB_ID } from './matchEngine';
+import {
+  buildRoundFillerStories,
+  ROUND_FILLER_COMMENTS,
+  ROUND_FILLER_GAP,
+  ROUND_FILLER_KINDS,
+  type RoundFillerInput,
+  type RoundFillerKind,
+} from './newsRoundFillers';
 import { TACTICS } from './tacticEngine';
 import { evaluateTacticalExposure } from './tacticalAdaptationEngine';
 import { getClubCoreAceIds, getNextTransferWindowRound } from './transferEngine';
@@ -92,6 +101,7 @@ import {
   mergePublishedTransferNewsKeys,
 } from './transferNewsTiming';
 import { formatManagerTitle } from '../utils/managerTitle';
+import { goalAssistText, tidyGoalAssist } from '../utils/goalAssistText';
 import { josaOf } from '../utils/josa';
 import { resolveMatchVenue } from '../utils/matchVenue';
 
@@ -126,6 +136,8 @@ const MEDIA_OUTLETS: Record<LeagueId, readonly string[]> = {
   bundesliga: ['분데스 리포트', '라인 풋볼 차이퉁', '독일 축구 위클리'],
   ligue1: ['리그 1 인사이드', '파리 스포츠 데일리', '프로방스 풋볼 위클리'],
 };
+
+const POSITION_WORD: Record<Position, string> = { GK: '골키퍼', DF: '수비수', MF: '미드필더', FW: '공격수' };
 
 function stableHash(seed: string): number {
   let h = 2166136261;
@@ -877,11 +889,16 @@ export function generateRoundNewsFeed(
     const legacyBits: string[] = [];
     if (rec.wasYouthGraduate) legacyBits.push('유스 출신');
     else if (rec.wasAwakenedByUser) legacyBits.push('직접 키운 선수');
-    if (rec.goals >= 10) legacyBits.push(`${rec.goals}골 ${rec.assists}도움`);
+    if (rec.goals >= 10) legacyBits.push(goalAssistText(rec.goals, rec.assists));
     else if (rec.cleanSheets >= 8) legacyBits.push(`무실점 ${rec.cleanSheets}경기`);
     else if (rec.appearances >= 12) legacyBits.push(`${rec.appearances}경기 출전`);
     if (rec.wonTrophyWithUser) legacyBits.push('우승 멤버');
-    const formerSummary = legacyBits.length > 0 ? legacyBits.slice(0, 2).join(' · ') : `${rec.goals}골 ${rec.assists}도움`;
+    const formerSummary =
+      legacyBits.length > 0
+        ? legacyBits.slice(0, 2).join(' · ')
+        : rec.goals + rec.assists > 0
+          ? goalAssistText(rec.goals, rec.assists)
+          : `${rec.appearances}경기 출전`;
 
     const moveLabel =
       unseenBetrayal.transferKind === 'fa_departure'
@@ -1154,6 +1171,9 @@ export function generateRoundNewsFeed(
       const moveFrom = wasClubless ? 'FA' : unseenBigMove.fromClubName;
       const moverLabel = `${unseenBigMove.playerName}(${unseenBigMove.age}세 · OVR ${unseenBigMove.ovr})`;
       const moverObj = josaOf(unseenBigMove.playerName, '을/를');
+      const moverFrom = wasClubless ? '소속팀이 없던' : `${unseenBigMove.fromClubName}의`;
+      const movePrice = isFreeMove ? '이적료 없이' : `€${unseenBigMove.feeM}M에`;
+      const movePriceNoun = isFreeMove ? '이적료 0원' : `€${unseenBigMove.feeM}M`;
       newItems.push({
         id: `${genKey}-world-bigdeal`,
         round,
@@ -1162,25 +1182,36 @@ export function generateRoundNewsFeed(
         sourceLabel: '이적 전문 기자',
         priority: unseenBigMove.ovr >= 85 ? 95 : 88,
         topicKey,
-        headline: pick(
-          wasClubless
-            ? [
-                `FA ${unseenBigMove.playerName}, ${josa(unseenBigMove.toClubName, '과/와')} 계약`,
-                `[오피셜] FA ${unseenBigMove.playerName}, ${unseenBigMove.toClubName} 입단`,
-                `소속팀 없던 ${unseenBigMove.playerName}, 새 팀은 ${unseenBigMove.toClubName}`,
-              ]
-            : [
-                `[오피셜] ${unseenBigMove.playerName}, ${unseenBigMove.toClubName} 입단`,
-                `${unseenBigMove.playerName}의 새 팀은 ${unseenBigMove.toClubName}`,
-                `${unseenBigMove.fromClubName} 떠난 ${unseenBigMove.playerName}, ${unseenBigMove.toClubName} 유니폼 입었다`,
-              ],
+        headline: pickLine(
+          'aih',
+          [
+            wasClubless
+              ? `FA ${unseenBigMove.playerName}, ${josa(unseenBigMove.toClubName, '과/와')} 계약`
+              : `[오피셜] ${unseenBigMove.playerName}, ${unseenBigMove.toClubName} 입단`,
+            `${unseenBigMove.playerName}의 새 팀은 ${unseenBigMove.toClubName}`,
+            wasClubless
+              ? `소속팀 없던 ${unseenBigMove.playerName}, ${unseenBigMove.toClubName} 유니폼 입었다`
+              : `${unseenBigMove.fromClubName} 떠난 ${unseenBigMove.playerName}, ${unseenBigMove.toClubName} 유니폼 입었다`,
+            `${unseenBigMove.toClubName}, ${unseenBigMove.playerName} 영입 발표`,
+            isFreeMove
+              ? `${unseenBigMove.playerName}, 이적료 없이 ${unseenBigMove.toClubName}행`
+              : `${unseenBigMove.toClubName}, €${unseenBigMove.feeM}M 들여 ${unseenBigMove.playerName} 데려갔다`,
+            `${unseenBigMove.playerName} 이적 확정, 행선지는 ${unseenBigMove.toClubName}`,
+          ],
           `${genKey}-wmove-h`,
         ),
-        body: wasClubless
-          ? `${josa(unseenBigMove.toClubName, '이/가')} 소속팀이 없던 ${moverLabel}${moverObj} ${isFreeMove ? '이적료 없이' : `€${unseenBigMove.feeM}M을 들여`} 데려갔습니다. 새 팀 훈련에는 이미 합류했습니다.`
-          : isFreeMove
-            ? `${josa(unseenBigMove.toClubName, '이/가')} ${unseenBigMove.fromClubName}에서 뛰던 ${moverLabel}${moverObj} 이적료 없이 데려갔습니다. 새 팀 훈련에는 이미 합류했습니다.`
-            : `${josa(unseenBigMove.toClubName, '이/가')} ${unseenBigMove.fromClubName}의 ${moverLabel}${moverObj} €${unseenBigMove.feeM}M에 데려갔습니다. 새 팀 훈련에는 이미 합류했습니다.`,
+        body: pickLine(
+          'aib',
+          [
+            `${josa(unseenBigMove.toClubName, '이/가')} ${moverFrom} ${moverLabel}${moverObj} ${movePrice} 데려갔습니다. 새 팀 훈련에는 이미 합류했습니다.`,
+            `${moverFrom} ${moverLabel}${josaOf(unseenBigMove.playerName, '이/가')} ${unseenBigMove.toClubName} 유니폼을 입습니다. ${isFreeMove ? '이적료는 없습니다.' : `이적료는 €${unseenBigMove.feeM}M입니다.`}`,
+            `${josa(unseenBigMove.toClubName, '이/가')} ${unseenBigMove.playerName} 영입을 발표했습니다. ${unseenBigMove.age}세, OVR ${unseenBigMove.ovr}. ${movePrice} 이뤄진 계약입니다.`,
+            `${unseenBigMove.toClubName}의 ${POSITION_WORD[unseenBigMove.position]} 자리에 ${moverLabel}${josaOf(unseenBigMove.playerName, '이/가')} 들어옵니다. ${wasClubless ? '최근까지 소속팀이 없던 선수입니다.' : `전 소속팀은 ${unseenBigMove.fromClubName}입니다.`}`,
+            `${unseenBigMove.playerName} 이적이 마무리됐습니다. ${wasClubless ? `소속팀을 찾던 선수를 ${josa(unseenBigMove.toClubName, '이/가')} 잡았습니다.` : `${josa(unseenBigMove.fromClubName, '을/를')} 떠나 ${josa(unseenBigMove.toClubName, '으로/로')} 갑니다.`} ${isFreeMove ? '옮기는 데 든 이적료는 없습니다.' : `두 구단이 맞춘 금액은 €${unseenBigMove.feeM}M입니다.`}`,
+            `${josa(unseenBigMove.toClubName, '이/가')} 새 ${josa(POSITION_WORD[unseenBigMove.position], '을/를')} 구했습니다. ${moverFrom} ${moverLabel}입니다. ${josa(movePriceNoun, '으로/로')} 끝난 거래입니다.`,
+          ],
+          `${genKey}-wmove-b`,
+        ),
         spoilerTag: `${moveFrom} ➔ ${unseenBigMove.toClubName} · ${isFreeMove ? 'FA' : `€${unseenBigMove.feeM}M`}`,
         visualMeta: {
           kind: 'transfer_here_we_go',
@@ -1197,13 +1228,17 @@ export function generateRoundNewsFeed(
         comments: [
           {
             author: h1,
-            text: pick(
+            text: pickLine(
+              'ail1',
               [
-                `${unseenBigMove.toClubName} 또 샀네 ㅋㅋㅋ 이번 시즌 작정했냐`,
+                `${unseenBigMove.toClubName} 이번 시즌 작정했냐 ㅋㅋㅋ`,
                 `${unseenBigMove.playerName} 결국 ${josa(unseenBigMove.toClubName, '으로/로')} 가는구나`,
                 isFreeMove
                   ? `${unseenBigMove.toClubName} 이적료 한 푼 안 쓰고 데려가네`
                   : `${unseenBigMove.toClubName} 저 돈은 어디서 나오는 거임?`,
+                `${unseenBigMove.toClubName} 팬들 오늘 저녁은 치킨이겠다`,
+                `${unseenBigMove.playerName} ${unseenBigMove.toClubName} 유니폼 입은 거 아직 어색하다`,
+                `OVR ${unseenBigMove.ovr}짜리가 움직이면 판이 좀 바뀌지`,
               ],
               `${genKey}-ail1-t`,
             ),
@@ -1211,23 +1246,31 @@ export function generateRoundNewsFeed(
           },
           {
             author: h2,
-            text: pick(
+            text: pickLine(
+              wasClubless ? 'ail2f' : fromUs ? 'ail2u' : 'ail2',
               wasClubless
                 ? [
                     `이런 선수가 소속팀 없이 있었다는 게 더 신기하다`,
                     `쉬는 동안 몸은 만들어 놨으려나`,
                     `계약금은 얼마나 받았을지 궁금하네`,
+                    `다른 팀들은 뭐 하고 있었냐`,
+                    `이적료 없는 선수는 먼저 잡는 사람이 임자다`,
                   ]
                 : fromUs
                   ? [
                       `잘 가라… 우리 유니폼 입고 뛴 건 안 잊는다`,
                       `입단 사진 보니까 이제야 실감 나네 ㅠㅠ`,
                       `그 자리 누구로 메우는지나 빨리 알려줘라`,
+                      `가는 건 가는 거고 다음 경기 준비하자`,
+                      `아직도 이름 보이면 우리 선수 같다`,
                     ]
                   : [
                       `${unseenBigMove.fromClubName} 팬들 오늘 잠 못 자겠다. 누구로 메우려고`,
                       `${unseenBigMove.fromClubName} 팬인데 묻지 마라… 나도 방금 알았다`,
                       `${unseenBigMove.fromClubName} 게시판 가봤는데 다들 욕할 힘도 없더라`,
+                      `${josa(unseenBigMove.fromClubName, '은/는')} 저 자리 비워 두고 어쩌려고 그러냐`,
+                      `${unseenBigMove.fromClubName} 팬인 친구한테 연락했다가 읽씹당함`,
+                      `${unseenBigMove.fromClubName} 유니폼 이름 새긴 사람들은 이제 어쩌냐`,
                     ],
               `${genKey}-ail2-t`,
             ),
@@ -1236,7 +1279,16 @@ export function generateRoundNewsFeed(
           {
             author: h3,
             text: fromUs
-              ? `ㄴ 가서도 다치지만 마라`
+              ? pickLine(
+                  'ail3u',
+                  [
+                    `ㄴ 가서도 다치지만 마라`,
+                    `ㄴ 우리랑 할 때만 살살 해라`,
+                    `ㄴ 욕은 안 하련다. 잘 뛰다 갔다`,
+                    `ㄴ 나중에 다시 만나자`,
+                  ],
+                  `${genKey}-ail3u-t`,
+                )
               : pickLine(
                   'ail3',
                   [
@@ -1255,7 +1307,16 @@ export function generateRoundNewsFeed(
           {
             author: h4,
             text: fromUs
-              ? `저쪽 팬들은 지금 신났겠네`
+              ? pickLine(
+                  'ail4u',
+                  [
+                    `저쪽 팬들은 지금 신났겠네`,
+                    `판 돈은 어디다 쓰는지 지켜본다`,
+                    `유니폼 바꿔 주는 데 없나 ㅠㅠ`,
+                    `다음 이적시장엔 좀 데려와라`,
+                  ],
+                  `${genKey}-ail4u-t`,
+                )
               : pickLine(
                   'ail4',
                   [
@@ -1331,8 +1392,29 @@ export function generateRoundNewsFeed(
         sourceLabel: '구단 전담 기자 · 라커룸 소식',
         priority: 91,
         topicKey: `fa-exp-${targetExp.id}`,
-        headline: `${targetExp.name}, 시즌 끝나면 계약 만료… 재계약은 아직`,
-        body: `시즌이 끝나 가는데 ${josa(targetExp.name, '과/와')}의 재계약은 도장을 찍지 못했습니다.${targetExp.awakening ? ' 직접 키운 선수라 재계약금은 30% 쌉니다.' : ''} 자금을 남겨 두지 않으면 FA로 떠날 수 있습니다.`,
+        headline: pickLine(
+          'fah',
+          [
+            `${targetExp.name}, 시즌 끝나면 계약 만료… 재계약은 아직`,
+            `${targetExp.name} 재계약, 시즌 막판까지 답이 없다`,
+            `계약 끝나 가는 ${targetExp.name}, 남을까 떠날까`,
+            `${userClubName}의 숙제, ${targetExp.name} 재계약`,
+            `${targetExp.name} 계약서에 아직 서명이 없다`,
+            `이번 시즌까지인 ${targetExp.name}의 계약, 협상은 오프시즌으로`,
+          ],
+          `${genKey}-fah-t`,
+        ),
+        body: `${pickLine(
+          'fab',
+          [
+            `시즌이 끝나 가는데 ${josa(targetExp.name, '과/와')}의 재계약은 도장을 찍지 못했습니다. 자금을 남겨 두지 않으면 FA로 떠날 수 있습니다.`,
+            `${targetExp.name}(OVR ${targetExp.ovr})의 계약은 이번 시즌까지입니다. 새 계약은 오프시즌이 열리면 맺을 수 있습니다.`,
+            `${josa(userClubName, '이/가')} ${josa(targetExp.name, '을/를')} 붙잡으려면 오프시즌에 재계약금을 내야 합니다. 못 잡으면 이적료 한 푼 없이 보내게 됩니다.`,
+            `${targetExp.name}의 계약 기간이 얼마 남지 않았습니다. 시즌이 끝나고 재계약하지 못하면 FA가 됩니다.`,
+            `${josa(targetExp.name, '은/는')} 이번 시즌이 끝나면 계약이 만료됩니다. 재계약금으로 쓸 자금이 남아 있어야 합니다.`,
+          ],
+          `${genKey}-fab-t`,
+        )}${targetExp.awakening ? ' 직접 키운 선수라 재계약금은 30% 쌉니다.' : ''}`,
         spoilerTag: '오프시즌 재계약 대상 · 자금 미리 준비',
         visualMeta: {
           kind: 'fa_contract_drama',
@@ -1469,72 +1551,77 @@ export function generateRoundNewsFeed(
       it.competition === competition &&
       Math.abs(round - it.round) < YOUTH_STORY_GAP_ROUNDS,
   );
-  /** v12.91.0: the plain league table, for a round that brought nothing else besides our match */
-  const pushTableStory = (): void => {
-    const [first, second, third] = standings;
-    const lead = first.points - second.points;
-    const others = first.teamId !== USER_CLUB_ID && second.teamId !== USER_CLUB_ID && third.teamId !== USER_CLUB_ID;
-    const [h1, h2] = pickDistinctHandles(`${genKey}-table`, 2);
-    newItems.push({
-      id: `${genKey}-table`,
+  /**
+   * v12.91.0: the short second story of a quiet league round. The subject told longest ago goes first,
+   * and none of them comes back within four rounds.
+   */
+  const fillerMark = (kind: RoundFillerKind): string => `fill-${kind}-${seasonNumber}.`;
+  const lastFillerRound = (kind: RoundFillerKind): number => {
+    const key = lineOrder.find((k) => k.startsWith(fillerMark(kind)));
+    return key ? Number(key.slice(fillerMark(kind).length)) : -ROUND_FILLER_GAP;
+  };
+  const pushRoundFiller = (): boolean => {
+    if (competition !== 'league' || round < 5 || standings.length < 6) return false;
+    const input: RoundFillerInput = {
       round,
-      competition,
-      category: 'media',
-      sourceLabel: outlet,
-      priority: 55,
-      topicKey: `table-r${round}`,
-      headline: pickLine(
-        'tbh',
-        [
-          lead > 0 && `${round}라운드 순위표, 맨 위는 ${first.teamName}… 2위와 ${lead}점 차`,
-          lead > 0 && `선두 ${first.teamName} 승점 ${first.points}점, ${josa(second.teamName, '이/가')} ${lead}점 뒤에 있다`,
-          lead === 0 && `${first.teamName}·${second.teamName} 승점 ${first.points}점으로 같다`,
-          `${round}라운드까지 마친 순위표, 1·2·3위는 ${first.teamName}·${second.teamName}·${third.teamName}`,
+      totalRounds,
+      standings,
+      userClubId: USER_CLUB_ID,
+      userClubName,
+      fixtures,
+      allPlayerStats,
+      prevUserRank: fixtures?.length
+        ? reconstructPreRoundStandings(standings, fixtures, round).findIndex((r) => r.teamId === USER_CLUB_ID) + 1
+        : undefined,
+    };
+    const over = round >= totalRounds;
+    const open = ROUND_FILLER_KINDS.filter((kind) => round - lastFillerRound(kind) >= ROUND_FILLER_GAP);
+    // the final table is the story of the last day
+    const order = [...open].sort(
+      (a, b) =>
+        Number(over && b === 'table') - Number(over && a === 'table') || lastFillerRound(a) - lastFillerRound(b),
+    );
+    for (const kind of order) {
+      const stories = buildRoundFillerStories(kind, input);
+      if (!stories.some(Boolean)) continue;
+      const chosen = stories[
+        Number(pickLine(`f-${kind}`, stories.map((s, i) => s !== null && `${i}`), `${genKey}-filler-${kind}`))
+      ];
+      if (!chosen) continue;
+      const mark = fillerMark(kind);
+      const old = lineOrder.findIndex((k) => k.startsWith(`fill-${kind}-`));
+      if (old >= 0) lineOrder.splice(old, 1);
+      lineOrder.push(`${mark}${round}`);
+      const [c1, c2] = ROUND_FILLER_COMMENTS[kind](over);
+      const [h1, h2] = pickDistinctHandles(`${genKey}-filler`, 2);
+      newItems.push({
+        id: `${genKey}-filler-${kind}`,
+        round,
+        competition,
+        category: 'media',
+        sourceLabel: outlet,
+        priority: 55,
+        topicKey: `${kind}-r${round}`,
+        headline: chosen.headline,
+        body: chosen.body,
+        spoilerTag: chosen.tag,
+        visualMeta: chosen.visual,
+        comments: [
+          {
+            author: h1,
+            text: pickLine(`f1-${kind}`, c1, `${genKey}-f1-t`),
+            likes: 122 + (stableHash(`${genKey}-f1`) % 90),
+          },
+          {
+            author: h2,
+            text: pickLine(`f2-${kind}`, c2, `${genKey}-f2-t`),
+            likes: 84 + (stableHash(`${genKey}-f2`) % 70),
+          },
         ],
-        `${genKey}-tbh`,
-      ),
-      body: `${round}라운드까지 1위는 ${first.teamName}(${first.points}점), 2위는 ${second.teamName}(${second.points}점), 3위는 ${third.teamName}(${third.points}점)입니다.${others ? ` ${josa(userClubName, '은/는')} 승점 ${userPoints}점으로 ${userRank}위입니다.` : ''}`,
-      spoilerTag: `${round}R 순위 · 1위 ${first.teamName}`,
-      visualMeta: {
-        kind: 'derby_clash',
-        leftLabel: first.teamName,
-        rightLabel: second.teamName,
-        leftColor: first.primaryColor,
-        rightColor: second.primaryColor,
-        scoreText: `${first.points} : ${second.points}`,
-        badgeText: `${round}R 순위표`,
-      },
-      comments: [
-        {
-          author: h1,
-          text: pickLine(
-            'tb1',
-            [
-              `승점 계산기 또 켰다`,
-              `골득실까지 보는 사람 나 말고 또 있냐`,
-              `순위표는 볼 때마다 새롭네`,
-              `이 순위표 저장해 놨다가 나중에 다시 꺼내 본다`,
-            ],
-            `${genKey}-tb1-t`,
-          ),
-          likes: 122 + (stableHash(`${genKey}-tb1`) % 90),
-        },
-        {
-          author: h2,
-          text: pickLine(
-            'tb2',
-            [
-              `순위표 볼 때 우리 이름부터 찾는 건 다 똑같지?`,
-              `다른 팀 경기 결과까지 챙겨 보게 되네`,
-              `승점 3점이 얼마나 큰지 이럴 때 느낀다`,
-              `다음 라운드 끝나고 또 보자`,
-            ],
-            `${genKey}-tb2-t`,
-          ),
-          likes: 84 + (stableHash(`${genKey}-tb2`) % 70),
-        },
-      ],
-    });
+      });
+      return true;
+    }
+    return false;
   };
   const pushYouthStory = (): void => {
     if (untoldYoungStars.length === 0) return;
@@ -1543,6 +1630,8 @@ export function generateRoundNewsFeed(
     const name = star.player.name;
     const st = star.st;
     const isAtBigClub = star.strength >= 82.5;
+    // v12.91.0: OVR 85 and over is a name everybody knows, whatever his age
+    const isStar = star.player.ovr >= 85;
     const [h1, h2] = pickDistinctHandles(`${genKey}-aiyouth`, 2);
     newItems.push({
       id: `${genKey}-aiyouth`,
@@ -1555,30 +1644,39 @@ export function generateRoundNewsFeed(
       headline: pickLine(
         'yth',
         [
-          !isAtBigClub && `${star.clubName} ${age}세 ${name}, 스카우트들이 모인다`,
+          !isAtBigClub && !isStar && `${star.clubName} ${age}세 ${name}, 스카우트들이 모인다`,
           `${star.clubName}의 ${age}살, ${name}에게 눈길이 쏠린다`,
-          !isAtBigClub && `요즘 관중석에 스카우트가 부쩍 늘었다, 이유는 ${name}`,
-          `${age}세 ${name}, ${star.clubName}에서 자리를 넓힌다`,
-          `형들 사이에서도 안 밀린다… ${star.clubName} ${name}(${age}세)`,
+          !isAtBigClub && !isStar && `요즘 관중석에 스카우트가 부쩍 늘었다, 이유는 ${name}`,
+          !isStar && `${age}세 ${name}, ${star.clubName}에서 자리를 넓힌다`,
+          !isStar && `형들 사이에서도 안 밀린다… ${star.clubName} ${name}(${age}세)`,
           isAtBigClub && `쟁쟁한 ${star.clubName} 안에서도 눈에 띄는 ${age}살, ${name}`,
+          isStar && `${age}살에 OVR ${star.player.ovr}, ${star.clubName} ${name}`,
+          isStar && `${star.clubName} 이야기에서 빠지지 않는 ${age}살, ${name}`,
+          `${star.clubName} ${name}, 아직 ${age}살이다`,
+          `이번 라운드의 젊은 선수, ${star.clubName} ${name}(${age}세)`,
         ],
         `${genKey}-aiyouth-h`,
       ),
       body: pickLine(
         'ytb',
         [
-          !isAtBigClub && `${star.clubName}의 ${name}(OVR ${star.player.ovr}). 요즘 빅클럽 스카우트들의 수첩에 자주 적히는 이름입니다.`,
+          !isAtBigClub && !isStar && `${star.clubName}의 ${name}(OVR ${star.player.ovr}). 요즘 빅클럽 스카우트들의 수첩에 자주 적히는 이름입니다.`,
           Boolean(st && st.appearances >= 3 && st.goals + st.assists >= 2) &&
-            `${age}세 ${josa(name, '이/가')} 이번 시즌 ${st?.appearances}경기에서 ${st?.goals}골 ${st?.assists}도움을 올렸습니다. ${star.clubName} 벤치는 이 선수를 빼고 명단을 쓰는 날이 줄었습니다.`,
+            `${age}세 ${josa(name, '이/가')} 이번 시즌 ${st?.appearances}경기에서 ${josa(goalAssistText(st?.goals ?? 0, st?.assists ?? 0), '을/를')} 올렸습니다. ${star.clubName} 벤치는 이 선수를 빼고 명단을 쓰는 날이 줄었습니다.`,
           Boolean(st && st.appearances >= 3) &&
             `${name}(OVR ${star.player.ovr})의 시즌 평균 평점은 ${st?.avgRating.toFixed(2)}. ${star.clubName} 명단에 꾸준히 이름을 올리는 ${age}살입니다.`,
-          isAtBigClub && `주전 경쟁이 심한 ${star.clubName}에서 ${age}세 ${josa(name, '이/가')} 자기 자리를 만들고 있습니다. 구단도 서두르지 않고 지켜보는 분위기입니다.`,
-          `${star.clubName} 코치진은 ${name}에게 훈련이 끝난 뒤에도 공을 더 찰 시간을 줍니다. ${age}세에 OVR ${star.player.ovr}. 다음 시즌이 더 궁금한 선수입니다.`,
-          !isAtBigClub && `${age}세 ${josa(name, '을/를')} 보러 다른 구단 사람들이 ${star.clubName} 경기장을 찾습니다. OVR ${star.player.ovr}, 아직 더 자랄 나이입니다.`,
+          isAtBigClub && !isStar && `주전 경쟁이 심한 ${star.clubName}에서 ${age}세 ${josa(name, '이/가')} 자기 자리를 만들고 있습니다. 구단도 서두르지 않고 지켜보는 분위기입니다.`,
+          !isStar && `${star.clubName} 코치진은 ${name}에게 훈련이 끝난 뒤에도 공을 더 찰 시간을 줍니다. ${age}세에 OVR ${star.player.ovr}. 다음 시즌이 더 궁금한 선수입니다.`,
+          !isAtBigClub && !isStar && `${age}세 ${josa(name, '을/를')} 보러 다른 구단 사람들이 ${star.clubName} 경기장을 찾습니다. OVR ${star.player.ovr}, 아직 더 자랄 나이입니다.`,
+          isStar && `${josa(name, '은/는')} ${age}세에 이미 OVR ${star.player.ovr}입니다. ${josa(star.clubName, '과/와')} 만나는 팀은 이 선수를 막을 방법부터 정합니다.`,
+          isStar && `${star.clubName}의 ${josa(name, '은/는')} 이제 유망주라는 말로 다 설명되지 않습니다. ${age}세, OVR ${star.player.ovr}. 앞으로 뛸 시즌이 더 많이 남았습니다.`,
+          `${star.clubName}의 ${POSITION_WORD[star.player.position]} ${josa(name, '은/는')} ${age}세입니다. OVR은 ${star.player.ovr}, 같은 나이 선수 가운데 높은 편입니다.`,
+          Boolean(st && st.appearances >= 3 && st.appearances >= round * 0.6) &&
+            `${josa(name, '이/가')} 이번 시즌 ${star.clubName} 유니폼을 입고 ${st?.appearances}경기에 나왔습니다. ${age}세 ${josa(POSITION_WORD[star.player.position], '이/가')} 벤치에 앉는 날이 많지 않습니다.`,
         ],
         `${genKey}-aiyouth-b`,
       ),
-      spoilerTag: `${star.clubName} · ${age}세 유망주`,
+      spoilerTag: `${star.clubName} · ${age}세${isStar ? '' : ' 유망주'}`,
       visualMeta: {
         kind: age <= 20 ? 'youth_debut_tunnel' : 'wonderkid_rising',
         leftLabel: star.clubName,
@@ -1589,7 +1687,7 @@ export function generateRoundNewsFeed(
         playerAge: age,
         playerPosition: star.player.position,
         statChip: `OVR ${star.player.ovr}`,
-        badgeText: `${age}세 유망주`,
+        badgeText: isStar ? `${age}세 · OVR ${star.player.ovr}` : `${age}세 유망주`,
       },
       comments: [
         {
@@ -1601,7 +1699,9 @@ export function generateRoundNewsFeed(
               `${name} 중계 보다가 등번호 외워뒀다`,
               `${age}살이면 내 조카랑 동갑인데… 조카야 일어나라`,
               `이런 애들 보면 요즘 유스가 다르긴 다르다`,
-              `${star.clubName} 유니폼 벌써 어울리네`,
+              `${star.clubName} 유니폼 잘 어울리네`,
+              `${age}살이 저렇게 침착할 수가 있나`,
+              `${name} 나오는 경기는 챙겨 보게 되더라`,
             ],
             `${genKey}-yl1-t`,
           ),
@@ -1618,7 +1718,8 @@ export function generateRoundNewsFeed(
               `우리 유스도 이만큼 크고 있다고 믿는다`,
               `부럽지만 우리 애들도 좋다. 진짜다`,
               `이런 기사 보면 유스 경기 일정부터 찾아보게 됨`,
-              `이름 적어뒀다. 몇 년 뒤에 다시 꺼내 본다`,
+              !isStar && `이름 적어뒀다. 몇 년 뒤에 다시 꺼내 본다`,
+              isStar && `저 나이에 저 정도면 은퇴까지 몇 년을 봐야 하는 거냐`,
             ],
             `${genKey}-yl2-t`,
           ),
@@ -1750,6 +1851,7 @@ export function generateRoundNewsFeed(
       !recentNewsTopicKeys.has(`gold-${ourTopScorer.p.id}`)
     ) {
       const [h1, h2] = pickDistinctHandles(`${genKey}-gold`, 2);
+      const ourGa = goalAssistText(ourTopScorer.st!.goals, ourTopScorer.st!.assists);
       newItems.push({
         id: `${genKey}-golden-race`,
         round,
@@ -1773,9 +1875,9 @@ export function generateRoundNewsFeed(
         body: pickLine(
           'goldb',
           [
-            `${ourTopScorer.p.name}의 이번 시즌 기록은 ${ourTopScorer.st!.goals}골 ${ourTopScorer.st!.assists}도움, 평균 평점 ${ourTopScorer.st!.avgRating.toFixed(2)}. ${userClubName}에서 가장 많이 넣은 선수입니다.`,
-            `${ourTopScorer.st!.appearances}경기에 나와 ${ourTopScorer.st!.goals}골. ${userClubName}의 팀 내 득점 1위는 ${ourTopScorer.p.name}입니다. 도움도 ${ourTopScorer.st!.assists}개를 올렸고 평균 평점은 ${ourTopScorer.st!.avgRating.toFixed(2)}입니다.`,
-            `${josa(userClubName, '이/가')} 골이 필요할 때 찾는 이름은 ${ourTopScorer.p.name}입니다. ${ourTopScorer.st!.goals}골 ${ourTopScorer.st!.assists}도움에 평균 평점 ${ourTopScorer.st!.avgRating.toFixed(2)}. 상대 수비가 먼저 확인하는 이름이기도 합니다.`,
+            `${ourTopScorer.p.name}의 이번 시즌 기록은 ${ourGa}, 평균 평점 ${ourTopScorer.st!.avgRating.toFixed(2)}. ${userClubName}에서 가장 많이 넣은 선수입니다.`,
+            `${ourTopScorer.st!.appearances}경기에 나와 ${ourTopScorer.st!.goals}골. ${userClubName}의 팀 내 득점 1위는 ${ourTopScorer.p.name}입니다. ${ourTopScorer.st!.assists > 0 ? `도움도 ${ourTopScorer.st!.assists}개를 올렸고 ` : ''}평균 평점은 ${ourTopScorer.st!.avgRating.toFixed(2)}입니다.`,
+            `${josa(userClubName, '이/가')} 골이 필요할 때 찾는 이름은 ${ourTopScorer.p.name}입니다. ${ourGa}에 평균 평점 ${ourTopScorer.st!.avgRating.toFixed(2)}. 상대 수비가 먼저 확인하는 이름이기도 합니다.`,
           ],
           `${genKey}-gold-b`,
         ),
@@ -2398,21 +2500,94 @@ export function generateRoundNewsFeed(
                 ? 100
                 : 96;
 
-        const koHeadline = advanced
-          ? pick(
-              [
-                `[${stageKo}] ${userClubName}, ${josa(tieOppName, '을/를')} 넘고 ${josa(nextStageKo, '으로/로')}… ${tieText}`,
-                `${tieOppName} 돌려보낸 ${userClubName}, UCL ${nextStageKo} 간다 (${tieText})`,
+        // v12.91.0: beaten on the night but through on the two legs is a good day with its own words
+        const throughBeaten = advanced && lostLeg;
+        const downbeat = eliminated || (lostLeg && !advanced);
+        const koState = advanced
+          ? throughBeaten ? 'thru' : 'adv'
+          : eliminated ? 'out' : wonLeg ? 'won1' : lostLeg ? 'lost1' : 'draw1';
+        const byState = <T,>(lines: Record<typeof koState, T>): T => lines[koState];
+        const leg1Tag = `[${stageKo} 1차전]`;
+        const legGap = Math.abs(lgf - lga);
+        const koMatchText = `${stageKo} ${isLeg2 ? `2차전(${legScore}, ${tieText})` : `1차전(${legScore})`}`;
+
+        const koHeadline = pickLine(
+          `kh-${advanced ? 'adv' : koState}`,
+          byState({
+            adv: [
+              `[${stageKo}] ${userClubName}, ${josa(tieOppName, '을/를')} 넘고 ${josa(nextStageKo, '으로/로')}… ${tieText}`,
+              `${tieOppName} 돌려보낸 ${userClubName}, UCL ${nextStageKo} 간다 (${tieText})`,
+              `${userClubName}, UCL ${nextStageKo} 진출… ${tieOppName}전 ${tieText}`,
+              `[${stageKo}] ${tieOppName}전 ${tieText}, ${josa(userClubName, '이/가')} ${nextStageKo}에 올랐다`,
+              `UCL ${nextStageKo}에 ${userClubName} 이름이 올라갔다… ${tieOppName}전 ${tieText}`,
+            ],
+            thru: [
+              false,
+              false,
+              `${userClubName}, UCL ${nextStageKo} 진출… ${tieOppName}전 ${tieText}`,
+              `[${stageKo}] ${tieOppName}전 ${tieText}, ${josa(userClubName, '이/가')} ${nextStageKo}에 올랐다`,
+              false,
+              `2차전은 졌지만 ${nextStageKo}에 오른 ${userClubName}… ${tieText}`,
+              `[${stageKo}] 2차전 내주고도 ${nextStageKo} 가는 ${userClubName} (${tieText})`,
+            ],
+            out: [
+              `${userClubName}, ${stageKo}에서 멈췄다… ${tieOppName}에 ${tieText}`,
+              `[${stageKo}] ${userClubName}의 챔피언스리그, 여기까지… ${tieText}`,
+              `${tieOppName}에 막힌 ${userClubName}, ${stageKo} 탈락 (${tieText})`,
+            ],
+            won1: [
+              `${leg1Tag} ${userClubName}, ${tieOppName}에 ${legScore} 승… 2차전은 앞선 채 시작`,
+              `${leg1Tag} ${tieOppName}전 ${legScore}, 먼저 이긴 쪽은 ${userClubName}`,
+              `${userClubName}, ${stageKo} 1차전 ${legScore} 승리… ${josa(tieOppName, '과/와')} 한 번 더`,
+              `${leg1Tag} ${userClubName}, ${josa(tieOppName, '을/를')} ${legGap}골 차로 이겼다`,
+              `${stageKo} 1차전 잡은 ${userClubName}, ${tieOppName}전 ${legScore}`,
+            ],
+            lost1: [
+              `${leg1Tag} ${userClubName}, ${tieOppName}에 ${legScore} 패… 2차전에서 뒤집어야 한다`,
+              `${leg1Tag} ${tieOppName}에 ${legScore}, ${userClubName}에 남은 건 2차전`,
+              `${userClubName}, ${stageKo} 1차전 ${legScore} 패배… ${legGap}골 뒤진 채 2차전으로`,
+              `${leg1Tag} ${tieOppName}에 먼저 진 ${userClubName} (${legScore})`,
+            ],
+            draw1: [
+              `${leg1Tag} ${userClubName}, ${josa(tieOppName, '과/와')} ${legScore} 무승부… 승부는 2차전으로`,
+              `${leg1Tag} ${tieOppName}전 ${legScore}, 어느 쪽도 앞서지 못했다`,
+              `${userClubName}·${tieOppName}, ${stageKo} 1차전 ${josa(legScore, '으로/로')} 비겼다`,
+              `${leg1Tag} ${userClubName} ${legScore} ${tieOppName}, 2차전에서 정한다`,
+            ],
+          }),
+          `${genKey}-uclko-h`,
+        );
+        const leg2Place = isUserHomeLeg ? '원정에서' : '안방에서';
+        const koBody = pickLine(
+          `kb-${isLeg2 ? (advanced ? 'adv' : 'out') : 'one'}`,
+          isLeg2
+            ? advanced
+              ? [
+                  `${stageKo} 2차전은 ${legScore}, ${aggText}입니다. ${deciderText}${josa(userClubName, '이/가')} ${nextStageKo}에 올랐고, 팀에서 가장 높은 평점은 ${legHeroText}입니다.`,
+                  !lostLeg && `${josa(userClubName, '이/가')} ${josa(tieOppName, '을/를')} 제치고 ${nextStageKo}에 올랐습니다. 2차전 결과는 ${legScore}, ${aggText}입니다. ${deciderText}`,
+                  !lostLeg && `${userClubName}의 다음 무대는 ${nextStageKo}입니다. ${josa(tieOppName, '과/와')} 치른 두 경기는 ${aggText}, 2차전은 ${legScore}였습니다. ${deciderText}`,
+                  !lostLeg && `${deciderText}2차전 ${legScore}, ${aggText}. ${josa(nextStageKo, '으로/로')} 가는 팀은 ${userClubName}입니다. ${legHeroText}의 평점이 팀에서 가장 높았습니다.`,
+                  lostLeg && `2차전은 ${legScore} 패배였습니다. ${deciderText}그래도 ${nextStageKo}에 오른 쪽은 1차전을 이겨 둔 ${userClubName}입니다. 두 경기를 더하면 ${aggText}입니다.`,
+                  lostLeg && `${josa(userClubName, '은/는')} 2차전을 내주고도 ${nextStageKo}에 올랐습니다. 2차전 ${legScore}, ${aggText}입니다. ${deciderText}팀에서 가장 높은 평점은 ${legHeroText}입니다.`,
+                ]
+              : [
+                  `${stageKo} 2차전은 ${legScore}, ${aggText}입니다. ${deciderText}${josa(userClubName, '은/는')} ${tieOppName}에 막혀 올 시즌 챔피언스리그를 마쳤습니다.`,
+                  `${userClubName}의 올 시즌 챔피언스리그는 ${stageKo}에서 끝났습니다. ${tieOppName}전 2차전은 ${legScore}, ${aggText}입니다. ${deciderText}`,
+                  `${josa(nextStageKo, '으로/로')} 가는 팀은 ${tieOppName}입니다. 2차전 ${legScore}, ${aggText}. ${deciderText}${userClubName}에서는 ${legHeroText}의 평점이 가장 높았습니다.`,
+                ]
+            : [
+                `${tieOppName}전 1차전 결과는 ${legScore}. 팀에서 가장 높은 평점은 ${legHeroText}입니다. 아직 2차전이 남았습니다.`,
+                `${stageKo} 1차전은 ${legScore} ${wonLeg ? '승리' : lostLeg ? '패배' : '무승부'}입니다. 두 팀은 ${leg2Place} 치르는 2차전에서 다시 만납니다.`,
+                `두 경기 가운데 한 경기가 끝났습니다. ${tieOppName}전 1차전은 ${legScore}, ${nextStageKo}에 갈 팀은 2차전이 끝나야 정해집니다.`,
+                wonLeg
+                  ? `${josa(userClubName, '은/는')} ${legGap}골 앞선 채 2차전에 들어갑니다. ${tieOppName}전 1차전은 ${legScore}, 평점은 ${josa(legHeroText, '이/가')} 가장 높았습니다.`
+                  : lostLeg
+                    ? `${josa(userClubName, '은/는')} ${legGap}골 뒤진 채 2차전에 들어갑니다. ${tieOppName}전 1차전은 ${legScore}, 평점은 ${josa(legHeroText, '이/가')} 가장 높았습니다.`
+                    : `1차전에서는 어느 쪽도 앞서지 못했습니다. ${tieOppName}전 결과는 ${legScore}, 평점은 ${josa(legHeroText, '이/가')} 가장 높았습니다.`,
+                `${josa(tieOppName, '과/와')} 치른 첫 경기는 ${legScore}. 2차전은 ${leg2Place} 열립니다. 1차전 팀 내 최고 평점은 ${legHeroText}입니다.`,
               ],
-              `${genKey}-uclko-h`,
-            )
-          : eliminated
-            ? `${userClubName}, ${stageKo}에서 멈췄다… ${tieOppName}에 ${tieText}`
-            : wonLeg
-              ? `[${stageKo} 1차전] ${userClubName}, ${tieOppName}에 ${legScore} 승… 2차전은 앞선 채 시작`
-              : lostLeg
-                ? `[${stageKo} 1차전] ${userClubName}, ${tieOppName}에 ${legScore} 패… 2차전에서 뒤집어야 한다`
-                : `[${stageKo} 1차전] ${userClubName}, ${josa(tieOppName, '과/와')} ${legScore} 무승부… 승부는 2차전으로`;
+          `${genKey}-uclko-b`,
+        ).trim();
 
         newItems.push({
           id: `${genKey}-ucl-ko-${stageKey}-${isLeg2 ? 'l2' : 'l1'}`,
@@ -2423,14 +2598,12 @@ export function generateRoundNewsFeed(
           priority: koPriority,
           topicKey: koTopicKey,
           headline: koHeadline,
-          body: isLeg2
-            ? `${stageKo} 2차전은 ${legScore}, ${aggText}입니다. ${deciderText}${advanced ? `${josa(userClubName, '이/가')} ${nextStageKo}에 올랐고, 팀에서 가장 높은 평점은 ${legHeroText}입니다.` : `${josa(userClubName, '은/는')} ${tieOppName}에 막혀 올 시즌 챔피언스리그를 마쳤습니다.`}`
-            : `${tieOppName}전 1차전 결과는 ${legScore}. 팀에서 가장 높은 평점은 ${legHeroText}입니다. 아직 2차전이 남았습니다.`,
+          body: koBody,
           spoilerTag: isLeg2
             ? `${stageKo} ${advanced ? '통과' : '탈락'} · ${tieText}`
             : `${stageKo} 1차전 ${legScore} · 2차전 예정`,
           visualMeta: {
-            kind: eliminated || lostLeg ? 'crisis_press' : koHasLateWinner ? 'dramatic_comeback' : 'ucl_knockout_night',
+            kind: downbeat ? 'crisis_press' : koHasLateWinner && !lostLeg ? 'dramatic_comeback' : 'ucl_knockout_night',
             leftLabel: userClubName,
             rightLabel: tieOppName,
             leftColor: userClubPrimaryColor,
@@ -2444,43 +2617,133 @@ export function generateRoundNewsFeed(
           comments: [
             {
               author: h1,
-              text: advanced
-                ? `${tieOppName} 상대로 ${josa(stageKo, '을/를')} 뚫어버리네 ㅋㅋㅋㅋ`
-                : eliminated
-                  ? `아 ${tieText} ㅠㅠ 그래도 ${stageKo}까지 온 거잖아. 고생했다`
-                  : wonLeg
-                    ? `1차전 ${legScore}! 2차전은 마음 좀 편하게 보겠다 ㅋㅋㅋ ${legHero.name} 최고다`
-                    : lostLeg
-                      ? `2차전 남았다!! 안 끝났다 끝까지 가보자`
-                      : `1차전은 비겼고 2차전에서 끝내면 된다`,
+              text: pickLine(
+                `k1-${koState}`,
+                byState({
+                  adv: [
+                    `${tieOppName} 상대로 ${josa(stageKo, '을/를')} 뚫어버리네 ㅋㅋㅋㅋ`,
+                    `${nextStageKo} 간다!! 오늘은 그냥 웃자`,
+                    `${tieOppName} 이름 보고 겁먹었던 사람 손… 나다`,
+                    `${aggText}. 이 숫자는 외워 둔다`,
+                    `${legHero.name} 덕분에 ${nextStageKo} 구경한다`,
+                  ],
+                  thru: [
+                    `2차전은 졌지만 올라갔으니 됐다`,
+                    `지고도 웃는 날이 다 있네 ㅋㅋ ${nextStageKo} 간다`,
+                    `1차전 이겨 둔 게 이렇게 크다`,
+                    `오늘 경기는 졌는데 올라간 건 우리다`,
+                  ],
+                  out: [
+                    `아 ${tieText} ㅠㅠ 그래도 ${stageKo}까지 온 거잖아. 고생했다`,
+                    `올해 챔스는 여기까지네… 수고했다 다들`,
+                    `${tieOppName}한테 막힐 줄은 몰랐다 ㅠㅠ`,
+                  ],
+                  won1: [
+                    `1차전 ${legScore}! 2차전은 마음 좀 편하게 보겠다 ㅋㅋㅋ ${legHero.name} 최고다`,
+                    `먼저 이겨 놓으니까 이렇게 든든하네`,
+                    `${tieOppName} 상대로 ${legScore}. 2차전도 기대한다`,
+                    `절반은 이겼다. 나머지 절반도 가져오자`,
+                    `${legGap}골 차 들고 2차전 간다`,
+                  ],
+                  lost1: [
+                    `2차전 남았다!! 안 끝났다 끝까지 가보자`,
+                    `${legGap}골 차면 뒤집을 수 있다`,
+                    `오늘은 졌어도 아직 반밖에 안 했다`,
+                    `2차전 때 전술 좀 바꿔서 나오자`,
+                  ],
+                  draw1: [
+                    `1차전은 비겼고 2차전에서 끝내면 된다`,
+                    `비긴 게 어디냐. 2차전에서 정하자`,
+                    `${josa(legScore, '이면/면')} 아직 아무도 모른다`,
+                    `2차전에 다 걸렸네. 벌써 떨린다`,
+                  ],
+                }),
+                `${genKey}-ukl1-t`,
+              ),
               likes: 320 + (stableHash(`${genKey}-ukl1`) % 210),
             },
             {
               author: h2,
-              text: eliminated || lostLeg
-                ? isBigGiant
-                  ? `${tieOppName} 진짜 세긴 세더라…`
-                  : `챔스는 한 번 흐름 넘어가면 잡기 힘드네`
-                : isBigGiant
-                  ? `${tieOppName} 상대로 이렇게 싸운 거 실화냐 ㄷㄷ`
-                  : `챔스 토너먼트는 90분 내내 손에 땀을 쥐게 하네`,
+              text: pickLine(
+                `k2-${downbeat ? 'down' : throughBeaten ? 'thru' : 'up'}`,
+                downbeat
+                  ? [
+                      isBigGiant ? `${tieOppName} 진짜 세긴 세더라…` : `챔스는 한 번 흐름 넘어가면 잡기 힘드네`,
+                      isBigGiant ? `${tieOppName} 이름값은 하더라` : `이 대회는 상대 이름만 보고 판단하면 안 되겠다`,
+                      `쉬운 상대는 하나도 없구나`,
+                      `오늘은 댓글도 길게 못 쓰겠다`,
+                      `경기 내내 답답해서 서서 봤다`,
+                    ]
+                  : throughBeaten
+                    ? [
+                        `끝날 때까지 앉지를 못했다 ㅋㅋ`,
+                        `두 경기로 정하는 대회라 다행이다`,
+                        `2차전만 떼어 놓고 보면 반성할 게 많다`,
+                        `올라갔으니까 웃지 떨어졌으면 진짜…`,
+                      ]
+                    : [
+                        isBigGiant ? `${tieOppName} 상대로 이렇게 싸운 거 실화냐 ㄷㄷ` : `챔스 토너먼트는 90분 내내 손에 땀을 쥐게 하네`,
+                        isBigGiant ? `${tieOppName} 만난다고 했을 때 포기했던 거 반성한다` : `토너먼트는 보는 사람도 체력이 필요하다`,
+                        `이 시간까지 안 자고 본 보람이 있다`,
+                        `이런 경기 보려고 중계 끊지를 못한다`,
+                        !isUserHomeLeg && `원정까지 따라간 팬들 목 다 쉬었겠다`,
+                        isUserHomeLeg && `오늘 우리 구장 소리 TV로도 들리더라`,
+                      ],
+                `${genKey}-ukl2-t`,
+              ),
               likes: 196 + (stableHash(`${genKey}-ukl2`) % 130),
             },
             {
               author: h3,
-              text: advanced && stageKey === 'sf'
-                ? `ㄴ 이제 빅이어까지 딱 한 경기 남았다!!`
-                : eliminated
-                  ? `ㄴ 선수들도 제일 분할 거다. 박수 쳐주자`
-                  : `ㄴ 다음 경기까지 푹 쉬게 해줘라. 다들 지쳤더라`,
+              text: pickLine(
+                `k3-${advanced && stageKey === 'sf' ? 'fin' : eliminated ? 'out' : 'on'}`,
+                advanced && stageKey === 'sf'
+                  ? [
+                      `ㄴ 이제 빅이어까지 딱 한 경기 남았다!!`,
+                      `ㄴ 결승 날짜 달력에 크게 적어 놨다`,
+                      `ㄴ 결승이라니 아직 안 믿긴다`,
+                    ]
+                  : eliminated
+                    ? [
+                        `ㄴ 선수들도 제일 분할 거다. 박수 쳐주자`,
+                        `ㄴ 끝나고 팬들한테 인사하러 오더라. 고생했다`,
+                        `ㄴ 오늘은 욕하지 말자`,
+                      ]
+                    : [
+                        `ㄴ 다음 경기까지 푹 쉬게 해줘라. 다들 지쳤더라`,
+                        `ㄴ 회복이 먼저다. 훈련은 가볍게 하자`,
+                        `ㄴ 오늘 밤은 다들 잠 못 자겠네`,
+                        `ㄴ 다음 경기 표 구하는 게 더 어렵다`,
+                        `ㄴ 소리 질렀더니 목이 안 나온다`,
+                        `ㄴ 이 대회는 매 경기가 마지막 같다`,
+                      ],
+                `${genKey}-ukl3-t`,
+              ),
               likes: 128 + (stableHash(`${genKey}-ukl3`) % 85),
               isReply: true,
             },
             {
               author: h4,
-              text: eliminated || lostLeg
-                ? `잠이 안 온다… 하이라이트는 못 보겠다`
-                : `챔스 하는 날은 공기부터 다르다. 하이라이트 또 보는 중`,
+              text: pickLine(
+                `k4-${downbeat ? 'down' : 'up'}`,
+                downbeat
+                  ? [
+                      `잠이 안 온다… 하이라이트는 못 보겠다`,
+                      `오늘은 알림 다 꺼 놓는다`,
+                      `내일 회사에서 축구 얘기 금지`,
+                      `TV 끄고 한참 앉아 있었다`,
+                      `이런 날은 산책이라도 나가야 된다`,
+                    ]
+                  : [
+                      `챔스 하는 날은 공기부터 다르다. 하이라이트 또 보는 중`,
+                      `챔스 노래 나올 때부터 이미 떨렸다`,
+                      `이런 날은 야식을 시켜야지`,
+                      `끝난 지 한 시간 됐는데 아직도 새로고침 중`,
+                      `중계 끝났는데 TV를 못 끄겠다`,
+                      `하이라이트만 벌써 세 번째 본다`,
+                    ],
+                `${genKey}-ukl4-t`,
+              ),
               likes: 94 + (stableHash(`${genKey}-ukl4`) % 65),
             },
           ],
@@ -2491,26 +2754,108 @@ export function generateRoundNewsFeed(
           competition: 'ucl',
           boardTag: advanced ? '개념글' : eliminated ? '속보' : '경기후기',
           title: advanced
-            ? `[${stageKo}] ${tieOppName} ${tieText}!! ${stageKey === 'sf' ? '우리가 결승을 간다고?? ㄷㄷ' : `${nextStageKo} 간다 ㅋㅋ`}`
-            : `[${stageKo}] ${userClubName} vs ${tieOppName} ${legScore} (${isLeg2 ? tieText : '1차전'}) 경기 후기`,
+            ? `[${stageKo}] ${tieOppName} ${tieText}!! ${
+                stageKey === 'sf'
+                  ? '우리가 결승을 간다고?? ㄷㄷ'
+                  : pickLine(
+                      'kpt-adv',
+                      [
+                        `${nextStageKo} 간다 ㅋㅋ`,
+                        `${nextStageKo} 표 알아보는 중`,
+                        `이제 ${nextStageKo} 팀이다`,
+                        `${nextStageKo} 대진 얘기하러 와라`,
+                        `다음은 ${nextStageKo}`,
+                        lostLeg && `지고도 ${nextStageKo} 간다 ㅋㅋ`,
+                      ],
+                      `${genKey}-ukpt`,
+                    )
+              }`
+            : `[${stageKo}] ${userClubName} vs ${tieOppName} ${legScore} (${isLeg2 ? tieText : '1차전'}) ${pickLine(
+                'kpt',
+                [`경기 후기`, `얘기 좀 하자`, `같이 본 사람 모여라`, `한 줄 평 남기고 가라`, `보고 온 사람?`],
+                `${genKey}-ukpt`,
+              )}`,
           author: h1,
-          body: `${stageKo} ${isLeg2 ? `2차전(${legScore}, ${tieText})` : `1차전(${legScore})`} 보고 왔다. 상대는 ${tieOppName}, 우리 팀 최고 평점은 ${legHeroText}. 다들 어떻게 봤냐`,
+          body: pickLine(
+            'kpb',
+            [
+              `${koMatchText} 보고 왔다. 상대는 ${tieOppName}, 우리 팀 최고 평점은 ${legHeroText}. 다들 어떻게 봤냐`,
+              `${koMatchText} 끝나고 바로 쓴다. ${tieOppName}전에서 평점이 제일 높은 우리 선수는 ${legHeroText}. 이의 있으면 댓글로`,
+              `${josa(tieOppName, '과/와')} 붙은 ${koMatchText}. 우리 쪽 평점 1등은 ${legHeroText}. 제일 크게 소리 지른 장면 하나씩 적어봐라`,
+              `오늘 ${tieOppName}전 정리. ${koMatchText}, 우리 팀 최고 평점 ${legHeroText}. 나머지는 댓글에서 얘기하자`,
+              `잠이 다 깼다. ${koMatchText}, 상대는 ${tieOppName}. ${legHeroText} 평점 보고 고개 끄덕인 사람 있냐`,
+              `중계 끄고 바로 들어왔다. ${tieOppName}전 ${koMatchText}. 평점은 ${josa(legHeroText, '이/가')} 우리 중에 제일 높더라`,
+            ],
+            `${genKey}-ukpb`,
+          ),
           views: (stageKey === 'sf' ? 11200 : 7800) + (stableHash(`${genKey}-ukv`) % 3800),
           upvotes: (stageKey === 'sf' ? 540 : 320) + (stableHash(`${genKey}-uku`) % 220),
           downvotes: 14 + (stableHash(`${genKey}-ukd`) % 30),
           comments: [
             {
               author: h2,
-              text: advanced
-                ? `이러다 진짜 빅이어 드는 거 아니냐`
-                : isLeg2
-                  ? `올해는 여기까지네. 고생했다 진짜`
-                  : lostLeg
-                    ? `2차전에서 갚아 주자`
-                    : `2차전도 이렇게만 하자`,
+              text: pickLine(
+                `kc-${koState}`,
+                byState({
+                  adv: [
+                    `이러다 진짜 빅이어 드는 거 아니냐`,
+                    `${nextStageKo}에서 누굴 만나든 해볼 만하다`,
+                    `오늘 하루는 일이 손에 안 잡히겠다`,
+                    `이 팀 응원하길 잘했다`,
+                    `다음 경기 때 연차 쓴다`,
+                  ],
+                  thru: [
+                    `진 건 진 거고 올라간 건 올라간 거다`,
+                    `심장에 안 좋은 팀이다 진짜`,
+                    `2차전은 잊고 ${nextStageKo} 준비하자`,
+                    `1차전 없었으면 큰일 날 뻔`,
+                  ],
+                  out: [
+                    `올해는 여기까지네. 고생했다 진짜`,
+                    `${stageKo}까지 간 것도 잘한 거다`,
+                    `아쉬워서 두 경기 다시 보는 중`,
+                  ],
+                  won1: [
+                    `2차전도 이렇게만 하자`,
+                    `아직 반 남았다. 들뜨지 말자`,
+                    `2차전 때 지키기만 하면 큰일 난다`,
+                    `앞서 있으니까 마음이 좀 놓인다`,
+                    `2차전 선제골까지 넣으면 끝이다`,
+                  ],
+                  lost1: [
+                    `2차전에서 갚아 주자`,
+                    `아직 한 경기 남았다`,
+                    `2차전은 먼저 넣는 게 중요하다`,
+                    `2차전은 처음부터 밀어붙이자`,
+                  ],
+                  draw1: [
+                    `비겼으니까 2차전 이기면 그만이다`,
+                    `나쁘지 않다. 이제 2차전이 진짜다`,
+                    `한 번 더 붙어 봐야 알겠네`,
+                    `${nextStageKo} 가려면 2차전은 잡아야지`,
+                  ],
+                }),
+                `${genKey}-ukpc1`,
+              ),
               likes: 184,
             },
-            { author: h3, text: `ㄴ 챔스는 보기만 해도 피곤하다 ㅋㅋ`, likes: 112, isReply: true },
+            {
+              author: h3,
+              text: pickLine(
+                'kr',
+                [
+                  `ㄴ 챔스는 보기만 해도 피곤하다 ㅋㅋ`,
+                  `ㄴ 나는 아직도 손이 떨린다`,
+                  `ㄴ 내일 출근인데 잠은 다 잤다`,
+                  `ㄴ 해설도 목 쉬었더라`,
+                  `ㄴ 밥 먹는 것도 까먹고 봤다`,
+                  `ㄴ 이래서 챔스를 못 끊는다`,
+                ],
+                `${genKey}-ukpc2`,
+              ),
+              likes: 112,
+              isReply: true,
+            },
           ],
           topicKey: `post-ucl-ko-${stageKey}-${isLeg2 ? 'l2' : 'l1'}-s${seasonNumber}`,
         });
@@ -2777,6 +3122,8 @@ export function generateRoundNewsFeed(
                     `ㄴ ${oppName} 이겼으면 이제 어디랑 붙어도 해볼 만하지 ㄷㄷ`,
                     `ㄴ 챔스에서 이기면 잠이 안 온다`,
                     `ㄴ 유럽 애들 이제 우리 이름 외웠겠지`,
+                    `ㄴ 챔스 노래 벨소리로 바꿨다`,
+                    `ㄴ 경기장 갔던 형들 후기 기다린다`,
                   ],
                   `${genKey}-wl3-t`,
                 )
@@ -2921,6 +3268,8 @@ export function generateRoundNewsFeed(
                 `ㄴ 리그 페이즈 아직 남았음. 다음 경기 잡고 순위 올리자`,
                 `ㄴ 챔스 한 경기 진 걸로 짐 싸지 말자. 지금 ${userRank}위다`,
                 `ㄴ 유럽이 쉬우면 다 우승하지. 다음 경기 보자`,
+                `ㄴ 리그 페이즈는 8경기 다 해 봐야 안다`,
+                `ㄴ 오늘 건 잊고 회복부터 하자`,
               ],
               `${genKey}-ll3-t`,
             )
@@ -3250,12 +3599,12 @@ export function generateRoundNewsFeed(
                 : userRank <= 8
                   ? pickLine(
                       'n2ut',
-                      [`UCL ${userRank}위면 16강 직행도 보인다`, `챔스 순위표에 우리 이름이 ${userRank}번째라니 ㄷㄷ`, `UCL ${userRank}위. 이 화면 저장했다`],
+                      [`UCL ${userRank}위면 16강 직행도 보인다`, `챔스 순위표에 우리 이름이 ${userRank}번째라니 ㄷㄷ`, `UCL ${userRank}위. 이 화면 저장했다`, `챔스 ${userRank}위 팀 팬 여기 있다`, `UCL 순위표는 위에서부터 읽어도 금방이네. ${userRank}위`],
                       `${genKey}-nl2-t`,
                     )
                   : pickLine(
                       'n2ul',
-                      [`UCL ${userRank}위… 조금만 더 올라가자`, `챔스는 순위표가 길어서 우리 찾는 데 한참 걸림. ${userRank}위네`, `UCL ${userRank}위. 24위 안에만 들면 아직 모른다`],
+                      [`UCL ${userRank}위… 조금만 더 올라가자`, `챔스는 순위표가 길어서 우리 찾는 데 한참 걸림. ${userRank}위네`, `UCL ${userRank}위. 24위 안에만 들면 아직 모른다`, `챔스 ${userRank}위. 남은 경기에서 승점 더 챙기자`, `UCL ${userRank}위면 아직 할 일이 많다`],
                       `${genKey}-nl2-t`,
                     )
               : isChampionRound
@@ -4129,12 +4478,52 @@ export function generateRoundNewsFeed(
       if (nextBargain) {
         const topicKey = `hint-bargain-${windowType}-${nextBargain.playerId}`;
         const isUnhappy = nextBargain.hintKind === 'unhappy_playtime';
-        const headline = isUnhappy
-            ? `${nextBargain.playerName}, 출전 시간 불만… ${nextBargain.clubName}, ${winKo}에 싸게 내놓나`
-            : `${nextBargain.clubName}, 부진한 ${nextBargain.playerName} 몸값 낮춘다`;
-          const body = isUnhappy
-            ? `${nextBargain.playerName}(OVR ${nextBargain.ovr})${josaOf(nextBargain.playerName, '이/가')} 출전 시간 문제로 ${nextBargain.clubName} 코치진과 틀어졌습니다. ${winWhen} 이적시장에서 싼값에 나올 수 있습니다.`
-            : `${nextBargain.clubName}에서 폼이 떨어진 ${nextBargain.playerName}(OVR ${nextBargain.ovr})의 몸값을 ${nextBargain.discountPct}%쯤 낮추려 합니다. ${winWhen} 이적시장을 지켜볼 만합니다.`;
+        const bName = nextBargain.playerName;
+        const bClub = nextBargain.clubName;
+        const bLabel = `${bName}(OVR ${nextBargain.ovr})`;
+        // v12.91.0: several of these come out in a row before a window, so each reads differently
+        const headline = pickLine(
+          isUnhappy ? 'hbu' : 'hbs',
+          isUnhappy
+            ? [
+                `${bName}, 출전 시간 불만… ${bClub}, ${winKo}에 싸게 내놓나`,
+                `${bName}, ${josa(bClub, '과/와')} 갈라서나… 이유는 출전 시간`,
+                `${bClub} ${bName}, ${winKo} 이적시장에 할인 매물로 나올 듯`,
+                `"더 뛰고 싶다" ${bName}, ${bClub}에 이적 요청`,
+                `${bClub}, 못 뛰어 불만인 ${bName} 싸게 보낸다`,
+              ]
+            : [
+                `${bClub}, 부진한 ${bName} 몸값 낮춘다`,
+                `폼 떨어진 ${bName}, ${winKo}에 ${nextBargain.discountPct}% 싸게 나오나`,
+                `${bClub}, ${bName} 값을 깎아서라도 판다`,
+                `${bName} 부진에 ${bClub}도 값을 내렸다`,
+                `${winKo} 이적시장 할인 후보, ${bClub} ${bName}`,
+              ],
+          `${genKey}-hbh-t`,
+        );
+        const body = pickLine(
+          isUnhappy ? 'hbbu' : 'hbbs',
+          isUnhappy
+            ? [
+                `${bLabel}${josaOf(bName, '이/가')} 출전 시간 문제로 ${bClub} 코치진과 틀어졌습니다. ${winWhen} 이적시장에서 싼값에 나올 수 있습니다.`,
+                `출전 시간이 적다고 느낀 ${bLabel}${josaOf(bName, '이/가')} ${josa(bClub, '을/를')} 떠나고 싶어 합니다. 구단은 시장가보다 ${nextBargain.discountPct}%쯤 낮은 값도 받아들일 생각입니다.`,
+                `${josa(bClub, '이/가')} ${josa(bName, '을/를')} 오래 붙잡아 두지 않을 전망입니다. ${winWhen} 이적시장이 열리면 시장가보다 싼 값표가 붙습니다. OVR은 ${nextBargain.ovr}입니다.`,
+                `출전 시간을 두고 ${josa(bName, '과/와')} ${bClub}의 이야기가 잘 풀리지 않았습니다. ${winWhen} 이적시장 할인 매물 후보로 꼽힙니다.`,
+                `${bLabel}${josaOf(bName, '은/는')} 지금보다 더 많이 뛰고 싶어 합니다. ${josa(bClub, '은/는')} ${winWhen} 이적시장에서 ${nextBargain.discountPct}%쯤 깎아 내놓을 생각입니다.`,
+              ]
+            : [
+                `${bClub}에서 폼이 떨어진 ${bLabel}의 몸값을 ${nextBargain.discountPct}%쯤 낮추려 합니다. ${winWhen} 이적시장을 지켜볼 만합니다.`,
+                `${josa(bName, '은/는')} 최근 경기력이 예전만 못합니다. ${bClub}도 ${winWhen} 이적시장에서 값을 깎아 파는 쪽으로 기울었습니다. OVR은 ${nextBargain.ovr}입니다.`,
+                `${josa(bClub, '이/가')} ${bLabel}${josaOf(bName, '을/를')} 정리하려 합니다. 예상 할인 폭은 시장가의 ${nextBargain.discountPct}%입니다.`,
+                `부진이 길어지면서 ${bName}의 값이 내려갔습니다. ${winWhen} 이적시장이 열리면 ${josa(bClub, '이/가')} 시장가보다 싸게 내놓을 전망입니다.`,
+                `${bClub}의 할인 매물 명단에 ${bLabel}의 이름이 올랐습니다. 시장가보다 ${nextBargain.discountPct}%쯤 낮은 값이 거론됩니다.`,
+              ],
+          `${genKey}-hbb-t`,
+        );
+        // two posts a window are enough; after that only the article comes
+        const bargainPostsTold = seededBargains.filter((b) =>
+          isStoryTold(`hint-bargain-${windowType}-${b.playerId}`),
+        ).length;
         const [ch1, ch2, ch3] = pickDistinctHandles(`${genKey}-${topicKey}`, 3);
         newItems.push({
           id: `${genKey}-${topicKey}`,
@@ -4161,7 +4550,18 @@ export function generateRoundNewsFeed(
           comments: [
             {
               author: ch1,
-              text: `${nextBargain.playerName} ${nextBargain.discountPct}% 싸게 나오면 무조건 봐야지 ㅋㅋㅋ`,
+              text: pickLine(
+                'hb1',
+                [
+                  `${bName} ${nextBargain.discountPct}% 싸게 나오면 무조건 봐야지 ㅋㅋㅋ`,
+                  `${bName} 이름이 여기서 나올 줄은 몰랐네`,
+                  `${nextBargain.discountPct}% 할인이면 마트 세일보다 낫다`,
+                  `${winWhenShort} 이적시장 때까지 이 기사 저장해 둔다`,
+                  `${bClub} 팬들은 이거 보고 뭐라고 하려나`,
+                  isUnhappy ? `뛰게만 해주면 된다는 거잖아. 그럼 우리가 낫지` : `한철 부진한 거면 지금이 제일 싸다`,
+                ],
+                `${genKey}-hb1-t`,
+              ),
               likes: 164 + (stableHash(`${genKey}-hb1`) % 95),
             },
             {
@@ -4173,6 +4573,8 @@ export function generateRoundNewsFeed(
                   `${nextBargain.clubName}에서 안 풀린 거지 실력이 어디 가겠냐`,
                   `OVR ${nextBargain.ovr}짜리가 이 값이면 벤치에 앉혀도 남는 장사다`,
                   `이거 다른 구단도 다 보고 있을 텐데 우리가 빨라야 됨`,
+                  `${nextBargain.position} 급하지도 않은데 자꾸 눈이 가네`,
+                  `환경만 바꿔 주면 다시 살아나는 선수들 있잖아`,
                 ],
                 `${genKey}-hb2-t`,
               ),
@@ -4181,17 +4583,37 @@ export function generateRoundNewsFeed(
           ],
         });
 
-        if (!existingPostKeys.has(topicKey)) {
+        if (bargainPostsTold < 2 && !existingPostKeys.has(topicKey)) {
           newPosts.unshift({
             id: `${genKey}-post-${topicKey}`,
             round,
             competition,
             boardTag: '이적루머',
-            title: isUnhappy
-              ? `${nextBargain.clubName} ${nextBargain.playerName} 못 뛴다고 뿔났다는데? ${winKo}에 싸게 나올 듯`
-              : `${nextBargain.playerName} 요즘 폼 때문에 구단에서 싸게 넘긴다는 얘기 있음`,
+            title: pickLine(
+              'hbt',
+              [
+                isUnhappy && `${bClub} ${bName} 못 뛴다고 뿔났다는데? ${winKo}에 싸게 나올 듯`,
+                !isUnhappy && `${bName} 요즘 폼 때문에 구단에서 싸게 넘긴다는 얘기 있음`,
+                `${bClub} ${bName} ${nextBargain.discountPct}% 할인설 봤냐`,
+                `${winKo}에 ${bName} 싸게 나온다는데 살 사람?`,
+                `${bName}(OVR ${nextBargain.ovr}) 우리 팀에 필요하냐 아니냐`,
+                `${bClub}에서 ${bName} 정리한다는 소문 있더라`,
+              ],
+              `${genKey}-hbt-t`,
+            ),
             author: ch3,
-            body: `기사 여러 개 떴더라. ${winWhen} 이적시장 열리면 ${nextBargain.clubName}에서 ${nextBargain.playerName} 싸게 내놓을 듯. 우리 팀도 돈 좀 아껴뒀다가 질러보면 안 되냐`,
+            body: pickLine(
+              'hbp',
+              [
+                `기사 여러 개 떴더라. ${winWhen} 이적시장 열리면 ${bClub}에서 ${bName} 싸게 내놓을 듯. 우리 팀도 돈 좀 아껴뒀다가 질러보면 안 되냐`,
+                `${bClub} 쪽 기사 보니까 ${josa(bName, '을/를')} ${nextBargain.discountPct}%쯤 깎아서 판다고 함. ${nextBargain.position} 보는 사람들은 ${winWhen} 이적시장 챙겨 봐라`,
+                `OVR ${nextBargain.ovr}인데 시장가보다 싸게 나온다고 한다. 나는 산다에 한 표. 반대하는 사람은 이유 좀 적어줘`,
+                `${isUnhappy ? '못 뛰어서 나오는 거면 우리 와서 뛰게 해주면 되잖아' : '폼은 돌아올 수도 있는데 가격은 안 돌아온다'}. ${winWhen} 이적시장 전에 자금부터 확인하자`,
+                `${josa(bName, '이/가')} 우리 유니폼 입으면 어디에 서야 되냐. ${winWhen} 이적시장에 싸게 나온다길래 미리 고민 중`,
+                `솔직히 ${bName} 정가면 안 산다. 근데 ${nextBargain.discountPct}% 빼준다고 하면 얘기가 다르지`,
+              ],
+              `${genKey}-hbp-t`,
+            ),
             views: 4210 + (stableHash(`${genKey}-hbv`) % 2800),
             upvotes: 245 + (stableHash(`${genKey}-hbu`) % 160),
             downvotes: 11 + (stableHash(`${genKey}-hbd`) % 24),
@@ -4207,6 +4629,7 @@ export function generateRoundNewsFeed(
                     `자리 하나 비워두고 기다리자`,
                     `급하게 사지 말고 나이랑 폼부터 보자`,
                     `${nextBargain.position} 자리면 우리도 한 명 더 있으면 좋긴 하지`,
+                    `월급까지 계산해 보고 다시 얘기하자`,
                   ],
                   `${genKey}-hbc1-t`,
                 ),
@@ -4214,7 +4637,18 @@ export function generateRoundNewsFeed(
               },
               {
                 author: ch2,
-                text: `${winWhenShort}에 진짜 나오면 고민 없이 간다`,
+                text: pickLine(
+                  'hbc2',
+                  [
+                    `${winWhenShort}에 진짜 나오면 고민 없이 간다`,
+                    `소문만 돌다가 끝난 게 한두 번이냐`,
+                    `우리 말고 옆 동네가 채가면 배 아플 듯`,
+                    `나는 그 돈으로 유스 키우자는 쪽`,
+                    `사 오면 적응부터 도와줘야 됨`,
+                    `일단 찜. ${winWhenShort} 되면 다시 온다`,
+                  ],
+                  `${genKey}-hbc2-t`,
+                ),
                 likes: 88 + (stableHash(`${genKey}-hbc2`) % 45),
               },
             ],
@@ -4316,6 +4750,8 @@ export function generateRoundNewsFeed(
     const evPhase = ev.phase ?? (ev.checkpoint === 'offseason' ? 'offseason' : 'first_half');
     return (
       ev.isBreakthrough &&
+      // v12.91.0: already at his ceiling, so nothing went up: "OVR 84에서 84로" is no news
+      ev.newOvr > ev.oldOvr &&
       evSeason === seasonNumber &&
       (evPhase === 'first_half' || evPhase === 'second_half') &&
       !isStoryTold(`academy-bt-${ev.id}`)
@@ -4354,7 +4790,7 @@ export function generateRoundNewsFeed(
               `유스에 묵혀뒀더니 혼자 컸네 ㅋㅋ 당장 1군 올려라`,
               `${freshBreakthrough.playerName} 유스 경기 보러 갔던 사람이 승자다`,
               `우리 유스에서 이런 애가 나오네. 코치님들 밥 사드려야 됨`,
-              `OVR ${freshBreakthrough.newOvr}이면 벤치 한 자리는 줘도 되지 않나`,
+              `OVR ${josa(freshBreakthrough.newOvr, '이면/면')} 벤치 한 자리는 줘도 되지 않나`,
             ],
             `${genKey}-ab1-t`,
           ),
@@ -4392,7 +4828,15 @@ export function generateRoundNewsFeed(
         comments: [
           {
             author: bh1,
-            text: `우리 유스 출신이 1군에서 골 넣는 거 보는 게 소원이다 ㅠㅠ`,
+            text: pickLine(
+              'abc1',
+              [
+                `우리 유스 출신이 1군에서 뛰는 거 보는 게 소원이다 ㅠㅠ`,
+                `유스 경기 중계는 왜 안 해주냐`,
+                `벤치에 앉혀 놓고 천천히 써보자`,
+              ],
+              `${genKey}-abc1-t`,
+            ),
             likes: 175 + (stableHash(`${genKey}-abc1`) % 70),
           },
         ],
@@ -4589,8 +5033,8 @@ export function generateRoundNewsFeed(
           ? `[이달의 선수] ${userClubName} ${cue.playerName}, 최근 6라운드 가장 빛났다`
           : `[이달의 선수] ${cue.clubName ?? '리그'}의 ${cue.playerName}`,
         body: isUserWinner
-          ? `${cue.reason ? `${cue.reason}. ` : ''}${userClubName}의 ${josa(cue.playerName, '이/가')} 이달의 선수로 뽑혔습니다. 앞으로 3경기 동안 몸이 가볍습니다(OVR +1).`
-          : `${cue.reason ? `${cue.reason}. ` : ''}이달의 선수 트로피는 ${josa(cue.playerName, '이/가')} 가져갔습니다.`,
+          ? `${cue.reason ? `${tidyGoalAssist(cue.reason)}. ` : ''}${userClubName}의 ${josa(cue.playerName, '이/가')} 이달의 선수로 뽑혔습니다. 앞으로 3경기 동안 몸이 가볍습니다(OVR +1).`
+          : `${cue.reason ? `${tidyGoalAssist(cue.reason)}. ` : ''}이달의 선수 트로피는 ${josa(cue.playerName, '이/가')} 가져갔습니다.`,
         priority: isUserWinner ? 95 : 84,
         topicKey,
         visualMeta: {
@@ -4886,8 +5330,10 @@ export function generateRoundNewsFeed(
   }
 
   // a thin round still has a second story to read
-  if (newItems.length < 2 && !newItems.some((it) => it.id === `${genKey}-aiyouth`)) pushYouthStory();
-  if (newItems.length < 2 && competition === 'league' && round >= 5 && standings.length >= 4) pushTableStory();
+  const hasYouthStory = (): boolean => newItems.some((it) => it.id === `${genKey}-aiyouth`);
+  if (newItems.length < 2 && !hasRecentYouthStory && !hasYouthStory()) pushYouthStory();
+  if (newItems.length < 2) pushRoundFiller();
+  if (newItems.length < 2 && !hasYouthStory()) pushYouthStory();
 
   // Sort this round's news by priority descending so the biggest story leads at the very top
   const uclRoundLabel = competition === 'ucl' && ucl ? formatUclNewsRoundLabel(ucl) : null;
@@ -5416,7 +5862,7 @@ export function generateSeasonEndNewsFeed(
       sourceLabel: `골든볼 매거진 · 발롱도르 시상식`,
       priority: 97,
       headline: `${ballonDorWinner.playerName}, 발롱도르 수상… ${userClubName}에서 나왔다`,
-      body: `${userClubName}의 ${josa(ballonDorWinner.playerName, '이/가')} 발롱도르를 받았습니다. 시즌 기록은 ${ballonDorWinner.goals}골 ${ballonDorWinner.assists}도움, 평균 평점 ${ballonDorWinner.avgRating.toFixed(2)}.${worldBestXiUserCount >= 3 ? ` 월드 베스트 11에도 ${userClubName} 선수 ${worldBestXiUserCount}명이 이름을 올렸습니다.` : ''}`,
+      body: `${userClubName}의 ${josa(ballonDorWinner.playerName, '이/가')} 발롱도르를 받았습니다. 시즌 기록은 ${goalAssistText(ballonDorWinner.goals, ballonDorWinner.assists)}, 평균 평점 ${ballonDorWinner.avgRating.toFixed(2)}.${worldBestXiUserCount >= 3 ? ` 월드 베스트 11에도 ${userClubName} 선수 ${worldBestXiUserCount}명이 이름을 올렸습니다.` : ''}`,
       spoilerTag: worldBestXiUserCount > 0 ? `발롱도르 · 월드 베스트 11 ${worldBestXiUserCount}명` : '발롱도르 수상',
       visualMeta: {
         kind: 'awards_gala',
@@ -5428,7 +5874,7 @@ export function generateSeasonEndNewsFeed(
       },
       comments: mkComments(`${genKey}-bd-c`, [
         { text: `우리 팀에서 발롱도르가 나오다니 ㄷㄷ 이런 날이 오는구나` },
-        { text: `${ballonDorWinner.goals}골 ${ballonDorWinner.assists}도움에 평점 ${josa(ballonDorWinner.avgRating.toFixed(2), '이라/라')}면 투표할 것도 없지` },
+        { text: `${goalAssistText(ballonDorWinner.goals, ballonDorWinner.assists)}에 평점 ${josa(ballonDorWinner.avgRating.toFixed(2), '이라/라')}면 투표할 것도 없지` },
         { text: seasonNumber < 3 ? `ㄴ 근데 이제 연봉 얼마 부를지 무섭다 ㄷㄷ` : `ㄴ 이름 새긴 유니폼 산 내가 승자다`, isReply: true },
       ]),
     });
@@ -5593,7 +6039,7 @@ export function generateSeasonEndNewsFeed(
       author: pickDistinctHandles(`${genKey}-ptv`, 1)[0],
       body: isHit
         ? `시즌 중에 와서 평점 ${inSt?.avgRating.toFixed(2)} 찍고 팀 분위기까지 바꿨음. ${latestTrade.outPlayer.name} 보낼 때 욕했던 사람인데 지금은 할 말 없다`
-        : `${inSt ? `${inSt.appearances}경기 ${inSt.goals}골 ${inSt.assists}도움(평점 ${inSt.avgRating.toFixed(2)}).` : '뛰는 걸 거의 못 봤다.'} 기대했던 것보단 밋밋했음. 적응할 시간이 모자랐나?`,
+        : `${inSt ? `${inSt.appearances}경기${inSt.goals + inSt.assists > 0 ? ` ${goalAssistText(inSt.goals, inSt.assists)}` : ''}(평점 ${inSt.avgRating.toFixed(2)}).` : '뛰는 걸 거의 못 봤다.'} 기대했던 것보단 밋밋했음. 적응할 시간이 모자랐나?`,
       views: 5800 + (stableHash(`${genKey}-vt`) % 2100),
       upvotes: isHit ? 390 : 210,
       downvotes: isHit ? 14 : 52,

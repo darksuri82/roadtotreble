@@ -149,26 +149,20 @@ export function LeagueSelect() {
                         </span>
                       </div>
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-400 tabular-nums">
-                        <span>
+                        <span className="whitespace-nowrap">
                           {league.clubs.length}팀 · {league.totalRounds}R
                         </span>
-                        <span>·</span>
-                        <span>평균 전력 {avgRating}</span>
-                        <span>·</span>
-                        <span>
-                          겨울 이적시장{' '}
-                          {league.totalRounds <= 34 ? '17R' : '19R'}
+                        <span className="whitespace-nowrap">· 평균 전력 {avgRating}</span>
+                        <span className="whitespace-nowrap">
+                          · 겨울 이적시장 {league.totalRounds <= 34 ? '17R' : '19R'}
                         </span>
                         {state.clubTier && (
-                          <>
-                            <span>·</span>
-                            <span>
-                              이사회 목표{' '}
-                              <strong className="text-amber-200">
-                                {getBoardTarget(state.clubTier, league.id).label}
-                              </strong>
-                            </span>
-                          </>
+                          <span className="whitespace-nowrap">
+                            · 이사회 목표{' '}
+                            <strong className="text-amber-200">
+                              {getBoardTarget(state.clubTier, league.id).label}
+                            </strong>
+                          </span>
                         )}
                       </div>
                     </div>

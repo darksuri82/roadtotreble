@@ -54,7 +54,8 @@ export function InjuryMoraleGuideContent() {
               +0 ~ +3
             </div>
             <div className="mt-0.5 text-[11px] text-emerald-200/75">
-              2 / 4 / 8선 → +1 / +2 / +3
+              <span className="whitespace-nowrap">2 / 4 / 8선 →</span>{' '}
+              <span className="whitespace-nowrap">+1 / +2 / +3</span>
             </div>
           </div>
 

@@ -479,9 +479,9 @@ function LeagueRecordsTab({
           <div className="w-full rounded-lg border border-amber-400/35 bg-raised p-5 text-left">
             <div className="flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-300">
-                  <Crown className="w-3 h-3" />
-                  {leagueName} 올해의 선수 (리그 MVP)
+                <span className="inline-flex items-center gap-1 rounded-md bg-amber-400/20 px-2 py-0.5 text-[11px] font-bold text-amber-300 break-keep">
+                  <Crown className="w-3 h-3 shrink-0" />
+                  {leagueName} 올해의 선수
                 </span>
                 <div className="mt-1.5">
                   <PlayerNameButton
@@ -631,7 +631,10 @@ function extractTransferStintMeta(st: PlayerSeasonStats | undefined): {
   if (!st) return { isTransferredIn: false, prevClubLabels: [] };
   const stintValues = st.clubStints ? Object.values(st.clubStints) : [];
   const otherStints = stintValues.filter((s) => s.teamId !== st.teamId);
+  // a club with its own stint is already named by its short name
+  const stintIds = new Set(otherStints.map((s) => s.teamId));
   const transferPrevClubs = (st.transferHistory ?? [])
+    .filter((tr) => !stintIds.has(tr.fromClubId))
     .map((tr) => tr.fromClubName || tr.fromClubId)
     .filter((label) => Boolean(label) && label !== st.teamName && label !== st.teamShortName);
   const prevClubLabels = Array.from(
@@ -875,8 +878,8 @@ export function MpFriendSquadTab({
         <div className="rounded-lg border border-line bg-raised p-4">
           <div className="text-[11px] text-slate-400">득점 · 실점 · 득실</div>
           {row ? (
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="font-display text-2xl font-bold leading-tight text-white">
+            <div className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className="font-display text-2xl font-bold leading-tight text-white whitespace-nowrap">
                 {row.goalsFor} : {row.goalsAgainst}
               </span>
               <span

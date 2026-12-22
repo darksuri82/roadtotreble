@@ -1028,9 +1028,13 @@ export function detectCupGiantKilling(
   return { winnerId: node.winnerId, loserId, winnerRank, loserRank, rankGap };
 }
 
-interface CupAmbition {
-  /** Before the trophy is won (previews, wins on the way to the final) */
-  ambition: string;
+export interface CupAmbition {
+  /**
+   * Before the trophy is won, one line for each step of the run: won the round of 16, won the
+   * quarter-final, before the semi-final, won the semi-final, before the final. v12.91.0: one
+   * league position used to end every cup article with the same sentence.
+   */
+  steps: readonly [string, string, string, string, string];
   /** After the final is won */
   wonAmbition: string;
   /** Headline tag after the final is won */
@@ -1038,7 +1042,7 @@ interface CupAmbition {
 }
 
 /** Frames the cup run with the league table only; Champions League progress is not known here. */
-function computeCupAmbition(params: {
+export function computeCupAmbition(params: {
   table: readonly StandingRow[];
   totalRounds: number;
 }): CupAmbition {
@@ -1046,7 +1050,13 @@ function computeCupAmbition(params: {
   const userIdx = table.findIndex((r) => r.teamId === USER_CLUB_ID);
   if (userIdx < 0) {
     return {
-      ambition: '올 시즌 들어 올릴 수 있는 트로피입니다.',
+      steps: [
+        '올 시즌 들어 올릴 수 있는 트로피입니다.',
+        '트로피까지 남은 경기가 줄었습니다.',
+        '이기면 다음은 결승입니다.',
+        '이제 한 경기만 더 이기면 됩니다.',
+        '이 경기를 이기면 트로피를 듭니다.',
+      ],
       wonAmbition: '올 시즌 진열장에 트로피가 들어왔습니다.',
       trophyTag: '트로피 들고 돌아간다',
     };
@@ -1064,13 +1074,25 @@ function computeCupAmbition(params: {
     });
     if (magic <= 0) {
       return {
-        ambition: '리그 우승은 이미 확정했습니다. 이 컵까지 들면 더블입니다.',
+        steps: [
+          '리그 우승은 이미 확정했습니다. 이 컵까지 들면 더블입니다.',
+          '리그 트로피는 이미 챙겼습니다. 국내에 남은 트로피는 이 컵입니다.',
+          '리그 우승을 확정한 뒤라 컵에 힘을 쏟을 수 있습니다.',
+          '리그 우승은 정해졌고, 더블까지는 한 경기입니다.',
+          '리그 1위는 확정입니다. 이 경기를 이기면 더블입니다.',
+        ],
         wonAmbition: '먼저 확정한 리그 우승까지 더해 더블입니다.',
         trophyTag: '리그 이어 컵까지 더블',
       };
     }
     return {
-      ambition: `리그도 승점 ${user.points}점으로 선두라 더블이 보입니다.`,
+      steps: [
+        `리그도 승점 ${user.points}점으로 선두라 더블이 보입니다.`,
+        `리그에서도 1위입니다. 승점은 ${user.points}점입니다.`,
+        '리그 선두 자리도 지켜야 해서 선발 명단을 짜기가 쉽지 않습니다.',
+        '리그 1위와 컵 결승을 함께 챙기는 일정이 됐습니다.',
+        `리그에서는 승점 ${user.points}점으로 1위입니다. 두 대회 모두 우승이 걸려 있습니다.`,
+      ],
       wonAmbition: `리그에서도 승점 ${user.points}점으로 선두라 더블이 가까워졌습니다.`,
       trophyTag: '이제 리그까지 노린다',
     };
@@ -1079,20 +1101,38 @@ function computeCupAmbition(params: {
   if (rank <= 4 && remaining > 0 && leaderGap <= remaining * 3) {
     const gapText = leaderGap === 0 ? '리그 선두와 승점이 같습니다.' : `리그 선두와는 ${leaderGap}점 차입니다.`;
     return {
-      ambition: `${gapText} 리그와 컵을 함께 노립니다.`,
+      steps: [
+        `${gapText} 리그와 컵을 함께 노립니다.`,
+        `리그에서는 ${rank}위, 우승 경쟁도 아직 끝나지 않았습니다.`,
+        `${gapText} 어느 대회도 놓을 수 없습니다.`,
+        `리그 우승 경쟁과 컵 결승 준비를 함께 해야 합니다. ${gapText}`,
+        `리그에서는 ${rank}위로 선두를 쫓고 있습니다. 먼저 들 수 있는 트로피는 이 컵입니다.`,
+      ],
       wonAmbition: `${gapText} 이제 남은 목표는 리그입니다.`,
       trophyTag: '다음은 리그다',
     };
   }
   if (rank <= 4) {
     return {
-      ambition: `리그는 ${rank}위, 컵도 아직 살아 있습니다.`,
+      steps: [
+        `리그는 ${rank}위, 컵도 아직 살아 있습니다.`,
+        '리그 우승은 놓쳤지만 컵은 아직 우승할 수 있는 대회입니다.',
+        `리그 ${rank}위 팀에게 지금 가장 가까운 트로피는 이 컵입니다.`,
+        '리그에서 놓친 우승을 컵에서 노립니다.',
+        `리그 순위는 ${rank}위입니다. 국내에서 들 수 있는 트로피는 이 컵 하나입니다.`,
+      ],
       wonAmbition: `리그 ${rank}위에 컵 트로피까지 챙겼습니다.`,
       trophyTag: '트로피 들고 돌아간다',
     };
   }
   return {
-    ambition: `리그는 ${rank}위지만 컵이 남아 있습니다.`,
+    steps: [
+      `리그는 ${rank}위지만 컵이 남아 있습니다.`,
+      `리그 순위는 ${rank}위, 컵에서는 계속 이기고 있습니다.`,
+      `리그 ${rank}위 팀이 컵에서는 마지막 네 팀 안에 들었습니다.`,
+      '리그에서 아쉬웠던 만큼 컵 결승을 기다리는 마음이 큽니다.',
+      `리그 ${rank}위 팀에게 찾아온 우승 기회입니다.`,
+    ],
     wonAmbition: `리그는 ${rank}위지만 진열장에는 트로피가 들어왔습니다.`,
     trophyTag: '트로피로 달랜 시즌',
   };
@@ -1163,7 +1203,8 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
   const userRank = Math.max(1, rankOf(USER_CLUB_ID));
   const giantGap = getGiantKillingRankGap(table.length || 20);
 
-  const baseCtx = (stage: CupStageId, oppId: string): CupStoryContext => {
+  const baseCtx = (stage: CupStageId, oppId: string, isPreview = false): CupStoryContext => {
+    const step = stage === 'r16' ? 0 : stage === 'qf' ? 1 : stage === 'final' ? 4 : isPreview ? 2 : 3;
     const oppStar = findClubKeyStar(aiRosters[oppId] ?? [], allPlayerStats);
     const oppRank = Math.max(1, rankOf(oppId));
     return {
@@ -1182,7 +1223,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
       heroRating: '7.0',
       ourStar: ourStar?.name ?? userClubName,
       oppStar: oppStar?.name ?? nameOf(oppId),
-      ambition: ambition.ambition,
+      ambition: ambition.steps[step],
       trophyTag: ambition.trophyTag,
       rotated: 0,
       rotatedNames: '',
@@ -1447,7 +1488,7 @@ export function generateCupStageNewsFeed(params: GenerateCupStageNewsParams): Se
     if (round < triggerRound - 1) continue;
     markersToAdd.push(marker);
     const oppId = userNode.homeTeamId === USER_CLUB_ID ? userNode.awayTeamId : userNode.homeTeamId;
-    const ctx = baseCtx(stage, oppId);
+    const ctx = baseCtx(stage, oppId, true);
     const kind: CupStoryKind = stage === 'final' ? 'final_preview' : 'sf_preview';
     const starPlayer = ourStar ? squad.find((p) => p.id === ourStar.id) : undefined;
     const oppClubObj = clubsById.get(oppId);

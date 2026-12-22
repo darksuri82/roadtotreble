@@ -196,7 +196,7 @@ export function DynastyEpilogueModal({
                     {chip.label}
                   </div>
                   <div
-                    className={`mt-0.5 text-xs sm:text-sm font-black whitespace-nowrap truncate ${CHIP_TONE[chip.tone].value}`}
+                    className={`mt-0.5 text-xs sm:text-sm font-black break-keep ${CHIP_TONE[chip.tone].value}`}
                   >
                     {chip.value}
                   </div>

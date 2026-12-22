@@ -2469,7 +2469,7 @@ export function MpLeagueDashboard({
                   </div>
                   {!isUclStage && nextOpp && live.stage === 'league' && (
                     <div
-                      className={`truncate text-[10px] font-bold ${
+                      className={`break-keep text-[10px] font-bold ${
                         nextIsFriend ? 'text-amber-300' : 'text-slate-500'
                       }`}
                     >

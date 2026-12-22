@@ -156,7 +156,8 @@ export function AcademyPanel({
     const inSeasonEvents = filterInSeasonAcademyEvents(
       academyGrowthEvents,
       currentSeasonNumber,
-    );
+      // v12.91.0: at his ceiling the report can end where it began; that is no growth to show
+    ).filter((e) => e.newOvr > e.oldOvr);
     if (inSeasonEvents.length === 0) return null;
     const breakthrough = inSeasonEvents.find((e) => e.isBreakthrough);
     return breakthrough ?? inSeasonEvents[0] ?? null;

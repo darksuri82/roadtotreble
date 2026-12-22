@@ -1203,7 +1203,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             : 'border-line bg-canvas'
         }`}
       >
-        <div className="flex items-center justify-between gap-1.5 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-[11px]">
           <div className="flex items-center gap-1.5 min-w-0">
             {!isShowingPreview ? (
               <>
@@ -1405,7 +1405,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
               </div>
             </div>
 
-            <div className="grid grid-cols-4 gap-1 text-center border-t border-line pt-1">
+            <div className="grid grid-cols-2 min-[420px]:grid-cols-4 gap-1 text-center border-t border-line pt-1">
               {statDeltaTiles.map((tile) => (
                 <div
                   key={tile.label}

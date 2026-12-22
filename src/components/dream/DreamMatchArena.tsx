@@ -2198,9 +2198,13 @@ export function DreamMatchArena() {
                           {team.managerName} · 감독 OVR {team.managerRating} · {trait.name}
                         </p>
                         <p className="mt-0.5 text-[10px] text-slate-500 break-keep tabular-nums">
-                          {formatFormationShort(team.formation)} · {TACTICS[team.defaultTactic].shortName} · 선발 OVR{' '}
-                          <strong className="text-white">{formatDecimal1(team.teamAvgOvr)}</strong> · 케미{' '}
-                          <strong className="text-emerald-300">{team.chemistry}</strong>
+                          {formatFormationShort(team.formation)} · {TACTICS[team.defaultTactic].shortName}{' '}
+                          <span className="whitespace-nowrap">
+                            · 선발 OVR <strong className="text-white">{formatDecimal1(team.teamAvgOvr)}</strong>
+                          </span>{' '}
+                          <span className="whitespace-nowrap">
+                            · 케미 <strong className="text-emerald-300">{team.chemistry}</strong>
+                          </span>
                         </p>
                       </div>
                     </div>

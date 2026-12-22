@@ -31,7 +31,7 @@ import {
   tileToPixelCenter,
 } from './clubhouseMapEngine';
 import { CLUBHOUSE_TILE_SIZE } from './clubhousePixelAtlas';
-import { getMoraleTier } from './conditionEngine';
+import { coverUnavailableStarters, getMoraleTier } from './conditionEngine';
 import { resolveMatchKitColors } from './pitchPixelSprites';
 import { josa } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
@@ -665,8 +665,15 @@ export function createMatchdayRoomWorld(params: {
   const opponentKit = isHome ? matchKits.away : matchKits.home;
 
   // 1) Left Locker Room: 6~8 real user starters in matchday kit (outside main ty=9..11 walkway)
-  const userStarters = state.starters
-    .filter((p): p is Player => Boolean(p))
+  // the eleven who kick off: a man who is out sits this one at home, his cover changes here instead
+  const userStarters = coverUnavailableStarters({
+    starters: state.starters,
+    bench: state.bench,
+    conditionMap: state.season?.playerConditions,
+    formation: state.formation,
+    managerTraitId: state.manager?.traitId ?? null,
+  })
+    .starters.filter((p): p is Player => Boolean(p))
     .slice(0, 8);
   const starterSlots: ReadonlyArray<{
     tx: number;

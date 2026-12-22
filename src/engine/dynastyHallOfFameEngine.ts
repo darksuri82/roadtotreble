@@ -24,6 +24,7 @@ import { getAllMatchEvents } from './matchEventList';
 import { USER_CLUB_ID } from './matchEngine';
 import { getLineForSubPosition, isCompatibleSubPosition } from './positionEngine';
 import { projectStatsMapForClub } from './standingsEngine';
+import { goalAssistText } from '../utils/goalAssistText';
 import { josa } from '../utils/josa';
 
 export const DYNASTY_TOP3_MIN_APPS = 40;
@@ -2614,6 +2615,8 @@ function buildTop3HeadlineReason(
 ): string {
   const { record, score } = scored;
   const ratingStr = record.avgRating.toFixed(2);
+  const gaText = goalAssistText(record.goals, record.assists);
+  const appsText = `${record.apps}경기${record.goals + record.assists > 0 ? ` ${gaText}` : ''}`;
   const seed = `${record.playerId}:${rank}:${record.apps}:${record.goals}:${record.assists}`;
   const ballonCount = new Set(profile.ballonSeasons).size;
   const bootCount = new Set(profile.bootSeasons).size;
@@ -2640,7 +2643,7 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'ballon_multi',
       text: pickVariant(seed, [
-        `${ballonTitle}. 통산 ${record.goals}골 ${record.assists}도움, 이제 그의 소개에 긴 말은 필요 없다.`,
+        `${ballonTitle}. 통산 ${gaText}, 이제 그의 소개에 긴 말은 필요 없다.`,
         `발롱도르만 ${ballonCount}번. 원정 경기장에서도 그의 이름이 적힌 유니폼이 보였다.`,
       ]),
     });
@@ -2648,7 +2651,7 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'ballon_single',
       text: pickVariant(seed, [
-        `${record.goals}골 ${record.assists}도움, 평점 ${ratingStr}. 발롱도르 시상식에서 마지막에 불린 이름이다.`,
+        `${gaText}, 평점 ${ratingStr}. 발롱도르 시상식에서 마지막에 불린 이름이다.`,
         `발롱도르를 받고 돌아온 다음 날에도 훈련장에 먼저 나와 있었다.`,
       ]),
     });
@@ -2686,7 +2689,7 @@ function buildTop3HeadlineReason(
       archetype: 'goal_monster',
       text: pickVariant(seed, [
         `${bootPhrase}. ${record.apps}경기 내내, 골이 필요하면 벤치의 시선이 먼저 그에게 갔다.`,
-        `${record.goals}골 ${record.assists}도움, 평점 ${ratingStr}. 득점 순위표 위쪽에는 늘 그의 이름이 있었다.`,
+        `${gaText}, 평점 ${ratingStr}. 득점 순위표 위쪽에는 늘 그의 이름이 있었다.`,
       ]),
     });
   }
@@ -2697,7 +2700,7 @@ function buildTop3HeadlineReason(
       archetype: 'homegrown_rise',
       text: pickVariant(seed, [
         `유스 시절 OVR ${record.initialOvr}에서 시작해 ${josa(`${record.finalOvr}`, '으로/로')} 컸다. 그사이 ${record.apps}경기를 이 팀에서 뛰었다.`,
-        `이 구단 아카데미에서 자라 ${record.goals}골 ${record.assists}도움을 남겼다. 이적료는 한 푼도 들지 않았다.`,
+        `이 구단 아카데미에서 자라 ${josa(gaText, '을/를')} 남겼다. 이적료는 한 푼도 들지 않았다.`,
       ]),
     });
   }
@@ -2729,7 +2732,7 @@ function buildTop3HeadlineReason(
       archetype: 'playmaker_maestro',
       text: pickVariant(seed, [
         `${pmTitle}통산 도움 ${record.assists}개. 골 장면을 되감아 보면 그의 패스가 있었다.`,
-        `${record.goals}골 ${record.assists}도움, 평점 ${ratingStr}. 공격은 대개 그의 발에서 시작됐다.`,
+        `${gaText}, 평점 ${ratingStr}. 공격은 대개 그의 발에서 시작됐다.`,
       ]),
     });
   }
@@ -2741,7 +2744,7 @@ function buildTop3HeadlineReason(
       archetype: 'league_mvp_ruler',
       text: pickVariant(seed, [
         `${mvpTitle}. 시즌이 끝나고 투표용지에 가장 많이 적힌 이름이었다.`,
-        `${josa(mvpTitle, '을/를')} 받은 시즌을 포함해 ${record.goals}골 ${record.assists}도움을 남겼다.`,
+        `${josa(mvpTitle, '을/를')} 받은 시즌을 포함해 ${josa(gaText, '을/를')} 남겼다.`,
       ]),
     });
   }
@@ -2761,7 +2764,7 @@ function buildTop3HeadlineReason(
       text: pickVariant(seed, [
         `무실점 ${record.cleanSheets}번, 평점 ${ratingStr}. 상대 에이스는 대개 그가 맡았다.`,
         record.goals > 0
-          ? `${record.apps}경기 무실점 ${record.cleanSheets}번에 ${record.goals}골 ${record.assists}도움. 막고, 올라가서 넣기까지 했다.`
+          ? `${record.apps}경기 무실점 ${record.cleanSheets}번에 ${gaText}. 막고, 올라가서 넣기까지 했다.`
           : `${record.apps}경기에서 무실점 ${record.cleanSheets}번. 공격수들이 가장 만나기 싫어한 수비수였다.`,
       ]),
     });
@@ -2772,7 +2775,7 @@ function buildTop3HeadlineReason(
     candidates.push({
       archetype: 'short_stint_impact',
       text: pickVariant(seed, [
-        `${seasonsLen}시즌만 뛰고도 ${record.goals}골 ${record.assists}도움을 남겼다. 유니폼은 첫 달에 다 팔렸다.`,
+        `${seasonsLen}시즌만 뛰고도 ${josa(gaText, '을/를')} 남겼다. 유니폼은 첫 달에 다 팔렸다.`,
         `함께한 시간은 짧았지만 ${record.apps}경기면 충분했다. 팬들은 그의 이름을 금방 외웠다.`,
       ]),
     });
@@ -2795,7 +2798,7 @@ function buildTop3HeadlineReason(
       archetype: 'franchise_soul',
       text: pickVariant(seed, [
         `첫 경기부터 마지막 경기까지 세 시즌 ${record.apps}경기. 늘 이 팀에 있었다.`,
-        `세 시즌 ${record.apps}경기 ${record.goals}골 ${record.assists}도움. 팀을 옮기지 않고 끝까지 뛰었다.`,
+        `세 시즌 ${appsText}. 팀을 옮기지 않고 끝까지 뛰었다.`,
       ]),
     });
   }
@@ -2804,14 +2807,14 @@ function buildTop3HeadlineReason(
   const fallbackPool =
     rank === 1
       ? [
-          `${record.apps}경기 ${record.goals}골 ${record.assists}도움, 평점 ${ratingStr}. 세 시즌을 이야기할 때 가장 먼저 나오는 이름이다.`,
+          `${appsText}, 평점 ${ratingStr}. 세 시즌을 이야기할 때 가장 먼저 나오는 이름이다.`,
         ]
       : rank === 2
         ? [
-            `${record.apps}경기 ${record.goals}골 ${record.assists}도움, 평점 ${ratingStr}. 경기가 안 풀리면 다들 그를 찾았다.`,
+            `${appsText}, 평점 ${ratingStr}. 경기가 안 풀리면 다들 그를 찾았다.`,
           ]
         : [
-            `${record.apps}경기 ${record.goals}골 ${record.assists}도움, 평점 ${ratingStr}. 주연이 아닌 날에도 제 몫은 했다.`,
+            `${appsText}, 평점 ${ratingStr}. 주연이 아닌 날에도 제 몫은 했다.`,
           ];
   candidates.push({
     archetype: `fallback_${rank}`,

@@ -27,6 +27,19 @@ export interface NameTagInput {
   ownFace?: TagRect;
 }
 
+/** v12.91.0 With people this small on screen a tag is as big as a man, so it may only touch its own. */
+export const SMALL_FIGURE_PX = 30;
+
+/**
+ * Where a tag under the boots may move: one row lower or right over his own head. Any further and it reads as
+ * the name of the man below, so a figure drawn small has only the two places that touch it.
+ */
+export function nameTagOffsets(feetTop: number, headTop: number): number[] {
+  const row = NAME_TAG_HEIGHT + 1;
+  const overHead = headTop - row - feetTop;
+  return feetTop - headTop < SMALL_FIGURE_PX ? [0, overHead] : [0, row, overHead];
+}
+
 function hits(a: TagRect, b: TagRect): boolean {
   return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
 }
@@ -35,12 +48,14 @@ function hits(a: TagRect, b: TagRect): boolean {
  * Keeps name tags readable: earlier tags keep their place, a later one moves up or down to its next free
  * place, and only a tag with no place left is hidden (`null`). `solid` boxes (buttons) are never covered;
  * `faces` are left free as long as a place without one exists, and so are whole `bodies` after that.
+ * `strict` hides a tag that has only places over somebody left.
  */
 export function placeNameTags(
   tags: readonly NameTagInput[],
   solid: readonly TagRect[] = [],
   faces: readonly TagRect[] = [],
   bodies: readonly TagRect[] = [],
+  strict = false,
 ): Map<string, number | null> {
   const placed: TagRect[] = [...solid];
   const out = new Map<string, number | null>();
@@ -53,7 +68,8 @@ export function placeNameTags(
     });
     const free = tag.offsets.filter((o) => !placed.some((b) => hits(rectAt(o), b)));
     const offFaces = free.filter((o) => !faces.some((f) => f !== tag.ownFace && hits(rectAt(o), f)));
-    const best = offFaces.find((o) => !bodies.some((b) => hits(rectAt(o), b))) ?? offFaces[0] ?? free[0] ?? null;
+    const offBodies = offFaces.find((o) => !bodies.some((b) => hits(rectAt(o), b)));
+    const best = offBodies ?? (strict ? null : (offFaces[0] ?? free[0] ?? null));
     out.set(tag.id, best);
     if (best !== null) placed.push(rectAt(best));
   }

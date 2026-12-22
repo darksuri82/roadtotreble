@@ -206,7 +206,7 @@ describe('2-dot-8 a name tag stays off the legs', () => {
 
   it('the clubhouse passes whole people and has no "one row up" across the shins', () => {
     expect(campusSrc).not.toContain('[0, 1, -1, 2, 3]');
-    expect(campusSrc).toMatch(/faces,\s+bodies,\s+\);/);
+    expect(campusSrc).toMatch(/faces,\s+bodies,\s+getCharacterHeadTopOffset/);
   });
 });
 

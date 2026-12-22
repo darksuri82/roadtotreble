@@ -2,6 +2,7 @@ import type { CommunityBoardTag } from '../types/dynasty';
 import type { Position } from '../types/player';
 
 // v12.66: the particle helper lives in utils/josa (shared by news, epilogues and screens)
+import { goalAssistText } from '../utils/goalAssistText';
 import { josa, josaOf } from '../utils/josa';
 
 export { josa };
@@ -757,7 +758,7 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
       (c) => c.result === 'W' || c.oppRank === undefined || c.oppRank <= c.rank + 4,
     ),
     boardTag: '실시간',
-    title: (c) => `${c.opp} 원정 ${c.score}면 할 만큼 했다`,
+    title: (c) => `${c.opp} 원정 ${josa(c.score, '이면/면')} 할 만큼 했다`,
     body: (c) =>
       `${c.opp} 원정 쉽지 않은데 승점 챙겨 왔네. 지금 ${c.rank}위(승점 ${c.points}). 다음 라운드 준비하자`,
     comments: () => [
@@ -793,7 +794,8 @@ export const NORMAL_MATCH_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'nm-5',
-    fits: (c) => (c.remainingRounds ?? 3) >= 3,
+    // nobody counts on once first place is settled
+    fits: all(titleNotWon, (c) => (c.remainingRounds ?? 3) >= 3),
     boardTag: '개념글',
     title: (c) => `[데이터] ${c.round}라운드까지 ${c.club} 승점 ${c.points}점, ${c.rank}위`,
     body: (c) =>
@@ -1189,7 +1191,7 @@ export const GOLDEN_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
     hotWeight: 2,
     title: (c) => `득점왕 ${c.player}(${c.goals}골) vs ${c.otherPlayer}(${c.otherGoals}골) 누가 먹냐??`,
     body: (c) =>
-      `${c.uclKnockout ? '챔스에서' : `${c.round}라운드까지`} ${c.player} ${c.goals}골 ${c.assists}도움. ${c.otherClub} ${c.otherPlayer}도 ${c.otherGoals}골이라 만만치 않음 ㅋㅋ 누구한테 걸래?`,
+      `${c.uclKnockout ? '챔스에서' : `${c.round}라운드까지`} ${c.player} ${goalAssistText(c.goals, c.assists)}. ${c.otherClub} ${c.otherPlayer}도 ${c.otherGoals}골이라 만만치 않음 ㅋㅋ 누구한테 걸래?`,
     comments: (c) => [
       { text: `닥전이지 ㅋㅋ ${josa(c.player, '은/는')} 요즘 골대가 두 배로 보일 듯` },
       { text: `팀 지원 생각하면 ${josa(c.otherPlayer, '이/가')} 더 대단한 거 아니냐?` },
@@ -1205,7 +1207,7 @@ export const GOLDEN_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
         ? `${c.player} 벌써 공격포인트 ${c.goals + c.assists}개… 눈을 의심함`
         : `${c.player} 올 시즌 공격포인트 ${c.goals + c.assists}개, 세다가 손가락 모자람`,
     body: (c) =>
-      `${c.goals}골 ${c.assists}도움, 평균 평점 ${c.playerRating}. 이름 적어 내면 일단 1인분은 깔고 시작함. 다음 상대 수비수 벌써 딱하다`,
+      `${goalAssistText(c.goals, c.assists)}, 평균 평점 ${c.playerRating}. 이름 적어 내면 일단 1인분은 깔고 시작함. 다음 상대 수비수 벌써 딱하다`,
     comments: () => [
       { text: `이러다 월드 베스트 11에 이름 올리겠는데 ㅋㅋㅋ` },
       { text: `막아본 수비수 인터뷰 좀 보고 싶다` },
@@ -1215,7 +1217,7 @@ export const GOLDEN_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'gr-3',
     boardTag: '실시간',
-    title: (c) => `${c.player}(${c.goals}골 ${c.assists}도움) 없었으면 ${c.club} 지금 어디쯤 있을까`,
+    title: (c) => `${c.player}(${goalAssistText(c.goals, c.assists)}) 없었으면 ${c.club} 지금 어디쯤 있을까`,
     body: () =>
       `팀 골에 이름이 제일 많이 나옴 ㅋㅋㅋ 제발 다치지만 마라. 비 오는 날은 집 밖에도 나가지 마`,
     comments: () => [
@@ -1234,7 +1236,7 @@ export const GOLDEN_RACE_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '갈드컵',
     title: (c) => `올해 발롱도르 얘기에 ${c.player}(평점 ${c.playerRating}) 이름은 왜 안 나옴?`,
     body: (c) =>
-      `${c.inEurope ? '챔스에서만' : `리그 ${c.rank}위 팀에서`} ${c.goals}골 ${c.assists}도움인데. 결국 트로피로 갈리겠지만 후보엔 넣어줘야지`,
+      `${c.inEurope ? '챔스에서만' : `리그 ${c.rank}위 팀에서`} ${goalAssistText(c.goals, c.assists)}인데. 결국 트로피로 갈리겠지만 후보엔 넣어줘야지`,
     comments: (c) => [
       { text: `트로피 하나만 들면 ${c.player} 이름 무조건 나온다` },
       { text: `다른 리그에도 괴물이 많아서 쉽진 않음` },
@@ -1739,7 +1741,7 @@ export const VETERAN_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '갈드컵',
     title: (c) => `${c.player}(${c.playerAge}세) 계속 선발이냐, 아껴 쓰냐`,
     body: (c) =>
-      `OVR ${c.playerOvr}이면 아직 주전급인데 매 경기 풀로 뛰게 하는 건 욕심 같기도 하고. 다들 어떻게 생각함?`,
+      `OVR ${josa(c.playerOvr, '이면/면')} 아직 주전급인데 매 경기 풀로 뛰게 하는 건 욕심 같기도 하고. 다들 어떻게 생각함?`,
     comments: () => [
       { text: `큰 경기에만 쓰면 됨. 그게 고급 활용임` },
       { text: `본인이 뛰겠다는데 누가 말리냐` },
@@ -2143,11 +2145,14 @@ export const DRAMATIC_COMEBACK_TEMPLATES: readonly CommunityPostTemplate[] = [
 ];
 
 /** 17. Youth Graduate Debut & Touchline Tactics */
+/** Young and not yet among the best: a man of OVR 85, or past 23, is no unknown any more */
+const stillAProspect = (c: CommunityTemplateContext): boolean => c.playerOvr < 85 && c.playerAge <= 23;
+
 export const YOUTH_DEBUT_TEMPLATES: readonly CommunityPostTemplate[] = [
   {
     id: 'yd-1',
-    // "a first-team player at last" is news in his first weeks only
-    fits: (c) => (c.playerApps ?? 0) <= 6,
+    // "a first-team player at last" is news in his first weeks only, and never about an established star
+    fits: (c) => (c.playerApps ?? 0) <= 6 && stillAProspect(c),
     boardTag: '개념글',
     title: (c) => `우리 유스 ${c.player}(${c.playerAge}세) 이제 진짜 1군 선수네 ㅠㅠ`,
     body: (c) =>
@@ -2160,7 +2165,8 @@ export const YOUTH_DEBUT_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'yd-2',
-    fits: (c) => c.playerPlayedLast !== false,
+    // a promise for later: not for a man who is already among the best, or past the age of promise
+    fits: (c) => c.playerPlayedLast !== false && stillAProspect(c),
     boardTag: '경기후기',
     title: (c) => `${c.club} 유스 출신 ${c.player}(${c.playerAge}세) 요즘 움직이는 거 봤음?`,
     body: (c) =>
@@ -2172,7 +2178,7 @@ export const YOUTH_DEBUT_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'yd-3',
-    fits: (c) => c.playerPlayedLast !== false,
+    fits: (c) => c.playerPlayedLast !== false && stillAProspect(c),
     boardTag: '실시간',
     title: (c) => `유스 ${c.player}(${c.playerAge}세) 크는 속도 봐라… 곧 주전이다`,
     body: () =>
@@ -2184,11 +2190,11 @@ export const YOUTH_DEBUT_TEMPLATES: readonly CommunityPostTemplate[] = [
   },
   {
     id: 'yd-4',
-    fits: (c) => (c.playerApps ?? 7) >= 7,
+    fits: (c) => (c.playerApps ?? 7) >= 7 || !stillAProspect(c),
     boardTag: '개념글',
     title: (c) => `${c.player}(${c.playerAge}세) 우리 유스 출신인 거 까먹는 사람 많더라`,
     body: (c) =>
-      `올 시즌 벌써 ${c.playerApps ?? 7}경기. 하도 자연스럽게 뛰어서 사 온 선수인 줄 아는 사람이 있음`,
+      `${(c.playerApps ?? 7) >= 7 ? `올 시즌 벌써 ${c.playerApps ?? 7}경기. ` : ''}하도 자연스럽게 뛰어서 사 온 선수인 줄 아는 사람이 있음`,
     comments: () => [
       { text: `유스 경기 때 음료수 사주던 아저씨들 뿌듯하겠네` },
       { text: `이적료 0원이라는 게 제일 무섭다` },
@@ -2339,7 +2345,7 @@ export const TICKET_SELLOUT_TEMPLATES: readonly CommunityPostTemplate[] = [
     boardTag: '실시간',
     title: (c) => `${c.club} 시즌권 대기 줄이 경기장 한 바퀴라는데 진짜임??`,
     body: (c) =>
-      `지금 ${c.rank}위 팀 표가 이렇게 귀할 일이냐 ㅋㅋ 해외에서 비행기 타고 오는 사람도 있다던데 구단 티켓 담당자 요즘 싱글벙글하겠네`,
+      `${c.inEurope ? '챔스 팀이라고 해도' : `지금 ${c.rank}위 팀`} 표가 이렇게 귀할 일이냐 ㅋㅋ 해외에서 비행기 타고 오는 사람도 있다던데 구단 티켓 담당자 요즘 싱글벙글하겠네`,
     comments: () => [
       { text: `개막 전에 시즌권 안 끊은 과거의 나 반성해라 ㅠㅠ` },
       { text: `그 돈으로 선수 한 명만 더 데려오자` },

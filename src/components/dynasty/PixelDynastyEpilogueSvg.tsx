@@ -6,7 +6,6 @@ import {
   type MatchSpriteArtInput,
   type MatchSpritePlayer,
 } from '../../engine/matchSpriteArt';
-import { resolvePitchKitPalette } from '../../engine/pitchPixelSprites';
 import type { AppearanceInputPlayer } from '../../engine/playerAppearanceEngine';
 import { ManagerFigure, MatchPlayerFigure, type ManagerFigureProps } from '../common/MatchFigures';
 import { guardClubKitContrast, type ManagerPoseId } from '../common/PixelManagerAvatar';
@@ -356,9 +355,9 @@ function Pitch({ y, h = 118 - y, a, b, stripe = 20, line = true }: {
   );
 }
 
-type FbPose = 'stand' | 'arms_up' | 'lift' | 'back' | 'run' | 'reach' | 'slide' | 'dive';
+type FbPose = 'stand' | 'arms_up' | 'lift' | 'back' | 'run' | 'reach' | 'slide' | 'dive' | 'sit';
 /** Every footballer here is a frame of the match sprite, so one team is one size in one kit. */
-const FB_POSES: Record<FbPose, Pick<MatchSpriteArtInput, 'action' | 'frame' | 'view'>> = {
+const FB_POSES: Record<FbPose, Pick<MatchSpriteArtInput, 'action' | 'frame' | 'view' | 'faceMood'>> = {
   stand: { action: 'idle', view: 0 },
   arms_up: { action: 'celebrate', frame: 7 },
   // both hands up beside his head: whatever he holds is drawn at one of them, 8 units out and 18 over his feet
@@ -368,6 +367,8 @@ const FB_POSES: Record<FbPose, Pick<MatchSpriteArtInput, 'action' | 'frame' | 'v
   reach: { action: 'walk_scan' },
   slide: { action: 'celebrate_knee_slide', frame: 3 },
   dive: { action: 'gk_dive', frame: 3 },
+  // down on the grass after the whistle
+  sit: { action: 'slip_sit_fall', frame: 3, view: 1, faceMood: 'dejected' },
 };
 
 function Footballer({
@@ -1311,12 +1312,12 @@ function SceneParade({ uid, primary, secondary, mgr, trophies }: SceneCtx) {
       <rect x={212} y={88} width={3} height={3} fill="#fef08a" />
       {/* Players & trophies on the top deck */}
       {deckTrophies.map((v, i) => (
-        <Trophy key={`${v}-${i}`} variant={v} cx={[80, 108, 136, 164, 192][i] + 14} base={51} s={0.5} />
+        <Trophy key={`${v}-${i}`} variant={v} cx={[80, 108, 136, 164, 192][i] + 5} base={51} s={0.5} />
       ))}
       {[80, 108, 136, 164, 192].map((px, i) => (
-        <Footballer key={px} x={px + 4.5} footY={69} pose={i < deckTrophies.length ? 'lift' : 'arms_up'} kit={primary} trim={secondary} extra={i} />
+        <Footballer key={px} x={px - 4.5} footY={69} pose={i < deckTrophies.length ? 'lift' : 'arms_up'} kit={primary} trim={secondary} extra={i} />
       ))}
-      <ManagerFigure {...mgr} x={209.5} footY={67} scale={0.5} shadow={false} />
+      <ManagerFigure {...mgr} x={208} footY={67} scale={0.5} shadow={false} />
       <Confetti seed={`pp-cf-${uid}`} n={40} x0={10} x1={270} y0={30} y1={100} colors={['#fde047', primary, '#ffffff', secondary, '#fb7185']} />
     </g>
   );
@@ -1856,16 +1857,20 @@ function SceneBatonPass({ uid, primary, secondary, mgr, cast }: SceneCtx) {
       {/* Fourth official holding up the substitution board (green up / red down pixel matrix) */}
       <Shadow x={204} y={103} w={16} opacity={0.5} />
       <Footballer x={212} footY={103.5} pose="lift" kit="#334155" trim="#94a3b8" shorts="#0f172a" extra={4} />
-      <rect x={198} y={66} width={28} height={14} fill={O} />
-      <rect x={199} y={67} width={26} height={12} fill="#090d16" />
+      <rect x={198} y={59} width={28} height={14} fill={O} />
+      <rect x={199} y={60} width={26} height={12} fill="#090d16" />
+      {/* the two grips he holds it by, down to his hands */}
+      {[204, 219].map((gx) => (
+        <rect key={gx} x={gx} y={73} width={1} height={11} fill="#94a3b8" />
+      ))}
       {/* Red outgoing indicator */}
-      <rect x={202} y={70} width={8} height={2} fill="#ef4444" />
-      <rect x={204} y={72} width={4} height={4} fill="#ef4444" />
-      <rect x={205} y={76} width={2} height={1} fill="#ef4444" />
+      <rect x={202} y={63} width={8} height={2} fill="#ef4444" />
+      <rect x={204} y={65} width={4} height={4} fill="#ef4444" />
+      <rect x={205} y={69} width={2} height={1} fill="#ef4444" />
       {/* Green incoming indicator */}
-      <rect x={215} y={70} width={2} height={1} fill="#22c55e" className="dynEpi-tw1" />
-      <rect x={214} y={71} width={4} height={4} fill="#22c55e" className="dynEpi-tw1" />
-      <rect x={212} y={75} width={8} height={2} fill="#22c55e" className="dynEpi-tw1" />
+      <rect x={215} y={63} width={2} height={1} fill="#22c55e" className="dynEpi-tw1" />
+      <rect x={214} y={64} width={4} height={4} fill="#22c55e" className="dynEpi-tw1" />
+      <rect x={212} y={68} width={8} height={2} fill="#22c55e" className="dynEpi-tw1" />
       {/* The armband is held at both ends: drawn first, so both hands close over it */}
       <g data-armband transform={`translate(${band.x} ${band.y})`}>
         <rect width={band.w} height={4} fill={O} />
@@ -1890,34 +1895,6 @@ function SceneBatonPass({ uid, primary, secondary, mgr, cast }: SceneCtx) {
 /** 16. 우천 속 결승전 석패의 여운: 폭우·원거리 번개·은메달·고개 숙인 주장·위로하러 다가가는 감독 */
 function SceneRainyFinalTears({ uid, primary, secondary, rival, mgr }: SceneCtx) {
   const guarded = guardClubKitContrast(primary, secondary);
-  // the captain on his knees, head down, hands in his lap (11x14)
-  const kneeler = bitmapToRects(
-    [
-      '....OOO....',
-      '...OHHHO...',
-      '...OHHHO...',
-      '...OHHHO...',
-      '..OOSSSOO..',
-      '.OKKOOOKKO.',
-      'OKKKKkKKKKO',
-      'OKKOKkKOKKO',
-      'OSSOKKKOSSO',
-      '.OSSOKOSSO.',
-      '..OSSSSSO..',
-      '.OWWOOOWWO.',
-      'OWWWWOWWWWO',
-      'OLLLOOOLLLO',
-    ],
-    {
-      O,
-      H: '#1e1b18',
-      S: '#e2b48d',
-      K: guarded.primary,
-      k: guarded.secondary,
-      W: resolvePitchKitPalette(primary, secondary, false, 'epilogue').bottomMain,
-      L: guarded.primary,
-    },
-  );
   return (
     <g>
       <Sky
@@ -1972,9 +1949,9 @@ function SceneRainyFinalTears({ uid, primary, secondary, rival, mgr }: SceneCtx)
       <rect x={144} y={104} width={4} height={1} fill="#475569" />
       <rect x={147} y={103} width={3} height={3} fill="#e2e8f0" />
       <rect x={148} y={103} width={1} height={1} fill="#ffffff" className="dynEpi-tw1" />
-      {/* Kneeling captain in the rain */}
+      {/* The captain sat down in the rain */}
       <Shadow x={118} y={105} w={20} opacity={0.6} />
-      <Px rects={kneeler} x={120} y={85} s={1.5} />
+      <Footballer x={126} footY={106} pose="sit" kit={primary} trim={secondary} extra={3} />
       {/* Manager stepping over to console the captain */}
       <Shadow x={90} y={104} w={16} opacity={0.55} />
       <ManagerFigure {...mgr} x={98} footY={104} scale={0.5} shadow={false} />

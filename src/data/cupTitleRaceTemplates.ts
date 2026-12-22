@@ -581,7 +581,7 @@ const CUP_UP_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
   ],
   rival: [
     (c) => `${c.opp} 팬인데 할 말이 없다… 오늘은 인정`,
-    () => `우리 감독 오늘 선발 보고 이미 불안했음 ㅠㅠ`,
+    (c) => `${c.opp} 팬인데 선발 명단 보고 이미 불안했음 ㅠㅠ`,
     (c) => `${c.oppStar} 오늘 뭐 했냐 진짜… 제일 필요할 때 안 보이네`,
     () => `운 좋게 이긴 거 가지고 너무 좋아하지 마라 ㅋ`,
     () => `단판이라 그런 거임. 다음에 다시 붙자`,
@@ -679,7 +679,7 @@ const CUP_NEUTRAL_LINES: Record<StoryCommentVoice, readonly CupC[]> = {
   ],
   rival: [
     (c) => `${c.loser} 팬인데 오늘 경기 그냥 지우고 싶다…`,
-    () => `우리 감독 오늘 선발 왜 그렇게 냈냐 진짜`,
+    (c) => `${c.loser} 감독 오늘 선발 왜 그렇게 냈냐 진짜`,
     (c) => `${c.winner} 상대로 이걸 지냐… 할 말이 없다`,
     () => `리그에서 잘하면 뭐 하냐 컵에서 이렇게 무너지는데`,
     (c) => `${c.loser} 게시판 새 글이 안 올라옴 ㅠㅠ`,

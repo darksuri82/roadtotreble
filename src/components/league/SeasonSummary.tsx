@@ -86,7 +86,7 @@ import {
   findAnnouncedBuyout,
   shownBaseGateM,
 } from '../../engine/offseasonEngine';
-import { formatDecimal1, formatOddsMultiplier, formatOddsPct, formatSignedEuroM, round1 } from '../../utils/numberFormat';
+import { formatDecimal1, formatOddsMultiplier, formatOddsPct, formatSignedEuroM, keepDotsLeading, round1 } from '../../utils/numberFormat';
 import { starterAverageOvr } from '../../utils/teamOvr';
 import {
   buildPlayerCompetitionBreakdown,
@@ -1030,7 +1030,7 @@ export function SeasonSummary() {
                             const uclPart = uclLabel && uclLabel !== '미진출' && uclLabel !== '진행 중' ? ` · UCL ${uclLabel}` : '';
                             const cupPart = wonCup ? ` · ${season.cup?.meta.koreanName ?? '자국 컵'} 우승` : '';
                             const line = `${leaguePart}${cupPart}${uclPart}`;
-                            return `${josa(line, '으로/로')} 시즌 마무리`;
+                            return keepDotsLeading(`${josa(line, '으로/로')} 시즌 마무리`);
                           })()
                         : getNonUclSeasonHeadline({
                             leagueName: league.koreanName,
@@ -1048,7 +1048,7 @@ export function SeasonSummary() {
               <strong className="text-white">{state.userClub.name}</strong> (
               {formatManagerTitle(state.manager.name)}) · {season.totalRounds}R 최종{' '}
               <strong className="text-emerald-300">
-                {userRow.points}점 ({userRow.won}승 {userRow.drawn}무{' '}
+                {userRow.points}점 ({userRow.won}승 {userRow.drawn}무{'\u00A0'}
                 {userRow.lost}패, 득실{'\u00A0'}
                 {userRow.goalDifference >= 0
                   ? `+${userRow.goalDifference}`
@@ -2142,7 +2142,7 @@ export function SeasonSummary() {
         const inSeasonAcademyEvents = filterInSeasonAcademyEvents(
           season.academyGrowthEvents,
           currentSeasonNumber,
-        );
+        ).filter((ev) => ev.newOvr > ev.oldOvr);
         const inSeasonMatchYouthEvents = filterInSeasonYouthMatchEvents(
           season.youthMatchGrowthEvents,
           currentSeasonNumber,

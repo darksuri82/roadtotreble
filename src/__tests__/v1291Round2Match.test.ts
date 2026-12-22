@@ -16,6 +16,7 @@ import { calculateChemistry, calculateTeamRatings } from '../engine/chemistryEng
 import { coverUnavailableStarters, listMatchFitPlayers } from '../engine/conditionEngine';
 import { ACTIVE_PLAYERS } from '../engine/dataLoader';
 import { USER_CLUB_ID } from '../engine/matchEngine';
+import { createMatchdayRoomWorld } from '../engine/matchdayRoomEngine';
 import { settleShootoutKickers } from '../engine/matchSubjects';
 import { buildHumanMatchSetup, mpHumanClubId } from '../engine/mpLeagueEngine';
 import { kickoffMpH2H, resolveMpH2HFullInstant, secondHalfMpH2H } from '../engine/mpLeagueH2H';
@@ -117,6 +118,28 @@ afterEach(() => {
 const starOf = (s: GameState) => s.starters.findIndex((p) => p?.position === 'FW');
 
 describe('2-newbie-1: a man who is out neither starts nor comes on', () => {
+  it('nor does he talk in the locker room before kick-off: his cover sits there', () => {
+    const slot = starOf(base) < 8 ? starOf(base) : 1;
+    const star = base.starters[slot]!;
+    const state = hurt(base, { [star.id]: injuryOf(5) });
+    const world = createMatchdayRoomWorld({
+      state,
+      opponentClub: base.season!.clubs.find((c) => !c.isUser)!,
+      opponentRoster: [],
+      isHome: true,
+      competitionLabel: '프리미어리그',
+      roundLabel: '5라운드',
+    });
+    const names = world.npcs.filter((n) => n.role === 'user_starter').map((n) => n.name);
+    const { covers } = coverUnavailableStarters({
+      starters: state.starters, bench: state.bench, conditionMap: state.season!.playerConditions,
+      formation: state.formation, managerTraitId: state.manager.traitId,
+    });
+    expect(names).toHaveLength(8);
+    expect(names).not.toContain(star.name);
+    expect(names).toContain(covers[0]!.inPlayer!.name);
+  });
+
   it('one-match skips: a bench man starts for him, the hurt bench man stays off, my own eleven is kept', () => {
     const slot = starOf(base);
     const star = base.starters[slot]!;

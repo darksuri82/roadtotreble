@@ -816,7 +816,7 @@ export function buildDynastyEpilogueChapters(
           caption = pick(
             [
               `시즌 ${s.seasonNumber} ${s.cupName} 결승, ${josa(opp, '와/과')} 맞선 밤. 연장 끝에 ${sc}, 자정이 가까워서야 컵을 들었다.`,
-              `90분으로 끝나지 않은 시즌 ${s.seasonNumber} ${s.cupName} 결승. 연장까지 뛰어 ${josa(sc, '으로/로')} 이긴 ${club} 선수들은 잔디에 그대로 드러누웠다.`,
+              `90분으로 끝나지 않은 시즌 ${s.seasonNumber} ${s.cupName} 결승. 연장까지 뛰어 ${josa(sc, '으로/로')} 이긴 ${club} 선수들은 두 팔을 들고 관중석으로 달려갔다.`,
               `다리가 풀리는 연장전 끝에 ${josa(opp, '을/를')} ${josa(sc, '으로/로')} 꺾은 시즌 ${s.seasonNumber}. ${josa(s.cupName, '은/는')} 끝까지 뛴 쪽이 가져갔다.`,
             ],
             `${seed}-cnc-${s.seasonNumber}`,
