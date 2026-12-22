@@ -288,6 +288,6 @@ describe('v12.66.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['조사', '극장골', '패치노트']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('읽기 쉬운 기록');
+    expect(systemGuideSrc).toContain('다른 구단끼리의 이적도 실제 명단에 남습니다');
   });
 });

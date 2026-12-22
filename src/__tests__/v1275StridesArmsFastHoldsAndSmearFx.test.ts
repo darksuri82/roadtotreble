@@ -351,7 +351,7 @@ describe('v12.75.0 release', () => {
     for (const label of ['조깅', '전력 질주', '보폭', '발 미끄러짐', '강슛', '다이빙 캐치', '무릎 슬라이딩', '2배속', '스미어', '블록']) {
       expect(note).toContain(label);
     }
-    expect(systemGuideSrc).toContain('넓어진 보폭 · 강슛 팔 · 2배속 멈춤 · 굵은 스미어');
+    expect(systemGuideSrc).toContain('4배속에는 없습니다');
     for (const src of [whatsNewSrc]) expect(src).not.toMatch(/backdrop-blur|zoom:|neon/);
   });
 });

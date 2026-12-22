@@ -29,6 +29,7 @@ import {
   PROTECTED_STAMINA_OVERRIDE_THRESHOLD,
 } from '../../types/tactics';
 import { AttributeRoutesGuideContent } from '../guide/AttributeRoutesGuideContent';
+import { GuideRule, GuideRules } from '../guide/GuideRules';
 import { InjuryMoraleGuideContent } from '../guide/InjuryMoraleGuideContent';
 
 type TacticsGuideTab = 'tactics' | 'condition' | 'attributes';
@@ -87,12 +88,8 @@ function TacticsGuideModalInner({
         <div className="modal-header shrink-0 sm:px-5">
           <div className="min-w-0">
             <h2 className="modal-title">
-              통합 전술 · 시너지 · 부상/사기 · 세부 능력치 도감
+              전술 도감
             </h2>
-            <p className="hidden sm:block mt-1 text-[11px] text-slate-400">
-              통합 전술 수싸움 원리, {FORMATION_LIST.length}종 포메이션, 4원칙
-              시너지 &amp; 감독 궁합, 하프타임 상대 감독 대응을 안내합니다.
-            </p>
           </div>
           <button
             type="button"
@@ -119,7 +116,7 @@ function TacticsGuideModalInner({
               <Compass className="hidden sm:block h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
                 <span className="sm:hidden">전술·시너지</span>
-                <span className="hidden sm:inline">통합 전술 &amp; 시너지</span>
+                <span className="hidden sm:inline">전술과 시너지</span>
               </span>
             </button>
             <button
@@ -148,8 +145,8 @@ function TacticsGuideModalInner({
             >
               <Radar className="hidden sm:block h-3.5 w-3.5 shrink-0" />
               <span className="truncate">
-                <span className="sm:hidden">능력치·루트</span>
-                <span className="hidden sm:inline">세부 능력치 &amp; 득점 루트</span>
+                <span className="sm:hidden">능력치·득점</span>
+                <span className="hidden sm:inline">세부 능력치와 득점</span>
               </span>
             </button>
           </div>
@@ -166,266 +163,175 @@ function TacticsGuideModalInner({
             <AttributeRoutesGuideContent />
           ) : (
             <>
-              {/* Section 1: Unified 2-Stage Tactical Matchup */}
+              {/* Section 1: how a tactic works */}
               <section className="space-y-2.5">
-                <div className="hud-title text-[13px]">
-                  1. 현실 축구형 통합 전술 수싸움 (2단계 평가)
-                </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      1단계 · 내부 전술 완성도 (0~100%)
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      선택한 전술을 현재{' '}
-                      <strong className="text-slate-200">
-                        포메이션×전술 구조(35%) · 선발 11인 세부 능력치/스타일(45%) ·
-                        감독 스타일/OVR(20%)
-                      </strong>
-                      로 얼마나 구현할 수 있는지 평가합니다. 스쿼드와 맞지 않는
-                      억지 전술은 수행력이 하락합니다.
-                    </p>
+                <div className="hud-title text-[13px]">1. 전술이 통하는 방식</div>
+                <GuideRules>
+                  <GuideRule name="전술 완성도">
+                    포메이션이 전술과 맞는지 35%, 선발 11명의 능력치와 스타일 45%, 감독 20%로 매깁니다. 스쿼드와 안 맞는 전술은
+                    그만큼 덜 통합니다.
+                  </GuideRule>
+                  <GuideRule name="다섯 구역 싸움">
+                    중원, 측면, 뒷공간, 박스, 압박 다섯 곳에서 맞붙습니다. 앞선 구역이 많을수록 우리 전력과 점유율이 오르고 찬스가
+                    늘어납니다.
+                  </GuideRule>
+                </GuideRules>
+                <div className="grid grid-cols-3 gap-1.5 text-center text-[11px] tabular-nums">
+                  <div className="rounded-md bg-canvas px-2 py-1.5">
+                    <div className="text-slate-400">공격·중원·수비</div>
+                    <div className="font-mono font-bold text-slate-100">각 ±2.9</div>
                   </div>
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      2단계 · 5대 경기 구역 맞대결
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      양 팀의 전체 라인업이{' '}
-                      <strong className="text-slate-200">
-                        중원 주도권 · 측면 공간 · 뒷공간·전환 · 박스·공중볼 · 압박·탈압박
-                      </strong>{' '}
-                      5개 구역에서 부딪혀 A/M/D(각 ±2.9), 임계치 xG(최대 +{ZONE_XG_BONUS_MAX}),
-                      상대 xG 억제(최대 -{ZONE_OPP_XG_PENALTY_MAX}), 점유율(구역 우세만큼)에 직접 반영됩니다.
-                    </p>
+                  <div className="rounded-md bg-canvas px-2 py-1.5">
+                    <div className="text-slate-400">우리 xG</div>
+                    <div className="font-mono font-bold text-emerald-300">최대 +{ZONE_XG_BONUS_MAX}</div>
+                  </div>
+                  <div className="rounded-md bg-canvas px-2 py-1.5">
+                    <div className="text-slate-400">상대 xG</div>
+                    <div className="font-mono font-bold text-emerald-300">최대 -{ZONE_OPP_XG_PENALTY_MAX}</div>
                   </div>
                 </div>
               </section>
 
-              {/* Section 2: 9 Formations Overview */}
+              {/* Section 2: Formations Overview */}
               <section className="space-y-2.5">
                 <div className="hud-title hud-title--sky text-[13px] tabular-nums">
-                  2. {FORMATION_LIST.length}종 포메이션 전술 특성
+                  2. 포메이션 {FORMATION_LIST.length}종
                 </div>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-3 text-[11px]">
                   {FORMATION_LIST.map((f) => (
-                    <div
-                      key={f.id}
-                      className="rounded-lg border border-line bg-canvas p-2.5 space-y-1"
-                    >
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="min-w-0 font-extrabold text-white">
-                          {f.name}
-                        </span>
-                        <span className="hud-chip shrink-0 text-emerald-300">
-                          {f.shortTag}
-                        </span>
+                    <div key={f.id} className="rounded-md bg-canvas p-2.5 space-y-1">
+                      <div className="flex items-baseline justify-between gap-1.5">
+                        <span className="min-w-0 font-extrabold text-white">{f.name}</span>
+                        <span className="shrink-0 font-semibold text-emerald-300">{f.shortTag}</span>
                       </div>
-                      <p className="text-[10.5px] text-slate-400 leading-snug">
-                        {f.strengthSummary}
-                      </p>
+                      <p className="text-[11px] text-slate-400 leading-snug">{f.strengthSummary}</p>
                     </div>
                   ))}
                 </div>
               </section>
 
-              {/* Section 3: Strict 4-Pillar Synergy & Separated Manager Compatibility */}
+              {/* Section 3: Synergy lines & manager fit */}
               <section className="space-y-2.5">
-                <div className="hud-title hud-title--gold text-[13px]">
-                  3. 선수 시너지 4원칙 (2/4/8선 → +1/+2/+3) &amp; 감독 궁합 ★+1
+                <div className="hud-title hud-title--gold text-[13px]">3. 시너지 네 가지와 감독 궁합</div>
+                <p className="text-[11px] text-slate-300">
+                  붙어 선 두 선수가 아래 조건에 맞으면 선이 하나씩 이어집니다. 한 선수에게 2 / 4 / 8선이 모이면 OVR이{' '}
+                  <strong className="text-emerald-300">+1 / +2 / +3</strong> 오릅니다.
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-[11px]">
+                  <div className="rounded-md bg-canvas p-2.5">
+                    <div className="font-bold text-emerald-300">같은 팀 · 전 소속팀</div>
+                    <p className="mt-0.5 text-slate-400">지금 같은 팀이거나, 예전에 1군에서 같은 팀 유니폼을 입은 사이</p>
+                  </div>
+                  <div className="rounded-md bg-canvas p-2.5">
+                    <div className="font-bold text-sky-300">같은 국적</div>
+                    <p className="mt-0.5 text-slate-400">국적이 같은 선수끼리</p>
+                  </div>
+                  <div className="rounded-md bg-canvas p-2.5">
+                    <div className="font-bold text-amber-300">스타일 궁합</div>
+                    <p className="mt-0.5 text-slate-400">
+                      {COMPLEMENTARY_STYLE_PAIRS.slice(0, 2)
+                        .map(([s1, s2]) => `${PLAYSTYLES[s1]?.shortName ?? s1}↔${PLAYSTYLES[s2]?.shortName ?? s2}`)
+                        .join(', ')}
+                      처럼 서로 돕는 스타일 ({COMPLEMENTARY_STYLE_PAIRS.length}쌍)
+                    </p>
+                  </div>
+                  <div className="rounded-md bg-canvas p-2.5">
+                    <div className="font-bold text-purple-300">엘리트</div>
+                    <p className="mt-0.5 text-slate-400">둘 다 기본 OVR {ELITE_PAIR_MIN_OVR} 이상</p>
+                  </div>
                 </div>
-                <div className="rounded-lg border border-line bg-canvas p-3.5 space-y-3 text-[11px]">
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <div className="rounded-md bg-panel p-2.5 space-y-1">
-                      <div className="font-bold text-emerald-300">
-                        ① 같은 팀 · 전 소속팀 (1선)
-                      </div>
-                      <p className="text-slate-400">
-                        현재 동일 소속 구단 또는 과거 공식 1군 커리어상 같은 구단
-                        인연 시 연결됩니다.
-                      </p>
-                    </div>
-                    <div className="rounded-md bg-panel p-2.5 space-y-1">
-                      <div className="font-bold text-sky-300">
-                        ② 같은 국적 (1선)
-                      </div>
-                      <p className="text-slate-400">
-                        인접 슬롯에 동일 국적 선수를 배치하면 국적 케미선이
-                        연결됩니다.
-                      </p>
-                    </div>
-                    <div className="rounded-md bg-panel p-2.5 space-y-1">
-                      <div className="font-bold text-amber-300">
-                        ③ 스타일 궁합 (1선)
-                      </div>
-                      <p className="text-slate-400">
-                        {COMPLEMENTARY_STYLE_PAIRS.slice(0, 2)
-                          .map(([s1, s2]) => `${PLAYSTYLES[s1]?.shortName ?? s1}↔${PLAYSTYLES[s2]?.shortName ?? s2}`)
-                          .join(', ')}{' '}
-                        등 서로 보완하는 스타일이 붙으면 연결됩니다.
-                      </p>
-                    </div>
-                    <div className="rounded-md bg-panel p-2.5 space-y-1">
-                      <div className="font-bold text-purple-300">
-                        ④ 엘리트 페어 OVR {ELITE_PAIR_MIN_OVR}+ (1선)
-                      </div>
-                      <p className="text-slate-400">
-                        인접한 두 선수 모두 기본 OVR {ELITE_PAIR_MIN_OVR} 이상일
-                        때 엘리트 시너지선이 연결됩니다.
-                      </p>
-                    </div>
-                  </div>
 
-                  <div className="border-t border-line pt-3 leading-relaxed text-slate-300">
-                    <strong className="text-amber-300">
-                      ★ 감독 궁합 &amp; 철학 (독립 보정):
-                    </strong>{' '}
-                    선수 시너지(2/4/8선 → 최대 +3)와 별개로 감독 궁합 일치 선수
-                    모두 <strong className="text-emerald-300">+1</strong>(개인
-                    최대 총 +4 · 노란 별 ★ 표시)을 받습니다. 전술형 감독은 그룹별
-                    목표 인원({getPhilosophyTargetSummary('builder')})과 ★추천 전술에 따라 팀 A/M/D가 실시간 상승하며,
-                    스페셜리스트 감독은 포지션·하프타임·교체·빅매치·언더독·세트피스에서
-                    고유 특색을 발휘합니다.
-                  </div>
+                <GuideRules>
+                  <GuideRule name={<span className="text-amber-300">★ 감독 궁합</span>}>
+                    감독과 맞는 선수는 OVR이 <strong className="text-emerald-300">+1</strong> 더 오릅니다. 시너지와 합치면 한 선수에
+                    최대 +4입니다.
+                  </GuideRule>
+                  <GuideRule name="전술형 감독">
+                    맞는 선수가 목표 인원({getPhilosophyTargetSummary('builder')})에 가까울수록 팀 전력이 오릅니다. ★ 추천 전술까지
+                    쓰면 더 큽니다.
+                  </GuideRule>
+                  <GuideRule name="스페셜리스트 감독">
+                    하프타임, 교체, 강팀전, 세트피스처럼 정해진 상황에서 강해집니다.
+                  </GuideRule>
+                </GuideRules>
 
-                  <div className="border-t border-line pt-3">
-                    <div className="mb-1.5 text-[11px] font-bold tabular-nums text-slate-300">
-                      스타일 궁합 전체 조합 ({COMPLEMENTARY_STYLE_PAIRS.length}쌍)
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {COMPLEMENTARY_STYLE_PAIRS.map(([s1, s2], i) => (
-                        <span
-                          key={i}
-                          className="hud-chip"
-                        >
-                          <span className="text-emerald-300">
-                            {PLAYSTYLES[s1]?.shortName ?? s1}
-                          </span>
-                          <span className="text-slate-500">+</span>
-                          <span className="text-sky-300">
-                            {PLAYSTYLES[s2]?.shortName ?? s2}
-                          </span>
-                        </span>
-                      ))}
-                    </div>
+                <div>
+                  <div className="mb-1.5 text-[11px] font-bold tabular-nums text-slate-300">
+                    스타일 궁합 전체 ({COMPLEMENTARY_STYLE_PAIRS.length}쌍)
                   </div>
+                  <ul className="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] sm:grid-cols-3">
+                    {COMPLEMENTARY_STYLE_PAIRS.map(([s1, s2], i) => (
+                      <li key={i} className="min-w-0 truncate text-slate-400">
+                        <span className="text-emerald-300">{PLAYSTYLES[s1]?.shortName ?? s1}</span>
+                        {' + '}
+                        <span className="text-sky-300">{PLAYSTYLES[s2]?.shortName ?? s2}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </section>
 
-              {/* Section 4: AI Managers & Halftime Mind-Games */}
+              {/* Section 4: Opposing managers & half time */}
               <section className="space-y-2.5">
-                <div className="hud-title hud-title--crimson text-[13px]">
-                  4. 상대 감독 역량(OVR) &amp; 하프타임 실시간 수싸움
-                </div>
-                <div className="rounded-lg border border-line bg-canvas p-3 text-[11px] text-slate-400 space-y-1.5 leading-relaxed">
-                  <p>
-                    • 유럽 5대 리그 {clubCount}구단, UCL {uclExtCount}구단, 명예의
-                    전당 {historicalCount}팀 전부에 실제 감독의{' '}
-                    <strong className="text-slate-200">
-                      지휘력 OVR(70~99)
-                    </strong>
-                    과 <strong className="text-slate-200">전술 스타일</strong>이
-                    적용됩니다.
-                  </p>
-                  <p>
-                    • 하프타임에 상대 감독도 전반 스코어·xG·5대 구역 열세를
-                    읽고{' '}
-                    <strong className="text-slate-200">
-                      포메이션 전환 · 전술 변경 · 벤치 교체(최대 2명)
-                    </strong>
-                    를 능동적으로 시도합니다. 명장(OVR 88+)일수록 날카롭고 적극적인
-                    카운터를 날립니다.
-                  </p>
-                  <p>
-                    • 수석코치의 하프타임 조언은{' '}
-                    <strong className="text-slate-200">
-                      전반 데이터 기준의 유력한 관점
-                    </strong>
-                    이며, 상대 감독이 후반에 역으로 전술을 비틀 수 있으므로 100%
-                    확정 정답이 아닙니다.
-                  </p>
-                </div>
+                <div className="hud-title hud-title--crimson text-[13px]">4. 상대 감독과 하프타임</div>
+                <GuideRules>
+                  <GuideRule name="상대 감독">
+                    5대 리그 {clubCount}구단, UCL {uclExtCount}구단, 역대 강팀 {historicalCount}팀에 실제 감독이 있습니다. 지휘력(70~99)과
+                    즐겨 쓰는 전술이 저마다 다릅니다.
+                  </GuideRule>
+                  <GuideRule name="상대의 하프타임">
+                    밀리는 팀은 포메이션이나 전술을 바꾸고 최대 2명을 교체합니다. 지휘력 88 이상이면 더 과감합니다.
+                  </GuideRule>
+                  <GuideRule name="수석코치 조언">
+                    전반 기록만 보고 하는 말입니다. 상대가 후반에 판을 바꾸면 빗나가기도 합니다.
+                  </GuideRule>
+                </GuideRules>
               </section>
 
               {/* Section 5: Player-Centric Tactics */}
               <section className="space-y-2.5">
                 <div className="hud-title hud-title--sky text-[13px] tabular-nums">
-                  5. 선수 중심 전술 ({PLAYER_ROLE_IDS.length}종 개별 역할 · 중심축 · 세트피스 · 교체 정책)
+                  5. 선수 중심 전술 (역할 {PLAYER_ROLE_IDS.length}종)
                 </div>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 text-[11px]">
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      개별 역할 (최대 {MAX_INDIVIDUAL_ROLES}명) &amp; 2단계 적합도
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      핵심 능력치(65%) + 보조 능력치(35%)로 <strong className="text-slate-200">S~D 등급</strong>을 산출하며, 핵심 스탯이{' '}
-                      <strong className="text-rose-300">{BOTTLENECK_THRESHOLD} 미만</strong>이면 결함 페널티가 적용됩니다. 플레이스타일 친화(
-                      <strong className="text-emerald-300">+{PLAYSTYLE_AFFINITY_BONUS}</strong>)·상충(
-                      <strong className="text-rose-300">{PLAYSTYLE_CONFLICT_PENALTY}</strong>)과 포지션 적합도가 함께 반영됩니다.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      IP/OOP 트레이드오프 &amp; 조합 시너지
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      모든 역할은 공격(IP) 이득과 수비·체력(OOP) 부담이 공존합니다.{' '}
-                      <strong className="text-emerald-300">오버래핑 WB + 홀딩 앵커/커버링 CB</strong>는 뒷공간 노출을 60% 상쇄하지만, 커버 없이 양쪽 오버래핑을 동시에 쓰면 역습 경고가 발동합니다.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      상대 대면 매치업 &amp; 팀 중심축 (최대 1명)
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      경기 전 <strong className="text-slate-200">실제 상대 선발 11명</strong>과 내 역할·중심축을 실시간 대조합니다. 공격 중심축(피니시/플레이메이킹/측면 크랙)은 체력 소모가 +15% 늘어나며 상대 명장의 집중 마크 대상이 될 수 있습니다. 수비 중심축 <strong className="text-sky-300">라인 지휘</strong>(골키퍼도 가능 · +6%)와 <strong className="text-sky-300">방파제</strong>(+12%)는 덜 지치고 전담 마크를 받지 않습니다.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      세트피스 전담 키커 &amp; 교체 운용 정책
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      <strong className="text-slate-200">PK · 직접 FK · 코너킥</strong> TOP 3 추천 키커를 한 번에 지정할 수 있습니다. 교체 정책은 빈도(보수적/밸런스/적극)·우선순위(체력/승부수/유스) 및{' '}
-                      <strong className="text-emerald-300">보호 잠금(최대 {MAX_PROTECTED_PLAYERS}명 · 체력 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}%↓ 시 자동 해제)</strong>을 지원합니다.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      전술 · 포메이션 · 역할 3중 공명 &amp; 역할 호흡
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      팀 전술·포메이션 구조와 역할이 맞물리면 <strong className="text-emerald-300">공명 보너스</strong>가, 어긋나면(예: 측면 공략에 인버티드 FB+인사이드 FW, 3백 단독 WB 인버티드) 대칭 <strong className="text-rose-300">불협화음 페널티</strong>가 적용됩니다. 새 역할은 <strong className="text-sky-300">호흡 75%</strong>로 시작해 선발 3경기 만에 100%에 도달합니다.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      연령 개방형 역할 성장 &amp; 실전 스타일 해금
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      유망주(21↓)·전성기 도약(22~26세)·늦게 핀 꽃(27~29세 OVR 84↓)이 역할을 맡아 뛰면 핵심 세부능력치가 성장합니다(시즌 +3·단일 +2·통산 +6·비유스 OVR 시즌 +1 상한, OVR 88+/30세+ 제외).{' '}
-                      <strong className="text-amber-200">11G+ · 품질 숙련 13.5(유망주 11.25) · 평균 7.10+ · 역할군 임팩트</strong> 3중 게이트 통과 시 역할 고유 플레이스타일 1개를 해금합니다.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      GK 개별 역할 2종 (스위퍼 키퍼 · 라인 샷스토퍼)
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      <strong className="text-cyan-200">스위퍼 키퍼</strong>(KIC·POS·IQ)는 높은 위치에서 뒷공간을 먼저 걷어내고 짧은 빌드업에 가담합니다.{' '}
-                      <strong className="text-indigo-200">라인 샷스토퍼</strong>(REF·DIV·HAN)는 골라인을 지키며 반사 선방·안전한 롱 클리어를 맡습니다. GK 역할은 골키퍼 능력치로 성장합니다.
-                    </p>
-                  </div>
-                  <div className="rounded-lg border border-line bg-canvas p-3 space-y-1.5">
-                    <div className="font-extrabold text-white">
-                      역할 상성 카운터 &amp; {FOCAL_STREAK_READ_THRESHOLD}연속 중심축 견제
-                    </div>
-                    <p className="text-slate-400 leading-relaxed">
-                      상대 감독도 선발에 개별 역할·중심축을 씁니다. <strong className="text-emerald-300">상성 우위</strong> 역할(예: 커버링 CB ▶ 배후 침투 ST, 홀딩 앵커 ▶ 프리롤 10번)로 맞서면 승부처를 잡습니다. 같은 중심축을{' '}
-                      <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 쓰면 OVR {FOCAL_STREAK_READ_MIN_OVR}+ 감독이 동선을 읽어 중심축 효과가 35~65% 줄어듭니다. 전체 상성표는 선수 중심 전술의 <strong className="text-sky-300">📖 역할·상성 가이드</strong>에 있습니다.
-                    </p>
-                  </div>
-                </div>
+                <GuideRules>
+                  <GuideRule name={`개별 역할 (최대 ${MAX_INDIVIDUAL_ROLES}명)`}>
+                    핵심 능력치 65%, 보조 능력치 35%로 S~D 등급을 매깁니다. 핵심이{' '}
+                    <strong className="text-rose-300">{BOTTLENECK_THRESHOLD}</strong>보다 낮으면 크게 깎이고, 플레이스타일이 맞으면{' '}
+                    <strong className="text-emerald-300">+{PLAYSTYLE_AFFINITY_BONUS}</strong>, 어긋나면{' '}
+                    <strong className="text-rose-300">{PLAYSTYLE_CONFLICT_PENALTY}</strong>점입니다.
+                  </GuideRule>
+                  <GuideRule name="역할의 대가">
+                    공격에 나서면 뒤가 빕니다. 오버래핑 WB는 홀딩 앵커나 커버링 CB와 함께 쓰면 뒷공간 부담이 60% 줄어듭니다.
+                  </GuideRule>
+                  <GuideRule name="팀 중심축 (최대 1명)">
+                    공격 중심축은 체력을 15% 더 쓰고 명장이 전담 마크를 붙입니다. 수비 중심축은{' '}
+                    <strong className="text-sky-300">라인 지휘</strong>가 6%, <strong className="text-sky-300">방파제</strong>가 12%를 더
+                    쓰고 전담 마크는 받지 않습니다.
+                  </GuideRule>
+                  <GuideRule name="키커와 교체">
+                    PK, 직접 프리킥, 코너킥 키커를 추천 명단에서 고릅니다. 교체는 빈도와 우선순위를 정하고, 빼지 않을 선수를{' '}
+                    {MAX_PROTECTED_PLAYERS}명까지 잠급니다(체력이 {PROTECTED_STAMINA_OVERRIDE_THRESHOLD}% 밑이면 풀림).
+                  </GuideRule>
+                  <GuideRule name="전술과의 어울림">
+                    역할이 팀 전술, 포메이션과 맞으면 이득이고 어긋나면 손해입니다. 새 역할은 75%로 시작해 선발 3경기면 몸에 뱁니다.
+                  </GuideRule>
+                  <GuideRule name="역할로 크는 선수">
+                    29세 이하, OVR 87 이하 선수는 역할을 맡아 뛰면 핵심 능력치가 오릅니다(한 시즌 최대 +3). 11경기 이상 평균 평점
+                    7.10을 지키며 활약을 쌓으면 플레이스타일도 하나 얻습니다.
+                  </GuideRule>
+                  <GuideRule name="골키퍼 역할">
+                    <strong className="text-cyan-200">스위퍼 키퍼</strong>는 박스 밖까지 나와 뒷공간을 끊고 빌드업에 가담합니다.{' '}
+                    <strong className="text-indigo-200">라인 샷스토퍼</strong>는 골라인을 지키며 반사 선방을 노립니다.
+                  </GuideRule>
+                  <GuideRule name="역할 상성">
+                    커버링 CB는 배후 침투 ST를, 홀딩 앵커는 프리롤 10번을 잡습니다. 전체 상성표는 선수 중심 전술의{' '}
+                    <strong className="text-sky-300">역할·상성 가이드</strong>에 있습니다.
+                  </GuideRule>
+                  <GuideRule name="읽히는 중심축">
+                    같은 중심축을 <strong className="text-rose-300">{FOCAL_STREAK_READ_THRESHOLD}경기 연속</strong> 쓰면 지휘력{' '}
+                    {FOCAL_STREAK_READ_MIN_OVR} 이상 감독이 읽습니다. 효과가 35~65% 줄어듭니다.
+                  </GuideRule>
+                </GuideRules>
               </section>
             </>
           )}

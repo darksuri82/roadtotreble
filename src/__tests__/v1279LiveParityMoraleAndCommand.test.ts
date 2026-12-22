@@ -376,6 +376,6 @@ describe('v12.79.0 release', () => {
     const note = [n.codename, n.summary, ...n.sections.flatMap((t) => [t.category, ...t.items])].join('\n');
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
-    expect(systemGuideSrc).toContain('2D 결정력 맞춤 · 선수 자신감 · 지휘 연결');
+    expect(systemGuideSrc).toContain('자신감이 붙은 선수는 더 자주 때리고 돌파합니다');
   });
 });

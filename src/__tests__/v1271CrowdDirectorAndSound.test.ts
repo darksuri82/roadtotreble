@@ -657,6 +657,6 @@ describe('v12.71.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['관중', '휘슬', '더비', '각성']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('편을 아는 관중 · 휘슬 없는 골킥');
+    expect(systemGuideSrc).toContain('원정 골에는 원정석만 들썩이고');
   });
 });

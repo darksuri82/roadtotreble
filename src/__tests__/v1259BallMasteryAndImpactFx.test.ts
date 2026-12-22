@@ -727,8 +727,8 @@ describe('v12.59.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const label of ['볼 마스터리', '압박 탈출', '충격파', '공동']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('상시 볼 마스터리 · 압박 탈출');
-    expect(systemGuideSrc).toContain('전 140종 <code className="text-emerald-300">1076</code>프레임'); // v12.76: 140 actions / 1076 frames
+    expect(systemGuideSrc).toContain('수비가 붙으면 발재간으로 벗어납니다');
+    expect(systemGuideSrc).toContain('작고 빠른 선수는 잔 터치로'); // v12.91: the guide states the rule, not the sprite count
     for (const src of [whatsNewSrc, tutorialSrc]) {
       expect(src).not.toMatch(/backdrop-blur/);
       expect(src).not.toMatch(/\bzoom:/);

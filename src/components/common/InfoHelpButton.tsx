@@ -213,7 +213,7 @@ export function InfoHelpButton({
                   setOpen(false);
                   openSystemGuide(guideTab, guideSection);
                 }}
-                className="btn-ghost min-h-[28px] border-emerald-500/35 px-2 py-1 text-[10px] text-emerald-300 hover:bg-emerald-500/10 transition-colors duration-150"
+                className="btn-ghost min-h-9 border-emerald-500/35 px-2.5 text-[11px] text-emerald-300 hover:bg-emerald-500/10 transition-colors duration-150"
               >
                 <BookOpen className="h-3 w-3 shrink-0" />
                 {guideLinkLabel ??

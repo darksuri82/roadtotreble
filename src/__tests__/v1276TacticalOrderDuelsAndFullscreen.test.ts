@@ -240,7 +240,7 @@ describe('v12.76.0 release', () => {
     for (const label of ['자유도', '마지막 수비수', '어깨', '넘어', '패스', '벵거볼', '이니에스타', '슬로모션', '전체화면', 'ESC', '스와이프']) {
       expect(note).toContain(label);
     }
-    expect(systemGuideSrc).toContain('전술 질서 · 끝까지 붙는 수비 · 이니에스타 탈압박 · 전체화면');
+    expect(systemGuideSrc).toContain('두 명까지 골문 쪽으로 쫓아옵니다');
     for (const src of [whatsNewSrc]) expect(src).not.toMatch(/backdrop-blur|zoom:|neon/);
   });
 });

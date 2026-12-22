@@ -62,7 +62,7 @@ describe('v9.4 Rebalance, 3-2-4-1 Formation, Preview-Only Awakening & Immediate 
     );
     expect(draftScreenSrc).toContain('previewTargetSubPosition={previewTargetSubPosition}');
     expect(draftScreenSrc).toContain('previewSlotArea={previewSlotArea}');
-    expect(draftScreenSrc).toContain('포텐 각성 원리');
+    expect(draftScreenSrc).toContain('title="훈련장과 각성"');
   });
 
   it('2) registers 3-2-4-1 (W-M Box Midfield) as the 10th formation across formations, tactics, unified engine, 2D pitch, and UI', () => {
@@ -180,7 +180,7 @@ describe('v9.4 Rebalance, 3-2-4-1 Formation, Preview-Only Awakening & Immediate 
 
     expect(formationSelectSrc).toContain('10종 포메이션 선택');
     // v12.88 the guide derives the count (FORMATION_LIST.length, 10 today) instead of hard-coding it
-    expect(systemGuideSrc).toContain('{FORMATION_LIST.length}종 포메이션');
+    expect(systemGuideSrc).toContain('포메이션 {FORMATION_LIST.length}종');
   });
 
   it('3) fires AwakeningCelebrationModal immediately after the awakening match (highest post-match priority, guarded auto-stream & transfer skip)', () => {
@@ -313,8 +313,8 @@ describe('v9.4 Rebalance, 3-2-4-1 Formation, Preview-Only Awakening & Immediate 
     expect(byId.get('act-845')?.ovr).toBe(80); // Cristian Casseres
 
     // Guidebook & tutorial stay synchronized with v9.4 changes
-    expect(systemGuideSrc).toContain('드래프트 프리뷰 표기 기준');
-    expect(systemGuideSrc).toContain('장기 고정 가중');
+    expect(systemGuideSrc).toContain('드래프트의 포텐↑ 표시');
+    expect(systemGuideSrc).toContain('14경기째에 1.35배');
     // v11.0.2 tutorial rewrite: formation & awakening are covered in condensed wording
     // (3-2-4-1 itself is verified in test 2 above)
     expect(tutorialSrc).toContain('포메이션');

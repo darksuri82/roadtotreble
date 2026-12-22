@@ -227,7 +227,7 @@ describe('v11.7.2 — MP Lobby Speed, 1v1 2x/Touchline/Quick-Lineup & Monotonic 
   it('2. 1v1 blind broadcast defaults to 2x synced speed', () => {
     expect(mpArenaSource).toContain('lockSpeed: 2');
     expect(mpArenaSource).not.toContain('lockSpeed: 1');
-    expect(preKickoffRevealSource).toContain('2x 동기화 중계');
+    expect(preKickoffRevealSource).toContain('2배속 동시 중계');
   });
 
   it('3. 1v1 synced Tempo & 1:1 Man-Marking sanitizes subbed-out/GK players, runs symmetrically without desync, and enforces locker-only UI', () => {

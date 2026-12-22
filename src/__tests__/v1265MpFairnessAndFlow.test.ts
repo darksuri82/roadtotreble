@@ -329,6 +329,6 @@ describe('v12.65.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['잠금', '중립', '맞대결', '트레이드', '방장']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('멈추지 않는 방 · 공정한 맞대결');
+    expect(systemGuideSrc).toContain('홈 이점이 없는 중립 경기장');
   });
 });

@@ -431,6 +431,6 @@ describe('v12.72.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['원정 다득점', '별', '난이도', '스토리']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('원정 다득점 · 별 조건 재조정');
+    expect(systemGuideSrc).toContain('원정 골이 많은 팀이 올라갑니다');
   });
 });

@@ -255,7 +255,7 @@ describe('v12.63.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['곡선', '코치 변주', '성공 확률', '%']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('계단 없이 이어지는 곡선입니다');
+    expect(systemGuideSrc).toContain('타격이 조금씩 커져');
     expect(systemGuideSrc).toContain('counterSwitchRange(88)');
   });
 });

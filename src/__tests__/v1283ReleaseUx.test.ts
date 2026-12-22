@@ -423,7 +423,7 @@ describe('v12.83.0 release', () => {
     expect(note).toContain('빠른 참고');
     const sheet = whatsNewSrc.slice(whatsNewSrc.indexOf('version="v12.83.0"'), whatsNewSrc.indexOf("activeTab === 'v12820'"));
     expect(sheet).not.toMatch(/\bAI\b|봇|컴퓨터|\.tsx?\b/);
-    expect(systemGuideSrc).toContain('경기 중 전술 콘솔 · 빠른 참고 · 작전 성과 헤드라인');
+    expect(systemGuideSrc).toContain('지시마다 얻는 것과 잃는 것을 보여 줍니다');
     expect(systemGuideSrc).not.toContain('엔진 상수 100% 동기화');
   });
 });

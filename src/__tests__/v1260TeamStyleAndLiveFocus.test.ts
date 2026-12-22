@@ -523,6 +523,6 @@ describe('v12.60.0 visual UI and release', () => {
     expect(whatsNewSrc).not.toMatch(/\bAI\b|봇|컴퓨터/);
     for (const label of ['팀 스타일', '스타일 지도', '경기 중 지시', '능력치', '체력']) expect(note).toContain(label);
     expect(systemGuideSrc).toContain('guide-tactics-team-style');
-    expect(systemGuideSrc).toContain('팀 스타일 5축 &amp; 경기 중 지시');
+    expect(systemGuideSrc).toContain('팀 스타일과 경기 중 지시');
   });
 });

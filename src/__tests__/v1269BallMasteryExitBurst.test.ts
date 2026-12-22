@@ -349,6 +349,6 @@ describe('v12.69.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b|\.json\b/);
     for (const label of ['개인기', '치달', '4.5m', '1.4초']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('개인기 뒤에도 이어지는 질주');
+    expect(systemGuideSrc).toContain('수비를 제치면 그 속도로 빠져나가고');
   });
 });

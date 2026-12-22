@@ -232,6 +232,6 @@ describe('v12.62.0 release', () => {
     expect(note).not.toMatch(/\bAI\b|봇|컴퓨터/);
     expect(note).not.toMatch(/\.tsx?\b/);
     for (const label of ['공격', '찬스', '시드', '선방']) expect(note).toContain(label);
-    expect(systemGuideSrc).toContain('라이브 공격 · 결과 고정');
+    expect(systemGuideSrc).toContain('결과를 새로 뽑지 않습니다');
   });
 });

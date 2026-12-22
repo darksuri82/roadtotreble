@@ -224,7 +224,7 @@ describe('v12.68.0 match screen and rules on hint text', () => {
     expect(liveBroadcastSrc).toContain('파훼 · {TACTICS[activePreMatchCounter.originalTactic]');
     expect(liveBroadcastSrc).toContain('aria-expanded={counterChipOpen}');
     expect(liveBroadcastSrc).not.toContain('<span className="truncate">{activePreMatchCounter.headline}</span>');
-    expect(systemGuideSrc).toContain('파훼 칩</strong>(누르면 상세)');
+    expect(systemGuideSrc).toContain('파훼 칩</strong>이 뜹니다');
   });
 
   it('starts the second half at the top of the broadcast', () => {

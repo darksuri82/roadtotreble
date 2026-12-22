@@ -55,8 +55,8 @@ describe('v12.85.0 release', () => {
       expect(sheet).toContain('퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5');
     }
 
-    expect(systemGuideSrc).toContain('실축 동작 52종 · 작은 몸짓 · 오버래핑');
-    expect(systemGuideSrc).toContain('퍼스트 터치 7 · 드리블 8 · 몸싸움 5 · 슈팅 14 · 패스 8 · 수비 5 · 골키퍼 5종');
+    expect(systemGuideSrc).toContain('한번 올라간 풀백은 끝까지 달립니다');
+    expect(systemGuideSrc).toContain('한 발 늦은 태클은 반칙이 되기 쉽습니다');
     // v12.88 the tutorial no longer carries version cards; the four motions stay in the sprite set
     for (const a of ['trap_half_turn_open', 'shot_trivela_outside', 'gk_fingertip_post', 'cb_line_push_up']) {
       expect((PITCH_SPRITE_ACTIONS as readonly string[]).includes(a)).toBe(true);

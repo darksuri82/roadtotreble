@@ -361,7 +361,7 @@ describe('v9.3.1 League Difficulty Score Calibration, 6-Decade Era Best XI & Gui
     }
 
     expect(systemGuideSrc.includes('getModernLeagueRankBonusTable')).toBe(true);
-    expect(systemGuideSrc.includes('5대 리그 난이도별 리그 우승·순위 점수 보정')).toBe(true);
+    expect(systemGuideSrc.includes('강한 리그에서 우승할수록 점수가 큽니다')).toBe(true);
     expect(systemGuideSrc.includes('연도별 베스트 11')).toBe(true);
     expect(soloTutorialSrc.includes('ELITE_PAIR_MIN_OVR')).toBe(true);
     expect(soloTutorialSrc.includes('클래식 제외')).toBe(true);
