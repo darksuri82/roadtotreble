@@ -31,7 +31,7 @@ export const PLAYSTYLES: Record<PlaystyleId, PlaystyleMeta> = {
     id: 'poacher',
     name: '박스 포처',
     shortName: '포처',
-    description: '페널티 박스 안 위치 선정과 원터치 결정력이 압도적인 골게터',
+    description: '페널티 박스 안에서 자리를 잡고 한 번에 끝내는 골게터',
     bestTactics: ['wingplay', 'counter', 'balanced'],
     roleGroup: 'finisher',
   },

@@ -50,7 +50,7 @@ export function TradeSwapPreviewCard({
       {/* Top Row: Title + Quick Pitch Toggle & Revert */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-1.5 min-w-0">
-          <span className="hud-title text-[11.5px] whitespace-nowrap">교체 프리뷰</span>
+          <span className="hud-title text-[11.5px] whitespace-nowrap">교체 미리보기</span>
           <span className="text-[10.5px] font-bold text-slate-400 whitespace-nowrap tabular-nums">
             연결선 {preview.totalLinesBefore}→{preview.totalLinesAfter}선 (
             <strong className={deltaTone(preview.totalLinesDelta)}>

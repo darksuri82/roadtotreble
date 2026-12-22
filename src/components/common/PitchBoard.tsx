@@ -93,7 +93,7 @@ interface PitchBoardProps {
   previewSlotKeys?: Set<string>;
   /** Optional edge-level added/maintained/removed synergy line diff for Transfer & FA virtual preview */
   previewLinkDiffs?: readonly MarketEdgeLinkDiff[];
-  /** Badge label shown on virtual preview slot (defaults to '프리뷰'; 'IN' for transfer/FA preview) */
+  /** Badge label shown on virtual preview slot (defaults to '미리보기'; 'IN' for transfer/FA preview) */
   previewBadgeLabel?: string;
   /** Hide the top formation/chemistry bar when parent renders its own compact header */
   hideTopHeader?: boolean;
@@ -201,7 +201,7 @@ export const PitchBoard = memo(function PitchBoard({
   previewSlot = null,
   previewSlotKeys,
   previewLinkDiffs,
-  previewBadgeLabel = '프리뷰',
+  previewBadgeLabel = '미리보기',
   hideTopHeader = false,
   staminaByPlayerId,
   conditionByPlayerId: conditionProp,

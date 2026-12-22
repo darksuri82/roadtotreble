@@ -46,6 +46,7 @@ import type { Player, PlaystyleId, Position, SubPosition } from '../types/player
 import { describeServiceError } from './serviceErrorText';
 
 const RANKING_SERVER_OFF = '랭킹 서버에 연결할 수 없습니다.';
+const RANKING_TODAY_ONLY = '오늘 마친 시즌만 일일 랭킹에 올릴 수 있습니다.';
 const RANKING_OLD_RECORD = '예전 버전에서 저장한 기록은 랭킹에 올릴 수 없습니다.';
 const RANKING_ALL_LEAGUES = '드래프트에서 5대 리그를 모두 고른 시즌만 랭킹에 올릴 수 있습니다.';
 const RANKING_DYNASTY_ALL_LEAGUES = '시즌 1 드래프트에서 5대 리그를 모두 고른 왕조만 올릴 수 있습니다.';
@@ -60,7 +61,7 @@ function describeFetchError(err: unknown): string {
 function describeSubmitError(err: unknown): string {
   const msg = String((err as { message?: unknown } | null | undefined)?.message ?? '');
   if (/small-club/i.test(msg)) return TIER_RANKING_NOTICE;
-  if (/only today \(kst\)/i.test(msg)) return '오늘 마친 시즌만 일일 랭킹에 올릴 수 있습니다.';
+  if (/only today \(kst\)/i.test(msg)) return RANKING_TODAY_ONLY;
   if (/from season 1 for dynasty/i.test(msg)) return RANKING_DYNASTY_ALL_LEAGUES;
   if (/5 major leagues/i.test(msg)) return RANKING_ALL_LEAGUES;
   if (/pre-v9|rule_era/i.test(msg)) return RANKING_OLD_RECORD;
@@ -384,7 +385,7 @@ export function applyTop15RankingLogic(
         cutoffScore: existingCutoff,
         totalCount: orderedExisting.length,
         prunedCount: 0,
-        error: 'v9.0 이전 구버전 기록은 일일·주간 글로벌 랭킹에 등록할 수 없습니다.',
+        error: RANKING_OLD_RECORD,
       },
     };
   }
@@ -1232,7 +1233,7 @@ export function applyDailyTop10RankingLogic(
         totalCount: beforeBoard.todayEntries.length,
         prunedCount: 0,
         rankingDate: todayKey,
-        error: 'v9.0 이전 구버전 기록은 일일 랭킹에 등록할 수 없습니다.',
+        error: RANKING_OLD_RECORD,
       },
     };
   }
@@ -1249,7 +1250,7 @@ export function applyDailyTop10RankingLogic(
         totalCount: beforeBoard.todayEntries.length,
         prunedCount: 0,
         rankingDate: todayKey,
-        error: '오늘(KST) 완료한 시즌 기록만 오늘의 일일 랭킹에 제출할 수 있습니다.',
+        error: RANKING_TODAY_ONLY,
       },
     };
   }
@@ -1266,7 +1267,7 @@ export function applyDailyTop10RankingLogic(
         totalCount: beforeBoard.todayEntries.length,
         prunedCount: 0,
         rankingDate: todayKey,
-        error: '5대 리그 드래프트 풀을 모두 선택한 시즌만 일일 랭킹에 제출할 수 있습니다.',
+        error: RANKING_ALL_LEAGUES,
       },
     };
   }
@@ -1542,7 +1543,7 @@ export function applyAllTimeHofTop30Logic(
         allTimeRank: null,
         allTimeCutoffScore: existingCutoff,
         allTimeTotalCount: orderedExisting.length,
-        error: 'v9.0 이전 구버전 기록은 역대 랭킹에 등록할 수 없습니다.',
+        error: RANKING_OLD_RECORD,
       },
     };
   }
@@ -1562,7 +1563,7 @@ export function applyAllTimeHofTop30Logic(
         allTimeRank: null,
         allTimeCutoffScore: existingCutoff,
         allTimeTotalCount: orderedExisting.length,
-        error: '5대 리그 드래프트 풀을 모두 선택한 시즌만 역대 랭킹에 등록할 수 있습니다.',
+        error: RANKING_ALL_LEAGUES,
       },
     };
   }
@@ -1842,7 +1843,7 @@ export function validateDailyRankingEligibility(
     return {
       eligible: false,
       code: 'past_date',
-      reason: '과거에 완료한 기록은 오늘의 일일 랭킹에 제출할 수 없습니다.',
+      reason: RANKING_TODAY_ONLY,
     };
   }
   if (!isHofEntryFullFiveLeagueEligible(entry)) {

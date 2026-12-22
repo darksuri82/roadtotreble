@@ -1209,7 +1209,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
             ) : (
               <>
                 <span className="text-[11px] font-extrabold text-emerald-200 whitespace-nowrap shrink-0">
-                  교체 프리뷰
+                  교체 미리보기
                 </span>
                 {(hasCustomSlot || originalStarters) && (
                   <button
@@ -1442,7 +1442,7 @@ export const FormationSynergyPreviewPitch = memo(function FormationSynergyPrevie
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-1.5 rounded-md bg-canvas px-2 py-1.5 text-[10px] text-slate-400 tabular-nums">
             <span className="truncate text-[10.5px] text-slate-300">
-              피치에서 내 선수를 고르면 교체 프리뷰
+              피치에서 내 선수를 고르면 교체 미리보기
             </span>
             <div className="hidden sm:flex items-center gap-1.5 shrink-0 text-[10px]">
               <span className="inline-flex items-center gap-0.5 text-emerald-300 whitespace-nowrap">

@@ -555,7 +555,7 @@ describe('v12.3.0: Market Squad/Chem Live Preview & UCL/Story Full Sync', () => 
     expect(freeAgentModalSrc).not.toContain('<select');
     expect(widgetsSrc).not.toContain('벤치 클릭 시 추천 선발 투입 프리뷰');
     expect(widgetsSrc).toContain('벤치에서 고르면 방출 대상');
-    expect(widgetsSrc).toContain('피치에서 내 선수를 고르면 교체 프리뷰');
+    expect(widgetsSrc).toContain('피치에서 내 선수를 고르면 교체 미리보기');
 
     // UCL Dashboard mounts both AcademyPanel and FreeAgentMarketModal
     expect(uclDashSrc).toContain('AcademyPanel');

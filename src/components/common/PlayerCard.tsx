@@ -494,7 +494,7 @@ export function PlayerCard({
             )
           ) : (
             <span className="text-[9px] font-semibold text-slate-500 group-hover:text-emerald-300 shrink-0">
-              {selected ? '선택됨' : '프리뷰'}
+              {selected ? '선택됨' : '미리보기'}
             </span>
           )}
         </div>

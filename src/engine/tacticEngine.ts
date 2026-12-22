@@ -146,7 +146,7 @@ export function getTacticMatchupReason(
     return '낮게 내려앉은 밀집 수비가 측면 오버래핑과 반복 크로스에 흔들립니다.';
   }
   if (myTactic === 'wingplay' && oppTactic === 'counter') {
-    return '양 측면 폭을 넓혀 상대의 중앙 밀집 로우블록을 효과적으로 분산시킵니다.';
+    return '양 측면을 넓게 써서 가운데로 몰린 상대 수비를 벌립니다.';
   }
   if (myTactic === 'wingplay' && oppTactic === 'possession') {
     return '상대가 공을 오래 소유해 측면 돌파와 크로스 시도 횟수가 줄어듭니다.';
@@ -360,7 +360,7 @@ export function evaluateFormationMatchup(
       possessionDelta,
       verdict: 'advantage',
       label: `${myFormation} vs ${oppFormation} (우세)`,
-      reason: `${myFormation} 구조가 상대 ${oppFormation}의 빈 공간을 효과적으로 공략합니다.`,
+      reason: `${myFormation} 대형으로 상대 ${oppFormation}의 빈 공간을 파고듭니다.`,
     };
   }
   if (delta > 0) {
@@ -387,7 +387,7 @@ export function evaluateFormationMatchup(
       possessionDelta,
       verdict: 'slight_disadvantage',
       label: `${myFormation} vs ${oppFormation} (소폭 열세)`,
-      reason: `상대 ${oppFormation}에 대해 중원·측면 간격이 다소 불리합니다.`,
+      reason: `상대 ${oppFormation} 앞에서는 중원과 측면 간격이 벌어집니다.`,
     };
   }
   return {

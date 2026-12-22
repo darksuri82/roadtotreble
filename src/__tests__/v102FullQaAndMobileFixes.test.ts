@@ -326,7 +326,7 @@ describe('v10.2.0 Full QA Bugfixes & Mobile Regression Suite', () => {
       submittedAt0003KstNextDay,
     );
     expect(staleCheck.eligible).toBe(false);
-    expect(staleCheck.reason ?? '').toContain('과거에 완료한 기록');
+    expect(staleCheck.reason ?? '').toContain('오늘 마친 시즌만');
 
     const graceEntry: Partial<HallOfFameEntry> = {
       id: 'run-midnight-grace',
@@ -370,7 +370,7 @@ describe('v10.2.0 Full QA Bugfixes & Mobile Regression Suite', () => {
       submittedAt0003KstNextDay,
     );
     // Must pass the KST date check (never rejected as a past-day record)
-    expect(graceCheck.reason ?? '').not.toContain('과거에 완료한 기록');
+    expect(graceCheck.reason ?? '').not.toContain('오늘 마친 시즌만');
 
     // 4. boardSource tagging on weekly / daily / archive buckets
     const today = makeRankingEntry(

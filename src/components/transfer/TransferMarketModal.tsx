@@ -2448,7 +2448,7 @@ function TransferMarketModalInner({
                   onClick={() => setMobileFeaturedSheetOpen(true)}
                   className="lg:hidden inline-flex min-h-8 items-center rounded-md border border-emerald-400/40 bg-emerald-500/[0.12] px-2.5 text-[11px] font-extrabold text-emerald-200 whitespace-nowrap cursor-pointer"
                 >
-                  피치 프리뷰
+                  피치 미리보기
                 </button>
               )}
               <span className="text-[10.5px] font-semibold text-emerald-300/85 break-keep">
