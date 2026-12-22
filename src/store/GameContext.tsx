@@ -14146,6 +14146,7 @@ export function compactGameStateForStorage(
                 homeTeamId: f.homeTeamId,
                 awayTeamId: f.awayTeamId,
                 played: true,
+                score: [f.result.homeGoals, f.result.awayGoals] as const,
               }
             : f,
         ),

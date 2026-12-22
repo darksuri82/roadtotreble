@@ -39,6 +39,7 @@ import type {
 } from '../types/league';
 import type { Player } from '../types/player';
 import { USER_CLUB_ID } from './matchEngine';
+import { getFixtureScore } from '../utils/fixtureScore';
 
 /**
  * v11.3.0 — Domestic cup stage coverage & title-race (six-pointer) storytelling.
@@ -310,7 +311,9 @@ export function findClubKeyStar(
   return { name: top.name, id: top.id, stat: `OVR ${top.ovr}`, ovr: top.ovr, position: top.position };
 }
 
-function resultPointsFor(teamId: string, res: MatchResult): 0 | 1 | 3 {
+type ScoreLine = Pick<MatchResult, 'homeTeamId' | 'homeGoals' | 'awayGoals'>;
+
+function resultPointsFor(teamId: string, res: ScoreLine): 0 | 1 | 3 {
   const isHome = res.homeTeamId === teamId;
   const gf = isHome ? res.homeGoals : res.awayGoals;
   const ga = isHome ? res.awayGoals : res.homeGoals;
@@ -337,11 +340,13 @@ export function reconstructPreRoundStandings(
   fixtures: readonly Fixture[] | undefined,
   round: number,
 ): PreRoundRow[] {
-  const roundResults = new Map<string, MatchResult>();
+  const roundResults = new Map<string, ScoreLine>();
   for (const f of fixtures ?? []) {
-    if (f.round !== round || !f.played || !f.result) continue;
-    roundResults.set(f.homeTeamId, f.result);
-    roundResults.set(f.awayTeamId, f.result);
+    const score = f.round === round ? getFixtureScore(f) : null;
+    if (!score) continue;
+    const line: ScoreLine = { homeTeamId: f.homeTeamId, ...score };
+    roundResults.set(f.homeTeamId, line);
+    roundResults.set(f.awayTeamId, line);
   }
   const rows = standings.map((row) => {
     const res = roundResults.get(row.teamId);

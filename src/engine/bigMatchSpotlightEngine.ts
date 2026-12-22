@@ -17,6 +17,7 @@ import type { CupStageId } from '../types/cup';
 import type { UclPhaseStage } from '../types/ucl';
 import { computeAwardScore } from './awardsEngine';
 import { USER_CLUB_ID } from './matchEngine';
+import { getFixtureScore } from '../utils/fixtureScore';
 import { josa, josaOf } from '../utils/josa';
 
 /** v12.20.0 Elite Spotlight Rarity & Cap Constants (targets ~6~8 matches/season) */
@@ -150,8 +151,7 @@ export function computeClubLeagueStreaks(
   const played = fixtures
     .filter(
       (f) =>
-        f.played &&
-        f.result &&
+        getFixtureScore(f) !== null &&
         (f.homeTeamId === clubId || f.awayTeamId === clubId),
     )
     .sort((a, b) => a.round - b.round);
@@ -161,7 +161,7 @@ export function computeClubLeagueStreaks(
 
   for (let i = played.length - 1; i >= 0; i -= 1) {
     const f = played[i];
-    const r = f.result!;
+    const r = getFixtureScore(f)!;
     const isHome = f.homeTeamId === clubId;
     const myG = isHome ? r.homeGoals : r.awayGoals;
     const oppG = isHome ? r.awayGoals : r.homeGoals;
@@ -184,7 +184,7 @@ export function computeClubLeagueStreaks(
     unbeatenStreak = 0;
     for (let i = played.length - 1; i >= 0; i -= 1) {
       const f = played[i];
-      const r = f.result!;
+      const r = getFixtureScore(f)!;
       const isHome = f.homeTeamId === clubId;
       const myG = isHome ? r.homeGoals : r.awayGoals;
       const oppG = isHome ? r.awayGoals : r.homeGoals;

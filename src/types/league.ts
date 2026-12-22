@@ -490,6 +490,11 @@ export interface Fixture {
   awayTeamId: string;
   played: boolean;
   result?: MatchResult;
+  /**
+   * v12.91 [home, away] goals of a played fixture. The save drops `result` to stay small, and the
+   * score keeps streaks and the round-by-round table working after a reload.
+   */
+  score?: readonly [number, number];
 }
 
 export interface StandingRow {

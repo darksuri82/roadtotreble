@@ -34,6 +34,7 @@ import { getAllMatchEvents } from './matchEventList';
 import { STAFF_COACHES } from './staffCoachEngine';
 import { projectStatsMapForClub, selectSeasonTeamAce } from './standingsEngine';
 import { TACTICS } from './tacticEngine';
+import { getFixtureScore } from '../utils/fixtureScore';
 import { josa, josaOf } from '../utils/josa';
 import { formatManagerTitle } from '../utils/managerTitle';
 
@@ -1308,9 +1309,9 @@ function computeRankAtRound(
   const gd = new Map<string, number>();
   let anyPlayed = false;
   for (const f of fixtures) {
-    if (!f.played || !f.result || f.round > targetRound) continue;
+    const r = getFixtureScore(f);
+    if (!r || f.round > targetRound) continue;
     anyPlayed = true;
-    const r = f.result;
     const hp = r.homeGoals > r.awayGoals ? 3 : r.homeGoals === r.awayGoals ? 1 : 0;
     const ap = r.awayGoals > r.homeGoals ? 3 : r.awayGoals === r.homeGoals ? 1 : 0;
     pts.set(f.homeTeamId, (pts.get(f.homeTeamId) ?? 0) + hp);
@@ -1334,6 +1335,8 @@ function findTitleClinchingMatch(params: {
   userClubId: string;
   totalRounds: number;
   clubsById: Record<string, Club>;
+  /** user's league matches: a reloaded season keeps the full result only here */
+  userMatches: MatchResult[];
 }): {
   round: number;
   match: MatchResult;
@@ -1342,13 +1345,13 @@ function findTitleClinchingMatch(params: {
   oppGoals: number;
   isFinalDay: boolean;
 } | null {
-  const { fixtures, standings, userClubId, totalRounds, clubsById } = params;
+  const { fixtures, standings, userClubId, totalRounds, clubsById, userMatches } = params;
   const userRank = standings.findIndex((r) => r.teamId === userClubId) + 1;
   if (userRank !== 1 || fixtures.length === 0) return null;
 
   const byRound = new Map<number, Fixture[]>();
   for (const f of fixtures) {
-    if (!f.played || !f.result) continue;
+    if (!getFixtureScore(f)) continue;
     const list = byRound.get(f.round) ?? [];
     list.push(f);
     byRound.set(f.round, list);
@@ -1360,7 +1363,7 @@ function findTitleClinchingMatch(params: {
     const rFixtures = byRound.get(r) ?? [];
     let userMatch: MatchResult | null = null;
     for (const f of rFixtures) {
-      const res = f.result!;
+      const res = getFixtureScore(f)!;
       const hp =
         res.homeGoals > res.awayGoals ? 3 : res.homeGoals === res.awayGoals ? 1 : 0;
       const ap =
@@ -1368,7 +1371,7 @@ function findTitleClinchingMatch(params: {
       pts.set(f.homeTeamId, (pts.get(f.homeTeamId) ?? 0) + hp);
       pts.set(f.awayTeamId, (pts.get(f.awayTeamId) ?? 0) + ap);
       if (f.homeTeamId === userClubId || f.awayTeamId === userClubId) {
-        userMatch = res;
+        userMatch = f.result ?? userMatches.find((m) => m.round === f.round) ?? null;
       }
     }
     const userPts = pts.get(userClubId) ?? 0;
@@ -3179,6 +3182,7 @@ export function generateSoloSeasonTeamStory(
     userClubId,
     totalRounds: input.totalRounds,
     clubsById,
+    userMatches: input.userMatchHistory,
   });
 
   if (clinch && userRow) {
