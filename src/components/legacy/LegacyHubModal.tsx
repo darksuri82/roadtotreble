@@ -84,7 +84,7 @@ import { ManagerCareerBanner } from './ManagerCareerBanner';
 import { josa } from '../../utils/josa';
 import { formatManagerTitle } from '../../utils/managerTitle';
 
-type HofFilterTab = 'all' | 'user' | 'historical' | 'era_xi';
+type HofFilterTab = 'all' | 'user' | 'small' | 'historical' | 'era_xi';
 type HofSortBy = 'score' | 'date';
 type HofDetailSubTab = 'squad' | 'story' | 'history';
 type GlobalDetailSubTab = 'squad' | 'story';
@@ -390,16 +390,24 @@ function LegacyHubModalContent({
     [legacyState],
   );
 
+  const smallClubHof = useMemo(
+    () => legacyState.hallOfFame.filter((e) => e.clubTier === 'small'),
+    [legacyState.hallOfFame],
+  );
+  /** null on the tabs that mix in real clubs */
+  const ownHofEntries =
+    hofFilter === 'user' ? legacyState.hallOfFame : hofFilter === 'small' ? smallClubHof : null;
+
   const unifiedLeaderboard = useMemo(
     () =>
       hofFilter === 'era_xi'
         ? []
         : buildUnifiedLeaderboard({
-            userEntries: legacyState.hallOfFame,
-            filter: hofFilter,
+            userEntries: hofFilter === 'small' ? smallClubHof : legacyState.hallOfFame,
+            filter: hofFilter === 'small' ? 'user' : hofFilter,
             sortBy,
           }),
-    [legacyState.hallOfFame, hofFilter, sortBy],
+    [legacyState.hallOfFame, smallClubHof, hofFilter, sortBy],
   );
 
   const filteredAchievements = useMemo(() => {
@@ -599,7 +607,7 @@ function LegacyHubModalContent({
                       `단일 글로벌 랭킹(시즌 1 전용): 역대 TOP ${GLOBAL_ALL_TIME_TOP_LIMIT}(영구 누적) · 주간 TOP ${GLOBAL_WEEKLY_TOP_LIMIT} · 일일 TOP ${GLOBAL_DAILY_TOP_LIMIT} · 지난 날짜 TOP ${GLOBAL_PAST_DAY_ARCHIVE_LIMIT}`,
                       `글로벌 왕조 랭킹(3시즌 완주 전용): 주간 왕조 TOP ${GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}(월 00:00 KST 초기화) · 역대 왕조 TOP ${GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}(영구 누적) · 단일 시즌 랭킹과 완전 격리`,
                       '글로벌 랭킹은 시즌 1부터 5대 리그 드래프트 풀을 모두 체크한 스몰클럽 커리어만 등재됩니다. 중위권·빅클럽·부분 풀 기록은 내 명예의 전당에 보관됩니다.',
-                      '[이전 규정] 표시는 체급 규정이 생기기 전에 €800M 예산으로 세운 기록입니다.',
+                      '체급 규정이 생기기 전에 오른 글로벌 기록은 정리했습니다. 내 명예의 전당 기록은 그대로입니다.',
                     ]}
                   />
                 </div>
@@ -740,6 +748,7 @@ function LegacyHubModalContent({
                         `전체 랭킹 (${legacyState.hallOfFame.length + HISTORICAL_BENCHMARK_TEAMS.length})`,
                       ],
                       ['user', `유저 기록만 (${legacyState.hallOfFame.length})`],
+                      ['small', `스몰클럽 (${smallClubHof.length})`],
                       [
                         'historical',
                         `역대 실제 강팀 (${HISTORICAL_BENCHMARK_TEAMS.length})`,
@@ -755,11 +764,15 @@ function LegacyHubModalContent({
                       type="button"
                       onClick={() => {
                         setHofFilter(fid);
-                        if (fid !== 'user') setSortBy('score');
+                        if (fid !== 'user' && fid !== 'small') setSortBy('score');
                       }}
                       className={`min-h-[30px] rounded-md px-2.5 py-1 text-xs font-bold tabular-nums transition-colors duration-150 cursor-pointer whitespace-nowrap ${
                         hofFilter === fid
-                          ? fid === 'era_xi' ? 'bg-cyan-500/15 text-cyan-200' : 'bg-hover text-white'
+                          ? fid === 'era_xi'
+                            ? 'bg-cyan-500/15 text-cyan-200'
+                            : fid === 'small'
+                              ? 'bg-amber-500/15 text-amber-200'
+                              : 'bg-hover text-white'
                           : 'text-slate-400 hover:text-slate-200'
                       }`}
                     >
@@ -768,7 +781,7 @@ function LegacyHubModalContent({
                   ))}
                 </div>
 
-                {hofFilter === 'user' && legacyState.hallOfFame.length > 0 && (
+                {ownHofEntries !== null && ownHofEntries.length > 0 && (
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
@@ -801,9 +814,11 @@ function LegacyHubModalContent({
                   ? `1960s ~ 2010s 시대를 대표하는 올스타 베스트 11 (${ERA_BEST_XI_DREAM_TEAMS.length}팀)입니다. 각 시대 스쿼드를 피치에서 확인하고 2D 드림 매치로 바로 도전할 수 있습니다.`
                   : hofFilter === 'user'
                     ? '내가 마친 시즌만 모았습니다. 역대 강팀과 같은 공정 시즌 스코어로 매겨집니다.'
-                    : hofFilter === 'historical'
-                      ? `실제 축구 역사 속 최강 ${HISTORICAL_BENCHMARK_TEAMS.length}팀입니다. 당시 리그 난이도가 반영된 공정 시즌 스코어로 순위를 겨룹니다.`
-                      : `모든 유저 팀과 실제 축구 역사 속 최강 ${HISTORICAL_BENCHMARK_TEAMS.length}팀은 5대 리그·시대별 리그 난이도가 반영된 동일한 공정 시즌 스코어 공식으로 순위를 겨룹니다.`}
+                    : hofFilter === 'small'
+                      ? '스몰클럽으로 마친 시즌만 모아 순위를 매깁니다.'
+                      : hofFilter === 'historical'
+                        ? `실제 축구 역사 속 최강 ${HISTORICAL_BENCHMARK_TEAMS.length}팀입니다. 당시 리그 난이도가 반영된 공정 시즌 스코어로 순위를 겨룹니다.`
+                        : `모든 유저 팀과 실제 축구 역사 속 최강 ${HISTORICAL_BENCHMARK_TEAMS.length}팀은 5대 리그·시대별 리그 난이도가 반영된 동일한 공정 시즌 스코어 공식으로 순위를 겨룹니다.`}
               </p>
 
               {hofFilter === 'era_xi' ? (
@@ -887,10 +902,14 @@ function LegacyHubModalContent({
                 <div className="empty-state py-10">
                   <Trophy className="mb-1 h-8 w-8 text-slate-600" />
                   <p className="text-sm font-bold text-slate-300">
-                    아직 명예의 전당에 등재된 유저 시즌이 없습니다.
+                    {hofFilter === 'small'
+                      ? '아직 등록한 스몰클럽 시즌이 없습니다.'
+                      : '아직 명예의 전당에 등재된 유저 시즌이 없습니다.'}
                   </p>
                   <p className="mt-1 text-xs text-slate-500">
-                    시즌을 마치면 역대 최강 {HISTORICAL_BENCHMARK_TEAMS.length}팀과 같은 순위표에 오릅니다.
+                    {hofFilter === 'small'
+                      ? '결산 화면의 [명예의 전당 수동 등록]을 누르면 여기에 쌓입니다.'
+                      : `시즌을 마치면 역대 최강 ${HISTORICAL_BENCHMARK_TEAMS.length}팀과 같은 순위표에 오릅니다.`}
                   </p>
                   <button
                     type="button"

@@ -31,6 +31,7 @@ import {
 } from '../../types/game';
 import { loadActiveUserProfile } from '../../utils/clubPresets';
 import { ClubTierBadge, PreviousRuleBadge } from '../club/ClubTierBadge';
+import { SegmentedTabs } from '../common/SegmentedTabs';
 import { InfoHelpButton } from '../common/InfoHelpButton';
 import { JerseySvg } from '../common/JerseySvg';
 import { PixelManagerAvatar } from '../common/PixelManagerAvatar';
@@ -61,6 +62,7 @@ export function DynastyRankingPanel() {
   } = useGame();
 
   const [subTab, setSubTab] = useState<'weekly' | 'all_time' | 'local'>('weekly');
+  const [localTier, setLocalTier] = useState<'all' | 'small'>('all');
   const [weeklyEntries, setWeeklyEntries] = useState<GlobalDynastyRankingEntry[]>(
     [],
   );
@@ -153,6 +155,8 @@ export function DynastyRankingPanel() {
   }, [globalRankingsVersion]);
 
   const localArchive = legacyState.dynastyArchive ?? [];
+  const smallClubArchive = localArchive.filter((d) => d.clubTier === 'small');
+  const shownArchive = localTier === 'small' ? smallClubArchive : localArchive;
   const isAllTimeTab = subTab === 'all_time';
   const activeGlobalEntries = isAllTimeTab ? allTimeEntries : weeklyEntries;
 
@@ -622,7 +626,22 @@ export function DynastyRankingPanel() {
         </div>
       ) : (
         <div className="space-y-2">
-          {localArchive.map((d) => {
+          <SegmentedTabs
+            ariaLabel="내 왕조 아카이브 체급"
+            semantics="toggle"
+            size="sm"
+            value={localTier}
+            onChange={setLocalTier}
+            className="max-w-xs"
+            items={[
+              { id: 'all', label: `전체 (${localArchive.length})` },
+              { id: 'small', label: `스몰클럽 (${smallClubArchive.length})` },
+            ]}
+          />
+          {shownArchive.length === 0 && (
+            <div className="empty-state">아직 스몰클럽으로 완주한 3시즌 왕조가 없습니다.</div>
+          )}
+          {shownArchive.map((d) => {
             const safeAvatar = resolveDisplayAvatar(
               d.managerAvatar,
               fallbackUserAvatar,

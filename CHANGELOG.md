@@ -5,6 +5,14 @@
 
 ---
 
+## [v12.90.0] - 2026-12-22 — 명예의 전당 스몰클럽 탭
+
+- **단일 시즌 명예의 전당** (`LegacyHubModal.tsx`): 「스몰클럽」 탭 추가. `clubTier === 'small'`인 내 기록만 모아 1위부터 순위를 매기고, 스코어순 · 최신순 정렬 지원. 체급이 없는 예전 기록은 포함하지 않음.
+- **내 왕조 아카이브** (`DynastyRankingPanel.tsx`): 전체 / 스몰클럽 전환(`SegmentedTabs`).
+- **글로벌 랭킹 이전 기록 정리**: 체급 규정 전에 오른 단일 시즌 · 왕조 기록(글로벌 4개 테이블)은 사용자가 Supabase SQL Editor에서 직접 삭제(삭제 전 사본은 비공개 스키마 `ranking_backup`). 로컬 명예의 전당은 그대로. 스키마 · RPC 변경 없음.
+- **안내 문구**: 업데이트 팝업 · 패치노트 · 가이드북 · 명예의 전당 도움말에서 「이전 규정」 표시 안내를 정리 안내로 교체. `PreviousRuleBadge`는 체급 없는 행이 남아 있을 때만 보이는 안전장치로 유지.
+- **테스트**: 신규 `v1290HofSmallClubTab`(4). 릴리스 창 v12.86.0 ~ v12.90.0, `v1285Release`의 팝업 본문 검사는 창 안에 있을 때만 실행.
+
 ## [v12.89.0] - 2026-12-22 — 구단 체급 · 구단 업무 · 스몰클럽 랭킹
 
 싱글 커리어 경제 개편 Phase 1. 새 세이브 필드는 모두 선택 필드(`GameState.clubTier?` · `SeasonState.clubBusiness?` · `userDepartedSeasonById?` · `PlayerConditionState.fatigueMatches?`)라 예전 세이브는 €800M 규칙 그대로 이어짐. 스토리 · 드림 매치 · 멀티는 경로 분리(변경 없음).

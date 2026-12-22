@@ -1900,7 +1900,7 @@ export function SystemGuideContent({
                 • <strong className="text-amber-200">글로벌 왕조 랭킹 (3시즌 완주 전용):</strong> 3시즌을 완주한 커리어는 별도 왕조 테이블에서 <strong className="text-white">주간 왕조 TOP {GLOBAL_DYNASTY_WEEKLY_TOP_LIMIT}(매주 월 00:00 KST 초기화)</strong>과 <strong className="text-amber-200">역대 왕조 TOP {GLOBAL_DYNASTY_ALL_TIME_TOP_LIMIT}(영구 누적)</strong>에 동시 도전합니다.
               </div>
               <div>
-                • <strong className="text-rose-300">공정성 기준:</strong> 드래프트 설정(시즌 1)에서 <strong className="text-amber-200">스몰클럽</strong>을 고르고 <strong className="text-slate-200">5대 리그 풀을 모두 체크</strong>한 커리어만 글로벌 단일·왕조 랭킹에 등재됩니다. 중위권·빅클럽·스토리 모드·부분 풀 기록은 내 명예의 전당에 보관됩니다. 랭킹의 <strong className="text-slate-300">[이전 규정]</strong> 표시는 체급 규정이 생기기 전 기록입니다.
+                • <strong className="text-rose-300">공정성 기준:</strong> 드래프트 설정(시즌 1)에서 <strong className="text-amber-200">스몰클럽</strong>을 고르고 <strong className="text-slate-200">5대 리그 풀을 모두 체크</strong>한 커리어만 글로벌 단일·왕조 랭킹에 등재됩니다. 중위권·빅클럽·스토리 모드·부분 풀 기록은 내 명예의 전당에 보관됩니다. 체급 규정이 생기기 전에 오른 글로벌 기록은 정리했고, 내 명예의 전당 기록은 그대로입니다. 명예의 전당과 내 왕조 아카이브의 <strong className="text-amber-200">[스몰클럽]</strong>에서 스몰클럽 기록만 모아 볼 수 있습니다.
               </div>
             </div>
           </div>
