@@ -8,10 +8,10 @@ import {
   type PhoneThread,
 } from '../../engine/managerPhoneEngine';
 import { useGame } from '../../store/GameContext';
-import type { ClubBusinessEvent } from '../../types/clubBusiness';
+import type { ClubBusinessEvent, ClubBusinessState } from '../../types/clubBusiness';
 import { ManagerChoiceCards, ManagerOutcomeChips } from '../common/ManagerChoiceCards';
-import { PixelSenderPortrait } from '../common/PixelSenderPortrait';
 import type { ClubDeskTab } from '../club/ClubOfficePanels';
+import { ThreadPortrait } from './ThreadPortrait';
 
 function formatWhen(m: Pick<PhoneMessage, 'seasonNumber' | 'round' | 'competition'>, currentSeason: number): string {
   const day = m.round <= 0 ? '개막 전' : m.competition === 'ucl' ? `UCL ${m.round}R` : `${m.round}R`;
@@ -28,12 +28,19 @@ function previewText(m: PhoneMessage): string {
   return m.title ?? m.body ?? '';
 }
 
+interface DeskLink {
+  tab: ClubDeskTab;
+  label: string;
+  /** false once the offer was taken or ran out: the text stays, the button goes */
+  isLive: (biz: ClubBusinessState) => boolean;
+}
+
 /** Where a desk message can be acted on. */
-const DESK_LINK: Partial<Record<ClubBusinessEvent['kind'], { tab: ClubDeskTab; label: string }>> = {
-  sponsor_offer: { tab: 'sponsor', label: '제안 보기' },
-  youth_offer: { tab: 'youth', label: '제안 보기' },
-  youth_scouted: { tab: 'youth', label: '후보 보기' },
-  actions_refreshed: { tab: 'sponsor', label: '구단 업무 열기' },
+const DESK_LINK: Partial<Record<ClubBusinessEvent['kind'], DeskLink>> = {
+  sponsor_offer: { tab: 'sponsor', label: '제안 보기', isLive: (b) => b.offers.length > 0 },
+  youth_offer: { tab: 'youth', label: '제안 보기', isLive: (b) => b.youthOffers.length > 0 },
+  youth_scouted: { tab: 'youth', label: '후보 보기', isLive: (b) => b.scoutProspects.length > 0 },
+  actions_refreshed: { tab: 'sponsor', label: '구단 업무 열기', isLive: (b) => b.actionsLeft > 0 },
 };
 
 export function PhoneThreadList({
@@ -59,7 +66,7 @@ export function PhoneThreadList({
               className="flex min-h-16 w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors duration-150 cursor-pointer hover:bg-hover"
             >
               <span className="shrink-0">
-                <PixelSenderPortrait channel={t.channel} seed={t.key} mood={t.mood} size={32} />
+                <ThreadPortrait thread={t} size={32} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
@@ -143,7 +150,9 @@ function QuestionMessage({ message }: { message: PhoneMessage }) {
 }
 
 function DeskMessage({ message, onOpenDesk }: { message: PhoneMessage; onOpenDesk?: (tab: ClubDeskTab) => void }) {
-  const link = message.desk ? DESK_LINK[message.desk.kind] : undefined;
+  const biz = useGame().state.season?.clubBusiness;
+  const found = message.desk ? DESK_LINK[message.desk.kind] : undefined;
+  const link = found && biz && found.isLive(biz) ? found : undefined;
   return (
     <>
       <div className={BUBBLE}>
@@ -169,13 +178,11 @@ function DeskMessage({ message, onOpenDesk }: { message: PhoneMessage; onOpenDes
 export function PhoneThreadView({
   thread,
   seasonNumber,
-  accentColor,
   onBack,
   onOpenDesk,
 }: {
   thread: PhoneThread;
   seasonNumber: number;
-  accentColor?: string;
   onBack: () => void;
   onOpenDesk?: (tab: ClubDeskTab) => void;
 }) {
@@ -199,7 +206,7 @@ export function PhoneThreadView({
         >
           <ArrowLeft className="h-4 w-4" />
         </button>
-        <PixelSenderPortrait channel={thread.channel} seed={thread.key} mood={thread.mood} size={64} accentColor={accentColor} />
+        <ThreadPortrait thread={thread} size={64} />
         <h4 className="min-w-0 truncate text-sm font-black text-white">{thread.senderName}</h4>
       </div>
       <ol className="space-y-4">
