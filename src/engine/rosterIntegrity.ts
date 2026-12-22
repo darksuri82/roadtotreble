@@ -21,6 +21,7 @@ import {
 } from './globalPlayerUniqueness';
 import { reoptimizeAiClubRoster } from './lineupOptimizer';
 import { USER_CLUB_ID } from './matchEngine';
+import { josa } from '../utils/josa';
 import { countSquadGoalkeepers, countSquadPlayers } from './offseasonEngine';
 import { computePlayerMarketValueM, computeSaleNetProceeds } from './transferEngine';
 import {
@@ -151,18 +152,18 @@ export function canReleaseOrSellFromUserSquad(
   const all = [...starters, ...bench].filter(isValidPlayer);
   const target = all.find((p) => p.id === playerId);
   if (!target) {
-    return { allowed: false, reason: '스쿼드에서 해당 선수를 찾을 수 없습니다.' };
+    return { allowed: false, reason: '이미 스쿼드에 없는 선수입니다.' };
   }
   if (!allowLoaned && target.isLoanedIn) {
     return {
       allowed: false,
-      reason: '6개월 단기 임대 선수는 매각하거나 방출할 수 없습니다.',
+      reason: '임대로 온 선수는 팔거나 내보낼 수 없습니다.',
     };
   }
   if (isSoleClubGoalkeeper(all, playerId)) {
     return {
       allowed: false,
-      reason: '유일한 골키퍼(GK)는 매각하거나 방출할 수 없습니다.',
+      reason: '하나뿐인 골키퍼는 팔거나 내보낼 수 없습니다.',
     };
   }
   if (
@@ -173,13 +174,13 @@ export function canReleaseOrSellFromUserSquad(
       allowed: false,
       blockedByCurrentWindowResale: true,
       reason:
-        '이번 시장에서 새로 영입한 선수는 당해 이적시장에서 현금 재매각할 수 없습니다. (€0 방출만 가능)',
+        '이번 시장에서 영입한 선수는 현금 재매각이 안 됩니다. (€0 방출은 가능)',
     };
   }
   if (all.length <= minSquadSize) {
     return {
       allowed: false,
-      reason: `최소 스쿼드 인원(${minSquadSize}명) 이하로는 줄일 수 없습니다.`,
+      reason: `스쿼드는 ${minSquadSize}명보다 적을 수 없습니다.`,
     };
   }
   return { allowed: true };
@@ -306,7 +307,7 @@ export function validateMarketCloseGate(
       gkCount,
       minRequired,
       maxAllowed,
-      reason: '최소 1명의 골키퍼(GK)를 보유해야 이적시장을 마감할 수 있습니다.',
+      reason: '골키퍼가 없습니다. 한 명은 있어야 이적시장을 닫을 수 있습니다.',
     };
   }
   if (totalCount < minRequired) {
@@ -316,7 +317,7 @@ export function validateMarketCloseGate(
       gkCount,
       minRequired,
       maxAllowed,
-      reason: `스쿼드 인원이 ${totalCount}/${minRequired}명입니다. ${minRequired - totalCount}명을 영입하거나 긴급 FA를 등록해주세요.`,
+      reason: `스쿼드가 ${totalCount}/${minRequired}명입니다. ${minRequired - totalCount}명을 더 데려와 주세요. 급하면 FA도 됩니다.`,
     };
   }
   if (totalCount > maxAllowed) {
@@ -326,7 +327,7 @@ export function validateMarketCloseGate(
       gkCount,
       minRequired,
       maxAllowed,
-      reason: `스쿼드 인원이 ${totalCount}/${maxAllowed}명입니다. 탭 3에서 ${totalCount - maxAllowed}명을 매각하거나 방출해주세요.`,
+      reason: `스쿼드가 ${totalCount}/${maxAllowed}명입니다. ${totalCount - maxAllowed}명을 팔거나 내보내 주세요.`,
     };
   }
   return {
@@ -478,8 +479,8 @@ export function buildReleaseMessage(
 ): string {
   const clubName = findAiClubNameHoldingPlayer(season, player.id);
   return clubName
-    ? `${player.name} 선수를 방출했습니다. ${clubName}에 새 둥지를 틀었습니다.`
-    : `${player.name} 선수를 방출했습니다.`;
+    ? `${josa(player.name, '을/를')} 내보냈습니다. 새 팀은 ${clubName}입니다.`
+    : `${josa(player.name, '을/를')} 내보냈습니다.`;
 }
 
 /**
@@ -1037,7 +1038,7 @@ export function executeUserReleaseToFa(
   options?: { minSquadSize?: number },
 ): { state: GameState; releasedPlayer: Player | null; error?: string } {
   if (!state.season) {
-    return { state, releasedPlayer: null, error: '시즌 정보를 찾을 수 없습니다.' };
+    return { state, releasedPlayer: null, error: '시즌 정보를 불러오지 못했습니다. 화면을 닫았다가 다시 열어 주세요.' };
   }
   const guard = canReleaseOrSellFromUserSquad(state.starters, state.bench, playerId, {
     minSquadSize: options?.minSquadSize ?? FLUID_MIN_SQUAD_SIZE,
@@ -1048,7 +1049,7 @@ export function executeUserReleaseToFa(
 
   const removed = removePlayerFromFluidSquad(state.starters, state.bench, playerId);
   if (!removed.removed) {
-    return { state, releasedPlayer: null, error: '방출할 선수를 찾을 수 없습니다.' };
+    return { state, releasedPlayer: null, error: '이미 스쿼드에 없는 선수입니다. 다시 골라 주세요.' };
   }
 
   const nextSeason = registerUserReleasedPlayer(state, state.season, removed.removed);
@@ -1087,7 +1088,7 @@ export function executeUserSellToAiClub(
       state,
       soldPlayer: null,
       evictedToFa: [],
-      error: '시즌 정보를 찾을 수 없습니다.',
+      error: '시즌 정보를 불러오지 못했습니다. 화면을 닫았다가 다시 열어 주세요.',
     };
   }
   const guard = canReleaseOrSellFromUserSquad(
@@ -1114,7 +1115,7 @@ export function executeUserSellToAiClub(
       state,
       soldPlayer: null,
       evictedToFa: [],
-      error: '매각할 선수를 찾을 수 없습니다.',
+      error: '이미 스쿼드에 없는 선수입니다. 다시 골라 주세요.',
     };
   }
 
@@ -1252,7 +1253,7 @@ export function executeUserAcquireFromAiClub(
       state,
       acquiredPlayer: null,
       replacementPlayer: null,
-      error: '시즌 정보를 찾을 수 없습니다.',
+      error: '시즌 정보를 불러오지 못했습니다. 화면을 닫았다가 다시 열어 주세요.',
     };
   }
   const currentCount = countSquadPlayers(state.starters, state.bench);
@@ -1261,7 +1262,7 @@ export function executeUserAcquireFromAiClub(
       state,
       acquiredPlayer: null,
       replacementPlayer: null,
-      error: `스쿼드가 최대 인원(${FLUID_MAX_SQUAD_SIZE}명)에 도달했습니다. 먼저 선수를 매각하거나 방출해주세요.`,
+      error: `스쿼드 ${FLUID_MAX_SQUAD_SIZE}명이 꽉 찼습니다. 먼저 한 명을 팔거나 내보내 주세요.`,
     };
   }
   const safeFee = Math.max(0, Math.round(params.feeM));
@@ -1271,7 +1272,7 @@ export function executeUserAcquireFromAiClub(
       state,
       acquiredPlayer: null,
       replacementPlayer: null,
-      error: `보유 예산(€${availableCash}M)이 부족합니다. (필요: €${safeFee}M)`,
+      error: `이적 자금이 모자랍니다. 필요 €${safeFee}M, 보유 €${availableCash}M.`,
     };
   }
 
@@ -1290,7 +1291,7 @@ export function executeUserAcquireFromAiClub(
         state,
         acquiredPlayer: null,
         replacementPlayer: null,
-        error: '상대 구단의 유일한 골키퍼(GK)는 영입하거나 임대할 수 없습니다.',
+        error: '상대 팀에 하나뿐인 골키퍼라 데려올 수 없습니다.',
       };
     }
     const remaining = clubEntry.roster.filter((p) => p.id !== params.targetPlayer.id);
@@ -1323,7 +1324,7 @@ export function executeUserAcquireFromAiClub(
           state,
           acquiredPlayer: null,
           replacementPlayer: null,
-          error: '상대 구단의 유일한 골키퍼(GK)는 영입하거나 임대할 수 없습니다.',
+          error: '상대 팀에 하나뿐인 골키퍼라 데려올 수 없습니다.',
         };
       }
       const remaining = entry.roster.filter((p) => p.id !== params.targetPlayer.id);
@@ -1369,7 +1370,7 @@ export function executeUserAcquireFromAiClub(
       state,
       acquiredPlayer: null,
       replacementPlayer: null,
-      error: '이미 보유 중이거나 스쿼드에 빈 자리가 없습니다.',
+      error: '이미 있는 선수이거나 스쿼드가 꽉 찼습니다. 한 명을 내보낸 뒤 다시 시도해 주세요.',
     };
   }
 
@@ -1459,14 +1460,14 @@ export function executeUserSignFromFreeAgentPool(
   },
 ): { state: GameState; signedPlayer: Player | null; error?: string } {
   if (!state.season) {
-    return { state, signedPlayer: null, error: '시즌 정보를 찾을 수 없습니다.' };
+    return { state, signedPlayer: null, error: '시즌 정보를 불러오지 못했습니다. 화면을 닫았다가 다시 열어 주세요.' };
   }
   const currentCount = countSquadPlayers(state.starters, state.bench);
   if (currentCount >= FLUID_MAX_SQUAD_SIZE) {
     return {
       state,
       signedPlayer: null,
-      error: `스쿼드가 최대 인원(${FLUID_MAX_SQUAD_SIZE}명)에 도달했습니다.`,
+      error: `스쿼드 ${FLUID_MAX_SQUAD_SIZE}명이 꽉 찼습니다.`,
     };
   }
 
@@ -1520,7 +1521,7 @@ export function executeUserSignFromFreeAgentPool(
   }
 
   if (!chosen) {
-    return { state, signedPlayer: null, error: '영입 가능한 자유계약 선수가 없습니다.' };
+    return { state, signedPlayer: null, error: '지금 데려올 수 있는 FA가 없습니다.' };
   }
 
   const dramaMeta = dramaById[chosen.id];
@@ -1571,7 +1572,7 @@ export function executeUserSignFromFreeAgentPool(
     return {
       state,
       signedPlayer: null,
-      error: `보유 예산(€${availableCash}M)이 부족합니다. (필요 계약금: €${safeFee}M)`,
+      error: `이적 자금이 모자랍니다. 계약금 €${safeFee}M, 보유 €${availableCash}M.`,
     };
   }
 
@@ -1592,7 +1593,7 @@ export function executeUserSignFromFreeAgentPool(
     FLUID_MAX_SQUAD_SIZE,
   );
   if (!inserted.inserted) {
-    return { state, signedPlayer: null, error: '스쿼드에 추가할 수 없습니다.' };
+    return { state, signedPlayer: null, error: '스쿼드에 넣지 못했습니다. 빈자리가 있는지 봐 주세요.' };
   }
 
   const nextBudget = state.season.budgetState

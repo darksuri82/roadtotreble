@@ -16,6 +16,7 @@ import type {
   RoleGrowableStatKey,
   SubPosition,
 } from '../types/player';
+import { josa } from '../utils/josa';
 import { round1 } from '../utils/numberFormat';
 import { getPlayerAttributes } from './attributeEngine';
 import { ACTIVE_PLAYERS, LEGEND_PLAYERS } from './dataLoader';
@@ -881,7 +882,7 @@ export function sanitizeYouthScoutNoteText(
   age: number,
 ): string {
   if (!note || /잠재력\s*(~|최대)\s*\d+/.test(note)) {
-    return `${clubName} 성골 유스 (${age}세 · 아카데미 육성 원석)`;
+    return `${clubName} 성골 유스 (${age}세)`;
   }
   return note;
 }
@@ -920,27 +921,27 @@ function buildYouthScoutTraitComment(
   const attrs = getPlayerAttributes(player as Player);
 
   let topKey = 'pas';
-  let topLabel = '패스 시야';
+  let topLabel = '패스';
   if (player.position === 'GK' && attrs.gk) {
     const gkEntries: [string, number, string][] = [
       ['ref', attrs.gk.ref, '반사신경'],
-      ['div', attrs.gk.div, '다이빙 반응'],
-      ['kic', attrs.gk.kic, '후방 킥 빌드업'],
-      ['pos', attrs.gk.pos, '수비 위치선정'],
+      ['div', attrs.gk.div, '다이빙'],
+      ['kic', attrs.gk.kic, '킥'],
+      ['pos', attrs.gk.pos, '위치 선정'],
     ];
     gkEntries.sort((a, b) => b[1] - a[1]);
     topKey = gkEntries[0][0];
     topLabel = gkEntries[0][2];
   } else {
     const fieldEntries: [string, number, string][] = [
-      ['sho', attrs.sho, '문전 결정력(SHO)'],
-      ['pas', attrs.pas, '전개 시야(PAS)'],
-      ['cro', attrs.cro, '측면 크로스(CRO)'],
-      ['dri', attrs.dri, '볼 운반·드리블(DRI)'],
-      ['aer', attrs.aer, '공중볼 장악력(AER)'],
-      ['def', attrs.def, '대인 수비력(DEF)'],
+      ['sho', attrs.sho, '결정력(SHO)'],
+      ['pas', attrs.pas, '패스(PAS)'],
+      ['cro', attrs.cro, '크로스(CRO)'],
+      ['dri', attrs.dri, '드리블(DRI)'],
+      ['aer', attrs.aer, '공중볼(AER)'],
+      ['def', attrs.def, '대인 수비(DEF)'],
       ['pac', attrs.pac, '스피드(PAC)'],
-      ['phy', attrs.phy, '몸싸움·경합(PHY)'],
+      ['phy', attrs.phy, '몸싸움(PHY)'],
     ];
     fieldEntries.sort((a, b) => b[1] - a[1]);
     topKey = fieldEntries[0][0];
@@ -948,19 +949,19 @@ function buildYouthScoutTraitComment(
   }
 
   if (confidence === 'high') {
-    return `${topLabel} 강점이 1군 무대에서 입증되며 실제 잠재력 윤곽이 뚜렷해졌습니다.`;
+    return `1군에서 ${josa(topLabel, '이/가')} 통하는 걸 봤습니다. 어디까지 클지 윤곽이 보입니다.`;
   }
   if (confidence === 'medium') {
-    return `${topLabel}에서 1군 적응 신호가 포착되고 있으며, 스카우트 평가가 점차 정밀해지는 중입니다.`;
+    return `${josa(topLabel, '은/는')} 1군에서도 통하기 시작했습니다. 조금 더 뛰면 평가가 또렷해집니다.`;
   }
   // Low confidence (academy / unverified)
   if (topKey === 'sho' || topKey === 'dri') {
-    return `유스 단계에서 ${topLabel} 감각이 돋보이나 1군 실전 검증이 더 필요합니다.`;
+    return `유스에서는 ${josa(topLabel, '이/가')} 돋보입니다. 1군에서도 통할지는 뛰어 봐야 압니다.`;
   }
   if (topKey === 'def' || topKey === 'aer') {
-    return `수비 상황에서 ${topLabel} 재능이 보이나 1군 템포 적응 여부가 관건입니다.`;
+    return `${josa(topLabel, '이/가')} 또래보다 낫습니다. 1군 속도를 따라갈지가 숙제입니다.`;
   }
-  return `아카데미 기준 ${topLabel} 잠재가 눈에 띄며, 1군 출전 누적 시 진짜 천장이 드러납니다.`;
+  return `또래 중에서는 ${josa(topLabel, '이/가')} 좋습니다. 얼마나 클지는 1군에서 뛰어 봐야 압니다.`;
 }
 
 /**
@@ -1094,10 +1095,10 @@ export function getYouthScoutReport(
   const baseComment = buildYouthScoutTraitComment(player, confidence);
   const comment = isPeakReached
     ? awkBonus > 0
-      ? `각성 한계 돌파(+${awkBonus})를 포함한 잠재력의 정점에 도달한 것으로 보입니다.`
-      : '현재 기량이 잠재력의 정점에 도달한 것으로 보입니다.'
+      ? `각성(+${awkBonus})까지 더해 잠재력의 정점에 온 것으로 보입니다.`
+      : '지금이 잠재력의 정점으로 보입니다.'
     : awkBonus > 0
-      ? `각성(+${awkBonus})으로 원래 잠재력 한계를 돌파했으며, ${baseComment}`
+      ? `각성(+${awkBonus})으로 원래 한계를 넘었습니다. ${baseComment}`
       : baseComment;
 
   return {
@@ -1289,23 +1290,23 @@ const PLAYSTYLES_BY_POS: Record<Position, PlaystyleId[]> = {
 
 const INITIAL_SCOUT_LINES: Record<Position, readonly string[]> = {
   FW: [
-    'U-19 리그 최전방 주전 · 침투 타이밍과 슈팅 감각이 예리함',
-    '아카데미 공격의 핵심 · 1대1 돌파와 마무리 집중력이 돋보임',
-    '유스 팀 득점원 · 1군 스태프가 꾸준히 관찰 중인 공격 원석',
+    'U-19 리그 주전 공격수 · 뒷공간을 잘 파고듦',
+    '1대1을 피하지 않는 공격수 · 문전에서 침착함',
+    '유스 팀의 골을 책임짐 · 1군 코치들도 보러 옴',
   ],
   MF: [
-    '유스 중원 사령관 · 탈압박과 전진 패스 시야가 뛰어남',
-    '아카데미 활동량 1위 · 공수 연결과 템포 조율 능력이 안정적',
-    'U-19 미드필더 핵심 · 좁은 공간에서의 볼 키핑이 돋보임',
+    '압박을 잘 풀고 앞으로 찔러 주는 미드필더',
+    '많이 뛰면서 공격과 수비를 이어 주는 미드필더',
+    'U-19 주전 미드필더 · 좁은 곳에서도 공을 잘 지킴',
   ],
   DF: [
-    '아카데미 수비 리더 · 침착한 위치선정과 대인 방어가 강점',
-    'U-19 수비 라인 핵심 · 공중볼 경합과 빌드업 모두 준수함',
-    '유스 최후방 보루 · 빠른 커버 속도와 태클 정확도가 우수함',
+    '유스 수비진의 리더 · 위치 선정이 침착함',
+    'U-19 주전 수비수 · 공중볼과 패스가 고루 괜찮음',
+    '커버가 빠르고 태클이 정확한 수비수',
   ],
   GK: [
-    '아카데미 주전 수문장 · 반사신경과 1대1 각도 차단이 돋보임',
-    'U-19 골키퍼 원석 · 안정적인 캐칭과 후방 롱킥이 장점',
+    '유스 팀 주전 골키퍼 · 반사신경이 좋음',
+    'U-19 골키퍼 · 캐칭이 안정적이고 킥이 길게 나감',
   ],
 };
 
@@ -1424,24 +1425,24 @@ function buildMidseasonReportLine(
   if (isBreakthrough) {
     if (pos === 'FW') {
       const goals = 8 + Math.floor(rng() * 5);
-      return `유스 리그 11경기 ${goals}골 폭주 · 초신성 급부상, 1군 콜업 임박`;
+      return `유스 리그 11경기 ${goals}골 · 1군으로 불러 볼 때`;
     }
     if (pos === 'MF') {
       const assists = 6 + Math.floor(rng() * 4);
-      return `유스 리그 12경기 4골 ${assists}도움 지배 · 1군 즉시 투입 유혹`;
+      return `유스 리그 12경기 4골 ${assists}도움 · 1군 벤치에 앉혀 볼 만함`;
     }
     if (pos === 'DF') {
-      return '유스 리그 10경기 철벽 무실점 행진 · 1군 수비진 긴급 추천';
+      return '유스 리그 10경기 무실점 · 코치들이 1군 콜업을 추천';
     }
-    return '유스 리그 11경기 7클린시트 신들린 선방 · 초신성 급부상';
+    return '유스 리그 11경기 7클린시트 · 1군 골키퍼 후보';
   }
   if (ovrDelta >= 1) {
-    if (pos === 'FW') return '전반기 유스 리그 꾸준한 득점포 · 마무리 감각 한 단계 상승';
-    if (pos === 'MF') return '전반기 유스 중원 풀타임 소화 · 패스 정확도와 시야 향상';
-    if (pos === 'DF') return '전반기 유스 수비 안정감 상승 · 대인 마크 완성도 향상';
-    return '전반기 유스 경기 선방률 개선 · 반사신경 꾸준히 성장 중';
+    if (pos === 'FW') return '전반기 유스 리그에서 꾸준히 득점 · 마무리가 좋아짐';
+    if (pos === 'MF') return '전반기 유스 경기 풀타임 출전 · 패스가 정확해짐';
+    if (pos === 'DF') return '전반기 유스 경기에서 실수가 줄어듦 · 대인 마크가 늘었음';
+    return '전반기 유스 경기 선방률이 오름 · 반응이 빨라짐';
   }
-  return '아카데미 자체 훈련과 유스 리그 소화 · 기본기 다지는 중';
+  return '유스 리그를 뛰며 기본기를 다지는 중';
 }
 
 function buildOffseasonReportLine(
@@ -1449,22 +1450,23 @@ function buildOffseasonReportLine(
   ovrDelta: number,
   isBreakthrough: boolean,
 ): string {
+  const growth = ovrDelta > 0 ? `(+${ovrDelta})` : '';
   if (isBreakthrough) {
     if (pos === 'FW') {
-      return `아카데미 역대급 잠재력 폭발(+${ovrDelta}) · 유스 리그 득점왕 등극, 당장 1군 주전 도전`;
+      return `유스 리그 득점왕${growth} · 1군 주전 자리도 노려볼 만함`;
     }
     if (pos === 'MF') {
-      return `아카데미 역대급 잠재력 폭발(+${ovrDelta}) · 유스 무대 MVP 석권, 1군 콜업 최우선`;
+      return `유스 리그 MVP${growth} · 가장 먼저 1군에 부를 선수`;
     }
     if (pos === 'DF') {
-      return `아카데미 역대급 잠재력 폭발(+${ovrDelta}) · U-19 최고 수비수 선정, 1군 즉시 전력감`;
+      return `U-19 최고 수비수${growth} · 1군에서 바로 뛸 만함`;
     }
-    return `아카데미 역대급 잠재력 폭발(+${ovrDelta}) · 유스 골든글러브 수상, 1군 콜업 임박`;
+    return `유스 골든글러브${growth} · 1군 콜업 후보`;
   }
   if (ovrDelta >= 2) {
-    return `유스 리그 풀시즌 완주(+${ovrDelta}) · 피지컬과 경기 운영 능력 뚜렷한 성장`;
+    return `유스 리그에서 한 시즌을 다 뜀${growth} · 몸이 단단해짐`;
   }
-  return `아카데미 정규 시즌 마무리(+${ovrDelta}) · 차근차근 1군 승격 준비 중`;
+  return `유스 리그 시즌 마침${growth} · 1군은 아직 준비 중`;
 }
 
 export type YouthProspectArchetype = 'standard' | 'promising' | 'crown';
@@ -1684,7 +1686,7 @@ export function generateHomegrownYouthPlayer(params: {
     def,
     stamina,
     playstyles: [primaryStyle],
-    scoutNote: `${userClubName} 성골 유스 (${age}세 · 아카데미 육성 원석)`,
+    scoutNote: `${userClubName} 성골 유스 (${age}세)`,
     isLegend: false,
     isGenerated: true,
     // v12.40.0: 드문 '축구 도사' 잠재 (ID 해시 기반 — 기존 난수 순서를 건드리지 않음)
@@ -2244,7 +2246,7 @@ export function evaluateHomegrownYouthMatchExp(params: {
         oldOvr,
         newOvr: nextPlayer.ovr,
         ovrDelta,
-        headline: `🌱 성골 유스 ${nextPlayer.name}, 실전 경험을 쌓으며 기량 급성장 (OVR ${oldOvr} → ${nextPlayer.ovr})`,
+        headline: `성골 유스 ${nextPlayer.name}, 1군에서 뛰며 성장 (OVR ${oldOvr} → ${nextPlayer.ovr})`,
       });
     }
 
@@ -2344,9 +2346,10 @@ export function evaluateMidseasonAcademyGrowth(params: {
         ovrDelta: updated.ovr - oldOvr,
         isBreakthrough,
         ...(isBreakthrough ? { breakthroughTag: '유스 리그 폭주' } : {}),
-        headline: isBreakthrough
-          ? `[초신성 급부상] 아카데미 ${p.name}, 유스 리그 폭주로 OVR ${oldOvr}→${updated.ovr} (+${updated.ovr - oldOvr}) 급성장!`
-          : `아카데미 ${p.name}, 전반기 유스 리그 활약으로 OVR ${oldOvr}→${updated.ovr} (+${updated.ovr - oldOvr}) 성장`,
+        headline:
+          updated.ovr > oldOvr
+            ? `아카데미 ${p.name}, 유스 리그${isBreakthrough ? '를 휩쓸며' : '에서 꾸준히 뛰며'} OVR ${oldOvr}→${updated.ovr} (+${updated.ovr - oldOvr})`
+            : `아카데미 ${p.name}, 유스 리그에서 돋보이는 활약`,
         reportLine,
       });
     }
@@ -2459,9 +2462,10 @@ export function evaluateOffseasonAcademyGrowthAndRefill(params: {
       ovrDelta: updated.ovr - oldOvr,
       isBreakthrough,
       ...(isBreakthrough ? { breakthroughTag: '아카데미 역대급 폭발' } : {}),
-      headline: isBreakthrough
-        ? `[아카데미 역대급 폭발] ${p.name}, 오프시즌 잠재력 대폭발! OVR ${oldOvr}→${updated.ovr} (+${updated.ovr - oldOvr})`
-        : `아카데미 ${p.name}, 시즌 간 자체 성장으로 OVR ${oldOvr}→${updated.ovr} (+${updated.ovr - oldOvr})`,
+      headline:
+        updated.ovr > oldOvr
+          ? `아카데미 ${p.name}, ${isBreakthrough ? '쉬는 동안 부쩍 자라' : '한 시즌을 보내고'} OVR ${oldOvr}→${updated.ovr} (+${updated.ovr - oldOvr})`
+          : `아카데미 ${p.name}, 지난 시즌 기량 그대로`,
       reportLine,
     });
   }
@@ -2514,21 +2518,21 @@ export function buildYouthAcademyCandidatesFromPool(params: {
   return academyYouth.map((p) => {
     const hasBreakthrough = Boolean(p.academyBreakthroughTag);
     let tier: YouthProspectTier = 'prospect';
-    let tierLabel = '성골 아카데미 유망주';
+    let tierLabel = '기대되는 유망주';
     if (hasBreakthrough || p.ovr >= 80) {
       tier = 'generational';
       tierLabel = p.academyBreakthroughTag
         ? `★ ${p.academyBreakthroughTag}`
-        : '★ 아카데미 초신성';
+        : '★ 1군급 유망주';
     } else if (p.ovr >= 77) {
       tier = 'elite';
-      tierLabel = '특급 성골 유망주';
+      tierLabel = '특급 유망주';
     } else if (p.ovr >= 74) {
       tier = 'prospect';
-      tierLabel = '1군 즉시 육성급';
+      tierLabel = '1군에서 키울 유망주';
     } else {
       tier = 'rotation';
-      tierLabel = '성골 원석 유망주';
+      tierLabel = '더 다듬을 유망주';
     }
 
     const fitsManager = evaluateManagerPlayerSynergy(p, managerTraitId).isMatch;
@@ -2538,7 +2542,7 @@ export function buildYouthAcademyCandidatesFromPool(params: {
       tierLabel,
       scoutHeadline:
         p.academyReportLine ??
-        `${p.age ?? 18}세 성골 원석 · 적응기 0 · 훈련 +30% · 유지비/재계약 면제`,
+        `${p.age ?? 18}세 성골 유스 · 적응기 없음 · 훈련 효과 +30%`,
       fitsManager,
       fillsTeamNeed: p.position === needPos,
     };
@@ -2570,7 +2574,7 @@ export function executeAcademyYouthCallUp(
       state,
       promotedPlayer: null,
       releasedPlayer: null,
-      error: '시즌 정보를 찾을 수 없습니다.',
+      error: '시즌 정보를 불러오지 못했습니다. 화면을 닫았다가 다시 열어 주세요.',
     };
   }
 
@@ -2581,7 +2585,7 @@ export function executeAcademyYouthCallUp(
       state,
       promotedPlayer: null,
       releasedPlayer: null,
-      error: '아카데미에서 해당 유망주를 찾을 수 없습니다.',
+      error: '이미 아카데미를 떠난 선수입니다. 다시 골라 주세요.',
     };
   }
 
@@ -2599,7 +2603,7 @@ export function executeAcademyYouthCallUp(
         state,
         promotedPlayer: null,
         releasedPlayer: null,
-        error: '16명 스쿼드 상태에서는 교체 방출할 1군 선수 1명을 선택해야 합니다.',
+        error: '스쿼드 16명이 꽉 찼습니다. 대신 내보낼 1군 선수를 한 명 골라 주세요.',
       };
     }
 
@@ -2612,7 +2616,7 @@ export function executeAcademyYouthCallUp(
         state,
         promotedPlayer: null,
         releasedPlayer: null,
-        error: '방출 대상 선수를 스쿼드에서 찾을 수 없습니다.',
+        error: '내보낼 선수가 스쿼드에 없습니다. 다시 골라 주세요.',
       };
     }
     if (targetRelease.isLoanedIn) {
@@ -2620,7 +2624,7 @@ export function executeAcademyYouthCallUp(
         state,
         promotedPlayer: null,
         releasedPlayer: null,
-        error: '6개월 단기 임대 선수는 교체 방출할 수 없습니다.',
+        error: '임대로 온 선수는 내보낼 수 없습니다.',
       };
     }
     const gkCount = countSquadGoalkeepers(nextStarters, nextBench);
@@ -2633,7 +2637,7 @@ export function executeAcademyYouthCallUp(
         state,
         promotedPlayer: null,
         releasedPlayer: null,
-        error: '팀의 유일한 골키퍼(GK)는 교체 방출할 수 없습니다.',
+        error: '하나뿐인 골키퍼는 내보낼 수 없습니다.',
       };
     }
 
@@ -2660,7 +2664,7 @@ export function executeAcademyYouthCallUp(
         state,
         promotedPlayer: null,
         releasedPlayer: null,
-        error: '선수 방출 처리에 실패했습니다.',
+        error: '선수를 내보내지 못했습니다. 다시 골라 주세요.',
       };
     }
     nextStarters = removed.starters;
@@ -2701,7 +2705,7 @@ export function executeAcademyYouthCallUp(
         state,
         promotedPlayer: null,
         releasedPlayer: null,
-        error: '스쿼드에 빈 슬롯이 없습니다.',
+        error: '스쿼드에 빈자리가 없습니다.',
       };
     }
     nextStarters = inserted.starters;

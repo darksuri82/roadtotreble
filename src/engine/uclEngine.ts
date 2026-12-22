@@ -80,8 +80,8 @@ export const UCL_KNOCKOUT_ORDER: UclKnockoutStage[] = [
 ];
 
 export const UCL_STAGE_LABELS: Record<UclPhaseStage, string> = {
-  special_transfer: '챔스 특별 이적시장',
-  league_phase: '스위스 리그 페이즈',
+  special_transfer: 'UCL 특별 이적시장',
+  league_phase: '리그 페이즈',
   playoff: '16강 플레이오프',
   r16: '16강 토너먼트',
   qf: '8강 토너먼트',

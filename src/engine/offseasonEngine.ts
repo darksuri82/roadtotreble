@@ -182,7 +182,7 @@ export function validateSquad16Integrity(
       valid: false,
       totalCount,
       gkCount,
-      reason: `스쿼드 인원이 ${totalCount}/16명입니다. 빈자리 ${16 - totalCount}명을 채워야 개막할 수 있습니다.`,
+      reason: `스쿼드가 ${totalCount}/16명입니다. ${16 - totalCount}명을 더 채워야 개막할 수 있습니다.`,
     };
   }
   if (totalCount > 16) {
@@ -190,7 +190,7 @@ export function validateSquad16Integrity(
       valid: false,
       totalCount,
       gkCount,
-      reason: `스쿼드 인원이 ${totalCount}/16명입니다. ${totalCount - 16}명을 매각하거나 방출해 16명을 맞춰야 개막할 수 있습니다.`,
+      reason: `스쿼드가 ${totalCount}/16명입니다. ${totalCount - 16}명을 팔거나 내보내야 개막할 수 있습니다.`,
     };
   }
   if (gkCount < 1) {
@@ -198,7 +198,7 @@ export function validateSquad16Integrity(
       valid: false,
       totalCount,
       gkCount,
-      reason: '최소 1명의 골키퍼(GK)가 스쿼드에 포함되어야 합니다.',
+      reason: '골키퍼가 없습니다. 한 명은 있어야 개막할 수 있습니다.',
     };
   }
   return { valid: true, totalCount, gkCount };
@@ -555,17 +555,17 @@ export function computeSeasonMatchdayRevenue(params: {
   if (rawIdentityLoss > 0) {
     squadIdentityPenaltyM = -rawIdentityLoss;
     if (dismantledLine === 'DF') {
-      squadIdentityPenaltyReason = `수비 핵심 라인 해체 · 팬심 이탈 (-€${rawIdentityLoss}M)`;
+      squadIdentityPenaltyReason = `핵심 수비수들을 내보내 팬들이 실망 (-€${rawIdentityLoss}M)`;
     } else if (dismantledLine === 'FW') {
-      squadIdentityPenaltyReason = `주축 공격진 해체 · 팬심 이탈 (-€${rawIdentityLoss}M)`;
+      squadIdentityPenaltyReason = `핵심 공격수들을 내보내 팬들이 실망 (-€${rawIdentityLoss}M)`;
     } else if (dismantledLine === 'MF') {
-      squadIdentityPenaltyReason = `중원 사령탑 이탈 · 팬심 이탈 (-€${rawIdentityLoss}M)`;
+      squadIdentityPenaltyReason = `핵심 미드필더들을 내보내 팬들이 실망 (-€${rawIdentityLoss}M)`;
     } else if (corePenalty > 0 && churnPenalty > 0) {
-      squadIdentityPenaltyReason = `원년 핵심 방출 & 잦은 이적 갈아엎기 (-€${rawIdentityLoss}M)`;
+      squadIdentityPenaltyReason = `주축을 내보내고 선수도 자주 바꿔 팬들이 실망 (-€${rawIdentityLoss}M)`;
     } else if (corePenalty > 0) {
-      squadIdentityPenaltyReason = `원년·핵심 주축 연쇄 방출 팬심 이탈 (-€${rawIdentityLoss}M)`;
+      squadIdentityPenaltyReason = `주축이 잇따라 떠나 팬들이 실망 (-€${rawIdentityLoss}M)`;
     } else {
-      squadIdentityPenaltyReason = `잦은 선수단 갈아엎기(${seasonTurnoverCount}명 이탈) 팬심 냉각 (-€${rawIdentityLoss}M)`;
+      squadIdentityPenaltyReason = `한 시즌에 ${seasonTurnoverCount}명이 떠나 팬들이 실망 (-€${rawIdentityLoss}M)`;
     }
   }
 
@@ -1052,7 +1052,7 @@ export function generateBigClubCashBids(params: {
         buyingLeagueId: seededBuyer.leagueId,
         offerCashM,
         marketValueM: marketValueOf(seededPlayer),
-        pitch: `시즌 막판부터 스카우트를 파견해 온 ${josa(seededBuyer.club.name, '이/가')} ${seededPlayer.name} 영입을 위해 €${offerCashM}M 공식 현금 오퍼를 제출했습니다.`,
+        pitch: `시즌 막판부터 ${josa(seededPlayer.name, '을/를')} 지켜본 ${josa(seededBuyer.club.name, '이/가')} €${offerCashM}M을 제안했습니다.`,
         status: 'pending',
         ...tag,
       });
@@ -1078,12 +1078,12 @@ export function generateBigClubCashBids(params: {
     const st = params.combinedStats[target.id];
 
     const pitch = tag.contractExpirySplash
-      ? `${josa(picked.club.name, '이/가')} 계약 만료를 앞둔 ${target.name}에게 몸값을 그대로 쳐주는 €${offerCashM}M 파격 현금 오퍼를 던졌습니다.`
+      ? `${josa(picked.club.name, '이/가')} 계약 만료를 앞둔 ${target.name}에게 몸값 그대로 €${offerCashM}M을 제안했습니다.`
       : target.awakening
-      ? `${josa(picked.club.name, '이/가')} 각성 폭발한 ${josa(target.name, '을/를')} 향해 €${offerCashM}M 파격 현금 영입을 제안했습니다.`
+      ? `각성한 ${josa(target.name, '을/를')} 눈여겨본 ${josa(picked.club.name, '이/가')} €${offerCashM}M을 불렀습니다.`
       : st && st.avgRating >= 7.25
-        ? `${josa(picked.club.name, '이/가')} 직전 시즌 평점 ${josa(st.avgRating.toFixed(2), '을/를')} 기록한 ${target.name} 영입에 €${offerCashM}M을 제시했습니다.`
-        : `${josa(picked.club.name, '이/가')} 즉시 전력감 ${target.name} 확보를 위해 €${offerCashM}M 현금 오퍼를 보냈습니다.`;
+        ? `지난 시즌 평점 ${st.avgRating.toFixed(2)}. ${josa(picked.club.name, '이/가')} ${target.name} 몸값으로 €${offerCashM}M을 적어 냈습니다.`
+        : `바로 뛸 선수를 찾던 ${josa(picked.club.name, '이/가')} ${target.name}에게 €${offerCashM}M을 제안했습니다.`;
 
     bids.push({
       id: `bid-${picked.club.id}-${target.id}`,
@@ -1297,12 +1297,12 @@ export function generateOffseasonListingCashOffers(params: {
 
     const pitch =
       contractExpiring && expiryCutPct === 0
-        ? `${josa(entry.club.name, '이/가')} 계약 만료는 신경 쓰지 않는다며 €${offerCashM}M 현금 제안을 보냈습니다.`
+        ? `${josa(entry.club.name, '이/가')} 계약 만료는 신경 쓰지 않는다며 €${offerCashM}M을 불렀습니다.`
         : premiumPct >= 10
-        ? `${josa(entry.club.name, '이/가')} 즉시 주전 기용을 조건으로 시장가 대비 +${premiumPct}% 현금 오퍼를 제시했습니다.`
+        ? `${josa(entry.club.name, '이/가')} 주전 자리를 약속하며 시장가보다 ${premiumPct}% 높은 금액을 불렀습니다.`
         : entry.strength >= 82
-          ? `${entry.club.name} 보드진이 스쿼드 강화를 위해 €${offerCashM}M 전액 현금 영입을 요청했습니다.`
-          : `${josa(entry.club.name, '이/가')} ${player.name} 영입을 위해 €${offerCashM}M 공식 현금 제안을 보냈습니다.`;
+          ? `${josa(entry.club.name, '이/가')} €${offerCashM}M을 전액 현금으로 내겠다고 합니다.`
+          : `${josa(entry.club.name, '이/가')} ${player.name} 몸값으로 €${offerCashM}M을 적어 냈습니다.`;
 
     return {
       id: `list-offer-${entry.club.id}-${player.id}-${idx}`,
@@ -1450,7 +1450,7 @@ function rollYouthTier(rng: () => number): {
     const potentialCap = hiddenGem ? 83 + Math.floor(rng() * 4) : 77 + Math.floor(rng() * 5);
     return {
       tier: 'raw',
-      tierLabel: hiddenGem ? '미완성 원석 (숨은 포텐)' : '미완성 아카데미생',
+      tierLabel: hiddenGem ? '거친 원석 (숨은 잠재력)' : '덜 다듬은 유망주',
       ovr,
       potentialCap,
     };
@@ -1472,7 +1472,7 @@ function rollYouthTier(rng: () => number): {
     const potentialCap = 85 + Math.floor(rng() * 5);
     return {
       tier: 'prospect',
-      tierLabel: '1군 즉시 육성급',
+      tierLabel: '1군에서 키울 유망주',
       ovr,
       potentialCap,
     };
@@ -1483,7 +1483,7 @@ function rollYouthTier(rng: () => number): {
     const potentialCap = 88 + Math.floor(rng() * 4);
     return {
       tier: 'elite',
-      tierLabel: '특급 아카데미 유망주',
+      tierLabel: '특급 유망주',
       ovr,
       potentialCap,
     };
@@ -1493,7 +1493,7 @@ function rollYouthTier(rng: () => number): {
   const potentialCap = 90 + Math.floor(rng() * 4);
   return {
     tier: 'generational',
-    tierLabel: '🌟 세대급 아카데미 초신성',
+    tierLabel: '한 세대에 한 번 나올 재능',
     ovr,
     potentialCap,
   };
@@ -1574,7 +1574,7 @@ export function generateYouthAcademyCandidates(params: {
     const age = rng() < 0.5 ? 17 : 18;
     const basePlayer: Player = {
       id: `youth-s${params.seasonNumber}-${idx}-${Math.floor(rng() * 1e6)}`,
-      name: shuffledNames[idx] ?? `아카데미 원석 ${idx + 1}`,
+      name: shuffledNames[idx] ?? `아카데미 유망주 ${idx + 1}`,
       position: pos,
       mainPositions: [mainSub],
       secondaryPositions: secondary,
@@ -1591,7 +1591,7 @@ export function generateYouthAcademyCandidates(params: {
       def: pos === 'DF' || pos === 'GK' ? ovr + 1 : pos === 'MF' ? ovr - 4 : Math.max(40, ovr - 22),
       stamina: clamp(74 + Math.floor(rng() * 13), 72, 88),
       playstyles,
-      scoutNote: `${params.userClubName} 유스 아카데미 ${age}세 성골 원석`,
+      scoutNote: `${params.userClubName} 유스 아카데미 출신 · ${age}세`,
       isLegend: false,
       isGenerated: true,
     };
@@ -1607,14 +1607,14 @@ export function generateYouthAcademyCandidates(params: {
 
     const scoutHeadline =
       rolled.tier === 'generational'
-        ? `10년에 한 번 나올 ${age}세 천재 원석! 즉시 1군 투입 가능`
+        ? `${age}세에 벌써 1군에서 뛸 수 있는 재능`
         : rolled.tier === 'elite'
-          ? `유스 팀을 평정한 ${age}세 특급 재능 · 집중 육성 시 대폭 성장 기대`
+          ? `유스 팀의 에이스, ${age}세 · 집중 육성하면 크게 자랄 만함`
           : rolled.tier === 'prospect'
-            ? `균형 잡힌 ${age}세 아카데미 에이스 · 로테이션과 훈련장 육성 추천`
+            ? `모난 데 없는 ${age}세 · 로테이션으로 뛰며 키우기 좋음`
             : rolled.tier === 'rotation'
-              ? `기초가 탄탄한 ${age}세 성골 유스 · 백업 자원으로 성장 가능`
-              : `아직 거친 ${age}세 미완성 원석 · 인내심이 필요한 장기 프로젝트`;
+              ? `기본기가 좋은 ${age}세 · 우선 백업으로 쓸 만함`
+              : `아직 거친 ${age}세 · 몇 시즌은 기다려야 함`;
 
     return {
       player: hydrated,
@@ -1653,10 +1653,14 @@ export function generateEmergencyBackupPlayer(params: {
   const locale = YOUTH_NAMES_BY_LEAGUE[params.leagueId] ?? YOUTH_NAMES_BY_LEAGUE.epl;
   const sub = POS_SUBPOS_MAP[pos][0];
   const style = POS_PLAYSTYLES[pos][0];
+  const takenNames = new Set(valid.map((p) => p.name));
+  const names = locale.names;
+  const rotated = names.map((_, i) => names[(params.index + i) % names.length]);
+  const name = rotated.find((n) => !takenNames.has(n)) ?? rotated[0];
 
   const base: Player = {
     id: `fa-emergency-${Date.now()}-${params.index}-${Math.floor(rng() * 1e5)}`,
-    name: `${pos === 'GK' ? '긴급 수문장' : 'FA 백업'} ${locale.names[params.index % locale.names.length]}`,
+    name,
     position: pos,
     mainPositions: [sub],
     secondaryPositions: [],
@@ -1672,7 +1676,7 @@ export function generateEmergencyBackupPlayer(params: {
     def: pos === 'DF' || pos === 'GK' ? ovr : pos === 'MF' ? ovr - 4 : 44,
     stamina: 76,
     playstyles: [style],
-    scoutNote: '여름 이적시장 긴급 충원 FA 백업 자원',
+    scoutNote: '인원이 모자라 급히 데려온 FA 백업',
     isLegend: false,
     isGenerated: true,
   };
@@ -1810,7 +1814,7 @@ export function computeDynastyScore(params: {
   let leagueStreakBonus = 0;
   if (maxLeagueStreak >= 3) {
     leagueStreakBonus = 2000;
-    bonusDetails.push('리그 3연패 쓰리핏 +2,000');
+    bonusDetails.push('리그 3연패 +2,000');
   } else if (maxLeagueStreak === 2) {
     leagueStreakBonus = 800;
     bonusDetails.push('리그 2연패 +800');
@@ -1822,7 +1826,7 @@ export function computeDynastyScore(params: {
   let uclStreakBonus = 0;
   if (maxUclStreak >= 3) {
     uclStreakBonus = 2800;
-    bonusDetails.push('UCL 3연패 쓰리핏 +2,800');
+    bonusDetails.push('UCL 3연패 +2,800');
   } else if (maxUclStreak === 2) {
     uclStreakBonus = 1200;
     bonusDetails.push('UCL 2연패 +1,200');
@@ -1834,7 +1838,7 @@ export function computeDynastyScore(params: {
   let trebleStreakBonus = 0;
   if (maxTrebleStreak >= 3) {
     trebleStreakBonus = 2500;
-    bonusDetails.push('전무후무 3연속 트레블 +2,500');
+    bonusDetails.push('3연속 트레블 +2,500');
   } else if (maxTrebleStreak === 2) {
     trebleStreakBonus = 1200;
     bonusDetails.push('2연속 트레블 +1,200');
@@ -1848,7 +1852,7 @@ export function computeDynastyScore(params: {
   );
   const trophiesBonus = Math.min(1620, totalTrophies * 180);
   if (trophiesBonus > 0) {
-    bonusDetails.push(`3시즌 누적 트로피 ${totalTrophies}관왕 +${trophiesBonus.toLocaleString()}`);
+    bonusDetails.push(`3시즌 트로피 ${totalTrophies}개 +${trophiesBonus.toLocaleString()}`);
   }
 
   // Development & Awakening Bonus (cap +1,200)
@@ -1858,7 +1862,7 @@ export function computeDynastyScore(params: {
   );
   if (developmentBonus > 0) {
     bonusDetails.push(
-      `포텐 각성 ${params.awakenedCount}명${params.youthAwakenedCount > 0 ? ` (유스 ${params.youthAwakenedCount}명)` : ''} +${developmentBonus.toLocaleString()}`,
+      `각성 ${params.awakenedCount}명${params.youthAwakenedCount > 0 ? ` (유스 ${params.youthAwakenedCount}명)` : ''} +${developmentBonus.toLocaleString()}`,
     );
   }
 
@@ -2018,7 +2022,7 @@ export function buildExpiringContractsList(params: {
     usedIds.add(p.id);
     const isHgElite = isHomegrownPlayer(p) && p.ovr > HOMEGROWN_FREE_UPKEEP_MAX_OVR;
     const effectiveLoyalty = isHgElite ? 50 : loyaltyDiscountPct;
-    const effectiveBadge = isHgElite ? '성골 월클 · 성골 우대 -50%' : reasonBadge;
+    const effectiveBadge = isHgElite ? '유스 출신 간판 · 성골 우대 -50%' : reasonBadge;
     const { baseMarketValueM, renewalCostM } = computeActiveRenewalCostM({
       player: isHgElite && !p.isHomegrownYouth ? { ...p, isHomegrownYouth: true } : p,
       loyaltyDiscountPct: effectiveLoyalty,
@@ -2096,8 +2100,8 @@ export function buildExpiringContractsList(params: {
       loyalty > 0
         ? '각성 에이스 · 충성도 -30%'
         : awardSet.has(p.id)
-          ? '개인상 에이스 인상 요구'
-          : '핵심 에이스 인상 요구';
+          ? '개인상 수상 · 인상 요구'
+          : '에이스 · 인상 요구';
     pushItem(p, 'core_ace', badge, loyalty, 0);
     activeAdded += 1;
   }
@@ -2128,7 +2132,7 @@ export function buildExpiringContractsList(params: {
       pushItem(
         vetStarter,
         'veteran_last_deal',
-        loyalty > 0 ? '베테랑 대형 계약 · 충성도 -30%' : '베테랑 마지막 대형 계약',
+        loyalty > 0 ? '베테랑 계약 · 충성도 -30%' : '베테랑 · 마지막 큰 계약',
         loyalty,
         0,
       );
@@ -2148,7 +2152,7 @@ export function buildExpiringContractsList(params: {
       pushItem(
         p,
         'core_ace',
-        loyalty > 0 ? '주전 재계약 · 충성도 -30%' : '주전 재계약 협상',
+        loyalty > 0 ? '재계약 협상 · 충성도 -30%' : '재계약 협상',
         loyalty,
         0,
       );
@@ -2407,10 +2411,10 @@ export function generateSummerBosmanPool(params: {
       id: `bosman-marquee-s${seasonNumber}-${faPlayer.id}`,
       player: faPlayer,
       archetype: 'bosman_marquee',
-      archetypeLabel: '⭐ 보스만 대어 · 경매 확정',
+      archetypeLabel: '계약 만료 스타 · 입찰 경쟁',
       signingBonusM,
       marketValueM: mv,
-      scoutPitch: `이적료 €0M 초특급 자유계약 매물! 영입 시도 시 유럽 빅클럽 2~3곳과의 계약금 입찰 전쟁이 확정 발동됩니다.`,
+      scoutPitch: '이적료 없이 데려올 수 있는 스타입니다. 대신 빅클럽 2~3곳과 계약금으로 겨뤄야 합니다.',
       status: 'available',
     });
   }
@@ -2440,10 +2444,10 @@ export function generateSummerBosmanPool(params: {
       id: `bosman-vet-s${seasonNumber}-${faPlayer.id}`,
       player: faPlayer,
       archetype: 'veteran_star',
-      archetypeLabel: '베테랑 네임드 FA',
+      archetypeLabel: '이름값 있는 베테랑 FA',
       signingBonusM,
       marketValueM: mv,
-      scoutPitch: `즉시 주전급 노련한 베테랑(${targetAge}세). 시세의 35~45% 계약금으로 합류하지만 노화·체력 관리는 감독의 몫입니다.`,
+      scoutPitch: `${targetAge}세지만 바로 주전으로 뜁니다. 계약금은 시세의 35~45%, 체력은 아껴 써야 합니다.`,
       status: 'available',
     });
   }
@@ -2473,10 +2477,10 @@ export function generateSummerBosmanPool(params: {
       id: `bosman-reb-s${seasonNumber}-${faPlayer.id}`,
       player: faPlayer,
       archetype: 'rebound_prospect',
-      archetypeLabel: '재기 유망주 FA',
+      archetypeLabel: '다시 기회를 찾는 유망주',
       signingBonusM,
       marketValueM: mv,
-      scoutPitch: `헐값 계약금으로 데려와 훈련장 집중 육성·포텐 각성을 노릴 수 있는 ${targetAge}세 미완의 대기.`,
+      scoutPitch: `계약금이 싼 ${targetAge}세. 훈련장에서 집중 육성하면 각성을 노려볼 만합니다.`,
       status: 'available',
     });
   }

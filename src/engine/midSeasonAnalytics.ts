@@ -189,7 +189,7 @@ function resolveBoardExpectation(
   boardStatusText: string;
 } {
   let targetRank = 10;
-  let boardTargetLabel = '중위권 안착';
+  let boardTargetLabel = '중위권';
   if (expectedRank <= 2) {
     targetRank = 2;
     boardTargetLabel = '우승 경쟁 (TOP 2)';
@@ -198,13 +198,13 @@ function resolveBoardExpectation(
     boardTargetLabel = '챔피언스리그 (TOP 4)';
   } else if (expectedRank <= Math.ceil(leagueSize * 0.45)) {
     targetRank = Math.ceil(leagueSize * 0.45);
-    boardTargetLabel = '유럽 대항전 상위권';
+    boardTargetLabel = '유럽 대항전권';
   } else if (expectedRank <= Math.ceil(leagueSize * 0.72)) {
     targetRank = Math.ceil(leagueSize * 0.65);
-    boardTargetLabel = '안정적 중위권';
+    boardTargetLabel = '중위권';
   } else {
     targetRank = leagueSize - 3;
-    boardTargetLabel = '1부 잔류 확보';
+    boardTargetLabel = '1부 잔류';
   }
 
   // v12.89: tier careers are judged on the target the board set at the start of the career
@@ -220,21 +220,21 @@ function resolveBoardExpectation(
       boardStatus: 'exceeding',
       boardStatusText:
         diff > 0
-          ? `예상 순위(${expectedRank}위) 대비 +${diff}계단 초과 달성`
-          : `선두 질주로 구단주 기대치 완벽 초과`,
+          ? `개막 예상 ${expectedRank}위보다 ${diff}계단 위`
+          : '개막 예상대로 1위',
     };
   }
   if (actualRank <= targetRank + 1) {
     return {
       boardTargetLabel,
       boardStatus: 'on_track',
-      boardStatusText: `구단주 목표(${boardTargetLabel}) 순항 중`,
+      boardStatusText: actualRank <= targetRank ? '목표 순위 안' : '목표까지 1계단',
     };
   }
   return {
     boardTargetLabel,
     boardStatus: 'below',
-    boardStatusText: `목표(${boardTargetLabel}) 대비 ${actualRank - targetRank}계단 하회 — 반등 필요`,
+    boardStatusText: `목표보다 ${actualRank - targetRank}계단 아래`,
   };
 }
 
@@ -245,24 +245,33 @@ function buildManagerComment(
   gap1To2: number,
 ): string {
   if (grade === 'S') {
-    return userRank === 1
-      ? gap1To2 >= 5
-        ? `전반기 선두 독주 체제를 구축했습니다! 겨울 이적시장에서 스쿼드 뎁스만 보강하면 리그 우승과 트레블 경쟁을 주도할 수 있습니다.`
-        : `선두를 지키며 최고의 전반기를 보냈습니다. 추격권과의 격차를 벌리기 위한 승부처 겨울 보강이 핵심입니다.`
-      : `압도적인 승점 페이스로 우승 레이스 최전선에 섰습니다. 후반기 맞대결 한 경기면 선두 탈환이 눈앞입니다.`;
+    if (userRank === 1) {
+      if (gap1To2 >= 5) {
+        return `2위에 승점 ${gap1To2}점 앞선 선두입니다. 이번 겨울에는 벤치만 두텁게 하면 됩니다.`;
+      }
+      return gap1To2 > 0
+        ? `선두로 반환점을 돌지만 2위와 ${gap1To2}점 차입니다. 겨울 영입 한 명이 우승을 가를 수도 있습니다.`
+        : '선두로 반환점을 돌지만 2위와 승점이 같습니다. 겨울 영입 한 명이 우승을 가를 수도 있습니다.';
+    }
+    if (userRank === 2) {
+      return gap1To2 > 0
+        ? `승점은 우승 팀 페이스인데 선두가 ${gap1To2}점 앞에 있습니다. 후반기 맞대결을 놓치면 안 됩니다.`
+        : '선두와 승점이 같습니다. 후반기 맞대결을 놓치면 안 됩니다.';
+    }
+    return `승점은 우승 팀 페이스인데 아직 ${userRank}위입니다. 위 팀들과 붙는 후반기 경기가 승부처입니다.`;
   }
   if (grade === 'A') {
     return boardStatus === 'exceeding'
-      ? `예상을 뛰어넘는 상위권 돌풍으로 전반기를 마쳤습니다. 겨울 이적시장에서 약점 포지션을 채우면 우승권 도전도 현실이 됩니다.`
-      : `탄탄한 TOP 4 경쟁력을 입증했습니다. 빡빡한 후반기 일정과 유럽 대항전을 대비해 즉시 전력감을 영입할 타이밍입니다.`;
+      ? '개막 때 예상보다 높은 자리에서 전반기를 마쳤습니다. 약한 포지션 하나만 채우면 더 올라갈 만합니다.'
+      : '상위권에서 반환점을 돌았습니다. 후반기를 버티려면 바로 뛸 선수가 한 명 더 있어야 합니다.';
   }
   if (grade === 'B') {
-    return `안정적인 흐름으로 반환점을 돌았습니다. 겨울 바겐세일·단기 임대를 전략적으로 활용하면 후반기 TOP 4 진입이 충분히 가능합니다.`;
+    return '중상위권에서 전반기를 마쳤습니다. 급매나 임대로 한두 명만 보태면 위쪽을 노려볼 만합니다.';
   }
   if (grade === 'C') {
-    return `승점 기복이 아쉬웠던 전반기였습니다. 전술 정비와 함께 겨울 이적시장에서 핵심 포지션 보강으로 분위기를 반전시켜야 합니다.`;
+    return '승점이 넉넉하지 않은 전반기였습니다. 가장 약한 자리부터 메워야 합니다.';
   }
-  return `위기의 전반기를 보냈습니다. 단기 임대·바겐세일·유스 콜업 등 즉각적인 반전 카드로 후반기 대반격을 노려야 할 시점입니다.`;
+  return '힘든 전반기였습니다. 임대든 유스 콜업이든 겨울에 손을 써야 합니다.';
 }
 
 function computeHomeAwayAndStreaks(matches: readonly MatchResult[]): {
@@ -389,21 +398,21 @@ function selectSignatureMatch(
 
   const tag =
     diff >= 3
-      ? '전반기 최다 득점차 대승'
+      ? `${diff}골 차 대승`
       : hasLateWinner
-        ? '후반 막판 극장 승리'
+        ? '막판 골로 챙긴 한 골 차 승리'
         : ug + og >= 5 && outcome === 'W'
-          ? '전반기 최고의 난타전 명승부'
+          ? `${ug + og}골이 터진 난타전 승리`
           : outcome === 'W'
-            ? '전반기 베스트 매치'
-            : '전반기 치열한 접전';
+            ? '전반기 최고의 경기'
+            : '이기지는 못했지만 가장 나은 경기';
 
   const userGoalEvents = (bestMatch.events ?? []).filter(
     (ev) => ev.type === 'goal' && ev.teamId === USER_CLUB_ID,
   );
   const scorerCounts = new Map<string, number>();
   for (const ev of userGoalEvents) {
-    const name = ev.scorerName || '득점';
+    const name = ev.scorerName || '이름 없음';
     scorerCounts.set(name, (scorerCounts.get(name) ?? 0) + 1);
   }
   const scorersText =
@@ -413,8 +422,8 @@ function selectSignatureMatch(
           .slice(0, 4)
           .join(', ')
       : ug > 0
-        ? `${ug}득점 합작`
-        : '무득점 접전';
+        ? `${ug}골`
+        : '없음';
 
   return {
     round: bestMatch.round,
@@ -490,11 +499,11 @@ function resolveSpotlightYouth(
       ovrGain: gain,
       isBreakthrough: gain >= 2,
       isFirstTeam: true,
-      badgeLabel: gain > 0 ? `1군 실전 성장 +${gain}` : '1군 활약 성골 유스',
+      badgeLabel: gain > 0 ? `1군에서 성장 +${gain}` : '1군 성골 유스',
       subtitle:
         apps > 0
-          ? `${apps}경기 · ${st?.goals ?? 0}G ${st?.assists ?? 0}A · 평점 ${(st?.avgRating ?? 6.5).toFixed(2)}`
-          : `1군 합류 · 현재 OVR ${topFirstTeam.ovr}`,
+          ? `${apps}경기 · ${st?.goals ?? 0}골 ${st?.assists ?? 0}도움 · 평점 ${(st?.avgRating ?? 6.5).toFixed(2)}`
+          : '1군 합류 · 출전 없음',
     };
   }
 
@@ -510,7 +519,7 @@ function resolveSpotlightYouth(
       isBreakthrough: topMidEvent.isBreakthrough,
       isFirstTeam: false,
       badgeLabel: topMidEvent.isBreakthrough
-        ? `초신성 급부상 +${topMidEvent.ovrDelta}`
+        ? `아카데미 급성장 +${topMidEvent.ovrDelta}`
         : `아카데미 성장 +${topMidEvent.ovrDelta}`,
       subtitle: topMidEvent.reportLine,
     };
@@ -527,7 +536,7 @@ function resolveSpotlightYouth(
       isBreakthrough: false,
       isFirstTeam: true,
       badgeLabel: '1군 성골 유스',
-      subtitle: `1군 스쿼드 소속 · OVR ${topFirstTeam.ovr}`,
+      subtitle: '1군에서 출전 기회를 기다리는 중',
     };
   }
 
@@ -545,8 +554,8 @@ function resolveSpotlightYouth(
       ovrGain: 0,
       isBreakthrough: hadCurrentMidBreakthrough,
       isFirstTeam: false,
-      badgeLabel: '아카데미 주목 유망주',
-      subtitle: `€0 상시 콜업 대기 · 현재 OVR ${bestAcademy.ovr}`,
+      badgeLabel: '아카데미 최고 유망주',
+      subtitle: '이적료 없이 언제든 콜업',
     };
   }
 
@@ -567,14 +576,14 @@ function computeOddsShift(
   const direction: 'up' | 'down' | 'flat' =
     deltaProbPct >= 1.0 ? 'up' : deltaProbPct <= -1.0 ? 'down' : 'flat';
 
-  let headline = `개막 대비 우승 배당 유지 (${formatOddsMultiplier(openUser.decimalOdds)} → ${formatOddsMultiplier(curUser.decimalOdds)})`;
+  let headline = `우승 배당 거의 그대로 · 개막 ${formatOddsMultiplier(openUser.decimalOdds)} → 현재 ${formatOddsMultiplier(curUser.decimalOdds)}`;
   if (direction === 'up') {
     headline =
       deltaProbPct >= 10
-        ? `우승 후보 급부상! 개막 ${formatOddsMultiplier(openUser.decimalOdds)} → 현재 ${formatOddsMultiplier(curUser.decimalOdds)} (+${formatDecimal1(deltaProbPct)}%p)`
-        : `우승 확률 상승! 개막 ${formatOddsMultiplier(openUser.decimalOdds)} → 현재 ${formatOddsMultiplier(curUser.decimalOdds)} (+${formatDecimal1(deltaProbPct)}%p)`;
+        ? `우승 확률 크게 상승 · 개막 ${formatOddsMultiplier(openUser.decimalOdds)} → 현재 ${formatOddsMultiplier(curUser.decimalOdds)} (+${formatDecimal1(deltaProbPct)}%p)`
+        : `우승 확률 상승 · 개막 ${formatOddsMultiplier(openUser.decimalOdds)} → 현재 ${formatOddsMultiplier(curUser.decimalOdds)} (+${formatDecimal1(deltaProbPct)}%p)`;
   } else if (direction === 'down') {
-    headline = `개막 대비 우승 배당 하락: ${formatOddsMultiplier(openUser.decimalOdds)} → ${formatOddsMultiplier(curUser.decimalOdds)} (${formatDecimal1(deltaProbPct)}%p)`;
+    headline = `우승 확률 하락 · 개막 ${formatOddsMultiplier(openUser.decimalOdds)} → 현재 ${formatOddsMultiplier(curUser.decimalOdds)} (${formatDecimal1(deltaProbPct)}%p)`;
   }
 
   return {
@@ -756,12 +765,12 @@ export function buildMidSeasonReviewAnalytics(params: {
 
   const titleSummary =
     gap1To2 === 0
-      ? '1·2위 동점 승점! 숨 막히는 선두 각축전'
+      ? '1위와 2위가 승점 동률'
       : gap1To2 <= 3
-        ? `선두와 2위 승점 ${gap1To2}점 차 초접전 우승 레이스`
+        ? `1위와 2위가 승점 ${gap1To2}점 차`
         : gap1To2 <= 6
-          ? `${titleTop3[0]?.clubName ?? '선두'} 승점 ${gap1To2}점 우세 속 추격전`
-          : `${titleTop3[0]?.clubName ?? '선두'} 승점 ${gap1To2}점 차 압도적 선두 독주`;
+          ? `${titleTop3[0]?.clubName ?? '1위'}, 2위에 승점 ${gap1To2}점 앞선 선두`
+          : `${titleTop3[0]?.clubName ?? '1위'}, 승점 ${gap1To2}점 차 독주`;
 
   const rank4Row = standings[3] ?? null;
   const rank5Row = standings[4] ?? null;
@@ -842,8 +851,8 @@ export function buildMidSeasonReviewAnalytics(params: {
         points: bestOver.row.points,
         summary:
           bestOver.jump > 0
-            ? `개막 예상 ${bestOver.expectedRank}위 → 현재 ${bestOver.actualRank}위 (▲+${bestOver.jump}계단 폭등) · ${bestOver.row.won}승 ${bestOver.row.drawn}무 ${bestOver.row.lost}패`
-            : `예상 강호의 위용! 현재 ${bestOver.actualRank}위 · ${bestOver.row.won}승 ${bestOver.row.drawn}무 ${bestOver.row.lost}패`,
+            ? `개막 예상 ${bestOver.expectedRank}위 → 현재 ${bestOver.actualRank}위 (${bestOver.jump}계단 위) · ${bestOver.row.won}승 ${bestOver.row.drawn}무 ${bestOver.row.lost}패`
+            : `개막 예상과 같은 ${bestOver.actualRank}위 · ${bestOver.row.won}승 ${bestOver.row.drawn}무 ${bestOver.row.lost}패`,
       }
     : null;
 
@@ -875,8 +884,8 @@ export function buildMidSeasonReviewAnalytics(params: {
         points: worstUnder.row.points,
         summary:
           worstUnder.drop > 0
-            ? `예상 상위권(${worstUnder.expectedRank}위) 대비 ${worstUnder.actualRank}위 추락 (▼-${worstUnder.drop}계단) · ${worstUnder.row.won}승 ${worstUnder.row.drawn}무 ${worstUnder.row.lost}패`
-            : `기대치 대비 아쉬운 전반기 (${worstUnder.actualRank}위 · 승점 ${worstUnder.row.points})`,
+            ? `개막 예상 ${worstUnder.expectedRank}위 → 현재 ${worstUnder.actualRank}위 (${worstUnder.drop}계단 아래) · ${worstUnder.row.won}승 ${worstUnder.row.drawn}무 ${worstUnder.row.lost}패`
+            : `개막 예상 ${worstUnder.expectedRank}위 → 현재 ${worstUnder.actualRank}위 · 승점 ${worstUnder.row.points}`,
       }
     : null;
 

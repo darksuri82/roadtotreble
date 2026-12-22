@@ -338,7 +338,7 @@ export function computeResaleValuationM(
       baseMarketValueM,
       effectiveMarketValueM,
       depreciationPct,
-      depreciationReason: `단기 FA·할인 영입 재매각 감가 (-${depreciationPct}%)`,
+      depreciationReason: `싸게 데려온 선수라 되팔 때 ${depreciationPct}% 깎임`,
     };
   }
 
@@ -351,7 +351,7 @@ export function computeResaleValuationM(
     baseMarketValueM,
     effectiveMarketValueM,
     depreciationPct,
-    depreciationReason: `단기 합류 선수 재매각 감가 (-${depreciationPct}%)`,
+    depreciationReason: `합류한 지 얼마 안 돼 되팔 때 ${depreciationPct}% 깎임`,
   };
 }
 
@@ -628,10 +628,10 @@ export function evaluateTransferTarget(
   if (isLegendFa) {
     const eraPrefix = player.classicEra ? `${player.classicEra} 클래식` : '클래식';
     formSummary = championBonusActive
-      ? `자유계약 ${eraPrefix} · 리그 우승 프리미엄 적용`
-      : `자유계약 ${eraPrefix} · 특별 영입 협상`;
+      ? `자유계약 ${eraPrefix} · 리그 우승 팀이라 성공률 상승`
+      : `자유계약 ${eraPrefix}`;
   } else if (player.position === 'GK' || player.position === 'DF') {
-    formSummary = `평점 ${formRating.toFixed(2)} · CS ${formCleanSheets}${formGoals + formAssists > 0 ? ` · ${formGoals}골 ${formAssists}도움` : ''}`;
+    formSummary = `평점 ${formRating.toFixed(2)} · 클린시트 ${formCleanSheets}회${formGoals + formAssists > 0 ? ` · ${formGoals}골 ${formAssists}도움` : ''}`;
   } else {
     formSummary = `평점 ${formRating.toFixed(2)} · ${formGoals}골 ${formAssists}도움`;
   }
@@ -666,9 +666,9 @@ export function evaluateTransferTarget(
 }
 
 const SHOCK_BARGAIN_REASONS = [
-  '🚨 보드진 갈등 · 프런트 급매 (-35%)',
-  '🚨 단장 기행 · 전술 전면 개편 급매 (-35%)',
-  '🚨 재계약 협상 결렬 · 긴급 처분 (-35%)',
+  '보드진과 갈등 · 급매 (-35%)',
+  '전술 개편에 밀려남 · 급매 (-35%)',
+  '재계약 결렬 · 급매 (-35%)',
 ];
 
 /**
@@ -761,7 +761,7 @@ export function evaluateCoreAceNfsStatus(params: {
       isCoreAce: true,
       isLockedNfs: false,
       unlockedByPrestige: false,
-      reason: '🚨 충격 급매물 · 핵심 에이스 협상 개방',
+      reason: '급매 · 에이스도 협상 가능',
     };
   }
 
@@ -772,7 +772,7 @@ export function evaluateCoreAceNfsStatus(params: {
       isCoreAce: true,
       isLockedNfs: false,
       unlockedByPrestige: false,
-      reason: '구단 성적 부진 · 핵심 에이스 협상 개방',
+      reason: '성적 부진 · 에이스도 협상 가능',
     };
   }
 
@@ -782,7 +782,7 @@ export function evaluateCoreAceNfsStatus(params: {
       isCoreAce: true,
       isLockedNfs: false,
       unlockedByPrestige: true,
-      reason: '선두권 위상 · 핵심 주전 포함 패키지 필요',
+      reason: '우리 팀 성적을 보고 협상에 응함 · 주전급을 내줘야 함',
     };
   }
 
@@ -790,7 +790,7 @@ export function evaluateCoreAceNfsStatus(params: {
     isCoreAce: true,
     isLockedNfs: true,
     unlockedByPrestige: false,
-    reason: '핵심 에이스 · 판매 불가 (구단 중하위권 추락·급매물·우리 팀 선두권 시 해제)',
+    reason: '에이스라 판매 불가 (상대 순위가 떨어지거나 우리가 1~2위면 협상 가능)',
   };
 }
 
@@ -1282,7 +1282,7 @@ export function analyzeClubPositionNeeds(roster: Player[]): ClubPositionNeeds {
   const summaryText =
     summaryParts.length > 0
       ? `보강 필요: ${summaryParts.join(' · ')}`
-      : '균형 잡힌 스쿼드';
+      : '급한 자리 없음';
 
   return {
     neededPositions,
@@ -1612,15 +1612,15 @@ export function evaluateTradePackage(
 
   if (userSentPlayers.length === 0 || aiTargetPlayers.length === 0) {
     return makeBlocked(
-      '양 팀에서 최소 1명 이상의 트레이드 선수를 선택해 주세요.',
-      `${aiClub.shortName} 단장: "구체적인 트레이드 카드를 올려주시면 검토하겠습니다."`,
+      '양 팀에서 한 명씩은 골라 주세요.',
+      `${aiClub.shortName} 단장: "누구를 주고 누구를 원하시는지부터 말씀해 주시죠."`,
     );
   }
 
   if (userSentPlayers.length > 3 || aiTargetPlayers.length > 3) {
     return makeBlocked(
-      '트레이드는 한 번에 최대 3명까지 구성할 수 있습니다.',
-      `${aiClub.shortName} 단장: "한 번에 너무 많은 선수를 움직이는 건 무리입니다."`,
+      '트레이드는 한 번에 3명까지입니다.',
+      `${aiClub.shortName} 단장: "한꺼번에 그렇게 많이는 못 바꿉니다."`,
     );
   }
 
@@ -1631,8 +1631,8 @@ export function evaluateTradePackage(
     allAiOutgoing.filter((p) => p.position === 'GK').length;
   if (postUserGks < 1) {
     return makeBlocked(
-      '우리 팀 로스터에 최소 1명의 골키퍼(GK)를 유지해야 합니다.',
-      '수석코치: "골키퍼가 0명이 되면 다음 경기를 치를 수 없습니다!"',
+      '우리 팀에 골키퍼가 한 명은 남아야 합니다.',
+      '수석코치: "골키퍼가 없으면 다음 경기를 못 치릅니다."',
     );
   }
 
@@ -1643,8 +1643,8 @@ export function evaluateTradePackage(
     userSentPlayers.filter((p) => p.position === 'GK').length;
   if (aiRoster.length > 0 && postAiGks < 1) {
     return makeBlocked(
-      `${josa(aiClub.name, '은/는')} 마지막 골키퍼를 대체 없이 보낼 수 없습니다.`,
-      `${aiClub.shortName} 단장: "우리 주전 골키퍼를 데려가려면 GK 자원을 포함해 주셔야 합니다."`,
+      `${josa(aiClub.name, '은/는')} 하나 남은 골키퍼를 그냥 보내지 않습니다.`,
+      `${aiClub.shortName} 단장: "골키퍼를 데려가시려면 그쪽 골키퍼를 주셔야 합니다."`,
     );
   }
 
@@ -1662,8 +1662,8 @@ export function evaluateTradePackage(
   );
   if (retiringTarget) {
     return makeBlocked(
-      `${retiringTarget.name}(${retiringTarget.age ?? 37}세)${josaOf(retiringTarget.name, '은/는')} 올 시즌 끝으로 현역 은퇴를 예고해 이적 협상이 불가합니다.`,
-      `${aiClub.shortName} 단장: "${josa(retiringTarget.name, '은/는')} 이번 시즌을 마지막으로 우리 구단에서 은퇴하기로 약속되어 있습니다."`,
+      `${retiringTarget.name}(${retiringTarget.age ?? 37}세)${josaOf(retiringTarget.name, '은/는')} 올 시즌을 끝으로 은퇴합니다. 영입할 수 없습니다.`,
+      `${aiClub.shortName} 단장: "${josa(retiringTarget.name, '은/는')} 여기서 은퇴하기로 했습니다. 보내지 않습니다."`,
     );
   }
 
@@ -1690,8 +1690,8 @@ export function evaluateTradePackage(
   }
   if (lockedNfsAce) {
     return makeBlocked(
-      `${lockedNfsAce.name}(OVR ${lockedNfsAce.ovr})${josaOf(lockedNfsAce.name, '은/는')} ${aiClub.name}의 핵심 에이스 · 판매 불가(NFS) 상태입니다. (상대 구단 중하위권 추락 · 급매물 발동 · 우리 팀 선두권 진입 시 협상 개방)`,
-      `${aiClub.shortName} 단장: "${josa(lockedNfsAce.name, '은/는')} 구단의 상징이자 절대 판매 불가(NFS) 핵심 에이스입니다. 협상 테이블에 올릴 수 없습니다."`,
+      `${lockedNfsAce.name}(OVR ${lockedNfsAce.ovr})${josaOf(lockedNfsAce.name, '은/는')} ${aiClub.name}의 에이스라 지금은 살 수 없습니다. 상대 순위가 떨어지거나 우리가 1~2위에 오르면 협상할 수 있습니다.`,
+      `${aiClub.shortName} 단장: "${josa(lockedNfsAce.name, '은/는')} 우리 팀의 얼굴입니다. 지금은 이야기할 생각이 없습니다."`,
     );
   }
 
@@ -1769,29 +1769,29 @@ export function evaluateTradePackage(
   let gmReaction: string;
   if (starQualityMismatch) {
     gmTone = 'offended';
-    gmReaction = `${aiClub.shortName} 단장: "기적이라도 바라시는 겁니까? ${topTarget.name}급 슈퍼스타를 영입하려면 OVR ${maxAiTargetOvr - starOvrGapLimit}+ 핵심 선수가 필요합니다. (극저확률 도전은 가능)"`;
+    gmReaction = `${aiClub.shortName} 단장: "${josa(topTarget.name, '을/를')} 달라고요? 적어도 OVR ${maxAiTargetOvr - starOvrGapLimit} 이상은 내놓으셔야 얘기가 됩니다."`;
   } else if (hasShockBargainTarget && acceptanceChance >= 55) {
     gmTone = 'eager';
-    gmReaction = `${aiClub.shortName} 단장: "🚨 보드진에서 ${topTarget.name} 긴급 처분을 지시했습니다. 솔직히 우리 손해라는 건 알지만, 구단 리빌딩을 위해 ${topSent.name} 카드만 주신다면 바로 서명하겠습니다!"`;
+    gmReaction = `${aiClub.shortName} 단장: "윗선에서 ${josa(topTarget.name, '을/를')} 정리하라더군요. 우리 손해인 건 압니다. 이 조건이면 바로 서명하겠습니다."`;
   } else if (acceptanceChance >= 76) {
     gmTone = 'eager';
-    const cashNote = safeCashOfferM > 0 ? ` 현금 €${safeCashOfferM}M까지 얹어주시니` : '';
+    const cashNote = safeCashOfferM > 0 ? ` 현금 €${safeCashOfferM}M까지 얹어 주신다니` : '';
     gmReaction = fillsTopNeed
-      ? `${aiClub.shortName} 단장: "딱 우리가 찾던 ${POS_LABEL_KO[topSent.position]} 최우선 보강 카드입니다!${cashNote} ${topSent.name} 포함 패키지라면 당장 서명하고 싶네요."`
-      : `${aiClub.shortName} 단장: "${safeCashOfferM > 0 ? `현금 €${safeCashOfferM}M이 포함된 ` : ''}매우 매력적인 제안입니다. 이 조건이라면 이사회 승인이 거의 확실합니다!"`;
+      ? `${aiClub.shortName} 단장: "마침 ${POS_LABEL_KO[aiNeeds.neededPositions[0] ?? topSent.position]} 자리가 급했습니다.${cashNote} 이 조건이면 받겠습니다."`
+      : `${aiClub.shortName} 단장: "${safeCashOfferM > 0 ? `현금 €${safeCashOfferM}M까지 있으니 ` : ''}좋은 조건입니다. 이사회도 반대하지 않을 겁니다."`;
   } else if (acceptanceChance >= 48) {
     gmTone = 'considering';
     gmReaction = fillsTopNeed
-      ? `${aiClub.shortName} 단장: "${josa(topSent.name, '이/가')} 우리 취약 포지션에 잘 맞긴 한데, ${josa(topTarget.name, '을/를')} 내주기엔 조금 더 고민이 필요합니다."`
-      : `${aiClub.shortName} 단장: "나쁘지 않은 테이블입니다. 다만 우리가 급한 ${POS_LABEL_KO[aiNeeds.neededPositions[0] ?? 'MF']} 자원이나 현금이 보태지면 확률이 크게 올라갈 겁니다."`;
+      ? `${aiClub.shortName} 단장: "필요한 자리를 채워 주시는 건 맞는데, ${josa(topTarget.name, '을/를')} 내주려니 조금 더 고민됩니다."`
+      : `${aiClub.shortName} 단장: "나쁘지 않습니다. ${POS_LABEL_KO[aiNeeds.neededPositions[0] ?? 'MF']}나 현금을 조금 더 얹어 주시면 이야기가 빨라지겠네요."`;
   } else if (acceptanceChance >= 18) {
     gmTone = 'hesitant';
     gmReaction = allSaturated
-      ? `${aiClub.shortName} 단장: "${POS_LABEL_KO[topSent.position]} 자원은 이미 포화 상태입니다. 우리가 시급한 ${POS_LABEL_KO[aiNeeds.neededPositions[0] ?? 'MF']} 포지션 선수를 제시해 주세요."`
-      : `${aiClub.shortName} 단장: "${topTarget.name}의 위상을 생각하면 아직 가치가 부족합니다. 더 확실한 주전급 카드나 현금을 보태주세요."`;
+      ? `${aiClub.shortName} 단장: "그 자리는 이미 사람이 많습니다. 우리가 급한 건 ${POS_LABEL_KO[aiNeeds.neededPositions[0] ?? 'MF']}입니다."`
+      : `${aiClub.shortName} 단장: "${topTarget.name} 몸값에는 한참 모자랍니다. 주전급을 더 넣거나 현금을 얹어 주시죠."`;
   } else {
     gmTone = 'offended';
-    gmReaction = `${aiClub.shortName} 단장: "솔직히 일방적인 조건입니다. 성사되려면 기적에 가까우니 더 진지한 패키지를 권해드립니다."`;
+    gmReaction = `${aiClub.shortName} 단장: "이건 우리만 손해 보는 조건입니다. 다시 짜 오시죠."`;
   }
 
   return {
@@ -2251,18 +2251,18 @@ export function generateIncomingTradeOffers(
     );
     const pitches = isBlockbusterBargain
       ? [
-          `"🚨 [프런트 전격 결단] 수비와 팀 밸런스가 우승을 만듭니다! 우리 보드진에서 에이스 ${chosenAiPlayer.name} (${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr}) 카드를 과감히 내놓기로 결정했습니다. 우리가 가장 급한 ${POS_LABEL_KO[requestedPlayer.position]} ${requestedPlayer.name} 선수만 주신다면 지금 당장 도장 찍겠습니다!"`,
-          `"🚨 [충격 급매 오퍼] 구단 전술 방향을 완전히 새로 짜고 있습니다. 시장 가치로만 보면 우리가 손해라는 걸 알지만, ${POS_LABEL_KO[requestedPlayer.position]} ${requestedPlayer.name} 영입을 위해 ${chosenAiPlayer.name} (OVR ${chosenAiPlayer.ovr}) 맞트레이드를 전격 제안합니다!"`,
+          `"보드진이 ${josa(chosenAiPlayer.name, '을/를')} 내놓기로 했습니다. ${POS_LABEL_KO[requestedPlayer.position]} ${josa(requestedPlayer.name, '을/를')} 주시면 오늘이라도 서명하겠습니다. (${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr})"`,
+          `"팀을 새로 짜는 중입니다. 우리가 손해인 건 압니다. ${chosenAiPlayer.name}(OVR ${chosenAiPlayer.ovr})${josaOf(chosenAiPlayer.name, '과/와')} ${requestedPlayer.name}, 바로 맞바꾸시죠."`,
         ]
       : reqPosMatchesNeed
         ? [
-            `"우리 구단은 지금 ${POS_LABEL_KO[requestedPlayer.position]} 보강이 절실합니다. 여유 자원인 ${chosenAiPlayer.name} (${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr}) 카드를 드릴 테니 ${requestedPlayer.name} 트레이드를 논의해 보시죠."`,
-            `"${POS_LABEL_KO[requestedPlayer.position]} 라인 강화를 위해 ${requestedPlayer.name} 선수를 오래 지켜봤습니다. ${josa(chosenAiPlayer.name, '과/와')}의 맞트레이드(${chosenAiPlayer.position})라면 양 팀 모두 빈자리를 채울 수 있습니다!"`,
-            `"스카우트 팀에서 ${POS_LABEL_KO[requestedPlayer.position]} 최우선 타깃으로 ${requestedPlayer.name} 영입을 추천했습니다. ${josa(chosenAiPlayer.name, '을/를')} 내어드리는 진지한 제안입니다."`,
+            `"${POS_LABEL_KO[requestedPlayer.position]} 자리가 급합니다. ${chosenAiPlayer.name}(${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr})${josaOf(chosenAiPlayer.name, '을/를')} 드릴 테니 ${josa(requestedPlayer.name, '을/를')} 보내 주시겠습니까?"`,
+            `"${requestedPlayer.name} 선수를 오래 지켜봤습니다. ${josa(chosenAiPlayer.name, '과/와')} 맞바꾸면 서로 손해는 아닐 겁니다. (${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr})"`,
+            `"스카우트가 ${POS_LABEL_KO[requestedPlayer.position]} 후보 맨 위에 ${josa(requestedPlayer.name, '을/를')} 올려놨더군요. 우리는 ${josa(chosenAiPlayer.name, '을/를')} 내놓겠습니다. (OVR ${chosenAiPlayer.ovr})"`,
           ]
         : [
-            `"${requestedPlayer.name} 선수의 전술적 활용도를 높게 평가하고 있습니다. ${josa(chosenAiPlayer.name, '과/와')}의 맞트레이드(${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr})를 제안드립니다."`,
-            `"우리 구단 스타일에 ${requestedPlayer.name} 선수가 꼭 맞습니다. ${chosenAiPlayer.name} 카드를 제시하는 진지한 오퍼입니다."`,
+            `"${josa(requestedPlayer.name, '을/를')} 우리 팀에서 써 보고 싶습니다. ${josa(chosenAiPlayer.name, '과/와')} 바꾸시죠. (${chosenAiPlayer.position} · OVR ${chosenAiPlayer.ovr})"`,
+            `"${josa(requestedPlayer.name, '은/는')} 우리 축구에 잘 맞는 선수입니다. ${josa(chosenAiPlayer.name, '을/를')} 드리면 어떻겠습니까? (OVR ${chosenAiPlayer.ovr})"`,
           ];
 
     usedClubIds.add(entry.club.id);
@@ -2281,7 +2281,7 @@ export function generateIncomingTradeOffers(
       status: 'pending',
       isBlockbusterBargain,
       bargainHeadline: isBlockbusterBargain
-        ? '🚨 충격의 급매물 · 보드진 파격 제안'
+        ? '급매 · 상대가 손해를 감수한 제안'
         : undefined,
     });
   }
@@ -2377,16 +2377,16 @@ export function rollTransferHijackingEvent(params: {
       : clamp(Math.round(mv * (0.22 + rng() * 0.12)), 15, 38);
 
   const headline = isBosmanAuction
-    ? `🔥 보스만 대어 입찰 전쟁! ${competingClubs.join(' · ')}, ${targetPlayer.name} 계약금 경매 참전!`
+    ? `${competingClubs.join(' · ')}, ${targetPlayer.name} 계약금 입찰에 합류`
     : isBuyoutDeal
-      ? `🚨 바이아웃 하이재킹! ${picked.club.name}, ${targetPlayer.name} 방출 조항 동시 발동!`
-      : `🚨 하이재킹 경보! ${picked.club.name}, ${targetPlayer.name} 영입전 전격 참전!`;
+      ? `바이아웃 하이재킹! ${picked.club.name}도 ${targetPlayer.name}의 방출 조항을 발동했다`
+      : `하이재킹! ${picked.club.name}, ${targetPlayer.name} 영입전에 끼어들었다`;
 
   const detail = isBosmanAuction
-    ? `이적료 €0M 초특급 FA ${josa(targetPlayer.name, '을/를')} 두고 ${josa(competingClubs.join(', '), '이/가')} 계약금 입찰에 뛰어들었습니다. +€${matchCashRequiredM}M 추가 계약금 맞불로 영입을 확정하거나 철회(${picked.club.name} 입단)를 선택하세요.`
+    ? `${josa(competingClubs.join(', '), '이/가')} 계약금을 올렸습니다. €${matchCashRequiredM}M을 더 내면 ${josa(targetPlayer.name, '을/를')} 데려오고, 물러나면 ${josa(picked.club.name, '이/가')} 데려갑니다.`
     : isBuyoutDeal
-      ? `강등 구단 바이아웃 꿀매물 소식에 ${josa(picked.club.name, '이/가')} +€${matchCashRequiredM}M 추가 조건으로 가로채기에 나섰습니다. 맞불을 놓거나 철회(${picked.club.name} 이적)를 결정하세요.`
-      : `${josa(picked.club.name, '이/가')} 계약 직전 €${matchCashRequiredM}M 추가 현금을 얹어 가로채기를 시도했습니다. 맞불을 놓아 영입을 확정하거나 철회(경쟁 구단 영입)를 선택하세요.`;
+      ? `소식을 들은 ${josa(picked.club.name, '이/가')} €${matchCashRequiredM}M을 더 불렀습니다. 같은 금액을 더 내거나, 선수를 내주고 물러나야 합니다.`
+      : `서명 직전에 ${josa(picked.club.name, '이/가')} €${matchCashRequiredM}M을 더 얹었습니다. 같은 금액을 더 내면 우리 선수가 되고, 물러나면 저쪽으로 갑니다.`;
 
   return {
     id: `hijack-${targetPlayer.id}-${picked.club.id}-${Math.floor(rng() * 1e6)}`,
@@ -2434,7 +2434,7 @@ export function evaluateOffseasonCashSigning(params: {
   if (target.isRetiringLocked) {
     return {
       canAttempt: false,
-      blockedReason: `${josa(target.player.name, '은/는')} 올 시즌 은퇴 예정이라 영입할 수 없습니다.`,
+      blockedReason: `${josa(target.player.name, '은/는')} 올 시즌이 끝나면 은퇴합니다. 영입할 수 없습니다.`,
       totalCostM: 0,
       signingChance: 0,
     };
@@ -2444,7 +2444,7 @@ export function evaluateOffseasonCashSigning(params: {
       canAttempt: false,
       blockedReason:
         target.nfsReason ??
-        `${josa(target.player.name, '은/는')} 상대 구단 핵심 에이스 · 판매 불가(NFS) 상태입니다.`,
+        `${josa(target.player.name, '은/는')} 상대 팀 에이스라 지금은 살 수 없습니다.`,
       totalCostM: 0,
       signingChance: 0,
     };
@@ -2459,7 +2459,7 @@ export function evaluateOffseasonCashSigning(params: {
   if (totalCostM > availableCashM) {
     return {
       canAttempt: false,
-      blockedReason: `자금 부족 (필요 €${totalCostM}M / 보유 €${availableCashM}M)`,
+      blockedReason: `이적 자금 부족 (필요 €${totalCostM}M · 보유 €${availableCashM}M)`,
       totalCostM,
       signingChance: 0,
     };

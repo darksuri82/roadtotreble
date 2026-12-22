@@ -28,26 +28,26 @@ interface InjurySpec {
 
 const MINOR_INJURIES: InjurySpec[] = [
   { name: '가벼운 발목 염좌', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
-  { name: '경미한 햄스트링 뻐근함', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
+  { name: '햄스트링 뻐근함', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
   { name: '종아리 타박상', minMatches: 1, maxMatches: 2, playThroughPenalty: -2 },
-  { name: '사타구니 경미한 긴장', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
+  { name: '가벼운 사타구니 통증', minMatches: 1, maxMatches: 3, playThroughPenalty: -3 },
   { name: '허벅지 타박상', minMatches: 1, maxMatches: 2, playThroughPenalty: -2 },
-  { name: '무릎 경미한 통증', minMatches: 2, maxMatches: 3, playThroughPenalty: -4 },
+  { name: '가벼운 무릎 통증', minMatches: 2, maxMatches: 3, playThroughPenalty: -4 },
 ];
 
 const MODERATE_INJURIES: InjurySpec[] = [
   { name: '햄스트링 2도 파열', minMatches: 5, maxMatches: 8 },
   { name: '내측 측부 인대(MCL) 손상', minMatches: 5, maxMatches: 8 },
   { name: '발목 인대 부분 파열', minMatches: 4, maxMatches: 7 },
-  { name: '대퇴사두근 근육 파열', minMatches: 4, maxMatches: 7 },
+  { name: '대퇴사두근 파열', minMatches: 4, maxMatches: 7 },
   { name: '종아리 근육 2도 파열', minMatches: 4, maxMatches: 6 },
-  { name: '어깨 탈구 회복', minMatches: 4, maxMatches: 6 },
+  { name: '어깨 탈구', minMatches: 4, maxMatches: 6 },
 ];
 
 const SEVERE_INJURIES: InjurySpec[] = [
   { name: '전방십자인대(ACL) 파열', minMatches: 22, maxMatches: 28 },
   { name: '아킬레스건 파열', minMatches: 20, maxMatches: 26 },
-  { name: '햄스트링 3도 완전 파열', minMatches: 18, maxMatches: 24 },
+  { name: '햄스트링 완전 파열', minMatches: 18, maxMatches: 24 },
   { name: '중족골 골절', minMatches: 18, maxMatches: 23 },
 ];
 
@@ -134,15 +134,15 @@ export function getInjuryOvrPenalty(condition: PlayerConditionState | undefined 
 
 export function getInjuryTooltip(injury: PlayerInjury): string {
   if (injury.matchesRemaining > 0) {
-    const base = `${SEVERITY_LABELS[injury.severity]}: ${injury.name} (잔여 ${injury.matchesRemaining}경기)`;
+    const base = `${SEVERITY_LABELS[injury.severity]}: ${injury.name} (${injury.matchesRemaining}경기 남음)`;
     if (injury.canPlayThrough) {
-      return `${base} · 출전 강행 가능 (OVR ${injury.playThroughPenalty}, 재부상 위험 증가)`;
+      return `${base} · 뛸 수는 있음 (OVR ${injury.playThroughPenalty}, 부상 악화 위험 4%)`;
     }
-    return `${base} · 출전 불가`;
+    return `${base} · 뛸 수 없음`;
   }
   if (injury.recoveryMatchesRemaining > 0) {
     const pen = -Math.min(3, injury.recoveryMatchesRemaining);
-    return `부상 복귀 회복기 (${injury.name}) · 잔여 ${injury.recoveryMatchesRemaining}경기 (OVR ${pen})`;
+    return `${injury.name}에서 복귀, 감각 회복 중 · ${injury.recoveryMatchesRemaining}경기 남음 (OVR ${pen})`;
   }
   return '';
 }
@@ -322,10 +322,10 @@ export function getTeamMoraleBonus(teamMorale: number): number {
 
 export function getMoraleLabel(morale: number): string {
   const tier = getMoraleTier(morale);
-  if (tier === 'ecstatic') return '최상 (각성)';
+  if (tier === 'ecstatic') return '최고조';
   if (tier === 'high') return '상승';
   if (tier === 'low') return '저조';
-  if (tier === 'frozen') return '최악 (빙결)';
+  if (tier === 'frozen') return '바닥';
   return '보통';
 }
 
@@ -1039,11 +1039,11 @@ export function recommendBenchReplacements(params: {
     const fitLabel = isGkMismatch
       ? 'GK 불일치'
       : posFit.fit === 'main'
-        ? '주포지션 최적'
+        ? '주포지션'
         : posFit.fit === 'secondary'
-          ? '부포지션 가능'
+          ? '부포지션'
           : posFit.fit === 'out_of_pos'
-            ? '유사 라인 대체'
+            ? '비슷한 자리'
             : '포지션 불일치';
 
     results.push({

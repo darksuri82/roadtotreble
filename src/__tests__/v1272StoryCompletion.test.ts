@@ -214,7 +214,7 @@ describe('v12.72.0 star conditions that ask for a decision', () => {
     const split = (total: number) => Object.fromEntries(desk.map((id, i) => [id, stats(id, i === 0 ? total - 3 * 10 : 10, 0)]));
     const short = await evalStory('1819_tottenham', { allPlayerStats: split(99) });
     expect(short.result.items[1].status).toBe('failed');
-    expect(short.result.items[1].progressText).toBe('DESK 리그 공격P 99/100');
+    expect(short.result.items[1].progressText).toBe('DESK 리그 공격포인트 99/100');
     const enough = await evalStory('1819_tottenham', { allPlayerStats: split(100) });
     expect(enough.result.items[1].status).toBe('achieved');
   });
@@ -230,7 +230,7 @@ describe('v12.72.0 star conditions that ask for a decision', () => {
     expect(four.result.items[1].status).toBe('failed');
     const unbeaten = await evalStory('0304_arsenal', { standings: champ(0), ucl: uclOut as never });
     expect(unbeaten.result.items[2].status).toBe('achieved');
-    expect(unbeaten.result.items[2].progressText).toBe('38경기 무패 우승 달성!');
+    expect(unbeaten.result.items[2].progressText).toBe('38경기 무패 우승');
     const double = await evalStory('0304_arsenal', { standings: champ(4), ucl: uclWon as never });
     expect(double.result.items[1].status).toBe('failed');
     expect(double.result.items[2].status).toBe('achieved');
@@ -276,7 +276,7 @@ describe('v12.72.0 star conditions that ask for a decision', () => {
     const low = await evalStory('0910_inter', { allPlayerStats: line(27, 25) });
     expect(low.result.items[1].status).toBe('failed');
     const high = await evalStory('0910_inter', { allPlayerStats: line(28, 19) });
-    expect(high.result.items[1].progressText).toBe('트리오 리그 공격P 90/90 · 밀리토 28/28골');
+    expect(high.result.items[1].progressText).toBe('트리오 리그 공격포인트 90/90 · 밀리토 28/28골');
     expect(high.result.items[1].status).toBe('achieved');
   });
 

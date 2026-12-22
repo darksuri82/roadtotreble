@@ -244,8 +244,9 @@ describe('v12.66 patch notes as the player reads them', () => {
         const shown = cleanPatchNoteText(text);
         expect(shown, note.version).not.toMatch(/\bAI\b|봇|컴퓨터/);
         expect(shown, note.version).not.toMatch(/[A-Za-z0-9_]\.(?:tsx?|json|sql)\b/);
-        expect(shown, note.version).not.toMatch(/(?:데이터|회귀 테스트)(?:을|과|이|은|으로)(?=[\s,.·)]|$)/);
-        expect(shown, note.version).not.toMatch(/(?:화면|엔진)(?:를|와|가|는)(?=[\s,.·)]|$)/);
+        expect(shown, note.version).not.toMatch(/회귀 테스트/);
+        expect(shown, note.version).not.toMatch(/(?:데이터|선수·구단 정보)(?:을|과|이|은|으로)(?=[\s,.·)]|$)/);
+        expect(shown, note.version).not.toMatch(/(?:화면|엔진|자체 점검)(?:를|와|가|는)(?=[\s,.·)]|$)/);
       }
     }
   });
@@ -253,7 +254,7 @@ describe('v12.66 patch notes as the player reads them', () => {
   it('rewrites the words in place and keeps the particle right', () => {
     expect(cleanPatchNoteText('AI 구단 간 이적을 정비했습니다')).toBe('상대 구단 간 이적을 정비했습니다');
     expect(cleanPatchNoteText('`seasonEngine.ts`를 고쳤습니다')).toBe('엔진을 고쳤습니다');
-    expect(cleanPatchNoteText('`clubs.ts`과 `players.ts`을 맞췄습니다')).toBe('데이터와 데이터를 맞췄습니다');
+    expect(cleanPatchNoteText('`clubs.ts`과 `players.ts`을 맞췄습니다')).toBe('선수·구단 정보를 맞췄습니다');
     expect(cleanPatchNoteText('판정 강화 (`a.ts` · `b.tsx` 신설)')).toBe('판정 강화');
     expect(cleanPatchNoteText('봇과 컴퓨터')).toBe('상대와 상대');
   });

@@ -62,6 +62,14 @@ const POSITION_KO: Record<Position, string> = {
   FW: '공격진',
 };
 
+/** 선수 한 명을 가리킬 때 (수비진 → 수비수) */
+const POSITION_PLAYER_KO: Record<Position, string> = {
+  GK: '골키퍼',
+  DF: '수비수',
+  MF: '미드필더',
+  FW: '공격수',
+};
+
 const BARGAIN_REASONS: readonly string[] = [
   '출전 시간 불만 · 구단 방출 명단 등재',
   '전술 부적응 · 이적 요청 접수',
@@ -240,7 +248,7 @@ export function detectWeakSquadPositions(
     .join(' · ');
   return {
     weakPositions,
-    summary: `${summary} 보강 추천`,
+    summary: `${summary} 보강 필요`,
   };
 }
 
@@ -592,7 +600,7 @@ export function generateWinterMegaOffer(params: {
   const formSnippet =
     st && st.appearances >= 3
       ? `전반기 ${st.appearances}경기 평점 ${st.avgRating.toFixed(2)}${st.goals > 0 ? ` · ${st.goals}골` : ''}${st.assists > 0 ? ` · ${st.assists}도움` : ''}`
-      : `OVR ${chosenPlayer.ovr} 핵심 주전`;
+      : `OVR ${chosenPlayer.ovr} 주전`;
 
   return {
     id: `mega-r${season.currentRound}-${chosenPlayer.id}`,
@@ -602,8 +610,8 @@ export function generateWinterMegaOffer(params: {
     marketValueM,
     premiumPct,
     offerCashM,
-    headline: `${chosenBuyer.club.name}, ${chosenPlayer.name}에 +${premiumPct}% 깜짝 거액 오퍼!`,
-    pitch: `${formSnippet} 활약에 반한 ${josa(chosenBuyer.club.name, '이/가')} 시장가 대비 +${premiumPct}% 프리미엄 현금 €${offerCashM}M을 즉각 제시했습니다.`,
+    headline: `${chosenBuyer.club.name}, ${chosenPlayer.name}에게 시장가보다 ${premiumPct}% 높은 제안`,
+    pitch: `${formSnippet}. ${josa(chosenBuyer.club.name, '이/가')} 전액 현금 €${offerCashM}M을 제시했습니다.`,
     status: 'pending',
   };
 }
@@ -752,8 +760,8 @@ export function computeRealisticNoBidProbability(params: {
     const clamped = Math.max(0.6, Math.min(0.75, Number(prob.toFixed(3))));
     const noBidReason =
       player.ovr <= 76
-        ? '유럽 5대 리그 구단들의 동포지션 주전·로테이션 기준에 미달해 이번 시장에서 공식 입찰이 접수되지 않았습니다.'
-        : '고연령과 최근 경기력 저하 부담으로 타 구단들이 현금 이적료 지출에 난색을 표했습니다.';
+        ? '주전으로 쓰기엔 OVR이 낮아 제안한 팀이 없습니다.'
+        : '나이가 걸려 이적료를 내겠다는 팀이 없습니다.';
     return { probability: clamped, tier: 'low_or_aging', noBidReason };
   }
 
@@ -766,8 +774,8 @@ export function computeRealisticNoBidProbability(params: {
     if (isPoorForm) prob += 0.04;
     const clamped = Math.max(0.15, Math.min(0.25, Number(prob.toFixed(3))));
     const noBidReason = isWinter
-      ? '겨울 시장 중반 타 구단들의 포지션 보강 우선순위와 맞물리지 않아 공식 오퍼가 도착하지 않았습니다.'
-      : '관심 구단들의 동포지션 스쿼드 여유로 이번 시장에서는 제값 오퍼가 접수되지 않았습니다.';
+      ? '겨울에 이 포지션을 급히 찾는 팀이 없습니다.'
+      : '관심 팀마다 그 자리에 선수가 넉넉해 제값을 부르지 않았습니다.';
     return { probability: clamped, tier: 'mid', noBidReason };
   }
 
@@ -778,10 +786,8 @@ export function computeRealisticNoBidProbability(params: {
   if (isHotForm) prob -= 0.02;
   const clamped = Math.max(0.1, Math.min(0.18, Number(prob.toFixed(3))));
   const noBidReason = isWinter
-    ? '높은 이적료(€' +
-      marketValueM +
-      'M)와 빅클럽들의 동포지션 포화·겨울 예산 한도로 이번 시장에는 공식 입찰이 들어오지 않았습니다.'
-    : '고가 스타 자원을 감당할 상위 구단들의 동포지션이 포화 상태여서 이번 시장에서는 공식 오퍼가 없었습니다.';
+    ? `몸값 €${marketValueM}M을 겨울 예산으로 감당할 팀이 없습니다.`
+    : '이 몸값을 감당할 팀들은 그 자리에 이미 주전이 있습니다.';
   return { probability: clamped, tier: 'star', noBidReason };
 }
 
@@ -814,7 +820,7 @@ export function evaluateRealisticCashSellOffers(params: {
   if (worldClubs.length === 0) {
     return {
       offers: [],
-      noBidReason: '현재 입찰 가능한 유럽 5대 리그 구단이 없습니다.',
+      noBidReason: '지금은 제안을 낼 수 있는 팀이 없습니다. 다음 이적시장에 다시 내놓아 주세요.',
       noBidProbability: 1,
       canQuickSale,
       quickSaleMinOvr: QUICK_SALE_MIN_OVR,
@@ -870,13 +876,13 @@ export function evaluateRealisticCashSellOffers(params: {
       let needReason = '';
       if (starterDelta >= 1) {
         posNeedScore = 36 + Math.min(14, starterDelta * 3);
-        needReason = `주전 ${POSITION_KO[player.position]} 즉각 업그레이드`;
+        needReason = `주전 ${POSITION_PLAYER_KO[player.position]} 교체`;
       } else if (starterDelta >= -1) {
         posNeedScore = 24;
-        needReason = `주전 ${POSITION_KO[player.position]} 경쟁 전력 확보`;
+        needReason = `주전 ${POSITION_PLAYER_KO[player.position]} 경쟁`;
       } else if (depthDelta >= 0) {
         posNeedScore = 13 + Math.min(6, depthDelta * 2);
-        needReason = `${POSITION_KO[player.position]} 로테이션 뎁스 보강`;
+        needReason = `${POSITION_PLAYER_KO[player.position]} 백업 보강`;
       } else {
         posNeedScore = -25; // Position already saturated with stronger players
       }
@@ -924,7 +930,7 @@ export function evaluateRealisticCashSellOffers(params: {
         posNeedScore,
         maxBudgetM,
         context,
-        needReason: needReason || `${POSITION_KO[player.position]} 스쿼드 보강`,
+        needReason: needReason || `${POSITION_PLAYER_KO[player.position]} 보강`,
       };
     })
     .filter((c) => c.maxBudgetM >= Math.min(marketValueM * 0.72, 90) && c.posNeedScore > -20)
@@ -947,7 +953,7 @@ export function evaluateRealisticCashSellOffers(params: {
               entry.leagueSize,
             ),
             context: getCompetitiveContext(entry.clubRank, entry.leagueSize),
-            needReason: `${POSITION_KO[player.position]} 스쿼드 보강`,
+            needReason: `${POSITION_PLAYER_KO[player.position]} 보강`,
           }))
           .sort((a, b) => b.totalScore - a.totalScore);
 
@@ -978,7 +984,7 @@ export function evaluateRealisticCashSellOffers(params: {
       Math.round(marketValueM * (1 + deltaPct / 100)),
     );
     const rankSnippet = `${entry.leagueLabel} ${entry.clubRank}위 · ${context.label}`;
-    const pitch = `${rankSnippet} — ${josa(needReason, '을/를')} 위해 현금 €${offerCashM}M을 공식 제안했습니다.`;
+    const pitch = `${rankSnippet}. ${needReason} 목적으로 €${offerCashM}M을 제안했습니다.`;
 
     offers.push({
       id: `sell-offer-${entry.club.id}-${player.id}`,
@@ -1073,7 +1079,7 @@ export function generateQuickSaleDiscountOffer(params: {
     marketValueM,
     offerCashM: quickCashM,
     deltaPct: -QUICK_SALE_DISCOUNT_PCT,
-    pitch: `시장가 대비 ${QUICK_SALE_DISCOUNT_PCT}% 할인 급매(€${quickCashM}M) 조건에 즉각 반응해 현금 인수를 확정했습니다.`,
+    pitch: `시장가에서 ${QUICK_SALE_DISCOUNT_PCT}% 깎은 €${quickCashM}M이면 바로 사 가겠다고 합니다.`,
     isQuickSale: true,
     demandTag: '할인 급매 (-30%)',
     ...(resaleVal.depreciationPct > 0
@@ -1122,35 +1128,35 @@ export function evaluateSellingClubStance(params: {
 
   if (clubRank <= 3 || clubAvg >= 83.5) {
     score += 22;
-    reasons.push(clubRank <= 3 ? `리그 ${clubRank}위 상위권` : '빅클럽(전력 상위)');
+    reasons.push(clubRank <= 3 ? `리그 ${clubRank}위` : '전력 상위 빅클럽');
   } else if (clubRank <= 6) {
     score += 10;
-    reasons.push('유럽 대항전 경쟁 구단');
+    reasons.push('유럽 대항전 경쟁 중');
   } else if (clubRank >= Math.max(10, leagueSize - 4)) {
     score -= 14;
-    reasons.push('하위권 자금 확보 필요');
+    reasons.push('하위권이라 현금 필요');
   }
 
   if (isStarter && player.ovr >= clubAvg + 1) {
     score += 20;
-    reasons.push('핵심 주전 자원');
+    reasons.push('팀 내 핵심 주전');
   } else if (isStarter) {
     score += 10;
   } else {
     score -= 14;
-    reasons.push('로테이션·벤치 자원');
+    reasons.push('주전 아님');
   }
 
   if (age <= 23 && player.ovr >= 82) {
     score += 16;
-    reasons.push('고잠재력 유망주');
+    reasons.push('잠재력 높은 유망주');
   } else if (age >= 31) {
     score -= 10;
   }
 
   if (isWinter) {
     score += 10;
-    if (isStarter) reasons.push('겨울 중도 이탈 부담');
+    if (isStarter) reasons.push('시즌 중 주전 이탈 부담');
   }
 
   const clamped = Math.max(0, Math.min(100, Math.round(score)));
@@ -1158,7 +1164,7 @@ export function evaluateSellingClubStance(params: {
     return {
       stance: 'firm',
       label: '매우 완강',
-      reason: reasons.slice(0, 2).join(' · ') || '핵심 전력 매각 거부 기조',
+      reason: reasons.slice(0, 2).join(' · ') || '팔 생각이 별로 없음',
       difficultyScore: clamped,
     };
   }
@@ -1166,14 +1172,14 @@ export function evaluateSellingClubStance(params: {
     return {
       stance: 'tough',
       label: '까다로움',
-      reason: reasons.slice(0, 2).join(' · ') || '적정 프리미엄 요구',
+      reason: reasons.slice(0, 2).join(' · ') || '웃돈 요구',
       difficultyScore: clamped,
     };
   }
   return {
     stance: 'negotiable',
     label: '협상 가능',
-    reason: reasons.slice(0, 2).join(' · ') || '합리적 제안 시 이적 허용',
+    reason: reasons.slice(0, 2).join(' · ') || '값만 맞으면 보냄',
     difficultyScore: clamped,
   };
 }
@@ -1334,7 +1340,7 @@ export function evaluateTransferNegotiation(params: {
       offeredPriceM: safeOffer,
       askingPriceM: safeAsking,
       stance: stanceInfo,
-      message: `${club.name} 보드진이 €${safeOffer}M 공식 제안을 전격 수락했습니다!`,
+      message: `${josa(club.name, '이/가')} €${safeOffer}M 제안을 받아들였습니다.`,
     };
   }
 
@@ -1360,7 +1366,7 @@ export function evaluateTransferNegotiation(params: {
         offeredPriceM: safeOffer,
         askingPriceM: safeAsking,
         stance: stanceInfo,
-        message: `${josa(club.name, '이/가')} 상한선 수준의 파격 제안(€${safeOffer}M)을 즉시 수락했습니다!`,
+        message: `${josa(club.name, '이/가')} €${safeOffer}M을 보고 그 자리에서 수락했습니다.`,
       };
     }
 
@@ -1379,15 +1385,15 @@ export function evaluateTransferNegotiation(params: {
       counterPriceM: rawCounterM,
       counterMarkupPct: actualMarkupPct,
       stance: stanceInfo,
-      message: `${josa(club.name, '이/가')} 기준가 대비 +${actualMarkupPct}%인 €${rawCounterM}M 역제안을 보냈습니다. 수락 시 하이재킹 없이 즉시 이적이 확정됩니다.`,
+      message: `${josa(club.name, '이/가')} €${rawCounterM}M을 역제안했습니다(기준가 +${actualMarkupPct}%). 받아들이면 하이재킹 없이 바로 영입됩니다.`,
     };
   }
 
   // Negotiation breakdown
   const rejectMsg =
     ratio < 0.95
-      ? `${club.name} 보드진이 낮은 제시액(€${safeOffer}M)에 협상 테이블을 접었습니다. 이번 시장에서는 재협상이 불가합니다.`
-      : `${josa(club.name, '이/가')} ${player.name} 잔류 의지를 굽히지 않으며 협상을 종료했습니다. 이번 시장에서는 재협상이 불가합니다.`;
+      ? `€${safeOffer}M은 너무 낮다며 ${josa(club.name, '이/가')} 협상을 접었습니다. 이번 시장에서는 다시 제안할 수 없습니다.`
+      : `${josa(club.name, '은/는')} ${josa(player.name, '을/를')} 보낼 생각이 없습니다. 이번 시장에서는 다시 제안할 수 없습니다.`;
 
   return {
     outcome: 'rejected',
@@ -1563,9 +1569,9 @@ export function rollRealisticHijackBid(params: {
   );
 
   const needPhrase = chosen.posNeed
-    ? `${POSITION_KO[targetPlayer.position]} 즉시 보강이 절실한`
-    : `${chosen.context.label} 전력 강화를 노리는`;
-  const hijackReason = `${hijacker.leagueLabel} ${hijacker.clubRank}위 · ${needPhrase} ${josa(hijacker.club.name, '이/가')} +${markupPct}% 상향 오퍼를 긴급 투하했습니다.`;
+    ? `${POSITION_PLAYER_KO[targetPlayer.position]} 보강을 노리는`
+    : '선수층을 늘리려는';
+  const hijackReason = `${needPhrase} ${hijacker.leagueLabel} ${hijacker.clubRank}위 ${josa(hijacker.club.name, '이/가')} ${markupPct}% 높은 금액을 부르며 끼어들었습니다.`;
 
   return {
     id: `${isWinter ? 'winter' : 'summer'}-hijack-${season.currentRound}-${targetPlayer.id}`,
@@ -1584,8 +1590,8 @@ export function rollRealisticHijackBid(params: {
     bargainId,
     initialMoralePenalty,
     hijackReason,
-    headline: `${isPopular ? '🔥 인기 매물 하이재킹!' : '⚡ 라이벌 하이재킹!'} ${hijacker.club.name}, ${targetPlayer.name} 영입전 급습`,
-    detail: `${hijackReason} €${matchCashRequiredM}M을 추가 지불해 맞불 영입을 확정하거나, 포기하고 물러날 수 있습니다.`,
+    headline: `${isPopular ? '인기 매물 하이재킹' : '하이재킹'}: ${hijacker.club.name}, ${targetPlayer.name} 협상에 끼어들다`,
+    detail: `${hijackReason} €${matchCashRequiredM}M을 더 내면 영입이 확정되고, 아니면 물러나야 합니다.`,
   };
 }
 
@@ -1697,16 +1703,16 @@ export function generateWindowNfsMap(params: {
         const age = getPlayerAge(icon);
         if (entry.clubRank >= 5) {
           nfsReasonByPlayerId[icon.id] =
-            `${entry.club.name} 보드진의 절대 잔류 선언 · 이번 시장 판매 불가`;
+            `${josa(entry.club.name, '이/가')} 절대 팔지 않겠다고 밝힘 · 이번 시장 판매 불가`;
         } else if (age <= 23 && icon.ovr >= 86) {
           nfsReasonByPlayerId[icon.id] =
-            `${entry.club.name} 차세대 핵심 프로젝트 유망주 · 이적 협상 불가`;
+            `${josa(entry.club.name, '이/가')} 미래로 점찍은 유망주 · 판매 불가`;
         } else if (isWinter) {
           nfsReasonByPlayerId[icon.id] =
-            `${entry.leagueLabel} ${entry.clubRank}위 우승·챔스 경쟁 핵심 아이콘 · 겨울 시장 판매 불가`;
+            `${entry.leagueLabel} ${entry.clubRank}위 팀의 에이스 · 겨울에는 판매 불가`;
         } else {
           nfsReasonByPlayerId[icon.id] =
-            `${entry.club.name} 프랜차이즈 핵심 코어 · 보드진 판매 불가 방침`;
+            `${josa(entry.club.name, '이/가')} 팀의 중심으로 두는 선수 · 판매 불가`;
         }
       }
     }

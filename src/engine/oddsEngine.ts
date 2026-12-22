@@ -226,7 +226,7 @@ export function formatMvpEntryRecordText(
         : '';
     if (entry.position === 'GK') {
       const cs = entry.cleanSheets ?? 0;
-      return `${matchPrefix}${cs}CS · 평점 ${formatDecimal2(entry.avgRating)}`;
+      return `${matchPrefix}클린시트 ${cs}회 · 평점 ${formatDecimal2(entry.avgRating)}`;
     }
     return `${matchPrefix}${entry.goals}골 ${entry.assists}도움 · 평점 ${formatDecimal2(entry.avgRating)}`;
   }
@@ -988,7 +988,7 @@ function resolveUclClubStatuses(
           isRunnerUp: false,
           stageDepth: 1,
           leg1AggDiff: 0,
-          stageLabel: 'PO 탈락',
+          stageLabel: '플레이오프 탈락',
           shortTag: 'UCL PO',
         });
       } else {
@@ -999,7 +999,7 @@ function resolveUclClubStatuses(
           stageDepth: 0,
           leg1AggDiff: 0,
           stageLabel: '리그 페이즈 탈락',
-          shortTag: 'UCL LP 탈락',
+          shortTag: 'UCL 탈락',
         });
       }
       continue;
@@ -1025,8 +1025,8 @@ function resolveUclClubStatuses(
         stageLabel:
           md === 0
             ? md0Label
-            : `MD${md} · ${w}승 ${d}무 ${l}패 · ${lpRank}위`,
-        shortTag: md === 0 ? 'UCL 진출' : `UCL MD${md}`,
+            : `${md}라운드 · ${w}승 ${d}무 ${l}패 · ${lpRank}위`,
+        shortTag: md === 0 ? 'UCL 진출' : `UCL ${md}라운드`,
       });
       continue;
     }
@@ -1039,7 +1039,7 @@ function resolveUclClubStatuses(
           isRunnerUp: false,
           stageDepth: 2,
           leg1AggDiff: 0,
-          stageLabel: `16강 직행 · LP ${lpRank}위`,
+          stageLabel: `16강 직행 · 리그 페이즈 ${lpRank}위`,
           shortTag: 'UCL 16강 직행',
         });
       } else if (poTeams.has(cid)) {
@@ -1051,8 +1051,8 @@ function resolveUclClubStatuses(
           stageDepth: 1,
           leg1AggDiff: l1 ? l1.my - l1.opp : 0,
           stageLabel: l1
-            ? `PO 1차전 ${l1.my}-${l1.opp}`
-            : `플레이오프 · LP ${lpRank}위`,
+            ? `플레이오프 1차전 ${l1.my}-${l1.opp}`
+            : `플레이오프 · 리그 페이즈 ${lpRank}위`,
           shortTag: 'UCL PO',
         });
       } else {
@@ -1063,7 +1063,7 @@ function resolveUclClubStatuses(
           stageDepth: 0,
           leg1AggDiff: 0,
           stageLabel: `리그 페이즈 탈락 (${lpRank}위)`,
-          shortTag: 'UCL LP 탈락',
+          shortTag: 'UCL 탈락',
         });
       }
       continue;
@@ -1088,7 +1088,7 @@ function resolveUclClubStatuses(
           isRunnerUp: false,
           stageDepth: poTeams.has(cid) ? 1 : 0,
           leg1AggDiff: 0,
-          stageLabel: poTeams.has(cid) ? 'PO 탈락' : '리그 페이즈 탈락',
+          stageLabel: poTeams.has(cid) ? '플레이오프 탈락' : '리그 페이즈 탈락',
           shortTag: 'UCL 탈락',
         });
       }
@@ -1869,7 +1869,7 @@ export function computeBallonDorOddsSnapshot(
     const uclTag = uclSt?.shortTag ?? '';
     const statPart =
       m.position === 'GK'
-        ? `시즌 ${m.appearances}경기 · ${m.cleanSheets}CS · 평점 ${formatDecimal2(avgRating)}`
+        ? `시즌 ${m.appearances}경기 · 클린시트 ${m.cleanSheets}회 · 평점 ${formatDecimal2(avgRating)}`
         : `시즌 ${m.appearances}경기 · ${m.goals}골 ${m.assists}도움`;
     const stageLabel = uclTag ? `${statPart} · ${uclTag}` : statPart;
 

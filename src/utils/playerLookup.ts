@@ -149,7 +149,7 @@ export function resolvePlayerById(params: {
           : Math.max(40, ovr - 22),
       stamina: 82,
       playstyles: fallbackPlaystylesForPosition(mainPos[0]),
-      scoutNote: `${fallbackStats.teamName || '1군'} 핵심 스쿼드 자원`,
+      scoutNote: fallbackStats.teamName ? `${fallbackStats.teamName} 소속` : '소속 구단 정보 없음',
       isLegend: fallbackStats.isLegend,
       ...(fallbackStats.classicEra ? { classicEra: fallbackStats.classicEra } : {}),
       isGenerated: true,

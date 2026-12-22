@@ -703,27 +703,27 @@ export function computeSeasonScore(
   if (wonLeague && leaguePlayed >= 34) {
     if (converted38Points >= 100) {
       honorsBonus += 360;
-      honorsBonusDetails.push('센추리온즈(환산 100점+) +360');
+      honorsBonusDetails.push('센추리온즈(환산 승점 100 이상) +360');
     } else if (converted38Points >= 95) {
       honorsBonus += 180;
-      honorsBonusDetails.push('압도적 우승(환산 95점+) +180');
+      honorsBonusDetails.push('환산 승점 95 이상 우승 +180');
     }
   }
   if (typeof leagueGoalsFor === 'number' && leaguePlayed >= 34) {
     const gf38 = (leagueGoalsFor / safePlayed) * 38;
     if (gf38 >= 100) {
       honorsBonus += 180;
-      honorsBonusDetails.push('역사적 화력(환산 100득점+) +180');
+      honorsBonusDetails.push('환산 100득점 이상 +180');
     }
   }
   if (wonLeague && typeof leagueGoalsAgainst === 'number' && leaguePlayed >= 34) {
     const ga38 = (leagueGoalsAgainst / safePlayed) * 38;
     if (ga38 <= 18) {
       honorsBonus += 400;
-      honorsBonusDetails.push('철벽 수비(환산 18실점 이하) +400');
+      honorsBonusDetails.push('환산 18실점 이하 우승 +400');
     } else if (ga38 <= 22) {
       honorsBonus += 160;
-      honorsBonusDetails.push('최소 실점급(환산 22실점 이하) +160');
+      honorsBonusDetails.push('환산 22실점 이하 우승 +160');
     }
   }
   if (wonUcl) {
@@ -788,7 +788,7 @@ export function computeSeasonScore(
   if (benchPts > 0) {
     squadCraftBonus += benchPts;
     squadCraftDetails.push(
-      `스쿼드 뎁스(벤치 ${effectiveBenchOvr.toFixed(1)}) +${benchPts}`,
+      `벤치 전력 ${effectiveBenchOvr.toFixed(1)} +${benchPts}`,
     );
   }
   if (typeof managerRating === 'number' && managerRating > 82) {
@@ -807,7 +807,7 @@ export function computeSeasonScore(
     if (mgrSynPts > 0) {
       squadCraftBonus += mgrSynPts;
       squadCraftDetails.push(
-        `감독-선수 시너지 ${clampedMgrCount}/11명 +${mgrSynPts}`,
+        `감독 궁합 ${clampedMgrCount}/11명 +${mgrSynPts}`,
       );
     }
   }
@@ -1536,7 +1536,7 @@ function rebuildPlayerFromLegacyMember(
           : pos === 'FW'
             ? ['complete_forward']
             : ['box_to_box'],
-    scoutNote: '명예의 전당 레거시 스쿼드 복원 선수',
+    scoutNote: '명예의 전당에서 불러온 선수',
     isLegend: m.isLegend,
     ...(m.classicEra ? { classicEra: m.classicEra } : {}),
   };
