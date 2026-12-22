@@ -1,3 +1,5 @@
+import { useEffect } from 'react';
+import { playUiSfx } from '../../engine/uiSfx';
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock';
 import type {
   ActiveManagerEvent,
@@ -66,6 +68,11 @@ export function ManagerEventModal({
   onDismissResolution,
 }: ManagerEventModalProps) {
   useBodyScrollLock(Boolean(activeEvent || lastResolution));
+  // a gamble answers with its own sound (it replaces the click's); a safe answer keeps the button's
+  const gamble = lastResolution?.wasRisky ? (lastResolution.riskSucceeded ? 'won' : 'lost') : null;
+  useEffect(() => {
+    if (gamble) playUiSfx(gamble === 'won' ? 'reveal' : 'error');
+  }, [gamble]);
   const about = activeEvent ?? lastResolution?.target;
   const shown = activeEvent ?? lastResolution;
   if (!shown) return null;
