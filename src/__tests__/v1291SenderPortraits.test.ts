@@ -15,10 +15,40 @@ import {
   resolvePhonePortraitChannel,
   type PhonePortraitArt,
 } from '../engine/phonePortraitPixels';
-import { PLAYER_BEARD_STYLE_IDS, PLAYER_HAIR_STYLE_IDS, PLAYER_SKIN_TONES, makePlayerAppearance } from '../types/appearance';
+import { bakePitchPlayerFrameGrid, PITCH_SPRITE_ACTION_SPECS } from '../engine/pitchPixelSprites';
+import { SD_SPRITE_CELL } from '../engine/pitchSdSpriteRig';
+import type { PixelGrid } from '../engine/pixelGrid';
+import {
+  PLAYER_BEARD_STYLE_IDS,
+  PLAYER_HAIR_STYLE_IDS,
+  PLAYER_HEIGHT_TIERS,
+  PLAYER_SKIN_TONES,
+  makePlayerAppearance,
+} from '../types/appearance';
 import type { PhoneChannelId } from '../types/managerPhone';
 
 const SEEDS = ['리버풀', 'FC 바르셀로나', '김민수', 'p_1024', ''];
+
+/** Share of the pitch figure's pixels found in the portrait at the crop where they line up best. */
+function bestCropMatch(art: PhonePortraitArt, pitch: PixelGrid): number {
+  let best = 0;
+  for (let y0 = 0; y0 <= 16; y0 += 1) {
+    for (let x0 = 0; x0 <= SD_SPRITE_CELL - PHONE_PORTRAIT_CELL; x0 += 1) {
+      let drawn = 0;
+      let same = 0;
+      for (let i = 0; i < art.cells.length; i += 1) {
+        if (art.cells[i] === null) continue; // the rounded corners
+        const c = pitch.get(x0 + (i % PHONE_PORTRAIT_CELL), y0 + Math.floor(i / PHONE_PORTRAIT_CELL));
+        if (!c) continue;
+        drawn += 1;
+        if (c === art.cells[i]) same += 1;
+      }
+      // head and shoulders, not an empty corner of the cell
+      if (drawn > 400) best = Math.max(best, same / drawn);
+    }
+  }
+  return best;
+}
 
 function diff(a: PhonePortraitArt, b: PhonePortraitArt): number {
   return a.cells.reduce((n, c, i) => n + (c === b.cells[i] ? 0 : 1), 0);
@@ -26,7 +56,7 @@ function diff(a: PhonePortraitArt, b: PhonePortraitArt): number {
 
 describe('v12.91 sender portraits on the phone', () => {
   it('every channel wears six moods that stay apart by 20 pixels or more', () => {
-    for (const channel of PHONE_PORTRAIT_CHANNELS) {
+    for (const channel of PHONE_PORTRAIT_CHANNELS.filter((c) => c !== 'player' && c !== 'captain')) {
       for (const seed of SEEDS) {
         const arts = PHONE_PORTRAIT_MOODS.map((mood) => getPhonePortraitArt({ channel, seed, mood }));
         for (let i = 0; i < arts.length; i += 1) {
@@ -39,17 +69,53 @@ describe('v12.91 sender portraits on the phone', () => {
     }
   });
 
-  it('moods also stay apart on every player hairstyle, skin tone and beard', () => {
+  it('a player is a crop of the frame he stands in on the match pitch, pixel for pixel', () => {
     PLAYER_HAIR_STYLE_IDS.forEach((hair, i) => {
+      const height = PLAYER_HEIGHT_TIERS[i % PLAYER_HEIGHT_TIERS.length];
       const skin = PLAYER_SKIN_TONES[i % PLAYER_SKIN_TONES.length];
       const beard = PLAYER_BEARD_STYLE_IDS[i % PLAYER_BEARD_STYLE_IDS.length];
-      const appearance = makePlayerAppearance('M', skin, hair, 'black', 'normal', beard);
-      const arts = PHONE_PORTRAIT_MOODS.map((mood) => getPhonePortraitArt({ channel: 'player', seed: 'x', mood, appearance }));
+      const look = {
+        id: `p_${i}`,
+        isGk: i % 5 === 0,
+        appearance: makePlayerAppearance(height, skin, hair, 'black', 'normal', beard),
+        kitSecondary: '#f6eb61',
+      };
+      const pitch = bakePitchPlayerFrameGrid({
+        frameIndex: PITCH_SPRITE_ACTION_SPECS.idle.startFrame,
+        appearance: look.appearance,
+        kitPrimary: '#c8102e',
+        kitSecondary: look.kitSecondary,
+        isGk: look.isGk,
+        playerId: look.id,
+      });
+      const art = getPhonePortraitArt({ channel: 'player', seed: look.id, accentColor: '#c8102e', player: look });
+      expect(bestCropMatch(art, pitch), hair).toBe(1);
+
+      const arts = PHONE_PORTRAIT_MOODS.map((mood) =>
+        getPhonePortraitArt({ channel: 'player', seed: look.id, mood, accentColor: '#c8102e', player: look }),
+      );
       for (let a = 0; a < arts.length; a += 1) {
-        // the rig's own eye white is gone: its face was wiped before the mood was drawn
-        expect(arts[a].cells, hair).not.toContain('#e6e1ea');
-        for (let b = a + 1; b < arts.length; b += 1) expect(diff(arts[a], arts[b]), hair).toBeGreaterThanOrEqual(20);
+        for (let b = a + 1; b < arts.length; b += 1) expect(diff(arts[a], arts[b]), hair).toBeGreaterThanOrEqual(4);
       }
+    });
+  });
+
+  it('the captain is the same picture with an armband', () => {
+    const look = {
+      id: 'cap',
+      isGk: false,
+      appearance: makePlayerAppearance('L', 3, 'short_neat', 'dark_brown', 'normal', 'stubble'),
+      kitSecondary: '#ffffff',
+    };
+    const player = getPhonePortraitArt({ channel: 'player', seed: 'cap', accentColor: '#c8102e', player: look });
+    const captain = getPhonePortraitArt({ channel: 'captain', seed: 'cap', accentColor: '#c8102e', player: look });
+    expect(captain.cells).toContain('#ffd43b');
+    expect(player.cells).not.toContain('#ffd43b');
+    // head and collar are untouched: only the backdrop and the sleeve differ
+    const head = (art: PhonePortraitArt) => art.cells.slice(0, 24 * PHONE_PORTRAIT_CELL);
+    const backdrop = new Set([...captain.cells].filter((c) => !player.cells.includes(c)));
+    head(captain).forEach((c, i) => {
+      if (!backdrop.has(c)) expect(c).toBe(head(player)[i]);
     });
   });
 

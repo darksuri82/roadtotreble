@@ -1,10 +1,10 @@
 import {
+  makePlayerAppearance,
   PLAYER_HAIR_COLOR_PALETTES,
   PLAYER_SKIN_PALETTES,
   type PlayerAppearance,
   type PlayerBeardStyleId,
   type PlayerHairColorId,
-  type PlayerHairStyleId,
   type PlayerSkinTone,
   type SkinPalette,
 } from '../types/appearance';
@@ -16,6 +16,8 @@ import {
   scaleManagerHex,
   type ManagerRigSource,
 } from './clubhouseManagerRig';
+import { PITCH_SPRITE_ACTION_SPECS, poseForFrameView, resolveSdCharacterSpec } from './pitchPixelSprites';
+import { renderSdCharacterFrame, SD_SPRITE_CELL, SD_SPRITE_OUTLINE, type SdPose } from './pitchSdSpriteRig';
 
 // ============================================================================
 // v12.91 sender portraits for the manager's phone
@@ -24,7 +26,8 @@ import {
 // window, wipes the rig's own face and redraws it from six mood maps, then adds
 // the prop that tells the job (glasses, tie, phone, scarf, whistle, armband,
 // headset). Everything is whole pixels, light from the upper left, one 1px
-// #141016 contour. Players are type casts built from a palette, not likenesses.
+// #141016 contour. Players are not redrawn here: their portrait is a crop of the
+// very frame they stand in on the match pitch (see bakePlayerBust).
 // ============================================================================
 
 export const PHONE_PORTRAIT_CELL = 32;
@@ -68,8 +71,15 @@ export interface PhonePortraitInput {
   readonly mood?: string;
   /** #rgb / #rrggbb. Tie (sponsor), scarf (club), kit (staff, captain, player), lanyard (media office) */
   readonly accentColor?: string;
-  /** captain / player only: the skin, hair and beard already chosen for that player's sprite */
-  readonly appearance?: PlayerAppearance;
+  /** captain / player only: what the match pitch draws that player with. Without it the seed picks a look. */
+  readonly player?: PhonePortraitPlayer;
+}
+
+export interface PhonePortraitPlayer {
+  readonly id: string;
+  readonly isGk: boolean;
+  readonly appearance: PlayerAppearance;
+  readonly kitSecondary: string;
 }
 
 export interface PhonePortraitPath {
@@ -132,8 +142,6 @@ type PropId =
   | 'phone_call'
   | 'scarf'
   | 'whistle'
-  | 'kit'
-  | 'kit_armband'
   | 'headset'
   | 'press_pass'
   | 'none';
@@ -145,7 +153,6 @@ interface Cast {
   readonly hairColor: PlayerHairColorId;
   readonly outfit: ManagerOutfitId;
   readonly beard?: PlayerBeardStyleId;
-  readonly headband?: boolean;
 }
 
 interface ChannelStyle {
@@ -159,13 +166,14 @@ interface ChannelStyle {
   readonly inner?: string;
 }
 
-const PLAYER_CASTS: readonly Cast[] = [
-  { gender: 'male', skin: 2, hairStyle: 'slick', hairColor: 'light_brown', outfit: 'team_polo' },
-  { gender: 'male', skin: 5, hairStyle: 'buzz', hairColor: 'black', outfit: 'team_polo', beard: 'stubble' },
-  { gender: 'male', skin: 3, hairStyle: 'curly', hairColor: 'dark_brown', outfit: 'team_polo', beard: 'goatee' },
-  { gender: 'male', skin: 1, hairStyle: 'mohawk', hairColor: 'blonde', outfit: 'team_polo' },
-  { gender: 'male', skin: 4, hairStyle: 'long_tied', hairColor: 'black', outfit: 'team_polo', beard: 'full_beard' },
-  { gender: 'male', skin: 6, hairStyle: 'curly', hairColor: 'black', outfit: 'team_polo' },
+/** Looks for a player this save no longer knows (an old text from someone who has left the game's lists). */
+const PLAYER_LOOKS: readonly PlayerAppearance[] = [
+  makePlayerAppearance('M', 2, 'swept_back', 'light_brown', 'normal', 'none'),
+  makePlayerAppearance('L', 5, 'buzz', 'black', 'normal', 'stubble'),
+  makePlayerAppearance('M', 3, 'curly', 'dark_brown', 'gentle', 'goatee'),
+  makePlayerAppearance('S', 1, 'spiky', 'blonde', 'normal', 'none'),
+  makePlayerAppearance('L', 4, 'short_neat', 'black', 'sharp', 'full_beard'),
+  makePlayerAppearance('M', 6, 'curly_top', 'black', 'normal', 'none'),
 ];
 
 const STYLES: Readonly<Record<PhoneChannelId, ChannelStyle>> = {
@@ -208,20 +216,9 @@ const STYLES: Readonly<Record<PhoneChannelId, ChannelStyle>> = {
     accent: '#1f8a5b',
     bg: '#2f4858',
   },
-  captain: {
-    casts: PLAYER_CASTS,
-    prop: 'kit_armband',
-    cloth: '#2563c9',
-    accent: '#2563c9',
-    bg: '#5c4a1c',
-  },
-  player: {
-    casts: PLAYER_CASTS,
-    prop: 'kit',
-    cloth: '#2563c9',
-    accent: '#2563c9',
-    bg: '#1f5140',
-  },
+  // captain and player take their picture from the match sprite: only the colours are used
+  captain: { casts: [], prop: 'none', cloth: '#2563c9', accent: '#2563c9', bg: '#5c4a1c' },
+  player: { casts: [], prop: 'none', cloth: '#2563c9', accent: '#2563c9', bg: '#1f5140' },
   media_office: {
     casts: [
       { gender: 'female', skin: 2, hairStyle: 'ponytail', hairColor: 'light_brown', outfit: 'female_blazer' },
@@ -279,28 +276,7 @@ function portraitSkin(tone: PlayerSkinTone): SkinPalette {
   };
 }
 
-/** The sprite's hairstyles on the closest rig hair that keeps both brows in view. */
-const PLAYER_HAIR_TO_RIG: Readonly<Record<PlayerHairStyleId, ManagerHairStyleId>> = {
-  bald: 'shaved',
-  buzz: 'buzz',
-  short_neat: 'slick',
-  two_block: 'fluffy',
-  parted: 'parted',
-  spiky: 'mohawk',
-  curly: 'curly',
-  afro: 'curly',
-  braids: 'long_tied',
-  dreads: 'half_up',
-  long_flow: 'half_up',
-  ponytail: 'long_tied',
-  fade_top: 'mohawk',
-  swept_back: 'slick',
-  curly_top: 'curly',
-  man_bun: 'long_tied',
-  headband: 'long_tied',
-};
-
-const TEAM_WEAR: ReadonlySet<ManagerOutfitId> = new Set<ManagerOutfitId>(['team_tracksuit', 'team_polo']);
+const TEAM_WEAR: ReadonlySet<ManagerOutfitId> = new Set<ManagerOutfitId>(['team_tracksuit']);
 
 interface Look {
   readonly channel: PhoneChannelId;
@@ -311,26 +287,10 @@ interface Look {
   readonly style: ChannelStyle;
 }
 
-function castFromAppearance(a: PlayerAppearance): Cast {
-  return {
-    gender: 'male',
-    skin: a.skin,
-    hairStyle: PLAYER_HAIR_TO_RIG[a.hairStyle] ?? 'slick',
-    hairColor: a.hairColor,
-    outfit: 'team_polo',
-    beard: a.beardStyle ?? 'none',
-    headband: a.hairStyle === 'headband',
-  };
-}
-
 function resolveLook(input: PhonePortraitInput): Look {
   const channel = resolvePhonePortraitChannel(input.channel);
   const style = STYLES[channel];
-  const wearsKit = channel === 'player' || channel === 'captain';
-  const cast =
-    wearsKit && input.appearance
-      ? castFromAppearance(input.appearance)
-      : style.casts[hashSeed(input.seed) % style.casts.length];
+  const cast = style.casts[hashSeed(input.seed) % style.casts.length];
   const accent = normalizeHex(input.accentColor, style.accent);
   return {
     channel,
@@ -342,7 +302,6 @@ function resolveLook(input: PhonePortraitInput): Look {
       cast.hairColor,
       cast.outfit,
       cast.beard ?? 'none',
-      cast.headband ? 1 : 0,
     ].join(','),
     accent,
     trim: luminance(accent) > 165 ? '#273349' : '#f1f5f9',
@@ -444,8 +403,6 @@ function faceInk(cast: Cast): FaceInk {
       O: '#5a1c2c',
       K: blush,
       R: mixManagerHex(skin.base, '#d21f2b', cast.skin >= 5 ? 0.42 : 0.5),
-      x: '#bfe8ff',
-      t: '#4aa8e0',
     },
     rigFace: new Set([rigBrow, lash, lashSoft, sclera, pupil, iris, irisHi, glint, blush, lip]),
     rigSkin: new Set([skin.base, skin.shadow, skin.highlight, deep]),
@@ -805,7 +762,7 @@ function smallPartColor(hex: string): string {
 
 function drawProp(b: Bust, look: Look, ink: FaceInk, head: HeadAnchor): void {
   const { style, accent, trim } = look;
-  const acc = tones(style.prop === 'kit' || style.prop === 'kit_armband' ? accent : smallPartColor(accent));
+  const acc = tones(smallPartColor(accent));
   const trimTone = tones(trim);
   const cloth = tones(style.cloth);
   switch (style.prop) {
@@ -897,40 +854,6 @@ function drawProp(b: Bust, look: Look, ink: FaceInk, head: HeadAnchor): void {
       );
       break;
     }
-    case 'kit':
-    case 'kit_armband': {
-      // round collar, crest and one printed bar: a match shirt, not the rig's buttoned polo
-      b.stamp(
-        12,
-        23,
-        ['TBBBBBBT', 'TTNBBNTT', '.TTTTTT.', 'kkkkkkkkkk', 'kkkkkkkTTk', 'kkkkkkkTTk', 'kTTTTTTk', 'kttttttk'],
-        { T: trimTone.base, t: mixManagerHex(trimTone.base, accent, 0.35), B: ink.skinBase, N: ink.skinSh, k: acc.base },
-      );
-      if (style.prop === 'kit') {
-        b.stamp(
-          1,
-          22,
-          [
-            '...KKKKK...',
-            '.KKWWDWWKK.',
-            '.KWWWWWWWK.',
-            'KWWWWDWWWwK',
-            'KDWWDDDWWDK',
-            'KWWWDDDWWwK',
-            'KWWWWWWWwwK',
-            '.KWDWWWDwK.',
-            '.KKWWWwwKK.',
-            '...KKKKK...',
-          ],
-          { K: INK, D: '#39404f', W: '#f8fafc', w: '#c3cddb' },
-        );
-      }
-      if (style.prop === 'kit_armband') {
-        const gold = isGold(accent) ? { Y: '#f8fafc', y: '#a9b3c4' } : { Y: '#ffd43b', y: '#c98a12' };
-        b.stamp(24, 25, ['KKKKK', 'YYYYyK', 'YKKYyK', 'YKYYyK', 'YKKYyK', 'KKKKK'], { ...gold, K: INK });
-      }
-      break;
-    }
     case 'headset': {
       drawHeadband(b, head, acc);
       const h = { K: INK, S: '#e3e9f2', s: '#97a3b6', A: acc.base, a: acc.sh, D: '#2a2f3b' };
@@ -947,14 +870,6 @@ function drawProp(b: Bust, look: Look, ink: FaceInk, head: HeadAnchor): void {
     default:
       break;
   }
-}
-
-function isGold(hex: string): boolean {
-  const v = Number.parseInt(hex.slice(1), 16);
-  const r = (v >> 16) & 255;
-  const g = (v >> 8) & 255;
-  const bl = v & 255;
-  return r > 170 && g > 130 && bl < 120;
 }
 
 /** Two pixels of band along the top contour of whatever hair is there. */
@@ -993,12 +908,8 @@ function drawBehind(b: Bust, look: Look): void {
   for (let i = 0; i < under.length; i += 1) if (under[i] !== null) b.col[i] = under[i];
 }
 
-function drawSweat(b: Bust, ink: FaceInk, head: HeadAnchor): void {
-  b.stamp(head.x + 16, head.y + 4, ['..K..', '.KxK.', '.KxK.', 'KxxtK', 'KxttK', '.KKK.'], {
-    K: INK,
-    x: ink.letters.x,
-    t: ink.letters.t,
-  });
+function drawSweat(b: Bust, x: number, y: number): void {
+  b.stamp(x, y, ['..K..', '.KxK.', '.KxK.', 'KxxtK', 'KxttK', '.KKK.'], { K: INK, x: '#bfe8ff', t: '#4aa8e0' });
 }
 
 // ----------------------------------------------------------------------------
@@ -1011,7 +922,7 @@ function isCorner(x: number, y: number): boolean {
   return cx + cy < 2;
 }
 
-function backdrop(look: Look): { upper: string; lower: string; rim: string } {
+function backdrop(look: Pick<Look, 'channel' | 'accent' | 'style'>): { upper: string; lower: string; rim: string } {
   // the other club's own colour sits behind its executive
   const base = look.channel === 'club' ? mixManagerHex(look.accent, '#1a2030', 0.62) : look.style.bg;
   return {
@@ -1089,17 +1000,13 @@ function bake(look: Look, mood: PhoneMood): PhonePortraitArt {
   const head: HeadAnchor = { x: 6, y: (look.cast.gender === 'female' ? 5 : 4) + (slump ? 1 : 0) };
   const ink = faceInk(look.cast);
   drawFace(b, look, mood, ink, head);
-  if (look.cast.headband) {
-    b.stamp(head.x, head.y + 4, ['.TTTTTTTTTTTTTTTTTT.', 'TTTTTTTTTTTTTTTTTTtt'], {
-      T: look.trim,
-      t: mixManagerHex(look.trim, '#141a2c', 0.3),
-    });
-  }
   drawBehind(b, look);
   drawProp(b, look, ink, head);
-  if (slump) drawSweat(b, ink, head);
+  if (slump) drawSweat(b, head.x + 16, head.y + 4);
+  return frame(b, backdrop(look));
+}
 
-  const bg = backdrop(look);
+function frame(b: Bust, bg: { upper: string; lower: string; rim: string }): PhonePortraitArt {
   const cells = b.col.slice();
   for (let y = 0; y < N; y += 1) {
     for (let x = 0; x < N; x += 1) {
@@ -1115,16 +1022,124 @@ function bake(look: Look, mood: PhoneMood): PhonePortraitArt {
   return { size: N, cells, paths: toPaths(cells) };
 }
 
+function isGold(hex: string): boolean {
+  const v = Number.parseInt(hex.slice(1), 16);
+  const r = (v >> 16) & 255;
+  const g = (v >> 8) & 255;
+  const bl = v & 255;
+  return r > 170 && g > 130 && bl < 120;
+}
+
+// ----------------------------------------------------------------------------
+// Players: the match sprite itself
+// ----------------------------------------------------------------------------
+
+/** Each mood is one of the faces the player already pulls on the pitch. */
+const PLAYER_MOOD_FACE: Readonly<Record<PhoneMood, Pick<SdPose, 'faceMood' | 'mood'>>> = {
+  neutral: { faceMood: 'confident' },
+  hopeful: { faceMood: 'joy', mood: 'normal' },
+  pleased: { faceMood: 'joy' },
+  troubled: { faceMood: 'dejected' },
+  stern: { faceMood: 'determined' },
+  angry: { faceMood: 'shout' },
+};
+
+/**
+ * Head and shoulders of the frame this player stands in on the pitch, pixel for pixel: same hair, skin, beard,
+ * face shape and kit (keepers in the keeper's kit). Only the crop, the armband and the mood marks are added.
+ */
+function bakePlayerBust(params: {
+  channel: PhoneChannelId;
+  player: PhonePortraitPlayer;
+  accent: string;
+  mood: PhoneMood;
+}): PhonePortraitArt {
+  const { channel, player, accent, mood } = params;
+  const spec = resolveSdCharacterSpec({
+    appearance: player.appearance,
+    kitPrimary: accent,
+    kitSecondary: player.kitSecondary,
+    isGk: player.isGk,
+    playerId: player.id,
+  });
+  const pose = poseForFrameView(PITCH_SPRITE_ACTION_SPECS.idle.startFrame, 0);
+  const { grid, anchors } = renderSdCharacterFrame(spec, { ...pose, ...PLAYER_MOOD_FACE[mood] });
+  const neck = Math.round(anchors.neck.y);
+  let top = neck;
+  let left = SD_SPRITE_CELL;
+  let right = 0;
+  for (let y = 0; y < neck; y += 1) {
+    for (let x = 0; x < SD_SPRITE_CELL; x += 1) {
+      if (!grid.get(x, y)) continue;
+      top = Math.min(top, y);
+      left = Math.min(left, x);
+      right = Math.max(right, x);
+    }
+  }
+  const slump = mood === 'troubled' ? 1 : 0;
+  // tall hair pushes the shoulders down, a shaved head lets more of the shirt in
+  const neckRow = Math.max(23, Math.min(27, neck - top + 2)) + slump;
+  const x0 = Math.round((left + right + 1) / 2) - N / 2;
+  const y0 = neck - neckRow;
+  const b = new Bust();
+  for (let y = 0; y < N; y += 1) {
+    for (let x = 0; x < N; x += 1) {
+      const c = grid.get(x0 + x, y0 + y);
+      if (c) b.set(x, y, c);
+    }
+  }
+  if (channel === 'captain') {
+    const near = anchors.shoulderL.z >= anchors.shoulderR.z ? 'L' : 'R';
+    const shoulder = near === 'L' ? anchors.shoulderL : anchors.shoulderR;
+    drawArmband(b, Math.round(shoulder.x) - x0, neckRow + 4, accent);
+  }
+  if (mood === 'troubled') drawSweat(b, 26, 6);
+  if (mood === 'angry') drawAngerMark(b, 26, 3);
+  return frame(b, backdrop({ channel, accent, style: STYLES[channel] }));
+}
+
+/** Three rows of band around the sleeve nearest the viewer. */
+function drawArmband(b: Bust, cx: number, y: number, shirt: string): void {
+  const [hi, sh] = isGold(shirt) ? ['#f8fafc', '#a9b3c4'] : ['#ffd43b', '#c98a12'];
+  for (let r = 0; r < 3; r += 1) {
+    for (let x = cx - 3; x <= cx + 3; x += 1) {
+      const c = b.get(x, y + r);
+      if (c && c !== SD_SPRITE_OUTLINE) b.set(x, y + r, r === 2 ? sh : hi);
+    }
+  }
+}
+
+function drawAngerMark(b: Bust, x: number, y: number): void {
+  b.stamp(x, y, ['.R.R.', 'RR.RR', '.....', 'RR.RR', '.R.R.'], { R: '#ef4444' });
+}
+
 const CACHE = new Map<string, PhonePortraitArt>();
 
 /** Baked once per look and mood (oldest entry leaves first), so a list of texts costs a few map reads. */
 export function getPhonePortraitArt(input: PhonePortraitInput): PhonePortraitArt {
-  const look = resolveLook(input);
   const mood = resolvePhonePortraitMood(input.mood);
-  const key = `${look.channel}|${look.castKey}|${look.accent}|${mood}`;
+  const channel = resolvePhonePortraitChannel(input.channel);
+  if (channel === 'player' || channel === 'captain') {
+    const accent = normalizeHex(input.accentColor, STYLES[channel].accent);
+    const player = input.player ?? {
+      id: input.seed,
+      isGk: false,
+      appearance: PLAYER_LOOKS[hashSeed(input.seed) % PLAYER_LOOKS.length],
+      kitSecondary: luminance(accent) > 165 ? '#273349' : '#f1f5f9',
+    };
+    const a = player.appearance;
+    const look = `${a.height}${a.skin},${a.hairStyle},${a.hairColor},${a.eyeStyle},${a.beardStyle ?? 'none'}`;
+    const key = `${channel}|${player.id}|${look}|${player.isGk ? 'gk' : ''}|${accent}|${player.kitSecondary}|${mood}`;
+    return cached(key, () => bakePlayerBust({ channel, player, accent, mood }));
+  }
+  const look = resolveLook(input);
+  return cached(`${look.channel}|${look.castKey}|${look.accent}|${mood}`, () => bake(look, mood));
+}
+
+function cached(key: string, make: () => PhonePortraitArt): PhonePortraitArt {
   const hit = CACHE.get(key);
   if (hit) return hit;
-  const art = bake(look, mood);
+  const art = make();
   if (CACHE.size >= PHONE_PORTRAIT_CACHE_MAX) {
     const oldest = CACHE.keys().next().value;
     if (oldest !== undefined) CACHE.delete(oldest);

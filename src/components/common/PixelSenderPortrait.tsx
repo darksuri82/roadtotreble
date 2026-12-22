@@ -1,5 +1,4 @@
-import { getPhonePortraitArt } from '../../engine/phonePortraitPixels';
-import type { PlayerAppearance } from '../../types/appearance';
+import { getPhonePortraitArt, type PhonePortraitPlayer } from '../../engine/phonePortraitPixels';
 import type { PhoneChannelId, PhoneMood } from '../../types/managerPhone';
 
 export interface PixelSenderPortraitProps {
@@ -12,8 +11,8 @@ export interface PixelSenderPortraitProps {
   size: 32 | 64 | 96;
   /** #rrggbb. Tie, scarf, lanyard or kit colour, by channel */
   accentColor?: string;
-  /** captain / player: that player's own sprite look (resolvePlayerAppearance) instead of the seed */
-  appearance?: PlayerAppearance;
+  /** captain / player: that player as the match pitch draws him, instead of a look picked by the seed */
+  player?: PhonePortraitPlayer;
   className?: string;
 }
 
@@ -24,10 +23,10 @@ export function PixelSenderPortrait({
   mood = 'neutral',
   size,
   accentColor,
-  appearance,
+  player,
   className = '',
 }: PixelSenderPortraitProps) {
-  const art = getPhonePortraitArt({ channel, seed, mood, accentColor, appearance });
+  const art = getPhonePortraitArt({ channel, seed, mood, accentColor, player });
   return (
     <svg
       width={size}
