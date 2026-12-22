@@ -57,10 +57,8 @@ export function getInboxTemplate(item: Pick<ManagerInboxItem, 'templateId'>): Ma
 function channelOf(template: ManagerEventTemplate): { channel: PhoneChannelId; name: string } {
   if (template.category === 'commercial') return { channel: 'club', name: '사업팀' };
   if (template.category === 'press_conference') return { channel: 'media_office', name: '홍보팀' };
-  if (template.targetScope === 'player') return { channel: 'player', name: '' };
-  return template.targetScope === 'position_group'
-    ? { channel: 'staff', name: '수석코치' }
-    : { channel: 'captain', name: '주장' };
+  // dressing-room events describe a player from the outside, so the coach reports them, never the player
+  return template.targetScope === 'team' ? { channel: 'captain', name: '주장' } : { channel: 'staff', name: '수석코치' };
 }
 
 const HEAVY_TRIGGERS = new Set(['lose_streak', 'heavy_loss', 'conceded_many', 'player_poor_rating']);
@@ -74,7 +72,7 @@ const GOOD_TRIGGERS = new Set([
 ]);
 
 export function moodOfTemplate(template: ManagerEventTemplate): PhoneMood {
-  if (template.trigger === 'player_bench_unhappy') return 'angry';
+  if (template.trigger === 'player_bench_unhappy') return 'troubled';
   if (HEAVY_TRIGGERS.has(template.trigger)) return 'troubled';
   if (GOOD_TRIGGERS.has(template.trigger)) return 'pleased';
   if (template.category === 'commercial') return 'hopeful';
@@ -107,8 +105,7 @@ export function addInboxQuestion(
 ): ManagerInboxState {
   const { template, target } = params;
   const from = channelOf(template);
-  const senderName =
-    from.channel === 'player' ? (target?.name ?? '선수단') : from.channel === 'captain' ? (params.captainName ?? '주장') : from.name;
+  const senderName = from.channel === 'captain' ? (params.captainName ?? from.name) : from.name;
   const next = push(state, {
     seasonNumber: params.seasonNumber,
     round: params.round,

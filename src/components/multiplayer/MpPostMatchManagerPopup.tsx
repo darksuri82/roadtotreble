@@ -3,7 +3,7 @@ import {
   Trophy,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ModalBodyLock } from '../../hooks/useBodyScrollLock';
 import type { ManagerAvatarConfig } from '../../types/game';
 import { DEFAULT_MANAGER_AVATAR } from '../../types/game';
@@ -39,32 +39,32 @@ export interface MpPostMatchSceneMeta {
 export const MP_POST_MATCH_SCENES: MpPostMatchSceneMeta[] = [
   {
     id: 'trophy_vs_turf_pound',
-    winnerCaption: '트로피 번쩍 환호',
-    loserCaption: '엎드려 땅 치며 오열',
+    winnerCaption: '두 팔 번쩍',
+    loserCaption: '잔디 치며 오열',
     winnerExpression: 'cheer_grin',
     winnerPose: 'arms_up_cheer',
     loserMotion: 'turf_pound',
   },
   {
     id: 'shades_vs_kneel_wail',
-    winnerCaption: '선글라스 팔짱 여유',
-    loserCaption: '무릎 꿇고 전술판 파손',
+    winnerCaption: '선글라스에 팔짱',
+    loserCaption: '전술판 반으로 쪼갬',
     winnerExpression: 'cool_shades',
     winnerPose: 'arms_crossed_smug',
     loserMotion: 'kneel_wail',
   },
   {
     id: 'fireworks_vs_flat_soul',
-    winnerCaption: '어퍼컷 세리머니 & 축포',
-    loserCaption: '대자로 뻗어 영혼 가출',
+    winnerCaption: '어퍼컷 세리머니',
+    loserCaption: '대자로 뻗음',
     winnerExpression: 'smug_wink',
     winnerPose: 'fist_pump',
     loserMotion: 'flat_soul_out',
   },
   {
     id: 'crown_vs_otl_faceplant',
-    winnerCaption: '왕관 대관식 & 샴페인',
-    loserCaption: '땅에 얼굴 파묻고 좌절',
+    winnerCaption: '두 팔 들고 만세',
+    loserCaption: '땅에 얼굴 묻음',
     winnerExpression: 'cheer_grin',
     winnerPose: 'arms_up_cheer',
     loserMotion: 'otl_faceplant',
@@ -92,52 +92,96 @@ export function buildPostMatchDialoguePool(params: {
     decidedByPenalties,
   } = params;
 
-  if (outcome === 'WIN') {
-    const margin = Math.max(0, myGoals - oppGoals);
+  const oppManager = `${formatManagerTitle(oppNickname)}님`;
+  const myManager = `${formatManagerTitle(myNickname)}님`;
+  const margin = Math.abs(myGoals - oppGoals);
+  const goals = myGoals + oppGoals;
+  // v12.91 every line has to be true of the score it is said about
+  const when = (fits: boolean, ...lines: string[]) => (fits ? lines : []);
+
+  if (outcome === 'WIN' && decidedByPenalties) {
     return [
-      `전술판 위에서 이미 끝난 승부였습니다. 오늘 밤 주인공은 우리 ${myClubName}입니다!`,
-      `${formatManagerTitle(oppNickname)}님, 땅 치고 후회하셔도 늦었습니다! 오늘 수업료는 ${myGoals}골로 받겠습니다!`,
-      decidedByPenalties
-        ? `승부차기 마지막 키커까지 심장 쫄깃했네요! 결국 강심장은 우리 ${myClubName} 쪽이었습니다!`
-        : margin >= 3
-          ? `${myGoals}:${oppGoals} 대승! ${oppClubName} 수비진이 우리 공격수들 그림자만 밟다 끝났군요!`
-          : `드래프트부터 전술 수싸움까지 단 한 순간도 밀리지 않은 완벽한 승리입니다!`,
-      `완벽한 빌드업, 완벽한 마무리! 이것이 바로 명장 ${myNickname}의 클래스입니다.`,
-      `${formatManagerTitle(oppNickname)}님, 다음 판엔 포메이션 다시 짜오셔야겠습니다. 트로피는 제가 챙겨갑니다! 🏆`,
-      `선수들이 전술 지시를 200% 수행해 줬습니다. ${myClubName} 팬들에게 바치는 승리입니다!`,
-      `저기 잔디 치고 계신 ${formatManagerTitle(oppNickname)}님께 위로의 박수 한 번 부탁드립니다!`,
+      `마지막 키커가 걸어갈 때 저는 눈 감고 있었습니다. 뜨니까 이겨 있더군요!`,
+      `승부차기도 실력입니다. ${oppManager}, 이건 인정하셔야죠.`,
+      `120분을 버티고 마지막에 웃은 건 우리 ${myClubName}입니다!`,
+      `${oppManager}, 다음엔 승부차기 전에 끝냅시다. 심장이 남아나질 않아요.`,
+      `키커 순서 적은 종이는 액자에 넣어 두겠습니다.`,
+      ...when(goals === 0, `골은 안 났지만 이긴 건 이긴 겁니다. 승부차기까지 갈 줄은 저도 몰랐네요.`),
+      ...when(goals >= 4, `${goals}골을 주고받고도 승부차기라니. 관중석은 본전 뽑았습니다!`),
+    ];
+  }
+
+  if (outcome === 'WIN') {
+    return [
+      `오늘 밤 주인공은 우리 ${myClubName}입니다!`,
+      `${oppManager}, 전술판은 저한테 두고 가세요. 공부 좀 하겠습니다.`,
+      `저기 잔디 치고 계신 ${oppManager}께 박수 한 번 부탁드립니다!`,
+      `선수들이 경기 전에 약속한 그대로 해줬습니다. 저는 박수만 쳤네요.`,
+      ...when(
+        margin >= 3,
+        `${myGoals}:${oppGoals}, 다시 읽어도 기분 좋은 점수네요!`,
+        `${oppClubName} 수비진이 우리 공격수 등번호만 외우다 갔습니다!`,
+        `${oppManager}, 수업료는 ${margin}골 차로 받겠습니다!`,
+      ),
+      ...when(
+        margin === 2,
+        `두 골 차면 할 말 없으시죠? ${oppManager}, 다음엔 포메이션 바꿔서 오세요.`,
+        `두 번째 골 들어갈 때 ${oppManager} 표정을 봤어야 했는데요!`,
+      ),
+      ...when(
+        margin === 1,
+        `한 골이면 충분합니다. 나머지는 버티는 재미죠!`,
+        `종료 휘슬 듣고 다리가 풀렸습니다. 그래도 이긴 건 우리입니다!`,
+      ),
+      ...when(oppGoals === 0, `무실점입니다. 우리 골키퍼 장갑은 빨지 않아도 되겠어요.`),
+      ...when(oppGoals >= 2, `${oppGoals}골이나 내준 건 비밀로 해 주세요. 더 넣었으니까요!`),
     ];
   }
 
   if (outcome === 'LOSS' && decidedByPenalties) {
     // a shootout loss: no line about an easy game or a pure tactical gap
     return [
-      `승부차기에서 떨리는 거 여기까지 다 보였습니다! 멘탈 관리 좀 더 하고 오세요~ 🤭`,
-      `끝까지 버틴 건 인정합니다. 하지만 마지막 키커는 우리 ${oppClubName} 쪽이 더 강심장이었네요!`,
+      `승부차기에서 떨리는 게 여기까지 보였습니다! 키커 순서는 직접 정하신 거죠?`,
+      `끝까지 버틴 건 인정합니다. 마지막 키커는 우리 ${oppClubName} 쪽이 더 강심장이었네요!`,
       `땅 친다고 실축이 골로 바뀌진 않습니다! 억울하면 리매치로 설욕해 보시죠!`,
-      `${formatManagerTitle(myNickname)}님, 잔디 구멍 나겠습니다! 혹시 전술판 거꾸로 들고 계신 건 아니죠? 😎`,
+      `${myManager}, 잔디 구멍 나겠습니다! 승부차기 연습은 하고 오신 거죠?`,
+      ...when(goals === 0, `골도 없이 두 시간을 버티셨네요. 승부차기만 아니었으면 말이죠!`),
     ];
   }
 
   if (outcome === 'LOSS') {
-    const margin = Math.max(0, oppGoals - myGoals);
     return [
-      `${formatManagerTitle(myNickname)}님, 잔디 구멍 나겠습니다! 혹시 전술판 거꾸로 들고 계신 건 아니죠? 😎`,
-      `연습 경기인 줄 알았습니다! ${myClubName} 수비 맛집이네요, 골 넣기 참 편했습니다~`,
-      `드래프트 운 탓하기 없기입니다? 순수 전술 차이로 깔끔하게 한 수 가르쳐 드렸습니다!`,
-      margin >= 3
-        ? `${oppGoals}:${myGoals} 실화입니까? 오늘 경기 하이라이트 저장해 두셨다가 수비 교과서로 쓰세요!`
-        : `이 스쿼드로 지는 것도 능력인데... 바로 재대결 버튼 누를 용기는 있으신가요? 🤭`,
-      `아~ 숨도 안 차네요! ${formatManagerTitle(myNickname)}님, 냉수 한 잔 마시고 전술 다시 짜오세요!`,
-      `우리 ${oppClubName} 공격수들이 아직 몸도 덜 풀렸는데 경기가 끝나버렸네요. 한 판 더 하시죠?`,
+      `${myManager}, 잔디 구멍 나겠습니다! 전술판 거꾸로 들고 계신 건 아니죠?`,
+      `드래프트 운 탓하기 없기입니다. 다음 판에 다시 얘기하시죠!`,
       `땅 친다고 들어간 골이 취소되진 않습니다! 억울하면 리매치로 설욕해 보시죠!`,
+      `${myManager}, 냉수 한 잔 마시고 전술 다시 짜오세요!`,
+      ...when(
+        margin >= 3,
+        `${oppGoals}:${myGoals}, 이 점수 맞습니까? 하이라이트는 꼭 저장해 두세요!`,
+        `연습 경기인 줄 알았습니다! 골 넣기 참 편했습니다.`,
+        `우리 ${oppClubName} 공격수들은 몸도 덜 풀렸는데 경기가 끝나 버렸네요.`,
+      ),
+      ...when(
+        margin === 2,
+        `두 골이면 꽤 큰 차이입니다. 바로 재대결 버튼 누를 용기는 있으신가요?`,
+        `두 번째 골 장면은 저도 다시 보고 싶네요. ${myManager}은 안 보셔도 됩니다!`,
+      ),
+      ...when(
+        margin === 1,
+        `아깝죠? 그 한 골이 원래 제일 멉니다!`,
+        `한 골 차라 변명거리는 많으시겠네요. 들어 드리겠습니다!`,
+      ),
+      ...when(myGoals === 0, `${myClubName} 공격진은 우리 골키퍼랑 인사는 하고 가셨나요?`),
+      ...when(myGoals >= 2, `${myGoals}골 넣고도 지는 건 저도 못 해본 경험입니다!`),
     ];
   }
 
   return [
-    `90분 동안 치열한 수싸움이었습니다! ${formatManagerTitle(oppNickname)}님, 다음 판에서 진짜 승부를 가립시다!`,
-    `한 치의 양보도 없는 명승부였네요. 바로 재대결로 끝장을 봅시다!`,
-    `${myClubName} vs ${oppClubName}, 무승부로 끝내기엔 너무 아쉬운 매치업입니다!`,
+    `${oppManager}, 이건 끝난 게 아닙니다. 다음 판에서 결판을 냅시다!`,
+    `${myClubName} vs ${oppClubName}, 비긴 채로 자려니 잠이 안 오겠는데요.`,
+    ...when(goals === 0, `골이 없었네요. 골키퍼 둘만 신난 밤입니다.`, `0:0도 수비는 만점입니다. 바로 한 판 더 하시죠!`),
+    ...when(goals >= 4, `${goals}골이나 나왔는데 비겼습니다. 수비 얘기는 서로 하지 맙시다!`, `이렇게 넣고도 못 이기다니, 감독 둘 다 반성문 써야겠습니다.`),
+    ...when(goals > 0 && goals < 4, `넣을 만큼 넣고 막을 만큼 막았습니다. 바로 재대결로 끝장을 봅시다!`),
   ];
 }
 
@@ -485,6 +529,18 @@ function PixelDefeatedManagerMotionSvg({
   );
 }
 
+function ManagerStage({ row, caption, children }: { row: MpRoomPlayerRow; caption?: string; children: ReactNode }) {
+  return (
+    <figure className="min-w-0 rounded-lg bg-canvas p-2 text-center">
+      <div className="flex h-28 items-center justify-center overflow-hidden rounded-md bg-panel">{children}</div>
+      <figcaption className="mt-2 space-y-0.5">
+        <strong className="block truncate text-xs font-black text-white">{formatManagerTitle(row.nickname)}</strong>
+        <span className="block truncate text-[11px] text-slate-400">{caption ?? row.club_profile.name}</span>
+      </figcaption>
+    </figure>
+  );
+}
+
 interface MpPostMatchManagerPopupProps {
   matchId: string;
   outcome: MpMatchOutcome;
@@ -600,15 +656,15 @@ export function MpPostMatchManagerPopup({
               {outcome === 'WIN' ? (
                 <>
                   <Trophy className="h-3.5 w-3.5 shrink-0" />
-                  1대1 대전 승리!
+                  승리
                 </>
               ) : outcome === 'LOSS' ? (
                 <>
-                  상대 감독의 도발!
+                  패배
                 </>
               ) : (
                 <>
-                  치열한 무승부
+                  무승부
                 </>
               )}
             </span>
@@ -666,65 +722,23 @@ export function MpPostMatchManagerPopup({
             </div>
           </div>
 
-          {/* Dual Custom Manager Stage: Winner Celebrating vs Loser Defeated Motion! */}
-          {outcome === 'DRAW' ? (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-emerald-500/35 bg-canvas p-3">
-                <PixelManagerAvatar
-                  avatar={myRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
-                  clubPrimaryColor={myRow.club_profile.primaryColor}
-                  clubSecondaryColor={myRow.club_profile.secondaryColor}
-                  expression="fierce_glare"
-                  pose="arms_crossed_smug"
-                  size={74}
-                />
-                <div className="max-w-full truncate text-xs font-extrabold text-white">
-                  {formatManagerTitle(myRow.nickname)}
-                </div>
-                <div className="max-w-full truncate text-[10px] text-slate-400">
-                  {myRow.club_profile.name}
-                </div>
-              </div>
-              <div className="flex min-w-0 flex-col items-center gap-1.5 rounded-lg border border-sky-500/35 bg-canvas p-3">
-                <PixelManagerAvatar
-                  avatar={oppRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
-                  clubPrimaryColor={oppRow.club_profile.primaryColor}
-                  clubSecondaryColor={oppRow.club_profile.secondaryColor}
-                  expression="fierce_glare"
-                  pose="arms_crossed_smug"
-                  size={74}
-                />
-                <div className="max-w-full truncate text-xs font-extrabold text-white">
-                  {formatManagerTitle(oppRow.nickname)}
-                </div>
-                <div className="max-w-full truncate text-[10px] text-slate-400">
-                  {oppRow.club_profile.name}
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {/* Left: Winning Custom Manager Celebrating */}
-              <div className="relative flex min-w-0 flex-col items-center justify-between rounded-lg border border-amber-400/30 bg-canvas p-3.5">
-                <div className="flex w-full items-center justify-between gap-2 text-[10px] font-bold">
-                  <span className="hud-chip shrink-0 border-amber-400/40 text-amber-300">
-                    승장
-                  </span>
-                  <span className="min-w-0 truncate text-amber-200/90">
-                    {randomScene.winnerCaption}
-                  </span>
-                </div>
-
-                {/* Celebration Stage with Confetti & Custom Posed Winner Avatar */}
-                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-md bg-panel">
-                  {/* Pixel Confetti Dots */}
-                  <span className="pointer-events-none absolute top-2 left-3 h-1.5 w-1.5 bg-amber-300" />
-                  <span className="pointer-events-none absolute top-4 left-9 h-1.5 w-1.5 bg-emerald-400" />
-                  <span className="pointer-events-none absolute top-2 right-4 h-1.5 w-1.5 bg-sky-400" />
-                  <span className="pointer-events-none absolute top-5 right-10 h-1.5 w-1.5 bg-rose-400" />
-                  <span className="pointer-events-none absolute bottom-4 left-5 h-1.5 w-1.5 bg-amber-400" />
-                  <span className="pointer-events-none absolute bottom-3 right-6 h-1.5 w-1.5 bg-emerald-300" />
-
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            {outcome === 'DRAW' ? (
+              [myRow, oppRow].map((row) => (
+                <ManagerStage key={row.seat} row={row}>
+                  <PixelManagerAvatar
+                    avatar={row.avatar_json ?? DEFAULT_MANAGER_AVATAR}
+                    clubPrimaryColor={row.club_profile.primaryColor}
+                    clubSecondaryColor={row.club_profile.secondaryColor}
+                    expression="fierce_glare"
+                    pose="arms_crossed_smug"
+                    size={80}
+                  />
+                </ManagerStage>
+              ))
+            ) : (
+              <>
+                <ManagerStage row={winnerRow} caption={randomScene.winnerCaption}>
                   <PixelManagerAvatar
                     avatar={winnerRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                     clubPrimaryColor={winnerRow.club_profile.primaryColor}
@@ -733,69 +747,19 @@ export function MpPostMatchManagerPopup({
                     pose={randomScene.winnerPose}
                     size={80}
                   />
-                </div>
-
-                <div className="flex max-w-full min-w-0 items-center gap-2">
-                  <JerseySvg
-                    primaryColor={winnerRow.club_profile.primaryColor}
-                    secondaryColor={winnerRow.club_profile.secondaryColor}
-                    pattern={winnerRow.club_profile.pattern}
-                    label={winnerRow.club_profile.shortName}
-                    size={22}
-                  />
-                  <div className="text-left min-w-0">
-                    <div className="truncate text-xs font-black text-white">
-                      {formatManagerTitle(winnerRow.nickname)}
-                    </div>
-                    <div className="truncate text-[10px] font-semibold text-amber-300/85">
-                      {winnerRow.club_profile.name}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right: Losing Custom Manager in Defeated Motion (엎드려 땅치기 / 오열 / 영혼가출 / OTL) */}
-              <div className="relative flex min-w-0 flex-col items-center justify-between rounded-lg border border-line bg-canvas p-3.5">
-                <div className="flex w-full items-center justify-between gap-2 text-[10px] font-bold">
-                  <span className="hud-chip shrink-0 border-rose-500/35 text-rose-300">
-                    패장
-                  </span>
-                  <span className="min-w-0 truncate text-slate-400">
-                    {randomScene.loserCaption}
-                  </span>
-                </div>
-
-                {/* Defeated Custom Pixel Motion Stage */}
-                <div className="relative my-2 flex h-28 w-full items-center justify-center overflow-hidden rounded-md bg-panel">
+                </ManagerStage>
+                <ManagerStage row={loserRow} caption={randomScene.loserCaption}>
                   <PixelDefeatedManagerMotionSvg
                     avatar={loserRow.avatar_json ?? DEFAULT_MANAGER_AVATAR}
                     clubPrimaryColor={loserRow.club_profile.primaryColor}
                     clubSecondaryColor={loserRow.club_profile.secondaryColor}
                     motion={randomScene.loserMotion}
-                    width={126}
+                    width={132}
                   />
-                </div>
-
-                <div className="flex max-w-full min-w-0 items-center gap-2 opacity-90">
-                  <JerseySvg
-                    primaryColor={loserRow.club_profile.primaryColor}
-                    secondaryColor={loserRow.club_profile.secondaryColor}
-                    pattern={loserRow.club_profile.pattern}
-                    label={loserRow.club_profile.shortName}
-                    size={22}
-                  />
-                  <div className="text-left min-w-0">
-                    <div className="truncate text-xs font-black text-slate-200">
-                      {formatManagerTitle(loserRow.nickname)}
-                    </div>
-                    <div className="truncate text-[10px] font-semibold text-slate-400">
-                      {loserRow.club_profile.name}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+                </ManagerStage>
+              </>
+            )}
+          </div>
 
           {/* Single Random Dialogue Bubble (No manual reroll button) */}
           <div
@@ -817,9 +781,9 @@ export function MpPostMatchManagerPopup({
                       : 'text-amber-300'
                 }`}
               >
-                {speakerRow.nickname} ({speakerRow.club_profile.name} 감독)
+                {speakerRow.club_profile.name} · {formatManagerTitle(speakerRow.nickname)}
               </span>
-              <span className="max-w-[55%] shrink-0 truncate text-[10px] text-slate-400 tabular-nums">
+              <span className="max-w-[55%] shrink-0 truncate text-[11px] text-slate-400 tabular-nums">
                 {seriesSummaryText}
               </span>
             </div>

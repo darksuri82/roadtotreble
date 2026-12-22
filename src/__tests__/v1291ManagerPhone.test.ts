@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ALL_MANAGER_EVENTS, resolveManagerEventChoice } from '../data/managerEvents';
+import { MANAGER_TRAIT_LIST } from '../data/managerTraits';
 import {
   appendBusinessEvent,
   createClubBusinessState,
@@ -119,11 +120,10 @@ describe('v12.91 texts on the phone', () => {
     go({ type: 'START_NEW_CAREER' });
     go({ type: 'SELECT_CLUB_TIER', payload: { tier: 'small' } });
     go({ type: 'PROCEED_TO_MANAGER_ROULETTE' });
-    go({ type: 'SELECT_MANAGER_TRAIT', payload: { traitId: 'pep' } } as Parameters<typeof gameReducer>[1]);
-    if (!state.manager.traitId) go({ type: 'SPIN_MANAGER_TRAIT' });
+    go({ type: 'SELECT_MANAGER_TRAIT', payload: { traitId: MANAGER_TRAIT_LIST[0].id } });
     go({ type: 'CONFIRM_MANAGER_TRAIT' });
-    go({ type: 'AUTO_COMPLETE_DRAFT' } as Parameters<typeof gameReducer>[1]);
-    go({ type: 'SELECT_LEAGUE', payload: { leagueId: 'epl' } } as Parameters<typeof gameReducer>[1]);
+    go({ type: 'AUTO_COMPLETE_DRAFT' });
+    go({ type: 'SELECT_LEAGUE', payload: { leagueId: 'epl' } });
     expect(state.season).toBeTruthy();
     const target = state.bench.find((p) => p !== null)!;
     const inbox = addInboxQuestion(createInboxState(), {

@@ -1005,6 +1005,45 @@ function scaleChoiceDelta(
   return raw;
 }
 
+export interface ManagerChoiceStake {
+  label: string;
+  /** morale steps (signed); a cash stake uses cashM instead */
+  delta?: number;
+  cashM?: number;
+}
+
+/** What a choice puts at stake, in the same steps the result applies (a capped player may move less). */
+export function previewChoiceStakes(
+  event: Pick<ActiveManagerEvent, 'category' | 'targetScope' | 'positionGroup'>,
+  choice: ManagerEventChoiceDef,
+): { win: ManagerChoiceStake[]; lose: ManagerChoiceStake[] } {
+  const tier = classifyChoiceRiskTier(choice);
+  const risky = tier !== 'safe' && typeof choice.successChance === 'number' && Boolean(choice.failEffect);
+  const read = (effect: ManagerEventChoiceDef['successEffect'], won: boolean): ManagerChoiceStake[] => {
+    const step = (raw: number | undefined, isIndividual: boolean) =>
+      event.category === 'commercial' ? (raw ?? 0) : scaleChoiceDelta(raw, tier, won, isIndividual);
+    const targetLabel =
+      event.targetScope === 'player'
+        ? '선수'
+        : event.targetScope === 'position_group' && event.positionGroup
+          ? POSITION_GROUP_LABELS[event.positionGroup]
+          : null;
+    const rows: ManagerChoiceStake[] = [];
+    const push = (label: string, delta: number) => {
+      if (delta !== 0) rows.push({ label: `${label} 사기`, delta });
+    };
+    if (targetLabel) push(targetLabel, step(effect.targetMoraleDelta, event.targetScope === 'player'));
+    push('팀', step(effect.teamMoraleDelta, false));
+    push('선발', step(effect.starterMoraleDelta, false));
+    push('벤치', step(effect.benchMoraleDelta, false));
+    if (effect.secondaryGroup) push(POSITION_GROUP_LABELS[effect.secondaryGroup], step(effect.secondaryGroupDelta, false));
+    if (effect.deferredCashDeltaM) rows.push({ label: '시즌 뒤 정산', cashM: effect.deferredCashDeltaM });
+    if (effect.ticketRevenueDeltaM) rows.push({ label: '티켓', cashM: effect.ticketRevenueDeltaM });
+    return rows;
+  };
+  return { win: read(choice.successEffect, true), lose: risky && choice.failEffect ? read(choice.failEffect, false) : [] };
+}
+
 /**
  * Applies the selected choice of an ActiveManagerEvent to player conditions & team morale,
  * returning updated conditionMap, updated teamMorale, and an intuitive ManagerEventResolution.
